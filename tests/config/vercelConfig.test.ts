@@ -26,7 +26,8 @@
  * (Vercel 의 실제 에러 메시지는 PR 의 vercel[bot] 코멘트 본문에 들어온다 —
  * 커밋 status 의 description 은 "Deployment failed." 뿐이라 쓸모가 없다.)
  *
- * glob 은 직접 구현한다 — fs.globSync 는 Node 22+ 전용이고(CI 는 Node 20),
+ * glob 은 직접 구현한다 — CI 가 Node 20 이던 시절 fs.globSync(Node 22+)가 없어서
+ * 만든 것이고(지금은 Node 22 지만 잘 도는 코드를 굳이 바꾸지 않는다),
  * fast-glob/tinyglobby 는 선언된 의존성이 아니라 전이 의존성이라 사라질 수 있다.
  */
 

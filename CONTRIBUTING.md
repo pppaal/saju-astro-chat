@@ -6,7 +6,7 @@ map, see **`docs/DOCS_INDEX.md`**.
 
 ## Prerequisites
 
-- **Node 20** (`nvm use` reads `.nvmrc`; `engines` pins `>=20 <21`)
+- **Node 22** (`nvm use` reads `.nvmrc`; `engines` pins `22.x`)
 - **npm** (use `npm ci`, not `npm install`, for reproducible installs)
 - A **Postgres** database (local or a Neon branch) for anything touching data
 - Optional per-feature: Google OAuth, Stripe, Anthropic, Upstash keys

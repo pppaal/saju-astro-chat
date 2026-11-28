@@ -28,12 +28,12 @@ architecture follows from that split — see `OVERVIEW.md` and
 | Data      | Prisma 7 + Postgres (Supabase)                               |
 | Cache/RL  | Upstash Redis (in-memory fallback)                           |
 
-Node **20** (`.nvmrc`; `engines: >=20 <21`). Package manager: **npm** (`npm ci`).
+Node **22** (`.nvmrc`; `engines: 22.x`). Package manager: **npm** (`npm ci`).
 
 ## Setup
 
 ```bash
-nvm use                 # Node 20
+nvm use                 # Node 22
 npm ci                  # installs + runs prisma generate (postinstall)
 cp .env.example .env    # fill in secrets — see below
 npm run check:env       # validates required env vars
