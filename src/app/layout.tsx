@@ -17,6 +17,7 @@ import { VisitorBeacon } from '@/components/analytics/VisitorBeacon'
 import AuthProvider from '@/components/AuthProvider'
 import ScrollRestoration from '@/components/ui/ScrollRestoration'
 import GlobalHeader from '@/components/ui/GlobalHeader'
+import SkipLink from '@/components/ui/SkipLink'
 import { WebVitalsReporter } from '@/components/performance/WebVitalsReporter'
 import { ReactNode, Suspense } from 'react'
 import localFont from 'next/font/local'
@@ -262,9 +263,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             "var(--font-noto-kr), var(--font-montserrat), 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif",
         }}
       >
-        <a href="#main-content" className="skip-to-main">
-          Skip to main content
-        </a>
+        {/* 첫 Tab — 본문의 시작으로(<main> 안에 상단 바를 그리는 화면은 그 바 뒤의 SkipTarget, K1). */}
+        <SkipLink locale={serverLocale} />
 
         <ConsentProvider>
           {/* Analytics */}

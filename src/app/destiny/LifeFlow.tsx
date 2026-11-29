@@ -12,6 +12,7 @@
 import Folio from '@/components/v9/Folio'
 import V9Footer from '@/components/v9/V9Footer'
 import V9TopBar from '@/components/v9/V9TopBar'
+import SkipTarget from '@/components/ui/SkipTarget'
 import CounselorCTA from '@/components/report/CounselorCTA'
 import { pick, type ElementKey, type Lang } from '@/components/v9/v9Copy'
 import type { LifetimeViewModel } from '@/lib/calendar-view/lifetimeViewModel'
@@ -67,6 +68,8 @@ export default function LifeFlow({
         who={{ stamp: chipStamp, dayMaster }}
         whoLabel={pick(LIFE_COPY.whoLabel, locale)}
       />
+      {/* 상단 바는 <main> 안 — 건너뛰기 링크의 목적지는 그 바 뒤(K1). */}
+      <SkipTarget />
       <Folio stamp={folioStamp} right={folioRight} locale={locale} className={s.folio} />
 
       <div className={s.main}>

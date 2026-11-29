@@ -27,6 +27,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import V9TopBar from '@/components/v9/V9TopBar'
+import SkipTarget from '@/components/ui/SkipTarget'
 import Folio from '@/components/v9/Folio'
 import SegSwitch from '@/components/v9/SegSwitch'
 import { fill, pick, type ElementKey, type Lang } from '@/components/v9/v9Copy'
@@ -266,6 +267,8 @@ export default function CalendarClient({
         who={{ stamp: chipStamp, dayMaster }}
         whoLabel={pick(CAL_COPY.whoLabel, locale)}
       />
+      {/* 상단 바는 <main> 안 — 건너뛰기 링크의 목적지는 그 바 뒤(K1). */}
+      <SkipTarget />
       <Folio stamp={folioStamp} right={folioRight} locale={locale} className={s.folio} />
 
       <div ref={topRef}>

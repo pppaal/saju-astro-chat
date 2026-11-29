@@ -29,6 +29,7 @@ import { useChatActions } from '@/lib/counselor/useChatActions'
 import { useCounselorNewChat } from '@/lib/counselor/useCounselorNewChat'
 import { loadPendingChat } from '@/lib/chat/pendingChat'
 import { AppHeader, AppHeaderIconButton } from '@/components/ui/AppHeader'
+import SkipTarget from '@/components/ui/SkipTarget'
 import { useCompatCounselorChat } from './useCompatCounselorChat'
 import { CompatChatArea } from './CompatChatArea'
 import { CompatCounselorModals } from './CompatCounselorModals'
@@ -734,6 +735,8 @@ ${result.overallMessage}${result.guidance ? `\n\n**${isKo ? '조언' : 'Guidance
             </>
           }
         />
+        {/* 사이드바 · 헤더는 루트 레이아웃의 <main> 안 — 건너뛰기 링크의 목적지는 그 뒤(K1). */}
+        <SkipTarget />
 
         {/* 두 사람 sticky 바 — 헤더 바로 아래. 클릭하면 최근 본 페어
             popover 열려서 다른 관계로 즉시 전환. persons 비어 있는 동안엔

@@ -54,6 +54,12 @@ select:focus-visible,
   top: 1em;
 }
 
+/* 건너뛰기 링크가 포커스를 옮겨 놓은 <main>(SkipTarget 이 없는 화면의 폴백, components/ui/SkipLink) —
+   조작 요소가 아니라 본문 전체에 포커스 테두리를 두르지 않는다. 다음 Tab 이 본문 첫 컨트롤에 선다. */
+#main-content:focus {
+  outline: none;
+}
+
 /* Reduced motion support */
 @media (prefers-reduced-motion: reduce) {
   *,

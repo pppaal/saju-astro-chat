@@ -33,6 +33,7 @@ import { fetchLatestSessionId } from '@/lib/counselor/latestSession'
 import { useCounselorNewChat } from '@/lib/counselor/useCounselorNewChat'
 import { loadPendingChat, savePendingChat } from '@/lib/chat/pendingChat'
 import { AppHeader, AppHeaderIconButton } from '@/components/ui/AppHeader'
+import SkipTarget from '@/components/ui/SkipTarget'
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock'
 
 type SearchParams = Record<string, string | string[] | undefined>
@@ -410,6 +411,8 @@ export default function CounselorPage() {
         }
         viewTransitionName="app-topbar"
       />
+      {/* 사이드바 · 헤더는 루트 레이아웃의 <main> 안 — 건너뛰기 링크의 목적지는 그 뒤(K1). */}
+      <SkipTarget />
 
       {/* 대상 인물 바는 이제 헤더 .headerLeft 안에 인라인으로 들어간다 —
           위 헤더 블록 참조(사용자 요청: "me 를 제목 옆으로"). */}

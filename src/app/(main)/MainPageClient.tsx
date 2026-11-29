@@ -24,6 +24,7 @@ import { useI18n } from '@/i18n/I18nProvider'
 import { KO_ENABLED } from '@/i18n/localeSwitch'
 import PrefetchLinks from '@/components/PrefetchLinks'
 import { MenuDrawerPanel } from '@/components/ui/MenuDrawerPanel'
+import SkipTarget from '@/components/ui/SkipTarget'
 import PWAInstallPrompt from '@/components/pwa/PWAInstallPrompt'
 import BirthInfoModal from '@/components/birth/BirthInfoModal'
 import SajuCard from '@/components/v9/SajuCard'
@@ -246,6 +247,9 @@ export default function MainPageClient({
         }}
         onMenu={() => setDrawer({ open: true, login: false })}
       />
+      {/* 내비는 루트 레이아웃의 <main> 안에 있다 — 'Skip to main content' 는 여기로 와서 다음 Tab 이
+          히어로 CTA 에 선다(K1). 흐름 밖 0×0 이라 화면은 그대로. */}
+      <SkipTarget />
       <Folio
         stamp={sampleStamp}
         right={pick(PROVENANCE.sample, locale)}

@@ -18,6 +18,7 @@ import { KO_ENABLED } from '@/i18n/localeSwitch'
 import { AppHeader, AppHeaderIconButton } from './AppHeader'
 import { CosmicBackdrop } from './CosmicBackdrop'
 import { MenuDrawerPanel } from './MenuDrawerPanel'
+import SkipTarget from './SkipTarget'
 
 export interface AppShellProps {
   /**
@@ -133,6 +134,8 @@ export function AppShell({
         rightSlot={resolvedRightSlot}
         viewTransitionName="app-topbar"
       />
+      {/* 헤더는 루트 레이아웃의 <main> 안 — 건너뛰기 링크의 목적지는 그 뒤(K1). */}
+      <SkipTarget />
 
       {/* 본문 컨테이너 — 운명상담사 chatMain 과 동일한 860px. 페이지가 직접
           폭/패딩을 다르게 잡고 싶으면 bodyClassName 으로 통째로 교체. */}
