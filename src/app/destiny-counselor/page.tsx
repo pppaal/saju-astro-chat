@@ -301,7 +301,7 @@ export default function CounselorPage() {
   const needsBirthInfo = !birthDate || !birthTime
 
   return (
-    <main className={`${styles.page} ${styles.lightTheme}`}>
+    <div className={`${styles.page} ${styles.lightTheme}`}>
       <BodyScrollLock />
       <CounselorSidebar
         open={sidebarOpen}
@@ -530,7 +530,7 @@ export default function CounselorPage() {
         onCloseDelete={chatActions.closeDeleteModal}
         onConfirmDelete={chatActions.handleDeleteConfirm}
       />
-    </main>
+    </div>
   )
 }
 

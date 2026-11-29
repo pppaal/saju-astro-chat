@@ -506,7 +506,7 @@ export default function FreeCompatibilityPage() {
   })()
 
   return (
-    <main className={s.page}>
+    <div className={s.page}>
       <div className={s.container}>
         <Link href="/free" className={s.back}>
           ← {isKo ? '무료 도구 홈' : 'Free tools'}
@@ -651,7 +651,7 @@ export default function FreeCompatibilityPage() {
           </>
         )}
       </div>
-    </main>
+    </div>
   )
 }
 

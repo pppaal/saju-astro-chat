@@ -69,7 +69,7 @@ export default function LifeFlow({
       />
       <Folio stamp={folioStamp} right={folioRight} locale={locale} className={s.folio} />
 
-      <main className={s.main}>
+      <div className={s.main}>
         <LifeHero hero={vm.hero} dayMaster={dayMaster} river={river} locale={locale} />
         {vm.reading ? <LifeReading reading={vm.reading} locale={locale} /> : null}
         <LifeOverlap overlap={vm.overlap} locale={locale} />
@@ -94,7 +94,7 @@ export default function LifeFlow({
           funnelEvent="destiny.counselor_cta"
           question={LIFE_COPY.counselorQuestion}
         />
-      </main>
+      </div>
 
       <Folio
         stamp={folioStamp}

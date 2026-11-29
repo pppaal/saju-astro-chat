@@ -626,7 +626,7 @@ ${result.overallMessage}${result.guidance ? `\n\n**${isKo ? '조언' : 'Guidance
   }
 
   return (
-    <main className={`${styles.page} ${styles.fadeIn}`}>
+    <div className={`${styles.page} ${styles.fadeIn}`}>
       <CounselorSidebar
         open={sidebarOpen}
         activeSessionId={chatSessionId}
@@ -836,7 +836,7 @@ ${result.overallMessage}${result.guidance ? `\n\n**${isKo ? '조언' : 'Guidance
         chatTitle={chatTitle}
         chatActions={chatActions}
       />
-    </main>
+    </div>
   )
 }
 

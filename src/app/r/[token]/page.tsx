@@ -214,7 +214,7 @@ export default async function SharedReadingPage({ params }: PageProps) {
               ? '담백한 케미'
               : 'Easy chemistry'
     return (
-      <main
+      <div
         style={{
           minHeight: '100vh',
           position: 'relative',
@@ -468,7 +468,7 @@ export default async function SharedReadingPage({ params }: PageProps) {
             </p>
           </div>
         </div>
-      </main>
+      </div>
     )
   }
 
@@ -476,7 +476,7 @@ export default async function SharedReadingPage({ params }: PageProps) {
   if (isCalendarShare(reading)) {
     recordCounter('calendar.share.viewed', 1)
     return (
-      <main
+      <div
         style={{
           minHeight: '100vh',
           background: PAPER_BG,
@@ -631,7 +631,7 @@ export default async function SharedReadingPage({ params }: PageProps) {
             </p>
           </div>
         </div>
-      </main>
+      </div>
     )
   }
 
@@ -639,7 +639,7 @@ export default async function SharedReadingPage({ params }: PageProps) {
   if (isReportShare(reading)) {
     recordCounter('report.share.viewed', 1)
     return (
-      <main
+      <div
         style={{
           minHeight: '100vh',
           background:
@@ -827,7 +827,7 @@ export default async function SharedReadingPage({ params }: PageProps) {
             </p>
           </div>
         </div>
-      </main>
+      </div>
     )
   }
 
@@ -857,7 +857,7 @@ export default async function SharedReadingPage({ params }: PageProps) {
           )
         : null
     return (
-      <main
+      <div
         style={{
           minHeight: '100vh',
           background: PAPER_BG,
@@ -987,7 +987,7 @@ export default async function SharedReadingPage({ params }: PageProps) {
             </p>
           </div>
         </div>
-      </main>
+      </div>
     )
   }
 
@@ -995,7 +995,7 @@ export default async function SharedReadingPage({ params }: PageProps) {
   if (isLifeShareV2(reading)) {
     recordCounter('life.share.viewed', 1)
     return (
-      <main style={{ minHeight: '100vh', background: PAPER_BG, color: INK }}>
+      <div style={{ minHeight: '100vh', background: PAPER_BG, color: INK }}>
         <div
           style={{
             maxWidth: 560,
@@ -1097,7 +1097,7 @@ export default async function SharedReadingPage({ params }: PageProps) {
             </p>
           </div>
         </div>
-      </main>
+      </div>
     )
   }
 
@@ -1120,7 +1120,7 @@ export default async function SharedReadingPage({ params }: PageProps) {
         : null
     const axis = (reading.axisLabels ?? []).slice(0, 4)
     return (
-      <main
+      <div
         style={{
           minHeight: '100vh',
           background: PAPER_BG,
@@ -1251,7 +1251,7 @@ export default async function SharedReadingPage({ params }: PageProps) {
             </p>
           </div>
         </div>
-      </main>
+      </div>
     )
   }
 
@@ -1263,7 +1263,7 @@ export default async function SharedReadingPage({ params }: PageProps) {
   const cards = reading.cards.slice(0, 10)
 
   return (
-    <main
+    <div
       style={{
         minHeight: '100vh',
         background: PAPER_BG,
@@ -1432,6 +1432,6 @@ export default async function SharedReadingPage({ params }: PageProps) {
           </p>
         </div>
       </div>
-    </main>
+    </div>
   )
 }

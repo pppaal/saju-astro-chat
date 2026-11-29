@@ -198,7 +198,7 @@ export default function CalendarClient({
 
   // 화면 안 버튼이 보기를 갈아끼운 뒤 새 보기의 H1 로 초점(A11Y-1). 일간이 아직 받는 중이면 상태
   // 줄에 두었다가, 다 받으면 H1 로.
-  const mainRef = useRef<HTMLElement | null>(null)
+  const viewRef = useRef<HTMLDivElement | null>(null)
   const pendingFocusRef = useRef(false)
 
   // 아래로 내려가 있으면 스위치가 보이게 올린다(탭이 바뀐 걸 바로 보이게).
@@ -232,7 +232,7 @@ export default function CalendarClient({
 
   useEffect(() => {
     if (!pendingFocusRef.current) return
-    const root = mainRef.current
+    const root = viewRef.current
     if (!root) return
     const h1 = root.querySelector<HTMLElement>('h1')
     if (h1) {
@@ -287,8 +287,8 @@ export default function CalendarClient({
         {liveText}
       </div>
 
-      <main
-        ref={mainRef}
+      <div
+        ref={viewRef}
         className={s.view}
         aria-busy={dayLoading && tab === 'day' ? true : undefined}
       >
@@ -335,7 +335,7 @@ export default function CalendarClient({
             currency={currency}
           />
         )}
-      </main>
+      </div>
 
       <Folio
         stamp={folioStamp}

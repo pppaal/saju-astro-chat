@@ -52,16 +52,22 @@ export default function BirthGate({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // <main> 은 루트 레이아웃의 <main id="main-content"> 하나뿐 — 게이트는 그 안의 영역이다(D36).
+  // 확인 중 화면은 상태 표시라 role=status + aria-busy(로딩 뼈대와 같은 패턴).
   if (phase === 'checking') {
     return (
-      <main className="flex min-h-[60vh] items-center justify-center text-sm opacity-70">
+      <div
+        role="status"
+        aria-busy="true"
+        className="flex min-h-[60vh] items-center justify-center text-sm opacity-70"
+      >
         {isKo ? '불러오는 중…' : 'Loading…'}
-      </main>
+      </div>
     )
   }
 
   return (
-    <main className="flex min-h-[60vh] flex-col items-center justify-center px-6 text-center">
+    <div className="flex min-h-[60vh] flex-col items-center justify-center px-6 text-center">
       <h1 className="max-w-md text-lg font-semibold">
         {title ??
           (isKo
@@ -83,6 +89,6 @@ export default function BirthGate({
         title={isKo ? '출생 정보 입력' : 'Enter birth details'}
         submitLabel={isKo ? '입력하고 보기' : 'See my reading'}
       />
-    </main>
+    </div>
   )
 }
