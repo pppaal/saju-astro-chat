@@ -22,7 +22,14 @@ function renderMonth(lang: 'ko' | 'en', props: Partial<Parameters<typeof MonthVi
   const onOpenDay = vi.fn()
   const onSelectDay = vi.fn()
   const utils = render(
-    <MonthView vm={vm} locale={lang} onOpenDay={onOpenDay} onSelectDay={onSelectDay} {...props} />
+    <MonthView
+      vm={vm}
+      locale={lang}
+      currency="USD"
+      onOpenDay={onOpenDay}
+      onSelectDay={onSelectDay}
+      {...props}
+    />
   )
   return { ...utils, vm, month, onOpenDay, onSelectDay }
 }
@@ -89,6 +96,7 @@ describe('MonthView — 해 볼 것', () => {
       <MonthView
         vm={{ ...vm, tryThis: { push: vm.tryThis.push, hold: null } }}
         locale="en"
+        currency="USD"
         onOpenDay={() => {}}
       />
     )
@@ -99,6 +107,7 @@ describe('MonthView — 해 볼 것', () => {
       <MonthView
         vm={{ ...vm, tryThis: { push: null, hold: null } }}
         locale="en"
+        currency="USD"
         onOpenDay={() => {}}
       />
     )
@@ -234,7 +243,9 @@ describe('MonthView — 처음 고른 날 · 라이브 영역 · 제목 (QA CODE
   it("큰 날이 없는 달은 '01 / 하루씩' 머리말 h2 를 그리지 않는다", () => {
     const month = makeV9Month({ keyDays: [], bestDay: { date: '', score: 0 } })
     const vm = buildMonthViewModel(month, makeV9Day(), { lang: 'en' })
-    const { container } = render(<MonthView vm={vm} locale="en" onOpenDay={() => {}} />)
+    const { container } = render(
+      <MonthView vm={vm} locale="en" currency="USD" onOpenDay={() => {}} />
+    )
     const days = container.querySelector('[data-cal-section="days"]') as HTMLElement
     expect(days.querySelector('h2')).toBeNull()
     expect(days.textContent).not.toMatch(/Zero key days/i)

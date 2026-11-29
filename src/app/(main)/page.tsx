@@ -7,6 +7,7 @@ import { generateJsonLd, generateLocalizedMetadata, getServerLocale } from '@/co
 import { JsonLd } from '@/components/seo/JsonLd'
 import V9Root from '@/components/v9/server/V9Root'
 import { recordCounter } from '@/lib/metrics'
+import { resolveCheckoutCurrency } from '@/lib/payments/prices'
 
 const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://destinypal.com'
 
@@ -175,7 +176,14 @@ export default async function MainPage() {
       <JsonLd data={pageJsonLd} />
       <JsonLd data={faqJsonLd} />
       <V9Root>
-        <MainPageClient initialLocale={locale} dial={home.dial} backYear={home.backYear} />
+        <MainPageClient
+          initialLocale={locale}
+          dial={home.dial}
+          backYear={home.backYear}
+          // 'Credits from …' 통화 — STRIPE_PRICE_* 는 서버 전용이라 여기서 판정해 내려준다.
+          // /pricing · /api/checkout 과 같은 resolveCheckoutCurrency(표시 == 청구, A22).
+          currency={resolveCheckoutCurrency(locale)}
+        />
       </V9Root>
     </>
   )

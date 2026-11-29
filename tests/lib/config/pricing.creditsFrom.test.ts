@@ -42,20 +42,23 @@ describe('cheapestRegularPack', () => {
 })
 
 describe('creditsFromLabel', () => {
-  it("en = '$' + USD 정가 (오늘 '$4.99')", () => {
+  // 통화는 호출자가 넘긴다(서버의 resolveCheckoutCurrency) — 로케일로 추측하지 않는다(A22).
+  it("USD = '$' + USD 정가 (오늘 '$4.99')", () => {
     const p = expectedPack()
-    expect(creditsFromLabel('en')).toBe(`$${p.pricing.usd.toFixed(2)}`)
-    expect(creditsFromLabel('en')).toBe('$4.99')
+    expect(creditsFromLabel('en', 'USD')).toBe(`$${p.pricing.usd.toFixed(2)}`)
+    expect(creditsFromLabel('en', 'USD')).toBe('$4.99')
   })
 
-  it("ko = '₩' + KRW 정가 천 단위 쉼표 (오늘 '₩5,900')", () => {
+  it("KRW = '₩' + KRW 정가 천 단위 쉼표 (오늘 '₩5,900')", () => {
     const p = expectedPack()
-    expect(creditsFromLabel('ko')).toBe(`₩${p.pricing.krw.toLocaleString('en-US')}`)
-    expect(creditsFromLabel('ko')).toBe('₩5,900')
+    expect(creditsFromLabel('ko', 'KRW')).toBe(`₩${p.pricing.krw.toLocaleString('en-US')}`)
+    expect(creditsFromLabel('ko', 'KRW')).toBe('₩5,900')
   })
 
-  it('ko 가 아니면 모두 USD (currencyForLocale 과 같은 규칙)', () => {
-    expect(creditsFromLabel(undefined)).toBe(creditsFromLabel('en'))
-    expect(creditsFromLabel('ja')).toBe(creditsFromLabel('en'))
+  it('로케일은 통화를 바꾸지 않는다 — en 이라도 KRW 청구면 ₩, ko 라도 USD 면 $', () => {
+    expect(creditsFromLabel('en', 'KRW')).toBe('₩5,900')
+    expect(creditsFromLabel('ko', 'USD')).toBe('$4.99')
+    expect(creditsFromLabel(undefined, 'USD')).toBe(creditsFromLabel('en', 'USD'))
+    expect(creditsFromLabel('ja', 'KRW')).toBe(creditsFromLabel('en', 'KRW'))
   })
 })

@@ -99,6 +99,7 @@ vi.mock('@/lib/birth/storage', async () => {
 
 import MainPageClient from '@/app/(main)/MainPageClient'
 import { buildHomeDial } from '@/app/(main)/home/homeDial'
+import { creditsFromLabel, type Currency } from '@/lib/config/pricing'
 
 const STORED = {
   birthDate: '1995-02-09',
@@ -109,9 +110,20 @@ const STORED = {
   savedAt: '2026-01-01T00:00:00.000Z',
 }
 
-function renderPage(nowIso = '2026-11-19T03:00:00.000Z', timeZone = 'Asia/Seoul') {
+function renderPage(
+  nowIso = '2026-11-19T03:00:00.000Z',
+  timeZone = 'Asia/Seoul',
+  currency: Currency = 'USD'
+) {
   const home = buildHomeDial({ now: new Date(nowIso), timeZone })
-  return render(<MainPageClient initialLocale="en" dial={home.dial} backYear={home.backYear} />)
+  return render(
+    <MainPageClient
+      initialLocale="en"
+      dial={home.dial}
+      backYear={home.backYear}
+      currency={currency}
+    />
+  )
 }
 
 beforeEach(() => {
@@ -339,6 +351,19 @@ describe('MainPageClient — v9.2 home', () => {
     expect(price.textContent).toMatch(/Credits from \$\d/)
     fireEvent.click(cta)
     expect(mockTrackFunnel).toHaveBeenCalledWith('home.counselor_cta')
+  })
+
+  it('prices follow the server-resolved checkout currency — KRW checkout shows ₩ everywhere (A22)', () => {
+    const { container } = renderPage(undefined, undefined, 'KRW')
+    const label = creditsFromLabel('en', 'KRW')
+    expect(label).toMatch(/^₩\d/)
+    const price = container.querySelector('[data-home-counselor]')!.parentElement!
+    expect(price.querySelector('[data-price-line]')!.textContent).toContain(`Credits from ${label}`)
+    const explore = container.querySelector('#home-explore')!.closest('section')!
+    expect(explore.textContent).toContain(`Credits from ${label}`)
+    // 둘러보기 유료 행(타로)도 같은 통화.
+    expect(container.querySelector('[data-explore="tarot"]')!.textContent).toContain(label)
+    expect(container.textContent).not.toMatch(/Credits from \$/)
   })
 
   it('the band shows the sample trait rows without marks and no ▲/▼ legend (QA VH-2)', () => {

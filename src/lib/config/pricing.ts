@@ -212,11 +212,18 @@ export function cheapestRegularPack(): CreditPack {
 }
 
 /**
- * 최저가 라벨 — en '$4.99' · ko '₩5,900'. 통화는 currencyForLocale(표시 = 청구 통화),
- * 금액은 packAmount, 표기는 formatPrice 를 그대로 거친다.
+ * 최저가 라벨 — USD '$4.99' · KRW '₩5,900'. 금액은 packAmount, 표기는 formatPrice 를 그대로
+ * 거친다. locale 은 문구(0원의 '무료'/'Free')만 고르고 통화를 정하지 않는다.
+ *
+ * **currency 는 서버가 resolveCheckoutCurrency(locale)(prices.ts)로 확정한 실제 청구 통화다.**
+ * 예전엔 여기서 currencyForLocale(locale) 로 정해, 영어 전용(오너 결정 20)에선 늘 '$' 를
+ * 그렸다 — 그런데 USD Stripe Price(STRIPE_PRICE_CREDIT_*_USD)가 여섯 팩 전부에 없으면
+ * /pricing 과 /api/checkout 은 KRW 로 폴백하므로, 홈·인생 흐름·캘린더는 '$4.99',
+ * 요금제와 결제창은 '₩5,900' 이 됐다(PR 본문 A22). 환경변수는 서버만 보므로 이 모듈이
+ * 직접 판정하지 않고(prices.ts 가 이 모듈을 가져오므로 순환도 생긴다), 호출부가 서버에서
+ * 받은 통화를 넘긴다. 기본값을 두지 않는다 — 기본값이 바로 그 불일치였다.
  */
-export function creditsFromLabel(locale: string | null | undefined): string {
-  const currency = currencyForLocale(locale)
+export function creditsFromLabel(locale: string | null | undefined, currency: Currency): string {
   const pack = cheapestRegularPack()
   return formatPrice(packAmount(pack.id, currency), currency, enabledLocale(locale))
 }

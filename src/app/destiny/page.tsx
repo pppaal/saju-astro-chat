@@ -22,6 +22,7 @@ import { formatBirthStamp } from '@/lib/birth/format'
 import { shareDomain } from '@/lib/share/site'
 import { KO_TO_SAJU_ELEMENT } from '@/lib/saju/elementBridge'
 import { getStemElement } from '@/lib/saju/stemBranchUtils'
+import { resolveCheckoutCurrency } from '@/lib/payments/prices'
 import LifeFlow from './LifeFlow'
 import { LIFE_COPY } from './lifeCopy'
 import { splitRiver } from './sections/LifeHero'
@@ -106,6 +107,8 @@ export default async function DestinyLifePage({ searchParams }: { searchParams: 
       folioStamp={formatBirthStamp(birthStamp, lang)}
       folioRight={shareDomain()}
       river={splitRiver(user.iljuArchetype?.[lang]?.character)}
+      // 상담사 CTA 가격 줄 — STRIPE_PRICE_* 는 서버 전용, /pricing · /api/checkout 과 같은 판정(A22).
+      currency={resolveCheckoutCurrency(lang)}
     />
   )
 }

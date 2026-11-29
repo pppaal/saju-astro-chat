@@ -18,6 +18,7 @@ import { formatBirthStamp } from '@/lib/birth/format'
 import { PROVENANCE, pick } from '@/components/v9/v9Copy'
 import { KO_TO_SAJU_ELEMENT } from '@/lib/saju/elementBridge'
 import { getStemElement } from '@/lib/saju/stemBranchUtils'
+import { resolveCheckoutCurrency } from '@/lib/payments/prices'
 
 import {
   getOrBuildNatalContext,
@@ -103,6 +104,8 @@ export default async function DestinypalPreview() {
       // 공개 샘플 — 유료 상담사 CTA 를 그리지 않는다. 상담은 보는 사람의 본명으로 열리는데 질문은
       // 샘플의 PUSH · HOLD 날짜를 담아, 남의 차트를 전제로 크레딧을 쓰게 된다(QA-8).
       showCounselor={false}
+      // CTA 를 숨겨도 통화는 같은 판정으로 넘긴다 — 나중에 켜도 표시 == 청구(A22).
+      currency={resolveCheckoutCurrency(lang)}
       // preview 는 세션이 아닌 고정 본명 — 일 재빌드 fetch 도 같은 본명으로
       // (override 쿼리 규약). 없으면 세션 본명/401 로 새서 다른 사람 하루가 뜬다.
       dayFetchParams={{

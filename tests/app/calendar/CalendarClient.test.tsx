@@ -35,6 +35,7 @@ function renderClient() {
       folioRight="Sample"
       dayMaster={{ stem: '壬', element: 'water' }}
       dayFetchParams={{ tz: 'Asia/Seoul' }}
+      currency="USD"
     />
   )
 }

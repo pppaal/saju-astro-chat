@@ -167,6 +167,7 @@ describeRealEphemeris('EN 티어 렌더 — 한글 없음 (실제 천체력)', (
           folioStamp={c.birthDate}
           folioRight="destinypal.com"
           river={null}
+          currency="USD"
         />
       )
       expect(lifeHtml.length).toBeGreaterThan(2000)
@@ -221,12 +222,12 @@ describeRealEphemeris('EN 티어 렌더 — 한글 없음 (실제 천체력)', (
         // 렌더 — 월은 포커스일이 오늘인 월간 탭('03 / 오늘'의 '왜 이런 날' 행 포함), 일은 그 날.
         const monthVm = buildMonthViewModel(t.month, t.day, { lang: 'en' })
         const monthHtml = renderToStaticMarkup(
-          <MonthView vm={monthVm} locale="en" onOpenDay={noop} />
+          <MonthView vm={monthVm} locale="en" currency="USD" onOpenDay={noop} />
         )
         expect(monthHtml.length).toBeGreaterThan(2000)
         expect(hangulLeaks(monthHtml), `${c.label} Month ${ym}`).toEqual([])
         const dayVm = buildDayViewModel(t.day, { lang: 'en', sex, isToday: false })
-        const dayHtml = renderToStaticMarkup(<DayView vm={dayVm} locale="en" />)
+        const dayHtml = renderToStaticMarkup(<DayView vm={dayVm} locale="en" currency="USD" />)
         expect(dayHtml.length).toBeGreaterThan(2000)
         expect(hangulLeaks(dayHtml), `${c.label} Day ${di}`).toEqual([])
         // 데이터 층 — 12운성 보조 글리프는 한자, 응용격국은 영문 이름·글로스(SI-3). v9 일간 탭은

@@ -41,6 +41,7 @@ import { formatBirthStamp } from '@/lib/birth/format'
 import { safeNextPath } from '@/lib/security/safeNext'
 import { trackFunnel } from '@/lib/metrics/trackFunnel'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
+import type { Currency } from '@/lib/config/pricing'
 import { shareDomain } from '@/lib/share/site'
 import type { Lang } from '@/lib/i18n/bi'
 import type { DialModel } from '@/lib/v9/sixtyDial'
@@ -60,6 +61,12 @@ interface MainPageClientProps {
   dial: Record<Lang, DialModel>
   /** 카드 뒷면 세운 — 다이얼 가운데와 같은 해. */
   backYear: { ganji: string; year: number }
+  /**
+   * 가격 줄 · 둘러보기의 'Credits from …' 통화 — 서버(page.tsx)가 resolveCheckoutCurrency(locale)
+   * 로 확정한 실제 청구 통화. /pricing · /api/checkout 과 같은 판정이라 표시 == 청구(A22).
+   * 로케일 토글은 전체 리로드라 서버가 다시 판정한다.
+   */
+  currency: Currency
 }
 
 /** 출생 모달을 연 까닭 — 저장 뒤 동작이 갈린다. */
@@ -69,7 +76,12 @@ function reportHrefFor(info: StoredBirthInfo, locale: Lang): string {
   return `/integrated-report?${buildReportBirthQuery(info, locale)}`
 }
 
-export default function MainPageClient({ initialLocale, dial, backYear }: MainPageClientProps) {
+export default function MainPageClient({
+  initialLocale,
+  dial,
+  backYear,
+  currency,
+}: MainPageClientProps) {
   const { locale: activeLocale, setLocale } = useI18n()
   const locale: Lang = (activeLocale || initialLocale) === 'ko' ? 'ko' : 'en'
   const { status } = useSession()
@@ -279,13 +291,19 @@ export default function MainPageClient({ initialLocale, dial, backYear }: MainPa
         </Link>
         <PriceLine
           locale={locale}
+          currency={currency}
           cost={CREDIT_COSTS.counselorTurn}
           showLink={false}
           className={s.price}
         />
       </div>
 
-      <HomeExplore locale={locale} birthInfo={birthInfo} onRowClick={handleExploreClick} />
+      <HomeExplore
+        locale={locale}
+        currency={currency}
+        birthInfo={birthInfo}
+        onRowClick={handleExploreClick}
+      />
 
       <HomeBand
         locale={locale}

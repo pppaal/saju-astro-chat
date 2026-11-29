@@ -81,8 +81,9 @@ describe('EN-only — locale input to the money path is always en', () => {
 
   it('currencyForLocale("ko") is USD and the price label is in dollars', () => {
     expect(currencyForLocale('ko')).toBe('USD')
-    expect(creditsFromLabel('ko')).toMatch(/^\$\d/)
     expect(resolveCheckoutCurrency('ko')).toBe('USD')
+    // 라벨은 서버가 확정한 청구 통화를 받는다(A22) — USD Price 가 다 있으니 '$'.
+    expect(creditsFromLabel('ko', resolveCheckoutCurrency('ko'))).toMatch(/^\$\d/)
   })
 })
 

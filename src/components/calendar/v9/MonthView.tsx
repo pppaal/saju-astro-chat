@@ -20,6 +20,7 @@
 import { useState } from 'react'
 import CounselorCTA from '@/components/report/CounselorCTA'
 import type { BirthSubject } from '@/lib/birth/sameBirth'
+import type { Currency } from '@/lib/config/pricing'
 import CrossCheckRow from '@/components/v9/CrossCheckRow'
 import { fill, pick, type Lang } from '@/components/v9/v9Copy'
 import type { MonthGridCellVM, MonthViewModel } from '@/lib/calendar-view/monthViewModel'
@@ -52,6 +53,8 @@ interface MonthViewProps {
   ctaSubject?: BirthSubject
   /** 처음 고를 날('YYYY-MM-DD') — 이 달이면 그 날, 아니면 오늘(일간에서 보던 날, QA CODE-6). */
   initialSelectedIso?: string
+  /** 상담사 CTA 가격 줄의 청구 통화 — 서버(page.tsx)의 resolveCheckoutCurrency(표시 == 청구, A22). */
+  currency: Currency
 }
 
 /** 고른 날 읽기 — 큰 날 행과 같은 말(그리드 마크 판정 · 엔진 한 줄 · '왜' 행) + '하루 전체 보기'. */
@@ -108,6 +111,7 @@ export default function MonthView({
   showCounselor = true,
   ctaSubject,
   initialSelectedIso,
+  currency,
 }: MonthViewProps) {
   const todayCell = vm.grid.cells.find((c) => c.isToday)
   const [selected, setSelected] = useState<number>(() => {
@@ -226,6 +230,7 @@ export default function MonthView({
           <CounselorCTA
             lang={locale}
             variant="v9"
+            currency={currency}
             funnelEvent="calendar.counselor_cta"
             question={{ ko: vm.cta.question, en: vm.cta.question }}
             subject={

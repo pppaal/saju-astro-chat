@@ -103,18 +103,24 @@ describe('EXPLORE_ROWS', () => {
     expect(tarot.price).toEqual({ fromCredits: CREDIT_COSTS.tarotReading.small })
     expect(counselor.price).toEqual({ fromCredits: CREDIT_COSTS.counselorTurn })
     for (const locale of ['en', 'ko'] as const) {
-      const label = explorePriceLabel(tarot.price, locale)
-      expect('from' in label).toBe(true)
-      if (!('from' in label)) continue
-      expect(label.from).toContain(String(CREDIT_COSTS.tarotReading.small))
-      expect(label.packs).toContain(creditsFromLabel(locale))
+      for (const currency of ['USD', 'KRW'] as const) {
+        const label = explorePriceLabel(tarot.price, locale, currency)
+        expect('from' in label).toBe(true)
+        if (!('from' in label)) continue
+        expect(label.from).toContain(String(CREDIT_COSTS.tarotReading.small))
+        expect(label.packs).toContain(creditsFromLabel(locale, currency))
+      }
     }
-    expect(explorePriceLabel(tarot.price, 'en')).toEqual({
+    expect(explorePriceLabel(tarot.price, 'en', 'USD')).toEqual({
       from: `From ${CREDIT_COSTS.tarotReading.small} credit${CREDIT_COSTS.tarotReading.small === 1 ? '' : 's'}`,
-      packs: `Credits from ${creditsFromLabel('en')}`,
+      packs: `Credits from ${creditsFromLabel('en', 'USD')}`,
     })
-    expect(explorePriceLabel('free', 'en')).toEqual({ free: 'Free' })
-    expect(explorePriceLabel('free', 'ko')).toEqual({ free: '무료' })
+    // 통화는 넘겨받은 청구 통화 그대로 — USD Price 미설정(KRW 청구)이면 영어 화면도 ₩(A22).
+    expect(explorePriceLabel(tarot.price, 'en', 'KRW')).toMatchObject({
+      packs: `Credits from ${creditsFromLabel('en', 'KRW')}`,
+    })
+    expect(explorePriceLabel('free', 'en', 'USD')).toEqual({ free: 'Free' })
+    expect(explorePriceLabel('free', 'ko', 'KRW')).toEqual({ free: '무료' })
   })
 
   it('행에는 이모지가 없다', () => {

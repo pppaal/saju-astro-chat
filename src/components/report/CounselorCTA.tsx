@@ -10,6 +10,8 @@
  *   (/integrated-report · /calendar).
  * - 'v9': v9 paper 화면(인생 흐름)의 검은 알약(CSS 모듈 클래스) + 캡션 + 가격 줄. 가격은
  *   PriceLine 이 SSOT(CREDIT_COSTS · creditsFromLabel)에서만 읽는다 — 숫자를 여기 적지 않는다.
+ *   v9 는 currency(서버의 resolveCheckoutCurrency 가 확정한 청구 통화)가 필수다 — 이 컴포넌트는
+ *   클라이언트라 STRIPE_PRICE_* 를 볼 수 없고, 로케일로 추측하면 /pricing 과 통화가 갈린다(A22).
  *
  * subject — 질문이 화면에 그린 차트의 판단(예: 그 달의 PUSH · HOLD 날짜)을 담을 때 그 차트의 본명.
  * 상담은 저장된 본명으로 열리므로, 저장된 본명이 subject.birth 와 같을 때만 question 을 싣고 아니면
@@ -22,9 +24,10 @@ import { getStoredBirthInfo, buildCounselorHref, type StoredBirthInfo } from '@/
 import { isSameBirth, type BirthSubject } from '@/lib/birth/sameBirth'
 import { trackFunnel, type FunnelEvent } from '@/lib/metrics/trackFunnel'
 import PriceLine from '@/components/v9/PriceLine'
+import type { Currency } from '@/lib/config/pricing'
 import s from './CounselorCTA.module.css'
 
-interface CounselorCTAProps {
+interface CounselorCTABaseProps {
   lang: 'ko' | 'en'
   /** 상담 채팅에 미리 채울 첫 질문(ko/en). */
   question?: { ko: string; en: string }
@@ -32,9 +35,12 @@ interface CounselorCTAProps {
   subject?: { birth: BirthSubject; genericQuestion: { ko: string; en: string } }
   /** 퍼널 집계용 이벤트 — 지정 시 CTA 클릭을 비콘으로 보낸다(서버 컴포넌트도 문자열로 전달 가능). */
   funnelEvent?: FunnelEvent
-  variant?: 'gold' | 'v9'
   className?: string
 }
+
+/** 'v9' 만 가격 줄을 그리므로 청구 통화가 필요하다 — 빠뜨리면 타입 오류(조용한 기본값 금지). */
+type CounselorCTAProps = CounselorCTABaseProps &
+  ({ variant?: 'gold'; currency?: never } | { variant: 'v9'; currency: Currency })
 
 const COPY = {
   label: { ko: '운명 상담사에게 물어보기', en: 'Ask the destiny counselor' },
@@ -67,14 +73,8 @@ function ArrowIcon() {
   )
 }
 
-export default function CounselorCTA({
-  lang,
-  question,
-  subject,
-  funnelEvent,
-  variant = 'gold',
-  className,
-}: CounselorCTAProps) {
+export default function CounselorCTA(props: CounselorCTAProps) {
+  const { lang, question, subject, funnelEvent, className } = props
   const [info, setInfo] = useState<StoredBirthInfo | null>(null)
   useEffect(() => {
     setInfo(getStoredBirthInfo())
@@ -87,7 +87,7 @@ export default function CounselorCTA({
     : `/destiny-counselor?lang=${lang}${q ? `&q=${encodeURIComponent(q)}` : ''}`
   const onClick = funnelEvent ? () => trackFunnel(funnelEvent) : undefined
 
-  if (variant === 'v9') {
+  if (props.variant === 'v9') {
     return (
       <div className={[s.cta, className].filter(Boolean).join(' ')} data-counselor-cta="v9">
         <Link href={href} prefetch={false} onClick={onClick} className={s.pill}>
@@ -95,7 +95,7 @@ export default function CounselorCTA({
           <ArrowIcon />
         </Link>
         <p className={s.cap}>{COPY.v9Sub[lang]}</p>
-        <PriceLine locale={lang} showLink={false} className={s.price} />
+        <PriceLine locale={lang} currency={props.currency} showLink={false} className={s.price} />
       </div>
     )
   }

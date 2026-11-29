@@ -24,6 +24,7 @@ import XLegend from '@/components/v9/XLegend'
 import StreakChip from '@/components/calendar/StreakChip'
 import { pick, type Lang } from '@/components/v9/v9Copy'
 import type { DayViewModel } from '@/lib/calendar-view/dayViewModel'
+import type { Currency } from '@/lib/config/pricing'
 import { HeroBand } from './MonthHero'
 import { DayToneCard, KkachiLine } from './TodayBlock'
 import EvidenceLadderV9 from './EvidenceLadderV9'
@@ -48,9 +49,17 @@ interface DayViewProps {
   onBackToMonth?: () => void
   /** 유료 상담사 CTA 를 그린다(기본 true) — 공개 샘플은 false. */
   showCounselor?: boolean
+  /** 상담사 CTA 가격 줄의 청구 통화 — 서버(page.tsx)의 resolveCheckoutCurrency(표시 == 청구, A22). */
+  currency: Currency
 }
 
-export default function DayView({ vm, locale, onBackToMonth, showCounselor = true }: DayViewProps) {
+export default function DayView({
+  vm,
+  locale,
+  onBackToMonth,
+  showCounselor = true,
+  currency,
+}: DayViewProps) {
   const { hero } = vm
   // '왜' 행은 톤 카드에 이미 있다 — 교차 목록 맨 위가 같은 근거면 뺀다(뷰모델: 맨 위 = '왜').
   const crossings = vm.why ? vm.crossings.slice(1) : vm.crossings
@@ -222,6 +231,7 @@ export default function DayView({ vm, locale, onBackToMonth, showCounselor = tru
           <CounselorCTA
             lang={locale}
             variant="v9"
+            currency={currency}
             funnelEvent="calendar.counselor_cta"
             question={{ ko: vm.cta.question, en: vm.cta.question }}
           />

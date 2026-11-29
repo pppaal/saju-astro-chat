@@ -24,6 +24,7 @@ import { formatBirthStamp } from '@/lib/birth/format'
 import { shareDomain } from '@/lib/share/site'
 import { KO_TO_SAJU_ELEMENT } from '@/lib/saju/elementBridge'
 import { getStemElement } from '@/lib/saju/stemBranchUtils'
+import { resolveCheckoutCurrency } from '@/lib/payments/prices'
 
 // 서버 컴포넌트 — Swiss Ephemeris 비용 서버에서 한 번에 치름.
 // 세션/쿼리 기반이므로 force-dynamic 필수 (정적 캐시 금지).
@@ -87,6 +88,8 @@ export default async function DestinypalPage({ searchParams }: { searchParams: P
         folioStamp={formatBirthStamp(birthStamp, lang)}
         folioRight={shareDomain()}
         dayMaster={stem && element ? { stem, element } : undefined}
+        // 상담사 CTA 가격 줄 — STRIPE_PRICE_* 는 서버 전용, /pricing · /api/checkout 과 같은 판정(A22).
+        currency={resolveCheckoutCurrency(lang)}
         // override 보기(?date=…)는 다른 사람일 수 있다 — 저장된 본명과 같을 때만 차트 질문(QA-8).
         ctaSubject={
           override

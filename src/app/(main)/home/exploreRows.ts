@@ -3,7 +3,8 @@
  *
  * - 행에는 이모지 · 아이콘 · 색이 없고 늘 펼쳐져 있다(v9.2 디자인).
  * - 가격은 숫자를 쓰지 않는다: 1회 비용은 CREDIT_COSTS(creditCosts.ts), 최저가는
- *   creditsFromLabel(pricing.ts — 첫구매 한정 starter 제외)에서 읽는다.
+ *   creditsFromLabel(pricing.ts — 첫구매 한정 starter 제외)에서 읽는다. 통화는 서버가
+ *   resolveCheckoutCurrency 로 확정해 내려준 청구 통화(표시 == 청구, A22).
  * - birthLink 행(인생 흐름 · 캘린더 · 리포트)은 저장된 출생 정보를 buildReportBirthQuery
  *   (date/time/lat/lng/tz/gender/lang)로 실어 그 사람 기준으로 연다. 저장된 게 없으면
  *   lang 만 실어 보내고 각 페이지가 샘플로 폴백한다.
@@ -14,7 +15,7 @@
  */
 
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
-import { creditsFromLabel } from '@/lib/config/pricing'
+import { creditsFromLabel, type Currency } from '@/lib/config/pricing'
 import {
   buildCounselorHref,
   buildReportBirthQuery,
@@ -144,16 +145,17 @@ export function exploreHref(row: ExploreRow, info: StoredBirthInfo | null, local
 
 /**
  * 가격 라벨 — 무료면 { free: 'Free' }, 유료면 { from: 'From 1 credit', packs: 'Credits from $4.99' }.
- * 숫자는 CREDIT_COSTS · creditsFromLabel(SSOT)에서만 온다.
+ * 숫자는 CREDIT_COSTS · creditsFromLabel(SSOT)에서만 온다. currency 는 서버가 확정한 청구 통화.
  */
 export function explorePriceLabel(
   price: ExplorePrice,
-  locale: Lang
+  locale: Lang,
+  currency: Currency
 ): { free: string } | { from: string; packs: string } {
   if (price === 'free') return { free: pick(HOME_COPY.free, locale) }
   const n = price.fromCredits
   return {
     from: fill(pick(n === 1 ? PRICE.fromCredit : PRICE.fromCredits, locale), { n }),
-    packs: fill(pick(PRICE.creditsFrom, locale), { price: creditsFromLabel(locale) }),
+    packs: fill(pick(PRICE.creditsFrom, locale), { price: creditsFromLabel(locale, currency) }),
   }
 }

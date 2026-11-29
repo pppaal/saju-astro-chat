@@ -15,6 +15,7 @@ import V9TopBar from '@/components/v9/V9TopBar'
 import CounselorCTA from '@/components/report/CounselorCTA'
 import { pick, type ElementKey, type Lang } from '@/components/v9/v9Copy'
 import type { LifetimeViewModel } from '@/lib/calendar-view/lifetimeViewModel'
+import type { Currency } from '@/lib/config/pricing'
 import { LIFE_COPY } from './lifeCopy'
 import LifeHero, { type LifeRiver } from './sections/LifeHero'
 import LifeReading from './sections/LifeReading'
@@ -40,6 +41,8 @@ export interface LifeFlowProps {
   folioRight: string
   /** 일주 한 줄(일주 아키타입) — 없으면 생략. */
   river: LifeRiver | null
+  /** 상담사 CTA 가격 줄의 청구 통화 — 서버의 resolveCheckoutCurrency(lang)(표시 == 청구, A22). */
+  currency: Currency
   /** 뒤로 — 기본 '/'. */
   backHref?: string
 }
@@ -52,6 +55,7 @@ export default function LifeFlow({
   folioStamp,
   folioRight,
   river,
+  currency,
   backHref = '/',
 }: LifeFlowProps) {
   return (
@@ -85,6 +89,7 @@ export default function LifeFlow({
         <CounselorCTA
           lang={locale}
           variant="v9"
+          currency={currency}
           className={s.cta}
           funnelEvent="destiny.counselor_cta"
           question={LIFE_COPY.counselorQuestion}

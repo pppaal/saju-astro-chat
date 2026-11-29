@@ -11,7 +11,7 @@
  *  - '두 체계가 같을 때만' 범례는 블록당 최대 하나
  *  - en 마크업에 한글 없음 · 이모지 없음
  *  - 겹침 행이 없으면(decadeCross = []) 정직한 빈 상태(오너 결정 13), 있으면 행 + 범례
- *  - 상담사 CTA v9 의 가격 줄 = creditsFromLabel(SSOT)
+ *  - 상담사 CTA v9 의 가격 줄 = creditsFromLabel(SSOT) · 통화는 서버가 내려준 청구 통화(A22)
  *  - 공유 블록: mini 카드엔 화면 기둥, 공유 페이로드엔 이름 둘뿐
  */
 import React from 'react'
@@ -31,7 +31,7 @@ vi.mock('@/lib/metrics/trackFunnel', () => ({
 import LifeFlow from '@/app/destiny/LifeFlow'
 import { splitRiver } from '@/app/destiny/sections/LifeHero'
 import { buildLifetimeViewModel } from '@/lib/calendar-view/lifetimeViewModel'
-import { creditsFromLabel } from '@/lib/config/pricing'
+import { creditsFromLabel, type Currency } from '@/lib/config/pricing'
 import type { DestinyLifetime, DestinyUserSummary } from '@/types/calendar'
 
 interface Sample {
@@ -59,7 +59,11 @@ const ORDER = [
   'share',
 ]
 
-function renderLife(lang: 'en' | 'ko', lifetime: DestinyLifetime = SAMPLE.lifetime) {
+function renderLife(
+  lang: 'en' | 'ko',
+  lifetime: DestinyLifetime = SAMPLE.lifetime,
+  currency: Currency = lang === 'ko' ? 'KRW' : 'USD'
+) {
   const vm = buildLifetimeViewModel(
     { lifetime, user: SAMPLE.user },
     { lang, todayIso: SAMPLE.todayIso, calendarHref: '/calendar' }
@@ -73,6 +77,7 @@ function renderLife(lang: 'en' | 'ko', lifetime: DestinyLifetime = SAMPLE.lifeti
       folioStamp={lang === 'ko' ? '1997년 3월 21일 14:30' : '1997.3.21 14:30'}
       folioRight="destinypal.com"
       river={splitRiver(SAMPLE.user.iljuArchetype?.[lang]?.character)}
+      currency={currency}
     />
   )
   return { vm, ...utils }
@@ -267,9 +272,17 @@ describe('LifeFlow — 샘플(en)', () => {
     expect(cta.textContent).toContain('Ask the destiny counselor')
     const price = cta.querySelector('[data-price-line]')!
     expect(price.textContent).toContain('From 1 credit')
-    expect(price.textContent).toContain(`Credits from ${creditsFromLabel('en')}`)
+    expect(price.textContent).toContain(`Credits from ${creditsFromLabel('en', 'USD')}`)
     fireEvent.click(cta.querySelector('a')!)
     expect(trackFunnel).toHaveBeenCalledWith('destiny.counselor_cta')
+  })
+
+  it('상담사 CTA v9: USD Price 미설정(KRW 청구)이면 영어 화면도 ₩ — /pricing · 결제창과 같은 통화(A22)', () => {
+    const { container } = renderLife('en', SAMPLE.lifetime, 'KRW')
+    const price = container.querySelector('[data-counselor-cta="v9"] [data-price-line]')!
+    expect(price.textContent).toContain(`Credits from ${creditsFromLabel('en', 'KRW')}`)
+    expect(price.textContent).toContain('₩')
+    expect(price.textContent).not.toContain('$')
   })
 
   it('공유: mini 카드엔 화면 기둥(연 · 월 · 일), 링크 공유 본문엔 사주 타입 · 인생 모양만', async () => {
@@ -313,6 +326,6 @@ describe('LifeFlow — 샘플(ko)', () => {
     expect(container.textContent).not.toMatch(/Two pulls|Supportive|Favorable/)
     expect(container.textContent).not.toMatch(EMOJI)
     const price = container.querySelector('[data-price-line]')!
-    expect(price.textContent).toContain(creditsFromLabel('ko'))
+    expect(price.textContent).toContain(creditsFromLabel('ko', 'KRW'))
   })
 })

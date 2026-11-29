@@ -81,10 +81,10 @@ const text = (el: Element | null) => (el?.textContent ?? '').replace(/\u00a0/g, 
 describe('DayView', () => {
   it('상담사 CTA — 기본은 그리고, showCounselor={false}(공개 샘플)면 없다(QA-8)', () => {
     const vm = buildDayViewModel(dayOf(), { lang: 'en', sex: '여', isToday: true })
-    const on = render(<DayView vm={vm} locale="en" />)
+    const on = render(<DayView vm={vm} locale="en" currency="USD" />)
     expect(on.container.querySelector('[data-counselor-cta]')).not.toBeNull()
     on.unmount()
-    const off = render(<DayView vm={vm} locale="en" showCounselor={false} />)
+    const off = render(<DayView vm={vm} locale="en" currency="USD" showCounselor={false} />)
     expect(off.container.querySelector('[data-counselor-cta]')).toBeNull()
   })
 
@@ -94,11 +94,11 @@ describe('DayView', () => {
     const monthVm = buildMonthViewModel(makeV9Month(), day, { lang: 'en' })
     expect(dayVm.why).toEqual(monthVm.today?.reason)
 
-    const d = render(<DayView vm={dayVm} locale="en" />)
+    const d = render(<DayView vm={dayVm} locale="en" currency="USD" />)
     const dayWhy = d.container.querySelector('[data-why-row] [data-kind="timing"]') as HTMLElement
     const dayHtml = dayWhy.outerHTML
     d.unmount()
-    const m = render(<MonthView vm={monthVm} locale="en" onOpenDay={() => {}} />)
+    const m = render(<MonthView vm={monthVm} locale="en" currency="USD" onOpenDay={() => {}} />)
     const monthWhy = m.container.querySelector(
       '[data-cal-section="today"] [data-why-row] [data-kind="timing"]'
     ) as HTMLElement
@@ -108,7 +108,7 @@ describe('DayView', () => {
 
   it('히어로 — 오늘 라벨 · 날짜 · 후크, 이날의 읽기 = 톤 단어 · 바람 단어', () => {
     const vm = buildDayViewModel(dayOf(), { lang: 'en', sex: '여', isToday: true })
-    const { container } = render(<DayView vm={vm} locale="en" />)
+    const { container } = render(<DayView vm={vm} locale="en" currency="USD" />)
     const hero = container.querySelector('[data-cal-section="day-hero"]') as HTMLElement
     expect(hero.textContent).toContain('Today · Thursday')
     expect(hero.textContent).toContain('2026.11.19')
@@ -120,7 +120,7 @@ describe('DayView', () => {
 
   it('DO / EASE, 분야별(이모지 아이콘 없음), 사다리 4칸', () => {
     const vm = buildDayViewModel(dayOf(), { lang: 'en', sex: '여', isToday: true })
-    const { container } = render(<DayView vm={vm} locale="en" />)
+    const { container } = render(<DayView vm={vm} locale="en" currency="USD" />)
     expect(container.querySelector('[data-try="do"]')?.querySelectorAll('li').length).toBe(
       vm.tryThis?.do.length
     )
@@ -135,7 +135,7 @@ describe('DayView', () => {
 
   it("겹치는 흐름 — '왜' 행은 카드에, 목록엔 나머지(흉 교차는 ▼), 범례는 한 번", () => {
     const vm = buildDayViewModel(dayOf(), { lang: 'en', sex: '여', isToday: true })
-    const { container } = render(<DayView vm={vm} locale="en" />)
+    const { container } = render(<DayView vm={vm} locale="en" currency="USD" />)
     const rows = container.querySelectorAll('[data-cal-section="day-cross"] [data-kind="timing"]')
     expect(rows).toHaveLength(vm.crossings.length - 1)
     expect(rows[0].textContent).toContain('Mars')
@@ -145,7 +145,7 @@ describe('DayView', () => {
 
   it('시진별 — 실제 창 · 시진 이름 · 상승궁을 나란히, 교차 마크(▲▼) 없음, 절정 시진만 생활 문장', () => {
     const vm = buildDayViewModel(dayOf(), { lang: 'en', sex: '여', isToday: true })
-    const { container } = render(<DayView vm={vm} locale="en" />)
+    const { container } = render(<DayView vm={vm} locale="en" currency="USD" />)
     const hours = Array.from(container.querySelectorAll('[data-hour-tone]'))
     expect(hours.map((h) => h.textContent)).toEqual([
       expect.stringContaining('05:15–07:15'),
@@ -164,7 +164,7 @@ describe('DayView', () => {
 
   it('시진 결(좋은 · 쉬어갈 · 보통) 보조 라벨은 시진 이름 칸 밖 — 좁은 폭에서 이름이 접혀도 남는다(QA R-VC-4)', () => {
     const vm = buildDayViewModel(dayOf(), { lang: 'en', sex: '여', isToday: true })
-    const { container } = render(<DayView vm={vm} locale="en" />)
+    const { container } = render(<DayView vm={vm} locale="en" currency="USD" />)
     const rows = Array.from(container.querySelectorAll('[data-hour-tone]'))
     const TONE = { good: 'Good hour', caution: 'Ease off', neutral: 'Neutral' } as const
     for (const row of rows) {
@@ -186,7 +186,7 @@ describe('DayView', () => {
       ...vm,
       hero: { ...vm.hero, headline: 'On the fence — today turns on your call.' },
     }
-    const { container } = render(<DayView vm={dashed} locale="en" />)
+    const { container } = render(<DayView vm={dashed} locale="en" currency="USD" />)
     expect(container.querySelector('h1')?.textContent).toBe(
       'On the fence\u00a0— today turns on your call.'
     )
@@ -198,7 +198,7 @@ describe('DayView', () => {
       sex: '여',
       isToday: false,
     })
-    const { container } = render(<DayView vm={vm} locale="en" />)
+    const { container } = render(<DayView vm={vm} locale="en" currency="USD" />)
     const hero = container.querySelector('[data-cal-section="day-hero"]') as HTMLElement
     expect(hero.textContent).toContain('Tuesday')
     expect(hero.textContent).not.toContain('Today ·')
@@ -212,7 +212,7 @@ describe('DayView', () => {
 
   it('오늘이면 사다리 일 칸에 NOW 점, 모서리 10-yr → today', () => {
     const vm = buildDayViewModel(dayOf(), { lang: 'en', sex: '여', isToday: true })
-    const { container } = render(<DayView vm={vm} locale="en" />)
+    const { container } = render(<DayView vm={vm} locale="en" currency="USD" />)
     const ladder = container.querySelector('[data-cal-section="ladder"]') as HTMLElement
     expect(ladder.textContent).toContain('10-yr → today')
     expect(ladder.querySelector('[data-scale="daily"][data-now]')).not.toBeNull()
@@ -220,7 +220,7 @@ describe('DayView', () => {
 
   it('제목 — 번호 칸마다 h2(화면 읽기용), 분야 이름은 h3(QA A11Y-6)', () => {
     const vm = buildDayViewModel(dayOf(), { lang: 'en', sex: '여', isToday: true })
-    const { container } = render(<DayView vm={vm} locale="en" />)
+    const { container } = render(<DayView vm={vm} locale="en" currency="USD" />)
     const h2 = Array.from(container.querySelectorAll('h2')).map((h) => h.textContent)
     expect(h2).toEqual(
       expect.arrayContaining([
@@ -263,7 +263,7 @@ describe('DayView', () => {
       sex: '여',
       isToday: true,
     })
-    const { container } = render(<DayView vm={vm} locale="en" />)
+    const { container } = render(<DayView vm={vm} locale="en" currency="USD" />)
     const row = container.querySelector('[data-hour-tone="neutral"]') as HTMLElement
     expect(row.textContent).toContain('11:15–13:15')
     expect(row.textContent).toContain('Neutral')
@@ -276,7 +276,7 @@ describe('DayView', () => {
 
   it('ko — 같은 구조를 한국어로', () => {
     const vm = buildDayViewModel(dayOf({}, 'ko'), { lang: 'ko', sex: '여', isToday: true })
-    const { container } = render(<DayView vm={vm} locale="ko" />)
+    const { container } = render(<DayView vm={vm} locale="ko" currency="USD" />)
     expect(container.textContent).toContain('오늘 · 목요일')
     expect(container.textContent).toContain('상승궁 전갈자리')
     expect(container.textContent).not.toMatch(EMOJI)
@@ -285,7 +285,9 @@ describe('DayView', () => {
   it('이달 전체 보기 → onBackToMonth', () => {
     const onBack = vi.fn()
     const vm = buildDayViewModel(dayOf(), { lang: 'en', sex: '여', isToday: true })
-    const { container } = render(<DayView vm={vm} locale="en" onBackToMonth={onBack} />)
+    const { container } = render(
+      <DayView vm={vm} locale="en" currency="USD" onBackToMonth={onBack} />
+    )
     fireEvent.click(container.querySelector('[data-back-to-month]') as HTMLElement)
     expect(onBack).toHaveBeenCalledTimes(1)
   })

@@ -38,6 +38,7 @@ import s from '@/components/calendar/v9/calendar.module.css'
 import type { MonthViewModel } from '@/lib/calendar-view/monthViewModel'
 import type { DayViewModel } from '@/lib/calendar-view/dayViewModel'
 import type { BirthSubject } from '@/lib/birth/sameBirth'
+import type { Currency } from '@/lib/config/pricing'
 
 export type CalendarTab = 'month' | 'day'
 
@@ -90,6 +91,11 @@ export interface CalendarClientProps {
    * 일반 질문을 싣는다(상담은 저장된 본명으로 열린다). 세션 보기는 생략.
    */
   ctaSubject?: BirthSubject
+  /**
+   * 상담사 CTA 가격 줄의 청구 통화 — 서버(page.tsx)가 resolveCheckoutCurrency(lang)로 확정해
+   * 내려준다. STRIPE_PRICE_* 는 서버 전용이라 이 트리는 직접 판정하지 않는다(표시 == 청구, A22).
+   */
+  currency: Currency
 }
 
 export default function CalendarClient({
@@ -104,6 +110,7 @@ export default function CalendarClient({
   backHref = '/',
   showCounselor = true,
   ctaSubject,
+  currency,
 }: CalendarClientProps) {
   const searchParams = useSearchParams()
   const [tab, setTab] = useState<CalendarTab>('month')
@@ -309,6 +316,7 @@ export default function CalendarClient({
             onOpenDay={openDay}
             showCounselor={showCounselor}
             ctaSubject={ctaSubject}
+            currency={currency}
             // 일간에서 보던 날이 이 달이면 그 날을 고른 채로(QA CODE-6 — 두 탭이 같은 날을 가리킨다).
             initialSelectedIso={dayData.iso}
           />
@@ -324,6 +332,7 @@ export default function CalendarClient({
             locale={locale}
             onBackToMonth={backToMonth}
             showCounselor={showCounselor}
+            currency={currency}
           />
         )}
       </main>
