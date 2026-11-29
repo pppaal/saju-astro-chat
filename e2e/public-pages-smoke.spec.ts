@@ -1,4 +1,5 @@
-﻿import { expect, test } from '@playwright/test'
+﻿import { expect, test, type Page } from '@playwright/test'
+import { QUEUED_REVEAL_MARKER } from '../src/hooks/useStreamSettledValue'
 
 const PUBLIC_ROUTES = [
   '/',
@@ -227,6 +228,115 @@ test.describe('One main landmark per page (D36)', () => {
       await expect(page.locator('main, [role="main"]')).toHaveCount(1)
       await expect(page.getByRole('main')).toHaveCount(1)
       await expect(page.locator('main')).toHaveAttribute('id', 'main-content')
+    })
+  }
+})
+
+// K1 — 'Skip to main content' 는 사이트 내비를 건너뛰어 본문의 시작에 포커스를 둔다.
+// 사이트 내비가 <main> 밖(GlobalHeader)인 화면은 <main> 자체, 자기 상단 바를 <main> 안에 그리는 화면
+// (홈 HomeNav · 인생 흐름 V9TopBar …)은 그 바 바로 뒤의 SkipTarget([data-skip-target]) 이 목적지다.
+// 첫 Tab 은 건너뛰기 링크, Enter 뒤 포커스는 그 자리, 다음 Tab 은 본문 컨트롤(상단 바 · 헤더가 아니다).
+// 소스 가드는 tests/a11y/singleMainLandmark.test.ts, 동작 단위 테스트는 tests/a11y/skipLink.test.tsx.
+// 샘플 본명(합성 데이터) — 1997-03-21 14:30 서울, 여(life-calendar-smoke 와 같은 override).
+const SKIP_SAMPLE_OVERRIDE =
+  'date=1997-03-21&time=14:30&lat=37.5665&lng=126.978&tz=Asia%2FSeoul&gender=female'
+const SKIP_LINK_ROUTES = [
+  { name: 'home', path: '/', ownTopBar: true },
+  { name: 'life flow', path: `/destiny?${SKIP_SAMPLE_OVERRIDE}`, ownTopBar: true },
+  { name: 'pricing', path: '/pricing', ownTopBar: false },
+  { name: 'blog', path: '/blog', ownTopBar: false },
+] as const
+const SKIP_INTERACTIVE_TAGS = ['A', 'BUTTON', 'INPUT', 'TEXTAREA', 'SELECT']
+
+/**
+ * 스트리밍 경계가 모두 공개되고 건너뛰기 링크와 본문(#main-content)의 컨트롤이 하이드레이트될 때까지
+ * (D37 accessibility.spec 와 같은 기준). 그 전엔 링크의 클릭 처리기가 없어 브라우저 해시 이동만 일어난다.
+ */
+async function waitForHydratedPage(page: Page): Promise<void> {
+  await page.waitForFunction(
+    (queuedMarker) => {
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_COMMENT)
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const data = (node as Comment).data
+        if (data === queuedMarker || data === '$?') return false
+      }
+      if (document.querySelector('div[hidden][id^="S:"]')) return false
+      const hydrated = (el: Element) => Object.keys(el).some((k) => k.startsWith('__reactFiber$'))
+      const skipLink = document.querySelector('a.skip-to-main')
+      const controls = Array.from(
+        document.querySelectorAll('#main-content a[href], #main-content button')
+      )
+      return !!skipLink && hydrated(skipLink) && controls.length > 0 && controls.every(hydrated)
+    },
+    QUEUED_REVEAL_MARKER,
+    { timeout: 90_000 }
+  )
+}
+
+test.describe('Skip link lands on the page content (K1)', () => {
+  for (const route of SKIP_LINK_ROUTES) {
+    test(`Tab → skip link → Enter → content start: ${route.name}`, async ({ page }) => {
+      // 인생 흐름은 서버가 Swiss Ephemeris 로 그 자리에서 계산한다 — 첫 진입이 느릴 수 있다.
+      test.setTimeout(180_000)
+      await page.addInitScript(() => {
+        try {
+          window.localStorage.setItem('destinypal-consent', 'granted')
+        } catch {
+          // storage unavailable — the banner sits after the page content either way
+        }
+      })
+      await page.goto(route.path, { waitUntil: 'domcontentloaded', timeout: 150_000 })
+      await waitForHydratedPage(page)
+
+      // 목적지는 페이지마다 정확히 하나 — <main> 하나, SkipTarget 은 <main> 안에 상단 바가 있을 때만 하나.
+      await expect(page.locator('main, [role="main"]')).toHaveCount(1)
+      await expect(page.locator('[data-skip-target]')).toHaveCount(route.ownTopBar ? 1 : 0)
+
+      await page.keyboard.press('Tab')
+      const skipLink = page.getByRole('link', { name: 'Skip to main content' })
+      await expect(skipLink).toBeFocused()
+      await expect(skipLink).toHaveAttribute('href', '#main-content')
+
+      await page.keyboard.press('Enter')
+      const target = route.ownTopBar
+        ? page.locator('#main-content [data-skip-target]')
+        : page.locator('#main-content')
+      await expect(target).toBeFocused()
+      expect(new URL(page.url()).pathname).toBe(new URL(route.path, page.url()).pathname)
+
+      await page.keyboard.press('Tab')
+      const next = await page.evaluate(() => {
+        const el = document.activeElement
+        const main = document.getElementById('main-content')
+        if (!el || !main || el === document.body) return null
+        const target = main.querySelector('[data-skip-target]') ?? main
+        const follows =
+          target === main
+            ? main.contains(el) && el !== main
+            : !!(target.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
+        const section = el.closest('section')
+        return {
+          tag: el.tagName,
+          inMain: main.contains(el),
+          followsTarget: follows,
+          // 사이트 내비 — <main> 밖 GlobalHeader(role=banner) · <main> 안 홈 내비 · v9 상단 바 · 헤더.
+          inTopBar: !!el.closest('header, [role="banner"], [data-home-nav], [data-v9-topbar]'),
+          // 페이지 h1 과 같은 구역(히어로)의 컨트롤.
+          inHero: !!section?.querySelector('h1'),
+          label: (el.getAttribute('aria-label') || el.textContent || '')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .slice(0, 60),
+        }
+      })
+      const trail = JSON.stringify(next)
+      expect(next, 'the Tab after the skip stays in the page').not.toBeNull()
+      expect(SKIP_INTERACTIVE_TAGS, trail).toContain(next!.tag)
+      expect(next!.inMain, trail).toBe(true)
+      expect(next!.followsTarget, trail).toBe(true)
+      expect(next!.inTopBar, trail).toBe(false)
+      // 홈 — 건너뛰면 히어로(H1 #home-headline 의 구역) CTA 에 선다.
+      if (route.path === '/') expect(next!.inHero, trail).toBe(true)
     })
   }
 })
