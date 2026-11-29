@@ -3,6 +3,7 @@
 // https://nextjs.org/docs/app/building-your-application/optimizing/instrumentation
 
 import * as Sentry from '@sentry/nextjs'
+import { SENTRY_PRIVACY_OPTIONS } from '@/lib/logger/sentryInitOptions'
 
 // Export error handler for nested React Server Components
 export const onRequestError = Sentry.captureRequestError
@@ -67,6 +68,8 @@ export async function register() {
       environment: process.env.NODE_ENV,
       tracesSampleRate: process.env.NODE_ENV === 'production' ? 0.1 : 1.0,
       debug: false,
+      // v11 은 dataCollection 미지정 시 쿠키·본문·헤더·GenAI 입출력을 수집한다 — v10 기본값 유지.
+      ...SENTRY_PRIVACY_OPTIONS,
       beforeSend(event, hint) {
         if (shouldDropEvent(event, hint)) return null
         return event
@@ -83,6 +86,7 @@ export async function register() {
       environment: process.env.NODE_ENV,
       tracesSampleRate: process.env.NODE_ENV === 'production' ? 0.1 : 1.0,
       debug: false,
+      ...SENTRY_PRIVACY_OPTIONS,
       // Edge 도 같은 필터 적용 — 작은 부분이지만 일관성.
       beforeSend(event, hint) {
         if (shouldDropEvent(event, hint)) return null

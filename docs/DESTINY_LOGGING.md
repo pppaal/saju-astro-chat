@@ -42,6 +42,12 @@ Behavior:
   failures are swallowed to avoid a logging loop. `@/lib/telemetry`
   (`captureServerError`, `captureException`) uses the same sink and must not
   import the logger, so there is no logger <-> telemetry import cycle.
+- Every `Sentry.init` (browser, Node, Edge) spreads `SENTRY_PRIVACY_OPTIONS`
+  from `@/lib/logger/sentryInitOptions`. Since `@sentry/nextjs` 11 an unset
+  `dataCollection` sends cookies, request/response bodies, headers and GenAI
+  prompts/completions; the baseline keeps the v10 default (none of those, PII
+  headers and query keys denied). `tests/lib/logger/sentryInitOptions.test.ts`
+  fails if an init call drops or overrides it.
 
 The logger writes to the console / Sentry only. It does **not** write to the
 database, and there is no `UserInteraction` (or destiny-envelope) write path.

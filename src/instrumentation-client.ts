@@ -3,6 +3,7 @@
 // This file is automatically loaded by Next.js on the client
 
 import * as Sentry from '@sentry/nextjs'
+import { SENTRY_PRIVACY_OPTIONS } from '@/lib/logger/sentryInitOptions'
 
 Sentry.init({
   dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
@@ -17,6 +18,9 @@ Sentry.init({
 
   // Debug mode
   debug: false,
+
+  // Keep the v10 data-collection defaults (v11 collects cookies, bodies and headers when unset).
+  ...SENTRY_PRIVACY_OPTIONS,
 
   // Filter out browser-specific noise
   beforeSend(event, hint) {
