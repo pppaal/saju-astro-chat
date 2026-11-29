@@ -50,7 +50,7 @@ export default async function SibsinHubPage() {
   }
 
   return (
-    <main style={{ maxWidth: 820, margin: '0 auto', padding: '32px 20px 72px' }}>
+    <div style={{ maxWidth: 820, margin: '0 auto', padding: '32px 20px 72px' }}>
       <JsonLd
         data={generateJsonLd({
           type: 'WebPage',
@@ -136,6 +136,6 @@ export default async function SibsinHubPage() {
         </Link>
         {isKo ? ' 에서 볼 수 있습니다.' : '.'}
       </p>
-    </main>
+    </div>
   )
 }

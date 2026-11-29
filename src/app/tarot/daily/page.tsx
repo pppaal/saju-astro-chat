@@ -163,7 +163,7 @@ export default function DailyTarotPage() {
     : null
 
   return (
-    <main
+    <div
       style={{
         minHeight: '100vh',
         background:
@@ -395,6 +395,6 @@ export default function DailyTarotPage() {
           </div>
         )}
       </div>
-    </main>
+    </div>
   )
 }

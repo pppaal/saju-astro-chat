@@ -51,7 +51,7 @@ export default function DeckSelector({
         <CreditBadge variant="compact" />
       </div>
 
-      <main className={styles.deckSelectMain}>
+      <div className={styles.deckSelectMain}>
         <div className={styles.deckSelectContent}>
           {userTopic && (
             <div className={styles.userQuestionBanner}>
@@ -135,7 +135,7 @@ export default function DeckSelector({
             {isKo ? '\uCE74\uB4DC \uBF51\uAE30' : 'Draw Cards'} →
           </button>
         </div>
-      </main>
+      </div>
     </div>
   )
 }

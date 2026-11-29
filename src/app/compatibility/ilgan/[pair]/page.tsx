@@ -136,7 +136,7 @@ export default async function IlganCompatPage({ params }: Props) {
   const sib = (s: string) => (isKo ? s : (SIBSIN_EN[s] ?? s))
 
   return (
-    <main style={{ maxWidth: 760, margin: '0 auto', padding: '32px 20px 72px' }}>
+    <div style={{ maxWidth: 760, margin: '0 auto', padding: '32px 20px 72px' }}>
       <JsonLd
         data={generateJsonLd({
           type: 'Article',
@@ -364,6 +364,6 @@ export default async function IlganCompatPage({ params }: Props) {
           {isKo ? '무료 궁합 리포트 받기' : 'Get the free compatibility report'}
         </Link>
       </section>
-    </main>
+    </div>
   )
 }

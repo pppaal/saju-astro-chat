@@ -86,7 +86,7 @@ export default async function SibsinDetailPage({ params }: Props) {
   const isKo = l === 'ko'
 
   return (
-    <main style={{ maxWidth: 760, margin: '0 auto', padding: '32px 20px 72px' }}>
+    <div style={{ maxWidth: 760, margin: '0 auto', padding: '32px 20px 72px' }}>
       <JsonLd
         data={generateJsonLd({
           type: 'Article',
@@ -259,6 +259,6 @@ export default async function SibsinDetailPage({ params }: Props) {
           {isKo ? '무료로 내 명식 보기' : 'Get your free chart'}
         </Link>
       </section>
-    </main>
+    </div>
   )
 }

@@ -55,7 +55,7 @@ export default async function ZodiacCompatIndexPage() {
   })
 
   return (
-    <main
+    <div
       style={{
         minHeight: '100vh',
         background:
@@ -189,6 +189,6 @@ export default async function ZodiacCompatIndexPage() {
           ))}
         </div>
       </div>
-    </main>
+    </div>
   )
 }

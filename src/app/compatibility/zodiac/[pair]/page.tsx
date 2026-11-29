@@ -106,7 +106,7 @@ export default async function ZodiacCompatPage({ params }: Props) {
   })
 
   return (
-    <main
+    <div
       style={{
         minHeight: '100vh',
         background:
@@ -260,6 +260,6 @@ export default async function ZodiacCompatPage({ params }: Props) {
           ))}
         </ul>
       </div>
-    </main>
+    </div>
   )
 }

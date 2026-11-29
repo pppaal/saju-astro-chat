@@ -181,7 +181,7 @@ export default async function TarotCardPage({ params }: Props) {
   )
 
   return (
-    <main
+    <div
       style={{
         minHeight: '100vh',
         background:
@@ -309,6 +309,6 @@ export default async function TarotCardPage({ params }: Props) {
           </Link>
         </nav>
       </div>
-    </main>
+    </div>
   )
 }

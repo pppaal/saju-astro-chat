@@ -60,7 +60,7 @@ export default async function IljuHubPage() {
   }
 
   return (
-    <main style={{ maxWidth: 860, margin: '0 auto', padding: '32px 20px 72px' }}>
+    <div style={{ maxWidth: 860, margin: '0 auto', padding: '32px 20px 72px' }}>
       <JsonLd
         data={generateJsonLd({
           type: 'WebPage',
@@ -138,6 +138,6 @@ export default async function IljuHubPage() {
           ? '일간 10개 × 일지 12개 중 60개만 존재합니다 — 양간은 양지, 음간은 음지와만 짝하기 때문입니다.'
           : 'Only 60 of the 10 × 12 combinations exist: yang stems pair only with yang branches, yin with yin.'}
       </p>
-    </main>
+    </div>
   )
 }

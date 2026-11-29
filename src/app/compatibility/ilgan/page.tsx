@@ -55,7 +55,7 @@ export default async function IlganHubPage() {
   ).filter((c) => c.mutualPrimarySpouse)
 
   return (
-    <main style={{ maxWidth: 880, margin: '0 auto', padding: '32px 20px 72px' }}>
+    <div style={{ maxWidth: 880, margin: '0 auto', padding: '32px 20px 72px' }}>
       <JsonLd
         data={generateJsonLd({
           type: 'WebPage',
@@ -182,6 +182,6 @@ export default async function IlganHubPage() {
         </Link>
         {isKo ? '로 사주 전체와 점성 시너스트리를 함께 보세요.' : '.'}
       </p>
-    </main>
+    </div>
   )
 }

@@ -134,7 +134,7 @@ export default async function IljuDetailPage({ params }: Props) {
   const chungList = p.relations.chung ? iljuWithBranch(p.relations.chung) : []
 
   return (
-    <main style={{ maxWidth: 760, margin: '0 auto', padding: '32px 20px 72px' }}>
+    <div style={{ maxWidth: 760, margin: '0 auto', padding: '32px 20px 72px' }}>
       <JsonLd
         data={generateJsonLd({
           type: 'Article',
@@ -333,6 +333,6 @@ export default async function IljuDetailPage({ params }: Props) {
           {isKo ? '무료로 내 명식 보기' : 'Get your free chart'}
         </Link>
       </section>
-    </main>
+    </div>
   )
 }

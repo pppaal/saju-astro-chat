@@ -68,7 +68,7 @@ export default async function TarotCardsIndexPage() {
   })
 
   return (
-    <main
+    <div
       style={{
         minHeight: '100vh',
         background:
@@ -166,6 +166,6 @@ export default async function TarotCardsIndexPage() {
           )
         })}
       </div>
-    </main>
+    </div>
   )
 }

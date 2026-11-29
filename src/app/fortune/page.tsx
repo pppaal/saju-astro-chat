@@ -73,7 +73,7 @@ export default async function FortuneIndexPage() {
   })
 
   return (
-    <main
+    <div
       style={{
         minHeight: '100vh',
         background:
@@ -183,6 +183,6 @@ export default async function FortuneIndexPage() {
           )}
         </p>
       </div>
-    </main>
+    </div>
   )
 }
