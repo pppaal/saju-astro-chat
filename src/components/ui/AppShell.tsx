@@ -106,7 +106,11 @@ export function AppShell({
         backgroundColor: theme === 'cosmic' ? '#07091a' : '#fafaf9',
         color: theme === 'cosmic' ? '#f8fafc' : '#1c1917',
         paddingTop: 'env(safe-area-inset-top)',
-        paddingBottom: 'env(safe-area-inset-bottom)',
+        // 셸은 문서와 따로 스크롤되는 고정 판이라 html 의 scroll-padding · 문서 끝 빈칸이 닿지 않는다 —
+        // 아래 겹층(동의 배너 등)이 떠 있는 동안 그 높이만큼 아래를 비우고 스크롤 여백을 둬, 맨 아래
+        // 입력창이 배너 뒤에 숨은 채 포커스를 받지 않게 한다(WCAG 2.4.11, K2). 겹층이 없으면 0.
+        paddingBottom: 'calc(env(safe-area-inset-bottom) + var(--bottom-overlay-h, 0px))',
+        scrollPaddingBottom: 'var(--bottom-overlay-h, 0px)',
         paddingLeft: 'env(safe-area-inset-left)',
         paddingRight: 'env(safe-area-inset-right)',
       }}

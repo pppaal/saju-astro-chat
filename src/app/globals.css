@@ -213,6 +213,10 @@ html {
   color-scheme: dark;
   scrollbar-gutter: stable;
   overflow-y: scroll;
+  /* 화면 아래에 떠 있는 겹층(동의 배너 · 설치 안내 · 알림 배너)이 가리는 높이 — 브라우저가 Tab 으로
+     옮긴 컨트롤을 그 위로 스크롤해 보인다(WCAG 2.4.11, K2). 값은 useBottomOverlayInset 이 겹층이
+     떠 있는 동안만 단다 — 없으면 0 이라 전과 같다. */
+  scroll-padding-bottom: var(--bottom-overlay-h, 0px);
   /* 예전 layout.tsx <html> 인라인 style(#07091a)을 옮겨 왔다 — 인라인은 아래
      paper 규칙까지 이겨 버리므로 CSS 로 둔다. */
   background-color: #07091a;
@@ -366,6 +370,22 @@ body {
 
 #main-content {
   flex: 1;
+}
+
+/* 문서 맨 끝의 빈칸 — 아래 겹층이 떠 있는 동안 그 높이만큼(없으면 0). 스크롤이 끝까지 내려가도
+   푸터 링크 같은 마지막 컨트롤이 겹층 뒤에 남지 않고 그 위로 올라온다(WCAG 2.4.11, K2).
+   flex: none — 넘치는 body(height 100%) 안에서 줄어들어 사라지지 않게. */
+body::after {
+  content: '';
+  flex: none;
+  height: var(--bottom-overlay-h, 0px);
+}
+
+/* 모달(aria-modal)이 열려 있는 동안 아래 겹층은 그 밑으로 — 모달은 포커스를 가두는데, 위에 남은
+   배너가 모달 버튼(예: 생일 입력의 'See my reading')을 덮으면 키보드로는 그 버튼을 볼 수도, 배너를
+   닫을 수도 없다(K2). 가장 낮은 모달 층(ShareImageModal 60)보다 아래. 모달이 닫히면 제 층으로. */
+html:has([aria-modal='true']) [data-bottom-overlay] {
+  z-index: 50;
 }
 
 /* ============ Destiny / Couple chart modal animations ============ */
