@@ -54,7 +54,10 @@ export function PurchasesSection({ purchases, loading, locale, onRefunded }: Pro
       })
       const data = await res.json()
       if (!res.ok) {
-        const errMsg = data?.error?.message || data?.error?.code || `요청 실패 (${res.status})`
+        const errMsg =
+          data?.error?.message ||
+          data?.error?.code ||
+          (locale === 'ko' ? `요청 실패 (${res.status})` : `Request failed (${res.status})`)
         setRefundError(String(errMsg))
         return
       }
