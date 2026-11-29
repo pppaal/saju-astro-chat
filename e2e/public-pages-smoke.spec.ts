@@ -200,6 +200,37 @@ test.describe('Streaming swap leaves no duplicate DOM', () => {
   }
 })
 
+// D36 — 한 페이지에 <main> 랜드마크는 하나, 루트 레이아웃의 <main id="main-content"> 뿐이다.
+// 페이지 · 클라이언트가 자기 <main> 을 또 그리면 중첩 랜드마크(axe landmark-no-duplicate-main)가
+// 되고 엄격한 'main' 로케이터가 깨진다. 소스 가드는 tests/a11y/singleMainLandmark.test.ts,
+// 여기선 실제 렌더(게이트 · 클라이언트 화면 포함)를 싸게 본다.
+const ONE_MAIN_ROUTES = [
+  '/',
+  '/pricing',
+  '/destiny', // 출생 정보 없음 → BirthGate
+  '/calendar', // 출생 정보 없음 → BirthGate
+  '/calendar/preview', // CalendarClient
+  '/blog',
+  '/faq',
+  '/about',
+  '/tarot/cards',
+  '/saju/ilju',
+  '/compatibility',
+] as const
+
+test.describe('One main landmark per page (D36)', () => {
+  for (const route of ONE_MAIN_ROUTES) {
+    test(`exactly one <main>: ${route}`, async ({ page }) => {
+      await page.goto(route, { waitUntil: 'load', timeout: 60000 })
+      await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {})
+      // 숨은 사본까지 센다(스트리밍 교체 중 서버 사본 포함) — 정착하면 정확히 하나.
+      await expect(page.locator('main, [role="main"]')).toHaveCount(1)
+      await expect(page.getByRole('main')).toHaveCount(1)
+      await expect(page.locator('main')).toHaveAttribute('id', 'main-content')
+    })
+  }
+})
+
 // 영어 전용(owner decision 20 · L2) — 한국어 브라우저(Accept-Language ko-KR + locale=ko 쿠키)로
 // 와도 화면 글자 · 접근성 속성(aria-label/title/alt/placeholder) · <title>/<meta description> 에
 // 한글이 보이지 않는다. 한자(甲子 등 v9 디자인 글리프)는 한글이 아니라 걸리지 않는다.
