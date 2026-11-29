@@ -79,7 +79,9 @@ Full details: `docs/TESTING_AND_GUARDRAILS.md`.
   never swallow a transient DB error into a "success". Add tests.
 - **Security**: route handlers go through `withApiMiddleware`; admin via
   `createAdminGuard`. Don't add a plaintext fallback to token crypto.
-- **i18n**: user-facing strings and prompts come in ko/en pairs.
+- **i18n**: user-facing strings and prompts come in ko/en pairs. The site ships
+  EN-only for now — every locale decision goes through `enabledLocale()` in
+  `src/i18n/localeSwitch.ts` (`KO_ENABLED = false`); flipping it restores Korean.
 - **pricing.ts** is the single source of truth for credit packs — read from it.
 - Prefer extending existing modules over adding new top-level structure; respect
   `docs/REPO_STRUCTURE.md` (source vs generated output).
