@@ -185,7 +185,8 @@ test.describe('Color Contrast', () => {
 // 배너)뿐이라, domcontentloaded 직후 누른 다섯 번의 Tab 이 건너뛰기 → 배너 → 문서 밖(BODY)으로
 // 나갔다(wave 19 빌드 3/4, wave 18 a8d5b85 빌드도 chromium 2/10 실패 — 회귀가 아니라 테스트가 일렀다).
 // 공개 · 하이드레이션 때 DOM 노드와 포커스는 그대로 남고, 공개 뒤 순서는 건너뛰기 → 헤더 → 본문 →
-// … → 배너(맨 끝)다 — 실제 키보드 사용자가 아니라 테스트의 시점이 문제였다.
+// … → 배너(맨 끝)다. 같은 조사에서 나온 실제 결함(이미 고른 방문자에게 배너가 떴다 사라지며 그 위의
+// 포커스를 잃던 것)은 ConsentContext 에서 고쳤고 아래 'returning visitor' 테스트가 지킨다.
 
 /** 스트리밍 경계가 모두 공개되고 본문(#main-content)의 컨트롤이 모두 하이드레이트될 때까지 기다린다. */
 async function waitForInteractivePage(page: Page): Promise<void> {
@@ -319,6 +320,52 @@ test.describe('Keyboard Navigation', () => {
       }
     })
   }
+
+  // D37 — 이미 고른 방문자에겐 로드 중에도 배너가 뜨지 않는다. 배너가 떴다가 공개 뒤에 사라지면,
+  // 그 사이 Tab 으로 배너 버튼에 온 키보드 사용자의 포커스가 BODY 로 떨어진다(고치기 전: 첫 프레임을
+  // 1.5초 늦추면 배너가 ~1.4초 보였다). 첫 프레임을 늦춰(느린 기기 · 늦은 CSS) 공개 대기를 넓혀 본다.
+  test('returning visitor: the consent banner never appears while the page loads', async ({
+    page,
+  }) => {
+    await page.addInitScript((delayMs) => {
+      try {
+        window.localStorage.setItem('destinypal-consent', 'granted')
+      } catch {
+        // storage blocked — the visitor is then new, and the mount check below fails loudly
+      }
+      const t0 = performance.now()
+      const raf = window.requestAnimationFrame.bind(window)
+      window.requestAnimationFrame = (cb) => {
+        const wait = delayMs - (performance.now() - t0)
+        if (wait <= 0) return raf(cb)
+        return window.setTimeout(() => raf(cb), wait) as unknown as number
+      }
+      const probe = window as unknown as { __consentBannerMounts: number }
+      probe.__consentBannerMounts = 0
+      new MutationObserver((records) => {
+        for (const record of records) {
+          record.addedNodes.forEach((node) => {
+            if (!(node instanceof Element)) return
+            if (
+              node.matches('[data-consent-theme]') ||
+              node.querySelector('[data-consent-theme]')
+            ) {
+              probe.__consentBannerMounts++
+            }
+          })
+        }
+      }).observe(document, { childList: true, subtree: true })
+    }, 1200)
+
+    await page.goto('/', { waitUntil: 'domcontentloaded' })
+    await waitForInteractivePage(page)
+
+    const mounts = await page.evaluate(
+      () => (window as unknown as { __consentBannerMounts: number }).__consentBannerMounts
+    )
+    expect(mounts, 'consent banner mounted for a visitor who already chose').toBe(0)
+    await expect(page.locator('[data-consent-theme]')).toHaveCount(0)
+  })
 
   test('escape key should work for closing modals', async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' })
