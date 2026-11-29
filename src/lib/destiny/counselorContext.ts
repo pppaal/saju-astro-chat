@@ -150,6 +150,10 @@ export const COUNSELOR_SHINSAL_LABEL: Readonly<Record<string, string>> = {
   괴강: '카리스마·강고',
   양인: '날카로움·과격',
   귀문관: '집착·예민',
+  // 현침 — 사주 화면·리포트·캘린더와 같은 엔진 hit(글자 모양 규칙, 오너 결정 18).
+  // 예전엔 화이트리스트에 없어 상담사만 이 신살을 몰랐다(오너 결정 21 · A15). 라벨은
+  // interpretations.json 현침 effect('예리하고 분석적이지만 말이 날카로워…')의 압축.
+  현침: '예리함·날선 말',
   원진: '미묘한 반감',
   고신: '고독 기질',
   금여성: '배우자 복·기품',
@@ -182,6 +186,7 @@ const COUNSELOR_SHINSAL_MEAN_EN: Readonly<Record<string, string>> = {
   괴강: 'charisma, force',
   양인: 'sharp, aggressive',
   귀문관: 'obsessive, sensitive',
+  현침: 'keen, sharp-tongued',
   원진: 'subtle aversion',
   고신: 'solitary streak',
   금여성: 'spouse fortune, grace',

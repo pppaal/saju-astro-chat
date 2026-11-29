@@ -179,4 +179,45 @@ describe('상담사 신살 화이트리스트 = 엔진 신살 이름 (SDR-06)', 
     expect(enLine).toContain('Literary Star(H, study, creativity)')
     expect(enLine).not.toContain('Heaven-Earth Net')
   })
+
+  // A15 (오너 결정 21) — 현침은 사주 화면·리포트·캘린더가 내는 엔진 hit 그대로 상담사에도 간다.
+  // 甲申 일주 = 현침 대표형(甲 × 申, CONVENTIONS §8.1). EN 이름은 칩·캘린더와 같은 정본.
+  it('현침 is whitelisted with the canonical EN name (Hanging Needle Star)', () => {
+    expect(COUNSELOR_SHINSAL_LABEL['현침']).toBe('예리함·날선 말')
+    expect(COUNSELOR_SHINSAL_EN['현침']).toEqual({
+      name: 'Hanging Needle Star',
+      mean: 'keen, sharp-tongued',
+    })
+  })
+
+  it('1990-01-19 10:00 F Seoul (己巳 丁丑 甲申 己巳): 현침 on the day pillar, ko and en', async () => {
+    const b = birth('1990-01-19')
+    const now = new Date('2026-11-25T12:00:00Z')
+    const ko = await buildDestinyContext(b, now, 'ko', undefined, SAJU_ONLY)
+    expect(ko.stable).toContain('일 甲申')
+    const koLine = ko.stable.split('\n').find((l) => l.startsWith('신살:')) ?? ''
+    expect(koLine).toContain('현침(일, 예리함·날선 말)')
+    const en = await buildDestinyContext(b, now, 'en', undefined, SAJU_ONLY)
+    const enLine = en.stable.split('\n').find((l) => l.startsWith('sinsal:')) ?? ''
+    expect(enLine).toContain('Hanging Needle Star(D, keen, sharp-tongued)')
+    expect(enLine).not.toMatch(/[\uAC00-\uD7A3]/)
+  })
+
+  it('time unknown (3 pillars): 현침 still on the 甲申 day pillar, nothing from an hour pillar', async () => {
+    const b: DestinyBirth = { ...birth('1990-01-19'), birthTime: '12:00', birthTimeUnknown: true }
+    const now = new Date('2026-11-25T12:00:00Z')
+    const ko = await buildDestinyContext(b, now, 'ko', undefined, SAJU_ONLY)
+    const koLine = ko.stable.split('\n').find((l) => l.startsWith('신살:')) ?? ''
+    expect(koLine).toContain('현침(일, 예리함·날선 말)')
+    expect(koLine).not.toMatch(/현침\([^)]*시/)
+  })
+
+  it('a chart without needle characters gets no 현침 line (1990-01-09, 甲戌 day, no 卯·午·申)', async () => {
+    const b: DestinyBirth = { ...birth('1990-01-09'), gender: 'male' }
+    const now = new Date('2026-11-25T12:00:00Z')
+    const ko = await buildDestinyContext(b, now, 'ko', undefined, SAJU_ONLY)
+    expect(ko.stable).not.toContain('현침')
+    const en = await buildDestinyContext(b, now, 'en', undefined, SAJU_ONLY)
+    expect(en.stable).not.toContain('Hanging Needle')
+  })
 })
