@@ -101,9 +101,7 @@ test.describe('Credit Management Flow', () => {
 
     // 구독 Free/Premium 플랜은 없어졌다 — /pricing 은 pricing.ts 의 크레딧 팩 그리드(starter 제외).
     for (const pack of ['mini', 'standard', 'plus', 'mega', 'ultimate']) {
-      await expect(page.getByTestId(`buy-pack-${pack}`).filter({ visible: true })).toBeVisible({
-        timeout: 15000,
-      })
+      await expect(page.getByTestId(`buy-pack-${pack}`)).toBeVisible({ timeout: 15000 })
     }
   })
 
