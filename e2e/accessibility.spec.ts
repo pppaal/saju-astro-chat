@@ -15,7 +15,7 @@ test.describe('Page Structure', () => {
   })
 
   test('should have a lang attribute (default locale en)', async ({ page }) => {
-    // 기본 로케일은 en — 한국어는 쿠키/Accept-Language 로 ko.
+    // 영어 전용(owner decision 20, src/i18n/localeSwitch.ts) — 모든 방문자가 en.
     await page.goto('/', { waitUntil: 'domcontentloaded' })
     const lang = await page.locator('html').getAttribute('lang')
     expect(lang).toBe('en')

@@ -108,9 +108,13 @@ test.describe('Public pages smoke', () => {
 
   // /free 는 홈으로 통합됐다(next.config redirects). 308 이고 쿼리를 그대로 넘겨야
   // 소셜 바이오·공유 QR(?s=card)·푸시 링크가 끊기지 않는다.
+  // 영어 전용(owner decision 20): /ko · /ko/* 는 영어 URL 로 308(쿼리 유지, ?lang 핀 제거),
+  // /ko/free 는 영어 홈으로 바로 간다.
   for (const [from, to] of [
     ['/free?s=card', '/?s=card'],
-    ['/ko/free?s=card', '/ko?s=card'],
+    ['/ko/free?s=card', '/?s=card'],
+    ['/ko', '/'],
+    ['/ko/pricing?lang=ko&x=1', '/pricing?x=1'],
   ] as const) {
     test(`${from} permanently redirects to ${to}`, async ({ request }) => {
       const res = await request.get(from, { maxRedirects: 0 })
