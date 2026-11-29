@@ -84,7 +84,7 @@ function AuthErrorContent() {
   const retryHref = `/auth/signin?callbackUrl=${encodeURIComponent(callbackUrl)}`
 
   return (
-    <main className="flex min-h-[100svh] items-start justify-center bg-[#03060d] px-4 pt-24 text-slate-100 sm:pt-32">
+    <div className="flex min-h-[100svh] items-start justify-center bg-[#03060d] px-4 pt-24 text-slate-100 sm:pt-32">
       <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-white/[0.03] p-7 backdrop-blur-md">
         <h1 className="text-lg font-semibold text-slate-100">
           {t(`auth.errorPage.${errorParam}.title`, copy.title[lang])}
@@ -116,7 +116,7 @@ function AuthErrorContent() {
           </p>
         )}
       </div>
-    </main>
+    </div>
   )
 }
 

@@ -234,7 +234,7 @@ export default function MainPageClient({
     : null
 
   return (
-    <main className={[s.page, locale === 'ko' ? s.ko : ''].filter(Boolean).join(' ')}>
+    <div className={[s.page, locale === 'ko' ? s.ko : ''].filter(Boolean).join(' ')}>
       <HomeNav
         locale={locale}
         isAuthed={isAuthed}
@@ -351,6 +351,6 @@ export default function MainPageClient({
 
       <PrefetchLinks />
       <SpeedInsights />
-    </main>
+    </div>
   )
 }

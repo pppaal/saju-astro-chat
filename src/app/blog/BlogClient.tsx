@@ -64,7 +64,7 @@ export default function BlogClient() {
   const guideLabel = isKo ? '상시 가이드' : 'Evergreen Guide'
 
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <CosmicBackdrop />
       <div className={styles.stars} />
 
@@ -199,6 +199,6 @@ export default function BlogClient() {
       </div>
 
       <ScrollToTop label={isKo ? '맨 위로' : 'Top'} />
-    </main>
+    </div>
   )
 }

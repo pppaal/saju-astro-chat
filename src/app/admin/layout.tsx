@@ -33,7 +33,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   return (
     <div className="min-h-screen bg-stone-50 text-stone-900">
       <AdminNav />
-      <main className="mx-auto max-w-5xl px-5 py-8">{children}</main>
+      <div className="mx-auto max-w-5xl px-5 py-8">{children}</div>
     </div>
   )
 }

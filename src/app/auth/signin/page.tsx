@@ -33,7 +33,7 @@ function SignInContent() {
     : undefined
 
   return (
-    <main className="flex min-h-[100svh] items-start justify-center bg-[#03060d] px-4 pt-24 text-slate-100 sm:pt-32">
+    <div className="flex min-h-[100svh] items-start justify-center bg-[#03060d] px-4 pt-24 text-slate-100 sm:pt-32">
       <div className="w-full max-w-sm">
         <GoogleLoginPanel
           locale={normalizedLocale}
@@ -43,6 +43,6 @@ function SignInContent() {
           className="border border-white/10 backdrop-blur-md"
         />
       </div>
-    </main>
+    </div>
   )
 }

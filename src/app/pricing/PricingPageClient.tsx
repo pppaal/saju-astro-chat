@@ -316,7 +316,7 @@ export default function PricingPageClient({
         <BackButton />
       </div>
 
-      <main className={styles.main}>
+      <div className={styles.main}>
         <div className={styles.stars} aria-hidden />
 
         {/* Hero */}
@@ -530,7 +530,7 @@ export default function PricingPageClient({
               : `© 2026 destinypal.com · ${taxLabel} on all prices · Credits valid 3 months from purchase`}
           </div>
         </footer>
-      </main>
+      </div>
 
       {/* 이메일 보충 모달 — session.user.email 이 비어 있을 때만 노출.
           저장 성공 시 handleEmailSaved 에서 세션 갱신 후 RefundConsentModal
