@@ -367,6 +367,10 @@ test.describe('Skip link lands on the page content (K1)', () => {
 // M1 — 상담사 페이지는 처음 열 때 입력창에 자동 포커스하지 않는다: 키보드 · 스크린리더 사용자의 첫
 // Tab 은 'Skip to main content' 다. 입력이 꼭 필요한 모달이 처음부터 뜨는 경우(궁합 상담사에 커플이
 // 없을 때의 입력 폼)는 괜찮다 — 포커스는 모달 안이고 Tab 은 모달 안에서만 돈다(useFocusTrap).
+/** 상담사에 넘기는 합성 출생 정보 — buildCounselorHref 의 파라미터 모양(1997-03-21 14:30 서울, 여). */
+const COUNSELOR_SAMPLE_BIRTH =
+  'birthDate=1997-03-21&birthTime=14:30&gender=F&city=Seoul&birthTimeUnknown=0&lat=37.5665&lon=126.978&timeZone=Asia%2FSeoul&lang=en'
+
 test.describe('Counselor pages do not steal focus on load (M1)', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
@@ -382,10 +386,16 @@ test.describe('Counselor pages do not steal focus on load (M1)', () => {
     page,
   }) => {
     test.setTimeout(120_000)
-    await page.goto('/destiny-counselor', { waitUntil: 'domcontentloaded', timeout: 90_000 })
+    // 출생 정보를 URL 로 넘긴다(buildCounselorHref 와 같은 모양, 합성 데이터) — 없으면 입력 폼 모달이
+    // 먼저 뜬다(그 경우는 아래 궁합 상담사 테스트와 같은 '입력이 필요한 모달' 예외).
+    await page.goto(`/destiny-counselor?${COUNSELOR_SAMPLE_BIRTH}`, {
+      waitUntil: 'domcontentloaded',
+      timeout: 90_000,
+    })
     await waitForHydratedPage(page)
     const input = page.locator('#main-content textarea').first()
     await expect(input).toBeVisible()
+    await expect(page.locator('[role="dialog"][aria-modal="true"]')).toHaveCount(0)
     await expect(input).not.toBeFocused()
     await page.keyboard.press('Tab')
     await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeFocused()
@@ -396,8 +406,9 @@ test.describe('Counselor pages do not steal focus on load (M1)', () => {
   }) => {
     test.setTimeout(120_000)
     await page.goto('/compatibility/counselor', { waitUntil: 'domcontentloaded', timeout: 90_000 })
-    const dialog = page.locator('[role="dialog"][aria-modal="true"]')
-    await expect(dialog).toBeVisible({ timeout: 60_000 })
+    // 입력 폼 모달(+ 비로그인이면 그 위의 로그인 모달 — 대화 목록이 401) — 포커스는 맨 위 모달 안.
+    const dialogs = page.locator('[role="dialog"][aria-modal="true"]')
+    await expect(dialogs.first()).toBeVisible({ timeout: 60_000 })
     await expect
       .poll(() => page.evaluate(() => !!document.activeElement?.closest('[aria-modal="true"]')))
       .toBe(true)
