@@ -12,6 +12,7 @@ import {
   ErrorCodes,
   type ApiContext,
 } from '@/lib/api/middleware'
+import { adminSocialGenerateBodySchema } from '@/lib/api/zodValidation'
 import { ensureDrafts, regenerateDrafts } from '@/lib/social/draftStore'
 import { generateDailyDrafts, todayKeyKST } from '@/lib/social/generateDrafts'
 import { logger } from '@/lib/logger'
@@ -20,22 +21,15 @@ export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
 export const maxDuration = 60
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
-
 export const POST = withApiMiddleware(
   async (req: NextRequest, _context: ApiContext) => {
-    let date = todayKeyKST()
-    let force = false
-    try {
-      const body = (await req.json().catch(() => null)) as {
-        date?: string
-        force?: boolean
-      } | null
-      if (body?.date && DATE_RE.test(body.date)) date = body.date
-      force = body?.force === true
-    } catch {
-      /* body 없음 — 오늘 날짜로 */
-    }
+    // 본문이 없거나(JSON 아님 · null) 날짜가 없으면 오늘(KST) · force=false. 본문이 있으면
+    // zod 로 검증 — 틀린 날짜를 조용히 '오늘'로 바꾸면 force 와 겹쳐 오늘 초안이 재생성됐다.
+    const raw: unknown = await req.json().catch(() => null)
+    const parsed = adminSocialGenerateBodySchema.safeParse(raw ?? {})
+    if (!parsed.success) return apiError(ErrorCodes.VALIDATION_ERROR, 'invalid_body')
+    const date = parsed.data.date ?? todayKeyKST()
+    const force = parsed.data.force === true
 
     try {
       // force: 프롬프트 수정 직후 "지금 다시" 보기용 — 발행분은 보존하고 나머지만
