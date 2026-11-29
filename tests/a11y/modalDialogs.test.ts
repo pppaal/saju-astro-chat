@@ -4,9 +4,10 @@
 // 포커스를 안으로 · Tab/Shift+Tab 순환 · 바깥 inert · Esc(닫을 수 있는 모달) · 닫히면 연 자리로.
 // 동작은 tests/hooks/useFocusTrap.test.tsx 가 보고, 여기선 소스를 TypeScript 파서로 읽어
 //   - aria-modal="true" 를 그리는 파일이 모두 useFocusTrap 을 부르고 그 ref 를 JSX 에 다는지,
-//   - 닫을 수 있는 모달이 Esc 처리(onEscape 또는 같은 파일의 Escape 처리기)를 갖는지
+//   - 닫을 수 있는 모달이 Esc 처리(onEscape 또는 같은 파일의 Escape 처리기)를 갖는지,
+//   - 화면 아래 겹층(동의 배너 등)이 모달 아래로 숨는 규칙이 z-index 숫자에 기대지 않는지
 // 를 지킨다. 예전엔 /compatibility 의 로그인 모달이 포커스를 옮기지도 가두지도 않아 Tab 이 뒤의 폼만
-// 돌았다.
+// 돌았고, 동의 배너는 '모든 모달은 z 60 이상' 이라는 가정으로만 모달 밑에 깔렸다.
 
 import { describe, it, expect } from 'vitest'
 import { readFileSync, readdirSync, statSync } from 'fs'
@@ -128,5 +129,26 @@ describe('모달 대화상자는 모두 공용 useFocusTrap 을 쓴다 (M1)', ()
   it('막는 모달 목록은 실제로 있는 모달만 가리킨다', () => {
     const files = new Set(modals.map((m) => m.file))
     for (const file of BLOCKING_MODALS.keys()) expect(files.has(file), file).toBe(true)
+  })
+})
+
+describe('모달이 열린 동안 화면 아래 겹층은 z-index 숫자와 무관하게 숨는다 (M1)', () => {
+  const css = readFileSync(path.join(SRC, 'app/globals.css'), 'utf8')
+  // 주석을 걷어 내고 규칙만 본다.
+  const rules = css.replace(/\/\*[\s\S]*?\*\//g, '')
+  const modalOpenRules = Array.from(
+    rules.matchAll(/([^{}]*:has\(\[aria-modal='true'\]\)[^{}]*)\{([^}]*)\}/g)
+  ).map(([, selector, body]) => ({ selector: selector.trim(), body: body.trim() }))
+
+  it('겹층([data-bottom-overlay])을 visibility: hidden 으로 — 그리지도, Tab · 보조기기로 닿지도 않게', () => {
+    const overlayRules = modalOpenRules.filter((r) => r.selector.includes('[data-bottom-overlay]'))
+    expect(overlayRules).toHaveLength(1)
+    expect(overlayRules[0].body).toMatch(/visibility:\s*hidden/)
+    // 겹층 자신이 모달이면 스스로를 숨기지 않는다.
+    expect(overlayRules[0].selector).toContain(":not([aria-modal='true'])")
+  })
+
+  it("'모든 모달은 z 60 이상' 가정이 없다 — 모달이 열렸을 때 겹층의 z-index 를 바꾸지 않는다", () => {
+    for (const rule of modalOpenRules) expect(rule.body, rule.selector).not.toMatch(/z-index/)
   })
 })

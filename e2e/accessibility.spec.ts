@@ -424,12 +424,15 @@ test.describe('Focus Visibility', () => {
 // 요금 'Buy Now' · FAQ, 푸터 링크(문서 끝이라 스크롤로도 못 올라옴), 맨 위로 버튼(고정), 생일 입력
 // 모달의 'See my reading'(모달이 포커스를 가두는데 배너가 그 위 층), 타로 입력창(따로 스크롤되는 셸).
 // 지금은 배너 높이(--bottom-overlay-h)만큼 scroll-padding · 문서 끝 빈칸 · 셸 아래 여백을 두고, 고정
-// 버튼은 그 위로 올라서며, 모달이 열리면 배너가 모달 층 아래로 내려간다.
+// 버튼은 그 위로 올라선다. 모달(aria-modal)이 열리면 아래 겹층은 그리지도 닿지도 않는다(M1 — 예전엔
+// z-index 를 낮춰 '모든 모달은 z 60 이상' 에 기댔다).
 
 /** 화면 아래 겹층 — 고치기 전 빌드엔 data-bottom-overlay 가 없어 배너 · 설치 안내를 따로 센다. */
 const BOTTOM_OVERLAY_SELECTOR = '[data-bottom-overlay], [data-consent-theme], [data-pwa-prompt]'
 /** 한 페이지에서 누르는 Tab 상한 — 열린 배너에 닿으면 그 전에 멈춘다. */
 const MAX_TABS_FOCUS_OBSCURED = 40
+/** 열린 모달 안에서 누르는 Tab · Shift+Tab 수 — 생일 입력 모달의 컨트롤을 한 바퀴 넘게 돈다. */
+const MAX_TABS_IN_MODAL = 20
 
 type ObscuredCheck = {
   /** 포커스된 컨트롤이 화면 안에 그려져 있다(0 크기 · 화면 밖은 겹층 판정에서 뺀다). */
@@ -496,8 +499,9 @@ async function tabAndCheckObscured(page: Page): Promise<ObscuredCheck> {
 }
 
 test.describe('Focus Not Obscured (WCAG 2.4.11)', () => {
-  // 홈 · 요금 · FAQ(맨 위로 버튼) · 인생 흐름(새 방문자에겐 생일 입력 모달) · 타로(따로 스크롤되는 셸).
-  for (const route of ['/', '/pricing', '/faq', '/destiny', '/tarot']) {
+  // 홈 · 요금 · FAQ(맨 위로 버튼) · 타로(따로 스크롤되는 셸). 인생 흐름(새 방문자에겐 생일 입력 모달)은
+  // 아래 모달 테스트가 본다.
+  for (const route of ['/', '/pricing', '/faq', '/tarot']) {
     test(`no focused control is hidden behind the open consent banner: ${route}`, async ({
       page,
     }) => {
@@ -517,6 +521,46 @@ test.describe('Focus Not Obscured (WCAG 2.4.11)', () => {
       expect(hidden, 'focused controls entirely hidden behind a bottom overlay').toEqual([])
     })
   }
+
+  // M1 — 모달이 열려 있는 동안 아래 겹층(동의 배너 …)은 숨고(visibility: hidden — 모달의 z-index 값과
+  // 무관) Tab 으로도 닿지 않는다. 포커스는 모달 안에서만 돌고(useFocusTrap, 뒤는 inert) 어떤 포커스도
+  // 가려지지 않는다. Esc 로 모달을 닫으면(인생 흐름 게이트 → 홈) 배너가 다시 보인다.
+  test('an open modal hides the bottom overlays and keeps Tab inside it: /destiny', async ({
+    page,
+  }) => {
+    await page.goto('/destiny', { waitUntil: 'domcontentloaded' })
+    await waitForInteractivePage(page)
+    const dialog = page.locator('[role="dialog"][aria-modal="true"]')
+    await expect(dialog).toBeVisible()
+    const banner = page.locator('[data-consent-theme]')
+    await expect(banner).toBeAttached()
+    await expect(banner).toBeHidden()
+
+    const hidden: string[] = []
+    const escaped: string[] = []
+    for (let i = 1; i <= MAX_TABS_IN_MODAL; i++) {
+      const stop = await tabAndCheckObscured(page)
+      if (stop.obscured) hidden.push(`Tab ${i}: ${stop.label}`)
+      const inDialog = await page.evaluate(
+        () => !!document.activeElement?.closest('[role="dialog"][aria-modal="true"]')
+      )
+      if (!inDialog || stop.inConsentBanner) escaped.push(`Tab ${i}: ${stop.label}`)
+    }
+    for (let i = 1; i <= MAX_TABS_IN_MODAL; i++) {
+      await page.keyboard.press('Shift+Tab')
+      const inDialog = await page.evaluate(
+        () => !!document.activeElement?.closest('[role="dialog"][aria-modal="true"]')
+      )
+      if (!inDialog) escaped.push(`Shift+Tab ${i}`)
+    }
+    expect(escaped, 'focus left the open modal').toEqual([])
+    expect(hidden, 'focused controls entirely hidden behind a bottom overlay').toEqual([])
+    await expect(banner).toBeHidden()
+
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await expect(page.locator('[data-consent-theme]')).toBeVisible()
+  })
 })
 
 test.describe('Heading Structure', () => {

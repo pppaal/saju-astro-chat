@@ -381,11 +381,14 @@ body::after {
   height: var(--bottom-overlay-h, 0px);
 }
 
-/* 모달(aria-modal)이 열려 있는 동안 아래 겹층은 그 밑으로 — 모달은 포커스를 가두는데, 위에 남은
-   배너가 모달 버튼(예: 생일 입력의 'See my reading')을 덮으면 키보드로는 그 버튼을 볼 수도, 배너를
-   닫을 수도 없다(K2). 가장 낮은 모달 층(ShareImageModal 60)보다 아래. 모달이 닫히면 제 층으로. */
-html:has([aria-modal='true']) [data-bottom-overlay] {
-  z-index: 50;
+/* 모달(aria-modal)이 열려 있는 동안 아래 겹층(동의 배너 · 설치 안내 · 알림 배너)은 그리지도, 닿지도
+   않는다(M1). 모달은 포커스를 가두는데 위에 남은 배너가 모달 버튼(예: 생일 입력의 'See my reading')을
+   덮으면 키보드로는 그 버튼을 볼 수도, 배너를 닫을 수도 없었다(K2). 예전엔 z-index 를 50 으로 낮춰
+   '모든 모달은 z 60 이상' 에 기댔다 — visibility: hidden 은 모달의 z 값과 무관하게 덮지 않고, Tab ·
+   보조기기에서도 빠진다(useFocusTrap 이 바깥에 다는 inert 와 겹친 안전판). 모달이 닫히면 그대로
+   돌아온다 — 동의는 아직 받지 않은 상태(pending)라 그동안 추적도 없다. */
+html:has([aria-modal='true']) [data-bottom-overlay]:not([aria-modal='true']) {
+  visibility: hidden;
 }
 
 /* ============ Destiny / Couple chart modal animations ============ */
