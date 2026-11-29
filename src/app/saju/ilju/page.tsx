@@ -9,7 +9,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { generateJsonLd, generateLocalizedMetadata, getServerLocale } from '@/components/seo/SEO'
-import { allIljuGanji, iljuProfile, ELEMENT_EN } from '@/lib/saju/iljuProfile'
+import { allIljuGanji, iljuProfile, iljuRomanName, ELEMENT_EN } from '@/lib/saju/iljuProfile'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -122,7 +122,9 @@ export default async function IljuHubPage() {
                 >
                   <span style={{ fontWeight: 600 }}>{isKo ? `${p.ko}일주` : p.ganji}</span>
                   <span style={{ display: 'block', color: '#8b8578', fontSize: 12, marginTop: 2 }}>
-                    {isKo ? `배우자궁 ${p.spouseSeat.sibsin}` : `${p.dayBranch.animalEn} · ${p.ko}`}
+                    {isKo
+                      ? `배우자궁 ${p.spouseSeat.sibsin}`
+                      : `${p.dayBranch.animalEn} · ${iljuRomanName(p)}`}
                   </span>
                 </Link>
               ))}

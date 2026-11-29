@@ -186,6 +186,14 @@ export function iljuProfile(ganji: string): IljuProfile | null {
   }
 }
 
+/**
+ * 영어 화면용 일주 읽기 — 로마자 슬러그를 첫 글자만 대문자로('gapja' → 'Gapja').
+ * 영어 페이지에 한글 음(갑자)을 싣지 않기 위한 EN 쪽 짝(한국어 화면은 p.ko 를 그대로 쓴다).
+ */
+export function iljuRomanName(p: Pick<IljuProfile, 'slug'>): string {
+  return p.slug.charAt(0).toUpperCase() + p.slug.slice(1)
+}
+
 /** 슬러그 → 프로필. 라우트에서 쓴다. */
 export function iljuBySlug(slug: string): IljuProfile | null {
   const target = slug.trim().toLowerCase()

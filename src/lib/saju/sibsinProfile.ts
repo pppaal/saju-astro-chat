@@ -175,3 +175,17 @@ export function allSibsinSlugs(): string[] {
 export function sibsinSlugOf(name: string): string | null {
   return SIBSIN_ORDER.includes(name as SibsinName) ? META[name as SibsinName].ro : null
 }
+
+/**
+ * 영어 화면용 십성 읽기 — 로마자 슬러그를 첫 글자만 대문자로('bigyeon' → 'Bigyeon').
+ * 영어 페이지에 한글 이름(비견)을 싣지 않기 위한 EN 쪽 짝(한국어 화면은 name 을 그대로 쓴다).
+ */
+export function sibsinRomanName(name: string): string {
+  const ro = sibsinSlugOf(name)
+  return ro ? ro.charAt(0).toUpperCase() + ro.slice(1) : name
+}
+
+/** 십성 이름 → 영어 이름('비견' → 'Peer'). 모르는 이름은 그대로. */
+export function sibsinEnName(name: string): string {
+  return SIBSIN_ORDER.includes(name as SibsinName) ? META[name as SibsinName].en : name
+}

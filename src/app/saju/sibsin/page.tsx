@@ -4,7 +4,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { generateJsonLd, generateLocalizedMetadata, getServerLocale } from '@/components/seo/SEO'
-import { SIBSIN_ORDER, sibsinProfile } from '@/lib/saju/sibsinProfile'
+import { SIBSIN_ORDER, sibsinProfile, sibsinRomanName } from '@/lib/saju/sibsinProfile'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -90,7 +90,9 @@ export default async function SibsinHubPage() {
               >
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
                   <strong style={{ fontSize: 16 }}>{isKo ? p.name : p.en}</strong>
-                  <span style={{ color: '#8b8578', fontSize: 12 }}>{isKo ? p.en : p.name}</span>
+                  <span style={{ color: '#8b8578', fontSize: 12 }}>
+                    {isKo ? p.en : sibsinRomanName(p.name)}
+                  </span>
                   {p.isSpouseStarForMale && (
                     <span style={{ color: '#8a6d3b', fontSize: 12 }}>
                       {isKo ? '· 남자 배우자성' : '· man’s spouse star'}

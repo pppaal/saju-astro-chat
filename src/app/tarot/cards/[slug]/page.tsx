@@ -12,6 +12,7 @@ import { notFound } from 'next/navigation'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { generateJsonLd, generateLocalizedMetadata, getServerLocale } from '@/components/seo/SEO'
 import { cardSlug, getCardBySlug, neighborCards, SUIT_LABELS } from '@/lib/tarot/cardPages'
+import { KO_ENABLED } from '@/i18n/localeSwitch'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -213,9 +214,15 @@ export default async function TarotCardPage({ params }: Props) {
         <h1 style={{ fontSize: 30, lineHeight: 1.25, margin: '0 0 6px', fontWeight: 700 }}>
           {title}
         </h1>
-        <p style={{ fontSize: 14, color: '#8a8474', margin: '0 0 24px' }}>
-          {isKo ? card.name : card.nameKo}
-        </p>
+        {/* 다른 언어 이름 보조 줄 — 영어 전용(KO_ENABLED=false) 중엔 영어 화면에 한글 이름을 싣지 않는다
+            (줄을 통째로 빼고 h1 아래 여백을 넓혀 이미지와의 간격을 유지). */}
+        {isKo || KO_ENABLED ? (
+          <p style={{ fontSize: 14, color: '#8a8474', margin: '0 0 24px' }}>
+            {isKo ? card.name : card.nameKo}
+          </p>
+        ) : (
+          <div style={{ height: 18 }} aria-hidden="true" />
+        )}
 
         {/* 카드 이미지 — 덱 SSOT 의 webp. 원본 비율 유지, LCP 후보라 eager. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}

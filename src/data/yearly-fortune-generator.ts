@@ -46,8 +46,12 @@ const BRANCH_ANIMAL = [
   { en: 'Dog', animalKo: '개', icon: '🐕' },
   { en: 'Pig', animalKo: '돼지', icon: '🐖' },
 ]
+// 지지 로마자(국립국어원 표기, 子→ja … 亥→hae) — 영문 본문과 일주 글 슬러그(dayPillarPosts)가
+// 함께 쓴다. 영어 글에 한글 음(오)이 섞이지 않게 한다('Byeong오-nyeon' 반쪽 한글 회귀 방지, L2).
+const BRANCH_ROMAN = ['ja', 'chuk', 'in', 'myo', 'jin', 'sa', 'o', 'mi', 'sin', 'yu', 'sul', 'hae']
 export const EARTHLY_BRANCHES = BRANCHES.map((b, i) => ({
   ko: BRANCH_KO[b.name],
+  roman: BRANCH_ROMAN[i],
   hanja: b.name,
   en: BRANCH_ANIMAL[i].en,
   animal: BRANCH_ANIMAL[i].en,
@@ -142,7 +146,7 @@ function generateEnglishContent(
   return `
 ## Welcome to the Year of the ${colorAnimal}
 
-${year} marks the Year of the ${colorAnimal} (${yearName}年, ${stem.en}${branch.ko}-nyeon) in the traditional East Asian calendar. This is a year of ${traits.en.slice(0, 2).join(' and ')}. Let's explore what this means for your Saju.
+${year} marks the Year of the ${colorAnimal} (${yearName}年, ${stem.en}${branch.roman}-nyeon) in the traditional East Asian calendar. This is a year of ${traits.en.slice(0, 2).join(' and ')}. Let's explore what this means for your Saju.
 
 ## Understanding ${year}'s Energy
 
@@ -153,7 +157,7 @@ ${stem.en} represents:
 - **${traits.en[2].charAt(0).toUpperCase() + traits.en[2].slice(1)}**: Natural tendencies
 - **${traits.en[3].charAt(0).toUpperCase() + traits.en[3].slice(1)}**: Life direction
 
-### The Earthly Branch: ${branch.ko.charAt(0).toUpperCase() + branch.ko.slice(1)} (${branch.hanja}) - ${branch.animal}
+### The Earthly Branch: ${branch.roman.charAt(0).toUpperCase() + branch.roman.slice(1)} (${branch.hanja}) - ${branch.animal}
 The ${branch.animal} embodies:
 - **Wisdom**: ${branch.animal} characteristics
 - **Hidden ${branch.hiddenElement}**: Internal energy reserves

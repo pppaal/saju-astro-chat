@@ -16,7 +16,13 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { generateJsonLd, generateLocalizedMetadata, getServerLocale } from '@/components/seo/SEO'
-import { sibsinBySlug, SIBSIN_ORDER, sibsinSlugOf } from '@/lib/saju/sibsinProfile'
+import {
+  sibsinBySlug,
+  sibsinEnName,
+  sibsinRomanName,
+  SIBSIN_ORDER,
+  sibsinSlugOf,
+} from '@/lib/saju/sibsinProfile'
 import { ELEMENT_EN } from '@/lib/saju/iljuProfile'
 import { canonicalIlganSlug } from '@/lib/saju/ilganCompat'
 
@@ -41,7 +47,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return generateLocalizedMetadata(
     {
       en: {
-        title: `${s.en} (${s.name}) — Ten Gods Meaning in Korean Saju`,
+        title: `${s.en} (${sibsinRomanName(s.name)}) — Ten Gods Meaning in Korean Saju`,
         description: `${s.gloss.en}${spouse.en} ${s.iljuWithSeat.length} of the 60 day pillars carry it in the spouse palace.`,
         keywords: [
           `${s.slug} ten gods`,
@@ -84,7 +90,9 @@ export default async function SibsinDetailPage({ params }: Props) {
       <JsonLd
         data={generateJsonLd({
           type: 'Article',
-          name: isKo ? `${s.name} 뜻 — 십성 풀이` : `${s.en} (${s.name}) — Ten Gods`,
+          name: isKo
+            ? `${s.name} 뜻 — 십성 풀이`
+            : `${s.en} (${sibsinRomanName(s.name)}) — Ten Gods`,
           description: isKo ? s.gloss.ko : s.gloss.en,
           url: `${baseUrl}/saju/sibsin/${s.slug}`,
         })}
@@ -101,7 +109,7 @@ export default async function SibsinDetailPage({ params }: Props) {
       <h1 style={{ fontSize: 30, margin: '0 0 6px', letterSpacing: '-0.01em' }}>
         {isKo ? s.name : s.en}
         <span style={{ fontSize: 18, color: '#8b8578', marginLeft: 10 }}>
-          {isKo ? s.groupKo : s.name}
+          {isKo ? s.groupKo : sibsinRomanName(s.name)}
         </span>
       </h1>
       <p style={{ color: '#4a463f', margin: '0 0 28px', fontSize: 16, lineHeight: 1.8 }}>
@@ -214,7 +222,7 @@ export default async function SibsinDetailPage({ params }: Props) {
                 fontSize: 13,
               }}
             >
-              {n}
+              {isKo ? n : sibsinEnName(n)}
             </Link>
           ))}
         </div>

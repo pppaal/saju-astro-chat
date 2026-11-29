@@ -16,7 +16,13 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { generateJsonLd, generateLocalizedMetadata, getServerLocale } from '@/components/seo/SEO'
-import { ELEMENT_EN, iljuBySlug, iljuWithBranch, type IljuProfile } from '@/lib/saju/iljuProfile'
+import {
+  ELEMENT_EN,
+  iljuBySlug,
+  iljuRomanName,
+  iljuWithBranch,
+  type IljuProfile,
+} from '@/lib/saju/iljuProfile'
 import { ILGAN_ORDER, canonicalIlganSlug } from '@/lib/saju/ilganCompat'
 import { sibsinSlugOf } from '@/lib/saju/sibsinProfile'
 
@@ -99,14 +105,14 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 /** 같은 지지를 일지로 갖는 일주 링크 묶음 — 60페이지 내부 링크 그래프. */
-function IljuLinks({ branch, list }: { branch: string; list: IljuProfile[] }) {
+function IljuLinks({ branch, list, isKo }: { branch: string; list: IljuProfile[]; isKo: boolean }) {
   return (
     <span>
       {list.map((x, i) => (
         <span key={x.slug}>
           {i > 0 && ' · '}
           <Link href={`/saju/ilju/${x.slug}`} style={{ color: '#8a6d3b' }}>
-            {x.ko}
+            {isKo ? x.ko : iljuRomanName(x)}
           </Link>
         </span>
       ))}
@@ -145,12 +151,15 @@ export default async function IljuDetailPage({ params }: Props) {
           {isKo ? '60갑자 일주' : 'All 60 day pillars'}
         </Link>
         {' / '}
-        {p.ko}
+        {isKo ? p.ko : iljuRomanName(p)}
       </nav>
 
       <h1 style={{ fontSize: 30, margin: '0 0 6px', letterSpacing: '-0.01em' }}>
         {isKo ? `${p.ko}일주` : `${p.ganji} Day Pillar`}
-        <span style={{ fontSize: 18, color: '#8b8578', marginLeft: 10 }}>{p.ganji}</span>
+        {/* 보조 읽기 — 한국어는 한자, 영어는 로마자(제목에 이미 한자가 있어 반복하지 않는다). */}
+        <span style={{ fontSize: 18, color: '#8b8578', marginLeft: 10 }}>
+          {isKo ? p.ganji : iljuRomanName(p)}
+        </span>
       </h1>
       <p style={{ color: '#6c665b', margin: '0 0 28px', fontSize: 14 }}>
         {isKo
@@ -243,13 +252,13 @@ export default async function IljuDetailPage({ params }: Props) {
           {p.relations.yukhap && (
             <Row
               label={isKo ? `육합 (${p.relations.yukhap})` : `Six harmony (${p.relations.yukhap})`}
-              value={<IljuLinks branch={p.relations.yukhap} list={yukhapList} />}
+              value={<IljuLinks branch={p.relations.yukhap} list={yukhapList} isKo={isKo} />}
             />
           )}
           {p.relations.chung && (
             <Row
               label={isKo ? `충 (${p.relations.chung})` : `Clash (${p.relations.chung})`}
-              value={<IljuLinks branch={p.relations.chung} list={chungList} />}
+              value={<IljuLinks branch={p.relations.chung} list={chungList} isKo={isKo} />}
             />
           )}
           {p.relations.samhap && (

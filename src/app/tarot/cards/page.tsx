@@ -9,6 +9,7 @@ import Link from 'next/link'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { generateJsonLd, generateLocalizedMetadata, getServerLocale } from '@/components/seo/SEO'
 import { cardSlug, cardsOfSuit, SUIT_LABELS, SUIT_ORDER } from '@/lib/tarot/cardPages'
+import { KO_ENABLED } from '@/i18n/localeSwitch'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -151,9 +152,12 @@ export default async function TarotCardsIndexPage() {
                       }}
                     >
                       <span style={{ fontWeight: 600 }}>{isKo ? card.nameKo : card.name}</span>
-                      <span style={{ color: '#8a8474', fontSize: 12, display: 'block' }}>
-                        {isKo ? card.name : card.nameKo}
-                      </span>
+                      {/* 다른 언어 이름 보조 줄 — 영어 전용(KO_ENABLED=false) 중엔 영어 화면에 한글 이름을 싣지 않는다. */}
+                      {(isKo || KO_ENABLED) && (
+                        <span style={{ color: '#8a8474', fontSize: 12, display: 'block' }}>
+                          {isKo ? card.name : card.nameKo}
+                        </span>
+                      )}
                     </Link>
                   </li>
                 ))}
