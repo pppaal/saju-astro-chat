@@ -110,6 +110,23 @@ describe('proxy — API CSRF gating', () => {
     expect(res.status).not.toBe(403)
   })
 
+  it('Sentry 웹훅(서버 간 호출, origin 없음)도 통과 — 라우트가 raw body HMAC 로 검증', () => {
+    // 예전엔 스킵 목록에 없어 Sentry 의 POST 가 라우트에 닿기 전에 403 이었다(D29 손검사).
+    const res = proxy(req('/api/webhook/sentry', { method: 'POST' }))
+    expect(res.status).not.toBe(403)
+  })
+
+  it('나머지 스킵 항목(csp-report · cron)도 origin 없이 통과', () => {
+    for (const path of ['/api/csp-report', '/api/cron/keyday-push']) {
+      expect(proxy(req(path, { method: 'POST' })).status).not.toBe(403)
+    }
+  })
+
+  it('없는 라우트의 옛 스킵 항목(/api/metrics/track)은 이제 origin 검사를 받는다', () => {
+    const res = proxy(req('/api/metrics/track', { method: 'POST' }))
+    expect(res.status).toBe(403)
+  })
+
   it('CSRF 스킵 prefix(/api/auth/...)는 통과', () => {
     const res = proxy(req('/api/auth/callback/google', { method: 'POST' }))
     expect(res.status).not.toBe(403)

@@ -9,13 +9,14 @@ import { REMOVED_PUBLIC_SERVICE_PREFIXES } from '@/config/enabledServices'
 import { validateOrigin } from '@/lib/security/csrf'
 import { DEFAULT_LOCALE, KO_ENABLED, isLocaleEnabled } from '@/i18n/localeSwitch'
 
-// Routes that should skip CSRF validation
+// Routes that should skip CSRF validation — server-to-server callers send no Origin/Referer,
+// so the origin check would 403 them before the route runs. Each entry authenticates itself.
 const CSRF_SKIP_ROUTES = new Set([
   '/api/webhook/stripe', // Stripe webhooks have their own signature verification
+  '/api/webhook/sentry', // Sentry webhook — HMAC of the raw body (sentry-hook-signature)
   '/api/csp-report', // CSP violation reports from browser
   '/api/auth', // NextAuth handles its own CSRF
   '/api/cron', // Cron jobs authenticated via API key
-  '/api/metrics/track', // Anonymous metrics endpoint (no sensitive mutation)
 ])
 
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])

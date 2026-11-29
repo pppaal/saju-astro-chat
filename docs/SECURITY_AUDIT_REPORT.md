@@ -98,8 +98,11 @@ production. Token/secret comparisons are timing-safe (`timingSafeCompare`).
 
 ## Intentional / accepted design
 
-- `skipCsrf` on `webhook/stripe` (signature-authenticated) and `csp-report`
-  (browser-posted reports) — correct.
+- `skipCsrf` (route) and the proxy's `CSRF_SKIP_ROUTES` on `webhook/stripe` and
+  `webhook/sentry` (both verify a signature over the raw body) and `csp-report`
+  (browser-posted reports) — correct. `webhook/sentry` was missing from the proxy
+  list until 2026-11, so the proxy 403'd Sentry's origin-less POSTs before the route
+  ran; `tests/proxy.test.ts` now pins every entry.
 - ~38% of routes are unauthenticated by design (public calculators, lookups,
   share links, analytics) — all rate-limited; none expose user-owned data.
 
