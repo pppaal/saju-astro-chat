@@ -11,6 +11,9 @@ import {
   labelBox,
   DIAL_LABELS,
   LABEL_GAP,
+  LABEL_SPACING,
+  type DialBox,
+  type DialModel,
 } from '@/lib/v9/sixtyDial'
 import { cardBackRing, yearRingIndex, DIAL_LABELS as RING_LABELS } from '@/lib/v9/ring'
 import { pillarsForLocalDateString } from '@/lib/calendar-engine/periodPillars'
@@ -224,10 +227,9 @@ describe('dialModel — 표시와 기하 (gen9.py dial)', () => {
           w: m.turn.rect.size,
           h: m.turn.rect.size,
         }
-        const turnLabels = m.labels.filter(
-          (l) => l.text === String(year) || l.text === DIAL_LABELS.lifeTurn[locale]
-        )
-        expect(turnLabels).toHaveLength(2)
+        const turnLabels = m.labels.filter((l) => l.role === 'turn')
+        expect(turnLabels[0].text).toBe(String(year))
+        expect(turnLabels.length).toBeGreaterThanOrEqual(2)
         for (const l of turnLabels) expect(apart(labelBox(l), rect)).toBe(true)
       }
     }
@@ -264,6 +266,152 @@ describe('dialModel — 표시와 기하 (gen9.py dial)', () => {
 
   it('영어 라벨에 한글이 없다', () => {
     for (const bi of Object.values(DIAL_LABELS)) expect(bi.en).not.toMatch(/[가-힯]/)
+  })
+})
+
+// D23 — 인생 전환 해가 3·6·9·12시 언저리면 대체 자리 라벨이 BORN · 눈금에 겹치고 'LIFE TURN' 이
+// viewBox(300) 밖 y≈301 로 나갔다. 다이얼의 상대 배치는 (태어난 해 − 지금) mod 60 과 (전환 해 −
+// 지금) mod 60 으로만 정해지므로, 지금 하나에 태어난 해 60개 × 전환 해 60개(birth+20 … birth+79)
+// 면 모든 배치를 다 본다. 라벨 상자(labelBox — 모델과 같은 셈)는 그린 기하에서 직접 확인한다.
+describe('dialModel — 라벨 기하 전수 (D23)', () => {
+  const NOW_DATE = '2026-11-26' // 丙午 — 3시 = 2041, 6시 = 2056, 9시 = 2071, 12시 = 2086
+
+  const touch = (a: DialBox, b: DialBox, gap: number) =>
+    a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap
+
+  /** 선분이 상자를 지나는가 — Liang–Barsky 자르기. */
+  const segmentHitsBox = (x1: number, y1: number, x2: number, y2: number, b: DialBox) => {
+    const dx = x2 - x1
+    const dy = y2 - y1
+    let t0 = 0
+    let t1 = 1
+    const edges: [number, number][] = [
+      [-dx, x1 - b.x],
+      [dx, b.x + b.w - x1],
+      [-dy, y1 - b.y],
+      [dy, b.y + b.h - y1],
+    ]
+    for (const [pp, q] of edges) {
+      if (pp === 0) {
+        if (q < 0) return false
+        continue
+      }
+      const r = q / pp
+      if (pp < 0) t0 = Math.max(t0, r)
+      else t1 = Math.min(t1, r)
+      if (t0 > t1) return false
+    }
+    return true
+  }
+
+  const centreDistance = (b: DialBox) =>
+    Math.hypot(Math.max(b.x - 150, 0, 150 - (b.x + b.w)), Math.max(b.y - 150, 0, 150 - (b.y + b.h)))
+  const pointDistance = (px: number, py: number, b: DialBox) =>
+    Math.hypot(Math.max(b.x - px, 0, px - (b.x + b.w)), Math.max(b.y - py, 0, py - (b.y + b.h)))
+
+  /** 모델 하나의 기하 위반 목록(없으면 빈 배열) + 표시에서 라벨 묶음까지의 거리. */
+  function violations(m: DialModel) {
+    const out: string[] = []
+    const boxes = m.labels.map((l) => ({ l, b: labelBox(l) }))
+    const segs = [...m.ticks, m.needle.line, ...(m.turn ? [m.turn.line] : [])].map((t) => [
+      Number(t.x1),
+      Number(t.y1),
+      Number(t.x2),
+      Number(t.y2),
+    ])
+    const led = m.needle.led
+    const markers: [string, DialBox][] = [
+      ['LED', { x: Number(led.cx) - led.r, y: Number(led.cy) - led.r, w: 2 * led.r, h: 2 * led.r }],
+    ]
+    if (m.turn) {
+      const r = m.turn.rect
+      markers.push(['turn', { x: Number(r.x), y: Number(r.y), w: r.size, h: r.size }])
+    }
+    if (m.born) {
+      const c = m.born
+      markers.push([
+        'born',
+        { x: Number(c.cx) - c.r, y: Number(c.cy) - c.r, w: 2 * c.r, h: 2 * c.r },
+      ])
+    }
+    for (const [i, { l, b }] of boxes.entries()) {
+      if (l.role === 'now') continue
+      const tag = `${l.role} '${l.text}'`
+      if (b.x < 0 || b.y < 0 || b.x + b.w > 300 || b.y + b.h > 300)
+        out.push(`${tag} outside viewBox`)
+      if (centreDistance(b) < m.ring.r) out.push(`${tag} crosses the ring`)
+      if (segs.some(([x1, y1, x2, y2]) => segmentHitsBox(x1, y1, x2, y2, b)))
+        out.push(`${tag} crosses a tick or needle`)
+      for (const [name, mk] of markers)
+        if (touch(b, mk, LABEL_GAP)) out.push(`${tag} touches the ${name} marker`)
+      for (const o of boxes.slice(0, i))
+        if (o.l.role !== l.role && touch(b, o.b, LABEL_SPACING))
+          out.push(`${tag} touches ${o.l.role} '${o.l.text}'`)
+    }
+    const groupDistance = (role: 'turn' | 'born', px: number, py: number) => {
+      const own = boxes.filter((x) => x.l.role === role).map((x) => x.b)
+      return Math.min(...own.map((b) => pointDistance(px, py, b)))
+    }
+    const dist = {
+      turn: m.turn
+        ? groupDistance('turn', Number(m.turn.rect.x) + 3, Number(m.turn.rect.y) + 3)
+        : 0,
+      born: m.born ? groupDistance('born', Number(m.born.cx), Number(m.born.cy)) : 0,
+    }
+    return { out, dist }
+  }
+
+  for (const locale of ['en', 'ko'] as const) {
+    it(`${locale}: 모든 상대 배치에서 라벨은 viewBox 안 · 고리 밖 · 표시와 서로에 닿지 않는다`, () => {
+      const bad: string[] = []
+      let far = 0
+      for (let born = 1946; born <= 2005; born++) {
+        for (let year = born + 20; year < born + 80; year++) {
+          const m = dialModel({ nowDate: NOW_DATE, bornYear: born, turn: { year }, locale })
+          const { out, dist } = violations(m)
+          if (out.length) bad.push(`born ${born} turn ${year}: ${out.join('; ')}`)
+          // EN 은 라벨 묶음이 제 표시 곁(60 단위 안)에 머문다 — 3·9시는 좁은 꼴로 표시 위아래.
+          if (locale === 'en' && Math.max(dist.turn, dist.born) > 60) far++
+        }
+      }
+      expect(bad.slice(0, 5)).toEqual([])
+      expect(far).toBe(0)
+    })
+  }
+
+  it('전환만 · 태어난 해만 있어도 3·6·9·12시 어디든 겹치지 않는다', () => {
+    for (const locale of ['en', 'ko'] as const) {
+      for (let k = 0; k < 60; k++) {
+        const t = dialModel({ nowDate: NOW_DATE, turn: { year: 2026 + k }, locale })
+        const b = dialModel({ nowDate: NOW_DATE, bornYear: 1966 + k, locale })
+        expect(violations(t).out).toEqual([])
+        expect(violations(b).out).toEqual([])
+      }
+    }
+  })
+
+  it("3·6·9·12시의 'LIFE TURN' (2041 · 2056 · 2071 · 2086) — 6시도 viewBox 안", () => {
+    for (const year of [2041, 2056, 2071, 2086]) {
+      const m = dialModel({ nowDate: NOW_DATE, bornYear: 1990, turn: { year } })
+      const turn = m.labels.filter((l) => l.role === 'turn')
+      expect(turn.map((l) => l.text).join(' ')).toBe(`${year} LIFE TURN`)
+      for (const l of turn) {
+        const b = labelBox(l)
+        expect(b.y + b.h).toBeLessThanOrEqual(300)
+        expect(b.y).toBeGreaterThanOrEqual(0)
+      }
+      expect(violations(m).out).toEqual([])
+    }
+  })
+
+  it('라벨 자간은 그리는 값과 어림 값이 같다 (NOW 1.2 · 인생 전환 0.4 · 태어난 해 0.6)', () => {
+    const m = dialModel({ nowDate: NOW_DATE, bornYear: 1997, turn: { year: 2033 } })
+    expect(m.labels.map((l) => [l.role, l.letterSpacing])).toEqual([
+      ['now', 1.2],
+      ['turn', 0.4],
+      ['turn', 0.4],
+      ['born', 0.6],
+    ])
   })
 })
 

@@ -87,7 +87,7 @@ export default function SixtyDial({
             y={l.y}
             textAnchor={l.anchor}
             fontSize={l.fontSize}
-            letterSpacing={i === 0 ? 1.2 : 0.5}
+            letterSpacing={l.letterSpacing}
             fill="currentColor"
             fillOpacity={l.opacity}
             className={s.mono}

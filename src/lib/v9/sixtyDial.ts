@@ -13,6 +13,10 @@
  * 글자 크기만 원본(9–11)보다 키웠다(12–13): 220px 로 그리면 viewBox 1단위 ≈ 0.73px 라 원본
  * 크기로는 라벨이 7px 아래로 내려간다.
  *
+ * 라벨 자리는 gen9 자리가 먼저고, 그 자리가 눈금 · 테두리 · 다른 표시 · 다른 라벨에 닿거나
+ * viewBox 를 넘으면 고리 둘레의 가까운 빈자리(필요하면 낱말을 줄로 나눈 좁은 꼴)로 옮긴다
+ * (placeLabelGroups — QA VH-4, D23). 어느 해에 태어나 어느 해에 전환이 와도 겹치지 않는다.
+ *
  * 이 모듈은 절입 표(periodPillars → saju/constants)를 끌고 온다 — 다이얼을 그리는 화면만
  * 쓴다. 라벨 문구(DIAL_LABELS)·카드 뒷면 고리는 의존성 없는 잎 모듈 ./ring 에 있어
  * 카드·문구(components/v9/v9Copy)가 표 없이 읽는다.
@@ -60,6 +64,9 @@ const R = 104
 /** 두 줄 라벨의 줄 간격(viewBox 단위). */
 const LINE_STEP = 14
 
+/** 라벨을 viewBox 가장자리에서 띄우는 여백. */
+const EDGE_PAD = 2
+
 const fx = (x: number) => x.toFixed(1)
 
 /** 12시 = topIdx 일 때 색인 n 의 반지름 r 점. 시계 방향으로 1칸 = 6°. */
@@ -94,7 +101,16 @@ export interface DialText {
   fontSize: number
   /** 흐림(0~1) — 1 이면 생략해도 된다. */
   opacity: number
+  /** 자간(viewBox 단위) — 그리는 쪽(SixtyDial)이 그대로 쓴다. 폭 어림(labelBox)과 같은 값. */
+  letterSpacing: number
+  /** 어느 표시의 라벨인가 — 지금 · 인생 전환 · 태어난 해. */
+  role: DialLabelRole
 }
+
+export type DialLabelRole = 'now' | 'turn' | 'born'
+
+/** 자리를 고르는 중인 라벨 한 줄 — 역할은 자리가 정해진 뒤 붙인다. */
+type PlacedText = Omit<DialText, 'role'>
 
 export interface DialModel {
   viewBox: string
@@ -155,14 +171,27 @@ export interface DialBox {
 /** 라벨과 표시 사이에 남길 최소 틈(viewBox 단위) — '상자 주석은 부딪히지 않는다'(SPEC9 규칙 5). */
 export const LABEL_GAP = 5
 
+/** 라벨끼리(NOW 포함) 남길 최소 틈(viewBox 단위). */
+export const LABEL_SPACING = 3
+
+/**
+ * 고리 금지 원의 반지름 — 라벨 상자는 이 원 밖에 둔다. 눈금(반지름 R) · 바늘과 인생 전환 바늘
+ * 끝(R + 4) · 바깥 테두리 원(R + 7) 위로 글자가 올라가지 않게 테두리에서 2 더 띄운다.
+ */
+export const RING_KEEP_OUT = R + 7 + 2
+
 type LabelLine = { text: string; fontSize: number; opacity: number; letterSpacing: number }
 
 /**
  * 라벨 한 줄의 어림 상자 — 글자 폭은 estimateWidth, 높이는 기준선 위 0.75em · 아래 0.25em.
  * 테스트가 표시와의 겹침을 같은 셈으로 확인한다.
  */
-export function labelBox(l: DialText, letterSpacing = 0.4): DialBox {
-  const w = estimateWidth(l.text, l.fontSize, letterSpacing)
+export function labelBox(l: PlacedText): DialBox {
+  return boxAt(l, estimateWidth(l.text, l.fontSize, l.letterSpacing))
+}
+
+/** 폭 w 를 아는 줄의 상자 — labelBox 와 같은 셈(후보마다 폭을 다시 어림하지 않게). */
+function boxAt(l: PlacedText, w: number): DialBox {
   const x0 = Number(l.x) - (l.anchor === 'start' ? 0 : l.anchor === 'middle' ? w / 2 : w)
   return { x: x0, y: Number(l.y) - l.fontSize * 0.75, w, h: l.fontSize }
 }
@@ -173,72 +202,272 @@ function boxesTouch(a: DialBox, b: DialBox, gap: number): boolean {
   )
 }
 
+/** 다이얼 가운데에서 상자까지의 최단 거리. */
+function centreDistance(b: DialBox): number {
+  const dx = Math.max(b.x - CX, 0, CX - (b.x + b.w))
+  const dy = Math.max(b.y - CY, 0, CY - (b.y + b.h))
+  return Math.hypot(dx, dy)
+}
+
+/** 점에서 상자까지의 최단 거리. */
+function pointDistance(p: { x: number; y: number }, b: DialBox): number {
+  const dx = Math.max(b.x - p.x, 0, p.x - (b.x + b.w))
+  const dy = Math.max(b.y - p.y, 0, p.y - (b.y + b.h))
+  return Math.hypot(dx, dy)
+}
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
+
+function textLines(lines: LabelLine[], x: number, ys: number[], anchor: DialAnchor): PlacedText[] {
+  return lines.map((l, i) => ({
+    x: fx(x),
+    y: fx(ys[i]),
+    anchor,
+    text: l.text,
+    fontSize: l.fontSize,
+    opacity: l.opacity,
+    letterSpacing: l.letterSpacing,
+  }))
+}
+
 /** 위·아래 배치 — 가운데 정렬. 아래면 표시 밑으로, 위면 표시 위로. */
 function placeVertical(
   m: { x: number; y: number },
   lines: LabelLine[],
   w: number,
   below: boolean
-): DialText[] {
-  const pad = 2
-  const x = Math.min(DIAL_VIEWBOX.width - pad - w / 2, Math.max(pad + w / 2, m.x))
-  return lines.map((l, i) => ({
-    x: fx(x),
-    y: fx(below ? m.y + 20 + i * LINE_STEP : m.y - 12 - (lines.length - 1 - i) * LINE_STEP),
-    anchor: 'middle' as const,
-    text: l.text,
-    fontSize: l.fontSize,
-    opacity: l.opacity,
-  }))
+): PlacedText[] {
+  const x = clamp(m.x, EDGE_PAD + w / 2, DIAL_VIEWBOX.width - EDGE_PAD - w / 2)
+  const ys = lines.map((_, i) =>
+    below ? m.y + 20 + i * LINE_STEP : m.y - 12 - (lines.length - 1 - i) * LINE_STEP
+  )
+  return textLines(lines, x, ys, 'middle')
 }
 
 /**
- * 표시 하나(색인 n, 반지름 R+14)의 라벨 자리 — gen9 배치 규칙을 일반화. 옆 배치가 viewBox 가장자리에
- * 밀려(오른쪽 끝 고정) 표시 상자 marker 에 닿으면 — EN 'LIFE TURN' 이 x 238 → 230 으로 밀려 사각
- * (226–232)의 'L' 을 덮던 문제(QA VH-4) — 같은 정렬로 표시 위(또는 아래)에 쌓고, 그래도 닿으면
- * 가운데 정렬 위·아래로 둔다. 어느 자리든 표시와 LABEL_GAP 이상 떨어진다.
+ * gen9 배치 규칙을 일반화한 자리 셋(표시 m = 반지름 R+14): 1) 옆(gen9 원래 자리 — 오른쪽은
+ * start, 왼쪽은 end, viewBox 끝에 닿으면 끝 고정), 2) 같은 정렬로 표시 위(위 반쪽) · 아래(아래
+ * 반쪽)에 쌓기, 3) 가운데 정렬 위·아래. 12·6시 언저리는 3) 하나뿐.
  */
-function placeLabel(
-  n: number,
-  topIdx: number,
+function gen9Candidates(
+  m: { x: number; y: number },
   lines: LabelLine[],
-  marker: DialBox | null
-): DialText[] {
-  const m = pt(n, R + 14, topIdx)
+  w: number
+): PlacedText[][] {
   const sinFromTop = (m.x - CX) / (R + 14) // 12시 기준 시계방향 각의 sin
-  const widths = lines.map((l) => estimateWidth(l.text, l.fontSize, l.letterSpacing))
-  const w = Math.max(...widths)
-  const pad = 2
-  if (Math.abs(sinFromTop) < 0.3) return placeVertical(m, lines, w, m.y > CY)
-  // 옆 — 오른쪽은 start, 왼쪽은 end. 한 줄이면 표시 높이에, 두 줄이면 위아래로 나눈다.
+  const below = m.y > CY
+  if (Math.abs(sinFromTop) < 0.3) return [placeVertical(m, lines, w, below)]
   const right = m.x > CX
   let x = right ? m.x + 9 : m.x - 9
-  if (right && x + w > DIAL_VIEWBOX.width - pad) x = DIAL_VIEWBOX.width - pad - w
-  if (!right && x - w < pad) x = pad + w
-  const anchor = right ? ('start' as const) : ('end' as const)
-  const at = (yOf: (i: number) => number): DialText[] =>
-    lines.map((l, i) => ({
-      x: fx(x),
-      y: fx(yOf(i)),
-      anchor,
-      text: l.text,
-      fontSize: l.fontSize,
-      opacity: l.opacity,
-    }))
-  const below = m.y > CY
+  if (right && x + w > DIAL_VIEWBOX.width - EDGE_PAD) x = DIAL_VIEWBOX.width - EDGE_PAD - w
+  if (!right && x - w < EDGE_PAD) x = EDGE_PAD + w
+  const anchor: DialAnchor = right ? 'start' : 'end'
   const y0 = lines.length === 1 ? m.y + 3.5 : m.y - 8
-  const candidates: DialText[][] = [
-    // 1) 옆(gen9 원래 자리).
-    at((i) => y0 + i * LINE_STEP),
-    // 2) 같은 정렬로 표시 위(위 반쪽) · 아래(아래 반쪽)에 쌓기 — 고리 바깥쪽이라 눈금과 겹치지 않는다.
-    at((i) => (below ? m.y + 20 + i * LINE_STEP : m.y - 12 - (lines.length - 1 - i) * LINE_STEP)),
-    // 3) 가운데 정렬 위·아래.
+  return [
+    textLines(
+      lines,
+      x,
+      lines.map((_, i) => y0 + i * LINE_STEP),
+      anchor
+    ),
+    textLines(
+      lines,
+      x,
+      lines.map((_, i) =>
+        below ? m.y + 20 + i * LINE_STEP : m.y - 12 - (lines.length - 1 - i) * LINE_STEP
+      ),
+      anchor
+    ),
     placeVertical(m, lines, w, below),
   ]
-  if (!marker) return candidates[0]
-  const clear = (c: DialText[]) =>
-    !c.some((t, i) => boxesTouch(labelBox(t, lines[i].letterSpacing), marker, LABEL_GAP))
-  return candidates.find(clear) ?? candidates[candidates.length - 1]
+}
+
+/**
+ * 가운데에서 단위 방향 (au, av)(절댓값) 로 t 만큼 간 점에 가운데를 둔 반폭 A · 반높이 B 상자가
+ * 다이얼 가운데에서 K 만큼 떨어지는 가장 작은 t. 상자까지의 거리는
+ * hypot(max(t·au − A, 0), max(t·av − B, 0)) 이고 t 에 대해 줄지 않으므로 = K 의 해가 하나다 —
+ * 한 축만 걸리는 경우(x 만 · y 만)를 먼저 보고, 아니면 두 축 모두 걸리는 이차식의 큰 근.
+ */
+function clearDistance(au: number, av: number, A: number, B: number, K: number): number {
+  if (au > 0) {
+    const t = (K + A) / au
+    if (t * av <= B) return t
+  }
+  if (av > 0) {
+    const t = (K + B) / av
+    if (t * au <= A) return t
+  }
+  const p = A * au + B * av
+  return p + Math.sqrt(p * p - (A * A + B * B - K * K))
+}
+
+/** 라벨 묶음의 후보 자리 하나 — 점수로 줄 세운 뒤, 살펴볼 때에야 줄(문자열)과 상자를 만든다. */
+interface Candidate {
+  score: number
+  /** 줄마다 어림 폭 — 상자 셈(boxAt)에 쓴다. */
+  widths: number[]
+  build: () => PlacedText[]
+  texts?: PlacedText[]
+  boxes?: DialBox[]
+  /** 고정 장애물(viewBox · 금지 원 · 표시 · NOW)을 피하는가 — 처음 살펴볼 때 정한다. */
+  clear?: boolean
+}
+
+/**
+ * 고리 둘레 자리 — 표시 각에서 6°씩 양쪽으로 한 바퀴 돌며, 그 방향 반직선 위에 라벨 묶음 상자의
+ * 가운데를 두고 금지 원(RING_KEEP_OUT)에 닿지 않는 가장 가까운 거리까지 민다(viewBox 안으로
+ * 끝 고정). 오른쪽 반은 start, 왼쪽 반은 end, 12·6시 언저리는 middle 정렬. 점수는 표시에서 묶음
+ * 상자까지의 거리 + penalty.
+ */
+function ringCandidates(
+  m: { x: number; y: number },
+  lines: LabelLine[],
+  widths: number[],
+  penalty: number
+): Candidate[] {
+  const w = Math.max(...widths)
+  const first = lines[0].fontSize
+  const last = lines[lines.length - 1].fontSize
+  const h = (lines.length - 1) * LINE_STEP + first * 0.75 + last * 0.25
+  const base = Math.atan2(m.y - CY, m.x - CX)
+  const out: Candidate[] = []
+  for (let k = 0; k < 60; k++) {
+    const step = (k % 2 === 1 ? 1 : -1) * Math.ceil(k / 2) // 0, +1, -1, +2, … , +30
+    const a = base + (step * Math.PI) / 30
+    const ux = Math.cos(a)
+    const uy = Math.sin(a)
+    const t = clearDistance(Math.abs(ux), Math.abs(uy), w / 2, h / 2, RING_KEEP_OUT + 0.5)
+    const x0 = clamp(CX + t * ux - w / 2, EDGE_PAD, DIAL_VIEWBOX.width - EDGE_PAD - w)
+    const y0 = clamp(CY + t * uy - h / 2, EDGE_PAD, DIAL_VIEWBOX.height - EDGE_PAD - h)
+    const anchor: DialAnchor = ux > 0.25 ? 'start' : ux < -0.25 ? 'end' : 'middle'
+    const x = anchor === 'start' ? x0 : anchor === 'end' ? x0 + w : x0 + w / 2
+    const b0 = y0 + first * 0.75
+    out.push({
+      score: pointDistance(m, { x: x0, y: y0, w, h }) + penalty,
+      widths,
+      build: () =>
+        textLines(
+          lines,
+          x,
+          lines.map((_, i) => b0 + i * LINE_STEP),
+          anchor
+        ),
+    })
+  }
+  return out
+}
+
+/**
+ * 표시 하나의 라벨 묶음 — 역할, 색인 n, 줄 배열 꼴들. forms[0] 이 디자인 꼴(gen9), 뒤는 좁은 꼴
+ * (낱말을 줄로 나눔) — 3·9시처럼 고리 옆이 좁아 디자인 꼴이 멀리 밀릴 때 표시 곁에 들어간다.
+ */
+interface LabelGroup {
+  role: DialLabelRole
+  n: number
+  forms: LabelLine[][]
+}
+
+/** 좁은 꼴 한 단계마다 더하는 벌점(viewBox 단위) — 디자인 꼴이 이만큼 더 멀 때까지는 디자인 꼴. */
+const FORM_PENALTY = 12
+
+/** 상자 여럿을 감싸는 상자. */
+function unionBox(boxes: DialBox[]): DialBox {
+  let x = Infinity
+  let y = Infinity
+  let x1 = -Infinity
+  let y1 = -Infinity
+  for (const b of boxes) {
+    x = Math.min(x, b.x)
+    y = Math.min(y, b.y)
+    x1 = Math.max(x1, b.x + b.w)
+    y1 = Math.max(y1, b.y + b.h)
+  }
+  return { x, y, w: x1 - x, h: y1 - y }
+}
+
+/**
+ * 라벨 묶음들(인생 전환 · 태어난 해)의 자리를 함께 정한다.
+ *
+ * 후보와 점수 — 디자인 꼴의 gen9 자리 셋은 점수 −1(디자인 원본 자리, 그 순서대로 먼저), 나머지
+ * (디자인 꼴의 고리 둘레 자리, 좁은 꼴의 gen9 · 고리 둘레 자리)는 표시에서 묶음 상자까지의 거리 +
+ * 꼴 벌점. 받아들이는 자리 — 모든 줄이 viewBox 안, 금지 원(눈금 · 바늘 · 테두리) 밖, 모든
+ * 표시(LED · 사각 · 빈 원)와 LABEL_GAP 이상, NOW 와 다른 묶음의 줄과 LABEL_SPACING 이상.
+ * 고른 조합 — 점수 합이 가장 작은 것(가지치기 깊이 우선, 같으면 앞 묶음의 앞 후보). 그래서 한
+ * 묶음의 좋은 자리가 다른 묶음을 멀리 쫓아내지 않는다. 고리 둘레 후보가 한 바퀴를 다 돌므로 모든
+ * 상대 배치(지금 · 태어난 해 · 인생 전환의 60 × 60)에 자리가 있다 — 테스트가 전수로 확인(D23).
+ * 그래도 없으면 gen9 첫 자리를 쓴다.
+ */
+function placeLabelGroups(
+  groups: LabelGroup[],
+  topIdx: number,
+  markers: DialBox[],
+  fixed: DialBox[]
+): DialText[] {
+  const fitsStatic = (b: DialBox) =>
+    b.x >= 0 &&
+    b.y >= 0 &&
+    b.x + b.w <= DIAL_VIEWBOX.width &&
+    b.y + b.h <= DIAL_VIEWBOX.height &&
+    centreDistance(b) >= RING_KEEP_OUT &&
+    markers.every((mk) => !boxesTouch(b, mk, LABEL_GAP)) &&
+    fixed.every((f) => !boxesTouch(b, f, LABEL_SPACING))
+
+  const cands = groups.map((g) => {
+    const m = pt(g.n, R + 14, topIdx)
+    const list = g.forms.flatMap((lines, fi) => {
+      const widths = lines.map((l) => estimateWidth(l.text, l.fontSize, l.letterSpacing))
+      const w = Math.max(...widths)
+      const gen9: Candidate[] = gen9Candidates(m, lines, w).map((texts) => {
+        const boxes = texts.map((t, i) => boxAt(t, widths[i]))
+        return {
+          score: fi === 0 ? -1 : pointDistance(m, unionBox(boxes)) + FORM_PENALTY * fi,
+          widths,
+          build: () => texts,
+          texts,
+          boxes,
+        }
+      })
+      return [...gen9, ...ringCandidates(m, lines, widths, FORM_PENALTY * fi)]
+    })
+    // 안정 정렬 — 점수가 같으면 만든 순서(디자인 꼴 먼저, 표시 각에 가까운 방향 먼저).
+    return list.sort((p, q) => p.score - q.score)
+  })
+
+  /** 후보를 처음 살펴볼 때 줄과 상자를 만들고 고정 장애물 검사를 한 번만 한다. */
+  const isClear = (c: Candidate): boolean => {
+    if (c.clear === undefined) {
+      c.texts ??= c.build()
+      const widths = c.widths
+      c.boxes ??= c.texts.map((t, i) => boxAt(t, widths[i]))
+      c.clear = c.boxes.every(fitsStatic)
+    }
+    return c.clear
+  }
+  // 남은 묶음들이 낼 수 있는 가장 작은 점수 합 — 가지치기 하한(후보는 점수순이라 첫 통과 후보).
+  const minScore = cands.map((list) => list.find(isClear)?.score ?? 0)
+  const minRest = cands.map((_, gi) => minScore.slice(gi + 1).reduce((a, b) => a + b, 0))
+
+  const best: { score: number; picks: Candidate[] | null } = { score: Infinity, picks: null }
+  const picks: Candidate[] = []
+  const search = (gi: number, placed: DialBox[], score: number) => {
+    if (gi === cands.length) {
+      if (score < best.score) Object.assign(best, { score, picks: [...picks] })
+      return
+    }
+    for (const c of cands[gi]) {
+      if (score + c.score + minRest[gi] >= best.score) break
+      if (!isClear(c)) continue
+      const boxes = c.boxes as DialBox[]
+      if (boxes.some((b) => placed.some((p) => boxesTouch(b, p, LABEL_SPACING)))) continue
+      picks[gi] = c
+      search(gi + 1, [...placed, ...boxes], score + c.score)
+    }
+  }
+  search(0, [], 0)
+  const chosen = best.picks ?? cands.map((list) => list[0])
+  return chosen.flatMap((c, gi) =>
+    (c.texts ?? c.build()).map((t) => ({ ...t, role: groups[gi].role }))
+  )
 }
 
 /** 60갑자 다이얼 모델. 순수 함수 — 시계를 읽지 않는다. */
@@ -282,45 +511,75 @@ export function dialModel(input: DialInput): DialModel {
     born = { n: bornIdx, cx: fx(b.x), cy: fx(b.y), r: 3.6 }
   }
 
-  const labels: DialText[] = [
-    { x: fx(CX), y: '16.0', anchor: 'middle', text: L('now'), fontSize: 13, opacity: 1 },
-  ]
+  const nowLabel: DialText = {
+    x: fx(CX),
+    y: '16.0',
+    anchor: 'middle',
+    text: L('now'),
+    fontSize: 13,
+    opacity: 1,
+    letterSpacing: 1.2,
+    role: 'now',
+  }
+  const labels: DialText[] = [nowLabel]
+
+  // 표시 상자 — 라벨은 어느 표시와도 LABEL_GAP 이상 떨어진다(자기 표시만이 아니라).
+  const markers: DialBox[] = [{ x: led.x - 3.6, y: led.y - 3.6, w: 7.2, h: 7.2 }]
+  if (turn) {
+    markers.push({
+      x: Number(turn.rect.x),
+      y: Number(turn.rect.y),
+      w: turn.rect.size,
+      h: turn.rect.size,
+    })
+  }
+  if (born) {
+    markers.push({
+      x: Number(born.cx) - born.r,
+      y: Number(born.cy) - born.r,
+      w: born.r * 2,
+      h: born.r * 2,
+    })
+  }
+
+  const groups: LabelGroup[] = []
   if (turn && input.turn) {
-    labels.push(
-      ...placeLabel(
-        turnIdx,
-        top,
-        [
-          { text: String(input.turn.year), fontSize: 12.5, opacity: 0.86, letterSpacing: 0.4 },
-          { text: L('lifeTurn'), fontSize: 12, opacity: 0.72, letterSpacing: 0.4 },
-        ],
-        {
-          x: Number(turn.rect.x),
-          y: Number(turn.rect.y),
-          w: turn.rect.size,
-          h: turn.rect.size,
-        }
-      )
-    )
+    const year = {
+      text: String(input.turn.year),
+      fontSize: 12.5,
+      opacity: 0.86,
+      letterSpacing: 0.4,
+    }
+    const word = (text: string) => ({ text, fontSize: 12, opacity: 0.72, letterSpacing: 0.4 })
+    const words = L('lifeTurn').split(' ')
+    groups.push({
+      role: 'turn',
+      n: turnIdx,
+      // 디자인 꼴 '2033' / 'LIFE TURN', 좁은 꼴 '2033' / 'LIFE' / 'TURN'.
+      forms: [
+        [year, word(L('lifeTurn'))],
+        ...(words.length > 1 ? [[year, ...words.map(word)]] : []),
+      ],
+    })
   }
   let bornText = ''
   if (born && input.bornYear != null) {
     const bp = yearPillarOfSajuYear(input.bornYear)
     bornText = `${L('born')} · ${bp.stem}${bp.branch} ${input.bornYear}`
-    labels.push(
-      ...placeLabel(
-        bornIdx,
-        top,
-        [{ text: bornText, fontSize: 12.5, opacity: 0.86, letterSpacing: 0.6 }],
-        {
-          x: Number(born.cx) - born.r,
-          y: Number(born.cy) - born.r,
-          w: born.r * 2,
-          h: born.r * 2,
-        }
-      )
-    )
+    const line = (text: string) => ({ text, fontSize: 12.5, opacity: 0.86, letterSpacing: 0.6 })
+    const ganjiText = `${bp.stem}${bp.branch}`
+    groups.push({
+      role: 'born',
+      n: bornIdx,
+      // 디자인 꼴 'BORN · 丁丑 1997', 좁은 꼴 'BORN' / '丁丑 1997', 'BORN' / '丁丑' / '1997'.
+      forms: [
+        [line(bornText)],
+        [line(L('born')), line(`${ganjiText} ${input.bornYear}`)],
+        [line(L('born')), line(ganjiText), line(String(input.bornYear))],
+      ],
+    })
   }
+  labels.push(...placeLabelGroups(groups, top, markers, [labelBox(nowLabel)]))
 
   const ganji = `${p.year.stem}${p.year.branch}`
   const sub = `${p.year.sajuYear} · ${top + 1} / 60`
