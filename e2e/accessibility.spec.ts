@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
+import { QUEUED_REVEAL_MARKER } from '../src/hooks/useStreamSettledValue'
 
 /**
  * Basic accessibility tests
@@ -176,18 +177,148 @@ test.describe('Color Contrast', () => {
   })
 })
 
-test.describe('Keyboard Navigation', () => {
-  test('should be able to tab through interactive elements', async ({ page }) => {
-    await page.goto('/', { waitUntil: 'domcontentloaded' })
+// D37 — Tab 은 화면이 다 공개되고 하이드레이트된 뒤에 누른다.
+//
+// 홈은 loading.tsx(Suspense) → page 로 스트리밍된다. React 19.2 는 도착한 page HTML 을 숨은
+// <div hidden id="S:n"> 에 두고 경계 표지를 '$~'(공개 대기)로 바꾼 뒤, 뼈대가 처음 그려지고 300ms 쯤
+// 지나서야 옮겨 붙인다. 그 틈엔 포커스 가능한 것이 건너뛰기 링크(와 하이드레이션이 먼저 끝났다면 동의
+// 배너)뿐이라, domcontentloaded 직후 누른 다섯 번의 Tab 이 건너뛰기 → 배너 → 문서 밖(BODY)으로
+// 나갔다(wave 19 빌드 3/4, wave 18 a8d5b85 빌드도 chromium 2/10 실패 — 회귀가 아니라 테스트가 일렀다).
+// 공개 · 하이드레이션 때 DOM 노드와 포커스는 그대로 남고, 공개 뒤 순서는 건너뛰기 → 헤더 → 본문 →
+// … → 배너(맨 끝)다 — 실제 키보드 사용자가 아니라 테스트의 시점이 문제였다.
 
-    for (let i = 0; i < 5; i++) {
-      await page.keyboard.press('Tab')
+/** 스트리밍 경계가 모두 공개되고 본문(#main-content)의 컨트롤이 모두 하이드레이트될 때까지 기다린다. */
+async function waitForInteractivePage(page: Page): Promise<void> {
+  await page.waitForFunction(
+    (queuedMarker) => {
+      // 공개 대기('$~') · 내용 도착 전('$?') 경계가 남아 있으면 아직이다.
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_COMMENT)
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const data = (node as Comment).data
+        if (data === queuedMarker || data === '$?') return false
+      }
+      // 공개 전 내용이 머무는 숨은 컨테이너.
+      if (document.querySelector('div[hidden][id^="S:"]')) return false
+      // React 는 하이드레이트한 DOM 노드에 '__reactFiber$…' 속성을 단다(React 17+ 의 내부 이름 —
+      // 바뀌면 이 대기가 시간 초과로 실패해 드러난다).
+      const controls = Array.from(
+        document.querySelectorAll('#main-content a[href], #main-content button')
+      )
+      return (
+        controls.length > 0 &&
+        controls.every((el) => Object.keys(el).some((key) => key.startsWith('__reactFiber$')))
+      )
+    },
+    QUEUED_REVEAL_MARKER,
+    { timeout: 30_000 }
+  )
+}
+
+type FocusStop = {
+  tag: string
+  /** 포커스가 문서 안 요소에 있다(BODY · HTML 이 아니다). */
+  inDocument: boolean
+  skipLink: boolean
+  inMain: boolean
+  /** 본문 내비 — 헤더 워드마크 · Sign in. */
+  inNav: boolean
+  /** 페이지 h1 과 같은 구역(히어로)의 컨트롤 — 첫 CTA. */
+  inHero: boolean
+  inConsentBanner: boolean
+  label: string
+}
+
+async function tabAndRead(page: Page): Promise<FocusStop> {
+  await page.keyboard.press('Tab')
+  return page.evaluate(() => {
+    const el = document.activeElement
+    if (!el || el === document.body || el === document.documentElement) {
+      return {
+        tag: el?.tagName ?? 'NONE',
+        inDocument: false,
+        skipLink: false,
+        inMain: false,
+        inNav: false,
+        inHero: false,
+        inConsentBanner: false,
+        label: '',
+      }
     }
-
-    const focusedTag = await page.evaluate(() => document.activeElement?.tagName)
-    expect(focusedTag).toBeTruthy()
-    expect(['A', 'BUTTON', 'INPUT', 'TEXTAREA', 'SELECT']).toContain(focusedTag)
+    const inNav = !!el.closest('#main-content nav')
+    const section = el.closest('#main-content section')
+    return {
+      tag: el.tagName,
+      inDocument: true,
+      skipLink: el.matches('a[href="#main-content"]'),
+      inMain: !!el.closest('#main-content'),
+      inNav,
+      inHero: !inNav && !!section?.querySelector('h1'),
+      inConsentBanner: !!el.closest('[data-consent-theme]'),
+      label: (el.getAttribute('aria-label') || el.textContent || '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 60),
+    }
   })
+}
+
+const INTERACTIVE_TAGS = ['A', 'BUTTON', 'INPUT', 'TEXTAREA', 'SELECT']
+/** 건너뛰기 링크를 포함해 이만큼의 Tab 안에 헤더와 히어로 CTA 까지 닿아야 한다. */
+const TABS_TO_PAGE_CONTENT = 5
+/** 동의 배너는 본문 · 푸터 뒤(DOM 맨 끝)에 있다 — 이 안에 Tab 으로 닿아야 한다. */
+const MAX_TABS_TO_CONSENT_BANNER = 80
+
+test.describe('Keyboard Navigation', () => {
+  for (const visitor of ['new', 'returning'] as const) {
+    const title = visitor === 'new' ? 'consent banner open' : 'consent already chosen, no banner'
+    test(`should be able to tab through interactive elements (${title})`, async ({ page }) => {
+      if (visitor === 'returning') {
+        await page.addInitScript(() => {
+          try {
+            window.localStorage.setItem('destinypal-consent', 'granted')
+          } catch {
+            // storage blocked — the visitor is simply treated as new
+          }
+        })
+      }
+      await page.goto('/', { waitUntil: 'domcontentloaded' })
+      await waitForInteractivePage(page)
+
+      const banner = page.locator('[data-consent-theme]')
+      if (visitor === 'new') await expect(banner).toBeVisible()
+      else await expect(banner).toHaveCount(0)
+
+      const stops: FocusStop[] = []
+      for (let i = 0; i < TABS_TO_PAGE_CONTENT; i++) stops.push(await tabAndRead(page))
+      const trail = stops.map((s) => `${s.tag}:${s.label}`).join(' → ')
+
+      // 매 Tab 이 컨트롤에 선다 — 문서 밖(BODY)으로 새지 않는다.
+      for (const stop of stops) expect(INTERACTIVE_TAGS, trail).toContain(stop.tag)
+      // 건너뛰기 링크 다음은 곧바로 본문 — 배너든 무엇이든 그 사이에 끼지 않는다.
+      expect(stops[0].skipLink, trail).toBe(true)
+      expect(
+        stops.slice(1).every((s) => s.inMain && !s.inConsentBanner),
+        trail
+      ).toBe(true)
+      // 본문은 헤더(워드마크 · Sign in)에서 시작하고, 이 안에 히어로 CTA 까지 닿는다.
+      expect(stops[1].inNav, trail).toBe(true)
+      expect(
+        stops.some((s) => s.inHero),
+        trail
+      ).toBe(true)
+
+      if (visitor === 'new') {
+        // 열린 배너는 본문 뒤에서 키보드로 닿는다 — 가는 길에 포커스가 문서 밖으로 새지 않는다.
+        let reached = false
+        for (let i = 0; i < MAX_TABS_TO_CONSENT_BANNER && !reached; i++) {
+          const stop = await tabAndRead(page)
+          expect(stop.inDocument, `Tab ${TABS_TO_PAGE_CONTENT + i + 1} left the page`).toBe(true)
+          reached = stop.inConsentBanner
+        }
+        expect(reached, 'consent banner reachable by Tab after the page content').toBe(true)
+      }
+    })
+  }
 
   test('escape key should work for closing modals', async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' })

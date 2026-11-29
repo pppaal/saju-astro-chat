@@ -18,8 +18,11 @@ import { useEffect, useState } from 'react'
 // (대부분의 로드 · 클라이언트 내비게이션 · 테스트 환경) 바로 적용되므로 평소 동작은 같다.
 // '$~' 는 React 의 내부 표지다 — 형식이 바뀌면 이 대기는 아무 일도 하지 않고 예전 동작으로 돌아간다.
 
-/** React Fizz 가 '내용은 도착했고 공개만 남은' 경계 앞 주석에 쓰는 표지. */
-const QUEUED_REVEAL_MARKER = '$~'
+/**
+ * React Fizz 가 '내용은 도착했고 공개만 남은' 경계 앞 주석에 쓰는 표지.
+ * e2e(accessibility.spec 의 Tab 테스트)도 '화면이 다 공개됐나'를 이 값으로 본다 — 한 곳에서만 고친다.
+ */
+export const QUEUED_REVEAL_MARKER = '$~'
 
 /**
  * 공개 대기가 끝나지 않아도 이 시간이 지나면 값을 적용한다. React 의 공개 스로틀은 최대 2.3초
