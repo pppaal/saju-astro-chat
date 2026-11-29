@@ -6,6 +6,7 @@
 // ============================================================================
 
 import { asMajor, type Major } from '@/lib/payments/money'
+import { enabledLocale } from '@/i18n/localeSwitch'
 
 const CURRENCIES = {
   KRW: 'KRW',
@@ -119,7 +120,9 @@ export const DEFAULT_CURRENCY: Currency = 'KRW'
  * `resolveCheckoutCurrency`(prices.ts)가 Price 설정 여부까지 보고 확정한다.
  */
 export function currencyForLocale(locale: string | null | undefined): Currency {
-  return locale === 'ko' ? 'KRW' : 'USD'
+  // 로케일은 스위치(enabledLocale)를 거친다 — 영어 전용(KO_ENABLED=false) 중엔 'ko' 가 와도
+  // USD. 클라이언트가 locale 쿠키·헤더로 KRW 청구를 고를 수 없다(통화 쇼핑 방지).
+  return enabledLocale(locale) === 'ko' ? 'KRW' : 'USD'
 }
 
 /**
@@ -215,5 +218,5 @@ export function cheapestRegularPack(): CreditPack {
 export function creditsFromLabel(locale: string | null | undefined): string {
   const currency = currencyForLocale(locale)
   const pack = cheapestRegularPack()
-  return formatPrice(packAmount(pack.id, currency), currency, locale === 'ko' ? 'ko' : 'en')
+  return formatPrice(packAmount(pack.id, currency), currency, enabledLocale(locale))
 }

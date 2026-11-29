@@ -8,6 +8,7 @@
 // 점성 계산 프리셋 레이트리밋(IP)을 건다.
 
 import { NextRequest } from 'next/server'
+import { enabledLocale } from '@/i18n/localeSwitch'
 import { z } from 'zod'
 import {
   withApiMiddleware,
@@ -92,7 +93,8 @@ export const POST = withApiMiddleware(
       paired = await computeInvitePairReport({
         inviter: share.inviter,
         invitee,
-        lang: parsed.data.lang === 'en' ? 'en' : 'ko',
+        // 로케일 스위치 — 영어 전용(KO_ENABLED=false) 중엔 'ko' 를 보내도 'en'.
+        lang: enabledLocale(parsed.data.lang, 'ko'),
       })
     } catch (err) {
       // 공유 레코드의 공유자에게 tz·도시가 모두 없는 옛 링크 — 서울로 계산하지 않는다.

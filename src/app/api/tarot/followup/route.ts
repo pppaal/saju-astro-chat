@@ -5,6 +5,7 @@
 // method as the original interpretation, but scoped to the follow-up.
 
 import { NextRequest, NextResponse } from 'next/server'
+import { enabledLocale } from '@/i18n/localeSwitch'
 import { z } from 'zod'
 import { withApiMiddleware, createPublicStreamGuard, type ApiContext } from '@/lib/api/middleware'
 import { captureServerError } from '@/lib/telemetry'
@@ -259,7 +260,8 @@ export const POST = withApiMiddleware(
         }
       }
 
-      const isKo = language === 'ko'
+      // 로케일 스위치 — 영어 전용(KO_ENABLED=false) 중엔 language 'ko'(기본값 포함)도 영어.
+      const isKo = enabledLocale(language, 'ko') === 'ko'
 
       const cardList = cards
         .map((c, i) => {

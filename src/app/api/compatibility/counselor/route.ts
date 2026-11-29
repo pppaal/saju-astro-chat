@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { enabledLocale } from '@/i18n/localeSwitch'
 import { initializeApiContext, createAuthenticatedGuard } from '@/lib/api/middleware'
 import { createFallbackSSEStream } from '@/lib/streaming'
 import { streamClaudeAsSSE } from '@/lib/llm/claudeSSE'
@@ -195,8 +196,9 @@ export async function POST(req: NextRequest) {
     // Answer language follows the app i18n setting: the client sends it as
     // body.lang and the I18nProvider mirrors it into the `locale` cookie
     // (auto-sent), so the toggle is honored. Accept-Language is last resort.
+    // 결과는 로케일 스위치를 거친다 — 영어 전용(KO_ENABLED=false) 중엔 body.lang 'ko' 도 'en'.
     const cookieLocale = req.cookies.get('locale')?.value
-    const lang: 'ko' | 'en' =
+    const lang: 'ko' | 'en' = enabledLocale(
       bodyLang === 'en' || bodyLang === 'ko'
         ? bodyLang
         : cookieLocale === 'en' || cookieLocale === 'ko'
@@ -204,6 +206,7 @@ export async function POST(req: NextRequest) {
           : context.locale === 'ko'
             ? 'ko'
             : 'en'
+    )
     // Self-harm / suicidal intent → crisis hotline, before the dry "restricted
     // topic" refusal and before any credit charge. containsForbidden is
     // English-only for self-harm, so this also covers Korean distress.

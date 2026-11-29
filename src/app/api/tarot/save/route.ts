@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server'
+import { enabledLocale } from '@/i18n/localeSwitch'
 import {
   withApiMiddleware,
   createAuthenticatedGuard,
@@ -122,7 +123,8 @@ export const POST = withApiMiddleware(
       affirmation,
       source,
       counselorSessionId,
-      locale,
+      // 로케일 스위치 — 영어 전용(KO_ENABLED=false) 중엔 'en' 으로 저장(컬럼 기본값 'ko' 는 레거시).
+      locale: enabledLocale(locale, 'ko'),
     }
     if (clarifierCard !== undefined) {
       createData.clarifierCard = clarifierCard
