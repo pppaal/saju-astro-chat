@@ -135,6 +135,25 @@ vi.mock('@/i18n/localeSwitch', async (importOriginal) => {
 })
 ```
 
+### No Hangul on English pages
+
+An English visitor must not see Korean UI text. When you add a string, write both sides of the
+ko/en pair and render the EN side whenever `locale !== 'ko'`:
+
+- Korean readings on EN pages are romanised (`iljuRomanName` → `Gapja`, `sibsinRomanName` →
+  `Bigyeon`); Hanja glyphs (甲子) are fine — they are not Hangul.
+- A "name in the other language" sub-line (e.g. the Korean tarot card name under the English
+  one) renders only while `KO_ENABLED` is on.
+- Screens outside `I18nProvider` (`global-error.tsx`) default to English and read the `locale`
+  cookie only through `enabledLocale`.
+
+The blocking e2e job guards this: `e2e/public-pages-smoke.spec.ts` → "No visible Hangul for a
+Korean-browser visitor" loads 15 public pages with `Accept-Language: ko-KR` and a `locale=ko`
+cookie and fails on any visible Hangul (text, `aria-label`/`title`/`alt`/`placeholder`, `<title>`,
+meta description) outside `HANGUL_ALLOWLIST`. Add to the allowlist only with a reason (today:
+Korean statute names quoted in the EN terms of service). Unit-level checks live in
+`tests/i18n/enOnly.hangulLeaks.test.tsx` and `tests/i18n/enOnly.push.test.ts`.
+
 ## Adding New Translations
 
 1. Add to appropriate file in `src/i18n/locales/{locale}/`

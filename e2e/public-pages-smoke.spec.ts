@@ -199,3 +199,99 @@ test.describe('Streaming swap leaves no duplicate DOM', () => {
     }
   }
 })
+
+// 영어 전용(owner decision 20 · L2) — 한국어 브라우저(Accept-Language ko-KR + locale=ko 쿠키)로
+// 와도 화면 글자 · 접근성 속성(aria-label/title/alt/placeholder) · <title>/<meta description> 에
+// 한글이 보이지 않는다. 한자(甲子 등 v9 디자인 글리프)는 한글이 아니라 걸리지 않는다.
+// 의도된 한글만 아래 허용 목록에 이유와 함께 둔다 — 새 항목은 '정말 영어 방문자에게 보여야 하나'를
+// 먼저 묻고, 아니면 ko/en 쌍의 EN 쪽을 쓰도록 고친다.
+const HANGUL_GUARD_ROUTES = [
+  '/',
+  '/?openBirth=1', // 출생 정보 모달 열린 상태
+  '/pricing',
+  '/tarot',
+  '/tarot/cards',
+  '/tarot/cards/the-fool',
+  '/compatibility',
+  '/calendar/preview',
+  '/saju/ilju',
+  '/saju/ilju/gapja',
+  '/saju/sibsin',
+  '/saju/sibsin/bigyeon',
+  '/blog',
+  '/policy/terms',
+  '/this-page-does-not-exist', // 404
+] as const
+
+const HANGUL_ALLOWLIST: ReadonlyArray<{ route: RegExp; runs: readonly string[]; reason: string }> =
+  [
+    {
+      route: /^\/policy\/terms$/,
+      runs: ['소비자단체소송', '집단분쟁조정'],
+      reason: 'Korean statutes named verbatim in the governing-law clause of the EN legal text',
+    },
+  ]
+
+type HangulHit = { where: string; run: string; context: string }
+
+/** 브라우저 안에서 돈다 — 보이는 텍스트 노드 · 접근성 속성 · title/meta description 의 한글 묶음. */
+function collectHangul(): HangulHit[] {
+  const RE = /[가-힣ㄱ-ㆎ]+/g
+  const hits: HangulHit[] = []
+  const add = (where: string, text: string) => {
+    for (const run of text.match(RE) ?? []) {
+      hits.push({ where, run, context: text.replace(/\s+/g, ' ').trim().slice(0, 100) })
+    }
+  }
+  const visible = (el: Element) =>
+    typeof (el as HTMLElement).checkVisibility !== 'function' ||
+    (el as HTMLElement).checkVisibility({ checkVisibilityCSS: true })
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const parent = n.parentElement
+    if (!parent || !n.nodeValue || !/[가-힣ㄱ-ㆎ]/.test(n.nodeValue)) continue
+    if (['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE'].includes(parent.tagName)) continue
+    if (!visible(parent)) continue
+    add(`text <${parent.tagName.toLowerCase()}>`, n.nodeValue)
+  }
+  for (const el of document.querySelectorAll('[aria-label],[title],[alt],[placeholder]')) {
+    if (!visible(el)) continue
+    for (const attr of ['aria-label', 'title', 'alt', 'placeholder']) {
+      const v = el.getAttribute(attr)
+      if (v) add(`@${attr} <${el.tagName.toLowerCase()}>`, v)
+    }
+  }
+  add('<title>', document.title)
+  add(
+    'meta description',
+    document.querySelector('meta[name="description"]')?.getAttribute('content') ?? ''
+  )
+  return hits
+}
+
+test.describe('No visible Hangul for a Korean-browser visitor (EN-only)', () => {
+  test.use({ locale: 'ko-KR', extraHTTPHeaders: { 'Accept-Language': 'ko-KR,ko;q=0.9' } })
+
+  for (const route of HANGUL_GUARD_ROUTES) {
+    test(`no Hangul: ${route}`, async ({ page, context, baseURL }) => {
+      await context.addCookies([
+        { name: 'locale', value: 'ko', url: baseURL ?? 'http://localhost:3000' },
+      ])
+      await page.goto(route, { waitUntil: 'domcontentloaded', timeout: 60000 })
+      // networkidle 은 분석 스크립트로 자주 안 오므로 짧게 — 스트리밍 공개만 기다린다.
+      await page.waitForLoadState('networkidle', { timeout: 3000 }).catch(() => {})
+      await page.waitForTimeout(800)
+      if (route === '/?openBirth=1') {
+        await expect(page.locator('[role="dialog"][aria-modal="true"]').first()).toBeVisible()
+      }
+
+      expect(await page.locator('html').getAttribute('lang')).toBe('en')
+      const path = route.split('?')[0]
+      const allowed = HANGUL_ALLOWLIST.filter((a) => a.route.test(path)).flatMap((a) => a.runs)
+      const leaks = (await page.evaluate(collectHangul)).filter(
+        (hit) => !allowed.some((ok) => ok.includes(hit.run))
+      )
+      expect(leaks, `Hangul visible on ${route}`).toEqual([])
+    })
+  }
+})
