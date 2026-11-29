@@ -59,6 +59,38 @@ describe('createShareLink', () => {
   })
 })
 
+describe('createShareLink — isKo 는 저장 시점에 로케일 스위치로 정규화 (D38)', () => {
+  it('영어 전용(기본)이면 어떤 공유든 isKo:true 를 false 로 저장하고, 입력 객체는 건드리지 않는다', async () => {
+    for (const kind of ['report', 'life', 'calendar', 'day', 'compatibility', 'tarot']) {
+      cacheSet.mockClear()
+      const input = { v: 1, kind, isKo: true, typeName: '착실히 쌓는 자유인' }
+      expect(await createShareLink(input as never)).toEqual(expect.any(String))
+      expect(cacheSet.mock.calls[0][1]).toEqual({ ...input, isKo: false })
+      expect(input.isKo).toBe(true)
+    }
+  })
+
+  it('KO 를 다시 켜면 보낸 값을 그대로 저장한다 (스위치 하나로 복귀)', async () => {
+    vi.resetModules()
+    vi.doMock('@/i18n/localeSwitch', async (importOriginal) => {
+      const m = await importOriginal<typeof import('@/i18n/localeSwitch')>()
+      return { ...m, ...m.createLocalePolicy(true) }
+    })
+    try {
+      const { createShareLink: createWithKo } = await import('@/lib/share/shareLink')
+      await createWithKo({ v: 1, kind: 'report', isKo: true } as never)
+      await createWithKo({ v: 1, kind: 'report', isKo: false } as never)
+      expect(cacheSet.mock.calls.map((c) => (c[1] as { isKo: boolean }).isKo)).toEqual([
+        true,
+        false,
+      ])
+    } finally {
+      vi.doUnmock('@/i18n/localeSwitch')
+      vi.resetModules()
+    }
+  })
+})
+
 describe('getShareLink', () => {
   it('빈 토큰 → null (조회 안 함)', async () => {
     expect(await getShareLink('  ')).toBeNull()

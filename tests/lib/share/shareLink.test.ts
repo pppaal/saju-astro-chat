@@ -27,7 +27,8 @@ import {
 
 const makePayload = (over: Partial<ShareLinkPayload> = {}): ShareLinkPayload => ({
   v: 1,
-  isKo: true,
+  // 저장 경로는 isKo 를 로케일 스위치로 정규화한다(영어 전용 중 false) — 라운드트립 비교용으로 false.
+  isKo: false,
   question: '연애운이 궁금해요',
   spreadTitle: '쓰리카드',
   cards: [{ name: 'The Sun', image: '/sun.png', isReversed: false }],
@@ -135,7 +136,8 @@ describe('share link store', () => {
     const withInviter: ShareLinkPayload = {
       v: 1,
       kind: 'compatibility',
-      isKo: true,
+      // 저장 경로는 isKo 를 로케일 스위치로 정규화한다(영어 전용 중 false) — 라운드트립 비교용으로 false.
+      isKo: false,
       nameA: '지민',
       nameB: '서연',
       verdict: '불 같은 끌림이지만 고집이 부딪쳐요.',
@@ -182,7 +184,8 @@ describe('share link store', () => {
     const dayPayload: DayShareLinkPayload = {
       v: 1,
       kind: 'day',
-      isKo: true,
+      // 저장 경로는 isKo 를 로케일 스위치로 정규화한다(영어 전용 중 false) — 라운드트립 비교용으로 false.
+      isKo: false,
       dateLabel: '6월 15일 토',
       score: 87,
       tone: 'positive',

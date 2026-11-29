@@ -11,6 +11,7 @@
 // 서버 전용 — 클라이언트에서 import 하지 말 것(랜덤 토큰/노드 crypto 사용).
 
 import { randomBytes } from 'crypto'
+import { enabledLocale } from '@/i18n/localeSwitch'
 import { cacheGet, cacheSet } from '@/lib/cache/redis-cache'
 import { logger } from '@/lib/logger'
 
@@ -235,10 +236,19 @@ function newToken(): string {
 
 /**
  * 공유 페이로드를 저장하고 토큰을 돌려준다. 저장 실패 시 null.
+ *
+ * isKo 는 저장 시점에 로케일 스위치로 정규화한다 — 모든 공유 POST(리포트 · 인생 · 캘린더 ·
+ * 하루 · 궁합 · 타로)가 여기를 거치므로 한 곳에서 막는다. 영어 전용(KO_ENABLED=false) 중엔
+ * 클라이언트가 isKo:true 를 보내도 false 로 저장되고, KO 를 다시 켜면 보낸 값 그대로다.
+ * 읽는 쪽(/r/[token] · OG)도 KO_ENABLED 로 한 번 더 거른다. 이미 저장된 옛 행은 건드리지 않는다.
  */
 export async function createShareLink(payload: ShareLinkPayload): Promise<string | null> {
   const token = newToken()
-  const ok = await cacheSet(shareKey(token), payload, SHARE_TTL_SECONDS)
+  const stored: ShareLinkPayload = {
+    ...payload,
+    isKo: enabledLocale(payload.isKo ? 'ko' : 'en') === 'ko',
+  }
+  const ok = await cacheSet(shareKey(token), stored, SHARE_TTL_SECONDS)
   if (!ok) {
     logger.warn('[shareLink] cacheSet failed — share link not created')
     return null
