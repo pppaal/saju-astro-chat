@@ -321,9 +321,10 @@ jobs:
 
       # Optional: Send Slack/Discord/Email notification
       # - name: Send Slack notification
-      #   uses: slackapi/slack-github-action@v1
+      #   uses: slackapi/slack-github-action@v4
       #   with:
-      #     webhook-url: ${{ secrets.SLACK_WEBHOOK }}
+      #     webhook: ${{ secrets.SLACK_WEBHOOK }}
+      #     webhook-type: incoming-webhook
       #     payload: |
       #       {
       #         "text": "Deployment ${{ job.status }}: ${{ needs.validate.outputs.version }}"
