@@ -42,7 +42,7 @@ Last audited: 2026-11-26 (Asia/Hong_Kong)
 
 | Document                   | Covers                                       | Audience                   | Last audited |
 | -------------------------- | -------------------------------------------- | -------------------------- | ------------ |
-| `docs/API_AUDIT_REPORT.md` | Generated API inventory and security signals | Backend/security engineers | 2026-04-01   |
+| `docs/API_AUDIT_REPORT.md` | Generated API inventory and security signals | Backend/security engineers | 2026-11-29   |
 
 ## Operations / Cost / UX Docs
 

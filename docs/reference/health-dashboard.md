@@ -26,14 +26,14 @@ status: auto-generated
 
 ### 🔐 보안 ([[API_AUDIT_REPORT]] 기준)
 
-- Total Next.js API routes: 76
-- Uses middleware/guards: 69 (90.8%)
-- Has validation signals: 59 (77.6%)
-- Rate limited (guard or option): 68 (89.5%)
-- Credit consumption configured: 9 (11.8%)
-- Requires auth: 47 (61.8%)
-- Requires token: 16 (21.1%)
-- skipCsrf enabled: 2 (2.6%)
+- Total Next.js API routes: 92
+- Uses middleware/guards: 87 (94.6%)
+- Has validation signals: 61 (66.3%)
+- Rate limited (guard or option): 86 (93.5%)
+- Credit consumption configured: 8 (8.7%)
+- Requires auth: 53 (57.6%)
+- Requires token: 27 (29.3%)
+- skipCsrf enabled: 3 (3.3%)
 
 > 코드 품질 점수(테스트 통과율·버그·커버리지)는 이 표로 안 나옴 —
 > 별도 에이전트 감사 필요. 여기는 "인벤토리 + 보안 신호" 현황판.

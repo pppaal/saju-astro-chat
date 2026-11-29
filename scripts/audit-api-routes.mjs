@@ -119,7 +119,9 @@ const stats = routeFiles
       patterns.createAiGenerationGuard.test(text) ||
       patterns.createChatGuard.test(text)
 
+    // withCronAuth 는 CRON_SECRET bearer(타이밍 안전 비교, 없으면 fail-closed) — 토큰 보호로 센다.
     const requiresToken =
+      patterns.cronGuard.test(text) ||
       patterns.requireToken.test(text) ||
       patterns.requirePublicToken.test(text) ||
       patterns.createPublicStreamGuard.test(text) ||

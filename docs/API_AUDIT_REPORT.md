@@ -11,47 +11,49 @@ status: auto-generated
 
 ## Summary
 
-- Total Next.js API routes: 76
-- Uses middleware/guards: 69 (90.8%)
-- Has validation signals: 59 (77.6%)
-- Rate limited (guard or option): 68 (89.5%)
-- Credit consumption configured: 9 (11.8%)
-- Requires auth: 47 (61.8%)
-- Requires token: 16 (21.1%)
-- skipCsrf enabled: 2 (2.6%)
+- Total Next.js API routes: 92
+- Uses middleware/guards: 87 (94.6%)
+- Has validation signals: 61 (66.3%)
+- Rate limited (guard or option): 86 (93.5%)
+- Credit consumption configured: 8 (8.7%)
+- Requires auth: 53 (57.6%)
+- Requires token: 27 (29.3%)
+- skipCsrf enabled: 3 (3.3%)
 
 ## Method Distribution
 
-- GET: 41
-- POST: 44
+- GET: 55
+- POST: 58
 - PUT: 0
-- PATCH: 5
-- DELETE: 6
+- PATCH: 6
+- DELETE: 5
 
-## Missing Middleware (7)
+## Missing Middleware (5)
 
 - src/app/api/auth/[...nextauth]/route.ts [GET,POST]
 - src/app/api/compatibility/counselor/result/route.ts [GET]
 - src/app/api/counselor/realtime/result/route.ts [GET]
-- src/app/api/counselor/warm/route.ts [POST]
-- src/app/api/tarot/couple-reading/[readingId]/route.ts [GET]
-- src/app/api/tarot/couple-reading/route.ts [GET,POST,DELETE]
+- src/app/api/social/card/route.tsx [GET]
 - src/app/api/tarot/interpret-stream/result/route.ts [GET]
 
-## Missing Validation (1)
+## Missing Validation (6)
 
+- src/app/api/admin/reconcile-activity/route.ts [GET]
+- src/app/api/admin/social/drafts/route.ts [GET]
+- src/app/api/admin/social/generate/route.ts [POST]
+- src/app/api/social/card/route.tsx [GET]
+- src/app/api/webhook/sentry/route.ts [POST]
 - src/app/api/webhook/stripe/route.ts [POST]
 
-## Public Mutations (No Auth/Token) (9)
+## Public Mutations (No Auth/Token) (8)
 
 - src/app/api/auth/[...nextauth]/route.ts [GET,POST]
 - src/app/api/counselor/realtime/route.ts [POST]
 - src/app/api/counselor/warm/route.ts [POST]
-- src/app/api/cron/daily-fortune/route.ts [GET,POST]
-- src/app/api/cron/reset-credits/route.ts [GET,POST]
 - src/app/api/csp-report/route.ts [POST,GET]
-- src/app/api/tarot/couple-reading/route.ts [GET,POST,DELETE]
+- src/app/api/track/funnel/route.ts [POST]
 - src/app/api/track/visit/route.ts [POST]
+- src/app/api/webhook/sentry/route.ts [POST]
 - src/app/api/webhook/stripe/route.ts [POST]
 
 ## Notes
