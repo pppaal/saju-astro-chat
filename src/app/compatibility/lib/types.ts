@@ -55,6 +55,13 @@ export type PersonForm = {
    * Without it the model sees `00:00` and treats it as a real midnight.
    */
   timeUnknown?: boolean
+  /**
+   * User ticked "I don't know the birth city" (A16). The card then has no city,
+   * no coordinates, and the viewer's device timezone; the counselor route treats
+   * a person without coordinates as city-unknown and masks the Ascendant, MC
+   * and houses. Only meaningful while `cityQuery` is empty.
+   */
+  cityUnknown?: boolean
 }
 
 export type TimingData = {

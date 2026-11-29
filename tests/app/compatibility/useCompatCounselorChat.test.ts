@@ -232,6 +232,52 @@ describe('performRequest', () => {
     void args
   })
 
+  // A16 — picker 가 고른 도시(좌표·tz)는 그대로 /api/compatibility/counselor 본문에 실리고,
+  // 도시 '모름'인 사람은 좌표 없이 간다(서버 buildPersonSeed → usedDefaultLocation → 마스킹).
+  it('carries a picked birth city (lat/lon/timeZone) to the API body; a city-unknown person has none', () => {
+    const persons: PersonData[] = [
+      {
+        name: 'Alex',
+        date: '1990-05-15',
+        time: '09:30',
+        timeUnknown: false,
+        gender: 'M',
+        city: 'Seoul, South Korea',
+        latitude: 37.5665,
+        longitude: 126.978,
+        timeZone: 'Asia/Seoul',
+      },
+      {
+        name: 'Sam',
+        date: '1992-08-03',
+        time: '09:30',
+        timeUnknown: false,
+        gender: 'F',
+        city: '',
+        timeZone: 'America/New_York',
+      },
+    ]
+    const { config } = setup({ persons })
+    config.performRequest({
+      turn: { turnId: 'tid', idempotencyKey: 'idem' },
+      history: [{ role: 'user', content: 'hi' }],
+      registerController: vi.fn(),
+    })
+    const opts = mockRequestCounselorStream.mock.calls[0][0] as any
+    opts.doFetch('signal-token')
+    const body = JSON.parse(mockApiFetch.mock.calls[0][1].body)
+    expect(body.persons[0]).toMatchObject({
+      city: 'Seoul, South Korea',
+      latitude: 37.5665,
+      longitude: 126.978,
+      timeZone: 'Asia/Seoul',
+    })
+    expect(body.persons[1].city).toBe('')
+    expect(body.persons[1]).not.toHaveProperty('latitude')
+    expect(body.persons[1]).not.toHaveProperty('longitude')
+    expect(body.persons[1].timeZone).toBe('America/New_York')
+  })
+
   it('omits cvText from the body when empty', () => {
     const { config } = setup({ cvText: '' })
     config.performRequest({
