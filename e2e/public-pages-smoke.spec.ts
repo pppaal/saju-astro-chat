@@ -120,3 +120,78 @@ test.describe('Public pages smoke', () => {
     })
   }
 })
+
+// D27 — loading.tsx → page 스트리밍 교체 동안 id · data-testid · <header> · <main> 이 겹치지 않는다.
+// React 는 도착한 page HTML 을 숨은 컨테이너에 두었다가 다음 프레임에 공개한다. 그 틈에 루트
+// provider(I18n · 세션 · 동의) 값이 바뀌면 React 가 경계를 클라이언트에서 새로 그려, 숨은 서버
+// 사본과 보이는 사본이 함께 있었다(buy-pack-* ×2, #home-headline ×2). 첫 프레임을 늦춰(렌더를 막는
+// CSS 가 늦은 느린 기기와 같은 조건) 그 틈을 넓힌 뒤, 로드 내내 노드 수를 기록해 정착한 화면보다
+// 많았던 적이 없는지 본다. 정착 후 하나뿐인 것은 로드 중에도 하나를 넘으면 안 된다.
+type DomCensus = { max: Record<string, number>; final: Record<string, number> }
+
+const DUPLICATE_DOM_ROUTES = ['/', '/pricing'] as const
+const FIRST_FRAME_DELAY_MS = 1200
+
+test.describe('Streaming swap leaves no duplicate DOM', () => {
+  for (const route of DUPLICATE_DOM_ROUTES) {
+    for (const storedConsent of [false, true]) {
+      test(`${route}${storedConsent ? ' (returning visitor)' : ''}`, async ({ page }) => {
+        await page.addInitScript(
+          ({ delayMs, consent }) => {
+            if (consent) {
+              try {
+                window.localStorage.setItem('destinypal-consent', 'granted')
+              } catch {
+                // storage unavailable — the visitor is simply treated as new
+              }
+            }
+            const t0 = performance.now()
+            const raf = window.requestAnimationFrame.bind(window)
+            window.requestAnimationFrame = (cb) => {
+              const wait = delayMs - (performance.now() - t0)
+              if (wait <= 0) return raf(cb)
+              return window.setTimeout(() => raf(cb), wait) as unknown as number
+            }
+            const max: Record<string, number> = {}
+            const census = () => {
+              const counts: Record<string, number> = {}
+              const bump = (key: string) => {
+                counts[key] = (counts[key] ?? 0) + 1
+              }
+              document.querySelectorAll('[id]').forEach((el) => bump(`#${el.id}`))
+              document
+                .querySelectorAll('[data-testid]')
+                .forEach((el) => bump(`[data-testid=${el.getAttribute('data-testid')}]`))
+              document.querySelectorAll('header').forEach(() => bump('<header>'))
+              document.querySelectorAll('main').forEach(() => bump('<main>'))
+              for (const [key, n] of Object.entries(counts)) max[key] = Math.max(max[key] ?? 0, n)
+              return counts
+            }
+            new MutationObserver(() => census()).observe(document, {
+              childList: true,
+              subtree: true,
+            })
+            ;(window as unknown as { __domCensus: () => DomCensus }).__domCensus = () => ({
+              max: { ...max },
+              final: census(),
+            })
+          },
+          { delayMs: FIRST_FRAME_DELAY_MS, consent: storedConsent }
+        )
+
+        await page.goto(route, { waitUntil: 'load', timeout: 60000 })
+        // 늦춘 첫 프레임 + React 공개 스로틀이 다 지난 뒤의 화면을 '정착'으로 본다.
+        await page.waitForTimeout(FIRST_FRAME_DELAY_MS + 2000)
+        const { max, final } = await page.evaluate(() =>
+          (window as unknown as { __domCensus: () => DomCensus }).__domCensus()
+        )
+
+        expect(final['<main>'] ?? 0).toBeGreaterThan(0)
+        const duplicated = Object.entries(max)
+          .filter(([key, n]) => n > Math.max(1, final[key] ?? 0))
+          .map(([key, n]) => `${key} ×${n} (settled ×${final[key] ?? 0})`)
+        expect(duplicated, 'nodes duplicated during the streaming swap').toEqual([])
+      })
+    }
+  }
+})

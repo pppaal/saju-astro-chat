@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { repairMojibakeText } from '@/lib/text/mojibake'
+import { useStreamSettledValue } from '@/hooks/useStreamSettledValue'
 import { toSafeFallbackText } from './utils'
 
 type Locale = 'en' | 'ko'
@@ -460,8 +461,11 @@ export function I18nProvider({
     }),
     [locale, t, hydrated, setLocale]
   )
+  // 하이드레이션 직후의 값 변경(hydrated · 사전 로드)을 스트리밍 공개가 끝난 뒤로 미룬다 —
+  // 공개 대기 중인 loading.tsx 경계를 React 가 클라이언트에서 다시 그려 DOM 이 겹치지 않게(D27).
+  const settledValue = useStreamSettledValue(value)
 
-  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>
+  return <I18nContext.Provider value={settledValue}>{children}</I18nContext.Provider>
 }
 
 export function useI18n() {
