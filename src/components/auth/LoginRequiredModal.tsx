@@ -37,7 +37,9 @@ export default function LoginRequiredModal({
 
   // 모달이 떠 있는 동안 배경 스크롤 잠금.
   useEffect(() => {
-    if (!isOpen) {return}
+    if (!isOpen) {
+      return
+    }
     const original = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     return () => {
@@ -47,20 +49,28 @@ export default function LoginRequiredModal({
 
   // ESC 로 닫기.
   useEffect(() => {
-    if (!isOpen) {return}
+    if (!isOpen) {
+      return
+    }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {onClose()}
+      if (e.key === 'Escape') {
+        onClose()
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [isOpen, onClose])
 
   useEffect(() => {
-    if (!isOpen) {return}
+    if (!isOpen) {
+      return
+    }
     void getProviders().then((p) => setProvidersReady(Boolean(p?.google)))
   }, [isOpen])
 
-  if (!isOpen || !mounted) {return null}
+  if (!isOpen || !mounted) {
+    return null
+  }
 
   // createPortal — 부모 트리의 transform/filter 가 position:fixed 의 컨테이닝
   // 블록을 viewport 가 아닌 부모로 바꿔 모달이 화면 밖에 mount 되던 회귀 차단.
@@ -85,7 +95,16 @@ export default function LoginRequiredModal({
           aria-label={isKo ? '닫기' : 'Close'}
           className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-black/5 hover:text-slate-600"
         >
-          <svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            width={20}
+            height={20}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
             <line x1="6" y1="6" x2="18" y2="18" />
             <line x1="18" y1="6" x2="6" y2="18" />
           </svg>
