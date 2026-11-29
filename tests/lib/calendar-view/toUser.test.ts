@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { toUser } from '@/lib/calendar-view/toUser'
+import { geokgukStatusLine } from '@/lib/calendar-view/shared'
 import { makeNatal, makeChart, makePlanet } from './_fixtures'
 
 describe('toUser — NatalContext → destinypal user', () => {
@@ -132,7 +133,6 @@ describe('toUser — NatalContext → destinypal user', () => {
       const u = toUser(natal)
       expect(u.gyeokguk).toBe('미정')
       expect(u.gyeokgukEn).toBe('Undetermined')
-      expect(u.geokgukStatus).toBeUndefined()
     })
 
     // 재감사 SI-1 — 엔진이 낼 수 있는 격국 전부(정격·종격·비격·화기격·특수격)가 EN 이름을 갖는다.
@@ -148,20 +148,6 @@ describe('toUser — NatalContext → destinypal user', () => {
       const u = toUser(makeNatal({ analyses: { geokguk: { primary } } }))
       expect(u.gyeokgukEn).toBe(en)
       expect(u.gyeokgukEn).not.toMatch(/[가-힣]/)
-    })
-
-    it('격국 상태 줄은 이름 · 성패(요인) — EN 짝은 싣지 않는다(D30)', () => {
-      const natal = makeNatal({
-        analyses: {
-          geokguk: {
-            primary: '건록격',
-            statusResult: { status: '성격', factors: { positive: ['관성이 비겁 제어'] } },
-          },
-        },
-      })
-      const u = toUser(natal)
-      expect(u.geokgukStatus).toBe('건록격 · 성격 (관성이 비겁 제어)')
-      expect(u).not.toHaveProperty('geokgukStatusEn')
     })
   })
 
@@ -190,9 +176,12 @@ describe('toUser — NatalContext → destinypal user', () => {
     })
   })
 
-  describe('geokgukStatus / rootStatus 라인', () => {
-    it('반성반파 + positive/negative → "+.. / -.." 형식', () => {
+  // 격국 성패 줄 · 일간 뿌리 줄(KO)은 읽는 화면 · 상담사 · 리포트 · API 가 없어 user 페이로드에서
+  // 뺐다(C1 — D30 의 EN 짝 정리에 이은 KO 정리). 격국 성패 줄은 Day 티어(toDay)가 계속 쓴다.
+  describe('user 페이로드 — 읽지 않는 격국 성패 · 뿌리 줄은 싣지 않는다', () => {
+    it('statusResult · 월령 · 통근이 있어도 geokgukStatus / rootStatus 가 없다', () => {
       const natal = makeNatal({
+        pillars: { month: { earthlyBranch: { name: '寅' } } },
         analyses: {
           geokguk: {
             primary: '정인격',
@@ -201,25 +190,32 @@ describe('toUser — NatalContext → destinypal user', () => {
               factors: { positive: ['편인 보호'], negative: ['재성 분탈'] },
             },
           },
+          deukryeong: { status: '실령' },
+          tonggeun: { totalStrength: 30 },
         },
       })
       const u = toUser(natal)
-      expect(u.geokgukStatus).toBe('정인격 · 반성반파 (+편인 보호 / -재성 분탈)')
+      for (const key of ['geokgukStatus', 'geokgukStatusEn', 'rootStatus', 'rootStatusEn']) {
+        expect(u).not.toHaveProperty(key)
+      }
+    })
+  })
+
+  describe('geokgukStatusLine (Day 티어가 쓰는 격국 성패 줄)', () => {
+    it('성격 → 이름 · 성패 (첫 positive)', () => {
+      expect(geokgukStatusLine('건록격', '성격', ['관성이 비겁 제어'], undefined)).toBe(
+        '건록격 · 성격 (관성이 비겁 제어)'
+      )
     })
 
-    it('rootStatus 는 월령+통근 강도로 압축', () => {
-      const natal = makeNatal({
-        pillars: { month: { earthlyBranch: { name: '寅' } } },
-        analyses: { deukryeong: { status: '실령' }, tonggeun: { totalStrength: 30 } },
-      })
-      const u = toUser(natal)
-      expect(u.rootStatus).toBe('월령 寅 실령 · 통근 얇음')
-      expect(u).not.toHaveProperty('rootStatusEn')
+    it('반성반파 + positive/negative → "+.. / -.." 형식', () => {
+      expect(geokgukStatusLine('정인격', '반성반파', ['편인 보호'], ['재성 분탈'])).toBe(
+        '정인격 · 반성반파 (+편인 보호 / -재성 분탈)'
+      )
     })
 
-    it('월령/통근 정보가 전혀 없으면 rootStatus undefined', () => {
-      const natal = makeNatal({ analyses: {} })
-      expect(toUser(natal).rootStatus).toBeUndefined()
+    it('격국 이름이 없으면 undefined', () => {
+      expect(geokgukStatusLine(undefined, '성격', ['x'], undefined)).toBeUndefined()
     })
   })
 

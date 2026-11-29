@@ -6,11 +6,9 @@
  *           gyeokguk, gyeokgukEn, gangyak, dominantSibsin, elements, astro,
  *           intro, introEn,
  *           // Phase 3 신규
- *           geokgukStatus, sect, almuten }
+ *           sect, almuten }
  *
  * 정통화 보완 (audit):
- *   - "F등급" 라벨은 그대로 두되 geokgukStatus 라인 별도 노출 ("정인격 · 반성반파")
- *   - "재성 43%" 텍스트는 dominantSibsin 그대로 두되, rootLine (월령/통근) 추가 노출
  *   - astro: Sun/Asc/MC 외 sect ("낮"/"밤") + sect light (Sun/Moon) 표기
  *   - almuten: Almuten Figuris 후보 (가장 dignity score 높은 행성)
  *   (7대 Arabic Parts 칩과 일주 아키타입의 강점 · 약점 · 직업 · 연애 문단은 옛 LifetimeTier
@@ -21,7 +19,7 @@ import type { NatalContext } from '@/lib/calendar-engine/context/types'
 import type { ZodiacKo } from '@/lib/astrology/foundation/types'
 import type { DestinyAlmutenFiguris } from '@/types/calendar'
 import { getIljuArchetype } from '@/lib/chart-dictionary'
-import { ELEMENT_KO, ELEMENT_EN, SIGN_KO, geokgukStatusLine, rootLine } from './shared'
+import { ELEMENT_KO, ELEMENT_EN, SIGN_KO } from './shared'
 import { GEOKGUK_NAME_EN } from './dayTierEnMaps'
 // 한글 일간 → 한자 (사주 엔진 dayMaster.name 은 보통 한글 "신") — 정본 ganjiKo 파생.
 import { STEM_KO_TO_HAN } from '@/lib/saju/ganjiKo'
@@ -77,10 +75,8 @@ export interface DestinypalUser {
   introEn: string
 
   // ── Phase 3 정통화 신규 ──
-  /** 격국 성패 라인 — "정인격 · 반성반파 (+편인 보호 / -재성 분탈)" */
-  geokgukStatus?: string
-  /** 일간 뿌리 정통화 한 줄 — "월령 寅 실령 · 통근 얇음" */
-  rootStatus?: string
+  // (격국 성패 줄 · 일간 뿌리 줄은 읽는 화면이 없어 C1 에서 뺐다 — 격국 성패는 Day 티어가
+  //  toDay.geokgukStatus 로 따로 낸다.)
   /**
    * 섹트 (낮/밤) — DestinyUserSummary.sect 와 호환. tier 가 직접 읽음.
    * null = 정할 수 없음(출생시각 미상 등 — NatalContext.astro.sect 가 null, OD-5).
@@ -293,21 +289,6 @@ export function toUser(natal: NatalContext, opts: ToUserOptions = {}): Destinypa
   const gyeokguk = gPrimary
   const gyeokgukEn = GEOKGUK_NAME_EN[gPrimary] ?? GEOKGUK_NAME_EN['미정']
 
-  // geokguk status (Phase 3 — 정통화 보완).
-  const statusResult = advanced?.geokguk?.statusResult
-  const geokgukStatus = geokgukStatusLine(
-    gPrimary !== '미정' ? gPrimary : undefined,
-    statusResult?.status,
-    statusResult?.factors?.positive,
-    statusResult?.factors?.negative
-  )
-
-  // root (월령 + 통근)
-  const monthBranch = natal.saju.pillars?.month?.earthlyBranch?.name
-  const drStatus = advanced?.deukryeong?.status
-  const tgStrength = advanced?.tonggeun?.totalStrength
-  const rootStatus = rootLine(monthBranch, drStatus, tgStrength)
-
   // birth strings — 출생시각 미상이면 시각 칸을 뺀다(input 의 시각은 정오 앵커라 실제 출생
   // 시각처럼 보여주지 않는다; loadTierData.formatBirthLine 과 같은 규약).
   const inp = natal.input
@@ -340,8 +321,6 @@ export function toUser(natal: NatalContext, opts: ToUserOptions = {}): Destinypa
     astro: deriveAstro(natal),
     intro: opts.intro ?? '',
     introEn: opts.introEn ?? '',
-    geokgukStatus,
-    rootStatus,
     sectKind: natal.astro.sect ?? null,
     almutenFiguris: deriveAlmutenFigurisFull(natal),
     iljuArchetype: deriveIljuArchetype(natal),

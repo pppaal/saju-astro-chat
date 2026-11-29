@@ -126,35 +126,6 @@ export function geokgukStatusLine(
   return head
 }
 
-/**
- * "재성 43%" 라벨을 정통 (월령·통근) 한 줄로 정통화.
- * deukryeong: '득령' | '실령' | '평령'
- * tonggeun.totalStrength: 0..200
- */
-export function rootLine(
-  monthBranch: string | undefined,
-  deukryeong: string | undefined,
-  tonggeunStrength: number | undefined
-): string | undefined {
-  const parts: string[] = []
-  if (monthBranch && deukryeong) {
-    const dStr = deukryeong === '득령' ? '득령' : deukryeong === '실령' ? '실령' : '평령'
-    parts.push(`월령 ${monthBranch} ${dStr}`)
-  }
-  if (typeof tonggeunStrength === 'number') {
-    const tg =
-      tonggeunStrength >= 100
-        ? '통근 단단'
-        : tonggeunStrength >= 50
-          ? '통근 뚜렷'
-          : tonggeunStrength > 0
-            ? '통근 얇음'
-            : '뿌리 없음'
-    parts.push(tg)
-  }
-  return parts.length ? parts.join(' · ') : undefined
-}
-
 // ── ISO ↔ Year/Month/Day 변환 ──────────────────────────────────────────────
 export function ymdFromIso(iso: string): { y: number; m: number; d: number } {
   return { y: +iso.slice(0, 4), m: +iso.slice(5, 7), d: +iso.slice(8, 10) }

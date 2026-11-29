@@ -84,7 +84,7 @@ export interface AssembleTiersInput {
 
 export interface AssembledTiers {
   topbar: { whoBirthLine: string; place: string; ilganHanja: string }
-  user: DestinyUserSummary & { gyeokgukStatus?: string; rootStatus?: string }
+  user: DestinyUserSummary
   month: DestinyMonth
   day: DestinyDay
 }

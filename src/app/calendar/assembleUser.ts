@@ -11,10 +11,7 @@ import { toUser } from '@/lib/calendar-view'
 import type { NatalContext } from '@/lib/calendar-engine/context/types'
 import type { DestinyUserSummary } from '@/types/calendar'
 
-export type AssembledUser = DestinyUserSummary & {
-  gyeokgukStatus?: string
-  rootStatus?: string
-}
+export type AssembledUser = DestinyUserSummary
 
 export function assembleUserSummary(
   natal: NatalContext,
@@ -69,8 +66,6 @@ export function assembleUserSummary(
     sect: userBase.sectKind,
     intro: userBase.intro,
     introEn: userBase.introEn,
-    gyeokgukStatus: userBase.geokgukStatus,
-    rootStatus: userBase.rootStatus,
     iljuArchetype: userBase.iljuArchetype,
   }
 }
