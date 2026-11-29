@@ -1,6 +1,20 @@
-﻿#!/usr/bin/env node
+#!/usr/bin/env node
+
+import { readFileSync } from 'node:fs'
 
 const BASE_URL = process.env.SSR_TEST_BASE_URL || 'http://127.0.0.1:3000'
+
+// 한국어 서빙 여부는 src/i18n/localeSwitch.ts 의 KO_SWITCH 하나가 정한다(owner decision 20).
+// 이 스크립트는 TS 를 import 할 수 없으므로 소스에서 리터럴을 읽는다 — 못 읽으면 실패시켜
+// 스위치 선언이 바뀌었는데 검사가 조용히 엉뚱한 쪽을 보는 일을 막는다.
+function readKoSwitch() {
+  const src = readFileSync(new URL('../src/i18n/localeSwitch.ts', import.meta.url), 'utf8')
+  const match = src.match(/const\s+KO_SWITCH\s*:\s*boolean\s*=\s*(true|false)\b/)
+  if (!match) {
+    throw new Error('cannot read KO_SWITCH from src/i18n/localeSwitch.ts')
+  }
+  return match[1] === 'true'
+}
 
 const KO_FORBIDDEN_EN_TOKENS = ['Pricing', 'Get started', "Today's", 'Total Visitors', 'Members']
 const HOME_FORBIDDEN_STRINGS = ['#### 주요 키워드']
@@ -99,17 +113,31 @@ async function main() {
   }
 
   try {
+    const koEnabled = readKoSwitch()
+    // 한국어 브라우저 신호(Accept-Language + locale 쿠키)를 모두 실어 보낸다.
     const koHome = await fetchPage('/', {
-      headers: { 'accept-language': 'ko-KR,ko;q=0.9' },
+      headers: { 'accept-language': 'ko-KR,ko;q=0.9', cookie: 'locale=ko' },
       redirect: 'follow',
     })
     if (koHome.status !== 200) {
       throw new Error(`/ KO returned status ${koHome.status}`)
     }
-    const koVisible = extractVisibleText(koHome.html)
-    checkKoPurity(koVisible)
     checkConsecutiveQuestionMarks('/', koHome.html)
-    console.log('[PASS] / KO language purity + placeholder checks')
+    if (koEnabled) {
+      checkKoPurity(extractVisibleText(koHome.html))
+      console.log('[PASS] / KO language purity + placeholder checks')
+    } else {
+      // 영어 전용: 한국어 브라우저도 영어 화면(<html lang="en">, 한글 없음)을 받아야 한다.
+      if (!/<html[^>]*\blang="en"/i.test(koHome.html)) {
+        throw new Error('/ with a Korean browser did not render <html lang="en"> (EN-only)')
+      }
+      checkEnPurity(extractVisibleText(stripLangKoElements(koHome.html)))
+      const koPath = await fetchPage('/ko', { redirect: 'manual' })
+      if (koPath.status !== 308 || !/^(https?:\/\/[^/]+)?\/(\?|$)/.test(koPath.location)) {
+        throw new Error(`/ko should 308 to / while KO is off (got ${koPath.status} ${koPath.location})`)
+      }
+      console.log('[PASS] / Korean browser gets English + /ko 308 (EN-only)')
+    }
   } catch (error) {
     failed = true
     console.error(`[FAIL] ${error.message}`)
