@@ -19,7 +19,7 @@ status: auto-generated
 | ------------- | ------------------------ |
 | 활성 서비스   | 3개 ([[services-index]]) |
 | API 라우트    | 91개 ([[api-routes]])    |
-| 테스트 파일   | 800+개                   |
+| 테스트 파일   | 810+개                   |
 | 타로 덱       | 78장 (Major 22/Minor 56) |
 | 하우스 시스템 | `Placidus`               |
 | 사주 기준 TZ  | `Asia/Seoul`             |
@@ -28,12 +28,14 @@ status: auto-generated
 
 - Total Next.js API routes: 92
 - Uses middleware/guards: 87 (94.6%)
-- Has validation signals: 61 (66.3%)
+- Has validation signals: 63 (68.5%)
 - Rate limited (guard or option): 86 (93.5%)
 - Credit consumption configured: 8 (8.7%)
-- Requires auth: 53 (57.6%)
+- Requires auth: 58 (63.0%)
 - Requires token: 27 (29.3%)
 - skipCsrf enabled: 3 (3.3%)
+- Flags with a hand-checked reason: 15/15
+- Undocumented flags: 0
 
 > 코드 품질 점수(테스트 통과율·버그·커버리지)는 이 표로 안 나옴 —
 > 별도 에이전트 감사 필요. 여기는 "인벤토리 + 보안 신호" 현황판.
