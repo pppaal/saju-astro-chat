@@ -14,6 +14,7 @@
 
 import { useState, type ReactNode } from 'react'
 import { useI18n } from '@/i18n/I18nProvider'
+import { KO_ENABLED } from '@/i18n/localeSwitch'
 import { AppHeader, AppHeaderIconButton } from './AppHeader'
 import { CosmicBackdrop } from './CosmicBackdrop'
 import { MenuDrawerPanel } from './MenuDrawerPanel'
@@ -82,8 +83,10 @@ export function AppShell({
   const drawerLocale: 'en' | 'ko' = isKo ? 'ko' : 'en'
 
   // 우측 슬롯이 안 들어왔으면 EN/KO 토글이 기본값으로 깔린다(메인/타로와 동일).
+  // 영어 전용(KO_ENABLED=false, i18n/localeSwitch) 중엔 토글을 숨긴다 — 빈 슬롯 폭은 AppHeader 가 유지.
   const resolvedRightSlot =
-    headerRightSlot ?? (
+    headerRightSlot ??
+    (KO_ENABLED ? (
       <AppHeaderIconButton
         onClick={() => setLocale(isKo ? 'en' : 'ko')}
         label={isKo ? 'Switch to English' : '한국어로 전환'}
@@ -91,7 +94,7 @@ export function AppShell({
       >
         {isKo ? 'EN' : 'KO'}
       </AppHeaderIconButton>
-    )
+    ) : null)
 
   const maxWidthValue = typeof bodyMaxWidth === 'number' ? `${bodyMaxWidth}px` : bodyMaxWidth
 
@@ -116,10 +119,7 @@ export function AppShell({
       {/* 페이지별 액센트 — cosmic backdrop 위에 얹힘. 클릭 통과(pointer-events:none)
           를 컨테이너에서 보장. accentLayer 안쪽 노드는 자기 포지션만 신경쓰면 됨. */}
       {accentLayer && (
-        <div
-          className="absolute inset-0 z-0 overflow-hidden pointer-events-none"
-          aria-hidden
-        >
+        <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none" aria-hidden>
           {accentLayer}
         </div>
       )}

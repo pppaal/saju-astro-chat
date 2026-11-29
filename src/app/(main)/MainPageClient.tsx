@@ -21,6 +21,7 @@ import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useI18n } from '@/i18n/I18nProvider'
+import { KO_ENABLED } from '@/i18n/localeSwitch'
 import PrefetchLinks from '@/components/PrefetchLinks'
 import { MenuDrawerPanel } from '@/components/ui/MenuDrawerPanel'
 import PWAInstallPrompt from '@/components/pwa/PWAInstallPrompt'
@@ -225,7 +226,8 @@ export default function MainPageClient({ initialLocale, dial, backYear }: MainPa
       <HomeNav
         locale={locale}
         isAuthed={isAuthed}
-        onToggleLocale={toggleLocale}
+        // 영어 전용(KO_ENABLED=false) 중엔 언어 토글을 그리지 않는다(i18n/localeSwitch).
+        onToggleLocale={KO_ENABLED ? toggleLocale : undefined}
         onSignIn={() => {
           trackFunnel('home.signin_clicked')
           setDrawer({ open: true, login: true })
