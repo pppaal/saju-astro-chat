@@ -4,8 +4,9 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { repairMojibakeText } from '@/lib/text/mojibake'
 import { useStreamSettledValue } from '@/hooks/useStreamSettledValue'
 import { toSafeFallbackText } from './utils'
+import { enabledLocale, isLocaleEnabled, type AppLocale } from './localeSwitch'
 
-type Locale = 'en' | 'ko'
+type Locale = AppLocale
 type DictValue = Record<string, unknown>
 
 // Cache for loaded dictionaries
@@ -243,8 +244,7 @@ type I18nContextType = {
 
 const I18nContext = createContext<I18nContextType | null>(null)
 
-// Only support en/ko
-const SUPPORTED_LOCALES: Locale[] = ['en', 'ko']
+// 서빙 로케일은 로케일 스위치(localeSwitch.ts)가 정한다 — 영어 전용 중엔 'en' 만.
 const isRtl = (_l: Locale) => false // No RTL languages supported
 
 const isRawKeyLeak = (value: string, path: string) => {
@@ -268,8 +268,8 @@ function readCookieLocale(): Locale | null {
   if (typeof document === 'undefined') return null
   const match = document.cookie.match(/(?:^|;\s*)locale=([^;]+)/)
   if (!match) return null
-  const value = decodeURIComponent(match[1]) as Locale
-  return SUPPORTED_LOCALES.includes(value) ? value : null
+  const value = decodeURIComponent(match[1])
+  return isLocaleEnabled(value) ? value : null
 }
 
 function writeCookieLocale(locale: Locale) {
@@ -287,8 +287,9 @@ export function I18nProvider({
 }) {
   // Lazy init: prefer SSR-provided locale, fall back to cookie, then English.
   // Avoids hydration mismatch — first client render matches what server rendered.
+  // 로케일 스위치를 거친다 — 영어 전용(KO_ENABLED=false) 중엔 서버가 무엇을 넘기든 'en'.
   const [locale, setLocaleState] = useState<Locale>(() => {
-    if (initialLocale && SUPPORTED_LOCALES.includes(initialLocale)) return initialLocale
+    if (initialLocale && isLocaleEnabled(initialLocale)) return initialLocale
     return readCookieLocale() ?? 'en'
   })
   const [hydrated, setHydrated] = useState(false)
@@ -342,7 +343,9 @@ export function I18nProvider({
     }
   }, [locale])
 
-  const setLocale = useCallback((next: Locale, opts?: { reload?: boolean }) => {
+  const setLocale = useCallback((requested: Locale, opts?: { reload?: boolean }) => {
+    // 서빙하지 않는 로케일(영어 전용 중 'ko')은 'en' 으로 정규화 — 그러면 아래 가드에 걸려 no-op.
+    const next = enabledLocale(requested)
     // 이미 같은 언어면 아무것도 하지 않는다 — 특히 리로드 금지.
     if (next === localeRef.current) return
     // 쿠키를 먼저 동기로 써서, 이어지는 요청이 새 로케일을 읽게 한다.

@@ -14,13 +14,20 @@ import { createErrorResponse, ErrorCodes } from '../errorHandler'
 import { checkAndConsumeCredits } from '@/lib/credits'
 import { refundCredits } from '@/lib/credits/creditRefund'
 import type { ApiContext, MiddlewareOptions } from './types'
+import { enabledLocale, type AppLocale } from '@/i18n/localeSwitch'
 
 // ============ Locale Extraction ============
 
 /**
  * Extract locale from request headers
  */
-export function extractLocale(req: Request): string {
+export function extractLocale(req: Request): AppLocale {
+  // 결과는 로케일 스위치(enabledLocale)를 거친다 — 영어 전용(KO_ENABLED=false) 중엔 클라이언트가
+  // x-locale · ?locale · 쿠키 · Accept-Language 로 무엇을 보내든 'en'(→ EN 프롬프트 · USD 청구).
+  return enabledLocale(requestedLocale(req))
+}
+
+function requestedLocale(req: Request): AppLocale {
   // proxy 가 사용자 선택(locale 쿠키)·Accept-Language 를 해석해 주입한 x-locale 가
   // 가장 권위적 — 페이지는 KO 인데 API 에러 메시지만 Accept-Language 기반 EN 으로
   // 나가던 불일치를 막는다.
@@ -32,7 +39,7 @@ export function extractLocale(req: Request): string {
 
   // 사용자가 토글로 고른 locale 쿠키 — Accept-Language 보다 우선.
   const cookieLocale = (req.headers.get('cookie') || '').match(/(?:^|;\s*)locale=(ko|en)\b/)?.[1]
-  if (cookieLocale) return cookieLocale
+  if (cookieLocale === 'ko' || cookieLocale === 'en') return cookieLocale
 
   return req.headers.get('accept-language')?.includes('ko') ? 'ko' : 'en'
 }

@@ -16,6 +16,7 @@ import { ReferralInviteButton } from '@/components/referral/ReferralInviteButton
 import ReportInviteTracker from '@/components/report/integrated/viral/ReportInviteTracker'
 import BirthGate from '@/components/birth/BirthGate'
 import { getServerLocale } from '@/components/seo/SEO'
+import { enabledLocale } from '@/i18n/localeSwitch'
 import { cookies } from 'next/headers'
 import { resolveBirthInstantFromDate } from '@/lib/datetime/resolveBirthInstant'
 import { parseHourMinute } from '@/lib/saju/timeParse'
@@ -39,9 +40,10 @@ export default async function IntegratedReportPage({
   const now = new Date()
   // 로케일 — 메인화면(I18nProvider/언어토글)이 쓰는 'locale' 쿠키를 그대로 따라감.
   // ?lang/?locale 쿼리가 있으면 그게 우선, 없으면 쿠키, 그것도 없으면 헤더(getServerLocale).
+  // 결과는 로케일 스위치(enabledLocale)를 거친다 — 영어 전용 중엔 ?lang=ko · ko 쿠키도 'en'.
   const langOverride = one(sp.lang) ?? one(sp.locale)
   const cookieLocale = (await cookies()).get('locale')?.value
-  const lang: 'ko' | 'en' =
+  const lang: 'ko' | 'en' = enabledLocale(
     langOverride === 'en'
       ? 'en'
       : langOverride === 'ko'
@@ -51,6 +53,7 @@ export default async function IntegratedReportPage({
           : cookieLocale === 'en'
             ? 'en'
             : await getServerLocale()
+  )
   // 생년월일 입력이 없으면(쿼리에 ?date= 없음) 임의 샘플로 풀이를 띄우지 않고
   // 입력 게이트를 보여준다. localStorage 에 저장된 생일이 있으면 클라이언트가
   // 자동으로 ?date=... 를 붙여 다시 연다.

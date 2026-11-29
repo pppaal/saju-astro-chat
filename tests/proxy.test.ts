@@ -3,11 +3,20 @@
  *
  * 커버: 삭제 서비스 경로 리다이렉트(+ /saju 아래 살아있는 SEO 사전 예외), API 라우트의 CSRF(메서드/스킵/오리진),
  * HTML 응답의 CSP/로케일 헤더와 로케일 쿠키.
+ *
+ * 이 파일은 로케일 스위치를 **켠 상태(KO_ENABLED=true)** 로 돈다 — 한국어 재활성화 경로
+ * (/ko 리라이트 · ?lang/쿠키/Accept-Language ko) 가 계속 동작하는지 지키는 회귀 테스트.
+ * 영어 전용(기본값) 동작은 tests/proxy.enOnly.test.ts.
  */
 
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 import { proxy } from '@/proxy'
+
+vi.mock('@/i18n/localeSwitch', async (importOriginal) => {
+  const m = await importOriginal<typeof import('@/i18n/localeSwitch')>()
+  return { ...m, ...m.createLocalePolicy(true) }
+})
 
 const ORIGIN = 'http://localhost:3000'
 
