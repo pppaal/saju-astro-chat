@@ -9,7 +9,8 @@
 //  출생 타임존(birth tz) — 사주·점성 본명 계산의 기준 존.
 //    1. 명시 출생 tz (유효한 IANA 이름)
 //    2. 출생 좌표의 tz (tz-lookup — 이미 도시 검색이 쓰는 경량 의존성)
-//    3. CALCULATION_STANDARDS.saju.baseTimezone + logger.warn (진짜로 아무 단서가 없을 때)
+//    3. CALCULATION_STANDARDS.saju.baseTimezone + logger.warn (진짜로 아무 단서가 없을 때 —
+//       같은 호출처 · 같은 종류는 프로세스마다 처음 한 번만 warn, 그 뒤는 debug)
 //
 //  보는 사람 타임존(viewer tz) — '오늘'·일진·푸시 날짜의 기준 존.
 //    1. 명시 요청 tz (헤더·쿠키·본문의 기기 tz)
@@ -74,12 +75,32 @@ export function resolveBirthTimezoneDetailed(
   const base = CALCULATION_STANDARDS.saju.baseTimezone
   // 좌표·타임존 어느 쪽도 없는 입력 — 기준 존으로 계산은 진행하되 운영에서 보이게 남긴다.
   // 좌표·생년월일 같은 개인정보는 싣지 않는다.
-  logger.warn('[timezone] no usable birth timezone or coordinates; using base timezone', {
-    base,
-    context: opts.context,
-    invalidTimezone: !!input.timezone,
-  })
+  logBaseFallback({ base, context: opts.context, invalidTimezone: !!input.timezone })
   return { timeZone: base, source: 'base' }
+}
+
+const BASE_FALLBACK_MESSAGE =
+  '[timezone] no usable birth timezone or coordinates; using base timezone'
+
+/** 이미 경고한 폴백 종류(호출처 · 잘못된 tz 여부) → 지금까지 본 횟수. 프로세스마다. */
+const baseFallbackSeen = new Map<string, number>()
+/** 종류 수 상한 — 호출처 라벨은 코드 상수라 넘을 일이 없지만, 넘으면 비우고 다시 센다. */
+const BASE_FALLBACK_KINDS_MAX = 256
+
+/**
+ * baseTimezone 폴백 경고 — 같은 종류(호출처 · 잘못된 tz 여부)는 프로세스마다 처음 한 번만 warn,
+ * 그 뒤는 debug(몇 번째인지 repeat 로). 궁합 상담사처럼 메시지마다 같은 폴백을 타는 경로가
+ * warn 로그를 덮지 않게 하되, 처음 한 번은 언제나 warn 으로 보인다(D12).
+ */
+function logBaseFallback(meta: { base: string; context?: string; invalidTimezone: boolean }) {
+  const kind = `${meta.context ?? ''}|${meta.invalidTimezone ? 'invalid' : 'missing'}`
+  if (!baseFallbackSeen.has(kind) && baseFallbackSeen.size >= BASE_FALLBACK_KINDS_MAX) {
+    baseFallbackSeen.clear()
+  }
+  const seen = (baseFallbackSeen.get(kind) ?? 0) + 1
+  baseFallbackSeen.set(kind, seen)
+  if (seen === 1) logger.warn(BASE_FALLBACK_MESSAGE, meta)
+  else logger.debug(BASE_FALLBACK_MESSAGE, { ...meta, repeat: seen })
 }
 
 /** 출생 타임존(IANA 이름). 규칙은 파일 머리말. */

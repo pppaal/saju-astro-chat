@@ -6,8 +6,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const warn = vi.hoisted(() => vi.fn())
+const debug = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/logger', () => ({
-  logger: { info: vi.fn(), warn, error: vi.fn(), debug: vi.fn() },
+  logger: { info: vi.fn(), warn, error: vi.fn(), debug },
 }))
 
 import {
@@ -26,7 +27,10 @@ const BASE = CALCULATION_STANDARDS.saju.baseTimezone
 const NYC = { latitude: 40.7128, longitude: -74.006 }
 const LONDON = { latitude: 51.5074, longitude: -0.1278 }
 
-beforeEach(() => warn.mockReset())
+beforeEach(() => {
+  warn.mockReset()
+  debug.mockReset()
+})
 
 describe('timezoneFromCoordinates', () => {
   it('좌표 → IANA', () => {
@@ -70,6 +74,46 @@ describe('resolveBirthTimezone', () => {
     expect(warn).toHaveBeenCalledTimes(1)
     const [, meta] = warn.mock.calls[0]
     expect(meta).toEqual({ base: BASE, context: 'test', invalidTimezone: false })
+  })
+
+  // D12 — 궁합 상담사 3번째 사람처럼 메시지마다 같은 폴백을 타면 warn 이 매번 찍혔다.
+  it('같은 호출처 · 같은 종류의 폴백은 처음 한 번만 warn, 그 뒤는 debug (repeat 횟수)', () => {
+    for (let i = 0; i < 5; i++) resolveBirthTimezone({}, { context: 'd12-repeat' })
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn.mock.calls[0][1]).toEqual({
+      base: BASE,
+      context: 'd12-repeat',
+      invalidTimezone: false,
+    })
+    expect(debug).toHaveBeenCalledTimes(4)
+    expect(debug.mock.calls.map(([, meta]) => meta.repeat)).toEqual([2, 3, 4, 5])
+    expect(debug.mock.calls[0][0]).toBe(warn.mock.calls[0][0])
+  })
+
+  it('호출처나 종류(빈 tz / 잘못된 tz)가 다르면 각자 처음 한 번은 warn', () => {
+    resolveBirthTimezone({}, { context: 'd12-a' })
+    resolveBirthTimezone({}, { context: 'd12-b' })
+    resolveBirthTimezone({ timezone: 'Not/AZone' }, { context: 'd12-a' })
+    resolveViewerTimezone({ viewerTimezone: 'junk' }, { context: 'd12-c' })
+    expect(warn).toHaveBeenCalledTimes(4)
+    expect(warn.mock.calls.map(([, m]) => [m.context, m.invalidTimezone])).toEqual([
+      ['d12-a', false],
+      ['d12-b', false],
+      ['d12-a', true],
+      ['d12-c', false],
+    ])
+    resolveBirthTimezone({ timezone: 'Not/AZone' }, { context: 'd12-a' })
+    expect(warn).toHaveBeenCalledTimes(4)
+    expect(debug).toHaveBeenCalledTimes(1)
+  })
+
+  it('경고를 줄여도 돌려주는 값은 그대로 — 언제나 기준 존', () => {
+    for (let i = 0; i < 3; i++) {
+      expect(resolveBirthTimezoneDetailed({}, { context: 'd12-value' })).toEqual({
+        timeZone: BASE,
+        source: 'base',
+      })
+    }
   })
 })
 
