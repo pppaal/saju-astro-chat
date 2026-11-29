@@ -35,6 +35,10 @@ function SignInContent() {
   return (
     <div className="flex min-h-[100svh] items-start justify-center bg-[#03060d] px-4 pt-24 text-slate-100 sm:pt-32">
       <div className="w-full max-w-sm">
+        {/* 페이지 제목 — 로그인 화면에도 <h1> 하나(제목 구조 · 스크린리더 제목 탐색). 문구는 메타 title 과 같다. */}
+        <h1 className="mb-4 text-center text-xl font-semibold tracking-[-0.01em] text-white">
+          {t('auth.signInTitle', 'Sign in to DestinyPal')}
+        </h1>
         <GoogleLoginPanel
           locale={normalizedLocale}
           callbackUrl={callbackUrl}

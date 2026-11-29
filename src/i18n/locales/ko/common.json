@@ -90,6 +90,7 @@
   },
   "auth": {
     "signIn": "로그인",
+    "signInTitle": "DestinyPal 로그인",
     "welcomeBack": "환영합니다! 시작해볼까요?",
     "signInToContinue": "계속하려면 로그인해주세요",
     "signInWithGoogle": "Google로 로그인",
