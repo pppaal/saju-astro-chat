@@ -178,7 +178,7 @@ export const LABEL_SPACING = 3
  * 고리 금지 원의 반지름 — 라벨 상자는 이 원 밖에 둔다. 눈금(반지름 R) · 바늘과 인생 전환 바늘
  * 끝(R + 4) · 바깥 테두리 원(R + 7) 위로 글자가 올라가지 않게 테두리에서 2 더 띄운다.
  */
-export const RING_KEEP_OUT = R + 7 + 2
+const RING_KEEP_OUT = R + 7 + 2
 
 type LabelLine = { text: string; fontSize: number; opacity: number; letterSpacing: number }
 
