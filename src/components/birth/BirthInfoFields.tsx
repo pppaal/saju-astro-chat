@@ -45,6 +45,8 @@ export interface BirthFieldsPatch {
   latitude?: number | null
   longitude?: number | null
   timeZone?: string | null
+  /** 출생 도시 '모름' 체크(선택 기능 — `cityUnknown` prop 을 넘긴 폼만). */
+  cityUnknown?: boolean
 }
 
 interface BirthInfoFieldsProps {
@@ -63,6 +65,13 @@ interface BirthInfoFieldsProps {
   classes?: BirthFieldsClasses
   idPrefix?: string
   showCity?: boolean
+  /**
+   * 출생 도시 '모름'을 명시로 고르게 하는 체크박스(A16 — 궁합 picker). boolean 을 넘긴
+   * 폼에만 보인다(undefined 면 예전과 같다: 도시 칸을 비워 두는 것이 곧 미상).
+   * 체크하면 도시·좌표·타임존을 비우고 도시 칸을 잠근다 — 서버는 좌표 없는 사람을
+   * 출생지 미상으로 보고 상승궁·하우스를 빼고 계산한다(placeMask).
+   */
+  cityUnknown?: boolean
 }
 
 const birthFieldClasses: Required<BirthFieldsClasses> = {
@@ -95,6 +104,7 @@ export function BirthInfoFields({
   classes,
   idPrefix = 'birth',
   showCity = true,
+  cityUnknown,
 }: BirthInfoFieldsProps) {
   const isKo = locale === 'ko'
   const c = { ...birthFieldClasses, ...classes }
@@ -123,6 +133,17 @@ export function BirthInfoFields({
     setOpenSug(false)
     // 모바일 키보드 dismiss — 도시 확정 후 다음 필드로 자연스럽게 넘어가게.
     cityInputRef.current?.blur()
+  }
+
+  const offersCityUnknown = cityUnknown !== undefined
+  const cityLocked = cityUnknown === true
+  const onCityUnknownToggle = (checked: boolean) => {
+    setOpenSug(false)
+    onChange(
+      checked
+        ? { cityUnknown: true, city: '', latitude: null, longitude: null, timeZone: null }
+        : { cityUnknown: false }
+    )
   }
 
   return (
@@ -199,6 +220,7 @@ export function BirthInfoFields({
             type="text"
             className={c.input}
             value={city}
+            disabled={cityLocked}
             onChange={(e) => onCityInput(e.target.value)}
             onFocus={() => suggestions.length > 0 && setOpenSug(true)}
             onBlur={() => setTimeout(() => setOpenSug(false), 150)}
@@ -234,7 +256,25 @@ export function BirthInfoFields({
               default tz 로 fallback → 잘못된 시주/대운 계산. 시각적 경고로 골라
               야 함을 알린다. 부모 폼은 별도로 submit 차단해야 함 (BirthInfoModal
               은 missingNotice 패턴에 도시 선택 항목 추가). */}
-          {city.trim() && latitude === null && !openSug && (
+          {offersCityUnknown && (
+            <label className={c.checkboxLabel}>
+              <input
+                type="checkbox"
+                className={c.checkbox}
+                checked={cityLocked}
+                onChange={(e) => onCityUnknownToggle(e.target.checked)}
+              />
+              {isKo ? '출생 도시 모름' : "I don't know the birth city"}
+            </label>
+          )}
+          {cityLocked && (
+            <p className="mt-1 text-[12px] leading-snug opacity-80">
+              {isKo
+                ? '출생 도시 없이 읽어요 — 상승궁과 하우스는 빼고 봐요.'
+                : 'We will read without a birth city — the Ascendant and houses are left out.'}
+            </p>
+          )}
+          {!cityLocked && city.trim() && latitude === null && !openSug && (
             <p className="mt-1.5 text-[12px] leading-snug text-amber-700">
               {isKo
                 ? '목록에서 도시를 선택해 주세요 — 시간대를 정확히 잡아야 사주가 정확해요.'
