@@ -27,6 +27,10 @@ export const dynamic = 'force-dynamic'
 // 허용 이벤트 — funnelEvents.ts 의 FUNNEL_EVENTS(SSOT). 새 단계는 거기 추가해야만 집계된다.
 const funnelSchema = z.object({ event: z.enum(FUNNEL_EVENTS) })
 
+// 비로그인 공개 비콘 — 본문은 `{ event }` 한 줄(수십 바이트)이다. 상한이 없으면 익명
+// 호출자가 거대 본문을 보내 req.json() 버퍼링을 강제할 수 있으므로 4KB 로 413 선차단.
+const FUNNEL_MAX_BODY_BYTES = 4 * 1024
+
 export const POST = withApiMiddleware(
   async (req: NextRequest, _context: ApiContext) => {
     const raw = await req.json().catch(() => ({}))
@@ -37,5 +41,10 @@ export const POST = withApiMiddleware(
     recordCounter(`funnel.${parsed.data.event}`, 1)
     return apiSuccess({ ok: true } as Record<string, unknown>)
   },
-  createSimpleGuard({ route: '/api/track/funnel', limit: 120, windowSeconds: 60 })
+  createSimpleGuard({
+    route: '/api/track/funnel',
+    limit: 120,
+    windowSeconds: 60,
+    maxBodyBytes: FUNNEL_MAX_BODY_BYTES,
+  })
 )

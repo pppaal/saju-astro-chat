@@ -679,4 +679,9 @@ describe('middleware MEGA - createSimpleGuard', () => {
 
     expect(guard.requireToken).toBeUndefined()
   })
+
+  it('passes maxBodyBytes through only when given (opt-in body cap)', () => {
+    expect(createSimpleGuard({ route: '/api/test' })).not.toHaveProperty('maxBodyBytes')
+    expect(createSimpleGuard({ route: '/api/test', maxBodyBytes: 4096 }).maxBodyBytes).toBe(4096)
+  })
 })
