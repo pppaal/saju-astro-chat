@@ -7,11 +7,44 @@
 
 import { Redis } from '@upstash/redis'
 import { logger } from '@/lib/logger'
+import { UPSTASH_TRANSPORT_OPTIONS } from './upstashTransport'
 import type { CacheResult, CacheWriteResult } from './types'
 import { NATAL_CHART_CACHE_VERSION, SAJU_ENGINE_VERSION } from '@/lib/cache/engineVersions'
 import { CALCULATION_STANDARDS } from '@/lib/config/calculationStandards'
 
 let redis: Redis | null = null
+
+// ── Redis 가 느리거나 죽어도 렌더는 기다리지 않는다 ─────────────────────────
+// Upstash 기본 재시도는 5회 지수 백오프(호출당 ~4초)다. 캘린더 한 번 렌더에 캐시
+// 호출이 수십 번이라, Redis 에 닿지 않으면(장애 · 잘못된 URL) /calendar/preview
+// 가 30~120초 걸렸다(CI 가 .env.example 의 가짜 URL 로 재현). 그래서
+// (1) 요청마다 재시도 1회 + 타임아웃을 두고, (2) 전송 실패가 한 번 나면
+// REDIS_DISABLE_TTL_MS 동안 Redis 를 건너뛴다(L1 인메모리와 재계산으로 계속 동작).
+// 키 검증 같은 호출 전 오류는 차단기를 건드리지 않는다 — redisCall 로 감싼
+// 실제 원격 호출의 실패만 센다. 재시도·타임아웃 값은 ./upstashTransport.
+export const REDIS_DISABLE_TTL_MS = 30_000
+let redisDisabledUntil = 0
+
+function tripRedisBreaker(error: unknown): void {
+  const alreadyOpen = Date.now() < redisDisabledUntil
+  redisDisabledUntil = Date.now() + REDIS_DISABLE_TTL_MS
+  if (!alreadyOpen) {
+    logger.warn('[Redis] Unreachable — skipping Redis for a while, serving from L1/compute', {
+      disableMs: REDIS_DISABLE_TTL_MS,
+      error: error instanceof Error ? error.message : String(error),
+    })
+  }
+}
+
+/** 원격 Redis 호출을 감싼다 — 실패하면 차단기를 열고 원래 오류를 다시 던진다. */
+async function redisCall<T>(op: () => Promise<T>): Promise<T> {
+  try {
+    return await op()
+  } catch (error) {
+    tripRedisBreaker(error)
+    throw error
+  }
+}
 
 /**
  * Base64 encoding that works in both Node.js and browser
@@ -31,6 +64,11 @@ function getRedisClient(): Redis | null {
     return null
   }
 
+  // 차단기가 열려 있으면 원격 호출 없이 '없음'으로 — 호출자는 L1/재계산 경로로 간다.
+  if (Date.now() < redisDisabledUntil) {
+    return null
+  }
+
   if (redis) {
     return redis
   }
@@ -38,6 +76,7 @@ function getRedisClient(): Redis | null {
   redis = new Redis({
     url: process.env.UPSTASH_REDIS_REST_URL,
     token: process.env.UPSTASH_REDIS_REST_TOKEN,
+    ...UPSTASH_TRANSPORT_OPTIONS,
   })
 
   return redis
@@ -50,6 +89,7 @@ function getRedisClient(): Redis | null {
 export async function disconnectRedis(): Promise<void> {
   // Upstash uses HTTP REST — nothing to disconnect
   redis = null
+  redisDisabledUntil = 0
   // L1(인메모리) 도 함께 비운다 — 캐시 레이어 전체 리셋. 테스트 afterEach 가
   // 이걸 호출해 케이스 간 L1 누수를 막고, 운영에선 사실상 호출되지 않는다.
   l1Store.clear()
@@ -152,7 +192,7 @@ export async function cacheGetResult<T>(key: string): Promise<CacheResult<T>> {
       return { hit: false, data: null }
     }
 
-    const data = await client.get<T>(key)
+    const data = await redisCall(() => client.get<T>(key))
     if (data === null || data === undefined) {
       return { hit: false, data: null }
     }
@@ -205,7 +245,7 @@ export async function cacheSetResult(
       return { ok: false, error: new Error('Redis client unavailable') }
     }
 
-    await client.set(key, JSON.stringify(value), { ex: ttl })
+    await redisCall(() => client.set(key, JSON.stringify(value), { ex: ttl }))
     return { ok: true }
   } catch (error) {
     const err = error instanceof Error ? error : new Error(String(error))
@@ -232,10 +272,10 @@ export async function cacheIncr(key: string, ttlSeconds: number): Promise<number
     validateCacheKey(key)
     const client = getRedisClient()
     if (!client) return null
-    const next = await client.incr(key)
+    const next = await redisCall(() => client.incr(key))
     if (ttlSeconds > 0) {
       try {
-        await client.expire(key, ttlSeconds)
+        await redisCall(() => client.expire(key, ttlSeconds))
       } catch {
         /* best-effort — 다음 incr 가 재적용 */
       }
@@ -257,7 +297,7 @@ export async function cacheMGetNumbers(keys: string[]): Promise<number[]> {
     keys.forEach(validateCacheKey)
     const client = getRedisClient()
     if (!client) return keys.map(() => 0)
-    const vals = await client.mget<(number | string | null)[]>(...keys)
+    const vals = await redisCall(() => client.mget<(number | string | null)[]>(...keys))
     return keys.map((_, i) => {
       const v = vals?.[i]
       const num = typeof v === 'number' ? v : v != null ? Number(v) : 0
@@ -284,7 +324,7 @@ export async function cacheDelResult(key: string): Promise<CacheWriteResult> {
       return { ok: false, error: new Error('Redis client unavailable') }
     }
 
-    await client.del(key)
+    await redisCall(() => client.del(key))
     return { ok: true }
   } catch (error) {
     const err = error instanceof Error ? error : new Error(String(error))
@@ -457,7 +497,7 @@ export async function cacheGetManyResult<T>(keys: string[]): Promise<CacheResult
       return { hit: false, data: null }
     }
 
-    const results = await client.mget<(T | null)[]>(...keys)
+    const results = await redisCall(() => client.mget<(T | null)[]>(...keys))
     return { hit: true, data: results }
   } catch (error) {
     const err = error instanceof Error ? error : new Error(String(error))
@@ -492,16 +532,18 @@ export async function clearCacheByPattern(pattern: string): Promise<number> {
     let deletedCount = 0
 
     do {
-      const result: [number | string, string[]] = await client.scan(cursor, {
-        match: pattern,
-        count: 100,
-      })
+      const result: [number | string, string[]] = await redisCall(() =>
+        client.scan(cursor, {
+          match: pattern,
+          count: 100,
+        })
+      )
 
       cursor = result[0]
       const keys = result[1]
 
       if (keys.length > 0) {
-        await client.del(...keys)
+        await redisCall(() => client.del(...keys))
         deletedCount += keys.length
       }
     } while (String(cursor) !== '0')
@@ -527,7 +569,7 @@ export async function getCacheInfo(): Promise<string | null> {
       return null
     }
 
-    const pong = await client.ping()
+    const pong = await redisCall(() => client.ping())
     return pong === 'PONG' ? 'connected' : null
   } catch (error) {
     logger.error('[Redis] Info error', { error })
