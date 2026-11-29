@@ -417,6 +417,108 @@ test.describe('Focus Visibility', () => {
   })
 })
 
+// K2 — WCAG 2.2 SC 2.4.11 Focus Not Obscured (Minimum): 화면 아래 겹층(동의 배너 · 설치 안내 · 알림
+// 배너)이 떠 있어도 Tab 으로 포커스를 받은 컨트롤이 그 뒤에 통째로 숨지 않는다.
+//
+// 고치기 전(7b9a843 빌드)엔 새 방문자에게 열린 동의 배너가 화면 아래 컨트롤을 덮었다 — 홈 'See pricing',
+// 요금 'Buy Now' · FAQ, 푸터 링크(문서 끝이라 스크롤로도 못 올라옴), 맨 위로 버튼(고정), 생일 입력
+// 모달의 'See my reading'(모달이 포커스를 가두는데 배너가 그 위 층), 타로 입력창(따로 스크롤되는 셸).
+// 지금은 배너 높이(--bottom-overlay-h)만큼 scroll-padding · 문서 끝 빈칸 · 셸 아래 여백을 두고, 고정
+// 버튼은 그 위로 올라서며, 모달이 열리면 배너가 모달 층 아래로 내려간다.
+
+/** 화면 아래 겹층 — 고치기 전 빌드엔 data-bottom-overlay 가 없어 배너 · 설치 안내를 따로 센다. */
+const BOTTOM_OVERLAY_SELECTOR = '[data-bottom-overlay], [data-consent-theme], [data-pwa-prompt]'
+/** 한 페이지에서 누르는 Tab 상한 — 열린 배너에 닿으면 그 전에 멈춘다. */
+const MAX_TABS_FOCUS_OBSCURED = 40
+
+type ObscuredCheck = {
+  /** 포커스된 컨트롤이 화면 안에 그려져 있다(0 크기 · 화면 밖은 겹층 판정에서 뺀다). */
+  onScreen: boolean
+  /** 포커스가 동의 배너 안에 있다 — 거기서 멈춘다. */
+  inConsentBanner: boolean
+  /** 보이는 부분의 모든 표본점이 (자기를 품지 않은) 아래 겹층에 맞았다 = 통째로 가려졌다. */
+  obscured: boolean
+  label: string
+}
+
+/** 스크롤이 멎을 때까지(html 은 scroll-behavior: smooth) 기다린다 — 고정 대기 아님. */
+async function waitForScrollToSettle(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        let lastY = Number.NaN
+        let still = 0
+        const t0 = performance.now()
+        const tick = () => {
+          const y = window.scrollY
+          still = y === lastY ? still + 1 : 0
+          lastY = y
+          if (still >= 4 || performance.now() - t0 > 2000) resolve()
+          else requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+      })
+  )
+}
+
+async function tabAndCheckObscured(page: Page): Promise<ObscuredCheck> {
+  await page.keyboard.press('Tab')
+  await waitForScrollToSettle(page)
+  return page.evaluate((overlaySelector) => {
+    const el = document.activeElement
+    const none = { onScreen: false, inConsentBanner: false, obscured: false, label: '' }
+    if (!el || el === document.body || el === document.documentElement) return none
+    const label = (el.getAttribute('aria-label') || el.textContent || el.tagName)
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 60)
+    const inConsentBanner = !!el.closest('[data-consent-theme]')
+    const rect = el.getBoundingClientRect()
+    const left = Math.max(0, rect.left)
+    const top = Math.max(0, rect.top)
+    const right = Math.min(document.documentElement.clientWidth, rect.right)
+    const bottom = Math.min(window.innerHeight, rect.bottom)
+    if (right - left < 1 || bottom - top < 1) return { ...none, inConsentBanner, label }
+    const overlays = Array.from(document.querySelectorAll(overlaySelector)).filter(
+      (overlay) => !overlay.contains(el)
+    )
+    let covered = 0
+    let samples = 0
+    for (const fx of [0.15, 0.5, 0.85]) {
+      for (const fy of [0.15, 0.5, 0.85]) {
+        samples++
+        const hit = document.elementFromPoint(left + (right - left) * fx, top + (bottom - top) * fy)
+        if (hit && overlays.some((overlay) => overlay.contains(hit))) covered++
+      }
+    }
+    return { onScreen: true, inConsentBanner, obscured: covered === samples, label }
+  }, BOTTOM_OVERLAY_SELECTOR)
+}
+
+test.describe('Focus Not Obscured (WCAG 2.4.11)', () => {
+  // 홈 · 요금 · FAQ(맨 위로 버튼) · 인생 흐름(새 방문자에겐 생일 입력 모달) · 타로(따로 스크롤되는 셸).
+  for (const route of ['/', '/pricing', '/faq', '/destiny', '/tarot']) {
+    test(`no focused control is hidden behind the open consent banner: ${route}`, async ({
+      page,
+    }) => {
+      await page.goto(route, { waitUntil: 'domcontentloaded' })
+      await waitForInteractivePage(page)
+      const banner = page.locator('[data-consent-theme]')
+      await expect(banner).toBeVisible()
+
+      const hidden: string[] = []
+      for (let i = 1; i <= MAX_TABS_FOCUS_OBSCURED; i++) {
+        const stop = await tabAndCheckObscured(page)
+        if (stop.inConsentBanner) break
+        if (stop.obscured) hidden.push(`Tab ${i}: ${stop.label}`)
+      }
+      // 배너는 그대로 열려 있다 — Tab 으로 지나가며 닫히거나 사라지지 않았다.
+      await expect(banner).toBeVisible()
+      expect(hidden, 'focused controls entirely hidden behind a bottom overlay').toEqual([])
+    })
+  }
+})
+
 test.describe('Heading Structure', () => {
   test('page should have h1 heading', async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' })
