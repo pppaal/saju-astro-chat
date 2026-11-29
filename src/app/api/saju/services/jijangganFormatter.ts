@@ -4,6 +4,7 @@
 import type { JGItem, JijangganAny } from '@/types/saju-api'
 import { STEMS } from '@/lib/saju/constants'
 import { getSibseong } from '@/lib/saju/core/sibsin'
+import { STEM_KO, STEM_KO_TO_HAN } from '@/lib/saju/ganjiKo'
 
 // Record type guard
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -26,32 +27,17 @@ export const toJGItem = (value: unknown): JGItem | undefined => {
   return undefined
 }
 
-// Stem name mappings
-const HANGUL_TO_HANJA_STEM: Record<string, string> = {
-  갑: '甲',
-  을: '乙',
-  병: '丙',
-  정: '丁',
-  무: '戊',
-  기: '己',
-  경: '庚',
-  신: '辛',
-  임: '壬',
-  계: '癸',
-}
-const HANJA_TO_HANGUL_STEM: Record<string, string> = Object.fromEntries(
-  Object.entries(HANGUL_TO_HANJA_STEM).map(([ko, han]) => [han, ko])
-)
+// Stem name mappings — 정본 ganjiKo: 한글 → 한자 STEM_KO_TO_HAN, 한자 → 한글 STEM_KO.
 
 // 한자 정규화: (한글 → 한자)
 export const normalizeStemName = (name?: string) => {
   if (!name) {
     return name
   }
-  if (HANJA_TO_HANGUL_STEM[name]) {
+  if (STEM_KO[name]) {
     return name
   } // 이미 한자면 그대로
-  return HANGUL_TO_HANJA_STEM[name] ?? name // 한글이면 한자로 매핑
+  return STEM_KO_TO_HAN[name] ?? name // 한글이면 한자로 매핑
 }
 
 // 한글로 환원: (한자 → 한글)
@@ -59,10 +45,10 @@ export const toHangulStem = (name?: string) => {
   if (!name) {
     return name
   }
-  if (HANGUL_TO_HANJA_STEM[name]) {
+  if (STEM_KO_TO_HAN[name]) {
     return name
   } // 이미 한글이면 그대로
-  return HANJA_TO_HANGUL_STEM[name] ?? name // 한자면 한글로 매핑
+  return STEM_KO[name] ?? name // 한자면 한글로 매핑
 }
 
 // 무엇이 오든 {chogi,junggi,jeonggi} 객체로

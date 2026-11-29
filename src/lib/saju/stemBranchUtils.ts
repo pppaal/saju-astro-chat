@@ -9,6 +9,7 @@ import {
   CHEONEUL_GWIIN_MAP,
 } from './constants'
 import type { FiveElement, YinYang, StemBranchInfo } from './types'
+import { STEM_KO_TO_HAN, BRANCH_KO_TO_HAN } from './ganjiKo'
 
 // ============================================================
 // English Element Types and Colors (from element-utils.ts)
@@ -61,35 +62,7 @@ export function getGanjiName(val: string | { name: string } | null | undefined):
 const STEM_MAP = new Map<string, StemBranchInfo>(STEMS.map((s) => [s.name, s]))
 const BRANCH_MAP = new Map<string, StemBranchInfo>(BRANCHES.map((b) => [b.name, b]))
 
-// 한글 천간 매핑 (갑을병정무기경신임계)
-const KOREAN_STEM_MAP: Record<string, string> = {
-  갑: '甲',
-  을: '乙',
-  병: '丙',
-  정: '丁',
-  무: '戊',
-  기: '己',
-  경: '庚',
-  신: '辛',
-  임: '壬',
-  계: '癸',
-}
-
-// 한글 지지 매핑 (자축인묘진사오미신유술해)
-const KOREAN_BRANCH_MAP: Record<string, string> = {
-  자: '子',
-  축: '丑',
-  인: '寅',
-  묘: '卯',
-  진: '辰',
-  사: '巳',
-  오: '午',
-  미: '未',
-  신: '申',
-  유: '酉',
-  술: '戌',
-  해: '亥',
-}
+// 한글 음 → 한자 (갑 → 甲, 자 → 子) 는 정본 ganjiKo 의 STEM_KO_TO_HAN · BRANCH_KO_TO_HAN.
 
 /**
  * 천간 이름을 표준 한자로 정규화
@@ -98,7 +71,7 @@ const KOREAN_BRANCH_MAP: Record<string, string> = {
  */
 export function normalizeStem(stem: string): string {
   const s = String(stem ?? '').trim()
-  return KOREAN_STEM_MAP[s] ?? s
+  return STEM_KO_TO_HAN[s] ?? s
 }
 
 /**
@@ -108,7 +81,7 @@ export function normalizeStem(stem: string): string {
  */
 export function normalizeBranch(branch: string): string {
   const b = String(branch ?? '').trim()
-  return KOREAN_BRANCH_MAP[b] ?? b
+  return BRANCH_KO_TO_HAN[b] ?? b
 }
 
 /**

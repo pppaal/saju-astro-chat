@@ -3,7 +3,7 @@ import { BRANCHES, STEMS, BRANCH_NAMES, JIJANGGAN, CHEONEUL_GWIIN_MAP } from './
 import type { FiveElement, YinYang, PillarKind, TwelveStage, MaybeTimeless } from './types'
 import { RESENTMENT_PAIRS, SIX_HARMONY, toBidiRecord } from './relationTables'
 import { getGongmang as getGongmangByPillar } from './pillarLookup'
-import { STEM_KO } from './ganjiKo'
+import { STEM_KO, STEM_KO_TO_HAN, BRANCH_KO_TO_HAN } from './ganjiKo'
 import { presentPillars } from './stemBranchUtils'
 
 export type { PillarKind, TwelveStage }
@@ -116,36 +116,10 @@ export const DEFAULT_ANNOTATE_OPTIONS: Required<AnnotateOptions> = {
 const _stemByName = (name: string) => STEMS.find((s) => s.name === name)
 const _branchByName = (name: string) => BRANCHES.find((b) => b.name === name)
 
-/* ===== 정규화 ===== */
-const BRANCH_KO_TO_HAN: Record<string, string> = {
-  자: '子',
-  축: '丑',
-  인: '寅',
-  묘: '卯',
-  진: '辰',
-  사: '巳',
-  오: '午',
-  미: '未',
-  신: '申',
-  유: '酉',
-  술: '戌',
-  해: '亥',
-}
+/* ===== 정규화 ===== (한글 음 → 한자 표는 정본 ganjiKo 에서) */
 function normalizeBranchName(n: string): string {
   const t = String(n || '').trim()
   return BRANCH_KO_TO_HAN[t] || t
-}
-const STEM_KO_TO_HAN: Record<string, string> = {
-  갑: '甲',
-  을: '乙',
-  병: '丙',
-  정: '丁',
-  무: '戊',
-  기: '己',
-  경: '庚',
-  신: '辛',
-  임: '壬',
-  계: '癸',
 }
 function normalizeStemName(n: string): string {
   const t = String(n || '').trim()

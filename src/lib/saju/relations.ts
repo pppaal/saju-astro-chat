@@ -19,6 +19,7 @@ import {
   type StemClashMode,
 } from './relationTables'
 import { isHyeong } from './hyeong'
+import { BRANCH_KO_TO_HAN } from './ganjiKo'
 import { getGongmang as getGongmangByPillar } from './pillarLookup'
 import { presentPillars } from './stemBranchUtils'
 
@@ -59,21 +60,7 @@ export const DEFAULT_RELATION_OPTIONS: AnalyzeRelationsOptions = {
 const stemIndex = (name: string) => STEMS.findIndex((s) => s.name === name)
 const inSetPair = (a: string, b: string, set: Set<string>) => set.has(`${a}-${b}`)
 
-/* 공통: 한글 지지 → 한자 */
-const BRANCH_KO_TO_HAN: Record<string, string> = {
-  자: '子',
-  축: '丑',
-  인: '寅',
-  묘: '卯',
-  진: '辰',
-  사: '巳',
-  오: '午',
-  미: '未',
-  신: '申',
-  유: '酉',
-  술: '戌',
-  해: '亥',
-}
+/* 공통: 한글 지지 → 한자 (정본 ganjiKo BRANCH_KO_TO_HAN) */
 export function normalizeBranchName(n: string): string {
   const t = String(n || '').trim()
   return BRANCH_KO_TO_HAN[t] || t

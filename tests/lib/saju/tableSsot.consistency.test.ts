@@ -59,6 +59,12 @@ import { ILGAN_ORDER } from '@/lib/saju/ilganCompat'
 import { STEM_ORDER, BRANCH_ORDER } from '@/lib/saju/pillar-lookup/constants'
 import { HEAVENLY_STEMS, EARTHLY_BRANCHES } from '@/data/yearly-fortune-generator'
 import { KO_TO_SAJU_ELEMENT } from '@/lib/saju/elementBridge'
+import { normalizeStem, normalizeBranch } from '@/lib/saju/stemBranchUtils'
+import { normalizeBranchName as relationsNormalizeBranch } from '@/lib/saju/relations'
+import {
+  normalizeStemName as jgNormalizeStem,
+  toHangulStem as jgToHangul,
+} from '@/app/api/saju/services/jijangganFormatter'
 
 // ── 정본에서 파생한 기대값 ──────────────────────────────────────────────────
 const STEM_NAMES = STEMS.map((s) => s.name)
@@ -456,6 +462,63 @@ const CASES: Case[] = [
     via: 'BRANCH_KO_TO_HAN',
     from: GANJI_KO,
   },
+  // C3 (wave 19) — D25 목록 밖에 남았던 한글 음 → 한자 복사본
+  {
+    files: ['src/lib/saju/shinsal.ts'],
+    name: 'STEM_KO_TO_HAN',
+    kind: 'record',
+    expected: STEM_KO_TO_HAN,
+    via: 'STEM_KO_TO_HAN',
+    from: GANJI_KO,
+  },
+  {
+    files: ['src/lib/saju/shinsal.ts'],
+    name: 'BRANCH_KO_TO_HAN',
+    kind: 'record',
+    expected: BRANCH_KO_TO_HAN,
+    via: 'BRANCH_KO_TO_HAN',
+    from: GANJI_KO,
+  },
+  {
+    files: ['src/lib/saju/relations.ts'],
+    name: 'BRANCH_KO_TO_HAN',
+    kind: 'record',
+    expected: BRANCH_KO_TO_HAN,
+    via: 'BRANCH_KO_TO_HAN',
+    from: GANJI_KO,
+  },
+  {
+    files: ['src/lib/saju/stemBranchUtils.ts'],
+    name: 'KOREAN_STEM_MAP',
+    kind: 'record',
+    expected: STEM_KO_TO_HAN,
+    via: 'STEM_KO_TO_HAN',
+    from: GANJI_KO,
+  },
+  {
+    files: ['src/lib/saju/stemBranchUtils.ts'],
+    name: 'KOREAN_BRANCH_MAP',
+    kind: 'record',
+    expected: BRANCH_KO_TO_HAN,
+    via: 'BRANCH_KO_TO_HAN',
+    from: GANJI_KO,
+  },
+  {
+    files: ['src/app/api/saju/services/jijangganFormatter.ts'],
+    name: 'HANGUL_TO_HANJA_STEM',
+    kind: 'record',
+    expected: STEM_KO_TO_HAN,
+    via: 'STEM_KO_TO_HAN',
+    from: GANJI_KO,
+  },
+  {
+    files: ['src/app/api/saju/services/jijangganFormatter.ts'],
+    name: 'HANJA_TO_HANGUL_STEM',
+    kind: 'record',
+    expected: Object.fromEntries(STEM_NAMES.map((s, i) => [s, STEM_HANGUL[i]])),
+    via: 'STEM_KO',
+    from: GANJI_KO,
+  },
   // 오행 한글 → 영문 라벨 ('Wood')
   {
     files: ['src/lib/calendar-view/shared.ts'],
@@ -720,6 +783,50 @@ describe('table SSOT — 클라이언트 안전 정본 (C1 · D25)', () => {
       const runtime = [...text.matchAll(/^import\s+(?!type\b)[^\n]*$/gm)].map((m) => m[0])
       expect(runtime, rel).toEqual([])
     }
+  })
+})
+
+describe('table SSOT — 정본으로 바꾼 정규화 함수의 출력이 그대로다 (C3)', () => {
+  // 바꾸기 전 리터럴 표와 같은 기대값 — 한글 음 → 한자, 한자 → 그대로, 그 밖 → 그대로.
+  const stemCases: [string, string][] = [
+    ...STEM_NAMES.map((s, i) => [STEM_HANGUL[i], s] as [string, string]),
+    ...STEM_NAMES.map((s) => [s, s] as [string, string]),
+    ['', ''],
+    ['x', 'x'],
+    ['자', '자'], // 지지 음은 천간 표에 없다
+  ]
+  const branchCases: [string, string][] = [
+    ...BRANCH_NAMES.map((b, i) => [BRANCH_HANGUL[i], b] as [string, string]),
+    ...BRANCH_NAMES.map((b) => [b, b] as [string, string]),
+    ['', ''],
+    ['갑', '갑'], // 천간 음은 지지 표에 없다
+  ]
+
+  it('stemBranchUtils normalizeStem / normalizeBranch (앞뒤 공백도 다듬는다)', () => {
+    for (const [input, out] of stemCases) {
+      expect(normalizeStem(input)).toBe(out)
+      expect(normalizeStem(` ${input} `)).toBe(out)
+    }
+    for (const [input, out] of branchCases) expect(normalizeBranch(input)).toBe(out)
+    expect(normalizeStem('신')).toBe('辛')
+    expect(normalizeBranch('신')).toBe('申')
+  })
+
+  it('relations normalizeBranchName', () => {
+    for (const [input, out] of branchCases) expect(relationsNormalizeBranch(input)).toBe(out)
+  })
+
+  it('jijangganFormatter normalizeStemName / toHangulStem', () => {
+    for (const [i, s] of STEM_NAMES.entries()) {
+      expect(jgNormalizeStem(STEM_HANGUL[i])).toBe(s)
+      expect(jgNormalizeStem(s)).toBe(s)
+      expect(jgToHangul(s)).toBe(STEM_HANGUL[i])
+      expect(jgToHangul(STEM_HANGUL[i])).toBe(STEM_HANGUL[i])
+    }
+    expect(jgNormalizeStem(undefined)).toBeUndefined()
+    expect(jgNormalizeStem('')).toBe('')
+    expect(jgNormalizeStem('子')).toBe('子')
+    expect(jgToHangul('子')).toBe('子')
   })
 })
 
