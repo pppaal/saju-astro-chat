@@ -12,6 +12,7 @@
 
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import SkipTarget from '@/components/ui/SkipTarget'
 import { notFound } from 'next/navigation'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { generateJsonLd, generateLocalizedMetadata, getServerLocale } from '@/components/seo/SEO'
@@ -150,13 +151,18 @@ export default async function IlganCompatPage({ params }: Props) {
         })}
       />
 
-      <nav style={{ fontSize: 13, color: '#8b8578', marginBottom: 20 }}>
+      <nav
+        aria-label={isKo ? '현재 위치' : 'Breadcrumb'}
+        style={{ fontSize: 13, color: '#8b8578', marginBottom: 20 }}
+      >
         <Link href="/compatibility/ilgan" style={{ color: '#8a6d3b' }}>
           {isKo ? '일간 궁합 전체' : 'All day-master pairs'}
         </Link>
         {' / '}
         {isKo ? `${c.a.ko}·${c.b.ko}` : `${c.a.han}×${c.b.han}`}
       </nav>
+      {/* 건너뛰기 링크('Skip to main content')는 이동 경로(내비) 뒤 — 제목부터 읽고 누르게(M1, K1). */}
+      <SkipTarget />
 
       <h1 style={{ fontSize: 30, margin: '0 0 6px', letterSpacing: '-0.01em' }}>
         {isKo ? `${c.a.ko}·${c.b.ko} 일간 궁합` : `${c.a.han} × ${c.b.han}`}

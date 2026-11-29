@@ -7,6 +7,7 @@
 
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import SkipTarget from '@/components/ui/SkipTarget'
 import { notFound, permanentRedirect } from 'next/navigation'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { generateJsonLd, generateLocalizedMetadata, getServerLocale } from '@/components/seo/SEO'
@@ -119,7 +120,10 @@ export default async function ZodiacCompatPage({ params }: Props) {
       <JsonLd data={pageJsonLd} />
       <JsonLd data={breadcrumbJsonLd} />
       <div style={{ maxWidth: 680, margin: '0 auto', padding: '40px 20px 96px' }}>
-        <nav style={{ fontSize: 13, color: '#6c665b', marginBottom: 24 }}>
+        <nav
+          aria-label={isKo ? '현재 위치' : 'Breadcrumb'}
+          style={{ fontSize: 13, color: '#6c665b', marginBottom: 24 }}
+        >
           <Link href="/" style={{ color: '#6c665b' }}>
             {isKo ? '홈' : 'Home'}
           </Link>
@@ -130,6 +134,8 @@ export default async function ZodiacCompatPage({ params }: Props) {
           {' · '}
           <span style={{ color: '#a9833b' }}>{isKo ? `${a.ko} ${b.ko}` : `${a.en} & ${b.en}`}</span>
         </nav>
+        {/* 건너뛰기 링크('Skip to main content')는 이동 경로(내비) 뒤 — 제목부터 읽고 누르게(M1, K1). */}
+        <SkipTarget />
 
         <h1 style={{ fontSize: 30, lineHeight: 1.25, margin: '0 0 6px', fontWeight: 700 }}>
           {a.emoji}

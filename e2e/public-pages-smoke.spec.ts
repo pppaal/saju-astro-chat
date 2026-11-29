@@ -240,11 +240,15 @@ test.describe('One main landmark per page (D36)', () => {
 // 샘플 본명(합성 데이터) — 1997-03-21 14:30 서울, 여(life-calendar-smoke 와 같은 override).
 const SKIP_SAMPLE_OVERRIDE =
   'date=1997-03-21&time=14:30&lat=37.5665&lng=126.978&tz=Asia%2FSeoul&gender=female'
+// ownTopBar — 목적지가 <main> 안의 SkipTarget 인 화면: 자기 상단 바를 <main> 안에 그리는 화면(홈 ·
+// 인생 흐름)과 <main> 맨 위에 이동 경로(breadcrumb)를 그리는 SEO 페이지(타로 카드 · 일주, M1).
 const SKIP_LINK_ROUTES = [
   { name: 'home', path: '/', ownTopBar: true },
   { name: 'life flow', path: `/destiny?${SKIP_SAMPLE_OVERRIDE}`, ownTopBar: true },
   { name: 'pricing', path: '/pricing', ownTopBar: false },
   { name: 'blog', path: '/blog', ownTopBar: false },
+  { name: 'tarot card meanings (breadcrumb)', path: '/tarot/cards', ownTopBar: true },
+  { name: 'day pillar (breadcrumb)', path: '/saju/ilju/gapja', ownTopBar: true },
 ] as const
 const SKIP_INTERACTIVE_TAGS = ['A', 'BUTTON', 'INPUT', 'TEXTAREA', 'SELECT']
 
@@ -319,8 +323,11 @@ test.describe('Skip link lands on the page content (K1)', () => {
           tag: el.tagName,
           inMain: main.contains(el),
           followsTarget: follows,
-          // 사이트 내비 — <main> 밖 GlobalHeader(role=banner) · <main> 안 홈 내비 · v9 상단 바 · 헤더.
-          inTopBar: !!el.closest('header, [role="banner"], [data-home-nav], [data-v9-topbar]'),
+          // 사이트 내비 — <main> 밖 GlobalHeader(role=banner) · <main> 안 홈 내비 · v9 상단 바 · 헤더 ·
+          // SEO 페이지의 이동 경로(breadcrumb, M1).
+          inTopBar: !!el.closest(
+            'header, [role="banner"], [data-home-nav], [data-v9-topbar], nav[aria-label="Breadcrumb"]'
+          ),
           // 페이지 h1 과 같은 구역(히어로)의 컨트롤.
           inHero: !!section?.querySelector('h1'),
           label: (el.getAttribute('aria-label') || el.textContent || '')
@@ -337,6 +344,22 @@ test.describe('Skip link lands on the page content (K1)', () => {
       expect(next!.inTopBar, trail).toBe(false)
       // 홈 — 건너뛰면 히어로(H1 #home-headline 의 구역) CTA 에 선다.
       if (route.path === '/') expect(next!.inHero, trail).toBe(true)
+      // 이동 경로 페이지 — 목적지는 이동 경로 <nav> 바로 뒤, 그 h1 보다 앞(제목부터 읽는다).
+      if (route.name.includes('breadcrumb')) {
+        const placement = await page.evaluate(() => {
+          const target = document.querySelector('#main-content [data-skip-target]')
+          const crumb = document.querySelector('#main-content nav[aria-label="Breadcrumb"]')
+          const h1 = document.querySelector('#main-content h1')
+          if (!target || !crumb || !h1) return null
+          return {
+            afterCrumb: !!(
+              crumb.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING
+            ),
+            beforeH1: !!(target.compareDocumentPosition(h1) & Node.DOCUMENT_POSITION_FOLLOWING),
+          }
+        })
+        expect(placement, trail).toEqual({ afterCrumb: true, beforeH1: true })
+      }
     })
   }
 })

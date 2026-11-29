@@ -9,8 +9,9 @@
 // role="main" · createElement('main') 만 센다.
 //
 // 건너뛰기 링크(K1): 'Skip to main content' 는 레이아웃 <body> 의 첫 요소(SkipLink)이고, 폴백 href 는 그
-// <main> 이다. 자기 상단 바를 <main> 안에 그리는 화면은 바 바로 뒤에 <SkipTarget /> 을 하나 두고, 링크는
-// 그 자리로 포커스를 옮긴다 — 자리(data-skip-target)는 SkipTarget 만 달고, 쓰는 곳은 아래 목록뿐이다.
+// <main> 이다. 자기 상단 바 · 이동 경로(M1)를 <main> 안에 그리는 화면은 그 바로 뒤에 <SkipTarget /> 을
+// 하나 두고, 링크는 그 자리로 포커스를 옮긴다 — 자리(data-skip-target)는 SkipTarget 만 달고, 쓰는 곳은
+// 아래 목록뿐이다.
 
 import { describe, it, expect } from 'vitest'
 import { readFileSync, readdirSync, statSync } from 'fs'
@@ -24,9 +25,11 @@ const ROOT_LAYOUT = 'src/app/layout.tsx'
 const SKIP_LINK = 'src/components/ui/SkipLink.tsx'
 const SKIP_TARGET = 'src/components/ui/SkipTarget.tsx'
 /**
- * <SkipTarget /> 을 그리는 곳 — 자기 상단 바(사이트 내비)를 루트 레이아웃의 <main> 안에 그리는 화면.
- * 각 파일은 바 바로 뒤에 정확히 하나를 두고, 한 페이지엔 이 중 하나만 그려진다. 새 화면이 <main> 안에
- * 상단 바를 그리면 여기에 더한다(빠뜨리면 건너뛰기가 <main> 시작 — 그 바 — 으로 간다).
+ * <SkipTarget /> 을 그리는 곳 — 자기 상단 바(사이트 내비)를 루트 레이아웃의 <main> 안에 그리는 화면과,
+ * <main> 맨 위에 이동 경로(breadcrumb <nav>)를 그리는 SEO 페이지(M1 — 이동 경로도 내비로 본다, owner
+ * decision 21). 각 파일은 바 · 이동 경로 바로 뒤에 정확히 하나를 두고, 한 페이지엔 이 중 하나만 그려진다.
+ * 새 화면이 <main> 안에 상단 바 · 이동 경로를 그리면 여기에 더한다(빠뜨리면 건너뛰기가 <main> 시작 —
+ * 그 바 — 으로 간다).
  */
 const SKIP_TARGET_USERS = [
   'src/app/(main)/MainPageClient.tsx', // 홈 — HomeNav
@@ -36,7 +39,22 @@ const SKIP_TARGET_USERS = [
   'src/app/destiny-counselor/page.tsx', // 운명 상담사 — 사이드바 + AppHeader
   'src/app/destiny/LifeFlow.tsx', // 인생 흐름 — V9TopBar
   'src/components/ui/AppShell.tsx', // 타로 — AppHeader
+  // 이동 경로(breadcrumb)가 <main> 맨 위인 SEO 페이지(M1).
+  'src/app/tarot/cards/page.tsx', // 타로 카드 의미 사전
+  'src/app/tarot/cards/[slug]/page.tsx', // 타로 카드 한 장
+  'src/app/saju/ilju/[slug]/page.tsx', // 일주 한 개
+  'src/app/saju/sibsin/[slug]/page.tsx', // 십신 한 개
+  'src/app/compatibility/zodiac/page.tsx', // 띠 궁합 목록
+  'src/app/compatibility/zodiac/[pair]/page.tsx', // 띠 궁합 한 쌍
+  'src/app/compatibility/ilgan/[pair]/page.tsx', // 일간 궁합 한 쌍
+  'src/app/fortune/page.tsx', // 띠별 오늘의 운세
+  'src/app/fortune/[animal]/page.tsx', // 띠 하나의 오늘 운세
 ]
+
+/** 이동 경로 페이지 — SkipTarget 이 <main> 맨 위 이동 경로 <nav> 바로 뒤의 형제인지 본다. */
+const BREADCRUMB_PAGES = SKIP_TARGET_USERS.filter((f) =>
+  /^src\/app\/(tarot\/cards|saju|compatibility\/(zodiac|ilgan)|fortune)\//.test(f)
+)
 
 type Hit = { file: string; line: number; what: string }
 
@@ -193,6 +211,42 @@ describe('<main> 랜드마크는 루트 레이아웃 하나뿐 (D36)', () => {
     expect(users.map((r) => r.file).sort()).toEqual([...SKIP_TARGET_USERS].sort())
     for (const r of users) expect(r.skipTargets.map(fmt)).toHaveLength(1)
   })
+
+  it.each(BREADCRUMB_PAGES)(
+    '%s — SkipTarget 은 이동 경로 <nav aria-label="Breadcrumb"> 바로 다음 형제',
+    (file) => {
+      const text = readFileSync(path.join(ROOT, file), 'utf8')
+      const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+      let checked = false
+      const visit = (node: ts.Node) => {
+        if (checked) return
+        if (ts.isJsxElement(node) || ts.isJsxFragment(node)) {
+          const kids = node.children.filter(
+            (c) =>
+              !(ts.isJsxText(c) && c.containsOnlyTriviaWhiteSpaces) &&
+              !(ts.isJsxExpression(c) && !c.expression)
+          )
+          const at = kids.findIndex(
+            (c) => ts.isJsxSelfClosingElement(c) && c.tagName.getText(sf) === 'SkipTarget'
+          )
+          if (at !== -1) {
+            const prev = kids[at - 1]
+            expect(prev && ts.isJsxElement(prev)).toBe(true)
+            const open = (prev as ts.JsxElement).openingElement
+            expect(open.tagName.getText(sf)).toBe('nav')
+            expect(open.attributes.getText(sf)).toMatch(
+              /aria-label=\{isKo \? '[^']+' : 'Breadcrumb'\}/
+            )
+            checked = true
+            return
+          }
+        }
+        ts.forEachChild(node, visit)
+      }
+      visit(sf)
+      expect(checked, 'SkipTarget found').toBe(true)
+    }
+  )
 
   it('레이아웃 밖 어디에도 <main> · role="main" 이 없다', () => {
     // 레이아웃 안에서 그려지는 페이지는 <div>(제목 있는 영역이면 <section aria-labelledby>),
