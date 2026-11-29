@@ -13,6 +13,7 @@
 // Vercel cron: 매일 22:10 UTC (= 한국 아침 07:10 KST, 데일리 운세 직후).
 
 import { NextResponse } from 'next/server'
+import { enabledLocale } from '@/i18n/localeSwitch'
 import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
 import { withCronAuth } from '@/lib/api/middleware/cronGuard'
@@ -95,8 +96,10 @@ async function handle(): Promise<NextResponse> {
       chunk.map(async ([, group]) => {
         const birth = birthOf.get(group[0].id)!
         // 로케일이 섞일 수 있어 ko/en 각각 필요 시 계산(보통 한 종류).
-        const wantKo = group.some((g) => g.locale !== 'en')
-        const wantEn = group.some((g) => g.locale === 'en')
+        // 수신 로케일은 스위치를 거친다 — 영어 전용 중엔 옛 'ko' 행(컬럼 기본값)도 영어로 받는다.
+        const localeOf = (g: { locale: string | null }) => enabledLocale(g.locale, 'ko')
+        const wantKo = group.some((g) => localeOf(g) === 'ko')
+        const wantEn = group.some((g) => localeOf(g) === 'en')
         try {
           const [koPayload, enPayload] = await Promise.all([
             wantKo ? buildKeyDayPayload(birth, 'ko', now) : Promise.resolve(null),
@@ -104,7 +107,7 @@ async function handle(): Promise<NextResponse> {
           ])
           computed += 1
           for (const g of group) {
-            const payload = g.locale === 'en' ? enPayload : koPayload
+            const payload = localeOf(g) === 'en' ? enPayload : koPayload
             if (payload) payloadBySubId.set(g.id, payload)
           }
         } catch (err) {

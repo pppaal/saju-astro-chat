@@ -105,7 +105,7 @@ model PushSubscription {
   endpoint   String    @unique // 푸시 서비스가 발급한 구독 URL (구독의 자연키)
   p256dh     String // 클라이언트 공개키 (payload 암호화용)
   auth       String // 인증 시크릿
-  locale     String    @default("ko") // 알림 본문 언어 (ko | en)
+  locale     String    @default("ko") // 알림 본문 언어 (ko | en). 기본값 "ko" 는 레거시 — 쓰기·읽기 모두 i18n/localeSwitch(enabledLocale)를 거쳐 영어 전용 중엔 "en".
   createdAt  DateTime  @default(now())
   lastSentAt DateTime? // 마지막 발송 성공 시각
   failCount  Int       @default(0) // 연속 발송 실패 횟수 — 5회 이상이면 정리
@@ -242,7 +242,7 @@ model CounselorChatSession {
   // Existing rows default to "destiny" via the migration backfill.
   type String @default("destiny")
 
-  // 세션 정보
+  // 세션 정보 — locale 기본값 "ko" 는 레거시. 저장은 i18n/localeSwitch(enabledLocale)를 거친다(영어 전용 중엔 "en").
   locale String  @default("ko")
   title  String? // user-editable chat title; sidebar falls back to summary/preview/id when null
 
@@ -461,6 +461,7 @@ model TarotReading {
   sharedWithUserId String? // 공유 대상 파트너 ID
   paidByUserId     String? // 결제한 사용자 ID
 
+  // locale 기본값 "ko" 는 레거시. 저장은 i18n/localeSwitch(enabledLocale)를 거친다(영어 전용 중엔 "en").
   locale String @default("ko")
 
   // 보충 카드 (클래리파이어) — 사용자가 결과 화면에서 "한 장 더 뽑기"

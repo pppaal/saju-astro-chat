@@ -16,6 +16,7 @@
  */
 
 import { NextResponse } from 'next/server'
+import { enabledLocale } from '@/i18n/localeSwitch'
 import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
 import { createErrorResponse, ErrorCodes } from '@/lib/api/errorHandler'
@@ -72,7 +73,8 @@ async function handle(request: Request): Promise<NextResponse> {
       const batch = subscriptions.slice(i, i + BATCH_SIZE)
       await Promise.all(
         batch.map(async (sub) => {
-          const locale = sub.locale === 'en' ? 'en' : 'ko'
+          // 수신 로케일은 스위치를 거친다 — 영어 전용 중엔 옛 'ko' 행(컬럼 기본값)도 영어로 받는다.
+          const locale = enabledLocale(sub.locale, 'ko')
           // 발송 당일 = *수신자 타임존*의 오늘 날짜. cron 은 22:00 UTC(= KST 아침
           // 07:00)에 돌므로 `now`(UTC 달력)를 그대로 주면 어제 일진으로 작성돼
           // 웹 캘린더(getNowInTimezone 기준)와 다른 날을 설명한다(감사 #4).
