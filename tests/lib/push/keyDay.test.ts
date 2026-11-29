@@ -91,5 +91,7 @@ describe('buildKeyDayPayload — 웹과 단일 권위', () => {
     const today = cells.find((c) => c.datetime.startsWith('2026-06-15'))!
     const unified = reconcileCellOneLine(today as never, layered.daily.get('2026-06-15')?.score)
     expect(payload!.body).toBe(unified.oneLineEn)
+    // 영어 전용(owner decision 20) — EN 수신자 문구에 한글이 섞이지 않는다.
+    expect(`${payload!.title} ${payload!.body}`).not.toMatch(/[\uAC00-\uD7A3\u3131-\u318E]/)
   })
 })
