@@ -5,6 +5,8 @@
  * 리포트 바이럴 카드(buildViralSummary)와 서버 쪽 사주 카드·Life·홈이 같은 이름을 쓴다.
  */
 import type { BiLabel } from './reportTypes'
+// 일간 한글(갑) → 한자(甲) — 호출부가 어느 표기로 넘겨도 같은 사전을 찾게 정규화. 정본 ganjiKo 파생.
+import { STEM_KO_TO_HAN } from '@/lib/saju/ganjiKo'
 
 type Lang = 'ko' | 'en'
 
@@ -56,20 +58,6 @@ export function pickHeadlineSibsin(
     return dayBranchSibsin
   }
   return null
-}
-
-// 일간 한글(갑) → 한자(甲). 호출부가 어느 표기로 넘겨도 같은 사전을 찾게 정규화.
-const STEM_KO_TO_HAN: Record<string, string> = {
-  갑: '甲',
-  을: '乙',
-  병: '丙',
-  정: '丁',
-  무: '戊',
-  기: '己',
-  경: '庚',
-  신: '辛',
-  임: '壬',
-  계: '癸',
 }
 
 // 일간 → 짧은 역할 명사(수식어가 앞에 붙어도 자연스럽게).

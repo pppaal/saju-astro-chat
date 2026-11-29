@@ -9,6 +9,9 @@
 // 전부 없으면 null. 순수·결정론: 같은 입력 → 같은 결과.
 
 import { CHEONEUL_GWIIN_MAP, ELEMENT_KO_TO_EN } from '@/lib/saju/constants'
+// 일간 한글 → 한자. 엔진 dayMaster.name 은 소스에 따라 한글("신") 또는 한자("辛")로 온다 —
+// 천을귀인 맵 키는 한자라 한글이면 변환한다(이미 한자면 그대로 통과). 정본 ganjiKo 파생.
+import { STEM_KO_TO_HAN } from '@/lib/saju/ganjiKo'
 import { ELEMENT_HANJA } from '@/lib/saju/relationTables'
 import { LUCKY_COLOR_EN, LUCKY_DIRECTION_EN } from '@/lib/saju/yongsin'
 import { ZODIAC_ANIMALS } from '@/lib/fortune/zodiacDaily'
@@ -52,21 +55,6 @@ export interface LifeStrategy {
 }
 
 const ANIMAL_BY_BRANCH = new Map(ZODIAC_ANIMALS.map((a) => [a.branch, a]))
-
-// 일간 한글 → 한자. 엔진 dayMaster.name 은 소스에 따라 한글("신") 또는 한자("辛")
-// 로 온다 — 천을귀인 맵 키는 한자라 한글이면 변환한다(이미 한자면 그대로 통과).
-const STEM_KO_TO_HAN: Record<string, string> = {
-  갑: '甲',
-  을: '乙',
-  병: '丙',
-  정: '丁',
-  무: '戊',
-  기: '己',
-  경: '庚',
-  신: '辛',
-  임: '壬',
-  계: '癸',
-}
 
 export interface BuildLifeStrategyInput {
   yongsin?: {

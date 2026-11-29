@@ -5,6 +5,8 @@
  * 여기선 묶음·순서·건강 카드만 담당한다(결정적·순수).
  */
 
+import { ELEMENT_KEY_TO_EN } from '@/lib/saju/elementNames'
+
 export type Lang = 'ko' | 'en'
 type Tone = 'resonant' | 'complement' | 'tension' | 'neutral'
 
@@ -162,13 +164,8 @@ const EL_KO: Record<El, string> = {
   metal: '금(金)',
   water: '수(水)',
 }
-const EL_EN: Record<El, string> = {
-  wood: 'Wood',
-  fire: 'Fire',
-  earth: 'Earth',
-  metal: 'Metal',
-  water: 'Water',
-}
+// 영문 라벨은 정본(클라이언트 안전한 saju/elementNames) 그대로.
+const EL_EN: Record<El, string> = ELEMENT_KEY_TO_EN
 const ORGAN: Record<El, { ko: string; en: string }> = {
   wood: { ko: '간·담(눈·근육·스트레스)', en: 'liver & gallbladder (eyes, tendons, stress)' },
   fire: {

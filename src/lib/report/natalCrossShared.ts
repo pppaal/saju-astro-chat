@@ -16,6 +16,7 @@ import {
   type CrossMapping,
 } from '@/lib/calendar-engine/data/saju-astro-mapping'
 import { SIGN_KO_TO_EN, PLANET_LABEL, ELEMENT_LABEL } from './chartLabels'
+import { ELEMENT_KEY_TO_EN } from '@/lib/saju/elementNames'
 import { getPlanetCore } from '@/lib/chart-dictionary'
 
 /** 행성의 쉬운 말 결(원리) — 예: 토성 '한계·책임·구조'. 없으면 행성명 폴백.
@@ -86,13 +87,8 @@ export const EL_KO: Record<SajuElement, string> = {
   metal: ELEMENT_LABEL.metal.ko,
   water: ELEMENT_LABEL.water.ko,
 }
-export const EL_EN: Record<SajuElement, string> = {
-  wood: ELEMENT_LABEL.wood.en,
-  fire: ELEMENT_LABEL.fire.en,
-  earth: ELEMENT_LABEL.earth.en,
-  metal: ELEMENT_LABEL.metal.en,
-  water: ELEMENT_LABEL.water.en,
-}
+/** 영문 라벨 — 정본 ELEMENT_KEY_TO_EN(saju/elementNames) 그대로. */
+export const EL_EN: Record<SajuElement, string> = ELEMENT_KEY_TO_EN
 
 // dignityOf 는 영문 sign 만 인식 → 한국어면 영문으로 정규화.
 const EN_SIGNS = new Set(Object.values(SIGN_KO_TO_EN))

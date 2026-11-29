@@ -8,15 +8,10 @@
  */
 
 import { SIBSIN_EN } from '@/lib/saju/sibsinLabels'
+import { ELEMENT_KO_TO_EN } from '@/lib/saju/elementNames'
 
-/** 오행 KO → EN. computeSajuSynastryFacts 의 STEM_EL/BRANCH_EL 값 집합과 일치. */
-const ELEMENT_EN: Record<string, string> = {
-  목: 'Wood',
-  화: 'Fire',
-  토: 'Earth',
-  금: 'Metal',
-  수: 'Water',
-}
+/** 오행 KO → EN — 정본 ELEMENT_KO_TO_EN(클라이언트 안전한 saju/elementNames). STEM_EL/BRANCH_EL 값 집합과 일치. */
+const ELEMENT_EN: Record<string, string> = ELEMENT_KO_TO_EN
 export const elLabel = (el: string, isKo: boolean): string => (isKo ? el : (ELEMENT_EN[el] ?? el))
 
 /** 기둥 관계 태그 KO → EN. CompatChartModal 의 REL_MEANING/REL_PRIORITY 와 같은 키 집합. */

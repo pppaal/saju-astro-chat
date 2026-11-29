@@ -23,7 +23,7 @@ import {
   type DailyRelation,
 } from '@/lib/fortune/zodiacDaily'
 import { josa } from '@/lib/utils/josa'
-import { BRANCH_ELEMENT_KEY } from '@/lib/saju/constants'
+import { BRANCH_ELEMENT_KEY, ELEMENT_KEY_TO_EN } from '@/lib/saju/constants'
 
 interface LocalizedText {
   ko: string
@@ -40,13 +40,7 @@ const ELEMENT_KO: Record<Element, string> = {
   metal: '금(金)',
   water: '수(水)',
 }
-const ELEMENT_EN: Record<Element, string> = {
-  wood: 'Wood',
-  fire: 'Fire',
-  earth: 'Earth',
-  metal: 'Metal',
-  water: 'Water',
-}
+const ELEMENT_EN: Record<Element, string> = ELEMENT_KEY_TO_EN
 
 export interface ZodiacCompat {
   /** 정규 순서(지지 순서가 빠른 쪽)의 첫 띠 — 입력 순서와 무관. */

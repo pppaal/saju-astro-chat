@@ -5,7 +5,7 @@
  *
  * Increment ①: SAJU section.
  */
-import { ELEMENT_KO_TO_EN, STEMS } from '@/lib/saju/constants'
+import { ELEMENT_KO_TO_EN, ELEMENT_KO_TO_KEY, STEMS } from '@/lib/saju/constants'
 import { STEM_HANJA_TO_HANGUL } from '@/lib/saju/graphIds'
 import { collectSajuFacts } from '@/lib/destiny/sajuFacts'
 import { computeCurrentUnse, type CivilDay, type CurrentUnse } from '@/lib/saju/currentUnse'
@@ -354,13 +354,7 @@ for (const [a, b, el] of [
   ['戊', '癸', '화'],
 ])
   STEM_HAP_EL[[a, b].sort().join('')] = el
-const EL2KEY: Record<string, string> = {
-  목: 'wood',
-  화: 'fire',
-  토: 'earth',
-  금: 'metal',
-  수: 'water',
-}
+const EL2KEY: Record<string, string> = ELEMENT_KO_TO_KEY
 // STEM_INFO 의 {el, yang} → SSOT getSibseong 의 {element, yin_yang} 어댑터.
 const stemToSsot = (s: { el: string; yang: boolean }) => ({
   element: s.el as FiveElement,

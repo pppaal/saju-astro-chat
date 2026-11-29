@@ -23,6 +23,8 @@ import type { DestinyAlmutenFiguris } from '@/types/calendar'
 import { getIljuArchetype } from '@/lib/chart-dictionary'
 import { ELEMENT_KO, ELEMENT_EN, SIGN_KO, geokgukStatusLine, rootLine } from './shared'
 import { GEOKGUK_NAME_EN } from './dayTierEnMaps'
+// 한글 일간 → 한자 (사주 엔진 dayMaster.name 은 보통 한글 "신") — 정본 ganjiKo 파생.
+import { STEM_KO_TO_HAN } from '@/lib/saju/ganjiKo'
 
 interface DestinypalUserElements {
   목: number
@@ -121,19 +123,6 @@ const STEM_ILGAN_EN: Record<string, string> = {
   辛: 'Sin · Yin Metal',
   壬: 'Im · Yang Water',
   癸: 'Gye · Yin Water',
-}
-// 한글 일간 → 한자 (사주 엔진 dayMaster.name 은 보통 한글 "신")
-const STEM_KO_TO_HAN: Record<string, string> = {
-  갑: '甲',
-  을: '乙',
-  병: '丙',
-  정: '丁',
-  무: '戊',
-  기: '己',
-  경: '庚',
-  신: '辛',
-  임: '壬',
-  계: '癸',
 }
 
 // 격국 EN 이름은 dayTierEnMaps.GEOKGUK_NAME_EN(29종 + 미정) 한 표 — 예전 이 파일의 정격 8종

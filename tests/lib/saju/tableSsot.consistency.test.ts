@@ -8,15 +8,18 @@
  * BRANCH_ELEMENT_KO · STEM_ELEMENT_KEY · BRANCH_ELEMENT_KEY · ELEMENT_KO_TO_KEY. 교체할 때마다
  * 이 테스트가 앞뒤로 초록이었다(출력 동일).
  *
- * 정본: STEMS / BRANCHES (이름·오행·음양) 와 ELEMENT_KO_TO_EN(`'Wood'` 대문자 표기)
- * — saju/constants. 한글 음은 saju/ganjiKo(STEM_KO / BRANCH_KO).
+ * 정본: STEMS / BRANCHES (이름·오행·음양) — saju/constants. 오행 이름 ELEMENT_KO_TO_EN(`'Wood'`
+ * 대문자 표기)과 파생 ELEMENT_KO_TO_KEY · ELEMENT_KEY_TO_EN 은 saju/elementNames(클라이언트 안전)에
+ * 있고 constants 가 그대로 재export 한다. 한글 음은 saju/ganjiKo(STEM_KO / BRANCH_KO, 역방향
+ * STEM_KO_TO_HAN / BRANCH_KO_TO_HAN). 클라이언트 번들 모듈은 constants 대신 elementNames · ganjiKo
+ * 에서 읽는다(constants 는 모듈 최상위 표까지 실어 번들을 키운다 — viralArchetype 주석).
  *
  * 오행 표기가 두 벌이다: 정본 ELEMENT_KO_TO_EN 은 `'Wood'`, 캘린더·리포트 계층은 `'wood'`.
  * 여기선 `'wood'` 표기를 `ELEMENT_KO_TO_EN[ko].toLowerCase()` 로 따로 파생해 비교한다.
  *
- * CASES 의 각 줄은 예전 복사본 하나다. `via` 가 있으면 그 파일에 리터럴이 남아 있지 않고
- * 그 파생 export 를 saju/constants 에서 import 하는지 본다(소스 파싱 — 대부분 export 되지
- * 않은 모듈 지역 상수였다). `removed` 는 읽는 곳이 없어 지운 복사본이다. `kept` 는 일부러
+ * CASES 의 각 줄은 예전 복사본 하나다. `via` 가 있으면 그 파일에 문자열 리터럴 복사본이 남아
+ * 있지 않고 그 파생 export 를 정본 모듈(`from`, 기본 saju/constants)에서 import 하는지 본다(소스
+ * 파싱 — 대부분 export 되지 않은 모듈 지역 상수였다). `removed` 는 읽는 곳이 없어 지운 복사본이다. `kept` 는 일부러
  * 남긴 리터럴(예: viralArchetype — 홈·Life 클라이언트 번들에 constants 를 싣지 않으려고)로,
  * 1단계처럼 리터럴을 읽어 정본 파생값과 비교한다. export 된
  * 복사본은 아래에서 import 해 값으로도 비교한다. saju.ts / unse.ts 의 G_BRANCH(양력월 →
@@ -40,7 +43,18 @@ import {
   BRANCH_ELEMENT_KEY as CANON_BRANCH_ELEMENT_KEY,
   STEM_TO_ELEMENT,
 } from '@/lib/saju/constants'
-import { STEM_KO, BRANCH_KO } from '@/lib/saju/ganjiKo'
+import {
+  STEM_KO,
+  BRANCH_KO,
+  STEM_KO_TO_HAN as CANON_STEM_KO_TO_HAN,
+  BRANCH_KO_TO_HAN as CANON_BRANCH_KO_TO_HAN,
+} from '@/lib/saju/ganjiKo'
+import * as elementNames from '@/lib/saju/elementNames'
+import * as sajuConstants from '@/lib/saju/constants'
+import { ELEMENT_LABEL } from '@/lib/report/chartLabels'
+import { EL_EN as NATAL_CROSS_EL_EN } from '@/lib/report/natalCrossShared'
+import { ELEMENT_EN as CALENDAR_VIEW_ELEMENT_EN } from '@/lib/calendar-view/shared'
+import { elLabel } from '@/lib/compatibility/compatChartLabels'
 import { ILGAN_ORDER } from '@/lib/saju/ilganCompat'
 import { STEM_ORDER, BRANCH_ORDER } from '@/lib/saju/pillar-lookup/constants'
 import { HEAVENLY_STEMS, EARTHLY_BRANCHES } from '@/data/yearly-fortune-generator'
@@ -59,6 +73,13 @@ const BRANCH_HANGUL = BRANCH_NAMES.map((b) => BRANCH_KO[b])
 const ELEMENT_KO_TO_KEY = Object.fromEntries(
   Object.keys(ELEMENT_KO_TO_EN).map((ko) => [ko, toKey(ko)])
 )
+/** 오행 소문자 키 → 영문 라벨 ('wood' → 'Wood'). */
+const ELEMENT_KEY_TO_EN = Object.fromEntries(
+  Object.values(ELEMENT_KO_TO_EN).map((en) => [en.toLowerCase(), en])
+)
+/** 한글 음 → 한자 — 정본 순서 배열을 짝지어 독립 파생(천간 '신'=辛, 지지 '신'=申 은 다른 표). */
+const STEM_KO_TO_HAN = Object.fromEntries(STEM_NAMES.map((s, i) => [STEM_HANGUL[i], s]))
+const BRANCH_KO_TO_HAN = Object.fromEntries(BRANCH_NAMES.map((b, i) => [BRANCH_HANGUL[i], b]))
 /** 양력월 1~12 → 지지(丑…子): 정본 지지 순서를 한 칸 회전. */
 const SOLAR_MONTH_BRANCH = [...BRANCH_NAMES.slice(1), BRANCH_NAMES[0]]
 
@@ -113,9 +134,14 @@ function oneLiteral(text: string, name: string, file: string): string {
   return all[0]
 }
 
-/** 이 파일이 saju/constants 에서 `name` 을 import(또는 재export) 하는가. */
-function importsFromSajuConstants(file: string, text: string, name: string): boolean {
-  const target = path.normalize('src/lib/saju/constants')
+/** 이 파일이 정본 모듈(`from`, 기본 saju/constants)에서 `name` 을 import(또는 재export) 하는가. */
+function importsFromCanon(
+  file: string,
+  text: string,
+  name: string,
+  from = 'src/lib/saju/constants'
+): boolean {
+  const target = path.normalize(from)
   const re = /(?:import|export)\s*(?:type\s+)?\{([^}]*)\}\s*from\s*'([^']+)'/g
   for (const m of text.matchAll(re)) {
     const spec = m[2]
@@ -146,14 +172,20 @@ function parseStringRecord(lit: string): Record<string, string> {
   return out
 }
 
+// 클라이언트 안전 정본 모듈 — constants 를 클라이언트 번들에 싣지 않으려는 모듈이 여기서 읽는다.
+const GANJI_KO = 'src/lib/saju/ganjiKo'
+const ELEMENT_NAMES = 'src/lib/saju/elementNames'
+
 // ── 복사본 목록 (plan D8) ─────────────────────────────────────────────────
 type Case = {
   files: string[]
   name: string
   kind: 'array' | 'record'
   expected: string[] | Record<string, string>
-  /** D8 2단계 후: 리터럴 대신 import 하는 saju/constants 파생 export 이름. */
+  /** D8 2단계 후: 리터럴 대신 import 하는 정본 파생 export 이름. */
   via?: string
+  /** via 를 가져오는 정본 모듈(확장자 없이). 기본 saju/constants — 클라이언트 모듈은 elementNames · ganjiKo. */
+  from?: string
   /** D8 2단계 후: 읽는 곳이 없어 import 없이 지운 복사본. */
   removed?: boolean
   /** 일부러 리터럴로 남긴 복사본(이유). 값은 1단계 방식으로 정본과 비교한다. */
@@ -383,6 +415,141 @@ const CASES: Case[] = [
     expected: ELEMENT_KO_TO_KEY,
     via: 'ELEMENT_KO_TO_KEY',
   },
+  // C1 (wave 18, D25) — E17 범위 밖 복사본. 천간 한글 → 한자
+  {
+    files: ['src/lib/report/crossType.ts'],
+    name: 'STEM_KO_TO_HAN',
+    kind: 'record',
+    expected: STEM_KO_TO_HAN,
+    via: 'STEM_KO_TO_HAN',
+    from: GANJI_KO, // 홈 · Life 클라이언트 번들 모듈
+  },
+  {
+    files: ['src/lib/report/lifeStrategy.ts'],
+    name: 'STEM_KO_TO_HAN',
+    kind: 'record',
+    expected: STEM_KO_TO_HAN,
+    via: 'STEM_KO_TO_HAN',
+    from: GANJI_KO,
+  },
+  {
+    files: ['src/lib/calendar-view/toUser.ts'],
+    name: 'STEM_KO_TO_HAN',
+    kind: 'record',
+    expected: STEM_KO_TO_HAN,
+    via: 'STEM_KO_TO_HAN',
+    from: GANJI_KO,
+  },
+  {
+    files: ['src/lib/calendar-view/shared.ts'],
+    name: 'STEM_KO_TO_HAN',
+    kind: 'record',
+    expected: STEM_KO_TO_HAN,
+    via: 'STEM_KO_TO_HAN',
+    from: GANJI_KO,
+  },
+  {
+    files: ['src/lib/calendar-view/shared.ts'],
+    name: 'BRANCH_KO_TO_HAN',
+    kind: 'record',
+    expected: BRANCH_KO_TO_HAN,
+    via: 'BRANCH_KO_TO_HAN',
+    from: GANJI_KO,
+  },
+  // 오행 한글 → 영문 라벨 ('Wood')
+  {
+    files: ['src/lib/calendar-view/shared.ts'],
+    name: 'ELEMENT_EN',
+    kind: 'record',
+    expected: ELEMENT_KO_TO_EN,
+    via: 'ELEMENT_KO_TO_EN',
+  },
+  {
+    files: ['src/lib/compatibility/compatChartLabels.ts'],
+    name: 'ELEMENT_EN',
+    kind: 'record',
+    expected: ELEMENT_KO_TO_EN,
+    via: 'ELEMENT_KO_TO_EN',
+    from: ELEMENT_NAMES, // 궁합 차트 모달(클라이언트)
+  },
+  // 오행 키 → 영문 라벨 ('wood' → 'Wood')
+  {
+    files: ['src/lib/compatibility/zodiacCompat.ts'],
+    name: 'ELEMENT_EN',
+    kind: 'record',
+    expected: ELEMENT_KEY_TO_EN,
+    via: 'ELEMENT_KEY_TO_EN',
+  },
+  {
+    files: ['src/lib/calendar-engine/derivers/lifetimeFlow.ts'],
+    name: 'ELEMENT_EN',
+    kind: 'record',
+    expected: ELEMENT_KEY_TO_EN,
+    via: 'ELEMENT_KEY_TO_EN',
+  },
+  {
+    files: ['src/components/report/integrated/reportThemes.ts'],
+    name: 'EL_EN',
+    kind: 'record',
+    expected: ELEMENT_KEY_TO_EN,
+    via: 'ELEMENT_KEY_TO_EN',
+    from: ELEMENT_NAMES,
+  },
+  {
+    files: ['src/lib/report/natalCrossShared.ts'],
+    name: 'EL_EN',
+    kind: 'record',
+    expected: ELEMENT_KEY_TO_EN,
+    via: 'ELEMENT_KEY_TO_EN',
+    from: ELEMENT_NAMES,
+  },
+  // 오행 한글 → 소문자 키 ('wood')
+  {
+    files: ['src/lib/report/integratedAdapter.ts'],
+    name: 'EL_KO_EN',
+    kind: 'record',
+    expected: ELEMENT_KO_TO_KEY,
+    via: 'ELEMENT_KO_TO_KEY',
+  },
+  {
+    files: ['src/lib/destiny/counselorContext.ts'],
+    name: 'EL2KEY',
+    kind: 'record',
+    expected: ELEMENT_KO_TO_KEY,
+    via: 'ELEMENT_KO_TO_KEY',
+  },
+  {
+    files: ['src/lib/report/elementCounts.ts'],
+    name: 'EL_KEY',
+    kind: 'record',
+    expected: ELEMENT_KO_TO_KEY,
+    via: 'ELEMENT_KO_TO_KEY',
+    from: ELEMENT_NAMES,
+  },
+  {
+    files: ['src/lib/report/local-report-generator.ts'],
+    name: 'KO_TO_EN_ELEMENT',
+    kind: 'record',
+    expected: ELEMENT_KO_TO_KEY,
+    via: 'ELEMENT_KO_TO_KEY',
+    from: ELEMENT_NAMES,
+  },
+  {
+    files: ['src/components/report/ChartReading.tsx'],
+    name: 'HANJA_EL',
+    kind: 'record',
+    expected: ELEMENT_KO_TO_KEY,
+    via: 'ELEMENT_KO_TO_KEY',
+    from: ELEMENT_NAMES,
+  },
+  {
+    files: ['src/components/report/ChartReading.tsx'],
+    name: 'EN_EL',
+    kind: 'record',
+    expected: Object.fromEntries(Object.entries(ELEMENT_KEY_TO_EN).map(([k, en]) => [en, k])),
+    via: 'ELEMENT_KEY_TO_EN',
+    from: ELEMENT_NAMES,
+  },
 ]
 
 describe('table SSOT — 정본 파생값 자체 점검', () => {
@@ -480,11 +647,18 @@ describe('table SSOT — 소스 지역 복사본이 정본과 같다 (D8 1·2단
         return
       }
       if (c.via) {
-        // 교체 후: 리터럴 복사본이 없고, 정본 파생 export 를 saju/constants 에서 가져온다.
-        expect(literalsOf(text, c.name), `${file} ${c.name} 리터럴이 남아 있음`).toEqual([])
+        // 교체 후: 문자열 리터럴 복사본이 없고(정본 값을 펼친 파생 객체는 괜찮다), 정본 파생
+        // export 를 정본 모듈에서 가져온다.
+        const copies = literalsOf(text, c.name).filter((lit) =>
+          c.kind === 'array'
+            ? parseStringArray(lit).length > 0
+            : Object.keys(parseStringRecord(lit)).length > 0
+        )
+        expect(copies, `${file} ${c.name} 리터럴이 남아 있음`).toEqual([])
+        const from = c.from ?? 'src/lib/saju/constants'
         expect(
-          importsFromSajuConstants(file, text, c.via),
-          `${file} 는 ${c.via} 를 saju/constants 에서 import 해야 한다`
+          importsFromCanon(file, text, c.via, from),
+          `${file} 는 ${c.via} 를 ${from} 에서 import 해야 한다`
         ).toBe(true)
         return
       }
@@ -514,7 +688,57 @@ describe('table SSOT — 소스 지역 복사본이 정본과 같다 (D8 1·2단
   })
 })
 
+describe('table SSOT — 클라이언트 안전 정본 (C1 · D25)', () => {
+  it('saju/constants 는 elementNames 의 오행 이름 표를 같은 객체로 재export 한다', () => {
+    expect(sajuConstants.ELEMENT_KO_TO_EN).toBe(elementNames.ELEMENT_KO_TO_EN)
+    expect(sajuConstants.ELEMENT_KO_TO_KEY).toBe(elementNames.ELEMENT_KO_TO_KEY)
+    expect(sajuConstants.ELEMENT_KEY_TO_EN).toBe(elementNames.ELEMENT_KEY_TO_EN)
+  })
+
+  it('ELEMENT_KEY_TO_EN 은 정본 ELEMENT_KO_TO_EN 의 소문자 키 표기', () => {
+    expect(elementNames.ELEMENT_KEY_TO_EN).toEqual(ELEMENT_KEY_TO_EN)
+    expect(elementNames.ELEMENT_KEY_TO_EN).toEqual({
+      wood: 'Wood',
+      fire: 'Fire',
+      earth: 'Earth',
+      metal: 'Metal',
+      water: 'Water',
+    })
+  })
+
+  it('ganjiKo STEM_KO_TO_HAN / BRANCH_KO_TO_HAN 은 정본 순서 배열의 역방향', () => {
+    expect(CANON_STEM_KO_TO_HAN).toEqual(STEM_KO_TO_HAN)
+    expect(CANON_BRANCH_KO_TO_HAN).toEqual(BRANCH_KO_TO_HAN)
+    expect(Object.keys(CANON_STEM_KO_TO_HAN).join('')).toBe('갑을병정무기경신임계')
+    expect(CANON_STEM_KO_TO_HAN['신']).toBe('辛')
+    expect(CANON_BRANCH_KO_TO_HAN['신']).toBe('申')
+  })
+
+  it('elementNames · ganjiKo 는 런타임 import 가 없다(클라이언트 번들 안전)', () => {
+    for (const rel of ['src/lib/saju/elementNames.ts', 'src/lib/saju/ganjiKo.ts']) {
+      const { text } = readSource(rel)
+      const runtime = [...text.matchAll(/^import\s+(?!type\b)[^\n]*$/gm)].map((m) => m[0])
+      expect(runtime, rel).toEqual([])
+    }
+  })
+})
+
 describe('table SSOT — export 된 복사본이 정본과 같다', () => {
+  it('calendar-view/shared ELEMENT_EN · natalCrossShared EL_EN · compatChartLabels elLabel', () => {
+    expect(CALENDAR_VIEW_ELEMENT_EN).toEqual(ELEMENT_KO_TO_EN)
+    expect(NATAL_CROSS_EL_EN).toEqual(ELEMENT_KEY_TO_EN)
+    for (const [ko, en] of Object.entries(ELEMENT_KO_TO_EN)) {
+      expect(elLabel(ko, false)).toBe(en)
+      expect(elLabel(ko, true)).toBe(ko)
+    }
+  })
+
+  it('chartLabels ELEMENT_LABEL 의 영문(리터럴로 남은 표)도 정본과 같다', () => {
+    expect(Object.fromEntries(Object.entries(ELEMENT_LABEL).map(([k, v]) => [k, v.en]))).toEqual(
+      ELEMENT_KEY_TO_EN
+    )
+  })
+
   it('elementBridge KO_TO_SAJU_ELEMENT', () => {
     expect(KO_TO_SAJU_ELEMENT).toEqual(ELEMENT_KO_TO_KEY)
   })

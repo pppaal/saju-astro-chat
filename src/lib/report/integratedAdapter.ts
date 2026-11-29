@@ -34,6 +34,7 @@ import {
 import { getSouthNodeOppositeSign } from '@/lib/astrology/interpretations'
 import { SIGN_KO_TO_EN } from '@/lib/astrology/signLabels'
 import { getGongmang } from '@/lib/saju/pillarLookup'
+import { ELEMENT_KO_TO_KEY } from '@/lib/saju/constants'
 import { strengthClassOf } from '@/lib/saju/strengthScore'
 import { PLANET_KO as PLANET_KO_BASE } from '@/lib/calendar-engine/data/planetNames'
 import { currentManAge } from '@/lib/datetime/currentAge'
@@ -89,14 +90,8 @@ const topTier = (t: {
                 ? 'face'
                 : 'peregrine'
 
-// 오행 한글 → 영문 키
-const EL_KO_EN: Record<string, string> = {
-  목: 'wood',
-  화: 'fire',
-  토: 'earth',
-  금: 'metal',
-  수: 'water',
-}
+// 오행 한글 → 영문 키 — 정본 ELEMENT_KO_TO_KEY 그대로.
+const EL_KO_EN: Record<string, string> = ELEMENT_KO_TO_KEY
 // 한글 오행 → 영문 키. 값이 없으면 가짜('wood')를 넣지 말고 null 을 흘린다.
 const elEn = (x: string | undefined | null) => (x ? (EL_KO_EN[x] ?? x.toLowerCase()) : null)
 

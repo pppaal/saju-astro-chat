@@ -22,7 +22,7 @@ import { SIGN_KO as SIGN_KO_SSOT } from '@/lib/astrology/signLabels'
 import { STEM_KO, BRANCH_KO, ganjiToKorean, ganjiToRoman } from '@/lib/saju/ganjiKo'
 import { getStemElement } from '@/lib/saju/stemBranchUtils'
 // FiveElement 한글(목/화/토/금/수) → Elem 키(wood/fire/...) — 정본 파생 표(D8)
-import { ELEMENT_KO_TO_KEY } from '@/lib/saju/constants'
+import { ELEMENT_KEY_TO_EN, ELEMENT_KO_TO_KEY } from '@/lib/saju/constants'
 import { getTwelveStage, canonicalTwelveStage, cheonraJimangPartner } from '@/lib/saju/shinsal'
 import { getJohuYongsin } from '@/lib/saju/johuYongsin'
 import { type TwelveStageType } from '@/lib/saju/interpretations'
@@ -832,13 +832,7 @@ const ELEMENT_KO: Record<Elem, string> = {
   metal: '금',
   water: '수',
 }
-const ELEMENT_EN: Record<Elem, string> = {
-  wood: 'Wood',
-  fire: 'Fire',
-  earth: 'Earth',
-  metal: 'Metal',
-  water: 'Water',
-}
+const ELEMENT_EN: Record<Elem, string> = ELEMENT_KEY_TO_EN
 const ELEMENT_IMPLICATION_KO: Record<Elem, string> = {
   wood: '성장·확장 동력이 큰 편이에요',
   fire: '드러내고 표현하는 추진력이 큰 편이에요',

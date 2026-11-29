@@ -5,6 +5,8 @@
  * 궁합 오행 비교 레이더(CompatRadarOverlay)가 쓴다.
  */
 
+import { ELEMENT_KO_TO_KEY } from '@/lib/saju/elementNames'
+
 export type Counts = { wood: number; fire: number; earth: number; metal: number; water: number }
 
 /** 레이더 축 순서와 ko/en 라벨 (펜타곤 꼭짓점 순서 = 배열 순서). */
@@ -64,17 +66,11 @@ export const AXES: Array<{
   },
 ]
 
+// 한글(목) · 영문 키(wood) 둘 다 받는다 — 정본 ELEMENT_KO_TO_KEY(클라이언트 안전한 saju/elementNames)
+// 에 영문 키 자기 자신을 더한 표.
 const EL_KEY: Record<string, keyof Counts> = {
-  목: 'wood',
-  화: 'fire',
-  토: 'earth',
-  금: 'metal',
-  수: 'water',
-  wood: 'wood',
-  fire: 'fire',
-  earth: 'earth',
-  metal: 'metal',
-  water: 'water',
+  ...ELEMENT_KO_TO_KEY,
+  ...Object.fromEntries(Object.values(ELEMENT_KO_TO_KEY).map((k) => [k, k])),
 }
 
 export function deriveCounts(saju: unknown): Counts {
