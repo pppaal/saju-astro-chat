@@ -3,6 +3,7 @@
 import * as React from 'react'
 import { useI18n } from '@/i18n/I18nProvider'
 import { openInExternalBrowser as openExternal } from '@/lib/auth/openExternalBrowser'
+import { TOP_OVERLAY_ATTR, useTopOverlayInset } from '@/hooks/useBottomOverlayInset'
 
 // 카카오톡·페이스북·인스타그램 등 in-app webview 에서 Google OAuth 가
 // "Error 403: disallowed_useragent" 로 차단된다 (Google "Use secure
@@ -53,6 +54,9 @@ export function InAppBrowserNotice() {
   const [visible, setVisible] = React.useState(false)
   const [platform, setPlatform] = React.useState<'android' | 'ios' | 'other'>('other')
   const [copiedToast, setCopiedToast] = React.useState(false)
+  // 화면 위에 고정된 안내 — 가리는 높이 → html scroll-padding-top(WCAG 2.4.11, M1).
+  const noticeRef = React.useRef<HTMLDivElement>(null)
+  useTopOverlayInset(noticeRef, visible)
 
   React.useEffect(() => {
     if (typeof window === 'undefined' || typeof navigator === 'undefined') return
@@ -124,6 +128,8 @@ export function InAppBrowserNotice() {
 
   return (
     <div
+      ref={noticeRef}
+      {...{ [TOP_OVERLAY_ATTR]: '' }}
       role="alert"
       aria-live="polite"
       // viewport 의 절대 상단에 박는다. sticky 는 부모가 overflow:hidden +

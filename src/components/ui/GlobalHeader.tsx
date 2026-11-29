@@ -1,10 +1,11 @@
 'use client'
 
-import { Suspense, useState } from 'react'
+import { Suspense, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { useI18n } from '@/i18n/I18nProvider'
 import { KO_ENABLED } from '@/i18n/localeSwitch'
 import { normalizePath, shouldShowGlobalHeader } from '@/lib/routing/chromeRoutes'
+import { TOP_OVERLAY_ATTR, useTopOverlayInset } from '@/hooks/useBottomOverlayInset'
 import { AppHeader, AppHeaderIconButton } from './AppHeader'
 import { MenuDrawerPanel } from './MenuDrawerPanel'
 
@@ -18,6 +19,10 @@ function GlobalHeaderContent() {
   const { locale, setLocale } = useI18n()
   const pathname = usePathname()
   const [drawerOpen, setDrawerOpen] = useState(false)
+  // 고정 헤더가 가리는 높이 → html scroll-padding-top — Shift+Tab · 앵커로 옮긴 포커스가 헤더 밑에
+  // 숨지 않게(WCAG 2.4.11, M1). 헤더를 그리지 않는 화면에선 등록하지 않는다.
+  const headerRef = useRef<HTMLDivElement>(null)
+  useTopOverlayInset(headerRef, shouldShowGlobalHeader(pathname))
 
   const isKo = locale === 'ko'
   const nextLocaleLabel = isKo ? 'EN' : 'KO'
@@ -43,9 +48,11 @@ function GlobalHeaderContent() {
       {/* fixed 컨테이너로 viewport 상단에 고정. AppHeader 자체는 layout:home 으로
           max-w 860 가운데 정렬 → 메인 페이지 햄버거와 정확히 같은 X 좌표. */}
       <div
+        ref={headerRef}
         className="fixed top-0 inset-x-0 z-[var(--z-sticky-header)]"
         style={{ paddingTop: 'env(safe-area-inset-top)' }}
         role="banner"
+        {...{ [TOP_OVERLAY_ATTR]: '' }}
       >
         <AppHeader
           layout="home"

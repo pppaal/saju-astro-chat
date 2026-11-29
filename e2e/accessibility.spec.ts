@@ -433,6 +433,13 @@ const BOTTOM_OVERLAY_SELECTOR = '[data-bottom-overlay], [data-consent-theme], [d
 const MAX_TABS_FOCUS_OBSCURED = 40
 /** 열린 모달 안에서 누르는 Tab · Shift+Tab 수 — 생일 입력 모달의 컨트롤을 한 바퀴 넘게 돈다. */
 const MAX_TABS_IN_MODAL = 20
+/**
+ * 화면 위 붙박이 상단 바(GlobalHeader role=banner · AdminNav · 인앱 안내) — useTopOverlayInset 이
+ * data-top-overlay 를 단다. 아래 겹층과 함께 센다(Shift+Tab 으로 올라갈 때 어느 쪽에도 숨지 않는다).
+ */
+const TOP_AND_BOTTOM_OVERLAY_SELECTOR = `[data-top-overlay], ${BOTTOM_OVERLAY_SELECTOR}`
+/** 문서 끝에서 Shift+Tab 으로 올라가며 누르는 상한 — 건너뛰기 링크(문서 첫 Tab)에 닿으면 멈춘다. */
+const MAX_SHIFT_TABS_UP_THE_PAGE = 120
 
 type ObscuredCheck = {
   /** 포커스된 컨트롤이 화면 안에 그려져 있다(0 크기 · 화면 밖은 겹층 판정에서 뺀다). */
@@ -464,8 +471,12 @@ async function waitForScrollToSettle(page: Page): Promise<void> {
   )
 }
 
-async function tabAndCheckObscured(page: Page): Promise<ObscuredCheck> {
-  await page.keyboard.press('Tab')
+async function tabAndCheckObscured(
+  page: Page,
+  key: 'Tab' | 'Shift+Tab' = 'Tab',
+  overlaySelector: string = BOTTOM_OVERLAY_SELECTOR
+): Promise<ObscuredCheck> {
+  await page.keyboard.press(key)
   await waitForScrollToSettle(page)
   return page.evaluate((overlaySelector) => {
     const el = document.activeElement
@@ -495,7 +506,7 @@ async function tabAndCheckObscured(page: Page): Promise<ObscuredCheck> {
       }
     }
     return { onScreen: true, inConsentBanner, obscured: covered === samples, label }
-  }, BOTTOM_OVERLAY_SELECTOR)
+  }, overlaySelector)
 }
 
 test.describe('Focus Not Obscured (WCAG 2.4.11)', () => {
@@ -519,6 +530,51 @@ test.describe('Focus Not Obscured (WCAG 2.4.11)', () => {
       // 배너는 그대로 열려 있다 — Tab 으로 지나가며 닫히거나 사라지지 않았다.
       await expect(banner).toBeVisible()
       expect(hidden, 'focused controls entirely hidden behind a bottom overlay').toEqual([])
+    })
+  }
+
+  // M1 — 화면 위 붙박이 상단 바(요금 · 블로그의 GlobalHeader)도 포커스를 숨기지 않는다. 브라우저는
+  // Shift+Tab 으로 위로 옮긴 포커스를 화면 맨 위 끝에 붙이는데, 고정 헤더(48px)가 그 자리를 덮는다 —
+  // useTopOverlayInset 이 헤더 높이만큼 html scroll-padding-top 을 잡는다(홈은 붙박이 바가 없다).
+  // 이미 고른 방문자로 열어(아래 배너 없음) 문서 끝 컨트롤에서 Shift+Tab 으로 맨 위까지 올라간다.
+  for (const route of ['/', '/pricing', '/blog']) {
+    test(`Shift+Tab back up the page never hides focus under a sticky top bar: ${route}`, async ({
+      page,
+    }) => {
+      test.setTimeout(120_000)
+      await page.addInitScript(() => {
+        try {
+          window.localStorage.setItem('destinypal-consent', 'granted')
+        } catch {
+          // storage blocked — the banner is open and counted as a bottom overlay
+        }
+      })
+      await page.goto(route, { waitUntil: 'domcontentloaded' })
+      await waitForInteractivePage(page)
+      if (route !== '/') await expect(page.locator('[data-top-overlay]')).toHaveCount(1)
+
+      // 문서의 마지막 컨트롤(푸터 끝)에서 시작한다.
+      await page.evaluate(() => {
+        const focusable = Array.from(
+          document.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex="0"]'
+          )
+        ).filter((el) => el.getClientRects().length > 0 && !el.closest('[inert]'))
+        focusable[focusable.length - 1]?.focus()
+      })
+      await waitForScrollToSettle(page)
+
+      const hidden: string[] = []
+      let reachedTop = false
+      for (let i = 1; i <= MAX_SHIFT_TABS_UP_THE_PAGE && !reachedTop; i++) {
+        const stop = await tabAndCheckObscured(page, 'Shift+Tab', TOP_AND_BOTTOM_OVERLAY_SELECTOR)
+        if (stop.obscured) hidden.push(`Shift+Tab ${i}: ${stop.label}`)
+        reachedTop = await page.evaluate(() =>
+          (document.activeElement as Element | null)?.matches('a[href="#main-content"]')
+        )
+      }
+      expect(reachedTop, 'Shift+Tab walked back up to the skip link').toBe(true)
+      expect(hidden, 'focused controls entirely hidden behind a top/bottom overlay').toEqual([])
     })
   }
 

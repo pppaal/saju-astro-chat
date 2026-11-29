@@ -6,10 +6,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { useRef } from 'react'
+import { readFileSync } from 'fs'
+import path from 'path'
 import {
   CONSENT_OVERLAY_VAR,
   STACKED_BOTTOM_SHEET_POSITION,
   useBottomOverlayInset,
+  useTopOverlayInset,
 } from '@/hooks/useBottomOverlayInset'
 
 /** globals.css(scroll-padding-bottom · body::after) · ScrollToTop · AppShell 이 읽는 변수 이름. */
@@ -223,5 +226,115 @@ describe('useBottomOverlayInset — 등록 수명', () => {
       useBottomOverlayInset(ref, true)
     })
     expect(cssVar(BOTTOM_OVERLAY_VAR)).toBe('')
+  })
+})
+
+// M1 — 화면 위 붙박이 상단 바(GlobalHeader · AdminNav · 인앱 브라우저 안내)가 가리는 높이를
+// --top-overlay-h 에 달고(globals.css html scroll-padding-top), 바가 사라지면 지운다. Shift+Tab · 앵커로
+// 옮긴 포커스가 바 밑에 숨지 않게(WCAG 2.4.11).
+const TOP_OVERLAY_VAR = '--top-overlay-h'
+
+function registerTopOverlay(el: HTMLElement, active = true) {
+  return renderHook(
+    ({ on }: { on: boolean }) => {
+      const ref = useRef<HTMLElement | null>(el)
+      useTopOverlayInset(ref, on)
+    },
+    { initialProps: { on: active } }
+  )
+}
+
+describe('useTopOverlayInset — 상단 바가 가리는 높이', () => {
+  it('fixed 바: 화면 위 끝부터 바 아래 끝까지(+ 여유)를 --top-overlay-h 에, 닫히면 지운다', () => {
+    const header = overlay(() => ({ top: 0, height: 48 }))
+    header.style.position = 'fixed'
+    const { unmount } = registerTopOverlay(header)
+    expect(cssVar(TOP_OVERLAY_VAR)).toBe(`${48 + BOTTOM_OVERLAY_GAP_PX}px`)
+    // 아래 겹층 변수는 건드리지 않는다.
+    expect(cssVar(BOTTOM_OVERLAY_VAR)).toBe('')
+    unmount()
+    expect(cssVar(TOP_OVERLAY_VAR)).toBe('')
+  })
+
+  it('sticky 바: 붙었을 때의 자리(top) + 높이 — 지금 스크롤 위치(아직 붙기 전)와 무관', () => {
+    const nav = overlay(() => ({ top: 300, height: 60 }))
+    nav.style.position = 'sticky'
+    nav.style.top = '0px'
+    registerTopOverlay(nav)
+    expect(cssVar(TOP_OVERLAY_VAR)).toBe(`${60 + BOTTOM_OVERLAY_GAP_PX}px`)
+  })
+
+  it('여럿이면 가장 깊게 가리는 것 — 인앱 안내(위 0~92) + 헤더(0~48) → 92', () => {
+    const header = overlay(() => ({ top: 0, height: 48 }))
+    header.style.position = 'fixed'
+    const notice = overlay(() => ({ top: 0, height: 92 }))
+    notice.style.position = 'fixed'
+    const a = registerTopOverlay(header)
+    const b = registerTopOverlay(notice)
+    expect(cssVar(TOP_OVERLAY_VAR)).toBe(`${92 + BOTTOM_OVERLAY_GAP_PX}px`)
+    b.unmount()
+    expect(cssVar(TOP_OVERLAY_VAR)).toBe(`${48 + BOTTOM_OVERLAY_GAP_PX}px`)
+    a.unmount()
+    expect(cssVar(TOP_OVERLAY_VAR)).toBe('')
+  })
+
+  it('크기가 바뀌면(헤더 줄바꿈 · 안내 접힘) 다시 잰다', () => {
+    let height = 48
+    const header = overlay(() => ({ top: 0, height }))
+    header.style.position = 'fixed'
+    registerTopOverlay(header)
+    height = 96
+    act(() => fireResize(header))
+    expect(cssVar(TOP_OVERLAY_VAR)).toBe(`${96 + BOTTOM_OVERLAY_GAP_PX}px`)
+  })
+
+  it('화면 위로 숨은 바(아래 끝 ≤ 0) · 0 크기는 가리지 않는다', () => {
+    const hidden = overlay(() => ({ top: -60, height: 56 }))
+    hidden.style.position = 'fixed'
+    registerTopOverlay(hidden)
+    const empty = overlay(() => ({ top: 0, height: 0, width: 0 }))
+    registerTopOverlay(empty)
+    expect(cssVar(TOP_OVERLAY_VAR)).toBe('')
+  })
+
+  it('상한 — 아주 낮은 화면에서도 화면의 1/3 까지만(보이는 칸을 남긴다)', () => {
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 300 })
+    const tall = overlay(() => ({ top: 0, height: 200 }))
+    tall.style.position = 'fixed'
+    registerTopOverlay(tall)
+    expect(cssVar(TOP_OVERLAY_VAR)).toBe('100px')
+  })
+
+  it('active 가 아니면(헤더를 그리지 않는 화면) 등록하지 않는다', () => {
+    const header = overlay(() => ({ top: 0, height: 48 }))
+    header.style.position = 'fixed'
+    const { rerender } = registerTopOverlay(header, false)
+    expect(cssVar(TOP_OVERLAY_VAR)).toBe('')
+    rerender({ on: true })
+    expect(cssVar(TOP_OVERLAY_VAR)).toBe(`${48 + BOTTOM_OVERLAY_GAP_PX}px`)
+    rerender({ on: false })
+    expect(cssVar(TOP_OVERLAY_VAR)).toBe('')
+  })
+})
+
+describe('useTopOverlayInset — 연결', () => {
+  const read = (rel: string) => readFileSync(path.resolve(__dirname, '../../src', rel), 'utf8')
+
+  it('globals.css 의 html 규칙이 두 변수로 scroll-padding 을 잡는다(없으면 0)', () => {
+    const html = read('app/globals.css')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .match(/(^|\n)html \{([^}]*)\}/)
+    expect(html?.[2]).toMatch(/scroll-padding-top:\s*var\(--top-overlay-h,\s*0px\)/)
+    expect(html?.[2]).toMatch(/scroll-padding-bottom:\s*var\(--bottom-overlay-h,\s*0px\)/)
+  })
+
+  it.each([
+    'components/ui/GlobalHeader.tsx',
+    'app/admin/AdminNav.tsx',
+    'components/ui/InAppBrowserNotice.tsx',
+  ])('%s — 붙박이 상단 바를 등록하고 표지(data-top-overlay)를 단다', (rel) => {
+    const src = read(rel)
+    expect(src).toMatch(/useTopOverlayInset\(\w+Ref, /)
+    expect(src).toContain('[TOP_OVERLAY_ATTR]')
   })
 })

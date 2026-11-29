@@ -4,7 +4,8 @@ import { useEffect, type CSSProperties, type RefObject } from 'react'
 
 /**
  * WCAG 2.2 SC 2.4.11 (Focus Not Obscured, Minimum) — 화면 아래에 떠 있는 겹층(동의 배너 · PWA 설치
- * 안내 · 매일 운세 알림 배너)이 키보드 포커스를 받은 컨트롤을 통째로 덮지 않게 한다(K2).
+ * 안내 · 매일 운세 알림 배너)이 키보드 포커스를 받은 컨트롤을 통째로 덮지 않게 한다(K2). 화면 위 붙박이
+ * 상단 바는 같은 방식의 useTopOverlayInset(이 파일 아래, M1).
  *
  * 떠 있는 겹층이 화면 아래에서 가리는 높이(겹층 위 끝 ~ 화면 아래 끝, 여유 포함)를 html 의 CSS 변수
  * `--bottom-overlay-h` 에 단다. globals.css 가 그 값으로
@@ -144,4 +145,96 @@ export function useBottomOverlayInset(
     if (!active || !el) return
     return registerBottomOverlay(el, { exposeAs })
   }, [ref, active, exposeAs])
+}
+
+// ---------------------------------------------------------------------------------------------
+// 화면 위 겹층 — 붙박이 상단 바(GlobalHeader · AdminNav · 인앱 브라우저 안내)(M1, WCAG 2.4.11).
+//
+// Shift+Tab 으로 위로 돌아가거나 페이지 안 앵커(#…)로 뛰면 브라우저는 대상을 화면 맨 위 끝에 붙인다 —
+// 고정 · sticky 상단 바가 있으면 그 밑에 통째로 숨는다(높이 48px 헤더 뒤의 한 줄 링크 · 버튼). 아래 겹층과
+// 같은 방식으로, 떠 있는 상단 바가 가리는 높이(화면 위 끝 ~ 바 아래 끝 + 여유)를 html 의
+// `--top-overlay-h` 에 달고 globals.css 가 `html { scroll-padding-top }` 으로 쓴다. 바가 없으면(자기
+// 크롬을 그리는 홈 · 인생 흐름 · 달력 · 상담사) 변수가 없어 0 — 포커스가 없을 땐 아무것도 바뀌지 않는다.
+// ---------------------------------------------------------------------------------------------
+
+const TOP_OVERLAY_VAR = '--top-overlay-h'
+
+/** e2e · 진단이 찾는 표지 — 상단 겹층으로 등록한 요소에 단다(Focus Not Obscured e2e). */
+export const TOP_OVERLAY_ATTR = 'data-top-overlay'
+
+/**
+ * 가리는 높이의 상한(화면 높이 대비) — 아주 낮은 화면(가로 모드 폰)에서도 scroll-padding 이 화면을 다
+ * 먹지 않게. 아래 겹층 상한(3/4)과 겹쳐도 보이는 칸이 남도록 1/3.
+ */
+const MAX_TOP_COVER_RATIO = 1 / 3
+
+const topOverlays = new Set<HTMLElement>()
+let topResizeObserver: ResizeObserver | null = null
+
+/**
+ * 상단 바 하나가 화면 위에서 가리는 높이. sticky 는 붙었을 때의 자리(computed top) + 높이 — 지금
+ * 스크롤 위치와 무관하게 같은 값이라 스크롤마다 다시 재지 않는다. fixed 는 지금의 아래 끝.
+ */
+function coveredTopHeight(el: HTMLElement): number {
+  const rect = el.getBoundingClientRect()
+  if (rect.width === 0 && rect.height === 0) return 0
+  const viewport = window.innerHeight
+  const style = window.getComputedStyle(el)
+  if (style.display === 'none' || style.visibility === 'hidden') return 0
+  const bottom =
+    style.position === 'sticky' ? (parseFloat(style.top) || 0) + rect.height : rect.bottom
+  if (bottom <= 0) return 0
+  const covered = Math.ceil(bottom) + BOTTOM_OVERLAY_GAP_PX
+  return Math.min(covered, Math.floor(viewport * MAX_TOP_COVER_RATIO))
+}
+
+function syncTopOverlayInset(): void {
+  if (typeof document === 'undefined') return
+  let max = 0
+  topOverlays.forEach((el) => {
+    max = Math.max(max, coveredTopHeight(el))
+  })
+  writeVar(TOP_OVERLAY_VAR, max)
+}
+
+function onTopViewportChange(): void {
+  syncTopOverlayInset()
+}
+
+function registerTopOverlay(el: HTMLElement): () => void {
+  topOverlays.add(el)
+  if (topOverlays.size === 1) window.addEventListener('resize', onTopViewportChange)
+  if (typeof ResizeObserver !== 'undefined') {
+    topResizeObserver ??= new ResizeObserver(() => syncTopOverlayInset())
+    topResizeObserver.observe(el)
+  }
+  el.addEventListener('animationend', onTopViewportChange)
+  el.addEventListener('transitionend', onTopViewportChange)
+  syncTopOverlayInset()
+
+  return () => {
+    topOverlays.delete(el)
+    topResizeObserver?.unobserve(el)
+    el.removeEventListener('animationend', onTopViewportChange)
+    el.removeEventListener('transitionend', onTopViewportChange)
+    if (topOverlays.size === 0) {
+      window.removeEventListener('resize', onTopViewportChange)
+      topResizeObserver?.disconnect()
+      topResizeObserver = null
+    }
+    syncTopOverlayInset()
+  }
+}
+
+/**
+ * `active` 인 동안 `ref` 의 요소(화면 위에 고정 · sticky 로 붙는 상단 바)를 상단 겹층으로 등록한다 —
+ * Shift+Tab · 앵커 이동으로 옮긴 포커스가 그 밑에 숨지 않게 html 의 scroll-padding-top 을 잡는다.
+ * 요소엔 TOP_OVERLAY_ATTR 를 함께 단다(e2e 가 겹층을 찾는다).
+ */
+export function useTopOverlayInset(ref: RefObject<HTMLElement | null>, active: boolean): void {
+  useEffect(() => {
+    const el = ref.current
+    if (!active || !el) return
+    return registerTopOverlay(el)
+  }, [ref, active])
 }

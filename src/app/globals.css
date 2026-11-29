@@ -217,6 +217,10 @@ html {
      옮긴 컨트롤을 그 위로 스크롤해 보인다(WCAG 2.4.11, K2). 값은 useBottomOverlayInset 이 겹층이
      떠 있는 동안만 단다 — 없으면 0 이라 전과 같다. */
   scroll-padding-bottom: var(--bottom-overlay-h, 0px);
+  /* 화면 위에 붙박인 상단 바(GlobalHeader · AdminNav · 인앱 브라우저 안내)가 가리는 높이 — Shift+Tab 이나
+     앵커(#…)로 옮긴 포커스를 바 밑이 아니라 그 아래로 스크롤해 보인다(WCAG 2.4.11, M1). 값은
+     useTopOverlayInset 이 바가 떠 있는 동안만 단다 — 없으면 0. */
+  scroll-padding-top: var(--top-overlay-h, 0px);
   /* 예전 layout.tsx <html> 인라인 style(#07091a)을 옮겨 왔다 — 인라인은 아래
      paper 규칙까지 이겨 버리므로 CSS 로 둔다. */
   background-color: #07091a;
