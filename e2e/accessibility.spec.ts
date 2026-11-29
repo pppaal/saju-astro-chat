@@ -466,13 +466,13 @@ test.describe('Heading Structure', () => {
 test.describe('ARIA Landmarks', () => {
   test('should have main content area', async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' })
-    const main = page.locator("main, [role='main']")
-    const count = await main.count()
-
-    // main 랜드마크가 있어야 함
-    if (count > 0) {
-      await expect(main.first()).toBeVisible()
-    }
+    // main 랜드마크는 정확히 하나 — 루트 레이아웃의 <main id="main-content">(D36 · N2 가드). 엄격한
+    // 로케이터라 둘이면 toBeVisible 자체가 strict mode 위반으로 실패한다(.first() 로 덮지 않는다).
+    await expect(page.locator("main, [role='main']")).toHaveCount(1)
+    const main = page.getByRole('main')
+    await expect(main).toHaveCount(1)
+    await expect(main).toBeVisible()
+    await expect(main).toHaveAttribute('id', 'main-content')
   })
 
   test('should have navigation landmark', async ({ page }) => {
