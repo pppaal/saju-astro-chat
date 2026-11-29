@@ -1,10 +1,18 @@
 /**
  * sitemap 이 /ko 경로 프리픽스 규약대로 en/ko URL 쌍 + hreflang alternates 를
  * 내보내는지 검증. (proxy.ts 리라이트 · SEO.tsx canonical 과 한 세트)
+ *
+ * 로케일 스위치를 **켠 상태(KO_ENABLED=true)** 로 돈다 — 한국어 재활성화 시 sitemap 이
+ * 예전대로 돌아오는지 지키는 회귀 테스트. 영어 전용(기본값)은 sitemap.enOnly.test.ts.
  */
 
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import sitemap from '@/app/sitemap'
+
+vi.mock('@/i18n/localeSwitch', async (importOriginal) => {
+  const m = await importOriginal<typeof import('@/i18n/localeSwitch')>()
+  return { ...m, ...m.createLocalePolicy(true) }
+})
 
 const BASE = process.env.NEXT_PUBLIC_BASE_URL || 'https://destinypal.com'
 

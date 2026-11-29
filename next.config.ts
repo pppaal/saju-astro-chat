@@ -9,6 +9,7 @@ import bundleAnalyzer from '@next/bundle-analyzer'
 
 import path from 'path'
 import type { Configuration } from 'webpack'
+import { KO_ENABLED } from './src/i18n/localeSwitch'
 
 const withBundleAnalyzer = bundleAnalyzer({
   enabled: process.env.ANALYZE === 'true',
@@ -278,6 +279,8 @@ const nextConfig = {
       // 커플 타로 비활성화 — redirect 만 하던 /tarot/couple(/[readingId]) 페이지를
       // 지우고 edge redirect 로 대체. 재활성화 여지가 있어 307(permanent: false) 유지.
       // /ko 프리픽스는 proxy 리라이트보다 redirects 가 먼저 돌므로 따로 둔다.
+      // 영어 전용(KO_ENABLED=false, src/i18n/localeSwitch.ts) 중엔 /ko/* 가 proxy 에서 영어 URL
+      // 로 308 되므로, /ko 쪽 레거시 경로는 영어 최종 목적지로 바로 보내 체인을 한 번으로 줄인다.
       {
         source: '/tarot/couple/:path*',
         destination: '/tarot',
@@ -285,7 +288,7 @@ const nextConfig = {
       },
       {
         source: '/ko/tarot/couple/:path*',
-        destination: '/ko/tarot',
+        destination: KO_ENABLED ? '/ko/tarot' : '/tarot',
         permanent: false,
       },
       // 무료 퍼널 허브 /free 는 홈(/)으로 통합 — 페이지를 지우고 308 로 흡수한다.
@@ -298,7 +301,7 @@ const nextConfig = {
       },
       {
         source: '/ko/free',
-        destination: '/ko',
+        destination: KO_ENABLED ? '/ko' : '/',
         permanent: true,
       },
       {

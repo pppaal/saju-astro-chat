@@ -11,6 +11,7 @@ import { NextResponse } from 'next/server'
 import { withCronAuth } from '@/lib/api/middleware/cronGuard'
 import { isIndexNowConfigured, pingIndexNow } from '@/lib/seo/indexnow'
 import { ZODIAC_ANIMALS } from '@/lib/fortune/zodiacDaily'
+import { KO_ENABLED } from '@/i18n/localeSwitch'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -19,6 +20,8 @@ export const runtime = 'nodejs'
 function dailyUrls(): string[] {
   const paths = ['/', '/fortune', ...ZODIAC_ANIMALS.map((a) => `/fortune/${a.slug}`)]
   // /ko 경로 프리픽스(proxy.ts 리라이트) 규약: 베어 경로 = en, /ko/... = ko.
+  // 영어 전용(KO_ENABLED=false) 중엔 /ko 가 영어 URL 로 308 이라 베어 경로만 핑한다.
+  if (!KO_ENABLED) return paths
   return paths.flatMap((p) => [p, p === '/' ? '/ko' : `/ko${p}`])
 }
 

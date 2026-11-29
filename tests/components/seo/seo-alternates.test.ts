@@ -6,8 +6,15 @@
  * /ko/... = ko 로 언어별 고유 URL 을 가리켜야 한다.
  */
 
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { generateLocalizedMetadata, toKoUrl } from '@/components/seo/SEO'
+
+// 로케일 스위치를 켠 상태(KO_ENABLED=true)로 돈다 — 한국어 재활성화 경로 회귀 테스트(owner decision 20).
+// 영어 전용(기본값) 동작은 tests/i18n/enOnly.*.test.ts 가 지킨다.
+vi.mock('@/i18n/localeSwitch', async (importOriginal) => {
+  const m = await importOriginal<typeof import('@/i18n/localeSwitch')>()
+  return { ...m, ...m.createLocalePolicy(true) }
+})
 
 const BASE = process.env.NEXT_PUBLIC_BASE_URL || 'https://destinypal.com'
 

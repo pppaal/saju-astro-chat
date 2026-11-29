@@ -21,6 +21,7 @@ import { WebVitalsReporter } from '@/components/performance/WebVitalsReporter'
 import { ReactNode, Suspense } from 'react'
 import localFont from 'next/font/local'
 import { headers } from 'next/headers'
+import { KO_ENABLED, enabledLocale } from '@/i18n/localeSwitch'
 import { ClientProviders } from './ClientProviders'
 
 // Fonts are self-hosted (next/font/local) instead of next/font/google so the
@@ -87,6 +88,24 @@ export const viewport: Viewport & { interactiveWidget?: string } = {
   themeColor: '#07091a',
 }
 
+// 한국어 메타 키워드 — KO_ENABLED 일 때만 metadata.keywords 에 싣는다.
+const KO_KEYWORDS = [
+  '데스티니팔',
+  '사주',
+  '사주풀이',
+  'AI 사주',
+  '운세',
+  '오늘의 운세',
+  '운세 캘린더',
+  '타로',
+  'AI 타로',
+  '궁합',
+  'AI 궁합',
+  '점성술',
+  'AI 상담',
+  '운명 상담',
+]
+
 export const metadata: Metadata = {
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_BASE_URL ||
@@ -102,7 +121,6 @@ export const metadata: Metadata = {
     // Core brand
     'DestinyPal',
     'destinypal',
-    '데스티니팔',
     // English — primary (영어 시장 우선)
     'ai saju',
     'saju reading',
@@ -124,20 +142,8 @@ export const metadata: Metadata = {
     'ai destiny',
     'destiny matrix',
     'destiny reading',
-    // Korean
-    '사주',
-    '사주풀이',
-    'AI 사주',
-    '운세',
-    '오늘의 운세',
-    '운세 캘린더',
-    '타로',
-    'AI 타로',
-    '궁합',
-    'AI 궁합',
-    '점성술',
-    'AI 상담',
-    '운명 상담',
+    // Korean — 영어 전용(KO_ENABLED=false) 중엔 싣지 않는다.
+    ...(KO_ENABLED ? KO_KEYWORDS : []),
   ],
   applicationName: 'DestinyPal',
   authors: [{ name: 'DestinyPal' }],
@@ -157,7 +163,8 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     locale: 'en_US',
-    alternateLocale: ['ko_KR'],
+    // 영어 전용(KO_ENABLED=false) 중엔 ko_KR 대체 로케일을 광고하지 않는다.
+    ...(KO_ENABLED ? { alternateLocale: ['ko_KR'] } : {}),
     url: '/',
     siteName: 'DestinyPal',
     title: 'DestinyPal — AI Korean Astrology, Tarot & Fortune Calendar',
@@ -195,8 +202,9 @@ export const metadata: Metadata = {
     languages: {
       // /ko 경로 프리픽스(proxy.ts 리라이트)로 한국어가 고유 URL 을 갖는다.
       // 같은 URL 을 en/ko 가 공유하면 hreflang 이 무력해 서로 경쟁했다.
+      // 영어 전용(KO_ENABLED=false) 중엔 /ko 가 영어 URL 로 308 이라 ko 대안을 싣지 않는다.
       'en-US': '/',
-      'ko-KR': '/ko',
+      ...(KO_ENABLED ? { 'ko-KR': '/ko' } : {}),
       'x-default': '/',
     },
   },
@@ -215,7 +223,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   // Get nonce + server-resolved locale from middleware
   const headersList = await headers()
   const nonce = headersList.get('x-nonce') || ''
-  const serverLocale = (headersList.get('x-locale') as 'ko' | 'en' | null) || 'en'
+  // 로케일 스위치를 거친다 — 영어 전용(KO_ENABLED=false) 중엔 x-locale 과 무관하게 'en'.
+  const serverLocale = enabledLocale(headersList.get('x-locale'))
 
   const websiteJsonLd = generateJsonLd({
     type: 'WebSite',

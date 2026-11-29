@@ -7,6 +7,7 @@ import { ZODIAC_ANIMALS } from '@/lib/fortune/zodiacDaily'
 import { allPairSlugs } from '@/lib/compatibility/zodiacCompat'
 import { allIljuSlugs } from '@/lib/saju/iljuProfile'
 import { allSibsinSlugs } from '@/lib/saju/sibsinProfile'
+import { KO_ENABLED } from '@/i18n/localeSwitch'
 
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || 'https://destinypal.com'
 
@@ -25,8 +26,11 @@ type PageOpts = {
 // /ko 경로 프리픽스(proxy.ts 리라이트) 규약: 베어 경로 = en, /ko/... = ko.
 // 두 URL 을 모두 sitemap 에 올리고 서로를 hreflang alternates 로 가리켜야
 // 구글이 언어별 버전을 각각 색인한다 — 이전엔 en/ko 가 같은 URL 이라 무력했음.
+// 영어 전용(KO_ENABLED=false, i18n/localeSwitch) 중엔 /ko 가 영어 URL 로 308 이라
+// 영어 URL 만 싣고 ko alternates 도 내지 않는다.
 function localizedEntries(path: string, opts: PageOpts): MetadataRoute.Sitemap {
   const enUrl = path === '/' ? BASE_URL : `${BASE_URL}${path}`
+  if (!KO_ENABLED) return [{ url: enUrl, ...opts }]
   const koUrl = path === '/' ? `${BASE_URL}/ko` : `${BASE_URL}/ko${path}`
   const alternates = { languages: { en: enUrl, ko: koUrl } }
   return [
@@ -197,7 +201,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ),
   ]
 
-  // Blog posts (ko/en 본문이 같은 slug 에 공존 — 언어별 URL 로 각각 색인)
+  // Blog posts (ko/en 본문이 같은 slug 에 공존 — KO_ENABLED 면 언어별 URL 로 각각 색인)
   const blogPages: MetadataRoute.Sitemap = blogPosts
     .filter((post) => !isBlockedBlogPost(post))
     .flatMap((post) =>
