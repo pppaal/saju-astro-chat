@@ -82,4 +82,23 @@ describe('/api/counselor/realtime/result GET', () => {
     expect(mockCacheGet).toHaveBeenCalledWith(expect.stringContaining('user-B'))
     expect(mockCacheGet).not.toHaveBeenCalledWith(expect.stringContaining('user-A'))
   })
+
+  it('소유권 — 다른 사용자가 저장한 결과는 같은 turnId 로도 안 보인다 (실제 키 함수, D29)', async () => {
+    // POST 측이 쓰는 키 함수 그대로 user-A 의 완성본을 넣어 두고, user-B 가 같은 turnId 로 조회.
+    const { GET } = await importRoute()
+    const { counselorTurnResultKey } = await import('@/app/api/counselor/realtime/route')
+    const store = new Map<string, string>([
+      [counselorTurnResultKey('user-A', 'turn-1'), 'user-A only'],
+    ])
+    mockCacheGet.mockImplementation(async (k: string) => store.get(k) ?? null)
+
+    mockGetServerSession.mockResolvedValue({ user: { id: 'user-B' } })
+    expect(await (await GET(makeReq('turn-1'))).json()).toEqual({ ready: false })
+
+    mockGetServerSession.mockResolvedValue({ user: { id: 'user-A' } })
+    expect(await (await GET(makeReq('turn-1'))).json()).toEqual({
+      ready: true,
+      content: 'user-A only',
+    })
+  })
 })
