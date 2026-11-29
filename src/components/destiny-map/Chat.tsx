@@ -43,7 +43,6 @@ const Chat = memo(function Chat({
   autoScroll = true,
   ragSessionId,
   autoSendSeed = false,
-  autoFocus = false,
   initialSessionId,
   initialSources,
   onSessionChange,
@@ -656,7 +655,6 @@ ${result.overallMessage}${result.guidance ? `\n\n**\uC870\uC5B8:** ${result.guid
               onOpenTarot={goToTarot}
               onOpenChart={goToChart}
               onOpenFlow={goToFlow}
-              autoFocus={autoFocus}
               theme="light"
               viewTransitionName={inputViewTransitionName}
               topSlot={

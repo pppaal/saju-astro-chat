@@ -193,9 +193,6 @@ export interface ChatProps {
   ragSessionId?: string
   // Auto-send initial seeded question
   autoSendSeed?: boolean
-  // Auto-focus the chat input on mount (pops mobile keyboard where the
-  // platform allows it, e.g. Android/desktop).
-  autoFocus?: boolean
   // When set, the chat resumes a past CounselorChatSession by id on
   // mount — same effect as clicking the row in the sidebar's history
   // modal. Used by the destiny counselor page to honor `?session=…` in

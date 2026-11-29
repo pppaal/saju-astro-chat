@@ -364,6 +364,53 @@ test.describe('Skip link lands on the page content (K1)', () => {
   }
 })
 
+// M1 — 상담사 페이지는 처음 열 때 입력창에 자동 포커스하지 않는다: 키보드 · 스크린리더 사용자의 첫
+// Tab 은 'Skip to main content' 다. 입력이 꼭 필요한 모달이 처음부터 뜨는 경우(궁합 상담사에 커플이
+// 없을 때의 입력 폼)는 괜찮다 — 포커스는 모달 안이고 Tab 은 모달 안에서만 돈다(useFocusTrap).
+test.describe('Counselor pages do not steal focus on load (M1)', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      try {
+        window.localStorage.setItem('destinypal-consent', 'granted')
+      } catch {
+        // storage unavailable — the banner sits after the page content either way
+      }
+    })
+  })
+
+  test('destiny counselor: chat input is not focused, the first Tab is the skip link', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000)
+    await page.goto('/destiny-counselor', { waitUntil: 'domcontentloaded', timeout: 90_000 })
+    await waitForHydratedPage(page)
+    const input = page.locator('#main-content textarea').first()
+    await expect(input).toBeVisible()
+    await expect(input).not.toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeFocused()
+  })
+
+  test('compatibility counselor without a couple: the required form opens as a modal and keeps focus', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000)
+    await page.goto('/compatibility/counselor', { waitUntil: 'domcontentloaded', timeout: 90_000 })
+    const dialog = page.locator('[role="dialog"][aria-modal="true"]')
+    await expect(dialog).toBeVisible({ timeout: 60_000 })
+    await expect
+      .poll(() => page.evaluate(() => !!document.activeElement?.closest('[aria-modal="true"]')))
+      .toBe(true)
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.press('Tab')
+      expect(
+        await page.evaluate(() => !!document.activeElement?.closest('[aria-modal="true"]')),
+        `Tab ${i + 1} stays inside the modal`
+      ).toBe(true)
+    }
+  })
+})
+
 // 영어 전용(owner decision 20 · L2) — 한국어 브라우저(Accept-Language ko-KR + locale=ko 쿠키)로
 // 와도 화면 글자 · 접근성 속성(aria-label/title/alt/placeholder) · <title>/<meta description> 에
 // 한글이 보이지 않는다. 한자(甲子 등 v9 디자인 글리프)는 한글이 아니라 걸리지 않는다.

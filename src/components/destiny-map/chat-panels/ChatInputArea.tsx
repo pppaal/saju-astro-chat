@@ -84,8 +84,11 @@ interface ChatInputAreaProps {
    * 새 호출자는 가급적 넘기지 말 것 — 양 상담사 간 드리프트 원인.
    */
   styles?: Record<string, string>
-  autoFocus?: boolean
-  /** 값이 바뀔 때마다 textarea 에 다시 focus — "새 채팅" / send 직후 refocus 등. */
+  /**
+   * 값이 바뀔 때마다 textarea 에 다시 focus — "새 채팅" / 폼 제출 뒤 등 사용자 동작 뒤에만. 처음 그릴 때의
+   * 값으론 focus 하지 않는다(M1): 페이지를 열자마자 입력창이 포커스를 가져가면 키보드 · 스크린리더
+   * 사용자의 첫 Tab 이 'Skip to main content' 에 닿지 않는다(WCAG 2.4.1 · 2.4.3).
+   */
   focusToken?: unknown
   /** 'dark' (운명 — 어두운 배경 페이지) / 'light' (궁합 — 흰 배경 페이지). 기본 'dark'. */
   theme?: 'dark' | 'light'
@@ -135,7 +138,6 @@ export const ChatInputArea = React.memo(function ChatInputArea({
   placeholderPrompts,
   fileAccept = '.txt,.md,.csv,.pdf',
   styles: stylesOverride,
-  autoFocus = false,
   focusToken,
   theme = 'dark',
   embedded = false,
@@ -191,19 +193,13 @@ export const ChatInputArea = React.memo(function ChatInputArea({
     }
   }, [])
 
-  // iOS Safari restricts programmatic focus outside a user gesture so the
-  // textarea won't pop the soft keyboard automatically — desktop / Android only.
+  // 부모가 focusToken 을 갱신하면 (= 새 채팅 / 폼 제출 직후) 다시 focus. 마운트 때의 값은 건너뛴다 —
+  // 첫 화면에서 입력창이 포커스를 훔치지 않게(M1).
+  const mountedFocusToken = React.useRef(focusToken)
   React.useEffect(() => {
-    if (autoFocus) {
-      textareaRef.current?.focus()
-    }
-  }, [autoFocus])
-
-  // 부모가 focusToken 을 갱신하면 (= 새 채팅 / 전송 직후) 다시 focus.
-  React.useEffect(() => {
-    if (focusToken !== undefined) {
-      textareaRef.current?.focus()
-    }
+    if (focusToken === undefined || Object.is(focusToken, mountedFocusToken.current)) return
+    mountedFocusToken.current = focusToken
+    textareaRef.current?.focus()
   }, [focusToken])
 
   // textarea auto-grow (Claude 식) — 내용 높이만큼 위로 늘리되, CSS max-height

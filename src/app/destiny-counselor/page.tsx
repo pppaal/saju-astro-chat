@@ -455,7 +455,8 @@ export default function CounselorPage() {
             userContext={userContext}
             autoScroll={false}
             autoSendSeed
-            autoFocus
+            // 입력창을 처음 열 때 자동 포커스하지 않는다(M1) — 키보드 · 스크린리더 사용자의 첫 Tab 이
+            // 'Skip to main content' 에서 시작하게. 보내기는 입력창에서 Enter 라 포커스가 그대로 남는다.
             initialSessionId={initialSessionId}
             initialSources={initialSources}
             onSessionChange={setActiveSession}

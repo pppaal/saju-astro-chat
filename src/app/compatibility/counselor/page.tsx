@@ -326,6 +326,9 @@ function CompatibilityCounselorContent() {
           //    끊기지 않게 모달로 통합. useCompatibilityForm 안에서 직전 페어
           //    (localStorage) 가 두 카드에 자동으로 채워지므로 사용자는 그냥
           //    "분석 시작" 한 번만 누르면 끝.
+          //    접근성(M1): 입력이 꼭 필요한 모달이 처음부터 뜨는 건 괜찮다 — 포커스는 모달 안으로
+          //    가고(useFocusTrap) 뒤의 페이지(건너뛰기 링크 포함)는 inert 라, 첫 Tab 은 모달의 컨트롤이다.
+          //    모달 없이 채팅이 바로 열릴 땐 입력창에 자동 포커스하지 않는다(아래 focusToken).
           setShowPicker(true)
         }
       } catch (e) {
@@ -485,14 +488,20 @@ function CompatibilityCounselorContent() {
   // dvh layout requires html/body scroll lock — same trick as destiny-counselor.
   useBodyScrollLock()
 
-  // 채팅 준비되면 입력창에 focus — focusToken 갱신만 하면 ChatInputArea
-  // 내부 effect 가 textarea 에 focus.
-  // 단, picker 폼(모달)이 떠 있는 동안엔 focus 하지 않는다 — 모달 뒤
-  // 입력창에 focus 가 가면 모바일에서 폼만 봤는데 키보드가 자동으로
-  // 올라오는 회귀("궁합폼 열면 키보드 자동으로 뜸"). picker 를 닫고
-  // (=제출) 채팅으로 들어올 때 showPicker→false 로 effect 가 다시 돌아 focus.
+  // picker 폼(모달)을 제출하고 채팅으로 들어올 때 입력창에 focus — focusToken 갱신만 하면
+  // ChatInputArea 내부 effect 가 textarea 에 focus. 사용자 동작(제출) 뒤에만 한다:
+  // - picker 가 떠 있는 동안엔 하지 않는다 — 모달 뒤 입력창에 focus 가 가면 모바일에서 폼만 봤는데
+  //   키보드가 올라오던 회귀("궁합폼 열면 키보드 자동으로 뜸").
+  // - 페이지를 처음 열 때(저장된 페어 · 이어 보기)도 하지 않는다(M1) — 입력창이 포커스를 훔치면
+  //   키보드 · 스크린리더 사용자의 첫 Tab 이 'Skip to main content' 에 닿지 않는다.
+  const pickerWasOpenRef = useRef(false)
   useEffect(() => {
-    if (!isInitializing && !showPicker) {
+    if (showPicker) {
+      pickerWasOpenRef.current = true
+      return
+    }
+    if (!isInitializing && pickerWasOpenRef.current) {
+      pickerWasOpenRef.current = false
       setFocusToken((n) => n + 1)
     }
   }, [isInitializing, showPicker])
