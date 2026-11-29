@@ -8,6 +8,12 @@ import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 
+// 한국어 공유 분기(isKo)를 계속 검증하려고 로케일 스위치를 켠다(KO 재활성화 회귀 방지).
+// 영어 전용(KO_ENABLED=false) 중의 동작은 tests/i18n/enOnly.hangulLeaks.test.tsx 가 잠근다.
+vi.mock('@/i18n/localeSwitch', async (importOriginal) => {
+  const m = await importOriginal<typeof import('@/i18n/localeSwitch')>()
+  return { ...m, ...m.createLocalePolicy(true) }
+})
 const getShareLink = vi.fn()
 vi.mock('@/lib/share/shareLink', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/share/shareLink')>()

@@ -14,6 +14,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
 
+// 한국어 공유 분기(isKo)를 계속 검증하려고 로케일 스위치를 켠다(KO 재활성화 회귀 방지).
+// 영어 전용(KO_ENABLED=false) 중의 동작은 tests/i18n/enOnly.hangulLeaks.test.tsx 가 잠근다.
+vi.mock('@/i18n/localeSwitch', async (importOriginal) => {
+  const m = await importOriginal<typeof import('@/i18n/localeSwitch')>()
+  return { ...m, ...m.createLocalePolicy(true) }
+})
 vi.mock('@/components/report/integrated/viral/ViralTopCard.module.css', () => ({
   default: new Proxy({}, { get: (_t, k) => k }),
 }))
