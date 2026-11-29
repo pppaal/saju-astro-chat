@@ -454,15 +454,18 @@ Formats: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `chore`, `c
 
 ### Updating Actions
 
-Keep actions up to date:
+Keep actions up to date. Majors the workflows use now — keep every workflow on the same major:
 
 ```yaml
-# Check for updates
-actions/checkout@v4       → actions/checkout@v5
-actions/setup-node@v4     → actions/setup-node@v5
+actions/checkout@v7
+actions/setup-node@v7        # node-version: 22 (.nvmrc)
+actions/upload-artifact@v7
+actions/download-artifact@v8
+actions/github-script@v9
+actions/setup-python@v7
 ```
 
-Use Dependabot for automatic updates:
+Use Dependabot for automatic updates (already configured in `.github/dependabot.yml`):
 
 ```yaml
 # .github/dependabot.yml
