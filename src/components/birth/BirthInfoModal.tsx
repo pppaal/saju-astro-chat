@@ -66,7 +66,8 @@ export default function BirthInfoModal({
   startBlank = false,
 }: BirthInfoModalProps) {
   const isKo = locale === 'ko'
-  const trapRef = useFocusTrap(open)
+  // 포커스 · Tab 가둠 · 뒤는 inert · Esc 로 닫기(막을 눌러 닫는 것과 같은 동선) · 닫히면 연 자리로(M1).
+  const trapRef = useFocusTrap(open, { onEscape: onClose })
   // initial 이 안 넘어와도(메인 '생년월일 입력하세요' CTA 처럼) 저장된 내
   // 생년월일이 있으면 그걸로 폼을 채운다 — "매번 비어 보임" 회귀 fix.
   // 단 startBlank("다른 사람으로 보기")면 내 정보로 채우지 않고 빈 폼으로 둔다.

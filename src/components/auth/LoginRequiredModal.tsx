@@ -4,6 +4,7 @@ import { getProviders } from 'next-auth/react'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useFocusTrap } from '@/hooks/useFocusTrap'
 import { useI18n } from '@/i18n/I18nProvider'
 import GoogleLoginPanel from './GoogleLoginPanel'
 
@@ -47,19 +48,9 @@ export default function LoginRequiredModal({
     }
   }, [isOpen])
 
-  // ESC 로 닫기.
-  useEffect(() => {
-    if (!isOpen) {
-      return
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose()
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [isOpen, onClose])
+  // 포커스를 모달 안(닫기 버튼)으로 옮기고 Tab 을 가둔다 · 뒤의 페이지는 inert · Esc 로 닫기 · 닫히면 연
+  // 자리로 — 예전엔 포커스가 뒤에 남아 Tab 이 /compatibility 폼만 돌았다(M1).
+  const trapRef = useFocusTrap(isOpen && mounted, { onEscape: onClose })
 
   useEffect(() => {
     if (!isOpen) {
@@ -76,6 +67,7 @@ export default function LoginRequiredModal({
   // 블록을 viewport 가 아닌 부모로 바꿔 모달이 화면 밖에 mount 되던 회귀 차단.
   return createPortal(
     <div
+      ref={trapRef}
       role="dialog"
       aria-modal="true"
       aria-label={isKo ? '로그인 필요' : 'Sign in required'}

@@ -68,11 +68,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={{ showToast, success, error, info, warning }}>
       {children}
+      {/* data-inert-exempt — 모달이 열려도 inert 로 만들지 않는다(useFocusTrap): 모달 안 동작의 알림이 들리게. */}
       <div
         className={styles.toastContainer}
         role="region"
         aria-live="polite"
         aria-label="Notifications"
+        data-inert-exempt=""
       >
         {toasts.map((toast) => (
           <div

@@ -7,6 +7,7 @@ import { signOut, useSession } from 'next-auth/react'
 import { ENABLED_SERVICES, type EnabledServiceId } from '@/config/enabledServices'
 import GoogleLoginPanel from '@/components/auth/GoogleLoginPanel'
 import { clearClientCacheAndSignOut } from '@/lib/auth/clearClientCache'
+import { useFocusTrap } from '@/hooks/useFocusTrap'
 
 type AccountIcon = 'user' | 'key' | 'tarotHistory' | 'credits' | 'logout'
 type RowIcon = AccountIcon | EnabledServiceId
@@ -125,18 +126,17 @@ export function MenuDrawerPanel({
     }
   }, [isAuthed, open])
 
+  // 포커스를 서랍 안으로 · Tab 가둠 · 뒤의 페이지는 inert · Esc 로 닫기 · 닫히면 햄버거로(M1). 막(backdrop)
+  // 은 서랍(aside) 바깥 형제라 둘을 감싼 요소에 단다 — 막까지 inert 가 되면 눌러 닫을 수 없다.
+  const trapRef = useFocusTrap(open, { onEscape: onClose })
+
   useEffect(() => {
     if (!open) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', onKey)
     document.body.style.overflow = 'hidden'
     return () => {
-      document.removeEventListener('keydown', onKey)
       document.body.style.overflow = ''
     }
-  }, [open, onClose])
+  }, [open])
 
   if (!open) return null
 
@@ -170,7 +170,8 @@ export function MenuDrawerPanel({
   const overlayClass = isLight ? 'bg-stone-900/40' : 'bg-black/55'
 
   return (
-    <>
+    // display: contents — 감싼 요소는 상자를 만들지 않는다(막 · 서랍은 둘 다 fixed, 배치 그대로).
+    <div ref={trapRef} className="contents">
       <div
         onClick={onClose}
         aria-hidden="true"
@@ -356,6 +357,6 @@ export function MenuDrawerPanel({
           </Link>
         </div>
       </aside>
-    </>
+    </div>
   )
 }

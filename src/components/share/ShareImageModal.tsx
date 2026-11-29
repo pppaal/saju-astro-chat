@@ -4,11 +4,11 @@
  * ShareImageModal — useShareCardImage 의 미리보기 모달.
  * 캡처한 PNG 를 보여 주고 [링크로 공유](선택) · [이미지 공유](Web Share 지원 시) ·
  * [이미지 저장] 을 고르게 한다. 호출부가 phase === 'preview' 일 때만 마운트한다.
- * 바깥(막)을 누르거나 Esc 로 닫힌다.
+ * 바깥(막)을 누르거나 Esc 로 닫힌다(포커스 · Tab · inert 는 useFocusTrap).
  */
 
-import { useEffect } from 'react'
 import { Check, Download, Link2, Loader2, Share2, X } from 'lucide-react'
+import { useFocusTrap } from '@/hooks/useFocusTrap'
 import type { ShareLinkPhase } from '@/lib/share/useShareLink'
 import styles from './ShareImageModal.module.css'
 
@@ -50,18 +50,15 @@ export function ShareImageModal({
   aspectRatio = '1 / 1',
   hint,
 }: ShareImageModalProps) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [onClose])
+  // 호출부가 열 때만 마운트한다 — 마운트 = 열림. 포커스를 안(닫기)으로 · Tab 가둠 · 뒤는 inert ·
+  // Esc 로 닫기 · 닫히면 공유 버튼으로(M1).
+  const trapRef = useFocusTrap(true, { onEscape: onClose })
 
   const linkPhase = link?.phase ?? 'idle'
 
   return (
     <div
+      ref={trapRef}
       className={styles.overlay}
       role="dialog"
       aria-modal="true"
