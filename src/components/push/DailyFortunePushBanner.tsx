@@ -1,7 +1,8 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useI18n } from '@/i18n/I18nProvider'
+import { STACKED_BOTTOM_SHEET_POSITION, useBottomOverlayInset } from '@/hooks/useBottomOverlayInset'
 import {
   isPushConfigured,
   isPushSupported,
@@ -19,6 +20,11 @@ import {
  *
  * 이미 구독 상태면 해제 토글을 보여준다. 권한이 거부돼 있으면 안내만.
  * 스타일은 PWAInstallPrompt 배너와 동일한 디자인 토큰(카드/스톤 톤)을 따른다.
+ *
+ * 자리는 설치 안내와 같은 인라인 style(STACKED_BOTTOM_SHEET_POSITION) — Tailwind 의 fixed/bottom
+ * 클래스만으론 globals.css 모바일 규칙 [role='dialog'] { inset: 0 } 에 져서 768px 이하에서 이 배너가
+ * 화면 전체를 덮는 흰 판이 됐다(설치 안내 QA VH-6 과 같은 원인). 동의 배너가 떠 있으면 그 위로
+ * 쌓이고, 떠 있는 동안 가리는 높이를 알린다(WCAG 2.4.11, K2).
  */
 
 const PUSH_DISMISSED_KEY = 'destinypal:push:daily-fortune:dismissed'
@@ -29,6 +35,8 @@ export default function DailyFortunePushBanner({ locale }: { locale: 'ko' | 'en'
   const { t } = useI18n()
   const [state, setState] = useState<BannerState>('hidden')
   const [busy, setBusy] = useState(false)
+  const bannerRef = useRef<HTMLDivElement>(null)
+  useBottomOverlayInset(bannerRef, state !== 'hidden')
 
   useEffect(() => {
     if (!isPushConfigured() || !isPushSupported()) return
@@ -87,9 +95,12 @@ export default function DailyFortunePushBanner({ locale }: { locale: 'ko' | 'en'
 
   return (
     <div
+      ref={bannerRef}
       role="dialog"
       aria-label={t('push.dailyFortuneAriaLabel', 'Daily fortune notifications')}
-      className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom)+0.375rem)] left-[max(0.75rem,env(safe-area-inset-left))] right-[max(0.75rem,env(safe-area-inset-right))] z-[var(--z-notification)] mx-auto max-w-sm rounded-xl border border-[#e7e5e4] bg-white p-2.5 shadow-[0_16px_36px_rgba(28,25,23,0.14)]"
+      data-bottom-overlay="push"
+      style={STACKED_BOTTOM_SHEET_POSITION}
+      className="z-[var(--z-notification)] mx-auto h-auto max-w-sm rounded-xl border border-[#e7e5e4] bg-white p-2.5 shadow-[0_16px_36px_rgba(28,25,23,0.14)]"
     >
       <div className="flex items-start gap-2">
         <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[rgba(212,181,114,0.15)] text-base">

@@ -1,9 +1,10 @@
 'use client'
 
-import { useCallback, useEffect, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useI18n } from '@/i18n/I18nProvider'
 import { isStandalonePWA } from '@/lib/auth/detectPWA'
 import { getStoredBirthInfo } from '@/lib/birth/storage'
+import { STACKED_BOTTOM_SHEET_POSITION, useBottomOverlayInset } from '@/hooks/useBottomOverlayInset'
 
 /**
  * "앱으로 설치하기" 안내 배너.
@@ -23,18 +24,10 @@ import { getStoredBirthInfo } from '@/lib/birth/storage'
  *
  * 화면 아래의 닫을 수 있는 시트다(비모달 dialog). globals.css 모바일 규칙 [role='dialog']
  * { position: fixed; inset: 0 } 이 이 안내를 첫 화면 전체를 덮는 흰 판으로 부풀렸다(QA VH-6 ·
- * home-saved-iosprompt) — 자리는 인라인 style 로 되돌린다(스타일시트 규칙보다 앞선다).
+ * home-saved-iosprompt) — 자리는 인라인 style 로 되돌린다(스타일시트 규칙보다 앞선다,
+ * STACKED_BOTTOM_SHEET_POSITION). 동의 배너가 떠 있으면 그 위로 쌓이고, 떠 있는 동안 가리는 높이를
+ * 알려 Tab 으로 옮긴 컨트롤이 이 시트 뒤에 숨지 않게 한다(WCAG 2.4.11, K2).
  */
-
-/** 아래쪽 시트 자리 — 전역 [role='dialog'] inset:0 을 이긴다. */
-const SHEET_POSITION: CSSProperties = {
-  position: 'fixed',
-  top: 'auto',
-  bottom: 'max(0.75rem, calc(env(safe-area-inset-bottom) + 0.375rem))',
-  left: 'max(0.75rem, env(safe-area-inset-left))',
-  right: 'max(0.75rem, env(safe-area-inset-right))',
-  overflowY: 'visible',
-}
 
 /** 휴대폰 + 홈 화면으로 내리는 화살표 — v9 선 기호(14px 격자, 1.5 선, currentColor). */
 function InstallGlyph() {
@@ -99,6 +92,8 @@ export default function PWAInstallPrompt(_props: { locale: 'ko' | 'en' }) {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null)
   const [showBanner, setShowBanner] = useState(false)
   const [variant, setVariant] = useState<'install' | 'ios'>('install')
+  const sheetRef = useRef<HTMLDivElement>(null)
+  useBottomOverlayInset(sheetRef, showBanner)
 
   useEffect(() => {
     if (isStandalonePWA()) return
@@ -144,11 +139,13 @@ export default function PWAInstallPrompt(_props: { locale: 'ko' | 'en' }) {
 
   return (
     <div
+      ref={sheetRef}
       role="dialog"
       aria-modal="false"
       aria-label={t('pwa.installAriaLabel', 'Install as app')}
       data-pwa-prompt={variant}
-      style={SHEET_POSITION}
+      data-bottom-overlay="pwa"
+      style={STACKED_BOTTOM_SHEET_POSITION}
       className="z-[var(--z-notification)] mx-auto h-auto max-w-sm rounded-2xl border border-[#ded7cb] bg-[#fbf9f4] p-2.5 shadow-[0_18px_36px_-18px_rgba(27,25,22,0.45)]"
     >
       <div className="flex items-start gap-2">
