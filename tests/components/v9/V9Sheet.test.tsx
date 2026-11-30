@@ -131,6 +131,32 @@ describe('V9Sheet', () => {
     expect(dialog).toHaveAccessibleName('To continue Your question is ready to send.')
   })
 
+  it('eyebrowIcon · ruled={false} — 눈썹 앞 장식 표지(이름 밖), 실선 없는 머리 줄(로그인 시트)', async () => {
+    function MarkHarness() {
+      const [open, setOpen] = useState(true)
+      return (
+        <V9Sheet
+          open={open}
+          onClose={() => setOpen(false)}
+          locale="en"
+          title="Sign in to send your question."
+          eyebrow="Sign in required"
+          eyebrowIcon={<svg data-testid="mark" />}
+          ruled={false}
+          nameIncludesEyebrow
+        />
+      )
+    }
+    render(<MarkHarness />)
+    await settle()
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveAccessibleName('Sign in required Sign in to send your question.')
+    const mark = screen.getByTestId('mark')
+    expect(mark.closest('[aria-hidden="true"]')).not.toBeNull()
+    const ids = (dialog.getAttribute('aria-labelledby') ?? '').split(' ')
+    expect(document.getElementById(ids[0])?.contains(mark)).toBe(false)
+  })
+
   it('처음 포커스는 제목(tabIndex −1) — 결제 버튼이 아니다', async () => {
     render(<Harness />)
     await openSheet()

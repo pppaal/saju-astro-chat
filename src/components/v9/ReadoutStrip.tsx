@@ -23,6 +23,8 @@ interface ReadoutStripProps {
   className?: string
   /** 띠 전체의 스크린 리더 이름. */
   ariaLabel?: string
+  /** grid-template-columns — 기본은 칸 수만큼 같은 폭. 값 길이가 다른 칸(로그인 시트)에 쓴다. */
+  columns?: string
 }
 
 export default function ReadoutStrip({
@@ -30,11 +32,14 @@ export default function ReadoutStrip({
   theme = 'light',
   className,
   ariaLabel,
+  columns,
 }: ReadoutStripProps) {
   return (
     <dl
       className={[s.ros, theme === 'dark' ? s.dark : '', className].filter(Boolean).join(' ')}
-      style={{ gridTemplateColumns: `repeat(${Math.max(1, cells.length)}, minmax(0, 1fr))` }}
+      style={{
+        gridTemplateColumns: columns ?? `repeat(${Math.max(1, cells.length)}, minmax(0, 1fr))`,
+      }}
       aria-label={ariaLabel}
     >
       {cells.map((c, i) => (

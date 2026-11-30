@@ -116,6 +116,33 @@
   font-weight: 600;
   color: var(--ink);
 }
+/* 실선 없는 머리 줄(시안 SignIn9) — 까치 + 눈썹. */
+.stripPlain {
+  height: 44px;
+  border-bottom: 0;
+  font-size: 10.5px;
+}
+.eyebrowLead {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.eyebrowLead > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.eyebrowIcon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--ink);
+}
+.eyebrowIcon svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
 .stripGap {
   flex: 1 1 auto;
 }

@@ -42,6 +42,10 @@ interface V9SheetBaseProps {
   eyebrowEnd?: ReactNode
   /** 대화상자 이름에 눈썹 줄도 넣는다(aria-labelledby="눈썹 제목"). */
   nameIncludesEyebrow?: boolean
+  /** 눈썹 앞 표지(장식, 예: 24px 까치 — 로그인 시트). 대화상자 이름에는 들어가지 않는다. */
+  eyebrowIcon?: ReactNode
+  /** 눈썹 띠 아래 실선 — 기본 true. 로그인 시트(SignIn9)는 까치 + 눈썹만 두고 실선이 없다. */
+  ruled?: boolean
   /** aria-describedby 로 걸 id(예: 제목 아래 설명 문단). */
   describedBy?: string
   /** 제목 크기 — md 20px(충전 · 스프레드), lg 26px(로그인 · 출생 정보). 기본 md. */
@@ -108,6 +112,8 @@ export default function V9Sheet(props: V9SheetProps) {
     eyebrow,
     eyebrowEnd,
     nameIncludesEyebrow = false,
+    eyebrowIcon,
+    ruled = true,
     describedBy,
     titleSize = 'md',
     height = 'auto',
@@ -180,8 +186,17 @@ export default function V9Sheet(props: V9SheetProps) {
           {showHead ? (
             <div className={s.head}>
               {hasEyebrow || eyebrowEnd !== undefined ? (
-                <div className={s.strip}>
-                  <span id={eyebrowId}>{eyebrow}</span>
+                <div className={ruled ? s.strip : `${s.strip} ${s.stripPlain}`}>
+                  {eyebrowIcon ? (
+                    <span className={s.eyebrowLead}>
+                      <span className={s.eyebrowIcon} aria-hidden="true">
+                        {eyebrowIcon}
+                      </span>
+                      <span id={eyebrowId}>{eyebrow}</span>
+                    </span>
+                  ) : (
+                    <span id={eyebrowId}>{eyebrow}</span>
+                  )}
                   {eyebrowEnd !== undefined ? <span>{eyebrowEnd}</span> : null}
                 </div>
               ) : (
