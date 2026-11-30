@@ -1,6 +1,30 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
+
+// 게스트가 맨몸으로 상담사에 들어와도 로그인 모달이 뜨지 않는다(S0a). 진입 시 "마지막 채팅
+// 이어 띄우기" 조회(session/list)는 게스트에게 401 인데, 이 백그라운드 401 이 로그인 모달을
+// 띄우던 누수. 로그인은 질문을 보낼 때만 묻는다. consent 배너도 role=dialog 라 이름으로 좁힌다.
+const SIGN_IN_DIALOG = /로그인 필요|Sign in required/
+
+async function landAsGuest(page: Page, path: string) {
+  const listRead = page
+    .waitForResponse((r) => r.url().includes('/api/counselor/session/list'), { timeout: 15_000 })
+    .catch(() => null)
+  await page.goto(path, { waitUntil: 'domcontentloaded' })
+  await listRead
+  // 401 → 전역 이벤트 → 모달 렌더까지 한 박자 여유.
+  await page.waitForTimeout(500)
+}
 
 test.describe('Counselor Pages', () => {
+  test.describe('Guest landing', () => {
+    for (const path of ['/destiny-counselor', '/compatibility/counselor']) {
+      test(`bare ${path} shows no sign-in dialog to a guest`, async ({ page }) => {
+        await landAsGuest(page, path)
+        await expect(page.getByRole('dialog', { name: SIGN_IN_DIALOG })).toHaveCount(0)
+      })
+    }
+  })
+
   test.describe('Destiny Map Counselor', () => {
     test('should load destiny-counselor counselor page with content', async ({ page }) => {
       await page.goto('/destiny-counselor', { waitUntil: 'domcontentloaded' })
