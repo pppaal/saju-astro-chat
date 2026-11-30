@@ -10,7 +10,15 @@
 // the raw stack tag to end users. Promoting it here keeps a single source
 // of truth; the original path re-exports for backward compatibility.
 
+import type { SIGNUP_BONUS } from '@/lib/credits/creditService'
+
 export type CounselorErrorLang = 'en' | 'ko'
+
+// 신규 가입 보너스 — 실제 지급량은 creditService 의 SIGNUP_BONUS 가 SSOT. 이 모듈은 클라이언트
+// 채팅 훅(useChatApi · useCompatCounselorChat)이 함께 쓰므로 creditService(Prisma · pg 를 끌고
+// 옴)를 값으로 import 하면 클라 번들 경계가 샌다. 그래서 타입만 가져와 리터럴 타입으로 묶는다 —
+// 서버 상수가 바뀌면 여기서 tsc 가 실패해 "2 free credits" 같은 어긋난 문구가 다시 못 생긴다.
+const SIGNUP_BONUS_CREDITS: typeof SIGNUP_BONUS = 5
 
 /**
  * Localize a chat/counselor error into user-friendly copy.
@@ -38,8 +46,8 @@ export function getErrorMessage(
     // "만료" 라고 단정하면 한 번도 로그인 안 한 비회원에게 어색함. 회원가입
     // 인센티브(무료 크레딧)도 같이 안내해서 비회원이 다음 행동을 알게 함.
     return lang === 'ko'
-      ? '상담사 이용에는 로그인이 필요해요. 회원가입 시 무료 크레딧 2개로 시작할 수 있어요.'
-      : 'Sign-in required to use the counselor. New accounts get 2 free credits to start.'
+      ? `상담사 이용에는 로그인이 필요해요. 회원가입 시 무료 크레딧 ${SIGNUP_BONUS_CREDITS}개로 시작할 수 있어요.`
+      : `Sign-in required to use the counselor. New accounts get ${SIGNUP_BONUS_CREDITS} free credits to start.`
   }
 
   if (message.includes('API_ERROR:403') || message.toLowerCase().includes('csrf')) {

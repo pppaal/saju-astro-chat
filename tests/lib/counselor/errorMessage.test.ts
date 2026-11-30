@@ -1,5 +1,9 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { getErrorMessage } from '@/lib/counselor/errorMessage'
+
+// 가입 보너스의 SSOT(creditService)를 값으로 읽는다 — DB 클라이언트는 필요 없다.
+vi.mock('@/lib/db/prisma', () => ({ prisma: {} }))
+import { SIGNUP_BONUS } from '@/lib/credits/creditService'
 
 const FALLBACK = '__fallback__'
 
@@ -14,6 +18,17 @@ describe('getErrorMessage (상담사 에러 로컬라이저)', () => {
         expect(getErrorMessage(new Error(msg), 'en', FALLBACK)).toContain('Sign-in required')
       })
     }
+
+    // 예전 문구는 "2 free credits" 였는데 실제 가입 보너스는 SIGNUP_BONUS(5) — 숫자는 SSOT 를 따른다.
+    it('en: names the real signup bonus', () => {
+      const text = getErrorMessage(new Error('API_ERROR:401'), 'en', FALLBACK)
+      expect(text).toContain(`New accounts get ${SIGNUP_BONUS} free credits`)
+      expect(text).not.toMatch(/\b2 free credits\b/)
+    })
+    it('ko: 실제 가입 보너스 개수를 쓴다', () => {
+      const text = getErrorMessage(new Error('API_ERROR:401'), 'ko', FALLBACK)
+      expect(text).toContain(`무료 크레딧 ${SIGNUP_BONUS}개`)
+    })
   })
 
   describe('403 / CSRF', () => {

@@ -39,7 +39,7 @@ function getNextPeriodEnd(): Date {
 // 8 에서 5 로 축소: 어뷰징(여러 구글 계정 만들기로 가입 보너스 파밍)
 // 인센티브 줄이기 위해. 신규 사용자 진입은 referral 보너스 (친구 첫
 // 결제 시 +5) 로 보완.
-const SIGNUP_BONUS = 5
+export const SIGNUP_BONUS = 5
 
 export async function initializeUserCredits(userId: string) {
   const now = new Date()
