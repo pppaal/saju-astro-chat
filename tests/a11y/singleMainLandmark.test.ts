@@ -34,6 +34,8 @@ const SKIP_TARGET = 'src/components/ui/SkipTarget.tsx'
 const SKIP_TARGET_USERS = [
   'src/app/(main)/MainPageClient.tsx', // 홈 — HomeNav
   'src/app/admin/layout.tsx', // 어드민 — AdminNav
+  'src/app/auth/error/page.tsx', // 로그인 오류 — V9TopBar(S2)
+  'src/app/auth/signin/page.tsx', // 로그인 — V9TopBar(S2)
   'src/app/calendar/CalendarClient.tsx', // 운세 달력 · 미리보기 — V9TopBar
   'src/app/compatibility/counselor/page.tsx', // 궁합 상담사 — 사이드바 + AppHeader
   'src/app/destiny-counselor/page.tsx', // 운명 상담사 — 사이드바 + AppHeader

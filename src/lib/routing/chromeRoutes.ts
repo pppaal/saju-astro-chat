@@ -13,11 +13,14 @@ const prefix = (path: string): RouteRule => ({ path, match: 'prefix' })
 /**
  * 자체 상단바·푸터를 직접 그리는 v9 paper 화면. 전역 헤더·뒤로가기·푸터·별밭을
  * 모두 끈다. '/destiny' 는 정확히 일치만 — /destiny-counselor 는 자기 규칙을 따른다.
+ * 결제 경로 화면은 정확 일치로 하나씩 더한다(브리프 §3 공용 규칙).
  */
 export const OWN_CHROME_ROUTES: readonly RouteRule[] = [
   exact('/'), // 홈
   exact('/destiny'), // 인생 흐름
   prefix('/calendar'), // 캘린더(운흐름) + /calendar/preview
+  exact('/auth/signin'), // 로그인 — 종이 페이지 + V9TopBar(S2)
+  exact('/auth/error'), // 로그인 오류 — 종이 페이지 + V9TopBar(S2)
 ]
 
 /** 자체 상단 네비를 가진 페이지 — 전역 헤더가 겹쳐 그려지지 않게 숨긴다. */

@@ -39,11 +39,13 @@ describe('normalizePath', () => {
 })
 
 describe('OWN_CHROME_ROUTES (v9 paper screens)', () => {
-  it('lists exact /, exact /destiny and the /calendar prefix', () => {
+  it('lists exact /, exact /destiny, the /calendar prefix and the exact sign-in pages', () => {
     expect(OWN_CHROME_ROUTES).toEqual([
       { path: '/', match: 'exact' },
       { path: '/destiny', match: 'exact' },
       { path: '/calendar', match: 'prefix' },
+      { path: '/auth/signin', match: 'exact' },
+      { path: '/auth/error', match: 'exact' },
     ])
   })
 
@@ -55,18 +57,24 @@ describe('OWN_CHROME_ROUTES (v9 paper screens)', () => {
     '/calendar',
     '/calendar/preview',
     '/ko/calendar',
+    '/auth/signin',
+    '/auth/error',
   ])('%s draws its own chrome (no global header, back button, footer or starfield)', (pathname) => {
     expect(isOwnChromeRoute(pathname)).toBe(true)
     expect(chromeFor(pathname)).toEqual(NONE)
   })
 
-  it.each(['/destiny-counselor', '/ko/destiny-counselor', '/destinypal', '/integrated-report'])(
-    '%s is not a v9 own-chrome route',
-    (pathname) => {
-      expect(isOwnChromeRoute(pathname)).toBe(false)
-      expect(shouldShowStarfield(pathname)).toBe(true)
-    }
-  )
+  it.each([
+    '/destiny-counselor',
+    '/ko/destiny-counselor',
+    '/destinypal',
+    '/integrated-report',
+    '/auth',
+    '/auth/signin/extra',
+  ])('%s is not a v9 own-chrome route', (pathname) => {
+    expect(isOwnChromeRoute(pathname)).toBe(false)
+    expect(shouldShowStarfield(pathname)).toBe(true)
+  })
 })
 
 describe('current chrome is kept on every other route', () => {
