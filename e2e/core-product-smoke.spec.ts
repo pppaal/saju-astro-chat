@@ -50,8 +50,11 @@ test.describe('Core product smoke', () => {
     const heading = page.locator('h1').first()
     await expect(heading).toBeVisible()
 
+    // 손님은 출생 정보 시트(BirthGate)를 본다 — v9 시트는 document.body 로 포털해 <main> 밖에 있다.
     const hasFormInput = await page
-      .locator('main input, main select, form input, form select')
+      .locator(
+        'main input, main select, form input, form select, [role="dialog"][aria-modal="true"] select'
+      )
       .first()
       .isVisible()
       .catch(() => false)

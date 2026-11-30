@@ -201,9 +201,12 @@ async function waitForInteractivePage(page: Page): Promise<void> {
       // 공개 전 내용이 머무는 숨은 컨테이너.
       if (document.querySelector('div[hidden][id^="S:"]')) return false
       // React 는 하이드레이트한 DOM 노드에 '__reactFiber$…' 속성을 단다(React 17+ 의 내부 이름 —
-      // 바뀌면 이 대기가 시간 초과로 실패해 드러난다).
+      // 바뀌면 이 대기가 시간 초과로 실패해 드러난다). v9 시트(V9Sheet)는 document.body 로 포털하므로
+      // 열린 모달의 컨트롤도 함께 본다 — 출생 정보 게이트(/destiny 손님)는 본문에 h1 · 설명만 있다.
       const controls = Array.from(
-        document.querySelectorAll('#main-content a[href], #main-content button')
+        document.querySelectorAll(
+          '#main-content a[href], #main-content button, [aria-modal="true"] button'
+        )
       )
       return (
         controls.length > 0 &&

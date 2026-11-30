@@ -12,7 +12,8 @@
 // v9 시트(S1a V9Sheet)를 쓰는 파일은 aria-modal 을 직접 그리지 않는다 — V9Sheet 가 useFocusTrap ·
 // aria-modal · Esc(onClose) 를 맡는다(V9Sheet.tsx 자체가 위 검사를 받는다). 그런 파일(<V9Sheet> 호출부)은
 // 여기서 따로 본다: 막는 시트(blocking)는 BLOCKING_MODALS 에 있어야 하고 onClose 를 넘기지 않으며,
-// 나머지는 onClose 를 넘겨 닫기 · Esc · 막 누르기로 닫힌다(S2 — 로그인 시트 · 약관 동의 시트).
+// 나머지는 onClose 를 넘겨 닫기 · Esc · 막 누르기로 닫힌다(S2 — 로그인 시트 · 약관 동의 시트, S3 — 출생
+// 정보 시트).
 
 import { describe, it, expect } from 'vitest'
 import { readFileSync, readdirSync, statSync } from 'fs'
@@ -158,12 +159,14 @@ const dialogFiles = new Set([...modals.map((m) => m.file), ...sheetCallers.map((
 
 describe('모달 대화상자는 모두 공용 useFocusTrap 을 쓴다 (M1)', () => {
   it('src 의 aria-modal="true" 와 <V9Sheet> 호출부를 실제로 찾는다', () => {
-    expect(modals.length).toBeGreaterThanOrEqual(18)
+    // 모달이 하나씩 V9Sheet 로 옮겨 가면 aria-modal 파일은 줄고 시트 호출부가 는다 — 합으로 센다.
+    expect(dialogFiles.size).toBeGreaterThanOrEqual(20)
     expect(modals.map((m) => m.file)).toContain('src/components/v9/V9Sheet.tsx')
     expect(sheetCallers.map((m) => m.file)).toEqual(
       expect.arrayContaining([
         'src/components/auth/LoginRequiredModal.tsx',
         'src/components/legal/LegalConsentModal.tsx',
+        'src/components/birth/BirthInfoModal.tsx',
       ])
     )
     expect(dialogFiles.has('src/components/auth/LoginRequiredModal.tsx')).toBe(true)

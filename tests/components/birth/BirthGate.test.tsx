@@ -1,15 +1,16 @@
 /**
- * BirthGate · BirthInfoModal — 공용 생년월일 모달이 홈 CSS 와 분리된 뒤에도
- * BirthGate(캘린더·리포트 게스트)와 운명 상담사에서 같은 스타일로 뜨는지.
+ * BirthGate · BirthInfoModal — 공용 출생 정보 시트(S3, v9 V9Sheet)가 BirthGate(캘린더 · 운명 ·
+ * 리포트 손님)와 운명 상담사(다른 사람으로 보기)에서 같은 v9 시트로 뜨는지.
  *
- * 모달 스타일은 components/birth/BirthInfoModal.module.css 가 소유한다. 홈
- * 개편이 홈 CSS 모듈을 갈아엎어도 이 화면들의 오버레이·카드·iOS 16px 입력
- * 규칙이 사라지지 않게 고정한다.
+ * 껍데기는 V9Sheet(document.body 포털 + V9Scope), 입력칸은 v9Fields, 몸통 배치는
+ * components/birth/BirthInfoModal.module.css 가 소유한다. 시트 동작(빠진 칸 · 저장 규약 · 기둥 자리)은
+ * BirthInfoModal.v9.test.tsx 가 본다. 여기선 여는 쪽(BirthGate · 상담사)과 CSS 규칙(16px · backdrop-filter
+ * 없음 · 토큰만)을 고정한다.
  */
 import React from 'react'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { vi, describe, it, expect, beforeEach } from 'vitest'
 
 const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn() }))
@@ -35,17 +36,19 @@ vi.mock('@/hooks/calendar/useCitySearch', () => ({
 
 import BirthGate from '@/components/birth/BirthGate'
 import BirthInfoModal from '@/components/birth/BirthInfoModal'
-import styles from '@/components/birth/BirthInfoModal.module.css'
+import { V9_BIRTH_FIELD_CLASSES } from '@/components/v9/v9Fields'
 
 const SRC = (p: string) => join(process.cwd(), 'src', p)
 const read = (p: string) => readFileSync(SRC(p), 'utf-8')
 
-function expectModalChrome() {
+/** v9 시트 껍데기 — body 포털의 V9Scope 안, role=dialog aria-modal, 막기 아님(닫기 단추). */
+function expectSheetChrome() {
   const dialog = screen.getByRole('dialog')
-  expect(styles.modalOverlay).toBeTruthy()
-  expect(dialog.className).toBe(styles.modalOverlay)
-  expect(dialog.firstElementChild?.className).toBe(styles.modalCard)
-  expect(dialog.querySelector('h2')?.className).toBe(styles.modalTitle)
+  expect(dialog).toHaveAttribute('aria-modal', 'true')
+  expect(dialog).toHaveAttribute('data-testid', 'birth-sheet')
+  expect(dialog.hasAttribute('data-blocking')).toBe(false)
+  expect(dialog.closest('[data-v9-scope]')).not.toBeNull()
+  expect(dialog.closest('[data-v9-scope]')?.parentElement).toBe(document.body)
   return dialog
 }
 
@@ -55,13 +58,23 @@ describe('BirthGate', () => {
     window.localStorage.clear()
   })
 
-  it('shows the shared birth modal with its own overlay/card classes when nothing is stored', async () => {
+  it('opens the shared v9 birth sheet when nothing is stored', async () => {
     render(<BirthGate base="/calendar" locale="ko" />)
     await waitFor(() => expect(screen.getByRole('dialog')).toBeTruthy())
-    expectModalChrome()
-    // 한 이름 '출생 정보'(결정 QA-5, COPY-9).
+    const dialog = expectSheetChrome()
+    // BirthGate 의 제목 · 저장 단추(한 이름 '출생 정보' — 결정 QA-5, COPY-9).
     expect(screen.getByRole('heading', { name: '출생 정보 입력' })).toBeTruthy()
+    expect(within(dialog).getByRole('button', { name: '입력하고 보기' })).toBeTruthy()
     expect(router.replace).not.toHaveBeenCalled()
+  })
+
+  it('Esc and Cancel go home (onClose → router.push("/"))', async () => {
+    render(<BirthGate base="/destiny" locale="en" />)
+    await waitFor(() => expect(screen.getByRole('dialog')).toBeTruthy())
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(router.push).toHaveBeenCalledWith('/')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(router.push).toHaveBeenCalledTimes(2)
   })
 
   it('redirects with the report birth query when birth info is stored', async () => {
@@ -97,7 +110,7 @@ describe('BirthInfoModal — destiny-counselor usage', () => {
     expect(page).toMatch(/import BirthInfoModal from '@\/components\/birth\/BirthInfoModal'/)
   })
 
-  it('renders the "view another person" variant with the same modal chrome', () => {
+  it('renders the "view another person" variant in the same v9 sheet (not saved)', () => {
     render(
       <BirthInfoModal
         open
@@ -111,12 +124,16 @@ describe('BirthInfoModal — destiny-counselor usage', () => {
         onSaved={vi.fn()}
       />
     )
-    const dialog = expectModalChrome()
+    const dialog = expectSheetChrome()
     expect(screen.getByRole('heading', { name: '다른 사람으로 보기' })).toBeTruthy()
-    const save = screen.getByRole('button', { name: '이 사람으로 보기' })
-    expect(save.className).toBe(styles.modalSave)
+    expect(within(dialog).getByRole('button', { name: '이 사람으로 보기' })).toBeTruthy()
+    // 임시 조회 — 내 프로필에 저장하지 않는다고 머리 줄 · 설명이 말한다.
+    expect(dialog.textContent).toContain('저장하지 않아요')
+    expect(dialog).toHaveAccessibleDescription(/내 프로필에는 저장하지 않아요/)
     const nameInput = dialog.querySelector('#birth-info-name')
-    expect(nameInput?.className).toBe(styles.modalInput)
+    expect(nameInput?.className).toBe(V9_BIRTH_FIELD_CLASSES.input)
+    // 빈 폼(startBlank) — 저장된 내 정보로 채우지 않는다.
+    expect((nameInput as HTMLInputElement).value).toBe('')
   })
 
   it('renders nothing when closed', () => {
@@ -125,113 +142,89 @@ describe('BirthInfoModal — destiny-counselor usage', () => {
   })
 })
 
-// 흰 카드 위 '출생 시간을 몰라요' — 예전엔 checkboxLabel 클래스를 안 넘겨 BirthInfoFields 의
-// 다크 테마 기본값(near-white 글자)이 흰 카드에 묻혔다(스크린샷 버그). 클래스 전달과 대비를 고정.
-describe('BirthInfoModal — unknown-time row on the white card', () => {
+// '출생 시간을 몰라요' — S0b 는 흰 카드용 체크 줄 클래스를 넘겨 대비를 고쳤다. v9 시트는 v9Fields 의
+// 체크 줄 · 도움말 클래스를 넘긴다(빠뜨리면 어두운 기본 톤 near-white 글자로 돌아간다).
+describe('BirthInfoModal — unknown-time row in the v9 sheet', () => {
   beforeEach(() => {
     window.localStorage.clear()
   })
 
-  it('passes the modal checkbox-label and helper classes to the shared fields (en)', () => {
+  it('passes the v9 checkbox-label and helper classes to the shared fields (en)', () => {
     render(<BirthInfoModal open initial={null} locale="en" onClose={vi.fn()} onSaved={vi.fn()} />)
     const checkbox = screen.getByLabelText("I don't know my birth time")
-    expect(styles.modalCheckboxLabel).toBeTruthy()
-    expect(checkbox.closest('label')?.className).toBe(styles.modalCheckboxLabel)
+    expect(checkbox.closest('label')?.className).toBe(V9_BIRTH_FIELD_CLASSES.checkboxLabel)
     const helper = screen.getByText(
       "We'll read your year, month and day pillars only. No hour pillar, rising sign or houses."
     )
-    expect(helper.className).toBe(styles.modalHelper)
+    expect(helper.className).toBe(V9_BIRTH_FIELD_CLASSES.helper)
     expect(checkbox).toHaveAttribute('aria-describedby', helper.id)
   })
 
   it('uses the Korean label and helper (ko)', () => {
     render(<BirthInfoModal open initial={null} locale="ko" onClose={vi.fn()} onSaved={vi.fn()} />)
     expect(screen.getByLabelText('출생 시간을 몰라요').closest('label')?.className).toBe(
-      styles.modalCheckboxLabel
+      V9_BIRTH_FIELD_CLASSES.checkboxLabel
     )
     expect(
       screen.getByText('연·월·일 세 기둥만 읽어요. 시주, 상승궁, 하우스는 읽지 않아요.').className
-    ).toBe(styles.modalHelper)
+    ).toBe(V9_BIRTH_FIELD_CLASSES.helper)
   })
 
-  it('label and helper text reach WCAG AA (4.5:1) on the white card', () => {
-    const css = read('components/birth/BirthInfoModal.module.css')
-    const globals = read('app/globals.css')
-    const ruleColor = (cls: string, prop = 'color') => {
-      const body = css.match(new RegExp(`\\.${cls}\\s*\\{([^}]*)\\}`))?.[1] ?? ''
-      return body.match(new RegExp(`(?:^|;|\\s)${prop}:\\s*([^;]+);`))?.[1].trim()
-    }
-    const resolve = (v: string | undefined): string => {
-      const ref = v?.match(/^var\((--[a-z0-9-]+)\)$/)
-      if (!ref) return v ?? ''
-      const def = globals.match(new RegExp(`${ref[1]}:\\s*([^;]+);`))?.[1].trim()
-      return resolve(def)
-    }
-    const lum = (hex: string) => {
-      const m = hex.match(/^#([0-9a-f]{6})$/i)
-      if (!m) throw new Error(`expected an opaque #rrggbb colour, got ${hex}`)
-      const n = parseInt(m[1], 16)
-      const lin = (c: number) => {
-        const x = c / 255
-        return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4)
-      }
-      return 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255)
-    }
-    const ratio = (a: string, b: string) => {
-      const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x)
-      return (hi + 0.05) / (lo + 0.05)
-    }
-    const card = resolve(ruleColor('modalCard', 'background'))
-    expect(card.toLowerCase()).toBe('#ffffff')
-    for (const cls of ['modalCheckboxLabel', 'modalHelper']) {
-      const fg = resolve(ruleColor(cls))
-      expect(ratio(fg, card), `${cls} ${fg} on ${card}`).toBeGreaterThanOrEqual(4.5)
-    }
-  })
-
-  it('styles the city suggestion list for the white card too', () => {
-    const css = read('components/birth/BirthInfoModal.module.css')
-    for (const cls of ['modalSuggestionList', 'modalSuggestionItem']) {
-      expect(css).toMatch(new RegExp(`\\.${cls}\\s*\\{`))
-    }
+  it('passes the v9 city-list classes too (in-flow list, not the dark default)', () => {
     const modal = read('components/birth/BirthInfoModal.tsx')
-    expect(modal).toContain('suggestionList: styles.modalSuggestionList')
-    expect(modal).toContain('suggestionItem: styles.modalSuggestionItem')
+    expect(modal).toMatch(/V9_BIRTH_FIELD_CLASSES/)
+    expect(modal).toMatch(/classes=\{FIELD_CLASSES\}/)
+    expect(V9_BIRTH_FIELD_CLASSES.suggestionList).toBeTruthy()
+    expect(V9_BIRTH_FIELD_CLASSES.suggestionItem).toBeTruthy()
   })
 })
 
 describe('BirthInfoModal.module.css', () => {
   const css = read('components/birth/BirthInfoModal.module.css')
+  const rules = css.replace(/\/\*[\s\S]*?\*\//g, '')
 
-  it('owns the overlay, card and action classes', () => {
+  it('owns the sheet body classes (sub, pillar slots, footer actions)', () => {
     for (const cls of [
-      'modalOverlay',
-      'modalCard',
-      'modalTitle',
-      'modalInput',
-      'modalSave',
-      'modalCancel',
-      'modalDelete',
-      'modalLoadList',
+      'sub',
+      'body',
+      'slots',
+      'slot',
+      'slotBox',
+      'foot',
+      'actions',
+      'cancel',
+      'save',
     ]) {
-      expect(css).toMatch(new RegExp(`\\.${cls}\\s*\\{`))
+      expect(css).toMatch(new RegExp(`\\.${cls}\\b[^{]*\\{`))
     }
   })
 
-  it('keeps the iOS 16px rule on its own input and buttons (no Safari zoom-in on focus)', () => {
-    const rule = css.match(/\.modalInput,[\s\S]*?\{\s*font-size:\s*16px !important;\s*\}/)
-    expect(rule).not.toBeNull()
-    const selectors = rule![0]
-    for (const sel of ['.modalCancel', '.modalSave']) {
-      expect(selectors).toContain(sel)
-    }
+  // iOS Safari 는 backdrop-filter 조상 안의 네이티브 <select> picker 를 열지 않는다(생년월일 탭 무반응).
+  it('no backdrop-filter on the sheet, its scrim or the body', () => {
+    expect(rules).not.toMatch(/backdrop-filter/)
+    const sheetCss = read('components/v9/V9Sheet.module.css').replace(/\/\*[\s\S]*?\*\//g, '')
+    expect(sheetCss).not.toMatch(/backdrop-filter/)
+  })
+
+  it('v9 tokens only — no raw hex/rgb colour, no red (--seal)', () => {
+    expect(rules).not.toMatch(/#[0-9a-f]{3,8}\b/i)
+    expect(rules).not.toMatch(/\brgba?\(/i)
+    expect(rules).not.toMatch(/--seal|--fire/)
   })
 
   // webpack(next dev --webpack)의 CSS 모듈은 지역 클래스 없는 선택자를 '불순'으로
   // 거부한다. 화면 전체 input 16px 규칙은 globals.css 가 소유한다.
   it('has no pure-global selectors (webpack CSS modules reject them)', () => {
-    const rules = css.replace(/\/\*[\s\S]*?\*\//g, '')
     expect(rules).not.toMatch(/(^|[,}])\s*:global\(/m)
+  })
+
+  it('inputs, selects and buttons in the sheet are 16px (no Safari zoom-in on focus)', () => {
+    const fields = read('components/v9/v9Fields.module.css')
+    expect(fields).toMatch(/\.input,\s*\.select\s*\{[^}]*font-size:\s*16px/)
+    const button = read('components/v9/V9Button.module.css')
+    for (const v of ['dark', 'line']) {
+      expect(button).toMatch(new RegExp(`\\.${v}\\s*\\{[^}]*font-size:\\s*16px`))
+    }
   })
 
   it('globals.css owns the page-wide iOS 16px input rule', () => {

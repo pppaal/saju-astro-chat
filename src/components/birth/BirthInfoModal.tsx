@@ -1,7 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { ChevronDown, Download } from 'lucide-react'
+import { Fragment, useEffect, useId, useState } from 'react'
 import styles from './BirthInfoModal.module.css'
 import {
   saveBirthInfo,
@@ -11,9 +10,23 @@ import {
   timeToState,
   type StoredBirthInfo,
 } from '@/lib/birth/storage'
-import { BirthInfoFields, type BirthFieldsPatch } from '@/components/birth/BirthInfoFields'
-import { useFocusTrap } from '@/hooks/useFocusTrap'
-import { josa } from '@/lib/utils/josa'
+import {
+  BirthInfoFields,
+  birthFieldIds,
+  type BirthFieldKey,
+  type BirthFieldsPatch,
+} from '@/components/birth/BirthInfoFields'
+import ElementTile from '@/components/v9/ElementTile'
+import Notice from '@/components/v9/Notice'
+import V9Button from '@/components/v9/V9Button'
+import V9Sheet from '@/components/v9/V9Sheet'
+import { V9_BIRTH_FIELD_CLASSES, V9_BIRTH_SHEET_CLASSES } from '@/components/v9/v9Fields'
+import { FIELDS, MISSING_ITEMS, SHEET, pick, type Lang } from './birthCopy'
+
+/** 시트 입력칸 = v9 칸 모양 + 시트 모양 키(fieldset · 라디오 알약 · 표지 · 도시 안내 줄). */
+const FIELD_CLASSES = { ...V9_BIRTH_FIELD_CLASSES, ...V9_BIRTH_SHEET_CLASSES }
+/** BirthInfoFields 의 칸 id 접두(기본값) — 'Still needed' 단추가 이 id 로 칸에 포커스를 옮긴다. */
+const FIELD_ID_PREFIX = 'birth'
 
 interface BirthInfoModalProps {
   open: boolean
@@ -53,6 +66,18 @@ interface LoadOption {
   timeZone?: string | null
 }
 
+/**
+ * 출생 정보 시트(S3, 브리프 §3.4 · 시안 Birth9) — 홈(/?openBirth=1 · 카드 CTA · 수정), BirthGate(손님
+ * /calendar · /destiny · /integrated-report), 운명 상담사(내 정보 수정 · 다른 사람으로 보기 · 정보 없이
+ * 보내기)가 같은 시트를 연다. 390 은 거의 전체 높이 바닥 시트, 데스크톱은 480px 가운데 카드(V9Sheet —
+ * 막기 아님: 닫기 · Esc · 막 누르기로 닫힌다, 막엔 backdrop-filter 가 없다).
+ *
+ * 바뀐 것은 껍데기 · 클래스 · 문구뿐이다. 저장 규약은 그대로: saveBirthInfo(localStorage, 내부 표기
+ * effectiveTime '00:00'), timeToState 세 갈래 시드, 프로필 PATCH(시간 모름 = birthTime null +
+ * birthTimeUnknown true, '00:00' + false = 실제 자정 출생), 저장 검사(생년월일 · 성별 · 시간 또는 모름 ·
+ * 친 도시는 목록에서 고름). 빈 칸이 있으면 저장을 막고 'Still needed: …' 알림 줄(항목마다 그 칸으로 가는
+ * 단추) + 칸마다 mono 'Missing' 표지를 보이고 첫 빈 칸에 포커스를 옮긴다.
+ */
 export default function BirthInfoModal({
   open,
   initial,
@@ -65,9 +90,9 @@ export default function BirthInfoModal({
   submitLabel,
   startBlank = false,
 }: BirthInfoModalProps) {
-  const isKo = locale === 'ko'
-  // 포커스 · Tab 가둠 · 뒤는 inert · Esc 로 닫기(막을 눌러 닫는 것과 같은 동선) · 닫히면 연 자리로(M1).
-  const trapRef = useFocusTrap(open, { onEscape: onClose })
+  const lang: Lang = locale
+  const subId = useId()
+  const loadId = useId()
   // initial 이 안 넘어와도(메인 '생년월일 입력하세요' CTA 처럼) 저장된 내
   // 생년월일이 있으면 그걸로 폼을 채운다 — "매번 비어 보임" 회귀 fix.
   // 단 startBlank("다른 사람으로 보기")면 내 정보로 채우지 않고 빈 폼으로 둔다.
@@ -86,8 +111,8 @@ export default function BirthInfoModal({
   const [gender, setGender] = useState<'male' | 'female' | ''>(seed?.gender || '')
   const [city, setCity] = useState(seed?.city || '')
   // 사용자가 [저장하고 시작] 눌렀는데 isValid=false 일 때 어느 필드가
-  // 비었는지 inline 안내. silent disabled 회귀 fix. 채우는 즉시 사라짐.
-  const [missingNotice, setMissingNotice] = useState<string | null>(null)
+  // 비었는지 inline 안내(알림 줄 + 칸 표지). silent disabled 회귀 fix. 다 채우는 즉시 사라짐.
+  const [triedSave, setTriedSave] = useState(false)
 
   // Coordinates + timezone resolved from the city picker. Persisted so the
   // counselor / calendar / fortune chain can compute the hour pillar and
@@ -104,17 +129,17 @@ export default function BirthInfoModal({
   // 빠진 필드를 채우는 순간 안내가 사라지게. city + latitude 도 같이 — 사용자가
   // 자동완성에서 도시를 고르면 lat 가 채워지면서 안내 자동 사라짐.
   useEffect(() => {
-    if (!missingNotice) return
+    if (!triedSave) return
     const stillMissing =
       !birthDate ||
       (gender !== 'male' && gender !== 'female') ||
       (!timeUnknown && !birthTime) ||
       (Boolean(city.trim()) && latitude == null)
-    if (!stillMissing) setMissingNotice(null)
-  }, [missingNotice, birthDate, gender, timeUnknown, birthTime, city, latitude])
+    if (!stillMissing) setTriedSave(false)
+  }, [triedSave, birthDate, gender, timeUnknown, birthTime, city, latitude])
 
-  // 불러오기 — 내 정보 + 등록된 지인
-  const [loadOpen, setLoadOpen] = useState(false)
+  // 불러오기 — 내 정보 + 등록된 지인(네이티브 select). 고른 항목을 select 에 남긴다.
+  const [loadedKey, setLoadedKey] = useState('')
   const [options, setOptions] = useState<LoadOption[]>([])
 
   useEffect(() => {
@@ -129,7 +154,7 @@ export default function BirthInfoModal({
       setOptions([
         {
           key: 'me',
-          label: isKo ? '내 정보' : 'My info',
+          label: pick(SHEET.me, lang),
           name: localSeed.name || '',
           birthDate: localSeed.birthDate,
           ...timeToState(localSeed.birthTime, localSeed.birthTimeUnknown),
@@ -154,7 +179,7 @@ export default function BirthInfoModal({
           if (u && (u.birthDate || u.birthTime)) {
             opts.push({
               key: 'me',
-              label: isKo ? '내 정보' : 'My info',
+              label: pick(SHEET.me, lang),
               sub: u.name || undefined,
               name: u.name || '',
               birthDate: u.birthDate || '',
@@ -176,7 +201,7 @@ export default function BirthInfoModal({
         if (local?.birthDate) {
           opts.push({
             key: 'me',
-            label: isKo ? '내 정보' : 'My info',
+            label: pick(SHEET.me, lang),
             name: local.name || '',
             birthDate: local.birthDate,
             ...timeToState(local.birthTime, local.birthTimeUnknown),
@@ -225,9 +250,7 @@ export default function BirthInfoModal({
     return () => {
       cancelled = true
     }
-  }, [open, isKo])
-
-  if (!open) return null
+  }, [open, lang])
 
   const applyPatch = (patch: BirthFieldsPatch) => {
     if (patch.birthDate !== undefined) setBirthDate(patch.birthDate)
@@ -256,7 +279,7 @@ export default function BirthInfoModal({
     setLatitude(o.latitude ?? null)
     setLongitude(o.longitude ?? null)
     setTimeZone(o.timeZone ?? null)
-    setLoadOpen(false)
+    setLoadedKey(o.key)
   }
 
   const effectiveTime = timeUnknown ? '00:00' : birthTime
@@ -271,23 +294,40 @@ export default function BirthInfoModal({
 
   // 어느 필드가 비었는지 — 버튼 클릭 시 안내용. 이전엔 isValid=false 면 버튼
   // 자체가 silently disabled 라 사용자가 "왜 저장 안 됨" 모르고 이탈했다.
-  // 이제 버튼은 항상 누를 수 있고, missing 이 있으면 inline 안내.
-  const missingFieldLabels: string[] = []
-  if (!birthDate) missingFieldLabels.push(isKo ? '생년월일' : 'birth date')
-  if (gender !== 'male' && gender !== 'female') missingFieldLabels.push(isKo ? '성별' : 'gender')
-  if (!effectiveTime) missingFieldLabels.push(isKo ? '태어난 시간' : 'birth time')
-  if (cityNeedsPick) missingFieldLabels.push(isKo ? '도시 목록에서 선택' : 'pick city from list')
+  // 이제 버튼은 항상 누를 수 있고, missing 이 있으면 inline 안내. 순서 = 화면 순서
+  // (첫 빈 칸에 포커스). 검사 자체는 위 isValid 와 같은 네 조건이다.
+  const missingKeys: BirthFieldKey[] = []
+  if (!birthDate) missingKeys.push('date')
+  if (!effectiveTime) missingKeys.push('time')
+  if (gender !== 'male' && gender !== 'female') missingKeys.push('gender')
+  if (cityNeedsPick) missingKeys.push('city')
+  const showMissing = triedSave && !isValid
+  const invalid = showMissing
+    ? Object.fromEntries(missingKeys.map((k) => [k, true] as const))
+    : undefined
+
+  // 빈 칸으로 포커스 — 날짜는 아직 안 고른 첫 칸(년 · 월 · 일), 성별은 첫 라디오.
+  const focusField = (key: BirthFieldKey) => {
+    const ids = birthFieldIds(FIELD_ID_PREFIX)
+    let target: HTMLElement | null = null
+    if (key === 'date') {
+      const parts = [ids.year, ids.month, ids.day].map(
+        (i) => document.getElementById(i) as HTMLSelectElement | null
+      )
+      target = parts.find((el) => el && !el.value) ?? parts[0]
+    } else {
+      target = document.getElementById(key === 'gender' ? ids.genderFemale : ids[key])
+    }
+    target?.focus()
+  }
 
   const handleSave = async () => {
     if (!isValid) {
-      setMissingNotice(
-        isKo
-          ? `${josa(missingFieldLabels.join(' · '), '을/를')} 입력해주세요`
-          : `Please fill in: ${missingFieldLabels.join(', ')}`
-      )
+      setTriedSave(true)
+      if (missingKeys[0]) focusField(missingKeys[0])
       return
     }
-    setMissingNotice(null)
+    setTriedSave(false)
     const trimmedName = name.trim()
     const trimmedCity = city.trim() || undefined
     // Only persist coords/tz when the city is still present. Clearing the
@@ -345,13 +385,7 @@ export default function BirthInfoModal({
   }
 
   const handleDelete = async () => {
-    const ok =
-      typeof window === 'undefined' ||
-      window.confirm(
-        isKo
-          ? '저장된 출생 정보를 삭제할까요? 다음 상담을 시작할 때 다시 입력해야 해요.'
-          : 'Delete your saved birth details? You will need to enter them again next time.'
-      )
+    const ok = typeof window === 'undefined' || window.confirm(pick(SHEET.deleteConfirm, lang))
     if (!ok) return
     clearBirthInfo()
     // 로그인 사용자는 서버 프로필도 비워야 다음 동기화 때 옛 값이 다시
@@ -374,81 +408,112 @@ export default function BirthInfoModal({
     onDeleted?.()
   }
 
+  const footer = (
+    <div className={styles.foot}>
+      {showMissing ? (
+        <Notice
+          locale={lang}
+          label={pick(FIELDS.missing, lang)}
+          className={styles.notice}
+          testId="birth-missing"
+        >
+          {pick(SHEET.stillNeeded, lang)}{' '}
+          {missingKeys.map((k, i) => (
+            <Fragment key={k}>
+              <button type="button" onClick={() => focusField(k)}>
+                {pick(MISSING_ITEMS[k], lang)}
+              </button>
+              {i === missingKeys.length - 1 ? '.' : ', '}
+            </Fragment>
+          ))}
+        </Notice>
+      ) : null}
+      <div className={styles.actions}>
+        <V9Button variant="line" className={styles.cancel} onClick={onClose}>
+          {pick(SHEET.cancel, lang)}
+        </V9Button>
+        <V9Button variant="dark" arrow className={styles.save} onClick={handleSave}>
+          {submitLabel ?? pick(SHEET.save, lang)}
+        </V9Button>
+      </div>
+      {seed?.birthDate ? (
+        <V9Button variant="link" className={styles.delete} onClick={handleDelete}>
+          {pick(SHEET.delete, lang)}
+        </V9Button>
+      ) : null}
+    </div>
+  )
+
   return (
-    <div
-      ref={trapRef}
-      className={styles.modalOverlay}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="birth-info-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose()
-      }}
+    <V9Sheet
+      open={open}
+      onClose={onClose}
+      locale={lang}
+      eyebrow={pick(SHEET.eyebrow, lang)}
+      eyebrowEnd={pick(persist ? SHEET.eyebrowEnd : SHEET.eyebrowEndTemp, lang)}
+      title={title ?? pick(SHEET.title, lang)}
+      titleSize="lg"
+      height="tall"
+      width={480}
+      describedBy={subId}
+      footer={footer}
+      testId="birth-sheet"
     >
-      <div className={styles.modalCard}>
-        <h2 id="birth-info-title" className={styles.modalTitle}>
-          {title ?? (isKo ? '출생 정보 입력' : 'Enter your birth details')}
-        </h2>
-        <p className={styles.modalSubtitle}>
-          {/* 시간 모름은 00:00 으로 계산하지 않는다 — birthTime null + birthTimeUnknown 으로 저장하고
-              엔진은 연 · 월 · 일 세 기둥만 읽는다(결정 9, QA COPY-9). */}
-          {isKo
-            ? '한 번 입력하면 모든 서비스에서 자동으로 사용돼요. 태어난 시간을 모르면 연·월·일만으로 읽어요.'
-            : 'Saved once, reused across every service. If you don’t know your birth time, we read the year, month and day only.'}
-        </p>
+      {/* 시간 모름은 00:00 으로 계산하지 않는다 — birthTime null + birthTimeUnknown 으로 저장하고
+          엔진은 연 · 월 · 일 세 기둥만 읽는다(결정 9, QA COPY-9). 도움말은 체크 바로 아래. */}
+      <p id={subId} className={styles.sub}>
+        {pick(persist ? SHEET.sub : SHEET.subTemp, lang)}
+      </p>
+
+      <div className={styles.body}>
+        <PillarSlots locale={lang} hourHidden={timeUnknown} />
 
         {options.length > 0 && (
-          <div style={{ position: 'relative' }}>
-            <button
-              type="button"
-              onClick={() => setLoadOpen((v) => !v)}
-              className={styles.modalLoadButton}
+          <div className={FIELD_CLASSES.field}>
+            <label htmlFor={loadId} className={FIELD_CLASSES.label}>
+              {pick(SHEET.load, lang)}
+            </label>
+            <select
+              id={loadId}
+              className={FIELD_CLASSES.input}
+              value={loadedKey}
+              onChange={(e) => {
+                const o = options.find((x) => x.key === e.target.value)
+                if (o) applyOption(o)
+              }}
             >
-              <Download size={14} />
-              {isKo ? '저장된 정보 불러오기' : 'Load saved info'}
-              <ChevronDown size={14} style={{ marginLeft: 'auto' }} />
-            </button>
-            {loadOpen && (
-              <ul role="listbox" className={styles.modalLoadList}>
-                {options.map((o) => (
-                  <li key={o.key}>
-                    <button
-                      type="button"
-                      className={styles.modalLoadItem}
-                      onClick={() => applyOption(o)}
-                    >
-                      <span style={{ fontWeight: 600 }}>{o.label}</span>
-                      {o.sub && (
-                        <span style={{ marginLeft: 6, fontSize: '0.78rem', opacity: 0.6 }}>
-                          · {o.sub}
-                        </span>
-                      )}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+              <option value="">{pick(SHEET.loadPlaceholder, lang)}</option>
+              {options.map((o) => (
+                <option key={o.key} value={o.key}>
+                  {o.sub ? `${o.label} · ${o.sub}` : o.label}
+                </option>
+              ))}
+            </select>
           </div>
         )}
 
-        <div className={styles.modalField}>
-          <label htmlFor="birth-info-name" className={styles.modalLabel}>
-            {isKo ? '이름' : 'Name'}
-          </label>
+        <div className={FIELD_CLASSES.field}>
+          <div className={FIELD_CLASSES.labelRow}>
+            <label htmlFor="birth-info-name" className={FIELD_CLASSES.label}>
+              {pick(SHEET.name, lang)}
+            </label>
+            <span className={FIELD_CLASSES.quietTag}>{pick(FIELDS.optional, lang)}</span>
+          </div>
           <input
             id="birth-info-name"
             type="text"
-            className={styles.modalInput}
+            className={FIELD_CLASSES.input}
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder={isKo ? '이름 (선택)' : 'Name (optional)'}
+            placeholder={pick(SHEET.namePlaceholder, lang)}
             maxLength={64}
             autoComplete="name"
           />
         </div>
 
         <BirthInfoFields
-          locale={locale}
+          locale={lang}
+          idPrefix={FIELD_ID_PREFIX}
           birthDate={birthDate}
           birthTime={birthTime}
           timeUnknown={timeUnknown}
@@ -456,50 +521,43 @@ export default function BirthInfoModal({
           city={city}
           latitude={latitude}
           onChange={applyPatch}
-          classes={{
-            field: styles.modalField,
-            label: styles.modalLabel,
-            input: styles.modalInput,
-            row: styles.modalRow,
-            // 체크 줄 · 도움말 · 도시 목록도 흰 카드 톤으로 넘긴다. 예전엔 안 넘겨서
-            // BirthInfoFields 의 기본값(다크 테마 near-white 글자 · 남색 목록)이 흰 카드
-            // 위에 떠 '출생 시간 모름' 글자가 거의 안 보였다.
-            checkboxLabel: styles.modalCheckboxLabel,
-            helper: styles.modalHelper,
-            suggestionList: styles.modalSuggestionList,
-            suggestionItem: styles.modalSuggestionItem,
-            // 체크박스 흰 박스 + 골드 체크. html 의 color-scheme:dark 가
-            // 그대로 적용되면 native checkbox 가 검정으로 렌더됨 — light 모달
-            // 카드 위에서 어색해서 [color-scheme:light] 로 강제.
-            checkbox: 'h-3.5 w-3.5 cursor-pointer accent-[#a07a3c] [color-scheme:light]',
-          }}
+          // v9 칸 모양 — checkboxLabel · helper · 도시 목록까지 넘긴다(빠뜨리면 '출생 시간을 몰라요' 가
+          // 어두운 기본 톤으로 돌아간다). 시트 모양: fieldset · 라디오 알약 · 'Missing' 표지.
+          classes={FIELD_CLASSES}
+          sheet={{ invalid }}
         />
-
-        {/* 빠진 필드 안내 — 사용자가 [저장하고 시작] 눌렀는데 isValid=false 면
-            여기 inline 으로 무엇이 빠졌는지 한 줄. 채우는 즉시 사라짐. */}
-        {missingNotice && (
-          <p
-            role="alert"
-            className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-[13px] font-medium text-amber-900"
-          >
-            {missingNotice}
-          </p>
-        )}
-
-        <div className={styles.modalActions}>
-          {seed?.birthDate && (
-            <button type="button" className={styles.modalDelete} onClick={handleDelete}>
-              {isKo ? '삭제' : 'Delete'}
-            </button>
-          )}
-          <button type="button" className={styles.modalCancel} onClick={onClose}>
-            {isKo ? '취소' : 'Cancel'}
-          </button>
-          <button type="button" className={styles.modalSave} onClick={handleSave}>
-            {submitLabel ?? (isKo ? '저장하고 시작' : 'Save & start')}
-          </button>
-        </div>
       </div>
+    </V9Sheet>
+  )
+}
+
+/**
+ * 기둥 자리(그림, 계산 없음) — 연 · 월 · 일 · 시 네 빈 칸. 시간 모름이면 시주 칸이 점선(ElementTile
+ * hidden)으로 바뀌고 'not read' 가 붙는다. 이름은 role="img" 의 aria-label 하나로 읽힌다.
+ */
+function PillarSlots({ locale, hourHidden }: { locale: Lang; hourHidden: boolean }) {
+  const slots = [SHEET.slotYear, SHEET.slotMonth, SHEET.slotDay, SHEET.slotHour]
+  return (
+    <div
+      role="img"
+      aria-label={pick(hourHidden ? SHEET.slotsLabelNoHour : SHEET.slotsLabel, locale)}
+      className={[styles.slots, locale === 'ko' ? styles.ko : ''].filter(Boolean).join(' ')}
+      data-birth-slots={hourHidden ? 'no-hour' : 'four'}
+    >
+      {slots.map((label, i) => {
+        const hidden = hourHidden && i === slots.length - 1
+        return (
+          <div key={label.en} className={styles.slot}>
+            <span className={styles.slotLabel}>{pick(label, locale)}</span>
+            {hidden ? (
+              <ElementTile hidden size="md" />
+            ) : (
+              <span className={styles.slotBox} data-slot="empty" />
+            )}
+            <span className={styles.slotNote}>{hidden ? pick(SHEET.notRead, locale) : null}</span>
+          </div>
+        )
+      })}
     </div>
   )
 }
