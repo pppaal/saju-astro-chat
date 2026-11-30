@@ -61,6 +61,12 @@ vi.mock('@/lib/http', () => ({
   fetchWithRetry: (...args: any[]) => mockFetchWithRetry(...args),
 }))
 
+// --- funnel beacon (S0c) ------------------------------------------------------
+const mockTrackFunnel = vi.fn()
+vi.mock('@/lib/metrics/trackFunnel', () => ({
+  trackFunnel: (...args: unknown[]) => mockTrackFunnel(...args),
+}))
+
 // --- CSS module + misc children --------------------------------------------
 vi.mock('@/app/pricing/pricing.module.css', () => ({
   default: new Proxy({}, { get: (_t, k: string) => k }),
@@ -111,6 +117,8 @@ beforeEach(() => {
   mockRequireLogin.mockReset()
   mockToast.error.mockReset()
   mockFetchWithRetry.mockReset()
+  mockTrackFunnel.mockReset()
+  window.sessionStorage.clear()
   // jsdom: no real navigation; stub window.location.href assignment.
   delete (window as any).location
   ;(window as any).location = { href: 'http://localhost:3000/pricing', host: 'localhost:3000' }
@@ -308,5 +316,50 @@ describe('PricingPageClient', () => {
     fireEvent.click(screen.getByText('refund-close'))
     expect(screen.queryByTestId('refund-modal')).toBeNull()
     expect(mockFetchWithRetry).not.toHaveBeenCalled()
+  })
+})
+
+describe('PricingPageClient — 퍼널 계측 (S0c)', () => {
+  const calls = (event: string) => mockTrackFunnel.mock.calls.filter((c) => c[0] === event)
+
+  it('마운트당 pricing.viewed 한 번 (다시 렌더돼도 한 번)', () => {
+    const { rerender } = renderPage('en')
+    rerender(<PricingPageClient initialLocale="en" initialCopy={initialCopy} usdEnabled />)
+    expect(calls('pricing.viewed')).toEqual([['pricing.viewed']])
+  })
+
+  it('팩 클릭은 pricing.pack_clicked {pack} — 게스트도 센다(로그인 모달로 감)', () => {
+    renderPage('en')
+    fireEvent.click(screen.getAllByRole('button', { name: 'Buy now' })[1])
+    expect(calls('pricing.pack_clicked')).toEqual([['pricing.pack_clicked', { pack: 'standard' }]])
+    expect(mockRequireLogin).toHaveBeenCalledTimes(1)
+  })
+
+  it('Stripe URL 을 받아 떠날 때만 checkout.started {pack, surface:pricing}', async () => {
+    mockSession.status = 'authenticated'
+    mockSession.data = { user: { email: 'me@user.com' } }
+    mockFetchWithRetry.mockResolvedValue({
+      status: 200,
+      json: async () => ({ success: true, data: { url: 'https://stripe.test/checkout' } }),
+    })
+    renderPage('en')
+    fireEvent.click(screen.getAllByRole('button', { name: 'Buy now' })[2])
+    expect(calls('checkout.started')).toHaveLength(0)
+    fireEvent.click(screen.getByText('refund-confirm'))
+    await waitFor(() => expect(window.location.href).toBe('https://stripe.test/checkout'))
+    expect(calls('checkout.started')).toEqual([
+      ['checkout.started', { pack: 'plus', surface: 'pricing' }],
+    ])
+  })
+
+  it('체크아웃이 열리지 않으면 checkout.started 를 세지 않는다', async () => {
+    mockSession.status = 'authenticated'
+    mockSession.data = { user: { email: 'me@user.com' } }
+    mockFetchWithRetry.mockResolvedValue({ status: 500, json: async () => ({ success: false }) })
+    renderPage('en')
+    fireEvent.click(screen.getAllByRole('button', { name: 'Buy now' })[0])
+    fireEvent.click(screen.getByText('refund-confirm'))
+    await waitFor(() => expect(mockToast.error).toHaveBeenCalled())
+    expect(calls('checkout.started')).toHaveLength(0)
   })
 })

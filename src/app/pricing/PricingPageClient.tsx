@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useCallback, useState, useEffect } from 'react'
+import { useCallback, useState, useEffect, useRef } from 'react'
 import { useSession } from 'next-auth/react'
 import { useI18n } from '@/i18n/I18nProvider'
 import EngineMoatBanner from '@/components/marketing/EngineMoatBanner'
@@ -10,6 +10,8 @@ import { isPlaceholderTranslation, toSafeFallbackText } from '@/i18n/utils'
 import BackButton from '@/components/ui/BackButton'
 import { useToast } from '@/components/ui/Toast'
 import { logger } from '@/lib/logger'
+import { recordCheckoutStarted } from '@/lib/metrics/funnelMarkers'
+import { trackFunnel } from '@/lib/metrics/trackFunnel'
 import styles from './pricing.module.css'
 import {
   CREDIT_PACKS,
@@ -157,6 +159,14 @@ export default function PricingPageClient({
   const [emailPendingPack, setEmailPendingPack] = useState<CreditPackType | null>(null)
   const baseCreditPriceUsd = CREDIT_PACKS.mini.perCreditUsd
 
+  // 퍼널 계측(S0c) — 페이지 마운트당 pricing.viewed 한 번(StrictMode 이중 실행에도 한 번).
+  const viewedRef = useRef(false)
+  useEffect(() => {
+    if (viewedRef.current) return
+    viewedRef.current = true
+    trackFunnel('pricing.viewed')
+  }, [])
+
   useEffect(() => {
     if (typeof window === 'undefined') {
       return
@@ -229,6 +239,8 @@ export default function PricingPageClient({
   //    누락) → EmailCollectionModal 로 이메일 보충.
   // 2) email 있으면 → RefundConsentModal 로 진행.
   function handleBuyCredit(packId: CreditPackType) {
+    // 팩 선택 — 게스트(로그인 모달로 감)도 센다. 이 단계의 분모가 '고른 사람'이다.
+    trackFunnel('pricing.pack_clicked', { pack: packId })
     if (authStatus !== 'authenticated') {
       // 로그인 유도 모달을 띄운다(바로 구글로 튕기지 않음). 로그인 후 이 페이지로
       // 복귀하도록 현재 URL 을 callbackUrl 로 넘긴다.
@@ -295,6 +307,7 @@ export default function PricingPageClient({
             ? (obj as { url: string }).url
             : null
       if (checkoutUrl) {
+        recordCheckoutStarted(packId, 'pricing')
         window.location.href = checkoutUrl
       } else {
         // 디버그용 코드/HTTP status 는 logger 로만 남기고 (Sentry 등에서 추적),

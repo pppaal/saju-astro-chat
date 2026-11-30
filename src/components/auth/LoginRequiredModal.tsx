@@ -2,10 +2,13 @@
 
 import { getProviders } from 'next-auth/react'
 import { usePathname } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useFocusTrap } from '@/hooks/useFocusTrap'
 import { useI18n } from '@/i18n/I18nProvider'
+import { funnelSurfaceForPath } from '@/lib/metrics/funnelEvents'
+import { markSigninStarted } from '@/lib/metrics/funnelMarkers'
+import { trackFunnel } from '@/lib/metrics/trackFunnel'
 import GoogleLoginPanel from './GoogleLoginPanel'
 
 interface LoginRequiredModalProps {
@@ -58,6 +61,21 @@ export default function LoginRequiredModal({
     }
     void getProviders().then((p) => setProvidersReady(Boolean(p?.google)))
   }, [isOpen])
+
+  // 퍼널 계측(S0c) — 열릴 때마다 signin.shown 한 번. 표면은 경로에서만 정한다(쿼리 · 콜백 URL 은
+  // 보내지 않는다). 완료(signin.completed)는 OAuth 왕복 뒤 LoginModalProvider 가 센다.
+  const surface = funnelSurfaceForPath(pathname)
+  const shownRef = useRef(false)
+  useEffect(() => {
+    if (!isOpen) {
+      shownRef.current = false
+      return
+    }
+    // 열림 1회만 — 열린 채로 경로가 바뀌어도 다시 세지 않는다.
+    if (shownRef.current) return
+    shownRef.current = true
+    trackFunnel('signin.shown', { surface })
+  }, [isOpen, surface])
 
   if (!isOpen || !mounted) {
     return null
@@ -155,6 +173,7 @@ export default function LoginRequiredModal({
             callbackUrl={callbackUrl || pathname}
             providersReady={providersReady}
             variant="light"
+            onSignInStart={() => markSigninStarted(surface)}
           />
         </div>
       </div>

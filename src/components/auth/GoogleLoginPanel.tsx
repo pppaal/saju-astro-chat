@@ -25,6 +25,8 @@ interface GoogleLoginPanelProps {
   // 'dark' = 다크 배경(기본). 'light' = 흰 배경(예: premium-white 드로어).
   // light 일 때 흰 글자/연한 cyan 링크가 안 보이는 문제를 막기 위해 색 반전.
   variant?: 'dark' | 'light'
+  // OAuth 로 떠나기 직전(signIn 호출 직전) 한 번 — 퍼널 계측용(로그인 모달이 표식을 남긴다).
+  onSignInStart?: () => void
 }
 
 // 카카오 로그인 잠정 숨김(2026-07) — 글로벌(영어) 포커스 전환. 다시 켜려면 이
@@ -84,6 +86,7 @@ export default function GoogleLoginPanel({
   className,
   panelId,
   variant = 'dark',
+  onSignInStart,
 }: GoogleLoginPanelProps) {
   const isKo = locale === 'ko'
   const isLight = variant === 'light'
@@ -141,6 +144,7 @@ export default function GoogleLoginPanel({
       handleOpenExternal()
       return
     }
+    onSignInStart?.()
     void signIn(provider, { callbackUrl })
   }
 

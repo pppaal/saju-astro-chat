@@ -1,11 +1,14 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import { useI18n } from '@/i18n/I18nProvider'
 import { useModalDismiss, useModalTransition } from '@/hooks/useModalA11y'
 import { useFocusTrap } from '@/hooks/useFocusTrap'
+import { funnelSurfaceForPath } from '@/lib/metrics/funnelEvents'
+import { recordCheckoutStarted } from '@/lib/metrics/funnelMarkers'
+import { trackFunnel } from '@/lib/metrics/trackFunnel'
 import styles from './CreditDepletedModal.module.css'
 
 interface CreditDepletedModalProps {
@@ -29,6 +32,29 @@ export default function CreditDepletedModal({
   useEffect(() => {
     setMounted(true)
   }, [])
+
+  // 퍼널 계측(S0c) — 열릴 때마다 paywall.shown 한 번(어느 화면에서 떴는지만). 이번 열림의
+  // 결말(구매 쪽으로 감 / 닫음)은 한 번만 센다 — 닫히는 애니메이션 중 두 번째 클릭은 무시.
+  const openSettledRef = useRef(true)
+  useEffect(() => {
+    if (!isOpen) return
+    openSettledRef.current = false
+    trackFunnel('paywall.shown', {
+      surface: funnelSurfaceForPath(
+        typeof window === 'undefined' ? null : window.location.pathname
+      ),
+    })
+  }, [isOpen])
+  const settleOpen = useCallback(() => {
+    if (openSettledRef.current) return false
+    openSettledRef.current = true
+    return true
+  }, [])
+  // 닫기(✕ · 나중에 · 바깥 클릭 · Esc) — 구매 없이 닫은 것만 paywall.dismissed.
+  const dismiss = useCallback(() => {
+    if (settleOpen()) trackFunnel('paywall.dismissed')
+    onClose()
+  }, [onClose, settleOpen])
 
   // 첫구매 한정 스타터팩 자격 — 모달이 열릴 때 1회 조회. 자격 있으면 인라인
   // 미끼 오퍼를 띄워 /pricing 평면그리드로 보내지 않고 피크 순간에 전환시킨다.
@@ -93,6 +119,7 @@ export default function CreditDepletedModal({
       const inner = (data?.data ?? data ?? {}) as Record<string, unknown>
       const url = typeof inner.url === 'string' ? inner.url : null
       if (url) {
+        recordCheckoutStarted('starter', 'paywall')
         window.location.href = url
         return
       }
@@ -115,7 +142,7 @@ export default function CreditDepletedModal({
   }
 
   // Esc 닫기 + body 스크롤 잠금 (공용 훅).
-  useModalDismiss(isOpen, onClose)
+  useModalDismiss(isOpen, dismiss)
 
   if (!isVisible || !mounted) {
     return null
@@ -154,7 +181,7 @@ export default function CreditDepletedModal({
     <div
       ref={trapRef}
       className={`${styles.overlay} ${isAnimating ? styles.overlayVisible : ''}`}
-      onClick={onClose}
+      onClick={dismiss}
       role="dialog"
       aria-modal="true"
       aria-labelledby="credit-modal-title"
@@ -215,7 +242,10 @@ export default function CreditDepletedModal({
               </div>
               <button
                 className={styles.starterButton}
-                onClick={handleStarterCheckout}
+                onClick={() => {
+                  if (!starterBusy && settleOpen()) trackFunnel('paywall.starter_clicked')
+                  void handleStarterCheckout()
+                }}
                 disabled={starterBusy}
                 autoFocus
               >
@@ -228,7 +258,15 @@ export default function CreditDepletedModal({
         )}
 
         <div className={styles.buttons}>
-          <button className={styles.purchaseButton} onClick={handlePurchase} autoFocus={!starter}>
+          <button
+            className={styles.purchaseButton}
+            onClick={() => {
+              // 옛 모달엔 팩 선택이 없다 — "크레딧 구매 / 모든 팩 보기"(→ /pricing)가 팩 쪽 선택이다.
+              if (settleOpen()) trackFunnel('paywall.pack_clicked')
+              handlePurchase()
+            }}
+            autoFocus={!starter}
+          >
             <span className={styles.buttonIcon} aria-hidden="true">
               ✦
             </span>
@@ -236,14 +274,14 @@ export default function CreditDepletedModal({
               ? t('credits.seeAllPacks', 'See all packs')
               : t('credits.purchase', 'Buy credits')}
           </button>
-          <button className={styles.laterButton} onClick={onClose}>
+          <button className={styles.laterButton} onClick={dismiss}>
             {t('common.later', 'Later')}
           </button>
         </div>
 
         <button
           className={styles.closeButton}
-          onClick={onClose}
+          onClick={dismiss}
           aria-label={t('common.close', 'Close')}
         >
           ✕

@@ -4,6 +4,8 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { useSession } from 'next-auth/react'
 import LoginRequiredModal from '@/components/auth/LoginRequiredModal'
 import { CREDIT_MODAL_EVENT } from '@/lib/api/client'
+import { takeSigninMarker } from '@/lib/metrics/funnelMarkers'
+import { trackFunnel } from '@/lib/metrics/trackFunnel'
 
 interface LoginModalContextType {
   // 로그인 모달을 띄운다. callbackUrl 을 주면 로그인 후 그 경로로 복귀.
@@ -38,6 +40,15 @@ export function LoginModalProvider({ children }: { children: ReactNode }) {
     window.addEventListener(CREDIT_MODAL_EVENT, onSignal)
     return () => window.removeEventListener(CREDIT_MODAL_EVENT, onSignal)
   }, [])
+
+  // 퍼널 계측(S0c) — 로그인 모달의 구글 버튼으로 떠났던 탭이 인증된 채 돌아오면
+  // signin.completed 한 번(표식은 꺼내면서 지운다). 메뉴 · /auth/signin 로그인은 세지 않는다.
+  const { status } = useSession()
+  useEffect(() => {
+    if (status !== 'authenticated') return
+    const marker = takeSigninMarker()
+    if (marker) trackFunnel('signin.completed', marker.surface ? { surface: marker.surface } : {})
+  }, [status])
 
   return (
     <LoginModalContext.Provider value={{ showLogin, hideLogin }}>

@@ -3,6 +3,7 @@
 import { createContext, useContext, useState, useCallback, useEffect, ReactNode } from 'react'
 import CreditDepletedModal from '@/components/ui/CreditDepletedModal'
 import { CREDIT_MODAL_EVENT, type CreditModalKind } from '@/lib/api/client'
+import { recordCheckoutCancelReturn } from '@/lib/metrics/funnelMarkers'
 
 interface CreditModalContextType {
   showDepleted: () => void
@@ -65,6 +66,18 @@ export function CreditModalProvider({ children }: { children: ReactNode }) {
     window.addEventListener(CREDIT_MODAL_EVENT, onSignal)
     return () => window.removeEventListener(CREDIT_MODAL_EVENT, onSignal)
   }, [showDepleted])
+
+  // 퍼널 계측(S0c) — Stripe 로 떠난 탭이 결제를 끝내지 않고 돌아왔는지(취소 링크 → /pricing,
+  // 브라우저 뒤로가기 → bfcache 복원). 이 provider 는 모든 페이지에 한 번 마운트되므로 여기서 본다.
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    recordCheckoutCancelReturn(window.location.pathname)
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) recordCheckoutCancelReturn(window.location.pathname)
+    }
+    window.addEventListener('pageshow', onPageShow)
+    return () => window.removeEventListener('pageshow', onPageShow)
+  }, [])
 
   return (
     <CreditModalContext.Provider value={{ showDepleted, showLowCredits, checkAndShowModal }}>
