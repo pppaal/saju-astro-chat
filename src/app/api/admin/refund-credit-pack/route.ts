@@ -15,7 +15,7 @@ import {
   claimBonusPurchaseForRefund,
   rollbackBonusPurchaseRefundClaim,
 } from '@/lib/credits/creditService'
-import { reverseReferralRewardOnRefund } from '@/lib/referral'
+import { refereeBonusUsedSince, reverseReferralRewardOnRefund } from '@/lib/referral'
 import { getStripeOrNull } from '@/lib/stripe/client'
 import { formulaFeeMinorUnits } from '@/lib/payments/stripeFees'
 import { asMinor } from '@/lib/payments/money'
@@ -161,6 +161,12 @@ export const POST = withApiMiddleware(
     const refundAmount = Math.max(0, originalAmount - feeWithheld)
     if (refundAmount <= 0) {
       return apiError(ErrorCodes.BAD_REQUEST, 'refund_amount_zero')
+    }
+
+    // O4 FIFO 패리티 — non-force 는 me/refund-credit-pack 과 같은 기준: 이 구매 뒤에 받은 피추천
+    // 보너스를 쓰기 시작했으면 '사용됨'(refereeBonusUsedSince 주석). force 는 우회(어드민 판단).
+    if (!force && (await refereeBonusUsedSince(purchase.userId, purchase.createdAt))) {
+      return apiError(ErrorCodes.BAD_REQUEST, 'referral_bonus_used')
     }
 
     // 4) 원자적 claim + 회수 — Stripe 환불 *전에*. me/refund-credit-pack 과

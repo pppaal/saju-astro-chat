@@ -540,8 +540,8 @@ export default function PricingPageClient({
           </div>
           <div>
             {isKo
-              ? `© 2026 destinypal.com · 모든 가격 ${taxLabel} · 구매한 크레딧은 구매일로부터 ${PURCHASED_CREDIT_VALIDITY_MONTHS}개월 유효`
-              : `© 2026 destinypal.com · ${taxLabel} on all prices · Purchased credits valid ${PURCHASED_CREDIT_VALIDITY_MONTHS} months from purchase`}
+              ? `© 2026 destinypal.com · 모든 가격 ${taxLabel} · 새로 구매한 팩은 구매일로부터 ${PURCHASED_CREDIT_VALIDITY_MONTHS}개월 유효`
+              : `© 2026 destinypal.com · ${taxLabel} on all prices · New packs valid ${PURCHASED_CREDIT_VALIDITY_MONTHS} months from purchase`}
           </div>
         </footer>
       </div>

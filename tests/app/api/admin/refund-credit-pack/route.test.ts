@@ -26,7 +26,8 @@ vi.mock('@/lib/security/csrf', () => ({ csrfGuard: vi.fn(() => null) }))
 
 vi.mock('@/lib/db/prisma', () => ({
   prisma: {
-    bonusCreditPurchase: { findFirst: vi.fn() },
+    // count — refereeBonusUsedSince(O4 FIFO 패리티 가드)가 쓴다.
+    bonusCreditPurchase: { findFirst: vi.fn(), count: vi.fn() },
     userCredits: { findUnique: vi.fn() },
     $transaction: vi.fn(),
   },
@@ -100,6 +101,7 @@ function setupHappyPath(overrides?: { used?: number; ageDays?: number }) {
   } as any)
 
   vi.mocked(prisma.userCredits.findUnique).mockResolvedValue({ userId: 'user-1' } as any)
+  vi.mocked(prisma.bonusCreditPurchase.count).mockResolvedValue(0)
 
   // 기본: claim 성공(count 1). TOCTOU 테스트에서 setupTx(0) 로 덮어쓴다.
   setupTx(1)
@@ -224,6 +226,33 @@ describe('POST /api/admin/refund-credit-pack', () => {
       setupHappyPath({ used: 50, ageDays: 90 })
       const res = await POST(makeRequest({ stripePaymentId: 'pi_1', force: true }))
       expect(res.status).toBe(200)
+    })
+
+    // O4: 이 구매 뒤에 받은 피추천 보너스가 팩보다 먼저 소진된다 — 보너스를 썼으면 me/ 와 같이
+    // '사용됨'으로 보고 현금 미이동(refereeBonusUsedSince). force 는 어드민 판단으로 우회.
+    it('returns 400 referral_bonus_used without force when a later referee bonus was used', async () => {
+      setupHappyPath()
+      vi.mocked(prisma.bonusCreditPurchase.count).mockResolvedValue(1)
+      const res = await POST(makeRequest({ stripePaymentId: 'pi_1' }))
+      expect(res.status).toBe(400)
+      expect((await res.json()).error.message).toBe('referral_bonus_used')
+      expect(prisma.bonusCreditPurchase.count).toHaveBeenCalledWith({
+        where: expect.objectContaining({
+          userId: 'user-1',
+          source: 'referral',
+          createdAt: { gte: expect.any(Date) },
+        }),
+      })
+      expect(prisma.$transaction).not.toHaveBeenCalled()
+      expect(stripeMock.refunds.create).not.toHaveBeenCalled()
+    })
+
+    it('force=true skips the referee-bonus check', async () => {
+      setupHappyPath()
+      vi.mocked(prisma.bonusCreditPurchase.count).mockResolvedValue(1)
+      const res = await POST(makeRequest({ stripePaymentId: 'pi_1', force: true }))
+      expect(res.status).toBe(200)
+      expect(prisma.bonusCreditPurchase.count).not.toHaveBeenCalled()
     })
   })
 

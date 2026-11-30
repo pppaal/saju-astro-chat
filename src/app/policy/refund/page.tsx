@@ -6,10 +6,17 @@ import PolicyDocument, {
 } from '../_components/PolicyDocument'
 import { SUPPORT_EMAIL } from '@/lib/config/contact'
 import { CREDIT_PACKS } from '@/lib/config/pricing'
-import { PURCHASED_CREDIT_VALIDITY_MONTHS } from '@/lib/config/creditValidity'
+import {
+  BONUS_GRANT_VALIDITY_MONTHS,
+  FREE_CREDIT_VALIDITY_DAYS,
+  LEGACY_PURCHASED_CREDIT_VALIDITY_MONTHS,
+  PURCHASED_CREDIT_VALIDITY_MONTHS,
+  PURCHASED_CREDIT_VALIDITY_SINCE,
+} from '@/lib/config/creditValidity'
 
 const PSP_NAME = 'Stripe'
-const EFFECTIVE_DATE = '2026-05-27'
+// O4 개정(구매 크레딧 12개월 + 전환 문구) — PURCHASED_CREDIT_VALIDITY_SINCE 와 같은 날 이후여야 한다.
+const EFFECTIVE_DATE = '2026-12-01'
 // 환불 예시의 팩 크기는 pricing.ts(SSOT)에서 읽는다 — 팩 개편 때 문구가 낡지 않도록.
 const PLUS_CREDITS = CREDIT_PACKS.plus.credits
 
@@ -46,6 +53,7 @@ A) UNUSED Credits (within 7 days of purchase):
 - A refund is available only if zero credits have been used.
 - The refund request must be submitted within 7 days of the purchase date.
 - After 7 days, even unused credits are non-refundable.
+- If this purchase earned you a referral bonus and you have started using that bonus, the pack counts as used and is non-refundable.
 - The payment-processing fee is withheld from the refund: approximately 3.5% plus a fixed
   fee in the currency you paid in (₩300 for KRW payments, $0.30 for USD payments). This fee
   is not returned by the payment processor (Stripe) on refunds.
@@ -56,7 +64,8 @@ B) PARTIALLY USED Credits:
 - Example: if you purchase a ${PLUS_CREDITS}-credit Plus Pack and use 1 credit, the remaining ${PLUS_CREDITS - 1} credits are not refundable.
 
 C) Credit Validity and Expiration:
-- Purchased credits are valid for ${PURCHASED_CREDIT_VALIDITY_MONTHS} months from the purchase date.
+- Purchased credits are valid for ${PURCHASED_CREDIT_VALIDITY_MONTHS} months from the purchase date. Packs purchased before ${PURCHASED_CREDIT_VALIDITY_SINCE} keep the expiry date shown in your purchase history (${LEGACY_PURCHASED_CREDIT_VALIDITY_MONTHS} months from the purchase date).
+- Free credits: the sign-up bonus is valid for ${FREE_CREDIT_VALIDITY_DAYS} days, and referral, promotional and gift credits are valid for ${BONUS_GRANT_VALIDITY_MONTHS} months from the date they are granted.
 - Expired credits cannot be refunded, extended, or restored.
 - No reminder emails are sent before expiration.
 
@@ -77,6 +86,7 @@ A) 미사용 크레딧 (구매 후 7일 이내):
 - 크레딧을 하나도 사용하지 않은 경우에만 환불이 가능합니다.
 - 환불 요청은 구매일로부터 7일 이내에 접수해 주셔야 합니다.
 - 7일이 지난 후에는 사용하지 않은 크레딧도 환불되지 않습니다.
+- 이 구매로 추천 보너스를 받았고 그 보너스를 사용하기 시작했다면, 해당 팩은 사용한 것으로 보아 환불되지 않습니다.
 - 환불 시 결제수수료는 차감 후 환불됩니다 — 약 3.5% + 결제하신 통화의 고정 수수료
   (원화 결제 ₩300, 미화 결제 $0.30). 이는 Stripe 등 결제대행사가 환불 시
   돌려주지 않는 비용으로, 부득이한 비용(전자상거래법 제17조 단서)에 해당합니다.
@@ -87,7 +97,8 @@ B) 일부 사용한 크레딧:
 - 예시: ${PLUS_CREDITS}크레딧 플러스팩을 구매한 후 1개를 사용했다면, 남은 ${PLUS_CREDITS - 1}개에 대해서도 환불받을 수 없습니다.
 
 C) 크레딧 유효기간 및 만료:
-- 구매한 크레딧은 구매일로부터 ${PURCHASED_CREDIT_VALIDITY_MONTHS}개월간 유효합니다.
+- 구매한 크레딧은 구매일로부터 ${PURCHASED_CREDIT_VALIDITY_MONTHS}개월간 유효합니다. ${PURCHASED_CREDIT_VALIDITY_SINCE} 이전에 구매한 팩은 구매 내역에 표시된 만료일(구매일로부터 ${LEGACY_PURCHASED_CREDIT_VALIDITY_MONTHS}개월)을 따릅니다.
+- 무료 크레딧: 가입 보너스는 지급일로부터 ${FREE_CREDIT_VALIDITY_DAYS}일, 추천·프로모션·선물 크레딧은 지급일로부터 ${BONUS_GRANT_VALIDITY_MONTHS}개월간 유효합니다.
 - 만료된 크레딧은 환불·연장·복구할 수 없습니다.
 - 만료 전 별도의 알림 이메일은 발송되지 않습니다.
 

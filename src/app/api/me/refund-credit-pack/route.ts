@@ -14,7 +14,7 @@ import {
   claimBonusPurchaseForRefund,
   rollbackBonusPurchaseRefundClaim,
 } from '@/lib/credits/creditService'
-import { reverseReferralRewardOnRefund } from '@/lib/referral'
+import { refereeBonusUsedSince, reverseReferralRewardOnRefund } from '@/lib/referral'
 import { getStripeOrNull } from '@/lib/stripe/client'
 import { formulaFeeMinorUnits } from '@/lib/payments/stripeFees'
 import { asMinor } from '@/lib/payments/money'
@@ -130,6 +130,13 @@ export const POST = withApiMiddleware(
     const refundAmount = Math.max(0, originalAmount - feeWithheld)
     if (refundAmount <= 0) {
       return apiError(ErrorCodes.BAD_REQUEST, 'refund_amount_zero')
+    }
+
+    // O4 FIFO 패리티 — 이 구매 뒤에 받은 피추천 보너스(3개월)는 이제 이 팩(12개월)보다 먼저
+    // 소진된다. 보너스를 쓰기 시작했으면 O4 이전처럼 이 팩을 '사용됨'으로 보고 현금 미이동 거부
+    // (refereeBonusUsedSince 주석). claim 직전에 둬 검사–claim 사이 창을 최소화한다.
+    if (await refereeBonusUsedSince(context.userId, purchase.createdAt)) {
+      return apiError(ErrorCodes.BAD_REQUEST, 'referral_bonus_used')
     }
 
     // 3) 원자적 claim + 회수 — Stripe 환불 *전에* 수행한다. 직전엔 위 자격검사

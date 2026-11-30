@@ -66,8 +66,8 @@ export function CreditsSection({ credits, loading, purchases, locale }: Props) {
                 </p>
                 <p className="mt-2 text-[11.5px] text-[#8b857d]">
                   {locale === 'ko'
-                    ? `구매한 크레딧은 구매 후 ${PURCHASED_CREDIT_VALIDITY_MONTHS}개월간 사용 가능`
-                    : `Purchased credits valid for ${PURCHASED_CREDIT_VALIDITY_MONTHS} months after purchase`}
+                    ? `새로 구매한 팩은 ${PURCHASED_CREDIT_VALIDITY_MONTHS}개월간 사용 가능 · 이전에 구매한 팩은 구매 내역의 만료일을 따릅니다`
+                    : `New packs are valid for ${PURCHASED_CREDIT_VALIDITY_MONTHS} months · earlier packs keep the expiry shown in Purchase history`}
                 </p>
               </div>
               {upcoming && (

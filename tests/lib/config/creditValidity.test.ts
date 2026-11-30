@@ -8,7 +8,9 @@ import { describe, expect, it } from 'vitest'
 import {
   BONUS_GRANT_VALIDITY_MONTHS,
   FREE_CREDIT_VALIDITY_DAYS,
+  LEGACY_PURCHASED_CREDIT_VALIDITY_MONTHS,
   PURCHASED_CREDIT_VALIDITY_MONTHS,
+  PURCHASED_CREDIT_VALIDITY_SINCE,
   addCalendarMonths,
   creditExpiresAt,
 } from '@/lib/config/creditValidity'
@@ -24,6 +26,13 @@ describe('credit validity constants', () => {
     expect(PURCHASED_CREDIT_VALIDITY_MONTHS).toBe(12)
     expect(FREE_CREDIT_VALIDITY_DAYS).toBe(90)
     expect(BONUS_GRANT_VALIDITY_MONTHS).toBe(3)
+  })
+
+  // 전환 문구(약관·환불 정책)용 — O4 이전 구매 팩은 3개월 만료를 그대로 갖는다(소급 없음).
+  it('transition copy constants: legacy purchased validity 3 months, ISO switch-over date', () => {
+    expect(LEGACY_PURCHASED_CREDIT_VALIDITY_MONTHS).toBe(3)
+    expect(PURCHASED_CREDIT_VALIDITY_SINCE).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(Number.isNaN(Date.parse(PURCHASED_CREDIT_VALIDITY_SINCE))).toBe(false)
   })
 })
 

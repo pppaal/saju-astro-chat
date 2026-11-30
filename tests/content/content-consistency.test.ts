@@ -7,6 +7,7 @@ import { CREDIT_PACKS } from '@/lib/config/pricing'
 import {
   FREE_CREDIT_VALIDITY_DAYS,
   PURCHASED_CREDIT_VALIDITY_MONTHS,
+  PURCHASED_CREDIT_VALIDITY_SINCE,
 } from '@/lib/config/creditValidity'
 
 function readUtf8(relativePath: string): string {
@@ -71,18 +72,25 @@ describe('content consistency guardrails', () => {
     const D = FREE_CREDIT_VALIDITY_DAYS
 
     expect(en.pricing.validity).toBe(`${M}-Month Validity`)
+    // O4 이전에 산 팩은 3개월 만료를 그대로 갖는다(소급 연장 없음) — 그래서 "새로 산 팩" 으로 한정하고
+    // 이전 팩은 구매 내역의 만료일을 따른다고 적는다.
     expect(en.pricing.validityDesc).toBe(
-      `Purchased credits stay valid for ${M} months from the purchase date. Free sign-up credits stay valid for ${D} days.`
+      `New packs stay valid for ${M} months from the purchase date; packs bought earlier keep the expiry date shown in your purchase history. Free sign-up credits stay valid for ${D} days.`
     )
     expect(en.pricing.faqs.a2).toBe(
-      `Purchased credits are valid for ${M} months from the purchase date. Free sign-up credits are valid for ${D} days.`
+      `New packs are valid for ${M} months from the purchase date; packs bought earlier keep the expiry date shown in your purchase history. Free sign-up credits are valid for ${D} days.`
     )
     expect(ko.pricing.validity).toBe(`${M}개월 유효`)
     expect(ko.pricing.validityDesc).toBe(
-      `구매한 크레딧은 구매일로부터 ${M}개월간 유효합니다. 가입 시 받은 무료 크레딧은 ${D}일간 유효합니다.`
+      `새로 구매한 팩은 구매일로부터 ${M}개월간 유효하며, 이전에 구매한 팩은 구매 내역에 표시된 만료일을 따릅니다. 가입 시 받은 무료 크레딧은 ${D}일간 유효합니다.`
     )
     expect(ko.pricing.faqs.a2).toBe(
-      `구매한 크레딧은 구매일로부터 ${M}개월간 유효합니다. 가입 시 받은 무료 크레딧은 ${D}일간 유효합니다.`
+      `새로 구매한 팩은 구매일로부터 ${M}개월간 유효하며, 이전에 구매한 팩은 구매 내역에 표시된 만료일을 따릅니다. 가입 시 받은 무료 크레딧은 ${D}일간 유효합니다.`
+    )
+
+    // 가격 카드 아이콘도 상수에서 — 하드코딩 "3M" 이 돌아오면 아래 금지 정규식이 못 잡는다.
+    expect(readUtf8('src/app/pricing/PricingPageClient.tsx')).toContain(
+      '{PURCHASED_CREDIT_VALIDITY_MONTHS}M</div>'
     )
 
     const doc = readUtf8('docs/architecture/credits.md')
@@ -101,9 +109,31 @@ describe('content consistency guardrails', () => {
     ]
     for (const text of surfaces) {
       expect(text).not.toMatch(
-        /valid(?: for)? 3 months|3-Month Validity|3개월(?:간)? 유효|3개월간 사용/i
+        /valid(?: for)? 3 months|3-Month Validity|3개월(?:간)? 유효|3개월간 사용|>\s*3M\s*</i
       )
     }
+  })
+
+  // 약관·환불 정책은 12개월이 전환일 이후 구매에만 적용된다고 밝혀야 한다(소급 약속 금지). 두 페이지의
+  // 시행일은 전환일보다 앞설 수 없다 — 앞서면 "시행일부터 모든 구매가 12개월" 로 읽힌다.
+  it('legal pages state the O4 transition and are effective no earlier than it', () => {
+    const transitionEn =
+      'packs purchased before ${PURCHASED_CREDIT_VALIDITY_SINCE} keep the expiry date'
+    const transitionKo =
+      '${PURCHASED_CREDIT_VALIDITY_SINCE} 이전에 구매한 팩은 구매 내역에 표시된 만료일'
+    expect(PURCHASED_CREDIT_VALIDITY_SINCE).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    for (const path of ['src/app/policy/terms/page.tsx', 'src/app/policy/refund/page.tsx']) {
+      const src = readUtf8(path)
+      expect(src.toLowerCase(), path).toContain(transitionEn.toLowerCase())
+      expect(src, path).toContain(transitionKo)
+      const effective = /const EFFECTIVE_DATE = '(\d{4}-\d{2}-\d{2})'/.exec(src)?.[1]
+      expect(effective, path).toBeDefined()
+      expect(effective! >= PURCHASED_CREDIT_VALIDITY_SINCE, path).toBe(true)
+    }
+    // 환불 정책 §2C 는 무료 크레딧 기간도 밝힌다(가입 보너스 90일, 추천·프로모션·선물 3개월).
+    const refund = readUtf8('src/app/policy/refund/page.tsx')
+    expect(refund).toContain('the sign-up bonus is valid for ${FREE_CREDIT_VALIDITY_DAYS} days')
+    expect(refund).toContain('가입 보너스는 지급일로부터 ${FREE_CREDIT_VALIDITY_DAYS}일')
   })
 
   // 운세 달력은 기간과 상관없이 무료다(캘린더 경로에 과금 코드가 없다). 예전 FAQ a1 과 /faq 의

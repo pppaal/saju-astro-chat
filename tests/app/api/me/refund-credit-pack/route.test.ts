@@ -30,7 +30,8 @@ vi.mock('@/lib/security/csrf', () => ({ csrfGuard: vi.fn(() => null) }))
 
 vi.mock('@/lib/db/prisma', () => ({
   prisma: {
-    bonusCreditPurchase: { findFirst: vi.fn() },
+    // count — refereeBonusUsedSince(O4 FIFO 패리티 가드)가 쓴다.
+    bonusCreditPurchase: { findFirst: vi.fn(), count: vi.fn() },
     $transaction: vi.fn(),
   },
 }))
@@ -44,6 +45,8 @@ import { POST } from '@/app/api/me/refund-credit-pack/route'
 import { getServerSession } from '@/lib/auth/session'
 import { prisma } from '@/lib/db/prisma'
 import { getStripeOrNull } from '@/lib/stripe/client'
+import { creditExpiresAt, type CreditGrantSource } from '@/lib/config/creditValidity'
+import { REFEREE_CREDITS } from '@/lib/referral/rewards'
 
 // 원자적 claim+reclaim / 롤백 트랜잭션 mock. route 는 prisma.$transaction(cb)
 // 를 interactive 형태로 호출하므로 cb(tx) 를 실행해 준다. updateMany 의 count
@@ -116,6 +119,9 @@ function setupHappyPath(overrides: PurchaseOverrides = {}) {
     createdAt: new Date(Date.now() - ageDays * 24 * 60 * 60 * 1000),
     stripePaymentId,
   } as never)
+
+  // 기본: 이 구매 뒤에 받은 피추천 보너스를 쓴 적 없음.
+  vi.mocked(prisma.bonusCreditPurchase.count).mockResolvedValue(0)
 
   // 기본: claim 성공(count 1). TOCTOU 테스트에서 setupTx(0) 로 덮어쓴다.
   setupTx(1)
@@ -413,6 +419,140 @@ describe('POST /api/me/refund-credit-pack', () => {
       expect(res.status).toBe(400)
       expect((await res.json()).error.message).toBe('refund_amount_zero')
       expect(stripeMock.refunds.create).not.toHaveBeenCalled()
+    })
+  })
+
+  // O4 회귀(리뷰 major): 구매 12개월 · 추천 3개월이 되면서 첫 결제가 준 피추천 보너스(R)가 그 팩(P)
+  // 보다 먼저 FIFO 로 소진된다. O4 이전엔 P 가 먼저 소진돼, R 을 쓰면 P 가 partially_used 라 환불이
+  // 막혔다. 같은 보장을 refereeBonusUsedSince 가 되살린다 — lot 은 실제 creditExpiresAt 으로 만들고
+  // 소비도 실제 FIFO 순서(expiresAt, createdAt 오름차순)로 흉내 낸다.
+  describe('O4 FIFO 패리티 — 피추천 보너스', () => {
+    type Lot = {
+      id: string
+      userId: string
+      source: CreditGrantSource
+      amount: number
+      remaining: number
+      createdAt: Date
+      expiresAt: Date
+    }
+    const DAY = 86_400_000
+
+    function lot(id: string, source: CreditGrantSource, amount: number, createdAt: Date): Lot {
+      return {
+        id,
+        userId: 'user-1',
+        source,
+        amount,
+        remaining: amount,
+        createdAt,
+        expiresAt: creditExpiresAt(source, createdAt),
+      }
+    }
+
+    function consumeFifo(lots: Lot[], n: number) {
+      const order = lots
+        .filter((l) => l.remaining > 0)
+        .sort(
+          (a, b) =>
+            a.expiresAt.getTime() - b.expiresAt.getTime() ||
+            a.createdAt.getTime() - b.createdAt.getTime()
+        )
+      for (const l of order) {
+        const take = Math.min(l.remaining, n)
+        l.remaining -= take
+        n -= take
+        if (n === 0) break
+      }
+    }
+
+    // 가입(S) → 첫 결제(P, 스타터 8) → webhook 이 같은 처리 안에서 피추천 보너스(R) 지급.
+    function firstPurchaseWithRefereeBonus() {
+      const now = Date.now()
+      const S = lot('signup-1', 'signup', 5, new Date(now - 2 * DAY))
+      const P = lot('purchase-1', 'purchase', 8, new Date(now - DAY))
+      const R = lot('referral-1', 'referral', REFEREE_CREDITS, new Date(now - DAY + 50))
+      return { S, P, R, lots: [S, P, R] }
+    }
+
+    /** route 가 보는 두 조회를 in-memory lot 표에 연결한다. */
+    function wire(lots: Lot[], target: Lot) {
+      setupHappyPath()
+      vi.mocked(prisma.bonusCreditPurchase.findFirst).mockResolvedValue({
+        ...target,
+        expired: false,
+        stripePaymentId: 'pi_1',
+      } as never)
+      vi.mocked(prisma.bonusCreditPurchase.count).mockImplementation((async (args: {
+        where: {
+          userId: string
+          source: string
+          amount: number
+          createdAt: { gte: Date }
+          remaining: { lt: number }
+        }
+      }) => {
+        const w = args.where
+        return lots.filter(
+          (l) =>
+            l.userId === w.userId &&
+            l.source === w.source &&
+            l.amount === w.amount &&
+            l.createdAt >= w.createdAt.gte &&
+            l.remaining < w.remaining.lt
+        ).length
+      }) as never)
+    }
+
+    it('O4 뒤 FIFO 는 S → R → P — 보너스가 팩보다 먼저 소진된다(이 가드가 필요한 이유)', () => {
+      const { S, P, R, lots } = firstPurchaseWithRefereeBonus()
+      consumeFifo(lots, 10)
+      expect([S.remaining, R.remaining, P.remaining]).toEqual([0, 0, 8])
+    })
+
+    it('첫 결제 → 피추천 보너스 → 보너스 소비 → 셀프 환불 거부(현금·claim 미이동)', async () => {
+      const { P, lots } = firstPurchaseWithRefereeBonus()
+      consumeFifo(lots, 10) // S 5 + R 5 — P 는 8/8 그대로
+      wire(lots, P)
+
+      const res = await POST(makeRequest({ purchaseId: 'purchase-1' }))
+
+      expect(res.status).toBe(400)
+      expect((await res.json()).error.message).toBe('referral_bonus_used')
+      expect(prisma.$transaction).not.toHaveBeenCalled()
+      expect(stripeMock.refunds.create).not.toHaveBeenCalled()
+    })
+
+    it('보너스를 한 개만 써도 거부한다', async () => {
+      const { P, lots } = firstPurchaseWithRefereeBonus()
+      consumeFifo(lots, 6) // S 5 + R 1
+      wire(lots, P)
+
+      const res = await POST(makeRequest({ purchaseId: 'purchase-1' }))
+      expect(res.status).toBe(400)
+      expect((await res.json()).error.message).toBe('referral_bonus_used')
+    })
+
+    it('보너스를 안 썼으면(가입 크레딧만 사용) 팩은 그대로 환불된다', async () => {
+      const { P, lots } = firstPurchaseWithRefereeBonus()
+      consumeFifo(lots, 5) // S 만
+      wire(lots, P)
+
+      const res = await POST(makeRequest({ purchaseId: 'purchase-1' }))
+      expect(res.status).toBe(200)
+      expect(stripeMock.refunds.create).toHaveBeenCalledTimes(1)
+    })
+
+    it('보너스보다 나중에 산 팩은 보너스를 썼어도 환불된다(O4 이전과 같음)', async () => {
+      const { lots } = firstPurchaseWithRefereeBonus()
+      consumeFifo(lots, 18) // S 5 + R 5 + P 8 — 첫 팩은 다 씀
+      const P2 = lot('purchase-2', 'purchase', 30, new Date(Date.now() - DAY / 2))
+      lots.push(P2)
+      wire(lots, P2)
+
+      const res = await POST(makeRequest({ purchaseId: 'purchase-2' }))
+      expect(res.status).toBe(200)
+      expect(stripeMock.refunds.create).toHaveBeenCalledTimes(1)
     })
   })
 })

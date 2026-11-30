@@ -22,6 +22,17 @@ export const FREE_CREDIT_VALIDITY_DAYS = 90
  */
 export const BONUS_GRANT_VALIDITY_MONTHS = 3
 
+/**
+ * O4 전환일(YYYY-MM-DD) — 이 날 이전에 산 팩은 지급 때 정해진 옛 만료일(구매일 + 3개월)을
+ * 그대로 따른다(소급 연장 없음). 약관·환불 정책의 전환 문구가 이 값을 쓰고, 두 페이지의
+ * EFFECTIVE_DATE 는 이 날 이후여야 한다(tests/content/content-consistency.test.ts).
+ * **릴리스 때 실제 배포일로 맞춘다** — 코드는 배포 시점부터 12개월을 주므로 이 날짜가 곧 배포일이다.
+ */
+export const PURCHASED_CREDIT_VALIDITY_SINCE = '2026-12-01'
+
+/** O4 이전 구매 팩의 유효기간(달력 3개월) — 전환 문구용 과거 값, 바뀌지 않는다. */
+export const LEGACY_PURCHASED_CREDIT_VALIDITY_MONTHS = 3
+
 const DAY_MS = 86_400_000
 
 /** BonusCreditPurchase.source 값 — 지급 경로. */

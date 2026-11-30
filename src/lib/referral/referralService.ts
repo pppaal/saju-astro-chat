@@ -275,6 +275,37 @@ async function revokeOneReferralLot(
 }
 
 /**
+ * 환불 대상 구매(`purchaseCreatedAt`) 이후에 지급된 피추천인 첫 결제 보너스
+ * (source='referral', amount=REFEREE_CREDITS) 를 이미 쓰기 시작했는지 — 셀프·어드민(non-force)
+ * 환불이 claim 직전에 본다.
+ *
+ * O4 이전엔 구매 lot 과 그 구매가 트리거한 보너스 lot 이 둘 다 달력 3개월이라, 먼저 만들어진 구매
+ * lot 이 FIFO(만료 임박순)로 먼저 소진됐다 — 보너스를 쓰려면 팩을 먼저 써야 했고, 쓴 팩은
+ * remaining!==amount 로 환불이 막혔다. O4(구매 12개월 · 추천 3개월) 뒤엔 보너스가 먼저 소진돼,
+ * 보너스만 쓰고 팩은 미사용으로 환불받으면 reverseReferralRewardOnRefund 가 쓴 보너스를 못 거둔다
+ * (remaining>0 만 회수) — 자기추천 파밍 구멍. 그래서 이 구매 뒤에 지급된 보너스가 쓰였으면 그 구매를
+ * '사용됨'으로 본다(O4 이전 FIFO 가 보장하던 그대로). 구매보다 먼저 지급된 보너스는 O4 이전에도
+ * 구매보다 먼저 소진됐으니 보지 않는다. expired 는 거르지 않는다(fail-closed) — 반쯤 쓴 보너스가 다른
+ * 환불의 역전으로 회수돼 expired 가 돼도 쓴 분량은 남아 있다. 드문 오탐(다른 환불이 미사용 보너스를
+ * 이미 전부 회수한 경우)은 어드민 force 환불로 처리한다.
+ */
+export async function refereeBonusUsedSince(
+  userId: string,
+  purchaseCreatedAt: Date
+): Promise<boolean> {
+  const used = await prisma.bonusCreditPurchase.count({
+    where: {
+      userId,
+      source: 'referral',
+      amount: REFEREE_CREDITS,
+      createdAt: { gte: purchaseCreatedAt },
+      remaining: { lt: REFEREE_CREDITS },
+    },
+  })
+  return used > 0
+}
+
+/**
  * 추천 대상 구매가 환불됐을 때 그 구매가 트리거한 first_purchase 추천 보상을
  * 되돌린다 — 추천인·피추천인 양쪽의 referral 크레딧을 회수하고 보상을 'reversed'
  * 로 표시한다. (업계 표준: 추천 보상은 구매 완료가 조건이라 그 구매가 환불되면
