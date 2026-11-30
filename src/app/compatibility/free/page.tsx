@@ -623,7 +623,11 @@ export default function FreeCompatibilityPage() {
             <button
               type="button"
               disabled={!ready || phase === 'loading'}
-              onClick={() => void analyze()}
+              onClick={() => {
+                // 퍼널 계측(S0c) — 비교 제출(출생 정보는 보내지 않는다).
+                trackFunnel('compat.compare_submitted', { surface: 'compat_free' })
+                void analyze()
+              }}
               className={s.cta}
             >
               {phase === 'loading' ? (

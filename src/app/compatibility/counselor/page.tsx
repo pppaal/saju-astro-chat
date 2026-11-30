@@ -28,6 +28,7 @@ import { fetchLatestSessionId } from '@/lib/counselor/latestSession'
 import { useChatActions } from '@/lib/counselor/useChatActions'
 import { useCounselorNewChat } from '@/lib/counselor/useCounselorNewChat'
 import { loadPendingChat } from '@/lib/chat/pendingChat'
+import { trackFunnel } from '@/lib/metrics/trackFunnel'
 import { AppHeader, AppHeaderIconButton } from '@/components/ui/AppHeader'
 import SkipTarget from '@/components/ui/SkipTarget'
 import { useCompatCounselorChat } from './useCompatCounselorChat'
@@ -542,6 +543,8 @@ function CompatibilityCounselorContent() {
   const handlePickerSubmit = useCallback(
     async (picked: PickedPersonData[]) => {
       if (picked.length < 2) return
+      // 퍼널 계측(S0c) — 두 사람을 골라 비교를 시작했다(이름 · 생일은 보내지 않는다).
+      trackFunnel('compat.compare_submitted', { surface: 'compat' })
       const personsData = picked.map((p) => ({
         name: p.name,
         date: p.date,

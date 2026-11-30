@@ -14,6 +14,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { useI18n } from '@/i18n/I18nProvider'
 import { apiFetch } from '@/lib/api/client'
 import { savePendingChat, loadPendingChat, clearPendingChat } from '@/lib/chat/pendingChat'
+import { trackFunnel } from '@/lib/metrics/trackFunnel'
 import {
   DECK_STYLES,
   DECK_STYLE_INFO,
@@ -172,6 +173,18 @@ export default function TarotChatScreen() {
     const path = `/tarot/${selectedSpread.categoryId}/${selectedSpread.spread.id}?question=${q}&deck=${selectedDeck}`
     router.push(path)
     // isChecking 은 라우트 전환 후 페이지 언마운트되며 자연 해제.
+  }
+
+  // 스프레드 시트에서 고르기(행 · '이걸로 시작하기' 공통). 퍼널 계측(S0c)은 장수만 —
+  // 장수가 크레딧 등급(tarotCreditCostFor)을 정하므로 그것만으로 유료 단계를 나눠 볼 수 있다.
+  const pickSpread = (sp: Spread, theme: (typeof tarotThemes)[number]) => {
+    setSelectedSpread({
+      spread: sp,
+      categoryKo: theme.categoryKo ?? theme.category,
+      categoryId: theme.id,
+    })
+    setIsSpreadModalOpen(false)
+    trackFunnel('tarot.spread_selected', { cards: sp.cardCount })
   }
 
   // 입력창 전송 — 인자 없음(onSend/onClick 이벤트는 무시). 현재 입력값으로 시작.
@@ -518,14 +531,7 @@ export default function TarotChatScreen() {
                             <div className="flex items-center gap-2 px-3 py-2.5">
                               <button
                                 type="button"
-                                onClick={() => {
-                                  setSelectedSpread({
-                                    spread: sp,
-                                    categoryKo: theme.categoryKo ?? theme.category,
-                                    categoryId: theme.id,
-                                  })
-                                  setIsSpreadModalOpen(false)
-                                }}
+                                onClick={() => pickSpread(sp, theme)}
                                 className="flex-1 flex items-center gap-3 text-left min-w-0"
                               >
                                 <span
@@ -585,14 +591,7 @@ export default function TarotChatScreen() {
                                     <p className="text-sm text-slate-300 leading-relaxed">{desc}</p>
                                     <button
                                       type="button"
-                                      onClick={() => {
-                                        setSelectedSpread({
-                                          spread: sp,
-                                          categoryKo: theme.categoryKo ?? theme.category,
-                                          categoryId: theme.id,
-                                        })
-                                        setIsSpreadModalOpen(false)
-                                      }}
+                                      onClick={() => pickSpread(sp, theme)}
                                       className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-200 text-xs font-medium transition-colors"
                                     >
                                       {isKo ? '이걸로 시작하기' : 'Start with this'}

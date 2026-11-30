@@ -270,8 +270,8 @@ describe('궁합 follow-up UI — chip render + sendMessage refactor (#306, 공�
   })
 
   it('chip pick 시 sendMessage(q) 호출 (분해된 채팅 영역)', () => {
-    // 칩 렌더는 FollowUpChips 컴포넌트 — onPick prop 으로 위임.
-    expect(chatArea).toMatch(/onPick=\{\(q\) => sendMessage\(q\)\}/)
+    // 칩 렌더는 FollowUpChips 컴포넌트 — onPick prop 으로 위임(퍼널 비콘 뒤 같은 질문으로 전송, S0c).
+    expect(chatArea).toMatch(/onPick=\{\(q\) => \{[\s\S]{0,240}?(?:void )?sendMessage\(q\)\s*\}\}/)
   })
 
   it('새 send 시 followUpQuestions 비움 (stale 방지)', () => {

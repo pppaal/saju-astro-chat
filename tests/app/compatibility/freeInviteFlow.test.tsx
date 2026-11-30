@@ -164,6 +164,9 @@ describe('무료 궁합 — 초대 링크 흐름', () => {
     expect(screen.getByText(/지민님도 결과를 기다려요/)).toBeInTheDocument()
     expect(shareButtonProps.mock.calls.at(-1)?.[0]).toMatchObject({ inviter: undefined })
     expect(trackFunnel).toHaveBeenCalledWith('compat_free.invite_converted')
+    // 돈 경로 기준선(S0c) — 비교 제출은 표면만(출생 정보는 비콘에 없다).
+    const submits = trackFunnel.mock.calls.filter((c) => c[0] === 'compat.compare_submitted')
+    expect(submits).toEqual([['compat.compare_submitted', { surface: 'compat_free' }]])
   })
 
   it('링크가 만료(404)되면 초대 모드를 풀고 두 사람 직접 입력으로', async () => {

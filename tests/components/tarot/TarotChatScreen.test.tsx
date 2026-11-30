@@ -38,6 +38,12 @@ vi.mock('@/lib/chat/pendingChat', () => ({
   clearPendingChat: (...a: unknown[]) => clearPendingChat(...a),
 }))
 
+// 퍼널 비콘(S0c) — 스프레드 선택은 장수만 라벨로 보낸다.
+const trackFunnel = vi.fn()
+vi.mock('@/lib/metrics/trackFunnel', () => ({
+  trackFunnel: (...a: unknown[]) => trackFunnel(...a),
+}))
+
 // AppShell — render accentLayer + children plainly.
 vi.mock('@/components/ui/AppShell', () => ({
   AppShell: ({ children }: { children: React.ReactNode }) => (
@@ -101,6 +107,7 @@ describe('TarotChatScreen', () => {
     loadPendingChat.mockReset()
     clearPendingChat.mockReset()
     chatInputProps.current = null
+    trackFunnel.mockReset()
     i18nState.locale = 'ko'
     sessionState.status = 'unauthenticated'
     loadPendingChat.mockReturnValue(null)
@@ -221,6 +228,27 @@ describe('TarotChatScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: /덱·스프레드 선택/ }))
     fireEvent.click(await screen.findByRole('menuitem', { name: /스프레드 선택/ }))
     expect(await screen.findByRole('heading', { name: '카드 매수 선택' })).toBeInTheDocument()
+  })
+
+  it('스프레드를 고르면 tarot.spread_selected {cards} 한 번 (행 · 자세히→시작 둘 다)', async () => {
+    render(<TarotChatScreen />)
+    fireEvent.click(screen.getByRole('button', { name: /덱·스프레드 선택/ }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: /스프레드 선택/ }))
+    await screen.findByRole('heading', { name: '카드 매수 선택' })
+    fireEvent.click(screen.getAllByRole('button', { name: /^5장/ })[0])
+    expect(trackFunnel.mock.calls).toEqual([['tarot.spread_selected', { cards: 5 }]])
+    // 시트가 닫혔다 — 다시 열어 '자세히 → 이걸로 시작하기' 경로.
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: '카드 매수 선택' })).toBeNull()
+    )
+    fireEvent.click(screen.getByRole('button', { name: /덱·스프레드 선택/ }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: /스프레드 선택/ }))
+    await screen.findByRole('heading', { name: '카드 매수 선택' })
+    fireEvent.click(screen.getAllByRole('button', { name: '자세히 보기' })[0])
+    fireEvent.click(await screen.findByRole('button', { name: /이걸로 시작하기/ }))
+    expect(trackFunnel).toHaveBeenCalledTimes(2)
+    expect(trackFunnel.mock.calls[1][0]).toBe('tarot.spread_selected')
+    expect(Object.keys(trackFunnel.mock.calls[1][1] as object)).toEqual(['cards'])
   })
 
   it('auto-resumes a pending reading once authenticated', async () => {
