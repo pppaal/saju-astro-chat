@@ -32,7 +32,11 @@ vi.mock('@/lib/cities/formatter', () => ({
 }))
 
 import { BirthInfoFields } from '@/components/birth/BirthInfoFields'
-import { V9_BIRTH_FIELD_CLASSES, V9_FIELD_EXTRA } from '@/components/v9/v9Fields'
+import {
+  V9_BIRTH_FIELD_CLASSES,
+  V9_BIRTH_SHEET_CLASSES,
+  V9_FIELD_EXTRA,
+} from '@/components/v9/v9Fields'
 
 const CSS = readFileSync(
   path.resolve(__dirname, '../../../src/components/v9/v9Fields.module.css'),
@@ -108,6 +112,45 @@ describe('V9_BIRTH_FIELD_CLASSES', () => {
     )
     cityState.suggestions = []
     cityState.openSug = false
+  })
+})
+
+describe('V9_BIRTH_SHEET_CLASSES (S3 시트 모양)', () => {
+  it('BirthFieldsExtraClasses 의 모든 키를 비지 않은 클래스로 채운다 — Missing 표지 = .error', () => {
+    expect(Object.keys(V9_BIRTH_SHEET_CLASSES).sort()).toEqual(
+      [
+        'fieldset',
+        'labelRow',
+        'legend',
+        'note',
+        'quietTag',
+        'segment',
+        'segmentOption',
+        'srOnly',
+        'tag',
+        'warning',
+      ].sort()
+    )
+    for (const v of Object.values(V9_BIRTH_SHEET_CLASSES)) expect(v).toBeTruthy()
+    expect(V9_BIRTH_SHEET_CLASSES.tag).toBe(V9_FIELD_EXTRA.error)
+  })
+
+  it('성별 라디오 — 숨긴 input 은 모바일 24px 최소 크기를 되돌리고, 고른 칸 = 먹 채움 + 종이색 글자', () => {
+    const input = declsFor('.segmentOption input')
+    expect(input).toMatch(/min-width:\s*0 !important/)
+    expect(input).toMatch(/min-height:\s*0 !important/)
+    expect(input).toMatch(/opacity:\s*0/)
+    const on = declsFor('.segmentOption input:checked + span')
+    expect(on).toMatch(/background:\s*var\(--ink\)/)
+    expect(on).toMatch(/color:\s*var\(--on-dark\)/)
+    expect(declsFor('.segmentOption input:focus-visible + span')).toMatch(/outline:\s*2px solid/)
+    expect(declsFor('.segment[data-invalid]')).toMatch(/var\(--ink\)/)
+  })
+
+  it('조용한 표지는 --mute, 도시 경고는 먹 글자(호박색 아님)', () => {
+    expect(declsFor('.quietTag')).toMatch(/color:\s*var\(--mute\)/)
+    expect(declsFor('.warning')).toMatch(/color:\s*var\(--ink\)/)
+    expect(declsFor('.note')).toMatch(/color:\s*var\(--body\)/)
   })
 })
 

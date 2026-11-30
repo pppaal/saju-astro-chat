@@ -1,5 +1,5 @@
 import React from 'react'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { vi, describe, it, expect, beforeEach } from 'vitest'
 
 // useCitySearch reaches out to searchCities (16MB JSON via fetch) + tz-lookup;
@@ -341,6 +341,139 @@ describe('BirthInfoFields', () => {
       renderFields({ locale: 'en', cityUnknown: false, city: 'Seo', latitude: null })
       expect(screen.getByText(/Please pick a city from the list/)).toBeInTheDocument()
       expect(document.getElementById('birth-city')).not.toBeDisabled()
+    })
+  })
+
+  // v9 출생 시트 모양(S3) — 넘긴 폼만 바뀐다. 값 · 패치는 예전 모양과 똑같다.
+  describe('sheet layout (v9 birth sheet)', () => {
+    const sheetClasses = {
+      fieldset: 'fs-x',
+      legend: 'lg-x',
+      labelRow: 'row-x',
+      tag: 'tag-x',
+      quietTag: 'quiet-x',
+      segment: 'seg-x',
+      segmentOption: 'opt-x',
+      srOnly: 'sr-x',
+      helper: 'help-x',
+      warning: 'warn-x',
+    }
+
+    it('groups the date in a fieldset + legend; the three comboboxes keep Year/Month/Day and are required', () => {
+      renderFields({ locale: 'en', sheet: {}, classes: sheetClasses })
+      const group = screen.getByRole('group', { name: 'Birth date' })
+      expect(group.tagName).toBe('FIELDSET')
+      expect(group).toHaveClass('fs-x')
+      for (const name of ['Year', 'Month', 'Day']) {
+        const box = within(group).getByRole('combobox', { name })
+        expect(box).toHaveAttribute('aria-required', 'true')
+        expect(box).not.toHaveAttribute('aria-invalid')
+      }
+    })
+
+    it('gender is a radiogroup (Female, Male) with its helper; picking emits the same patch', () => {
+      const { onChange } = renderFields({ locale: 'en', sheet: {}, classes: sheetClasses })
+      const group = screen.getByRole('radiogroup', { name: 'Gender' })
+      expect(group).toHaveAttribute('aria-required', 'true')
+      expect(group).toHaveAccessibleDescription('Sets the direction of your 10-year cycles.')
+      const radios = within(group).getAllByRole('radio')
+      expect(radios.map((r) => r.getAttribute('value'))).toEqual(['female', 'male'])
+      expect(screen.queryByRole('combobox', { name: 'Gender' })).toBeNull()
+      fireEvent.click(screen.getByRole('radio', { name: 'Male' }))
+      expect(onChange).toHaveBeenCalledWith({ gender: 'male' })
+    })
+
+    it('shows the picked gender as checked', () => {
+      renderFields({ locale: 'ko', sheet: {}, gender: 'female' })
+      expect(screen.getByRole('radio', { name: '여성' })).toBeChecked()
+      expect(screen.getByRole('radio', { name: '남성' })).not.toBeChecked()
+    })
+
+    it('puts the unknown-time helper right under the checkbox, inside the birth-time field', () => {
+      renderFields({ locale: 'en', sheet: {}, classes: sheetClasses })
+      const box = screen.getByLabelText("I don't know my birth time")
+      const helper = screen.getByText(
+        "We'll read your year, month and day pillars only. No hour pillar, rising sign or houses."
+      )
+      expect(box.closest('label')?.nextElementSibling).toBe(helper)
+      expect(helper.parentElement).toBe(document.getElementById('birth-time')?.parentElement)
+      expect(box).toHaveAttribute('aria-describedby', helper.id)
+    })
+
+    it('time is required unless unknown; unknown shows a quiet "Hour not read" tag', () => {
+      const { unmount } = renderFields({ locale: 'en', sheet: {}, classes: sheetClasses })
+      expect(document.getElementById('birth-time')).toHaveAttribute('aria-required', 'true')
+      expect(screen.queryByText('Hour not read')).toBeNull()
+      unmount()
+      renderFields({ locale: 'en', sheet: {}, classes: sheetClasses, timeUnknown: true })
+      expect(document.getElementById('birth-time')).not.toHaveAttribute('aria-required')
+      const tag = screen.getByText('Hour not read')
+      expect(tag).toHaveClass('quiet-x')
+      expect(tag).toHaveAttribute('aria-hidden', 'true')
+    })
+
+    it('invalid fields get aria-invalid and an ink "Missing" tag (empty date parts only)', () => {
+      renderFields({
+        locale: 'en',
+        classes: sheetClasses,
+        city: 'Seo',
+        latitude: null,
+        sheet: { invalid: { date: true, time: true, gender: true, city: true } },
+      })
+      fireEvent.change(screen.getByRole('combobox', { name: 'Year' }), {
+        target: { value: '1990' },
+      })
+      expect(screen.getByRole('combobox', { name: 'Year' })).not.toHaveAttribute('aria-invalid')
+      expect(screen.getByRole('combobox', { name: 'Month' })).toHaveAttribute(
+        'aria-invalid',
+        'true'
+      )
+      const time = document.getElementById('birth-time')!
+      expect(time).toHaveAttribute('aria-invalid', 'true')
+      expect(time).toHaveAccessibleDescription('Missing')
+      expect(screen.getByRole('radiogroup', { name: 'Gender' })).toHaveAttribute(
+        'aria-invalid',
+        'true'
+      )
+      const city = document.getElementById('birth-city')!
+      expect(city).toHaveAttribute('aria-invalid', 'true')
+      expect(city).toHaveAccessibleDescription(
+        'Missing Pick your city from the list so we use the right time zone.'
+      )
+      const tags = screen.getAllByText('Missing')
+      expect(tags).toHaveLength(4)
+      for (const t of tags) expect(t).toHaveClass('tag-x')
+    })
+
+    it('city: Optional tag + always-visible helper instead of the amber pick-a-city warning', () => {
+      renderFields({ locale: 'en', sheet: {}, classes: sheetClasses, city: 'Seo', latitude: null })
+      expect(screen.getByLabelText('Birth city')).toBe(document.getElementById('birth-city'))
+      expect(screen.getByText('Optional')).toHaveClass('quiet-x')
+      expect(
+        screen.getByText('Pick your city from the list so we use the right time zone.')
+      ).toHaveClass('help-x')
+      expect(screen.queryByText(/Please pick a city from the list/)).toBeNull()
+    })
+
+    it('without `sheet` the layout is unchanged (label + select gender, no fieldset)', () => {
+      renderFields({ locale: 'en' })
+      expect(screen.queryByRole('group', { name: 'Birth date' })).toBeNull()
+      expect(screen.queryByRole('radiogroup')).toBeNull()
+      expect(screen.getByLabelText('Gender').tagName).toBe('SELECT')
+      expect(screen.getByRole('combobox', { name: 'Year' })).not.toHaveAttribute('aria-required')
+    })
+
+    it('the pick-a-city warning and the city-unknown note take the note/warning classes', () => {
+      const { unmount } = renderFields({
+        locale: 'en',
+        classes: { warning: 'warn-x' },
+        city: 'Seo',
+        latitude: null,
+      })
+      expect(screen.getByText(/Please pick a city from the list/)).toHaveClass('warn-x')
+      unmount()
+      renderFields({ locale: 'en', classes: { note: 'note-x' }, cityUnknown: true })
+      expect(screen.getByText(/the Ascendant and houses are left out/)).toHaveClass('note-x')
     })
   })
 

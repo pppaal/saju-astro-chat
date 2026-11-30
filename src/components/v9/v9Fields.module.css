@@ -57,6 +57,9 @@
   -webkit-appearance: none;
   appearance: none;
   outline: none;
+  /* 어두운 화면(html color-scheme: dark — 상담사 등) 위 시트에서도 네이티브 시계 아이콘 · select 목록을
+     밝게 그린다. */
+  color-scheme: light;
 }
 .input::placeholder,
 .select::placeholder {
@@ -225,4 +228,138 @@ select.input:disabled,
 .cityItem:hover,
 .cityItem:focus-visible {
   background: var(--paper-2);
+}
+
+/* ============================================================
+   시트 모양(S3 — BirthInfoFields `sheet`, 시안 Birth9) · V9_BIRTH_SHEET_CLASSES.
+   생년월일 · 성별 fieldset, 라벨 + 표지 한 줄, 성별 라디오 알약, 도시 안내 줄.
+   ============================================================ */
+
+.fieldset {
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.legend {
+  display: block;
+  float: none;
+  width: 100%;
+  margin: 0 0 6px;
+  padding: 0;
+}
+
+/* 라벨 + 오른쪽 표지('Missing' · 'Optional' · 'Hour not read') 한 줄. */
+.labelRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 20px;
+}
+.labelRow > .label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 조용한 mono 표지 — --mute on --surface(contrast.test 짝). */
+.quietTag {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  color: var(--mute);
+  white-space: nowrap;
+}
+
+/* 시간 모름 도움말은 체크 글자 밑으로 들여 쓴다(상자 24 + 틈 12). */
+.checkboxLabel + .helper {
+  padding-left: 36px;
+}
+
+/* 성별 — 라디오 두 칸 알약. 고른 칸 = 먹 채움 + 종이색 글자, 안 고른 칸 = --body. */
+.segment {
+  flex-shrink: 0;
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--mute);
+}
+/* 빠진 칸 — 먹 테 두 겹(입력칸 aria-invalid 와 같은 굵기), 빨강 아님. */
+.segment[data-invalid] {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.segmentOption {
+  position: relative;
+  display: block;
+  margin: 0;
+}
+/* input 은 보이지 않는 1px — 모바일 전역 규칙(input[type='radio'] min 24px)을 되돌린다. */
+.segmentOption input {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+}
+.segmentOption span {
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--body);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.segmentOption input:checked + span {
+  background: var(--ink);
+  color: var(--on-dark);
+}
+.segmentOption input:focus-visible + span {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* 도시 안내 줄 — 도움말과 같은 크기, 경고는 먹 굵은 글자(호박색 · 빨강 아님). */
+.note {
+  margin: 2px 0 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--body);
+}
+.warning {
+  margin: 2px 0 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+/* 보조기기에만 읽히는 글(성별 legend). */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
