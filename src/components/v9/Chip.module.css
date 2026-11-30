@@ -1,0 +1,55 @@
+/* ============================================================
+   Chip — mono 선 칩. 시안 Counselor9 '이어서 묻기' · Tarot9 시작 질문(36px · 0 14px · 1px 먹 테 ·
+   mono 12/500). 토큰만 쓴다.
+   !important 는 padding · min-* 에만: globals.css 모바일 터치 규칙(특이도 0,3,1 — min 44px ·
+   padding 10px 16px)이 칩을 부풀린다(V9Button · Notice 와 같은 처리).
+   ============================================================ */
+
+.chip {
+  box-sizing: border-box;
+  min-width: 0 !important;
+  min-height: 36px !important;
+  padding: 0 14px !important;
+  margin: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--ink);
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.2;
+  text-align: left;
+  text-decoration: none;
+  color: var(--ink);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+a.chip,
+a.chip:visited {
+  color: var(--ink);
+}
+/* 여러 줄 칩은 위아래 여백으로 36px 을 지킨다(긴 질문이 두 줄로 접힐 때). */
+.chip:not(.nowrap) {
+  padding-top: 8px !important;
+  padding-bottom: 8px !important;
+}
+.nowrap {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* 켜진 토글 — 먹 채움. */
+.on {
+  background: var(--ink);
+  color: var(--on-dark);
+}
+.chip:disabled {
+  opacity: 1;
+  cursor: not-allowed;
+  color: var(--mute);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}

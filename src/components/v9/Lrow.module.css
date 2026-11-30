@@ -1,0 +1,97 @@
+/* ============================================================
+   Lrow — 줄 링크. 캘린더 calendar.module.css `.lrow` · `.lrowBare` 와 같은 치수(15/12.5 · 14/15 안쪽 ·
+   위 실선). size lg = 시안 Pricing9 'Try the free Saju Card'(18/14). 토큰만 쓴다.
+   !important 는 padding · min-* 에만: globals.css 모바일 터치 규칙(button:not(...) — 특이도 0,3,1,
+   padding 10px 16px · min 44px)이 줄을 부풀린다(캘린더 `.lrow` 와 같은 처리).
+   ============================================================ */
+
+.lrow {
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  min-width: 0 !important;
+  min-height: 44px !important;
+  padding: 14px 0 15px !important;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+a.lrow,
+a.lrow:visited {
+  color: var(--ink);
+}
+.bare {
+  border-bottom: 1px solid var(--line);
+}
+
+.text {
+  min-width: 0;
+}
+.label {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+.sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--mute);
+}
+
+.end {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.meta {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--mute);
+  white-space: nowrap;
+}
+.arrow,
+.chev {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+}
+.chev {
+  width: 16px;
+  height: 16px;
+}
+.open {
+  transform: rotate(180deg);
+}
+
+/* ---- lg — 'Try the free Saju Card' ---- */
+.lg {
+  padding: 15px 0 16px !important;
+}
+.lg .label {
+  font-size: 18px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.lg .sub {
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.42;
+}

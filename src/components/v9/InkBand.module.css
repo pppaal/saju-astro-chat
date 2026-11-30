@@ -1,0 +1,74 @@
+/* ============================================================
+   InkBand — 먹 띠. 캘린더 · 인생 흐름 `.band`(12px 여백 · 반경 28 · 20/22/22 안쪽)와 `.hby` · `.stamp`
+   · `.seal` 을 그대로 옮겼다. 위 여백은 호출자 몫(홈 44 · 캘린더 12 · 요금제 12). 토큰만 쓴다.
+   ============================================================ */
+
+.band {
+  margin-left: 12px;
+  margin-right: 12px;
+  padding: 20px 22px 22px;
+  border-radius: 28px;
+  background: var(--ink);
+  color: var(--on-dark);
+}
+/* 요금제 히어로(시안 Pricing9) — 띠 높이를 줄여 Plus 가 첫 화면에 든다. */
+.compact {
+  padding: 14px 20px 16px;
+}
+@media (max-width: 359px) {
+  .band {
+    margin-left: 8px;
+    margin-right: 8px;
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
+
+/* 까치 한 줄 + COMPUTED 도장 */
+.hby {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13.5px;
+  line-height: 1.2;
+  color: var(--on-dark-2);
+}
+.av {
+  flex-shrink: 0;
+  color: var(--on-dark);
+}
+.stamp {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--on-dark-2);
+  white-space: nowrap;
+}
+.ko .stamp {
+  letter-spacing: 0.02em;
+}
+.seal {
+  width: 24px;
+  height: 24px;
+  border-radius: 3px;
+  background: var(--seal);
+  color: var(--paper);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--hanja);
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+/* 머리 줄 다음의 모서리 줄 — 캘린더 · 인생 흐름 `.hby + .lr`(28px). */
+.hby + [data-v9-corner] {
+  margin-top: 28px;
+}
