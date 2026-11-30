@@ -80,6 +80,7 @@ const documentedExceptions = {
   'src/app/api/track/funnel/route.ts': {
     publicMutation:
       'Anonymous funnel beacon: IP rate limit 120/min, 4KB body cap, event allowlist (z.enum) ' +
+      'plus optional fixed-value labels (pack id, surface, 1-10 cards; per-event allowlist) ' +
       'feeding an in-memory counter only.',
   },
   'src/app/api/track/visit/route.ts': {

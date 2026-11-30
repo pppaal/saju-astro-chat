@@ -49,7 +49,7 @@ status: auto-generated
 
 - src/app/api/auth/[...nextauth]/route.ts [GET,POST] — Auth.js (NextAuth v5) handlers: Auth.js runs its own CSRF token and OAuth state/PKCE checks (the proxy skips CSRF for /api/auth on purpose). Sign-in is Google OAuth only, so there is no password endpoint to brute-force.
 - src/app/api/csp-report/route.ts [POST,GET] — Browser-sent CSP violation reports cannot carry auth: IP rate limit 100/min, 16KB cap (content-length and measured), zod schema, writes one log line only (no DB). GET is a health check.
-- src/app/api/track/funnel/route.ts [POST] — Anonymous funnel beacon: IP rate limit 120/min, 4KB body cap, event allowlist (z.enum) feeding an in-memory counter only.
+- src/app/api/track/funnel/route.ts [POST] — Anonymous funnel beacon: IP rate limit 120/min, 4KB body cap, event allowlist (z.enum) plus optional fixed-value labels (pack id, surface, 1-10 cards; per-event allowlist) feeding an in-memory counter only.
 - src/app/api/track/visit/route.ts [POST] — Anonymous page-view beacon: IP rate limit 240/min, 16KB body cap, zod; each row is bounded (path <=200, referrer host <=120, country <=8 chars) and PageView rows are swept by dataRetention.
 - src/app/api/webhook/sentry/route.ts [POST] — Server-to-server webhook: authenticated by the raw-body HMAC, 200 skipped when not configured, listed in the proxy CSRF skip list (tests/app/api/webhook/sentry).
 - src/app/api/webhook/stripe/route.ts [POST] — Server-to-server webhook: Stripe signature over the raw body, livemode check in production, eventId idempotency log (StripeEventLog).
