@@ -32,7 +32,7 @@ import { EmailCollectionModal } from '@/components/pricing/EmailCollectionModal'
 interface CreditPackDisplay {
   id: CreditPackType
   nameKey: string
-  readings: number
+  credits: number
   popular?: boolean
 }
 
@@ -41,7 +41,7 @@ const creditPacks: CreditPackDisplay[] = (
 ).map((packId) => ({
   id: packId,
   nameKey: packId,
-  readings: CREDIT_PACKS[packId].credits,
+  credits: CREDIT_PACKS[packId].credits,
   popular: CREDIT_PACKS[packId].popular,
 }))
 
@@ -371,11 +371,11 @@ export default function PricingPageClient({
                   </div>
                   <div className={styles.creditBody}>
                     <div className={styles.creditReadings}>
-                      <span className={styles.creditNumber}>{pack.readings}</span>
-                      <span className={styles.creditLabel}>{pt('readings')}</span>
+                      <span className={styles.creditNumber}>{pack.credits}</span>
+                      <span className={styles.creditLabel}>{pt('creditUnit')}</span>
                     </div>
                     <div className={styles.perReading}>
-                      {pt('perReading')} {money(packPerCredit(pack.id, currency))}
+                      {pt('perCredit')} {money(packPerCredit(pack.id, currency))}
                       {discountPercent > 0 && (
                         <span className={styles.discountInline}>-{discountPercent}%</span>
                       )}
@@ -403,8 +403,8 @@ export default function PricingPageClient({
           <div className={styles.howItWorksGrid}>
             <div className={styles.howItWorksCard}>
               <div className={styles.howIcon}>1</div>
-              <h4>{pt('oneReading')}</h4>
-              <p>{pt('oneReadingDesc')}</p>
+              <h4>{pt('oneCredit')}</h4>
+              <p>{pt('oneCreditDesc')}</p>
             </div>
             <div className={styles.howItWorksCard}>
               <div className={styles.howIcon}>FREE</div>
@@ -561,8 +561,8 @@ export default function PricingPageClient({
           const price = money(packAmount(pack.id, currency))
           const label = pt(`creditPackNames.${pack.nameKey}`)
           return isKo
-            ? `${label} · ${pack.readings} 크레딧 · ${price}`
-            : `${label} · ${pack.readings} credits · ${price}`
+            ? `${label} · ${pack.credits} 크레딧 · ${price}`
+            : `${label} · ${pack.credits} credits · ${price}`
         })()}
         locale={isKo ? 'ko' : 'en'}
       />

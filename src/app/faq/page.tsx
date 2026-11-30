@@ -211,8 +211,8 @@ const faqs: FaqItem[] = [
     icon: '🌟',
     q: 'What can I use without paying?',
     qKo: '무료로 사용할 수 있는 기능은 무엇인가요?',
-    a: "Signup includes free credits to try basic readings (fortune, tarot, compatibility), and this month's Fortune Calendar is free. Paid AI features — Destiny Counselor, Tarot Counselor, Compatibility Counselor, and the extended Yearly/Monthly/Daily Fortune Calendar — cost credits, sold as one-time packs.",
-    aKo: '회원가입 시 무료 크레딧이 지급되어 기본 리딩(운세·타로·궁합)을 시작할 수 있고, 이번 달 운세 캘린더는 무료입니다. 유료 AI 기능 — 운명 상담사, 타로 상담사, 궁합 상담사, 확장된 일·월·년 운세 — 은 크레딧을 소모하며, 일회성 팩으로 구매합니다.',
+    a: 'The Saju Card, life flow, fortune calendar (any month or year), free compatibility report and daily tarot card are free, with no sign-up needed. New accounts also get free credits to try the counselors and tarot. Paid features — Destiny Counselor and Compatibility Counselor questions, tarot spreads and follow-up questions — use credits, sold as one-time packs.',
+    aKo: '사주 카드, 인생 흐름, 운세 달력(어느 달·어느 해든), 무료 궁합 리포트, 오늘의 타로 카드는 가입 없이 무료입니다. 새 계정에는 상담사와 타로를 써 볼 수 있는 무료 크레딧도 지급됩니다. 유료 기능 — 운명 상담사·궁합 상담사 질문, 타로 스프레드와 후속 질문 — 은 크레딧을 소모하며, 일회성 팩으로 구매합니다.',
   },
   {
     category: 'payment',

@@ -17,6 +17,8 @@ const labelMap: Record<string, string> = {
   'pricing.creditPackNames.mega': 'Mega',
   'pricing.creditPackNames.ultimate': 'Ultimate',
   'pricing.paymentError': 'Payment service temporarily unavailable',
+  'pricing.creditUnit': 'credits',
+  'pricing.perCredit': 'per credit',
 }
 const mockI18n = {
   locale: 'en' as 'en' | 'ko',
@@ -119,13 +121,17 @@ afterEach(() => {
 })
 
 describe('PricingPageClient', () => {
-  it('renders all five credit packs with USD prices, credits and per-reading rate (en)', () => {
+  it('renders all five credit packs with USD prices, credits and per-credit rate (en)', () => {
     renderPage('en')
     for (const id of ['mini', 'standard', 'plus', 'mega', 'ultimate'] as const) {
       const pack = CREDIT_PACKS[id]
       expect(screen.getByText(`$${pack.pricing.usd.toFixed(2)}`)).toBeInTheDocument()
       expect(screen.getByText(String(pack.credits))).toBeInTheDocument()
     }
+    // 팩 숫자 아래 단위는 '크레딧' — 예전 키 이름(readings)과 달리 화면엔 credits 만.
+    expect(screen.getAllByText('credits')).toHaveLength(5)
+    expect(screen.getAllByText(/^per credit /)).toHaveLength(5)
+    expect(screen.queryByText(/readings?$/i)).toBeNull()
     expect(screen.getByText('Mini')).toBeInTheDocument()
     expect(screen.getByText('Ultimate')).toBeInTheDocument()
     // Buy buttons — one per pack.
