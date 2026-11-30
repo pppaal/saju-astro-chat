@@ -20,7 +20,9 @@
     "skipBirthInfo": "Skip for now",
     "skipBirthInfoHint": "You can continue without birth info, but accuracy may drop.",
     "loginToSave": "Log in to save your info for a better experience",
-    "login": "Log in"
+    "login": "Log in",
+    "later": "Later",
+    "close": "Close"
   },
   "app": {
     "title": "destinypal",

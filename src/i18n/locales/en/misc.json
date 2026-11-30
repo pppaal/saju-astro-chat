@@ -91,6 +91,27 @@
       "ultimate": "Ultimate"
     }
   },
+  "credits": {
+    "remaining": "Credits left",
+    "unit": "credits",
+    "unitOne": "credit",
+    "purchase": "Buy credits",
+    "seeAllPacks": "See all packs",
+    "depleted": {
+      "title": "You're out of credits",
+      "description": "You've used all your credits. Top up to keep asking questions."
+    },
+    "low": {
+      "title": "You're running low on credits",
+      "description": "You have {count} left. Top up to keep asking questions."
+    },
+    "starter": {
+      "badge": "First purchase only",
+      "title": "Starter pack",
+      "meta": "{count} credits · the lowest-cost way to start",
+      "cta": "Start now"
+    }
+  },
   "common": {
     "terms": "Terms of Service",
     "privacy": "Privacy Policy",
