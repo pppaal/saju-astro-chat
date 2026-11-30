@@ -1,0 +1,121 @@
+/* ============================================================
+   Notice — 알림 줄. 시안 Birth9 · Compat9 'Missing'(라벨 + 문장) · Counselor9 'Balance'(라벨 +
+   문장 + 행동 + 닫기). 바탕 --paper-2 위 글자는 --body 이상(--mute 는 4.35:1 — contrast.test).
+   토큰만 쓴다(원색 hex 금지). 빨강 없음.
+   !important 는 padding · min-* 에만: globals.css 모바일 터치 규칙(특이도 0,3,1)과
+   mobile-enhancements 의 아이콘 버튼 규칙(button[aria-label] padding 10px)이 36px 버튼을 부풀린다.
+   ============================================================ */
+
+.notice {
+  box-sizing: border-box;
+  padding: 9px 14px 11px;
+  border-radius: 12px;
+  background: var(--paper-2);
+  color: var(--ink);
+}
+/* 행동 · 닫기가 있으면 한 줄로 — 오른쪽 여백은 닫기 버튼이 채운다. */
+.row {
+  padding: 8px 4px 8px 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.tag {
+  display: block;
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  color: var(--body);
+}
+.msg {
+  margin: 4px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+.msg:first-child {
+  margin-top: 0;
+}
+.row .msg {
+  margin-top: 3px;
+  font-size: 14.5px;
+  line-height: 1.3;
+}
+.row .msg:first-child {
+  margin-top: 0;
+}
+.msg a,
+.msg button {
+  display: inline;
+  padding: 4px 1px !important;
+  margin: -4px -1px;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* 행동 — 36px 선 알약(시안 Counselor9 'Top up'). */
+.act {
+  flex-shrink: 0;
+  box-sizing: border-box;
+  height: 36px;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0 14px !important;
+  margin: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--ink);
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--sans);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  color: var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+a.act,
+a.act:visited {
+  color: var(--ink);
+}
+
+/* 닫기(×) — 36px 원. */
+.x {
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink);
+  cursor: pointer;
+}

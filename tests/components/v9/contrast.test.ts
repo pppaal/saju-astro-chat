@@ -83,6 +83,11 @@ const TEXT_PAIRS: Array<[string, string, string]> = [
   ['ink', 'metal', '金 타일'],
   ['on-dark', 'water', '水 타일'],
   ['paper', 'seal', '算 도장'],
+  // S1a 공용 부품 — 새 짝만 적는다. 나머지는 위 짝이 이미 지킨다: 시트(바탕 --surface)의 제목 ·
+  // 닫기 = ink/surface, 머리 줄 눈썹 · 막힌 선 알약 = mute/surface · mute/paper, 막힌 이유 줄 =
+  // body/surface · body/paper, 알림 줄(바탕 --paper-2) 문장 · 행동 = ink/paper-2, 라벨 = body/paper-2,
+  // 먹 알약 = on-dark/ink.
+  ['body', 'line', '막힌 먹 알약(V9Button dark · --line 채움)'],
 ]
 
 describe('v9 text contrast ≥ 4.5:1', () => {

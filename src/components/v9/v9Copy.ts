@@ -146,6 +146,14 @@ export const CHROME = {
   wordmark: { ko: 'destinypal', en: 'destinypal' },
 } as const satisfies Record<string, Bi>
 
+/** 공용 컨트롤(시트 · 알림 · 버튼)의 스크린 리더 이름 — S1a 부품(V9Sheet · Notice · V9Button). */
+export const CONTROLS = {
+  /** 시트 닫기(×) — 로그인 시트 포커스 테스트가 'Close' 이름을 찾는다. */
+  close: { ko: '닫기', en: 'Close' },
+  /** 알림 줄 닫기(×). */
+  dismiss: { ko: '알림 닫기', en: 'Dismiss' },
+} as const satisfies Record<string, Bi>
+
 /** '{key}' 자리표시자 채우기. */
 export function fill(template: string, vars: Record<string, string | number>): string {
   return template.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m))
