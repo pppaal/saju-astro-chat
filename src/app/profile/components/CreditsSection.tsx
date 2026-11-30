@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { ArrowRight, Coins } from 'lucide-react'
+import { PURCHASED_CREDIT_VALIDITY_MONTHS } from '@/lib/config/creditValidity'
 import {
   type CreditsResponse,
   type Locale,
@@ -65,8 +66,8 @@ export function CreditsSection({ credits, loading, purchases, locale }: Props) {
                 </p>
                 <p className="mt-2 text-[11.5px] text-[#8b857d]">
                   {locale === 'ko'
-                    ? '구매 후 3개월간 사용 가능'
-                    : 'Valid for 3 months after purchase'}
+                    ? `구매한 크레딧은 구매 후 ${PURCHASED_CREDIT_VALIDITY_MONTHS}개월간 사용 가능`
+                    : `Purchased credits valid for ${PURCHASED_CREDIT_VALIDITY_MONTHS} months after purchase`}
                 </p>
               </div>
               {upcoming && (

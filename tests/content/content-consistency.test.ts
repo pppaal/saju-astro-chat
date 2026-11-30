@@ -4,6 +4,10 @@ import { join } from 'node:path'
 import { SUPPORT_EMAIL } from '@/lib/config/contact'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 import { CREDIT_PACKS } from '@/lib/config/pricing'
+import {
+  FREE_CREDIT_VALIDITY_DAYS,
+  PURCHASED_CREDIT_VALIDITY_MONTHS,
+} from '@/lib/config/creditValidity'
 
 function readUtf8(relativePath: string): string {
   return readFileSync(join(process.cwd(), relativePath), 'utf8')
@@ -26,8 +30,12 @@ describe('content consistency guardrails', () => {
     }
 
     // Credit-pack only: no subscriptions, no billing cycles.
-    expect(enMisc.pricing.validityDesc.toLowerCase()).toContain('3 months')
-    expect(enMisc.pricing.faqs.a2.toLowerCase()).toContain('3 months')
+    expect(enMisc.pricing.validityDesc.toLowerCase()).toContain(
+      `${PURCHASED_CREDIT_VALIDITY_MONTHS} months`
+    )
+    expect(enMisc.pricing.faqs.a2.toLowerCase()).toContain(
+      `${PURCHASED_CREDIT_VALIDITY_MONTHS} months`
+    )
     expect(enMisc.pricing.faqs.a5.toLowerCase()).toContain('credit pack')
     expect(enMisc.pricing.faqs.a5.toLowerCase()).toContain('7 days')
     expect(enMisc.pricing.guaranteeDesc.toLowerCase()).toContain('unused credit packs')
@@ -43,11 +51,59 @@ describe('content consistency guardrails', () => {
       }
     }
 
-    expect(koMisc.pricing.validityDesc).toContain('3개월')
-    expect(koMisc.pricing.faqs.a2).toContain('3개월')
+    expect(koMisc.pricing.validityDesc).toContain(`${PURCHASED_CREDIT_VALIDITY_MONTHS}개월`)
+    expect(koMisc.pricing.faqs.a2).toContain(`${PURCHASED_CREDIT_VALIDITY_MONTHS}개월`)
     expect(koMisc.pricing.faqs.a5).toContain('7일')
     expect(koMisc.pricing.guaranteeDesc).toContain('미사용 크레딧 팩')
     expect(koMisc.pricing.guaranteeDesc).not.toContain('구독')
+  })
+
+  // O4 (owner decision 23): 구매 크레딧 12개월 · 무료(가입 보너스) 크레딧 90일. TS 카피는 숫자를
+  // creditValidity.ts 에서 파생하지만 JSON 로케일과 문서는 리터럴이라, 상수가 바뀌면 여기서 깨지게
+  // 문구를 상수에 고정한다(두 언어 짝 + 옛 3개월 문구 재유입 차단).
+  it('pins credit-validity copy (JSON locales + credits doc) to creditValidity.ts', () => {
+    type Misc = {
+      pricing: { validity: string; validityDesc: string; faqs: { a2: string } }
+    }
+    const en = JSON.parse(readUtf8('src/i18n/locales/en/misc.json')) as Misc
+    const ko = JSON.parse(readUtf8('src/i18n/locales/ko/misc.json')) as Misc
+    const M = PURCHASED_CREDIT_VALIDITY_MONTHS
+    const D = FREE_CREDIT_VALIDITY_DAYS
+
+    expect(en.pricing.validity).toBe(`${M}-Month Validity`)
+    expect(en.pricing.validityDesc).toBe(
+      `Purchased credits stay valid for ${M} months from the purchase date. Free sign-up credits stay valid for ${D} days.`
+    )
+    expect(en.pricing.faqs.a2).toBe(
+      `Purchased credits are valid for ${M} months from the purchase date. Free sign-up credits are valid for ${D} days.`
+    )
+    expect(ko.pricing.validity).toBe(`${M}개월 유효`)
+    expect(ko.pricing.validityDesc).toBe(
+      `구매한 크레딧은 구매일로부터 ${M}개월간 유효합니다. 가입 시 받은 무료 크레딧은 ${D}일간 유효합니다.`
+    )
+    expect(ko.pricing.faqs.a2).toBe(
+      `구매한 크레딧은 구매일로부터 ${M}개월간 유효합니다. 가입 시 받은 무료 크레딧은 ${D}일간 유효합니다.`
+    )
+
+    const doc = readUtf8('docs/architecture/credits.md')
+    expect(doc).toContain(`| ${M}개월`)
+    expect(doc).toContain(`| ${D}일`)
+
+    // 사용자에게 보이는 카피에 옛 "구매 크레딧 3개월" 문구가 다시 들어오지 않게.
+    const surfaces = [
+      JSON.stringify(en.pricing),
+      JSON.stringify(ko.pricing),
+      readUtf8('src/app/faq/page.tsx'),
+      readUtf8('src/app/pricing/PricingPageClient.tsx'),
+      readUtf8('src/app/profile/components/CreditsSection.tsx'),
+      readUtf8('src/app/policy/terms/page.tsx'),
+      readUtf8('src/app/policy/refund/page.tsx'),
+    ]
+    for (const text of surfaces) {
+      expect(text).not.toMatch(
+        /valid(?: for)? 3 months|3-Month Validity|3개월(?:간)? 유효|3개월간 사용/i
+      )
+    }
   })
 
   // 운세 달력은 기간과 상관없이 무료다(캘린더 경로에 과금 코드가 없다). 예전 FAQ a1 과 /faq 의

@@ -22,6 +22,7 @@ import {
   type CreditPackType,
   type Currency,
 } from '@/lib/config/pricing'
+import { PURCHASED_CREDIT_VALIDITY_MONTHS } from '@/lib/config/creditValidity'
 import { taxNote, type TaxBehavior } from '@/lib/payments/tax'
 import { fetchWithRetry } from '@/lib/http'
 import { SSR_PRICING_KEYS } from './pricingCopyKeys'
@@ -425,7 +426,7 @@ export default function PricingPageClient({
               <p>{pt('freeFeatureDesc')}</p>
             </div>
             <div className={styles.howItWorksCard}>
-              <div className={styles.howIcon}>3M</div>
+              <div className={styles.howIcon}>{PURCHASED_CREDIT_VALIDITY_MONTHS}M</div>
               <h4>{pt('validity')}</h4>
               <p>{pt('validityDesc')}</p>
             </div>
@@ -539,8 +540,8 @@ export default function PricingPageClient({
           </div>
           <div>
             {isKo
-              ? `© 2026 destinypal.com · 모든 가격 ${taxLabel} · 크레딧은 구매일로부터 3개월 유효`
-              : `© 2026 destinypal.com · ${taxLabel} on all prices · Credits valid 3 months from purchase`}
+              ? `© 2026 destinypal.com · 모든 가격 ${taxLabel} · 구매한 크레딧은 구매일로부터 ${PURCHASED_CREDIT_VALIDITY_MONTHS}개월 유효`
+              : `© 2026 destinypal.com · ${taxLabel} on all prices · Purchased credits valid ${PURCHASED_CREDIT_VALIDITY_MONTHS} months from purchase`}
           </div>
         </footer>
       </div>

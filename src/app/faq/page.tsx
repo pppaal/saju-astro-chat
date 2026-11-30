@@ -4,6 +4,10 @@ import { useState, useMemo } from 'react'
 import Link from 'next/link'
 import { useI18n } from '@/i18n/I18nProvider'
 import ScrollToTop from '@/components/ui/ScrollToTop'
+import {
+  FREE_CREDIT_VALIDITY_DAYS,
+  PURCHASED_CREDIT_VALIDITY_MONTHS,
+} from '@/lib/config/creditValidity'
 import styles from './faq.module.css'
 
 /** 단색 라인 아이콘 — light editorial 톤. 컬러 이모지 대체. */
@@ -219,8 +223,8 @@ const faqs: FaqItem[] = [
     icon: '💎',
     q: 'How do credits work?',
     qKo: '크레딧은 어떻게 작동하나요?',
-    a: 'Buy a credit pack once — no subscription, no auto-renewal. Each service shows its credit cost before use. Purchased credits are valid for 3 months from the purchase date.',
-    aKo: '크레딧 팩을 한 번 구매하시면 됩니다 — 구독 없음, 자동 결제 없음. 각 서비스는 이용 전에 소모 크레딧을 표시합니다. 구매한 크레딧은 구매일로부터 3개월간 유효합니다.',
+    a: `Buy a credit pack once — no subscription, no auto-renewal. Each service shows its credit cost before use. Purchased credits are valid for ${PURCHASED_CREDIT_VALIDITY_MONTHS} months from the purchase date; free sign-up credits are valid for ${FREE_CREDIT_VALIDITY_DAYS} days.`,
+    aKo: `크레딧 팩을 한 번 구매하시면 됩니다 — 구독 없음, 자동 결제 없음. 각 서비스는 이용 전에 소모 크레딧을 표시합니다. 구매한 크레딧은 구매일로부터 ${PURCHASED_CREDIT_VALIDITY_MONTHS}개월간, 가입 시 받은 무료 크레딧은 ${FREE_CREDIT_VALIDITY_DAYS}일간 유효합니다.`,
   },
   {
     category: 'payment',

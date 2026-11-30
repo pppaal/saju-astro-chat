@@ -6,6 +6,7 @@ import PolicyDocument, {
 } from '../_components/PolicyDocument'
 import { SUPPORT_EMAIL } from '@/lib/config/contact'
 import { CREDIT_PACKS } from '@/lib/config/pricing'
+import { PURCHASED_CREDIT_VALIDITY_MONTHS } from '@/lib/config/creditValidity'
 
 const PSP_NAME = 'Stripe'
 const EFFECTIVE_DATE = '2026-05-27'
@@ -55,7 +56,7 @@ B) PARTIALLY USED Credits:
 - Example: if you purchase a ${PLUS_CREDITS}-credit Plus Pack and use 1 credit, the remaining ${PLUS_CREDITS - 1} credits are not refundable.
 
 C) Credit Validity and Expiration:
-- Purchased credits are valid for 3 months from the purchase date.
+- Purchased credits are valid for ${PURCHASED_CREDIT_VALIDITY_MONTHS} months from the purchase date.
 - Expired credits cannot be refunded, extended, or restored.
 - No reminder emails are sent before expiration.
 
@@ -86,7 +87,7 @@ B) 일부 사용한 크레딧:
 - 예시: ${PLUS_CREDITS}크레딧 플러스팩을 구매한 후 1개를 사용했다면, 남은 ${PLUS_CREDITS - 1}개에 대해서도 환불받을 수 없습니다.
 
 C) 크레딧 유효기간 및 만료:
-- 구매한 크레딧은 구매일로부터 3개월간 유효합니다.
+- 구매한 크레딧은 구매일로부터 ${PURCHASED_CREDIT_VALIDITY_MONTHS}개월간 유효합니다.
 - 만료된 크레딧은 환불·연장·복구할 수 없습니다.
 - 만료 전 별도의 알림 이메일은 발송되지 않습니다.
 

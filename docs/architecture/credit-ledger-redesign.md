@@ -10,7 +10,7 @@ status: proposal
 > **Goal**: 잔액(balance)의 source of truth 를 `UserCredits` 의 가변 카운터
 > (`monthlyCredits` / `usedCredits` / `bonusCredits`)에서 **`CreditTransaction`
 > 원장(ledger)의 합**으로 옮겨, 구조적으로 balance drift 를 제거한다.
-> **Non-goal**: 가격 정책(`pricing.ts`), 만료 기간(90일/3개월), bonus-first 소비
+> **Non-goal**: 가격 정책(`pricing.ts`), 만료 기간(`creditValidity.ts`), bonus-first 소비
 > 순서 같은 비즈니스 룰 변경 — 이 문서는 *데이터 모델*만 다룬다.
 
 ---
