@@ -162,3 +162,87 @@ describe('GoogleLoginPanel — in-app sign-in redirect', () => {
     })
   })
 })
+
+// v9 변형(로그인 시트 · /auth/signin, S2) — 경고는 Notice 로 바뀌어도 testid · 문구 · 외부 브라우저
+// 점프는 같다. PWA(홈 화면 앱) 경고도 testid 그대로.
+describe('GoogleLoginPanel v9 — in-app / PWA warnings stay (testids kept)', () => {
+  beforeEach(() => {
+    cleanup()
+    i18nState.locale = 'en'
+    vi.mocked(signIn).mockClear()
+  })
+  afterEach(() => cleanup())
+
+  it('in-app browser: Notice with the same testid + copy, and the jump replaces signIn', () => {
+    withUserAgent(KAKAOTALK_UA, () => {
+      withLocation('https://app.example.com/?ref=ABC', 'https://app.example.com', (loc) => {
+        act(() => {
+          render(<GoogleLoginPanel locale="en" variant="v9" callbackUrl="/dashboard" />)
+        })
+        const warning = screen.getByTestId('inapp-browser-warning')
+        expect(warning).toHaveAttribute('data-v9-notice')
+        expect(warning).toHaveTextContent('Google sign-in is blocked')
+        expect(warning).toHaveTextContent('In-app browser')
+
+        fireEvent.click(screen.getByRole('checkbox'))
+        fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }))
+        expect(loc.href).toContain('kakaotalk://web/openExternal')
+        expect(signIn).not.toHaveBeenCalled()
+      })
+    })
+  })
+
+  it('normal browser: no warning; agreed click calls signIn', () => {
+    withUserAgent(PLAIN_CHROME_UA, () => {
+      act(() => {
+        render(<GoogleLoginPanel locale="en" variant="v9" callbackUrl="/dashboard" />)
+      })
+      expect(screen.queryByTestId('inapp-browser-warning')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('pwa-login-warning')).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('checkbox'))
+      fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }))
+      expect(signIn).toHaveBeenCalledWith('google', { callbackUrl: '/dashboard' })
+    })
+  })
+
+  it('installed PWA (display-mode standalone): pwa-login-warning Notice', () => {
+    const original = window.matchMedia
+    window.matchMedia = ((query: string) => ({
+      matches: query === '(display-mode: standalone)',
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia
+    try {
+      withUserAgent(PLAIN_CHROME_UA, () => {
+        act(() => {
+          render(<GoogleLoginPanel locale="en" variant="v9" />)
+        })
+        const warning = screen.getByTestId('pwa-login-warning')
+        expect(warning).toHaveAttribute('data-v9-notice')
+        expect(warning).toHaveTextContent('Installed app')
+        expect(screen.getByRole('button', { name: 'Copy link' })).toBeInTheDocument()
+      })
+    } finally {
+      window.matchMedia = original
+    }
+  })
+
+  it('errorMessage: Notice (signin-error) above the consent row', () => {
+    withUserAgent(PLAIN_CHROME_UA, () => {
+      act(() => {
+        render(<GoogleLoginPanel locale="en" variant="v9" errorMessage="Sign-in didn’t finish." />)
+      })
+      const error = screen.getByTestId('signin-error')
+      expect(error).toHaveTextContent('Sign-in didn’t finish.')
+      expect(
+        error.compareDocumentPosition(screen.getByRole('checkbox')) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy()
+    })
+  })
+})

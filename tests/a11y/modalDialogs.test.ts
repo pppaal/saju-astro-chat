@@ -8,6 +8,11 @@
 //   - 화면 아래 겹층(동의 배너 등)이 모달 아래로 숨는 규칙이 z-index 숫자에 기대지 않는지
 // 를 지킨다. 예전엔 /compatibility 의 로그인 모달이 포커스를 옮기지도 가두지도 않아 Tab 이 뒤의 폼만
 // 돌았고, 동의 배너는 '모든 모달은 z 60 이상' 이라는 가정으로만 모달 밑에 깔렸다.
+//
+// v9 시트(S1a V9Sheet)를 쓰는 파일은 aria-modal 을 직접 그리지 않는다 — V9Sheet 가 useFocusTrap ·
+// aria-modal · Esc(onClose) 를 맡는다(V9Sheet.tsx 자체가 위 검사를 받는다). 그런 파일(<V9Sheet> 호출부)은
+// 여기서 따로 본다: 막는 시트(blocking)는 BLOCKING_MODALS 에 있어야 하고 onClose 를 넘기지 않으며,
+// 나머지는 onClose 를 넘겨 닫기 · Esc · 막 누르기로 닫힌다(S2 — 로그인 시트 · 약관 동의 시트).
 
 import { describe, it, expect } from 'vitest'
 import { readFileSync, readdirSync, statSync } from 'fs'
@@ -102,10 +107,66 @@ const modals = sourceFiles(SRC)
   .map(scan)
   .filter((m): m is ModalFile => m !== null)
 
+type SheetCaller = {
+  file: string
+  /** <V9Sheet> 요소 수. */
+  sheets: number
+  /** blocking 을 단 <V9Sheet>(blocking · blocking={true}). */
+  blocking: number
+  /** onClose={…} 를 넘긴 <V9Sheet>. */
+  withOnClose: number
+}
+
+/** <V9Sheet …> 를 그리는 파일 — v9 시트 껍데기가 aria-modal · useFocusTrap 을 맡는다. */
+function scanSheetCaller(file: string): SheetCaller | null {
+  const text = readFileSync(file, 'utf8')
+  if (!text.includes('<V9Sheet')) return null
+  const rel = path.relative(ROOT, file).split(path.sep).join('/')
+  const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+  const result: SheetCaller = { file: rel, sheets: 0, blocking: 0, withOnClose: 0 }
+  const visit = (node: ts.Node) => {
+    if (
+      (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+      node.tagName.getText(sf) === 'V9Sheet'
+    ) {
+      result.sheets++
+      for (const attr of node.attributes.properties) {
+        if (!ts.isJsxAttribute(attr)) continue
+        const name = attr.name.getText(sf)
+        const init = attr.initializer
+        if (
+          name === 'blocking' &&
+          (!init || (ts.isJsxExpression(init) && init.expression?.getText(sf) === 'true'))
+        ) {
+          result.blocking++
+        }
+        if (name === 'onClose' && init) result.withOnClose++
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(sf)
+  return result.sheets > 0 ? result : null
+}
+
+const sheetCallers = sourceFiles(SRC)
+  .map(scanSheetCaller)
+  .filter((m): m is SheetCaller => m !== null)
+
+/** 모달 대화상자를 그리는 파일 — aria-modal 을 직접 그리거나 <V9Sheet> 로 그린다. */
+const dialogFiles = new Set([...modals.map((m) => m.file), ...sheetCallers.map((m) => m.file)])
+
 describe('모달 대화상자는 모두 공용 useFocusTrap 을 쓴다 (M1)', () => {
-  it('src 의 aria-modal="true" 를 실제로 찾는다', () => {
+  it('src 의 aria-modal="true" 와 <V9Sheet> 호출부를 실제로 찾는다', () => {
     expect(modals.length).toBeGreaterThanOrEqual(18)
-    expect(modals.map((m) => m.file)).toContain('src/components/auth/LoginRequiredModal.tsx')
+    expect(modals.map((m) => m.file)).toContain('src/components/v9/V9Sheet.tsx')
+    expect(sheetCallers.map((m) => m.file)).toEqual(
+      expect.arrayContaining([
+        'src/components/auth/LoginRequiredModal.tsx',
+        'src/components/legal/LegalConsentModal.tsx',
+      ])
+    )
+    expect(dialogFiles.has('src/components/auth/LoginRequiredModal.tsx')).toBe(true)
   })
 
   it.each(modals.map((m) => [m.file, m] as const))(
@@ -126,9 +187,21 @@ describe('모달 대화상자는 모두 공용 useFocusTrap 을 쓴다 (M1)', ()
     }
   )
 
+  it.each(sheetCallers.map((m) => [m.file, m] as const))(
+    '%s — <V9Sheet> 는 막는 모달만 blocking, 나머지는 onClose(닫기 · Esc · 막 누르기)를 넘긴다',
+    (file, m) => {
+      if (BLOCKING_MODALS.has(file)) {
+        expect(m.blocking, BLOCKING_MODALS.get(file)).toBe(m.sheets)
+        expect(m.withOnClose, '막는 시트는 onClose 를 넘기지 않는다').toBe(0)
+      } else {
+        expect(m.blocking, 'blocking 은 BLOCKING_MODALS 에 올린 모달만').toBe(0)
+        expect(m.withOnClose, 'Esc 로 닫혀야 한다(onClose)').toBe(m.sheets)
+      }
+    }
+  )
+
   it('막는 모달 목록은 실제로 있는 모달만 가리킨다', () => {
-    const files = new Set(modals.map((m) => m.file))
-    for (const file of BLOCKING_MODALS.keys()) expect(files.has(file), file).toBe(true)
+    for (const file of BLOCKING_MODALS.keys()) expect(dialogFiles.has(file), file).toBe(true)
   })
 })
 
