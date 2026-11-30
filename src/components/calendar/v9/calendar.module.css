@@ -4,6 +4,7 @@
    일간 블록은 이 폴더의 각 모듈이 갖는다.
    디자인 원본: calendar9.tpl.html + base_v9.css(.band.hero · .hby · .lr · .rd · .ros · .sec · .h2 ·
    .cap · .panel · .lrow · .kk · .voice · .sw · .kd · .led · .cta). 토큰만 쓴다(원색 hex 금지).
+   까치 한 줄(.kk · .voice)은 공용 부품 components/v9/KkachiLine 이 갖는다.
    폭: 390 기준 20px 여백, 359 아래 16px. 720 이상은 가운데 680px 한 칸 문서(인생 흐름과 같은 틀).
    ============================================================ */
 
@@ -568,44 +569,6 @@
   display: flex;
   align-items: center;
   gap: 9px;
-}
-
-/* ---- 까치 한 줄 — 24px 먹 마크 + 세리프 이탤릭 한 줄(허용된 두 자리 중 하나) ---- */
-.kk {
-  margin-top: 18px;
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  /* 까치 한 줄 글자 크기를 이 줄 너비(cqi)에서 고른다 — 아래 .voice. */
-  container-type: inline-size;
-}
-.kkAv {
-  flex-shrink: 0;
-  margin-top: 2px;
-  color: var(--ink);
-}
-/* 한 줄(FIX9 C3 · QA VC-11): 문장은 그대로, 글자 크기를 (줄 너비 − 마크 22 − 간격 12) ÷ 문장 너비(em,
-   --vem — KkachiLine 이 어림)로 — 17px(KO 15.5px) 위로는 키우지 않고, 12px 아래로는 줄이지 않는다
-   (그 아래가 필요한 긴 문장은 두 줄). cqi 를 모르는 브라우저는 앞의 고정 크기. */
-.voice {
-  margin: 0;
-  font-family: var(--serif);
-  font-style: italic;
-  font-size: 17px;
-  font-size: clamp(12px, calc((100cqi - 34px) / var(--vem, 1)), 17px);
-  line-height: 1.25;
-  color: var(--ink);
-}
-/* 한국어는 가짜 기울임 대신 바로 선 산세리프. 바닥은 11px — 한국어 한 끗 문장은 영어보다 길어
-   (엔진 문장 실측 최대 25em, 영어 21em) 320px 에서 12px 로는 넷이 두 줄이 됐다. 11px 은 이 화면의
-   가장 작은 산세리프 본문 크기와 같다. 390px 에선 모두 12px 위라 바뀌지 않는다. */
-.ko .voice {
-  font-family: var(--sans);
-  font-style: normal;
-  font-size: 15.5px;
-  font-size: clamp(11px, calc((100cqi - 34px) / var(--vem, 1)), 15.5px);
-  font-weight: 500;
-  line-height: 1.4;
 }
 
 /* ---- 상담사 CTA · 공유 ---- */

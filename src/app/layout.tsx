@@ -23,6 +23,7 @@ import { ReactNode, Suspense } from 'react'
 import localFont from 'next/font/local'
 import { headers } from 'next/headers'
 import { KO_ENABLED, enabledLocale } from '@/i18n/localeSwitch'
+import { v9FontVars } from '@/app/fonts/v9'
 import { ClientProviders } from './ClientProviders'
 
 // Fonts are self-hosted (next/font/local) instead of next/font/google so the
@@ -251,12 +252,16 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <JsonLd data={websiteJsonLd} />
         <JsonLd data={organizationJsonLd} />
       </head>
+      {/* v9 글꼴 변수(--font-v9-sans/mono/serif)도 <body> 에 — 포털(document.body 로 그리는 시트 ·
+          모달)이 V9Root 밖에서도 v9 글꼴을 읽게(V9Scope). 변수 정의만 얹을 뿐, 이 변수를 읽는 건
+          v9 토큰 루트(V9Root · V9Scope) 안뿐이라 navy 화면 글꼴은 그대로다. */}
       <body
         className={`
           ${montserrat.variable}
           ${notoKr.variable}
           ${cinzel.variable}
           ${lora.variable}
+          ${v9FontVars}
         `}
         style={{
           fontFamily:
