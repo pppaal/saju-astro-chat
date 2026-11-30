@@ -1,0 +1,226 @@
+/* ============================================================
+   CrossPairRow — A × B 짝 교차 행(시안 Compat9). CrossCheckRow 의 trait 행과 같은 칸 치수
+   (1fr 14px 1fr · 13/14 안쪽 · 위 실선), 라벨만 'A · You' / 'B · Alex'. 종이(--paper) 위에 그린다.
+   판정 라벨 부호는 CrossCheckRow 와 같다: same 먹 채움 · supportive 먹 테 · two pulls 빗금 테 ·
+   unrelated 실선 흐림. 토큰만 쓴다. 빨강 없음.
+   ============================================================ */
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr 14px 1fr;
+  column-gap: 6px;
+  align-items: start;
+  padding: 13px 0 14px;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+}
+.first {
+  border-top: 0;
+}
+
+.kicker {
+  grid-column: 1 / -1;
+  display: block;
+  margin-bottom: 7px;
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  color: var(--mute);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 축 이름 + 판정 */
+.ax {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 20px;
+  margin-bottom: 9px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.1;
+  color: var(--ink);
+}
+.axName {
+  min-width: 0;
+}
+
+/* 칸 — A · B */
+.cell {
+  min-width: 0;
+}
+.lbl {
+  display: block;
+  height: 11px;
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  color: var(--mute);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lbl .hj {
+  display: inline-block;
+  vertical-align: top;
+  line-height: 1;
+  margin-left: 6px;
+  font-family: var(--hanja);
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 0;
+  color: var(--body);
+}
+.val {
+  display: block;
+  margin-top: 5px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.012em;
+  color: var(--ink);
+}
+.w {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--body);
+}
+.pg {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  margin-right: 5px;
+  vertical-align: -1px;
+}
+.sub {
+  display: block;
+  margin-top: 5px;
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+.hjRun {
+  font-family: var(--hanja);
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.x {
+  padding-top: 17px;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 14px;
+  line-height: 1;
+  color: var(--mute);
+}
+
+.nt {
+  grid-column: 1 / -1;
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--body);
+}
+
+/* 판정 라벨 — CrossCheckRow `.vd` 와 같은 부호(two pulls 가운데는 종이 --paper). */
+.vd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 19px;
+  padding: 0 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.same {
+  background: var(--ink);
+  color: var(--on-dark);
+}
+.supportive {
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.twoPulls {
+  height: 17px;
+  padding: 0 4px;
+  border: 3px solid transparent;
+  background:
+    linear-gradient(var(--paper), var(--paper)) padding-box,
+    var(--hatch-2) border-box;
+  box-shadow: 0 0 0 1px var(--ink);
+}
+.unrelated {
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  color: var(--mute);
+}
+
+/* 타이밍 표지 — ▲ Favorable / ▼ Adverse, 먹 테 알약. */
+.tm {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 19px;
+  padding: 0 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  box-shadow: inset 0 0 0 1px var(--ink);
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.tm svg {
+  display: block;
+  width: 9px;
+  height: 9px;
+}
+
+/* 한국어 — mono 대문자 라틴 자간을 좁힌다. */
+.ko .kicker,
+.ko .lbl,
+.ko .sub,
+.ko .vd,
+.ko .tm {
+  letter-spacing: 0.02em;
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

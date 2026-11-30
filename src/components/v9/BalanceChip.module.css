@@ -1,0 +1,104 @@
+/* ============================================================
+   BalanceChip — 잔액 칩. 시안 Counselor9 balance 네 상태(30px · mono 10 · 자간 0.04em · 대문자).
+   low 는 먹 채움(빨강 아님). 토큰만 쓴다. 30px 칩은 상단 바(48px) 안의 보조 행동이라 24px 최소
+   목표(WCAG 2.5.8)를 넘는다 — 칩 둘레에 8px 투명 누름 영역을 더해 실제 누름 높이는 46px.
+   !important 는 padding · min-* 에만: globals.css 모바일 터치 규칙(특이도 0,3,1)이 칩을 부풀린다.
+   ============================================================ */
+
+.chip {
+  position: relative;
+  box-sizing: border-box;
+  height: 30px;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0 10px !important;
+  margin: 0;
+  border: 0;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+  color: var(--ink);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+a.chip,
+a.chip:visited {
+  color: var(--ink);
+}
+/* 투명 누름 영역 — 모양은 30px, 누름은 위아래 8px 더. */
+a.chip::after,
+button.chip::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -8px;
+  bottom: -8px;
+}
+.n {
+  font-weight: 600;
+}
+.face {
+  display: inline-flex;
+  align-items: center;
+  gap: inherit;
+}
+
+/* normal — 종이(--surface) · --line 테 */
+.normal {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+/* low — 먹 채움, 종이 글자 */
+.low,
+a.low,
+a.low:visited {
+  background: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+  color: var(--on-dark);
+}
+/* zero — 종이 · 먹 테, 굵게 */
+.zero {
+  padding: 0 10px 0 8px !important;
+  gap: 5px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--ink);
+  font-weight: 600;
+}
+/* guest — 종이 · 먹 테 */
+.guest {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.plus {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}
+
+/* 한국어 — 대문자 자간이 필요 없다. */
+.ko {
+  letter-spacing: 0;
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

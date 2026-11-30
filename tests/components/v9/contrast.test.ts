@@ -88,11 +88,31 @@ const TEXT_PAIRS: Array<[string, string, string]> = [
   // body/surface · body/paper, 알림 줄(바탕 --paper-2) 문장 · 행동 = ink/paper-2, 라벨 = body/paper-2,
   // 먹 알약 = on-dark/ink.
   ['body', 'line', '막힌 먹 알약(V9Button dark · --line 채움)'],
+  // S1b 공용 부품 — 새 짝만 적는다. 나머지는 위 짝이 지킨다: 잔액 칩 low(먹 채움) = on-dark/ink,
+  // normal · zero · guest = ink/surface, 팩 줄 Recommended 표지 · Buy 선 알약 = ink/paper, Recommended
+  // 먹 알약 = on-dark/ink, 질문당 · 세금 = body/paper, 결과 줄 · 이름 · CREDITS = mute/paper, 고르는
+  // 카드(고름 --surface · 안 고름 --paper) 글자 = ink · body · mute on surface/paper, 짝 교차 행 =
+  // CrossCheckRow 와 같은 짝(종이 위), 입력칸 글자 · 체크 줄 = ink/surface, 자리표시자 = mute/surface,
+  // 도움말 = body/surface, 도시 목록 누름 바탕 = ink/paper-2, 잠긴 입력칸 = body/paper-2, 먹 띠
+  // 까치 한 줄 · COMPUTED = on-dark-2/ink. 막힌 Recommended 알약 = body/line(위 짝). 새 글자 짝은
+  // 없고, 아래 NON_TEXT_PAIRS 가 새로 지키는 것은 입력칸 · 라디오 · 칩의 경계선이다.
+]
+
+// 글자가 아닌 UI 경계(WCAG 1.4.11 ≥ 3:1) — 입력칸 테두리 · 라디오 · 체크 상자 · 칩 테.
+const NON_TEXT_PAIRS: Array<[string, string, string]> = [
+  ['mute', 'surface', 'v9Fields 입력칸 · 도시 목록 테두리(--mute on --surface)'],
+  ['ink', 'surface', '고르는 카드 라디오 · 체크 상자 1.5px 먹 테'],
+  ['ink', 'paper', 'mono 선 칩 · Buy 선 알약 · Recommended 표지 테'],
+  ['on-dark', 'ink', '켜진 칩 · 체크 표시(먹 채움 위 종이색)'],
 ]
 
 describe('v9 text contrast ≥ 4.5:1', () => {
   it.each(TEXT_PAIRS)('--%s on --%s (%s)', (fg, bg) => {
     expect(contrast(fg, bg)).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it.each(NON_TEXT_PAIRS)('UI 경계 --%s on --%s ≥ 3:1 (%s)', (fg, bg) => {
+    expect(contrast(fg, bg)).toBeGreaterThanOrEqual(3)
   })
 
   it('--on-dark-4 는 글자로 읽히지 않는다 — 실선 전용', () => {
