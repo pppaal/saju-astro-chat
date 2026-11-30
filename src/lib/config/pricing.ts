@@ -143,10 +143,7 @@ export function packPerCredit(packId: CreditPackType, currency: Currency): Major
   return asMajor(currency === 'KRW' ? p.perCreditKrw : p.perCreditUsd)
 }
 
-/**
- * Bonus credit expiration period in months
- */
-export const BONUS_CREDIT_EXPIRATION_MONTHS = 3
+// 크레딧 유효기간(구매 12개월 · 무료 90일)은 src/lib/config/creditValidity.ts 가 SSOT 다.
 
 // ============================================================================
 // HELPER FUNCTIONS

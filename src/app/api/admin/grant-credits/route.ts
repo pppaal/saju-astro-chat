@@ -55,7 +55,7 @@ interface GrantResult {
 
 // 어드민 크레딧 충전 — 본인/타 유저에게 즉시 보너스 크레딧 지급.
 // 테스트/사과 보상/프로모션 용도. source 는 추적용으로 gift|promotion 둘 중.
-// 만료일은 기존 addBonusCredits 정책(3개월) 따른다.
+// 만료일은 addBonusCredits 의 gift/promotion 정책(달력 3개월, BONUS_GRANT_VALIDITY_MONTHS)을 따른다.
 export const POST = withApiMiddleware(
   async (req: NextRequest, context: ApiContext) => {
     const body = await req.json().catch(() => ({}))

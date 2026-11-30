@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
 import { runWithConcurrency } from '@/lib/utils/concurrency'
+import { creditExpiresAt } from '@/lib/config/creditValidity'
 import type { Prisma } from '@prisma/client'
 
 // 크레딧 전용 모델 — 구독 플랜은 폐지됨. 신규 유저는 월간 무료 0,
@@ -75,8 +76,8 @@ export async function initializeUserCredits(userId: string) {
           userId,
           amount: SIGNUP_BONUS,
           remaining: SIGNUP_BONUS,
-          // 90일 만료 — addBonusCredits 의 기본과 동일.
-          expiresAt: new Date(now.getTime() + 90 * 86_400_000),
+          // 무료 크레딧 — FREE_CREDIT_VALIDITY_DAYS(90일). SSOT: src/lib/config/creditValidity.ts.
+          expiresAt: creditExpiresAt('signup', now),
           expired: false,
           source: 'signup',
           stripePaymentId: null,
@@ -477,7 +478,7 @@ export async function consumeBonusCreditOnceInTx(
 }
 
 // 기간 갱신 (cron / 만료 진입 시) — 크레딧 전용이라 월간 충전은 없다.
-// 구매 크레딧(bonusCredits)은 자체 3개월 만료로 별도 관리되므로 여기서는
+// 구매 크레딧(bonusCredits)은 lot 별 expiresAt 으로 별도 관리되므로 여기서는
 // 기간만 다음 달로 넘겨 getUserCredits 의 리셋 루프만 방지한다(잔액 보존).
 // 보너스 크레딧 추가 (크레딧팩 구매 등)
 export async function addBonusCredits(
@@ -494,8 +495,9 @@ export async function addBonusCredits(
   await getUserCredits(userId)
 
   const now = new Date()
-  const expiresAt = new Date(now)
-  expiresAt.setMonth(expiresAt.getMonth() + 3) // 3개월 후 만료
+  // 만료 — source 로 갈린다(SSOT: src/lib/config/creditValidity.ts). 결제 구매(유료 팩, 스타터
+  // 포함)는 달력 12개월, 추천·어드민 지급(referral/promotion/gift)은 기존 달력 3개월 그대로.
+  const expiresAt = creditExpiresAt(source, now)
 
   // BonusCreditPurchase + UserCredits 업데이트를 하나의 transaction 으로.
   // 이전엔 두 op 사이에 실패하면 구매 기록은 있는데 잔액은 안 늘거나(반대)

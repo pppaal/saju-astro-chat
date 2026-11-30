@@ -14,8 +14,8 @@ export const dynamic = 'force-dynamic'
 // 보안: withCronAuth — IP 레이트리밋(5/min) → timing-safe CRON_SECRET (fail-closed).
 async function handle(): Promise<NextResponse> {
   try {
-    // 만료된 보너스 크레딧 정리 (구매일로부터 3개월). 월간 충전 모델이 없으므로
-    // 옛 "월간 크레딧 리셋" 단계는 제거됨 (크레딧 = 구매/보너스 풀 단일).
+    // 만료된 보너스 크레딧 정리 (lot 별 expiresAt — 기간은 src/lib/config/creditValidity.ts).
+    // 월간 충전 모델이 없으므로 옛 "월간 크레딧 리셋" 단계는 제거됨 (크레딧 = 구매/보너스 풀 단일).
     logger.warn('[Cron] Starting bonus credit expiration...')
     const bonusResult = await expireBonusCredits()
     logger.warn('[Cron] Bonus credit expiration completed:', bonusResult)

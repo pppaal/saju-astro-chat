@@ -14,6 +14,11 @@ import {
   addBonusCredits,
   expireBonusCredits,
 } from '@/lib/credits/creditService'
+import { CREDIT_PACKS } from '@/lib/config/pricing'
+import {
+  FREE_CREDIT_VALIDITY_DAYS,
+  PURCHASED_CREDIT_VALIDITY_MONTHS,
+} from '@/lib/config/creditValidity'
 
 // Mock Prisma
 vi.mock('@/lib/db/prisma', () => ({
@@ -112,6 +117,22 @@ describe('Credit Service', () => {
       // Should be Feb 1, 2024
       expect(periodEnd.getMonth()).toBe(1) // Feb
       expect(periodEnd.getDate()).toBe(1)
+    })
+
+    // O4: 무료(가입 보너스) 크레딧은 90일 그대로 — 구매 12개월과 갈린다.
+    it('expires the sign-up bonus lot exactly 90 days after sign-up', async () => {
+      ;(prisma.userCredits.create as ReturnType<typeof vi.fn>).mockResolvedValue({})
+      ;(prisma.bonusCreditPurchase.create as ReturnType<typeof vi.fn>).mockResolvedValue({
+        id: 'p_signup',
+      })
+
+      await initializeUserCredits(mockUserId)
+
+      const data = (prisma.bonusCreditPurchase.create as ReturnType<typeof vi.fn>).mock.calls[0][0]
+        .data
+      expect(data.source).toBe('signup')
+      expect(FREE_CREDIT_VALIDITY_DAYS).toBe(90)
+      expect(data.expiresAt.getTime() - mockNow.getTime()).toBe(90 * 86_400_000)
     })
   })
 
@@ -559,21 +580,61 @@ describe('Credit Service', () => {
       )
     })
 
-    it('should set expiration to 3 months from now', async () => {
+    // 만료는 서버 로컬 달력 기준(setMonth) — 실행 TZ 와 무관하게 mockNow 의 로컬 필드와 비교한다.
+    function createdExpiresAt(): Date {
+      const callArgs = (prisma.bonusCreditPurchase.create as ReturnType<typeof vi.fn>).mock
+        .calls[0][0]
+      return callArgs.data.expiresAt
+    }
+    function expectLocalCalendarShift(expiresAt: Date, years: number, months: number) {
+      const totalMonths = mockNow.getMonth() + months
+      expect(expiresAt.getFullYear()).toBe(
+        mockNow.getFullYear() + years + Math.floor(totalMonths / 12)
+      )
+      expect(expiresAt.getMonth()).toBe(totalMonths % 12)
+      expect(expiresAt.getDate()).toBe(mockNow.getDate())
+      expect(expiresAt.getHours()).toBe(mockNow.getHours())
+      expect(expiresAt.getMinutes()).toBe(mockNow.getMinutes())
+    }
+    function mockGrantPrereqs() {
       ;(prisma.userCredits.findUnique as ReturnType<typeof vi.fn>).mockResolvedValue({
         userId: mockUserId,
       })
       ;(prisma.bonusCreditPurchase.create as ReturnType<typeof vi.fn>).mockResolvedValue({})
       ;(prisma.userCredits.update as ReturnType<typeof vi.fn>).mockResolvedValue({})
+    }
 
-      await addBonusCredits(mockUserId, 5, 'referral')
+    // O4 (owner decision 23): 결제 구매 lot 은 구매 시각부터 달력 12개월.
+    it('expires a paid pack purchase 12 calendar months after purchase', async () => {
+      mockGrantPrereqs()
 
-      const callArgs = (prisma.bonusCreditPurchase.create as ReturnType<typeof vi.fn>).mock
-        .calls[0][0]
-      const expiresAt = callArgs.data.expiresAt
+      await addBonusCredits(mockUserId, CREDIT_PACKS.standard.credits, 'purchase', 'pi_std')
 
-      expect(expiresAt.getMonth()).toBe(3) // April (3 months after Jan, 0-indexed)
+      expect(PURCHASED_CREDIT_VALIDITY_MONTHS).toBe(12)
+      expectLocalCalendarShift(createdExpiresAt(), 1, 0)
     })
+
+    // 첫구매 스타터도 결제 구매다 — webhook 은 starter 를 source='purchase' 로 지급한다
+    // (tests/app/api/webhook/stripe/route.test.ts 'should handle all credit pack types').
+    it('expires the first-purchase starter pack 12 calendar months after purchase', async () => {
+      mockGrantPrereqs()
+
+      await addBonusCredits(mockUserId, CREDIT_PACKS.starter.credits, 'purchase', 'pi_starter')
+
+      expectLocalCalendarShift(createdExpiresAt(), 1, 0)
+    })
+
+    // 추천·어드민 지급은 O4 이전 값(달력 3개월)을 그대로 유지한다 — 소스별로 갈리는지 고정.
+    it.each(['referral', 'promotion', 'gift'] as const)(
+      'keeps the %s grant at 3 calendar months',
+      async (source) => {
+        mockGrantPrereqs()
+
+        await addBonusCredits(mockUserId, 5, source)
+
+        expectLocalCalendarShift(createdExpiresAt(), 0, 3)
+      }
+    )
   })
 
   describe('expireBonusCredits', () => {

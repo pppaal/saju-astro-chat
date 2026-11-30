@@ -322,7 +322,8 @@ model BonusCreditPurchase {
   amount    Int // 구매한 크레딧 수
   remaining Int // 남은 크레딧 수
 
-  // 만료 정보 (구매일로부터 3개월)
+  // 만료 정보 — 지급 시각 기준, 행 생성 때 한 번 정해짐 (src/lib/config/creditValidity.ts:
+  // 구매 12개월 · 가입 보너스 90일 · 추천/어드민 지급 3개월)
   expiresAt DateTime
   expired   Boolean  @default(false)
 

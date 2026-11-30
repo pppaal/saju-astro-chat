@@ -10,9 +10,12 @@ import {
   getAllCreditPackIds,
   formatPrice,
   BASE_CREDIT_PRICE_KRW,
-  BONUS_CREDIT_EXPIRATION_MONTHS,
   type CreditPackType,
 } from '@/lib/config/pricing'
+import {
+  PURCHASED_CREDIT_VALIDITY_MONTHS,
+  FREE_CREDIT_VALIDITY_DAYS,
+} from '@/lib/config/creditValidity'
 
 describe('PricingConfig', () => {
   describe('CREDIT_PACKS configuration', () => {
@@ -184,8 +187,10 @@ describe('PricingConfig', () => {
       expect(BASE_CREDIT_PRICE_KRW).toBe(CREDIT_PACKS.mini.perCreditKrw)
     })
 
-    it('should have bonus credit expiration of 3 months', () => {
-      expect(BONUS_CREDIT_EXPIRATION_MONTHS).toBe(3)
+    // owner decision 23 (O4): 구매 크레딧 12개월, 무료(가입 보너스) 90일.
+    it('should keep purchased credits 12 months and free credits 90 days', () => {
+      expect(PURCHASED_CREDIT_VALIDITY_MONTHS).toBe(12)
+      expect(FREE_CREDIT_VALIDITY_DAYS).toBe(90)
     })
   })
 })
