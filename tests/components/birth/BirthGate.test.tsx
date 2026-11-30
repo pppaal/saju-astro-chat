@@ -125,6 +125,81 @@ describe('BirthInfoModal — destiny-counselor usage', () => {
   })
 })
 
+// 흰 카드 위 '출생 시간을 몰라요' — 예전엔 checkboxLabel 클래스를 안 넘겨 BirthInfoFields 의
+// 다크 테마 기본값(near-white 글자)이 흰 카드에 묻혔다(스크린샷 버그). 클래스 전달과 대비를 고정.
+describe('BirthInfoModal — unknown-time row on the white card', () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+  })
+
+  it('passes the modal checkbox-label and helper classes to the shared fields (en)', () => {
+    render(<BirthInfoModal open initial={null} locale="en" onClose={vi.fn()} onSaved={vi.fn()} />)
+    const checkbox = screen.getByLabelText("I don't know my birth time")
+    expect(styles.modalCheckboxLabel).toBeTruthy()
+    expect(checkbox.closest('label')?.className).toBe(styles.modalCheckboxLabel)
+    const helper = screen.getByText(
+      "We'll read your year, month and day pillars only. No hour pillar, rising sign or houses."
+    )
+    expect(helper.className).toBe(styles.modalHelper)
+    expect(checkbox).toHaveAttribute('aria-describedby', helper.id)
+  })
+
+  it('uses the Korean label and helper (ko)', () => {
+    render(<BirthInfoModal open initial={null} locale="ko" onClose={vi.fn()} onSaved={vi.fn()} />)
+    expect(screen.getByLabelText('출생 시간을 몰라요').closest('label')?.className).toBe(
+      styles.modalCheckboxLabel
+    )
+    expect(
+      screen.getByText('연·월·일 세 기둥만 읽어요. 시주, 상승궁, 하우스는 읽지 않아요.').className
+    ).toBe(styles.modalHelper)
+  })
+
+  it('label and helper text reach WCAG AA (4.5:1) on the white card', () => {
+    const css = read('components/birth/BirthInfoModal.module.css')
+    const globals = read('app/globals.css')
+    const ruleColor = (cls: string, prop = 'color') => {
+      const body = css.match(new RegExp(`\\.${cls}\\s*\\{([^}]*)\\}`))?.[1] ?? ''
+      return body.match(new RegExp(`(?:^|;|\\s)${prop}:\\s*([^;]+);`))?.[1].trim()
+    }
+    const resolve = (v: string | undefined): string => {
+      const ref = v?.match(/^var\((--[a-z0-9-]+)\)$/)
+      if (!ref) return v ?? ''
+      const def = globals.match(new RegExp(`${ref[1]}:\\s*([^;]+);`))?.[1].trim()
+      return resolve(def)
+    }
+    const lum = (hex: string) => {
+      const m = hex.match(/^#([0-9a-f]{6})$/i)
+      if (!m) throw new Error(`expected an opaque #rrggbb colour, got ${hex}`)
+      const n = parseInt(m[1], 16)
+      const lin = (c: number) => {
+        const x = c / 255
+        return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4)
+      }
+      return 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255)
+    }
+    const ratio = (a: string, b: string) => {
+      const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x)
+      return (hi + 0.05) / (lo + 0.05)
+    }
+    const card = resolve(ruleColor('modalCard', 'background'))
+    expect(card.toLowerCase()).toBe('#ffffff')
+    for (const cls of ['modalCheckboxLabel', 'modalHelper']) {
+      const fg = resolve(ruleColor(cls))
+      expect(ratio(fg, card), `${cls} ${fg} on ${card}`).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it('styles the city suggestion list for the white card too', () => {
+    const css = read('components/birth/BirthInfoModal.module.css')
+    for (const cls of ['modalSuggestionList', 'modalSuggestionItem']) {
+      expect(css).toMatch(new RegExp(`\\.${cls}\\s*\\{`))
+    }
+    const modal = read('components/birth/BirthInfoModal.tsx')
+    expect(modal).toContain('suggestionList: styles.modalSuggestionList')
+    expect(modal).toContain('suggestionItem: styles.modalSuggestionItem')
+  })
+})
+
 describe('BirthInfoModal.module.css', () => {
   const css = read('components/birth/BirthInfoModal.module.css')
 

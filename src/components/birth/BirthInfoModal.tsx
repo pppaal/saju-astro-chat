@@ -461,6 +461,13 @@ export default function BirthInfoModal({
             label: styles.modalLabel,
             input: styles.modalInput,
             row: styles.modalRow,
+            // 체크 줄 · 도움말 · 도시 목록도 흰 카드 톤으로 넘긴다. 예전엔 안 넘겨서
+            // BirthInfoFields 의 기본값(다크 테마 near-white 글자 · 남색 목록)이 흰 카드
+            // 위에 떠 '출생 시간 모름' 글자가 거의 안 보였다.
+            checkboxLabel: styles.modalCheckboxLabel,
+            helper: styles.modalHelper,
+            suggestionList: styles.modalSuggestionList,
+            suggestionItem: styles.modalSuggestionItem,
             // 체크박스 흰 박스 + 골드 체크. html 의 color-scheme:dark 가
             // 그대로 적용되면 native checkbox 가 검정으로 렌더됨 — light 모달
             // 카드 위에서 어색해서 [color-scheme:light] 로 강제.

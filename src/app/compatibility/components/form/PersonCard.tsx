@@ -302,6 +302,7 @@ const lightFieldClasses: Required<BirthFieldsClasses> = {
   // 흰 카드와 어울리도록 흰 박스 + 골드 accent. [color-scheme:light] 로
   // OS 다크모드에서도 흰색 native 체크박스를 강제.
   checkbox: 'h-3.5 w-3.5 cursor-pointer accent-[#a07a3c] [color-scheme:light]',
+  helper: 'text-[12px] leading-snug text-[#57534e]',
   suggestionList:
     'absolute left-0 right-0 top-[calc(100%+4px)] z-20 max-h-56 overflow-auto rounded-xl border border-[#e7e5e4] bg-white p-1 shadow-[0_16px_40px_rgba(28,25,23,0.12)]',
   suggestionItem:

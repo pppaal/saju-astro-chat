@@ -104,6 +104,63 @@
   gap: 0.6rem;
 }
 
+/* '출생 시간을 몰라요' 체크 줄 — 흰 카드 위 잉크 글자. 예전엔 이 클래스를 안 넘겨
+   BirthInfoFields 의 다크 테마 기본값(near-white)이 흰 카드에 묻혔다. */
+.modalCheckboxLabel {
+  margin-top: 0.4rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
+  font-size: 0.82rem;
+  line-height: 1.35;
+  color: var(--ds-light-text);
+}
+
+/* 체크 아래 늘 보이는 도움말(aria-describedby) — 카드 gap(1rem)을 줄여 바로 위
+   체크 줄에 붙인다. */
+.modalHelper {
+  margin: -0.55rem 0 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--ds-light-text-muted);
+}
+
+/* 도시 자동완성 목록 — 기본값(남색 목록) 대신 '저장된 정보 불러오기' 목록과 같은 흰 톤. */
+.modalSuggestionList {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: #ffffff;
+  border: 1px solid var(--ds-light-border);
+  border-radius: 12px;
+  box-shadow: 0 16px 40px rgba(28, 25, 23, 0.12);
+  max-height: 14rem;
+  overflow-y: auto;
+  z-index: 20;
+}
+
+.modalSuggestionItem {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--ds-light-text);
+  cursor: pointer;
+  font-size: 0.88rem;
+}
+
+.modalSuggestionItem:hover {
+  background: var(--ds-light-bg-soft);
+}
+
 .modalActions {
   display: flex;
   gap: 0.6rem;

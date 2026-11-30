@@ -64,6 +64,7 @@ const lightFieldClasses = {
   row: 'grid grid-cols-2 gap-2.5',
   checkboxLabel: 'mt-1.5 flex cursor-pointer items-center gap-1.5 text-[12px] text-[#6c665b]',
   checkbox: 'h-3.5 w-3.5 cursor-pointer accent-[#a9833b]',
+  helper: 'text-[12px] leading-snug text-[#6c665b]',
   suggestionList:
     'absolute left-0 right-0 top-[calc(100%+4px)] z-20 max-h-56 overflow-auto rounded-xl border border-[#e2dccf] bg-white p-1 shadow-[0_16px_40px_rgba(60,48,40,0.18)]',
   suggestionItem:

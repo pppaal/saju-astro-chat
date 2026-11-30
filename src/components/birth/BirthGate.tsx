@@ -77,8 +77,8 @@ export default function BirthGate({
       <p className="mt-2 max-w-md text-sm opacity-70">
         {subtitle ??
           (isKo
-            ? '로그인 없이도 볼 수 있어요. 태어난 시간을 모르면 ‘시간 모름’을 선택하세요.'
-            : 'No login needed. If you don’t know your birth time, check “time unknown”.')}
+            ? '로그인 없이도 볼 수 있어요. 태어난 시간을 모르면 ‘출생 시간을 몰라요’를 선택하세요.'
+            : 'No login needed. If you don’t know your birth time, tick “I don’t know my birth time”.')}
       </p>
       <BirthInfoModal
         open

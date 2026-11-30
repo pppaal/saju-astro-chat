@@ -160,6 +160,86 @@ describe('BirthInfoFields', () => {
     expect(onChange).toHaveBeenCalledWith({ timeUnknown: false })
   })
 
+  // 시간 모름 — 라벨 · 늘 보이는 도움말(aria-describedby) · 잠기고 비워지는 시각 칸.
+  // 예전 '(use 00:00)' / '(00:00 처리)' 문구는 엔진과 어긋났다: 시간 모름은 정오 앵커 +
+  // 세 기둥이고 00:00 으로 읽지 않는다(birthTimeAnchor, 결정 9).
+  describe('time unknown choice', () => {
+    const EN_HELP =
+      "We'll read your year, month and day pillars only. No hour pillar, rising sign or houses."
+    const KO_HELP = '연·월·일 세 기둥만 읽어요. 시주, 상승궁, 하우스는 읽지 않아요.'
+
+    it('labels the checkbox in English', () => {
+      renderFields({ locale: 'en' })
+      expect(screen.getByLabelText("I don't know my birth time")).toHaveAttribute(
+        'type',
+        'checkbox'
+      )
+    })
+
+    it('labels the checkbox in Korean', () => {
+      renderFields({ locale: 'ko' })
+      expect(screen.getByLabelText('출생 시간을 몰라요')).toHaveAttribute('type', 'checkbox')
+    })
+
+    it('never shows the old "use 00:00" wording in either locale', () => {
+      for (const locale of ['en', 'ko'] as const) {
+        const { container, unmount } = renderFields({ locale })
+        expect(container.textContent).not.toMatch(/00:00/)
+        expect(container.textContent).not.toMatch(/Unknown time|시간 모름/)
+        unmount()
+      }
+    })
+
+    it('shows the helper before the box is ticked and links it with aria-describedby (en)', () => {
+      renderFields({ locale: 'en', idPrefix: 'home' })
+      const helper = screen.getByText(EN_HELP)
+      expect(helper.id).toBe('home-time-unknown-help')
+      expect(screen.getByLabelText("I don't know my birth time")).toHaveAttribute(
+        'aria-describedby',
+        'home-time-unknown-help'
+      )
+      expect(screen.getByRole('checkbox', { description: EN_HELP })).not.toBeChecked()
+    })
+
+    it('keeps the helper visible once ticked (ko)', () => {
+      renderFields({ locale: 'ko', timeUnknown: true })
+      expect(screen.getByText(KO_HELP)).toBeInTheDocument()
+      expect(screen.getByRole('checkbox', { description: KO_HELP })).toBeChecked()
+    })
+
+    it('disables and clears the time input while ticked, even if the parent still holds a time', () => {
+      // 궁합 폼은 저장 규약상 시간 모름에도 '00:00' 표기를 들고 있을 수 있다.
+      renderFields({ locale: 'en', timeUnknown: true, birthTime: '00:00' })
+      const time = document.getElementById('birth-time') as HTMLInputElement
+      expect(time).toBeDisabled()
+      expect(time.value).toBe('')
+    })
+
+    it('shows the typed time again when unticked', () => {
+      renderFields({ locale: 'en', timeUnknown: false, birthTime: '07:45' })
+      const time = document.getElementById('birth-time') as HTMLInputElement
+      expect(time).not.toBeDisabled()
+      expect(time.value).toBe('07:45')
+    })
+
+    it('ticking it clears the time in the patch (saved as no time + unknown flag upstream)', () => {
+      const { onChange } = renderFields({ locale: 'en', birthTime: '09:30' })
+      fireEvent.click(screen.getByLabelText("I don't know my birth time"))
+      expect(onChange).toHaveBeenCalledWith({ timeUnknown: true, birthTime: '' })
+    })
+
+    it('applies the checkboxLabel and helper classes the form passes', () => {
+      renderFields({
+        locale: 'en',
+        classes: { checkboxLabel: 'cb-label-x', helper: 'helper-x' },
+      })
+      expect(screen.getByText(EN_HELP)).toHaveClass('helper-x')
+      expect(screen.getByLabelText("I don't know my birth time").closest('label')).toHaveClass(
+        'cb-label-x'
+      )
+    })
+  })
+
   it('emits gender selection', () => {
     const { onChange } = renderFields()
     fireEvent.change(screen.getByLabelText('성별'), { target: { value: 'female' } })

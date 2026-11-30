@@ -10,7 +10,8 @@ import { formatCityForDropdown } from '@/lib/cities/formatter'
  *
  * 레이아웃(기준 폼과 동일):
  *   1) 생년월일 (date)
- *   2) [ 출생 시간 (time) + 시간 모름 체크 | 성별 (select) ]
+ *   2) [ 출생 시간 (time) + '출생 시간을 몰라요' 체크 | 성별 (select) ]
+ *      + 그 체크가 무엇을 바꾸는지 늘 보이는 도움말 한 줄(aria-describedby)
  *   3) 출생 도시 (자동완성)
  *
  * 스타일은 `classes` 로 주입한다. 생략하면 기준 폼과 같은 다크 톤(보라 액센트)
@@ -32,6 +33,8 @@ export interface BirthFieldsClasses {
   // 체크박스 input 자체 className. light 카드(궁합)에선 흰 박스 + 골드
   // 체크가 자연스럽고, dark 폼에선 보라 accent 가 어울림.
   checkbox?: string
+  // '출생 시간을 몰라요' 아래 늘 보이는 도움말 줄(aria-describedby 로 체크박스에 연결).
+  helper?: string
   suggestionList?: string
   suggestionItem?: string
 }
@@ -86,6 +89,7 @@ const birthFieldClasses: Required<BirthFieldsClasses> = {
   checkboxLabel:
     'mt-1.5 flex cursor-pointer items-center gap-1.5 text-[12px] text-[rgba(245,247,251,0.78)]',
   checkbox: 'h-3.5 w-3.5 cursor-pointer accent-[#d4b572]',
+  helper: 'text-[12px] leading-snug text-[rgba(229,231,240,0.78)]',
   suggestionList:
     'absolute left-0 right-0 top-[calc(100%+4px)] z-20 max-h-56 overflow-auto rounded-xl border border-[rgba(212,181,114,0.3)] bg-[#0c1024] p-1 shadow-[0_16px_40px_rgba(0,0,0,0.5)]',
   suggestionItem:
@@ -109,6 +113,7 @@ export function BirthInfoFields({
   const isKo = locale === 'ko'
   const c = { ...birthFieldClasses, ...classes }
   const id = (k: string) => `${idPrefix}-${k}`
+  const timeUnknownHelpId = id('time-unknown-help')
 
   const { suggestions, openSug, setOpenSug, handleCityInputChange, handleCitySelect } =
     useCitySearch(locale)
@@ -166,11 +171,14 @@ export function BirthInfoFields({
           <label htmlFor={id('time')} className={c.label}>
             {isKo ? '출생 시간' : 'Birth time'}
           </label>
+          {/* 시간 모름이면 칸을 잠그고 비워 보인다. 부모가 저장 규약상 '00:00' 표기를 들고
+              있어도(궁합 폼) 화면엔 시각을 보이지 않는다 — 계산은 정오 앵커 + 세 기둥이고
+              00:00 으로 읽지 않는다(birthTimeAnchor · CONVENTIONS §5). 부모 상태는 그대로. */}
           <input
             id={id('time')}
             type="time"
             className={c.input}
-            value={birthTime}
+            value={timeUnknown ? '' : birthTime}
             disabled={timeUnknown}
             onChange={(e) => {
               const v = e.target.value
@@ -182,13 +190,14 @@ export function BirthInfoFields({
               type="checkbox"
               className={c.checkbox}
               checked={timeUnknown}
+              aria-describedby={timeUnknownHelpId}
               onChange={(e) =>
                 onChange(
                   e.target.checked ? { timeUnknown: true, birthTime: '' } : { timeUnknown: false }
                 )
               }
             />
-            {isKo ? '시간 모름 (00:00 처리)' : 'Unknown time (use 00:00)'}
+            {isKo ? '출생 시간을 몰라요' : "I don't know my birth time"}
           </label>
         </div>
 
@@ -208,6 +217,14 @@ export function BirthInfoFields({
           </select>
         </div>
       </div>
+
+      {/* 늘 보이는 도움말 — 체크하기 전에 무엇을 잃는지 안다. 엔진과 같은 말: 시간 모름 =
+          연·월·일 세 기둥(결정 9, OD-5)이고 상승궁·MC·하우스는 뺀다(placeMask). */}
+      <p id={timeUnknownHelpId} className={c.helper}>
+        {isKo
+          ? '연·월·일 세 기둥만 읽어요. 시주, 상승궁, 하우스는 읽지 않아요.'
+          : "We'll read your year, month and day pillars only. No hour pillar, rising sign or houses."}
+      </p>
 
       {showCity && (
         <div className={c.field} style={{ position: 'relative' }}>
