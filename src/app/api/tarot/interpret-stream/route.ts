@@ -1,5 +1,5 @@
 // src/app/api/tarot/interpret-stream/route.ts
-// Tarot streaming interpretation — Claude Sonnet 4.5 token-by-token forward.
+// Tarot streaming interpretation — Claude (llm-policy: tarot.interpret = Haiku 4.5) token-by-token forward.
 // 전체해석(overall) → 카드 1 → 카드 2 ... 순으로 클라이언트에서 점진적으로
 // 렌더된다. (서버는 Claude token delta 를 SSE 로 그대로 forward 만 하고,
 // 부분 JSON 안의 "overall" / cards[].interpretation 추출은 클라이언트

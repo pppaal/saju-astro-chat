@@ -329,8 +329,8 @@ ${overallMessage ? `\n## Overall reading (reference)\n${overallMessage}` : ''}`
         userPrompt,
         cachedUserContext: readingContext,
         priorTurns,
-        // 모델은 비용 정책(SSOT, llm-policy)이 정한다 — tarot.followup = Sonnet 4.5.
-        // 답변 깊이·맥락 연결 품질 위해. 1h 캐시로 컨텍스트 토큰 비용 회수.
+        // 모델은 비용 정책(SSOT, llm-policy)이 정한다 — tarot.followup = Haiku 4.5.
+        // 1h 캐시로 컨텍스트 토큰 비용 회수.
         feature: 'tarot.followup',
         maxTokens: 700,
         temperature: 0.7,

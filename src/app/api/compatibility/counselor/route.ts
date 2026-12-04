@@ -814,7 +814,7 @@ export async function POST(req: NextRequest) {
         userPrompt,
         priorTurns,
         // 모델은 비용 정책(SSOT, llm-policy)이 정한다 — compatibility.counselor =
-        // Sonnet 4.5. 운명 상담사와 같은 깊이·톤. 캐싱(1h)으로 컨텍스트 비용 회수.
+        // Haiku 4.5 (비용 절감 다운그레이드). 캐싱(1h)으로 컨텍스트 비용 회수.
         feature: 'compatibility.counselor',
         // maxTokens 5000 + continuation hook — 5000 도달해도 자동으로 이어
         // 써서 답이 절대 중간에 안 잘림 (최대 2회 continuation, 누적 24000
