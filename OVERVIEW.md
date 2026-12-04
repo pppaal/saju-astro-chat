@@ -99,7 +99,7 @@ auto-continue when the model hits `max_tokens`.
 ## LLM Models
 
 - Default: `claude-haiku-4-5-20251001` (fast, cheap path)
-- Premium / long-form: `claude-sonnet-4-5-20250929`
+- Premium / long-form: `claude-sonnet-4-6` (Sonnet 4.5 retired 2026-11-30)
 - Prompt caching: system prompt + stable user context are cached (ephemeral, ~1h TTL)
 
 ## Verifying The Current State
