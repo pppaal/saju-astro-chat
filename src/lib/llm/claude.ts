@@ -10,14 +10,20 @@ import { fetchWithRetry } from '@/lib/http'
 import { logger } from '@/lib/logger'
 import { recordCounter, recordExternalCall } from '@/lib/metrics/index'
 import { sanitizeForXmlTagBoundary } from '@/lib/llm/promptSafety'
-import { resolveLlmPolicy, type LlmFeature } from '@/lib/config/llm-policy'
+import { modelSupportsPrefill, resolveLlmPolicy, type LlmFeature } from '@/lib/config/llm-policy'
+
+// 테스트들이 '@/lib/llm/claude' 를 factory 로 mock 하므로, 모델 능력 판정은 mock 되지
+// 않는 llm-policy 에 두고 여기서는 재노출만 한다.
+export { modelSupportsPrefill }
 
 // Claude pricing (per 1M tokens, USD) — Haiku 4.5 기준
-// Sonnet 4.5: input $3 / output $15 / cache_read $0.30
+// Sonnet 4.6: input $3 / output $15 / cache_read $0.30
 // Haiku 4.5: input $1 / output $5 / cache_read $0.10
+// (Sonnet 4.5 `claude-sonnet-4-5-20250929` 는 2026-11-30 Anthropic API 에서 은퇴 —
+//  같은 단가의 Sonnet 4.6 으로 교체. 은퇴 모델 ID 는 다시 넣지 말 것.)
 const CLAUDE_PRICING: Record<string, { input: number; output: number; cacheRead: number }> = {
   'claude-haiku-4-5-20251001': { input: 1, output: 5, cacheRead: 0.1 },
-  'claude-sonnet-4-5-20250929': { input: 3, output: 15, cacheRead: 0.3 },
+  'claude-sonnet-4-6': { input: 3, output: 15, cacheRead: 0.3 },
 }
 
 function calculateUsdCost(
@@ -33,12 +39,41 @@ function calculateUsdCost(
   return i + o + c
 }
 
-export type ClaudeModel = 'claude-haiku-4-5-20251001' | 'claude-sonnet-4-5-20250929'
+export type ClaudeModel = 'claude-haiku-4-5-20251001' | 'claude-sonnet-4-6'
+
+/** `output_config.effort` 값. Sonnet 4.6 계열만 받는다 (Haiku 4.5 는 400). */
+export type ClaudeEffort = 'low' | 'medium' | 'high'
+
+/** `output_config.effort` 를 받는 모델. 그 외 모델엔 effort 를 보내지 않는다. */
+const MODELS_WITH_EFFORT: ReadonlySet<string> = new Set(['claude-sonnet-4-6'])
+
+/**
+ * 이어쓰기 지시 (prefill 미지원 모델용). 직전 assistant 턴이 잘린 답 본문이다.
+ * 모델이 직전 답의 마지막 몇 단어를 글자 그대로 다시 쓰고 이어 쓰면, 앱
+ * (claudeWithContinuation → joinContinuationSeam)이 그 겹친 부분을 잘라 내 한 답으로
+ * 잇는다. 단어 중간에서 잘렸어도 겹침으로 정확히 이어진다.
+ */
+export const CONTINUATION_USER_INSTRUCTION =
+  'Your previous reply was cut off by the length limit. Continue it. Begin your output by ' +
+  'repeating the last few words of your previous reply exactly as written, character for ' +
+  'character (including a final word that was cut off part-way), and then carry straight on ' +
+  'from there. The app joins the two parts by matching those repeated words, so put nothing ' +
+  'before them. Keep the same language, tone and formatting. Do not restart, summarise or ' +
+  'repeat anything else, and do not add any preamble, label or acknowledgement.'
+
+/** 정책의 effort 를 모델이 받을 때만 `output_config` 로 만든다. */
+function effortConfig(
+  model: string,
+  effort: ClaudeEffort | undefined
+): { output_config?: { effort: ClaudeEffort } } {
+  if (!effort || !MODELS_WITH_EFFORT.has(model)) return {}
+  return { output_config: { effort } }
+}
 
 // 모델 선택의 진실 공급원은 src/lib/config/llm-policy.ts. 아래는 정책 표가
 // 참조하는 상수 + 직접 import 하던 기존 호출처 호환용. 신규 코드는 model 을
 // 직접 쓰지 말고 feature 라벨을 넘긴다.
-export const PREMIUM_CLAUDE_MODEL: ClaudeModel = 'claude-sonnet-4-5-20250929'
+export const PREMIUM_CLAUDE_MODEL: ClaudeModel = 'claude-sonnet-4-6'
 
 export interface CallClaudeOptions {
   /** 정적인 시스템 프롬프트. 자동으로 cache_control: ephemeral 마킹됨. */
@@ -84,6 +119,8 @@ export interface CallClaudeOptions {
    * `{role:'assistant', content: prefillAssistant}` 추가. LLM 이 그 텍스트
    * 부터 *이어서* 작성 (preamble 없이). max_tokens 잘림 → 자동 이어쓰기
    * 패턴에서 사용. streamClaudeWithContinuation 참고.
+   * prefill 을 거부하는 모델(Sonnet 4.6)에선 같은 텍스트를 assistant 턴으로 넣고
+   * 그 뒤에 CONTINUATION_USER_INSTRUCTION user 턴을 붙인다 (messages 가 user 로 끝남).
    */
   prefillAssistant?: string
   /**
@@ -131,7 +168,7 @@ const CACHE_CONTROL_1H = { type: 'ephemeral' as const, ttl: '1h' as const }
 // 사각지대를 "버그"로 오탐하지 않도록 모델별 임계값을 쓴다.
 const MIN_CACHE_PREFIX_TOKENS: Record<string, number> = {
   'claude-haiku-4-5-20251001': 4096,
-  'claude-sonnet-4-5-20250929': 1024,
+  'claude-sonnet-4-6': 1024,
 }
 
 type UserMessageContent =
@@ -270,6 +307,7 @@ export async function callClaude(opts: CallClaudeOptions): Promise<CallClaudeRes
         model,
         max_tokens: maxTokens,
         temperature,
+        ...effortConfig(model, policy.effort),
         system: [
           {
             type: 'text',
@@ -439,7 +477,7 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
 
   const controller = new AbortController()
   // 옛 코드: setTimeout(..., timeoutMs) 가 stream 전체 시간을 제한 → 긴 답변
-  // (Sonnet 4.5 + 2500 토큰 continuation 등) 도중 abort 됨. CHAT timeout 이
+  // (Sonnet + 2500 토큰 continuation 등) 도중 abort 됨. CHAT timeout 이
   // 처음 응답 헤더 받을 때까지 / 매 chunk 간 idle 만 제한하도록 분리.
   // initial header timeout: timeoutMs (응답 시작 안 하면 abort).
   // chunk-idle timeout: 같은 timeoutMs (마지막 chunk 후 idle 시 abort, chunk 마다 reset).
@@ -462,6 +500,8 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
 
   // Build messages — 마지막에 prefillAssistant 가 있으면 assistant 턴 append
   // (Anthropic prefill 패턴 — LLM 이 그 텍스트 부터 이어서 작성).
+  // prefill 을 거부하는 모델(Sonnet 4.6: 마지막 assistant 턴 → 400)은 잘린 답을
+  // assistant 턴으로 넣고 "이어서 써라" user 턴을 덧붙여 messages 가 user 로 끝나게 한다.
   const messagesWithMaybePrefill = (() => {
     const ms = buildMessages(userPrompt, cachedUserContext, priorTurns) as Array<{
       role: 'user' | 'assistant'
@@ -469,6 +509,9 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
     }>
     if (prefillAssistant && prefillAssistant.length > 0) {
       ms.push({ role: 'assistant', content: prefillAssistant })
+      if (!modelSupportsPrefill(model)) {
+        ms.push({ role: 'user', content: CONTINUATION_USER_INSTRUCTION })
+      }
     }
     return ms
   })()
@@ -487,6 +530,7 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
         model,
         max_tokens: maxTokens,
         temperature,
+        ...effortConfig(model, policy.effort),
         stream: true,
         system: [{ type: 'text', text: systemPrompt, cache_control: CACHE_CONTROL_1H }],
         messages: messagesWithMaybePrefill,

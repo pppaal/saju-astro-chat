@@ -32,7 +32,7 @@ import { formatCompositeChart } from '../src/lib/compatibility/compositeChartFor
 import { koStructuralLabels } from '../src/lib/llm/koStructuralLabels'
 
 const HAIKU = 'claude-haiku-4-5-20251001'
-const SONNET = 'claude-sonnet-4-5-20250929'
+const SONNET = 'claude-sonnet-4-6'
 const PRICING: Record<string, { input: number; output: number }> = {
   [HAIKU]: { input: 1, output: 5 },
   [SONNET]: { input: 3, output: 15 },
@@ -215,7 +215,7 @@ async function main() {
     console.log(`  (system ${systemPrompt.length}자 · context+질문 ${userPrompt.length}자)`)
     console.log('='.repeat(78))
     for (const model of [SONNET, HAIKU]) {
-      const tag = model === SONNET ? 'SONNET 4.5' : 'HAIKU 4.5 '
+      const tag = model === SONNET ? 'SONNET 4.6' : 'HAIKU 4.5 '
       try {
         const r = await callModel(model, systemPrompt, userPrompt)
         console.log(

@@ -81,7 +81,7 @@ locale, displayTz?): Promise<{ stable, daily }>` assembles the natal
 - `src/lib/llm/claudeWithContinuation.ts` -> `streamClaudeWithContinuation()`
   (auto-continues when `maxTokens` is hit).
 - Default model `claude-haiku-4-5-20251001`; premium/long-form
-  `claude-sonnet-4-5-20250929`. Prompt caching uses ephemeral (~1h) blocks.
+  `claude-sonnet-4-6`. Prompt caching uses ephemeral (~1h) blocks.
 
 ### Prompts
 
