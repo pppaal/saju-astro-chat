@@ -104,7 +104,8 @@
     "http-cache-semantics": "^4.3.0",
     "deepmerge-ts": "^8.0.2",
     "mysql2": "^3.24.5",
-    "effect": "~3.22.5"
+    "effect": "~3.22.5",
+    "cross-spawn": "^7.1.2"
   },
   "dependencies": {
     "@ffmpeg-installer/ffmpeg": "^1.1.0",
