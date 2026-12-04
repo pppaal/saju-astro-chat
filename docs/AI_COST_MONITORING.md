@@ -16,10 +16,10 @@ Last audited: 2026-06-15 (Asia/Hong_Kong)
 
 `src/lib/llm/claude.ts` 기준 — 두 모델만 정의/사용된다.
 
-| 상수                   | 모델 ID                      | 용도                                     |
-| ---------------------- | ---------------------------- | ---------------------------------------- |
-| `DEFAULT_CLAUDE_MODEL` | `claude-haiku-4-5-20251001`  | 기본 — 대부분의 호출                     |
-| `PREMIUM_CLAUDE_MODEL` | `claude-sonnet-4-5-20250929` | 프리미엄 — 명시적으로 격상한 일부 라우트 |
+| 상수                   | 모델 ID                     | 용도                                     |
+| ---------------------- | --------------------------- | ---------------------------------------- |
+| `DEFAULT_CLAUDE_MODEL` | `claude-haiku-4-5-20251001` | 기본 — 대부분의 호출                     |
+| `PREMIUM_CLAUDE_MODEL` | `claude-sonnet-4-6`         | 프리미엄 — 명시적으로 격상한 일부 라우트 |
 
 `ClaudeModel` 타입이 이 두 ID 로 제한되어 있어, 그 외 모델은 타입 레벨에서 막힌다.
 모델을 지정하지 않으면 `DEFAULT_CLAUDE_MODEL` (Haiku) 이 쓰인다.
@@ -39,10 +39,10 @@ Sonnet (premium) 을 명시적으로 쓰는 라우트 (코드 확인):
 `src/lib/llm/claude.ts` 의 `CLAUDE_PRICING` 상수가 단가의 single source of truth.
 가격이 바뀌면 그곳을 갱신해야 한다.
 
-| 모델 ID                      | Input ($/1M) | Output ($/1M) | Cache Read ($/1M) |
-| ---------------------------- | -----------: | ------------: | ----------------: |
-| `claude-haiku-4-5-20251001`  |           $1 |            $5 |             $0.10 |
-| `claude-sonnet-4-5-20250929` |           $3 |           $15 |             $0.30 |
+| 모델 ID                     | Input ($/1M) | Output ($/1M) | Cache Read ($/1M) |
+| --------------------------- | -----------: | ------------: | ----------------: |
+| `claude-haiku-4-5-20251001` |           $1 |            $5 |             $0.10 |
+| `claude-sonnet-4-6`         |           $3 |           $15 |             $0.30 |
 
 USD 비용은 `calculateUsdCost(model, input, output, cacheRead)` 가 위 표로 계산한다.
 알 수 없는 모델 ID 가 들어오면 Haiku 단가로 fallback 한다. (cache **creation**

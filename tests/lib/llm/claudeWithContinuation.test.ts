@@ -333,3 +333,97 @@ describe('streamClaudeWithContinuation', () => {
     expect(onTruncated).toHaveBeenCalledTimes(1)
   })
 })
+
+// Sonnet 4.6 (counselor.realtime) rejects assistant prefill, so claude.ts sends
+// continuation as a user turn and the model restarts by repeating the last few
+// words. The wrapper must hold the start of that round and cut the overlap.
+describe('streamClaudeWithContinuation — user-turn continuation seams (no-prefill model)', () => {
+  beforeEach(() => {
+    vi.mocked(callClaudeStream).mockReset()
+  })
+
+  const sonnetOpts = { ...baseOpts, feature: 'counselor.realtime' as const }
+
+  it('stitches the repeated anchor so the answer reads as one piece', async () => {
+    vi.mocked(callClaudeStream)
+      .mockImplementationOnce(makeRound(['This year favours ', 'your career'], 'max_tokens'))
+      .mockImplementationOnce(
+        makeRound(['your car', 'eer will flourish', ' if you keep going.'], 'end_turn')
+      )
+
+    const { text } = await drain(await streamClaudeWithContinuation({ ...sonnetOpts }))
+    expect(text).toBe('This year favours your career will flourish if you keep going.')
+    expect(vi.mocked(callClaudeStream).mock.calls[1][0].prefillAssistant).toBe(
+      'This year favours your career'
+    )
+  })
+
+  it('stitches a mid-word cut', async () => {
+    vi.mocked(callClaudeStream)
+      .mockImplementationOnce(makeRound(['You are entering a transf'], 'max_tokens'))
+      .mockImplementationOnce(makeRound(['entering a transformation phase.'], 'end_turn'))
+
+    const { text } = await drain(await streamClaudeWithContinuation({ ...sonnetOpts }))
+    expect(text).toBe('You are entering a transformation phase.')
+  })
+
+  it('streams long continuation rounds after the held head', async () => {
+    const rest = 'x'.repeat(500)
+    vi.mocked(callClaudeStream)
+      .mockImplementationOnce(makeRound(['Rest this spring.'], 'max_tokens'))
+      .mockImplementationOnce(makeRound(['this spring. ', 'Next, ', rest], 'end_turn'))
+
+    const { text } = await drain(await streamClaudeWithContinuation({ ...sonnetOpts }))
+    expect(text).toBe('Rest this spring. Next, ' + rest)
+  })
+
+  it('keeps the buffered head when the continuation stream errors', async () => {
+    vi.mocked(callClaudeStream)
+      .mockImplementationOnce(makeRound(['Steady days ahead.'], 'max_tokens'))
+      .mockImplementationOnce(() => {
+        // First pull delivers a short head (still under the hold size), the next
+        // pull errors — the held head must still reach the consumer.
+        let pulls = 0
+        return Promise.resolve(
+          new ReadableStream<string>({
+            pull(controller) {
+              pulls += 1
+              if (pulls === 1) controller.enqueue('days ahead. Keep')
+              else controller.error(new Error('mid-stream drop'))
+            },
+          })
+        )
+      })
+
+    const onTruncated = vi.fn()
+    const { text } = await drain(await streamClaudeWithContinuation({ ...sonnetOpts, onTruncated }))
+    expect(text).toBe('Steady days ahead. Keep')
+    expect(onTruncated).toHaveBeenCalledTimes(1)
+  })
+
+  it('applies the output cap to the flushed head', async () => {
+    vi.mocked(callClaudeStream)
+      .mockImplementationOnce(makeRound(['0123456789'], 'max_tokens'))
+      .mockImplementationOnce(makeRound(['0123456789abcdefghij'], 'end_turn'))
+
+    const onTruncated = vi.fn()
+    const { text } = await drain(
+      await streamClaudeWithContinuation({ ...sonnetOpts, maxTotalOutputChars: 15, onTruncated })
+    )
+    expect(text).toBe('0123456789abcdefghij')
+    expect(onTruncated).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves the Haiku prefill path byte-identical (no seam handling)', async () => {
+    vi.mocked(callClaudeStream)
+      .mockImplementationOnce(makeRound(['your career'], 'max_tokens'))
+      .mockImplementationOnce(makeRound(['your career again'], 'end_turn'))
+
+    const { text, chunks } = await drain(
+      await streamClaudeWithContinuation({ ...baseOpts, feature: 'compatibility.counselor' })
+    )
+    // Prefill models continue mid-token; the wrapper must not cut anything.
+    expect(text).toBe('your careeryour career again')
+    expect(chunks).toEqual(['your career', 'your career again'])
+  })
+})

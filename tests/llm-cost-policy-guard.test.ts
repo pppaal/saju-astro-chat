@@ -11,9 +11,10 @@
 // 정하고, 라우트는 `feature` 라벨만 넘긴다. 이 가드는 그 규칙이 깨지지 않게
 // 강제한다 — 어떤 라우트가 다시 모델을 직접 고르면 CI 가 잡는다.
 import { describe, it, expect } from 'vitest'
-import { readFileSync, readdirSync } from 'node:fs'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { resolve, join } from 'node:path'
-import { resolveLlmPolicy, LLM_POLICY } from '@/lib/config/llm-policy'
+import { resolveLlmPolicy, LLM_POLICY, modelSupportsPrefill } from '@/lib/config/llm-policy'
+import { PREMIUM_CLAUDE_MODEL } from '@/lib/llm/claude'
 
 const API_ROOT = resolve(process.cwd(), 'src/app/api')
 
@@ -48,7 +49,7 @@ describe('LLM 비용 정책 가드(=훅) — 모델 선택 분산 재발 방지'
 
   it('정책 표가 의도한 모델 배정을 유지한다 (비용 절감: 타로·궁합 Haiku, 운명만 Sonnet)', () => {
     const HAIKU = 'claude-haiku-4-5-20251001'
-    const SONNET = 'claude-sonnet-4-5-20250929'
+    const SONNET = 'claude-sonnet-4-6'
     // 기본(미등록 feature) 은 항상 싼 모델.
     expect(resolveLlmPolicy().model).toBe(HAIKU)
     expect(resolveLlmPolicy('default').model).toBe(HAIKU)
@@ -60,6 +61,62 @@ describe('LLM 비용 정책 가드(=훅) — 모델 선택 분산 재발 방지'
     expect(resolveLlmPolicy('counselor.realtime').model).toBe(SONNET)
     // 무료 데일리 타로는 싼 모델 유지.
     expect(resolveLlmPolicy('tarot.daily').model).toBe(HAIKU)
+  })
+
+  // Anthropic API 에서 은퇴한 모델 ID. 정책·프리미엄 상수가 이 중 하나를 가리키면 모든
+  // 호출이 4xx → 자동 환불로 끝난다 (2026-11-30 Sonnet 4.5 은퇴 때 실제로 발생).
+  // 새 은퇴 공지가 나오면 여기에 추가한다.
+  const RETIRED_MODEL_IDS = [
+    'claude-sonnet-4-5-20250929',
+    'claude-sonnet-4-20250514',
+    'claude-opus-4-20250514',
+    'claude-opus-4-1-20250805',
+  ]
+
+  it('어떤 정책도 은퇴한 모델 ID 를 쓰지 않는다', () => {
+    expect(RETIRED_MODEL_IDS).not.toContain(resolveLlmPolicy().model)
+    for (const [feature, policy] of Object.entries(LLM_POLICY)) {
+      expect(RETIRED_MODEL_IDS, `${feature}.model`).not.toContain(policy.model)
+    }
+    expect(RETIRED_MODEL_IDS).not.toContain(PREMIUM_CLAUDE_MODEL)
+  })
+
+  it('effort 를 받는 Sonnet 4.6 정책은 effort 를 명시한다 (미지정 시 high → 지연·토큰 증가)', () => {
+    for (const [feature, policy] of Object.entries(LLM_POLICY)) {
+      if (policy.model === 'claude-sonnet-4-6') {
+        expect(policy.effort, `${feature}.effort`).toBeDefined()
+      }
+    }
+  })
+
+  it('prefill 을 거부하는 모델은 modelSupportsPrefill=false (이어쓰기 400 방지)', () => {
+    expect(modelSupportsPrefill('claude-sonnet-4-6')).toBe(false)
+    expect(modelSupportsPrefill('claude-haiku-4-5-20251001')).toBe(true)
+  })
+
+  it('src 어디에도 은퇴한 모델 ID 로 API 를 부르는 코드가 없다 (주석 제외)', () => {
+    const offenders: string[] = []
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const full = join(dir, name)
+        if (statSync(full).isDirectory()) {
+          walk(full)
+          continue
+        }
+        if (!/\.(ts|tsx)$/.test(name)) continue
+        const code = readFileSync(full, 'utf8')
+          .split('\n')
+          .filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line))
+          .join('\n')
+        for (const id of RETIRED_MODEL_IDS) {
+          if (code.includes(`'${id}'`) || code.includes(`"${id}"`) || code.includes(`\`${id}\``)) {
+            offenders.push(`${full.replace(process.cwd() + '/', '')}: ${id}`)
+          }
+        }
+      }
+    }
+    walk(join(process.cwd(), 'src'))
+    expect(offenders).toEqual([])
   })
 
   it('모든 정책의 출력 cap·이어쓰기 한도는 양수/유한 (비용 폭주 방지선)', () => {

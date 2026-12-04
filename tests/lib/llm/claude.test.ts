@@ -150,9 +150,26 @@ describe('callClaude (non-streaming HTTP)', () => {
     })
 
     const body = JSON.parse(fetchMock.mock.calls[0][1].body)
-    expect(body.model).toBe('claude-sonnet-4-5-20250929')
+    expect(body.model).toBe('claude-sonnet-4-6')
     expect(body.max_tokens).toBe(4000)
     expect(body.temperature).toBe(0.2)
+  })
+
+  it('sends output_config.effort only for the Sonnet 4.6 counselor policy', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockImplementation(async () => jsonResponse({ content: [{ type: 'text', text: 'ok' }] }))
+    global.fetch = fetchMock as unknown as typeof fetch
+
+    const { callClaude } = await import('@/lib/llm/claude')
+    await callClaude({ systemPrompt: 's', userPrompt: 'u', feature: 'counselor.realtime' })
+    await callClaude({ systemPrompt: 's', userPrompt: 'u' })
+
+    const [sonnet, haiku] = fetchMock.mock.calls.map((c) => JSON.parse(c[1].body))
+    expect(sonnet.model).toBe('claude-sonnet-4-6')
+    expect(sonnet.output_config).toEqual({ effort: 'low' })
+    expect(haiku.model).toBe('claude-haiku-4-5-20251001')
+    expect(haiku).not.toHaveProperty('output_config')
   })
 
   it('builds a two-block user message when cachedUserContext is provided', async () => {
@@ -455,6 +472,91 @@ describe('callClaudeStream (SSE streaming)', () => {
     const body = JSON.parse(fetchMock.mock.calls[0][1].body)
     const last = body.messages[body.messages.length - 1]
     expect(last).toEqual({ role: 'assistant', content: '계속 이어서' })
+  })
+
+  // Sonnet 4.6 (counselor.realtime) rejects a trailing assistant prefill with a 400.
+  // The continuation must go out as assistant(partial) + user(continue instruction).
+  it('sends continuation as assistant + user turn for a model without prefill support', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(sseResponse([]))
+    global.fetch = fetchMock as unknown as typeof fetch
+
+    const { callClaudeStream, CONTINUATION_USER_INSTRUCTION } = await import('@/lib/llm/claude')
+    const stream = await callClaudeStream({
+      systemPrompt: 's',
+      userPrompt: 'u',
+      feature: 'counselor.realtime',
+      prefillAssistant: 'partial answer',
+    })
+    await collectStream(stream)
+
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body)
+    expect(body.model).toBe('claude-sonnet-4-6')
+    const n = body.messages.length
+    expect(body.messages[n - 2]).toEqual({ role: 'assistant', content: 'partial answer' })
+    expect(body.messages[n - 1]).toEqual({ role: 'user', content: CONTINUATION_USER_INSTRUCTION })
+    expect(body.messages[n - 1].role).toBe('user')
+  })
+
+  it('keeps messages ending with the user prompt when no prefill is given (Sonnet 4.6)', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(sseResponse([]))
+    global.fetch = fetchMock as unknown as typeof fetch
+
+    const { callClaudeStream } = await import('@/lib/llm/claude')
+    const stream = await callClaudeStream({
+      systemPrompt: 's',
+      userPrompt: 'u',
+      feature: 'counselor.realtime',
+    })
+    await collectStream(stream)
+
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body)
+    expect(body.messages).toEqual([{ role: 'user', content: 'u' }])
+  })
+
+  it('sends output_config.effort for counselor.realtime (Sonnet 4.6) only', async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => sseResponse([]))
+    global.fetch = fetchMock as unknown as typeof fetch
+
+    const { callClaudeStream } = await import('@/lib/llm/claude')
+    await collectStream(
+      await callClaudeStream({ systemPrompt: 's', userPrompt: 'u', feature: 'counselor.realtime' })
+    )
+    await collectStream(
+      await callClaudeStream({ systemPrompt: 's', userPrompt: 'u', feature: 'tarot.interpret' })
+    )
+    await collectStream(await callClaudeStream({ systemPrompt: 's', userPrompt: 'u' }))
+
+    const [sonnet, haikuFeature, haikuDefault] = fetchMock.mock.calls.map((c) =>
+      JSON.parse(c[1].body)
+    )
+    expect(sonnet.output_config).toEqual({ effort: 'low' })
+    // Haiku 4.5 rejects `effort` — it must never be sent there.
+    expect(haikuFeature.model).toBe('claude-haiku-4-5-20251001')
+    expect(haikuFeature).not.toHaveProperty('output_config')
+    expect(haikuDefault).not.toHaveProperty('output_config')
+  })
+
+  it('does not send effort when an explicit Haiku model overrides a Sonnet policy', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(sseResponse([]))
+    global.fetch = fetchMock as unknown as typeof fetch
+
+    const { callClaudeStream } = await import('@/lib/llm/claude')
+    await collectStream(
+      await callClaudeStream({
+        systemPrompt: 's',
+        userPrompt: 'u',
+        feature: 'counselor.realtime',
+        model: 'claude-haiku-4-5-20251001',
+        prefillAssistant: 'partial',
+      })
+    )
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body)
+    expect(body).not.toHaveProperty('output_config')
+    // Haiku 4.5 still accepts a real prefill — unchanged behaviour.
+    expect(body.messages[body.messages.length - 1]).toEqual({
+      role: 'assistant',
+      content: 'partial',
+    })
   })
 
   it('aborts the upstream fetch when the external signal is already aborted', async () => {

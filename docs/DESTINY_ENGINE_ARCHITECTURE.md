@@ -176,7 +176,7 @@ astro, lang)` builds the deterministic chart summary text.
 - `src/lib/llm/claudeWithContinuation.ts` -> `streamClaudeWithContinuation()`
   (auto-continues when `maxTokens` is hit).
 - Models: default `claude-haiku-4-5-20251001`; premium/long-form
-  `claude-sonnet-4-5-20250929`. Prompt caching uses ephemeral (~1h) blocks.
+  `claude-sonnet-4-6`. Prompt caching uses ephemeral (~1h) blocks.
 
 ### Prompts
 

@@ -107,7 +107,7 @@ npx next build
 | 항목                                             | 비용/월               |
 | ------------------------------------------------ | --------------------- |
 | Claude (Haiku 4.5) — counselor + calendar polish | $50-100               |
-| Claude (Sonnet 4.5) — premium reports            | $30-80                |
+| Claude (Sonnet 4.6) — destiny counselor          | $30-80                |
 | Vercel hosting                                   | $20 (Pro)             |
 | Database (Postgres / Supabase)                   | $0-25                 |
 | Stripe fees (3% of revenue)                      | 변동                  |
