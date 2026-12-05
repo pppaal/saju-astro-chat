@@ -110,6 +110,38 @@ describe('LegalConsentModal', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
+  it('v9 막는 시트(S2) — 닫기 버튼 · 막 누르기가 없고, 이름은 제목, data-blocking', async () => {
+    await renderNeedingConsent()
+    const dialog = screen.getByRole('dialog', { name: '이용 전 동의가 필요해요' })
+    expect(dialog).toHaveAttribute('aria-modal', 'true')
+    expect(dialog).toHaveAttribute('data-blocking')
+    expect(screen.queryByRole('button', { name: /닫기|Close/ })).toBeNull()
+    expect(document.querySelector('[data-v9-sheet-x]')).toBeNull()
+    // 막을 눌러도 그대로.
+    const scrim = document.querySelector('[data-v9-sheet-scrim]') as HTMLElement
+    fireEvent.click(scrim)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    // 설명 = 부제(aria-describedby).
+    expect(dialog).toHaveAccessibleDescription(/아래 사항에 동의해 주세요/)
+  })
+
+  it('세 상자는 v9 동의 상자(24px), 제출 중엔 상자 · 버튼이 막히고 버튼은 처리 중 표시', async () => {
+    await renderNeedingConsent()
+    let resolvePost: (v: unknown) => void = () => {}
+    ;(global.fetch as ReturnType<typeof vi.fn>).mockReturnValueOnce(
+      new Promise((r) => {
+        resolvePost = r
+      })
+    )
+    screen.getAllByRole('checkbox').forEach((cb) => fireEvent.click(cb))
+    fireEvent.click(screen.getByRole('button', { name: '동의하고 계속하기' }))
+    const busy = await screen.findByRole('button', { name: '처리 중…' })
+    expect(busy).toHaveAttribute('aria-busy', 'true')
+    for (const cb of screen.getAllByRole('checkbox')) expect(cb).toBeDisabled()
+    resolvePost({ ok: true })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
   it('renders the terms and privacy policy links', async () => {
     await renderNeedingConsent()
     expect(screen.getByRole('link', { name: '이용약관' })).toHaveAttribute('href', '/policy/terms')

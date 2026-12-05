@@ -2,12 +2,12 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import BirthInfoModal from '@/app/(main)/components/BirthInfoModal'
+import BirthInfoModal from '@/components/birth/BirthInfoModal'
 import {
   getStoredBirthInfo,
   buildReportBirthQuery,
   type StoredBirthInfo,
-} from '@/app/(main)/birthInfoStorage'
+} from '@/lib/birth/storage'
 
 /**
  * 로그인 없이 열람 가능한 생일 기반 페이지(통합 리포트·운흐름 캘린더·운명)가
@@ -52,27 +52,33 @@ export default function BirthGate({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // <main> 은 루트 레이아웃의 <main id="main-content"> 하나뿐 — 게이트는 그 안의 영역이다(D36).
+  // 확인 중 화면은 상태 표시라 role=status + aria-busy(로딩 뼈대와 같은 패턴).
   if (phase === 'checking') {
     return (
-      <main className="flex min-h-[60vh] items-center justify-center text-sm opacity-70">
+      <div
+        role="status"
+        aria-busy="true"
+        className="flex min-h-[60vh] items-center justify-center text-sm opacity-70"
+      >
         {isKo ? '불러오는 중…' : 'Loading…'}
-      </main>
+      </div>
     )
   }
 
   return (
-    <main className="flex min-h-[60vh] flex-col items-center justify-center px-6 text-center">
+    <div className="flex min-h-[60vh] flex-col items-center justify-center px-6 text-center">
       <h1 className="max-w-md text-lg font-semibold">
         {title ??
           (isKo
-            ? '생년월일을 입력하면 바로 풀이가 나와요'
-            : 'Enter your birth info to see your reading')}
+            ? '출생 정보를 입력하면 바로 풀이가 나와요'
+            : 'Enter your birth details to see your reading')}
       </h1>
       <p className="mt-2 max-w-md text-sm opacity-70">
         {subtitle ??
           (isKo
-            ? '로그인 없이도 볼 수 있어요. 태어난 시간을 모르면 ‘시간 모름’을 선택하세요.'
-            : 'No login needed. If you don’t know your birth time, check “time unknown”.')}
+            ? '로그인 없이도 볼 수 있어요. 태어난 시간을 모르면 ‘출생 시간을 몰라요’를 선택하세요.'
+            : 'No login needed. If you don’t know your birth time, tick “I don’t know my birth time”.')}
       </p>
       <BirthInfoModal
         open
@@ -80,9 +86,9 @@ export default function BirthGate({
         locale={locale}
         onClose={() => router.push('/')}
         onSaved={go}
-        title={isKo ? '생년월일 입력' : 'Enter birth info'}
+        title={isKo ? '출생 정보 입력' : 'Enter birth details'}
         submitLabel={isKo ? '입력하고 보기' : 'See my reading'}
       />
-    </main>
+    </div>
   )
 }

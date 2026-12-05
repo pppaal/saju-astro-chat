@@ -167,25 +167,24 @@ test.describe('Canonical URL', () => {
   })
 })
 
+// 영어 전용(owner decision 20, src/i18n/localeSwitch.ts KO_ENABLED=false): hreflang 은 en + x-default 만,
+// og:locale 은 en_US 이고 ko_KR 대체 로케일은 광고하지 않는다.
 test.describe('Locale SEO Tags', () => {
-  test('homepage should have hreflang links for ko-KR and en-US', async ({ page }) => {
+  test('homepage hreflang lists en-US and x-default only (EN-only)', async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' })
 
-    const hreflangKo = page.locator('link[rel="alternate"][hreflang="ko-KR"]')
-    const hreflangEn = page.locator('link[rel="alternate"][hreflang="en-US"]')
-
-    await expect(hreflangKo).toHaveCount(1)
-    await expect(hreflangEn).toHaveCount(1)
+    await expect(page.locator('link[rel="alternate"][hreflang="en-US"]')).toHaveCount(1)
+    await expect(page.locator('link[rel="alternate"][hreflang="x-default"]')).toHaveCount(1)
+    await expect(page.locator('link[rel="alternate"][hreflang="ko-KR"]')).toHaveCount(0)
   })
 
-  test('homepage should use ko_KR og:locale and en_US alternate', async ({ page }) => {
+  test('homepage uses en_US og:locale with no ko_KR alternate (EN-only)', async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' })
 
-    const ogLocale = page.locator('meta[property="og:locale"]')
-    await expect(ogLocale).toHaveAttribute('content', 'ko_KR')
-
-    const ogAltLocale = page.locator('meta[property="og:locale:alternate"][content="en_US"]')
-    await expect(ogAltLocale).toHaveCount(1)
+    await expect(page.locator('meta[property="og:locale"]')).toHaveAttribute('content', 'en_US')
+    await expect(page.locator('meta[property="og:locale:alternate"][content="ko_KR"]')).toHaveCount(
+      0
+    )
   })
 })
 
@@ -217,9 +216,9 @@ test.describe('Robots Meta', () => {
 test.describe('Page Titles by Route', () => {
   const routes = [
     { path: '/', name: 'homepage' },
-    { path: '/saju', name: 'saju' },
+    { path: '/destiny', name: 'life flow' },
+    { path: '/calendar', name: 'calendar' },
     { path: '/tarot', name: 'tarot' },
-    { path: '/dream', name: 'dream' },
     { path: '/compatibility', name: 'compatibility' },
     { path: '/pricing', name: 'pricing' },
     { path: '/about', name: 'about' },
@@ -261,12 +260,19 @@ test.describe('Favicon', () => {
 })
 
 test.describe('Language', () => {
-  test('html should have lang attribute set to Korean', async ({ page }) => {
+  // 영어 전용(owner decision 20): Accept-Language ko 브라우저도 영어(<html lang="en">)를 받는다.
+  test('html lang is en for every visitor, Accept-Language ko included (EN-only)', async ({
+    page,
+    browser,
+  }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' })
+    expect(await page.locator('html').getAttribute('lang')).toBe('en')
 
-    const lang = await page.locator('html').getAttribute('lang')
-    expect(lang).toBeTruthy()
-    expect(lang).toBe('ko')
+    const ko = await browser.newContext({ locale: 'ko-KR' })
+    const koPage = await ko.newPage()
+    await koPage.goto('/', { waitUntil: 'domcontentloaded' })
+    expect(await koPage.locator('html').getAttribute('lang')).toBe('en')
+    await ko.close()
   })
 })
 

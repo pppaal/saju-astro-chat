@@ -14,9 +14,11 @@
 
 import { useState, type ReactNode } from 'react'
 import { useI18n } from '@/i18n/I18nProvider'
+import { KO_ENABLED } from '@/i18n/localeSwitch'
 import { AppHeader, AppHeaderIconButton } from './AppHeader'
 import { CosmicBackdrop } from './CosmicBackdrop'
 import { MenuDrawerPanel } from './MenuDrawerPanel'
+import SkipTarget from './SkipTarget'
 
 export interface AppShellProps {
   /**
@@ -82,8 +84,10 @@ export function AppShell({
   const drawerLocale: 'en' | 'ko' = isKo ? 'ko' : 'en'
 
   // 우측 슬롯이 안 들어왔으면 EN/KO 토글이 기본값으로 깔린다(메인/타로와 동일).
+  // 영어 전용(KO_ENABLED=false, i18n/localeSwitch) 중엔 토글을 숨긴다 — 빈 슬롯 폭은 AppHeader 가 유지.
   const resolvedRightSlot =
-    headerRightSlot ?? (
+    headerRightSlot ??
+    (KO_ENABLED ? (
       <AppHeaderIconButton
         onClick={() => setLocale(isKo ? 'en' : 'ko')}
         label={isKo ? 'Switch to English' : '한국어로 전환'}
@@ -91,7 +95,7 @@ export function AppShell({
       >
         {isKo ? 'EN' : 'KO'}
       </AppHeaderIconButton>
-    )
+    ) : null)
 
   const maxWidthValue = typeof bodyMaxWidth === 'number' ? `${bodyMaxWidth}px` : bodyMaxWidth
 
@@ -102,7 +106,11 @@ export function AppShell({
         backgroundColor: theme === 'cosmic' ? '#07091a' : '#fafaf9',
         color: theme === 'cosmic' ? '#f8fafc' : '#1c1917',
         paddingTop: 'env(safe-area-inset-top)',
-        paddingBottom: 'env(safe-area-inset-bottom)',
+        // 셸은 문서와 따로 스크롤되는 고정 판이라 html 의 scroll-padding · 문서 끝 빈칸이 닿지 않는다 —
+        // 아래 겹층(동의 배너 등)이 떠 있는 동안 그 높이만큼 아래를 비우고 스크롤 여백을 둬, 맨 아래
+        // 입력창이 배너 뒤에 숨은 채 포커스를 받지 않게 한다(WCAG 2.4.11, K2). 겹층이 없으면 0.
+        paddingBottom: 'calc(env(safe-area-inset-bottom) + var(--bottom-overlay-h, 0px))',
+        scrollPaddingBottom: 'var(--bottom-overlay-h, 0px)',
         paddingLeft: 'env(safe-area-inset-left)',
         paddingRight: 'env(safe-area-inset-right)',
       }}
@@ -116,10 +124,7 @@ export function AppShell({
       {/* 페이지별 액센트 — cosmic backdrop 위에 얹힘. 클릭 통과(pointer-events:none)
           를 컨테이너에서 보장. accentLayer 안쪽 노드는 자기 포지션만 신경쓰면 됨. */}
       {accentLayer && (
-        <div
-          className="absolute inset-0 z-0 overflow-hidden pointer-events-none"
-          aria-hidden
-        >
+        <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none" aria-hidden>
           {accentLayer}
         </div>
       )}
@@ -133,6 +138,8 @@ export function AppShell({
         rightSlot={resolvedRightSlot}
         viewTransitionName="app-topbar"
       />
+      {/* 헤더는 루트 레이아웃의 <main> 안 — 건너뛰기 링크의 목적지는 그 뒤(K1). */}
+      <SkipTarget />
 
       {/* 본문 컨테이너 — 운명상담사 chatMain 과 동일한 860px. 페이지가 직접
           폭/패딩을 다르게 잡고 싶으면 bodyClassName 으로 통째로 교체. */}

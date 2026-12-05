@@ -1,0 +1,4 @@
+/* V9Scope — 토큰 루트를 상자 없이(display: contents) 단다. 변수 · 상속 글자 속성만 자식에게 간다. */
+.scope {
+  display: contents;
+}

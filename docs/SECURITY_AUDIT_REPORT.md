@@ -98,8 +98,16 @@ production. Token/secret comparisons are timing-safe (`timingSafeCompare`).
 
 ## Intentional / accepted design
 
-- `skipCsrf` on `webhook/stripe` (signature-authenticated) and `csp-report`
-  (browser-posted reports) — correct.
+- `skipCsrf` (route) and the proxy's `CSRF_SKIP_ROUTES` on `webhook/stripe` and
+  `webhook/sentry` (both verify a signature over the raw body) and `csp-report`
+  (browser-posted reports) — correct. `webhook/sentry` was missing from the proxy
+  list until 2026-11, so the proxy 403'd Sentry's origin-less POSTs before the route
+  ran; `tests/proxy.test.ts` now pins every entry.
+- Every route the static scan still flags (no middleware, no validation signal, or a
+  mutation without auth/token) was hand-checked in 2026-11 (D29); the reason for each
+  is kept next to the scanner in `documentedExceptions` (`scripts/audit-api-routes.mjs`)
+  and printed in `docs/API_AUDIT_REPORT.md`. `tests/scripts/auditApiRoutes.test.ts`
+  fails when a new flag has no reason or a reason outlives its flag.
 - ~38% of routes are unauthenticated by design (public calculators, lookups,
   share links, analytics) — all rate-limited; none expose user-owned data.
 

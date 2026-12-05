@@ -19,8 +19,12 @@
  * chat input and the header slides in instead of popping.
  */
 export default function CounselorLoading({ showChatChrome = false }: { showChatChrome?: boolean }) {
+  // <main> 이 아니라 status 영역 — 루트 레이아웃이 이미 <main id="main-content"> 를 갖고 있어,
+  // loading.tsx 뼈대가 랜드마크를 하나 더 만들면 스트리밍 중 <main> 이 겹친다(BrandSplash 와 같음).
   return (
-    <main
+    <div
+      role="status"
+      aria-busy="true"
       style={{
         position: 'fixed',
         inset: 0,
@@ -71,6 +75,6 @@ export default function CounselorLoading({ showChatChrome = false }: { showChatC
           />
         </>
       )}
-    </main>
+    </div>
   )
 }

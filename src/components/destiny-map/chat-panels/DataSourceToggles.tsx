@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useFocusTrap } from '@/hooks/useFocusTrap'
 import type { LangKey } from '../chat-i18n'
 import type { DestinySources } from '../chat-types'
 import styles from './DataSourceToggles.module.css'
@@ -368,20 +369,14 @@ function DataSourceInfoModal({
     }
   }, [open])
 
-  // ESC 로 닫기.
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+  // 포커스를 안(닫기 버튼)으로 · Tab 가둠 · 뒤는 inert · Esc 로 닫기 · 닫히면 '사주·점성이란?' 으로(M1).
+  const trapRef = useFocusTrap(open && mounted, { onEscape: onClose })
 
   if (!open || !mounted) return null
 
   return createPortal(
     <div
+      ref={trapRef}
       role="dialog"
       aria-modal="true"
       aria-label={I.title}

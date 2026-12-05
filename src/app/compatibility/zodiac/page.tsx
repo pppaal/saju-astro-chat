@@ -3,6 +3,7 @@
 
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import SkipTarget from '@/components/ui/SkipTarget'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { generateJsonLd, generateLocalizedMetadata, getServerLocale } from '@/components/seo/SEO'
 import { canonicalPairSlug } from '@/lib/compatibility/zodiacCompat'
@@ -55,7 +56,7 @@ export default async function ZodiacCompatIndexPage() {
   })
 
   return (
-    <main
+    <div
       style={{
         minHeight: '100vh',
         background:
@@ -67,13 +68,18 @@ export default async function ZodiacCompatIndexPage() {
     >
       <JsonLd data={pageJsonLd} />
       <div style={{ maxWidth: 760, margin: '0 auto', padding: '40px 20px 96px' }}>
-        <nav style={{ fontSize: 13, color: '#6c665b', marginBottom: 24 }}>
+        <nav
+          aria-label={isKo ? '현재 위치' : 'Breadcrumb'}
+          style={{ fontSize: 13, color: '#6c665b', marginBottom: 24 }}
+        >
           <Link href="/" style={{ color: '#6c665b' }}>
             {isKo ? '홈' : 'Home'}
           </Link>
           {' · '}
           <span style={{ color: '#a9833b' }}>{isKo ? '띠 궁합' : 'Zodiac Compatibility'}</span>
         </nav>
+        {/* 건너뛰기 링크('Skip to main content')는 이동 경로(내비) 뒤 — 제목부터 읽고 누르게(M1, K1). */}
+        <SkipTarget />
 
         <h1 style={{ fontSize: 30, lineHeight: 1.25, margin: '0 0 8px', fontWeight: 700 }}>
           {isKo ? '띠 궁합 — 십이지 12띠 궁합' : 'Chinese Zodiac Compatibility'}
@@ -189,6 +195,6 @@ export default async function ZodiacCompatIndexPage() {
           ))}
         </div>
       </div>
-    </main>
+    </div>
   )
 }

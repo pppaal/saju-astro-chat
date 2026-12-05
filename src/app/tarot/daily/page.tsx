@@ -11,7 +11,7 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Sparkles, Loader2 } from 'lucide-react'
 import { useI18n } from '@/i18n/I18nProvider'
-import { apiFetch } from '@/lib/api'
+import { apiFetch } from '@/lib/api/client'
 import { tarotLogger } from '@/lib/logger'
 import { ShareTarotButton } from '@/components/tarot/ShareTarotButton'
 import { ReferralInviteButton } from '@/components/referral/ReferralInviteButton'
@@ -163,7 +163,7 @@ export default function DailyTarotPage() {
     : null
 
   return (
-    <main
+    <div
       style={{
         minHeight: '100vh',
         background:
@@ -395,6 +395,6 @@ export default function DailyTarotPage() {
           </div>
         )}
       </div>
-    </main>
+    </div>
   )
 }

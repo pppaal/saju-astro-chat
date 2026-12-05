@@ -2,12 +2,17 @@
 
 import { getProviders, signIn } from 'next-auth/react'
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { isInAppBrowser } from '@/lib/auth/detectInAppBrowser'
 import { openInExternalBrowser } from '@/lib/auth/openExternalBrowser'
 import { isStandalonePWA } from '@/lib/auth/detectPWA'
 import { useI18n } from '@/i18n/I18nProvider'
 import { copyToClipboard } from '@/lib/utils/clipboard'
+import Notice from '@/components/v9/Notice'
+import V9Button from '@/components/v9/V9Button'
+import fields from '@/components/v9/v9Fields.module.css'
+import { PANEL, pick, templateParts } from './signinCopy'
+import s from './signin.module.css'
 
 interface GoogleLoginPanelProps {
   locale: 'ko' | 'en'
@@ -22,9 +27,13 @@ interface GoogleLoginPanelProps {
   className?: string
   // 패널 id (aria-controls 용)
   panelId?: string
-  // 'dark' = 다크 배경(기본). 'light' = 흰 배경(예: premium-white 드로어).
+  // 'dark' = 다크 배경(기본). 'light' = 흰 배경(메뉴 서랍 light 변형).
   // light 일 때 흰 글자/연한 cyan 링크가 안 보이는 문제를 막기 위해 색 반전.
-  variant?: 'dark' | 'light'
+  // 'v9' = 종이 시트 · 페이지(로그인 시트 · /auth/signin, S2): 24px 동의 상자 + 54px 선 알약 Google
+  // 버튼(공식 4색 G) + 막힌 이유 줄, 인앱 · PWA 경고는 Notice. V9Root · V9Scope 안에서 그린다(토큰).
+  variant?: 'dark' | 'light' | 'v9'
+  // OAuth 로 떠나기 직전(signIn 호출 직전) 한 번 — 퍼널 계측용(로그인 모달이 표식을 남긴다).
+  onSignInStart?: () => void
 }
 
 // 카카오 로그인 잠정 숨김(2026-07) — 글로벌(영어) 포커스 전환. 다시 켜려면 이
@@ -75,6 +84,28 @@ const GoogleIcon = () => (
   </svg>
 )
 
+/** 공식 4색 Google G(48 격자) — v9 버튼(시안 SignIn9). */
+const GoogleG = () => (
+  <svg width={20} height={20} viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+    <path
+      fill="#EA4335"
+      d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+    />
+    <path
+      fill="#4285F4"
+      d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
+    />
+    <path
+      fill="#FBBC05"
+      d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
+    />
+    <path
+      fill="#34A853"
+      d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+    />
+  </svg>
+)
+
 export default function GoogleLoginPanel({
   locale,
   callbackUrl = '/',
@@ -84,11 +115,15 @@ export default function GoogleLoginPanel({
   className,
   panelId,
   variant = 'dark',
+  onSignInStart,
 }: GoogleLoginPanelProps) {
   const isKo = locale === 'ko'
   const isLight = variant === 'light'
+  const isV9 = variant === 'v9'
   const { t } = useI18n()
   const [agreed, setAgreed] = useState(false)
+  const checkId = useId()
+  const checkRef = useRef<HTMLInputElement>(null)
   // 동의 안 한 상태로 버튼 눌렀을 때만 빨갛게 강조. 사용자에게 "여기 눌러야 해요" 시각 안내.
   const [showWarn, setShowWarn] = useState(false)
   // In-app webviews (KakaoTalk, Naver, Instagram, ...) trigger Google's
@@ -141,6 +176,7 @@ export default function GoogleLoginPanel({
       handleOpenExternal()
       return
     }
+    onSignInStart?.()
     void signIn(provider, { callbackUrl })
   }
 
@@ -150,6 +186,132 @@ export default function GoogleLoginPanel({
     // for in-app webviews. Silent failure is fine — warning text already tells
     // users to long-press the address bar.
     await copyToClipboard(window.location.href)
+  }
+
+  // 인앱 · PWA 경고 문구 — 두 변형이 같은 키(misc.json auth.* / pwa.*)를 읽는다.
+  const inAppTitle = t('auth.inAppBrowserBlockedTitle', 'Google sign-in is blocked in this view.')
+  const inAppGuide = t(
+    'auth.inAppBrowserBlockedGuide',
+    'Open this page in Chrome or Safari (via the top-right menu → "Open in browser") to continue.'
+  )
+  const pwaTitle = t(
+    'pwa.loginWarningTitle',
+    'Google sign-in from the installed app may not return correctly.'
+  )
+  const pwaGuide = t(
+    'pwa.loginWarningGuide',
+    'If sign-in fails, copy this link and open it in Chrome / Safari to log in. The session will carry back into the app.'
+  )
+
+  if (isV9) {
+    // 동의 전엔 버튼이 막히고(aria-disabled) 이유 줄이 늘 자리를 지킨다 — 체크해도 버튼이 뛰지 않는다.
+    // 막힌 버튼을 누르면 동의 상자로 포커스(시안 SignIn9 nudge). 로그인 수단을 아직 못 받았으면 그 이유.
+    const blocked = !agreed || !providersReady
+    const hint =
+      agreed && !providersReady ? pick(PANEL.notReady, locale) : pick(PANEL.tickHint, locale)
+    const policyLink = (href: string, label: string): ReactNode => (
+      <Link
+        href={href}
+        onClick={onLinkNavigate}
+        className={s.termsLink}
+        target="_blank"
+        rel="noreferrer"
+      >
+        {label}
+      </Link>
+    )
+    return (
+      <div id={panelId} className={[s.panel, className].filter(Boolean).join(' ')}>
+        {errorMessage ? (
+          <Notice locale={locale} label={pick(PANEL.errorLabel, locale)} testId="signin-error">
+            {errorMessage}
+          </Notice>
+        ) : null}
+
+        {inApp ? (
+          <Notice
+            locale={locale}
+            label={pick(PANEL.inAppLabel, locale)}
+            testId="inapp-browser-warning"
+            action={{
+              label: copied
+                ? t('common.copied', 'Copied')
+                : t('auth.openInBrowser', 'Open in browser'),
+              onClick: handleOpenExternal,
+            }}
+          >
+            {inAppTitle} <span className={s.noticeSub}>{inAppGuide}</span>
+          </Notice>
+        ) : null}
+
+        {/* PWA(홈 화면 앱) — OAuth 콜백이 외부 브라우저로 빠지면 앱으로 못 돌아올 수 있다. */}
+        {pwa && !inApp ? (
+          <Notice
+            locale={locale}
+            label={pick(PANEL.pwaLabel, locale)}
+            testId="pwa-login-warning"
+            action={{
+              label: t('common.copyLink', 'Copy link'),
+              onClick: () => void copyCurrentUrl(),
+            }}
+          >
+            {pwaTitle} <span className={s.noticeSub}>{pwaGuide}</span>
+          </Notice>
+        ) : null}
+
+        {/* 동의 상자 — 버튼보다 위에 두어 먼저 읽게 한다. 상자 이름 = 옆 문장(label for). */}
+        <div className={s.terms}>
+          <input
+            ref={checkRef}
+            id={checkId}
+            type="checkbox"
+            className={`${fields.checkbox} ${s.termsBox}`}
+            checked={agreed}
+            onChange={(e) => {
+              setAgreed(e.target.checked)
+              if (e.target.checked) setShowWarn(false)
+            }}
+          />
+          <label htmlFor={checkId} className={s.termsLabel}>
+            {templateParts(pick(PANEL.agree, locale)).map((part, i) => (
+              <Fragment key={i}>
+                {'text' in part
+                  ? part.text
+                  : part.slot === 'terms'
+                    ? policyLink('/policy/terms', pick(PANEL.terms, locale))
+                    : policyLink('/policy/privacy', pick(PANEL.privacy, locale))}
+              </Fragment>
+            ))}
+          </label>
+        </div>
+
+        <V9Button
+          variant="line"
+          className={s.google}
+          icon={<GoogleG />}
+          disabled={blocked}
+          hint={hint}
+          onDisabledClick={() => {
+            if (!agreed) checkRef.current?.focus()
+          }}
+          onClick={() => handleSignIn('google')}
+        >
+          {pick(PANEL.google, locale)}
+        </V9Button>
+
+        {kakaoAvailable ? (
+          <V9Button
+            variant="line"
+            className={s.google}
+            icon={<KakaoIcon />}
+            disabled={!providersReady}
+            onClick={() => handleSignIn('kakao')}
+          >
+            {pick(PANEL.kakao, locale)}
+          </V9Button>
+        ) : null}
+      </div>
+    )
   }
 
   // 경고 박스(인앱 브라우저 / PWA) — light 에서도 읽히도록 색 반전.
@@ -189,15 +351,8 @@ export default function GoogleLoginPanel({
 
       {inApp && (
         <div data-testid="inapp-browser-warning" role="alert" className={warnBoxClass}>
-          <p className="font-medium">
-            {t('auth.inAppBrowserBlockedTitle', 'Google sign-in is blocked in this view.')}
-          </p>
-          <p className={warnSubClass}>
-            {t(
-              'auth.inAppBrowserBlockedGuide',
-              'Open this page in Chrome or Safari (via the top-right menu → "Open in browser") to continue.'
-            )}
-          </p>
+          <p className="font-medium">{inAppTitle}</p>
+          <p className={warnSubClass}>{inAppGuide}</p>
           <button type="button" onClick={handleOpenExternal} className={warnBtnClass}>
             {t('auth.openInBrowser', 'Open in browser')}
           </button>
@@ -215,18 +370,8 @@ export default function GoogleLoginPanel({
           는 보통 in-app webview 와 다른 컨텍스트). */}
       {pwa && !inApp && (
         <div data-testid="pwa-login-warning" role="alert" className={warnBoxClass}>
-          <p className="font-medium">
-            {t(
-              'pwa.loginWarningTitle',
-              'Google sign-in from the installed app may not return correctly.'
-            )}
-          </p>
-          <p className={warnSubClass}>
-            {t(
-              'pwa.loginWarningGuide',
-              'If sign-in fails, copy this link and open it in Chrome / Safari to log in. The session will carry back into the app.'
-            )}
-          </p>
+          <p className="font-medium">{pwaTitle}</p>
+          <p className={warnSubClass}>{pwaGuide}</p>
           <button type="button" onClick={copyCurrentUrl} className={warnBtnClass}>
             {t('common.copyLink', 'Copy link')}
           </button>

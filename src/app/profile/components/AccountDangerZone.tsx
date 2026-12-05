@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { signOut } from 'next-auth/react'
 import { Trash2 } from 'lucide-react'
+import { useFocusTrap } from '@/hooks/useFocusTrap'
 import { clearClientCache } from '@/lib/auth/clearClientCache'
 import { logger } from '@/lib/logger'
 import { type Locale, ghostBtnCls, sectionLabelCls, serifStyle } from './profileShared'
@@ -22,6 +23,13 @@ export function AccountDangerZone({ locale, email }: Props) {
 
   // 계정 삭제 확인 문구: 이메일이 있으면 이메일, 없으면 "DELETE".
   const expectedConfirm = email || 'DELETE'
+  // 확인 창 — 포커스를 안(확인 문구 입력)으로 · Tab 가둠 · 뒤는 inert · Esc 로 닫기(삭제 중엔 막음) ·
+  // 닫히면 '계정 삭제' 버튼으로(M1).
+  const trapRef = useFocusTrap(deleteOpen, {
+    onEscape: () => {
+      if (!deleting) setDeleteOpen(false)
+    },
+  })
   const confirmMatches = deleteConfirm.trim().toLowerCase() === expectedConfirm.toLowerCase()
 
   const handleDeleteAccount = async () => {
@@ -92,6 +100,7 @@ export function AccountDangerZone({ locale, email }: Props) {
 
       {deleteOpen && (
         <div
+          ref={trapRef}
           className="fixed inset-0 z-[200] flex items-center justify-center bg-[rgba(28,25,23,0.45)] p-4"
           onClick={() => {
             if (!deleting) setDeleteOpen(false)

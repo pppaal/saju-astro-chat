@@ -1,0 +1,164 @@
+/* ============================================================
+   V9Button — 먹 알약(dark 54) · 선 알약(line 54) · 작은 선 알약(sm 40) · 글자 버튼(link).
+   치수는 시안(TopUp9 · SignIn9 · Birth9 · Compat9)과 기존 홈 .btn · 인생 흐름 .btnLine 그대로.
+   토큰만 쓴다(원색 hex 금지).
+
+   !important 는 padding · min-* 에만: globals.css 모바일(≤768px) 터치 규칙
+   `button:not(.btn-primary):not(.btn-ghost):not(.btn-soft)`(특이도 0,3,1)이 min-width 44px ·
+   padding 10px 16px 로 알약을 바꾼다(ShareLinkButton · MonthGrid 와 같은 처리).
+   ============================================================ */
+
+.btn {
+  box-sizing: border-box;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  margin: 0;
+  border: 0;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-family: var(--sans);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn svg {
+  flex-shrink: 0;
+}
+.block {
+  display: flex;
+  width: 100%;
+}
+.label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.icon {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+/* ---- 먹 알약 54 ---- */
+.dark {
+  height: 54px;
+  padding: 0 22px !important;
+  font-size: 16px;
+  background: var(--ink);
+  color: var(--on-dark);
+}
+a.dark,
+a.dark:visited {
+  color: var(--on-dark);
+}
+
+/* ---- 선 알약 54 ---- */
+.line {
+  height: 54px;
+  padding: 0 22px !important;
+  font-size: 16px;
+  background: transparent;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+
+/* ---- 작은 선 알약 40 (인생 흐름 공유 줄 · 알림 줄 행동) ---- */
+.sm {
+  height: 40px;
+  padding: 0 14px !important;
+  gap: 7px;
+  font-size: 14px;
+  background: transparent;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+
+/* ---- 글자 버튼 ('Not now' · 'All packs and prices') — 44px 누름 높이 ---- */
+.link {
+  height: 44px;
+  padding: 0 18px !important;
+  border-radius: 8px;
+  font-size: 15px;
+  background: transparent;
+  color: var(--ink);
+}
+.link:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+a.line,
+a.sm,
+a.link {
+  color: var(--ink);
+}
+
+/* ---- 막힘 · 처리 중 ----
+   globals.css button:disabled{opacity:.5} 를 되돌리고 색으로 막힘을 그린다(시안 TopUp9 · SignIn9).
+   막힌 먹 알약 = --body 글자 on --line(contrast.test 가 대비를 지킨다). */
+.off,
+.btn:disabled {
+  opacity: 1;
+  cursor: not-allowed;
+}
+.dark.off {
+  background: var(--line);
+  color: var(--body);
+}
+.line.off,
+.sm.off {
+  color: var(--mute);
+  box-shadow: inset 0 0 0 1.5px var(--line-2);
+}
+.line.off .icon,
+.sm.off .icon {
+  opacity: 0.5;
+}
+.link.off {
+  color: var(--mute);
+  text-decoration: none;
+}
+.busy {
+  cursor: progress;
+}
+
+.spin {
+  animation: v9-spin 0.9s linear infinite;
+}
+@keyframes v9-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}
+
+/* ---- 막힌 이유 줄 — 늘 자리를 지킨다(18px), 막혔을 때만 글자가 찬다 ---- */
+.hint {
+  margin: 0;
+  min-height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--body);
+}
+.hintBelow {
+  margin-top: 8px;
+}
+.hintAbove {
+  margin-bottom: 8px;
+}

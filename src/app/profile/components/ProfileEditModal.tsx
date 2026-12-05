@@ -24,6 +24,7 @@ const lightFieldClasses: Required<BirthFieldsClasses> = {
   row: 'grid grid-cols-2 gap-2.5',
   checkboxLabel: 'mt-1.5 flex cursor-pointer items-center gap-1.5 text-[12px] text-[#57534e]',
   checkbox: 'h-3.5 w-3.5 cursor-pointer accent-[#a07a3c] [color-scheme:light]',
+  helper: 'text-[12px] leading-snug text-[#57534e]',
   suggestionList:
     'absolute left-0 right-0 top-[calc(100%+4px)] z-20 max-h-56 overflow-auto rounded-xl border border-[#e7e5e4] bg-white p-1 shadow-[0_16px_40px_rgba(28,25,23,0.12)]',
   suggestionItem:
@@ -62,7 +63,8 @@ export function ProfileEditModal({
   onSaved,
 }: ProfileEditModalProps) {
   const t = (ko: string, en: string) => (locale === 'ko' ? ko : en)
-  const trapRef = useFocusTrap(open)
+  // 포커스 · Tab 가둠 · 뒤는 inert · Esc 로 닫기 · 닫히면 연 버튼으로(M1).
+  const trapRef = useFocusTrap(open, { onEscape: onClose })
 
   const [name, setName] = useState(initial.name ?? '')
   const [birthDate, setBirthDate] = useState(initial.birthDate ?? '')
@@ -172,9 +174,13 @@ export function ProfileEditModal({
       <div
         className="relative w-full max-w-md overflow-hidden rounded-t-3xl border border-[#e7e5e4] bg-white shadow-[0_24px_48px_rgba(28,25,23,0.18)] sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="profile-edit-title"
       >
         <header className="flex items-center justify-between border-b border-[#e7e5e4] px-5 py-4">
           <h2
+            id="profile-edit-title"
             className="text-[16px] font-semibold tracking-[-0.01em] text-[#1c1917]"
             style={{ fontFamily: 'var(--font-cinzel), Georgia, serif' }}
           >

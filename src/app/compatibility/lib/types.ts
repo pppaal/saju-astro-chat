@@ -49,12 +49,19 @@ export type PersonForm = {
   relationNote?: string
   isDetailedMode?: boolean
   /**
-   * User checked "시간 모름 (00:00 처리)". `time` will be set to '00:00'
+   * User checked "I don't know my birth time" (출생 시간을 몰라요). `time` will be set to '00:00'
    * in that case, but we still need this flag so the counselor route
    * can tell the LLM not to cite time-pillar / 일진 / ASC / MC / houses.
    * Without it the model sees `00:00` and treats it as a real midnight.
    */
   timeUnknown?: boolean
+  /**
+   * User ticked "I don't know the birth city" (A16). The card then has no city,
+   * no coordinates, and the viewer's device timezone; the counselor route treats
+   * a person without coordinates as city-unknown and masks the Ascendant, MC
+   * and houses. Only meaningful while `cityQuery` is empty.
+   */
+  cityUnknown?: boolean
 }
 
 export type TimingData = {

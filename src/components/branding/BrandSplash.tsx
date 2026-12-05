@@ -27,15 +27,14 @@ interface BrandSplashProps {
  */
 // 스트리밍 중 부모(타로 페이지)가 부분 해석 업데이트로 자주 리렌더돼도, props 가
 // 같으면 이 로딩 화면은 다시 그리지 않는다 — 로딩 애니메이션 렉 방지.
-function BrandSplash({
-  message,
-  submessage,
-  size = 120,
-  variant = 'dark',
-}: BrandSplashProps) {
+function BrandSplash({ message, submessage, size = 120, variant = 'dark' }: BrandSplashProps) {
   const isLight = variant === 'light'
+  // <main> 이 아니라 status 영역 — 루트 레이아웃이 이미 <main id="main-content"> 를 갖고 있고,
+  // loading.tsx 의 뼈대가 랜드마크를 하나 더 만들면 스트리밍 중 <main> 이 겹친다(D27).
   return (
-    <main
+    <div
+      role="status"
+      aria-busy="true"
       style={{
         position: 'fixed',
         inset: 0,
@@ -154,7 +153,7 @@ function BrandSplash({
           50%      { transform: translate(2%, -3%) scale(1.05); opacity: 1; }
         }
       `}</style>
-    </main>
+    </div>
   )
 }
 

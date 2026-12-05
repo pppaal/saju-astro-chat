@@ -8,10 +8,12 @@
 import type { Metadata } from 'next'
 import type { CSSProperties } from 'react'
 import Link from 'next/link'
+import SkipTarget from '@/components/ui/SkipTarget'
 import { notFound } from 'next/navigation'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { generateJsonLd, generateLocalizedMetadata, getServerLocale } from '@/components/seo/SEO'
 import { cardSlug, getCardBySlug, neighborCards, SUIT_LABELS } from '@/lib/tarot/cardPages'
+import { KO_ENABLED } from '@/i18n/localeSwitch'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -180,7 +182,7 @@ export default async function TarotCardPage({ params }: Props) {
   )
 
   return (
-    <main
+    <div
       style={{
         minHeight: '100vh',
         background:
@@ -193,7 +195,10 @@ export default async function TarotCardPage({ params }: Props) {
       <JsonLd data={articleJsonLd} />
       <JsonLd data={breadcrumbJsonLd} />
       <div style={{ maxWidth: 760, margin: '0 auto', padding: '40px 20px 96px' }}>
-        <nav style={{ fontSize: 13, color: '#6c665b', marginBottom: 24 }}>
+        <nav
+          aria-label={isKo ? '현재 위치' : 'Breadcrumb'}
+          style={{ fontSize: 13, color: '#6c665b', marginBottom: 24 }}
+        >
           <Link href="/" style={{ color: '#6c665b' }}>
             {isKo ? '홈' : 'Home'}
           </Link>
@@ -206,6 +211,8 @@ export default async function TarotCardPage({ params }: Props) {
             {isKo ? '카드 의미 사전' : 'Card Meanings'}
           </Link>
         </nav>
+        {/* 건너뛰기 링크('Skip to main content')는 이동 경로(내비) 뒤 — 제목부터 읽고 누르게(M1, K1). */}
+        <SkipTarget />
 
         <p style={{ fontSize: 13, color: '#a9833b', fontWeight: 600, margin: '0 0 6px' }}>
           {SUIT_LABELS[card.suit][locale]}
@@ -213,9 +220,15 @@ export default async function TarotCardPage({ params }: Props) {
         <h1 style={{ fontSize: 30, lineHeight: 1.25, margin: '0 0 6px', fontWeight: 700 }}>
           {title}
         </h1>
-        <p style={{ fontSize: 14, color: '#8a8474', margin: '0 0 24px' }}>
-          {isKo ? card.name : card.nameKo}
-        </p>
+        {/* 다른 언어 이름 보조 줄 — 영어 전용(KO_ENABLED=false) 중엔 영어 화면에 한글 이름을 싣지 않는다
+            (줄을 통째로 빼고 h1 아래 여백을 넓혀 이미지와의 간격을 유지). */}
+        {isKo || KO_ENABLED ? (
+          <p style={{ fontSize: 14, color: '#8a8474', margin: '0 0 24px' }}>
+            {isKo ? card.name : card.nameKo}
+          </p>
+        ) : (
+          <div style={{ height: 18 }} aria-hidden="true" />
+        )}
 
         {/* 카드 이미지 — 덱 SSOT 의 webp. 원본 비율 유지, LCP 후보라 eager. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -302,6 +315,6 @@ export default async function TarotCardPage({ params }: Props) {
           </Link>
         </nav>
       </div>
-    </main>
+    </div>
   )
 }

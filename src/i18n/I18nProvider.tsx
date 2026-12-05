@@ -1,10 +1,12 @@
 'use client'
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { allExtensions } from '@/lib/i18n/extensions'
 import { repairMojibakeText } from '@/lib/text/mojibake'
+import { useStreamSettledValue } from '@/hooks/useStreamSettledValue'
+import { toSafeFallbackText } from './utils'
+import { enabledLocale, isLocaleEnabled, type AppLocale } from './localeSwitch'
 
-type Locale = 'en' | 'ko'
+type Locale = AppLocale
 type DictValue = Record<string, unknown>
 
 // Cache for loaded dictionaries
@@ -78,13 +80,6 @@ async function loadLocaleDictUncached(locale: Locale): Promise<DictValue> {
     (acc, mod) => deepMerge(acc, mod.default as DictValue),
     {} as DictValue
   )
-
-  // Merge extensions
-  if (allExtensions[locale]) {
-    for (const [ns, translations] of Object.entries(allExtensions[locale])) {
-      dict[ns] = { ...(dict[ns] || {}), ...translations }
-    }
-  }
 
   // Repair mojibake ONCE here, at dict-load time, instead of on every `t()` call.
   // The dict is static build-time JSON, so repairing each string value a single
@@ -249,21 +244,8 @@ type I18nContextType = {
 
 const I18nContext = createContext<I18nContextType | null>(null)
 
-// Only support en/ko
-export const SUPPORTED_LOCALES: Locale[] = ['en', 'ko']
+// 서빙 로케일은 로케일 스위치(localeSwitch.ts)가 정한다 — 영어 전용 중엔 'en' 만.
 const isRtl = (_l: Locale) => false // No RTL languages supported
-
-const toSafeFallbackText = (path: string) => {
-  const candidate = path.split('.').pop() || path
-  const normalized = candidate
-    .replace(/[_-]+/g, ' ')
-    .replace(/([a-z])([A-Z])/g, '$1 $2')
-    .trim()
-  if (!normalized) {
-    return 'Content unavailable'
-  }
-  return normalized.charAt(0).toUpperCase() + normalized.slice(1)
-}
 
 const isRawKeyLeak = (value: string, path: string) => {
   const leaf = path.split('.').pop() || path
@@ -286,8 +268,8 @@ function readCookieLocale(): Locale | null {
   if (typeof document === 'undefined') return null
   const match = document.cookie.match(/(?:^|;\s*)locale=([^;]+)/)
   if (!match) return null
-  const value = decodeURIComponent(match[1]) as Locale
-  return SUPPORTED_LOCALES.includes(value) ? value : null
+  const value = decodeURIComponent(match[1])
+  return isLocaleEnabled(value) ? value : null
 }
 
 function writeCookieLocale(locale: Locale) {
@@ -305,8 +287,9 @@ export function I18nProvider({
 }) {
   // Lazy init: prefer SSR-provided locale, fall back to cookie, then English.
   // Avoids hydration mismatch — first client render matches what server rendered.
+  // 로케일 스위치를 거친다 — 영어 전용(KO_ENABLED=false) 중엔 서버가 무엇을 넘기든 'en'.
   const [locale, setLocaleState] = useState<Locale>(() => {
-    if (initialLocale && SUPPORTED_LOCALES.includes(initialLocale)) return initialLocale
+    if (initialLocale && isLocaleEnabled(initialLocale)) return initialLocale
     return readCookieLocale() ?? 'en'
   })
   const [hydrated, setHydrated] = useState(false)
@@ -360,7 +343,9 @@ export function I18nProvider({
     }
   }, [locale])
 
-  const setLocale = useCallback((next: Locale, opts?: { reload?: boolean }) => {
+  const setLocale = useCallback((requested: Locale, opts?: { reload?: boolean }) => {
+    // 서빙하지 않는 로케일(영어 전용 중 'ko')은 'en' 으로 정규화 — 그러면 아래 가드에 걸려 no-op.
+    const next = enabledLocale(requested)
     // 이미 같은 언어면 아무것도 하지 않는다 — 특히 리로드 금지.
     if (next === localeRef.current) return
     // 쿠키를 먼저 동기로 써서, 이어지는 요청이 새 로케일을 읽게 한다.
@@ -479,8 +464,11 @@ export function I18nProvider({
     }),
     [locale, t, hydrated, setLocale]
   )
+  // 하이드레이션 직후의 값 변경(hydrated · 사전 로드)을 스트리밍 공개가 끝난 뒤로 미룬다 —
+  // 공개 대기 중인 loading.tsx 경계를 React 가 클라이언트에서 다시 그려 DOM 이 겹치지 않게(D27).
+  const settledValue = useStreamSettledValue(value)
 
-  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>
+  return <I18nContext.Provider value={settledValue}>{children}</I18nContext.Provider>
 }
 
 export function useI18n() {

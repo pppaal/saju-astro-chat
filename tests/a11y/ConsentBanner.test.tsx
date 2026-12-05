@@ -100,6 +100,42 @@ describe('Accessibility: ConsentBanner', () => {
     })
   })
 
+  // K2 — WCAG 2.4.11: 떠 있는 동안 화면 아래를 가리는 높이를 html 변수로 알린다(페이지가 그만큼 비켜
+  // 스크롤되고 다른 아래 시트가 그 위로 쌓인다). 닫히면(언마운트) 지운다.
+  it('publishes the height it covers as a bottom overlay while open (WCAG 2.4.11)', () => {
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 800 })
+    const rectSpy = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        const top = this.dataset.bottomOverlay ? 620 : 0
+        const height = this.dataset.bottomOverlay ? 160 : 0
+        return {
+          top,
+          bottom: top + height,
+          left: 0,
+          right: height ? 640 : 0,
+          width: height ? 640 : 0,
+          height,
+          x: 0,
+          y: top,
+          toJSON: () => ({}),
+        } as DOMRect
+      })
+    try {
+      const { unmount } = render(<ConsentBanner />)
+      expect(screen.getByRole('dialog')).toHaveAttribute('data-bottom-overlay', 'consent')
+      const root = document.documentElement.style
+      // 위 끝(620) ~ 화면 아래(800) = 180 + 여유 8
+      expect(root.getPropertyValue('--bottom-overlay-h')).toBe('188px')
+      expect(root.getPropertyValue('--consent-overlay-h')).toBe('188px')
+      unmount()
+      expect(root.getPropertyValue('--bottom-overlay-h')).toBe('')
+      expect(root.getPropertyValue('--consent-overlay-h')).toBe('')
+    } finally {
+      rectSpy.mockRestore()
+    }
+  })
+
   it('should not render dialog when consent status changes from pending', () => {
     // The ConsentBanner uses useEffect to check status and sets visible=false
     // when status !== 'pending'. The default mock has status='pending' so the

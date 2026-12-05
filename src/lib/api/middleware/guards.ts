@@ -102,14 +102,18 @@ export function createAdminGuard(options: {
  * Preset for simple rate-limited APIs
  * - No auth required
  * - Rate limited only
+ * - Optional body cap (maxBodyBytes) — public beacons set it so an anonymous
+ *   caller can't make the route buffer an arbitrarily large body (413 first).
  */
 export function createSimpleGuard(options: {
   route: string
   limit?: number
   windowSeconds?: number
+  maxBodyBytes?: number
 }): MiddlewareOptions {
   return {
     route: options.route,
+    ...(options.maxBodyBytes != null ? { maxBodyBytes: options.maxBodyBytes } : {}),
     rateLimit: {
       limit: options.limit || RATE_LIMIT_PRESETS.UTILITY.limit,
       windowSeconds: options.windowSeconds || RATE_LIMIT_PRESETS.UTILITY.windowSeconds,

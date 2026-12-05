@@ -2,6 +2,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 
+// 로케일 스위치를 켠 상태(KO_ENABLED=true)로 돈다 — 한국어 재활성화 경로 회귀 테스트(owner decision 20).
+// 영어 전용(기본값) 동작은 tests/i18n/enOnly.*.test.ts 가 지킨다.
+vi.mock('@/i18n/localeSwitch', async (importOriginal) => {
+  const m = await importOriginal<typeof import('@/i18n/localeSwitch')>()
+  return { ...m, ...m.createLocalePolicy(true) }
+})
+
 // ---------------------------------------------------------------------------
 // Mocks - all vi.mock calls MUST appear before importing the route handlers
 // ---------------------------------------------------------------------------
@@ -42,15 +49,6 @@ vi.mock('@/lib/streaming', () => ({
   createSSEDoneEvent: (...args: unknown[]) => mockCreateSSEDoneEvent(...args),
 }))
 
-// Mock apiClient
-const mockApiClientPost = vi.fn()
-
-vi.mock('@/lib/api/ApiClient', () => ({
-  apiClient: {
-    post: (...args: unknown[]) => mockApiClientPost(...args),
-  },
-}))
-
 // Mock enforceBodySize
 const mockEnforceBodySize = vi.fn()
 
@@ -84,7 +82,7 @@ vi.mock('@/lib/constants/http', () => ({
 }))
 
 // Mock metrics
-vi.mock('@/lib/metrics/index', () => ({
+vi.mock('@/lib/metrics', () => ({
   recordExternalCall: vi.fn(),
 }))
 
@@ -248,16 +246,6 @@ function setupDefaults() {
   mockTarotInterpretStreamSafeParse.mockReturnValue({
     success: true,
     data: VALID_REQUEST_BODY,
-  })
-
-  // Default: backend fallback OK
-  mockApiClientPost.mockResolvedValue({
-    ok: true,
-    data: {
-      overall_message: 'Backend interpretation',
-      card_insights: [{ position: 'Past', interpretation: 'Card interpretation' }],
-      guidance: [{ title: 'Advice', detail: 'Take action' }],
-    },
   })
 
   // Default: Claude available + returns single-chunk valid JSON stream.

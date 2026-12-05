@@ -100,6 +100,60 @@ if (isCrisis) {
 }
 ```
 
+## Serving locale: the EN-only switch
+
+The product currently ships **English only** for a global audience (owner decision 20,
+2026-11-29). `src/i18n/localeSwitch.ts` is the single switch:
+
+- `KO_ENABLED = false` — every visitor gets English regardless of `Accept-Language`, the
+  `locale` cookie, `?lang` / `?locale`, or `/ko` URLs.
+- `enabledLocale(raw, fallback?)` normalises any input (cookie, query, request body, DB
+  column) to a served locale — always `'en'` while KO is off. `isLocaleEnabled(l)` and
+  `ENABLED_LOCALES` answer "is this locale served?".
+
+Everything that decides a locale goes through it:
+
+| Surface                                                                              | What happens while KO is off                                                                                                                                                                               |
+| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/proxy.ts`                                                                       | `/ko` and `/ko/*` → **308** to the English path (query kept, `lang`/`locale` dropped; `/ko/api/*` untouched). `x-locale` and `<html lang>` are `en`; a stored `locale=ko` cookie is overwritten with `en`. |
+| `detectServerLocale` · `getServerLocale` · root layout · `I18nProvider`              | Always `en`; `setLocale('ko')` is a no-op.                                                                                                                                                                 |
+| API routes (`extractLocale`, counselor/tarot/compat `lang`, `currencyForLocale`)     | A client sending `ko` still gets EN prompts and USD pricing.                                                                                                                                               |
+| Prisma `locale` columns (`PushSubscription`, `CounselorChatSession`, `TarotReading`) | Writers store `en`; push readers send English to legacy `'ko'` rows (the `"ko"` column default is legacy — no migration).                                                                                  |
+| SEO (`sitemap.ts`, `SEO.tsx`, layout, blog, `robots.ts`, `next.config.ts`)           | English URLs only, hreflang `en-US` + `x-default`, `og:locale` `en_US`, no `/ko` entries.                                                                                                                  |
+| UI                                                                                   | The EN/KO toggle (GlobalHeader, AppShell, home `HomeNav`) is hidden; the components stay.                                                                                                                  |
+
+Korean strings, `ko/` dictionaries and KO components are **kept**. To re-enable Korean,
+set `KO_SWITCH = true` in `localeSwitch.ts` — the `/ko` rewrite, toggle, `ko-KR` hreflang
+and ko → KRW pricing come back. Tests cover both sides: `tests/i18n/enOnly.*.test.ts`
+(default) and `tests/i18n/localeSwitch.koEnabled.test.ts` plus the KO tests that mock the
+switch on:
+
+```ts
+vi.mock('@/i18n/localeSwitch', async (importOriginal) => {
+  const m = await importOriginal<typeof import('@/i18n/localeSwitch')>()
+  return { ...m, ...m.createLocalePolicy(true) }
+})
+```
+
+### No Hangul on English pages
+
+An English visitor must not see Korean UI text. When you add a string, write both sides of the
+ko/en pair and render the EN side whenever `locale !== 'ko'`:
+
+- Korean readings on EN pages are romanised (`iljuRomanName` → `Gapja`, `sibsinRomanName` →
+  `Bigyeon`); Hanja glyphs (甲子) are fine — they are not Hangul.
+- A "name in the other language" sub-line (e.g. the Korean tarot card name under the English
+  one) renders only while `KO_ENABLED` is on.
+- Screens outside `I18nProvider` (`global-error.tsx`) default to English and read the `locale`
+  cookie only through `enabledLocale`.
+
+The blocking e2e job guards this: `e2e/public-pages-smoke.spec.ts` → "No visible Hangul for a
+Korean-browser visitor" loads 15 public pages with `Accept-Language: ko-KR` and a `locale=ko`
+cookie and fails on any visible Hangul (text, `aria-label`/`title`/`alt`/`placeholder`, `<title>`,
+meta description) outside `HANGUL_ALLOWLIST`. Add to the allowlist only with a reason (today:
+Korean statute names quoted in the EN terms of service). Unit-level checks live in
+`tests/i18n/enOnly.hangulLeaks.test.tsx` and `tests/i18n/enOnly.push.test.ts`.
+
 ## Adding New Translations
 
 1. Add to appropriate file in `src/i18n/locales/{locale}/`

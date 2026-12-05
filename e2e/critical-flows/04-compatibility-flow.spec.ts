@@ -90,17 +90,6 @@ test.describe('Compatibility Analysis Flow', () => {
     }
   })
 
-  test('should navigate to compatibility insights page', async ({ page }) => {
-    await page.goto('/compatibility/insights', { waitUntil: 'domcontentloaded' })
-    await expect(page.locator('body')).toBeVisible()
-
-    const bodyText = await page.textContent('body')
-    const hasInsights =
-      bodyText?.includes('insight') || bodyText?.includes('분석') || bodyText?.includes('궁합')
-
-    expect(hasInsights).toBe(true)
-  })
-
   test('should show different compatibility aspects', async ({ page }) => {
     await page.goto('/compatibility', { waitUntil: 'domcontentloaded' })
 
@@ -133,6 +122,23 @@ test.describe('Compatibility Analysis Flow', () => {
     }
   })
 
+  // 게스트가 /compatibility 로 들어와도 로그인 모달이 픽커 위에 뜨지 않는다(S0a). 진입 시
+  // session/list(마지막 채팅 이어 띄우기)의 게스트 401 이 모달을 띄우던 누수 — 로그인은 질문을
+  // 보낼 때만 묻는다. consent 배너도 role=dialog 라 이름으로 좁힌다.
+  test('guest landing on /compatibility shows no sign-in dialog', async ({ page }) => {
+    const listRead = page
+      .waitForResponse((r) => r.url().includes('/api/counselor/session/list'), {
+        timeout: 15_000,
+      })
+      .catch(() => null)
+    await page.goto('/compatibility', { waitUntil: 'domcontentloaded' })
+    await listRead
+    await page.waitForTimeout(500)
+
+    await expect(page).toHaveURL(/\/compatibility/)
+    await expect(page.getByRole('dialog', { name: /로그인 필요|Sign in required/ })).toHaveCount(0)
+  })
+
   test('should enable compatibility chat counselor', async ({ page }) => {
     await page.goto('/compatibility/counselor', { waitUntil: 'domcontentloaded' })
     await expect(page.locator('body')).toBeVisible()
@@ -142,32 +148,6 @@ test.describe('Compatibility Analysis Flow', () => {
       bodyText?.includes('상담') || bodyText?.includes('counselor') || bodyText?.includes('채팅')
 
     expect(hasCounselor).toBe(true)
-  })
-
-  test('should handle compatibility chat messages', async ({ page }) => {
-    await page.goto('/compatibility/chat', { waitUntil: 'domcontentloaded' })
-    await expect(page.locator('body')).toBeVisible()
-
-    const chatInput = page.locator('textarea, input').first()
-    if (await chatInput.isVisible({ timeout: 3000 }).catch(() => false)) {
-      await chatInput.fill('How compatible are we in terms of communication?')
-
-      const sendButton = page
-        .locator('button:has-text("전송"), button:has-text("Send"), button[type="submit"]')
-        .first()
-
-      if (await sendButton.isVisible({ timeout: 2000 }).catch(() => false)) {
-        await sendButton.click()
-
-        await page.waitForTimeout(8000)
-
-        // Check for AI response
-        const messageCount = await page
-          .locator('.message, .chat-message, [data-testid*="message"]')
-          .count()
-        expect(messageCount).toBeGreaterThanOrEqual(1)
-      }
-    }
   })
 
   test("should validate both persons' information is required", async ({ page }) => {

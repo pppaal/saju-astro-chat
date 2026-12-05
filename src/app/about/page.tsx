@@ -696,7 +696,7 @@ export default function AboutPage() {
       <SkyCanvas />
       <div className={s.grain} aria-hidden />
 
-      <main className={s.main} id="top">
+      <div className={s.main} id="top">
         {/* HERO */}
         <header className={s.hero}>
           <div className={s.heroRing} aria-hidden>
@@ -1291,7 +1291,7 @@ export default function AboutPage() {
             </div>
           </div>
         </footer>
-      </main>
+      </div>
     </div>
   )
 }

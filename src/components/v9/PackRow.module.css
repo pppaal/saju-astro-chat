@@ -1,0 +1,259 @@
+/* ============================================================
+   PackRow — 팩 장부 줄(시안 Pricing9: 64px | 가운데 | 'Buy' 그리드, 16/17 안쪽, 위 실선)과 충전 시트의
+   고르는 카드(TopUp9: 반경 16 · 11/14/12 안쪽 · 고르면 --surface + 1.5px 먹 테, 아니면 --paper +
+   1px --line). 토큰만 쓴다. 빨강 없음. 'Recommended' 는 글자 표지(색으로만 구분하지 않는다).
+   !important 는 padding · min-* 에만: globals.css 모바일 터치 규칙(특이도 0,3,1)이 40px 알약을 부풀린다.
+   ============================================================ */
+
+/* ---- 장부 목록 ---- */
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+}
+.item {
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  column-gap: 12px;
+  row-gap: 8px;
+  align-items: center;
+  padding: 16px 0 17px;
+  color: var(--ink);
+}
+
+/* ---- 왼쪽: 크레딧 수 + 'CREDITS' ---- */
+.count {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  font: inherit;
+}
+.num {
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: var(--ink);
+}
+.unit {
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+
+/* ---- 가운데: 이름(+ 표지) · 가격 + 질문당 ---- */
+.mid {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 17px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  color: var(--mute);
+  white-space: nowrap;
+}
+.name b {
+  font-weight: 600;
+  color: var(--ink);
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  height: 17px;
+  padding: 0 6px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--ink);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  line-height: 1;
+  color: var(--ink);
+}
+.priceLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+  row-gap: 2px;
+}
+.price {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.tax {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--body);
+  white-space: nowrap;
+}
+.perQ {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--body);
+  white-space: nowrap;
+}
+
+/* ---- 오른쪽: 'Buy' 40px 알약, 누름 높이 44px ---- */
+.buy {
+  position: relative;
+  box-sizing: border-box;
+  height: 40px;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0 18px !important;
+  margin: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  color: var(--ink);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+a.buy,
+a.buy:visited {
+  color: var(--ink);
+}
+.buy::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -2px;
+  bottom: -2px;
+}
+/* Recommended 줄 — 먹 채운 알약. */
+.buyRec,
+a.buyRec,
+a.buyRec:visited {
+  background: var(--ink);
+  color: var(--on-dark);
+}
+/* 막힘 — 색으로 그린다(globals.css disabled opacity 대신). 막힌 먹 알약 = --body on --line. */
+.off,
+a.off {
+  cursor: not-allowed;
+  color: var(--mute);
+  box-shadow: inset 0 0 0 1.5px var(--line-2);
+}
+.buyRec.off {
+  background: var(--line);
+  color: var(--body);
+  box-shadow: none;
+}
+.buy[aria-busy='true'] {
+  cursor: progress;
+}
+
+/* ---- 결과 줄 ---- */
+.outcome {
+  grid-column: 2 / 4;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--mute);
+}
+
+/* ============================================================
+   select — 충전 시트의 고르는 카드
+   ============================================================ */
+.card {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  column-gap: 12px;
+  row-gap: 5px;
+  align-items: center;
+  padding: 11px 14px 12px;
+  border-radius: 16px;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink);
+  cursor: pointer;
+}
+.checked {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+.card .count {
+  align-self: start;
+  padding-top: 2px;
+}
+.outcomeExact {
+  grid-column: 2 / 4;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--body);
+}
+
+/* 네이티브 라디오 — 22px 원, 고르면 가운데 먹 점(시안 .tu-radio). */
+.radio {
+  -webkit-appearance: none;
+  appearance: none;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  margin: 0;
+  padding: 0 !important;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+  cursor: pointer;
+}
+.radio:checked {
+  background: radial-gradient(circle, var(--ink) 0 5px, var(--surface) 5.5px);
+}
+
+@media (max-width: 359px) {
+  .row,
+  .card {
+    grid-template-columns: 52px minmax(0, 1fr) auto;
+    column-gap: 10px;
+  }
+  .num {
+    font-size: 26px;
+  }
+}

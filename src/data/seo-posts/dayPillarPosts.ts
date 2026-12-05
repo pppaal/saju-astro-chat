@@ -33,21 +33,6 @@ const STEM_ROMAN: Record<string, string> = {
   계: 'gye',
 }
 
-const BRANCH_ROMAN: Record<string, string> = {
-  자: 'ja',
-  축: 'chuk',
-  인: 'in',
-  묘: 'myo',
-  진: 'jin',
-  사: 'sa',
-  오: 'o',
-  미: 'mi',
-  신: 'sin',
-  유: 'yu',
-  술: 'sul',
-  해: 'hae',
-}
-
 const ELEMENT_KO: Record<string, string> = {
   Wood: '목',
   Fire: '화',
@@ -89,7 +74,8 @@ export function generateDayPillarPosts(): BlogPost[] {
 
     const hanja = `${stem.hanja}${branch.hanja}`
     const ganjiKo = `${stem.ko}${branch.ko}`
-    const roman = `${STEM_ROMAN[stem.ko]}${BRANCH_ROMAN[branch.ko]}`
+    // 지지 로마자는 EARTHLY_BRANCHES.roman(yearly-fortune-generator)이 정본 — 영문 연간 글과 같은 표기.
+    const roman = `${STEM_ROMAN[stem.ko]}${branch.roman}`
     const romanTitle = capitalize(roman)
     const element = stem.element as keyof typeof ELEMENT_TRAITS
     const traits = ELEMENT_TRAITS[element]

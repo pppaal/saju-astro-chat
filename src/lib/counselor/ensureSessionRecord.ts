@@ -21,6 +21,7 @@
  */
 
 import { prisma } from '@/lib/db/prisma'
+import { enabledLocale } from '@/i18n/localeSwitch'
 import { logger } from '@/lib/logger'
 import { isCounselorSessionDeleted } from '@/lib/counselor/sessionTombstone'
 
@@ -132,7 +133,8 @@ export async function ensureCounselorSessionRecord(
       data: {
         id: sessionId,
         userId,
-        locale: args.locale ?? 'ko',
+        // 로케일 스위치 — 영어 전용 중엔 'en' 저장(컬럼 기본값 'ko' 는 레거시).
+        locale: enabledLocale(args.locale, 'ko'),
         type: args.type ?? 'destiny',
         ...(title ? { title } : {}),
         messages: normalized,

@@ -6,16 +6,12 @@
  */
 
 /** Result of a cache read operation */
-export type CacheResult<T> =
-  | { hit: true; data: T }
-  | { hit: false; data: null; error?: Error }
+export type CacheResult<T> = { hit: true; data: T } | { hit: false; data: null; error?: Error }
 
 /** Result of a cache write operation */
-export type CacheWriteResult =
-  | { ok: true }
-  | { ok: false; error: Error }
+export type CacheWriteResult = { ok: true } | { ok: false; error: Error }
 
 /** Extract the data from a CacheResult (returns null on miss or error) */
 function cacheResultValue<T>(result: CacheResult<T>): T | null {
-  return result.hit ? result.data : null;
+  return result.hit ? result.data : null
 }

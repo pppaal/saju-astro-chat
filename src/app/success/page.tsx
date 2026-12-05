@@ -8,6 +8,13 @@ import { useI18n } from '@/i18n/I18nProvider'
 import BackButton from '@/components/ui/BackButton'
 import { SUPPORT_EMAIL } from '@/lib/config/contact'
 import { CREDIT_PACKS, type CreditPackType } from '@/lib/config/pricing'
+import { isFunnelPack } from '@/lib/metrics/funnelEvents'
+import {
+  claimArrivalOnce,
+  takeCheckoutMarker,
+  type FunnelMarker,
+} from '@/lib/metrics/funnelMarkers'
+import { trackFunnel } from '@/lib/metrics/trackFunnel'
 import styles from './success.module.css'
 
 // 팩별 지급 크레딧 수는 pricing.ts(SSOT)에서 도출한다. 예전엔 이 파일에 로컬
@@ -53,6 +60,12 @@ function SuccessContent() {
   // 도착 직후 화면에 보여줄 잔액 (선택사항 — null 이면 그냥 "도착" 상태만)
   const [arrivedTotal, setArrivedTotal] = useState<number | null>(null)
   const pollStartedRef = useRef(false)
+  // 퍼널 계측(S0c) — 이 결제를 시작한 곳(체크아웃 표식). 마운트 때 한 번 꺼내 두고, 크레딧이
+  // 도착하면 checkout.credits_arrived 라벨로 쓴다. 꺼내는 순간 지워져 취소 복귀로 세지 않는다.
+  const checkoutMarkerRef = useRef<FunnelMarker | null>(null)
+  useEffect(() => {
+    checkoutMarkerRef.current = takeCheckoutMarker()
+  }, [])
 
   // Stripe 결제 후 돌아왔을 때 세션 새로고침 (한 번)
   useEffect(() => {
@@ -97,6 +110,15 @@ function SuccessContent() {
     const finish = (remaining: number) => {
       setArrivedTotal(remaining)
       setPollPhase('arrived')
+      // 새로고침해도 같은 결제(세션 id)는 한 번만 센다 — id 는 이 탭에만 남고 보내지 않는다.
+      if (claimArrivalOnce(sessionId)) {
+        const marker = checkoutMarkerRef.current
+        const arrivedPack = isFunnelPack(pack) ? pack : marker?.pack
+        trackFunnel('checkout.credits_arrived', {
+          ...(arrivedPack ? { pack: arrivedPack } : {}),
+          ...(marker?.surface ? { surface: marker.surface } : {}),
+        })
+      }
       // 헤더의 CreditBadge 등 다른 위젯도 즉시 갱신.
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('credit-update'))
@@ -150,7 +172,7 @@ function SuccessContent() {
       cancelled = true
       if (timer) clearTimeout(timer)
     }
-  }, [status, sessionId, expectedCredits])
+  }, [status, sessionId, expectedCredits, pack])
 
   // 크레딧 부족 모달에서 결제로 넘어온 경우만 "리딩으로 돌아가기" 버튼을
   // 띄운다. 홈/요금제에서 그냥 결제한 경우는 돌아갈 곳이 없어 버튼이 노이즈.

@@ -10,8 +10,12 @@ export default async function Loading() {
   const bar = (w: string, h: number, mt = 0) => (
     <div style={{ width: w, height: h, borderRadius: 8, background: BLOCK, marginTop: mt }} />
   )
+  // <main> 이 아니라 status 영역 — 루트 레이아웃의 <main id="main-content"> 안에서 뼈대가
+  // 랜드마크를 하나 더 만들면 스트리밍 중 <main> 이 겹친다(BrandSplash 와 같음).
   return (
-    <main
+    <div
+      role="status"
+      aria-busy="true"
       style={{
         minHeight: '100vh',
         background: 'linear-gradient(180deg, #FCFAF4 0%, #F6F1E6 100%)',
@@ -52,6 +56,6 @@ export default async function Loading() {
           {isKo ? '사주와 별자리를 계산하고 있어요…' : 'Reading your chart…'}
         </p>
       </div>
-    </main>
+    </div>
   )
 }

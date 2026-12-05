@@ -10,6 +10,7 @@ import { FollowUpChips } from '@/components/chat/FollowUpChips'
 import { ChatInputArea, DataSourceToggles } from '@/components/destiny-map/chat-panels'
 import type { DestinySources } from '@/components/destiny-map/chat-types'
 import type { useClarifierCard } from '@/hooks/useClarifierCard'
+import { trackFunnel } from '@/lib/metrics/trackFunnel'
 import styles from './compatibility-counselor.module.css'
 import type { ChatMessage } from './types'
 
@@ -171,7 +172,11 @@ export function CompatChatArea({
           <FollowUpChips
             questions={followUpQuestions}
             lang={isKo ? 'ko' : 'en'}
-            onPick={(q) => sendMessage(q)}
+            onPick={(q) => {
+              // 퍼널 계측(S0c) — '이어서 물어보기' 칩(칩 문구는 보내지 않는다).
+              trackFunnel('counselor.suggested_chip', { surface: 'compat' })
+              void sendMessage(q)
+            }}
             styles={styles as never}
           />
         )}

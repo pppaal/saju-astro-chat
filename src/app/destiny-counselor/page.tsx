@@ -5,8 +5,9 @@
    + 콜백(toggleChatMenu…)을 한 객체로 반환한다. ref 는 ref={} 로 넘기고 상태/
    콜백은 렌더 중 읽는 게 정상인데, 이 규칙이 객체에 ref 가 하나라도 있으면
    chatActions.* 전체 접근을 "렌더 중 ref 접근" 으로 오인(false positive)한다.
-   (compatibility/counselor 의 동일 패턴은 안 걸리는 룰 오작동.) eslint.config
-   가 이미 같은 사유로 performance 유틸에 이 룰을 끈 전례와 동일. */
+   eslint-plugin-react-hooks 7.1 부터는 compatibility/counselor/page.tsx 의 동일
+   패턴도 걸려 그쪽도 같은 사유로 disable 한다. eslint.config 가 이미 같은
+   사유로 performance 유틸에 이 룰을 끈 전례와 동일. */
 
 import { useEffect, useCallback, useMemo, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -26,12 +27,13 @@ import { logger } from '@/lib/logger'
 import { useCounselorData } from './useCounselorData'
 import Chat from '@/components/destiny-map/Chat'
 import CounselorLoading from '@/components/branding/CounselorLoading'
-import BirthInfoModal from '@/app/(main)/components/BirthInfoModal'
-import { buildCounselorHref, type StoredBirthInfo } from '@/app/(main)/birthInfoStorage'
+import BirthInfoModal from '@/components/birth/BirthInfoModal'
+import { buildCounselorHref, type StoredBirthInfo } from '@/lib/birth/storage'
 import { fetchLatestSessionId } from '@/lib/counselor/latestSession'
 import { useCounselorNewChat } from '@/lib/counselor/useCounselorNewChat'
 import { loadPendingChat, savePendingChat } from '@/lib/chat/pendingChat'
 import { AppHeader, AppHeaderIconButton } from '@/components/ui/AppHeader'
+import SkipTarget from '@/components/ui/SkipTarget'
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock'
 
 type SearchParams = Record<string, string | string[] | undefined>
@@ -300,7 +302,7 @@ export default function CounselorPage() {
   const needsBirthInfo = !birthDate || !birthTime
 
   return (
-    <main className={`${styles.page} ${styles.lightTheme}`}>
+    <div className={`${styles.page} ${styles.lightTheme}`}>
       <BodyScrollLock />
       <CounselorSidebar
         open={sidebarOpen}
@@ -409,6 +411,8 @@ export default function CounselorPage() {
         }
         viewTransitionName="app-topbar"
       />
+      {/* 사이드바 · 헤더는 루트 레이아웃의 <main> 안 — 건너뛰기 링크의 목적지는 그 뒤(K1). */}
+      <SkipTarget />
 
       {/* 대상 인물 바는 이제 헤더 .headerLeft 안에 인라인으로 들어간다 —
           위 헤더 블록 참조(사용자 요청: "me 를 제목 옆으로"). */}
@@ -451,7 +455,8 @@ export default function CounselorPage() {
             userContext={userContext}
             autoScroll={false}
             autoSendSeed
-            autoFocus
+            // 입력창을 처음 열 때 자동 포커스하지 않는다(M1) — 키보드 · 스크린리더 사용자의 첫 Tab 이
+            // 'Skip to main content' 에서 시작하게. 보내기는 입력창에서 Enter 라 포커스가 그대로 남는다.
             initialSessionId={initialSessionId}
             initialSources={initialSources}
             onSessionChange={setActiveSession}
@@ -529,7 +534,7 @@ export default function CounselorPage() {
         onCloseDelete={chatActions.closeDeleteModal}
         onConfirmDelete={chatActions.handleDeleteConfirm}
       />
-    </main>
+    </div>
   )
 }
 

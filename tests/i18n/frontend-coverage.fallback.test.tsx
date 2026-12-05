@@ -22,6 +22,13 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import React from 'react'
 
+// 로케일 스위치를 켠 상태(KO_ENABLED=true)로 돈다 — 한국어 재활성화 경로 회귀 테스트(owner decision 20).
+// 영어 전용(기본값) 동작은 tests/i18n/enOnly.*.test.ts 가 지킨다.
+vi.mock('@/i18n/localeSwitch', async (importOriginal) => {
+  const m = await importOriginal<typeof import('@/i18n/localeSwitch')>()
+  return { ...m, ...m.createLocalePolicy(true) }
+})
+
 // --- Controlled dictionaries ------------------------------------------------
 // English (fallback locale) and Korean (active locale) keys chosen to exercise
 // every branch of the t() fallback chain.
@@ -74,9 +81,6 @@ vi.mock('@/i18n/locales/ko/compatibility.json', () => emptyDict)
 vi.mock('@/i18n/locales/ko/destinymap.json', () => emptyDict)
 vi.mock('@/i18n/locales/ko/features.json', () => emptyDict)
 vi.mock('@/i18n/locales/ko/misc.json', () => emptyDict)
-
-// No extensions in tests — keep the merged dict equal to our controlled data.
-vi.mock('@/lib/i18n/extensions', () => ({ allExtensions: {} }))
 
 // NOTE: `readCookieLocale` / `writeCookieLocale` are module-private (not
 // exported), so they're exercised indirectly through the provider's

@@ -537,7 +537,7 @@
 
 /* =====================================================================
  * Light theme — counselor result page (stone-50 / white palette).
- * Applied via `${styles.page} ${styles.lightTheme}` on <main>.
+ * Applied via `${styles.page} ${styles.lightTheme}` on the page root <div> (the only <main> is the root layout's).
  * Sidebar + chat content get their own lightTheme via Chat.module.css
  * and CounselorSidebar.module.css.
  * ===================================================================== */

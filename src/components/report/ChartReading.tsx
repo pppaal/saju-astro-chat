@@ -1,6 +1,7 @@
 'use client'
 
 import React from 'react'
+import { ELEMENT_KEY_TO_EN, ELEMENT_KO_TO_KEY } from '@/lib/saju/elementNames'
 
 /**
  * 한 줄 해석(차트 요약) 문장을 사람이 읽기 쉽게 강조해서 보여준다.
@@ -18,20 +19,11 @@ const EL_COLOR: Record<string, Record<Theme, string>> = {
   metal: { dark: 'text-slate-200', light: 'text-slate-500' },
   water: { dark: 'text-sky-300', light: 'text-sky-600' },
 }
-const HANJA_EL: Record<string, string> = {
-  목: 'wood',
-  화: 'fire',
-  토: 'earth',
-  금: 'metal',
-  수: 'water',
-}
-const EN_EL: Record<string, string> = {
-  Wood: 'wood',
-  Fire: 'fire',
-  Earth: 'earth',
-  Metal: 'metal',
-  Water: 'water',
-}
+// 오행 한글(목) / 영문 라벨(Wood) → 색 키 — 정본(클라이언트 안전한 saju/elementNames) 파생.
+const HANJA_EL: Record<string, string> = ELEMENT_KO_TO_KEY
+const EN_EL: Record<string, string> = Object.fromEntries(
+  Object.entries(ELEMENT_KEY_TO_EN).map(([key, en]) => [en, key])
+)
 
 // group1: 오행(한자), group2: 오행(영문), group3: 별자리(한글), group4: 별자리(영문)
 const PATTERN = new RegExp(
@@ -101,4 +93,3 @@ export function ChartReading({
     </p>
   )
 }
-

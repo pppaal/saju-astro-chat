@@ -11,6 +11,7 @@
 import { Redis } from '@upstash/redis'
 import { recordCounter } from '@/lib/metrics'
 import { logger } from '@/lib/logger'
+import { UPSTASH_TRANSPORT_OPTIONS } from './upstashTransport'
 
 // Configuration
 const UPSTASH_URL = process.env.UPSTASH_REDIS_REST_URL
@@ -63,6 +64,9 @@ function getRedisClient(): Redis | null {
   redisClient = new Redis({
     url: UPSTASH_URL,
     token: UPSTASH_TOKEN,
+    // 재시도 1회 + 요청 타임아웃 — 기본 5회 지수 백오프는 Redis 장애 때 요청마다
+    // 수 초를 붙잡는다. 실패 뒤 차단(UPSTASH_DISABLE_TTL_MS)은 아래가 이미 한다.
+    ...UPSTASH_TRANSPORT_OPTIONS,
   })
 
   return redisClient

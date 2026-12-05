@@ -16,6 +16,7 @@ import {
   type CrossMapping,
 } from '@/lib/calendar-engine/data/saju-astro-mapping'
 import { SIGN_KO_TO_EN, PLANET_LABEL, ELEMENT_LABEL } from './chartLabels'
+import { ELEMENT_KEY_TO_EN } from '@/lib/saju/elementNames'
 import { getPlanetCore } from '@/lib/chart-dictionary'
 
 /** 행성의 쉬운 말 결(원리) — 예: 토성 '한계·책임·구조'. 없으면 행성명 폴백.
@@ -43,6 +44,12 @@ export interface CrossVerdict {
   left?: { ko: string; en: string }
   right?: { ko: string; en: string }
   /**
+   * 한 문장 요지 — 칸(left/right)이 없는 축(관계 · 길흉)이 행에서 칸 대신 보여 줄 짧은
+   * 엔진 문구('Unions in your saju, soft aspects in your chart.'). 판정 갈래마다 고정
+   * 문구라 같은 입력이면 늘 같다. 칸이 있는 축은 칸이 요지를 대신해 비워 둔다.
+   */
+  gist?: { ko: string; en: string }
+  /**
    * 공망/카르마(결핍 축) 표식 — 두 시스템이 '같은 빈자리를 짚는다'는 합의(resonant
    * 톤)이지만, 그건 강점 수렴이 아니라 '평생 숙제'다. '잘 맞아요/aligns well' 집계에
    * 섞이면 막대그래프가 결핍 축을 강점으로 오인하게 하므로, 톤은 유지하되 이 플래그로
@@ -51,9 +58,25 @@ export interface CrossVerdict {
   karmaAxis?: boolean
 }
 
+/**
+ * 교차 행 톤 집계 — 결핍(karmaAxis) 축을 뺀 나머지 행을 톤별로 센다. 리포트 도입부
+ * 문장(synthesize)과 톤 막대(IntegratedReport)가 같은 함수(tallyCrossRows)로 세어
+ * 두 숫자가 어긋나지 않게 한다. same=resonant · supportive=complement ·
+ * twoPulls=tension · unrelated=neutral, total=네 값의 합.
+ */
+export interface CrossTally {
+  same: number
+  supportive: number
+  twoPulls: number
+  unrelated: number
+  total: number
+}
+
 export interface NatalSynthesis {
   tone: CrossTone
   text: { ko: string; en: string }
+  /** 도입부 문장이 쓴 톤 집계(tallyCrossRows 결과) — UI 가 같은 숫자를 다시 셀 필요 없게. */
+  counts: CrossTally
 }
 
 // ── 라벨 사전 (공용 chartLabels 에서 파생 — 단일 소스) ──────────────────────
@@ -64,13 +87,8 @@ export const EL_KO: Record<SajuElement, string> = {
   metal: ELEMENT_LABEL.metal.ko,
   water: ELEMENT_LABEL.water.ko,
 }
-export const EL_EN: Record<SajuElement, string> = {
-  wood: ELEMENT_LABEL.wood.en,
-  fire: ELEMENT_LABEL.fire.en,
-  earth: ELEMENT_LABEL.earth.en,
-  metal: ELEMENT_LABEL.metal.en,
-  water: ELEMENT_LABEL.water.en,
-}
+/** 영문 라벨 — 정본 ELEMENT_KEY_TO_EN(saju/elementNames) 그대로. */
+export const EL_EN: Record<SajuElement, string> = ELEMENT_KEY_TO_EN
 
 // dignityOf 는 영문 sign 만 인식 → 한국어면 영문으로 정규화.
 const EN_SIGNS = new Set(Object.values(SIGN_KO_TO_EN))

@@ -7,14 +7,16 @@ import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { REMOVED_PUBLIC_SERVICE_PREFIXES } from '@/config/enabledServices'
 import { validateOrigin } from '@/lib/security/csrf'
+import { DEFAULT_LOCALE, KO_ENABLED, isLocaleEnabled } from '@/i18n/localeSwitch'
 
-// Routes that should skip CSRF validation
+// Routes that should skip CSRF validation — server-to-server callers send no Origin/Referer,
+// so the origin check would 403 them before the route runs. Each entry authenticates itself.
 const CSRF_SKIP_ROUTES = new Set([
   '/api/webhook/stripe', // Stripe webhooks have their own signature verification
+  '/api/webhook/sentry', // Sentry webhook — HMAC of the raw body (sentry-hook-signature)
   '/api/csp-report', // CSP violation reports from browser
   '/api/auth', // NextAuth handles its own CSRF
   '/api/cron', // Cron jobs authenticated via API key
-  '/api/metrics/track', // Anonymous metrics endpoint (no sensitive mutation)
 ])
 
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
@@ -104,18 +106,29 @@ function buildCsp(nonce: string, allowEval = false): string {
   return `${_cspStaticPrefix}; ${scriptSrc}; ${_cspStaticSuffix}`
 }
 
+// 삭제된 서비스 prefix(/saju) 아래에서도 살아있는 공개 SEO 페이지 — 60갑자
+// 일주 사전과 십성 사전. sitemap.ts 가 이 URL 들을 광고하므로 홈 리다이렉트에서
+// 제외한다. 그 외 /saju, /saju/result, /saju/counselor 등은 계속 홈으로 보낸다.
+const LIVE_PATHS_UNDER_REMOVED_PREFIXES: readonly string[] = ['/saju/ilju', '/saju/sibsin']
+
+function isUnderPath(pathname: string, base: string): boolean {
+  return pathname === base || pathname.startsWith(`${base}/`)
+}
+
 function isBlockedServicePath(pathname: string): boolean {
   if (pathname.startsWith('/api/')) {
     return false
   }
-  return REMOVED_PUBLIC_SERVICE_PREFIXES.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
-  )
+  if (LIVE_PATHS_UNDER_REMOVED_PREFIXES.some((base) => isUnderPath(pathname, base))) {
+    return false
+  }
+  return REMOVED_PUBLIC_SERVICE_PREFIXES.some((prefix) => isUnderPath(pathname, prefix))
 }
 
 // ── Locale detection ──
-const SUPPORTED_LOCALES = new Set(['ko', 'en'])
-const DEFAULT_LOCALE = 'en'
+// 서빙 로케일 판정은 i18n/localeSwitch(KO_ENABLED) 한 곳에서 — KO 비활성이면 isLocaleEnabled
+// 가 'en' 만 통과시켜 ?lang=ko · locale=ko 쿠키 · Accept-Language ko 가 전부 무시되고,
+// ko 쿠키는 아래에서 en 으로 덮어써진다.
 const LOCALE_COOKIE = 'locale'
 const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365 // 1 year
 
@@ -125,6 +138,7 @@ const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365 // 1 year
 // 앱 트리 재구성 없이 한국어 콘텐츠에 색인 가능한 고유 URL 을 준다.
 // 베어 경로(/)는 영어 canonical, /ko/... 는 한국어 canonical — hreflang 쌍은
 // SEO.tsx / sitemap.ts 가 이 규약을 기준으로 생성한다.
+// 리라이트는 KO_ENABLED 일 때만 — 영어 전용 중엔 proxy() 가 /ko 를 영어 URL 로 308 한다.
 function stripKoPrefix(pathname: string): string | null {
   if (pathname === '/ko') return '/'
   if (pathname.startsWith('/ko/')) {
@@ -142,7 +156,7 @@ function pickLocaleFromAcceptLanguage(header: string | null): string {
   const parts = header.split(',').map((p) => p.trim().split(';')[0].toLowerCase())
   for (const part of parts) {
     const lang = part.split('-')[0]
-    if (SUPPORTED_LOCALES.has(lang)) return lang
+    if (isLocaleEnabled(lang)) return lang
   }
   return DEFAULT_LOCALE
 }
@@ -158,11 +172,11 @@ function resolveLocale(request: NextRequest): {
   //    강제 로케일은 쿠키에도 심어 이후 네비게이션·클라 I18nProvider 와 일치시킨다.
   const q = request.nextUrl.searchParams
   const queryLocale = q.get('lang') || q.get('locale')
-  if (queryLocale && SUPPORTED_LOCALES.has(queryLocale)) {
+  if (queryLocale && isLocaleEnabled(queryLocale)) {
     return { locale: queryLocale, fromCookie: false }
   }
   const cookieLocale = request.cookies.get(LOCALE_COOKIE)?.value
-  if (cookieLocale && SUPPORTED_LOCALES.has(cookieLocale)) {
+  if (cookieLocale && isLocaleEnabled(cookieLocale)) {
     return { locale: cookieLocale, fromCookie: true }
   }
   return {
@@ -185,6 +199,17 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(redirectUrl)
   }
 
+  // 영어 전용(KO_ENABLED=false): /ko · /ko/* 는 영어 URL 로 영구 이동(308) — 색인된 /ko 링크의
+  // 신호를 영어 canonical 로 넘긴다. 쿼리는 유지하되 ?lang/?locale 핀은 뗀다(이제 의미 없음).
+  // /ko/api/* 는 stripKoPrefix 가 null 이라 여기 오지 않는다(리라이트도 리다이렉트도 안 함).
+  if (koPath !== null && !KO_ENABLED) {
+    const redirectUrl = request.nextUrl.clone()
+    redirectUrl.pathname = koPath
+    redirectUrl.searchParams.delete('lang')
+    redirectUrl.searchParams.delete('locale')
+    return NextResponse.redirect(redirectUrl, 308)
+  }
+
   // Only apply to API routes
   if (pathname.startsWith('/api/')) {
     // Only check mutating methods
@@ -199,7 +224,9 @@ export function proxy(request: NextRequest) {
 
     // Validate origin (shared validator — see src/lib/security/csrf.ts)
     if (!validateOrigin(request.headers)) {
-      // Log the failed attempt (will appear in Vercel logs)
+      // Log the failed attempt (will appear in Vercel logs). proxy 는 edge 런타임이라 Node 전용
+      // 싱크(Sentry 등)를 끄는 logger 대신 콘솔로 바로 남긴다.
+      // eslint-disable-next-line no-console -- edge proxy 의 CSRF 거부 기록(Vercel 로그)
       console.warn(`[CSRF] Origin validation failed: ${pathname}`, {
         origin: request.headers.get('origin'),
         referer: request.headers.get('referer'),

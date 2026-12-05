@@ -6,7 +6,7 @@ map, see **`docs/DOCS_INDEX.md`**.
 
 ## Prerequisites
 
-- **Node 20** (`nvm use` reads `.nvmrc`; `engines` pins `>=20 <21`)
+- **Node 22** (`nvm use` reads `.nvmrc`; `engines` pins `22.x`)
 - **npm** (use `npm ci`, not `npm install`, for reproducible installs)
 - A **Postgres** database (local or a Neon branch) for anything touching data
 - Optional per-feature: Google OAuth, Stripe, Anthropic, Upstash keys
@@ -65,7 +65,7 @@ A PR must pass:
 - `lint`, `lint:mojibake`, `typecheck` (kept at **0 errors**)
 - `ops:typecheck:gate` — no new type errors vs the baseline
 - `test` (Vitest) — keep coverage above the floors in `vitest.config.ts`
-- the **destiny quality / release gates** (determinism goldens)
+- the **destiny release gate** (`ops:destiny:release`) and the determinism goldens
 
 Full details: `docs/TESTING_AND_GUARDRAILS.md`.
 
@@ -79,7 +79,9 @@ Full details: `docs/TESTING_AND_GUARDRAILS.md`.
   never swallow a transient DB error into a "success". Add tests.
 - **Security**: route handlers go through `withApiMiddleware`; admin via
   `createAdminGuard`. Don't add a plaintext fallback to token crypto.
-- **i18n**: user-facing strings and prompts come in ko/en pairs.
+- **i18n**: user-facing strings and prompts come in ko/en pairs. The site ships
+  EN-only for now — every locale decision goes through `enabledLocale()` in
+  `src/i18n/localeSwitch.ts` (`KO_ENABLED = false`); flipping it restores Korean.
 - **pricing.ts** is the single source of truth for credit packs — read from it.
 - Prefer extending existing modules over adding new top-level structure; respect
   `docs/REPO_STRUCTURE.md` (source vs generated output).

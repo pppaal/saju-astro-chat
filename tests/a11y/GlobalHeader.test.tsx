@@ -7,6 +7,13 @@ import { render, cleanup } from '@testing-library/react'
 import { axe } from './axe-helper'
 import React from 'react'
 
+// 로케일 스위치를 켠 상태(KO_ENABLED=true)로 돈다 — 한국어 재활성화 경로 회귀 테스트(owner decision 20).
+// 영어 전용(기본값) 동작은 tests/i18n/enOnly.*.test.ts 가 지킨다.
+vi.mock('@/i18n/localeSwitch', async (importOriginal) => {
+  const m = await importOriginal<typeof import('@/i18n/localeSwitch')>()
+  return { ...m, ...m.createLocalePolicy(true) }
+})
+
 // Mock next-auth
 vi.mock('next-auth/react', () => {
   return {
@@ -67,6 +74,18 @@ describe('Accessibility: GlobalHeader', () => {
       // Locale toggle is rendered in the header nav with an explicit aria-label
       const localeToggle = getByRole('button', { name: /switch to english/i })
       expect(localeToggle).toBeInTheDocument()
+    })
+
+    it('locale toggle name contains the visible label, and the description carries its lang (WCAG 2.5.3 / 3.1.2)', () => {
+      const { getByRole } = render(<GlobalHeader />)
+      const toggle = getByRole('button', { name: /switch to english/i })
+      const visible = toggle.textContent?.trim().split(/\s+/)[0] ?? ''
+      expect(['EN', 'KO']).toContain(visible)
+      // aria-label 이 보이는 글자를 덮지 않는다 — 이름은 내용에서 온다.
+      expect(toggle.hasAttribute('aria-label')).toBe(false)
+      const desc = toggle.querySelector('[lang]')
+      expect(desc?.textContent?.trim()).toMatch(/switch to english|한국어로 전환/i)
+      expect(desc?.getAttribute('lang')).toBe(visible === 'EN' ? 'en' : 'ko')
     })
   })
 

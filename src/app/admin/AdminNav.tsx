@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
+import { TOP_OVERLAY_ATTR, useTopOverlayInset } from '@/hooks/useBottomOverlayInset'
 
 // 어드민 공통 네비게이션. layout.tsx 에서 모든 /admin/* 페이지 상단에 렌더된다.
 // 메뉴가 많아져 그룹(드롭다운)으로 정리했다. 새 페이지는 해당 그룹 items 에
@@ -62,11 +63,19 @@ export default function AdminNav() {
     return () => document.removeEventListener('mousedown', onClick)
   }, [])
 
+  // sticky 상단 바가 가리는 높이 → html scroll-padding-top(WCAG 2.4.11, M1).
+  const headerRef = useRef<HTMLElement>(null)
+  useTopOverlayInset(headerRef, true)
+
   const homeActive = pathname === '/admin'
   const groupActive = (g: NavGroup) => g.items.some((i) => pathname?.startsWith(i.href))
 
   return (
-    <header className="sticky top-0 z-20 border-b border-stone-200 bg-white/90 backdrop-blur">
+    <header
+      ref={headerRef}
+      className="sticky top-0 z-20 border-b border-stone-200 bg-white/90 backdrop-blur"
+      {...{ [TOP_OVERLAY_ATTR]: '' }}
+    >
       <div className="mx-auto flex max-w-5xl flex-col gap-3 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
         <Link href="/admin" className="flex items-center gap-2">
           <span className="text-base font-semibold tracking-tight text-stone-900">DestinyPal</span>

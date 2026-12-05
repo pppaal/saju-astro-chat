@@ -62,6 +62,19 @@ describe('DailyFortunePushBanner', () => {
     expect(await screen.findByRole('button', { name: 'Turn on' })).toBeInTheDocument()
   })
 
+  // K2 — 모바일 전역 규칙 [role='dialog'] { inset: 0 } 이 Tailwind fixed/bottom 클래스를 이겨 배너가
+  // 화면 전체 판이 됐다. 자리는 인라인(STACKED_BOTTOM_SHEET_POSITION) — 아래에 붙고, 동의 배너 위로 쌓인다.
+  it('is a bottom sheet positioned inline (not inflated by the mobile dialog rule) and stacks above the consent banner', async () => {
+    render(<DailyFortunePushBanner locale="en" />)
+    const dialog = await screen.findByRole('dialog', { name: 'Daily fortune notifications' })
+    expect(dialog).toHaveAttribute('data-bottom-overlay', 'push')
+    const style = dialog.getAttribute('style') ?? ''
+    expect(style).toMatch(/position:\s*fixed/)
+    expect(style).toMatch(/top:\s*auto/)
+    // bottom · left · right(max()/env()/var())는 happy-dom 이 버린다 — 값 자체는
+    // useBottomOverlayInset.test 의 STACKED_BOTTOM_SHEET_POSITION 단언이 본다.
+  })
+
   it('stays hidden when permission is already denied and no subscription', async () => {
     setNotificationPermission('denied')
     const { container } = render(<DailyFortunePushBanner locale="en" />)

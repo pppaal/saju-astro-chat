@@ -1,11 +1,14 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import { useI18n } from '@/i18n/I18nProvider'
 import { useModalDismiss, useModalTransition } from '@/hooks/useModalA11y'
 import { useFocusTrap } from '@/hooks/useFocusTrap'
+import { funnelSurfaceForPath } from '@/lib/metrics/funnelEvents'
+import { recordCheckoutStarted } from '@/lib/metrics/funnelMarkers'
+import { trackFunnel } from '@/lib/metrics/trackFunnel'
 import styles from './CreditDepletedModal.module.css'
 
 interface CreditDepletedModalProps {
@@ -30,9 +33,41 @@ export default function CreditDepletedModal({
     setMounted(true)
   }, [])
 
+  // 퍼널 계측(S0c) — 열릴 때마다 paywall.shown 한 번(어느 화면에서 떴는지만). 이번 열림의
+  // 결말(구매 쪽으로 감 / 닫음)은 한 번만 센다 — 닫히는 애니메이션 중 두 번째 클릭은 무시.
+  const openSettledRef = useRef(true)
+  useEffect(() => {
+    if (!isOpen) return
+    openSettledRef.current = false
+    trackFunnel('paywall.shown', {
+      surface: funnelSurfaceForPath(
+        typeof window === 'undefined' ? null : window.location.pathname
+      ),
+    })
+  }, [isOpen])
+  const settleOpen = useCallback(() => {
+    if (openSettledRef.current) return false
+    openSettledRef.current = true
+    return true
+  }, [])
+  // 닫기(✕ · 나중에 · 바깥 클릭 · Esc) — 구매 없이 닫은 것만 paywall.dismissed.
+  const dismiss = useCallback(() => {
+    if (settleOpen()) trackFunnel('paywall.dismissed')
+    onClose()
+  }, [onClose, settleOpen])
+
   // 첫구매 한정 스타터팩 자격 — 모달이 열릴 때 1회 조회. 자격 있으면 인라인
   // 미끼 오퍼를 띄워 /pricing 평면그리드로 보내지 않고 피크 순간에 전환시킨다.
-  const [starter, setStarter] = useState<{ credits: number; krw: number; usd: number } | null>(null)
+  // currency/amount 는 서버가 resolveCheckoutCurrency 로 확정해 내려준 값 —
+  // /api/checkout 이 실제로 청구할 통화와 같다. 클라에서 locale 로 다시 고르면
+  // USD Price 미설정 시 $1.99 표시 → ₩2,900 청구가 된다.
+  const [starter, setStarter] = useState<{
+    credits: number
+    currency?: 'KRW' | 'USD'
+    amount?: number
+    krw: number
+    usd: number
+  } | null>(null)
   const [starterBusy, setStarterBusy] = useState(false)
   useEffect(() => {
     if (!isOpen) return
@@ -84,6 +119,7 @@ export default function CreditDepletedModal({
       const inner = (data?.data ?? data ?? {}) as Record<string, unknown>
       const url = typeof inner.url === 'string' ? inner.url : null
       if (url) {
+        recordCheckoutStarted('starter', 'paywall')
         window.location.href = url
         return
       }
@@ -96,11 +132,17 @@ export default function CreditDepletedModal({
     }
   }, [starterBusy, saveReturnUrl, handlePurchase])
 
-  const formatStarterPrice = () =>
-    locale === 'en' && starter ? `$${starter.usd.toFixed(2)}` : `₩${starter?.krw.toLocaleString()}`
+  const formatStarterPrice = () => {
+    if (!starter) return ''
+    // 서버가 통화를 내려줬으면 그걸 따른다(표시 == 청구). 구버전 응답
+    // (currency 없음)만 기존 locale 기반 폴백 — KRW 가 기본 통화라 안전한 쪽.
+    const currency = starter.currency ?? (locale === 'en' ? 'USD' : 'KRW')
+    const amount = starter.amount ?? (currency === 'USD' ? starter.usd : starter.krw)
+    return currency === 'USD' ? `$${amount.toFixed(2)}` : `₩${amount.toLocaleString()}`
+  }
 
   // Esc 닫기 + body 스크롤 잠금 (공용 훅).
-  useModalDismiss(isOpen, onClose)
+  useModalDismiss(isOpen, dismiss)
 
   if (!isVisible || !mounted) {
     return null
@@ -108,21 +150,26 @@ export default function CreditDepletedModal({
 
   const isDepleted = type === 'depleted'
 
+  // 문구는 credits.* 키(ko/en 쌍, src/i18n/locales/*/misc.json). 두 번째 인자(사전이 아직
+  // 안 왔을 때의 폴백)는 영어 — 영어 사이트에서 한글이 새지 않게(S0a). 숫자는 {count} 자리에
+  // 끼운다(t() 는 보간을 하지 않는다).
+  const withCount = (text: string, count: number) => text.replace('{count}', String(count))
+
   const getTitle = () =>
     isDepleted
-      ? t('credits.depleted.title', '크레딧이 소진되었습니다')
-      : t('credits.low.title', '크레딧이 부족합니다')
+      ? t('credits.depleted.title', "You're out of credits")
+      : t('credits.low.title', "You're running low on credits")
 
   const getDescription = () => (
     <p className={styles.mainDesc}>
       {isDepleted
         ? t(
             'credits.depleted.description',
-            '모든 크레딧을 사용하셨습니다. 크레딧을 충전하시면 더 많은 상담을 받아보실 수 있습니다.'
+            "You've used all your credits. Top up to keep asking questions."
           )
-        : t(
-            'credits.low.description',
-            `잔여 크레딧이 ${remainingCredits}개 남았습니다. 서비스 이용을 위해 충전을 권장합니다.`
+        : withCount(
+            t('credits.low.description', 'You have {count} left. Top up to keep asking questions.'),
+            remainingCredits
           )}
     </p>
   )
@@ -134,7 +181,7 @@ export default function CreditDepletedModal({
     <div
       ref={trapRef}
       className={`${styles.overlay} ${isAnimating ? styles.overlayVisible : ''}`}
-      onClick={onClose}
+      onClick={dismiss}
       role="dialog"
       aria-modal="true"
       aria-labelledby="credit-modal-title"
@@ -164,10 +211,14 @@ export default function CreditDepletedModal({
             ✦
           </div>
           <div className={styles.creditInfo}>
-            <span className={styles.creditLabel}>{t('credits.remaining', '잔여 크레딧')}</span>
+            <span className={styles.creditLabel}>{t('credits.remaining', 'Credits left')}</span>
             <span className={`${styles.creditValue} ${isDepleted ? styles.empty : styles.low}`}>
               {remainingCredits}
-              <span className={styles.creditUnit}>{t('credits.unit', '개')}</span>
+              <span className={styles.creditUnit}>
+                {remainingCredits === 1
+                  ? t('credits.unitOne', 'credit')
+                  : t('credits.unit', 'credits')}
+              </span>
             </span>
           </div>
         </div>
@@ -175,24 +226,32 @@ export default function CreditDepletedModal({
         {starter && (
           <div className={styles.starterOffer}>
             <span className={styles.starterBadge}>
-              {t('credits.starter.badge', '첫 구매 한정')}
+              {t('credits.starter.badge', 'First purchase only')}
             </span>
             <div className={styles.starterBody}>
               <div className={styles.starterInfo}>
-                <span className={styles.starterTitle}>{t('credits.starter.title', '스타터팩')}</span>
+                <span className={styles.starterTitle}>
+                  {t('credits.starter.title', 'Starter pack')}
+                </span>
                 <span className={styles.starterMeta}>
-                  {t('credits.starter.meta', `${starter.credits}크레딧 · 가장 저렴한 첫 시작`)}
+                  {withCount(
+                    t('credits.starter.meta', '{count} credits · the lowest-cost way to start'),
+                    starter.credits
+                  )}
                 </span>
               </div>
               <button
                 className={styles.starterButton}
-                onClick={handleStarterCheckout}
+                onClick={() => {
+                  if (!starterBusy && settleOpen()) trackFunnel('paywall.starter_clicked')
+                  void handleStarterCheckout()
+                }}
                 disabled={starterBusy}
                 autoFocus
               >
                 {starterBusy
-                  ? t('common.loading', '잠시만요…')
-                  : `${formatStarterPrice()} ${t('credits.starter.cta', '지금 시작')}`}
+                  ? t('common.loading', 'Loading…')
+                  : `${formatStarterPrice()} ${t('credits.starter.cta', 'Start now')}`}
               </button>
             </div>
           </div>
@@ -201,23 +260,29 @@ export default function CreditDepletedModal({
         <div className={styles.buttons}>
           <button
             className={styles.purchaseButton}
-            onClick={handlePurchase}
+            onClick={() => {
+              // 옛 모달엔 팩 선택이 없다 — "크레딧 구매 / 모든 팩 보기"(→ /pricing)가 팩 쪽 선택이다.
+              if (settleOpen()) trackFunnel('paywall.pack_clicked')
+              handlePurchase()
+            }}
             autoFocus={!starter}
           >
             <span className={styles.buttonIcon} aria-hidden="true">
               ✦
             </span>
-            {starter ? t('credits.seeAllPacks', '모든 팩 보기') : t('credits.purchase', '크레딧 구매하기')}
+            {starter
+              ? t('credits.seeAllPacks', 'See all packs')
+              : t('credits.purchase', 'Buy credits')}
           </button>
-          <button className={styles.laterButton} onClick={onClose}>
-            {t('common.later', '나중에')}
+          <button className={styles.laterButton} onClick={dismiss}>
+            {t('common.later', 'Later')}
           </button>
         </div>
 
         <button
           className={styles.closeButton}
-          onClick={onClose}
-          aria-label={t('common.close', '닫기')}
+          onClick={dismiss}
+          aria-label={t('common.close', 'Close')}
         >
           ✕
         </button>

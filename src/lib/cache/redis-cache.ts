@@ -7,9 +7,44 @@
 
 import { Redis } from '@upstash/redis'
 import { logger } from '@/lib/logger'
+import { UPSTASH_TRANSPORT_OPTIONS } from './upstashTransport'
 import type { CacheResult, CacheWriteResult } from './types'
+import { NATAL_CHART_CACHE_VERSION, SAJU_ENGINE_VERSION } from '@/lib/cache/engineVersions'
+import { CALCULATION_STANDARDS } from '@/lib/config/calculationStandards'
 
 let redis: Redis | null = null
+
+// ── Redis 가 느리거나 죽어도 렌더는 기다리지 않는다 ─────────────────────────
+// Upstash 기본 재시도는 5회 지수 백오프(호출당 ~4초)다. 캘린더 한 번 렌더에 캐시
+// 호출이 수십 번이라, Redis 에 닿지 않으면(장애 · 잘못된 URL) /calendar/preview
+// 가 30~120초 걸렸다(CI 가 .env.example 의 가짜 URL 로 재현). 그래서
+// (1) 요청마다 재시도 1회 + 타임아웃을 두고, (2) 전송 실패가 한 번 나면
+// REDIS_DISABLE_TTL_MS 동안 Redis 를 건너뛴다(L1 인메모리와 재계산으로 계속 동작).
+// 키 검증 같은 호출 전 오류는 차단기를 건드리지 않는다 — redisCall 로 감싼
+// 실제 원격 호출의 실패만 센다. 재시도·타임아웃 값은 ./upstashTransport.
+export const REDIS_DISABLE_TTL_MS = 30_000
+let redisDisabledUntil = 0
+
+function tripRedisBreaker(error: unknown): void {
+  const alreadyOpen = Date.now() < redisDisabledUntil
+  redisDisabledUntil = Date.now() + REDIS_DISABLE_TTL_MS
+  if (!alreadyOpen) {
+    logger.warn('[Redis] Unreachable — skipping Redis for a while, serving from L1/compute', {
+      disableMs: REDIS_DISABLE_TTL_MS,
+      error: error instanceof Error ? error.message : String(error),
+    })
+  }
+}
+
+/** 원격 Redis 호출을 감싼다 — 실패하면 차단기를 열고 원래 오류를 다시 던진다. */
+async function redisCall<T>(op: () => Promise<T>): Promise<T> {
+  try {
+    return await op()
+  } catch (error) {
+    tripRedisBreaker(error)
+    throw error
+  }
+}
 
 /**
  * Base64 encoding that works in both Node.js and browser
@@ -29,6 +64,11 @@ function getRedisClient(): Redis | null {
     return null
   }
 
+  // 차단기가 열려 있으면 원격 호출 없이 '없음'으로 — 호출자는 L1/재계산 경로로 간다.
+  if (Date.now() < redisDisabledUntil) {
+    return null
+  }
+
   if (redis) {
     return redis
   }
@@ -36,6 +76,7 @@ function getRedisClient(): Redis | null {
   redis = new Redis({
     url: process.env.UPSTASH_REDIS_REST_URL,
     token: process.env.UPSTASH_REDIS_REST_TOKEN,
+    ...UPSTASH_TRANSPORT_OPTIONS,
   })
 
   return redis
@@ -48,6 +89,7 @@ function getRedisClient(): Redis | null {
 export async function disconnectRedis(): Promise<void> {
   // Upstash uses HTTP REST — nothing to disconnect
   redis = null
+  redisDisabledUntil = 0
   // L1(인메모리) 도 함께 비운다 — 캐시 레이어 전체 리셋. 테스트 afterEach 가
   // 이걸 호출해 케이스 간 L1 누수를 막고, 운영에선 사실상 호출되지 않는다.
   l1Store.clear()
@@ -150,7 +192,7 @@ export async function cacheGetResult<T>(key: string): Promise<CacheResult<T>> {
       return { hit: false, data: null }
     }
 
-    const data = await client.get<T>(key)
+    const data = await redisCall(() => client.get<T>(key))
     if (data === null || data === undefined) {
       return { hit: false, data: null }
     }
@@ -203,7 +245,7 @@ export async function cacheSetResult(
       return { ok: false, error: new Error('Redis client unavailable') }
     }
 
-    await client.set(key, JSON.stringify(value), { ex: ttl })
+    await redisCall(() => client.set(key, JSON.stringify(value), { ex: ttl }))
     return { ok: true }
   } catch (error) {
     const err = error instanceof Error ? error : new Error(String(error))
@@ -230,10 +272,10 @@ export async function cacheIncr(key: string, ttlSeconds: number): Promise<number
     validateCacheKey(key)
     const client = getRedisClient()
     if (!client) return null
-    const next = await client.incr(key)
+    const next = await redisCall(() => client.incr(key))
     if (ttlSeconds > 0) {
       try {
-        await client.expire(key, ttlSeconds)
+        await redisCall(() => client.expire(key, ttlSeconds))
       } catch {
         /* best-effort — 다음 incr 가 재적용 */
       }
@@ -255,7 +297,7 @@ export async function cacheMGetNumbers(keys: string[]): Promise<number[]> {
     keys.forEach(validateCacheKey)
     const client = getRedisClient()
     if (!client) return keys.map(() => 0)
-    const vals = await client.mget<(number | string | null)[]>(...keys)
+    const vals = await redisCall(() => client.mget<(number | string | null)[]>(...keys))
     return keys.map((_, i) => {
       const v = vals?.[i]
       const num = typeof v === 'number' ? v : v != null ? Number(v) : 0
@@ -282,7 +324,7 @@ export async function cacheDelResult(key: string): Promise<CacheWriteResult> {
       return { ok: false, error: new Error('Redis client unavailable') }
     }
 
-    await client.del(key)
+    await redisCall(() => client.del(key))
     return { ok: true }
   } catch (error) {
     const err = error instanceof Error ? error : new Error(String(error))
@@ -308,21 +350,27 @@ export async function cacheDel(key: string): Promise<boolean> {
  * - Old cache entries become stale automatically
  */
 export const CacheKeys = {
+  // 버전 = SAJU_ENGINE_VERSION (src/lib/saju/constants.ts). 엔진 산식이 결과를
+  // 바꾸면 거기서 +1 → 이 prefix 가 바뀌어 옛 캐시는 자연 만료된다.
   // v2: lunarLeap + timezone 추가. v1 키는 (a) 윤4월/평4월 충돌 (b) 동일 lunar
-  // Y/M/D 서로 다른 타임존 사용자 충돌이 있어 정확성 회귀가 있었음. 키 형태가
-  // 바뀌므로 prefix 도 v1 → v2 로 bump. 이전 캐시는 자연 만료.
+  // Y/M/D 서로 다른 타임존 사용자 충돌이 있어 정확성 회귀가 있었음.
+  // v3: 년·월주·대운을 생 UT instant 기준 절입 비교로(엔진 감사 E1, OD-1).
+  // v4: 첫 대운 전 current=null + preDaeun, meta.civilBirthDate·timeZone(엔진 감사 E14).
+  //     캐시 값의 daeWoon.current 는 계산 시점 값이라 /api/saju 가 요청마다 다시 고른다.
   saju: (
     birthDate: string,
     birthTime: string,
     gender: string,
     calendar: string = 'solar',
-    timezone: string = 'Asia/Seoul',
+    // 호출자는 출생 타임존을 넘긴다(resolveBirthTimezone). 기본값은 사주 기준 존 —
+    // 하드코딩 'Asia/Seoul' 대신 CALCULATION_STANDARDS 단일 출처(값은 같아 키 불변).
+    timezone: string = CALCULATION_STANDARDS.saju.baseTimezone,
     lunarLeap: boolean = false,
     // 진태양시(진경도) 보정 경도. 도시별로 시주가 달라지므로 키에 포함해야
     // 다른 도시 사용자끼리 캐시가 섞이지 않는다. 경도 없으면 옛 키 형태 유지.
     longitude?: number
   ) =>
-    `saju:v2:${birthDate}:${birthTime}:${gender}:${calendar}:${timezone}:${lunarLeap ? 'L' : 'N'}` +
+    `saju:v${SAJU_ENGINE_VERSION}:${birthDate}:${birthTime}:${gender}:${calendar}:${timezone}:${lunarLeap ? 'L' : 'N'}` +
     (typeof longitude === 'number' && Number.isFinite(longitude)
       ? `:lon=${longitude.toFixed(4)}`
       : ''),
@@ -377,7 +425,10 @@ export const CacheKeys = {
     // timeZone 은 현지시각→UT 변환(natalToJD)에 들어가 모든 행성·ASC·MC·하우스를
     // 바꾼다. 키에서 빠지면 같은 날짜/시각/좌표라도 tz 다른 두 요청이 충돌해 두
     // 번째가 첫 번째의 잘못된 차트를 받는다. v1→v2 로 기존(누락) 캐시 무효화.
-    `natal:v2:${birthDate}:${birthTime}:${latitude.toFixed(2)}:${longitude.toFixed(2)}:${timeZone}`,
+    // v3: natalToJD 가 사주와 같은 RFC 5545 resolver 를 쓴다(엔진 감사 E8) — 서머타임
+    //     공백·겹침 시각의 차트가 1시간 옮겨 가므로 옛 차트를 버린다.
+    //     버전 = NATAL_CHART_CACHE_VERSION (@/lib/cache/engineVersions).
+    `natal:v${NATAL_CHART_CACHE_VERSION}:${birthDate}:${birthTime}:${latitude.toFixed(2)}:${longitude.toFixed(2)}:${timeZone}`,
 } as const
 
 /**
@@ -446,7 +497,7 @@ export async function cacheGetManyResult<T>(keys: string[]): Promise<CacheResult
       return { hit: false, data: null }
     }
 
-    const results = await client.mget<(T | null)[]>(...keys)
+    const results = await redisCall(() => client.mget<(T | null)[]>(...keys))
     return { hit: true, data: results }
   } catch (error) {
     const err = error instanceof Error ? error : new Error(String(error))
@@ -481,16 +532,18 @@ export async function clearCacheByPattern(pattern: string): Promise<number> {
     let deletedCount = 0
 
     do {
-      const result: [number | string, string[]] = await client.scan(cursor, {
-        match: pattern,
-        count: 100,
-      })
+      const result: [number | string, string[]] = await redisCall(() =>
+        client.scan(cursor, {
+          match: pattern,
+          count: 100,
+        })
+      )
 
       cursor = result[0]
       const keys = result[1]
 
       if (keys.length > 0) {
-        await client.del(...keys)
+        await redisCall(() => client.del(...keys))
         deletedCount += keys.length
       }
     } while (String(cursor) !== '0')
@@ -516,7 +569,7 @@ export async function getCacheInfo(): Promise<string | null> {
       return null
     }
 
-    const pong = await client.ping()
+    const pong = await redisCall(() => client.ping())
     return pong === 'PONG' ? 'connected' : null
   } catch (error) {
     logger.error('[Redis] Info error', { error })

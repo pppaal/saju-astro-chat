@@ -5,6 +5,7 @@
 // 입력(natal/pillars)은 차트 시각화용으로 클라가 이미 들고 있는 *데이터*다.
 
 import { NextRequest } from 'next/server'
+import { enabledLocale } from '@/i18n/localeSwitch'
 import { buildCompatReport } from '@/lib/compatibility/compatReport'
 import type { SajuPillarInput } from '@/lib/compatibility/sajuSynastryFormatter'
 import { normalizeGender } from '@/lib/utils/gender'
@@ -25,6 +26,9 @@ type Body = {
   pillarsB?: SajuPillarInput[] | null
   timeUnknownA?: boolean
   timeUnknownB?: boolean
+  /** 출생 도시 미상(좌표 = 타임존 기준점) — 점성 앵글·하우스만 가린다(재감사 CS-2). */
+  cityUnknownA?: boolean
+  cityUnknownB?: boolean
   /** 배우자성 판정용 성별(남=재성이 처, 여=관성이 부). 없으면 판정 불가로 양쪽 다 올림. */
   genderA?: string
   genderB?: string
@@ -87,11 +91,14 @@ export const POST = withApiMiddleware(async (req: NextRequest, _context: ApiCont
     pillarsB: sanitizePillars(body.pillarsB),
     timeUnknownA: body.timeUnknownA === true,
     timeUnknownB: body.timeUnknownB === true,
+    cityUnknownA: body.cityUnknownA === true,
+    cityUnknownB: body.cityUnknownB === true,
     // 신뢰 경계 — 클라 문자열을 SSOT 정규화기에 통과시켜 male/female 만 취한다
     // (other·prefer_not·미입력은 undefined → 배우자성 판정 불가로 양쪽 다 올림).
     genderA: toSpouseGender(body.genderA),
     genderB: toSpouseGender(body.genderB),
-    lang: body.lang === 'en' ? 'en' : 'ko',
+    // 로케일 스위치 — 영어 전용(KO_ENABLED=false) 중엔 'ko' 를 보내도 'en'.
+    lang: enabledLocale(body.lang, 'ko'),
   })
 
   return apiSuccess(report, { status: HTTP_STATUS.OK })

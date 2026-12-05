@@ -78,6 +78,56 @@ describe('validatePersons', () => {
     expect(validatePersons([base(), base()], 2, t)).toBeNull()
   })
 
+  // A16 (오너 결정 21) — 출생 도시는 선택. 비우거나 '모름'이면 통과, 타이핑만 하고 목록에서
+  // 고르지 않았으면(좌표 없음) 메인 폼처럼 '목록에서 도시 선택' 에러 — 상세모드가 아니어도.
+  describe('birth city (A16)', () => {
+    it('no city (blank, no coordinates) is fine — a city-unknown person', () => {
+      const r = validatePersons(
+        [base(), base({ cityQuery: '', lat: null, lon: null } as Partial<PersonForm>)],
+        2,
+        t
+      )
+      expect(r).toBeNull()
+    })
+
+    it("'I don't know the birth city' ticked is fine", () => {
+      const r = validatePersons(
+        [base({ cityQuery: '', lat: null, lon: null, cityUnknown: true }), base()],
+        2,
+        t
+      )
+      expect(r).toBeNull()
+    })
+
+    it('a city picked from the suggestions (coordinates present) is fine', () => {
+      const r = validatePersons(
+        [base({ cityQuery: 'Seoul, South Korea', lat: 37.5665, lon: 126.978 }), base()],
+        2,
+        t
+      )
+      expect(r).toBeNull()
+    })
+
+    it('typed but not picked (no coordinates) → select-a-city error, simple mode too', () => {
+      const r = validatePersons(
+        [base(), base({ cityQuery: 'Seo', lat: null, lon: null, isDetailedMode: false })],
+        2,
+        t
+      )
+      expect(r).toBe('2: compatibilityPage.errorSelectCity')
+    })
+
+    it('typed city with only one coordinate is still not picked', () => {
+      const r = validatePersons([base({ cityQuery: 'Busan', lon: null }), base()], 2, t)
+      expect(r).toBe('1: compatibilityPage.errorSelectCity')
+    })
+
+    it('whitespace-only city counts as blank', () => {
+      const r = validatePersons([base({ cityQuery: '   ', lat: null, lon: null }), base()], 2, t)
+      expect(r).toBeNull()
+    })
+  })
+
   it('모두 유효하면 null (상세모드 + other 메모 존재)', () => {
     const r = validatePersons(
       [

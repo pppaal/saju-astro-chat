@@ -36,6 +36,12 @@ const visitBeaconSchema = z
   })
   .partial()
 
+// 비로그인 공개 비콘 — 본문은 `{ path, referrer }` 두 문자열뿐(브라우저 referrer 는 4KB 상한).
+// 상한이 없으면 익명 호출자가 거대 본문으로 req.json() 버퍼링을 강제할 수 있어 16KB 로 413
+// 선차단한다. 쓰는 행도 유한하다: path ≤200 · referrerHost ≤120 · country ≤8 자, 쓰기 속도는
+// IP 레이트리밋(240/분), 보존은 dataRetention 의 PageView 스윕이 자른다.
+const VISIT_MAX_BODY_BYTES = 16 * 1024
+
 const SALT = process.env.NEXTAUTH_SECRET || process.env.AUTH_SECRET || 'destinypal-pageview-salt'
 
 // 일별 회전 익명 해시 — 날짜가 바뀌면 같은 사람도 다른 해시가 된다.
@@ -128,5 +134,10 @@ export const POST = withApiMiddleware(
       return apiError(ErrorCodes.INTERNAL_ERROR, 'track_failed')
     }
   },
-  createSimpleGuard({ route: '/api/track/visit', limit: 240, windowSeconds: 60 })
+  createSimpleGuard({
+    route: '/api/track/visit',
+    limit: 240,
+    windowSeconds: 60,
+    maxBodyBytes: VISIT_MAX_BODY_BYTES,
+  })
 )

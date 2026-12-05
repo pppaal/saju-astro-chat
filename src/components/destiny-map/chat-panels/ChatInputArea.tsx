@@ -27,7 +27,7 @@ const DEFAULT_TYPEWRITER_PROMPTS: Record<LangKey, readonly string[]> = {
   ],
 }
 
-export interface ChatInputAreaLabels {
+interface ChatInputAreaLabels {
   /** 텍스트영역 placeholder (타이프라이터 가 비어 있을 때 fallback). */
   placeholder: string
   send: string
@@ -40,7 +40,7 @@ export interface ChatInputAreaLabels {
   clearInput?: string
 }
 
-export interface ChatInputAreaToolOverride {
+interface ChatInputAreaToolOverride {
   /** 화면에 보이는 라벨 텍스트 (.toolLabel). 없으면 '타로'/'차트' 기본. */
   label?: string
   ariaLabel?: string
@@ -76,9 +76,6 @@ interface ChatInputAreaProps {
   chart?: ChatInputAreaToolOverride
   /** 타이프라이터 프롬프트 오버라이드. 기본은 운명 상담사용 lang별 리스트. */
   placeholderPrompts?: readonly string[]
-  /** 타이프라이터를 계속 순환(여러 문구를 치고 지우고 반복)할지. 메인 홈
-   *  입력창처럼 살아있는 느낌을 줄 때 true. 기본 false(첫 문구 1회 후 정지). */
-  loopPlaceholder?: boolean
   /** input[type=file] accept 확장자. 기본 txt/md/csv/pdf. */
   fileAccept?: string
   /**
@@ -87,8 +84,11 @@ interface ChatInputAreaProps {
    * 새 호출자는 가급적 넘기지 말 것 — 양 상담사 간 드리프트 원인.
    */
   styles?: Record<string, string>
-  autoFocus?: boolean
-  /** 값이 바뀔 때마다 textarea 에 다시 focus — "새 채팅" / send 직후 refocus 등. */
+  /**
+   * 값이 바뀔 때마다 textarea 에 다시 focus — "새 채팅" / 폼 제출 뒤 등 사용자 동작 뒤에만. 처음 그릴 때의
+   * 값으론 focus 하지 않는다(M1): 페이지를 열자마자 입력창이 포커스를 가져가면 키보드 · 스크린리더
+   * 사용자의 첫 Tab 이 'Skip to main content' 에 닿지 않는다(WCAG 2.4.1 · 2.4.3).
+   */
   focusToken?: unknown
   /** 'dark' (운명 — 어두운 배경 페이지) / 'light' (궁합 — 흰 배경 페이지). 기본 'dark'. */
   theme?: 'dark' | 'light'
@@ -136,10 +136,8 @@ export const ChatInputArea = React.memo(function ChatInputArea({
   tarot,
   chart,
   placeholderPrompts,
-  loopPlaceholder = false,
   fileAccept = '.txt,.md,.csv,.pdf',
   styles: stylesOverride,
-  autoFocus = false,
   focusToken,
   theme = 'dark',
   embedded = false,
@@ -148,9 +146,9 @@ export const ChatInputArea = React.memo(function ChatInputArea({
 }: ChatInputAreaProps) {
   const textareaRef = React.useRef<HTMLTextAreaElement>(null)
   const styles = stylesOverride ?? internalStyles
+  // 첫 문구를 한 번 치고 멈춘다(순환하던 홈 입력창은 v9 홈에서 사라졌다).
   const animatedPlaceholder = useTypewriterPlaceholder(
-    placeholderPrompts ?? DEFAULT_TYPEWRITER_PROMPTS[lang] ?? DEFAULT_TYPEWRITER_PROMPTS.en,
-    { loop: loopPlaceholder }
+    placeholderPrompts ?? DEFAULT_TYPEWRITER_PROMPTS[lang] ?? DEFAULT_TYPEWRITER_PROMPTS.en
   )
 
   // 좌상단 ⋮ 도구 메뉴 — 파일/타로/차트를 인라인 아이콘 줄 대신 하나의
@@ -195,19 +193,13 @@ export const ChatInputArea = React.memo(function ChatInputArea({
     }
   }, [])
 
-  // iOS Safari restricts programmatic focus outside a user gesture so the
-  // textarea won't pop the soft keyboard automatically — desktop / Android only.
+  // 부모가 focusToken 을 갱신하면 (= 새 채팅 / 폼 제출 직후) 다시 focus. 마운트 때의 값은 건너뛴다 —
+  // 첫 화면에서 입력창이 포커스를 훔치지 않게(M1).
+  const mountedFocusToken = React.useRef(focusToken)
   React.useEffect(() => {
-    if (autoFocus) {
-      textareaRef.current?.focus()
-    }
-  }, [autoFocus])
-
-  // 부모가 focusToken 을 갱신하면 (= 새 채팅 / 전송 직후) 다시 focus.
-  React.useEffect(() => {
-    if (focusToken !== undefined) {
-      textareaRef.current?.focus()
-    }
+    if (focusToken === undefined || Object.is(focusToken, mountedFocusToken.current)) return
+    mountedFocusToken.current = focusToken
+    textareaRef.current?.focus()
   }, [focusToken])
 
   // textarea auto-grow (Claude 식) — 내용 높이만큼 위로 늘리되, CSS max-height

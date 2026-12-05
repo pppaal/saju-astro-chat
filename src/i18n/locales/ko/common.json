@@ -20,7 +20,9 @@
     "skipBirthInfo": "생년월일 없이 진행",
     "skipBirthInfoHint": "생년월일 없이도 기본적인 해석은 가능합니다",
     "loginToSave": "로그인하면 정보가 저장되어 더 편리하게 이용할 수 있어요",
-    "login": "로그인하기"
+    "login": "로그인하기",
+    "later": "나중에",
+    "close": "닫기"
   },
   "app": {
     "title": "destinypal",
@@ -90,6 +92,7 @@
   },
   "auth": {
     "signIn": "로그인",
+    "signInTitle": "DestinyPal 로그인",
     "welcomeBack": "환영합니다! 시작해볼까요?",
     "signInToContinue": "계속하려면 로그인해주세요",
     "signInWithGoogle": "Google로 로그인",

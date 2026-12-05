@@ -6,7 +6,7 @@ This document is the canonical setup and build guide for the current repository 
 
 ## Prerequisites
 
-- Node.js 20+
+- Node.js 22 (`.nvmrc`; `engines: 22.x`)
 - npm 10+
 - PostgreSQL (or Supabase Postgres)
 - Optional: Redis/Upstash, Stripe CLI, Playwright browsers, k6

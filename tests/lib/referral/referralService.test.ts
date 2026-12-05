@@ -7,6 +7,51 @@
 import { vi, beforeEach, afterEach } from 'vitest'
 import { generateReferralCode, getReferralUrl } from '@/lib/referral/referralService'
 
+// 모듈 mock — vitest 가 파일 최상단으로 hoist 하므로 최상위에 둔다(파일 전체에 적용).
+// 아래 순수 유틸 테스트(generateReferralCode/getReferralUrl)는 이 mock 들과 무관하다.
+vi.mock('@/lib/db/prisma', () => ({
+  prisma: {
+    userSettings: {
+      findUnique: vi.fn(),
+      findFirst: vi.fn(),
+      upsert: vi.fn(),
+    },
+    user: {
+      findUnique: vi.fn(),
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+      update: vi.fn(),
+      updateMany: vi.fn(),
+    },
+    referralReward: {
+      create: vi.fn(),
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+      update: vi.fn(),
+      updateMany: vi.fn(),
+    },
+    bonusCreditPurchase: {
+      findFirst: vi.fn(),
+    },
+  },
+}))
+
+vi.mock('@/lib/credits/creditService', () => ({
+  addBonusCredits: vi.fn().mockResolvedValue(undefined),
+  claimBonusPurchaseForRefund: vi
+    .fn()
+    .mockResolvedValue({ claimed: true, reclaimed: 0, alreadyUsed: 0 }),
+}))
+
+vi.mock('@/lib/logger', () => ({
+  logger: {
+    error: vi.fn(),
+    warn: vi.fn(),
+    info: vi.fn(),
+    debug: vi.fn(),
+  },
+}))
+
 describe('Referral Service', () => {
   describe('generateReferralCode', () => {
     it('generates an 8-character code', () => {
@@ -472,50 +517,6 @@ describe('Referral URL format', () => {
 
 // Mock-based tests for database interactions
 describe('Referral Service with mocked Prisma', () => {
-  // Mock dependencies
-  vi.mock('@/lib/db/prisma', () => ({
-    prisma: {
-      userSettings: {
-        findUnique: vi.fn(),
-        findFirst: vi.fn(),
-        upsert: vi.fn(),
-      },
-      user: {
-        findUnique: vi.fn(),
-        findFirst: vi.fn(),
-        findMany: vi.fn(),
-        update: vi.fn(),
-        updateMany: vi.fn(),
-      },
-      referralReward: {
-        create: vi.fn(),
-        findFirst: vi.fn(),
-        findMany: vi.fn(),
-        update: vi.fn(),
-        updateMany: vi.fn(),
-      },
-      bonusCreditPurchase: {
-        findFirst: vi.fn(),
-      },
-    },
-  }))
-
-  vi.mock('@/lib/credits/creditService', () => ({
-    addBonusCredits: vi.fn().mockResolvedValue(undefined),
-    claimBonusPurchaseForRefund: vi
-      .fn()
-      .mockResolvedValue({ claimed: true, reclaimed: 0, alreadyUsed: 0 }),
-  }))
-
-  vi.mock('@/lib/logger', () => ({
-    logger: {
-      error: vi.fn(),
-      warn: vi.fn(),
-      info: vi.fn(),
-      debug: vi.fn(),
-    },
-  }))
-
   describe('reverseReferralRewardOnRefund (환불 시 추천 보상 회수)', () => {
     it('완료된 first_purchase 보상을 reversed 로 claim 하고 추천인+피추천인 lot 을 회수한다', async () => {
       const { prisma } = await import('@/lib/db/prisma')

@@ -50,21 +50,25 @@ test.describe('Core product smoke', () => {
     const heading = page.locator('h1').first()
     await expect(heading).toBeVisible()
 
+    // 손님은 출생 정보 시트(BirthGate)를 본다 — v9 시트는 document.body 로 포털해 <main> 밖에 있다.
     const hasFormInput = await page
-      .locator('main input, main select, form input, form select')
+      .locator(
+        'main input, main select, form input, form select, [role="dialog"][aria-modal="true"] select'
+      )
       .first()
       .isVisible()
       .catch(() => false)
     expect(hasFormInput).toBe(true)
   })
 
-  test('destiny-map renders required form fields', async ({ page }) => {
-    await page.goto('/destiny-map', { waitUntil: 'domcontentloaded' })
+  test('destiny-counselor renders the birth info fields', async ({ page }) => {
+    await page.goto('/destiny-counselor', { waitUntil: 'domcontentloaded' })
     await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {})
 
+    // 상담사는 채팅 + 출생 정보 패널(년·월·일 · 시각 · 성별) — 옛 destiny-map 의 required 폼은 없다.
     await expect(page.locator('h1').first()).toBeVisible()
-    await expect(page.locator('input[type="time"]').first()).toBeVisible()
-    await expect(page.locator('input[required]').first()).toBeVisible()
+    await expect(page.locator('input[type="time"]').first()).toBeVisible({ timeout: 30000 })
+    await expect(page.getByRole('combobox', { name: /^(Year|년|연도)$/ }).first()).toBeVisible()
 
     const bodyText = await page.locator('body').innerText()
     expect(bodyText).not.toContain('Loading...')

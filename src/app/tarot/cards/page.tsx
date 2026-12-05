@@ -6,9 +6,11 @@
 
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import SkipTarget from '@/components/ui/SkipTarget'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { generateJsonLd, generateLocalizedMetadata, getServerLocale } from '@/components/seo/SEO'
 import { cardSlug, cardsOfSuit, SUIT_LABELS, SUIT_ORDER } from '@/lib/tarot/cardPages'
+import { KO_ENABLED } from '@/i18n/localeSwitch'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -67,7 +69,7 @@ export default async function TarotCardsIndexPage() {
   })
 
   return (
-    <main
+    <div
       style={{
         minHeight: '100vh',
         background:
@@ -79,7 +81,10 @@ export default async function TarotCardsIndexPage() {
     >
       <JsonLd data={breadcrumbJsonLd} />
       <div style={{ maxWidth: 860, margin: '0 auto', padding: '40px 20px 96px' }}>
-        <nav style={{ fontSize: 13, color: '#6c665b', marginBottom: 24 }}>
+        <nav
+          aria-label={isKo ? '현재 위치' : 'Breadcrumb'}
+          style={{ fontSize: 13, color: '#6c665b', marginBottom: 24 }}
+        >
           <Link href="/" style={{ color: '#6c665b' }}>
             {isKo ? '홈' : 'Home'}
           </Link>
@@ -90,6 +95,8 @@ export default async function TarotCardsIndexPage() {
           {' · '}
           <span style={{ color: '#a9833b' }}>{isKo ? '카드 의미 사전' : 'Card Meanings'}</span>
         </nav>
+        {/* 건너뛰기 링크('Skip to main content')는 이동 경로(내비) 뒤 — 제목부터 읽고 누르게(M1, K1). */}
+        <SkipTarget />
 
         <h1 style={{ fontSize: 30, lineHeight: 1.25, margin: '0 0 10px', fontWeight: 700 }}>
           {isKo ? '타로 카드 의미 사전 — 78장 전체' : 'Tarot Card Meanings — All 78 Cards'}
@@ -151,9 +158,12 @@ export default async function TarotCardsIndexPage() {
                       }}
                     >
                       <span style={{ fontWeight: 600 }}>{isKo ? card.nameKo : card.name}</span>
-                      <span style={{ color: '#8a8474', fontSize: 12, display: 'block' }}>
-                        {isKo ? card.name : card.nameKo}
-                      </span>
+                      {/* 다른 언어 이름 보조 줄 — 영어 전용(KO_ENABLED=false) 중엔 영어 화면에 한글 이름을 싣지 않는다. */}
+                      {(isKo || KO_ENABLED) && (
+                        <span style={{ color: '#8a8474', fontSize: 12, display: 'block' }}>
+                          {isKo ? card.name : card.nameKo}
+                        </span>
+                      )}
                     </Link>
                   </li>
                 ))}
@@ -162,6 +172,6 @@ export default async function TarotCardsIndexPage() {
           )
         })}
       </div>
-    </main>
+    </div>
   )
 }

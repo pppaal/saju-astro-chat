@@ -203,3 +203,44 @@ describe('ChatInputArea', () => {
     expect(screen.getByRole('button', { name: '도구' })).toBeInTheDocument()
   })
 })
+
+// M1 — 처음 그릴 때는 입력창에 포커스하지 않는다(첫 Tab 이 'Skip to main content' 에서 시작). focusToken 이
+// 바뀔 때(새 채팅 · 폼 제출 같은 사용자 동작 뒤)에만 다시 포커스한다.
+describe('ChatInputArea — 포커스는 사용자 동작 뒤에만', () => {
+  it('마운트 때의 focusToken(0 포함)으로는 포커스하지 않는다', () => {
+    renderInput({ focusToken: 0 })
+    expect(screen.getByPlaceholderText('Ask anything')).not.toHaveFocus()
+  })
+
+  it('focusToken 이 바뀌면 포커스하고, 같은 값으로 다시 그려도 다시 하지 않는다', () => {
+    const { rerender, onInputChange, onKeyDown, onSend } = renderInput({ focusToken: 0 })
+    const props = {
+      input: '',
+      loading: false,
+      cvName: '',
+      parsingPdf: false,
+      usedFallback: false,
+      labels: baseLabels,
+      lang: 'en' as const,
+      onInputChange,
+      onKeyDown,
+      onSend,
+    }
+    const ta = screen.getByPlaceholderText('Ask anything')
+    rerender(<ChatInputArea {...props} focusToken={1} />)
+    expect(ta).toHaveFocus()
+
+    ta.blur()
+    rerender(<ChatInputArea {...props} focusToken={1} input="x" />)
+    expect(ta).not.toHaveFocus()
+  })
+
+  it('autoFocus prop 은 없다 — 상담사 페이지가 첫 화면에서 입력창 포커스를 다시 켜지 못하게', async () => {
+    const { readFileSync } = await import('fs')
+    const path = await import('path')
+    const src = (rel: string) => readFileSync(path.resolve(__dirname, '../../../src', rel), 'utf8')
+    expect(src('components/destiny-map/chat-panels/ChatInputArea.tsx')).not.toMatch(/\bautoFocus\b/)
+    expect(src('components/destiny-map/chat-types.ts')).not.toMatch(/\bautoFocus\b/)
+    expect(src('app/destiny-counselor/page.tsx')).not.toMatch(/\bautoFocus\b/)
+  })
+})

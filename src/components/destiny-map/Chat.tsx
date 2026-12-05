@@ -10,8 +10,9 @@ import styles from './Chat.module.css'
 import { type TarotResultSummary } from './InlineTarotModal'
 import { CHAT_I18N } from './chat-i18n'
 import { generateMessageId } from './chat-utils'
-import type { ChatProps, DestinySources } from './chat-types'
+import type { ChatProps, DestinySources, SessionItem } from './chat-types'
 import { loadPendingChat } from '@/lib/chat/pendingChat'
+import { trackFunnel } from '@/lib/metrics/trackFunnel'
 import { useChatSession } from './hooks/useChatSession'
 import { useFileUpload } from './hooks/useFileUpload'
 import { useChatApi } from './hooks/useChatApi'
@@ -43,7 +44,6 @@ const Chat = memo(function Chat({
   autoScroll = true,
   ragSessionId,
   autoSendSeed = false,
-  autoFocus = false,
   initialSessionId,
   initialSources,
   onSessionChange,
@@ -134,6 +134,8 @@ const Chat = memo(function Chat({
   // (initialSessionId)이 아닌 맨몸 진입이면 localStorage 드래프트에서 직전 대화를
   // 되살린다(게스트는 서버 저장이 안 되므로 이게 유일한 단서). 마운트 1회.
   const draftHandledRef = React.useRef(false)
+  // 로그인/구매 왕복 뒤 자동 재전송할 질문 — 이미 첫 질문으로 센 것이라 퍼널에서 다시 세지 않는다.
+  const resumeTextRef = React.useRef<string | null>(null)
   React.useEffect(() => {
     if (draftHandledRef.current) return
     draftHandledRef.current = true
@@ -148,7 +150,10 @@ const Chat = memo(function Chat({
     if (restored.length > 0 && restored[restored.length - 1]?.role === 'user') {
       const last = restored.pop()
       const text = last && typeof last.content === 'string' ? last.content.trim() : ''
-      if (text) queueResumeText(text)
+      if (text) {
+        resumeTextRef.current = text
+        queueResumeText(text)
+      }
     }
     if (restored.length > 0) {
       setMessages((prev) => [...prev.filter((m) => m.role === 'system'), ...restored])
@@ -182,10 +187,17 @@ const Chat = memo(function Chat({
       if (onSendBlocked?.(text)) {
         return
       }
+      // 퍼널 계측(S0c) — 이 대화의 첫 질문(아직 user 메시지가 없을 때) 한 번. 재시도와
+      // 로그인/구매 뒤 자동 재전송은 같은 질문이라 세지 않는다. 질문 내용은 보내지 않는다.
+      const isResume = resumeTextRef.current !== null && text === resumeTextRef.current
+      if (isResume) resumeTextRef.current = null
+      if (!options?.isRetry && !isResume && !messages.some((m) => m.role === 'user')) {
+        trackFunnel('counselor.first_message', { surface: 'counselor' })
+      }
       setInput('')
       await apiHandleSend(text, options)
     },
-    [input, apiHandleSend, onSendBlocked, loading, lang]
+    [input, apiHandleSend, onSendBlocked, loading, lang, messages]
   )
 
   const handleSendRef = React.useRef<
@@ -202,6 +214,8 @@ const Chat = memo(function Chat({
 
   const handleFollowUp = React.useCallback(
     (question: string) => {
+      // 퍼널 계측(S0c) — '이어서 물어보기' 칩을 눌렀다(칩 문구는 보내지 않는다).
+      trackFunnel('counselor.suggested_chip', { surface: 'counselor' })
       setFollowUpQuestions([])
       setInput('')
       handleSendRef.current(question)
@@ -383,10 +397,10 @@ ${result.overallMessage}${result.guidance ? `\n\n**\uC870\uC5B8:** ${result.guid
   }
 
   // ---- Rename / delete a past chat (desktop rail) ----
-  const sessionLabel = (s: { title?: string; summary?: string }) =>
+  const sessionLabel = (s: Pick<SessionItem, 'title' | 'summary'>) =>
     s.title?.trim() || s.summary?.slice(0, 60) || t('chat.rail.savedLabel', 'Saved conversation')
 
-  const startRename = (s: { id: string; title?: string; summary?: string }) => {
+  const startRename = (s: Pick<SessionItem, 'id' | 'title' | 'summary'>) => {
     setRenamingId(s.id)
     setRenameValue(s.title?.trim() || s.summary?.slice(0, 60) || '')
     setDeleteConfirmId(null)
@@ -656,7 +670,6 @@ ${result.overallMessage}${result.guidance ? `\n\n**\uC870\uC5B8:** ${result.guid
               onOpenTarot={goToTarot}
               onOpenChart={goToChart}
               onOpenFlow={goToFlow}
-              autoFocus={autoFocus}
               theme="light"
               viewTransitionName={inputViewTransitionName}
               topSlot={

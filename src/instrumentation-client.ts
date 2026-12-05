@@ -2,7 +2,8 @@
 // Client-side Sentry initialization for Next.js
 // This file is automatically loaded by Next.js on the client
 
-import * as Sentry from '@sentry/nextjs';
+import * as Sentry from '@sentry/nextjs'
+import { SENTRY_PRIVACY_OPTIONS } from '@/lib/logger/sentryInitOptions'
 
 Sentry.init({
   dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
@@ -18,31 +19,34 @@ Sentry.init({
   // Debug mode
   debug: false,
 
+  // Keep the v10 data-collection defaults (v11 collects cookies, bodies and headers when unset).
+  ...SENTRY_PRIVACY_OPTIONS,
+
   // Filter out browser-specific noise
   beforeSend(event, hint) {
-    const error = hint.originalException;
+    const error = hint.originalException
 
     // Filter out common non-actionable errors
     if (error instanceof Error) {
-      const message = error.message?.toLowerCase() || '';
+      const message = error.message?.toLowerCase() || ''
 
       // Network errors are usually client-side issues
       if (message.includes('network') || message.includes('fetch failed')) {
-        return null;
+        return null
       }
 
       // Chunk loading errors are usually due to deployments
       if (message.includes('loading chunk') || message.includes('loading css chunk')) {
-        return null;
+        return null
       }
 
       // ResizeObserver errors are non-actionable
       if (message.includes('resizeobserver')) {
-        return null;
+        return null
       }
     }
 
-    return event;
+    return event
   },
 
   // Ignore common browser extension errors
@@ -55,7 +59,7 @@ Sentry.init({
     /Script error/i,
     /ResizeObserver loop/,
   ],
-});
+})
 
 // Export hook to instrument router navigations
-export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;
+export const onRouterTransitionStart = Sentry.captureRouterTransitionStart

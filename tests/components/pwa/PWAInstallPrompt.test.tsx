@@ -12,7 +12,7 @@ vi.mock('@/lib/auth/detectPWA', () => ({
   isStandalonePWA: () => pwaState.standalone,
 }))
 
-vi.mock('@/app/(main)/birthInfoStorage', () => ({
+vi.mock('@/lib/birth/storage', () => ({
   getStoredBirthInfo: () =>
     pwaState.birthDate
       ? { birthDate: pwaState.birthDate, birthTime: '08:00', gender: 'male' }
@@ -87,6 +87,19 @@ describe('PWAInstallPrompt', () => {
     render(<PWAInstallPrompt locale="en" />)
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Install' })).not.toBeInTheDocument()
+  })
+
+  // K2 — 동의 배너와 함께 뜨면 그 위로 쌓인다(전엔 배너 밑에 통째로 깔려 'Later' · 닫기가 안 보였다).
+  it('stacks above the consent banner as a bottom overlay (WCAG 2.4.11)', async () => {
+    setUA(IOS_SAFARI_UA)
+    render(<PWAInstallPrompt locale="en" />)
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveAttribute('data-bottom-overlay', 'pwa')
+    expect(dialog).toHaveAttribute('aria-modal', 'false')
+    const style = dialog.getAttribute('style') ?? ''
+    expect(style).toMatch(/top:\s*auto/)
+    // bottom · left · right(max()/env()/var())는 happy-dom 이 버린다 — 값 자체는
+    // useBottomOverlayInset.test 의 STACKED_BOTTOM_SHEET_POSITION 단언이 본다.
   })
 
   it('calls the deferred prompt and dismisses when the user accepts install', async () => {

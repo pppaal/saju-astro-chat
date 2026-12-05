@@ -3,6 +3,7 @@ import { ReactNode } from 'react'
 import { notFound, redirect } from 'next/navigation'
 import { getServerSession } from '@/lib/auth/session'
 import { isAdminUser } from '@/lib/auth/admin'
+import SkipTarget from '@/components/ui/SkipTarget'
 import AdminNav from './AdminNav'
 
 export const dynamic = 'force-dynamic'
@@ -33,7 +34,9 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   return (
     <div className="min-h-screen bg-stone-50 text-stone-900">
       <AdminNav />
-      <main className="mx-auto max-w-5xl px-5 py-8">{children}</main>
+      {/* 네비는 루트 레이아웃의 <main> 안 — 건너뛰기 링크의 목적지는 그 뒤(K1). */}
+      <SkipTarget />
+      <div className="mx-auto max-w-5xl px-5 py-8">{children}</div>
     </div>
   )
 }

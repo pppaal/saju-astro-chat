@@ -2,6 +2,7 @@ import React, { useEffect } from 'react'
 import { User, Users, ChevronDown, Download } from 'lucide-react'
 import { type PersonForm, type Relation } from '../../lib/types'
 import { isBirthTimeUnknown } from '@/lib/saju/birthTimeAnchor'
+import { getUserTimezone } from '@/lib/saju/timezone'
 import type { CirclePerson } from '@/hooks/useMyCircle'
 import {
   BirthInfoFields,
@@ -81,6 +82,11 @@ export const PersonCard = React.memo<PersonCardProps>(
       }
     }, [timeUnknown, person.time, idx, onUpdatePerson])
 
+    // 출생 도시 '모름'(A16) — 체크 상태는 도시가 비어 있을 때만 유효하다. 저장된 정보
+    // 불러오기로 도시가 채워지면 체크는 저절로 풀린다(별도 리셋 경로 불필요).
+    const cityUnknown =
+      Boolean(person.cityUnknown) && !person.cityQuery?.trim() && person.lat == null
+
     const genderForField =
       person.gender === 'F' || person.gender === 'Female'
         ? 'female'
@@ -98,6 +104,11 @@ export const PersonCard = React.memo<PersonCardProps>(
         if (patch.birthTime !== undefined) p.time = patch.birthTime
         if (patch.timeUnknown !== undefined) p.timeUnknown = patch.timeUnknown
         if (patch.gender) p.gender = patch.gender === 'female' ? 'F' : 'M'
+        if (patch.cityUnknown !== undefined) p.cityUnknown = patch.cityUnknown
+        // 고른 도시가 지워지면(다시 타이핑 · '모름' 체크) 그 도시에서 온 타임존도 함께
+        // 버리고 보는 사람 기기 tz 로 — 새 카드와 같은 '도시 미상' 상태(G13 폴백 순서).
+        // 다른 도시를 고르면 아래 timeZone patch 가 그 도시 tz 로 다시 채운다.
+        if (patch.latitude === null && p.lat != null) p.timeZone = getUserTimezone()
         if (patch.city !== undefined) p.cityQuery = patch.city
         if (patch.latitude !== undefined) p.lat = patch.latitude
         if (patch.longitude !== undefined) p.lon = patch.longitude
@@ -210,6 +221,7 @@ export const PersonCard = React.memo<PersonCardProps>(
             gender={genderForField}
             city={person.cityQuery}
             latitude={person.lat}
+            cityUnknown={cityUnknown}
             onChange={onBirthChange}
             classes={lightFieldClasses}
           />
@@ -290,6 +302,7 @@ const lightFieldClasses: Required<BirthFieldsClasses> = {
   // 흰 카드와 어울리도록 흰 박스 + 골드 accent. [color-scheme:light] 로
   // OS 다크모드에서도 흰색 native 체크박스를 강제.
   checkbox: 'h-3.5 w-3.5 cursor-pointer accent-[#a07a3c] [color-scheme:light]',
+  helper: 'text-[12px] leading-snug text-[#57534e]',
   suggestionList:
     'absolute left-0 right-0 top-[calc(100%+4px)] z-20 max-h-56 overflow-auto rounded-xl border border-[#e7e5e4] bg-white p-1 shadow-[0_16px_40px_rgba(28,25,23,0.12)]',
   suggestionItem:

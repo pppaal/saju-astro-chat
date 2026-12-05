@@ -6,6 +6,7 @@
 // 셋(설정/구독/크론) 중 어디가 끊겼는지 바로 보인다.
 
 import { NextRequest } from 'next/server'
+import { enabledLocale } from '@/i18n/localeSwitch'
 import {
   withApiMiddleware,
   createAdminGuard,
@@ -66,7 +67,8 @@ export const POST = withApiMiddleware(
     const summary = await sendPushToTargets(
       subs,
       (t) => {
-        const ko = subs.find((s) => s.id === t.id)?.locale !== 'en'
+        // 수신 로케일은 스위치를 거친다 — 영어 전용 중엔 옛 'ko' 행도 영어.
+        const ko = enabledLocale(subs.find((s) => s.id === t.id)?.locale, 'ko') === 'ko'
         return {
           title: ko ? 'DestinyPal 테스트 알림' : 'DestinyPal test',
           body: ko

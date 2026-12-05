@@ -1,0 +1,165 @@
+/* ============================================================
+   로그인 경로(v9) — 로그인 시트(LoginRequiredModal) 몸통, Google 패널 v9 변형, /auth/signin ·
+   /auth/error 종이 페이지. 시안 SignIn9 의 치수: 값 한 줄 15/1.5 --body, 판독 띠(종이 바탕),
+   24px 동의 상자 + 15px 문장, 54px 선 알약 Google 버튼, 'Not now' 44px 글자 버튼.
+   토큰만 쓴다(원색 hex 금지 — 공식 Google G 색은 SVG fill 이라 여기 없다). V9Root · V9Scope 안.
+   ============================================================ */
+
+/* ---- 시트 몸통 ---- */
+.value {
+  margin: 10px 0 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--body);
+  text-wrap: pretty;
+}
+.value b {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* 판독 띠 — 시트(--surface) 위라 종이 바탕으로 한 단 낮춘다. 값은 mono 대문자(시안). */
+.readout.readout {
+  margin-top: 16px;
+  background: var(--paper);
+}
+.readout dd {
+  text-transform: uppercase;
+}
+/* 아주 좁은 화면(≤340px)에선 값이 칸에서 잘리지 않게 줄을 바꾼다 — 390 이상은 한 줄(시안). */
+@media (max-width: 340px) {
+  .readout dd {
+    white-space: normal;
+  }
+}
+
+.notNow {
+  margin-top: 4px;
+}
+
+/* ---- Google 패널(v9) ---- */
+.panel {
+  display: flex;
+  flex-direction: column;
+  margin-top: 14px;
+}
+.panel > [data-v9-notice] {
+  margin-bottom: 10px;
+}
+.noticeSub {
+  font-weight: 400;
+  color: var(--body);
+}
+
+.terms {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 0;
+}
+.termsBox {
+  margin-top: 1px;
+}
+/* .termsLabel 두 번: mobile-enhancements 의 `input[type='checkbox'] + label`(특이도 0,1,2 — display:flex ·
+   padding 8px 12px · min-height 44px)이 문장을 글 조각마다 flex 칸으로 쪼갠다. 상자 줄 전체가 이미 44px 이상. */
+.termsLabel.termsLabel {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  padding: 1px 0 0;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--ink);
+  cursor: pointer;
+}
+.termsLink,
+.termsLink:visited {
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+/* 선 알약(V9Button line)을 시안처럼 --surface 위 잉크 1.5px 테로 — 막힘은 V9Button .off 가 그린다. */
+.google {
+  margin-top: 8px;
+  background: var(--surface);
+}
+
+/* ---- /auth/signin · /auth/error 종이 페이지 ---- */
+.page {
+  min-height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  word-break: keep-all;
+}
+/* 판 안쪽이 시트보다 좁아지지 않게 — 바깥 16 · 안쪽 18(판독 띠 'CHART + CHATS' 가 390 에서 한 줄). */
+.pageBody {
+  display: flex;
+  justify-content: center;
+  padding: 8px 16px 48px;
+}
+.card {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 440px;
+  padding: 14px 18px 22px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.cardHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  color: var(--mute);
+  white-space: nowrap;
+}
+.cardHead svg {
+  display: block;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  color: var(--ink);
+}
+.pageTitle {
+  margin: 8px 0 0;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  text-wrap: balance;
+}
+.pageBodyText {
+  margin: 10px 0 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--body);
+}
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 22px;
+}
+.code {
+  margin: 18px 0 0;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mute);
+}

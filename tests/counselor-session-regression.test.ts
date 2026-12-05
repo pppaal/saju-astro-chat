@@ -56,7 +56,10 @@ describe('운명상담사 (route.ts) — system prompt + cachedUserContext', () 
     expect(route).toMatch(/\[Meta\] birthDate: \$\{body\.birthDate\}/)
     expect(route).toMatch(/birthTime: \$\{timeTag\}/)
     expect(route).toMatch(/location: \$\{locTag\}/)
-    expect(route).toMatch(/timezone: \$\{body\.timezone/)
+    // timezone 은 ensureCounselorContext 가 resolveBirthTimezone 으로 확정한 출생 tz
+    // (body.timezone → 출생 좌표 → 기준 존). 키·차트와 같은 값이 [Meta] 에 실린다.
+    expect(route).toMatch(/timezone: \$\{tz\}/)
+    expect(route).toMatch(/const tz = body\.timezone \?\?/)
   })
 
   it('birthCityUnknown 시 위치 의존 결론 금지 — prompt rule (#298)', () => {
@@ -156,7 +159,7 @@ describe('궁합 timingBlock — 사주 시기 (세운/월운/일진) (#319)', (
 })
 
 describe('BirthInfoModal handleSave — DB sync (#306)', () => {
-  const modal = read('app/(main)/components/BirthInfoModal.tsx')
+  const modal = read('components/birth/BirthInfoModal.tsx')
 
   it('handleSave 가 async (PATCH await 필요)', () => {
     expect(modal).toMatch(/const handleSave = async \(\)/)
@@ -267,8 +270,8 @@ describe('궁합 follow-up UI — chip render + sendMessage refactor (#306, 공�
   })
 
   it('chip pick 시 sendMessage(q) 호출 (분해된 채팅 영역)', () => {
-    // 칩 렌더는 FollowUpChips 컴포넌트 — onPick prop 으로 위임.
-    expect(chatArea).toMatch(/onPick=\{\(q\) => sendMessage\(q\)\}/)
+    // 칩 렌더는 FollowUpChips 컴포넌트 — onPick prop 으로 위임(퍼널 비콘 뒤 같은 질문으로 전송, S0c).
+    expect(chatArea).toMatch(/onPick=\{\(q\) => \{[\s\S]{0,240}?(?:void )?sendMessage\(q\)\s*\}\}/)
   })
 
   it('새 send 시 followUpQuestions 비움 (stale 방지)', () => {

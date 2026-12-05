@@ -1,17 +1,15 @@
 // Sentry error monitoring - re-enabled
-import { withSentryConfig } from '@sentry/nextjs'
+import { withSentryConfig } from '@sentry/nextjs/config'
 // Bundle Analyzer - enable with ANALYZE=true npm run build
 import bundleAnalyzer from '@next/bundle-analyzer'
 // 파일 경로: next.config.ts
 //
-// PWA(오프라인/푸시): 예전엔 @ducanh2912/next-pwa(withPWA)로 sw.js 를 생성했으나,
-// 이 프로젝트의 `next build` 는 Turbopack 으로 돌고 next-pwa 는 webpack 플러그인
-// 이라 아무 sw.js 도 생성되지 않았다(설정만 있고 무효). 실제 오프라인 폴백·웹
-// 푸시는 정적 통합 SW(public/push-sw.js)를 ServiceWorkerStabilityGuard 가 등록해
-// 처리한다. 오도를 유발하던 죽은 withPWA 래퍼/설정은 제거했다.
+// PWA(오프라인 폴백·웹 푸시)는 정적 통합 SW(public/push-sw.js)를
+// ServiceWorkerStabilityGuard 가 등록해 처리한다. 여기서 SW 를 만들지 않는다.
 
 import path from 'path'
 import type { Configuration } from 'webpack'
+import { KO_ENABLED } from './src/i18n/localeSwitch'
 
 const withBundleAnalyzer = bundleAnalyzer({
   enabled: process.env.ANALYZE === 'true',
@@ -47,15 +45,12 @@ const nextConfig = {
       './node_modules/swisseph/build/Release/**/*.node',
       './public/ephe/**/*',
     ],
+    // Keys are matched as substrings of the route, so this covers
+    // /api/calendar/day (natal build via loadTierData) and its share routes.
     '/app/api/calendar': ['./node_modules/swisseph/build/Release/**/*.node', './public/ephe/**/*'],
-    '/app/api/past-life': ['./node_modules/swisseph/build/Release/**/*.node', './public/ephe/**/*'],
-    '/app/api/precompute-chart': [
-      './node_modules/swisseph/build/Release/**/*.node',
-      './public/ephe/**/*',
-    ],
     // Counselor routes pull astrology in too: compat through
     // buildAutoAstroContext, destiny realtime through runFortuneWithRaw,
-    // tarot through cross-mode + couple-reading natal cross. These were
+    // tarot through cross-mode natal cross. These were
     // missing so the production serverless bundle couldn't find swisseph
     // at runtime and the LLM ended up with empty astro data — user
     // noticed because answers stopped citing astrology terms.
@@ -105,12 +100,6 @@ const nextConfig = {
   experimental: {
     optimizeCss: false, // Avoid critters/CSS post-processing failures in local and CI environments
     scrollRestoration: true, // Remember scroll position
-    // 라우터 클라이언트 네비게이션을 document.startViewTransition 으로 감싼다.
-    // 메인 홈 입력창 ↔ 운명 상담사 입력창에 동일한 view-transition-name
-    // ("destiny-input") 을 줘, 전환 시 입력창이 하나로 이어져(morph) 보이게 한다.
-    // (수동 startViewTransition 은 SPA 에서 새 라우트 렌더 완료를 못 기다려
-    //  모핑이 깨지므로 Next 내장 통합이 필요하다.)
-    viewTransition: true,
     optimizePackageImports: [
       'framer-motion',
       'chart.js',
@@ -287,6 +276,34 @@ const nextConfig = {
         destination: '/destiny-counselor',
         permanent: true,
       },
+      // 커플 타로 비활성화 — redirect 만 하던 /tarot/couple(/[readingId]) 페이지를
+      // 지우고 edge redirect 로 대체. 재활성화 여지가 있어 307(permanent: false) 유지.
+      // /ko 프리픽스는 proxy 리라이트보다 redirects 가 먼저 돌므로 따로 둔다.
+      // 영어 전용(KO_ENABLED=false, src/i18n/localeSwitch.ts) 중엔 /ko/* 가 proxy 에서 영어 URL
+      // 로 308 되므로, /ko 쪽 레거시 경로는 영어 최종 목적지로 바로 보내 체인을 한 번으로 줄인다.
+      {
+        source: '/tarot/couple/:path*',
+        destination: '/tarot',
+        permanent: false,
+      },
+      {
+        source: '/ko/tarot/couple/:path*',
+        destination: KO_ENABLED ? '/ko/tarot' : '/tarot',
+        permanent: false,
+      },
+      // 무료 퍼널 허브 /free 는 홈(/)으로 통합 — 페이지를 지우고 308 로 흡수한다.
+      // 소셜 바이오·QR·푸시 링크의 쿼리(?s=…, ?lang=…)는 Next 가 그대로 넘긴다.
+      // /ko/free 는 proxy 리라이트보다 redirects 가 먼저 돌므로 /ko 로 따로 보낸다.
+      {
+        source: '/free',
+        destination: '/',
+        permanent: true,
+      },
+      {
+        source: '/ko/free',
+        destination: KO_ENABLED ? '/ko' : '/',
+        permanent: true,
+      },
       {
         source: '/:path*',
         has: [{ type: 'host', value: 'www.destinypal.com' }],
@@ -428,8 +445,7 @@ const nextConfig = {
   },
 }
 
-// Apply wrappers: Bundle Analyzer + Sentry. (PWA 는 withPWA 대신 정적
-// public/push-sw.js + ServiceWorkerStabilityGuard 로 처리 — 상단 주석 참조.)
+// Apply wrappers: Bundle Analyzer + Sentry.
 export default withBundleAnalyzer(
   withSentryConfig(nextConfig, {
     org: 'destinypal',
