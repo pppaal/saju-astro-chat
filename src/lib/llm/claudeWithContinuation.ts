@@ -9,6 +9,8 @@
  *   2. stream 끝났을 때 stop_reason === 'max_tokens' 면
  *   3. 누적 텍스트를 prefillAssistant 로 넘기고 같은 옵션으로 다시 호출
  *      → LLM 이 partial 이어서 작성 (Anthropic prefill 패턴, preamble 없음)
+ *      prefill 을 거부하는 모델(Sonnet 4.6)은 claude.ts 가 user 턴 이어쓰기로 바꿔
+ *      보내고, 여기서 새 회차 앞부분을 모아 joinContinuationSeam 으로 겹침을 잘라 잇는다.
  *   4. 새 토큰들을 같은 stream 에 enqueue → 사용자한테는 *하나의 답변* 으로 보임
  *   5. 또 잘리면 반복 (maxContinuations 까지)
  *
@@ -25,7 +27,8 @@
 
 import { callClaudeStream, type CallClaudeOptions } from '@/lib/llm/claude'
 import { logger } from '@/lib/logger'
-import { resolveLlmPolicy } from '@/lib/config/llm-policy'
+import { modelSupportsPrefill, resolveLlmPolicy } from '@/lib/config/llm-policy'
+import { joinContinuationSeam, SEAM_HOLD_CHARS } from '@/lib/llm/continuationSeam'
 
 export interface ContinuationOptions extends CallClaudeOptions {
   /** 최대 자동 이어쓰기 횟수 (기본 2 — 즉 총 최대 3 회차). */
@@ -59,6 +62,10 @@ export async function streamClaudeWithContinuation(
   const policy = resolveLlmPolicy(baseOpts.feature)
   const maxContinuations = explicitMaxContinuations ?? policy.maxContinuations
   const maxTotalOutputChars = explicitMaxTotalOutputChars ?? policy.maxTotalOutputChars
+  // prefill 을 거부하는 모델(Sonnet 4.6)은 이어쓰기가 "잘린 답 + 이어 쓰라는 user 턴"
+  // 으로 가서 새 답이 직전 끝 몇 단어를 겹쳐 쓰며 시작한다 → 회차 앞부분을 모았다가
+  // joinContinuationSeam 으로 겹침을 잘라 한 답으로 잇는다. (모델 결정은 callClaudeStream 과 동일)
+  const stitchSeams = !modelSupportsPrefill(baseOpts.model ?? policy.model)
 
   return new ReadableStream<string>({
     async start(controller) {
@@ -129,28 +136,63 @@ export async function streamClaudeWithContinuation(
         }
 
         const reader = inner.getReader()
+        // 이어쓰기 회차(user 턴 방식)의 앞부분 버퍼. null 이면 바로 흘려보낸다.
+        let seamHead: string | null = attempt > 0 && stitchSeams ? '' : null
+        // 텍스트를 누적·전송하고 absolute cap 에 닿았는지 돌려준다.
+        const emit = (text: string): boolean => {
+          if (!text) return false
+          accumulated += text
+          controller.enqueue(text)
+          return accumulated.length >= maxTotalOutputChars
+        }
+        // 모아 둔 앞부분을 이음매 보정 후 내보낸다.
+        const flushSeam = (): boolean => {
+          if (seamHead === null) return false
+          const head = seamHead
+          seamHead = null
+          return emit(joinContinuationSeam(accumulated, head))
+        }
+        const stopAtCap = async () => {
+          logger.warn(`[${label}] maxTotalOutputChars 도달 ${maxTotalOutputChars}자 — 종료`)
+          // await 해야 업스트림 Anthropic fetch 취소가 close 전에 전파된다
+          // (미-await 면 함수가 먼저 반환돼 abort 가 한 박자 늦었다).
+          await reader.cancel().catch(() => {})
+          // cap 도달 = 잘린 종료. 소비자가 미완으로 표시하도록 신호.
+          notifyTruncated()
+          controller.close()
+        }
         try {
           while (true) {
             const { done, value } = await reader.read()
             if (done) break
-            accumulated += value
-            controller.enqueue(value)
+            if (seamHead !== null) {
+              seamHead += value
+              if (seamHead.length < SEAM_HOLD_CHARS) continue
+              if (flushSeam()) {
+                await stopAtCap()
+                return
+              }
+              continue
+            }
             // absolute cap 도달 — 무조건 종료.
-            if (accumulated.length >= maxTotalOutputChars) {
-              logger.warn(`[${label}] maxTotalOutputChars 도달 ${maxTotalOutputChars}자 — 종료`)
-              // await 해야 업스트림 Anthropic fetch 취소가 close 전에 전파된다
-              // (미-await 면 함수가 먼저 반환돼 abort 가 한 박자 늦었다).
-              await reader.cancel().catch(() => {})
-              // cap 도달 = 잘린 종료. 소비자가 미완으로 표시하도록 신호.
-              notifyTruncated()
-              controller.close()
+            if (emit(value)) {
+              await stopAtCap()
               return
             }
           }
+          // 회차가 SEAM_HOLD_CHARS 보다 짧게 끝났으면 남은 앞부분을 여기서 내보낸다.
+          if (flushSeam()) {
+            await stopAtCap()
+            return
+          }
         } catch (err) {
-          // 스트림 중 에러 — partial 까지 살리고 종료.
+          // 스트림 중 에러 — partial 까지 살리고 종료. 모아 둔 앞부분도 살린다.
           if (attempt === 0 && accumulated.length === 0) {
             controller.error(err)
+            return
+          }
+          if (flushSeam()) {
+            await stopAtCap()
             return
           }
           logger.warn(`[${label}] continuation stream err — partial 종료`, {

@@ -18,10 +18,25 @@
  * pricing.ts(크레딧 팩 SSOT)와 같은 패턴 — 비용 결정은 config 한 곳에 모은다.
  */
 
-import type { ClaudeModel } from '@/lib/llm/claude'
+import type { ClaudeEffort, ClaudeModel } from '@/lib/llm/claude'
 
 const HAIKU: ClaudeModel = 'claude-haiku-4-5-20251001'
-const SONNET: ClaudeModel = 'claude-sonnet-4-5-20250929'
+// Sonnet 4.5(claude-sonnet-4-5-20250929)는 2026-11-30 Anthropic API 에서 은퇴했다.
+// 같은 단가($3/$15)의 Sonnet 4.6 으로 교체. Sonnet 4.6 은 마지막 assistant prefill 을
+// 거부하므로 이어쓰기는 claude.ts 가 user 턴 방식으로 보낸다(modelSupportsPrefill).
+const SONNET: ClaudeModel = 'claude-sonnet-4-6'
+
+/**
+ * 마지막 assistant 턴 prefill 을 거부(400)하는 모델. 이 모델들은 이어쓰기를
+ * "잘린 답(assistant) + 이어 쓰라는 user 턴" 으로 보낸다 — messages 가 항상
+ * user 로 끝나게 (claude.ts). Haiku 4.5 는 prefill 을 받으므로 기존 방식 그대로.
+ * 모델을 바꿀 때 새 모델이 prefill 을 거부하면(4.6 이후 전 모델) 여기에 추가한다.
+ */
+const MODELS_WITHOUT_PREFILL: ReadonlySet<string> = new Set<ClaudeModel>([SONNET])
+
+export function modelSupportsPrefill(model: string): boolean {
+  return !MODELS_WITHOUT_PREFILL.has(model)
+}
 
 /** 비용 정책을 적용할 기능 식별자. 새 LLM 라우트는 여기에 라벨을 추가한다. */
 export type LlmFeature =
@@ -41,6 +56,11 @@ export interface LlmPolicy {
   maxContinuations: number
   /** 이어쓰기 누적 출력 절대 cap (chars) — 비용 폭주 방지선. */
   maxTotalOutputChars: number
+  /**
+   * `output_config.effort`. effort 를 받는 모델(Sonnet 4.6)에만 전송되고, 그 외
+   * 모델(Haiku 4.5)에선 claude.ts 가 무시한다. 미지정이면 모델 기본값(Sonnet 4.6 = high).
+   */
+  effort?: ClaudeEffort
 }
 
 /**
@@ -61,7 +81,8 @@ const DEFAULT_POLICY: LlmPolicy = {
 export const LLM_POLICY: Record<Exclude<LlmFeature, 'default'>, LlmPolicy> = {
   // 유료 타로 해석. 카드 수에 따라 1200+cards*500 (최대 6000) 토큰 요청.
   // 비용 절감: Sonnet→Haiku 다운그레이드 (운명 실시간 상담만 Sonnet 유지).
-  // 품질 별로면 model 만 SONNET 으로 한 줄 롤백.
+  // 품질 별로면 model: SONNET, effort: 'low' 로 롤백 (Sonnet 4.6 은 effort 미지정 시
+  // high → 지연·토큰 증가).
   'tarot.interpret': {
     model: HAIKU,
     maxOutputTokens: 6000,
@@ -82,7 +103,8 @@ export const LLM_POLICY: Record<Exclude<LlmFeature, 'default'>, LlmPolicy> = {
     maxContinuations: 0,
     maxTotalOutputChars: 8000,
   },
-  // 궁합 상담사 — 비용 절감으로 Haiku 다운그레이드. 품질 별로면 SONNET 으로 롤백.
+  // 궁합 상담사 — 비용 절감으로 Haiku 다운그레이드. 품질 별로면 model: SONNET,
+  // effort: 'low' 로 롤백.
   'compatibility.counselor': {
     model: HAIKU,
     maxOutputTokens: 5000,
@@ -90,11 +112,15 @@ export const LLM_POLICY: Record<Exclude<LlmFeature, 'default'>, LlmPolicy> = {
     maxTotalOutputChars: 24000,
   },
   // 운명 실시간 상담사 — 사주+점성 통합 추론이 핵심인 간판 채널. Sonnet 유지.
+  // effort 'low': Sonnet 4.6 기본값은 high 라 그대로 두면 4.5 대비 지연·토큰이 는다.
+  // thinking 미사용 채팅에서 low 가 Sonnet 4.5(무사고) 와 같거나 나은 수준(Anthropic
+  // 마이그레이션 가이드). 답이 얕아지면 'medium' 으로 한 줄 올린다.
   'counselor.realtime': {
     model: SONNET,
     maxOutputTokens: 2500,
     maxContinuations: 2,
     maxTotalOutputChars: 24000,
+    effort: 'low',
   },
 }
 

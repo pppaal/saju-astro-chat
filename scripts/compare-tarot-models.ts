@@ -18,7 +18,7 @@
 import { buildInterpretStreamPrompts, type PromptCardInput } from '../src/lib/tarot/promptBuild'
 
 const HAIKU = 'claude-haiku-4-5-20251001'
-const SONNET = 'claude-sonnet-4-5-20250929'
+const SONNET = 'claude-sonnet-4-6'
 // claude.ts 의 CLAUDE_PRICING 과 동일 (per 1M tokens, USD).
 const PRICING: Record<string, { input: number; output: number }> = {
   [HAIKU]: { input: 1, output: 5 },
@@ -157,7 +157,7 @@ async function main() {
     console.log(`FIXTURE: ${fx.label}  |  "${fx.userQuestion}"`)
     console.log('='.repeat(78))
     for (const model of [SONNET, HAIKU]) {
-      const tag = model === SONNET ? 'SONNET 4.5' : 'HAIKU 4.5 '
+      const tag = model === SONNET ? 'SONNET 4.6' : 'HAIKU 4.5 '
       try {
         const r = await callModel(model, systemPrompt, userPrompt)
         console.log(
