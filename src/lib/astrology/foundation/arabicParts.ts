@@ -33,7 +33,14 @@ const ZODIAC_ORDER: ZodiacKo[] = [
   'Pisces',
 ]
 
-type ArabicLotName = 'Fortune' | 'Spirit' | 'Eros' | 'Necessity' | 'Courage' | 'Victory' | 'Nemesis'
+export type ArabicLotName =
+  | 'Fortune'
+  | 'Spirit'
+  | 'Eros'
+  | 'Necessity'
+  | 'Courage'
+  | 'Victory'
+  | 'Nemesis'
 
 export interface ArabicLot {
   name: ArabicLotName
