@@ -74,6 +74,20 @@ export const CacheKeys = {
 - `yearly:v2` - Removed date filtering
 - `compat:v1` - Initial implementation
 
+### Client-side and persisted copies (no server key)
+
+- **`src/lib/cache/chartDataCache.ts`** (sessionStorage, 1 h TTL, counselor UI): `birthKey` ends
+  with `_s${SAJU_ENGINE_VERSION}`, so an engine bump makes open sessions recompute instead of
+  showing old pillars. Entries written before the suffix existed never match and are not served.
+  `SAJU_ENGINE_VERSION` lives in `src/lib/saju/engineVersion.ts` (a dependency-free leaf, so the
+  client bundle does not pull in `saju/constants`); `saju/constants` and `saju/saju` re-export it.
+- **`CounselorChatSession.meta.person1Saju` / `person2Saju`** (compat counselor, restore of a past
+  session): stored with the session and **not** recomputed on restore (the page skips the chart
+  fetch when the restored meta already carries pillars). A session saved before an engine bump
+  therefore shows its saved pillars in the chart modal, while the counselor's answers are built
+  server-side from the birth data with the current engine. Accepted by design: a restore shows
+  the session as it was; starting a new session fetches fresh charts (engine-split PR, CRITIQUE M4).
+
 ## Best Practices
 
 1. **Document version changes**: Add comment explaining why version was incremented

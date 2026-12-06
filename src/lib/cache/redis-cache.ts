@@ -310,7 +310,7 @@ export async function cacheDel(key: string): Promise<boolean> {
  * - Old cache entries become stale automatically
  */
 export const CacheKeys = {
-  // 버전 = SAJU_ENGINE_VERSION (src/lib/saju/constants.ts). 엔진 산식이 결과를
+  // 버전 = SAJU_ENGINE_VERSION (src/lib/saju/engineVersion.ts). 엔진 산식이 결과를
   // 바꾸면 거기서 +1 → 이 prefix 가 바뀌어 옛 캐시는 자연 만료된다.
   // v2: lunarLeap + timezone 추가. v1 키는 (a) 윤4월/평4월 충돌 (b) 동일 lunar
   // Y/M/D 서로 다른 타임존 사용자 충돌이 있어 정확성 회귀가 있었음.

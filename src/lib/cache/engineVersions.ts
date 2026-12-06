@@ -10,7 +10,7 @@
  * 이 파일은 prisma·swisseph 같은 무거운 모듈을 import 하지 않는다 — 키를 만드는 쪽이
  * 엔진 전체를 끌어오지 않게.
  */
-import { SAJU_ENGINE_VERSION } from '@/lib/saju/constants'
+import { SAJU_ENGINE_VERSION } from '@/lib/saju/engineVersion'
 
 export { SAJU_ENGINE_VERSION }
 
