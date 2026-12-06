@@ -33,6 +33,7 @@ const GOLDEN_CASES: GoldenCase[] = [
       daeunForward: true,
     },
   },
+  // 23:45 KST = 평균태양시 23:13 — 子初換日이라 다음 날(12-02) 일주와 그 날 子時 時干(2026-12).
   {
     birthDate: '1988-12-01',
     birthTime: '23:45',
@@ -40,9 +41,9 @@ const GOLDEN_CASES: GoldenCase[] = [
     expected: {
       year: ['戊', '辰'],
       month: ['癸', '亥'],
-      day: ['庚', '寅'],
-      time: ['丙', '子'],
-      dayMaster: '庚',
+      day: ['辛', '卯'],
+      time: ['戊', '子'],
+      dayMaster: '辛',
       // 만 나이 통일(2026-06): 옛 한국나이 9 → 만 나이 8.
       daeunStartAge: 8,
       daeunForward: false,
@@ -109,7 +110,8 @@ const GOLDEN_CASES: GoldenCase[] = [
 // expected that turns out to be wrong.
 // ──────────────────────────────────────────────────────────────────────
 const BOUNDARY_CASES: GoldenCase[] = [
-  // KST 자정 직전/직후 — 일주가 1일 진행하는 기준
+  // KST 자정 직전/직후 — 子初換日(CONVENTIONS §1): 23:59 KST 는 평균태양시 23:27 이라 이미
+  // 다음 날(01-01 辛未) 子時, 00:01 KST(평균태양시 23:29)도 같은 날 같은 子時다(2026-12).
   {
     birthDate: '1990-12-31',
     birthTime: '23:59',
@@ -118,9 +120,9 @@ const BOUNDARY_CASES: GoldenCase[] = [
     expected: {
       year: ['庚', '午'],
       month: ['戊', '子'],
-      day: ['庚', '午'],
-      time: ['丙', '子'],
-      dayMaster: '庚',
+      day: ['辛', '未'],
+      time: ['戊', '子'],
+      dayMaster: '辛',
       daeunStartAge: 1,
       daeunForward: true,
     },

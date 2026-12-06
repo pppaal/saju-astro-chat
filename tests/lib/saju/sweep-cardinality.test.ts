@@ -53,21 +53,39 @@ function four(
 const distinct = <T>(xs: T[]) => new Set(xs).size
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 시주 — 하루 안에서 정확히 12가지. 이 가드가 일주 경계 버그를 바로 잡는다.
+// 시주 — 사주 날짜 하루 안에서 정확히 12가지. 이 가드가 일주 경계 버그를 바로 잡는다.
+//
+// 子初換日(CONVENTIONS §1, 2026-12): 사주 날짜 하루 = 평균태양시 23:00 → 다음 날 23:00
+// (서울 시계 23:32 → 다음 날 23:31). 그 안에서 일간이 고정이라 시주는 12가지다. 시계 하루
+// (00:00–23:59)는 두 사주 날짜에 걸쳐 子時가 둘(그날 새벽 子 · 다음 날 子)이라 13가지가 맞다.
 // ─────────────────────────────────────────────────────────────────────────────
 
-describe('시주 기수 — 하루 = 12지지, 그 이상도 이하도 아니다', () => {
-  it('하루를 분 단위로 쓸어도 시주는 정확히 12가지', () => {
-    // 지지는 12개이고 일간이 하루 안에서 고정이므로 시주 간지도 12개여야 한다.
-    // 13가지가 나왔다면 일간이 하루 안에서 바뀐 것이다 = 일 경계 버그.
-    const times: string[] = []
-    for (let h = 0; h < 24; h++) {
-      for (const m of [0, 1, 29, 30, 31, 32, 59]) {
-        times.push(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`)
-      }
-    }
-    const hours = times.map((t) => four('1991-02-03', t).time)
+/** 서울 시계 'YYYY-MM-DD HH:MM' 의 분 단위 연속 구간 [시작, 시작 + n분). */
+function clockMinutes(startDate: string, startMin: number, n: number): Array<[string, string]> {
+  const base = Date.parse(`${startDate}T00:00:00.000Z`)
+  return Array.from({ length: n }, (_, i) => {
+    const t = new Date(base + (startMin + i) * 60_000).toISOString()
+    return [t.slice(0, 10), t.slice(11, 16)] as [string, string]
+  })
+}
+
+describe('시주 기수 — 사주 날짜 하루 = 12지지, 그 이상도 이하도 아니다', () => {
+  it('사주 날짜 하루(서울 시계 23:32 → 다음 날 23:31)를 분 단위로 쓸면 시주는 정확히 12가지', () => {
+    // 지지는 12개이고 일간이 사주 날짜 안에서 고정이므로 시주 간지도 12개여야 한다.
+    // 13가지가 나왔다면 일간이 사주 날짜 안에서 바뀐 것이다 = 일 경계 버그.
+    const sajuDay = clockMinutes('1991-02-02', 23 * 60 + 32, 1440)
+    const hours = sajuDay.map(([d, t]) => four(d, t).time)
     expect(distinct(hours)).toBe(12)
+    const days = sajuDay.map(([d, t]) => four(d, t).day)
+    expect(distinct(days)).toBe(1)
+  })
+
+  it('시계 하루(00:00–23:59)는 子時 둘이라 13가지 — 그날 새벽 子와 다음 날 子(23:32~)', () => {
+    const civil = clockMinutes('1991-02-03', 0, 1440)
+    const hours = civil.map(([d, t]) => four(d, t).time)
+    expect(distinct(hours)).toBe(13)
+    const zi = [...new Set(hours.filter((h) => h.endsWith('子')))]
+    expect(zi).toEqual([four('1991-02-03', '00:00').time, four('1991-02-04', '00:00').time])
   })
 
   it('여러 날짜에서 모두 12가지 (특정 날짜 우연이 아니다)', () => {
@@ -81,12 +99,15 @@ describe('시주 기수 — 하루 = 12지지, 그 이상도 이하도 아니다
     }
   })
 
-  it('하루 안에서 일주는 1가지 — 민용일 경계 (CONVENTIONS.md §1)', () => {
+  it('사주 날짜 안에서 일주는 1가지 — 평균태양시 23:00 경계 (CONVENTIONS.md §1)', () => {
+    // 서울 시계 00:00–23:00 은 모두 평균태양시 전날 23:28 ~ 그날 22:28 — 한 사주 날짜.
     const days = Array.from(
       { length: 24 },
       (_, h) => four('1991-02-03', `${String(h).padStart(2, '0')}:00`).day
     )
     expect(distinct(days)).toBe(1)
+    // 평균태양시 23:00(시계 23:32)을 넘으면 다음 사주 날짜.
+    expect(four('1991-02-03', '23:32').day).not.toBe(days[0])
   })
 })
 

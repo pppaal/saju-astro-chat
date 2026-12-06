@@ -342,10 +342,17 @@ describe('셀 교차의 부모·dedup (X2·X3·X4·X5)', () => {
     )
     const cell = cellOf(sampleMonth, '2026-11-02')
     // 화(火)가 용신도 기신도 아니면 丙子 는 극성 0 이라 신호가 없다 — 있으면 반드시 丙子.
+    // 子初換日(CONVENTIONS §1): 같은 셀의 23:32–24:00 조각은 11-03(辛) 의 子時 → 戊子(편관),
+    // id 는 `saju.hour.2026-11-02.子.戊.late` — 그날 일간(庚)의 丙子 가 아니다.
     for (const s of cell.signals.filter(
       (x) => x.id.startsWith('saju.hour.') && x.name.includes('子')
     )) {
-      expect(s.name.startsWith('丙子 (편재)'), s.id).toBe(true)
+      if (s.id.endsWith('.late')) {
+        expect(s.id).toBe('saju.hour.2026-11-02.子.戊.late')
+        expect(s.name.startsWith('戊子 (편관)'), s.id).toBe(true)
+      } else {
+        expect(s.name.startsWith('丙子 (편재)'), s.id).toBe(true)
+      }
     }
     for (const s of cell.signals.filter((x) => x.kind === 'cross-activation')) {
       const parents = (s.evidence.detail as { parentIds: string[] }).parentIds

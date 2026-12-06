@@ -148,8 +148,9 @@ export function buildHourCrossings(
     .sort((a, b) => Date.parse(a.active.start) - Date.parse(b.active.start))
 
   const rows: HourCrossItem[] = []
-  // 같은 時柱의 두 조각(자정에서 나뉜 지지)은 한 줄 — 시각순 첫 조각을 남긴다. 조각마다
-  // 時柱가 다르면 각자 한 줄이 되고, 라벨은 그날 안 조각 구간(pieceStart–pieceEnd)이다.
+  // 같은 時柱의 두 조각은 한 줄 — 시각순 첫 조각을 남긴다. 子初換日(CONVENTIONS §1)이라
+  // 자정에서 나뉜 지지의 두 조각은 서로 다른 사주 날짜의 時柱여서 각자 한 줄이 되고, 라벨은
+  // 그날 안 조각 구간(pieceStart–pieceEnd — '00:00–01:32' · '23:32–24:00', owner O-2)이다.
   const seenPillar = new Set<string>()
   for (const s of hourSigs) {
     const det = (s.evidence?.detail ?? {}) as HourSignalDetail
@@ -164,7 +165,8 @@ export function buildHourCrossings(
         : det.clockStart
           ? Number(det.clockStart.slice(0, 2))
           : 0
-    // KO 라벨은 엔진이 만든 실제 창 라벨(windowLabel — '23:32–01:32 (자시)').
+    // KO 라벨은 엔진이 만든 실제 창 라벨(windowLabel — '05:32–07:32 (묘시)', 자정에서 나뉜
+    // 조각은 '00:00–01:32 (자시)').
     const when = det.windowLabel ?? `${startHour}시`
     const sibsin = s.evidence?.sibsin ?? ''
 

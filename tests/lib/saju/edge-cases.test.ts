@@ -158,11 +158,12 @@ const EXACT_MIDNIGHT_CASES: EdgeCase[] = [
     expected: {
       // 1990년 (입춘 한참 후). 기존 23:59 fixture 와 동일 결과여야 함 — 분
       // 단위가 같으면 :00 / :59 초의 차이로 일주가 흔들리지 않는다.
+      // 子初換日(2026-12): 평균태양시 23:27 — 다음 날(1991-01-01 辛未) 일주와 그 날 子時 時干.
       year: ['庚', '午'],
       month: ['戊', '子'],
-      day: ['庚', '午'],
-      time: ['丙', '子'],
-      dayMaster: '庚',
+      day: ['辛', '未'],
+      time: ['戊', '子'],
+      dayMaster: '辛',
       daeunStartAge: 1,
       daeunForward: true,
     },

@@ -2,7 +2,7 @@
   "schema": 1,
   "provenance": {
     "generator": "scripts/golden/build-engine-golden.mts",
-    "generatorCommit": "cce7856",
+    "generatorCommit": "0ae6f8e4b",
     "astronomyEngine": "2.1.19",
     "tzdata": "2026e",
     "icu": "78.3",
@@ -300,7 +300,7 @@
       },
       {
         "id": "G08",
-        "label": "civil day 00:01 (CONVENTIONS §1 golden)",
+        "label": "Seoul 00:01, mean solar 23:29 → same day (子初換日, CONVENTIONS §1)",
         "input": {
           "date": "1991-01-01",
           "time": "00:01",
@@ -339,7 +339,7 @@
       },
       {
         "id": "G09",
-        "label": "civil day 23:59 (CONVENTIONS §1 golden)",
+        "label": "Seoul 23:59, late 子 → next day (子初換日, CONVENTIONS §1)",
         "input": {
           "date": "1990-12-31",
           "time": "23:59",
@@ -350,7 +350,7 @@
         },
         "instant": { "utc": "1990-12-31T14:59:00.000Z", "kind": "normal" },
         "proposed": {
-          "pillars": ["庚午", "戊子", "庚午", "丙子"],
+          "pillars": ["庚午", "戊子", "辛未", "戊子"],
           "hourBoundaryDistanceMin": 26.91,
           "daeun": {
             "forward": true,
@@ -363,7 +363,7 @@
         },
         "noLon": {
           "proposed": {
-            "pillars": ["庚午", "戊子", "庚午", "丙子"],
+            "pillars": ["庚午", "戊子", "辛未", "戊子"],
             "hourBoundaryDistanceMin": 26.91,
             "daeun": {
               "forward": true,
@@ -429,7 +429,7 @@
         },
         "instant": { "utc": "1957-11-15T14:45:00.000Z", "kind": "normal" },
         "proposed": {
-          "pillars": ["丁酉", "辛亥", "辛卯", "戊子"],
+          "pillars": ["丁酉", "辛亥", "壬辰", "庚子"],
           "hourBoundaryDistanceMin": 12.91,
           "daeun": {
             "forward": false,
@@ -442,7 +442,7 @@
         },
         "noLon": {
           "proposed": {
-            "pillars": ["丁酉", "辛亥", "辛卯", "戊子"],
+            "pillars": ["丁酉", "辛亥", "壬辰", "庚子"],
             "hourBoundaryDistanceMin": 12.91,
             "daeun": {
               "forward": false,

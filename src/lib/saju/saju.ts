@@ -38,7 +38,7 @@ import {
 } from '@/lib/saju/daeunAge'
 import { normalizeTimeZone } from '@/lib/datetime/timezone'
 import { CALCULATION_STANDARDS } from '@/lib/config/calculationStandards'
-import { meanSolarMinuteOfDay } from './timezone'
+import { meanSolarMinuteOfDay, sajuDayOfInstant } from './timezone'
 import { resolveBirthInstantFromDate } from '@/lib/datetime/resolveBirthInstant'
 import { TIME_UNKNOWN_ANCHOR } from './birthTimeAnchor'
 import { InvalidLunarDateError, lunarDateToSolarString } from './lunarDate'
@@ -300,7 +300,8 @@ export function calculateSajuData(
     //    절입은 태양 시황경이 315°+30k° 에 닿는 *하나의 절대 instant* 다. 년주·월주와
     //    대운수 일수는 birthDateTime 을 KASI_SOLAR_TERMS instant 와 그대로 비교한다.
     //    평균태양시(진경도) 보정은 벽시계 라벨을 바꿀 뿐 출생을 절입 너머로 옮기지
-    //    못하므로 **시주(時) lookup 에만** 쓴다(아래 meanSolarMinuteOfDay).
+    //    못하므로 년·월에는 쓰지 않는다 — 시주와 일주의 *날 경계*에만 쓴다(아래
+    //    meanSolarMinuteOfDay · sajuDayOfInstant).
     //    예전(2026-06~11)엔 이 보정분만큼 출생 instant 자체를 옮겨(effectiveDateTime)
     //    절입과 비교했다. 그래서 서울(lon 126.978, −32분)은 절입 후 2~32분 출생이
     //    전 월·전 년으로, 도쿄(+19분)는 절입 직전 출생이 다음 월로 뒤집혔고 대운 방향·
@@ -309,18 +310,8 @@ export function calculateSajuData(
     //    가드: tests/lib/saju/solarTermFrame.test.ts, tests/golden/saju.golden.test.ts
 
     // ── 민용일(civil day) Y/M/D — *입력한* 출생지 날짜 그대로(보정·instant 재유도 없음).
-    //    절기 lookup 의 그레고리력 연·월, 일주(CONVENTIONS §1), 만 나이 생일(§14)이
-    //    모두 이 값을 쓴다.
-    //
-    //    일주가 민용일인 이유: 일주는 60갑자 *달력 순환*이고, 입춘·절기는 *천문 사건*이다.
-    //    2026-06-06 에 "네 기둥 모두 보정된 instant 한 기준에서" 로 통일했을 때 일주까지
-    //    끌려가 민용일 규칙을 깼다. 경도를 넘기면 LMT 만큼 일 경계가 밀려, 문서화된
-    //    골든(`1991-01-01 00:01 KST → 日 辛未`)이 日 庚午(전날)로 깨졌다.
-    //    instant 에서 다시 읽지도 않는다 — 자정에 걸친 서머타임 공백(1961-08-10 00:15 서울,
-    //    2018-11-04 00:30 상파울루)은 instant 를 어느 쪽으로 풀든 벽시계 날짜가 입력과
-    //    달라질 수 있어 일주가 전날로 밀렸다(엔진 감사 E8, 골든 G26).
-    //
-    //    가드: `tests/lib/saju/doctrine-dayBoundary.test.ts`, 골든 G26·G26b·G26c
+    //    KASI 범위 검사·절기 lookup 의 그레고리력 연·월, 만 나이 생일(§14)이 이 값을 쓴다.
+    //    일주는 이 값을 쓰지 *않는다* — 아래 '일기둥'(子初換日, 평균태양시 23:00 경계).
     const [civilY, civilM, civilD] = solarBirthDateStr.trim().split('-').map(Number)
 
     const year = civilY
@@ -380,12 +371,29 @@ export function calculateSajuData(
     const monthStemIndex = (firstMonthStemIndex + offsetFromTiger) % 10
     const monthPillar = { stem: STEMS[monthStemIndex], branch: BRANCHES[monthBranchIndex] }
 
-    /* ---------------- 일기둥 ---------------- */
-    // 민용일 Y/M/D — 진경도 보정 없는 출생지 벽시계 날짜.
+    /* ---------------- 일기둥 ----------------
+     * 子初換日 — CONVENTIONS §1·§4 (ST-1·ST-2, 2026-12). 일주는 子時가 *시작*하는 평균태양시
+     * 23:00 에 바뀐다. 사주 날짜 = (평균태양시 + 60분)의 달력 날짜(sajuDayOfInstant) — 시주와
+     * *같은 틀*(meanSolarWallMs: UT + 경도 × 4분)·*같은 반올림*(보정분 정수 분)이라, 시와 날의
+     * 경계가 서로 갈라지지 않는다. 그래서
+     *   - 평균태양시 23:00–24:00 출생은 다음 날 일주 + 그 날 일간의 子時 時干
+     *     (1990-12-31 23:59 서울 → 日 辛未 · 時 戊子),
+     *   - 벽시계는 자정을 넘었지만 평균태양시가 아직 전날 23:00 전이면 전날 일주
+     *     (1987-07-20 00:15 KDT → 日 己巳 — 서머타임·마드리드 여름·카슈가르),
+     *   - 표준자오선 동쪽에서 시계 23:41–24:00 이 이미 평균태양시 00:0x 면 다음 날(도쿄·시드니).
+     * 예전(2026-10~12)엔 민용일(입력 날짜)이었다 — 일주와 시주가 서로 다른 틀(벽시계 자정 vs
+     * 평균태양시 子)을 써서, 위 세 경우에 일주·時干이 정통 자평(lunar-javascript sect 1)과 달랐다.
+     * 평균태양시는 UT 에 대해 연속이라 자정 서머타임 공백(1961-08-10 00:15 서울, 2018-11-04 00:30
+     * 상파울루)도 입력 날짜 그대로 나온다(골든 G26·G26b·G26c). 시간 미상(정오 앵커)은 보정이
+     * ±4시간(60° 한계) 안이라 23:00 에 닿지 않는다 — 민용일 그대로(§5).
+     * 가드: tests/lib/saju/doctrine-dayBoundary.test.ts(분 단위 속성), tests/golden/saju.golden.test.ts,
+     *       tests/lib/saju/pillars.externalCrossCheck.test.ts(lunar-javascript 대조).
+     */
+    const sajuDay = sajuDayOfInstant(birthDateTime, longitude, timezone)
     const { stemIndex: dayStemIndex, branchIndex: dayBranchIndex } = computeDayPillarIndices(
-      civilY,
-      civilM,
-      civilD
+      sajuDay.y,
+      sajuDay.m,
+      sajuDay.d
     )
     const dayPillar = { stem: STEMS[dayStemIndex], branch: BRANCHES[dayBranchIndex] }
     const dayMaster: StemBranchInfo = {
@@ -396,10 +404,11 @@ export function calculateSajuData(
 
     /* ---------------- 시기둥 ----------------
      * 평균태양시 한 경로: 출생 instant 의 출생지 벽시계 + solarTimeCorrectionMinutes
-     * (= UT + 경도 × 4분). 경도 미상이면 존 기준 경도(OD-2). 년·월·대운은 생 instant,
-     * 일주는 민용일이라 이 보정은 시주에만 들어간다(OD-1).
+     * (= UT + 경도 × 4분). 경도 미상이면 존 기준 경도(OD-2). 년·월·대운은 생 instant(OD-1),
+     * 일주는 같은 평균태양시의 子初換日 날짜(위)라 이 보정은 시주와 일주의 날 경계에만 들어간다.
      *   예: 부산 (129.07°E, KST) → 보정 round((129.07−135)×4) = round(−23.72) = −24분
      *       → 시계 11:00 = 평균태양시 10:36 → 巳
+     * 時干 = 五鼠遁(위 일주의 일간) — 평균태양시 23:00–24:00 의 子時는 *다음 날* 일간에서 나온다.
      */
     const solarMinuteOfDay = meanSolarMinuteOfDay(birthDateTime, longitude, timezone)
     const candidates = [solarMinuteOfDay, solarMinuteOfDay + 24 * 60]

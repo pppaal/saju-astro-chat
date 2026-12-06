@@ -162,22 +162,26 @@ describe('Saju cache key — lunarLeap + timezone 분리, 엔진 버전 prefix',
 })
 
 /**
- * 자시(子時) 학파 회귀 — 우리는 子正(자정 기준) 학파 채택.
+ * 자시(子時) 학파 회귀 — 子初換日 채택 (CONVENTIONS §1, 2026-12).
  *
  * 명리학파 차이:
- *  - 子正派(조자, 早子): 자정 00:00 기준으로 일주가 바뀐다. 23-24시 출생은 전날 일주,
- *    00-01시 출생은 다음날 일주. 둘 다 시지는 子.
- *  - 子初派(야자, 夜子): 23:00 기준으로 일주가 바뀐다. 23시 넘으면 무조건 다음날 일주.
+ *  - 子初換日: 子時가 *시작*하는 평균태양시 23:00 에 일주가 바뀐다. 23-24시(평균태양시) 출생은
+ *    다음 날 일주와 그 날 일간의 子時 時干. 정통 자평(lunar-javascript sect 1).
+ *  - 子正換日(夜子時 학파): 자정 00:00 에 일주가 바뀐다. 23-24시 출생은 전날 일주 + 夜子時.
  *
- * 우리 구현 = 子正派 (한국에서 가장 일반적). 다른 학파 도구와 다른 결과가 나올 수
- * 있는데, 이걸 명시적으로 잠가둔다. 누가 子初派로 바꾸려 하면 이 테스트가 깨진다.
+ * 2026-10~12 엔진은 일주만 민용일(시계 자정)이라 둘 다 아니었다 — 시주는 평균태양시인데 일주는
+ * 시계 자정이었다(ST-1·ST-2). 이제 일주와 시주가 한 평균태양시 틀이다. 이 테스트는 子初換日을
+ * 잠근다 — 누가 子正 이나 시계 자정으로 되돌리면 깨진다.
  */
-describe('자시(子時) 일주 경계 — 子正派 회귀 (서울 평균태양시 −32분 포함)', () => {
-  it('1990-05-15 23:40 KST → 5/15 일주(庚辰) + 子시 (자정 안 넘음)', () => {
+describe('자시(子時) 일주 경계 — 子初換日 회귀 (서울 평균태양시 −32분 포함)', () => {
+  it('1990-05-15 23:40 KST → 5/16 일주(辛巳) + 子시 (평균태양시 23:08 — 다음 날)', () => {
     const r = calculateSajuData('1990-05-15', '23:40', 'male', 'solar', 'Asia/Seoul')
-    expect(r.dayPillar.heavenlyStem.name).toBe('庚')
-    expect(r.dayPillar.earthlyBranch.name).toBe('辰')
+    expect(r.dayPillar.heavenlyStem.name).toBe('辛')
+    expect(r.dayPillar.earthlyBranch.name).toBe('巳')
     expect(r.timePillar.earthlyBranch.name).toBe('子')
+    // 23:40 과 다음 날 00:00 은 같은 子時 — 같은 일주·같은 時柱.
+    const next = calculateSajuData('1990-05-16', '00:00', 'male', 'solar', 'Asia/Seoul')
+    expect(r.timePillar.heavenlyStem.name).toBe(next.timePillar.heavenlyStem.name)
   })
 
   it('1990-05-15 23:30 KST → 아직 亥시 (평균태양시 22:58, 子는 23:32 부터)', () => {

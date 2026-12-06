@@ -245,22 +245,72 @@ export function solarTimeCorrectionMinutes(
 }
 
 /**
+ * 출생 instant 의 평균태양시 벽시계 — UTC epoch ms 로 적은 '떠 있는' 벽시계 수(getUTC* 로 읽는다).
+ *   = UT(분 단위로 내림) + (그 instant 의 offset + solarTimeCorrectionMinutes) 분
+ *   (= UT + 경도 × 4분. 보정분은 정수 분으로 반올림 — solarTimeCorrectionMinutes)
+ * 시주(meanSolarMinuteOfDay)와 일주(sajuDayOfInstant)가 *이 한 함수*의 같은 수를 읽는다 —
+ * 시와 날의 경계가 서로 다른 틀·다른 반올림으로 갈라질 수 없다(CONVENTIONS §1, ST-2).
+ * 벽시계는 입력 문자열이 아니라 instant 에서 다시 읽는다 — 서머타임 공백 시각은
+ * resolveBirthInstant 가 앞으로 민 instant 라, 입력 문자열 + 보정분은 1시간 어긋난다. offset 과
+ * 보정분의 합은 경도 × 4분이라, 이 값은 공백·겹침·KMT 전환에도 UT 에 대해 끊기지 않는다.
+ */
+export function meanSolarWallMs(
+  instantUTC: Date,
+  longitude: number | undefined | null,
+  timeZone: string
+): number {
+  const utFloor = Math.floor(instantUTC.getTime() / 60_000) * 60_000
+  return (
+    utFloor +
+    (getOffsetMinutes(instantUTC, timeZone) +
+      solarTimeCorrectionMinutes(instantUTC, longitude, timeZone)) *
+      60_000
+  )
+}
+
+/**
  * 출생 instant 의 평균태양시 — 하루 중 분 [0, 1440). 시주 lookup 의 유일한 입력.
  *   = 그 instant 의 출생지 벽시계 분 + solarTimeCorrectionMinutes  (= UT + 경도 × 4분)
- * 벽시계는 입력 문자열이 아니라 instant 에서 다시 읽는다 — 서머타임 공백 시각은
- * resolveBirthInstant 가 앞으로 민 instant 라, 입력 문자열 + 보정분은 1시간 어긋난다.
+ * meanSolarWallMs 의 하루 중 분 — 일주(sajuDayOfInstant)와 같은 수에서 읽는다.
  */
 export function meanSolarMinuteOfDay(
   instantUTC: Date,
   longitude: number | undefined | null,
   timeZone: string
 ): number {
-  const utMinutes = Math.floor(
-    (((instantUTC.getTime() % 86_400_000) + 86_400_000) % 86_400_000) / 60_000
-  )
-  const wallMinutes = utMinutes + getOffsetMinutes(instantUTC, timeZone)
-  const total = wallMinutes + solarTimeCorrectionMinutes(instantUTC, longitude, timeZone)
+  const total = meanSolarWallMs(instantUTC, longitude, timeZone) / 60_000
   return ((total % 1440) + 1440) % 1440
+}
+
+/**
+ * 일주가 바뀌는 평균태양시 분 — 23:00, 子時가 시작하는 순간(子初換日).
+ *
+ * 하루(日)는 子時의 *시작*에서 바뀐다. 평균태양시 23:00–24:00 에 난 사람은 *다음 날* 일주를 쓰고,
+ * 時干은 그 다음 날 일간에서 五鼠遁으로 나온다. 자정(子正)에 날을 바꾸는 子正換日(夜子時 학파)은
+ * 쓰지 않는다. 경계는 시주와 *같은 틀*(평균태양시)·*같은 반올림*(보정분 정수 분)이다.
+ *   - 1990-12-31 23:59 서울 KST(평균태양시 23:27) → 日 辛未 · 時 戊子 (다음 날)
+ *   - 1987-07-20 00:15 서울 KDT(평균태양시 7/19 22:43) → 日 己巳 (벽시계만 자정을 넘었다 — 전날)
+ *   - 1995-03-10 23:50 도쿄 경도 139.69(평균태양시 3/11 00:09) → 日 辛丑 (다음 날)
+ * 年·月은 이 규칙과 무관하다(절입 instant, OD-1). 만 나이 생일은 민용일(§14).
+ * 문서: src/lib/saju/CONVENTIONS.md §1·§4, docs/SOLAR_TIME_CONVENTION.md.
+ */
+export const SAJU_DAY_BOUNDARY_LMT_MIN = 23 * 60
+
+/**
+ * instant 의 사주 날짜(일주를 세는 날짜) — 평균태양시 + 60분(= 24:00 − SAJU_DAY_BOUNDARY_LMT_MIN)의
+ * 달력 날짜. 이 Y/M/D 를 computeDayPillarIndices(JDN 60갑자)에 넣는다.
+ * 본명 일주(saju.ts)·캘린더 시진의 時干(saju-hour.ts)이 모두 이 함수를 부른다 — 복붙 금지.
+ */
+export function sajuDayOfInstant(
+  instantUTC: Date,
+  longitude: number | undefined | null,
+  timeZone: string
+): { y: number; m: number; d: number } {
+  const t = new Date(
+    meanSolarWallMs(instantUTC, longitude, timeZone) +
+      (24 * 60 - SAJU_DAY_BOUNDARY_LMT_MIN) * 60_000
+  )
+  return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() }
 }
 
 export function formatOffset(offsetMin: number): string {

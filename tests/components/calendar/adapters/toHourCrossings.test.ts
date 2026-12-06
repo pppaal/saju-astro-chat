@@ -4,6 +4,8 @@
  *
  *  - 줄의 시각은 엔진 시진 신호의 실제 창(평균태양시) 그대로 — 마드리드 여름 卯 07:15–09:15,
  *    서울 子 23:32–01:32. '5-7am' 같은 명목 라벨 금지.
+ *  - 자정에서 나뉜 지지(서울 子, 마드리드 여름 亥)는 子初換日이라 두 조각이 서로 다른 時柱 —
+ *    줄도 둘이고, 라벨은 그날 안 조각 구간이다('00:00–01:32' · '23:32–24:00', owner O-2).
  *  - 상승궁은 그 실제 창의 한가운데 순간(detail.centerUtc)에서 구한다.
  *  - 줄에는 matched·교차 해석·상승궁 룰러가 없다 — 2시간 시진 × 토성·목성 같은 밴드 밖 짝이
  *    교차로 보일 길이 없다.
@@ -65,15 +67,18 @@ describe('buildHourCrossings — 표시 창 = 엔진 창 (TP-8)', () => {
     const rabbit = rows.find((r) => r.whenEn.includes('Rabbit hour'))!
     expect(rabbit.when).toBe('07:15–09:15 (묘시)')
     expect(rabbit.whenEn).toBe('07:15–09:15 (Rabbit hour)')
-    // 자정을 감싸는 亥 — 00:00–01:15 조각이지만 줄은 그 시진 한 번 전체.
-    expect(rows[0].whenEn).toBe('23:15–01:15 (Pig hour)')
+    // 자정을 감싸는 亥 — 두 조각은 서로 다른 時柱(子初換日)라 줄도 둘, 라벨은 그날 안 구간(O-2).
+    expect(rows[0].when).toBe('00:00–01:15 (해시)')
+    expect(rows[0].whenEn).toBe('00:00–01:15 (Pig hour)')
+    expect(rows[rows.length - 1].when).toBe('23:15–24:00 (해시)')
+    expect(rows[rows.length - 1].whenEn).toBe('23:15–24:00 (Pig hour)')
     for (const r of rows) {
       expect(r.whenEn).not.toMatch(/\d(am|pm)/)
       expect(r.when).not.toMatch(/\d+-\d+시/)
     }
   })
 
-  it('줄의 창 = 그 時柱 엔진 신호의 창, 줄 순서 = 실제 시각순(그날 첫 조각)', () => {
+  it('줄의 창 = 그 時柱 엔진 신호의 창, 줄 순서 = 실제 시각순', () => {
     for (const [loc, day] of [
       [MADRID, '2026-07-15'],
       [SEOUL, '2026-11-25'],
@@ -81,31 +86,35 @@ describe('buildHourCrossings — 표시 창 = 엔진 창 (TP-8)', () => {
     ] as const) {
       const cell = cellFor(day, loc.longitude, loc.timeZone)
       const rows = buildHourCrossings(cell, day, loc)
-      const firstPieceStart: number[] = []
+      const pieceStart: number[] = []
       for (const r of rows) {
-        const sigs = cell.signals.filter(
-          (s) =>
-            `${s.evidence.detail?.clockStart}–${s.evidence.detail?.clockEnd}` ===
-            r.when.slice(0, 11)
-        )
-        expect(sigs.length, `${day} ${r.when}`).toBeGreaterThan(0)
+        // KO 줄 라벨 = 엔진 windowLabel 그대로 — 한 조각짜리 지지는 시진 창, 자정에서 나뉜 조각은
+        // 그날 안 조각 구간(子初換日이라 두 조각이 서로 다른 時柱).
+        const sigs = cell.signals.filter((s) => s.evidence.detail?.windowLabel === r.when)
+        expect(sigs.length, `${day} ${r.when}`).toBe(1)
+        const d = sigs[0].evidence.detail ?? {}
+        const span = d.segment ? `${d.pieceStart}–${d.pieceEnd}` : `${d.clockStart}–${d.clockEnd}`
+        expect(r.when.startsWith(span), `${day} ${r.when}`).toBe(true)
+        expect(r.whenEn.startsWith(span), `${day} ${r.whenEn}`).toBe(true)
         // 한 조각짜리 시진은 신호 active 창과 글자 그대로 같다.
-        if (sigs.length === 1 && !sigs[0].evidence.detail?.segment) {
+        if (!d.segment) {
           expect(r.when.slice(0, 11)).toBe(
             `${sigs[0].active.start.slice(11, 16)}–${sigs[0].active.end.slice(11, 16)}`
           )
         }
-        firstPieceStart.push(Math.min(...sigs.map((s) => Date.parse(s.active.start))))
+        pieceStart.push(Date.parse(sigs[0].active.start))
       }
-      expect(firstPieceStart).toEqual([...firstPieceStart].sort((a, b) => a - b))
+      expect(pieceStart).toEqual([...pieceStart].sort((a, b) => a - b))
     }
-    // 서울 子 는 맨 앞 줄, 실제 창 23:32–01:32.
+    // 서울 子 는 두 줄 — 맨 앞 00:00–01:32(그날 子時), 맨 끝 23:32–24:00(다음 날 子時).
     const seoul = buildHourCrossings(
       cellFor('2026-11-25', SEOUL.longitude, SEOUL.timeZone),
       '2026-11-25',
       SEOUL
     )
-    expect(seoul[0].when).toBe('23:32–01:32 (자시)')
+    expect(seoul[0].when).toBe('00:00–01:32 (자시)')
+    expect(seoul[seoul.length - 1].when).toBe('23:32–24:00 (자시)')
+    expect(seoul.filter((r) => r.whenEn.includes('Rat hour'))).toHaveLength(2)
   })
 
   it('상승궁은 실제 창 한가운데 순간에서 — 마드리드 卯 = 08:15 CEST(06:15Z), 명목 06:00 아님', () => {

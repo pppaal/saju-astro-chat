@@ -4,8 +4,8 @@
 새 코드를 추가하거나 외부 도구·만세력과 결과가 다를 때, *이 문서가 우리 코드의 정답 기준*이다.
 
 > **한 줄 요약:** 정통 자평파(子平命理) + 절기 기반(입춘=연시작, 12절기=월 전환) + 평균태양시 시진(UT + 경도×4분,
-> 경도 미상은 존 기준 경도 — 서울 126.978) + 4길성 중심 신살(참고 수준) + 억부·조후 용신 + 양남음녀 순역행 +
-> 글로벌 _만 나이_ 표시.
+> 경도 미상은 존 기준 경도 — 서울 126.978) + 子初換日(일주는 평균태양시 23:00 에 바뀜) + 4길성 중심 신살(참고 수준) +
+> 억부·조후 용신 + 양남음녀 순역행 + 글로벌 _만 나이_ 표시.
 
 ---
 
@@ -21,23 +21,44 @@
 
 ---
 
-## 1. 자시(子時) 처리 — 23:00-01:00 출생
+## 1. 자시(子時) 처리 — 23:00-01:00 출생 (子初換日)
 
-**선택:** 子時는 23:00–01:00 의 한 시진. **야자시(夜子時)/조자시(朝子時) 별도 구분 룰 없음** (정통 자평파).
+**선택:** 子時는 평균태양시 23:00–01:00 의 한 시진이고, **일주는 子時가 시작하는 평균태양시 23:00 에 바뀐다 (子初換日)** — 정통 자평파, lunar-javascript `EightChar.setSect(1)` 과 같다. 자정(子正)에 날을 바꾸는 子正換日(夜子時/朝子時 구분) 룰은 쓰지 않는다.
 
-- **일주(日柱)는 자정(00:00, 민용일 civil day) 경계로 바뀐다.** 따라서
-  - 23:00–24:00 출생 → _그날_ 일주 유지 + 子時(時干은 그날 일간에서 도출)
-  - 00:00–01:00 출생 → _다음날_ 일주 + 子時
-  - 골든 예: `1990-12-31 23:59 KST → 日 庚午 · 時 丙子`, `1991-01-01 00:01 KST → 日 辛未 · 時 戊子`
-- 시진 경계는 **평균태양시(= UT + 출생지 경도 × 4분)의 정시 경계** 하나다 — 子 = 23:00–01:00 평균태양시. 서울(126.978°E)은 시계로 子 = 23:32–01:32, 부산(129.08°E)은 23:24–01:24. (시진 경계일 뿐, 일주는 위처럼 민용일 기준.)
-- **경도 미상 = 존 기준 경도** (OD-2): `Asia/Seoul` = 126.978 (앱의 서울 기본값과 같아 경도 없는 서울 출생과 서울 기본값 출생이 _구조적으로_ 같은 시주), 그 외 존 = tzdata `zone1970.tab` 대표 도시, `Etc/*` = offset × 15. 존 표준자오선에서 60° 넘게 떨어진 경도(LA 타임존 + 서울 경도 같은 잘못된 짝)는 버리고 존 기준 경도를 쓴다(OD-14).
+- **사주 날짜 = (평균태양시 + 60분)의 달력 날짜** — [`timezone.ts`](./timezone.ts) `sajuDayOfInstant`. 평균태양시는 시주와 _같은 틀_(`meanSolarWallMs` = UT + 경도 × 4분)·_같은 반올림_(보정분 정수 분)이라 시와 날의 경계가 서로 갈라지지 않는다. 따라서
+  - 평균태양시 23:00–24:00 출생 → _다음 날_ 일주 + 子時(時干은 그 다음 날 일간에서 五鼠遁)
+  - 평균태양시 00:00–01:00 출생 → _그날_ 일주 + 子時 (위와 같은 子時)
+  - 시계가 자정을 넘었어도 평균태양시가 아직 전날 23:00 전이면 _전날_ 일주(서머타임·마드리드 여름·카슈가르처럼 표준자오선 서쪽이거나 서머타임인 곳)
+  - 표준자오선 동쪽에서 시계 23:41–24:00 이 이미 평균태양시 00:0x 면 _다음 날_(도쿄·시드니)
+  - 골든 예: `1990-12-31 23:59 KST`(평균태양시 23:27) → 日 辛未 · 時 戊子, `1991-01-01 00:01 KST`(평균태양시 12-31 23:29) → 日 辛未 · 時 戊子, `1987-07-20 00:15 KDT`(평균태양시 07-19 22:43) → 日 己巳, `1995-03-10 23:50 도쿄 139.69°E`(평균태양시 03-11 00:09) → 日 辛丑
+- **경계 분은 정수 분 반올림을 따른다.** 보정분이 `round((경도 − 표준자오선) × 4)` 정수 분이라, 서울 23:32 KST(정확한 평균태양시 22:59:54)는 23:00 으로 반올림돼 子時·다음 날이다 — `1990-12-31 23:31 KST → 日 庚午 · 時 丁亥`, `23:32 → 日 辛未 · 時 戊子`. 시주와 같은 쪽으로 가므로 날과 시가 어긋나지 않는다(`doctrine-dayBoundary.test.ts` 핀, 외부 대조의 `shichen-rounding` 예외).
+- 시진 경계는 **평균태양시(= UT + 출생지 경도 × 4분)의 정시 경계** 하나다 — 子 = 23:00–01:00 평균태양시. 서울(126.978°E)은 시계로 子 = 23:32–01:32, 부산(129.08°E)은 23:24–01:24. 일주 경계(23:00)도 이 시진 경계 중 하나다.
+- **경도 미상 = 존 기준 경도** (OD-2): `Asia/Seoul` = 126.978 (앱의 서울 기본값과 같아 경도 없는 서울 출생과 서울 기본값 출생이 _구조적으로_ 같은 시주·일주), 그 외 존 = tzdata `zone1970.tab` 대표 도시, `Etc/*` = offset × 15. 존 표준자오선에서 60° 넘게 떨어진 경도(LA 타임존 + 서울 경도 같은 잘못된 짝)는 버리고 존 기준 경도를 쓴다(OD-14). 이 60° 한계는 그 instant 의 offset(서머타임 포함) 자오선 기준이다 — 카슈가르 75.99° 는 중국 서머타임(1986–91, 135°)에도 59.01° 라 한계 안이다.
 - 서머타임·KMT(1954-03-21 ~ 1961-08-10, UTC+8:30)는 따로 보정하지 않는다 — 출생 instant 의 실제 UTC offset 이 이미 담고 있고, 평균태양시는 UT 에서 바로 나온다.
-- **출생 instant** = [`resolveBirthInstant`](../datetime/resolveBirthInstant.ts) (OD-3, RFC 5545 §3.3.5) — 사주와 점성(`natalToJD`)이 같은 함수를 쓴다. 겹치는 벽시계(서머타임 해제)는 첫 번째 instant, 없는 벽시계(서머타임 시작·표준시 변경 공백)는 공백 _직전_ offset 으로 읽는다. 일주는 이 instant 에서 다시 구하지 않고 **입력한 민용 날짜**다 — 자정에 걸친 공백(1961-08-10 00:15 서울 → 乙亥, 2018-11-04 00:30 상파울루 → 庚子)도 입력한 날의 일주.
+- **출생 instant** = [`resolveBirthInstant`](../datetime/resolveBirthInstant.ts) (OD-3, RFC 5545 §3.3.5) — 사주와 점성(`natalToJD`)이 같은 함수를 쓴다. 겹치는 벽시계(서머타임 해제)는 첫 번째 instant, 없는 벽시계(서머타임 시작·표준시 변경 공백)는 공백 _직전_ offset 으로 읽는다. 일주는 이 instant 의 평균태양시에서 구한다 — 평균태양시는 UT 에 대해 연속이라 자정에 걸친 공백(1961-08-10 00:15 서울 → 乙亥, 2018-11-04 00:30 상파울루 → 庚子)도 입력한 날의 일주가 나온다.
+- **바뀌지 않는 것:** 년·월주와 대운은 생 UT instant vs 절입 instant(§2·§3·§13, OD-1). 만 나이 생일과 `meta.civilBirthDate` 는 민용일(§14). 시간 미상은 정오 앵커라(보정 ±4시간 안) 23:00 에 닿지 않는다 — 민용일 일주(§5). 캘린더 셀의 일진(日辰)·`periodPillars`·상담사 DAILY 는 _그 날짜_(민용일)의 간지다 — 출생 순간이 아니라 날짜에 붙는 값이다.
 
-**위치:** 시진 경계 [`saju.ts`](./saju.ts) `HOUR_RANGES` + [`timezone.ts`](./timezone.ts) `meanSolarMinuteOfDay`·`solarTimeCorrectionMinutes`(보정 SSOT)·`zoneReferenceLongitude`, 일주 경계는 [`dayPillar.ts`](./dayPillar.ts)(민용일 JDN). 캘린더 시진 신호([`calendar-engine/extractors/saju-hour.ts`](../calendar-engine/extractors/saju-hour.ts) `hourSegmentsForLocalDay`)도 같은 규칙이다 — 같은 `solarTimeCorrectionMinutes` 로 민용일 하루 [00:00, 24:00) 를 시진으로 자르고, 자정을 넘는 子時는 이른·늦은 두 조각으로 나눠 _둘 다 그날 일간_ 의 時干(五鼠遁)을 쓴다(엔진 감사 E9 · X3). 경계는 평균태양시가 홀수 정시를 지나는 _절대 instant_ 이고, 창은 그 instant 의 _그 순간_ offset 으로 옮긴 벽시계다 — 서머타임 전환일에도 하루 내내 맞고(재감사 TP-9), 겹치는 벽시계 분은 출생 instant 와 같이 첫 번째 instant 로 읽어 어느 벽시계 분이든 캘린더 시진 = 본명 시주다. 전환 없는 날은 `hourSegmentsForCivilDay`(보정분 하나)와 같다. Day 화면 시진 줄은 이 실제 창(서울 子 23:32–01:32)을 보여 주고, 상승궁은 그 창 한가운데 순간에서 구한다(재감사 TP-8). 골든: `tests/lib/saju/determinism-golden.test.ts`, `tests/lib/saju/doctrine-dayBoundary.test.ts`, `tests/golden/saju.golden.test.ts` (G10·G12·G24–G26c·G28–G30).
+**위치:** 시진 경계 [`saju.ts`](./saju.ts) `HOUR_RANGES` + [`timezone.ts`](./timezone.ts) `meanSolarWallMs`·`meanSolarMinuteOfDay`·`solarTimeCorrectionMinutes`(보정 SSOT)·`zoneReferenceLongitude`, 일주 경계는 [`timezone.ts`](./timezone.ts) `sajuDayOfInstant`·`SAJU_DAY_BOUNDARY_LMT_MIN` → [`dayPillar.ts`](./dayPillar.ts)(JDN). 캘린더 시진 신호([`calendar-engine/extractors/saju-hour.ts`](../calendar-engine/extractors/saju-hour.ts) `hourSegmentsForLocalDay`)도 같은 규칙이다 — 같은 `solarTimeCorrectionMinutes` 로 민용일 하루 [00:00, 24:00) 를 시진으로 자르고, 각 조각의 時干은 그 조각의 _사주 날짜_(`sajuDayOfInstant`, 조각 한가운데 instant) 일간에서 五鼠遁으로 나온다. 자정을 넘는 지지(서울 子)는 이른·늦은 두 조각인데, 子初換日이라 두 조각은 서로 다른 사주 날짜다 — 이른 조각(00:00–01:32)은 그날 일간, 늦은 조각(23:32–24:00)은 _다음 날_ 일간의 時干을 쓴다(엔진 감사 E9 · X3, ST-1). 경계는 평균태양시가 홀수 정시를 지나는 _절대 instant_ 이고, 창은 그 instant 의 _그 순간_ offset 으로 옮긴 벽시계다 — 서머타임 전환일에도 하루 내내 맞고(재감사 TP-9), 겹치는 벽시계 분은 출생 instant 와 같이 첫 번째 instant 로 읽어 어느 벽시계 분이든 캘린더 시진 = 본명 시주다. 전환 없는 날은 `hourSegmentsForCivilDay`(보정분 하나)와 같다. Day 화면 시진 줄은 실제 시계 창(서울 子 23:32–01:32)을 보여 주고, 자정에서 나뉜 두 조각은 서로 다른 時柱라 그날 안 조각 구간(`00:00–01:32`·`23:32–24:00`)으로 적는다(오너 O-2). 상승궁은 그 조각이 속한 시진 한 번의 한가운데 순간에서 구한다(재감사 TP-8). 골든: `tests/lib/saju/determinism-golden.test.ts`, `tests/lib/saju/doctrine-dayBoundary.test.ts`(분 단위 속성 · 이름 붙은 경계 케이스), `tests/golden/saju.golden.test.ts` (G08·G09·G10·G11·G12·G24–G26c·G28–G30), 외부 대조 `tests/lib/saju/pillars.externalCrossCheck.test.ts`(lunar-javascript sect 1).
 
-> ✅ **2026-10 수정 — 민용일 분리.** 2026-06-06 에 "네 기둥 모두 보정된 instant
-> 기준" 으로 통일한 변경이 일주까지 끌고 와 위 민용일 규칙을 깼다. 경도를 넘기면
+> ✅ **2026-12 수정 — 子初換日 (ST-1 · ST-2).** 2026-10 수정 이후 일주는 민용일(입력한 날짜의
+> 시계 자정)이었고 시주는 평균태양시였다 — 일주와 시주가 서로 다른 틀이라 세 무리가 정통 자평과
+> 어긋났다: 평균태양시 23:00–24:00 출생(다음 날이어야 하는데 그날 일주, ST-1 — 1990-12-31 23:59
+> 서울이 庚午/丙子), 시계는 자정을 넘었지만 평균태양시는 아직 전날인 출생(KDT 1987–88·마드리드
+> 여름·카슈가르 — 1987-07-20 00:15 KDT 가 庚午, ST-2), 표준자오선 동쪽의 시계 23:41–24:00
+> (도쿄·시드니). 출생의 약 2–4%.
+>
+> **수정:** 일주 = (평균태양시 + 60분)의 날짜(`sajuDayOfInstant`), 時干은 그 일간에서. 시주와
+> 같은 `meanSolarWallMs` 를 읽어 반올림까지 같다. 캘린더 시진의 時干도 같은 함수(조각마다 사주
+> 날짜)라 캘린더 時柱 = 본명 시주. 매일 운세 푸시의 본명 일주도 `calculateSajuData` 를 거쳐 같다.
+> 독립 대조: lunar-javascript 1.7.8 `EightChar.setSect(1)` 에 평균태양시를 넣은 값과 표본 314건
+> (야간 3,014건) 비교(`pillars.externalCrossCheck.test.ts`). 캐시는 `SAJU_ENGINE_VERSION` 6 으로
+> 무효화한다.
+> 가드: `tests/lib/saju/doctrine-dayBoundary.test.ts`(23:00 경계 분 단위 속성, 경계 분 반올림,
+> 이름 붙은 케이스), `tests/golden/saju.golden.test.ts`(G08·G09·G11), 캘린더
+> `tests/lib/calendar-engine/extractors/saju-hour.{solar,dst}.test.ts`(본명 시주 패리티)
+>
+> ✅ **2026-10 수정 — 민용일 분리** (2026-12 子初換日로 대체). 2026-06-06 에 "네 기둥 모두 보정된 instant
+> 기준" 으로 통일한 변경이 일주까지 끌고 와 일주가 평균태양시 _자정_(子正)에 바뀌었다. 경도를 넘기면
 > LMT 만큼 일 경계가 밀려 위 골든(`1991-01-01 00:01 → 日 辛未`)이 日 庚午(전날)로
 > 나왔다. 영향 폭 = |LMT 보정| — 서울 32분 · 부산 24분 · 인천 33분, 표준자오선
 > 동쪽(도쿄 +19분)은 자정 직전. 하루 24~33분 ≈ 출생의 약 2.2%.
@@ -56,9 +77,9 @@
 > 방향·대운수도 함께 바뀌었다. 답이 timezone 라벨에 의존하기까지 했다(같은 instant
 > 2020-02-04T11:00Z · lon 75.99 → Asia/Shanghai 己亥, Asia/Urumqi 庚子).
 >
-> **지금 규칙:** 시주 lookup 만 평균태양시(`meanSolarMinuteOfDay`)를 쓴다. 년주·월주·
-> 대운수는 생 UT 출생 instant(`birthDateTime`)를 절입 instant 와 비교한다(§2·§3·§13·
-> §15). 일주와 만 나이 생일은 민용일(§14).
+> **지금 규칙:** 시주 lookup 과 일주의 날 경계만 평균태양시(`meanSolarMinuteOfDay`·
+> `sajuDayOfInstant`, 2026-12 子初換日)를 쓴다. 년주·월주·대운수는 생 UT 출생
+> instant(`birthDateTime`)를 절입 instant 와 비교한다(§2·§3·§13·§15). 만 나이 생일은 민용일(§14).
 > 가드: `tests/lib/saju/solarTermFrame.test.ts` (1900–2050 전 절기 ±5분),
 > `tests/golden/saju.golden.test.ts` (G03·G05·G06·G07·G21·G23·G25·G27)
 >
@@ -72,7 +93,8 @@
 > (date-fns-tz)와 점성(dayjs.tz)은 공백·겹침 시각을 서로 다르게 풀었고, dayjs 는 겹침
 > offset 을 서버의 현재 DST 상태로 골랐다. **수정:** 위 규칙 하나 — 출생 instant 는
 > `resolveBirthInstant`, 시주는 UT + 경도 × 4분(경도 미상은 존 기준 경도), 일주는 입력한
-> 민용일. 시각 문자열은 `parseHourMinute` 하나로 읽는다('9:05' ≡ '09:05').
+> 민용일(2026-12 부터 子初換日 — 같은 평균태양시의 23:00 경계). 시각 문자열은 `parseHourMinute`
+> 하나로 읽는다('9:05' ≡ '09:05').
 
 ---
 
@@ -123,18 +145,19 @@ const sajuYear = birthDateTime.getTime() < ipchunUTC.getTime() ? year - 1 : year
 
 ---
 
-## 4. 일주(日柱) 자정 — 출생지 timezone 의 민용일
+## 4. 일주(日柱) 경계 — 출생지 평균태양시 23:00 (子初換日)
 
-**선택:** 일주는 **출생지 timezone 의 민용일(civil day) 자정**에 바뀐다 — 입력한 출생 날짜 그대로를 Julian Day Number(JDN)로 센다(2000-01-01 = 戊午 기준, 결정적). KST 자정이 아니고, 진경도(평균태양시) 보정도 넣지 않는다(§1, OD-1). 출생 instant 에서 날짜를 다시 읽지도 않는다 — 자정에 걸친 서머타임 공백도 입력한 날의 일주다(§1).
+**선택:** 일주는 **출생지 평균태양시 23:00**(子時 시작)에 바뀐다 — 사주 날짜 = (평균태양시 + 60분)의 달력 날짜(`sajuDayOfInstant`)를 Julian Day Number(JDN)로 센다(2000-01-01 = 戊午 기준, 결정적). KST 자정도, 입력한 날짜의 시계 자정(민용일)도 아니다(§1). 평균태양시는 시주와 같은 `meanSolarWallMs`(UT + 경도 × 4분, 보정분 정수 분)다. 년·월은 이 규칙과 무관하다(OD-1).
 
-- 예: `1990-06-15 14:30 America/Los_Angeles` → 日 辛亥 (LA 민용일 06-15). 같은 instant 는 KST 로 06-16 06:30 이라 'KST 자정' 규칙이면 壬子 가 된다 — 그 규칙은 쓰지 않는다.
-- 경도(`longitude`)는 시주에만 들어간다(§1·§5). 서울 00:00–00:32 출생도 경도와 무관하게 그날 일주.
+- 예: `1990-06-15 14:30 America/Los_Angeles` → 日 辛亥 (LA 평균태양시 06-15 13:37). 같은 instant 는 KST 로 06-16 06:30 이라 'KST 자정' 규칙이면 壬子 가 된다 — 그 규칙은 쓰지 않는다.
+- 경도(`longitude`)는 시주와 일주의 날 경계에 들어간다(§1·§5). 서울 00:00–00:32 출생은 평균태양시 전날 23:28~ 라 이미 그날 子時 — 그날 일주. 서울 23:32–24:00 출생은 다음 날 일주.
+- 시간 미상(정오 앵커)은 보정이 ±4시간(60° 한계) 안이라 23:00 에 닿지 않는다 — 입력한 날짜의 일주(§5).
 
-**위치:** [`saju.ts`](./saju.ts) `calculateSajuData` 의 '일기둥' 블록 (`computeDayPillarIndices(civilY, civilM, civilD)`), [`dayPillar.ts`](./dayPillar.ts) (JDN 계산)
+**위치:** [`saju.ts`](./saju.ts) `calculateSajuData` 의 '일기둥' 블록 (`computeDayPillarIndices(sajuDay.y, sajuDay.m, sajuDay.d)`, `sajuDay = sajuDayOfInstant(birthDateTime, longitude, timezone)`), [`timezone.ts`](./timezone.ts) `sajuDayOfInstant`·`SAJU_DAY_BOUNDARY_LMT_MIN`, [`dayPillar.ts`](./dayPillar.ts) (JDN 계산)
 
-**자정 경계 잠금:** [`determinism-golden.test.ts`](../../../tests/lib/saju/determinism-golden.test.ts) — 1990-12-31 23:59 vs 1991-01-01 00:01 KST 두 케이스, LA 1990-06-15 14:30 → 辛亥. [`doctrine-dayBoundary.test.ts`](../../../tests/lib/saju/doctrine-dayBoundary.test.ts) — 경도 × 하루 전수, 도쿄 23:50·LA 22:00 이 현지 민용일 JDN 과 같음.
+**경계 잠금:** [`determinism-golden.test.ts`](../../../tests/lib/saju/determinism-golden.test.ts) — 1990-12-31 23:59 vs 1991-01-01 00:01 KST(둘 다 辛未 戊子), 1988-12-01 23:45 → 辛卯, LA 1990-06-15 14:30 → 辛亥. [`doctrine-dayBoundary.test.ts`](../../../tests/lib/saju/doctrine-dayBoundary.test.ts) — 평균태양시 23:00 경계 분 단위 속성(카슈가르·마드리드·서울·도쿄·시드니), 경계 분 반올림(23:31/23:32), 이름 붙은 케이스(1961 공백·상파울루 2018 공백·뉴욕 2015 겹침·카슈가르·마드리드 CEST·KDT 1987), 도쿄 23:50·LA 22:00 의 사주 날짜 JDN.
 
-> ℹ️ 2026-11 이전 이 절은 'KST 자정 + 선택적 경도 보정'이라고 적혀 있었다. 코드는 2026-10 수정(§1) 이후 줄곧 출생지 민용일이었고, 문서만 남아 있었다(엔진 감사 F6).
+> ℹ️ 2026-11 이전 이 절은 'KST 자정 + 선택적 경도 보정'이라고 적혀 있었다(엔진 감사 F6). 2026-11~12 에는 '출생지 민용일 자정'이었다 — 2026-12 子初換日(§1)로 바뀌었다.
 
 ---
 
@@ -152,7 +175,7 @@ const sajuYear = birthDateTime.getTime() < ipchunUTC.getTime() ? year - 1 : year
   - 점성은 `placeUnreliable`(시각 _또는_ 출생지 미상)로 ASC·MC·하우스와 그 파생(프로펙션, lot·ZR, Almuten, 앵글 대상 어스펙트)을 막는다 — 캘린더는 `buildCalendar` 가 `isPlaceDependentSignal` 신호를 거르고 컨텍스트의 lot·ZR·Almuten 을 비운다(CALCULATION_SPEC §6).
   - 가드: `tests/lib/destiny/sajuFacts.timeUnknown.test.ts`
 - **시간 미상 계산 앵커 = 정오(12:00)** — SSOT [`birthTimeAnchor.ts`](./birthTimeAnchor.ts) (`resolveBirthTimeAnchor`/`isBirthTimeUnknown`). 앵커는 **년·월·일주와 대운을 고정하는 데만** 쓴다(삼주 분석의 시주로 쓰지 않는다). **미상이면 넘어온 시각 문자열은 무시한다** — `calculateSajuData(…, { timeUnknown: true })` 와 `collectSajuFacts({ birthTimeUnknown: true })` 는 `'03:00'`·`'23:30'`·`''` 모두 정오로 바꿔 계산한다(재감사 SP-2 · SDR-08: 예전엔 빈 문자열만 바꿔, 1988-07-07 서울 남자 `'03:00'`+미상이 小暑 전으로 떨어져 月 戊午·대운수 1, 정오는 己未·대운수 10). 빈 시각 문자열도 정오로 앵커하고 미상으로 본다 — `calculateSajuData('1988-07-07', '')` 는 예전 00:00 앵커로 月 戊午 였으나 이제 '12:00' 과 같은 己未(엔진 감사 F15). 절입일엔 앵커 시각이 절입 전/후를 갈라 **월주·년주**가 달라진다(자정 앵커는 대개 절입 전) — 서비스마다 앵커가 다르면 같은 사람의 사주가 갈린다. 실제로 궁합/상담사/캘린더 세션 경로가 `'00:00'` 앵커를 써서 통합리포트(정오)와 다른 사주를 내던 버그의 원인. 정오는 ASC/하우스 범위의 중간값이기도 하다. 시간 미상 입력을 엔진(사주·점성)에 넣는 모든 경로는 이 헬퍼를 거칠 것.
-  - ℹ️ **2026-10 이후 일주는 앵커와 무관하다** (§1 민용일 분리). 예전엔 자정 앵커가 일주까지 전날로 밀었고 그게 정오 앵커 근거의 절반이었는데, 그 밀림 자체가 버그였다. 남은 근거(절입일 월주·ASC 중간값)로 정오 앵커는 유지한다. 가드: `tests/lib/saju/birthTimeAnchor.test.ts`
+  - ℹ️ **일주는 앵커와 무관하다** (2026-10 §1 민용일 분리, 2026-12 子初換日에서도 그대로). 예전엔 자정 앵커가 일주까지 전날로 밀었고 그게 정오 앵커 근거의 절반이었는데, 그 밀림 자체가 버그였다. 子初換日에서 정오 앵커(서울 평균태양시 11:28)는 사주 날짜의 한가운데라 시계 00:00 ~ 평균태양시 23:00 직전까지 모두 같은 일주다. 남은 근거(절입일 월주·ASC 중간값)로 정오 앵커는 유지한다. 가드: `tests/lib/saju/birthTimeAnchor.test.ts`
 - **미상 판정은 tri-state** — 명시 플래그(`birthTimeUnknown`: UserProfile/SavedPerson DB 컬럼, URL `birthTimeUnknown=1|0`·`tu=1|0`, 폼 상태)가 boolean 이면 신뢰한다: `false` + `'00:00'` 은 **실제 자정 출생**(자정 그대로 계산, 시주 유효). 플래그 미보존(레거시 행/링크, NULL)은 `'00:00'`=미상 휴리스틱으로 폴백.
 
 **위치:** [`saju.ts`](./saju.ts) 시기둥 블록·`CalculateSajuOptions`, [`sajuFacts.ts`](../destiny/sajuFacts.ts) 및 호출처
@@ -451,4 +474,5 @@ isForward = (yearStem이 양 && male) || (yearStem이 음 && female)
 - 2026-11: 재감사 G2 — 캘린더 날짜의 세운·월운은 출생지 민용 날짜 + 절입일 규칙(절입이 든 현지 날이 새 기둥), 사주 기간 추출기·월 티어 머리말이 `periodPillars` 하나를 읽고, 대운 창은 만 나이 생일 경계(§3.1, TP-2·TP-3·TP-7).
 - 2026-11: 재감사 G3 — 상담사 '오늘' = 보는 사람 현지 날짜 D, 세운·월운은 캘린더 셀과 같은 `pillarsForLocalDate(D, 출생 tz)`, 대운·만 나이·트랜짓은 출생 tz 의 D 정오(§3.1, TP-4·TP-5·CNS-1). Life '올해' 세운 줄도 같은 헬퍼.
 - 2026-11: 재감사 G4 — 천라지망 짝 규칙·캘린더 짝 완성 활성, 괴강 일주 학파, 현침 글자 모양 규칙, 상담사 신살 화이트리스트 = 엔진 이름(§8.1, SDR-03~06). 캘린더 삼합·방합은 국 완성만·두 지지는 왕지 반합만, 띠 표면 민속 예외, 암합 화기 파합자 대칭(§8.2, SDR-01·02). 십신 음양 필수(§7, TP-1).
+- 2026-12: ST-1·ST-2 — 子初換日. 일주는 평균태양시 23:00(子時 시작)에 바뀌고(사주 날짜 = 평균태양시 + 60분의 날짜, `sajuDayOfInstant`), 時干은 그 일간에서. 시주와 같은 `meanSolarWallMs`·같은 정수 분 반올림(§1·§4). 캘린더 시진의 時干도 조각별 사주 날짜(자정에서 나뉜 두 子 조각은 서로 다른 時柱). lunar-javascript sect 1 외부 대조 테스트 `pillars.externalCrossCheck`. `SAJU_ENGINE_VERSION` 6.
 - 2026-11: 재감사 G12 — 현침은 모든 룰셋에서 같은 글자 모양 규칙(오너 결정 18, §8.1): /api/saju 의 `ruleSet: 'your'` 도 未 를 더하지 않아 사주 화면·리포트·캘린더가 같은 현침을 낸다. Life 대운 천라지망도 캘린더와 같은 짝 완성 규칙(§8.1). 본명 컨텍스트 빌드는 주입형 now 를 받고(대운 목록 길이, §14), NatalContextCache 키는 만 100세 이상이면 만 나이를 접는다.

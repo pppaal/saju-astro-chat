@@ -8,7 +8,8 @@
  *
  * 기대값은 엔진 없이 만든다: 벽시계 분 → instant 는 이 파일의 Intl 해석기(RFC 5545 — 겹침은
  * 첫 번째, 공백 분은 비교에서 뺀다), 평균태양시 = UT + round(경도×4), 지지 = 子 23:00–01:00,
- * 時干 = 그 민용일 일간(JDN 순환, 2000-01-01 = 戊午)에서 五鼠遁.
+ * 時干 = 그 *사주 날짜*(子初換日 — 평균태양시 + 60분의 날짜, CONVENTIONS §1) 일간(JDN 순환,
+ * 2000-01-01 = 戊午)에서 五鼠遁. 엔진(calculateSajuData)과의 대조는 아래 속성 테스트가 한다.
  */
 import { describe, it, expect } from 'vitest'
 import sajuHourExtractor, {
@@ -92,10 +93,15 @@ function expectedPillar(dayIso: string, wallMin: number, tz: string, lon: number
   const [y, m, d] = dayIso.split('-').map(Number)
   const t = firstInstant(Date.UTC(y, m - 1, d) + wallMin * 60_000, tz)
   if (t === null) return null
-  const utMin = Math.floor((((t % 86_400_000) + 86_400_000) % 86_400_000) / 60_000)
-  const solar = (((utMin + Math.round(lon * 4)) % 1440) + 1440) % 1440
+  // 평균태양시 벽시계(UTC epoch 로 적은 수) = UT(분 내림) + round(경도×4)분.
+  const solarMs = Math.floor(t / 60_000) * 60_000 + Math.round(lon * 4) * 60_000
+  const solar = Math.floor((((solarMs % 86_400_000) + 86_400_000) % 86_400_000) / 60_000)
   const b = Math.floor(((solar + 60) % 1440) / 120)
-  const dayStem = (((jdn(y, m, d) - 2451545 + 54) % 60) + 60) % 10
+  // 子初換日 — 사주 날짜 = 평균태양시 + 60분의 날짜(23:00 에 날이 바뀐다).
+  const sd = new Date(solarMs + 60 * 60_000)
+  const dayStem =
+    (((jdn(sd.getUTCFullYear(), sd.getUTCMonth() + 1, sd.getUTCDate()) - 2451545 + 54) % 60) + 60) %
+    10
   return STEMS[((dayStem % 5) * 2 + b) % 10] + BRANCHES[b]
 }
 
@@ -260,17 +266,41 @@ describe('saju-hour 전환 없는 날 — 예전과 같은 한 보정분 경로'
     }
   })
 
-  it('실제 시계 창 — 서울 子 는 두 조각 모두 23:32–01:32, 한가운데는 그날 00:32 KST', () => {
+  it('실제 시계 창 — 서울 子 두 조각은 서로 다른 子時 한 번(子初換日), 라벨은 그날 안 구간', () => {
     const zi = extractAll('2026-11-25', 126.978, 'Asia/Seoul').filter(
       (s) => s.evidence.detail.hourBranch === '子'
     )
     expect(zi).toHaveLength(2)
-    for (const s of zi) {
-      expect(s.evidence.detail.clockStart).toBe('23:32')
-      expect(s.evidence.detail.clockEnd).toBe('01:32')
-      expect(s.evidence.detail.centerUtc).toBe('2026-11-24T15:32:00.000Z')
-      expect(s.evidence.detail.windowLabel).toBe('23:32–01:32 (자시)')
+    const [early, late] = zi.sort((a, b) => Date.parse(a.active.start) - Date.parse(b.active.start))
+    // 자정 직후 조각 — 11-24 23:32 에 시작한 子時(사주 날짜 11-25), 한가운데 11-25 00:32 KST.
+    expect(early.evidence.detail).toMatchObject({
+      clockStart: '23:32',
+      clockEnd: '01:32',
+      pieceStart: '00:00',
+      pieceEnd: '01:32',
+      centerUtc: '2026-11-24T15:32:00.000Z',
+      windowLabel: '00:00–01:32 (자시)',
+      segment: 'early',
+    })
+    // 자정 직전 조각 — 11-25 23:32 에 시작한 子時(사주 날짜 11-26), 한가운데 11-26 00:32 KST.
+    expect(late.evidence.detail).toMatchObject({
+      clockStart: '23:32',
+      clockEnd: '01:32',
+      pieceStart: '23:32',
+      pieceEnd: '24:00',
+      centerUtc: '2026-11-25T15:32:00.000Z',
+      windowLabel: '23:32–24:00 (자시)',
+      segment: 'late',
+    })
+    // 두 조각은 다른 사주 날짜라 時柱가 다르다 — 각각 본명 시주와 같다.
+    const natalAt = (date: string, time: string) => {
+      const r = calculateSajuData(date, time, 'male', 'solar', 'Asia/Seoul', false, 126.978)
+      return `${r.timePillar.heavenlyStem.name}${r.timePillar.earthlyBranch.name}`
     }
+    expect(early.evidence.pillars[0]).toBe(natalAt('2026-11-25', '00:10'))
+    expect(late.evidence.pillars[0]).toBe(natalAt('2026-11-25', '23:40'))
+    expect(late.evidence.pillars[0]).toBe(natalAt('2026-11-26', '00:10'))
+    expect(late.evidence.pillars[0]).not.toBe(early.evidence.pillars[0])
     // 명목 라벨(startHour·'23-1시')은 더 싣지 않는다.
     for (const s of extractAll('2026-11-25', 126.978, 'Asia/Seoul')) {
       expect(s.evidence.detail).not.toHaveProperty('startHour')
