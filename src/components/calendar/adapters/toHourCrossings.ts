@@ -18,7 +18,7 @@
 import type { CalendarCell } from '@/lib/calendar-engine/types'
 import type { ZodiacKo } from '@/lib/astrology/foundation/types'
 import { calcHouses } from '@/lib/astrology/foundation/houses'
-import { natalToJD } from '@/lib/astrology/foundation/shared'
+import { isoToJD, natalToJD } from '@/lib/astrology/foundation/shared'
 import { formatLongitude } from '@/lib/astrology/foundation/utils'
 import { lookupCrossMapping } from '@/lib/calendar-engine/data/saju-astro-mapping'
 import {
@@ -106,9 +106,21 @@ const SIGN_RULER: Record<ZodiacKo, string> = {
 }
 
 interface HourSignalDetail {
+  /** 구 셀(엔진이 실제 창을 싣기 전) — 명목 시작 시. */
   startHour?: number
   windowLabel?: string
   hourBranch?: string
+  hourStem?: string
+  /** 그 시진 한 번(2시간)의 실제 시계 창 'HH:MM' — saju-hour 추출기(재감사 TP-8). */
+  clockStart?: string
+  clockEnd?: string
+  /** 자정에서 나뉜 조각의 그날 안 시계 구간 'HH:MM'(끝은 '24:00' 가능). */
+  pieceStart?: string
+  pieceEnd?: string
+  /** 그 시진의 평균태양시 한가운데 instant(UTC ISO) — 상승궁을 구하는 순간. */
+  centerUtc?: string
+  /** 자정에서 나뉜 조각이면 그 조각 표식('early' | 'late'). */
+  segment?: string
 }
 
 /**
@@ -126,40 +138,67 @@ export function buildHourCrossings(
   const [year, month, date] = focusDayIso.split('-').map(Number)
   if (!year || !month || !date) return []
 
-  const hourSigs = dayCell.signals.filter((s) => s.kind === 'pillar-sibsin' && s.layer === 'hourly')
+  // 시각순 — 엔진 신호의 실제 창 시작(자정에서 나뉜 지지는 00:00 조각이 먼저). 엔진은 더 이상
+  // detail.startHour 를 싣지 않으므로(재감사 TP-8) 그 값으로 정렬하면 모두 0시로 몰린다.
+  const hourSigs = dayCell.signals
+    .filter((s) => s.kind === 'pillar-sibsin' && s.layer === 'hourly')
+    .sort((a, b) => Date.parse(a.active.start) - Date.parse(b.active.start))
 
-  const rows: Array<HourCrossItem & { startHour: number }> = []
+  const rows: HourCrossItem[] = []
+  // 같은 時柱의 두 조각(자정에서 나뉜 지지)은 한 줄 — 시각순 첫 조각을 남긴다. 조각마다
+  // 時柱가 다르면 각자 한 줄이 되고, 라벨은 그날 안 조각 구간(pieceStart–pieceEnd)이다.
+  const seenPillar = new Set<string>()
   for (const s of hourSigs) {
     const det = (s.evidence?.detail ?? {}) as HourSignalDetail
-    const startHour = typeof det.startHour === 'number' ? det.startHour : 0
+    if (det.hourBranch && det.hourStem) {
+      const pillarKey = `${det.hourStem}${det.hourBranch}`
+      if (seenPillar.has(pillarKey)) continue
+      seenPillar.add(pillarKey)
+    }
+    const startHour =
+      typeof det.startHour === 'number'
+        ? det.startHour
+        : det.clockStart
+          ? Number(det.clockStart.slice(0, 2))
+          : 0
+    // KO 라벨은 엔진이 만든 실제 창 라벨(windowLabel — '23:32–01:32 (자시)').
     const when = det.windowLabel ?? `${startHour}시`
     const sibsin = s.evidence?.sibsin ?? ''
 
     // en 시진 라벨 + en narrative — 한자 시지 → 한글 키로 HOUR_BRANCH_NARRATIVE 룩업.
     const branchHangul = det.hourBranch ? HANJA_TO_HANGUL[det.hourBranch] : undefined
     const nar = branchHangul ? HOUR_BRANCH_NARRATIVE[branchHangul] : undefined
-    const whenEn = nar?.windowEn ?? when
+    // EN 라벨은 KO 와 같은 실제 시계 구간 — 자정에서 나뉜 조각은 그날 안 구간, 아니면 시진 창.
+    const span =
+      det.segment && det.pieceStart && det.pieceEnd
+        ? `${det.pieceStart}–${det.pieceEnd}`
+        : det.clockStart && det.clockEnd
+          ? `${det.clockStart}–${det.clockEnd}`
+          : undefined
+    const whenEn = nar ? (span ? `${span} (${nar.nameEn})` : nar.nameEn) : (span ?? when)
     // 시지가 사전에 매핑되면 시진 narrative 를, 아니면(미매핑 한자) KO 가 s.korean 을
     // 쓰는 것과 대칭으로 s.english 로 폴백 — EN narrative 가 비지 않게 한다.
     const narrativeEn = branchHangul ? pickHourNarrative(branchHangul, s.polarity, 'en') : s.english
 
-    // 시진 한가운데 시각(시계 기준) 의 상승궁. 2시간 창이라 start+1 이 대표.
-    const repHour = (startHour + 1) % 24
+    // 그 시진 한가운데 순간의 상승궁 — 엔진의 평균태양시 한가운데 instant(centerUtc). 구 셀
+    // (centerUtc 없음)만 명목 시각 start+1 시의 벽시계로 구한다.
     let risingSignKo = ''
     let risingSignEn = ''
     let ruler = ''
     let rulerEn = ''
     try {
-      const jd = natalToJD({
-        year,
-        month,
-        date,
-        hour: repHour,
-        minute: 0,
-        latitude: loc.latitude,
-        longitude: loc.longitude,
-        timeZone: loc.timeZone,
-      })
+      const jd = det.centerUtc
+        ? isoToJD(det.centerUtc, 'UTC')
+        : natalToJD({
+            year,
+            month,
+            date,
+            hour: (startHour + 1) % 24,
+            minute: 0,
+            latitude: loc.latitude,
+            longitude: loc.longitude,
+            timeZone: loc.timeZone,
+          })
       const houses = calcHouses(jd, loc.latitude, loc.longitude)
       const sign = formatLongitude(houses.ascendant).sign as ZodiacKo
       risingSignKo = SIGN_KO[sign] ?? sign
@@ -190,14 +229,8 @@ export function buildHourCrossings(
       matched,
       crossMeaning: matched ? mapping?.meaning.ko : undefined,
       crossMeaningEn: matched ? mapping?.meaning.en : undefined,
-      startHour,
     })
   }
 
   return rows
-    .sort((a, b) => a.startHour - b.startHour)
-    .map(({ startHour, ...rest }) => {
-      void startHour
-      return rest
-    })
 }

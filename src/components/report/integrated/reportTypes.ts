@@ -62,6 +62,10 @@ export interface ReportData {
   astro: {
     sect: string
     houseSystem: string
+    /** 출생시각/출생지 미상 — ASC·MC·하우스는 산출 불가. planets/extraPoints 의 house 는
+     *  미상 표식 0 이고 houses 는 빈 배열 — UI 는 '0H'·'빈 하우스'로 그리지 않는다
+     *  (CALCULATION_SPEC §6, 감사 CR-5). 옛 샘플 호환 위해 optional. */
+    placeUnreliable?: boolean
     // 출생시각/출생지 미상(placeUnreliable) 시 ASC·MC 는 산출 불가 → null.
     // 미상 앵커 폴백 각을 가짜로 채우지 않는다(astroFacts 의 의도적 null-out 을 그대로 보존).
     ascendant: { lon: number | null; sign: string | null; deg: string }

@@ -77,8 +77,8 @@ export interface DestinypalUser {
   geokgukStatus?: string
   /** 일간 뿌리 정통화 한 줄 — "월령 寅 실령 · 통근 얇음" */
   rootStatus?: string
-  /** 섹트 (낮/밤) — DestinyUserSummary.sect (literal 'day'|'night') 와 호환. tier 가 직접 읽음. */
-  sectKind: 'day' | 'night'
+  /** 섹트 (낮/밤) — DestinyUserSummary.sect (literal 'day'|'night') 와 호환. tier 가 직접 읽음. 출생시각 미상이면 null. */
+  sectKind: 'day' | 'night' | null
   /**
    * Almuten Figuris — DestinyAlmutenFiguris shape (planet + score + runnerUps).
    * 본명 5점 합산 dignity 점수 — UI 가 직접 읽음.
@@ -227,7 +227,7 @@ const LOT_KO: Record<ArabicLotName, string> = {
 
 /**
  * NatalContext.astro.lots (house 포함) → DestinyArabicLot[].
- * sect 는 NatalContext.astro.sect 그대로.
+ * sect 는 NatalContext.astro.sect 그대로(출생시각 미상이면 null).
  */
 function deriveLotsFull(natal: NatalContext): DestinyArabicLot[] {
   const list = natal.astro.lots ?? []

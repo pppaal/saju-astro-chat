@@ -919,7 +919,7 @@ export function IntegratedReport({ data, cross, lang = 'ko' }: IntegratedReportP
               [t('metaTz'), tzLabel(input.timeZone)],
               [
                 t('metaHouse'),
-                `${houseSysLabel(A.houseSystem)} · ${A.sect === 'day' ? t('day') : t('night')}`,
+                `${houseSysLabel(A.houseSystem)}${A.sect ? ` · ${A.sect === 'day' ? t('day') : t('night')}` : ''}`,
               ],
             ].map(([k, v]) => (
               <div className={s.metaCell} key={k}>
@@ -1422,10 +1422,12 @@ export function IntegratedReport({ data, cross, lang = 'ko' }: IntegratedReportP
                         </div>
                       )
                     })}
-                    <div className={s.axisItem}>
-                      <span>{t('sectLab')}</span>
-                      <b>{A.sect === 'day' ? t('sectDay') : t('sectNight')}</b>
-                    </div>
+                    {A.sect && (
+                      <div className={s.axisItem}>
+                        <span>{t('sectLab')}</span>
+                        <b>{A.sect === 'day' ? t('sectDay') : t('sectNight')}</b>
+                      </div>
+                    )}
                     <div className={s.axisItem}>
                       <span>{t('houseLab')}</span>
                       <b>{houseSysLabel(A.houseSystem)}</b>
