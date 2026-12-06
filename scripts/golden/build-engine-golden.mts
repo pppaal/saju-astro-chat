@@ -10,10 +10,15 @@
  *   1. 節 instants: astronomy-engine SearchSunLongitude at λ☉ = 315° + 30°k
  *      (apparent, true ecliptic of date). Cross-checked against the KASI table
  *      to ≤ 90 s for every term used here.
- *   2. Day pillar: JDN of the civil date in the birth zone, anchored at
- *      2000-01-01 = 戊午 (index 54).
- *   3. Hour pillar: mean solar time = UT + lon × 4 min; 五鼠遁 from the civil-day
- *      stem (CONVENTIONS §1).
+ *   2. Day pillar (子初換日, CONVENTIONS §1·§4): the saju day is the date of
+ *      (UT + lon × 4 min + 60 min), so the day changes at 23:00 mean solar time,
+ *      the start of 子. JDN of that date, anchored at 2000-01-01 = 戊午 (index 54).
+ *   3. Hour pillar: mean solar time = UT + lon × 4 min; 五鼠遁 from the stem of the
+ *      saju day in reference 2 (CONVENTIONS §1). A birth at 23:00–24:00 mean solar
+ *      time takes the next day's pillar and that day's 子 stem.
+ *      This reference uses the exact longitude; the engine rounds the correction to
+ *      whole minutes, so saju cases stay at least 2 min from every 時 boundary
+ *      (hourBoundaryDistanceMin), where the two can disagree.
  *   4. 대운: floor(days / 3), minimum 1 (CONVENTIONS §13, calculationStandards
  *      daeunRounding = floor), measured from the raw UT instant. Current 대운 =
  *      the last one whose start age ≤ 만 나이 on the civil birthday in the birth
@@ -212,6 +217,14 @@ function dayPillar(y: number, mo: number, d: number) {
   const idx = (((jdn - anchor + 54) % 60) + 60) % 60
   return { idx, stem: idx % 10, name: pillar(idx % 10, idx % 12) }
 }
+/**
+ * 子初換日 saju-day pillar (reference 2): the date of mean solar time + 60 min, where
+ * mean solar time = UT + lon × 4 min, so the day changes at 23:00 mean solar time.
+ */
+function sajuDayPillar(X: number, lon: number) {
+  const t = new Date(X + lon * 4 * 60000 + 60 * 60000)
+  return dayPillar(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate())
+}
 /** Branch index from minutes in a frame where 子 = 23:00–01:00. */
 const branchFromMin = (min: number) => Math.floor(((((min + 60) % 1440) + 1440) % 1440) / 120)
 const minutesToHourBoundary = (min: number) => {
@@ -250,9 +263,8 @@ interface SajuCaseInput {
 const SAJU_NOW = '2026-11-24T03:00:00Z'
 
 function sajuProposed(c: SajuCaseInput, lon: number, X: number) {
-  const [y, mo, d] = c.date.split('-').map(Number)
   const ym = yearMonth(X)
-  const day = dayPillar(y, mo, d)
+  const day = sajuDayPillar(X, lon)
   const lmtMin = X / 60000 + lon * 4
   const hb = branchFromMin(lmtMin)
   const dw = daeun(X, ym, c.gender)
@@ -303,7 +315,10 @@ function seoulLmt30Hour(c: SajuCaseInput, X: number) {
   const dst = off - base
   // KST standard time: 子 = 23:30–01:30. KMT era or DST: clock-hour boundaries after removing DST.
   const solarMin = h * 60 + mi - dst - (!kmt && dst === 0 ? 30 : 0)
-  return hourPillar(dayPillar(y, mo, d).stem, branchFromMin(solarMin))
+  // 子初換日 in this table's own frame: the day changes where its 子 starts (solarMin 23:00).
+  const day = new Date(Date.UTC(y, mo - 1, d) + Math.floor((solarMin + 60) / 1440) * DAY_MS)
+  const stem = dayPillar(day.getUTCFullYear(), day.getUTCMonth() + 1, day.getUTCDate()).stem
+  return hourPillar(stem, branchFromMin(solarMin))
 }
 
 const SAJU_CASES: SajuCaseInput[] = [
@@ -372,7 +387,7 @@ const SAJU_CASES: SajuCaseInput[] = [
   },
   {
     id: 'G08',
-    label: 'civil day 00:01 (CONVENTIONS §1 golden)',
+    label: 'Seoul 00:01, mean solar 23:29 → same day (子初換日, CONVENTIONS §1)',
     date: '1991-01-01',
     time: '00:01',
     tz: 'Asia/Seoul',
@@ -381,7 +396,7 @@ const SAJU_CASES: SajuCaseInput[] = [
   },
   {
     id: 'G09',
-    label: 'civil day 23:59 (CONVENTIONS §1 golden)',
+    label: 'Seoul 23:59, late 子 → next day (子初換日, CONVENTIONS §1)',
     date: '1990-12-31',
     time: '23:59',
     tz: 'Asia/Seoul',
@@ -1343,7 +1358,9 @@ function buildCross() {
       dates: [...dates].sort(),
     }
   })
-  // 子時 golden for the sample month (CONVENTIONS §1: stem from the civil day).
+  // 子時 golden for the sample month (CONVENTIONS §1). The 00:00–01:32 piece of 11-02 is
+  // mean solar 23:28 (11-01) to 01:00, so under 子初換日 its saju day is 11-02 itself and the
+  // 子 stem comes from 11-02's stem; the 23:32–24:00 piece belongs to 11-03 (not pinned here).
   const d1 = dayPillar(2026, 11, 1)
   const d2 = dayPillar(2026, 11, 2)
   const lmtOffsetMin = (135 - SEOUL.lon) * 4 // KST clock − LMT
@@ -1431,9 +1448,8 @@ function buildReport() {
     gender: Gender
   ) => {
     const { ms } = resolveWall(date, time, tz)
-    const [y, mo, d] = date.split('-').map(Number)
     const ym = yearMonth(ms)
-    const day = dayPillar(y, mo, d)
+    const day = sajuDayPillar(ms, lon)
     const hp = hourPillar(day.stem, branchFromMin(ms / 60000 + lon * 4))
     const pillars = [ym.year, ym.month, day.name, hp]
     // 旬空: the two branches after the 旬 (10-day block) of the day pillar.
