@@ -17,6 +17,11 @@ const { permanentRedirect, notFound } = vi.hoisted(() => ({
   }),
 }))
 vi.mock('next/navigation', () => ({ permanentRedirect, notFound }))
+// x-locale 은 프록시가 싣는다(/ko/… 경로면 'ko'). 테스트마다 바꾼다.
+let xLocale: string | null = null
+vi.mock('next/headers', () => ({
+  headers: async () => new Headers(xLocale ? { 'x-locale': xLocale } : {}),
+}))
 
 import ZodiacCompatPage, { generateMetadata } from '@/app/compatibility/zodiac/[pair]/page'
 import { allPairSlugs } from '@/lib/compatibility/zodiacCompat'
@@ -28,7 +33,10 @@ const titleOf = async (pair: string) => {
 }
 
 describe('zodiac [pair] page — one canonical order', () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => {
+    vi.clearAllMocks()
+    xLocale = null
+  })
 
   it('308-redirects a reverse slug to the canonical slug', async () => {
     await expect(ZodiacCompatPage(props('ox-rat'))).rejects.toThrow(
@@ -37,6 +45,17 @@ describe('zodiac [pair] page — one canonical order', () => {
     expect(permanentRedirect).toHaveBeenCalledWith('/compatibility/zodiac/rat-ox')
     await expect(ZodiacCompatPage(props('rooster-rat'))).rejects.toThrow(
       'REDIRECT:/compatibility/zodiac/rat-rooster'
+    )
+  })
+
+  it('keeps the /ko prefix when the request is Korean (리뷰 UI-3)', async () => {
+    xLocale = 'ko'
+    await expect(ZodiacCompatPage(props('ox-rat'))).rejects.toThrow(
+      'REDIRECT:/ko/compatibility/zodiac/rat-ox'
+    )
+    xLocale = 'en'
+    await expect(ZodiacCompatPage(props('ox-rat'))).rejects.toThrow(
+      'REDIRECT:/compatibility/zodiac/rat-ox'
     )
   })
 

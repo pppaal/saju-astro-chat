@@ -80,10 +80,14 @@ export default async function ZodiacCompatPage({ params }: Props) {
   const parsed = parsePairSlug(pair)
   if (!parsed) notFound()
   const canonicalSlug = canonicalPairSlug(parsed.a, parsed.b)
-  if (pair !== canonicalSlug) permanentRedirect(`/compatibility/zodiac/${canonicalSlug}`)
-  const { a, b } = canonicalPair(parsed.a, parsed.b)
   const locale = await getServerLocale()
   const isKo = locale === 'ko'
+  // 한국어 요청(/ko/… 또는 KO 로케일)은 한국어 정규 URL 로 — 베어 경로로 보내면 쿠키 없는
+  // 크롤러가 /ko 역순 슬러그에서 영어 페이지를 받는다(리뷰 UI-3).
+  if (pair !== canonicalSlug) {
+    permanentRedirect(`${isKo ? '/ko' : ''}/compatibility/zodiac/${canonicalSlug}`)
+  }
+  const { a, b } = canonicalPair(parsed.a, parsed.b)
   const c = computeZodiacCompat(a, b)
   const tint = tintForScore(c.score)
 
