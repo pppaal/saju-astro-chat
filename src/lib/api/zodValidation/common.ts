@@ -9,16 +9,26 @@ import { isExistingLunarDate } from '@/lib/saju/lunarDate'
 
 const validTimezoneCache = new Set<string>()
 const invalidTimezoneCache = new Set<string>()
+/**
+ * 캐시 상한 — 익명 페이지(/calendar · /destiny ?tz=)도 이 검사를 거치므로 임의 문자열(무효 존,
+ * 대소문자만 바꾼 유효 존)로 Set 이 끝없이 자라지 않게 한다. 넘치면 비운다(재검사 비용만 든다).
+ */
+const TIMEZONE_CACHE_MAX = 1000
+
+function remember(cache: Set<string>, tz: string): void {
+  if (cache.size >= TIMEZONE_CACHE_MAX) cache.clear()
+  cache.add(tz)
+}
 
 function isValidTimezone(tz: string): boolean {
   if (validTimezoneCache.has(tz)) return true
   if (invalidTimezoneCache.has(tz)) return false
   try {
     Intl.DateTimeFormat(undefined, { timeZone: tz })
-    validTimezoneCache.add(tz)
+    remember(validTimezoneCache, tz)
     return true
   } catch {
-    invalidTimezoneCache.add(tz)
+    remember(invalidTimezoneCache, tz)
     return false
   }
 }

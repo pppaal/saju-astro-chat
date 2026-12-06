@@ -569,8 +569,9 @@ export const compatibilityCounselorRequestSchema = z.object({
   // 두고, 사용자가 돌아오면 /result?turnId=… 로 복원한다.
   turnId: z.string().max(80).optional(),
   // 보는 사람 기기 시간대 — 상담사 '오늘'(세운·대운·만 나이의 날짜)의 기준. 운명상담사와
-  // 같은 규칙(resolveViewerTimezone): 없으면 첫 사람(A)의 출생 tz.
-  userTimezone: timezoneSchema.optional(),
+  // 같은 규칙(resolveViewerTimezone): 없으면 첫 사람(A)의 출생 tz. 기기가 Node 가 모르는 존
+  // (Chromium 'Etc/Unknown' 등)을 보고해도 턴 전체를 400 으로 막지 않고 없음으로 본다.
+  userTimezone: timezoneSchema.optional().catch(undefined),
 })
 
 export type CompatibilityCounselorRequestValidated = z.infer<
