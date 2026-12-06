@@ -18,6 +18,9 @@ import {
   type SibsinCategory,
 } from '@/lib/chart-dictionary'
 import { ELEMENT_RELATIONS, ZODIAC_TO_ELEMENT } from '@/lib/calendar/constants'
+import { ELEMENT_KO_TO_KEY } from '@/lib/saju/elementNames'
+import { ELEMENT_HANJA } from '@/lib/saju/relationTables'
+import type { FiveElement } from '@/lib/saju/types'
 import { iyeyo } from '@/lib/i18n/koParticle'
 import { normalizeElement } from '@/lib/calendar/utils'
 
@@ -196,24 +199,20 @@ function getElementTrait(element: string, isKo: boolean): string {
   return ELEMENT_TRAITS[element]?.[isKo ? 'ko' : 'en'] || ''
 }
 
+// 오행 한글(목) · 한자(木) → 영문 키 — 정본 ELEMENT_KO_TO_KEY · ELEMENT_HANJA 파생.
+const ELEMENT_TO_KEY: Record<string, string> = {
+  ...ELEMENT_KO_TO_KEY,
+  ...Object.fromEntries(
+    Object.entries(ELEMENT_HANJA).map(([ko, han]) => [han, ELEMENT_KO_TO_KEY[ko as FiveElement]])
+  ),
+}
+
 function normalizeElementKey(element?: string): string {
   if (!element) {
     return 'wood'
   }
   const raw = element.trim()
-  const map: Record<string, string> = {
-    목: 'wood',
-    화: 'fire',
-    토: 'earth',
-    금: 'metal',
-    수: 'water',
-    木: 'wood',
-    火: 'fire',
-    土: 'earth',
-    金: 'metal',
-    水: 'water',
-  }
-  const mapped = map[raw] || raw.toLowerCase()
+  const mapped = ELEMENT_TO_KEY[raw] || raw.toLowerCase()
   return normalizeElement(mapped)
 }
 
@@ -330,14 +329,8 @@ const EN_TO_KO_ELEMENT: Record<string, string> = {
   water: '수',
 }
 
-/** 한국어 오행 → 영문 키. yongsin.primaryYongsin 이 '목/화/...' 형태라 역변환. */
-const KO_TO_EN_ELEMENT: Record<string, string> = {
-  목: 'wood',
-  화: 'fire',
-  토: 'earth',
-  금: 'metal',
-  수: 'water',
-}
+/** 한국어 오행 → 영문 키. yongsin.primaryYongsin 이 '목/화/...' 형태라 역변환. 정본 그대로. */
+const KO_TO_EN_ELEMENT: Record<string, string> = ELEMENT_KO_TO_KEY
 
 /** 오행 부족 시 처방 — 색·방향·활동(비전공자 친화 단어). personaCompute 와 동일 어휘. */
 const ELEMENT_REMEDY: Record<
