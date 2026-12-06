@@ -6,7 +6,8 @@
    ============================================================ */
 
 import { PLANET_KO } from '@/components/calendar/adapters/shared'
-import { crossSajuEn } from '@/lib/calendar-engine/derivers/signalI18n'
+import { SIBSIN_EN } from '@/lib/saju/sibsinLabels'
+import { translateSignalLabel } from '@/lib/calendar-engine/derivers/signalI18n'
 
 import type { ActiveSignal, CalendarCell, SignalLayer } from '@/lib/calendar-engine/types'
 import type { DestinyCalendarCell, DestinyDayMark } from '@/types/calendar'
@@ -125,7 +126,8 @@ export function pickDayReason(
   const { sajuKo, astroKo } = crossKeys(s)
   return {
     saju: sajuKo,
-    sajuEn: crossSajuEn(sajuKo),
+    // EN 사주 키 — 월·일·10년 교차와 같은 규칙(십신 → SIBSIN_EN, 그 밖은 용어 치환).
+    sajuEn: SIBSIN_EN[sajuKo] ?? translateSignalLabel(sajuKo, 'en'),
     astro: astroKo,
     astroEn: PLANET_EN_FROM_KO[astroKo] ?? astroKo,
     meaning: stripCrossPair(s.korean ?? ''),

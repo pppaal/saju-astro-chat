@@ -79,11 +79,28 @@ const ASTRO_EN: Record<string, string> = {
   본명: 'natal',
 }
 
-// 신살 이름 KO→EN — 캘린더가 낼 수 있는 신살 전부(saju-shinsal SHINSAL_POLARITY 키 =
+// shinsal (date-detail 에 이미 있지만 themeBreakdown 도 자주 나옴).
+// 영문은 interpretations.json name_en(정본)에 맞춰 dayTierEnMaps 와 동일하게 유지.
+// translateSignalLabel(화면 라벨 치환)은 이 표만 쓴다 — 아래 SHINSAL_NAME_EN 으로 넓히는 것은
+// 화면 EN 문구 변경이라 이 PR 범위 밖(엔진 분리 PR, CRITIQUE H1 — 51d836d 화면 부분 보류).
+const SHINSAL_EN: Record<string, string> = {
+  도화: 'Peach Blossom',
+  천을귀인: 'Heavenly Benefactor',
+  역마: 'Traveling Horse',
+  화개: 'Floral Canopy',
+  양인: 'Blade Edge',
+  백호: 'White Tiger',
+  괴강: 'Strong-Willed Star',
+  천덕귀인: 'Heavenly Virtue',
+  월덕귀인: 'Monthly Virtue',
+  흉살: 'malefic',
+  길성: 'lucky star',
+}
+
+// 신살 이름 KO→EN 정본 — 캘린더가 낼 수 있는 신살 전부(saju-shinsal SHINSAL_POLARITY 키 =
 // 엔진 ShinsalHit kind)와 그 '~살' 별칭. 영문은 interpretations.json shinsal name_en(정본).
-// 단일 출처: dayTierEnMaps.shinsalEn·교차 사주 키 라벨(crossSajuEn — 이 파일)이 이 표를 쓴다.
-// 예전엔 11개만 있어 EN 화면에 '건록'·'문창'·'금여성' 등이 한글로 샜고(재감사 SI-2·CC-4),
-// '육해' 는 관계어 '해'만 치환돼 '육harm' 이 됐다.
+// 운명상담사 컨텍스트(counselorContext)·궁합 상담사(personalShinsal · sajuSynastryFormatter ·
+// compatibilityCounselorPrompt)·Life 신살 줄(lifetimeFlow)이 shinsalNameEn 으로 이 표를 쓴다.
 const SHINSAL_BASE_EN: Record<string, string> = {
   // 12신살
   장성: 'General Star',
@@ -159,12 +176,6 @@ export function shinsalNameEn(name: string): string | undefined {
   return SHINSAL_NAME_EN[name] ?? SHINSAL_NAME_EN[name.replace(/살$/, '')]
 }
 
-// themeBreakdown 분류어 — 신살 이름이 아닌 묶음 라벨.
-const SHINSAL_CLASS_EN: Record<string, string> = {
-  흉살: 'malefic',
-  길성: 'lucky star',
-}
-
 // 글루/잔차 라벨 — 사주·점성 용어가 아닌 합성 문구. 전체 구절 단위로 치환
 // (SORTED_TERMS 가 길이 desc 라 긴 구절이 먼저 매칭).
 const GLUE_EN: Record<string, string> = {
@@ -173,14 +184,11 @@ const GLUE_EN: Record<string, string> = {
   시진: 'hour pillar',
 }
 
-// 신살 표를 관계어보다 *먼저* 펼친다 — 공망·원진은 관계어 표(void·resentment)가 이기도록
-// 예전 치환 결과를 그대로 둔다(신살 이름으로만 쓰이는 키는 겹치지 않는다).
 const ALL_TERMS: Record<string, string> = {
   ...SIBSIN_EN,
-  ...SHINSAL_NAME_EN,
   ...SAJU_REL_EN,
   ...ASTRO_EN,
-  ...SHINSAL_CLASS_EN,
+  ...SHINSAL_EN,
   ...GLUE_EN,
 }
 
@@ -203,16 +211,4 @@ export function translateSignalLabel(koLabel: string, lang: 'ko' | 'en'): string
     }
   }
   return out
-}
-
-/**
- * 교차 사주 키(십신 또는 신살 — SajuMatchKey) → EN 표시명. 월 '왜 이런 날' 칩·월 교차 카드·
- * 일 교차 카드·일 뷰모델 교차 행·인생 10년 교차가 모두 이 한 함수를 쓴다(G14 — 예전엔
- * app/calendar/crossPair 에 있고 dayViewModel 이 같은 규칙을 따로 복사해 썼다). 십신은
- * SIBSIN_EN(saju/sibsinLabels), 신살은 정본 신살 표(SHINSAL_NAME_EN — 건록 'Established
- * Stipend'), 그 밖은 용어 치환 폴백. 예전 폴백(SIBSIN_EN ?? translateSignalLabel)은 신살 표에
- * 건록이 없어 EN 화면에 '건록 × Sun' 이 떴다(재감사 SI-2·CC-4).
- */
-export function crossSajuEn(sajuKo: string): string {
-  return SIBSIN_EN_BASE[sajuKo] ?? shinsalNameEn(sajuKo) ?? translateSignalLabel(sajuKo, 'en')
 }

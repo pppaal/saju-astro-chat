@@ -1,6 +1,5 @@
 import {
   buildLifecycleTiming,
-  firstSentence,
   type LifecycleMilestoneOverride,
 } from '@/lib/calendar-engine/lifecycle/astroLifecycle'
 import type { NatalContext } from '../context/types'
@@ -118,9 +117,6 @@ export interface LifePivot {
   meaning?: string // 점성 마일스톤 한 줄 의미(KO)
   /** 한 줄 의미 영문 — 미지정 시 클라이언트가 meaning 으로 폴백. */
   meaningEn?: string
-  /** 의미의 첫 문장(마디 정의 그대로 — 하우스 개인화 꼬리 없음). 화면이 단독 인용. */
-  meaningCore?: string
-  meaningCoreEn?: string
   bothSystems: boolean // 점성·사주가 같은 시기 (진짜 큰 전환)
   phase: 'past' | 'current' | 'upcoming'
 }
@@ -218,8 +214,6 @@ export function deriveLifetimePivots(
         astroEnEvents[i]?.meaning ?? e.meaning,
         false
       ),
-      meaningCore: e.meaningCore,
-      meaningCoreEn: astroEnEvents[i]?.meaningCore ?? e.meaningCore,
     }
   })
 
@@ -233,13 +227,10 @@ export function deriveLifetimePivots(
       label: `${ganjiToKorean(`${d.stem}${d.branch}`)} 대운`,
       labelEn: `${ganjiToRoman(d.stem, d.branch)} luck cycle`,
       // 십신을 못 풀어도(최소 fixture·미상 글자) novice 표면 제목이 raw 干支 라벨로
-      // 새지 않도록 평이 폴백을 보장한다 — 인생 흐름의 '다음 인생 전환' 줄(assembleLifetime →
-      // lifetimeViewModel.nextTurn)은 meaningCore 가 비면 meaning, 그다음 label 을 쓴다.
-      // 干支 읽기는 label('○○ 대운')로 따로 실린다.
+      // 새지 않도록 평이 폴백을 보장한다 — 클라이언트는 meaning 이 비면 label(干支)을
+      // 제목으로 쓰기 때문(LifetimeTier mMeaning). 干支 원명은 hover tag 로만 남는다.
       meaning: m?.ko ?? GENERIC_DAEUN_MEANING.ko,
       meaningEn: m?.en ?? GENERIC_DAEUN_MEANING.en,
-      meaningCore: firstSentence(m?.ko ?? GENERIC_DAEUN_MEANING.ko),
-      meaningCoreEn: firstSentence(m?.en ?? GENERIC_DAEUN_MEANING.en),
     }
   })
 
@@ -268,8 +259,6 @@ export function deriveLifetimePivots(
       saju: matched?.label,
       meaning: a.meaning,
       meaningEn: a.meaningEn,
-      meaningCore: a.meaningCore,
-      meaningCoreEn: a.meaningCoreEn,
       bothSystems: Boolean(matched),
       phase: phaseOf(a.age),
     }
@@ -292,8 +281,6 @@ export function deriveLifetimePivots(
       saju: d.label,
       meaning: d.meaning, // 십신 한 줄 의미 — 빈 라벨 방지
       meaningEn: d.meaningEn,
-      meaningCore: d.meaningCore,
-      meaningCoreEn: d.meaningCoreEn,
       bothSystems: false,
       phase: phaseOf(d.age),
     })

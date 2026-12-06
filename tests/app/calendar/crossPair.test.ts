@@ -7,8 +7,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import { pickDayReason, reasonSignForMark } from '@/app/calendar/crossPair'
-import { crossSajuEn } from '@/lib/calendar-engine/derivers/signalI18n'
-import { SAJU_ASTRO_MAPPINGS } from '@/lib/calendar-engine/data/saju-astro-mapping'
+import { translateSignalLabel } from '@/lib/calendar-engine/derivers/signalI18n'
 import { SIBSIN_EN } from '@/lib/saju/sibsinLabels'
 import type { ActiveSignal, Polarity, SignalLayer } from '@/lib/calendar-engine/types'
 
@@ -166,30 +165,20 @@ describe('pickDayReason', () => {
   })
 })
 
-// 재감사 SI-2·CC-4 — 교차 사주 키는 어느 화면이든 같은 EN 라벨(crossSajuEn)로, 한글 없이.
-describe('crossSajuEn — 교차 사주 키 EN 라벨', () => {
-  const keys = [...new Set(SAJU_ASTRO_MAPPINGS.map((m) => m.saju))]
+// EN 사주 키 — 월·일·10년 교차 카드(assembleTiers · assembleDayTier · assembleLifetime)와 같은
+// 규칙(SIBSIN_EN, 그 밖은 translateSignalLabel). 신살 EN 이름을 넓히는 것은 화면 문구 변경이라
+// 엔진 분리 PR 범위 밖(CRITIQUE H1 — 51d836d 화면 부분 보류).
+describe('pickDayReason sajuEn — 교차 카드와 같은 EN 규칙', () => {
+  it('십신은 SIBSIN_EN', () => {
+    const r = pickDayReason({ signals: [cross('정관', 'Sun', 2, 'daily')] }, 'good')
+    expect(r?.sajuEn).toBe(SIBSIN_EN['정관'])
+  })
 
-  it('매핑의 사주 키 전부가 한글 없는 EN 라벨을 갖는다', () => {
-    expect(keys.length).toBeGreaterThanOrEqual(14)
-    for (const k of keys) {
-      const en = crossSajuEn(k)
-      expect(en, k).toBeTruthy()
-      expect(en, `${k} → ${en}`).not.toMatch(/[가-힣]/)
+  it('신살 키는 translateSignalLabel 과 같은 값', () => {
+    for (const k of ['도화', '역마', '양인', '건록']) {
+      const r = pickDayReason({ signals: [cross(k, 'Sun', 2, 'daily')] }, 'good')
+      expect(r?.saju).toBe(k)
+      expect(r?.sajuEn).toBe(translateSignalLabel(k, 'en'))
     }
-  })
-
-  it('십신은 SIBSIN_EN, 신살은 정본 신살 이름(건록 = Established Stipend)', () => {
-    for (const k of Object.keys(SIBSIN_EN)) expect(crossSajuEn(k)).toBe(SIBSIN_EN[k])
-    expect(crossSajuEn('건록')).toBe('Established Stipend')
-    expect(crossSajuEn('도화')).toBe('Peach Blossom')
-    expect(crossSajuEn('역마')).toBe('Traveling Horse')
-    expect(crossSajuEn('양인')).toBe('Blade Edge')
-  })
-
-  it("pickDayReason 의 sajuEn 도 같은 라벨 — '건록 × Sun' 이 EN 칩에 서지 않는다", () => {
-    const r = pickDayReason({ signals: [cross('건록', 'Sun', 2, 'daily')] }, 'good')
-    expect(r?.saju).toBe('건록')
-    expect(r?.sajuEn).toBe('Established Stipend')
   })
 })
