@@ -69,6 +69,23 @@ function baseInput(overrides: Partial<AssembleTiersInput> = {}): AssembleTiersIn
   }
 }
 
+describe('assembleTiers — 월운 머리말 = 셀과 같은 절기월 (재감사 G2 · TP-2)', () => {
+  it('woolun 은 이 달에 시작하는 절기월, 셀의 월운은 절입일에 바뀐다', async () => {
+    const out = await assembleTiers(baseInput())
+    // 망종 2024-06-05 13:10 KST → 서울 06-05 부터 庚午월, 06-01~04 는 己巳월.
+    expect(out.month.woolun.hanja).toBe('庚午')
+    // 셀 신호(saju-pillar 월운)가 정본 — 머리말과 같은 절기월이어야 한다.
+    // 그리드 첫 주의 saju-pillar 월운이 절입일 규칙을 따른다.
+    const wolunOf = (iso: string) =>
+      cells
+        .find((c) => c.datetime.startsWith(iso))!
+        .signals.filter((s) => s.id.startsWith('saju.pillar-sibsin.wolun.'))
+        .map((s) => s.name.slice(0, 2))
+    expect(wolunOf('2024-06-04')).toEqual(['己巳'])
+    expect(wolunOf('2024-06-05')).toEqual(['庚午'])
+  })
+})
+
 describe('assembleTiers — fixture sanity', () => {
   it('builds a non-empty year of day cells', () => {
     expect(cells.length).toBeGreaterThan(300)
@@ -331,4 +348,84 @@ describe('assembleTiers — 월 리드아웃 ↔ 일 티어 문장 통일', () =
       expect(cell.oneLine, `day ${cell.d} missing oneLine`).toBeTruthy()
     }
   })
+})
+
+// ── 계획 B1 (엔진 E10) ────────────────────────────────────────────────────────
+// 월 화면 assemble-layer: 여는 날짜와 무관한 버킷(#2), 지난 날을 짚지 않는 총평(#3),
+// 그리드 마크 부호와 맞는 '왜'(#4).
+
+const pad2 = (n: number) => String(n).padStart(2, '0')
+
+function monthInput(month: number, day: number, overrides: Partial<AssembleTiersInput> = {}) {
+  return baseInput({
+    targetMonth: month,
+    targetDay: day,
+    targetDayIso: `${TARGET_YEAR}-${pad2(month)}-${pad2(day)}`,
+    ...overrides,
+  })
+}
+
+/** 밴드 마크와 화해 톤이 어긋난 날(tense: good 밴드인데 톤≠positive / bright: 낮은 밴드인데 톤≠caution). */
+function isToneMismatch(c: { mark: string | null; tone?: string }): boolean {
+  if (c.mark === 'good' || c.mark === 'best') return c.tone !== undefined && c.tone !== 'positive'
+  if (c.mark === 'caution' || c.mark === 'avoid')
+    return c.tone !== undefined && c.tone !== 'caution'
+  return false
+}
+
+describe('assembleTiers — 월 버킷은 여는 날짜와 무관 (계획 B1 #2)', () => {
+  it('톤이 밴드와 어긋난 날을 열어도 good/caution/avoid·verdict·bestDay 가 같고, 포커스 셀은 밴드 마크를 지킨다', async () => {
+    // 그런 날이 있는 달을 찾는다(fixture 결정적).
+    let found: { month: number; day: number; mark: string } | null = null
+    for (const m of [6, 3, 9, 11, 1, 4, 7, 10, 12, 2, 5, 8]) {
+      const probe = await assembleTiers(monthInput(m, 15))
+      const cell = probe.month.calendar.find((c) => c.d !== 15 && isToneMismatch(c))
+      if (cell && cell.mark) {
+        found = { month: m, day: cell.d, mark: cell.mark }
+        break
+      }
+    }
+    expect(found, 'fixture 연도에 톤·밴드가 어긋난 날이 하나는 있어야 한다').not.toBeNull()
+    const { month, day, mark } = found!
+    const other = day === 15 ? 16 : 15
+
+    const [onIt, elsewhere] = await Promise.all([
+      assembleTiers(monthInput(month, day)),
+      assembleTiers(monthInput(month, other)),
+    ])
+    expect(onIt.month.goodDays).toEqual(elsewhere.month.goodDays)
+    expect(onIt.month.cautionDays).toEqual(elsewhere.month.cautionDays)
+    expect(onIt.month.avoidDays).toEqual(elsewhere.month.avoidDays)
+    expect(onIt.month.verdict).toEqual(elsewhere.month.verdict)
+    expect(onIt.month.bestDay).toEqual(elsewhere.month.bestDay)
+
+    const focusCell = onIt.month.calendar.find((c) => c.d === day)!
+    expect(focusCell.focus).toBe(true)
+    expect(focusCell.mark).toBe(mark)
+    // 그리드 마크도 포커스 링 외에는 같다.
+    const marks = (xs: typeof onIt.month.calendar) =>
+      xs.map((c) => (c.mark === 'focus' ? null : c.mark))
+    expect(marks(onIt.month.calendar)).toEqual(marks(elsewhere.month.calendar))
+  }, 60000)
+})
+
+describe("assembleTiers — '왜' 부호 게이트 (계획 B1 #4)", () => {
+  it('caution·avoid 셀의 근거는 없거나 −, good·best 셀은 없거나 +', async () => {
+    let reasons = 0
+    for (const m of [3, 6, 11]) {
+      const out = await assembleTiers(monthInput(m, 15))
+      for (const c of out.month.calendar) {
+        if (!c.reason) continue
+        reasons++
+        expect(c.reason.polarity, `${m}/${c.d}`).not.toBe(0)
+        if (c.mark === 'caution' || c.mark === 'avoid') {
+          expect(c.reason.polarity, `${m}/${c.d} ${c.mark}`).toBeLessThan(0)
+        }
+        if (c.mark === 'good' || c.mark === 'best') {
+          expect(c.reason.polarity, `${m}/${c.d} ${c.mark}`).toBeGreaterThan(0)
+        }
+      }
+    }
+    expect(reasons).toBeGreaterThan(0)
+  }, 60000)
 })
