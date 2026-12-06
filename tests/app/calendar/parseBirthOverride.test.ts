@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { parseBirthOverride, parseBirthOverrideQuery } from '@/app/calendar/loadTierData'
 import { buildReportBirthQuery, type StoredBirthInfo } from '@/app/(main)/birthInfoStorage'
+import { collectSajuFacts } from '@/lib/destiny/sajuFacts'
 
 // 표시용 텍스트 상한(loadTierData 안 상수와 같은 값 — 이름 64 · 출생지 120 코드 포인트).
 const BIRTH_NAME_MAX = 64
@@ -156,6 +157,55 @@ describe('parseBirthOverride — 쿼리파라미터 → 생일 override (로그�
     }
     const ok = parseBirthOverrideQuery({ date: '1995-02-09', lat: '37.5', lng: '127' })
     expect(ok.kind).toBe('ok')
+  })
+
+  // 리뷰 UI-1 — 프로필 PATCH(timeSchema)는 'HH:MM AM/PM' 을 그대로 저장하고, buildReportBirthQuery 는
+  // 그 값을 ?time= 에 싣는다. 24h 전용 검사면 그 링크가 BirthGate 루프 · /api/calendar/day 422 였다.
+  it.each([
+    ['02:30 PM', '02:30 PM'],
+    ['2:30pm', '2:30pm'],
+    ['12:15 AM', '12:15 AM'],
+    ['9:05', '9:05'],
+  ])('time=%s (공용 timeSchema 문법) 은 ok — 시각 문자열은 그대로 싣는다', (time, expected) => {
+    const sp = { date: '1990-05-15', time, lat: '37.5665', lng: '126.978', tz: 'Asia/Seoul' }
+    expect(parseBirthOverrideQuery(sp).kind).toBe('ok')
+    const o = parseBirthOverride(sp)
+    expect(o?.birthTime).toBe(expected)
+    expect(o?.timeUnknown).toBe(false)
+  })
+
+  it("'HH:MM PM' override 는 엔진에서 24h 와 같은 네 기둥 (parseHourMinute 정규화)", () => {
+    const base = { date: '1990-05-15', lat: '37.5665', lng: '126.978', tz: 'Asia/Seoul' }
+    const pm = parseBirthOverride({ ...base, time: '02:30 PM' })!
+    const h24 = parseBirthOverride({ ...base, time: '14:30' })!
+    const pillarsOf = (o: NonNullable<typeof pm>) =>
+      collectSajuFacts({
+        birthDate: o.birthDate,
+        birthTime: o.birthTime,
+        birthTimeUnknown: o.timeUnknown,
+        gender: o.gender,
+        timezone: o.timeZone,
+        longitude: o.longitude,
+      })._raw.pillars
+    expect(pillarsOf(pm)).toEqual(pillarsOf(h24))
+  })
+
+  it('저장된 birthTime 이 AM/PM 이어도 buildReportBirthQuery 출력은 두 파서 모두 ok', () => {
+    const info: StoredBirthInfo = {
+      name: 'Alice',
+      birthDate: '1990-05-15',
+      birthTime: '02:30 PM',
+      birthTimeUnknown: false,
+      gender: 'female',
+      city: 'Seoul',
+      latitude: 37.5665,
+      longitude: 126.978,
+      timeZone: 'Asia/Seoul',
+      savedAt: '2020-01-01T00:00:00.000Z',
+    }
+    const sp = Object.fromEntries(new URLSearchParams(buildReportBirthQuery(info, 'en')))
+    expect(parseBirthOverrideQuery(sp).kind).toBe('ok')
+    expect(parseBirthOverride(sp)?.birthTime).toBe('02:30 PM')
   })
 
   it('배열 파라미터(중복 쿼리)는 첫 값을 쓴다', () => {

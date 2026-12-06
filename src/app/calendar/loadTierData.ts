@@ -34,6 +34,7 @@ import {
   dateSchema,
   latitudeSchema,
   longitudeSchema,
+  timeSchema,
   timezoneSchema,
 } from '@/lib/api/zodValidation/common'
 import { logger } from '@/lib/logger'
@@ -106,13 +107,10 @@ const displayText = (max: number) =>
  */
 export const birthOverrideQuerySchema = z.object({
   date: dateSchema,
-  time: z.preprocess(
-    blankToUndef,
-    z
-      .string()
-      .regex(/^([01]?\d|2[0-3]):[0-5]\d$/)
-      .optional()
-  ),
+  // 시각 문법은 공용 timeSchema('HH:MM' · 'HH:MM AM/PM') — 프로필 PATCH 가 'HH:MM PM' 을 그대로
+  // 저장하고 buildReportBirthQuery 가 그 값을 ?time= 에 싣는다. 24h 전용 정규식이면 그 링크가
+  // 게스트 BirthGate 루프 · /api/calendar/day 422 로 막혔다. 엔진은 parseHourMinute 로 정규화한다.
+  time: z.preprocess(blankToUndef, timeSchema.optional()),
   tu: z.preprocess(blankToUndef, z.string().max(8).optional()),
   lat: coordinate(latitudeSchema),
   lng: coordinate(longitudeSchema),
