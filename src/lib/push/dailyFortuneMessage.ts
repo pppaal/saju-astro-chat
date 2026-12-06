@@ -1,16 +1,23 @@
 /**
  * "매일 아침 오늘의 운세 한 줄" 메시지 생성 — 순수/결정론.
  *
- * cron(/api/cron/daily-fortune)에서 구독자 수만큼 호출되므로 가장 싼
- * 결정론 경로만 쓴다: 생년월일 → 일간(日干, canonical `computeDayPillarIndices`)
- * + 오늘 일진(日辰) → 십신(十神) 관계 + 일지 충/합 판정. Swiss Ephemeris·
- * LLM·DB 호출 없음 — 같은 입력이면 항상 같은 한 줄 (단위 테스트로 고정).
+ * cron(/api/cron/daily-fortune)에서 구독자 수만큼 호출되므로 싼 결정론 경로만 쓴다:
+ * 본명 일주(日柱) + 오늘 일진(日辰) → 십신(十神) 관계 + 일지 충/합 판정. Swiss
+ * Ephemeris·LLM·DB 호출 없음 — 같은 입력이면 항상 같은 한 줄 (단위 테스트로 고정).
+ *
+ * 본명 일주는 *차트와 같은 함수*(calculateSajuData 의 일주)로 정한다 — 출생시각을 알면
+ * 출생 instant·경도·출생 타임존으로, 모르면(또는 시각이 없으면) 생년월일만으로(정오 앵커 =
+ * 민용일). 예전엔 생년월일 문자열만 보고 민용일 일주를 따로 셌다 — 일주의 날 경계가 차트와
+ * 갈리면(자시·서머타임 출생) 푸시가 차트와 다른 일간으로 십신·충합을 말했다(CRITIQUE H2).
  *
  * 프로필(생년월일)이 없으면 오늘 일진의 오행으로 일반 문구를 만든다.
  */
 
 import { computeDayPillarIndices } from '@/lib/saju/dayPillar'
 import { STEM_NAMES, BRANCH_NAMES } from '@/lib/saju/constants'
+import { calculateSajuData } from '@/lib/saju/saju'
+import { resolveBirthTimeAnchor } from '@/lib/saju/birthTimeAnchor'
+import { resolveBirthTimezone } from '@/lib/datetime/resolveTimezone'
 import { SIPSIN_RELATIONS, CHUNG, YUKHAP } from '@/lib/calendar/constants'
 
 export type PushLocale = 'ko' | 'en'
@@ -152,16 +159,80 @@ function parseBirthDate(birthDate: string | null | undefined): {
   return { year, month, day }
 }
 
+/** 본명 일주에 필요한 프로필 열 — prisma UserProfile select 와 같은 이름. */
+export interface DailyFortuneBirth {
+  birthDate?: string | null
+  birthTime?: string | null
+  /** 명시 "시간 모름" 플래그. NULL = 레거시 행('00:00'=미상 휴리스틱, birthTimeAnchor). */
+  birthTimeUnknown?: boolean | null
+  latitude?: number | null
+  longitude?: number | null
+  /** 출생 타임존(IANA). 없으면 좌표 → 사주 기준 존(resolveBirthTimezone). */
+  tzId?: string | null
+}
+
 /**
- * 생년월일(YYYY-MM-DD, 없으면 일반 문구) + 날짜 → ko/en 한 줄 운세.
+ * 푸시가 쓰는 본명 일주 — 차트(calculateSajuData)의 일주와 같은 값. 생년월일이 없거나
+ * 형식이 틀리면 null.
+ *
+ * - 시각: resolveBirthTimeAnchor(tri-state) — 캘린더·키데이 푸시(profileToCalendarBirth)와
+ *   같은 규칙. 미상이면 정오 앵커로 계산한다(차트의 삼주 규칙 — 민용일 일주).
+ * - 경도: 프로필 경도, 없으면 calculateSajuData 가 출생 타임존 기준점을 쓴다.
+ * - `now` 는 calculateSajuData 의 대운·나이 기준일 뿐 일주에는 영향이 없다(시계를 읽지 않게
+ *   호출부의 날짜를 그대로 넘긴다).
+ * 계산이 실패하면(범위 밖 연도 등) 민용일 일주로 떨어진다 — 푸시는 한 줄이라도 보낸다.
+ */
+export function pushNatalDayPillar(
+  birth: DailyFortuneBirth,
+  now: Date
+): { stem: string; branch: string } | null {
+  const parsed = parseBirthDate(birth.birthDate)
+  if (!parsed) return null
+  const civil = () => {
+    const idx = computeDayPillarIndices(parsed.year, parsed.month, parsed.day)
+    return { stem: STEM_NAMES[idx.stemIndex], branch: BRANCH_NAMES[idx.branchIndex] }
+  }
+  const anchor = resolveBirthTimeAnchor(birth.birthTime, birth.birthTimeUnknown)
+  const timeZone = resolveBirthTimezone(
+    {
+      timezone: birth.tzId ?? undefined,
+      latitude: typeof birth.latitude === 'number' ? birth.latitude : undefined,
+      longitude: typeof birth.longitude === 'number' ? birth.longitude : undefined,
+    },
+    { context: 'daily-fortune' }
+  )
+  try {
+    const saju = calculateSajuData(
+      String(birth.birthDate).trim(),
+      anchor.time,
+      'male',
+      'solar',
+      timeZone,
+      false,
+      typeof birth.longitude === 'number' ? birth.longitude : undefined,
+      now,
+      { timeUnknown: anchor.timeUnknown }
+    )
+    const stem = saju.dayPillar?.heavenlyStem?.name
+    const branch = saju.dayPillar?.earthlyBranch?.name
+    if (stem && branch) return { stem, branch }
+  } catch {
+    // 아래 민용일 폴백
+  }
+  return civil()
+}
+
+/**
+ * 본명(생년월일 · 출생시각 · 경도 · 출생 타임존, 없으면 일반 문구) + 날짜 → ko/en 한 줄 운세.
  * `date` 는 UTC 달력 기준으로 읽는다 (cron 이 KST 아침에 돌 때
  * `new Date()` 의 UTC 날짜가 곧 발송 당일이 되도록 호출부에서 보정).
  */
-export function buildDailyFortuneMessage(options: {
-  birthDate?: string | null
-  date: Date
-  locale: PushLocale
-}): DailyFortuneMessage {
+export function buildDailyFortuneMessage(
+  options: DailyFortuneBirth & {
+    date: Date
+    locale: PushLocale
+  }
+): DailyFortuneMessage {
   const { date, locale } = options
   const title = TITLES[locale]
 
@@ -173,15 +244,14 @@ export function buildDailyFortuneMessage(options: {
   const todayStem = STEM_NAMES[today.stemIndex]
   const todayBranch = BRANCH_NAMES[today.branchIndex]
 
-  const birth = parseBirthDate(options.birthDate)
-  if (!birth) {
+  const natal = pushNatalDayPillar(options, date)
+  if (!natal) {
     const generic = GENERIC_LINES[today.stemIndex >> 1]
     return { title, body: `${generic[locale]} ${generic.emoji}` }
   }
 
-  const natal = computeDayPillarIndices(birth.year, birth.month, birth.day)
-  const dayMaster = STEM_NAMES[natal.stemIndex]
-  const natalBranch = BRANCH_NAMES[natal.branchIndex]
+  const dayMaster = natal.stem
+  const natalBranch = natal.branch
 
   const sipsin = SIPSIN_RELATIONS[dayMaster]?.[todayStem] ?? '비견'
   const line = SIPSIN_LINES[sipsin] ?? SIPSIN_LINES['비견']
