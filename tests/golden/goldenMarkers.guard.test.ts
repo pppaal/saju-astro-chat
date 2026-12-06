@@ -105,6 +105,8 @@ describe('golden markers guard (E16)', () => {
       'tests/lib/astrology/eclipses.test.ts',
       'tests/lib/astrology/foundation/eclipses.test.ts',
       'tests/lib/astrology/foundation/astroBugfixes.regression.test.ts',
+      // 네 기둥 외부 교차검증(lunar-javascript, 子初換日 — PLAN §5).
+      'tests/lib/saju/pillars.externalCrossCheck.test.ts',
     ]) {
       expect(gate, part).toContain(part)
     }
