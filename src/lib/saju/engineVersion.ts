@@ -23,5 +23,12 @@
  *       대운까지 — 재감사 SP-1·SI-5; 예전엔 끝난 91세 대운이 current 였다). opts.timeUnknown
  *       이면 어떤 시각 문자열이든 정오 앵커(SP-2·SDR-08). 없는 음력 날짜는
  *       InvalidLunarDateError(SP-3). 엉터리 unse.monthly 삭제(TP-10).
+ *   v6: 子初換日(ST-1·ST-2, 2026-12) — 일주는 평균태양시 23:00 에 바뀐다(사주 날짜 =
+ *       평균태양시 + 60분의 날짜, timezone.sajuDayOfInstant). 시주와 같은 meanSolarWallMs·
+ *       같은 정수 분 반올림이고 時干은 그 일간에서. 평균태양시 23:00–24:00 출생(1990-12-31
+ *       23:59 서울 庚午/丙子 → 辛未/戊子)과 시계만 자정을 넘은 서머타임·서쪽 출생(1987-07-20
+ *       00:15 KDT 庚午 → 己巳)의 일주·시주가 바뀐다. lunar-javascript sect 1 외부 대조
+ *       (tests/lib/saju/pillars.externalCrossCheck.test.ts). #1704 의 s5 는 子 버그가 남은
+ *       엔진이고 프리뷰가 그 키에 썼을 수 있어 그 번호를 다시 쓰지 않는다 — 다음 엔진 변경은 7 이상.
  */
-export const SAJU_ENGINE_VERSION = 5
+export const SAJU_ENGINE_VERSION = 6

@@ -43,6 +43,7 @@ import {
   CacheKeys,
   CACHE_TTL,
 } from '@/lib/cache/redis-cache'
+import { SAJU_ENGINE_VERSION } from '@/lib/saju/engineVersion'
 
 describe('Redis Cache', () => {
   const originalEnv = process.env
@@ -74,8 +75,8 @@ describe('Redis Cache', () => {
   describe('CacheKeys', () => {
     it('generates saju cache key', () => {
       const key = CacheKeys.saju('1990-01-01', '12:00', 'M')
-      // v5 = SAJU_ENGINE_VERSION (v3 E1 절입 instant, v4 E14 첫 대운 전 current=null, v5 G1 대운 목록·미상 앵커). lunarLeap + timezone 은 v2 부터.
-      expect(key).toBe('saju:v5:1990-01-01:12:00:M:solar:Asia/Seoul:N')
+      // 버전 = SAJU_ENGINE_VERSION (v3 E1 절입 instant, v4 E14 첫 대운 전 current=null, v5 G1 대운 목록·미상 앵커, v6 子初換日). lunarLeap + timezone 은 v2 부터.
+      expect(key).toBe(`saju:v${SAJU_ENGINE_VERSION}:1990-01-01:12:00:M:solar:Asia/Seoul:N`)
     })
 
     it('saju cache key separates lunarLeap and timezone', () => {
