@@ -254,7 +254,7 @@ export function solarTimeCorrectionMinutes(
  * resolveBirthInstant 가 앞으로 민 instant 라, 입력 문자열 + 보정분은 1시간 어긋난다. offset 과
  * 보정분의 합은 경도 × 4분이라, 이 값은 공백·겹침·KMT 전환에도 UT 에 대해 끊기지 않는다.
  */
-export function meanSolarWallMs(
+function meanSolarWallMs(
   instantUTC: Date,
   longitude: number | undefined | null,
   timeZone: string
