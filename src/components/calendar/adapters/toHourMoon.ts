@@ -14,6 +14,7 @@ import { getCachedTransitChart } from '@/lib/calendar-engine/ephe-cache'
 import { createCache } from '@/lib/calendar-engine/cache'
 import { findTransitAspects } from '@/lib/astrology/foundation/transit'
 import { inferAspectPolarity } from '@/lib/calendar-engine/aspect-polarity'
+import { isPlaceDependentPoint } from '@/lib/astrology/foundation/placeMask'
 import type { AspectType, Chart, ZodiacKo } from '@/lib/astrology/foundation/types'
 import type { NatalContext } from '@/lib/calendar-engine/context/types'
 import { SIGN_KO, PLANET_KO } from './shared'
@@ -158,6 +159,7 @@ export async function buildHourMoon(
 ): Promise<HourMoonEvent[]> {
   const loc = natal.astro.location
   const natalChart = natal.astro.chart
+  const placeUnreliable = natal.astro.placeUnreliable === true
   const cache = createCache()
 
   // (본명점|어스펙트) → 가장 타이트한 시진 샘플(=절정).
@@ -201,8 +203,10 @@ export async function buildHourMoon(
     if (!chart) continue
     const moon = chart.planets.find((p) => p.name === 'Moon')
     if (!moon) continue
+    // 출생시각·출생지 미상이면 본명 ASC·MC 는 정오 앵커·기준점 좌표의 날조 — 그 각은 뺀다
+    // (placeMask SSOT, CALCULATION_SPEC §6). 월 캘린더·시진 상승궁과 같은 마스킹.
     const aspects = findTransitAspects(chart, natalChart, MAJOR).filter(
-      (a) => a.transitPlanet === 'Moon'
+      (a) => a.transitPlanet === 'Moon' && !(placeUnreliable && isPlaceDependentPoint(a.natalPoint))
     )
     for (const a of aspects) {
       const key = `${a.natalPoint}|${a.type}`
