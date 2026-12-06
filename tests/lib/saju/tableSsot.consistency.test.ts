@@ -26,7 +26,8 @@
  * 지지, 핫패스 결정론 배열)는 일부러 리터럴로 두고 값만 잠근다.
  *
  * 엔진 전용 PR(이 브랜치): 엔진 폴더 밖 화면·리포트·소셜 파일의 E17 교체는 옮기지 않았다. 그런
- * 복사본은 'main-copy' kept 로 두고 1단계처럼 리터럴 값을 정본과 비교한다. v9 · SEO 전용
+ * 복사본은 'main-copy' kept 로 두고 1단계처럼 리터럴 값을 정본과 비교한다. 예외: 캘린더 어댑터
+ * toDay(3acdecb)·shared(c871fdd)는 계획 1.4 대로 교체를 가져와 via 로 잠근다. v9 · SEO 전용
  * 파일(viralArchetype · crossType · iljuProfile · ilganCompat · elementCounts)은 이 브랜치에 없어
  * 목록에서 뺐다. main 의 toHourMoon 에는 BRANCH_HANGUL 복사본이 없고, yearly-fortune-generator 의
  * 객체 배열은 아래 import 값 비교가 잠근다.
@@ -210,7 +211,8 @@ const CASES: Case[] = [
     name: 'STEM_TO_ELEMENT',
     kind: 'record',
     expected: STEM_ELEMENT_KO,
-    kept: 'main-copy: E17 교체는 엔진 전용 PR 밖 — 값만 잠근다',
+    // 엔진 분리 PR 1.4 — toDay 는 3acdecb(E17) 를 가져와 정본 파생 표를 읽는다(출력 동일).
+    via: 'STEM_ELEMENT_KO',
   },
   {
     files: ['src/lib/destiny/sajuFacts.ts'],
@@ -388,14 +390,17 @@ const CASES: Case[] = [
     name: 'STEM_KO_TO_HAN',
     kind: 'record',
     expected: STEM_KO_TO_HAN,
-    kept: 'main-copy: E17 교체는 엔진 전용 PR 밖 — 값만 잠근다',
+    // 엔진 분리 PR 1.4 — adapters/shared 는 c871fdd(D25) 를 가져왔다(출력 동일).
+    via: 'STEM_KO_TO_HAN',
+    from: GANJI_KO,
   },
   {
     files: ['src/components/calendar/adapters/shared.ts'],
     name: 'BRANCH_KO_TO_HAN',
     kind: 'record',
     expected: BRANCH_KO_TO_HAN,
-    kept: 'main-copy: E17 교체는 엔진 전용 PR 밖 — 값만 잠근다',
+    via: 'BRANCH_KO_TO_HAN',
+    from: GANJI_KO,
   },
   // C3 (wave 19) — D25 목록 밖에 남았던 한글 음 → 한자 복사본
   {
@@ -460,7 +465,7 @@ const CASES: Case[] = [
     name: 'ELEMENT_EN',
     kind: 'record',
     expected: ELEMENT_KO_TO_EN,
-    kept: 'main-copy: E17 교체는 엔진 전용 PR 밖 — 값만 잠근다',
+    via: 'ELEMENT_KO_TO_EN',
   },
   {
     files: ['src/lib/compatibility/compatChartLabels.ts'],
