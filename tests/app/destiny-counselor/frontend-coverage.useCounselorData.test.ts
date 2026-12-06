@@ -164,6 +164,15 @@ describe('useCounselorData — URL param parsing', () => {
     expect(noCoordsNy.result.current.parsedParams.longitude).toBeCloseTo(-74.01, 1)
   })
 
+  it('flags birthCityUnknown only when no coordinates came in (owner decision O-4)', () => {
+    // 좌표 없음 → 존 기준점 폴백 좌표 + 출생지 미상 플래그(상담사 요청에 실린다).
+    const noCoords = renderHook(() => useCounselorData({ tz: 'Asia/Seoul' }))
+    expect(noCoords.result.current.parsedParams.birthCityUnknown).toBe(true)
+    // URL 좌표가 있으면 출생지를 안다.
+    const withCoords = renderHook(() => useCounselorData({ lat: '48.85', lon: '2.35' }))
+    expect(withCoords.result.current.parsedParams.birthCityUnknown).toBe(false)
+  })
+
   it('accepts latitude/longitude aliases for lat/lon', () => {
     const { result } = renderHook(() =>
       useCounselorData({ latitude: '35.68', longitude: '139.69' })

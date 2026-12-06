@@ -1,0 +1,87 @@
+--- /home/user/saju-astro-chat/src/lib/saju/saju.ts	2026-11-25 16:33:09.715113778 +0000
++++ eng/fix/src/lib/saju/saju.ts	2026-12-06 03:27:30.043292483 +0000
+@@ -38,7 +38,7 @@
+ } from '@/lib/saju/daeunAge'
+ import { normalizeTimeZone } from '@/lib/datetime/timezone'
+ import { CALCULATION_STANDARDS } from '@/lib/config/calculationStandards'
+-import { meanSolarMinuteOfDay } from './timezone'
++import { meanSolarMinuteOfDay, ziChuSajuDate } from './timezone'
+ import { resolveBirthInstantFromDate } from '@/lib/datetime/resolveBirthInstant'
+ import { TIME_UNKNOWN_ANCHOR } from './birthTimeAnchor'
+ import { InvalidLunarDateError, lunarDateToSolarString } from './lunarDate'
+@@ -382,10 +382,12 @@
+ 
+     /* ---------------- 일기둥 ---------------- */
+     // 민용일 Y/M/D — 진경도 보정 없는 출생지 벽시계 날짜.
++    // PROTOTYPE 子初換日: day = date of (mean solar time + 60 min), same frame as the hour pillar.
++    const ziDate = ziChuSajuDate(birthDateTime, longitude, timezone)
+     const { stemIndex: dayStemIndex, branchIndex: dayBranchIndex } = computeDayPillarIndices(
+-      civilY,
+-      civilM,
+-      civilD
++      ziDate.y,
++      ziDate.m,
++      ziDate.d
+     )
+     const dayPillar = { stem: STEMS[dayStemIndex], branch: BRANCHES[dayBranchIndex] }
+     const dayMaster: StemBranchInfo = {
+--- /home/user/saju-astro-chat/src/lib/saju/timezone.ts	2026-11-25 05:55:59.193423109 +0000
++++ eng/fix/src/lib/saju/timezone.ts	2026-12-06 03:27:30.042357468 +0000
+@@ -263,6 +263,34 @@
+   return ((total % 1440) + 1440) % 1440
+ }
+ 
++/**
++ * 子初換日 day anchor (ST-1/ST-2 prototype): the local MEAN SOLAR wall clock of the instant, as a UTC-epoch
++ * "wall" number (read it with getUTC*). Same frame as meanSolarMinuteOfDay. The saju day is the date of
++ * (this + 60 min): the day changes at 23:00 mean solar time.
++ */
++export function meanSolarWallMs(
++  instantUTC: Date,
++  longitude: number | undefined | null,
++  timeZone: string
++): number {
++  const utFloor = Math.floor(instantUTC.getTime() / 60_000) * 60_000
++  return (
++    utFloor +
++    (getOffsetMinutes(instantUTC, timeZone) +
++      solarTimeCorrectionMinutes(instantUTC, longitude, timeZone)) *
++      60_000
++  )
++}
++
++export function ziChuSajuDate(
++  instantUTC: Date,
++  longitude: number | undefined | null,
++  timeZone: string
++): { y: number; m: number; d: number } {
++  const t = new Date(meanSolarWallMs(instantUTC, longitude, timeZone) + 60 * 60_000)
++  return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() }
++}
++
+ export function formatOffset(offsetMin: number): string {
+   const sign = offsetMin >= 0 ? '+' : '-'
+   const h = Math.floor(Math.abs(offsetMin) / 60)
+--- /home/user/saju-astro-chat/src/lib/calendar-engine/extractors/saju-hour.ts	2026-11-26 01:29:34.043012330 +0000
++++ src/lib/calendar-engine/extractors/saju-hour.ts	2026-12-06 03:41:43.195370120 +0000
+@@ -1,5 +1,5 @@
+ import { STEMS, BRANCHES, TIME_STEM_LOOKUP } from '@/lib/saju/constants'
+-import { solarTimeCorrectionMinutes } from '@/lib/saju/timezone'
++import { solarTimeCorrectionMinutes, ziChuSajuDate } from '@/lib/saju/timezone'
+ import { normalizeTimeZone } from '@/lib/datetime/timezone'
+ import { resolveBirthInstant, utcOffsetMinutesAt } from '@/lib/datetime/resolveBirthInstant'
+ import { CALCULATION_STANDARDS } from '@/lib/config/calculationStandards'
+@@ -361,7 +361,12 @@
+       // 본명 사주(saju.ts)와 같은 SSOT(solarTimeCorrectionMinutes)를 그 instant 의 offset 으로.
+       for (const seg of hourSegmentsForLocalDay(dayIso, longitude, timeZone)) {
+         const branchIdx = seg.branchIdx
+-        const stemIdx = (firstHourStemIdx + branchIdx) % 10
++        // PROTOTYPE 子初換日: the segment's saju day = date of (mean solar time + 60 min) at its start
++        // instant — same helper as saju.ts, so calendar 時柱 == natal 時柱 for any instant.
++        const zd = ziChuSajuDate(new Date(seg.startUtc), longitude, timeZone)
++        const segDayStem = computeDayStem(new Date(Date.UTC(zd.y, zd.m - 1, zd.d))) ?? dayStemName
++        const segFirstStemIdx = STEMS.findIndex((s) => s.name === TIME_STEM_LOOKUP[segDayStem])
++        const stemIdx = (segFirstStemIdx + branchIdx) % 10
+         const stem = STEMS[stemIdx]
+         const branch = BRANCHES[branchIdx]
+         if (!stem || !branch) continue

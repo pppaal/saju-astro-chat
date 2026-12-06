@@ -27,6 +27,8 @@ export interface ReportData {
     isoUTC: string
     /** 출생시각 미상 — true면 ASC/MC/하우스 의존 해석이 근사치(배너 경고). */
     birthTimeUnknown?: boolean
+    /** 출생지 미상 — 시간대 기준 좌표로 계산해 ASC/MC/하우스를 내지 않는다. */
+    birthCityUnknown?: boolean
   }
   saju: {
     dayMaster: string
@@ -60,7 +62,8 @@ export interface ReportData {
     johuYongsin?: { primary: string; rating: number } | null // 조후용신 (계절 균형)
   }
   astro: {
-    sect: string
+    // 'day' | 'night' — 섹트를 정할 수 없으면(출생시각 미상 등, OD-5) null.
+    sect: string | null
     houseSystem: string
     /** 출생시각/출생지 미상 — ASC·MC·하우스는 산출 불가. planets/extraPoints 의 house 는
      *  미상 표식 0 이고 houses 는 빈 배열 — UI 는 '0H'·'빈 하우스'로 그리지 않는다

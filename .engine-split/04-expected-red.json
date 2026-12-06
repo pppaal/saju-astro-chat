@@ -1,0 +1,34 @@
+{
+  "gate_dirs": {
+    "tests/golden/cross.golden.test.ts": "5a: export buildDecadeCross from app/calendar/assembleLifetime (e36ef5a)",
+    "tests/golden/goldenMarkers.guard.test.ts": "7 (Xcheck): package.json test:destiny:release list (must contain tests/golden/, real.node, the listed real-ephemeris files)",
+    "tests/lib/calendar-engine/extractors/saju-shinsal-grade.test.ts": "5a: adapters/shared.ts capShinsalPolarity via single gradeOf table (69ecc2e)",
+    "tests/lib/calendar-engine/lifecycleCalendar.real.node.test.ts": "5a: export buildDecadeCross (e36ef5a)",
+    "tests/lib/compatibility/noSeoulBirthTzFallback.test.ts": "5b: S7 compat callers drop 'Asia/Seoul' and use resolveBirthTimezoneOnDevice/Strict (780350c)",
+    "tests/lib/destiny/astroAnchorParity.test.ts": "5c: buildReportContext noon anchor when time unknown (780350c/4b757dd)",
+    "tests/lib/destiny/counselorContextCache.test.ts": "7 (Xcheck): engineVersions.ts '예:' comment + src/lib/cache/CACHE_VERSIONING.md current values",
+    "tests/lib/destiny/currentDaeunParity.test.ts": "5a: adapters/toLifetime.ts 814ef8c (10-cell grid ending at current 대운)",
+    "tests/lib/destiny/sajuFacts.timeUnknown.test.ts": "5c: report adapter three-pillar ctx + '?' time cell (S5)",
+    "tests/lib/report/crossRows.houseEvidence.real.node.test.ts": "5c: buildReportContext/adapter placeUnreliable (4d7fd4d)",
+    "tests/lib/report/integratedAdapter.sectUnknown.test.ts": "5c: adapter sect null when time unknown (0a3b243)"
+  },
+  "outside_gate_dirs": {
+    "tests/app/api/astrology/route.test.ts": "5d: S6 resolveBirthInstant / ZR age from now / Feb-30 422 (fb4701a, 3ce300c)",
+    "tests/app/api/calendarDay.route.test.ts": "5a: S13 zod 422 + birthTimeUnknown/birthCityUnknown passthrough (96480bf, ceb777c); route keeps { day }",
+    "tests/app/api/compatibility/counselor/route.sajuBlock.test.ts": "5b: compat counselor route now/세운/time-unknown (780350c, e5cbaad, d530303)",
+    "tests/app/api/compatibilityReport.route.test.ts": "5b: cityUnknownA/B (684f12e)",
+    "tests/app/api/cron/keyday-push/birthKeyParity.test.ts": "5b (S8 keyday-push profileToCalendarBirth + select birthTimeUnknown) and 5a (loadSessionBirth via profileToCalendarBirth, 458beab)",
+    "tests/app/calendar/assembleLifetime.real.node.test.ts": "5a: export buildDecadeCross (e36ef5a)",
+    "tests/app/calendar/assembleLifetime.test.ts": "5a: export buildDecadeCross + 立春 local-day thisYear (e36ef5a, 0e43c14)",
+    "tests/app/calendar/assembleTiers.test.ts": "5a: 823cfef/40ac150 reason sign gate + focus-neutralisation removal (B1 #2, #4)",
+    "tests/app/calendar/loadTierData.test.ts": "5a: injectable now (c5190f2)",
+    "tests/app/calendar/parseBirthOverride.test.ts": "5a: zod-validated override + parseBirthOverrideQuery + cityUnknown (96480bf, ceb777c)",
+    "tests/app/compatibility/counselor/CompatChartModal.test.tsx": "5b: modal sends cityUnknownA/B (684f12e)",
+    "tests/app/compatibility/zodiacPairPage.test.ts": "5d: reverse slug 308 + canonical-order generateMetadata (6e760c2)",
+    "tests/app/destiny-counselor/frontend-coverage.useCounselorData.test.ts": "5b: zone reference point when no coordinates (780350c/9c1dae5)",
+    "tests/components/calendar/adapters/placeUnreliable.test.ts": "5a: toUser + toHourCrossings placeUnreliable masking (3b5d1a1)",
+    "tests/components/calendar/adapters/toHourCrossings.test.ts": "5a: CC-3 from c94d31e (rows matched=false, no crossMeaning)",
+    "tests/components/report/integratedReport.houseUnknown.test.tsx": "5c: adapter placeUnreliable; ALSO needs a removal-only guard on IntegratedReport.tsx planet table cell `{p.house}H` (s.plH, ~line 1399) or '0H' still shows — not in PLAN's E-list",
+    "tests/docs/docs-drift.test.ts": "8 (docs): npm run docs:sync (health-dashboard test-file count)"
+  }
+}

@@ -34,6 +34,7 @@ import {
 import { getSouthNodeOppositeSign } from '@/lib/astrology/interpretations'
 import { SIGN_KO_TO_EN } from '@/lib/astrology/signLabels'
 import { getGongmang } from '@/lib/saju/pillarLookup'
+import { strengthClassOf } from '@/lib/saju/strengthScore'
 import { PLANET_KO as PLANET_KO_BASE } from '@/lib/calendar-engine/data/planetNames'
 import { currentManAge } from '@/lib/datetime/currentAge'
 
@@ -370,7 +371,8 @@ export function natalToReportData(
     lon: p.longitude ?? p.lon ?? 0,
     sign: toAbbr(p.sign),
     deg: fmtDeg(p.longitude ?? p.lon),
-    house: p.house ?? 0,
+    // Chiron·Lilith 도 하우스는 ASC 의존 — astroFacts 가 이미 0 으로 가리지만 행성과 같은 규칙으로.
+    house: placeUnreliable ? 0 : (p.house ?? 0),
   }))
   const houses = placeUnreliable
     ? []
@@ -408,7 +410,9 @@ export function natalToReportData(
     .slice(0, 8)
 
   // Arabic Lots — 정통 7 lots (Fortune/Spirit/Eros/Necessity/Courage/Victory/
-  // Nemesis). facts.hellenistic.lots 에서 받음.
+  // Nemesis). facts.hellenistic.lots 에서 받음. placeUnreliable 이면 astroFacts 가
+  // 단일 출처에서 lots·ZR·Almuten 을 비우고 aspects 하우스·각 대상을 지워 보낸다
+  // (maskPlaceDependentHellenistic, 엔진 감사 F1) — 여기선 받은 그대로 렌더.
   const lots = (A.lots ?? []).map((l: any) => ({
     name: l.name,
     sign: toAbbr(l.sign),
@@ -443,6 +447,7 @@ export function natalToReportData(
       timeZone: inp.timeZone ?? '',
       isoUTC: inp.isoUTC ?? '',
       birthTimeUnknown,
+      birthCityUnknown: !!inp.birthCityUnknown,
     },
     saju: {
       dayMaster: S.dayMaster?.name ?? '',
@@ -456,7 +461,10 @@ export function natalToReportData(
           .filter((x: string | null): x is string => !!x),
       },
       pillars: {
-        hour: mapPillar(pillars.time, stages, 'time'),
+        // 시간 미상이면 ctx 에 시주가 없다(삼주 분석) — 정오 앵커 기둥 대신 '?' 칸.
+        hour: pillars.time
+          ? mapPillar(pillars.time, stages, 'time')
+          : { ...mapPillar(null, stages, 'time'), stem: '?', branch: '?', twelveStage: '' },
         day: mapPillar(pillars.day, stages, 'day', true),
         month: mapPillar(pillars.month, stages, 'month'),
         year: mapPillar(pillars.year, stages, 'year'),
@@ -477,8 +485,11 @@ export function natalToReportData(
           : null,
     },
     astro: {
-      sect: A.sect ?? 'day',
+      // 섹트 미상(출생시각 미상 등 — astroFacts 가 null, OD-5)이면 null 그대로. 예전엔
+      // 'day' 로 채워 정오 앵커 섹트를 지어냈다.
+      sect: A.sect === 'day' || A.sect === 'night' ? A.sect : null,
       houseSystem: A.houseSystem ?? 'Placidus',
+      placeUnreliable,
       // placeUnreliable(출생시각/출생지 미상) 면 facts 가 ascendant/mc 를 null 로 비워 보낸다
       // → 미상 앵커 폴백 각을 'Virgo'/'Gemini'/lon 0 으로 가짜로 채우지 않고 그대로 null 을 보존한다.
       ascendant: {
@@ -633,7 +644,11 @@ export function buildCrossRows(
     .filter((h: any) => Array.isArray(h.pillars) && h.pillars.includes('day'))
     .map((h: any) => String(h.kind ?? h.name))
   const stage = S.twelveStages?.day
-  const strength = adv.yongsin?.daymasterStrength ?? S.strength
+  // 강약 3분류 SSOT — ctx.saju.strength(strengthClassOf, 캘린더·리포트 공통). 용신의
+  // 5단계 라벨은 같은 점수에서 나오므로 3분류로 접은 값이 항상 같다(엔진 감사 SD-08).
+  const strength: string | undefined =
+    S.strength ??
+    (adv.yongsin?.daymasterStrength ? strengthClassOf(adv.yongsin.daymasterStrength) : undefined)
 
   // 공망 × South Node 교차용 데이터 — 공망 지지(advanced 우선, 없으면 top-level)
   // + North Node sign 으로부터 South Node sign 유도. 둘 다 비면 evalVoid 가 null
@@ -659,11 +674,18 @@ export function buildCrossRows(
   const allShinsal: string[] = (S.natalShinsal ?? []).map((h: any) => String(h.kind ?? h.name))
   const hasShinsal = (...names: string[]) =>
     names.some((n) => allShinsal.some((s) => s.includes(n)))
+  // 하우스 점유 수 — angularity 와 같은 게이트: 출생시각/출생지 미상(placeUnreliable)이면
+  // 하우스는 정오 앵커·기본 좌표 폴백이라 세지 않고 null(미상)로 넘긴다. 평가기는 null 이면
+  // 하우스를 근거로도, 문구로도 쓰지 않는다(CALCULATION_SPEC §6, 감사 CR-1).
   const houseCount: Record<number, number> = {}
-  for (const p of planets) {
-    if (typeof p.house === 'number') houseCount[p.house] = (houseCount[p.house] ?? 0) + 1
+  if (!placeUnreliable) {
+    for (const p of planets) {
+      if (typeof p.house === 'number' && p.house >= 1 && p.house <= 12)
+        houseCount[p.house] = (houseCount[p.house] ?? 0) + 1
+    }
   }
-  const inHouses = (...hs: number[]) => hs.reduce((a, h) => a + (houseCount[h] ?? 0), 0)
+  const inHouses = (...hs: number[]): number | null =>
+    placeUnreliable ? null : hs.reduce((a, h) => a + (houseCount[h] ?? 0), 0)
   const jaeseongCount = details?.['재성'] ?? 0
   const siksangCount = details?.['식상'] ?? 0
   // 길흉: 일주 신살을 먼저, 없으면 다른 기둥 신살로 폴백 — 대부분의 사주에서
@@ -774,11 +796,14 @@ export function buildCrossRows(
       evalWealth(
         jaeseongCount,
         inHouses(2, 8),
-        emphasized.has('Venus') || emphasized.has('Jupiter')
+        emphasized.has('Venus') || emphasized.has('Jupiter'),
+        (['Venus', 'Jupiter'] as const).filter((n) => emphasized.has(n))
       ),
     ],
     ['karma', evalVoid(gongmangBranches, southNodeSign)],
     ['growth', evalNorthNode(S.fiveElements, northNode?.sign)],
+    // 섹트 미상(null)이면 evalYinYang 이 판정 없음(null)을 돌려 행이 빠진다 — MC 미상의
+    // socialRole 처럼, 지어낸 섹트로 음양 리듬을 말하지 않는다(OD-5).
     ['yinYang', evalYinYang(STEM_INFO[S.dayMaster?.name ?? '']?.yy, A.sect)],
   ]
   const visibleItems = isMinor
