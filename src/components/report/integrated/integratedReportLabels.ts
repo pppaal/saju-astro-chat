@@ -15,6 +15,7 @@ import {
   type DignityStatus,
 } from '@/lib/chart-dictionary'
 import { getSibsinInterpretation, getTwelveStageInterpretation } from '@/lib/saju/interpretations'
+import { canonicalTwelveStage } from '@/lib/saju/shinsal'
 import { SIBSIN_SHORT } from '../atoms/interpretations'
 import s from './IntegratedReport.module.css'
 
@@ -288,12 +289,11 @@ export const sibsinShort = (name: string, lang: Lang): string => {
 }
 // 십이운성 동의어 정규화: 임관=건록, 왕지=제왕, 양생=장생.
 // interpretations.json 은 건록/제왕/장생만 키로 가지므로, 엔진이 동의어 이름을
-// 내보내면 EN name_en 조회가 실패해 한글이 그대로 누출된다(임관 등). 라벨·툴팁
-// 양쪽에서 같은 표를 써 canonical 이름으로 정규화한다.
-const STAGE_SYN: Record<string, string> = { 임관: '건록', 왕지: '제왕', 양생: '장생' }
+// 내보내면 EN name_en 조회가 실패해 한글이 그대로 누출된다(임관 등). 표는 saju SSOT
+// (canonicalTwelveStage) — 강점 교차 행·운흐름 대운 글로스와 같은 표(감사 CR-2).
 export const stageLabel = (stage: string, lang: Lang): string => {
   if (!stage) return stage
-  const norm = STAGE_SYN[stage] ?? stage
+  const norm = canonicalTwelveStage(stage)
   if (lang === 'ko') return norm
   return getTwelveStageInterpretation(norm as never)?.name_en ?? norm
 }
@@ -360,7 +360,7 @@ export function dignityHover(planet: string, tier: string, lang: Lang): string {
   return getAstroDignity(NODE_CORE_KEY[planet] ?? planet, st, lang)?.text ?? ''
 }
 export function stageHover(stage: string, lang: Lang): string {
-  const it = getTwelveStageInterpretation((STAGE_SYN[stage] ?? stage) as never)
+  const it = getTwelveStageInterpretation(canonicalTwelveStage(stage) as never)
   if (!it) return ''
   return lang === 'en' ? (it.meaning_en ?? '') : (it.meaning ?? '')
 }

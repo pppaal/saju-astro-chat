@@ -45,6 +45,11 @@ export default function HouseDetail({ astro, lang, isMinor = false }: HouseDetai
 
   // planets + extraPoints 를 하나의 점유 목록으로 합친다.
   const occupants = [...(astro.planets ?? []), ...(astro.extraPoints ?? [])]
+  // 하우스 미상(출생시각/출생지 미상 — placeUnreliable): 어댑터가 house=0·houses=[] 로 비워
+  // 보낸다. 이걸 12칸 모두 '비어 있음 — 걱정 마세요'로 읽으면 미상을 풀이로 둔갑시킨다
+  // (감사 CR-5). 각 영역의 뜻만 보여주고, 점유·빈 칸은 말하지 않는다(새 안내 문구는 없음).
+  // 옛 데이터(플래그 없음)는 커스프가 비었으면 미상으로 본다.
+  const unknown = !!astro.placeUnreliable || (astro.houses ?? []).length === 0
 
   return (
     <details className={s.box}>
@@ -80,7 +85,7 @@ export default function HouseDetail({ astro, lang, isMinor = false }: HouseDetai
                 </p>
               )}
 
-              {here.length > 0 ? (
+              {unknown ? null : here.length > 0 ? (
                 <div className={s.planets}>
                   {here.map((p) => (
                     <span className={s.planet} key={p.name}>

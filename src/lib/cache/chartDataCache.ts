@@ -4,6 +4,7 @@
  */
 
 import { logger } from '@/lib/logger'
+import { SAJU_ENGINE_VERSION } from '@/lib/saju/engineVersion'
 
 const CACHE_KEY_PREFIX = 'destinyChartData_'
 const CACHE_KEY_INDEX = 'destinyChartDataKey'
@@ -21,7 +22,10 @@ export interface ChartCacheData {
 }
 
 /**
- * Generate a unique key for birth data to identify cached charts
+ * Generate a unique key for birth data to identify cached charts.
+ * 사주 엔진 버전(SAJU_ENGINE_VERSION)을 꼬리에 접는다 — 엔진 산식이 바뀌면 열려 있던 세션의
+ * 옛 기둥(최대 1시간 TTL)을 다시 쓰지 않고 새로 계산한다(CRITIQUE M4). 버전 꼬리가 없는
+ * 옛 항목(레거시 키 포함)은 birthKey 가 달라 로드되지 않는다.
  */
 function generateBirthKey(
   birthDate: string,
@@ -29,7 +33,7 @@ function generateBirthKey(
   latitude: number,
   longitude: number
 ): string {
-  return `${birthDate}_${birthTime}_${latitude.toFixed(4)}_${longitude.toFixed(4)}`
+  return `${birthDate}_${birthTime}_${latitude.toFixed(4)}_${longitude.toFixed(4)}_s${SAJU_ENGINE_VERSION}`
 }
 
 /**

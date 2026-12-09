@@ -21,6 +21,8 @@ export interface ChatProfile {
   gender?: string
   latitude?: number
   longitude?: number
+  /** 출생지 미상(도시 미입력 — 좌표는 존 기준점 폴백). 상담사가 위치 의존 결론을 내지 않게. */
+  birthCityUnknown?: boolean
   /** 출생지 시간대 — 세션 저장 시 subject 에 담아 재개 때 같은 사람 사주를
    *  정확히 복원하기 위함(시주는 출생 시간대 기준). */
   timeZone?: string
@@ -202,6 +204,8 @@ export interface ChatPayload {
   birthTimeUnknown?: boolean
   latitude?: number
   longitude?: number
+  /** 출생지 미상 — 서버가 ASC·MC·하우스 등 위치 의존 블록을 빼고 [Meta] 에 표시. */
+  birthCityUnknown?: boolean
   gender?: string
   city?: string
   /** 기기(브라우저) 현재 시간대 — 서버가 "오늘"/일진을 사용자 로컬 날짜로 계산. */

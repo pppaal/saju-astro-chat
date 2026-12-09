@@ -103,6 +103,7 @@ export default function CounselorPage() {
     initialQuestion,
     latitude,
     longitude,
+    birthCityUnknown,
     timeZone,
   } = parsedParams
 
@@ -440,6 +441,7 @@ export default function CounselorPage() {
               gender,
               latitude,
               longitude,
+              birthCityUnknown,
               timeZone,
             }}
             lang={lang}

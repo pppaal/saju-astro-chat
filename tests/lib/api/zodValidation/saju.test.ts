@@ -833,6 +833,23 @@ describe('Compatibility Schema Tests', () => {
         }).success
       ).toBe(true)
     })
+
+    // 리뷰 sec-2 — 기기가 Node 가 모르는 존을 보고해도 유료 턴 전체가 400 이 되지 않는다:
+    // 무효 userTimezone 은 없음으로(서버가 A 의 출생 tz 로 폴백), 유효 존은 그대로.
+    it('drops an invalid device userTimezone instead of rejecting the turn', () => {
+      const persons = [{ name: 'John' }, { name: 'Jane' }]
+      const bad = compatibilityCounselorRequestSchema.safeParse({
+        persons,
+        userTimezone: 'Etc/Unknown',
+      })
+      expect(bad.success).toBe(true)
+      expect(bad.success && bad.data.userTimezone).toBeUndefined()
+      const ok = compatibilityCounselorRequestSchema.safeParse({
+        persons,
+        userTimezone: 'America/Los_Angeles',
+      })
+      expect(ok.success && ok.data.userTimezone).toBe('America/Los_Angeles')
+    })
   })
 })
 

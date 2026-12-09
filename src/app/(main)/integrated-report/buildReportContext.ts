@@ -29,10 +29,12 @@ import { collectAstroFacts } from '@/lib/destiny/astroFacts'
 import { performAnalyses } from '@/app/api/saju/services/analyses'
 import { annotateShinsal, getTwelveStagesForPillars } from '@/lib/saju/shinsal'
 import { JIJANGGAN } from '@/lib/saju/constants'
+import { strengthClassOf } from '@/lib/saju/strengthScore'
 import { parseHourMinute } from '@/lib/saju/timeParse'
-import { TIME_UNKNOWN_ANCHOR } from '@/lib/saju/birthTimeAnchor'
+import { astroAnchorTime } from '@/lib/saju/birthTimeAnchor'
+import { UNKNOWN_HOUSE } from '@/lib/astrology/foundation/shared'
 import type { NatalContext, NatalDayJijanggan } from '@/lib/calendar-engine/context/types'
-import type { FiveElement, SajuPillarsInput } from '@/lib/saju/types'
+import type { FiveElement, MaybeTimeless, SajuPillarsInput } from '@/lib/saju/types'
 
 export interface ReportContextInput {
   birthDate: string // 'YYYY-MM-DD' (solar)
@@ -46,53 +48,88 @@ export interface ReportContextInput {
   /** 출생지 미상 — 기본 좌표(서울)로 계산되므로 ASC/MC/하우스·profection 군주를
    *  신뢰불가로 처리(시각만 알아도 위치 모르면 앵글/하우스가 날조됨). */
   birthCityUnknown?: boolean
+  /**
+   * 요청 경계에서 한 번 읽은 '지금' — 현재 대운(만 나이)·profection 의 기준. 페이지가 넘기고,
+   * 미지정이면 호출 시각(테스트·스크립트 호환). 계산 깊은 곳에서 시계를 다시 읽지 않는다(G13).
+   */
+  now?: Date
 }
 
 export async function buildReportContext(input: ReportContextInput): Promise<NatalContext> {
+  const now = input.now ?? new Date()
   // ─── raw 정제 ─────────────────────────────────────────────────────────
+  // 출생시각 미상 → 삼주 분석(CONVENTIONS §5, OD-5). 정오 앵커는 년·월·일주만 고정하고
+  // 오행·강약·용신·격국·관계·신살은 시주 없이 판정한다.
   const sajuFacts = collectSajuFacts({
     birthDate: input.birthDate,
     birthTime: input.birthTime,
+    birthTimeUnknown: input.birthTimeUnknown,
     gender: input.gender,
     timezone: input.timeZone,
     longitude: input.longitude,
+    now,
   })
-  const astroFacts = await collectAstroFacts({
-    birthDate: input.birthDate,
-    birthTime: input.birthTime,
-    latitude: input.latitude,
-    longitude: input.longitude,
-    timezone: input.timeZone,
-    // 출생시각/출생지 미상 → placeUnreliable: ASC/MC 애스펙트 skip, profection 군주 null.
-    birthTimeUnknown: input.birthTimeUnknown,
-    birthCityUnknown: input.birthCityUnknown,
-    // Phase A: 정통 점성 정적 분석 일체 받기 (Almuten/Lots/dignity 5-tier/
-    // Chiron·Lilith/aspects major+minor/sect). facts 가 다 만들어 줘서
-    // page 가 직접 호출할 필요 없음. 시간 흐름(Profection/Transit/SR/LR/
-    // Progression) 은 facts 가 안 만듦 — 통합 리포트도 안 받음.
-    includeHellenistic: true,
-  })
+  const astroFacts = await collectAstroFacts(
+    {
+      birthDate: input.birthDate,
+      birthTime: input.birthTime,
+      latitude: input.latitude,
+      longitude: input.longitude,
+      timezone: input.timeZone,
+      // 출생시각/출생지 미상 → placeUnreliable: ASC/MC 애스펙트 skip, profection 군주 null.
+      birthTimeUnknown: input.birthTimeUnknown,
+      birthCityUnknown: input.birthCityUnknown,
+      // Phase A: 정통 점성 정적 분석 일체 받기 (Almuten/Lots/dignity 5-tier/
+      // Chiron·Lilith/aspects major+minor/sect). facts 가 다 만들어 줘서
+      // page 가 직접 호출할 필요 없음. 시간 흐름(Profection/Transit/SR/LR/
+      // Progression) 은 facts 가 안 만듦 — 통합 리포트도 안 받음.
+      includeHellenistic: true,
+    },
+    now
+  )
   if (!astroFacts) {
     throw new Error('buildReportContext: collectAstroFacts returned null')
   }
   const raw = sajuFacts._raw
-  const pillars = raw.pillars
-  const chart = astroFacts._chart
+  const timeUnknown = sajuFacts.timeUnknown
+  // 시간 미상이면 시주를 뺀 삼주 — raw.pillars.time 은 정오 앵커 자리표시라 ctx 로도
+  // 흘리지 않는다(리포트 명식의 時 칸은 '?', 신살·12운성·십성 개수도 삼주).
+  const pillars = timeUnknown
+    ? { year: raw.pillars.year, month: raw.pillars.month, day: raw.pillars.day }
+    : raw.pillars
+  // 출생시각/출생지 미상(placeUnreliable) — _chart 의 하우스는 정오 앵커·기본 좌표 폴백이라
+  // 날조값이다. collectAstroFacts().natal.planets 와 같은 규칙으로 행성 하우스를
+  // UNKNOWN_HOUSE(0)로, 커스프 목록을 비워 ctx 로 보낸다 — 어떤 소비자도 폴백 하우스로
+  // 생활영역 행·하우스 풀이를 지어낼 수 없게(CALCULATION_SPEC §6, 감사 CR-1).
+  const placeUnreliable = astroFacts.natal.placeUnreliable
+  const chart = placeUnreliable
+    ? {
+        ...astroFacts._chart,
+        planets: astroFacts._chart.planets.map((p) => ({ ...p, house: UNKNOWN_HOUSE })),
+        houses: [],
+      }
+    : astroFacts._chart
 
   // ─── 사주 분석 (page 가 자기 책임으로 호출) ──────────────────────────
-  const pillarsInput: SajuPillarsInput = {
+  const timeSimple = timeUnknown
+    ? null
+    : {
+        stem: raw.pillars.time.heavenlyStem.name,
+        branch: raw.pillars.time.earthlyBranch.name,
+      }
+  const pillarsInput: MaybeTimeless<SajuPillarsInput> = {
     year: { stem: pillars.year.heavenlyStem.name, branch: pillars.year.earthlyBranch.name },
     month: { stem: pillars.month.heavenlyStem.name, branch: pillars.month.earthlyBranch.name },
     day: { stem: pillars.day.heavenlyStem.name, branch: pillars.day.earthlyBranch.name },
-    time: { stem: pillars.time.heavenlyStem.name, branch: pillars.time.earthlyBranch.name },
+    time: timeSimple,
   }
   const pillarsWithHour = {
     year: pillarsInput.year,
     month: pillarsInput.month,
     day: pillarsInput.day,
-    hour: pillarsInput.time,
+    hour: timeSimple,
   }
-  const simplePillarsWithHour = { ...pillarsInput, hour: pillarsInput.time }
+  const simplePillarsWithHour = { ...pillarsInput, time: timeSimple, hour: timeSimple }
   const analyses = performAnalyses(
     simplePillarsWithHour,
     pillarsWithHour,
@@ -116,21 +153,15 @@ export async function buildReportContext(input: ReportContextInput): Promise<Nat
   const [Y, M, D] = input.birthDate.split('-').map(Number)
   // SSOT 파서 — split(':') 는 'HH:MM PM' 의 PM 보정을 못 해 출생시각 표시가
   // 어긋난다(collectAstroFacts·counselorContext 와 동일 규약).
-  // 빈 값 폴백은 정오(시간 미상 앵커 SSOT) — page.tsx 가 이미 앵커를 넣어 준다.
-  const { h, m: mi } = parseHourMinute(input.birthTime || TIME_UNKNOWN_ANCHOR)
+  // 시간 미상(birthTimeUnknown 또는 빈 값)은 정오 앵커(SSOT) — 남은 시각 문자열이 아니라
+  // 앵커로. page.tsx 가 이미 앵커를 넣어 주지만 진입점마다 같은 규칙을 지킨다(G8).
+  const { h, m: mi } = parseHourMinute(astroAnchorTime(input.birthTime, input.birthTimeUnknown))
   const daeunList = (raw.daeWoon?.list ?? []).map((d) => ({
     startAge: d.age,
     startYear: Y + d.age,
     stem: d.heavenlyStem,
     branch: d.earthlyBranch,
   }))
-
-  // 사주 강약 라벨 변환 (사주 SSOT 의 한글 등급 → calendar-engine 의 영문 라벨).
-  const mapStrength = (s: string): 'strong' | 'medium' | 'weak' => {
-    if (s === '극신강' || s === '신강') return 'strong'
-    if (s === '극신약' || s === '신약') return 'weak'
-    return 'medium'
-  }
 
   // ─── 점성 분석 — astroFacts.hellenistic 가 다 만들어줌 ──────────────
   // includeHellenistic:true 로 collectAstroFacts 호출했으므로 정통 점성 정적
@@ -171,7 +202,8 @@ export async function buildReportContext(input: ReportContextInput): Promise<Nat
         ) as FiveElement[],
       },
       geokguk: sajuFacts.geokguk ?? undefined,
-      strength: mapStrength(sajuFacts.strength),
+      // 강약 3분류 SSOT(strengthClassOf) — 캘린더 build.ts 와 같은 함수. 중화 → medium.
+      strength: strengthClassOf(sajuFacts.strength),
       natalShinsal: shinsalAnnot.hits as never,
       natalRelations: sajuFacts.relations as never,
       daeun: daeunList,
@@ -193,7 +225,7 @@ export async function buildReportContext(input: ReportContextInput): Promise<Nat
       chart,
       // 출생시각/출생지 미상 — adapter 가 _chart 의 자정/서울 폴백 ASC·MC·하우스를
       // 리포트로 흘리지 않도록 가리는 플래그(ENGINE-AUDIT: _chart 우회로 누출 차단).
-      placeUnreliable: astroFacts.natal.placeUnreliable,
+      placeUnreliable,
       extraPoints: hellenistic.extraPoints,
       sect: hellenistic.sect,
       location: {

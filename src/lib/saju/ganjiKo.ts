@@ -34,6 +34,18 @@ export const BRANCH_KO: Record<string, string> = {
   亥: '해',
 }
 
+// 한글 음 → 한자 (역방향 · 정본 STEM_KO / BRANCH_KO 에서 파생). 엔진·호출부가 일간을 한글("신")
+// 또는 한자("辛")로 넘기는 비대칭을 흡수할 때 쓴다. 천간 '신'(辛)과 지지 '신'(申)이 같은 음이라
+// 두 표는 따로 둔다.
+const invert = (table: Record<string, string>): Record<string, string> =>
+  Object.fromEntries(Object.entries(table).map(([han, ko]) => [ko, han]))
+
+/** 천간 한글 → 한자 ('갑' → '甲'). */
+export const STEM_KO_TO_HAN: Record<string, string> = invert(STEM_KO)
+
+/** 지지 한글 → 한자 ('자' → '子'). */
+export const BRANCH_KO_TO_HAN: Record<string, string> = invert(BRANCH_KO)
+
 /**
  * 문자열 안의 천간·지지 한자를 한글 음으로 치환. 그 외 문자는 그대로 둠.
  * 예: '辛未' → '신미', '甲戌' → '갑술', '子午' → '자오', '갑자' → '갑자'.
@@ -50,12 +62,30 @@ export function ganjiToKorean(input: string | null | undefined): string {
 // 영문 사용자에겐 한자(乙亥)가 읽히지 않는다 — 개정 로마자 음으로 치환해
 // 라틴 문자로라도 읽히게 한다(의미는 본문이 담당).
 const STEM_ROMAN: Record<string, string> = {
-  甲: 'gap', 乙: 'eul', 丙: 'byeong', 丁: 'jeong', 戊: 'mu',
-  己: 'gi', 庚: 'gyeong', 辛: 'sin', 壬: 'im', 癸: 'gye',
+  甲: 'gap',
+  乙: 'eul',
+  丙: 'byeong',
+  丁: 'jeong',
+  戊: 'mu',
+  己: 'gi',
+  庚: 'gyeong',
+  辛: 'sin',
+  壬: 'im',
+  癸: 'gye',
 }
 const BRANCH_ROMAN: Record<string, string> = {
-  子: 'ja', 丑: 'chuk', 寅: 'in', 卯: 'myo', 辰: 'jin', 巳: 'sa',
-  午: 'o', 未: 'mi', 申: 'sin', 酉: 'yu', 戌: 'sul', 亥: 'hae',
+  子: 'ja',
+  丑: 'chuk',
+  寅: 'in',
+  卯: 'myo',
+  辰: 'jin',
+  巳: 'sa',
+  午: 'o',
+  未: 'mi',
+  申: 'sin',
+  酉: 'yu',
+  戌: 'sul',
+  亥: 'hae',
 }
 
 /**

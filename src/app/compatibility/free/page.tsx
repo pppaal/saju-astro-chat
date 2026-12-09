@@ -37,10 +37,23 @@ import type { FreeReportTheme } from '@/lib/compatibility/freeReport/types'
 import type { CompatInviter } from '@/lib/tarot/shareLink'
 import { trackFunnel } from '@/lib/metrics/trackFunnel'
 import { logger } from '@/lib/logger'
+import { defaultLatitudeFor, defaultLongitudeFor, getUserTimezone } from '@/lib/saju/timezone'
+import { resolveBirthTimezoneOnDevice } from '@/lib/datetime/resolveTimezone'
 import s from './freeCompat.module.css'
 
-// 서울 폴백 — 도시 미선택 시 좌표가 없으면 계산이 깨지므로 검증에서 막는다.
-const DEFAULT_TZ = 'Asia/Seoul'
+/**
+ * 출생 타임존 — 저장 tz → 출생 도시 좌표의 tz → 보는 사람 기기 tz(F5-2 순서). 서울을
+ * 하드코딩하지 않는다(글로벌 제품, G13).
+ */
+const birthTzOf = (p: {
+  timeZone: string | null
+  latitude: number | null
+  longitude: number | null
+}) =>
+  resolveBirthTimezoneOnDevice(
+    { timezone: p.timeZone, latitude: p.latitude, longitude: p.longitude },
+    getUserTimezone()
+  )
 
 // BirthInfoFields 에 넘기는 라이트(종이) 테마 클래스 — 흰 입력 박스 + 골드 포커스.
 const lightFieldClasses = {
@@ -365,18 +378,21 @@ export default function FreeCompatibilityPage() {
       const sajuPayload = (p: Person) => ({
         birthDate: p.birthDate,
         birthTime: anchorOf(p),
+        // 미상이면 /api/saju 가 삼주로 분석하고 시주를 null 로 낸다(CONVENTIONS §5).
+        birthTimeUnknown: resolveBirthTimeAnchor(p.birthTime, p.timeUnknown).timeUnknown,
         gender: p.gender === 'female' ? 'female' : 'male',
         calendarType: 'solar' as const,
-        timezone: p.timeZone || DEFAULT_TZ,
-        latitude: p.latitude ?? 37.5665,
-        longitude: p.longitude ?? 126.978,
+        timezone: birthTzOf(p),
+        // 좌표 미상 → 출생 타임존 기준점(존 기준 좌표, OD-2·SAJU-9).
+        latitude: p.latitude ?? defaultLatitudeFor(birthTzOf(p)),
+        longitude: p.longitude ?? defaultLongitudeFor(birthTzOf(p)),
       })
       const astroPayload = (p: Person) => ({
         date: p.birthDate,
         time: anchorOf(p),
-        latitude: p.latitude ?? 37.5665,
-        longitude: p.longitude ?? 126.978,
-        timeZone: p.timeZone || DEFAULT_TZ,
+        latitude: p.latitude ?? defaultLatitudeFor(birthTzOf(p)),
+        longitude: p.longitude ?? defaultLongitudeFor(birthTzOf(p)),
+        timeZone: birthTzOf(p),
       })
 
       const post = (url: string, body: unknown) =>
