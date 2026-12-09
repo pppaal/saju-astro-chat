@@ -8,8 +8,8 @@
  *  - today = 2026-12-07 and the monthly pillar is 庚子 (began today), not 己亥;
  *  - every astro row (snapshot, exact windows, stations, eclipses) is byte-identical to the
  *    same instant seen by a Seoul viewer;
- *  - the viewer's own date is printed beside it, and DAILY starts at that earlier date with a
- *    "viewer's today" tag, so "today?" from LA still finds its day pillar.
+ *  - the viewer's own date is printed beside it, and DAILY starts at that earlier date; the
+ *    (today)/(tomorrow) tags follow the viewer's date (H4), so "today?" from LA finds 12-06.
  *
  * @vitest-environment node
  */
@@ -38,16 +38,18 @@ async function build(userTimezone: string, tag: string) {
   )
 }
 
-/** The daily block without the lines that legitimately follow the viewer (header, extra DAILY row, its count). */
+/**
+ * The daily block without what legitimately follows the viewer: the header, the DAILY count, the
+ * extra 12-06 row and the (today)/(tomorrow) tags (H4 — they mark the viewer's date).
+ */
 const withoutViewer = (daily: string) =>
   daily
     .split('\n')
     .filter(
       (l) =>
-        !l.startsWith('# Today:') &&
-        !l.startsWith('## DAILY (') &&
-        !/\(viewer's today\)|; viewer's today\)/.test(l)
+        !l.startsWith('# Today:') && !l.startsWith('## DAILY (') && !l.startsWith('2026-12-06 Sun ')
     )
+    .map((l) => l.replace(/^(\d{4}-\d{2}-\d{2} \w{3}) \((?:today|tomorrow)\) /, '$1 '))
     .join('\n')
 
 run('one clock: Seoul birth seen from Los Angeles near 大雪', () => {
@@ -72,8 +74,8 @@ run('one clock: Seoul birth seen from Los Angeles near 大雪', () => {
     expect(d.monthly?.from).toBe('2026-12-07')
     expect(d.monthly?.beganToday).toBe(true)
     expect(d.daily.length).toBe(15)
-    expect(d.daily[0]).toMatchObject({ ymd: '2026-12-06', viewerToday: true, today: false })
-    expect(d.daily[1]).toMatchObject({ ymd: '2026-12-07', viewerToday: false, today: true })
+    expect(d.daily[0]).toMatchObject({ ymd: '2026-12-06', today: true, tomorrow: false })
+    expect(d.daily[1]).toMatchObject({ ymd: '2026-12-07', today: false, tomorrow: true })
     expect(d.daily.at(-1)?.ymd).toBe('2026-12-20')
   })
 

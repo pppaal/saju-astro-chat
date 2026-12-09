@@ -30,7 +30,7 @@ Rules:
 - **One constant per cached computation.** A cache that bundles several engine results (the
   counselor context bakes saju, calendar, natal, transit and hellenistic facts) folds in
   `ENGINE_VERSION_TAG`, so a bump in any engine invalidates it too. The counselor key's own `vN`
-  (`COUNSELOR_CTX_FORMAT_VERSION`, `v17` today) only versions the context _format_ — see the table
+  (`COUNSELOR_CTX_FORMAT_VERSION`, `v18` today) only versions the context _format_ — see the table
   below.
 - **One bump per release.** Several unreleased engine changes can ride the same bump; the comment
   next to the constant records each one (see `CALENDAR_ENGINE_VERSION` v8).
@@ -57,6 +57,7 @@ one computed at cache time.
 | v15     | Raw dated timing (daeun/seun/wolun dates, iljin relations, transit windows, eclipses 12-mo, SR in force, ZR, life-cycle passes, meta points): one shared date timeline, iljin rows with relations to natal year/month/day/hour, full luck × natal relation set, natal void pair, year/month/day/hour pillar names, time-unknown flag wording, day-turn note (mean solar time → saju day vs astro civil date), no scores in the climate line. |
 | v16     | LEAN+: every printed date is full YYYY-MM-DD; periods print `from … · next … from` (no inclusive ends); slow-transit orb rows uncapped; fast/slow exact and station lists; `## MONTHS AHEAD`; next-annual relations; profection/ZR next periods; time-unknown day-pillar stability line.                                                                                                                                                     |
 | v17     | One clock: 'today' = the birth-tz civil date of the request `now` (the viewer's date is printed beside it when different; DAILY starts at the earlier of the two); DAILY 14 days; a month row equal to the next annual pillar points at the annual row; time-unknown `~Moon` range transit windows; Moon range majority-sign share. Compat Timing cache `COMPAT_TIMING_FORMAT_VERSION` v1→v2 for the same row changes.                       |
+| v18     | Live hotfix H4: the DAILY `(today)`/`(tomorrow)` tags follow the viewer's local date when it differs from the birth-tz date (the separate `viewer's today` tag is gone); rows, dates and the `# Today` header are unchanged, and output is byte-identical when the two dates agree.                                                                                                                                                          |
 
 The first deploy of a new `vN` is a one-time cold-cache spike (every stable entry rebuilds once).
 

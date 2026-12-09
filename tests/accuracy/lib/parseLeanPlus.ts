@@ -438,10 +438,10 @@ export function monthRow(line: string): MonthRow | null {
 export interface DailyRow {
   ymd: string
   weekday: string
-  /** Tagged `today` (the birth-tz clock's today). */
+  /** Tagged `today` — the user's (viewer's) local today; the birth-tz today when no viewer date is printed (H4). */
   today: boolean
-  /** Tagged `viewer's today` (the viewer's local date, printed only when it differs). */
-  viewerToday: boolean
+  /** Tagged `tomorrow` — the day after the tagged today. */
+  tomorrow: boolean
   pillar: string
   tenGods: string | null
   relations: string
@@ -455,13 +455,13 @@ export function dailyRow(line: string): DailyRow | null {
   const wd = /(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/.exec(m[2])
   const rest = m[4]
   const tg = /^\s*\(([^)]*)\)/.exec(rest)
-  // `(today)` / `(tomorrow; viewer's today)` — tags are '; '-joined inside one paren.
+  // `(today)` / `(tomorrow)` — tags are '; '-joined inside one paren.
   const tags = (/\(([^)]*)\)/.exec(m[2])?.[1] ?? '').split(';').map((t) => t.trim())
   return {
     ymd: m[1],
     weekday: wd ? wd[1] : '',
     today: tags.includes('today'),
-    viewerToday: tags.includes("viewer's today"),
+    tomorrow: tags.includes('tomorrow'),
     pillar: m[3],
     tenGods: tg ? tg[1] : null,
     relations: rest.replace(/^\s*\([^)]*\)/, '').replace(/^\s*·\s*/, ''),

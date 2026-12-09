@@ -1,7 +1,8 @@
 /**
  * 상담사 시스템 프롬프트 — 한 타임라인 지시와 시간 미상(B4) 규칙 (ko/en 짝).
  *
- * 엔진은 사주·점성 날짜 줄을 사용자 현지 날짜 한 축에 싣기만 한다. 교차('언제')는 모델이 날짜로
+ * 엔진은 사주·점성 날짜 줄을 출생 시간대 날짜('# 오늘' 줄이 밝힌다) 한 축에 싣기만 한다(H4 — 예전
+ * 문구는 '사용자 현지 날짜'라 틀렸다). 교차('언제')는 모델이 날짜로
  * 직접 맞춘다 — 그 지시는 두 소스를 다 볼 때만 실린다. 시간 미상이면 시주·시주 관계·앵글·하우스만
  * 금지이고 일진 행은 유효하다(예전 규칙은 일진까지 막았다).
  */
@@ -9,9 +10,9 @@ import { describe, it, expect } from 'vitest'
 import { buildDestinyCounselorPrompt } from '@/lib/prompts/destinyCounselorPrompt'
 
 const TIMELINE_EN =
-  "- Saju and astrology dated lines share one timeline (the user's local dates). For 'when' questions, line them up by date yourself."
+  "- Saju and astrology dated lines share one timeline (dates in the birth timezone named on # Today). For 'when' questions, line them up by date yourself."
 const TIMELINE_KO =
-  "- 사주와 점성의 날짜 줄은 같은 타임라인(사용자 현지 날짜)이다. '언제' 질문엔 날짜로 직접 맞춰 보라."
+  "- 사주와 점성의 날짜 줄은 같은 타임라인('# 오늘' 줄이 밝힌 출생 시간대의 날짜)이다. '언제' 질문엔 날짜로 직접 맞춰 보라."
 const B4_EN =
   '- If [Meta] birthTimeUnknown=true: do not cite hour pillar / hour-based relations / ASC / MC / houses; iljin rows are valid. Offer once to add the hour pillar/ASC if they share a birth time. If birthCityUnknown=true: skip place-dependent claims.'
 // KO 프롬프트는 koStructuralLabels 를 거친다([Meta]→[메타], birthTimeUnknown=true→출생시간미상=참).

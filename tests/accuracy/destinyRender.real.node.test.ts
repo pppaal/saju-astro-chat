@@ -151,8 +151,9 @@ run('destiny render: saju timing (A1, A2, daeun)', () => {
           const ymd = sky.addDaysYmd(start, i)
           expect(r.ymd, r.raw).toBe(ymd)
           expect(r.weekday, r.raw).toBe(saju.weekdayOf(ymd))
-          expect(r.today, r.raw).toBe(ymd === today)
-          expect(r.viewerToday, r.raw).toBe(!!d.viewer && ymd === viewerYmd)
+          // H4: the (today)/(tomorrow) tags follow the user's (viewer's) local date.
+          expect(r.today, r.raw).toBe(ymd === viewerYmd)
+          expect(r.tomorrow, r.raw).toBe(ymd === sky.addDaysYmd(viewerYmd, 1))
           expect(r.pillar, r.raw).toBe(sky.dayPillarByAnchor(ymd))
         })
         expect(tz).toBe(d.clockTz)

@@ -322,10 +322,13 @@ function buildIljinWindowBlock(
     const found = cal.find((c) => c.day === wd)
     if (!found) continue
     const wday = wdNames[dt.getUTCDay()]
+    // '오늘'·'내일' 표지는 사용자(보는 사람)의 날짜에 단다 — 행 날짜는 출생 tz 민용 날짜(한 시계)
+    // 그대로지만, 사용자가 묻는 '오늘'은 자기 현지 날짜다. 예전엔 출생 tz 날짜에 '오늘'을 달고
+    // 보는 사람 날짜엔 따로 표지를 달아, LA 에서 보는 서울 출생자의 '오늘'이 하루 앞 행을
+    // 가리켰다(H4). 보는 사람 날짜가 출생 tz 날짜와 같으면(viewerMs = todayMs) 예전과 동일.
     const tags: string[] = []
-    if (ms === todayMs) tags.push(L('오늘', 'today'))
-    else if (ms === todayMs + DAY_MS) tags.push(L('내일', 'tomorrow'))
-    if (viewerMs !== todayMs && ms === viewerMs) tags.push(L('보는 사람 오늘', "viewer's today"))
+    if (ms === viewerMs) tags.push(L('오늘', 'today'))
+    else if (ms === viewerMs + DAY_MS) tags.push(L('내일', 'tomorrow'))
     const tag = tags.length ? ` (${tags.join('; ')})` : ''
     // 날짜는 늘 YYYY-MM-DD(연도 없는 MM-DD 는 모델이 해를 잘못 읽는다).
     const dateLabel = `${wy}-${pad(wm)}-${pad(wd)}`

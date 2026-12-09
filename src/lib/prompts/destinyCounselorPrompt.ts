@@ -78,11 +78,11 @@ const FUSION_RULES: Bilingual[] = [
     `- 단, 사주의 합·충과 점성의 conjunction·opposition이 비슷해 보여도 같은 사건으로 이중 계산하지 말 것.`,
     `- But even if saju combine/clash and astro conjunction/opposition look alike, don't double-count them as one event.`
   ),
-  // 한 타임라인 — 엔진은 사주·점성 날짜 줄을 같은 날짜 축(사용자 현지 날짜)에 싣기만 하고
+  // 한 타임라인 — 엔진은 사주·점성 날짜 줄을 같은 날짜 축(출생 tz 민용 날짜 — '# 오늘' 줄이 밝힌다)에 싣기만 하고
   // 교차 판정은 하지 않는다. '언제' 질문의 교차는 모델이 날짜로 직접 맞춘다(판정 규칙 추가 없음).
   bi(
-    `- 사주와 점성의 날짜 줄은 같은 타임라인(사용자 현지 날짜)이다. '언제' 질문엔 날짜로 직접 맞춰 보라.`,
-    `- Saju and astrology dated lines share one timeline (the user's local dates). For 'when' questions, line them up by date yourself.`
+    `- 사주와 점성의 날짜 줄은 같은 타임라인('# 오늘' 줄이 밝힌 출생 시간대의 날짜)이다. '언제' 질문엔 날짜로 직접 맞춰 보라.`,
+    `- Saju and astrology dated lines share one timeline (dates in the birth timezone named on # Today). For 'when' questions, line them up by date yourself.`
   ),
 ]
 
@@ -109,8 +109,8 @@ const ASTRO_ONLY_SCOPE = bi(
  */
 const sajuDailyRule = (astro: boolean): Bilingual =>
   bi(
-    `- 일진/날짜 질문(오늘·내일·이번 주·다음 주 등)엔 ## 일진 블록(오늘부터 14일)의 그 날 간지(예: 乙丑)를 근거로 내 일간과 비교해 일상어로 답한다. 비견·식신 같은 십성 용어를 그대로 말하지 말 것. '# 오늘' 줄에 보는 사람 현지 날짜가 있으면 그게 사용자의 오늘. 14일 너머는 ## 향후 월운(월 단위)${astro ? '·트랜짓 정확각/정지 날짜·일식/월식' : ''}을 근거로 답하고, 그 날의 일진(일 간지)이 필요하면 "캘린더에서 더 정확히 볼 수 있어요"라고 안내. 월운을 인용하면 찍힌 시작일도 말한다.`,
-    `- For day/date questions (today, tomorrow, this week, next week), answer from that day's ganji in ## DAILY block (today + 13 days) (e.g. 乙丑), compared to the user's day-master, in plain language. Do not output raw ten-gods labels (Companion/Eating God etc.) verbatim. If # Today also shows a viewer's local date, that is the user's today. Beyond those 14 days, answer from ## MONTHS AHEAD (month level)${astro ? ', the transit exact/station dates and eclipses' : ''}; if that day's own ganji is needed, say it can be checked more precisely in the Calendar. Cite a month pillar with its printed start date.`
+    `- 일진/날짜 질문(오늘·내일·이번 주·다음 주 등)엔 ## 일진 블록(오늘부터 14일)의 그 날 간지(예: 乙丑)를 근거로 내 일간과 비교해 일상어로 답한다. 비견·식신 같은 십성 용어를 그대로 말하지 말 것. '# 오늘' 줄에 보는 사람 현지 날짜가 있으면 그게 사용자의 오늘이고, (오늘)/(내일) 표지도 그 날짜 기준. 14일 너머는 ## 향후 월운(월 단위)${astro ? '·트랜짓 정확각/정지 날짜·일식/월식' : ''}을 근거로 답하고, 그 날의 일진(일 간지)이 필요하면 "캘린더에서 더 정확히 볼 수 있어요"라고 안내. 월운을 인용하면 찍힌 시작일도 말한다.`,
+    `- For day/date questions (today, tomorrow, this week, next week), answer from that day's ganji in ## DAILY block (today + 13 days) (e.g. 乙丑), compared to the user's day-master, in plain language. Do not output raw ten-gods labels (Companion/Eating God etc.) verbatim. If # Today also shows a viewer's local date, that is the user's today, and the (today)/(tomorrow) tags follow it. Beyond those 14 days, answer from ## MONTHS AHEAD (month level)${astro ? ', the transit exact/station dates and eclipses' : ''}; if that day's own ganji is needed, say it can be checked more precisely in the Calendar. Cite a month pillar with its printed start date.`
   )
 
 /** 배우자성(O2) — 성별에 따른 십성 교리(판정 아님, 읽는 법). 사주가 포함될 때만. */

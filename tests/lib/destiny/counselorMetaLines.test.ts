@@ -143,7 +143,7 @@ describe('buildCounselorMetaLines (B4 · R3)', () => {
     expect(/[가-힣]/.test(en.join('\n'))).toBe(false)
   })
 
-  it('format version is v17', () => {
-    expect(COUNSELOR_CTX_FORMAT_VERSION).toBe('v17')
+  it('format version is v18', () => {
+    expect(COUNSELOR_CTX_FORMAT_VERSION).toBe('v18')
   })
 })

@@ -47,7 +47,7 @@ export interface CounselorBirthInput {
 }
 
 /** 상담사 컨텍스트 *포맷* 버전 — 캐시 키의 vN. 조립 규칙이 바뀌면 올린다(CACHE_VERSIONING.md). */
-export const COUNSELOR_CTX_FORMAT_VERSION = 'v17'
+export const COUNSELOR_CTX_FORMAT_VERSION = 'v18'
 
 export interface CounselorMetaInput {
   birthDate: string
@@ -286,6 +286,8 @@ export async function ensureCounselorContext(
   // v16→v17: '오늘' = 출생 tz 의 민용 날짜(보는 사람 날짜가 다르면 머리줄에 병기, DAILY 는 둘 중
   // 이른 날부터), DAILY 14일, 다음 세운과 같은 월운 줄은 세운 줄을 가리킴, 시간 미상 ~달 범위
   // 트랜짓 창 줄 + 달 범위의 다수 사인 비율.
+  // v17→v18: 일진 행의 (오늘)/(내일) 표지가 보는 사람 날짜를 따른다('보는 사람 오늘' 표지 없음 —
+  // 보는 사람 날짜가 출생 tz 날짜와 같으면 바이트 동일, 라이브 핫픽스 H4).
   const stableCtxKey = `counselor:ctx:stable:${COUNSELOR_CTX_FORMAT_VERSION}:${ENGINE_VERSION_TAG}:${lang}:${srcTag}:${userId}:${birthFingerprint(body)}:${hourUnknown ? 'tU' : 'tK'}:${cityUnknown ? 'cU' : 'cK'}:${userTz}`
   const dailyCtxKey = `counselor:ctx:daily:${COUNSELOR_CTX_FORMAT_VERSION}:${ENGINE_VERSION_TAG}:${lang}:${srcTag}:${userId}:${birthFingerprint(body)}:${hourUnknown ? 'tU' : 'tK'}:${cityUnknown ? 'cU' : 'cK'}:${userTz}:${localDateKey}`
 
