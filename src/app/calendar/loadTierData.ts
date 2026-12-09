@@ -145,8 +145,18 @@ export type BirthOverrideParse =
   | { kind: 'invalid'; issues: Array<{ path: string; message: string }> }
   | { kind: 'ok'; override: BirthOverride }
 
+/**
+ * 아직 오지 않은 출생일인가 — 지구상 가장 이른 시간대(UTC+14)의 오늘보다 뒤면 미래.
+ * 공용 dateSchema 는 연도(1900..올해)만 봐서 올해 안의 미래 날짜(예: 오늘이 12-09 인데
+ * 12-31)와 내년 이후 출생이 차트로 계산됐다(감사 ui-run-08). now 는 주입 가능.
+ */
+export function isFutureBirthDate(dateIso: string, now: Date = new Date()): boolean {
+  const latestToday = new Date(now.getTime() + 14 * 3_600_000).toISOString().slice(0, 10)
+  return dateIso > latestToday
+}
+
 // searchParams → BirthOverride. date 가 있어야 override 로 인정한다(없으면 'none').
-export function parseBirthOverrideQuery(sp: SP): BirthOverrideParse {
+export function parseBirthOverrideQuery(sp: SP, now: Date = new Date()): BirthOverrideParse {
   const rawDate = one(sp.date)
   if (!rawDate || !rawDate.trim()) return { kind: 'none' }
   const parsed = birthOverrideQuerySchema.safeParse({
@@ -167,6 +177,9 @@ export function parseBirthOverrideQuery(sp: SP): BirthOverrideParse {
     }
   }
   const q = parsed.data
+  if (isFutureBirthDate(q.date, now)) {
+    return { kind: 'invalid', issues: [{ path: 'date', message: 'Birth date is in the future' }] }
+  }
   const lat = q.lat
   const lng = q.lng
   const hasCoords = lat !== undefined && lng !== undefined
@@ -422,9 +435,7 @@ export async function loadTierData(
     birthTimeUnknown: guard.timeUnknown,
     gender: BIRTH.gender,
     city: guard.city,
-    ...(BIRTH.birthCityUnknown
-      ? {}
-      : { latitude: BIRTH.latitude, longitude: BIRTH.longitude }),
+    ...(BIRTH.birthCityUnknown ? {} : { latitude: BIRTH.latitude, longitude: BIRTH.longitude }),
     timeZone: BIRTH.timeZone,
   }
 
