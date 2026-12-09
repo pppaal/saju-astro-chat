@@ -221,6 +221,7 @@ export type DraftPatch = Partial<
     | 'slides'
     | 'slideImageUrls'
     | 'beats'
+    | 'cardImage'
   >
 >
 

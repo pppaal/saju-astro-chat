@@ -2,8 +2,10 @@
 //
 // 댓글 자동 답글 파이프라인 (크론 social-replies, 하루 4회). 서버 전용.
 //
-// 0) 게이트: SOCIAL_AUTO_REPLY=on · 플랫폼 키 · 예산 모드(off ⇒ 건너뜀) · 일 상한 > 0 ·
-//    실행 락. 락을 확인할 수 없으면(Redis 없음) 실행하지 않는다 — 답글은 원자 클레임이
+// 0) 게이트: SOCIAL_AUTO_REPLY=on · 일시정지(pause.ts — 'replies' 또는 'all', 읽지 못해도 멈춤) ·
+//    플랫폼 키 · 예산 모드(off ⇒ 건너뜀) · 일 상한 > 0 · 실행 락. 게시 직전에도 정지를 다시 보고,
+//    멈췄으면 클레임을 풀고(재개 후 재시도) 이번 실행을 끝낸다.
+//    락을 확인할 수 없으면(Redis 없음) 실행하지 않는다 — 답글은 원자 클레임이
 //    확인될 때만 게시하므로(fail closed) Redis 없이 돌면 Claude 비용만 쓰고 아무것도 못 단다.
 // 1) 우리 글: 최근 4 개 ET 하루의 초안 중 threads/instagram 변형에 externalId 가 있고
 //    발행 72시간 이내(publishedAt 없으면 초안 날짜)인 것. 최신 글부터.
@@ -31,6 +33,7 @@ import { recentSocialDayKeys, socialDayKey } from '../dayKey'
 import { getDrafts } from '../draftStore'
 import { getIgAccessToken } from '../igToken'
 import { callSocialClaudeJson } from '../llm'
+import { isPaused } from '../pause'
 import { getSocialBudget, type SocialBudgetMode } from '../spend'
 import { getThreadsAccessToken } from '../threadsToken'
 import type { SocialPostDraft } from '../types'
@@ -140,6 +143,7 @@ export type ReplyStopReason = 'permission' | 'rate_limit' | 'token' | 'error'
 /** 실행 자체를 건너뛴 이유. */
 export type ReplyRunSkip =
   | 'disabled'
+  | 'paused'
   | 'not_configured'
   | 'budget_off'
   | 'limit_zero'
@@ -158,6 +162,8 @@ export interface ReplyRunReport {
   stoppedPlatforms: Array<{ platform: ReplyPlatform; reason: ReplyStopReason }>
   /** 게이트에서 실행을 건너뛰었으면 그 이유(없으면 실행됨). */
   skippedRun?: ReplyRunSkip
+  /** 실행 도중 일시정지가 걸려 멈췄다(게시 직전 재확인). */
+  pausedMidRun?: boolean
 }
 
 // ── 실행 상태 ───────────────────────────────────────────────────────────────
@@ -206,6 +212,8 @@ interface RunState {
   /** 상한·예산·마감으로 이번 실행의 Claude 호출이 끝났는가(스캔·플래그는 계속). */
   llmStopped: boolean
   usersThisRun: Set<string>
+  /** 게시 직전 재확인에서 일시정지가 보였다 — 이번 실행을 끝낸다. */
+  paused: boolean
 }
 
 function sameUser(a: string | undefined, b: string | undefined): boolean {
@@ -516,6 +524,24 @@ async function postWithClaim(
     return
   }
 
+  // 일시정지 재확인 — Meta 게시 직전. 멈췄으면(읽지 못해도) 클레임을 풀어 재개 후 다시 시도하게
+  // 하고, 값을 치른 검증된 문구는 보관한다(재시도 때 Claude 재호출 없음). 이번 실행은 끝낸다.
+  const pause = await isPaused('replies', new Date(s.nowIso))
+  if (pause.paused) {
+    await releaseKeys(claimKey, userKey, postedKey)
+    s.usersThisRun.delete(userKey)
+    await savePendingReplyText(replyTextKey(ctx.platform, c.id), { text, category })
+    s.paused = true
+    s.llmStopped = true
+    s.report.pausedMidRun = true
+    logger.info('[social/replies] paused mid-run — reply not posted', {
+      platform: ctx.platform,
+      commentId: c.id,
+      by: pause.by,
+    })
+    return
+  }
+
   const res =
     ctx.platform === 'threads'
       ? await postThreadsReply({ userId: ctx.userId, token: ctx.token, replyToId: c.id, text })
@@ -673,6 +699,7 @@ async function execute(s: RunState, now: Date, contexts: PlatformCtx[]): Promise
   const posts = await collectRecentPosts(now, new Set(byPlatform.keys()))
 
   for (const post of posts) {
+    if (s.paused) break
     if (Date.now() >= s.deadlineMs - FETCH_DEADLINE_MARGIN_MS) break
     if (contexts.every((c) => c.stopped)) break
     const ctx = byPlatform.get(post.platform)
@@ -683,6 +710,7 @@ async function execute(s: RunState, now: Date, contexts: PlatformCtx[]): Promise
       continue
     }
     for (const c of list.data) {
+      if (s.paused) break
       if (ctx.stopped || Date.now() >= s.deadlineMs - FETCH_DEADLINE_MARGIN_MS) break
       s.report.scanned++
       await handleComment(s, ctx, post, c)
@@ -700,6 +728,12 @@ export async function runReplies(opts: {
   const report = emptyReport(dayKey)
 
   if (!autoReplyEnabled()) return { ...report, skippedRun: 'disabled' }
+  // 일시정지 — 예산·LLM 보다 먼저. 읽지 못하면 멈춘 것으로 본다(공개·되돌릴 수 없는 일).
+  const pause = await isPaused('replies', now)
+  if (pause.paused) {
+    logger.info('[social/replies] paused — run skipped', { by: pause.by, until: pause.until })
+    return { ...report, skippedRun: 'paused' }
+  }
   const contexts: PlatformCtx[] = []
   const mk = (platform: ReplyPlatform, userId: string, ownIds: string[]): PlatformCtx => ({
     platform,
@@ -744,6 +778,7 @@ export async function runReplies(opts: {
     repliedThisRun: 0,
     llmStopped: false,
     usersThisRun: new Set(),
+    paused: false,
   }
   try {
     await execute(s, now, contexts)

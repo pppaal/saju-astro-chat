@@ -556,3 +556,103 @@ describe('pickNextPlatformDraft — Threads 정렬', () => {
     expect((await pickNextPlatformDraft('2026-12-09', ['en'], 'threads', NOW))?.id).toBe('cal-a')
   })
 })
+
+describe('pickNextPlatformDraft — 이번 주 방향(focus)', () => {
+  beforeEach(() => {
+    process.env.IG_USER_ID = '1784'
+    process.env.IG_ACCESS_TOKEN = 'tok'
+  })
+  afterEach(() => {
+    delete process.env.IG_USER_ID
+    delete process.env.IG_ACCESS_TOKEN
+  })
+
+  const pubTarot = () =>
+    draft({
+      id: 'pub',
+      locale: 'en',
+      category: 'tarot',
+      variants: [variant('threads', { externalId: 't1', publishedAt: minutesAgo(300) })],
+    })
+
+  it('Threads: 안 나간 카테고리 다음 — 집중 카테고리가 judge 점수보다 먼저', async () => {
+    const astroHigh = draft({
+      id: 'astro-high',
+      locale: 'en',
+      category: 'astrology',
+      judge: { instagram: 0, threads: 9, candidates: 3 },
+    })
+    const compatLow = draft({
+      id: 'compat-low',
+      locale: 'en',
+      category: 'compatibility',
+      judge: { instagram: 0, threads: 2, candidates: 3 },
+    })
+    getDraftsMock.mockResolvedValue([pubTarot(), astroHigh, compatLow])
+    // focus 없으면 기존 순서(judge 높은 쪽).
+    expect((await pickNextPlatformDraft('2026-12-09', ['en'], 'threads', NOW))?.id).toBe(
+      'astro-high'
+    )
+    expect((await pickNextPlatformDraft('2026-12-09', ['en'], 'threads', NOW, []))?.id).toBe(
+      'astro-high'
+    )
+    expect(
+      (await pickNextPlatformDraft('2026-12-09', ['en'], 'threads', NOW, ['compatibility']))?.id
+    ).toBe('compat-low')
+  })
+
+  it('Threads: 집중 카테고리라도 오늘 이미 나간 카테고리면 안 나간 카테고리가 먼저', async () => {
+    const tarotFocus = draft({
+      id: 'tarot-focus',
+      locale: 'en',
+      category: 'tarot',
+      angle: 'B',
+      judge: { instagram: 0, threads: 10, candidates: 3 },
+    })
+    const sajuOther = draft({
+      id: 'saju-other',
+      locale: 'en',
+      category: 'saju',
+      judge: { instagram: 0, threads: 1, candidates: 3 },
+    })
+    getDraftsMock.mockResolvedValue([pubTarot(), tarotFocus, sajuOther])
+    expect((await pickNextPlatformDraft('2026-12-09', ['en'], 'threads', NOW, ['tarot']))?.id).toBe(
+      'saju-other'
+    )
+  })
+
+  it('Instagram: 비주얼 순위가 먼저, 그 다음 집중 카테고리가 judge 보다 먼저', async () => {
+    const imgFocus = draft({
+      id: 'img-focus',
+      locale: 'en',
+      category: 'compatibility',
+      judge: { instagram: 1, threads: 0, candidates: 3 },
+    })
+    const imgHigh = draft({
+      id: 'img-high',
+      locale: 'en',
+      category: 'saju',
+      judge: { instagram: 9, threads: 0, candidates: 3 },
+    })
+    const carousel = draft({
+      id: 'car',
+      locale: 'en',
+      category: 'astrology',
+      slideImageUrls: ['/s1', '/s2', '/s3'],
+      judge: { instagram: 0, threads: 0, candidates: 3 },
+    })
+    getDraftsMock.mockResolvedValue([imgHigh, imgFocus, carousel])
+    // 비주얼(캐러셀)이 집중 카테고리보다 먼저.
+    expect(
+      (await pickNextPlatformDraft('2026-12-09', ['en'], 'instagram', NOW, ['compatibility']))?.id
+    ).toBe('car')
+
+    getDraftsMock.mockResolvedValue([imgHigh, imgFocus])
+    expect((await pickNextPlatformDraft('2026-12-09', ['en'], 'instagram', NOW))?.id).toBe(
+      'img-high'
+    )
+    expect(
+      (await pickNextPlatformDraft('2026-12-09', ['en'], 'instagram', NOW, ['compatibility']))?.id
+    ).toBe('img-focus')
+  })
+})

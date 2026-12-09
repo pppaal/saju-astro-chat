@@ -38,6 +38,14 @@ vi.mock('@/lib/social/publish', () => ({
   configuredPlatforms: vi.fn(() => ['threads', 'instagram']),
   publishAndRecord: vi.fn(),
 }))
+vi.mock('@/lib/social/pause', () => ({
+  isPaused: vi.fn(async () => ({ paused: false, by: null, until: null })),
+  readForfeit: vi.fn(async () => 0),
+  recordForfeitUnits: vi.fn(async (_p: string, _d: string, units: number[]) => units.length),
+}))
+vi.mock('@/lib/social/direction', () => ({
+  getDirection: vi.fn(async () => null),
+}))
 vi.mock('@/lib/social/schedule', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/social/schedule')>()
   return { ...actual, pickNextPlatformDraft: vi.fn() }
@@ -48,6 +56,8 @@ import { rateLimit } from '@/lib/rateLimit'
 import { cacheDel, cacheSetNx } from '@/lib/cache/redis-cache'
 import { autoPublishLocales, configuredPlatforms, publishAndRecord } from '@/lib/social/publish'
 import { pickNextPlatformDraft } from '@/lib/social/schedule'
+import { isPaused, readForfeit, recordForfeitUnits } from '@/lib/social/pause'
+import { getDirection } from '@/lib/social/direction'
 
 const SECRET = 'cron-secret-for-test'
 const RUN_LOCK = 'social:lock:publish-run'
@@ -116,6 +126,10 @@ describe('/api/cron/social-publish', () => {
     vi.mocked(cacheSetNx).mockResolvedValue(true)
     vi.mocked(autoPublishLocales).mockReturnValue(['en'])
     vi.mocked(configuredPlatforms).mockReturnValue(['threads', 'instagram'])
+    vi.mocked(isPaused).mockResolvedValue({ paused: false, by: null, until: null })
+    vi.mocked(readForfeit).mockResolvedValue(0)
+    vi.mocked(recordForfeitUnits).mockImplementation(async (_p, _d, units) => units.length)
+    vi.mocked(getDirection).mockResolvedValue(null)
     wireDefaultPublishing()
   })
   afterEach(() => {
@@ -308,5 +322,210 @@ describe('/api/cron/social-publish', () => {
       expect.objectContaining({ platform: 'threads', error: 'publish_failed', due: 4 }),
     ])
     expect(cacheDel).toHaveBeenCalledWith(RUN_LOCK)
+  })
+
+  describe('pause (stop switch without the LLM)', () => {
+    it('a paused platform posts nothing, records the owed slots as forfeit; the other platform still runs', async () => {
+      vi.setSystemTime(new Date('2026-12-09T17:05:00Z'))
+      vi.mocked(isPaused).mockImplementation(async (scope) =>
+        scope === 'threads'
+          ? { paused: true, by: 'threads', until: '2026-12-10T13:00:00.000Z' }
+          : { paused: false, by: null, until: null }
+      )
+      const body = await (await GET(req(`Bearer ${SECRET}`))).json()
+      expect(body.outcomes).toEqual([
+        expect.objectContaining({ platform: 'instagram', published: 2, due: 2 }),
+        expect.objectContaining({
+          platform: 'threads',
+          published: 0,
+          due: 4,
+          reason: 'paused',
+          by: 'threads',
+          until: '2026-12-10T13:00:00.000Z',
+          forfeited: 4,
+        }),
+      ])
+      expect(h.order.some((o) => o.startsWith('threads:'))).toBe(false)
+      // 정지 시작 시각을 모르면(since 없음) 오늘 0 부터: 몫 1..4
+      expect(recordForfeitUnits).toHaveBeenCalledWith('threads', '2026-12-09', [1, 2, 3, 4])
+    })
+
+    it('forfeits only the slots that came due after the pause started (since)', async () => {
+      // 12:05·13:05 에는 초안이 없어 밀림(none_pending). 14:50Z 에 threads 정지 → 15:05 실행.
+      // due(14:50)=2, due(15:05)=3 → 정지 중에 지나간 몫은 3번 하나뿐. 밀린 1·2는 포기하지 않는다.
+      vi.setSystemTime(new Date('2026-12-09T15:05:00Z'))
+      vi.mocked(configuredPlatforms).mockReturnValue(['threads'])
+      vi.mocked(isPaused).mockResolvedValue({
+        paused: true,
+        by: 'threads',
+        until: '2026-12-09T15:50:00.000Z',
+        since: '2026-12-09T14:50:00.000Z',
+      })
+      const body = await (await GET(req(`Bearer ${SECRET}`))).json()
+      expect(body.outcomes).toEqual([
+        expect.objectContaining({
+          platform: 'threads',
+          published: 0,
+          reason: 'paused',
+          forfeited: 1,
+        }),
+      ])
+      expect(recordForfeitUnits).toHaveBeenCalledWith('threads', '2026-12-09', [3])
+    })
+
+    it('a pause that started on an earlier ET day forfeits from unit 1', async () => {
+      vi.setSystemTime(new Date('2026-12-09T15:05:00Z'))
+      vi.mocked(configuredPlatforms).mockReturnValue(['threads'])
+      vi.mocked(isPaused).mockResolvedValue({
+        paused: true,
+        by: 'all',
+        until: null,
+        since: '2026-12-08T20:00:00.000Z',
+      })
+      await GET(req(`Bearer ${SECRET}`))
+      expect(recordForfeitUnits).toHaveBeenCalledWith('threads', '2026-12-09', [1, 2, 3])
+    })
+
+    it('"all" pauses both platforms', async () => {
+      vi.setSystemTime(new Date('2026-12-09T17:05:00Z'))
+      vi.mocked(isPaused).mockResolvedValue({ paused: true, by: 'all', until: null })
+      const body = await (await GET(req(`Bearer ${SECRET}`))).json()
+      expect(body.published).toBe(0)
+      expect(body.outcomes.map((o: { reason: string }) => o.reason)).toEqual(['paused', 'paused'])
+      expect(publishAndRecord).not.toHaveBeenCalled()
+      expect(pickNextPlatformDraft).not.toHaveBeenCalled()
+    })
+
+    it('unreadable pause state (Redis down) ⇒ fail closed: nothing is posted', async () => {
+      vi.setSystemTime(new Date('2026-12-09T17:05:00Z'))
+      vi.mocked(isPaused).mockResolvedValue({ paused: true, by: 'unknown', until: null })
+      const body = await (await GET(req(`Bearer ${SECRET}`))).json()
+      expect(body.outcomes).toEqual([
+        expect.objectContaining({
+          platform: 'instagram',
+          published: 0,
+          reason: 'paused',
+          by: 'unknown',
+        }),
+        expect.objectContaining({
+          platform: 'threads',
+          published: 0,
+          reason: 'paused',
+          by: 'unknown',
+        }),
+      ])
+      expect(publishAndRecord).not.toHaveBeenCalled()
+      // 읽지 못해 멈춘 것은 주인의 정지가 아니다 — 밀린 몫을 포기하지 않는다.
+      expect(recordForfeitUnits).not.toHaveBeenCalled()
+    })
+
+    it('an unreadable flag holds the run without forfeit; the next healthy run catches up', async () => {
+      vi.setSystemTime(new Date('2026-12-09T15:05:00Z'))
+      vi.mocked(configuredPlatforms).mockReturnValue(['threads'])
+      // 두 번째 isPaused(첫 게시 직전 재확인)만 읽기 실패.
+      let calls = 0
+      vi.mocked(isPaused).mockImplementation(async () => {
+        calls += 1
+        return calls === 2
+          ? { paused: true, by: 'unknown', until: null }
+          : { paused: false, by: null, until: null }
+      })
+      const first = await (await GET(req(`Bearer ${SECRET}`))).json()
+      expect(first.outcomes).toEqual([
+        expect.objectContaining({
+          platform: 'threads',
+          published: 0,
+          reason: 'paused',
+          by: 'unknown',
+        }),
+      ])
+      expect(recordForfeitUnits).not.toHaveBeenCalled()
+      const second = await (await GET(req(`Bearer ${SECRET}`))).json()
+      expect(second.outcomes).toEqual([
+        expect.objectContaining({ platform: 'threads', published: 3, due: 3 }),
+      ])
+    })
+
+    it('no drafts at all today ⇒ reason no_drafts_today (not none_pending)', async () => {
+      vi.setSystemTime(new Date('2026-12-09T15:05:00Z'))
+      vi.mocked(configuredPlatforms).mockReturnValue(['threads'])
+      h.drafts = []
+      const body = await (await GET(req(`Bearer ${SECRET}`))).json()
+      expect(body.outcomes).toEqual([
+        expect.objectContaining({ platform: 'threads', published: 0, reason: 'no_drafts_today' }),
+      ])
+    })
+
+    it('forfeited slots are not caught up after resume (effectiveDue = due − forfeit)', async () => {
+      vi.setSystemTime(new Date('2026-12-09T17:05:00Z'))
+      vi.mocked(configuredPlatforms).mockReturnValue(['threads'])
+      // 정지 중 3개를 포기 → 17:05 의 due 4 중 1개만 나간다.
+      vi.mocked(readForfeit).mockResolvedValue(3)
+      const body = await (await GET(req(`Bearer ${SECRET}`))).json()
+      expect(body.outcomes).toEqual([
+        expect.objectContaining({ platform: 'threads', published: 1, due: 4, forfeited: 3 }),
+      ])
+      expect(readForfeit).toHaveBeenCalledWith('threads', '2026-12-09')
+      expect(h.order).toEqual(['threads:d1'])
+    })
+
+    it('all of the due share forfeited ⇒ reason forfeited, no pick', async () => {
+      vi.setSystemTime(new Date('2026-12-09T17:05:00Z'))
+      vi.mocked(configuredPlatforms).mockReturnValue(['threads'])
+      vi.mocked(readForfeit).mockResolvedValue(4)
+      const body = await (await GET(req(`Bearer ${SECRET}`))).json()
+      expect(body.outcomes).toEqual([
+        expect.objectContaining({ platform: 'threads', published: 0, due: 4, reason: 'forfeited' }),
+      ])
+      expect(pickNextPlatformDraft).not.toHaveBeenCalled()
+    })
+
+    it('a pause set between two posts stops the next post in the same run', async () => {
+      vi.setSystemTime(new Date('2026-12-09T17:05:00Z'))
+      vi.mocked(configuredPlatforms).mockReturnValue(['threads'])
+      let calls = 0
+      vi.mocked(isPaused).mockImplementation(async () => {
+        calls += 1
+        // 1: 배치 시작, 2: 첫 게시 직전 → 통과. 3: 두 번째 게시 직전 → 정지.
+        return calls >= 3
+          ? { paused: true, by: 'all', until: null }
+          : { paused: false, by: null, until: null }
+      })
+      const body = await (await GET(req(`Bearer ${SECRET}`))).json()
+      expect(body.outcomes).toEqual([
+        expect.objectContaining({ platform: 'threads', published: 1, reason: 'paused', by: 'all' }),
+      ])
+      expect(h.order).toEqual(['threads:d1'])
+      // 이미 1개 나갔으니 남은 몫(4 − 1 = 3)만 포기한다.
+      expect(recordForfeitUnits).toHaveBeenCalledWith('threads', '2026-12-09', [1, 2, 3])
+    })
+
+    it('a forfeit write failure still reports paused and posts nothing', async () => {
+      vi.setSystemTime(new Date('2026-12-09T17:05:00Z'))
+      vi.mocked(isPaused).mockResolvedValue({ paused: true, by: 'threads', until: null })
+      vi.mocked(recordForfeitUnits).mockRejectedValue(new Error('redis down'))
+      const res = await GET(req(`Bearer ${SECRET}`))
+      expect(res.status).toBe(200)
+      expect(publishAndRecord).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('direction focus', () => {
+    it('passes the focus categories of the active direction to the picker', async () => {
+      vi.setSystemTime(new Date('2026-12-09T12:05:00Z'))
+      vi.mocked(getDirection).mockResolvedValue({
+        text: 'love focus',
+        focusCategories: ['compatibility', 'tarot'],
+      } as never)
+      await GET(req(`Bearer ${SECRET}`))
+      const call = vi.mocked(pickNextPlatformDraft).mock.calls[0]
+      expect(call[4]).toEqual(['compatibility', 'tarot'])
+    })
+
+    it('no direction ⇒ empty focus (existing order)', async () => {
+      vi.setSystemTime(new Date('2026-12-09T12:05:00Z'))
+      await GET(req(`Bearer ${SECRET}`))
+      expect(vi.mocked(pickNextPlatformDraft).mock.calls[0][4]).toEqual([])
+    })
   })
 })

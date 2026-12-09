@@ -11,6 +11,13 @@
 // 방금 나간 IG 게시를 보도록). 실행 락(social:lock:publish-run)으로 겹치는 실행을
 // 막고, 게시 자체는 초안×플랫폼 락 + 발행 마커로 멱등(publish/index.ts).
 //
+// 일시정지(pause.ts): 플랫폼 배치 시작에 한 번, 그리고 매 게시 직전에 다시 본다. 멈췄으면
+// (읽지 못해도) 아무것도 게시하지 않는다. 오너가 건 정지라면 *정지가 시작된 뒤* 새로 생긴 몫만
+// forfeit 으로 기록한다 — 재개 뒤 지나간 슬롯을 한꺼번에 따라잡지 않게(effectiveDue = due −
+// forfeit). 정지 전부터 밀려 있던 몫(초안이 늦게 온 경우 등)은 그대로 따라잡는다. 정지 상태를
+// 읽지 못해 멈춘 경우(by 'unknown')는 기록하지 않는다 — Redis 가 돌아오면 다음 실행이 따라잡는다.
+// 이번 주 방향(direction.ts)의 집중 카테고리는 다음 초안 고르기에 넘긴다.
+//
 // Vercel cron: vercel.json — 매일 위 9개 시각의 5분. 보안은 다른 cron 과 동일.
 
 import { NextResponse } from 'next/server'
@@ -25,6 +32,14 @@ import { socialDayKey } from '@/lib/social/dayKey'
 import { getDrafts } from '@/lib/social/draftStore'
 import { autoPublishLocales, configuredPlatforms, publishAndRecord } from '@/lib/social/publish'
 import { readPublishMarkers } from '@/lib/social/publish/marker'
+import { getDirection } from '@/lib/social/direction'
+import {
+  isPaused,
+  readForfeit,
+  recordForfeitUnits,
+  type EffectivePause,
+  type PauseScope,
+} from '@/lib/social/pause'
 import {
   MAX_PUBLISH_PER_RUN,
   duePublishCount,
@@ -32,6 +47,7 @@ import {
   publishedPlatformCount,
   type AutoPublishPlatform,
 } from '@/lib/social/schedule'
+import type { SocialCategory } from '@/lib/social/types'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -65,6 +81,11 @@ interface PlatformOutcome {
   id?: string
   error?: string
   reason?: string
+  /** reason 'paused' 일 때 — 어떤 정지가 막았는지('unknown' = 상태를 읽지 못함) */
+  by?: PauseScope | 'unknown' | null
+  until?: string | null
+  /** 정지로 포기한 오늘 슬롯 수 (재개 후 따라잡지 않는다) */
+  forfeited?: number
 }
 
 async function publishedCountFor(date: string, platform: AutoPublishPlatform): Promise<number> {
@@ -73,33 +94,110 @@ async function publishedCountFor(date: string, platform: AutoPublishPlatform): P
   return publishedPlatformCount(drafts, platform, markers)
 }
 
+/** 오늘(ET) 초안이 하나라도 있는지. 읽기 실패는 true(기존 사유 유지). */
+async function dayHasDrafts(date: string): Promise<boolean> {
+  try {
+    return (await getDrafts(date)).length > 0
+  } catch {
+    return true
+  }
+}
+
+/**
+ * 정지 중 — 정지가 시작된 뒤(since) 오늘 새로 생긴 몫 번호 (due(since), due(now)] 를 forfeit 으로
+ * 남긴다(합집합). 단 아직 안 나간 몫(due − 발행 수)보다 많이는 아니다 — 정지 중 손 게시가 그
+ * 몫을 채웠으면 포기할 것이 없다. 읽지 못해 멈춘 경우(by 'unknown')는 기록하지 않는다.
+ * 그날 총 포기 수를 돌려준다.
+ */
+async function forfeitWhilePaused(
+  platform: AutoPublishPlatform,
+  date: string,
+  now: Date,
+  paused: EffectivePause
+): Promise<number> {
+  if (paused.by === 'unknown') return readForfeit(platform, date)
+  const due = duePublishCount(platform, now)
+  const sinceMs = paused.since ? Date.parse(paused.since) : NaN
+  // 정지가 오늘(ET) 시작됐으면 그때의 몫부터, 어제 이전이거나 모르면 오늘 0 부터.
+  const dueAtStart =
+    Number.isFinite(sinceMs) && sinceMs <= now.getTime() && socialDayKey(new Date(sinceMs)) === date
+      ? duePublishCount(platform, new Date(sinceMs))
+      : 0
+  const already = await publishedCountFor(date, platform)
+  const cap = Math.max(0, due - already)
+  const units: number[] = []
+  for (let k = dueAtStart + 1; k <= due && units.length < cap; k++) units.push(k)
+  try {
+    return await recordForfeitUnits(platform, date, units)
+  } catch (error) {
+    logger.warn('[Cron social-publish] forfeit not recorded', { date, platform, error })
+    return readForfeit(platform, date)
+  }
+}
+
 async function publishBatchFor(
   platform: AutoPublishPlatform,
   date: string,
   locales: Array<'ko' | 'en'>,
   now: Date,
-  deadline: number
+  deadline: number,
+  focus: readonly SocialCategory[] = []
 ): Promise<PlatformOutcome> {
   const due = duePublishCount(platform, now)
+
+  // 일시정지 — 배치 시작에 한 번. 읽지 못해도 멈춘다(pause.ts fail mode).
+  const paused = await isPaused(platform, now)
+  if (paused.paused) {
+    const forfeited = await forfeitWhilePaused(platform, date, now, paused)
+    logger.info('[Cron social-publish] paused', { date, platform, by: paused.by, forfeited })
+    return {
+      platform,
+      published: 0,
+      due,
+      reason: 'paused',
+      by: paused.by,
+      until: paused.until,
+      forfeited,
+    }
+  }
+  const forfeited = await readForfeit(platform, date)
+  const effectiveDue = Math.max(0, due - forfeited)
+
   let published = 0
   let lastId: string | undefined
   let lastErr: string | undefined
   let reason: string | undefined
+  let pausedBy: PlatformOutcome['by']
+  let pausedUntil: string | null | undefined
 
   while (published < MAX_PUBLISH_PER_RUN) {
     // 매 회 다시 센다 — 어드민 수동 발행이 끼어들어도 슬롯 몫을 넘지 않게.
     const already = await publishedCountFor(date, platform)
-    if (already >= due) {
-      if (published === 0) reason = due === 0 ? 'no_slot_yet' : 'limit'
+    if (already >= effectiveDue) {
+      if (published === 0) {
+        reason = due === 0 ? 'no_slot_yet' : already < due ? 'forfeited' : 'limit'
+      }
       break
     }
     if (Date.now() > deadline) {
       reason = 'deadline'
       break
     }
-    const draft = await pickNextPlatformDraft(date, locales, platform, now)
+    const draft = await pickNextPlatformDraft(date, locales, platform, now, focus)
     if (!draft) {
-      if (published === 0) reason = 'none_pending'
+      // 오늘 초안이 아예 없으면(초안 크론이 정지 등으로 건너뜀) 구분해서 알린다 —
+      // 어드민 [오늘 초안 만들기]로 채울 수 있다.
+      if (published === 0) reason = (await dayHasDrafts(date)) ? 'none_pending' : 'no_drafts_today'
+      break
+    }
+    // 게시 직전 재확인 — 실행 도중 걸린 정지도 다음 게시부터 막는다.
+    const again = await isPaused(platform)
+    if (again.paused) {
+      await forfeitWhilePaused(platform, date, now, again)
+      reason = 'paused'
+      pausedBy = again.by
+      pausedUntil = again.until
+      logger.info('[Cron social-publish] paused mid-run', { date, platform, by: again.by })
       break
     }
     const { results } = await publishAndRecord(draft, [platform])
@@ -126,7 +224,16 @@ async function publishBatchFor(
     else reason = r?.skipped ?? 'failed'
     break
   }
-  return { platform, published, due, id: lastId, error: lastErr, reason }
+  return {
+    platform,
+    published,
+    due,
+    id: lastId,
+    error: lastErr,
+    reason,
+    ...(reason === 'paused' ? { by: pausedBy, until: pausedUntil ?? null } : {}),
+    ...(forfeited > 0 ? { forfeited } : {}),
+  }
 }
 
 async function handle(request: Request): Promise<NextResponse> {
@@ -163,10 +270,12 @@ async function handle(request: Request): Promise<NextResponse> {
   try {
     const outcomes: PlatformOutcome[] = []
     let anyThrew = false
+    // 이번 주 방향의 집중 카테고리 — 읽지 못하면 없음(기존 순서).
+    const focus = (await getDirection(now))?.focusCategories ?? []
     for (const platform of targets) {
       try {
         outcomes.push(
-          await publishBatchFor(platform, date, locales, now, start + START_DEADLINE_MS)
+          await publishBatchFor(platform, date, locales, now, start + START_DEADLINE_MS, focus)
         )
       } catch (error) {
         // 한 플랫폼 실패가 다른 플랫폼 발행을 막지 않게 — 초안은 남아 다음

@@ -57,9 +57,17 @@ function status(mode: 'full' | 'lean' | 'off' = 'full') {
       mode,
       todaySpentUsd: 3.1,
       paceUsd: 6.45,
-      byKind: { draft: 30, judge: 8, reply: 3, learn: 0.25, visual: 0 },
+      byKind: { draft: 30, judge: 8, reply: 3, learn: 0.25, visual: 0, agent: 0.6 },
       ledger: 'redis',
       reason: mode === 'full' ? 'ok' : mode === 'lean' ? 'month_85pct' : 'month_100pct',
+      agent: {
+        todayUsd: 0.2,
+        dailyCapUsd: mode === 'full' ? 3 : mode === 'lean' ? 1 : 0,
+        monthUsd: 0.6,
+        monthlyCapUsd: 40,
+        allowed: mode !== 'off',
+        reason: mode === 'off' ? 'mode_off' : 'ok',
+      },
     },
     replies: {
       dayKey: '2026-12-09',
@@ -91,9 +99,22 @@ function status(mode: 'full' | 'lean' | 'off' = 'full') {
       igLimit: 3,
       threadsDue: 4,
       igDue: 2,
+      threadsForfeited: 0,
+      igForfeited: 0,
       threadsPublished: 4,
       igPublished: 2,
     },
+    pause: {
+      readable: true,
+      flags: {},
+      effective: {
+        threads: { paused: false, by: null, until: null },
+        instagram: { paused: false, by: null, until: null },
+        replies: { paused: false, by: null, until: null },
+        drafts: { paused: false, by: null, until: null },
+      },
+    },
+    direction: null,
   }
 }
 
@@ -170,6 +191,35 @@ describe('automation-status — social rows', () => {
     expect(r['social-replies'].health).toBe('off')
     expect(r['social-replies'].detail).toContain('SOCIAL_AUTO_REPLY')
     expect(r['social-publish']).toMatchObject({ health: 'partial', kind: 'manual' })
+  })
+
+  it('publishing shows partial/off with the pause reason, and forfeited slots', async () => {
+    const s = status()
+    s.pause.effective.threads = {
+      paused: true,
+      by: 'threads',
+      until: '2026-12-10T14:00:00.000Z',
+    } as never
+    s.schedule.threadsForfeited = 2
+    vi.mocked(buildSocialStatus).mockResolvedValue(s as never)
+    let r = await rows()
+    expect(r['social-publish'].health).toBe('partial')
+    expect(r['social-publish'].detail).toContain('Threads 일시정지 중 ~12/10 09:00 ET')
+    expect(r['social-publish'].detail).toContain('정지로 건너뜀 2/0')
+
+    s.pause.effective.instagram = { paused: true, by: 'all', until: null } as never
+    s.pause.effective.threads = { paused: true, by: 'all', until: null } as never
+    r = await rows()
+    expect(r['social-publish'].health).toBe('off')
+    expect(r['social-publish'].detail).toContain('일시정지 중 (재개할 때까지)')
+
+    vi.mocked(buildSocialStatus).mockResolvedValue({
+      ...status(),
+      pause: { readable: false, flags: {}, effective: s.pause.effective },
+    } as never)
+    r = await rows()
+    expect(r['social-publish'].health).toBe('off')
+    expect(r['social-publish'].detail).toContain('정지 상태를 읽지 못함')
   })
 
   it('a failing social snapshot still returns the table, social rows off', async () => {

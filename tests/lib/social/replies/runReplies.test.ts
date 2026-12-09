@@ -392,13 +392,69 @@ describe('gates', () => {
     expect(h.store.get('social:lock:replies-run')).toBe('other')
   })
 
-  it('Redis unavailable ⇒ skipped (a reply needs a confirmed claim), no LLM', async () => {
+  it('Redis unavailable ⇒ skipped (pause state unreadable = paused; a reply also needs a confirmed claim), no LLM', async () => {
     h.state.redisDown = true
     meta.threadsComments.T1 = [tc('c1', 'love this')]
     const r = await run()
-    expect(r.skippedRun).toBe('redis_unavailable')
+    // 정지 플래그를 읽지 못하면 답글은 멈춘 것으로 본다(pause.ts fail mode) — 락보다 먼저.
+    expect(r.skippedRun).toBe('paused')
     expect(h.llm).not.toHaveBeenCalled()
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
+
+// ── pause ───────────────────────────────────────────────────────────────────
+
+describe('pause', () => {
+  const flag = (scope: string, until: string | null = null) => ({
+    scope,
+    until,
+    reason: 'test',
+    setBy: 'admin@example.com',
+    via: 'button',
+    setAt: '2026-12-09T14:00:00Z',
+  })
+
+  it('replies paused ⇒ skippedRun paused before budget, lock and LLM', async () => {
+    h.store.set('social:pause:replies', flag('replies'))
+    meta.threadsComments.T1 = [tc('c1', 'love this')]
+    const r = await run()
+    expect(r.skippedRun).toBe('paused')
+    expect(h.getSocialBudget).not.toHaveBeenCalled()
+    expect(h.llm).not.toHaveBeenCalled()
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(h.ops.some((o) => o.startsWith('setnx social:lock:replies-run'))).toBe(false)
+  })
+
+  it("'all' pauses replies too; an expired flag does not", async () => {
+    h.store.set('social:pause:all', flag('all'))
+    expect((await run()).skippedRun).toBe('paused')
+    h.store.set('social:pause:all', flag('all', '2026-12-09T14:59:00Z')) // NOW 이전 = 지남
+    meta.threadsComments.T1 = [tc('c1', 'love this')]
+    const r = await run()
+    expect(r.skippedRun).toBeUndefined()
+    expect(r.replied).toBe(1)
+  })
+
+  it('a pause set mid-run stops before the next Meta post and releases that claim', async () => {
+    meta.threadsComments.T1 = [tc('c1', 'love this'), tc('c2', 'so true for me')]
+    // 첫 답글이 게시되는 순간 정지 버튼이 눌린다.
+    fetchMock.mockImplementation(async (input: string | URL, init?: RequestInit) => {
+      const out = await fakeFetch(input, init)
+      if (String(input).includes('/threads_publish')) {
+        h.store.set('social:pause:replies', flag('replies'))
+      }
+      return out
+    })
+    const r = await run()
+    expect(r.replied).toBe(1)
+    expect(r.pausedMidRun).toBe(true)
+    const publishes = h.ops.filter((o) => o.includes('threads_publish'))
+    expect(publishes).toHaveLength(1)
+    // 두 번째 댓글의 클레임은 풀려 있다 — 재개 후 다시 시도된다.
+    const claims = [...h.store.keys()].filter((k) => k.startsWith('social:reply:claim:threads:'))
+    expect(claims).toHaveLength(1)
+    expect(h.ops.some((o) => o.startsWith('del social:reply:claim:threads:'))).toBe(true)
   })
 })
 

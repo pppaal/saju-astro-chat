@@ -138,7 +138,8 @@ async function publishOneLocked(
   draft: SocialPostDraft,
   platform: SocialPlatform,
   held: string[],
-  publishedAt: Map<SocialPlatform, string>
+  publishedAt: Map<SocialPlatform, string>,
+  opts: PublishAndRecordOptions
 ): Promise<PublishResult> {
   const adapter = ADAPTERS[platform]
   if (!adapter.isConfigured()) return { ok: false, platform, skipped: 'not_configured' }
@@ -153,6 +154,15 @@ async function publishOneLocked(
   // 락 안에서 최신 상태로 다시 판단 — 넘겨받은 draft 는 낡은 스냅샷일 수 있다.
   const fresh = (await getDrafts(draft.date)).find((d) => d.id === draft.id)
   if (!fresh) return { ok: false, platform, error: 'draft_not_found' }
+  // "본 그대로" 발행(확인 카드) — 어드민이 본 스냅샷과 다르거나 건너뛴 초안이면 올리지 않는다.
+  // 발행 도중의 마커 쓰기는 초안을 건드리지 않고 기록(recordResults)은 모든 플랫폼 뒤라,
+  // 같은 실행 안에서 updatedAt 이 바뀌는 건 다른 경로의 쓰기뿐이다.
+  if (opts.expectUpdatedAt !== undefined) {
+    if (fresh.status === 'rejected') return { ok: false, platform, skipped: 'draft_skipped' }
+    if (fresh.updatedAt !== opts.expectUpdatedAt) {
+      return { ok: false, platform, skipped: 'draft_changed' }
+    }
+  }
   const variant = fresh.variants.find((v) => v.platform === platform)
   if (!variant || !variant.caption) return { ok: false, platform, error: 'no caption' }
   if (variantPublished(variant)) return { ok: false, platform, skipped: 'already_published' }
@@ -180,6 +190,8 @@ const UNRECORDED_SKIPS = new Set<PublishResult['skipped']>([
   'not_configured',
   'already_published',
   'locked',
+  'draft_changed',
+  'draft_skipped',
 ])
 
 function applyResults(
@@ -261,9 +273,19 @@ async function recordResults(
  * 플랫폼마다 락 → 재확인 → 게시 → 마커, 끝으로 variant 에 URL/externalId/발행시각/
  * 미디어 종류/에러를 반영해 저장하고, 하나라도 성공하면 상태를 published 로.
  */
+export interface PublishAndRecordOptions {
+  /**
+   * 주면 플랫폼마다 락 안에서 다시 읽은 초안의 updatedAt 이 이 값과 같고 건너뛴(rejected)
+   * 초안이 아닐 때만 게시한다(아니면 skipped draft_changed / draft_skipped). 확인 카드용 —
+   * 첫 플랫폼을 올리는 사이 초안이 고쳐져도 두 번째 플랫폼이 어드민이 못 본 글을 올리지 않게.
+   */
+  expectUpdatedAt?: string
+}
+
 export async function publishAndRecord(
   draft: SocialPostDraft,
-  platforms?: SocialPlatform[]
+  platforms?: SocialPlatform[],
+  opts: PublishAndRecordOptions = {}
 ): Promise<{ draft: SocialPostDraft | null; results: PublishResult[] }> {
   const targets =
     platforms && platforms.length > 0 ? platforms : (Object.keys(ADAPTERS) as SocialPlatform[])
@@ -273,7 +295,7 @@ export async function publishAndRecord(
   try {
     for (const platform of targets) {
       try {
-        results.push(await publishOneLocked(draft, platform, held, publishedAt))
+        results.push(await publishOneLocked(draft, platform, held, publishedAt, opts))
       } catch (error) {
         // 어댑터는 자체적으로 잡지만, 재조회/마커 단계의 예외도 다른 플랫폼을 막지 않게.
         logger.error('[social/publish] publish step threw', { draftId: draft.id, platform, error })

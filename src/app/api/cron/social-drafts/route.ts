@@ -5,6 +5,9 @@
 // 레이트리밋 → timing-safe CRON_SECRET. 멱등 — 없는 슬롯만 채우므로 같은 날 여러 번
 // 돌아도 중복 생성 없음(1차 실행이 마감 안에 못 끝낸 슬롯은 2·3차 실행이 채운다).
 // 실행 락(social:lock:drafts-cron:{date})으로 겹치는 실행을 막는다.
+// 일시정지('drafts', pause.ts)면 초안·비주얼을 건너뛴다. 'all'(전체 정지)은 초안을 멈추지 않는다 —
+// 이 크론은 하루 한 창에만 돌아 그 창을 놓치면 그날 게시가 0 이 된다. 정지 상태를 읽지 못하면
+// 진행한다 — 초안은 내부·되돌릴 수 있는 일이라 Redis 한 번의 실패로 내일 큐를 비우지 않는다.
 //
 // Vercel cron: vercel.json — 08:35 / 09:05 / 09:35 UTC (≈ 미국 동부 새벽, 발행 슬롯 전).
 
@@ -18,6 +21,7 @@ import { timingSafeCompare } from '@/lib/security/timingSafe'
 import { cacheDel, cacheSetNx } from '@/lib/cache/redis-cache'
 import { socialDayKey } from '@/lib/social/dayKey'
 import { fillDailyDrafts } from '@/lib/social/generateDrafts'
+import { isPaused } from '@/lib/social/pause'
 import { renderDailyVisuals, type VisualRunReport } from '@/lib/social/visuals'
 
 export const dynamic = 'force-dynamic'
@@ -66,6 +70,15 @@ async function handle(request: Request): Promise<NextResponse> {
     return NextResponse.json({ success: true, date, skipped: 'locked' })
   }
   try {
+    const paused = await isPaused('drafts')
+    if (paused.paused) {
+      logger.info('[Cron social-drafts] paused — drafts and visuals skipped', {
+        date,
+        by: paused.by,
+        until: paused.until,
+      })
+      return NextResponse.json({ success: true, date, skipped: 'paused' })
+    }
     // 생성만 담당 — 실제 발행은 social-publish 크론이 하루 상한 내에서 시간
     // 분산으로 처리한다("한 번에 우르르" 방지).
     const fill = await fillDailyDrafts(date, {

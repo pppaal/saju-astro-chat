@@ -220,12 +220,17 @@ function publishedMediaKind(d: SocialPostDraft, platform: SocialPlatform): strin
  *   3. 각도 A/B 교대(오늘 덜 나간 각도 먼저)
  *   4. 카테고리 로테이션
  * 마지막 동점은 오늘 안 나간 로케일 → 날짜별 로케일 교대 순.
+ *
+ * focus(이번 주 방향의 집중 카테고리, direction.ts): Threads 는 "오늘 아직 안 나간 카테고리"
+ * 바로 뒤, Instagram 은 비주얼 순위 바로 뒤에 집중 카테고리를 먼저 둔다 — 카테고리 다양화와
+ * 릴스/캐러셀 몫은 그대로 두고 남는 자리에서만 기운다. focus = [] 면 기존 순서와 같다.
  */
 export async function pickNextPlatformDraft(
   date: string,
   locales: Array<'ko' | 'en'>,
   platform: AutoPublishPlatform,
-  now: Date = new Date()
+  now: Date = new Date(),
+  focus: readonly SocialCategory[] = []
 ): Promise<SocialPostDraft | null> {
   const drafts = await getDrafts(date)
   if (drafts.length === 0) return null
@@ -283,6 +288,7 @@ export async function pickNextPlatformDraft(
     const s = platform === 'instagram' ? d.judge?.instagram : d.judge?.threads
     return typeof s === 'number' && Number.isFinite(s) ? s : 0
   }
+  const focusRank = (c: SocialCategory) => (focus.includes(c) ? 0 : 1)
   const visualRank = (d: SocialPostDraft) => {
     const kind = draftVisualKind(d)
     if (kind === null) return 2
@@ -297,14 +303,17 @@ export async function pickNextPlatformDraft(
     const catA = draftCategory(a)
     const catB = draftCategory(b)
     const seenCat = Number(publishedCats.has(catA)) - Number(publishedCats.has(catB))
+    const byFocus = focusRank(catA) - focusRank(catB)
     if (platform === 'instagram') {
       const byVisual = visualRank(a) - visualRank(b)
       if (byVisual !== 0) return byVisual
+      if (byFocus !== 0) return byFocus
       const byJudge = judgeScore(b) - judgeScore(a)
       if (byJudge !== 0) return byJudge
       if (seenCat !== 0) return seenCat
     } else {
       if (seenCat !== 0) return seenCat
+      if (byFocus !== 0) return byFocus
       const byJudge = judgeScore(b) - judgeScore(a)
       if (byJudge !== 0) return byJudge
       const byAngle =

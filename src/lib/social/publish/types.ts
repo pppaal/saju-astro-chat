@@ -35,9 +35,16 @@ export interface PublishResult {
   error?: string
   /**
    * 발행을 건너뛴 이유 — 미설정/미지원/이미 발행(기록·마커)/다른 실행이 같은
-   * 초안×플랫폼을 발행 중(락).
+   * 초안×플랫폼을 발행 중(락). draft_changed·draft_skipped 는 확인 카드처럼 "본 그대로"를
+   * 요구한 발행(expectUpdatedAt)에서 락 안의 최신 초안이 달라졌거나 건너뛴 초안일 때.
    */
-  skipped?: 'not_configured' | 'unsupported' | 'already_published' | 'locked'
+  skipped?:
+    | 'not_configured'
+    | 'unsupported'
+    | 'already_published'
+    | 'locked'
+    | 'draft_changed'
+    | 'draft_skipped'
   /** 성공 시 실제로 게시된 미디어 종류. */
   mediaKind?: PublishedMediaKind
   /**

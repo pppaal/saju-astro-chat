@@ -9,7 +9,9 @@
 // 서버 전용.
 
 import { logger } from '@/lib/logger'
+import type { DirectionView, PauseStateView } from './agent/contract'
 import { socialDayKey } from './dayKey'
+import { getDirection, toDirectionView } from './direction'
 import { getDrafts } from './draftStore'
 import { getPlaybook, learningEnabled, type PlaybookBullet } from './learn'
 import {
@@ -20,6 +22,7 @@ import {
   type FlaggedComment,
   type ReplyStats,
 } from './replies'
+import { readForfeit, readPauseState, toPauseStateView } from './pause'
 import { duePublishCount, platformDailyLimit, publishedPlatformCount } from './schedule'
 import {
   SOCIAL_SPEND_KINDS,
@@ -60,11 +63,19 @@ export interface SocialStatus {
   schedule: {
     threadsLimit: number
     igLimit: number
+    /** 지금까지 목표 — 정지로 포기한 몫(forfeit)을 뺀 값. 크론의 effectiveDue 와 같다. */
     threadsDue: number
     igDue: number
+    /** 오늘 정지 때문에 포기한 게시 수 (재개 뒤 따라잡지 않음) */
+    threadsForfeited: number
+    igForfeited: number
     threadsPublished: number
     igPublished: number
   }
+  /** 일시정지 상태 (pause.ts). 읽지 못하면 readable:false — 게시·답글은 멈춘 것으로 표시. */
+  pause: PauseStateView
+  /** 이번 주 방향 (direction.ts). 없으면 null. */
+  direction: DirectionView | null
 }
 
 async function safe<T>(what: string, fn: () => Promise<T> | T, fallback: T): Promise<T> {
@@ -94,6 +105,14 @@ function unknownBudget(now: Date): SocialBudget {
     byKind,
     ledger: 'unavailable',
     reason: 'status_unavailable',
+    agent: {
+      todayUsd: 0,
+      dailyCapUsd: 0,
+      monthUsd: 0,
+      monthlyCapUsd: 0,
+      allowed: false,
+      reason: 'mode_off',
+    },
   }
 }
 
@@ -135,7 +154,7 @@ export async function buildSocialStatus(now: Date = new Date()): Promise<SocialS
   const dayKey = socialDayKey(now)
   const repliesOn = autoReplyEnabled()
 
-  const [budget, drafts, stats, flagged, playbook] = await Promise.all([
+  const [budget, drafts, stats, flagged, playbook, pause, direction] = await Promise.all([
     safe('budget', () => getSocialBudget(now), unknownBudget(now)),
     safe('drafts', () => getDrafts(dayKey), [] as SocialPostDraft[]),
     safe('replies', () => getReplyStats(dayKey), {
@@ -147,11 +166,21 @@ export async function buildSocialStatus(now: Date = new Date()): Promise<SocialS
     } as ReplyStats),
     safe('flagged', () => listFlaggedComments(STATUS_FLAGGED_LIMIT), [] as FlaggedComment[]),
     safe('playbook', () => getPlaybook(), null),
+    safe(
+      'pause',
+      async () => toPauseStateView(await readPauseState(now)),
+      toPauseStateView({ readable: false })
+    ),
+    safe('direction', async () => toDirectionView(await getDirection(now)), null),
   ])
 
   const counted = countDraftStatus(drafts)
   const threadsLimit = platformDailyLimit('threads')
   const igLimit = platformDailyLimit('instagram')
+  const [threadsForfeited, igForfeited] = await Promise.all([
+    safe('forfeit.threads', () => readForfeit('threads', dayKey), 0),
+    safe('forfeit.instagram', () => readForfeit('instagram', dayKey), 0),
+  ])
 
   return {
     dayKey,
@@ -178,10 +207,14 @@ export async function buildSocialStatus(now: Date = new Date()): Promise<SocialS
     schedule: {
       threadsLimit,
       igLimit,
-      threadsDue: duePublishCount('threads', now, threadsLimit),
-      igDue: duePublishCount('instagram', now, igLimit),
+      threadsDue: Math.max(0, duePublishCount('threads', now, threadsLimit) - threadsForfeited),
+      igDue: Math.max(0, duePublishCount('instagram', now, igLimit) - igForfeited),
+      threadsForfeited,
+      igForfeited,
       threadsPublished: publishedPlatformCount(drafts, 'threads'),
       igPublished: publishedPlatformCount(drafts, 'instagram'),
     },
+    pause,
+    direction,
   }
 }

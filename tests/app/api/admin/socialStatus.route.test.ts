@@ -31,8 +31,18 @@ vi.mock('@/lib/social/publish/marker', () => ({
   markerMapKey: (id: string, p: string) => `${id}:${p}`,
   readPublishMarkers: vi.fn(async () => new Map()),
 }))
+// 정지·방향은 실제 pause.ts / direction.ts 가 mget 으로 읽는다 — 키별 값만 바꾼다.
+const redis = vi.hoisted(() => ({ store: new Map<string, unknown>(), readable: true }))
+vi.mock('@/lib/cache/redis-cache', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/cache/redis-cache')>()),
+  cacheGetManyResult: vi.fn(async (keys: string[]) =>
+    redis.readable
+      ? { hit: true, data: keys.map((k) => redis.store.get(k) ?? null) }
+      : { hit: false, data: null }
+  ),
+}))
 vi.mock('@/lib/social/spend', () => ({
-  SOCIAL_SPEND_KINDS: ['draft', 'judge', 'reply', 'learn', 'visual'],
+  SOCIAL_SPEND_KINDS: ['draft', 'judge', 'reply', 'learn', 'visual', 'agent'],
   getSocialBudget: vi.fn(),
   socialBudgetUsd: vi.fn(() => 200),
   socialMonthKey: vi.fn(() => '2026-12'),
@@ -69,9 +79,17 @@ const BUDGET = {
   mode: 'full',
   todaySpentUsd: 3.1,
   paceUsd: 200 / 31,
-  byKind: { draft: 30, judge: 8, reply: 3, learn: 0.25, visual: 0 },
+  byKind: { draft: 30, judge: 8, reply: 3, learn: 0.25, visual: 0, agent: 1.5 },
   ledger: 'redis',
   reason: 'ok',
+  agent: {
+    todayUsd: 0.4,
+    dailyCapUsd: 3,
+    monthUsd: 1.5,
+    monthlyCapUsd: 40,
+    allowed: true,
+    reason: 'ok',
+  },
 }
 
 function d(id: string, extra: Record<string, unknown> = {}) {
@@ -130,6 +148,8 @@ describe('GET /api/admin/social/status', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-09T18:30:00Z')) // 13:30 ET
     process.env = { ...originalEnv }
+    redis.store.clear()
+    redis.readable = true
     delete process.env.SOCIAL_THREADS_DAILY_LIMIT
     delete process.env.SOCIAL_IG_DAILY_LIMIT
     vi.mocked(getServerSession).mockResolvedValue(adminSession as never)
@@ -219,6 +239,8 @@ describe('GET /api/admin/social/status', () => {
       igLimit: 3,
       threadsDue: 4,
       igDue: 2,
+      threadsForfeited: 0,
+      igForfeited: 0,
       threadsPublished: 1,
       igPublished: 1,
     })
@@ -253,5 +275,85 @@ describe('GET /api/admin/social/status', () => {
     const body = await res.text()
     for (const v of Object.values(secrets)) expect(body).not.toContain(v)
     expect(body).not.toMatch(/SECRET/)
+  })
+
+  it('the target subtracts slots forfeited by a pause (same as the cron effectiveDue)', async () => {
+    redis.store.set('social:pause:forfeit:threads:2026-12-09', { units: [3, 4] })
+    const { status } = (await (await GET(get())).json()).data
+    expect(status.schedule).toMatchObject({ threadsDue: 2, threadsForfeited: 2, igForfeited: 0 })
+  })
+
+  it('reports pause flags and the effective state per target', async () => {
+    redis.store.set(
+      'social:pause:threads',
+      JSON.stringify({
+        scope: 'threads',
+        until: '2026-12-10T13:00:00.000Z',
+        reason: 'owner asked',
+        setBy: 'admin@example.com',
+        via: 'agent',
+        setAt: '2026-12-09T18:00:00.000Z',
+      })
+    )
+    const { status } = (await (await GET(get())).json()).data
+    expect(status.pause.readable).toBe(true)
+    expect(status.pause.flags.threads).toMatchObject({ scope: 'threads', via: 'agent' })
+    expect(status.pause.effective).toEqual({
+      threads: {
+        paused: true,
+        by: 'threads',
+        until: '2026-12-10T13:00:00.000Z',
+        since: '2026-12-09T18:00:00.000Z',
+      },
+      instagram: { paused: false, by: null, until: null },
+      replies: { paused: false, by: null, until: null },
+      drafts: { paused: false, by: null, until: null },
+    })
+    expect(status.direction).toBeNull()
+  })
+
+  it('unreadable pause state shows publishing and replies as paused (fail mode), drafts running', async () => {
+    redis.readable = false
+    const res = await GET(get())
+    expect(res.status).toBe(200)
+    const { status } = (await res.json()).data
+    expect(status.pause.readable).toBe(false)
+    expect(status.pause.effective.threads).toEqual({ paused: true, by: 'unknown', until: null })
+    expect(status.pause.effective.instagram.paused).toBe(true)
+    expect(status.pause.effective.replies.paused).toBe(true)
+    expect(status.pause.effective.drafts).toEqual({ paused: false, by: 'unknown', until: null })
+    expect(status.direction).toBeNull()
+  })
+
+  it('returns the active direction and the agent budget line', async () => {
+    redis.store.set(
+      'social:direction',
+      JSON.stringify({
+        text: 'Lean into relationship timing.',
+        focusCategories: ['compatibility'],
+        until: '2026-12-16T00:00:00.000Z',
+        setBy: 'admin@example.com',
+        via: 'button',
+        setAt: '2026-12-09T00:00:00.000Z',
+      })
+    )
+    const { status } = (await (await GET(get())).json()).data
+    expect(status.direction).toEqual({
+      text: 'Lean into relationship timing.',
+      focusCategories: ['compatibility'],
+      until: '2026-12-16T00:00:00.000Z',
+      setBy: 'admin@example.com',
+      via: 'button',
+      setAt: '2026-12-09T00:00:00.000Z',
+    })
+    expect(status.budget.byKind.agent).toBe(1.5)
+    expect(status.budget.agent).toMatchObject({ dailyCapUsd: 3, allowed: true })
+  })
+
+  it('an unknown budget reports the agent as not allowed', async () => {
+    vi.mocked(getSocialBudget).mockRejectedValue(new Error('redis down'))
+    const { status } = (await (await GET(get())).json()).data
+    expect(status.budget.agent).toMatchObject({ allowed: false })
+    expect(status.budget.byKind.agent).toBe(0)
   })
 })

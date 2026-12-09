@@ -16,6 +16,12 @@ vi.mock('@/lib/logger', () => ({
 vi.mock('@/lib/cache/redis-cache', () => ({
   cacheSetNx: vi.fn(),
   cacheDel: vi.fn(async () => true),
+  // pause.ts 가 정지 플래그를 mget 으로 읽는다 — 기본은 "플래그 없음".
+  cacheGetManyResult: vi.fn(async (keys: string[]) => ({
+    hit: true,
+    data: keys.map(() => null),
+  })),
+  cacheSetResult: vi.fn(async () => ({ ok: true })),
 }))
 vi.mock('@/lib/social/dayKey', () => ({ socialDayKey: vi.fn(() => '2026-12-09') }))
 vi.mock('@/lib/social/generateDrafts', () => ({ fillDailyDrafts: vi.fn() }))
@@ -23,7 +29,7 @@ vi.mock('@/lib/social/visuals', () => ({ renderDailyVisuals: vi.fn() }))
 
 import { GET, POST } from '@/app/api/cron/social-drafts/route'
 import { rateLimit } from '@/lib/rateLimit'
-import { cacheDel, cacheSetNx } from '@/lib/cache/redis-cache'
+import { cacheDel, cacheGetManyResult, cacheSetNx } from '@/lib/cache/redis-cache'
 import { fillDailyDrafts } from '@/lib/social/generateDrafts'
 import { renderDailyVisuals } from '@/lib/social/visuals'
 
@@ -124,5 +130,53 @@ describe('/api/cron/social-drafts', () => {
     expect(res.status).toBe(500)
     expect(renderDailyVisuals).not.toHaveBeenCalled()
     expect(cacheDel).toHaveBeenCalledWith(LOCK)
+  })
+
+  describe('pause', () => {
+    const flag = (scope: string) =>
+      JSON.stringify({
+        scope,
+        until: null,
+        reason: 'owner said stop',
+        setBy: 'admin@example.com',
+        via: 'agent',
+        setAt: '2026-12-09T10:00:00.000Z',
+      })
+    // PAUSE_SCOPES 순서: all, threads, instagram, replies, drafts
+    const withFlags = (byScope: Record<string, string>) =>
+      vi.mocked(cacheGetManyResult).mockResolvedValue({
+        hit: true,
+        data: ['all', 'threads', 'instagram', 'replies', 'drafts'].map((s) => byScope[s] ?? null),
+      } as never)
+
+    it('drafts paused ⇒ skipped "paused", no generation, no visuals, lock released', async () => {
+      withFlags({ drafts: flag('drafts') })
+      const res = await GET(req(`Bearer ${SECRET}`))
+      expect(await res.json()).toEqual({ success: true, date: '2026-12-09', skipped: 'paused' })
+      expect(fillDailyDrafts).not.toHaveBeenCalled()
+      expect(renderDailyVisuals).not.toHaveBeenCalled()
+      expect(cacheDel).toHaveBeenCalledWith(LOCK)
+    })
+
+    it('"all" (the full stop) does not pause draft generation — the day still gets drafts', async () => {
+      // 초안 크론은 하루 한 창(08:35~09:35 UTC)만 돈다. 전체 정지가 그 창에 걸려도 초안은 만든다.
+      withFlags({ all: flag('all') })
+      const body = await (await GET(req(`Bearer ${SECRET}`))).json()
+      expect(body.skipped).toBeUndefined()
+      expect(fillDailyDrafts).toHaveBeenCalledTimes(1)
+    })
+
+    it('a threads-only pause does not stop draft generation', async () => {
+      withFlags({ threads: flag('threads') })
+      await GET(req(`Bearer ${SECRET}`))
+      expect(fillDailyDrafts).toHaveBeenCalledTimes(1)
+    })
+
+    it('unreadable pause state ⇒ drafts are not paused (internal, reversible work)', async () => {
+      vi.mocked(cacheGetManyResult).mockResolvedValue({ hit: false, data: null } as never)
+      const res = await GET(req(`Bearer ${SECRET}`))
+      expect(res.status).toBe(200)
+      expect(fillDailyDrafts).toHaveBeenCalledTimes(1)
+    })
   })
 })

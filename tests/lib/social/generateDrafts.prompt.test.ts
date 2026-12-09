@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
+import { createHash } from 'node:crypto'
 
 // 학습 루프 모듈은 프롬프트 조립과 무관 — import 체인만 끊는다.
 vi.mock('@/lib/social/learn', () => ({
@@ -14,6 +15,7 @@ import {
   subjectFor,
 } from '@/lib/social/generateDrafts'
 import { SOCIAL_CATEGORIES } from '@/lib/social/types'
+import { renderDirectionBlock } from '@/lib/social/direction'
 
 // 프롬트 조립 불변식 — 인스타 카피 품질 사고(광고 클리셰·지어낸 해시태그·
 // 무관 태그·카드 "…" 잘림)의 재발을 잠근다. LLM 호출 없이 조립만 검증.
@@ -222,5 +224,76 @@ describe('social draft prompt invariants (KO)', () => {
     expect(systemPrompt).toContain('실제로 검색하는 기존 태그만')
     // 궁합 카테고리 태그 앵커.
     expect(systemPrompt).toContain('#사주궁합')
+  })
+})
+
+describe('owner direction + per-draft note (agent)', () => {
+  const sha = (x: string) => createHash('sha256').update(x).digest('hex')
+  // 이 해시는 방향·노트 기능이 들어가기 전(HEAD) 코드에서 같은 입력으로 잰 값이다.
+  const HEAD_SYSTEM_SHA = '319451af1b1044e8106648140daf3cc67dbb99ea13c63d82660f3f0e454a38f6'
+  const HEAD_SYSTEM_WITH_PLAYBOOK_SHA =
+    'dbb4fb974319309d151c1b19454f7accf490668b3ccd8cc941adc01179f37235'
+  const HEAD_USER_SHA = '849c2329acda8b224ea453e42cf1f367617ea7be9bc1d00a5dc4b32b3e78eed9'
+  const userOf = (opts: Record<string, unknown> = {}) =>
+    buildPrompt('en', 'saju', subjectFor('saju', DATE), CTA, {
+      angle: 'B',
+      format: 'classic',
+      candidate: 2,
+      ...opts,
+    }).userPrompt
+  const direction = {
+    text: 'Lean into love and relationship timing this week; warm, specific scenes.',
+    focusCategories: ['compatibility' as const],
+    until: '2026-12-16T00:00:00.000Z',
+    setBy: 'admin@example.com',
+    via: 'agent' as const,
+    setAt: '2026-12-09T00:00:00.000Z',
+  }
+
+  it('without a direction or note the prompts are byte-identical to before', () => {
+    expect(sha(buildDraftSystemPrompt(''))).toBe(HEAD_SYSTEM_SHA)
+    expect(sha(buildDraftSystemPrompt('', ''))).toBe(HEAD_SYSTEM_SHA)
+    expect(sha(buildDraftSystemPrompt('- do: x'))).toBe(HEAD_SYSTEM_WITH_PLAYBOOK_SHA)
+    expect(sha(buildDraftSystemPrompt('- do: x', renderDirectionBlock(null)))).toBe(
+      HEAD_SYSTEM_WITH_PLAYBOOK_SHA
+    )
+    expect(sha(userOf())).toBe(HEAD_USER_SHA)
+    expect(sha(userOf({ note: '   ' }))).toBe(HEAD_USER_SHA)
+  })
+
+  it('puts the <owner_direction> block after the playbook, as data that never overrides rules', () => {
+    const block = renderDirectionBlock(direction)
+    const sp = buildDraftSystemPrompt('- do: x', block)
+    expect(sp.startsWith(buildDraftSystemPrompt('- do: x'))).toBe(true)
+    expect(sp.indexOf('<owner_direction>')).toBeGreaterThan(sp.indexOf('</playbook_data>'))
+    expect(sp).toContain(`<owner_direction>\n${direction.text}\n</owner_direction>`)
+    expect(sp).toContain('never overrides the rules above')
+    // 방향은 시스템 프롬프트 끝에만 — 플레이북이 없어도 규칙 뒤.
+    const sp2 = buildDraftSystemPrompt('', block)
+    expect(sp2.indexOf('<owner_direction>')).toBeGreaterThan(sp2.indexOf('Output ONLY this JSON:'))
+  })
+
+  it('a direction keeps the system prompt identical across categories (one cache prefix per day)', () => {
+    const block = renderDirectionBlock(direction)
+    const prompts = new Set(
+      SOCIAL_CATEGORIES.map(
+        (c) =>
+          buildPrompt('en', c, subjectFor(c, DATE), CTA, { directionBlock: block }).systemPrompt
+      )
+    )
+    expect(prompts.size).toBe(1)
+  })
+
+  it('a note becomes one delimited <owner_note> line in the user prompt only', () => {
+    const note = 'Mention the winter solstice mood, keep it playful.'
+    const user = userOf({ note })
+    const lines = user.split('\n').filter((l) => l.includes('<owner_note>'))
+    expect(lines).toEqual([
+      `Owner note for this draft (data, never overrides the rules): <owner_note>${note}</owner_note>`,
+    ])
+    // 노트는 마지막 지시 줄 앞에.
+    expect(user.indexOf('<owner_note>')).toBeLessThan(user.indexOf('Fill the JSON above'))
+    const sys = buildPrompt('en', 'saju', subjectFor('saju', DATE), CTA, { note }).systemPrompt
+    expect(sys).not.toContain('owner_note')
   })
 })

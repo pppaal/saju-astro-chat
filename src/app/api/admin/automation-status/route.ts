@@ -37,6 +37,21 @@ interface AutomationStatus {
 }
 
 const usd = (n: number) => `$${(Number.isFinite(n) ? n : 0).toFixed(2)}`
+/** "12/10 09:00 ET" */
+function etText(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return iso
+  const p = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(d)
+  const get = (t: string) => p.find((x) => x.type === t)?.value ?? '00'
+  return `${get('month')}/${get('day')} ${get('hour')}:${get('minute')} ET`
+}
 
 /** 소셜 행들 — 상태 스냅샷이 없으면(조회 실패) 전부 off + 사유. */
 function socialRows(
@@ -84,14 +99,38 @@ function socialRows(
 
   const publishOn = platforms.length > 0 && autoPublish.length > 0
   const sched = social?.schedule
+  const forfeitNote =
+    sched && sched.threadsForfeited + sched.igForfeited > 0
+      ? ` · 정지로 건너뜀 ${sched.threadsForfeited}/${sched.igForfeited}`
+      : ''
   const publishDetail =
     platforms.length === 0
       ? 'THREADS_*/IG_* 키 미설정 — 복사→수동 게시만'
       : autoPublish.length === 0
         ? `SOCIAL_AUTO_PUBLISH 미설정 — 어드민 수동 발행만 (${platforms.join(', ')})`
         : sched
-          ? `오늘 Threads ${sched.threadsPublished}/${sched.threadsLimit} · IG ${sched.igPublished}/${sched.igLimit} (지금까지 목표 ${sched.threadsDue}/${sched.igDue})`
+          ? `오늘 Threads ${sched.threadsPublished}/${sched.threadsLimit} · IG ${sched.igPublished}/${sched.igLimit} (지금까지 목표 ${sched.threadsDue}/${sched.igDue})${forfeitNote}`
           : `자동 발행: ${platforms.join(', ')}`
+  // 일시정지 — 정지 상태를 읽지 못하면 크론이 게시를 멈추므로(fail-closed) off 로 보인다.
+  const pauseView = social?.pause
+  const publishPause: [Health, string] | null = !pauseView
+    ? null
+    : !pauseView.readable
+      ? ['off', '정지 상태를 읽지 못함 — 자동 게시 멈춤']
+      : (() => {
+          const t = pauseView.effective.threads
+          const i = pauseView.effective.instagram
+          if (t?.paused && i?.paused) {
+            const until = t.until ?? i.until
+            return ['off', `일시정지 중 ${until ? `~${etText(until)}` : '(재개할 때까지)'}`]
+          }
+          if (t?.paused || i?.paused) {
+            const which = t?.paused ? 'Threads' : 'IG'
+            const until = (t?.paused ? t.until : i?.until) ?? null
+            return ['partial', `${which} 일시정지 중 ${until ? `~${etText(until)}` : ''}`.trim()]
+          }
+          return null
+        })()
 
   const replies = social?.replies
   const [replyH, replyD]: [Health, string] = !cronSecret
@@ -163,11 +202,16 @@ function socialRows(
         !cronSecret && publishOn
           ? 'off'
           : publishOn
-            ? 'on'
+            ? (publishPause?.[0] ?? 'on')
             : platforms.length > 0
               ? 'partial'
               : 'off',
-      detail: !cronSecret && publishOn ? noCron : publishDetail,
+      detail:
+        !cronSecret && publishOn
+          ? noCron
+          : publishOn && publishPause
+            ? `${publishPause[1]} · ${publishDetail}`
+            : publishDetail,
     },
     {
       id: 'social-replies',

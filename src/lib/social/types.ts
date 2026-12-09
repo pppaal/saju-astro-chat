@@ -155,6 +155,11 @@ export interface SocialPostDraft {
   beats?: SocialReelBeat[]
   /** videoUrl 과 함께 기록 — 어떤 방식으로 렌더된 릴스인지. */
   videoKind?: 'kinetic' | 'kenburns'
+  /**
+   * 어드민 에이전트가 추가로 쓴 초안의 번호(그 날짜·카테고리 안에서 1, 2, …). 있으면 슬롯 키가
+   * `${category}:${angle}:x${n}` 이라 매일 12 슬롯 채우기·교체가 건드리지 않는다. Redis JSON 전용.
+   */
+  extraIndex?: number
 }
 
 /** 구버전 초안(category 없음)을 타로로 간주하는 헬퍼. */
@@ -167,7 +172,13 @@ export function draftAngle(d: SocialPostDraft): SocialAngle {
   return d.angle ?? 'A'
 }
 
-/** 하루 안의 슬롯 키 — `${category}:${angle}`. 슬롯당 초안 1건이 원칙. */
+/**
+ * 하루 안의 슬롯 키 — `${category}:${angle}`. 슬롯당 초안 1건이 원칙.
+ * 에이전트 추가 초안(extraIndex)은 `${category}:${angle}:x${extraIndex}` — 기본 슬롯과 겹치지 않는다.
+ */
 export function draftSlotKey(d: SocialPostDraft): string {
-  return `${draftCategory(d)}:${draftAngle(d)}`
+  const base = `${draftCategory(d)}:${draftAngle(d)}`
+  return typeof d.extraIndex === 'number' && Number.isFinite(d.extraIndex) && d.extraIndex > 0
+    ? `${base}:x${d.extraIndex}`
+    : base
 }
