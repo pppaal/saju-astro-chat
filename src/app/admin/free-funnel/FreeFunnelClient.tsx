@@ -37,6 +37,10 @@ const PATH_LABEL: Record<string, string> = {
   '/compatibility/free': '무료 궁합',
   '/tarot/daily': '오늘의 타로',
   '/destiny': '인생 흐름',
+  '/calendar': '운흐름 캘린더',
+  '/fortune': '띠 운세',
+  '/compatibility/zodiac': '띠 궁합',
+  '/tarot/cards': '타로 카드 사전',
   '/destiny-counselor': '운명 상담사 (유료)',
   '/compatibility/counselor': '궁합 상담사 (유료)',
 }
@@ -70,8 +74,13 @@ export default function FreeFunnelClient() {
   const steps = f
     ? [
         { key: 'hub', label: '무료 허브 도달 (/free)', count: f.hub, rate: null as number | null },
-        { key: 'tool', label: '무료 도구 사용', count: f.tool, rate: f.toolRate },
-        { key: 'counselor', label: '상담사(유료) 진입', count: f.counselor, rate: f.counselorRate },
+        { key: 'tool', label: '무료 도구 사용 (허브의 8개 도구)', count: f.tool, rate: f.toolRate },
+        {
+          key: 'counselor',
+          label: '상담사(유료) 진입 (도구 사용 후, /free 이후)',
+          count: f.counselor,
+          rate: f.counselorRate,
+        },
       ]
     : []
   const top = f?.hub || 0
@@ -133,6 +142,10 @@ export default function FreeFunnelClient() {
             <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">
               전환 퍼널 (순 방문자)
             </h2>
+            <p className="mb-3 text-xs text-stone-400">
+              각 단계는 앞 단계 인원 중 다음으로 간 사람만 셉니다. 방문자 식별값은 매일 바뀌어 같은
+              날 안의 여정만 이어집니다.
+            </p>
             <div className="space-y-3">
               {steps.map((s) => {
                 const width = top > 0 ? Math.max((s.count / top) * 100, 3) : 3
