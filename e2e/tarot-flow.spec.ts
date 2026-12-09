@@ -7,8 +7,7 @@ import { test, expect } from '@playwright/test'
 //
 // (audit 2026-06) 이전엔 이 파일이 이름과 달리 Dream/I-Ching/Compatibility/Calendar
 // 까지 함께 스모크해 전용 스펙과 중복됐음 — 해당 섹션 제거하고 타로 전용으로 축소.
-//   Dream        → dream-flow.spec.ts
-//   I-Ching      → iching-flow.spec.ts
+//   Dream/I-Ching → 기능 삭제됨 (전용 스펙도 함께 삭제)
 //   Calendar     → calendar-flow.spec.ts
 //   Compatibility→ pages-load / chat-interactions / form-validation 등
 

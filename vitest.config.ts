@@ -54,9 +54,6 @@ export default defineConfig({
       '**/node_modules/**',
       'tests/setup.ts',
       'tests/integration/setup.ts',
-      // Node.js native test runner tests (use `npm run test:node` instead)
-      'tests/metrics.test.ts',
-      'tests/textGuards.test.ts',
       // API smoke tests import server-only routes (run separately)
       'tests/apiSmoke.test.ts',
       // E2E tests require a running server; opt in via `npm run test:e2e`
@@ -100,7 +97,6 @@ export default defineConfig({
         // App-level client features (NOT API routes) — covered by E2E
         'src/app/global-error.tsx',
         'src/app/(main)/HeaderUser.tsx',
-        'src/app/(main)/serviceConfig.ts',
         'src/app/about/**',
         'src/app/admin/refunds/**',
         'src/app/blog/**',
