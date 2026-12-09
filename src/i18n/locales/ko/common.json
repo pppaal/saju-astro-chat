@@ -20,7 +20,9 @@
     "skipBirthInfo": "생년월일 없이 진행",
     "skipBirthInfoHint": "생년월일 없이도 기본적인 해석은 가능합니다",
     "loginToSave": "로그인하면 정보가 저장되어 더 편리하게 이용할 수 있어요",
-    "login": "로그인하기"
+    "login": "로그인하기",
+    "later": "나중에",
+    "close": "닫기"
   },
   "app": {
     "title": "destinypal",
@@ -110,5 +112,25 @@
     }
   },
   "later": "나중에",
-  "close": "닫기"
+  "close": "닫기",
+  "credits": {
+    "depleted": {
+      "title": "크레딧이 소진되었습니다",
+      "description": "모든 크레딧을 사용하셨습니다. 크레딧을 충전하시면 더 많은 상담을 받아보실 수 있습니다."
+    },
+    "low": {
+      "title": "크레딧이 부족합니다",
+      "description": "잔여 크레딧이 {count}개 남았습니다. 서비스 이용을 위해 충전을 권장합니다."
+    },
+    "remaining": "잔여 크레딧",
+    "unit": "개",
+    "starter": {
+      "badge": "첫 구매 한정",
+      "title": "스타터팩",
+      "meta": "{credits}크레딧 · 가장 저렴한 첫 시작",
+      "cta": "지금 시작"
+    },
+    "seeAllPacks": "모든 팩 보기",
+    "purchase": "크레딧 구매하기"
+  }
 }

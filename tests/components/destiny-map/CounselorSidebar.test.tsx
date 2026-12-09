@@ -144,7 +144,7 @@ describe('CounselorSidebar', () => {
     it('shows the empty state when no sessions exist', async () => {
       mockListResponse([])
       render(<CounselorSidebar {...baseProps} />)
-      expect(await screen.findByText('아직 저장된 채팅이 없어요.')).toBeInTheDocument()
+      expect(await screen.findByText('No saved chats yet.')).toBeInTheDocument()
     })
 
     it('renders the Sign out button with the user email', async () => {
@@ -202,7 +202,7 @@ describe('CounselorSidebar', () => {
     it('calls onNewChat and onClose when the New chat button is clicked', async () => {
       mockListResponse([])
       render(<CounselorSidebar {...baseProps} />)
-      await screen.findByText('아직 저장된 채팅이 없어요.')
+      await screen.findByText('No saved chats yet.')
       fireEvent.click(screen.getByText('New chat'))
       expect(baseProps.onNewChat).toHaveBeenCalledTimes(1)
       expect(baseProps.onClose).toHaveBeenCalledTimes(1)
@@ -211,7 +211,7 @@ describe('CounselorSidebar', () => {
     it('calls onClose when the close button is clicked', async () => {
       mockListResponse([])
       render(<CounselorSidebar {...baseProps} />)
-      await screen.findByText('아직 저장된 채팅이 없어요.')
+      await screen.findByText('No saved chats yet.')
       fireEvent.click(screen.getByLabelText('Close'))
       expect(baseProps.onClose).toHaveBeenCalled()
     })
@@ -358,7 +358,7 @@ describe('CounselorSidebar', () => {
     it('renders the footerSlot content', async () => {
       mockListResponse([])
       render(<CounselorSidebar {...baseProps} footerSlot={<div data-testid="footer-extra" />} />)
-      await screen.findByText('아직 저장된 채팅이 없어요.')
+      await screen.findByText('No saved chats yet.')
       expect(screen.getByTestId('footer-extra')).toBeInTheDocument()
     })
 

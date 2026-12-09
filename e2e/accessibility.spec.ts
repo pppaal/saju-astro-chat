@@ -14,11 +14,12 @@ test.describe('Page Structure', () => {
     expect(bodyText!.length).toBeGreaterThan(100)
   })
 
-  test('should have lang attribute set to Korean', async ({ page }) => {
+  test('should have a lang attribute (EN-only)', async ({ page }) => {
+    // 영어 전용(owner decision 20, src/i18n/localeSwitch.ts) — 모든 방문자가 en.
     await page.goto('/', { waitUntil: 'domcontentloaded' })
     const lang = await page.locator('html').getAttribute('lang')
     expect(lang).toBeTruthy()
-    expect(lang).toBe('ko')
+    expect(lang).toBe('en')
   })
 
   test('should have descriptive title tag', async ({ page }) => {

@@ -11,6 +11,7 @@
 // 강조색·글리프 워터마크·bg 허용목록. 사람·얼굴·로고·브랜드 마크는 어떤 변형에도 없다.
 
 import { ImageResponse } from 'next/og'
+import { enabledLocale } from '@/i18n/localeSwitch'
 import { loadOgFonts } from '@/lib/share/ogFont'
 import { isAllowedCardBg } from '@/lib/social/aiImage'
 import { SOCIAL_CATEGORIES, type SocialCategory } from '@/lib/social/types'
@@ -78,8 +79,9 @@ export async function GET(req: Request): Promise<Response> {
   const v: SocialCategory = (SOCIAL_CATEGORIES as readonly string[]).includes(vRaw)
     ? (vRaw as SocialCategory)
     : 'saju'
-  // 소셜은 영어 전용(미국 독자) — lang 이 없으면 영어. 한국어 카드는 lang=ko 를 명시할 때만.
-  const isKo = url.searchParams.get('lang') === 'ko'
+  // 소셜은 영어 전용(미국 독자) — lang 이 없으면 영어. 한국어 카드는 lang=ko 를 명시할 때만,
+  // 그리고 로케일 스위치가 KO 를 켤 때만(KO_ENABLED=false 동안엔 lang=ko 여도 영어 카드).
+  const isKo = enabledLocale(url.searchParams.get('lang'), 'en') === 'ko'
   const title = clamp(url.searchParams.get('t') || '', 42)
   // 후크가 비면 제목을 헤드라인으로 승격(빈 카드 방지). 영어는 덜 촘촘해 max 를 넉넉히.
   const hook = clampWords(url.searchParams.get('h') || title, isKo ? 54 : 66)

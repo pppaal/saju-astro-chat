@@ -10,6 +10,7 @@
 // 실패 시 정적 fallback payload 를 단일 청크로 emit + 크레딧 환불.
 
 import { NextRequest, NextResponse } from 'next/server'
+import { enabledLocale } from '@/i18n/localeSwitch'
 import { initializeApiContext, createPublicStreamGuard, extractLocale } from '@/lib/api/middleware'
 import { createSSEEvent, createSSEDoneEvent } from '@/lib/streaming'
 import { enforceBodySize } from '@/lib/http'
@@ -275,7 +276,8 @@ export async function POST(req: NextRequest) {
     // 안전 가드 — 자살/자해 등 위험 질문이 들어오면 AI 호출 없이 위기 페이로드만
     // 즉시 응답하고 크레딧도 차감하지 않는다 (src/lib/tarot/safety.ts).
     const safetyQuestion = (body.userQuestion || '').trim()
-    const safetyLanguage: 'ko' | 'en' = body.language === 'en' ? 'en' : 'ko'
+    // 로케일 스위치 — 영어 전용(KO_ENABLED=false) 중엔 language 가 'ko' 여도 'en'.
+    const safetyLanguage: 'ko' | 'en' = enabledLocale(body.language, 'ko')
     if (safetyQuestion && isDangerousQuestion(safetyQuestion)) {
       logger.info('Tarot stream blocked by safety guard', {
         route: 'interpret-stream',
@@ -420,7 +422,7 @@ export async function POST(req: NextRequest) {
     const categoryId = body.categoryId
     const spreadId = body.spreadId || ''
     const spreadTitle = body.spreadTitle || ''
-    const language: 'ko' | 'en' =
+    const language: 'ko' | 'en' = enabledLocale(
       body.language === 'en'
         ? 'en'
         : body.language === 'ko'
@@ -428,6 +430,7 @@ export async function POST(req: NextRequest) {
           : context.locale === 'en'
             ? 'en'
             : 'ko'
+    )
     // sanitizeForXmlTagBoundary strips `<`/`>` from attacker-controlled
     // question text so it can't fake server tags. The current tarot
     // prompt template uses markdown headers (no XML wrappers), but this

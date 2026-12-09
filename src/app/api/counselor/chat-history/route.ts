@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { enabledLocale } from '@/i18n/localeSwitch'
 import { Prisma } from '@prisma/client'
 import {
   withApiMiddleware,
@@ -109,7 +110,9 @@ export const POST = withApiMiddleware(
       })
     }
 
-    const { sessionId, locale, userMessage, assistantMessage, type, meta, create } = validation.data
+    const { sessionId, userMessage, assistantMessage, type, meta, create } = validation.data
+    // 로케일 스위치 — 영어 전용(KO_ENABLED=false) 중엔 'en' 으로 저장(컬럼 기본값 'ko' 는 레거시).
+    const locale = enabledLocale(validation.data.locale, 'ko')
     const sessionType = type ?? 'destiny'
 
     const now = new Date()

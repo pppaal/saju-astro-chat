@@ -108,22 +108,24 @@ export default function CreditDepletedModal({
 
   const isDepleted = type === 'depleted'
 
+  // 문구는 en/ko 사전(credits.* · common.*)에 있다. 인라인 fallback 은 사전 로드 전에만 쓰이므로
+  // 영어로 둔다 — 한국어 fallback 은 영어 사용자에게 그대로 새어 나갔다.
   const getTitle = () =>
     isDepleted
-      ? t('credits.depleted.title', '크레딧이 소진되었습니다')
-      : t('credits.low.title', '크레딧이 부족합니다')
+      ? t('credits.depleted.title', "You're out of credits")
+      : t('credits.low.title', 'Running low on credits')
 
   const getDescription = () => (
     <p className={styles.mainDesc}>
       {isDepleted
         ? t(
             'credits.depleted.description',
-            '모든 크레딧을 사용하셨습니다. 크레딧을 충전하시면 더 많은 상담을 받아보실 수 있습니다.'
+            "You've used all your credits. Top up to keep getting readings and counseling."
           )
         : t(
             'credits.low.description',
-            `잔여 크레딧이 ${remainingCredits}개 남았습니다. 서비스 이용을 위해 충전을 권장합니다.`
-          )}
+            'You have {count} credits left. Top up to keep using the service.'
+          ).replace('{count}', String(remainingCredits))}
     </p>
   )
 
@@ -164,10 +166,10 @@ export default function CreditDepletedModal({
             ✦
           </div>
           <div className={styles.creditInfo}>
-            <span className={styles.creditLabel}>{t('credits.remaining', '잔여 크레딧')}</span>
+            <span className={styles.creditLabel}>{t('credits.remaining', 'Credits left')}</span>
             <span className={`${styles.creditValue} ${isDepleted ? styles.empty : styles.low}`}>
               {remainingCredits}
-              <span className={styles.creditUnit}>{t('credits.unit', '개')}</span>
+              <span className={styles.creditUnit}>{t('credits.unit', 'credits')}</span>
             </span>
           </div>
         </div>
@@ -175,13 +177,18 @@ export default function CreditDepletedModal({
         {starter && (
           <div className={styles.starterOffer}>
             <span className={styles.starterBadge}>
-              {t('credits.starter.badge', '첫 구매 한정')}
+              {t('credits.starter.badge', 'First purchase only')}
             </span>
             <div className={styles.starterBody}>
               <div className={styles.starterInfo}>
-                <span className={styles.starterTitle}>{t('credits.starter.title', '스타터팩')}</span>
+                <span className={styles.starterTitle}>
+                  {t('credits.starter.title', 'Starter pack')}
+                </span>
                 <span className={styles.starterMeta}>
-                  {t('credits.starter.meta', `${starter.credits}크레딧 · 가장 저렴한 첫 시작`)}
+                  {t(
+                    'credits.starter.meta',
+                    '{credits} credits · the cheapest way to start'
+                  ).replace('{credits}', String(starter.credits))}
                 </span>
               </div>
               <button
@@ -191,33 +198,31 @@ export default function CreditDepletedModal({
                 autoFocus
               >
                 {starterBusy
-                  ? t('common.loading', '잠시만요…')
-                  : `${formatStarterPrice()} ${t('credits.starter.cta', '지금 시작')}`}
+                  ? t('common.loading', 'Loading…')
+                  : `${formatStarterPrice()} ${t('credits.starter.cta', 'Start now')}`}
               </button>
             </div>
           </div>
         )}
 
         <div className={styles.buttons}>
-          <button
-            className={styles.purchaseButton}
-            onClick={handlePurchase}
-            autoFocus={!starter}
-          >
+          <button className={styles.purchaseButton} onClick={handlePurchase} autoFocus={!starter}>
             <span className={styles.buttonIcon} aria-hidden="true">
               ✦
             </span>
-            {starter ? t('credits.seeAllPacks', '모든 팩 보기') : t('credits.purchase', '크레딧 구매하기')}
+            {starter
+              ? t('credits.seeAllPacks', 'See all packs')
+              : t('credits.purchase', 'Buy credits')}
           </button>
           <button className={styles.laterButton} onClick={onClose}>
-            {t('common.later', '나중에')}
+            {t('common.later', 'Later')}
           </button>
         </div>
 
         <button
           className={styles.closeButton}
           onClick={onClose}
-          aria-label={t('common.close', '닫기')}
+          aria-label={t('common.close', 'Close')}
         >
           ✕
         </button>

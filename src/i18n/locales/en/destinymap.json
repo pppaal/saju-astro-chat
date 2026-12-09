@@ -44,7 +44,8 @@
       "loginRequiredDesc": "Sign in to access personalized consultations and load your previous conversation history.",
       "loginCta": "Sign in to start",
       "loginCtaShort": "Sign in",
-      "loginHint": "No account? You can sign up during the login process."
+      "loginHint": "No account? You can sign up during the login process.",
+      "noPastChats": "No saved chats yet."
     },
     "visualizer": {
       "dominantElement": "Dominant element",

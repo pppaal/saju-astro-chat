@@ -199,7 +199,7 @@ export function buildInterpretStreamPrompts(
 - Both cards[].position and cards[].interpretation are non-empty strings. Each position must be distinct (no duplicates).
 - Every value is a string. Escape newlines and quotes per JSON (\\n, \\"). No trailing commas.
 - Emphasis only via \`*asterisks*\` inside the prose. Do not put markdown headers (#), bullets (-, *), or tables inside values.
-- Write in the same language as the user's question and cards (here: English). Keep it consistent throughout.
+- Write every value in English only — even if the user's question is in Korean. Keep it consistent throughout.
 - Each card's interpretation must reflect that card's upright/reversed orientation. Never read a reversed card as if it were upright — resolve it as one of blockage / delay / internalization / immaturity / excess, whichever fits that seat's context.
 - overall and advice do different jobs: overall synthesizes ALL cards into *one flow* (not a list of per-card summaries), while advice is the *conclusion / action* drawn from that flow. Don't repeat the same sentence across the two.
 - position labels avoid generic dictionary terms like "Past/Present/Future"; use short, question-specific English (2-4 words). Each seat clearly different in focus, never duplicated.
