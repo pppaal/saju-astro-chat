@@ -257,7 +257,14 @@ export interface BirthInput {
 export type SessionBirthResult =
   | { kind: 'anonymous' }
   | { kind: 'no-birth' }
-  | { kind: 'ok'; birth: BirthInput; timeUnknown: boolean; place: string | null }
+  | {
+      kind: 'ok'
+      birth: BirthInput
+      timeUnknown: boolean
+      place: string | null
+      /** 계정 이름(User.name) — 상담사 CTA 가 싣는다. /api/me/profile 의 name 과 같은 값. */
+      name: string | null
+    }
 
 /**
  * 세션(로그인 사용자)의 저장된 본명 — loadTierData 와 /api/calendar/day 가 공유.
@@ -270,6 +277,7 @@ export async function loadSessionBirth(): Promise<SessionBirthResult> {
   const userRow = await prisma.user.findUnique({
     where: { id: session.user.id },
     select: {
+      name: true,
       profile: {
         select: {
           birthDate: true,
@@ -300,6 +308,7 @@ export async function loadSessionBirth(): Promise<SessionBirthResult> {
     birth,
     timeUnknown: birth.birthTimeUnknown === true,
     place: profile.birthCity || null,
+    name: userRow?.name?.trim() || null,
   }
 }
 
@@ -404,6 +413,9 @@ async function resolveBirthGuard(
       resolved.place ||
       placeFallbackLabel(resolved.birth.birthCityUnknown === true, resolved.birth.timeZone, lang),
     city: resolved.place || undefined,
+    // 로그인 사용자의 CTA 링크에도 이름 — 링크에 출생 정보가 있으면 상담사는 /api/me/profile
+    // 폴백을 건너뛰어(hasUrlBirthInfo) 이름 없이 세션을 열었다(calendar-fix 리뷰 4번).
+    name: resolved.name || undefined,
   }
 }
 
