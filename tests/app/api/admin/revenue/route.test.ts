@@ -164,15 +164,61 @@ describe('GET /api/admin/revenue', () => {
     // 환불 집합은 기간 시작 이후로 조회
     expect(vi.mocked(findPackRefunds).mock.calls[0][0]).toHaveProperty('since')
     expect(data.revenue.windowKrw).toBe(24900 + 44900) // 총매출 불변
-    expect(data.revenue.refundedKrw).toBe(24900 + 12900 + 44900) // ₩82,700
-    expect(data.revenue.netKrw).toBe(24900 + 44900 - 82700)
-    // USD: plus 1999 + standard 999 + mega 3499
-    expect(data.revenue.refundedUsdCents).toBe(1999 + 999 + 3499)
-    expect(data.revenue.netUsdCents).toBe(1999 + 3499 - (1999 + 999 + 3499))
-    expect(data.refunds).toMatchObject({ count: 3, krw: 82700, creditsRefunded: 67 + 26 + 140 })
+    // 관리자 환불은 실제 환불액: 원결제 999 = standard USD 정가 → USD 결제로 보고 940
+    // 센트를 그대로 뺀다. 원화는 같은 비율(940/999)을 원화 정가에 적용 → ₩12,138.
+    const adminKrw = Math.round((12900 * 940) / 999)
+    expect(data.revenue.refundedKrw).toBe(24900 + adminKrw + 44900)
+    expect(data.revenue.netKrw).toBe(24900 + 44900 - (24900 + adminKrw + 44900))
+    // USD: plus 1999(정가) + standard 940(실제) + mega 3499(정가)
+    expect(data.revenue.refundedUsdCents).toBe(1999 + 940 + 3499)
+    expect(data.revenue.netUsdCents).toBe(1999 + 3499 - (1999 + 940 + 3499))
+    // 실제 금액이 없는 Stripe 대시보드·셀프 환불 2건은 정가 추정
+    expect(data.revenue.refundedUsdCentsEstimated).toBe(2)
+    expect(data.refunds).toMatchObject({
+      count: 3,
+      krw: 24900 + adminKrw + 44900,
+      usdCents: 1999 + 940 + 3499,
+      usdEstimatedCount: 2,
+      creditsRefunded: 67 + 26 + 140,
+    })
     const admin = data.refunds.items.find((i: any) => i.reason === 'admin_refund')
-    expect(admin).toMatchObject({ reasonLabel: '관리자 환불', krw: 12900 })
+    expect(admin).toMatchObject({
+      reasonLabel: '관리자 환불',
+      usdCents: 940,
+      usdEstimated: false,
+      listUsdCents: 999,
+      krw: adminKrw,
+    })
     expect(admin.actual).toEqual({ originalAmount: 999, refundAmount: 940, feeWithheld: 59 })
+    const self = data.refunds.items.find((i: any) => i.reason === 'self_refund')
+    expect(self).toMatchObject({ usdCents: 3499, usdEstimated: true, krw: 44900 })
+  })
+
+  it('uses the refunded share when the charge was not the USD list price', async () => {
+    setupAdmin()
+    // 원결제 12,900 = standard 원화 정가 → 원화 결제로 보고 원화는 실제 12,200,
+    // USD 는 환불 비율(12200/12900)을 USD 정가 999 에 적용한 추정.
+    vi.mocked(findPackRefunds).mockResolvedValue(
+      new Map<string, PackRefund>([
+        [
+          'pi_std_krw',
+          {
+            paymentId: 'pi_std_krw',
+            reason: 'admin_refund',
+            packCredits: 30,
+            creditsRevoked: 30,
+            userId: 'u',
+            refundedAt: new Date(),
+            actual: { originalAmount: 12900, refundAmount: 12200, feeWithheld: 700 },
+          },
+        ],
+      ])
+    )
+    const data = (await (await GET(req('30'))).json()).data
+    expect(data.revenue.refundedKrw).toBe(12200)
+    expect(data.revenue.refundedUsdCents).toBe(Math.round((999 * 12200) / 12900))
+    expect(data.revenue.refundedUsdCentsEstimated).toBe(1)
+    expect(data.refunds.items[0]).toMatchObject({ usdEstimated: true, listUsdCents: 999 })
   })
 
   it('uses Korea-time days: today starts at KST midnight and the chart sums to the window', async () => {
@@ -257,6 +303,7 @@ describe('GET /api/admin/revenue', () => {
       count: 0,
       krw: 0,
       usdCents: 0,
+      usdEstimatedCount: 0,
       creditsRefunded: 0,
       items: [],
     })

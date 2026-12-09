@@ -24,7 +24,7 @@ import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
 import { adminDaysQuerySchema, formatZodErrors } from '@/lib/api/zodValidation'
 import { CREDIT_PACKS, BASE_CREDIT_PRICE_KRW } from '@/lib/config/pricing'
-import { findPackRefunds, PACK_REFUND_REASON_LABEL } from '@/lib/admin/packRefunds'
+import { findPackRefunds, PACK_REFUND_REASON_LABEL, type PackRefund } from '@/lib/admin/packRefunds'
 import {
   BUSINESS_TZ_LABEL,
   kstDayKey,
@@ -47,6 +47,33 @@ function creditsToUsdCents(credits: number): number {
   const p = PACK_BY_CREDITS.get(credits)
   return p ? Math.round(p.pricing.usd * 100) : Math.round(credits * BASE_USD_CENTS_PER_CREDIT)
 }
+/**
+ * 환불 1건을 매출에서 뺄 금액(USD 센트·원화).
+ *
+ * 어드민 환불은 감사 로그에 실제 Stripe 금액(결제 통화 최소 단위, 통화 미기록)이
+ * 남는다(actual). 원결제 금액이 그 팩의 USD 정가(센트)와 같으면 USD 결제로 보고
+ * 실제 환불액을 그대로 쓴다(수수료를 뺀 부분 환불이라 정가보다 작다). 다르면(다른
+ * 통화·할인) 환불 비율(환불액 ÷ 원결제액)만 정가에 적용한다 — 추정. 원화도 같은
+ * 규칙(원결제가 원화 정가와 같을 때만 실제 금액). 실제 금액이 없는 환불(Stripe
+ * 대시보드·셀프 환불)은 정가 그대로 — 추정.
+ */
+function refundValue(r: PackRefund): { usdCents: number; krw: number; usdEstimated: boolean } {
+  const credits = r.packCredits ?? r.creditsRevoked
+  const listUsd = creditsToUsdCents(credits)
+  const listKrw = creditsToKrw(credits)
+  const a = r.actual
+  if (!a || !(a.originalAmount > 0) || !(a.refundAmount >= 0)) {
+    return { usdCents: listUsd, krw: listKrw, usdEstimated: true }
+  }
+  const share = Math.min(1, a.refundAmount / a.originalAmount)
+  const usdExact = a.originalAmount === listUsd
+  return {
+    usdCents: usdExact ? a.refundAmount : Math.round(listUsd * share),
+    krw: a.originalAmount === listKrw ? a.refundAmount : Math.round(listKrw * share),
+    usdEstimated: !usdExact,
+  }
+}
+
 function packLabel(credits: number): string {
   const p = PACK_BY_CREDITS.get(credits)
   return p ? `${p.id} (${credits})` : `기타 (${credits})`
@@ -137,17 +164,18 @@ export const GET = withApiMiddleware(
       const consumedGross = Math.abs(consumeAgg[0]._sum.amount ?? 0)
       const serviceRefunded = Math.abs(consumeAgg[1]._sum.amount ?? 0)
 
-      // 환불된 결제의 팩 정가(KRW)를 매출에서 차감해 순매출(net)을 낸다.
-      // 원구매 팩 크기를 정가로 환산(원구매 행이 없으면 회수 크레딧으로 대체).
+      // 환불액을 매출에서 차감해 순매출(net)을 낸다. 실제 Stripe 환불액이 있으면
+      // 그것(refundValue), 없으면 원구매 팩 정가(원구매 행이 없으면 회수 크레딧).
       const refundList = Array.from(windowRefunds.values())
-      const refundedKrw = refundList.reduce(
-        (s, r) => s + creditsToKrw(r.packCredits ?? r.creditsRevoked),
-        0
-      )
-      const refundedUsdCents = refundList.reduce(
-        (s, r) => s + creditsToUsdCents(r.packCredits ?? r.creditsRevoked),
-        0
-      )
+      const refundValues = new Map(refundList.map((r) => [r.paymentId, refundValue(r)]))
+      let refundedKrw = 0
+      let refundedUsdCents = 0
+      let refundedUsdCentsEstimated = 0
+      for (const v of refundValues.values()) {
+        refundedKrw += v.krw
+        refundedUsdCents += v.usdCents
+        if (v.usdEstimated) refundedUsdCentsEstimated += 1
+      }
       const creditsRefunded = refundList.reduce((s, r) => s + r.creditsRevoked, 0)
 
       // 일별 매출 (빈 날도 0 으로 채움) — 윈도와 같은 KST 날짜 N개, 오늘이 마지막.
@@ -197,6 +225,8 @@ export const GET = withApiMiddleware(
           windowUsdCents,
           netUsdCents: windowUsdCents - refundedUsdCents,
           refundedUsdCents,
+          // 환불액 중 실제 Stripe 금액이 아니라 정가·비율로 추정한 건수(화면 '추정' 표기).
+          refundedUsdCentsEstimated,
           todayUsdCents,
           purchaseCount: windowPurchases.length,
           // 현재 팩 크기와 안 맞아 기본 단가로 추정한 구매 건수.
@@ -230,13 +260,14 @@ export const GET = withApiMiddleware(
           outstandingFree,
           expiredLost: expiredAgg._sum.remaining ?? 0,
         },
-        // 기간 내 크레딧팩 환불 — count=환불 건수, krw=환불 정가 추정,
+        // 기간 내 크레딧팩 환불 — count=환불 건수, usdCents·krw=순매출에서 뺀 환불액,
         // creditsRefunded=회수 크레딧. items 는 건별 상세(관리자 환불은 감사 로그의
         // 실제 Stripe 금액(최소 단위, 통화 미기록)을 actual 로 함께 싣는다).
         refunds: {
           count: refundList.length,
           krw: refundedKrw,
           usdCents: refundedUsdCents,
+          usdEstimatedCount: refundedUsdCentsEstimated,
           creditsRefunded,
           items: refundList
             .sort((a, b) => b.refundedAt.getTime() - a.refundedAt.getTime())
@@ -247,8 +278,11 @@ export const GET = withApiMiddleware(
               refundedAt: r.refundedAt.toISOString(),
               packCredits: r.packCredits,
               creditsRevoked: r.creditsRevoked,
-              krw: creditsToKrw(r.packCredits ?? r.creditsRevoked),
-              usdCents: creditsToUsdCents(r.packCredits ?? r.creditsRevoked),
+              // 순매출에서 뺀 환불액(refundValue) — usdEstimated 면 정가·비율 추정.
+              krw: refundValues.get(r.paymentId)?.krw ?? 0,
+              usdCents: refundValues.get(r.paymentId)?.usdCents ?? 0,
+              usdEstimated: refundValues.get(r.paymentId)?.usdEstimated ?? true,
+              listUsdCents: creditsToUsdCents(r.packCredits ?? r.creditsRevoked),
               actual: r.actual ?? null,
             })),
         },

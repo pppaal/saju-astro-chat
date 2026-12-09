@@ -13,6 +13,8 @@ interface RevenueData {
     windowUsdCents?: number
     netUsdCents?: number
     refundedUsdCents?: number
+    /** 환불액 중 실제 Stripe 금액이 아니라 정가·비율로 추정한 건수. */
+    refundedUsdCentsEstimated?: number
     todayUsdCents?: number
     purchaseCount: number
     unmatchedCount?: number
@@ -34,6 +36,7 @@ interface RevenueData {
     count: number
     krw: number
     usdCents?: number
+    usdEstimatedCount?: number
     creditsRefunded: number
     items?: {
       paymentId: string
@@ -44,6 +47,8 @@ interface RevenueData {
       creditsRevoked: number
       krw: number
       usdCents?: number
+      usdEstimated?: boolean
+      listUsdCents?: number
       actual: { originalAmount: number; refundAmount: number; feeWithheld: number } | null
     }[]
   }
@@ -232,7 +237,7 @@ export default function RevenueClient() {
                 value={usd(data.revenue.netUsdCents)}
                 hint={
                   data.revenue.refundedKrw > 0
-                    ? `환불 −${usd(data.revenue.refundedUsdCents)} · 원화 −${krw(data.revenue.refundedKrw)}`
+                    ? `환불 −${usd(data.revenue.refundedUsdCents)}${(data.revenue.refundedUsdCentsEstimated ?? 0) > 0 ? ' (추정 포함)' : ''} · 원화 −${krw(data.revenue.refundedKrw)}`
                     : `원화 정가 ${krw(data.revenue.netKrw)}`
                 }
               />
@@ -356,8 +361,10 @@ export default function RevenueClient() {
             </div>
             {data.refunds && (data.refunds.count > 0 || data.refunds.creditsRefunded > 0) && (
               <p className="mt-2 text-[12px] text-stone-400">
-                최근 {days}일 환불: {num(data.refunds.count)}건 · {usd(data.refunds.usdCents)} (원화{' '}
-                {krw(data.refunds.krw)}) · {num(data.refunds.creditsRefunded)} 크레딧 회수
+                최근 {days}일 환불: {num(data.refunds.count)}건 · {usd(data.refunds.usdCents)}
+                {(data.refunds.usdEstimatedCount ?? 0) > 0 &&
+                  ` (${num(data.refunds.usdEstimatedCount!)}건은 정가 기준 추정)`}{' '}
+                (원화 {krw(data.refunds.krw)}) · {num(data.refunds.creditsRefunded)} 크레딧 회수
               </p>
             )}
             {data.refunds?.items && data.refunds.items.length > 0 && (
@@ -365,8 +372,11 @@ export default function RevenueClient() {
                 {data.refunds.items.map((r) => (
                   <li key={r.paymentId} className="break-all">
                     {new Date(r.refundedAt).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' })}{' '}
-                    · {r.reasonLabel} · {r.packCredits ?? '?'}크레딧 팩 · 정가 {usd(r.usdCents)} /{' '}
-                    {krw(r.krw)}
+                    · {r.reasonLabel} · {r.packCredits ?? '?'}크레딧 팩 · 환불 {usd(r.usdCents)}
+                    {r.usdEstimated !== false ? ' (추정)' : ''} / {krw(r.krw)}
+                    {r.listUsdCents !== undefined && r.listUsdCents !== r.usdCents
+                      ? ` · 정가 ${usd(r.listUsdCents)}`
+                      : ''}
                     {r.actual &&
                       ` · 실제 환불 ${num(r.actual.refundAmount)} / 결제 ${num(r.actual.originalAmount)} (Stripe 최소단위, 통화 미기록)`}
                   </li>

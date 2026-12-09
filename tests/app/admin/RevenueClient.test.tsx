@@ -130,6 +130,62 @@ describe('RevenueClient', () => {
     await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(2))
   })
 
+  it('marks estimated refund amounts and shows the real one for admin refunds', async () => {
+    fetchOnce({
+      data: {
+        ...REVENUE,
+        revenue: { ...REVENUE.revenue, refundedUsdCents: 4439, refundedUsdCentsEstimated: 1 },
+        refunds: {
+          count: 2,
+          krw: 57038,
+          usdCents: 4439,
+          usdEstimatedCount: 1,
+          creditsRefunded: 166,
+          items: [
+            {
+              paymentId: 'pi_test_std',
+              reason: 'admin_refund',
+              reasonLabel: '관리자 환불',
+              refundedAt: '2026-12-08T03:00:00.000Z',
+              packCredits: 30,
+              creditsRevoked: 26,
+              krw: 12138,
+              usdCents: 940,
+              usdEstimated: false,
+              listUsdCents: 999,
+              actual: { originalAmount: 999, refundAmount: 940, feeWithheld: 59 },
+            },
+            {
+              paymentId: 'pi_test_mega',
+              reason: 'self_refund',
+              reasonLabel: '고객 셀프 환불',
+              refundedAt: '2026-12-07T03:00:00.000Z',
+              packCredits: 140,
+              creditsRevoked: 140,
+              krw: 44900,
+              usdCents: 3499,
+              usdEstimated: true,
+              listUsdCents: 3499,
+              actual: null,
+            },
+          ],
+        },
+      },
+    })
+    const { container } = render(<RevenueClient />)
+    const q = within(container)
+    await q.findByText('$1,188.16')
+    expect(q.getByText(/환불 −\$44\.39 \(추정 포함\)/)).toBeInTheDocument()
+    const items = container.querySelectorAll('li')
+    const admin = Array.from(items).find((li) => li.textContent?.includes('관리자 환불'))
+    const self = Array.from(items).find((li) => li.textContent?.includes('고객 셀프 환불'))
+    expect(admin?.textContent).toContain('환불 $9.40 /')
+    expect(admin?.textContent).not.toContain('(추정)')
+    expect(admin?.textContent).toContain('정가 $9.99')
+    expect(self?.textContent).toContain('환불 $34.99 (추정)')
+    expect(container.textContent).toContain('1건은 정가 기준 추정')
+  })
+
   it('hides daily chart and by-pack table when data is empty', async () => {
     fetchOnce({
       data: {
