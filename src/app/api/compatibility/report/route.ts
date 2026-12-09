@@ -5,6 +5,7 @@
 // 입력(natal/pillars)은 차트 시각화용으로 클라가 이미 들고 있는 *데이터*다.
 
 import { NextRequest } from 'next/server'
+import { enabledLocale } from '@/i18n/localeSwitch'
 import { buildCompatReport } from '@/lib/compatibility/compatReport'
 import type { SajuPillarInput } from '@/lib/compatibility/sajuSynastryFormatter'
 import { normalizeGender } from '@/lib/utils/gender'
@@ -96,7 +97,8 @@ export const POST = withApiMiddleware(async (req: NextRequest, _context: ApiCont
     // (other·prefer_not·미입력은 undefined → 배우자성 판정 불가로 양쪽 다 올림).
     genderA: toSpouseGender(body.genderA),
     genderB: toSpouseGender(body.genderB),
-    lang: body.lang === 'en' ? 'en' : 'ko',
+    // 로케일 스위치 — 영어 전용(KO_ENABLED=false) 중엔 'ko' 를 보내도 'en'.
+    lang: enabledLocale(body.lang, 'ko'),
   })
 
   return apiSuccess(report, { status: HTTP_STATUS.OK })

@@ -3,11 +3,20 @@
  *
  * 커버: 삭제 서비스 경로 리다이렉트, API 라우트의 CSRF(메서드/스킵/오리진),
  * HTML 응답의 CSP/로케일 헤더와 로케일 쿠키.
+ *
+ * 이 파일은 로케일 스위치를 **켠 상태(KO_ENABLED=true)** 로 돈다 — 한국어 재활성화 경로
+ * (/ko 리라이트 · ?lang/쿠키/Accept-Language ko) 가 계속 동작하는지 지키는 회귀 테스트.
+ * 제품 기본값(영어 전용) 동작은 tests/proxy.enOnly.test.ts.
  */
 
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 import { proxy } from '@/proxy'
+
+vi.mock('@/i18n/localeSwitch', async (importOriginal) => {
+  const m = await importOriginal<typeof import('@/i18n/localeSwitch')>()
+  return { ...m, ...m.createLocalePolicy(true) }
+})
 
 const ORIGIN = 'http://localhost:3000'
 
@@ -263,6 +272,17 @@ describe('proxy — /ko 경로 프리픽스 (한국어 고유 URL)', () => {
 
   it('/ko/api 는 로케일 리라이트 대상이 아니다(CSRF 게이트 우회 방지)', () => {
     const res = proxy(req('/ko/api/saju', { method: 'GET', headers: { accept: 'text/html' } }))
+    expect(res.headers.get('x-middleware-rewrite')).toBeNull()
+  })
+
+  it('/ko//evil.com 은 슬래시를 접어 같은 오리진의 /evil.com 으로만 리라이트한다', () => {
+    const res = proxy(req('/ko//evil.com', { headers: { accept: 'text/html' } }))
+    expect(res.headers.get('location')).toBeNull()
+    expect(res.headers.get('x-middleware-rewrite')).toBe(`${ORIGIN}/evil.com`)
+  })
+
+  it('/ko//api/* 도 접은 뒤 API 로 판정해 리라이트하지 않는다', () => {
+    const res = proxy(req('/ko//api/saju', { headers: { accept: 'text/html' } }))
     expect(res.headers.get('x-middleware-rewrite')).toBeNull()
   })
 

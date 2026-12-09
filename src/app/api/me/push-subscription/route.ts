@@ -10,6 +10,7 @@
  */
 
 import { NextRequest } from 'next/server'
+import { enabledLocale } from '@/i18n/localeSwitch'
 import {
   withApiMiddleware,
   createAuthenticatedGuard,
@@ -38,7 +39,9 @@ export const POST = withApiMiddleware(
       return apiError(ErrorCodes.VALIDATION_ERROR, 'Invalid push subscription payload')
     }
 
-    const { endpoint, keys, locale } = parsed.data
+    const { endpoint, keys } = parsed.data
+    // 알림 본문 언어 — 로케일 스위치를 거쳐 저장한다(영어 전용 중엔 'en', 컬럼 기본값 'ko' 는 레거시).
+    const locale = enabledLocale(parsed.data.locale, 'ko')
     const userId = context.userId!
 
     const subscription = await prisma.pushSubscription.upsert({

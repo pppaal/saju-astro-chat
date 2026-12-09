@@ -9,6 +9,7 @@
 // Vercel cron: 매일 04:00 UTC (= 한국 오후 13:00 KST, 점심 후 한가한 시간).
 
 import { NextResponse } from 'next/server'
+import { enabledLocale } from '@/i18n/localeSwitch'
 import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
 import { createErrorResponse, ErrorCodes } from '@/lib/api/errorHandler'
@@ -173,11 +174,12 @@ async function handle(request: Request): Promise<NextResponse> {
       failCount: s.failCount,
     }))
 
-  const localeBySubId = new Map(subs.map((s) => [s.id, s.locale === 'en' ? 'en' : 'ko'] as const))
+  // 수신 로케일은 스위치를 거친다 — 영어 전용 중엔 옛 'ko' 행(컬럼 기본값)도 영어로 받는다.
+  const localeBySubId = new Map(subs.map((s) => [s.id, enabledLocale(s.locale, 'ko')] as const))
 
   const summary = await sendPushToTargets(
     targets,
-    (t) => winbackPayload(localeBySubId.get(t.id) ?? 'ko', now),
+    (t) => winbackPayload(localeBySubId.get(t.id) ?? enabledLocale(null, 'ko'), now),
     { ttlSeconds: 24 * 60 * 60, label: 'winback' }
   )
 
