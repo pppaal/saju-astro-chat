@@ -58,6 +58,14 @@ const TOKEN_KO: Array<[RegExp, string]> = [
   [/삼각관계/g, '친구 사이 다툼'],
   [/승진/g, '인정받는 일'],
   [/썸/g, '친한 사이'],
+  // 돈거래·계약·직장 어휘(감사 ai-text-14) — 미성년 화면에 대출·보증·계약·빚·연봉이 그대로 나갔다.
+  [/보증/g, '남의 약속 떠안기'],
+  [/대출/g, '돈 빌리기'],
+  [/빚/g, '빌린 돈'],
+  [/계약서/g, '약속 문서'],
+  [/계약/g, '약속'],
+  [/연봉/g, '용돈'],
+  [/상사/g, '선생님'],
 ]
 const TOKEN_EN: Array<[RegExp, string]> = [
   [/\bmarriage\b/gi, 'a promise'],
@@ -66,13 +74,33 @@ const TOKEN_EN: Array<[RegExp, string]> = [
   [/\blicen[cs]es?\b/gi, 'qualifications'],
   [/\binvestments?\b/gi, 'plans'],
   [/\bspeculation\b/gi, 'haste'],
-  [/\bgambling\b/gi, 'a bet with friends'],
-  [/\bbetting\b/gi, 'a bet with friends'],
+  // 도박·내기는 '친구와 내기' 로 바꾸지 않는다(감사 ai-text-14) — 요행 어휘로.
+  [/\bgambl(?:ing|es)\b/gi, 'risky shortcuts'],
+  [/\bgamble\b/gi, 'risky shortcut'],
+  [/\bbetting\b/gi, 'risky shortcuts'],
+  [/\bbets\b/gi, 'risky moves'],
+  [/\ba bet\b/gi, 'a risky move'],
+  [/\bbet\b/gi, 'risk'],
   [/\bcrypto\b/gi, 'saving up'],
   [/\bcoins?\b/gi, 'saving up'],
   [/\blotter(?:y|ies)\b/gi, 'a raffle'],
   [/\blove triangles?\b/gi, 'friend squabbles'],
   [/\bpromotion\b/gi, 'recognition'],
+  // 돈거래·계약·직장 어휘(감사 ai-text-14).
+  [/\bunpaid loan or receivable\b/gi, 'something a friend still owes you'],
+  [/\bloan papers\b/gi, 'paperwork'],
+  [/\bco-?sign(?:ing|ed|s)?\b/gi, 'vouching for others'],
+  [/\bguarantees\b/gi, 'promises made for others'],
+  [/\bguarantee\b/gi, 'a promise made for others'],
+  [/\bguarantor\b/gi, 'a stand-in'],
+  [/\bpersonal loans\b/gi, 'borrowing'],
+  [/\bloans?\b/gi, 'borrowing'],
+  [/\bdebts?\b/gi, 'IOUs'],
+  [/\blending\b/gi, 'handing money over'],
+  [/\bcontracts\b/gi, 'agreements'],
+  [/\bcontract\b/gi, 'agreement'],
+  [/\bboss\b/gi, 'teacher'],
+  [/\bsalary\b/gi, 'allowance'],
 ]
 
 export function isMinorAge(age: number | undefined): boolean {
