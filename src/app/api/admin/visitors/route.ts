@@ -6,6 +6,12 @@
  * 비로그인 방문자까지 포함한 트래픽 집계. PageView(일별 회전 익명 해시)에서
  * 일별 순방문자·페이지뷰·로그인 비율, 인기 경로/유입 출처/디바이스 분포를
  * 반환한다. "방문" 단위는 일(日) 기준(같은 사람도 다른 날이면 다른 해시).
+ *
+ * 기간·일별 막대·오늘/어제는 모두 한국시간(KST) 달력일 기준이다(예전엔 오늘은 KST,
+ * 일별 막대는 UTC 라 '오늘' 카드와 마지막 막대가 달랐다). 오늘(지금까지)은 어제
+ * 전체가 아니라 어제 같은 시각까지와 비교한다 — 아침마다 '급감'으로 보이던 문제.
+ * 방문자 해시는 UTC 자정(KST 09:00)에 바뀌므로 그 시각을 걸친 사람은 KST 하루에
+ * 두 번 셀 수 있다(기존 '오늘'과 같은 한계).
  */
 
 import { NextRequest } from 'next/server'
@@ -22,6 +28,8 @@ import {
 import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
 import { runWithConcurrency } from '@/lib/utils/concurrency'
+import { DAY_MS, kstDayKeys, kstStartOfDay, kstWindowStart } from '@/lib/admin/businessDay'
+import { referrerSourceSql } from '@/lib/admin/referrerSource'
 
 export const dynamic = 'force-dynamic'
 
@@ -76,7 +84,14 @@ async function ensurePageViewTable(): Promise<boolean> {
 const emptyResult = (days: number | 'all', notReady: boolean): Record<string, unknown> => ({
   rangeDays: days,
   notReady,
-  today: { visits: 0, pageviews: 0, loggedInVisits: 0, anonymousVisits: 0, yesterdayVisits: 0 },
+  today: {
+    visits: 0,
+    pageviews: 0,
+    loggedInVisits: 0,
+    anonymousVisits: 0,
+    yesterdayVisits: 0,
+    yesterdaySameTimeVisits: 0,
+  },
   realtime: { active: 0, pageviews: 0 },
   conversion: { visits: 0, signups: 0, rate: 0 },
   hourly: Array.from({ length: 24 }, (_, h) => ({ hour: h, visits: 0, pageviews: 0 })),
@@ -98,16 +113,18 @@ export const GET = withApiMiddleware(
       const allTime = parsedDays === 'all'
       const daysNum = allTime ? 30 : parsedDays
       const rangeDays: number | 'all' = allTime ? 'all' : daysNum
-      const since = allTime ? new Date(0) : new Date(Date.now() - daysNum * 24 * 60 * 60 * 1000)
+      const now = new Date()
+      // 최근 N일 = 오늘(KST) 포함 N개의 KST 달력일 — 일별 막대 N개와 정확히 맞물린다.
+      const since = allTime ? new Date(0) : kstWindowStart(daysNum, now)
 
       // 'today/yesterday' 는 운영자 기준 KST(UTC+9) 자정부터. (해시는 UTC 자정에
       // 회전하므로 KST 경계 = 09:00 UTC 에서 동일인이 두 방문으로 셀 수 있으나
       // 미미해 무시.)
-      const KST = 9 * 60 * 60 * 1000
-      const kstNow = Date.now() + KST
-      const todayStart = new Date(Math.floor(kstNow / 86400000) * 86400000 - KST)
-      const yesterdayStart = new Date(todayStart.getTime() - 86400000)
-      const thirtyMinAgo = new Date(Date.now() - 30 * 60 * 1000)
+      const todayStart = kstStartOfDay(now)
+      const yesterdayStart = new Date(todayStart.getTime() - DAY_MS)
+      // 어제 같은 시각 — 오늘(지금까지)과 공정하게 비교하는 기준.
+      const sameTimeYesterday = new Date(now.getTime() - DAY_MS)
+      const thirtyMinAgo = new Date(now.getTime() - 30 * 60 * 1000)
 
       let totalsRows: Array<Record<string, unknown>>
       let dailyRows: Array<Record<string, unknown>>
@@ -144,7 +161,7 @@ export const GET = withApiMiddleware(
             () =>
               prisma.$queryRaw<Array<Record<string, unknown>>>(Prisma.sql`
           SELECT
-            to_char(date_trunc('day', "createdAt"), 'YYYY-MM-DD') AS day,
+            to_char(("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Seoul', 'YYYY-MM-DD') AS day,
             COUNT(*) AS pageviews,
             COUNT(DISTINCT "visitorId") AS visits,
             COUNT(DISTINCT "visitorId") FILTER (WHERE "isLoggedIn") AS logged_in_visits
@@ -159,9 +176,11 @@ export const GET = withApiMiddleware(
         `),
             () =>
               prisma.$queryRaw<Array<Record<string, unknown>>>(Prisma.sql`
-          SELECT "referrerHost" AS host, COUNT(*) AS pageviews, COUNT(DISTINCT "visitorId") AS visits
+          SELECT ${referrerSourceSql()} AS source,
+            COUNT(*) AS pageviews, COUNT(DISTINCT "visitorId") AS visits,
+            array_agg(DISTINCT lower("referrerHost")) AS hosts
           FROM "PageView" WHERE "createdAt" >= ${since} AND "referrerHost" IS NOT NULL
-          GROUP BY "referrerHost" ORDER BY visits DESC LIMIT 10
+          GROUP BY 1 ORDER BY visits DESC LIMIT 10
         `),
             () =>
               prisma.$queryRaw<Array<Record<string, unknown>>>(Prisma.sql`
@@ -175,7 +194,8 @@ export const GET = withApiMiddleware(
             COUNT(DISTINCT "visitorId") FILTER (WHERE "createdAt" >= ${todayStart}) AS today_visits,
             COUNT(*) FILTER (WHERE "createdAt" >= ${todayStart}) AS today_pageviews,
             COUNT(DISTINCT "visitorId") FILTER (WHERE "createdAt" >= ${todayStart} AND "isLoggedIn") AS today_logged_in,
-            COUNT(DISTINCT "visitorId") FILTER (WHERE "createdAt" >= ${yesterdayStart} AND "createdAt" < ${todayStart}) AS yesterday_visits
+            COUNT(DISTINCT "visitorId") FILTER (WHERE "createdAt" >= ${yesterdayStart} AND "createdAt" < ${todayStart}) AS yesterday_visits,
+            COUNT(DISTINCT "visitorId") FILTER (WHERE "createdAt" >= ${yesterdayStart} AND "createdAt" < ${sameTimeYesterday}) AS yesterday_same_time_visits
           FROM "PageView" WHERE "createdAt" >= ${yesterdayStart}
         `),
             // 시간대별(KST 0~23시) 분포
@@ -236,11 +256,21 @@ export const GET = withApiMiddleware(
 
       // 방문→가입 전환: 같은 기간 신규 가입(실회원) 수 / 순방문(visit-days).
       // 정밀 코호트는 아니지만 방향 지표로 충분.
+      // '전체' 기간이면 가입도 방문 기록이 시작된 시점부터만 센다 — PageView 는 180일
+      // 보관이라, 그 전 가입자까지 넣으면 분모(방문)에 없는 사람이 분자에 들어간다.
+      let signupsSince = since
+      if (allTime) {
+        const firstRows = await prisma.$queryRaw<Array<{ first: Date | null }>>(Prisma.sql`
+          SELECT MIN("createdAt") AS first FROM "PageView"
+        `)
+        const first = firstRows[0]?.first
+        if (first) signupsSince = new Date(first)
+      }
       const realUserWhere: Prisma.UserWhereInput = {
         OR: [{ accounts: { some: {} } }, { passwordHash: { not: null } }],
       }
       const signups = await prisma.user.count({
-        where: { AND: [realUserWhere, { createdAt: { gte: since } }] },
+        where: { AND: [realUserWhere, { createdAt: { gte: signupsSince } }] },
       })
 
       // 시간대 0~23 채우기(빈 시간은 0).
@@ -252,6 +282,24 @@ export const GET = withApiMiddleware(
 
       const active = activeRows[0] || {}
 
+      // 일별: KST 날짜로 묶고, 숫자 기간이면 빈 날도 0 으로 채운다(막대 간격 = 하루).
+      const dailyByDay = new Map(dailyRows.map((r) => [String(r.day), r]))
+      // 방문 기록이 아예 없으면 빈 배열(화면의 '아직 데이터 없음' 안내).
+      const dayKeys =
+        allTime || dailyRows.length === 0
+          ? dailyRows.map((r) => String(r.day))
+          : kstDayKeys(daysNum, now)
+      const daily = dayKeys.map((day) => {
+        const r = dailyByDay.get(day) ?? {}
+        return {
+          day,
+          pageviews: num(r.pageviews),
+          visits: num(r.visits),
+          loggedInVisits: num(r.logged_in_visits),
+          anonymousVisits: Math.max(0, num(r.visits) - num(r.logged_in_visits)),
+        }
+      })
+
       return apiSuccess({
         rangeDays,
         today: {
@@ -260,9 +308,16 @@ export const GET = withApiMiddleware(
           loggedInVisits: todayLoggedIn,
           anonymousVisits: Math.max(0, todayVisits - todayLoggedIn),
           yesterdayVisits: num(tr.yesterday_visits),
+          yesterdaySameTimeVisits: num(tr.yesterday_same_time_visits),
         },
         realtime: { active: num(active.active), pageviews: num(active.pageviews) },
-        conversion: { visits, signups, rate: pct(signups, visits) },
+        conversion: {
+          visits,
+          signups,
+          rate: pct(signups, visits),
+          // 가입을 센 시작 시각('전체'면 첫 방문 기록 시각).
+          signupsSince: allTime && signupsSince.getTime() > 0 ? signupsSince.toISOString() : null,
+        },
         hourly,
         countries: countryRows.map((r) => ({
           country: String(r.country),
@@ -276,20 +331,17 @@ export const GET = withApiMiddleware(
           anonymousVisits: Math.max(0, visits - loggedInVisits),
           loginShare: pct(loggedInVisits, visits), // 방문 중 로그인 비율(%)
         },
-        daily: dailyRows.map((r) => ({
-          day: String(r.day),
-          pageviews: num(r.pageviews),
-          visits: num(r.visits),
-          loggedInVisits: num(r.logged_in_visits),
-          anonymousVisits: Math.max(0, num(r.visits) - num(r.logged_in_visits)),
-        })),
+        daily,
+        timeZone: 'Asia/Seoul',
         topPaths: pathRows.map((r) => ({
           path: String(r.path),
           pageviews: num(r.pageviews),
           visits: num(r.visits),
         })),
+        // 출처 단위(Google·Threads…)로 묶은 유입. hosts = 묶인 원래 호스트들.
         topReferrers: referrerRows.map((r) => ({
-          host: String(r.host),
+          host: String(r.source ?? r.host),
+          hosts: Array.isArray(r.hosts) ? (r.hosts as unknown[]).map(String).slice(0, 5) : [],
           pageviews: num(r.pageviews),
           visits: num(r.visits),
         })),

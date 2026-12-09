@@ -10,8 +10,16 @@
  * - INP (Interaction to Next Paint)
  */
 
-import { Metric } from 'web-vitals'
 import { logger } from '@/lib/logger'
+
+/** The subset of web-vitals' `Metric` that reportWebVitals reads. */
+interface Metric {
+  name: string
+  value: number
+  rating: 'good' | 'needs-improvement' | 'poor'
+  id: string
+  navigationType: string
+}
 
 // Thresholds for Core Web Vitals (Google's recommended values)
 const VITALS_THRESHOLDS = {
@@ -97,29 +105,6 @@ export function reportWebVitals(metric: Metric) {
 }
 
 /**
- * Initialize Web Vitals tracking
- */
-function initWebVitals() {
-  if (typeof window === 'undefined') {
-    return
-  }
-
-  // Dynamically import web-vitals to avoid SSR issues
-  // Note: onFID removed in web-vitals v5 (replaced by onINP)
-  import('web-vitals')
-    .then(({ onCLS, onFCP, onLCP, onTTFB, onINP }) => {
-      onCLS(reportWebVitals)
-      onFCP(reportWebVitals)
-      onLCP(reportWebVitals)
-      onTTFB(reportWebVitals)
-      onINP(reportWebVitals)
-    })
-    .catch((error) => {
-      logger.error('Failed to initialize web vitals', error)
-    })
-}
-
-/**
  * Performance observer for custom metrics
  */
 export class PerformanceMonitor {
@@ -174,11 +159,11 @@ export class PerformanceMonitor {
       performance.clearMarks(startMark)
       performance.clearMarks(endMark)
       performance.clearMeasures(name)
-      this.marks.delete(name);
+      this.marks.delete(name)
 
       return duration
     } catch (error) {
-      logger.error(`Failed to measure performance for ${name}`, error);
+      logger.error(`Failed to measure performance for ${name}`, error)
       return null
     }
   }

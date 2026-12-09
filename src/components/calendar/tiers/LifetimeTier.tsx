@@ -819,7 +819,7 @@ export function LifetimeTier({ user, lifetime, onDive }: LifetimeTierProps) {
         <p className={styles.conceptNote}>
           {ko
             ? '10년마다 바뀌는 인생의 ‘날씨’ — 색이 진할수록 힘 실리는 시기예요.'
-            : "Life's 'weather' shifts every ten years — the deeper the colour, the more wind at your back."}
+            : "Life's 'weather' shifts every ten years — the deeper the color, the more wind at your back."}
         </p>
         <div className={styles.dwLegend}>
           <span className={styles.dwLegBoon}>

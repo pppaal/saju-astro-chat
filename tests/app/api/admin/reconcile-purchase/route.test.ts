@@ -43,6 +43,7 @@ import { prisma } from '@/lib/db/prisma'
 import { isAdminUser } from '@/lib/auth/admin'
 import { addBonusCredits } from '@/lib/credits/creditService'
 import { getStripeOrNull } from '@/lib/stripe/client'
+import { logger } from '@/lib/logger'
 
 const adminSession = { user: { id: 'admin-1', email: 'admin@example.com' }, expires: '2099-12-31' }
 
@@ -155,6 +156,29 @@ describe('POST /api/admin/reconcile-purchase', () => {
     const data = (await (await POST(req({ query: 'pi_1', apply: true }))).json()).data
     expect(data.summary.refunded).toBe(1)
     expect(addBonusCredits).not.toHaveBeenCalled()
+  })
+
+  it('logs only the kind of query, not a customer email, when the Stripe lookup fails', async () => {
+    setupAdmin()
+    vi.mocked(getStripeOrNull).mockReturnValue({
+      checkout: {
+        sessions: {
+          list: vi.fn().mockRejectedValue(new Error('stripe down')),
+          retrieve: vi.fn().mockRejectedValue(new Error('stripe down')),
+        },
+      },
+      customers: { list: vi.fn().mockRejectedValue(new Error('stripe down')) },
+      paymentIntents: { retrieve: vi.fn().mockRejectedValue(new Error('stripe down')) },
+      charges: { retrieve: vi.fn().mockRejectedValue(new Error('stripe down')) },
+    } as any)
+    const res = await POST(req({ query: 'user07@example.test' }))
+    expect(res.status).toBe(500)
+    const call = vi
+      .mocked(logger.error)
+      .mock.calls.find((c) => String(c[0]).includes('stripe lookup failed'))
+    expect(call).toBeDefined()
+    expect(call![1]).toMatchObject({ queryKind: 'email' })
+    expect(JSON.stringify(call![1])).not.toContain('user07@example.test')
   })
 
   it('returns stripe_not_configured when Stripe key is missing', async () => {

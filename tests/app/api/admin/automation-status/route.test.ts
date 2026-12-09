@@ -1,0 +1,118 @@
+/**
+ * /api/admin/automation-status — 자동화 페이지의 크론 주기 표기가 실제 배포
+ * 스케줄(vercel.json crons)과 같은지 확인한다.
+ *
+ * 예전엔 이상징후 경보가 '매시간'으로 표시됐지만 vercel.json 은 `0 6 * * *`
+ * (하루 1회, 15:00 KST)였다. 크론 시각을 바꾸면 이 테스트가 라벨도 고치라고 알린다.
+ */
+
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { NextRequest } from 'next/server'
+
+vi.mock('@/lib/auth/session', () => ({ getServerSession: vi.fn() }))
+vi.mock('@/lib/auth/authOptions', () => ({ authOptions: {} }))
+vi.mock('@/lib/rateLimit', () => ({
+  rateLimit: vi.fn().mockResolvedValue({
+    allowed: true,
+    remaining: 29,
+    reset: 0,
+    limit: 30,
+    headers: new Headers(),
+  }),
+}))
+vi.mock('@/lib/request-ip', () => ({ getClientIp: vi.fn(() => '127.0.0.1') }))
+vi.mock('@/lib/telemetry', () => ({ captureServerError: vi.fn() }))
+vi.mock('@/lib/metrics', () => ({ recordCounter: vi.fn(), recordTiming: vi.fn() }))
+vi.mock('@/lib/auth/publicToken', () => ({ requirePublicToken: vi.fn(() => ({ valid: true })) }))
+vi.mock('@/lib/security/csrf', () => ({ csrfGuard: vi.fn(() => null) }))
+vi.mock('@/lib/db/prisma', () => ({
+  prisma: { pushSubscription: { count: vi.fn(async () => 0) } },
+}))
+vi.mock('@/lib/push/webPush', () => ({ getWebPush: vi.fn(() => null) }))
+vi.mock('@/lib/llm/claude', () => ({ isClaudeAvailable: vi.fn(() => false) }))
+vi.mock('@/lib/social/publish', () => ({ configuredPlatforms: vi.fn(() => []) }))
+vi.mock('@/lib/ops/githubIssue', () => ({ isGithubAutofixConfigured: vi.fn(() => false) }))
+vi.mock('@/lib/ops/sentryWebhook', () => ({ sentryClientSecret: vi.fn(() => null) }))
+vi.mock('@/lib/auth/admin', () => ({ isAdminUser: vi.fn(async () => true) }))
+vi.mock('@/lib/logger', () => ({
+  logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
+}))
+
+import { GET } from '@/app/api/admin/automation-status/route'
+import { getServerSession } from '@/lib/auth/session'
+
+// 자동화 행 id 가 크론 경로 이름과 다른 경우만 적는다.
+const CRON_PATH_BY_ID: Record<string, string> = { reconcile: '/api/cron/reconcile-activity' }
+
+/** 매일 도는 크론('m h * * *', UTC) → '매일 HH:MM KST'. 그 밖의 형식은 null. */
+function dailyKstLabel(schedule: string): string | null {
+  const m = /^(\d{1,2}) (\d{1,2}) \* \* \*$/.exec(schedule.trim())
+  if (!m) return null
+  const hour = (Number(m[2]) + 9) % 24
+  return `매일 ${String(hour).padStart(2, '0')}:${m[1].padStart(2, '0')} KST`
+}
+
+/** 크론 경로 → 스케줄 목록(같은 경로가 하루 여러 번 도는 경우 여러 개). */
+function vercelCrons(): Map<string, string[]> {
+  const raw = JSON.parse(readFileSync(path.join(process.cwd(), 'vercel.json'), 'utf8')) as {
+    crons?: { path: string; schedule: string }[]
+  }
+  const out = new Map<string, string[]>()
+  for (const c of raw.crons ?? []) out.set(c.path, [...(out.get(c.path) ?? []), c.schedule])
+  return out
+}
+
+// 하루 한 번 도는 크론이라 반드시 정확한 KST 라벨을 가져야 하는 행.
+const DAILY_ROWS = [
+  'daily-fortune',
+  'keyday-push',
+  'winback-push',
+  'anomaly-check',
+  'reset-credits',
+  'reconcile',
+]
+
+describe('GET /api/admin/automation-status schedule labels', () => {
+  beforeEach(() => {
+    process.env.ADMIN_EMAILS = 'admin@example.test'
+    vi.mocked(getServerSession).mockResolvedValue({
+      user: { id: 'admin-1', email: 'admin@example.test' },
+      expires: '2099-12-31',
+    } as any)
+  })
+  afterEach(() => {
+    delete process.env.ADMIN_EMAILS
+  })
+
+  it('labels every once-a-day cron row with its vercel.json schedule in KST', async () => {
+    const res = await GET(new NextRequest('http://localhost/api/admin/automation-status'))
+    expect(res.status).toBe(200)
+    const rows = (await res.json()).data.automations as {
+      id: string
+      kind: string
+      schedule?: string
+    }[]
+    const crons = vercelCrons()
+    const checked: string[] = []
+    for (const r of rows.filter((row) => row.kind === 'cron' && row.schedule)) {
+      const cronPath = CRON_PATH_BY_ID[r.id] ?? `/api/cron/${r.id}`
+      const entries = crons.get(cronPath) ?? []
+      // 하루 여러 번·주 1회·자체 크론 없음(다른 크론에 딸린 작업)은 자유 문구라 건너뛴다.
+      if (entries.length !== 1 || dailyKstLabel(entries[0]) === null) {
+        expect(DAILY_ROWS, `${r.id} must be a once-a-day cron`).not.toContain(r.id)
+        continue
+      }
+      expect(r.schedule, `${r.id} (${entries[0]})`).toBe(dailyKstLabel(entries[0]))
+      checked.push(r.id)
+    }
+    expect(checked).toEqual(expect.arrayContaining(DAILY_ROWS))
+  })
+
+  it('shows the anomaly alert as daily at 15:00 KST', async () => {
+    const res = await GET(new NextRequest('http://localhost/api/admin/automation-status'))
+    const rows = (await res.json()).data.automations as { id: string; schedule?: string }[]
+    expect(rows.find((r) => r.id === 'anomaly-check')?.schedule).toBe('매일 15:00 KST')
+  })
+})

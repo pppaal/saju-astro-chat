@@ -86,7 +86,7 @@ const OPENER: ReadonlyArray<{
   },
   {
     ko: (area) => `‘${area}’ 기운이 오늘 하루를 감쌉니다.`,
-    en: (area) => `${area} energy colours the whole day.`,
+    en: (area) => `${area} energy colors the whole day.`,
   },
 ]
 

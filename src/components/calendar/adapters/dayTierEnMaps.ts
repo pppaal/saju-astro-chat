@@ -7,6 +7,8 @@
  * 미상 키는 호출부에서 KO 로 폴백 → KO 로케일·미상 라벨엔 영향 없음.
  */
 
+import { shinsalNameEn } from '@/lib/calendar-engine/derivers/signalI18n'
+
 /** 격국 성패 단어 — 성격/파격/반성반파. */
 export const GEOKGUK_STATUS_EN: Record<string, string> = {
   성격: 'Formed',
@@ -123,7 +125,9 @@ export const SHINSAL_EN: Record<string, string> = {
 
 /** 신살 EN 치환 — strip 트레일링 '살' 후 재시도, 미상은 KO 그대로. */
 export function shinsalEn(name: string): string {
-  return SHINSAL_EN[name] ?? SHINSAL_EN[name.replace(/살$/, '')] ?? name
+  // 화면 표(위)에 없으면 신살 EN 정본(signalI18n.SHINSAL_NAME_EN)으로 — 예전엔 원문 그대로
+  // 돌려줘 '천문성' 같은 이름이 EN 깊이 읽기에 한글로 샜다(캘린더 감사 ai-text-13).
+  return SHINSAL_EN[name] ?? SHINSAL_EN[name.replace(/살$/, '')] ?? shinsalNameEn(name) ?? name
 }
 
 /** 격국 성패 단어 EN 치환 — 미상은 KO 그대로. */
@@ -186,6 +190,10 @@ export function twelveStageEn(stage: string): string {
  * EN 은 rule 이 한글뿐이라 여기 고정 글로스를 쓴다(EN 누출 방지).
  */
 export const APPLIED_PATTERN_EN: Record<string, { name: string; gloss: string }> = {
+  // 키 = 추출기(saju-applied-pattern) 패턴 id. 예전 키(gwanin-sangsaeng · jaesaeng-gwan …)가
+  // 추출기 id(gwan-in-sangsaeng · jae-saeng-gwan …)와 어긋나고, 조회도 신호 id 전체
+  // ('saju.applied-pattern.<id>.<date>')로 해서 EN '본명 풀이'가 늘 한국어 규칙 문장·이름으로
+  // 폴백했다(캘린더 감사 ui-run-03).
   'sanggwan-gyeon-gwan': {
     name: 'Hurting Officer meets Officer',
     gloss: 'talent rubs against rules — friction with authority',
@@ -194,31 +202,54 @@ export const APPLIED_PATTERN_EN: Record<string, { name: string; gloss: string }>
     name: 'Eating God controls the Killing',
     gloss: 'creative output tames pressure — stress turned productive',
   },
-  'gwanin-sangsaeng': {
+  'gwan-in-sangsaeng': {
     name: 'Officer feeds Resource',
     gloss: 'authority and learning reinforce — status through study',
   },
-  'jaesaeng-gwan': {
+  'jae-saeng-gwan': {
     name: 'Wealth generates Officer',
     gloss: 'resources build standing — money supports position',
   },
-  'insaeng-bigeop': {
+  'in-saeng-bigeop': {
     name: 'Resource feeds Peers',
     gloss: 'support strengthens the self and allies',
   },
-  'bigeop-talJae': {
+  'bigeop-talchae': {
     name: 'Peers rob Wealth',
     gloss: 'rivals and expenses drain resources — guard money',
   },
-  'gwansal-honjap': {
+  'gwan-sal-honjap': {
     name: 'Officer and Killing mixed',
     gloss: 'conflicting demands from authority — keep boundaries clear',
   },
-  'hyosik-tal': {
+  'hyo-sik-tal': {
     name: 'Indirect Resource steals the Eating God',
     gloss: 'over-thinking smothers output — just ship it',
   },
 }
+/** 패턴 id 또는 신호 id('saju.applied-pattern.<id>.<YYYY-MM-DD>') → EN 이름·뜻. */
 export function appliedPatternEn(id: string): { name: string; gloss: string } | undefined {
-  return APPLIED_PATTERN_EN[id]
+  const m = /^saju\.applied-pattern\.(.+)\.\d{4}-\d{2}-\d{2}$/.exec(id)
+  return APPLIED_PATTERN_EN[m ? m[1]! : id]
+}
+
+/** 12운성 단계 → 한자(EN 화면의 원어 표기 — 한글 단어 대신). 별칭 건록=임관, 제왕=왕지. */
+const TWELVE_STAGE_HANJA: Record<string, string> = {
+  장생: '長生',
+  목욕: '沐浴',
+  관대: '冠帶',
+  건록: '建祿',
+  임관: '臨官',
+  제왕: '帝旺',
+  왕지: '帝旺',
+  쇠: '衰',
+  병: '病',
+  사: '死',
+  묘: '墓',
+  절: '絶',
+  태: '胎',
+  양: '養',
+}
+export function twelveStageHanja(stage: string): string {
+  return TWELVE_STAGE_HANJA[stage] ?? ''
 }

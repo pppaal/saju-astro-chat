@@ -26,11 +26,14 @@ export default function BirthGate({
   locale,
   title,
   subtitle,
+  signedIn,
 }: {
   base: string
   locale: 'ko' | 'en'
   title?: string
   subtitle?: string
+  /** 서버가 비로그인으로 판정했으면 false — 로그인 전용 목록 fetch(401)를 건너뛴다. */
+  signedIn?: boolean
 }) {
   const router = useRouter()
   const isKo = locale === 'ko'
@@ -82,6 +85,7 @@ export default function BirthGate({
         onSaved={go}
         title={isKo ? '생년월일 입력' : 'Enter birth info'}
         submitLabel={isKo ? '입력하고 보기' : 'See my reading'}
+        signedIn={signedIn}
       />
     </main>
   )

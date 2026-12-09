@@ -27,7 +27,6 @@ const OVERVIEW = {
   readings: { total: 9000, today: 17 },
   credits: { outstanding: 555 },
   purchases: { total: 99, today: 2, last7d: 11, last30d: 50 },
-  recentSignups: [],
   signupsDaily: [
     { date: '2026-05-22', count: 1 },
     { date: '2026-06-21', count: 3 },
@@ -51,9 +50,21 @@ describe('AdminOverviewClient', () => {
     // Formatted metrics from various sections.
     expect(screen.getByText('총 회원')).toBeInTheDocument()
     expect(screen.getByText('555')).toBeInTheDocument() // outstanding credits
-    expect(screen.getByText('일별 신규 가입 (최근 30일)')).toBeInTheDocument()
+    expect(screen.getByText('일별 신규 가입 (최근 30일 · 한국시간)')).toBeInTheDocument()
     // Shortcut links rendered.
     expect(screen.getByText('유저 검색')).toBeInTheDocument()
+  })
+
+  it('links the revenue shortcut to /admin/revenue, not the credit-usage dashboard', async () => {
+    fetchOnce({ data: OVERVIEW })
+    render(<AdminOverviewClient />)
+    await waitFor(() => expect(screen.getByText('1,234')).toBeInTheDocument())
+    const revenue = screen.getByText('매출').closest('a')
+    expect(revenue?.getAttribute('href')).toBe('/admin/revenue')
+    const dashboard = screen.getByText('상세 지표').closest('a')
+    expect(dashboard?.getAttribute('href')).toBe('/admin/dashboard')
+    // 상세 지표(소비 크레딧) 카드는 더 이상 '매출'이라고 부르지 않는다.
+    expect(screen.queryByText(/서비스별 이용·매출/)).toBeNull()
   })
 
   it('renders an error banner when the overview request fails', async () => {
@@ -147,6 +158,85 @@ describe('AdminOverviewClient', () => {
     fireEvent.click(screen.getByText('최근 7일 신규'))
 
     await waitFor(() => expect(screen.getByText('세그먼트 오류')).toBeInTheDocument())
+  })
+
+  it('shows refund counts on the money cards and marks refunded purchases and buyers', async () => {
+    fetchOnce({
+      data: {
+        ...OVERVIEW,
+        users: { ...OVERVIEW.users, paying: 42, payingNet: 40 },
+        purchases: {
+          ...OVERVIEW.purchases,
+          refunded: { total: 3, today: 0, last7d: 2, last30d: 3 },
+        },
+      },
+    })
+    render(<AdminOverviewClient />)
+    await waitFor(() => expect(screen.getByText('1,234')).toBeInTheDocument())
+    expect(screen.getByText(/전부 환불한 유저 제외 시 40명/)).toBeInTheDocument()
+    expect(screen.getAllByText(/환불 3건 포함/)).toHaveLength(2) // 총 구매 + 30일
+    expect(screen.getByText(/환불 2건 포함/)).toBeInTheDocument() // 7일
+
+    fetchOnce({
+      data: {
+        count: 2,
+        refundedCount: 1,
+        purchases: [
+          {
+            id: 'p1',
+            userId: 'u1',
+            email: 'user35@example.test',
+            name: 'Test User 35',
+            amount: 30,
+            stripePaymentId: 'pi_1',
+            createdAt: '2026-06-20T00:00:00.000Z',
+            refunded: true,
+            refundReason: '관리자 환불',
+          },
+          {
+            id: 'p2',
+            userId: 'u2',
+            email: 'user07@example.test',
+            name: 'Test User 07',
+            amount: 70,
+            stripePaymentId: 'pi_2',
+            createdAt: '2026-06-19T00:00:00.000Z',
+            refunded: false,
+            refundReason: null,
+          },
+        ],
+      },
+    })
+    fireEvent.click(screen.getByText('총 구매 건수'))
+    await waitFor(() => expect(screen.getByText('환불됨')).toBeInTheDocument())
+    expect(screen.getAllByText('환불됨')).toHaveLength(1)
+
+    fetchOnce({
+      data: {
+        count: 1,
+        refundedOnlyCount: 1,
+        users: [
+          {
+            id: 'u3',
+            email: 'user22@example.test',
+            name: 'Test User 22',
+            createdAt: '2026-01-01T00:00:00.000Z',
+            lastPaidAt: '2026-06-18T03:00:00.000Z',
+            paidCount: 1,
+            refundedCount: 1,
+            allRefunded: true,
+          },
+        ],
+      },
+    })
+    fireEvent.click(screen.getByText('결제 유저'))
+    await waitFor(() => expect(screen.getByText('전부 환불')).toBeInTheDocument())
+    expect(screen.getByText('마지막 결제일')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        new Date('2026-06-18T03:00:00.000Z').toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' })
+      )
+    ).toBeInTheDocument()
   })
 
   it('expands a purchase card and fetches purchases for the chosen window', async () => {

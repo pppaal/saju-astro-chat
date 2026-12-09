@@ -131,6 +131,12 @@ export interface DestinyCalendarCell {
    * 시스템 규약: 색=점수 밴드, 문장·라벨=화해 톤.
    */
   tone?: 'positive' | 'mixed' | 'caution'
+  /**
+   * mixed 날의 결 — reconcileCellOneLine.dayTone.flavor 와 같은 소스. 'flat'(평이)이면
+   * 월 라벨도 '무난한 날', 'volatile'(기복)이면 '기복 있는 날' — 일 화면 'Calm/Shifting'
+   * 과 같은 축(감사 ai-text-01).
+   */
+  flavor?: 'volatile' | 'flat'
 }
 
 // ============================================================================
@@ -185,8 +191,18 @@ export interface DestinyMonth {
   label: string
   /** 'YYYY-MM'. */
   ym: string
-  /** 월운 간지 — '甲午'. */
+  /** 월운 간지 — 펼친 날(보통 오늘)에 걸린 월운, 셀과 같은 절입일 규칙. */
   woolun: Ganji
+  /**
+   * 이 양력 달 안에서 월운이 바뀌는 절입일(day 1..31)과 앞뒤 월운. 달 첫날에
+   * 바뀌거나 안 바뀌면 없음(감사 consistency-04).
+   */
+  woolunSwitch?: { day: number; before: Ganji; after: Ganji }
+  /**
+   * 날짜 기준 시간대(출생 tz IANA) — 셀·'오늘'은 출생지 민용 날짜다. 보는 기기 tz 와 다르면
+   * 월 화면이 '날짜는 출생지 시간 기준' 이라고 밝힌다(감사 consistency-01).
+   */
+  dateBasisTz?: string
   /** 월운 천간 십신. */
   woolunSibsin?: SibsinKind | string
   /** 주의일 'MM-DD' 리스트. */

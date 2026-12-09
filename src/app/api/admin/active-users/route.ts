@@ -5,8 +5,8 @@
  *
  * 개요 페이지의 "오늘 활성 유저" 카드를 클릭했을 때, 그 유저들이 누구인지
  * 보여주기 위한 목록. 카드 숫자와 개수가 정확히 일치하도록 overview 의
- * activeToday 와 동일한 정의(오늘 자정 이후 타로·상담 중 하나라도 한 유저)를
- * 쓴다. 활동 횟수 많은 순 → 같으면 최근 활동 순으로 정렬한다.
+ * activeToday 와 같은 정의(@/lib/admin/activeToday: 오늘 타로·상담 메시지·크레딧
+ * 소비 중 하나라도 한 유저)를 쓴다. 소비 크레딧 많은 순 → 활동 횟수 → 최근 순.
  */
 
 import { NextRequest } from 'next/server'
@@ -20,41 +20,17 @@ import {
 } from '@/lib/api/middleware'
 import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
+import { kstStartOfDay } from '@/lib/admin/businessDay'
+import { loadActiveToday } from '@/lib/admin/activeToday'
 
 export const dynamic = 'force-dynamic'
 
 export const GET = withApiMiddleware(
   async (_req: NextRequest, _context: ApiContext) => {
     try {
-      const startOfToday = new Date()
-      startOfToday.setHours(0, 0, 0, 0)
-      const where = { createdAt: { gte: startOfToday } }
-
-      // overview 의 activeToday 와 동일 기준: 오늘 타로·상담 중 하나라도 한
-      // distinct 유저. 두 소스의 활동 횟수와 마지막 활동시각을 유저별로 합친다.
-      const [tarotG, counselorG] = await Promise.all([
-        prisma.tarotReading.groupBy({
-          by: ['userId'],
-          where,
-          _count: { id: true },
-          _max: { createdAt: true },
-        }),
-        prisma.counselorChatSession.groupBy({
-          by: ['userId'],
-          where,
-          _count: { id: true },
-          _max: { createdAt: true },
-        }),
-      ])
-
-      const agg = new Map<string, { count: number; last: Date | null }>()
-      for (const g of [...tarotG, ...counselorG]) {
-        const cur = agg.get(g.userId) ?? { count: 0, last: null }
-        cur.count += g._count.id
-        const last = g._max.createdAt
-        if (last && (!cur.last || last > cur.last)) cur.last = last
-        agg.set(g.userId, cur)
-      }
+      // overview 의 activeToday 와 같은 한국시간(KST) 자정 기준.
+      const startOfToday = kstStartOfDay(new Date())
+      const agg = await loadActiveToday(startOfToday)
 
       const userIds = Array.from(agg.keys())
       const users = userIds.length
@@ -73,11 +49,14 @@ export const GET = withApiMiddleware(
             id,
             email: u?.email ?? null,
             name: u?.name ?? null,
-            readings: a.count,
+            // 오늘 타로 리딩 + 메시지가 오간 상담 세션 수
+            readings: a.readings + a.chats,
+            creditsUsed: a.creditsUsed,
             lastActiveAt: a.last ? a.last.toISOString() : null,
           }
         })
         .sort((a, b) => {
+          if (b.creditsUsed !== a.creditsUsed) return b.creditsUsed - a.creditsUsed
           if (b.readings !== a.readings) return b.readings - a.readings
           return (b.lastActiveAt ?? '').localeCompare(a.lastActiveAt ?? '')
         })

@@ -304,7 +304,7 @@ export const GET = withApiMiddleware(
         id: 'anomaly-check',
         label: '이상징후 자동 경보',
         kind: 'cron',
-        schedule: '매시간',
+        schedule: '매일 15:00 KST',
         health: !cronSecret ? 'off' : githubAutofix ? 'on' : 'partial',
         detail: !cronSecret
           ? 'CRON_SECRET 미설정 — 크론 거부'

@@ -22,6 +22,8 @@ import {
   type UserProfile,
 } from '@/lib/userProfile'
 import { isBirthTimeUnknown, resolveBirthTimeAnchor } from '@/lib/saju/birthTimeAnchor'
+import { resolveBirthTimezoneOnDevice } from '@/lib/datetime/resolveTimezone'
+import { getUserTimezone } from '@/lib/saju/timezone'
 
 export interface StoredBirthInfo {
   name?: string // 표시 이름 — 운명상담사/타로/궁합에 매핑
@@ -182,6 +184,12 @@ export function buildReportBirthQuery(info: StoredBirthInfo | null, locale: 'ko'
     if (typeof info.latitude === 'number') p.set('lat', String(info.latitude))
     if (typeof info.longitude === 'number') p.set('lng', String(info.longitude))
     if (info.timeZone) p.set('tz', info.timeZone)
+    else if (typeof info.latitude !== 'number' || typeof info.longitude !== 'number') {
+      // 출생 도시를 비웠다 — 상담사(useCounselorData)와 같은 폴백(보는 사람 기기 tz)을
+      // 링크에 실어, 캘린더가 서울 tz·서울 좌표로 다른 명식을 짓지 않게 한다
+      // (감사 consistency-03 · ui-run-06). 좌표는 서버가 그 tz 의 기준점으로 채운다.
+      p.set('tz', resolveBirthTimezoneOnDevice({}, getUserTimezone()))
+    }
     p.set('gender', info.gender)
     if (info.name) p.set('name', info.name)
     if (info.city) p.set('place', info.city)

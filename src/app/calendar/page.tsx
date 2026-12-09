@@ -8,6 +8,9 @@
    항상 '그 달'만 빌드한다(저비용).
    ============================================================ */
 
+import type { Metadata } from 'next'
+import { birthPageMetadata } from './birthPageMeta'
+import { getServerLocale } from '@/components/seo/SEO'
 import PreviewClient from './preview/PreviewClient'
 import BirthRequiredFallback from './birth-required'
 import BirthGate from '@/components/birth/BirthGate'
@@ -21,29 +24,53 @@ export const dynamic = 'force-dynamic'
 
 type SP = Record<string, string | string[] | undefined>
 
+/** 검색 메타 — 출생 쿼리 보기는 noindex, canonical 은 맨 경로(감사 ui-run-22). */
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<SP>
+}): Promise<Metadata> {
+  return birthPageMetadata('calendar', await searchParams, await getServerLocale())
+}
+
 export default async function DestinypalPage({ searchParams }: { searchParams: Promise<SP> }) {
   // ?date=&time=&lat=&lng=&tz=&gender= 가 있으면 로그인 없이 그 사람 기준으로.
   const override = parseBirthOverride(await searchParams)
   const data = await loadTierData(override)
-  if (data.kind === 'login') return <BirthRequiredFallback reason="login" />
-  if (data.kind === 'no-birth') return <BirthRequiredFallback reason="no-birth" />
+  if (data.kind === 'login') return <BirthRequiredFallback reason="login" locale={data.lang} />
+  if (data.kind === 'no-birth')
+    return <BirthRequiredFallback reason="no-birth" locale={data.lang} />
   if (data.kind === 'rate-limited')
     return <BirthRequiredFallback reason="rate-limited" locale={data.lang} />
-  if (data.kind === 'guest') return <BirthGate base="/calendar" locale={data.lang} />
+  if (data.kind === 'guest')
+    return <BirthGate base="/calendar" locale={data.lang} signedIn={false} />
 
-  const { topbar, user, lifetime, month, day, lang } = data
+  const { topbar, user, lifetime, month, day, lang, counselorBirth } = data
+  // 상담사 CTA 는 티어 스크롤 *안* (월·일 끝)에 — 셸이 100dvh · overflow hidden 이라
+  // 셸 뒤에 두면 스크롤로 닿지 않았다(캘린더 감사 ui-run-01). CTA 는 이 화면이 그린
+  // 사람(override/세션)을 싣는다 — localStorage 의 다른 사람이 아니라(consistency-10).
   return (
     <>
-      <PreviewClient topbar={topbar} user={user} lifetime={lifetime} month={month} day={day} />
-      {/* 매일 아침 오늘의 운세 푸시 옵트인 — VAPID 미설정/미지원이면 스스로 숨음 */}
-      <DailyFortunePushBanner locale={lang} />
-      <CounselorCTA
-        lang={lang}
-        question={{
-          ko: '이번 달 제 운 흐름을 더 자세히 봐주세요.',
-          en: 'Help me read my fortune timing this month.',
-        }}
+      <PreviewClient
+        topbar={topbar}
+        user={user}
+        lifetime={lifetime}
+        month={month}
+        day={day}
+        footer={
+          <CounselorCTA
+            lang={lang}
+            birth={counselorBirth}
+            question={{
+              ko: '이번 달 제 운 흐름을 더 자세히 봐주세요.',
+              en: 'Help me read my fortune timing this month.',
+            }}
+          />
+        }
       />
+      {/* 매일 아침 오늘의 운세 푸시 옵트인 — 화면 하단 고정(position: fixed)이라 셸 밖에
+          둬도 보인다. 티어마다 넣으면 고정 배너가 두 벌 생긴다. VAPID 미설정/미지원이면 숨음. */}
+      <DailyFortunePushBanner locale={lang} />
     </>
   )
 }

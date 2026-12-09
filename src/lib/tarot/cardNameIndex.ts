@@ -16,7 +16,7 @@
 
 import { getCardImagePath } from './tarot.types'
 
-export interface CardNameEntry {
+interface CardNameEntry {
   id: number
   name: string
   nameKo: string

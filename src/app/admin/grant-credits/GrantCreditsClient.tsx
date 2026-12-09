@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { describeAdminError, type AdminErrorView } from '../adminErrorMessages'
 
 interface GrantResult {
   success: boolean
@@ -11,11 +12,6 @@ interface GrantResult {
   bonusBalanceAfter: number
   source: 'gift' | 'promotion'
   note: string | null
-}
-
-interface ApiError {
-  code?: string
-  message?: string
 }
 
 export default function GrantCreditsClient({
@@ -30,7 +26,7 @@ export default function GrantCreditsClient({
   const [source, setSource] = useState<'gift' | 'promotion'>('gift')
   const [note, setNote] = useState('')
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<AdminErrorView | null>(null)
   const [result, setResult] = useState<GrantResult | null>(null)
 
   const canSubmit = userIdOrEmail.trim().length > 0 && amount >= 1 && !loading
@@ -61,13 +57,12 @@ export default function GrantCreditsClient({
       })
       const data = await res.json()
       if (!res.ok) {
-        const err = (data?.error || data) as ApiError
-        setError(err?.message || err?.code || `요청 실패 (HTTP ${res.status})`)
+        setError(describeAdminError(data, res.status))
         return
       }
       setResult((data?.data || data) as GrantResult)
     } catch (err) {
-      setError(err instanceof Error ? err.message : '알 수 없는 오류')
+      setError({ message: err instanceof Error ? err.message : '알 수 없는 오류' })
     } finally {
       setLoading(false)
     }
@@ -77,10 +72,12 @@ export default function GrantCreditsClient({
     <div className={embedded ? '' : 'mx-auto max-w-xl px-5 py-10'}>
       {!embedded && (
         <header className="mb-6">
-          <h1 className="text-xl font-semibold tracking-tight text-stone-900">크레딧 충전 (어드민)</h1>
+          <h1 className="text-xl font-semibold tracking-tight text-stone-900">
+            크레딧 충전 (어드민)
+          </h1>
           <p className="mt-2 text-sm leading-relaxed text-stone-600">
-            유저 이메일 또는 User ID 로 즉시 보너스 크레딧 지급. 만료 3개월. 테스트·사과 보상·프로모션
-            용도.
+            유저 이메일 또는 User ID 로 즉시 보너스 크레딧 지급. 만료 3개월. 테스트·사과
+            보상·프로모션 용도.
           </p>
         </header>
       )}
@@ -139,7 +136,7 @@ export default function GrantCreditsClient({
             className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm focus:border-stone-500 focus:outline-none"
           />
           <span className="mt-1 block text-[12px] text-stone-500">
-            서버 로그에 남음. 화면이나 사용자에겐 안 보임.
+            감사 로그(/admin/audit)에 저장되어 관리자에게 보입니다. 사용자에겐 안 보임.
           </span>
         </label>
 
@@ -153,7 +150,10 @@ export default function GrantCreditsClient({
 
         {error && (
           <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
-            {error}
+            {error.message}
+            {error.code && (
+              <div className="mt-1 break-all font-mono text-[11px] text-rose-500">{error.code}</div>
+            )}
           </div>
         )}
 

@@ -23,6 +23,7 @@ import {
   getFocusDayCell,
 } from '@/lib/calendar-engine/persistence'
 import { assembleTiers, type AssembledTiers } from './assembleTiers'
+import { formatBirthLine } from './birthLine'
 import { assembleLifetime, type AssembledLifetime } from './assembleLifetime'
 import { getNowInTimezone, formatDateString } from '@/lib/datetime/timezone'
 import { resolveBirthTimeAnchor } from '@/lib/saju/birthTimeAnchor'
@@ -40,17 +41,35 @@ import {
 import { logger } from '@/lib/logger'
 
 export type LoadTierResult =
-  | { kind: 'login' }
-  | { kind: 'no-birth' }
+  | { kind: 'login'; lang: 'ko' | 'en' }
+  // 로그인 OK·본명 미입력 — 안내 카드도 사용자 로케일로(캘린더 감사 ui-run-02).
+  | { kind: 'no-birth'; lang: 'ko' | 'en' }
   // 익명 + 무입력 — 임의 샘플 대신 생년월일 입력 게이트를 띄운다(lang 전달).
   | { kind: 'guest'; lang: 'ko' | 'en' }
   // 익명 override 빌드 IP 한도 초과 — 잠시 후 재시도 안내.
   | { kind: 'rate-limited'; lang: 'ko' | 'en' }
-  | ({ kind: 'ok'; lang: 'ko' | 'en' } & AssembledTiers)
+  | ({ kind: 'ok'; lang: 'ko' | 'en'; counselorBirth: CounselorBirth } & AssembledTiers)
+
+/**
+ * 캘린더가 그린 그 사람 — 상담사 CTA 가 localStorage 대신 이것을 싣는다(캘린더 감사
+ * consistency-10). 출생지 미상이면 좌표는 빼고(기본 좌표를 실제 도시처럼 넘기지 않게)
+ * 캘린더가 쓴 출생 타임존만 넘겨, 상담사가 기기 타임존으로 다른 명식을 세우지 않게 한다.
+ */
+export interface CounselorBirth {
+  name?: string
+  birthDate: string
+  birthTime: string
+  birthTimeUnknown: boolean
+  gender: 'male' | 'female'
+  city?: string
+  latitude?: number
+  longitude?: number
+  timeZone: string
+}
 
 export type LoadLifetimeResult =
-  | { kind: 'login' }
-  | { kind: 'no-birth' }
+  | { kind: 'login'; lang: 'ko' | 'en' }
+  | { kind: 'no-birth'; lang: 'ko' | 'en' }
   | { kind: 'guest'; lang: 'ko' | 'en' }
   | { kind: 'rate-limited'; lang: 'ko' | 'en' }
   | ({ kind: 'ok'; lang: 'ko' | 'en' } & AssembledLifetime)
@@ -127,8 +146,38 @@ export type BirthOverrideParse =
   | { kind: 'invalid'; issues: Array<{ path: string; message: string }> }
   | { kind: 'ok'; override: BirthOverride }
 
+/**
+ * 출생지 이름이 없을 때의 상단 줄 라벨. 도시 미상 → '출생지 모름'(위치 의존 결론을 안 낸다),
+ * 좌표만 있으면 그 좌표(예: '32.72°N, 117.16°W'). 출생 tz 의 도시 이름을 출생지처럼 쓰지
+ * 않는다 — 샌디에이고 좌표가 'Los Angeles', 보스턴이 'New York', Etc/GMT+5 가 'GMT+5' 로
+ * 나왔다(calendar-fix 리뷰 5번). tz 는 날짜 기준 안내(MonthTier date-basis)에서 시간대로만.
+ */
+export function placeFallbackLabel(
+  cityUnknown: boolean,
+  coords: { latitude: number; longitude: number } | null | undefined,
+  lang: 'ko' | 'en'
+): string {
+  const unknown = lang === 'en' ? 'Place unknown' : '출생지 모름'
+  if (cityUnknown || !coords) return unknown
+  const { latitude: lat, longitude: lon } = coords
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return unknown
+  const deg = (v: number, pos: string, neg: string) =>
+    `${Math.abs(v).toFixed(2)}°${v < 0 ? neg : pos}`
+  return `${deg(lat, 'N', 'S')}, ${deg(lon, 'E', 'W')}`
+}
+
+/**
+ * 아직 오지 않은 출생일인가 — 지구상 가장 이른 시간대(UTC+14)의 오늘보다 뒤면 미래.
+ * 공용 dateSchema 는 연도(1900..올해)만 봐서 올해 안의 미래 날짜(예: 오늘이 12-09 인데
+ * 12-31)와 내년 이후 출생이 차트로 계산됐다(감사 ui-run-08). now 는 주입 가능.
+ */
+export function isFutureBirthDate(dateIso: string, now: Date = new Date()): boolean {
+  const latestToday = new Date(now.getTime() + 14 * 3_600_000).toISOString().slice(0, 10)
+  return dateIso > latestToday
+}
+
 // searchParams → BirthOverride. date 가 있어야 override 로 인정한다(없으면 'none').
-export function parseBirthOverrideQuery(sp: SP): BirthOverrideParse {
+export function parseBirthOverrideQuery(sp: SP, now: Date = new Date()): BirthOverrideParse {
   const rawDate = one(sp.date)
   if (!rawDate || !rawDate.trim()) return { kind: 'none' }
   const parsed = birthOverrideQuerySchema.safeParse({
@@ -149,6 +198,9 @@ export function parseBirthOverrideQuery(sp: SP): BirthOverrideParse {
     }
   }
   const q = parsed.data
+  if (isFutureBirthDate(q.date, now)) {
+    return { kind: 'invalid', issues: [{ path: 'date', message: 'Birth date is in the future' }] }
+  }
   const lat = q.lat
   const lng = q.lng
   const hasCoords = lat !== undefined && lng !== undefined
@@ -212,7 +264,14 @@ export interface BirthInput {
 export type SessionBirthResult =
   | { kind: 'anonymous' }
   | { kind: 'no-birth' }
-  | { kind: 'ok'; birth: BirthInput; timeUnknown: boolean; place: string | null }
+  | {
+      kind: 'ok'
+      birth: BirthInput
+      timeUnknown: boolean
+      place: string | null
+      /** 계정 이름(User.name) — 상담사 CTA 가 싣는다. /api/me/profile 의 name 과 같은 값. */
+      name: string | null
+    }
 
 /**
  * 세션(로그인 사용자)의 저장된 본명 — loadTierData 와 /api/calendar/day 가 공유.
@@ -225,6 +284,7 @@ export async function loadSessionBirth(): Promise<SessionBirthResult> {
   const userRow = await prisma.user.findUnique({
     where: { id: session.user.id },
     select: {
+      name: true,
       profile: {
         select: {
           birthDate: true,
@@ -255,23 +315,28 @@ export async function loadSessionBirth(): Promise<SessionBirthResult> {
     birth,
     timeUnknown: birth.birthTimeUnknown === true,
     place: profile.birthCity || null,
+    name: userRow?.name?.trim() || null,
   }
 }
 
-// MM-DD 한국어 표기 — '1995.2.9 06:40'. 시간 미상이면 날짜만(정오 앵커 '12:00'
-// 을 실제 출생 시각처럼 보여주지 않는다).
-function formatBirthLine(birthDate: string, birthTime: string, timeUnknown = false): string {
-  const [y, m, d] = birthDate.split('-')
-  const ymd = `${Number(y)}.${Number(m)}.${Number(d)}`
-  return timeUnknown ? ymd : `${ymd} ${birthTime}`
-}
+// 상단 줄 출생 표기 — 순수 함수라 서버 의존 없는 birthLine.ts 에 두고 여기서 다시 내보낸다
+// (예시 화면 sample.ts·생년월일 입력 카드가 같은 표기를 쓴다).
+export { formatBirthLine }
 
 /** 공용 본명 가드 — override(IP 한도) 또는 세션 본명. 두 로더가 공유. */
 type BirthGuardResult =
   | { kind: 'guest' }
   | { kind: 'no-birth' }
   | { kind: 'rate-limited' }
-  | { kind: 'ok'; birth: BirthInput; timeUnknown: boolean; place: string }
+  | {
+      kind: 'ok'
+      birth: BirthInput
+      timeUnknown: boolean
+      place: string
+      /** 사용자가 준 도시 이름(없으면 undefined) — 표시 기본값('Seoul' 등)과 구분. */
+      city?: string
+      name?: string
+    }
 
 async function resolveBirthGuard(
   override: BirthOverride | null | undefined,
@@ -298,7 +363,11 @@ async function resolveBirthGuard(
         birthCityUnknown: override.cityUnknown,
       },
       timeUnknown: override.timeUnknown,
-      place: override.place || (lang === 'en' ? 'Seoul' : '서울'),
+      // 장소 이름이 없으면 '서울'로 지어내지 않는다(감사 ui-run-06) — 도시 미상이면
+      // '출생지 모름', 좌표만 있으면 그 좌표.
+      place: override.place || placeFallbackLabel(override.cityUnknown === true, override, lang),
+      city: override.place || undefined,
+      name: override.name || undefined,
     }
   }
   const resolved = await loadSessionBirth()
@@ -311,7 +380,13 @@ async function resolveBirthGuard(
     kind: 'ok',
     birth: resolved.birth,
     timeUnknown: resolved.timeUnknown,
-    place: resolved.place || (lang === 'en' ? 'Seoul' : '미입력'),
+    place:
+      resolved.place ||
+      placeFallbackLabel(resolved.birth.birthCityUnknown === true, resolved.birth, lang),
+    city: resolved.place || undefined,
+    // 로그인 사용자의 CTA 링크에도 이름 — 링크에 출생 정보가 있으면 상담사는 /api/me/profile
+    // 폴백을 건너뛰어(hasUrlBirthInfo) 이름 없이 세션을 열었다(calendar-fix 리뷰 4번).
+    name: resolved.name || undefined,
   }
 }
 
@@ -330,7 +405,7 @@ export async function loadTierData(
 
   const guard = await resolveBirthGuard(override, lang)
   if (guard.kind === 'guest') return { kind: 'guest', lang }
-  if (guard.kind === 'no-birth') return { kind: 'no-birth' }
+  if (guard.kind === 'no-birth') return { kind: 'no-birth', lang }
   if (guard.kind === 'rate-limited') return { kind: 'rate-limited', lang }
   const BIRTH = guard.birth
   const place = guard.place
@@ -363,7 +438,7 @@ export async function loadTierData(
       : Promise.resolve(undefined),
   ])
 
-  const birthDisplay = formatBirthLine(BIRTH.birthDate, BIRTH.birthTime, guard.timeUnknown)
+  const birthDisplay = formatBirthLine(BIRTH.birthDate, BIRTH.birthTime, guard.timeUnknown, lang)
 
   const assembled = await assembleTiers({
     natal,
@@ -386,7 +461,18 @@ export async function loadTierData(
     nextMonthCells,
   })
 
-  return { kind: 'ok', lang, ...assembled }
+  const counselorBirth: CounselorBirth = {
+    name: guard.name,
+    birthDate: BIRTH.birthDate,
+    birthTime: BIRTH.birthTime,
+    birthTimeUnknown: guard.timeUnknown,
+    gender: BIRTH.gender,
+    city: guard.city,
+    ...(BIRTH.birthCityUnknown ? {} : { latitude: BIRTH.latitude, longitude: BIRTH.longitude }),
+    timeZone: BIRTH.timeZone,
+  }
+
+  return { kind: 'ok', lang, counselorBirth, ...assembled }
 }
 
 /**
@@ -406,7 +492,7 @@ export async function loadLifetimeData(
 
   const guard = await resolveBirthGuard(override, lang)
   if (guard.kind === 'guest') return { kind: 'guest', lang }
-  if (guard.kind === 'no-birth') return { kind: 'no-birth' }
+  if (guard.kind === 'no-birth') return { kind: 'no-birth', lang }
   if (guard.kind === 'rate-limited') return { kind: 'rate-limited', lang }
   const BIRTH = guard.birth
   const place = guard.place
@@ -417,7 +503,7 @@ export async function loadLifetimeData(
 
   // 같은 now 로 본명을 짓는다 — 대운 목록 길이(만 100세+)가 서버 시계가 아니라 이 순간을 본다.
   const natal = await getOrBuildNatalContext({ ...BIRTH, now })
-  const birthDisplay = formatBirthLine(BIRTH.birthDate, BIRTH.birthTime, guard.timeUnknown)
+  const birthDisplay = formatBirthLine(BIRTH.birthDate, BIRTH.birthTime, guard.timeUnknown, lang)
   // 오늘 1일 evidence 셀 — 대운층 사주×점성 교차 원천(연 셀은 여전히 안 빌드).
   // /calendar 와 같은 캐시(getFocusDayCell)라 두 화면 방문 시 공유된다.
   // await 하지 않고 Promise 로 넘겨 assembleLifetime 의 ephemeris 병렬 구간과 겹친다
