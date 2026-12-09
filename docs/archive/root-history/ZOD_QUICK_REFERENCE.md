@@ -361,7 +361,7 @@ interface MyInterface {
 
 - [ZOD_VALIDATION_FINAL_SUMMARY.md](./ZOD_VALIDATION_FINAL_SUMMARY.md) - 전체 요약
 - [ZOD_VALIDATION_EXPANSION_REPORT.md](./ZOD_VALIDATION_EXPANSION_REPORT.md) - 상세 보고서
-- [src/lib/api/zodValidation.ts](src/lib/api/zodValidation.ts) - 스키마 라이브러리
+- [src/lib/api/zodValidation.ts](../../../src/lib/api/zodValidation/index.ts) - 스키마 라이브러리
 
 ---
 

@@ -7,7 +7,7 @@ This directory contains shared API infrastructure for Next.js route handlers.
 ## What This Package Provides
 
 - Guarded route wrappers (`middleware.ts`)
-- Request parsing and validation helpers (`requestParser.ts`, `validation.ts`, `zodValidation.ts`)
+- Request parsing and validation helpers (`requestParser.ts`, `validation.ts`, `zodValidation/`)
 - Standardized error handling (`errorHandler.ts`)
 - Typed API client for backend calls (`ApiClient.ts`)
 - Response schema helpers (`response-schemas.ts`)
@@ -17,7 +17,7 @@ This directory contains shared API infrastructure for Next.js route handlers.
 - `middleware.ts`
 - `ApiClient.ts`
 - `validator.ts`
-- `zodValidation.ts`
+- `zodValidation/` (`index.ts` re-exports the per-domain schema files)
 - `response-schemas.ts`
 
 ## Policy And Usage Docs
@@ -29,7 +29,7 @@ This directory contains shared API infrastructure for Next.js route handlers.
 ## Current Notes
 
 - Prefer `withApiMiddleware(...)` plus guard presets over manual auth/rate-limit code.
-- Prefer schema-based validation (`zodValidation.ts`) over ad hoc parsing.
+- Prefer schema-based validation (`@/lib/api/zodValidation`) over ad hoc parsing.
 - Use `ApiClient` helpers for backend calls and SSE proxy workflows.
 
 ## Link Fixes
