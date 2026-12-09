@@ -549,6 +549,22 @@ const counselorSourcesSchema = z
   })
   .optional()
 
+/**
+ * 히스토리의 빈 턴은 검증 전에 버린다 — 업스트림 에러로 첫 토큰 전에 끝난 턴은 클라에 빈
+ * assistant 말풍선을 남겼고, 그게 다음 요청 히스토리에 실려 와 chatMessageSchema 의
+ * content min(1) 에 걸려 이후 모든 질문이 400 이 됐다(라이브 핫픽스 H2). 마지막 메시지(현재
+ * 질문)는 건드리지 않는다 — 비어 있으면 그대로 검증이 잡는다.
+ */
+function dropEmptyHistoryTurns(messages: unknown): unknown {
+  if (!Array.isArray(messages)) return messages
+  const last = messages.length - 1
+  return messages.filter((m, i) => {
+    if (i === last || !m || typeof m !== 'object') return true
+    const content = (m as { content?: unknown }).content
+    return !(content == null || (typeof content === 'string' && content.trim() === ''))
+  })
+}
+
 export const compatibilityCounselorRequestSchema = z.object({
   persons: z.array(counselorPersonSchema).min(2).max(4),
   person1Saju: sajuChatContextSchema.nullable().optional(),
@@ -560,7 +576,7 @@ export const compatibilityCounselorRequestSchema = z.object({
   lang: z.enum(['ko', 'en']).optional(),
   // 이번 답변에 넣을 시너스트리 도메인(체크박스). 누락 시 서버가 둘 다로 폴백.
   sources: counselorSourcesSchema,
-  messages: z.array(chatMessageSchema).max(50).optional(),
+  messages: z.preprocess(dropEmptyHistoryTurns, z.array(chatMessageSchema).max(50)).optional(),
   // Parsed text of a user-attached file (notes/chat log). Injected into the
   // current turn so the LLM can reference it. Client trims to ~6000 chars.
   cvText: z.string().max(8000).optional(),

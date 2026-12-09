@@ -260,6 +260,8 @@ type PriorTurnInput = { role: 'user' | 'assistant'; content: string }
  *  - 첫 메시지는 user 여야 한다: 앞쪽 assistant 턴은 버린다(라우트가 히스토리를 짝수 창으로
  *    자르면 창이 assistant 로 시작한다 — 궁합 상담사 5번째 질문부터 400).
  *  - 같은 role 이 연달아 오면 한 턴으로 합친다(빈 줄로 이음).
+ *  - 내용이 비었거나 공백뿐인 턴은 버린다 — API 가 빈 text 블록을 거부한다. 실패한 턴
+ *    (첫 토큰 전 업스트림 에러)이 클라에 빈 assistant 말풍선을 남기면 다음 요청마다 400 이었다(H2).
  * 정상 교대 대화는 그대로 통과한다(바이트 동일).
  */
 export function normalizePriorTurns(
@@ -268,7 +270,7 @@ export function normalizePriorTurns(
   const out: PriorTurnInput[] = []
   for (const turn of turns ?? []) {
     if (turn.role !== 'user' && turn.role !== 'assistant') continue
-    if (typeof turn.content !== 'string') continue
+    if (typeof turn.content !== 'string' || turn.content.trim() === '') continue
     if (out.length === 0 && turn.role !== 'user') continue
     const prev = out[out.length - 1]
     if (prev && prev.role === turn.role) {

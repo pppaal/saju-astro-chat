@@ -570,3 +570,70 @@ describe('compat counselor route — 출생 tz·도시 둘 다 없으면 422 (�
     expect(res.headers.get('Content-Type')).toBe('text/event-stream')
   })
 })
+
+// H2 (live hotfix) — a turn that failed before the first token used to leave an empty assistant
+// bubble on the client. It came back in every later request's history and the real schema
+// (chatMessageSchema content min(1)) rejected the whole request with 400, so the compat counselor
+// was dead for the rest of the session. Empty history turns are now dropped before validation.
+describe('compat counselor route — an empty history turn no longer 400s the request (H2)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockConsumeCredits.mockResolvedValue({ success: true, remaining: 99 })
+    mockClaim.mockResolvedValue(true)
+    mockRelease.mockResolvedValue(undefined)
+    mockCacheGet.mockResolvedValue(null)
+    mockCacheSet.mockResolvedValue(true)
+    vi.mocked(initializeApiContext).mockResolvedValue({
+      context: { userId: 'user-123', locale: 'en', isAuthenticated: true, isPremium: true },
+      error: undefined,
+    } as never)
+    vi.mocked(streamClaudeAsSSE).mockResolvedValue(
+      new Response('data: {"content":"ok","done":false}\n\n', {
+        headers: { 'Content-Type': 'text/event-stream' },
+      }) as never
+    )
+  })
+
+  it('[user, assistant "", user] → streams, and no empty turn reaches Claude', async () => {
+    const res = await POST(
+      request([ANN, BOB_NO_TIME], 'en', {
+        messages: [
+          { role: 'user', content: 'How is our compatibility?' },
+          { role: 'assistant', content: '' },
+          { role: 'user', content: 'Is 2027 a good year for us?' },
+        ],
+      })
+    )
+    expect(res.status).not.toBe(400)
+    expect(res.headers.get('Content-Type')).toBe('text/event-stream')
+    const arg = vi.mocked(streamClaudeAsSSE).mock.calls[0][0] as {
+      priorTurns?: Array<{ role: string; content: string }>
+      userPrompt: string
+    }
+    expect((arg.priorTurns ?? []).every((t) => t.content.trim() !== '')).toBe(true)
+    expect(arg.userPrompt).toContain('Is 2027 a good year for us?')
+  })
+
+  it('schema: empty/whitespace history turns are dropped, an empty current question still fails', () => {
+    const base = { persons: [ANN, BOB_NO_TIME] }
+    const ok = compatibilityCounselorRequestSchema.safeParse({
+      ...base,
+      messages: [
+        { role: 'user', content: 'q1' },
+        { role: 'assistant', content: '   ' },
+        { role: 'user', content: 'q2' },
+      ],
+    })
+    expect(ok.success).toBe(true)
+    expect(ok.success && ok.data.messages?.map((m) => m.content)).toEqual(['q1', 'q2'])
+
+    const emptyLast = compatibilityCounselorRequestSchema.safeParse({
+      ...base,
+      messages: [
+        { role: 'user', content: 'q1' },
+        { role: 'user', content: '' },
+      ],
+    })
+    expect(emptyLast.success).toBe(false)
+  })
+})

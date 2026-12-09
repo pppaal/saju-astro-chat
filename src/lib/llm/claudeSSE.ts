@@ -219,11 +219,15 @@ export async function streamClaudeAsSSE(opts: ClaudeSSEOptions): Promise<Respons
             finalChunk = null
           }
         }
+        // 빈 완료(토큰 0 — 위에서 이미 환불)는 에러 프레임과 같은 모양으로 알려, 클라가 빈
+        // 답 말풍선을 남기지 않고 실패 상태를 보이게 한다(H2). 환불 판단은 위 그대로다.
+        const producedNothing = fullText.trim() === '' && !finalChunk
         safeEnqueue(
           `data: ${JSON.stringify({
             content: finalChunk || '',
             done: true,
             ...(truncated ? { incomplete: true } : {}),
+            ...(producedNothing ? { error: 'empty_response' } : {}),
           })}\n\n`
         )
         stopHeartbeat()

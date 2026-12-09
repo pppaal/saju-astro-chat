@@ -155,3 +155,47 @@ describe('buildMessages — first message is always a user turn (H1)', () => {
     ])
   })
 })
+
+describe('buildMessages — empty turns never reach the API (H2)', () => {
+  const originalEnv = process.env
+  beforeEach(() => {
+    vi.resetModules()
+    process.env = { ...originalEnv, ANTHROPIC_API_KEY: 'test-key' }
+  })
+  afterEach(() => {
+    global.fetch = ORIGINAL_FETCH
+    process.env = originalEnv
+    vi.restoreAllMocks()
+  })
+
+  it('an empty assistant turn left by a failed answer is dropped; the user turns around it merge', async () => {
+    const messages = await sentMessages([
+      { role: 'user', content: 'q1' },
+      { role: 'assistant', content: 'a1' },
+      { role: 'user', content: 'q2' },
+      { role: 'assistant', content: '' },
+      { role: 'user', content: 'q3' },
+      { role: 'assistant', content: 'a3' },
+    ])
+    expect(messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user', 'assistant', 'user'])
+    expect(messages[2].content).toBe('q2\n\nq3')
+    const texts = JSON.stringify(messages)
+    expect(texts).not.toContain('"text":""')
+  })
+
+  it('whitespace-only turns are dropped too', async () => {
+    const messages = await sentMessages([
+      { role: 'user', content: '  ' },
+      { role: 'assistant', content: '\n' },
+    ])
+    expect(messages).toEqual([
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: 'CTX', cache_control: CC },
+          { type: 'text', text: 'NOW' },
+        ],
+      },
+    ])
+  })
+})
