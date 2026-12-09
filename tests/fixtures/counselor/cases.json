@@ -1,0 +1,118 @@
+{
+  "_note": "Synthetic demo births only (no real people). pinnedNow is the single clock the counselor accuracy tests and the timing harness use. Copied from the pipeline audit (cases A, B3, C, D destiny; P1, P2 compat).",
+  "pinnedNow": "2026-12-07T03:00:00Z",
+  "lang": "en",
+  "sources": {
+    "saju": true,
+    "astro": true
+  },
+  "destiny": {
+    "A_seoul_known": {
+      "desc": "Seoul, time known",
+      "body": {
+        "birthDate": "1990-05-15",
+        "birthTime": "14:30",
+        "birthTimeUnknown": false,
+        "gender": "female",
+        "latitude": 37.5665,
+        "longitude": 126.978,
+        "timezone": "Asia/Seoul",
+        "userTimezone": "Asia/Seoul",
+        "birthCityUnknown": false
+      }
+    },
+    "B3_la_city_unknown": {
+      "desc": "Los Angeles birth tz, birth city unknown (no coordinates sent), viewer in LA",
+      "body": {
+        "birthDate": "1995-03-10",
+        "birthTime": "09:15",
+        "birthTimeUnknown": false,
+        "gender": "male",
+        "timezone": "America/Los_Angeles",
+        "userTimezone": "America/Los_Angeles",
+        "birthCityUnknown": true
+      }
+    },
+    "C_seoul_time_unknown": {
+      "desc": "Seoul, birth time unknown (no birthTime sent, flag true)",
+      "body": {
+        "birthDate": "1988-08-08",
+        "birthTimeUnknown": true,
+        "gender": "female",
+        "latitude": 37.5665,
+        "longitude": 126.978,
+        "timezone": "Asia/Seoul",
+        "userTimezone": "Asia/Seoul",
+        "birthCityUnknown": false
+      }
+    },
+    "D_seoul_late_zi": {
+      "desc": "Seoul 23:59 on Dec 31 - local solar time ~23:27, i.e. after 23:00 (late-zi / day-turn boundary)",
+      "body": {
+        "birthDate": "1990-12-31",
+        "birthTime": "23:59",
+        "birthTimeUnknown": false,
+        "gender": "male",
+        "latitude": 37.5665,
+        "longitude": 126.978,
+        "timezone": "Asia/Seoul",
+        "userTimezone": "Asia/Seoul",
+        "birthCityUnknown": false
+      }
+    }
+  },
+  "compat": {
+    "P1": {
+      "desc": "A_seoul_known + Busan male, both times known",
+      "userTimezone": "Asia/Seoul",
+      "persons": [
+        {
+          "date": "1990-05-15",
+          "time": "14:30",
+          "timeUnknown": false,
+          "gender": "F",
+          "city": "Seoul",
+          "latitude": 37.5665,
+          "longitude": 126.978,
+          "timeZone": "Asia/Seoul"
+        },
+        {
+          "date": "1988-11-02",
+          "time": "08:10",
+          "timeUnknown": false,
+          "gender": "M",
+          "city": "Busan",
+          "latitude": 35.1796,
+          "longitude": 129.0756,
+          "timeZone": "Asia/Seoul",
+          "relation": "lover"
+        }
+      ]
+    },
+    "P2": {
+      "desc": "LA female (time unknown, city unknown: tz only, picker sends time 00:00 + timeUnknown) + London male",
+      "userTimezone": "America/Los_Angeles",
+      "persons": [
+        {
+          "date": "1995-03-10",
+          "time": "00:00",
+          "timeUnknown": true,
+          "gender": "F",
+          "city": "",
+          "timeZone": "America/Los_Angeles"
+        },
+        {
+          "date": "1992-07-21",
+          "time": "19:45",
+          "timeUnknown": false,
+          "gender": "M",
+          "city": "London",
+          "latitude": 51.5074,
+          "longitude": -0.1278,
+          "timeZone": "Europe/London",
+          "relation": "lover"
+        }
+      ]
+    }
+  }
+}

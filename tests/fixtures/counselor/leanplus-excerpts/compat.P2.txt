@@ -1,0 +1,150 @@
+== Participants ==
+A: 1995-03-10 time unknown (age 31)
+B: 1992-07-21 19:45 (age 34) - Partner
+[Meta] A: timeUnknown=true, cityUnknown=true · day pillar 庚子 (辛丑 if born 22:53 or later)
+[Meta] B: timeUnknown=false, cityUnknown=false
+== Natal core ==
+A: 乙亥/己卯/庚子/hour unknown · Sun Pisces · Moon~ Gemini 29°10'–Cancer 11°12' (noon Cancer 5°10') · ASC unknown
+B: 壬申/丁未/戊戌/辛酉 · Sun Cancer 29° · Moon Aries 16° · ASC Capricorn 7°
+[Personal sinsal (self)]
+B: Solitary Star(year, solitary streak) · Golden Carriage Star(month, spouse fortune, grace)
+== Synastry ==
+[FIXED] A day-master 庚 yang Metal · B day-master 戊 yang Earth — never reverse the element, polarity or direction
+[CRITICAL · day-master control / stem-combine / day-branch clash·punishment]
+ten-gods cross — from A's view B is Indirect Resource, from B's view A is Eating God
+[CRITICAL · spouse-stars (ten-gods)]
+spouse-stars in B's chart, relative to A day-master 庚: Direct Officer husband-star at B month-pillar 丁
+spouse-stars in A's chart, relative to B day-master 戊: Indirect Wealth wife-star at A year-branch 亥 main-qi 壬 · Direct Wealth wife-star at A day-branch 子 main-qi 癸
+[CRITICAL · yongsin vs partner element counts]
+A yongsin Earth / gisin Fire · partner counts Earth 3 Fire 1
+B yongsin Water / gisin Fire · partner counts Water 2 Fire 0
+[CRITICAL · sinsal (Peach Blossom·Red Charm Star·White Tiger·Strong-Willed Star)]
+A day-branch 子 → peach-blossom seat 酉 hits B hour-branch 酉
+B day-branch 戌 → peach-blossom seat 卯 hits A month-branch 卯
+A day-master 庚 → Red Charm Star 戌 hits B day-branch 戌
+[IMPORTANT]
+A day-master 庚=Metal ↔ B day-master 戊=Earth — generating cycle
+A year-stem 乙 ↔ B hour-stem 辛 — stem-clash
+A year-branch 亥 ↔ B year-branch 申 — 亥申 harm
+A month-branch 卯 ↔ B year-branch 申 — 卯申 resentment
+A month-branch 卯 ↔ B day-branch 戌 — 卯戌 union
+A month-branch 卯 ↔ B hour-branch 酉 — 卯酉 clash
+A day-branch 子 ↔ B month-branch 未 — 子未 harm+resentment combined
+A day-branch 子 ↔ B hour-branch 酉 — 子酉 break
+trine/directional combine completed 1: 亥卯未trine-combine — the two charts' branches fill all 3 to form a frame
+A day-master 庚 → Heavenly Benefactor 丑·未 hits B month-branch 未
+12-sinsal relative to A day-branch 子 → B: year-branch 申=travel-star · month-branch 未=heaven-star · day-branch 戌=moon-star · hour-branch 酉=peach-blossom
+12-sinsal relative to B day-branch 戌 → A: year-branch 亥=robbery-star · month-branch 卯=peach-blossom · day-branch 子=calamity-star
+element totals Wood 2 / Fire 1 / Earth 4 / Metal 4 / Water 3 · A: Wood 2 Fire 0 Earth 1 Metal 1 Water 2 · B: Wood 0 Fire 1 Earth 3 Metal 3 Water 1
+[NOTE]
+trine/directional partial 1: 申子辰trine-combine — 2 of 3 branches cross
+void cross: A void 辰巳 · B void 辰巳 · no mutual hit
+== Synastry (astrology cross) ==
+[FIXED] A = A · B = B (each line: A-planet [aspect] B-planet orb° · ~ = birth-day range of the time-unknown side)
+[CRITICAL · personal-planet cross orb≤3°]
+A Uranus [opposition] B Sun 0.0°
+A ~Moon [opposition] B Node 0.0–10.9°
+A ~Moon [conjunction] B S.Node 0.0–10.9°
+A ~Moon [opposition] B Ascendant 0.0–8.4°
+A Lilith [quincunx] B Ascendant 0.1°
+A ~Sun [trine] B Pluto 0.4°
+A ~Venus [opposition] B Venus 0.4°
+A ~Sun [quincunx] B Vertex 0.7°
+A Node [sextile] B Ascendant 0.8°
+A S.Node [trine] B Ascendant 0.8°
+[IMPORTANT · orb≤5°]
+A Mars [square] B MC 1.0°
+A Mars [quincunx] B Uranus 1.1°
+A Pluto [trine] B Sun 1.4°
+A Jupiter [trine] B Moon 1.4°
+A Neptune [trine] B Mars 1.6°
+A Mars [trine] B Moon 1.7°
+A Saturn [quincunx] B Mercury 1.8°
+A Mars [opposition] B Saturn 2.0°
+A ~Moon [sextile] B Jupiter 2.0–14.1°
+A ~Mercury [square] B Mars 2.1°
+A ~Moon [trine] B MC 2.2–14.2°
+A Saturn [trine] B MC 2.2°
+A ~Sun [quincunx] B Mercury 2.4°
+A ~Sun [sextile] B Neptune 2.5°
+A Uranus [trine] B Mars 2.7°
+A Jupiter [trine] B Mercury 2.7°
+A Mars [quincunx] B Neptune 2.9°
+A Mars [conjunction] B Mercury 3.0°
+[NOTE] 36 more aspects omitted by display cap — 20 of them involve personal points. Do NOT conclude such a contact is absent merely because it is not listed
+[NOTE] outer-planet generational 2 (Chiron·Fortune·Neptune) — low weight
+[CRITICAL · House overlay] ASC A unknown / B Capricorn
+A ~Sun → B 2H
+A ~Moon → B 6H..7H
+A ~Mercury → B 1H
+A ~Venus → B 1H
+A Mars → B 7H
+A Jupiter → B 11H
+A Saturn → B 2H
+A Uranus → B 1H
+A Neptune → B 1H
+A Pluto → B 10H
+A Node → B 9H
+A Chiron → B 8H
+== Composite (relationship entity) — A·B ==
+[placement] Sun Taurus · Moon~ Taurus 22°–28° · Mercury Taurus · Venus Scorpio · Mars Cancer
+[Sun-Moon midpoint = marriage-point / relational core] ~ Taurus 23°–26°
+[CRITICAL · orb≤3°]
+[C] ~Moon [conjunction] Sun 0.0–4.1°
+[C] ~Moon [conjunction] ~Mercury 1.7–7.7°
+[IMPORTANT · orb≤5°]
+[C] Sun [conjunction] ~Mercury 3.6°
+[C] ~Venus [trine] Mars 4.0°
+# A birth time unknown.
+== Timing (one clock: America/Los_Angeles; today 2026-12-06) ==
+daeun: A 28~37 壬午 from 2023-03-10 · next 癸未 from 2033-03-10 | B 25~34 庚戌 from 2017-07-21 · next 辛亥 from 2027-07-21 | A×B daeun: 午戌 half-trine
+annual 2026 丙午 from 2026-02-03 · next 2027 丁未 from 2027-02-03
+  丙午 A (Seven Killings/Direct Officer = Officer-Killings Mix): 午卯 break month · 午子 clash day · daeun 壬午: 丙壬 clash, 午午 punishment,same branch | B (Indirect Resource/Direct Resource): 丙壬 clash year · 午未 union month · 午戌 half-trine day (寅 absent) · 丙辛 combine hour · daeun 庚戌: 午戌 half-trine
+  丁未 A (Direct Officer/Direct Resource): 未子 harm,resentment day · 未亥卯 trine year,month (Wood) · daeun 壬午: 丁壬 combine, 未午 union | B (Direct Resource/Rob Wealth): 丁壬 combine year · 未戌 punishment,break day · daeun 庚戌: 未戌 punishment,break
+month 庚子 from 2026-12-06 (began today) · next 辛丑 from 2027-01-05
+  庚子 A (Companion/Hurting Officer): 庚乙 combine year · 子卯 punishment month | B (Eating God/Direct Wealth): 子申 half-trine year (辰 absent) · 子未 harm,resentment month · 子酉 break hour
+months ahead (start date · month pillar · A | B relations to natal):
+  2027-01-05 辛丑 A: 辛乙 clash year · 丑子 union day | B: 丑未 clash month · 丑戌 punishment day · 丑酉 half-trine hour (巳 absent)
+  2027-02-03 壬寅 A: 寅亥 union,break year | B: 寅申 clash year · 壬丁 combine month · 寅酉 resentment hour
+  2027-03-05 癸卯 A: 卯亥 half-trine year (未 not in year/month/day) · 卯子 punishment day | B: 卯申 resentment year · 癸丁 clash month · 卯未 half-trine month (亥 absent) · 癸戊 combine day · 卯戌 union day · 卯酉 clash hour
+  2027-04-04 甲辰 A: 辰亥 resentment year · 甲己 combine month · 辰卯 harm month · 甲庚 clash day · 辰子 half-trine day (申 not in year/month/day) · void 辰 | B: 辰戌 clash day · 辰酉 union hour · void 辰
+  2027-05-05 乙巳 A: 巳亥 clash year · 乙庚 combine day · void 巳 | B: 巳申 union,punishment,break year · 巳戌 resentment day · 乙辛 clash hour · 巳酉 half-trine hour (丑 absent) · void 巳
+  2027-06-05 丙午 A: 午卯 break month · 午子 clash day | B: 丙壬 clash year · 午未 union month · 午戌 half-trine day (寅 absent) · 丙辛 combine hour
+  2027-07-07 丁未 A: 未子 harm,resentment day · 未亥卯 trine year,month (Wood) | B: 丁壬 combine year · 未戌 punishment,break day
+  2027-08-07 戊申 A: 申亥 harm year · 申卯 resentment month · 申子 half-trine day (辰 not in year/month/day) | B: no natal relation
+  2027-09-07 己酉 A: 酉卯 clash month · 酉子 break day | B: 酉戌 harm day · 酉酉 punishment hour
+  2027-10-08 庚戌 A: 庚乙 combine year · 戌卯 union month | B: 戌未 punishment,break month · 戌酉 harm hour
+  2027-11-07 辛亥 A: 辛乙 clash year · 亥亥 punishment year · 亥卯 half-trine month (未 not in year/month/day) | B: 亥申 harm year
+eclipses (next 12 months; natal contacts ≤3°; eclipse@H = that person's house):
+  2027-02-06 annular solar Aquarius 17°: A none | B Mercury [opposition] 0.28°, Saturn [conjunction] 1.28°, Pluto [square] 2.54°, Lilith [conjunction] 2.63°, Vertex [opposition] 2.88° (eclipse@H1)
+  2027-02-20 penumbral lunar Virgo 1°: A Pluto [square] 1.39° | B none (eclipse@H8)
+  2027-07-18 penumbral lunar Capricorn 25°: A Neptune [conjunction] 1.03° | B none (eclipse@H1)
+  2027-08-02 total solar Leo 9°: A ~Venus [opposition] 0.60° | B Venus [conjunction] 0.20°, Chiron [conjunction] 1.57° (eclipse@H7)
+  2027-08-17 penumbral lunar Aquarius 24°: A ~Mercury [conjunction] 0.34° | B Mars [square] 2.49° (eclipse@H1)
+A slow transits (orb≤3° today):
+  Saturn(t) [sextile] Lilith 0.5° applying · station 2026-12-10 (0.5°) → separating · leaves orb 2027-02-02
+  Neptune(t) [trine] Pluto 1.0° applying · station 2026-12-12 (1.0°) → separating · leaves orb 2027-03-11
+  Node(t) [conjunction] ~Mercury 1.1° separating · leaves orb 2027-01-01
+  Saturn(t) [sextile] ~Venus 1.4° separating · station 2026-12-10 → applying · exact 2027-01-19 · leaves orb 2027-02-21
+  Neptune(t) [sextile] Uranus 2.4° applying · station 2026-12-12 (2.4°) → separating · leaves orb 2027-01-28
+  Jupiter(t) [opposition] ~Mercury 2.5° separating · station 2026-12-12 → applying · exact 2027-01-23 · leaves orb 2027-02-15
+  Uranus(t) [opposition] Pluto 2.6° applying · station 2027-02-08 (1.1°) → separating · leaves orb 2027-04-18
+A slow exacts (12 months, by body; R = retrograde pass):
+  Jupiter(t): [opposition] ~Mercury 2027-06-26 · [square] Pluto 2027-07-28 · [sextile] Node 2027-08-26 · [square] Lilith 2027-08-29 · [square] Jupiter 2027-10-02 · [opposition] Saturn 2027-10-07 · [opposition] ~Sun 2027-10-28 · [conjunction] Chiron 2027-11-21 · [trine] Neptune 2027-12-01
+  Saturn(t): [trine] Mars 2027-03-11 · [trine] Jupiter 2027-03-14 · [sextile] ~Mercury 2027-06-04, 2027-10-17 R · [square] Neptune 2027-06-09, 2027-10-11 R
+  Uranus(t): [conjunction] Lilith 2027-06-25 · [trine] ~Venus 2027-08-06, 2027-10-24 R
+  Pluto(t): [square] Node 2027-03-25, 2027-06-22 R
+  Node(t): [sextile] Jupiter 2027-05-19 · [opposition] Mars 2027-05-20 · [conjunction] ~Venus 2027-10-04 · [trine] Lilith 2027-10-27 · [square] Node 2027-10-30
+B slow transits (orb≤3° today):
+  Saturn(t) [square] ASC 0.4° applying · station 2026-12-10 (0.4°) → separating · leaves orb 2027-02-04
+  Jupiter(t) [square] Mars 0.4° separating · station 2026-12-12 → applying · exact 2026-12-29 · leaves orb 2027-01-30
+  Neptune(t) [square] Node 1.3° applying · station 2026-12-12 (1.3°) → separating · leaves orb 2027-03-03
+  Saturn(t) [trine] Venus 1.8° separating · station 2026-12-10 → applying · exact 2027-01-24 · leaves orb 2027-02-25
+  Neptune(t) [trine] Sun 2.4° applying · station 2026-12-12 (2.4°) → separating · leaves orb 2027-01-28
+  Node(t) [opposition] Vertex 2.8° applying · exact 2027-02-23 · leaves orb 2027-04-21
+B slow exacts (12 months, by body; R = retrograde pass):
+  Jupiter(t): [conjunction] Vertex 2027-02-22 R, 2027-06-01 · [opposition] Lilith 2027-02-24 R, 2027-05-30 · [square] Pluto 2027-02-25 R, 2027-05-29 · [conjunction] Mercury 2027-03-28 R, 2027-04-28 · [square] Mars 2027-07-08 · [trine] Node 2027-07-27 · [trine] ASC 2027-08-30 · [conjunction] Jupiter 2027-09-25 · [sextile] MC 2027-09-26 · [trine] Uranus 2027-10-06 · [trine] Neptune 2027-10-15 · [sextile] Pluto 2027-10-31 · [conjunction] Fortune 2027-11-27
+  Saturn(t): [trine] Chiron 2027-02-13 · [square] Uranus 2027-03-20 · [conjunction] Moon 2027-03-25 · [sextile] Saturn 2027-03-27 · [square] Neptune 2027-04-04 · [trine] Mercury 2027-04-04 · [sextile] Lilith 2027-04-28 · [trine] Vertex 2027-04-30
+  Uranus(t): [sextile] Venus 2027-08-22, 2027-10-08 R
+  Node(t): [conjunction] Lilith 2027-03-10 · [square] Pluto 2027-03-11 · [opposition] Mercury 2027-04-22 · [conjunction] Saturn 2027-05-04 · [sextile] Moon 2027-05-06 · [square] MC 2027-06-03 · [opposition] Chiron 2027-07-17, 2027-07-22, 2027-08-05, 2027-08-11, 2027-08-19 · [opposition] Venus 2027-10-01
+stations (12 months; R/D = turns retrograde/direct): Saturn D 2026-12-10 · Neptune D 2026-12-12 · Jupiter R 2026-12-12 · Mars R 2027-01-10 · Uranus D 2027-02-08 · Mercury R 2027-02-09 · Mercury D 2027-03-03 · Mars D 2027-04-01 · Jupiter D 2027-04-12 · Pluto R 2027-05-08 · Mercury R 2027-06-10 · Mercury D 2027-07-04 · Neptune R 2027-07-09 · Saturn R 2027-08-09 · Uranus R 2027-09-15 · Mercury R 2027-10-07 · Pluto D 2027-10-17 · Mercury D 2027-10-28

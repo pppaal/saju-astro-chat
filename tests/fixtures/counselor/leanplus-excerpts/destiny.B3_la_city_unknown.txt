@@ -1,0 +1,154 @@
+<birth_data>
+[Meta] birthDate: 1995-03-10 | birthTime: 09:15 | gender: M | location: unknown | timezone: America/Los_Angeles | birthTimeUnknown: false | birthCityUnknown: true
+# Birth city unknown — avoid location-dependent conclusions.
+
+## SAJU
+
+day_master: 庚 (yang Metal) weak rooted · 5-band: weak
+elements: 木2 火1 土1 金2 水2
+yongsin: Earth(Balancing) | fav:Metal foe:Fire rival:Wood
+geokguk: Jeongjae (Direct-wealth) structure (confidence high)
+
+pillars:
+  year 乙亥 Direct Wealth/Eating God
+  month 己卯 Direct Resource/Direct Wealth
+  day 庚子 Self/Hurting Officer
+  hour 辛巳 Rob Wealth/Seven Killings
+
+hidden_stems:
+  亥: 戊·甲·壬
+  卯: 乙
+  子: 癸
+  巳: 戊·庚·丙
+
+void pair (day pillar): 辰巳
+combos:
+  Void 巳[hour]
+  亥-卯 Branch half-trine (Wood; 未 absent)
+  乙-庚 Stem combine → Metal
+  亥-巳 Branch clash [year↔hour]
+  卯-子 Branch punishment [month↔day]
+  乙-辛 Stem clash [year↔hour]
+
+sinsal: Disgrace Star(year, legal/gossip trouble) / General Star(day, authority, leadership) / Grand Polarity Star(year, hidden fortune) / Literary Star(year, study, creativity) / Heavenly Granary Star(year, material stability) / Solitary Star(hour, solitary streak) / Literary Arts Star(hour, writing talent) / Scholar's Hall(hour, scholarship) / Hidden Stipend(hour, hidden support)
+12 stages (rel. to day master 庚): year illness · month conception · day death · hour birth
+ten-gods dist: Rob Wealth 1 / Eating God 1 / Hurting Officer 1 / Direct Wealth 2 / Seven Killings 1 / Direct Resource 1
+
+
+## ASTRO
+
+planets (sign·house·dignity):
+  Sun Pisces
+  Moon Cancer [domicile]
+  Mercury Aquarius
+  Venus Aquarius
+  Mars Leo R
+  Jupiter Sagittarius [domicile]
+  Saturn Pisces
+  Uranus Capricorn
+  Neptune Capricorn
+  Pluto Sagittarius R
+  True Node Scorpio R
+  points: Chiron Virgo · Lilith Gemini · South Node Taurus
+
+natal tight (0-2°):
+  Mars [trine] Jupiter 0.2°
+  Jupiter [square] Saturn 0.9°
+  Uranus [sextile] Pluto 1.4°
+natal wide (2-5°):
+  Venus [square] True Node 2.4°
+  Moon [trine] True Node 3.0°
+  Sun [conjunction] Saturn 4.1°
+  Uranus [conjunction] Neptune 4.3°
+
+## LEGEND
+- astro symbols: R retrograde / (t) current transit / P-Sun, P-Moon = secondary progression / [domicile]/[exaltation]/[detriment]/[fall] = essential dignity
+- transits: "exact D" / "station D" / "leaves orb D" = the day it happens (orb 3°); fast/slow exacts = every other exact transit-to-natal aspect in the window.
+- dates: all YYYY-MM-DD; a period runs from its "from" date until the "next … from" date.
+- ★ Age anchor: use the [Age today] X line as the *current age*. The [daeun] entries like '31~40 甲戌' are the *start~end range* of that 10-yr cycle, NOT the current age. All ages (daeun, profection, current) are *international age* — the saju/astro stack uses one convention everywhere.
+- ★ Ten-gods anchor: every (X/Y) parens in [Timing] (daeun `32~41 甲戌(now Direct Wealth/Direct Resource)`, year/month-luck & iljin trailing (X/Y), each row of the daily block) are *ten-gods relative to user's day master 庚* (stem/branch).
+
+</birth_data>
+<daily_context>
+# Today: 2026-12-06 (dates: America/Los_Angeles)
+
+## TIMING
+
+daeun: 1~10 戊寅 / 11~20 丁丑 / 21~30 丙子 / 31~40 乙亥(now Direct Wealth/Eating God) / 41~50 甲戌 / 51~60 癸酉 / 61~70 壬申 / 71~80 辛未 / 81~90 庚午 / 91~100 己巳
+daeun now 乙亥 from 2026-03-10 · next 甲戌 from 2036-03-10
+Annual 2026 丙午 (Seven Killings/Direct Officer = Officer-Killings Mix) from 2026-02-03 · next 2027 丁未 (Direct Officer/Direct Resource) from 2027-02-03 · 丁未 to natal: 未子 harm,resentment day · 未亥卯 trine year,month (Wood)
+Monthly 庚子 (Companion/Hurting Officer) from 2026-12-06 (began today) · next 辛丑 from 2027-01-05
+cross:
+  Decade 亥 ↔ year 亥 Branch punishment (亥亥刑 / Hai-Hai Punishment)
+  Decade 亥 ↔ month 卯 Branch half-trine (Wood; 未 absent)
+  Decade 乙 ↔ day 庚 Stem combine (combine→Metal)
+  Decade 乙 ↔ hour 辛 Stem clash
+  Decade 亥 ↔ hour 巳 Branch clash
+  Annual 午 ↔ month 卯 Branch break
+  Annual 午 ↔ day 子 Branch clash
+  Annual 丙 ↔ hour 辛 Stem combine (combine→Water)
+  Monthly 庚 ↔ year 乙 Stem combine (combine→Metal)
+  Monthly 子 ↔ month 卯 Branch punishment (子卯刑 / Zi-Mao Punishment)
+transits (orb≤3°):
+  Sun(t) [conjunction] Jupiter 0.1° separating · leaves orb 2026-12-09
+  Mercury(t) [conjunction] Pluto 0.1° separating · leaves orb 2026-12-08
+  Mars(t) [sextile] Moon 0.2° separating · leaves orb 2026-12-15
+  Sun(t) [trine] Mars 0.3° separating · leaves orb 2026-12-09
+  Saturn(t) [sextile] Lilith 0.5° applying · station 2026-12-10 (0.5°) → separating · leaves orb 2027-02-02
+  Moon(t) [trine] Sun 0.6° (today)
+  Sun(t) [square] Saturn 0.9° applying · exact 2026-12-07 · leaves orb 2026-12-10
+  Node(t) [conjunction] Mercury 1.0° separating · leaves orb 2027-01-03
+  Neptune(t) [trine] Pluto 1.0° applying · station 2026-12-12 (1.0°) → separating · leaves orb 2027-03-11
+  Saturn(t) [sextile] Venus 1.2° separating · station 2026-12-10 → applying · exact 2027-01-17 · leaves orb 2027-02-20
+  Neptune(t) [square] Moon 2.2° separating · station 2026-12-12 → applying · exact 2027-03-16 · station 2027-07-09 → applying · station 2027-12-15 (0.1°) → separating · leaves orb 2028-04-07
+  Neptune(t) [sextile] Uranus 2.4° applying · station 2026-12-12 (2.4°) → separating · leaves orb 2027-01-28
+  Uranus(t) [opposition] Pluto 2.6° applying · station 2027-02-08 (1.1°) → separating · leaves orb 2027-04-18
+  Jupiter(t) [opposition] Mercury 2.7° separating · station 2026-12-12 → applying · exact 2027-01-24 · leaves orb 2027-02-16
+fast exacts (14 days):
+  2026-12-09 Venus(t) [trine] Moon
+  2026-12-10 Mercury(t) [opposition] Lilith
+  2026-12-11 Sun(t) [square] Sun
+  2026-12-12 Mercury(t) [sextile] Venus
+  2026-12-13 Venus(t) [conjunction] Node
+  2026-12-15 Sun(t) [square] Chiron · Mercury(t) [trine] Mars · Mercury(t) [conjunction] Jupiter · Mars(t) [sextile] Node · Sun(t) [sextile] Mercury
+  2026-12-16 Mercury(t) [square] Saturn · Venus(t) [square] Venus
+  2026-12-18 Mars(t) [square] Lilith · Mercury(t) [square] Sun
+slow exacts (12 months, by body; R = retrograde pass):
+  Jupiter(t): [opposition] Mercury 2027-06-25 · [square] Pluto 2027-07-28 · [sextile] Moon 2027-08-12 · [sextile] Node 2027-08-26 · [square] Lilith 2027-08-29 · [square] Jupiter 2027-10-02 · [opposition] Saturn 2027-10-07 · [opposition] Sun 2027-10-28 · [conjunction] Chiron 2027-11-21 · [trine] Neptune 2027-12-01
+  Saturn(t): [trine] Mars 2027-03-12 · [trine] Jupiter 2027-03-14 · [sextile] Mercury 2027-06-02, 2027-10-19 R · [square] Neptune 2027-06-09, 2027-10-11 R
+  Uranus(t): [conjunction] Lilith 2027-06-25 · [trine] Venus 2027-08-02, 2027-10-29 R
+  Pluto(t): [square] Node 2027-03-25, 2027-06-22 R
+  Node(t): [sextile] Jupiter 2027-05-19 · [opposition] Mars 2027-05-20 · [conjunction] Venus 2027-10-11 · [trine] Lilith 2027-10-27 · [square] Node 2027-10-30
+stations (12 months; R/D = turns retrograde/direct): Saturn D 2026-12-10 · Neptune D 2026-12-12 · Jupiter R 2026-12-12 · Mars R 2027-01-10 · Uranus D 2027-02-08 · Mercury R 2027-02-09 · Mercury D 2027-03-03 · Mars D 2027-04-01 · Jupiter D 2027-04-12 · Pluto R 2027-05-08 · Mercury R 2027-06-10 · Mercury D 2027-07-04 · Neptune R 2027-07-09 · Saturn R 2027-08-09 · Uranus R 2027-09-15 · Mercury R 2027-10-07 · Pluto D 2027-10-17 · Mercury D 2027-10-28
+eclipses (next 12 months, natal contacts ≤3°):
+  2027-02-06 annular solar Aquarius 17°: none
+  2027-02-20 penumbral lunar Virgo 1°: Pluto [square] 1.39°
+  2027-07-18 penumbral lunar Capricorn 25°: Neptune [conjunction] 1.04°
+  2027-08-02 total solar Leo 9°: Venus [opposition] 0.74°
+  2027-08-17 penumbral lunar Aquarius 24°: Mercury [conjunction] 0.19°
+solar return 2026-03-09 (in force) · next return 2027-03-10
+progression: P-Sun Aries 21° / P-Moon Leo 28°
+
+## MONTHS AHEAD (solar-term start date, month pillar (ten-gods rel. to day master 庚): relations to natal year/month/day/hour)
+2027-01-05 辛丑 (Rob Wealth/Direct Resource): 辛乙 clash year · 丑子 union day
+2027-02-03 壬寅 (Eating God/Indirect Wealth): 寅亥 union,break year · 寅巳 punishment,harm hour
+2027-03-05 癸卯 (Hurting Officer/Direct Wealth): 卯亥 half-trine year (未 absent) · 卯子 punishment day
+2027-04-04 甲辰 (Indirect Wealth/Indirect Resource): 辰亥 resentment year · 甲己 combine month · 辰卯 harm month · 甲庚 clash day · 辰子 half-trine day (申 absent) · void 辰
+2027-05-05 乙巳 (Direct Wealth/Seven Killings): 巳亥 clash year · 乙庚 combine day · 乙辛 clash hour · void 巳
+2027-06-05 丙午 (Seven Killings/Direct Officer): 午卯 break month · 午子 clash day · 丙辛 combine hour
+2027-07-07 丁未 (Direct Officer/Direct Resource): 未子 harm,resentment day · 未亥卯 trine year,month (Wood)
+2027-08-07 戊申 (Indirect Resource/Companion): 申亥 harm year · 申卯 resentment month · 申子 half-trine day (辰 absent) · 申巳 union,punishment,break hour
+2027-09-07 己酉 (Direct Resource/Rob Wealth): 酉卯 clash month · 酉子 break day · 酉巳 half-trine hour (丑 absent)
+2027-10-08 庚戌 (Companion/Indirect Resource): 庚乙 combine year · 戌卯 union month · 戌巳 resentment hour
+2027-11-07 辛亥 (Rob Wealth/Eating God): 辛乙 clash year · 亥亥 punishment year · 亥卯 half-trine month (未 absent) · 亥巳 clash hour
+
+## DAILY (8 days · day pillar (ten-gods rel. to day master 庚) · relations to natal year/month/day/hour)
+2026-12-06 Sun (today) 甲寅 (Indirect Wealth/Indirect Wealth) · 寅亥 union,break year · 甲己 combine month · 甲庚 clash day · 寅巳 punishment,harm hour
+2026-12-07 Mon (tomorrow) 乙卯 (Direct Wealth/Direct Wealth) · 卯亥 half-trine year (未 absent) · 乙庚 combine day · 卯子 punishment day · 乙辛 clash hour
+2026-12-08 Tue 丙辰 (Seven Killings/Indirect Resource) · 辰亥 resentment year · 辰卯 harm month · 辰子 half-trine day (申 absent) · 丙辛 combine hour · void 辰
+2026-12-09 Wed 丁巳 (Direct Officer/Seven Killings) · 巳亥 clash year · void 巳
+2026-12-10 Thu 戊午 (Indirect Resource/Direct Officer) · 午卯 break month · 午子 clash day
+2026-12-11 Fri 己未 (Direct Resource/Direct Resource) · 未子 harm,resentment day · 未亥卯 trine year,month (Wood)
+2026-12-12 Sat 庚申 (Companion/Companion) · 庚乙 combine year · 申亥 harm year · 申卯 resentment month · 申子 half-trine day (辰 absent) · 申巳 union,punishment,break hour
+2026-12-13 Sun 辛酉 (Rob Wealth/Rob Wealth) · 辛乙 clash year · 酉卯 clash month · 酉子 break day · 酉巳 half-trine hour (丑 absent)
+</daily_context>
