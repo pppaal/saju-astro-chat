@@ -44,7 +44,9 @@ const VISITORS = {
     { day: '2026-06-21', pageviews: 120, visits: 40, loggedInVisits: 15, anonymousVisits: 25 },
   ],
   topPaths: [{ path: '/tarot', pageviews: 200, visits: 80 }],
-  topReferrers: [{ host: 'google.com', pageviews: 50, visits: 20 }],
+  topReferrers: [
+    { host: 'Google', hosts: ['google.com', 'www.google.com'], pageviews: 50, visits: 20 },
+  ],
   devices: [{ device: 'mobile', visits: 200 }],
 }
 
@@ -67,7 +69,8 @@ describe('VisitorsClient', () => {
     expect(screen.getByText('국가/지역별')).toBeInTheDocument()
     expect(screen.getByText('인기 경로')).toBeInTheDocument()
     expect(screen.getByText('/tarot')).toBeInTheDocument()
-    expect(screen.getByText('google.com')).toBeInTheDocument()
+    expect(screen.getByText('Google')).toBeInTheDocument()
+    expect(screen.getByText('google.com, www.google.com')).toBeInTheDocument()
     expect(screen.getByText(/mobile/)).toBeInTheDocument()
   })
 

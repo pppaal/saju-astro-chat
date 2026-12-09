@@ -77,7 +77,9 @@ describe('GET /api/admin/visitors', () => {
       // top paths
       .mockResolvedValueOnce([{ path: '/tarot', pageviews: 50n, visits: 20n }])
       // referrers
-      .mockResolvedValueOnce([{ host: 'google.com', pageviews: 30n, visits: 12n }])
+      .mockResolvedValueOnce([
+        { source: 'Google', hosts: ['google.com', 'www.google.com'], pageviews: 30n, visits: 12n },
+      ])
       // devices
       .mockResolvedValueOnce([
         { device: 'mobile', visits: 28n },
@@ -152,7 +154,16 @@ describe('GET /api/admin/visitors', () => {
     expect(sqlOf(5).text).toContain('yesterday_same_time_visits')
     expect(sqlOf(5).values).toContainEqual(new Date('2026-06-10T12:00:00Z'))
     expect(data.topPaths[0]).toMatchObject({ path: '/tarot', visits: 20 })
-    expect(data.topReferrers[0]).toMatchObject({ host: 'google.com', visits: 12 })
+    expect(data.topReferrers[0]).toEqual({
+      host: 'Google',
+      hosts: ['google.com', 'www.google.com'],
+      pageviews: 30,
+      visits: 12,
+    })
+    // 유입 출처는 호스트가 아니라 출처 단위로 묶는다
+    const refQ = vi.mocked(prisma.$queryRaw).mock.calls[3][0] as any
+    expect(refQ.strings.join('?')).toContain('CASE WHEN lower("referrerHost") ~')
+    expect(refQ.strings.join('?')).toContain('GROUP BY 1')
     expect(data.devices).toHaveLength(2)
   })
 

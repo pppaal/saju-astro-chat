@@ -12,6 +12,8 @@ interface DailyRow {
 interface NameRow {
   path?: string
   host?: string
+  /** 출처로 묶인 원래 호스트들(유입 출처만). */
+  hosts?: string[]
   pageviews: number
   visits: number
 }
@@ -374,7 +376,7 @@ export default function VisitorsClient() {
           <div className="grid gap-6 lg:grid-cols-2">
             <ListCard title="인기 경로" rows={data.topPaths} keyField="path" empty="데이터 없음" />
             <ListCard
-              title="유입 출처 (외부 referrer)"
+              title="유입 출처 (외부 referrer · 출처별)"
               rows={data.topReferrers}
               keyField="host"
               empty="외부 유입 기록 없음 (직접 방문/검색 등)"
@@ -462,7 +464,14 @@ function ListCard({
           {rows.map((r) => (
             <li key={r[keyField]} className="text-sm">
               <div className="flex items-baseline justify-between gap-2">
-                <span className="truncate font-mono text-[13px] text-stone-700">{r[keyField]}</span>
+                <span className="min-w-0 truncate font-mono text-[13px] text-stone-700">
+                  {r[keyField]}
+                  {r.hosts &&
+                    r.hosts.length > 0 &&
+                    !(r.hosts.length === 1 && r.hosts[0] === r[keyField]) && (
+                      <span className="ml-1 text-[11px] text-stone-400">{r.hosts.join(', ')}</span>
+                    )}
+                </span>
                 <span className="shrink-0 font-mono tabular-nums text-stone-500">
                   {num(r.visits)}
                   <span className="ml-1 text-[11px] text-stone-400">· PV {num(r.pageviews)}</span>

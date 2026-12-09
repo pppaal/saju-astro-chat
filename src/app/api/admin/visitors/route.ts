@@ -29,6 +29,7 @@ import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
 import { runWithConcurrency } from '@/lib/utils/concurrency'
 import { DAY_MS, kstDayKeys, kstStartOfDay, kstWindowStart } from '@/lib/admin/businessDay'
+import { referrerSourceSql } from '@/lib/admin/referrerSource'
 
 export const dynamic = 'force-dynamic'
 
@@ -175,9 +176,11 @@ export const GET = withApiMiddleware(
         `),
             () =>
               prisma.$queryRaw<Array<Record<string, unknown>>>(Prisma.sql`
-          SELECT "referrerHost" AS host, COUNT(*) AS pageviews, COUNT(DISTINCT "visitorId") AS visits
+          SELECT ${referrerSourceSql()} AS source,
+            COUNT(*) AS pageviews, COUNT(DISTINCT "visitorId") AS visits,
+            array_agg(DISTINCT lower("referrerHost")) AS hosts
           FROM "PageView" WHERE "createdAt" >= ${since} AND "referrerHost" IS NOT NULL
-          GROUP BY "referrerHost" ORDER BY visits DESC LIMIT 10
+          GROUP BY 1 ORDER BY visits DESC LIMIT 10
         `),
             () =>
               prisma.$queryRaw<Array<Record<string, unknown>>>(Prisma.sql`
@@ -335,8 +338,10 @@ export const GET = withApiMiddleware(
           pageviews: num(r.pageviews),
           visits: num(r.visits),
         })),
+        // 출처 단위(Google·Threads…)로 묶은 유입. hosts = 묶인 원래 호스트들.
         topReferrers: referrerRows.map((r) => ({
-          host: String(r.host),
+          host: String(r.source ?? r.host),
+          hosts: Array.isArray(r.hosts) ? (r.hosts as unknown[]).map(String).slice(0, 5) : [],
           pageviews: num(r.pageviews),
           visits: num(r.visits),
         })),
