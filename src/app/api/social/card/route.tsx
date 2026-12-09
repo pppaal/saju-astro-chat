@@ -4,6 +4,11 @@
 // 크게 박은 브랜디드 카드를 서버사이드(satori/next-og, 브라우저 불필요)로 렌더한다.
 // generateDrafts 가 cardImage 로 이 URL 을 싣고, publish 어댑터가 image_url 로 발행한다.
 // 파라미터로만 렌더 → 같은 입력=같은 이미지(CDN 캐시 가능). 한글은 loadOgFonts 서브셋.
+//
+// 변형(s=…): 기본(없음) = 위 단일 카드(출력 불변). s=slide = IG 캐러셀 한 장
+// (1080×1350, i/n 페이지 표시, fmt=jpg 면 JPEG — IG 캐러셀은 JPEG 만 받음),
+// s=beat = 키네틱 릴스 프레임(1080×1920, 큰 가운데 문구). 셋 다 같은 팔레트·폰트·
+// 강조색·글리프 워터마크·bg 허용목록. 사람·얼굴·로고·브랜드 마크는 어떤 변형에도 없다.
 
 import { ImageResponse } from 'next/og'
 import { enabledLocale } from '@/i18n/localeSwitch'
@@ -13,6 +18,7 @@ import { SOCIAL_CATEGORIES, type SocialCategory } from '@/lib/social/types'
 import { siteBaseUrl } from '@/lib/tarot/shareLink'
 import { rateLimit } from '@/lib/rateLimit'
 import { getClientIp } from '@/lib/request-ip'
+import { logger } from '@/lib/logger'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -65,12 +71,17 @@ export async function GET(req: Request): Promise<Response> {
   }
 
   const url = new URL(req.url)
+  // 캐러셀 슬라이드·키네틱 릴스 프레임 변형 — 기본 카드(아래) 경로는 그대로.
+  const variant = url.searchParams.get('s')
+  if (variant === 'slide') return renderSlide(url)
+  if (variant === 'beat') return renderBeat(url)
   const vRaw = url.searchParams.get('v') || 'saju'
   const v: SocialCategory = (SOCIAL_CATEGORIES as readonly string[]).includes(vRaw)
     ? (vRaw as SocialCategory)
     : 'saju'
-  // 로케일 스위치 — 영어 전용(KO_ENABLED=false) 중엔 lang 이 없거나 'ko' 여도 영어 카드.
-  const isKo = enabledLocale(url.searchParams.get('lang'), 'ko') === 'ko'
+  // 소셜은 영어 전용(미국 독자) — lang 이 없으면 영어. 한국어 카드는 lang=ko 를 명시할 때만,
+  // 그리고 로케일 스위치가 KO 를 켤 때만(KO_ENABLED=false 동안엔 lang=ko 여도 영어 카드).
+  const isKo = enabledLocale(url.searchParams.get('lang'), 'en') === 'ko'
   const title = clamp(url.searchParams.get('t') || '', 42)
   // 후크가 비면 제목을 헤드라인으로 승격(빈 카드 방지). 영어는 덜 촘촘해 max 를 넉넉히.
   const hook = clampWords(url.searchParams.get('h') || title, isKo ? 54 : 66)
@@ -213,4 +224,376 @@ export async function GET(req: Request): Promise<Response> {
     </div>,
     { ...SIZE, fonts: fonts.length ? fonts : undefined }
   )
+}
+
+/* ===================== 변형: 캐러셀 슬라이드 · 릴스 비트 ===================== */
+
+const SLIDE_SIZE = { width: 1080, height: 1350 }
+const BEAT_SIZE = { width: 1080, height: 1920 }
+// 캐러셀 상한(IG API 10장) — 페이지 표시 파라미터 클램프용.
+const MAX_SLIDES = 10
+
+function intParam(raw: string | null, min: number, max: number, fallback: number): number {
+  const n = parseInt(raw || '', 10)
+  if (!Number.isFinite(n)) return fallback
+  return Math.min(max, Math.max(min, n))
+}
+
+interface VariantLook {
+  v: SocialCategory
+  isKo: boolean
+  glyph: string
+  bg: string | null
+  accent: string
+  soft: string
+  eyebrow: string
+  domain: string
+}
+
+// 소셜(EN 전용) 용이라 lang 미지정 = en — 기본 카드와 같다.
+function variantLook(url: URL): VariantLook {
+  const vRaw = url.searchParams.get('v') || 'saju'
+  const v: SocialCategory = (SOCIAL_CATEGORIES as readonly string[]).includes(vRaw)
+    ? (vRaw as SocialCategory)
+    : 'saju'
+  const isKo = enabledLocale(url.searchParams.get('lang'), 'en') === 'ko'
+  const bgRaw = url.searchParams.get('bg') || ''
+  return {
+    v,
+    isKo,
+    glyph: clamp(url.searchParams.get('g') || '', 4),
+    // 기본 카드와 같은 허용목록 — 우리 Blob 스토어 URL 만(SSRF/악용 차단).
+    bg: bgRaw && isAllowedCardBg(bgRaw) ? bgRaw : null,
+    accent: ACCENT[v],
+    soft: SOFT[v],
+    eyebrow: isKo ? '사주 × 별자리' : 'KOREAN ASTROLOGY × ZODIAC',
+    domain: siteBaseUrl()
+      .replace(/^https?:\/\//, '')
+      .replace(/\/$/, ''),
+  }
+}
+
+/** 배경 레이어(그라데이션 위: AI 배경+어두운 막 / 오라 글로우 / 글리프 워터마크). */
+function backdrop(
+  look: VariantLook,
+  size: { width: number; height: number },
+  overlay: string,
+  glyphPx: number
+) {
+  return [
+    look.bg ? (
+      // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text -- satori(ImageResponse) 렌더러는 원시 <img> 만 지원하고 alt 는 무의미(출력물이 이미지)
+      <img
+        key="bg"
+        src={look.bg}
+        width={size.width}
+        height={size.height}
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          width: '100%',
+          height: '100%',
+          objectFit: 'cover',
+        }}
+      />
+    ) : null,
+    look.bg ? (
+      <div
+        key="shade"
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          width: '100%',
+          height: '100%',
+          display: 'flex',
+          background: overlay,
+        }}
+      />
+    ) : null,
+    !look.bg ? (
+      <div
+        key="aura"
+        style={{
+          position: 'absolute',
+          top: -320,
+          right: -220,
+          width: 1000,
+          height: 1000,
+          display: 'flex',
+          background: `radial-gradient(closest-side, ${look.soft}0.22) 0%, ${look.soft}0) 72%)`,
+        }}
+      />
+    ) : null,
+    look.glyph ? (
+      <div
+        key="glyph"
+        style={{
+          position: 'absolute',
+          right: -30,
+          bottom: -140,
+          display: 'flex',
+          fontSize: look.glyph.length >= 2 ? Math.round(glyphPx * 0.72) : glyphPx,
+          lineHeight: 1,
+          fontFamily: 'HeavyKR, sans-serif',
+          color: `${look.soft}0.13)`,
+        }}
+      >
+        {look.glyph}
+      </div>
+    ) : null,
+  ]
+}
+
+const ROOT_STYLE = {
+  position: 'relative' as const,
+  width: '100%',
+  height: '100%',
+  display: 'flex',
+  background: 'linear-gradient(158deg, #16111f 0%, #0b0812 54%, #180a16 100%)',
+  color: '#f3eee6',
+  fontFamily: 'NotoKR, sans-serif',
+}
+
+/**
+ * fmt=jpg — PNG 렌더를 sharp 로 JPEG(품질 90) 변환. IG 캐러셀 image_url 은 JPEG 만
+ * 받는다(문서 기준). sharp 는 렌더할 때만 로드한다(기본 카드 경로 무영향). 변환이
+ * 실패하면 PNG 그대로 — 발행 측은 캐러셀 실패 시 단일 이미지로 폴백한다.
+ */
+async function toJpeg(res: Response): Promise<Response> {
+  const cacheControl = res.headers.get('cache-control') || 'public, max-age=86400'
+  let png: Buffer
+  try {
+    png = Buffer.from(await res.arrayBuffer())
+  } catch (error) {
+    logger.warn('[social/card] slide render failed', {
+      error: error instanceof Error ? error.message : String(error),
+    })
+    return new Response('render failed', { status: 500 })
+  }
+  try {
+    const sharp = (await import('sharp')).default
+    const jpg = await sharp(png).flatten({ background: '#0b0812' }).jpeg({ quality: 90 }).toBuffer()
+    return new Response(new Uint8Array(jpg), {
+      headers: { 'content-type': 'image/jpeg', 'cache-control': cacheControl },
+    })
+  } catch (error) {
+    logger.warn('[social/card] jpeg conversion failed — serving png', {
+      error: error instanceof Error ? error.message : String(error),
+    })
+    return new Response(new Uint8Array(png), {
+      headers: { 'content-type': 'image/png', 'cache-control': cacheControl },
+    })
+  }
+}
+
+/** s=slide — IG 캐러셀 한 장(1080×1350). k=cover|detail|cta, t=제목, b=본문, i/n=페이지. */
+async function renderSlide(url: URL): Promise<Response> {
+  const look = variantLook(url)
+  const total = intParam(url.searchParams.get('n'), 1, MAX_SLIDES, 1)
+  const index = intParam(url.searchParams.get('i'), 1, total, 1)
+  const kRaw = url.searchParams.get('k')
+  const kind: 'cover' | 'detail' | 'cta' = kRaw === 'cover' || kRaw === 'cta' ? kRaw : 'detail'
+  const heading = clampWords(url.searchParams.get('t') || '', 70)
+  const body = kind === 'cta' ? '' : clampWords(url.searchParams.get('b') || '', 180)
+  const pager = `${index}/${total}`
+  const swipe = look.isKo ? '넘겨 보기' : 'Swipe'
+  const ctaLine = look.isKo
+    ? `생일만 넣으면 무료로 · ${look.domain}`
+    : `Free — just your birthday · ${look.domain}`
+  const label = kind === 'detail' ? String(Math.max(1, index - 1)).padStart(2, '0') : ''
+  const len = heading.length
+  const headingSize =
+    kind === 'cover'
+      ? len <= 22
+        ? 96
+        : len <= 40
+          ? 82
+          : 70
+      : kind === 'cta'
+        ? 84
+        : len <= 30
+          ? 66
+          : len <= 50
+            ? 58
+            : 52
+  const footer = kind === 'cover' ? swipe : kind === 'cta' ? ctaLine : ''
+
+  const fonts = await loadOgFonts(look.eyebrow, heading, body, footer, label, pager, look.glyph)
+  const res = new ImageResponse(
+    <div style={ROOT_STYLE}>
+      {backdrop(
+        look,
+        SLIDE_SIZE,
+        kind === 'cover'
+          ? 'linear-gradient(180deg, rgba(11,8,18,0.55) 0%, rgba(11,8,18,0.35) 42%, rgba(11,8,18,0.82) 100%)'
+          : 'linear-gradient(180deg, rgba(11,8,18,0.80) 0%, rgba(11,8,18,0.86) 100%)',
+        560
+      )}
+      <div
+        style={{
+          position: 'relative',
+          width: '100%',
+          height: '100%',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          padding: 88,
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ fontSize: 33, letterSpacing: 1, color: look.accent, fontWeight: 700 }}>
+            {look.eyebrow}
+          </div>
+          <div style={{ fontSize: 29, color: '#8a8398', letterSpacing: 2 }}>DestinyPal</div>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 30 }}>
+          {kind === 'cta' ? (
+            <div
+              style={{
+                width: 120,
+                height: 8,
+                background: look.accent,
+                borderRadius: 4,
+                display: 'flex',
+              }}
+            />
+          ) : null}
+          {label ? (
+            <div
+              style={{
+                display: 'flex',
+                fontSize: 46,
+                fontFamily: 'HeavyKR, sans-serif',
+                color: look.accent,
+                letterSpacing: 2,
+              }}
+            >
+              {label}
+            </div>
+          ) : null}
+          <div
+            style={{
+              display: 'flex',
+              fontSize: headingSize,
+              fontWeight: 800,
+              lineHeight: 1.14,
+              fontFamily: 'HeavyKR, sans-serif',
+              color: '#fbf7ef',
+            }}
+          >
+            {heading}
+          </div>
+          {body ? (
+            <div
+              style={{
+                display: 'flex',
+                fontSize: kind === 'cover' ? 37 : 40,
+                color: kind === 'cover' ? '#c3bccc' : '#ddd6e4',
+                lineHeight: 1.42,
+              }}
+            >
+              {body}
+            </div>
+          ) : null}
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
+            <div
+              style={{
+                width: 48,
+                height: 5,
+                background: look.accent,
+                borderRadius: 3,
+                display: 'flex',
+              }}
+            />
+            {footer ? <div style={{ fontSize: 30, color: '#a7afc0' }}>{footer}</div> : null}
+          </div>
+          <div style={{ fontSize: 29, color: '#8a8398', letterSpacing: 2 }}>{pager}</div>
+        </div>
+      </div>
+    </div>,
+    { ...SLIDE_SIZE, fonts: fonts.length ? fonts : undefined }
+  )
+  return url.searchParams.get('fmt') === 'jpg' ? toJpeg(res) : res
+}
+
+/** s=beat — 키네틱 릴스 프레임(1080×1920 PNG). 큰 가운데 문구, 릴스 UI 안전 여백. */
+async function renderBeat(url: URL): Promise<Response> {
+  const look = variantLook(url)
+  const text = clampWords(url.searchParams.get('t') || '', 60)
+  const len = text.length
+  const textSize = len <= 16 ? 122 : len <= 28 ? 106 : len <= 44 ? 90 : 78
+
+  const fonts = await loadOgFonts(look.eyebrow, text, look.glyph)
+  const res = new ImageResponse(
+    <div style={ROOT_STYLE}>
+      {backdrop(
+        look,
+        BEAT_SIZE,
+        'linear-gradient(180deg, rgba(11,8,18,0.72) 0%, rgba(11,8,18,0.62) 50%, rgba(11,8,18,0.86) 100%)',
+        720
+      )}
+      <div
+        style={{
+          position: 'relative',
+          width: '100%',
+          height: '100%',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          // 릴스 UI(상단 탭·하단 캡션/버튼)에 가리지 않는 안전 여백.
+          padding: '210px 96px 380px 96px',
+        }}
+      >
+        <div style={{ fontSize: 34, letterSpacing: 1, color: look.accent, fontWeight: 700 }}>
+          {look.eyebrow}
+        </div>
+
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 44,
+            width: '100%',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'center',
+              textAlign: 'center',
+              width: '100%',
+              fontSize: textSize,
+              fontWeight: 800,
+              lineHeight: 1.12,
+              fontFamily: 'HeavyKR, sans-serif',
+              color: '#fbf7ef',
+            }}
+          >
+            {text}
+          </div>
+          <div
+            style={{
+              width: 96,
+              height: 8,
+              background: look.accent,
+              borderRadius: 4,
+              display: 'flex',
+            }}
+          />
+        </div>
+
+        <div style={{ fontSize: 32, color: '#8a8398', letterSpacing: 2 }}>DestinyPal</div>
+      </div>
+    </div>,
+    { ...BEAT_SIZE, fonts: fonts.length ? fonts : undefined }
+  )
+  return url.searchParams.get('fmt') === 'jpg' ? toJpeg(res) : res
 }

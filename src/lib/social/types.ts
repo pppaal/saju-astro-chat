@@ -64,13 +64,64 @@ export interface SocialVariant {
   externalId?: string
   /** 발행 실패 사유(있으면). */
   publishError?: string
+  /**
+   * 마지막 실패의 결과가 불명(5xx·네트워크 — 실제로 게시됐을 수 있음). 자동 발행은 이
+   * 초안×플랫폼을 다시 고르지 않는다(중복 게시 방지) — 어드민이 확인 후 수동 처리.
+   */
+  publishUncertain?: boolean
   /** 수집된 성과 지표(있으면). */
   metrics?: SocialPostMetrics
+  /** ISO time the publish succeeded (set by the publisher). */
+  publishedAt?: string
+  /** What was actually published (set by the publisher). */
+  mediaKind?: 'text' | 'image' | 'carousel' | 'reel'
+}
+
+/**
+ * 같은 카테고리의 두 번째 초안 슬롯 — A = 기본(classic) 각도, B = 포맷 실험
+ * 각도(질문·리스트·미신vs사실 등). 구버전 초안(angle 없음)은 A 로 간주.
+ */
+export type SocialAngle = 'A' | 'B'
+
+export const SOCIAL_ANGLES: readonly SocialAngle[] = ['A', 'B']
+
+export type SocialFormat =
+  | 'classic' // angle A (today's angle)
+  | 'question' // poll-style question, never asks for birth data
+  | 'send_to' // "send this to the … who …"
+  | 'myth_fact' // myth vs fact
+  | 'list3' // list of 3
+  | 'this_or_that' // two-option pick
+  | 'save_for_later' // do / hold-off checklist
+
+/** best-of-N 심사 결과(어드민·발행 정렬용). 판정 실패/미심사면 점수 0. */
+export interface SocialJudgeScores {
+  /** 0-10 winner score. */
+  instagram: number
+  /** 0-10 winner score. */
+  threads: number
+  /** How many valid candidates were judged (1 in lean). */
+  candidates: number
+  /** ≤ 200 chars, admin-only. */
+  rationale?: string
+}
+
+/** IG 캐러셀 한 장 — 코드 렌더(카드 라우트), 문구만 Claude. */
+export interface SocialSlide {
+  kind: 'cover' | 'detail' | 'cta'
+  heading: string
+  body?: string
+}
+
+/** 키네틱 릴스 한 비트(한 화면 문구 + 노출 초). */
+export interface SocialReelBeat {
+  text: string
+  seconds: number
 }
 
 export interface SocialPostDraft {
   id: string
-  /** 콘텐츠 기준일 (YYYY-MM-DD, KST). */
+  /** 콘텐츠 기준일 (YYYY-MM-DD) — America/New_York 소셜 하루(dayKey.ts). 구버전은 KST. */
   date: string
   locale: 'ko' | 'en'
   /** 콘텐츠 버티컬 — 구버전 초안엔 없음(타로로 간주). */
@@ -87,9 +138,47 @@ export interface SocialPostDraft {
   status: SocialDraftStatus
   createdAt: string
   updatedAt: string
+  /** undefined ⇒ 'A' (legacy drafts). */
+  angle?: SocialAngle
+  /** undefined ⇒ 'classic'. */
+  format?: SocialFormat
+  /** subject.keywordsEn snapshot — 엔진 디테일(비주얼이 그대로 재사용). */
+  subjectDetails?: string[]
+  /** 카피 출처 — Claude 또는 결정론 템플릿(예산 off + 템플릿 폴백). */
+  copySource?: 'llm' | 'template'
+  judge?: SocialJudgeScores
+  /** IG 캐러셀 슬라이드(검증됨). */
+  slides?: SocialSlide[]
+  /** Relative /api/social/card?... URLs (JPEG), same order as slides. */
+  slideImageUrls?: string[]
+  /** 키네틱 릴스 비트(검증됨). */
+  beats?: SocialReelBeat[]
+  /** videoUrl 과 함께 기록 — 어떤 방식으로 렌더된 릴스인지. */
+  videoKind?: 'kinetic' | 'kenburns'
+  /**
+   * 어드민 에이전트가 추가로 쓴 초안의 번호(그 날짜·카테고리 안에서 1, 2, …). 있으면 슬롯 키가
+   * `${category}:${angle}:x${n}` 이라 매일 12 슬롯 채우기·교체가 건드리지 않는다. Redis JSON 전용.
+   */
+  extraIndex?: number
 }
 
 /** 구버전 초안(category 없음)을 타로로 간주하는 헬퍼. */
 export function draftCategory(d: SocialPostDraft): SocialCategory {
   return d.category ?? 'tarot'
+}
+
+/** 구버전 초안(angle 없음)은 A. */
+export function draftAngle(d: SocialPostDraft): SocialAngle {
+  return d.angle ?? 'A'
+}
+
+/**
+ * 하루 안의 슬롯 키 — `${category}:${angle}`. 슬롯당 초안 1건이 원칙.
+ * 에이전트 추가 초안(extraIndex)은 `${category}:${angle}:x${extraIndex}` — 기본 슬롯과 겹치지 않는다.
+ */
+export function draftSlotKey(d: SocialPostDraft): string {
+  const base = `${draftCategory(d)}:${draftAngle(d)}`
+  return typeof d.extraIndex === 'number' && Number.isFinite(d.extraIndex) && d.extraIndex > 0
+    ? `${base}:x${d.extraIndex}`
+    : base
 }

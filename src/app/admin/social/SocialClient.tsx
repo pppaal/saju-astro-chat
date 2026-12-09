@@ -1,22 +1,29 @@
 'use client'
 
-// 소셜 콘텐츠 콘솔 — 상단 성과 대시보드(발행 수·조회수·베스트 글) + 카테고리
-// 탭(타로/사주/점성/궁합/캘린더) + 날짜별 초안 검토/편집/발행. 발행된 Threads
-// 게시물은 insights API 로 조회수·좋아요를 수집해 카드에 표시한다.
+// 소셜 콘텐츠 콘솔 — 상단 성과 대시보드(발행 수·조회수·베스트 글) + 자동화 상태
+// 패널(Claude 예산·발행 진행·댓글 답글·플래그 댓글·비주얼·플레이북) + 카테고리
+// 탭 + 날짜별 초안 검토/편집/발행. 날짜는 소셜 하루(미국 동부, dayKey.ts) 기준.
+// 발행된 Threads·IG 게시물은 insights API 로 조회수·좋아요를 수집해 카드에 표시한다.
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   CATEGORY_META,
   SOCIAL_CATEGORIES,
   SOCIAL_PLATFORMS,
+  draftAngle,
   draftCategory,
   type SocialCategory,
+  type SocialFormat,
   type SocialPostDraft,
   type SocialVariant,
   type SocialPlatform,
   type SocialDraftStatus,
 } from '@/lib/social/types'
+import { socialDayKey } from '@/lib/social/dayKey'
 import type { SocialSummary } from '@/lib/social/insights'
+import type { SocialStatus } from '@/lib/social/status'
+import PauseControls, { PauseChip } from '../agent/components/PauseControls'
 
 interface PublishResult {
   ok: boolean
@@ -24,6 +31,12 @@ interface PublishResult {
   url?: string
   error?: string
   skipped?: string
+}
+
+// 손 게시 결과 + 일시정지 경고(정지 중이어도 막지 않는다 — 알리기만).
+interface PublishOutcome {
+  results: PublishResult[]
+  pausedWarning: string | null
 }
 
 const PLATFORM_LABEL: Record<SocialPlatform, string> = {
@@ -45,9 +58,65 @@ const STATUS_LABEL: Record<SocialDraftStatus, string> = {
   published: '발행됨',
 }
 
-function todayKST(): string {
-  const kst = new Date(Date.now() + 9 * 60 * 60 * 1000)
-  return kst.toISOString().slice(0, 10)
+const FORMAT_LABEL: Record<SocialFormat, string> = {
+  classic: '기본',
+  question: '질문',
+  send_to: '보내기',
+  myth_fact: '미신 vs 사실',
+  list3: '3가지',
+  this_or_that: '양자택일',
+  save_for_later: '저장용 체크',
+}
+
+const MODE_STYLE: Record<SocialStatus['budget']['mode'], string> = {
+  full: 'bg-emerald-100 text-emerald-800',
+  lean: 'bg-amber-100 text-amber-800',
+  off: 'bg-stone-200 text-stone-600',
+}
+
+// 키 → 라벨. 모르는 kind 는 키 그대로 보여 준다(장부에 kind 가 늘어도 화면이 깨지지 않게).
+const SPEND_KIND_LABEL: Record<string, string> = {
+  draft: '초안',
+  judge: '심사',
+  visual: '비주얼',
+  reply: '답글',
+  learn: '학습',
+  agent: '에이전트',
+}
+
+// 에이전트 예산 줄 — status.budget.agent 가 있을 때만(장부에 agent kind 가 생긴 뒤).
+interface AgentBudgetLine {
+  todayUsd: number
+  dailyCapUsd: number
+  monthUsd: number
+  monthlyCapUsd: number
+  allowed: boolean
+  reason: string
+}
+
+function readAgentBudget(budget: unknown): AgentBudgetLine | null {
+  if (!budget || typeof budget !== 'object') return null
+  const a = (budget as { agent?: unknown }).agent
+  if (!a || typeof a !== 'object') return null
+  const o = a as Record<string, unknown>
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
+  return {
+    todayUsd: num(o.todayUsd),
+    dailyCapUsd: num(o.dailyCapUsd),
+    monthUsd: num(o.monthUsd),
+    monthlyCapUsd: num(o.monthlyCapUsd),
+    allowed: o.allowed !== false,
+    reason: typeof o.reason === 'string' ? o.reason : 'ok',
+  }
+}
+
+function capUsd(n: number): string {
+  const v = Number.isFinite(n) ? n : 0
+  return Number.isInteger(v) ? `$${v}` : `$${v.toFixed(2)}`
+}
+
+function usd(n: number): string {
+  return `$${(Number.isFinite(n) ? n : 0).toFixed(2)}`
 }
 
 function formatCount(n: number): string {
@@ -59,12 +128,13 @@ function formatCount(n: number): string {
 type CategoryFilter = SocialCategory | 'all'
 
 export default function SocialClient() {
-  const [date, setDate] = useState(todayKST())
+  const [date, setDate] = useState(() => socialDayKey())
   const [drafts, setDrafts] = useState<SocialPostDraft[]>([])
   const [dates, setDates] = useState<string[]>([])
   const [publishConfigured, setPublishConfigured] = useState<SocialPlatform[]>([])
   const [autoPublish, setAutoPublish] = useState<string[]>([])
   const [summary, setSummary] = useState<SocialSummary | null>(null)
+  const [status, setStatus] = useState<SocialStatus | null>(null)
   const [category, setCategory] = useState<CategoryFilter>('all')
   // 플랫폼 필터 — 체크된 플랫폼의 캡션만 카드에 표시 (기본: 전부).
   const [platforms, setPlatforms] = useState<SocialPlatform[]>([...SOCIAL_PLATFORMS])
@@ -116,13 +186,26 @@ export default function SocialClient() {
     }
   }, [])
 
+  const loadStatus = useCallback(async () => {
+    try {
+      const res = await fetch('/api/admin/social/status', { cache: 'no-store' })
+      const json = (await res.json().catch(() => null)) as {
+        data?: { status?: SocialStatus }
+      } | null
+      if (json?.data?.status) setStatus(json.data.status)
+    } catch {
+      /* 상태 패널 실패는 치명적이지 않음 — 조용히 스킵 */
+    }
+  }, [])
+
   useEffect(() => {
     void load(date)
   }, [date, load])
 
   useEffect(() => {
     void loadSummary()
-  }, [loadSummary])
+    void loadStatus()
+  }, [loadSummary, loadStatus])
 
   const generate = async (force = false) => {
     if (
@@ -150,6 +233,7 @@ export default function SocialClient() {
       }
       setDrafts(json?.data?.drafts ?? [])
       await load(date)
+      await loadStatus()
     } catch {
       setError('생성 중 오류가 발생했어요.')
     } finally {
@@ -189,6 +273,7 @@ export default function SocialClient() {
         updated > 0 ? `게시물 ${updated}건의 조회수를 갱신했어요.` : '갱신할 발행 게시물이 없어요.'
       )
       await loadSummary()
+      await loadStatus()
     } finally {
       setRefreshing(false)
     }
@@ -213,20 +298,28 @@ export default function SocialClient() {
   )
 
   const publish = useCallback(
-    async (id: string): Promise<PublishResult[]> => {
+    async (id: string): Promise<PublishOutcome> => {
       const res = await fetch(`/api/admin/social/publish/${id}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ date }),
       })
       const json = (await res.json().catch(() => null)) as {
-        data?: { draft?: SocialPostDraft; results?: PublishResult[] }
+        data?: {
+          draft?: SocialPostDraft
+          results?: PublishResult[]
+          pausedWarning?: string | null
+        }
       } | null
       const updated = json?.data?.draft
       if (res.ok && updated) {
         setDrafts((prev) => prev.map((d) => (d.id === id ? updated : d)))
       }
-      return json?.data?.results ?? []
+      return {
+        results: json?.data?.results ?? [],
+        pausedWarning:
+          typeof json?.data?.pausedWarning === 'string' ? json.data.pausedWarning : null,
+      }
     },
     [date]
   )
@@ -252,8 +345,8 @@ export default function SocialClient() {
         <div>
           <h1 className="text-xl font-semibold text-stone-900">소셜 콘텐츠 스튜디오</h1>
           <p className="mt-1 text-sm text-stone-500">
-            타로·사주·점성·궁합·캘린더 5개 버티컬 초안을 매일 자동 생성 — 검토 후 원클릭 발행, 발행
-            후 조회수까지 한 화면에서.
+            타로·사주·점성·궁합·캘린더·띠운세 초안을 매일(미국 동부 기준) 자동 생성 — 검토 후 원클릭
+            발행, 발행 후 조회수까지 한 화면에서.
           </p>
           {autoPublish.length > 0 ? (
             <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-violet-100 px-2.5 py-0.5 text-[11px] font-semibold text-violet-700">
@@ -261,6 +354,14 @@ export default function SocialClient() {
               게시됩니다
             </p>
           ) : null}
+          <p className="mt-1.5">
+            <Link
+              href="/admin/agent"
+              className="text-sm font-medium text-sky-700 underline underline-offset-2"
+            >
+              소셜 에이전트 열기 →
+            </Link>
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button
@@ -277,7 +378,7 @@ export default function SocialClient() {
             disabled={generating}
             className="rounded-full bg-stone-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-stone-700 disabled:opacity-50"
           >
-            {generating ? '생성 중… (최대 30초)' : '이 날짜 초안 생성'}
+            {generating ? '생성 중… (최대 4분)' : '이 날짜 초안 생성'}
           </button>
           <button
             type="button"
@@ -289,6 +390,11 @@ export default function SocialClient() {
             {generating ? '생성 중…' : '🔄 다시 생성 (덮어쓰기)'}
           </button>
         </div>
+      </div>
+
+      {/* ===== 일시정지 (LLM 없이 즉시 — 에이전트 페이지와 같은 컨트롤) ===== */}
+      <div className="mb-6">
+        <PauseControls onAction={() => void loadStatus()} />
       </div>
 
       {/* ===== 성과 대시보드 ===== */}
@@ -305,7 +411,7 @@ export default function SocialClient() {
           {Object.keys(summary.byCategory).length > 0 ? (
             <div className="col-span-2 rounded-xl border border-stone-200 bg-white px-4 py-3 shadow-sm md:col-span-4">
               <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-stone-400">
-                📈 카테고리별 성과 (Threads)
+                📈 카테고리별 성과 (Threads·IG)
               </p>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-5">
                 {SOCIAL_CATEGORIES.filter((c) => summary.byCategory[c]).map((c) => {
@@ -352,12 +458,14 @@ export default function SocialClient() {
         </div>
       ) : null}
 
+      {status ? <StatusPanel status={status} /> : null}
+
       {/* ===== 날짜 + 카테고리 탭 ===== */}
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <input
           type="date"
           value={date}
-          onChange={(e) => setDate(e.target.value || todayKST())}
+          onChange={(e) => setDate(e.target.value || socialDayKey())}
           className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm"
         />
         {dates.slice(0, 7).map((d) => (
@@ -428,7 +536,7 @@ export default function SocialClient() {
       ) : visibleDrafts.length === 0 ? (
         <div className="rounded-xl border border-dashed border-stone-300 py-16 text-center text-sm text-stone-500">
           {drafts.length === 0
-            ? '이 날짜의 초안이 없어요. 상단 "이 날짜 초안 생성"을 눌러 5개 버티컬 초안을 만드세요.'
+            ? '이 날짜의 초안이 없어요. 상단 "이 날짜 초안 생성"을 눌러 초안을 만드세요.'
             : '이 카테고리의 초안이 없어요. (구버전 초안은 타로로 분류됩니다)'}
         </div>
       ) : (
@@ -456,6 +564,184 @@ function StatCard({ label, value, icon }: { label: string; value: string; icon: 
         {icon} {label}
       </p>
       <p className="mt-1 text-2xl font-bold text-stone-900">{value}</p>
+    </div>
+  )
+}
+
+function PanelBox({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="rounded-xl border border-stone-200 bg-white px-4 py-3 shadow-sm">
+      <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-stone-400">
+        {title}
+      </p>
+      {children}
+    </div>
+  )
+}
+
+// 자동화 상태 패널 — /api/admin/social/status. 숫자는 전부 운영 장부·초안에서 센 값.
+function StatusPanel({ status }: { status: SocialStatus }) {
+  const b = status.budget
+  const pct = b.budgetUsd > 0 ? Math.min(100, (b.spentUsd / b.budgetUsd) * 100) : 0
+  const barColor =
+    b.mode === 'full' ? 'bg-emerald-500' : b.mode === 'lean' ? 'bg-amber-500' : 'bg-stone-400'
+  const agentBudget = readAgentBudget(b)
+  const byKind = (b.byKind ?? {}) as Record<string, number | undefined>
+  // 라벨 순서를 먼저, 그다음 라벨에 없는 kind — 장부에 실제로 있는 kind 만.
+  const spendKinds = [
+    ...Object.keys(SPEND_KIND_LABEL).filter((k) => k in byKind),
+    ...Object.keys(byKind).filter((k) => !(k in SPEND_KIND_LABEL)),
+  ]
+  const s = status.schedule
+  const r = status.replies
+  const v = status.visuals
+  const pb = status.playbook
+  return (
+    <div className="mb-6 grid gap-3 md:grid-cols-2">
+      <PanelBox title={`💰 소셜 Claude 예산 · ${b.month}`}>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-lg font-bold text-stone-900">
+            {usd(b.spentUsd)}
+            <span className="ml-1 text-sm font-medium text-stone-500">/ ${b.budgetUsd}</span>
+          </p>
+          <span
+            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${MODE_STYLE[b.mode]}`}
+          >
+            {b.mode}
+          </span>
+        </div>
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-stone-100">
+          <div className={`h-full ${barColor}`} style={{ width: `${pct}%` }} />
+        </div>
+        <p className="mt-2 text-xs text-stone-600">
+          오늘(UTC) {usd(b.todaySpentUsd)} · 페이스 {usd(b.paceUsd)}/일
+          {b.reason !== 'ok' ? <span className="ml-1 text-amber-700">· {b.reason}</span> : null}
+          {b.ledger === 'unavailable' ? (
+            <span className="ml-1 text-rose-600">· Redis 장부 불가 — 소셜 Claude 정지</span>
+          ) : null}
+        </p>
+        <div className="mt-1.5 flex flex-wrap gap-1.5">
+          {spendKinds.map((k) => (
+            <span key={k} className="rounded bg-stone-100 px-1.5 py-0.5 text-[11px] text-stone-600">
+              {SPEND_KIND_LABEL[k] ?? k} {usd(byKind[k] ?? 0)}
+            </span>
+          ))}
+        </div>
+        {agentBudget ? (
+          <p className="mt-1.5 text-xs text-stone-600">
+            🤖 에이전트 오늘 {usd(agentBudget.todayUsd)} / {capUsd(agentBudget.dailyCapUsd)} · 이번
+            달 {usd(agentBudget.monthUsd)} / {capUsd(agentBudget.monthlyCapUsd)}
+            {!agentBudget.allowed ? (
+              <span className="ml-1 text-amber-700">· 사용 불가 ({agentBudget.reason})</span>
+            ) : null}
+          </p>
+        ) : null}
+      </PanelBox>
+
+      <PanelBox title={`📅 오늘 발행 · ${status.dayKey} (ET)`}>
+        <p className="text-sm text-stone-800">
+          Threads <b>{s.threadsPublished}</b>/{s.threadsLimit}
+          <span className="ml-1 text-xs text-stone-500">
+            (지금까지 목표 {s.threadsDue}
+            {(s.threadsForfeited ?? 0) > 0 ? ` · 정지로 건너뜀 ${s.threadsForfeited}` : ''})
+          </span>
+        </p>
+        <p className="mt-0.5 text-sm text-stone-800">
+          Instagram <b>{s.igPublished}</b>/{s.igLimit}
+          <span className="ml-1 text-xs text-stone-500">
+            (지금까지 목표 {s.igDue}
+            {(s.igForfeited ?? 0) > 0 ? ` · 정지로 건너뜀 ${s.igForfeited}` : ''})
+          </span>
+        </p>
+        {status.pause ? (
+          <div className="mt-1 text-xs" data-testid="status-pause">
+            <PauseChip view={status.pause} />
+          </div>
+        ) : null}
+        <p className="mt-1.5 text-xs text-stone-600">
+          초안 {status.drafts.total}건 · A {status.drafts.byAngle.A} · B {status.drafts.byAngle.B}
+          {status.drafts.template > 0 ? ` · 템플릿 ${status.drafts.template}` : ''}
+        </p>
+        <p className="mt-0.5 text-xs text-stone-600">
+          🎞️ 캐러셀 {v.carouselsToday}/{v.carouselsPerDay} · 키네틱 릴스 {v.kineticReelsToday}/
+          {v.kineticReelsPerDay} · 켄번즈 {v.kenBurnsReelsToday}
+        </p>
+      </PanelBox>
+
+      <PanelBox title="💬 댓글 자동 답글 (오늘)">
+        {r.enabled ? (
+          <p className="text-sm text-stone-800">
+            답글 <b>{r.replied}</b>/{r.dailyLimit} · 스킵 {r.skipped} · 플래그 {r.flaggedSensitive}
+            <span className="ml-1 text-xs text-stone-500">· Claude 판단 {r.llmCalls}회</span>
+          </p>
+        ) : (
+          <p className="text-sm text-stone-500">
+            꺼짐 — SOCIAL_AUTO_REPLY=on 일 때만 답글을 답니다.
+          </p>
+        )}
+        {status.flagged.length > 0 ? (
+          <ul className="mt-2 max-h-48 space-y-1.5 overflow-y-auto">
+            {status.flagged.map((f) => (
+              <li
+                key={`${f.platform}:${f.commentId}`}
+                className="rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs"
+              >
+                <span className="mr-1.5 rounded bg-rose-200 px-1.5 py-0.5 font-semibold text-rose-800">
+                  {f.category}
+                </span>
+                <span className="text-stone-500">
+                  {f.platform} · {f.at.slice(0, 16).replace('T', ' ')}
+                </span>
+                <p className="mt-0.5 text-stone-700">{f.excerpt}</p>
+                {f.permalink ? (
+                  <a
+                    href={f.permalink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium text-sky-700 underline"
+                  >
+                    댓글 보기 ↗
+                  </a>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-1.5 text-xs text-stone-400">플래그된 민감 댓글 없음</p>
+        )}
+      </PanelBox>
+
+      <PanelBox title="🧠 주간 플레이북">
+        {!pb.enabled ? (
+          <p className="text-sm text-stone-500">꺼짐 — SOCIAL_LEARNING=off</p>
+        ) : pb.bullets === 0 ? (
+          <p className="text-sm text-stone-500">
+            아직 없음 — 지표가 붙은 발행 게시물이 10건 이상이면 매주 월요일 생성돼요.
+          </p>
+        ) : (
+          <>
+            <p className="text-xs text-stone-500">
+              {pb.generatedAt?.slice(0, 10)} 생성 · 게시물 {pb.basedOnPosts}건 기준
+            </p>
+            <ul className="mt-1.5 space-y-1">
+              {pb.items.map((item, i) => (
+                <li key={i} className="text-xs text-stone-700">
+                  <span
+                    className={`mr-1.5 rounded px-1.5 py-0.5 font-semibold ${
+                      item.kind === 'do'
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-rose-100 text-rose-800'
+                    }`}
+                  >
+                    {item.kind === 'do' ? 'DO' : 'AVOID'}
+                  </span>
+                  {item.text}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </PanelBox>
     </div>
   )
 }
@@ -506,6 +792,37 @@ function MetricsChips({ metrics }: { metrics: NonNullable<SocialVariant['metrics
   )
 }
 
+// 초안 메타 칩 — 각도(A/B)·포맷·심사 점수·카피 출처·릴스 종류.
+function DraftChips({ draft }: { draft: SocialPostDraft }) {
+  const angle = draftAngle(draft)
+  const format = draft.format ?? 'classic'
+  const chip = 'rounded px-1.5 py-0.5 text-[11px] font-medium'
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-1">
+      <span className={`${chip} bg-indigo-100 text-indigo-800`}>
+        {angle} · {FORMAT_LABEL[format] ?? format}
+      </span>
+      {draft.judge ? (
+        <span
+          className={`${chip} bg-stone-100 text-stone-600`}
+          title={draft.judge.rationale || `후보 ${draft.judge.candidates}개 심사`}
+        >
+          심사 IG {draft.judge.instagram} · Th {draft.judge.threads}
+          {draft.judge.candidates > 1 ? ` (후보 ${draft.judge.candidates})` : ''}
+        </span>
+      ) : null}
+      {draft.copySource === 'template' ? (
+        <span className={`${chip} bg-amber-100 text-amber-800`}>템플릿 카피</span>
+      ) : null}
+      {draft.videoKind ? (
+        <span className={`${chip} bg-violet-100 text-violet-700`}>
+          {draft.videoKind === 'kinetic' ? '키네틱 릴스' : '켄번즈 릴스'}
+        </span>
+      ) : null}
+    </div>
+  )
+}
+
 function DraftCard({
   draft,
   onPersist,
@@ -518,7 +835,7 @@ function DraftCard({
     id: string,
     patch: Partial<Pick<SocialPostDraft, 'variants' | 'status' | 'hook'>>
   ) => Promise<void>
-  onPublish: (id: string) => Promise<PublishResult[]>
+  onPublish: (id: string) => Promise<PublishOutcome>
   publishConfigured: SocialPlatform[]
   visiblePlatforms: SocialPlatform[]
 }) {
@@ -527,6 +844,7 @@ function DraftCard({
   const [saving, setSaving] = useState(false)
   const [publishing, setPublishing] = useState(false)
   const [publishMsg, setPublishMsg] = useState<string | null>(null)
+  const [pausedWarning, setPausedWarning] = useState<string | null>(null)
 
   useEffect(() => {
     setVariants(draft.variants)
@@ -553,8 +871,11 @@ function DraftCard({
   const doPublish = async () => {
     setPublishing(true)
     setPublishMsg(null)
-    const results = await onPublish(draft.id)
+    setPausedWarning(null)
+    const { results, pausedWarning: warning } = await onPublish(draft.id)
     setPublishing(false)
+    // 일시정지는 자동화만 멈춘다 — 손 게시는 나가고, 정지 중이었다는 사실만 알려 준다.
+    setPausedWarning(warning)
     const ok = results.filter((r) => r.ok).map((r) => r.platform)
     // already_published = 재시도 시 성공분 스킵(중복 방지) — 실패가 아니다.
     const failed = results.filter(
@@ -614,6 +935,7 @@ function DraftCard({
               </span>
             </p>
             {draft.hook ? <p className="mt-0.5 text-sm text-stone-500">{draft.hook}</p> : null}
+            <DraftChips draft={draft} />
             {draft.videoUrl ? (
               <a
                 href={draft.videoUrl}
@@ -632,6 +954,36 @@ function DraftCard({
           {STATUS_LABEL[draft.status]}
         </span>
       </div>
+
+      {draft.slideImageUrls && draft.slideImageUrls.length > 0 ? (
+        <div className="mb-4">
+          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-stone-400">
+            🖼️ IG 캐러셀 {draft.slideImageUrls.length}장
+          </p>
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {draft.slideImageUrls.map((url, i) => (
+              <a
+                key={url}
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="shrink-0"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={url}
+                  alt={draft.slides?.[i]?.heading ?? `slide ${i + 1}`}
+                  title={draft.slides?.[i]?.heading}
+                  width={72}
+                  height={90}
+                  loading="lazy"
+                  className="rounded-md border border-stone-200 object-cover"
+                />
+              </a>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       <div className="space-y-4">
         {variants
@@ -727,6 +1079,11 @@ function DraftCard({
         </button>
       </div>
       {publishMsg ? <p className="mt-2 text-xs text-stone-500">{publishMsg}</p> : null}
+      {pausedWarning ? (
+        <p className="mt-1.5 rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-800">
+          ⚠️ {pausedWarning}
+        </p>
+      ) : null}
     </div>
   )
 }

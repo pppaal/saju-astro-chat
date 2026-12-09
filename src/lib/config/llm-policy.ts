@@ -21,10 +21,14 @@
 import type { ClaudeEffort, ClaudeModel } from '@/lib/llm/claude'
 
 const HAIKU: ClaudeModel = 'claude-haiku-4-5-20251001'
-// Sonnet 4.5(claude-sonnet-4-5-20250929)는 2026-11-30 Anthropic API 에서 은퇴했다.
-// 같은 단가($3/$15)의 Sonnet 4.6 으로 교체. Sonnet 4.6 은 마지막 assistant prefill 을
+// 이전 premium 모델 세대는 2026-11-30 Anthropic API 에서 은퇴했다 (은퇴한 ID 는 다시 넣지 말 것).
+// 같은 단가($3/$15)의 현행 premium 모델로 교체. 이 모델은 마지막 assistant prefill 을
 // 거부하므로 이어쓰기는 claude.ts 가 user 턴 방식으로 보낸다(modelSupportsPrefill).
 const SONNET: ClaudeModel = 'claude-sonnet-4-6'
+// 소셜 마케팅 전용 고품질 모델 (월 예산 가드 src/lib/social/spend.ts 뒤에서만 호출).
+// 항상 생각(thinking)하는 세대: temperature/top_p/top_k 를 보내면 400, effort 로만
+// 깊이를 조절, prefill 불가, 서버측 fallback 지원.
+const SOCIAL_MODEL: ClaudeModel = 'claude-opus-5-5'
 // 상담 채널(운명·궁합) 모델. 블라인드 테스트에서 상위 단계 모델과 품질 차이가 측정되지
 // 않았고, 더 싼 단계(HAIKU)는 크게 떨어졌다. 샘플링 파라미터 거부 · prefill 거부 ·
 // 생각 끄기는 `disabled` 대신 `between_tools` (claude.ts 의 thinkingConfig).
@@ -33,17 +37,39 @@ const SONNET_55: ClaudeModel = 'claude-sonnet-5-5'
 /**
  * 마지막 assistant 턴 prefill 을 거부(400)하는 모델. 이 모델들은 이어쓰기를
  * "잘린 답(assistant) + 이어 쓰라는 user 턴" 으로 보낸다 — messages 가 항상
- * user 로 끝나게 (claude.ts). Haiku 4.5 는 prefill 을 받으므로 기존 방식 그대로.
- * 모델을 바꿀 때 새 모델이 prefill 을 거부하면(4.6 이후 전 모델) 여기에 추가한다.
+ * user 로 끝나게 (claude.ts). 기본(싼) 모델은 prefill 을 받으므로 기존 방식 그대로.
+ * 모델을 바꿀 때 새 모델이 prefill 을 거부하면(최근 세대 전부) 여기에 추가한다.
  */
-const MODELS_WITHOUT_PREFILL: ReadonlySet<string> = new Set<ClaudeModel>([SONNET, SONNET_55])
+const MODELS_WITHOUT_PREFILL: ReadonlySet<string> = new Set<ClaudeModel>([
+  SONNET,
+  SONNET_55,
+  SOCIAL_MODEL,
+])
 
 /**
  * 샘플링 파라미터(temperature/top_p/top_k)를 거부(400)하는 모델. claude.ts 는 이
  * 모델들에 temperature 를 보내지 않는다 (옵션으로 넘어와도 무시). 어조·다양성은
  * 시스템 프롬프트로만 조절한다.
  */
-const MODELS_REJECTING_SAMPLING: ReadonlySet<string> = new Set<ClaudeModel>([SONNET_55])
+const MODELS_REJECTING_SAMPLING: ReadonlySet<string> = new Set<ClaudeModel>([
+  SONNET_55,
+  SOCIAL_MODEL,
+])
+
+/**
+ * 생각을 끌 수 없는(항상 생각하는) 모델 — 소셜 모델만. claude.ts 는 이 모델들에
+ * `output_config.effort` 를 항상 명시하고(미지정 ⇒ 'medium'), `thinking` 필드는 생략하며,
+ * max_tokens 를 최소 MIN_MAX_TOKENS_ALWAYS_THINKING 으로 올린다. SONNET_55 는 여기에
+ * 넣지 않는다: 상담 정책은 `thinking: 'off'`(between_tools)로 생각을 끄고, 요청 모양은
+ * main(#1714)의 상담 경로 그대로다.
+ */
+const MODELS_ALWAYS_THINKING: ReadonlySet<string> = new Set<ClaudeModel>([SOCIAL_MODEL])
+
+/**
+ * 서버측 refusal fallback(`fallbacks: "default"` + 베타 헤더)을 켜는 모델.
+ * 거절 시 같은 호출 안에서 API 가 fallback 모델로 재실행한다 (과금은 usage.iterations).
+ */
+const MODELS_WITH_SERVER_FALLBACK: ReadonlySet<string> = new Set<ClaudeModel>([SOCIAL_MODEL])
 
 export function modelSupportsPrefill(model: string): boolean {
   return !MODELS_WITHOUT_PREFILL.has(model)
@@ -54,6 +80,90 @@ export function modelRejectsSampling(model: string): boolean {
   return MODELS_REJECTING_SAMPLING.has(model)
 }
 
+/** true 면 생각을 끌 수 없는 세대 — effort 항상 명시, thinking 생략, max_tokens 최소 4000. */
+export function modelAlwaysThinks(model: string): boolean {
+  return MODELS_ALWAYS_THINKING.has(model)
+}
+
+/** true 면 요청에 서버측 fallback(`fallbacks: "default"` + 베타 헤더)을 싣는다. */
+export function modelUsesServerFallback(model: string): boolean {
+  return MODELS_WITH_SERVER_FALLBACK.has(model)
+}
+
+/** 항상 생각하는 세대(modelAlwaysThinks)의 최소 max_tokens — 생각 토큰도 여기서 나간다. */
+export const MIN_MAX_TOKENS_ALWAYS_THINKING = 4000
+
+// Claude 단가 (USD / 1M tokens). cacheWrite1h = 1시간 TTL 캐시 쓰기 단가(입력의 2배) —
+// 이 클라이언트의 cache_control 은 전부 ttl '1h' 다. 5분 TTL 쓰기는 입력의 1.25배.
+// 이전 premium 모델 세대는 2026-11-30 Anthropic API 에서 은퇴 — 같은 단가의 현행 premium
+// 모델로 교체했다. 은퇴한 모델 ID 는 다시 넣지 말 것.
+// 표에 없는 모델은 *가장 비싼* 단가로 계산한다 (예산 가드가 과소계상하지 않게 — fail high).
+// 아래 두 줄의 $5/$25 모델은 서버측 refusal fallback 이 대신 응답했을 때의 과금용.
+export type ModelPricing = {
+  input: number
+  output: number
+  cacheRead: number
+  cacheWrite1h: number
+}
+const CLAUDE_PRICING: Record<string, ModelPricing> = {
+  'claude-haiku-4-5-20251001': { input: 1, output: 5, cacheRead: 0.1, cacheWrite1h: 2 },
+  'claude-haiku-4-5': { input: 1, output: 5, cacheRead: 0.1, cacheWrite1h: 2 },
+  'claude-sonnet-4-6': { input: 3, output: 15, cacheRead: 0.3, cacheWrite1h: 6 },
+  'claude-sonnet-5-5': { input: 2, output: 10, cacheRead: 0.1, cacheWrite1h: 4 },
+  'claude-opus-5-5': { input: 4, output: 20, cacheRead: 0.2, cacheWrite1h: 8 },
+  'claude-opus-5': { input: 5, output: 25, cacheRead: 0.5, cacheWrite1h: 10 },
+  'claude-opus-4-8': { input: 5, output: 25, cacheRead: 0.5, cacheWrite1h: 10 },
+}
+
+export const HIGHEST_PRICING: ModelPricing = Object.values(CLAUDE_PRICING).reduce(
+  (acc, p) => ({
+    input: Math.max(acc.input, p.input),
+    output: Math.max(acc.output, p.output),
+    cacheRead: Math.max(acc.cacheRead, p.cacheRead),
+    cacheWrite1h: Math.max(acc.cacheWrite1h, p.cacheWrite1h),
+  }),
+  { input: 0, output: 0, cacheRead: 0, cacheWrite1h: 0 }
+)
+
+/** 모델 → 단가. 정확히 일치 → 날짜 접미사 붙은 스냅샷(가장 긴 prefix) → 최고 단가. */
+export function pricingFor(model: string | undefined): ModelPricing {
+  if (model) {
+    const exact = CLAUDE_PRICING[model]
+    if (exact) return exact
+    let best: string | null = null
+    for (const key of Object.keys(CLAUDE_PRICING)) {
+      if (model.startsWith(`${key}-`) && (!best || key.length > best.length)) best = key
+    }
+    if (best) return CLAUDE_PRICING[best]
+  }
+  return HIGHEST_PRICING
+}
+
+/**
+ * 호출 1건의 *최악* 비용 (USD) — 예산 예약용 상한. claude.ts 의 정산(calculateUsdCost)과
+ * 같은 단가표를 쓴다. 가정:
+ *  - 입력 토큰 전부를 1시간 캐시 쓰기 단가로 (입력 단가보다 비싸다 — 이 클라이언트는
+ *    system 블록을 항상 1h cache_control 로 보낸다);
+ *  - 출력은 실제로 보낼 max_tokens 전부 (생각 포함; 항상 생각하는 세대는 최소 4000);
+ *  - 서버측 refusal fallback 모델이면 같은 요청이 한 번 더, *가장 비싼* 단가로 돈다고 본다.
+ * 그래서 정산은 항상 돈을 돌려주기만 한다 (실제 ≤ 예약).
+ */
+export function worstCaseCallUsd(input: {
+  model: string
+  inputTokens: number
+  maxOutputTokens: number
+}): number {
+  const outTokens = modelAlwaysThinks(input.model)
+    ? Math.max(MIN_MAX_TOKENS_ALWAYS_THINKING, input.maxOutputTokens)
+    : input.maxOutputTokens
+  const inTokens = Math.max(0, input.inputTokens)
+  const attempt = (p: ModelPricing) =>
+    inTokens * Math.max(p.input, p.cacheWrite1h) + outTokens * p.output
+  const primary = attempt(pricingFor(input.model))
+  const fallback = modelUsesServerFallback(input.model) ? attempt(HIGHEST_PRICING) : 0
+  return (primary + fallback) / 1_000_000
+}
+
 /** 비용 정책을 적용할 기능 식별자. 새 LLM 라우트는 여기에 라벨을 추가한다. */
 export type LlmFeature =
   | 'tarot.interpret'
@@ -61,6 +171,13 @@ export type LlmFeature =
   | 'tarot.daily'
   | 'compatibility.counselor'
   | 'counselor.realtime'
+  // 소셜 마케팅 (src/lib/social/llm.ts 만 사용 — 월 예산 가드 경유)
+  | 'social.draft'
+  | 'social.judge'
+  | 'social.reply'
+  | 'social.learn'
+  | 'social.visual'
+  | 'social.agent' // src/lib/social/llm.ts 만 사용
   | 'default'
 
 export interface LlmPolicy {
@@ -73,8 +190,9 @@ export interface LlmPolicy {
   /** 이어쓰기 누적 출력 절대 cap (chars) — 비용 폭주 방지선. */
   maxTotalOutputChars: number
   /**
-   * `output_config.effort`. effort 를 받는 모델(SONNET, SONNET_55)에만 전송되고, 그 외
-   * 모델(HAIKU)에선 claude.ts 가 무시한다. 미지정이면 모델 기본값(둘 다 high).
+   * `output_config.effort`. effort 를 받는 모델(SONNET, SONNET_55, SOCIAL_MODEL)에만
+   * 전송되고, 그 외 모델(HAIKU)에선 claude.ts 가 무시한다. 미지정이면 모델 기본값 — 단,
+   * 항상 생각하는 세대(modelAlwaysThinks)는 claude.ts 가 항상 명시적으로 보낸다(미지정 ⇒ 'medium').
    */
   effort?: ClaudeEffort
   /**
@@ -83,8 +201,14 @@ export interface LlmPolicy {
    * high 이하에서만 유효), 생각 필드를 생략하면 이미 생각하지 않는 모델(HAIKU,
    * SONNET)엔 아무것도 보내지 않는다. 'adaptive' 또는 미지정 = 필드 생략 (SONNET_55 는
    * 생략 시 adaptive). 'adaptive' 로 바꾸기 전에 첫 토큰 지연(p50/p95)을 먼저 잰다.
+   * 항상 생각하는 모델(SOCIAL_MODEL)은 끌 수 없으므로 이 값을 무시한다.
    */
   thinking?: 'adaptive' | 'off'
+  /**
+   * 이 기능의 fetch timeout (ms). 호출자의 timeoutMs 는 이 값 *이상* 으로 올려진다
+   * (긴 생각을 하는 모델이 기본 40초에 잘리지 않게). 선택값 — 기존 기능은 생략.
+   */
+  timeoutMs?: number
 }
 
 /**
@@ -152,6 +276,65 @@ export const LLM_POLICY: Record<Exclude<LlmFeature, 'default'>, LlmPolicy> = {
     maxTotalOutputChars: 24000,
     effort: 'low',
     thinking: 'off',
+  },
+  // ── 소셜 마케팅 (월 $200 Claude 예산, src/lib/social/spend.ts 가 강제) ──────────
+  // 품질 우선 모델. 출력 cap 은 생각 토큰 포함(생각은 output 으로 과금) — 최소 4000 은
+  // claude.ts 가 보장한다. 이어쓰기 없음: 잘리면(max_tokens) 실패로 처리하고 재시도는
+  // 다음 cron 이 한다. 비용을 조이고 싶으면 effort 를 한 단계 내리는 게 첫 레버.
+  // 초안 후보(최대 3개/슬롯) — JSON 카피 ~550 토큰 + 생각.
+  'social.draft': {
+    model: SOCIAL_MODEL,
+    maxOutputTokens: 6000,
+    maxContinuations: 0,
+    maxTotalOutputChars: 12000,
+    effort: 'medium',
+    timeoutMs: 120000,
+  },
+  // 후보 심사 (루브릭 채점) — 전체(full) 모드에서만.
+  'social.judge': {
+    model: SOCIAL_MODEL,
+    maxOutputTokens: 6000,
+    maxContinuations: 0,
+    maxTotalOutputChars: 12000,
+    effort: 'medium',
+    timeoutMs: 120000,
+  },
+  // 댓글 자동 답글 — 짧은 답(≤ 220자), 얕은 생각이면 충분.
+  'social.reply': {
+    model: SOCIAL_MODEL,
+    maxOutputTokens: 4000,
+    maxContinuations: 0,
+    maxTotalOutputChars: 4000,
+    effort: 'low',
+    timeoutMs: 60000,
+  },
+  // 주간 학습 (지난 14일 성과 → 플레이북) — 주 1회, 깊게.
+  'social.learn': {
+    model: SOCIAL_MODEL,
+    maxOutputTokens: 16000,
+    maxContinuations: 0,
+    maxTotalOutputChars: 24000,
+    effort: 'high',
+    // 300초 함수 안: 재시도 없음(llm.ts) + 라우트가 280초에 abort — 200초면 여유가 남는다.
+    timeoutMs: 200000,
+  },
+  // 코드 렌더링 비주얼의 문구/구조 (캐러셀 슬라이드, 키네틱 릴 비트).
+  'social.visual': {
+    model: SOCIAL_MODEL,
+    maxOutputTokens: 6000,
+    maxContinuations: 0,
+    maxTotalOutputChars: 12000,
+    effort: 'medium',
+    timeoutMs: 120000,
+  },
+  // 어드민 에이전트 — 도구 호출 루프 한 단계. 생각 포함 8000 (짧은 답 + 도구 호출).
+  'social.agent': {
+    model: SOCIAL_MODEL,
+    maxOutputTokens: 8000,
+    maxContinuations: 0,
+    maxTotalOutputChars: 16000,
+    effort: 'medium',
+    timeoutMs: 120000,
   },
 }
 

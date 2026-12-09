@@ -32,7 +32,11 @@ vi.mock('@/lib/db/prisma', () => ({
 }))
 vi.mock('@/lib/push/webPush', () => ({ getWebPush: vi.fn(() => null) }))
 vi.mock('@/lib/llm/claude', () => ({ isClaudeAvailable: vi.fn(() => false) }))
-vi.mock('@/lib/social/publish', () => ({ configuredPlatforms: vi.fn(() => []) }))
+vi.mock('@/lib/social/publish', () => ({
+  configuredPlatforms: vi.fn(() => []),
+  autoPublishLocales: vi.fn(() => []),
+}))
+vi.mock('@/lib/social/status', () => ({ buildSocialStatus: vi.fn(async () => null) }))
 vi.mock('@/lib/ops/githubIssue', () => ({ isGithubAutofixConfigured: vi.fn(() => false) }))
 vi.mock('@/lib/ops/sentryWebhook', () => ({ sentryClientSecret: vi.fn(() => null) }))
 vi.mock('@/lib/auth/admin', () => ({ isAdminUser: vi.fn(async () => true) }))

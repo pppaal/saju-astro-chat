@@ -6,7 +6,8 @@
 // 한글은 전부 깨지므로 배경만 AI, 텍스트는 satori).
 //
 // 왜 저장을 거치나: Replicate 출력 URL 은 ~1시간 뒤 만료되는데 발행 크론은
-// 생성(06:00 KST) 후 최대 반나절 뒤에도 이미지를 읽는다. Blob URL 은 영구.
+// 생성(초안 크론 08:35 UTC ≈ 미국 동부 새벽) 후 그 ET 하루 내내(마지막 슬롯 03 UTC) 이미지를
+// 읽는다. Blob URL 은 영구.
 // 하루 × 카테고리당 1장(ko/en 공유) — 비용은 flux-schnell 기준 월 수백 원.
 //
 // 실패는 전부 null 폴백 — 기존 그라데이션 카드가 그대로 나간다(발행 무중단).
@@ -23,10 +24,14 @@ const REPLICATE_API =
 // 생성(사흘 보관 — 당일 발행 + 재시도 여유)과 Blob 경로가 date 키라 멱등.
 const CACHE_TTL_SECONDS = 3 * 24 * 60 * 60
 
-/** AI 배경 생성이 가능한 설정인가. SOCIAL_AI_IMAGES=off 로 끌 수 있다. */
+/**
+ * AI 배경 생성이 켜져 있는가 — **opt-in**: SOCIAL_AI_IMAGES=on|true|1 *그리고* 토큰 둘 다.
+ * 소유자 결정: 소셜에 유료 이미지 API(Replicate) 지출 없음. 토큰이 Vercel 에 남아 있어도
+ * 기본은 꺼짐(그라데이션/코드 렌더 카드) — 켜려면 소유자가 명시적으로 on 을 넣는다.
+ */
 export function aiImagesConfigured(): boolean {
   const toggle = (process.env.SOCIAL_AI_IMAGES || '').trim().toLowerCase()
-  if (toggle === 'off' || toggle === 'false' || toggle === '0') return false
+  if (toggle !== 'on' && toggle !== 'true' && toggle !== '1') return false
   return (
     (process.env.REPLICATE_API_TOKEN || '').trim() !== '' &&
     (process.env.BLOB_READ_WRITE_TOKEN || '').trim() !== ''

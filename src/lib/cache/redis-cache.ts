@@ -270,6 +270,89 @@ export async function cacheMGetNumbers(keys: string[]): Promise<number[]> {
 }
 
 /**
+ * INCRBY + EXPIRE (Redis 전용 — L1 우회). 원자적 정수 가감(delta 는 음수 가능, 정수로 반올림).
+ * 반환은 증가 후 값, Redis 미설정/오류면 null — 호출자가 "알 수 없음" 으로 처리한다
+ * (예: 소셜 예산 장부는 null 이면 예약을 거절하고 off 모드로 간다 — fail closed).
+ */
+export async function cacheIncrBy(
+  key: string,
+  delta: number,
+  ttlSeconds: number
+): Promise<number | null> {
+  try {
+    validateCacheKey(key)
+    if (!Number.isFinite(delta)) return null
+    const client = getRedisClient()
+    if (!client) return null
+    const next = await client.incrby(key, Math.round(delta))
+    if (ttlSeconds > 0) {
+      try {
+        await client.expire(key, Math.ceil(ttlSeconds))
+      } catch {
+        /* best-effort — 다음 incrby 가 재적용 */
+      }
+    }
+    const n = typeof next === 'number' ? next : Number(next)
+    return Number.isFinite(n) ? n : null
+  } catch {
+    logger.warn('[cache] incrby failed', { key })
+    return null
+  }
+}
+
+/**
+ * SET key value NX EX ttl (Redis 전용 — L1 우회). 락/클레임용.
+ * true = 획득, false = 이미 누가 잡고 있음, null = Redis 미설정/오류(알 수 없음 —
+ * fail-open/closed 는 호출자가 정한다). 해제는 cacheDel. 값은 cacheSet 과 같은
+ * 직렬화(JSON) — cacheGet 으로 읽으면 원래 문자열이 나온다.
+ */
+export async function cacheSetNx(
+  key: string,
+  value: string,
+  ttlSeconds: number
+): Promise<boolean | null> {
+  try {
+    validateCacheKey(key)
+    if (!Number.isFinite(ttlSeconds) || ttlSeconds <= 0 || ttlSeconds > 31536000) {
+      throw new Error('TTL must be between 1 second and 1 year')
+    }
+    const client = getRedisClient()
+    if (!client) return null
+    const res = await client.set(key, JSON.stringify(value), {
+      nx: true,
+      ex: Math.ceil(ttlSeconds),
+    })
+    return res !== null && res !== undefined
+  } catch {
+    logger.warn('[cache] set nx failed', { key })
+    return null
+  }
+}
+
+/**
+ * cacheMGetNumbers 의 엄격판: Redis 미설정/오류면 0 배열 대신 null 을 돌려준다.
+ * "0 원 썼다" 와 "장부를 못 읽었다" 를 구분해야 하는 호출자(소셜 예산 장부)용.
+ */
+export async function cacheMGetNumbersStrict(keys: string[]): Promise<number[] | null> {
+  try {
+    if (!Array.isArray(keys) || keys.length === 0) return []
+    keys.forEach(validateCacheKey)
+    const client = getRedisClient()
+    if (!client) return null
+    const vals = await client.mget<(number | string | null)[]>(...keys)
+    if (!Array.isArray(vals)) return null
+    return keys.map((_, i) => {
+      const v = vals[i]
+      const n = typeof v === 'number' ? v : v != null ? Number(v) : 0
+      return Number.isFinite(n) ? n : 0
+    })
+  } catch {
+    logger.warn('[cache] strict mget numbers failed')
+    return null
+  }
+}
+
+/**
  * Cache delete with error result
  */
 export async function cacheDelResult(key: string): Promise<CacheWriteResult> {
