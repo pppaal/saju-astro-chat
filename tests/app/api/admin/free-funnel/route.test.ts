@@ -32,6 +32,7 @@ vi.mock('@/lib/metrics/shareCounts', () => ({
   getShareCreatedCounts: vi.fn(async () => ({
     total: 0,
     byKind: { report: 0, compatibility: 0, tarot: 0, calendar: 0, life: 0, day: 0 },
+    available: true,
   })),
   SHARE_KINDS: ['report', 'compatibility', 'tarot', 'calendar', 'life', 'day'],
 }))
@@ -140,6 +141,26 @@ describe('GET /api/admin/free-funnel', () => {
     expect(text).toContain('JOIN hub_tool t ON t."visitorId" = p."visitorId"')
     expect(text).toContain('p."createdAt" >= h.first_hub')
     expect(text).toContain('(SELECT COUNT(*) FROM hub_tool_counselor) AS hub_counselor')
+  })
+
+  it('folds share-link landings (/r/{token}) into one /r path row', async () => {
+    setupAdmin()
+    await GET(req('30'))
+    const { values } = sqlText(1)
+    expect(values).toContain('/r/%')
+    expect(values).toContain('/r')
+  })
+
+  it('passes the share-count availability through to the page', async () => {
+    setupAdmin()
+    const { getShareCreatedCounts } = await import('@/lib/metrics/shareCounts')
+    vi.mocked(getShareCreatedCounts).mockResolvedValueOnce({
+      total: 0,
+      byKind: { report: 0, compatibility: 0, tarot: 0, calendar: 0, life: 0, day: 0 },
+      available: false,
+    })
+    const data = (await (await GET(req('7'))).json()).data
+    expect(data.shares.available).toBe(false)
   })
 
   it('computes referral conversion on one signup cohort', async () => {

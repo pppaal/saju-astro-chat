@@ -36,6 +36,8 @@ export const dynamic = 'force-dynamic'
 // 퍼널 경로 정의 — 무료 허브 → 무료 도구(합집합) → 상담사(유료, 합집합).
 const HUB = '/free'
 const COUNSELORS = ['/destiny-counselor', '/compatibility/counselor']
+// 공유 링크 공개 페이지(/r/{token}) — 경로별 방문에서 '/r' 하나로 묶는다.
+const SHARE_LANDING = '/r'
 
 // "path 가 무료 도구(또는 하위 경로)" SQL 조건.
 function toolPathCondition(column: Prisma.Sql): Prisma.Sql {
@@ -96,7 +98,7 @@ export const GET = withApiMiddleware(
         }
       })()
 
-      // 공유 생성수 — Redis 일별 카운터(영구) 합산. Redis 없으면 0.
+      // 공유 생성수 — Redis 일별 카운터(영구) 합산. Redis 없거나 실패면 available=false.
       const shares = await getShareCreatedCounts(days)
 
       const counselorList = Prisma.join(COUNSELORS)
@@ -129,10 +131,12 @@ export const GET = withApiMiddleware(
               (SELECT COUNT(*) FROM hub_tool_counselor) AS hub_counselor
           `),
           // 경로별 순방문자 / 총조회 (퍼널 경유 무관 — 전체 도달). 무료 도구의 하위
-          // 경로(띠 궁합 조합, 타로 카드별 등)는 도구 경로 하나로 묶는다.
+          // 경로(띠 궁합 조합, 타로 카드별 등)는 도구 경로 하나로 묶는다. 공유 링크
+          // 도착(/r/{token})도 '/r' 하나로 묶어 공유→유입 루프를 볼 수 있게 한다.
           prisma.$queryRaw<Row[]>(Prisma.sql`
             SELECT
-              CASE ${Prisma.join(
+              CASE WHEN "path" LIKE ${`${SHARE_LANDING}/%`} THEN ${SHARE_LANDING}::text
+              ${Prisma.join(
                 FREE_TOOL_PATHS.map(
                   (p) => Prisma.sql`WHEN "path" LIKE ${`${p}/%`} THEN ${p}::text`
                 ),
@@ -142,7 +146,8 @@ export const GET = withApiMiddleware(
               COUNT(*) AS views
             FROM "PageView"
             WHERE "createdAt" >= ${since}
-              AND ("path" = ${HUB} OR "path" IN (${counselorList}) OR ${toolPathCondition(pathCol)})
+              AND ("path" = ${HUB} OR "path" IN (${counselorList}) OR ${toolPathCondition(pathCol)}
+                OR "path" LIKE ${`${SHARE_LANDING}/%`})
             GROUP BY 1
             ORDER BY visitors DESC
           `),

@@ -16,17 +16,26 @@ interface FunnelData {
   referral?: { signups: number; paid: number; pending: number; paidRate: number }
   shares?: {
     total: number
-    byKind: { report: number; compatibility: number; tarot: number; calendar: number }
+    byKind: Record<string, number>
+    /** false = Redis 미연결/조회 실패 — 숫자를 '0건'으로 보여주면 안 됨. */
+    available?: boolean
   }
   unavailable?: boolean
 }
 
+// 서버(shareCounts.SHARE_KINDS)와 같은 순서. 모르는 종류가 와도 키 그대로 보여준다.
 const SHARE_LABEL: Record<string, string> = {
   report: '통합 리포트',
   compatibility: '궁합',
   tarot: '타로',
   calendar: '운흐름',
+  life: '인생 흐름',
+  day: '하루 운세',
 }
+const shareKindsOf = (byKind: Record<string, number>): string[] => [
+  ...Object.keys(SHARE_LABEL).filter((k) => k in byKind),
+  ...Object.keys(byKind).filter((k) => !(k in SHARE_LABEL)),
+]
 
 const num = (n: number): string => n.toLocaleString('ko-KR')
 
@@ -43,6 +52,7 @@ const PATH_LABEL: Record<string, string> = {
   '/tarot/cards': '타로 카드 사전',
   '/destiny-counselor': '운명 상담사 (유료)',
   '/compatibility/counselor': '궁합 상담사 (유료)',
+  '/r': '공유 링크 도착 (/r)',
 }
 
 export default function FreeFunnelClient() {
@@ -181,27 +191,37 @@ export default function FreeFunnelClient() {
               <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">
                 공유 생성수 (바이럴 씨앗)
               </h2>
-              <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-                <div className="flex items-baseline justify-between">
-                  <span className="text-sm font-medium text-stone-700">총 공유 링크 생성</span>
-                  <span className="font-mono text-2xl font-semibold tabular-nums text-stone-900">
-                    {num(data.shares.total)}
-                  </span>
+              {data.shares.available === false ? (
+                <div
+                  role="status"
+                  className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-800"
+                >
+                  공유 생성수를 불러오지 못했어요 (Redis 미연결 또는 조회 실패). 0건이라는 뜻이
+                  아니에요.
                 </div>
-                <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  {(['report', 'compatibility', 'tarot', 'calendar'] as const).map((k) => (
-                    <div key={k} className="rounded-xl bg-stone-50 px-3 py-2">
-                      <p className="text-xs text-stone-500">{SHARE_LABEL[k]}</p>
-                      <p className="font-mono text-lg font-semibold tabular-nums text-stone-900">
-                        {num(data.shares!.byKind[k])}
-                      </p>
-                    </div>
-                  ))}
+              ) : (
+                <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+                  <div className="flex items-baseline justify-between">
+                    <span className="text-sm font-medium text-stone-700">총 공유 링크 생성</span>
+                    <span className="font-mono text-2xl font-semibold tabular-nums text-stone-900">
+                      {num(data.shares.total)}
+                    </span>
+                  </div>
+                  <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {shareKindsOf(data.shares.byKind).map((k) => (
+                      <div key={k} className="rounded-xl bg-stone-50 px-3 py-2">
+                        <p className="text-xs text-stone-500">{SHARE_LABEL[k] ?? k}</p>
+                        <p className="font-mono text-lg font-semibold tabular-nums text-stone-900">
+                          {num(data.shares!.byKind[k] ?? 0)}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
               <p className="mt-2 text-xs text-stone-400">
-                결과를 공유 링크로 내보낸 횟수. /r 도달(아래 경로별 방문)과 함께 보면 공유→유입
-                루프가 보여요.
+                결과를 공유 링크로 내보낸 횟수(UTC 날짜 기준 일별 합산). 아래 경로별 방문의
+                &lsquo;공유 링크 도착 (/r)&rsquo;과 함께 보면 공유→유입 루프가 보여요.
               </p>
             </section>
           )}
