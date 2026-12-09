@@ -13,6 +13,7 @@
 import { getOrBuildNatalContext, getOrBuildMonthCells } from '@/lib/calendar-engine/persistence'
 import { deriveLayeredScores } from '@/lib/calendar-engine/derivers/layeredScore'
 import { reconcileCellOneLine } from '@/components/calendar/adapters/toDay'
+import { deriveConvergence } from '@/lib/calendar-engine/derivers/convergence'
 import { getNowInTimezone, formatDateString } from '@/lib/datetime/timezone'
 import type { CalendarBirth } from '@/lib/calendar-engine/profileBirth'
 import type { PushPayload } from './sender'
@@ -26,6 +27,30 @@ export type KeyDayBirth = CalendarBirth
 
 // 이달 salience 상위 몇 위까지를 "큰 날"로 볼지. 3이면 한 달에 약 3번.
 const TOP_K = 3
+
+/**
+ * 푸시 제목 — 화해 톤 + 결(flavor) + 월 화면 ✦ 큰 날 여부로 고른다(감사 ai-text-02).
+ * 예전엔 톤만 보고 골라 평이한(flat) 날에도 "A big day with swings 🌗", 월 화면 ✦ 목록에
+ * 없는 날에도 "Today is your big day ✨" 가 나갔다. '큰 날' 이라는 말은 월 화면이 ✦ 로
+ * 표시하는 날(convergence keyDays)에만 쓰고, 기복 단어는 기복 있는(volatile) 날에만.
+ */
+export function keyDayTitle(
+  tone: 'positive' | 'mixed' | 'caution',
+  flavor: 'volatile' | 'flat',
+  isKeyDay: boolean,
+  ko: boolean
+): string {
+  if (tone === 'caution') return ko ? '오늘은 살펴야 할 날 ⚠️' : 'A day to watch ⚠️'
+  if (tone === 'positive') {
+    if (isKeyDay) return ko ? '오늘은 당신의 큰 날 ✨' : 'Today is your big day ✨'
+    return ko ? '흐름이 당신 쪽으로 기우는 날 ✨' : 'A day that leans your way ✨'
+  }
+  if (flavor === 'flat') {
+    return ko ? '신호는 많아도 바탕은 잔잔한 날 🌗' : 'A lot in motion, steady underneath 🌗'
+  }
+  if (isKeyDay) return ko ? '오늘은 기복 있는 큰 날 🌗' : 'A big day with swings 🌗'
+  return ko ? '오늘은 기복 있는 날 🌗' : 'A day with swings 🌗'
+}
 
 /**
  * 오늘이 그 사용자의 "큰 날"이면 푸시 페이로드를, 아니면 null.
@@ -58,18 +83,11 @@ export async function buildKeyDayPayload(
   const layered = deriveLayeredScores(cells)
   const unified = reconcileCellOneLine(todayCell, layered.daily.get(iso)?.score)
   const tone = unified.dayTone.tone
-
-  const title = ko
-    ? tone === 'positive'
-      ? '오늘은 당신의 큰 날 ✨'
-      : tone === 'caution'
-        ? '오늘은 살펴야 할 날 ⚠️'
-        : '오늘은 기복 있는 큰 날 🌗'
-    : tone === 'positive'
-      ? 'Today is your big day ✨'
-      : tone === 'caution'
-        ? 'A day to watch ⚠️'
-        : 'A big day with swings 🌗'
+  // 월 화면 ✦ 큰 날과 같은 목록(assembleTiers 와 같은 deriveConvergence(월 셀, 5)).
+  const isKeyDay = deriveConvergence(cells, 5, locale).keyDays.some(
+    (k) => k.date.slice(0, 10) === iso
+  )
+  const title = keyDayTitle(tone, unified.dayTone.flavor, isKeyDay, ko)
 
   const fallback = ko
     ? tone === 'caution'
