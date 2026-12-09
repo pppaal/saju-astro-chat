@@ -5,8 +5,8 @@
  * separately in counselorContext (directly from the chart). Only filters /
  * drops / reformats — never alters a computed number, and adds no verdict words.
  *
- * Dates follow the daily block's one-timeline rule: MM-DD inside the viewer's
- * year (`opts.year`), YYYY-MM-DD otherwise.
+ * Every date is a full YYYY-MM-DD (year-less MM-DD dates were misread by the model).
+ * The solar-return line puts the chart in force BEFORE the next return date.
  */
 
 import { PLANET_KO as PLANET_KO_BASE } from '@/lib/calendar-engine/data/planetNames'
@@ -102,10 +102,12 @@ function orbStr(line: string): string {
 }
 const isHeader = (s: string) => /^\[.*\]$/.test(s)
 
-export function slimAstroSelf(block: string, opts: { locale: SlimLocale; year: number }): string {
-  const { locale: l, year } = opts
-  // 한 타임라인 — 보는 사람의 해 안이면 MM-DD, 아니면 YYYY-MM-DD.
-  const dd = (ymd: string) => (ymd.startsWith(`${year}-`) ? ymd.slice(5) : ymd)
+export function slimAstroSelf(
+  block: string,
+  // year 는 예전 MM-DD 규칙용 — 이제 날짜는 늘 YYYY-MM-DD 라 읽지 않는다(호출부 호환).
+  opts: { locale: SlimLocale; year?: number }
+): string {
+  const { locale: l } = opts
   const lines = block.split('\n')
   const out: string[] = []
   let i = 0
@@ -170,7 +172,7 @@ export function slimAstroSelf(block: string, opts: { locale: SlimLocale; year: n
           // 라벨로 구분. 하우스가 없으면(placeUnreliable) 태그 자체를 붙이지 않는다.
           const houseTag = house ? ` (${l === 'ko' ? `식점 H${house}` : `eclipse@H${house}`})` : ''
           out.push(
-            `  ${dd(date)} ${kindL} ${sko(sign, l)} ${deg}°: ${contacts.length ? contacts.join(', ') : l === 'ko' ? '없음' : 'none'}${houseTag}`
+            `  ${date} ${kindL} ${sko(sign, l)} ${deg}°: ${contacts.length ? contacts.join(', ') : l === 'ko' ? '없음' : 'none'}${houseTag}`
           )
         }
       }
@@ -210,17 +212,16 @@ export function slimAstroSelf(block: string, opts: { locale: SlimLocale; year: n
       // 라벨에 "H#=SR차트 하우스" 명시 — natal H1 vs SR H6 같은 동일 행성
       // 다른 H 번호 (SR 차트가 별개라) 가 LLM 한테 모순처럼 보이는 위험 방지.
       // 출생지 미상(시각은 앎)이면 차트 부분은 비고 날짜만 싣는다 — SR 순간은 장소와 무관.
+      // 지금 적용 중인 차트를 먼저, 다음 회귀 날짜는 끝에(L3) — 예전엔 'next 12-31' 뒤에 차트가
+      // 와서 모델이 그 차트를 다음 회귀로 읽었다.
       const dates = SR_DATES.exec(name)
       if (dates) {
         const head =
           l === 'ko'
-            ? `태양회귀 ${dd(dates[1])}부터 적용 중, 다음 ${dd(dates[2])}`
-            : `solar return in force since ${dd(dates[1])}, next ${dd(dates[2])}`
-        out.push(
-          parts.length
-            ? `${head} ${l === 'ko' ? '(H#=회귀차트 하우스)' : '(H#=SR-chart house)'}: ${parts.join(', ')}`
-            : head
-        )
+            ? `태양회귀 ${dates[1]} (적용 중${parts.length ? '; H#=회귀차트 하우스' : ''})`
+            : `solar return ${dates[1]} (in force${parts.length ? '; H#=SR-chart house' : ''})`
+        const tail = l === 'ko' ? ` · 다음 회귀 ${dates[2]}` : ` · next return ${dates[2]}`
+        out.push(`${head}${parts.length ? `: ${parts.join(', ')}` : ''}${tail}`)
       }
       i = j
       continue

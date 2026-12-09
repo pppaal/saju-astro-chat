@@ -12,6 +12,10 @@
  *  - A08 ZR(정신점): L1·L2 기간과 정점/결 풀림 표지 — 캘린더 astro-zr 추출기 그대로
  *    (getActiveZRSub 의 정수 나이 경로는 L2 를 잘못 고르므로 쓰지 않는다).
  *  - A21 생애주기: calculateOuterPlanetMilestones 의 실측 마디 중 통과 창이 오늘~24개월과 겹치는 것.
+ *  - D6·D7 정확각 목록(skyScan): 빠른 행성(해·수·금·화) 14일, 느린 행성(목성~명왕성·교점) 12개월의
+ *    본명 점 정확각 순간과 12개월 정지(수성~명왕성). in-orb 줄에 이미 찍힌 정확은 다시 싣지 않는다.
+ *
+ * 날짜는 모두 YYYY-MM-DD(fullDate) — 기간은 포함 끝 없이 'from'·'next … from'·'leaves orb'.
  *
  * 마스킹: 출생시각 미상 → 달 줄(트랜짓 달·본명 달 대상)·진행 달 회귀·ZR 없음, 하루 ≥0.5° 움직이는
  * 본명 점(태양·수성·금성·화성 등)은 '~'(출생일 중 변동 — orb·날짜 근사). 출생시각 또는 출생지 미상
@@ -30,13 +34,7 @@ import { addDays } from '@/lib/calendar-engine/periodPillars'
 import type { CalendarRange } from '@/lib/calendar-engine/types'
 import type { NatalContext } from '@/lib/calendar-engine/context/types'
 import { findTransitAspects } from '@/lib/astrology/foundation/transit'
-import { getSwisseph } from '@/lib/astrology/foundation/ephe'
-import {
-  extractLongitudeSpeed,
-  extractSwissLongitude,
-  getPlanetList,
-  isoToJD,
-} from '@/lib/astrology/foundation/shared'
+import { isoToJD } from '@/lib/astrology/foundation/shared'
 import { isPlaceDependentPoint } from '@/lib/astrology/foundation/placeMask'
 import { angleDiff } from '@/lib/astrology/foundation/utils'
 import {
@@ -45,17 +43,32 @@ import {
   type Chart,
   type PlanetBase,
 } from '@/lib/astrology/foundation/types'
-import { getDateComponentsInTimezone } from '@/lib/datetime'
 import { timingLabels } from '@/lib/destiny/astroSlim'
 import { variesOverBirthDay } from '@/lib/destiny/natalMoonRange'
+import { addDaysYmd, dayStartUtcMs, ymdInTz } from '@/lib/destiny/fullDate'
+import {
+  bodyAt,
+  FAST_BODIES,
+  findExacts,
+  findStations,
+  natalTargets,
+  slowBodies,
+  STATION_BODIES,
+  type ExactHit,
+  type StationHit,
+} from '@/lib/destiny/skyScan'
 import { logger } from '@/lib/logger'
 
 type Locale = 'ko' | 'en'
 
 const MAJOR: AspectType[] = ['conjunction', 'sextile', 'square', 'trine', 'opposition']
-/** 싣는 트랜짓 오브 상한(°)·줄 수 — 예전 slim 과 같은 값. */
+/** 싣는 트랜짓 오브 상한(°)·줄 수 — 예전 slim 과 같은 값. 느린 천체(목성~명왕성·교점) 줄은
+ * 상한 밖이어도 늘 싣는다(D1) — 상한은 달·빠른 행성 줄에만 걸린다. */
 const TRANSIT_ORB_MAX = 3.0
 const TRANSIT_TOP = 10
+/** 빠른 행성 정확각 창(일)·느린 행성 정확각·정지 창(일). */
+const FAST_EXACT_DAYS = 14
+const SLOW_EXACT_DAYS = 365
 /** 정지를 보지 않는 천체 — 해·달은 역행하지 않고, 교점의 '정지'는 흔들림이다. */
 const NO_STATION = new Set(['Sun', 'Moon', 'True Node', 'Mean Node'])
 /** 생애주기 창 — 오늘부터 24개월. */
@@ -93,6 +106,12 @@ export interface CounselorAstroTimingInput {
 export interface CounselorAstroTiming {
   /** 머리말 + 트랜짓 줄(없으면 빈 배열). */
   transits: string[]
+  /** 머리말 + 빠른 행성 14일 정확각(날짜별 한 줄). */
+  fastExacts: string[]
+  /** 머리말 + 느린 행성 12개월 정확각(천체·각·대상별 한 줄). */
+  slowExacts: string[]
+  /** 12개월 정지 한 줄. */
+  stations: string | null
   zr: string | null
   lifecycle: string | null
 }
@@ -125,15 +144,7 @@ export interface TransitRow {
   inOrbTo?: string
 }
 
-/** 한 타임라인 — 보는 사람의 해 안이면 MM-DD, 아니면 YYYY-MM-DD. */
-function dayLabel(ymd: string, today: string): string {
-  return ymd.slice(0, 4) === today.slice(0, 4) ? ymd.slice(5) : ymd
-}
-
-function localDateIn(at: Date, timeZone: string): string {
-  const p = getDateComponentsInTimezone(at, timeZone)
-  return `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`
-}
+const localDateIn = (at: Date, timeZone: string): string => ymdInTz(at, timeZone)
 
 function plusMonths(ymd: string, months: number): string {
   const y = Number(ymd.slice(0, 4))
@@ -145,9 +156,10 @@ const point = (name: string, l: Locale) => timingLabels.point(SHORT_POINT[name] 
 
 /**
  * 트랜짓 줄 포맷(순수). 달 줄은 오늘 한 순간의 값이라 상태·창 없이 '(today)' 만 붙인다.
- * 나머지: 지금 접근/분리 → 정확·정지(→ 그 뒤 접근/분리) 시간 순 → 3° 를 벗어나는 날.
+ * 나머지: 지금 접근/분리 → 정확·정지(→ 그 뒤 접근/분리) 시간 순 → 3° 를 벗어나는 날
+ * ('leaves orb <날짜>' — 이탈 순간의 민용 날짜). 날짜는 모두 YYYY-MM-DD.
  */
-export function formatTransitRows(rows: TransitRow[], locale: Locale, today: string): string[] {
+export function formatTransitRows(rows: TransitRow[], locale: Locale, _today?: string): string[] {
   if (!rows.length) return []
   const L = (ko: string, en: string) => (locale === 'ko' ? ko : en)
   const out = [L('트랜짓 (오브≤3°):', 'transits (orb≤3°):')]
@@ -166,7 +178,7 @@ export function formatTransitRows(rows: TransitRow[], locale: Locale, today: str
       exactRun = null
     }
     for (const e of r.events ?? []) {
-      const d = dayLabel(e.day, today)
+      const d = e.day
       if (e.kind === 'exact') {
         ;(exactRun ??= []).push(d)
         continue
@@ -181,10 +193,7 @@ export function formatTransitRows(rows: TransitRow[], locale: Locale, today: str
       }
     }
     flushExact()
-    if (r.inOrbTo)
-      parts.push(
-        L(`${dayLabel(r.inOrbTo, today)}까지 오브 내`, `in orb to ${dayLabel(r.inOrbTo, today)}`)
-      )
+    if (r.inOrbTo) parts.push(L(`${r.inOrbTo} 오브 이탈`, `leaves orb ${r.inOrbTo}`))
     out.push(`${head} ${parts.join(' · ')}`)
   }
   return out
@@ -196,17 +205,6 @@ const SCAN_CAP_DAYS = 4400
 const JD_EPS = 1 / 1440
 const JD_UNIX_EPOCH = 2440587.5
 const DAY_MS = 86_400_000
-
-/** 그 순간의 황경·속도 — noonPlanetPosition·트랜짓 차트와 같은 swe_calc_ut(SEFLG_SPEED). */
-function bodyAt(planet: string, jd: number): { lon: number; speed: number } | null {
-  const id = getPlanetList()[planet]
-  if (typeof id !== 'number') return null
-  const sw = getSwisseph()
-  const res = sw.swe_calc_ut(jd, id, sw.SEFLG_SPEED)
-  if ('error' in res) return null
-  const speed = extractLongitudeSpeed(res)
-  return typeof speed === 'number' ? { lon: extractSwissLongitude(res), speed } : null
-}
 
 interface ScanSample {
   jd: number
@@ -322,41 +320,85 @@ function aspectTarget(natalLon: number, transitLon: number, angle: number): numb
   return angleDiff(transitLon, a) <= angleDiff(transitLon, b) ? a : b
 }
 
-async function transitRows(
-  input: CounselorAstroTimingInput,
-  natal: NatalContext,
-  cache: ReturnType<typeof createCache>
+/** 한 사람의 in-orb 트랜짓 줄 입력(A7) — 궁합도 같은 함수로 사람마다 부른다. */
+export interface TransitRowsInput {
+  /** 본명 차트(행성 + 교점 + ASC/MC). */
+  chart: Chart
+  /** 본명 추가점(카이런·릴리스·행운점·버텍스) — 트랜짓 대상에 합친다. */
+  extraPoints: PlanetBase[]
+  /** 트랜짓 차트 좌표(행성 황경엔 영향 없음 — 캘린더 셀과 같은 캐시 키). */
+  latitude: number
+  longitude: number
+  /** 줄의 시계 — 정오 표본·순간의 민용 날짜. */
+  timeZone: string
+  /** 그 시계의 오늘 'YYYY-MM-DD'. */
+  today: string
+  placeUnreliable: boolean
+  timeUnknown: boolean
+}
+
+/**
+ * D1 캡(순수) — 오브 순 hits 에서 느린 행성(목성~명왕성·교점) 줄은 캡 없이 전부 남는다. 캡
+ * (TRANSIT_TOP)이 자르는 건 달·빠른 행성 줄뿐: 그 줄은 오브 순위가 TRANSIT_TOP 안일 때만(LEAN 과
+ * 같은 순위 규칙 — 빠른 행성 줄 수는 그대로, 예전에 잘리던 느린 줄만 돌아온다). 달은 한 줄.
+ */
+export function pickTransitHits<T extends { transitPlanet: string }>(
+  hits: T[],
+  slow: ReadonlySet<string>,
+  top: number = TRANSIT_TOP
+): T[] {
+  let moonKept = false
+  let rank = 0
+  return hits.filter((a) => {
+    if (slow.has(a.transitPlanet)) {
+      rank++
+      return true
+    }
+    if (a.transitPlanet === 'Moon') {
+      if (moonKept) return false
+      moonKept = true
+    }
+    if (rank >= top) return false
+    rank++
+    return true
+  })
+}
+
+/**
+ * 오늘(timeZone 정오) 오브 ≤3° 트랜짓 줄 — 오브 순. 느린 천체(목성~명왕성·교점) 줄은 늘 싣고,
+ * 달 줄은 하나, 달·빠른 행성 줄은 오브 순위 TRANSIT_TOP 안일 때만(D1 — pickTransitHits).
+ * slowOnly 면 느린 천체 줄만(궁합 C6).
+ */
+export async function transitRowsFor(
+  input: TransitRowsInput,
+  opts: { slowOnly?: boolean; cache?: ReturnType<typeof createCache> } = {}
 ): Promise<TransitRow[]> {
-  const { today, timeZone } = input
-  const timeUnknown = !!input.birthTimeUnknown
+  const { today, timeZone, timeUnknown } = input
   // 오늘 정오 하늘 — 캘린더 셀과 같은 순간(같은 캐시 키).
   const sky = await getCachedTransitChart({
     iso: `${today}T12:00:00`,
-    latitude: natal.astro.location.latitude,
-    longitude: natal.astro.location.longitude,
+    latitude: input.latitude,
+    longitude: input.longitude,
     timeZone,
-    inMemoryCache: cache,
+    inMemoryCache: opts.cache ?? createCache(),
   })
   const natalChart: Chart = {
-    ...natal.astro.chart,
-    planets: [...natal.astro.chart.planets, ...(natal.astro.extraPoints ?? [])],
+    ...input.chart,
+    planets: [
+      ...input.chart.planets,
+      ...input.extraPoints.filter((p) => !(input.placeUnreliable && isPlaceDependentPoint(p.name))),
+    ],
   }
   const natalSpeed = new Map(natalChart.planets.map((p) => [p.name, p.speed]))
+  const slow = new Set(slowBodies())
   const hits = findTransitAspects(sky, natalChart, MAJOR)
     .filter((a) => a.orb <= TRANSIT_ORB_MAX)
     .filter((a) => !(input.placeUnreliable && isPlaceDependentPoint(a.natalPoint)))
     // 시각 미상 — 본명 달은 하루 ~13° 범위라 달이 낀 줄은 싣지 않는다.
     .filter((a) => !(timeUnknown && (a.transitPlanet === 'Moon' || a.natalPoint === 'Moon')))
+    .filter((a) => !opts.slowOnly || slow.has(a.transitPlanet))
     .sort((a, b) => a.orb - b.orb)
-  let moonKept = false
-  const picked = hits
-    .filter((a) => {
-      if (a.transitPlanet !== 'Moon') return true
-      if (moonKept) return false
-      moonKept = true
-      return true
-    })
-    .slice(0, TRANSIT_TOP)
+  const picked = pickTransitHits(hits, slow)
 
   return picked.map((a) => {
     const row: TransitRow = {
@@ -378,17 +420,175 @@ async function transitRows(
   })
 }
 
-interface ZrPeriod {
-  level: 1 | 2
-  sign: string
-  start: string
-  end: string
-  peak: boolean
-  loosing: boolean
+/** 정확 키 'body|aspect|target|YYYY-MM-DD' — in-orb 줄에 찍힌 정확은 정확각 목록에서 뺀다(R8). */
+export const exactKey = (body: string, aspect: string, target: string, ymd: string) =>
+  `${body}|${aspect}|${target}|${ymd}`
+
+/**
+ * in-orb 줄이 이미 싣는 정확 키 집합. today 를 주면 in-orb 줄이 있는 쌍의 '오늘' 정확도 넣는다 —
+ * 오늘 이미 지난 정확(줄은 분리 0.1°)은 그 줄이 이미 말한다.
+ */
+export function printedExactKeys(rows: TransitRow[], today?: string): Set<string> {
+  const out = new Set<string>()
+  for (const r of rows) {
+    if (today) out.add(exactKey(r.transit, r.type, r.natal, today))
+    for (const e of r.events ?? [])
+      if (e.kind === 'exact') out.add(exactKey(r.transit, r.type, r.natal, e.day))
+  }
+  return out
 }
 
-/** ZR 정신점 L1·L2 한 줄(순수). */
-export function formatZrLine(periods: ZrPeriod[], locale: Locale, today: string): string | null {
+const hitLabel = (h: ExactHit, locale: Locale) =>
+  `${point(h.body, locale)}(t) ${timingLabels.aspect(h.aspect, locale)} ${h.varies ? '~' : ''}${point(h.target, locale)}`
+
+/**
+ * 빠른 행성 정확각(D6, 순수) — 날짜별 한 줄, 그날 안은 순간 순. 역행 중 정확이면 ' R'.
+ * hits 는 이미 창·중복이 걸러진 것.
+ */
+export function formatFastExactLines(hits: ExactHit[], locale: Locale, _today?: string): string[] {
+  if (!hits.length) return []
+  const L = (ko: string, en: string) => (locale === 'ko' ? ko : en)
+  const byDay = new Map<string, string[]>()
+  for (const h of [...hits].sort((a, b) => a.instantMs - b.instantMs)) {
+    const items = byDay.get(h.ymd) ?? []
+    items.push(`${hitLabel(h, locale)}${h.retro ? ' R' : ''}`)
+    byDay.set(h.ymd, items)
+  }
+  return [
+    L(`빠른 행성 정확각 (${FAST_EXACT_DAYS}일):`, `fast exacts (${FAST_EXACT_DAYS} days):`),
+    ...[...byDay].map(([d, items]) => `  ${d} ${items.join(' · ')}`),
+  ]
+}
+
+/**
+ * 느린 행성 정확각 줄(D7·C6, 순수) — 천체마다 한 줄, 그 안은 (각·대상)별 창 안의 정확 날짜
+ * 전부(역행 통과는 R), 항목은 첫 날짜 순, 줄은 slowBodies() 순. 같은 각이 같은 날짜들로 여러
+ * 대상에 걸리면(본명 합 — 태양·천왕성 0.0°) 묶는다. 운명·궁합 상담사가 같은 문법을 쓴다
+ * (천체 이름을 줄마다 반복하지 않는다 — 토큰).
+ *   '  Jupiter(t): [square] Pluto 2027-03-02 R, 2027-05-25 · [trine] Sun/Uranus 2027-09-09'
+ */
+export function slowExactRowsByBody(hits: ExactHit[], locale: Locale): string[] {
+  type Item = { first: number; aspect: string; targets: string[]; dates: string[] }
+  const byPair = new Map<string, Item & { body: string }>()
+  for (const h of [...hits].sort((a, b) => a.instantMs - b.instantMs)) {
+    const key = `${h.body}|${h.aspect}|${h.target}`
+    const it = byPair.get(key) ?? {
+      body: h.body,
+      first: h.instantMs,
+      aspect: h.aspect,
+      targets: [`${h.varies ? '~' : ''}${point(h.target, locale)}`],
+      dates: [],
+    }
+    it.dates.push(`${h.ymd}${h.retro ? ' R' : ''}`)
+    byPair.set(key, it)
+  }
+  const byBody = new Map<string, Map<string, Item>>()
+  for (const it of byPair.values()) {
+    const items = byBody.get(it.body) ?? new Map<string, Item>()
+    const mk = `${it.aspect}|${it.dates.join(',')}`
+    const m = items.get(mk)
+    if (m) m.targets.push(...it.targets)
+    else
+      items.set(mk, {
+        first: it.first,
+        aspect: it.aspect,
+        targets: [...it.targets],
+        dates: it.dates,
+      })
+    byBody.set(it.body, items)
+  }
+  const order = slowBodies()
+  return [...byBody]
+    .sort(([a], [b]) => order.indexOf(a) - order.indexOf(b))
+    .map(([body, items]) => {
+      const parts = [...items.values()]
+        .sort((x, y) => x.first - y.first)
+        .map(
+          (i) =>
+            `${timingLabels.aspect(i.aspect, locale)} ${i.targets.join('/')} ${i.dates.join(', ')}`
+        )
+      return `  ${point(body, locale)}(t): ${parts.join(' · ')}`
+    })
+}
+
+/** 느린 행성 정확각 블록(D7, 순수) — 헤더 + slowExactRowsByBody. hits 는 이미 창·중복이 걸러진 것. */
+export function formatSlowExactLines(hits: ExactHit[], locale: Locale, _today?: string): string[] {
+  if (!hits.length) return []
+  const L = (ko: string, en: string) => (locale === 'ko' ? ko : en)
+  return [
+    L(
+      `느린 행성 정확각 (12개월, 천체별; R = 역행 통과):`,
+      `slow exacts (12 months, by body; R = retrograde pass):`
+    ),
+    ...slowExactRowsByBody(hits, locale),
+  ]
+}
+
+/** 12개월 정지 한 줄(D7, 순수) — 순간 순. */
+export function formatStationsLine(stations: StationHit[], locale: Locale): string | null {
+  if (!stations.length) return null
+  const L = (ko: string, en: string) => (locale === 'ko' ? ko : en)
+  const items = [...stations]
+    .sort((a, b) => a.instantMs - b.instantMs)
+    .map((s) => `${point(s.body, locale)} ${s.kind} ${s.ymd}`)
+  return `${L('정지 (12개월; R/D = 역행/순행 시작)', 'stations (12 months; R/D = turns retrograde/direct)')}: ${items.join(' · ')}`
+}
+
+/** 정확각·정지 원자료(D6·D7) — 한 사람의 본명 대상, 줄의 시계 tz. 하늘 표본은 skyScan 메모 공유. */
+export interface SkyExactsInput {
+  chart: Chart
+  extraPoints: PlanetBase[]
+  timeZone: string
+  today: string
+  placeUnreliable: boolean
+  timeUnknown: boolean
+}
+
+export function skyExactsFor(
+  input: SkyExactsInput,
+  opts: { fast?: boolean; slow?: boolean; stations?: boolean } = {
+    fast: true,
+    slow: true,
+    stations: true,
+  }
+): { fast: ExactHit[]; slow: ExactHit[]; stations: StationHit[] } {
+  const targets = natalTargets(input.chart, input.extraPoints, {
+    placeUnreliable: input.placeUnreliable,
+    timeUnknown: input.timeUnknown,
+  })
+  const tz = input.timeZone
+  const from = dayStartUtcMs(input.today, tz)
+  const toFast = dayStartUtcMs(addDaysYmd(input.today, FAST_EXACT_DAYS), tz)
+  const toSlow = dayStartUtcMs(addDaysYmd(input.today, SLOW_EXACT_DAYS), tz)
+  return {
+    fast: opts.fast ? FAST_BODIES.flatMap((b) => findExacts(b, targets, from, toFast, tz)) : [],
+    slow: opts.slow ? slowBodies().flatMap((b) => findExacts(b, targets, from, toSlow, tz)) : [],
+    stations: opts.stations
+      ? STATION_BODIES.flatMap((b) => findStations(b, from, toSlow, tz)).sort(
+          (a, b) => a.instantMs - b.instantMs
+        )
+      : [],
+  }
+}
+
+/** in-orb 줄에 이미 찍힌 정확을 뺀다(R8). */
+export function dropPrintedExacts(hits: ExactHit[], printed: Set<string>): ExactHit[] {
+  return hits.filter((h) => !printed.has(exactKey(h.body, h.aspect, h.target, h.ymd)))
+}
+
+export interface ZrPeriod {
+  level: 1 | 2
+  sign: string
+  /** 시작 순간의 출생 tz 민용 날짜. */
+  start: string
+  peak: boolean
+  loosing: boolean
+  /** 다음 기간의 사인과 시작 날짜(지금 기간이 끝나는 순간의 민용 날짜). */
+  next?: { sign: string; start: string }
+}
+
+/** ZR 정신점 L1·L2 한 줄(순수) — 'L2 Gemini from 2025-12-31 (peak) · next L2 Cancer from 2027-09-01'. */
+export function formatZrLine(periods: ZrPeriod[], locale: Locale, _today?: string): string | null {
   if (!periods.length) return null
   const L = (ko: string, en: string) => (locale === 'ko' ? ko : en)
   const parts = periods.map((p) => {
@@ -398,7 +598,15 @@ export function formatZrLine(periods: ZrPeriod[], locale: Locale, today: string)
     ]
       .filter(Boolean)
       .join(', ')
-    return `L${p.level} ${timingLabels.sign(p.sign, locale)} ${dayLabel(p.start, today)}~${dayLabel(p.end, today)}${tags ? ` (${tags})` : ''}`
+    const sign = timingLabels.sign(p.sign, locale)
+    const cur = L(`L${p.level} ${sign} ${p.start}부터`, `L${p.level} ${sign} from ${p.start}`)
+    const nxt = p.next
+      ? L(
+          ` · 다음 L${p.level} ${timingLabels.sign(p.next.sign, locale)} ${p.next.start}부터`,
+          ` · next L${p.level} ${timingLabels.sign(p.next.sign, locale)} from ${p.next.start}`
+        )
+      : ''
+    return `${cur}${tags ? ` (${tags})` : ''}${nxt}`
   })
   return `${L('ZR 영혼', 'ZR Spirit')}: ${parts.join(' · ')}`
 }
@@ -419,46 +627,80 @@ export function periodDaysIn(
   }
 }
 
-async function zrPeriods(
-  natal: NatalContext,
-  range: CalendarRange,
-  cache: ReturnType<typeof createCache>,
-  today: string,
-  timeZone: string
-): Promise<ZrPeriod[]> {
-  const signals = await astroZRExtractor.extract({ natal, range, cache })
-  const out: ZrPeriod[] = []
-  for (const level of [1, 2] as const) {
-    // 기간 신호(event 없음)만 — 정점·결 풀림은 같은 창의 표지로 접는다.
-    const cands = signals.filter((s) => {
+/** ZR 기간 신호(event 없음) 중 정신점·그 층 — 시작 순 */
+function zrPeriodSignals(
+  signals: Awaited<ReturnType<typeof astroZRExtractor.extract>>,
+  level: 1 | 2
+) {
+  return signals
+    .filter((s) => {
       const d = s.evidence?.detail as { lot?: string; level?: number; event?: string } | undefined
       return d?.lot === 'Spirit' && d.level === level && !d.event
     })
+    .sort((a, b) => Date.parse(a.active.start) - Date.parse(b.active.start))
+}
+
+async function zrPeriods(
+  natal: NatalContext,
+  today: string,
+  cache: ReturnType<typeof createCache>,
+  timeZone: string
+): Promise<ZrPeriod[]> {
+  // 오늘부터 3년 — L2 는 길어야 30개월이라 다음 L2 가 늘 든다. 다음 L1 은 이 3년 안에 바뀔
+  // 때만 싣는다(수십 년 뒤 L1 은 토큰 대비 쓸모가 없다 — LEAN+ 예산).
+  const range: CalendarRange = {
+    start: `${today}T00:00:00.000Z`,
+    end: `${addDaysYmd(today, 3 * 366)}T23:59:59.999Z`,
+    granularity: 'day',
+  }
+  const signals = await astroZRExtractor.extract({ natal, range, cache })
+  const out: ZrPeriod[] = []
+  for (const level of [1, 2] as const) {
+    const cands = zrPeriodSignals(signals, level)
     // 경계가 오늘 안에 있으면 두 기간이 범위에 걸린다 — 날짜 창(periodDaysIn)이 오늘을 품은 쪽
-    // (경계 날은 새 기간 — 찍힌 창과 고른 기간이 어긋나지 않는다).
+    // (경계 날은 새 기간 — 찍힌 날짜와 고른 기간이 어긋나지 않는다).
     const withDays = cands.map((s) => ({
       s,
       days: periodDaysIn(s.active.start, s.active.end, timeZone),
     }))
-    const hit =
-      withDays.find(({ days }) => days.start <= today && today <= days.end) ??
-      withDays[withDays.length - 1]
+    const hitIdx = withDays.findIndex(({ days }) => days.start <= today && today <= days.end)
+    const hit = hitIdx >= 0 ? withDays[hitIdx] : undefined
     if (!hit) continue
-    const sig = hit.s
-    const d = sig.evidence?.detail as {
+    const d = hit.s.evidence?.detail as {
       sign: string
       isPeak?: boolean
       isLoosingOfTheBond?: boolean
     }
-    // 기간 경계는 순간(생일 정오 UTC + 년 × 365.25일) — UTC 날짜를 자르지 않고 출생 tz 날짜로.
-    const days = hit.days
+    // 다음 기간 — 지금 기간이 끝나는 순간에 시작하는 것.
+    let nextSig = withDays
+      .slice(hitIdx + 1)
+      .find(({ s }) => Date.parse(s.active.start) >= Date.parse(hit.s.active.end) - 1000)?.s
+    if (!nextSig && level === 2) {
+      const endIso = hit.s.active.end
+      const more = await astroZRExtractor.extract({
+        natal,
+        range: {
+          start: endIso,
+          end: new Date(Date.parse(endIso) + 86_400_000).toISOString(),
+          granularity: 'day',
+        },
+        cache,
+      })
+      nextSig = zrPeriodSignals(more, level).find(
+        (s) => Date.parse(s.active.start) >= Date.parse(endIso) - 1000
+      )
+    }
+    const nd = nextSig?.evidence?.detail as { sign?: string } | undefined
     out.push({
       level,
       sign: d.sign,
-      start: days.start,
-      end: days.end,
+      // 기간 경계는 순간(생일 정오 UTC + 년 × 365.25일) — UTC 날짜를 자르지 않고 출생 tz 날짜로.
+      start: hit.days.start,
       peak: !!d.isPeak,
       loosing: !!d.isLoosingOfTheBond,
+      ...(nextSig && nd?.sign
+        ? { next: { sign: nd.sign, start: localDateIn(new Date(nextSig.active.start), timeZone) } }
+        : {}),
     })
   }
   return out
@@ -494,21 +736,20 @@ export interface LifecycleEntry {
 export function formatLifecycleLine(
   entries: LifecycleEntry[],
   locale: Locale,
-  today: string
+  _today?: string
 ): string | null {
   if (!entries.length) return null
   const L = (ko: string, en: string) => (locale === 'ko' ? ko : en)
   const parts = entries.map((e) => {
     const [ko, en] = LIFECYCLE_LABEL[e.kind]
     const last =
-      e.lastExact !== e.exact
-        ? L(
-            `, 마지막 통과 ${dayLabel(e.lastExact, today)}`,
-            `, last pass ${dayLabel(e.lastExact, today)}`
-          )
-        : ''
-    const win = `${dayLabel(e.windowStart, today)}~${dayLabel(e.windowEnd, today)}`
-    return `${L(ko, en)} ${dayLabel(e.exact, today)}${last} (${L(`오브 ${win}`, `in orb ${win}`)})`
+      e.lastExact !== e.exact ? L(`, 마지막 통과 ${e.lastExact}`, `, last pass ${e.lastExact}`) : ''
+    // 통과 창(정확각 1° 안) — 포함 끝 없이 들어오는 날과 벗어나는 순간의 날짜.
+    const win = L(
+      `1° 안 ${e.windowStart}부터 · ${e.windowEnd} 이탈`,
+      `within 1° from ${e.windowStart} · leaves ${e.windowEnd}`
+    )
+    return `${L(ko, en)} ${e.exact}${last} (${win})`
   })
   return `${L('생애주기', 'life cycle')}: ${parts.join(' · ')}`
 }
@@ -536,13 +777,20 @@ async function lifecycleEntries(
 }
 
 /**
- * 상담사 점성 타이밍 줄(A13 트랜짓 · A08 ZR · A21 생애주기). 부분 실패는 그 줄만 빠진다
- * (warn 로그) — 본명·다른 타이밍 줄은 그대로 나간다.
+ * 상담사 점성 타이밍 줄(A13 트랜짓 · D6/D7 정확각·정지 · A08 ZR · A21 생애주기). 부분 실패는
+ * 그 줄만 빠진다(warn 로그) — 본명·다른 타이밍 줄은 그대로 나간다.
  */
 export async function buildCounselorAstroTiming(
   input: CounselorAstroTimingInput
 ): Promise<CounselorAstroTiming> {
-  const empty: CounselorAstroTiming = { transits: [], zr: null, lifecycle: null }
+  const empty: CounselorAstroTiming = {
+    transits: [],
+    fastExacts: [],
+    slowExacts: [],
+    stations: null,
+    zr: null,
+    lifecycle: null,
+  }
   let natal: NatalContext
   try {
     // 캘린더와 같은 NatalContext — Prisma 영속 캐시(getOrBuildNatalContext) 없이 직접 짓는다.
@@ -573,21 +821,56 @@ export async function buildCounselorAstroTiming(
   }
 
   const cache = createCache()
-  const range: CalendarRange = {
-    start: `${input.today}T00:00:00.000Z`,
-    end: `${input.today}T23:59:59.999Z`,
-    granularity: 'day',
-  }
   const out: CounselorAstroTiming = { ...empty }
+  const timeUnknown = !!input.birthTimeUnknown
+  const extraPoints = natal.astro.extraPoints ?? []
 
+  let rows: TransitRow[] = []
   try {
-    out.transits = formatTransitRows(
-      await transitRows(input, natal, cache),
+    rows = await transitRowsFor(
+      {
+        chart: natal.astro.chart,
+        extraPoints,
+        latitude: natal.astro.location.latitude,
+        longitude: natal.astro.location.longitude,
+        timeZone: input.timeZone,
+        today: input.today,
+        placeUnreliable: input.placeUnreliable,
+        timeUnknown,
+      },
+      { cache }
+    )
+    out.transits = formatTransitRows(rows, input.locale, input.today)
+  } catch (err) {
+    logger.warn('[counselorTiming] transit rows failed', {
+      err: err instanceof Error ? err.message : String(err),
+    })
+  }
+
+  // 정확각 목록·정지(D6·D7) — 같은 본명 대상, in-orb 줄에 이미 찍힌 정확은 뺀다(R8).
+  try {
+    const sky = skyExactsFor({
+      chart: natal.astro.chart,
+      extraPoints,
+      timeZone: input.timeZone,
+      today: input.today,
+      placeUnreliable: input.placeUnreliable,
+      timeUnknown,
+    })
+    const printed = printedExactKeys(rows, input.today)
+    out.fastExacts = formatFastExactLines(
+      dropPrintedExacts(sky.fast, printed),
       input.locale,
       input.today
     )
+    out.slowExacts = formatSlowExactLines(
+      dropPrintedExacts(sky.slow, printed),
+      input.locale,
+      input.today
+    )
+    out.stations = formatStationsLine(sky.stations, input.locale)
   } catch (err) {
-    logger.warn('[counselorTiming] transit rows failed', {
+    logger.warn('[counselorTiming] exact/station lists failed', {
       err: err instanceof Error ? err.message : String(err),
     })
   }
@@ -596,7 +879,7 @@ export async function buildCounselorAstroTiming(
   if (!input.birthTimeUnknown && !input.placeUnreliable && natal.astro.sect != null) {
     try {
       out.zr = formatZrLine(
-        await zrPeriods(natal, range, cache, input.today, input.timeZone),
+        await zrPeriods(natal, input.today, cache, input.timeZone),
         input.locale,
         input.today
       )

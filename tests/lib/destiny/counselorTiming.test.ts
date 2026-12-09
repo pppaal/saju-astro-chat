@@ -104,31 +104,31 @@ const VERDICT_EN =
 const VERDICT_KO = /좋|나쁜|나쁨|강한|약한|유리|불리|길하|흉하|점수|등급/
 
 describe('formatTransitRows (A13)', () => {
-  it('EN — status, then exact/station events in time order, 3° exit; Moon tagged (today) only', () => {
+  it('EN — status, then exact/station events in time order, 3° exit; full dates; Moon tagged (today) only', () => {
     expect(formatTransitRows(ROWS, 'en', TODAY)).toEqual([
       'transits (orb≤3°):',
       '  Moon(t) [sextile] Moon 0.0° (today)',
-      '  Node(t) [square] Fortune 0.1° separating · in orb to 2027-03-11',
-      '  Saturn(t) [square] Uranus 1.2° separating · station 12-11 → applying · exact 2027-01-17 · in orb to 2027-02-21',
-      '  Saturn(t) [square] Neptune 0.1° applying · station 12-11 (0.1°) → separating · in orb to 2027-02-08',
-      '  Uranus(t) [conjunction] Jupiter 0.6° applying · exact 12-21 · station 2027-02-08 → applying · exact 2027-03-28 · in orb to 2027-05-25',
-      '  Node(t) [square] Lilith 1.8° applying · exact 12-26, 12-29, 2027-01-01 · in orb to 2027-04-10',
-      '  Sun(t) [trine] ~Sun 0.7° applying · exact 12-08 · in orb to 12-11',
-      '  Sun(t) [trine] Venus 2.5° separating · in orb to 12-07',
+      '  Node(t) [square] Fortune 0.1° separating · leaves orb 2027-03-11',
+      '  Saturn(t) [square] Uranus 1.2° separating · station 2026-12-11 → applying · exact 2027-01-17 · leaves orb 2027-02-21',
+      '  Saturn(t) [square] Neptune 0.1° applying · station 2026-12-11 (0.1°) → separating · leaves orb 2027-02-08',
+      '  Uranus(t) [conjunction] Jupiter 0.6° applying · exact 2026-12-21 · station 2027-02-08 → applying · exact 2027-03-28 · leaves orb 2027-05-25',
+      '  Node(t) [square] Lilith 1.8° applying · exact 2026-12-26, 2026-12-29, 2027-01-01 · leaves orb 2027-04-10',
+      '  Sun(t) [trine] ~Sun 0.7° applying · exact 2026-12-08 · leaves orb 2026-12-11',
+      '  Sun(t) [trine] Venus 2.5° separating · leaves orb 2026-12-07',
     ])
   })
 
-  it('KO — 접근/분리 · 정확 · 정지 → 접근/분리 · 까지 오브 내', () => {
+  it('KO — 접근/분리 · 정확 · 정지 → 접근/분리 · 오브 이탈', () => {
     expect(formatTransitRows(ROWS, 'ko', TODAY)).toEqual([
       '트랜짓 (오브≤3°):',
       '  달(t) [협력] 달 0.0° (오늘)',
-      '  북교점(t) [긴장] 포르투나 0.1° 분리 · 2027-03-11까지 오브 내',
-      '  토성(t) [긴장] 천왕성 1.2° 분리 · 정지 12-11 → 접근 · 정확 2027-01-17 · 2027-02-21까지 오브 내',
-      '  토성(t) [긴장] 해왕성 0.1° 접근 · 정지 12-11 (0.1°) → 분리 · 2027-02-08까지 오브 내',
-      '  천왕성(t) [결합] 목성 0.6° 접근 · 정확 12-21 · 정지 2027-02-08 → 접근 · 정확 2027-03-28 · 2027-05-25까지 오브 내',
-      '  북교점(t) [긴장] 릴리스 1.8° 접근 · 정확 12-26, 12-29, 2027-01-01 · 2027-04-10까지 오브 내',
-      '  태양(t) [조화] ~태양 0.7° 접근 · 정확 12-08 · 12-11까지 오브 내',
-      '  태양(t) [조화] 금성 2.5° 분리 · 12-07까지 오브 내',
+      '  북교점(t) [긴장] 포르투나 0.1° 분리 · 2027-03-11 오브 이탈',
+      '  토성(t) [긴장] 천왕성 1.2° 분리 · 정지 2026-12-11 → 접근 · 정확 2027-01-17 · 2027-02-21 오브 이탈',
+      '  토성(t) [긴장] 해왕성 0.1° 접근 · 정지 2026-12-11 (0.1°) → 분리 · 2027-02-08 오브 이탈',
+      '  천왕성(t) [결합] 목성 0.6° 접근 · 정확 2026-12-21 · 정지 2027-02-08 → 접근 · 정확 2027-03-28 · 2027-05-25 오브 이탈',
+      '  북교점(t) [긴장] 릴리스 1.8° 접근 · 정확 2026-12-26, 2026-12-29, 2027-01-01 · 2027-04-10 오브 이탈',
+      '  태양(t) [조화] ~태양 0.7° 접근 · 정확 2026-12-08 · 2026-12-11 오브 이탈',
+      '  태양(t) [조화] 금성 2.5° 분리 · 2026-12-07 오브 이탈',
     ])
   })
 
@@ -151,13 +151,12 @@ describe('formatTransitRows (A13)', () => {
   })
 })
 
-describe('formatZrLine (A08)', () => {
+describe('formatZrLine (A08 · D3)', () => {
   const periods = [
     {
       level: 1 as const,
       sign: 'Aquarius',
       start: '2017-05-15',
-      end: '2047-05-15',
       peak: false,
       loosing: false,
     },
@@ -165,26 +164,45 @@ describe('formatZrLine (A08)', () => {
       level: 2 as const,
       sign: 'Leo',
       start: '2026-07-15',
-      end: '2028-02-13',
       peak: true,
       loosing: false,
+      next: { sign: 'Virgo', start: '2028-02-14' },
     },
   ]
 
-  it('EN/KO — L1 · L2 with start~end, peak tag', () => {
+  it('EN/KO — L1 · L2 from their start, peak tag, next L2 sign from its start date (no inclusive end)', () => {
     expect(formatZrLine(periods, 'en', TODAY)).toBe(
-      'ZR Spirit: L1 Aquarius 2017-05-15~2047-05-15 · L2 Leo 07-15~2028-02-13 (peak)'
+      'ZR Spirit: L1 Aquarius from 2017-05-15 · L2 Leo from 2026-07-15 (peak) · next L2 Virgo from 2028-02-14'
     )
     expect(formatZrLine(periods, 'ko', TODAY)).toBe(
-      'ZR 영혼: L1 물병 2017-05-15~2047-05-15 · L2 사자 07-15~2028-02-13 (정점)'
+      'ZR 영혼: L1 물병 2017-05-15부터 · L2 사자 2026-07-15부터 (정점) · 다음 L2 처녀 2028-02-14부터'
     )
   })
 
+  it('D (1990-12-31 Seoul): L2 Gemini peak, next L2 Cancer from 2027-09-01', () => {
+    expect(
+      formatZrLine(
+        [
+          {
+            level: 2,
+            sign: 'Gemini',
+            start: '2025-12-31',
+            peak: true,
+            loosing: false,
+            next: { sign: 'Cancer', start: '2027-09-01' },
+          },
+        ],
+        'en'
+      )
+    ).toBe('ZR Spirit: L2 Gemini from 2025-12-31 (peak) · next L2 Cancer from 2027-09-01')
+  })
+
   it('loosing of the bond is a tag on the same period', () => {
-    const line = formatZrLine([{ ...periods[1], peak: true, loosing: true }], 'en', TODAY)
-    expect(line).toBe('ZR Spirit: L2 Leo 07-15~2028-02-13 (peak, loosing of the bond)')
-    expect(formatZrLine([{ ...periods[1], peak: false, loosing: true }], 'ko', TODAY)).toBe(
-      'ZR 영혼: L2 사자 07-15~2028-02-13 (결 풀림)'
+    const l2 = { ...periods[1], next: undefined }
+    const line = formatZrLine([{ ...l2, peak: true, loosing: true }], 'en', TODAY)
+    expect(line).toBe('ZR Spirit: L2 Leo from 2026-07-15 (peak, loosing of the bond)')
+    expect(formatZrLine([{ ...l2, peak: false, loosing: true }], 'ko', TODAY)).toBe(
+      'ZR 영혼: L2 사자 2026-07-15부터 (결 풀림)'
     )
   })
 
@@ -233,7 +251,9 @@ describe('formatLifecycleLine (A21)', () => {
         'en',
         TODAY
       )
-    ).toBe('life cycle: 3rd Jupiter return 2027-07-22 (in orb 2027-07-17~2027-07-26)')
+    ).toBe(
+      'life cycle: 3rd Jupiter return 2027-07-22 (within 1° from 2027-07-17 · leaves 2027-07-26)'
+    )
   })
 
   it('multi-pass → last pass; several entries joined (EN/KO)', () => {
@@ -254,11 +274,11 @@ describe('formatLifecycleLine (A21)', () => {
       },
     ]
     expect(formatLifecycleLine(entries, 'en', TODAY)).toBe(
-      'life cycle: 1st Saturn return 12-20, last pass 2027-08-30 (in orb 12-01~2027-09-20) · Neptune square natal Neptune 2028-05-09, last pass 2029-03-10 (in orb 2028-04-10~2029-04-06)'
+      'life cycle: 1st Saturn return 2026-12-20, last pass 2027-08-30 (within 1° from 2026-12-01 · leaves 2027-09-20) · Neptune square natal Neptune 2028-05-09, last pass 2029-03-10 (within 1° from 2028-04-10 · leaves 2029-04-06)'
     )
     const ko = formatLifecycleLine(entries, 'ko', TODAY)
     expect(ko).toBe(
-      '생애주기: 첫 토성 회귀 12-20, 마지막 통과 2027-08-30 (오브 12-01~2027-09-20) · 해왕성 본명 사각 2028-05-09, 마지막 통과 2029-03-10 (오브 2028-04-10~2029-04-06)'
+      '생애주기: 첫 토성 회귀 2026-12-20, 마지막 통과 2027-08-30 (1° 안 2026-12-01부터 · 2027-09-20 이탈) · 해왕성 본명 사각 2028-05-09, 마지막 통과 2029-03-10 (1° 안 2028-04-10부터 · 2029-04-06 이탈)'
     )
     expect(ko).not.toMatch(VERDICT_KO)
   })

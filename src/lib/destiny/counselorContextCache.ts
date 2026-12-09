@@ -27,6 +27,12 @@ import { resolveBirthInstantFromDate } from '@/lib/datetime/resolveBirthInstant'
 import { parseHourMinute } from '@/lib/saju/timeParse'
 import { computeDayPillarIndices } from '@/lib/saju/dayPillar'
 import { STEMS, BRANCHES } from '@/lib/saju/constants'
+import {
+  formatDaeunStartAlt,
+  formatPillarAlt,
+  natalPillarStability,
+  type NatalStability,
+} from './natalStability'
 
 export interface CounselorBirthInput {
   birthDate?: string
@@ -41,7 +47,7 @@ export interface CounselorBirthInput {
 }
 
 /** 상담사 컨텍스트 *포맷* 버전 — 캐시 키의 vN. 조립 규칙이 바뀌면 올린다(CACHE_VERSIONING.md). */
-export const COUNSELOR_CTX_FORMAT_VERSION = 'v15'
+export const COUNSELOR_CTX_FORMAT_VERSION = 'v16'
 
 export interface CounselorMetaInput {
   birthDate: string
@@ -121,14 +127,10 @@ export function buildCounselorMetaLines(m: CounselorMetaInput): string[] {
     `[Meta] birthDate: ${m.birthDate} | birthTime: ${timeTag} | gender: ${genderTag} | location: ${locTag} | timezone: ${m.timezone} | birthTimeUnknown: ${m.birthTimeUnknown ? 'true' : 'false'} | birthCityUnknown: ${m.birthCityUnknown ? 'true' : 'false'}${dayTurn ? ` | ${dayTurn}` : ''}`,
   ]
   // 시간 미상 — 시주·시주 관계·앵글·하우스만 가려진다. 일진은 날짜만으로 정해지므로 일진과
-  // 년/월/일주의 관계는 유효하다(CONVENTIONS §5 삼주 읽기, B4).
-  if (m.birthTimeUnknown)
-    parts.push(
-      L(
-        '# 시간 미상 — 시주·시주 관련 관계·ASC·MC·하우스는 가려짐; 일진과 연/월/일주 관계는 사용 가능.',
-        '# Birth time unknown — hour pillar, hour-based relations, ASC, MC and houses are masked; iljin and its relations to year/month/day are fine.'
-      )
-    )
+  // 년/월/일주의 관계는 유효하다(CONVENTIONS §5 삼주 읽기, B4). 단 년·월·일주가 출생일 24시간
+  // 안에서 바뀌면(critic gap 1 — 서울 1988-08-08: 00:32 전 출생이면 일주 甲午) 그 기둥은
+  // '사용 가능'에서 빼고, 다른 값·바뀌는 시각·행이 쓰는 정오 값을 적는다.
+  if (m.birthTimeUnknown) parts.push(timeUnknownFlagLine(m))
   if (m.birthCityUnknown)
     parts.push(
       L(
@@ -137,6 +139,49 @@ export function buildCounselorMetaLines(m: CounselorMetaInput): string[] {
       )
     )
   return parts
+}
+
+function stabilityOf(m: CounselorMetaInput): NatalStability | null {
+  if (!m.sources.saju) return null
+  try {
+    return natalPillarStability({
+      birthDate: m.birthDate,
+      gender: m.gender,
+      timeZone: m.timezone,
+      longitude: m.pillarLongitude,
+    })
+  } catch {
+    return null
+  }
+}
+
+/** 시간 미상 플래그 줄 — 기둥이 출생일 안에서 안정적이면 예전 문구 그대로. */
+function timeUnknownFlagLine(m: CounselorMetaInput): string {
+  const en = m.lang === 'en'
+  const st = stabilityOf(m)
+  const moving = new Set(st?.pillars.map((a) => a.pillar) ?? [])
+  const stableKeys = (['year', 'month', 'day'] as const).filter((k) => !moving.has(k))
+  const KO_P = { year: '연', month: '월', day: '일' } as const
+  const fine = en
+    ? `iljin and its relations to ${stableKeys.join('/')} are fine`
+    : `일진과 ${stableKeys.map((k) => KO_P[k]).join('/')}주 관계는 사용 가능`
+  const head = en
+    ? '# Birth time unknown — hour pillar, hour-based relations, ASC, MC and houses are masked'
+    : '# 시간 미상 — 시주·시주 관련 관계·ASC·MC·하우스는 가려짐'
+  const alts = (st?.pillars ?? []).map((a) =>
+    en
+      ? `${a.pillar} pillar ${a.noon} (${formatPillarAlt(a, 'en')}); rows use ${a.noon}`
+      : `${KO_P[a.pillar]}주 ${a.noon}(${formatPillarAlt(a, 'ko')}) — 모든 행은 ${a.noon} 기준`
+  )
+  const d = st?.daeunStartAge
+  if (d)
+    alts.push(
+      en
+        ? `daeun start age ${d.noon} (${formatDaeunStartAlt(d, 'en')})`
+        : `대운 시작 ${d.noon}세(${formatDaeunStartAlt(d, 'ko')})`
+    )
+  if (!stableKeys.length) return `${head}${alts.length ? `; ${alts.join('; ')}` : ''}.`
+  return `${head}; ${fine}${alts.length ? `; ${alts.join('; ')}` : ''}.`
 }
 
 function birthFingerprint(b: CounselorBirthInput): string {
@@ -174,7 +219,9 @@ export async function ensureCounselorContext(
   lang: 'ko' | 'en',
   // 이번 답변 데이터 소스(사주만/점성만/둘 다). 캐시 키에 포함해야 소스를
   // 바꾼 요청이 옛 소스로 빌드된 컨텍스트를 잘못 hit 하지 않는다.
-  sources: DestinySources = { saju: true, astro: true }
+  sources: DestinySources = { saju: true, astro: true },
+  // '오늘'(보는 사람 tz 의 민용 날짜)을 정하는 순간 — 테스트·덤프가 고정할 수 있게 주입한다.
+  now: Date = new Date()
 ): Promise<{ stableContext: string; dailyContext: string }> {
   // 시간 모름 → 정오 앵커(SSOT: birthTimeAnchor). 예전 '00:00' 앵커는 진태양시
   // 보정(-32분)으로 일주가 전날로 밀려, 상담사 LLM 이 통합리포트와 다른 사주를
@@ -207,7 +254,7 @@ export async function ensureCounselorContext(
   const cityUnknown =
     !!body.birthCityUnknown || (body.latitude === undefined && body.longitude === undefined)
   const userTz = resolveUserTz(body)
-  const localNow = getNowInTimezone(userTz)
+  const localNow = getNowInTimezone(userTz, now)
   const localDateKey = `${localNow.year}-${localNow.month}-${localNow.day}`
   // lang 을 키에 포함 — 빌드된 컨텍스트는 언어별로 다르다(한/영 라벨). 예전엔
   // 키에 lang 이 없어, ko 로 워밍/빌드한 캐시가 en 요청(쿠키/토글 전환)에 그대로
@@ -223,6 +270,9 @@ export async function ensureCounselorContext(
   // v14→v15: 날짜 달린 원자료 타이밍(대운·세운·월운 날짜 창, 일진 행 관계, 운 × 본명 관계
   // 전부, 공망 쌍), year/month/day/hour 기둥 이름, 시간 미상 플래그 문구, 자시 노트 등
   // 포맷이 바뀌었다(CACHE_VERSIONING.md 표).
+  // v15→v16: LEAN+ — 모든 날짜 YYYY-MM-DD, 기간은 'from · next … from', 느린 행성 오브 행 캡 해제,
+  // 빠른/느린 정확각·정지 목록, ## MONTHS AHEAD, 다음 세운 관계, 프로펙션·ZR 다음 기간,
+  // 시간 미상 기둥 안정성(일주 대안) 줄.
   const stableCtxKey = `counselor:ctx:stable:${COUNSELOR_CTX_FORMAT_VERSION}:${ENGINE_VERSION_TAG}:${lang}:${srcTag}:${userId}:${birthFingerprint(body)}:${hourUnknown ? 'tU' : 'tK'}:${cityUnknown ? 'cU' : 'cK'}:${userTz}`
   const dailyCtxKey = `counselor:ctx:daily:${COUNSELOR_CTX_FORMAT_VERSION}:${ENGINE_VERSION_TAG}:${lang}:${srcTag}:${userId}:${birthFingerprint(body)}:${hourUnknown ? 'tU' : 'tK'}:${cityUnknown ? 'cU' : 'cK'}:${userTz}:${localDateKey}`
 

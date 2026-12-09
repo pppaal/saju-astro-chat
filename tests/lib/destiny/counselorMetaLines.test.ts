@@ -96,19 +96,43 @@ describe('buildCounselorMetaLines (B4 · R3)', () => {
     expect(rest).toEqual([])
   })
 
-  it('time unknown: masks only hour-dependent facts, iljin stays usable (ko/en pair)', () => {
-    const en = buildCounselorMetaLines(base({ birthTimeUnknown: true, birthTime: '12:00' }))
+  it('time unknown: masks only hour-dependent facts; day-based facts stay usable (ko/en pair)', () => {
+    // 출생일 안에서 기둥이 안 바뀌는 경우만 예전 문구 그대로 — 사주를 안 고르면 안정성 계산도 없다.
+    const astroOnly = { saju: false, astro: true }
+    const en = buildCounselorMetaLines(
+      base({ birthTimeUnknown: true, birthTime: '12:00', sources: astroOnly })
+    )
     expect(en[0]).toContain('birthTime: unknown')
     expect(en[0]).not.toContain('day turn')
     expect(en[1]).toBe(
       '# Birth time unknown — hour pillar, hour-based relations, ASC, MC and houses are masked; iljin and its relations to year/month/day are fine.'
     )
     const ko = buildCounselorMetaLines(
-      base({ birthTimeUnknown: true, birthTime: '12:00', lang: 'ko' })
+      base({ birthTimeUnknown: true, birthTime: '12:00', lang: 'ko', sources: astroOnly })
     )
     expect(ko[0]).toContain('birthTime: 미상')
     expect(ko[1]).toBe(
       '# 시간 미상 — 시주·시주 관련 관계·ASC·MC·하우스는 가려짐; 일진과 연/월/일주 관계는 사용 가능.'
+    )
+  })
+
+  it('time unknown + day pillar unstable within the birth day: says so, names the noon value rows use (critic gap 1)', () => {
+    // 서울 1988-08-08 KDT(UTC+10): 민용 00:32 = 평균태양시 23:00 — 그 전 출생이면 일주 甲午.
+    const c = {
+      birthDate: '1988-08-08',
+      birthTime: '12:00',
+      birthTimeUnknown: true,
+      gender: 'female' as const,
+    }
+    expect(buildCounselorMetaLines(base(c))[1]).toBe(
+      '# Birth time unknown — hour pillar, hour-based relations, ASC, MC and houses are masked; iljin and its relations to year/month are fine; day pillar 乙未 (甲午 if born before 00:32); rows use 乙未.'
+    )
+    expect(buildCounselorMetaLines(base({ ...c, lang: 'ko' }))[1]).toBe(
+      '# 시간 미상 — 시주·시주 관련 관계·ASC·MC·하우스는 가려짐; 일진과 연/월주 관계는 사용 가능; 일주 乙未(00:32 이전 출생이면 甲午) — 모든 행은 乙未 기준.'
+    )
+    // 대운 시작 나이도 출생일 안에서 바뀌면 함께 적는다(1990-12-31 남: 05:29 전이면 2세).
+    expect(buildCounselorMetaLines(base({ birthTimeUnknown: true, birthTime: '12:00' }))[1]).toBe(
+      '# Birth time unknown — hour pillar, hour-based relations, ASC, MC and houses are masked; iljin and its relations to year/month are fine; day pillar 庚午 (辛未 if born 23:32 or later); rows use 庚午; daeun start age 1 (starts age 2 if born before 05:29).'
     )
   })
 
@@ -119,7 +143,7 @@ describe('buildCounselorMetaLines (B4 · R3)', () => {
     expect(/[가-힣]/.test(en.join('\n'))).toBe(false)
   })
 
-  it('format version is v15', () => {
-    expect(COUNSELOR_CTX_FORMAT_VERSION).toBe('v15')
+  it('format version is v16', () => {
+    expect(COUNSELOR_CTX_FORMAT_VERSION).toBe('v16')
   })
 })

@@ -254,8 +254,13 @@ describe('counselorDayAnchor — 그 날짜의 출생 tz 정오(캘린더 셀의
     }
     const astro = { saju: false, astro: true }
     const d13 = await buildDestinyContext(b, carrier('2027-07-13'), 'en', undefined, astro)
-    expect(d13.daily).toMatch(/Profection \(age 51 basis\)/)
+    // 프로펙션은 민용 생일에 바뀐다 — 줄은 지금 해(시작일)와 다음 해(시작일)를 함께 싣는다.
+    expect(d13.daily).toMatch(
+      /Profection: age 51 .* from 2026-07-14 · next age 52 .* from 2027-07-14/
+    )
     const d14 = await buildDestinyContext(b, carrier('2027-07-14'), 'en', undefined, astro)
-    expect(d14.daily).toMatch(/Profection \(age 52 basis\)/)
+    expect(d14.daily).toMatch(
+      /Profection: age 52 .* from 2027-07-14 · next age 53 .* from 2028-07-14/
+    )
   }, 60_000)
 })

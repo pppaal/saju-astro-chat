@@ -63,9 +63,10 @@ describe('EN locale — no Hangul leaks', () => {
     const out = slimAstroSelf(block, { locale: 'en', year: 2026 })
     expect(hangulHits(out), out).toEqual([])
     // 한글 머리말 블록(일·월식·SR)이 버려진 게 아니라 영어로 다시 쓰였다
-    expect(out).toContain('08-12 total solar Leo 20°: Sun [conjunction] 1.20°')
+    expect(out).toContain('2026-08-12 total solar Leo 20°: Sun [conjunction] 1.20°')
     expect(out).toContain('2027-02-20 penumbral lunar Virgo 1°: none')
-    expect(out).toContain('solar return in force since 03-20, next 2027-03-20')
+    expect(out).toContain('solar return 2026-03-20 (in force')
+    expect(out).toContain('· next return 2027-03-20')
   })
 
   it('EN saju-only context is Hangul-free', async () => {

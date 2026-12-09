@@ -66,7 +66,9 @@ describeRealEphemeris('counselor natal Moon range when birth time is unknown (R2
     // 빠른 점은 앞뒤 어느 쪽이든 '~' 없이 나오지 않는다(느린 행성 Saturn/Uranus 는 그대로).
     expect(stable).not.toMatch(/^ {2}(Sun|Mercury|Venus) \[/m)
     expect(stable).not.toMatch(/^ {2}\S+ \[\w+\] (Sun|Mercury|Venus) /m)
-    expect(stable).toContain(' / ~ = varies over the birth day (time unknown)')
+    expect(stable).toContain(
+      ' / ~ = varies over the birth day (time unknown; its orbs and exact dates use the noon value)'
+    )
     // 진행 태양·달도 출생일 00:00~23:59 범위 — 정오 한 값의 정밀도를 싣지 않는다(doctrine-F4).
     expect(daily).toMatch(
       /^progression: P-Sun~ \w+ \d+°–(\w+ )?\d+° \/ P-Moon~ \w+ \d+°–(\w+ )?\d+°$/m
@@ -83,7 +85,9 @@ describeRealEphemeris('counselor natal Moon range when birth time is unknown (R2
     expect(stable).toContain('본명 근접각 (0-2°):')
     expect(stable).toContain('본명 넓은각 (2-5°):')
     expect(stable).toContain('  ~달 [대립] 토성 0.4°')
-    expect(stable).toContain(' / ~ = 출생일 중 변동(시간 미상)')
+    expect(stable).toContain(
+      ' / ~ = 출생일 중 변동(시간 미상; 그 점의 오브·정확 날짜는 정오 값 기준)'
+    )
     expect(stable).toContain('[본궁]/[고양]/[손상]/[추락] = 본질적 위계')
   })
 

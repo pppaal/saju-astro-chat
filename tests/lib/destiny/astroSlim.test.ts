@@ -25,24 +25,26 @@ describe('slimAstroSelf — eclipses: one line per event, next 12 months', () =>
     const en = slimAstroSelf(withHouse, { locale: 'en', year: 2026 })
     expect(en).toContain('eclipses (next 12 months, natal contacts ≤3°):')
     expect(en).toContain(
-      '  03-03 total lunar Virgo 12°: Saturn [square] 0.07°, Pluto [square] 0.27° (eclipse@H11)'
+      '  2026-03-03 total lunar Virgo 12°: Saturn [square] 0.07°, Pluto [square] 0.27° (eclipse@H11)'
     )
-    expect(en).toContain('  08-12 total solar Leo 20°: Mercury [conjunction] 0.70° (eclipse@H10)')
+    expect(en).toContain(
+      '  2026-08-12 total solar Leo 20°: Mercury [conjunction] 0.70° (eclipse@H10)'
+    )
     const ko = slimAstroSelf(withHouse, { locale: 'ko', year: 2026 })
     expect(ko).toContain('일·월식 (향후 12개월, 출생 접촉 ≤3°):')
     expect(ko).toContain(
-      '  03-03 개기월식 처녀 12°: 토성 [긴장] 0.07°, 명왕성 [긴장] 0.27° (식점 H11)'
+      '  2026-03-03 개기월식 처녀 12°: 토성 [긴장] 0.07°, 명왕성 [긴장] 0.27° (식점 H11)'
     )
   })
 
   it('house absent → same lines, no tag (EN/KO)', () => {
     const en = slimAstroSelf(noHouse, { locale: 'en', year: 2026 })
     expect(en).toContain(
-      '  03-03 total lunar Virgo 12°: Saturn [square] 0.07°, Pluto [square] 0.27°\n'
+      '  2026-03-03 total lunar Virgo 12°: Saturn [square] 0.07°, Pluto [square] 0.27°\n'
     )
     expect(en).not.toMatch(/eclipse@H/)
     const ko = slimAstroSelf(noHouse, { locale: 'ko', year: 2026 })
-    expect(ko).toContain('  03-03 개기월식 처녀 12°: 토성 [긴장] 0.07°, 명왕성 [긴장] 0.27°')
+    expect(ko).toContain('  2026-03-03 개기월식 처녀 12°: 토성 [긴장] 0.07°, 명왕성 [긴장] 0.27°')
     expect(ko).not.toMatch(/식점 H/)
   })
 
@@ -85,10 +87,12 @@ describe('slimAstroSelf — solar return in force (B3)', () => {
   it('names the date the SR took force and the next return on the same timeline', () => {
     const en = slimAstroSelf(sr, { locale: 'en', year: 2026 }).trim()
     expect(en).toBe(
-      'solar return in force since 2025-12-31, next 12-31 (H#=SR-chart house): ASC Aries, Sun H10, stellium H10 (Sun·Venus·Mars), Saturn H12'
+      'solar return 2025-12-31 (in force; H#=SR-chart house): ASC Aries, Sun H10, stellium H10 (Sun·Venus·Mars), Saturn H12 · next return 2026-12-31'
     )
     const ko = slimAstroSelf(sr, { locale: 'ko', year: 2026 })
-    expect(ko).toMatch(/^태양회귀 2025-12-31부터 적용 중, 다음 12-31 \(H#=회귀차트 하우스\): /)
+    expect(ko).toMatch(
+      /^태양회귀 2025-12-31 \(적용 중; H#=회귀차트 하우스\): .* · 다음 회귀 2026-12-31$/m
+    )
   })
 
   it('chart masked (birth place unknown) → dates only', () => {
@@ -99,10 +103,10 @@ describe('slimAstroSelf — solar return in force (B3)', () => {
       '',
     ].join('\n')
     expect(slimAstroSelf(masked, { locale: 'en', year: 2026 }).trim()).toBe(
-      'solar return in force since 03-09, next 2027-03-10'
+      'solar return 2026-03-09 (in force) · next return 2027-03-10'
     )
     expect(slimAstroSelf(masked, { locale: 'ko', year: 2026 }).trim()).toBe(
-      '태양회귀 03-09부터 적용 중, 다음 2027-03-10'
+      '태양회귀 2026-03-09 (적용 중) · 다음 회귀 2027-03-10'
     )
   })
 })

@@ -117,11 +117,30 @@ describe('ensureCounselorContext (운명상담사 컨텍스트 캐시)', () => {
     const dailyKey = getKeys.find((k) => k.includes(':daily:'))!
     expect(stableKey).toContain(':en:')
     expect(stableKey).toContain('user-keys')
-    expect(stableKey).toContain(':v15:')
-    expect(dailyKey).toContain(':v15:')
+    expect(stableKey).toContain(':v16:')
+    expect(dailyKey).toContain(':v16:')
     expect(dailyKey).toContain(':en:')
     // daily 키는 localDateKey(YYYY-M-D) 가 붙어 stable 보다 segment 가 많다.
     expect(dailyKey.split(':').length).toBeGreaterThan(stableKey.split(':').length)
+  })
+
+  it('injectable now → the daily key and the built day follow it (viewer tz date)', async () => {
+    mockCacheGet.mockResolvedValue(null)
+    mockBuildDestinyContext.mockResolvedValue({ stable: 's', daily: 'd' })
+    // 2026-12-07T03:00Z = 서울 2026-12-07 12:00.
+    await ensureCounselorContext(
+      fullBody,
+      'user-now',
+      'en',
+      { saju: true, astro: true },
+      new Date('2026-12-07T03:00:00Z')
+    )
+    const dailyKey = mockCacheGet.mock.calls
+      .map((c) => c[0] as string)
+      .find((k) => k.includes(':daily:') && k.includes('user-now'))!
+    expect(dailyKey.endsWith(':2026-12-7')).toBe(true)
+    const queryDate = mockBuildDestinyContext.mock.calls.at(-1)?.[1] as Date
+    expect(queryDate.toISOString()).toBe('2026-12-07T12:00:00.000Z')
   })
 
   it('키가 엔진 버전 묶음(ENGINE_VERSION_TAG)을 접는다 — 엔진이 올라가면 키가 저절로 바뀐다 (E14)', async () => {
@@ -211,8 +230,9 @@ describe('ensureCounselorContext (운명상담사 컨텍스트 캐시)', () => {
     const result = await ensureCounselorContext(body, 'user-en', 'en')
     // 영어 가드 + unknown 태그
     // B4: 시주·시주 관계·앵글·하우스만 가린다 — 일진과 년/월/일주 관계는 유효.
+    // 출생일 안에서 일주가 바뀌면(서울 23:32 子初換日) 그 기둥은 '사용 가능'에서 빠지고 대안이 붙는다.
     expect(result.stableContext).toContain(
-      '# Birth time unknown — hour pillar, hour-based relations, ASC, MC and houses are masked; iljin and its relations to year/month/day are fine.'
+      '# Birth time unknown — hour pillar, hour-based relations, ASC, MC and houses are masked; iljin and its relations to year/month'
     )
     expect(result.stableContext).not.toContain('do not cite hour pillar / iljin')
     expect(result.stableContext).toContain('Birth city unknown')

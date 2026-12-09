@@ -16,15 +16,18 @@
  */
 
 import { calculateTransitChart, findTransitAspects } from '@/lib/astrology/foundation/transit'
-import { extendChartWithExtraPoints } from '@/lib/astrology/foundation/extraPoints'
 import { findNatalAspects } from '@/lib/astrology/foundation/aspects'
 import { calculateSolarReturn, calculateLunarReturn } from '@/lib/astrology/foundation/returns'
 import { calculateSecondaryProgressions } from '@/lib/astrology/foundation/progressions'
 import { findFixedStarConjunctions } from '@/lib/astrology/foundation/fixedStars'
-import { findEclipseImpact, getEclipsesBetween } from '@/lib/astrology/foundation/eclipses'
-import { findHouseForLongitude } from '@/lib/astrology/foundation/shared'
 import { isPlaceDependentPoint } from '@/lib/astrology/foundation/placeMask'
-import { variesOverBirthDay } from '@/lib/destiny/natalMoonRange'
+import {
+  eclipseContacts,
+  eclipseHouseOf,
+  eclipseKindOf,
+  eclipseWindow,
+  expandChartWithPoints,
+} from '@/lib/destiny/eclipseRows'
 import type { NatalInput } from '@/lib/astrology/foundation/types'
 import { SIGN_KO_TO_EN } from '@/lib/astrology/signLabels'
 import { getDateComponentsInTimezone, getWeekdayInTimezone } from '@/lib/datetime'
@@ -32,22 +35,7 @@ import { getDateComponentsInTimezone, getWeekdayInTimezone } from '@/lib/datetim
 // 요일 ruler — Chaldean order의 day-of-week 매핑
 const DAY_RULER = ['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn'] as const
 // 0=일요일
-import type { AspectType, Chart, ExtraPoint, PlanetBase } from '@/lib/astrology/foundation/types'
-
-const SIGNS_KO = [
-  '양자리',
-  '황소자리',
-  '쌍둥이자리',
-  '게자리',
-  '사자자리',
-  '처녀자리',
-  '천칭자리',
-  '전갈자리',
-  '사수자리',
-  '염소자리',
-  '물병자리',
-  '물고기자리',
-] as const
+import type { AspectType, Chart } from '@/lib/astrology/foundation/types'
 
 const ASPECT_NAME: Record<AspectType, string> = {
   conjunction: 'Conjunction',
@@ -92,60 +80,6 @@ export function orbToDegMin(orb: number): string {
   const deg = Math.floor(totalMin / 60)
   const min = totalMin % 60
   return `${deg}°${String(min).padStart(2, '0')}'`
-}
-
-function extraToPlanet(name: string, ep: ExtraPoint | undefined): PlanetBase | null {
-  if (!ep) return null
-  return {
-    name,
-    longitude: ep.longitude,
-    sign: ep.sign,
-    degree: ep.degree,
-    minute: ep.minute,
-    formatted: ep.formatted,
-    house: ep.house,
-    retrograde: false,
-  }
-}
-
-/**
- * chart에 ExtraPoints + South Node 흡수해서 자세한 라인 출력 가능.
- */
-function expandChart(chart: Chart, latitude: number, longitude: number): Chart {
-  const jdUT = chart.meta?.jdUT
-  if (jdUT == null) return chart
-
-  const extras: PlanetBase[] = []
-  try {
-    const ex = extendChartWithExtraPoints(chart, jdUT, latitude, longitude)
-    for (const ep of [
-      extraToPlanet('Chiron', ex.chiron),
-      extraToPlanet('Lilith', ex.lilith),
-      extraToPlanet('PartOfFortune', ex.partOfFortune),
-      extraToPlanet('Vertex', ex.vertex),
-    ])
-      if (ep) extras.push(ep)
-  } catch {
-    /* skip */
-  }
-
-  const trueNode = chart.planets.find((p) => p.name === 'True Node')
-  if (trueNode) {
-    const southLon = (trueNode.longitude + 180) % 360
-    const signIdx = Math.floor(southLon / 30)
-    extras.push({
-      name: 'South Node',
-      longitude: southLon,
-      sign: SIGNS_KO[signIdx] as PlanetBase['sign'],
-      degree: Math.floor(southLon - signIdx * 30),
-      minute: 0,
-      formatted: '',
-      house: 0,
-      retrograde: false,
-    })
-  }
-
-  return { ...chart, planets: [...chart.planets, ...extras] }
 }
 
 export interface AstroSelfInput {
@@ -194,18 +128,9 @@ function localDateIn(at: Date, timeZone: string): string {
   return `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`
 }
 
-/** 'YYYY-MM-DD' 의 12개월 뒤 같은 월·일(문자열 비교용 배타 끝 — 2/29 는 그대로 둬도 순서가 맞다). */
-function plusTwelveMonths(ymd: string): string {
-  return `${Number(ymd.slice(0, 4)) + 1}${ymd.slice(4)}`
-}
-
-const DAY_MS = 86_400_000
-/** 일·월식 창 안에서 싣는 최대 개수 — 12개월엔 보통 4개, 많으면 5개(B2). */
-const ECLIPSE_CAP = 5
-
 export async function formatAstroSelf(input: AstroSelfInput): Promise<string> {
   if (!input.chart) return ''
-  const chart = expandChart(input.chart, input.latitude, input.longitude)
+  const chart = expandChartWithPoints(input.chart, input.latitude, input.longitude)
   const skipAngles = !!input.skipAngles
   // skipAngles 면 이 점이 낀 줄은 전부 뺀다(앵글 + 행운점·버텍스 — placeMask 단일 판정).
   const masked = (name: string) => skipAngles && isPlaceDependentPoint(name)
@@ -324,53 +249,28 @@ export async function formatAstroSelf(input: AstroSelfInput): Promise<string> {
   // 같은 해 것만 골라 12월엔 줄이 통째로 사라지던 것을 고친다(B2). 정점 순간은 차트 tz 의
   // 민용 날짜로 바꾼다(캘린더 셀·사주 기간 줄과 같은 날짜 축). 판정은 싣지 않는다.
   try {
-    const nowDate = input.now ?? new Date()
-    const today = localDateIn(nowDate, input.timeZone)
-    const until = plusTwelveMonths(today)
-    // 하루씩 여유를 두고 넓게 가져온 뒤 tz 날짜로 창을 가른다.
-    const inWindow = getEclipsesBetween(
-      new Date(nowDate.getTime() - 2 * DAY_MS),
-      new Date(nowDate.getTime() + 368 * DAY_MS)
-    )
-      .map((e) => ({
-        e,
-        day: e.peakUtc ? localDateIn(new Date(e.peakUtc), input.timeZone) : e.date,
-      }))
-      .filter(({ day }) => day >= today && day < until)
-      .slice(0, ECLIPSE_CAP)
+    const inWindow = eclipseWindow(input.now ?? new Date(), input.timeZone)
     if (inWindow.length > 0) {
       // placeUnreliable 면 본명 앵글·앵글 파생점 접촉을 빼고 식점 하우스도 적지 않는다 — 하우스는
       // 폴백 커스프의 산물이다(재감사 AC-2·CNS-2). 하우스 미매칭(0)도 적지 않는다. 남교점은
       // 북교점의 거울(합↔대립·사각↔사각)이라 같은 접촉을 두 번 싣지 않게 뺀다.
       // 출생시각 미상이면 본명 달 접촉도 뺀다 — 달은 출생일 하루 ~13° 라 정오 앵커 orb 는 시각에
       // 따라 0–7° 어디든 된다(트랜짓 줄과 같은 규칙). 하루 ≥0.5° 움직이는 빠른 점(태양·수성·금성·
-      // 화성)은 '~'(출생일 중 변동 — orb 근사)를 붙인다.
-      const timeUnknown = !!input.birthTimeUnknown
-      const speedOf = new Map(chart.planets.map((p) => [p.name, p.speed]))
-      const impacts = findEclipseImpact(
+      // 화성)은 '~'(출생일 중 변동 — orb 근사)를 붙인다. 규칙은 eclipseRows(궁합과 공유).
+      const contactsOf = eclipseContacts(
         chart,
         inWindow.map(({ e }) => e),
-        3.0
-      ).filter(
-        (imp) =>
-          !masked(imp.affectedPoint) &&
-          imp.affectedPoint !== 'South Node' &&
-          !(timeUnknown && imp.affectedPoint === 'Moon')
+        { placeUnreliable: skipAngles, timeUnknown: !!input.birthTimeUnknown }
       )
       out.push('[Upcoming Eclipses — 12개월, 본명 접촉 (orb 3°)]')
       for (const { e, day } of inWindow) {
-        const kind = e.kind ?? (e.type === 'solar' ? 'partial' : 'penumbral')
-        const house = skipAngles ? 0 : findHouseForLongitude(e.longitude, chart.houses)
+        const house = eclipseHouseOf(e, chart, skipAngles)
         const houseStr = house > 0 ? ` (House ${house})` : ''
-        const contacts = impacts
-          .filter((imp) => imp.eclipse === e)
-          .map((imp) => {
-            const varies =
-              timeUnknown && variesOverBirthDay(imp.affectedPoint, speedOf.get(imp.affectedPoint))
-            return `${imp.aspectType} ${varies ? '~' : ''}${label(imp.affectedPoint)} ${imp.orb.toFixed(2)}°`
-          })
+        const contacts = (contactsOf.get(e) ?? []).map(
+          (c) => `${c.aspect} ${c.varies ? '~' : ''}${label(c.point)} ${c.orb.toFixed(2)}°`
+        )
         out.push(
-          `${e.type === 'solar' ? '일식' : '월식'} ${day} ${kind} ${sign(e.sign)} ${e.degree}°${houseStr}: ${contacts.length ? contacts.join('; ') : 'none'}`
+          `${e.type === 'solar' ? '일식' : '월식'} ${day} ${eclipseKindOf(e)} ${sign(e.sign)} ${e.degree}°${houseStr}: ${contacts.length ? contacts.join('; ') : 'none'}`
         )
       }
       out.push('')

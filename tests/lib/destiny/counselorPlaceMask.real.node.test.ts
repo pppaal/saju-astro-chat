@@ -143,19 +143,19 @@ describeRealEphemeris('counselor context — no angles or houses when placeUnrel
       /^ {2}points: Chiron \w+ H\d+ · Lilith \w+ H\d+ · Fortune \w+ H\d+ · Vertex \w+ H\d+ · South Node \w+$/m
     )
     // 일식의 버텍스 접촉도 대조군에만 있다
-    expect(london).toMatch(/08-12 total solar Leo 20°: Vertex \[square\] 0\.04°/)
+    expect(london).toMatch(/2026-08-12 total solar Leo 20°: Vertex \[square\] 0\.04°/)
   })
 
   it('eclipse lines to natal planets stay, without the house tag', async () => {
     const en = await contextText({ ...LONDON_2001, birthTimeUnknown: true }, '2026-01-01', 'en')
     expect(en).toContain(
-      '  03-03 total lunar Virgo 12°: Saturn [square] 0.07°, Pluto [square] 0.27°\n'
+      '  2026-03-03 total lunar Virgo 12°: Saturn [square] 0.07°, Pluto [square] 0.27°\n'
     )
     // 시각 미상이면 출생일 중 움직이는 수성 접촉에 '~'(정오 기준 오브)
-    expect(en).toContain('  08-12 total solar Leo 20°: ~Mercury [conjunction] 0.70°\n')
+    expect(en).toContain('  2026-08-12 total solar Leo 20°: ~Mercury [conjunction] 0.70°\n')
     expect(en).not.toMatch(/eclipse@H/)
     const ko = await contextText({ ...LONDON_2001, birthTimeUnknown: true }, '2026-01-01', 'ko')
-    expect(ko).toContain('  03-03 개기월식 처녀 12°: 토성 [긴장] 0.07°, 명왕성 [긴장] 0.27°\n')
+    expect(ko).toContain('  2026-03-03 개기월식 처녀 12°: 토성 [긴장] 0.07°, 명왕성 [긴장] 0.27°\n')
     expect(ko).not.toMatch(/식점 H/)
   })
 
