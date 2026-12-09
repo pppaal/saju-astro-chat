@@ -47,7 +47,24 @@ export type LoadTierResult =
   | { kind: 'guest'; lang: 'ko' | 'en' }
   // 익명 override 빌드 IP 한도 초과 — 잠시 후 재시도 안내.
   | { kind: 'rate-limited'; lang: 'ko' | 'en' }
-  | ({ kind: 'ok'; lang: 'ko' | 'en' } & AssembledTiers)
+  | ({ kind: 'ok'; lang: 'ko' | 'en'; counselorBirth: CounselorBirth } & AssembledTiers)
+
+/**
+ * 캘린더가 그린 그 사람 — 상담사 CTA 가 localStorage 대신 이것을 싣는다(캘린더 감사
+ * consistency-10). 출생지 미상이면 좌표는 빼고(기본 좌표를 실제 도시처럼 넘기지 않게)
+ * 캘린더가 쓴 출생 타임존만 넘겨, 상담사가 기기 타임존으로 다른 명식을 세우지 않게 한다.
+ */
+export interface CounselorBirth {
+  name?: string
+  birthDate: string
+  birthTime: string
+  birthTimeUnknown: boolean
+  gender: 'male' | 'female'
+  city?: string
+  latitude?: number
+  longitude?: number
+  timeZone: string
+}
 
 export type LoadLifetimeResult =
   | { kind: 'login'; lang: 'ko' | 'en' }
@@ -272,7 +289,15 @@ type BirthGuardResult =
   | { kind: 'guest' }
   | { kind: 'no-birth' }
   | { kind: 'rate-limited' }
-  | { kind: 'ok'; birth: BirthInput; timeUnknown: boolean; place: string }
+  | {
+      kind: 'ok'
+      birth: BirthInput
+      timeUnknown: boolean
+      place: string
+      /** 사용자가 준 도시 이름(없으면 undefined) — 표시 기본값('Seoul' 등)과 구분. */
+      city?: string
+      name?: string
+    }
 
 async function resolveBirthGuard(
   override: BirthOverride | null | undefined,
@@ -300,6 +325,8 @@ async function resolveBirthGuard(
       },
       timeUnknown: override.timeUnknown,
       place: override.place || (lang === 'en' ? 'Seoul' : '서울'),
+      city: override.place || undefined,
+      name: override.name || undefined,
     }
   }
   const resolved = await loadSessionBirth()
@@ -313,6 +340,7 @@ async function resolveBirthGuard(
     birth: resolved.birth,
     timeUnknown: resolved.timeUnknown,
     place: resolved.place || (lang === 'en' ? 'Seoul' : '미입력'),
+    city: resolved.place || undefined,
   }
 }
 
@@ -387,7 +415,20 @@ export async function loadTierData(
     nextMonthCells,
   })
 
-  return { kind: 'ok', lang, ...assembled }
+  const counselorBirth: CounselorBirth = {
+    name: guard.name,
+    birthDate: BIRTH.birthDate,
+    birthTime: BIRTH.birthTime,
+    birthTimeUnknown: guard.timeUnknown,
+    gender: BIRTH.gender,
+    city: guard.city,
+    ...(BIRTH.birthCityUnknown
+      ? {}
+      : { latitude: BIRTH.latitude, longitude: BIRTH.longitude }),
+    timeZone: BIRTH.timeZone,
+  }
+
+  return { kind: 'ok', lang, counselorBirth, ...assembled }
 }
 
 /**
