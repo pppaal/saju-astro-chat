@@ -35,7 +35,3 @@ export const PostCircleSchema = z.object({
 export const DeleteCircleSchema = z.object({
   id: z.string().min(1, 'Person ID is required'),
 })
-
-export type GetCircleInput = z.infer<typeof GetCircleSchema>
-export type PostCircleInput = z.infer<typeof PostCircleSchema>
-export type DeleteCircleInput = z.infer<typeof DeleteCircleSchema>

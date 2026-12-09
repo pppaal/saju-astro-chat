@@ -120,8 +120,6 @@ export const tarotSaveRequestSchema = z.object({
   followupTurns: z.array(tarotFollowupTurnSchema).max(20).optional(),
 })
 
-export type TarotSaveRequestValidated = z.infer<typeof tarotSaveRequestSchema>
-
 // 보충 카드 (클래리파이어) — 결과 후 "한 장 더 뽑기" 한 장. 저장 후
 // 늦게 채워질 수 있어 PATCH 에서도 동일 schema 사용.
 const tarotClarifierCardSchemaExport = tarotClarifierCardSchema
@@ -135,14 +133,10 @@ export const tarotSavePatchSchema = z.object({
   clarifierCard: tarotClarifierCardSchema,
 })
 
-export type TarotSavePatchValidated = z.infer<typeof tarotSavePatchSchema>
-
 export const tarotQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional().default(10),
   offset: z.coerce.number().int().min(0).optional().default(0),
 })
-
-export type TarotQueryValidated = z.infer<typeof tarotQuerySchema>
 
 // 분석 단계에서 추출된 메타데이터 — interpret 단계에 직접 전달해 재추론 비용 절감
 const tarotQuestionMetaSchema = z.object({
@@ -153,8 +147,6 @@ const tarotQuestionMetaSchema = z.object({
   tone: z.string().max(60).optional(),
   questionType: z.string().max(60).optional(),
 })
-
-export type TarotQuestionMeta = z.infer<typeof tarotQuestionMetaSchema>
 
 export const tarotInterpretRequestSchema = z.object({
   categoryId: z.string().min(1).max(120),
@@ -180,17 +172,11 @@ export const tarotInterpretEnhancedRequestSchema = z.object({
   moonPhase: z.string().min(2).max(40).trim().optional(),
 })
 
-export type TarotInterpretEnhancedRequestValidated = z.infer<
-  typeof tarotInterpretEnhancedRequestSchema
->
-
 export const tarotDrawSchema = z.object({
   categoryId: z.string().min(1).max(200).trim(),
   spreadId: z.string().min(1).max(200).trim(),
   questionContext: tarotQuestionContextSchema.optional(),
 })
-
-export type TarotDrawValidated = z.infer<typeof tarotDrawSchema>
 
 export const tarotInterpretStreamSchema = z.object({
   categoryId: z.string().min(1).max(200).trim(),
@@ -226,8 +212,6 @@ export const tarotInterpretStreamSchema = z.object({
   turnId: z.string().max(80).optional(),
 })
 
-export type TarotInterpretStreamValidated = z.infer<typeof tarotInterpretStreamSchema>
-
 export const tarotChatRequestSchema = z.object({
   messages: z.array(chatMessageSchema).min(1).max(50),
   context: z.object({
@@ -252,14 +236,10 @@ export const tarotChatRequestSchema = z.object({
   language: z.enum(['ko', 'en']).optional(),
 })
 
-export type TarotChatRequestValidated = z.infer<typeof tarotChatRequestSchema>
-
 export const tarotChatStreamRequestSchema = tarotChatRequestSchema.extend({
   counselor_id: z.string().max(200).trim().optional(),
   counselor_style: z.string().max(200).trim().optional(),
 })
-
-export type TarotChatStreamRequestValidated = z.infer<typeof tarotChatStreamRequestSchema>
 
 export const tarotAnalyzeQuestionSchema = z.object({
   question: z.string().min(1, 'Question is required').max(500, 'Question too long (max 500)'),
@@ -282,16 +262,10 @@ export const coupleTarotReadingPostSchema = z.object({
   affirmation: z.string().max(500).optional(),
 })
 
-export type CoupleTarotReadingPostValidated = z.infer<typeof coupleTarotReadingPostSchema>
-
 export const coupleTarotReadingDeleteSchema = z.object({
   readingId: z.string().min(1).max(200).trim(),
 })
 
-export type CoupleTarotReadingDeleteValidated = z.infer<typeof coupleTarotReadingDeleteSchema>
-
 export const coupleTarotReadingQuerySchema = z.object({
   connectionId: z.string().min(1).max(200).trim().optional(),
 })
-
-export type CoupleTarotReadingQueryValidated = z.infer<typeof coupleTarotReadingQuerySchema>

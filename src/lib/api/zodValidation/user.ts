@@ -38,8 +38,6 @@ export const userRegistrationRequestSchema = z.object({
   referralCode: z.string().max(50).trim().optional(),
 })
 
-export type UserRegistrationRequestValidated = z.infer<typeof userRegistrationRequestSchema>
-
 // ============ User Email Schemas ============
 
 // 결제 페이지의 EmailCollectionModal 에서 호출하는 PATCH /api/me/email 의
@@ -51,8 +49,6 @@ const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/
 export const userEmailUpdateSchema = z.object({
   email: z.string().trim().min(1).max(254).regex(EMAIL_REGEX, 'invalid_email_format'),
 })
-
-export type UserEmailUpdateValidated = z.infer<typeof userEmailUpdateSchema>
 
 // ============ User Profile Schemas ============
 
@@ -74,8 +70,6 @@ export const userProfileUpdateSchema = z.object({
   tzId: timezoneSchema.optional().nullable(),
 })
 
-export type UserProfileUpdateValidated = z.infer<typeof userProfileUpdateSchema>
-
 export const userBirthInfoUpdateSchema = z.object({
   birthDate: dateSchema,
   birthTime: timeSchema.optional().nullable(),
@@ -85,8 +79,6 @@ export const userBirthInfoUpdateSchema = z.object({
   longitude: z.number().min(-180).max(180).optional().nullable(),
   tzId: timezoneSchema.optional().nullable(),
 })
-
-export type UserBirthInfoUpdateValidated = z.infer<typeof userBirthInfoUpdateSchema>
 
 // ============ Chat History & Counselor Schemas ============
 
@@ -98,8 +90,6 @@ export const chatHistorySaveRequestSchema = z.object({
   keyTopics: z.array(z.string().max(100)).max(20).optional(),
   locale: localeSchema.optional(),
 })
-
-export type ChatHistorySaveRequestValidated = z.infer<typeof chatHistorySaveRequestSchema>
 
 export const counselorSessionSaveRequestSchema = z.object({
   sessionId: z.string().min(1).max(100).trim(),
@@ -121,8 +111,6 @@ export const counselorSessionSaveRequestSchema = z.object({
     })
     .optional(),
 })
-
-export type CounselorSessionSaveRequestValidated = z.infer<typeof counselorSessionSaveRequestSchema>
 
 export const counselorSessionLoadQuerySchema = z.object({
   sessionId: z.string().max(100).optional(),
@@ -167,8 +155,6 @@ export const contentAccessSchema = z.object({
   creditUsed: z.number().int().min(0).max(100).optional(),
 })
 
-export type ContentAccessValidated = z.infer<typeof contentAccessSchema>
-
 const contentAccessGetQuerySchema = paginationQuerySchema.extend({
   service: z.string().max(50).optional(),
 })
@@ -180,8 +166,6 @@ export const shareImageRequestSchema = z.object({
   theme: z.enum(['light', 'dark']).optional(),
   locale: localeSchema.optional(),
 })
-
-export type ShareImageRequestValidated = z.infer<typeof shareImageRequestSchema>
 
 const shareResultDataSchema = z.object({
   score: z.number().min(0).max(100).optional(),
@@ -197,8 +181,6 @@ export const shareResultRequestSchema = z.object({
   resultType: z.enum(['tarot', 'astrology', 'saju', 'compatibility', 'numerology', 'iching']),
   resultData: shareResultDataSchema.optional(),
 })
-
-export type ShareResultRequestValidated = z.infer<typeof shareResultRequestSchema>
 
 // ============ Readings Schemas ============
 
@@ -218,8 +200,6 @@ export const readingsSaveSchema = z.object({
   metadata: readingsMetadataSchema.optional(),
 })
 
-export type ReadingsSaveValidated = z.infer<typeof readingsSaveSchema>
-
 export const readingsGetQuerySchema = z.object({
   type: z.string().max(50).optional(),
   limit: z.coerce.number().int().min(1).max(50).optional().default(20),
@@ -233,8 +213,6 @@ export const fortuneSaveSchema = z.object({
   title: z.string().max(200).trim().optional().nullable(),
   content: z.string().min(1).max(10000),
 })
-
-export type FortuneSaveValidated = z.infer<typeof fortuneSaveSchema>
 
 // DailyFortune (옛 일일 운세 score 모델) — DB 모델 + zod schema 같이
 // 2026-06-06 제거. 페이지 코드 0, row 0.
@@ -255,8 +233,6 @@ export const referralClaimRequestSchema = z.object({
   code: z.string().min(1).max(50).trim(),
 })
 
-export type ReferralClaimRequestValidated = z.infer<typeof referralClaimRequestSchema>
-
 export const referralLinkRequestSchema = z.object({
   customCode: z
     .string()
@@ -265,8 +241,6 @@ export const referralLinkRequestSchema = z.object({
     .regex(/^[a-zA-Z0-9_-]+$/)
     .optional(),
 })
-
-export type ReferralLinkRequestValidated = z.infer<typeof referralLinkRequestSchema>
 
 export const referralValidateQuerySchema = z.object({
   code: z.string().min(1).max(50),
@@ -284,8 +258,6 @@ export const meHistoryQuerySchema = paginationQuerySchema.extend({
 export const cronAuthSchema = z.object({
   token: z.string().min(1),
 })
-
-export type CronAuthValidated = z.infer<typeof cronAuthSchema>
 
 export const cspReportSchema = z.object({
   'csp-report': z
@@ -354,14 +326,10 @@ export const pushSubscriptionUpsertSchema = z.object({
   locale: z.enum(['ko', 'en']).default('ko'),
 })
 
-export type PushSubscriptionUpsertValidated = z.infer<typeof pushSubscriptionUpsertSchema>
-
 // DELETE /api/me/push-subscription — 본인 구독만 endpoint 로 삭제.
 export const pushSubscriptionDeleteSchema = z.object({
   endpoint: z.string().min(1).max(1000),
 })
-
-export type PushSubscriptionDeleteValidated = z.infer<typeof pushSubscriptionDeleteSchema>
 
 // POST /api/me/streak — 방문 스트릭 체크인. today 는 *클라이언트 로컬* 날짜
 // (사용자가 화면에서 보는 하루 경계와 일치). 서버는 포맷 + 서버 날짜 ±2일
@@ -369,5 +337,3 @@ export type PushSubscriptionDeleteValidated = z.infer<typeof pushSubscriptionDel
 export const streakCheckinSchema = z.object({
   today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'today must be YYYY-MM-DD'),
 })
-
-export type StreakCheckinValidated = z.infer<typeof streakCheckinSchema>

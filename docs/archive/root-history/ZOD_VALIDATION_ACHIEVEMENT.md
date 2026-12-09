@@ -104,7 +104,7 @@ const next = body.age + 1 // 26 ✅
 
 ### Phase 1: 핵심 스키마 라이브러리 구축 ✅
 
-**파일**: [src/lib/api/zodValidation.ts](src/lib/api/zodValidation.ts)
+**파일**: [src/lib/api/zodValidation.ts](../../../src/lib/api/zodValidation/index.ts)
 
 - **라인 수**: 923줄 (200줄 → 923줄)
 - **스키마 수**: 140+개 (28개 → 140+개)
@@ -582,7 +582,7 @@ Target: 108개 (80%) 🎯 최종 목표!
 
 ### 코드 자산
 
-- **[src/lib/api/zodValidation.ts](src/lib/api/zodValidation.ts)** (1,351줄, 190+ 스키마)
+- **[src/lib/api/zodValidation.ts](../../../src/lib/api/zodValidation/index.ts)** (1,351줄, 190+ 스키마)
 - 45개 검증 적용 라우트
 - 120+ 즉시 적용 가능 스키마
 

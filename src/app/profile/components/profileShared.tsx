@@ -36,7 +36,7 @@ export interface SavedPerson {
   tzId?: string | null
 }
 
-export type PlanId = 'free' | 'starter' | 'pro' | 'premium'
+type PlanId = 'free' | 'starter' | 'pro' | 'premium'
 
 export interface CreditsResponse {
   plan: PlanId
