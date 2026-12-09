@@ -1,4 +1,4 @@
-export type AnalyzeFallbackReason =
+type AnalyzeFallbackReason =
   | 'auth_failed'
   | 'rate_limited'
   | 'parse_failed'
@@ -25,31 +25,7 @@ export function classifyAnalyzeFallbackReason(status?: number): AnalyzeFallbackR
   return 'server_error'
 }
 
-export function getAnalyzeFallbackNotice(reason: AnalyzeFallbackReason, isKo: boolean): string {
-  const ko: Record<AnalyzeFallbackReason, string> = {
-    auth_failed: 'AI 질문 분석이 잠시 불안정해 가장 가까운 경로로 먼저 연결했어요.',
-    rate_limited: 'AI 질문 분석 요청이 몰려 가장 가까운 경로로 먼저 연결했어요.',
-    parse_failed: 'AI 질문 분석 결과가 불안정해 가장 가까운 경로로 먼저 연결했어요.',
-    no_candidate: '질문에 맞는 추천을 바로 고정하지 못해 가장 가까운 경로로 먼저 연결했어요.',
-    invalid_spread: '추천 스프레드를 확정하지 못해 가장 가까운 경로로 먼저 연결했어요.',
-    server_error: 'AI 질문 분석이 지연돼 가장 가까운 경로로 먼저 연결했어요.',
-    network_error: '네트워크가 불안정해 가장 가까운 경로로 먼저 연결했어요.',
-  }
-
-  const en: Record<AnalyzeFallbackReason, string> = {
-    auth_failed: 'AI question analysis was unstable, so the flow used the nearest route first.',
-    rate_limited: 'AI question analysis is busy right now, so the flow used the nearest route first.',
-    parse_failed: 'AI question analysis was unstable, so the flow used the nearest route first.',
-    no_candidate: 'The question could not be locked to a single recommendation, so the nearest route was used first.',
-    invalid_spread: 'The recommended spread could not be confirmed, so the nearest route was used first.',
-    server_error: 'AI question analysis was delayed, so the nearest route was used first.',
-    network_error: 'The network was unstable, so the nearest route was used first.',
-  }
-
-  return isKo ? ko[reason] : en[reason]
-}
-
-export type TarotDrawErrorCode = 'credit_exhausted' | 'auth_failed' | 'server_error'
+type TarotDrawErrorCode = 'credit_exhausted' | 'auth_failed' | 'server_error'
 
 export interface TarotDrawError {
   code: TarotDrawErrorCode
