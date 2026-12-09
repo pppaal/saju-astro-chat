@@ -36,6 +36,7 @@ import {
 import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
 import { findPackRefunds, PACK_REFUND_REASON_LABEL } from '@/lib/admin/packRefunds'
+import { TX_REASON_LABEL } from '@/lib/admin/ledgerLabels'
 import { kstDayKey } from '@/lib/admin/businessDay'
 
 export const dynamic = 'force-dynamic'
@@ -50,27 +51,6 @@ const TX_TYPE_LABEL: Record<string, string> = {
   REFUND: '오류 환급',
   REVOKE: '회수·환불',
   EXPIRE: '만료',
-}
-
-// 원장 reason 코드 → 한국어. 모르는 코드는 원문 그대로.
-const TX_REASON_LABEL: Record<string, string> = {
-  grant_purchase: '크레딧팩 구매',
-  grant_gift: '운영자 선물',
-  grant_promotion: '프로모션 지급',
-  grant_referral: '추천 보상',
-  signup_bonus: '가입 보너스',
-  consume_reading: '이용 차감',
-  consume_bonus_once: '이용 차감',
-  counselor_stream_empty: '상담 응답 없음 → 환급',
-  counselor_prestream_error: '상담 시작 전 오류 → 환급',
-  tarot_claude_error: '타로 AI 오류 → 환급',
-  expire_bonus: '유효기간 만료',
-  stripe_refund: PACK_REFUND_REASON_LABEL.stripe_refund,
-  admin_refund: PACK_REFUND_REASON_LABEL.admin_refund,
-  self_refund: PACK_REFUND_REASON_LABEL.self_refund,
-  referral_reversed_on_refund: '환불로 추천 보상 회수',
-  admin_refund_rollback: '관리자 환불 실패 → 되돌림',
-  self_refund_rollback: '셀프 환불 실패 → 되돌림',
 }
 
 // lot(BonusCreditPurchase)을 함께 만드는 원장 GRANT — lot 행과 중복이라 타임라인에서 제외.
