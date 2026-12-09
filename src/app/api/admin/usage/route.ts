@@ -7,6 +7,11 @@
  * 스프레드가 많았나". 실제 활동이 쌓이는 테이블만 본다:
  *   - CounselorChatSession (운명상담/궁합 채팅) : type, createdAt
  *   - TarotReading                              : spreadId, spreadTitle, createdAt
+ *   - CreditTransaction (CONSUME / REFUND)      : metadata.apiRoute 별 실제 소비 크레딧
+ *
+ * 이용 건수(세션·리딩 수)와 소비 크레딧은 다르다. 상담은 대화 1턴마다 1크레딧,
+ * 타로는 스프레드·후속 질문마다 차감되고 데일리·커플 타로는 무료다. 그래서
+ * 크레딧은 원장(CONSUME − 오류 환급 REFUND)에서 서비스별로 따로 센다.
  *
  * 고객이 쓴 자유 텍스트(타로 질문 원문)는 집계 화면에 내보내지 않는다. 실제
  * 질문은 대부분 한 번씩만 나오는 개인 고민(제3자 이름 포함)이라 "인기 질문"
@@ -38,6 +43,20 @@ import { kstDayKeys, kstWindowStart, BUSINESS_TIME_ZONE } from '@/lib/admin/busi
 
 export const dynamic = 'force-dynamic'
 
+type UsageServiceKey = 'saju' | 'compat' | 'tarot' | 'other'
+
+/**
+ * 원장 metadata.apiRoute → 서비스. 차감 경로는 'counselor/realtime',
+ * 환급 경로는 '/api/counselor/realtime' 처럼 접두가 달라 정규화한다.
+ */
+function serviceOfApiRoute(route: string | null): UsageServiceKey {
+  const r = (route ?? '').replace(/^\/+/, '').replace(/^api\//, '')
+  if (r.includes('compatibility')) return 'compat'
+  if (r.includes('tarot')) return 'tarot'
+  if (r.includes('counselor') || r.includes('destiny')) return 'saju'
+  return 'other'
+}
+
 export const GET = withApiMiddleware(
   async (req: NextRequest, _context: ApiContext) => {
     try {
@@ -58,7 +77,7 @@ export const GET = withApiMiddleware(
 
       // 6개 집계를 한꺼번에 던지면 그만큼 커넥션을 동시에 빌려 풀을 압박한다
       // (ECHECKOUTTIMEOUT 원인). 동시 실행을 3개로 제한.
-      const [counselorByType, tarotTotal, hourlyRows, tarotSpreadRows, dailyRows] =
+      const [counselorByType, tarotTotal, hourlyRows, tarotSpreadRows, dailyRows, creditRows] =
         await runWithConcurrency(
           [
             // 서비스별(상담 type) 세션 수
@@ -104,6 +123,15 @@ export const GET = withApiMiddleware(
           FROM "TarotReading" WHERE "createdAt" >= ${since}
           GROUP BY 1
         `,
+            // 서비스별 소비 크레딧 — 원장 CONSUME(음수) / REFUND(양수, 오류 환급)
+            () =>
+              prisma.$queryRaw<Array<{ route: string | null; type: string; amount: bigint }>>`
+          SELECT "metadata"->>'apiRoute' AS route, "type"::text AS type,
+                 SUM("amount")::bigint AS amount
+          FROM "CreditTransaction"
+          WHERE "type" IN ('CONSUME', 'REFUND') AND "createdAt" >= ${since}
+          GROUP BY 1, 2
+        `,
           ],
           3
         )
@@ -143,6 +171,24 @@ export const GET = withApiMiddleware(
         (day) => dailyMap.get(day) ?? { day, counselor: 0, tarot: 0, total: 0 }
       )
 
+      // 서비스별 소비 크레딧 (총 소비 · 오류 환급 · 순소비)
+      const creditsByService: Record<
+        UsageServiceKey,
+        { consumed: number; refunded: number; net: number }
+      > = {
+        saju: { consumed: 0, refunded: 0, net: 0 },
+        compat: { consumed: 0, refunded: 0, net: 0 },
+        tarot: { consumed: 0, refunded: 0, net: 0 },
+        other: { consumed: 0, refunded: 0, net: 0 },
+      }
+      for (const r of creditRows) {
+        const bucket = creditsByService[serviceOfApiRoute(r.route)]
+        const n = Number(r.amount)
+        if (r.type === 'CONSUME') bucket.consumed += Math.abs(n)
+        else if (r.type === 'REFUND') bucket.refunded += n
+      }
+      for (const b of Object.values(creditsByService)) b.net = b.consumed - b.refunded
+
       const services = [
         ...counselorByType.map((c) => ({ service: `상담:${c.type}`, count: c._count.id })),
         { service: '타로', count: tarotTotal },
@@ -154,6 +200,7 @@ export const GET = withApiMiddleware(
         timeZone: BUSINESS_TIME_ZONE,
         generatedAt: now.toISOString(),
         services,
+        creditsByService,
         hourly,
         daily,
         tarotSpreads: tarotSpreadRows

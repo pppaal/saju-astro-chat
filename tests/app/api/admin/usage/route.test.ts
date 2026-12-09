@@ -64,7 +64,7 @@ function setupHappyPath() {
     { spreadId: 'three-card', _count: { id: 9 }, _max: { spreadTitle: 'Past · Present · Future' } },
   ] as any)
 
-  // $queryRaw is called 2 times in route order: hourly, daily.
+  // $queryRaw is called 3 times in route order: hourly, daily, credits by apiRoute.
   vi.mocked(prisma.$queryRaw)
     .mockResolvedValueOnce([
       { hour: 9, source: 'counselor', count: 5n },
@@ -75,6 +75,17 @@ function setupHappyPath() {
       { day: '2026-05-02', source: 'counselor', count: 1n },
       { day: '2026-05-01', source: 'counselor', count: 5n },
       { day: '2026-05-01', source: 'tarot', count: 2n },
+    ] as any)
+    .mockResolvedValueOnce([
+      // 차감은 'counselor/realtime', 환급은 '/api/counselor/realtime' 로 기록된다.
+      { route: 'counselor/realtime', type: 'CONSUME', amount: -1812n },
+      { route: '/api/counselor/realtime', type: 'REFUND', amount: 7n },
+      { route: 'compatibility/counselor', type: 'CONSUME', amount: -345n },
+      { route: '/api/compatibility/counselor', type: 'REFUND', amount: 3n },
+      { route: 'tarot/interpret-stream', type: 'CONSUME', amount: -135n },
+      { route: 'tarot/followup', type: 'CONSUME', amount: -41n },
+      { route: '/api/tarot/interpret-stream', type: 'REFUND', amount: 3n },
+      { route: null, type: 'CONSUME', amount: -2n },
     ] as any)
 }
 
@@ -204,6 +215,21 @@ describe('GET /api/admin/usage', () => {
         expect(t).not.toMatch(/"question"/)
         expect(t).not.toMatch(/keyTopics/)
       }
+    })
+
+    it('reports consumed credits per service from the ledger, net of service-failure refunds', async () => {
+      const data = (await (await GET(createRequest())).json()).data
+      expect(data.creditsByService).toEqual({
+        saju: { consumed: 1812, refunded: 7, net: 1805 },
+        compat: { consumed: 345, refunded: 3, net: 342 },
+        tarot: { consumed: 176, refunded: 3, net: 173 },
+        other: { consumed: 2, refunded: 0, net: 2 },
+      })
+      const creditSql = vi
+        .mocked(prisma.$queryRaw)
+        .mock.calls.map((c) => (c[0] as unknown as string[]).join('?'))
+        .find((t) => t.includes('"CreditTransaction"'))
+      expect(creditSql).toContain("'CONSUME', 'REFUND'")
     })
 
     it('includes a generatedAt timestamp', async () => {
