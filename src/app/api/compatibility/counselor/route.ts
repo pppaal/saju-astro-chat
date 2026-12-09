@@ -40,6 +40,8 @@ const COMPAT_REPLAY_RESULT_TTL_SEC = REPLAY_RESULT_TTL_SEC
 // 중복 차감 방지. 클라이언트가 매 메시지에 UUID 를 x-idempotency-key 헤더로
 // 보냄. 같은 키 재진입 시 차감만 스킵.
 const idemStore = createIdempotencyStore('compatibility-counselor')
+/** Current question cap (chars) — prior turns use sanitizePriorTurns' own cap (H5). */
+const MAX_QUESTION_CHARS = 2000
 
 import { resolveCounselorSources } from '@/lib/destiny/counselorRequest'
 import { resolveViewerTimezone } from '@/lib/datetime/resolveTimezone'
@@ -354,23 +356,20 @@ export async function POST(req: NextRequest) {
       return -1
     })()
     // Sanitize prior turns from the client — drops forged 'system' roles,
-    // caps length, and strips `<`/`>` to prevent fake tag-close injection.
-    // See src/lib/llm/promptSafety.ts. We still apply guardText on the
-    // remaining valid turns to keep the existing 400-char cap behavior
-    // (sanitizePriorTurns' own 8000-char cap is the upper bound).
+    // caps length (8000) and strips `<`/`>` to prevent fake tag-close injection.
+    // See src/lib/llm/promptSafety.ts. Same path as the destiny counselor.
+    // Live hotfix H5: prior turns used to go through guardText(400) as well, so
+    // the counselor's own earlier answers came back to the model cut to 400
+    // chars, with topic keywords rewritten to '[filtered]'. The keyword screen
+    // is for the user's new question (containsForbidden above), not for replays.
     const priorTurns =
-      lastUserIdxInDialog >= 0
-        ? sanitizePriorTurns(
-            dialogTurns
-              .slice(0, lastUserIdxInDialog)
-              .map((m) => ({ role: m.role, content: guardText(m.content, 400) }))
-          )
-        : []
+      lastUserIdxInDialog >= 0 ? sanitizePriorTurns(dialogTurns.slice(0, lastUserIdxInDialog)) : []
     // sanitizeForXmlTagBoundary replaces `<`/`>` with full-width chars so
     // attacker text in the question can't break out of the adjacent
-    // <attached_file> wrapper or fake a new tag.
+    // <attached_file> wrapper or fake a new tag. Question cap 2000 (was 600 —
+    // a detailed question was cut mid-sentence; H5).
     const rawUserQuestion = lastUser
-      ? sanitizeForXmlTagBoundary(guardText(lastUser.content, 600))
+      ? sanitizeForXmlTagBoundary(guardText(lastUser.content, MAX_QUESTION_CHARS))
       : ''
     // Prepend the user's attached file (if any) as XML-tagged context on the
     // current turn — same approach as the destiny counselor (realtime route).

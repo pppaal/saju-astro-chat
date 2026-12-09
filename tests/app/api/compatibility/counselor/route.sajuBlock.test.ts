@@ -637,3 +637,66 @@ describe('compat counselor route — an empty history turn no longer 400s the re
     expect(emptyLast.success).toBe(false)
   })
 })
+
+// H5 (live hotfix) — prior turns used to go through guardText(400): the counselor's own earlier
+// answers came back to the model cut to 400 chars, with topic keywords rewritten to '[filtered]';
+// the question was cut at 600. Prior turns now use the same sanitizePriorTurns path as the destiny
+// counselor (8000 cap, tag-boundary sanitising, no keyword filter); the question cap is 2000.
+describe('compat counselor route — prior turns and question reach Claude intact (H5)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockConsumeCredits.mockResolvedValue({ success: true, remaining: 99 })
+    mockClaim.mockResolvedValue(true)
+    mockRelease.mockResolvedValue(undefined)
+    mockCacheGet.mockResolvedValue(null)
+    mockCacheSet.mockResolvedValue(true)
+    vi.mocked(initializeApiContext).mockResolvedValue({
+      context: { userId: 'user-123', locale: 'en', isAuthenticated: true, isPremium: true },
+      error: undefined,
+    } as never)
+    vi.mocked(streamClaudeAsSSE).mockResolvedValue(
+      new Response('data: {"content":"ok","done":false}\n\n', {
+        headers: { 'Content-Type': 'text/event-stream' },
+      }) as never
+    )
+  })
+
+  const longAnswer =
+    'Your 2027 looks steadier for shared plans and big purchases like a house or an investment. '.repeat(
+      14
+    ) + 'END-OF-ANSWER'
+  const longQuestion =
+    'We keep arguing about where to live and how to split chores, and I want to understand the pattern. '.repeat(
+      15
+    ) + 'END-OF-QUESTION'
+
+  async function sent() {
+    await POST(
+      request([ANN, BOB_NO_TIME], 'en', {
+        messages: [
+          { role: 'user', content: 'How is our compatibility?' },
+          { role: 'assistant', content: longAnswer },
+          { role: 'user', content: longQuestion },
+        ],
+      })
+    )
+    return vi.mocked(streamClaudeAsSSE).mock.calls[0][0] as {
+      priorTurns: Array<{ role: string; content: string }>
+      userPrompt: string
+    }
+  }
+
+  it('an earlier counselor answer is replayed whole, not cut to 400 chars or [filtered]', async () => {
+    expect(longAnswer.length).toBeGreaterThan(1200)
+    const arg = await sent()
+    const assistant = arg.priorTurns.find((t) => t.role === 'assistant')
+    expect(assistant?.content).toBe(longAnswer)
+    expect(assistant?.content).not.toContain('[filtered]')
+  })
+
+  it('a long question (>600 chars) reaches the prompt in full', async () => {
+    expect(longQuestion.length).toBeGreaterThan(1000)
+    const arg = await sent()
+    expect(arg.userPrompt).toContain('END-OF-QUESTION')
+  })
+})
