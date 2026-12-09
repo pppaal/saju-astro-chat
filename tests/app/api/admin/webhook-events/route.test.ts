@@ -24,7 +24,11 @@ vi.mock('@/lib/auth/publicToken', () => ({ requirePublicToken: vi.fn(() => ({ va
 vi.mock('@/lib/security/csrf', () => ({ csrfGuard: vi.fn(() => null) }))
 
 vi.mock('@/lib/db/prisma', () => ({
-  prisma: { stripeEventLog: { count: vi.fn(), groupBy: vi.fn(), findMany: vi.fn() } },
+  prisma: {
+    stripeEventLog: { count: vi.fn(), groupBy: vi.fn(), findMany: vi.fn() },
+    pendingCreditRevocation: { findMany: vi.fn() },
+    $queryRaw: vi.fn(),
+  },
 }))
 vi.mock('@/lib/auth/admin', () => ({ isAdminUser: vi.fn() }))
 vi.mock('@/lib/logger', () => ({
@@ -50,6 +54,9 @@ function setupAdmin() {
   vi.mocked(prisma.stripeEventLog.count)
     .mockResolvedValueOnce(100) // total
     .mockResolvedValueOnce(3) // failed
+    .mockResolvedValueOnce(0) // paid-no-credit candidates
+  vi.mocked(prisma.$queryRaw).mockResolvedValue([{ n: 0n }] as any)
+  vi.mocked(prisma.pendingCreditRevocation.findMany).mockResolvedValue([] as any)
   vi.mocked(prisma.stripeEventLog.groupBy).mockResolvedValue([
     { type: 'checkout.session.completed', success: true, _count: { id: 90 } },
     { type: 'checkout.session.completed', success: false, _count: { id: 2 } },
@@ -95,10 +102,104 @@ describe('GET /api/admin/webhook-events', () => {
     expect(data.successRate).toBe(97) // (100-3)/100
     // checkout.session.completed: 92 total, 2 failed
     const checkout = data.byType.find((t: any) => t.type === 'checkout.session.completed')
-    expect(checkout).toEqual({ type: 'checkout.session.completed', total: 92, failed: 2 })
+    expect(checkout).toMatchObject({
+      type: 'checkout.session.completed',
+      total: 92,
+      failed: 2,
+      handled: true,
+    })
     // sorted by failed desc → first has the most failures
     expect(data.byType[0].failed).toBeGreaterThanOrEqual(data.byType[1].failed)
     expect(data.recentFailures[0]).toMatchObject({ eventId: 'evt_1', errorMsg: 'card_declined' })
+  })
+
+  it('computes the success rate on handled types only and counts ignored events', async () => {
+    setupAdmin()
+    const data = (await (await GET(req('7'))).json()).data
+    // 처리 대상(checkout.session.completed) 92건 중 2건 실패 → 97.8%
+    expect(data.handledTotal).toBe(92)
+    expect(data.handledFailed).toBe(2)
+    expect(data.handledSuccessRate).toBe(97.8)
+    // payment_intent.payment_failed 1 + invoice.paid 7 = 처리 안 하는 타입 8건
+    expect(data.ignored).toBe(8)
+    const ignoredRow = data.byType.find((t: any) => t.type === 'invoice.paid')
+    expect(ignoredRow.handled).toBe(false)
+  })
+
+  it('surfaces disputes, retried-OK events and paid-but-uncredited candidates', async () => {
+    const now = Date.now()
+    vi.mocked(getServerSession).mockResolvedValue(adminSession as any)
+    vi.mocked(isAdminUser).mockResolvedValue(true)
+    vi.mocked(prisma.stripeEventLog.count)
+      .mockResolvedValueOnce(40)
+      .mockResolvedValueOnce(3)
+      .mockResolvedValueOnce(1)
+    vi.mocked(prisma.stripeEventLog.groupBy).mockResolvedValue([
+      { type: 'checkout.session.completed', success: true, _count: { id: 35 } },
+      { type: 'checkout.session.completed', success: false, _count: { id: 1 } },
+      { type: 'charge.refunded', success: false, _count: { id: 2 } },
+      { type: 'charge.dispute.created', success: true, _count: { id: 1 } },
+      { type: 'customer.created', success: true, _count: { id: 1 } },
+    ] as any)
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([{ n: 5n }] as any)
+    vi.mocked(prisma.pendingCreditRevocation.findMany).mockResolvedValue([
+      {
+        stripePaymentIntentId: 'pi_test_pending',
+        refundAmountCents: 999,
+        currency: 'usd',
+        createdAt: new Date(now - 2 * 60 * 60 * 1000),
+      },
+    ] as any)
+    vi.mocked(prisma.stripeEventLog.findMany).mockResolvedValue([
+      {
+        id: 'f1',
+        eventId: 'evt_checkout_fail',
+        type: 'checkout.session.completed',
+        processedAt: new Date(now - 3 * 60 * 60 * 1000),
+        errorMsg: "P1001: Can't reach database server",
+      },
+      {
+        id: 'f2',
+        eventId: 'evt_refund_stuck',
+        type: 'charge.refunded',
+        processedAt: new Date(now - 26 * 60 * 60 * 1000),
+        errorMsg: null,
+      },
+      {
+        id: 'f3',
+        eventId: 'evt_refund_now',
+        type: 'charge.refunded',
+        processedAt: new Date(now - 30 * 1000),
+        errorMsg: null,
+      },
+    ] as any)
+
+    const data = (await (await GET(req('30'))).json()).data
+    expect(data.disputes).toBe(1)
+    expect(data.byType[0]).toMatchObject({ type: 'charge.dispute.created', dispute: true })
+    expect(data.retriedOk).toBe(5)
+    expect(data.attention.paidNoCredit).toBe(1)
+    expect(data.attention.pendingRevocations).toEqual([
+      expect.objectContaining({
+        paymentIntentId: 'pi_test_pending',
+        refundAmountMinor: 999,
+        currency: 'usd',
+      }),
+    ])
+    const [f1, f2, f3] = data.recentFailures
+    expect(f1).toMatchObject({ status: 'failed', needsReconcile: true })
+    expect(f1.reason).toContain('DB 연결 실패')
+    expect(f2).toMatchObject({ status: 'stuck', needsReconcile: false, reason: null })
+    expect(f3).toMatchObject({ status: 'processing' })
+
+    // 재시도 복구 집계는 metadata.error 가 남은 성공 행을 센다.
+    const sql = (vi.mocked(prisma.$queryRaw).mock.calls[0][0] as unknown as string[]).join('?')
+    expect(sql).toContain(`"success" = true`)
+    expect(sql).toContain(`("metadata" ->> 'error') IS NOT NULL`)
+    // 결제 완료 실패 후보는 1시간 이전 + checkout 타입만
+    const paidNoCreditWhere = vi.mocked(prisma.stripeEventLog.count).mock.calls[2][0] as any
+    expect(paidNoCreditWhere.where.type.in).toContain('checkout.session.completed')
+    expect(paidNoCreditWhere.where.processedAt.lt).toBeInstanceOf(Date)
   })
 
   it('defaults to 7 days', async () => {
@@ -124,8 +225,11 @@ describe('GET /api/admin/webhook-events', () => {
     vi.mocked(prisma.stripeEventLog.count).mockResolvedValue(0)
     vi.mocked(prisma.stripeEventLog.groupBy).mockResolvedValue([] as any)
     vi.mocked(prisma.stripeEventLog.findMany).mockResolvedValue([] as any)
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([{ n: 0n }] as any)
+    vi.mocked(prisma.pendingCreditRevocation.findMany).mockResolvedValue([] as any)
     const data = (await (await GET(req())).json()).data
     expect(data.successRate).toBe(100)
+    expect(data.handledSuccessRate).toBe(100)
     expect(data.recentFailures).toEqual([])
   })
 

@@ -33,8 +33,8 @@ const STATUS_LABEL: Record<string, { text: string; cls: string }> = {
   grant_failed: { text: '지급 실패', cls: 'bg-rose-100 text-rose-700' },
 }
 
-export default function ReconcileClient() {
-  const [query, setQuery] = useState('')
+export default function ReconcileClient({ initialQuery = '' }: { initialQuery?: string } = {}) {
+  const [query, setQuery] = useState(initialQuery)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [data, setData] = useState<ReconcileResponse | null>(null)
