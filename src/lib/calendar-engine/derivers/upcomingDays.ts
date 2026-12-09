@@ -8,6 +8,8 @@
  * 순수 함수 — 시계를 읽지 않는다. 기준일은 호출부가 넘긴다(캘린더는 출생 tz 의 오늘).
  */
 
+import { scoreToBand, type DayBand } from './reconcile'
+
 function dayOf(mmdd: string): number {
   return Number(mmdd.slice(-2))
 }
@@ -52,4 +54,24 @@ export function pickMonthActionDates(i: MonthActionDatesInput): MonthActionDates
   const doDate = bestDay ?? firstUpcoming(i.goodDays, i.fromDay)
   const avoidDate = firstUpcoming([...(i.cautionDays ?? []), ...(i.avoidDays ?? [])], i.fromDay)
   return { doDate, bestDay, avoidDate }
+}
+
+const BAND_RANK: Record<DayBand, number> = { low: 0, mid: 1, good: 2 }
+
+/**
+ * 다음 날(이날 + 1)의 점수 밴드가 이날보다 나은가 — "내일이 더 낫다/내일 다시 봐" 류
+ * 문장을 고를지 판단(감사 ai-text-08). 다음 날 점수가 없으면 undefined(판단 보류).
+ * upcoming 은 assembleDayTier 의 '다가오는 7일'(YYYY-MM-DD, 일점수).
+ */
+export function isNextDayBetter(
+  dayIso: string,
+  band: DayBand,
+  upcoming: ReadonlyArray<{ date: string; score: number }> | undefined
+): boolean | undefined {
+  const t = Date.parse(`${dayIso}T00:00:00Z`)
+  if (Number.isNaN(t)) return undefined
+  const nextIso = new Date(t + 86_400_000).toISOString().slice(0, 10)
+  const next = (upcoming ?? []).find((u) => u.date === nextIso)
+  if (!next) return undefined
+  return BAND_RANK[scoreToBand(next.score)] > BAND_RANK[band]
 }

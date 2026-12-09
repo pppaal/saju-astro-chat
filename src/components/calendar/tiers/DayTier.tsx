@@ -73,6 +73,7 @@ import {
 } from '@/components/calendar/adapters/dayTierEnMaps'
 import { SIBSIN_EN } from '@/lib/saju/sibsinLabels'
 import { CALENDAR_BANDS } from '@/lib/calendar-engine/derivers/constants'
+import { isNextDayBetter } from '@/lib/calendar-engine/derivers/upcomingDays'
 
 // ============================================================================
 // HourSlot / DayVoc — 외부 참조(네비 계약). prop 형태 유지 (HourSlot 은 미사용).
@@ -436,6 +437,12 @@ export function DayTier({ day, onRise, sex = '남', isToday = true }: DayTierPro
     // 이 뜨던 문제(감사) 해소. day.date 는 'YYYY-MM-DD'.
     daySalt: Number(day.date?.slice(8, 10)) || 0,
     ko,
+    // 평이한 중간밴드 날은 steady 풀(일 화면 'Calm' 과 같은 결) — 감사 ai-text-01.
+    flavor: verdict.flavor,
+    // 다른 날을 열면 '오늘/내일' 없는 날짜 중립 풀 — 감사 ai-text-07.
+    isToday,
+    // 다음 날이 더 낫지 않으면 "내일이 낫다" 류 변형 제외 — 감사 ai-text-08.
+    tomorrowBetter: day.date ? isNextDayBetter(day.date, verdict.band, day.upcoming) : undefined,
   })
 
   // ── novice hero "왜?" 한 줄 — 기존 평이 근거(받쳐줌/부딪힘)에서만 합성, 용어 0. ──

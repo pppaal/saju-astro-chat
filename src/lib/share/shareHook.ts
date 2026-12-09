@@ -24,6 +24,23 @@ export interface DayHookInput {
    */
   daySalt?: number
   ko: boolean
+  /**
+   * mixed 날의 결(reconcileDayTone.flavor) — 'flat'(평이한 중간밴드)이면 기복 풀
+   * 대신 steady 풀. 일 화면 'Calm / A steady day' 와 같은 프레임(감사 ai-text-01).
+   * 없으면 mixed 풀(구 호출 호환).
+   */
+  flavor?: 'volatile' | 'flat'
+  /**
+   * 고른 날이 오늘인가(기본 true). false 면 '오늘/내일/오늘밤' 어휘가 없는 날짜 중립
+   * 풀(DAY_POOL_DATED) — 다른 날을 열어도 "오늘…" 후크가 뜨던 문제(감사 ai-text-07).
+   */
+  isToday?: boolean
+  /**
+   * 다음 날 밴드가 이날보다 나은가. false 면 "내일이 더 낫다/내일 아침에 다시 봐" 류
+   * 변형(deferToTomorrow)을 뺀다 — 내일이 더 낮은데 내일을 권하던 문제(감사 ai-text-08).
+   * 모르면(undefined) 그대로.
+   */
+  tomorrowBetter?: boolean
 }
 
 export interface ShareHook {
@@ -34,14 +51,18 @@ export interface ShareHook {
 interface HookVariant {
   ko: ShareHook
   en: ShareHook
+  /** "내일이 낫다/내일 다시 봐" 처럼 다음 날을 권하는 변형 — tomorrowBetter=false 면 제외. */
+  deferToTomorrow?: true
 }
+
+type DayBucket = 'high' | 'good' | 'mixed' | 'steady' | 'caution'
 
 // 후크 = 스크린샷 되는 "헐 완전 나야" 한 줄. 카피 원칙(시장조사): 2인칭·현재·반말,
 // 두루뭉술한 상태 묘사 대신 *구체적 감정 시나리오*로 콕 집기, 헤지("~일 수도") 금지,
 // 사실은 열어두고 감정의 결만 정확히("먼저 카톡 보내고 후회할 거잖아"). 톤/점수에서만
 // 뽑아 없는 사실은 지어내지 않는다(엔진 규약). EN 은 Co-Star 식 직설.
 // 양수 강(>=72) / 양수 약(60~71) / 중립 / 주의 — seed+daySalt 로 날마다 회전.
-const DAY_POOL: Record<'high' | 'good' | 'mixed' | 'caution', HookVariant[]> = {
+const DAY_POOL: Record<DayBucket, HookVariant[]> = {
   high: [
     {
       ko: {
@@ -295,6 +316,45 @@ const DAY_POOL: Record<'high' | 'good' | 'mixed' | 'caution', HookVariant[]> = {
       },
     },
   ],
+  // steady = 평이한(flat) 중간밴드 날 — 기복·갈림 어휘 금지. 일 화면 'Calm' 과 같은 결.
+  steady: [
+    {
+      ko: { headline: '오늘은 별일 없는 게 복이야.', subline: '하던 거 그대로 가.' },
+      en: {
+        headline: 'Nothing big today — and that’s the gift.',
+        subline: 'Keep doing what you were doing.',
+      },
+    },
+    {
+      ko: { headline: '조용한 날. 밀린 작은 일 치우기 딱 좋아.', subline: '큰 변수는 안 보여.' },
+      en: {
+        headline: 'A quiet one. Perfect for clearing small stuff.',
+        subline: 'No big surprises on the radar.',
+      },
+    },
+    {
+      ko: { headline: '오늘은 드라마 없음. 루틴이 이겨.', subline: '기본만 챙기면 충분해.' },
+      en: { headline: 'No drama today. Routine wins.', subline: 'The basics are enough.' },
+    },
+    {
+      ko: { headline: '잔잔한 물. 억지로 파도 만들지 마.', subline: '평소 속도 그대로.' },
+      en: {
+        headline: 'Calm water. Don’t make waves for the sake of it.',
+        subline: 'Your usual pace is right.',
+      },
+    },
+    {
+      ko: { headline: '특별한 건 없어도 손해 볼 것도 없는 날.', subline: '조용히 쌓아.' },
+      en: { headline: 'Nothing special, nothing lost.', subline: 'Build quietly.' },
+    },
+    {
+      ko: { headline: '오늘은 숨 고르기. 그것도 실력이야.', subline: '힘은 더 큰 날에 써.' },
+      en: {
+        headline: 'Today is a breather. That counts too.',
+        subline: 'Save your push for a bigger day.',
+      },
+    },
+  ],
   caution: [
     {
       ko: {
@@ -325,6 +385,7 @@ const DAY_POOL: Record<'high' | 'good' | 'mixed' | 'caution', HookVariant[]> = {
         headline: 'Don’t push — tomorrow genuinely reads better.',
         subline: 'Big calls, big spends: defer them.',
       },
+      deferToTomorrow: true,
     },
     {
       ko: { headline: '오늘 예민한 거, 기분 탓 아냐.', subline: '몸도 마음도 좀 사려.' },
@@ -386,11 +447,229 @@ const DAY_POOL: Record<'high' | 'good' | 'mixed' | 'caution', HookVariant[]> = {
         headline: 'Look at the cart again tomorrow morning.',
         subline: 'If you still want it then, buy it then.',
       },
+      deferToTomorrow: true,
     },
     {
       ko: { headline: '오늘은 이기려 들지 마. 져주는 게 이기는 날.', subline: '말싸움은 특히.' },
       en: {
         headline: "Don't try to win today. Losing small is winning.",
+        subline: 'Arguments especially.',
+      },
+    },
+  ],
+}
+
+// 고른 날이 오늘이 아닐 때의 풀 — '오늘/내일/오늘밤' 어휘 없이 "이날/on this one" 으로
+// 같은 결을 말한다(DAY_POOL 과 같은 버킷·같은 원칙). 지난/앞날을 열어도 "오늘…"
+// 후크가 뜨던 문제(감사 ai-text-07) 해소.
+const DAY_POOL_DATED: Record<DayBucket, HookVariant[]> = {
+  high: [
+    {
+      ko: {
+        headline: '이날 겁먹고 넘기면 두고두고 생각날 거야.',
+        subline: '흐름이 정점으로 꺾여 올라가는 중.',
+      },
+      en: {
+        headline: 'Flinch on this one and you’ll replay it for weeks.',
+        subline: 'The flow is climbing toward its peak.',
+      },
+    },
+    {
+      ko: {
+        headline: '판이 너한테 기울었어. 안 쓰면 너만 손해.',
+        subline: '먼저 연락하고 먼저 질러.',
+      },
+      en: {
+        headline: 'The board tilted your way. Don’t waste it.',
+        subline: 'Text first. Ask first.',
+      },
+    },
+    {
+      ko: {
+        headline: '이날은 먼저 움직인 사람이 이겨. 그거 너야.',
+        subline: '미뤄둔 거, 이날 꺼내면 통해.',
+      },
+      en: {
+        headline: 'On this one, whoever moves first wins. That’s you.',
+        subline: 'Bring up the thing you shelved — it lands.',
+      },
+    },
+    {
+      ko: { headline: '머뭇거리는 순간 남이 가져가.', subline: '이날은 흐름이 네 편이야.' },
+      en: { headline: 'Hesitate and someone else takes it.', subline: 'This day is on your side.' },
+    },
+    {
+      ko: { headline: '이날 네가 던지면 상대가 받아.', subline: '제안·부탁·고백, 통하는 타이밍.' },
+      en: {
+        headline: 'Throw it on this one and they catch it.',
+        subline: 'Pitches, asks, confessions — the timing works.',
+      },
+    },
+    {
+      ko: {
+        headline: '참는 게 미덕인 날도 있는데, 이날은 아니야.',
+        subline: '하고 싶던 말, 이날 해.',
+      },
+      en: {
+        headline: 'Some days reward holding back. Not this one.',
+        subline: 'Say the thing you’ve been sitting on.',
+      },
+    },
+  ],
+  good: [
+    {
+      ko: { headline: '재보지 말고 하나만 질러봐. 열려.', subline: '작게 움직여도 풀리는 쪽.' },
+      en: {
+        headline: 'Stop weighing it. Commit to one thing — it opens.',
+        subline: 'Even a small move unlocks it.',
+      },
+    },
+    {
+      ko: { headline: '한 발만 더. 딱 거기서 열려.', subline: '생각보다 순하게 가.' },
+      en: {
+        headline: 'One more step. That’s where it opens.',
+        subline: 'Smoother than you expect.',
+      },
+    },
+    {
+      ko: { headline: '이날은 먼저 말 꺼내도 안 튕겨.', subline: '받쳐주는 흐름이 같이 와.' },
+      en: {
+        headline: 'Say the thing first on this one. It won’t get thrown back at you.',
+        subline: 'A supporting current comes with it.',
+      },
+    },
+    {
+      ko: { headline: '이날은 첫마디만 떼면 나머진 흘러가.', subline: '시작 문턱이 낮은 날.' },
+      en: {
+        headline: 'Get the first word out and the rest flows.',
+        subline: 'The threshold is low on this one.',
+      },
+    },
+    {
+      ko: { headline: '이날은 네 말에 무게가 실려.', subline: '회의든 부탁이든 먼저 말해.' },
+      en: {
+        headline: 'Your words carry weight on this one.',
+        subline: 'Meetings or favors — speak first.',
+      },
+    },
+  ],
+  mixed: [
+    {
+      ko: { headline: '다 하려다 아무것도 못 할 거잖아. 하나만.', subline: '되는 것만 붙잡아.' },
+      en: {
+        headline: 'You’ll try to do it all and land nothing. Pick one.',
+        subline: 'Hold only what works.',
+      },
+    },
+    {
+      ko: { headline: '서두르면 꼬여. 고르면 풀려.', subline: '딱 하나만, 천천히.' },
+      en: { headline: 'Rush and it tangles. Choose and it opens.', subline: 'One thing. Slowly.' },
+    },
+    {
+      ko: { headline: '반은 맞고 반은 틀린 날. 욕심만 빼면 돼.', subline: '한쪽으로 쏠리지 마.' },
+      en: {
+        headline: 'Half right, half wrong. Don’t get greedy and you’re fine.',
+        subline: 'Don’t lean all one way.',
+      },
+    },
+    {
+      ko: { headline: '다 애매하면 제일 작은 것부터 끝내.', subline: '하나 끝나면 결이 잡혀.' },
+      en: {
+        headline: 'If everything feels murky, finish the smallest thing.',
+        subline: 'One finished thing sets the grain.',
+      },
+    },
+    {
+      ko: {
+        headline: '잘 풀릴 땐 몰아서 하고, 막히면 바로 접어.',
+        subline: '이날은 흐름 타는 기술이 전부야.',
+      },
+      en: {
+        headline: 'When it flows, stack it. When it jams, fold fast.',
+        subline: 'This one is all about riding the current.',
+      },
+    },
+  ],
+  steady: [
+    {
+      ko: { headline: '이날은 별일 없는 게 복이야.', subline: '하던 거 그대로 가.' },
+      en: {
+        headline: 'Nothing big on this one — and that’s the gift.',
+        subline: 'Keep doing what you were doing.',
+      },
+    },
+    {
+      ko: { headline: '조용한 날. 밀린 작은 일 치우기 딱 좋아.', subline: '큰 변수는 안 보여.' },
+      en: {
+        headline: 'A quiet one. Perfect for clearing small stuff.',
+        subline: 'No big surprises on the radar.',
+      },
+    },
+    {
+      ko: { headline: '이날은 드라마 없음. 루틴이 이겨.', subline: '기본만 챙기면 충분해.' },
+      en: { headline: 'No drama on this one. Routine wins.', subline: 'The basics are enough.' },
+    },
+    {
+      ko: { headline: '잔잔한 물. 억지로 파도 만들지 마.', subline: '평소 속도 그대로.' },
+      en: {
+        headline: 'Calm water. Don’t make waves for the sake of it.',
+        subline: 'Your usual pace is right.',
+      },
+    },
+    {
+      ko: { headline: '특별한 건 없어도 손해 볼 것도 없는 날.', subline: '조용히 쌓아.' },
+      en: { headline: 'Nothing special, nothing lost.', subline: 'Build quietly.' },
+    },
+    {
+      ko: { headline: '이날은 숨 고르기. 그것도 실력이야.', subline: '힘은 더 큰 날에 써.' },
+      en: {
+        headline: 'A breather day. That counts too.',
+        subline: 'Save your push for a bigger day.',
+      },
+    },
+  ],
+  caution: [
+    {
+      ko: {
+        headline: '이날 너, 괜히 다 갈아엎고 싶어질 거야. 참아.',
+        subline: '살짝 거스르는 기운 깔렸어.',
+      },
+      en: {
+        headline: 'You’ll want to burn it all down on this one. Don’t.',
+        subline: 'A rough current runs underneath.',
+      },
+    },
+    {
+      ko: {
+        headline: '한 박자만 늦춰. 급하면 너만 손해 보는 날.',
+        subline: '말은 둥글게, 결정은 천천히.',
+      },
+      en: {
+        headline: 'Hold for one beat. Rushing only costs you here.',
+        subline: 'Keep words soft, decisions slow.',
+      },
+    },
+    {
+      ko: { headline: '이날 예민한 거, 기분 탓 아냐.', subline: '몸도 마음도 좀 사려.' },
+      en: {
+        headline: 'That edge you feel on this one isn’t in your head.',
+        subline: 'Spare your body and your mood.',
+      },
+    },
+    {
+      ko: {
+        headline: '안 사도 되는 거 이날 사려고 하지 마.',
+        subline: '지갑도 마음도 닫아두는 날.',
+      },
+      en: {
+        headline: 'Don’t buy the thing you don’t need on this one.',
+        subline: 'Keep your wallet shut — the urge passes.',
+      },
+    },
+    {
+      ko: { headline: '이날은 이기려 들지 마. 져주는 게 이기는 날.', subline: '말싸움은 특히.' },
+      en: {
+        headline: 'Don’t try to win on this one. Losing small is winning.',
         subline: 'Arguments especially.',
       },
     },
@@ -404,15 +683,19 @@ function pick<T>(pool: T[], seed: number): T {
 
 /** 하루 공유 카드 후크 — 점수/톤에서만 뽑는다(없는 사실 X). */
 export function dayShareHook(input: DayHookInput): ShareHook {
-  const bucket: keyof typeof DAY_POOL =
+  const bucket: DayBucket =
     input.tone === 'caution'
       ? 'caution'
       : input.tone === 'mixed'
-        ? 'mixed'
+        ? input.flavor === 'flat'
+          ? 'steady'
+          : 'mixed'
         : input.score >= 72
           ? 'high'
           : 'good'
-  const v = pick(DAY_POOL[bucket], (input.seed ?? 0) + (input.daySalt ?? 0))
+  const base = (input.isToday === false ? DAY_POOL_DATED : DAY_POOL)[bucket]
+  const pool = input.tomorrowBetter === false ? base.filter((v) => !v.deferToTomorrow) : base
+  const v = pick(pool.length ? pool : base, (input.seed ?? 0) + (input.daySalt ?? 0))
   return input.ko ? v.ko : v.en
 }
 
