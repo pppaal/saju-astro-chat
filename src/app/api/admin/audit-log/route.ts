@@ -5,6 +5,10 @@
  *
  * 어드민 액션 기록(크레딧 지급/환불 등) 조회. 돈이 움직이는 액션의
  * 책임추적용이라 상세지표 개편 후에도 전용 페이지로 유지한다.
+ *
+ * 팩 환불·결제 복구 행은 targetId 가 결제(pi_)뿐이고 환불 행 metadata 엔 유저가
+ * 없어 '누구의 무엇을' 환불했는지 화면에서 알 수 없었다. 결제 id 로
+ * BonusCreditPurchase 를 읽어 유저·팩 크기를 붙인다(읽기 전용).
  */
 
 import { NextRequest } from 'next/server'
@@ -54,6 +58,30 @@ export const GET = withApiMiddleware(
         prisma.adminAuditLog.count({ where: { createdAt: { gte: since } } }),
       ])
 
+      // 결제 대상 행(환불·복구)에 유저·팩을 붙인다.
+      const paymentIds = Array.from(
+        new Set(
+          recentLogs
+            .filter((l) => l.targetType === 'bonus_credit_purchase' && l.targetId)
+            .map((l) => l.targetId as string)
+        )
+      )
+      const purchases = paymentIds.length
+        ? await prisma.bonusCreditPurchase.findMany({
+            where: { stripePaymentId: { in: paymentIds } },
+            select: { stripePaymentId: true, amount: true, userId: true },
+          })
+        : []
+      const purchaseByPayment = new Map(purchases.map((p) => [p.stripePaymentId as string, p]))
+      const buyerIds = Array.from(new Set(purchases.map((p) => p.userId)))
+      const buyers = buyerIds.length
+        ? await prisma.user.findMany({
+            where: { id: { in: buyerIds } },
+            select: { id: true, email: true },
+          })
+        : []
+      const emailByUser = new Map(buyers.map((u) => [u.id, u.email]))
+
       return apiSuccess({
         rangeDays: days,
         totalLogs,
@@ -70,6 +98,16 @@ export const GET = withApiMiddleware(
           metadata: l.metadata,
           success: l.success,
           errorMessage: l.errorMessage,
+          target: (() => {
+            const p = l.targetId ? purchaseByPayment.get(l.targetId) : undefined
+            return p
+              ? {
+                  userId: p.userId,
+                  userEmail: emailByUser.get(p.userId) ?? null,
+                  packCredits: p.amount,
+                }
+              : null
+          })(),
         })),
       } as Record<string, unknown>)
     } catch (err) {
