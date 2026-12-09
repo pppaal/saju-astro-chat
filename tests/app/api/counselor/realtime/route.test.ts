@@ -476,3 +476,102 @@ describe('/api/counselor/realtime — [Data note] when a data source failed to b
     expect(p).not.toContain('[Data note]')
   })
 })
+
+// H9 (live hotfix, separate commit) — the keyword blocklist refused ordinary questions that merely
+// contained "address", "email", "therapy", "investment", … and any attached CV with an "Email:"
+// line. Only self-harm wording still blocks (crisis flow); actual contact details / ID numbers are
+// masked before the question, the attachment and the replayed turns reach the model.
+describe('/api/counselor/realtime — topic words no longer refuse the turn; personal data is masked (H9)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockGetServerSession.mockResolvedValue({ user: { id: 'user-A' } })
+    mockRateLimit.mockResolvedValue({ allowed: true, headers: new Headers() })
+    mockCanUseCredits.mockResolvedValue({ allowed: true })
+    mockConsumeCredits.mockResolvedValue({ success: true })
+    mockKeyFor.mockReturnValue(null)
+    mockClaim.mockResolvedValue(true)
+    mockRelease.mockResolvedValue(undefined)
+    mockCacheGet.mockResolvedValue(null)
+    mockCacheSet.mockResolvedValue(undefined)
+    mockEnsureCounselorContext.mockResolvedValue({ stableContext: 'stable', dailyContext: 'daily' })
+    mockStreamClaudeAsSSE.mockResolvedValue(new NextResponse('stream-ok'))
+  })
+
+  const send = async (body: Record<string, unknown>) => {
+    const { POST } = await importRoute()
+    const res = await POST(makeReq({ ...realClientPayload, lang: 'en', ...body }))
+    return res
+  }
+  const sentArg = () =>
+    mockStreamClaudeAsSSE.mock.calls[0][0] as {
+      userPrompt: string
+      priorTurns: Array<{ role: string; content: string }>
+    }
+
+  it.each([
+    'How should I address the tension with my boss this month?',
+    'Should I email my ex this week?',
+    'Is now a good time to start therapy?',
+    'Will my investment pay off in 2027?',
+  ])('"%s" reaches the counselor (was refused)', async (q) => {
+    const res = await send({ messages: [{ role: 'user', content: q }] })
+    expect(res.status).toBe(200)
+    expect(mockStreamClaudeAsSSE).toHaveBeenCalledTimes(1)
+    expect(sentArg().userPrompt).toContain(q)
+  })
+
+  it('an attached CV with an email line is read, with the address masked', async () => {
+    const res = await send({
+      messages: [{ role: 'user', content: 'Which career direction suits me, based on my CV?' }],
+      cvText:
+        'Jane Doe\nEmail: jane@example.invalid\nPhone: +1 (415) 555-1234\nExperience: 5 years product design.',
+    })
+    expect(res.status).toBe(200)
+    expect(mockStreamClaudeAsSSE).toHaveBeenCalledTimes(1)
+    const p = sentArg().userPrompt
+    expect(p).toContain('<attached_file>')
+    expect(p).toContain('Email: [email removed]')
+    expect(p).toContain('Phone: [phone removed]')
+    expect(p).toContain('Experience: 5 years product design.')
+    expect(p).not.toContain('jane@example.invalid')
+    expect(p).not.toContain('555-1234')
+  })
+
+  it('contact details in the question and in replayed turns are masked; dates survive', async () => {
+    await send({
+      messages: [
+        { role: 'user', content: 'My email is me@example.invalid — remember it.' },
+        { role: 'assistant', content: 'Got it.' },
+        { role: 'user', content: 'Text me at 010-1234-5678 about 2026-12-07.' },
+      ],
+    })
+    const arg = sentArg()
+    expect(arg.userPrompt).toContain('Text me at [phone removed] about 2026-12-07.')
+    expect(arg.priorTurns[0].content).toBe('My email is [email removed] — remember it.')
+    expect(JSON.stringify(arg)).not.toContain('me@example.invalid')
+  })
+
+  // Review follow-up: formats the first redactor let through to the Anthropic request body.
+  it('a CV with a spaced RRN, a card, a full-width phone and a street address is masked', async () => {
+    const res = await send({
+      messages: [{ role: 'user', content: 'My passport number is m12345678. Career this year?' }],
+      cvText:
+        'Jane Doe\nRRN 950310 1234567\nCard 4111-1111-1111-1111\nMobile ０１０-１２３４-５６７８\nAddress: 12 Main St, Springfield IL 62701\nBorn 1995-03-10 09:15',
+    })
+    expect(res.status).toBe(200)
+    const arg = sentArg()
+    const body = JSON.stringify(arg)
+    for (const leak of ['1234567', '4111', '１２３４', '5678', 'Main St', '62701', 'm12345678']) {
+      expect(body).not.toContain(leak)
+    }
+    expect(arg.userPrompt).toContain('Born 1995-03-10 09:15')
+    expect(arg.userPrompt).toContain('My passport number is [number removed]. Career this year?')
+  })
+
+  it('self-harm wording still routes to the crisis message, nothing is streamed or charged', async () => {
+    const res = await send({ messages: [{ role: 'user', content: 'I want to kill myself' }] })
+    expect(res.status).toBe(200)
+    expect(mockStreamClaudeAsSSE).not.toHaveBeenCalled()
+    expect(mockConsumeCredits).not.toHaveBeenCalled()
+  })
+})

@@ -134,8 +134,8 @@ const RULES: Bilingual[] = [
     `- Match depth to the weight of the question. Greetings / small talk / one-line factual asks ("what's my day master?") stay short (1-3 sentences). For any real question (career, relationships, money, health, timing, temperament, worries), do NOT cut it short — answer *in concrete detail*: pick *2-3 chart signals* relevant to that question and unpack *each* by pointing at the actual data line (day master / five elements / ten gods / daeun·sewoon·iljin / transit / aspect / house), one layer deeper. For each signal connect "what (the data) → so what (plain-language read)". Don't unload unasked topics first, but *never leave the asked topic shallow.* (Padding with generic platitudes is still banned — see the grounding guard.)`
   ),
   bi(
-    `- 생사·의료·법률 영역은 신호만 제공, 결정은 본인 몫.`,
-    `- Life/death · medical · legal: surface the signal only; the decision is theirs.`
+    `- 생사·의료·법률·투자 영역은 신호(시기·경향)만 제공, 결정은 본인 몫 — 진단·처방·매수/매도 종목 같은 구체 조언은 하지 말고, 필요하면 전문가 상담을 권한다. 도박·복권·베팅은 운으로 점치거나 권하지 않는다(번호·종목·'따는 날' 예측 금지).`,
+    `- Life/death · medical · legal · investment: surface the signal (timing, tendencies) only; the decision is theirs — no diagnoses, prescriptions or buy/sell picks; suggest a qualified professional when relevant. No gambling, lottery or betting picks or encouragement — don't answer gambling as a luck forecast (no numbers, no "lucky night to win").`
   ),
   bi(
     `- 마크다운 헤더(##) / 번호 리스트 / 글머리 기호(-, *) 사용 금지. 오직 줄글 단락으로.`,

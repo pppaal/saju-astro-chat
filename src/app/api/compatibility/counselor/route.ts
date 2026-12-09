@@ -10,6 +10,7 @@ import { HTTP_STATUS } from '@/lib/constants/http'
 import { compatibilityCounselorRequestSchema } from '@/lib/api/zodValidation'
 import { buildCompatibilityCounselorPrompt } from '@/lib/prompts/compatibilityCounselorPrompt'
 import { sanitizeForXmlTagBoundary, sanitizePriorTurns } from '@/lib/llm/promptSafety'
+import { redactPersonalData, redactPersonalDataInTurns } from '@/lib/llm/redactPersonalData'
 import { consumeCredits } from '@/lib/credits/creditService'
 import { makeChargedRefunder } from '@/lib/api/chargedRefund'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
@@ -362,19 +363,27 @@ export async function POST(req: NextRequest) {
     // the counselor's own earlier answers came back to the model cut to 400
     // chars, with topic keywords rewritten to '[filtered]'. The keyword screen
     // is for the user's new question (containsForbidden above), not for replays.
+    // Contact details / ID numbers are masked before anything reaches the model (H9) — the
+    // question, the attachment and the replayed turns alike.
     const priorTurns =
-      lastUserIdxInDialog >= 0 ? sanitizePriorTurns(dialogTurns.slice(0, lastUserIdxInDialog)) : []
+      lastUserIdxInDialog >= 0
+        ? redactPersonalDataInTurns(sanitizePriorTurns(dialogTurns.slice(0, lastUserIdxInDialog)))
+        : []
     // sanitizeForXmlTagBoundary replaces `<`/`>` with full-width chars so
     // attacker text in the question can't break out of the adjacent
     // <attached_file> wrapper or fake a new tag. Question cap 2000 (was 600 —
     // a detailed question was cut mid-sentence; H5).
     const rawUserQuestion = lastUser
-      ? sanitizeForXmlTagBoundary(guardText(lastUser.content, MAX_QUESTION_CHARS))
+      ? sanitizeForXmlTagBoundary(
+          guardText(redactPersonalData(lastUser.content), MAX_QUESTION_CHARS)
+        )
       : ''
     // Prepend the user's attached file (if any) as XML-tagged context on the
     // current turn — same approach as the destiny counselor (realtime route).
     const attachmentText =
-      typeof cvText === 'string' ? sanitizeForXmlTagBoundary(cvText.trim().slice(0, 8000)) : ''
+      typeof cvText === 'string'
+        ? sanitizeForXmlTagBoundary(redactPersonalData(cvText).trim().slice(0, 8000))
+        : ''
     const userQuestion = attachmentText
       ? `<attached_file>\n${attachmentText}\n</attached_file>\n\n${rawUserQuestion}`
       : rawUserQuestion
@@ -396,7 +405,14 @@ export async function POST(req: NextRequest) {
     // 헤어진사이/친구/가족/형제자매/동료/비즈니스/기타)에 맞춰 한 줄 디렉티브를
     // 시스템 프롬프트에 주입한다. 친구 페어에 결혼 얘기, 동료 페어에 로맨스 같은
     // 미스매치를 막는다. 상대(persons[1]) 기준 — anchor(persons[0])는 본인.
-    const counterpart = persons[1] as { relation?: string; relationNote?: string } | undefined
+    // relationNote(관계 '기타'의 자유 텍스트)는 관계 톤 줄(시스템 프롬프트)과 참여자 줄에 들어가므로
+    // 질문과 같은 마스킹을 거친다(H9). 지금 스키마(counselorPersonSchema)는 이 필드를 떼어 내지만,
+    // 스키마가 바뀌어도 원문이 모델로 새지 않게 여기서 막는다.
+    const promptPersons = persons.map((p) => {
+      const note = (p as { relationNote?: unknown }).relationNote
+      return typeof note === 'string' ? { ...p, relationNote: redactPersonalData(note) } : p
+    })
+    const counterpart = promptPersons[1] as { relation?: string; relationNote?: string } | undefined
     const relationToneBlock = buildRelationToneBlock(
       counterpart?.relation,
       counselorLang,
@@ -422,7 +438,7 @@ export async function POST(req: NextRequest) {
     // 가 만든다(라우트·덤프 하네스·정확도 테스트가 같은 함수). 날짜 의존 Timing 블록은 맨 끝 —
     // 안정 prefix 뒤에 붙어 하루 단위로만 바뀐다(compatTimingCache).
     const { cachedUserContext, unavailable } = await buildCompatCounselorContext({
-      persons: persons as CompatContextPerson[],
+      persons: promptPersons as CompatContextPerson[],
       seeds: [person1Seed, person2Seed],
       viewerTz,
       now,

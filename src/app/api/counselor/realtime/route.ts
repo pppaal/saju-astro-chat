@@ -14,6 +14,7 @@ import { ensureCounselorContext } from '@/lib/destiny/counselorContextCache'
 import { resolveBirthTimezone } from '@/lib/datetime/resolveTimezone'
 import { streamClaudeAsSSE } from '@/lib/llm/claudeSSE'
 import { sanitizeForXmlTagBoundary, sanitizePriorTurns } from '@/lib/llm/promptSafety'
+import { redactPersonalData, redactPersonalDataInTurns } from '@/lib/llm/redactPersonalData'
 import { logger } from '@/lib/logger'
 import { containsForbidden, safetyMessage } from '@/lib/textGuards'
 import { isSelfHarm, crisisMessage } from '@/lib/safety/crisis'
@@ -410,7 +411,8 @@ export async function POST(req: NextRequest) {
     let inScope = prior.slice(cut)
     // Anthropic 은 첫 메시지가 user 여야 한다 — suffix 가 assistant 로 시작하면 한 칸 민다.
     if (inScope.length > 0 && inScope[0].role === 'assistant') inScope = inScope.slice(1)
-    const priorTurns = sanitizePriorTurns(inScope)
+    // 연락처·ID 번호는 모델에 보내기 전에 가린다(H9) — 질문·첨부·이전 턴 모두.
+    const priorTurns = redactPersonalDataInTurns(sanitizePriorTurns(inScope))
     const rawUserPromptRaw = dialogTurns[dialogTurns.length - 1]?.content ?? ''
     if (!rawUserPromptRaw.trim()) {
       return NextResponse.json({ error: 'empty_message' }, { status: 400 })
@@ -421,12 +423,14 @@ export async function POST(req: NextRequest) {
     // and try to break out of the wrapping block. sanitizeForXmlTagBoundary
     // replaces `<`/`>` with full-width equivalents that render identically
     // but don't trigger the model's tag-close lexer.
-    const rawUserPrompt = sanitizeForXmlTagBoundary(rawUserPromptRaw)
+    const rawUserPrompt = sanitizeForXmlTagBoundary(redactPersonalData(rawUserPromptRaw))
     // Prepend the user's attached file (if any) as XML-tagged context on the
     // current turn. Kept out of the cached birth context so a different file
     // (or none) on the next turn doesn't get a stale cache hit.
     const attachmentTextRaw =
-      typeof body.cvText === 'string' ? body.cvText.trim().slice(0, MAX_ATTACHMENT_CHARS) : ''
+      typeof body.cvText === 'string'
+        ? redactPersonalData(body.cvText).trim().slice(0, MAX_ATTACHMENT_CHARS)
+        : ''
     // Strip tag-boundary chars from cvText before wrapping in <attached_file>
     // — a malicious upload could otherwise close the tag early and inject
     // adversarial instructions into the rest of the turn.
