@@ -9,6 +9,8 @@
  * 반환만 하고 절대 throw 하지 않는다 — UI 는 상태에 따라 숨김/안내.
  */
 
+import { enabledLocale } from '@/i18n/localeSwitch'
+
 export type PushSubscribeStatus =
   | 'subscribed'
   | 'unsubscribed'
@@ -127,7 +129,8 @@ export async function subscribeToDailyFortunePush(
       body: JSON.stringify({
         endpoint: json.endpoint,
         keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
-        locale,
+        // 알림 본문 언어 — 로케일 스위치(영어 전용 중엔 'en'). 서버도 같은 정규화를 다시 한다.
+        locale: enabledLocale(locale),
       }),
     })
     if (!response.ok) return { status: 'error' }

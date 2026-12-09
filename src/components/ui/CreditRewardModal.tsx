@@ -86,7 +86,7 @@ export default function CreditRewardModal({ isOpen, rewards, onClose }: CreditRe
             <span className={styles.creditLabel}>{isKo ? '총 받은 크레딧' : 'Total received'}</span>
             <span className={styles.creditValue}>
               +{totalCredits}
-              <span className={styles.creditUnit}>{t('credits.unit', '개')}</span>
+              <span className={styles.creditUnit}>{t('credits.unit', 'credits')}</span>
             </span>
           </div>
         </div>
@@ -134,7 +134,7 @@ export default function CreditRewardModal({ isOpen, rewards, onClose }: CreditRe
         <button
           className={styles.closeButton}
           onClick={onClose}
-          aria-label={t('common.close', '닫기')}
+          aria-label={t('common.close', 'Close')}
         >
           ✕
         </button>

@@ -17,6 +17,7 @@
  */
 
 import { prisma } from '@/lib/db/prisma'
+import { enabledLocale } from '@/i18n/localeSwitch'
 import { logger } from '@/lib/logger'
 import type { Prisma } from '@prisma/client'
 
@@ -79,7 +80,8 @@ export async function ensureTarotReadingRecord(
         spreadTitle: args.spreadTitle ?? '',
         cards: args.cards as Prisma.InputJsonValue,
         source: args.source ?? 'standalone',
-        locale: args.locale ?? 'ko',
+        // 로케일 스위치 — 영어 전용 중엔 'en' 저장(컬럼 기본값 'ko' 는 레거시).
+        locale: enabledLocale(args.locale, 'ko'),
         // 해석 필드(overallMessage/cardInsights/guidance/affirmation)는 비워 둔다 —
         // 클라 tarot/save 가 같은 id 로 upsert 하며 채운다.
       },

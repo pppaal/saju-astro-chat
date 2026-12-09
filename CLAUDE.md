@@ -120,7 +120,12 @@ missing — don't reintroduce a plaintext fallback. See
 `docs/SECURITY_AUDIT_REPORT.md`.
 
 **i18n.** Korean + English. User-facing strings come in ko/en pairs; prompts live
-in `src/lib/prompts` as co-located ko/en so they can't drift.
+in `src/lib/prompts` as co-located ko/en so they can't drift. The product currently
+ships **EN-only** (owner decision 20): `KO_ENABLED = false` in
+`src/i18n/localeSwitch.ts` makes every locale decision (proxy, server, `I18nProvider`,
+API `locale`/`lang` inputs, push, share links) resolve to `en`; `/ko/*` 308s to the
+English URL and the EN/KO toggle is hidden. Keep writing ko/en pairs and route any
+new locale decision through `enabledLocale()` so KO comes back by flipping the switch.
 
 **Encoding.** `lint:mojibake` blocks mangled multibyte text — this is a Korean
 product, so corrupted Hangul is a real failure class. Korean comments in code are

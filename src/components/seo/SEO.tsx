@@ -1,5 +1,6 @@
 import { Metadata } from 'next'
 import { headers } from 'next/headers'
+import { KO_ENABLED, enabledLocale } from '@/i18n/localeSwitch'
 
 export interface SEOProps {
   title: string
@@ -23,8 +24,8 @@ export interface SEOProps {
 export async function getServerLocale(): Promise<'ko' | 'en'> {
   try {
     const h = await headers()
-    const raw = h.get('x-locale')
-    return raw === 'ko' ? 'ko' : 'en'
+    // 로케일 스위치를 거친다 — 영어 전용(KO_ENABLED=false) 중엔 x-locale 과 무관하게 'en'.
+    return enabledLocale(h.get('x-locale'))
   } catch {
     return 'en'
   }
@@ -57,8 +58,10 @@ export function generateLocalizedMetadata(
     publishedTime?: string
     modifiedTime?: string
   },
-  locale: 'ko' | 'en'
+  requestedLocale: 'ko' | 'en'
 ): Metadata {
+  // 서빙하지 않는 로케일은 영어로(로케일 스위치) — canonical·og·본문이 /ko 를 가리키지 않게.
+  const locale = enabledLocale(requestedLocale)
   const pick = locale === 'ko' ? input.ko : input.en
   return generateMetadata({
     title: pick.title,
@@ -123,7 +126,8 @@ function generateMetadata({
     openGraph: {
       type: ogType,
       locale: locale === 'ko' ? 'ko_KR' : 'en_US',
-      alternateLocale: [locale === 'ko' ? 'en_US' : 'ko_KR'],
+      // 영어 전용(KO_ENABLED=false) 중엔 대체 로케일(ko_KR)을 광고하지 않는다.
+      ...(KO_ENABLED ? { alternateLocale: [locale === 'ko' ? 'en_US' : 'ko_KR'] } : {}),
       url: canonical,
       siteName,
       title: socialTitle,
@@ -164,9 +168,10 @@ function generateMetadata({
 
     alternates: {
       canonical,
+      // hreflang — 영어 전용(KO_ENABLED=false) 중엔 /ko 가 영어 URL 로 308 이라 en + x-default 만.
       languages: {
         'en-US': enUrl,
-        'ko-KR': koUrl,
+        ...(KO_ENABLED ? { 'ko-KR': koUrl } : {}),
         'x-default': enUrl,
       },
     },
@@ -178,6 +183,9 @@ function generateMetadata({
     },
   }
 }
+
+// JSON-LD inLanguage — 서빙하는 언어만(영어 전용 중엔 en-US).
+const SITE_LANGUAGES: string[] = KO_ENABLED ? ['en-US', 'ko-KR'] : ['en-US']
 
 // Generate JSON-LD structured data
 export function generateJsonLd(data: {
@@ -228,7 +236,7 @@ export function generateJsonLd(data: {
         url: baseUrl,
         description:
           data.description || 'AI fortune guidance for Saju, Tarot, Astrology, and Compatibility.',
-        inLanguage: ['ko-KR', 'en-US'],
+        inLanguage: SITE_LANGUAGES,
         ...(searchUrlTemplate
           ? {
               potentialAction: {
@@ -249,7 +257,7 @@ export function generateJsonLd(data: {
         name: data.name,
         url: data.url || baseUrl,
         description: data.description,
-        inLanguage: ['en-US', 'ko-KR'],
+        inLanguage: SITE_LANGUAGES,
         isPartOf: {
           '@type': 'WebSite',
           name: 'DestinyPal',
