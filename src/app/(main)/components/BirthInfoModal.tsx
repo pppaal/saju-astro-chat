@@ -34,6 +34,10 @@ interface BirthInfoModalProps {
   // 않고 빈 폼으로 연다. "다른 사람으로 보기"(임시 조회)에서 내 생년월일이 미리
   // 채워져 있으면 안 되므로 — 빈 폼 + '저장된 정보 불러오기'로 지인을 고른다.
   startBlank?: boolean
+  // false = 서버가 이미 비로그인으로 판정(캘린더·운명 게이트). 로그인 전용
+  // API(/api/me/profile·/api/me/circle)를 부르지 않는다 — 매번 401 콘솔 오류
+  // 4~5개가 찍히던 문제(감사 ui-run-21). 생략하면 모름 → 기존처럼 부른다.
+  signedIn?: boolean
 }
 
 interface LoadOption {
@@ -64,8 +68,10 @@ export default function BirthInfoModal({
   title,
   submitLabel,
   startBlank = false,
+  signedIn,
 }: BirthInfoModalProps) {
   const isKo = locale === 'ko'
+  const accountApis = signedIn !== false
   const trapRef = useFocusTrap(open)
   // initial 이 안 넘어와도(메인 '생년월일 입력하세요' CTA 처럼) 저장된 내
   // 생년월일이 있으면 그걸로 폼을 채운다 — "매번 비어 보임" 회귀 fix.
@@ -145,30 +151,32 @@ export default function BirthInfoModal({
       const opts: LoadOption[] = []
 
       // 내 정보 — DB 프로필 우선, 없으면 로컬 저장본
-      try {
-        const res = await fetch('/api/me/profile')
-        if (res.ok) {
-          const data = await res.json()
-          const u = data?.user
-          if (u && (u.birthDate || u.birthTime)) {
-            opts.push({
-              key: 'me',
-              label: isKo ? '내 정보' : 'My info',
-              sub: u.name || undefined,
-              name: u.name || '',
-              birthDate: u.birthDate || '',
-              // DB 명시 플래그(tri-state) — 실제 자정 출생('00:00' + false) 보존.
-              ...timeToState(u.birthTime, u.birthTimeUnknown),
-              gender: normGender(u.gender),
-              city: u.birthCity || '',
-              latitude: u.latitude ?? null,
-              longitude: u.longitude ?? null,
-              timeZone: u.tzId ?? null,
-            })
+      if (accountApis) {
+        try {
+          const res = await fetch('/api/me/profile')
+          if (res.ok) {
+            const data = await res.json()
+            const u = data?.user
+            if (u && (u.birthDate || u.birthTime)) {
+              opts.push({
+                key: 'me',
+                label: isKo ? '내 정보' : 'My info',
+                sub: u.name || undefined,
+                name: u.name || '',
+                birthDate: u.birthDate || '',
+                // DB 명시 플래그(tri-state) — 실제 자정 출생('00:00' + false) 보존.
+                ...timeToState(u.birthTime, u.birthTimeUnknown),
+                gender: normGender(u.gender),
+                city: u.birthCity || '',
+                latitude: u.latitude ?? null,
+                longitude: u.longitude ?? null,
+                timeZone: u.tzId ?? null,
+              })
+            }
           }
+        } catch {
+          /* guest or offline — fall back below */
         }
-      } catch {
-        /* guest or offline — fall back below */
       }
       if (!opts.some((o) => o.key === 'me')) {
         const local = getStoredBirthInfo()
@@ -188,33 +196,35 @@ export default function BirthInfoModal({
         }
       }
 
-      // 등록된 지인
-      try {
-        const res = await fetch('/api/me/circle?limit=50')
-        if (res.ok) {
-          const data = await res.json()
-          const people = data?.data?.people
-          if (Array.isArray(people)) {
-            for (const p of people) {
-              if (!p?.name) continue
-              opts.push({
-                key: `circle-${p.id}`,
-                label: p.name,
-                sub: p.relation || undefined,
-                name: p.name || '',
-                birthDate: p.birthDate || '',
-                ...timeToState(p.birthTime, p.birthTimeUnknown),
-                gender: normGender(p.gender),
-                city: p.birthCity || '',
-                latitude: p.latitude ?? null,
-                longitude: p.longitude ?? null,
-                timeZone: p.tzId ?? p.timezone ?? null,
-              })
+      // 등록된 지인 (로그인 전용)
+      if (accountApis) {
+        try {
+          const res = await fetch('/api/me/circle?limit=50')
+          if (res.ok) {
+            const data = await res.json()
+            const people = data?.data?.people
+            if (Array.isArray(people)) {
+              for (const p of people) {
+                if (!p?.name) continue
+                opts.push({
+                  key: `circle-${p.id}`,
+                  label: p.name,
+                  sub: p.relation || undefined,
+                  name: p.name || '',
+                  birthDate: p.birthDate || '',
+                  ...timeToState(p.birthTime, p.birthTimeUnknown),
+                  gender: normGender(p.gender),
+                  city: p.birthCity || '',
+                  latitude: p.latitude ?? null,
+                  longitude: p.longitude ?? null,
+                  timeZone: p.tzId ?? p.timezone ?? null,
+                })
+              }
             }
           }
+        } catch {
+          /* ignore */
         }
-      } catch {
-        /* ignore */
       }
 
       if (!cancelled) setOptions(opts)
@@ -224,7 +234,7 @@ export default function BirthInfoModal({
     return () => {
       cancelled = true
     }
-  }, [open, isKo])
+  }, [open, isKo, accountApis])
 
   if (!open) return null
 
@@ -317,27 +327,29 @@ export default function BirthInfoModal({
       // counselor sessions. Guest users get 401; swallow — localStorage
       // is enough for them. Server only persists tzId + birthCity (no
       // lat/lon column yet) so coords stay client-side.
-      try {
-        await fetch('/api/me/profile', {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            ...(trimmedName ? { name: trimmedName } : {}),
-            birthDate,
-            birthTime: timeUnknown ? null : effectiveTime,
-            // 명시 플래그 — '00:00'(실제 자정 출생)과 "시간 모름"을 DB 에서 구분.
-            birthTimeUnknown: timeUnknown,
-            gender: gender as 'male' | 'female',
-            birthCity: trimmedCity ?? null,
-            // 출생지 좌표 — 사주 진태양시 보정이 운세 차트·캘린더·궁합·
-            // 운명매치에서 동일하게 적용되도록 함께 저장.
-            latitude,
-            longitude,
-            tzId: tz ?? null,
-          }),
-        })
-      } catch {
-        // localStorage already saved; tolerate transient API failures.
+      if (accountApis) {
+        try {
+          await fetch('/api/me/profile', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              ...(trimmedName ? { name: trimmedName } : {}),
+              birthDate,
+              birthTime: timeUnknown ? null : effectiveTime,
+              // 명시 플래그 — '00:00'(실제 자정 출생)과 "시간 모름"을 DB 에서 구분.
+              birthTimeUnknown: timeUnknown,
+              gender: gender as 'male' | 'female',
+              birthCity: trimmedCity ?? null,
+              // 출생지 좌표 — 사주 진태양시 보정이 운세 차트·캘린더·궁합·
+              // 운명매치에서 동일하게 적용되도록 함께 저장.
+              latitude,
+              longitude,
+              tzId: tz ?? null,
+            }),
+          })
+        } catch {
+          // localStorage already saved; tolerate transient API failures.
+        }
       }
     }
     onSaved({ ...payload, savedAt: new Date().toISOString() })
@@ -355,20 +367,22 @@ export default function BirthInfoModal({
     clearBirthInfo()
     // 로그인 사용자는 서버 프로필도 비워야 다음 동기화 때 옛 값이 다시
     // 살아나지 않음. 게스트는 401 — 로컬 삭제로 충분하니 swallow.
-    try {
-      await fetch('/api/me/profile', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          birthDate: null,
-          birthTime: null,
-          birthTimeUnknown: null,
-          birthCity: null,
-          tzId: null,
-        }),
-      })
-    } catch {
-      // localStorage already cleared; tolerate transient API failures.
+    if (accountApis) {
+      try {
+        await fetch('/api/me/profile', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            birthDate: null,
+            birthTime: null,
+            birthTimeUnknown: null,
+            birthCity: null,
+            tzId: null,
+          }),
+        })
+      } catch {
+        // localStorage already cleared; tolerate transient API failures.
+      }
     }
     onDeleted?.()
   }
@@ -391,7 +405,7 @@ export default function BirthInfoModal({
         <p className={styles.modalSubtitle}>
           {isKo
             ? '한 번 입력하면 모든 서비스에서 자동으로 사용돼요. 시간을 모르면 정오(12시) 기준으로 계산해요.'
-            : 'Saved once, reused across every service. If you don\'t know the time, we read the chart at noon.'}
+            : "Saved once, reused across every service. If you don't know the time, we read the chart at noon."}
         </p>
 
         {options.length > 0 && (

@@ -24,10 +24,12 @@ export default async function DestinyLifePage({ searchParams }: { searchParams: 
   const override = parseBirthOverride(await searchParams)
   const data = await loadLifetimeData(override)
   if (data.kind === 'login') return <BirthRequiredFallback reason="login" locale={data.lang} />
-  if (data.kind === 'no-birth') return <BirthRequiredFallback reason="no-birth" locale={data.lang} />
+  if (data.kind === 'no-birth')
+    return <BirthRequiredFallback reason="no-birth" locale={data.lang} />
   if (data.kind === 'rate-limited')
     return <BirthRequiredFallback reason="rate-limited" locale={data.lang} />
-  if (data.kind === 'guest') return <BirthGate base="/destiny" locale={data.lang} />
+  if (data.kind === 'guest')
+    return <BirthGate base="/destiny" locale={data.lang} signedIn={false} />
 
   const { topbar, user, lifetime, lang } = data
   return (

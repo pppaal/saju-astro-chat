@@ -26,10 +26,12 @@ export default async function DestinypalPage({ searchParams }: { searchParams: P
   const override = parseBirthOverride(await searchParams)
   const data = await loadTierData(override)
   if (data.kind === 'login') return <BirthRequiredFallback reason="login" locale={data.lang} />
-  if (data.kind === 'no-birth') return <BirthRequiredFallback reason="no-birth" locale={data.lang} />
+  if (data.kind === 'no-birth')
+    return <BirthRequiredFallback reason="no-birth" locale={data.lang} />
   if (data.kind === 'rate-limited')
     return <BirthRequiredFallback reason="rate-limited" locale={data.lang} />
-  if (data.kind === 'guest') return <BirthGate base="/calendar" locale={data.lang} />
+  if (data.kind === 'guest')
+    return <BirthGate base="/calendar" locale={data.lang} signedIn={false} />
 
   const { topbar, user, lifetime, month, day, lang, counselorBirth } = data
   // 상담사 CTA 는 티어 스크롤 *안* (월·일 끝)에 — 셸이 100dvh · overflow hidden 이라
