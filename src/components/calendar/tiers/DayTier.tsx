@@ -480,6 +480,16 @@ export function DayTier({ day, onRise, sex = '남', isToday = true }: DayTierPro
   )
 
   // ── 분야별 오늘. ──
+  // 분야 카드 시각 문구·달 칩은 하루 리듬 그래프에 그려진 시진만 — 그래프는 교차가 있는
+  // 시진(예: 3am~7pm 8칸)만 그리는데 카드가 '9–11pm'·'11pm–1am' 을 말해 화면 안에서
+  // 어긋났다(감사 ui-run-16). 그래프가 안 그려지면(2칸 미만) 거를 기준이 없으니 그대로.
+  const shichenKey = (when: string) => when.match(/\(([^)]+)\)/)?.[1]?.replace(/시$/, '') ?? ''
+  const plottedShichen = new Set(
+    (day.hourCrossings ?? []).map((h) => shichenKey(h.when)).filter(Boolean)
+  )
+  const plottedMoon = (day.hourMoon ?? []).filter(
+    (m) => plottedShichen.size < 2 || plottedShichen.has(shichenKey(m.when))
+  )
   const dayDomains = forDay(
     minorSafeAll(
       deriveDayDomains({
@@ -504,7 +514,7 @@ export function DayTier({ day, onRise, sex = '남', isToday = true }: DayTierPro
             meaning: c.meaning,
             polarity: c.polarity,
           })),
-          moon: (day.hourMoon ?? []).map((m) => ({
+          moon: plottedMoon.map((m) => ({
             body: m.body,
             aspectKo: m.aspectKo,
             aspectEn: m.aspectEn,
