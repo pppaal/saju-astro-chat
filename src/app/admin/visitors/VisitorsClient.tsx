@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 interface DailyRow {
   day: string
@@ -90,6 +90,15 @@ export default function VisitorsClient() {
   }, [load])
 
   const maxDaily = data ? Math.max(1, ...data.daily.map((d) => d.visits)) : 1
+  // 날짜 라벨은 대략 8개만(폰에서 13px 칸마다 라벨을 찍으면 '10-10-10-'처럼 겹친다).
+  const dailyLabelStep = data ? Math.max(1, Math.ceil(data.daily.length / 8)) : 1
+
+  // 일별 차트는 막대가 많으면 가로 스크롤 — 가장 최근 날이 보이도록 오른쪽 끝에서 시작.
+  const dailyScrollRef = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    const el = dailyScrollRef.current
+    if (el) el.scrollLeft = el.scrollWidth
+  }, [data])
 
   return (
     <div>
@@ -101,13 +110,13 @@ export default function VisitorsClient() {
             순방문
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="flex gap-1 rounded-full border border-stone-200 bg-white p-1">
             {RANGES.map((r) => (
               <button
                 key={r.label}
                 onClick={() => setDays(r.value)}
-                className={`rounded-full px-3 py-1 text-sm font-medium transition ${
+                className={`whitespace-nowrap rounded-full px-2.5 py-1 text-sm font-medium transition sm:px-3 ${
                   days === r.value ? 'bg-stone-900 text-white' : 'text-stone-500 hover:bg-stone-100'
                 }`}
               >
@@ -118,7 +127,7 @@ export default function VisitorsClient() {
           <button
             onClick={load}
             disabled={loading}
-            className="rounded-full border border-stone-300 bg-white px-4 py-1.5 text-sm font-medium text-stone-700 transition hover:bg-stone-100 disabled:opacity-50"
+            className="whitespace-nowrap rounded-full border border-stone-300 bg-white px-4 py-1.5 text-sm font-medium text-stone-700 transition hover:bg-stone-100 disabled:opacity-50"
           >
             {loading ? '새로고침 중…' : '새로고침'}
           </button>
@@ -273,8 +282,12 @@ export default function VisitorsClient() {
                 아직 방문 데이터가 없습니다. 배포 후 방문이 쌓이면 표시됩니다.
               </p>
             ) : (
-              <div className="flex items-end gap-1 overflow-x-auto">
-                {data.daily.map((d) => {
+              <div
+                ref={dailyScrollRef}
+                data-testid="daily-scroller"
+                className="flex items-end gap-1 overflow-x-auto"
+              >
+                {data.daily.map((d, i) => {
                   const h = Math.max((d.visits / maxDaily) * 120, 2)
                   const anonH = d.visits > 0 ? (d.anonymousVisits / d.visits) * h : 0
                   return (
@@ -293,7 +306,10 @@ export default function VisitorsClient() {
                         />
                         <div className="w-full bg-amber-400" style={{ height: `${anonH}px` }} />
                       </div>
-                      <span className="text-[9px] text-stone-400">{d.day.slice(5)}</span>
+                      <span className="h-3 whitespace-nowrap text-[9px] leading-3 text-stone-400">
+                        {/* 최근 날부터 거꾸로 일정 간격 — 오늘은 항상 라벨 */}
+                        {(data.daily.length - 1 - i) % dailyLabelStep === 0 ? d.day.slice(5) : ''}
+                      </span>
                     </div>
                   )
                 })}

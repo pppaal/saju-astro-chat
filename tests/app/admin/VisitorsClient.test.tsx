@@ -90,6 +90,33 @@ describe('VisitorsClient', () => {
     expect(screen.getByText('어제 전체 182')).toBeInTheDocument()
   })
 
+  it('labels about 8 dates on long ranges, always today, and starts scrolled to the latest day', async () => {
+    const daily = Array.from({ length: 90 }, (_, i) => {
+      const d = new Date(Date.UTC(2026, 8, 11 + i))
+      return {
+        day: d.toISOString().slice(0, 10),
+        pageviews: 10,
+        visits: 5 + (i % 7),
+        loggedInVisits: 2,
+        anonymousVisits: 3 + (i % 7),
+      }
+    })
+    const scrollWidth = vi
+      .spyOn(HTMLElement.prototype, 'scrollWidth', 'get')
+      .mockImplementation(() => 838)
+    fetchOnce({ data: { ...VISITORS, rangeDays: 90, daily } })
+    render(<VisitorsClient />)
+    await waitFor(() => expect(screen.getByTestId('daily-scroller')).toBeInTheDocument())
+
+    const labels = Array.from(screen.getByTestId('daily-scroller').querySelectorAll('span'))
+      .map((el) => el.textContent)
+      .filter(Boolean)
+    expect(labels.length).toBeLessThanOrEqual(9)
+    expect(labels[labels.length - 1]).toBe('12-09')
+    expect(screen.getByTestId('daily-scroller').scrollLeft).toBe(838)
+    scrollWidth.mockRestore()
+  })
+
   it('renders the notReady state', async () => {
     fetchOnce({
       data: {
