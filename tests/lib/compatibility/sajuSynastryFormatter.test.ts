@@ -229,16 +229,19 @@ describe('formatSajuSynastry', () => {
       expect(out).not.toContain('시천간 임 + B 시천간 정')
     })
 
-    // G14: 세운은 호출부가 상담사 '오늘'로 고른 값만 쓴다 — 포매터는 시계를 읽지 않는다.
-    it('세운 줄은 넘긴 seun 그대로, 없으면 생략(시계를 읽지 않는다)', () => {
+    // LEAN+ C3: 세운·대운 cross 는 == Timing == 블록(compatTiming)으로 옮겼다. 포매터는
+    // 넘긴 seun/currentDaeun 을 무시하고 시계도 읽지 않는다 — 입력 유무와 무관하게 같은 출력.
+    it('세운·대운 입력은 무시한다 — 시기 줄은 Timing 블록 몫(시계를 읽지 않는다)', () => {
       const withSeun = formatSajuSynastry({
         ...valid,
         lang: 'en',
         seun: { stem: '丙', branch: '午', year: 2026 },
+        currentDaeunA: { stem: '壬', branch: '午', age: 28 },
+        currentDaeunB: { stem: '庚', branch: '戌', age: 25 },
       })
-      expect(withSeun).toContain("this year's annual 2026 丙午 cross")
       const without = formatSajuSynastry({ ...valid, lang: 'en' })
-      expect(without).not.toContain("this year's annual")
+      expect(withSeun).toBe(without)
+      expect(withSeun).not.toMatch(/this year's annual|\(this year:|current daeun/)
     })
 
     // 재감사 CS-1: compatSajuFacts 는 시간 미상이면 시주를 아예 빼고 3기둥을 넘긴다.
@@ -287,21 +290,24 @@ describe('formatSajuSynastry', () => {
       reasoning: '',
     }
 
-    it('상대가 내 용신 오행을 채워주면 CRITICAL 용신 보완 블록에 나온다', () => {
+    // critic gap 16: 판정어('잘 채워줌'/'가중주의') 없이 용신·기신과 상대 오행 개수만 싣는다.
+    it('용신·기신 줄은 상대 오행 개수 원자료만 싣는다 (판정어 없음)', () => {
       const out = formatSajuSynastry({ ...valid, yongsinA: yongA, yongsinB: yongB, lang: 'ko' })
-      expect(out).toContain('용신 보완')
-      expect(out).toContain('A 억부용신 토 ← 상대 토3 잘 채워줌')
-      expect(out).toContain('B 조후용신 수 ← 상대 수2 잘 채워줌')
+      expect(out).toContain('[CRITICAL · 용신 × 상대 오행 수]')
+      expect(out).toContain('A 용신 토 / 기신 목 · 상대 토3 목2')
+      expect(out).toContain('B 용신 수 · 상대 수2')
+      expect(out).not.toMatch(/잘 채워줌|가중주의|용신 보완/)
     })
 
-    it('상대가 내 기신 오행을 2개 이상 가지면 가중주의를 붙인다', () => {
-      // A 기신 목 → B 목2
-      const out = formatSajuSynastry({ ...valid, yongsinA: yongA, lang: 'ko' })
-      expect(out).toContain('기신 목 상대 목2 가중주의')
+    it('EN: yongsin/gisin with partner element counts, no verdict words', () => {
+      const out = formatSajuSynastry({ ...valid, yongsinA: yongA, lang: 'en' })
+      expect(out).toContain('[CRITICAL · yongsin vs partner element counts]')
+      expect(out).toContain('A yongsin Earth / gisin Wood · partner counts Earth 3 Wood 2')
+      expect(out).not.toMatch(/fills|heavy caution|complement/i)
     })
 
     it('yongsin 미제공이면 블록이 없다 (하위호환)', () => {
-      expect(formatSajuSynastry(valid)).not.toContain('용신 보완')
+      expect(formatSajuSynastry(valid)).not.toContain('용신 × 상대')
     })
 
     it('EN 은 용신 라인에 한글이 없다', () => {

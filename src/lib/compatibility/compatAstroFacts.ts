@@ -19,6 +19,7 @@ import type { Chart } from '@/lib/astrology/foundation/types'
 import { parseHourMinute } from '@/lib/saju/timeParse'
 import { astroAnchorTime } from '@/lib/saju/birthTimeAnchor'
 import { logger } from '@/lib/logger'
+import { moonRangeOverBirthDay, type MoonDayRange } from '@/lib/destiny/natalMoonRange'
 
 export interface CompatAstroPersonInput {
   birthDate: string // 'YYYY-MM-DD'
@@ -36,6 +37,11 @@ interface PersonCompatAstroFacts {
   /** 위·경도 — formatAstroSynastry 가 같이 받음 (house overlay 계산). */
   latitude: number
   longitude: number
+  /**
+   * 출생시각 미상이면 출생일(현지) 00:00·23:59·12:00 의 달 — 정오 앵커 달 하나로는 사인조차
+   * 틀릴 수 있어(하루 ~13°) 컨텍스트는 범위를 싣는다(critic gap 4). 시간을 알면 null.
+   */
+  moonRange: MoonDayRange | null
 }
 
 export interface CompatAstroFacts {
@@ -92,9 +98,20 @@ async function collectOne(seed: CompatAstroPersonInput): Promise<PersonCompatAst
   // meta(출생 순간·좌표)를 실어야 시너스트리 추가점이 돈다 — 예전 toChart 는 meta 를 버려
   // expandChart 가 늘 jdUT==null 로 빠져나갔다(재감사 CS-5).
   const chart = toChart(natalRaw, { withMeta: true })
+  const moonRange = seed.timeUnknown
+    ? moonRangeOverBirthDay({
+        year: Y,
+        month: M,
+        date: D,
+        latitude: seed.latitude,
+        longitude: seed.longitude,
+        timeZone: seed.timezone,
+      })
+    : null
   return {
     chart,
     latitude: seed.latitude,
     longitude: seed.longitude,
+    moonRange,
   }
 }

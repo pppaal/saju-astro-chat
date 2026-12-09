@@ -1,0 +1,273 @@
+/**
+ * 궁합 상담사 컨텍스트 (LEAN+ track B) — 라우트가 부르는 buildCompatCounselorContext 를 실제
+ * 천체력으로 돌려 합성 데모 쌍 P1·P2 의 행을 잠근다. 시계는 2026-12-07T03:00Z 로 고정.
+ *
+ *  P1: 1990-05-15 14:30 서울 여 × 1988-11-02 08:10 부산 남, 보는 사람 서울 — 둘 다 시각 앎.
+ *  P2: 1995-03-10 LA 여(시각·도시 미상, 피커가 00:00 + timeUnknown 전송) × 1992-07-21 19:45
+ *      런던 남, 보는 사람 LA.
+ *
+ * 확인하는 것:
+ *  - C1 == Natal core ==: 기둥·해·달·상승점, 시간 미상 쪽 달은 '~' 범위 + 정오 값, 상승점 미상,
+ *    참여자 줄은 00:00 대신 'time unknown', [Meta] 일주 대안(22:53 이후면 辛丑), [FIXED] 음양.
+ *  - C2~C7 == Timing ==: 한 시계 머리줄, 대운(시작일·다음), 세운·월운(지금·다음), 향후 월운 11줄과
+ *    공망, 일·월식 5건, 느린 트랜짓·정확각, 정지 줄 1번.
+ *  - 원자료만: 판정어·옛 '(this year: …)' 풀이 없음, 모든 날짜는 YYYY-MM-DD.
+ *  - 구조: cachedUserContext = stable + '\n' + timing (Timing 이 맨 끝), 같은 입력 → 같은 바이트.
+ *  - 라벨 대응: 프롬프트(ko/en)가 이름으로 가리키는 블록 라벨은 컨텍스트에 실제로 있다.
+ *
+ * 전역 setup 이 swisseph 를 모킹하므로 unmock 하고 node 에서 돈다.
+ *
+ * @vitest-environment node
+ */
+import { it, expect, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+vi.unmock('swisseph')
+vi.unmock('@/lib/astrology/foundation/ephe')
+
+const { describeRealEphemeris } = await import('../../helpers/realEphemeris')
+const { compatibilityCounselorRequestSchema } = await import('@/lib/api/zodValidation')
+const { resolveCounselorSources } = await import('@/lib/destiny/counselorRequest')
+const { buildPersonSeed } = await import('@/app/api/compatibility/counselor/routeSupport')
+const { buildCompatCounselorContext } = await import('@/lib/compatibility/compatCounselorContext')
+const { buildCompatibilityCounselorPrompt } =
+  await import('@/lib/prompts/compatibilityCounselorPrompt')
+
+const NOW = new Date('2026-12-07T03:00:00Z')
+
+const P1 = {
+  userTimezone: 'Asia/Seoul',
+  persons: [
+    {
+      date: '1990-05-15',
+      time: '14:30',
+      timeUnknown: false,
+      gender: 'F',
+      city: 'Seoul',
+      latitude: 37.5665,
+      longitude: 126.978,
+      timeZone: 'Asia/Seoul',
+    },
+    {
+      date: '1988-11-02',
+      time: '08:10',
+      timeUnknown: false,
+      gender: 'M',
+      city: 'Busan',
+      latitude: 35.1796,
+      longitude: 129.0756,
+      timeZone: 'Asia/Seoul',
+      relation: 'lover',
+    },
+  ],
+}
+const P2 = {
+  userTimezone: 'America/Los_Angeles',
+  persons: [
+    {
+      date: '1995-03-10',
+      time: '00:00',
+      timeUnknown: true,
+      gender: 'F',
+      city: '',
+      timeZone: 'America/Los_Angeles',
+    },
+    {
+      date: '1992-07-21',
+      time: '19:45',
+      timeUnknown: false,
+      gender: 'M',
+      city: 'London',
+      latitude: 51.5074,
+      longitude: -0.1278,
+      timeZone: 'Europe/London',
+      relation: 'lover',
+    },
+  ],
+}
+
+async function build(pair: typeof P1, lang: 'en' | 'ko' = 'en') {
+  const parsed = compatibilityCounselorRequestSchema.parse({
+    persons: pair.persons,
+    lang,
+    sources: { saju: true, astro: true },
+    userTimezone: pair.userTimezone,
+    messages: [{ role: 'user', content: 'How are we?' }],
+  })
+  const sources = resolveCounselorSources(parsed)
+  const seeds = [
+    buildPersonSeed(parsed.persons[0] as Record<string, unknown>),
+    buildPersonSeed(parsed.persons[1] as Record<string, unknown>),
+  ] as const
+  return buildCompatCounselorContext({
+    persons: parsed.persons as never,
+    seeds: seeds as never,
+    viewerTz: pair.userTimezone,
+    now: NOW,
+    lang,
+    sources,
+    withAstro: true,
+  })
+}
+
+const section = (
+  ctx: string,
+  header: string,
+  next: RegExp = /^(==|[A-Z]\S* slow|eclipses|stations|months ahead)/m
+) => {
+  const at = ctx.indexOf(header)
+  if (at < 0) return ''
+  const rest = ctx.slice(at + header.length)
+  const end = rest.search(next)
+  return header + (end < 0 ? rest : rest.slice(0, end))
+}
+
+describeRealEphemeris('compat counselor context — LEAN+ rows (real ephemeris, pinned now)', () => {
+  it('P2 C1: natal core masks the time-unknown side; participants say "time unknown"; day-pillar alternative', async () => {
+    const { stable } = await build(P2)
+    expect(stable).toContain('A: 1995-03-10 time unknown (age 31)')
+    expect(section(stable, '== Participants ==', /^==/m)).not.toContain('00:00')
+    expect(stable).toContain(
+      '[Meta] A: timeUnknown=true, cityUnknown=true · day pillar 庚子 (辛丑 if born 22:53 or later)'
+    )
+    expect(stable).toMatch(
+      /^A: 乙亥\/己卯\/庚子\/hour unknown · Sun Pisces · Moon~ Gemini 29°\d\d'–Cancer 11°\d\d' \(noon Cancer 5°\d\d'\) · ASC unknown$/m
+    )
+    expect(stable).toMatch(
+      /^B: 壬申\/丁未\/戊戌\/辛酉 · Sun Cancer 29° · Moon Aries 16° · ASC Capricorn 7°$/m
+    )
+    expect(stable).toContain('[FIXED] A day-master 庚 yang Metal · B day-master 戊 yang Earth')
+    // gap 4: 시간 미상 쪽 달은 범위 orb, 오버레이는 커스프를 넘는 범위, composite 달도 범위.
+    expect(stable).toMatch(/^A ~Moon \[opposition\] B Ascendant 0\.0–\d+\.\d°$/m)
+    expect(stable).toMatch(/^A ~Moon → B 6H\.\.7H$/m)
+    expect(stable).toMatch(/Moon~ Taurus 2\d°–2\d°/)
+    expect(stable).not.toMatch(/^A Moon /m)
+  })
+
+  it('P2 C2–C7: one-clock Timing rows with full dates', async () => {
+    const { timing } = await build(P2)
+    const lines = timing.split('\n')
+    expect(lines[0]).toBe('== Timing (one clock: America/Los_Angeles; today 2026-12-06) ==')
+    expect(timing).toContain(
+      'daeun: A 28~37 壬午 from 2023-03-10 · next 癸未 from 2033-03-10 | B 25~34 庚戌 from 2017-07-21 · next 辛亥 from 2027-07-21 | A×B daeun: 午戌 half-trine'
+    )
+    expect(timing).toContain('annual 2026 丙午 from 2026-02-03 · next 2027 丁未 from 2027-02-03')
+    expect(timing).toMatch(
+      /^ {2}丙午 A \(Seven Killings\/Direct Officer = Officer-Killings Mix\): 午卯 break month · 午子 clash day · daeun 壬午: 丙壬 clash, 午午 punishment,same branch \| B /m
+    )
+    expect(timing).toContain('month 庚子 from 2026-12-06 (began today) · next 辛丑 from 2027-01-05')
+    // C7: 향후 월운 11줄(다음 달부터), 각 줄에 두 사람 관계, 공망은 그 줄에.
+    const months = section(timing, 'months ahead').split('\n').slice(1).filter(Boolean)
+    expect(months).toHaveLength(11)
+    expect(months[0]).toMatch(/^ {2}2027-01-05 辛丑 A: .+ \| B: /)
+    expect(months[10]).toMatch(/^ {2}2027-11-07 辛亥 /)
+    expect(months.find((l) => l.includes('2027-04-04 甲辰'))).toMatch(/void 辰 \| B: .*void 辰$/)
+    expect(months.find((l) => l.includes('2027-05-05 乙巳'))).toMatch(/void 巳 \| B: .*void 巳$/)
+    // C5: 2027 식 5건 — LA 민용 날짜.
+    const ecl = section(timing, 'eclipses').split('\n').slice(1).filter(Boolean)
+    expect(ecl.map((l) => l.trim().split(' ').slice(0, 3).join(' '))).toEqual([
+      '2027-02-06 annular solar',
+      '2027-02-20 penumbral lunar',
+      '2027-07-18 penumbral lunar',
+      '2027-08-02 total solar',
+      '2027-08-17 penumbral lunar',
+    ])
+    expect(ecl[0]).toMatch(/\| B Mercury \[opposition\] 0\.28°/)
+    expect(ecl[1]).toMatch(/: A Pluto \[square\] 1\.39° \|/)
+    // C6: 사람별 느린 트랜짓·정확각. 시간 미상 A 의 달·앵글·추가점은 대상이 아니다.
+    const aSlow = section(timing, 'A slow transits') + section(timing, 'A slow exacts')
+    expect(aSlow).toMatch(
+      /Saturn\(t\) \[sextile\] ~Venus 1\.4° separating · station 2026-12-10 → applying · exact 2027-01-19/
+    )
+    expect(aSlow).not.toMatch(/Moon|ASC|MC|Fortune|Vertex/)
+    expect(section(timing, 'B slow transits')).toMatch(/Neptune\(t\) \[trine\] Sun 2\.4°/)
+    expect(timing.match(/^stations /gm)).toHaveLength(1)
+  })
+
+  it('P1: both times known — full natal core, no day-pillar note, no ~ marks', async () => {
+    const { stable, timing } = await build(P1)
+    expect(stable).toContain('A: 1990-05-15 14:30 (age 36)')
+    expect(stable).toContain('[Meta] A: timeUnknown=false, cityUnknown=false\n')
+    expect(stable).toMatch(
+      /^A: 庚午\/辛巳\/庚辰\/癸未 · Sun Taurus 24° · Moon Capricorn 23° · ASC Virgo 23°$/m
+    )
+    expect(stable).not.toContain('~')
+    expect(timing.split('\n')[0]).toBe('== Timing (one clock: Asia/Seoul; today 2026-12-07) ==')
+    expect(timing).toContain('month 庚子 from 2026-12-07 (began today) · next 辛丑 from 2027-01-05')
+    expect(timing).toMatch(/^ {2}2027-02-07 annular solar Aquarius 17°: /m)
+  })
+
+  it('raw facts only, full dates, Timing last, deterministic (P1 and P2, en and ko)', async () => {
+    for (const pair of [P1, P2]) {
+      for (const lang of ['en', 'ko'] as const) {
+        const r = await build(pair, lang)
+        const again = await build(pair, lang)
+        expect(again.cachedUserContext).toBe(r.cachedUserContext)
+        expect(r.cachedUserContext).toBe(`${r.stable}\n${r.timing}`)
+        expect(r.timing.startsWith(lang === 'en' ? '== Timing (' : '== 시기 (')).toBe(true)
+        const ctx = r.cachedUserContext
+        expect(ctx).not.toMatch(
+          /\b(bond|friction|balanced|strongest|weakest|auspicious|favou?rable|lucky|magnetic pull|strong match)\b|\(this year:|current daeun:/i
+        )
+        expect(ctx).not.toMatch(/잘 채워줌|가중주의|\(올해:/)
+        // 연도 없는 'MM-DD' 날짜·포함 끝(~YYYY-MM-DD) 없음.
+        const noFull = ctx.replace(/\d{4}-\d{2}-\d{2}/g, 'D')
+        expect(noFull).not.toMatch(/(^|[^\d])\d{2}-\d{2}(?!\d)/m)
+        expect(ctx).not.toMatch(/~\d{4}-\d{2}-\d{2}/)
+      }
+    }
+  })
+
+  it('label parity: block labels the prompt names (en/ko) exist in the context', async () => {
+    const ctxEn = (await build(P1)).cachedUserContext + (await build(P2)).cachedUserContext
+    const ctxKo =
+      (await build(P1, 'ko')).cachedUserContext + (await build(P2, 'ko')).cachedUserContext
+    // 데이터가 있을 때만 나오는 블록 — 포매터 소스에 그 라벨이 있으면 된다.
+    const formatterSrc = readFileSync(
+      join(process.cwd(), 'src/lib/compatibility/sajuSynastryFormatter.ts'),
+      'utf8'
+    )
+    const conditional: Record<string, string> = {
+      '[CRITICAL · hidden-stems': '[CRITICAL · hidden-stems',
+      '[핵심 · 지장간': '[CRITICAL · 지장간',
+    }
+    // 프롬프트가 '쓰지 말라'고 든 압축 표기 — 블록 라벨이 아니다.
+    const notLabels = new Set(['[본궁]', '[손상]'])
+    const check = (prompt: string, ctx: string, re: RegExp) => {
+      const labels = [...new Set(prompt.match(re) ?? [])].filter(
+        (l) => !notLabels.has(l) && !l.startsWith('["')
+      )
+      expect(labels.length).toBeGreaterThan(5)
+      for (const l of labels) {
+        const prefix = l.replace(/ ==$|\]$/, '')
+        const cond = Object.keys(conditional).find((k) => prefix.startsWith(k))
+        if (cond) expect(formatterSrc, l).toContain(conditional[cond])
+        else expect(ctx, `prompt label ${l}`).toContain(prefix)
+      }
+      return labels
+    }
+    for (const sources of [{ saju: true, astro: true }] as const) {
+      const en = check(
+        buildCompatibilityCounselorPrompt('en', sources),
+        ctxEn,
+        /\[[A-Z][^\]\n"]{0,60}\]|== [^=\n]+ ==/g
+      )
+      expect(en).toEqual(
+        expect.arrayContaining([
+          '== Timing ==',
+          '[Meta]',
+          '[C]',
+          '[CRITICAL · House overlay]',
+          '[Sun-Moon midpoint = marriage-point / relational core]',
+        ])
+      )
+      const ko = check(
+        buildCompatibilityCounselorPrompt('ko', sources),
+        ctxKo,
+        /\[[^\]\n"]{1,40}\]|== [^=\n]+ ==/g
+      )
+      expect(ko).toEqual(expect.arrayContaining(['== 시기 ==', '[메타]', '[합성]']))
+    }
+  })
+})

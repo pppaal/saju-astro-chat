@@ -528,9 +528,9 @@ describe('Compatibility Counselor API - POST', () => {
           label: 'compatibility-counselor',
           systemPrompt: expect.any(String),
           userPrompt: expect.any(String),
-          // Route caps Claude output at 5000 + auto-continuation hook so
+          // Route caps Claude output at 6500 + auto-continuation hook so
           // long answers don't get truncated mid-sentence (see route.ts).
-          maxTokens: 5000,
+          maxTokens: 6500,
           timeoutMs: 80000,
         })
       )

@@ -1,0 +1,527 @@
+/**
+ * 궁합 상담사 컨텍스트 빌더 — 라우트(/api/compatibility/counselor)가 LLM 에 보내는 첫 user 블록
+ * (cachedUserContext)을 만든다. 예전엔 라우트 안에 인라인으로 있었다(차감·환불·멱등 코드 옆).
+ * 같은 조립을 여기로 옮겨 라우트·덤프 하네스·정확도 테스트가 같은 함수를 부른다.
+ *
+ * 순수 조립 — 크레딧·멱등·스트림은 모른다. '지금'은 호출자가 넘긴 now 하나(요청 경계에서 한 번
+ * 읽은 값)만 쓴다(CLAUDE.md 결정론). 점성(천체력)은 withAstro 일 때만 — 라우트는 테스트
+ * 환경에서 끈다(예전 NODE_ENV 게이트와 같은 동작).
+ */
+import { counselorDayAnchor } from '@/lib/destiny/counselorContext'
+import { getNowInTimezone } from '@/lib/datetime/timezone'
+import { resolveBirthTimezoneStrict } from '@/lib/datetime/resolveTimezone'
+import { currentManAge } from '@/lib/datetime/currentAge'
+import type { DestinySources } from '@/lib/destiny/counselorRequest'
+import { getRelation } from '@/lib/compatibility/counselor/relationConfig'
+import { formatSajuSynastry } from '@/lib/compatibility/sajuSynastryFormatter'
+import { formatAstroSynastry } from '@/lib/compatibility/astroSynastryFormatter'
+import { formatCompositeChart } from '@/lib/compatibility/compositeChartFormatter'
+import { koStructuralLabels } from '@/lib/llm/koStructuralLabels'
+import { collectCompatSajuFacts } from '@/lib/compatibility/compatSajuFacts'
+import { collectCompatAstroFacts } from '@/lib/compatibility/compatAstroFacts'
+import { formatPersonalShinsal } from '@/lib/compatibility/personalShinsal'
+import { sanitizeForXmlTagBoundary } from '@/lib/llm/promptSafety'
+import { logger } from '@/lib/logger'
+import { isPlaceUnreliable } from '@/lib/astrology/foundation/placeMask'
+import type { Chart } from '@/lib/astrology/foundation/types'
+import { timingLabels } from '@/lib/destiny/astroSlim'
+import { formatMoonPoint, type MoonDayRange } from '@/lib/destiny/natalMoonRange'
+import { formatPillarAlt, natalPillarStability } from '@/lib/destiny/natalStability'
+import { ymdInTz } from '@/lib/destiny/fullDate'
+import { buildCompatTiming } from '@/lib/compatibility/compatTiming'
+import { cachedCompatTiming, compatTimingCacheKey } from '@/lib/compatibility/compatTimingCache'
+
+type Lang = 'ko' | 'en'
+
+/** 요청의 사람 한 명(zod 통과 값) — 컨텍스트가 읽는 필드만. */
+export interface CompatContextPerson {
+  name?: string
+  date?: string
+  time?: string
+  relation?: string
+  relationNote?: string
+  timeZone?: string
+  latitude?: number
+  longitude?: number
+}
+
+/** 라우트의 buildPersonSeed 결과(앞 두 사람) — 구조 타입. */
+export interface CompatContextSeed {
+  date: string
+  /** 계산 앵커 'HH:MM' — 시간 미상이면 정오. */
+  time: string
+  timeUnknown: boolean
+  gender: 'male' | 'female'
+  latitude: number
+  longitude: number
+  timeZone: string
+  source?: { usedDefaultLocation?: boolean }
+}
+
+export interface CompatContextInput {
+  persons: ReadonlyArray<CompatContextPerson>
+  seeds: readonly [CompatContextSeed | null, CompatContextSeed | null]
+  /** 보는 사람 tz(resolveViewerTimezone) — 상담사 '오늘'의 날짜 축. */
+  viewerTz: string
+  now: Date
+  lang: Lang
+  sources: DestinySources
+  /** 점성 블록(천체력)을 계산할지. 라우트는 NODE_ENV !== 'test'. */
+  withAstro: boolean
+}
+
+export interface CompatCounselorContext {
+  /** 출생 입력만으로 정해지는 앞부분(참여자·[Meta]·본명 핵심·시너스트리·composite·미상 고지). */
+  stable: string
+  /** 날짜 의존 == Timing == 블록(보는 사람 tz 의 '오늘'마다 바뀜). 없으면 ''. */
+  timing: string
+  /** 첫 user 블록 전체 = stable + '\n' + timing (1h 프롬프트 캐시). */
+  cachedUserContext: string
+}
+
+const YANG_STEMS = new Set(['甲', '丙', '戊', '庚', '壬'])
+
+/** 시간 미상 쪽 점의 출생일 하루 범위 — 시작·끝 사인이 다르면 'Pisces/Aries'. */
+function signSpan(lon: number, speed: number | undefined, lang: Lang): string {
+  const half = Math.abs(speed ?? 0) / 2
+  const signAt = (x: number) => SIGNS[Math.floor((((x % 360) + 360) % 360) / 30)]
+  const a = signAt(lon - half)
+  const b = signAt(lon + half)
+  const lab = (x: string) => timingLabels.sign(x, lang)
+  return a === b ? lab(a) : `${lab(a)}/${lab(b)}`
+}
+
+const SIGNS = [
+  'Aries',
+  'Taurus',
+  'Gemini',
+  'Cancer',
+  'Leo',
+  'Virgo',
+  'Libra',
+  'Scorpio',
+  'Sagittarius',
+  'Capricorn',
+  'Aquarius',
+  'Pisces',
+] as const
+
+/** 달 하루 범위 — 사인이 같으면 'Cancer 2°–15°', 다르면 양 끝 + 정오 값. */
+function moonSpan(r: MoonDayRange, lang: Lang): string {
+  const lab = (x: string) => timingLabels.sign(x, lang)
+  if (r.start.sign === r.end.sign) return `${lab(r.start.sign)} ${r.start.degree}°–${r.end.degree}°`
+  const noon = lang === 'en' ? 'noon' : '정오'
+  return `${formatMoonPoint(r.start, lab(r.start.sign))}–${formatMoonPoint(r.end, lab(r.end.sign))} (${noon} ${formatMoonPoint(r.noon, lab(r.noon.sign))})`
+}
+
+/**
+ * == Natal core == 한 사람 한 줄(C1) — 사주 네 기둥(시간 미상이면 시주 미상) · 태양 · 달 · ASC.
+ * 시간 미상: 태양은 사인만(하루 1° — 경계면 두 사인), 달은 '~' 범위, ASC 미상. 도시 미상: ASC 미상.
+ */
+function natalCoreLine(o: {
+  label: string
+  lang: Lang
+  pillars: { year: SB; month: SB; day: SB; time: SB | null } | null
+  chart: Chart | null
+  moonRange: MoonDayRange | null
+  timeUnknown: boolean
+  placeUnreliable: boolean
+}): string {
+  const { lang } = o
+  const L = (ko: string, en: string) => (lang === 'en' ? en : ko)
+  const parts: string[] = []
+  if (o.pillars) {
+    const pz = (p: SB) => `${p.stem}${p.branch}`
+    const hour = o.pillars.time ? pz(o.pillars.time) : L('시주 미상', 'hour unknown')
+    parts.push(`${pz(o.pillars.year)}/${pz(o.pillars.month)}/${pz(o.pillars.day)}/${hour}`)
+  }
+  if (o.chart) {
+    const pt = (n: string) => timingLabels.point(n, lang)
+    const lab = (x: string) => timingLabels.sign(x, lang)
+    const sun = o.chart.planets.find((p) => p.name === 'Sun')
+    const moon = o.chart.planets.find((p) => p.name === 'Moon')
+    if (sun)
+      parts.push(
+        o.timeUnknown
+          ? `${pt('Sun')} ${signSpan(sun.longitude, sun.speed, lang)}`
+          : `${pt('Sun')} ${lab(sun.sign)} ${sun.degree}°`
+      )
+    if (o.timeUnknown) {
+      if (o.moonRange) parts.push(`${pt('Moon')}~ ${moonSpan(o.moonRange, lang)}`)
+      else parts.push(`${pt('Moon')}~ ${L('미상', 'unknown')}`)
+    } else if (moon) parts.push(`${pt('Moon')} ${lab(moon.sign)} ${moon.degree}°`)
+    const asc = o.chart.ascendant
+    const ascL = L('상승점', 'ASC')
+    parts.push(
+      o.placeUnreliable || !asc
+        ? `${ascL} ${L('미상', 'unknown')}`
+        : `${ascL} ${lab(asc.sign)} ${asc.degree}°`
+    )
+  }
+  return parts.length ? `${o.label}: ${parts.join(' · ')}` : ''
+}
+
+type SB = { stem: string; branch: string }
+
+// Inlined from the now-deleted routeSupportCommon (which served the
+// retired results/narrative-stream flow). Keep in lockstep with Relation in
+// src/app/api/compatibility/types and the <select> in
+// src/app/compatibility/components/form/PersonCard.tsx.
+function relationLabel(locale: Lang, relation?: string, note?: string): string {
+  if (!relation) return locale === 'ko' ? '관계' : 'related'
+  const opt = getRelation(relation)
+  if (opt.key === 'other') return note?.trim() || (locale === 'ko' ? '기타' : 'other')
+  return locale === 'ko' ? opt.labelKo : opt.labelEn
+}
+
+/** routeSupport.getAgeFromBirthDate 와 같은 규칙 — 파싱 실패면 30, 만 나이는 currentManAge. */
+function ageOf(date: string | undefined, birthTimeZone: string | undefined, now: Date): number {
+  const m =
+    typeof date === 'string'
+      ? date
+          .trim()
+          .replace(/\./g, '-')
+          .match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/)
+      : null
+  const y = m ? Number(m[1]) : NaN
+  const mo = m ? Number(m[2]) : NaN
+  const d = m ? Number(m[3]) : NaN
+  if (!m || mo < 1 || mo > 12 || d < 1 || d > 31) return 30
+  return currentManAge({
+    birthYear: y,
+    birthMonth: mo,
+    birthDate: d,
+    birthTimeZone: birthTimeZone || 'UTC',
+    now,
+  })
+}
+
+export async function buildCompatCounselorContext(
+  input: CompatContextInput
+): Promise<CompatCounselorContext> {
+  const { persons, viewerTz, now, lang, sources } = input
+  const [person1Seed, person2Seed] = input.seeds
+
+  // 출생 시각 미상 — 시주/ASC/MC/하우스 cross 가 날조되지 않게 formatter 에 전달.
+  // 판정은 buildPersonSeed(birthTimeAnchor SSOT)가 이미 했다: 명시 플래그
+  // (timeUnknown/birthTimeUnknown) OR 시각 누락 OR 자정(00:00) = 미상.
+  // seed 가 null(생일 미파싱)이면 사주/점성 블록 자체가 안 만들어지므로 true 로 폴백.
+  const timeUnknownA = person1Seed?.timeUnknown ?? true
+  const timeUnknownB = person2Seed?.timeUnknown ?? true
+  // 도시 미상 — 좌표 없이 타임존 기준점으로 계산됐다. 점성 앵글·하우스·컴포지트 앵글은
+  // 시간 미상과 같은 마스크(placeMask: 시간 *또는* 도시 미상, 재감사 CS-2). 시주 마스크는
+  // 시간만 본다. [Meta] 줄도 같은 값을 쓴다.
+  const cityUnknownA = !!person1Seed?.source?.usedDefaultLocation
+  const cityUnknownB = !!person2Seed?.source?.usedDefaultLocation
+
+  // 상담사 '오늘' — 운명상담사와 같은 규칙(오너 결정 17, 재감사 G3). 날짜 D 는 보는 사람의
+  // 현지 민용 날짜(viewerTz). 대운·만 나이는 각자 출생 tz 의 D 정오(counselorDayAnchor).
+  // 세운·월운·식·트랜짓은 == Timing == 이 같은 D·같은 tz 로 계산한다(compatTiming).
+  const localToday = getNowInTimezone(viewerTz, now)
+  // 출생 tz 를 모르는 3번째+ 사람은 D 의 UTC 정오(UTC 날짜 = D).
+  const dayAnchorFor = (tz?: string | null): Date => counselorDayAnchor(localToday, tz || 'UTC')
+
+  // 시간 미상 헤더 — 시간 모를 때 LLM 이 정오 앵커로 그럴듯한 ASC/MC/시주를 만들지 않게 막는다.
+  const unknownNotices: string[] = []
+  if (timeUnknownA)
+    unknownNotices.push(lang === 'en' ? '# A birth time unknown.' : '# A 시간 미상.')
+  if (timeUnknownB)
+    unknownNotices.push(lang === 'en' ? '# B birth time unknown.' : '# B 시간 미상.')
+  const timeUnknownNotices = unknownNotices.join('\n')
+
+  // 참여자 줄 — 라벨 A/B(+이름), 만 나이(각자 출생 tz 의 D 정오 기준), 관계.
+  const normalizedLang: Lang = lang === 'ko' ? 'ko' : 'en'
+  const personsInfo = persons
+    .map((p, i) => {
+      const label = i === 0 ? 'A' : i === 1 ? 'B' : `P${i + 1}`
+      // 이름은 클라 입력 — sanitizeForXmlTagBoundary 로 태그 경계 문자를 막는다(T2).
+      const name = p.name ? sanitizeForXmlTagBoundary(p.name).slice(0, 120) : ''
+      const head = name ? `${label} (${name})` : label
+      const personTz =
+        i === 0
+          ? person1Seed?.timeZone
+          : i === 1
+            ? person2Seed?.timeZone
+            : resolveBirthTimezoneStrict({
+                timezone: p.timeZone,
+                latitude: p.latitude,
+                longitude: p.longitude,
+              })?.timeZone
+      const age = p.date ? ageOf(p.date, personTz, dayAnchorFor(personTz)) : null
+      const ageNote =
+        age != null ? (normalizedLang === 'ko' ? ` (만 ${age}세)` : ` (age ${age})`) : ''
+      const rel = i > 0 ? ` - ${relationLabel(normalizedLang, p.relation, p.relationNote)}` : ''
+      // 시간 미상(앞 두 사람 — seed 판정)은 계산 앵커나 '00:00' 대신 '시간 미상'(C1).
+      const unknownTime = i === 0 ? timeUnknownA : i === 1 ? timeUnknownB : false
+      const time = unknownTime ? (normalizedLang === 'ko' ? '시간 미상' : 'time unknown') : p.time
+      return `${head}: ${p.date} ${time}${ageNote}${rel}`
+    })
+    .join('\n')
+
+  let sajuSynastryBlock = ''
+  let astroSynastryBlock = ''
+  let compositeChartBlock = ''
+  const compatSaju =
+    sources.saju && person1Seed && person2Seed
+      ? collectCompatSajuFacts(
+          {
+            birthDate: person1Seed.date,
+            birthTime: person1Seed.time,
+            // 시간 미상 → 그쪽 사주는 삼주 판정(용신·신살에 정오 앵커 시주 불포함).
+            timeUnknown: timeUnknownA,
+            gender: person1Seed.gender,
+            timezone: person1Seed.timeZone,
+            longitude: person1Seed.longitude,
+          },
+          {
+            birthDate: person2Seed.date,
+            birthTime: person2Seed.time,
+            timeUnknown: timeUnknownB,
+            gender: person2Seed.gender,
+            timezone: person2Seed.timeZone,
+            longitude: person2Seed.longitude,
+          },
+          // 현재 대운(만 나이)의 기준 — 상담사 '오늘' D 의 각자 출생 tz 정오.
+          { a: dayAnchorFor(person1Seed.timeZone), b: dayAnchorFor(person2Seed.timeZone) }
+        )
+      : null
+  try {
+    if (compatSaju) {
+      // 대운·세운은 == Timing == 이 날짜와 함께 싣는다(C2·C3) — 시너스트리 블록은 본명 cross 만.
+      sajuSynastryBlock = formatSajuSynastry({
+        pillarsA: compatSaju.a.synastryPillars,
+        pillarsB: compatSaju.b.synastryPillars,
+        nameA: persons[0]?.name ?? null,
+        nameB: persons[1]?.name ?? null,
+        timeUnknownA,
+        timeUnknownB,
+        // 배우자성은 성별로 갈린다(남=재성이 처, 여=관성이 부).
+        genderA: person1Seed?.gender,
+        genderB: person2Seed?.gender,
+        lang,
+        // 용신 보완 cross — collectCompatSajuFacts 가 이미 계산해 둔 격국용신(추가 연산 0).
+        yongsinA: compatSaju.a.base.yongsin,
+        yongsinB: compatSaju.b.base.yongsin,
+      })
+    }
+  } catch (err) {
+    logger.warn('[compat counselor] saju synastry failed', {
+      err: err instanceof Error ? err.message : String(err),
+    })
+  }
+
+  const compatAstro =
+    sources.astro && person1Seed && person2Seed && input.withAstro
+      ? await collectCompatAstroFacts(
+          {
+            birthDate: person1Seed.date,
+            birthTime: person1Seed.time,
+            latitude: person1Seed.latitude,
+            longitude: person1Seed.longitude,
+            timezone: person1Seed.timeZone,
+            timeUnknown: timeUnknownA,
+          },
+          {
+            birthDate: person2Seed.date,
+            birthTime: person2Seed.time,
+            latitude: person2Seed.latitude,
+            longitude: person2Seed.longitude,
+            timezone: person2Seed.timeZone,
+            timeUnknown: timeUnknownB,
+          }
+        )
+      : null
+  if (compatAstro) {
+    try {
+      const nA = persons[0]?.name ?? null
+      const nB = persons[1]?.name ?? null
+      astroSynastryBlock = formatAstroSynastry({
+        chartA: compatAstro.a.chart,
+        chartB: compatAstro.b.chart,
+        latA: compatAstro.a.latitude,
+        lonA: compatAstro.a.longitude,
+        latB: compatAstro.b.latitude,
+        lonB: compatAstro.b.longitude,
+        nameA: nA,
+        nameB: nB,
+        timeUnknownA,
+        timeUnknownB,
+        cityUnknownA,
+        cityUnknownB,
+        // 시간 미상 쪽 달의 출생일 하루 범위 — 달 aspect 는 orb 범위로(critic gap 4).
+        moonRangeA: compatAstro.a.moonRange,
+        moonRangeB: compatAstro.b.moonRange,
+        lang,
+      })
+      // Composite chart — 두 차트의 entity 톤(관계 자체).
+      compositeChartBlock = formatCompositeChart({
+        lang,
+        chartA: compatAstro.a.chart,
+        chartB: compatAstro.b.chart,
+        nameA: nA,
+        nameB: nB,
+        timeUnknownA,
+        timeUnknownB,
+        cityUnknownA,
+        cityUnknownB,
+        moonRangeA: compatAstro.a.moonRange,
+        moonRangeB: compatAstro.b.moonRange,
+      })
+    } catch (err) {
+      logger.warn('[compat counselor] astro synastry failed', {
+        err: err instanceof Error ? err.message : String(err),
+      })
+    }
+  }
+
+  // [Meta] 라인 — A/B 각자의 시간·도시 미상 플래그(시스템 프롬프트의 [Meta] 규칙이 이 값에 매칭).
+  const metaLines: string[] = []
+  ;[person1Seed, person2Seed].forEach((seed, i) => {
+    if (!seed) return
+    const label = i === 0 ? 'A' : 'B'
+    const timeUnknown = i === 0 ? timeUnknownA : timeUnknownB
+    const cityUnknown = i === 0 ? cityUnknownA : cityUnknownB
+    // 시간 미상이면 년·월·일주가 출생일 24시간 안에서 바뀌는지(critic gap 1) — 바뀌면 다른 값과
+    // 바뀌는 시각. 모든 줄은 정오 앵커 기둥을 쓴다.
+    const alts =
+      timeUnknown && sources.saju
+        ? (() => {
+            try {
+              return natalPillarStability({
+                birthDate: seed.date,
+                gender: seed.gender,
+                timeZone: seed.timeZone,
+                longitude: seed.longitude,
+              }).pillars.map((a) =>
+                lang === 'en'
+                  ? ` · ${a.pillar} pillar ${a.noon} (${formatPillarAlt(a, 'en')})`
+                  : ` · ${({ year: '연', month: '월', day: '일' } as const)[a.pillar]}주 ${a.noon} (${formatPillarAlt(a, 'ko')})`
+              )
+            } catch {
+              return []
+            }
+          })()
+        : []
+    metaLines.push(
+      `[Meta] ${label}: timeUnknown=${timeUnknown}, cityUnknown=${cityUnknown}${alts.join('')}`
+    )
+  })
+  const metaBlock = metaLines.join('\n')
+
+  // 개별 신살 — 각자 타고난 self 신살 중 *cross 없는* personality 신살만 1인 1줄.
+  const safeNameOf = (idx: number): string => {
+    const raw = persons[idx]?.name
+    return raw ? sanitizeForXmlTagBoundary(raw).slice(0, 120) : ''
+  }
+  const personalShinsalLines = [
+    formatPersonalShinsal(safeNameOf(0) ? `A(${safeNameOf(0)})` : 'A', compatSaju?.a.shinsal, lang),
+    formatPersonalShinsal(safeNameOf(1) ? `B(${safeNameOf(1)})` : 'B', compatSaju?.b.shinsal, lang),
+  ].filter(Boolean)
+  const personalShinsalBlock = personalShinsalLines.length
+    ? `${lang === 'en' ? '[Personal sinsal (self)]' : '[개별 신살 (self)]'}\n${personalShinsalLines.join('\n')}`
+    : ''
+
+  // == Natal core == (C1) — 사람마다 네 기둥 · 태양 · 달 · ASC(마스크 규칙은 natalCoreLine).
+  const coreLines = [person1Seed, person2Seed]
+    .map((seed, i) => {
+      if (!seed) return ''
+      const timeUnknown = i === 0 ? timeUnknownA : timeUnknownB
+      const cityUnknown = i === 0 ? cityUnknownA : cityUnknownB
+      const sajuSide = compatSaju ? (i === 0 ? compatSaju.a : compatSaju.b) : null
+      const astroSide = compatAstro ? (i === 0 ? compatAstro.a : compatAstro.b) : null
+      return natalCoreLine({
+        label: i === 0 ? 'A' : 'B',
+        lang,
+        pillars: sajuSide ? sajuSide.base.pillars : null,
+        chart: astroSide?.chart ?? null,
+        moonRange: astroSide?.moonRange ?? null,
+        timeUnknown,
+        placeUnreliable: isPlaceUnreliable({ timeUnknown, cityUnknown }),
+      })
+    })
+    .filter(Boolean)
+  const natalCoreBlock = coreLines.length
+    ? `${lang === 'en' ? '== Natal core ==' : '== 본명 핵심 =='}\n${coreLines.join('\n')}`
+    : ''
+
+  // 각 블록은 빈 string 일 수 있어 filter(Boolean) 으로 거른다.
+  const cachedUserContextRaw = [
+    lang === 'en' ? `== Participants ==` : `== 참여자 정보 ==`,
+    personsInfo,
+    metaBlock,
+    natalCoreBlock,
+    personalShinsalBlock,
+    sajuSynastryBlock,
+    astroSynastryBlock,
+    compositeChartBlock,
+    timeUnknownNotices,
+  ]
+    .filter(Boolean)
+    .join('\n')
+  // KO: 데이터 블록에 남은 영어 구조 태그(cross/[CRITICAL]/Composite 등)를 한글로.
+  const stable = lang === 'ko' ? koStructuralLabels(cachedUserContextRaw) : cachedUserContextRaw
+
+  // == Timing == (C2–C7) — 날짜 의존 블록은 맨 끝(안정 prefix 뒤). 하루 단위 캐시.
+  let timing = ''
+  if (person1Seed && person2Seed) {
+    const withAstroTiming = sources.astro && input.withAstro && !!compatAstro
+    const seedOf = (seed: CompatContextSeed, timeUnknown: boolean, cityUnknown: boolean) => ({
+      date: seed.date,
+      time: seed.time,
+      gender: seed.gender,
+      timeZone: seed.timeZone,
+      latitude: seed.latitude,
+      longitude: seed.longitude,
+      timeUnknown,
+      cityUnknown,
+    })
+    const key = compatTimingCacheKey({
+      lang,
+      saju: !!compatSaju,
+      astro: withAstroTiming,
+      a: seedOf(person1Seed, timeUnknownA, cityUnknownA),
+      b: seedOf(person2Seed, timeUnknownB, cityUnknownB),
+      viewerTz,
+      localDate: ymdInTz(now, viewerTz),
+    })
+    const personOf = (i: 0 | 1) => {
+      const seed = i === 0 ? person1Seed : person2Seed
+      const timeUnknown = i === 0 ? timeUnknownA : timeUnknownB
+      const cityUnknown = i === 0 ? cityUnknownA : cityUnknownB
+      const sajuSide = compatSaju ? (i === 0 ? compatSaju.a : compatSaju.b) : null
+      const astroSide =
+        withAstroTiming && compatAstro ? (i === 0 ? compatAstro.a : compatAstro.b) : null
+      return {
+        label: i === 0 ? 'A' : 'B',
+        birthDate: seed.date,
+        birthTz: seed.timeZone,
+        gender: seed.gender,
+        sajuLongitude: seed.longitude,
+        timeUnknown,
+        placeUnreliable: isPlaceUnreliable({ timeUnknown, cityUnknown }),
+        saju: sajuSide?.base ?? null,
+        astro: astroSide
+          ? { chart: astroSide.chart, latitude: astroSide.latitude, longitude: astroSide.longitude }
+          : null,
+      }
+    }
+    try {
+      timing = await cachedCompatTiming(key, async () => {
+        const r = await buildCompatTiming({
+          persons: [personOf(0), personOf(1)],
+          viewerTz,
+          now,
+          lang,
+        })
+        // KO: 트랜짓 마커 (t) 등 남은 구조 표기를 운명상담사 KO 와 같은 한글로.
+        return lang === 'ko' ? { ...r, text: koStructuralLabels(r.text) } : r
+      })
+    } catch (err) {
+      logger.warn('[compat counselor] timing block failed', {
+        err: err instanceof Error ? err.message : String(err),
+      })
+    }
+  }
+  const cachedUserContext = timing ? `${stable}\n${timing}` : stable
+  return { stable, timing, cachedUserContext }
+}

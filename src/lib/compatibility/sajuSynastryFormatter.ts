@@ -3,7 +3,7 @@
  *
  * 두 사람의 사주 cross 신호를 라인 list로 생성한다(정통 명리 cross 룰).
  * 카테고리: ① 일간 cross(오행 생극) ② 4기둥×4기둥(천간합/충·지지합/충/형/해/파/
- * 자형·삼합·방합) ③ 신살 cross(천을귀인) ④ 현재 대운 cross ⑤ 오행 균형.
+ * 자형·삼합·방합) ③ 신살 cross(천을귀인) ④ 오행 균형. 대운·세운은 궁합 Timing 블록(compatTiming).
  *
  * 구현 분리:
  *  - sajuSynastryData:  합/충/형·생극·십성 canon 표 + leaf 헬퍼(공망·12신살·세운)
@@ -91,6 +91,7 @@ const TWELVE_SINSAL_EN: Record<string, string> = {
   화개: 'canopy-star',
 }
 // 신살 일주 페어 라벨 (백호/괴강 등) 한자 그대로 유지 — 한자는 영어 응답에 안 샌다.
+const YANG_STEMS = new Set(['甲', '丙', '戊', '庚', '壬'])
 
 export function formatSajuSynastry(input: SajuSynastryInput): string {
   // 최소 년·월·일 3기둥. 시각 미상이면 compatSajuFacts 가 시주를 아예 빼고 3기둥을
@@ -364,130 +365,9 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
       )
   }
 
-  // 6. 현재 대운 cross → IMPORTANT
-  // 나이 표기는 `시작~끝세` 범위로 (cycle 10년). 단순 `32세` 면 LLM 이
-  // "현재 32세" 로 오인 가능.
-  if (input.currentDaeunA && input.currentDaeunB) {
-    const dA = input.currentDaeunA,
-      dB = input.currentDaeunB
-    const ys = L('세', '')
-    const ageRange = (age?: number) =>
-      typeof age === 'number' ? `${age}~${age + 9}${ys}` : `?${ys}`
-    important.push(
-      L(
-        `현재 대운: ${labelA} ${ageRange(dA.age)} ${dA.stem}${dA.branch} · ${labelB} ${ageRange(dB.age)} ${dB.stem}${dB.branch}`,
-        `current daeun: ${labelA} ${ageRange(dA.age)} ${dA.stem}${dA.branch} · ${labelB} ${ageRange(dB.age)} ${dB.stem}${dB.branch}`
-      )
-    )
-    if (STEM_HAP[dA.stem]?.other === dB.stem)
-      important.push(
-        L(
-          `대운 천간 ${dA.stem}${dB.stem}合化${STEM_HAP[dA.stem]!.element} (흐름 결속)`,
-          `daeun stems ${dA.stem}${dB.stem} combine→${elD(STEM_HAP[dA.stem]!.element)} (flow bonding)`
-        )
-      )
-    if (STEM_CHUNG[dA.stem] === dB.stem)
-      important.push(L(`대운 천간충 (시기 흐름 충돌)`, `daeun stem-clash (period-flow conflict)`))
-    if (BRANCH_HAP[dA.branch]?.other === dB.branch)
-      important.push(
-        L(
-          `대운 지지 ${dA.branch}${dB.branch}합 (결속)`,
-          `daeun branches ${dA.branch}${dB.branch} union (bonding)`
-        )
-      )
-    if (BRANCH_CHUNG[dA.branch] === dB.branch)
-      important.push(L(`대운 지지충 (큰 흐름 충돌)`, `daeun branch-clash (major flow conflict)`))
-    if (dA.branch === dB.branch)
-      important.push(
-        L(
-          `대운 지지 ${dA.branch} 일치 (강한 시기 공명)`,
-          `daeun branch ${dA.branch} match (strong period resonance)`
-        )
-      )
-  }
-
-  // 6-2. 세운(올해) cross — 올해 세운 간지가 두 사람 일주·대운을 합/충/형으로
-  // 건드리는지. "올해 우리 어때 / 언제" 질문의 시기 해상도. (월운·일진은 과잉)
-  // 세운은 호출부가 상담사 '오늘'로 고른다(currentSeun(D, 출생 tz) — 운명상담사와 같은
-  // 날짜 규칙, 오너 결정 17). 없으면 이 블록을 생략한다 — 포매터는 시계를 읽지 않는다.
-  const seun = input.seun
-  if (seun) {
-    const ss = seun.stem,
-      sb = seun.branch
-    const seunLines: string[] = []
-    const crossNatal = (lbl: string, day: SajuPillarInput) => {
-      if (STEM_HAP[ss]?.other === day.stem)
-        seunLines.push(
-          L(
-            `세운천간 ${ss} + ${lbl} 일간 ${day.stem} — ${ss}${day.stem}合化${STEM_HAP[ss]!.element} (올해 끌림·기회)`,
-            `annual stem ${ss} + ${lbl} day-master ${day.stem} — ${ss}${day.stem} combine→${elD(STEM_HAP[ss]!.element)} (this year: attraction/opportunity)`
-          )
-        )
-      if (STEM_CHUNG[ss] === day.stem)
-        seunLines.push(
-          L(
-            `세운천간 ${ss} ↔ ${lbl} 일간 ${day.stem} — 충 (올해 압박·결정)`,
-            `annual stem ${ss} ↔ ${lbl} day-master ${day.stem} — clash (this year: pressure/decision)`
-          )
-        )
-      if (BRANCH_HAP[sb]?.other === day.branch)
-        seunLines.push(
-          L(
-            `세운지지 ${sb} + ${lbl} 일지 ${day.branch} — 합 (올해 결속·안정)`,
-            `annual branch ${sb} + ${lbl} day-branch ${day.branch} — union (this year: bonding/stability)`
-          )
-        )
-      if (BRANCH_CHUNG[sb] === day.branch)
-        seunLines.push(
-          L(
-            `세운지지 ${sb} ↔ ${lbl} 일지 ${day.branch} — 충 (올해 이동·변동)`,
-            `annual branch ${sb} ↔ ${lbl} day-branch ${day.branch} — clash (this year: movement/change)`
-          )
-        )
-      else if (isHyeong(sb, day.branch))
-        seunLines.push(
-          L(
-            `세운지지 ${sb} ↔ ${lbl} 일지 ${day.branch} — 형 (올해 갈등·구설)`,
-            `annual branch ${sb} ↔ ${lbl} day-branch ${day.branch} — punishment (this year: conflict/gossip)`
-          )
-        )
-    }
-    crossNatal(labelA, aDay)
-    crossNatal(labelB, bDay)
-    const crossDaeun = (lbl: string, dae?: { stem: string; branch: string } | null) => {
-      if (!dae) return
-      if (STEM_CHUNG[ss] === dae.stem)
-        seunLines.push(
-          L(
-            `세운 ↔ ${lbl} 대운천간 ${dae.stem} — 충 (올해와 대운 흐름 충돌)`,
-            `annual ↔ ${lbl} daeun-stem ${dae.stem} — clash (this year vs daeun-flow conflict)`
-          )
-        )
-      if (BRANCH_CHUNG[sb] === dae.branch)
-        seunLines.push(
-          L(
-            `세운 ↔ ${lbl} 대운지지 ${dae.branch} — 충 (올해와 대운 흐름 충돌)`,
-            `annual ↔ ${lbl} daeun-branch ${dae.branch} — clash (this year vs daeun-flow conflict)`
-          )
-        )
-      if (BRANCH_HAP[sb]?.other === dae.branch)
-        seunLines.push(
-          L(
-            `세운 ↔ ${lbl} 대운지지 ${dae.branch} — 합 (올해 대운과 결속)`,
-            `annual ↔ ${lbl} daeun-branch ${dae.branch} — union (this year bonds with daeun)`
-          )
-        )
-    }
-    crossDaeun(labelA, input.currentDaeunA)
-    crossDaeun(labelB, input.currentDaeunB)
-    important.push(
-      L(
-        `올해 세운 ${seun.year}년 ${ss}${sb} cross${seunLines.length ? ':' : ' — 두 사람 본명·대운과 직접 합·충 없음 (올해 큰 변동 신호 약함)'}`,
-        `this year's annual ${seun.year} ${ss}${sb} cross${seunLines.length ? ':' : ' — no direct union/clash with either chart or daeun (weak signal for big change this year)'}`
-      )
-    )
-    for (const l of seunLines) important.push(`  ${l}`)
-  }
+  // 6. 대운·세운은 여기서 싣지 않는다 — 궁합 상담사 == Timing == 블록(compatTiming)이 날짜
+  // (시작일·다음 시작일)와 함께 각자 본명·대운과의 관계 토큰으로 싣는다(LEAN+ C2·C3). 예전
+  // '(this year: attraction/opportunity)' 류 꼬리는 판정이라 없앴다(critic gap 16).
 
   // 7. 오행 균형 → IMPORTANT (1줄)
   const els = ['목', '화', '토', '금', '수'] as const
@@ -520,6 +400,8 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
   // 주용신/기신은 FiveElement('목/화/토/금/수')라 위 counts 키와 동일 →
   // 상대 카운트로 바로 인덱싱. yongsin 미제공(구버전·계산 실패)이면 통째 생략.
   {
+    // 원 카운트만 — '잘 채워줌/못 채움/가중주의' 같은 판정 꼬리는 싣지 않는다(critic gap 16).
+    // 'A 용신 수 / 기신 토 · 상대 수2 토2' — 판정은 상담 LLM 몫.
     const yongOne = (
       label: string,
       y: SajuSynastryInput['yongsinA'],
@@ -527,30 +409,12 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
     ): string | null => {
       if (!y?.primaryYongsin) return null
       const yong = y.primaryYongsin
-      const sup = partnerCnt[yong] ?? 0
-      // stripAux 가 괄호를 전부 제거하므로 유형·강도를 괄호 밖에 둔다.
-      const verdict =
-        sup >= 2
-          ? L('잘 채워줌', 'well supplied')
-          : sup === 1
-            ? L('약간 보완', 'partial')
-            : L('못 채움', 'not supplied')
-      // 용신 유형(조후/억부/…)은 KO 만 — EN 유형 라벨 맵이 없어 한글 누수 방지차 생략.
-      const ytype = y.yongsinType ? y.yongsinType.replace('용신', '') : ''
-      let line = L(
-        `${label} ${ytype}용신 ${yong} ← 상대 ${yong}${sup} ${verdict}`,
-        `${label} yongsin ${elD(yong)} ← partner ${elD(yong)} ${sup} ${verdict}`
+      const kib = y.kibsin && y.kibsin !== yong ? y.kibsin : null
+      const cnt = (e: string) => partnerCnt[e] ?? 0
+      return L(
+        `${label} 용신 ${yong}${kib ? ` / 기신 ${kib}` : ''} · 상대 ${yong}${cnt(yong)}${kib ? ` ${kib}${cnt(kib)}` : ''}`,
+        `${label} yongsin ${elD(yong)}${kib ? ` / gisin ${elD(kib)}` : ''} · partner counts ${elD(yong)} ${cnt(yong)}${kib ? ` ${elD(kib)} ${cnt(kib)}` : ''}`
       )
-      const kib = y.kibsin
-      if (kib) {
-        const kc = partnerCnt[kib] ?? 0
-        if (kc >= 2)
-          line += L(
-            ` · 기신 ${kib} 상대 ${kib}${kc} 가중주의`,
-            ` · avoids ${elD(kib)} but partner has ${kc}`
-          )
-      }
-      return line
     }
     const yLineA = yongOne(labelA, input.yongsinA, countsB)
     const yLineB = yongOne(labelB, input.yongsinB, countsA)
@@ -873,13 +737,16 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
     }
   }
 
+  // 일간 음양 — 양간 甲丙戊庚壬 / 음간 乙丁己辛癸(C1 — 오행만으론 같은 금이라도 庚·辛 이 갈린다).
+  const pol = (stem: string) => (YANG_STEMS.has(stem) ? L('양', 'yang') : L('음', 'yin'))
+
   // ── 조립: 우선순위 티어 ── (헤더 짧게, 빈자료 블록 생략, 빈 라인 제거)
   const out: string[] = [L('== 시너스트리 (사주 cross) ==', '== Synastry (Saju cross) ==')]
   if (elA && elB) {
     out.push(
       L(
-        `[고정] ${labelA} 일간 ${aDay.stem}${elA} · ${labelB} 일간 ${bDay.stem}${elB} — 오행·방향 절대 뒤집지 말 것`,
-        `[FIXED] ${labelA} day-master ${se(aDay.stem, elA)} · ${labelB} day-master ${se(bDay.stem, elB)} — never reverse the element or direction`
+        `[고정] ${labelA} 일간 ${aDay.stem} ${pol(aDay.stem)}${elA} · ${labelB} 일간 ${bDay.stem} ${pol(bDay.stem)}${elB} — 오행·음양·방향 절대 뒤집지 말 것`,
+        `[FIXED] ${labelA} day-master ${aDay.stem} ${pol(aDay.stem)} ${elD(elA)} · ${labelB} day-master ${bDay.stem} ${pol(bDay.stem)} ${elD(elB)} — never reverse the element, polarity or direction`
       )
     )
   }
@@ -897,7 +764,9 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
     out.push(...sibsinCrossLines)
   }
   if (yongsinCrossLines.length) {
-    out.push(L('[CRITICAL · 용신 보완 (오행 궁합)]', '[CRITICAL · yongsin supply (element fit)]'))
+    out.push(
+      L('[CRITICAL · 용신 × 상대 오행 수]', '[CRITICAL · yongsin vs partner element counts]')
+    )
     out.push(...yongsinCrossLines)
   }
   if (shinsalCrossLines.length) {
