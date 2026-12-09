@@ -2,8 +2,14 @@
 //
 // /admin/anomalies 는 운영자가 들여다봐야 보이는 수동 화면이다. 이 cron 은
 // 같은 신호(기간 내 과다 소비 / 무료 크레딧 과다 수령)를 임계값과 비교해,
-// 넘으면 자동으로 GitHub 이슈를 만들고(에러 자동수정 루프와 동일 채널) 로그·
-// 카운터를 남긴다. 같은 유저·같은 종류는 하루 한 번만(Redis 디듀프).
+// 넘으면 자동으로 GitHub 이슈를 만들고 로그·카운터를 남긴다. 같은 유저·같은
+// 종류는 하루 한 번만(Redis 디듀프).
+//
+// 개인정보: 이슈(제목·본문)와 로그에는 고객 이메일·이름을 절대 넣지 않는다 —
+// 이슈 저장소는 외부 서비스(공개 저장소일 수 있음)이고 로그는 Vercel/Sentry 로
+// 나간다. 불투명한 userId 와 어드민 유저 화면 링크만 싣는다. 이상징후는 코드
+// 버그가 아니므로 자동수정 라벨(AUTOFIX_GITHUB_LABELS, 예: claude-fix)도 붙이지
+// 않는다(ANOMALY_GITHUB_LABELS, 기본 'anomaly').
 //
 // 보안은 다른 cron 과 동일: IP 레이트리밋 → timing-safe CRON_SECRET.
 // 임계값은 env(ANOMALY_*), 미설정 시 합리적 기본값. GitHub 미설정이면 로그만.
@@ -20,6 +26,7 @@ import { getClientIp } from '@/lib/request-ip'
 import { timingSafeCompare } from '@/lib/security/timingSafe'
 import { cacheGet, cacheSet } from '@/lib/cache/redis-cache'
 import { createGithubIssue, isGithubAutofixConfigured } from '@/lib/ops/githubIssue'
+import { anomalyLabels, buildAnomalyIssue, type Breach } from '@/lib/admin/anomaly'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -43,13 +50,6 @@ function validateCronSecret(request: Request): boolean {
   return timingSafeCompare(request.headers.get('authorization') ?? '', `Bearer ${cronSecret}`)
 }
 
-interface Breach {
-  kind: 'consume' | 'free_grant'
-  userId: string
-  value: number
-  threshold: number
-}
-
 async function alertBreach(
   breach: Breach,
   windowHours: number
@@ -58,16 +58,11 @@ async function alertBreach(
   const key = dedupeKey(breach.kind, breach.userId, day)
   if (await cacheGet<string>(key)) return 'duplicate'
 
-  const user = await prisma.user.findUnique({
-    where: { id: breach.userId },
-    select: { email: true, name: true },
-  })
-  const label = breach.kind === 'consume' ? '과다 소비' : '무료 크레딧 과다 수령'
   recordCounter('anomaly.detected', 1, { kind: breach.kind })
+  // userId 만 — 이메일은 로그(Vercel·Sentry)로 내보내지 않는다.
   logger.warn('[Cron anomaly-check] breach', {
     kind: breach.kind,
     userId: breach.userId,
-    email: user?.email ?? null,
     value: breach.value,
     threshold: breach.threshold,
   })
@@ -76,18 +71,9 @@ async function alertBreach(
   if (isGithubAutofixConfigured()) {
     try {
       await createGithubIssue({
-        title: `[Anomaly] ${label} — ${user?.email ?? breach.userId}`,
-        body: [
-          `**Automated anomaly alert** (last ${windowHours}h)`,
-          '',
-          `- **Type:** ${label} (${breach.kind})`,
-          `- **User:** ${user?.name ?? ''} ${user?.email ?? ''} (\`${breach.userId}\`)`,
-          `- **Value:** ${breach.value} (threshold ${breach.threshold})`,
-          '',
-          'Review for abuse: check the credit ledger and recent activity for this user.',
-          'If legitimate, raise the threshold via the ANOMALY_* env vars.',
-        ].join('\n'),
-        labels: ['anomaly'],
+        ...buildAnomalyIssue(breach, windowHours),
+        labels: anomalyLabels(),
+        replaceDefaultLabels: true,
       })
       filed = 'filed'
     } catch (err) {
