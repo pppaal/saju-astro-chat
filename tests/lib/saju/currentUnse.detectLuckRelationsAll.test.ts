@@ -181,3 +181,62 @@ describe('detectLuckRelationsAll = saju-hyeongchung extractor (same tables, 60 j
     })
   }
 })
+
+describe('detectLuckRelationsAll — includeRepeats (G7: same stem / branch / pillar, 反吟)', () => {
+  it('monthly 辛丑 × luck 丁丑 → one 동일지지 丑 entry (opt-in only)', () => {
+    const luck = natal('丁丑', '丁丑', '丁丑', null)
+    // 본명 대신 운 기둥 하나를 대상으로 — period × period 도 같은 함수.
+    const target: NatalStemBranchPillars = { year: sb('丁丑'), month: sb('丁丑'), day: sb('丁丑') }
+    void luck
+    const rels = detectLuckRelationsAll(target, '辛', '丑', { includeRepeats: true })
+    expect(
+      rels.filter((r) => r.kind === '동일지지').map((r) => `${r.luckChar}${r.natalChar}`)
+    ).toEqual(['丑丑', '丑丑', '丑丑'])
+    expect(rels.some((r) => r.kind === '동일천간' || r.kind === '복음')).toBe(false)
+  })
+
+  it('luck 庚辰 × natal day 庚辰 → 복음 (伏吟) with the two-character pillar, not same stem/branch', () => {
+    const rels = detectLuckRelationsAll(A, '庚', '辰', { includeRepeats: true })
+    const day = rels.filter((r) => r.natalPillar === 'day')
+    expect(day.map((r) => r.kind)).toContain('복음')
+    expect(day.find((r) => r.kind === '복음')).toMatchObject({
+      luckChar: '庚辰',
+      natalChar: '庚辰',
+    })
+    expect(day.some((r) => r.kind === '동일천간' || r.kind === '동일지지')).toBe(false)
+    // 년주 庚午 — 천간만 같다.
+    expect(rels.find((r) => r.natalPillar === 'year' && r.kind === '동일천간')).toMatchObject({
+      luckChar: '庚',
+      natalChar: '庚',
+    })
+  })
+
+  it('luck 丁丑 × natal hour 癸未 → 반음 (stem clash + branch clash on one pillar), clash rows kept', () => {
+    const rels = detectLuckRelationsAll(A, '丁', '丑', { includeRepeats: true })
+    const hour = rels.filter((r) => r.natalPillar === 'time')
+    expect(hour.map((r) => r.kind)).toEqual(['천간충', '지지충', '반음'])
+    expect(hour[2]).toMatchObject({ luckChar: '丁丑', natalChar: '癸未' })
+  })
+
+  it('default output is unchanged (no repeat kinds without the flag)', () => {
+    for (const [s, b] of [
+      ['庚', '辰'],
+      ['丁', '丑'],
+      ['辛', '丑'],
+    ]) {
+      const plain = detectLuckRelationsAll(A, s, b)
+      const withFlag = detectLuckRelationsAll(A, s, b, { includeRepeats: true })
+      expect(plain.some((r) => ['동일천간', '동일지지', '복음', '반음'].includes(r.kind))).toBe(
+        false
+      )
+      expect(
+        withFlag.filter((r) => !['동일천간', '동일지지', '복음', '반음'].includes(r.kind))
+      ).toEqual(plain)
+    }
+  })
+
+  it('respects includeHour=false for repeats too', () => {
+    const rels = detectLuckRelationsAll(A, '癸', '未', { includeRepeats: true, includeHour: false })
+    expect(rels.some((r) => r.natalPillar === 'time')).toBe(false)
+  })
+})

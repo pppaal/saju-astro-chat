@@ -68,6 +68,11 @@ export type LuckRelationKind =
   | '반합'
   | '지지삼합'
   | '공망'
+  // includeRepeats(G7) 전용 — 같은 글자 반복과 천간·지지 동시 충. 표 조회(새 수학 없음).
+  | '동일천간'
+  | '동일지지'
+  | '복음'
+  | '반음'
 
 export interface LuckRelation {
   kind: LuckRelationKind
@@ -111,7 +116,15 @@ export function detectLuckRelationsAll(
   natalPillars: NatalStemBranchPillars,
   stem: string,
   branch: string,
-  opts: { includeHour?: boolean; voidBranches?: readonly string[] } = {}
+  opts: {
+    includeHour?: boolean
+    voidBranches?: readonly string[]
+    /**
+     * G7 — 같은 천간·같은 지지·같은 기둥(伏吟)·천간+지지 동시 충(反吟)도 싣는다. 기본 false:
+     * 기존 호출자(캘린더·옛 상담사 블록)의 출력은 바이트 그대로다.
+     */
+    includeRepeats?: boolean
+  } = {}
 ): LuckRelation[] {
   const includeHour = opts.includeHour !== false
   const pillars: Array<[PillarKind, StemBranch]> = [
@@ -163,6 +176,20 @@ export function detectLuckRelationsAll(
     const half = halfHarmonyOf(branch, nb)
     if (half && !completed.some((t) => t.members.join('') === half.trio.join('')))
       br('반합', { element: half.element, missing: half.missing, trio: half.trio })
+    if (opts.includeRepeats) {
+      const pillarRel = (k: LuckRelationKind) =>
+        out.push({
+          kind: k,
+          luckChar: `${stem}${branch}`,
+          natalPillar: kind,
+          natalChar: `${ns}${nb}`,
+        })
+      if (stem === ns && branch === nb) pillarRel('복음')
+      else if (stem === ns)
+        out.push({ kind: '동일천간', luckChar: stem, natalPillar: kind, natalChar: ns })
+      else if (branch === nb) br('동일지지')
+      if (STEM_CHUNG.has(stemKey) && BRANCH_CHUNG.has(brKey)) pillarRel('반음')
+    }
   }
   for (const t of completed) {
     const others = t.members.filter((m) => m !== branch)
