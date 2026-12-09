@@ -87,7 +87,7 @@ function coreReason(s: string): string {
  * 신호 라벨이 "목성 가장 좋은 자리(고양) (게자리)"처럼 (글로스)·(별자리) 괄호를
  * 달고 오는데, 한 문단 산문에선 거슬린다. 괄호 그룹을 모두 제거하고 공백 정리.
  */
-function themePhrase(s: string): string {
+export function themePhrase(s: string): string {
   let out = coreReason(s)
   // 점성 위계(dignity) raw 용어 → 평이. themePhrase 가 괄호 글로스를 떼면
   // "목성 엑잘테이션" 처럼 raw 만 남아 누출되던 문제(감사 캘린더 jargon). 괄호 제거
@@ -100,6 +100,9 @@ function themePhrase(s: string): string {
     .replace(/디트리먼트\s*\([^)]*\)/g, '불리한 자리')
     .replace(/디트리먼트/g, '불리한 자리')
     .replace(/폴\s*\(추락\)/g, '약한 자리')
+    // 'Jupiter in Exaltation (Cancer)' → 'Jupiter at its best' — 'in' 을 먼저 떼야
+    // 'Jupiter in at its best' 같은 비문이 안 난다(감사 ai-text-11).
+    .replace(/\bin (Exaltation|Domicile|Detriment|Fall)\b/g, '$1')
     .replace(/\bExaltation\b/g, 'at its best')
     .replace(/\bDomicile\b/g, 'at home')
     .replace(/\bDetriment\b/g, 'out of place')

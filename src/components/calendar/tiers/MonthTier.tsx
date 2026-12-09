@@ -28,6 +28,7 @@ import { monthShareHook } from '@/lib/share/shareHook'
 import { reconcileMonthTone } from '@/lib/calendar-engine/derivers/reconcile'
 import { pickMonthActionDates } from '@/lib/calendar-engine/derivers/upcomingDays'
 import { undateText } from '@/lib/calendar-engine/derivers/datedText'
+import { trimHeadline } from '@/lib/share/trimHeadline'
 import { SIBSIN_EN } from '@/lib/saju/sibsinLabels'
 
 const MONTH_EN = [
@@ -491,7 +492,8 @@ export function MonthTier({ month, onDive, onRise, showRise = true, onSelectDay 
   const periodLabel = ko ? month.label : `${monthEn} ${year}`.trim()
   const summaryCard = (month.narrative ?? []).find((n) => n.tag === '이달 총평')
   const summaryText = ko ? summaryCard?.body : (summaryCard?.bodyEn ?? summaryCard?.body)
-  const headline = (summaryText || verdictText || flowTitle).slice(0, 260)
+  // 문장 끝에서 자르고 '…' — 단어 중간 절단 금지(감사 ai-text-11).
+  const headline = trimHeadline(summaryText || verdictText || flowTitle, 260)
   const shareHighlights = bigDays
     .slice(0, 4)
     .map((i) => (ko ? `${Number(i.when.slice(-2))}일 · ${i.title}` : `${i.when} · ${i.title}`))
