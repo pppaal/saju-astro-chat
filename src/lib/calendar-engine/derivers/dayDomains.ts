@@ -956,6 +956,23 @@ const BAND_NOTE: Record<DayScoreBand, readonly Pair[]> = {
   ],
 }
 
+// 순풍 밴드인데 마찰(주의 본문) 카드가 2개 이상인 날의 머리말 — "세게 밀어붙여라/올인"
+// 대신 켜진 분야에 싣고 마찰 분야는 살살(감사 ai-text-10). 의미: 전체는 순풍, 분야는 갈림.
+const BAND_NOTE_GOOD_FRICTION: readonly Pair[] = [
+  {
+    ko: '전체 흐름은 순풍 — 켜진 분야에 힘을 싣고, 아래 마찰이 보이는 분야는 살살 가세요.',
+    en: 'A tailwind overall — lean into the active areas, and go easy where friction shows below.',
+  },
+  {
+    ko: '바람은 등 뒤에 있지만 분야마다 결이 갈려요 — 잘 풀리는 쪽에 무게를 두세요.',
+    en: 'The wind is at your back, but the areas split — put your weight where it flows.',
+  },
+  {
+    ko: '흐름이 받쳐주는 하루 — 다만 마찰 분야 두어 곳은 무리하지 말고 지켜만 보세요.',
+    en: 'A day the flow supports you — just don’t force the couple of areas showing friction.',
+  },
+]
+
 // ── 그날 실제 신호 → 분야 분류용 매핑 (행성·신살·교차). ─────────────────────
 // 새 계산이 아니라, 이미 셀에 계산된 신호를 분야로 나눌 뿐. 사람마다 본명이
 // 달라 트랜짓·신살이 다르므로 분야 근거도 1인 1결과가 된다.
@@ -1499,6 +1516,7 @@ export function deriveDayDomains(args: {
   const seed = args.seed ?? 0
   const activeDomainSet = activeDomains(cat, args.sex)
   const evidenceByDomain = args.evidence ? classifyEvidence(args.evidence, args.ko !== false) : null
+  const frictionKeys = new Set<string>()
   const domains: DayDomainAdvice[] = DOMAIN_META.map((d) => {
     const ev = evidenceByDomain?.[d.key] ?? []
     // 근거 극성 합 — 톤·배지를 그날 *그 분야의 실제 신호*에 맞춘다. 같은 일진이라도
@@ -1507,6 +1525,7 @@ export function deriveDayDomains(args: {
     // 본문: 근거가 뚜렷이 부정적(합 ≤ -2)이면 긍정 십신 조언 대신 '주의' 본문으로
     // 바꿔, 칩(긴장 신호)과 글의 톤이 어긋나지 않게 한다(모순 제거).
     const caution = polaritySum <= -2
+    if (caution) frictionKeys.add(d.key)
     let body: string
     let bodyEn: string
     if (caution) {
@@ -1557,9 +1576,15 @@ export function deriveDayDomains(args: {
   })
   // 섹션 머리말도 풀에서 — band 를 키로 섞어 같은 밴드라도 사람마다 다른 표현.
   const bnKey = hashStringToInt('band:' + args.scoreBand)
+  // 순풍 밴드라도 마찰 카드가 2개 이상이면 "밀어붙여라" 머리말을 쓰지 않는다(ai-text-10).
+  const frictionCards = frictionKeys.size
+  const notePool =
+    args.scoreBand === 'good' && frictionCards >= 2
+      ? BAND_NOTE_GOOD_FRICTION
+      : BAND_NOTE[args.scoreBand]
   return {
-    bandNote: pickPair(BAND_NOTE[args.scoreBand], seed, bnKey, true),
-    bandNoteEn: pickPair(BAND_NOTE[args.scoreBand], seed, bnKey, false),
+    bandNote: pickPair(notePool, seed, bnKey, true),
+    bandNoteEn: pickPair(notePool, seed, bnKey, false),
     domains,
   }
 }
