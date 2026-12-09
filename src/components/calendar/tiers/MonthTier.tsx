@@ -327,7 +327,7 @@ export function MonthTier({ month, onDive, onRise, showRise = true, onSelectDay 
           ? '고른'
           : '기복 있는'
     : noviceTone === 'good'
-      ? 'favourable'
+      ? 'favorable'
       : noviceTone === 'care'
         ? 'careful'
         : noviceTone === 'flat'
@@ -604,7 +604,7 @@ export function MonthTier({ month, onDive, onRise, showRise = true, onSelectDay 
                   ? '고르게 흐르는 달'
                   : '기복 있는 달'
             : noviceTone === 'good'
-              ? 'A favourable month'
+              ? 'A favorable month'
               : noviceTone === 'care'
                 ? 'A careful month'
                 : noviceTone === 'flat'
@@ -855,7 +855,7 @@ export function MonthTier({ month, onDive, onRise, showRise = true, onSelectDay 
       <p className={styles.legendNote}>
         {ko
           ? '금빛 날은 잘 풀리는 날, 회색 날은 조심할 날, 붉은 날은 큰 결정을 미루기 좋은 날이에요.'
-          : 'Gold days run smoother, grey days call for care, and red days are best for delaying big decisions.'}
+          : 'Gold days run smoother, gray days call for care, and red days are best for delaying big decisions.'}
       </p>
 
       {showDateBasis && (

@@ -360,6 +360,13 @@ export function DayTier({ day, onRise, sex = '남', isToday = true }: DayTierPro
   const [yyyy, mm, dd] = day.date.split('-')
   const monthEn = MONTH_EN[(Number(mm) || 1) - 1] ?? ''
   const titleLatin = `${monthEn} ${Number(dd) || ''} ${yyyy ?? ''}`.trim()
+  // EN 머리 날짜 — ISO '2026-12-11' 대신 미국식 'Fri, Dec 11, 2026'(감사 ui-run-13 D7).
+  const eyebrowDateEn = (() => {
+    const t = Date.UTC(Number(yyyy), Number(mm) - 1, Number(dd))
+    if (!Number.isFinite(t)) return day.date
+    const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(t).getUTCDay()]
+    return `${wd}, ${monthEn.slice(0, 3)} ${Number(dd)}, ${yyyy}`
+  })()
 
   // ── 한 줄 총평 + 분야/근거. ──
   const dayOneLine = forDay(ko ? day.oneLine : (day.oneLineEn ?? day.oneLine))
@@ -696,7 +703,7 @@ export function DayTier({ day, onRise, sex = '남', isToday = true }: DayTierPro
         ) : (
           <>
             <span>{isToday ? 'Today · Daily' : 'Selected · Daily'}</span>
-            <span className={styles.eyebrowKo}>{day.date}</span>
+            <span className={styles.eyebrowKo}>{eyebrowDateEn}</span>
           </>
         )}
       </div>

@@ -303,10 +303,40 @@ export async function loadSessionBirth(): Promise<SessionBirthResult> {
   }
 }
 
-// MM-DD 한국어 표기 — '1995.2.9 06:40'. 시간 미상이면 날짜만(정오 앵커 '12:00'
-// 을 실제 출생 시각처럼 보여주지 않는다).
-function formatBirthLine(birthDate: string, birthTime: string, timeUnknown = false): string {
+const MONTH_ABBR_EN = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+]
+
+// 상단 줄 출생 표기 — KO '1995.2.9 06:40', EN 'Feb 9, 1995 · 6:40 AM'(감사 ui-run-13: EN 화면에
+// 한국식 '1990.7.4 15:20'). 시간 미상이면 날짜만(정오 앵커 '12:00' 을 실제 출생 시각처럼
+// 보여주지 않는다).
+export function formatBirthLine(
+  birthDate: string,
+  birthTime: string,
+  timeUnknown = false,
+  lang: 'ko' | 'en' = 'ko'
+): string {
   const [y, m, d] = birthDate.split('-')
+  if (lang === 'en') {
+    const date = `${MONTH_ABBR_EN[Number(m) - 1] ?? m} ${Number(d)}, ${Number(y)}`
+    if (timeUnknown) return date
+    const hm = birthTime.trim().match(/^(\d{1,2}):(\d{2})$/)
+    if (!hm) return `${date} · ${birthTime}`
+    const h = Number(hm[1])
+    const time = `${h % 12 === 0 ? 12 : h % 12}:${hm[2]} ${h < 12 ? 'AM' : 'PM'}`
+    return `${date} · ${time}`
+  }
   const ymd = `${Number(y)}.${Number(m)}.${Number(d)}`
   return timeUnknown ? ymd : `${ymd} ${birthTime}`
 }
@@ -425,7 +455,7 @@ export async function loadTierData(
       : Promise.resolve(undefined),
   ])
 
-  const birthDisplay = formatBirthLine(BIRTH.birthDate, BIRTH.birthTime, guard.timeUnknown)
+  const birthDisplay = formatBirthLine(BIRTH.birthDate, BIRTH.birthTime, guard.timeUnknown, lang)
 
   const assembled = await assembleTiers({
     natal,
@@ -490,7 +520,7 @@ export async function loadLifetimeData(
 
   // 같은 now 로 본명을 짓는다 — 대운 목록 길이(만 100세+)가 서버 시계가 아니라 이 순간을 본다.
   const natal = await getOrBuildNatalContext({ ...BIRTH, now })
-  const birthDisplay = formatBirthLine(BIRTH.birthDate, BIRTH.birthTime, guard.timeUnknown)
+  const birthDisplay = formatBirthLine(BIRTH.birthDate, BIRTH.birthTime, guard.timeUnknown, lang)
   // 오늘 1일 evidence 셀 — 대운층 사주×점성 교차 원천(연 셀은 여전히 안 빌드).
   // /calendar 와 같은 캐시(getFocusDayCell)라 두 화면 방문 시 공유된다.
   // await 하지 않고 Promise 로 넘겨 assembleLifetime 의 ephemeris 병렬 구간과 겹친다
