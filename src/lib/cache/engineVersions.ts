@@ -128,7 +128,11 @@ export { SAJU_ENGINE_VERSION }
 //     다음 날 일간). hourly 신호 id·교차가 월 셀·포커스 1일 셀에 구워지므로 bump. #1704 의 v18 은
 //     子 버그가 남은 엔진이고 프리뷰가 그 키에 썼을 수 있어 건너뛴다 — 다음 엔진 변경은 'v20' 이상.
 //     운명상담사 컨텍스트 키는 ENGINE_VERSION_TAG 로 따라온다.
-export const CALENDAR_ENGINE_VERSION = 'v19'
+// v20: 일식·월식 신호의 정점·±14일 창을 출생 tz 민용 날짜로(캘린더 감사 engine-accuracy-18 —
+//     최대식 UTC 날짜를 그대로 써서 서울·시드니에선 하루 이르게 떴다). foundation Eclipse 에
+//     peakUtc 가 실리고, 식 신호의 active 창·detail 이 바뀌어 월 셀·포커스 1일 셀에 구워지므로 bump.
+//     운명상담사 컨텍스트 키는 ENGINE_VERSION_TAG 로 따라온다.
+export const CALENDAR_ENGINE_VERSION = 'v20'
 
 /**
  * 본명 차트 Redis 캐시(CacheKeys.natalChart, `natal:v${N}:…`).
@@ -156,7 +160,7 @@ export const HELLENISTIC_CACHE_VERSION = 2
 
 /**
  * 엔진 버전 묶음 태그 — 여러 엔진 결과를 함께 캐시하는 키에 넣는다.
- * 예: 's6.cv19.n3.t3.h2'(현재 값). 어느 값이 올라가도 태그가 바뀐다.
+ * 예: 's6.cv20.n3.t3.h2'(현재 값). 어느 값이 올라가도 태그가 바뀐다.
  */
 export const ENGINE_VERSION_TAG = [
   `s${SAJU_ENGINE_VERSION}`,

@@ -167,7 +167,7 @@ export function BirthInfoFields({
                 )
               }
             />
-            {isKo ? '시간 모름 (00:00 처리)' : 'Unknown time (use 00:00)'}
+            {isKo ? '시간 모름 (정오 기준으로 계산)' : 'Unknown time (we read it at noon)'}
           </label>
         </div>
 
@@ -403,4 +403,3 @@ function parseISODate(v: string): { y: number; m: number; d: number } | null {
 function daysInMonth(y: number, m: number): number {
   return new Date(y, m, 0).getDate()
 }
-

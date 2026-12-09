@@ -7,6 +7,7 @@
  * 우선순위: 가장 빈도 높은 십신 + 자주 나오는 관계 용어.
  */
 import { SIBSIN_EN as SIBSIN_EN_BASE } from '@/lib/saju/sibsinLabels'
+import { GEOKGUK_NAME_EN } from '@/lib/saju/geokgukNameEn'
 
 // 십신 (10 Gods) — 사주 신호의 핵심. 10개 핵심 십신은 SSOT(sibsinLabels) 에서,
 // 집계 star(관성/인성/재성/식상/비겁) 는 이 디라이버 고유 키라 spread 후 추가.
@@ -81,8 +82,8 @@ const ASTRO_EN: Record<string, string> = {
 
 // shinsal (date-detail 에 이미 있지만 themeBreakdown 도 자주 나옴).
 // 영문은 interpretations.json name_en(정본)에 맞춰 dayTierEnMaps 와 동일하게 유지.
-// translateSignalLabel(화면 라벨 치환)은 이 표만 쓴다 — 아래 SHINSAL_NAME_EN 으로 넓히는 것은
-// 화면 EN 문구 변경이라 이 PR 범위 밖(엔진 분리 PR, CRITIQUE H1 — 51d836d 화면 부분 보류).
+// translateSignalLabel(화면 라벨 치환)은 이 표가 이기고, 여기 없는 신살은 아래 정본
+// SHINSAL_NAME_EN 으로 치환한다(캘린더 감사 ai-text-13 — 예전엔 이 표만 써서 한글이 샜다).
 const SHINSAL_EN: Record<string, string> = {
   도화: 'Peach Blossom',
   천을귀인: 'Heavenly Benefactor',
@@ -184,7 +185,32 @@ const GLUE_EN: Record<string, string> = {
   시진: 'hour pillar',
 }
 
+// 12운성 단계 — 라벨 *전체* 가 단계 이름일 때만(교차 칩의 사주 쪽 '건록' 등). 한 글자
+// 단계(쇠·병·사·묘·절·태·양)는 부분 치환하면 다른 낱말('사주' 등)을 깨므로 정확 일치만.
+// 화면 결은 DayTier 12운성 칩(dayTierEnMaps)과 같은 생활 프레임 — 공포어 직역을 피한다.
+const TWELVE_STAGE_LABEL_EN: Record<string, string> = {
+  장생: 'Fresh Start',
+  목욕: 'Polishing',
+  관대: 'Stepping Out',
+  건록: 'Office Entry',
+  임관: 'Office Entry',
+  제왕: 'Peak Momentum',
+  왕지: 'Peak Momentum',
+  쇠: 'Past the Peak',
+  병: 'Low Battery',
+  사: 'Wrap-up',
+  묘: 'Storage',
+  절: 'Reset',
+  태: 'Forming',
+  양: 'Building',
+}
+
+// 화면 라벨 치환 표. 신살 EN 정본(SHINSAL_NAME_EN)·격국 이름을 *먼저* 깔고 기존 표가 덮는다 —
+// 이미 있던 키의 EN 은 그대로, 예전에 한글로 새던 신살(천문성·반안 …)·격국만 새로 영문화된다
+// (캘린더 감사 ai-text-13 · ui-run-03: translateSignalLabel('건록','en') 이 '건록' 이었다).
 const ALL_TERMS: Record<string, string> = {
+  ...SHINSAL_NAME_EN,
+  ...GEOKGUK_NAME_EN,
   ...SIBSIN_EN,
   ...SAJU_REL_EN,
   ...ASTRO_EN,
@@ -203,6 +229,8 @@ const SORTED_TERMS = Object.keys(ALL_TERMS).sort((a, b) => b.length - a.length)
  */
 export function translateSignalLabel(koLabel: string, lang: 'ko' | 'en'): string {
   if (lang !== 'en' || !koLabel) return koLabel
+  const exactStage = TWELVE_STAGE_LABEL_EN[koLabel.trim()]
+  if (exactStage) return exactStage
   let out = koLabel
   for (const term of SORTED_TERMS) {
     if (out.includes(term)) {

@@ -97,7 +97,9 @@ export default function DailyFortunePushBanner({ locale }: { locale: 'ko' | 'en'
         </div>
         <div className="flex-1">
           <h3 className="text-[12.5px] font-semibold text-[#1c1917]">
-            {t('push.dailyFortuneTitle', 'Get your daily fortune every morning')}
+            {/* 발송은 22:00 UTC(= 07:00 KST) 한 번 — 미국에선 오후라 EN 은 '아침'을 약속하지 않는다
+                (감사 ai-text-15). KO 는 실제로 아침이라 그대로. */}
+            {t('push.dailyFortuneTitle', 'Get your daily fortune')}
           </h3>
           <p className="mt-0.5 text-[11px] leading-snug text-[#57534e]">
             {state === 'denied'
@@ -109,7 +111,7 @@ export default function DailyFortunePushBanner({ locale }: { locale: 'ko' | 'en'
                 ? t('push.dailyFortuneEnabled', 'Daily fortune notifications are on.')
                 : t(
                     'push.dailyFortuneDescription',
-                    'One line of fortune for your day, delivered each morning.'
+                    'One line of fortune for your day, sent once a day.'
                   )}
           </p>
           <div className="mt-2 flex items-center gap-2">

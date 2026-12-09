@@ -48,7 +48,7 @@ vi.mock('@/lib/datetime/timezone', async (importOriginal) => {
   return { ...orig, getNowInTimezone: () => ({ year: 2026, month: 6, day: 15 }) }
 })
 
-import { buildKeyDayPayload } from '@/lib/push/keyDay'
+import { buildKeyDayPayload, keyDayTitle } from '@/lib/push/keyDay'
 import { deriveLayeredScores } from '@/lib/calendar-engine/derivers/layeredScore'
 import { reconcileCellOneLine } from '@/components/calendar/adapters/toDay'
 
@@ -72,12 +72,9 @@ describe('buildKeyDayPayload — 웹과 단일 권위', () => {
 
     expect(payload!.body).toBe(unified.oneLine)
     const tone = unified.dayTone.tone
-    const expectedTitle =
-      tone === 'positive'
-        ? '오늘은 당신의 큰 날 ✨'
-        : tone === 'caution'
-          ? '오늘은 살펴야 할 날 ⚠️'
-          : '오늘은 기복 있는 큰 날 🌗'
+    // 제목은 톤 + 결 + ✦ 큰 날 여부(keyDayTitle, 감사 ai-text-02). 이 픽스처엔 수렴 신호가
+    // 없어 ✦ 큰 날이 아니다.
+    const expectedTitle = keyDayTitle(tone, unified.dayTone.flavor, false, true)
     expect(payload!.title).toBe(expectedTitle)
     // 옛 축(derivedScore 52 >= 50 → 무조건 ✨)으로의 회귀 차단: 이 픽스처의 그날
     // 신호는 흉 우세라 positive 제목이 나오면 안 된다.
@@ -91,5 +88,21 @@ describe('buildKeyDayPayload — 웹과 단일 권위', () => {
     const today = cells.find((c) => c.datetime.startsWith('2026-06-15'))!
     const unified = reconcileCellOneLine(today as never, layered.daily.get('2026-06-15')?.score)
     expect(payload!.body).toBe(unified.oneLineEn)
+  })
+})
+
+describe('keyDayTitle (감사 ai-text-02)', () => {
+  it('no swings word on a flat day', () => {
+    expect(keyDayTitle('mixed', 'flat', true, false)).not.toMatch(/swing/i)
+    expect(keyDayTitle('mixed', 'flat', false, true)).not.toMatch(/기복/)
+  })
+  it('"big day" only on a month key day', () => {
+    expect(keyDayTitle('positive', 'flat', true, false)).toBe('Today is your big day ✨')
+    expect(keyDayTitle('positive', 'flat', false, false)).not.toMatch(/big day/i)
+    expect(keyDayTitle('mixed', 'volatile', false, false)).not.toMatch(/big day/i)
+    expect(keyDayTitle('mixed', 'volatile', true, false)).toBe('A big day with swings 🌗')
+  })
+  it('caution keeps the watch title', () => {
+    expect(keyDayTitle('caution', 'volatile', true, false)).toBe('A day to watch ⚠️')
   })
 })

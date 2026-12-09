@@ -8,6 +8,9 @@
    부터는 캘린더가 담당 — 인생에서 좁히면 /calendar 로 건너간다.
    ============================================================ */
 
+import type { Metadata } from 'next'
+import { birthPageMetadata } from '../calendar/birthPageMeta'
+import { getServerLocale } from '@/components/seo/SEO'
 import BirthRequiredFallback from '../calendar/birth-required'
 import BirthGate from '@/components/birth/BirthGate'
 import { loadLifetimeData, parseBirthOverride } from '../calendar/loadTierData'
@@ -19,15 +22,26 @@ export const dynamic = 'force-dynamic'
 
 type SP = Record<string, string | string[] | undefined>
 
+/** 검색 메타 — 출생 쿼리 보기는 noindex, canonical 은 맨 경로(감사 ui-run-22). */
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<SP>
+}): Promise<Metadata> {
+  return birthPageMetadata('destiny', await searchParams, await getServerLocale())
+}
+
 export default async function DestinyLifePage({ searchParams }: { searchParams: Promise<SP> }) {
   // ?date=&time=&lat=&lng=&tz=&gender= 가 있으면 로그인 없이 그 사람 기준으로.
   const override = parseBirthOverride(await searchParams)
   const data = await loadLifetimeData(override)
-  if (data.kind === 'login') return <BirthRequiredFallback reason="login" />
-  if (data.kind === 'no-birth') return <BirthRequiredFallback reason="no-birth" />
+  if (data.kind === 'login') return <BirthRequiredFallback reason="login" locale={data.lang} />
+  if (data.kind === 'no-birth')
+    return <BirthRequiredFallback reason="no-birth" locale={data.lang} />
   if (data.kind === 'rate-limited')
     return <BirthRequiredFallback reason="rate-limited" locale={data.lang} />
-  if (data.kind === 'guest') return <BirthGate base="/destiny" locale={data.lang} />
+  if (data.kind === 'guest')
+    return <BirthGate base="/destiny" locale={data.lang} signedIn={false} />
 
   const { topbar, user, lifetime, lang } = data
   return (

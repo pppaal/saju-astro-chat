@@ -64,6 +64,13 @@ export interface DestinypalShellProps {
   renderLife?: (args: DestinypalTierRenderArgs) => ReactNode
   renderMonth?: (args: DestinypalTierRenderArgs & { onFocusDay: () => void }) => ReactNode
   renderDay?: (args: DestinypalTierRenderArgs) => ReactNode
+  /**
+   * 티어 스크롤 *끝* 에 붙일 꼬리(상담사 CTA·푸시 배너 등). 셸 루트는 100dvh · overflow
+   * hidden 이고 스크롤은 .tierScroll 안에서만 일어나, 셸 *뒤* 에 둔 요소는 스크롤로 닿지
+   * 않는다 — 월 끝에서 스와이프·휠을 더 하면 일 티어로 줌인될 뿐(캘린더 감사 ui-run-01).
+   * 티어 id 를 받아 그 티어에 붙일 노드를 돌려준다(null 이면 없음).
+   */
+  tierFooter?: (tierId: string) => ReactNode
   initialTier?: number
   className?: string
 }
@@ -79,6 +86,7 @@ export function DestinypalShell({
   renderLife,
   renderMonth,
   renderDay,
+  tierFooter,
   initialTier = 0,
   className,
 }: DestinypalShellProps) {
@@ -339,6 +347,7 @@ export function DestinypalShell({
           <div className={styles.tierLayer} style={layerStyle(i)} key={t.id}>
             <div className={styles.tierScroll} ref={scrollRefs[i]}>
               {renderTier(t.id, i)}
+              {tierFooter ? tierFooter(t.id) : null}
             </div>
           </div>
         ))}

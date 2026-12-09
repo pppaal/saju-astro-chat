@@ -48,7 +48,7 @@ describe('buildDailyFortuneMessage', () => {
       date: DAY(2026, 6, 8),
       locale: 'ko',
     })
-    expect(msg.body).toContain('중요한 결정은 하루 미루세요')
+    expect(msg.body).toContain('중요한 결정은 서두르지 마세요')
   })
 
   it('일지 육합(六合)인 날은 관계 조언으로 교체된다 (1995-02-09 × 2026-06-13)', () => {
@@ -122,7 +122,7 @@ describe('buildDailyFortuneMessage', () => {
         locale: 'ko',
       })
       expect(msg.body).not.toContain('어제 조심하라던')
-      expect(msg.body).toContain('중요한 결정은 하루 미루세요')
+      expect(msg.body).toContain('중요한 결정은 서두르지 마세요')
     })
 
     it('어제도 오늘도 충이 아니면 회고 없음', () => {
