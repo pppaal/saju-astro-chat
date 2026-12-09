@@ -8,6 +8,9 @@
    부터는 캘린더가 담당 — 인생에서 좁히면 /calendar 로 건너간다.
    ============================================================ */
 
+import type { Metadata } from 'next'
+import { birthPageMetadata } from '../calendar/birthPageMeta'
+import { getServerLocale } from '@/components/seo/SEO'
 import BirthRequiredFallback from '../calendar/birth-required'
 import BirthGate from '@/components/birth/BirthGate'
 import { loadLifetimeData, parseBirthOverride } from '../calendar/loadTierData'
@@ -18,6 +21,15 @@ import CounselorCTA from '@/components/report/CounselorCTA'
 export const dynamic = 'force-dynamic'
 
 type SP = Record<string, string | string[] | undefined>
+
+/** 검색 메타 — 출생 쿼리 보기는 noindex, canonical 은 맨 경로(감사 ui-run-22). */
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<SP>
+}): Promise<Metadata> {
+  return birthPageMetadata('destiny', await searchParams, await getServerLocale())
+}
 
 export default async function DestinyLifePage({ searchParams }: { searchParams: Promise<SP> }) {
   // ?date=&time=&lat=&lng=&tz=&gender= 가 있으면 로그인 없이 그 사람 기준으로.

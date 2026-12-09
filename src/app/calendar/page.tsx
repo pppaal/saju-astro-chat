@@ -8,6 +8,9 @@
    항상 '그 달'만 빌드한다(저비용).
    ============================================================ */
 
+import type { Metadata } from 'next'
+import { birthPageMetadata } from './birthPageMeta'
+import { getServerLocale } from '@/components/seo/SEO'
 import PreviewClient from './preview/PreviewClient'
 import BirthRequiredFallback from './birth-required'
 import BirthGate from '@/components/birth/BirthGate'
@@ -20,6 +23,15 @@ import { loadTierData, parseBirthOverride } from './loadTierData'
 export const dynamic = 'force-dynamic'
 
 type SP = Record<string, string | string[] | undefined>
+
+/** 검색 메타 — 출생 쿼리 보기는 noindex, canonical 은 맨 경로(감사 ui-run-22). */
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<SP>
+}): Promise<Metadata> {
+  return birthPageMetadata('calendar', await searchParams, await getServerLocale())
+}
 
 export default async function DestinypalPage({ searchParams }: { searchParams: Promise<SP> }) {
   // ?date=&time=&lat=&lng=&tz=&gender= 가 있으면 로그인 없이 그 사람 기준으로.
