@@ -56,10 +56,46 @@ describe('admin dates render in Korea time', () => {
 
   it('formats a 00:30 KST moment as the KST date even in New York', () => {
     const iso = '2026-12-08T15:30:00.000Z' // 2026-12-09 00:30 KST, 12-08 10:30 in New York
-    // 시간대 없이 찍으면 뉴욕 날짜가 나온다(이 테스트가 TZ 를 실제로 바꿨다는 확인).
-    expect(new Date(iso).toLocaleDateString('ko-KR')).toBe('2026. 12. 8.')
+    // 로컬 시간대로 읽으면 뉴욕 날짜가 나온다(이 테스트가 TZ 를 실제로 바꿨다는 확인).
+    expect(new Date(iso).getDate()).toBe(8)
     expect(formatKstDate(iso)).toBe('2026. 12. 9.')
     expect(formatKstDateTime(iso)).toBe('2026. 12. 9. 오전 12:30:00')
+  })
+
+  it('uses 오전/오후 with a 12-hour clock around noon and midnight', () => {
+    expect(formatKstDateTime('2026-12-08T15:00:00.000Z')).toBe('2026. 12. 9. 오전 12:00:00')
+    expect(formatKstDateTime('2026-12-09T02:59:59.000Z')).toBe('2026. 12. 9. 오전 11:59:59')
+    expect(formatKstDateTime('2026-12-09T03:00:00.000Z')).toBe('2026. 12. 9. 오후 12:00:00')
+    expect(formatKstDateTime('2026-12-09T14:05:09.000Z')).toBe('2026. 12. 9. 오후 11:05:09')
+    expect(formatKstDateTime(Date.UTC(2026, 0, 1, 0, 7, 3))).toBe('2026. 1. 1. 오전 9:07:03')
+    expect(formatKstDate(new Date('2026-12-31T15:00:00.000Z'))).toBe('2027. 1. 1.')
+  })
+
+  it('does not depend on the runtime ICU locale data', () => {
+    // 어떤 ICU 는 ko-KR 오전/오후를 'AM'/'PM' 으로 찍는다(GitHub 러너에서 실제로 갈림).
+    // 헬퍼가 Intl/toLocale* 를 아예 안 거치는지 — 다 막아도 같은 결과가 나와야 한다.
+    const RealDTF = Intl.DateTimeFormat
+    const boom = () => {
+      throw new Error('ICU-dependent formatting used')
+    }
+    const spies = [
+      vi.spyOn(Date.prototype, 'toLocaleString').mockImplementation(boom),
+      vi.spyOn(Date.prototype, 'toLocaleDateString').mockImplementation(boom),
+      vi.spyOn(Date.prototype, 'toLocaleTimeString').mockImplementation(boom),
+    ]
+    ;(Intl as { DateTimeFormat: unknown }).DateTimeFormat = boom
+    try {
+      expect(formatKstDateTime('2026-12-08T15:30:00.000Z')).toBe('2026. 12. 9. 오전 12:30:00')
+      expect(formatKstDate('2026-12-08T15:30:00.000Z')).toBe('2026. 12. 9.')
+    } finally {
+      ;(Intl as { DateTimeFormat: unknown }).DateTimeFormat = RealDTF
+      spies.forEach((s) => s.mockRestore())
+    }
+  })
+
+  it('shows a dash for an unreadable date instead of "NaN" or throwing', () => {
+    expect(formatKstDateTime('not a date')).toBe('—')
+    expect(formatKstDate('not a date')).toBe('—')
   })
 
   it('renders the audit log time in KST for an admin in New York', async () => {

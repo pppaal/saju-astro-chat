@@ -15,7 +15,7 @@ export const BUSINESS_TIME_ZONE = 'Asia/Seoul'
 /** 화면에 붙이는 기준 표기. */
 export const BUSINESS_TZ_LABEL = '한국시간'
 
-const KST_OFFSET_MS = 9 * 60 * 60 * 1000
+export const KST_OFFSET_MS = 9 * 60 * 60 * 1000
 export const DAY_MS = 24 * 60 * 60 * 1000
 
 /** 주어진 시각이 속한 KST 날짜의 00:00(KST) 을 UTC Date 로. */
