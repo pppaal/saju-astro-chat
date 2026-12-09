@@ -74,6 +74,7 @@ import {
 import { SIBSIN_EN } from '@/lib/saju/sibsinLabels'
 import { CALENDAR_BANDS } from '@/lib/calendar-engine/derivers/constants'
 import { isNextDayBetter } from '@/lib/calendar-engine/derivers/upcomingDays'
+import { undateDeep } from '@/lib/calendar-engine/derivers/datedText'
 
 // ============================================================================
 // HourSlot / DayVoc — 외부 참조(네비 계약). prop 형태 유지 (HourSlot 은 미사용).
@@ -307,6 +308,8 @@ export function DayTier({ day, onRise, sex = '남', isToday = true }: DayTierPro
   const ko = locale === 'ko'
   // "오늘" 라벨 치환어 — 선택한 다른 날이면 '이날'/'this day' 로.
   const dayWord = ko ? (isToday ? '오늘' : '이날') : isToday ? 'today' : 'this day'
+  // 다른 날을 열면 오늘 기준 문장('…today', 'Today, …', '내일')을 날짜 중립으로(감사 ai-text-07).
+  const forDay = <T,>(o: T): T => (isToday ? o : undateDeep(o))
 
   // ── 톤 권위 — day.dayTone 우선, 없으면 reconcile 폴백. ──
   const verdict: DayVerdict =
@@ -357,7 +360,7 @@ export function DayTier({ day, onRise, sex = '남', isToday = true }: DayTierPro
   const titleLatin = `${monthEn} ${Number(dd) || ''} ${yyyy ?? ''}`.trim()
 
   // ── 한 줄 총평 + 분야/근거. ──
-  const dayOneLine = ko ? day.oneLine : (day.oneLineEn ?? day.oneLine)
+  const dayOneLine = forDay(ko ? day.oneLine : (day.oneLineEn ?? day.oneLine))
   const dayReasons = ko ? (day.topReasons ?? []) : (day.topReasonsEn ?? day.topReasons ?? [])
   const dayCautions = ko ? (day.cautions ?? []) : (day.cautionsEn ?? day.cautions ?? [])
   // 근거 사다리 — 10년→올해→이달→오늘 층별 지배신호(쉬운 결론 + 용어 칩).
@@ -465,48 +468,52 @@ export function DayTier({ day, onRise, sex = '남', isToday = true }: DayTierPro
           : ''
 
   // ── 행동 처방. (미성년이면 성인 도메인 카피 정화 — 감사 C3-hole) ──
-  const dayActions = minorSafeAll(
-    deriveDayActions({
-      iljinSibsin: sibsinRaw,
-      scoreBand: dayBand,
-      seed: day.seed ?? 0,
-    }),
-    !!day.isMinor
+  const dayActions = forDay(
+    minorSafeAll(
+      deriveDayActions({
+        iljinSibsin: sibsinRaw,
+        scoreBand: dayBand,
+        seed: day.seed ?? 0,
+      }),
+      !!day.isMinor
+    )
   )
 
   // ── 분야별 오늘. ──
-  const dayDomains = minorSafeAll(
-    deriveDayDomains({
-      iljinSibsin: sibsinRaw,
-      sex,
-      scoreBand: dayBand,
-      ko,
-      seed: day.seed ?? 0,
-      evidence: {
-        transits: (day.transits ?? []).map((t) => ({
-          body: (t as { body?: string }).body,
-          aspect: (t as { aspect?: string }).aspect,
-          polarity: t.polarity,
-        })),
-        shinsal: day.shinsalActive ?? [],
-        crossActivations: (day.crossActivations ?? []).map((c) => ({
-          sajuSide: c.sajuSide,
-          astroSide: c.astroSide,
-          route: `${c.sajuKo ?? c.sajuSide} ${c.astroKo ?? c.astroSide}`,
-          meaning: c.meaning,
-          polarity: c.polarity,
-        })),
-        moon: (day.hourMoon ?? []).map((m) => ({
-          body: m.body,
-          aspectKo: m.aspectKo,
-          aspectEn: m.aspectEn,
-          when: m.when,
-          whenEn: m.whenEn,
-          polarity: m.polarity,
-        })),
-      },
-    }),
-    !!day.isMinor
+  const dayDomains = forDay(
+    minorSafeAll(
+      deriveDayDomains({
+        iljinSibsin: sibsinRaw,
+        sex,
+        scoreBand: dayBand,
+        ko,
+        seed: day.seed ?? 0,
+        evidence: {
+          transits: (day.transits ?? []).map((t) => ({
+            body: (t as { body?: string }).body,
+            aspect: (t as { aspect?: string }).aspect,
+            polarity: t.polarity,
+          })),
+          shinsal: day.shinsalActive ?? [],
+          crossActivations: (day.crossActivations ?? []).map((c) => ({
+            sajuSide: c.sajuSide,
+            astroSide: c.astroSide,
+            route: `${c.sajuKo ?? c.sajuSide} ${c.astroKo ?? c.astroSide}`,
+            meaning: c.meaning,
+            polarity: c.polarity,
+          })),
+          moon: (day.hourMoon ?? []).map((m) => ({
+            body: m.body,
+            aspectKo: m.aspectKo,
+            aspectEn: m.aspectEn,
+            when: m.when,
+            whenEn: m.whenEn,
+            polarity: m.polarity,
+          })),
+        },
+      }),
+      !!day.isMinor
+    )
   )
 
   // ── 교차 카드 (▲/▼, cap 4, 절댓값 정렬). ──
@@ -517,32 +524,34 @@ export function DayTier({ day, onRise, sex = '남', isToday = true }: DayTierPro
   const peakHourSrc = [...(day.hourCrossings ?? [])].sort(
     (a, b) => Number(b.matched) - Number(a.matched) || b.strength - a.strength
   )[0]
-  const deepRead = minorSafeAll(
-    deriveDayDeepRead({
-      iljinKr: day.iljin.kr,
-      iljinSibsin: sibsinRaw,
-      tone: verdict.tone,
-      // "오늘의 흐름" 프레임 — 대운/세운(decadal/yearly) 배경 교차는 1년 내내 같은
-      // 문장을 도배하므로 제외(감사 #12). layer 미기재(구 캐시)는 종전대로 포함.
-      crosses: (day.crossActivations ?? [])
-        .filter((c) => c.sajuKo && c.astroKo)
-        .filter((c) => !c.layer || c.layer === 'daily' || c.layer === 'monthly')
-        .map((c) => ({
-          sajuKo: c.sajuKo as string,
-          astroKo: c.astroKo as string,
-          polarity: c.polarity,
-        })),
-      shinsal: (day.shinsalActive ?? []).slice(0, 2).map((s) => ({ ko: s, en: shinsalEn(s) })),
-      peakHour: peakHourSrc
-        ? {
-            whenKo: peakHourSrc.when.replace(/\s*\(.*\)/, '').trim(),
-            whenEn: peakHourSrc.whenEn.replace(/\s*\(.*\)/, '').trim(),
-            tone: peakHourSrc.tone === 'good' ? 'good' : 'caution',
-          }
-        : null,
-      seed: day.seed ?? 0,
-    }),
-    !!day.isMinor
+  const deepRead = forDay(
+    minorSafeAll(
+      deriveDayDeepRead({
+        iljinKr: day.iljin.kr,
+        iljinSibsin: sibsinRaw,
+        tone: verdict.tone,
+        // "오늘의 흐름" 프레임 — 대운/세운(decadal/yearly) 배경 교차는 1년 내내 같은
+        // 문장을 도배하므로 제외(감사 #12). layer 미기재(구 캐시)는 종전대로 포함.
+        crosses: (day.crossActivations ?? [])
+          .filter((c) => c.sajuKo && c.astroKo)
+          .filter((c) => !c.layer || c.layer === 'daily' || c.layer === 'monthly')
+          .map((c) => ({
+            sajuKo: c.sajuKo as string,
+            astroKo: c.astroKo as string,
+            polarity: c.polarity,
+          })),
+        shinsal: (day.shinsalActive ?? []).slice(0, 2).map((s) => ({ ko: s, en: shinsalEn(s) })),
+        peakHour: peakHourSrc
+          ? {
+              whenKo: peakHourSrc.when.replace(/\s*\(.*\)/, '').trim(),
+              whenEn: peakHourSrc.whenEn.replace(/\s*\(.*\)/, '').trim(),
+              tone: peakHourSrc.tone === 'good' ? 'good' : 'caution',
+            }
+          : null,
+        seed: day.seed ?? 0,
+      }),
+      !!day.isMinor
+    )
   )
 
   // ── 자세한 신호 보기 — allSignals cap 12, polarity!==0, weight·polarity 정렬. ──
@@ -696,6 +705,7 @@ export function DayTier({ day, onRise, sex = '남', isToday = true }: DayTierPro
         {novWhy && <p className={styles.novWhy}>{novWhy}</p>}
         <div className={styles.novShare}>
           <ShareDayButton
+            isToday={isToday}
             data={{
               isKo: ko,
               dateLabel: ko ? `${Number(mm)}월 ${Number(dd)}일 ${weekday(day.date)}` : titleLatin,
@@ -1069,7 +1079,9 @@ export function DayTier({ day, onRise, sex = '남', isToday = true }: DayTierPro
                             {ko ? p.korean : (en?.name ?? p.korean)}{' '}
                             <span className={styles.natalHan}>
                               {/* EN 은 한자만 — name 은 '財生官 (재생관)' 꼴이라 괄호 한글을 뗀다. */}
-                              {ko ? p.name : String(p.name).replace(/\s*\([^)]*[가-힣][^)]*\)/g, '')}
+                              {ko
+                                ? p.name
+                                : String(p.name).replace(/\s*\([^)]*[가-힣][^)]*\)/g, '')}
                             </span>
                           </span>
                         </div>

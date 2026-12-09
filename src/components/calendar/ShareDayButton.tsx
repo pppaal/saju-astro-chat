@@ -25,7 +25,14 @@ export interface DayShareData {
   markerIndex?: number
 }
 
-export function ShareDayButton({ data }: { data: DayShareData }) {
+export function ShareDayButton({
+  data,
+  isToday = true,
+}: {
+  data: DayShareData
+  /** 고른 날이 오늘이 아니면 '이날 점수 공유하기 / Share this day'(감사 ai-text-07). */
+  isToday?: boolean
+}) {
   const isKo = data.isKo
   const [phase, setPhase] = useState<'idle' | 'creating' | 'copied'>('idle')
   const [error, setError] = useState<string | null>(null)
@@ -61,7 +68,13 @@ export function ShareDayButton({ data }: { data: DayShareData }) {
       if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
         try {
           await navigator.share({
-            title: isKo ? 'DestinyPal 오늘의 운' : 'DestinyPal — Today',
+            title: isKo
+              ? isToday
+                ? 'DestinyPal 오늘의 운'
+                : 'DestinyPal 하루 운'
+              : isToday
+                ? 'DestinyPal — Today'
+                : 'DestinyPal — Daily',
             text: shareText,
             url,
           })
@@ -85,7 +98,7 @@ export function ShareDayButton({ data }: { data: DayShareData }) {
       busyRef.current = false
       setPhase((p) => (p === 'creating' ? 'idle' : p))
     }
-  }, [isKo, data])
+  }, [isKo, data, isToday])
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
@@ -119,8 +132,12 @@ export function ShareDayButton({ data }: { data: DayShareData }) {
             ? '링크 복사됨!'
             : 'Link copied!'
           : isKo
-            ? '오늘 점수 공유하기'
-            : 'Share today'}
+            ? isToday
+              ? '오늘 점수 공유하기'
+              : '이날 점수 공유하기'
+            : isToday
+              ? 'Share today'
+              : 'Share this day'}
       </button>
       {error ? <span style={{ fontSize: 12, color: '#fda4af' }}>{error}</span> : null}
     </div>

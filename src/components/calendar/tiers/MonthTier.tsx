@@ -27,6 +27,7 @@ import { ShareCalendarButton } from '@/components/calendar/ShareCalendarButton'
 import { monthShareHook } from '@/lib/share/shareHook'
 import { reconcileMonthTone } from '@/lib/calendar-engine/derivers/reconcile'
 import { pickMonthActionDates } from '@/lib/calendar-engine/derivers/upcomingDays'
+import { undateText } from '@/lib/calendar-engine/derivers/datedText'
 import { SIBSIN_EN } from '@/lib/saju/sibsinLabels'
 
 const MONTH_EN = [
@@ -382,24 +383,24 @@ export function MonthTier({ month, onDive, onRise, showRise = true, onSelectDay 
   // (감사 ui-run-14). 오늘 칸은 mark 가 'focus' 라 판정은 화해 톤(selTone)에서.
   const dayVerdictLabel =
     selTone === 'positive'
-        ? selMark === 'best'
+      ? selMark === 'best'
+        ? ko
+          ? '최고의 날'
+          : 'Best day'
+        : ko
+          ? '좋은 날'
+          : 'Good day'
+      : selTone === 'caution'
+        ? selMark === 'avoid'
           ? ko
-            ? '최고의 날'
-            : 'Best day'
+            ? '피할 날'
+            : 'Avoid'
           : ko
-            ? '좋은 날'
-            : 'Good day'
-        : selTone === 'caution'
-          ? selMark === 'avoid'
-            ? ko
-              ? '피할 날'
-              : 'Avoid'
-            : ko
-              ? '조심할 날'
-              : 'Caution'
-          : selTone === 'mixed'
-            ? mixedLabel(selectedCell?.ds)
-            : verdictPrefix(selMark === 'focus' ? null : selMark)
+            ? '조심할 날'
+            : 'Caution'
+        : selTone === 'mixed'
+          ? mixedLabel(selectedCell?.ds)
+          : verdictPrefix(selMark === 'focus' ? null : selMark)
   const readoutLabel = selectedBigDay
     ? selectedBigDay.title
     : selToday
@@ -407,9 +408,11 @@ export function MonthTier({ month, onDive, onRise, showRise = true, onSelectDay 
       : dayVerdictLabel
   // 그날의 화해된 한 줄 — 일(日) 티어 oneLine 과 같은 소스(셀에 서버가 실어 줌).
   // 줌인하면 이 문장이 일 화면 첫 줄로 그대로 이어진다. 없으면(구 캐시 등) 톤 풀 폴백.
-  const selectedOneLine = ko
+  // 오늘이 아닌 날을 고르면 '…today' 문장을 날짜 중립으로(일 화면과 같은 규칙, 감사 ai-text-07).
+  const selectedOneLineRaw = ko
     ? selectedCell?.oneLine
     : (selectedCell?.oneLineEn ?? selectedCell?.oneLine)
+  const selectedOneLine = selToday ? selectedOneLineRaw : undateText(selectedOneLineRaw, ko)
   const readoutText = selectedBigDay
     ? ''
     : (selectedOneLine ?? toneMeaningFor(markToTone(selMark), selectedDay, ko ? 'ko' : 'en', seed))
@@ -849,7 +852,10 @@ export function MonthTier({ month, onDive, onRise, showRise = true, onSelectDay 
             <div className={styles.verdictSub}>
               <span className={styles.termTag}>
                 {/* 십신 원어 — EN 은 영문 십신명(예전엔 '庚子 · 편재' 한글이 샜다, ui-run-03). */}
-                {[ganjiHanja, ko ? woolunSibsinRaw : (SIBSIN_EN[woolunSibsinRaw] ?? woolunSibsinRaw)]
+                {[
+                  ganjiHanja,
+                  ko ? woolunSibsinRaw : (SIBSIN_EN[woolunSibsinRaw] ?? woolunSibsinRaw),
+                ]
                   .filter(Boolean)
                   .join(' · ')}
               </span>
