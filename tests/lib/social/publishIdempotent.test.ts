@@ -351,3 +351,51 @@ describe('publishAndRecord — 입력 조립', () => {
     expect(igInput.carouselImageUrls).toBeUndefined()
   })
 })
+
+describe('publishAndRecord — 영어 전용 게이트 (Threads·Instagram)', () => {
+  it('캡션에 한글이 있으면 어느 플랫폼에도 올리지 않고 not_english 로 기록한다', async () => {
+    const d = seed(
+      baseDraft({
+        variants: [
+          { platform: 'instagram', caption: 'ig cap', hashtags: ['#사주'] },
+          { platform: 'threads', caption: '오늘은 쉬어가요', hashtags: [] },
+          { platform: 'youtube', caption: 'yt', hashtags: [] },
+        ],
+      })
+    )
+    const { results } = await publishAndRecord(d)
+    expect(publishInstagram).not.toHaveBeenCalled()
+    expect(publishThreads).not.toHaveBeenCalled()
+    expect(results.find((r) => r.platform === 'instagram')).toMatchObject({
+      ok: false,
+      error: 'not_english',
+    })
+    expect(results.find((r) => r.platform === 'threads')).toMatchObject({
+      ok: false,
+      error: 'not_english',
+    })
+    expect(stored()?.variants.find((v) => v.platform === 'threads')?.publishError).toBe(
+      'not_english'
+    )
+    expect(stored()?.status).toBe('pending')
+  })
+
+  it('locale 이 en 이 아닌 초안(레거시 ko)은 영어 문구여도 올리지 않는다', async () => {
+    const d = seed(baseDraft({ locale: 'ko' }))
+    const { results } = await publishAndRecord(d, ['threads'])
+    expect(publishThreads).not.toHaveBeenCalled()
+    expect(results[0]).toMatchObject({ ok: false, error: 'not_english' })
+  })
+
+  it('카드 후크(이미지에 박히는 글자)에 한글이 있어도 막는다 — 간지 한자는 통과', async () => {
+    seed(baseDraft({ hook: '오늘의 일진' }))
+    expect((await publishAndRecord(stored()!, ['threads'])).results[0]).toMatchObject({
+      error: 'not_english',
+    })
+    publishThreads.mockClear()
+    const ok = seed(baseDraft({ id: 'd2', hook: 'A Water-Snake day (癸巳) for slow wins' }))
+    const { results } = await publishAndRecord(ok, ['threads'])
+    expect(publishThreads).toHaveBeenCalledTimes(1)
+    expect(results[0].ok).toBe(true)
+  })
+})

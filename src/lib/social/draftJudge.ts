@@ -9,7 +9,7 @@
 
 import { logger } from '@/lib/logger'
 import { callSocialClaudeJson, type SocialClaudeFailure } from './llm'
-import { SKY_CLAIM_RE, URL_OR_DOMAIN_RE } from './publicTextRules'
+import { HANGUL_RE, SKY_CLAIM_RE, URL_OR_DOMAIN_RE } from './publicTextRules'
 import type { Subject } from './generateDrafts'
 import type { SocialJudgeScores } from './types'
 
@@ -229,6 +229,15 @@ export function validateCandidate(
     ...c.threads.hashtags,
   ]
   if (publicTexts.some((t) => URL_OR_DOMAIN_RE.test(t))) problems.push('url_in_body')
+  // 영어 전용(미국 독자) — 한글이 한 글자라도 있으면 실패. 생성 초안과 에이전트 수정
+  // (editDraft) 이 같은 검사를 지난다. 유튜브 대본·태그도 공개 문구다.
+  if (
+    [...publicTexts, c.youtube.caption, c.youtube.script, ...c.youtube.hashtags].some((t) =>
+      HANGUL_RE.test(t)
+    )
+  ) {
+    problems.push('not_english')
+  }
 
   const igTags = c.instagram.hashtags
   if (igTags.length < 5 || igTags.length > 8) problems.push('ig_hashtag_count')

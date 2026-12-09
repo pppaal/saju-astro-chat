@@ -13,6 +13,7 @@ import { cacheDel, cacheSetNx } from '@/lib/cache/redis-cache'
 import { logger } from '@/lib/logger'
 import { siteBaseUrl } from '@/lib/tarot/shareLink'
 import { getDrafts, mutateDrafts } from '../draftStore'
+import { HANGUL_RE } from '../publicTextRules'
 import type { SocialPostDraft, SocialPlatform, SocialVariant } from '../types'
 import { readPublishMarker, writePublishMarker } from './marker'
 import type { PublishAdapter, PublishInput, PublishResult } from './types'
@@ -78,6 +79,27 @@ function buildPublishInput(
   return input
 }
 
+/**
+ * 영어 전용 게이트(미국 독자) — EN 이 아닌 초안이나, 공개될 문구(카드 후크·제목, 캡션, 대본,
+ * 해시태그)에 한글이 있는 초안은 어떤 경로(자동 크론·어드민 버튼·에이전트 확인 카드)로도
+ * 올리지 않는다. 생성·수정 검사를 지나지 않은 어드민 직접 편집도 여기서 걸린다.
+ * 문제 코드('not_english') 또는 null.
+ */
+export function englishOnlyProblem(
+  draft: Pick<SocialPostDraft, 'locale' | 'hook' | 'cardName'>,
+  variant: Pick<SocialVariant, 'caption' | 'hashtags' | 'script'>
+): 'not_english' | null {
+  if (draft.locale !== 'en') return 'not_english'
+  const texts = [
+    draft.hook ?? '',
+    draft.cardName ?? '',
+    variant.caption ?? '',
+    variant.script ?? '',
+    ...(variant.hashtags ?? []),
+  ]
+  return texts.some((t) => HANGUL_RE.test(t)) ? 'not_english' : null
+}
+
 function variantPublished(v: SocialVariant | undefined): boolean {
   return Boolean(v && (v.publishedUrl || v.externalId || v.publishedAt))
 }
@@ -108,26 +130,33 @@ export async function publishDraft(
       results.push({ ok: false, platform, skipped: 'already_published' })
       continue
     }
+    const language = englishOnlyProblem(draft, variant)
+    if (language) {
+      results.push({ ok: false, platform, error: language })
+      continue
+    }
     results.push(await adapter.publish(buildPublishInput(draft, variant, platform)))
   }
   return results
 }
 
 /**
- * 완전 자동 발행 모드 — SOCIAL_AUTO_PUBLISH env 로 켠다.
- *   'true' | 'ko,en' : 두 로케일 모두 자동 발행
- *   'ko' 또는 'en'   : 해당 로케일만 (소셜 초안은 EN — 'en' 권장)
- *   미설정/그 외      : 꺼짐(어드민 수동 승인 흐름)
+ * 완전 자동 발행 모드 — SOCIAL_AUTO_PUBLISH env 로 켠다. 소셜은 영어 전용(미국 독자)이라
+ * 켜지면 언제나 EN 초안만 자동 발행한다:
+ *   'en' | 'true' | '1' | 'all' | 'ko,en' : EN 초안 자동 발행
+ *   'ko' (en 없이)                         : 꺼짐 — 한국어 자동 발행은 없다
+ *   미설정/그 외                            : 꺼짐(어드민 수동 승인 흐름)
  */
-export function autoPublishLocales(): Array<'ko' | 'en'> {
+export function autoPublishLocales(): Array<'en'> {
   const raw = (process.env.SOCIAL_AUTO_PUBLISH || '').trim().toLowerCase()
   if (!raw) return []
-  if (raw === 'true' || raw === '1' || raw === 'all') return ['ko', 'en']
-  const locales = raw
+  if (raw === 'true' || raw === '1' || raw === 'all') return ['en']
+  return raw
     .split(',')
     .map((s) => s.trim())
-    .filter((s): s is 'ko' | 'en' => s === 'ko' || s === 'en')
-  return [...new Set(locales)]
+    .includes('en')
+    ? ['en']
+    : []
 }
 
 /**
@@ -166,6 +195,8 @@ async function publishOneLocked(
   const variant = fresh.variants.find((v) => v.platform === platform)
   if (!variant || !variant.caption) return { ok: false, platform, error: 'no caption' }
   if (variantPublished(variant)) return { ok: false, platform, skipped: 'already_published' }
+  const language = englishOnlyProblem(fresh, variant)
+  if (language) return { ok: false, platform, error: language }
   const marker = await readPublishMarker(draft.id, platform)
   // 마커를 못 읽으면(Redis 오류) 발행하지 않는다 — 중복 게시보다 한 번 쉬는 게 낫다.
   if (marker === 'error') return { ok: false, platform, error: 'publish_state_unreadable' }

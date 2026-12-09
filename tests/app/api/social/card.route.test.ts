@@ -207,3 +207,16 @@ describe('GET /api/social/card?s=beat', () => {
     expect(h.sharpCalls).toHaveLength(0)
   })
 })
+
+describe('GET /api/social/card — 영어 전용 기본값', () => {
+  it('lang 이 없으면 영어 카드(미국 독자) — 한국어는 lang=ko 를 명시할 때만', async () => {
+    await GET(req('/api/social/card?v=saju&t=Fire%20Horse&h=Hold%20the%20line'))
+    const en = texts(h.renders[0].el).join(' ')
+    expect(en).toContain('KOREAN ASTROLOGY × ZODIAC')
+    expect(en).toContain('Free — just your birthday')
+    expect(en).not.toMatch(/[가-힣]/)
+
+    await GET(req('/api/social/card?v=saju&t=Fire%20Horse&h=Hold%20the%20line&lang=ko'))
+    expect(texts(h.renders[1].el).join(' ')).toContain('사주 × 별자리')
+  })
+})

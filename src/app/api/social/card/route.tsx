@@ -78,7 +78,8 @@ export async function GET(req: Request): Promise<Response> {
   const v: SocialCategory = (SOCIAL_CATEGORIES as readonly string[]).includes(vRaw)
     ? (vRaw as SocialCategory)
     : 'saju'
-  const isKo = (url.searchParams.get('lang') || 'ko') !== 'en'
+  // 소셜은 영어 전용(미국 독자) — lang 이 없으면 영어. 한국어 카드는 lang=ko 를 명시할 때만.
+  const isKo = url.searchParams.get('lang') === 'ko'
   const title = clamp(url.searchParams.get('t') || '', 42)
   // 후크가 비면 제목을 헤드라인으로 승격(빈 카드 방지). 영어는 덜 촘촘해 max 를 넉넉히.
   const hook = clampWords(url.searchParams.get('h') || title, isKo ? 54 : 66)
@@ -247,7 +248,7 @@ interface VariantLook {
   domain: string
 }
 
-// 새 변형은 소셜(EN 전용) 용이라 lang 미지정 = en (기본 카드는 기존대로 ko 기본).
+// 소셜(EN 전용) 용이라 lang 미지정 = en — 기본 카드와 같다.
 function variantLook(url: URL): VariantLook {
   const vRaw = url.searchParams.get('v') || 'saju'
   const v: SocialCategory = (SOCIAL_CATEGORIES as readonly string[]).includes(vRaw)

@@ -13,7 +13,7 @@
 // 답글은 절대 리딩을 계산하거나 말하지 않는다 — 프롬프트가 금지하고 검증이 막는다.
 
 import { sanitizeForXmlTagBoundary } from '@/lib/llm/promptSafety'
-import { URL_OR_DOMAIN_RE } from '../publicTextRules'
+import { HANGUL_RE, URL_OR_DOMAIN_RE } from '../publicTextRules'
 
 export type ReplyPlatform = 'threads' | 'instagram'
 
@@ -346,7 +346,9 @@ export function validateReplyText(
   if (letters.length < 3) return { ok: false, problem: 'empty' }
   if ([...text].length > REPLY_MAX_CHARS) return { ok: false, problem: 'too_long' }
   const ascii = letters.filter((ch) => /[A-Za-z]/.test(ch)).length
-  if (ascii / letters.length < 0.8) return { ok: false, problem: 'not_english' }
+  // 영어 전용 — 한글은 한 글자도 안 된다(80% 비율만으론 짧은 한글 단어가 섞여 나갈 수 있다).
+  if (ascii / letters.length < 0.8 || HANGUL_RE.test(text))
+    return { ok: false, problem: 'not_english' }
   if (URL_OR_DOMAIN_RE.test(text)) return { ok: false, problem: 'url' }
   if (text.includes('@')) return { ok: false, problem: 'handle' }
   if (text.includes('#')) return { ok: false, problem: 'hashtag' }

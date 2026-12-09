@@ -23,6 +23,7 @@ import { logger } from '@/lib/logger'
 import { recentSocialDayKeys } from './dayKey'
 import { getDrafts } from './draftStore'
 import { callSocialClaudeJson } from './llm'
+import { HANGUL_RE } from './publicTextRules'
 import {
   draftAngle,
   draftCategory,
@@ -332,6 +333,8 @@ export function buildLearnUserPrompt(
 function bulletTextProblem(text: string): string | null {
   if (!text) return 'empty'
   if (text.length > PLAYBOOK_BULLET_MAX_CHARS) return 'too_long'
+  // 플레이북은 영어 카피라이터 프롬프트에 들어간다 — 한글 줄은 버린다(초안은 영어 전용).
+  if (HANGUL_RE.test(text)) return 'not_english'
   if (HAS_URL_RE.test(text)) return 'url'
   if (HANDLE_RE.test(text)) return 'handle'
   if (SOCIAL_PROOF_RE.test(text)) return 'social_proof'
