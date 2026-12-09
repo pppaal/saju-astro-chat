@@ -182,6 +182,104 @@ describe('callClaudeStream — one retry before the first token (H8)', () => {
   })
 })
 
+// Review follow-up: the retry used to re-arm the first-token timer after the backoff, so the wait
+// before the first token could reach T + delay + timeoutMs (T = when the 5xx arrived). On the
+// money routes that abort, and the refund behind it, could then land after the platform's
+// maxDuration kill: one charge, no answer, no refund. The deadline is now the original one.
+describe('callClaudeStream — the retry keeps the original first-token deadline (H8)', () => {
+  const originalEnv = process.env
+  let fetchMock: ReturnType<typeof vi.fn>
+
+  beforeEach(async () => {
+    vi.resetModules()
+    process.env = { ...originalEnv, ANTHROPIC_API_KEY: 'test-key' }
+    fetchMock = vi.fn()
+    global.fetch = fetchMock as unknown as typeof fetch
+    await import('@/lib/llm/claudeSSE')
+    // Date too: the retry decision measures how much of the budget the first attempt used.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    global.fetch = ORIGINAL_FETCH
+    process.env = originalEnv
+    vi.restoreAllMocks()
+  })
+
+  const call = async (extra: Record<string, unknown> = {}) => {
+    const { callClaudeStream } = await import('@/lib/llm/claude')
+    return callClaudeStream({
+      systemPrompt: 'SYS',
+      userPrompt: 'Q',
+      feature: 'compatibility.counselor',
+      ...extra,
+    } as never)
+  }
+  /** A response that arrives after `ms` (fake timers). */
+  const after = (ms: number, res: Response) =>
+    new Promise<Response>((resolve) => setTimeout(() => resolve(res), ms))
+  /** A request that never answers until it is aborted. */
+  const hang = (_url: string, init: { signal: AbortSignal }) =>
+    new Promise<Response>((_resolve, reject) => {
+      init.signal.addEventListener('abort', () =>
+        reject(new DOMException('The operation was aborted.', 'AbortError'))
+      )
+    })
+
+  it('504 at 3 s, the retry hangs → aborts at timeoutMs (20 s), not 3 + 1.5 + 20 s', async () => {
+    fetchMock.mockImplementationOnce(() => after(3000, errorResponse(504))).mockImplementation(hang)
+    const settled = call({ timeoutMs: 20000 }).then(
+      () => null,
+      (e: Error) => e
+    )
+    let done = false
+    void settled.then(() => (done = true))
+    await vi.advanceTimersByTimeAsync(4500)
+    expect(fetchMock).toHaveBeenCalledTimes(2) // the retry did go out
+    await vi.advanceTimersByTimeAsync(20000 - 4500 - 1)
+    expect(done).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    const err = await settled
+    expect(err).toBeInstanceOf(Error)
+    expect(err?.name).toBe('AbortError')
+  })
+
+  it('a 5xx that took longer than 5 s is not retried (fails at once, as before H8)', async () => {
+    fetchMock.mockImplementationOnce(() => after(6000, errorResponse(504)))
+    const settled = call({ timeoutMs: 80000 }).then(
+      () => null,
+      (e: Error) => e
+    )
+    await vi.advanceTimersByTimeAsync(6000)
+    const err = await settled
+    expect(err?.message).toMatch(/^Claude stream error: 504/)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('no retry when less than 10 s of the first-token budget would be left after the backoff', async () => {
+    fetchMock.mockResolvedValueOnce(errorResponse(529, { 'retry-after': '4' }))
+    // 15 s budget − 0 s used − 4 s wait = 11 s left → retried
+    // 14 s budget − 0 s used − 4 s wait = 10 s left → retried (the floor is inclusive)
+    // 13 s budget − 0 s used − 4 s wait =  9 s left → not retried
+    const err = await call({ timeoutMs: 13000 }).then(
+      () => null,
+      (e: Error) => e
+    )
+    expect(err?.message).toMatch(/^Claude stream error: 529/)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('enough budget left → still retried once', async () => {
+    fetchMock
+      .mockResolvedValueOnce(errorResponse(529, { 'retry-after': '4' }))
+      .mockResolvedValueOnce(anthropicSSE('ok'))
+    const p = call({ timeoutMs: 14000 })
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(await readAll(await p)).toBe('ok')
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+})
+
 describe('streamClaudeAsSSE — retry is invisible to the client; refund path unchanged (H8)', () => {
   const originalEnv = process.env
   let fetchMock: ReturnType<typeof vi.fn>

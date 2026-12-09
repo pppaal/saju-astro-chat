@@ -529,6 +529,15 @@ export async function callClaude(opts: CallClaudeOptions): Promise<CallClaudeRes
 const STREAM_RETRY_STATUSES = new Set([429, 500, 502, 503, 504, 529])
 const STREAM_RETRY_DEFAULT_MS = 1500
 const STREAM_RETRY_MAX_MS = 5000
+/**
+ * 재시도는 첫 토큰 마감(호출 시작 + timeoutMs)을 늘리지 않는다 — 타이머는 재무장하지 않는다.
+ * 과금 라우트는 그 마감의 abort → 환불이 플랫폼 maxDuration 전에 돌아야 한다(재시도가 마감을
+ * 'T + 대기 + timeoutMs' 로 밀면 함수가 먼저 죽어 환불이 안 돈다). 그래서 실패 응답이 늦게 온
+ * 경우(게이트웨이 504 등: 이미 몇 초 쓴 것)와, 대기 뒤 남은 예산이 이 바닥보다 적은 경우엔 재시도하지
+ * 않고 예전처럼 바로 실패(→ 환불)한다.
+ */
+export const STREAM_RETRY_MAX_ELAPSED_MS = 5000
+export const STREAM_RETRY_MIN_BUDGET_MS = 10000
 
 export function streamRetryDelayMs(retryAfter: string | null, nowMs: number = Date.now()): number {
   if (retryAfter) {
@@ -598,6 +607,8 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
   // initial header timeout: timeoutMs (응답 시작 안 하면 abort).
   // chunk-idle timeout: 같은 timeoutMs (마지막 chunk 후 idle 시 abort, chunk 마다 reset).
   let timer: ReturnType<typeof setTimeout> = setTimeout(() => controller.abort(), timeoutMs)
+  // 첫 토큰 마감의 기준 시각 — H8 재시도가 남은 예산을 잰다(마감 자체는 위 타이머 그대로).
+  const firstTokenClockStart = Date.now()
   const resetIdleTimer = () => {
     clearTimeout(timer)
     timer = setTimeout(() => controller.abort(), timeoutMs)
@@ -666,26 +677,43 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
     // H8 — 첫 토큰 전에 Anthropic 이 429/529/5xx 로 답하면 한 번만 짧게 기다렸다 재시도.
     // 이 시점엔 클라이언트에 아무 바이트도 안 나갔다. prefillAssistant(=이미 보낸 텍스트의
     // continuation)는 재시도하지 않는다 — 스트리밍이 시작된 뒤엔 절대 재시도 금지.
+    // 첫 토큰 마감은 그대로다: 타이머를 재무장하지 않으므로 재시도 요청도 처음 요청의
+    // 마감(시작 + timeoutMs)에 abort 된다. 실패가 늦게 왔거나 남은 예산이 바닥보다 적으면 건너뛴다.
     if (
       !prefillAssistant &&
       STREAM_RETRY_STATUSES.has(response.status) &&
       !controller.signal.aborted
     ) {
       const delayMs = streamRetryDelayMs(response.headers?.get?.('retry-after') ?? null)
-      try {
-        await response.body?.cancel()
-      } catch {
-        // 버릴 에러 본문 — 무시
+      const elapsedMs = Date.now() - firstTokenClockStart
+      const budgetAfterDelayMs = timeoutMs - elapsedMs - delayMs
+      if (
+        elapsedMs <= STREAM_RETRY_MAX_ELAPSED_MS &&
+        budgetAfterDelayMs >= STREAM_RETRY_MIN_BUDGET_MS
+      ) {
+        try {
+          await response.body?.cancel()
+        } catch {
+          // 버릴 에러 본문 — 무시
+        }
+        logger.warn('[claude] stream start failed — retrying once', {
+          label,
+          status: response.status,
+          delayMs,
+          elapsedMs,
+        })
+        recordCounter('claude.stream.retry', 1, { label, status: String(response.status) })
+        await abortableSleep(delayMs, controller.signal)
+        response = await startStream()
+      } else {
+        logger.warn('[claude] stream start failed — no retry (first-token budget)', {
+          label,
+          status: response.status,
+          delayMs,
+          elapsedMs,
+          timeoutMs,
+        })
       }
-      logger.warn('[claude] stream start failed — retrying once', {
-        label,
-        status: response.status,
-        delayMs,
-      })
-      recordCounter('claude.stream.retry', 1, { label, status: String(response.status) })
-      await abortableSleep(delayMs, controller.signal)
-      resetIdleTimer()
-      response = await startStream()
     }
   } catch (err) {
     clearTimeout(timer)
