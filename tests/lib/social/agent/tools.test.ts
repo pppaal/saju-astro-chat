@@ -1,0 +1,278 @@
+/**
+ * 에이전트 도구 정의 (agent/tools.ts) — 캐시 접두사의 맨 앞이라 바이트가 고정돼야 한다.
+ * 16개 이름순, strict, 모든 객체 스키마 additionalProperties:false + required = 전 속성,
+ * strict 가 지원하지 않는 수치·문자열 제약 없음, JSON 고정(해시 핀), zod 와 속성 집합 일치,
+ * promptHash 는 설명이 바뀌면 바뀐다. 사용자·돈·비밀·삭제·답글 도구는 없다.
+ */
+
+import { describe, it, expect } from 'vitest'
+import { createHash } from 'node:crypto'
+import { z } from 'zod'
+import {
+  AGENT_TOOLS,
+  AGENT_TOOL_NAMES,
+  AGENT_TOOL_SCHEMAS,
+  PROMPT_HASH,
+  WRITE_TOOLS,
+  computePromptHash,
+  isAgentToolName,
+  zodIssuePaths,
+} from '@/lib/social/agent/tools'
+import { SYSTEM_PROMPT } from '@/lib/social/agent/systemPrompt'
+
+const EXPECTED_NAMES = [
+  'edit_draft',
+  'generate_drafts',
+  'get_draft',
+  'get_insights',
+  'get_playbook',
+  'get_schedule',
+  'get_spend',
+  'get_status',
+  'list_drafts',
+  'list_flagged_comments',
+  'pause',
+  'request_publish_now',
+  'restore_draft',
+  'resume',
+  'set_direction',
+  'skip_draft',
+]
+
+// AGENT_TOOLS 를 의도적으로 바꿨다면 이 값도 바꾼다 (기존 대화는 prompt_changed 로 닫힌다).
+const TOOLS_JSON_SHA256 = '2adab3da33c570160e67a56890e3b43f9809881cb6a513d6d4b238231619477d'
+
+type Schema = Record<string, unknown>
+
+function walkObjects(schema: unknown, visit: (s: Schema, path: string) => void, path = '$') {
+  if (!schema || typeof schema !== 'object') return
+  if (Array.isArray(schema)) {
+    schema.forEach((s, i) => walkObjects(s, visit, `${path}[${i}]`))
+    return
+  }
+  const s = schema as Schema
+  if (s.type === 'object') visit(s, path)
+  for (const [k, v] of Object.entries(s)) walkObjects(v, visit, `${path}.${k}`)
+}
+
+function allKeys(schema: unknown, out: Set<string> = new Set()): Set<string> {
+  if (!schema || typeof schema !== 'object') return out
+  if (Array.isArray(schema)) {
+    for (const s of schema) allKeys(s, out)
+    return out
+  }
+  for (const [k, v] of Object.entries(schema as Schema)) {
+    out.add(k)
+    if (k !== 'properties') allKeys(v, out)
+    else for (const p of Object.values(v as Schema)) allKeys(p, out)
+  }
+  return out
+}
+
+describe('AGENT_TOOLS', () => {
+  it('has the 16 tools sorted by name', () => {
+    expect(AGENT_TOOLS.map((t) => t.name)).toEqual(EXPECTED_NAMES)
+    expect([...AGENT_TOOL_NAMES]).toEqual(EXPECTED_NAMES)
+    expect([...EXPECTED_NAMES].sort()).toEqual(EXPECTED_NAMES)
+  })
+
+  it('every definition is strict with keys in a fixed order', () => {
+    for (const t of AGENT_TOOLS) {
+      expect(Object.keys(t)).toEqual(['name', 'description', 'input_schema', 'strict'])
+      expect(t.strict).toBe(true)
+      expect(t.description.length).toBeGreaterThan(10)
+      expect(Object.keys(t.input_schema)).toEqual([
+        'type',
+        'properties',
+        'required',
+        'additionalProperties',
+      ])
+    }
+  })
+
+  it('every object schema (nested, anyOf, items) has additionalProperties:false and full required', () => {
+    let objects = 0
+    for (const t of AGENT_TOOLS) {
+      walkObjects(t.input_schema, (s, path) => {
+        objects += 1
+        expect(s.additionalProperties, `${t.name} ${path}`).toBe(false)
+        const props = Object.keys((s.properties as Schema) ?? {})
+        expect([...((s.required as string[]) ?? [])].sort(), `${t.name} ${path}`).toEqual(
+          [...props].sort()
+        )
+      })
+    }
+    expect(objects).toBeGreaterThanOrEqual(16)
+  })
+
+  it('uses no constraint keywords that strict tools reject', () => {
+    const banned = [
+      'minimum',
+      'maximum',
+      'exclusiveMinimum',
+      'exclusiveMaximum',
+      'minLength',
+      'maxLength',
+      'pattern',
+      'multipleOf',
+      'minItems',
+      'maxItems',
+      'uniqueItems',
+      'minProperties',
+      'maxProperties',
+    ]
+    for (const t of AGENT_TOOLS) {
+      const keys = allKeys(t.input_schema)
+      for (const b of banned) expect(keys.has(b), `${t.name} uses ${b}`).toBe(false)
+    }
+  })
+
+  it('JSON is stable (pinned) and frozen', () => {
+    const json = JSON.stringify(AGENT_TOOLS)
+    expect(createHash('sha256').update(json).digest('hex')).toBe(TOOLS_JSON_SHA256)
+    expect(JSON.stringify(AGENT_TOOLS)).toBe(json)
+    expect(Object.isFrozen(AGENT_TOOLS)).toBe(true)
+    expect(Object.isFrozen(AGENT_TOOLS[0].input_schema)).toBe(true)
+  })
+
+  it('offers no tool for users, credits, money, env, secrets, deploys, deletes or replies', () => {
+    const text = JSON.stringify(AGENT_TOOLS.map((t) => t.name))
+    for (const word of [
+      'user',
+      'credit',
+      'refund',
+      'payment',
+      'stripe',
+      'price',
+      'env',
+      'secret',
+      'deploy',
+      'delete',
+      'reply',
+      'comment_reply',
+    ]) {
+      expect(text.toLowerCase()).not.toContain(word)
+    }
+  })
+
+  it('WRITE_TOOLS are the eight state-changing tools', () => {
+    expect([...WRITE_TOOLS].sort()).toEqual([
+      'edit_draft',
+      'generate_drafts',
+      'pause',
+      'request_publish_now',
+      'restore_draft',
+      'resume',
+      'set_direction',
+      'skip_draft',
+    ])
+    expect(isAgentToolName('pause')).toBe(true)
+    expect(isAgentToolName('grant_credits')).toBe(false)
+    expect(isAgentToolName(42)).toBe(false)
+  })
+})
+
+describe('AGENT_TOOL_SCHEMAS (zod re-validation)', () => {
+  it('accepts exactly the property set of each JSON schema', () => {
+    for (const t of AGENT_TOOLS) {
+      const zs = AGENT_TOOL_SCHEMAS[t.name as keyof typeof AGENT_TOOL_SCHEMAS]
+      expect(zs, t.name).toBeDefined()
+      const jsonProps = Object.keys((t.input_schema.properties as Schema) ?? {}).sort()
+      const zodProps = Object.keys((zs as unknown as z.ZodObject).shape).sort()
+      expect(zodProps, t.name).toEqual(jsonProps)
+    }
+    expect(Object.keys(AGENT_TOOL_SCHEMAS).sort()).toEqual(EXPECTED_NAMES)
+  })
+
+  it('rejects extra keys and missing keys', () => {
+    expect(AGENT_TOOL_SCHEMAS.get_status.safeParse({}).success).toBe(true)
+    expect(AGENT_TOOL_SCHEMAS.get_status.safeParse({ x: 1 }).success).toBe(false)
+    expect(AGENT_TOOL_SCHEMAS.pause.safeParse({ scope: 'all', until: null }).success).toBe(false)
+  })
+
+  it('checks the ranges strict cannot express', () => {
+    const p = AGENT_TOOL_SCHEMAS
+    expect(p.generate_drafts.safeParse({ categories: [], note: null }).success).toBe(false)
+    expect(
+      p.generate_drafts.safeParse({
+        categories: ['tarot', 'saju', 'zodiac', 'calendar'],
+        note: null,
+      }).success
+    ).toBe(false)
+    expect(
+      p.generate_drafts.safeParse({ categories: ['tarot'], note: 'x'.repeat(201) }).success
+    ).toBe(false)
+    expect(
+      p.request_publish_now.safeParse({
+        date: null,
+        draft_id: 'd1',
+        platforms: ['threads', 'threads'],
+      }).success
+    ).toBe(false)
+    expect(
+      p.pause.safeParse({ scope: 'all', until: '2026-12-10T09:00:00', reason: '' }).success
+    ).toBe(false) // 오프셋 필요
+    expect(
+      p.pause.safeParse({ scope: 'all', until: '2026-12-10T09:00:00-05:00', reason: '' }).success
+    ).toBe(true)
+    expect(
+      p.edit_draft.safeParse({
+        date: null,
+        draft_id: 'd1',
+        hook: null,
+        threads_caption: null,
+        threads_hashtags: ['no-hash'],
+        instagram_caption: null,
+        instagram_hashtags: null,
+        reason: '',
+      }).success
+    ).toBe(false)
+    expect(
+      p.set_direction.safeParse({
+        action: 'set',
+        text: 'x'.repeat(301),
+        focus_categories: [],
+        until: null,
+      }).success
+    ).toBe(false)
+    expect(p.list_drafts.safeParse({ date: '12/09', status: 'any', category: 'any' }).success).toBe(
+      false
+    )
+    expect(
+      p.get_insights.safeParse({ days: 2, platform: 'all', metric: 'views', limit: 5 }).success
+    ).toBe(false)
+  })
+
+  it('zodIssuePaths carries paths and codes only, never values', () => {
+    const r = AGENT_TOOL_SCHEMAS.set_direction.safeParse({
+      action: 'set',
+      text: 'SECRET-VALUE'.repeat(40),
+      focus_categories: ['love'],
+      until: null,
+    })
+    expect(r.success).toBe(false)
+    if (r.success) return
+    const paths = zodIssuePaths(r.error)
+    expect(paths).toEqual(expect.arrayContaining(['text: too_big']))
+    expect(paths.some((p) => p.startsWith('focus_categories.0'))).toBe(true)
+    expect(JSON.stringify(paths)).not.toContain('SECRET-VALUE')
+    expect(JSON.stringify(paths)).not.toContain('love')
+  })
+})
+
+describe('promptHash', () => {
+  it('is 16 hex chars and matches the default inputs', () => {
+    expect(PROMPT_HASH).toMatch(/^[0-9a-f]{16}$/)
+    expect(computePromptHash()).toBe(PROMPT_HASH)
+  })
+
+  it('changes when a tool description or the system prompt changes', () => {
+    const changed = AGENT_TOOLS.map((t, i) =>
+      i === 0 ? { ...t, description: `${t.description} ` } : t
+    )
+    expect(computePromptHash(changed)).not.toBe(PROMPT_HASH)
+    expect(computePromptHash(AGENT_TOOLS, `${SYSTEM_PROMPT}\n`)).not.toBe(PROMPT_HASH)
+    const reordered = [...AGENT_TOOLS].reverse()
+    expect(computePromptHash(reordered)).not.toBe(PROMPT_HASH)
+  })
+})

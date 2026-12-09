@@ -3,6 +3,7 @@
 // 소셜 초안 자동발행 — 설정된 플랫폼 어댑터로 실제 게시하고, 결과(URL/에러)를
 // variant 에 기록한다. 하나라도 성공하면 초안 상태를 published 로.
 // 키 미설정이면 어댑터가 스킵하므로 안전(수동 게시 폴백).
+// 일시정지는 자동화를 멈출 뿐 어드민의 손 게시는 막지 않는다 — 응답에 pausedWarning 만 싣는다.
 
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
@@ -16,6 +17,7 @@ import {
 } from '@/lib/api/middleware'
 import { getDrafts } from '@/lib/social/draftStore'
 import { publishAndRecord } from '@/lib/social/publish'
+import { pausedWarningFor } from '@/lib/social/agent/cards'
 import { logger } from '@/lib/logger'
 
 export const dynamic = 'force-dynamic'
@@ -50,15 +52,25 @@ export async function POST(request: NextRequest, routeContext: RouteContext) {
       const draft = (await getDrafts(date)).find((d) => d.id === id)
       if (!draft) return apiError(ErrorCodes.NOT_FOUND, 'draft_not_found')
 
+      // 정지 경고 (막지 않는다) — 읽기 실패도 경고로. 응답은 게시 *뒤* 에 보이므로 사후 문구.
+      const pausedWarning = await pausedWarningFor(
+        (platforms ?? ['threads', 'instagram']).filter(
+          (p): p is 'threads' | 'instagram' => p === 'threads' || p === 'instagram'
+        ),
+        new Date(),
+        'after'
+      )
+
       // 발행 + 결과 기록은 자동 발행 크론과 동일한 헬퍼로 (기록 규칙 단일화).
       const { draft: updated, results } = await publishAndRecord(draft, platforms)
 
       logger.info('[admin/social/publish]', {
         id,
         date,
+        paused: pausedWarning !== null,
         results: results.map((r) => ({ p: r.platform, ok: r.ok, skipped: r.skipped })),
       })
-      return apiSuccess({ draft: updated, results })
+      return apiSuccess({ draft: updated, results, pausedWarning })
     },
     createAdminGuard({ route: 'admin/social/publish' })
   )
