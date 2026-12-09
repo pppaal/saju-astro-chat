@@ -46,6 +46,7 @@ import { prisma } from '@/lib/db/prisma'
 import { isAdminUser } from '@/lib/auth/admin'
 import { logAdminAction } from '@/lib/auth/adminAudit'
 import { addBonusCredits, getUserCredits } from '@/lib/credits/creditService'
+import { logger } from '@/lib/logger'
 
 const adminSession = { user: { id: 'admin-1', email: 'admin@example.com' }, expires: '2099-12-31' }
 
@@ -162,6 +163,17 @@ describe('POST /api/admin/grant-credits', () => {
         bonusBalanceAfter: 130,
         source: 'promotion',
       })
+    })
+
+    it('does not put the customer email in server logs', async () => {
+      await POST(makeRequest({ userIdOrEmail: 'target@example.com', amount: 5 }))
+      const logged = JSON.stringify(
+        [...vi.mocked(logger.info).mock.calls, ...vi.mocked(logger.error).mock.calls].map(
+          (c) => c[1]
+        )
+      )
+      expect(logged).toContain('target-1')
+      expect(logged).not.toContain('@example.com')
     })
 
     it('defaults source to gift for unknown source values', async () => {

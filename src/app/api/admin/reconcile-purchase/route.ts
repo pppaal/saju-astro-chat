@@ -193,7 +193,18 @@ export const POST = withApiMiddleware(
       try {
         sessions = await resolveSessions(stripe, query)
       } catch (err) {
-        logger.error('[admin/reconcile-purchase] stripe lookup failed', { query, err })
+        // query 는 고객 이메일일 수 있다 — error 로그는 Sentry 로 가므로 종류만 남기고,
+        // 결제 ID(pi_/cs_/ch_)일 때만 값 자체를 남긴다.
+        const queryKind = /^(pi|cs|ch)_/.test(query)
+          ? query.slice(0, 2)
+          : query.includes('@')
+            ? 'email'
+            : 'other'
+        logger.error('[admin/reconcile-purchase] stripe lookup failed', {
+          queryKind,
+          ...(queryKind === 'pi' || queryKind === 'cs' || queryKind === 'ch' ? { query } : {}),
+          err,
+        })
         return apiError(ErrorCodes.INTERNAL_ERROR, 'stripe_lookup_failed')
       }
 

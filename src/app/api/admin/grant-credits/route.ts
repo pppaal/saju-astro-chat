@@ -126,10 +126,10 @@ export const POST = withApiMiddleware(
       await addBonusCredits(targetUser.id, amount, source)
       const credits = await getUserCredits(targetUser.id)
 
+      // 고객 이메일은 로그에 남기지 않는다(감사 로그 행에 이미 있음) — userId 로 충분.
       logger.info('[admin/grant-credits] success', {
         adminUserId,
         targetUserId: targetUser.id,
-        targetEmail: targetUser.email,
         amount,
         source,
         note,
