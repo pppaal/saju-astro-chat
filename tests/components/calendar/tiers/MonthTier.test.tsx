@@ -111,8 +111,9 @@ describe('MonthTier (이 달의 모양 · LIGHT)', () => {
 
   describe('novice basic view (surfaced content)', () => {
     it('surfaces the do/avoid action line from structured fields (ko)', () => {
-      // bestDay 06-06 → do, cautionDays[0] 06-20 → avoid
-      render(<MonthTier month={makeMonth()} onDive={noop} onRise={noop} />)
+      // bestDay 06-06 → do, cautionDays[0] 06-20 → avoid. 오늘(focusDay)이 그 날들보다
+      // 앞이어야 권한다 — 지난 날은 고르지 않는다(MonthTier.upcomingDates.test).
+      render(<MonthTier month={makeMonth({ focusDay: 1 })} onDive={noop} onRise={noop} />)
       expect(screen.getByText('이렇게 해보세요')).toBeInTheDocument()
       expect(screen.getByText(/6\/6 무렵 미뤄둔 일을 추진하고/)).toBeInTheDocument()
       expect(screen.getByText(/6\/20 무렵엔 큰 결정·이동을 미루세요/)).toBeInTheDocument()
