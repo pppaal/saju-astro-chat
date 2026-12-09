@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { useI18n } from '@/i18n/I18nProvider'
+import { isLocaleEnabled } from '@/i18n/localeSwitch'
 import { normalizeGender } from '@/lib/utils/gender'
 import { isBirthTimeUnknown, resolveBirthTimeAnchor } from '@/lib/saju/birthTimeAnchor'
 import { loadChartData, saveChartData } from '@/lib/cache/chartDataCache'
@@ -51,7 +52,8 @@ export function useCounselorData(sp: SearchParams) {
   // ?lang= only seeds it (deep links); without it we mirror the live locale
   // instead of forcing 'ko', so toggling EN/KO actually controls the answer.
   const urlLangRaw = Array.isArray(sp.lang) ? sp.lang[0] : sp.lang
-  const urlLang: Lang | null = urlLangRaw === 'en' ? 'en' : urlLangRaw === 'ko' ? 'ko' : null
+  // 서빙하지 않는 로케일(영어 전용 중 ?lang=ko)은 무시 — 로케일 스위치(isLocaleEnabled).
+  const urlLang: Lang | null = isLocaleEnabled(urlLangRaw) ? urlLangRaw : null
   const lang: Lang = urlLang ?? i18nLocale
   // 메인페이지 입력 → `&q=...`, destiny-map 경유 → `&initialQuestion=...`.
   // 둘 다 받아서 어느 쪽이든 카운슬러가 첫 질문을 잃지 않도록.
