@@ -71,6 +71,22 @@ describe('VisitorsClient', () => {
     expect(screen.getByText(/mobile/)).toBeInTheDocument()
   })
 
+  it('compares today with yesterday up to the same time, not all of yesterday', async () => {
+    fetchOnce({
+      data: {
+        ...VISITORS,
+        today: { ...VISITORS.today, visits: 89, yesterdayVisits: 182, yesterdaySameTimeVisits: 64 },
+      },
+    })
+    render(<VisitorsClient />)
+    await waitFor(() => expect(screen.getByText('오늘 방문자 (KST)')).toBeInTheDocument())
+    // 89 vs 64 → ▲39%, not ▼51% against the full 182
+    expect(screen.getByText(/어제 이 시각까지 64/)).toBeInTheDocument()
+    expect(screen.getByText(/▲39%/)).toBeInTheDocument()
+    expect(screen.queryByText(/▼51%/)).not.toBeInTheDocument()
+    expect(screen.getByText('어제 전체 182')).toBeInTheDocument()
+  })
+
   it('renders the notReady state', async () => {
     fetchOnce({
       data: {

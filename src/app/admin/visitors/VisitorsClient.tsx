@@ -24,6 +24,8 @@ interface VisitorsData {
     loggedInVisits: number
     anonymousVisits: number
     yesterdayVisits: number
+    /** 어제 00:00(KST)부터 어제 같은 시각까지. */
+    yesterdaySameTimeVisits?: number
   }
   realtime?: { active: number; pageviews: number }
   conversion?: { visits: number; signups: number; rate: number }
@@ -163,29 +165,36 @@ export default function VisitorsClient() {
                       {num(data.today.loggedInVisits)}
                     </span>
                   </div>
-                  <div className="mt-0.5 text-stone-400">
-                    어제 {num(data.today.yesterdayVisits)}
-                    {data.today.yesterdayVisits > 0 && (
-                      <span
-                        className={
-                          data.today.visits >= data.today.yesterdayVisits
-                            ? ' text-emerald-300'
-                            : ' text-rose-300'
-                        }
-                      >
-                        {' '}
-                        ({data.today.visits >= data.today.yesterdayVisits ? '▲' : '▼'}
-                        {Math.abs(
-                          Math.round(
-                            ((data.today.visits - data.today.yesterdayVisits) /
-                              data.today.yesterdayVisits) *
-                              100
-                          )
+                  {(() => {
+                    // 오늘(지금까지)은 어제 같은 시각까지와 비교 — 어제 전체와 비교하면
+                    // 아침마다 '급감'으로 보인다. 예전 응답(필드 없음)이면 어제 전체.
+                    const base = data.today.yesterdaySameTimeVisits ?? data.today.yesterdayVisits
+                    const sameTime = typeof data.today.yesterdaySameTimeVisits === 'number'
+                    return (
+                      <>
+                        <div className="mt-0.5 text-stone-400">
+                          {sameTime ? '어제 이 시각까지' : '어제'} {num(base)}
+                          {base > 0 && (
+                            <span
+                              className={
+                                data.today.visits >= base ? ' text-emerald-300' : ' text-rose-300'
+                              }
+                            >
+                              {' '}
+                              ({data.today.visits >= base ? '▲' : '▼'}
+                              {Math.abs(Math.round(((data.today.visits - base) / base) * 100))}
+                              %)
+                            </span>
+                          )}
+                        </div>
+                        {sameTime && (
+                          <div className="mt-0.5 text-stone-500">
+                            어제 전체 {num(data.today.yesterdayVisits)}
+                          </div>
                         )}
-                        %)
-                      </span>
-                    )}
-                  </div>
+                      </>
+                    )
+                  })()}
                 </div>
               </div>
             </div>
@@ -249,7 +258,7 @@ export default function VisitorsClient() {
           {/* 일별 추이 */}
           <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
             <h2 className="mb-4 text-sm font-semibold text-stone-700">
-              일별 순방문 (비로그인/로그인)
+              일별 순방문 (비로그인/로그인) · 한국시간 기준
             </h2>
             {data.daily.length === 0 ? (
               <p className="py-6 text-center text-sm text-stone-400">
@@ -388,7 +397,8 @@ export default function VisitorsClient() {
           <p className="text-[12px] leading-relaxed text-stone-400">
             ※ 방문자는 쿠키 없이 “일별 회전 익명 해시”로 집계합니다(원본 IP·UA 미저장, 개인 식별
             불가). 같은 사람도 날짜가 다르면 다른 방문으로 세므로 “순방문”은 일(日) 기준입니다.
-            봇/크롤러와 어드민 경로는 제외됩니다.
+            날짜·오늘·시간대는 한국시간 기준이며, 해시는 UTC 자정(한국 오전 9시)에 바뀌어 그 시각을
+            걸쳐 머문 방문자는 하루에 두 번 셀 수 있습니다. 봇/크롤러와 어드민 경로는 제외됩니다.
           </p>
         </div>
       ) : null}
