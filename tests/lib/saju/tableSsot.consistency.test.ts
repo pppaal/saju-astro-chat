@@ -518,7 +518,8 @@ const CASES: Case[] = [
     name: 'EL2KEY',
     kind: 'record',
     expected: ELEMENT_KO_TO_KEY,
-    via: 'ELEMENT_KO_TO_KEY',
+    // 합화 노트가 원소 개수 추론('化 미완 가능')을 빼면서 쓰는 곳이 없어졌다 — 교체 대신 삭제.
+    removed: true,
   },
   {
     files: ['src/lib/report/local-report-generator.ts'],

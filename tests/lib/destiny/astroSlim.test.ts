@@ -122,3 +122,38 @@ describe('slimAstroSelf — transit header carries no verdict word', () => {
     expect(ko).not.toMatch(/강한/)
   })
 })
+
+// 출생시각 미상(doctrine-F4 · correctness-F1): 진행 태양·달은 출생일 00:00~23:59 범위('~'),
+// 식 접촉의 빠른 점은 '~' 표지를 살린다.
+describe('slimAstroSelf — time unknown: progression range and ~ eclipse contacts', () => {
+  const prog = [
+    '[Secondary Progression — 2026-12-07]',
+    "Progressed Sun range: Virgo 22°41' – Virgo 23°40'",
+    "Progressed Moon range: Taurus 24°05' – Gemini 9°12'",
+    "Progressed Mercury: Leo 3°10'",
+    '',
+  ].join('\n')
+
+  it('EN: P-Sun~ same sign once, P-Moon~ across signs names both', () => {
+    const en = slimAstroSelf(prog, { locale: 'en', year: 2026 })
+    expect(en).toContain('progression: P-Sun~ Virgo 22°–23° / P-Moon~ Taurus 24°–Gemini 9°')
+    expect(en).not.toMatch(/P-Moon \w+ \d+°/)
+  })
+
+  it('KO pair: 진행 달~ 범위', () => {
+    const ko = slimAstroSelf(prog, { locale: 'ko', year: 2026 })
+    expect(ko).toContain('2차진행: 진행 태양~ 처녀 22°–23° / 진행 달~ 황소 24°–쌍둥이 9°')
+  })
+
+  it('~ on a varying point survives the eclipse slim (EN/KO)', () => {
+    const block = [
+      '[Upcoming Eclipses — 12개월, 본명 접촉 (orb 3°)]',
+      '일식 2027-02-07 annular Aquarius 17°: opposition ~Sun 1.88°; square Saturn 0.40°',
+      '',
+    ].join('\n')
+    expect(slimAstroSelf(block, { locale: 'en', year: 2026 })).toContain(
+      '  2027-02-07 annular solar Aquarius 17°: ~Sun [opposition] 1.88°, Saturn [square] 0.40°'
+    )
+    expect(slimAstroSelf(block, { locale: 'ko', year: 2026 })).toContain('~태양 [대립] 1.88°')
+  })
+})

@@ -24,6 +24,7 @@ import { findFixedStarConjunctions } from '@/lib/astrology/foundation/fixedStars
 import { findEclipseImpact, getEclipsesBetween } from '@/lib/astrology/foundation/eclipses'
 import { findHouseForLongitude } from '@/lib/astrology/foundation/shared'
 import { isPlaceDependentPoint } from '@/lib/astrology/foundation/placeMask'
+import { variesOverBirthDay } from '@/lib/destiny/natalMoonRange'
 import type { NatalInput } from '@/lib/astrology/foundation/types'
 import { SIGN_KO_TO_EN } from '@/lib/astrology/signLabels'
 import { getDateComponentsInTimezone, getWeekdayInTimezone } from '@/lib/datetime'
@@ -341,11 +342,21 @@ export async function formatAstroSelf(input: AstroSelfInput): Promise<string> {
       // placeUnreliable 면 본명 앵글·앵글 파생점 접촉을 빼고 식점 하우스도 적지 않는다 — 하우스는
       // 폴백 커스프의 산물이다(재감사 AC-2·CNS-2). 하우스 미매칭(0)도 적지 않는다. 남교점은
       // 북교점의 거울(합↔대립·사각↔사각)이라 같은 접촉을 두 번 싣지 않게 뺀다.
+      // 출생시각 미상이면 본명 달 접촉도 뺀다 — 달은 출생일 하루 ~13° 라 정오 앵커 orb 는 시각에
+      // 따라 0–7° 어디든 된다(트랜짓 줄과 같은 규칙). 하루 ≥0.5° 움직이는 빠른 점(태양·수성·금성·
+      // 화성)은 '~'(출생일 중 변동 — orb 근사)를 붙인다.
+      const timeUnknown = !!input.birthTimeUnknown
+      const speedOf = new Map(chart.planets.map((p) => [p.name, p.speed]))
       const impacts = findEclipseImpact(
         chart,
         inWindow.map(({ e }) => e),
         3.0
-      ).filter((imp) => !masked(imp.affectedPoint) && imp.affectedPoint !== 'South Node')
+      ).filter(
+        (imp) =>
+          !masked(imp.affectedPoint) &&
+          imp.affectedPoint !== 'South Node' &&
+          !(timeUnknown && imp.affectedPoint === 'Moon')
+      )
       out.push('[Upcoming Eclipses — 12개월, 본명 접촉 (orb 3°)]')
       for (const { e, day } of inWindow) {
         const kind = e.kind ?? (e.type === 'solar' ? 'partial' : 'penumbral')
@@ -353,7 +364,11 @@ export async function formatAstroSelf(input: AstroSelfInput): Promise<string> {
         const houseStr = house > 0 ? ` (House ${house})` : ''
         const contacts = impacts
           .filter((imp) => imp.eclipse === e)
-          .map((imp) => `${imp.aspectType} ${label(imp.affectedPoint)} ${imp.orb.toFixed(2)}°`)
+          .map((imp) => {
+            const varies =
+              timeUnknown && variesOverBirthDay(imp.affectedPoint, speedOf.get(imp.affectedPoint))
+            return `${imp.aspectType} ${varies ? '~' : ''}${label(imp.affectedPoint)} ${imp.orb.toFixed(2)}°`
+          })
         out.push(
           `${e.type === 'solar' ? '일식' : '월식'} ${day} ${kind} ${sign(e.sign)} ${e.degree}°${houseStr}: ${contacts.length ? contacts.join('; ') : 'none'}`
         )
@@ -449,8 +464,39 @@ export async function formatAstroSelf(input: AstroSelfInput): Promise<string> {
       // 주요 행성만 (Sun~Mars + Asc + MC)
       const major = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars']
       const lines: string[] = []
+      // 출생시각 미상 — 진행 위치도 출생 순간에서 나오므로 정오 앵커 한 값이 아니라 출생일
+      // 00:00·23:59 로 진행한 두 값의 범위를 싣는다(본명 달 줄과 같은 규칙, 진행 달은 ~12° 폭).
+      const ranged = new Map<string, string>()
+      if (input.birthTimeUnknown) {
+        const targetDate = localDateIn(input.now ?? new Date(), input.timeZone)
+        const [early, late] = await Promise.all(
+          [
+            [0, 0],
+            [23, 59],
+          ].map(([hour, minute]) =>
+            calculateSecondaryProgressions({
+              natal: { ...input.natalInput!, hour, minute },
+              targetDate,
+            })
+          )
+        )
+        for (const name of ['Sun', 'Moon']) {
+          const a = early.planets.find((p) => p.name === name)
+          const b = late.planets.find((p) => p.name === name)
+          if (a && b)
+            ranged.set(
+              name,
+              `Progressed ${label(name)} range: ${sign(a.sign)} ${a.degree}°${String(a.minute).padStart(2, '0')}' – ${sign(b.sign)} ${b.degree}°${String(b.minute).padStart(2, '0')}'`
+            )
+        }
+      }
       for (const pl of prog.planets) {
         if (!major.includes(pl.name)) continue
+        const r = ranged.get(pl.name)
+        if (r) {
+          lines.push(r)
+          continue
+        }
         lines.push(
           `Progressed ${label(pl.name)}: ${sign(pl.sign)} ${pl.degree}°${pl.minute.toString().padStart(2, '0')}'${pl.retrograde ? ' R' : ''}`
         )

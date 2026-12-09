@@ -340,6 +340,10 @@ describe('formatSajuSynastry', () => {
 // (출력 본문은 한자 괄호를 걷어 내므로 줄 머리 'A 일지 기준 도화 자리' 로 판정.)
 describe('formatSajuSynastry — 도화 cross follows DOHWA_BY_DAY_BRANCH', () => {
   const BRANCHES = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥']
+  const READINGS = ['자', '축', '인', '묘', '진', '사', '오', '미', '신', '유', '술', '해']
+  const HANGUL: Record<string, string> = Object.fromEntries(
+    BRANCHES.map((b, i) => [b, READINGS[i]])
+  )
   it.each(BRANCHES)('A day branch %s: fires only on the canon 도화 seat', (db) => {
     const seat = DOHWA_BY_DAY_BRANCH[db]
     expect(seat).toBeDefined()
@@ -348,8 +352,36 @@ describe('formatSajuSynastry — 도화 cross follows DOHWA_BY_DAY_BRANCH', () =
         pillarsA: pillars(['甲', db], ['甲', db], ['甲', db], ['甲', db]),
         pillarsB: pillars(['乙', target], ['乙', target], ['乙', target], ['乙', target]),
       })
-      expect(out.includes('A 일지 기준 도화 자리'), `${db}→${target}`).toBe(target === seat)
+      // KO 출력은 지지를 한글 음으로 싣는다(子→자). 일지·도화 자리·적중 지지가 모두 사실로 남는다.
+      expect(
+        out.includes(
+          `A 일지 ${HANGUL[db]} 기준 도화 자리 ${HANGUL[seat]} → B 일지 ${HANGUL[seat]} 적중`
+        ),
+        `${db}→${target}`
+      ).toBe(target === seat)
     }
+  })
+
+  // 도화·홍염·천을 사실(일지·기준 자리·적중 지지)은 괄호 밖에 있어 stripAux 를 통과하고,
+  // EN 에 "magnetic pull / charm trigger / romance intensity / benefic protection" 같은
+  // 판정 꼬리가 없다(doctrine-F5). 픽스처 P1: A 庚辰 일 / B 辛酉 일.
+  it('P1 EN: peach-blossom / Red Charm / Benefactor facts survive stripAux, no verdict tails', () => {
+    const out = stripAux(
+      formatSajuSynastry({
+        pillarsA: pillars(['庚', '午'], ['辛', '巳'], ['庚', '辰'], ['癸', '未']),
+        pillarsB: pillars(['戊', '辰'], ['壬', '戌'], ['辛', '酉'], ['壬', '辰']),
+        lang: 'en',
+      })
+    )
+    // A 일지 辰 → 申子辰 三合 의 도화 자리 酉 → B 일지 酉
+    expect(out).toContain('A day-branch 辰 → peach-blossom seat 酉 hits B day-branch 酉')
+    // B 일간 辛 → 천을귀인 寅·午 → A 년지 午
+    expect(out).toMatch(/B day-master 辛 → .+ 寅·午 hits A year-branch 午/)
+    expect(out).not.toMatch(
+      /magnetic pull|charm trigger|romance intensity|benefic protection|sensuality/i
+    )
+    // 한 글자 기둥 약자(Y-/M-/D-/H-) 대신 year/month/day/hour 를 쓴다.
+    expect(out).not.toMatch(/\b[YMDH]-(stem|branch)\b/)
   })
 })
 
@@ -382,7 +414,7 @@ describe('formatSajuSynastry — 오행 카운트·공망 쌍이 stripAux 를 �
     // A 庚辰 → 甲戌旬 공망 申酉 (B 일지 酉 적중) · B 辛酉 → 甲寅旬 공망 子丑 (A 지지 적중 없음)
     const out = formatSajuSynastry({ ...P1, lang: 'en' })
     expect(lineOf(out, 'void cross')).toBe(
-      'void cross: A void 申酉 · B void 子丑 · A void → B D-branch 酉'
+      'void cross: A void 申酉 · B void 子丑 · A void → B day-branch 酉'
     )
     // 판정 꼬리는 이 두 줄에서 사라진다 (블록의 다른 줄 글로스는 이 항목 범위 밖).
     for (const head of ['element totals', 'void cross']) {
@@ -416,14 +448,14 @@ describe('formatSajuSynastry — 오행 카운트·공망 쌍이 stripAux 를 �
   it('실명 라벨이면 공망 쌍·적중에 이름이 붙는다', () => {
     const out = formatSajuSynastry({ ...P1, nameA: 'Mina', nameB: 'Joon', lang: 'en' })
     expect(lineOf(out, 'void cross')).toBe(
-      'void cross: A·Mina void 申酉 · B·Joon void 子丑 · A·Mina void → B·Joon D-branch 酉'
+      'void cross: A·Mina void 申酉 · B·Joon void 子丑 · A·Mina void → B·Joon day-branch 酉'
     )
   })
 
   it('stripAux 는 ` · ` 로 이은 사실 줄을 그대로 두고 괄호 글로스만 지운다', () => {
     const facts = [
       'element totals Wood 0 / Fire 2 / Earth 6 / Metal 5 / Water 3 · A: Wood 0 Fire 2 Earth 2 Metal 3 Water 1 · B: Wood 0 Fire 0 Earth 4 Metal 2 Water 2',
-      'void cross: A void 申酉 · B void 子丑 · A void → B D-branch 酉',
+      'void cross: A void 申酉 · B void 子丑 · A void → B day-branch 酉',
       '오행 합산 목0 화2 토6 금5 수3 · A 목0화2토2금3수1 · B 목0화0토4금2수2',
       '공망 cross: A공망 申酉 · B공망 子丑 · A공망 → B 일지 酉',
     ].join('\n')

@@ -63,3 +63,16 @@ export function moonRangeOverBirthDay(input: MoonRangeInput): MoonDayRange | nul
 export function formatMoonPoint(p: MoonPoint, sign: string = p.sign): string {
   return `${sign} ${p.degree}°${String(p.minute).padStart(2, '0')}'`
 }
+
+/**
+ * 출생시각 미상일 때 '~'(출생일 중 변동)를 다는 본명 점의 하루 이동 하한(°/일).
+ * 태양(~1°)·수성(~0–2°)·금성(~0–1.3°)·화성(~0–0.8°)처럼 빠른 점은 정오 앵커 위치가 시각에 따라
+ * ±0.25° 넘게 달라져, 그 점과의 orb·정확 날짜(느린 트랜짓이면 몇 주)가 근사다. 목성 이하 느린
+ * 점·추가점(속도 없음)은 해당 없음. 달은 늘 해당(하루 ~13°).
+ */
+export const VARIES_DEG_PER_DAY = 0.5
+
+/** 출생시각 미상에서 이 본명 점의 위치가 출생일 하루 동안 크게 변하는가(속도는 본명 차트 값). */
+export function variesOverBirthDay(name: string, speed: number | undefined): boolean {
+  return name === 'Moon' || Math.abs(speed ?? 0) >= VARIES_DEG_PER_DAY
+}

@@ -161,7 +161,11 @@ export function slimAstroSelf(block: string, opts: { locale: SlimLocale; year: n
                   .split('; ')
                   .map((c) => ECL_CONTACT.exec(c))
                   .filter((m): m is RegExpExecArray => !!m)
-                  .map(([, asp, tgt, orb]) => `${pko(tgt, l)} ${sym(asp, l)} ${orb}°`)
+                  // '~점'(출생시각 미상, 출생일 중 변동)은 표지를 살려 이름만 로케일로.
+                  .map(([, asp, tgt, orb]) => {
+                    const v = tgt.startsWith('~')
+                    return `${v ? '~' : ''}${pko(v ? tgt.slice(1) : tgt, l)} ${sym(asp, l)} ${orb}°`
+                  })
           // (H{n}) 는 *일·월식이 떨어지는 본인 하우스* — 본명 행성 자체의 하우스와 다를 수 있어
           // 라벨로 구분. 하우스가 없으면(placeUnreliable) 태그 자체를 붙이지 않는다.
           const houseTag = house ? ` (${l === 'ko' ? `식점 H${house}` : `eclipse@H${house}`})` : ''
@@ -225,12 +229,22 @@ export function slimAstroSelf(block: string, opts: { locale: SlimLocale; year: n
     // ── Secondary Progression → one line ──────────────────────────────
     if (name.includes('Secondary Progression')) {
       const parts: string[] = []
+      const pName = (p: string) => (l === 'ko' ? (p === 'Sun' ? '진행 태양' : '진행 달') : `P-${p}`)
       for (const b of body) {
         const m = b.match(/^Progressed (Sun|Moon):\s*([A-Za-z]+)\s*(\d+)/)
-        if (m)
-          parts.push(
-            `${l === 'ko' ? (m[1] === 'Sun' ? '진행 태양' : '진행 달') : `P-${m[1]}`} ${sko(m[2], l)} ${m[3]}°`
-          )
+        if (m) {
+          parts.push(`${pName(m[1])} ${sko(m[2], l)} ${m[3]}°`)
+          continue
+        }
+        // 출생시각 미상 — 출생일 00:00~23:59 로 진행한 범위('~' = 출생일 중 변동). 같은 사인이면
+        // 사인은 한 번만(전갈 3°–15°), 넘어가면 둘 다(전갈 27°–사수 9°).
+        const r = b.match(
+          /^Progressed (Sun|Moon) range:\s*([A-Za-z]+) (\d+)°\d+' – ([A-Za-z]+) (\d+)°\d+'$/
+        )
+        if (r) {
+          const end = r[4] === r[2] ? `${r[5]}°` : `${sko(r[4], l)} ${r[5]}°`
+          parts.push(`${pName(r[1])}~ ${sko(r[2], l)} ${r[3]}°–${end}`)
+        }
       }
       if (parts.length) out.push(`${l === 'ko' ? '2차진행' : 'progression'}: ${parts.join(' / ')}`)
       i = j

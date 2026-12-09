@@ -61,7 +61,9 @@ const EN_TO_FACT: Record<string, string> = {
 /** 포매터(EN) 지지 줄 → `${aPos}${bPos}` → 태그 집합. */
 function formatterBranchTags(out: string): Map<string, string[]> {
   const m = new Map<string, string[]>()
-  const re = /^A ([YMDH])-branch (.) ↔ B ([YMDH])-branch (.) — \2\4 (.+)$/
+  // 포매터 EN 은 기둥을 year/month/day/hour 로 쓴다 → facts 의 Y/M/D/H 키로 접는다.
+  const POS1: Record<string, string> = { year: 'Y', month: 'M', day: 'D', hour: 'H' }
+  const re = /^A (year|month|day|hour)-branch (.) ↔ B (year|month|day|hour)-branch (.) — \2\4 (.+)$/
   for (const line of out.split('\n')) {
     const hit = line.match(re)
     if (!hit) continue
@@ -69,7 +71,7 @@ function formatterBranchTags(out: string): Map<string, string[]> {
       .replace(/ combined$/, '')
       .split('+')
       .map((t) => EN_TO_FACT[t] ?? `?${t}`)
-    m.set(`${hit[1]}${hit[3]}`, tags.sort())
+    m.set(`${POS1[hit[1]]}${POS1[hit[3]]}`, tags.sort())
   }
   return m
 }
@@ -126,7 +128,7 @@ describe('원진 — facts (chart/free report) equal the counselor formatter, ce
     })
     // 상담사 포매터도 같은 칸을 원진으로 부른다.
     expect(formatSajuSynastry({ pillarsA: A, pillarsB: B, lang: 'en' })).toContain(
-      'A D-branch 寅 ↔ B D-branch 酉 — 寅酉 resentment'
+      'A day-branch 寅 ↔ B day-branch 酉 — 寅酉 resentment'
     )
   })
 

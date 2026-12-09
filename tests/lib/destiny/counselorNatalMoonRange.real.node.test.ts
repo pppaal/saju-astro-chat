@@ -49,7 +49,7 @@ describeRealEphemeris('counselor natal Moon range when birth time is unknown (R2
   })
 
   it('EN: range line, ~ on Moon aspects, legend explains ~, V1 group names', async () => {
-    const { stable } = await buildDestinyContext(C, NOW, 'en', undefined, ASTRO_ONLY)
+    const { stable, daily } = await buildDestinyContext(C, NOW, 'en', undefined, ASTRO_ONLY)
     expect(stable).toContain(
       "  Moon~ Gemini 19°32'–Cancer 2°08' over the birth day (noon Gemini 25°52')"
     )
@@ -58,10 +58,20 @@ describeRealEphemeris('counselor natal Moon range when birth time is unknown (R2
     expect(stable).toContain('natal tight (0-2°):')
     expect(stable).toContain('natal wide (2-5°):')
     expect(stable).toContain('  ~Moon [opposition] Saturn 0.4°')
-    expect(stable).toContain('  ~Moon [sextile] Mercury 4.8°')
+    // 출생일 하루 동안 0.5°/일 이상 움직이는 점(태양·수성·금성)도 '~' — 정오 기준 오브는 시각에 따라 변한다.
+    expect(stable).toContain('  ~Moon [sextile] ~Mercury 4.8°')
+    expect(stable).toContain('  ~Venus [opposition] Uranus 3.5°')
     // 달 각은 전부 '~' 가 붙는다.
     expect(stable).not.toMatch(/^ {2}(Moon|\S+ \[\w+\] Moon) /m)
+    // 빠른 점은 앞뒤 어느 쪽이든 '~' 없이 나오지 않는다(느린 행성 Saturn/Uranus 는 그대로).
+    expect(stable).not.toMatch(/^ {2}(Sun|Mercury|Venus) \[/m)
+    expect(stable).not.toMatch(/^ {2}\S+ \[\w+\] (Sun|Mercury|Venus) /m)
     expect(stable).toContain(' / ~ = varies over the birth day (time unknown)')
+    // 진행 태양·달도 출생일 00:00~23:59 범위 — 정오 한 값의 정밀도를 싣지 않는다(doctrine-F4).
+    expect(daily).toMatch(
+      /^progression: P-Sun~ \w+ \d+°–(\w+ )?\d+° \/ P-Moon~ \w+ \d+°–(\w+ )?\d+°$/m
+    )
+    expect(daily).not.toMatch(/P-Moon \w+ \d+°/)
     expect(stable).toContain(
       '- astro symbols: R retrograde / (t) current transit / P-Sun, P-Moon = secondary progression / [domicile]/[exaltation]/[detriment]/[fall] = essential dignity'
     )

@@ -1,8 +1,8 @@
 /**
  * counselorTiming — 상담사 점성 타이밍 줄의 순수 포매터 (A13 트랜짓 · A08 ZR · A21 생애주기).
  *
- * 판정 없이 날짜 달린 사실만: 접근/분리, 정지 날짜와 그 뒤의 접근/분리, 가장 가까운 날,
- * 오브 안 마지막 날, ZR 기간, 생애주기 통과. 날짜는 하나의 타임라인 — 보는 사람의 해 안이면
+ * 판정 없이 날짜 달린 사실만: 접근/분리, 오늘 뒤 3° 창 안의 정확·정지(그 뒤 접근/분리) 날짜,
+ * 3° 를 벗어나는 날, ZR 기간, 생애주기 통과. 날짜는 하나의 타임라인 — 보는 사람의 해 안이면
  * MM-DD, 아니면 YYYY-MM-DD. 실제 천체력 값은 counselorTiming.real.node 에서 본다.
  */
 import { describe, it, expect } from 'vitest'
@@ -10,6 +10,7 @@ import {
   formatLifecycleLine,
   formatTransitRows,
   formatZrLine,
+  periodDaysIn,
   type TransitRow,
 } from '@/lib/destiny/counselorTiming'
 
@@ -23,28 +24,69 @@ const ROWS: TransitRow[] = [
     type: 'square',
     orb: 0.12,
     applying: false,
-    closest: '2026-12-07',
-    inOrbTo: '2027-04-11',
+    inOrbTo: '2027-03-11',
   },
   {
+    // 역행 중 분리 → 정지 → 다시 접근해 정확 → 3° 이탈
     transit: 'Saturn',
     natal: 'Uranus',
     type: 'square',
     orb: 1.24,
     applying: false,
-    station: { day: '2026-12-11', applyingAfter: true },
-    closest: '2027-01-17',
-    inOrbTo: '2027-03-18',
+    events: [
+      { kind: 'station', day: '2026-12-11', applyingAfter: true, orb: 1.25 },
+      { kind: 'exact', day: '2027-01-17' },
+    ],
+    inOrbTo: '2027-02-21',
   },
   {
+    // 정확각에 못 미치고 정지 → 분리: 그 순간의 오브가 이 통과의 최소
     transit: 'Saturn',
     natal: 'Neptune',
     type: 'square',
     orb: 0.1,
     applying: true,
-    station: { day: '2026-12-11', applyingAfter: false },
-    closest: '2026-12-11',
-    inOrbTo: '2027-03-07',
+    events: [{ kind: 'station', day: '2026-12-11', applyingAfter: false, orb: 0.08 }],
+    inOrbTo: '2027-02-08',
+  },
+  {
+    // 정확 통과 → 정지 → 다시 정확 (다중 통과 — 다가오는 정확을 빠뜨리지 않는다)
+    transit: 'Uranus',
+    natal: 'Jupiter',
+    type: 'conjunction',
+    orb: 0.6,
+    applying: true,
+    events: [
+      { kind: 'exact', day: '2026-12-21' },
+      { kind: 'station', day: '2027-02-08', applyingAfter: true, orb: 0.97 },
+      { kind: 'exact', day: '2027-03-28' },
+    ],
+    inOrbTo: '2027-05-25',
+  },
+  {
+    // 교점의 흔들림 — 이어지는 정확 통과는 한 항목
+    transit: 'True Node',
+    natal: 'Lilith',
+    type: 'square',
+    orb: 1.8,
+    applying: true,
+    events: [
+      { kind: 'exact', day: '2026-12-26' },
+      { kind: 'exact', day: '2026-12-29' },
+      { kind: 'exact', day: '2027-01-01' },
+    ],
+    inOrbTo: '2027-04-10',
+  },
+  {
+    // 출생시각 미상 — 하루 ≥0.5° 움직이는 본명 점은 '~'
+    transit: 'Sun',
+    natal: 'Sun',
+    natalVaries: true,
+    type: 'trine',
+    orb: 0.7,
+    applying: true,
+    events: [{ kind: 'exact', day: '2026-12-08' }],
+    inOrbTo: '2026-12-11',
   },
   {
     transit: 'Sun',
@@ -52,7 +94,7 @@ const ROWS: TransitRow[] = [
     type: 'trine',
     orb: 2.5,
     applying: false,
-    inOrbTo: '2026-12-09',
+    inOrbTo: '2026-12-07',
   },
 ]
 
@@ -62,29 +104,35 @@ const VERDICT_EN =
 const VERDICT_KO = /좋|나쁜|나쁨|강한|약한|유리|불리|길하|흉하|점수|등급/
 
 describe('formatTransitRows (A13)', () => {
-  it('EN — status, station, closest, in-orb end on one timeline; Moon tagged (today) only', () => {
+  it('EN — status, then exact/station events in time order, 3° exit; Moon tagged (today) only', () => {
     expect(formatTransitRows(ROWS, 'en', TODAY)).toEqual([
       'transits (orb≤3°):',
       '  Moon(t) [sextile] Moon 0.0° (today)',
-      '  Node(t) [square] Fortune 0.1° separating · closest 12-07 · in orb to 2027-04-11',
-      '  Saturn(t) [square] Uranus 1.2° separating, applying after station 12-11 · closest 2027-01-17 · in orb to 2027-03-18',
-      '  Saturn(t) [square] Neptune 0.1° applying, separating after station 12-11 · closest 12-11 · in orb to 2027-03-07',
-      '  Sun(t) [trine] Venus 2.5° separating · in orb to 12-09',
+      '  Node(t) [square] Fortune 0.1° separating · in orb to 2027-03-11',
+      '  Saturn(t) [square] Uranus 1.2° separating · station 12-11 → applying · exact 2027-01-17 · in orb to 2027-02-21',
+      '  Saturn(t) [square] Neptune 0.1° applying · station 12-11 (0.1°) → separating · in orb to 2027-02-08',
+      '  Uranus(t) [conjunction] Jupiter 0.6° applying · exact 12-21 · station 2027-02-08 → applying · exact 2027-03-28 · in orb to 2027-05-25',
+      '  Node(t) [square] Lilith 1.8° applying · exact 12-26, 12-29, 2027-01-01 · in orb to 2027-04-10',
+      '  Sun(t) [trine] ~Sun 0.7° applying · exact 12-08 · in orb to 12-11',
+      '  Sun(t) [trine] Venus 2.5° separating · in orb to 12-07',
     ])
   })
 
-  it('KO — 접근/분리 · 정지 후 · 가장 가까움 · 까지 오브 내', () => {
+  it('KO — 접근/분리 · 정확 · 정지 → 접근/분리 · 까지 오브 내', () => {
     expect(formatTransitRows(ROWS, 'ko', TODAY)).toEqual([
       '트랜짓 (오브≤3°):',
       '  달(t) [협력] 달 0.0° (오늘)',
-      '  북교점(t) [긴장] 포르투나 0.1° 분리 · 가장 가까움 12-07 · 2027-04-11까지 오브 내',
-      '  토성(t) [긴장] 천왕성 1.2° 분리, 12-11 정지 후 다시 접근 · 가장 가까움 2027-01-17 · 2027-03-18까지 오브 내',
-      '  토성(t) [긴장] 해왕성 0.1° 접근, 12-11 정지 후 분리 · 가장 가까움 12-11 · 2027-03-07까지 오브 내',
-      '  태양(t) [조화] 금성 2.5° 분리 · 12-09까지 오브 내',
+      '  북교점(t) [긴장] 포르투나 0.1° 분리 · 2027-03-11까지 오브 내',
+      '  토성(t) [긴장] 천왕성 1.2° 분리 · 정지 12-11 → 접근 · 정확 2027-01-17 · 2027-02-21까지 오브 내',
+      '  토성(t) [긴장] 해왕성 0.1° 접근 · 정지 12-11 (0.1°) → 분리 · 2027-02-08까지 오브 내',
+      '  천왕성(t) [결합] 목성 0.6° 접근 · 정확 12-21 · 정지 2027-02-08 → 접근 · 정확 2027-03-28 · 2027-05-25까지 오브 내',
+      '  북교점(t) [긴장] 릴리스 1.8° 접근 · 정확 12-26, 12-29, 2027-01-01 · 2027-04-10까지 오브 내',
+      '  태양(t) [조화] ~태양 0.7° 접근 · 정확 12-08 · 12-11까지 오브 내',
+      '  태양(t) [조화] 금성 2.5° 분리 · 12-07까지 오브 내',
     ])
   })
 
-  it('a row without a calendar run keeps orb + status only', () => {
+  it('a row with no event and no exit found keeps orb + status only', () => {
     const [, row] = formatTransitRows(
       [{ transit: 'Mars', natal: 'Ascendant', type: 'trine', orb: 1.04, applying: true }],
       'en',
@@ -142,6 +190,30 @@ describe('formatZrLine (A08)', () => {
 
   it('no period → null', () => {
     expect(formatZrLine([], 'en', TODAY)).toBeNull()
+  })
+})
+
+describe('periodDaysIn (A08 — ZR instants → birth-tz dates, inclusive end)', () => {
+  // ZR 경계 = 생일 정오 UTC + 년 × 365.25일. 1990-05-15 생: L1 27세 = 2017-05-15T06:00Z,
+  // 57세 = 2047-05-15T18:00Z(서울 2047-05-16 03:00 — 다음 기간의 첫날).
+  it('Seoul: start = civil date of the start instant; end = the day before the next period starts', () => {
+    expect(
+      periodDaysIn('2017-05-15T06:00:00.000Z', '2047-05-15T18:00:00.000Z', 'Asia/Seoul')
+    ).toEqual({ start: '2017-05-15', end: '2047-05-15' })
+  })
+
+  it('not the UTC date slice — the same instants read in Los Angeles', () => {
+    // 2017-05-15T06:00Z = LA 05-14 23:00, 2047-05-15T18:00Z = LA 05-15 11:00 → 끝은 05-14.
+    expect(
+      periodDaysIn('2017-05-15T06:00:00.000Z', '2047-05-15T18:00:00.000Z', 'America/Los_Angeles')
+    ).toEqual({ start: '2017-05-14', end: '2047-05-14' })
+  })
+
+  it('consecutive periods tile the calendar with no shared day (same ~ meaning as saju windows)', () => {
+    const l1 = periodDaysIn('2017-05-15T06:00:00.000Z', '2047-05-15T18:00:00.000Z', 'Asia/Seoul')
+    const next = periodDaysIn('2047-05-15T18:00:00.000Z', '2072-05-15T00:00:00.000Z', 'Asia/Seoul')
+    expect(next.start).toBe('2047-05-16')
+    expect(l1.end < next.start).toBe(true)
   })
 })
 

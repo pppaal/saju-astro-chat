@@ -184,12 +184,14 @@ describe('compat counselor route — saju block reaches the LLM when a birth tim
     expect(block).toContain('day-master 辛=Metal')
     expect(block).toContain('Rob Wealth')
     // 년·월·일 3×3 지지 관계 — A 일지 辰 ↔ B 년지 辰 자형, ↔ B 월지 戌 충.
-    expect(block).toContain('A D-branch 辰 ↔ B Y-branch 辰')
-    expect(block).toContain('A D-branch 辰 ↔ B M-branch 戌')
+    expect(block).toContain('A day-branch 辰 ↔ B year-branch 辰')
+    expect(block).toContain('A day-branch 辰 ↔ B month-branch 戌')
     // B 의 시주는 어디에도 없다(정오 앵커 날조 금지). A 는 시각을 알아 시주가 남는다.
-    expect(block).not.toMatch(/B H-(stem|branch)/)
-    expect(block).not.toMatch(/B·Bob [^\n]*H-pillar/)
-    expect(block).toMatch(/A H-(stem|branch)/)
+    expect(block).not.toMatch(/B hour-(stem|branch)/)
+    expect(block).not.toMatch(/B·Bob [^\n]*hour-pillar/)
+    expect(block).toMatch(/A hour-(stem|branch)/)
+    // 기둥은 year/month/day/hour 로 쓴다 — 한 글자 약자(Y-/M-/D-/H-)는 없다.
+    expect(block).not.toMatch(/\b[YMDH]-(stem|branch|pillar)\b/)
   })
 
   it('EN, both times unknown: the block is non-empty and carries no hour pillar at all', async () => {
@@ -198,7 +200,7 @@ describe('compat counselor route — saju block reaches the LLM when a birth tim
     const block = sajuBlock(ctx, '== Synastry ==')
     expect(block.length).toBeGreaterThan(500)
     expect(block).toContain('day-master 庚=Metal')
-    expect(block).not.toMatch(/\bH-(stem|branch|pillar)\b/)
+    expect(block).not.toMatch(/\bhour-(stem|branch|pillar)\b/)
   })
 
   it('EN, a stale time string with timeUnknown=true still yields the 삼주 block (noon anchor, no hour)', async () => {
@@ -206,7 +208,7 @@ describe('compat counselor route — saju block reaches the LLM when a birth tim
     const ctx = await payloadFor([ANN, bobStale], 'en')
     const block = sajuBlock(ctx, '== Synastry ==')
     expect(block.length).toBeGreaterThan(500)
-    expect(block).not.toMatch(/B H-(stem|branch)/)
+    expect(block).not.toMatch(/B hour-(stem|branch)/)
   })
 
   it('KO, B time unknown: the Korean synastry block is in the payload', async () => {
@@ -224,7 +226,7 @@ describe('compat counselor route — saju block reaches the LLM when a birth tim
     const ctx = await payloadFor([ANN, bobKnown], 'en')
     const block = sajuBlock(ctx, '== Synastry ==')
     expect(block.length).toBeGreaterThan(500)
-    expect(block).toMatch(/B H-(stem|branch)|B·Bob [^\n]*H-/)
+    expect(block).toMatch(/B hour-(stem|branch)|B·Bob [^\n]*hour-/)
   })
 })
 

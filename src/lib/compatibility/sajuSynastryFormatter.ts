@@ -51,7 +51,8 @@ export * from './sajuSynastryData'
 export * from './sajuSynastryFacts'
 
 // ── EN render maps — 한국어 라벨이 영어 응답에 새지 않게 (lang==='en' 일 때만 사용) ──
-const PILLAR_LABELS_EN = ['Y', 'M', 'D', 'H'] as const
+// 기둥 이름은 단어로 — 운명 상담 컨텍스트(R1)와 같은 year/month/day/hour(한 글자 Y/M/D/H 는 안 쓴다).
+const PILLAR_LABELS_EN = ['year', 'month', 'day', 'hour'] as const
 const SIBSIN_GLOSS_EN: Record<string, string> = {
   비견: 'peer, ally',
   겁재: 'rivalry, cooperation',
@@ -311,8 +312,8 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
     if (aCheonul.includes(B[j].branch)) {
       important.push(
         L(
-          `${labelA}의 천을귀인(${aCheonul.join('·')}, 일간 ${aDay.stem}) → ${labelB} ${PILLAR_LABELS[j]}지 ${B[j].branch} 활성 → 길성 보호`,
-          `${labelA}'s ${SINSAL_EN.cheoneul}(${aCheonul.join('·')}, day-master ${aDay.stem}) → ${labelB} ${PL[j]}-branch ${B[j].branch} activated → benefic protection`
+          `${labelA} 일간 ${aDay.stem} 기준 천을귀인 ${aCheonul.join('·')} → ${labelB} ${PILLAR_LABELS[j]}지 ${B[j].branch} 적중`,
+          `${labelA} day-master ${aDay.stem} → ${SINSAL_EN.cheoneul} ${aCheonul.join('·')} hits ${labelB} ${PL[j]}-branch ${B[j].branch}`
         )
       )
     }
@@ -321,8 +322,8 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
     if (bCheonul.includes(A[i].branch)) {
       important.push(
         L(
-          `${labelB}의 천을귀인(${bCheonul.join('·')}, 일간 ${bDay.stem}) → ${labelA} ${PILLAR_LABELS[i]}지 ${A[i].branch} 활성 → 길성 보호`,
-          `${labelB}'s ${SINSAL_EN.cheoneul}(${bCheonul.join('·')}, day-master ${bDay.stem}) → ${labelA} ${PL[i]}-branch ${A[i].branch} activated → benefic protection`
+          `${labelB} 일간 ${bDay.stem} 기준 천을귀인 ${bCheonul.join('·')} → ${labelA} ${PILLAR_LABELS[i]}지 ${A[i].branch} 적중`,
+          `${labelB} day-master ${bDay.stem} → ${SINSAL_EN.cheoneul} ${bCheonul.join('·')} hits ${labelA} ${PL[i]}-branch ${A[i].branch}`
         )
       )
     }
@@ -560,7 +561,7 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
   // 8. 공망 cross — 한 쪽 공망이 상대 지지에 걸리는지(사실만).
   // 두 사람 공망 쌍은 괄호 밖 ` · ` 로 싣는다 — 예전엔 `(A void 申酉 / B void 子丑)` 괄호라
   // 최종 stripAux 가 쌍을 통째로 지웠다(B6). "공허·초연" 해석 꼬리·"(일지·강)" 강도 태그·
-  // "(공허 신호 약함)" 은 판정이라 싣지 않는다 — 일지 적중은 `일지`/`D-branch` 라벨로 남는다.
+  // "(공허 신호 약함)" 은 판정이라 싣지 않는다 — 일지 적중은 `일지`/`day-branch` 라벨로 남는다.
   {
     const aGong = gongmangOf(aDay.stem, aDay.branch)
     const bGong = gongmangOf(bDay.stem, bDay.branch)
@@ -609,17 +610,19 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
   // (정관/편관)이 부. 예전엔 4개를 성별 무관하게 다 올려 남자에게 "부성(남편성)",
   // 여자에게 "처성(아내성)" 을 팩트로 넘겼고 상담사가 그대로 읽었다(spouseStarsFor SSOT).
   // 일주(=배우자궁) 에 잡히면 가장 강한 신호.
+  // 역할 이름만(처성/부성) — 예전 괄호 뜻풀이('안정·가정' 등)는 판정성 글로스라 싣지 않고, 역할
+  // 이름 자체도 괄호에 있어 최종 stripAux 가 지웠다(doctrine-F5). 괄호 밖 사실로 둔다.
   const spouseRoleLabel: Record<string, string> = {
-    정재: '처성(안정·가정)',
-    편재: '처성(활달·자유)',
-    정관: '부성(책임·안정)',
-    편관: '부성(열정·자극)',
+    정재: '처성',
+    편재: '처성',
+    정관: '부성',
+    편관: '부성',
   }
   const spouseRoleLabelEn: Record<string, string> = {
-    정재: 'wife-star (stable·home)',
-    편재: 'wife-star (lively·free)',
-    정관: 'husband-star (responsible·stable)',
-    편관: 'husband-star (passion·spark)',
+    정재: 'wife-star',
+    편재: 'wife-star',
+    정관: 'husband-star',
+    편관: 'husband-star',
   }
   const roleD = (s: string) => (en ? (spouseRoleLabelEn[s] ?? '') : spouseRoleLabel[s])
   const sibsinCrossLines: string[] = []
@@ -638,9 +641,9 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
       if (spouseStars.has(s)) {
         const at =
           idx === 2
-            ? L('일주(배우자궁)', 'D-pillar(spouse-palace)')
+            ? L('일주(배우자궁)', 'day-pillar(spouse-palace)')
             : `${PL[idx]}${L('주', '-pillar')}`
-        hits.push(`${sibD(s)}(${roleD(s)}) ${L('→', 'at')} ${otherLabel} ${at} ${p.stem}`)
+        hits.push(`${sibD(s)} ${roleD(s)} ${L('→', 'at')} ${otherLabel} ${at} ${p.stem}`)
       }
       // 지지 본기 천간으로도 체크 — 지지 십성 보완.
       const branchStem = BRANCH_MAIN_STEM[p.branch]
@@ -649,10 +652,10 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
         if (spouseStars.has(sBr)) {
           const at =
             idx === 2
-              ? L('일지(배우자궁)', 'D-branch(spouse-palace)')
+              ? L('일지(배우자궁)', 'day-branch(spouse-palace)')
               : `${PL[idx]}${L('지', '-branch')}`
           hits.push(
-            `${sibD(sBr)}(${roleD(sBr)}) ${L('→', 'at')} ${otherLabel} ${at} ${p.branch}${L(`(본기 ${branchStem})`, `(main-qi ${branchStem})`)}`
+            `${sibD(sBr)} ${roleD(sBr)} ${L('→', 'at')} ${otherLabel} ${at} ${p.branch} ${L(`본기 ${branchStem}`, `main-qi ${branchStem}`)}`
           )
         }
       }
@@ -660,8 +663,8 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
     if (hits.length) {
       sibsinCrossLines.push(
         L(
-          `${fromLabel} 일간(${fromDay.stem}) 기준 ${otherLabel} 차트의 배우자성: ${hits.join(' · ')}`,
-          `spouse-stars in ${otherLabel}'s chart, relative to ${fromLabel} day-master(${fromDay.stem}): ${hits.join(' · ')}`
+          `${fromLabel} 일간 ${fromDay.stem} 기준 ${otherLabel} 차트의 배우자성: ${hits.join(' · ')}`,
+          `spouse-stars in ${otherLabel}'s chart, relative to ${fromLabel} day-master ${fromDay.stem}: ${hits.join(' · ')}`
         )
       )
     }
@@ -708,8 +711,8 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
         if (br === aDohwa) {
           shinsalCrossLines.push(
             L(
-              `${labelA} 일지(${aDayBr}) 기준 도화 자리(${aDohwa}) 가 ${labelB} ${PILLAR_LABELS[idx]}지(${br}) 에 적중 — 자석 끌림·매력 자극`,
-              `${labelA} day-branch(${aDayBr}) → peach-blossom seat(${aDohwa}) hits ${labelB} ${PL[idx]}-branch(${br}) — magnetic pull, charm trigger`
+              `${labelA} 일지 ${aDayBr} 기준 도화 자리 ${aDohwa} → ${labelB} ${PILLAR_LABELS[idx]}지 ${br} 적중`,
+              `${labelA} day-branch ${aDayBr} → peach-blossom seat ${aDohwa} hits ${labelB} ${PL[idx]}-branch ${br}`
             )
           )
         }
@@ -723,8 +726,8 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
         if (br === bDohwa) {
           shinsalCrossLines.push(
             L(
-              `${labelB} 일지(${bDayBr}) 기준 도화 자리(${bDohwa}) 가 ${labelA} ${PILLAR_LABELS[idx]}지(${br}) 에 적중 — 자석 끌림·매력 자극`,
-              `${labelB} day-branch(${bDayBr}) → peach-blossom seat(${bDohwa}) hits ${labelA} ${PL[idx]}-branch(${br}) — magnetic pull, charm trigger`
+              `${labelB} 일지 ${bDayBr} 기준 도화 자리 ${bDohwa} → ${labelA} ${PILLAR_LABELS[idx]}지 ${br} 적중`,
+              `${labelB} day-branch ${bDayBr} → peach-blossom seat ${bDohwa} hits ${labelA} ${PL[idx]}-branch ${br}`
             )
           )
         }
@@ -739,8 +742,8 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
         if (br === aHy) {
           shinsalCrossLines.push(
             L(
-              `${labelA} 일간(${aDay.stem}) 기준 홍염살(${aHy}) 이 ${labelB} ${PILLAR_LABELS[idx]}지(${br}) 에 적중 — 색기·연애 강도 +`,
-              `${labelA} day-master(${aDay.stem}) → ${SINSAL_EN.hongyeom}(${aHy}) hits ${labelB} ${PL[idx]}-branch(${br}) — sensuality / romance intensity +`
+              `${labelA} 일간 ${aDay.stem} 기준 홍염살 ${aHy} → ${labelB} ${PILLAR_LABELS[idx]}지 ${br} 적중`,
+              `${labelA} day-master ${aDay.stem} → ${SINSAL_EN.hongyeom} ${aHy} hits ${labelB} ${PL[idx]}-branch ${br}`
             )
           )
         }
@@ -754,8 +757,8 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
         if (br === bHy) {
           shinsalCrossLines.push(
             L(
-              `${labelB} 일간(${bDay.stem}) 기준 홍염살(${bHy}) 이 ${labelA} ${PILLAR_LABELS[idx]}지(${br}) 에 적중 — 색기·연애 강도 +`,
-              `${labelB} day-master(${bDay.stem}) → ${SINSAL_EN.hongyeom}(${bHy}) hits ${labelA} ${PL[idx]}-branch(${br}) — sensuality / romance intensity +`
+              `${labelB} 일간 ${bDay.stem} 기준 홍염살 ${bHy} → ${labelA} ${PILLAR_LABELS[idx]}지 ${br} 적중`,
+              `${labelB} day-master ${bDay.stem} → ${SINSAL_EN.hongyeom} ${bHy} hits ${labelA} ${PL[idx]}-branch ${br}`
             )
           )
         }
@@ -770,8 +773,8 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
   if (aIsBaekho && bIsBaekho) {
     shinsalCrossLines.push(
       L(
-        `${labelA}·${labelB} 둘 다 백호 일주(${aDayPair} / ${bDayPair}) — 격정·강한 의지 충돌 가능, 한쪽이 누그러져야 안정`,
-        `${labelA}·${labelB} both ${SINSAL_EN.baekho} day-pillar(${aDayPair} / ${bDayPair}) — possible intense clash of strong wills; one must soften for stability`
+        `${labelA}·${labelB} 둘 다 백호 일주 ${aDayPair} / ${bDayPair}`,
+        `${labelA}·${labelB} both ${SINSAL_EN.baekho} day-pillar ${aDayPair} / ${bDayPair}`
       )
     )
   } else if (aIsBaekho || bIsBaekho) {
@@ -782,8 +785,8 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
     if (baekhoBr && otherDayBr && BRANCH_CHUNG[baekhoBr] === otherDayBr) {
       shinsalCrossLines.push(
         L(
-          `${baekhoSide} 백호 일주(${aIsBaekho ? aDayPair : bDayPair}) + ${otherSide} 일지가 그 백호 지지와 충(${baekhoBr}↔${otherDayBr}) — 격정 충돌 가능`,
-          `${baekhoSide} ${SINSAL_EN.baekho} day-pillar(${aIsBaekho ? aDayPair : bDayPair}) + ${otherSide} day-branch clashes that ${SINSAL_EN.baekho} branch(${baekhoBr}↔${otherDayBr}) — possible intense clash`
+          `${baekhoSide} 백호 일주 ${aIsBaekho ? aDayPair : bDayPair} + ${otherSide} 일지가 그 백호 지지와 충 ${baekhoBr}↔${otherDayBr}`,
+          `${baekhoSide} ${SINSAL_EN.baekho} day-pillar ${aIsBaekho ? aDayPair : bDayPair} + ${otherSide} day-branch clashes that ${SINSAL_EN.baekho} branch ${baekhoBr}↔${otherDayBr}`
         )
       )
     }
@@ -794,8 +797,8 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
   if (aIsGoegang && bIsGoegang) {
     shinsalCrossLines.push(
       L(
-        `${labelA}·${labelB} 둘 다 괴강 일주(${aDayPair} / ${bDayPair}) — 카리스마 강 대 강, 서로 안 꺾이면 부딪힘`,
-        `${labelA}·${labelB} both ${SINSAL_EN.goegang} day-pillar(${aDayPair} / ${bDayPair}) — charisma vs charisma; if neither yields, they collide`
+        `${labelA}·${labelB} 둘 다 괴강 일주 ${aDayPair} / ${bDayPair}`,
+        `${labelA}·${labelB} both ${SINSAL_EN.goegang} day-pillar ${aDayPair} / ${bDayPair}`
       )
     )
   }
@@ -828,8 +831,8 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
     if (bDayHidden.includes(aDay.stem)) {
       jijangganCrossLines.push(
         L(
-          `${labelA} 일간(${aDay.stem}) 이 ${labelB} 일지(${bDayBr}) 지장간 [${bDayHidden.join('·')}] 안에 숨어 있음 — 표면엔 안 보여도 ${labelB} 안에 ${labelA} 가 깊이 자리 잡은 관계`,
-          `${labelA} day-master(${aDay.stem}) is hidden inside ${labelB} day-branch(${bDayBr}) hidden-stems [${bDayHidden.join('·')}] — not visible on the surface, yet ${labelA} sits deep within ${labelB}`
+          `${labelA} 일간 ${aDay.stem} 이 ${labelB} 일지 ${bDayBr} 지장간 [${bDayHidden.join('·')}] 안에 있음`,
+          `${labelA} day-master ${aDay.stem} is inside ${labelB} day-branch ${bDayBr} hidden-stems [${bDayHidden.join('·')}]`
         )
       )
     }
@@ -839,8 +842,8 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
     if (aDayHidden.includes(bDay.stem)) {
       jijangganCrossLines.push(
         L(
-          `${labelB} 일간(${bDay.stem}) 이 ${labelA} 일지(${aDayBr}) 지장간 [${aDayHidden.join('·')}] 안에 숨어 있음 — 표면엔 안 보여도 ${labelA} 안에 ${labelB} 가 깊이 자리 잡은 관계`,
-          `${labelB} day-master(${bDay.stem}) is hidden inside ${labelA} day-branch(${aDayBr}) hidden-stems [${aDayHidden.join('·')}] — not visible on the surface, yet ${labelB} sits deep within ${labelA}`
+          `${labelB} 일간 ${bDay.stem} 이 ${labelA} 일지 ${aDayBr} 지장간 [${aDayHidden.join('·')}] 안에 있음`,
+          `${labelB} day-master ${bDay.stem} is inside ${labelA} day-branch ${aDayBr} hidden-stems [${aDayHidden.join('·')}]`
         )
       )
     }
@@ -855,15 +858,15 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
       if (STEM_HAP[aJeongi]?.other === bJeongi) {
         jijangganCrossLines.push(
           L(
-            `${labelA} 일지 본기(${aJeongi}) + ${labelB} 일지 본기(${bJeongi}) 합화${STEM_HAP[aJeongi]!.element} — 표면 외에 *지지 깊이* 에서 결속`,
-            `${labelA} day-branch main-qi(${aJeongi}) + ${labelB} day-branch main-qi(${bJeongi}) combine→${elD(STEM_HAP[aJeongi]!.element)} — bonding at *branch depth* beyond the surface`
+            `${labelA} 일지 본기 ${aJeongi} + ${labelB} 일지 본기 ${bJeongi} 합→${STEM_HAP[aJeongi]!.element}`,
+            `${labelA} day-branch main-qi ${aJeongi} + ${labelB} day-branch main-qi ${bJeongi} combine→${elD(STEM_HAP[aJeongi]!.element)}`
           )
         )
       } else if (STEM_CHUNG[aJeongi] === bJeongi) {
         jijangganCrossLines.push(
           L(
-            `${labelA} 일지 본기(${aJeongi}) ↔ ${labelB} 일지 본기(${bJeongi}) 충 — 표면은 잠잠해도 *지지 깊이* 에서 부딪힘`,
-            `${labelA} day-branch main-qi(${aJeongi}) ↔ ${labelB} day-branch main-qi(${bJeongi}) clash — calm on the surface, yet colliding at *branch depth*`
+            `${labelA} 일지 본기 ${aJeongi} ↔ ${labelB} 일지 본기 ${bJeongi} 충`,
+            `${labelA} day-branch main-qi ${aJeongi} ↔ ${labelB} day-branch main-qi ${bJeongi} clash`
           )
         )
       }

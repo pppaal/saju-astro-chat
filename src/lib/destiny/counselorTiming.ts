@@ -3,39 +3,40 @@
  *
  * 판정(좋다/나쁘다·점수·교차 판단)은 상담 LLM 이 한다. 여기서는 캘린더와 *같은 엔진 출력*을
  * 사주 줄과 같은 날짜 축(보는 사람의 날짜 · 출생 tz)에 맞춰 읽기 쉽게 적을 뿐이다:
- *  - A13 트랜짓: 오늘(출생 tz 정오) 오브 ≤3° 인 트랜짓 — 접근/분리, 오늘 이후 첫 정지(역행·순행
- *    전환)와 그 뒤의 접근/분리, 가장 가까운 날(오늘 이후일 때만), 오브 안에 머무는 마지막 날.
- *    창은 캘린더 astro-transit 추출기의 그 run(정오 표본, 범위 밖까지 이은 실제 진입·이탈)이다.
- *    가장 가까운 날은 그 run 의 peak 가 오늘 이후면 peak, 아니면(역행으로 여러 번 지나는 run 에서
- *    이미 지난 통과가 더 가까웠던 경우) run 의 남은 구간 [오늘, 끝] 의 가장 가까운 정오 —
- *    추출기와 같은 분기 한정 탐색(minOverRun)이다. 달은 하루 ~13° 라 한 줄만 '(오늘)' 로 싣는다.
+ *  - A13 트랜짓: 오늘(출생 tz 정오) 오브 ≤3° 인 트랜짓 — 접근/분리, 그리고 오늘 정오 뒤 같은
+ *    3° 창 안에서 일어나는 일을 시간 순으로: 정확(정확각 통과)·정지(역행·순행 전환 — 그 뒤의
+ *    접근/분리, 정확각에 못 미치고 돌아서면 그 순간의 오브)·3° 이탈. 모두 순간(정확·정지·이탈)을
+ *    천체력으로 좁혀 출생 tz 민용 날짜로 적는다 — 정오 표본 날짜가 아니다(정오 뒤 정지는 그날).
+ *    창은 머리말의 3° 그대로다(캘린더 astro-transit run 은 행성별로 더 넓은 오브라 쓰지 않는다).
+ *    달은 하루 ~13° 라 한 줄만 '(오늘)' 로 싣는다.
  *  - A08 ZR(정신점): L1·L2 기간과 정점/결 풀림 표지 — 캘린더 astro-zr 추출기 그대로
  *    (getActiveZRSub 의 정수 나이 경로는 L2 를 잘못 고르므로 쓰지 않는다).
  *  - A21 생애주기: calculateOuterPlanetMilestones 의 실측 마디 중 통과 창이 오늘~24개월과 겹치는 것.
  *
- * 마스킹: 출생시각 미상 → 달 줄(트랜짓 달·본명 달 대상)·진행 달 회귀·ZR 없음. 출생시각 또는
- * 출생지 미상(placeUnreliable) → 앵글·앵글 파생점(ASC·MC·행운점·버텍스) 대상 줄과 ZR 없음.
+ * 마스킹: 출생시각 미상 → 달 줄(트랜짓 달·본명 달 대상)·진행 달 회귀·ZR 없음, 하루 ≥0.5° 움직이는
+ * 본명 점(태양·수성·금성·화성 등)은 '~'(출생일 중 변동 — orb·날짜 근사). 출생시각 또는 출생지 미상
+ * (placeUnreliable) → 앵글·앵글 파생점(ASC·MC·행운점·버텍스) 대상 줄과 ZR 없음.
  * 결정론: '지금'은 넘겨받은 today / dayAnchor 뿐 — 계산 안에서 시계를 읽지 않는다.
  */
 
 import { buildNatalContext } from '@/lib/calendar-engine/context/build'
 import { createCache } from '@/lib/calendar-engine/cache'
 import { getCachedTransitChart } from '@/lib/calendar-engine/ephe-cache'
-import astroTransitExtractor from '@/lib/calendar-engine/extractors/astro-transit'
 import astroZRExtractor from '@/lib/calendar-engine/extractors/astro-zr'
-import {
-  maxDailyAccel,
-  maxDailyMotion,
-  minOverRun,
-  noonPlanetPosition,
-  type RunSample,
-} from '@/lib/calendar-engine/extractors/shared/noonRuns'
+import { maxDailyAccel, maxDailyMotion } from '@/lib/calendar-engine/extractors/shared/noonRuns'
 import { calculateOuterPlanetMilestones } from '@/lib/calendar-engine/lifecycle/outerMilestones'
 import type { AstroLifecycleEventKind } from '@/lib/calendar-engine/lifecycle/astroLifecycle'
 import { addDays } from '@/lib/calendar-engine/periodPillars'
-import type { ActiveSignal, CalendarRange } from '@/lib/calendar-engine/types'
+import type { CalendarRange } from '@/lib/calendar-engine/types'
 import type { NatalContext } from '@/lib/calendar-engine/context/types'
-import { determineApplying, findTransitAspects } from '@/lib/astrology/foundation/transit'
+import { findTransitAspects } from '@/lib/astrology/foundation/transit'
+import { getSwisseph } from '@/lib/astrology/foundation/ephe'
+import {
+  extractLongitudeSpeed,
+  extractSwissLongitude,
+  getPlanetList,
+  isoToJD,
+} from '@/lib/astrology/foundation/shared'
 import { isPlaceDependentPoint } from '@/lib/astrology/foundation/placeMask'
 import { angleDiff } from '@/lib/astrology/foundation/utils'
 import {
@@ -46,6 +47,7 @@ import {
 } from '@/lib/astrology/foundation/types'
 import { getDateComponentsInTimezone } from '@/lib/datetime'
 import { timingLabels } from '@/lib/destiny/astroSlim'
+import { variesOverBirthDay } from '@/lib/destiny/natalMoonRange'
 import { logger } from '@/lib/logger'
 
 type Locale = 'ko' | 'en'
@@ -54,8 +56,6 @@ const MAJOR: AspectType[] = ['conjunction', 'sextile', 'square', 'trine', 'oppos
 /** 싣는 트랜짓 오브 상한(°)·줄 수 — 예전 slim 과 같은 값. */
 const TRANSIT_ORB_MAX = 3.0
 const TRANSIT_TOP = 10
-/** 정지 탐색 상한(일) — 창 끝이 더 멀어도 여기까지만 본다(외행성 정지는 반년마다 온다). */
-const STATION_SCAN_MAX_DAYS = 400
 /** 정지를 보지 않는 천체 — 해·달은 역행하지 않고, 교점의 '정지'는 흔들림이다. */
 const NO_STATION = new Set(['Sun', 'Moon', 'True Node', 'Mean Node'])
 /** 생애주기 창 — 오늘부터 24개월. */
@@ -97,18 +97,31 @@ export interface CounselorAstroTiming {
   lifecycle: string | null
 }
 
+/** 오늘 정오 뒤 3° 창 안에서 일어나는 일 — 순간을 천체력으로 좁혀 읽은 출생 tz 민용 날짜. */
+export type TransitEvent =
+  /** 정확각 통과(오브 0). 지나면 분리. */
+  | { kind: 'exact'; day: string }
+  /**
+   * 정지(역행↔순행 전환)와 그 뒤의 접근/분리. 정확각에 못 미치고 돌아서면(→ 분리) 그 순간의
+   * 오브(orb)가 그 통과에서 가장 가까운 값이다.
+   */
+  | { kind: 'station'; day: string; applyingAfter: boolean; orb: number }
+
 /** 한 트랜짓 줄의 원자료 — 포매팅과 분리해 순수 함수로 검증한다. */
 export interface TransitRow {
   transit: string
   natal: string
+  /**
+   * 출생시각 미상이고 본명 점이 출생일 하루 동안 크게(≥0.5°) 움직인다 — orb·날짜가 정오 앵커
+   * 기준 근사라 '~' 를 붙인다(범례: 출생일 중 변동).
+   */
+  natalVaries?: boolean
   type: AspectType
   orb: number
   applying: boolean
-  /** 오늘 이후 첫 정지(속도 부호가 바뀐 첫 정오 날짜)와 그 뒤의 접근 여부. */
-  station?: { day: string; applyingAfter: boolean }
-  /** 오늘 이후 가장 가까운 정오 날짜 — run 의 peak, 또는 peak 가 지났으면 남은 구간의 최소. */
-  closest?: string
-  /** 오브 안에 머무는 마지막 정오 날짜(캘린더 run 끝). */
+  /** 오늘 정오 뒤, 3° 를 벗어나기 전까지의 정확·정지(시간 순). */
+  events?: TransitEvent[]
+  /** 3° 를 벗어나는 순간의 출생 tz 날짜(탐색 상한 안에서 못 찾으면 없음). */
   inOrbTo?: string
 }
 
@@ -132,30 +145,42 @@ const point = (name: string, l: Locale) => timingLabels.point(SHORT_POINT[name] 
 
 /**
  * 트랜짓 줄 포맷(순수). 달 줄은 오늘 한 순간의 값이라 상태·창 없이 '(today)' 만 붙인다.
+ * 나머지: 지금 접근/분리 → 정확·정지(→ 그 뒤 접근/분리) 시간 순 → 3° 를 벗어나는 날.
  */
 export function formatTransitRows(rows: TransitRow[], locale: Locale, today: string): string[] {
   if (!rows.length) return []
   const L = (ko: string, en: string) => (locale === 'ko' ? ko : en)
   const out = [L('트랜짓 (오브≤3°):', 'transits (orb≤3°):')]
   for (const r of rows) {
-    const head = `  ${point(r.transit, locale)}(t) ${timingLabels.aspect(r.type, locale)} ${point(r.natal, locale)} ${r.orb.toFixed(1)}°`
+    const natal = `${r.natalVaries ? '~' : ''}${point(r.natal, locale)}`
+    const head = `  ${point(r.transit, locale)}(t) ${timingLabels.aspect(r.type, locale)} ${natal} ${r.orb.toFixed(1)}°`
     if (r.transit === 'Moon') {
       out.push(`${head} ${L('(오늘)', '(today)')}`)
       continue
     }
-    const parts: string[] = []
-    let status = r.applying ? L('접근', 'applying') : L('분리', 'separating')
-    if (r.station) {
-      const d = dayLabel(r.station.day, today)
-      status += r.station.applyingAfter
-        ? L(`, ${d} 정지 후 다시 접근`, `, applying after station ${d}`)
-        : L(`, ${d} 정지 후 분리`, `, separating after station ${d}`)
+    const parts: string[] = [r.applying ? L('접근', 'applying') : L('분리', 'separating')]
+    // 이어지는 정확 통과(교점의 흔들림 등)는 한 항목에 날짜를 쉼표로 잇는다.
+    let exactRun: string[] | null = null
+    const flushExact = () => {
+      if (exactRun) parts.push(L(`정확 ${exactRun.join(', ')}`, `exact ${exactRun.join(', ')}`))
+      exactRun = null
     }
-    parts.push(status)
-    if (r.closest)
-      parts.push(
-        L(`가장 가까움 ${dayLabel(r.closest, today)}`, `closest ${dayLabel(r.closest, today)}`)
-      )
+    for (const e of r.events ?? []) {
+      const d = dayLabel(e.day, today)
+      if (e.kind === 'exact') {
+        ;(exactRun ??= []).push(d)
+        continue
+      }
+      flushExact()
+      if (e.applyingAfter) {
+        parts.push(L(`정지 ${d} → 접근`, `station ${d} → applying`))
+      } else {
+        // 정확각에 못 미치고 돌아섬 — 그 순간의 오브가 이 통과의 최소.
+        const o = `${e.orb.toFixed(1)}°`
+        parts.push(L(`정지 ${d} (${o}) → 분리`, `station ${d} (${o}) → separating`))
+      }
+    }
+    flushExact()
     if (r.inOrbTo)
       parts.push(
         L(`${dayLabel(r.inOrbTo, today)}까지 오브 내`, `in orb to ${dayLabel(r.inOrbTo, today)}`)
@@ -165,71 +190,146 @@ export function formatTransitRows(rows: TransitRow[], locale: Locale, today: str
   return out
 }
 
-const signalKey = (s: ActiveSignal) => {
-  const ev = s.evidence as { planets?: string[]; aspectType?: string }
-  return `${ev.planets?.[0]}|${ev.planets?.[1]}|${ev.aspectType}`
+/** 3° 창 탐색 상한(일) — 외행성의 3° 창(길면 3년 남짓)을 넉넉히 덮는다. 건너뛰기라 싸다. */
+const SCAN_CAP_DAYS = 4400
+/** 순간 이분 정밀도(JD) — 1분. 날짜만 필요하다. */
+const JD_EPS = 1 / 1440
+const JD_UNIX_EPOCH = 2440587.5
+const DAY_MS = 86_400_000
+
+/** 그 순간의 황경·속도 — noonPlanetPosition·트랜짓 차트와 같은 swe_calc_ut(SEFLG_SPEED). */
+function bodyAt(planet: string, jd: number): { lon: number; speed: number } | null {
+  const id = getPlanetList()[planet]
+  if (typeof id !== 'number') return null
+  const sw = getSwisseph()
+  const res = sw.swe_calc_ut(jd, id, sw.SEFLG_SPEED)
+  if ('error' in res) return null
+  const speed = extractLongitudeSpeed(res)
+  return typeof speed === 'number' ? { lon: extractSwissLongitude(res), speed } : null
 }
 
-/** 오늘 이후 첫 정지 — 정오 속도 부호가 오늘과 달라진 첫 날짜(창 끝·탐색 상한 안). */
-function nextStation(
-  planet: string,
-  speedToday: number | undefined,
-  today: string,
-  lastDay: string,
-  timeZone: string
-): { day: string; longitude: number; speed: number } | null {
-  if (NO_STATION.has(planet) || !speedToday) return null
-  let day = today
-  for (let i = 0; i < STATION_SCAN_MAX_DAYS; i++) {
-    day = addDays(day, 1)
-    if (day > lastDay) return null
-    const pos = noonPlanetPosition(planet, day, timeZone)
-    if (!pos || typeof pos.speed !== 'number') return null
-    if (pos.speed !== 0 && Math.sign(pos.speed) !== Math.sign(speedToday))
-      return { day, longitude: pos.longitude, speed: pos.speed }
-  }
-  return null
+interface ScanSample {
+  jd: number
+  lon: number
+  speed: number
+  /** 정확각 지점까지의 부호 있는 거리(°, −180..180). |d| = orb. */
+  d: number
 }
 
 /**
- * run 의 남은 구간 [오늘, 끝] 에서 가장 가까운 정오 — 오늘보다 뒤일 때만(동점은 이른 날).
- * 캘린더 peak 는 run 전체의 최소라, 역행으로 세 번 지나는 run 에서 첫 통과가 더 가까웠으면
- * 다가오는 통과 날짜가 빠진다(예: 토성 □ 본명 천왕성 — 12-11 정지 후 2027-01 에 다시 정확).
+ * 오늘 정오부터 3° 창 끝까지 — 정확(정확각 통과)·정지·이탈 순간을 찾아 출생 tz 날짜로.
+ *
+ * 정오 표본을 건너뛰며 걷는다: 하루 최대 이동(vmax)으로 min(|d|, 3−|d|)/vmax 일 안에는 정확각도
+ * 3° 경계도 못 넘고, 하루 최대 가속(acc)으로 |속도|/acc 일 안에는 정지가 없다(noonRuns 의
+ * extendRun 과 같은 원리). 무언가 바뀐 하루는 그 안을 이분해 순간을 1분 안으로 좁힌다 —
+ * 정오 표본 날짜가 아니라 그 순간의 민용 날짜다(정오 뒤 정지는 그날, 앞이면 그날).
+ * 해·달·교점은 정지를 보지 않는다(NO_STATION). 결정론: 오늘 날짜에서만 시작한다.
  */
-function nextClosestDay(
+function scanWindow(
   planet: string,
-  natalLon: number,
-  angle: number,
+  target: number,
   today: string,
-  end: string,
   timeZone: string
-): string | null {
-  if (end <= today) return null
-  const orbOfLon = (lon: number) => Math.abs(angleDiff(lon, natalLon) - angle)
-  const sampleOn = (day: string): RunSample | null => {
-    const pos = noonPlanetPosition(planet, day, timeZone)
-    return pos ? { day, value: orbOfLon(pos.longitude), lon: pos.longitude } : null
+): { events: TransitEvent[]; exitDay?: string } {
+  const dOf = (lon: number) => ((((lon - target) % 360) + 540) % 360) - 180
+  const at = (jd: number): ScanSample | null => {
+    const b = bodyAt(planet, jd)
+    return b ? { jd, lon: b.lon, speed: b.speed, d: dOf(b.lon) } : null
   }
-  const first = sampleOn(today)
-  const last = sampleOn(end)
-  if (!first || !last) return null
-  const best = minOverRun(
-    [first, last],
-    { vmax: maxDailyMotion(planet), acc: maxDailyAccel(planet), orbOfLon },
-    sampleOn
-  )
-  return best.day > today ? best.day : null
+  const noon = (day: string) => at(isoToJD(`${day}T12:00:00`, timeZone))
+  /** f 의 부호가 lo 와 hi 에서 다를 때 그 경계 순간. */
+  const bisect = (lo: number, hi: number, f: (s: ScanSample) => number): number => {
+    const fLo = Math.sign(f(at(lo)!))
+    while (hi - lo > JD_EPS) {
+      const mid = (lo + hi) / 2
+      const s = at(mid)
+      if (!s) break
+      if (Math.sign(f(s)) === fLo) lo = mid
+      else hi = mid
+    }
+    return (lo + hi) / 2
+  }
+  const civil = (jd: number) =>
+    localDateIn(new Date(Math.round((jd - JD_UNIX_EPOCH) * DAY_MS)), timeZone)
+
+  const tracksStation = !NO_STATION.has(planet)
+  const vmax = maxDailyMotion(planet)
+  const acc = maxDailyAccel(planet)
+  const events: TransitEvent[] = []
+  let cur = noon(today)
+  if (!cur || Math.abs(cur.d) > TRANSIT_ORB_MAX) return { events }
+  const flips = (a: ScanSample, b: ScanSample) => ({
+    exit: Math.abs(b.d) > TRANSIT_ORB_MAX,
+    exact: b.d >= 0 !== a.d >= 0 && Math.abs(a.d) < 90 && Math.abs(b.d) < 90,
+    station: tracksStation && b.speed >= 0 !== a.speed >= 0,
+  })
+  let off = 0
+  while (off < SCAN_CAP_DAYS) {
+    const absD = Math.abs(cur.d)
+    let k = Math.floor(Math.min(absD, TRANSIT_ORB_MAX - absD) / vmax)
+    if (tracksStation) k = acc ? Math.min(k, Math.floor(Math.abs(cur.speed) / acc)) : 1
+    k = Math.max(1, Math.min(k, SCAN_CAP_DAYS - off))
+    let next = noon(addDays(today, off + k))
+    if (!next) return { events }
+    let f = flips(cur, next)
+    if (k > 1 && (f.exit || f.exact || f.station)) {
+      // 최대 이동·가속 가정이 깨진 경우(모의 천체력 등) — 하루씩 다시 걷는다.
+      k = 1
+      next = noon(addDays(today, off + 1))
+      if (!next) return { events }
+      f = flips(cur, next)
+    }
+    const found: Array<{ jd: number; ev: TransitEvent | null }> = []
+    if (f.station) {
+      const jd = bisect(cur.jd, next.jd, (s) => s.speed)
+      const s = at(jd)
+      if (s)
+        found.push({
+          jd,
+          ev: {
+            kind: 'station',
+            day: civil(jd),
+            // 정지 뒤 방향(next 의 속도 부호)이 정확각 쪽이면 접근.
+            applyingAfter: s.d * next.speed < 0,
+            orb: Math.abs(s.d),
+          },
+        })
+    }
+    if (f.exact) {
+      const jd = bisect(cur.jd, next.jd, (s) => s.d)
+      found.push({ jd, ev: { kind: 'exact', day: civil(jd) } })
+    }
+    if (f.exit) {
+      const jd = bisect(cur.jd, next.jd, (s) => Math.abs(s.d) - TRANSIT_ORB_MAX)
+      found.push({ jd, ev: null })
+    }
+    found.sort((a, b) => a.jd - b.jd)
+    for (const x of found) {
+      if (!x.ev) return { events, exitDay: civil(x.jd) }
+      events.push(x.ev)
+    }
+    cur = next
+    off += k
+  }
+  return { events }
+}
+
+/** 정확각 지점 — 합 = 본명, 대립 = 맞은편, 그 밖은 본명 ± 각 중 지금 트랜짓에 가까운 쪽. */
+function aspectTarget(natalLon: number, transitLon: number, angle: number): number {
+  if (angle === 0 || angle === 180) return (natalLon + angle) % 360
+  const a = (natalLon + angle) % 360
+  const b = (natalLon - angle + 360) % 360
+  return angleDiff(transitLon, a) <= angleDiff(transitLon, b) ? a : b
 }
 
 async function transitRows(
   input: CounselorAstroTimingInput,
   natal: NatalContext,
-  range: CalendarRange,
   cache: ReturnType<typeof createCache>
 ): Promise<TransitRow[]> {
   const { today, timeZone } = input
   const timeUnknown = !!input.birthTimeUnknown
-  // 오늘 정오 하늘 — 추출기와 같은 캐시 키라 한 번만 계산된다(캘린더 셀과 같은 순간).
+  // 오늘 정오 하늘 — 캘린더 셀과 같은 순간(같은 캐시 키).
   const sky = await getCachedTransitChart({
     iso: `${today}T12:00:00`,
     latitude: natal.astro.location.latitude,
@@ -241,8 +341,7 @@ async function transitRows(
     ...natal.astro.chart,
     planets: [...natal.astro.chart.planets, ...(natal.astro.extraPoints ?? [])],
   }
-  // 추출기와 같은 판정(기본 오브 배율) — ≤3° 인 줄은 모두 추출기 한도(최소 3.6°) 안이라
-  // 같은 키의 run 이 반드시 있다.
+  const natalSpeed = new Map(natalChart.planets.map((p) => [p.name, p.speed]))
   const hits = findTransitAspects(sky, natalChart, MAJOR)
     .filter((a) => a.orb <= TRANSIT_ORB_MAX)
     .filter((a) => !(input.placeUnreliable && isPlaceDependentPoint(a.natalPoint)))
@@ -258,22 +357,6 @@ async function transitRows(
       return true
     })
     .slice(0, TRANSIT_TOP)
-  if (!picked.length) return []
-
-  let signals: ActiveSignal[] = []
-  try {
-    signals = await astroTransitExtractor.extract({ natal, range, cache })
-  } catch (err) {
-    logger.warn('[counselorTiming] transit windows unavailable — rows without windows', {
-      err: err instanceof Error ? err.message : String(err),
-    })
-  }
-  const runByKey = new Map<string, ActiveSignal>()
-  for (const s of signals) {
-    const start = s.active.start.slice(0, 10)
-    const end = s.active.end.slice(0, 10)
-    if (start <= today && today <= end) runByKey.set(signalKey(s), s)
-  }
 
   return picked.map((a) => {
     const row: TransitRow = {
@@ -283,26 +366,14 @@ async function transitRows(
       orb: a.orb,
       applying: a.isApplying,
     }
+    if (timeUnknown && variesOverBirthDay(a.natalPoint, natalSpeed.get(a.natalPoint)))
+      row.natalVaries = true
     if (a.transitPlanet === 'Moon') return row
-    const run = runByKey.get(`${a.transitPlanet}|${a.natalPoint}|${a.type}`)
-    if (!run) return row
-    const peak = run.active.peak.slice(0, 10)
-    const end = run.active.end.slice(0, 10)
     const angle = ASPECT_ANGLES[a.type as AspectType]
-    const closest =
-      peak >= today
-        ? peak
-        : nextClosestDay(a.transitPlanet, a.to.longitude, angle, today, end, timeZone)
-    if (closest) row.closest = closest
-    row.inOrbTo = end
-    const speed = sky.planets.find((p) => p.name === a.transitPlanet)?.speed
-    const st = nextStation(a.transitPlanet, speed, today, end, timeZone)
-    if (st) {
-      row.station = {
-        day: st.day,
-        applyingAfter: determineApplying(st.longitude, a.to.longitude, st.speed, angle),
-      }
-    }
+    const target = aspectTarget(a.to.longitude, a.from.longitude, angle)
+    const { events, exitDay } = scanWindow(a.transitPlanet, target, today, timeZone)
+    if (events.length) row.events = events
+    if (exitDay) row.inOrbTo = exitDay
     return row
   })
 }
@@ -332,11 +403,28 @@ export function formatZrLine(periods: ZrPeriod[], locale: Locale, today: string)
   return `${L('ZR 영혼', 'ZR Spirit')}: ${parts.join(' · ')}`
 }
 
+/**
+ * 순간 경계 기간의 출생 tz 날짜 창 — 시작 = 시작 순간의 민용 날짜, 끝 = 다음 기간이 시작하는
+ * 날의 전날(포함). 사주 기간 줄(월운 12-07~2027-01-04 · 다음 2027-01-05부터 — 절입 순간의 민용
+ * 날짜가 새 기간의 첫날)과 같은 규칙·같은 '~' 뜻이다(끝 포함, 겹침 없음).
+ */
+export function periodDaysIn(
+  startIso: string,
+  endIso: string,
+  timeZone: string
+): { start: string; end: string } {
+  return {
+    start: localDateIn(new Date(startIso), timeZone),
+    end: addDays(localDateIn(new Date(endIso), timeZone), -1),
+  }
+}
+
 async function zrPeriods(
   natal: NatalContext,
   range: CalendarRange,
   cache: ReturnType<typeof createCache>,
-  anchorMs: number
+  today: string,
+  timeZone: string
 ): Promise<ZrPeriod[]> {
   const signals = await astroZRExtractor.extract({ natal, range, cache })
   const out: ZrPeriod[] = []
@@ -346,22 +434,29 @@ async function zrPeriods(
       const d = s.evidence?.detail as { lot?: string; level?: number; event?: string } | undefined
       return d?.lot === 'Spirit' && d.level === level && !d.event
     })
-    // 경계가 오늘 안에 있으면 두 기간이 범위에 걸린다 — 기준 순간(출생 tz 정오)을 품은 쪽.
-    const sig =
-      cands.find(
-        (s) => Date.parse(s.active.start) <= anchorMs && anchorMs < Date.parse(s.active.end)
-      ) ?? cands[cands.length - 1]
-    if (!sig) continue
+    // 경계가 오늘 안에 있으면 두 기간이 범위에 걸린다 — 날짜 창(periodDaysIn)이 오늘을 품은 쪽
+    // (경계 날은 새 기간 — 찍힌 창과 고른 기간이 어긋나지 않는다).
+    const withDays = cands.map((s) => ({
+      s,
+      days: periodDaysIn(s.active.start, s.active.end, timeZone),
+    }))
+    const hit =
+      withDays.find(({ days }) => days.start <= today && today <= days.end) ??
+      withDays[withDays.length - 1]
+    if (!hit) continue
+    const sig = hit.s
     const d = sig.evidence?.detail as {
       sign: string
       isPeak?: boolean
       isLoosingOfTheBond?: boolean
     }
+    // 기간 경계는 순간(생일 정오 UTC + 년 × 365.25일) — UTC 날짜를 자르지 않고 출생 tz 날짜로.
+    const days = hit.days
     out.push({
       level,
       sign: d.sign,
-      start: sig.active.start.slice(0, 10),
-      end: sig.active.end.slice(0, 10),
+      start: days.start,
+      end: days.end,
       peak: !!d.isPeak,
       loosing: !!d.isLoosingOfTheBond,
     })
@@ -487,7 +582,7 @@ export async function buildCounselorAstroTiming(
 
   try {
     out.transits = formatTransitRows(
-      await transitRows(input, natal, range, cache),
+      await transitRows(input, natal, cache),
       input.locale,
       input.today
     )
@@ -501,7 +596,7 @@ export async function buildCounselorAstroTiming(
   if (!input.birthTimeUnknown && !input.placeUnreliable && natal.astro.sect != null) {
     try {
       out.zr = formatZrLine(
-        await zrPeriods(natal, range, cache, input.dayAnchor.getTime()),
+        await zrPeriods(natal, range, cache, input.today, input.timeZone),
         input.locale,
         input.today
       )

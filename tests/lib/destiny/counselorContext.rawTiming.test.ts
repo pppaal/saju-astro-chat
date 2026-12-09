@@ -140,8 +140,11 @@ describe('S32 / S34 — luck × natal cross lines carry every relation', () => {
       '  Monthly 子 ↔ year 午 Branch clash',
       '  Monthly 子 ↔ day 辰 Branch half-trine (Water; 申 absent)',
       '  Monthly 子 ↔ hour 未 Branch harm · Resentment',
+      // 천간합은 합화 오행만 — "化 미완 가능" 같은 원소 개수 추론은 싣지 않는다(doctrine-F7).
+      '  Annual 丙 ↔ month 辛 Stem combine (combine→Water)',
     ])
       expect(cross).toContain(l)
+    expect(daily).not.toMatch(/may not complete|化미완|미완/)
     // 일진 교차 줄은 DAILY 블록 행 꼬리로 옮겼다(S31).
     expect(cross).not.toMatch(/^ {2}Daily /m)
   })
@@ -159,8 +162,11 @@ describe('S32 / S34 — luck × natal cross lines carry every relation', () => {
     const a = await buildDestinyContext(A, DEC7, 'ko', undefined, SAJU_ONLY)
     expect(a.daily).toContain('  대운丑 ↔ 년午 해·원진')
     expect(a.daily).toContain('  월운子 ↔ 일辰 반합(수; 申 없음)')
+    expect(a.daily).toContain('  세운丙 ↔ 월辛 합 (合→水)')
+    expect(a.daily).not.toMatch(/化미완|미완/)
     const c = await buildDestinyContext(C, DEC7, 'ko', undefined, SAJU_ONLY)
     expect(c.daily).toContain('  대운 辰 일주 공망(辰巳) 해당')
+    expect(c.daily).toContain('  월운庚 ↔ 일乙 합 (合→金)')
     expect(c.daily).toContain('  월운子 ↔ 년辰·월申 삼합(수, 申子辰)')
   })
 })
@@ -196,6 +202,26 @@ describe('S31 — DAILY rows carry relations to natal year/month/day/hour', () =
     expect(block).toContain(
       '12-09(Wed) 丁巳 (Eating God/Hurting Officer) · 巳申 union,punishment,break month · void 巳'
     )
+    // 시주를 모르면 빠진 지지가 시지에 있을 수도 있다 — "absent" 대신 년/월/일에 없다고만(doctrine-F9).
+    expect(block).toContain(
+      '12-07(Mon·today) 乙卯 (Companion/Companion) · 卯辰 harm year · 乙庚 combine month · 卯申 resentment month · 卯未 half-trine day (亥 not in year/month/day)'
+    )
+    expect(block).not.toContain('absent')
+    const ko = section(
+      (await buildDestinyContext(C, DEC7, 'ko', undefined, SAJU_ONLY)).daily,
+      '## 일진'
+    )
+    expect(ko).toContain('卯未 반합 일 (亥 년/월/일에 없음)')
+    expect(ko).not.toMatch(/\(亥 없음\)/)
+  })
+
+  it('B3 time unknown: natal half-trine names the missing branch as not in year/month/day', async () => {
+    const b3NoTime: DestinyBirth = { ...B3, birthTime: '12:00', birthTimeUnknown: true }
+    const en = await buildDestinyContext(b3NoTime, DEC6, 'en', undefined, SAJU_ONLY)
+    expect(en.stable).toContain('  亥-卯 Branch half-trine (Wood; 未 not in year/month/day)')
+    expect(en.stable).not.toContain('未 absent')
+    const ko = await buildDestinyContext(b3NoTime, DEC6, 'ko', undefined, SAJU_ONLY)
+    expect(ko.stable).toContain('未 년/월/일에 없음')
   })
 
   it('B3: completed trine in a DAILY row names the trio, pillars and element', async () => {

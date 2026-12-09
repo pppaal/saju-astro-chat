@@ -5,7 +5,7 @@
  *
  * Increment ①: SAJU section.
  */
-import { ELEMENT_KO_TO_EN, ELEMENT_KO_TO_KEY, STEMS } from '@/lib/saju/constants'
+import { ELEMENT_KO_TO_EN, STEMS } from '@/lib/saju/constants'
 import { STEM_HANJA_TO_HANGUL } from '@/lib/saju/graphIds'
 import { collectSajuFacts } from '@/lib/destiny/sajuFacts'
 import {
@@ -25,7 +25,11 @@ import {
   type PeriodWindow,
 } from '@/lib/calendar-engine/periodPillars'
 import { halfHarmonyOf } from '@/lib/saju/relationTables'
-import { formatMoonPoint, moonRangeOverBirthDay } from '@/lib/destiny/natalMoonRange'
+import {
+  formatMoonPoint,
+  moonRangeOverBirthDay,
+  variesOverBirthDay,
+} from '@/lib/destiny/natalMoonRange'
 import { DAEUN_SPAN_YEARS } from '@/lib/saju/daeunAge'
 import { resolveBirthInstant } from '@/lib/datetime/resolveBirthInstant'
 import { collectAstroFacts } from '@/lib/destiny/astroFacts'
@@ -290,11 +294,20 @@ const DAILY_REL_KO: Record<string, string> = {
 }
 
 /**
+ * 반합의 빠진 세 번째 지지 표기. 시주를 모르면(includeHour=false) 그 지지가 가려진 시주에 있을
+ * 수 있으므로 '없음' 을 단정하지 않고 본 세 기둥으로 한정한다(doctrine-F9).
+ */
+function missingBranchTag(missing: string, locale: Locale, includeHour: boolean): string {
+  if (locale === 'en') return includeHour ? `${missing} absent` : `${missing} not in year/month/day`
+  return includeHour ? `${missing} 없음` : `${missing} 년/월/일에 없음`
+}
+
+/**
  * 일진 한 행의 관계 꼬리 — `<운글자><본명글자> <관계들> <본명 기둥들>` 압축형(S31).
  * 같은 두 글자의 관계는 기둥이 달라도 같으므로 글자 쌍으로 묶고 기둥을 쉼표로 잇는다
  * (乙庚 combine year,day). 반합은 빠진 세 번째 지지, 삼합은 오행, 공망은 'void 申'.
  */
-function dailyRelationTail(rels: LuckRelation[], locale: Locale): string[] {
+function dailyRelationTail(rels: LuckRelation[], locale: Locale, includeHour: boolean): string[] {
   const en = locale === 'en'
   const pw = en ? PILLAR_WORD_EN : PILLAR_WORD_KO
   const rw = en ? DAILY_REL_EN : DAILY_REL_KO
@@ -314,9 +327,7 @@ function dailyRelationTail(rels: LuckRelation[], locale: Locale): string[] {
   for (const g of pairs.values()) {
     const half = g.kinds.find((k) => k.kind === '반합')
     const miss = half?.extra?.missing
-      ? en
-        ? ` (${half.extra.missing} absent)`
-        : ` (${half.extra.missing} 없음)`
+      ? ` (${missingBranchTag(half.extra.missing, locale, includeHour)})`
       : ''
     out.push(
       `${g.chars} ${g.kinds.map((k) => rw[k.kind] ?? k.kind).join(',')} ${g.pills.join(',')}${miss}`
@@ -380,7 +391,7 @@ function buildIljinWindowBlock(
       includeHour: natal.includeHour,
       voidBranches: natal.voidBranches,
     })
-    const tail = dailyRelationTail(rels, locale)
+    const tail = dailyRelationTail(rels, locale, natal.includeHour)
     lines.push(
       `${dateLabel}(${wday}${tag}) ${found.heavenlyStem}${found.earthlyBranch} (${sib(found.sibsin?.cheon)}/${sib(found.sibsin?.ji)})${tail.length ? ` · ${tail.join(' · ')}` : ''}`
     )
@@ -481,7 +492,7 @@ const ASP_EN: Record<string, string> = {
 // 블록(엔진 relations 가 isHyeong 으로 판정)과 타이밍 교차 블록이 같은 교리를 공유한다.
 // (이전엔 이 파일에 HYEONG_PAIR_TRIO/SELF_HYEONG/hyeongPair 가 복붙돼 있어
 //  compat sajuSynastryFormatter 의 동일 복사본과 드리프트할 위험이 있었음.)
-// 천간합 → 化 element (hangul) + fiveElements key
+// 천간합 → 合 element (hangul)
 const STEM_HAP_EL: Record<string, string> = {}
 for (const [a, b, el] of [
   ['甲', '己', '토'],
@@ -491,7 +502,6 @@ for (const [a, b, el] of [
   ['戊', '癸', '화'],
 ])
   STEM_HAP_EL[[a, b].sort().join('')] = el
-const EL2KEY: Record<string, string> = ELEMENT_KO_TO_KEY
 // STEM_INFO 의 {el, yang} → SSOT getSibseong 의 {element, yin_yang} 어댑터.
 const stemToSsot = (s: { el: string; yang: boolean }) => ({
   element: s.el as FiveElement,
@@ -829,11 +839,14 @@ export async function buildDestinyContext(
       if (pointItems.length) posLines.push(`  ${L('포인트', 'points')}: ${pointItems.join(' · ')}`)
 
       const aspMap = locale === 'en' ? ASP_EN : ASP_SYM
-      // 시간 미상이면 달이 낀 각의 orb 는 정오 기준 근사 — '~' 로 표시(R2, 범례에 뜻).
-      const moonMark = (a: { from: string; to: string }) =>
-        birth.birthTimeUnknown && (a.from === 'Moon' || a.to === 'Moon') ? '~' : ''
+      // 시간 미상이면 출생일 하루 동안 크게 움직이는 점(달, 그리고 하루 ≥0.5° 인 태양·수성·금성·
+      // 화성 등)이 낀 각의 orb 는 정오 기준 근사 — 그 점 이름 앞에 '~'(R2, 범례에 뜻). 트랜짓
+      // 줄·일·월식 접촉과 같은 표지·같은 기준(variesOverBirthDay).
+      const natalSpeed = new Map(chart.planets.map((p) => [p.name, p.speed]))
+      const vary = (n: string) =>
+        birth.birthTimeUnknown && variesOverBirthDay(n, natalSpeed.get(n)) ? '~' : ''
       const fmtAsp = (a: { from: string; to: string; type: string; orb: number }) =>
-        `  ${moonMark(a)}${pl(a.from)} ${aspMap[a.type] ?? a.type} ${pl(a.to)} ${a.orb.toFixed(1)}°`
+        `  ${vary(a.from)}${pl(a.from)} ${aspMap[a.type] ?? a.type} ${vary(a.to)}${pl(a.to)} ${a.orb.toFixed(1)}°`
       const strong = aFacts.aspects.strong.map(fmtAsp)
       const mid = aFacts.aspects.mid.map(fmtAsp)
 
@@ -1217,10 +1230,11 @@ function buildSajuSection(
         const halfChars = pr.word === '반합' ? (pr.entities.match(BRANCH_RE) ?? []) : []
         const half = halfChars.length === 2 ? halfHarmonyOf(halfChars[0], halfChars[1]) : null
         if (half) {
+          const miss = missingBranchTag(half.missing, locale, !!facts.pillars.time)
           combos.push(
             locale === 'en'
-              ? `  ${pr.entities} Branch half-trine (${ELEM_EN[half.element] ?? half.element}; ${half.missing} absent)`
-              : `  ${pr.entities} 반합(${half.element}; ${half.missing} 없음)`
+              ? `  ${pr.entities} Branch half-trine (${ELEM_EN[half.element] ?? half.element}; ${miss})`
+              : `  ${pr.entities} 반합(${half.element}; ${miss})`
           )
           continue
         }
@@ -1485,14 +1499,13 @@ function buildSajuSection(
   const voidBranches = facts.gongmang.length === 2 ? facts.gongmang : []
   {
     const sp = locale === 'en' ? ' ' : ''
+    // 천간합의 合 오행(표 값)만 — 化 성립 여부(원국 오행 개수로 본 '미완 가능')는 추론이라
+    // 싣지 않는다. 판정은 상담 LLM 이 elements 줄을 보고 한다(doctrine-F7).
     const hwaNote = (a: string, b: string): string => {
       const el = STEM_HAP_EL[[a, b].sort().join('')]
       if (!el) return ''
-      const cnt = (fe as Record<string, number>)[EL2KEY[el]] ?? 0
       const H = locale === 'en' ? (ELEM_EN[el] ?? el) : (ELEM[el] ?? el)
-      if (cnt <= 1)
-        return locale === 'en' ? ` (combine→${H}, may not complete)` : ` (合${H}, 化미완 가능)`
-      return locale === 'en' ? ` (combine→${H})` : ` (合化${H})`
+      return locale === 'en' ? ` (combine→${H})` : ` (合→${H})`
     }
     const shortK = (kind: string) =>
       locale === 'en' ? (RELKIND_EN[kind] ?? kind) : kind.replace(/^(지지|천간)/, '')
@@ -1505,9 +1518,10 @@ function buildSajuSection(
       if (r.kind === '지지형') return `${shortK(r.kind)} ${hyeongTag(r.luckChar, r.natalChar)}`
       if (r.kind === '반합') {
         const el = r.extra?.element ?? ''
+        const miss = missingBranchTag(r.extra?.missing ?? '?', locale, includeHour)
         return locale === 'en'
-          ? `${shortK(r.kind)} (${ELEM_EN[el] ?? el}; ${r.extra?.missing ?? '?'} absent)`
-          : `${shortK(r.kind)}(${el}; ${r.extra?.missing ?? '?'} 없음)`
+          ? `${shortK(r.kind)} (${ELEM_EN[el] ?? el}; ${miss})`
+          : `${shortK(r.kind)}(${el}; ${miss})`
       }
       return shortK(r.kind)
     }

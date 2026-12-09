@@ -54,7 +54,7 @@ export interface CounselorMetaInput {
   latitude?: number
   longitude?: number
   /**
-   * 사주 기둥 계산에 실제로 들어간 경도(진태양시 보정) — 자시 노트가 기둥과 같은 경도를 쓴다.
+   * 사주 기둥 계산에 실제로 들어간 경도(평균태양시 보정) — 일 경계 노트가 기둥과 같은 경도를 쓴다.
    * buildAndCacheContext 가 buildDestinyContext 에 넘기는 값(좌표 없으면 존 기준 경도)과 같다.
    */
   pillarLongitude: number
@@ -64,27 +64,37 @@ export interface CounselorMetaInput {
 }
 
 /**
- * 자시(子時) 일 바뀜 노트(R3) — 평균태양시 23:00–24:00 출생이면 사주 일주는 다음 날
- * (子初換日, CONVENTIONS §1·§4)이고 점성은 민용 날짜 그대로다. 두 날짜를 나란히 적는다
- * (판정 없음). 시간 미상·사주 미선택이면 ''. 본명-순수 — 시계를 읽지 않는다.
- * 경도는 기둥과 같은 값(pillarLongitude — 출생지 미상이면 존 기준 경도로 풀린다).
+ * 사주 일자 ≠ 민용 날짜 노트(R3) — 일주는 평균태양시로 날을 센다(23:00 子初換日, CONVENTIONS
+ * §1·§4)라 출생 민용 날짜와 다른 날일 수 있다. 두 경우 모두 적는다(판정 없음):
+ *  - 평균태양시 23:00–24:00(자시) → 사주 일자는 다음 날(1990-12-31 23:59 서울 → 1991-01-01).
+ *  - 서머타임·존 서쪽 경도로 벽시계만 자정을 넘음 → 평균태양시는 아직 전날이라 사주 일자도 전날
+ *    (1987-07-20 00:15 서울 KDT → 평균태양시 07-19 22:43 → 07-19).
+ * 사주 일자가 민용 날짜와 같으면(예: 2000-01-01 00:10 서울 — 평균태양시 1999-12-31 23:38 이지만
+ * 자시라 다시 2000-01-01) 노트 없음. 시간 미상·사주 미선택이면 ''. 본명-순수 — 시계를 읽지 않는다.
+ * 경도는 기둥과 같은 값(pillarLongitude — 출생지 미상이면 존 기준 경도로 풀린다). 진태양시
+ * (균시차 포함)가 아니라 평균태양시다(docs/SOLAR_TIME_CONVENTION.md).
  */
-export function ziHourMetaNote(m: CounselorMetaInput): string {
+export function dayTurnMetaNote(m: CounselorMetaInput): string {
   if (m.birthTimeUnknown || !m.sources.saju) return ''
   try {
     const { h, m: mi } = parseHourMinute(m.birthTime)
     const instant = resolveBirthInstantFromDate(m.birthDate, h, mi, m.timezone).utc
-    const solarMin = meanSolarMinuteOfDay(instant, m.pillarLongitude, m.timezone)
-    if (solarMin < SAJU_DAY_BOUNDARY_LMT_MIN) return ''
     const sd = sajuDayOfInstant(instant, m.pillarLongitude, m.timezone)
     const pad = (n: number) => String(n).padStart(2, '0')
     const sajuDay = `${sd.y}-${pad(sd.m)}-${pad(sd.d)}`
+    if (sajuDay === m.birthDate) return ''
+    const solarMin = meanSolarMinuteOfDay(instant, m.pillarLongitude, m.timezone)
+    const isZi = solarMin >= SAJU_DAY_BOUNDARY_LMT_MIN
+    // 평균태양시의 날짜 — 자시면 사주 일자의 전날, 아니면 사주 일자 그대로.
+    const solarDate = isZi
+      ? new Date(Date.UTC(sd.y, sd.m - 1, sd.d - 1)).toISOString().slice(0, 10)
+      : sajuDay
     const { stemIndex, branchIndex } = computeDayPillarIndices(sd.y, sd.m, sd.d)
     const dayPillar = `${STEMS[stemIndex].name}${BRANCHES[branchIndex].name}`
     const hm = `${pad(Math.floor(solarMin / 60))}:${pad(Math.floor(solarMin % 60))}`
-    const ko = `자시: 진태양 ${hm} → 사주 일자 ${sajuDay}(일주 ${dayPillar})`
-    const en = `zi-hour: solar ${hm} → saju day ${sajuDay} (day pillar ${dayPillar})`
-    const astroKo = m.sources.astro ? `; 점성은 민간일 ${m.birthDate}` : ''
+    const ko = `일 경계: 평균태양시 ${solarDate} ${hm}${isZi ? '(자시)' : ''} → 사주 일자 ${sajuDay}(일주 ${dayPillar})`
+    const en = `day turn: mean solar ${solarDate} ${hm}${isZi ? ' (zi hour)' : ''} → saju day ${sajuDay} (day pillar ${dayPillar})`
+    const astroKo = m.sources.astro ? `; 점성은 민용일 ${m.birthDate}` : ''
     const astroEn = m.sources.astro ? `; astro uses civil ${m.birthDate}` : ''
     return m.lang === 'en' ? `${en}${astroEn}` : `${ko}${astroKo}`
   } catch {
@@ -106,9 +116,9 @@ export function buildCounselorMetaLines(m: CounselorMetaInput): string[] {
   const timeTag = m.birthTimeUnknown ? unknownTag : m.birthTime || unknownTag
   // 차트와 같은 정규화 값(normalizeGender) — 예전엔 Meta 만 raw exact-match 라 'F' 입력이 M 으로 샜다.
   const genderTag = m.gender === 'female' ? 'F' : 'M'
-  const zi = ziHourMetaNote(m)
+  const dayTurn = dayTurnMetaNote(m)
   const parts: string[] = [
-    `[Meta] birthDate: ${m.birthDate} | birthTime: ${timeTag} | gender: ${genderTag} | location: ${locTag} | timezone: ${m.timezone} | birthTimeUnknown: ${m.birthTimeUnknown ? 'true' : 'false'} | birthCityUnknown: ${m.birthCityUnknown ? 'true' : 'false'}${zi ? ` | ${zi}` : ''}`,
+    `[Meta] birthDate: ${m.birthDate} | birthTime: ${timeTag} | gender: ${genderTag} | location: ${locTag} | timezone: ${m.timezone} | birthTimeUnknown: ${m.birthTimeUnknown ? 'true' : 'false'} | birthCityUnknown: ${m.birthCityUnknown ? 'true' : 'false'}${dayTurn ? ` | ${dayTurn}` : ''}`,
   ]
   // 시간 미상 — 시주·시주 관계·앵글·하우스만 가려진다. 일진은 날짜만으로 정해지므로 일진과
   // 년/월/일주의 관계는 유효하다(CONVENTIONS §5 삼주 읽기, B4).

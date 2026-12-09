@@ -47,10 +47,12 @@ describe('destiny counselor prompt — birth time unknown masks only hour-depend
   it('dignity markers are named as essential-dignity terms, not strong/weak', () => {
     const en = buildDestinyCounselorPrompt('en')
     const ko = buildDestinyCounselorPrompt('ko')
-    expect(en).toContain('[domicile]/[detriment] = essential dignity terms')
+    expect(en).toContain('[domicile]/[exaltation]/[detriment]/[fall] = essential dignity terms')
     expect(en).not.toContain('[domicile]=strong')
-    // KO 는 koStructuralLabels 가 [domicile]→[본궁], [detriment]→[손상] 으로 바꾼다(컨텍스트 범례와 같은 말).
-    expect(ko).toContain('[본궁]/[손상]=본질적 위계 용어')
+    // KO 프롬프트는 KO 컨텍스트가 실제로 쓰는 토큰([본궁]/[고양]/[손상]/[추락], (현재))을 가리킨다.
+    expect(ko).toContain('[본궁]/[고양]/[손상]/[추락]=본질적 위계 용어')
+    expect(ko).toContain('(현재)=지금 흐르는')
+    expect(ko).not.toMatch(/\[(domicile|detriment)\]/)
     expect(ko).not.toMatch(/\[(domicile|본궁)\]=강함/)
   })
 })
