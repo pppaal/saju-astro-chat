@@ -1,9 +1,9 @@
 /**
  * Split a block of interpretation prose into readable paragraphs.
  *
- * Shared by the main tarot reading (OverallMessageChat) and the destiny
- * counselor's inline tarot modal so both render the same paragraph format
- * instead of one wall-of-text block. Pure: same input → same output.
+ * Used by the destiny counselor's inline tarot modal so interpretations
+ * render as paragraphs instead of one wall-of-text block.
+ * Pure: same input → same output.
  *
  * - Honors existing paragraph breaks when present — blank-line (\n\n) first,
  *   then single-newline (\n). LLM tarot output frequently separates paragraphs
