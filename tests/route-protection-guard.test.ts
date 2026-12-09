@@ -35,6 +35,13 @@ const rel = (f: string) => relative(ROOT, f).replace(/\\/g, '/')
 // mutating handler(POST/PUT/PATCH/DELETE)를 export 하는가.
 const MUTATING = /export\s+(?:async\s+function|const)\s+(?:POST|PUT|PATCH|DELETE)\b/
 
+// 주석을 걷어낸 소스 — stale 판정용. 예외 라우트가 "withApiMiddleware 를 안 쓰는 이유"를
+// 주석에 적었다고 해서 래핑된 것으로 오인해 stale 로 보지 않게. `://`(URL 문자열)는 줄
+// 주석으로 보지 않는다.
+function codeOnly(src: string): string {
+  return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
+}
+
 // 의도적으로 withApiMiddleware 를 우회하는 라우트 — 각 항목은 그 라우트가 반드시
 // 포함해야 하는 보호 토큰(정규식)을 명시한다. 'disabled' 는 전 메서드가 404 를
 // 돌려주는 스텁이라 보호가 필요 없음을 뜻한다.
@@ -71,7 +78,9 @@ const HANDROLLED: Record<string, { reason: string; requires: RegExp }> = {
   'src/app/api/cron/reconcile-activity/route.ts': { reason: 'cron', requires: /CRON_SECRET/ },
   'src/app/api/cron/social-drafts/route.ts': { reason: 'cron', requires: /CRON_SECRET/ },
   'src/app/api/cron/social-insights/route.ts': { reason: 'cron', requires: /CRON_SECRET/ },
+  'src/app/api/cron/social-learn/route.ts': { reason: 'cron', requires: /CRON_SECRET/ },
   'src/app/api/cron/social-publish/route.ts': { reason: 'cron', requires: /CRON_SECRET/ },
+  'src/app/api/cron/social-replies/route.ts': { reason: 'cron', requires: /CRON_SECRET/ },
   'src/app/api/cron/threads-token-refresh/route.ts': { reason: 'cron', requires: /CRON_SECRET/ },
   'src/app/api/cron/winback-push/route.ts': { reason: 'cron', requires: /CRON_SECRET/ },
 }
@@ -125,7 +134,7 @@ describe('API 라우트 보호 커버리지 가드(=훅) — 무방비 라우트
         stale.push(`${path} (파일 없음)`)
         continue
       }
-      if (/\bwithApiMiddleware\b/.test(src))
+      if (/\bwithApiMiddleware\b/.test(codeOnly(src)))
         stale.push(`${path} (이제 withApiMiddleware 사용 → 예외 불필요)`)
     }
     expect(stale, `HANDROLLED 목록을 정리하라:\n  ${stale.join('\n  ')}`).toEqual([])

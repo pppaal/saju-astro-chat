@@ -3,6 +3,8 @@
 // 자동화 통합 상태 — 각 자동화가 "지금 운영에서 켜졌는지"를 런타임 설정으로
 // 판정해 한 번에 돌려준다. 비밀값 자체는 절대 노출하지 않고 boolean 만.
 // /admin/automation 페이지가 이걸 표로 보여준다.
+// 소셜 행(예산·초안·발행·답글·비주얼·학습)은 src/lib/social/status.ts 스냅샷에서 만든다
+// — 어드민 소셜 패널과 같은 숫자. 시간은 소셜 하루 기준(미국 동부, ET).
 
 import { NextRequest } from 'next/server'
 import {
@@ -14,7 +16,9 @@ import {
 import { prisma } from '@/lib/db/prisma'
 import { getWebPush } from '@/lib/push/webPush'
 import { isClaudeAvailable } from '@/lib/llm/claude'
-import { configuredPlatforms } from '@/lib/social/publish'
+import { autoPublishLocales, configuredPlatforms } from '@/lib/social/publish'
+import { buildSocialStatus, type SocialStatus } from '@/lib/social/status'
+import { logger } from '@/lib/logger'
 import { isGithubAutofixConfigured } from '@/lib/ops/githubIssue'
 import { sentryClientSecret } from '@/lib/ops/sentryWebhook'
 
@@ -32,6 +36,166 @@ interface AutomationStatus {
   detail: string
 }
 
+const usd = (n: number) => `$${(Number.isFinite(n) ? n : 0).toFixed(2)}`
+
+/** 소셜 행들 — 상태 스냅샷이 없으면(조회 실패) 전부 off + 사유. */
+function socialRows(
+  social: SocialStatus | null,
+  gates: { cronSecret: boolean; claude: boolean; platforms: string[]; autoPublish: string[] }
+): AutomationStatus[] {
+  const unavailable = '상태 조회 실패 — Redis/로그 확인'
+  const { cronSecret, claude, platforms, autoPublish } = gates
+  const noCron = 'CRON_SECRET 미설정 — 크론 자체가 실행 거부'
+  const mode = social?.budget.mode ?? 'off'
+  const reason = social?.budget.reason ?? 'status_unavailable'
+
+  // 예산 — full=on, lean=partial, off=off. 금액은 장부 기준(열린 예약 포함).
+  const budgetRow: AutomationStatus = {
+    id: 'social-llm-budget',
+    label: '소셜 Claude 예산',
+    kind: 'manual',
+    health: !social ? 'off' : mode === 'full' ? 'on' : mode === 'lean' ? 'partial' : 'off',
+    detail: !social
+      ? unavailable
+      : `${usd(social.budget.spentUsd)} / $${social.budget.budgetUsd} this month · 오늘 ${usd(
+          social.budget.todaySpentUsd
+        )} · ${mode}${reason !== 'ok' ? ` (${reason})` : ''}${
+          social.budget.ledger === 'unavailable' ? ' · Redis 장부 불가' : ''
+        }`,
+  }
+
+  const [draftH, draftD]: [Health, string] = !cronSecret
+    ? ['off', noCron]
+    : !claude
+      ? ['off', 'Claude(ANTHROPIC) 키 미설정 — 초안 생성 불가']
+      : !social
+        ? ['off', unavailable]
+        : mode === 'off'
+          ? ['off', `예산 모드 off (${reason}) — Claude 초안 없음`]
+          : mode === 'lean'
+            ? [
+                'partial',
+                `lean (${reason}) — 후보 1개, 심사·비주얼 없음 · 오늘 초안 ${social.drafts.total}건`,
+              ]
+            : [
+                'on',
+                `오늘 초안 ${social.drafts.total}건 (A ${social.drafts.byAngle.A} · B ${social.drafts.byAngle.B})`,
+              ]
+
+  const publishOn = platforms.length > 0 && autoPublish.length > 0
+  const sched = social?.schedule
+  const publishDetail =
+    platforms.length === 0
+      ? 'THREADS_*/IG_* 키 미설정 — 복사→수동 게시만'
+      : autoPublish.length === 0
+        ? `SOCIAL_AUTO_PUBLISH 미설정 — 어드민 수동 발행만 (${platforms.join(', ')})`
+        : sched
+          ? `오늘 Threads ${sched.threadsPublished}/${sched.threadsLimit} · IG ${sched.igPublished}/${sched.igLimit} (지금까지 목표 ${sched.threadsDue}/${sched.igDue})`
+          : `자동 발행: ${platforms.join(', ')}`
+
+  const replies = social?.replies
+  const [replyH, replyD]: [Health, string] = !cronSecret
+    ? ['off', noCron]
+    : !replies
+      ? ['off', unavailable]
+      : !replies.enabled
+        ? ['off', 'SOCIAL_AUTO_REPLY 미설정 — 답글 꺼짐']
+        : platforms.length === 0
+          ? ['off', 'THREADS_*/IG_* 키 미설정 — 답글 불가']
+          : replies.dailyLimit === 0
+            ? ['partial', `일 상한 0 (예산 ${mode}) — 오늘 답글 없음`]
+            : [
+                mode === 'full' ? 'on' : 'partial',
+                `오늘 답글 ${replies.replied}/${replies.dailyLimit} · 플래그 ${replies.flaggedSensitive} · 스킵 ${replies.skipped}`,
+              ]
+
+  const vis = social?.visuals
+  const [visH, visD]: [Health, string] = !cronSecret
+    ? ['off', noCron]
+    : !vis
+      ? ['off', unavailable]
+      : vis.carouselsPerDay + vis.kineticReelsPerDay === 0
+        ? [
+            'off',
+            `SOCIAL_IG_CAROUSELS/SOCIAL_KINETIC_REELS off · 오늘 켄번즈 릴스 ${vis.kenBurnsReelsToday}`,
+          ]
+        : [
+            mode === 'full' ? 'on' : 'partial',
+            `오늘 캐러셀 ${vis.carouselsToday}/${vis.carouselsPerDay} · 키네틱 릴스 ${vis.kineticReelsToday}/${vis.kineticReelsPerDay} · 켄번즈 ${vis.kenBurnsReelsToday}${
+              mode === 'full' ? '' : ` (예산 ${mode} — Claude 비주얼 없음)`
+            }`,
+          ]
+
+  const pb = social?.playbook
+  const ageDays =
+    pb?.generatedAt && Number.isFinite(Date.parse(pb.generatedAt))
+      ? Math.floor((Date.now() - Date.parse(pb.generatedAt)) / 86_400_000)
+      : null
+  const [learnH, learnD]: [Health, string] = !cronSecret
+    ? ['off', noCron]
+    : !pb
+      ? ['off', unavailable]
+      : !pb.enabled
+        ? ['off', 'SOCIAL_LEARNING=off — 주간 학습·플레이북 주입 없음']
+        : ageDays === null
+          ? ['partial', '플레이북 없음 — 지표 붙은 발행 게시물 10건 이상부터 생성']
+          : [
+              ageDays > 8 ? 'partial' : 'on',
+              `플레이북 ${pb.bullets}줄 · ${ageDays}일 전 생성 (게시물 ${pb.basedOnPosts}건 기준)`,
+            ]
+
+  return [
+    budgetRow,
+    {
+      id: 'social-drafts',
+      label: '소셜 초안 생성',
+      kind: 'cron',
+      schedule: '매일 08:35·09:05·09:35 UTC (≈ 새벽 3:35–5:35 ET)',
+      health: draftH,
+      detail: draftD,
+    },
+    {
+      id: 'social-publish',
+      label: '소셜 자동 발행',
+      kind: publishOn ? 'cron' : 'manual',
+      schedule: publishOn ? '하루 9회 (≈ 7am–11pm ET)' : undefined,
+      health:
+        !cronSecret && publishOn
+          ? 'off'
+          : publishOn
+            ? 'on'
+            : platforms.length > 0
+              ? 'partial'
+              : 'off',
+      detail: !cronSecret && publishOn ? noCron : publishDetail,
+    },
+    {
+      id: 'social-replies',
+      label: '소셜 댓글 자동 답글',
+      kind: 'cron',
+      schedule: '4×/day (≈ 9:40am·1:40pm·5:40pm·9:40pm ET)',
+      health: replyH,
+      detail: replyD,
+    },
+    {
+      id: 'social-visuals',
+      label: '소셜 비주얼 (캐러셀·릴스)',
+      kind: 'cron',
+      schedule: '초안 크론 직후',
+      health: visH,
+      detail: visD,
+    },
+    {
+      id: 'social-learning',
+      label: '소셜 주간 학습',
+      kind: 'cron',
+      schedule: '매주 월 10:20 UTC (≈ 새벽 5–6시 ET)',
+      health: learnH,
+      detail: learnD,
+    },
+  ]
+}
+
 export const GET = withApiMiddleware(
   async (_req: NextRequest, _context: ApiContext) => {
     const cronSecret = Boolean(process.env.CRON_SECRET)
@@ -40,16 +204,20 @@ export const GET = withApiMiddleware(
     const platforms = configuredPlatforms() // [] | ['threads'] | ['instagram', ...]
     const githubAutofix = isGithubAutofixConfigured()
     const sentry = sentryClientSecret() !== null
+    const autoPublish = autoPublishLocales()
+
+    // 소셜 상태 스냅샷(예산·답글·비주얼·학습) — 실패해도 표 전체는 돌려준다.
+    let social: SocialStatus | null = null
+    try {
+      social = await buildSocialStatus()
+    } catch (error) {
+      logger.warn('[admin/automation-status] social status unavailable', {
+        error: error instanceof Error ? error.message : 'unknown',
+      })
+    }
 
     // 푸시 구독 수 — 0이면 보낼 대상이 없어 사실상 꺼진 것.
     const activeSubs = await prisma.pushSubscription.count({ where: { failCount: { lt: 5 } } })
-
-    // 크론 게이트(공통): CRON_SECRET 없으면 모든 크론이 401 로 거부된다.
-    const cronGate = (extra: boolean, onDetail: string, offDetail: string): [Health, string] => {
-      if (!cronSecret) return ['off', 'CRON_SECRET 미설정 — 크론 자체가 실행 거부']
-      if (!extra) return ['off', offDetail]
-      return ['on', onDetail]
-    }
 
     const pushHealth = (): [Health, string] => {
       if (!cronSecret) return ['off', 'CRON_SECRET 미설정 — 크론 거부']
@@ -59,11 +227,6 @@ export const GET = withApiMiddleware(
     }
 
     const [pushH, pushD] = pushHealth()
-    const [draftH, draftD] = cronGate(
-      claude,
-      '소셜 초안 자동 생성 중',
-      'Claude(ANTHROPIC) 키 미설정 — 초안 생성 불가'
-    )
     const [keydayH, keydayD] = pushHealth()
     const [winbackH, winbackD] = pushHealth()
 
@@ -92,24 +255,7 @@ export const GET = withApiMiddleware(
         health: winbackH,
         detail: winbackD,
       },
-      {
-        id: 'social-drafts',
-        label: '소셜 초안 생성',
-        kind: 'cron',
-        schedule: '매일 06:00 KST',
-        health: draftH,
-        detail: draftD,
-      },
-      {
-        id: 'social-publish',
-        label: '소셜 자동 발행',
-        kind: 'manual',
-        health: platforms.length > 0 ? 'on' : 'off',
-        detail:
-          platforms.length > 0
-            ? `발행 가능: ${platforms.join(', ')}`
-            : 'THREADS_*/IG_* 키 미설정 — 복사→수동 게시만',
-      },
+      ...socialRows(social, { cronSecret, claude, platforms, autoPublish }),
       {
         id: 'anomaly-check',
         label: '이상징후 자동 경보',
