@@ -38,35 +38,71 @@ jobs:
           HIGH_VULNS=$(echo "$AUDIT_RESULT" | jq '.metadata.vulnerabilities.high // 0')
           CRITICAL_VULNS=$(echo "$AUDIT_RESULT" | jq '.metadata.vulnerabilities.critical // 0')
 
-          # 예외 목록은 업스트림 패치가 없어(fixAvailable=false) override 로도 못 고치는
-          # 항목만 사유와 날짜를 붙여 등록한다. 새로 뜨는 high/critical 은 그대로 막는다.
-          # 2026-11-30 보안 핫픽스로 비웠다: next 16.2.7 → 16.4.6(원격 코드 실행 치명 5건 등),
-          # @sentry/nextjs 10.78(터널 라우트 미들웨어 우회 치명), zod 4.6.7, prisma 7.10.1,
-          # undici · axios · js-yaml · fast-uri · sharp · tar 등 전이 의존성 패치본. 이 시점
-          # npm audit --omit=dev 의 high · critical 은 0 이다. 예전 목록의 next 항목이 next 의
-          # 새 치명 취약점까지 가리고 있었으므로, 다시 등록할 땐 패키지 단위가 아니라 꼭
-          # 필요한 것만, 재점검 조건과 함께 넣는다.
-          ALLOWLIST=""
+          # 예외 목록은 패키지 이름이 아니라 권고(GHSA) ID 단위다. 예전 목록의 next 항목이
+          # next 의 새 치명 취약점까지 가렸으므로, 같은 패키지라도 목록에 없는 high/critical
+          # 권고가 새로 뜨면 그대로 막는다. 지금 고칠 수 없는 권고만 사유 · 등록일 · 재점검
+          # 조건과 함께 넣는다.
+          #
+          # 2026-11-30 보안 핫픽스로 목록을 비웠다: next 16.2.7 → 16.4.6(원격 코드 실행 치명
+          # 5건 등), @sentry/nextjs 10.78(터널 라우트 미들웨어 우회 치명), zod 4.6.7, prisma
+          # 7.10.1, undici · axios · js-yaml · fast-uri · sharp · tar 등 전이 의존성 패치본.
+          # 그날 npm audit --omit=dev 의 high · critical 은 0 이었지만, 그 뒤 tar 7.x 에 high
+          # 권고가 새로 나와 2026-12-09 기준 high 1건(tar 7.5.24, high 권고 21건)이 남는다.
+          # critical 은 0 이다. 그 21건을 아래에 등록했다.
+          #
+          # [tar 7.5.24 · high 권고 21건 · 등록일 2026-12-09]
+          #   사유: tar 는 설치할 때만 쓰인다. 운영 의존성 swisseph 의 install 스크립트가
+          #     node-gyp 10 으로 네이티브 모듈을 빌드하며 Node 헤더 tarball 을 풀 때 쓰고
+          #     (node-gyp → tar, node-gyp → make-fetch-happen → cacache → tar), 런타임
+          #     코드(swisseph/lib, src/)는 tar 를 불러오지 않는다. 권고는 모두 믿을 수 없는
+          #     아카이브를 풀 때의 경로 탈출 · 자원 고갈 류다.
+          #   지금 못 고치는 이유: 패치본은 tar 8.0.2 이상인데 tar 8 은 API 가 새로 바뀌었다.
+          #     node-gyp 10 의 install.js 는 tar.extract() 를 스트림으로 pipeline 에 넣는데,
+          #     tar 8 의 extract() 는 Promise 를 돌려준다. tar 만 ^8.0.2 로 override 하면
+          #     헤더를 내려받아 푸는 단계(swisseph 빌드)가 깨진다.
+          #   재점검 조건: node-gyp override 를 ^13 으로 올려(13.2.0 은 tar ^8.0.2 를 쓰고,
+          #     Node 22 는 22.22.2 이상을 요구) CI 와 Vercel 에서 swisseph 빌드가 되는 게
+          #     확인되면 tar 도 ^8.0.2 로 올리고 아래 ID 를 지운다. swisseph 가 소스 빌드를
+          #     그만둬도 지운다. 목록에 없는 tar 권고가 새로 뜨면 이 잡이 다시 막는다.
+          ALLOWLIST="
+            GHSA-25mm-r35j-6hgm GHSA-343g-5v7x-x325 GHSA-3wwj-8j6r-q339
+            GHSA-4pf9-5fpx-xmr6 GHSA-5qxq-cgm8-6j7r GHSA-6wwr-g865-f46r
+            GHSA-72fp-85cc-g945 GHSA-7c32-79xj-j3jp GHSA-9239-v992-p74f
+            GHSA-98v3-7xjr-fg83 GHSA-9hmx-4f52-v64x GHSA-ffhw-4r4q-5cwv
+            GHSA-gvrf-jx37-rjv5 GHSA-hqgx-p3r3-2cfg GHSA-jmj2-9c5q-vw73
+            GHSA-mhqm-9wj8-w7r4 GHSA-mpg7-vg3p-wc3m GHSA-qv2w-fc3h-pm27
+            GHSA-rgjp-p5j7-w36x GHSA-wpwg-r92p-fjjh GHSA-xm6h-2993-3ch9
+          "
 
-          # 예외 목록에 없는 high/critical 만 센다 — 하나라도 있으면 차단.
-          UNACCOUNTED=$(echo "$AUDIT_RESULT" | jq -r --arg allow "$ALLOWLIST" '
-            ($allow | split(" ")) as $a
-            | [.vulnerabilities // {} | to_entries[]
-               | select(.value.severity == "high" or .value.severity == "critical")
-               | select(.key as $k | ($a | index($k)) | not)
-               | .key] | length')
+          # high/critical 권고를 (패키지, 권고 ID) 로 모은다. via 의 객체는 그 패키지에 직접
+          # 걸린 권고이고, 문자열은 다른 취약 패키지를 거친 것이라 그 패키지 쪽에서 센다.
+          JQ_DEFS='
+            def allowlist: [$allow | splits("\\s+") | select(length > 0)];
+            def high_advisories:
+              [.vulnerabilities // {} | to_entries[] | .key as $pkg
+               | .value.via[]? | objects
+               | select(.severity == "high" or .severity == "critical")
+               | {pkg: $pkg, severity, id: ((.url // "") | split("/") | last), title: (.title // "")}]
+              | unique;
+            def unaccounted: allowlist as $a | high_advisories | map(select((.id | IN($a[])) | not));
+          '
+          audit_jq() { echo "$AUDIT_RESULT" | jq -r --arg allow "$ALLOWLIST" "$JQ_DEFS $1"; }
 
-          echo "High: $HIGH_VULNS · Critical: $CRITICAL_VULNS · Allowlisted: $ALLOWLIST"
-          echo "Unaccounted (excluding allowlist): $UNACCOUNTED"
+          # 예외 목록에 없는 high/critical 권고만 센다 — 하나라도 있으면 차단.
+          UNACCOUNTED=$(audit_jq 'unaccounted | length')
+          ALLOWLISTED=$(audit_jq 'allowlist | length')
+          STALE=$(audit_jq '(high_advisories | map(.id)) as $seen | allowlist | map(select(IN($seen[]) | not)) | join(" ")')
+
+          echo "High: $HIGH_VULNS · Critical: $CRITICAL_VULNS · Allowlisted advisories: $ALLOWLISTED"
+          echo "Unaccounted high/critical advisories (excluding allowlist): $UNACCOUNTED"
+
+          if [ -n "$STALE" ]; then
+            echo "::warning::Allowlisted advisories no longer reported by npm audit; remove them from ALLOWLIST: $STALE"
+          fi
 
           if [ "$UNACCOUNTED" -gt 0 ]; then
-            echo "::error::Unaccounted high/critical vulnerabilities in production dependencies (not on allowlist):"
-            echo "$AUDIT_RESULT" | jq -r --arg allow "$ALLOWLIST" '
-              ($allow | split(" ")) as $a
-              | .vulnerabilities // {} | to_entries[]
-              | select(.value.severity == "high" or .value.severity == "critical")
-              | select(.key as $k | ($a | index($k)) | not)
-              | "  - \(.key) [\(.value.severity)]"'
+            echo "::error::Unaccounted high/critical advisories in production dependencies (not on allowlist):"
+            audit_jq 'unaccounted[] | "  - \(.pkg) [\(.severity)] \(.id) \(.title)"'
             exit 1
           fi
 
