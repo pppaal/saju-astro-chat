@@ -253,19 +253,49 @@ function buildUserMessageContent(
   ]
 }
 
+type PriorTurnInput = { role: 'user' | 'assistant'; content: string }
+
+/**
+ * priorTurns 를 Anthropic Messages API 의 대화 규칙에 맞춘다 — 모든 호출자 공통 방어선.
+ *  - 첫 메시지는 user 여야 한다: 앞쪽 assistant 턴은 버린다(라우트가 히스토리를 짝수 창으로
+ *    자르면 창이 assistant 로 시작한다 — 궁합 상담사 5번째 질문부터 400).
+ *  - 같은 role 이 연달아 오면 한 턴으로 합친다(빈 줄로 이음).
+ * 정상 교대 대화는 그대로 통과한다(바이트 동일).
+ */
+export function normalizePriorTurns(
+  turns: readonly PriorTurnInput[] | undefined
+): PriorTurnInput[] {
+  const out: PriorTurnInput[] = []
+  for (const turn of turns ?? []) {
+    if (turn.role !== 'user' && turn.role !== 'assistant') continue
+    if (typeof turn.content !== 'string') continue
+    if (out.length === 0 && turn.role !== 'user') continue
+    const prev = out[out.length - 1]
+    if (prev && prev.role === turn.role) {
+      prev.content = `${prev.content}\n\n${turn.content}`
+      continue
+    }
+    out.push({ role: turn.role, content: turn.content })
+  }
+  return out
+}
+
 /**
  * priorTurns + userPrompt + cachedUserContext를 Anthropic messages 배열로.
  * - priorTurns가 비어있으면 기존처럼 단일 user 메시지 (snapshot + userPrompt).
  * - priorTurns가 있으면 진짜 multi-turn: 첫 user 턴에 snapshot이 cached
  *   block으로 prepend되고, 그 뒤로 alternation, 마지막에 userPrompt 추가.
  *   (assistant 답변을 LLM이 자기 발화로 정확히 인식하게 됨)
+ * - priorTurns 는 normalizePriorTurns 로 먼저 정리한다(첫 턴 user · 같은 role 연속 병합).
+ *   마지막 prior 가 답 없는 user 턴이면 현재 질문을 그 턴에 이어 붙여 user 연속을 피한다.
  */
 function buildMessages(
   userPrompt: string,
   cachedUserContext?: string,
-  priorTurns?: Array<{ role: 'user' | 'assistant'; content: string }>
+  rawPriorTurns?: PriorTurnInput[]
 ): AnthropicMessage[] {
-  if (!priorTurns || priorTurns.length === 0) {
+  const priorTurns = normalizePriorTurns(rawPriorTurns)
+  if (priorTurns.length === 0) {
     return [{ role: 'user', content: buildUserMessageContent(userPrompt, cachedUserContext) }]
   }
   // Defense-in-depth — every entry into this function gets priorTurns
@@ -313,6 +343,10 @@ function buildMessages(
       role: 'user',
       content: buildUserMessageContent(userPrompt, cachedUserContext),
     })
+  } else if (lastPrior && lastPrior.role === 'user' && Array.isArray(lastPrior.content)) {
+    // 마지막 prior 가 답 없는 user 턴(직전 턴 실패 등) — user 를 연달아 보내지 않고
+    // 현재 질문을 같은 user 턴의 다음 블록으로 잇는다.
+    lastPrior.content = [...lastPrior.content, { type: 'text', text: userPrompt }]
   } else {
     messages.push({ role: 'user', content: userPrompt })
   }
