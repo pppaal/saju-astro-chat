@@ -193,20 +193,20 @@ const ADVICE: Record<SibsinCategory, Record<string, readonly Pair[]>> = {
     ],
     health: [
       {
-        ko: '활력이 도는 날 — 운동·몸 쓰기 좋아요. 경쟁심에 무리하다 다치지 않게.',
-        en: 'Energy runs high — great for exercise and moving your body. Just don’t push into injury.',
+        ko: '활력이 도는 날 — 운동·몸 쓰기 좋아요. 준비운동 챙기고 페이스만 조절하세요.',
+        en: 'Energy runs high — great for exercise and moving your body. Just warm up and pace yourself.',
       },
       {
         ko: '기운이 차오르는 날 — 운동·신체 활동에 딱이에요. 다만 승부욕에 과하게 밀어붙이진 마세요.',
         en: 'Vitality is up — perfect for exercise and physical activity; just don’t let competitiveness overdo it.',
       },
       {
-        ko: '몸이 가벼운 날 — 운동·활동에 좋습니다. 무리한 경쟁만 피하면 다칠 일이 없어요.',
-        en: 'Your body feels light — good for exercise and activity; skip the all-out competition and you won’t get hurt.',
+        ko: '몸이 가벼운 날 — 운동·활동에 좋습니다. 무리한 경쟁만 피하면 가볍게 즐길 수 있어요.',
+        en: 'Your body feels light — good for exercise and activity; skip the all-out competition and keep it fun.',
       },
       {
-        ko: '에너지가 넘치는 날 — 미뤄둔 운동을 시작하기 딱이에요. 다만 무게 욕심·승부 운동은 부상으로 이어지니 한 단계 낮춰 가세요.',
-        en: 'Energy to spare — perfect to start the workout you’ve put off; just dial back on heavy lifts and competitive play that lead to injury.',
+        ko: '에너지가 넘치는 날 — 미뤄둔 운동을 시작하기 딱이에요. 다만 무게 욕심·승부 운동은 한 단계 낮춰 가세요.',
+        en: 'Energy to spare — perfect to start the workout you’ve put off; just dial heavy lifts and competitive play back a notch.',
       },
       {
         ko: '몸 쓰기 좋은 날이지만 그 힘이 무리수로 새기 쉬워요. 준비운동을 챙기고 끝까지 다 쏟지는 마세요.',
@@ -545,24 +545,24 @@ const ADVICE: Record<SibsinCategory, Record<string, readonly Pair[]>> = {
     ],
     health: [
       {
-        ko: '압박·스트레스가 몸에 올 수 있는 날. 무리·사고를 조심하고 쉬는 시간을 꼭 넣으세요.',
-        en: 'Pressure and stress can hit the body — avoid strain and accidents, and build in rest.',
+        ko: '압박·스트레스가 몸에 올 수 있는 날. 무리하지 말고 쉬는 시간을 꼭 넣으세요.',
+        en: 'Pressure and stress can hit the body — avoid strain and build in rest.',
       },
       {
-        ko: '긴장·압박이 몸으로 오기 쉬운 날 — 무리와 사고를 조심하고 쉬는 시간을 꼭 끼워 넣으세요.',
-        en: 'Tension and pressure can land on the body — watch for strain and accidents, and be sure to slot in rest.',
+        ko: '긴장·압박이 몸으로 오기 쉬운 날 — 무리를 줄이고 쉬는 시간을 꼭 끼워 넣으세요.',
+        en: 'Tension and pressure can land on the body — watch for strain, and be sure to slot in rest.',
       },
       {
-        ko: '스트레스가 몸에 쌓이기 쉬운 날. 과로·부주의한 사고를 피하고 틈틈이 쉬어 가세요.',
-        en: 'Stress builds up in the body today — avoid overwork and careless accidents, and rest in between.',
+        ko: '스트레스가 몸에 쌓이기 쉬운 날. 과로를 피하고 틈틈이 쉬어 가세요.',
+        en: 'Stress builds up in the body today — avoid overwork and rest in between.',
       },
       {
         ko: '책임의 압박이 어깨·목·위장으로 오기 쉬운 날 — 책임을 짊어지더라도 점심엔 잠깐 걷고, 자기 전 긴장을 풀어 주세요.',
         en: 'The pressure of duty tends to land on the shoulders, neck and stomach — carry the load but walk a bit at lunch and unwind the tension before bed.',
       },
       {
-        ko: '스트레스가 몸을 누르는 날이라 무리하면 사고로 번져요. 마감에 쫓겨도 무리한 운전·기계 작업·과로는 한 박자 늦추세요.',
-        en: 'Stress weighs on the body, and pushing it spills into accidents — even under a deadline, slow risky driving, machine work and overwork by a beat.',
+        ko: '스트레스가 몸을 누르는 날 — 마감에 쫓겨도 과로는 한 박자 늦추고, 짧게라도 숨 돌릴 틈을 만드세요.',
+        en: 'Stress weighs on the body — even under a deadline, slow overwork by a beat and carve out a short breather.',
       },
     ],
   },
@@ -1304,28 +1304,28 @@ const CAUTION_BODY: Record<string, readonly Pair[]> = {
   ],
   health: [
     {
-      ko: '몸에 무리가 오기 쉬운 날 — 과로·과격한 운동·사고를 조심하고 쉬어가세요.',
-      en: 'The body strains easily today — avoid overwork, hard workouts and accidents; rest.',
+      ko: '몸에 무리가 오기 쉬운 날 — 과로·과격한 운동은 줄이고 쉬어가세요.',
+      en: 'The body strains easily today — ease off overwork and hard workouts, and rest.',
     },
     {
-      ko: '몸에 무리가 가기 쉬운 날 — 과로·격한 운동·사고를 조심하고 틈틈이 쉬어가세요.',
-      en: 'The body takes strain easily today — watch overwork, hard workouts and accidents, and rest in between.',
+      ko: '몸에 무리가 가기 쉬운 날 — 과로·격한 운동은 덜고 틈틈이 쉬어가세요.',
+      en: 'The body takes strain easily today — go light on overwork and hard workouts, and rest in between.',
     },
     {
-      ko: '몸이 쉽게 지치는 날 — 과로와 격한 운동, 부주의한 사고를 피하고 쉬어 가세요.',
-      en: 'The body tires easily today — avoid overwork, intense workouts and careless accidents, and take rest.',
+      ko: '몸이 쉽게 지치는 날 — 과로와 격한 운동을 피하고 쉬어 가세요.',
+      en: 'The body tires easily today — skip overwork and intense workouts, and take rest.',
     },
     {
-      ko: '몸에 마찰이 오기 쉬운 날 — 무리하면 탈이 나요. 과격한 운동·무리한 일정은 줄이고, 날카로운 도구·운전은 한 번 더 조심하세요.',
-      en: 'Friction reaches the body today — push it and it breaks; cut intense workouts and packed schedules, and take extra care with sharp tools and driving.',
+      ko: '몸에 마찰이 오기 쉬운 날 — 과격한 운동·빡빡한 일정은 줄이고, 서두르지 말고 천천히 움직이세요.',
+      en: 'Friction reaches the body today — cut intense workouts and packed schedules, and move at an unhurried pace.',
     },
     {
-      ko: '몸의 결이 거슬리는 날 — 피로·통증 신호를 무시하면 키워요. 무리한 약속을 줄이고 일찍 잠자리에 드세요.',
-      en: 'The body’s grain runs rough — ignoring fatigue and pain signals only grows them; cut taxing plans and get to bed early.',
+      ko: '몸의 결이 거슬리는 날 — 피로 신호에 귀 기울이고, 무리한 약속을 줄이고 일찍 잠자리에 드세요.',
+      en: 'The body’s grain runs rough — listen to fatigue, cut taxing plans and get to bed early.',
     },
     {
-      ko: '건강에 마찰이 이는 날 — 작은 부주의가 사고로 번지기 쉬워요. 급한 동작·무리한 운동을 피하고 천천히 움직이세요.',
-      en: 'Friction stirs in your health — a small slip spills into an accident; avoid sudden moves and hard exercise, and go slowly.',
+      ko: '건강에 마찰이 이는 날 — 급한 동작·무리한 운동을 피하고 천천히 움직이세요.',
+      en: 'Friction stirs in your health — skip sudden moves and hard exercise, and go slowly.',
     },
   ],
 }
