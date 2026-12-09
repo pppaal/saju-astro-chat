@@ -11,7 +11,8 @@ import { SAJU_ASTRO_MAPPINGS } from '@/lib/calendar-engine/data/saju-astro-mappi
 
 const BAN_EN =
   /\b(contracts?|guarantee[sd]?|guarantor|loans?|lending|debts?|co-?sign\w*|boss|salary|bets?|betting|gambl\w*)\b/i
-const BAN_KO = /계약|보증|대출|빚|연봉|도박|베팅/
+// 명사 '빚'만 — 동사 '빚다'(손으로 빚는 산출)는 돈 얘기가 아니다(calendar-fix 리뷰 3번).
+const BAN_KO = /계약|보증|대출|빚(?!는|어|다|고)|연봉|도박|베팅/
 
 const SIBSIN = ['비견', '겁재', '식신', '상관', '정재', '편재', '정관', '편관', '정인', '편인']
 const NEG = {
