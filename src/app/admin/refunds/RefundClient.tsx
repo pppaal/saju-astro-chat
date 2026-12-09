@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { describeAdminError, type AdminErrorView } from '../adminErrorMessages'
 
 interface RefundResult {
   success: boolean
@@ -11,11 +12,6 @@ interface RefundResult {
   creditsRevoked: number
   alreadyUsedCredits: number
   feeSource: 'balance_transaction' | 'formula'
-}
-
-interface ApiError {
-  code?: string
-  message?: string
 }
 
 function formatKrw(n: number) {
@@ -32,7 +28,7 @@ export default function RefundClient({
   const [paymentId, setPaymentId] = useState(initialPaymentId)
   const [force, setForce] = useState(false)
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<AdminErrorView | null>(null)
   const [result, setResult] = useState<RefundResult | null>(null)
 
   const canSubmit = paymentId.trim().length > 0 && !loading
@@ -57,13 +53,12 @@ export default function RefundClient({
       })
       const data = await res.json()
       if (!res.ok) {
-        const err = (data?.error || data) as ApiError
-        setError(err?.message || err?.code || `요청 실패 (HTTP ${res.status})`)
+        setError(describeAdminError(data, res.status))
         return
       }
       setResult((data?.data || data) as RefundResult)
     } catch (err) {
-      setError(err instanceof Error ? err.message : '알 수 없는 오류')
+      setError({ message: err instanceof Error ? err.message : '알 수 없는 오류' })
     } finally {
       setLoading(false)
     }
@@ -73,7 +68,9 @@ export default function RefundClient({
     <div className={embedded ? '' : 'mx-auto max-w-xl px-5 py-10'}>
       {!embedded && (
         <header className="mb-6">
-          <h1 className="text-xl font-semibold tracking-tight text-stone-900">크레딧팩 환불 처리</h1>
+          <h1 className="text-xl font-semibold tracking-tight text-stone-900">
+            크레딧팩 환불 처리
+          </h1>
           <p className="mt-2 text-sm leading-relaxed text-stone-600">
             Stripe 결제수수료(약 3.5% + ₩300)를 차감해 부분 환불하고, 남은 크레딧을 자동 회수합니다.
             기본: 미사용 + 7일 이내만 가능 (관리자 강제 옵션 있음).
@@ -123,7 +120,10 @@ export default function RefundClient({
 
         {error && (
           <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
-            {error}
+            {error.message}
+            {error.code && (
+              <div className="mt-1 break-all font-mono text-[11px] text-rose-500">{error.code}</div>
+            )}
           </div>
         )}
 

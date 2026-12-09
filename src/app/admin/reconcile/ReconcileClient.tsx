@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { describeAdminError, type AdminErrorView } from '../adminErrorMessages'
 
 interface RowResult {
   sessionId: string
@@ -36,13 +37,13 @@ const STATUS_LABEL: Record<string, { text: string; cls: string }> = {
 export default function ReconcileClient({ initialQuery = '' }: { initialQuery?: string } = {}) {
   const [query, setQuery] = useState(initialQuery)
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<AdminErrorView | null>(null)
   const [data, setData] = useState<ReconcileResponse | null>(null)
 
   const run = async (apply: boolean) => {
     const q = query.trim()
     if (q.length < 3) {
-      setError('결제 ID(pi_… / cs_… / ch_…) 또는 이메일을 입력하세요')
+      setError({ message: '결제 ID(pi_… / cs_… / ch_…) 또는 이메일을 입력하세요' })
       return
     }
     if (apply && !window.confirm('누락된 결제에 크레딧을 실제로 지급합니다. 진행할까요?')) {
@@ -59,13 +60,12 @@ export default function ReconcileClient({ initialQuery = '' }: { initialQuery?: 
       })
       const json = await res.json()
       if (!res.ok) {
-        const err = (json?.error || json) as { message?: string; code?: string }
-        setError(err?.message || err?.code || `요청 실패 (HTTP ${res.status})`)
+        setError(describeAdminError(json, res.status))
         return
       }
       setData((json?.data || json) as ReconcileResponse)
     } catch (err) {
-      setError(err instanceof Error ? err.message : '알 수 없는 오류')
+      setError({ message: err instanceof Error ? err.message : '알 수 없는 오류' })
     } finally {
       setLoading(false)
     }
@@ -118,7 +118,10 @@ export default function ReconcileClient({ initialQuery = '' }: { initialQuery?: 
 
       {error && (
         <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
-          {error}
+          {error.message}
+          {error.code && (
+            <div className="mt-1 break-all font-mono text-[11px] text-rose-500">{error.code}</div>
+          )}
         </div>
       )}
 
