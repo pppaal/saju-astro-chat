@@ -59,16 +59,42 @@ describe('Counselor 지오 필드 경계 (passthrough 라도 검증)', () => {
     })
     expect(r.success).toBe(true)
   })
-  it('범위 밖 latitude / 깨진 timezone / 잘못된 birthTime 은 거부', () => {
+  it('범위 밖 latitude / 잘못된 birthTime 은 거부', () => {
     expect(counselorRealtimeRequestSchema.safeParse({ ...base, latitude: 9999 }).success).toBe(
       false
     )
-    expect(
-      counselorRealtimeRequestSchema.safeParse({ ...base, timezone: 'garbage/zone!!' }).success
-    ).toBe(false)
     expect(counselorRealtimeRequestSchema.safeParse({ ...base, birthTime: '99:99' }).success).toBe(
       false
     )
+  })
+  // H3: 클라가 프로필 출생 tz 를 싣는다 — 깨진 이름은 턴을 막지 않고 무시된다(서버 resolver 가
+  // 좌표 → 기준 존으로 넘어간다). 예전엔 422 였다.
+  it('깨진 출생 timezone 은 거절하지 않고 버린다 (H3)', () => {
+    const r = counselorRealtimeRequestSchema.safeParse({ ...base, timezone: 'garbage/zone!!' })
+    expect(r.success).toBe(true)
+    expect(r.success && r.data.timezone).toBeUndefined()
+    const w = counselorWarmRequestSchema.safeParse({
+      birthDate: '1990-05-15',
+      timezone: 'Etc/Unknown',
+    })
+    expect(w.success).toBe(true)
+  })
+  // H7: 브라우저가 모르는 기기 tz 를 'Etc/Unknown' 으로 보고하면 예전엔 매 destiny 턴이 422 였다
+  // (궁합은 .catch 로 버렸다). 이제 같은 방식으로 버리고, 유효한 기기 tz 는 그대로 둔다.
+  it("모르는 기기 userTimezone('Etc/Unknown')은 거절하지 않고 버린다 (H7)", () => {
+    const r = counselorRealtimeRequestSchema.safeParse({ ...base, userTimezone: 'Etc/Unknown' })
+    expect(r.success).toBe(true)
+    expect(r.success && r.data.userTimezone).toBeUndefined()
+    const w = counselorWarmRequestSchema.safeParse({
+      birthDate: '1990-05-15',
+      userTimezone: 'Etc/Unknown',
+    })
+    expect(w.success).toBe(true)
+    const ok = counselorRealtimeRequestSchema.safeParse({
+      ...base,
+      userTimezone: 'America/Los_Angeles',
+    })
+    expect(ok.success && ok.data.userTimezone).toBe('America/Los_Angeles')
   })
   it('warm 라우트 스키마도 동일 경계', () => {
     expect(

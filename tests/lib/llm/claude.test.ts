@@ -465,13 +465,15 @@ describe('callClaudeStream (SSE streaming)', () => {
   })
 
   it('throws "Claude stream error" on a non-OK response', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response('boom', { status: 500 }))
+    // 400 is not transient → no retry (429/529/5xx retry once — see claude.streamRetry.test.ts).
+    const fetchMock = vi.fn().mockResolvedValue(new Response('boom', { status: 400 }))
     global.fetch = fetchMock as unknown as typeof fetch
 
     const { callClaudeStream } = await import('@/lib/llm/claude')
     await expect(callClaudeStream({ systemPrompt: 's', userPrompt: 'u' })).rejects.toThrow(
-      /Claude stream error: 500/
+      /Claude stream error: 400/
     )
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it('throws when the response has no body', async () => {

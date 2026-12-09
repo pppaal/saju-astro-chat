@@ -55,6 +55,7 @@ import {
   useCounselorChat,
   requestCounselorStream,
   mergeCounselorFollowUps,
+  dropFailedTurn,
   type UseCounselorChatConfig,
   type CounselorChatMessageBase,
 } from '@/lib/counselor/useCounselorChat'
@@ -186,6 +187,32 @@ function defaultStream(content = 'hello world') {
     return { complete: true, content } as unknown
   })
 }
+
+describe('dropFailedTurn (H2)', () => {
+  const u = (content: string): TMsg => ({ role: 'user', content })
+  const a = (content: string, id?: string): TMsg => ({ role: 'assistant', content, id })
+
+  it('removes the trailing empty bubble and the matching question', () => {
+    expect(dropFailedTurn([u('q0'), a('a0'), u('q1'), a('', 'x')], 'x', 'q1')).toEqual([
+      u('q0'),
+      a('a0'),
+    ])
+  })
+
+  it('keeps a non-empty last assistant message', () => {
+    const msgs = [u('q1'), a('real answer', 'x')]
+    expect(dropFailedTurn(msgs, 'x', 'q1')).toEqual(msgs)
+  })
+
+  it('does not remove another turn’s bubble (id mismatch)', () => {
+    const msgs = [u('q1'), a('', 'other')]
+    expect(dropFailedTurn(msgs, 'x', 'q1')).toEqual(msgs)
+  })
+
+  it('keeps a preceding user message that is not this turn’s question', () => {
+    expect(dropFailedTurn([u('different'), a('', 'x')], 'x', 'q1')).toEqual([u('different')])
+  })
+})
 
 describe('mergeCounselorFollowUps', () => {
   it('keeps good AI follow-ups up to count', () => {
@@ -558,6 +585,81 @@ describe('useCounselorChat', () => {
       })
       const helpers = spies.completeTurn.mock.calls[0][1]
       expect(() => act(() => helpers.kickRecover())).not.toThrow()
+    })
+  })
+
+  describe('failed turn — server error frame before any content (H2)', () => {
+    function serverErrorStream(serverError = 'Claude stream error: 529') {
+      mockProcess.mockImplementation(async () => ({
+        content: '',
+        followUps: [],
+        success: false,
+        truncated: false,
+        error: serverError,
+        serverError,
+      }))
+    }
+
+    it('leaves no empty assistant bubble and no dangling question in the history', async () => {
+      serverErrorStream()
+      const prior: TMsg[] = [
+        { role: 'user', content: 'earlier q' },
+        { role: 'assistant', content: 'earlier answer' },
+      ]
+      const { result, ref } = renderChat({ initialMessages: prior })
+      await act(async () => {
+        await result.current.sendMessage('a question')
+      })
+      expect(ref.messages).toEqual(prior)
+      expect(ref.messages.some((m) => m.role === 'assistant' && !m.content.trim())).toBe(false)
+    })
+
+    it('shows the error state (onSendFailure) instead of completing the turn', async () => {
+      serverErrorStream()
+      const { result, spies } = renderChat()
+      await act(async () => {
+        await result.current.sendMessage('a question')
+      })
+      expect(spies.completeTurn).not.toHaveBeenCalled()
+      expect(spies.onSendFailure).toHaveBeenCalledTimes(1)
+      const err = spies.onSendFailure.mock.calls[0][0] as Error
+      expect(err.message).toBe('API_ERROR:stream:Claude stream error: 529')
+      expect(clearPendingTurn).toHaveBeenCalledWith('destiny')
+      expect(result.current.loading).toBe(false)
+    })
+
+    it('puts the question back in the input so it can be re-sent', async () => {
+      serverErrorStream()
+      const { result } = renderChat()
+      act(() => result.current.setInput('a question'))
+      await act(async () => {
+        await result.current.sendMessage()
+      })
+      expect(result.current.input).toBe('a question')
+    })
+
+    it('does not overwrite text the user typed meanwhile', async () => {
+      serverErrorStream()
+      const { result } = renderChat()
+      act(() => result.current.setInput('typed draft'))
+      await act(async () => {
+        await result.current.sendMessage('chip question')
+      })
+      expect(result.current.input).toBe('typed draft')
+    })
+
+    it('the next request history carries no empty turn', async () => {
+      serverErrorStream()
+      const { result, spies } = renderChat()
+      await act(async () => {
+        await result.current.sendMessage('first')
+      })
+      defaultStream('ok')
+      await act(async () => {
+        await result.current.sendMessage('second')
+      })
+      const history = spies.performRequest.mock.calls[1][0].history as TMsg[]
+      expect(history.map((m) => [m.role, m.content])).toEqual([['user', 'second']])
     })
   })
 

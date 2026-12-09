@@ -206,6 +206,8 @@ export interface ChatPayload {
   longitude?: number
   /** 출생지 미상 — 서버가 ASC·MC·하우스 등 위치 의존 블록을 빼고 [Meta] 에 표시. */
   birthCityUnknown?: boolean
+  /** 출생 시간대(IANA, 프로필 timeZone) — 화면(/api/saju)과 같은 존으로 기둥을 계산. */
+  timezone?: string
   gender?: string
   city?: string
   /** 기기(브라우저) 현재 시간대 — 서버가 "오늘"/일진을 사용자 로컬 날짜로 계산. */

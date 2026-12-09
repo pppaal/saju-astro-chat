@@ -18,7 +18,18 @@ export interface StreamResult {
   truncated: boolean
   /** Error message if failed */
   error?: string
+  /**
+   * The server closed the turn with an error frame (`{"done":true,"error":…}`) before any
+   * content arrived — an upstream error before the first token, or an empty completion. The
+   * turn produced nothing and the server has already refunded it, so unlike a client-side
+   * abort there is nothing to recover: callers drop the empty answer bubble and show an
+   * error/retry state instead (live hotfix H2).
+   */
+  serverError?: string
 }
+
+/** Thrown inside process() when the server sends an error frame before any content. */
+class ServerStreamError extends Error {}
 
 export interface StreamProcessorOptions {
   /** Callback for real-time content updates */
@@ -42,6 +53,8 @@ export interface StreamProcessorOptions {
  */
 export class StreamProcessor {
   private sseBuffer = ''
+  /** Error text of a server `{done:true,error}` frame seen while parsing (see serverError). */
+  private serverErrorFrame: string | null = null
 
   /**
    * Process a fetch Response with SSE stream
@@ -68,6 +81,29 @@ export class StreamProcessor {
     const reader = response.body.getReader()
     let accumulated = ''
     this.sseBuffer = ''
+    this.serverErrorFrame = null
+
+    // One consumer for every parsed batch (live chunk, decoder flush, buffer tail). Empty
+    // payloads (heartbeat-only / `{content:''}` frames) add nothing and fire no onChunk.
+    const consume = (batch: string[]): void => {
+      for (const data of batch) {
+        if (data === '[DONE]') {
+          break
+        } else if (data.startsWith('[ERROR]')) {
+          const errorMsg = data.slice(7).trim() || 'Stream error'
+          throw new Error(errorMsg)
+        } else if (data) {
+          accumulated += data
+          const cleaned = this.cleanFollowupMarkers(accumulated)
+          onChunk?.(accumulated, cleaned)
+        }
+      }
+      // A server error frame before any content means the turn produced nothing. After
+      // partial content it is ignored here (the answer is already marked truncated).
+      if (this.serverErrorFrame !== null && accumulated === '') {
+        throw new ServerStreamError(this.serverErrorFrame)
+      }
+    }
 
     try {
       while (true) {
@@ -79,52 +115,13 @@ export class StreamProcessor {
           // Flush any remaining bytes held inside the decoder so a final
           // multi-byte char isn't dropped or surfaced as a lone surrogate.
           const flushed = decoder.decode()
-          if (flushed) {
-            const parsedFlushed = this.parseSSEChunk(flushed)
-            for (const data of parsedFlushed) {
-              if (data === '[DONE]') {
-                break
-              } else if (data.startsWith('[ERROR]')) {
-                const errorMsg = data.slice(7).trim() || 'Stream error'
-                throw new Error(errorMsg)
-              } else {
-                accumulated += data
-                const cleaned = this.cleanFollowupMarkers(accumulated)
-                onChunk?.(accumulated, cleaned)
-              }
-            }
-          }
-          const tail = this.flushSSEBuffer()
-          for (const data of tail) {
-            if (data === '[DONE]') {
-              break
-            } else if (data.startsWith('[ERROR]')) {
-              const errorMsg = data.slice(7).trim() || 'Stream error'
-              throw new Error(errorMsg)
-            } else {
-              accumulated += data
-              const cleaned = this.cleanFollowupMarkers(accumulated)
-              onChunk?.(accumulated, cleaned)
-            }
-          }
+          if (flushed) consume(this.parseSSEChunk(flushed))
+          consume(this.flushSSEBuffer())
           break
         }
 
         const chunk = decoder.decode(value, { stream: true })
-        const parsed = this.parseSSEChunk(chunk)
-
-        for (const data of parsed) {
-          if (data === '[DONE]') {
-            break
-          } else if (data.startsWith('[ERROR]')) {
-            const errorMsg = data.slice(7).trim() || 'Stream error'
-            throw new Error(errorMsg)
-          } else {
-            accumulated += data
-            const cleaned = this.cleanFollowupMarkers(accumulated)
-            onChunk?.(accumulated, cleaned)
-          }
-        }
+        consume(this.parseSSEChunk(chunk))
       }
 
       // Parse final result
@@ -140,6 +137,7 @@ export class StreamProcessor {
         success: false,
         truncated: accumulated.length > 0,
         error: error.message,
+        ...(err instanceof ServerStreamError ? { serverError: error.message } : {}),
       }
     } finally {
       // 정상/에러 어느 경로로 나가든 reader 를 풀어 body 스트림이 잠긴 채(미취소)
@@ -219,8 +217,13 @@ export class StreamProcessor {
     }
 
     try {
-      const parsed = JSON.parse(trimmed) as { content?: unknown }
+      const parsed = JSON.parse(trimmed) as { content?: unknown; error?: unknown }
       if (parsed && typeof parsed === 'object' && typeof parsed.content === 'string') {
+        // claudeSSE ends a failed turn with {content:'', done:true, error}. Remember it —
+        // process() turns it into a failure when no content has arrived (H2).
+        if (!parsed.content && typeof parsed.error === 'string' && parsed.error) {
+          this.serverErrorFrame = parsed.error
+        }
         return parsed.content
       }
     } catch {

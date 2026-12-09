@@ -227,6 +227,31 @@ export interface UseCounselorChatReturn<TMsg extends CounselorChatMessageBase> {
 }
 
 /**
+ * 아무것도 못 만든 턴(서버 error 프레임 — H2)을 대화에서 걷어낸다: 끝의 빈 assistant
+ * 말풍선(이 턴의 것 — id 가 있으면 id 로 확인)과 그 직전의 같은 질문 user 메시지. 그 밖의
+ * 메시지는 건드리지 않는다(순수 함수).
+ */
+export function dropFailedTurn<TMsg extends CounselorChatMessageBase>(
+  messages: TMsg[],
+  assistantMsgId: string | undefined,
+  userText: string
+): TMsg[] {
+  const out = [...messages]
+  const last = out[out.length - 1]
+  if (
+    last &&
+    last.role === 'assistant' &&
+    !(last.content ?? '').trim() &&
+    (!assistantMsgId || !last.id || last.id === assistantMsgId)
+  ) {
+    out.pop()
+  }
+  const prev = out[out.length - 1]
+  if (prev && prev.role === 'user' && prev.content === userText) out.pop()
+  return out
+}
+
+/**
  * LLM followUp 의 generic 질문("더 알려줘" 류)을 결정적으로 필터링하고,
  * 부족분만 theme 기반 폴백으로 보충 — 두 상담사 동일 패턴의 단일 출처.
  */
@@ -623,6 +648,19 @@ export function useCounselorChat<TMsg extends CounselorChatMessageBase>(
           })
           if (idleTimer) clearTimeout(idleTimer)
           if (cfg.haltOnUnmount && !mountedRef.current) return
+
+          if (result.serverError && !finalContent.trim() && !result.content.trim()) {
+            // 서버가 '이 턴은 아무것도 못 만들었다'고 닫았다 — 첫 토큰 전 업스트림 에러(529 등)
+            // 또는 빈 완료. 서버가 이미 환불했고 복원할 답도 없다. 예전엔 빈 assistant 말풍선이
+            // 남아 다음 요청 히스토리에 빈 턴으로 실렸고, 궁합 상담사는 이후 모든 질문이 400 이었다
+            // (H2). 이 턴의 빈 말풍선과 질문을 걷어내고, 질문을 입력창에 되돌려(비어 있을 때만)
+            // 바로 다시 보낼 수 있게 한 뒤 에러 안내를 띄운다.
+            setMessages((prev) => dropFailedTurn(prev, assistantMsgId, text))
+            helpers.finishTurnClean()
+            setInput((cur) => (cur.trim() ? cur : text))
+            cfg.onSendFailure(new Error(`API_ERROR:stream:${result.serverError}`))
+            return
+          }
 
           await cfg.completeTurn(
             { result, finalContent, response: res, turn, assistantMsgId },

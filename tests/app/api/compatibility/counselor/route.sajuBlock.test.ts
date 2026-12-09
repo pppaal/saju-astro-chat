@@ -577,3 +577,241 @@ describe('compat counselor route — 출생 tz·도시 둘 다 없으면 422 (�
     expect(res.headers.get('Content-Type')).toBe('text/event-stream')
   })
 })
+
+// H2 (live hotfix) — a turn that failed before the first token used to leave an empty assistant
+// bubble on the client. It came back in every later request's history and the real schema
+// (chatMessageSchema content min(1)) rejected the whole request with 400, so the compat counselor
+// was dead for the rest of the session. Empty history turns are now dropped before validation.
+describe('compat counselor route — an empty history turn no longer 400s the request (H2)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockConsumeCredits.mockResolvedValue({ success: true, remaining: 99 })
+    mockClaim.mockResolvedValue(true)
+    mockRelease.mockResolvedValue(undefined)
+    mockCacheGet.mockResolvedValue(null)
+    mockCacheSet.mockResolvedValue(true)
+    vi.mocked(initializeApiContext).mockResolvedValue({
+      context: { userId: 'user-123', locale: 'en', isAuthenticated: true, isPremium: true },
+      error: undefined,
+    } as never)
+    vi.mocked(streamClaudeAsSSE).mockResolvedValue(
+      new Response('data: {"content":"ok","done":false}\n\n', {
+        headers: { 'Content-Type': 'text/event-stream' },
+      }) as never
+    )
+  })
+
+  it('[user, assistant "", user] → streams, and no empty turn reaches Claude', async () => {
+    const res = await POST(
+      request([ANN, BOB_NO_TIME], 'en', {
+        messages: [
+          { role: 'user', content: 'How is our compatibility?' },
+          { role: 'assistant', content: '' },
+          { role: 'user', content: 'Is 2027 a good year for us?' },
+        ],
+      })
+    )
+    expect(res.status).not.toBe(400)
+    expect(res.headers.get('Content-Type')).toBe('text/event-stream')
+    const arg = vi.mocked(streamClaudeAsSSE).mock.calls[0][0] as {
+      priorTurns?: Array<{ role: string; content: string }>
+      userPrompt: string
+    }
+    expect((arg.priorTurns ?? []).every((t) => t.content.trim() !== '')).toBe(true)
+    expect(arg.userPrompt).toContain('Is 2027 a good year for us?')
+  })
+
+  it('schema: empty/whitespace history turns are dropped, an empty current question still fails', () => {
+    const base = { persons: [ANN, BOB_NO_TIME] }
+    const ok = compatibilityCounselorRequestSchema.safeParse({
+      ...base,
+      messages: [
+        { role: 'user', content: 'q1' },
+        { role: 'assistant', content: '   ' },
+        { role: 'user', content: 'q2' },
+      ],
+    })
+    expect(ok.success).toBe(true)
+    expect(ok.success && ok.data.messages?.map((m) => m.content)).toEqual(['q1', 'q2'])
+
+    const emptyLast = compatibilityCounselorRequestSchema.safeParse({
+      ...base,
+      messages: [
+        { role: 'user', content: 'q1' },
+        { role: 'user', content: '' },
+      ],
+    })
+    expect(emptyLast.success).toBe(false)
+  })
+})
+
+// H5 (live hotfix) — prior turns used to go through guardText(400): the counselor's own earlier
+// answers came back to the model cut to 400 chars, with topic keywords rewritten to '[filtered]';
+// the question was cut at 600. Prior turns now use the same sanitizePriorTurns path as the destiny
+// counselor (8000 cap, tag-boundary sanitising, no keyword filter); the question cap is 2000.
+describe('compat counselor route — prior turns and question reach Claude intact (H5)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockConsumeCredits.mockResolvedValue({ success: true, remaining: 99 })
+    mockClaim.mockResolvedValue(true)
+    mockRelease.mockResolvedValue(undefined)
+    mockCacheGet.mockResolvedValue(null)
+    mockCacheSet.mockResolvedValue(true)
+    vi.mocked(initializeApiContext).mockResolvedValue({
+      context: { userId: 'user-123', locale: 'en', isAuthenticated: true, isPremium: true },
+      error: undefined,
+    } as never)
+    vi.mocked(streamClaudeAsSSE).mockResolvedValue(
+      new Response('data: {"content":"ok","done":false}\n\n', {
+        headers: { 'Content-Type': 'text/event-stream' },
+      }) as never
+    )
+  })
+
+  const longAnswer =
+    'Your 2027 looks steadier for shared plans and big purchases like a house or an investment. '.repeat(
+      14
+    ) + 'END-OF-ANSWER'
+  const longQuestion =
+    'We keep arguing about where to live and how to split chores, and I want to understand the pattern. '.repeat(
+      15
+    ) + 'END-OF-QUESTION'
+
+  async function sent() {
+    await POST(
+      request([ANN, BOB_NO_TIME], 'en', {
+        messages: [
+          { role: 'user', content: 'How is our compatibility?' },
+          { role: 'assistant', content: longAnswer },
+          { role: 'user', content: longQuestion },
+        ],
+      })
+    )
+    return vi.mocked(streamClaudeAsSSE).mock.calls[0][0] as {
+      priorTurns: Array<{ role: string; content: string }>
+      userPrompt: string
+    }
+  }
+
+  it('an earlier counselor answer is replayed whole, not cut to 400 chars or [filtered]', async () => {
+    expect(longAnswer.length).toBeGreaterThan(1200)
+    const arg = await sent()
+    const assistant = arg.priorTurns.find((t) => t.role === 'assistant')
+    expect(assistant?.content).toBe(longAnswer)
+    expect(assistant?.content).not.toContain('[filtered]')
+  })
+
+  it('a long question (>600 chars) reaches the prompt in full', async () => {
+    expect(longQuestion.length).toBeGreaterThan(1000)
+    const arg = await sent()
+    expect(arg.userPrompt).toContain('END-OF-QUESTION')
+  })
+})
+
+// H9 (live hotfix, separate commit) — compat refused "Should we get a mortgage together next
+// year?" (keyword blocklist). Topic words no longer block; contact details / ID numbers are masked
+// in the question and in replayed turns (the counselor's own answers keep their wording).
+describe('compat counselor route — topic words no longer refuse the turn; personal data is masked (H9)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockConsumeCredits.mockResolvedValue({ success: true, remaining: 99 })
+    mockClaim.mockResolvedValue(true)
+    mockRelease.mockResolvedValue(undefined)
+    mockCacheGet.mockResolvedValue(null)
+    mockCacheSet.mockResolvedValue(true)
+    vi.mocked(initializeApiContext).mockResolvedValue({
+      context: { userId: 'user-123', locale: 'en', isAuthenticated: true, isPremium: true },
+      error: undefined,
+    } as never)
+    vi.mocked(streamClaudeAsSSE).mockResolvedValue(
+      new Response('data: {"content":"ok","done":false}\n\n', {
+        headers: { 'Content-Type': 'text/event-stream' },
+      }) as never
+    )
+  })
+
+  const sent = () =>
+    vi.mocked(streamClaudeAsSSE).mock.calls[0][0] as {
+      priorTurns: Array<{ role: string; content: string }>
+      userPrompt: string
+    }
+
+  it('"Should we get a mortgage together next year?" reaches the counselor (was refused)', async () => {
+    await POST(
+      request([ANN, BOB_NO_TIME], 'en', {
+        messages: [{ role: 'user', content: 'Should we get a mortgage together next year?' }],
+      })
+    )
+    expect(streamClaudeAsSSE).toHaveBeenCalledTimes(1)
+    expect(sent().userPrompt).toContain('Should we get a mortgage together next year?')
+  })
+
+  it('replayed answers keep topic words; emails and phone numbers are masked everywhere', async () => {
+    await POST(
+      request([ANN, BOB_NO_TIME], 'en', {
+        messages: [
+          { role: 'user', content: 'How do we handle stress? I am bob@example.invalid' },
+          {
+            role: 'assistant',
+            content: 'Talk to a doctor if sleep stays bad. Mortgage talks go better in March.',
+          },
+          { role: 'user', content: 'Can Ann call me at +44 20 7946 0958 about it?' },
+        ],
+      })
+    )
+    const arg = sent()
+    expect(arg.priorTurns[0].content).toBe('How do we handle stress? I am [email removed]')
+    expect(arg.priorTurns[1].content).toBe(
+      'Talk to a doctor if sleep stays bad. Mortgage talks go better in March.'
+    )
+    expect(arg.userPrompt).toContain('Can Ann call me at [phone removed] about it?')
+  })
+
+  // Review follow-up: these reached the Anthropic request body unmasked with the first redactor
+  // (each was refused on main through its keyword).
+  it('SSN with spaces, a spaced card number and an RRN with a space are masked; casino talk is answered', async () => {
+    await POST(
+      request([ANN, BOB_NO_TIME], 'en', {
+        messages: [
+          { role: 'user', content: 'my ssn is 123 45 6789 — is that a lucky number?' },
+          { role: 'assistant', content: 'Numbers do not carry luck in the chart.' },
+          {
+            role: 'user',
+            content:
+              'Card 4111 1111 1111 1111, RRN 950310 1234567. Is tonight lucky for the casino?',
+          },
+        ],
+        cvText: 'Contact: jane at example dot com, 82 10 1234 5678',
+      })
+    )
+    const arg = sent()
+    const body = JSON.stringify(arg)
+    for (const leak of [
+      '123 45 6789',
+      '4111 1111 1111 1111',
+      '950310 1234567',
+      'jane at example',
+      '1234 5678',
+    ]) {
+      expect(body).not.toContain(leak)
+    }
+    expect(arg.priorTurns[0].content).toBe('my ssn is [number removed] — is that a lucky number?')
+    expect(arg.userPrompt).toContain(
+      'Card [number removed], RRN [number removed]. Is tonight lucky for the casino?'
+    )
+  })
+
+  it('a relationship note never reaches the system prompt unmasked', async () => {
+    await POST(
+      request(
+        [ANN, { ...BOB_NO_TIME, relation: 'other', relationNote: 'ex, ssn 123-45-6789' }],
+        'en'
+      )
+    )
+    const arg = vi.mocked(streamClaudeAsSSE).mock.calls[0][0] as { systemPrompt: string }
+    expect(JSON.stringify(vi.mocked(streamClaudeAsSSE).mock.calls[0][0])).not.toContain(
+      '123-45-6789'
+    )
+    expect(arg.systemPrompt).not.toContain('123-45-6789')
+  })
+})

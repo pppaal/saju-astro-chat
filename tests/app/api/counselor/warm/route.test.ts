@@ -70,6 +70,14 @@ describe('/api/counselor/warm POST', () => {
     expect(mockEnsureCounselorContext).toHaveBeenCalledTimes(1)
   })
 
+  // H7: 모르는 기기 tz('Etc/Unknown')는 버리고 워밍한다 — 예전엔 422 라 워밍이 매번 실패했다.
+  it("userTimezone 'Etc/Unknown' → 422 가 아니라 200 + 워밍 호출 (H7)", async () => {
+    const { POST } = await importRoute()
+    const res = await POST(makeReq({ birthDate: '1990-05-15', userTimezone: 'Etc/Unknown' }))
+    expect(res.status).toBe(200)
+    expect(mockEnsureCounselorContext).toHaveBeenCalledTimes(1)
+  })
+
   it('birthDate 누락 → 400 (기존 동작 유지)', async () => {
     const { POST } = await importRoute()
     const res = await POST(makeReq({ birthTime: '08:30' }))

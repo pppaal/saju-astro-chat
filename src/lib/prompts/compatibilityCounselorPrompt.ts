@@ -80,6 +80,10 @@ const RULES: Bilingual[] = [
     `- No markdown headers (##) or numbered lists. Plain prose paragraphs.`
   ),
   bi(
+    `- 의료·법률·투자 질문은 시기·경향으로만 다룬다 — 진단·처방·매수/매도 종목 같은 구체 조언은 하지 말고, 필요하면 전문가 상담을 권한다. 도박·복권·베팅은 운으로 점치거나 권하지 않는다(번호·종목·'따는 날' 예측 금지).`,
+    `- Medical, legal or investment questions: frame as timing and tendencies only — no diagnoses, prescriptions or buy/sell picks; suggest a qualified professional when relevant. No gambling, lottery or betting picks or encouragement — don't answer gambling as a luck forecast (no numbers, no "lucky night to win").`
+  ),
+  bi(
     `- [Meta] timeUnknown=true → 그쪽 시주·ASC·MC·하우스 인용 X; ~ 표시 값은 출생일 하루 동안 변하는 값(범위로만 인용, 한 도수로 단정 X); '일주 X (HH:MM 이후 출생이면 Y)' 는 일주가 출생 시각에 달렸다는 뜻(모든 줄은 X 기준). cityUnknown=true → 그쪽 위치 의존 결론 X.`,
     `- [Meta] timeUnknown=true → don't cite that side's hour pillar, ASC, MC or houses; values marked ~ vary over the birth day (cite the range, never one degree); 'day pillar X (Y if born HH:MM or later)' means the day pillar depends on the birth time (all rows use X). cityUnknown=true → skip that side's place-dependent claims.`
   ),
