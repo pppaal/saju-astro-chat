@@ -11,7 +11,7 @@
 // 예외: 키네틱 텍스트 릴스(renderKineticReel)와 그 실패 폴백(renderCardReel
 // force)은 Blob 토큰만 본다 — 켜고 끄기는 visuals.ts 의 SOCIAL_KINETIC_REELS.
 
-import { spawn } from 'child_process'
+import { spawn, type ChildProcess } from 'child_process'
 import { mkdtemp, readFile, writeFile, rm } from 'fs/promises'
 import { tmpdir } from 'os'
 import { join } from 'path'
@@ -77,29 +77,102 @@ export function buildReelArgs(inPng: string, outMp4: string): string[] {
   ]
 }
 
-function runFfmpeg(args: string[], timeoutMs: number): Promise<void> {
+function ffmpegBinary(): string {
   // 서버 번들 외부화(serverExternalPackages — next.config)된 패키지를 런타임
   // require — 실행 시점에만 로드돼 렌더 안 쓰는 경로의 콜드스타트에 무영향.
-  const ffmpegPath = (require('@ffmpeg-installer/ffmpeg') as { path: string }).path
+  return (require('@ffmpeg-installer/ffmpeg') as { path: string }).path
+}
+
+// 살아 있는 ffmpeg 프로세스 그룹(리더 pid). ffmpeg 는 깨진 입력(-loop 1 + 잘못된 PNG)에서
+// 끝나지 않고 CPU 100%·메모리를 계속 먹는다 — 타임아웃 전에 부모가 끝나면(테스트 워커 종료,
+// 인스턴스 종료) 고아로 몇 시간씩 남는다. 그래서 (1) 자기 그룹으로 띄워 그룹째 죽이고
+// (2) 부모 프로세스가 끝날 때 남은 그룹을 전부 죽인다.
+const liveFfmpegGroups = new Set<number>()
+let exitHookInstalled = false
+
+/** 그룹 전체 SIGKILL(detached 라 ffmpeg 가 그룹 리더). 그룹 kill 이 안 되면 그 프로세스만. */
+function killProcessTree(proc: ChildProcess): void {
+  const pid = proc.pid
+  if (pid) {
+    try {
+      process.kill(-pid, 'SIGKILL')
+      return
+    } catch {
+      /* 그룹이 이미 없음 — 아래 단일 kill 로 */
+    }
+  }
+  try {
+    proc.kill('SIGKILL')
+  } catch {
+    /* 이미 종료 */
+  }
+}
+
+/** 아직 살아 있는 ffmpeg 그룹을 전부 SIGKILL — 부모 exit 훅·테스트 정리용. 죽인 그룹 수. */
+export function killLiveFfmpeg(): number {
+  let n = 0
+  for (const pid of liveFfmpegGroups) {
+    try {
+      process.kill(-pid, 'SIGKILL')
+      n += 1
+    } catch {
+      /* 이미 종료 */
+    }
+  }
+  liveFfmpegGroups.clear()
+  return n
+}
+
+function installExitHook(): void {
+  if (exitHookInstalled) return
+  exitHookInstalled = true
+  process.once('exit', () => {
+    killLiveFfmpeg()
+  })
+}
+
+/**
+ * ffmpeg 실행 — timeoutMs 가 지나면 프로세스 그룹째 SIGKILL 하고 reject. `bin` 은 테스트가
+ * ffmpeg 대신 무해한 바이너리(/bin/sh)로 그룹 kill 을 검증할 때만 넘긴다.
+ */
+export function runFfmpeg(
+  args: string[],
+  timeoutMs: number,
+  bin: string = ffmpegBinary()
+): Promise<void> {
   return new Promise((resolve, reject) => {
-    const proc = spawn(ffmpegPath, args, { stdio: ['ignore', 'ignore', 'pipe'] })
+    let settled = false
     let stderr = ''
-    proc.stderr.on('data', (d: Buffer) => {
+    // detached: 새 프로세스 그룹(세션) 리더 — 타임아웃·exit 훅이 -pid 로 그룹 전체를 죽인다.
+    const proc = spawn(bin, args, { stdio: ['ignore', 'ignore', 'pipe'], detached: true })
+    const pid = proc.pid
+    if (pid) {
+      liveFfmpegGroups.add(pid)
+      installExitHook()
+    }
+    const timer = setTimeout(() => {
+      killProcessTree(proc)
+      settle(new Error(`ffmpeg timeout after ${timeoutMs}ms`))
+    }, timeoutMs)
+    function settle(err: Error | null): void {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      if (pid) liveFfmpegGroups.delete(pid)
+      if (err) reject(err)
+      else resolve()
+    }
+    proc.stderr?.on('data', (d: Buffer) => {
       // 마지막 에러 라인만 보존(로그 폭주 방지).
       stderr = `${stderr}${d.toString()}`.slice(-2000)
     })
-    const timer = setTimeout(() => {
-      proc.kill('SIGKILL')
-      reject(new Error(`ffmpeg timeout after ${timeoutMs}ms`))
-    }, timeoutMs)
     proc.on('error', (err) => {
-      clearTimeout(timer)
-      reject(err)
+      killProcessTree(proc)
+      settle(err)
     })
-    proc.on('close', (code) => {
-      clearTimeout(timer)
-      if (code === 0) resolve()
-      else reject(new Error(`ffmpeg exit ${code}: ${stderr.slice(-500)}`))
+    proc.on('close', (code, signal) => {
+      if (code === 0) settle(null)
+      else settle(new Error(`ffmpeg exit ${code ?? signal}: ${stderr.slice(-500)}`))
     })
   })
 }

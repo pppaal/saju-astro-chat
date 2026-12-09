@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
+import { describe, it, expect, afterAll, afterEach, beforeEach, vi } from 'vitest'
 import { EventEmitter } from 'events'
 import { writeFile } from 'fs/promises'
 
@@ -22,9 +22,24 @@ import {
   buildKineticReelArgs,
   buildReelArgs,
   isVideoConfigured,
+  killLiveFfmpeg,
   renderCardReel,
   renderKineticReel,
 } from '@/lib/social/video'
+
+// 진짜 ffmpeg 는 33바이트 가짜 PNG 를 받으면 끝나지 않고 CPU·메모리를 먹는 고아로 남는다.
+// spawn 은 위에서 모킹했고, 가짜 프로세스(fakeFfmpeg)를 안 깐 테스트가 spawn 하면 크게 실패시킨다.
+function blockRealSpawn() {
+  spawnMock.mockReset()
+  spawnMock.mockImplementation(() => {
+    throw new Error('unit tests must not spawn ffmpeg — call fakeFfmpeg() first')
+  })
+}
+
+afterAll(() => {
+  // 모킹된 spawn 은 pid 가 없다 — 등록된 실제 ffmpeg 그룹이 하나도 없어야 한다.
+  expect(killLiveFfmpeg()).toBe(0)
+})
 
 const saved = { ...process.env }
 afterEach(() => {
@@ -182,7 +197,7 @@ describe('renderKineticReel', () => {
   const seconds = [2.5, 2.5, 2.5, 2.5]
 
   beforeEach(() => {
-    spawnMock.mockReset()
+    blockRealSpawn()
     putMock.mockReset()
     fetchMock().mockReset()
     putMock.mockImplementation(async (path: string) => ({ url: `https://blob.test/${path}` }))
@@ -224,6 +239,9 @@ describe('renderKineticReel', () => {
     expect(fetchMock()).toHaveBeenCalledTimes(4)
     expect(fetchMock().mock.calls.map((c) => c[0])).toEqual(frameUrls)
     expect(spawnMock).toHaveBeenCalledTimes(1)
+    // 번들 ffmpeg 경로로, 자기 프로세스 그룹(detached)에서 — 타임아웃이 그룹째 죽인다.
+    expect(spawnMock.mock.calls[0][0]).toMatch(/ffmpeg/)
+    expect(spawnMock.mock.calls[0][2]).toMatchObject({ detached: true })
     const ffArgs = spawnMock.mock.calls[0][1] as string[]
     expect(ffArgs.filter((a) => a === '-i')).toHaveLength(4)
     expect(ffArgs[ffArgs.indexOf('-frames:v') + 1]).toBe('300')
@@ -269,7 +287,7 @@ describe('renderCardReel force / draftId', () => {
   }
 
   beforeEach(() => {
-    spawnMock.mockReset()
+    blockRealSpawn()
     putMock.mockReset()
     fetchMock().mockReset()
     putMock.mockImplementation(async (path: string) => ({ url: `https://blob.test/${path}` }))
