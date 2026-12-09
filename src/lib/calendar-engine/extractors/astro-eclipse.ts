@@ -32,6 +32,16 @@ function localPeak(
 }
 
 /**
+ * KO 설명('2027-02-06 금환일식')의 앞 날짜를 정점 민용 날짜로 — 셀 정점 날과 같은 날을 말한다.
+ * 설명이 UTC 날짜로 시작하지 않으면 그대로 둔다.
+ */
+function localDescription(eclipse: { date: string; description: string }, day: string): string {
+  return eclipse.description.startsWith(eclipse.date)
+    ? `${day}${eclipse.description.slice(eclipse.date.length)}`
+    : eclipse.description
+}
+
+/**
  * 일식·월식 (Eclipses) 추출기.
  *
  * 활성 윈도우: 이클립스 정점 ±2주. 정점에 강도 최대.
@@ -92,7 +102,7 @@ const astroEclipseExtractor: SignalExtractor = {
         source: 'astro',
         kind: 'eclipse',
         name: `${impact.eclipse.type === 'solar' ? '일식' : '월식'} ${impact.aspectType} ${impact.affectedPoint}`,
-        korean: `${impact.eclipse.description} — 본명 ${pointKo(impact.affectedPoint)} 영역의 판이 ${impact.eclipse.type === 'solar' ? '새로 짜이는' : '매듭지어지는'} 강한 전환점이에요 (영향 ~6개월)`,
+        korean: `${localDescription(impact.eclipse, peak.day)} — 본명 ${pointKo(impact.affectedPoint)} 영역의 판이 ${impact.eclipse.type === 'solar' ? '새로 짜이는' : '매듭지어지는'} 강한 전환점이에요 (영향 ~6개월)`,
         english: `${impact.eclipse.type === 'solar' ? 'Solar' : 'Lunar'} eclipse on natal ${impact.affectedPoint} — a strong turning point that ${impact.eclipse.type === 'solar' ? 'reshapes' : 'brings closure to'} that area (effect ~6 months)`,
         polarity,
         layer: 'monthly', // 영향 2주~한 달
