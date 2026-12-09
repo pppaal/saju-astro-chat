@@ -1,8 +1,10 @@
 import { Metadata } from 'next'
 import { ReactNode } from 'react'
+import { headers } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import { getServerSession } from '@/lib/auth/session'
 import { isAdminUser } from '@/lib/auth/admin'
+import { adminCallbackPath } from '@/lib/admin/callbackPath'
 import AdminNav from './AdminNav'
 
 export const dynamic = 'force-dynamic'
@@ -24,7 +26,9 @@ export const metadata: Metadata = {
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   const session = await getServerSession()
   if (!session?.user?.id) {
-    redirect(`/auth/signin?callbackUrl=${encodeURIComponent('/admin')}`)
+    // 북마크·알림 링크로 연 하위 페이지(/admin/automation 등)로 로그인 후 돌아가게.
+    const requested = adminCallbackPath((await headers()).get('x-pathname'))
+    redirect(`/auth/signin?callbackUrl=${encodeURIComponent(requested)}`)
   }
   if (!(await isAdminUser(session.user.id))) {
     notFound()

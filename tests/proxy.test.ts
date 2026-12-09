@@ -191,6 +191,33 @@ describe('proxy — non-API requests', () => {
   })
 })
 
+describe('proxy — admin path for the sign-in callback', () => {
+  it('passes the requested admin path (with query) to the layout', () => {
+    const res = proxy(req('/admin/users?q=user13', { headers: { accept: 'text/html' } }))
+    expect(res.headers.get('x-middleware-request-x-pathname')).toBe('/admin/users?q=user13')
+  })
+
+  it('sets it for RSC navigations too', () => {
+    const res = proxy(req('/admin/automation', { headers: { rsc: '1' } }))
+    expect(res.headers.get('x-middleware-request-x-pathname')).toBe('/admin/automation')
+  })
+
+  it('drops a client-sent x-pathname on non-admin pages', () => {
+    const res = proxy(
+      req('/free', { headers: { accept: 'text/html', 'x-pathname': '//evil.example' } })
+    )
+    expect(res.headers.get('x-middleware-request-x-pathname')).toBeNull()
+    expect(res.headers.get('x-middleware-override-headers') ?? '').not.toContain('x-pathname')
+  })
+
+  it('overwrites a client-sent x-pathname on admin pages', () => {
+    const res = proxy(
+      req('/admin/push', { headers: { accept: 'text/html', 'x-pathname': '//evil.example' } })
+    )
+    expect(res.headers.get('x-middleware-request-x-pathname')).toBe('/admin/push')
+  })
+})
+
 describe('proxy — /ko 경로 프리픽스 (한국어 고유 URL)', () => {
   it('/ko 는 / 로 리라이트하고 로케일을 ko 로 강제한다', () => {
     const res = proxy(req('/ko', { headers: { accept: 'text/html', 'accept-language': 'en-US' } }))
