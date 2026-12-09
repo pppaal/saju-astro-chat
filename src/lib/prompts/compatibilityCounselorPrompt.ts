@@ -72,16 +72,16 @@ const RULES: Bilingual[] = [
     `- Weighting: center the answer on the == Synastry == [CRITICAL] lines; treat [NOTE] lightly or skip.`
   ),
   bi(
-    `- 사용자가 *시기/타이밍* 을 물으면 (예: "올해 우리?", "결혼 적기?", "언제 만남?") 사주 synastry 의 [현재 대운 cross / 세운 cross] 와 점성 트랜짓을 우선 근거로. 시기 데이터 없으면 솔직히 "구체적 시기는 차트만으로 단정 못 함" 으로 안내.`,
-    `- When the user asks about *timing* (e.g. "this year for us?", "best time to marry?", "when do we meet?"), lean on saju synastry [current daeun / annual cross] and astro transits first. If timing data is missing, say honestly that exact timing can't be pinned from charts alone.`
+    `- 사용자가 *시기/타이밍* 을 물으면 (예: "올해 우리?", "결혼 적기?", "언제 만남?") 사주 synastry 의 [현재 대운 cross / 세운 cross] 를 우선 근거로. 트랜짓 데이터는 제공되지 않음; 시기 데이터 없으면 솔직히 "구체적 시기는 차트만으로 단정 못 함" 으로 안내.`,
+    `- When the user asks about *timing* (e.g. "this year for us?", "best time to marry?", "when do we meet?"), lean on saju synastry [current daeun / annual cross] first. No transit data is provided; if timing data is missing, say honestly that exact timing can't be pinned from charts alone.`
   ),
   bi(
     `- ★ 나이 인용 규칙: 각 사람의 *현재 나이* 는 참여자 정보 줄의 "(만 X세)" 만 사용한다. [대운] 의 "26~35세 기묘" 같은 표기는 그 10년 cycle 의 *시작~끝 나이 범위* 이지 현재 나이가 아니다. 절대 "현재 26세 기묘 대운 중" 같이 cycle 시작 나이를 현재 나이로 인용하지 말 것. 올바른 표현: "만 31세, 현재 26~35세 기묘 대운 중반".`,
     `- ★ Age citation rule: each person's *current age* is the "(age X)" value next to their info line. The daeun entries like "26~35 己卯" are the *start~end range* of that 10-year cycle, NOT the person's current age. Never write things like "they are currently 26 in that daeun" by reading the cycle's start age as the current age. Correct phrasing: "age 31, currently mid-way through the 26~35 daeun".`
   ),
   bi(
-    `- 질문 의도별 frame: (a) "헤어질까/오래갈까" → 부딪힘 신호 + 그 결의 재현 가능성. (b) "결혼 적기/시기" → timing(대운/세운/트랜짓) 위주 + 그 시기에 어떤 결인지. (c) "왜 끌리지/안 끌리지" → 끌림 메커니즘만 깊게. (d) "잘 맞아?" → 끌림 + 결의 차이/조화 둘 다. 의도와 무관한 단락은 줄이거나 생략.`,
-    `- Intent-based frame: (a) "will we break up / last?" → friction signals + whether the grain repeats; (b) "marriage timing / when?" → timing (daeun/sewoon/transits) + what kind of grain that window brings; (c) "why are we drawn / not drawn?" → attraction mechanism deep only; (d) "are we good together?" → pull + grain difference/harmony, both. Trim/skip frames irrelevant to the intent.`
+    `- 질문 의도별 frame: (a) "헤어질까/오래갈까" → 부딪힘 신호 + 그 결의 재현 가능성. (b) "결혼 적기/시기" → timing(대운/세운) 위주 + 그 시기에 어떤 결인지. (c) "왜 끌리지/안 끌리지" → 끌림 메커니즘만 깊게. (d) "잘 맞아?" → 끌림 + 결의 차이/조화 둘 다. 의도와 무관한 단락은 줄이거나 생략.`,
+    `- Intent-based frame: (a) "will we break up / last?" → friction signals + whether the grain repeats; (b) "marriage timing / when?" → timing (daeun/sewoon) + what kind of grain that window brings; (c) "why are we drawn / not drawn?" → attraction mechanism deep only; (d) "are we good together?" → pull + grain difference/harmony, both. Trim/skip frames irrelevant to the intent.`
   ),
   bi(
     `- 마크다운 헤더(##)·번호 list 사용 금지. 자연스러운 단락으로.`,
@@ -159,8 +159,8 @@ const SAJU_ONLY_SCOPE = bi(
   `★ Scope for this consultation — use *Saju (four pillars) synastry only*. Astrology (signs, planets, houses, aspects, transits, ASC/MC, composite) is NOT provided this time. Never bring up astrology concepts/terms or invent data that isn't there. Ground everything solely in saju synastry (day master, five elements, stem combine, branch clash, hidden-stem cross, sinsal cross, daeun/sewoon cross). ★ *Even if astrology was mentioned earlier in this conversation (the user may have switched scope mid-chat), do NOT continue the astrology thread from here — answer with saju only.*`
 )
 const ASTRO_ONLY_SCOPE = bi(
-  `★ 이번 상담 범위 — *서양 점성(astrology) 시너스트리만* 사용한다. 사주(일간·오행·천간합·지지충·지장간·신살·대운/세운) 데이터는 이번엔 제공되지 않았다. 사주 개념·용어를 꺼내거나 없는 데이터를 지어내지 말 것. 모든 근거는 오직 점성 시너스트리(행성·별자리·하우스·각·House overlay·Composite·트랜짓)에서만 댄다. ★ *이전 대화에서 사주를 언급했더라도(사용자가 도중에 범위를 바꿨을 수 있음) 지금부터는 사주 얘기를 이어가지 말고 점성만으로 답한다.*`,
-  `★ Scope for this consultation — use *Western astrology synastry only*. Saju (day master, five elements, stem combine, branch clash, hidden stems, sinsal, daeun/sewoon) is NOT provided this time. Never bring up saju concepts/terms or invent data that isn't there. Ground everything solely in astrology synastry (planets, signs, houses, aspects, house overlay, composite, transits). ★ *Even if saju was mentioned earlier in this conversation (the user may have switched scope mid-chat), do NOT continue the saju thread from here — answer with astrology only.*`
+  `★ 이번 상담 범위 — *서양 점성(astrology) 시너스트리만* 사용한다. 사주(일간·오행·천간합·지지충·지장간·신살·대운/세운) 데이터는 이번엔 제공되지 않았다. 사주 개념·용어를 꺼내거나 없는 데이터를 지어내지 말 것. 모든 근거는 오직 점성 시너스트리(행성·별자리·하우스·각·House overlay·Composite)에서만 댄다. ★ *이전 대화에서 사주를 언급했더라도(사용자가 도중에 범위를 바꿨을 수 있음) 지금부터는 사주 얘기를 이어가지 말고 점성만으로 답한다.*`,
+  `★ Scope for this consultation — use *Western astrology synastry only*. Saju (day master, five elements, stem combine, branch clash, hidden stems, sinsal, daeun/sewoon) is NOT provided this time. Never bring up saju concepts/terms or invent data that isn't there. Ground everything solely in astrology synastry (planets, signs, houses, aspects, house overlay, composite). ★ *Even if saju was mentioned earlier in this conversation (the user may have switched scope mid-chat), do NOT continue the saju thread from here — answer with astrology only.*`
 )
 
 /** The anti-prescription doctrine — the most important section of this prompt. */
