@@ -610,6 +610,72 @@ describe('Compatibility Counselor API - POST', () => {
       expect(Array.isArray(callArg.priorTurns)).toBe(true)
       expect((callArg.priorTurns as unknown[]).length).toBeLessThanOrEqual(8)
     })
+
+    // H1 — the client sends history.slice(-10) and the route clamps to 8. From the 5th question
+    // on, that even window started with an assistant turn and Anthropic rejected every request
+    // ("first message must use the user role").
+    it.each([5, 6, 9])(
+      'question %i: prior turns sent to Claude start with a user turn (H1)',
+      async (n) => {
+        const history: Array<{ role: string; content: string }> = []
+        for (let i = 1; i < n; i++) {
+          history.push({ role: 'user', content: `question ${i}` })
+          history.push({ role: 'assistant', content: `answer ${i}` })
+        }
+        history.push({ role: 'user', content: `question ${n}` })
+
+        await POST(createRequest({ persons: validPersons, messages: history.slice(-10) }))
+
+        const callArg = vi.mocked(streamClaudeAsSSE).mock.calls[0][0]
+        const prior = callArg.priorTurns as Array<{ role: string; content: string }>
+        expect(prior.length).toBeGreaterThan(0)
+        expect(prior[0].role).toBe('user')
+        // strict alternation, ending on the last answer before the current question
+        prior.forEach((t, i) => expect(t.role).toBe(i % 2 === 0 ? 'user' : 'assistant'))
+        expect(prior[prior.length - 1]).toEqual({ role: 'assistant', content: `answer ${n - 1}` })
+        expect(callArg.userPrompt).toContain(`question ${n}`)
+      }
+    )
+  })
+
+  // ----------------------------------------------------------
+  // H6 — a data source that failed to build is announced on the current turn
+  // ----------------------------------------------------------
+  describe('[Data note] when the saju synastry block failed to build (H6)', () => {
+    it('saju formatter throws → one EN data note before the question; charge unchanged', async () => {
+      const { formatSajuSynastry } = await import('@/lib/compatibility/sajuSynastryFormatter')
+      vi.mocked(formatSajuSynastry).mockImplementationOnce(() => {
+        throw new Error('INJECTED saju synastry failure')
+      })
+      await POST(
+        createRequest({
+          persons: validPersons,
+          lang: 'en',
+          sources: { saju: true, astro: false },
+          messages: [{ role: 'user', content: 'How are we this year?' }],
+        })
+      )
+      const arg = vi.mocked(streamClaudeAsSSE).mock.calls[0][0]
+      expect(arg.userPrompt).toContain(
+        '[Data note] Chart data is unavailable this turn — say so briefly and suggest asking again in a moment; do not invent saju or astrology.'
+      )
+      expect(arg.userPrompt.indexOf('[Data note]')).toBeLessThan(
+        arg.userPrompt.indexOf('How are we this year?')
+      )
+      expect(mockConsumeCredits).toHaveBeenCalledTimes(1)
+    })
+
+    it('healthy build → no data note', async () => {
+      await POST(
+        createRequest({
+          persons: validPersons,
+          lang: 'en',
+          messages: [{ role: 'user', content: 'How are we this year?' }],
+        })
+      )
+      const arg = vi.mocked(streamClaudeAsSSE).mock.calls[0][0]
+      expect(arg.userPrompt).not.toContain('[Data note]')
+    })
   })
 
   // ----------------------------------------------------------

@@ -6,7 +6,12 @@ import { resolveBirthTimezoneStrict } from '@/lib/datetime/resolveTimezone'
 import type { ChatMessage } from '@/lib/api'
 
 function clampMessages(messages: ChatMessage[], max = 8) {
-  return messages.slice(-max)
+  const recent = messages.slice(-max)
+  // Anthropic 은 첫 메시지가 user 여야 한다. user/assistant 가 번갈아 쌓인 대화를 짝수 창으로
+  // 자르면 5번째 질문부터 창이 assistant 로 시작한다 — 앞쪽의 user 아닌 턴을 떼어 user 로 시작.
+  let start = 0
+  while (start < recent.length && recent[start].role !== 'user') start++
+  return recent.slice(start)
 }
 
 type PersonSeed = {

@@ -252,10 +252,10 @@ describe('S31 — DAILY rows carry relations to natal year/month/day/hour', () =
   })
 })
 
-describe("one clock — the viewer's date only labels the header and opens DAILY a day early", () => {
+describe("one clock — the viewer's date labels the header, opens DAILY a day early and carries the (today)/(tomorrow) tags", () => {
   const LA_DEC6 = { tz: 'America/Los_Angeles', day: { year: 2026, month: 12, day: 6 } }
 
-  it('EN: header names both dates; DAILY starts at the viewer date with its tag; 15 rows', async () => {
+  it('EN: header names both dates; DAILY starts at the viewer date, tagged today; 15 rows', async () => {
     const { daily } = await buildDestinyContext(A, DEC7, 'en', undefined, SAJU_ONLY, LA_DEC6)
     expect(daily.split('\n')[0]).toBe(
       "# Today: 2026-12-07 (dates: Asia/Seoul) · viewer's local date: 2026-12-06 (America/Los_Angeles)"
@@ -263,17 +263,24 @@ describe("one clock — the viewer's date only labels the header and opens DAILY
     const block = section(daily, '## DAILY').split('\n').filter(Boolean)
     expect(block).toHaveLength(16)
     expect(block[0]).toMatch(/^## DAILY \(15 days · /)
-    expect(block[1]).toMatch(/^2026-12-06 Sun \(viewer's today\) 甲寅 /)
-    expect(block[2]).toMatch(/^2026-12-07 Mon \(today\) 乙卯 /)
-    expect(block[3]).toMatch(/^2026-12-08 Tue \(tomorrow\) 丙辰 /)
+    // H4: (today)/(tomorrow) follow the user's (viewer's) date; the rows stay on the birth-tz clock.
+    expect(block[1]).toMatch(/^2026-12-06 Sun \(today\) 甲寅 /)
+    expect(block[2]).toMatch(/^2026-12-07 Mon \(tomorrow\) 乙卯 /)
+    expect(block[3]).toMatch(/^2026-12-08 Tue 丙辰 /)
+    expect(daily).not.toContain("viewer's today")
     expect(block.at(-1)).toMatch(/^2026-12-20 Sun 戊辰 /)
-    // everything but the header and DAILY is the birth-tz reading — same as without a viewer
+    // everything but the header, DAILY and the relative '(began today)' marker is the birth-tz
+    // reading — same as without a viewer. The month began on the Seoul date 12-07, the viewer's
+    // tomorrow, so the viewer's context keeps the date and drops the marker (H4 follow-up).
     const plain = (await buildDestinyContext(A, DEC7, 'en', undefined, SAJU_ONLY)).daily
-    const cut = (t: string) => t.slice(t.indexOf('\n'), t.indexOf('## DAILY'))
+    expect(plain).toContain('from 2026-12-07 (began today) · next 辛丑')
+    expect(daily).toContain('Monthly 庚子 (Companion/Hurting Officer) from 2026-12-07 · next 辛丑')
+    const cut = (t: string) =>
+      t.slice(t.indexOf('\n'), t.indexOf('## DAILY')).replace(' (began today)', '')
     expect(cut(daily)).toBe(cut(plain))
   })
 
-  it('viewer ahead of the birth zone: the tag joins the tomorrow row; DAILY still starts today', async () => {
+  it('viewer ahead of the birth zone: (today) moves to the viewer date; DAILY still starts at the birth-tz date', async () => {
     const seoulAhead = { tz: 'Asia/Seoul', day: { year: 2026, month: 12, day: 7 } }
     const la: DestinyBirth = {
       ...A,
@@ -287,15 +294,18 @@ describe("one clock — the viewer's date only labels the header and opens DAILY
     )
     const block = section(daily, '## DAILY').split('\n')
     expect(block[0]).toMatch(/^## DAILY \(14 days · /)
-    expect(block[1]).toMatch(/^2026-12-06 Sun \(today\) /)
-    expect(block[2]).toMatch(/^2026-12-07 Mon \(tomorrow; viewer's today\) /)
+    expect(block[1]).toMatch(/^2026-12-06 Sun [甲乙丙丁戊己庚辛壬癸]/)
+    expect(block[2]).toMatch(/^2026-12-07 Mon \(today\) /)
+    expect(block[3]).toMatch(/^2026-12-08 Tue \(tomorrow\) /)
   })
 
-  it("KO: 머리줄 '보는 사람 현지 날짜', 행 표지 '보는 사람 오늘'", async () => {
+  it("KO: 머리줄 '보는 사람 현지 날짜', (오늘)/(내일) 표지는 보는 사람 날짜 기준", async () => {
     const { daily } = await buildDestinyContext(A, DEC7, 'ko', undefined, SAJU_ONLY, LA_DEC6)
     expect(daily.split('\n')[0]).toContain('보는 사람 현지 날짜: 2026-12-06 (America/Los_Angeles)')
     expect(daily).toContain('## 일진 15일 (')
-    expect(daily).toMatch(/2026-12-06 일 \(보는 사람 오늘\) 甲寅 /)
+    expect(daily).toMatch(/2026-12-06 일 \(오늘\) 甲寅 /)
+    expect(daily).toMatch(/2026-12-07 월 \(내일\) 乙卯 /)
+    expect(daily).not.toContain('보는 사람 오늘')
   })
 })
 

@@ -71,6 +71,11 @@ interface UseChatApiReturn {
   >
 }
 
+/** 프로필 출생 tz → 요청 필드(비었으면 생략). 유효성(IANA)은 서버가 본다 — 잘못된 이름은 무시. */
+function profileBirthTimezone(tz: unknown): string | undefined {
+  return typeof tz === 'string' && tz.trim() ? tz.trim() : undefined
+}
+
 export function useChatApi({
   sessionIdRef,
   messages,
@@ -149,6 +154,7 @@ export function useChatApi({
         : undefined
     const userTimezone =
       typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined
+    const birthTimezone = profileBirthTimezone(profile.timeZone)
     // 같은 입력이면 한 번만 워밍 (locale 토글·리렌더로 중복 호출 방지).
     // sources 도 포함 — 소스 토글이 바뀌면 그 조합으로 다시 워밍해야 답변이 hit.
     const fp = [
@@ -158,6 +164,7 @@ export function useChatApi({
       normalizedLatitude ?? '',
       normalizedLongitude ?? '',
       profile.birthCityUnknown ? 'cU' : '',
+      birthTimezone ?? '',
       userTimezone ?? '',
       lang,
       `s${effectiveSources.saju ? 1 : 0}${effectiveSources.astro ? 1 : 0}`,
@@ -176,6 +183,8 @@ export function useChatApi({
         latitude: normalizedLatitude,
         longitude: normalizedLongitude,
         birthCityUnknown: profile.birthCityUnknown,
+        // 출생 tz — 아래 realtime payload 와 같은 값(캐시 키 일치).
+        timezone: birthTimezone,
         gender: normalizedGender,
         city: profile.city,
         userTimezone,
@@ -197,6 +206,7 @@ export function useChatApi({
     profile?.latitude,
     profile?.longitude,
     profile?.birthCityUnknown,
+    profile?.timeZone,
     profile?.city,
     lang,
     effectiveSources,
@@ -323,6 +333,10 @@ export function useChatApi({
         longitude: normalizedLongitude,
         // 출생지 미상(도시 미입력) — 서버가 위치 의존 블록을 뺀다(owner 결정 O-4).
         birthCityUnknown: profile.birthCityUnknown,
+        // 프로필의 출생 tz — 화면(/api/saju)이 쓰는 바로 그 존. 출생지 미상이면 서버가 좌표를
+        // 버리므로, 이게 없으면 서버가 기준 존(Asia/Seoul)으로 기둥을 계산해 LA 출생자의 시주가
+        // 화면과 달랐다(H3). 잘못된 이름이면 서버가 무시한다.
+        timezone: profileBirthTimezone(profile.timeZone),
         gender: normalizedGender,
         city: profile.city,
         // 기기 현재 시간대 — "오늘"/일진을 사용자 로컬 날짜로 계산(새벽 어긋남 방지).

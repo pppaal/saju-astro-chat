@@ -77,6 +77,11 @@ export interface CompatCounselorContext {
   timing: string
   /** 첫 user 블록 전체 = stable + '\n' + timing (1h 프롬프트 캐시). */
   cachedUserContext: string
+  /**
+   * 요청했지만 이번에 못 만든 소스(사주 시너스트리 throw → 'saju', 점성 facts·포매터 실패 →
+   * 'astro'). 라우트가 현재 턴에 [Data note] 한 줄로 알린다(라이브 핫픽스 H6). 정상이면 없음.
+   */
+  unavailable?: Array<'saju' | 'astro'>
 }
 
 const YANG_STEMS = new Set(['甲', '丙', '戊', '庚', '壬'])
@@ -268,6 +273,9 @@ export async function buildCompatCounselorContext(
   let sajuSynastryBlock = ''
   let astroSynastryBlock = ''
   let compositeChartBlock = ''
+  // 요청한 소스가 실패로 빠졌는지(H6) — 블록이 비었다는 사실만으로는 판단하지 않는다.
+  let sajuFailed = false
+  let astroFailed = false
   const compatSaju =
     sources.saju && person1Seed && person2Seed
       ? collectCompatSajuFacts(
@@ -312,6 +320,7 @@ export async function buildCompatCounselorContext(
       })
     }
   } catch (err) {
+    sajuFailed = true
     logger.warn('[compat counselor] saju synastry failed', {
       err: err instanceof Error ? err.message : String(err),
     })
@@ -375,10 +384,14 @@ export async function buildCompatCounselorContext(
         moonRangeB: compatAstro.b.moonRange,
       })
     } catch (err) {
+      astroFailed = true
       logger.warn('[compat counselor] astro synastry failed', {
         err: err instanceof Error ? err.message : String(err),
       })
     }
+  } else if (sources.astro && person1Seed && person2Seed && input.withAstro) {
+    // collectCompatAstroFacts 가 자기 catch 에서 null 을 돌려줬다(천체력 오류 등).
+    astroFailed = true
   }
 
   // [Meta] 라인 — A/B 각자의 시간·도시 미상 플래그(시스템 프롬프트의 [Meta] 규칙이 이 값에 매칭).
@@ -530,5 +543,11 @@ export async function buildCompatCounselorContext(
     }
   }
   const cachedUserContext = timing ? `${stable}\n${timing}` : stable
-  return { stable, timing, cachedUserContext }
+  const unavailable: Array<'saju' | 'astro'> = [
+    ...(sajuFailed ? (['saju'] as const) : []),
+    ...(astroFailed ? (['astro'] as const) : []),
+  ]
+  return unavailable.length
+    ? { stable, timing, cachedUserContext, unavailable }
+    : { stable, timing, cachedUserContext }
 }

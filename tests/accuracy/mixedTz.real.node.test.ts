@@ -5,11 +5,14 @@
  * 12:00 on 12-07, LA 19:00 on 12-06 — eight minutes after 大雪 (Sun 255°, 2026-12-07T02:52Z),
  * which opens the 庚子 month. The # Today header claims Seoul dates, so every dated row must be
  * the Seoul reading of that instant:
- *  - today = 2026-12-07 and the monthly pillar is 庚子 (began today), not 己亥;
+ *  - today = 2026-12-07 and the monthly pillar is 庚子 from 2026-12-07, not 己亥;
  *  - every astro row (snapshot, exact windows, stations, eclipses) is byte-identical to the
  *    same instant seen by a Seoul viewer;
- *  - the viewer's own date is printed beside it, and DAILY starts at that earlier date with a
- *    "viewer's today" tag, so "today?" from LA still finds its day pillar.
+ *  - the viewer's own date is printed beside it, and DAILY starts at that earlier date; the
+ *    (today)/(tomorrow) tags follow the viewer's date (H4), so "today?" from LA finds 12-06.
+ *    The other relative markers follow it too (H4 follow-up): the month that began on the Seoul
+ *    date 12-07 (the LA viewer's tomorrow) prints no "(began today)", and the transit Moon row is
+ *    labelled with the date it was measured on instead of "(today)".
  *
  * @vitest-environment node
  */
@@ -38,16 +41,21 @@ async function build(userTimezone: string, tag: string) {
   )
 }
 
-/** The daily block without the lines that legitimately follow the viewer (header, extra DAILY row, its count). */
+/**
+ * The daily block without what legitimately follows the viewer: the header, the DAILY count, the
+ * extra 12-06 row, the (today)/(tomorrow) tags (H4 — they mark the viewer's date), the monthly
+ * "(began today)" marker and the transit Moon row's "(today)"/date label (H4 follow-up).
+ */
 const withoutViewer = (daily: string) =>
   daily
     .split('\n')
     .filter(
       (l) =>
-        !l.startsWith('# Today:') &&
-        !l.startsWith('## DAILY (') &&
-        !/\(viewer's today\)|; viewer's today\)/.test(l)
+        !l.startsWith('# Today:') && !l.startsWith('## DAILY (') && !l.startsWith('2026-12-06 Sun ')
     )
+    .map((l) => l.replace(/^(\d{4}-\d{2}-\d{2} \w{3}) \((?:today|tomorrow)\) /, '$1 '))
+    .map((l) => (l.startsWith('Monthly ') ? l.replace(' (began today)', '') : l))
+    .map((l) => l.replace(/^(  Moon\(t\) .*) \((?:today|\d{4}-\d{2}-\d{2})\)$/, '$1'))
     .join('\n')
 
 run('one clock: Seoul birth seen from Los Angeles near 大雪', () => {
@@ -70,10 +78,11 @@ run('one clock: Seoul birth seen from Los Angeles near 大雪', () => {
     expect(d.viewer).toEqual({ ymd: '2026-12-06', tz: 'America/Los_Angeles' })
     expect(d.monthly?.pillar).toBe('庚子')
     expect(d.monthly?.from).toBe('2026-12-07')
-    expect(d.monthly?.beganToday).toBe(true)
+    // 12-07 is the LA viewer's tomorrow — the date stays, the relative marker does not.
+    expect(d.monthly?.beganToday).toBe(false)
     expect(d.daily.length).toBe(15)
-    expect(d.daily[0]).toMatchObject({ ymd: '2026-12-06', viewerToday: true, today: false })
-    expect(d.daily[1]).toMatchObject({ ymd: '2026-12-07', viewerToday: false, today: true })
+    expect(d.daily[0]).toMatchObject({ ymd: '2026-12-06', today: true, tomorrow: false })
+    expect(d.daily[1]).toMatchObject({ ymd: '2026-12-07', today: false, tomorrow: true })
     expect(d.daily.at(-1)?.ymd).toBe('2026-12-20')
   })
 

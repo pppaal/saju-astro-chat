@@ -340,19 +340,51 @@ function buildUserMessageContent(
   ]
 }
 
+type PriorTurnInput = { role: 'user' | 'assistant'; content: string }
+
+/**
+ * priorTurns 를 Anthropic Messages API 의 대화 규칙에 맞춘다 — 모든 호출자 공통 방어선.
+ *  - 첫 메시지는 user 여야 한다: 앞쪽 assistant 턴은 버린다(라우트가 히스토리를 짝수 창으로
+ *    자르면 창이 assistant 로 시작한다 — 궁합 상담사 5번째 질문부터 400).
+ *  - 같은 role 이 연달아 오면 한 턴으로 합친다(빈 줄로 이음).
+ *  - 내용이 비었거나 공백뿐인 턴은 버린다 — API 가 빈 text 블록을 거부한다. 실패한 턴
+ *    (첫 토큰 전 업스트림 에러)이 클라에 빈 assistant 말풍선을 남기면 다음 요청마다 400 이었다(H2).
+ * 정상 교대 대화는 그대로 통과한다(바이트 동일).
+ */
+export function normalizePriorTurns(
+  turns: readonly PriorTurnInput[] | undefined
+): PriorTurnInput[] {
+  const out: PriorTurnInput[] = []
+  for (const turn of turns ?? []) {
+    if (turn.role !== 'user' && turn.role !== 'assistant') continue
+    if (typeof turn.content !== 'string' || turn.content.trim() === '') continue
+    if (out.length === 0 && turn.role !== 'user') continue
+    const prev = out[out.length - 1]
+    if (prev && prev.role === turn.role) {
+      prev.content = `${prev.content}\n\n${turn.content}`
+      continue
+    }
+    out.push({ role: turn.role, content: turn.content })
+  }
+  return out
+}
+
 /**
  * priorTurns + userPrompt + cachedUserContext를 Anthropic messages 배열로.
  * - priorTurns가 비어있으면 기존처럼 단일 user 메시지 (snapshot + userPrompt).
  * - priorTurns가 있으면 진짜 multi-turn: 첫 user 턴에 snapshot이 cached
  *   block으로 prepend되고, 그 뒤로 alternation, 마지막에 userPrompt 추가.
  *   (assistant 답변을 LLM이 자기 발화로 정확히 인식하게 됨)
+ * - priorTurns 는 normalizePriorTurns 로 먼저 정리한다(첫 턴 user · 같은 role 연속 병합).
+ *   마지막 prior 가 답 없는 user 턴이면 현재 질문을 그 턴에 이어 붙여 user 연속을 피한다.
  */
 function buildMessages(
   userPrompt: string,
   cachedUserContext?: string,
-  priorTurns?: Array<{ role: 'user' | 'assistant'; content: string }>
+  rawPriorTurns?: PriorTurnInput[]
 ): AnthropicMessage[] {
-  if (!priorTurns || priorTurns.length === 0) {
+  const priorTurns = normalizePriorTurns(rawPriorTurns)
+  if (priorTurns.length === 0) {
     return [{ role: 'user', content: buildUserMessageContent(userPrompt, cachedUserContext) }]
   }
   // Defense-in-depth — every entry into this function gets priorTurns
@@ -400,6 +432,10 @@ function buildMessages(
       role: 'user',
       content: buildUserMessageContent(userPrompt, cachedUserContext),
     })
+  } else if (lastPrior && lastPrior.role === 'user' && Array.isArray(lastPrior.content)) {
+    // 마지막 prior 가 답 없는 user 턴(직전 턴 실패 등) — user 를 연달아 보내지 않고
+    // 현재 질문을 같은 user 턴의 다음 블록으로 잇는다.
+    lastPrior.content = [...lastPrior.content, { type: 'text', text: userPrompt }]
   } else {
     messages.push({ role: 'user', content: userPrompt })
   }
@@ -692,6 +728,52 @@ export async function callClaude(opts: CallClaudeOptions): Promise<CallClaudeRes
 }
 
 /**
+ * H8 — 스트리밍 첫 호출이 일시적 오류(429 rate limit / 529 overloaded / 5xx)로 실패하면
+ * 한 번만 재시도한다. 대기: retry-after(초 또는 HTTP-date)를 존중하되 5 초 상한, 없으면 1.5 초.
+ */
+const STREAM_RETRY_STATUSES = new Set([429, 500, 502, 503, 504, 529])
+const STREAM_RETRY_DEFAULT_MS = 1500
+const STREAM_RETRY_MAX_MS = 5000
+/**
+ * 재시도는 첫 토큰 마감(호출 시작 + timeoutMs)을 늘리지 않는다 — 타이머는 재무장하지 않는다.
+ * 과금 라우트는 그 마감의 abort → 환불이 플랫폼 maxDuration 전에 돌아야 한다(재시도가 마감을
+ * 'T + 대기 + timeoutMs' 로 밀면 함수가 먼저 죽어 환불이 안 돈다). 그래서 실패 응답이 늦게 온
+ * 경우(게이트웨이 504 등: 이미 몇 초 쓴 것)와, 대기 뒤 남은 예산이 이 바닥보다 적은 경우엔 재시도하지
+ * 않고 예전처럼 바로 실패(→ 환불)한다.
+ */
+export const STREAM_RETRY_MAX_ELAPSED_MS = 5000
+export const STREAM_RETRY_MIN_BUDGET_MS = 10000
+
+export function streamRetryDelayMs(retryAfter: string | null, nowMs: number = Date.now()): number {
+  if (retryAfter) {
+    const trimmed = retryAfter.trim()
+    let ms = NaN
+    if (/^\d+(\.\d+)?$/.test(trimmed)) ms = Number(trimmed) * 1000
+    else {
+      const at = Date.parse(trimmed)
+      if (Number.isFinite(at)) ms = at - nowMs
+    }
+    if (Number.isFinite(ms)) return Math.min(Math.max(ms, 0), STREAM_RETRY_MAX_MS)
+  }
+  return STREAM_RETRY_DEFAULT_MS
+}
+
+function abortableSleep(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(t)
+      reject(new DOMException('The operation was aborted.', 'AbortError'))
+    }
+    const t = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    if (signal.aborted) onAbort()
+    else signal.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
+/**
  * Streaming Claude — SSE 형식 token-by-token 출력.
  * 사용처: counselor chat-stream (Python backend `/ask-stream` 대체).
  *
@@ -702,7 +784,7 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
   if (!apiKey) {
     throw new Error('ANTHROPIC_API_KEY is not set')
   }
-  const { label = 'claude-stream', onStreamComplete, abortSignal } = opts
+  const { label = 'claude-stream', onStreamComplete, abortSignal, prefillAssistant } = opts
 
   // 비용 정책(SSOT) 적용 — callClaude 와 같은 빌더. 모델·출력 cap 은 llm-policy 가 정한다.
   // prefill 을 거부하는 모델은 빌더가 user 턴 이어쓰기로 바꿔 보낸다.
@@ -720,6 +802,8 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
   // initial header timeout: timeoutMs (응답 시작 안 하면 abort).
   // chunk-idle timeout: 같은 timeoutMs (마지막 chunk 후 idle 시 abort, chunk 마다 reset).
   let timer: ReturnType<typeof setTimeout> = setTimeout(() => controller.abort(), timeoutMs)
+  // 첫 토큰 마감의 기준 시각 — H8 재시도가 남은 예산을 잰다(마감 자체는 위 타이머 그대로).
+  const firstTokenClockStart = Date.now()
   const resetIdleTimer = () => {
     clearTimeout(timer)
     timer = setTimeout(() => controller.abort(), timeoutMs)
@@ -736,27 +820,73 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
     }
   }
 
-  let response: Response
-  try {
-    response = await fetch(ANTHROPIC_ENDPOINT, {
+  const startStream = () =>
+    fetch(ANTHROPIC_ENDPOINT, {
       method: 'POST',
       headers: request.headers,
       body: request.body,
       signal: controller.signal,
     })
-  } catch (err) {
-    clearTimeout(timer)
+
+  const releaseExternalAbort = () => {
     if (onExternalAbort && abortSignal) {
       abortSignal.removeEventListener('abort', onExternalAbort)
     }
+  }
+
+  let response: Response
+  try {
+    response = await startStream()
+    // H8 — 첫 토큰 전에 Anthropic 이 429/529/5xx 로 답하면 한 번만 짧게 기다렸다 재시도.
+    // 이 시점엔 클라이언트에 아무 바이트도 안 나갔다. prefillAssistant(=이미 보낸 텍스트의
+    // continuation)는 재시도하지 않는다 — 스트리밍이 시작된 뒤엔 절대 재시도 금지.
+    // 첫 토큰 마감은 그대로다: 타이머를 재무장하지 않으므로 재시도 요청도 처음 요청의
+    // 마감(시작 + timeoutMs)에 abort 된다. 실패가 늦게 왔거나 남은 예산이 바닥보다 적으면 건너뛴다.
+    if (
+      !prefillAssistant &&
+      STREAM_RETRY_STATUSES.has(response.status) &&
+      !controller.signal.aborted
+    ) {
+      const delayMs = streamRetryDelayMs(response.headers?.get?.('retry-after') ?? null)
+      const elapsedMs = Date.now() - firstTokenClockStart
+      const budgetAfterDelayMs = timeoutMs - elapsedMs - delayMs
+      if (
+        elapsedMs <= STREAM_RETRY_MAX_ELAPSED_MS &&
+        budgetAfterDelayMs >= STREAM_RETRY_MIN_BUDGET_MS
+      ) {
+        try {
+          await response.body?.cancel()
+        } catch {
+          // 버릴 에러 본문 — 무시
+        }
+        logger.warn('[claude] stream start failed — retrying once', {
+          label,
+          status: response.status,
+          delayMs,
+          elapsedMs,
+        })
+        recordCounter('claude.stream.retry', 1, { label, status: String(response.status) })
+        await abortableSleep(delayMs, controller.signal)
+        response = await startStream()
+      } else {
+        logger.warn('[claude] stream start failed — no retry (first-token budget)', {
+          label,
+          status: response.status,
+          delayMs,
+          elapsedMs,
+          timeoutMs,
+        })
+      }
+    }
+  } catch (err) {
+    clearTimeout(timer)
+    releaseExternalAbort()
     throw err
   }
 
   if (!response.ok || !response.body) {
     clearTimeout(timer)
-    if (onExternalAbort && abortSignal) {
-      abortSignal.removeEventListener('abort', onExternalAbort)
-    }
+    releaseExternalAbort()
     const errText = await response.text().catch(() => '')
     throw new ClaudeApiError(
       response.status,

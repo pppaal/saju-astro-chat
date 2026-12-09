@@ -110,7 +110,8 @@ run('destiny render: saju timing (A1, A2, daeun)', () => {
         expect(m.pillar).toBe(saju.monthPillarOn(m.from, tz))
         expect(m.from).toBe(sky.ymdIn(saju.termInstantFor(m.pillar[1], m.from), tz))
         expect(m.from <= today).toBe(true)
-        expect(m.beganToday).toBe(m.from === today)
+        // '(began today)' follows the viewer's date like the DAILY tags (H4 follow-up).
+        expect(m.beganToday).toBe(m.from === (d.viewer?.ymd ?? today))
         const rows = d.monthsAhead
         expect(rows.length).toBe(11)
         expect(rows[0].ymd).toBe(m.next!.from)
@@ -151,8 +152,9 @@ run('destiny render: saju timing (A1, A2, daeun)', () => {
           const ymd = sky.addDaysYmd(start, i)
           expect(r.ymd, r.raw).toBe(ymd)
           expect(r.weekday, r.raw).toBe(saju.weekdayOf(ymd))
-          expect(r.today, r.raw).toBe(ymd === today)
-          expect(r.viewerToday, r.raw).toBe(!!d.viewer && ymd === viewerYmd)
+          // H4: the (today)/(tomorrow) tags follow the user's (viewer's) local date.
+          expect(r.today, r.raw).toBe(ymd === viewerYmd)
+          expect(r.tomorrow, r.raw).toBe(ymd === sky.addDaysYmd(viewerYmd, 1))
           expect(r.pillar, r.raw).toBe(sky.dayPillarByAnchor(ymd))
         })
         expect(tz).toBe(d.clockTz)

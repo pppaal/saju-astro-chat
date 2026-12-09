@@ -160,6 +160,16 @@ describe('/api/counselor/realtime POST — 검증', () => {
     expect(mockStreamClaudeAsSSE).toHaveBeenCalledTimes(1)
   })
 
+  // H7 (live hotfix): Chromium 이 모르는 기기 tz 를 'Etc/Unknown' 으로 보고하면 예전엔 매 턴이
+  // 422 validation_failed 였다(궁합 상담은 같은 값을 버리고 진행). 이제 destiny 도 버리고 진행한다.
+  it("기기 tz 를 모르는 브라우저(userTimezone 'Etc/Unknown') → 422 가 아니라 정상 턴 (H7)", async () => {
+    const { POST } = await importRoute()
+    const res = await POST(makeReq({ ...realClientPayload, userTimezone: 'Etc/Unknown' }))
+    expect(res.status).toBe(200)
+    expect(mockStreamClaudeAsSSE).toHaveBeenCalledTimes(1)
+    expect(mockConsumeCredits).toHaveBeenCalledTimes(1)
+  })
+
   it("body.name 제공('다른 사람으로 보기') → 그 사람 이름으로 호명, DB 폴백 안 함", async () => {
     // 회귀: 예전엔 항상 getUserDisplayName(로그인 사용자)을 써서, 다른 사람을
     // 봐도 차트만 그 사람 거고 호명은 '나'였다. 이제 body.name 을 우선한다.
@@ -404,10 +414,171 @@ describe('/api/counselor/realtime — [Age today] 는 상담사 날짜 D 기준'
     expect(p).toContain('[Age today] 35 ')
   })
 
+  it("기기 tz 가 'Etc/Unknown' 이면 무시 → 출생 tz(서울) 기준 → 36 (H7)", async () => {
+    const p = await agePrompt({ userTimezone: 'Etc/Unknown' })
+    expect(p).toContain('[오늘 기준 만나이] 36세 (한국 37세)')
+  })
+
   it('시계는 한 번 — ensureCounselorContext 에 같은 now 를 5번째 인자로 넘긴다', async () => {
     await agePrompt({ userTimezone: 'America/Los_Angeles' })
     const passed = mockEnsureCounselorContext.mock.calls[0][4]
     expect(passed).toBeInstanceOf(Date)
     expect((passed as Date).toISOString()).toBe('2026-05-15T03:00:00.000Z')
+  })
+})
+
+// H6 (live hotfix) — when the astro (or saju) half fails to build, the context silently lacks it
+// while the scope line still says "use BOTH". The route now adds one [Data note] line to the
+// current turn. Charging is unchanged (the turn is still consumed once).
+describe('/api/counselor/realtime — [Data note] when a data source failed to build (H6)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockGetServerSession.mockResolvedValue({ user: { id: 'user-A' } })
+    mockRateLimit.mockResolvedValue({ allowed: true, headers: new Headers() })
+    mockCanUseCredits.mockResolvedValue({ allowed: true })
+    mockConsumeCredits.mockResolvedValue({ success: true })
+    mockKeyFor.mockReturnValue(null)
+    mockClaim.mockResolvedValue(true)
+    mockRelease.mockResolvedValue(undefined)
+    mockCacheGet.mockResolvedValue(null)
+    mockCacheSet.mockResolvedValue(undefined)
+    mockStreamClaudeAsSSE.mockResolvedValue(new NextResponse('stream-ok'))
+  })
+
+  const promptFor = async (unavailable: Array<'saju' | 'astro'> | undefined, lang = 'en') => {
+    mockEnsureCounselorContext.mockResolvedValue({
+      stableContext: 'stable',
+      dailyContext: 'daily',
+      ...(unavailable ? { unavailable } : {}),
+    })
+    const { POST } = await importRoute()
+    const res = await POST(makeReq({ ...realClientPayload, lang }))
+    expect(res.status).toBe(200)
+    return mockStreamClaudeAsSSE.mock.calls[0][0].userPrompt as string
+  }
+
+  it('astro failed → one EN line telling the model to answer from saju only', async () => {
+    const p = await promptFor(['astro'])
+    expect(p).toContain(
+      '[Data note] Astrology data is unavailable this turn — answer from saju only and say so briefly; do not invent astrology.'
+    )
+    // right after the scope line, before the question
+    expect(p.indexOf('[Data note]')).toBeGreaterThan(p.indexOf('[Scope for THIS answer]'))
+    expect(p.indexOf('[Data note]')).toBeLessThan(p.indexOf('직장운은?'))
+    expect(mockConsumeCredits).toHaveBeenCalledTimes(1)
+  })
+
+  it('KO pair', async () => {
+    const p = await promptFor(['astro'], 'ko')
+    expect(p).toContain('[데이터 안내] 이번 턴엔 점성 데이터를 불러오지 못했다')
+  })
+
+  it('whole build failed (saju + astro) → chart-data line', async () => {
+    const p = await promptFor(['saju', 'astro'])
+    expect(p).toContain('[Data note] Chart data is unavailable this turn')
+  })
+
+  it('healthy build → no data note (prompt unchanged)', async () => {
+    const p = await promptFor(undefined)
+    expect(p).not.toContain('[Data note]')
+  })
+})
+
+// H9 (live hotfix, separate commit) — the keyword blocklist refused ordinary questions that merely
+// contained "address", "email", "therapy", "investment", … and any attached CV with an "Email:"
+// line. Only self-harm wording still blocks (crisis flow); actual contact details / ID numbers are
+// masked before the question, the attachment and the replayed turns reach the model.
+describe('/api/counselor/realtime — topic words no longer refuse the turn; personal data is masked (H9)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockGetServerSession.mockResolvedValue({ user: { id: 'user-A' } })
+    mockRateLimit.mockResolvedValue({ allowed: true, headers: new Headers() })
+    mockCanUseCredits.mockResolvedValue({ allowed: true })
+    mockConsumeCredits.mockResolvedValue({ success: true })
+    mockKeyFor.mockReturnValue(null)
+    mockClaim.mockResolvedValue(true)
+    mockRelease.mockResolvedValue(undefined)
+    mockCacheGet.mockResolvedValue(null)
+    mockCacheSet.mockResolvedValue(undefined)
+    mockEnsureCounselorContext.mockResolvedValue({ stableContext: 'stable', dailyContext: 'daily' })
+    mockStreamClaudeAsSSE.mockResolvedValue(new NextResponse('stream-ok'))
+  })
+
+  const send = async (body: Record<string, unknown>) => {
+    const { POST } = await importRoute()
+    const res = await POST(makeReq({ ...realClientPayload, lang: 'en', ...body }))
+    return res
+  }
+  const sentArg = () =>
+    mockStreamClaudeAsSSE.mock.calls[0][0] as {
+      userPrompt: string
+      priorTurns: Array<{ role: string; content: string }>
+    }
+
+  it.each([
+    'How should I address the tension with my boss this month?',
+    'Should I email my ex this week?',
+    'Is now a good time to start therapy?',
+    'Will my investment pay off in 2027?',
+  ])('"%s" reaches the counselor (was refused)', async (q) => {
+    const res = await send({ messages: [{ role: 'user', content: q }] })
+    expect(res.status).toBe(200)
+    expect(mockStreamClaudeAsSSE).toHaveBeenCalledTimes(1)
+    expect(sentArg().userPrompt).toContain(q)
+  })
+
+  it('an attached CV with an email line is read, with the address masked', async () => {
+    const res = await send({
+      messages: [{ role: 'user', content: 'Which career direction suits me, based on my CV?' }],
+      cvText:
+        'Jane Doe\nEmail: jane@example.invalid\nPhone: +1 (415) 555-1234\nExperience: 5 years product design.',
+    })
+    expect(res.status).toBe(200)
+    expect(mockStreamClaudeAsSSE).toHaveBeenCalledTimes(1)
+    const p = sentArg().userPrompt
+    expect(p).toContain('<attached_file>')
+    expect(p).toContain('Email: [email removed]')
+    expect(p).toContain('Phone: [phone removed]')
+    expect(p).toContain('Experience: 5 years product design.')
+    expect(p).not.toContain('jane@example.invalid')
+    expect(p).not.toContain('555-1234')
+  })
+
+  it('contact details in the question and in replayed turns are masked; dates survive', async () => {
+    await send({
+      messages: [
+        { role: 'user', content: 'My email is me@example.invalid — remember it.' },
+        { role: 'assistant', content: 'Got it.' },
+        { role: 'user', content: 'Text me at 010-1234-5678 about 2026-12-07.' },
+      ],
+    })
+    const arg = sentArg()
+    expect(arg.userPrompt).toContain('Text me at [phone removed] about 2026-12-07.')
+    expect(arg.priorTurns[0].content).toBe('My email is [email removed] — remember it.')
+    expect(JSON.stringify(arg)).not.toContain('me@example.invalid')
+  })
+
+  // Review follow-up: formats the first redactor let through to the Anthropic request body.
+  it('a CV with a spaced RRN, a card, a full-width phone and a street address is masked', async () => {
+    const res = await send({
+      messages: [{ role: 'user', content: 'My passport number is m12345678. Career this year?' }],
+      cvText:
+        'Jane Doe\nRRN 950310 1234567\nCard 4111-1111-1111-1111\nMobile ０１０-１２３４-５６７８\nAddress: 12 Main St, Springfield IL 62701\nBorn 1995-03-10 09:15',
+    })
+    expect(res.status).toBe(200)
+    const arg = sentArg()
+    const body = JSON.stringify(arg)
+    for (const leak of ['1234567', '4111', '１２３４', '5678', 'Main St', '62701', 'm12345678']) {
+      expect(body).not.toContain(leak)
+    }
+    expect(arg.userPrompt).toContain('Born 1995-03-10 09:15')
+    expect(arg.userPrompt).toContain('My passport number is [number removed]. Career this year?')
+  })
+
+  it('self-harm wording still routes to the crisis message, nothing is streamed or charged', async () => {
+    const res = await send({ messages: [{ role: 'user', content: 'I want to kill myself' }] })
+    expect(res.status).toBe(200)
+    expect(mockStreamClaudeAsSSE).not.toHaveBeenCalled()
+    expect(mockConsumeCredits).not.toHaveBeenCalled()
   })
 })

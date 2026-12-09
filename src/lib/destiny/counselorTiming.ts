@@ -94,6 +94,11 @@ export interface CounselorAstroTimingInput {
   timeZone: string
   /** 보는 사람의 오늘 'YYYY-MM-DD' — 사주 줄과 같은 날짜 축. */
   today: string
+  /**
+   * 보는 사람의 현지 날짜 'YYYY-MM-DD'(today 와 다를 수 있음). 다르면 달 줄은 '(오늘)' 대신
+   * 계산한 날짜(today)를 단다 — (오늘)/(내일) 표지는 보는 사람 날짜를 따른다(H4 후속).
+   */
+  viewerToday?: string
   /** 그 날짜의 출생 tz 정오(counselorDayAnchor) — 캘린더 셀이 트랜짓을 재는 순간. */
   dayAnchor: Date
   /** 본명 차트(meta 포함 — B1). */
@@ -159,19 +164,29 @@ function plusMonths(ymd: string, months: number): string {
 const point = (name: string, l: Locale) => timingLabels.point(SHORT_POINT[name] ?? name, l)
 
 /**
- * 트랜짓 줄 포맷(순수). 달 줄은 오늘 한 순간의 값이라 상태·창 없이 '(today)' 만 붙인다.
+ * 트랜짓 줄 포맷(순수). 달 줄은 오늘 한 순간의 값이라 상태·창 없이 '(today)' 만 붙인다 — 단
+ * 보는 사람 날짜(viewerToday)가 today 와 다르면 '(today)' 대신 그 값을 잰 날짜 '(YYYY-MM-DD)'
+ * (H4 후속: (오늘)/(내일) 표지는 보는 사람 날짜 기준이라, 출생 tz 날짜에 '오늘'을 달면 DAILY 와
+ * 어긋난다).
  * 나머지: 지금 접근/분리 → 정확·정지(→ 그 뒤 접근/분리) 시간 순 → 3° 를 벗어나는 날
  * ('leaves orb <날짜>' — 이탈 순간의 민용 날짜). 날짜는 모두 YYYY-MM-DD.
  */
-export function formatTransitRows(rows: TransitRow[], locale: Locale, _today?: string): string[] {
+export function formatTransitRows(
+  rows: TransitRow[],
+  locale: Locale,
+  today?: string,
+  viewerToday?: string
+): string[] {
   if (!rows.length) return []
   const L = (ko: string, en: string) => (locale === 'ko' ? ko : en)
   const out = [L('트랜짓 (오브≤3°):', 'transits (orb≤3°):')]
+  const moonTag =
+    today && viewerToday && viewerToday !== today ? `(${today})` : L('(오늘)', '(today)')
   for (const r of rows) {
     const natal = `${r.natalVaries ? '~' : ''}${point(r.natal, locale)}`
     const head = `  ${point(r.transit, locale)}(t) ${timingLabels.aspect(r.type, locale)} ${natal} ${r.orb.toFixed(1)}°`
     if (r.transit === 'Moon') {
-      out.push(`${head} ${L('(오늘)', '(today)')}`)
+      out.push(`${head} ${moonTag}`)
       continue
     }
     const parts: string[] = [r.applying ? L('접근', 'applying') : L('분리', 'separating')]
@@ -910,7 +925,7 @@ export async function buildCounselorAstroTiming(
       },
       { cache }
     )
-    out.transits = formatTransitRows(rows, input.locale, input.today)
+    out.transits = formatTransitRows(rows, input.locale, input.today, input.viewerToday)
   } catch (err) {
     logger.warn('[counselorTiming] transit rows failed', {
       err: err instanceof Error ? err.message : String(err),
