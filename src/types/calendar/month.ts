@@ -131,6 +131,12 @@ export interface DestinyCalendarCell {
    * 시스템 규약: 색=점수 밴드, 문장·라벨=화해 톤.
    */
   tone?: 'positive' | 'mixed' | 'caution'
+  /**
+   * mixed 날의 결 — reconcileCellOneLine.dayTone.flavor 와 같은 소스. 'flat'(평이)이면
+   * 월 라벨도 '무난한 날', 'volatile'(기복)이면 '기복 있는 날' — 일 화면 'Calm/Shifting'
+   * 과 같은 축(감사 ai-text-01).
+   */
+  flavor?: 'volatile' | 'flat'
 }
 
 // ============================================================================

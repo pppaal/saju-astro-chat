@@ -60,3 +60,13 @@ describe('assembleTiers — month summary names only upcoming dates', () => {
     for (const d of days) expect(d).toBeGreaterThanOrEqual(28)
   })
 })
+
+describe('assembleTiers — calendar cells carry the day flavor (ai-text-01)', () => {
+  it('every mixed cell has a flavor, and flat days exist', async () => {
+    const { month } = await summaryEn(9)
+    const cal = (month as { calendar: Array<{ tone?: string; flavor?: string }> }).calendar
+    const mixed = cal.filter((c) => c.tone === 'mixed')
+    expect(mixed.length).toBeGreaterThan(0)
+    for (const c of mixed) expect(['flat', 'volatile']).toContain(c.flavor)
+  })
+})

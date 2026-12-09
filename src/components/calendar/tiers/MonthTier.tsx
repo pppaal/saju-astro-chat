@@ -119,6 +119,19 @@ export function MonthTier({ month, onDive, onRise, showRise = true, onSelectDay 
   const toneByDs = new Map<string, 'positive' | 'mixed' | 'caution' | undefined>(
     calendar.map((c) => [c.ds, c.tone])
   )
+  // mixed 날의 결(reconcileDayTone.flavor) — 평이(flat)면 '무난한 날', 기복(volatile)
+  // 이면 '기복 있는 날'. 일 화면 'Calm / A steady day' 와 같은 축(감사 ai-text-01).
+  const flavorByDs = new Map<string, 'volatile' | 'flat' | undefined>(
+    calendar.map((c) => [c.ds, c.flavor])
+  )
+  const mixedLabel = (ds: string | undefined): string =>
+    ds && flavorByDs.get(ds) === 'flat'
+      ? ko
+        ? '무난한 날'
+        : 'Steady day'
+      : ko
+        ? '기복 있는 날'
+        : 'Mixed day'
   const cellToneToMeaningTone = (t: 'positive' | 'mixed' | 'caution'): MeaningTone =>
     t === 'positive' ? 'positive' : t === 'caution' ? 'negative' : 'neutral'
   const verdictPrefix = (m: DestinyDayMark | null): string => {
@@ -153,7 +166,7 @@ export function MonthTier({ month, onDive, onRise, showRise = true, onSelectDay 
     const dn = parseInt(date.slice(-2), 10)
     const cellTone = toneByDs.get(date)
     if (cellTone === 'mixed') {
-      return `${ko ? '기복 있는 날' : 'Mixed day'} · ${toneMeaningFor('neutral', dn, ko ? 'ko' : 'en', seed)}`
+      return `${mixedLabel(date)} · ${toneMeaningFor('neutral', dn, ko ? 'ko' : 'en', seed)}`
     }
     if (cellTone === 'caution') {
       return `${verdictPrefixForTone('negative')} · ${toneMeaningFor('negative', dn, ko ? 'ko' : 'en', seed)}`
@@ -178,14 +191,15 @@ export function MonthTier({ month, onDive, onRise, showRise = true, onSelectDay 
       ? cellToneToMeaningTone(cellTone)
       : (k.tone ?? markToTone(mark))
     const meaning = toneMeaningFor(tone, dayNum, ko ? 'ko' : 'en', seed)
+    // 피할 칸(avoid)의 조심 톤은 그리드·리드아웃과 같은 단어 '피할 날'(감사 ui-run-09 e).
     const prefix =
       cellTone === 'mixed'
-        ? ko
-          ? '기복 있는 날'
-          : 'Mixed day'
-        : cellTone
-          ? verdictPrefixForTone(tone)
-          : verdictPrefix(mark)
+        ? mixedLabel(k.date)
+        : cellTone === 'caution' && mark === 'avoid'
+          ? verdictPrefix('avoid')
+          : cellTone
+            ? verdictPrefixForTone(tone)
+            : verdictPrefix(mark)
     return { when: k.date, title: `${prefix} · ${meaning}` }
   })
   // best(최고)일이 큰 날 목록에 빠졌으면 채워 넣는다(화해 톤 반영 라벨).
@@ -363,13 +377,11 @@ export function MonthTier({ month, onDive, onRise, showRise = true, onSelectDay 
   const selTone = selectedCell?.tone
   // 그날 근거(쉬운 뜻 + 용어 칩) — 교차가 있는 날만. 엔진이 calendar 셀에 실어 줌.
   const selectedReason = selectedCell?.reason ?? null
-  const readoutLabel = selectedBigDay
-    ? selectedBigDay.title
-    : selToday
-      ? ko
-        ? '오늘'
-        : 'Today'
-      : selTone === 'positive'
+  // 그날 판정 라벨 — 오늘이어도 판정을 함께 보인다("오늘 · 좋은 날"). 예전엔 오늘을
+  // 고르면 태그·라벨 둘 다 'Today' 라 오늘이 좋은지 나쁜지 줌인해야 알 수 있었다
+  // (감사 ui-run-14). 오늘 칸은 mark 가 'focus' 라 판정은 화해 톤(selTone)에서.
+  const dayVerdictLabel =
+    selTone === 'positive'
         ? selMark === 'best'
           ? ko
             ? '최고의 날'
@@ -386,10 +398,13 @@ export function MonthTier({ month, onDive, onRise, showRise = true, onSelectDay 
               ? '조심할 날'
               : 'Caution'
           : selTone === 'mixed'
-            ? ko
-              ? '기복 있는 날'
-              : 'Mixed day'
-            : verdictPrefix(selMark)
+            ? mixedLabel(selectedCell?.ds)
+            : verdictPrefix(selMark === 'focus' ? null : selMark)
+  const readoutLabel = selectedBigDay
+    ? selectedBigDay.title
+    : selToday
+      ? `${ko ? '오늘' : 'Today'} · ${dayVerdictLabel}`
+      : dayVerdictLabel
   // 그날의 화해된 한 줄 — 일(日) 티어 oneLine 과 같은 소스(셀에 서버가 실어 줌).
   // 줌인하면 이 문장이 일 화면 첫 줄로 그대로 이어진다. 없으면(구 캐시 등) 톤 풀 폴백.
   const selectedOneLine = ko
@@ -425,13 +440,21 @@ export function MonthTier({ month, onDive, onRise, showRise = true, onSelectDay 
         ? '좋은 날'
         : 'good'
       : selTone === 'caution'
-        ? ko
-          ? '조심할 날'
-          : 'caution'
-        : selTone === 'mixed'
+        ? selMark === 'avoid'
           ? ko
-            ? '기복 있는 날'
-            : 'mixed'
+            ? '피할 날'
+            : 'avoid'
+          : ko
+            ? '조심할 날'
+            : 'caution'
+        : selTone === 'mixed'
+          ? selectedCell?.flavor === 'flat'
+            ? ko
+              ? '무난한 날'
+              : 'steady'
+            : ko
+              ? '기복 있는 날'
+              : 'mixed'
           : selMark === 'best' || selMark === 'good'
             ? ko
               ? '좋은 날'

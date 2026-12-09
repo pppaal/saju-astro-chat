@@ -347,8 +347,9 @@ describe('MonthTier (이 달의 모양 · LIGHT)', () => {
         ],
       })
       render(<MonthTier month={month} onDive={noop} onRise={noop} />)
-      // 수렴(positive) 라벨이 아니라 셀 화해 톤(caution) 라벨.
-      expect(screen.getByText(/조심할 날 · /)).toBeInTheDocument()
+      // 수렴(positive) 라벨이 아니라 셀 화해 톤(caution) 라벨 — 피할 칸(avoid)이라
+      // 그리드·리드아웃과 같은 단어 '피할 날'(감사 ui-run-09 e).
+      expect(screen.getByText(/피할 날 · /)).toBeInTheDocument()
       expect(screen.queryByText(/좋은 날 · 먼저 움직이면 이기는 날/)).not.toBeInTheDocument()
     })
 

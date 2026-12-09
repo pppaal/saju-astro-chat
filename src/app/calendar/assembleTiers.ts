@@ -377,7 +377,12 @@ export async function assembleTiers(args: AssembleTiersInput): Promise<Assembled
   //    화면마다 달랐다(감사 잔여 불일치 #2).
   const oneLineByDs = new Map<
     string,
-    { oneLine: string; oneLineEn: string; tone: 'positive' | 'mixed' | 'caution' }
+    {
+      oneLine: string
+      oneLineEn: string
+      tone: 'positive' | 'mixed' | 'caution'
+      flavor: 'volatile' | 'flat'
+    }
   >()
   for (const c of monthCells) {
     const iso = c.datetime.slice(0, 10)
@@ -386,6 +391,7 @@ export async function assembleTiers(args: AssembleTiersInput): Promise<Assembled
       oneLine: u.oneLine,
       oneLineEn: u.oneLineEn,
       tone: u.dayTone.tone,
+      flavor: u.dayTone.flavor,
     })
   }
   for (const cell of month.calendar) {
@@ -394,6 +400,7 @@ export async function assembleTiers(args: AssembleTiersInput): Promise<Assembled
       cell.oneLine = u.oneLine
       cell.oneLineEn = u.oneLineEn
       cell.tone = u.tone
+      cell.flavor = u.flavor
     }
   }
 
