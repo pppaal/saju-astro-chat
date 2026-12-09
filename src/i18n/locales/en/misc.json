@@ -139,7 +139,7 @@
   },
   "push": {
     "dailyFortuneAriaLabel": "Daily fortune notifications",
-    "dailyFortuneTitle": "Get your daily fortune once a day",
+    "dailyFortuneTitle": "Get your daily fortune",
     "dailyFortuneDescription": "One line of fortune for your day, sent once a day.",
     "dailyFortuneEnabled": "Daily fortune notifications are on.",
     "enableButton": "Turn on",

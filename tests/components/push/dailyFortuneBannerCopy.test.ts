@@ -22,6 +22,9 @@ describe('daily fortune push banner copy (ai-text-15)', () => {
       push: Record<string, string>
     }
     expect(en.push.dailyFortuneTitle).not.toMatch(/morning/i)
+    // 'daily … once a day' 처럼 같은 말을 되풀이하지 않는다(리뷰 6번).
+    expect(en.push.dailyFortuneTitle).toBe('Get your daily fortune')
+    expect(en.push.dailyFortuneTitle).not.toMatch(/daily.*once a day/i)
     expect(en.push.dailyFortuneDescription).not.toMatch(/morning/i)
     const banner = read('src/components/push/DailyFortunePushBanner.tsx')
     const literals = banner.match(/'[^'\n]*'/g) ?? []
