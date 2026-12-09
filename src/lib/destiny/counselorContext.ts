@@ -32,6 +32,12 @@ import { collectAstroFacts } from '@/lib/destiny/astroFacts'
 import { getShinsalHits, getTwelveStagesForPillars, toSajuPillarsLike } from '@/lib/saju/shinsal'
 import { formatAstroSelf } from '@/lib/destiny/astroSelfFormatter'
 import { slimAstroSelf } from '@/lib/destiny/astroSlim'
+import { buildCounselorAstroTiming } from '@/lib/destiny/counselorTiming'
+import { toChart } from '@/lib/astrology/foundation/astrologyService'
+import { extendChartWithExtraPoints } from '@/lib/astrology/foundation/extraPoints'
+import { isPlaceDependentPoint } from '@/lib/astrology/foundation/placeMask'
+import { formatLongitude } from '@/lib/astrology/foundation/utils'
+import type { ExtraPoint, PlanetBase } from '@/lib/astrology/foundation/types'
 import { getIljinCalendar } from '@/lib/saju/unse'
 import { parseHourMinute } from '@/lib/saju/timeParse'
 import { astroAnchorTime } from '@/lib/saju/birthTimeAnchor'
@@ -88,6 +94,13 @@ const PLANET_KO_A: Record<string, string> = {
   Node: '북교점',
   'True Node': '북교점',
   'North Node': '북교점',
+}
+// 본명 추가점 표시명 [ko, en] — KO 는 캘린더 KO 칩(evidenceLadder)과 같은 이름(B1).
+const POINT_NAME: Record<string, [string, string]> = {
+  Chiron: ['카이런', 'Chiron'],
+  Lilith: ['릴리스', 'Lilith'],
+  PartOfFortune: ['포르투나', 'Fortune'],
+  Vertex: ['버텍스', 'Vertex'],
 }
 // 별자리 KO(long form) — 정본(astrology/signLabels) 재사용. 소비처가 '자리'
 // 접미사를 벗겨 짧게 쓰지만 정본 long form 을 인덱싱 후 가공.
@@ -708,8 +721,9 @@ export async function buildDestinyContext(
       if (!aFacts) throw new Error('astro facts unavailable')
 
       // chart / natal raw 는 facts 의 escape hatch 에서 받음 — 별도 raw 재호출 없음.
-      // formatAstroSelf 가 옛 chart 인스턴스를 요구해서 _chart 로 그대로 넘긴다.
-      const chart = aFacts._chart
+      // 출생 순간(meta)을 실은 차트 — 그래야 카이런·릴리스·행운점·버텍스(추가점)가 계산된다(B1).
+      // collectAstroFacts 자체는 바꾸지 않는다(리포트·캘린더가 같은 facts 를 쓴다) — 여기서만.
+      const chart = toChart(aFacts._natalRaw, { withMeta: true })
       const sgn = (s: string) => (locale === 'ko' ? (SIGN_KO_A[s] ?? s).replace(/자리$/, '') : s)
       const pl = (n: string) =>
         n === 'Ascendant'
@@ -768,6 +782,52 @@ export async function buildDestinyContext(
         )
       }
 
+      // 본명 추가점(B1) — 카이런·릴리스·행운점·버텍스 + 남교점. 행운점·버텍스와 모든 하우스는
+      // 출생 시각·장소에서 나오므로 placeUnreliable 이면 뺀다(카이런·릴리스·남교점 사인은 남김).
+      // 같은 값이 트랜짓 대상(counselorTiming)으로도 들어간다.
+      const extraPoints: PlanetBase[] = []
+      const jdUT = chart.meta?.jdUT
+      if (jdUT != null) {
+        try {
+          const ex = extendChartWithExtraPoints(chart, jdUT, lat, lon)
+          const pairs: Array<[string, ExtraPoint | undefined]> = [
+            ['Chiron', ex.chiron],
+            ['Lilith', ex.lilith],
+            ['PartOfFortune', ex.partOfFortune],
+            ['Vertex', ex.vertex],
+          ]
+          for (const [name, ep] of pairs) {
+            if (!ep) continue
+            extraPoints.push({
+              name,
+              longitude: ep.longitude,
+              sign: ep.sign,
+              degree: ep.degree,
+              minute: ep.minute,
+              formatted: ep.formatted,
+              house: ep.house,
+              retrograde: false,
+            })
+          }
+        } catch (err) {
+          logger.warn('[buildDestinyContext] natal extra points unavailable', {
+            err: err instanceof Error ? err.message : String(err),
+          })
+        }
+      }
+      const pointItems = extraPoints
+        .filter((p) => !(placeUnreliable && isPlaceDependentPoint(p.name)))
+        .map(
+          (p) =>
+            `${POINT_NAME[p.name]?.[locale === 'ko' ? 0 : 1] ?? p.name} ${sgn(p.sign)}${!placeUnreliable && p.house > 0 ? ` H${p.house}` : ''}`
+        )
+      const northNode = chart.planets.find((p) => p.name === 'True Node')
+      if (northNode)
+        pointItems.push(
+          `${L('남교점', 'South Node')} ${sgn(formatLongitude(northNode.longitude + 180).sign)}`
+        )
+      if (pointItems.length) posLines.push(`  ${L('포인트', 'points')}: ${pointItems.join(' · ')}`)
+
       const aspMap = locale === 'en' ? ASP_EN : ASP_SYM
       // 시간 미상이면 달이 낀 각의 orb 는 정오 기준 근사 — '~' 로 표시(R2, 범례에 뜻).
       const moonMark = (a: { from: string; to: string }) =>
@@ -777,7 +837,25 @@ export async function buildDestinyContext(
       const strong = aFacts.aspects.strong.map(fmtAsp)
       const mid = aFacts.aspects.mid.map(fmtAsp)
 
-      // current (transits / eclipses / solar return / progression) via astroSlim v2
+      // current (eclipses / solar return / progression) via astroSlim v2. 트랜짓은
+      // counselorTiming 이 캘린더 추출기의 오브 창·접근/분리·정지와 함께 만든다(A13) — 그래서
+      // formatAstroSelf 의 트랜짓 블록은 끈다. ZR(A08)·생애주기(A21)도 거기서.
+      const timingPromise = buildCounselorAstroTiming({
+        birthDate: birth.birthDate,
+        birthTime: birth.birthTime,
+        gender: birth.gender,
+        birthTimeUnknown: birth.birthTimeUnknown,
+        birthCityUnknown: birth.birthCityUnknown,
+        latitude: lat,
+        longitude: lon,
+        timeZone: tz,
+        today,
+        dayAnchor,
+        chart,
+        extraPoints,
+        placeUnreliable,
+        locale,
+      })
       const block = await formatAstroSelf({
         chart,
         latitude: lat,
@@ -799,11 +877,15 @@ export async function buildDestinyContext(
         // 미상이면 각을 건너뛴다. 이전엔 birthCityUnknown 만 봤어서, 출생지는
         // 알고 시간만 모르는 경우 midnight 폴백 ASC 기반 하우스/각이 새어나갔다.
         skipAngles: placeUnreliable,
+        // 시각 미상이면 SR 순간 자체가 시각 의존이라 SR 줄을 내지 않는다(도시만 미상이면 날짜만 — B3).
+        birthTimeUnknown: birth.birthTimeUnknown,
         // slimAstroSelf 가 Lunar Return 블록을 버리므로 계산 자체를 끈다(헛된
         // calculateLunarReturn ephemeris 호출 제거 — 출력 동일).
         includeLunarReturn: false,
+        includeTransits: false,
       })
       const cur = slimAstroSelf(block, { locale, year }).trim()
+      const astroDated = await timingPromise
 
       // Profection — facts.profection 에서 raw 값 받아 포매팅만. whole-sign 이라 ASC 사인에서
       // 세므로 placeUnreliable 이면 astroFacts 가 활성 하우스·연주를 null 로 비운다(OD-5) —
@@ -832,7 +914,15 @@ export async function buildDestinyContext(
         ...(strong.length ? [L('본명 근접각 (0-2°):', 'natal tight (0-2°):'), ...strong] : []),
         ...(mid.length ? [L('본명 넓은각 (2-5°):', 'natal wide (2-5°):'), ...mid] : []),
       ].join('\n')
-      astroTiming = [cur, profLine].filter(Boolean).join('\n')
+      astroTiming = [
+        ...astroDated.transits,
+        cur,
+        profLine,
+        astroDated.zr ?? '',
+        astroDated.lifecycle ?? '',
+      ]
+        .filter(Boolean)
+        .join('\n')
     } catch (err) {
       // 점성 실패 시 silent fallback 이면 운영에서 사용자가 "사주만" 답변을
       // 받아도 아무도 모름. 최소한 warn 으로 남겨 모니터링 가능하게.

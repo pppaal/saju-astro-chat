@@ -101,9 +101,9 @@ describe('formatAstroSelf — 기본 구조', () => {
     expect(out).toContain('[Current transits — 행성 (오늘) → natal, 2024-06-21]')
     // transit 라인은 "(transit)" 표기와 natal 키워드 포함
     expect(out).toMatch(/\(transit\) in .+ natal /)
-    expect(out).toContain('[Upcoming Eclipses — 본명 차트에 임팩트 (orb 3°)]')
-    // eclipse 라인 — 일식/월식 + House + orb
-    expect(out).toMatch(/(일식|월식) \d{4}-\d{2}-\d{2}/)
+    expect(out).toContain('[Upcoming Eclipses — 12개월, 본명 접촉 (orb 3°)]')
+    // eclipse 라인 — 한 사건 한 줄: 일식/월식 날짜 종류 사인 도 (House) : 접촉들
+    expect(out).toMatch(/^(일식|월식) \d{4}-\d{2}-\d{2} [a-z]+ [A-Za-z]+ \d+° \(House \d+\): .+$/m)
   })
 
   it('출생연도(natalInput) 없으면 항성 합 섹션 skip (세차 epoch 불명)', async () => {
@@ -174,7 +174,7 @@ describe('formatAstroSelf — skipAngles 는 트랜짓·일식·항성·추가�
   it('skipAngles=false → 본명 ASC 일식·MC 트랜짓 컨택이 찍힌다(대조)', async () => {
     const out = await formatAstroSelf(baseInput({ chart: await angleBaitChart() }))
     expect(block(out, '[Current transits')).toMatch(/natal MC in/)
-    expect(block(out, '[Upcoming Eclipses')).toMatch(/ Ascendant \(House \d+, orb /)
+    expect(block(out, '[Upcoming Eclipses')).toMatch(/[:;] conjunction Ascendant [\d.]+°/)
   })
 
   it('skipAngles=true → 앵글 대상 트랜짓·일식 없음 + 식점 House 없음 + 행성 일식 줄은 남음', async () => {
@@ -187,7 +187,7 @@ describe('formatAstroSelf — skipAngles 는 트랜짓·일식·항성·추가�
     expect(eclipses).not.toMatch(/Ascendant|MC/)
     expect(eclipses).not.toMatch(/House/)
     for (const line of eclipses.split('\n').slice(1)) {
-      expect(line).toMatch(/^(일식|월식) \d{4}-\d{2}-\d{2} .+ \(orb [\d.]+°\)$/)
+      expect(line).toMatch(/^(일식|월식) \d{4}-\d{2}-\d{2} [a-z]+ [A-Za-z]+ \d+°: .+$/)
     }
   })
 
@@ -253,8 +253,24 @@ describe('formatAstroSelf — Profection (age)', () => {
 describe('formatAstroSelf — natalInput 섹션 (SR/LR/Progression)', () => {
   it('natalInput 있으면 Solar Return + Lunar Return 섹션', async () => {
     const out = await formatAstroSelf(baseInput({ natalInput: NATAL }))
-    expect(out).toContain('[Solar Return — 2024]')
+    // 2024-06-21 기준 — 2024-03 생일 회귀가 적용 중, 다음은 2025 생일 무렵.
+    expect(out).toMatch(/\[Solar Return — in force since 2024-0[23]-\d{2}, next 2025-0[23]-\d{2}\]/)
     expect(out).toContain('[Lunar Return — 2024-06]')
+  })
+
+  it('생일 전이면 작년 회귀가 적용 중 — 달력 연도가 아니라 정확 순간 기준 (B3)', async () => {
+    const out = await formatAstroSelf(
+      baseInput({ natalInput: NATAL, now: new Date('2024-02-01T03:00:00.000Z') })
+    )
+    expect(out).toMatch(/\[Solar Return — in force since 2023-0[23]-\d{2}, next 2024-0[23]-\d{2}\]/)
+  })
+
+  it('출생시각 미상이면 SR 블록 없음 (회귀 순간이 시각 의존) — 진행은 남음', async () => {
+    const out = await formatAstroSelf(
+      baseInput({ natalInput: NATAL, birthTimeUnknown: true, skipAngles: true })
+    )
+    expect(out).not.toContain('[Solar Return')
+    expect(out).toContain('[Secondary Progression')
   })
 
   it('natalInput 있으면 Secondary Progression 섹션 (major 행성)', async () => {
@@ -284,6 +300,39 @@ describe('formatAstroSelf — natalInput 섹션 (SR/LR/Progression)', () => {
     expect(out).not.toContain('[Solar Return')
     expect(out).not.toContain('[Lunar Return')
     expect(out).not.toContain('[Secondary Progression')
+  })
+})
+
+describe('formatAstroSelf — 일·월식 12개월 창, 트랜짓 블록 스위치 (B2)', () => {
+  const eclipseLines = (out: string) => {
+    const i = out.indexOf('[Upcoming Eclipses')
+    return i < 0 ? [] : out.slice(i).split('\n\n')[0].split('\n').slice(1)
+  }
+
+  it('12월 기준이어도 다음 해 일·월식을 싣는다 — 창은 [오늘, 오늘+12개월)', async () => {
+    const out = await formatAstroSelf(baseInput({ now: new Date('2024-12-07T03:00:00.000Z') }))
+    const lines = eclipseLines(out)
+    const dates = lines.map((l) => l.split(' ')[1])
+    // (이 스위트는 전역 swisseph 목이라 실제 일·월식 날짜는 counselorTiming.real.node 에서 본다)
+    expect(dates.length).toBeGreaterThan(0)
+    expect(dates.some((d) => d.startsWith('2025-'))).toBe(true)
+    expect([...dates].sort()).toEqual(dates)
+    for (const d of dates) {
+      expect(d >= '2024-12-07' && d < '2025-12-07').toBe(true)
+    }
+  })
+
+  it('접촉이 없는 사건도 줄을 남긴다 (none) — 최대 5건', async () => {
+    const out = await formatAstroSelf(baseInput({ now: new Date('2024-12-07T03:00:00.000Z') }))
+    const lines = eclipseLines(out)
+    expect(lines.length).toBeLessThanOrEqual(5)
+    for (const l of lines) expect(l).toMatch(/: (none|[a-z]+ [A-Za-z ]+ [\d.]+°(; .+)?)$/)
+  })
+
+  it('includeTransits=false → Current transits 블록 없음 (상담사는 counselorTiming 에서 만든다)', async () => {
+    const out = await formatAstroSelf(baseInput({ includeTransits: false }))
+    expect(out).not.toContain('[Current transits')
+    expect(out).toContain('[Upcoming Eclipses')
   })
 })
 
