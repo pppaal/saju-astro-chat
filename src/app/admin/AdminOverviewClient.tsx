@@ -12,10 +12,19 @@ interface Overview {
     last30d: number
     activeToday: number
     paying: number
+    /** 결제한 팩이 전부 환불된 유저를 뺀 결제 유저 수. */
+    payingNet?: number
   }
   readings: { total: number; today: number }
   credits: { outstanding: number }
-  purchases: { total: number; today: number; last7d: number; last30d: number }
+  purchases: {
+    total: number
+    today: number
+    last7d: number
+    last30d: number
+    /** 위 건수에 포함된 환불 건(같은 기간). */
+    refunded?: { total: number; today: number; last7d: number; last30d: number }
+  }
   signupsDaily: { date: string; count: number }[]
 }
 
@@ -47,6 +56,11 @@ interface UserRow {
   createdAt?: string
   readings?: number
   lastActiveAt?: string | null
+  // 결제 유저 세그먼트 전용
+  lastPaidAt?: string | null
+  paidCount?: number
+  refundedCount?: number
+  allRefunded?: boolean
 }
 
 // 결제 카드 드릴다운: 개별 결제 건(구매자 + 금액 + 일시). 같은 사람이 여러 번
@@ -59,6 +73,8 @@ interface PurchaseRow {
   amount: number
   stripePaymentId: string | null
   createdAt: string
+  refunded?: boolean
+  refundReason?: string | null
 }
 
 // 결제 카드 라벨 → /api/admin/purchases 의 window 파라미터.
@@ -80,6 +96,11 @@ const SEGMENT_TITLE: Record<string, string> = {
 
 // 어드민 표기 시간대 — API 의 "오늘"·일별 경계(@/lib/admin/businessDay)와 같은 한국시간.
 const KST = 'Asia/Seoul'
+
+// 구매 건수 카드의 환불 표기 — 건수는 총액 기준이라 환불 건도 포함돼 있다.
+function refundHint(n: number | undefined): string | undefined {
+  return typeof n === 'number' && n > 0 ? `환불 ${n}건 포함` : undefined
+}
 
 function fmt(n: number | undefined): string {
   if (typeof n !== 'number' || !Number.isFinite(n)) return '—'
@@ -158,6 +179,7 @@ function UserListPanel({
   error: string | null
 }) {
   const isActive = seg === 'active-today'
+  const isPaying = seg === 'paying'
   const capped = count !== null && users !== null && count > users.length
   return (
     <section className="mb-8">
@@ -177,6 +199,13 @@ function UserListPanel({
                   name: u.name ?? '',
                   createdAt: u.createdAt ?? '',
                   readings: u.readings ?? '',
+                  ...(isPaying
+                    ? {
+                        lastPaidAt: u.lastPaidAt ?? '',
+                        paidCount: u.paidCount ?? '',
+                        refundedCount: u.refundedCount ?? '',
+                      }
+                    : {}),
                 }))
               )
             }
@@ -202,7 +231,7 @@ function UserListPanel({
                 <th className="px-4 py-2 font-medium">이메일</th>
                 <th className="px-4 py-2 font-medium">이름</th>
                 <th className="px-4 py-2 text-right font-medium">
-                  {isActive ? '오늘 활동' : '가입일'}
+                  {isActive ? '오늘 활동' : isPaying ? '마지막 결제일' : '가입일'}
                 </th>
                 {isActive && <th className="px-4 py-2 text-right font-medium">마지막 활동</th>}
               </tr>
@@ -213,7 +242,19 @@ function UserListPanel({
                   <td className="px-4 py-2 font-mono text-[13px] text-stone-700">
                     {u.email || '—'}
                   </td>
-                  <td className="px-4 py-2 text-stone-600">{u.name || '—'}</td>
+                  <td className="px-4 py-2 text-stone-600">
+                    {u.name || '—'}
+                    {isPaying && u.allRefunded && (
+                      <span className="ml-2 whitespace-nowrap rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-700">
+                        전부 환불
+                      </span>
+                    )}
+                    {isPaying && !u.allRefunded && (u.refundedCount ?? 0) > 0 && (
+                      <span className="ml-2 whitespace-nowrap text-[11px] text-stone-400">
+                        환불 {u.refundedCount}/{u.paidCount}건
+                      </span>
+                    )}
+                  </td>
                   {isActive ? (
                     <>
                       <td className="px-4 py-2 text-right font-mono tabular-nums text-stone-700">
@@ -231,9 +272,10 @@ function UserListPanel({
                     </>
                   ) : (
                     <td className="px-4 py-2 text-right text-[13px] text-stone-500">
-                      {u.createdAt
-                        ? new Date(u.createdAt).toLocaleDateString('ko-KR', { timeZone: KST })
-                        : '—'}
+                      {(() => {
+                        const d = isPaying ? u.lastPaidAt : u.createdAt
+                        return d ? new Date(d).toLocaleDateString('ko-KR', { timeZone: KST }) : '—'
+                      })()}
                     </td>
                   )}
                 </tr>
@@ -288,6 +330,7 @@ function PurchaseListPanel({
                   amount: p.amount,
                   stripePaymentId: p.stripePaymentId ?? '',
                   createdAt: p.createdAt,
+                  refunded: p.refunded ? (p.refundReason ?? 'yes') : '',
                 }))
               )
             }
@@ -326,7 +369,17 @@ function PurchaseListPanel({
                     {p.userId}
                   </td>
                   <td className="px-4 py-2 text-right font-mono tabular-nums text-stone-700">
-                    +{fmt(p.amount)}
+                    {p.refunded && (
+                      <span
+                        title={p.refundReason ?? undefined}
+                        className="mr-2 whitespace-nowrap rounded-full bg-rose-50 px-2 py-0.5 font-sans text-[11px] font-medium text-rose-700"
+                      >
+                        환불됨
+                      </span>
+                    )}
+                    <span className={p.refunded ? 'text-stone-400 line-through' : undefined}>
+                      +{fmt(p.amount)}
+                    </span>
                   </td>
                   <td className="px-4 py-2 text-right text-[13px] text-stone-500">
                     {new Date(p.createdAt).toLocaleString('ko-KR', { timeZone: KST })}
@@ -594,31 +647,39 @@ export default function AdminOverviewClient() {
             <Stat
               label="결제 유저"
               value={fmt(data.users.paying)}
-              hint="크레딧팩 구매자"
+              hint={
+                typeof data.users.payingNet === 'number' && data.users.payingNet < data.users.paying
+                  ? `전부 환불한 유저 제외 시 ${fmt(data.users.payingNet)}명`
+                  : '크레딧팩 구매자'
+              }
               onClick={() => loadSegment('paying')}
               expanded={openSegment === 'paying'}
             />
             <Stat
               label="총 구매 건수"
               value={fmt(data.purchases.total)}
+              hint={refundHint(data.purchases.refunded?.total)}
               onClick={() => loadPurchases('purchases-all')}
               expanded={openPurchase === 'purchases-all'}
             />
             <Stat
               label="오늘 구매"
               value={fmt(data.purchases.today)}
+              hint={refundHint(data.purchases.refunded?.today)}
               onClick={() => loadPurchases('purchases-today')}
               expanded={openPurchase === 'purchases-today'}
             />
             <Stat
               label="최근 7일 구매"
               value={fmt(data.purchases.last7d)}
+              hint={refundHint(data.purchases.refunded?.last7d)}
               onClick={() => loadPurchases('purchases-7d')}
               expanded={openPurchase === 'purchases-7d'}
             />
             <Stat
               label="최근 30일 구매"
               value={fmt(data.purchases.last30d)}
+              hint={refundHint(data.purchases.refunded?.last30d)}
               onClick={() => loadPurchases('purchases-30d')}
               expanded={openPurchase === 'purchases-30d'}
             />

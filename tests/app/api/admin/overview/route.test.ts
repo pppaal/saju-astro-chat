@@ -28,8 +28,17 @@ vi.mock('@/lib/db/prisma', () => ({
     user: { count: vi.fn(), findMany: vi.fn() },
     tarotReading: { count: vi.fn(), groupBy: vi.fn() },
     counselorChatSession: { count: vi.fn(), groupBy: vi.fn() },
-    bonusCreditPurchase: { aggregate: vi.fn(), count: vi.fn(), groupBy: vi.fn() },
+    bonusCreditPurchase: {
+      aggregate: vi.fn(),
+      count: vi.fn(),
+      groupBy: vi.fn(),
+      findMany: vi.fn(),
+    },
   },
+}))
+
+vi.mock('@/lib/admin/packRefunds', () => ({
+  findPackRefunds: vi.fn(async () => new Map()),
 }))
 
 vi.mock('@/lib/auth/admin', () => ({ isAdminUser: vi.fn() }))
@@ -38,6 +47,7 @@ vi.mock('@/lib/logger', () => ({
 }))
 
 import { GET } from '@/app/api/admin/overview/route'
+import { findPackRefunds } from '@/lib/admin/packRefunds'
 import { getServerSession } from '@/lib/auth/session'
 import { prisma } from '@/lib/db/prisma'
 import { isAdminUser } from '@/lib/auth/admin'
@@ -199,6 +209,30 @@ describe('GET /api/admin/overview', () => {
       // paying users 도 동일 기준
       const payingWhere = vi.mocked(prisma.bonusCreditPurchase.groupBy).mock.calls[0][0] as any
       expect(payingWhere.where.stripePaymentId).toEqual({ not: null })
+    })
+
+    it('reports refunded purchases and paying users net of fully refunded buyers', async () => {
+      const now = Date.now()
+      vi.mocked(findPackRefunds).mockResolvedValueOnce(
+        new Map([
+          ['pi_a', { paymentId: 'pi_a' }],
+          ['pi_b', { paymentId: 'pi_b' }],
+        ]) as any
+      )
+      vi.mocked(prisma.bonusCreditPurchase.findMany).mockResolvedValue([
+        { createdAt: new Date(now - 60 * 1000) }, // 방금 결제 후 환불
+        { createdAt: new Date(now - 20 * 24 * 60 * 60 * 1000) }, // 20일 전 결제
+      ] as any)
+      vi.mocked(prisma.bonusCreditPurchase.groupBy).mockImplementation(async (args: any) => {
+        const n = args?.where?.stripePaymentId?.notIn ? 38 : 40
+        return Array.from({ length: n }, (_, i) => ({ userId: `p${i}` })) as any
+      })
+      const data = (await (await GET(createRequest())).json()).data
+      expect(data.users.paying).toBe(40)
+      expect(data.users.payingNet).toBe(38)
+      expect(data.purchases.refunded).toEqual({ total: 2, today: 1, last7d: 1, last30d: 2 })
+      const refundedWhere = vi.mocked(prisma.bonusCreditPurchase.findMany).mock.calls[0][0] as any
+      expect(refundedWhere.where.stripePaymentId).toEqual({ in: ['pi_a', 'pi_b'] })
     })
 
     it('returns aggregates only: no customer email or name in the payload', async () => {

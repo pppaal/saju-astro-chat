@@ -23,6 +23,7 @@ import { adminDaysQuerySchema, formatZodErrors } from '@/lib/api/zodValidation'
 // 같은 정의를 인라인 복붙해, overview·users-by 와 "회원" 정의가 드리프트할
 // 위험이 있었다(셀프 환불 TOCTOU 가 복붙으로 두 군데 났던 것과 같은 부류).
 import { realUserWhere } from '@/lib/admin/realUser'
+import { findPackRefunds } from '@/lib/admin/packRefunds'
 
 export const dynamic = 'force-dynamic'
 
@@ -63,6 +64,7 @@ export const GET = withApiMiddleware(
         // 사용자별 *마지막* 활동 시각만 있으면 된다 → groupBy(userId) + _max 로
         // DB 집계해 테이블당 사용자 수만큼만 들고 온다. 재방문(리텐션): 가입 후
         // 24h 이상 지나 다시 활동한 코호트 사용자(= 마지막 활동이 가입+24h 이후).
+        const refundedIds = Array.from((await findPackRefunds()).keys())
         const [tarotAgg, counselorAgg, buyerUsers] = await Promise.all([
           prisma.tarotReading.groupBy({
             by: ['userId'],
@@ -76,8 +78,14 @@ export const GET = withApiMiddleware(
           }),
           prisma.bonusCreditPurchase.findMany({
             // 실결제 표식(stripePaymentId)이 있는 행만 — source='purchase' 는
-            // addBonusCredits 기본값이라 추천·지급도 섞인다.
-            where: { ...inIds, stripePaymentId: { not: null } },
+            // addBonusCredits 기본값이라 추천·지급도 섞인다. 환불된 결제는 빼서
+            // "첫 결제"가 결제 후 전액 환불한 유저를 세지 않게 한다.
+            where: {
+              ...inIds,
+              stripePaymentId: refundedIds.length
+                ? { not: null, notIn: refundedIds }
+                : { not: null },
+            },
             distinct: ['userId'],
             select: { userId: true },
           }),
@@ -127,7 +135,7 @@ export const GET = withApiMiddleware(
           },
           {
             key: 'paid',
-            label: '첫 결제',
+            label: '첫 결제 (환불 제외)',
             count: paid,
             fromPrev: pct(paid, activated),
             fromStart: pct(paid, signups),

@@ -31,6 +31,14 @@ vi.mock('@/lib/db/prisma', () => ({
     bonusCreditPurchase: { findMany: vi.fn() },
   },
 }))
+vi.mock('@/lib/admin/packRefunds', () => ({
+  findPackRefunds: vi.fn(async () => new Map()),
+  PACK_REFUND_REASON_LABEL: {
+    stripe_refund: 'Stripe 대시보드 환불',
+    admin_refund: '관리자 환불',
+    self_refund: '고객 셀프 환불',
+  },
+}))
 vi.mock('@/lib/auth/admin', () => ({ isAdminUser: vi.fn() }))
 vi.mock('@/lib/logger', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
@@ -40,6 +48,7 @@ import { GET } from '@/app/api/admin/funnel/route'
 import { getServerSession } from '@/lib/auth/session'
 import { prisma } from '@/lib/db/prisma'
 import { isAdminUser } from '@/lib/auth/admin'
+import { findPackRefunds } from '@/lib/admin/packRefunds'
 
 const adminSession = { user: { id: 'admin-1', email: 'admin@example.com' }, expires: '2099-12-31' }
 
@@ -109,6 +118,22 @@ describe('GET /api/admin/funnel', () => {
     // 첫결제 fromStart = 1/4 = 25%, fromPrev = 1/3 ≈ 33.3%
     expect(data.steps[2].fromStart).toBe(25)
     expect(data.steps[2].fromPrev).toBeCloseTo(33.3, 1)
+  })
+
+  it('does not count a buyer whose payment was refunded as a first purchase', async () => {
+    vi.mocked(getServerSession).mockResolvedValue(adminSession as any)
+    vi.mocked(isAdminUser).mockResolvedValue(true)
+    vi.mocked(prisma.user.findMany).mockResolvedValue([{ id: 'u1' }, { id: 'u2' }] as any)
+    vi.mocked(prisma.tarotReading.groupBy).mockResolvedValue([] as any)
+    vi.mocked(prisma.counselorChatSession.groupBy).mockResolvedValue([] as any)
+    vi.mocked(findPackRefunds).mockResolvedValueOnce(
+      new Map([['pi_refunded', { paymentId: 'pi_refunded' }]]) as any
+    )
+    vi.mocked(prisma.bonusCreditPurchase.findMany).mockResolvedValue([{ userId: 'u1' }] as any)
+    const data = (await (await GET(req('30'))).json()).data
+    const where = vi.mocked(prisma.bonusCreditPurchase.findMany).mock.calls[0][0] as any
+    expect(where.where.stripePaymentId).toEqual({ not: null, notIn: ['pi_refunded'] })
+    expect(data.steps[2]).toMatchObject({ key: 'paid', label: '첫 결제 (환불 제외)' })
   })
 
   it('computes retention (cohort users active >24h after signup)', async () => {

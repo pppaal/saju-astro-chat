@@ -160,6 +160,85 @@ describe('AdminOverviewClient', () => {
     await waitFor(() => expect(screen.getByText('세그먼트 오류')).toBeInTheDocument())
   })
 
+  it('shows refund counts on the money cards and marks refunded purchases and buyers', async () => {
+    fetchOnce({
+      data: {
+        ...OVERVIEW,
+        users: { ...OVERVIEW.users, paying: 42, payingNet: 40 },
+        purchases: {
+          ...OVERVIEW.purchases,
+          refunded: { total: 3, today: 0, last7d: 2, last30d: 3 },
+        },
+      },
+    })
+    render(<AdminOverviewClient />)
+    await waitFor(() => expect(screen.getByText('1,234')).toBeInTheDocument())
+    expect(screen.getByText(/전부 환불한 유저 제외 시 40명/)).toBeInTheDocument()
+    expect(screen.getAllByText(/환불 3건 포함/)).toHaveLength(2) // 총 구매 + 30일
+    expect(screen.getByText(/환불 2건 포함/)).toBeInTheDocument() // 7일
+
+    fetchOnce({
+      data: {
+        count: 2,
+        refundedCount: 1,
+        purchases: [
+          {
+            id: 'p1',
+            userId: 'u1',
+            email: 'user35@example.test',
+            name: 'Test User 35',
+            amount: 30,
+            stripePaymentId: 'pi_1',
+            createdAt: '2026-06-20T00:00:00.000Z',
+            refunded: true,
+            refundReason: '관리자 환불',
+          },
+          {
+            id: 'p2',
+            userId: 'u2',
+            email: 'user07@example.test',
+            name: 'Test User 07',
+            amount: 70,
+            stripePaymentId: 'pi_2',
+            createdAt: '2026-06-19T00:00:00.000Z',
+            refunded: false,
+            refundReason: null,
+          },
+        ],
+      },
+    })
+    fireEvent.click(screen.getByText('총 구매 건수'))
+    await waitFor(() => expect(screen.getByText('환불됨')).toBeInTheDocument())
+    expect(screen.getAllByText('환불됨')).toHaveLength(1)
+
+    fetchOnce({
+      data: {
+        count: 1,
+        refundedOnlyCount: 1,
+        users: [
+          {
+            id: 'u3',
+            email: 'user22@example.test',
+            name: 'Test User 22',
+            createdAt: '2026-01-01T00:00:00.000Z',
+            lastPaidAt: '2026-06-18T03:00:00.000Z',
+            paidCount: 1,
+            refundedCount: 1,
+            allRefunded: true,
+          },
+        ],
+      },
+    })
+    fireEvent.click(screen.getByText('결제 유저'))
+    await waitFor(() => expect(screen.getByText('전부 환불')).toBeInTheDocument())
+    expect(screen.getByText('마지막 결제일')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        new Date('2026-06-18T03:00:00.000Z').toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' })
+      )
+    ).toBeInTheDocument()
+  })
+
   it('expands a purchase card and fetches purchases for the chosen window', async () => {
     fetchOnce({ data: OVERVIEW })
     render(<AdminOverviewClient />)

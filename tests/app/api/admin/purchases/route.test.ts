@@ -29,6 +29,14 @@ vi.mock('@/lib/db/prisma', () => ({
     bonusCreditPurchase: { count: vi.fn(), findMany: vi.fn() },
   },
 }))
+vi.mock('@/lib/admin/packRefunds', () => ({
+  findPackRefunds: vi.fn(async () => new Map()),
+  PACK_REFUND_REASON_LABEL: {
+    stripe_refund: 'Stripe 대시보드 환불',
+    admin_refund: '관리자 환불',
+    self_refund: '고객 셀프 환불',
+  },
+}))
 vi.mock('@/lib/auth/admin', () => ({ isAdminUser: vi.fn() }))
 vi.mock('@/lib/logger', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
@@ -38,6 +46,7 @@ import { GET } from '@/app/api/admin/purchases/route'
 import { getServerSession } from '@/lib/auth/session'
 import { prisma } from '@/lib/db/prisma'
 import { isAdminUser } from '@/lib/auth/admin'
+import { findPackRefunds } from '@/lib/admin/packRefunds'
 
 const adminSession = { user: { id: 'admin-1', email: 'admin@example.com' }, expires: '2099-12-31' }
 
@@ -117,6 +126,26 @@ describe('GET /api/admin/purchases', () => {
     // 실결제만 — stripePaymentId not null 필터
     const where = vi.mocked(prisma.bonusCreditPurchase.findMany).mock.calls[0][0] as any
     expect(where.where.stripePaymentId).toEqual({ not: null })
+  })
+
+  it('flags refunded purchases and counts refunds in the window', async () => {
+    setupAdmin()
+    vi.mocked(findPackRefunds).mockResolvedValueOnce(
+      new Map([['pi_2', { paymentId: 'pi_2', reason: 'admin_refund', userId: 'u2' }]]) as any
+    )
+    // 1st count = window total, 2nd = refunded in window
+    vi.mocked(prisma.bonusCreditPurchase.count).mockResolvedValueOnce(2).mockResolvedValueOnce(1)
+    const data = (await (await GET(req('7d'))).json()).data
+    expect(data.refundedCount).toBe(1)
+    expect(data.purchases[0]).toMatchObject({ id: 'bcp1', refunded: false, refundReason: null })
+    expect(data.purchases[1]).toMatchObject({
+      id: 'bcp2',
+      refunded: true,
+      refundReason: '관리자 환불',
+    })
+    const refundedWhere = vi.mocked(prisma.bonusCreditPurchase.count).mock.calls[1][0] as any
+    expect(refundedWhere.where.stripePaymentId).toEqual({ in: ['pi_2'] })
+    expect(refundedWhere.where.createdAt).toBeDefined()
   })
 
   it('applies a createdAt window for 7d', async () => {

@@ -23,6 +23,7 @@ import { logger } from '@/lib/logger'
 import { realUserWhere } from '@/lib/admin/realUser'
 import type { Prisma } from '@prisma/client'
 import { kstStartOfDay, kstWindowStart } from '@/lib/admin/businessDay'
+import { findPackRefunds } from '@/lib/admin/packRefunds'
 
 export const dynamic = 'force-dynamic'
 
@@ -58,11 +59,30 @@ export const GET = withApiMiddleware(
       // 목록만 상한(PAYING_LIST_CAP)을 적용한다. UI 가 count > 표시수일 때
       // "N명, 최근 M명 표시"로 안내한다.
       if (segment === 'paying') {
-        const grouped = await prisma.bonusCreditPurchase.groupBy({
-          by: ['userId'],
-          where: { stripePaymentId: { not: null } },
-          _max: { createdAt: true },
-        })
+        const [grouped, refunds] = await Promise.all([
+          prisma.bonusCreditPurchase.groupBy({
+            by: ['userId'],
+            where: { stripePaymentId: { not: null } },
+            _max: { createdAt: true },
+            _count: { _all: true },
+          }),
+          findPackRefunds(),
+        ])
+        // 유저별 환불 건수 — 결제 건수와 같으면 "결제했지만 전부 환불"(순 결제 0).
+        const refundedByUser = new Map<string, number>()
+        for (const r of refunds.values()) {
+          if (r.userId) refundedByUser.set(r.userId, (refundedByUser.get(r.userId) ?? 0) + 1)
+        }
+        const statsById = new Map(
+          grouped.map((g) => [
+            g.userId,
+            {
+              lastPaidAt: g._max?.createdAt ?? null,
+              paidCount: g._count?._all ?? 0,
+              refundedCount: refundedByUser.get(g.userId) ?? 0,
+            },
+          ])
+        )
         // 마지막 결제일 역순 정렬 후 상한 적용.
         const orderedIds = grouped
           .slice()
@@ -80,15 +100,28 @@ export const GET = withApiMiddleware(
         const users = cappedIds
           .map((id) => byId.get(id))
           .filter((u): u is (typeof found)[number] => Boolean(u))
+        const allRefunded = (id: string) => {
+          const st = statsById.get(id)
+          return Boolean(st && st.paidCount > 0 && st.refundedCount >= st.paidCount)
+        }
         return apiSuccess({
           segment,
           count: orderedIds.length,
-          users: users.map((u) => ({
-            id: u.id,
-            email: u.email,
-            name: u.name,
-            createdAt: u.createdAt.toISOString(),
-          })),
+          // 결제한 팩이 전부 환불된 유저 수(위 count 에 포함).
+          refundedOnlyCount: orderedIds.filter(allRefunded).length,
+          users: users.map((u) => {
+            const st = statsById.get(u.id)
+            return {
+              id: u.id,
+              email: u.email,
+              name: u.name,
+              createdAt: u.createdAt.toISOString(),
+              lastPaidAt: st?.lastPaidAt ? st.lastPaidAt.toISOString() : null,
+              paidCount: st?.paidCount ?? 0,
+              refundedCount: st?.refundedCount ?? 0,
+              allRefunded: allRefunded(u.id),
+            }
+          }),
         } as Record<string, unknown>)
       }
 

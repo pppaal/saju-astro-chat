@@ -29,6 +29,7 @@ import {
   kstStartOfDay,
   kstWindowStart,
 } from '@/lib/admin/businessDay'
+import { findPackRefunds } from '@/lib/admin/packRefunds'
 
 export const dynamic = 'force-dynamic'
 
@@ -124,6 +125,29 @@ export const GET = withApiMiddleware(
         }),
       ])
 
+      // 환불된 크레딧팩 결제(관리자·셀프·Stripe 대시보드 환불, 롤백 제외).
+      // 구매 건수·결제 유저는 총액(gross) 기준이라 환불된 결제도 들어 있다 →
+      // 환불 건수와 "환불만 한 유저를 뺀 결제 유저 수"를 따로 내려 화면이
+      // 순(net) 숫자를 함께 보여주게 한다. 환불은 드물어 집합이 작다.
+      const refundedIds = Array.from((await findPackRefunds()).keys())
+      const [refundedRows, payingNet] = await Promise.all([
+        refundedIds.length
+          ? prisma.bonusCreditPurchase.findMany({
+              where: { stripePaymentId: { in: refundedIds } },
+              select: { createdAt: true },
+            })
+          : Promise.resolve([] as { createdAt: Date }[]),
+        refundedIds.length
+          ? prisma.bonusCreditPurchase
+              .groupBy({
+                by: ['userId'],
+                where: { stripePaymentId: { not: null, notIn: refundedIds } },
+              })
+              .then((rows) => rows.length)
+          : Promise.resolve(payingUsers),
+      ])
+      const refundedSince = (d: Date) => refundedRows.filter((r) => r.createdAt >= d).length
+
       // 최근 30일 일별 신규 가입 (빈 날도 0) — KST 날짜 버킷
       const signupMap = new Map<string, number>()
       for (const k of kstDayKeys(30, now)) signupMap.set(k, 0)
@@ -143,6 +167,8 @@ export const GET = withApiMiddleware(
           last30d: users30d,
           activeToday,
           paying: payingUsers,
+          // 결제한 팩이 전부 환불된 유저를 뺀 결제 유저 수.
+          payingNet,
         },
         readings: {
           total: readingsTotal,
@@ -156,6 +182,13 @@ export const GET = withApiMiddleware(
           today: purchasesToday,
           last7d: purchases7d,
           last30d: purchases30d,
+          // 위 건수에 포함된 환불 건(결제일 기준 같은 기간).
+          refunded: {
+            total: refundedRows.length,
+            today: refundedSince(startOfToday),
+            last7d: refundedSince(last7d),
+            last30d: refundedSince(last30d),
+          },
         },
         signupsDaily,
       } as Record<string, unknown>)
