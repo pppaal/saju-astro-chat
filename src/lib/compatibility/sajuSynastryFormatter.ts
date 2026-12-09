@@ -502,23 +502,15 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
   }
   const merged: Record<string, number> = {}
   for (const e of els) merged[e] = countsA[e] + countsB[e]
-  const sorted = [...els].sort((a, b) => merged[b] - merged[a])
-  const balNote =
-    merged[sorted[0]] - merged[sorted[4]] >= 4
-      ? L(
-          `${sorted[0]} 강 / ${sorted[4]} 약 (보완 필요)`,
-          `${elD(sorted[0])} strong / ${elD(sorted[4])} weak (needs balancing)`
-        )
-      : L(
-          `${sorted[0]}~${sorted[4]} 폭 좁음 (비교적 균형)`,
-          `${elD(sorted[0])}~${elD(sorted[4])} narrow spread (fairly balanced)`
-        )
+  // 합산 + 사람별 분해를 ` · ` 로 잇는다(괄호 X) — 최종 stripAux(stripParens)가 괄호를
+  // 통째로 지워 A/B 개별 카운트가 사라졌다(B6). 강/약·균형 판정 꼬리(balNote)는 판정이라
+  // 싣지 않는다 — 판정은 상담 LLM 몫, 엔진은 원 카운트만.
   const elTally = (cnt: Record<string, number>, sp: string) =>
     els.map((e) => `${en ? `${elD(e)}${sp}` : e}${cnt[e]}`).join(en ? ' ' : '')
   important.push(
     L(
-      `오행 합산 ${els.map((e) => `${e}${merged[e]}`).join(' ')} (A ${els.map((e) => `${e}${countsA[e]}`).join('')} / B ${els.map((e) => `${e}${countsB[e]}`).join('')}) → ${balNote}`,
-      `element totals ${els.map((e) => `${elD(e)} ${merged[e]}`).join(' / ')} (A: ${elTally(countsA, ' ')} / B: ${elTally(countsB, ' ')}) → ${balNote}`
+      `오행 합산 ${els.map((e) => `${e}${merged[e]}`).join(' ')} · A ${elTally(countsA, '')} · B ${elTally(countsB, '')}`,
+      `element totals ${els.map((e) => `${elD(e)} ${merged[e]}`).join(' / ')} · A: ${elTally(countsA, ' ')} · B: ${elTally(countsB, ' ')}`
     )
   )
 
@@ -565,19 +557,20 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
     if (yLineB) yongsinCrossLines.push(yLineB)
   }
 
-  // 8. 공망 cross — 한 쪽 공망이 상대 지지에 걸리면 그 영역이 공허·초연.
-  // 일지(2)에 걸리면 가장 강한 신호.
+  // 8. 공망 cross — 한 쪽 공망이 상대 지지에 걸리는지(사실만).
+  // 두 사람 공망 쌍은 괄호 밖 ` · ` 로 싣는다 — 예전엔 `(A void 申酉 / B void 子丑)` 괄호라
+  // 최종 stripAux 가 쌍을 통째로 지웠다(B6). "공허·초연" 해석 꼬리·"(일지·강)" 강도 태그·
+  // "(공허 신호 약함)" 은 판정이라 싣지 않는다 — 일지 적중은 `일지`/`D-branch` 라벨로 남는다.
   {
     const aGong = gongmangOf(aDay.stem, aDay.branch)
     const bGong = gongmangOf(bDay.stem, bDay.branch)
     const hits: string[] = []
-    const dayStrong = (k: number) => (k === 2 ? L('(일지·강)', '(day-branch·strong)') : '')
     for (let j = 0; j < B.length; j++) {
       if (B[j].branch && aGong.includes(B[j].branch)) {
         hits.push(
           L(
-            `${labelA}공망 → ${labelB} ${PILLAR_LABELS[j]}지 ${B[j].branch}${j === 2 ? '(일지·강)' : ''}`,
-            `${labelA} void → ${labelB} ${PL[j]}-branch ${B[j].branch}${dayStrong(j)}`
+            `${labelA}공망 → ${labelB} ${PILLAR_LABELS[j]}지 ${B[j].branch}`,
+            `${labelA} void → ${labelB} ${PL[j]}-branch ${B[j].branch}`
           )
         )
       }
@@ -586,25 +579,26 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
       if (A[i].branch && bGong.includes(A[i].branch)) {
         hits.push(
           L(
-            `${labelB}공망 → ${labelA} ${PILLAR_LABELS[i]}지 ${A[i].branch}${i === 2 ? '(일지·강)' : ''}`,
-            `${labelB} void → ${labelA} ${PL[i]}-branch ${A[i].branch}${dayStrong(i)}`
+            `${labelB}공망 → ${labelA} ${PILLAR_LABELS[i]}지 ${A[i].branch}`,
+            `${labelB} void → ${labelA} ${PL[i]}-branch ${A[i].branch}`
           )
         )
       }
     }
+    const pairs = L(
+      `${labelA}공망 ${aGong.join('')} · ${labelB}공망 ${bGong.join('')}`,
+      `${labelA} void ${aGong.join('')} · ${labelB} void ${bGong.join('')}`
+    )
     if (hits.length) {
       important.push(
         L(
-          `공망 cross (${labelA}공망 ${aGong.join('')} / ${labelB}공망 ${bGong.join('')}): ${hits.join(' · ')} — 적중 영역은 서로 공허·초연·집착 약함`,
-          `void cross (${labelA} void ${aGong.join('')} / ${labelB} void ${bGong.join('')}): ${hits.join(' · ')} — hit areas feel mutually empty/detached, low attachment`
+          `공망 cross: ${pairs} · ${hits.join(' · ')}`,
+          `void cross: ${pairs} · ${hits.join(' · ')}`
         )
       )
     } else {
       chamgo.push(
-        L(
-          `공망 cross: ${labelA}공망 ${aGong.join('')} / ${labelB}공망 ${bGong.join('')} — 서로 적중 없음 (공허 신호 약함)`,
-          `void cross: ${labelA} void ${aGong.join('')} / ${labelB} void ${bGong.join('')} — no mutual hit (weak void signal)`
-        )
+        L(`공망 cross: ${pairs} · 서로 적중 없음`, `void cross: ${pairs} · no mutual hit`)
       )
     }
   }

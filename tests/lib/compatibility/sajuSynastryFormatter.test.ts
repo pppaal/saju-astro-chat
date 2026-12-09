@@ -12,6 +12,7 @@
 import {
   formatSajuSynastry,
   computeSajuSynastryFacts,
+  stripAux,
   type SajuPillarInput,
 } from '@/lib/compatibility/sajuSynastryFormatter'
 import type { YongsinResult } from '@/lib/saju/yongsin'
@@ -349,5 +350,85 @@ describe('formatSajuSynastry — 도화 cross follows DOHWA_BY_DAY_BRANCH', () =
       })
       expect(out.includes('A 일지 기준 도화 자리'), `${db}→${target}`).toBe(target === seat)
     }
+  })
+})
+
+// B6: 오행 사람별 카운트와 두 사람 공망 쌍은 사실이다 — 예전엔 괄호 안에 있어 최종
+// stripAux(stripParens)가 통째로 지웠고, 남은 줄엔 강/약·공허 같은 판정 꼬리만 있었다.
+// 이제 사실은 ` · ` 로 이어 괄호 밖에 두고, 판정 꼬리(balNote·공허 해석·일지·강 태그·
+// 공허 신호 약함)는 싣지 않는다. 픽스처: 상담 덤프 P1/P2 와 같은 사주.
+describe('formatSajuSynastry — 오행 카운트·공망 쌍이 stripAux 를 통과한다 (B6)', () => {
+  // P1: A 1990-05-15 14:30 서울 女 / B 1988-11-02 08:10 부산 男 (둘 다 시각 앎)
+  const P1 = {
+    pillarsA: pillars(['庚', '午'], ['辛', '巳'], ['庚', '辰'], ['癸', '未']),
+    pillarsB: pillars(['戊', '辰'], ['壬', '戌'], ['辛', '酉'], ['壬', '辰']),
+  }
+  // P2: A 1995-03-10 시각 미상(삼주) / B 1992-07-21 19:45 런던 男
+  const P2 = {
+    pillarsA: [P('乙', '亥'), P('己', '卯'), P('庚', '子')],
+    pillarsB: pillars(['壬', '申'], ['丁', '未'], ['戊', '戌'], ['辛', '酉']),
+    timeUnknownA: true,
+  }
+  const lineOf = (out: string, head: string) => out.split('\n').find((l) => l.startsWith(head))
+
+  it('P1 EN: 합산 + A/B 사람별 카운트, 판정 꼬리 없음', () => {
+    const out = formatSajuSynastry({ ...P1, lang: 'en' })
+    expect(lineOf(out, 'element totals')).toBe(
+      'element totals Wood 0 / Fire 2 / Earth 6 / Metal 5 / Water 3 · A: Wood 0 Fire 2 Earth 2 Metal 3 Water 1 · B: Wood 0 Fire 0 Earth 4 Metal 2 Water 2'
+    )
+  })
+
+  it('P1 EN: 공망 쌍 + 적중, 해석 꼬리·강도 태그 없음', () => {
+    // A 庚辰 → 甲戌旬 공망 申酉 (B 일지 酉 적중) · B 辛酉 → 甲寅旬 공망 子丑 (A 지지 적중 없음)
+    const out = formatSajuSynastry({ ...P1, lang: 'en' })
+    expect(lineOf(out, 'void cross')).toBe(
+      'void cross: A void 申酉 · B void 子丑 · A void → B D-branch 酉'
+    )
+    // 판정 꼬리는 이 두 줄에서 사라진다 (블록의 다른 줄 글로스는 이 항목 범위 밖).
+    for (const head of ['element totals', 'void cross']) {
+      expect(lineOf(out, head)).not.toMatch(/strong|weak|balanc|detached|attachment|empty/i)
+    }
+  })
+
+  it('P2 EN: 시각 미상 A 는 삼주 카운트, 적중 없으면 사실만', () => {
+    const out = formatSajuSynastry({ ...P2, lang: 'en' })
+    expect(lineOf(out, 'element totals')).toBe(
+      'element totals Wood 2 / Fire 1 / Earth 4 / Metal 4 / Water 3 · A: Wood 2 Fire 0 Earth 1 Metal 1 Water 2 · B: Wood 0 Fire 1 Earth 3 Metal 3 Water 1'
+    )
+    expect(lineOf(out, 'void cross')).toBe('void cross: A void 辰巳 · B void 辰巳 · no mutual hit')
+    expect(out).not.toMatch(/weak void signal|narrow spread|fairly balanced|needs balancing/)
+  })
+
+  it('P1/P2 KO: 같은 사실이 한글 음으로 남고 판정 꼬리는 없다', () => {
+    const k1 = formatSajuSynastry({ ...P1, lang: 'ko' })
+    expect(lineOf(k1, '오행 합산')).toBe(
+      '오행 합산 목0 화2 토6 금5 수3 · A 목0화2토2금3수1 · B 목0화0토4금2수2'
+    )
+    expect(lineOf(k1, '공망 cross')).toBe('공망 cross: A공망 신유 · B공망 자축 · A공망 → B 일지 유')
+    expect(k1).not.toMatch(/공허|초연|보완 필요|비교적 균형|일지·강|토 강|목 약/)
+    const k2 = formatSajuSynastry({ ...P2, lang: 'ko' })
+    expect(lineOf(k2, '오행 합산')).toBe(
+      '오행 합산 목2 화1 토4 금4 수3 · A 목2화0토1금1수2 · B 목0화1토3금3수1'
+    )
+    expect(lineOf(k2, '공망 cross')).toBe('공망 cross: A공망 진사 · B공망 진사 · 서로 적중 없음')
+  })
+
+  it('실명 라벨이면 공망 쌍·적중에 이름이 붙는다', () => {
+    const out = formatSajuSynastry({ ...P1, nameA: 'Mina', nameB: 'Joon', lang: 'en' })
+    expect(lineOf(out, 'void cross')).toBe(
+      'void cross: A·Mina void 申酉 · B·Joon void 子丑 · A·Mina void → B·Joon D-branch 酉'
+    )
+  })
+
+  it('stripAux 는 ` · ` 로 이은 사실 줄을 그대로 두고 괄호 글로스만 지운다', () => {
+    const facts = [
+      'element totals Wood 0 / Fire 2 / Earth 6 / Metal 5 / Water 3 · A: Wood 0 Fire 2 Earth 2 Metal 3 Water 1 · B: Wood 0 Fire 0 Earth 4 Metal 2 Water 2',
+      'void cross: A void 申酉 · B void 子丑 · A void → B D-branch 酉',
+      '오행 합산 목0 화2 토6 금5 수3 · A 목0화2토2금3수1 · B 목0화0토4금2수2',
+      '공망 cross: A공망 申酉 · B공망 子丑 · A공망 → B 일지 酉',
+    ].join('\n')
+    expect(stripAux(facts)).toBe(facts)
+    // 괄호 안에 둔 카운트는 지워진다 — 사실을 괄호에 넣으면 안 되는 이유(회귀 앵커).
+    expect(stripAux('element totals Wood 0 (A: Wood 0 / B: Wood 0)')).toBe('element totals Wood 0')
   })
 })
