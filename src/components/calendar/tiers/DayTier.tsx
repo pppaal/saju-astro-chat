@@ -910,13 +910,23 @@ export function DayTier({ day, onRise, sex = '남', isToday = true }: DayTierPro
             <SecHead label={ko ? '타이밍' : 'Timing'} latin="Timing" />
             {nextBig && (
               <div className={styles.nextBig}>
-                <span className={styles.nextBigDday}>D-{nextBig.dDay}</span>
+                {/* 앞으로 7일 중 가장 센 '좋은 날'(점수 밴드) — 월 ✦ 큰 날(수렴)과 다른 개념이라
+                    '좋은 날' 로 부른다(감사 ui-run-15). EN 은 'D-3' 대신 'in 3 days'(ui-run-13). */}
+                <span className={styles.nextBigDday}>
+                  {ko
+                    ? `D-${nextBig.dDay}`
+                    : nextBig.dDay === 1
+                      ? isToday
+                        ? 'tomorrow'
+                        : 'in 1 day'
+                      : `in ${nextBig.dDay} days`}
+                </span>
                 <span className={styles.nextBigText}>
                   {ko
-                    ? `다가오는 큰 날 · ${Number(nextBig.date.slice(5, 7))}월 ${Number(
+                    ? `다가오는 좋은 날 · ${Number(nextBig.date.slice(5, 7))}월 ${Number(
                         nextBig.date.slice(8, 10)
                       )}일 (${weekday(nextBig.date)})`
-                    : `Your next big day · ${Number(nextBig.date.slice(5, 7))}/${Number(
+                    : `Your next good day · ${Number(nextBig.date.slice(5, 7))}/${Number(
                         nextBig.date.slice(8, 10)
                       )} (${weekday(nextBig.date)})`}
                 </span>
