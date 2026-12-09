@@ -27,6 +27,7 @@ import { ShareCalendarButton } from '@/components/calendar/ShareCalendarButton'
 import { monthShareHook } from '@/lib/share/shareHook'
 import { reconcileMonthTone } from '@/lib/calendar-engine/derivers/reconcile'
 import { pickMonthActionDates } from '@/lib/calendar-engine/derivers/upcomingDays'
+import { SIBSIN_EN } from '@/lib/saju/sibsinLabels'
 
 const MONTH_EN = [
   'January',
@@ -824,7 +825,10 @@ export function MonthTier({ month, onDive, onRise, showRise = true, onSelectDay 
           {(ganjiHanja || woolunSibsinRaw) && (
             <div className={styles.verdictSub}>
               <span className={styles.termTag}>
-                {[ganjiHanja, woolunSibsinRaw].filter(Boolean).join(' · ')}
+                {/* 십신 원어 — EN 은 영문 십신명(예전엔 '庚子 · 편재' 한글이 샜다, ui-run-03). */}
+                {[ganjiHanja, ko ? woolunSibsinRaw : (SIBSIN_EN[woolunSibsinRaw] ?? woolunSibsinRaw)]
+                  .filter(Boolean)
+                  .join(' · ')}
               </span>
             </div>
           )}

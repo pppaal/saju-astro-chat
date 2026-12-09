@@ -69,7 +69,9 @@ import {
   twelveStageEn,
   appliedPatternEn,
   geokgukStatusLineEn,
+  twelveStageHanja,
 } from '@/components/calendar/adapters/dayTierEnMaps'
+import { SIBSIN_EN } from '@/lib/saju/sibsinLabels'
 import { CALENDAR_BANDS } from '@/lib/calendar-engine/derivers/constants'
 
 // ============================================================================
@@ -344,6 +346,9 @@ export function DayTier({ day, onRise, sex = '남', isToday = true }: DayTierPro
   const strength = dayStrength(day.score)
   const sibsinRaw = String(day.iljinSibsin)
   const sibsinPlain = ko ? sibsinArea(sibsinRaw) : sibsinAreaEn(sibsinRaw)
+  // 십신 원어 표기 — EN 은 영문 십신명(예전엔 EN 화면에도 '(정인)' 같은 한글이 샜다,
+  // 캘린더 감사 ui-run-03).
+  const sibsinTerm = ko ? sibsinRaw : (SIBSIN_EN[sibsinRaw] ?? sibsinRaw)
 
   // ── 타이틀(라틴) — "June 15 2026". ──
   const [yyyy, mm, dd] = day.date.split('-')
@@ -740,7 +745,7 @@ export function DayTier({ day, onRise, sex = '남', isToday = true }: DayTierPro
           </div>
           <div className={styles.sibsinTag}>
             <span className={styles.sibsinPlain}>{sibsinPlain}</span>
-            <span className={styles.sibsinRaw}>{sibsinRaw}</span>
+            <span className={styles.sibsinRaw}>{sibsinTerm}</span>
           </div>
           {day.dayMaster && (
             <div className={styles.master}>
@@ -1001,7 +1006,7 @@ export function DayTier({ day, onRise, sex = '남', isToday = true }: DayTierPro
                 <span className={styles.chartDesc}>
                   {ko
                     ? `${dayWord}의 기운 ${day.iljin.kr} · ${sibsinPlain} (${sibsinRaw})`
-                    : `${isToday ? "today's" : "the day's"} pillar ${day.iljin.en} · ${sibsinPlain} (${sibsinRaw})`}
+                    : `${isToday ? "today's" : "the day's"} pillar ${day.iljin.en} · ${sibsinPlain} (${sibsinTerm})`}
                 </span>
               </div>
               {day.dayMaster && (
@@ -1055,7 +1060,10 @@ export function DayTier({ day, onRise, sex = '남', isToday = true }: DayTierPro
                           </span>
                           <span className={styles.natalDesc}>
                             {ko ? p.korean : (en?.name ?? p.korean)}{' '}
-                            <span className={styles.natalHan}>{p.name}</span>
+                            <span className={styles.natalHan}>
+                              {/* EN 은 한자만 — name 은 '財生官 (재생관)' 꼴이라 괄호 한글을 뗀다. */}
+                              {ko ? p.name : String(p.name).replace(/\s*\([^)]*[가-힣][^)]*\)/g, '')}
+                            </span>
                           </span>
                         </div>
                       )
@@ -1081,7 +1089,9 @@ export function DayTier({ day, onRise, sex = '남', isToday = true }: DayTierPro
                         {ko
                           ? `${PILLAR_PLAIN[s.pillar]?.ko ?? s.pillar} · ${twelveStagePlain(s.stage)}`
                           : `${PILLAR_PLAIN[s.pillar]?.en ?? s.pillar} · ${twelveStageEn(s.stage)}`}{' '}
-                        <span className={styles.natalHan}>{s.stage}</span>
+                        <span className={styles.natalHan}>
+                          {ko ? s.stage : twelveStageHanja(s.stage)}
+                        </span>
                       </span>
                     ))}
                   </div>
