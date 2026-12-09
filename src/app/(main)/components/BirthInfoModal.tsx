@@ -390,8 +390,8 @@ export default function BirthInfoModal({
         </h2>
         <p className={styles.modalSubtitle}>
           {isKo
-            ? '한 번 입력하면 모든 서비스에서 자동으로 사용돼요. 시간 모르면 00:00으로 처리합니다.'
-            : 'Saved once, reused across every service. Unknown time defaults to 00:00.'}
+            ? '한 번 입력하면 모든 서비스에서 자동으로 사용돼요. 시간을 모르면 정오(12시) 기준으로 계산해요.'
+            : 'Saved once, reused across every service. If you don\'t know the time, we read the chart at noon.'}
         </p>
 
         {options.length > 0 && (
@@ -462,6 +462,10 @@ export default function BirthInfoModal({
             // 그대로 적용되면 native checkbox 가 검정으로 렌더됨 — light 모달
             // 카드 위에서 어색해서 [color-scheme:light] 로 강제.
             checkbox: 'h-3.5 w-3.5 cursor-pointer accent-[#a07a3c] [color-scheme:light]',
+            // 기본값은 다크 카드용 rgba(245,247,251,0.78) — 흰 모달 카드 위에선
+            // 1.05:1 로 안 보였다(감사 ui-run-12). 프로필·궁합 모달과 같은 먹색.
+            checkboxLabel:
+              'mt-1.5 flex cursor-pointer items-center gap-1.5 text-[12px] text-[#57534e]',
           }}
         />
 

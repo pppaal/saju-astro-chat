@@ -13,6 +13,7 @@ import { useCallback, useRef, useState } from 'react'
 import { Share2, Check, Loader2 } from 'lucide-react'
 import { apiFetch } from '@/lib/api'
 import { logger } from '@/lib/logger'
+import { SHARE_BUTTON_TEXT, SHARE_ERROR_TEXT } from './shareColors'
 
 export interface DayShareData {
   isKo: boolean
@@ -113,7 +114,7 @@ export function ShareDayButton({
           padding: '12px 24px',
           borderRadius: 999,
           background: 'rgba(232,204,138,0.12)',
-          color: '#e8cc8a',
+          color: SHARE_BUTTON_TEXT,
           border: '1px solid rgba(232,204,138,0.4)',
           fontSize: 15,
           fontWeight: 700,
@@ -139,7 +140,7 @@ export function ShareDayButton({
               ? 'Share today'
               : 'Share this day'}
       </button>
-      {error ? <span style={{ fontSize: 12, color: '#fda4af' }}>{error}</span> : null}
+      {error ? <span style={{ fontSize: 12, color: SHARE_ERROR_TEXT }}>{error}</span> : null}
     </div>
   )
 }
