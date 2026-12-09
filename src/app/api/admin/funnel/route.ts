@@ -24,6 +24,7 @@ import { adminDaysQuerySchema, formatZodErrors } from '@/lib/api/zodValidation'
 // 위험이 있었다(셀프 환불 TOCTOU 가 복붙으로 두 군데 났던 것과 같은 부류).
 import { realUserWhere } from '@/lib/admin/realUser'
 import { findPackRefunds } from '@/lib/admin/packRefunds'
+import { kstWindowStart } from '@/lib/admin/businessDay'
 
 export const dynamic = 'force-dynamic'
 
@@ -43,8 +44,12 @@ export const GET = withApiMiddleware(
         )
       }
       const { days } = parsedQuery.data
-      const nowMs = Date.now()
-      const since = new Date(nowMs - days * 24 * 60 * 60 * 1000)
+      // 기간 = 오늘(KST) 포함 KST 달력일 N개 — 개요·매출·사용량과 같은 경계
+      // (@/lib/admin/businessDay). 롤링 N×24h 를 쓰면 같은 '7일'인데 페이지마다
+      // 가입·결제 수가 달랐다.
+      const now = new Date()
+      const nowMs = now.getTime()
+      const since = kstWindowStart(days, now)
       const RETURN_THRESHOLD_MS = 24 * 60 * 60 * 1000
 
       // 코호트: 기간 내 가입한 실회원

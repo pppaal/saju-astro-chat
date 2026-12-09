@@ -8,9 +8,11 @@
 // 3단계 퍼널은 "/free 를 거친 방문자" 기준으로 계산한다(진짜 전환):
 //   1) 허브: 기간 내 /free 를 본 방문자
 //   2) 무료 도구: 그중 허브가 보여주는 무료 도구(FREE_TOOL_PATHS, 하위 경로 포함)를 쓴 사람
-//   3) 상담사: 2단계 인원 중 첫 /free 조회 이후 상담사 페이지에 간 사람
+//   3) 상담사: 2단계 인원 중 첫 /free 조회 이후이자 첫 무료 도구 사용 이후에
+//      상담사 페이지에 간 사람(화면 라벨 '도구 사용 후, /free 이후'와 같은 조건)
 // 3단계는 2단계의 부분집합이라 '직전 단계 대비 %'가 의미를 가진다(예전엔 도구를 안
-// 쓴 사람, /free 보다 먼저 상담사에 간 사람까지 세서 전환율이 부풀었다).
+// 쓴 사람, /free 나 도구보다 먼저 상담사에 간 사람까지 세서 전환율이 부풀었다).
+// 기간은 오늘(KST) 포함 KST 달력일 N개 — 개요·가입 퍼널과 같은 경계(businessDay).
 // 방문자 해시(visitorId)는 하루마다 바뀌므로 같은 날(UTC) 안의 여정만 이어진다.
 // 추가로 경로별 순방문자와 /free 유입 출처(referrerHost)를 보여 인스타/유튜브 같은
 // 채널이 실제로 사람을 보내는지 확인한다.
@@ -30,6 +32,7 @@ import { logger } from '@/lib/logger'
 import { adminDaysQuerySchema, formatZodErrors } from '@/lib/api/zodValidation'
 import { getShareCreatedCounts } from '@/lib/metrics/shareCounts'
 import { FREE_TOOL_PATHS } from '@/lib/free/freeToolPaths'
+import { kstWindowStart } from '@/lib/admin/businessDay'
 
 export const dynamic = 'force-dynamic'
 
@@ -64,7 +67,8 @@ export const GET = withApiMiddleware(
         )
       }
       const { days } = parsed.data
-      const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000)
+      const now = new Date()
+      const since = kstWindowStart(days, now)
 
       // 레퍼럴 전환 — PageView 와 독립(영구 모델). 추천 링크로 가입(referrerId) →
       // 친구 첫 결제로 보상 완료(ReferralReward.status='completed')가 진짜 전환.
@@ -99,7 +103,7 @@ export const GET = withApiMiddleware(
       })()
 
       // 공유 생성수 — Redis 일별 카운터(영구) 합산. Redis 없거나 실패면 available=false.
-      const shares = await getShareCreatedCounts(days)
+      const shares = await getShareCreatedCounts(days, now)
 
       const counselorList = Prisma.join(COUNSELORS)
       const pathCol = Prisma.sql`"path"`
@@ -114,9 +118,10 @@ export const GET = withApiMiddleware(
               GROUP BY "visitorId"
             ),
             hub_tool AS (
-              SELECT DISTINCT p."visitorId" FROM "PageView" p
+              SELECT p."visitorId", MIN(p."createdAt") AS first_tool FROM "PageView" p
               JOIN hub h ON h."visitorId" = p."visitorId"
               WHERE p."createdAt" >= ${since} AND ${toolPathCondition(Prisma.sql`p."path"`)}
+              GROUP BY p."visitorId"
             ),
             hub_tool_counselor AS (
               SELECT DISTINCT p."visitorId" FROM "PageView" p
@@ -124,6 +129,7 @@ export const GET = withApiMiddleware(
               JOIN hub_tool t ON t."visitorId" = p."visitorId"
               WHERE p."createdAt" >= ${since} AND p."path" IN (${counselorList})
                 AND p."createdAt" >= h.first_hub
+                AND p."createdAt" >= t.first_tool
             )
             SELECT
               (SELECT COUNT(*) FROM hub) AS hub,

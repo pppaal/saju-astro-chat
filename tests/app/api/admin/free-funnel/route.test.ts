@@ -133,14 +133,40 @@ describe('GET /api/admin/free-funnel', () => {
     expect(sqlText(1).values).toContain('/calendar')
   })
 
-  it('makes step 3 a subset of step 2 and requires the counselor visit after /free', async () => {
+  it('makes step 3 a subset of step 2 and requires the counselor visit after /free and after a tool', async () => {
     setupAdmin()
     await GET(req('30'))
     const { text } = sqlText(0)
     expect(text).toContain('MIN("createdAt") AS first_hub')
+    expect(text).toContain('MIN(p."createdAt") AS first_tool')
     expect(text).toContain('JOIN hub_tool t ON t."visitorId" = p."visitorId"')
     expect(text).toContain('p."createdAt" >= h.first_hub')
+    // 화면 라벨 '상담사(유료) 진입 (도구 사용 후, /free 이후)'와 같은 조건.
+    expect(text).toContain('p."createdAt" >= t.first_tool')
     expect(text).toContain('(SELECT COUNT(*) FROM hub_tool_counselor) AS hub_counselor')
+  })
+
+  it('uses the KST calendar-day window that the overview uses', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      // 2026-12-09T15:30Z = 2026-12-10 00:30 KST → 7일 창 시작 = 12-04 00:00 KST
+      const now = new Date('2026-12-09T15:30:00Z')
+      vi.setSystemTime(now)
+      setupAdmin()
+      await GET(req('7'))
+      const kstStart = new Date('2026-12-03T15:00:00Z')
+      for (const i of [0, 1, 2]) {
+        const dates = sqlText(i).values.filter((v): v is Date => v instanceof Date)
+        expect(dates.length).toBeGreaterThan(0)
+        for (const d of dates) expect(d.toISOString()).toBe(kstStart.toISOString())
+      }
+      const cohortWhere = (vi.mocked(prisma.user.findMany).mock.calls[0][0] as any).where
+      expect(cohortWhere.createdAt.gte.toISOString()).toBe(kstStart.toISOString())
+      const { getShareCreatedCounts } = await import('@/lib/metrics/shareCounts')
+      expect(vi.mocked(getShareCreatedCounts).mock.calls[0]).toEqual([7, now])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('folds share-link landings (/r/{token}) into one /r path row', async () => {
