@@ -36,7 +36,16 @@ export default function RefundClient({
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!canSubmit) return
-    if (!window.confirm('이 결제를 환불하시겠어요? 잔여 크레딧이 모두 회수됩니다.')) return
+    // 실행 전 확인에 대상 결제와 강제 여부를 그대로 보여준다(금액·수수료 미리보기는
+    // 환불 라우트 변경이 필요해 여기선 하지 않음 — 유저 상세의 결제 행에서 팩·잔여 확인).
+    const pid = paymentId.trim()
+    if (
+      !window.confirm(
+        `결제 ${pid} 를 환불할까요? 잔여 크레딧이 모두 회수됩니다.` +
+          (force ? '\n\n⚠ 강제 환불: 7일·미사용 정책을 무시합니다.' : '')
+      )
+    )
+      return
 
     setLoading(true)
     setError(null)
@@ -47,7 +56,7 @@ export default function RefundClient({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          stripePaymentId: paymentId.trim(),
+          stripePaymentId: pid,
           force,
         }),
       })
@@ -61,6 +70,8 @@ export default function RefundClient({
       setError({ message: err instanceof Error ? err.message : '알 수 없는 오류' })
     } finally {
       setLoading(false)
+      // 강제 환불은 한 건에만 적용 — 다음 환불에 체크가 남아 정책을 실수로 우회하지 않게.
+      setForce(false)
     }
   }
 

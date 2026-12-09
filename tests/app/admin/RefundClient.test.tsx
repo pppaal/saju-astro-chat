@@ -56,4 +56,20 @@ describe('RefundClient', () => {
     await waitFor(() => expect(screen.getByText('$9.40')).toBeInTheDocument())
     expect(screen.getByText('$9.99')).toBeInTheDocument()
   })
+
+  it('names the payment and the force flag in the confirm, and unticks force after submit', async () => {
+    mockFetch.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ data: result }) })
+    render(<RefundClient initialPaymentId="pi_test_9" />)
+    const force = screen.getByRole('checkbox') as HTMLInputElement
+    fireEvent.click(force)
+    expect(force.checked).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: '환불 처리' }))
+    const msg = vi.mocked(window.confirm).mock.calls[0][0] as string
+    expect(msg).toContain('pi_test_9')
+    expect(msg).toContain('강제 환불')
+    await waitFor(() => expect(screen.getByText('환불 완료')).toBeInTheDocument())
+    expect(force.checked).toBe(false)
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body)
+    expect(body).toEqual({ stripePaymentId: 'pi_test_9', force: true })
+  })
 })
