@@ -429,9 +429,31 @@ describe('streamClaudeWithContinuation — user-turn continuation seams (no-pref
   it('does not continue after a refusal stop (continuation runs on max_tokens only)', async () => {
     vi.mocked(callClaudeStream).mockImplementationOnce(makeRound(['partial'], 'refusal'))
 
-    const { text } = await drain(await streamClaudeWithContinuation({ ...sonnetOpts }))
+    const onTruncated = vi.fn()
+    const { text } = await drain(await streamClaudeWithContinuation({ ...sonnetOpts, onTruncated }))
     expect(text).toBe('partial')
     expect(callClaudeStream).toHaveBeenCalledTimes(1)
+    // A mid-stream refusal is not a finished answer: it is flagged so the cut-off marker is saved.
+    expect(onTruncated).toHaveBeenCalledTimes(1)
+  })
+
+  it('round 1 max_tokens then round 2 refuses → truncated (not saved as complete)', async () => {
+    vi.mocked(callClaudeStream)
+      .mockImplementationOnce(makeRound(['Your spring months look '], 'max_tokens'))
+      .mockImplementationOnce(makeRound([], 'refusal'))
+
+    const onTruncated = vi.fn()
+    const { text } = await drain(await streamClaudeWithContinuation({ ...sonnetOpts, onTruncated }))
+    expect(text).toBe('Your spring months look ')
+    expect(callClaudeStream).toHaveBeenCalledTimes(2)
+    expect(onTruncated).toHaveBeenCalledTimes(1)
+  })
+
+  it('a natural end_turn is not truncated', async () => {
+    vi.mocked(callClaudeStream).mockImplementationOnce(makeRound(['done.'], 'end_turn'))
+    const onTruncated = vi.fn()
+    await drain(await streamClaudeWithContinuation({ ...sonnetOpts, onTruncated }))
+    expect(onTruncated).not.toHaveBeenCalled()
   })
 
   it('leaves the Haiku prefill path byte-identical (no seam handling)', async () => {

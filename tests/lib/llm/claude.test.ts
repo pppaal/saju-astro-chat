@@ -936,3 +936,81 @@ describe('counselor model switch — request bodies and SSE handling', () => {
     )
   })
 })
+
+describe('cost metrics (claude.cost.usd_micro)', () => {
+  const originalEnv = process.env
+
+  beforeEach(() => {
+    vi.resetModules()
+    process.env = { ...originalEnv, ANTHROPIC_API_KEY: 'test-key' }
+  })
+
+  afterEach(() => {
+    global.fetch = ORIGINAL_FETCH
+    process.env = originalEnv
+    vi.doUnmock('@/lib/metrics/index')
+    vi.restoreAllMocks()
+  })
+
+  it('prices 1h cache writes, 5m cache writes and cache reads per model', async () => {
+    const { calculateUsdCost } = await import('@/lib/llm/claude')
+    // counselor-model row: $2 in · $10 out · $0.10 read · $4 1h write · 5m write = $2.50.
+    const usd = calculateUsdCost('claude-sonnet-5-5', {
+      input_tokens: 1_000_000,
+      output_tokens: 100_000,
+      cache_read_input_tokens: 1_000_000,
+      cache_creation_input_tokens: 2_000_000,
+      cache_creation: {
+        ephemeral_5m_input_tokens: 1_000_000,
+        ephemeral_1h_input_tokens: 1_000_000,
+      },
+    })
+    expect(usd).toBeCloseTo(2 + 1 + 0.1 + 2.5 + 4, 6)
+    // No TTL breakdown → all writes priced as 1h (every cache_control here is 1h).
+    expect(
+      calculateUsdCost('claude-sonnet-5-5', { cache_creation_input_tokens: 1_000_000 })
+    ).toBeCloseTo(4, 6)
+    expect(calculateUsdCost('claude-sonnet-5-5', undefined)).toBe(0)
+  })
+
+  it('the streaming path records usd_micro, including the 1h cache write', async () => {
+    const recordCounter = vi.fn()
+    vi.doMock('@/lib/metrics/index', () => ({ recordCounter, recordExternalCall: vi.fn() }))
+    const events = [
+      {
+        type: 'message_start',
+        message: {
+          usage: {
+            input_tokens: 1000,
+            cache_read_input_tokens: 2000,
+            cache_creation_input_tokens: 5000,
+            cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 5000 },
+          },
+        },
+      },
+      { type: 'content_block_delta', delta: { type: 'text_delta', text: 'ok' } },
+      { type: 'message_delta', usage: { output_tokens: 900 }, delta: { stop_reason: 'end_turn' } },
+    ]
+    global.fetch = vi.fn().mockResolvedValue(sseResponse(events)) as unknown as typeof fetch
+    const { callClaudeStream } = await import('@/lib/llm/claude')
+    const stream = await callClaudeStream({
+      systemPrompt: 's',
+      userPrompt: 'u',
+      feature: 'counselor.realtime',
+    })
+    await collectStream(stream)
+    const usd = recordCounter.mock.calls.find((c) => c[0] === 'claude.cost.usd_micro')
+    expect(usd).toBeDefined()
+    const model = (usd![2] as { model: string }).model
+    // 1000×in + 900×out + 2000×read + 5000×1h-write at that model's prices.
+    const { calculateUsdCost } = await import('@/lib/llm/claude')
+    const expected = calculateUsdCost(model, {
+      input_tokens: 1000,
+      output_tokens: 900,
+      cache_read_input_tokens: 2000,
+      cache_creation: { ephemeral_1h_input_tokens: 5000 },
+    })
+    expect(usd![1]).toBe(Math.round(expected * 1_000_000))
+    if (model === 'claude-sonnet-5-5') expect(usd![1]).toBe(31_200)
+  })
+})
