@@ -582,14 +582,17 @@ export async function callClaude(opts: CallClaudeOptions): Promise<CallClaudeRes
     throw new Error('Claude response parse failed')
   }
 
-  // text 블록만, 순서대로 이어 붙인다 (thinking / fallback 블록은 무시). 기존 모델은
-  // 실제 응답에서 text 블록이 하나뿐이라 예전 "첫 text 블록" 과 같은 결과.
-  const text = Array.isArray(data?.content)
-    ? data.content
-        .filter((c) => c?.type === 'text' && typeof c.text === 'string')
-        .map((c) => c.text as string)
-        .join('')
-    : ''
+  // 항상 생각하는 세대(소셜 모델): text 블록만, 순서대로 이어 붙인다 (thinking / fallback
+  // 블록은 무시 — fallback 경계에서 text 가 둘로 나뉠 수 있다). 그 외 모델은 main 과 같이
+  // "첫 text 블록" 그대로 — 기존 기능의 응답 해석을 바꾸지 않는다.
+  const text = !Array.isArray(data?.content)
+    ? ''
+    : modelAlwaysThinks(model)
+      ? data.content
+          .filter((c) => c?.type === 'text' && typeof c.text === 'string')
+          .map((c) => c.text as string)
+          .join('')
+      : data.content.find((c) => c.type === 'text')?.text || ''
   const servedModel = typeof data?.model === 'string' && data.model ? data.model : model
   const stopReason = typeof data?.stop_reason === 'string' ? data.stop_reason : null
   const usd = calculateCallUsd(data?.usage, servedModel, model)

@@ -4,7 +4,8 @@
  * - 요청: temperature/top_p/top_k/thinking 없음, output_config.effort 항상 명시,
  *   fallbacks "default" + 베타 헤더(캐시 베타와 콤마 결합), max_tokens ≥ 4000,
  *   정책 timeoutMs 로 fetch timeout 상향.
- * - 응답: text 블록만 이어 붙임(thinking/fallback 블록 무시), refusal → ClaudeRefusalError
+ * - 응답: text 블록만 이어 붙임(thinking/fallback 블록 무시 — 그 외 모델은 main 처럼 첫 text
+ *   블록), refusal → ClaudeRefusalError
  *   (비용 포함), usage.iterations 시도별 과금, 표에 없는 모델은 최고 단가.
  */
 
@@ -158,6 +159,19 @@ describe('callClaude — always-thinking social model', () => {
     expect(r.text).toBe('ab')
     expect(r.model).toBe(MODEL)
     expect(r.stopReason).toBe('end_turn')
+  })
+
+  it('non-social models keep the main parse: first text block only', async () => {
+    installFetch({
+      content: [
+        { type: 'text', text: 'a' },
+        { type: 'text', text: 'b' },
+      ],
+      usage: { input_tokens: 10, output_tokens: 10 },
+    })
+    const { callClaude } = await import('@/lib/llm/claude')
+    const r = await callClaude({ feature: 'tarot.daily', systemPrompt: 'S', userPrompt: 'U' })
+    expect(r.text).toBe('a')
   })
 
   it('stop_reason max_tokens is surfaced (not thrown)', async () => {
