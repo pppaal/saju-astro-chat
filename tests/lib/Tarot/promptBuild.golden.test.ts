@@ -23,7 +23,7 @@ import {
   renderCardList,
   type PromptCardInput,
 } from '@/lib/tarot/promptBuild'
-import { TAROT_RULES_KO, TAROT_RULES_EN } from '@/lib/tarot/promptShared'
+import { TAROT_RULES_KO, TAROT_RULES_EN, pickTarotFollowupRules } from '@/lib/tarot/promptShared'
 
 const SAMPLE_CARDS: PromptCardInput[] = [
   {
@@ -82,6 +82,17 @@ describe('tarot prompt builders — rules constants', () => {
     // English rules must not embed Hangul; Korean rules must contain Hangul.
     expect(TAROT_RULES_EN).not.toMatch(/[가-힯]/)
     expect(TAROT_RULES_KO).toMatch(/[가-힯]/)
+  })
+
+  // 영어 전용 서빙 중에도 사용자는 한국어로 질문할 수 있다 — EN 규칙은 질문 언어를 따라가지 말고
+  // 영어로만 답하라고 못 박는다(상담사 EN 프롬프트와 같은 규칙). KO 쪽은 그대로(스위치 재활성화용).
+  it('EN reading and follow-up rules force English even for a Korean question', () => {
+    expect(TAROT_RULES_EN).toMatch(/Always respond in English only — even if the user's question/)
+    const followEn = pickTarotFollowupRules('en')
+    expect(followEn).toMatch(/Always respond in English only/)
+    expect(followEn).toMatch(/earlier turns/)
+    expect(TAROT_RULES_KO).not.toMatch(/English only/)
+    expect(pickTarotFollowupRules('ko')).not.toMatch(/English only/)
   })
 })
 
@@ -211,6 +222,19 @@ describe('buildInterpretStreamPrompts — English', () => {
 
   it('embeds TAROT_RULES_EN at the head of the system prompt', () => {
     expect(built.systemPrompt.startsWith(TAROT_RULES_EN)).toBe(true)
+  })
+
+  it('the output-language rule says English only, not "same language as the question"', () => {
+    const koQuestion = buildInterpretStreamPrompts({
+      language: 'en',
+      spreadTitle: SAMPLE_SPREAD,
+      cards: SAMPLE_CARDS,
+      userQuestion: SAMPLE_QUESTION_KO,
+    })
+    expect(koQuestion.systemPrompt).toMatch(
+      /English only — even if the user's question is in Korean/
+    )
+    expect(koQuestion.systemPrompt).not.toMatch(/same language as the user's question/)
   })
 
   it('quotes the question and embeds all card names', () => {
