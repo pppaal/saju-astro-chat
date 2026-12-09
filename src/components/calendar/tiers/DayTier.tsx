@@ -631,12 +631,16 @@ export function DayTier({ day, onRise, sex = '남', isToday = true }: DayTierPro
 
   // "다가오는 며칠" 칩 색 — 월 그리드와 동일한 SSOT 밴드(CALENDAR_BANDS)로 통일.
   // 예전엔 65/50/35 하드코딩이라 62점 날이 그리드=초록인데 이 칩은 중립이던 불일치(감사).
+  // 칸 색 = 월 그리드 칸 색(좋은 날 금빛 · 무난 흰색 · 조심 회색 · 피할 날 붉은색). 예전엔
+  // 좋은 날 초록, 무난한 날 조심 회색이라 그리드와 다른 색 체계였다(감사 ui-run-09 d).
   const upBg = (s: number) =>
     s >= CALENDAR_BANDS.good
-      ? 'var(--good-bg)'
-      : s < CALENDAR_BANDS.caution
+      ? 'var(--gold-bg)'
+      : s < CALENDAR_BANDS.avoid
         ? 'var(--crimson-bg)'
-        : 'var(--surface-3)'
+        : s < CALENDAR_BANDS.caution
+          ? 'var(--surface-3)'
+          : 'var(--surface)'
   const weekday = (iso: string) => {
     const wd = new Date(`${iso}T00:00:00Z`).getUTCDay()
     return (ko ? DOW_KO : DOW_EN)[wd]

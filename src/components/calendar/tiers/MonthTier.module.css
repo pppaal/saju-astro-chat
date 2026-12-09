@@ -434,6 +434,10 @@
   background: var(--gold-bg);
   border: 1px solid var(--gold-line);
 }
+.lgPlain i {
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+}
 .lgCare i {
   background: var(--surface-3);
   border: 1px solid var(--line-2);

@@ -840,11 +840,11 @@ const MONTH_POOL: Record<MonthTone, HookVariant[]> = {
     {
       ko: {
         headline: '이번 달은 며칠이 전부야. 그 날들을 잡아.',
-        subline: '달력의 초록 날에 몰아.',
+        subline: '달력의 좋은 날에 몰아.',
       },
       en: {
         headline: 'A few days carry this whole month. Catch them.',
-        subline: 'Stack everything on the green days.',
+        subline: 'Stack everything on the good days.',
       },
     },
     {

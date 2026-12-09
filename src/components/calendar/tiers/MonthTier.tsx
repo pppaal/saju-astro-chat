@@ -782,6 +782,11 @@ export function MonthTier({ month, onDive, onRise, showRise = true, onSelectDay 
           <i />
           {ko ? '좋은 날' : 'Good day'}
         </span>
+        {/* 무색(점수 중간) 칸도 범례에 — 한 달의 1/3 이 범례 없는 흰 칸이었다(감사 ui-run-09 b). */}
+        <span className={`${styles.lg} ${styles.lgPlain}`}>
+          <i />
+          {ko ? '무난한 날' : 'Steady day'}
+        </span>
         <span className={`${styles.lg} ${styles.lgCare}`}>
           <i />
           {ko ? '조심할 날' : 'Caution'}
@@ -803,8 +808,8 @@ export function MonthTier({ month, onDive, onRise, showRise = true, onSelectDay 
       </div>
       <p className={styles.legendNote}>
         {ko
-          ? '색이 진할수록 잘 풀리는 날, 붉은 날은 큰 결정을 미루기 좋은 날이에요.'
-          : 'Deeper color means a smoother day; red days are best for delaying big decisions.'}
+          ? '금빛 날은 잘 풀리는 날, 회색 날은 조심할 날, 붉은 날은 큰 결정을 미루기 좋은 날이에요.'
+          : 'Gold days run smoother, grey days call for care, and red days are best for delaying big decisions.'}
       </p>
 
       {/* ── 이달의 큰 날 ── */}

@@ -129,7 +129,10 @@ describe('MonthTier (이 달의 모양 · LIGHT)', () => {
     it('shows the legend explainer line (ko)', () => {
       render(<MonthTier month={makeMonth()} onDive={noop} onRise={noop} />)
       expect(
-        screen.getByText(/색이 진할수록 잘 풀리는 날, 붉은 날은 큰 결정을 미루기 좋은 날/)
+        // 색 이름으로 말한다 — 조심 회색이 좋은 날 금빛보다 진해 '진할수록' 은 틀렸다(ui-run-09 c).
+        screen.getByText(
+          /금빛 날은 잘 풀리는 날, 회색 날은 조심할 날, 붉은 날은 큰 결정을 미루기 좋은 날/
+        )
       ).toBeInTheDocument()
     })
 
