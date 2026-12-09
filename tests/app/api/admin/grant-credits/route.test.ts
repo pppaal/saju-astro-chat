@@ -176,6 +176,24 @@ describe('POST /api/admin/grant-credits', () => {
       expect(logged).not.toContain('@example.com')
     })
 
+    it('keeps the free-text note out of server logs but in the audit row', async () => {
+      const note = 'Test User 07 (user07@example.test) asked for a goodwill credit'
+      await POST(makeRequest({ userIdOrEmail: 'target@example.com', amount: 5, note }))
+      const logged = JSON.stringify(
+        [
+          ...vi.mocked(logger.info).mock.calls,
+          ...vi.mocked(logger.warn).mock.calls,
+          ...vi.mocked(logger.error).mock.calls,
+        ].map((c) => c[1])
+      )
+      expect(logged).not.toContain('goodwill')
+      expect(logged).not.toContain('user07@example.test')
+      expect(logged).toContain('"hasNote":true')
+      expect(logAdminAction).toHaveBeenCalledWith(
+        expect.objectContaining({ metadata: expect.objectContaining({ note }) })
+      )
+    })
+
     it('defaults source to gift for unknown source values', async () => {
       const res = await POST(
         makeRequest({ userIdOrEmail: 'target@example.com', amount: 5, source: 'bogus' })
