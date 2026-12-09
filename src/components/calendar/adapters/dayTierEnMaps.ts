@@ -9,7 +9,6 @@
 
 import { shinsalNameEn } from '@/lib/calendar-engine/derivers/signalI18n'
 
-
 /** 격국 성패 단어 — 성격/파격/반성반파. */
 export const GEOKGUK_STATUS_EN: Record<string, string> = {
   성격: 'Formed',
@@ -128,9 +127,7 @@ export const SHINSAL_EN: Record<string, string> = {
 export function shinsalEn(name: string): string {
   // 화면 표(위)에 없으면 신살 EN 정본(signalI18n.SHINSAL_NAME_EN)으로 — 예전엔 원문 그대로
   // 돌려줘 '천문성' 같은 이름이 EN 깊이 읽기에 한글로 샜다(캘린더 감사 ai-text-13).
-  return (
-    SHINSAL_EN[name] ?? SHINSAL_EN[name.replace(/살$/, '')] ?? shinsalNameEn(name) ?? name
-  )
+  return SHINSAL_EN[name] ?? SHINSAL_EN[name.replace(/살$/, '')] ?? shinsalNameEn(name) ?? name
 }
 
 /** 격국 성패 단어 EN 치환 — 미상은 KO 그대로. */

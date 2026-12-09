@@ -31,10 +31,39 @@ import type { CalendarCell } from '@/lib/calendar-engine/types'
 const HANGUL = /[가-힣ㄱ-ㆎ]/
 
 const PEOPLE = [
-  { birthDate: '1990-05-21', birthTime: '14:30', gender: 'female', latitude: 37.5665, longitude: 126.978, timeZone: 'Asia/Seoul' },
-  { birthDate: '1992-03-14', birthTime: '08:30', gender: 'female', latitude: 40.7128, longitude: -74.006, timeZone: 'America/New_York' },
-  { birthDate: '1995-03-10', birthTime: '09:15', gender: 'male', latitude: 34.05, longitude: -118.24, timeZone: 'America/Los_Angeles' },
-  { birthDate: '1988-08-08', birthTime: '12:00', gender: 'male', latitude: 41.88, longitude: -87.63, timeZone: 'America/Chicago', birthTimeUnknown: true },
+  {
+    birthDate: '1990-05-21',
+    birthTime: '14:30',
+    gender: 'female',
+    latitude: 37.5665,
+    longitude: 126.978,
+    timeZone: 'Asia/Seoul',
+  },
+  {
+    birthDate: '1992-03-14',
+    birthTime: '08:30',
+    gender: 'female',
+    latitude: 40.7128,
+    longitude: -74.006,
+    timeZone: 'America/New_York',
+  },
+  {
+    birthDate: '1995-03-10',
+    birthTime: '09:15',
+    gender: 'male',
+    latitude: 34.05,
+    longitude: -118.24,
+    timeZone: 'America/Los_Angeles',
+  },
+  {
+    birthDate: '1988-08-08',
+    birthTime: '12:00',
+    gender: 'male',
+    latitude: 41.88,
+    longitude: -87.63,
+    timeZone: 'America/Chicago',
+    birthTimeUnknown: true,
+  },
 ] as const
 
 let built: Array<{ natal: NatalContext; cells: CalendarCell[] }> = []

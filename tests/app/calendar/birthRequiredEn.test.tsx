@@ -18,9 +18,7 @@ describe('BirthRequiredFallback — EN copy', () => {
   }
 
   it('no-birth EN points to the profile and labels the preview as a sample', () => {
-    const { container, getByRole } = render(
-      <BirthRequiredFallback reason="no-birth" locale="en" />
-    )
+    const { container, getByRole } = render(<BirthRequiredFallback reason="no-birth" locale="en" />)
     expect(getByRole('link', { name: /add your birth details/i }).getAttribute('href')).toBe(
       '/profile'
     )

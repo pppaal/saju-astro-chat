@@ -64,7 +64,9 @@ describe('share buttons are readable on the light calendar shell (ui-run-12)', (
     render(
       <>
         <ShareDayButton
-          data={{ isKo: false, date: '2026-12-09', score: 70, tone: 'positive', headline: 'h' } as never}
+          data={
+            { isKo: false, date: '2026-12-09', score: 70, tone: 'positive', headline: 'h' } as never
+          }
         />
         <ShareCalendarButton data={{ isKo: false } as never} />
       </>
