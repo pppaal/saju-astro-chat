@@ -142,6 +142,35 @@ describe('GET /api/admin/free-funnel', () => {
     expect(text).toContain('(SELECT COUNT(*) FROM hub_tool_counselor) AS hub_counselor')
   })
 
+  it('computes referral conversion on one signup cohort', async () => {
+    setupAdmin()
+    vi.mocked(prisma.user.findMany).mockResolvedValue([
+      { id: 'u103' },
+      { id: 'u87' },
+      { id: 'u81' },
+    ] as any)
+    vi.mocked(prisma.referralReward.count).mockImplementation(async (args: any) =>
+      args.where.status === 'completed' ? (1 as any) : (2 as any)
+    )
+    const data = (await (await GET(req('30'))).json()).data
+    expect(data.referral).toEqual({ signups: 3, paid: 1, pending: 2, paidRate: 33.3 })
+    // 결제·대기 모두 같은 코호트(기간 내 추천 가입자)로 한정
+    for (const call of vi.mocked(prisma.referralReward.count).mock.calls) {
+      expect((call[0] as any).where.referredUserId).toEqual({ in: ['u103', 'u87', 'u81'] })
+      expect((call[0] as any).where.completedAt).toBeUndefined()
+    }
+    const cohortWhere = (vi.mocked(prisma.user.findMany).mock.calls[0][0] as any).where
+    expect(cohortWhere.referrerId).toEqual({ not: null })
+    expect(cohortWhere.createdAt.gte).toBeInstanceOf(Date)
+  })
+
+  it('reports zero referral conversion without querying rewards when nobody was referred', async () => {
+    setupAdmin()
+    const data = (await (await GET(req('7'))).json()).data
+    expect(data.referral).toEqual({ signups: 0, paid: 0, pending: 0, paidRate: 0 })
+    expect(prisma.referralReward.count).not.toHaveBeenCalled()
+  })
+
   it('falls back to empty data with unavailable when PageView cannot be read', async () => {
     setupAdmin()
     vi.mocked(prisma.$queryRaw).mockReset()

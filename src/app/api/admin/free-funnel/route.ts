@@ -66,17 +66,26 @@ export const GET = withApiMiddleware(
 
       // 레퍼럴 전환 — PageView 와 독립(영구 모델). 추천 링크로 가입(referrerId) →
       // 친구 첫 결제로 보상 완료(ReferralReward.status='completed')가 진짜 전환.
+      // 코호트 기준: 기간 안에 추천으로 가입한 사람들 중 결제·대기 인원. (예전엔
+      // 결제는 '기간 안에 완료된 보상', 대기는 전체 기간이라 서로 다른 사람을 나눴다.)
       const referral = await (async () => {
         try {
-          const [signups, paid, pending] = await Promise.all([
-            prisma.user.count({
-              where: { referrerId: { not: null }, createdAt: { gte: since } },
-            }),
-            prisma.referralReward.count({
-              where: { status: 'completed', completedAt: { gte: since } },
-            }),
-            prisma.referralReward.count({ where: { status: 'pending' } }),
-          ])
+          const cohort = await prisma.user.findMany({
+            where: { referrerId: { not: null }, createdAt: { gte: since } },
+            select: { id: true },
+          })
+          const ids = cohort.map((u) => u.id)
+          const [paid, pending] = ids.length
+            ? await Promise.all([
+                prisma.referralReward.count({
+                  where: { status: 'completed', referredUserId: { in: ids } },
+                }),
+                prisma.referralReward.count({
+                  where: { status: 'pending', referredUserId: { in: ids } },
+                }),
+              ])
+            : [0, 0]
+          const signups = ids.length
           const paidRate = signups > 0 ? Math.round((paid / signups) * 1000) / 10 : 0
           return { signups, paid, pending, paidRate }
         } catch (e) {

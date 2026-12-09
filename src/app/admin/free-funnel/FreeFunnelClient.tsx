@@ -226,7 +226,7 @@ export default function FreeFunnelClient() {
                     {num(data.referral.paid)}
                   </p>
                   <p className="mt-1 text-xs text-stone-400">
-                    가입 대비 {data.referral.paidRate}% · 양쪽 크레딧 지급
+                    이 기간 추천 가입자 중 {data.referral.paidRate}% · 양쪽 크레딧 지급
                   </p>
                 </div>
                 <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
@@ -234,7 +234,7 @@ export default function FreeFunnelClient() {
                   <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-stone-900">
                     {num(data.referral.pending)}
                   </p>
-                  <p className="mt-1 text-xs text-stone-400">가입했지만 아직 미결제(전체)</p>
+                  <p className="mt-1 text-xs text-stone-400">이 기간 추천 가입자 중 아직 미결제</p>
                 </div>
               </div>
             </section>
