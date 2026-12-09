@@ -8,6 +8,7 @@
  * fixture 를 만든 뒤(Swiss Ephemeris 는 tests/setup.ts 가 mock), 어셈블 결과의
  * 구조·분기를 검증한다. now 를 고정해 lifetime pivot 등이 결정적이 되게 한다.
  */
+import { crossKeys } from '@/app/calendar/crossPair'
 import { describe, it, expect, beforeAll } from 'vitest'
 import { buildNatalContext } from '@/lib/calendar-engine/context/build'
 import { buildCalendar } from '@/lib/calendar-engine'
@@ -428,4 +429,38 @@ describe("assembleTiers — '왜' 부호 게이트 (계획 B1 #4)", () => {
     }
     expect(reasons).toBeGreaterThan(0)
   }, 60000)
+})
+
+// 감사 consistency-04 — 머리말이 UTC 15일 월주라 절입일 전 날엔 그날 셀과 다른 월운을 보였고,
+// 월 교차 카드가 앞뒤 두 월운의 교차를 한 머리말 아래 섞었다.
+describe('assembleTiers — 월운 머리말 = 펼친 날의 월운 + 전환일 (consistency-04)', () => {
+  it('망종 전 날(06-03)에 펼치면 머리말은 그날 셀과 같은 己巳, 전환일 06-05 를 싣는다', async () => {
+    const out = await assembleTiers(
+      baseInput({ targetDay: 3, targetDayIso: '2024-06-03', now: new Date('2024-06-03T03:00:00Z') })
+    )
+    expect(out.month.woolun.hanja).toBe('己巳')
+    expect(out.month.woolunSwitch?.day).toBe(5)
+    expect(out.month.woolunSwitch?.before.hanja).toBe('己巳')
+    expect(out.month.woolunSwitch?.after.hanja).toBe('庚午')
+  })
+
+  it('월 교차 카드는 머리말 월운 구간 셀에서만 모은다', async () => {
+    const out = await assembleTiers(
+      baseInput({ targetDay: 3, targetDayIso: '2024-06-03', now: new Date('2024-06-03T03:00:00Z') })
+    )
+    // 머리말 구간(06-01~04) 셀의 monthly 교차 페어 — 카드는 이 집합 밖에서 오면 안 된다.
+    const seg = cells.filter((c) => c.datetime >= '2024-06-01' && c.datetime < '2024-06-05')
+    const pairs = new Set<string>()
+    for (const c of seg) {
+      for (const s of c.signals) {
+        if (s.kind !== 'cross-activation' || s.layer !== 'monthly') continue
+        const { sajuKo, astroKo } = crossKeys(s)
+        pairs.add(`${sajuKo}|${astroKo}`)
+      }
+    }
+    expect(out.month.crossActivations?.length ?? 0).toBeGreaterThan(0)
+    for (const x of out.month.crossActivations ?? []) {
+      expect(pairs.has(`${x.saju}|${x.astro}`)).toBe(true)
+    }
+  })
 })

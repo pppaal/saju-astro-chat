@@ -103,6 +103,12 @@
   margin-top: 12px;
   text-indent: 0.5em;
 }
+/* 이 달 안 절입일 앞뒤 월운 — 머리말 한 간지가 달 전체인 것처럼 보이지 않게. */
+.ganzhiSwitch {
+  font-size: 12px;
+  color: var(--t1);
+  margin-top: 6px;
+}
 .title {
   font-family: var(--m-disp);
   font-weight: 500;

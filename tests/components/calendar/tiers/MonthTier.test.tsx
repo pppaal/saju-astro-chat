@@ -493,3 +493,31 @@ describe('MonthTier (이 달의 모양 · LIGHT)', () => {
     })
   })
 })
+
+// 감사 consistency-04 — 절입일이 낀 달은 머리말 간지 하나가 달 전체처럼 보였다.
+describe('MonthTier — 월운 전환일 줄', () => {
+  const sw = {
+    day: 6,
+    before: { hanja: '甲午', kr: '갑오', en: 'gab-o' },
+    after: { hanja: '乙未', kr: '을미', en: 'eul-mi' },
+  }
+  it('EN: shows both month pillars with the switch date', () => {
+    mockLocale = 'en'
+    render(<MonthTier month={makeMonth({ woolunSwitch: sw })} onDive={vi.fn()} onRise={vi.fn()} />)
+    expect(screen.getByTestId('woolun-switch').textContent).toBe(
+      '甲午 through June 5 · 乙未 from June 6'
+    )
+    mockLocale = 'ko'
+  })
+  it('KO: 전환일 앞뒤 월운', () => {
+    mockLocale = 'ko'
+    render(<MonthTier month={makeMonth({ woolunSwitch: sw })} onDive={vi.fn()} onRise={vi.fn()} />)
+    expect(screen.getByTestId('woolun-switch').textContent).toBe(
+      '6월 5일까지 甲午 · 6월 6일부터 乙未'
+    )
+  })
+  it('no switch line when the month has no switch', () => {
+    render(<MonthTier month={makeMonth()} onDive={vi.fn()} onRise={vi.fn()} />)
+    expect(screen.queryByTestId('woolun-switch')).toBeNull()
+  })
+})

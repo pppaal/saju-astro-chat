@@ -191,8 +191,13 @@ export interface DestinyMonth {
   label: string
   /** 'YYYY-MM'. */
   ym: string
-  /** 월운 간지 — '甲午'. */
+  /** 월운 간지 — 펼친 날(보통 오늘)에 걸린 월운, 셀과 같은 절입일 규칙. */
   woolun: Ganji
+  /**
+   * 이 양력 달 안에서 월운이 바뀌는 절입일(day 1..31)과 앞뒤 월운. 달 첫날에
+   * 바뀌거나 안 바뀌면 없음(감사 consistency-04).
+   */
+  woolunSwitch?: { day: number; before: Ganji; after: Ganji }
   /** 월운 천간 십신. */
   woolunSibsin?: SibsinKind | string
   /** 주의일 'MM-DD' 리스트. */

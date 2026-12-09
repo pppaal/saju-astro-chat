@@ -95,6 +95,13 @@ export function MonthTier({ month, onDive, onRise, showRise = true, onSelectDay 
   const year = month.ym.split('-')[0] ?? ''
   const monthEn = MONTH_EN[(ymM ?? 1) - 1] ?? ''
   const flowTitle = ko ? `${ymM ?? ''}월의 모양` : `The shape of ${monthEn}`.trim()
+  // 월운 전환 — 이 달 안 절입일 앞뒤 월운(감사 consistency-04). 머리말은 펼친 날의 월운.
+  const sw = month.woolunSwitch
+  const woolunSwitchLine = sw
+    ? ko
+      ? `${ymM}월 ${sw.day - 1}일까지 ${sw.before.hanja} · ${ymM}월 ${sw.day}일부터 ${sw.after.hanja}`
+      : `${sw.before.hanja} through ${monthEn} ${sw.day - 1} · ${sw.after.hanja} from ${monthEn} ${sw.day}`
+    : ''
 
   // 월 verdict — 톤·카운트의 단일 권위. 서버(assembleTiers)가 중립화까지 끝낸 최종
   // 카운트로 산출해 month.verdict 로 실어 준다. 없으면(직접 렌더/테스트) 같은
@@ -642,6 +649,11 @@ export function MonthTier({ month, onDive, onRise, showRise = true, onSelectDay 
           <div className={styles.ganzhi}>{ganjiHanja}</div>
           {ganjiRead && (
             <div className={styles.ganzhiRead}>{ko ? `${ganjiRead}월` : ganjiRead}</div>
+          )}
+          {woolunSwitchLine && (
+            <div className={styles.ganzhiSwitch} data-testid="woolun-switch">
+              {woolunSwitchLine}
+            </div>
           )}
           <div className={styles.title}>
             {`${monthEn} ${year}`.trim()}
