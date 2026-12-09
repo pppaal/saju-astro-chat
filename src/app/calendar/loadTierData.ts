@@ -23,6 +23,7 @@ import {
   getFocusDayCell,
 } from '@/lib/calendar-engine/persistence'
 import { assembleTiers, type AssembledTiers } from './assembleTiers'
+import { formatBirthLine } from './birthLine'
 import { assembleLifetime, type AssembledLifetime } from './assembleLifetime'
 import { getNowInTimezone, formatDateString } from '@/lib/datetime/timezone'
 import { resolveBirthTimeAnchor } from '@/lib/saju/birthTimeAnchor'
@@ -318,43 +319,9 @@ export async function loadSessionBirth(): Promise<SessionBirthResult> {
   }
 }
 
-const MONTH_ABBR_EN = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-]
-
-// 상단 줄 출생 표기 — KO '1995.2.9 06:40', EN 'Feb 9, 1995 · 6:40 AM'(감사 ui-run-13: EN 화면에
-// 한국식 '1990.7.4 15:20'). 시간 미상이면 날짜만(정오 앵커 '12:00' 을 실제 출생 시각처럼
-// 보여주지 않는다).
-export function formatBirthLine(
-  birthDate: string,
-  birthTime: string,
-  timeUnknown = false,
-  lang: 'ko' | 'en' = 'ko'
-): string {
-  const [y, m, d] = birthDate.split('-')
-  if (lang === 'en') {
-    const date = `${MONTH_ABBR_EN[Number(m) - 1] ?? m} ${Number(d)}, ${Number(y)}`
-    if (timeUnknown) return date
-    const hm = birthTime.trim().match(/^(\d{1,2}):(\d{2})$/)
-    if (!hm) return `${date} · ${birthTime}`
-    const h = Number(hm[1])
-    const time = `${h % 12 === 0 ? 12 : h % 12}:${hm[2]} ${h < 12 ? 'AM' : 'PM'}`
-    return `${date} · ${time}`
-  }
-  const ymd = `${Number(y)}.${Number(m)}.${Number(d)}`
-  return timeUnknown ? ymd : `${ymd} ${birthTime}`
-}
+// 상단 줄 출생 표기 — 순수 함수라 서버 의존 없는 birthLine.ts 에 두고 여기서 다시 내보낸다
+// (예시 화면 sample.ts·생년월일 입력 카드가 같은 표기를 쓴다).
+export { formatBirthLine }
 
 /** 공용 본명 가드 — override(IP 한도) 또는 세션 본명. 두 로더가 공유. */
 type BirthGuardResult =

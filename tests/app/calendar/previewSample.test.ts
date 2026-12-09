@@ -5,6 +5,9 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, it, expect } from 'vitest'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import BirthRequiredFallback from '@/app/calendar/birth-required'
 import {
   previewTarget,
   samplePlace,
@@ -32,6 +35,18 @@ describe('calendar preview sample (ui-run-18)', () => {
     expect(sampleNote('en')).not.toMatch(HANGUL)
     expect(samplePlace('ko')).toBe('서울')
     expect(sampleWhoLine('ko')).toMatch(/^예시 · /)
+  })
+
+  it('EN sample lines use the US date/time form everywhere (review 6)', () => {
+    expect(sampleWhoLine('en')).toBe('Sample · Feb 9, 1995 · 6:40 AM')
+    expect(sampleWhoLine('ko')).toBe('예시 · 1995.2.9 06:40')
+    expect(sampleNote('en')).toContain('born Feb 9, 1995, 6:40 AM, Seoul')
+    // 생년월일 입력 카드의 샘플 안내도 같은 표기 — 예전엔 'born 1995-02-09, 06:40'.
+    const html = renderToStaticMarkup(
+      createElement(BirthRequiredFallback, { reason: 'login', locale: 'en' })
+    )
+    expect(html).toContain('born Feb 9, 1995, 6:40 AM, Seoul, male')
+    expect(html).not.toMatch(/1995-02-09|06:40|1995\.2\.9/)
   })
 
   it('the preview page no longer hardcodes June 2026 or the Korean place', () => {

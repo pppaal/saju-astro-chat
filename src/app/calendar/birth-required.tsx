@@ -18,6 +18,7 @@
 
 import Link from 'next/link'
 import styles from './birth-required.module.css'
+import { sampleBirthProseEn } from './preview/sample'
 
 export type BirthRequiredReason = 'login' | 'no-birth' | 'rate-limited'
 
@@ -33,8 +34,7 @@ const COPY = {
   ko: {
     seal: '命 · 본명',
     tooManyTitle: '요청이 많아요',
-    tooManyBody:
-      '잠시 사이에 너무 많은 차트 요청이 들어왔어요. 잠깐 기다렸다 다시 시도해 주세요.',
+    tooManyBody: '잠시 사이에 너무 많은 차트 요청이 들어왔어요. 잠깐 기다렸다 다시 시도해 주세요.',
     loginTitle: '본명 정보가 필요합니다',
     loginBody:
       'destinypal 은 사주 본명(생년월일·시·출생지)을 기반으로 월·일 흐름을 짜드립니다. 먼저 로그인하여 저장된 본명을 불러오세요.',
@@ -68,8 +68,8 @@ const COPY = {
       'destinypal builds your month and day timing from your birth date, time and place. Sign in to load the details you saved.',
     loginCta: 'Sign in to load your chart',
     sampleCta: 'Preview a sample chart',
-    sampleNote:
-      'The sample belongs to a fictional person (born 1995-02-09, 06:40, Seoul, male), so you can look around before adding your own.',
+    // 예시 화면(preview/sample.ts)과 같은 미국식 표기(리뷰 6번) — 예전엔 '1995-02-09, 06:40'.
+    sampleNote: `The sample belongs to a fictional person (born ${sampleBirthProseEn()}, Seoul, male), so you can look around before adding your own.`,
     noBirthTitle: 'Add your birth details to start',
     noBirthLead: "You're signed in. To build your chart we still need your ",
     noBirthDate: 'birth date',

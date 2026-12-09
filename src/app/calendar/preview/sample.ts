@@ -8,6 +8,7 @@
    ============================================================ */
 
 import { getNowInTimezone, formatDateString } from '@/lib/datetime/timezone'
+import { formatBirthLine, formatDateEn, formatTime12En } from '../birthLine'
 
 /** 샘플 본명 — 1995-02-09 06:40 Asia/Seoul Male (합성 예시). */
 export const SAMPLE_BIRTH = {
@@ -51,14 +52,24 @@ export function samplePlace(lang: 'ko' | 'en'): string {
   return lang === 'ko' ? '서울' : 'Seoul'
 }
 
-/** 상단 줄 — 남의 예시라는 표시를 앞에 단다. */
+/**
+ * 상단 줄 — 남의 예시라는 표시를 앞에 단다. 출생 표기는 정식 화면과 같은 formatBirthLine
+ * (EN 'Sample · Feb 9, 1995 · 6:40 AM'). 예전엔 EN 에도 한국식 '1995.2.9 06:40'(리뷰 6번).
+ */
 export function sampleWhoLine(lang: 'ko' | 'en'): string {
-  return `${lang === 'ko' ? '예시' : 'Sample'} · 1995.2.9 06:40`
+  const birth = formatBirthLine(SAMPLE_BIRTH.birthDate, SAMPLE_BIRTH.birthTime, false, lang)
+  return `${lang === 'ko' ? '예시' : 'Sample'} · ${birth}`
+}
+
+/** EN 문장 속 샘플 출생 — 'Feb 9, 1995, 6:40 AM'(예시 안내·생년월일 입력 카드가 같이 쓴다). */
+export function sampleBirthProseEn(): string {
+  const time = formatTime12En(SAMPLE_BIRTH.birthTime)
+  return `${formatDateEn(SAMPLE_BIRTH.birthDate)}${time ? `, ${time}` : ''}`
 }
 
 /** 월·일 티어 끝 안내 — 이 화면이 예시라는 것과 내 달력으로 가는 길. */
 export function sampleNote(lang: 'ko' | 'en'): string {
   return lang === 'ko'
     ? '이 화면은 예시 차트예요(1995년 2월 9일 06:40, 서울생). 내 생년월일을 넣으면 내 달력이 열려요.'
-    : 'This is a sample chart (born Feb 9, 1995, 6:40 AM, Seoul). Add your birth details to see your own calendar.'
+    : `This is a sample chart (born ${sampleBirthProseEn()}, Seoul). Add your birth details to see your own calendar.`
 }
