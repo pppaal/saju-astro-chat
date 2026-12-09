@@ -460,7 +460,8 @@ export default function AdminOverviewClient() {
   const SHORTCUTS = [
     { href: '/admin/users', title: '유저 검색', desc: '이메일·이름으로 찾아 상세 보기' },
     { href: '/admin/credits', title: '크레딧 관리', desc: '보너스 지급 · 크레딧팩 환불' },
-    { href: '/admin/dashboard', title: '상세 지표', desc: '서비스별 이용·매출' },
+    { href: '/admin/revenue', title: '매출', desc: '크레딧팩 매출 추정 · 환불' },
+    { href: '/admin/dashboard', title: '상세 지표', desc: '서비스별 이용 · 소비 크레딧' },
   ]
 
   // 펼쳐진 세그먼트 패널 렌더 헬퍼 (해당 섹션의 세그먼트가 열렸을 때만).

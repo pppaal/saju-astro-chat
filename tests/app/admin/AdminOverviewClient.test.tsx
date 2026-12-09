@@ -55,6 +55,18 @@ describe('AdminOverviewClient', () => {
     expect(screen.getByText('유저 검색')).toBeInTheDocument()
   })
 
+  it('links the revenue shortcut to /admin/revenue, not the credit-usage dashboard', async () => {
+    fetchOnce({ data: OVERVIEW })
+    render(<AdminOverviewClient />)
+    await waitFor(() => expect(screen.getByText('1,234')).toBeInTheDocument())
+    const revenue = screen.getByText('매출').closest('a')
+    expect(revenue?.getAttribute('href')).toBe('/admin/revenue')
+    const dashboard = screen.getByText('상세 지표').closest('a')
+    expect(dashboard?.getAttribute('href')).toBe('/admin/dashboard')
+    // 상세 지표(소비 크레딧) 카드는 더 이상 '매출'이라고 부르지 않는다.
+    expect(screen.queryByText(/서비스별 이용·매출/)).toBeNull()
+  })
+
   it('renders an error banner when the overview request fails', async () => {
     fetchOnce({ error: { message: '권한 없음' } }, 403)
     render(<AdminOverviewClient />)
