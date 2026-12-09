@@ -624,7 +624,9 @@ const realtimeCounselorTurnSchema = z
 // 간다. 실제 garbage-into-engine 위험인 좌표/tz/시각만 경계를 강제한다.
 const counselorBirthGeoFields = {
   birthTime: timeSchema.optional(),
-  timezone: timezoneSchema.optional(),
+  // 출생 tz — 잘못된 이름이면 요청을 거절하지 않고 무시한다(서버 resolver 가 좌표 → 기준 존으로
+  // 넘어간다). 클라가 프로필 tz 를 그대로 싣기 시작해(H3) 옛 프로필의 이상한 값이 턴을 막으면 안 된다.
+  timezone: timezoneSchema.optional().catch(undefined),
   userTimezone: timezoneSchema.optional(),
   latitude: latitudeSchema.optional(),
   longitude: longitudeSchema.optional(),
