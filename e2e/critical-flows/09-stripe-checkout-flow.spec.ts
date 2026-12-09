@@ -14,7 +14,7 @@
  *    임펄스 팩)는 그리드에 없다.
  *  - 비로그인 구매 클릭 → 로그인 모달 (Stripe 로 새지 않음).
  */
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 
 // /pricing 그리드의 SSOT 팩 목록 (src/lib/config/pricing.ts 와 동기 —
 // PricingPageClient.tsx 의 creditPacks 배열이 같은 목록을 렌더한다).
@@ -95,12 +95,23 @@ test.describe('Credit-pack checkout — auth wall (API)', () => {
   })
 })
 
+// 사용자가 보는 페이지 영역. /pricing 은 loading.tsx(Suspense) 경계로 스트리밍되는데,
+// React 19.2 는 완료된 경계의 공개($RC → $RV)를 rAF/최대 ~300ms 묶어서 한다. 그 사이
+// 하이드레이션이 #main-content 에 그리드를 그리면 서버 스트림 사본(<div hidden id="S:0">,
+// body 직속)이 잠깐 같이 남는다 — 화면엔 안 보이지만 문서 전체 strict locator 는 버튼을
+// 2개로 잡는다(CI flaky: "getByTestId('buy-pack-mini') resolved to 2 elements"). 그래서
+// #main-content 안으로 좁힌다. 그 안의 중복은 여전히 strict 위반으로 실패하고, starter
+// 부재 검사는 문서 전체로 둔다(더 엄격).
+const visiblePage = (page: Page) => page.locator('#main-content')
+
 test.describe('Credit-pack checkout — pricing page (UI)', () => {
   test('renders the 5-pack SSOT grid, and starter is not in the grid', async ({ page }) => {
     await page.goto('/pricing', { waitUntil: 'domcontentloaded' })
 
     for (const pack of GRID_PACKS) {
-      await expect(page.getByTestId(`buy-pack-${pack}`)).toBeVisible({ timeout: 15000 })
+      await expect(visiblePage(page).getByTestId(`buy-pack-${pack}`)).toBeVisible({
+        timeout: 15000,
+      })
     }
     // starter 는 첫구매 전용 임펄스 팩 — /pricing 그리드에서 제외 (pricing.ts).
     await expect(page.getByTestId('buy-pack-starter')).toHaveCount(0)
@@ -110,7 +121,7 @@ test.describe('Credit-pack checkout — pricing page (UI)', () => {
     page,
   }) => {
     await page.goto('/pricing', { waitUntil: 'domcontentloaded' })
-    await expect(page.getByTestId(`buy-pack-mini`)).toBeVisible({ timeout: 15000 })
+    await expect(visiblePage(page).getByTestId(`buy-pack-mini`)).toBeVisible({ timeout: 15000 })
 
     const bodyText = (await page.textContent('body')) ?? ''
     expect(bodyText).toMatch(/크레딧|credit/i)
@@ -127,7 +138,7 @@ test.describe('Credit-pack checkout — pricing page (UI)', () => {
     await expect(consent).toBeVisible({ timeout: 15000 })
     await consent.getByRole('button', { name: /^(OK|동의)$/ }).click()
 
-    const buyButton = page.getByTestId('buy-pack-standard')
+    const buyButton = visiblePage(page).getByTestId('buy-pack-standard')
     await expect(buyButton).toBeVisible({ timeout: 15000 })
     await buyButton.click()
 
@@ -142,6 +153,6 @@ test.describe('Credit-pack checkout — pricing page (UI)', () => {
   test('cancel redirect from Stripe returns to pricing', async ({ page }) => {
     await page.goto('/pricing?canceled=true', { waitUntil: 'domcontentloaded' })
     expect(page.url()).toContain('/pricing')
-    await expect(page.getByTestId('buy-pack-mini')).toBeVisible({ timeout: 15000 })
+    await expect(visiblePage(page).getByTestId('buy-pack-mini')).toBeVisible({ timeout: 15000 })
   })
 })

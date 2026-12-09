@@ -36,6 +36,13 @@
   margin: 0 auto;
 }
 
+/* home 레이아웃 우측 슬롯 — 비어 있어도 아이콘 버튼(30px) 폭을 잡아 가운데 워드마크가 밀리지 않게. */
+.homeRight {
+  display: inline-flex;
+  justify-content: flex-end;
+  min-width: 30px;
+}
+
 .centerSlot {
   font-weight: 800;
   font-size: 1rem;

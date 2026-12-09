@@ -20,7 +20,9 @@
     "skipBirthInfo": "Skip for now",
     "skipBirthInfoHint": "You can continue without birth info, but accuracy may drop.",
     "loginToSave": "Log in to save your info for a better experience",
-    "login": "Log in"
+    "login": "Log in",
+    "later": "Later",
+    "close": "Close"
   },
   "app": {
     "title": "destinypal",
@@ -110,5 +112,25 @@
     }
   },
   "later": "Later",
-  "close": "Close"
+  "close": "Close",
+  "credits": {
+    "depleted": {
+      "title": "You're out of credits",
+      "description": "You've used all your credits. Top up to keep getting readings and counseling."
+    },
+    "low": {
+      "title": "Running low on credits",
+      "description": "You have {count} credits left. Top up to keep using the service."
+    },
+    "remaining": "Credits left",
+    "unit": "credits",
+    "starter": {
+      "badge": "First purchase only",
+      "title": "Starter pack",
+      "meta": "{credits} credits · the cheapest way to start",
+      "cta": "Start now"
+    },
+    "seeAllPacks": "See all packs",
+    "purchase": "Buy credits"
+  }
 }

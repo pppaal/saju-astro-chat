@@ -1,6 +1,7 @@
 import 'server-only'
 
 import { cookies, headers } from 'next/headers'
+import { enabledLocale } from './localeSwitch'
 import commonEn from './locales/en/common.json'
 import miscEn from './locales/en/misc.json'
 import destinymapEn from './locales/en/destinymap.json'
@@ -73,21 +74,23 @@ export async function detectServerLocale(): Promise<ServerLocale> {
   // request headers and the layout's `<html lang>` / initialLocale. Reading it
   // here keeps server components in agreement with the layout — even on a
   // brand-new visit where the locale cookie hasn't been persisted yet.
+  // 결과는 항상 로케일 스위치(enabledLocale)를 거친다 — 영어 전용 중엔 무조건 'en'.
+  // (headers() 는 그래도 읽는다: 이 호출이 페이지를 동적 렌더로 묶어 두는 역할도 한다.)
   const requestHeaders = await headers()
   const middlewareLocale = pickLocale(requestHeaders.get('x-locale'))
   if (middlewareLocale) {
-    return middlewareLocale
+    return enabledLocale(middlewareLocale)
   }
 
   const cookieStore = await cookies()
   const localeCookie = cookieStore.get('locale')?.value ?? cookieStore.get('NEXT_LOCALE')?.value
   const cookieLocale = pickLocale(localeCookie)
   if (cookieLocale) {
-    return cookieLocale
+    return enabledLocale(cookieLocale)
   }
 
   const headerLocale = pickLocale(requestHeaders.get('accept-language'))
-  return headerLocale ?? 'en'
+  return enabledLocale(headerLocale ?? 'en')
 }
 
 export async function getServerI18n() {

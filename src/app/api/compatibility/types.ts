@@ -41,53 +41,6 @@ export interface SynergyBreakdown extends Record<string, unknown> {
   warnings: string[]
 }
 
-export interface CompatibilityData {
-  report: string
-  model: string
-  overall_score: number
-  timing: TimingData | null
-  action_items: string[]
-}
-
-/**
- * Backend response can have multiple formats:
- * 1. Nested format with data object
- * 2. Flat format with direct fields
- * 3. Group analysis format
- */
-export type CompatibilityBackendResponse =
-  | {
-      // Nested format
-      data?: CompatibilityData
-      interpretation?: string
-      model?: string
-      overall_score?: number
-      timing?: TimingData | null
-      action_items?: string[]
-      is_group?: false
-    }
-  | {
-      // Flat format (extends CompatibilityData)
-      report: string
-      model: string
-      overall_score: number
-      timing: TimingData | null
-      action_items: string[]
-      interpretation?: string
-      is_group?: false
-    }
-  | {
-      // Group analysis format
-      is_group: true
-      group_analysis: GroupAnalysisData
-      synergy_breakdown: SynergyBreakdown
-      overall_score: number
-      report?: string
-      model?: string
-      action_items?: string[]
-      interpretation?: string
-    }
-
 export type Relation =
   | 'lover'
   | 'crush'

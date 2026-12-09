@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { enabledLocale } from '@/i18n/localeSwitch'
 import {
   withApiMiddleware,
   createAuthenticatedGuard,
@@ -71,7 +72,9 @@ export const POST = withApiMiddleware(
       })
     }
 
-    const { sessionId, messages, locale = 'ko', subject } = validationResult.data
+    const { sessionId, messages, subject } = validationResult.data
+    // 로케일 스위치 — 영어 전용(KO_ENABLED=false) 중엔 'en' 으로 저장(컬럼 기본값 'ko' 는 레거시).
+    const locale = enabledLocale(validationResult.data.locale, 'ko')
 
     // 세션을 "사람"에 묶는다 — 사이드바 부제(누구 채팅인지)와 후속 재개의 기준.
     // 생성 시 한 번만 저장한다(대화 도중 대상자는 안 바뀜). name/birth 가 전혀

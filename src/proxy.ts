@@ -7,6 +7,7 @@ import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { REMOVED_PUBLIC_SERVICE_PREFIXES } from '@/config/enabledServices'
 import { validateOrigin } from '@/lib/security/csrf'
+import { DEFAULT_LOCALE, KO_ENABLED, isLocaleEnabled } from '@/i18n/localeSwitch'
 
 // Routes that should skip CSRF validation
 const CSRF_SKIP_ROUTES = new Set([
@@ -114,8 +115,9 @@ function isBlockedServicePath(pathname: string): boolean {
 }
 
 // ── Locale detection ──
-const SUPPORTED_LOCALES = new Set(['ko', 'en'])
-const DEFAULT_LOCALE = 'en'
+// 서빙 로케일 판정은 i18n/localeSwitch(KO_ENABLED) 한 곳에서 — KO 비활성이면 isLocaleEnabled
+// 가 'en' 만 통과시켜 ?lang=ko · locale=ko 쿠키 · Accept-Language ko 가 전부 무시된다.
+// 영어 전용 중엔 locale 쿠키를 쓰지도 덮어쓰지도 않는다(아래 Set-Cookie 참고).
 const LOCALE_COOKIE = 'locale'
 const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365 // 1 year
 
@@ -125,10 +127,15 @@ const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365 // 1 year
 // 앱 트리 재구성 없이 한국어 콘텐츠에 색인 가능한 고유 URL 을 준다.
 // 베어 경로(/)는 영어 canonical, /ko/... 는 한국어 canonical — hreflang 쌍은
 // SEO.tsx / sitemap.ts 가 이 규약을 기준으로 생성한다.
+// 리라이트는 KO_ENABLED 일 때만 — 영어 전용 중엔 proxy() 가 /ko 를 영어 URL 로 308 한다.
 function stripKoPrefix(pathname: string): string | null {
   if (pathname === '/ko') return '/'
   if (pathname.startsWith('/ko/')) {
-    const rest = pathname.slice(3)
+    // 연속 슬래시(·역슬래시)는 하나로 접는다. '/ko//evil.com' 의 나머지 '//evil.com' 을 그대로
+    // 리다이렉트 경로로 쓰면 Next 가 같은 호스트 Location 을 상대경로 '//evil.com' 으로 줄이고,
+    // 브라우저는 그걸 프로토콜 상대 URL(외부 사이트)로 읽는다 — 오픈 리다이렉트. API 판정도
+    // 접은 뒤에 해야 '/ko//api/...' 가 API 가드를 비껴가지 않는다.
+    const rest = pathname.slice(3).replace(/[\\/]+/g, '/')
     // API 는 로케일 프리픽스 대상이 아님 — 리라이트하면 CSRF 게이트를 우회한다
     if (rest === '/api' || rest.startsWith('/api/')) return null
     return rest
@@ -142,7 +149,7 @@ function pickLocaleFromAcceptLanguage(header: string | null): string {
   const parts = header.split(',').map((p) => p.trim().split(';')[0].toLowerCase())
   for (const part of parts) {
     const lang = part.split('-')[0]
-    if (SUPPORTED_LOCALES.has(lang)) return lang
+    if (isLocaleEnabled(lang)) return lang
   }
   return DEFAULT_LOCALE
 }
@@ -158,11 +165,11 @@ function resolveLocale(request: NextRequest): {
   //    강제 로케일은 쿠키에도 심어 이후 네비게이션·클라 I18nProvider 와 일치시킨다.
   const q = request.nextUrl.searchParams
   const queryLocale = q.get('lang') || q.get('locale')
-  if (queryLocale && SUPPORTED_LOCALES.has(queryLocale)) {
+  if (queryLocale && isLocaleEnabled(queryLocale)) {
     return { locale: queryLocale, fromCookie: false }
   }
   const cookieLocale = request.cookies.get(LOCALE_COOKIE)?.value
-  if (cookieLocale && SUPPORTED_LOCALES.has(cookieLocale)) {
+  if (cookieLocale && isLocaleEnabled(cookieLocale)) {
     return { locale: cookieLocale, fromCookie: true }
   }
   return {
@@ -183,6 +190,18 @@ export function proxy(request: NextRequest) {
     const redirectUrl = request.nextUrl.clone()
     redirectUrl.pathname = '/'
     return NextResponse.redirect(redirectUrl)
+  }
+
+  // 영어 전용(KO_ENABLED=false): /ko · /ko/* 는 영어 URL 로 영구 이동(308) — 색인된 /ko 링크의
+  // 신호를 영어 canonical 로 넘긴다. 쿼리는 유지하되 ?lang/?locale 핀은 뗀다(이제 의미 없음).
+  // /ko/api/* 는 stripKoPrefix 가 null 이라 여기 오지 않는다(리라이트도 리다이렉트도 안 함).
+  // 목적지는 /ko 가 없는 경로라 다시 이 분기에 걸리지 않는다(루프 없음).
+  if (koPath !== null && !KO_ENABLED) {
+    const redirectUrl = request.nextUrl.clone()
+    redirectUrl.pathname = koPath
+    redirectUrl.searchParams.delete('lang')
+    redirectUrl.searchParams.delete('locale')
+    return NextResponse.redirect(redirectUrl, 308)
   }
 
   // Only apply to API routes
@@ -238,6 +257,13 @@ export function proxy(request: NextRequest) {
 
   const requestHeaders = new Headers(request.headers)
   requestHeaders.set('x-locale', locale)
+  // 어드민 레이아웃(로그인 가드)은 pathname 을 모른다 — 로그인 후 원래 가려던
+  // 하위 페이지로 돌려보내도록 경로를 넘긴다. 클라이언트가 보낸 같은 이름의
+  // 헤더는 항상 지우고, 레이아웃에서도 '/admin' 아래 경로만 받아들인다.
+  requestHeaders.delete('x-pathname')
+  if (effectivePath === '/admin' || effectivePath.startsWith('/admin/')) {
+    requestHeaders.set('x-pathname', `${effectivePath}${request.nextUrl.search}`)
+  }
 
   let nonce: string | null = null
   if (isHtml) {
@@ -263,8 +289,11 @@ export function proxy(request: NextRequest) {
   // Tell crawlers/CDNs the same URL serves different content per cookie
   response.headers.set('Vary', 'Cookie, Accept-Language')
 
-  // Persist detected locale on first visit so SSR + client agree from now on
-  if (!fromCookie) {
+  // Persist detected locale on first visit so SSR + client agree from now on.
+  // 영어 전용 중엔 저장하지 않는다 — 모든 판독부가 스위치를 거쳐 어차피 'en' 이고, 여기서
+  // locale=en(1년)을 심거나 기존 locale=ko 를 덮어쓰면 KO 를 다시 켰을 때 그 방문자들이
+  // Accept-Language·예전 선택과 무관하게 영어에 묶인다(스위치를 켜도 예전 동작이 안 돌아옴).
+  if (KO_ENABLED && !fromCookie) {
     response.cookies.set(LOCALE_COOKIE, locale, {
       maxAge: LOCALE_COOKIE_MAX_AGE,
       path: '/',

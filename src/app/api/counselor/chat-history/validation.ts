@@ -60,7 +60,4 @@ export const PatchChatHistorySchema = z.object({
   keyTopics: z.array(z.string()).optional(),
 })
 
-export type GetChatHistoryInput = z.infer<typeof GetChatHistorySchema>
-export type PostChatHistoryInput = z.infer<typeof PostChatHistorySchema>
-export type PatchChatHistoryInput = z.infer<typeof PatchChatHistorySchema>
 export type ChatMessage = z.infer<typeof ChatMessageSchema>

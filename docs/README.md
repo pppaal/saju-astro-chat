@@ -35,16 +35,13 @@ SSOT 기반 신규 구조. ⚙️ 표시는 코드에서 자동 생성(`npm run 
 - `../OVERVIEW.md`: architecture and runtime topology
 - `REPO_STRUCTURE.md`: repo boundaries for source, tests, reports, and generated artifacts
 - `SECURITY_AUDIT_REPORT.md`: current API security posture and open items
-- `UNICORN_STRATEGY.md`: non-normative long-range product strategy
 
 ## Destiny Engine And AI
 
 - `DESTINY_MATRIX.md`: current deterministic destiny engine, adapters, and service role split
-- `RAG_AND_GRAPHRAG.md`: GraphRAG role, domains, evidence bundles, and diagnostics
 - `CALCULATION_SPEC.md`: code-derived current calculation spec for the modern pipeline
 - `CALENDAR_LANGUAGE_GUIDE.md`: canonical calendar wording, labels, and user-facing copy rules
 - `DESTINY_LOGGING.md`: runtime event schema and logging strategy for destiny surfaces
-- `PDF_REPORTING.md`: report pipeline details
 
 ## Operations And QA
 

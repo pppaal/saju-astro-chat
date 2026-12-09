@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import styles from './main-page.module.css'
 import { useI18n } from '@/i18n/I18nProvider'
+import { KO_ENABLED } from '@/i18n/localeSwitch'
 import type { I18nMessages } from '@/i18n/utils'
 import { ParticleCanvas } from './components'
 import PrefetchLinks from '@/components/PrefetchLinks'
@@ -376,9 +377,12 @@ export default function MainPageClient({ initialLocale }: MainPageClientProps) {
         menuLabel={locale === 'ko' ? '메뉴 열기' : 'Open menu'}
         centerSlot="DestinyPal"
         rightSlot={
-          <AppHeaderIconButton onClick={toggleLocale} label={localeAriaLabel} isText>
-            {nextLocaleLabel}
-          </AppHeaderIconButton>
+          // 영어 전용(KO_ENABLED=false) 중엔 언어 토글을 그리지 않는다(i18n/localeSwitch).
+          KO_ENABLED ? (
+            <AppHeaderIconButton onClick={toggleLocale} label={localeAriaLabel} isText>
+              {nextLocaleLabel}
+            </AppHeaderIconButton>
+          ) : null
         }
         viewTransitionName="app-topbar"
       />

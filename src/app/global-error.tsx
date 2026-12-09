@@ -1,7 +1,29 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { logger } from '@/lib/logger'
+import { KO_ENABLED, enabledLocale } from '@/i18n/localeSwitch'
+
+// ko/en 쌍. 루트 레이아웃(I18nProvider 포함)까지 깨졌을 때 뜨므로 provider 없이 정한다:
+// 기본 en, 한국어 서빙이 켜져 있고(KO_ENABLED) locale 쿠키가 ko 일 때만 ko.
+const GLOBAL_ERROR_COPY = {
+  ko: {
+    title: '문제가 발생했어요',
+    message: '예기치 못한 오류가 발생했어요. 다시 시도해 주세요.',
+    retry: '다시 시도',
+  },
+  en: {
+    title: 'Something went wrong',
+    message: 'An unexpected error occurred. Please try again.',
+    retry: 'Try again',
+  },
+} as const
+
+function readCookieLocale(): 'en' | 'ko' {
+  if (!KO_ENABLED || typeof document === 'undefined') return 'en'
+  const m = document.cookie.match(/(?:^|;\s*)locale=([^;]+)/)
+  return enabledLocale(m?.[1], 'en')
+}
 
 /**
  * Next.js 최상위 error boundary — root layout 까지 깨졌을 때 실행되므로
@@ -16,6 +38,13 @@ export default function GlobalError({
   error: Error & { digest?: string }
   reset: () => void
 }) {
+  // 첫 렌더는 en(서버/클라이언트 동일) — 쿠키는 마운트 뒤에 읽어 하이드레이션 불일치를 피한다.
+  const [locale, setLocale] = useState<'en' | 'ko'>('en')
+  useEffect(() => {
+    setLocale(readCookieLocale())
+  }, [])
+  const copy = GLOBAL_ERROR_COPY[locale]
+
   useEffect(() => {
     logger.error('Global error:', {
       message: error.message,
@@ -25,7 +54,7 @@ export default function GlobalError({
   }, [error])
 
   return (
-    <html lang="ko">
+    <html lang={locale}>
       <body
         style={{
           margin: 0,
@@ -33,8 +62,7 @@ export default function GlobalError({
           background:
             'radial-gradient(900px 600px at 50% -10%, rgba(212,181,114,0.18), transparent), radial-gradient(700px 500px at 80% 110%, rgba(212,181,114,0.08), transparent), #07091a',
           color: '#f5f7fb',
-          fontFamily:
-            "'Pretendard Variable', Pretendard, ui-sans-serif, system-ui, sans-serif",
+          fontFamily: "'Pretendard Variable', Pretendard, ui-sans-serif, system-ui, sans-serif",
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -82,7 +110,7 @@ export default function GlobalError({
               lineHeight: 1.2,
             }}
           >
-            문제가 발생했어요
+            {copy.title}
           </h1>
           <p
             style={{
@@ -92,7 +120,7 @@ export default function GlobalError({
               margin: '0 0 32px',
             }}
           >
-            예기치 못한 오류가 발생했어요. 다시 시도해 주세요.
+            {copy.message}
           </p>
           <button
             type="button"
@@ -108,7 +136,7 @@ export default function GlobalError({
               cursor: 'pointer',
             }}
           >
-            다시 시도
+            {copy.retry}
           </button>
           {error.digest && (
             <p

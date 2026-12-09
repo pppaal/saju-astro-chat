@@ -684,6 +684,15 @@ describe('Stripe Webhook API - POST /api/webhook/stripe', () => {
           update: expect.objectContaining({ success: false, errorMsg: 'DB timeout' }),
         })
       )
+      // 기록 전용: 결제 식별자를 실패 행에 남겨 어드민이 나중에 복구 여부를 확인한다.
+      const upsertArgs = vi.mocked(prisma.stripeEventLog.upsert).mock.calls[0][0] as any
+      for (const branch of [upsertArgs.update, upsertArgs.create]) {
+        expect(branch.metadata).toMatchObject({
+          error: 'DB timeout',
+          sessionId: 'cs_throw',
+          paymentIntentId: 'pi_cs_throw',
+        })
+      }
     })
 
     it('should handle non-Error throw in event handler', async () => {

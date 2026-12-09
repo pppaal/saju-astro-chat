@@ -44,7 +44,9 @@ const VISITORS = {
     { day: '2026-06-21', pageviews: 120, visits: 40, loggedInVisits: 15, anonymousVisits: 25 },
   ],
   topPaths: [{ path: '/tarot', pageviews: 200, visits: 80 }],
-  topReferrers: [{ host: 'google.com', pageviews: 50, visits: 20 }],
+  topReferrers: [
+    { host: 'Google', hosts: ['google.com', 'www.google.com'], pageviews: 50, visits: 20 },
+  ],
   devices: [{ device: 'mobile', visits: 200 }],
 }
 
@@ -67,8 +69,52 @@ describe('VisitorsClient', () => {
     expect(screen.getByText('국가/지역별')).toBeInTheDocument()
     expect(screen.getByText('인기 경로')).toBeInTheDocument()
     expect(screen.getByText('/tarot')).toBeInTheDocument()
-    expect(screen.getByText('google.com')).toBeInTheDocument()
+    expect(screen.getByText('Google')).toBeInTheDocument()
+    expect(screen.getByText('google.com, www.google.com')).toBeInTheDocument()
     expect(screen.getByText(/mobile/)).toBeInTheDocument()
+  })
+
+  it('compares today with yesterday up to the same time, not all of yesterday', async () => {
+    fetchOnce({
+      data: {
+        ...VISITORS,
+        today: { ...VISITORS.today, visits: 89, yesterdayVisits: 182, yesterdaySameTimeVisits: 64 },
+      },
+    })
+    render(<VisitorsClient />)
+    await waitFor(() => expect(screen.getByText('오늘 방문자 (KST)')).toBeInTheDocument())
+    // 89 vs 64 → ▲39%, not ▼51% against the full 182
+    expect(screen.getByText(/어제 이 시각까지 64/)).toBeInTheDocument()
+    expect(screen.getByText(/▲39%/)).toBeInTheDocument()
+    expect(screen.queryByText(/▼51%/)).not.toBeInTheDocument()
+    expect(screen.getByText('어제 전체 182')).toBeInTheDocument()
+  })
+
+  it('labels about 8 dates on long ranges, always today, and starts scrolled to the latest day', async () => {
+    const daily = Array.from({ length: 90 }, (_, i) => {
+      const d = new Date(Date.UTC(2026, 8, 11 + i))
+      return {
+        day: d.toISOString().slice(0, 10),
+        pageviews: 10,
+        visits: 5 + (i % 7),
+        loggedInVisits: 2,
+        anonymousVisits: 3 + (i % 7),
+      }
+    })
+    const scrollWidth = vi
+      .spyOn(HTMLElement.prototype, 'scrollWidth', 'get')
+      .mockImplementation(() => 838)
+    fetchOnce({ data: { ...VISITORS, rangeDays: 90, daily } })
+    render(<VisitorsClient />)
+    await waitFor(() => expect(screen.getByTestId('daily-scroller')).toBeInTheDocument())
+
+    const labels = Array.from(screen.getByTestId('daily-scroller').querySelectorAll('span'))
+      .map((el) => el.textContent)
+      .filter(Boolean)
+    expect(labels.length).toBeLessThanOrEqual(9)
+    expect(labels[labels.length - 1]).toBe('12-09')
+    expect(screen.getByTestId('daily-scroller').scrollLeft).toBe(838)
+    scrollWidth.mockRestore()
   })
 
   it('renders the notReady state', async () => {

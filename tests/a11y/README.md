@@ -7,7 +7,6 @@
 ```
 tests/a11y/
 ├── axe-helper.ts           # axe-core 헬퍼 설정
-├── setup.ts                # 테스트 환경 설정
 ├── components.test.tsx     # UI 컴포넌트 접근성 테스트
 ├── pages.test.tsx          # 페이지 컴포넌트 접근성 테스트
 ├── GlobalHeader.test.tsx   # 헤더 컴포넌트 테스트

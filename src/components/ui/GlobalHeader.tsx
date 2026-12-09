@@ -3,6 +3,7 @@
 import { Suspense, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { useI18n } from '@/i18n/I18nProvider'
+import { KO_ENABLED } from '@/i18n/localeSwitch'
 import { AppHeader, AppHeaderIconButton } from './AppHeader'
 import { MenuDrawerPanel } from './MenuDrawerPanel'
 
@@ -64,13 +65,17 @@ function GlobalHeaderContent() {
           menuLabel={isKo ? '메뉴 열기' : 'Open menu'}
           centerSlot="DestinyPal"
           rightSlot={
-            <AppHeaderIconButton
-              onClick={() => setLocale(isKo ? 'en' : 'ko')}
-              label={localeAriaLabel}
-              isText
-            >
-              {nextLocaleLabel}
-            </AppHeaderIconButton>
+            // 영어 전용(KO_ENABLED=false, i18n/localeSwitch) 중엔 EN/KO 토글을 숨긴다 — AppHeader
+            // 가 빈 우측 슬롯 폭을 유지해 워드마크는 그대로 가운데. 재활성화 시 그대로 돌아온다.
+            KO_ENABLED ? (
+              <AppHeaderIconButton
+                onClick={() => setLocale(isKo ? 'en' : 'ko')}
+                label={localeAriaLabel}
+                isText
+              >
+                {nextLocaleLabel}
+              </AppHeaderIconButton>
+            ) : null
           }
         />
       </div>

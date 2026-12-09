@@ -5,6 +5,7 @@ import { isBlockedBlogPost } from '@/data/blog/publicFilters'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { generateJsonLd, toKoUrl } from '@/components/seo/SEO'
 import BlogPostClient from './BlogPostClient'
+import { KO_ENABLED } from '@/i18n/localeSwitch'
 
 type Props = {
   params: Promise<{ slug: string }>
@@ -20,8 +21,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       alternates: {
         canonical: `${process.env.NEXT_PUBLIC_BASE_URL || 'https://destinypal.com'}/blog`,
         languages: {
-          'ko-KR': `${process.env.NEXT_PUBLIC_BASE_URL || 'https://destinypal.com'}/blog`,
           'en-US': `${process.env.NEXT_PUBLIC_BASE_URL || 'https://destinypal.com'}/blog`,
+          ...(KO_ENABLED
+            ? { 'ko-KR': `${process.env.NEXT_PUBLIC_BASE_URL || 'https://destinypal.com'}/ko/blog` }
+            : {}),
           'x-default': `${process.env.NEXT_PUBLIC_BASE_URL || 'https://destinypal.com'}/blog`,
         },
       },
@@ -56,8 +59,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title: post.title,
       description: post.excerpt,
       type: 'article',
-      locale: 'ko_KR',
-      alternateLocale: ['en_US'],
+      // 제목·요약(post.title/excerpt)이 영어라 en_US. ko_KR 대체는 KO_ENABLED 일 때만.
+      locale: 'en_US',
+      ...(KO_ENABLED ? { alternateLocale: ['ko_KR'] } : {}),
       publishedTime: post.date,
       authors: ['DestinyPal'],
       tags: [post.category],
@@ -83,10 +87,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       // canonical 은 정적 생성(generateStaticParams) 페이지라 요청 로케일을
       // 읽을 수 없어 베어(en) URL 로 고정 — 본문이 locale SSR 로 바뀌면 그때
       // SEO.tsx 의 로케일별 canonical 로 승격.
+      // 영어 전용(KO_ENABLED=false) 중엔 /ko 가 영어 URL 로 308 이라 en + x-default 만.
       canonical: postUrl,
       languages: {
-        'ko-KR': koPostUrl,
         'en-US': postUrl,
+        ...(KO_ENABLED ? { 'ko-KR': koPostUrl } : {}),
         'x-default': postUrl,
       },
     },

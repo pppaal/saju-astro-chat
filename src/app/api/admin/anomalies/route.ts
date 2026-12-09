@@ -7,6 +7,21 @@
  *  - 크레딧 과다 소비 유저 (기간 내 CONSUME 합계 상위)
  *  - 무료 크레딧 과다 수령 유저 (기간 내 비결제 지급/보너스 합계 상위)
  * 운영자가 빠르게 의심 계정을 좁히도록 상위 N명만 반환한다.
+ *
+ * 자동 경보 크론(/api/cron/anomaly-check)과 같은 임계값(thresholds)을 함께 준다 —
+ * 화면의 24시간 보기에서 기준 초과 행을 표시하기 위함.
+ *
+ * 무료 수령은 출처별로 나눈다(운영자 지급 gift·promotion / 추천 / 가입 보너스).
+ * lot·회수 집계는 크론과 같은 함수(@/lib/admin/anomaly loadFreeGrantLots)를 쓰고,
+ * 순위 값(granted)은 크론 경보 합계와 같은 정의(countsAsFreeGrant: 가입 보너스 제외,
+ * 회수분 차감)다 — 24시간 보기에서 기준 초과로 표시되는 유저 = 크론이 경보하는 유저.
+ *  - 가입 보너스(5)만 받은 유저는 목록에서 뺀다 — 30일 목록의 대부분이 이들이라
+ *    정작 볼 유저가 묻혔다. 인원수는 signupOnlyCount 로 따로 준다.
+ *  - 환불로 회수된 lot(추천 보상 회수 등)은 회수분(REVOKE metadata.purchaseId)을 뺀다.
+ *  - 운영자 지급은 어뷰즈가 아니라 운영자 본인의 행동이므로 따로 표시한다
+ *    (크론은 내부 통제로서 계속 합산해 경보할 수 있다).
+ * 소비는 크론과 같은 총 CONSUME 기준으로 순위를 매기고, 서비스 오류로 돌려준
+ * 크레딧(REFUND)은 옆에 따로 준다.
  */
 
 import { NextRequest } from 'next/server'
@@ -21,6 +36,7 @@ import {
 import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
 import { adminDaysQuerySchema, formatZodErrors } from '@/lib/api/zodValidation'
+import { countsAsFreeGrant, getAnomalyThresholds, loadFreeGrantLots } from '@/lib/admin/anomaly'
 
 export const dynamic = 'force-dynamic'
 
@@ -53,35 +69,70 @@ export const GET = withApiMiddleware(
         )
       }
       const { days } = parsedQuery.data
-      const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000)
+      // 롤링 N×24h — 자동 경보 기준이 "아무 24시간"이라 24시간 보기가 그 창과 같아야 한다.
+      const now = new Date()
+      const since = new Date(now.getTime() - days * 24 * 60 * 60 * 1000)
 
-      const [consumeGroups, grantGroups] = await Promise.all([
-        // 소비: CONSUME 트랜잭션은 amount 가 음수 → 합계가 작을수록 많이 소비.
+      const [consumeGroups, freeLots] = await Promise.all([
+        // 소비: CONSUME 은 amount 음수, REFUND(서비스 오류 환급)는 양수.
         prisma.creditTransaction.groupBy({
-          by: ['userId'],
-          where: { type: 'CONSUME', createdAt: { gte: since } },
+          by: ['userId', 'type'],
+          where: { type: { in: ['CONSUME', 'REFUND'] }, createdAt: { gte: since } },
           _sum: { amount: true },
         }),
-        // 무료 지급/보너스: 실결제(stripePaymentId) 가 아닌 발행.
-        prisma.bonusCreditPurchase.groupBy({
-          by: ['userId'],
-          where: { stripePaymentId: null, createdAt: { gte: since } },
-          _sum: { amount: true },
-        }),
+        // 무료 지급/보너스(실결제 아님) lot 과 회수분 — 크론과 같은 함수.
+        loadFreeGrantLots(since),
       ])
 
       // 필터(>0) 후 전체 모수를 먼저 잡고 slice — "TOP N / 전체 M" 표기를 위해
       // 잘리기 전 인원수를 클라에 같이 내려준다(audit/webhooks 의 cap 표기와 통일).
-      const consumersFiltered = consumeGroups
-        .map((g) => ({ userId: g.userId, consumed: Math.abs(g._sum.amount ?? 0) }))
+      const consumeByUser = new Map<string, { consumed: number; serviceRefunded: number }>()
+      for (const g of consumeGroups) {
+        const cur = consumeByUser.get(g.userId) ?? { consumed: 0, serviceRefunded: 0 }
+        if (g.type === 'CONSUME') cur.consumed += Math.abs(g._sum.amount ?? 0)
+        else cur.serviceRefunded += Math.abs(g._sum.amount ?? 0)
+        consumeByUser.set(g.userId, cur)
+      }
+      const consumersFiltered = Array.from(consumeByUser, ([userId, v]) => ({ userId, ...v }))
         .filter((g) => g.consumed > 0)
         .sort((a, b) => b.consumed - a.consumed)
       const topConsumersRaw = consumersFiltered.slice(0, TOP_N)
 
-      const grantedFiltered = grantGroups
-        .map((g) => ({ userId: g.userId, granted: g._sum.amount ?? 0 }))
+      const grantByUser = new Map<
+        string,
+        { admin: number; referral: number; signup: number; other: number; revoked: number }
+      >()
+      const countedByUser = new Map<string, number>()
+      for (const lot of freeLots) {
+        const cur = grantByUser.get(lot.userId) ?? {
+          admin: 0,
+          referral: 0,
+          signup: 0,
+          other: 0,
+          revoked: 0,
+        }
+        const net = lot.net
+        cur.revoked += lot.revoked
+        if (lot.source === 'gift' || lot.source === 'promotion') cur.admin += net
+        else if (lot.source === 'referral') cur.referral += net
+        else if (lot.source === 'signup') cur.signup += net
+        else cur.other += net
+        grantByUser.set(lot.userId, cur)
+        if (countsAsFreeGrant(lot.source))
+          countedByUser.set(lot.userId, (countedByUser.get(lot.userId) ?? 0) + net)
+      }
+      // 순위 값 = 크론 경보와 같은 무료 수령(countsAsFreeGrant: 가입 보너스 제외, 회수분 차감).
+      const grantRows = Array.from(grantByUser, ([userId, b]) => ({
+        userId,
+        granted: countedByUser.get(userId) ?? 0,
+        grantBreakdown: b,
+      }))
+      const grantedFiltered = grantRows
         .filter((g) => g.granted > 0)
         .sort((a, b) => b.granted - a.granted)
+      const signupOnlyCount = grantRows.filter(
+        (g) => g.granted <= 0 && g.grantBreakdown.signup > 0
+      ).length
       const topGrantedRaw = grantedFiltered.slice(0, TOP_N)
 
       const ids = [
@@ -106,7 +157,10 @@ export const GET = withApiMiddleware(
         // 잘리기 전 전체 모수(>0 인 인원) — 클라가 "TOP N / 전체 M" 으로 표기.
         topConsumersTotal: consumersFiltered.length,
         topGrantedTotal: grantedFiltered.length,
+        // 가입 보너스만 받아 목록에서 뺀 인원.
+        signupOnlyCount,
         cap: TOP_N,
+        thresholds: getAnomalyThresholds(),
       } as Record<string, unknown>)
     } catch (err) {
       logger.error('[admin/anomalies] error', err)

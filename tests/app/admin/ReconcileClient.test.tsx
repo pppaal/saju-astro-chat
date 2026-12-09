@@ -122,24 +122,43 @@ describe('ReconcileClient', () => {
     await waitFor(() => expect(screen.getByText('reconcile boom')).toBeInTheDocument())
   })
 
+  async function dryRunWithMissing() {
+    typeQuery('pi_123')
+    fetchOnce({ data: RESULT })
+    fireEvent.click(screen.getByRole('button', { name: '점검 (확인만)' }))
+    await waitFor(() => expect(screen.getByText(/누락 1건/)).toBeInTheDocument())
+  }
+
+  it('keeps 복구 disabled until a dry run for the same query finds missing rows', async () => {
+    render(<ReconcileClient />)
+    typeQuery('pi_123')
+    const apply = screen.getByRole('button', { name: '복구 (크레딧 지급)' })
+    expect(apply).toBeDisabled()
+    await dryRunWithMissing()
+    expect(apply).not.toBeDisabled()
+    // 입력을 바꾸면 다시 점검해야 한다.
+    typeQuery('pi_999')
+    expect(apply).toBeDisabled()
+  })
+
   it('confirms before applying recovery (apply=true)', async () => {
     window.confirm = vi.fn(() => true)
     render(<ReconcileClient />)
-    typeQuery('pi_123')
+    await dryRunWithMissing()
     fetchOnce({ data: { ...RESULT, apply: true } })
     fireEvent.click(screen.getByRole('button', { name: '복구 (크레딧 지급)' }))
 
-    await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(1))
-    expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({ query: 'pi_123', apply: true })
+    await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(2))
+    expect(JSON.parse(mockFetch.mock.calls[1][1].body)).toEqual({ query: 'pi_123', apply: true })
     await waitFor(() => expect(screen.getByText(/복구 실행/)).toBeInTheDocument())
   })
 
-  it('does not fetch when the apply confirmation is cancelled', () => {
+  it('does not fetch when the apply confirmation is cancelled', async () => {
     window.confirm = vi.fn(() => false)
     render(<ReconcileClient />)
-    typeQuery('pi_123')
+    await dryRunWithMissing()
     fireEvent.click(screen.getByRole('button', { name: '복구 (크레딧 지급)' }))
 
-    expect(mockFetch).not.toHaveBeenCalled()
+    expect(mockFetch).toHaveBeenCalledTimes(1) // 점검 1회뿐
   })
 })

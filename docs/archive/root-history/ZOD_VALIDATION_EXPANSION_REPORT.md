@@ -566,7 +566,7 @@ src/app/api/
 
 ### 프로젝트 내 관련 파일
 
-- [src/lib/api/zodValidation.ts](src/lib/api/zodValidation.ts) - 메인 스키마 라이브러리
+- [src/lib/api/zodValidation.ts](../../../src/lib/api/zodValidation/index.ts) - 메인 스키마 라이브러리
 - [src/lib/validation/patterns.ts](src/lib/validation/patterns.ts) - Regex 패턴 & 제한값
 - [src/lib/api/validator.ts](src/lib/api/validator.ts) - 기존 validator (통합 고려)
 

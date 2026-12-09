@@ -11,11 +11,6 @@ export { HorizontalCardsGrid } from './ResultsView/HorizontalCardsGrid'
 export { DetailedCardsSection } from './ResultsView/DetailedCardsSection'
 export { DetailedCardItem } from './ResultsView/DetailedCardItem'
 
-// Chat Message Components
-export { ChatMessage } from './ChatMessages/ChatMessage'
-export { OverallMessageChat } from './ChatMessages/OverallMessageChat'
-export { CardInterpretationChat } from './ChatMessages/CardInterpretationChat'
-
 // Action Components
 export { ActionButtons } from './ActionButtons'
 

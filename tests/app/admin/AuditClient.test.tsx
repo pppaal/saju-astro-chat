@@ -58,7 +58,10 @@ describe('AuditClient', () => {
     expect(screen.getByText('불러오는 중…')).toBeInTheDocument()
 
     await waitFor(() => expect(screen.getByText('액션별 건수')).toBeInTheDocument())
-    expect(mockFetch).toHaveBeenCalledWith('/api/admin/audit-log?days=30', { cache: 'no-store' })
+    expect(mockFetch).toHaveBeenCalledWith(
+      '/api/admin/audit-log?days=30',
+      expect.objectContaining({ cache: 'no-store' })
+    )
     // Rows rendered with admin + action + success/fail badges.
     expect(screen.getAllByText('admin@x.com')).toHaveLength(2)
     expect(screen.getByText('성공')).toBeInTheDocument()
@@ -66,6 +69,84 @@ describe('AuditClient', () => {
     // summarizeMeta output present.
     expect(screen.getByText(/\+40/)).toBeInTheDocument()
     expect(screen.getByText(/거부: bad/)).toBeInTheDocument()
+  })
+
+  it('labels actions in Korean, shows refunds without a won sign and names the buyer', async () => {
+    fetchOnce({
+      data: {
+        rangeDays: 30,
+        totalLogs: 3,
+        actionBreakdown: [
+          { action: 'refund_credit_pack', count: 1 },
+          { action: 'reconcile_purchase', count: 1 },
+        ],
+        recentLogs: [
+          {
+            id: 'r1',
+            createdAt: '2026-06-21T00:00:00.000Z',
+            adminEmail: 'owner@example.test',
+            action: 'refund_credit_pack',
+            targetType: 'bonus_credit_purchase',
+            targetId: 'pi_seed_0131',
+            metadata: {
+              originalAmount: 999,
+              refundAmount: 940,
+              feeWithheld: 59,
+              creditsRevoked: 26,
+            },
+            success: true,
+            errorMessage: null,
+            target: { userId: 'u35', userEmail: 'user35@example.test', packCredits: 30 },
+          },
+          {
+            id: 'c1',
+            createdAt: '2026-06-20T00:00:00.000Z',
+            adminEmail: 'owner@example.test',
+            action: 'reconcile_purchase',
+            targetType: 'bonus_credit_purchase',
+            targetId: 'pi_seed_0135',
+            metadata: { userId: 'u81', pack: 'standard', credits: 30, sessionId: 'cs_1' },
+            success: true,
+            errorMessage: null,
+            target: null,
+          },
+          {
+            id: 'g1',
+            createdAt: '2026-06-19T00:00:00.000Z',
+            adminEmail: 'owner@example.test',
+            action: 'grant_credits',
+            targetType: 'user',
+            targetId: 'u07',
+            metadata: { amount: 10, source: 'gift' },
+            success: false,
+            errorMessage: 'db timeout',
+          },
+        ],
+      },
+    })
+    render(<AuditClient />)
+    await waitFor(() => expect(screen.getByText('최근 기록')).toBeInTheDocument())
+
+    expect(screen.getAllByText('팩 환불').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('결제 복구').length).toBeGreaterThan(0)
+    expect(screen.getByText('크레딧 지급')).toBeInTheDocument()
+    // 통화 미기록 → 원화로 단정하지 않는다
+    expect(screen.queryByText(/940원/)).not.toBeInTheDocument()
+    expect(
+      screen.getByText(
+        /30크레딧 팩 · 환불 940 \(최소 단위\) \/ 결제 999 \(최소 단위\) · 회수 26크레딧 · user35@example.test/
+      )
+    ).toBeInTheDocument()
+    // 복구 행: 팩·크레딧
+    expect(screen.getByText(/standard 팩 · \+30/)).toBeInTheDocument()
+    expect(screen.getByText('pi_seed_0131')).toBeInTheDocument()
+    // 유저 링크
+    const links = screen
+      .getAllByRole('link', { name: '유저 보기' })
+      .map((a) => a.getAttribute('href'))
+    expect(links).toEqual(['/admin/users?q=u35', '/admin/users?q=u81', '/admin/users?q=u07'])
+    // 실패 사유가 툴팁이 아니라 글자로 보인다
+    expect(screen.getByText('db timeout')).toBeInTheDocument()
   })
 
   it('renders empty state when no logs', async () => {
@@ -98,7 +179,10 @@ describe('AuditClient', () => {
     fireEvent.click(screen.getByRole('button', { name: '90일' }))
 
     await waitFor(() =>
-      expect(mockFetch).toHaveBeenCalledWith('/api/admin/audit-log?days=90', { cache: 'no-store' })
+      expect(mockFetch).toHaveBeenCalledWith(
+        '/api/admin/audit-log?days=90',
+        expect.objectContaining({ cache: 'no-store' })
+      )
     )
   })
 

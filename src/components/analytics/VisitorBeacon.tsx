@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import { usePathname } from 'next/navigation'
+import { isAdminPath } from './isAdminPath'
 
 /**
  * 익명 방문 비콘 — 페이지 전환마다 /api/track/visit 로 pathname 을 보낸다.
@@ -17,7 +18,7 @@ export function VisitorBeacon() {
   useEffect(() => {
     if (!pathname) return
     // /admin 은 내부 도구라 집계 제외(서버에서도 막지만 호출 자체를 아낀다).
-    if (pathname.startsWith('/admin')) return
+    if (isAdminPath(pathname)) return
     // 같은 경로 중복 전송 방지(리렌더 가드).
     if (lastSent.current === pathname) return
     lastSent.current = pathname

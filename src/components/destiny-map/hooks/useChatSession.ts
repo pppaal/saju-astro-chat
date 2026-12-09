@@ -1,6 +1,3 @@
-// @deprecated Use useChatSession from @/hooks/useChatSession.unified instead
-// This file is kept for backward compatibility only
-
 'use client'
 
 import React from 'react'

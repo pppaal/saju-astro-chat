@@ -11,20 +11,23 @@
  */
 import type { NextRequest } from 'next/server'
 import { resolveViewerTimezone } from '@/lib/datetime/resolveTimezone'
+import { enabledLocale } from '@/i18n/localeSwitch'
 
 export type CounselorLang = 'ko' | 'en'
 
 /**
  * 답변 언어 확정. 우선순위: body.lang(명시) → locale 쿠키 폴백 → ko.
  * realtime · warm 양쪽이 *반드시* 이 함수를 거쳐야 캐시 키가 일치한다.
+ * 결과는 로케일 스위치(enabledLocale)를 거친다 — 영어 전용(KO_ENABLED=false) 중엔 클라이언트가
+ * lang 을 'ko' 로 보내도 'en'(EN 프롬프트 · EN 캐시 키).
  */
 export function resolveCounselorLang(
   body: { lang?: unknown } | null | undefined,
   req: Pick<NextRequest, 'cookies'>
 ): CounselorLang {
   const bodyLang = body?.lang
-  if (bodyLang === 'en' || bodyLang === 'ko') return bodyLang
-  return req.cookies.get('locale')?.value === 'en' ? 'en' : 'ko'
+  if (bodyLang === 'en' || bodyLang === 'ko') return enabledLocale(bodyLang)
+  return enabledLocale(req.cookies.get('locale')?.value === 'en' ? 'en' : 'ko')
 }
 
 /**

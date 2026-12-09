@@ -6,11 +6,17 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const cacheIncr = vi.fn<(key: string, ttl: number) => Promise<number>>()
-const cacheMGetNumbers = vi.fn<(keys: string[]) => Promise<(number | null)[]>>()
+const cacheMGetNumbers = vi.fn<(keys: string[]) => Promise<(number | string | null)[]>>()
+// cacheGetManyResult 목: 기본은 Redis 연결됨(hit) + cacheMGetNumbers 값.
+const redisState = { client: true, error: false }
 
 vi.mock('@/lib/cache/redis-cache', () => ({
   cacheIncr: (k: string, ttl: number) => cacheIncr(k, ttl),
-  cacheMGetNumbers: (keys: string[]) => cacheMGetNumbers(keys),
+  cacheGetManyResult: async (keys: string[]) => {
+    if (redisState.error) return { hit: false, data: null, error: new Error('down') }
+    if (!redisState.client) return { hit: false, data: null }
+    return { hit: true, data: await cacheMGetNumbers(keys) }
+  },
 }))
 
 import { bumpShareCreated, getShareCreatedCounts, SHARE_KINDS } from '@/lib/metrics/shareCounts'
@@ -18,6 +24,8 @@ import { bumpShareCreated, getShareCreatedCounts, SHARE_KINDS } from '@/lib/metr
 beforeEach(() => {
   cacheIncr.mockReset()
   cacheMGetNumbers.mockReset()
+  redisState.client = true
+  redisState.error = false
 })
 
 describe('shareCounts', () => {
@@ -74,5 +82,27 @@ describe('shareCounts', () => {
     expect(res.byKind.life).toBe(4)
     expect(res.byKind.day).toBe(7)
     expect(res.total).toBe(11)
+    expect(res.available).toBe(true)
+  })
+
+  it('Redis 문자열 값도 숫자로 합산', async () => {
+    cacheMGetNumbers.mockImplementation(async (keys: string[]) =>
+      keys.map((k) => (k === 'funnel:share:report:2026-07-07' ? '6' : null))
+    )
+    const res = await getShareCreatedCounts(1, new Date('2026-07-07T00:00:00Z'))
+    expect(res.byKind.report).toBe(6)
+    expect(res.total).toBe(6)
+  })
+
+  it('Redis 미설정이면 available=false (0 은 모름)', async () => {
+    redisState.client = false
+    const res = await getShareCreatedCounts(7, new Date('2026-07-07T00:00:00Z'))
+    expect(res).toMatchObject({ total: 0, available: false })
+  })
+
+  it('Redis 조회 실패면 available=false', async () => {
+    redisState.error = true
+    const res = await getShareCreatedCounts(7, new Date('2026-07-07T00:00:00Z'))
+    expect(res).toMatchObject({ total: 0, available: false })
   })
 })

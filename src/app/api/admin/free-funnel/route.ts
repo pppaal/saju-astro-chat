@@ -5,8 +5,16 @@
 // recordCounter('funnel.*') 는 인메모리/인스턴스별이라 어드민 신뢰지표로 못 쓰고,
 // PageView 는 DB 라 경로·방문자·유입출처가 다 영구 보존된다.
 //
-// 3단계 퍼널은 "/free 를 거친 방문자" 기준 교집합으로 계산(진짜 전환). 추가로
-// 경로별 순방문자와 /free 유입 출처(referrerHost)를 보여 인스타/유튜브 같은
+// 3단계 퍼널은 "/free 를 거친 방문자" 기준으로 계산한다(진짜 전환):
+//   1) 허브: 기간 내 /free 를 본 방문자
+//   2) 무료 도구: 그중 허브가 보여주는 무료 도구(FREE_TOOL_PATHS, 하위 경로 포함)를 쓴 사람
+//   3) 상담사: 2단계 인원 중 첫 /free 조회 이후이자 첫 무료 도구 사용 이후에
+//      상담사 페이지에 간 사람(화면 라벨 '도구 사용 후, /free 이후'와 같은 조건)
+// 3단계는 2단계의 부분집합이라 '직전 단계 대비 %'가 의미를 가진다(예전엔 도구를 안
+// 쓴 사람, /free 나 도구보다 먼저 상담사에 간 사람까지 세서 전환율이 부풀었다).
+// 기간은 오늘(KST) 포함 KST 달력일 N개 — 개요·가입 퍼널과 같은 경계(businessDay).
+// 방문자 해시(visitorId)는 하루마다 바뀌므로 같은 날(UTC) 안의 여정만 이어진다.
+// 추가로 경로별 순방문자와 /free 유입 출처(referrerHost)를 보여 인스타/유튜브 같은
 // 채널이 실제로 사람을 보내는지 확인한다.
 
 import { NextRequest } from 'next/server'
@@ -23,13 +31,24 @@ import { Prisma } from '@prisma/client'
 import { logger } from '@/lib/logger'
 import { adminDaysQuerySchema, formatZodErrors } from '@/lib/api/zodValidation'
 import { getShareCreatedCounts } from '@/lib/metrics/shareCounts'
+import { FREE_TOOL_PATHS } from '@/lib/free/freeToolPaths'
+import { kstWindowStart } from '@/lib/admin/businessDay'
 
 export const dynamic = 'force-dynamic'
 
 // 퍼널 경로 정의 — 무료 허브 → 무료 도구(합집합) → 상담사(유료, 합집합).
 const HUB = '/free'
-const TOOLS = ['/integrated-report', '/compatibility/free', '/tarot/daily', '/destiny']
 const COUNSELORS = ['/destiny-counselor', '/compatibility/counselor']
+// 공유 링크 공개 페이지(/r/{token}) — 경로별 방문에서 '/r' 하나로 묶는다.
+const SHARE_LANDING = '/r'
+
+// "path 가 무료 도구(또는 하위 경로)" SQL 조건.
+function toolPathCondition(column: Prisma.Sql): Prisma.Sql {
+  return Prisma.sql`(${Prisma.join(
+    FREE_TOOL_PATHS.map((p) => Prisma.sql`${column} = ${p} OR ${column} LIKE ${`${p}/%`}`),
+    ' OR '
+  )})`
+}
 
 type Row = Record<string, unknown>
 const n = (v: unknown): number => (typeof v === 'bigint' ? Number(v) : Number(v ?? 0))
@@ -48,21 +67,31 @@ export const GET = withApiMiddleware(
         )
       }
       const { days } = parsed.data
-      const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000)
+      const now = new Date()
+      const since = kstWindowStart(days, now)
 
       // 레퍼럴 전환 — PageView 와 독립(영구 모델). 추천 링크로 가입(referrerId) →
       // 친구 첫 결제로 보상 완료(ReferralReward.status='completed')가 진짜 전환.
+      // 코호트 기준: 기간 안에 추천으로 가입한 사람들 중 결제·대기 인원. (예전엔
+      // 결제는 '기간 안에 완료된 보상', 대기는 전체 기간이라 서로 다른 사람을 나눴다.)
       const referral = await (async () => {
         try {
-          const [signups, paid, pending] = await Promise.all([
-            prisma.user.count({
-              where: { referrerId: { not: null }, createdAt: { gte: since } },
-            }),
-            prisma.referralReward.count({
-              where: { status: 'completed', completedAt: { gte: since } },
-            }),
-            prisma.referralReward.count({ where: { status: 'pending' } }),
-          ])
+          const cohort = await prisma.user.findMany({
+            where: { referrerId: { not: null }, createdAt: { gte: since } },
+            select: { id: true },
+          })
+          const ids = cohort.map((u) => u.id)
+          const [paid, pending] = ids.length
+            ? await Promise.all([
+                prisma.referralReward.count({
+                  where: { status: 'completed', referredUserId: { in: ids } },
+                }),
+                prisma.referralReward.count({
+                  where: { status: 'pending', referredUserId: { in: ids } },
+                }),
+              ])
+            : [0, 0]
+          const signups = ids.length
           const paidRate = signups > 0 ? Math.round((paid / signups) * 1000) / 10 : 0
           return { signups, paid, pending, paidRate }
         } catch (e) {
@@ -73,42 +102,59 @@ export const GET = withApiMiddleware(
         }
       })()
 
-      // 공유 생성수 — Redis 일별 카운터(영구) 합산. Redis 없으면 0.
-      const shares = await getShareCreatedCounts(days)
+      // 공유 생성수 — Redis 일별 카운터(영구) 합산. Redis 없거나 실패면 available=false.
+      const shares = await getShareCreatedCounts(days, now)
 
-      const toolList = Prisma.join(TOOLS)
       const counselorList = Prisma.join(COUNSELORS)
+      const pathCol = Prisma.sql`"path"`
 
       try {
         const [funnelRows, pathRows, refRows] = await Promise.all([
           // /free 를 거친 방문자 기준 3단계 교집합 퍼널.
           prisma.$queryRaw<Row[]>(Prisma.sql`
             WITH hub AS (
-              SELECT DISTINCT "visitorId" FROM "PageView"
+              SELECT "visitorId", MIN("createdAt") AS first_hub FROM "PageView"
               WHERE "createdAt" >= ${since} AND "path" = ${HUB}
+              GROUP BY "visitorId"
             ),
-            tool AS (
-              SELECT DISTINCT "visitorId" FROM "PageView"
-              WHERE "createdAt" >= ${since} AND "path" IN (${toolList})
+            hub_tool AS (
+              SELECT p."visitorId", MIN(p."createdAt") AS first_tool FROM "PageView" p
+              JOIN hub h ON h."visitorId" = p."visitorId"
+              WHERE p."createdAt" >= ${since} AND ${toolPathCondition(Prisma.sql`p."path"`)}
+              GROUP BY p."visitorId"
             ),
-            counselor AS (
-              SELECT DISTINCT "visitorId" FROM "PageView"
-              WHERE "createdAt" >= ${since} AND "path" IN (${counselorList})
+            hub_tool_counselor AS (
+              SELECT DISTINCT p."visitorId" FROM "PageView" p
+              JOIN hub h ON h."visitorId" = p."visitorId"
+              JOIN hub_tool t ON t."visitorId" = p."visitorId"
+              WHERE p."createdAt" >= ${since} AND p."path" IN (${counselorList})
+                AND p."createdAt" >= h.first_hub
+                AND p."createdAt" >= t.first_tool
             )
             SELECT
               (SELECT COUNT(*) FROM hub) AS hub,
-              (SELECT COUNT(*) FROM tool WHERE "visitorId" IN (SELECT "visitorId" FROM hub)) AS hub_tool,
-              (SELECT COUNT(*) FROM counselor WHERE "visitorId" IN (SELECT "visitorId" FROM hub)) AS hub_counselor
+              (SELECT COUNT(*) FROM hub_tool) AS hub_tool,
+              (SELECT COUNT(*) FROM hub_tool_counselor) AS hub_counselor
           `),
-          // 경로별 순방문자 / 총조회 (퍼널 경유 무관 — 전체 도달).
+          // 경로별 순방문자 / 총조회 (퍼널 경유 무관 — 전체 도달). 무료 도구의 하위
+          // 경로(띠 궁합 조합, 타로 카드별 등)는 도구 경로 하나로 묶는다. 공유 링크
+          // 도착(/r/{token})도 '/r' 하나로 묶어 공유→유입 루프를 볼 수 있게 한다.
           prisma.$queryRaw<Row[]>(Prisma.sql`
-            SELECT "path",
+            SELECT
+              CASE WHEN "path" LIKE ${`${SHARE_LANDING}/%`} THEN ${SHARE_LANDING}::text
+              ${Prisma.join(
+                FREE_TOOL_PATHS.map(
+                  (p) => Prisma.sql`WHEN "path" LIKE ${`${p}/%`} THEN ${p}::text`
+                ),
+                ' '
+              )} ELSE "path" END AS "path",
               COUNT(DISTINCT "visitorId") AS visitors,
               COUNT(*) AS views
             FROM "PageView"
             WHERE "createdAt" >= ${since}
-              AND "path" IN (${HUB}, ${toolList}, ${counselorList})
-            GROUP BY "path"
+              AND ("path" = ${HUB} OR "path" IN (${counselorList}) OR ${toolPathCondition(pathCol)}
+                OR "path" LIKE ${`${SHARE_LANDING}/%`})
+            GROUP BY 1
             ORDER BY visitors DESC
           `),
           // /free 유입 출처 — 인스타/유튜브 등 외부 채널이 실제로 보내는지.

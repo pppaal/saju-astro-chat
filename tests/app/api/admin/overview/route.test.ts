@@ -28,8 +28,18 @@ vi.mock('@/lib/db/prisma', () => ({
     user: { count: vi.fn(), findMany: vi.fn() },
     tarotReading: { count: vi.fn(), groupBy: vi.fn() },
     counselorChatSession: { count: vi.fn(), groupBy: vi.fn() },
-    bonusCreditPurchase: { aggregate: vi.fn(), count: vi.fn(), groupBy: vi.fn() },
+    creditTransaction: { groupBy: vi.fn() },
+    bonusCreditPurchase: {
+      aggregate: vi.fn(),
+      count: vi.fn(),
+      groupBy: vi.fn(),
+      findMany: vi.fn(),
+    },
   },
+}))
+
+vi.mock('@/lib/admin/packRefunds', () => ({
+  findPackRefunds: vi.fn(async () => new Map()),
 }))
 
 vi.mock('@/lib/auth/admin', () => ({ isAdminUser: vi.fn() }))
@@ -38,6 +48,7 @@ vi.mock('@/lib/logger', () => ({
 }))
 
 import { GET } from '@/app/api/admin/overview/route'
+import { findPackRefunds } from '@/lib/admin/packRefunds'
 import { getServerSession } from '@/lib/auth/session'
 import { prisma } from '@/lib/db/prisma'
 import { isAdminUser } from '@/lib/auth/admin'
@@ -102,9 +113,14 @@ function setupHappyPath(overrides?: {
   )
   vi.mocked(prisma.counselorChatSession.count).mockResolvedValue(0)
   vi.mocked(prisma.tarotReading.groupBy).mockResolvedValue(
-    Array.from({ length: o.activeToday }, (_, i) => ({ userId: `u${i}` })) as any
+    Array.from({ length: o.activeToday }, (_, i) => ({
+      userId: `u${i}`,
+      _count: { id: 1 },
+      _max: { createdAt: new Date() },
+    })) as any
   )
   vi.mocked(prisma.counselorChatSession.groupBy).mockResolvedValue([] as any)
+  vi.mocked(prisma.creditTransaction.groupBy).mockResolvedValue([] as any)
 
   vi.mocked(prisma.bonusCreditPurchase.aggregate).mockResolvedValue({
     _sum: { remaining: o.bonusOutstanding },
@@ -180,6 +196,21 @@ describe('GET /api/admin/overview', () => {
       ])
     })
 
+    it('counts users active today through resumed chats or credit use, once each', async () => {
+      // 15명 타로 + u0 이 상담도 이어서 함(중복) + c1 은 오래된 대화만 이어감 + k1 은 소비만
+      vi.mocked(prisma.counselorChatSession.groupBy).mockResolvedValue([
+        { userId: 'u0', _count: { id: 1 }, _max: { lastMessageAt: new Date() } },
+        { userId: 'c1', _count: { id: 1 }, _max: { lastMessageAt: new Date() } },
+      ] as any)
+      vi.mocked(prisma.creditTransaction.groupBy).mockResolvedValue([
+        { userId: 'k1', _sum: { amount: -3 }, _max: { createdAt: new Date() } },
+      ] as any)
+      const data = (await (await GET(createRequest())).json()).data
+      expect(data.users.activeToday).toBe(17)
+      const chatArgs = vi.mocked(prisma.counselorChatSession.groupBy).mock.calls[0][0] as any
+      expect(chatArgs.where.lastMessageAt.gte).toBeInstanceOf(Date)
+    })
+
     it('returns reading totals and outstanding credit liability', async () => {
       const data = (await (await GET(createRequest())).json()).data
       expect(data.readings.total).toBe(5000)
@@ -201,12 +232,39 @@ describe('GET /api/admin/overview', () => {
       expect(payingWhere.where.stripePaymentId).toEqual({ not: null })
     })
 
-    it('serializes recent signups with ISO dates', async () => {
+    it('reports refunded purchases and paying users net of fully refunded buyers', async () => {
+      const now = Date.now()
+      vi.mocked(findPackRefunds).mockResolvedValueOnce(
+        new Map([
+          ['pi_a', { paymentId: 'pi_a' }],
+          ['pi_b', { paymentId: 'pi_b' }],
+        ]) as any
+      )
+      vi.mocked(prisma.bonusCreditPurchase.findMany).mockResolvedValue([
+        { createdAt: new Date(now - 60 * 1000) }, // 방금 결제 후 환불
+        { createdAt: new Date(now - 20 * 24 * 60 * 60 * 1000) }, // 20일 전 결제
+      ] as any)
+      vi.mocked(prisma.bonusCreditPurchase.groupBy).mockImplementation(async (args: any) => {
+        const n = args?.where?.stripePaymentId?.notIn ? 38 : 40
+        return Array.from({ length: n }, (_, i) => ({ userId: `p${i}` })) as any
+      })
       const data = (await (await GET(createRequest())).json()).data
-      expect(data.recentSignups).toHaveLength(2)
-      expect(data.recentSignups[0]).toMatchObject({ id: 'u1', email: 'a@b.com' })
-      expect(typeof data.recentSignups[0].createdAt).toBe('string')
-      expect(data.recentSignups[1].email).toBeNull()
+      expect(data.users.paying).toBe(40)
+      expect(data.users.payingNet).toBe(38)
+      expect(data.purchases.refunded).toEqual({ total: 2, today: 1, last7d: 1, last30d: 2 })
+      const refundedWhere = vi.mocked(prisma.bonusCreditPurchase.findMany).mock.calls[0][0] as any
+      expect(refundedWhere.where.stripePaymentId).toEqual({ in: ['pi_a', 'pi_b'] })
+    })
+
+    it('returns aggregates only: no customer email or name in the payload', async () => {
+      const res = await GET(createRequest())
+      const text = await res.text()
+      expect(text).not.toContain('a@b.com')
+      expect(JSON.parse(text).data).not.toHaveProperty('recentSignups')
+      // 가입자 조회는 일별 버킷용 createdAt 만 고른다
+      for (const [args] of vi.mocked(prisma.user.findMany).mock.calls) {
+        expect((args as any).select).toEqual({ createdAt: true })
+      }
     })
 
     it('handles a zeroed-out instance', async () => {
@@ -230,7 +288,7 @@ describe('GET /api/admin/overview', () => {
       const data = (await res.json()).data
       expect(res.status).toBe(200)
       expect(data.users.total).toBe(0)
-      expect(data.recentSignups).toEqual([])
+      expect(data.signupsDaily).toHaveLength(30)
     })
   })
 

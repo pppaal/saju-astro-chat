@@ -16,13 +16,16 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { headers } from 'next/headers'
 import { recordCounter } from '@/lib/metrics/index'
+import { enabledLocale } from '@/i18n/localeSwitch'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
 
 async function resolveLocale(): Promise<'ko' | 'en'> {
   const h = await headers()
-  return h.get('x-locale') === 'en' ? 'en' : 'ko'
+  // 로케일 스위치를 거친다 — 영어 전용 중엔 x-locale 이 없어도(비 HTML/RSC 요청) 'en'.
+  // KO 를 다시 켜면 예전 폴백('en' 이 아니면 'ko') 그대로.
+  return enabledLocale(h.get('x-locale'), 'ko')
 }
 
 export async function generateMetadata(): Promise<Metadata> {
