@@ -59,6 +59,21 @@ export function moonRangeOverBirthDay(input: MoonRangeInput): MoonDayRange | nul
   }
 }
 
+/**
+ * 출생일에 달이 사인을 넘을 때, 하루 중 더 오래 머문 사인과 그 비율(%) — 사인이 같으면 null.
+ * 하루 안 달 속도 변화는 몇 % 이내라 호(arc) 비율 ≈ 시간 비율로 본다(그래서 출력은 '~'). 범위 자체의
+ * 사실(판정 없음): 시각을 모를 때 어느 사인일 가능성이 더 큰지 모델이 스스로 말하게 하는 재료(O1).
+ */
+export function moonDayMajority(r: MoonDayRange): { sign: string; pct: number } | null {
+  if (r.start.sign === r.end.sign) return null
+  const span = (((r.end.longitude - r.start.longitude) % 360) + 360) % 360
+  if (!(span > 0)) return null
+  const inStart = Math.min(1, Math.max(0, (30 - (r.start.longitude % 30)) / span))
+  return inStart >= 0.5
+    ? { sign: r.start.sign, pct: Math.round(inStart * 100) }
+    : { sign: r.end.sign, pct: Math.round((1 - inStart) * 100) }
+}
+
 /** "Gemini 19°32'" 꼴 — 분은 두 자리. sign 은 호출자가 로케일로 바꿔 넘긴다. */
 export function formatMoonPoint(p: MoonPoint, sign: string = p.sign): string {
   return `${sign} ${p.degree}°${String(p.minute).padStart(2, '0')}'`

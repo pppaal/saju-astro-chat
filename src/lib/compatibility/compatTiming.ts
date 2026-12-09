@@ -30,8 +30,10 @@ import {
 } from '@/lib/destiny/eclipseRows'
 import {
   dropPrintedExacts,
+  formatMoonArcLines,
   formatStationsLine,
   formatTransitRows,
+  moonArcHits,
   printedExactKeys,
   skyExactsFor,
   slowExactRowsByBody,
@@ -311,6 +313,9 @@ export async function buildCompatTiming(input: CompatTimingInput): Promise<Compa
       undefined
     )
 
+    // 세운 줄이 이미 두 사람의 본명 관계를 실은 간지 — 같은 간지의 향후 월운 줄은 다시 적지 않고
+    // 그 세운 줄을 가리킨다(R8: 한 사실은 한 번 — 같은 relTail 이라 바이트까지 같다).
+    const annualPrinted = new Set<string>()
     // C3 — 세운(지금 + 다음): 그 간지 × 각자 본명 관계 + 그 해 시작일의 각자 대운과의 관계.
     guard(
       'annual',
@@ -318,6 +323,7 @@ export async function buildCompatTiming(input: CompatTimingInput): Promise<Compa
         const at = windowAt((r) => yearWindows(r, tz), today)
         if (!at) return
         const yearsOf: PeriodWindow[] = [at.w, ...(at.next ? [at.next] : [])]
+        for (const y of yearsOf) annualPrinted.add(`${y.stem}${y.branch}`)
         out.push(
           `${L('세운', 'annual')} ${at.w.sajuYear} ${at.w.stem}${at.w.branch}${from(at.w.startDate)}${at.next ? next(`${at.next.sajuYear} ${at.next.stem}${at.next.branch}`, at.next.startDate) : ''}`
         )
@@ -361,10 +367,21 @@ export async function buildCompatTiming(input: CompatTimingInput): Promise<Compa
               'months ahead (start date · month pillar · A | B relations to natal):'
             )
           )
-          for (const w of ahead)
+          for (const w of ahead) {
+            const gz = `${w.stem}${w.branch}`
+            if (annualPrinted.has(gz)) {
+              out.push(
+                L(
+                  `  ${w.startDate} ${gz} A·B: 위 세운 ${gz} 줄과 같은 원국 관계`,
+                  `  ${w.startDate} ${gz} A, B: same natal relations as the annual ${gz} row above`
+                )
+              )
+              continue
+            }
             out.push(
-              `  ${w.startDate} ${w.stem}${w.branch} ${S.map((s) => `${s.label}: ${relTail(s, w.stem, w.branch)}`).join(' | ')}`
+              `  ${w.startDate} ${gz} ${S.map((s) => `${s.label}: ${relTail(s, w.stem, w.branch)}`).join(' | ')}`
             )
+          }
         }
       },
       undefined
@@ -475,6 +492,28 @@ export async function buildCompatTiming(input: CompatTimingInput): Promise<Compa
         },
         undefined
       )
+      // 시간 미상 쪽 — ~달은 정확각 목록에서 빠지므로 범위 창으로(F2, 운명상담사와 같은 줄).
+      // 범위는 그 사람 출생 tz 의 출생일 하루, 날짜는 궁합의 시계 하나(tz).
+      if (a.p.timeUnknown)
+        guard(
+          '~Moon range windows',
+          () => {
+            const lines = formatMoonArcLines(
+              moonArcHits({
+                birthDate: a.p.birthDate,
+                latitude: a.p.astro!.latitude,
+                longitude: a.p.astro!.longitude,
+                birthTz: a.p.birthTz,
+                rowTz: tz,
+                today,
+              }),
+              lang,
+              a.p.label
+            )
+            if (lines.length) out.push(...lines)
+          },
+          undefined
+        )
     }
     if (stationsLine) out.push(stationsLine)
   }

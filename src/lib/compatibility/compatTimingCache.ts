@@ -15,7 +15,8 @@ import { ENGINE_VERSION_TAG } from '@/lib/cache/engineVersions'
 import { logger } from '@/lib/logger'
 import type { CompatTimingResult } from './compatTiming'
 
-export const COMPAT_TIMING_FORMAT_VERSION = 'v1'
+// v1→v2: 다음 세운과 같은 월운 줄은 세운 줄을 가리킴, 시간 미상 쪽 ~달 범위 트랜짓 창 줄.
+export const COMPAT_TIMING_FORMAT_VERSION = 'v2'
 const NEGATIVE_TTL_SEC = 60
 
 export interface CompatTimingKeyPerson {

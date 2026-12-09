@@ -254,6 +254,40 @@ export function transitItems(
  * `  Jupiter(t): [square] Fortune <d> R, <d> · [trine] Sun/~Venus <d>`.
  * One item per (aspect, target); targets sharing every date are grouped `Sun/~Venus`.
  */
+/**
+ * Time-unknown `~Moon` range windows (F2) — `  Neptune(t) [square] ~Moon: in range now · leaves
+ * range 2027-01-25 · noon exact 2027-04-23 R` under `slow transits to ~Moon (…):`.
+ */
+export interface MoonArcRow {
+  body: string
+  aspect: string
+  inAtStart: boolean
+  events: Array<{ kind: 'enter' | 'leave' | 'noonExact'; ymd: string; retro: boolean }>
+  raw: string
+}
+
+export function moonArcRow(line: string): MoonArcRow | null {
+  const m = /^\s*(\w+)\(t\) \[(\w+)\] ~Moon: (.*)$/.exec(line)
+  if (!m) return null
+  const events: MoonArcRow['events'] = []
+  let inAtStart = false
+  for (const part of m[3].split(' · ')) {
+    const p = part.trim()
+    if (p === 'in range now') {
+      inAtStart = true
+      continue
+    }
+    const e = new RegExp(`^(enters range|leaves range|noon exact) (${D})( R)?$`).exec(p)
+    if (!e) continue
+    const kind = e[1] === 'enters range' ? 'enter' : e[1] === 'leaves range' ? 'leave' : 'noonExact'
+    events.push({ kind, ymd: e[2], retro: !!e[3] })
+  }
+  return { body: m[1], aspect: m[2], inAtStart, events, raw: line.trim() }
+}
+
+const moonArcRows = (rows: string[]): MoonArcRow[] =>
+  rows.map(moonArcRow).filter((r): r is MoonArcRow => !!r)
+
 export function slowByBodyItems(line: string): TransitItem[] {
   const m = new RegExp(`^\\s*(${BODY})\\(t\\): (.*)$`).exec(line)
   if (!m) return []
@@ -363,8 +397,18 @@ export interface MonthRow {
   /** `void X` branches flagged on the row (destiny) or per side (compat). */
   voids: string[]
   voidSides?: { A: boolean; B: boolean }
+  /**
+   * R8 pointer row: the month pillar equals the (next) annual pillar, so the row points at the
+   * annual row instead of repeating its relations — `same natal relations as next annual 丁未
+   * above` (destiny) / `A, B: same natal relations as the annual 丙午 row above` (compat).
+   */
+  sameAsAnnual?: string
   raw: string
 }
+
+const SAME_AS_ANNUAL = new RegExp(
+  `same natal relations as (?:the )?(?:next )?annual (${P})(?: row)? above`
+)
 
 export function monthRow(line: string): MonthRow | null {
   const m = new RegExp(`^\\s*(${D}) (${P})(?: \\(([^)]*)\\))?:? ?(.*)$`).exec(line)
@@ -377,6 +421,11 @@ export function monthRow(line: string): MonthRow | null {
     relations: rest,
     voids: [...rest.matchAll(new RegExp(`\\bvoid ([${BRANCHES}])`, 'g'))].map((v) => v[1]),
     raw: line.trim(),
+  }
+  const same = SAME_AS_ANNUAL.exec(rest)
+  if (same) {
+    row.sameAsAnnual = same[1]
+    return row
   }
   const sides = /^A(?: \([^)]*\))?:? (.*?) \| B(?: \([^)]*\))?:? (.*)$/.exec(rest)
   if (sides) {
@@ -544,6 +593,8 @@ export interface DestinyParsed {
   transits: TransitItem[]
   fastExacts: TransitItem[]
   slowExacts: TransitItem[]
+  /** Time-unknown `~Moon` range windows (empty when the birth time is known). */
+  moonArc: MoonArcRow[]
   stations: StationItem[]
   stationLines: number
   eclipses: EclipseRow[]
@@ -650,6 +701,7 @@ export function parseDestiny(stableContext: string, dailyContext: string): Desti
     return d ? transitItems(l, 'fast', d[1]) : []
   })
   const slowExacts = subBlock(timing, /^slow exacts\b/).rows.flatMap(slowByBodyItems)
+  const moonArc = moonArcRows(subBlock(timing, /^slow transits to ~Moon\b/).rows)
   const stationLinesAll = timing.filter((l) => /^stations\b/.test(l.trim()))
   const stations = stationLinesAll.flatMap(stationItems)
   const eclipses = subBlock(timing, /^eclipses\b/)
@@ -716,6 +768,7 @@ export function parseDestiny(stableContext: string, dailyContext: string): Desti
     transits,
     fastExacts,
     slowExacts,
+    moonArc,
     stations,
     stationLines: stationLinesAll.length,
     eclipses,
@@ -778,6 +831,8 @@ export interface CompatParsed {
   stations: StationItem[]
   stationLines: number
   slow: { A: TransitItem[]; B: TransitItem[] }
+  /** Per person: time-unknown `~Moon` range windows (`A slow transits to ~Moon (…):`). */
+  moonArc: { A: MoonArcRow[]; B: MoonArcRow[] }
 }
 
 function natalCoreSide(line: string): NatalCoreSide {
@@ -861,7 +916,7 @@ export function parseCompat(text: string): CompatParsed {
     .filter((r): r is EclipseRow => !!r)
   const stationLinesAll = timing.filter((l) => /^stations\b/.test(l.trim()))
   const sideRows = (k: 'A' | 'B') => [
-    ...subBlock(timing, new RegExp(`^${k} slow transits\\b`)).rows.flatMap((l) =>
+    ...subBlock(timing, new RegExp(`^${k} slow transits\\b(?! to ~Moon)`)).rows.flatMap((l) =>
       transitItems(l, 'inorb')
     ),
     ...subBlock(timing, new RegExp(`^${k} slow exacts\\b`)).rows.flatMap(slowByBodyItems),
@@ -903,6 +958,10 @@ export function parseCompat(text: string): CompatParsed {
     stations: stationLinesAll.flatMap(stationItems),
     stationLines: stationLinesAll.length,
     slow: { A: sideRows('A'), B: sideRows('B') },
+    moonArc: {
+      A: moonArcRows(subBlock(timing, /^A slow transits to ~Moon\b/).rows),
+      B: moonArcRows(subBlock(timing, /^B slow transits to ~Moon\b/).rows),
+    },
   }
 }
 

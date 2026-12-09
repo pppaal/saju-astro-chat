@@ -51,7 +51,7 @@ describeRealEphemeris('counselor natal Moon range when birth time is unknown (R2
   it('EN: range line, ~ on Moon aspects, legend explains ~, V1 group names', async () => {
     const { stable, daily } = await buildDestinyContext(C, NOW, 'en', undefined, ASTRO_ONLY)
     expect(stable).toContain(
-      "  Moon~ Gemini 19°32'–Cancer 2°08' over the birth day (noon Gemini 25°52')"
+      "  Moon~ Gemini 19°32'–Cancer 2°08' over the birth day (noon Gemini 25°52'; ~83% of the day in Gemini)"
     )
     // 사인이 바뀌는 날이라 위계 태그를 달지 않는다.
     expect(stable).not.toMatch(/^ {2}Moon~ .*\[(domicile|exaltation|detriment|fall)\]/m)
@@ -81,7 +81,9 @@ describeRealEphemeris('counselor natal Moon range when birth time is unknown (R2
 
   it('KO pair: 달~ 범위, ~달 각, 범례 ~', async () => {
     const { stable } = await buildDestinyContext(C, NOW, 'ko', undefined, ASTRO_ONLY)
-    expect(stable).toContain("  달~ 쌍둥이 19°32'–게 2°08' (출생일 범위, 정오 쌍둥이 25°52')")
+    expect(stable).toContain(
+      "  달~ 쌍둥이 19°32'–게 2°08' (출생일 범위, 정오 쌍둥이 25°52'; 하루의 ~83% 쌍둥이)"
+    )
     expect(stable).toContain('본명 근접각 (0-2°):')
     expect(stable).toContain('본명 넓은각 (2-5°):')
     expect(stable).toContain('  ~달 [대립] 토성 0.4°')

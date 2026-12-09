@@ -7,6 +7,7 @@
  *  A5 natalStability — 시간 미상 일주 대안(C 1988-08-08: 00:32 전이면 甲午)
  *  D1 pickTransitHits — 느린 행성 줄은 캡 없음, 달 한 줄, 빠른 행성만 캡
  *  D6/D7 formatFast/Slow/Stations — 날짜별·쌍별 줄, R 표지, 같은 날짜 대상 묶음, 중복 제거
+ *  F2/O1 ~달 범위 — inArc(0°/360° 넘는 호), 범위 창 줄 포맷(ko/en), 다수 사인 비율
  */
 import { describe, it, expect } from 'vitest'
 import {
@@ -21,12 +22,14 @@ import { formatPillarAlt, natalPillarStability } from '@/lib/destiny/natalStabil
 import {
   dropPrintedExacts,
   formatFastExactLines,
+  formatMoonArcLines,
   formatSlowExactLines,
   formatStationsLine,
   pickTransitHits,
   printedExactKeys,
 } from '@/lib/destiny/counselorTiming'
-import type { ExactHit, StationHit } from '@/lib/destiny/skyScan'
+import { inArc, type ExactHit, type RangeHit, type StationHit } from '@/lib/destiny/skyScan'
+import { moonDayMajority, type MoonPoint } from '@/lib/destiny/natalMoonRange'
 
 describe('A1 fullDate', () => {
   it('ymdInTz reads the civil date of an instant in the zone', () => {
@@ -298,5 +301,73 @@ describe('D6 / D7 exact and station lines', () => {
       'Sun|2027-12-01',
       'Mercury|2026-12-14',
     ])
+  })
+})
+
+describe('F2 / O1 — time-unknown ~Moon range', () => {
+  it('inArc: forward arc from start to end, including one that wraps past 0°', () => {
+    expect(inArc(80, { startLon: 79.5, endLon: 92.1 })).toBe(true)
+    expect(inArc(79.4, { startLon: 79.5, endLon: 92.1 })).toBe(false)
+    expect(inArc(92.2, { startLon: 79.5, endLon: 92.1 })).toBe(false)
+    // Pisces 25° → Aries 7°
+    expect(inArc(357, { startLon: 355, endLon: 7 })).toBe(true)
+    expect(inArc(3, { startLon: 355, endLon: 7 })).toBe(true)
+    expect(inArc(10, { startLon: 355, endLon: 7 })).toBe(false)
+    expect(inArc(350, { startLon: 355, endLon: 7 })).toBe(false)
+  })
+
+  it('formatMoonArcLines: legend + one row per body/aspect, slow-body order, full dates, R on retro', () => {
+    const hits: RangeHit[] = [
+      {
+        body: 'Saturn',
+        aspect: 'sextile',
+        inAtStart: false,
+        events: [
+          { kind: 'enter', instantMs: 3, ymd: '2027-04-23' },
+          { kind: 'noonExact', instantMs: 4, ymd: '2027-06-21', retro: false },
+          { kind: 'noonExact', instantMs: 5, ymd: '2027-09-29', retro: true },
+        ],
+      },
+      {
+        body: 'Jupiter',
+        aspect: 'square',
+        inAtStart: true,
+        events: [{ kind: 'leave', instantMs: 2, ymd: '2027-01-25' }],
+      },
+    ]
+    const en = formatMoonArcLines(hits, 'en')
+    expect(en[0]).toMatch(/^slow transits to ~Moon \(12 months; in range = exact to some point/)
+    expect(en.slice(1)).toEqual([
+      '  Jupiter(t) [square] ~Moon: in range now · leaves range 2027-01-25',
+      '  Saturn(t) [sextile] ~Moon: enters range 2027-04-23 · noon exact 2027-06-21 · noon exact 2027-09-29 R',
+    ])
+    const ko = formatMoonArcLines(hits, 'ko', 'A')
+    expect(ko[0]).toMatch(/^A ~달 느린 트랜짓 \(12개월;/)
+    expect(ko[1]).toContain('지금 범위 안 · 범위 이탈 2027-01-25')
+    expect(ko[2]).toContain('범위 진입 2027-04-23 · 정오 정확 2027-06-21 · 정오 정확 2027-09-29 R')
+    expect(formatMoonArcLines([], 'en')).toEqual([])
+    // raw rows only — no verdict words
+    expect(en.join('\n')).not.toMatch(/\b(good|bad|lucky|favorable|auspicious|strong)\b/i)
+  })
+
+  it('moonDayMajority: the sign holding most of the birth-day range, by arc share', () => {
+    const pt = (lon: number): MoonPoint => ({
+      sign: ['Gemini', 'Cancer'][Math.floor(lon / 30) - 2],
+      degree: Math.floor(lon % 30),
+      minute: 0,
+      longitude: lon,
+    })
+    // Gemini 19°32' → Cancer 2°08': 10.47° of 12.6° in Gemini
+    expect(moonDayMajority({ start: pt(79.533), end: pt(92.133), noon: pt(85.87) })).toEqual({
+      sign: 'Gemini',
+      pct: 83,
+    })
+    // Gemini 29°10' → Cancer 11°12': almost all in Cancer
+    expect(moonDayMajority({ start: pt(89.167), end: pt(101.2), noon: pt(95.17) })).toEqual({
+      sign: 'Cancer',
+      pct: 93,
+    })
+    // same sign all day → nothing to add
+    expect(moonDayMajority({ start: pt(92), end: pt(105), noon: pt(98) })).toBeNull()
   })
 })

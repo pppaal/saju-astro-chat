@@ -142,7 +142,7 @@ describe('compatTimingCache — v1 key and TTL', () => {
     mockSet.mockReset()
   })
 
-  it('key = compat:timing:v1:<engine>:<lang>:<src>:<fpA>|<fpB>:<viewerTz>:<localDate>', () => {
+  it('key = compat:timing:v2:<engine>:<lang>:<src>:<fpA>|<fpB>:<viewerTz>:<localDate>', () => {
     const k = compatTimingCacheKey({
       lang: 'en',
       saju: true,
@@ -152,9 +152,9 @@ describe('compatTimingCache — v1 key and TTL', () => {
       viewerTz: 'America/Los_Angeles',
       localDate: '2026-12-06',
     })
-    expect(COMPAT_TIMING_FORMAT_VERSION).toBe('v1')
+    expect(COMPAT_TIMING_FORMAT_VERSION).toBe('v2')
     expect(k).toMatch(
-      /^compat:timing:v1:[^:]+:en:s11:1995-03-10\|12:00\|female\|America\/Los_Angeles\|34\.05\|-118\.24\|tU\|cU\|1992-07-21\|19:45\|male\|Europe\/London\|51\.5\|-0\.13\|tK\|cK:America\/Los_Angeles:2026-12-06$/
+      /^compat:timing:v2:[^:]+:en:s11:1995-03-10\|12:00\|female\|America\/Los_Angeles\|34\.05\|-118\.24\|tU\|cU\|1992-07-21\|19:45\|male\|Europe\/London\|51\.5\|-0\.13\|tK\|cK:America\/Los_Angeles:2026-12-06$/
     )
     // 다음 날·다른 시계·소스·언어는 다른 키.
     const base = {

@@ -165,9 +165,14 @@ run('destiny render: saju timing (A1, A2, daeun)', () => {
           /^[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]$/
         )
         const voids = saju.voidPair(day)
+        const nextAnnualRel = d.annual?.next?.relations ?? ''
         for (const r of [...d.daily, ...d.monthsAhead]) {
           const want = voids.includes(r.pillar[1]) ? [r.pillar[1]] : []
-          expect(r.voids, r.raw).toEqual(want)
+          // R8 pointer row: the void flag lives on the next-annual row it points to.
+          const got = r.sameAsAnnual
+            ? [...nextAnnualRel.matchAll(/\bvoid (\S)/g)].map((v) => v[1])
+            : r.voids
+          expect(got, r.raw).toEqual(want)
         }
       })
 
@@ -181,9 +186,22 @@ run('destiny render: saju timing (A1, A2, daeun)', () => {
         }
         expect(natal.year && natal.month && natal.day, 'natal year/month/day pillars').toBeTruthy()
         const a = d.annual!
+        // R8: a month row whose pillar equals the next annual pillar points at that row (whose
+        // tokens are checked below) instead of repeating them; it must point at the right pillar.
+        const pointers = d.monthsAhead.filter((r) => r.sameAsAnnual)
+        for (const r of pointers) {
+          expect(r.sameAsAnnual, r.raw).toBe(r.pillar)
+          expect(r.pillar, r.raw).toBe(a.next!.pillar)
+        }
+        expect(
+          d.monthsAhead.filter((r) => !r.sameAsAnnual && r.pillar === a.next!.pillar),
+          'a month equal to the next annual pillar is printed as a pointer row'
+        ).toEqual([])
         const rows: Array<[string, string, string]> = [
           [a.next!.pillar, a.next!.relations ?? '', a.raw],
-          ...d.monthsAhead.map((r) => [r.pillar, r.relations, r.raw] as [string, string, string]),
+          ...d.monthsAhead
+            .filter((r) => !r.sameAsAnnual)
+            .map((r) => [r.pillar, r.relations, r.raw] as [string, string, string]),
           ...d.daily.map((r) => [r.pillar, r.relations, r.raw] as [string, string, string]),
         ]
         const issues = rows.flatMap(([luck, tail, raw]) =>

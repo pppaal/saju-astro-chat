@@ -25,7 +25,7 @@ import { logger } from '@/lib/logger'
 import { isPlaceUnreliable } from '@/lib/astrology/foundation/placeMask'
 import type { Chart } from '@/lib/astrology/foundation/types'
 import { timingLabels } from '@/lib/destiny/astroSlim'
-import { formatMoonPoint, type MoonDayRange } from '@/lib/destiny/natalMoonRange'
+import { formatMoonPoint, moonDayMajority, type MoonDayRange } from '@/lib/destiny/natalMoonRange'
 import { formatPillarAlt, natalPillarStability } from '@/lib/destiny/natalStability'
 import { ymdInTz } from '@/lib/destiny/fullDate'
 import { buildCompatTiming } from '@/lib/compatibility/compatTiming'
@@ -111,7 +111,14 @@ function moonSpan(r: MoonDayRange, lang: Lang): string {
   const lab = (x: string) => timingLabels.sign(x, lang)
   if (r.start.sign === r.end.sign) return `${lab(r.start.sign)} ${r.start.degree}°–${r.end.degree}°`
   const noon = lang === 'en' ? 'noon' : '정오'
-  return `${formatMoonPoint(r.start, lab(r.start.sign))}–${formatMoonPoint(r.end, lab(r.end.sign))} (${noon} ${formatMoonPoint(r.noon, lab(r.noon.sign))})`
+  // 사인을 넘는 날은 더 오래 머문 사인과 하루 중 비율(O1).
+  const maj = moonDayMajority(r)
+  const majTxt = maj
+    ? lang === 'en'
+      ? `; ~${maj.pct}% of the day in ${lab(maj.sign)}`
+      : `; 하루의 ~${maj.pct}% ${lab(maj.sign)}`
+    : ''
+  return `${formatMoonPoint(r.start, lab(r.start.sign))}–${formatMoonPoint(r.end, lab(r.end.sign))} (${noon} ${formatMoonPoint(r.noon, lab(r.noon.sign))}${majTxt})`
 }
 
 /**

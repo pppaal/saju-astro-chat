@@ -27,6 +27,7 @@ import {
 import { halfHarmonyOf } from '@/lib/saju/relationTables'
 import {
   formatMoonPoint,
+  moonDayMajority,
   moonRangeOverBirthDay,
   variesOverBirthDay,
 } from '@/lib/destiny/natalMoonRange'
@@ -703,10 +704,14 @@ export async function buildDestinyContext(
           const n = formatMoonPoint(moonRange.noon, sgn(moonRange.noon.sign))
           // 사인이 하루 안에 바뀌면 위계도 바뀌므로 그때는 위계 태그를 싣지 않는다.
           const dg = moonRange.start.sign === moonRange.end.sign ? dgTag : ''
+          // 사인을 넘는 날은 더 오래 머문 사인과 하루 중 비율(O1).
+          const maj = moonDayMajority(moonRange)
+          const majKo = maj ? `; 하루의 ~${maj.pct}% ${sgn(maj.sign)}` : ''
+          const majEn = maj ? `; ~${maj.pct}% of the day in ${sgn(maj.sign)}` : ''
           posLines.push(
             L(
-              `  ${pl(p.name)}~ ${a}–${b} (출생일 범위, 정오 ${n})${dg}`,
-              `  ${pl(p.name)}~ ${a}–${b} over the birth day (noon ${n})${dg}`
+              `  ${pl(p.name)}~ ${a}–${b} (출생일 범위, 정오 ${n}${majKo})${dg}`,
+              `  ${pl(p.name)}~ ${a}–${b} over the birth day (noon ${n}${majEn})${dg}`
             )
           )
           continue
@@ -876,6 +881,7 @@ export async function buildDestinyContext(
         ...astroDated.transits,
         ...astroDated.fastExacts,
         ...astroDated.slowExacts,
+        ...astroDated.moonArc,
         astroDated.stations ?? '',
         cur,
         profLine,
@@ -1484,9 +1490,12 @@ function buildSajuSection(
   // 어긋났다. 날짜 창은 立春·節 instant 를 출생 tz 민용 날짜로 읽은 캘린더 셀과 같은 값
   // (yearWindows/monthWindows — pillarsForLocalDate 와 같은 절입 목록).
   // 다음 세운은 십성과 본명 관계까지(D4) — 다음 월운의 관계는 ## 향후 월운 첫 줄(D5).
+  // 다음 세운 줄이 본명 관계를 실은 간지 — ## MONTHS AHEAD 의 같은 간지 줄은 그 줄을 가리킨다(R8).
+  let nextAnnualGz = ''
   if (current?.seun) {
     const wp = windowPair(current.seun, (r) => yearWindows(r, tz))
     const n = wp?.next
+    if (n) nextAnnualGz = `${n.stem}${n.branch}`
     const nextAnnual = n
       ? L(
           ` · 다음 ${n.sajuYear} ${n.stem}${n.branch} (${tenGodsPair(day, n.stem, n.branch, locale, { honjap: true })}) ${n.startDate}부터 · ${n.stem}${n.branch} 원국 관계: ${relTail(n.stem, n.branch, '없음')}`,
@@ -1629,10 +1638,17 @@ function buildSajuSection(
   // 월운 줄과 cross 에만(R8).
   const monthRows = monthTimelineWindows(todayIso, tz, 365)
     .filter((w) => !w.isCurrent && w.startDate > todayIso)
-    .map(
-      (w) =>
-        `${w.startDate} ${w.stem}${w.branch} (${tenGodsPair(day, w.stem, w.branch, locale)}): ${relTail(w.stem, w.branch)}`
-    )
+    .map((w) => {
+      const gz = `${w.stem}${w.branch}`
+      const rel =
+        gz === nextAnnualGz
+          ? L(
+              `위 다음 세운 ${gz} 원국 관계와 같음`,
+              `same natal relations as next annual ${gz} above`
+            )
+          : relTail(w.stem, w.branch)
+      return `${w.startDate} ${gz} (${tenGodsPair(day, w.stem, w.branch, locale)}): ${rel}`
+    })
   const pillarsEn = includeHour ? 'year/month/day/hour' : 'year/month/day'
   const pillarsKo = includeHour ? '년/월/일/시' : '년/월/일'
   const monthsAhead = monthRows.length

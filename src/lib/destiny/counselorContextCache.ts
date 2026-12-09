@@ -284,7 +284,8 @@ export async function ensureCounselorContext(
   // 빠른/느린 정확각·정지 목록, ## MONTHS AHEAD, 다음 세운 관계, 프로펙션·ZR 다음 기간,
   // 시간 미상 기둥 안정성(일주 대안) 줄.
   // v16→v17: '오늘' = 출생 tz 의 민용 날짜(보는 사람 날짜가 다르면 머리줄에 병기, DAILY 는 둘 중
-  // 이른 날부터), DAILY 14일.
+  // 이른 날부터), DAILY 14일, 다음 세운과 같은 월운 줄은 세운 줄을 가리킴, 시간 미상 ~달 범위
+  // 트랜짓 창 줄 + 달 범위의 다수 사인 비율.
   const stableCtxKey = `counselor:ctx:stable:${COUNSELOR_CTX_FORMAT_VERSION}:${ENGINE_VERSION_TAG}:${lang}:${srcTag}:${userId}:${birthFingerprint(body)}:${hourUnknown ? 'tU' : 'tK'}:${cityUnknown ? 'cU' : 'cK'}:${userTz}`
   const dailyCtxKey = `counselor:ctx:daily:${COUNSELOR_CTX_FORMAT_VERSION}:${ENGINE_VERSION_TAG}:${lang}:${srcTag}:${userId}:${birthFingerprint(body)}:${hourUnknown ? 'tU' : 'tK'}:${cityUnknown ? 'cU' : 'cK'}:${userTz}:${localDateKey}`
 

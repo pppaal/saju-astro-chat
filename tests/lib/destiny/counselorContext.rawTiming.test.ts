@@ -339,7 +339,11 @@ describe('D4 / D5 / D8 — next annual relations and ## MONTHS AHEAD', () => {
     )
     expect(en.split('\n')[0]).toContain('relations to natal year/month/day)')
     expect(en).not.toMatch(/\bhour\b/)
-    expect(en).toContain('2027-07-07 丁未 (Eating God/Indirect Wealth): no natal relation')
+    expect(en).toContain('2027-08-08 戊申 (Direct Wealth/Direct Officer): no natal relation')
+    // 다음 세운(丁未)과 같은 월주는 관계를 되풀이하지 않고 세운 줄을 가리킨다.
+    expect(en).toContain(
+      '2027-07-07 丁未 (Eating God/Indirect Wealth): same natal relations as next annual 丁未 above'
+    )
     const ko = section(
       (await buildDestinyContext(C, DEC7, 'ko', undefined, SAJU_ONLY)).daily,
       '## 향후 월운'
@@ -347,7 +351,8 @@ describe('D4 / D5 / D8 — next annual relations and ## MONTHS AHEAD', () => {
     expect(ko.split('\n')[0]).toBe(
       '## 향후 월운 (절입일 월주 (십성, 일간 乙 기준): 원국 년/월/일 관계)'
     )
-    expect(ko).toContain('2027-07-07 丁未 (식신/편재): 원국 관계 없음')
+    expect(ko).toContain('2027-08-08 戊申 (정재/정관): 원국 관계 없음')
+    expect(ko).toContain('2027-07-07 丁未 (식신/편재): 위 다음 세운 丁未 원국 관계와 같음')
     expect(ko).toContain('2027-04-05 甲辰 (겁재/정재): 辰辰 형 년 · 甲庚 충 월 · 공망 辰')
   })
 

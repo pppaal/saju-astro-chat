@@ -44,17 +44,19 @@ import {
   type PlanetBase,
 } from '@/lib/astrology/foundation/types'
 import { timingLabels } from '@/lib/destiny/astroSlim'
-import { variesOverBirthDay } from '@/lib/destiny/natalMoonRange'
+import { moonRangeOverBirthDay, variesOverBirthDay } from '@/lib/destiny/natalMoonRange'
 import { addDaysYmd, dayStartUtcMs, ymdInTz } from '@/lib/destiny/fullDate'
 import {
   bodyAt,
   FAST_BODIES,
+  findArcWindows,
   findExacts,
   findStations,
   natalTargets,
   slowBodies,
   STATION_BODIES,
   type ExactHit,
+  type RangeHit,
   type StationHit,
 } from '@/lib/destiny/skyScan'
 import { logger } from '@/lib/logger'
@@ -110,6 +112,8 @@ export interface CounselorAstroTiming {
   fastExacts: string[]
   /** 머리말 + 느린 행성 12개월 정확각(천체·각·대상별 한 줄). */
   slowExacts: string[]
+  /** 출생시각 미상 — 느린 천체 × ~달 범위 창(머리말 + 줄). 시각을 알면 빈 배열. */
+  moonArc: string[]
   /** 12개월 정지 한 줄. */
   stations: string | null
   zr: string | null
@@ -524,6 +528,71 @@ export function formatSlowExactLines(hits: ExactHit[], locale: Locale, _today?: 
   ]
 }
 
+/**
+ * 출생시각 미상 ~달 트랜짓 창(F2, 순수) — 달은 출생일 하루 12°+ 를 움직여 정확 날짜 목록(natalTargets)
+ * 에서 빠진다. 대신 느린 천체가 그 범위의 *어느 점*과 각을 이루는 동안을 창으로 적는다: 창 시작에
+ * 이미 안이면 'in range now', 들어오고 나가는 날, 정오 값(다른 ~ 점과 같은 기준)과의 정확 날짜.
+ * 'leaves range' 가 없으면 12개월 끝까지 범위 안이다(머리말). 판정 없음.
+ *   '  Neptune(t) [square] ~Moon: in range now · noon exact 2027-04-23'
+ */
+export function formatMoonArcLines(hits: RangeHit[], locale: Locale, label = ''): string[] {
+  if (!hits.length) return []
+  const L = (ko: string, en: string) => (locale === 'ko' ? ko : en)
+  const order = slowBodies()
+  const first = (h: RangeHit) => (h.inAtStart ? -Infinity : (h.events[0]?.instantMs ?? Infinity))
+  const rows = [...hits]
+    .sort((a, b) => order.indexOf(a.body) - order.indexOf(b.body) || first(a) - first(b))
+    .map((h) => {
+      const parts: string[] = h.inAtStart ? [L('지금 범위 안', 'in range now')] : []
+      for (const e of h.events) {
+        if (e.kind === 'enter') parts.push(L(`범위 진입 ${e.ymd}`, `enters range ${e.ymd}`))
+        else if (e.kind === 'leave') parts.push(L(`범위 이탈 ${e.ymd}`, `leaves range ${e.ymd}`))
+        else parts.push(L(`정오 정확 ${e.ymd}`, `noon exact ${e.ymd}`) + (e.retro ? ' R' : ''))
+      }
+      return `  ${point(h.body, locale)}(t) ${timingLabels.aspect(h.aspect, locale)} ~${point('Moon', locale)}: ${parts.join(' · ')}`
+    })
+  const who = label ? `${label} ` : ''
+  return [
+    L(
+      `${who}~달 느린 트랜짓 (12개월; 범위 안 = 출생일 ~달 범위의 어느 점과 정확한 각, 범위 이탈이 없으면 12개월 끝까지 안; 정오 정확 = 정오 값과의 정확):`,
+      `${who}slow transits to ~Moon (12 months; in range = exact to some point of the birth-day ~Moon range, no "leaves range" = in range to the end; noon exact = exact to its noon value):`
+    ),
+    ...rows,
+  ]
+}
+
+/**
+ * ~달 창 원자료(F2) — 출생일의 달 범위(출생 tz 00:00→23:59)와 느린 천체의 하늘 표본(skyScan 메모 공유).
+ * 날짜는 줄의 시계(rowTz). 천체력 실패면 빈 배열.
+ */
+export function moonArcHits(input: {
+  birthDate: string
+  latitude: number
+  longitude: number
+  birthTz: string
+  rowTz: string
+  today: string
+}): RangeHit[] {
+  const [y, m, d] = input.birthDate.split('-').map(Number)
+  const range = moonRangeOverBirthDay({
+    year: y,
+    month: m,
+    date: d,
+    latitude: input.latitude,
+    longitude: input.longitude,
+    timeZone: input.birthTz,
+  })
+  if (!range) return []
+  const arc = {
+    startLon: range.start.longitude,
+    endLon: range.end.longitude,
+    noonLon: range.noon.longitude,
+  }
+  const from = dayStartUtcMs(input.today, input.rowTz)
+  const to = dayStartUtcMs(addDaysYmd(input.today, SLOW_EXACT_DAYS), input.rowTz)
+  return slowBodies().flatMap((b) => findArcWindows(b, arc, from, to, input.rowTz))
+}
+
 /** 12개월 정지 한 줄(D7, 순수) — 순간 순. */
 export function formatStationsLine(stations: StationHit[], locale: Locale): string | null {
   if (!stations.length) return null
@@ -787,6 +856,7 @@ export async function buildCounselorAstroTiming(
     transits: [],
     fastExacts: [],
     slowExacts: [],
+    moonArc: [],
     stations: null,
     zr: null,
     lifecycle: null,
@@ -873,6 +943,27 @@ export async function buildCounselorAstroTiming(
     logger.warn('[counselorTiming] exact/station lists failed', {
       err: err instanceof Error ? err.message : String(err),
     })
+  }
+
+  // 출생시각 미상 — ~달은 정확각 목록에서 빠지므로 범위 창으로 싣는다(F2). 출생 tz 하루 범위.
+  if (timeUnknown) {
+    try {
+      out.moonArc = formatMoonArcLines(
+        moonArcHits({
+          birthDate: input.birthDate,
+          latitude: input.latitude,
+          longitude: input.longitude,
+          birthTz: input.timeZone,
+          rowTz: input.timeZone,
+          today: input.today,
+        }),
+        input.locale
+      )
+    } catch (err) {
+      logger.warn('[counselorTiming] ~Moon range windows failed', {
+        err: err instanceof Error ? err.message : String(err),
+      })
+    }
   }
 
   // ZR 은 정신점(ASC 기반 lot, 낮/밤 공식)에서 시작 — 시각·장소·섹트를 다 알 때만.

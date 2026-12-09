@@ -277,3 +277,88 @@ export function findStations(
   }
   return out
 }
+
+/** 출생시각 미상 달의 하루 범위(출생일 00:00 → 23:59 로 달이 지나는 호) — 황경(°). */
+export interface NatalArc {
+  startLon: number
+  endLon: number
+  /** 정오 값(시간 미상 차트의 앵커) — 'noon exact' 날짜용. */
+  noonLon: number
+}
+
+/** 호 안(시작점에서 앞으로 끝점까지)에 있는가 — 0°/360° 를 넘는 호도 그대로. */
+export function inArc(lon: number, arc: { startLon: number; endLon: number }): boolean {
+  const span = (((arc.endLon - arc.startLon) % 360) + 360) % 360
+  const off = (((lon - arc.startLon) % 360) + 360) % 360
+  return off <= span
+}
+
+export type RangeEvent =
+  | { kind: 'enter'; instantMs: number; ymd: string }
+  | { kind: 'leave'; instantMs: number; ymd: string }
+  | { kind: 'noonExact'; instantMs: number; ymd: string; retro: boolean }
+
+export interface RangeHit {
+  body: string
+  aspect: AspectType
+  /** 창 시작(fromMs) 순간에 이미 범위 안. */
+  inAtStart: boolean
+  /** 들어옴·나감·정오 값 정확 — 시간 순. */
+  events: RangeEvent[]
+}
+
+/**
+ * [fromMs, toMs) 동안 body 가 범위(호)의 *어느 점*과 주요 각을 정확히 이루는 때 — 범위에 들어오고
+ * 나가는 순간(호의 양 끝점과의 정확)과 정오 값과의 정확. 출생시각 미상 달(하루 12°+)처럼 한
+ * 도수로 날짜를 못 박는 점의 트랜짓을 '창'으로 싣는다(판정 없음). 창이 없는 (천체, 각)은 빠진다.
+ * 결정론: 창은 넘겨받은 순간뿐.
+ */
+export function findArcWindows(
+  body: string,
+  arc: NatalArc,
+  fromMs: number,
+  toMs: number,
+  timeZone: string
+): RangeHit[] {
+  const series = skySeries(body, fromMs)
+  if (!series) return []
+  const [i0, i1] = sampleRange(series, fromMs, toMs)
+  const startSample = bodyAt(body, msToJd(fromMs))
+  if (!startSample) return []
+  const out: RangeHit[] = []
+  for (const [aspect, angle] of MAJOR_ASPECTS) {
+    // 트랜짓 황경 L 이 이 각으로 닿는 본명 점 — 합·대립은 한 점, 나머지는 양쪽.
+    const offsets = angle === 0 || angle === 180 ? [angle] : [angle, -angle]
+    const inside = (lon: number) => offsets.some((o) => inArc(lon + o, arc))
+    const sign = (s: SkySample) => (inside(s.lon) ? 1 : -1)
+    const events: RangeEvent[] = []
+    let prevIn = inside(startSample.lon)
+    for (let i = i0; i < i1; i++) {
+      const cur = inside(series[i + 1].lon)
+      const was = inside(series[i].lon)
+      if (cur === was) continue
+      const jd = bisect(body, series[i].jd, series[i + 1].jd, sign)
+      const ms = jdToMs(jd)
+      if (ms < fromMs || ms >= toMs) continue
+      // 창 시작 이후의 실제 전환만(창 시작 직전 표본과의 전환은 inAtStart 가 이미 담는다).
+      const entering = cur
+      if (entering === prevIn) continue
+      prevIn = entering
+      events.push({ kind: entering ? 'enter' : 'leave', instantMs: ms, ymd: ymdInTz(ms, timeZone) })
+    }
+    for (const h of findExacts(
+      body,
+      [{ name: 'Moon', lon: arc.noonLon, varies: true }],
+      fromMs,
+      toMs,
+      timeZone
+    ))
+      if (h.aspect === aspect)
+        events.push({ kind: 'noonExact', instantMs: h.instantMs, ymd: h.ymd, retro: h.retro })
+    const inAtStart = inside(startSample.lon)
+    if (!inAtStart && !events.length) continue
+    events.sort((a, b) => a.instantMs - b.instantMs)
+    out.push({ body, aspect, inAtStart, events })
+  }
+  return out
+}

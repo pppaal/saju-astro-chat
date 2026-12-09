@@ -132,7 +132,7 @@ describeRealEphemeris('compat counselor context — LEAN+ rows (real ephemeris, 
       '[Meta] A: timeUnknown=true, cityUnknown=true · day pillar 庚子 (辛丑 if born 22:53 or later)'
     )
     expect(stable).toMatch(
-      /^A: 乙亥\/己卯\/庚子\/hour unknown · Sun Pisces · Moon~ Gemini 29°\d\d'–Cancer 11°\d\d' \(noon Cancer 5°\d\d'\) · ASC unknown$/m
+      /^A: 乙亥\/己卯\/庚子\/hour unknown · Sun Pisces · Moon~ Gemini 29°\d\d'–Cancer 11°\d\d' \(noon Cancer 5°\d\d'; ~\d+% of the day in Cancer\) · ASC unknown$/m
     )
     expect(stable).toMatch(
       /^B: 壬申\/丁未\/戊戌\/辛酉 · Sun Cancer 29° · Moon Aries 16° · ASC Capricorn 7°$/m

@@ -213,6 +213,18 @@ run('compat render: natal core and saju timing (C1-C4, C7)', () => {
           expect(r.pillar, r.raw).toBe(sky.pillarOfIndex(sky.sexagenaryIndex(prev) + 1))
           expect(r.ymd, r.raw).toBe(sky.ymdIn(saju.termInstantFor(r.pillar[1], r.ymd), tz))
           expect(r.ymd > today).toBe(true)
+          prev = r.pillar
+          if (r.sameAsAnnual) {
+            // R8 pointer row: same pillar as an annual row above, whose relations (void
+            // included) are checked in C3/C4 — it must point at a printed annual pillar.
+            expect(r.sameAsAnnual, r.raw).toBe(r.pillar)
+            expect([c.annual!.pillar, c.annual!.next?.pillar], r.raw).toContain(r.pillar)
+            expect(
+              c.pillarRelations.map((x) => x.pillar),
+              `${r.raw}: the annual relation row it points to`
+            ).toContain(r.pillar)
+            continue
+          }
           expect(r.sides, `${r.raw}: A | B sides`).toBeTruthy()
           for (const s of SIDES) {
             const natal = natalPillarsOf(c, s)
@@ -221,8 +233,12 @@ run('compat render: natal core and saju timing (C1-C4, C7)', () => {
             const isVoid = saju.voidPair(natal.day).includes(r.pillar[1])
             expect(r.voidSides![s], `${r.raw}: ${s} void`).toBe(isVoid)
           }
-          prev = r.pillar
         }
+        // every month equal to a printed annual pillar is a pointer row (no repeated relations)
+        const annualPillars = [c.annual!.pillar, c.annual!.next?.pillar]
+        expect(
+          rows.filter((r) => !r.sameAsAnnual && annualPillars.includes(r.pillar)).map((r) => r.raw)
+        ).toEqual([])
         expect(issues).toEqual([])
       })
     })
