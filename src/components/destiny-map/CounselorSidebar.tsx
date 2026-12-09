@@ -526,7 +526,7 @@ export default function CounselorSidebar({
             </ul>
           ) : displaySessions.length === 0 ? (
             <p className={styles.empty}>
-              {t('destinyMap.counselor.noPastChats', '아직 저장된 채팅이 없어요.')}
+              {t('destinyMap.counselor.noPastChats', 'No saved chats yet.')}
             </p>
           ) : enableGrouping && groupedSessions ? (
             <>
