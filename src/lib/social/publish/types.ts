@@ -14,7 +14,15 @@ export interface PublishInput {
   videoUrl?: string
   /** Shorts 대본(YouTube — 자동발행 미지원). */
   script?: string
+  /**
+   * 캐러셀 슬라이드 절대 JPEG URL(2~10장, 전부 1080x1350). 있고 videoUrl 이 없으면
+   * Instagram 은 CAROUSEL 로 발행한다(실패 시 같은 호출에서 단일 이미지로 폴백).
+   */
+  carouselImageUrls?: string[]
 }
+
+/** 실제로 게시된 미디어 종류. */
+export type PublishedMediaKind = 'text' | 'image' | 'carousel' | 'reel'
 
 export interface PublishResult {
   ok: boolean
@@ -25,8 +33,18 @@ export interface PublishResult {
   externalId?: string
   /** 실패 사유(사람이 읽을 수 있게). */
   error?: string
-  /** 발행을 건너뛴 이유 — 미설정/미지원. */
-  skipped?: 'not_configured' | 'unsupported' | 'already_published'
+  /**
+   * 발행을 건너뛴 이유 — 미설정/미지원/이미 발행(기록·마커)/다른 실행이 같은
+   * 초안×플랫폼을 발행 중(락).
+   */
+  skipped?: 'not_configured' | 'unsupported' | 'already_published' | 'locked'
+  /** 성공 시 실제로 게시된 미디어 종류. */
+  mediaKind?: PublishedMediaKind
+  /**
+   * 실패했지만 게시 여부가 불명(게시 단계 5xx·네트워크 예외) — 자동 재시도 금지
+   * (variant.publishUncertain 으로 기록돼 자동 발행이 다시 고르지 않는다).
+   */
+  uncertain?: boolean
 }
 
 export interface PublishAdapter {
@@ -43,21 +61,26 @@ const THREADS_SAFE_CHARS = 480
 // 남긴다 — 인스타는 composeText 로 5~8개 그대로 유지되므로 영향 없음.
 const THREADS_MAX_HASHTAGS = 1
 
-/** 캡션 + 해시태그를 한 덩어리 텍스트로. (Instagram 용 — 태그 그대로 유지) */
-export function composeText(input: PublishInput): string {
-  const tags = input.hashtags.length ? `\n\n${input.hashtags.join(' ')}` : ''
-  return `${input.caption}${tags}`.trim()
-}
+// 본문에 남은 URL·도메인을 제거한다(백스톱 — Threads·Instagram 공통). 본문 외부
+// 링크는 도달을 누르고(IG 는 클릭도 안 됨) 프롬프트에서 이미 금지하지만, 모델이
+// 넣는 날을 대비해 출력단에서 지운다. http(s)·www. 링크와 맨 도메인(예: name.com,
+// 이메일 포함)을 지우고, 앞에 붙은 유도 화살표/이모지(👉 ➡️ 🔗)와 "링크:/link:"
+// 라벨까지 정리. 도메인 TLD 목록은 초안 검증기(draftJudge)와 같다.
+const URL_OR_DOMAIN_RE =
+  /\s*(?:👉|➡️|▶️|🔗|link:|링크:)?\s*(?:https?:\/\/\S+|www\.\S+|\b(?:[a-z0-9._%+-]+@)?(?:[a-z0-9-]+\.)+(?:com|net|org|io|app|co)\b(?:\/\S*)?)/gi
 
-// 쓰레드 본문에 남은 URL 을 제거한다(백스톱). 본문에 외부 링크가 있으면 도달이
-// 눌리므로 프롬프트에서 이미 금지하지만, 모델이 넣는 날을 대비해 출력단에서
-// 지운다. 앞에 붙은 유도 화살표/이모지(👉 ➡️ 🔗)와 "링크:/link:" 라벨까지 정리.
 function stripUrls(text: string): string {
   return text
-    .replace(/\s*(?:👉|➡️|▶️|🔗|link:|링크:)?\s*https?:\/\/\S+/gi, '')
+    .replace(URL_OR_DOMAIN_RE, '')
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
+}
+
+/** 캡션 + 해시태그를 한 덩어리 텍스트로. (Instagram 용 — 태그 그대로 유지, 본문 URL 은 제거) */
+export function composeText(input: PublishInput): string {
+  const tags = input.hashtags.length ? `\n\n${input.hashtags.join(' ')}` : ''
+  return `${stripUrls(input.caption)}${tags}`.trim()
 }
 
 /**

@@ -95,6 +95,7 @@ export const threadsAdapter: PublishAdapter = {
             platform: 'threads',
             externalId: id,
             url: id ? `https://www.threads.net/t/${id}` : undefined,
+            mediaKind: input.imageUrl ? 'image' : 'text',
           }
         }
         lastErr = `${pubRes.status} ${(await pubRes.text().catch(() => '')).slice(0, 200)}`

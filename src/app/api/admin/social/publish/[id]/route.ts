@@ -20,7 +20,9 @@ import { logger } from '@/lib/logger'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
-export const maxDuration = 60
+// 플랫폼을 차례로 게시한다 — IG 캐러셀(자식 4~8개 + 부모 + 게시 재시도 + 폴백)이나 릴스
+// (인코딩 상태 대기 ≤ 75초 + 폴백)는 60초를 넘길 수 있다. 크론(social-publish)과 같은 300.
+export const maxDuration = 300
 
 type RouteContext = { params: Promise<{ id: string }> }
 

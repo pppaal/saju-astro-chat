@@ -1,0 +1,112 @@
+// tests/config/vercelCrons.test.ts
+//
+// vercel.json 크론 가드 — Hobby 플랜에서도 안전한 표현만 쓴다(하루 1회/주 1회
+// 고정 시각: 분·시는 단일 숫자, 일·월은 '*', 요일은 '*' 또는 한 자리 숫자 —
+// '*/n'·범위·목록 금지). 같은 경로를 여러 번 등록해 하루 여러 번 돌린다.
+// 소셜 스케줄은 발행 슬롯 상수(schedule.ts)와 1:1, 전체 개수는 40 이하.
+
+import { readFileSync, existsSync } from 'node:fs'
+import path from 'node:path'
+import { describe, it, expect, vi } from 'vitest'
+
+vi.mock('@/lib/social/draftStore', () => ({
+  getDrafts: vi.fn(async () => []),
+  publishMarkerKey: (id: string, p: string) => `social:published:${id}:${p}`,
+}))
+
+import { PUBLISH_SLOT_HOURS_UTC } from '@/lib/social/schedule'
+
+interface CronEntry {
+  path: string
+  schedule: string
+}
+
+const ROOT = path.resolve(__dirname, '..', '..')
+const config = JSON.parse(readFileSync(path.join(ROOT, 'vercel.json'), 'utf8')) as {
+  crons: CronEntry[]
+}
+const crons = config.crons
+
+function schedulesFor(p: string): string[] {
+  return crons
+    .filter((c) => c.path === p)
+    .map((c) => c.schedule)
+    .sort()
+}
+
+describe('vercel.json crons — Hobby-safe expressions', () => {
+  it('every schedule is "M H * * D" with single-number minute/hour and dow * or one digit', () => {
+    for (const { path: p, schedule } of crons) {
+      const fields = schedule.trim().split(/\s+/)
+      expect(fields, `${p} "${schedule}"`).toHaveLength(5)
+      const [min, hour, dom, month, dow] = fields
+      expect(min, `${p} minute`).toMatch(/^\d{1,2}$/)
+      expect(Number(min)).toBeLessThanOrEqual(59)
+      expect(hour, `${p} hour`).toMatch(/^\d{1,2}$/)
+      expect(Number(hour)).toBeLessThanOrEqual(23)
+      expect(dom, `${p} day-of-month`).toBe('*')
+      expect(month, `${p} month`).toBe('*')
+      expect(dow, `${p} day-of-week`).toMatch(/^(\*|[0-6])$/)
+    }
+  })
+
+  it('no duplicate (path, schedule) pairs', () => {
+    const seen = new Set<string>()
+    for (const c of crons) {
+      const k = `${c.path} ${c.schedule}`
+      expect(seen.has(k), k).toBe(false)
+      seen.add(k)
+    }
+  })
+
+  it('total entries ≤ 40 (older Pro limit; 27 after the social growth change)', () => {
+    expect(crons.length).toBeLessThanOrEqual(40)
+  })
+
+  it('every cron path points at an existing route file', () => {
+    for (const p of new Set(crons.map((c) => c.path))) {
+      const file = path.join(ROOT, 'src', 'app', ...p.split('/').filter(Boolean), 'route.ts')
+      expect(existsSync(file), `${p} → ${file}`).toBe(true)
+    }
+  })
+})
+
+describe('vercel.json crons — social schedules', () => {
+  it('social-drafts: 3 runs ≈ 3:35–5:35am ET', () => {
+    expect(schedulesFor('/api/cron/social-drafts')).toEqual(
+      ['35 8 * * *', '5 9 * * *', '35 9 * * *'].sort()
+    )
+  })
+
+  it('social-publish: one run per publish slot, at minute 5', () => {
+    const expected = PUBLISH_SLOT_HOURS_UTC.map((h) => `5 ${h} * * *`).sort()
+    expect(schedulesFor('/api/cron/social-publish')).toEqual(expected)
+    expect(expected).toHaveLength(9)
+  })
+
+  it('social-replies: 4×/day', () => {
+    expect(schedulesFor('/api/cron/social-replies')).toEqual(
+      ['40 14 * * *', '40 18 * * *', '40 22 * * *', '40 2 * * *'].sort()
+    )
+  })
+
+  it('social-learn: weekly on Monday', () => {
+    expect(schedulesFor('/api/cron/social-learn')).toEqual(['20 10 * * 1'])
+  })
+
+  it('unchanged entries stay exactly as they were', () => {
+    const unchanged: Array<[string, string]> = [
+      ['/api/cron/reset-credits', '0 15 * * *'],
+      ['/api/cron/daily-fortune', '0 22 * * *'],
+      ['/api/cron/reconcile-activity', '0 17 * * *'],
+      ['/api/cron/keyday-push', '10 22 * * *'],
+      ['/api/cron/winback-push', '0 4 * * *'],
+      ['/api/cron/anomaly-check', '0 6 * * *'],
+      ['/api/cron/threads-token-refresh', '30 20 * * 1'],
+      ['/api/cron/ig-token-refresh', '40 20 * * 1'],
+      ['/api/cron/social-insights', '30 22 * * *'],
+      ['/api/cron/indexnow', '30 22 * * *'],
+    ]
+    for (const [p, s] of unchanged) expect(schedulesFor(p), p).toEqual([s])
+  })
+})

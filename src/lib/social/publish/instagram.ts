@@ -1,8 +1,14 @@
 // src/lib/social/publish/instagram.ts
 //
-// Instagram API(Instagram Login) 발행 — 2단계: (1) 미디어 컨테이너(이미지 URL
-// 필수) (2) media_publish. env: IG_USER_ID, IG_ACCESS_TOKEN. 이미지가 없으면
+// Instagram API(Instagram Login) 발행 — 2단계: (1) 미디어 컨테이너(이미지/영상 URL
+// 필수) (2) media_publish. env: IG_USER_ID, IG_ACCESS_TOKEN. 미디어가 없으면
 // 자동발행 불가(IG 는 텍스트 전용 게시 미지원) → unsupported.
+//
+// 미디어 우선순위: 릴스(videoUrl) > 캐러셀(carouselImageUrls 2~10장) > 단일 이미지.
+// 캐러셀 = 슬라이드마다 자식 컨테이너(is_carousel_item) → CAROUSEL 컨테이너(children)
+// → media_publish. 릴스·캐러셀 모두 게시가 일어나지 않았음이 확실한 실패는 같은 호출에서
+// 단일 이미지로 폴백한다(게시 안 된 컨테이너는 무해 — 24시간 뒤 만료). 게시 단계의
+// 5xx·네트워크 예외는 결과 불명(uncertain) — 폴백도 자동 재시도도 하지 않는다.
 //
 // 호스트는 graph.instagram.com — Instagram Login 으로 발급한 토큰은
 // graph.facebook.com 에서 동작하지 않는다. 실제 토큰은 발행 시점에
@@ -20,9 +26,22 @@ const GRAPH = 'https://graph.instagram.com/v21.0'
 // 주므로 짧은 backoff 후 재시도(threads 어댑터와 동일 패턴).
 const PUBLISH_RETRY_DELAYS_MS = [1500, 4000, 8000]
 // REELS 는 Meta 서버측 영상 인코딩이 있어 컨테이너 준비가 훨씬 느리다(보통
-// 15~60초). 합계 ~50초 — 어드민 발행 라우트 maxDuration(60초) 안. 그래도
-// 미완료면 실패 반환 → 멱등 재시도(발행 버튼 다시)로 이어서 처리.
+// 15~60초). 컨테이너 상태(GET /{id}?fields=status_code)를 폴링해 FINISHED 면 게시,
+// ERROR/EXPIRED 또는 예산 초과면 확정 실패 → 같은 호출에서 단일 이미지로 폴백.
+// 예산 75초 + 게시 재시도 ~14초 + 폴백 ~15초 ≈ 105초 — 발행 크론(새 게시는 175초까지
+// 시작)·어드민 발행 라우트(maxDuration 300) 안.
+const REEL_STATUS_POLL_MS = 5000
+const REEL_STATUS_BUDGET_MS = 75_000
+// 상태 조회가 안 되는(필드 미지원·4xx) 경우의 예전 방식 — 게시 재시도 백오프(합계 ~50초).
 const REELS_RETRY_DELAYS_MS = [5000, 8000, 12000, 12000, 12000]
+// 캐러셀은 자식 이미지 전부가 처리돼야 게시된다 — 단일 이미지보다 조금 길게(합계 ~25초).
+const CAROUSEL_RETRY_DELAYS_MS = [2000, 5000, 8000, 10000]
+// CAROUSEL 컨테이너 생성도 자식 처리 전이면 "not ready" 를 줄 수 있다 — 짧게 재시도.
+const CAROUSEL_CONTAINER_RETRY_DELAYS_MS = [2000, 5000]
+
+// IG API 캐러셀 장수 범위(공식 2~10).
+const CAROUSEL_MIN_ITEMS = 2
+const CAROUSEL_MAX_ITEMS = 10
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
@@ -38,7 +57,12 @@ function isEnvConfigured(): boolean {
   return envUserId() !== null && (process.env.IG_ACCESS_TOKEN || '').trim() !== ''
 }
 
-async function creds(): Promise<{ userId: string; token: string } | null> {
+interface Creds {
+  userId: string
+  token: string
+}
+
+async function creds(): Promise<Creds | null> {
   const userId = envUserId()
   const token = await getIgAccessToken()
   return userId && token ? { userId, token } : null
@@ -52,6 +76,215 @@ async function postForm(url: string, params: Record<string, string>): Promise<Re
   })
 }
 
+/** Meta 의 "미디어 아직 준비 안 됨" 응답(9007 / not available / not ready). */
+function isMediaNotReady(bodyText: string): boolean {
+  return bodyText.includes('9007') || /not available|not ready/i.test(bodyText)
+}
+
+/** 재시도해도 소용없는 4xx 인가(권한·잘못된 요청). 429·미준비는 재시도 대상. */
+function isPermanent4xx(status: number, bodyText: string): boolean {
+  return status >= 400 && status < 500 && status !== 429 && !isMediaNotReady(bodyText)
+}
+
+type ContainerResult = { ok: true; id: string } | { ok: false; error: string }
+
+/** 컨테이너 생성 1회(+미준비 재시도). 네트워크 예외는 호출부로 던진다. */
+async function createContainer(
+  c: Creds,
+  params: Record<string, string>,
+  label: string,
+  retryDelays: readonly number[] = []
+): Promise<ContainerResult> {
+  let lastErr = ''
+  for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
+    if (attempt > 0) await sleep(retryDelays[attempt - 1])
+    const res = await postForm(`${GRAPH}/${c.userId}/media`, { ...params, access_token: c.token })
+    if (res.ok) {
+      const { id } = (await res.json()) as { id?: string }
+      if (!id) return { ok: false, error: `${label}: no creation id` }
+      return { ok: true, id }
+    }
+    const bodyText = (await res.text().catch(() => '')).slice(0, 300)
+    lastErr = `${label}: ${res.status} ${bodyText.slice(0, 200)}`
+    if (!isMediaNotReady(bodyText)) break
+  }
+  return { ok: false, error: lastErr }
+}
+
+type PublishOutcome =
+  | { ok: true; id?: string; attempt: number }
+  // definitive = Meta 가 모든 시도를 HTTP 오류 응답으로 거절함(게시 안 됨이 확실).
+  | { ok: false; error: string; definitive: boolean }
+
+/**
+ * media_publish — 미디어 처리 전이면 Meta 가 HTTP 400 + code 9007("Media ID is
+ * not available")을 주므로 그 경우만 backoff 재시도. 그 외 4xx(권한 등)는
+ * 재시도해도 소용없으니 즉시 중단. 네트워크 예외는 호출부로 던진다(결과 불명).
+ */
+async function publishContainer(
+  c: Creds,
+  creationId: string,
+  delays: readonly number[]
+): Promise<PublishOutcome> {
+  let lastErr = ''
+  let saw5xx = false
+  for (let attempt = 0; attempt <= delays.length; attempt++) {
+    if (attempt > 0) await sleep(delays[attempt - 1])
+    const pubRes = await postForm(`${GRAPH}/${c.userId}/media_publish`, {
+      creation_id: creationId,
+      access_token: c.token,
+    })
+    if (pubRes.ok) {
+      const { id } = (await pubRes.json()) as { id?: string }
+      return { ok: true, id, attempt }
+    }
+    const bodyText = (await pubRes.text().catch(() => '')).slice(0, 300)
+    lastErr = `${pubRes.status} ${bodyText.slice(0, 200)}`
+    if (pubRes.status >= 500) saw5xx = true
+    if (isPermanent4xx(pubRes.status, bodyText)) break
+  }
+  // 5xx 가 한 번이라도 있었으면 실제 게시 여부가 불명 — 폴백(다른 미디어로 재게시)하지 않는다.
+  return { ok: false, error: `publish: ${lastErr}`, definitive: !saw5xx }
+}
+
+function fail(error: string, uncertain = false): PublishResult {
+  return { ok: false, platform: 'instagram', error, ...(uncertain ? { uncertain: true } : {}) }
+}
+
+async function publishSingleImage(
+  c: Creds,
+  imageUrl: string,
+  caption: string
+): Promise<PublishResult> {
+  const created = await createContainer(c, { image_url: imageUrl, caption }, 'container')
+  if (!created.ok) return fail(created.error)
+  const pub = await publishContainer(c, created.id, PUBLISH_RETRY_DELAYS_MS)
+  if (!pub.ok) return fail(pub.error, !pub.definitive)
+  logger.info('[publish/instagram] published', { id: pub.id, attempt: pub.attempt, kind: 'image' })
+  return { ok: true, platform: 'instagram', externalId: pub.id, mediaKind: 'image' }
+}
+
+type ReelContainerState = 'finished' | 'failed' | 'timeout' | 'unknown'
+
+/**
+ * 릴스 컨테이너 인코딩 대기. 'unknown' = 상태를 읽을 수 없음(필드 미지원·4xx) → 호출부가
+ * 예전 방식(게시 재시도 백오프)으로. 5xx·네트워크 오류는 예산 안에서 계속 폴링.
+ */
+async function waitForReelContainer(c: Creds, creationId: string): Promise<ReelContainerState> {
+  const started = Date.now()
+  let sawStatus = false
+  for (;;) {
+    let code = ''
+    try {
+      const res = await fetch(
+        `${GRAPH}/${creationId}?fields=status_code&access_token=${encodeURIComponent(c.token)}`
+      )
+      if (res.ok) {
+        const body = (await res.json().catch(() => null)) as { status_code?: unknown } | null
+        code = typeof body?.status_code === 'string' ? body.status_code.toUpperCase() : ''
+        if (!code) return sawStatus ? 'timeout' : 'unknown'
+      } else if (res.status >= 400 && res.status < 500 && res.status !== 429) {
+        return sawStatus ? 'timeout' : 'unknown'
+      }
+    } catch {
+      /* 네트워크 — 다음 폴링 */
+    }
+    if (code === 'FINISHED' || code === 'PUBLISHED') return 'finished'
+    if (code === 'ERROR' || code === 'EXPIRED') return 'failed'
+    if (code) sawStatus = true
+    if (Date.now() - started + REEL_STATUS_POLL_MS > REEL_STATUS_BUDGET_MS) {
+      return sawStatus ? 'timeout' : 'unknown'
+    }
+    await sleep(REEL_STATUS_POLL_MS)
+  }
+}
+
+type ReelOutcome =
+  | { ok: true; result: PublishResult }
+  // fallbackSafe = 게시가 일어나지 않았음이 확실 → 단일 이미지로 다시 게시해도 중복 없음.
+  | { ok: false; error: string; fallbackSafe: boolean }
+
+async function publishReel(c: Creds, videoUrl: string, caption: string): Promise<ReelOutcome> {
+  // share_to_feed 로 피드에도 같이 노출.
+  const created = await createContainer(
+    c,
+    { media_type: 'REELS', video_url: videoUrl, share_to_feed: 'true', caption },
+    'container'
+  )
+  if (!created.ok) return { ok: false, error: created.error, fallbackSafe: true }
+  const state = await waitForReelContainer(c, created.id)
+  if (state === 'failed') {
+    return { ok: false, error: 'reel container: ERROR', fallbackSafe: true }
+  }
+  if (state === 'timeout') {
+    // 게시(media_publish)를 부르지 않았다 — 인코딩 중인 컨테이너는 게시 없이 만료된다.
+    return { ok: false, error: 'reel container: not ready in time', fallbackSafe: true }
+  }
+  const pub = await publishContainer(
+    c,
+    created.id,
+    state === 'finished' ? PUBLISH_RETRY_DELAYS_MS : REELS_RETRY_DELAYS_MS
+  )
+  if (!pub.ok) return { ok: false, error: pub.error, fallbackSafe: pub.definitive }
+  logger.info('[publish/instagram] published', { id: pub.id, attempt: pub.attempt, kind: 'reel' })
+  return {
+    ok: true,
+    result: { ok: true, platform: 'instagram', externalId: pub.id, mediaKind: 'reel' },
+  }
+}
+
+type CarouselOutcome =
+  | { ok: true; result: PublishResult }
+  // fallbackSafe = 게시가 일어나지 않았음이 확실 → 단일 이미지로 다시 게시해도 중복 없음.
+  | { ok: false; error: string; fallbackSafe: boolean }
+
+async function publishCarousel(
+  c: Creds,
+  imageUrls: string[],
+  caption: string
+): Promise<CarouselOutcome> {
+  // 1) 자식 컨테이너 — 순서 보장을 위해 순차 생성.
+  const children: string[] = []
+  for (let i = 0; i < imageUrls.length; i++) {
+    const child = await createContainer(
+      c,
+      { image_url: imageUrls[i], is_carousel_item: 'true' },
+      `carousel item ${i + 1}`
+    )
+    if (!child.ok) return { ok: false, error: child.error, fallbackSafe: true }
+    children.push(child.id)
+  }
+  // 2) CAROUSEL 컨테이너.
+  const parent = await createContainer(
+    c,
+    { media_type: 'CAROUSEL', children: children.join(','), caption },
+    'carousel container',
+    CAROUSEL_CONTAINER_RETRY_DELAYS_MS
+  )
+  if (!parent.ok) return { ok: false, error: parent.error, fallbackSafe: true }
+  // 3) 게시. 네트워크 예외는 결과 불명이라 위로 던져 폴백하지 않는다.
+  const pub = await publishContainer(c, parent.id, CAROUSEL_RETRY_DELAYS_MS)
+  if (!pub.ok) return { ok: false, error: pub.error, fallbackSafe: pub.definitive }
+  logger.info('[publish/instagram] published', {
+    id: pub.id,
+    attempt: pub.attempt,
+    kind: 'carousel',
+    items: children.length,
+  })
+  return {
+    ok: true,
+    result: { ok: true, platform: 'instagram', externalId: pub.id, mediaKind: 'carousel' },
+  }
+}
+
+function carouselUrls(input: PublishInput): string[] | null {
+  const urls = (input.carouselImageUrls ?? []).filter(
+    (u) => typeof u === 'string' && /^https?:\/\//.test(u)
+  )
+  if (urls.length < CAROUSEL_MIN_ITEMS || urls.length > CAROUSEL_MAX_ITEMS) return null
+  return urls
+}
+
 export const instagramAdapter: PublishAdapter = {
   platform: 'instagram',
   isConfigured: () => isEnvConfigured(),
@@ -59,69 +292,44 @@ export const instagramAdapter: PublishAdapter = {
   async publish(input: PublishInput): Promise<PublishResult> {
     const c = await creds()
     if (!c) return { ok: false, platform: 'instagram', skipped: 'not_configured' }
-    if (!input.imageUrl && !input.videoUrl) {
+    const carousel = input.videoUrl ? null : carouselUrls(input)
+    if (!input.imageUrl && !input.videoUrl && !carousel) {
       // IG 피드는 미디어가 필수 — 이미지/영상 없으면 자동발행 불가.
       return { ok: false, platform: 'instagram', skipped: 'unsupported', error: 'media required' }
     }
 
     const caption = composeText(input)
-    // 영상이 있으면 REELS 로 — 정적 이미지 대비 알고리즘 노출이 월등하다.
-    // (REELS 는 서버측 인코딩이 있어 컨테이너 준비까지 이미지보다 오래 걸린다 —
-    // 아래 9007 재시도 백오프가 흡수. share_to_feed 로 피드에도 같이 노출.)
-    const isReel = Boolean(input.videoUrl)
-    const containerParams: Record<string, string> = isReel
-      ? {
-          media_type: 'REELS',
-          video_url: input.videoUrl!,
-          share_to_feed: 'true',
-          caption,
-          access_token: c.token,
-        }
-      : { image_url: input.imageUrl!, caption, access_token: c.token }
     try {
-      // 1) 컨테이너 생성.
-      const createRes = await postForm(`${GRAPH}/${c.userId}/media`, containerParams)
-      if (!createRes.ok) {
-        const t = await createRes.text().catch(() => '')
-        return {
-          ok: false,
-          platform: 'instagram',
-          error: `container: ${createRes.status} ${t.slice(0, 200)}`,
-        }
-      }
-      const { id: creationId } = (await createRes.json()) as { id?: string }
-      if (!creationId) return { ok: false, platform: 'instagram', error: 'no creation id' }
-
-      // 2) 게시 — 이미지 처리 전이면 Meta 가 HTTP 400 + code 9007("Media ID is
-      //    not available")을 주므로 그 경우만 backoff 재시도. 그 외 4xx(권한 등)
-      //    는 재시도해도 소용없으니 즉시 중단.
-      let lastErr = ''
-      const delays = isReel ? REELS_RETRY_DELAYS_MS : PUBLISH_RETRY_DELAYS_MS
-      for (let attempt = 0; attempt <= delays.length; attempt++) {
-        if (attempt > 0) await sleep(delays[attempt - 1])
-        const pubRes = await postForm(`${GRAPH}/${c.userId}/media_publish`, {
-          creation_id: creationId,
-          access_token: c.token,
+      // 영상이 있으면 REELS 로 — 정적 이미지 대비 알고리즘 노출이 월등하다.
+      // 확정 실패(인코딩 ERROR·시간 초과·Meta 거절)면 같은 호출에서 카드 이미지로 폴백 —
+      // 같은 릴스가 슬롯마다 다시 실패하며 IG 하루치를 막지 않게.
+      if (input.videoUrl) {
+        const reel = await publishReel(c, input.videoUrl, caption)
+        if (reel.ok) return reel.result
+        if (!reel.fallbackSafe) return fail(reel.error, true)
+        if (!input.imageUrl) return fail(reel.error)
+        logger.warn('[publish/instagram] reel failed — falling back to single image', {
+          error: reel.error,
         })
-        if (pubRes.ok) {
-          const { id } = (await pubRes.json()) as { id?: string }
-          logger.info('[publish/instagram] published', { id, attempt })
-          return { ok: true, platform: 'instagram', externalId: id }
-        }
-        const bodyText = (await pubRes.text().catch(() => '')).slice(0, 300)
-        lastErr = `${pubRes.status} ${bodyText.slice(0, 200)}`
-        const mediaNotReady = bodyText.includes('9007') || /not available/i.test(bodyText)
-        if (pubRes.status >= 400 && pubRes.status < 500 && pubRes.status !== 429 && !mediaNotReady)
-          break
+        return await publishSingleImage(c, input.imageUrl, caption)
       }
-      return { ok: false, platform: 'instagram', error: `publish: ${lastErr}` }
+
+      if (carousel) {
+        const out = await publishCarousel(c, carousel, caption)
+        if (out.ok) return out.result
+        if (!out.fallbackSafe) return fail(out.error, true)
+        if (!input.imageUrl) return fail(out.error)
+        logger.warn('[publish/instagram] carousel failed — falling back to single image', {
+          error: out.error,
+        })
+        return await publishSingleImage(c, input.imageUrl, caption)
+      }
+
+      return await publishSingleImage(c, input.imageUrl!, caption)
     } catch (error) {
+      // 네트워크 예외 — 게시 단계였다면 실제로 나갔을 수 있다(결과 불명 → 자동 재시도 금지).
       logger.error('[publish/instagram] failed', { error })
-      return {
-        ok: false,
-        platform: 'instagram',
-        error: error instanceof Error ? error.message : 'unknown',
-      }
+      return fail(error instanceof Error ? error.message : 'unknown', true)
     }
   },
 }

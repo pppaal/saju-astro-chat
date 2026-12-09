@@ -9,12 +9,21 @@
 // instagram_business_manage_insights. 없으면 Meta 가 permission 에러를 주는데
 // (IG 는 그 경우 like_count/comments_count 기본 필드로 폴백), 그대로 삼키지
 // 않고 에러 메시지를 올려 어드민 UI 가 "권한 추가 필요"를 안내할 수 있게 한다.
+//
+// 저장은 mutateDrafts(날짜 락 + 최신값 재조회) 안에서 metrics 필드만 병합한다 —
+// 발행 크론이 같은 날짜 초안에 발행 기록을 쓰는 중이어도 덮어쓰지 않는다.
+// 주간 학습 루프(learn.ts)가 이 지표를 읽는다.
 
 import { logger } from '@/lib/logger'
 import { getThreadsAccessToken } from './threadsToken'
 import { getIgAccessToken } from './igToken'
-import { getDrafts, saveDrafts } from './draftStore'
-import { draftCategory, type SocialPostDraft, type SocialPostMetrics } from './types'
+import { getDrafts, mutateDrafts } from './draftStore'
+import {
+  draftCategory,
+  type SocialPostDraft,
+  type SocialPostMetrics,
+  type SocialVariant,
+} from './types'
 
 const GRAPH = 'https://graph.threads.net/v1.0'
 const METRICS = 'views,likes,replies,reposts,quotes' as const
@@ -152,37 +161,94 @@ export async function fetchIgInsights(
   }
 }
 
+/** 한 variant 의 새로 수집된 지표 — 병합 키는 (draftId, platform, mediaId). */
+export interface FetchedMetrics {
+  draftId: string
+  platform: 'threads' | 'instagram'
+  mediaId: string
+  metrics: SocialPostMetrics
+}
+
+/** variant 의 insights 조회 키 — externalId, 없으면(구버전) Threads URL 의 media id. */
+function variantMediaId(v: SocialVariant): string | null {
+  return v.externalId || mediaIdFromUrl(v.publishedUrl)
+}
+
+/**
+ * 수집한 metrics 를 최신 상태에 *metrics 필드만* 병합한다(플랫폼 + media id 일치하는
+ * variant 만). variant 통째 교체는 하지 않는다 — 수집하는 사이 발행 크론이 다른
+ * variant 에 externalId 를 기록했다면 그 기록이 살아남아야 한다(재발행 방지). 더 최근에
+ * 수집된 값이 이미 있으면 그대로 둔다. 바뀐 게 없으면 null(쓰기 없음).
+ */
+export function mergeFetchedMetrics(
+  fresh: SocialPostDraft[],
+  fetched: FetchedMetrics[]
+): { drafts: SocialPostDraft[]; applied: number } | null {
+  let applied = 0
+  const drafts = fresh.map((d) => {
+    const mine = fetched.filter((f) => f.draftId === d.id)
+    if (mine.length === 0) return d
+    let changed = false
+    const variants = d.variants.map((v) => {
+      if (v.platform !== 'threads' && v.platform !== 'instagram') return v
+      const id = variantMediaId(v)
+      const hit = id ? mine.find((f) => f.platform === v.platform && f.mediaId === id) : undefined
+      if (!hit) return v
+      if (v.metrics && v.metrics.fetchedAt > hit.metrics.fetchedAt) return v
+      changed = true
+      applied += 1
+      return { ...v, metrics: hit.metrics }
+    })
+    return changed ? { ...d, variants } : d
+  })
+  return applied > 0 ? { drafts, applied } : null
+}
+
 /**
  * 한 날짜의 발행된 Threads·IG variant 들의 metrics 를 갱신해 저장한다.
- * 갱신된 초안 배열과 (있다면) 첫 에러 메시지를 돌려준다.
+ * 조회는 락 밖에서(네트워크 왕복이 길다), 저장은 mutateDrafts(날짜 락 + 최신값 재조회)
+ * 안에서 metrics 만 병합한다. 갱신된 초안 배열과 (있다면) 첫 에러 메시지를 돌려준다.
+ * 저장이 실패하면(락 경합 등) updated=0, firstError='metrics_save_failed'.
  */
 export async function refreshMetricsForDate(
   date: string
 ): Promise<{ drafts: SocialPostDraft[]; updated: number; firstError: string | null }> {
   const drafts = await getDrafts(date)
-  let updated = 0
+  const fetched: FetchedMetrics[] = []
   let firstError: string | null = null
 
   for (const draft of drafts) {
     for (const v of draft.variants) {
       if (v.platform !== 'threads' && v.platform !== 'instagram') continue
-      const mediaId = v.externalId || mediaIdFromUrl(v.publishedUrl)
+      const mediaId = variantMediaId(v)
       if (!mediaId) continue
       const result =
         v.platform === 'threads'
           ? await fetchThreadsInsights(mediaId)
           : await fetchIgInsights(mediaId)
       if ('metrics' in result) {
-        v.metrics = result.metrics
-        updated += 1
+        fetched.push({ draftId: draft.id, platform: v.platform, mediaId, metrics: result.metrics })
       } else if (!firstError && result.error !== 'not_configured') {
         firstError = result.error
       }
     }
   }
 
-  if (updated > 0) await saveDrafts(date, drafts)
-  return { drafts, updated, firstError }
+  if (fetched.length === 0) return { drafts, updated: 0, firstError }
+
+  // mutateDrafts 가 null 인 경우는 둘: mutator 가 "바꿀 것 없음"(null)을 줬거나(전부 더
+  // 최신 값이 이미 있음), 락 경합/최신값 읽기 실패로 mutator 가 아예 못 돌았거나.
+  const box: { seen: SocialPostDraft[] | null; applied: number } = { seen: null, applied: 0 }
+  const saved = await mutateDrafts(date, (fresh) => {
+    box.seen = fresh
+    const merged = mergeFetchedMetrics(fresh, fetched)
+    box.applied = merged?.applied ?? 0
+    return merged ? merged.drafts : null
+  })
+  if (saved) return { drafts: saved, updated: box.applied, firstError }
+  if (box.seen) return { drafts: box.seen, updated: 0, firstError }
+  logger.warn('[social/insights] metrics save failed', { date, fetched: fetched.length })
+  return { drafts, updated: 0, firstError: firstError ?? 'metrics_save_failed' }
 }
 
 /** 전체(인덱스된 날짜) 성과 요약 — 저장된 metrics 만 집계, 외부 호출 없음. */
