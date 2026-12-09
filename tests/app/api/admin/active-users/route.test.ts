@@ -27,6 +27,7 @@ vi.mock('@/lib/db/prisma', () => ({
   prisma: {
     tarotReading: { groupBy: vi.fn() },
     counselorChatSession: { groupBy: vi.fn() },
+    creditTransaction: { groupBy: vi.fn() },
     user: { findMany: vi.fn() },
   },
 }))
@@ -55,6 +56,7 @@ function setupHappyPath() {
     { userId: 'u2', _count: { id: 5 }, _max: { createdAt: new Date('2026-06-02T11:00:00Z') } },
   ] as any)
   vi.mocked(prisma.counselorChatSession.groupBy).mockResolvedValue([] as any)
+  vi.mocked(prisma.creditTransaction.groupBy).mockResolvedValue([] as any)
   vi.mocked(prisma.user.findMany).mockResolvedValue([
     { id: 'u1', email: 'a@b.com', name: 'A' },
     { id: 'u2', email: 'c@d.com', name: null },
@@ -142,8 +144,16 @@ describe('GET /api/admin/active-users', () => {
         { userId: 'u1', _count: { id: 3 }, _max: { createdAt: new Date('2026-06-02T12:00:00Z') } },
       ] as any)
       vi.mocked(prisma.counselorChatSession.groupBy).mockResolvedValue([
-        { userId: 'u1', _count: { id: 2 }, _max: { createdAt: new Date('2026-06-02T09:00:00Z') } },
-        { userId: 'u9', _count: { id: 1 }, _max: { createdAt: new Date('2026-06-02T10:00:00Z') } },
+        {
+          userId: 'u1',
+          _count: { id: 2 },
+          _max: { lastMessageAt: new Date('2026-06-02T09:00:00Z') },
+        },
+        {
+          userId: 'u9',
+          _count: { id: 1 },
+          _max: { lastMessageAt: new Date('2026-06-02T10:00:00Z') },
+        },
       ] as any)
       vi.mocked(prisma.user.findMany).mockResolvedValue([
         { id: 'u1', email: 'a@b.com', name: 'A' },
@@ -156,6 +166,53 @@ describe('GET /api/admin/active-users', () => {
       expect(data.users[0]).toMatchObject({ id: 'u1', readings: 5 })
       expect(data.users[0].lastActiveAt).toBe(new Date('2026-06-02T12:00:00Z').toISOString())
       expect(data.users[1]).toMatchObject({ id: 'u9', readings: 1 })
+    })
+
+    it('counts resumed chats by their last message, not by when the session started', async () => {
+      await GET(createRequest())
+      const args = vi.mocked(prisma.counselorChatSession.groupBy).mock.calls[0][0] as any
+      expect(args.where.lastMessageAt.gte).toBeInstanceOf(Date)
+      expect(args.where.createdAt).toBeUndefined()
+      expect(args._max).toEqual({ lastMessageAt: true })
+    })
+
+    it('ranks by credits used today and takes the last activity from any source', async () => {
+      // u2: 리딩 5회지만 23크레딧 / u1: 리딩 2회지만 176크레딧 → u1 이 위
+      vi.mocked(prisma.creditTransaction.groupBy).mockResolvedValue([
+        {
+          userId: 'u1',
+          _sum: { amount: -176 },
+          _max: { createdAt: new Date('2026-06-02T13:00:00Z') },
+        },
+        {
+          userId: 'u2',
+          _sum: { amount: -23 },
+          _max: { createdAt: new Date('2026-06-02T10:00:00Z') },
+        },
+      ] as any)
+      const data = (await (await GET(createRequest())).json()).data
+      expect(data.users.map((u: { id: string }) => u.id)).toEqual(['u1', 'u2'])
+      expect(data.users[0]).toMatchObject({ creditsUsed: 176, readings: 2 })
+      // 타로 09:00 보다 소비 13:00 이 늦다 → 마지막 활동 13:00
+      expect(data.users[0].lastActiveAt).toBe('2026-06-02T13:00:00.000Z')
+      const where = (vi.mocked(prisma.creditTransaction.groupBy).mock.calls[0][0] as any).where
+      expect(where.type).toBe('CONSUME')
+    })
+
+    it('includes a user whose only activity today was spending credits', async () => {
+      vi.mocked(prisma.creditTransaction.groupBy).mockResolvedValue([
+        {
+          userId: 'u7',
+          _sum: { amount: -4 },
+          _max: { createdAt: new Date('2026-06-02T08:00:00Z') },
+        },
+      ] as any)
+      const data = (await (await GET(createRequest())).json()).data
+      expect(data.count).toBe(3)
+      expect(data.users.find((u: { id: string }) => u.id === 'u7')).toMatchObject({
+        readings: 0,
+        creditsUsed: 4,
+      })
     })
   })
 

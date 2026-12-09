@@ -30,6 +30,7 @@ import {
   kstWindowStart,
 } from '@/lib/admin/businessDay'
 import { findPackRefunds } from '@/lib/admin/packRefunds'
+import { loadActiveToday } from '@/lib/admin/activeToday'
 
 export const dynamic = 'force-dynamic'
 
@@ -78,17 +79,9 @@ export const GET = withApiMiddleware(
           prisma.tarotReading.count({ where: { createdAt: { gte: startOfToday } } }),
           prisma.counselorChatSession.count({ where: { createdAt: { gte: startOfToday } } }),
         ]).then(([a, b]) => a + b),
-        // 오늘 활성 = 오늘 타로·상담 중 하나라도 한 distinct 유저.
-        Promise.all([
-          prisma.tarotReading.groupBy({
-            by: ['userId'],
-            where: { createdAt: { gte: startOfToday } },
-          }),
-          prisma.counselorChatSession.groupBy({
-            by: ['userId'],
-            where: { createdAt: { gte: startOfToday } },
-          }),
-        ]).then(([a, b]) => new Set([...a, ...b].map((r) => r.userId)).size),
+        // 오늘 활성 = 오늘 타로·상담 메시지·크레딧 소비 중 하나라도 한 distinct
+        // 유저. 드릴다운(/api/admin/active-users)과 같은 정의를 공유한다.
+        loadActiveToday(startOfToday).then((m) => m.size),
         // 만료 전 미사용 '구매' 크레딧 (실제 결제 후 미사용 = 환불 위험 부채).
         // source 기본값이 'purchase' 라 신뢰 불가 → 실결제 표식인 stripePaymentId
         // 가 있는 행만 집계한다.

@@ -28,6 +28,7 @@ vi.mock('@/lib/db/prisma', () => ({
     user: { count: vi.fn(), findMany: vi.fn() },
     tarotReading: { count: vi.fn(), groupBy: vi.fn() },
     counselorChatSession: { count: vi.fn(), groupBy: vi.fn() },
+    creditTransaction: { groupBy: vi.fn() },
     bonusCreditPurchase: {
       aggregate: vi.fn(),
       count: vi.fn(),
@@ -112,9 +113,14 @@ function setupHappyPath(overrides?: {
   )
   vi.mocked(prisma.counselorChatSession.count).mockResolvedValue(0)
   vi.mocked(prisma.tarotReading.groupBy).mockResolvedValue(
-    Array.from({ length: o.activeToday }, (_, i) => ({ userId: `u${i}` })) as any
+    Array.from({ length: o.activeToday }, (_, i) => ({
+      userId: `u${i}`,
+      _count: { id: 1 },
+      _max: { createdAt: new Date() },
+    })) as any
   )
   vi.mocked(prisma.counselorChatSession.groupBy).mockResolvedValue([] as any)
+  vi.mocked(prisma.creditTransaction.groupBy).mockResolvedValue([] as any)
 
   vi.mocked(prisma.bonusCreditPurchase.aggregate).mockResolvedValue({
     _sum: { remaining: o.bonusOutstanding },
@@ -188,6 +194,21 @@ describe('GET /api/admin/overview', () => {
         { accounts: { some: {} } },
         { passwordHash: { not: null } },
       ])
+    })
+
+    it('counts users active today through resumed chats or credit use, once each', async () => {
+      // 15명 타로 + u0 이 상담도 이어서 함(중복) + c1 은 오래된 대화만 이어감 + k1 은 소비만
+      vi.mocked(prisma.counselorChatSession.groupBy).mockResolvedValue([
+        { userId: 'u0', _count: { id: 1 }, _max: { lastMessageAt: new Date() } },
+        { userId: 'c1', _count: { id: 1 }, _max: { lastMessageAt: new Date() } },
+      ] as any)
+      vi.mocked(prisma.creditTransaction.groupBy).mockResolvedValue([
+        { userId: 'k1', _sum: { amount: -3 }, _max: { createdAt: new Date() } },
+      ] as any)
+      const data = (await (await GET(createRequest())).json()).data
+      expect(data.users.activeToday).toBe(17)
+      const chatArgs = vi.mocked(prisma.counselorChatSession.groupBy).mock.calls[0][0] as any
+      expect(chatArgs.where.lastMessageAt.gte).toBeInstanceOf(Date)
     })
 
     it('returns reading totals and outstanding credit liability', async () => {

@@ -55,6 +55,7 @@ interface UserRow {
   name: string | null
   createdAt?: string
   readings?: number
+  creditsUsed?: number
   lastActiveAt?: string | null
   // 결제 유저 세그먼트 전용
   lastPaidAt?: string | null
@@ -199,6 +200,7 @@ function UserListPanel({
                   name: u.name ?? '',
                   createdAt: u.createdAt ?? '',
                   readings: u.readings ?? '',
+                  ...(isActive ? { creditsUsed: u.creditsUsed ?? '' } : {}),
                   ...(isPaying
                     ? {
                         lastPaidAt: u.lastPaidAt ?? '',
@@ -258,7 +260,12 @@ function UserListPanel({
                   {isActive ? (
                     <>
                       <td className="px-4 py-2 text-right font-mono tabular-nums text-stone-700">
-                        {fmt(u.readings)}
+                        <span className="whitespace-nowrap">{fmt(u.readings)}회</span>
+                        {u.creditsUsed !== undefined && (
+                          <span className="block whitespace-nowrap text-[11px] text-stone-400">
+                            {fmt(u.creditsUsed)}크레딧
+                          </span>
+                        )}
                       </td>
                       <td className="px-4 py-2 text-right text-[13px] text-stone-500">
                         {u.lastActiveAt
@@ -634,7 +641,7 @@ export default function AdminOverviewClient() {
             <Stat
               label="오늘 활성 유저"
               value={fmt(data.users.activeToday)}
-              hint="오늘 타로·상담한 유저"
+              hint="오늘 타로·상담·크레딧 사용"
               onClick={() => loadSegment('active-today')}
               expanded={openSegment === 'active-today'}
             />
