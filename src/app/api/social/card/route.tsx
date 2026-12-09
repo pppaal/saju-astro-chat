@@ -256,7 +256,7 @@ function variantLook(url: URL): VariantLook {
   const v: SocialCategory = (SOCIAL_CATEGORIES as readonly string[]).includes(vRaw)
     ? (vRaw as SocialCategory)
     : 'saju'
-  const isKo = url.searchParams.get('lang') === 'ko'
+  const isKo = enabledLocale(url.searchParams.get('lang'), 'en') === 'ko'
   const bgRaw = url.searchParams.get('bg') || ''
   return {
     v,

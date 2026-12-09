@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import type { ReactElement } from 'react'
 
 const h = vi.hoisted(() => ({
@@ -7,6 +7,17 @@ const h = vi.hoisted(() => ({
   sharpFail: false,
   rateAllowed: true,
 }))
+
+// 로케일 스위치 — 기본은 실제 값(영어 전용). koOn 이면 KO 재활성화 정책으로 바꿔 본다.
+const loc = vi.hoisted(() => ({ koOn: false }))
+vi.mock('@/i18n/localeSwitch', async (importOriginal) => {
+  const m = await importOriginal<typeof import('@/i18n/localeSwitch')>()
+  return {
+    ...m,
+    enabledLocale: (raw: unknown, fallback?: 'en' | 'ko') =>
+      m.createLocalePolicy(loc.koOn || m.KO_ENABLED).enabledLocale(raw, fallback),
+  }
+})
 
 // satori 렌더 대신 JSX 트리·크기만 기록 — 실제 PNG 는 만들지 않는다.
 vi.mock('next/og', () => ({
@@ -209,7 +220,11 @@ describe('GET /api/social/card?s=beat', () => {
 })
 
 describe('GET /api/social/card — 영어 전용 기본값', () => {
-  it('lang 이 없으면 영어 카드(미국 독자) — 한국어는 lang=ko 를 명시할 때만', async () => {
+  afterEach(() => {
+    loc.koOn = false
+  })
+
+  it('lang 이 없으면 영어 카드(미국 독자) — 영어 전용 중엔 lang=ko 여도 영어', async () => {
     await GET(req('/api/social/card?v=saju&t=Fire%20Horse&h=Hold%20the%20line'))
     const en = texts(h.renders[0].el).join(' ')
     expect(en).toContain('KOREAN ASTROLOGY × ZODIAC')
@@ -217,6 +232,23 @@ describe('GET /api/social/card — 영어 전용 기본값', () => {
     expect(en).not.toMatch(/[가-힣]/)
 
     await GET(req('/api/social/card?v=saju&t=Fire%20Horse&h=Hold%20the%20line&lang=ko'))
+    expect(texts(h.renders[1].el).join(' ')).not.toMatch(/[가-힣]/)
+  })
+
+  it('영어 전용 중엔 변형(s=slide · s=beat)도 lang=ko 여도 영어', async () => {
+    await GET(req('/api/social/card?s=slide&v=saju&i=1&n=3&k=detail&t=Fire&b=Hold&lang=ko'))
+    await GET(req('/api/social/card?s=beat&v=saju&t=Fire%20Horse&lang=ko'))
+    for (const r of h.renders) expect(texts(r.el).join(' ')).not.toMatch(/[가-힣]/)
+    expect(texts(h.renders[0].el).join(' ')).toContain('KOREAN ASTROLOGY × ZODIAC')
+  })
+
+  it('KO 를 다시 켜면 한국어 카드는 lang=ko 를 명시할 때만', async () => {
+    loc.koOn = true
+    await GET(req('/api/social/card?v=saju&t=Fire%20Horse&h=Hold%20the%20line'))
+    expect(texts(h.renders[0].el).join(' ')).not.toMatch(/[가-힣]/)
+    await GET(req('/api/social/card?v=saju&t=Fire%20Horse&h=Hold%20the%20line&lang=ko'))
     expect(texts(h.renders[1].el).join(' ')).toContain('사주 × 별자리')
+    await GET(req('/api/social/card?s=slide&v=saju&i=1&n=3&k=detail&t=Fire&b=Hold&lang=ko'))
+    expect(texts(h.renders[2].el).join(' ')).toContain('사주 × 별자리')
   })
 })
