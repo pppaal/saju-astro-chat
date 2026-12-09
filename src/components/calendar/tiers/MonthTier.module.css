@@ -504,7 +504,8 @@
 }
 .rung {
   display: grid;
-  grid-template-columns: 54px 1fr;
+  /* 라벨 칸은 라벨 길이만큼 — 54px 고정이면 'This month'(72px)가 본문과 겹쳤다(ui-run-11). */
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: 14px;
   align-items: start;
   padding: 13px 0 13px 14px;
@@ -531,6 +532,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
 }
 .rungConcl {
   font-size: 15px;
@@ -548,7 +550,10 @@
   padding: 2px 8px;
   border-radius: 6px;
   border: 1px solid transparent;
-  white-space: nowrap;
+  /* 긴 위계 칩('Mercury in Detriment … in Sagittarius')이 폰 폭을 넘어 잘렸다 — 줄바꿈 허용. */
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
 }
 .chipSaju {
   color: var(--gold-deep);

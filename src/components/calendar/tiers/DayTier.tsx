@@ -281,7 +281,9 @@ function HourGraph({
             key={`t-${i}`}
             x={X(i)}
             y={H - 5}
-            textAnchor="middle"
+            // 양 끝 라벨은 안쪽으로 붙인다 — 가운데 정렬이면 첫·끝 라벨이 viewBox 밖으로
+            // 잘렸다(감사 ui-run-11).
+            textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}
             fontSize={6.5}
             fill="var(--t2)"
           >
