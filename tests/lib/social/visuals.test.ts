@@ -1,0 +1,844 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import type { SocialPostDraft } from '@/lib/social/types'
+
+const h = vi.hoisted(() => ({
+  callJson: vi.fn(),
+  getBudget: vi.fn(),
+  getDrafts: vi.fn(),
+  updateDraft: vi.fn(),
+  renderKinetic: vi.fn(),
+  renderCard: vi.fn(),
+  videoConfigured: vi.fn(),
+  readMarkers: vi.fn(),
+  igConfigured: vi.fn(),
+  dailyLimit: vi.fn(),
+}))
+
+vi.mock('@/lib/social/llm', () => ({ callSocialClaudeJson: h.callJson }))
+vi.mock('@/lib/social/spend', () => ({
+  getSocialBudget: h.getBudget,
+  kindAllowedInMode: (mode: string, kind: string) =>
+    mode === 'full' ? true : mode === 'lean' ? kind === 'draft' || kind === 'reply' : false,
+}))
+vi.mock('@/lib/social/draftStore', () => ({
+  getDrafts: h.getDrafts,
+  updateDraft: h.updateDraft,
+}))
+vi.mock('@/lib/social/video', () => ({
+  renderKineticReel: h.renderKinetic,
+  renderCardReel: h.renderCard,
+  isVideoConfigured: h.videoConfigured,
+}))
+vi.mock('@/lib/social/publish/marker', () => ({
+  readPublishMarkers: h.readMarkers,
+  markerMapKey: (id: string, p: string) => `${id}:${p}`,
+}))
+vi.mock('@/lib/social/publish/instagram', () => ({
+  instagramAdapter: { isConfigured: h.igConfigured },
+}))
+vi.mock('@/lib/social/schedule', () => ({
+  platformDailyLimit: h.dailyLimit,
+  categoryOrderForDate: () => ['tarot', 'saju', 'astrology', 'compatibility', 'calendar', 'zodiac'],
+}))
+
+import {
+  CAROUSEL_CTA_HEADING,
+  VISUAL_SYSTEM_PROMPT,
+  buildCarouselPrompt,
+  buildReelPrompt,
+  carouselsPerDay,
+  kineticReelsPerDay,
+  renderDailyVisuals,
+  selectVisualTargets,
+  validateBeats,
+  validateSlides,
+  visualDetailTokens,
+} from '@/lib/social/visuals'
+
+/* ===================== fixtures ===================== */
+
+const DATE = '2026-12-09'
+const BG = 'https://abc.public.blob.vercel-storage.com/social/bg/2026-12-09-saju.png'
+
+function draft(
+  id: string,
+  o: Partial<SocialPostDraft> & { ig?: number; igPublished?: boolean } = {}
+): SocialPostDraft {
+  const { ig, igPublished, ...rest } = o
+  return {
+    id,
+    date: DATE,
+    locale: 'en',
+    category: 'tarot',
+    cardName: 'The Tower (reversed)',
+    cardImage: '/cards/major/16.png',
+    isReversed: true,
+    hook: 'The shake-up you can steer',
+    variants: [
+      {
+        platform: 'instagram',
+        caption: 'The Tower, reversed: upheaval you can see coming.',
+        hashtags: ['#koreanastrology'],
+        ...(igPublished ? { externalId: 'ig-1', publishedAt: '2026-12-09T15:05:00Z' } : {}),
+      },
+      { platform: 'threads', caption: 'the tower, reversed.', hashtags: [] },
+    ],
+    status: 'pending',
+    createdAt: '2026-12-09T08:40:00Z',
+    updatedAt: '2026-12-09T08:40:00Z',
+    angle: 'A',
+    format: 'classic',
+    subjectDetails: ['upheaval', 'sudden change', 'revelation', 'awakening'],
+    ...(ig !== undefined ? { judge: { instagram: ig, threads: 5, candidates: 3 } } : {}),
+    ...rest,
+  }
+}
+
+const TAROT_DETAILS = [
+  'The Tower (reversed)',
+  'upheaval',
+  'sudden change',
+  'revelation',
+  'awakening',
+]
+
+const GOOD_SLIDES = {
+  slides: [
+    { kind: 'cover', heading: 'The Tower, reversed: the shake-up you can steer' },
+    {
+      kind: 'detail',
+      heading: 'The tower cracks slowly',
+      body: 'Reversed, it points to upheaval you can see coming.',
+    },
+    {
+      kind: 'detail',
+      heading: 'Revelation without the drama',
+      body: 'Something you half-knew becomes clear today.',
+    },
+    {
+      kind: 'detail',
+      heading: 'Small repairs, big relief',
+      body: 'Fix one crack today and the sudden change loses its bite.',
+    },
+  ],
+}
+
+const GOOD_BEATS = {
+  beats: [
+    { text: 'The Tower, reversed', seconds: 2.0 },
+    { text: 'Upheaval you can see coming', seconds: 2.2 },
+    { text: 'Small repairs beat a big collapse', seconds: 2.4 },
+    { text: 'Let the revelation land', seconds: 1.8 },
+    { text: 'free reading — link in bio', seconds: 1.6 },
+  ],
+}
+
+function clone<T>(v: T): T {
+  return JSON.parse(JSON.stringify(v)) as T
+}
+
+let store: SocialPostDraft[] = []
+let llmOutputs: { carousel: unknown; reel: unknown }
+
+function useStore(drafts: SocialPostDraft[]) {
+  store = clone(drafts)
+}
+
+const savedEnv = { ...process.env }
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  delete process.env.SOCIAL_IG_CAROUSELS
+  delete process.env.SOCIAL_KINETIC_REELS
+  process.env.BLOB_READ_WRITE_TOKEN = 'tok'
+  store = []
+  llmOutputs = { carousel: GOOD_SLIDES, reel: GOOD_BEATS }
+
+  h.getDrafts.mockImplementation(async () => clone(store))
+  h.updateDraft.mockImplementation(
+    async (_date: string, id: string, patch: Partial<SocialPostDraft>) => {
+      const i = store.findIndex((d) => d.id === id)
+      if (i < 0) return null
+      store[i] = { ...store[i], ...clone(patch) }
+      return clone(store[i])
+    }
+  )
+  h.getBudget.mockResolvedValue({ mode: 'full' })
+  h.callJson.mockImplementation(
+    async (req: { userPrompt: string }, parse: (raw: unknown) => unknown) => {
+      const raw = req.userPrompt.startsWith('TASK: carousel')
+        ? llmOutputs.carousel
+        : llmOutputs.reel
+      const data = parse(clone(raw))
+      if (data === null) return { ok: false, reason: 'invalid_json', usd: 0.03, mode: 'full' }
+      return { ok: true, data, usd: 0.04, model: 'claude-opus-5-5', mode: 'full' }
+    }
+  )
+  h.renderKinetic.mockImplementation(
+    async (p: { date: string; draftId: string }) =>
+      `https://blob.test/social/reel/${p.date}-${p.draftId}-kinetic.mp4`
+  )
+  h.renderCard.mockImplementation(
+    async (p: { date: string; draftId?: string }) =>
+      `https://blob.test/social/reel/${p.date}-${p.draftId}-kenburns.mp4`
+  )
+  h.videoConfigured.mockReturnValue(false)
+  h.readMarkers.mockResolvedValue(new Map())
+  h.igConfigured.mockReturnValue(true)
+  h.dailyLimit.mockReturnValue(3)
+})
+
+afterEach(() => {
+  process.env = { ...savedEnv }
+})
+
+/* ===================== env ===================== */
+
+describe('carouselsPerDay / kineticReelsPerDay', () => {
+  it('SOCIAL_IG_CAROUSELS: unset/on ⇒ 1, off/0 ⇒ 0, n ⇒ 0..3, 알 수 없는 값 ⇒ 기본 1', () => {
+    const cases: Array<[string | undefined, number]> = [
+      [undefined, 1],
+      ['', 1],
+      ['on', 1],
+      ['ON', 1],
+      ['off', 0],
+      ['0', 0],
+      ['false', 0],
+      ['2', 2],
+      ['3', 3],
+      ['9', 3],
+      ['-1', 0],
+      ['banana', 1],
+    ]
+    for (const [v, want] of cases) {
+      if (v === undefined) delete process.env.SOCIAL_IG_CAROUSELS
+      else process.env.SOCIAL_IG_CAROUSELS = v
+      expect(carouselsPerDay(), `SOCIAL_IG_CAROUSELS=${v}`).toBe(want)
+    }
+  })
+
+  it('SOCIAL_KINETIC_REELS: unset/on ⇒ 1, off/0 ⇒ 0, n ⇒ 0..2; Blob 토큰 없으면 항상 0', () => {
+    process.env.BLOB_READ_WRITE_TOKEN = 'tok'
+    const cases: Array<[string | undefined, number]> = [
+      [undefined, 1],
+      ['on', 1],
+      ['off', 0],
+      ['0', 0],
+      ['1', 1],
+      ['2', 2],
+      ['5', 2],
+    ]
+    for (const [v, want] of cases) {
+      if (v === undefined) delete process.env.SOCIAL_KINETIC_REELS
+      else process.env.SOCIAL_KINETIC_REELS = v
+      expect(kineticReelsPerDay(), `SOCIAL_KINETIC_REELS=${v}`).toBe(want)
+    }
+    delete process.env.BLOB_READ_WRITE_TOKEN
+    process.env.SOCIAL_KINETIC_REELS = '2'
+    expect(kineticReelsPerDay()).toBe(0)
+  })
+})
+
+/* ===================== 대상 선정 ===================== */
+
+describe('selectVisualTargets', () => {
+  const one = { carousels: 1, reels: 1 }
+
+  it('캐러셀은 각도 B 의 list3/myth_fact/save_for_later 우선, 릴스는 남은 것 중 judge.instagram 최고 — 겹치지 않음', () => {
+    const drafts = [
+      draft('a', { ig: 9, angle: 'A', format: 'classic' }),
+      draft('b', { ig: 6, angle: 'B', format: 'list3', category: 'saju' }),
+      draft('c', { ig: 8, angle: 'B', format: 'send_to', category: 'astrology' }),
+      draft('d', { ig: 7, angle: 'B', format: 'myth_fact', category: 'calendar' }),
+    ]
+    const t = selectVisualTargets(drafts, one)
+    expect(t.carouselIds).toEqual(['d']) // 선호 포맷 중 점수 최고
+    expect(t.reelIds).toEqual(['a']) // 남은 것 중 점수 최고
+  })
+
+  it('선호 포맷이 없으면 점수 순으로 캐러셀, 그다음이 릴스', () => {
+    const drafts = [
+      draft('a', { ig: 5 }),
+      draft('b', { ig: 9, category: 'saju' }),
+      draft('c', { ig: 7, category: 'zodiac' }),
+    ]
+    const t = selectVisualTargets(drafts, one)
+    expect(t.carouselIds).toEqual(['b'])
+    expect(t.reelIds).toEqual(['c'])
+  })
+
+  it('IG 발행됨 · 반려 · 이미 slides/video · 제외 목록(마커) 초안은 고르지 않는다', () => {
+    const drafts = [
+      draft('pub', { ig: 10, igPublished: true }),
+      draft('rej', { ig: 10, status: 'rejected' }),
+      draft('vid', { ig: 10, videoUrl: 'https://blob.test/x.mp4', videoKind: 'kenburns' }),
+      draft('mark', { ig: 10 }),
+      draft('ok1', { ig: 2, category: 'saju' }),
+      draft('ok2', { ig: 1, category: 'zodiac' }),
+    ]
+    const t = selectVisualTargets(
+      drafts,
+      { carousels: 1, reels: 2 },
+      { excludeIds: new Set(['mark']) }
+    )
+    expect(t.carouselIds).toEqual(['ok1'])
+    // 'vid' 가 이미 그날 릴스 1개로 카운트 ⇒ 남은 1개만.
+    expect(t.reelIds).toEqual(['ok2'])
+  })
+
+  it('그날 이미 만든 만큼은 뺀다 — 재실행이 대상을 늘리지 않는다(멱등)', () => {
+    const drafts = [
+      draft('car', {
+        ig: 3,
+        slides: [{ kind: 'cover', heading: 'x' }],
+        slideImageUrls: ['/a', '/b'],
+      }),
+      draft('reel', { ig: 4, videoUrl: 'https://blob.test/r.mp4', videoKind: 'kinetic' }),
+      draft('x', { ig: 9, category: 'saju' }),
+    ]
+    expect(selectVisualTargets(drafts, one)).toEqual({ carouselIds: [], reelIds: [] })
+    expect(selectVisualTargets(drafts, { carousels: 2, reels: 1 }).carouselIds).toEqual(['x'])
+  })
+
+  it('비트만 있고 영상이 없는 초안(지난 렌더 실패)은 이어서 렌더 — 새 릴스 대상은 늘리지 않음', () => {
+    const drafts = [
+      draft('beats', { ig: 1, beats: GOOD_BEATS.beats }),
+      draft('top', { ig: 9, category: 'saju' }),
+    ]
+    const t = selectVisualTargets(drafts, { carousels: 0, reels: 1 })
+    expect(t.reelIds).toEqual(['beats'])
+    expect(selectVisualTargets(drafts, { carousels: 0, reels: 0 }).reelIds).toEqual([])
+  })
+
+  it('점수 동점이면 릴스는 캐러셀과 다른 카테고리를 먼저', () => {
+    const drafts = [
+      draft('t1', { ig: 5, category: 'tarot', angle: 'B', format: 'myth_fact' }),
+      draft('t2', { ig: 5, category: 'tarot' }),
+      draft('s1', { ig: 5, category: 'saju' }),
+    ]
+    const t = selectVisualTargets(drafts, one)
+    expect(t.carouselIds).toEqual(['t1'])
+    expect(t.reelIds).toEqual(['s1'])
+  })
+
+  it('개수 0 이면 아무것도 고르지 않는다', () => {
+    expect(selectVisualTargets([draft('a', { ig: 9 })], { carousels: 0, reels: 0 })).toEqual({
+      carouselIds: [],
+      reelIds: [],
+    })
+  })
+})
+
+/* ===================== 검증 ===================== */
+
+describe('validateSlides', () => {
+  it('커버 + 디테일 3장 → 코드가 고정 CTA 장을 마지막에 붙인다(5장)', () => {
+    const slides = validateSlides(clone(GOOD_SLIDES), TAROT_DETAILS)!
+    expect(slides).toHaveLength(5)
+    expect(slides[0]).toEqual({ kind: 'cover', heading: GOOD_SLIDES.slides[0].heading })
+    expect(slides.slice(1, 4).every((s) => s.kind === 'detail' && s.body)).toBe(true)
+    expect(slides[4]).toEqual({ kind: 'cta', heading: CAROUSEL_CTA_HEADING })
+    expect(CAROUSEL_CTA_HEADING).toBe('free reading — link in bio')
+  })
+
+  it('배열 그대로도 받고, Claude 가 쓴 CTA 장은 버리고 코드 CTA 로 바꾼다', () => {
+    const raw = [
+      ...clone(GOOD_SLIDES.slides),
+      { kind: 'cta', heading: 'Book now at destinypal dot com' },
+    ]
+    const slides = validateSlides(raw, TAROT_DETAILS)!
+    expect(slides).toHaveLength(5)
+    expect(slides[4].heading).toBe(CAROUSEL_CTA_HEADING)
+  })
+
+  it('디테일 3~5장 — 2장·6장은 거절, 5장(총 7장)은 허용', () => {
+    const base = clone(GOOD_SLIDES.slides)
+    expect(validateSlides({ slides: base.slice(0, 3) }, TAROT_DETAILS)).toBeNull()
+    const five = [...base, base[1], base[2]]
+    expect(validateSlides({ slides: five }, TAROT_DETAILS)).toHaveLength(7)
+    const six = [...five, base[3]]
+    expect(validateSlides({ slides: six }, TAROT_DETAILS)).toBeNull()
+  })
+
+  it('길이 규칙 — 커버 ≤ 60, 디테일 제목 ≤ 70, 본문 1~180, 커버는 잘린 문장 X', () => {
+    const mk = (i: number, patch: Record<string, unknown>) => {
+      const s = clone(GOOD_SLIDES)
+      Object.assign(s.slides[i], patch)
+      return s
+    }
+    expect(validateSlides(mk(0, { heading: `Tower ${'x'.repeat(60)}` }), TAROT_DETAILS)).toBeNull()
+    expect(validateSlides(mk(0, { heading: 'The Tower, reversed…' }), TAROT_DETAILS)).toBeNull()
+    expect(validateSlides(mk(0, { heading: 'The Tower, reversed:' }), TAROT_DETAILS)).toBeNull()
+    expect(validateSlides(mk(1, { heading: `Tower ${'x'.repeat(70)}` }), TAROT_DETAILS)).toBeNull()
+    expect(validateSlides(mk(1, { body: `upheaval ${'y'.repeat(180)}` }), TAROT_DETAILS)).toBeNull()
+    expect(validateSlides(mk(1, { body: '' }), TAROT_DETAILS)).toBeNull()
+    expect(validateSlides(mk(0, { kind: 'title' }), TAROT_DETAILS)).toBeNull()
+  })
+
+  it('디테일 장마다 소재 디테일 토큰이 그대로(대소문자 무시) 들어가야 한다', () => {
+    const s = clone(GOOD_SLIDES)
+    s.slides[3] = {
+      kind: 'detail',
+      heading: 'Small repairs, big relief',
+      body: 'Fix one crack today.',
+    }
+    expect(validateSlides(s, TAROT_DETAILS)).toBeNull()
+    s.slides[3].body = 'Fix one crack today; the AWAKENING is quieter than you think.'
+    expect(validateSlides(s, TAROT_DETAILS)).not.toBeNull()
+  })
+
+  it.each([
+    ['URL', 'See https://example.org for the upheaval.'],
+    ['맨 도메인', 'More upheaval notes at destinypal.com today.'],
+    ['핸들', 'Ask @someone about the upheaval.'],
+    ['해시태그', 'The upheaval is real #tarot'],
+    ['이모지', 'The upheaval is real 🔥'],
+    ['한글', '오늘의 upheaval 이야기'],
+    ['브랜드', 'Upheaval energy, TikTok style.'],
+    ['인물/사진', 'A photo of the upheaval.'],
+    ['지어낸 수치', '93% of people feel the upheaval today.'],
+    ['출생정보 요청', 'Share your birth time to see the upheaval.'],
+    ['둠 워드', 'The upheaval means you are doomed.'],
+    ['금지 클리셰', 'Plot twist: the upheaval helps.'],
+    ['띠궁합', 'Upheaval and zodiac animal compatibility for rats.'],
+  ])('%s 이 들어가면 전체 거절', (_name, body) => {
+    const s = clone(GOOD_SLIDES)
+    s.slides[1].body = body
+    expect(validateSlides(s, TAROT_DETAILS)).toBeNull()
+  })
+
+  it('객체/배열이 아니면 null', () => {
+    expect(validateSlides(null, TAROT_DETAILS)).toBeNull()
+    expect(validateSlides('slides', TAROT_DETAILS)).toBeNull()
+    expect(validateSlides({ slides: [1, 2, 3, 4] }, TAROT_DETAILS)).toBeNull()
+  })
+})
+
+describe('invented sky facts and predictions (review probe)', () => {
+  // 옛 별자리 소재: 'natal chart' · 'transits' 가 디테일로 들어가 있었다.
+  const ASTRO_DETAILS = [
+    'Sign spotlight: Sagittarius',
+    'Sagittarius',
+    'Love',
+    'natal chart',
+    'transits',
+  ]
+  const slides = (details: Array<{ heading: string; body: string }>, cover: string) => ({
+    slides: [{ kind: 'cover', heading: cover }, ...details.map((d) => ({ kind: 'detail', ...d }))],
+  })
+
+  it('planet / house / transit claims and "you will" are rejected', () => {
+    expect(
+      validateSlides(
+        slides(
+          [
+            {
+              heading: 'Sagittarius in love',
+              body: 'Venus transits your seventh house this week.',
+            },
+            {
+              heading: 'Sagittarius slows down',
+              body: 'Saturn squares your natal Moon until Friday.',
+            },
+            { heading: 'Sagittarius heart', body: 'Take one honest step toward someone.' },
+          ],
+          'Mars just walked into your love life'
+        ),
+        ASTRO_DETAILS
+      )
+    ).toBeNull()
+    expect(
+      validateSlides(
+        slides(
+          [
+            { heading: 'Sagittarius in love', body: 'You will hear from an old flame.' },
+            { heading: 'Sagittarius slows down', body: 'Rest is part of the plan.' },
+            { heading: 'Sagittarius heart', body: 'Take one honest step toward someone.' },
+          ],
+          'Sagittarius, love is louder today'
+        ),
+        ASTRO_DETAILS
+      )
+    ).toBeNull()
+    expect(
+      validateSlides(
+        slides(
+          [
+            {
+              heading: 'Your chart says',
+              body: 'The next transits bring a breakup by the weekend.',
+            },
+            { heading: 'Sagittarius slows down', body: 'Rest is part of the plan.' },
+            { heading: 'Sagittarius heart', body: 'Take one honest step toward someone.' },
+          ],
+          'Sagittarius, love is louder today'
+        ),
+        ASTRO_DETAILS
+      )
+    ).toBeNull()
+    const beat = (t: string) => ({
+      beats: [t, 'Sagittarius slows down', 'Rest is part of it', 'One honest step'].map((text) => ({
+        text,
+        seconds: 2.2,
+      })),
+    })
+    expect(validateBeats(beat('You will get a raise this week'))).toBeNull()
+    expect(validateBeats(beat("You'll get a raise this week"))).toBeNull()
+    expect(validateBeats(beat('Saturn transits your tenth house'))).toBeNull()
+    expect(validateBeats(beat('Mercury retrograde starts now'))).toBeNull()
+    expect(validateBeats(beat('Sagittarius, love is louder'))).not.toBeNull()
+  })
+
+  it('generic words are not engine details: natal / chart / transits / also / actually …', () => {
+    expect(
+      visualDetailTokens(['natal chart', 'transits', 'also actually thing rest start'])
+    ).toEqual([])
+    expect(visualDetailTokens(ASTRO_DETAILS).sort()).toEqual(['love', 'sagittarius'])
+    // 디테일 장이 일반어만 쓰면 탈락
+    expect(
+      validateSlides(
+        slides(
+          [
+            { heading: 'Read your natal chart', body: 'The transits are actually a thing.' },
+            { heading: 'Sagittarius slows down', body: 'Rest is part of the plan.' },
+            { heading: 'Sagittarius heart', body: 'Take one honest step toward someone.' },
+          ],
+          'Sagittarius, love is louder today'
+        ),
+        ASTRO_DETAILS
+      )
+    ).toBeNull()
+  })
+})
+
+describe('validateBeats', () => {
+  it('비트 4~6개, 합 8~12초면 그대로(0.1초 단위)', () => {
+    const beats = validateBeats(clone(GOOD_BEATS))!
+    expect(beats.map((b) => b.text)).toEqual(GOOD_BEATS.beats.map((b) => b.text))
+    expect(beats.map((b) => b.seconds)).toEqual([2.0, 2.2, 2.4, 1.8, 1.6])
+  })
+
+  it('합이 범위 밖이면 8~12초로 비례 조정한다', () => {
+    const short = validateBeats({
+      beats: [1, 2, 3, 4].map((i) => ({ text: `upheaval beat ${i}`, seconds: 1.5 })),
+    })!
+    expect(short.map((b) => b.seconds)).toEqual([2, 2, 2, 2])
+    const long = validateBeats(
+      [1, 2, 3, 4, 5, 6].map((i) => ({ text: `beat ${i}`, seconds: '3.0' }))
+    )!
+    expect(long.reduce((a, b) => a + b.seconds, 0)).toBeCloseTo(12, 6)
+    for (const b of long) expect(b.seconds).toBe(2)
+  })
+
+  it('반올림 후에도 합은 8~12초, 각 비트는 1.2~3.0초', () => {
+    const beats = validateBeats({
+      beats: [
+        { text: 'a one', seconds: 1.27 },
+        { text: 'b two', seconds: 2.63 },
+        { text: 'c three', seconds: 2.04 },
+        { text: 'd four', seconds: 2.11 },
+      ],
+    })!
+    const total = beats.reduce((a, b) => a + b.seconds, 0)
+    expect(total).toBeGreaterThanOrEqual(8 - 1e-9)
+    expect(total).toBeLessThanOrEqual(12 + 1e-9)
+    for (const b of beats) {
+      expect(b.seconds).toBeGreaterThanOrEqual(1.2)
+      expect(b.seconds).toBeLessThanOrEqual(3.0)
+      expect(Math.round(b.seconds * 10)).toBeCloseTo(b.seconds * 10, 6)
+    }
+  })
+
+  it('조정해도 비트가 1.2~3.0초 밖이면 거절', () => {
+    expect(
+      validateBeats({
+        beats: [
+          { text: 'a', seconds: 0.5 },
+          { text: 'b', seconds: 3 },
+          { text: 'c', seconds: 3 },
+          { text: 'd', seconds: 3 },
+        ],
+      })
+    ).toBeNull()
+  })
+
+  it('개수·단어 수·글자 수·초 형식·문구 규칙 위반은 거절', () => {
+    const b = (texts: string[], seconds = 2.5) => ({
+      beats: texts.map((text) => ({ text, seconds })),
+    })
+    expect(validateBeats(b(['a', 'b', 'c']))).toBeNull()
+    expect(validateBeats(b(['a', 'b', 'c', 'd', 'e', 'f', 'g'], 1.5))).toBeNull()
+    expect(
+      validateBeats(b(['one two three four five six seven eight nine', 'b', 'c', 'd']))
+    ).toBeNull()
+    expect(validateBeats(b([`${'x'.repeat(61)}`, 'b', 'c', 'd']))).toBeNull()
+    expect(
+      validateBeats({ beats: [1, 2, 3, 4].map(() => ({ text: 'ok', seconds: 'soon' })) })
+    ).toBeNull()
+    expect(validateBeats(b(['visit destinypal.com', 'b', 'c', 'd']))).toBeNull()
+    expect(validateBeats(b(['#tarot today', 'b', 'c', 'd']))).toBeNull()
+    expect(validateBeats(b(['you are doomed', 'b', 'c', 'd']))).toBeNull()
+    expect(validateBeats(null)).toBeNull()
+  })
+})
+
+/* ===================== 프롬프트 ===================== */
+
+describe('prompts', () => {
+  it('시스템 프롬프트는 정적(캐러셀·릴스 공용) — 날짜·소재 없음, URL 없음', () => {
+    expect(VISUAL_SYSTEM_PROMPT).toContain('TASK carousel')
+    expect(VISUAL_SYSTEM_PROMPT).toContain('TASK reel')
+    expect(VISUAL_SYSTEM_PROMPT).not.toMatch(/https?:\/\/|\.com\b/)
+    expect(VISUAL_SYSTEM_PROMPT).not.toContain('Tower')
+    expect(VISUAL_SYSTEM_PROMPT).toMatch(/never describe or ask for images.*people, faces/i)
+  })
+
+  it('user 프롬프트에 소재 디테일을 그대로, 디테일 단어, 과제·포맷 뼈대를 싣고 태그 경계를 무력화한다', () => {
+    const d = draft('p', {
+      angle: 'B',
+      format: 'list3',
+      hook: 'Three <signs> the tower is talking',
+      subjectDetails: ['upheaval', 'sudden change', 'revelation'],
+    })
+    const c = buildCarouselPrompt(d)
+    expect(c.startsWith('TASK: carousel')).toBe(true)
+    expect(c).toContain('format: list3')
+    expect(c).toContain('name: The Tower (reversed)')
+    expect(c).toContain('- sudden change')
+    expect(c).toMatch(/<detail_words>.*tower.*upheaval.*<\/detail_words>/)
+    expect(c).toContain('Three ＜signs＞ the tower is talking')
+    expect(c).not.toContain('<signs>')
+    const r = buildReelPrompt(d)
+    expect(r.startsWith('TASK: reel')).toBe(true)
+    expect(r).toContain('- revelation')
+  })
+})
+
+/* ===================== 실행 ===================== */
+
+function todayDrafts(): SocialPostDraft[] {
+  return [
+    draft('car', {
+      ig: 6,
+      angle: 'B',
+      format: 'list3',
+      category: 'saju',
+      cardName: 'Fire Horse day (丙午)',
+      cardImage: `/api/social/card?v=saju&t=x&h=y&lang=en&g=${encodeURIComponent('丙午')}&bg=${encodeURIComponent(BG)}`,
+      subjectDetails: ['upheaval', 'sudden change', 'revelation', 'awakening'],
+    }),
+    draft('reel', { ig: 9 }),
+    draft('rest', { ig: 2, category: 'zodiac' }),
+  ]
+}
+
+describe('renderDailyVisuals', () => {
+  const far = () => Date.now() + 250_000
+
+  it('둘 다 off + 레거시 영상 off ⇒ 아무것도 안 함(초안 조회·Claude 0)', async () => {
+    process.env.SOCIAL_IG_CAROUSELS = 'off'
+    process.env.SOCIAL_KINETIC_REELS = 'off'
+    const r = await renderDailyVisuals(DATE, { deadlineMs: far() })
+    expect(r).toEqual({
+      carousels: 0,
+      kineticReels: 0,
+      kenBurnsReels: 0,
+      skipped: ['disabled'],
+      usd: 0,
+    })
+    expect(h.getDrafts).not.toHaveBeenCalled()
+    expect(h.callJson).not.toHaveBeenCalled()
+  })
+
+  it('full: 캐러셀 1(슬라이드 JPEG + 코드 CTA) + 키네틱 릴스 1, 같은 정적 시스템 프롬프트로 visual 호출 2회', async () => {
+    useStore(todayDrafts())
+    const r = await renderDailyVisuals(DATE, { deadlineMs: far() })
+    expect(r.carousels).toBe(1)
+    expect(r.kineticReels).toBe(1)
+    expect(r.kenBurnsReels).toBe(0)
+    expect(r.usd).toBeCloseTo(0.08, 6)
+
+    expect(h.callJson).toHaveBeenCalledTimes(2)
+    for (const [req] of h.callJson.mock.calls) {
+      expect(req.kind).toBe('visual')
+      expect(req.systemPrompt).toBe(VISUAL_SYSTEM_PROMPT)
+    }
+
+    const car = store.find((d) => d.id === 'car')!
+    expect(car.slides).toHaveLength(5)
+    expect(car.slides![4]).toEqual({ kind: 'cta', heading: CAROUSEL_CTA_HEADING })
+    expect(car.slideImageUrls).toHaveLength(5)
+    car.slideImageUrls!.forEach((u, i) => {
+      const q = new URLSearchParams(u.split('?')[1])
+      expect(u.startsWith('/api/social/card?')).toBe(true)
+      expect(q.get('s')).toBe('slide')
+      expect(q.get('fmt')).toBe('jpg')
+      expect(q.get('i')).toBe(String(i + 1))
+      expect(q.get('n')).toBe('5')
+      expect(q.get('v')).toBe('saju')
+      // 카드의 글리프·AI 배경(이미 만든 것)을 그대로 재사용 — 새 생성 없음.
+      expect(q.get('g')).toBe('丙午')
+      expect(q.get('bg')).toBe(BG)
+    })
+    expect(car.videoUrl).toBeUndefined()
+
+    const reel = store.find((d) => d.id === 'reel')!
+    expect(reel.beats).toHaveLength(5)
+    expect(reel.videoKind).toBe('kinetic')
+    expect(reel.videoUrl).toBe(`https://blob.test/social/reel/${DATE}-reel-kinetic.mp4`)
+    const kin = h.renderKinetic.mock.calls[0][0]
+    expect(kin.seconds).toEqual([2.0, 2.2, 2.4, 1.8, 1.6])
+    expect(kin.frameUrls).toHaveLength(5)
+    for (const u of kin.frameUrls as string[]) {
+      expect(u.startsWith('http://localhost:3000/api/social/card?s=beat')).toBe(true)
+    }
+    expect(h.renderCard).not.toHaveBeenCalled()
+    expect(store.find((d) => d.id === 'rest')!.slides).toBeUndefined()
+  })
+
+  it.each(['lean', 'off'] as const)(
+    '%s ⇒ Claude 호출 0 — 캐러셀 없음, 릴스 대상은 Ken Burns(force) 로',
+    async (mode) => {
+      h.getBudget.mockResolvedValue({ mode })
+      useStore(todayDrafts())
+      const r = await renderDailyVisuals(DATE, { deadlineMs: far() })
+      expect(h.callJson).not.toHaveBeenCalled()
+      expect(r.carousels).toBe(0)
+      expect(r.kineticReels).toBe(0)
+      expect(r.kenBurnsReels).toBe(1)
+      expect(r.skipped).toContain(`llm_${mode}`)
+      expect(h.renderKinetic).not.toHaveBeenCalled()
+      expect(h.renderCard).toHaveBeenCalledWith(
+        expect.objectContaining({ force: true, draftId: 'reel', date: DATE })
+      )
+      expect(store.find((d) => d.id === 'car')!.slides).toBeUndefined()
+      expect(store.find((d) => d.id === 'reel')!.videoKind).toBe('kenburns')
+    }
+  )
+
+  it('키네틱 렌더 실패 ⇒ Ken Burns 폴백(force: true) ⇒ videoKind kenburns, 비트는 보존', async () => {
+    h.renderKinetic.mockResolvedValue(null)
+    useStore(todayDrafts())
+    const r = await renderDailyVisuals(DATE, { deadlineMs: far() })
+    expect(h.renderCard).toHaveBeenCalledTimes(1)
+    const call = h.renderCard.mock.calls[0][0]
+    expect(call.force).toBe(true)
+    expect(call.draftId).toBe('reel')
+    expect(call.cardImageUrl).toBe('http://localhost:3000/cards/major/16.png')
+    expect(r.kineticReels).toBe(0)
+    expect(r.kenBurnsReels).toBe(1)
+    const reel = store.find((d) => d.id === 'reel')!
+    expect(reel.videoKind).toBe('kenburns')
+    expect(reel.beats).toHaveLength(5)
+    expect(r.skipped.some((s) => s.startsWith('kinetic_render_failed'))).toBe(true)
+  })
+
+  it('릴스 LLM 실패(검증 탈락) ⇒ 키네틱 렌더 없이 Ken Burns 폴백', async () => {
+    llmOutputs.reel = { beats: [{ text: 'too few', seconds: 2 }] }
+    useStore(todayDrafts())
+    const r = await renderDailyVisuals(DATE, { deadlineMs: far() })
+    expect(h.renderKinetic).not.toHaveBeenCalled()
+    expect(h.renderCard).toHaveBeenCalledWith(expect.objectContaining({ force: true }))
+    expect(r.kenBurnsReels).toBe(1)
+    expect(r.skipped.some((s) => s.startsWith('reel_invalid_json'))).toBe(true)
+    // 실패한 호출 비용도 리포트에 합산.
+    expect(r.usd).toBeCloseTo(0.07, 6)
+  })
+
+  it('Ken Burns 폴백까지 실패하면 초안은 이미지 발행 그대로(영상 없음)', async () => {
+    h.renderKinetic.mockResolvedValue(null)
+    h.renderCard.mockResolvedValue(null)
+    useStore(todayDrafts())
+    const r = await renderDailyVisuals(DATE, { deadlineMs: far() })
+    expect(r.kenBurnsReels).toBe(0)
+    expect(store.find((d) => d.id === 'reel')!.videoUrl).toBeUndefined()
+    expect(r.skipped.some((s) => s.startsWith('reel_fallback_failed'))).toBe(true)
+  })
+
+  it('캐러셀 LLM 검증 탈락 ⇒ 슬라이드 저장 안 함(다음 실행이 다시 시도)', async () => {
+    llmOutputs.carousel = { slides: [{ kind: 'cover', heading: 'Only a cover' }] }
+    useStore(todayDrafts())
+    const r = await renderDailyVisuals(DATE, { deadlineMs: far() })
+    expect(r.carousels).toBe(0)
+    expect(store.find((d) => d.id === 'car')!.slides).toBeUndefined()
+    expect(r.skipped.some((s) => s.startsWith('carousel_invalid_json'))).toBe(true)
+  })
+
+  it('IG 미설정 ⇒ Claude·렌더 0 (실을 곳 없는 비주얼에 예산을 쓰지 않음)', async () => {
+    h.igConfigured.mockReturnValue(false)
+    useStore(todayDrafts())
+    const r = await renderDailyVisuals(DATE, { deadlineMs: far() })
+    expect(h.callJson).not.toHaveBeenCalled()
+    expect(h.renderKinetic).not.toHaveBeenCalled()
+    expect(h.renderCard).not.toHaveBeenCalled()
+    expect(r.skipped).toContain('instagram_not_configured')
+  })
+
+  it('마감 임박(45초 이내) ⇒ 새 Claude 호출도 ffmpeg 도 시작하지 않는다', async () => {
+    useStore(todayDrafts())
+    const r = await renderDailyVisuals(DATE, { deadlineMs: Date.now() + 20_000 })
+    expect(h.callJson).not.toHaveBeenCalled()
+    expect(h.renderKinetic).not.toHaveBeenCalled()
+    expect(h.renderCard).not.toHaveBeenCalled()
+    expect(r.skipped.some((s) => s.startsWith('deadline_llm'))).toBe(true)
+  })
+
+  it('재실행(이미 slides·video 있음) ⇒ Claude·렌더 0 — 멱등', async () => {
+    useStore(todayDrafts())
+    await renderDailyVisuals(DATE, { deadlineMs: far() })
+    vi.clearAllMocks()
+    const r = await renderDailyVisuals(DATE, { deadlineMs: far() })
+    expect(h.callJson).not.toHaveBeenCalled()
+    expect(h.renderKinetic).not.toHaveBeenCalled()
+    expect(h.renderCard).not.toHaveBeenCalled()
+    expect(r).toMatchObject({ carousels: 0, kineticReels: 0, kenBurnsReels: 0, usd: 0 })
+  })
+
+  it('비트는 있고 영상만 없던 초안 ⇒ Claude 없이 키네틱 렌더만 다시', async () => {
+    useStore([draft('resume', { ig: 3, beats: GOOD_BEATS.beats })])
+    process.env.SOCIAL_IG_CAROUSELS = 'off'
+    const r = await renderDailyVisuals(DATE, { deadlineMs: far() })
+    expect(h.callJson).not.toHaveBeenCalled()
+    expect(h.renderKinetic).toHaveBeenCalledTimes(1)
+    expect(r.kineticReels).toBe(1)
+  })
+
+  it('IG 발행 마커가 있는 초안은 비주얼 대상에서 뺀다', async () => {
+    h.readMarkers.mockResolvedValue(new Map([['reel:instagram', { externalId: 'ig-9' }]]))
+    useStore(todayDrafts())
+    await renderDailyVisuals(DATE, { deadlineMs: far() })
+    expect(store.find((d) => d.id === 'reel')!.videoUrl).toBeUndefined()
+    expect(store.find((d) => d.id === 'rest')!.videoKind).toBe('kinetic')
+  })
+
+  it('레거시 SOCIAL_VIDEO=on ⇒ Claude 없이 IG 상위 N(platformDailyLimit)만 Ken Burns, 이번 대상·캐러셀 초안 제외', async () => {
+    process.env.SOCIAL_IG_CAROUSELS = 'off'
+    process.env.SOCIAL_KINETIC_REELS = 'off'
+    h.videoConfigured.mockReturnValue(true)
+    h.dailyLimit.mockReturnValue(2)
+    useStore([
+      draft('top', { ig: 9 }),
+      draft('second', { ig: 7, category: 'saju' }),
+      draft('third', { ig: 5, category: 'zodiac' }),
+      draft('slides', {
+        ig: 10,
+        category: 'astrology',
+        slides: [{ kind: 'cover', heading: 'x' }],
+        slideImageUrls: ['/a', '/b'],
+      }),
+    ])
+    const r = await renderDailyVisuals(DATE, { deadlineMs: far() })
+    expect(h.callJson).not.toHaveBeenCalled()
+    expect(h.renderCard.mock.calls.map((c) => c[0].draftId)).toEqual(['top', 'second'])
+    for (const [p] of h.renderCard.mock.calls) expect(p.force).toBeUndefined()
+    expect(r.kenBurnsReels).toBe(2)
+    expect(store.find((d) => d.id === 'third')!.videoUrl).toBeUndefined()
+  })
+
+  it('초안이 없으면 no_drafts', async () => {
+    useStore([])
+    const r = await renderDailyVisuals(DATE, { deadlineMs: far() })
+    expect(r.skipped).toEqual(['no_drafts'])
+    expect(h.callJson).not.toHaveBeenCalled()
+  })
+})
