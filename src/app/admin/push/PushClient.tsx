@@ -70,7 +70,11 @@ export default function PushClient() {
     setBusy('enable')
     setMsg(null)
     try {
-      const result = await subscribeToDailyFortunePush('ko')
+      // 이미 이 계정에 구독이 있으면 그 언어를 유지하고, 없으면 사이트 기본(영어)
+      // 로 켠다. 예전엔 항상 'ko' 로 덮어써서 관리자 본인 알림이 고객과 다른
+      // 언어로 와, 테스트가 고객이 받는 알림을 보여주지 못했다.
+      const locale: 'ko' | 'en' = diag?.mine[0]?.locale === 'ko' ? 'ko' : 'en'
+      const result = await subscribeToDailyFortunePush(locale)
       const map: Record<string, string> = {
         subscribed: '이 브라우저에서 알림을 켰어요. 이제 테스트를 보내보세요.',
         denied: '브라우저가 알림을 차단했어요. 사이트 권한에서 알림을 허용해주세요.',
@@ -147,7 +151,7 @@ export default function PushClient() {
             />
             <Row
               ok={diag.mine.length > 0}
-              label="② 내 브라우저 구독"
+              label="② 이 계정의 구독 (모든 기기)"
               detail={
                 diag.mine.length > 0
                   ? `이 계정에 구독 ${diag.mine.length}개 (마지막 발송: ${

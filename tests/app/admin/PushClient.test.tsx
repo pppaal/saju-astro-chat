@@ -53,6 +53,7 @@ describe('PushClient', () => {
     expect(await screen.findByText('④ 마지막 자동 발송')).toBeInTheDocument()
     expect(screen.getByText(/최근 24시간 26개 구독에 발송됨/)).toBeInTheDocument()
     expect(screen.getByText(/최근 발송 실패 중 3개/)).toBeInTheDocument()
+    expect(screen.getByText('② 이 계정의 구독 (모든 기기)')).toBeInTheDocument()
   })
 
   it('flags a stale last send (over 26 hours ago)', async () => {
@@ -61,5 +62,19 @@ describe('PushClient', () => {
     const label = await screen.findByText('④ 마지막 자동 발송')
     const row = label.closest('div')!.parentElement!
     expect(row).toHaveTextContent('확인 필요')
+  })
+
+  it('keeps the existing subscription language when turning push on', async () => {
+    fetchJson(diag())
+    render(<PushClient />)
+    fireEvent.click(await screen.findByRole('button', { name: '이 브라우저에서 알림 켜기' }))
+    await waitFor(() => expect(subscribeToDailyFortunePush).toHaveBeenCalledWith('en'))
+  })
+
+  it('defaults to English when the account has no subscription yet', async () => {
+    fetchJson(diag({ mine: [] }))
+    render(<PushClient />)
+    fireEvent.click(await screen.findByRole('button', { name: '이 브라우저에서 알림 켜기' }))
+    await waitFor(() => expect(subscribeToDailyFortunePush).toHaveBeenCalledWith('en'))
   })
 })
