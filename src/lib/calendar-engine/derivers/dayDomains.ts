@@ -59,6 +59,11 @@ interface DomainEvidence {
   whenEn?: string
   /** astro 근거일 때만 — 트랜짓 행성(영문). 한 행성당 한 칩으로 묶는 키. */
   body?: string
+  /**
+   * moon 근거일 때만 — 같은 분야에서 |polarity| 가 같은 다른 시각의 달 근거가 있었다
+   * (컷 전 기준). 그러면 '앞서는 한 시각'이 없으므로 본문에 시각을 엮지 않는다(감사 ai-text-09).
+   */
+  tied?: boolean
 }
 
 interface DayDomainAdvice {
@@ -1152,6 +1157,16 @@ function classifyEvidence(input: DayEvidenceInput, ko: boolean): Record<string, 
         seen.add(k)
         return true
       })
+    // 달 근거 동점 표시 — 컷·안정 정렬이 첫 행(자시)을 고르기 전에, 가장 센 |polarity|
+    // 에 다른 시각이 둘 이상이면 그 달 근거들을 tied 로(본문 시각 문구 생략).
+    const moons = sorted.filter((e) => e.kind === 'moon')
+    if (moons.length > 1) {
+      const top = Math.max(...moons.map((e) => Math.abs(e.polarity)))
+      const lead = moons.filter((e) => Math.abs(e.polarity) === top)
+      if (new Set(lead.map((e) => e.when ?? e.text)).size > 1) {
+        for (const e of lead) e.tied = true
+      }
+    }
     const capped = sorted.slice(0, 4)
     // 시별 달(moon) 칩은 |polarity| 가 낮아 4개 컷에 잘 밀려난다. 본문 시각 클로즈
     // + 🌙 칩이 사라지지 않게, 4개 안에 moon 이 없으면 가장 센 moon 한 개를 보장.
@@ -1436,13 +1451,17 @@ function strongSignalClause(ev: DomainEvidence[], ko: boolean): string {
  * 본문에 한 줄로 엮는다. 시각 창만 남기고 "달…" 꼬리는 떼어 시간만 보이게 한다.
  * (예: "21-23시 달삼각" → "21-23시"). 차트별 신호가 달라 1인 1결과로 일반화된다.
  */
-function moonTimeClause(ev: DomainEvidence[], ko: boolean): string {
+function moonTimeClause(ev: DomainEvidence[], ko: boolean, cardSign: -1 | 0 | 1): string {
   let best: DomainEvidence | null = null
   for (const e of ev) {
     if (e.kind !== 'moon') continue
     if (!best || Math.abs(e.polarity) > Math.abs(best.polarity)) best = e
   }
-  if (!best) return ''
+  // 한 시각이 분명히 앞서고(동점 아님), 극성이 있고, 카드와 같은 부호일 때만 — 동점이면
+  // 첫 행(자시)이 이겨 절반이 밤 시각이었고, 마찰 카드에 "흐름이 살아나요"가 붙었다(ai-text-09).
+  if (!best || best.tied || best.polarity === 0) return ''
+  const sign = best.polarity > 0 ? 1 : -1
+  if (cardSign !== 0 && sign !== cardSign) return ''
   const raw = (ko ? best.when : best.whenEn) ?? best.text
   const time = raw.replace(/\s*\(.*\)/, '').trim()
   if (!time) return ''
@@ -1514,8 +1533,10 @@ export function deriveDayDomains(args: {
     bodyEn += strongSignalClause(ev, false)
     // 시별 달 근거가 있으면 실제 절정 시각을 본문에 엮어 더 구체적으로(KO/EN).
     const withMoonTime = args.moonTime !== false
-    const koClause = withMoonTime ? moonTimeClause(ev, true) : ''
-    const enClause = withMoonTime ? moonTimeClause(ev, false) : ''
+    // 카드 부호 — 주의 본문이면 −, 근거 합이 양이면 +, 그 밖(평이)이면 0(어느 쪽이든 허용).
+    const cardSign: -1 | 0 | 1 = caution ? -1 : polaritySum > 0 ? 1 : 0
+    const koClause = withMoonTime ? moonTimeClause(ev, true, cardSign) : ''
+    const enClause = withMoonTime ? moonTimeClause(ev, false, cardSign) : ''
     if (koClause) body += koClause
     if (enClause) bodyEn += enClause
     // '주목' 배지 = 그날 *십신이 관장하는* 분야(=오늘의 테마) 1~2개만 — 단,
