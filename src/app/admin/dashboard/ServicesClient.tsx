@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 
 // 상세지표 — 서비스 3개(사주·궁합·타로) 중심. 서비스별 이용량·일별/시간대
-// 추이·인기주제를 /api/admin/usage 에서 가져온다. 모든 서비스는 1건 = 크레딧
+// 추이·타로 스프레드 분포를 /api/admin/usage 에서 가져온다. 모든 서비스는 1건 = 크레딧
 // 1개라 이용 건수가 곧 소비 크레딧이다. (회원·결제 요약은 '개요' 페이지 참고)
 
 interface Usage {
@@ -11,8 +11,8 @@ interface Usage {
   services: { service: string; count: number }[]
   daily: { day: string; counselor: number; tarot: number; total: number }[]
   hourly: { hour: number; counselor: number; tarot: number; total: number }[]
-  topTopics: { topic: string; count: number }[]
-  topTarotQuestions: { question: string; count: number }[]
+  // 타로 질문 원문·상담 주제는 내려오지 않는다(개인 텍스트 / 기록 안 됨).
+  tarotSpreads: { spreadId: string; title: string; count: number }[]
 }
 
 type ServiceKey = 'saju' | 'compat' | 'tarot'
@@ -208,49 +208,31 @@ export default function ServicesClient() {
             </section>
           )}
 
-          {/* 인기 주제 / 타로 질문 */}
+          {/* 타로 스프레드별 이용 — 질문 원문은 개인정보라 보여주지 않는다 */}
           {usage && (
-            <section className="mb-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
-              <div>
-                <SectionTitle>인기 상담 주제</SectionTitle>
-                <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white">
-                  {usage.topTopics.length === 0 ? (
-                    <p className="py-6 text-center text-sm text-stone-400">데이터 없음</p>
-                  ) : (
-                    usage.topTopics.slice(0, 12).map((t, i) => (
-                      <div
-                        key={i}
-                        className="flex items-center justify-between border-b border-stone-100 px-4 py-2 text-sm last:border-0"
-                      >
-                        <span className="text-stone-700">{t.topic}</span>
-                        <span className="font-mono tabular-nums text-stone-500">
-                          {fmt(t.count)}
-                        </span>
-                      </div>
-                    ))
-                  )}
-                </div>
+            <section className="mb-8">
+              <SectionTitle>타로 스프레드별 이용 (최근 {days}일)</SectionTitle>
+              <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white">
+                {(usage.tarotSpreads ?? []).length === 0 ? (
+                  <p className="py-6 text-center text-sm text-stone-400">데이터 없음</p>
+                ) : (
+                  usage.tarotSpreads.slice(0, 12).map((sp) => (
+                    <div
+                      key={sp.spreadId}
+                      className="flex items-center justify-between gap-3 border-b border-stone-100 px-4 py-2 text-sm last:border-0"
+                    >
+                      <span className="truncate text-stone-700">{sp.title}</span>
+                      <span className="shrink-0 font-mono tabular-nums text-stone-500">
+                        {fmt(sp.count)}
+                      </span>
+                    </div>
+                  ))
+                )}
               </div>
-              <div>
-                <SectionTitle>인기 타로 질문</SectionTitle>
-                <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white">
-                  {usage.topTarotQuestions.length === 0 ? (
-                    <p className="py-6 text-center text-sm text-stone-400">데이터 없음</p>
-                  ) : (
-                    usage.topTarotQuestions.slice(0, 12).map((qn, i) => (
-                      <div
-                        key={i}
-                        className="flex items-center justify-between gap-3 border-b border-stone-100 px-4 py-2 text-sm last:border-0"
-                      >
-                        <span className="truncate text-stone-700">{qn.question}</span>
-                        <span className="shrink-0 font-mono tabular-nums text-stone-500">
-                          {fmt(qn.count)}
-                        </span>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
+              <p className="mt-2 text-[12px] text-stone-400">
+                고객이 쓴 타로 질문 원문은 개인적인 내용(다른 사람 이름 포함)이라 집계 화면에
+                표시하지 않습니다.
+              </p>
             </section>
           )}
         </>

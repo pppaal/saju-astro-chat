@@ -3,10 +3,15 @@
  *
  * GET /api/admin/usage?days=30
  *
- * 데이터 분석용 집계 — "어떤 서비스를 어떤 시간대에 많이 썼나 + 어떤 질문/
- * 주제가 많았나". 실제 활동이 쌓이는 테이블만 본다:
- *   - CounselorChatSession (운명상담/궁합 채팅) : type, keyTopics, createdAt
- *   - TarotReading                              : question, spreadType, createdAt
+ * 데이터 분석용 집계 — "어떤 서비스를 어떤 시간대에 많이 썼나 + 어떤 타로
+ * 스프레드가 많았나". 실제 활동이 쌓이는 테이블만 본다:
+ *   - CounselorChatSession (운명상담/궁합 채팅) : type, createdAt
+ *   - TarotReading                              : spreadId, spreadTitle, createdAt
+ *
+ * 고객이 쓴 자유 텍스트(타로 질문 원문)는 집계 화면에 내보내지 않는다. 실제
+ * 질문은 대부분 한 번씩만 나오는 개인 고민(제3자 이름 포함)이라 "인기 질문"
+ * 목록은 곧 개별 고객의 사적인 질문 목록이 된다. 스프레드 종류만 센다.
+ * (상담 keyTopics 는 현재 어떤 코드도 기록하지 않아 집계에서 뺐다.)
  * 시간대는 KST(Asia/Seoul) 기준 시(0-23)로 집계.
  *
  * createdAt 은 timestamp(3) WITHOUT time zone 에 UTC 벽시계 값이 들어 있다.
@@ -53,7 +58,7 @@ export const GET = withApiMiddleware(
 
       // 6개 집계를 한꺼번에 던지면 그만큼 커넥션을 동시에 빌려 풀을 압박한다
       // (ECHECKOUTTIMEOUT 원인). 동시 실행을 3개로 제한.
-      const [counselorByType, tarotTotal, hourlyRows, topTopics, topTarotQuestions, dailyRows] =
+      const [counselorByType, tarotTotal, hourlyRows, tarotSpreadRows, dailyRows] =
         await runWithConcurrency(
           [
             // 서비스별(상담 type) 세션 수
@@ -78,31 +83,14 @@ export const GET = withApiMiddleware(
           FROM "TarotReading" WHERE "createdAt" >= ${since}
           GROUP BY 1
         `,
-            // 인기 주제 — keyTopics(jsonb 배열) 펼쳐서 카운트
+            // 타로 스프레드별 건수 — 질문 원문 대신 스프레드 종류만.
             () =>
-              prisma.$queryRaw<Array<{ topic: string; count: bigint }>>`
-          SELECT topic, COUNT(*)::bigint AS count
-          FROM "CounselorChatSession",
-               LATERAL jsonb_array_elements_text(
-                 CASE WHEN jsonb_typeof("keyTopics") = 'array' THEN "keyTopics" ELSE '[]'::jsonb END
-               ) AS topic
-          WHERE "createdAt" >= ${since}
-            AND "keyTopics" IS NOT NULL
-          GROUP BY topic
-          ORDER BY count DESC
-          LIMIT 30
-        `,
-            // 인기 타로 질문 — 동일 질문 묶어 카운트
-            () =>
-              prisma.$queryRaw<Array<{ question: string; count: bigint }>>`
-          SELECT trim("question") AS question, COUNT(*)::bigint AS count
-          FROM "TarotReading"
-          WHERE "createdAt" >= ${since}
-            AND "question" IS NOT NULL AND trim("question") <> ''
-          GROUP BY trim("question")
-          ORDER BY count DESC
-          LIMIT 30
-        `,
+              prisma.tarotReading.groupBy({
+                by: ['spreadId'],
+                where: { createdAt: { gte: since } },
+                _count: { id: true },
+                _max: { spreadTitle: true },
+              }),
             // 일별 추이 — 상담 + 타로 합산 (KST 일자)
             () =>
               prisma.$queryRaw<Array<{ day: string; source: string; count: bigint }>>`
@@ -168,11 +156,13 @@ export const GET = withApiMiddleware(
         services,
         hourly,
         daily,
-        topTopics: topTopics.map((t) => ({ topic: t.topic, count: Number(t.count) })),
-        topTarotQuestions: topTarotQuestions.map((q) => ({
-          question: q.question,
-          count: Number(q.count),
-        })),
+        tarotSpreads: tarotSpreadRows
+          .map((r) => ({
+            spreadId: r.spreadId,
+            title: r._max?.spreadTitle ?? r.spreadId,
+            count: r._count.id,
+          }))
+          .sort((a, b) => b.count - a.count),
       } as Record<string, unknown>)
     } catch (err) {
       const detail = err instanceof Error ? err.message : String(err)

@@ -26,7 +26,7 @@ vi.mock('@/lib/security/csrf', () => ({ csrfGuard: vi.fn(() => null) }))
 vi.mock('@/lib/db/prisma', () => ({
   prisma: {
     counselorChatSession: { groupBy: vi.fn() },
-    tarotReading: { count: vi.fn() },
+    tarotReading: { count: vi.fn(), groupBy: vi.fn() },
     $queryRaw: vi.fn(),
   },
 }))
@@ -59,19 +59,18 @@ function setupHappyPath() {
   ] as any)
 
   vi.mocked(prisma.tarotReading.count).mockResolvedValue(100)
+  vi.mocked(prisma.tarotReading.groupBy).mockResolvedValue([
+    { spreadId: 'single-card', _count: { id: 4 }, _max: { spreadTitle: 'Single Card' } },
+    { spreadId: 'three-card', _count: { id: 9 }, _max: { spreadTitle: 'Past · Present · Future' } },
+  ] as any)
 
-  // $queryRaw is called 4 times in route order: hourly, topTopics, topTarot, daily.
+  // $queryRaw is called 2 times in route order: hourly, daily.
   vi.mocked(prisma.$queryRaw)
     .mockResolvedValueOnce([
       { hour: 9, source: 'counselor', count: 5n },
       { hour: 9, source: 'tarot', count: 2n },
       { hour: 21, source: 'counselor', count: 3n },
     ] as any)
-    .mockResolvedValueOnce([
-      { topic: '연애', count: 10n },
-      { topic: '직장', count: 4n },
-    ] as any)
-    .mockResolvedValueOnce([{ question: '이직해도 될까?', count: 6n }] as any)
     .mockResolvedValueOnce([
       { day: '2026-05-02', source: 'counselor', count: 1n },
       { day: '2026-05-01', source: 'counselor', count: 5n },
@@ -189,14 +188,22 @@ describe('GET /api/admin/usage', () => {
       }
     })
 
-    it('converts bigint counts to numbers for topics and tarot questions', async () => {
+    it('returns tarot spread counts sorted desc instead of raw customer questions', async () => {
       const data = (await (await GET(createRequest())).json()).data
-      expect(data.topTopics).toEqual([
-        { topic: '연애', count: 10 },
-        { topic: '직장', count: 4 },
+      expect(data.tarotSpreads).toEqual([
+        { spreadId: 'three-card', title: 'Past · Present · Future', count: 9 },
+        { spreadId: 'single-card', title: 'Single Card', count: 4 },
       ])
-      expect(data.topTarotQuestions).toEqual([{ question: '이직해도 될까?', count: 6 }])
-      expect(typeof data.topTopics[0].count).toBe('number')
+      // 고객 자유 텍스트(질문 원문)와 기록되지 않는 keyTopics 는 응답에 없다.
+      expect(data).not.toHaveProperty('topTarotQuestions')
+      expect(data).not.toHaveProperty('topTopics')
+      const sqlTexts = vi
+        .mocked(prisma.$queryRaw)
+        .mock.calls.map((c) => (c[0] as unknown as string[]).join('?'))
+      for (const t of sqlTexts) {
+        expect(t).not.toMatch(/"question"/)
+        expect(t).not.toMatch(/keyTopics/)
+      }
     })
 
     it('includes a generatedAt timestamp', async () => {
