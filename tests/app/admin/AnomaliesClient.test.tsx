@@ -19,12 +19,27 @@ function data(rangeDays: number) {
   return {
     rangeDays,
     topConsumers: [
-      { userId: 'u13', email: 'user13@example.test', name: 'Test User 13', consumed: 1150 },
+      {
+        userId: 'u13',
+        email: 'user13@example.test',
+        name: 'Test User 13',
+        consumed: 1150,
+        serviceRefunded: 6,
+      },
       { userId: 'u07', email: 'user07@example.test', name: 'Test User 07', consumed: 40 },
     ],
-    topGranted: [{ userId: 'u41', email: null, name: null, granted: 550 }],
+    topGranted: [
+      {
+        userId: 'u41',
+        email: null,
+        name: null,
+        granted: 550,
+        grantBreakdown: { admin: 550, referral: 0, signup: 5, other: 0, revoked: 0 },
+      },
+    ],
     topConsumersTotal: 2,
     topGrantedTotal: 1,
+    signupOnlyCount: 55,
     cap: 20,
     thresholds: THRESHOLDS,
   }
@@ -49,6 +64,10 @@ describe('AnomaliesClient', () => {
     )
     // 이메일이 없으면 userId 로 링크
     expect(screen.getByRole('link', { name: 'u41' })).toHaveAttribute('href', '/admin/users?q=u41')
+    // 운영자 지급은 따로 표시, 가입 보너스만 받은 인원은 목록에서 빠졌다고 안내
+    expect(screen.getByText('운영자 지급 550')).toBeInTheDocument()
+    expect(screen.getByText('오류 환급 6')).toBeInTheDocument()
+    expect(screen.getByText(/가입 보너스만 받은 55명은 목록에서 뺐습니다/)).toBeInTheDocument()
 
     fetchOnce({ data: data(1) })
     fireEvent.click(screen.getByRole('button', { name: '24시간' }))

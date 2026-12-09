@@ -10,6 +10,16 @@ interface Row {
   name: string | null
   consumed?: number
   granted?: number
+  /** 서비스 오류로 돌려준 크레딧(소비 옆 참고). */
+  serviceRefunded?: number
+  /** 무료 수령 출처별(회수분 제외) — admin = 운영자 지급(gift·promotion). */
+  grantBreakdown?: {
+    admin: number
+    referral: number
+    signup: number
+    other: number
+    revoked: number
+  }
 }
 interface AnomalyData {
   rangeDays: number
@@ -17,6 +27,7 @@ interface AnomalyData {
   topGranted: Row[]
   topConsumersTotal?: number
   topGrantedTotal?: number
+  signupOnlyCount?: number
   cap?: number
   /** 자동 경보 크론과 같은 임계값. */
   thresholds?: { windowHours: number; consume: number; freeGrant: number }
@@ -99,6 +110,29 @@ function RankTable({
                         </span>
                       )}
                       {num(r[valueKey])}
+                      {valueKey === 'consumed' && (r.serviceRefunded ?? 0) > 0 && (
+                        <span className="block font-sans text-[11px] font-normal text-stone-400">
+                          오류 환급 {num(r.serviceRefunded)}
+                        </span>
+                      )}
+                      {valueKey === 'granted' && r.grantBreakdown && (
+                        <span className="block font-sans text-[11px] font-normal text-stone-500">
+                          {[
+                            r.grantBreakdown.admin > 0
+                              ? `운영자 지급 ${num(r.grantBreakdown.admin)}`
+                              : '',
+                            r.grantBreakdown.referral > 0
+                              ? `추천 ${num(r.grantBreakdown.referral)}`
+                              : '',
+                            r.grantBreakdown.other > 0 ? `기타 ${num(r.grantBreakdown.other)}` : '',
+                            r.grantBreakdown.revoked > 0
+                              ? `회수 ${num(r.grantBreakdown.revoked)} 제외`
+                              : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </span>
+                      )}
                     </td>
                   </tr>
                 )
@@ -217,7 +251,7 @@ export default function AnomaliesClient() {
               title="무료 크레딧 과다 수령 TOP"
               rows={data.topGranted}
               valueKey="granted"
-              valueLabel="수령"
+              valueLabel="수령 (가입 보너스 제외)"
               total={data.topGrantedTotal}
               threshold={
                 data.thresholds && data.rangeDays * 24 === data.thresholds.windowHours
@@ -229,7 +263,12 @@ export default function AnomaliesClient() {
         </>
       ) : null}
       <p className="mt-6 text-[12px] text-stone-400">
-        이메일을 누르면 유저 상세(활동·결제 타임라인)가 열립니다.
+        이메일을 누르면 유저 상세(활동·결제 타임라인)가 열립니다. 무료 수령은 가입 보너스를 빼고,
+        환불로 회수된 크레딧도 뺀 값입니다. &lsquo;운영자 지급&rsquo;은 관리자가 크레딧 지급
+        화면에서 준 크레딧(감사로그에 기록)입니다.
+        {data && (data.signupOnlyCount ?? 0) > 0
+          ? ` 가입 보너스만 받은 ${num(data.signupOnlyCount)}명은 목록에서 뺐습니다.`
+          : ''}
       </p>
     </div>
   )
