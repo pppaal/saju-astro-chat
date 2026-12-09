@@ -22,13 +22,20 @@ interface CounselorCTAProps {
   question?: { ko: string; en: string }
   /** 퍼널 집계용 이벤트 — 지정 시 CTA 클릭을 비콘으로 보낸다(서버 컴포넌트도 문자열로 전달 가능). */
   funnelEvent?: FunnelEvent
+  /**
+   * 화면이 *실제로 그린* 사람의 본명. 주면 localStorage 대신 이것을 싣는다 — 캘린더는
+   * ?date= override 나 세션 프로필로 그려지는데, CTA 가 localStorage 의 다른 사람을 실어
+   * 상담사가 엉뚱한 명식으로 열렸다(캘린더 감사 consistency-10). savedAt 은 무시된다.
+   */
+  birth?: Omit<StoredBirthInfo, 'savedAt'>
 }
 
-export default function CounselorCTA({ lang, question, funnelEvent }: CounselorCTAProps) {
-  const [info, setInfo] = useState<StoredBirthInfo | null>(null)
+export default function CounselorCTA({ lang, question, funnelEvent, birth }: CounselorCTAProps) {
+  const [stored, setStored] = useState<StoredBirthInfo | null>(null)
   useEffect(() => {
-    setInfo(getStoredBirthInfo())
-  }, [])
+    if (!birth) setStored(getStoredBirthInfo())
+  }, [birth])
+  const info: StoredBirthInfo | null = birth ? { ...birth, savedAt: '' } : stored
 
   const q = question ? question[lang] : ''
   const href = info

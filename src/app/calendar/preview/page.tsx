@@ -13,6 +13,7 @@
 
 import { detectServerLocale } from '@/i18n/server'
 import PreviewClient from './PreviewClient'
+import { SAMPLE_BIRTH, previewTarget, samplePlace, sampleWhoLine, sampleNote } from './sample'
 
 import {
   getOrBuildNatalContext,
@@ -24,30 +25,31 @@ import { assembleTiers } from '../assembleTiers'
 // Server component: 빌드 비용(Swiss Ephemeris) 을 서버에서 한 번만 치름.
 export const dynamic = 'force-dynamic'
 
-// 본명 입력 — 1995-02-09 06:40 Asia/Seoul Male.
-const BIRTH = {
-  birthDate: '1995-02-09',
-  birthTime: '06:40',
-  gender: 'male' as const,
-  latitude: 37.5665,
-  longitude: 126.978,
-  timeZone: 'Asia/Seoul',
-}
-
+// 본명 입력 — 1995-02-09 06:40 Asia/Seoul Male (sample.ts). 예전엔 2026년 6월
+// 고정이라 'today, June 15' 로 남의 6월을 보여 줬다(감사 ui-run-18) — 이제 오늘의 달.
+const BIRTH = SAMPLE_BIRTH
 const BIRTH_YEAR = 1995
-const TARGET_YEAR = 2026
-const TARGET_MONTH = 6 // 6월 — preview default focus month
-const TARGET_DAY_ISO = '2026-06-15' // preview default focus day
 
 export default async function DestinypalPreview() {
   // 서버 로케일 — 헤더 → 쿠키 → Accept-Language 정식 해석(클라이언트 로케일과 일치).
   const lang = await detectServerLocale()
+  // 한 번 읽은 now 로 오늘·natal·deriver 를 맞춘다(정식 라우트와 같은 규약).
+  const now = new Date()
+  const target = previewTarget(now)
+  const TARGET_YEAR = target.year
+  const TARGET_MONTH = target.month
+  const TARGET_DAY_ISO = target.iso
 
   // ─── NatalContext + 그 달 cells (DB 캐시 우선) ────────────────────────
-  const natal = await getOrBuildNatalContext(BIRTH)
-  const [cells, focusDayCell] = await Promise.all([
+  const natal = await getOrBuildNatalContext({ ...BIRTH, now })
+  const [cells, focusDayCell, nextMonthCells] = await Promise.all([
     getOrBuildMonthCells(BIRTH, natal, TARGET_YEAR, TARGET_MONTH, { includeEvidence: false }),
     getFocusDayCell(BIRTH, natal, TARGET_DAY_ISO),
+    target.nextMonth
+      ? getOrBuildMonthCells(BIRTH, natal, target.nextMonth.year, target.nextMonth.month, {
+          includeEvidence: false,
+        })
+      : Promise.resolve(undefined),
   ])
 
   // ─── 월/일 tier 어셈블 (정식 라우트와 공유) ───────────────────────────
@@ -63,11 +65,13 @@ export default async function DestinypalPreview() {
     targetDayIso: TARGET_DAY_ISO,
     sex: '남',
     birthDisplay: '1995-02-09 06:40',
-    whoBirthLine: '1995.2.9 06:40',
-    place: '서울',
+    whoBirthLine: sampleWhoLine(lang),
+    place: samplePlace(lang),
     focusDayCell,
+    now,
     // 정식 라우트와 동일 규약 — 캘린더는 인생 곡선(90년) 계산 생략.
     scope: 'month',
+    nextMonthCells,
   })
 
   return (
@@ -87,6 +91,22 @@ export default async function DestinypalPreview() {
         lng: String(BIRTH.longitude),
         tz: BIRTH.timeZone,
       }}
+      footer={
+        <p
+          style={{
+            margin: '24px 16px',
+            fontSize: 13,
+            lineHeight: 1.5,
+            color: '#54585f',
+            textAlign: 'center',
+          }}
+        >
+          {sampleNote(lang)}{' '}
+          <a href="/calendar" style={{ color: '#6f592a', fontWeight: 700 }}>
+            {lang === 'ko' ? '내 달력 보기' : 'See my calendar'}
+          </a>
+        </p>
+      }
     />
   )
 }

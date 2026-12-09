@@ -13,7 +13,7 @@
    줌인한 날이 어긋났다.
    ============================================================ */
 
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { DestinypalShell } from '@/components/calendar/shell'
 import { LifetimeTier } from '@/components/calendar/tiers/LifetimeTier'
@@ -44,6 +44,11 @@ export interface PreviewClientProps {
    * 현재 URL 쿼리(override 규약) 또는 세션 본명이 그대로 쓰인다.
    */
   dayFetchParams?: Record<string, string>
+  /**
+   * 월·일 티어 스크롤 끝에 붙일 꼬리(상담사 CTA·푸시 배너). 셸 밖에 두면 스크롤로
+   * 닿지 않는다(캘린더 감사 ui-run-01) — 셸의 tierFooter 로 티어 안에 렌더한다.
+   */
+  footer?: ReactNode
 }
 
 export default function PreviewClient({
@@ -53,6 +58,7 @@ export default function PreviewClient({
   month,
   day,
   dayFetchParams,
+  footer,
 }: PreviewClientProps) {
   const { locale } = useI18n()
   const ko = locale === 'ko'
@@ -125,6 +131,7 @@ export default function PreviewClient({
   return (
     <DestinypalShell
       topbar={topbar}
+      tierFooter={footer ? (id) => (id === 'month' || id === 'day' ? footer : null) : undefined}
       renderLife={({ onDive }) => <LifetimeTier user={user} lifetime={lifetime} onDive={onDive} />}
       renderMonth={({ onRise, onFocusDay, canRise }) => (
         <MonthTier

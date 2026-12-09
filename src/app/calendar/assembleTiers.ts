@@ -22,7 +22,9 @@ import { deriveMonthSummary } from '@/lib/calendar-engine/derivers/monthSummary'
 import { reconcileMonthTone } from '@/lib/calendar-engine/derivers/reconcile'
 import { personSeed } from '@/lib/calendar-engine/derivers/personSeed'
 import { deriveLayeredScores } from '@/lib/calendar-engine/derivers/layeredScore'
-import { getMonthPillarForDate } from '@/lib/saju/datePillars'
+import { pickMonthActionDates } from '@/lib/calendar-engine/derivers/upcomingDays'
+import { pillarsForLocalDate } from '@/lib/calendar-engine/periodPillars'
+import { toGanji } from '@/components/calendar/adapters/shared'
 import { getSibsinKo } from '@/lib/saju/cycleRelations'
 
 import { toLifetime, toMonth } from '@/components/calendar/adapters'
@@ -185,14 +187,30 @@ export async function assembleTiers(args: AssembleTiersInput): Promise<Assembled
   const monthPrefix = `${TARGET_YEAR}-${String(TARGET_MONTH).padStart(2, '0')}`
   const monthCells = cells.filter((c) => c.datetime.slice(0, 7) === monthPrefix)
 
-  // ─── woolun(월운) 60갑자 (KASI 절기 룩업) ─────────────────────────────────
-  // 월운 기준 인스턴트는 *UTC* 로 만든다. tz-less `new Date('YYYY-MM-15T00:00:00')`
-  // 는 서버 로컬로 해석돼 절입(節入) 근처에서 서버 시간대별로 60갑자가 갈렸다
-  // (Honolulu↔Seoul ~19h 차). 15일이라 실제 플립은 드물지만 결정성 위반이라 고정.
-  // (extractor 경로 saju-pillar.ts 는 이미 UTC — 이 표시 경로만 회귀였다.)
-  const woolunRef = getMonthPillarForDate(new Date(Date.UTC(TARGET_YEAR, TARGET_MONTH - 1, 15)))
+  // ─── woolun(월운) 60갑자 — 셀과 같은 절입일 규칙(pillarsForLocalDate, 출생 tz) ───
+  // 예전엔 UTC 15일의 월주를 머리말로 써서, 절입일 전 날들(예: 12-01~06)엔 그날 셀·
+  // 일 화면·상담사가 己亥인데 머리말만 다음 달 庚子였다(감사 consistency-04).
+  // 이제 머리말 = 펼친 날(보통 오늘)에 걸린 월운, 그 달 안의 절입일(전환일)과 앞뒤
+  // 월운을 함께 싣는다.
+  const calTz = natal.input?.timeZone
+  const lastDom = new Date(Date.UTC(TARGET_YEAR, TARGET_MONTH, 0)).getUTCDate()
+  const monthPillarByDay: Array<{ stem: string; branch: string }> = [{ stem: '', branch: '' }]
+  for (let d = 1; d <= lastDom; d++) {
+    monthPillarByDay.push(pillarsForLocalDate(TARGET_YEAR, TARGET_MONTH, d, calTz).month)
+  }
+  const samePillar = (a: { stem: string; branch: string }, b: { stem: string; branch: string }) =>
+    a.stem === b.stem && a.branch === b.branch
+  const heroDay = Math.min(Math.max(TARGET_DAY, 1), lastDom)
+  const woolunRef = monthPillarByDay[heroDay]
   const woolunStem = woolunRef.stem
   const woolunBranch = woolunRef.branch
+  let woolunSwitchDay: number | null = null
+  for (let d = 2; d <= lastDom; d++) {
+    if (!samePillar(monthPillarByDay[d], monthPillarByDay[1])) {
+      woolunSwitchDay = d
+      break
+    }
+  }
 
   // ─── adapter 호출 (5 tier prop 자동 어셈블) ──────────────────────────────
   // user 매핑은 assembleUser.ts 로 분리 — /destiny(assembleLifetime)와 공유.
@@ -327,6 +345,19 @@ export async function assembleTiers(args: AssembleTiersInput): Promise<Assembled
     seed,
     evidenceLadder: monthAdapter.evidenceLadder,
     evidenceLadderEn: monthAdapter.evidenceLadderEn,
+    ...(calTz ? { dateBasisTz: calTz } : {}),
+    ...(woolunSwitchDay
+      ? {
+          woolunSwitch: {
+            day: woolunSwitchDay,
+            before: toGanji(monthPillarByDay[1].stem, monthPillarByDay[1].branch),
+            after: toGanji(
+              monthPillarByDay[woolunSwitchDay].stem,
+              monthPillarByDay[woolunSwitchDay].branch
+            ),
+          },
+        }
+      : {}),
   }
 
   // 이 달의 사주×점성 교차 — monthly 층 cross-activation 페어를 모아 카드 원료로.
@@ -334,7 +365,13 @@ export async function assembleTiers(args: AssembleTiersInput): Promise<Assembled
   // 중복 제거(가장 센 |polarity| 보존), |polarity| 상위 6개.
   type MCross = NonNullable<DestinyMonth['crossActivations']>[number]
   const monthCrossByPair = new Map<string, MCross>()
-  for (const c of monthCells) {
+  // 머리말 월운 구간의 셀만 — 절입일 앞뒤 두 월운의 교차가 한 머리말 아래 섞이던
+  // 문제(감사 consistency-04: 己亥 정인|목성 이 庚子 머리말 아래).
+  const heroSegmentCells = monthCells.filter((c) => {
+    const p = monthPillarByDay[Number(c.datetime.slice(8, 10))]
+    return !p || samePillar(p, woolunRef)
+  })
+  for (const c of heroSegmentCells) {
     for (const s of c.signals) {
       if (s.kind !== 'cross-activation' || s.layer !== 'monthly') continue
       // 구조화 detail 우선(연 셀은 비어 name 파싱으로 폴백).
@@ -376,7 +413,12 @@ export async function assembleTiers(args: AssembleTiersInput): Promise<Assembled
   //    화면마다 달랐다(감사 잔여 불일치 #2).
   const oneLineByDs = new Map<
     string,
-    { oneLine: string; oneLineEn: string; tone: 'positive' | 'mixed' | 'caution' }
+    {
+      oneLine: string
+      oneLineEn: string
+      tone: 'positive' | 'mixed' | 'caution'
+      flavor: 'volatile' | 'flat'
+    }
   >()
   for (const c of monthCells) {
     const iso = c.datetime.slice(0, 10)
@@ -385,6 +427,7 @@ export async function assembleTiers(args: AssembleTiersInput): Promise<Assembled
       oneLine: u.oneLine,
       oneLineEn: u.oneLineEn,
       tone: u.dayTone.tone,
+      flavor: u.dayTone.flavor,
     })
   }
   for (const cell of month.calendar) {
@@ -393,6 +436,7 @@ export async function assembleTiers(args: AssembleTiersInput): Promise<Assembled
       cell.oneLine = u.oneLine
       cell.oneLineEn = u.oneLineEn
       cell.tone = u.tone
+      cell.flavor = u.flavor
     }
   }
 
@@ -433,6 +477,13 @@ export async function assembleTiers(args: AssembleTiersInput): Promise<Assembled
   })
   month.verdict = monthVerdict
 
+  const upcoming = pickMonthActionDates({
+    bestDay: month.bestDay?.date || undefined,
+    goodDays: month.goodDays,
+    cautionDays: month.cautionDays,
+    avoidDays: month.avoidDays,
+    fromDay: TARGET_DAY,
+  })
   const summaryCommon = {
     woolunKr: month.woolun?.kr && month.woolun.kr !== '—' ? month.woolun.kr : undefined,
     goodDays: month.goodDays.length,
@@ -441,9 +492,10 @@ export async function assembleTiers(args: AssembleTiersInput): Promise<Assembled
     // avoid 를 안 넘겨 나쁜 달이 'bright'로 뒤집히고 날수에서 avoid 가 증발했다).
     avoidDays: month.avoidDays.length,
     totalDays: monthCells.length,
-    bestDay: month.bestDay?.date || undefined,
-    // caution 이 하나도 없고 avoid 만 있는 달도 '조심할 날'을 한 곳은 짚도록 폴백.
-    cautionDay: month.cautionDays[0] ?? month.avoidDays[0],
+    // 오늘(TARGET_DAY) 이후 날짜만 — 지난 최고일·조심일을 권하지 않는다(캘린더 감사
+    // ai-text-04). 최고일이 지났으면 그 문장을 빼고, 조심일은 남은 조심·피할 날 중 첫 날.
+    bestDay: upcoming.bestDay,
+    cautionDay: upcoming.avoidDate,
     // convergeDate 는 MM-DD 로 정규화 — bestDay/cautionDay 와 같은 포맷이어야
     // deriveMonthSummary 의 동일-날짜 중복 가드(!==)와 fmtDate 가 작동한다.
     // (현재 converge 는 미배선이라 '' 이지만, 배선 시 YYYY-MM-DD 가 그대로 오면
@@ -458,7 +510,9 @@ export async function assembleTiers(args: AssembleTiersInput): Promise<Assembled
   // 싣는다. 톤 게이트: 그 keyDay 의 수렴 톤이 negative 면 이유를 생략 — 총평의
   // 최고의 날 문장은 "추진해 보세요" 액션으로 닫히는데 부정 의미를 붙이면 한 문장
   // 안에서 자기모순("부딪힘 조심 — 추진해 보세요")이 된다(감사).
-  const bestKeyDay = monthKeyDays.find((k) => k.date === month.bestDay?.date)
+  const bestKeyDay = upcoming.bestDay
+    ? monthKeyDays.find((k) => k.date === upcoming.bestDay)
+    : undefined
   const bestDayReason =
     bestKeyDay && bestKeyDay.tone !== 'negative' ? bestKeyDay.meaning : undefined
   const summaryKo = deriveMonthSummary({

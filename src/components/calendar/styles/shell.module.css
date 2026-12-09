@@ -83,7 +83,14 @@
   align-items: center;
   justify-content: space-between;
   padding: 10px clamp(14px, 3vw, 28px);
-  background: linear-gradient(180deg, rgba(236, 226, 205, 0.94), rgba(236, 226, 205, 0));
+  /* 본명 줄·메뉴 버튼 뒤는 불투명 — 예전엔 0.94→0 으로 바로 흐려져 스크롤된 본문이
+     본명 줄·메뉴 버튼과 겹쳐 읽혔다(감사 ui-run-11). 아래 끝만 짧게 흐린다. */
+  background: linear-gradient(
+    180deg,
+    rgba(236, 226, 205, 0.97) 0%,
+    rgba(236, 226, 205, 0.97) 78%,
+    rgba(236, 226, 205, 0) 100%
+  );
   pointer-events: none;
   gap: 12px;
 }
@@ -169,9 +176,11 @@
 }
 
 /* ---------- depth rail ---------- */
+/* 상단바(z 20) 아래 — 메뉴 서랍은 상단바 쌓임 맥락 안에서 열리므로, 레일이 21 이면 열린
+   서랍 하단 링크(Privacy·Refund·About·FAQ·Blog) 위를 덮어 탭을 가로챘다(감사 ui-run-11). */
 .rail {
   position: absolute;
-  z-index: 21;
+  z-index: 19;
   left: clamp(8px, 2vw, 22px);
   top: 50%;
   transform: translateY(-50%);

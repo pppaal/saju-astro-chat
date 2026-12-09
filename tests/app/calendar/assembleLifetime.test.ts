@@ -292,9 +292,9 @@ describe('buildDecadeCross — 정직성 게이트', () => {
     expect(dc.map((c) => `${c.saju}|${c.astro}|${c.polarity}`)).toEqual(['정재|토성|2'])
     expect(dc[0].sajuEn).toBeTruthy()
     expect(dc[0].astroEn).toBe('Saturn')
-    // 페어 머리("정재 × 토성 —")는 stripCrossPair 로 제거돼 본문만 남는다.
+    // 페어 머리("정재 × 토성 —")는 stripCrossPair 로 제거돼 본문만 남는다(EN 은 첫 글자 대문자).
     expect(dc[0].meaning).toBe('본문 2')
-    expect(dc[0].meaningEn).toBe('body 2')
+    expect(dc[0].meaningEn).toBe('Body 2')
   })
 
   it('−/− 부모의 −1 교차도 같은 방향이라 남는다', () => {

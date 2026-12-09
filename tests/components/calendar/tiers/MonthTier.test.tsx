@@ -111,8 +111,9 @@ describe('MonthTier (이 달의 모양 · LIGHT)', () => {
 
   describe('novice basic view (surfaced content)', () => {
     it('surfaces the do/avoid action line from structured fields (ko)', () => {
-      // bestDay 06-06 → do, cautionDays[0] 06-20 → avoid
-      render(<MonthTier month={makeMonth()} onDive={noop} onRise={noop} />)
+      // bestDay 06-06 → do, cautionDays[0] 06-20 → avoid. 오늘(focusDay)이 그 날들보다
+      // 앞이어야 권한다 — 지난 날은 고르지 않는다(MonthTier.upcomingDates.test).
+      render(<MonthTier month={makeMonth({ focusDay: 1 })} onDive={noop} onRise={noop} />)
       expect(screen.getByText('이렇게 해보세요')).toBeInTheDocument()
       expect(screen.getByText(/6\/6 무렵 미뤄둔 일을 추진하고/)).toBeInTheDocument()
       expect(screen.getByText(/6\/20 무렵엔 큰 결정·이동을 미루세요/)).toBeInTheDocument()
@@ -128,7 +129,10 @@ describe('MonthTier (이 달의 모양 · LIGHT)', () => {
     it('shows the legend explainer line (ko)', () => {
       render(<MonthTier month={makeMonth()} onDive={noop} onRise={noop} />)
       expect(
-        screen.getByText(/색이 진할수록 잘 풀리는 날, 붉은 날은 큰 결정을 미루기 좋은 날/)
+        // 색 이름으로 말한다 — 조심 회색이 좋은 날 금빛보다 진해 '진할수록' 은 틀렸다(ui-run-09 c).
+        screen.getByText(
+          /금빛 날은 잘 풀리는 날, 회색 날은 조심할 날, 붉은 날은 큰 결정을 미루기 좋은 날/
+        )
       ).toBeInTheDocument()
     })
 
@@ -346,8 +350,9 @@ describe('MonthTier (이 달의 모양 · LIGHT)', () => {
         ],
       })
       render(<MonthTier month={month} onDive={noop} onRise={noop} />)
-      // 수렴(positive) 라벨이 아니라 셀 화해 톤(caution) 라벨.
-      expect(screen.getByText(/조심할 날 · /)).toBeInTheDocument()
+      // 수렴(positive) 라벨이 아니라 셀 화해 톤(caution) 라벨 — 피할 칸(avoid)이라
+      // 그리드·리드아웃과 같은 단어 '피할 날'(감사 ui-run-09 e).
+      expect(screen.getByText(/피할 날 · /)).toBeInTheDocument()
       expect(screen.queryByText(/좋은 날 · 먼저 움직이면 이기는 날/)).not.toBeInTheDocument()
     })
 
@@ -486,5 +491,56 @@ describe('MonthTier (이 달의 모양 · LIGHT)', () => {
       render(<MonthTier month={makeMonth()} onDive={noop} onRise={noop} />)
       expect(screen.getByRole('button', { name: /Zoom in to today, June 15/ })).toBeInTheDocument()
     })
+  })
+})
+
+// 감사 consistency-04 — 절입일이 낀 달은 머리말 간지 하나가 달 전체처럼 보였다.
+describe('MonthTier — 월운 전환일 줄', () => {
+  const sw = {
+    day: 6,
+    before: { hanja: '甲午', kr: '갑오', en: 'gab-o' },
+    after: { hanja: '乙未', kr: '을미', en: 'eul-mi' },
+  }
+  it('EN: shows both month pillars with the switch date', () => {
+    mockLocale = 'en'
+    render(<MonthTier month={makeMonth({ woolunSwitch: sw })} onDive={vi.fn()} onRise={vi.fn()} />)
+    expect(screen.getByTestId('woolun-switch').textContent).toBe(
+      '甲午 through June 5 · 乙未 from June 6'
+    )
+    mockLocale = 'ko'
+  })
+  it('KO: 전환일 앞뒤 월운', () => {
+    mockLocale = 'ko'
+    render(<MonthTier month={makeMonth({ woolunSwitch: sw })} onDive={vi.fn()} onRise={vi.fn()} />)
+    expect(screen.getByTestId('woolun-switch').textContent).toBe(
+      '6월 5일까지 甲午 · 6월 6일부터 乙未'
+    )
+  })
+  it('no switch line when the month has no switch', () => {
+    render(<MonthTier month={makeMonth()} onDive={vi.fn()} onRise={vi.fn()} />)
+    expect(screen.queryByTestId('woolun-switch')).toBeNull()
+  })
+})
+
+// 감사 consistency-01 — 셀·'오늘'은 출생지 민용 날짜인데 화면 어디에도 그 기준이 없었다.
+describe('MonthTier — 날짜 기준 안내', () => {
+  const device = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const other = device === 'Pacific/Kiritimati' ? 'America/Los_Angeles' : 'Pacific/Kiritimati'
+  it('EN: names the birthplace time when the device clock differs', async () => {
+    mockLocale = 'en'
+    render(
+      <MonthTier month={makeMonth({ dateBasisTz: other })} onDive={vi.fn()} onRise={vi.fn()} />
+    )
+    const note = await screen.findByTestId('date-basis')
+    expect(note.textContent).toContain('birthplace time')
+    expect(note.textContent).toContain(other.split('/').pop()!.replace(/_/g, ' '))
+    mockLocale = 'ko'
+  })
+  it('no note when the device is on the birthplace clock', async () => {
+    render(
+      <MonthTier month={makeMonth({ dateBasisTz: device })} onDive={vi.fn()} onRise={vi.fn()} />
+    )
+    await new Promise((r) => setTimeout(r, 0))
+    expect(screen.queryByTestId('date-basis')).toBeNull()
   })
 })

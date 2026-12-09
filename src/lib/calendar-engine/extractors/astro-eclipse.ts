@@ -1,6 +1,45 @@
 import { findEclipseImpact, getEclipsesBetween } from '@/lib/astrology/foundation/eclipses'
 import type { ActiveSignal, ExtractorContext, SignalExtractor, Polarity } from '../types'
 import { pointKo } from '../data/astroFlow'
+import { getDateComponentsInTimezone, formatDateString } from '@/lib/datetime/timezone'
+import { shiftDay } from './shared/noonRuns'
+
+const pad2 = (n: number) => String(n).padStart(2, '0')
+
+/** 정점 민용 날짜 기준 ±창(일). */
+const ECLIPSE_WINDOW_DAYS = 14
+/**
+ * 검색 여유(일) = 창 + 정점의 민용 날짜가 UTC 날짜와 어긋나는 1일(|오프셋| ≤ 14h)
+ * + 자정이 아닌 range 경계·tz-less range 의 서버 로컬 파싱 1일.
+ */
+const ECLIPSE_FETCH_MARGIN_DAYS = ECLIPSE_WINDOW_DAYS + 2
+
+/**
+ * 이클립스 정점 instant → 출생 tz 의 벽시계(tz-less ISO) + 민용 날짜.
+ * 캘린더 셀은 출생지 민용 날짜이고(CONVENTIONS §3.1) groupIntoCells 는 ISO 앞 10자로
+ * 버킷한다. 예전엔 UTC 날짜(eclipse.date)를 그대로 써서 2027-02-06T15:59Z 금환일식이
+ * 서울(02-07 00:59)·시드니에서 하루 이른 02-06 정점이었다(캘린더 감사 engine-accuracy-18).
+ */
+function localPeak(
+  eclipse: { date: string; peakUtc?: string },
+  timeZone: string | undefined
+): { day: string; wall: string } {
+  const at = new Date(eclipse.peakUtc ?? `${eclipse.date}T00:00:00Z`)
+  if (!Number.isFinite(at.getTime())) return { day: eclipse.date, wall: `${eclipse.date}T00:00:00` }
+  const c = getDateComponentsInTimezone(at, timeZone)
+  const day = formatDateString(c.year, c.month, c.day)
+  return { day, wall: `${day}T${pad2(c.hour)}:${pad2(c.minute)}:${pad2(c.second)}` }
+}
+
+/**
+ * KO 설명('2027-02-06 금환일식')의 앞 날짜를 정점 민용 날짜로 — 셀 정점 날과 같은 날을 말한다.
+ * 설명이 UTC 날짜로 시작하지 않으면 그대로 둔다.
+ */
+function localDescription(eclipse: { date: string; description: string }, day: string): string {
+  return eclipse.description.startsWith(eclipse.date)
+    ? `${day}${eclipse.description.slice(eclipse.date.length)}`
+    : eclipse.description
+}
 
 /**
  * 일식·월식 (Eclipses) 추출기.
@@ -21,12 +60,16 @@ const astroEclipseExtractor: SignalExtractor = {
   kind: 'eclipse',
   extract(ctx: ExtractorContext): ActiveSignal[] {
     const { natal, range } = ctx
-    // range 윈도우는 짧을 수 있음(달력 한 달치). 이클립스는 ±2주 영향이라
-    // 실제로는 range 양옆 ±2주 확장 후 검색해야 "영향 진입/이탈" 신호도 잡힘.
+    // range 윈도우는 짧을 수 있음(한 달치·하루치). 이클립스는 ±14일 영향이라 range
+    // 양옆을 넓혀 검색해야 "영향 진입/이탈" 신호도 잡힘. 창은 출생 tz 민용 날짜 기준인데
+    // 검색은 UTC 정점 instant 기준이다. 14일 여유만 두면 정점의 민용 날짜가 UTC 날짜와
+    // 하루 어긋나는 tz(서울·UTC+14 의 늦은 정점, LA·뉴욕의 이른 정점)에서 창 끝날이 검색
+    // 밖으로 빠져, 월 빌드 셀엔 식 신호가 있는데 하루 빌드(getFocusDayCell·일 화면·
+    // /api/calendar/day)엔 없었다. 범위 밖 창은 groupIntoCells 가 버린다.
     const rangeStart = new Date(range.start)
     const rangeEnd = new Date(range.end)
-    const expandedStart = new Date(rangeStart.getTime() - 14 * 86_400_000)
-    const expandedEnd = new Date(rangeEnd.getTime() + 14 * 86_400_000)
+    const expandedStart = new Date(rangeStart.getTime() - ECLIPSE_FETCH_MARGIN_DAYS * 86_400_000)
+    const expandedEnd = new Date(rangeEnd.getTime() + ECLIPSE_FETCH_MARGIN_DAYS * 86_400_000)
 
     let eclipses: ReturnType<typeof getEclipsesBetween>
     try {
@@ -40,10 +83,12 @@ const astroEclipseExtractor: SignalExtractor = {
     const impacts = findEclipseImpact(natal.astro.chart, eclipses, 3.0)
     const signals: ActiveSignal[] = []
 
+    const timeZone = natal.input?.timeZone
     for (const impact of impacts) {
-      const peakDate = new Date(impact.eclipse.date)
-      const startIso = new Date(peakDate.getTime() - 14 * 86_400_000).toISOString()
-      const endIso = new Date(peakDate.getTime() + 14 * 86_400_000).toISOString()
+      // 정점·±14일 창 모두 출생 tz 민용 날짜 기준(셀 규약). 창 끝은 그날 하루 전체.
+      const peak = localPeak(impact.eclipse, timeZone)
+      const startIso = `${shiftDay(peak.day, -ECLIPSE_WINDOW_DAYS)}T00:00:00`
+      const endIso = `${shiftDay(peak.day, ECLIPSE_WINDOW_DAYS)}T23:59:59`
 
       const polarity = computeEclipsePolarity(
         impact.eclipse.type,
@@ -57,11 +102,11 @@ const astroEclipseExtractor: SignalExtractor = {
         source: 'astro',
         kind: 'eclipse',
         name: `${impact.eclipse.type === 'solar' ? '일식' : '월식'} ${impact.aspectType} ${impact.affectedPoint}`,
-        korean: `${impact.eclipse.description} — 본명 ${pointKo(impact.affectedPoint)} 영역의 판이 ${impact.eclipse.type === 'solar' ? '새로 짜이는' : '매듭지어지는'} 강한 전환점이에요 (영향 ~6개월)`,
+        korean: `${localDescription(impact.eclipse, peak.day)} — 본명 ${pointKo(impact.affectedPoint)} 영역의 판이 ${impact.eclipse.type === 'solar' ? '새로 짜이는' : '매듭지어지는'} 강한 전환점이에요 (영향 ~6개월)`,
         english: `${impact.eclipse.type === 'solar' ? 'Solar' : 'Lunar'} eclipse on natal ${impact.affectedPoint} — a strong turning point that ${impact.eclipse.type === 'solar' ? 'reshapes' : 'brings closure to'} that area (effect ~6 months)`,
         polarity,
         layer: 'monthly', // 영향 2주~한 달
-        active: { start: startIso, peak: peakDate.toISOString(), end: endIso },
+        active: { start: startIso, peak: peak.wall, end: endIso },
         weight: 0.85, // 이클립스는 강력
         evidence: {
           module: 'astro-eclipse',
@@ -71,6 +116,8 @@ const astroEclipseExtractor: SignalExtractor = {
           planets: [impact.affectedPoint],
           detail: {
             eclipseDate: impact.eclipse.date,
+            eclipseLocalDate: peak.day,
+            eclipsePeakUtc: impact.eclipse.peakUtc,
             eclipseType: impact.eclipse.type,
             eclipseKind: impact.eclipse.kind,
             eclipseSign: impact.eclipse.sign,

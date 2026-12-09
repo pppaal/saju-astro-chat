@@ -59,6 +59,11 @@ interface DomainEvidence {
   whenEn?: string
   /** astro 근거일 때만 — 트랜짓 행성(영문). 한 행성당 한 칩으로 묶는 키. */
   body?: string
+  /**
+   * moon 근거일 때만 — 같은 분야에서 |polarity| 가 같은 다른 시각의 달 근거가 있었다
+   * (컷 전 기준). 그러면 '앞서는 한 시각'이 없으므로 본문에 시각을 엮지 않는다(감사 ai-text-09).
+   */
+  tied?: boolean
 }
 
 interface DayDomainAdvice {
@@ -139,8 +144,8 @@ const ADVICE: Record<SibsinCategory, Record<string, readonly Pair[]>> = {
         en: 'Momentum is with you — spend it on calls you can make alone, and cut down on clash points.',
       },
       {
-        ko: '내가 책임지는 일에 강한 날 — 밀린 단독 과제를 끝내 두고, 동료와의 영역 다툼은 내일로 미루세요.',
-        en: 'Strong on work you own — clear a backlogged solo task and leave any turf dispute with a colleague for tomorrow.',
+        ko: '내가 책임지는 일에 강한 날 — 밀린 단독 과제를 끝내 두고, 동료와의 영역 다툼은 나중으로 미루세요.',
+        en: 'Strong on work you own — clear a backlogged solo task and leave any turf dispute with a colleague for later.',
       },
       {
         ko: '독립적으로 치고 나가기 좋은 날. 결재·승인 기다리는 일보다 내 선에서 끝낼 일을 먼저 잡고, 고집 부려 적 만들지 마세요.',
@@ -193,20 +198,20 @@ const ADVICE: Record<SibsinCategory, Record<string, readonly Pair[]>> = {
     ],
     health: [
       {
-        ko: '활력이 도는 날 — 운동·몸 쓰기 좋아요. 경쟁심에 무리하다 다치지 않게.',
-        en: 'Energy runs high — great for exercise and moving your body. Just don’t push into injury.',
+        ko: '활력이 도는 날 — 운동·몸 쓰기 좋아요. 준비운동 챙기고 페이스만 조절하세요.',
+        en: 'Energy runs high — great for exercise and moving your body. Just warm up and pace yourself.',
       },
       {
         ko: '기운이 차오르는 날 — 운동·신체 활동에 딱이에요. 다만 승부욕에 과하게 밀어붙이진 마세요.',
         en: 'Vitality is up — perfect for exercise and physical activity; just don’t let competitiveness overdo it.',
       },
       {
-        ko: '몸이 가벼운 날 — 운동·활동에 좋습니다. 무리한 경쟁만 피하면 다칠 일이 없어요.',
-        en: 'Your body feels light — good for exercise and activity; skip the all-out competition and you won’t get hurt.',
+        ko: '몸이 가벼운 날 — 운동·활동에 좋습니다. 무리한 경쟁만 피하면 가볍게 즐길 수 있어요.',
+        en: 'Your body feels light — good for exercise and activity; skip the all-out competition and keep it fun.',
       },
       {
-        ko: '에너지가 넘치는 날 — 미뤄둔 운동을 시작하기 딱이에요. 다만 무게 욕심·승부 운동은 부상으로 이어지니 한 단계 낮춰 가세요.',
-        en: 'Energy to spare — perfect to start the workout you’ve put off; just dial back on heavy lifts and competitive play that lead to injury.',
+        ko: '에너지가 넘치는 날 — 미뤄둔 운동을 시작하기 딱이에요. 다만 무게 욕심·승부 운동은 한 단계 낮춰 가세요.',
+        en: 'Energy to spare — perfect to start the workout you’ve put off; just dial heavy lifts and competitive play back a notch.',
       },
       {
         ko: '몸 쓰기 좋은 날이지만 그 힘이 무리수로 새기 쉬워요. 준비운동을 챙기고 끝까지 다 쏟지는 마세요.',
@@ -545,24 +550,24 @@ const ADVICE: Record<SibsinCategory, Record<string, readonly Pair[]>> = {
     ],
     health: [
       {
-        ko: '압박·스트레스가 몸에 올 수 있는 날. 무리·사고를 조심하고 쉬는 시간을 꼭 넣으세요.',
-        en: 'Pressure and stress can hit the body — avoid strain and accidents, and build in rest.',
+        ko: '압박·스트레스가 몸에 올 수 있는 날. 무리하지 말고 쉬는 시간을 꼭 넣으세요.',
+        en: 'Pressure and stress can hit the body — avoid strain and build in rest.',
       },
       {
-        ko: '긴장·압박이 몸으로 오기 쉬운 날 — 무리와 사고를 조심하고 쉬는 시간을 꼭 끼워 넣으세요.',
-        en: 'Tension and pressure can land on the body — watch for strain and accidents, and be sure to slot in rest.',
+        ko: '긴장·압박이 몸으로 오기 쉬운 날 — 무리를 줄이고 쉬는 시간을 꼭 끼워 넣으세요.',
+        en: 'Tension and pressure can land on the body — watch for strain, and be sure to slot in rest.',
       },
       {
-        ko: '스트레스가 몸에 쌓이기 쉬운 날. 과로·부주의한 사고를 피하고 틈틈이 쉬어 가세요.',
-        en: 'Stress builds up in the body today — avoid overwork and careless accidents, and rest in between.',
+        ko: '스트레스가 몸에 쌓이기 쉬운 날. 과로를 피하고 틈틈이 쉬어 가세요.',
+        en: 'Stress builds up in the body today — avoid overwork and rest in between.',
       },
       {
         ko: '책임의 압박이 어깨·목·위장으로 오기 쉬운 날 — 책임을 짊어지더라도 점심엔 잠깐 걷고, 자기 전 긴장을 풀어 주세요.',
         en: 'The pressure of duty tends to land on the shoulders, neck and stomach — carry the load but walk a bit at lunch and unwind the tension before bed.',
       },
       {
-        ko: '스트레스가 몸을 누르는 날이라 무리하면 사고로 번져요. 마감에 쫓겨도 무리한 운전·기계 작업·과로는 한 박자 늦추세요.',
-        en: 'Stress weighs on the body, and pushing it spills into accidents — even under a deadline, slow risky driving, machine work and overwork by a beat.',
+        ko: '스트레스가 몸을 누르는 날 — 마감에 쫓겨도 과로는 한 박자 늦추고, 짧게라도 숨 돌릴 틈을 만드세요.',
+        en: 'Stress weighs on the body — even under a deadline, slow overwork by a beat and carve out a short breather.',
       },
     ],
   },
@@ -951,6 +956,23 @@ const BAND_NOTE: Record<DayScoreBand, readonly Pair[]> = {
   ],
 }
 
+// 순풍 밴드인데 마찰(주의 본문) 카드가 2개 이상인 날의 머리말 — "세게 밀어붙여라/올인"
+// 대신 켜진 분야에 싣고 마찰 분야는 살살(감사 ai-text-10). 의미: 전체는 순풍, 분야는 갈림.
+const BAND_NOTE_GOOD_FRICTION: readonly Pair[] = [
+  {
+    ko: '전체 흐름은 순풍 — 켜진 분야에 힘을 싣고, 아래 마찰이 보이는 분야는 살살 가세요.',
+    en: 'A tailwind overall — lean into the active areas, and go easy where friction shows below.',
+  },
+  {
+    ko: '바람은 등 뒤에 있지만 분야마다 결이 갈려요 — 잘 풀리는 쪽에 무게를 두세요.',
+    en: 'The wind is at your back, but the areas split — put your weight where it flows.',
+  },
+  {
+    ko: '흐름이 받쳐주는 하루 — 다만 마찰 분야 두어 곳은 무리하지 말고 지켜만 보세요.',
+    en: 'A day the flow supports you — just don’t force the couple of areas showing friction.',
+  },
+]
+
 // ── 그날 실제 신호 → 분야 분류용 매핑 (행성·신살·교차). ─────────────────────
 // 새 계산이 아니라, 이미 셀에 계산된 신호를 분야로 나눌 뿐. 사람마다 본명이
 // 달라 트랜짓·신살이 다르므로 분야 근거도 1인 1결과가 된다.
@@ -1152,6 +1174,16 @@ function classifyEvidence(input: DayEvidenceInput, ko: boolean): Record<string, 
         seen.add(k)
         return true
       })
+    // 달 근거 동점 표시 — 컷·안정 정렬이 첫 행(자시)을 고르기 전에, 가장 센 |polarity|
+    // 에 다른 시각이 둘 이상이면 그 달 근거들을 tied 로(본문 시각 문구 생략).
+    const moons = sorted.filter((e) => e.kind === 'moon')
+    if (moons.length > 1) {
+      const top = Math.max(...moons.map((e) => Math.abs(e.polarity)))
+      const lead = moons.filter((e) => Math.abs(e.polarity) === top)
+      if (new Set(lead.map((e) => e.when ?? e.text)).size > 1) {
+        for (const e of lead) e.tied = true
+      }
+    }
     const capped = sorted.slice(0, 4)
     // 시별 달(moon) 칩은 |polarity| 가 낮아 4개 컷에 잘 밀려난다. 본문 시각 클로즈
     // + 🌙 칩이 사라지지 않게, 4개 안에 moon 이 없으면 가장 센 moon 한 개를 보장.
@@ -1304,28 +1336,28 @@ const CAUTION_BODY: Record<string, readonly Pair[]> = {
   ],
   health: [
     {
-      ko: '몸에 무리가 오기 쉬운 날 — 과로·과격한 운동·사고를 조심하고 쉬어가세요.',
-      en: 'The body strains easily today — avoid overwork, hard workouts and accidents; rest.',
+      ko: '몸에 무리가 오기 쉬운 날 — 과로·과격한 운동은 줄이고 쉬어가세요.',
+      en: 'The body strains easily today — ease off overwork and hard workouts, and rest.',
     },
     {
-      ko: '몸에 무리가 가기 쉬운 날 — 과로·격한 운동·사고를 조심하고 틈틈이 쉬어가세요.',
-      en: 'The body takes strain easily today — watch overwork, hard workouts and accidents, and rest in between.',
+      ko: '몸에 무리가 가기 쉬운 날 — 과로·격한 운동은 덜고 틈틈이 쉬어가세요.',
+      en: 'The body takes strain easily today — go light on overwork and hard workouts, and rest in between.',
     },
     {
-      ko: '몸이 쉽게 지치는 날 — 과로와 격한 운동, 부주의한 사고를 피하고 쉬어 가세요.',
-      en: 'The body tires easily today — avoid overwork, intense workouts and careless accidents, and take rest.',
+      ko: '몸이 쉽게 지치는 날 — 과로와 격한 운동을 피하고 쉬어 가세요.',
+      en: 'The body tires easily today — skip overwork and intense workouts, and take rest.',
     },
     {
-      ko: '몸에 마찰이 오기 쉬운 날 — 무리하면 탈이 나요. 과격한 운동·무리한 일정은 줄이고, 날카로운 도구·운전은 한 번 더 조심하세요.',
-      en: 'Friction reaches the body today — push it and it breaks; cut intense workouts and packed schedules, and take extra care with sharp tools and driving.',
+      ko: '몸에 마찰이 오기 쉬운 날 — 과격한 운동·빡빡한 일정은 줄이고, 서두르지 말고 천천히 움직이세요.',
+      en: 'Friction reaches the body today — cut intense workouts and packed schedules, and move at an unhurried pace.',
     },
     {
-      ko: '몸의 결이 거슬리는 날 — 피로·통증 신호를 무시하면 키워요. 무리한 약속을 줄이고 일찍 잠자리에 드세요.',
-      en: 'The body’s grain runs rough — ignoring fatigue and pain signals only grows them; cut taxing plans and get to bed early.',
+      ko: '몸의 결이 거슬리는 날 — 피로 신호에 귀 기울이고, 무리한 약속을 줄이고 일찍 잠자리에 드세요.',
+      en: 'The body’s grain runs rough — listen to fatigue, cut taxing plans and get to bed early.',
     },
     {
-      ko: '건강에 마찰이 이는 날 — 작은 부주의가 사고로 번지기 쉬워요. 급한 동작·무리한 운동을 피하고 천천히 움직이세요.',
-      en: 'Friction stirs in your health — a small slip spills into an accident; avoid sudden moves and hard exercise, and go slowly.',
+      ko: '건강에 마찰이 이는 날 — 급한 동작·무리한 운동을 피하고 천천히 움직이세요.',
+      en: 'Friction stirs in your health — skip sudden moves and hard exercise, and go slowly.',
     },
   ],
 }
@@ -1436,13 +1468,17 @@ function strongSignalClause(ev: DomainEvidence[], ko: boolean): string {
  * 본문에 한 줄로 엮는다. 시각 창만 남기고 "달…" 꼬리는 떼어 시간만 보이게 한다.
  * (예: "21-23시 달삼각" → "21-23시"). 차트별 신호가 달라 1인 1결과로 일반화된다.
  */
-function moonTimeClause(ev: DomainEvidence[], ko: boolean): string {
+function moonTimeClause(ev: DomainEvidence[], ko: boolean, cardSign: -1 | 0 | 1): string {
   let best: DomainEvidence | null = null
   for (const e of ev) {
     if (e.kind !== 'moon') continue
     if (!best || Math.abs(e.polarity) > Math.abs(best.polarity)) best = e
   }
-  if (!best) return ''
+  // 한 시각이 분명히 앞서고(동점 아님), 극성이 있고, 카드와 같은 부호일 때만 — 동점이면
+  // 첫 행(자시)이 이겨 절반이 밤 시각이었고, 마찰 카드에 "흐름이 살아나요"가 붙었다(ai-text-09).
+  if (!best || best.tied || best.polarity === 0) return ''
+  const sign = best.polarity > 0 ? 1 : -1
+  if (cardSign !== 0 && sign !== cardSign) return ''
   const raw = (ko ? best.when : best.whenEn) ?? best.text
   const time = raw.replace(/\s*\(.*\)/, '').trim()
   if (!time) return ''
@@ -1474,12 +1510,19 @@ export function deriveDayDomains(args: {
    * 반대 동사가 붙었다(QA VC-4, 결정 QA-4). 달 근거는 톤·배지 계산에 그대로 남는다.
    */
   moonTime?: boolean
+  /**
+   * 날짜 소금(보통 일-of-month) — 분야 첫 문장(ADVICE) 회전 키에 섞는다. 키가 (십신 분류,
+   * 분야)뿐이라 같은 분류의 날이면 한 달 내내 같은 첫 문장이 반복됐다(감사 ai-text-19).
+   * 없으면 0(종전 회전). 결정적 — 같은 사람·같은 날 → 같은 문장.
+   */
+  daySalt?: number
 }): DayDomainsResult | null {
   const cat = SIBSIN_CATEGORY[args.iljinSibsin]
   if (!cat) return null
   const seed = args.seed ?? 0
   const activeDomainSet = activeDomains(cat, args.sex)
   const evidenceByDomain = args.evidence ? classifyEvidence(args.evidence, args.ko !== false) : null
+  const frictionKeys = new Set<string>()
   const domains: DayDomainAdvice[] = DOMAIN_META.map((d) => {
     const ev = evidenceByDomain?.[d.key] ?? []
     // 근거 극성 합 — 톤·배지를 그날 *그 분야의 실제 신호*에 맞춘다. 같은 일진이라도
@@ -1488,6 +1531,7 @@ export function deriveDayDomains(args: {
     // 본문: 근거가 뚜렷이 부정적(합 ≤ -2)이면 긍정 십신 조언 대신 '주의' 본문으로
     // 바꿔, 칩(긴장 신호)과 글의 톤이 어긋나지 않게 한다(모순 제거).
     const caution = polaritySum <= -2
+    if (caution) frictionKeys.add(d.key)
     let body: string
     let bodyEn: string
     if (caution) {
@@ -1500,7 +1544,7 @@ export function deriveDayDomains(args: {
       bodyEn = loveLine(cat, args.sex, false, seed)
     } else {
       // ADVICE 풀 — (cat, domain) 을 키로 섞어 같은 일진·분야라도 사람마다 다른 표현.
-      const aKey = hashStringToInt('advice:' + cat + ':' + d.key)
+      const aKey = hashStringToInt('advice:' + cat + ':' + d.key) + (args.daySalt ?? 0)
       body = pickPair(ADVICE[cat][d.key], seed, aKey, true)
       bodyEn = pickPair(ADVICE[cat][d.key], seed, aKey, false)
     }
@@ -1514,8 +1558,10 @@ export function deriveDayDomains(args: {
     bodyEn += strongSignalClause(ev, false)
     // 시별 달 근거가 있으면 실제 절정 시각을 본문에 엮어 더 구체적으로(KO/EN).
     const withMoonTime = args.moonTime !== false
-    const koClause = withMoonTime ? moonTimeClause(ev, true) : ''
-    const enClause = withMoonTime ? moonTimeClause(ev, false) : ''
+    // 카드 부호 — 주의 본문이면 −, 근거 합이 양이면 +, 그 밖(평이)이면 0(어느 쪽이든 허용).
+    const cardSign: -1 | 0 | 1 = caution ? -1 : polaritySum > 0 ? 1 : 0
+    const koClause = withMoonTime ? moonTimeClause(ev, true, cardSign) : ''
+    const enClause = withMoonTime ? moonTimeClause(ev, false, cardSign) : ''
     if (koClause) body += koClause
     if (enClause) bodyEn += enClause
     // '주목' 배지 = 그날 *십신이 관장하는* 분야(=오늘의 테마) 1~2개만 — 단,
@@ -1536,9 +1582,15 @@ export function deriveDayDomains(args: {
   })
   // 섹션 머리말도 풀에서 — band 를 키로 섞어 같은 밴드라도 사람마다 다른 표현.
   const bnKey = hashStringToInt('band:' + args.scoreBand)
+  // 순풍 밴드라도 마찰 카드가 2개 이상이면 "밀어붙여라" 머리말을 쓰지 않는다(ai-text-10).
+  const frictionCards = frictionKeys.size
+  const notePool =
+    args.scoreBand === 'good' && frictionCards >= 2
+      ? BAND_NOTE_GOOD_FRICTION
+      : BAND_NOTE[args.scoreBand]
   return {
-    bandNote: pickPair(BAND_NOTE[args.scoreBand], seed, bnKey, true),
-    bandNoteEn: pickPair(BAND_NOTE[args.scoreBand], seed, bnKey, false),
+    bandNote: pickPair(notePool, seed, bnKey, true),
+    bandNoteEn: pickPair(notePool, seed, bnKey, false),
     domains,
   }
 }

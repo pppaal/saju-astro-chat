@@ -17,7 +17,7 @@
             woolunSibsin,crossActivations,seed}
    ============================================================ */
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { DestinyMonth, DestinyDayMark } from '@/types/calendar'
 import styles from './MonthTier.module.css'
 import { useI18n } from '@/i18n/I18nProvider'
@@ -26,6 +26,30 @@ import { sibsinArea, sibsinAreaEn, planetPlain } from '@/lib/calendar-engine/der
 import { ShareCalendarButton } from '@/components/calendar/ShareCalendarButton'
 import { monthShareHook } from '@/lib/share/shareHook'
 import { reconcileMonthTone } from '@/lib/calendar-engine/derivers/reconcile'
+import { pickMonthActionDates } from '@/lib/calendar-engine/derivers/upcomingDays'
+import { undateText } from '@/lib/calendar-engine/derivers/datedText'
+import { trimHeadline } from '@/lib/share/trimHeadline'
+import { SIBSIN_EN } from '@/lib/saju/sibsinLabels'
+
+/** 두 tz 가 지금 같은 벽시계(같은 날짜·시각)인가 — 다르면 날짜 기준 안내를 띄운다. */
+function sameWallClock(a: string, b: string, now: Date = new Date()): boolean {
+  if (a === b) return true
+  try {
+    const f = (tz: string) =>
+      new Intl.DateTimeFormat('en-CA', {
+        timeZone: tz,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      }).format(now)
+    return f(a) === f(b)
+  } catch {
+    return true
+  }
+}
 
 const MONTH_EN = [
   'January',
@@ -91,6 +115,13 @@ export function MonthTier({ month, onDive, onRise, showRise = true, onSelectDay 
   const year = month.ym.split('-')[0] ?? ''
   const monthEn = MONTH_EN[(ymM ?? 1) - 1] ?? ''
   const flowTitle = ko ? `${ymM ?? ''}월의 모양` : `The shape of ${monthEn}`.trim()
+  // 월운 전환 — 이 달 안 절입일 앞뒤 월운(감사 consistency-04). 머리말은 펼친 날의 월운.
+  const sw = month.woolunSwitch
+  const woolunSwitchLine = sw
+    ? ko
+      ? `${ymM}월 ${sw.day - 1}일까지 ${sw.before.hanja} · ${ymM}월 ${sw.day}일부터 ${sw.after.hanja}`
+      : `${sw.before.hanja} through ${monthEn} ${sw.day - 1} · ${sw.after.hanja} from ${monthEn} ${sw.day}`
+    : ''
 
   // 월 verdict — 톤·카운트의 단일 권위. 서버(assembleTiers)가 중립화까지 끝낸 최종
   // 카운트로 산출해 month.verdict 로 실어 준다. 없으면(직접 렌더/테스트) 같은
@@ -117,6 +148,19 @@ export function MonthTier({ month, onDive, onRise, showRise = true, onSelectDay 
   const toneByDs = new Map<string, 'positive' | 'mixed' | 'caution' | undefined>(
     calendar.map((c) => [c.ds, c.tone])
   )
+  // mixed 날의 결(reconcileDayTone.flavor) — 평이(flat)면 '무난한 날', 기복(volatile)
+  // 이면 '기복 있는 날'. 일 화면 'Calm / A steady day' 와 같은 축(감사 ai-text-01).
+  const flavorByDs = new Map<string, 'volatile' | 'flat' | undefined>(
+    calendar.map((c) => [c.ds, c.flavor])
+  )
+  const mixedLabel = (ds: string | undefined): string =>
+    ds && flavorByDs.get(ds) === 'flat'
+      ? ko
+        ? '무난한 날'
+        : 'Steady day'
+      : ko
+        ? '기복 있는 날'
+        : 'Mixed day'
   const cellToneToMeaningTone = (t: 'positive' | 'mixed' | 'caution'): MeaningTone =>
     t === 'positive' ? 'positive' : t === 'caution' ? 'negative' : 'neutral'
   const verdictPrefix = (m: DestinyDayMark | null): string => {
@@ -151,7 +195,7 @@ export function MonthTier({ month, onDive, onRise, showRise = true, onSelectDay 
     const dn = parseInt(date.slice(-2), 10)
     const cellTone = toneByDs.get(date)
     if (cellTone === 'mixed') {
-      return `${ko ? '기복 있는 날' : 'Mixed day'} · ${toneMeaningFor('neutral', dn, ko ? 'ko' : 'en', seed)}`
+      return `${mixedLabel(date)} · ${toneMeaningFor('neutral', dn, ko ? 'ko' : 'en', seed)}`
     }
     if (cellTone === 'caution') {
       return `${verdictPrefixForTone('negative')} · ${toneMeaningFor('negative', dn, ko ? 'ko' : 'en', seed)}`
@@ -176,14 +220,15 @@ export function MonthTier({ month, onDive, onRise, showRise = true, onSelectDay 
       ? cellToneToMeaningTone(cellTone)
       : (k.tone ?? markToTone(mark))
     const meaning = toneMeaningFor(tone, dayNum, ko ? 'ko' : 'en', seed)
+    // 피할 칸(avoid)의 조심 톤은 그리드·리드아웃과 같은 단어 '피할 날'(감사 ui-run-09 e).
     const prefix =
       cellTone === 'mixed'
-        ? ko
-          ? '기복 있는 날'
-          : 'Mixed day'
-        : cellTone
-          ? verdictPrefixForTone(tone)
-          : verdictPrefix(mark)
+        ? mixedLabel(k.date)
+        : cellTone === 'caution' && mark === 'avoid'
+          ? verdictPrefix('avoid')
+          : cellTone
+            ? verdictPrefixForTone(tone)
+            : verdictPrefix(mark)
     return { when: k.date, title: `${prefix} · ${meaning}` }
   })
   // best(최고)일이 큰 날 목록에 빠졌으면 채워 넣는다(화해 톤 반영 라벨).
@@ -282,7 +327,7 @@ export function MonthTier({ month, onDive, onRise, showRise = true, onSelectDay 
           ? '고른'
           : '기복 있는'
     : noviceTone === 'good'
-      ? 'favourable'
+      ? 'favorable'
       : noviceTone === 'care'
         ? 'careful'
         : noviceTone === 'flat'
@@ -308,13 +353,18 @@ export function MonthTier({ month, onDive, onRise, showRise = true, onSelectDay 
   }
   // ── 기본뷰 do/avoid 한 줄 — 그동안 share 카드에만 쓰이던 narrative[0] 의 행동 권유를
   //    구조화 필드(bestDay/cautionDays/avoidDays)에서 평이하게 재구성해 표면에 노출. ──
-  // bestDay 폴백은 *앞으로 남은* 초록일 우선 — goodDays 는 시간순이라 첫 항목이
-  // 이미 지난 날짜(예: 28일에 "7/2 추진")일 수 있다(감사). 남은 초록일이 없으면
-  // 첫 초록일 유지(회고성 안내보단 낫진 않지만 빈칸보단 정보가 있음).
-  const focusDayNum = month.focusDay ?? 0
-  const upcomingGood = month.goodDays?.find((d) => Number(d.slice(-2)) >= focusDayNum)
-  const doDate = month.bestDay?.date || upcomingGood || month.goodDays?.[0] || ''
-  const avoidDate = month.cautionDays?.[0] || month.avoidDays?.[0] || ''
+  // 오늘(focusDay) 이후 날짜만 권한다 — 예전엔 최고일·첫 조심일을 그대로 짚어 9일에
+  // "12/5 무렵엔 큰 결정을 미루세요"처럼 지난 날을 권했다(캘린더 감사 ui-run-05).
+  // 남은 날이 없으면 그 절을 뺀다. 이달 총평(assembleTiers)도 같은 규칙.
+  const actionDates = pickMonthActionDates({
+    bestDay: month.bestDay?.date,
+    goodDays: month.goodDays,
+    cautionDays: month.cautionDays,
+    avoidDays: month.avoidDays,
+    fromDay: month.focusDay ?? 0,
+  })
+  const doDate = actionDates.doDate ?? ''
+  const avoidDate = actionDates.avoidDate ?? ''
   const doAvoidLine: string = (() => {
     if (!doDate && !avoidDate) return ''
     // 각 절이 단독으로도 완결되게 — 예전엔 avoid 없는 달에 "…추진하고"로 끝나는
@@ -345,6 +395,20 @@ export function MonthTier({ month, onDive, onRise, showRise = true, onSelectDay 
 
   // ── readout — 선택된 날(기본=focusDay)의 셀 판정으로 라벨/문구를 결정. ──
   const [selectedDay, setSelectedDay] = useState<number>(focusDay)
+  // 날짜 기준 — 셀과 '오늘'은 출생지 민용 날짜. 보는 기기 tz 가 지금 다른 날·다른 시각이면
+  // 그 기준을 밝힌다(감사 consistency-01). 기기 tz 는 클라이언트에서만 알 수 있어 effect 로
+  // 읽는다(SSR 과 첫 렌더는 같은 마크업).
+  const [deviceTz, setDeviceTz] = useState<string | null>(null)
+  useEffect(() => {
+    try {
+      setDeviceTz(Intl.DateTimeFormat().resolvedOptions().timeZone || null)
+    } catch {
+      setDeviceTz(null)
+    }
+  }, [])
+  const basisTz = month.dateBasisTz
+  const showDateBasis = !!basisTz && !!deviceTz && !sameWallClock(basisTz, deviceTz)
+  const basisCity = basisTz ? (basisTz.split('/').pop() ?? basisTz).replace(/_/g, ' ') : ''
   const selectedCell = calendar.find((c) => c.d === selectedDay)
   const selectedBigDay = bigDays.find((b) => {
     const dd = Number(b.when.split('-').pop())
@@ -356,38 +420,41 @@ export function MonthTier({ month, onDive, onRise, showRise = true, onSelectDay 
   const selTone = selectedCell?.tone
   // 그날 근거(쉬운 뜻 + 용어 칩) — 교차가 있는 날만. 엔진이 calendar 셀에 실어 줌.
   const selectedReason = selectedCell?.reason ?? null
+  // 그날 판정 라벨 — 오늘이어도 판정을 함께 보인다("오늘 · 좋은 날"). 예전엔 오늘을
+  // 고르면 태그·라벨 둘 다 'Today' 라 오늘이 좋은지 나쁜지 줌인해야 알 수 있었다
+  // (감사 ui-run-14). 오늘 칸은 mark 가 'focus' 라 판정은 화해 톤(selTone)에서.
+  const dayVerdictLabel =
+    selTone === 'positive'
+      ? selMark === 'best'
+        ? ko
+          ? '최고의 날'
+          : 'Best day'
+        : ko
+          ? '좋은 날'
+          : 'Good day'
+      : selTone === 'caution'
+        ? selMark === 'avoid'
+          ? ko
+            ? '피할 날'
+            : 'Avoid'
+          : ko
+            ? '조심할 날'
+            : 'Caution'
+        : selTone === 'mixed'
+          ? mixedLabel(selectedCell?.ds)
+          : verdictPrefix(selMark === 'focus' ? null : selMark)
   const readoutLabel = selectedBigDay
     ? selectedBigDay.title
     : selToday
-      ? ko
-        ? '오늘'
-        : 'Today'
-      : selTone === 'positive'
-        ? selMark === 'best'
-          ? ko
-            ? '최고의 날'
-            : 'Best day'
-          : ko
-            ? '좋은 날'
-            : 'Good day'
-        : selTone === 'caution'
-          ? selMark === 'avoid'
-            ? ko
-              ? '피할 날'
-              : 'Avoid'
-            : ko
-              ? '조심할 날'
-              : 'Caution'
-          : selTone === 'mixed'
-            ? ko
-              ? '기복 있는 날'
-              : 'Mixed day'
-            : verdictPrefix(selMark)
+      ? `${ko ? '오늘' : 'Today'} · ${dayVerdictLabel}`
+      : dayVerdictLabel
   // 그날의 화해된 한 줄 — 일(日) 티어 oneLine 과 같은 소스(셀에 서버가 실어 줌).
   // 줌인하면 이 문장이 일 화면 첫 줄로 그대로 이어진다. 없으면(구 캐시 등) 톤 풀 폴백.
-  const selectedOneLine = ko
+  // 오늘이 아닌 날을 고르면 '…today' 문장을 날짜 중립으로(일 화면과 같은 규칙, 감사 ai-text-07).
+  const selectedOneLineRaw = ko
     ? selectedCell?.oneLine
     : (selectedCell?.oneLineEn ?? selectedCell?.oneLine)
+  const selectedOneLine = selToday ? selectedOneLineRaw : undateText(selectedOneLineRaw, ko)
   const readoutText = selectedBigDay
     ? ''
     : (selectedOneLine ?? toneMeaningFor(markToTone(selMark), selectedDay, ko ? 'ko' : 'en', seed))
@@ -418,13 +485,21 @@ export function MonthTier({ month, onDive, onRise, showRise = true, onSelectDay 
         ? '좋은 날'
         : 'good'
       : selTone === 'caution'
-        ? ko
-          ? '조심할 날'
-          : 'caution'
-        : selTone === 'mixed'
+        ? selMark === 'avoid'
           ? ko
-            ? '기복 있는 날'
-            : 'mixed'
+            ? '피할 날'
+            : 'avoid'
+          : ko
+            ? '조심할 날'
+            : 'caution'
+        : selTone === 'mixed'
+          ? selectedCell?.flavor === 'flat'
+            ? ko
+              ? '무난한 날'
+              : 'steady'
+            : ko
+              ? '기복 있는 날'
+              : 'mixed'
           : selMark === 'best' || selMark === 'good'
             ? ko
               ? '좋은 날'
@@ -458,7 +533,8 @@ export function MonthTier({ month, onDive, onRise, showRise = true, onSelectDay 
   const periodLabel = ko ? month.label : `${monthEn} ${year}`.trim()
   const summaryCard = (month.narrative ?? []).find((n) => n.tag === '이달 총평')
   const summaryText = ko ? summaryCard?.body : (summaryCard?.bodyEn ?? summaryCard?.body)
-  const headline = (summaryText || verdictText || flowTitle).slice(0, 260)
+  // 문장 끝에서 자르고 '…' — 단어 중간 절단 금지(감사 ai-text-11).
+  const headline = trimHeadline(summaryText || verdictText || flowTitle, 260)
   const shareHighlights = bigDays
     .slice(0, 4)
     .map((i) => (ko ? `${Number(i.when.slice(-2))}일 · ${i.title}` : `${i.when} · ${i.title}`))
@@ -528,7 +604,7 @@ export function MonthTier({ month, onDive, onRise, showRise = true, onSelectDay 
                   ? '고르게 흐르는 달'
                   : '기복 있는 달'
             : noviceTone === 'good'
-              ? 'A favourable month'
+              ? 'A favorable month'
               : noviceTone === 'care'
                 ? 'A careful month'
                 : noviceTone === 'flat'
@@ -607,6 +683,11 @@ export function MonthTier({ month, onDive, onRise, showRise = true, onSelectDay 
           <div className={styles.ganzhi}>{ganjiHanja}</div>
           {ganjiRead && (
             <div className={styles.ganzhiRead}>{ko ? `${ganjiRead}월` : ganjiRead}</div>
+          )}
+          {woolunSwitchLine && (
+            <div className={styles.ganzhiSwitch} data-testid="woolun-switch">
+              {woolunSwitchLine}
+            </div>
           )}
           <div className={styles.title}>
             {`${monthEn} ${year}`.trim()}
@@ -747,6 +828,11 @@ export function MonthTier({ month, onDive, onRise, showRise = true, onSelectDay 
           <i />
           {ko ? '좋은 날' : 'Good day'}
         </span>
+        {/* 무색(점수 중간) 칸도 범례에 — 한 달의 1/3 이 범례 없는 흰 칸이었다(감사 ui-run-09 b). */}
+        <span className={`${styles.lg} ${styles.lgPlain}`}>
+          <i />
+          {ko ? '무난한 날' : 'Steady day'}
+        </span>
         <span className={`${styles.lg} ${styles.lgCare}`}>
           <i />
           {ko ? '조심할 날' : 'Caution'}
@@ -768,9 +854,17 @@ export function MonthTier({ month, onDive, onRise, showRise = true, onSelectDay 
       </div>
       <p className={styles.legendNote}>
         {ko
-          ? '색이 진할수록 잘 풀리는 날, 붉은 날은 큰 결정을 미루기 좋은 날이에요.'
-          : 'Deeper color means a smoother day; red days are best for delaying big decisions.'}
+          ? '금빛 날은 잘 풀리는 날, 회색 날은 조심할 날, 붉은 날은 큰 결정을 미루기 좋은 날이에요.'
+          : 'Gold days run smoother, gray days call for care, and red days are best for delaying big decisions.'}
       </p>
+
+      {showDateBasis && (
+        <p className={styles.legendNote} data-testid="date-basis">
+          {ko
+            ? `날짜와 '오늘'은 출생지 시간(${basisCity}) 기준이에요.`
+            : `Dates and "today" follow your birthplace time (${basisCity}).`}
+        </p>
+      )}
 
       {/* ── 이달의 큰 날 ── */}
       {bigDays.length > 0 && (
@@ -818,7 +912,13 @@ export function MonthTier({ month, onDive, onRise, showRise = true, onSelectDay 
           {(ganjiHanja || woolunSibsinRaw) && (
             <div className={styles.verdictSub}>
               <span className={styles.termTag}>
-                {[ganjiHanja, woolunSibsinRaw].filter(Boolean).join(' · ')}
+                {/* 십신 원어 — EN 은 영문 십신명(예전엔 '庚子 · 편재' 한글이 샜다, ui-run-03). */}
+                {[
+                  ganjiHanja,
+                  ko ? woolunSibsinRaw : (SIBSIN_EN[woolunSibsinRaw] ?? woolunSibsinRaw),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
               </span>
             </div>
           )}

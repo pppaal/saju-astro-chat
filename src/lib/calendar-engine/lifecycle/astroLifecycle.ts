@@ -109,7 +109,7 @@ const TABLE: AstroLifecycleEvent[] = [
     labelKo: '명왕성 사각 — 깊은 재구성',
     labelEn: 'Pluto square Pluto',
     meaningKo: '정체성과 내면 깊은 곳이 강하게 재구성되는 시기예요.',
-    meaningEn: 'Identity and the deep self are forcibly reorganised.',
+    meaningEn: 'Identity and the deep self are forcibly reorganized.',
     adviceKo: '저항하기보다 흘려보내세요. 통제 욕구를 내려놓을수록 결과가 커집니다.',
     adviceEn:
       'Let it move through you rather than resisting — the more you release control, the larger the result.',

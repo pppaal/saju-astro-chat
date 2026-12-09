@@ -69,8 +69,12 @@ import {
   twelveStageEn,
   appliedPatternEn,
   geokgukStatusLineEn,
+  twelveStageHanja,
 } from '@/components/calendar/adapters/dayTierEnMaps'
+import { SIBSIN_EN } from '@/lib/saju/sibsinLabels'
 import { CALENDAR_BANDS } from '@/lib/calendar-engine/derivers/constants'
+import { isNextDayBetter } from '@/lib/calendar-engine/derivers/upcomingDays'
+import { undateDeep } from '@/lib/calendar-engine/derivers/datedText'
 
 // ============================================================================
 // HourSlot / DayVoc — 외부 참조(네비 계약). prop 형태 유지 (HourSlot 은 미사용).
@@ -277,7 +281,9 @@ function HourGraph({
             key={`t-${i}`}
             x={X(i)}
             y={H - 5}
-            textAnchor="middle"
+            // 양 끝 라벨은 안쪽으로 붙인다 — 가운데 정렬이면 첫·끝 라벨이 viewBox 밖으로
+            // 잘렸다(감사 ui-run-11).
+            textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}
             fontSize={6.5}
             fill="var(--t2)"
           >
@@ -304,6 +310,8 @@ export function DayTier({ day, onRise, sex = '남', isToday = true }: DayTierPro
   const ko = locale === 'ko'
   // "오늘" 라벨 치환어 — 선택한 다른 날이면 '이날'/'this day' 로.
   const dayWord = ko ? (isToday ? '오늘' : '이날') : isToday ? 'today' : 'this day'
+  // 다른 날을 열면 오늘 기준 문장('…today', 'Today, …', '내일')을 날짜 중립으로(감사 ai-text-07).
+  const forDay = <T,>(o: T): T => (isToday ? o : undateDeep(o))
 
   // ── 톤 권위 — day.dayTone 우선, 없으면 reconcile 폴백. ──
   const verdict: DayVerdict =
@@ -344,14 +352,24 @@ export function DayTier({ day, onRise, sex = '남', isToday = true }: DayTierPro
   const strength = dayStrength(day.score)
   const sibsinRaw = String(day.iljinSibsin)
   const sibsinPlain = ko ? sibsinArea(sibsinRaw) : sibsinAreaEn(sibsinRaw)
+  // 십신 원어 표기 — EN 은 영문 십신명(예전엔 EN 화면에도 '(정인)' 같은 한글이 샜다,
+  // 캘린더 감사 ui-run-03).
+  const sibsinTerm = ko ? sibsinRaw : (SIBSIN_EN[sibsinRaw] ?? sibsinRaw)
 
   // ── 타이틀(라틴) — "June 15 2026". ──
   const [yyyy, mm, dd] = day.date.split('-')
   const monthEn = MONTH_EN[(Number(mm) || 1) - 1] ?? ''
   const titleLatin = `${monthEn} ${Number(dd) || ''} ${yyyy ?? ''}`.trim()
+  // EN 머리 날짜 — ISO '2026-12-11' 대신 미국식 'Fri, Dec 11, 2026'(감사 ui-run-13 D7).
+  const eyebrowDateEn = (() => {
+    const t = Date.UTC(Number(yyyy), Number(mm) - 1, Number(dd))
+    if (!Number.isFinite(t)) return day.date
+    const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(t).getUTCDay()]
+    return `${wd}, ${monthEn.slice(0, 3)} ${Number(dd)}, ${yyyy}`
+  })()
 
   // ── 한 줄 총평 + 분야/근거. ──
-  const dayOneLine = ko ? day.oneLine : (day.oneLineEn ?? day.oneLine)
+  const dayOneLine = forDay(ko ? day.oneLine : (day.oneLineEn ?? day.oneLine))
   const dayReasons = ko ? (day.topReasons ?? []) : (day.topReasonsEn ?? day.topReasons ?? [])
   const dayCautions = ko ? (day.cautions ?? []) : (day.cautionsEn ?? day.cautions ?? [])
   // 근거 사다리 — 10년→올해→이달→오늘 층별 지배신호(쉬운 결론 + 용어 칩).
@@ -431,6 +449,12 @@ export function DayTier({ day, onRise, sex = '남', isToday = true }: DayTierPro
     // 이 뜨던 문제(감사) 해소. day.date 는 'YYYY-MM-DD'.
     daySalt: Number(day.date?.slice(8, 10)) || 0,
     ko,
+    // 평이한 중간밴드 날은 steady 풀(일 화면 'Calm' 과 같은 결) — 감사 ai-text-01.
+    flavor: verdict.flavor,
+    // 다른 날을 열면 '오늘/내일' 없는 날짜 중립 풀 — 감사 ai-text-07.
+    isToday,
+    // 다음 날이 더 낫지 않으면 "내일이 낫다" 류 변형 제외 — 감사 ai-text-08.
+    tomorrowBetter: day.date ? isNextDayBetter(day.date, verdict.band, day.upcoming) : undefined,
   })
 
   // ── novice hero "왜?" 한 줄 — 기존 평이 근거(받쳐줌/부딪힘)에서만 합성, 용어 0. ──
@@ -453,48 +477,64 @@ export function DayTier({ day, onRise, sex = '남', isToday = true }: DayTierPro
           : ''
 
   // ── 행동 처방. (미성년이면 성인 도메인 카피 정화 — 감사 C3-hole) ──
-  const dayActions = minorSafeAll(
-    deriveDayActions({
-      iljinSibsin: sibsinRaw,
-      scoreBand: dayBand,
-      seed: day.seed ?? 0,
-    }),
-    !!day.isMinor
+  const dayActions = forDay(
+    minorSafeAll(
+      deriveDayActions({
+        iljinSibsin: sibsinRaw,
+        scoreBand: dayBand,
+        seed: day.seed ?? 0,
+      }),
+      !!day.isMinor
+    )
   )
 
   // ── 분야별 오늘. ──
-  const dayDomains = minorSafeAll(
-    deriveDayDomains({
-      iljinSibsin: sibsinRaw,
-      sex,
-      scoreBand: dayBand,
-      ko,
-      seed: day.seed ?? 0,
-      evidence: {
-        transits: (day.transits ?? []).map((t) => ({
-          body: (t as { body?: string }).body,
-          aspect: (t as { aspect?: string }).aspect,
-          polarity: t.polarity,
-        })),
-        shinsal: day.shinsalActive ?? [],
-        crossActivations: (day.crossActivations ?? []).map((c) => ({
-          sajuSide: c.sajuSide,
-          astroSide: c.astroSide,
-          route: `${c.sajuKo ?? c.sajuSide} ${c.astroKo ?? c.astroSide}`,
-          meaning: c.meaning,
-          polarity: c.polarity,
-        })),
-        moon: (day.hourMoon ?? []).map((m) => ({
-          body: m.body,
-          aspectKo: m.aspectKo,
-          aspectEn: m.aspectEn,
-          when: m.when,
-          whenEn: m.whenEn,
-          polarity: m.polarity,
-        })),
-      },
-    }),
-    !!day.isMinor
+  // 분야 카드 시각 문구·달 칩은 하루 리듬 그래프에 그려진 시진만 — 그래프는 교차가 있는
+  // 시진(예: 3am~7pm 8칸)만 그리는데 카드가 '9–11pm'·'11pm–1am' 을 말해 화면 안에서
+  // 어긋났다(감사 ui-run-16). 그래프가 안 그려지면(2칸 미만) 거를 기준이 없으니 그대로.
+  const shichenKey = (when: string) => when.match(/\(([^)]+)\)/)?.[1]?.replace(/시$/, '') ?? ''
+  const plottedShichen = new Set(
+    (day.hourCrossings ?? []).map((h) => shichenKey(h.when)).filter(Boolean)
+  )
+  const plottedMoon = (day.hourMoon ?? []).filter(
+    (m) => plottedShichen.size < 2 || plottedShichen.has(shichenKey(m.when))
+  )
+  const dayDomains = forDay(
+    minorSafeAll(
+      deriveDayDomains({
+        iljinSibsin: sibsinRaw,
+        sex,
+        scoreBand: dayBand,
+        ko,
+        seed: day.seed ?? 0,
+        // 날짜로 분야 첫 문장을 회전 — 같은 분류의 날마다 같은 문장 반복 방지(ai-text-19).
+        daySalt: Number(day.date?.slice(8, 10)) || 0,
+        evidence: {
+          transits: (day.transits ?? []).map((t) => ({
+            body: (t as { body?: string }).body,
+            aspect: (t as { aspect?: string }).aspect,
+            polarity: t.polarity,
+          })),
+          shinsal: day.shinsalActive ?? [],
+          crossActivations: (day.crossActivations ?? []).map((c) => ({
+            sajuSide: c.sajuSide,
+            astroSide: c.astroSide,
+            route: `${c.sajuKo ?? c.sajuSide} ${c.astroKo ?? c.astroSide}`,
+            meaning: c.meaning,
+            polarity: c.polarity,
+          })),
+          moon: plottedMoon.map((m) => ({
+            body: m.body,
+            aspectKo: m.aspectKo,
+            aspectEn: m.aspectEn,
+            when: m.when,
+            whenEn: m.whenEn,
+            polarity: m.polarity,
+          })),
+        },
+      }),
+      !!day.isMinor
+    )
   )
 
   // ── 교차 카드 (▲/▼, cap 4, 절댓값 정렬). ──
@@ -505,32 +545,34 @@ export function DayTier({ day, onRise, sex = '남', isToday = true }: DayTierPro
   const peakHourSrc = [...(day.hourCrossings ?? [])].sort(
     (a, b) => Number(b.matched) - Number(a.matched) || b.strength - a.strength
   )[0]
-  const deepRead = minorSafeAll(
-    deriveDayDeepRead({
-      iljinKr: day.iljin.kr,
-      iljinSibsin: sibsinRaw,
-      tone: verdict.tone,
-      // "오늘의 흐름" 프레임 — 대운/세운(decadal/yearly) 배경 교차는 1년 내내 같은
-      // 문장을 도배하므로 제외(감사 #12). layer 미기재(구 캐시)는 종전대로 포함.
-      crosses: (day.crossActivations ?? [])
-        .filter((c) => c.sajuKo && c.astroKo)
-        .filter((c) => !c.layer || c.layer === 'daily' || c.layer === 'monthly')
-        .map((c) => ({
-          sajuKo: c.sajuKo as string,
-          astroKo: c.astroKo as string,
-          polarity: c.polarity,
-        })),
-      shinsal: (day.shinsalActive ?? []).slice(0, 2).map((s) => ({ ko: s, en: shinsalEn(s) })),
-      peakHour: peakHourSrc
-        ? {
-            whenKo: peakHourSrc.when.replace(/\s*\(.*\)/, '').trim(),
-            whenEn: peakHourSrc.whenEn.replace(/\s*\(.*\)/, '').trim(),
-            tone: peakHourSrc.tone === 'good' ? 'good' : 'caution',
-          }
-        : null,
-      seed: day.seed ?? 0,
-    }),
-    !!day.isMinor
+  const deepRead = forDay(
+    minorSafeAll(
+      deriveDayDeepRead({
+        iljinKr: day.iljin.kr,
+        iljinSibsin: sibsinRaw,
+        tone: verdict.tone,
+        // "오늘의 흐름" 프레임 — 대운/세운(decadal/yearly) 배경 교차는 1년 내내 같은
+        // 문장을 도배하므로 제외(감사 #12). layer 미기재(구 캐시)는 종전대로 포함.
+        crosses: (day.crossActivations ?? [])
+          .filter((c) => c.sajuKo && c.astroKo)
+          .filter((c) => !c.layer || c.layer === 'daily' || c.layer === 'monthly')
+          .map((c) => ({
+            sajuKo: c.sajuKo as string,
+            astroKo: c.astroKo as string,
+            polarity: c.polarity,
+          })),
+        shinsal: (day.shinsalActive ?? []).slice(0, 2).map((s) => ({ ko: s, en: shinsalEn(s) })),
+        peakHour: peakHourSrc
+          ? {
+              whenKo: peakHourSrc.when.replace(/\s*\(.*\)/, '').trim(),
+              whenEn: peakHourSrc.whenEn.replace(/\s*\(.*\)/, '').trim(),
+              tone: peakHourSrc.tone === 'good' ? 'good' : 'caution',
+            }
+          : null,
+        seed: day.seed ?? 0,
+      }),
+      !!day.isMinor
+    )
   )
 
   // ── 자세한 신호 보기 — allSignals cap 12, polarity!==0, weight·polarity 정렬. ──
@@ -608,12 +650,16 @@ export function DayTier({ day, onRise, sex = '남', isToday = true }: DayTierPro
 
   // "다가오는 며칠" 칩 색 — 월 그리드와 동일한 SSOT 밴드(CALENDAR_BANDS)로 통일.
   // 예전엔 65/50/35 하드코딩이라 62점 날이 그리드=초록인데 이 칩은 중립이던 불일치(감사).
+  // 칸 색 = 월 그리드 칸 색(좋은 날 금빛 · 무난 흰색 · 조심 회색 · 피할 날 붉은색). 예전엔
+  // 좋은 날 초록, 무난한 날 조심 회색이라 그리드와 다른 색 체계였다(감사 ui-run-09 d).
   const upBg = (s: number) =>
     s >= CALENDAR_BANDS.good
-      ? 'var(--good-bg)'
-      : s < CALENDAR_BANDS.caution
+      ? 'var(--gold-bg)'
+      : s < CALENDAR_BANDS.avoid
         ? 'var(--crimson-bg)'
-        : 'var(--surface-3)'
+        : s < CALENDAR_BANDS.caution
+          ? 'var(--surface-3)'
+          : 'var(--surface)'
   const weekday = (iso: string) => {
     const wd = new Date(`${iso}T00:00:00Z`).getUTCDay()
     return (ko ? DOW_KO : DOW_EN)[wd]
@@ -657,7 +703,7 @@ export function DayTier({ day, onRise, sex = '남', isToday = true }: DayTierPro
         ) : (
           <>
             <span>{isToday ? 'Today · Daily' : 'Selected · Daily'}</span>
-            <span className={styles.eyebrowKo}>{day.date}</span>
+            <span className={styles.eyebrowKo}>{eyebrowDateEn}</span>
           </>
         )}
       </div>
@@ -684,6 +730,7 @@ export function DayTier({ day, onRise, sex = '남', isToday = true }: DayTierPro
         {novWhy && <p className={styles.novWhy}>{novWhy}</p>}
         <div className={styles.novShare}>
           <ShareDayButton
+            isToday={isToday}
             data={{
               isKo: ko,
               dateLabel: ko ? `${Number(mm)}월 ${Number(dd)}일 ${weekday(day.date)}` : titleLatin,
@@ -740,7 +787,7 @@ export function DayTier({ day, onRise, sex = '남', isToday = true }: DayTierPro
           </div>
           <div className={styles.sibsinTag}>
             <span className={styles.sibsinPlain}>{sibsinPlain}</span>
-            <span className={styles.sibsinRaw}>{sibsinRaw}</span>
+            <span className={styles.sibsinRaw}>{sibsinTerm}</span>
           </div>
           {day.dayMaster && (
             <div className={styles.master}>
@@ -888,13 +935,23 @@ export function DayTier({ day, onRise, sex = '남', isToday = true }: DayTierPro
             <SecHead label={ko ? '타이밍' : 'Timing'} latin="Timing" />
             {nextBig && (
               <div className={styles.nextBig}>
-                <span className={styles.nextBigDday}>D-{nextBig.dDay}</span>
+                {/* 앞으로 7일 중 가장 센 '좋은 날'(점수 밴드) — 월 ✦ 큰 날(수렴)과 다른 개념이라
+                    '좋은 날' 로 부른다(감사 ui-run-15). EN 은 'D-3' 대신 'in 3 days'(ui-run-13). */}
+                <span className={styles.nextBigDday}>
+                  {ko
+                    ? `D-${nextBig.dDay}`
+                    : nextBig.dDay === 1
+                      ? isToday
+                        ? 'tomorrow'
+                        : 'in 1 day'
+                      : `in ${nextBig.dDay} days`}
+                </span>
                 <span className={styles.nextBigText}>
                   {ko
-                    ? `다가오는 큰 날 · ${Number(nextBig.date.slice(5, 7))}월 ${Number(
+                    ? `다가오는 좋은 날 · ${Number(nextBig.date.slice(5, 7))}월 ${Number(
                         nextBig.date.slice(8, 10)
                       )}일 (${weekday(nextBig.date)})`
-                    : `Your next big day · ${Number(nextBig.date.slice(5, 7))}/${Number(
+                    : `Your next good day · ${Number(nextBig.date.slice(5, 7))}/${Number(
                         nextBig.date.slice(8, 10)
                       )} (${weekday(nextBig.date)})`}
                 </span>
@@ -1001,7 +1058,7 @@ export function DayTier({ day, onRise, sex = '남', isToday = true }: DayTierPro
                 <span className={styles.chartDesc}>
                   {ko
                     ? `${dayWord}의 기운 ${day.iljin.kr} · ${sibsinPlain} (${sibsinRaw})`
-                    : `${isToday ? "today's" : "the day's"} pillar ${day.iljin.en} · ${sibsinPlain} (${sibsinRaw})`}
+                    : `${isToday ? "today's" : "the day's"} pillar ${day.iljin.en} · ${sibsinPlain} (${sibsinTerm})`}
                 </span>
               </div>
               {day.dayMaster && (
@@ -1055,7 +1112,12 @@ export function DayTier({ day, onRise, sex = '남', isToday = true }: DayTierPro
                           </span>
                           <span className={styles.natalDesc}>
                             {ko ? p.korean : (en?.name ?? p.korean)}{' '}
-                            <span className={styles.natalHan}>{p.name}</span>
+                            <span className={styles.natalHan}>
+                              {/* EN 은 한자만 — name 은 '財生官 (재생관)' 꼴이라 괄호 한글을 뗀다. */}
+                              {ko
+                                ? p.name
+                                : String(p.name).replace(/\s*\([^)]*[가-힣][^)]*\)/g, '')}
+                            </span>
                           </span>
                         </div>
                       )
@@ -1081,7 +1143,9 @@ export function DayTier({ day, onRise, sex = '남', isToday = true }: DayTierPro
                         {ko
                           ? `${PILLAR_PLAIN[s.pillar]?.ko ?? s.pillar} · ${twelveStagePlain(s.stage)}`
                           : `${PILLAR_PLAIN[s.pillar]?.en ?? s.pillar} · ${twelveStageEn(s.stage)}`}{' '}
-                        <span className={styles.natalHan}>{s.stage}</span>
+                        <span className={styles.natalHan}>
+                          {ko ? s.stage : twelveStageHanja(s.stage)}
+                        </span>
                       </span>
                     ))}
                   </div>

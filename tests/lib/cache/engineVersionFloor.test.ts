@@ -27,6 +27,12 @@ describe('engine version floor (engine-only release, 子初換日)', () => {
     expect(Number(CALENDAR_ENGINE_VERSION.slice(1))).toBeGreaterThanOrEqual(19)
   })
 
+  // 일식·월식 정점이 출생 tz 민용 날짜로 옮겨 가(캘린더 감사 engine-accuracy-18) 그해 셀의
+  // 식 신호 창·peak 가 바뀐다. CalendarBuildCache 에 구워진 옛 셀을 버려야 하므로 v20 이상.
+  it("CALENDAR_ENGINE_VERSION >= 'v20' (eclipse local date)", () => {
+    expect(Number(CALENDAR_ENGINE_VERSION.slice(1))).toBeGreaterThanOrEqual(20)
+  })
+
   it('the other engine caches keep at least the values this release ships', () => {
     expect(NATAL_CHART_CACHE_VERSION).toBeGreaterThanOrEqual(3)
     expect(TRANSIT_CHART_CACHE_VERSION).toBeGreaterThanOrEqual(3)

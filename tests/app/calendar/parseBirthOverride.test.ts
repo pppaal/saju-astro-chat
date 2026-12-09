@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest'
-import { parseBirthOverride, parseBirthOverrideQuery } from '@/app/calendar/loadTierData'
+import {
+  isFutureBirthDate,
+  parseBirthOverride,
+  parseBirthOverrideQuery,
+} from '@/app/calendar/loadTierData'
 import { buildReportBirthQuery, type StoredBirthInfo } from '@/app/(main)/birthInfoStorage'
 import { collectSajuFacts } from '@/lib/destiny/sajuFacts'
 
@@ -157,6 +161,19 @@ describe('parseBirthOverride — 쿼리파라미터 → 생일 override (로그�
     }
     const ok = parseBirthOverrideQuery({ date: '1995-02-09', lat: '37.5', lng: '127' })
     expect(ok.kind).toBe('ok')
+  })
+
+  // 감사 ui-run-08 — 올해 안의 미래 출생(오늘 12-09 에 12-31)·내일 출생이 차트로 계산됐다.
+  it('아직 오지 않은 출생일은 invalid(date) — 가장 이른 시간대(UTC+14)의 오늘까지는 ok', () => {
+    const now = new Date('2026-12-09T15:00:00Z') // UTC+14 에선 12-10 05:00
+    const future = parseBirthOverrideQuery({ date: '2026-12-31' }, now)
+    expect(future.kind).toBe('invalid')
+    if (future.kind === 'invalid') expect(future.issues.map((i) => i.path)).toEqual(['date'])
+    expect(parseBirthOverrideQuery({ date: '2026-12-11' }, now).kind).toBe('invalid')
+    expect(parseBirthOverrideQuery({ date: '2026-12-10' }, now).kind).toBe('ok')
+    expect(parseBirthOverrideQuery({ date: '2026-12-09' }, now).kind).toBe('ok')
+    expect(isFutureBirthDate('2026-12-10', now)).toBe(false)
+    expect(isFutureBirthDate('2026-12-11', now)).toBe(true)
   })
 
   // 리뷰 UI-1 — 프로필 PATCH(timeSchema)는 'HH:MM AM/PM' 을 그대로 저장하고, buildReportBirthQuery 는
