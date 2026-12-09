@@ -198,6 +198,11 @@ export interface DestinyMonth {
    * 바뀌거나 안 바뀌면 없음(감사 consistency-04).
    */
   woolunSwitch?: { day: number; before: Ganji; after: Ganji }
+  /**
+   * 날짜 기준 시간대(출생 tz IANA) — 셀·'오늘'은 출생지 민용 날짜다. 보는 기기 tz 와 다르면
+   * 월 화면이 '날짜는 출생지 시간 기준' 이라고 밝힌다(감사 consistency-01).
+   */
+  dateBasisTz?: string
   /** 월운 천간 십신. */
   woolunSibsin?: SibsinKind | string
   /** 주의일 'MM-DD' 리스트. */

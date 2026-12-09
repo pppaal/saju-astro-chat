@@ -442,6 +442,9 @@ describe('assembleTiers — 월운 머리말 = 펼친 날의 월운 + 전환일 
     expect(out.month.woolunSwitch?.day).toBe(5)
     expect(out.month.woolunSwitch?.before.hanja).toBe('己巳')
     expect(out.month.woolunSwitch?.after.hanja).toBe('庚午')
+    // consistency-01 — 날짜 기준 tz 를 월 화면에 싣는다.
+    expect(out.month.dateBasisTz).toBe(natal.input?.timeZone)
+    expect(out.month.dateBasisTz).toBeTruthy()
   })
 
   it('월 교차 카드는 머리말 월운 구간 셀에서만 모은다', async () => {

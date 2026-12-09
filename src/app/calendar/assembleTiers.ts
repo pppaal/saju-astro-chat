@@ -345,6 +345,7 @@ export async function assembleTiers(args: AssembleTiersInput): Promise<Assembled
     seed,
     evidenceLadder: monthAdapter.evidenceLadder,
     evidenceLadderEn: monthAdapter.evidenceLadderEn,
+    ...(calTz ? { dateBasisTz: calTz } : {}),
     ...(woolunSwitchDay
       ? {
           woolunSwitch: {

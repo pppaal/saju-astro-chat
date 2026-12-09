@@ -17,7 +17,7 @@
             woolunSibsin,crossActivations,seed}
    ============================================================ */
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { DestinyMonth, DestinyDayMark } from '@/types/calendar'
 import styles from './MonthTier.module.css'
 import { useI18n } from '@/i18n/I18nProvider'
@@ -30,6 +30,26 @@ import { pickMonthActionDates } from '@/lib/calendar-engine/derivers/upcomingDay
 import { undateText } from '@/lib/calendar-engine/derivers/datedText'
 import { trimHeadline } from '@/lib/share/trimHeadline'
 import { SIBSIN_EN } from '@/lib/saju/sibsinLabels'
+
+/** 두 tz 가 지금 같은 벽시계(같은 날짜·시각)인가 — 다르면 날짜 기준 안내를 띄운다. */
+function sameWallClock(a: string, b: string, now: Date = new Date()): boolean {
+  if (a === b) return true
+  try {
+    const f = (tz: string) =>
+      new Intl.DateTimeFormat('en-CA', {
+        timeZone: tz,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      }).format(now)
+    return f(a) === f(b)
+  } catch {
+    return true
+  }
+}
 
 const MONTH_EN = [
   'January',
@@ -375,6 +395,20 @@ export function MonthTier({ month, onDive, onRise, showRise = true, onSelectDay 
 
   // ── readout — 선택된 날(기본=focusDay)의 셀 판정으로 라벨/문구를 결정. ──
   const [selectedDay, setSelectedDay] = useState<number>(focusDay)
+  // 날짜 기준 — 셀과 '오늘'은 출생지 민용 날짜. 보는 기기 tz 가 지금 다른 날·다른 시각이면
+  // 그 기준을 밝힌다(감사 consistency-01). 기기 tz 는 클라이언트에서만 알 수 있어 effect 로
+  // 읽는다(SSR 과 첫 렌더는 같은 마크업).
+  const [deviceTz, setDeviceTz] = useState<string | null>(null)
+  useEffect(() => {
+    try {
+      setDeviceTz(Intl.DateTimeFormat().resolvedOptions().timeZone || null)
+    } catch {
+      setDeviceTz(null)
+    }
+  }, [])
+  const basisTz = month.dateBasisTz
+  const showDateBasis = !!basisTz && !!deviceTz && !sameWallClock(basisTz, deviceTz)
+  const basisCity = basisTz ? (basisTz.split('/').pop() ?? basisTz).replace(/_/g, ' ') : ''
   const selectedCell = calendar.find((c) => c.d === selectedDay)
   const selectedBigDay = bigDays.find((b) => {
     const dd = Number(b.when.split('-').pop())
@@ -823,6 +857,14 @@ export function MonthTier({ month, onDive, onRise, showRise = true, onSelectDay 
           ? '금빛 날은 잘 풀리는 날, 회색 날은 조심할 날, 붉은 날은 큰 결정을 미루기 좋은 날이에요.'
           : 'Gold days run smoother, grey days call for care, and red days are best for delaying big decisions.'}
       </p>
+
+      {showDateBasis && (
+        <p className={styles.legendNote} data-testid="date-basis">
+          {ko
+            ? `날짜와 '오늘'은 출생지 시간(${basisCity}) 기준이에요.`
+            : `Dates and "today" follow your birthplace time (${basisCity}).`}
+        </p>
+      )}
 
       {/* ── 이달의 큰 날 ── */}
       {bigDays.length > 0 && (

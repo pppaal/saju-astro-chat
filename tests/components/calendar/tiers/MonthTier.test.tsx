@@ -521,3 +521,26 @@ describe('MonthTier — 월운 전환일 줄', () => {
     expect(screen.queryByTestId('woolun-switch')).toBeNull()
   })
 })
+
+// 감사 consistency-01 — 셀·'오늘'은 출생지 민용 날짜인데 화면 어디에도 그 기준이 없었다.
+describe('MonthTier — 날짜 기준 안내', () => {
+  const device = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const other = device === 'Pacific/Kiritimati' ? 'America/Los_Angeles' : 'Pacific/Kiritimati'
+  it('EN: names the birthplace time when the device clock differs', async () => {
+    mockLocale = 'en'
+    render(
+      <MonthTier month={makeMonth({ dateBasisTz: other })} onDive={vi.fn()} onRise={vi.fn()} />
+    )
+    const note = await screen.findByTestId('date-basis')
+    expect(note.textContent).toContain('birthplace time')
+    expect(note.textContent).toContain(other.split('/').pop()!.replace(/_/g, ' '))
+    mockLocale = 'ko'
+  })
+  it('no note when the device is on the birthplace clock', async () => {
+    render(
+      <MonthTier month={makeMonth({ dateBasisTz: device })} onDive={vi.fn()} onRise={vi.fn()} />
+    )
+    await new Promise((r) => setTimeout(r, 0))
+    expect(screen.queryByTestId('date-basis')).toBeNull()
+  })
+})
