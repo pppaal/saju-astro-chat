@@ -367,7 +367,7 @@ export default function PauseControls({ state, onChange, onAction }: PauseContro
               {scope === 'drafts' ? (
                 <p className="mt-0.5 text-[11px] text-stone-500" data-testid="drafts-window-note">
                   초안은 하루 한 번 17:35~18:35 KST 에 만들어져요. 그 시간에 멈춰 있으면 그날 초안이
-                  없으니, 재개한 뒤 소셜 페이지의 [오늘 초안 만들기]로 채워 주세요.
+                  없으니, 재개한 뒤 소셜 페이지의 [이 날짜 초안 생성]으로 채워 주세요.
                 </p>
               ) : null}
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">

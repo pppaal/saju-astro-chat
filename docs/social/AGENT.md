@@ -101,7 +101,7 @@ flag they found.
 **Why drafts are not in 전체 정지.** The `social-drafts` cron runs once a day, 08:35–09:35 UTC
 (17:35–18:35 KST). If draft generation is paused through that window, the ET day has no drafts and
 nothing is posted that day even after resume. A drafts-only pause still works; resume it, then
-use **[오늘 초안 만들기]** on `/admin/social` to fill the day. The publish cron reports
+use **[이 날짜 초안 생성]** on `/admin/social` to fill the day. The publish cron reports
 `no_drafts_today` when that happened.
 
 | Target                 | Who checks                                                                      | When paused                                                                                                                                                                                   |

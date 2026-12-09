@@ -186,7 +186,7 @@ async function publishBatchFor(
     const draft = await pickNextPlatformDraft(date, locales, platform, now, focus)
     if (!draft) {
       // 오늘 초안이 아예 없으면(초안 크론이 정지 등으로 건너뜀) 구분해서 알린다 —
-      // 어드민 [오늘 초안 만들기]로 채울 수 있다.
+      // 어드민 [이 날짜 초안 생성]으로 채울 수 있다.
       if (published === 0) reason = (await dayHasDrafts(date)) ? 'none_pending' : 'no_drafts_today'
       break
     }
