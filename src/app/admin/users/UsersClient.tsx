@@ -42,6 +42,7 @@ interface UserDetail {
   }
   purchases: {
     paidCount: number
+    totalLots?: number
     recent: {
       amount: number
       remaining: number
@@ -53,7 +54,7 @@ interface UserDetail {
       refundReason?: string | null
     }[]
   }
-  timeline?: { type: string; label: string; detail: string; at: string }[]
+  timeline?: { type: string; label: string; detail: string; at: string; startedAt?: string }[]
 }
 
 function fmt(n: number | undefined | null): string {
@@ -355,6 +356,12 @@ export default function UsersClient() {
               <div>
                 <div className="mb-2 text-[12px] font-medium uppercase tracking-wide text-stone-400">
                   크레딧 충전·결제 이력 (실결제 {fmt(detail.purchases.paidCount)}건)
+                  {(detail.purchases.totalLots ?? 0) > detail.purchases.recent.length && (
+                    <span className="ml-1 normal-case text-amber-700">
+                      · 최근 {fmt(detail.purchases.recent.length)}건 / 전체{' '}
+                      {fmt(detail.purchases.totalLots)}건 표시
+                    </span>
+                  )}
                 </div>
                 {detail.purchases.recent.length === 0 ? (
                   <div className="rounded-2xl border border-stone-200 bg-white p-6 text-center text-sm text-stone-400">
@@ -435,6 +442,12 @@ export default function UsersClient() {
                         </span>
                         <span className="min-w-0 flex-1 break-words text-[13px] text-stone-500">
                           {e.detail}
+                          {e.startedAt && (
+                            <>
+                              {e.detail ? ' · ' : ''}
+                              시작 {new Date(e.startedAt).toLocaleString('ko-KR')}
+                            </>
+                          )}
                         </span>
                         <span className="shrink-0 text-[13px] text-stone-400">
                           {new Date(e.at).toLocaleString('ko-KR')}
