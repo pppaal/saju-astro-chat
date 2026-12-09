@@ -69,7 +69,7 @@ const SIPSIN_LINES: Record<
   정재: {
     emoji: '🪙',
     ko: { mood: '꾸준함이 빛나는', advice: '계획한 일을 차근차근 마무리해 보세요' },
-    en: { mood: 'rewarding steadiness', advice: 'finish what you planned, step by step' },
+    en: { mood: 'steady and rewarding', advice: 'finish what you planned, step by step' },
   },
   편관: {
     emoji: '🛡️',

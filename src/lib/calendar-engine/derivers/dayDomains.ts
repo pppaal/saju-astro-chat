@@ -1510,6 +1510,12 @@ export function deriveDayDomains(args: {
    * 반대 동사가 붙었다(QA VC-4, 결정 QA-4). 달 근거는 톤·배지 계산에 그대로 남는다.
    */
   moonTime?: boolean
+  /**
+   * 날짜 소금(보통 일-of-month) — 분야 첫 문장(ADVICE) 회전 키에 섞는다. 키가 (십신 분류,
+   * 분야)뿐이라 같은 분류의 날이면 한 달 내내 같은 첫 문장이 반복됐다(감사 ai-text-19).
+   * 없으면 0(종전 회전). 결정적 — 같은 사람·같은 날 → 같은 문장.
+   */
+  daySalt?: number
 }): DayDomainsResult | null {
   const cat = SIBSIN_CATEGORY[args.iljinSibsin]
   if (!cat) return null
@@ -1538,7 +1544,7 @@ export function deriveDayDomains(args: {
       bodyEn = loveLine(cat, args.sex, false, seed)
     } else {
       // ADVICE 풀 — (cat, domain) 을 키로 섞어 같은 일진·분야라도 사람마다 다른 표현.
-      const aKey = hashStringToInt('advice:' + cat + ':' + d.key)
+      const aKey = hashStringToInt('advice:' + cat + ':' + d.key) + (args.daySalt ?? 0)
       body = pickPair(ADVICE[cat][d.key], seed, aKey, true)
       bodyEn = pickPair(ADVICE[cat][d.key], seed, aKey, false)
     }

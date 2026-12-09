@@ -488,6 +488,8 @@ export function DayTier({ day, onRise, sex = '남', isToday = true }: DayTierPro
         scoreBand: dayBand,
         ko,
         seed: day.seed ?? 0,
+        // 날짜로 분야 첫 문장을 회전 — 같은 분류의 날마다 같은 문장 반복 방지(ai-text-19).
+        daySalt: Number(day.date?.slice(8, 10)) || 0,
         evidence: {
           transits: (day.transits ?? []).map((t) => ({
             body: (t as { body?: string }).body,
