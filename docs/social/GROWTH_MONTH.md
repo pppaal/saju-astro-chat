@@ -34,6 +34,9 @@ them, so check the project's env first (the publish limits in particular may be 
 | `SOCIAL_KINETIC_REELS`          | on (1/day, needs Blob token) | unset                      | `off`/`0` ⇒ no kinetic reels; `n` ⇒ 0–2 per day.                                          |
 | `BLOB_READ_WRITE_TOKEN`         | —                            | set                        | Needed to store rendered reels. Without it no reel is rendered.                           |
 | `ANTHROPIC_API_KEY`             | —                            | set                        | Without it every social Claude call is skipped (mode off).                                |
+| `SOCIAL_AGENT`                  | on                           | unset                      | Admin chat agent at `/admin/agent`. `off` ⇒ chat disabled; pause/direction buttons work.  |
+| `SOCIAL_AGENT_DAILY_USD`        | 5                            | unset                      | Agent cap per UTC day in full mode, 0–20 (lean: `SOCIAL_AGENT_LEAN_DAILY_USD`, 2, 0–5).   |
+| `SOCIAL_AGENT_MONTHLY_USD`      | 50                           | unset                      | Agent cap per month, 0–200, inside the $200 social budget. See [AGENT.md](./AGENT.md).    |
 | `CRON_SECRET`                   | —                            | set                        | Every cron route rejects requests without it.                                             |
 
 Unchanged meaning: `SOCIAL_VIDEO` (legacy Ken Burns reels, opt-in), `SOCIAL_AI_IMAGES` and
@@ -88,8 +91,22 @@ permission error once per day per platform and skips that platform; nothing else
 | Weekly learning + playbook   | `SOCIAL_LEARNING=off`                                       |
 | Carousels / kinetic reels    | `SOCIAL_IG_CAROUSELS=off` / `SOCIAL_KINETIC_REELS=off`      |
 | Best-of-N / the second angle | `SOCIAL_DRAFT_CANDIDATES=1` / `SOCIAL_DRAFT_ANGLES=1`       |
+| The admin chat agent         | `SOCIAL_AGENT=off`                                          |
 
 Env changes apply on the next request after Vercel redeploys or picks up the new values.
+
+### Pause and the agent
+
+Without a deploy, the **pause buttons** on `/admin/social` and `/admin/agent` stop posting
+(`all`, `threads`, `instagram`), replies or drafting right away, until a time (≤ 14 days) or until
+resumed. They are plain routes with no LLM, so they work when the agent is off or the budget is
+off. **전체 정지** (`all`) stops posting and replies but not drafting, because the drafts cron runs
+only once a day (08:35–09:35 UTC). Slots that come due while paused are forfeited, not made up
+after resume. If Redis cannot be read, posting and replies count as paused (and nothing is
+forfeited). The admin chat agent (`/admin/agent`) can pause by instruction ("쓰레드는 내일
+아침까지 멈춰") but can only lengthen a pause and only resume its own; it can also edit/skip/
+generate drafts and set this week's direction. It never posts without a confirm click. Its spend
+is part of the $200 ledger (kind `agent`). Full runbook: [AGENT.md](./AGENT.md).
 
 ## 4. Budget modes
 
@@ -98,11 +115,11 @@ every social Claude call and settles the real cost after it, so concurrent calls
 push the recorded total over the budget. `pace = budget / days in the month`
 ($6.45/day for $200 in a 31-day month).
 
-| Mode   | When                                                                                                        | What runs                                                                                           |
-| ------ | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `full` | normal                                                                                                      | everything: best-of-3 drafts + judge, carousel slides, kinetic reel beats, replies, weekly learning |
-| `lean` | month ≥ 85 % of budget or today ≥ 2 × pace                                                                  | drafts (1 candidate, no judge) and replies (≤ 10/day) only; no visuals, no learning                 |
-| `off`  | `SOCIAL_LLM=off`, budget 0, no API key, Redis ledger unreadable/unwritable, month ≥ 100 %, today ≥ 3 × pace | no Claude call; drafts use the template fallback only if `SOCIAL_TEMPLATE_FALLBACK=on`              |
+| Mode   | When                                                                                                        | What runs                                                                                                                         |
+| ------ | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `full` | normal                                                                                                      | everything: best-of-3 drafts + judge, carousel slides, kinetic reel beats, replies, weekly learning, the admin agent ($5/day cap) |
+| `lean` | month ≥ 85 % of budget or today ≥ 2 × pace                                                                  | drafts (1 candidate, no judge), replies (≤ 10/day) and the admin agent ($2/day cap) only; no visuals, no learning                 |
+| `off`  | `SOCIAL_LLM=off`, budget 0, no API key, Redis ledger unreadable/unwritable, month ≥ 100 %, today ≥ 3 × pace | no Claude call; drafts use the template fallback only if `SOCIAL_TEMPLATE_FALLBACK=on`                                            |
 
 The reservation is the call's **worst case** (every input token at the 1-hour cache-write
 rate, the full `max_tokens`, plus one server-side fallback attempt at the highest model
@@ -121,14 +138,14 @@ $3–5/day; an admin "force regenerate" costs one more draft + judge round (abou
 
 - **Admin → Social** (`/admin/social`): the status panel shows the month spend bar with the
   mode badge, today's spend vs pace, spend per kind (drafts, judge, visuals, replies,
-  learning), today's publish progress, replies, flagged comments and the current playbook.
+  learning, agent), today's publish progress, replies, flagged comments and the current playbook.
   Data: `GET /api/admin/social/status`.
 - **Admin → Automation** (`/admin/automation`): rows `social-llm-budget`
   ("$X.XX / $200 this month"), `social-drafts`, `social-publish`, `social-replies`,
   `social-visuals`, `social-learning`.
 - **Redis ledger** (micro-USD integers): `social:spend:{YYYY-MM}:total`,
-  `social:spend:{YYYY-MM}:{draft|judge|reply|learn|visual}`, `social:spend:day:{YYYY-MM-DD}`
-  (UTC). Months/days are UTC; the content day is ET.
+  `social:spend:{YYYY-MM}:{draft|judge|reply|learn|visual|agent}`, `social:spend:day:{YYYY-MM-DD}`
+  and `social:spend:day:{YYYY-MM-DD}:agent` (UTC). Months/days are UTC; the content day is ET.
 - **Logs**: one `[social/llm]` line per call with kind, mode, usd, model and reason (never
   prompt text). Weekly learning logs `[social/learn]`.
 - **Metrics**: `claude.cost.usd_micro{label=social-*}` (includes cache writes and fallback
