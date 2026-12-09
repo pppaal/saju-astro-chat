@@ -11,7 +11,8 @@
 // These are pure-ish derivations exposed via the hook's `parsedParams` return.
 // Network (fetch / apiFetch) is mocked; useI18n is mocked so we can drive the
 // locale and assert setLocale calls. Patterns mirror existing hook tests
-// (tests/hooks/useChatSession.test.ts, useTarotInterpretation.unmount.test.ts).
+// (tests/components/destiny-map/hooks/useChatSession.test.ts,
+// tests/hooks/useTarotInterpretation.unmount.test.ts).
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'

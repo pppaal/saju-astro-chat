@@ -29,6 +29,14 @@ vi.mock('@/lib/db/prisma', () => ({
     bonusCreditPurchase: { groupBy: vi.fn() },
   },
 }))
+vi.mock('@/lib/admin/packRefunds', () => ({
+  findPackRefunds: vi.fn(async () => new Map()),
+  PACK_REFUND_REASON_LABEL: {
+    stripe_refund: 'Stripe 대시보드 환불',
+    admin_refund: '관리자 환불',
+    self_refund: '고객 셀프 환불',
+  },
+}))
 vi.mock('@/lib/auth/admin', () => ({ isAdminUser: vi.fn() }))
 vi.mock('@/lib/logger', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
@@ -38,6 +46,7 @@ import { GET } from '@/app/api/admin/users-by/route'
 import { getServerSession } from '@/lib/auth/session'
 import { prisma } from '@/lib/db/prisma'
 import { isAdminUser } from '@/lib/auth/admin'
+import { findPackRefunds } from '@/lib/admin/packRefunds'
 
 const adminSession = { user: { id: 'admin-1', email: 'admin@example.com' }, expires: '2099-12-31' }
 
@@ -111,6 +120,22 @@ describe('GET /api/admin/users-by', () => {
     expect(where.take).toBe(100)
   })
 
+  it('segment=today uses the Korea-time day (00:30 KST signup is today)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-09T12:07:00Z')) // 21:07 KST
+    try {
+      setupAdmin()
+      await GET(req('today'))
+      const where = vi.mocked(prisma.user.findMany).mock.calls[0][0] as any
+      const gte = where.where.AND[1].createdAt.gte as Date
+      expect(gte.toISOString()).toBe('2026-12-08T15:00:00.000Z')
+      expect(new Date('2026-12-08T15:30:00Z') >= gte).toBe(true) // TU118 00:30 KST
+      expect(new Date('2026-12-08T14:30:00Z') >= gte).toBe(false) // TU119 23:30 KST 전날
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('returns paying users from purchase groupBy', async () => {
     setupAdmin()
     const data = (await (await GET(req('paying'))).json()).data
@@ -136,6 +161,32 @@ describe('GET /api/admin/users-by', () => {
     // 목록을 결제일순으로 받으려고 findMany 에는 orderBy 를 넘기지 않는다(메모리 정렬)
     const fm = vi.mocked(prisma.user.findMany).mock.calls.at(-1)?.[0] as any
     expect(fm.orderBy).toBeUndefined()
+  })
+
+  it('returns last payment date and marks buyers whose every pack was refunded', async () => {
+    setupAdmin()
+    vi.mocked(prisma.bonusCreditPurchase.groupBy).mockResolvedValue([
+      { userId: 'u1', _max: { createdAt: new Date('2026-06-20T00:00:00Z') }, _count: { _all: 2 } },
+      { userId: 'u2', _max: { createdAt: new Date('2026-06-10T00:00:00Z') }, _count: { _all: 1 } },
+    ] as any)
+    vi.mocked(findPackRefunds).mockResolvedValueOnce(
+      new Map([
+        ['pi_u1_a', { paymentId: 'pi_u1_a', userId: 'u1' }],
+        ['pi_u2', { paymentId: 'pi_u2', userId: 'u2' }],
+      ]) as any
+    )
+    const data = (await (await GET(req('paying'))).json()).data
+    expect(data.count).toBe(2)
+    expect(data.refundedOnlyCount).toBe(1)
+    const u1 = data.users.find((u: any) => u.id === 'u1')
+    const u2 = data.users.find((u: any) => u.id === 'u2')
+    expect(u1).toMatchObject({
+      lastPaidAt: '2026-06-20T00:00:00.000Z',
+      paidCount: 2,
+      refundedCount: 1,
+      allRefunded: false,
+    })
+    expect(u2).toMatchObject({ paidCount: 1, refundedCount: 1, allRefunded: true })
   })
 
   it('returns empty paying list without querying users when nobody paid', async () => {

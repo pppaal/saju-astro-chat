@@ -434,6 +434,44 @@ describe('GET /api/admin/metrics', () => {
       expect(Array.isArray(data.data.topErrors)).toBe(true)
     })
 
+    it('sums the real per-route error counter (api.error) into totalErrors and topErrors', async () => {
+      vi.mocked(getMetricsSnapshot).mockReturnValue({
+        ...mockMetricsSnapshot,
+        counters: [
+          ...mockMetricsSnapshot.counters,
+          {
+            name: 'api.error',
+            value: 3,
+            labels: {
+              route: '/api/admin/refund-credit-pack',
+              code: 'INTERNAL_ERROR',
+              status: '500',
+            },
+          },
+          {
+            name: 'api.error',
+            value: 1,
+            labels: {
+              route: '/api/admin/reconcile-purchase',
+              code: 'INTERNAL_ERROR',
+              status: '500',
+            },
+          },
+        ],
+      } as any)
+      const response = await GET(new NextRequest('http://localhost:3000/api/admin/metrics'))
+      const data = await response.json()
+      expect(data.data.overview.totalErrors).toBe(4)
+      expect(data.data.topErrors).toEqual(
+        expect.arrayContaining([
+          { service: '/api/admin/refund-credit-pack', category: 'INTERNAL_ERROR', count: 3 },
+          { service: '/api/admin/reconcile-purchase', category: 'INTERNAL_ERROR', count: 1 },
+        ])
+      )
+      // 범위 안내: timeRange 는 적용되지 않고 인스턴스 메모리 값이다.
+      expect(data.data.coverage.timeRange).toContain('적용되지 않습니다')
+    })
+
     it('should include credit usage', async () => {
       const req = new NextRequest('http://localhost:3000/api/admin/metrics')
       const response = await GET(req)

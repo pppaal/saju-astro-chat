@@ -257,6 +257,13 @@ export function proxy(request: NextRequest) {
 
   const requestHeaders = new Headers(request.headers)
   requestHeaders.set('x-locale', locale)
+  // 어드민 레이아웃(로그인 가드)은 pathname 을 모른다 — 로그인 후 원래 가려던
+  // 하위 페이지로 돌려보내도록 경로를 넘긴다. 클라이언트가 보낸 같은 이름의
+  // 헤더는 항상 지우고, 레이아웃에서도 '/admin' 아래 경로만 받아들인다.
+  requestHeaders.delete('x-pathname')
+  if (effectivePath === '/admin' || effectivePath.startsWith('/admin/')) {
+    requestHeaders.set('x-pathname', `${effectivePath}${request.nextUrl.search}`)
+  }
 
   let nonce: string | null = null
   if (isHtml) {
