@@ -24,10 +24,14 @@ const REPLICATE_API =
 // 생성(사흘 보관 — 당일 발행 + 재시도 여유)과 Blob 경로가 date 키라 멱등.
 const CACHE_TTL_SECONDS = 3 * 24 * 60 * 60
 
-/** AI 배경 생성이 가능한 설정인가. SOCIAL_AI_IMAGES=off 로 끌 수 있다. */
+/**
+ * AI 배경 생성이 켜져 있는가 — **opt-in**: SOCIAL_AI_IMAGES=on|true|1 *그리고* 토큰 둘 다.
+ * 소유자 결정: 소셜에 유료 이미지 API(Replicate) 지출 없음. 토큰이 Vercel 에 남아 있어도
+ * 기본은 꺼짐(그라데이션/코드 렌더 카드) — 켜려면 소유자가 명시적으로 on 을 넣는다.
+ */
 export function aiImagesConfigured(): boolean {
   const toggle = (process.env.SOCIAL_AI_IMAGES || '').trim().toLowerCase()
-  if (toggle === 'off' || toggle === 'false' || toggle === '0') return false
+  if (toggle !== 'on' && toggle !== 'true' && toggle !== '1') return false
   return (
     (process.env.REPLICATE_API_TOKEN || '').trim() !== '' &&
     (process.env.BLOB_READ_WRITE_TOKEN || '').trim() !== ''

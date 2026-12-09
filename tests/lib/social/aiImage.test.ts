@@ -29,24 +29,39 @@ beforeEach(() => {
   putMock.mockClear()
   process.env.REPLICATE_API_TOKEN = 'r8_test'
   process.env.BLOB_READ_WRITE_TOKEN = 'blob_test'
-  delete process.env.SOCIAL_AI_IMAGES
+  process.env.SOCIAL_AI_IMAGES = 'on'
 })
 afterEach(() => {
-  process.env.REPLICATE_API_TOKEN = saved.REPLICATE_API_TOKEN
-  process.env.BLOB_READ_WRITE_TOKEN = saved.BLOB_READ_WRITE_TOKEN
-  process.env.SOCIAL_AI_IMAGES = saved.SOCIAL_AI_IMAGES
+  for (const k of ['REPLICATE_API_TOKEN', 'BLOB_READ_WRITE_TOKEN', 'SOCIAL_AI_IMAGES'] as const) {
+    if (saved[k] === undefined) delete process.env[k]
+    else process.env[k] = saved[k]
+  }
 })
 
 describe('aiImagesConfigured', () => {
-  it('토큰 둘 다 있으면 ON, 하나라도 없으면 OFF', () => {
+  it('SOCIAL_AI_IMAGES=on 이고 토큰 둘 다 있으면 ON, 토큰 하나라도 없으면 OFF', () => {
     expect(aiImagesConfigured()).toBe(true)
     delete process.env.REPLICATE_API_TOKEN
     expect(aiImagesConfigured()).toBe(false)
   })
 
-  it('SOCIAL_AI_IMAGES=off 로 끌 수 있다', () => {
-    process.env.SOCIAL_AI_IMAGES = 'off'
-    expect(aiImagesConfigured()).toBe(false)
+  it('opt-in — 토큰이 있어도 SOCIAL_AI_IMAGES 미설정/off/그 외 값이면 OFF (Replicate 지출 없음)', () => {
+    for (const v of [undefined, '', 'off', 'false', '0', 'yes', 'auto']) {
+      if (v === undefined) delete process.env.SOCIAL_AI_IMAGES
+      else process.env.SOCIAL_AI_IMAGES = v
+      expect(aiImagesConfigured()).toBe(false)
+    }
+    for (const v of ['on', 'ON', 'true', '1', ' on ']) {
+      process.env.SOCIAL_AI_IMAGES = v
+      expect(aiImagesConfigured()).toBe(true)
+    }
+  })
+
+  it('opt-in 이 없으면 생성 파이프라인이 Replicate 를 전혀 부르지 않는다', async () => {
+    delete process.env.SOCIAL_AI_IMAGES
+    expect(await ensureCategoryBackground('2026-07-09', 'saju')).toBeNull()
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(cacheGetMock).not.toHaveBeenCalled()
   })
 })
 

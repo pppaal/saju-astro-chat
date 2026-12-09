@@ -39,9 +39,13 @@ them, so check the project's env first (the publish limits in particular may be 
 | `SOCIAL_AGENT_MONTHLY_USD`      | 50                           | unset                      | Agent cap per month, 0–200, inside the $200 social budget. See [AGENT.md](./AGENT.md).    |
 | `CRON_SECRET`                   | —                            | set                        | Every cron route rejects requests without it.                                             |
 
-Unchanged meaning: `SOCIAL_VIDEO` (legacy Ken Burns reels, opt-in), `SOCIAL_AI_IMAGES` and
-`REPLICATE_API_TOKEN` (the optional per-category card background; it is untouched by this
-work and is **not** part of the $200 Claude budget), `THREADS_*`, `IG_*`.
+Unchanged meaning: `SOCIAL_VIDEO` (legacy Ken Burns reels, opt-in), `THREADS_*`, `IG_*`.
+
+Changed: `SOCIAL_AI_IMAGES` (the Replicate per-category card background, a paid image API
+outside the $200 Claude budget) is now **opt-in** — it runs only with `SOCIAL_AI_IMAGES=on`
+plus `REPLICATE_API_TOKEN` and `BLOB_READ_WRITE_TOKEN`. Unset = no Replicate call, even if the
+token is still in Vercel (owner decision: no paid image API spend). Cards fall back to the
+code-rendered gradient background.
 
 ### What changes on deploy with the new variables unset
 
@@ -77,9 +81,14 @@ Re-authorize both apps with the new scopes, keeping the existing publish and ins
   `instagram_business_basic`, `instagram_business_content_publish`,
   `instagram_business_manage_insights`).
 
-Put the newly issued tokens in `THREADS_ACCESS_TOKEN` / `IG_ACCESS_TOKEN`; the weekly
-token-refresh crons keep them alive. Without the new scopes the replies cron logs a
-permission error once per day per platform and skips that platform; nothing else breaks.
+Put the newly issued tokens in `THREADS_ACCESS_TOKEN` / `IG_ACCESS_TOKEN`, then **delete the
+Redis keys `social:threads:token` and `social:ig:token`** (Upstash console → Data Browser).
+The code prefers the token the weekly refresh cron stored in Redis over the env value
+(`getThreadsAccessToken` / `getIgAccessToken`), so without this step it keeps using the
+refreshed copy of the _old_ grant and the new env token is ignored. With the keys gone it
+reads the env token, and the next weekly refresh stores the refreshed new one. Without the
+new scopes the replies cron logs a permission error once per day per platform and skips that
+platform; nothing else breaks.
 
 ## 3. How to stop things
 
