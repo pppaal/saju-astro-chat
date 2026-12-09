@@ -10,6 +10,9 @@ import AdminNav from './AdminNav'
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
+  // 탭 제목을 페이지별로 — 여러 어드민 탭을 열어도 구분되게. 공개 사이트 제목
+  // 템플릿('%s | DestinyPal')을 어드민 전용으로 덮는다.
+  title: { default: 'DestinyPal 관리자', template: '%s · DestinyPal 관리자' },
   robots: {
     index: false,
     follow: false,
