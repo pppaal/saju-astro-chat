@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLatestRequest, isAbortError } from '../useLatestRequest'
+import { formatKstDate, formatKstDateTime } from '@/lib/admin/formatKst'
 
 interface SearchUser {
   id: string
@@ -63,7 +64,7 @@ function fmt(n: number | undefined | null): string {
 }
 
 function dt(iso: string | null): string {
-  return iso ? new Date(iso).toLocaleString('ko-KR') : '—'
+  return iso ? formatKstDateTime(iso) : '—'
 }
 
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
@@ -248,7 +249,7 @@ export default function UsersClient({ initialQuery = '' }: { initialQuery?: stri
                       <td className="px-4 py-2 text-stone-600">{u.name || '—'}</td>
                       <td className="px-4 py-2 text-stone-600">{u.role}</td>
                       <td className="px-4 py-2 text-right text-[13px] text-stone-500">
-                        {new Date(u.createdAt).toLocaleDateString('ko-KR')}
+                        {formatKstDate(u.createdAt)}
                       </td>
                     </tr>
                   ))}
@@ -287,7 +288,7 @@ export default function UsersClient({ initialQuery = '' }: { initialQuery?: stri
                     {detail.user.role}
                   </span>
                   <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-stone-600">
-                    가입 {new Date(detail.user.createdAt).toLocaleDateString('ko-KR')}
+                    가입 {formatKstDate(detail.user.createdAt)}
                   </span>
                   <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-stone-600">
                     로그인:{' '}
@@ -421,7 +422,7 @@ export default function UsersClient({ initialQuery = '' }: { initialQuery?: stri
                               {fmt(p.remaining)}
                             </td>
                             <td className="px-4 py-2 text-right text-[13px] text-stone-500">
-                              {new Date(p.createdAt).toLocaleDateString('ko-KR')}
+                              {formatKstDate(p.createdAt)}
                             </td>
                             <td className="px-4 py-2 text-right">
                               {p.stripePaymentId &&
@@ -464,12 +465,12 @@ export default function UsersClient({ initialQuery = '' }: { initialQuery?: stri
                           {e.startedAt && (
                             <>
                               {e.detail ? ' · ' : ''}
-                              시작 {new Date(e.startedAt).toLocaleString('ko-KR')}
+                              시작 {formatKstDateTime(e.startedAt)}
                             </>
                           )}
                         </span>
                         <span className="shrink-0 text-[13px] text-stone-400">
-                          {new Date(e.at).toLocaleString('ko-KR')}
+                          {formatKstDateTime(e.at)}
                         </span>
                       </div>
                     ))}

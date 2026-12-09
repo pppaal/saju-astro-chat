@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useLatestRequest, isAbortError } from '../useLatestRequest'
 import { formatStripeAmount } from '../stripeAmount'
+import { formatKstDateTime } from '@/lib/admin/formatKst'
 
 interface AuditLog {
   id: string
@@ -208,7 +209,7 @@ export default function AuditClient() {
                           className="border-b border-stone-100 last:border-0 align-top"
                         >
                           <td className="px-4 py-2 text-[13px] text-stone-500">
-                            {new Date(l.createdAt).toLocaleString('ko-KR')}
+                            {formatKstDateTime(l.createdAt)}
                           </td>
                           <td className="px-4 py-2 font-mono text-[13px] text-stone-700">
                             {l.adminEmail}

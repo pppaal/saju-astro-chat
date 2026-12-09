@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { formatKstDate } from '@/lib/admin/formatKst'
 
 interface DailyRow {
   day: string
@@ -243,7 +244,7 @@ export default function VisitorsClient() {
                 {data.conversion.signupsSince && (
                   <div className="text-[11px] text-indigo-500">
                     가입은 방문 기록 시작(
-                    {new Date(data.conversion.signupsSince).toLocaleDateString('ko-KR')}) 이후만
+                    {formatKstDate(data.conversion.signupsSince)}) 이후만
                   </div>
                 )}
               </div>
