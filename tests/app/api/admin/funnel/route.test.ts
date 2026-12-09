@@ -91,11 +91,12 @@ describe('GET /api/admin/funnel', () => {
     vi.mocked(getServerSession).mockResolvedValue(adminSession as any)
     vi.mocked(isAdminUser).mockResolvedValue(true)
     // 코호트 4명
+    const c = new Date('2026-01-01T00:00:00Z')
     vi.mocked(prisma.user.findMany).mockResolvedValue([
-      { id: 'u1' },
-      { id: 'u2' },
-      { id: 'u3' },
-      { id: 'u4' },
+      { id: 'u1', createdAt: c },
+      { id: 'u2', createdAt: c },
+      { id: 'u3', createdAt: c },
+      { id: 'u4', createdAt: c },
     ] as any)
     // u1,u2 타로 / u2,u3 상담(u2 중복) → activated distinct = {u1,u2,u3}=3
     // (Reading 모델 제거됨 — 활성 판정은 tarotReading + counselorChatSession)
@@ -123,7 +124,11 @@ describe('GET /api/admin/funnel', () => {
   it('does not count a buyer whose payment was refunded as a first purchase', async () => {
     vi.mocked(getServerSession).mockResolvedValue(adminSession as any)
     vi.mocked(isAdminUser).mockResolvedValue(true)
-    vi.mocked(prisma.user.findMany).mockResolvedValue([{ id: 'u1' }, { id: 'u2' }] as any)
+    const c = new Date('2026-01-01T00:00:00Z')
+    vi.mocked(prisma.user.findMany).mockResolvedValue([
+      { id: 'u1', createdAt: c },
+      { id: 'u2', createdAt: c },
+    ] as any)
     vi.mocked(prisma.tarotReading.groupBy).mockResolvedValue([] as any)
     vi.mocked(prisma.counselorChatSession.groupBy).mockResolvedValue([] as any)
     vi.mocked(findPackRefunds).mockResolvedValueOnce(
@@ -154,7 +159,60 @@ describe('GET /api/admin/funnel', () => {
 
     const data = (await (await GET(req('30'))).json()).data
     // returned = {u1} = 1, rate = 1/2 = 50%
-    expect(data.retention).toMatchObject({ returned: 1, rate: 50 })
+    expect(data.retention).toMatchObject({ returned: 1, rate: 50, eligible: 2, pending: 0 })
+  })
+
+  it('leaves signups younger than 24h out of the retention denominator', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-09T12:00:00Z'))
+    try {
+      vi.mocked(getServerSession).mockResolvedValue(adminSession as any)
+      vi.mocked(isAdminUser).mockResolvedValue(true)
+      const old = new Date('2026-12-05T00:00:00Z')
+      const fresh = new Date('2026-12-09T03:00:00Z') // 9시간 전 가입 → 아직 판정 불가
+      vi.mocked(prisma.user.findMany).mockResolvedValue([
+        { id: 'u1', createdAt: old },
+        { id: 'u2', createdAt: old },
+        { id: 'u3', createdAt: fresh },
+        { id: 'u4', createdAt: fresh },
+      ] as any)
+      vi.mocked(prisma.tarotReading.groupBy).mockResolvedValue([
+        { userId: 'u1', _max: { createdAt: new Date('2026-12-07T00:00:00Z') } },
+        { userId: 'u3', _max: { createdAt: new Date('2026-12-09T04:00:00Z') } },
+      ] as any)
+      vi.mocked(prisma.counselorChatSession.groupBy).mockResolvedValue([] as any)
+      vi.mocked(prisma.bonusCreditPurchase.findMany).mockResolvedValue([] as any)
+
+      const data = (await (await GET(req('7'))).json()).data
+      // 예전 방식이면 1/4 = 25%. 판정 가능한 2명 중 1명 → 50%.
+      expect(data.retention).toEqual({ returned: 1, eligible: 2, pending: 2, rate: 50 })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('counts a user who resumed an old counselor chat as returned (lastMessageAt)', async () => {
+    vi.mocked(getServerSession).mockResolvedValue(adminSession as any)
+    vi.mocked(isAdminUser).mockResolvedValue(true)
+    const t0 = new Date('2026-01-01T00:00:00Z')
+    vi.mocked(prisma.user.findMany).mockResolvedValue([{ id: 'u1', createdAt: t0 }] as any)
+    vi.mocked(prisma.tarotReading.groupBy).mockResolvedValue([] as any)
+    // 상담은 가입 1시간 뒤 시작, 마지막 메시지는 3일 뒤
+    vi.mocked(prisma.counselorChatSession.groupBy).mockResolvedValue([
+      {
+        userId: 'u1',
+        _max: {
+          createdAt: new Date(t0.getTime() + 3600 * 1000),
+          lastMessageAt: new Date(t0.getTime() + 3 * 24 * 3600 * 1000),
+        },
+      },
+    ] as any)
+    vi.mocked(prisma.bonusCreditPurchase.findMany).mockResolvedValue([] as any)
+
+    const data = (await (await GET(req('30'))).json()).data
+    expect(data.retention).toMatchObject({ returned: 1, rate: 100 })
+    const args = vi.mocked(prisma.counselorChatSession.groupBy).mock.calls[0][0] as any
+    expect(args._max).toEqual({ createdAt: true, lastMessageAt: true })
   })
 
   it('returns zeros when no one signed up (and skips activity queries)', async () => {
