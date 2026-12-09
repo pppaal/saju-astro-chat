@@ -146,6 +146,20 @@ export type BirthOverrideParse =
   | { kind: 'ok'; override: BirthOverride }
 
 /**
+ * 출생지 이름이 없을 때의 상단 줄 라벨. 도시 미상 → '출생지 모름'(위치 의존 결론을 안 낸다),
+ * 좌표만 있으면 출생 tz 의 도시 이름(예: America/New_York → New York).
+ */
+export function placeFallbackLabel(
+  cityUnknown: boolean,
+  timeZone: string | null | undefined,
+  lang: 'ko' | 'en'
+): string {
+  if (cityUnknown || !timeZone) return lang === 'en' ? 'Place unknown' : '출생지 모름'
+  const city = timeZone.split('/').pop()?.replace(/_/g, ' ')
+  return city || (lang === 'en' ? 'Place unknown' : '출생지 모름')
+}
+
+/**
  * 아직 오지 않은 출생일인가 — 지구상 가장 이른 시간대(UTC+14)의 오늘보다 뒤면 미래.
  * 공용 dateSchema 는 연도(1900..올해)만 봐서 올해 안의 미래 날짜(예: 오늘이 12-09 인데
  * 12-31)와 내년 이후 출생이 차트로 계산됐다(감사 ui-run-08). now 는 주입 가능.
@@ -337,7 +351,11 @@ async function resolveBirthGuard(
         birthCityUnknown: override.cityUnknown,
       },
       timeUnknown: override.timeUnknown,
-      place: override.place || (lang === 'en' ? 'Seoul' : '서울'),
+      // 장소 이름이 없으면 '서울'로 지어내지 않는다(감사 ui-run-06) — 도시 미상이면
+      // '출생지 모름', 좌표만 있으면 그 출생 tz 의 도시 이름.
+      place:
+        override.place ||
+        placeFallbackLabel(override.cityUnknown === true, override.timeZone, lang),
       city: override.place || undefined,
       name: override.name || undefined,
     }
@@ -352,7 +370,9 @@ async function resolveBirthGuard(
     kind: 'ok',
     birth: resolved.birth,
     timeUnknown: resolved.timeUnknown,
-    place: resolved.place || (lang === 'en' ? 'Seoul' : '미입력'),
+    place:
+      resolved.place ||
+      placeFallbackLabel(resolved.birth.birthCityUnknown === true, resolved.birth.timeZone, lang),
     city: resolved.place || undefined,
   }
 }
