@@ -9,9 +9,14 @@ interface RevenueData {
     netKrw: number
     refundedKrw: number
     todayKrw: number
+    windowUsdCents?: number
+    netUsdCents?: number
+    refundedUsdCents?: number
+    todayUsdCents?: number
     purchaseCount: number
-    daily: { date: string; krw: number; count: number }[]
-    byPack: { pack: string; credits: number; count: number; krw: number }[]
+    unmatchedCount?: number
+    daily: { date: string; krw: number; usdCents?: number; count: number }[]
+    byPack: { pack: string; credits: number; count: number; krw: number; usdCents?: number }[]
   }
   credits: {
     issuedPaid: number
@@ -23,6 +28,7 @@ interface RevenueData {
   refunds: {
     count: number
     krw: number
+    usdCents?: number
     creditsRefunded: number
     items?: {
       paymentId: string
@@ -32,6 +38,7 @@ interface RevenueData {
       packCredits: number | null
       creditsRevoked: number
       krw: number
+      usdCents?: number
       actual: { originalAmount: number; refundAmount: number; feeWithheld: number } | null
     }[]
   }
@@ -40,6 +47,15 @@ interface RevenueData {
 function krw(n: number): string {
   if (typeof n !== 'number' || !Number.isFinite(n)) return '—'
   return `₩${n.toLocaleString('ko-KR')}`
+}
+// USD 정가(센트) → '$1,188.16'
+function usd(cents: number | undefined): string {
+  if (typeof cents !== 'number' || !Number.isFinite(cents)) return '—'
+  const dollars = (cents / 100).toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
+  return '$' + dollars
 }
 function num(n: number): string {
   if (typeof n !== 'number' || !Number.isFinite(n)) return '—'
@@ -129,7 +145,7 @@ export default function RevenueClient() {
     load()
   }, [load])
 
-  const maxDaily = data ? Math.max(1, ...data.revenue.daily.map((d) => d.krw)) : 1
+  const maxDaily = data ? Math.max(1, ...data.revenue.daily.map((d) => d.usdCents ?? d.krw)) : 1
 
   return (
     <div>
@@ -186,26 +202,39 @@ export default function RevenueClient() {
         <>
           <section className="mb-8">
             <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">
-              매출 (추정, 최근 {days}일)
+              매출 (정가 기준 추정 · USD, 최근 {days}일)
             </h2>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <Stat label={`${days}일 매출`} value={krw(data.revenue.windowKrw)} accent />
+              <Stat
+                label={`${days}일 매출`}
+                value={usd(data.revenue.windowUsdCents)}
+                hint={`원화 정가 ${krw(data.revenue.windowKrw)}`}
+                accent
+              />
               <Stat
                 label="순매출 (환불 차감)"
-                value={krw(data.revenue.netKrw)}
+                value={usd(data.revenue.netUsdCents)}
                 hint={
                   data.revenue.refundedKrw > 0
-                    ? `환불 −${krw(data.revenue.refundedKrw)}`
-                    : undefined
+                    ? `환불 −${usd(data.revenue.refundedUsdCents)} · 원화 −${krw(data.revenue.refundedKrw)}`
+                    : `원화 정가 ${krw(data.revenue.netKrw)}`
                 }
               />
-              <Stat label="오늘 매출" value={krw(data.revenue.todayKrw)} />
+              <Stat
+                label="오늘 매출"
+                value={usd(data.revenue.todayUsdCents)}
+                hint={`원화 정가 ${krw(data.revenue.todayKrw)}`}
+              />
               <Stat label="구매 건수" value={num(data.revenue.purchaseCount)} />
             </div>
             <p className="mt-2 text-[12px] text-stone-400">
-              결제 금액 컬럼이 없어 크레딧팩 정가(pricing.ts)로 환산한 추정치입니다. 순매출은 기간
-              내 크레딧팩 환불(Stripe 대시보드·관리자·고객 셀프 환불, 롤백된 시도 제외)의 정가를
-              차감한 값입니다.
+              결제 금액·통화가 저장되지 않아 크레딧팩 정가(pricing.ts)로 환산한 추정치입니다. 주
+              숫자는 고객 가격표(영어 전용)의 USD 정가, ₩ 는 같은 팩의 원화 정가입니다. 실제 청구
+              통화·금액은 Stripe 가격 설정을 따르므로 Stripe 대시보드와 다를 수 있습니다. 순매출은
+              기간 내 크레딧팩 환불(Stripe 대시보드·관리자·고객 셀프 환불, 롤백된 시도 제외)의
+              정가를 차감한 값입니다.
+              {(data.revenue.unmatchedCount ?? 0) > 0 &&
+                ` 현재 팩 크기와 맞지 않는 ${num(data.revenue.unmatchedCount ?? 0)}건은 기본 단가로 추정했습니다.`}
             </p>
           </section>
 
@@ -222,10 +251,10 @@ export default function RevenueClient() {
                   {data.revenue.daily.map((d) => (
                     <div
                       key={d.date}
-                      title={`${d.date}: ${krw(d.krw)} (${d.count}건)`}
+                      title={`${d.date}: ${usd(d.usdCents)} · ${krw(d.krw)} (${d.count}건)`}
                       className="flex-1 rounded-t bg-stone-800"
                       style={{
-                        height: `${Math.max((d.krw / maxDaily) * 100, d.krw > 0 ? 4 : 0)}%`,
+                        height: `${Math.max(((d.usdCents ?? d.krw) / maxDaily) * 100, d.count > 0 ? 4 : 0)}%`,
                       }}
                     />
                   ))}
@@ -254,7 +283,8 @@ export default function RevenueClient() {
                     <tr className="border-b border-stone-200 text-left text-[12px] uppercase text-stone-400">
                       <th className="px-4 py-2 font-medium">팩 (크레딧)</th>
                       <th className="px-4 py-2 text-right font-medium">판매 수</th>
-                      <th className="px-4 py-2 text-right font-medium">매출(추정)</th>
+                      <th className="px-4 py-2 text-right font-medium">USD 정가</th>
+                      <th className="px-4 py-2 text-right font-medium">원화 정가</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -265,6 +295,9 @@ export default function RevenueClient() {
                           {num(p.count)}
                         </td>
                         <td className="px-4 py-2 text-right font-mono tabular-nums text-stone-900">
+                          {usd(p.usdCents)}
+                        </td>
+                        <td className="px-4 py-2 text-right font-mono tabular-nums text-stone-500">
                           {krw(p.krw)}
                         </td>
                       </tr>
@@ -298,8 +331,8 @@ export default function RevenueClient() {
             </div>
             {data.refunds && (data.refunds.count > 0 || data.refunds.creditsRefunded > 0) && (
               <p className="mt-2 text-[12px] text-stone-400">
-                최근 {days}일 환불: {num(data.refunds.count)}건 · {krw(data.refunds.krw)} ·{' '}
-                {num(data.refunds.creditsRefunded)} 크레딧 회수
+                최근 {days}일 환불: {num(data.refunds.count)}건 · {usd(data.refunds.usdCents)} (원화{' '}
+                {krw(data.refunds.krw)}) · {num(data.refunds.creditsRefunded)} 크레딧 회수
               </p>
             )}
             {data.refunds?.items && data.refunds.items.length > 0 && (
@@ -307,7 +340,8 @@ export default function RevenueClient() {
                 {data.refunds.items.map((r) => (
                   <li key={r.paymentId} className="break-all">
                     {new Date(r.refundedAt).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' })}{' '}
-                    · {r.reasonLabel} · {r.packCredits ?? '?'}크레딧 팩 · 정가 {krw(r.krw)}
+                    · {r.reasonLabel} · {r.packCredits ?? '?'}크레딧 팩 · 정가 {usd(r.usdCents)} /{' '}
+                    {krw(r.krw)}
                     {r.actual &&
                       ` · 실제 환불 ${num(r.actual.refundAmount)} / 결제 ${num(r.actual.originalAmount)} (Stripe 최소단위, 통화 미기록)`}
                   </li>

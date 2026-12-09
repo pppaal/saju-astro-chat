@@ -3,9 +3,12 @@
  *
  * GET /api/admin/revenue?days=N
  *
- * 매출(KRW 추정)과 크레딧 경제(발행/소비/만료/잔여)를 한 번에 반환한다.
- * StripeEventLog 엔 금액 필드가 없어, BonusCreditPurchase 의 크레딧 수량을
- * pricing.ts 의 팩 정가로 환산해 매출을 추정한다(라벨에 "추정" 명시).
+ * 매출(정가 기준 추정)과 크레딧 경제(발행/소비/만료/잔여)를 한 번에 반환한다.
+ * StripeEventLog·BonusCreditPurchase 엔 결제 금액·통화 컬럼이 없어, 구매 크레딧
+ * 수량을 pricing.ts 의 팩 정가로 환산해 매출을 추정한다(라벨에 "추정" 명시).
+ * 고객 화면(EN 전용 /pricing)은 USD 정가를 보여주므로 USD(센트)를 주 지표로,
+ * 같은 팩의 KRW 정가를 보조로 함께 돌려준다. 실제 청구 통화·금액은 env 의 Stripe
+ * Price 설정을 따르므로 Stripe 대시보드와 정확히 일치하지 않을 수 있다.
  */
 
 import { NextRequest } from 'next/server'
@@ -32,11 +35,17 @@ import {
 
 export const dynamic = 'force-dynamic'
 
-// 구매 크레딧 수량 → 팩 정가(KRW). 정확히 일치하는 팩이 있으면 그 가격,
-// 없으면(과거 정책 등) 기본 단가로 보수적 추정.
+// 구매 크레딧 수량 → 팩 정가(KRW / USD 센트). 정확히 일치하는 팩이 있으면 그
+// 가격, 없으면(과거 정책 등) 기본 단가(mini 팩 단가)로 보수적 추정 — 이런 건은
+// unmatchedCount 로 따로 알려 화면이 "기타 N건은 단가 추정"이라고 밝힌다.
 const PACK_BY_CREDITS = new Map(Object.values(CREDIT_PACKS).map((p) => [p.credits, p]))
+const BASE_USD_CENTS_PER_CREDIT = (CREDIT_PACKS.mini.pricing.usd * 100) / CREDIT_PACKS.mini.credits
 function creditsToKrw(credits: number): number {
   return PACK_BY_CREDITS.get(credits)?.pricing.krw ?? credits * BASE_CREDIT_PRICE_KRW
+}
+function creditsToUsdCents(credits: number): number {
+  const p = PACK_BY_CREDITS.get(credits)
+  return p ? Math.round(p.pricing.usd * 100) : Math.round(credits * BASE_USD_CENTS_PER_CREDIT)
 }
 function packLabel(credits: number): string {
   const p = PACK_BY_CREDITS.get(credits)
@@ -116,27 +125,42 @@ export const GET = withApiMiddleware(
         (s, r) => s + creditsToKrw(r.packCredits ?? r.creditsRevoked),
         0
       )
+      const refundedUsdCents = refundList.reduce(
+        (s, r) => s + creditsToUsdCents(r.packCredits ?? r.creditsRevoked),
+        0
+      )
       const creditsRefunded = refundList.reduce((s, r) => s + r.creditsRevoked, 0)
 
       // 일별 매출 (빈 날도 0 으로 채움) — 윈도와 같은 KST 날짜 N개, 오늘이 마지막.
-      const dailyMap = new Map<string, { krw: number; count: number }>()
-      for (const k of kstDayKeys(days, now)) dailyMap.set(k, { krw: 0, count: 0 })
-      const packMap = new Map<number, { count: number; krw: number }>()
+      const dailyMap = new Map<string, { krw: number; usdCents: number; count: number }>()
+      for (const k of kstDayKeys(days, now)) dailyMap.set(k, { krw: 0, usdCents: 0, count: 0 })
+      const packMap = new Map<number, { count: number; krw: number; usdCents: number }>()
       let windowKrw = 0
       let todayKrw = 0
+      let windowUsdCents = 0
+      let todayUsdCents = 0
+      let unmatchedCount = 0
       for (const p of windowPurchases) {
         const krw = creditsToKrw(p.amount)
+        const usdCents = creditsToUsdCents(p.amount)
+        if (!PACK_BY_CREDITS.has(p.amount)) unmatchedCount += 1
         windowKrw += krw
-        if (p.createdAt >= startOfToday) todayKrw += krw
+        windowUsdCents += usdCents
+        if (p.createdAt >= startOfToday) {
+          todayKrw += krw
+          todayUsdCents += usdCents
+        }
         const k = kstDayKey(p.createdAt)
         const cur = dailyMap.get(k)
         if (cur) {
           cur.krw += krw
+          cur.usdCents += usdCents
           cur.count += 1
         }
-        const pk = packMap.get(p.amount) || { count: 0, krw: 0 }
+        const pk = packMap.get(p.amount) || { count: 0, krw: 0, usdCents: 0 }
         pk.count += 1
         pk.krw += krw
+        pk.usdCents += usdCents
         packMap.set(p.amount, pk)
       }
 
@@ -150,9 +174,17 @@ export const GET = withApiMiddleware(
           netKrw: windowKrw - refundedKrw, // 순매출 = 총매출 − 기간 내 환불액
           refundedKrw, // 기간 내 환불 처리된 결제의 정가 합(추정)
           todayKrw,
+          // USD 정가 기준(센트) — 고객이 보는 가격표 기준 주 지표.
+          windowUsdCents,
+          netUsdCents: windowUsdCents - refundedUsdCents,
+          refundedUsdCents,
+          todayUsdCents,
           purchaseCount: windowPurchases.length,
+          // 현재 팩 크기와 안 맞아 기본 단가로 추정한 구매 건수.
+          unmatchedCount,
           daily: Array.from(dailyMap.entries()).map(([date, v]) => ({
             date,
+            usdCents: v.usdCents,
             krw: v.krw,
             count: v.count,
           })),
@@ -161,9 +193,10 @@ export const GET = withApiMiddleware(
               pack: packLabel(credits),
               credits,
               count: v.count,
+              usdCents: v.usdCents,
               krw: v.krw,
             }))
-            .sort((a, b) => b.krw - a.krw),
+            .sort((a, b) => b.usdCents - a.usdCents),
         },
         credits: {
           issuedPaid: paidAgg._sum.amount ?? 0,
@@ -178,6 +211,7 @@ export const GET = withApiMiddleware(
         refunds: {
           count: refundList.length,
           krw: refundedKrw,
+          usdCents: refundedUsdCents,
           creditsRefunded,
           items: refundList
             .sort((a, b) => b.refundedAt.getTime() - a.refundedAt.getTime())
@@ -189,6 +223,7 @@ export const GET = withApiMiddleware(
               packCredits: r.packCredits,
               creditsRevoked: r.creditsRevoked,
               krw: creditsToKrw(r.packCredits ?? r.creditsRevoked),
+              usdCents: creditsToUsdCents(r.packCredits ?? r.creditsRevoked),
               actual: r.actual ?? null,
             })),
         },

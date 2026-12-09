@@ -106,6 +106,10 @@ describe('GET /api/admin/revenue', () => {
     const data = (await (await GET(req('30'))).json()).data
     expect(data.revenue.windowKrw).toBe(24900 + 44900)
     expect(data.revenue.todayKrw).toBe(24900) // only the plus pack is today
+    // USD 정가(센트) — 고객 가격표 기준 주 지표: plus $19.99 + mega $34.99
+    expect(data.revenue.windowUsdCents).toBe(1999 + 3499)
+    expect(data.revenue.todayUsdCents).toBe(1999)
+    expect(data.revenue.unmatchedCount).toBe(0)
     expect(data.revenue.purchaseCount).toBe(2)
     // byPack sorted by krw desc → mega first
     expect(data.revenue.byPack[0]).toMatchObject({ credits: 140, count: 1, krw: 44900 })
@@ -159,6 +163,9 @@ describe('GET /api/admin/revenue', () => {
     expect(data.revenue.windowKrw).toBe(24900 + 44900) // 총매출 불변
     expect(data.revenue.refundedKrw).toBe(24900 + 12900 + 44900) // ₩82,700
     expect(data.revenue.netKrw).toBe(24900 + 44900 - 82700)
+    // USD: plus 1999 + standard 999 + mega 3499
+    expect(data.revenue.refundedUsdCents).toBe(1999 + 999 + 3499)
+    expect(data.revenue.netUsdCents).toBe(1999 + 3499 - (1999 + 999 + 3499))
     expect(data.refunds).toMatchObject({ count: 3, krw: 82700, creditsRefunded: 67 + 26 + 140 })
     const admin = data.refunds.items.find((i: any) => i.reason === 'admin_refund')
     expect(admin).toMatchObject({ reasonLabel: '관리자 환불', krw: 12900 })
@@ -202,6 +209,18 @@ describe('GET /api/admin/revenue', () => {
     }
   })
 
+  it('flags purchases whose credit count matches no current pack', async () => {
+    setupAdmin()
+    vi.mocked(prisma.bonusCreditPurchase.findMany).mockResolvedValue([
+      { amount: 12, createdAt: new Date() }, // mini
+      { amount: 40, createdAt: new Date() }, // 옛 팩 크기
+    ] as any)
+    const data = (await (await GET(req('30'))).json()).data
+    expect(data.revenue.unmatchedCount).toBe(1)
+    expect(data.revenue.windowUsdCents).toBe(499 + Math.round((40 * 499) / 12))
+    expect(data.revenue.byPack.find((p: any) => p.credits === 40).pack).toBe('기타 (40)')
+  })
+
   it('reports credit economy, consumed as absolute value', async () => {
     setupAdmin()
     const data = (await (await GET(req())).json()).data
@@ -213,7 +232,13 @@ describe('GET /api/admin/revenue', () => {
       expiredLost: 50,
     })
     // refunds 통계는 @/lib/admin/packRefunds(Stripe·관리자·셀프 환불) 기준.
-    expect(data.refunds).toEqual({ count: 0, krw: 0, creditsRefunded: 0, items: [] })
+    expect(data.refunds).toEqual({
+      count: 0,
+      krw: 0,
+      usdCents: 0,
+      creditsRefunded: 0,
+      items: [],
+    })
   })
 
   it('returns 500 on db error', async () => {

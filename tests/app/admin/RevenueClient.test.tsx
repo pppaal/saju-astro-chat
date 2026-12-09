@@ -20,14 +20,18 @@ const REVENUE = {
     netKrw: 950000,
     refundedKrw: 50000,
     todayKrw: 12000,
+    windowUsdCents: 118816,
+    netUsdCents: 113816,
+    refundedUsdCents: 5000,
+    todayUsdCents: 999,
     purchaseCount: 33,
     daily: [
-      { date: '2026-05-22', krw: 0, count: 0 },
-      { date: '2026-06-21', krw: 12000, count: 2 },
+      { date: '2026-05-22', krw: 0, usdCents: 0, count: 0 },
+      { date: '2026-06-21', krw: 12000, usdCents: 999, count: 2 },
     ],
     byPack: [
-      { pack: '40', credits: 40, count: 5, krw: 250000 },
-      { pack: '100', credits: 100, count: 3, krw: 450000 },
+      { pack: '40', credits: 40, count: 5, krw: 250000, usdCents: 20000 },
+      { pack: '100', credits: 100, count: 3, krw: 450000, usdCents: 36000 },
     ],
   },
   credits: {
@@ -56,11 +60,15 @@ describe('RevenueClient', () => {
     expect(q.getByText('불러오는 중…')).toBeInTheDocument()
 
     // findByText awaits the post-fetch render; the whole tree commits together.
-    expect(await q.findByText('₩1,000,000')).toBeInTheDocument()
+    // 주 숫자는 USD 정가, 원화 정가는 보조 표기
+    expect(await q.findByText('$1,188.16')).toBeInTheDocument()
+    expect(q.getByText('원화 정가 ₩1,000,000')).toBeInTheDocument()
+    expect(q.getByText(/USD 정가, ₩ 는 같은 팩의 원화 정가/)).toBeInTheDocument()
     expect(mockFetch).toHaveBeenCalledWith('/api/admin/revenue?days=30', { cache: 'no-store' })
     // Credit economy + by-pack table.
     expect(q.getByText('팩별 판매')).toBeInTheDocument()
     expect(q.getByText('₩450,000')).toBeInTheDocument()
+    expect(q.getByText('$360.00')).toBeInTheDocument()
     expect(q.getByText('크레딧 경제 (전체 누적, 소비는 기간 한정)')).toBeInTheDocument()
     // Refund footnote.
     expect(q.getByText(/환불:/)).toBeInTheDocument()
@@ -83,23 +91,23 @@ describe('RevenueClient', () => {
   it('re-fetches with a new range when a range button is clicked', async () => {
     fetchOnce({ data: REVENUE })
     render(<RevenueClient />)
-    await waitFor(() => expect(screen.getByText('₩1,000,000')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('$1,188.16')).toBeInTheDocument())
 
     fetchOnce({
-      data: { ...REVENUE, rangeDays: 7, revenue: { ...REVENUE.revenue, windowKrw: 300000 } },
+      data: { ...REVENUE, rangeDays: 7, revenue: { ...REVENUE.revenue, windowUsdCents: 30000 } },
     })
     fireEvent.click(screen.getByRole('button', { name: '7일' }))
 
     await waitFor(() =>
       expect(mockFetch).toHaveBeenCalledWith('/api/admin/revenue?days=7', { cache: 'no-store' })
     )
-    await waitFor(() => expect(screen.getByText('₩300,000')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('$300.00')).toBeInTheDocument())
   })
 
   it('re-fetches on refresh button click', async () => {
     fetchOnce({ data: REVENUE })
     render(<RevenueClient />)
-    await waitFor(() => expect(screen.getByText('₩1,000,000')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('$1,188.16')).toBeInTheDocument())
 
     fetchOnce({ data: REVENUE })
     fireEvent.click(screen.getByRole('button', { name: '새로고침' }))
@@ -113,14 +121,14 @@ describe('RevenueClient', () => {
         ...REVENUE,
         revenue: {
           ...REVENUE.revenue,
-          daily: [{ date: '2026-06-21', krw: 0, count: 0 }],
+          daily: [{ date: '2026-06-21', krw: 0, usdCents: 0, count: 0 }],
           byPack: [],
         },
         refunds: { count: 0, krw: 0, creditsRefunded: 0 },
       },
     })
     render(<RevenueClient />)
-    await waitFor(() => expect(screen.getByText('₩1,000,000')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('$1,188.16')).toBeInTheDocument())
 
     expect(screen.queryByText('일별 매출')).not.toBeInTheDocument()
     expect(screen.queryByText('팩별 판매')).not.toBeInTheDocument()
