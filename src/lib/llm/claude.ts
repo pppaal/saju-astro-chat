@@ -523,6 +523,43 @@ export async function callClaude(opts: CallClaudeOptions): Promise<CallClaudeRes
 }
 
 /**
+ * H8 — 스트리밍 첫 호출이 일시적 오류(429 rate limit / 529 overloaded / 5xx)로 실패하면
+ * 한 번만 재시도한다. 대기: retry-after(초 또는 HTTP-date)를 존중하되 5 초 상한, 없으면 1.5 초.
+ */
+const STREAM_RETRY_STATUSES = new Set([429, 500, 502, 503, 504, 529])
+const STREAM_RETRY_DEFAULT_MS = 1500
+const STREAM_RETRY_MAX_MS = 5000
+
+export function streamRetryDelayMs(retryAfter: string | null, nowMs: number = Date.now()): number {
+  if (retryAfter) {
+    const trimmed = retryAfter.trim()
+    let ms = NaN
+    if (/^\d+(\.\d+)?$/.test(trimmed)) ms = Number(trimmed) * 1000
+    else {
+      const at = Date.parse(trimmed)
+      if (Number.isFinite(at)) ms = at - nowMs
+    }
+    if (Number.isFinite(ms)) return Math.min(Math.max(ms, 0), STREAM_RETRY_MAX_MS)
+  }
+  return STREAM_RETRY_DEFAULT_MS
+}
+
+function abortableSleep(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(t)
+      reject(new DOMException('The operation was aborted.', 'AbortError'))
+    }
+    const t = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    if (signal.aborted) onAbort()
+    else signal.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
+/**
  * Streaming Claude — SSE 형식 token-by-token 출력.
  * 사용처: counselor chat-stream (Python backend `/ask-stream` 대체).
  *
@@ -595,9 +632,8 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
     return ms
   })()
 
-  let response: Response
-  try {
-    response = await fetch(ANTHROPIC_ENDPOINT, {
+  const startStream = () =>
+    fetch(ANTHROPIC_ENDPOINT, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -617,19 +653,49 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
       }),
       signal: controller.signal,
     })
-  } catch (err) {
-    clearTimeout(timer)
+
+  const releaseExternalAbort = () => {
     if (onExternalAbort && abortSignal) {
       abortSignal.removeEventListener('abort', onExternalAbort)
     }
+  }
+
+  let response: Response
+  try {
+    response = await startStream()
+    // H8 — 첫 토큰 전에 Anthropic 이 429/529/5xx 로 답하면 한 번만 짧게 기다렸다 재시도.
+    // 이 시점엔 클라이언트에 아무 바이트도 안 나갔다. prefillAssistant(=이미 보낸 텍스트의
+    // continuation)는 재시도하지 않는다 — 스트리밍이 시작된 뒤엔 절대 재시도 금지.
+    if (
+      !prefillAssistant &&
+      STREAM_RETRY_STATUSES.has(response.status) &&
+      !controller.signal.aborted
+    ) {
+      const delayMs = streamRetryDelayMs(response.headers?.get?.('retry-after') ?? null)
+      try {
+        await response.body?.cancel()
+      } catch {
+        // 버릴 에러 본문 — 무시
+      }
+      logger.warn('[claude] stream start failed — retrying once', {
+        label,
+        status: response.status,
+        delayMs,
+      })
+      recordCounter('claude.stream.retry', 1, { label, status: String(response.status) })
+      await abortableSleep(delayMs, controller.signal)
+      resetIdleTimer()
+      response = await startStream()
+    }
+  } catch (err) {
+    clearTimeout(timer)
+    releaseExternalAbort()
     throw err
   }
 
   if (!response.ok || !response.body) {
     clearTimeout(timer)
-    if (onExternalAbort && abortSignal) {
-      abortSignal.removeEventListener('abort', onExternalAbort)
-    }
+    releaseExternalAbort()
     const errText = await response.text().catch(() => '')
     throw new Error(`Claude stream error: ${response.status} ${errText.slice(0, 200)}`)
   }
