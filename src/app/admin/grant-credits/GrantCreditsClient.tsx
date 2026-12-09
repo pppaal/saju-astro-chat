@@ -136,7 +136,7 @@ export default function GrantCreditsClient({
             className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm focus:border-stone-500 focus:outline-none"
           />
           <span className="mt-1 block text-[12px] text-stone-500">
-            서버 로그에 남음. 화면이나 사용자에겐 안 보임.
+            감사 로그(/admin/audit)에 저장되어 관리자에게 보입니다. 사용자에겐 안 보임.
           </span>
         </label>
 

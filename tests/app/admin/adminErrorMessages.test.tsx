@@ -72,3 +72,12 @@ describe('money action clients show Korean errors', () => {
     await waitFor(() => expect(screen.getByText(/Stripe 키가 설정되지 않아/)).toBeInTheDocument())
   })
 })
+
+describe('grant memo helper text', () => {
+  it('says the memo is stored in the audit log, not hidden from every screen', () => {
+    cleanup()
+    render(<GrantCreditsClient />)
+    expect(screen.getByText(/감사 로그\(\/admin\/audit\)에 저장/)).toBeInTheDocument()
+    expect(screen.queryByText(/화면이나 사용자에겐 안 보임/)).toBeNull()
+  })
+})
