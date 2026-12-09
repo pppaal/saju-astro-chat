@@ -31,6 +31,8 @@ const payload = {
   retriedOk: 5,
   attention: {
     paidNoCredit: 1,
+    paidNoCreditUnverified: 1,
+    paidNoCreditResolved: 2,
     pendingRevocations: [
       {
         paymentIntentId: 'pi_test_pending',
@@ -79,7 +81,10 @@ describe('WebhooksClient', () => {
   it('shows the needs-attention box with reconcile links and the dispute warning', async () => {
     render(<WebhooksClient />)
     await waitFor(() => expect(screen.getByText('확인 필요')).toBeInTheDocument())
-    expect(screen.getByText(/결제 완료 웹훅이 1시간 넘게 실패로 남은 건 1건/)).toBeInTheDocument()
+    const candidates = screen.getByText(/결제 완료 웹훅 실패 · 확인 필요 후보 1건/)
+    // 결제 ID 기록 전 실패는 이미 복구됐을 수 있다고 알리고, 복구된 건은 뺐다고 말한다.
+    expect(candidates.textContent).toContain('이미 복구된 건이 섞여 있을 수 있음')
+    expect(candidates.textContent).toContain('그 뒤 크레딧이 들어간 2건은 뺐습니다')
     expect(screen.getByText(/분쟁\(차지백\) 이벤트 1건/)).toBeInTheDocument()
     const pending = screen.getByText('pi_test_pending').closest('a')
     expect(pending?.getAttribute('href')).toBe('/admin/reconcile?q=pi_test_pending')

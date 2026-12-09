@@ -11,6 +11,7 @@ import { logger } from '@/lib/logger'
 import { createErrorResponse, ErrorCodes } from '@/lib/api/errorHandler'
 import { HTTP_STATUS as _HTTP_STATUS } from '@/lib/constants/http'
 import { getStripeOrThrow } from '@/lib/stripe/client'
+import { checkoutRefsForLog } from '@/lib/stripe/eventRefs'
 
 export const dynamic = 'force-dynamic'
 
@@ -204,6 +205,9 @@ export const POST = withApiMiddleware(
           return NextResponse.json({ received: true, duplicate: true })
         }
 
+        // 기록 전용: 결제 완료 이벤트면 session/payment intent id 를 같이 남겨, 어드민
+        // 웹훅 모니터가 나중에 크레딧이 들어갔는지(재시도·결제 복구) 확인할 수 있게 한다.
+        const refs = checkoutRefsForLog(event)
         await prisma.stripeEventLog.upsert({
           where: { eventId: event.id },
           update: {
@@ -214,6 +218,7 @@ export const POST = withApiMiddleware(
               livemode: event.livemode,
               apiVersion: event.api_version,
               error: internalMessage,
+              ...refs,
             },
           },
           create: {
@@ -225,6 +230,7 @@ export const POST = withApiMiddleware(
               livemode: event.livemode,
               apiVersion: event.api_version,
               error: internalMessage,
+              ...refs,
             },
           },
         })

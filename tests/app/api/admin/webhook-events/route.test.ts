@@ -27,6 +27,8 @@ vi.mock('@/lib/db/prisma', () => ({
   prisma: {
     stripeEventLog: { count: vi.fn(), groupBy: vi.fn(), findMany: vi.fn() },
     pendingCreditRevocation: { findMany: vi.fn() },
+    bonusCreditPurchase: { findMany: vi.fn() },
+    adminAuditLog: { findMany: vi.fn() },
     $queryRaw: vi.fn(),
   },
 }))
@@ -48,13 +50,21 @@ function req(days?: string): NextRequest {
   return new NextRequest(url)
 }
 
+// stripeEventLog.findMany 는 두 번 불린다: 결제 완료 실패 후보(where.type.in 있음)와
+// 최근 실패 목록. 인자로 갈라 돌려준다.
+function mockEventRows(recent: unknown[], candidates: unknown[] = []) {
+  vi.mocked(prisma.stripeEventLog.findMany).mockImplementation((async (args: any) =>
+    args?.where?.type?.in ? candidates : recent) as any)
+}
+
 function setupAdmin() {
   vi.mocked(getServerSession).mockResolvedValue(adminSession as any)
   vi.mocked(isAdminUser).mockResolvedValue(true)
   vi.mocked(prisma.stripeEventLog.count)
     .mockResolvedValueOnce(100) // total
     .mockResolvedValueOnce(3) // failed
-    .mockResolvedValueOnce(0) // paid-no-credit candidates
+  vi.mocked(prisma.bonusCreditPurchase.findMany).mockResolvedValue([] as any)
+  vi.mocked(prisma.adminAuditLog.findMany).mockResolvedValue([] as any)
   vi.mocked(prisma.$queryRaw).mockResolvedValue([{ n: 0n }] as any)
   vi.mocked(prisma.pendingCreditRevocation.findMany).mockResolvedValue([] as any)
   vi.mocked(prisma.stripeEventLog.groupBy).mockResolvedValue([
@@ -63,7 +73,7 @@ function setupAdmin() {
     { type: 'payment_intent.payment_failed', success: false, _count: { id: 1 } },
     { type: 'invoice.paid', success: true, _count: { id: 7 } },
   ] as any)
-  vi.mocked(prisma.stripeEventLog.findMany).mockResolvedValue([
+  mockEventRows([
     {
       id: 'l1',
       eventId: 'evt_1',
@@ -71,7 +81,7 @@ function setupAdmin() {
       processedAt: new Date('2026-06-01T10:00:00Z'),
       errorMsg: 'card_declined',
     },
-  ] as any)
+  ])
 }
 
 describe('GET /api/admin/webhook-events', () => {
@@ -130,10 +140,9 @@ describe('GET /api/admin/webhook-events', () => {
     const now = Date.now()
     vi.mocked(getServerSession).mockResolvedValue(adminSession as any)
     vi.mocked(isAdminUser).mockResolvedValue(true)
-    vi.mocked(prisma.stripeEventLog.count)
-      .mockResolvedValueOnce(40)
-      .mockResolvedValueOnce(3)
-      .mockResolvedValueOnce(1)
+    vi.mocked(prisma.stripeEventLog.count).mockResolvedValueOnce(40).mockResolvedValueOnce(3)
+    vi.mocked(prisma.bonusCreditPurchase.findMany).mockResolvedValue([] as any)
+    vi.mocked(prisma.adminAuditLog.findMany).mockResolvedValue([] as any)
     vi.mocked(prisma.stripeEventLog.groupBy).mockResolvedValue([
       { type: 'checkout.session.completed', success: true, _count: { id: 35 } },
       { type: 'checkout.session.completed', success: false, _count: { id: 1 } },
@@ -150,35 +159,41 @@ describe('GET /api/admin/webhook-events', () => {
         createdAt: new Date(now - 2 * 60 * 60 * 1000),
       },
     ] as any)
-    vi.mocked(prisma.stripeEventLog.findMany).mockResolvedValue([
-      {
-        id: 'f1',
-        eventId: 'evt_checkout_fail',
-        type: 'checkout.session.completed',
-        processedAt: new Date(now - 3 * 60 * 60 * 1000),
-        errorMsg: "P1001: Can't reach database server",
-      },
-      {
-        id: 'f2',
-        eventId: 'evt_refund_stuck',
-        type: 'charge.refunded',
-        processedAt: new Date(now - 26 * 60 * 60 * 1000),
-        errorMsg: null,
-      },
-      {
-        id: 'f3',
-        eventId: 'evt_refund_now',
-        type: 'charge.refunded',
-        processedAt: new Date(now - 30 * 1000),
-        errorMsg: null,
-      },
-    ] as any)
+    mockEventRows(
+      [
+        {
+          id: 'f1',
+          eventId: 'evt_checkout_fail',
+          type: 'checkout.session.completed',
+          processedAt: new Date(now - 3 * 60 * 60 * 1000),
+          errorMsg: "P1001: Can't reach database server",
+        },
+        {
+          id: 'f2',
+          eventId: 'evt_refund_stuck',
+          type: 'charge.refunded',
+          processedAt: new Date(now - 26 * 60 * 60 * 1000),
+          errorMsg: null,
+        },
+        {
+          id: 'f3',
+          eventId: 'evt_refund_now',
+          type: 'charge.refunded',
+          processedAt: new Date(now - 30 * 1000),
+          errorMsg: null,
+        },
+      ],
+      // 결제 ID 기록 전의 옛 실패 — 복구 여부를 확인할 수 없어 후보로 남는다.
+      [{ eventId: 'evt_checkout_fail', metadata: { livemode: true, error: 'P1001' } }]
+    )
 
     const data = (await (await GET(req('30'))).json()).data
     expect(data.disputes).toBe(1)
     expect(data.byType[0]).toMatchObject({ type: 'charge.dispute.created', dispute: true })
     expect(data.retriedOk).toBe(5)
     expect(data.attention.paidNoCredit).toBe(1)
+    expect(data.attention.paidNoCreditUnverified).toBe(1)
+    expect(data.attention.paidNoCreditResolved).toBe(0)
     expect(data.attention.pendingRevocations).toEqual([
       expect.objectContaining({
         paymentIntentId: 'pi_test_pending',
@@ -196,10 +211,69 @@ describe('GET /api/admin/webhook-events', () => {
     const sql = (vi.mocked(prisma.$queryRaw).mock.calls[0][0] as unknown as string[]).join('?')
     expect(sql).toContain(`"success" = true`)
     expect(sql).toContain(`("metadata" ->> 'error') IS NOT NULL`)
-    // 결제 완료 실패 후보는 1시간 이전 + checkout 타입만
-    const paidNoCreditWhere = vi.mocked(prisma.stripeEventLog.count).mock.calls[2][0] as any
+    // 결제 완료 실패 후보는 1시간 이전 + checkout 타입 + 실패만
+    const paidNoCreditWhere = vi
+      .mocked(prisma.stripeEventLog.findMany)
+      .mock.calls.map((c) => c[0] as any)
+      .find((a) => a.where.type)
     expect(paidNoCreditWhere.where.type.in).toContain('checkout.session.completed')
     expect(paidNoCreditWhere.where.processedAt.lt).toBeInstanceOf(Date)
+    expect(paidNoCreditWhere.where.success).toBe(false)
+  })
+
+  it('drops paid-no-credit candidates whose payment was credited later', async () => {
+    const now = Date.now()
+    vi.mocked(getServerSession).mockResolvedValue(adminSession as any)
+    vi.mocked(isAdminUser).mockResolvedValue(true)
+    vi.mocked(prisma.stripeEventLog.count).mockResolvedValueOnce(10).mockResolvedValueOnce(5)
+    vi.mocked(prisma.stripeEventLog.groupBy).mockResolvedValue([] as any)
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([{ n: 0n }] as any)
+    vi.mocked(prisma.pendingCreditRevocation.findMany).mockResolvedValue([] as any)
+    const checkoutFail = (eventId: string) => ({
+      id: eventId,
+      eventId,
+      type: 'checkout.session.completed',
+      processedAt: new Date(now - 5 * 60 * 60 * 1000),
+      errorMsg: 'P2024 pool timeout',
+    })
+    mockEventRows(
+      [checkoutFail('evt_a'), checkoutFail('evt_d')],
+      [
+        // Stripe 재시도(다른 이벤트 id)가 같은 결제로 구매 행을 만들었다 → 복구됨
+        { eventId: 'evt_a', metadata: { sessionId: 'cs_test_a', paymentIntentId: 'pi_test_a' } },
+        // 어드민 결제 복구(감사 targetId=pi) → 복구됨
+        { eventId: 'evt_b', metadata: { sessionId: 'cs_test_b', paymentIntentId: 'pi_test_b' } },
+        // payment intent 없이 session 만 — 결제 복구 감사의 sessionId 로 복구됨
+        { eventId: 'evt_c', metadata: { sessionId: 'cs_test_c' } },
+        // 아직 크레딧 없음 → 후보
+        { eventId: 'evt_d', metadata: { sessionId: 'cs_test_d', paymentIntentId: 'pi_test_d' } },
+        // 식별자 없는 옛 실패 → 확인 불가, 후보로 남김
+        { eventId: 'evt_e', metadata: { livemode: true, error: 'P1001' } },
+      ]
+    )
+    vi.mocked(prisma.bonusCreditPurchase.findMany).mockResolvedValue([
+      { stripePaymentId: 'pi_test_a' },
+    ] as any)
+    vi.mocked(prisma.adminAuditLog.findMany).mockResolvedValue([
+      { targetId: 'pi_test_b', metadata: { sessionId: 'cs_test_b', userId: 'user81' } },
+      { targetId: 'pi_test_other', metadata: { sessionId: 'cs_test_c', userId: 'user82' } },
+    ] as any)
+
+    const data = (await (await GET(req('30'))).json()).data
+    expect(data.attention).toMatchObject({
+      paidNoCredit: 2,
+      paidNoCreditUnverified: 1,
+      paidNoCreditResolved: 3,
+    })
+    const byId = Object.fromEntries(data.recentFailures.map((f: any) => [f.eventId, f]))
+    expect(byId.evt_a).toMatchObject({ needsReconcile: false, resolved: true })
+    expect(byId.evt_d).toMatchObject({ needsReconcile: true, resolved: false })
+    // 구매 행은 후보의 payment intent 로만 찾는다
+    const purchaseWhere = (vi.mocked(prisma.bonusCreditPurchase.findMany).mock.calls[0][0] as any)
+      .where
+    expect(purchaseWhere.stripePaymentId.in.sort()).toEqual(['pi_test_a', 'pi_test_b', 'pi_test_d'])
+    const auditWhere = (vi.mocked(prisma.adminAuditLog.findMany).mock.calls[0][0] as any).where
+    expect(auditWhere).toMatchObject({ action: 'reconcile_purchase', success: true })
   })
 
   it('defaults to 7 days', async () => {

@@ -20,6 +20,8 @@ interface WebhookData {
   retriedOk?: number
   attention?: {
     paidNoCredit: number
+    paidNoCreditUnverified?: number
+    paidNoCreditResolved?: number
     pendingRevocations: {
       paymentIntentId: string
       refundAmountMinor: number | null
@@ -37,6 +39,7 @@ interface WebhookData {
     status?: FailureStatus
     reason?: string | null
     needsReconcile?: boolean
+    resolved?: boolean
   }[]
 }
 
@@ -157,13 +160,17 @@ export default function WebhooksClient() {
               <h2 className="font-semibold">확인 필요</h2>
               {(attention?.paidNoCredit ?? 0) > 0 && (
                 <p>
-                  결제 완료 웹훅이 1시간 넘게 실패로 남은 건 {num(attention!.paidNoCredit)}건 —
-                  고객이 결제했는데 크레딧이 안 들어갔을 수 있습니다. 아래 목록의 &lsquo;Stripe에서
-                  보기&rsquo;로 결제 ID(pi_…)를 확인한 뒤{' '}
+                  결제 완료 웹훅 실패 · 확인 필요 후보 {num(attention!.paidNoCredit)}건 — 1시간 넘게
+                  실패로 남아 고객이 결제했는데 크레딧이 안 들어갔을 수 있습니다. 아래 목록의
+                  &lsquo;Stripe에서 보기&rsquo;로 결제 ID(pi_…)를 확인한 뒤{' '}
                   <Link href="/admin/reconcile" className="font-medium underline">
                     결제 복구
                   </Link>
                   에서 점검하세요.
+                  {(attention?.paidNoCreditUnverified ?? 0) > 0 &&
+                    ` 이 중 ${num(attention!.paidNoCreditUnverified!)}건은 결제 ID가 기록되기 전의 실패라 이미 복구됐는지 자동으로 확인하지 못합니다(이미 복구된 건이 섞여 있을 수 있음).`}
+                  {(attention?.paidNoCreditResolved ?? 0) > 0 &&
+                    ` 그 뒤 크레딧이 들어간 ${num(attention!.paidNoCreditResolved!)}건은 뺐습니다.`}
                 </p>
               )}
               {(data.disputes ?? 0) > 0 && (
@@ -363,6 +370,11 @@ export default function WebhooksClient() {
                                   ? '처리 중'
                                   : '—')}
                           </div>
+                          {e.resolved && (
+                            <div className="mt-1 text-[12px] text-emerald-700">
+                              그 뒤 크레딧 지급 확인됨 (재시도 또는 결제 복구)
+                            </div>
+                          )}
                           {e.needsReconcile && (
                             <Link
                               href="/admin/reconcile"
