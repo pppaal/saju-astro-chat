@@ -18,6 +18,7 @@ import { getClientIp } from '@/lib/request-ip'
 import { timingSafeCompare } from '@/lib/security/timingSafe'
 import { cacheGetMany, cacheSet } from '@/lib/cache/redis-cache'
 import { sendPushToTargets, type PushPayload, type PushTarget } from '@/lib/push/sender'
+import { getWebPush } from '@/lib/push/webPush'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -95,6 +96,18 @@ async function handle(request: Request): Promise<NextResponse> {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
+  // VAPID 미설정이면 아무것도 못 보낸다 — daily-fortune 과 같이 503 으로 끝내
+  // Vercel 에서 실패로 보이게 하고, 쿨다운 마커도 쓰지 않는다(예전엔 200 성공 +
+  // 마커 기록이라, 설정 공백 하루가 윈백을 3주간 막았다).
+  if (!getWebPush()) {
+    return createErrorResponse({
+      code: ErrorCodes.SERVICE_UNAVAILABLE,
+      message: 'not_configured',
+      locale: extractLocale(request),
+      route: 'cron/winback-push',
+    })
+  }
+
   const now = new Date()
   const cutoff = new Date(now.getTime() - DORMANT_DAYS * 86_400_000)
 
@@ -167,6 +180,17 @@ async function handle(request: Request): Promise<NextResponse> {
     (t) => winbackPayload(localeBySubId.get(t.id) ?? 'ko', now),
     { ttlSeconds: 24 * 60 * 60, label: 'winback' }
   )
+
+  if (summary.notConfigured) {
+    // 위 사전 점검 뒤에 설정이 사라진 경우 — 보낸 게 없으니 마커 없이 실패로 끝낸다.
+    logger.error('[Cron winback-push] push not configured; nothing sent')
+    return createErrorResponse({
+      code: ErrorCodes.SERVICE_UNAVAILABLE,
+      message: 'not_configured',
+      locale: extractLocale(request),
+      route: 'cron/winback-push',
+    })
+  }
 
   // 쿨다운 마커 — 발송 시도한 유저 단위로(중복 발송 방지). 발송 성공/실패 무관하게
   // 마킹해 다음 날 다시 쏘지 않게 한다(실패는 sender 가 failCount 로 별도 정리).
