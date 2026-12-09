@@ -5,6 +5,7 @@
 // 탭 + 날짜별 초안 검토/편집/발행. 날짜는 소셜 하루(미국 동부, dayKey.ts) 기준.
 // 발행된 Threads·IG 게시물은 insights API 로 조회수·좋아요를 수집해 카드에 표시한다.
 
+import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   CATEGORY_META,
@@ -22,6 +23,7 @@ import {
 import { socialDayKey } from '@/lib/social/dayKey'
 import type { SocialSummary } from '@/lib/social/insights'
 import type { SocialStatus } from '@/lib/social/status'
+import PauseControls, { PauseChip } from '../agent/components/PauseControls'
 
 interface PublishResult {
   ok: boolean
@@ -29,6 +31,12 @@ interface PublishResult {
   url?: string
   error?: string
   skipped?: string
+}
+
+// 손 게시 결과 + 일시정지 경고(정지 중이어도 막지 않는다 — 알리기만).
+interface PublishOutcome {
+  results: PublishResult[]
+  pausedWarning: string | null
 }
 
 const PLATFORM_LABEL: Record<SocialPlatform, string> = {
@@ -66,12 +74,45 @@ const MODE_STYLE: Record<SocialStatus['budget']['mode'], string> = {
   off: 'bg-stone-200 text-stone-600',
 }
 
-const SPEND_KIND_LABEL: Record<keyof SocialStatus['budget']['byKind'], string> = {
+// 키 → 라벨. 모르는 kind 는 키 그대로 보여 준다(장부에 kind 가 늘어도 화면이 깨지지 않게).
+const SPEND_KIND_LABEL: Record<string, string> = {
   draft: '초안',
   judge: '심사',
   visual: '비주얼',
   reply: '답글',
   learn: '학습',
+  agent: '에이전트',
+}
+
+// 에이전트 예산 줄 — status.budget.agent 가 있을 때만(장부에 agent kind 가 생긴 뒤).
+interface AgentBudgetLine {
+  todayUsd: number
+  dailyCapUsd: number
+  monthUsd: number
+  monthlyCapUsd: number
+  allowed: boolean
+  reason: string
+}
+
+function readAgentBudget(budget: unknown): AgentBudgetLine | null {
+  if (!budget || typeof budget !== 'object') return null
+  const a = (budget as { agent?: unknown }).agent
+  if (!a || typeof a !== 'object') return null
+  const o = a as Record<string, unknown>
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
+  return {
+    todayUsd: num(o.todayUsd),
+    dailyCapUsd: num(o.dailyCapUsd),
+    monthUsd: num(o.monthUsd),
+    monthlyCapUsd: num(o.monthlyCapUsd),
+    allowed: o.allowed !== false,
+    reason: typeof o.reason === 'string' ? o.reason : 'ok',
+  }
+}
+
+function capUsd(n: number): string {
+  const v = Number.isFinite(n) ? n : 0
+  return Number.isInteger(v) ? `$${v}` : `$${v.toFixed(2)}`
 }
 
 function usd(n: number): string {
@@ -257,20 +298,28 @@ export default function SocialClient() {
   )
 
   const publish = useCallback(
-    async (id: string): Promise<PublishResult[]> => {
+    async (id: string): Promise<PublishOutcome> => {
       const res = await fetch(`/api/admin/social/publish/${id}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ date }),
       })
       const json = (await res.json().catch(() => null)) as {
-        data?: { draft?: SocialPostDraft; results?: PublishResult[] }
+        data?: {
+          draft?: SocialPostDraft
+          results?: PublishResult[]
+          pausedWarning?: string | null
+        }
       } | null
       const updated = json?.data?.draft
       if (res.ok && updated) {
         setDrafts((prev) => prev.map((d) => (d.id === id ? updated : d)))
       }
-      return json?.data?.results ?? []
+      return {
+        results: json?.data?.results ?? [],
+        pausedWarning:
+          typeof json?.data?.pausedWarning === 'string' ? json.data.pausedWarning : null,
+      }
     },
     [date]
   )
@@ -305,6 +354,14 @@ export default function SocialClient() {
               게시됩니다
             </p>
           ) : null}
+          <p className="mt-1.5">
+            <Link
+              href="/admin/agent"
+              className="text-sm font-medium text-sky-700 underline underline-offset-2"
+            >
+              소셜 에이전트 열기 →
+            </Link>
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button
@@ -333,6 +390,11 @@ export default function SocialClient() {
             {generating ? '생성 중…' : '🔄 다시 생성 (덮어쓰기)'}
           </button>
         </div>
+      </div>
+
+      {/* ===== 일시정지 (LLM 없이 즉시 — 에이전트 페이지와 같은 컨트롤) ===== */}
+      <div className="mb-6">
+        <PauseControls onAction={() => void loadStatus()} />
       </div>
 
       {/* ===== 성과 대시보드 ===== */}
@@ -523,6 +585,13 @@ function StatusPanel({ status }: { status: SocialStatus }) {
   const pct = b.budgetUsd > 0 ? Math.min(100, (b.spentUsd / b.budgetUsd) * 100) : 0
   const barColor =
     b.mode === 'full' ? 'bg-emerald-500' : b.mode === 'lean' ? 'bg-amber-500' : 'bg-stone-400'
+  const agentBudget = readAgentBudget(b)
+  const byKind = (b.byKind ?? {}) as Record<string, number | undefined>
+  // 라벨 순서를 먼저, 그다음 라벨에 없는 kind — 장부에 실제로 있는 kind 만.
+  const spendKinds = [
+    ...Object.keys(SPEND_KIND_LABEL).filter((k) => k in byKind),
+    ...Object.keys(byKind).filter((k) => !(k in SPEND_KIND_LABEL)),
+  ]
   const s = status.schedule
   const r = status.replies
   const v = status.visuals
@@ -552,23 +621,43 @@ function StatusPanel({ status }: { status: SocialStatus }) {
           ) : null}
         </p>
         <div className="mt-1.5 flex flex-wrap gap-1.5">
-          {(Object.keys(SPEND_KIND_LABEL) as Array<keyof typeof SPEND_KIND_LABEL>).map((k) => (
+          {spendKinds.map((k) => (
             <span key={k} className="rounded bg-stone-100 px-1.5 py-0.5 text-[11px] text-stone-600">
-              {SPEND_KIND_LABEL[k]} {usd(b.byKind[k] ?? 0)}
+              {SPEND_KIND_LABEL[k] ?? k} {usd(byKind[k] ?? 0)}
             </span>
           ))}
         </div>
+        {agentBudget ? (
+          <p className="mt-1.5 text-xs text-stone-600">
+            🤖 에이전트 오늘 {usd(agentBudget.todayUsd)} / {capUsd(agentBudget.dailyCapUsd)} · 이번
+            달 {usd(agentBudget.monthUsd)} / {capUsd(agentBudget.monthlyCapUsd)}
+            {!agentBudget.allowed ? (
+              <span className="ml-1 text-amber-700">· 사용 불가 ({agentBudget.reason})</span>
+            ) : null}
+          </p>
+        ) : null}
       </PanelBox>
 
       <PanelBox title={`📅 오늘 발행 · ${status.dayKey} (ET)`}>
         <p className="text-sm text-stone-800">
           Threads <b>{s.threadsPublished}</b>/{s.threadsLimit}
-          <span className="ml-1 text-xs text-stone-500">(지금까지 목표 {s.threadsDue})</span>
+          <span className="ml-1 text-xs text-stone-500">
+            (지금까지 목표 {s.threadsDue}
+            {(s.threadsForfeited ?? 0) > 0 ? ` · 정지로 건너뜀 ${s.threadsForfeited}` : ''})
+          </span>
         </p>
         <p className="mt-0.5 text-sm text-stone-800">
           Instagram <b>{s.igPublished}</b>/{s.igLimit}
-          <span className="ml-1 text-xs text-stone-500">(지금까지 목표 {s.igDue})</span>
+          <span className="ml-1 text-xs text-stone-500">
+            (지금까지 목표 {s.igDue}
+            {(s.igForfeited ?? 0) > 0 ? ` · 정지로 건너뜀 ${s.igForfeited}` : ''})
+          </span>
         </p>
+        {status.pause ? (
+          <div className="mt-1 text-xs" data-testid="status-pause">
+            <PauseChip view={status.pause} />
+          </div>
+        ) : null}
         <p className="mt-1.5 text-xs text-stone-600">
           초안 {status.drafts.total}건 · A {status.drafts.byAngle.A} · B {status.drafts.byAngle.B}
           {status.drafts.template > 0 ? ` · 템플릿 ${status.drafts.template}` : ''}
@@ -746,7 +835,7 @@ function DraftCard({
     id: string,
     patch: Partial<Pick<SocialPostDraft, 'variants' | 'status' | 'hook'>>
   ) => Promise<void>
-  onPublish: (id: string) => Promise<PublishResult[]>
+  onPublish: (id: string) => Promise<PublishOutcome>
   publishConfigured: SocialPlatform[]
   visiblePlatforms: SocialPlatform[]
 }) {
@@ -755,6 +844,7 @@ function DraftCard({
   const [saving, setSaving] = useState(false)
   const [publishing, setPublishing] = useState(false)
   const [publishMsg, setPublishMsg] = useState<string | null>(null)
+  const [pausedWarning, setPausedWarning] = useState<string | null>(null)
 
   useEffect(() => {
     setVariants(draft.variants)
@@ -781,8 +871,11 @@ function DraftCard({
   const doPublish = async () => {
     setPublishing(true)
     setPublishMsg(null)
-    const results = await onPublish(draft.id)
+    setPausedWarning(null)
+    const { results, pausedWarning: warning } = await onPublish(draft.id)
     setPublishing(false)
+    // 일시정지는 자동화만 멈춘다 — 손 게시는 나가고, 정지 중이었다는 사실만 알려 준다.
+    setPausedWarning(warning)
     const ok = results.filter((r) => r.ok).map((r) => r.platform)
     // already_published = 재시도 시 성공분 스킵(중복 방지) — 실패가 아니다.
     const failed = results.filter(
@@ -986,6 +1079,11 @@ function DraftCard({
         </button>
       </div>
       {publishMsg ? <p className="mt-2 text-xs text-stone-500">{publishMsg}</p> : null}
+      {pausedWarning ? (
+        <p className="mt-1.5 rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-800">
+          ⚠️ {pausedWarning}
+        </p>
+      ) : null}
     </div>
   )
 }

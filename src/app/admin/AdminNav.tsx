@@ -43,7 +43,10 @@ const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: '콘텐츠',
-    items: [{ href: '/admin/social', label: '소셜 자동화' }],
+    items: [
+      { href: '/admin/social', label: '소셜 자동화' },
+      { href: '/admin/agent', label: '소셜 에이전트' },
+    ],
   },
 ]
 
