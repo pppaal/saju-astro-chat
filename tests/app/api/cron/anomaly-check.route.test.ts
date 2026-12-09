@@ -55,10 +55,10 @@ describe('/api/cron/anomaly-check privacy', () => {
       { userId: 'cuser41ghijkl', _sum: { amount: 550 } },
     ] as any)
     vi.mocked(prisma.creditTransaction.findMany).mockResolvedValue([
-      { createdAt: new Date(), amount: -1150 },
+      { userId: 'cuser13abcdef', createdAt: new Date(), amount: -1150 },
     ] as any)
     vi.mocked(prisma.bonusCreditPurchase.findMany).mockResolvedValue([
-      { createdAt: new Date(), amount: 550 },
+      { userId: 'cuser41ghijkl', createdAt: new Date(), amount: 550 },
     ] as any)
   })
   afterEach(() => {
@@ -111,5 +111,67 @@ describe('/api/cron/anomaly-check privacy', () => {
     )
     expect(issue.title + issue.body).not.toContain('@')
     expect(issue.body).toContain('550 (threshold 500)')
+  })
+})
+
+describe('/api/cron/anomaly-check window', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    process.env.CRON_SECRET = SECRET
+    vi.useFakeTimers({ toFake: ['Date'] })
+    // 12-10 06:00 UTC 실행
+    vi.setSystemTime(new Date('2026-12-10T06:00:00Z'))
+    vi.mocked(prisma.bonusCreditPurchase.groupBy).mockResolvedValue([] as any)
+    vi.mocked(prisma.bonusCreditPurchase.findMany).mockResolvedValue([] as any)
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    delete process.env.CRON_SECRET
+  })
+
+  it('catches a burst that straddles the daily 06:00 UTC run (953 + 197 within 24h)', async () => {
+    // TU13: 12-09 05:00~05:59 에 953, 12-09 06:00~07:00 에 197 → 어떤 24h 창에서든 1,150.
+    // 12-09 06:00 실행은 953, 12-10 06:00 실행(고정 24h)은 197 만 보던 경우.
+    vi.mocked(prisma.creditTransaction.groupBy).mockResolvedValue([
+      { userId: 'cuser13abcdef', _sum: { amount: -1150 } },
+    ] as any)
+    vi.mocked(prisma.creditTransaction.findMany).mockResolvedValue([
+      { userId: 'cuser13abcdef', createdAt: new Date('2026-12-09T05:10:00Z'), amount: -953 },
+      { userId: 'cuser13abcdef', createdAt: new Date('2026-12-09T06:30:00Z'), amount: -197 },
+    ] as any)
+    const body = await (await call()).json()
+    expect(body.breaches).toBe(1)
+    // lookback = 24h 창 + 24h 실행 간격
+    const where = vi.mocked(prisma.creditTransaction.groupBy).mock.calls[0][0] as any
+    expect(where.where.createdAt.gte.toISOString()).toBe('2026-12-08T06:00:00.000Z')
+    const issue = vi.mocked(createGithubIssue).mock.calls[0][0]
+    expect(issue.body).toContain('1150 (threshold 1000)')
+  })
+
+  it('does not alert when no 24h window reaches the threshold', async () => {
+    vi.mocked(prisma.creditTransaction.groupBy).mockResolvedValue([
+      { userId: 'cuser13abcdef', _sum: { amount: -1150 } },
+    ] as any)
+    vi.mocked(prisma.creditTransaction.findMany).mockResolvedValue([
+      { userId: 'cuser13abcdef', createdAt: new Date('2026-12-08T07:00:00Z'), amount: -600 },
+      { userId: 'cuser13abcdef', createdAt: new Date('2026-12-09T08:00:00Z'), amount: -550 },
+    ] as any)
+    const body = await (await call()).json()
+    expect(body.breaches).toBe(0)
+    expect(createGithubIssue).not.toHaveBeenCalled()
+  })
+
+  it('does not record the dedupe key when filing the issue failed', async () => {
+    const { cacheSet } = await import('@/lib/cache/redis-cache')
+    vi.mocked(createGithubIssue).mockRejectedValueOnce(new Error('github down'))
+    vi.mocked(prisma.creditTransaction.groupBy).mockResolvedValue([
+      { userId: 'cuser13abcdef', _sum: { amount: -1200 } },
+    ] as any)
+    vi.mocked(prisma.creditTransaction.findMany).mockResolvedValue([
+      { userId: 'cuser13abcdef', createdAt: new Date('2026-12-10T01:00:00Z'), amount: -1200 },
+    ] as any)
+    const body = await (await call()).json()
+    expect(body.failed).toBe(1)
+    expect(cacheSet).not.toHaveBeenCalled()
   })
 })
