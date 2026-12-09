@@ -40,8 +40,9 @@ import {
 import { logger } from '@/lib/logger'
 
 export type LoadTierResult =
-  | { kind: 'login' }
-  | { kind: 'no-birth' }
+  | { kind: 'login'; lang: 'ko' | 'en' }
+  // 로그인 OK·본명 미입력 — 안내 카드도 사용자 로케일로(캘린더 감사 ui-run-02).
+  | { kind: 'no-birth'; lang: 'ko' | 'en' }
   // 익명 + 무입력 — 임의 샘플 대신 생년월일 입력 게이트를 띄운다(lang 전달).
   | { kind: 'guest'; lang: 'ko' | 'en' }
   // 익명 override 빌드 IP 한도 초과 — 잠시 후 재시도 안내.
@@ -49,8 +50,8 @@ export type LoadTierResult =
   | ({ kind: 'ok'; lang: 'ko' | 'en' } & AssembledTiers)
 
 export type LoadLifetimeResult =
-  | { kind: 'login' }
-  | { kind: 'no-birth' }
+  | { kind: 'login'; lang: 'ko' | 'en' }
+  | { kind: 'no-birth'; lang: 'ko' | 'en' }
   | { kind: 'guest'; lang: 'ko' | 'en' }
   | { kind: 'rate-limited'; lang: 'ko' | 'en' }
   | ({ kind: 'ok'; lang: 'ko' | 'en' } & AssembledLifetime)
@@ -330,7 +331,7 @@ export async function loadTierData(
 
   const guard = await resolveBirthGuard(override, lang)
   if (guard.kind === 'guest') return { kind: 'guest', lang }
-  if (guard.kind === 'no-birth') return { kind: 'no-birth' }
+  if (guard.kind === 'no-birth') return { kind: 'no-birth', lang }
   if (guard.kind === 'rate-limited') return { kind: 'rate-limited', lang }
   const BIRTH = guard.birth
   const place = guard.place
@@ -406,7 +407,7 @@ export async function loadLifetimeData(
 
   const guard = await resolveBirthGuard(override, lang)
   if (guard.kind === 'guest') return { kind: 'guest', lang }
-  if (guard.kind === 'no-birth') return { kind: 'no-birth' }
+  if (guard.kind === 'no-birth') return { kind: 'no-birth', lang }
   if (guard.kind === 'rate-limited') return { kind: 'rate-limited', lang }
   const BIRTH = guard.birth
   const place = guard.place

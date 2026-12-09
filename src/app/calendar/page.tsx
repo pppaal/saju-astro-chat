@@ -25,8 +25,8 @@ export default async function DestinypalPage({ searchParams }: { searchParams: P
   // ?date=&time=&lat=&lng=&tz=&gender= 가 있으면 로그인 없이 그 사람 기준으로.
   const override = parseBirthOverride(await searchParams)
   const data = await loadTierData(override)
-  if (data.kind === 'login') return <BirthRequiredFallback reason="login" />
-  if (data.kind === 'no-birth') return <BirthRequiredFallback reason="no-birth" />
+  if (data.kind === 'login') return <BirthRequiredFallback reason="login" locale={data.lang} />
+  if (data.kind === 'no-birth') return <BirthRequiredFallback reason="no-birth" locale={data.lang} />
   if (data.kind === 'rate-limited')
     return <BirthRequiredFallback reason="rate-limited" locale={data.lang} />
   if (data.kind === 'guest') return <BirthGate base="/calendar" locale={data.lang} />
