@@ -565,18 +565,19 @@ export async function POST(req: NextRequest) {
       userPrompt,
       cachedUserContext,
       priorTurns,
-      // 모델은 비용 정책(SSOT, llm-policy)이 정한다 — counselor.realtime =
-      // Sonnet 4.6. 사주+점성 통합 reasoning 과 자연스러운 한국어 톤이 핵심.
-      // maxTokens 3500 이면 Sonnet 40~55s 안에 완료 — 기존 120s timeout 안에 여유.
+      // 모델·effort·thinking 은 비용 정책(SSOT, llm-policy 의 counselor.realtime)이
+      // 정한다 — 여기서 모델을 고르지 않는다. 사주+점성 통합 reasoning 과 자연스러운
+      // 톤이 핵심. maxTokens 3500 이면 40~55s 안에 완료 — 기존 120s timeout 안에 여유.
       // 실질 질문에 신호 2~3개를 구체적으로 풀도록 깊이를 올렸으므로 cap 도 상향
-      // (2500→3500) — 이어쓰기 round-trip 을 줄인다.
+      // (2500→3500, 정책 cap 도 3500) — 이어쓰기 round-trip 을 줄인다.
       feature: 'counselor.realtime',
       maxTokens: 3500,
       // maxTokens 도달해도 자동 이어쓰기 — 답이 중간에 안 잘림.
       // 운명상담사도 본문 깊게 답할 때 종종 cap 도달.
       enableContinuation: true,
       // 0.5 → 0.7 — 비유·스토리텔링이 핵심인 채널이라 약간 풀어준다.
-      // (타로 interpret-stream 도 0.7 사용 중)
+      // (타로 interpret-stream 도 0.7 사용 중) 샘플링 파라미터를 거부하는 모델이면
+      // claude.ts 가 보내지 않는다 (modelRejectsSampling) — 그땐 어조를 프롬프트가 정한다.
       temperature: 0.7,
       label: 'counselor.realtime',
       onFailure,

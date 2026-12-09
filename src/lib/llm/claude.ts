@@ -10,7 +10,13 @@ import { fetchWithRetry } from '@/lib/http'
 import { logger } from '@/lib/logger'
 import { recordCounter, recordExternalCall } from '@/lib/metrics/index'
 import { sanitizeForXmlTagBoundary } from '@/lib/llm/promptSafety'
-import { modelSupportsPrefill, resolveLlmPolicy, type LlmFeature } from '@/lib/config/llm-policy'
+import {
+  modelRejectsSampling,
+  modelSupportsPrefill,
+  resolveLlmPolicy,
+  type LlmFeature,
+  type LlmPolicy,
+} from '@/lib/config/llm-policy'
 
 // 테스트들이 '@/lib/llm/claude' 를 factory 로 mock 하므로, 모델 능력 판정은 mock 되지
 // 않는 llm-policy 에 두고 여기서는 재노출만 한다.
@@ -24,6 +30,7 @@ export { modelSupportsPrefill }
 const CLAUDE_PRICING: Record<string, { input: number; output: number; cacheRead: number }> = {
   'claude-haiku-4-5-20251001': { input: 1, output: 5, cacheRead: 0.1 },
   'claude-sonnet-4-6': { input: 3, output: 15, cacheRead: 0.3 },
+  'claude-sonnet-5-5': { input: 2, output: 10, cacheRead: 0.1 },
 }
 
 function calculateUsdCost(
@@ -39,13 +46,13 @@ function calculateUsdCost(
   return i + o + c
 }
 
-export type ClaudeModel = 'claude-haiku-4-5-20251001' | 'claude-sonnet-4-6'
+export type ClaudeModel = 'claude-haiku-4-5-20251001' | 'claude-sonnet-4-6' | 'claude-sonnet-5-5'
 
 /** `output_config.effort` 값. Sonnet 4.6 계열만 받는다 (Haiku 4.5 는 400). */
 export type ClaudeEffort = 'low' | 'medium' | 'high'
 
 /** `output_config.effort` 를 받는 모델. 그 외 모델엔 effort 를 보내지 않는다. */
-const MODELS_WITH_EFFORT: ReadonlySet<string> = new Set(['claude-sonnet-4-6'])
+const MODELS_WITH_EFFORT: ReadonlySet<string> = new Set(['claude-sonnet-4-6', 'claude-sonnet-5-5'])
 
 /**
  * 이어쓰기 지시 (prefill 미지원 모델용). 직전 assistant 턴이 잘린 답 본문이다.
@@ -68,6 +75,22 @@ function effortConfig(
 ): { output_config?: { effort: ClaudeEffort } } {
   if (!effort || !MODELS_WITH_EFFORT.has(model)) return {}
   return { output_config: { effort } }
+}
+
+/**
+ * 정책의 thinking 'off' 를 `thinking: {type:'between_tools'}` 로 만든다 — `disabled` 를 400 으로
+ * 거부하는 모델의 "생각 끔" 값. 이 모델만 받고(다른 모델은 400 → 그 외엔 필드 생략 = 기존 body
+ * 그대로), `thinking` 안에 다른 필드를 둘 수 없으며, effort high 이하에서만 유효하다.
+ */
+const MODELS_WITH_BETWEEN_TOOLS: ReadonlySet<string> = new Set(['claude-sonnet-5-5'])
+const EFFORTS_ALLOWING_THINKING_OFF: ReadonlySet<string> = new Set(['low', 'medium', 'high'])
+function thinkingConfig(
+  model: string,
+  policy: Pick<LlmPolicy, 'thinking' | 'effort'>
+): { thinking?: { type: 'between_tools' } } {
+  if (policy.thinking !== 'off' || !MODELS_WITH_BETWEEN_TOOLS.has(model)) return {}
+  if (policy.effort && !EFFORTS_ALLOWING_THINKING_OFF.has(policy.effort)) return {}
+  return { thinking: { type: 'between_tools' } }
 }
 
 // 모델 선택의 진실 공급원은 src/lib/config/llm-policy.ts. 아래는 정책 표가
@@ -169,6 +192,7 @@ const CACHE_CONTROL_1H = { type: 'ephemeral' as const, ttl: '1h' as const }
 const MIN_CACHE_PREFIX_TOKENS: Record<string, number> = {
   'claude-haiku-4-5-20251001': 4096,
   'claude-sonnet-4-6': 1024,
+  'claude-sonnet-5-5': 512,
 }
 
 type UserMessageContent =
@@ -306,8 +330,9 @@ export async function callClaude(opts: CallClaudeOptions): Promise<CallClaudeRes
       body: JSON.stringify({
         model,
         max_tokens: maxTokens,
-        temperature,
+        ...(modelRejectsSampling(model) ? {} : { temperature }),
         ...effortConfig(model, policy.effort),
+        ...thinkingConfig(model, policy),
         system: [
           {
             type: 'text',
@@ -529,8 +554,9 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
       body: JSON.stringify({
         model,
         max_tokens: maxTokens,
-        temperature,
+        ...(modelRejectsSampling(model) ? {} : { temperature }),
         ...effortConfig(model, policy.effort),
+        ...thinkingConfig(model, policy),
         stream: true,
         system: [{ type: 'text', text: systemPrompt, cache_control: CACHE_CONTROL_1H }],
         messages: messagesWithMaybePrefill,
@@ -565,6 +591,7 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
       let cacheReadTokens = 0
       let cacheCreateTokens = 0
       let capturedStopReason: string | null = null
+      let refusalCategory: string | null = null
       try {
         while (true) {
           const { done, value } = await reader.read()
@@ -589,7 +616,12 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
             }
             let event: {
               type?: string
-              delta?: { text?: string; type?: string; stop_reason?: string }
+              delta?: {
+                text?: string
+                type?: string
+                stop_reason?: string
+                stop_details?: { category?: string | null } | null
+              }
               message?: { usage?: StreamUsage }
               usage?: StreamUsage
               error?: { type?: string; message?: string }
@@ -621,8 +653,20 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
               if (event.usage) outputTokens = event.usage.output_tokens || 0
               // stop_reason 은 message_delta.delta.stop_reason 으로 옴.
               if (event.delta?.stop_reason) capturedStopReason = event.delta.stop_reason
+              if (event.delta?.stop_details) {
+                refusalCategory = event.delta.stop_details.category ?? null
+              }
             }
           }
+        }
+        // 안전 분류기 거절(refusal). 이어쓰기는 max_tokens 에서만 돌고, 빈 출력이면
+        // 소비자(claudeSSE)의 기존 빈 응답 경로가 처리한다 — 여기선 기록만.
+        if (capturedStopReason === 'refusal') {
+          logger.warn(`[${label}] Claude stream refusal`, {
+            model,
+            category: refusalCategory,
+            outputTokens,
+          })
         }
         // 비용 + 캐시 모니터링
         if (inputTokens || outputTokens || cacheReadTokens) {

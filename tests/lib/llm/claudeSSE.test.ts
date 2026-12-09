@@ -6,7 +6,7 @@
  * 콘텐츠가 하나라도 나오면 호출되면 안 된다.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 vi.mock('@/lib/llm/claude', () => ({
   callClaudeStream: vi.fn(),
@@ -179,5 +179,145 @@ describe('streamClaudeAsSSE truncation (incomplete marking)', () => {
     expect(onComplete).toHaveBeenCalledTimes(1)
     expect(onComplete.mock.calls[0][1]).toBeUndefined()
     expect(body).not.toContain('"incomplete":true')
+  })
+})
+
+// End to end with the real claude.ts SSE parser behind streamClaudeAsSSE (fetch mocked),
+// as the counselor routes call it: thinking content must never reach the client, and a
+// refusal stop with no text goes down the existing empty-output path (one refund hook
+// call, no continuation request). Charge/refund code itself is untouched.
+describe('streamClaudeAsSSE — counselor model stream (real claude.ts parser)', () => {
+  const ORIGINAL_FETCH = global.fetch
+  const originalKey = process.env.ANTHROPIC_API_KEY
+
+  function upstream(events: Array<Record<string, unknown>>): Response {
+    const enc = new TextEncoder()
+    return new Response(
+      new ReadableStream<Uint8Array>({
+        start(c) {
+          for (const ev of events) {
+            c.enqueue(enc.encode(`event: ${String(ev.type)}\ndata: ${JSON.stringify(ev)}\n\n`))
+          }
+          c.close()
+        },
+      }),
+      { status: 200, headers: { 'content-type': 'text/event-stream' } }
+    )
+  }
+
+  async function readBody(res: Response): Promise<string> {
+    const reader = res.body!.getReader()
+    const dec = new TextDecoder()
+    let out = ''
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      out += dec.decode(value)
+    }
+    return out
+  }
+
+  /** Concatenated `content` of the non-final SSE frames the client receives. */
+  function clientText(body: string): string {
+    return body
+      .split('\n\n')
+      .filter((f) => f.startsWith('data: '))
+      .map((f) => JSON.parse(f.slice(6)) as { content: string; done: boolean })
+      .filter((f) => !f.done)
+      .map((f) => f.content)
+      .join('')
+  }
+
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    process.env.ANTHROPIC_API_KEY = 'test-key'
+    const actual = await vi.importActual<typeof import('@/lib/llm/claude')>('@/lib/llm/claude')
+    vi.mocked(callClaudeStream).mockImplementation(actual.callClaudeStream)
+  })
+
+  afterEach(() => {
+    global.fetch = ORIGINAL_FETCH
+    if (originalKey === undefined) delete process.env.ANTHROPIC_API_KEY
+    else process.env.ANTHROPIC_API_KEY = originalKey
+  })
+
+  it('emits only the text of text blocks (thinking / signature deltas filtered)', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      upstream([
+        { type: 'message_start', message: { usage: { input_tokens: 12 } } },
+        {
+          type: 'content_block_start',
+          index: 0,
+          content_block: { type: 'thinking', thinking: '' },
+        },
+        {
+          type: 'content_block_delta',
+          index: 0,
+          delta: { type: 'thinking_delta', thinking: 'SECRET-REASONING' },
+        },
+        {
+          type: 'content_block_delta',
+          index: 0,
+          delta: { type: 'signature_delta', signature: 'SIG==' },
+        },
+        { type: 'content_block_stop', index: 0 },
+        { type: 'content_block_start', index: 1, content_block: { type: 'text', text: '' } },
+        { type: 'content_block_delta', index: 1, delta: { type: 'text_delta', text: 'Your ' } },
+        { type: 'content_block_delta', index: 1, delta: { type: 'text_delta', text: 'answer.' } },
+        { type: 'content_block_stop', index: 1 },
+        { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 5 } },
+        { type: 'message_stop' },
+      ])
+    )
+    global.fetch = fetchMock as unknown as typeof fetch
+    const onFailure = vi.fn()
+    const onComplete = vi.fn()
+
+    const res = await streamClaudeAsSSE({
+      systemPrompt: 's',
+      userPrompt: 'u',
+      feature: 'counselor.realtime',
+      enableContinuation: true,
+      onFailure,
+      onComplete,
+    })
+    const body = await readBody(res)
+
+    expect(clientText(body)).toBe('Your answer.')
+    expect(body).not.toContain('SECRET-REASONING')
+    expect(body).not.toContain('SIG==')
+    expect(onComplete).toHaveBeenCalledWith('Your answer.')
+    expect(onFailure).not.toHaveBeenCalled()
+  })
+
+  it('a refusal with no text: one upstream request, refund hook once, no continuation', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      upstream([
+        { type: 'message_start', message: { usage: { input_tokens: 12 } } },
+        {
+          type: 'message_delta',
+          delta: { stop_reason: 'refusal', stop_details: { type: 'refusal', category: null } },
+          usage: { output_tokens: 0 },
+        },
+        { type: 'message_stop' },
+      ])
+    )
+    global.fetch = fetchMock as unknown as typeof fetch
+    const onFailure = vi.fn()
+    const onComplete = vi.fn()
+
+    const res = await streamClaudeAsSSE({
+      systemPrompt: 's',
+      userPrompt: 'u',
+      feature: 'compatibility.counselor',
+      enableContinuation: true,
+      onFailure,
+      onComplete,
+    })
+    await readBody(res)
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(onFailure).toHaveBeenCalledTimes(1)
+    expect(onComplete).not.toHaveBeenCalled()
   })
 })

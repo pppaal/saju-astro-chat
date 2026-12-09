@@ -13,7 +13,7 @@
  *   (f) partial-on-error degradation (keep what we have, don't reject)
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { CallClaudeOptions } from '@/lib/llm/claude'
 
 vi.mock('@/lib/llm/claude', () => ({
@@ -30,7 +30,7 @@ import { callClaudeStream } from '@/lib/llm/claude'
  */
 function makeRound(
   chunks: string[],
-  stopReason: 'end_turn' | 'max_tokens' | 'stop_sequence' | null
+  stopReason: 'end_turn' | 'max_tokens' | 'stop_sequence' | 'refusal' | null
 ) {
   return (opts: CallClaudeOptions): Promise<ReadableStream<string>> => {
     return Promise.resolve(
@@ -334,9 +334,10 @@ describe('streamClaudeWithContinuation', () => {
   })
 })
 
-// Sonnet 4.6 (counselor.realtime) rejects assistant prefill, so claude.ts sends
-// continuation as a user turn and the model restarts by repeating the last few
-// words. The wrapper must hold the start of that round and cut the overlap.
+// The counselor model (counselor.realtime, compatibility.counselor) rejects assistant
+// prefill, so claude.ts sends continuation as a user turn and the model restarts by
+// repeating the last few words. The wrapper must hold the start of that round and
+// cut the overlap.
 describe('streamClaudeWithContinuation — user-turn continuation seams (no-prefill model)', () => {
   beforeEach(() => {
     vi.mocked(callClaudeStream).mockReset()
@@ -414,16 +415,107 @@ describe('streamClaudeWithContinuation — user-turn continuation seams (no-pref
     expect(onTruncated).toHaveBeenCalledTimes(1)
   })
 
+  it('stitches seams for the compat counselor too (same no-prefill model)', async () => {
+    vi.mocked(callClaudeStream)
+      .mockImplementationOnce(makeRound(['Your timing lines up in ', 'early spring'], 'max_tokens'))
+      .mockImplementationOnce(makeRound(['in early spring', ' for both of you.'], 'end_turn'))
+
+    const { text } = await drain(
+      await streamClaudeWithContinuation({ ...baseOpts, feature: 'compatibility.counselor' })
+    )
+    expect(text).toBe('Your timing lines up in early spring for both of you.')
+  })
+
+  it('does not continue after a refusal stop (continuation runs on max_tokens only)', async () => {
+    vi.mocked(callClaudeStream).mockImplementationOnce(makeRound(['partial'], 'refusal'))
+
+    const { text } = await drain(await streamClaudeWithContinuation({ ...sonnetOpts }))
+    expect(text).toBe('partial')
+    expect(callClaudeStream).toHaveBeenCalledTimes(1)
+  })
+
   it('leaves the Haiku prefill path byte-identical (no seam handling)', async () => {
     vi.mocked(callClaudeStream)
       .mockImplementationOnce(makeRound(['your career'], 'max_tokens'))
       .mockImplementationOnce(makeRound(['your career again'], 'end_turn'))
 
     const { text, chunks } = await drain(
-      await streamClaudeWithContinuation({ ...baseOpts, feature: 'compatibility.counselor' })
+      await streamClaudeWithContinuation({ ...baseOpts, feature: 'tarot.interpret' })
     )
     // Prefill models continue mid-token; the wrapper must not cut anything.
     expect(text).toBe('your careeryour career again')
     expect(chunks).toEqual(['your career', 'your career again'])
   })
+})
+
+// End to end with the real claude.ts request builder (fetch mocked): the counselor's
+// continuation round goes out as assistant(partial) + user(instruction) — never a
+// trailing assistant prefill, which the counselor model rejects with a 400 — and keeps
+// the same model, effort and thinking setting as round 1 (between_tools does not allow
+// the effort to change mid-conversation).
+describe('streamClaudeWithContinuation — counselor continuation request (real claude.ts)', () => {
+  const ORIGINAL_FETCH = global.fetch
+  const originalKey = process.env.ANTHROPIC_API_KEY
+
+  function sse(events: unknown[]): Response {
+    const enc = new TextEncoder()
+    return new Response(
+      new ReadableStream<Uint8Array>({
+        start(c) {
+          for (const ev of events) c.enqueue(enc.encode(`data: ${JSON.stringify(ev)}\n\n`))
+          c.close()
+        },
+      }),
+      { status: 200 }
+    )
+  }
+  const textRound = (text: string, stop: string) => [
+    { type: 'content_block_delta', delta: { type: 'text_delta', text } },
+    { type: 'message_delta', delta: { stop_reason: stop }, usage: { output_tokens: 1 } },
+  ]
+
+  beforeEach(async () => {
+    process.env.ANTHROPIC_API_KEY = 'test-key'
+    const actual = await vi.importActual<typeof import('@/lib/llm/claude')>('@/lib/llm/claude')
+    vi.mocked(callClaudeStream).mockReset()
+    vi.mocked(callClaudeStream).mockImplementation(actual.callClaudeStream)
+  })
+
+  afterEach(() => {
+    global.fetch = ORIGINAL_FETCH
+    if (originalKey === undefined) delete process.env.ANTHROPIC_API_KEY
+    else process.env.ANTHROPIC_API_KEY = originalKey
+  })
+
+  it.each(['counselor.realtime', 'compatibility.counselor'] as const)(
+    '%s: round 2 is a user-turn continuation with the round-1 request settings',
+    async (feature) => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(sse(textRound('This year favours your career', 'max_tokens')))
+        .mockResolvedValueOnce(sse(textRound('your career will flourish.', 'end_turn')))
+      global.fetch = fetchMock as unknown as typeof fetch
+      const { CONTINUATION_USER_INSTRUCTION } =
+        await vi.importActual<typeof import('@/lib/llm/claude')>('@/lib/llm/claude')
+
+      const { text } = await drain(
+        await streamClaudeWithContinuation({ ...baseOpts, feature, temperature: 0.7 })
+      )
+      expect(text).toBe('This year favours your career will flourish.')
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+
+      const [r1, r2] = fetchMock.mock.calls.map((c) => JSON.parse(c[1].body))
+      expect(r2.messages.slice(-2)).toEqual([
+        { role: 'assistant', content: 'This year favours your career' },
+        { role: 'user', content: CONTINUATION_USER_INSTRUCTION },
+      ])
+      for (const body of [r1, r2]) {
+        expect(body.model).toBe('claude-sonnet-5-5')
+        expect(body.output_config).toEqual({ effort: 'low' })
+        expect(body.thinking).toEqual({ type: 'between_tools' })
+        expect(body).not.toHaveProperty('temperature')
+        expect(body.messages[body.messages.length - 1].role).toBe('user')
+      }
+    }
+  )
 })

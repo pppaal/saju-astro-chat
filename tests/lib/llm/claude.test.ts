@@ -155,21 +155,49 @@ describe('callClaude (non-streaming HTTP)', () => {
     expect(body.temperature).toBe(0.2)
   })
 
-  it('sends output_config.effort only for the Sonnet 4.6 counselor policy', async () => {
+  it('sends output_config.effort + between_tools (no temperature) only for the counselor policy', async () => {
     const fetchMock = vi
       .fn()
       .mockImplementation(async () => jsonResponse({ content: [{ type: 'text', text: 'ok' }] }))
     global.fetch = fetchMock as unknown as typeof fetch
 
     const { callClaude } = await import('@/lib/llm/claude')
-    await callClaude({ systemPrompt: 's', userPrompt: 'u', feature: 'counselor.realtime' })
+    await callClaude({
+      systemPrompt: 's',
+      userPrompt: 'u',
+      feature: 'counselor.realtime',
+      temperature: 0.7,
+    })
     await callClaude({ systemPrompt: 's', userPrompt: 'u' })
 
-    const [sonnet, haiku] = fetchMock.mock.calls.map((c) => JSON.parse(c[1].body))
-    expect(sonnet.model).toBe('claude-sonnet-4-6')
-    expect(sonnet.output_config).toEqual({ effort: 'low' })
+    const [counselor, haiku] = fetchMock.mock.calls.map((c) => JSON.parse(c[1].body))
+    expect(counselor.model).toBe('claude-sonnet-5-5')
+    expect(counselor.output_config).toEqual({ effort: 'low' })
+    expect(counselor.thinking).toEqual({ type: 'between_tools' })
+    expect(counselor).not.toHaveProperty('temperature')
     expect(haiku.model).toBe('claude-haiku-4-5-20251001')
     expect(haiku).not.toHaveProperty('output_config')
+    expect(haiku).not.toHaveProperty('thinking')
+  })
+
+  it('keeps the Haiku default request body byte-identical (key order included)', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(jsonResponse({ content: [{ type: 'text', text: 'ok' }] }))
+    global.fetch = fetchMock as unknown as typeof fetch
+
+    const { callClaude } = await import('@/lib/llm/claude')
+    await callClaude({ systemPrompt: 'SYS', userPrompt: 'u', feature: 'tarot.followup' })
+
+    expect(fetchMock.mock.calls[0][1].body).toBe(
+      JSON.stringify({
+        model: 'claude-haiku-4-5-20251001',
+        max_tokens: 700,
+        temperature: 0.7,
+        system: [{ type: 'text', text: 'SYS', cache_control: { type: 'ephemeral', ttl: '1h' } }],
+        messages: [{ role: 'user', content: 'u' }],
+      })
+    )
   })
 
   it('builds a two-block user message when cachedUserContext is provided', async () => {
@@ -474,7 +502,7 @@ describe('callClaudeStream (SSE streaming)', () => {
     expect(last).toEqual({ role: 'assistant', content: '계속 이어서' })
   })
 
-  // Sonnet 4.6 (counselor.realtime) rejects a trailing assistant prefill with a 400.
+  // The counselor model rejects a trailing assistant prefill with a 400.
   // The continuation must go out as assistant(partial) + user(continue instruction).
   it('sends continuation as assistant + user turn for a model without prefill support', async () => {
     const fetchMock = vi.fn().mockResolvedValue(sseResponse([]))
@@ -490,14 +518,16 @@ describe('callClaudeStream (SSE streaming)', () => {
     await collectStream(stream)
 
     const body = JSON.parse(fetchMock.mock.calls[0][1].body)
-    expect(body.model).toBe('claude-sonnet-4-6')
+    expect(body.model).toBe('claude-sonnet-5-5')
+    expect(body).not.toHaveProperty('temperature')
+    expect(body.thinking).toEqual({ type: 'between_tools' })
     const n = body.messages.length
     expect(body.messages[n - 2]).toEqual({ role: 'assistant', content: 'partial answer' })
     expect(body.messages[n - 1]).toEqual({ role: 'user', content: CONTINUATION_USER_INSTRUCTION })
     expect(body.messages[n - 1].role).toBe('user')
   })
 
-  it('keeps messages ending with the user prompt when no prefill is given (Sonnet 4.6)', async () => {
+  it('keeps messages ending with the user prompt when no prefill is given (counselor)', async () => {
     const fetchMock = vi.fn().mockResolvedValue(sseResponse([]))
     global.fetch = fetchMock as unknown as typeof fetch
 
@@ -513,7 +543,7 @@ describe('callClaudeStream (SSE streaming)', () => {
     expect(body.messages).toEqual([{ role: 'user', content: 'u' }])
   })
 
-  it('sends output_config.effort for counselor.realtime (Sonnet 4.6) only', async () => {
+  it('sends output_config.effort for the counselor policy only', async () => {
     const fetchMock = vi.fn().mockImplementation(async () => sseResponse([]))
     global.fetch = fetchMock as unknown as typeof fetch
 
@@ -526,17 +556,17 @@ describe('callClaudeStream (SSE streaming)', () => {
     )
     await collectStream(await callClaudeStream({ systemPrompt: 's', userPrompt: 'u' }))
 
-    const [sonnet, haikuFeature, haikuDefault] = fetchMock.mock.calls.map((c) =>
+    const [counselor, haikuFeature, haikuDefault] = fetchMock.mock.calls.map((c) =>
       JSON.parse(c[1].body)
     )
-    expect(sonnet.output_config).toEqual({ effort: 'low' })
+    expect(counselor.output_config).toEqual({ effort: 'low' })
     // Haiku 4.5 rejects `effort` — it must never be sent there.
     expect(haikuFeature.model).toBe('claude-haiku-4-5-20251001')
     expect(haikuFeature).not.toHaveProperty('output_config')
     expect(haikuDefault).not.toHaveProperty('output_config')
   })
 
-  it('does not send effort when an explicit Haiku model overrides a Sonnet policy', async () => {
+  it('does not send effort/thinking when an explicit Haiku model overrides the counselor policy', async () => {
     const fetchMock = vi.fn().mockResolvedValue(sseResponse([]))
     global.fetch = fetchMock as unknown as typeof fetch
 
@@ -552,6 +582,10 @@ describe('callClaudeStream (SSE streaming)', () => {
     )
     const body = JSON.parse(fetchMock.mock.calls[0][1].body)
     expect(body).not.toHaveProperty('output_config')
+    // between_tools is accepted by one model only; any other model would 400.
+    expect(body).not.toHaveProperty('thinking')
+    // The HAIKU policy model accepts sampling params — the caller's default temperature is kept.
+    expect(body.temperature).toBe(0.7)
     // Haiku 4.5 still accepts a real prefill — unchanged behaviour.
     expect(body.messages[body.messages.length - 1]).toEqual({
       role: 'assistant',
@@ -623,5 +657,282 @@ describe('callClaudeStream (SSE streaming)', () => {
     const { callClaudeStream } = await import('@/lib/llm/claude')
     const stream = await callClaudeStream({ systemPrompt: 's', userPrompt: 'u' })
     await expect(collectStream(stream)).rejects.toThrow(/Claude stream error.*overloaded/i)
+  })
+})
+
+/**
+ * Counselor model switch — the exact request bodies the two counselor routes send
+ * (destiny `counselor.realtime`, compat `compatibility.counselor`), plus the SSE
+ * guarantees the switch relies on: thinking/signature deltas never reach the user,
+ * and a refusal stop is logged without any continuation or extra request.
+ * No API key is used: the bodies are asserted byte-for-byte instead.
+ */
+describe('counselor model switch — request bodies and SSE handling', () => {
+  const originalEnv = process.env
+  const CC = { type: 'ephemeral', ttl: '1h' }
+
+  beforeEach(() => {
+    vi.resetModules()
+    process.env = { ...originalEnv, ANTHROPIC_API_KEY: 'test-key' }
+  })
+
+  afterEach(() => {
+    global.fetch = ORIGINAL_FETCH
+    process.env = originalEnv
+    vi.restoreAllMocks()
+  })
+
+  /** SSE chunk in the real wire framing (`event:` line + `data:` line). */
+  function wireEvent(ev: { type: string } & Record<string, unknown>): string {
+    return `event: ${ev.type}\ndata: ${JSON.stringify(ev)}\n\n`
+  }
+
+  it('destiny counselor: exact streaming body (no temperature, effort low, between_tools, cache breakpoints)', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(sseResponse([]))
+    global.fetch = fetchMock as unknown as typeof fetch
+
+    const { callClaudeStream } = await import('@/lib/llm/claude')
+    // Same option shape as src/app/api/counselor/realtime/route.ts.
+    await collectStream(
+      await callClaudeStream({
+        systemPrompt: 'SYS',
+        userPrompt: 'q2',
+        cachedUserContext: 'CTX',
+        priorTurns: [
+          { role: 'user', content: 'q1' },
+          { role: 'assistant', content: 'a1' },
+        ],
+        feature: 'counselor.realtime',
+        maxTokens: 3500,
+        temperature: 0.7,
+        label: 'counselor.realtime',
+      })
+    )
+
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('https://api.anthropic.com/v1/messages')
+    expect(init.headers['anthropic-version']).toBe('2023-06-01')
+    expect(init.headers['anthropic-beta']).toBe('extended-cache-ttl-2025-04-11')
+    expect(init.body).toBe(
+      JSON.stringify({
+        model: 'claude-sonnet-5-5',
+        max_tokens: 3500,
+        output_config: { effort: 'low' },
+        thinking: { type: 'between_tools' },
+        stream: true,
+        system: [{ type: 'text', text: 'SYS', cache_control: CC }],
+        messages: [
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: 'CTX', cache_control: CC },
+              { type: 'text', text: 'q1' },
+            ],
+          },
+          { role: 'assistant', content: [{ type: 'text', text: 'a1', cache_control: CC }] },
+          { role: 'user', content: 'q2' },
+        ],
+      })
+    )
+    const body = JSON.parse(init.body)
+    for (const k of ['temperature', 'top_p', 'top_k']) expect(body).not.toHaveProperty(k)
+    // between_tools takes no other field (display / budget_tokens / block_binding → 400).
+    expect(Object.keys(body.thinking)).toEqual(['type'])
+    // No assistant prefill: the conversation ends on a user turn.
+    expect(body.messages[body.messages.length - 1].role).toBe('user')
+    // ≤ 4 cache breakpoints (system + context + last prior turn).
+    expect(init.body.match(/"cache_control"/g)).toHaveLength(3)
+  })
+
+  it('compat counselor: same shape, output cap 6500 (route value passes through, larger is clamped)', async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => sseResponse([]))
+    global.fetch = fetchMock as unknown as typeof fetch
+
+    const { callClaudeStream } = await import('@/lib/llm/claude')
+    for (const maxTokens of [5000, 6500, 9000]) {
+      await collectStream(
+        await callClaudeStream({
+          systemPrompt: 'SYS',
+          userPrompt: 'u',
+          cachedUserContext: 'PAIR',
+          feature: 'compatibility.counselor',
+          maxTokens,
+          temperature: 0.7,
+          timeoutMs: 80000,
+        })
+      )
+    }
+    const bodies = fetchMock.mock.calls.map((c) => JSON.parse(c[1].body))
+    expect(bodies.map((b) => b.max_tokens)).toEqual([5000, 6500, 6500])
+    for (const b of bodies) {
+      expect(b.model).toBe('claude-sonnet-5-5')
+      expect(b.output_config).toEqual({ effort: 'low' })
+      expect(b.thinking).toEqual({ type: 'between_tools' })
+      expect(b).not.toHaveProperty('temperature')
+      expect(b.messages[b.messages.length - 1].role).toBe('user')
+    }
+  })
+
+  it('destiny counselor: an output request above the policy cap is clamped to 3500', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(sseResponse([]))
+    global.fetch = fetchMock as unknown as typeof fetch
+
+    const { callClaudeStream } = await import('@/lib/llm/claude')
+    await collectStream(
+      await callClaudeStream({
+        systemPrompt: 's',
+        userPrompt: 'u',
+        feature: 'counselor.realtime',
+        maxTokens: 9999,
+      })
+    )
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).max_tokens).toBe(3500)
+  })
+
+  it('an explicit legacy-model override keeps the pre-switch body byte-for-byte', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(sseResponse([]))
+    global.fetch = fetchMock as unknown as typeof fetch
+
+    const { callClaudeStream, PREMIUM_CLAUDE_MODEL } = await import('@/lib/llm/claude')
+    await collectStream(
+      await callClaudeStream({
+        systemPrompt: 'SYS',
+        userPrompt: 'u',
+        feature: 'counselor.realtime',
+        model: PREMIUM_CLAUDE_MODEL,
+        maxTokens: 3500,
+        temperature: 0.7,
+      })
+    )
+    expect(fetchMock.mock.calls[0][1].body).toBe(
+      JSON.stringify({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 3500,
+        temperature: 0.7,
+        output_config: { effort: 'low' },
+        stream: true,
+        system: [{ type: 'text', text: 'SYS', cache_control: CC }],
+        messages: [{ role: 'user', content: 'u' }],
+      })
+    )
+  })
+
+  it('sends between_tools only when the policy turns thinking off (explicit model, default policy → omitted)', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(sseResponse([]))
+    global.fetch = fetchMock as unknown as typeof fetch
+
+    const { callClaudeStream } = await import('@/lib/llm/claude')
+    await collectStream(
+      await callClaudeStream({ systemPrompt: 's', userPrompt: 'u', model: 'claude-sonnet-5-5' })
+    )
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body)
+    expect(body.model).toBe('claude-sonnet-5-5')
+    expect(body).not.toHaveProperty('thinking')
+    expect(body).not.toHaveProperty('temperature')
+    expect(body).not.toHaveProperty('output_config')
+  })
+
+  it('forwards only text deltas: thinking blocks, thinking_delta and signature_delta never reach the user', async () => {
+    const events = [
+      wireEvent({ type: 'message_start', message: { usage: { input_tokens: 40 } } }),
+      wireEvent({
+        type: 'content_block_start',
+        index: 0,
+        content_block: { type: 'thinking', thinking: '' },
+      }),
+      wireEvent({
+        type: 'content_block_delta',
+        index: 0,
+        delta: { type: 'thinking_delta', thinking: 'SECRET-REASONING' },
+      }),
+      // A non-text delta is dropped by its type even if it carries a `text` field.
+      wireEvent({
+        type: 'content_block_delta',
+        index: 0,
+        delta: { type: 'thinking_delta', thinking: '', text: 'LEAK' },
+      }),
+      wireEvent({
+        type: 'content_block_delta',
+        index: 0,
+        delta: { type: 'signature_delta', signature: 'SIG==' },
+      }),
+      wireEvent({ type: 'content_block_stop', index: 0 }),
+      wireEvent({
+        type: 'content_block_start',
+        index: 1,
+        content_block: { type: 'text', text: '' },
+      }),
+      wireEvent({
+        type: 'content_block_delta',
+        index: 1,
+        delta: { type: 'text_delta', text: 'Hello' },
+      }),
+      wireEvent({ type: 'ping' }),
+      wireEvent({
+        type: 'content_block_delta',
+        index: 1,
+        delta: { type: 'text_delta', text: ' world' },
+      }),
+      wireEvent({ type: 'content_block_stop', index: 1 }),
+      wireEvent({
+        type: 'message_delta',
+        delta: { stop_reason: 'end_turn' },
+        usage: { output_tokens: 9 },
+      }),
+      wireEvent({ type: 'message_stop' }),
+    ]
+    const fetchMock = vi.fn().mockResolvedValue(sseResponse(events))
+    global.fetch = fetchMock as unknown as typeof fetch
+
+    const onStreamComplete = vi.fn()
+    const { callClaudeStream } = await import('@/lib/llm/claude')
+    const text = await collectStream(
+      await callClaudeStream({
+        systemPrompt: 's',
+        userPrompt: 'u',
+        feature: 'counselor.realtime',
+        onStreamComplete,
+      })
+    )
+    expect(text).toBe('Hello world')
+    expect(onStreamComplete).toHaveBeenCalledWith({ stopReason: 'end_turn' })
+  })
+
+  it('logs a refusal stop with its category and reports stopReason "refusal" (no extra request)', async () => {
+    const { logger } = await import('@/lib/logger')
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+    const events = [
+      wireEvent({ type: 'message_start', message: { usage: { input_tokens: 40 } } }),
+      wireEvent({
+        type: 'message_delta',
+        delta: {
+          stop_reason: 'refusal',
+          stop_details: { type: 'refusal', category: 'general_harms', explanation: null },
+        },
+        usage: { output_tokens: 0 },
+      }),
+      wireEvent({ type: 'message_stop' }),
+    ]
+    const fetchMock = vi.fn().mockResolvedValue(sseResponse(events))
+    global.fetch = fetchMock as unknown as typeof fetch
+
+    const onStreamComplete = vi.fn()
+    const { callClaudeStream } = await import('@/lib/llm/claude')
+    const text = await collectStream(
+      await callClaudeStream({
+        systemPrompt: 's',
+        userPrompt: 'u',
+        feature: 'counselor.realtime',
+        label: 'counselor.realtime',
+        onStreamComplete,
+      })
+    )
+    expect(text).toBe('')
+    expect(onStreamComplete).toHaveBeenCalledWith({ stopReason: 'refusal' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(warn).toHaveBeenCalledWith(
+      '[counselor.realtime] Claude stream refusal',
+      expect.objectContaining({ model: 'claude-sonnet-5-5', category: 'general_harms' })
+    )
   })
 })
