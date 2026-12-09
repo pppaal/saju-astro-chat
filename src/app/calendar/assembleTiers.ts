@@ -22,6 +22,7 @@ import { deriveMonthSummary } from '@/lib/calendar-engine/derivers/monthSummary'
 import { reconcileMonthTone } from '@/lib/calendar-engine/derivers/reconcile'
 import { personSeed } from '@/lib/calendar-engine/derivers/personSeed'
 import { deriveLayeredScores } from '@/lib/calendar-engine/derivers/layeredScore'
+import { pickMonthActionDates } from '@/lib/calendar-engine/derivers/upcomingDays'
 import { getMonthPillarForDate } from '@/lib/saju/datePillars'
 import { getSibsinKo } from '@/lib/saju/cycleRelations'
 
@@ -433,6 +434,13 @@ export async function assembleTiers(args: AssembleTiersInput): Promise<Assembled
   })
   month.verdict = monthVerdict
 
+  const upcoming = pickMonthActionDates({
+    bestDay: month.bestDay?.date || undefined,
+    goodDays: month.goodDays,
+    cautionDays: month.cautionDays,
+    avoidDays: month.avoidDays,
+    fromDay: TARGET_DAY,
+  })
   const summaryCommon = {
     woolunKr: month.woolun?.kr && month.woolun.kr !== '—' ? month.woolun.kr : undefined,
     goodDays: month.goodDays.length,
@@ -441,9 +449,10 @@ export async function assembleTiers(args: AssembleTiersInput): Promise<Assembled
     // avoid 를 안 넘겨 나쁜 달이 'bright'로 뒤집히고 날수에서 avoid 가 증발했다).
     avoidDays: month.avoidDays.length,
     totalDays: monthCells.length,
-    bestDay: month.bestDay?.date || undefined,
-    // caution 이 하나도 없고 avoid 만 있는 달도 '조심할 날'을 한 곳은 짚도록 폴백.
-    cautionDay: month.cautionDays[0] ?? month.avoidDays[0],
+    // 오늘(TARGET_DAY) 이후 날짜만 — 지난 최고일·조심일을 권하지 않는다(캘린더 감사
+    // ai-text-04). 최고일이 지났으면 그 문장을 빼고, 조심일은 남은 조심·피할 날 중 첫 날.
+    bestDay: upcoming.bestDay,
+    cautionDay: upcoming.avoidDate,
     // convergeDate 는 MM-DD 로 정규화 — bestDay/cautionDay 와 같은 포맷이어야
     // deriveMonthSummary 의 동일-날짜 중복 가드(!==)와 fmtDate 가 작동한다.
     // (현재 converge 는 미배선이라 '' 이지만, 배선 시 YYYY-MM-DD 가 그대로 오면
@@ -458,7 +467,9 @@ export async function assembleTiers(args: AssembleTiersInput): Promise<Assembled
   // 싣는다. 톤 게이트: 그 keyDay 의 수렴 톤이 negative 면 이유를 생략 — 총평의
   // 최고의 날 문장은 "추진해 보세요" 액션으로 닫히는데 부정 의미를 붙이면 한 문장
   // 안에서 자기모순("부딪힘 조심 — 추진해 보세요")이 된다(감사).
-  const bestKeyDay = monthKeyDays.find((k) => k.date === month.bestDay?.date)
+  const bestKeyDay = upcoming.bestDay
+    ? monthKeyDays.find((k) => k.date === upcoming.bestDay)
+    : undefined
   const bestDayReason =
     bestKeyDay && bestKeyDay.tone !== 'negative' ? bestKeyDay.meaning : undefined
   const summaryKo = deriveMonthSummary({

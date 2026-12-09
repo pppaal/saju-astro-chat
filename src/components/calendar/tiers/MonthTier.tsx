@@ -26,6 +26,7 @@ import { sibsinArea, sibsinAreaEn, planetPlain } from '@/lib/calendar-engine/der
 import { ShareCalendarButton } from '@/components/calendar/ShareCalendarButton'
 import { monthShareHook } from '@/lib/share/shareHook'
 import { reconcileMonthTone } from '@/lib/calendar-engine/derivers/reconcile'
+import { pickMonthActionDates } from '@/lib/calendar-engine/derivers/upcomingDays'
 
 const MONTH_EN = [
   'January',
@@ -308,13 +309,18 @@ export function MonthTier({ month, onDive, onRise, showRise = true, onSelectDay 
   }
   // ── 기본뷰 do/avoid 한 줄 — 그동안 share 카드에만 쓰이던 narrative[0] 의 행동 권유를
   //    구조화 필드(bestDay/cautionDays/avoidDays)에서 평이하게 재구성해 표면에 노출. ──
-  // bestDay 폴백은 *앞으로 남은* 초록일 우선 — goodDays 는 시간순이라 첫 항목이
-  // 이미 지난 날짜(예: 28일에 "7/2 추진")일 수 있다(감사). 남은 초록일이 없으면
-  // 첫 초록일 유지(회고성 안내보단 낫진 않지만 빈칸보단 정보가 있음).
-  const focusDayNum = month.focusDay ?? 0
-  const upcomingGood = month.goodDays?.find((d) => Number(d.slice(-2)) >= focusDayNum)
-  const doDate = month.bestDay?.date || upcomingGood || month.goodDays?.[0] || ''
-  const avoidDate = month.cautionDays?.[0] || month.avoidDays?.[0] || ''
+  // 오늘(focusDay) 이후 날짜만 권한다 — 예전엔 최고일·첫 조심일을 그대로 짚어 9일에
+  // "12/5 무렵엔 큰 결정을 미루세요"처럼 지난 날을 권했다(캘린더 감사 ui-run-05).
+  // 남은 날이 없으면 그 절을 뺀다. 이달 총평(assembleTiers)도 같은 규칙.
+  const actionDates = pickMonthActionDates({
+    bestDay: month.bestDay?.date,
+    goodDays: month.goodDays,
+    cautionDays: month.cautionDays,
+    avoidDays: month.avoidDays,
+    fromDay: month.focusDay ?? 0,
+  })
+  const doDate = actionDates.doDate ?? ''
+  const avoidDate = actionDates.avoidDate ?? ''
   const doAvoidLine: string = (() => {
     if (!doDate && !avoidDate) return ''
     // 각 절이 단독으로도 완결되게 — 예전엔 avoid 없는 달에 "…추진하고"로 끝나는
