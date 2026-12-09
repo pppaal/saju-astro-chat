@@ -30,6 +30,10 @@ vi.mock('@/lib/db/prisma', () => ({
   },
 }))
 vi.mock('@/lib/auth/admin', () => ({ isAdminUser: vi.fn() }))
+vi.mock('@/lib/admin/packRefunds', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/admin/packRefunds')>()),
+  findPackRefunds: vi.fn(),
+}))
 vi.mock('@/lib/logger', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }))
@@ -38,6 +42,7 @@ import { GET } from '@/app/api/admin/revenue/route'
 import { getServerSession } from '@/lib/auth/session'
 import { prisma } from '@/lib/db/prisma'
 import { isAdminUser } from '@/lib/auth/admin'
+import { findPackRefunds, type PackRefund } from '@/lib/admin/packRefunds'
 
 const adminSession = { user: { id: 'admin-1', email: 'admin@example.com' }, expires: '2099-12-31' }
 
@@ -62,7 +67,7 @@ function setupAdmin() {
     .mockResolvedValueOnce({ _sum: { remaining: 50 } } as any) // expiredLost
   vi.mocked(prisma.creditTransaction.aggregate).mockResolvedValue({ _sum: { amount: -620 } } as any)
   // 기본: 기간 내 환불 없음
-  vi.mocked(prisma.creditTransaction.findMany).mockResolvedValue([] as any)
+  vi.mocked(findPackRefunds).mockResolvedValue(new Map())
 }
 
 describe('GET /api/admin/revenue', () => {
@@ -117,24 +122,47 @@ describe('GET /api/admin/revenue', () => {
     expect(data.revenue.refundedKrw).toBe(0)
   })
 
-  it('subtracts refunded purchases from net revenue', async () => {
+  it('subtracts stripe, admin and self refunds from net revenue', async () => {
     setupAdmin()
-    // mega 팩(140크레딧=₩44,900) 1건이 기간 내 환불됨.
-    vi.mocked(prisma.creditTransaction.findMany).mockResolvedValue([
-      { sourceRef: 'pi_mega', amount: -140 },
-    ] as any)
-    // 환불된 결제(pi_mega)의 원구매 = mega 팩 140크레딧
-    vi.mocked(prisma.bonusCreditPurchase.findMany)
-      .mockResolvedValueOnce([
-        { amount: 70, createdAt: new Date() },
-        { amount: 140, createdAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000) },
-      ] as any) // windowPurchases
-      .mockResolvedValueOnce([{ amount: 140 }] as any) // refundedPurchases 조회
+    // 30일 시드와 같은 3건: plus(stripe_refund) + standard(admin_refund) + mega(self_refund).
+    const r = (
+      paymentId: string,
+      reason: PackRefund['reason'],
+      packCredits: number,
+      creditsRevoked: number,
+      extra = {}
+    ) =>
+      [
+        paymentId,
+        {
+          paymentId,
+          reason,
+          packCredits,
+          creditsRevoked,
+          userId: 'u',
+          refundedAt: new Date(),
+          ...extra,
+        },
+      ] as const
+    vi.mocked(findPackRefunds).mockResolvedValue(
+      new Map<string, PackRefund>([
+        r('pi_plus', 'stripe_refund', 70, 67),
+        r('pi_std', 'admin_refund', 30, 26, {
+          actual: { originalAmount: 999, refundAmount: 940, feeWithheld: 59 },
+        }),
+        r('pi_mega', 'self_refund', 140, 140),
+      ])
+    )
     const data = (await (await GET(req('30'))).json()).data
+    // 환불 집합은 기간 시작 이후로 조회
+    expect(vi.mocked(findPackRefunds).mock.calls[0][0]).toHaveProperty('since')
     expect(data.revenue.windowKrw).toBe(24900 + 44900) // 총매출 불변
-    expect(data.revenue.refundedKrw).toBe(44900)
-    expect(data.revenue.netKrw).toBe(24900) // 순매출 = 69,800 − 44,900
-    expect(data.refunds).toEqual({ count: 1, krw: 44900, creditsRefunded: 140 })
+    expect(data.revenue.refundedKrw).toBe(24900 + 12900 + 44900) // ₩82,700
+    expect(data.revenue.netKrw).toBe(24900 + 44900 - 82700)
+    expect(data.refunds).toMatchObject({ count: 3, krw: 82700, creditsRefunded: 67 + 26 + 140 })
+    const admin = data.refunds.items.find((i: any) => i.reason === 'admin_refund')
+    expect(admin).toMatchObject({ reasonLabel: '관리자 환불', krw: 12900 })
+    expect(admin.actual).toEqual({ originalAmount: 999, refundAmount: 940, feeWithheld: 59 })
   })
 
   it('reports credit economy, consumed as absolute value', async () => {
@@ -147,8 +175,8 @@ describe('GET /api/admin/revenue', () => {
       outstanding: 400,
       expiredLost: 50,
     })
-    // refunds 통계는 CreditTransaction(REVOKE/stripe_refund) SSOT 로 재구현.
-    expect(data.refunds).toEqual({ count: 0, krw: 0, creditsRefunded: 0 })
+    // refunds 통계는 @/lib/admin/packRefunds(Stripe·관리자·셀프 환불) 기준.
+    expect(data.refunds).toEqual({ count: 0, krw: 0, creditsRefunded: 0, items: [] })
   })
 
   it('returns 500 on db error', async () => {

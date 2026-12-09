@@ -21,6 +21,7 @@ import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
 import { adminDaysQuerySchema, formatZodErrors } from '@/lib/api/zodValidation'
 import { CREDIT_PACKS, BASE_CREDIT_PRICE_KRW } from '@/lib/config/pricing'
+import { findPackRefunds, PACK_REFUND_REASON_LABEL } from '@/lib/admin/packRefunds'
 
 export const dynamic = 'force-dynamic'
 
@@ -64,7 +65,7 @@ export const GET = withApiMiddleware(
       // Stripe 결제 표식(stripePaymentId)이 있는 행만 '구매'로 본다.
       const paidWhere = { stripePaymentId: { not: null } }
 
-      const [windowPurchases, economy, consumeAgg, windowRefundTx] = await Promise.all([
+      const [windowPurchases, economy, consumeAgg, windowRefunds] = await Promise.all([
         // 기간 내 실결제 구매 (일별·팩별·매출 추정용)
         prisma.bonusCreditPurchase.findMany({
           where: { ...paidWhere, createdAt: { gte: since } },
@@ -94,32 +95,23 @@ export const GET = withApiMiddleware(
           where: { type: 'CONSUME', createdAt: { gte: since } },
           _sum: { amount: true },
         }),
-        // 기간 내 크레딧팩 환불(실결제 환불). revokeBonusCreditPurchase 가
-        // type='REVOKE', reason='stripe_refund', sourceRef=stripePaymentId,
-        // amount=-회수크레딧 으로 기록한다 — 자연만료(expired=true)와 구분되는
-        // 유일하게 신뢰 가능한 환불 신호. (type='REFUND' 는 서비스 실패 시
-        // 크레딧을 되돌려주는 별개 개념이라 매출 환불 아님 → 제외.)
-        prisma.creditTransaction.findMany({
-          where: { type: 'REVOKE', reason: 'stripe_refund', createdAt: { gte: since } },
-          select: { sourceRef: true, amount: true },
-        }),
+        // 기간 내 크레딧팩 환불 — Stripe 대시보드·관리자·고객 셀프 환불 전부.
+        // (예전엔 reason='stripe_refund' 만 봐서 관리자·셀프 환불이 순매출에서
+        // 빠졌다. 기준은 @/lib/admin/packRefunds 참고. type='REFUND' 는 서비스
+        // 실패 시 크레딧을 되돌려주는 별개 개념이라 매출 환불 아님 → 제외.)
+        findPackRefunds({ since }),
       ])
 
       const [paidAgg, freeAgg, outstandingAgg, expiredAgg] = economy
 
-      // 환불된 결제의 팩 정가(KRW)를 매출에서 차감해 순매출(net)을 낸다. 환불
-      // 트랜잭션의 sourceRef(=stripePaymentId)로 원구매를 찾아 정가 환산한다.
-      const refundedPaymentIds = Array.from(
-        new Set(windowRefundTx.map((t) => t.sourceRef).filter((x): x is string => Boolean(x)))
+      // 환불된 결제의 팩 정가(KRW)를 매출에서 차감해 순매출(net)을 낸다.
+      // 원구매 팩 크기를 정가로 환산(원구매 행이 없으면 회수 크레딧으로 대체).
+      const refundList = Array.from(windowRefunds.values())
+      const refundedKrw = refundList.reduce(
+        (s, r) => s + creditsToKrw(r.packCredits ?? r.creditsRevoked),
+        0
       )
-      const refundedPurchases = refundedPaymentIds.length
-        ? await prisma.bonusCreditPurchase.findMany({
-            where: { stripePaymentId: { in: refundedPaymentIds } },
-            select: { amount: true },
-          })
-        : []
-      const refundedKrw = refundedPurchases.reduce((s, p) => s + creditsToKrw(p.amount), 0)
-      const creditsRefunded = windowRefundTx.reduce((s, t) => s + Math.abs(t.amount), 0)
+      const creditsRefunded = refundList.reduce((s, r) => s + r.creditsRevoked, 0)
 
       // 일별 매출 (빈 날도 0 으로 채움). 오늘을 마지막 버킷으로 days 일치 채운다.
       // since(롤링 타임스탬프)에서 +i 로 채우면 마지막 버킷이 "어제"에서 끝나
@@ -179,12 +171,25 @@ export const GET = withApiMiddleware(
           outstanding: outstandingAgg._sum.remaining ?? 0,
           expiredLost: expiredAgg._sum.remaining ?? 0,
         },
-        // 기간 내 크레딧팩 환불(실결제 환불) — CreditTransaction(REVOKE/stripe_refund)
-        // 이 SSOT. count=환불 건수, krw=환불 정가 추정, creditsRefunded=회수 크레딧.
+        // 기간 내 크레딧팩 환불 — count=환불 건수, krw=환불 정가 추정,
+        // creditsRefunded=회수 크레딧. items 는 건별 상세(관리자 환불은 감사 로그의
+        // 실제 Stripe 금액(최소 단위, 통화 미기록)을 actual 로 함께 싣는다).
         refunds: {
-          count: windowRefundTx.length,
+          count: refundList.length,
           krw: refundedKrw,
           creditsRefunded,
+          items: refundList
+            .sort((a, b) => b.refundedAt.getTime() - a.refundedAt.getTime())
+            .map((r) => ({
+              paymentId: r.paymentId,
+              reason: r.reason,
+              reasonLabel: PACK_REFUND_REASON_LABEL[r.reason],
+              refundedAt: r.refundedAt.toISOString(),
+              packCredits: r.packCredits,
+              creditsRevoked: r.creditsRevoked,
+              krw: creditsToKrw(r.packCredits ?? r.creditsRevoked),
+              actual: r.actual ?? null,
+            })),
         },
       } as Record<string, unknown>)
     } catch (err) {

@@ -20,7 +20,21 @@ interface RevenueData {
     outstanding: number
     expiredLost: number
   }
-  refunds: { count: number; krw: number; creditsRefunded: number }
+  refunds: {
+    count: number
+    krw: number
+    creditsRefunded: number
+    items?: {
+      paymentId: string
+      reason: string
+      reasonLabel: string
+      refundedAt: string
+      packCredits: number | null
+      creditsRevoked: number
+      krw: number
+      actual: { originalAmount: number; refundAmount: number; feeWithheld: number } | null
+    }[]
+  }
 }
 
 function krw(n: number): string {
@@ -190,7 +204,8 @@ export default function RevenueClient() {
             </div>
             <p className="mt-2 text-[12px] text-stone-400">
               결제 금액 컬럼이 없어 크레딧팩 정가(pricing.ts)로 환산한 추정치입니다. 순매출은 기간
-              내 환불(크레딧팩 실결제 환불) 정가를 차감한 값입니다.
+              내 크레딧팩 환불(Stripe 대시보드·관리자·고객 셀프 환불, 롤백된 시도 제외)의 정가를
+              차감한 값입니다.
             </p>
           </section>
 
@@ -286,6 +301,18 @@ export default function RevenueClient() {
                 최근 {days}일 환불: {num(data.refunds.count)}건 · {krw(data.refunds.krw)} ·{' '}
                 {num(data.refunds.creditsRefunded)} 크레딧 회수
               </p>
+            )}
+            {data.refunds?.items && data.refunds.items.length > 0 && (
+              <ul className="mt-2 space-y-1 text-[12px] text-stone-500">
+                {data.refunds.items.map((r) => (
+                  <li key={r.paymentId} className="break-all">
+                    {new Date(r.refundedAt).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' })}{' '}
+                    · {r.reasonLabel} · {r.packCredits ?? '?'}크레딧 팩 · 정가 {krw(r.krw)}
+                    {r.actual &&
+                      ` · 실제 환불 ${num(r.actual.refundAmount)} / 결제 ${num(r.actual.originalAmount)} (Stripe 최소단위, 통화 미기록)`}
+                  </li>
+                ))}
+              </ul>
             )}
           </section>
         </>
