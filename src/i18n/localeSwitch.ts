@@ -6,6 +6,10 @@
  * /ko URL 과 무관하게 영어를 받는다. 한국어 문자열·컴포넌트(ko/en 쌍)는 지우지 않고
  * 그대로 둔다 — 이 상수 하나를 true 로 바꾸면 예전 동작(/ko 리라이트 · EN/KO 토글 ·
  * hreflang ko · sitemap /ko)이 그대로 돌아온다.
+ * 그래서 영어 전용 중엔 locale 쿠키(·localStorage)를 쓰지도 덮어쓰지도 않는다(proxy · I18nProvider).
+ * 여기서 locale=en 을 심어 두면 스위치를 켠 뒤에도 그 방문자는 쿠키 때문에 영어에 묶인다.
+ * (public/manifest.json 의 "lang" 은 스위치 대상이 아니다 — 매니페스트 name/description 이
+ * 영어라 'en' 으로 고정한 정적 값이다.)
  *
  * 로케일을 정하거나 클라이언트 입력을 믿는 곳(proxy · detectServerLocale · I18nProvider ·
  * API 의 locale/lang 입력 · 푸시 수신 로케일 · 공유 링크 isKo)은 전부 이 모듈을 거친다.

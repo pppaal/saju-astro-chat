@@ -3,12 +3,14 @@
  *
  * - /ko · /ko/ · /ko/* 는 영어 URL 로 308(쿼리 유지, ?lang/?locale 핀만 제거). /ko/api/* 는 손대지 않는다.
  * - ?lang=ko · ?locale=ko · locale=ko 쿠키 · Accept-Language ko 는 무시 → x-locale/Content-Language 'en'.
- * - 저장된 locale=ko 쿠키는 en 으로 덮어쓴다.
+ * - locale 쿠키는 쓰지도 덮어쓰지도 않는다 — 저장된 locale=ko 는 그대로 남아(무시되다가) KO 를
+ *   다시 켜면 다시 유효해진다. 아래 'switch flip' 블록이 켠 뒤 ko 로 돌아오는지 지킨다.
+ * - /ko//evil.com 같은 이중 슬래시는 접어서 같은 오리진 경로로만 리다이렉트한다(오픈 리다이렉트 방지).
  * - 리다이렉트 목적지를 다시 proxy 에 넣어도 또 리다이렉트되지 않는다(루프 없음).
  * 한국어 재활성화(KO_ENABLED=true) 경로는 tests/proxy.test.ts 가 스위치를 켜서 지킨다.
  */
 
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 import { proxy } from '@/proxy'
 import { KO_ENABLED } from '@/i18n/localeSwitch'
@@ -126,6 +128,34 @@ describe('proxy — EN-only: /ko URLs redirect permanently to the English path',
     expect(location(res).pathname).toBe('/')
   })
 
+  it('/ko//evil.com stays on this origin (repeated slashes collapsed, no protocol-relative Location)', () => {
+    // Next 는 같은 호스트 Location 을 상대경로로 줄인다 — 경로가 '//evil.com' 이면 그게 그대로
+    // 프로토콜 상대 URL 이 되어 외부로 나간다. 목적지 경로는 반드시 단일 슬래시로 시작해야 한다.
+    for (const [from, to] of [
+      ['/ko//evil.com', '/evil.com'],
+      ['/ko///evil.com/x?y=1', '/evil.com/x?y=1'],
+      ['/ko/\\evil.com', '/evil.com'],
+      ['/ko//\\evil.com', '/evil.com'],
+      ['/ko//', '/'],
+    ] as const) {
+      const res = proxy(req(from, { headers: { accept: 'text/html' } }))
+      expect(res.status).toBe(308)
+      const raw = res.headers.get('location')!
+      expect(raw).toBe(`${ORIGIN}${to}`)
+      const loc = new URL(raw)
+      expect(loc.origin).toBe(ORIGIN)
+      expect(loc.pathname.startsWith('//')).toBe(false)
+      expect(loc.pathname.includes('\\')).toBe(false)
+    }
+  })
+
+  it('/ko//api/* is treated as an API path after collapsing (no redirect, no rewrite)', () => {
+    const res = proxy(req('/ko//api/health', { headers: { accept: 'text/html' } }))
+    expect(res.status).not.toBe(308)
+    expect(res.headers.get('location')).toBeNull()
+    expect(res.headers.get('x-middleware-rewrite')).toBeNull()
+  })
+
   it('/korea-page-like prefixes are untouched', () => {
     const res = proxy(req('/korea-page', { headers: { accept: 'text/html' } }))
     expect(res.status).not.toBe(308)
@@ -134,20 +164,20 @@ describe('proxy — EN-only: /ko URLs redirect permanently to the English path',
 })
 
 describe('proxy — EN-only: every locale signal resolves to en', () => {
-  it('Accept-Language ko → en (Content-Language / x-locale / cookie)', () => {
+  it('Accept-Language ko → en (Content-Language / x-locale), and no locale cookie is set', () => {
     const res = proxy(
       req('/', { headers: { accept: 'text/html', 'accept-language': 'ko-KR,ko;q=0.9' } })
     )
     expect(res.headers.get('Content-Language')).toBe('en')
     expect(forwardedLocale(res)).toBe('en')
-    expect(res.cookies.get('locale')?.value).toBe('en')
+    expect(res.cookies.get('locale')).toBeUndefined()
   })
 
-  it('a stored locale=ko cookie is ignored and overwritten with en', () => {
+  it('a stored locale=ko cookie is ignored but not overwritten', () => {
     const res = proxy(req('/', { headers: { accept: 'text/html' }, cookies: { locale: 'ko' } }))
     expect(res.headers.get('Content-Language')).toBe('en')
     expect(forwardedLocale(res)).toBe('en')
-    expect(res.cookies.get('locale')?.value).toBe('en')
+    expect(res.cookies.get('locale')).toBeUndefined()
   })
 
   it('ko cookie + Accept-Language ko together still give en', () => {
@@ -159,7 +189,7 @@ describe('proxy — EN-only: every locale signal resolves to en', () => {
     )
     expect(res.status).not.toBe(308)
     expect(forwardedLocale(res)).toBe('en')
-    expect(res.cookies.get('locale')?.value).toBe('en')
+    expect(res.cookies.get('locale')).toBeUndefined()
   })
 
   it('a stored locale=en cookie is kept (no Set-Cookie churn)', () => {
@@ -175,11 +205,60 @@ describe('proxy — EN-only: every locale signal resolves to en', () => {
     expect(res.status).not.toBe(308)
     expect(res.headers.get('Content-Language')).toBe('en')
     expect(forwardedLocale(res)).toBe('en')
-    expect(res.cookies.get('locale')?.value).toBe('en')
+    expect(res.cookies.get('locale')).toBeUndefined()
   })
 
   it('?locale=ko on an RSC request is ignored', () => {
     const res = proxy(req('/pricing?locale=ko', { headers: { rsc: '1' } }))
     expect(forwardedLocale(res)).toBe('en')
+  })
+})
+
+// 스위치를 다시 켰을 때(KO_SWITCH=true) 영어 전용 기간의 방문자가 한국어로 돌아오는지 —
+// 영어 전용 중 proxy 가 남긴 쿠키(이제는 없음)를 그대로 들고 KO-on proxy 로 다시 요청한다.
+describe('proxy — switch flip after EN-only visits restores Korean', () => {
+  async function loadKoOnProxy() {
+    vi.resetModules()
+    vi.doMock('@/i18n/localeSwitch', async (importOriginal) => {
+      const m = await importOriginal<typeof import('@/i18n/localeSwitch')>()
+      return { ...m, ...m.createLocalePolicy(true) }
+    })
+    try {
+      return (await import('@/proxy')).proxy
+    } finally {
+      vi.doUnmock('@/i18n/localeSwitch')
+    }
+  }
+
+  /** 브라우저처럼: 요청 때 보낸 쿠키 + 응답 Set-Cookie 를 합친 다음 요청용 쿠키. */
+  function carried(sent: Record<string, string>, res: ReturnType<typeof proxy>) {
+    const jar: Record<string, string> = { ...sent }
+    for (const c of res.cookies.getAll()) jar[c.name] = c.value
+    return jar
+  }
+
+  it('Accept-Language ko visitor with no cookie: EN now, ko after the flip', async () => {
+    const headers = { accept: 'text/html', 'accept-language': 'ko-KR,ko;q=0.9' }
+    const enRes = proxy(req('/', { headers }))
+    expect(enRes.headers.get('Content-Language')).toBe('en')
+    const jar = carried({}, enRes)
+    expect(jar.locale).toBeUndefined()
+
+    const koOnProxy = await loadKoOnProxy()
+    const koRes = koOnProxy(req('/', { headers, cookies: jar }))
+    expect(koRes.headers.get('Content-Language')).toBe('ko')
+    expect(forwardedLocale(koRes)).toBe('ko')
+  })
+
+  it('a visitor who had picked ko keeps locale=ko through EN-only and gets ko after the flip', async () => {
+    const headers = { accept: 'text/html', 'accept-language': 'en-US,en;q=0.9' }
+    const enRes = proxy(req('/tarot', { headers, cookies: { locale: 'ko' } }))
+    expect(enRes.headers.get('Content-Language')).toBe('en')
+    const jar = carried({ locale: 'ko' }, enRes)
+    expect(jar.locale).toBe('ko')
+
+    const koOnProxy = await loadKoOnProxy()
+    const koRes = koOnProxy(req('/tarot', { headers, cookies: jar }))
+    expect(koRes.headers.get('Content-Language')).toBe('ko')
   })
 })

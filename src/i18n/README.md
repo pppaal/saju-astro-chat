@@ -113,18 +113,25 @@ is the single switch:
 
 Everything that decides a locale goes through it:
 
-| Surface                                                                                                  | While KO is off                                                                                                                                                                        |
-| -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/proxy.ts`                                                                                           | `/ko`, `/ko/` and `/ko/*` → **308** to the English path (query kept, `lang`/`locale` dropped; `/ko/api/*` untouched). `x-locale` is `en`; a stored `locale=ko` cookie becomes `en`. |
-| `detectServerLocale` · `getServerLocale` · root layout · `/free` · integrated report · `I18nProvider`    | Always `en`; `setLocale('ko')` is a no-op.                                                                                                                                             |
-| API inputs (`extractLocale`, counselor/compat `lang`, tarot `language`, astrology `locale`, social card) | A client sending `ko` still gets EN prompts, labels and error messages.                                                                                                                |
-| Prisma `locale` columns (`PushSubscription`, `CounselorChatSession`, `TarotReading`)                     | Writers store `en`; push readers send English to legacy `'ko'` rows (the `"ko"` column default is legacy — no migration).                                                              |
-| Share links (`createShareLink`, `/r/[token]` page + OG)                                                  | `isKo` is stored as `false`; old Korean shares render English UI copy (the stored user text is unchanged).                                                                            |
-| SEO (`sitemap.ts`, `robots.ts`, `SEO.tsx`, root layout, blog, indexnow, manifest)                        | English URLs only, hreflang `en-US` + `x-default`, `og:locale` `en_US`, no `/ko` entries.                                                                                             |
-| UI                                                                                                       | The EN/KO toggle (GlobalHeader, AppShell, home header, calendar topbar) is hidden; the components stay.                                                                                |
+| Surface                                                                                                  | While KO is off                                                                                                                                                                     |
+| -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/proxy.ts`                                                                                           | `/ko`, `/ko/` and `/ko/*` → **308** to the English path (query kept, `lang`/`locale` dropped; `/ko/api/*` untouched). `x-locale` is `en`; the `locale` cookie is never set (below). |
+| `detectServerLocale` · `getServerLocale` · root layout · `/free` · integrated report · `I18nProvider`    | Always `en`; `setLocale('ko')` is a no-op.                                                                                                                                          |
+| API inputs (`extractLocale`, counselor/compat `lang`, tarot `language`, astrology `locale`, social card) | A client sending `ko` still gets EN prompts, labels and error messages.                                                                                                             |
+| Prisma `locale` columns (`PushSubscription`, `CounselorChatSession`, `TarotReading`)                     | Writers store `en`; push readers send English to legacy `'ko'` rows (the `"ko"` column default is legacy — no migration).                                                           |
+| Share links (`createShareLink`, `/r/[token]` page + OG)                                                  | `isKo` is stored as `false`; old Korean shares render English UI copy (the stored user text is unchanged).                                                                          |
+| SEO (`sitemap.ts`, `robots.ts`, `SEO.tsx`, root layout, blog, indexnow, manifest)                        | English URLs only, hreflang `en-US` + `x-default`, `og:locale` `en_US`, no `/ko` entries.                                                                                           |
+| UI                                                                                                       | The EN/KO toggle (GlobalHeader, AppShell, home header, calendar topbar) is hidden; the components stay.                                                                             |
 
 Payments are not locale-driven: checkout uses one Stripe Price per pack, so the switch never
 changes what a user is charged. Only the on-screen price label (₩ / $) follows the client locale.
+
+While KO is off, neither the proxy nor `I18nProvider` persists the locale (no `locale` cookie,
+no `localStorage.locale`), and a stored `locale=ko` is left in place. Every reader goes through
+the switch, so a leftover `ko` is ignored now and counts again after re-enabling. Writing
+`locale=en` here would pin EN-only-era visitors to English after the flip. `public/manifest.json`
+`"lang": "en"` is static on purpose (the manifest's name and description are English) and is not
+driven by the switch.
 
 Korean strings, `ko/` dictionaries and KO components are **kept**. To re-enable Korean, set
 `KO_SWITCH = true` in `localeSwitch.ts`. Tests cover both sides: `tests/i18n/enOnly.*.test.ts`,

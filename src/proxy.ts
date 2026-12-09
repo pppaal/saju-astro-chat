@@ -116,8 +116,8 @@ function isBlockedServicePath(pathname: string): boolean {
 
 // ── Locale detection ──
 // 서빙 로케일 판정은 i18n/localeSwitch(KO_ENABLED) 한 곳에서 — KO 비활성이면 isLocaleEnabled
-// 가 'en' 만 통과시켜 ?lang=ko · locale=ko 쿠키 · Accept-Language ko 가 전부 무시되고,
-// ko 쿠키는 아래에서 en 으로 덮어써진다.
+// 가 'en' 만 통과시켜 ?lang=ko · locale=ko 쿠키 · Accept-Language ko 가 전부 무시된다.
+// 영어 전용 중엔 locale 쿠키를 쓰지도 덮어쓰지도 않는다(아래 Set-Cookie 참고).
 const LOCALE_COOKIE = 'locale'
 const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365 // 1 year
 
@@ -131,7 +131,11 @@ const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365 // 1 year
 function stripKoPrefix(pathname: string): string | null {
   if (pathname === '/ko') return '/'
   if (pathname.startsWith('/ko/')) {
-    const rest = pathname.slice(3)
+    // 연속 슬래시(·역슬래시)는 하나로 접는다. '/ko//evil.com' 의 나머지 '//evil.com' 을 그대로
+    // 리다이렉트 경로로 쓰면 Next 가 같은 호스트 Location 을 상대경로 '//evil.com' 으로 줄이고,
+    // 브라우저는 그걸 프로토콜 상대 URL(외부 사이트)로 읽는다 — 오픈 리다이렉트. API 판정도
+    // 접은 뒤에 해야 '/ko//api/...' 가 API 가드를 비껴가지 않는다.
+    const rest = pathname.slice(3).replace(/[\\/]+/g, '/')
     // API 는 로케일 프리픽스 대상이 아님 — 리라이트하면 CSRF 게이트를 우회한다
     if (rest === '/api' || rest.startsWith('/api/')) return null
     return rest
@@ -278,8 +282,11 @@ export function proxy(request: NextRequest) {
   // Tell crawlers/CDNs the same URL serves different content per cookie
   response.headers.set('Vary', 'Cookie, Accept-Language')
 
-  // Persist detected locale on first visit so SSR + client agree from now on
-  if (!fromCookie) {
+  // Persist detected locale on first visit so SSR + client agree from now on.
+  // 영어 전용 중엔 저장하지 않는다 — 모든 판독부가 스위치를 거쳐 어차피 'en' 이고, 여기서
+  // locale=en(1년)을 심거나 기존 locale=ko 를 덮어쓰면 KO 를 다시 켰을 때 그 방문자들이
+  // Accept-Language·예전 선택과 무관하게 영어에 묶인다(스위치를 켜도 예전 동작이 안 돌아옴).
+  if (KO_ENABLED && !fromCookie) {
     response.cookies.set(LOCALE_COOKIE, locale, {
       maxAge: LOCALE_COOKIE_MAX_AGE,
       path: '/',

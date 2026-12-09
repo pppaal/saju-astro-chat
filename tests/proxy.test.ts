@@ -248,6 +248,17 @@ describe('proxy — /ko 경로 프리픽스 (한국어 고유 URL)', () => {
     expect(res.headers.get('x-middleware-rewrite')).toBeNull()
   })
 
+  it('/ko//evil.com 은 슬래시를 접어 같은 오리진의 /evil.com 으로만 리라이트한다', () => {
+    const res = proxy(req('/ko//evil.com', { headers: { accept: 'text/html' } }))
+    expect(res.headers.get('location')).toBeNull()
+    expect(res.headers.get('x-middleware-rewrite')).toBe(`${ORIGIN}/evil.com`)
+  })
+
+  it('/ko//api/* 도 접은 뒤 API 로 판정해 리라이트하지 않는다', () => {
+    const res = proxy(req('/ko//api/saju', { headers: { accept: 'text/html' } }))
+    expect(res.headers.get('x-middleware-rewrite')).toBeNull()
+  })
+
   it('/korea-page 같은 유사 프리픽스는 건드리지 않는다', () => {
     const res = proxy(
       req('/korea-page', { headers: { accept: 'text/html', 'accept-language': 'en-US' } })

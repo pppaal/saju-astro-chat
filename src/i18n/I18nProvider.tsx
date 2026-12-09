@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { allExtensions } from '@/lib/i18n/extensions'
 import { repairMojibakeText } from '@/lib/text/mojibake'
-import { enabledLocale, isLocaleEnabled } from './localeSwitch'
+import { KO_ENABLED, enabledLocale, isLocaleEnabled } from './localeSwitch'
 
 type Locale = 'en' | 'ko'
 type DictValue = Record<string, unknown>
@@ -294,6 +294,10 @@ function readCookieLocale(): Locale | null {
 
 function writeCookieLocale(locale: Locale) {
   if (typeof document === 'undefined') return
+  // 영어 전용 중엔 쿠키를 쓰지도 덮어쓰지도 않는다(proxy 와 같은 규칙) — 여기서 locale=en(1년)을
+  // 심으면 KO 를 다시 켰을 때 그 방문자가 영어에 묶이고, 남아 있는 locale=ko 는 스위치가 꺼진
+  // 동안 어차피 모든 판독부에서 무시된다.
+  if (!KO_ENABLED) return
   // 1 year, lax — matches middleware
   document.cookie = `locale=${locale}; max-age=${60 * 60 * 24 * 365}; path=/; samesite=lax`
 }
@@ -354,9 +358,11 @@ export function I18nProvider({
   // Sync locale to cookie + html lang
   useEffect(() => {
     writeCookieLocale(locale)
-    try {
-      localStorage.setItem('locale', locale)
-    } catch {}
+    if (KO_ENABLED) {
+      try {
+        localStorage.setItem('locale', locale)
+      } catch {}
+    }
     if (typeof document !== 'undefined') {
       document.documentElement.lang = locale
       document.documentElement.dir = isRtl(locale) ? 'rtl' : 'ltr'
