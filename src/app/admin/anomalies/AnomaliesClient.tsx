@@ -228,7 +228,7 @@ export default function AnomaliesClient() {
               자동 경보 기준: 아무 {data.thresholds.windowHours}시간 안에 소비{' '}
               <b className="font-mono">{num(data.thresholds.consume)}</b> 이상 또는 무료 수령{' '}
               <b className="font-mono">{num(data.thresholds.freeGrant)}</b> 이상 (크론이 하루 한 번
-              점검).{' '}
+              점검, 지난 점검 이후 끝나는 창까지 보므로 24시간 보기보다 최대 하루 더 거슬러 봄).{' '}
               {data.rangeDays * 24 === data.thresholds.windowHours
                 ? '기준 이상인 행은 빨갛게 표시합니다.'
                 : `${rangeLabel(Math.max(1, Math.round(data.thresholds.windowHours / 24)))} 보기에서 기준 초과 행이 표시됩니다.`}

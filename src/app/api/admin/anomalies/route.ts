@@ -12,6 +12,9 @@
  * 화면의 24시간 보기에서 기준 초과 행을 표시하기 위함.
  *
  * 무료 수령은 출처별로 나눈다(운영자 지급 gift·promotion / 추천 / 가입 보너스).
+ * lot·회수 집계는 크론과 같은 함수(@/lib/admin/anomaly loadFreeGrantLots)를 쓰고,
+ * 순위 값(granted)은 크론 경보 합계와 같은 정의(countsAsFreeGrant: 가입 보너스 제외,
+ * 회수분 차감)다 — 24시간 보기에서 기준 초과로 표시되는 유저 = 크론이 경보하는 유저.
  *  - 가입 보너스(5)만 받은 유저는 목록에서 뺀다 — 30일 목록의 대부분이 이들이라
  *    정작 볼 유저가 묻혔다. 인원수는 signupOnlyCount 로 따로 준다.
  *  - 환불로 회수된 lot(추천 보상 회수 등)은 회수분(REVOKE metadata.purchaseId)을 뺀다.
@@ -33,7 +36,7 @@ import {
 import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
 import { adminDaysQuerySchema, formatZodErrors } from '@/lib/api/zodValidation'
-import { getAnomalyThresholds } from '@/lib/admin/anomaly'
+import { countsAsFreeGrant, getAnomalyThresholds, loadFreeGrantLots } from '@/lib/admin/anomaly'
 
 export const dynamic = 'force-dynamic'
 
@@ -66,25 +69,19 @@ export const GET = withApiMiddleware(
         )
       }
       const { days } = parsedQuery.data
-      const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000)
+      // 롤링 N×24h — 자동 경보 기준이 "아무 24시간"이라 24시간 보기가 그 창과 같아야 한다.
+      const now = new Date()
+      const since = new Date(now.getTime() - days * 24 * 60 * 60 * 1000)
 
-      const [consumeGroups, freeLots, revokes] = await Promise.all([
+      const [consumeGroups, freeLots] = await Promise.all([
         // 소비: CONSUME 은 amount 음수, REFUND(서비스 오류 환급)는 양수.
         prisma.creditTransaction.groupBy({
           by: ['userId', 'type'],
           where: { type: { in: ['CONSUME', 'REFUND'] }, createdAt: { gte: since } },
           _sum: { amount: true },
         }),
-        // 무료 지급/보너스: 실결제(stripePaymentId) 가 아닌 발행.
-        prisma.bonusCreditPurchase.findMany({
-          where: { stripePaymentId: null, createdAt: { gte: since } },
-          select: { id: true, userId: true, amount: true, source: true },
-        }),
-        // 회수(REVOKE) — 무료 lot 이 회수된 양을 metadata.purchaseId 로 찾는다.
-        prisma.creditTransaction.findMany({
-          where: { type: 'REVOKE', createdAt: { gte: since } },
-          select: { amount: true, metadata: true },
-        }),
+        // 무료 지급/보너스(실결제 아님) lot 과 회수분 — 크론과 같은 함수.
+        loadFreeGrantLots(since),
       ])
 
       // 필터(>0) 후 전체 모수를 먼저 잡고 slice — "TOP N / 전체 M" 표기를 위해
@@ -101,20 +98,11 @@ export const GET = withApiMiddleware(
         .sort((a, b) => b.consumed - a.consumed)
       const topConsumersRaw = consumersFiltered.slice(0, TOP_N)
 
-      const revokedByLot = new Map<string, number>()
-      for (const r of revokes) {
-        const meta = r.metadata
-        const lotId =
-          meta && typeof meta === 'object' && !Array.isArray(meta)
-            ? (meta as Record<string, unknown>).purchaseId
-            : null
-        if (typeof lotId === 'string')
-          revokedByLot.set(lotId, (revokedByLot.get(lotId) ?? 0) + Math.abs(r.amount))
-      }
       const grantByUser = new Map<
         string,
         { admin: number; referral: number; signup: number; other: number; revoked: number }
       >()
+      const countedByUser = new Map<string, number>()
       for (const lot of freeLots) {
         const cur = grantByUser.get(lot.userId) ?? {
           admin: 0,
@@ -123,19 +111,20 @@ export const GET = withApiMiddleware(
           other: 0,
           revoked: 0,
         }
-        const revoked = Math.min(lot.amount, revokedByLot.get(lot.id) ?? 0)
-        const net = lot.amount - revoked
-        cur.revoked += revoked
+        const net = lot.net
+        cur.revoked += lot.revoked
         if (lot.source === 'gift' || lot.source === 'promotion') cur.admin += net
         else if (lot.source === 'referral') cur.referral += net
         else if (lot.source === 'signup') cur.signup += net
         else cur.other += net
         grantByUser.set(lot.userId, cur)
+        if (countsAsFreeGrant(lot.source))
+          countedByUser.set(lot.userId, (countedByUser.get(lot.userId) ?? 0) + net)
       }
-      // 순위 값 = 가입 보너스를 뺀 순수령(회수분 제외).
+      // 순위 값 = 크론 경보와 같은 무료 수령(countsAsFreeGrant: 가입 보너스 제외, 회수분 차감).
       const grantRows = Array.from(grantByUser, ([userId, b]) => ({
         userId,
-        granted: b.admin + b.referral + b.other,
+        granted: countedByUser.get(userId) ?? 0,
         grantBreakdown: b,
       }))
       const grantedFiltered = grantRows

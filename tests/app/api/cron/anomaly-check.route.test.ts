@@ -54,11 +54,18 @@ describe('/api/cron/anomaly-check privacy', () => {
     vi.mocked(prisma.bonusCreditPurchase.groupBy).mockResolvedValue([
       { userId: 'cuser41ghijkl', _sum: { amount: 550 } },
     ] as any)
-    vi.mocked(prisma.creditTransaction.findMany).mockResolvedValue([
-      { userId: 'cuser13abcdef', createdAt: new Date(), amount: -1150 },
-    ] as any)
+    vi.mocked(prisma.creditTransaction.findMany).mockImplementation((async (args: any) =>
+      args?.where?.type === 'REVOKE'
+        ? []
+        : [{ userId: 'cuser13abcdef', createdAt: new Date(), amount: -1150 }]) as any)
     vi.mocked(prisma.bonusCreditPurchase.findMany).mockResolvedValue([
-      { userId: 'cuser41ghijkl', createdAt: new Date(), amount: 550 },
+      {
+        id: 'lot41',
+        userId: 'cuser41ghijkl',
+        createdAt: new Date(),
+        amount: 550,
+        source: 'promotion',
+      },
     ] as any)
   })
   afterEach(() => {
@@ -141,9 +148,9 @@ describe('/api/cron/anomaly-check window', () => {
     ] as any)
     const body = await (await call()).json()
     expect(body.breaches).toBe(1)
-    // lookback = 24h 창 + 24h 실행 간격
+    // lookback = 24h 창 + 24h 실행 간격 + 2h 실행 흔들림 여유
     const where = vi.mocked(prisma.creditTransaction.groupBy).mock.calls[0][0] as any
-    expect(where.where.createdAt.gte.toISOString()).toBe('2026-12-08T06:00:00.000Z')
+    expect(where.where.createdAt.gte.toISOString()).toBe('2026-12-08T04:00:00.000Z')
     const issue = vi.mocked(createGithubIssue).mock.calls[0][0]
     expect(issue.body).toContain('1150 (threshold 1000)')
   })
@@ -173,5 +180,79 @@ describe('/api/cron/anomaly-check window', () => {
     const body = await (await call()).json()
     expect(body.failed).toBe(1)
     expect(cacheSet).not.toHaveBeenCalled()
+  })
+})
+
+describe('/api/cron/anomaly-check daily runs and dedupe', () => {
+  const store = new Map<string, unknown>()
+  const consume: { userId: string; createdAt: Date; amount: number }[] = []
+  const at = (iso: string, amount: number) =>
+    consume.push({ userId: 'cuser13abcdef', createdAt: new Date(iso), amount: -amount })
+
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    store.clear()
+    consume.length = 0
+    process.env.CRON_SECRET = SECRET
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const cache = await import('@/lib/cache/redis-cache')
+    vi.mocked(cache.cacheGet).mockImplementation((async (k: string) => store.get(k) ?? null) as any)
+    vi.mocked(cache.cacheSet).mockImplementation((async (k: string, v: unknown) => {
+      store.set(k, v)
+      return true
+    }) as any)
+    const inWindow = (args: any) => consume.filter((r) => r.createdAt >= args.where.createdAt.gte)
+    vi.mocked(prisma.creditTransaction.groupBy).mockImplementation((async (args: any) => {
+      const rows = inWindow(args)
+      return rows.length
+        ? [{ userId: 'cuser13abcdef', _sum: { amount: rows.reduce((s, r) => s + r.amount, 0) } }]
+        : []
+    }) as any)
+    vi.mocked(prisma.creditTransaction.findMany).mockImplementation((async (args: any) =>
+      args.where.type === 'REVOKE' ? [] : inWindow(args)) as any)
+    vi.mocked(prisma.bonusCreditPurchase.findMany).mockResolvedValue([] as any)
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    delete process.env.CRON_SECRET
+  })
+
+  const runAt = async (iso: string) => {
+    vi.setSystemTime(new Date(iso))
+    return (await call()).json()
+  }
+
+  it('files again the next day when the user is still over the threshold', async () => {
+    at('2026-12-09T04:00:00Z', 600)
+    at('2026-12-09T05:00:00Z', 600)
+    expect(await runAt('2026-12-09T06:00:00Z')).toMatchObject({ breaches: 1, filed: 1 })
+    // 다음 날도 기준 이상을 계속 쓴다 → 같은 유저라도 다시 경보(예전 48h TTL 은 막았다)
+    at('2026-12-10T02:00:00Z', 700)
+    at('2026-12-10T05:00:00Z', 700)
+    expect(await runAt('2026-12-10T06:00:00Z')).toMatchObject({ breaches: 1, filed: 1 })
+    expect(createGithubIssue).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not re-file yesterday’s burst when nothing new happened', async () => {
+    at('2026-12-09T04:00:00Z', 600)
+    at('2026-12-09T05:00:00Z', 600)
+    expect(await runAt('2026-12-09T06:00:00Z')).toMatchObject({ filed: 1 })
+    // 실행 흔들림(다음 실행이 1시간 늦음)이어도 같은 폭주를 두 번 올리지 않는다.
+    expect(await runAt('2026-12-10T06:59:00Z')).toMatchObject({ filed: 0 })
+    expect(createGithubIssue).toHaveBeenCalledTimes(1)
+  })
+
+  it('catches a burst that ends between two late or early runs', async () => {
+    // 전날 실행이 06:59 에 돌았고 다음 실행이 06:00 → 실행 사이 23h01m. 그 사이
+    // 끝난 폭주는 다음 실행이 본다.
+    expect(await runAt('2026-12-09T06:59:00Z')).toMatchObject({ breaches: 0 })
+    at('2026-12-09T07:10:00Z', 1200)
+    expect(await runAt('2026-12-10T06:00:00Z')).toMatchObject({ breaches: 1, filed: 1 })
+  })
+
+  it('treats a second run on the same day as a duplicate', async () => {
+    at('2026-12-09T05:00:00Z', 1200)
+    expect(await runAt('2026-12-09T06:00:00Z')).toMatchObject({ filed: 1 })
+    expect(await runAt('2026-12-09T06:30:00Z')).toMatchObject({ filed: 0, duplicate: 1 })
   })
 })
