@@ -113,7 +113,7 @@ describe('VisitorsClient', () => {
       .filter(Boolean)
     expect(labels.length).toBeLessThanOrEqual(9)
     expect(labels[labels.length - 1]).toBe('12-09')
-    expect(screen.getByTestId('daily-scroller').scrollLeft).toBe(838)
+    await waitFor(() => expect(screen.getByTestId('daily-scroller').scrollLeft).toBe(838))
     scrollWidth.mockRestore()
   })
 

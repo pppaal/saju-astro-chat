@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { formatKstDate } from '@/lib/admin/formatKst'
 
 interface DailyRow {
@@ -95,8 +95,9 @@ export default function VisitorsClient() {
   const dailyLabelStep = data ? Math.max(1, Math.ceil(data.daily.length / 8)) : 1
 
   // 일별 차트는 막대가 많으면 가로 스크롤 — 가장 최근 날이 보이도록 오른쪽 끝에서 시작.
+  // layout effect: 그리기 전에 스크롤해 왼쪽 끝이 한 번 보였다가 튀는 일이 없다.
   const dailyScrollRef = useRef<HTMLDivElement | null>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = dailyScrollRef.current
     if (el) el.scrollLeft = el.scrollWidth
   }, [data])
