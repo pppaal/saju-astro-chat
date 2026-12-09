@@ -23,6 +23,7 @@ import {
 import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
 import type { Prisma } from '@prisma/client'
+import { BUSINESS_TZ_LABEL, kstStartOfDay, kstWindowStart } from '@/lib/admin/businessDay'
 
 export const dynamic = 'force-dynamic'
 
@@ -47,16 +48,15 @@ export const GET = withApiMiddleware(
         )
       }
 
+      // overview 카드와 같은 한국시간(KST) 영업일 경계.
       const now = new Date()
-      const startOfToday = new Date(now)
-      startOfToday.setHours(0, 0, 0, 0)
       const since =
         window === 'today'
-          ? startOfToday
+          ? kstStartOfDay(now)
           : window === '7d'
-            ? new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
+            ? kstWindowStart(7, now)
             : window === '30d'
-              ? new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
+              ? kstWindowStart(30, now)
               : null
       const where: Prisma.BonusCreditPurchaseWhereInput = since
         ? { ...paidWhere, createdAt: { gte: since } }
@@ -84,6 +84,7 @@ export const GET = withApiMiddleware(
 
       return apiSuccess({
         window,
+        timeZone: BUSINESS_TZ_LABEL,
         count,
         purchases: rows.map((r) => {
           const u = byId.get(r.userId)

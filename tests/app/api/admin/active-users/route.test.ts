@@ -105,13 +105,14 @@ describe('GET /api/admin/active-users', () => {
       expect(typeof data.users[0].lastActiveAt).toBe('string')
     })
 
-    it('only counts activity since the start of today', async () => {
+    it('only counts activity since the start of today (Korea time)', async () => {
       await GET(createRequest())
       const where = vi.mocked(prisma.tarotReading.groupBy).mock.calls[0][0] as any
       const since = new Date(where.where.createdAt.gte)
-      expect(since.getHours()).toBe(0)
-      expect(since.getMinutes()).toBe(0)
-      expect(since.getSeconds()).toBe(0)
+      // KST 자정 = UTC 15:00 (전날). 서버 TZ(UTC)와 무관하게 한국시간 경계.
+      expect((since.getTime() + 9 * 3600_000) % 86_400_000).toBe(0)
+      expect(Date.now() - since.getTime()).toBeLessThan(86_400_000)
+      expect(Date.now()).toBeGreaterThanOrEqual(since.getTime())
     })
 
     it('returns an empty list when nobody is active and does not query users', async () => {

@@ -20,14 +20,15 @@ import {
 } from '@/lib/api/middleware'
 import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
+import { kstStartOfDay } from '@/lib/admin/businessDay'
 
 export const dynamic = 'force-dynamic'
 
 export const GET = withApiMiddleware(
   async (_req: NextRequest, _context: ApiContext) => {
     try {
-      const startOfToday = new Date()
-      startOfToday.setHours(0, 0, 0, 0)
+      // overview 의 activeToday 와 같은 한국시간(KST) 자정 기준.
+      const startOfToday = kstStartOfDay(new Date())
       const where = { createdAt: { gte: startOfToday } }
 
       // overview 의 activeToday 와 동일 기준: 오늘 타로·상담 중 하나라도 한

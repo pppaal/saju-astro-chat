@@ -79,6 +79,9 @@ const SEGMENT_TITLE: Record<string, string> = {
   paying: '결제 유저',
 }
 
+// 어드민 표기 시간대 — API 의 "오늘"·일별 경계(@/lib/admin/businessDay)와 같은 한국시간.
+const KST = 'Asia/Seoul'
+
 function fmt(n: number | undefined): string {
   if (typeof n !== 'number' || !Number.isFinite(n)) return '—'
   return n.toLocaleString('ko-KR')
@@ -222,13 +225,16 @@ function UserListPanel({
                           ? new Date(u.lastActiveAt).toLocaleTimeString('ko-KR', {
                               hour: '2-digit',
                               minute: '2-digit',
+                              timeZone: KST,
                             })
                           : '—'}
                       </td>
                     </>
                   ) : (
                     <td className="px-4 py-2 text-right text-[13px] text-stone-500">
-                      {u.createdAt ? new Date(u.createdAt).toLocaleDateString('ko-KR') : '—'}
+                      {u.createdAt
+                        ? new Date(u.createdAt).toLocaleDateString('ko-KR', { timeZone: KST })
+                        : '—'}
                     </td>
                   )}
                 </tr>
@@ -322,7 +328,7 @@ function PurchaseListPanel({
                     +{fmt(p.amount)}
                   </td>
                   <td className="px-4 py-2 text-right text-[13px] text-stone-500">
-                    {new Date(p.createdAt).toLocaleString('ko-KR')}
+                    {new Date(p.createdAt).toLocaleString('ko-KR', { timeZone: KST })}
                   </td>
                 </tr>
               ))}
@@ -472,7 +478,7 @@ export default function AdminOverviewClient() {
           <h1 className="text-xl font-semibold tracking-tight text-stone-900">개요</h1>
           <p className="mt-1 text-sm text-stone-500">
             {data?.generatedAt
-              ? `기준 ${new Date(data.generatedAt).toLocaleString('ko-KR')}`
+              ? `기준 ${new Date(data.generatedAt).toLocaleString('ko-KR', { timeZone: KST })} · 오늘·최근 N일은 한국시간 기준(오늘 포함)`
               : '실시간 운영 지표'}
           </p>
         </div>
@@ -530,7 +536,7 @@ export default function AdminOverviewClient() {
             <section className="mb-8">
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">
-                  일별 신규 가입 (최근 30일)
+                  일별 신규 가입 (최근 30일 · 한국시간)
                 </h2>
                 <button
                   onClick={() => downloadCsv('signups-daily.csv', data.signupsDaily)}

@@ -111,6 +111,22 @@ describe('GET /api/admin/users-by', () => {
     expect(where.take).toBe(100)
   })
 
+  it('segment=today uses the Korea-time day (00:30 KST signup is today)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-09T12:07:00Z')) // 21:07 KST
+    try {
+      setupAdmin()
+      await GET(req('today'))
+      const where = vi.mocked(prisma.user.findMany).mock.calls[0][0] as any
+      const gte = where.where.AND[1].createdAt.gte as Date
+      expect(gte.toISOString()).toBe('2026-12-08T15:00:00.000Z')
+      expect(new Date('2026-12-08T15:30:00Z') >= gte).toBe(true) // TU118 00:30 KST
+      expect(new Date('2026-12-08T14:30:00Z') >= gte).toBe(false) // TU119 23:30 KST 전날
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('returns paying users from purchase groupBy', async () => {
     setupAdmin()
     const data = (await (await GET(req('paying'))).json()).data

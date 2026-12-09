@@ -22,6 +22,7 @@ import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
 import { realUserWhere } from '@/lib/admin/realUser'
 import type { Prisma } from '@prisma/client'
+import { kstStartOfDay, kstWindowStart } from '@/lib/admin/businessDay'
 
 export const dynamic = 'force-dynamic'
 
@@ -43,11 +44,11 @@ export const GET = withApiMiddleware(
         )
       }
 
+      // overview 카드와 같은 한국시간(KST) 영업일 경계.
       const now = new Date()
-      const startOfToday = new Date(now)
-      startOfToday.setHours(0, 0, 0, 0)
-      const last7d = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
-      const last30d = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
+      const startOfToday = kstStartOfDay(now)
+      const last7d = kstWindowStart(7, now)
+      const last30d = kstWindowStart(30, now)
 
       // 결제유저: 실결제(Stripe 표식 stripePaymentId 있음) distinct userId → 그
       // 회원들. source='purchase' 는 addBonusCredits 기본값이라 추천·지급도 섞임.

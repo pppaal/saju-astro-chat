@@ -113,7 +113,7 @@ describe('GET /api/admin/revenue', () => {
     expect(data.revenue.daily).toHaveLength(30)
     // R1 회귀: 마지막 버킷은 *오늘* 이어야 하고 오늘 매출이 거기 담겨야 한다.
     // (직전엔 버킷이 어제에서 끝나 오늘 매출이 차트에서 통째로 누락됐다.)
-    const todayKey = new Date().toISOString().slice(0, 10)
+    const todayKey = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10) // KST
     const last = data.revenue.daily[data.revenue.daily.length - 1]
     expect(last.date).toBe(todayKey)
     expect(last.krw).toBe(24900)
@@ -163,6 +163,43 @@ describe('GET /api/admin/revenue', () => {
     const admin = data.refunds.items.find((i: any) => i.reason === 'admin_refund')
     expect(admin).toMatchObject({ reasonLabel: '관리자 환불', krw: 12900 })
     expect(admin.actual).toEqual({ originalAmount: 999, refundAmount: 940, feeWithheld: 59 })
+  })
+
+  it('uses Korea-time days: today starts at KST midnight and the chart sums to the window', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    // 2026-12-09 20:47 KST
+    vi.setSystemTime(new Date('2026-12-09T11:47:00Z'))
+    try {
+      setupAdmin()
+      vi.mocked(prisma.bonusCreditPurchase.findMany).mockResolvedValue([
+        { amount: 8, createdAt: new Date('2026-12-08T15:40:00Z') }, // 00:40 KST today
+        { amount: 70, createdAt: new Date('2026-12-09T10:00:00Z') }, // 19:00 KST today
+        { amount: 30, createdAt: new Date('2026-12-02T22:30:00Z') }, // 12-03 07:30 KST (first day)
+        { amount: 30, createdAt: new Date('2026-12-02T23:06:00Z') }, // 12-03 08:06 KST (first day)
+      ] as any)
+      const data = (await (await GET(req('7'))).json()).data
+      // 윈도 시작 = 6일 전 KST 자정
+      const where = vi.mocked(prisma.bonusCreditPurchase.findMany).mock.calls[0][0] as any
+      expect(new Date(where.where.createdAt.gte).toISOString()).toBe('2026-12-02T15:00:00.000Z')
+      expect(data.timeZone).toBe('한국시간')
+      expect(data.revenue.todayKrw).toBe(2900 + 24900)
+      expect(data.revenue.daily.map((d: any) => d.date)).toEqual([
+        '2026-12-03',
+        '2026-12-04',
+        '2026-12-05',
+        '2026-12-06',
+        '2026-12-07',
+        '2026-12-08',
+        '2026-12-09',
+      ])
+      expect(data.revenue.daily[0]).toMatchObject({ krw: 12900 * 2, count: 2 })
+      const sumKrw = data.revenue.daily.reduce((s: number, d: any) => s + d.krw, 0)
+      const sumCount = data.revenue.daily.reduce((s: number, d: any) => s + d.count, 0)
+      expect(sumKrw).toBe(data.revenue.windowKrw)
+      expect(sumCount).toBe(data.revenue.purchaseCount)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('reports credit economy, consumed as absolute value', async () => {

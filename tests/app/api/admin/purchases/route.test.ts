@@ -126,6 +126,23 @@ describe('GET /api/admin/purchases', () => {
     expect(where.where.createdAt.gte).toBeInstanceOf(Date)
   })
 
+  it('window=today starts at Korea-time midnight (00:40 KST purchase is today)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-09T11:47:00Z')) // 20:47 KST
+    try {
+      setupAdmin()
+      const data = (await (await GET(req('today'))).json()).data
+      const where = vi.mocked(prisma.bonusCreditPurchase.findMany).mock.calls[0][0] as any
+      expect(where.where.createdAt.gte.toISOString()).toBe('2026-12-08T15:00:00.000Z')
+      expect(data.timeZone).toBe('한국시간')
+      await GET(req('7d'))
+      const w7 = vi.mocked(prisma.bonusCreditPurchase.findMany).mock.calls[1][0] as any
+      expect(w7.where.createdAt.gte.toISOString()).toBe('2026-12-02T15:00:00.000Z')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('does not filter createdAt for window=all', async () => {
     setupAdmin()
     await GET(req('all'))

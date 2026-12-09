@@ -21,6 +21,13 @@ import {
 import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
 import { realUserWhere } from '@/lib/admin/realUser'
+import {
+  BUSINESS_TZ_LABEL,
+  kstDayKey,
+  kstDayKeys,
+  kstStartOfDay,
+  kstWindowStart,
+} from '@/lib/admin/businessDay'
 
 export const dynamic = 'force-dynamic'
 
@@ -28,10 +35,11 @@ export const GET = withApiMiddleware(
   async (_req: NextRequest, _context: ApiContext) => {
     try {
       const now = new Date()
-      const startOfToday = new Date(now)
-      startOfToday.setHours(0, 0, 0, 0)
-      const last7d = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
-      const last30d = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
+      // 한국시간(KST) 영업일 기준 — "오늘" = KST 자정부터, "최근 N일" = 오늘 포함
+      // KST 달력일 N개. (서버는 UTC 라 setHours(0) 이면 KST 09:00 부터였다.)
+      const startOfToday = kstStartOfDay(now)
+      const last7d = kstWindowStart(7, now)
+      const last30d = kstWindowStart(30, now)
 
       // "실제 회원" 정의(realUserWhere) 는 @/lib/admin/realUser 로 공용화 —
       // 출처불명 껍데기(~41,500행)를 제외해 overview·users-by·funnel 이 같은
@@ -122,23 +130,18 @@ export const GET = withApiMiddleware(
         }),
       ])
 
-      // 최근 30일 일별 신규 가입 (빈 날도 0)
-      const signupStart = new Date(now)
-      signupStart.setHours(0, 0, 0, 0)
-      signupStart.setDate(signupStart.getDate() - 29)
+      // 최근 30일 일별 신규 가입 (빈 날도 0) — KST 날짜 버킷
       const signupMap = new Map<string, number>()
-      for (let i = 0; i < 30; i++) {
-        const d = new Date(signupStart.getTime() + i * 24 * 60 * 60 * 1000)
-        signupMap.set(d.toISOString().slice(0, 10), 0)
-      }
+      for (const k of kstDayKeys(30, now)) signupMap.set(k, 0)
       for (const u of signupRows) {
-        const k = u.createdAt.toISOString().slice(0, 10)
+        const k = kstDayKey(u.createdAt)
         if (signupMap.has(k)) signupMap.set(k, (signupMap.get(k) ?? 0) + 1)
       }
       const signupsDaily = Array.from(signupMap.entries()).map(([date, count]) => ({ date, count }))
 
       return apiSuccess({
         generatedAt: now.toISOString(),
+        timeZone: BUSINESS_TZ_LABEL,
         users: {
           total: usersTotal,
           today: usersToday,

@@ -22,6 +22,13 @@ import { logger } from '@/lib/logger'
 import { adminDaysQuerySchema, formatZodErrors } from '@/lib/api/zodValidation'
 import { CREDIT_PACKS, BASE_CREDIT_PRICE_KRW } from '@/lib/config/pricing'
 import { findPackRefunds, PACK_REFUND_REASON_LABEL } from '@/lib/admin/packRefunds'
+import {
+  BUSINESS_TZ_LABEL,
+  kstDayKey,
+  kstDayKeys,
+  kstStartOfDay,
+  kstWindowStart,
+} from '@/lib/admin/businessDay'
 
 export const dynamic = 'force-dynamic'
 
@@ -34,10 +41,6 @@ function creditsToKrw(credits: number): number {
 function packLabel(credits: number): string {
   const p = PACK_BY_CREDITS.get(credits)
   return p ? `${p.id} (${credits})` : `기타 (${credits})`
-}
-
-function dayKey(d: Date): string {
-  return d.toISOString().slice(0, 10)
 }
 
 export const GET = withApiMiddleware(
@@ -57,9 +60,11 @@ export const GET = withApiMiddleware(
       }
       const { days } = parsedQuery.data
       const now = new Date()
-      const since = new Date(now.getTime() - days * 24 * 60 * 60 * 1000)
-      const startOfToday = new Date(now)
-      startOfToday.setHours(0, 0, 0, 0)
+      // "오늘"·"최근 N일"·일별 버킷 모두 한국시간(KST) 달력일 기준. 윈도 =
+      // 오늘 포함 N개의 KST 날짜(N−1일 전 KST 자정부터) — 롤링 N×24h 였을 땐
+      // 첫날 일부 구매가 차트 버킷 밖으로 빠져 차트·CSV 합계가 상단과 어긋났다.
+      const since = kstWindowStart(days, now)
+      const startOfToday = kstStartOfDay(now)
 
       // 실결제 표식. source 기본값이 'purchase' 라 신뢰 불가 →
       // Stripe 결제 표식(stripePaymentId)이 있는 행만 '구매'로 본다.
@@ -113,16 +118,9 @@ export const GET = withApiMiddleware(
       )
       const creditsRefunded = refundList.reduce((s, r) => s + r.creditsRevoked, 0)
 
-      // 일별 매출 (빈 날도 0 으로 채움). 오늘을 마지막 버킷으로 days 일치 채운다.
-      // since(롤링 타임스탬프)에서 +i 로 채우면 마지막 버킷이 "어제"에서 끝나
-      // 오늘(dayKey(now)) 버킷이 아예 없어 오늘 매출이 차트에서 통째로 누락됐다 —
-      // todayKrw/windowKrw 합계와 차트가 어긋나 보이던 원인. now 를 끝점으로
-      // 거꾸로 채워 오늘을 반드시 포함시킨다.
+      // 일별 매출 (빈 날도 0 으로 채움) — 윈도와 같은 KST 날짜 N개, 오늘이 마지막.
       const dailyMap = new Map<string, { krw: number; count: number }>()
-      for (let i = days - 1; i >= 0; i--) {
-        const d = new Date(now.getTime() - i * 24 * 60 * 60 * 1000)
-        dailyMap.set(dayKey(d), { krw: 0, count: 0 })
-      }
+      for (const k of kstDayKeys(days, now)) dailyMap.set(k, { krw: 0, count: 0 })
       const packMap = new Map<number, { count: number; krw: number }>()
       let windowKrw = 0
       let todayKrw = 0
@@ -130,7 +128,7 @@ export const GET = withApiMiddleware(
         const krw = creditsToKrw(p.amount)
         windowKrw += krw
         if (p.createdAt >= startOfToday) todayKrw += krw
-        const k = dayKey(p.createdAt)
+        const k = kstDayKey(p.createdAt)
         const cur = dailyMap.get(k)
         if (cur) {
           cur.krw += krw
@@ -144,6 +142,9 @@ export const GET = withApiMiddleware(
 
       return apiSuccess({
         rangeDays: days,
+        // 일·윈도 경계 기준(화면 표기용).
+        timeZone: BUSINESS_TZ_LABEL,
+        since: since.toISOString(),
         revenue: {
           windowKrw, // 총매출(추정, 환불 전)
           netKrw: windowKrw - refundedKrw, // 순매출 = 총매출 − 기간 내 환불액

@@ -137,7 +137,7 @@ export default function RevenueClient() {
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-stone-900">매출 · 크레딧</h1>
           <p className="mt-1 text-sm text-stone-500">
-            크레딧팩 매출(추정) · 크레딧 경제 · 최근 {days}일 ·{' '}
+            크레딧팩 매출(추정) · 크레딧 경제 · 최근 {days}일(오늘 포함, 한국시간 기준) ·{' '}
             <a
               href="https://dashboard.stripe.com/balance/overview"
               target="_blank"
@@ -213,7 +213,7 @@ export default function RevenueClient() {
             <section className="mb-8">
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">
-                  일별 매출
+                  일별 매출 (한국시간)
                 </h2>
                 <CsvButton onClick={() => downloadCsv('revenue-daily.csv', data.revenue.daily)} />
               </div>

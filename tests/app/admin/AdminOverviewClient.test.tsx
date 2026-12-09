@@ -51,7 +51,7 @@ describe('AdminOverviewClient', () => {
     // Formatted metrics from various sections.
     expect(screen.getByText('총 회원')).toBeInTheDocument()
     expect(screen.getByText('555')).toBeInTheDocument() // outstanding credits
-    expect(screen.getByText('일별 신규 가입 (최근 30일)')).toBeInTheDocument()
+    expect(screen.getByText('일별 신규 가입 (최근 30일 · 한국시간)')).toBeInTheDocument()
     // Shortcut links rendered.
     expect(screen.getByText('유저 검색')).toBeInTheDocument()
   })
