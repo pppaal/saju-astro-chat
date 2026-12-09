@@ -31,7 +31,9 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   }
 
   return (
-    <div className="min-h-screen bg-stone-50 text-stone-900">
+    // data-clarity-mask: 세션 리플레이 도구가 혹시 로드돼 있어도 어드민 화면의
+    // 텍스트(고객 이메일·이름·결제 내역)는 가려서 기록하게 하는 2차 방어.
+    <div className="min-h-screen bg-stone-50 text-stone-900" data-clarity-mask="true">
       <AdminNav />
       <main className="mx-auto max-w-5xl px-5 py-8">{children}</main>
     </div>
