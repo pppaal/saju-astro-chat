@@ -95,8 +95,8 @@ const SIPSIN_LINES: Record<
 
 // 일지 충(冲) — 기본 조언 대신 주의 조언으로 교체.
 const CLASH_ADVICE: Record<PushLocale, string> = {
-  ko: '변수가 많은 날이니 중요한 결정은 하루 미루세요',
-  en: 'expect surprises, so push big decisions to tomorrow',
+  ko: '부딪힘이 생기기 쉬운 날이니 중요한 결정은 서두르지 마세요',
+  en: 'friction comes easily, so give big decisions an extra beat',
 }
 
 // 일지 육합(六合) — 관계운 보너스 조언으로 교체.

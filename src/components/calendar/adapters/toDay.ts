@@ -612,7 +612,7 @@ export const ONE_LINE_POOL = {
     ko: [
       '추진보다 정비가 어울리는 하루.',
       '한 박자 천천히 가면 탈이 없는 하루.',
-      '큰 결정은 하루 미뤄도 좋은 하루.',
+      '큰 결정은 서두르지 않아도 되는 하루.',
       '무리한 약속·지출은 접어두는 하루.',
       '부딪힘이 생기기 쉬우니 말은 둥글게.',
       '지키고 다듬는 데 힘을 쓰는 하루.',
@@ -620,7 +620,7 @@ export const ONE_LINE_POOL = {
     en: [
       'A day better for upkeep than pushing.',
       'Ease off a beat and the day stays smooth.',
-      'Big calls can wait a day.',
+      'Big calls can wait for a clearer day.',
       'Hold off on overreach and big spends.',
       'Friction comes easy — keep words soft.',
       'Spend today guarding and refining.',

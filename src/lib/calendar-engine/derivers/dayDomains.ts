@@ -139,8 +139,8 @@ const ADVICE: Record<SibsinCategory, Record<string, readonly Pair[]>> = {
         en: 'Momentum is with you — spend it on calls you can make alone, and cut down on clash points.',
       },
       {
-        ko: '내가 책임지는 일에 강한 날 — 밀린 단독 과제를 끝내 두고, 동료와의 영역 다툼은 내일로 미루세요.',
-        en: 'Strong on work you own — clear a backlogged solo task and leave any turf dispute with a colleague for tomorrow.',
+        ko: '내가 책임지는 일에 강한 날 — 밀린 단독 과제를 끝내 두고, 동료와의 영역 다툼은 나중으로 미루세요.',
+        en: 'Strong on work you own — clear a backlogged solo task and leave any turf dispute with a colleague for later.',
       },
       {
         ko: '독립적으로 치고 나가기 좋은 날. 결재·승인 기다리는 일보다 내 선에서 끝낼 일을 먼저 잡고, 고집 부려 적 만들지 마세요.',
