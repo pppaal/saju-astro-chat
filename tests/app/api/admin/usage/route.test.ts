@@ -156,12 +156,37 @@ describe('GET /api/admin/usage', () => {
       expect(data.hourly[0]).toEqual({ hour: 0, counselor: 0, tarot: 0, total: 0 })
     })
 
-    it('merges daily rows by date and sorts ascending', async () => {
-      const data = (await (await GET(createRequest())).json()).data
-      expect(data.daily).toEqual([
-        { day: '2026-05-01', counselor: 5, tarot: 2, total: 7 },
-        { day: '2026-05-02', counselor: 1, tarot: 0, total: 1 },
-      ])
+    it('merges daily rows by KST date and zero-fills every day in the window', async () => {
+      // 2026-05-02 12:00 KST 로 고정 — 30일 윈도 = 04-03 ~ 05-02 (KST 달력일 30개).
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-05-02T03:00:00Z'))
+      try {
+        const data = (await (await GET(createRequest())).json()).data
+        expect(data.daily).toHaveLength(30)
+        expect(data.daily[0]).toEqual({ day: '2026-04-03', counselor: 0, tarot: 0, total: 0 })
+        expect(data.daily[28]).toEqual({ day: '2026-05-01', counselor: 5, tarot: 2, total: 7 })
+        expect(data.daily[29]).toEqual({ day: '2026-05-02', counselor: 1, tarot: 0, total: 1 })
+        expect(data.since).toBe('2026-04-02T15:00:00.000Z')
+        expect(data.timeZone).toBe('Asia/Seoul')
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('converts the UTC timestamp to KST twice-explicitly in every bucketing query', async () => {
+      // createdAt 은 timestamp WITHOUT time zone(UTC 값). 'Asia/Seoul' 한 번만 쓰면
+      // −9h 로 밀린다 → 반드시 AT TIME ZONE 'UTC' 를 먼저.
+      await GET(createRequest())
+      const sqlTexts = vi
+        .mocked(prisma.$queryRaw)
+        .mock.calls.map((c) => (c[0] as unknown as string[]).join('?'))
+      const bucketing = sqlTexts.filter((t) => t.includes("'Asia/Seoul'"))
+      expect(bucketing.length).toBeGreaterThanOrEqual(2)
+      for (const t of bucketing) {
+        const single = t.match(/"createdAt" AT TIME ZONE 'Asia\/Seoul'/g) ?? []
+        expect(single).toHaveLength(0)
+        expect(t).toContain(`("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Seoul'`)
+      }
     })
 
     it('converts bigint counts to numbers for topics and tarot questions', async () => {
