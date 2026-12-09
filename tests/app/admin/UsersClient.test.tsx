@@ -106,7 +106,10 @@ describe('UsersClient', () => {
     typeAndSearch('alice')
 
     await waitFor(() =>
-      expect(mockFetch).toHaveBeenCalledWith('/api/admin/users?q=alice', { cache: 'no-store' })
+      expect(mockFetch).toHaveBeenCalledWith(
+        '/api/admin/users?q=alice',
+        expect.objectContaining({ cache: 'no-store' })
+      )
     )
     await waitFor(() => expect(screen.getByText('alice@x.com')).toBeInTheDocument())
     expect(screen.getByText('bob@x.com')).toBeInTheDocument()
@@ -139,7 +142,10 @@ describe('UsersClient', () => {
     fireEvent.click(screen.getByText('Alice'))
 
     await waitFor(() =>
-      expect(mockFetch).toHaveBeenCalledWith('/api/admin/users/u1', { cache: 'no-store' })
+      expect(mockFetch).toHaveBeenCalledWith(
+        '/api/admin/users/u1',
+        expect.objectContaining({ cache: 'no-store' })
+      )
     )
     await waitFor(() => expect(screen.getByText('유저 상세')).toBeInTheDocument())
     // Detail metrics & purchase history rendered.

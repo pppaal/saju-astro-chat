@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useState } from 'react'
+import { useLatestRequest, isAbortError } from '../useLatestRequest'
 
 interface SearchUser {
   id: string
@@ -83,12 +84,19 @@ export default function UsersClient() {
   const [detailError, setDetailError] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
 
+  // 검색·상세 모두 "마지막 요청만 반영" — 유저 A 클릭 후 B 를 누르고 A 응답이
+  // 늦게 오면 B 행이 강조된 채 A 상세(지급 링크·환불 버튼 포함)가 뜨던 경합 방지.
+  const beginSearch = useLatestRequest()
+  const beginDetail = useLatestRequest()
+
   const search = useCallback(async () => {
     const query = q.trim()
     if (query.length < 2) {
       setSearchError('검색어는 2자 이상 입력하세요')
       return
     }
+    const req = beginSearch()
+    beginDetail() // 진행 중이던 상세 요청은 무효
     setSearching(true)
     setSearchError(null)
     setDetail(null)
@@ -96,8 +104,10 @@ export default function UsersClient() {
     try {
       const res = await fetch(`/api/admin/users?q=${encodeURIComponent(query)}`, {
         cache: 'no-store',
+        signal: req.signal,
       })
       const json = await res.json()
+      if (!req.isLatest()) return
       if (!res.ok) {
         const err = (json?.error || json) as { message?: string; code?: string }
         setSearchError(err?.message || err?.code || `요청 실패 (HTTP ${res.status})`)
@@ -107,32 +117,39 @@ export default function UsersClient() {
       setResults(payload.users)
       setCapped(Boolean(payload.capped))
     } catch (err) {
+      if (!req.isLatest() || isAbortError(err)) return
       setSearchError(err instanceof Error ? err.message : '알 수 없는 오류')
     } finally {
-      setSearching(false)
+      if (req.isLatest()) setSearching(false)
     }
-  }, [q])
+  }, [q, beginSearch, beginDetail])
 
-  const openDetail = useCallback(async (id: string) => {
-    setSelectedId(id)
-    setDetailLoading(true)
-    setDetailError(null)
-    setDetail(null)
-    try {
-      const res = await fetch(`/api/admin/users/${id}`, { cache: 'no-store' })
-      const json = await res.json()
-      if (!res.ok) {
-        const err = (json?.error || json) as { message?: string; code?: string }
-        setDetailError(err?.message || err?.code || `요청 실패 (HTTP ${res.status})`)
-        return
+  const openDetail = useCallback(
+    async (id: string) => {
+      const req = beginDetail()
+      setSelectedId(id)
+      setDetailLoading(true)
+      setDetailError(null)
+      setDetail(null)
+      try {
+        const res = await fetch(`/api/admin/users/${id}`, { cache: 'no-store', signal: req.signal })
+        const json = await res.json()
+        if (!req.isLatest()) return
+        if (!res.ok) {
+          const err = (json?.error || json) as { message?: string; code?: string }
+          setDetailError(err?.message || err?.code || `요청 실패 (HTTP ${res.status})`)
+          return
+        }
+        setDetail((json?.data || json) as UserDetail)
+      } catch (err) {
+        if (!req.isLatest() || isAbortError(err)) return
+        setDetailError(err instanceof Error ? err.message : '알 수 없는 오류')
+      } finally {
+        if (req.isLatest()) setDetailLoading(false)
       }
-      setDetail((json?.data || json) as UserDetail)
-    } catch (err) {
-      setDetailError(err instanceof Error ? err.message : '알 수 없는 오류')
-    } finally {
-      setDetailLoading(false)
-    }
-  }, [])
+    },
+    [beginDetail]
+  )
 
   return (
     <div>

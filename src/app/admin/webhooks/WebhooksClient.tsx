@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
+import { useLatestRequest, isAbortError } from '../useLatestRequest'
 
 interface WebhookData {
   rangeDays: number
@@ -27,20 +28,28 @@ export default function WebhooksClient() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  // 기간을 빠르게 바꿀 때 늦게 온 이전 응답이 새 기간 화면을 덮지 않도록.
+  const beginRequest = useLatestRequest()
   const load = useCallback(async () => {
+    const req = beginRequest()
     setLoading(true)
     setError(null)
     try {
-      const res = await fetch(`/api/admin/webhook-events?days=${days}`, { cache: 'no-store' })
+      const res = await fetch(`/api/admin/webhook-events?days=${days}`, {
+        cache: 'no-store',
+        signal: req.signal,
+      })
       const json = await res.json()
+      if (!req.isLatest()) return
       if (!res.ok) throw new Error(json?.error?.message || json?.error || `HTTP ${res.status}`)
       setData((json?.data || json) as WebhookData)
     } catch (err) {
+      if (!req.isLatest() || isAbortError(err)) return
       setError(err instanceof Error ? err.message : '알 수 없는 오류')
     } finally {
-      setLoading(false)
+      if (req.isLatest()) setLoading(false)
     }
-  }, [days])
+  }, [days, beginRequest])
 
   useEffect(() => {
     load()

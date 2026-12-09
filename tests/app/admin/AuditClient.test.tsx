@@ -58,7 +58,10 @@ describe('AuditClient', () => {
     expect(screen.getByText('불러오는 중…')).toBeInTheDocument()
 
     await waitFor(() => expect(screen.getByText('액션별 건수')).toBeInTheDocument())
-    expect(mockFetch).toHaveBeenCalledWith('/api/admin/audit-log?days=30', { cache: 'no-store' })
+    expect(mockFetch).toHaveBeenCalledWith(
+      '/api/admin/audit-log?days=30',
+      expect.objectContaining({ cache: 'no-store' })
+    )
     // Rows rendered with admin + action + success/fail badges.
     expect(screen.getAllByText('admin@x.com')).toHaveLength(2)
     expect(screen.getByText('성공')).toBeInTheDocument()
@@ -98,7 +101,10 @@ describe('AuditClient', () => {
     fireEvent.click(screen.getByRole('button', { name: '90일' }))
 
     await waitFor(() =>
-      expect(mockFetch).toHaveBeenCalledWith('/api/admin/audit-log?days=90', { cache: 'no-store' })
+      expect(mockFetch).toHaveBeenCalledWith(
+        '/api/admin/audit-log?days=90',
+        expect.objectContaining({ cache: 'no-store' })
+      )
     )
   })
 

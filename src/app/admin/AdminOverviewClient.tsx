@@ -352,16 +352,18 @@ export default function AdminOverviewClient() {
   // 카드 클릭 드릴다운. 한 번에 하나의 세그먼트만 펼친다(다시 누르면 닫힘).
   const [openSegment, setOpenSegment] = useState<string | null>(null)
   const [cache, setCache] = useState<Record<string, { count: number; users: UserRow[] }>>({})
-  const [segLoading, setSegLoading] = useState(false)
-  const [segError, setSegError] = useState<string | null>(null)
+  // 로딩·오류는 세그먼트별로 — 공유 플래그면 첫 요청의 finally 가 두 번째
+  // 세그먼트의 로딩까지 꺼서 "해당하는 유저가 없습니다"가 잠깐 떴다.
+  const [segLoading, setSegLoading] = useState<Record<string, boolean>>({})
+  const [segError, setSegError] = useState<Record<string, string | null>>({})
 
   // 결제 카드 드릴다운(결제 '건' 목록). 회원 세그먼트와 독립적으로 펼친다.
   const [openPurchase, setOpenPurchase] = useState<string | null>(null)
   const [purchaseCache, setPurchaseCache] = useState<
     Record<string, { count: number; purchases: PurchaseRow[] }>
   >({})
-  const [purchaseLoading, setPurchaseLoading] = useState(false)
-  const [purchaseError, setPurchaseError] = useState<string | null>(null)
+  const [purchaseLoading, setPurchaseLoading] = useState<Record<string, boolean>>({})
+  const [purchaseError, setPurchaseError] = useState<Record<string, string | null>>({})
 
   const loadSegment = useCallback(
     async (seg: string) => {
@@ -370,9 +372,9 @@ export default function AdminOverviewClient() {
         return
       }
       setOpenSegment(seg)
-      setSegError(null)
+      setSegError((prev) => ({ ...prev, [seg]: null }))
       if (cache[seg]) return // 이미 로드함
-      setSegLoading(true)
+      setSegLoading((prev) => ({ ...prev, [seg]: true }))
       try {
         const url =
           seg === 'active-today' ? '/api/admin/active-users' : `/api/admin/users-by?segment=${seg}`
@@ -380,15 +382,17 @@ export default function AdminOverviewClient() {
         const json = await res.json()
         if (!res.ok) {
           const err = (json?.error || json) as { message?: string; code?: string }
-          setSegError(err?.message || err?.code || `요청 실패 (HTTP ${res.status})`)
+          const msg = err?.message || err?.code || `요청 실패 (HTTP ${res.status})`
+          setSegError((prev) => ({ ...prev, [seg]: msg }))
           return
         }
         const payload = (json?.data || json) as { count: number; users: UserRow[] }
         setCache((prev) => ({ ...prev, [seg]: { count: payload.count, users: payload.users } }))
       } catch (err) {
-        setSegError(err instanceof Error ? err.message : '알 수 없는 오류')
+        const msg = err instanceof Error ? err.message : '알 수 없는 오류'
+        setSegError((prev) => ({ ...prev, [seg]: msg }))
       } finally {
-        setSegLoading(false)
+        setSegLoading((prev) => ({ ...prev, [seg]: false }))
       }
     },
     [openSegment, cache]
@@ -401,16 +405,17 @@ export default function AdminOverviewClient() {
         return
       }
       setOpenPurchase(segKey)
-      setPurchaseError(null)
+      setPurchaseError((prev) => ({ ...prev, [segKey]: null }))
       if (purchaseCache[segKey]) return // 이미 로드함
-      setPurchaseLoading(true)
+      setPurchaseLoading((prev) => ({ ...prev, [segKey]: true }))
       try {
         const w = PURCHASE_WINDOW[segKey]?.window ?? 'all'
         const res = await fetch(`/api/admin/purchases?window=${w}`, { cache: 'no-store' })
         const json = await res.json()
         if (!res.ok) {
           const err = (json?.error || json) as { message?: string; code?: string }
-          setPurchaseError(err?.message || err?.code || `요청 실패 (HTTP ${res.status})`)
+          const msg = err?.message || err?.code || `요청 실패 (HTTP ${res.status})`
+          setPurchaseError((prev) => ({ ...prev, [segKey]: msg }))
           return
         }
         const payload = (json?.data || json) as { count: number; purchases: PurchaseRow[] }
@@ -419,9 +424,10 @@ export default function AdminOverviewClient() {
           [segKey]: { count: payload.count, purchases: payload.purchases },
         }))
       } catch (err) {
-        setPurchaseError(err instanceof Error ? err.message : '알 수 없는 오류')
+        const msg = err instanceof Error ? err.message : '알 수 없는 오류'
+        setPurchaseError((prev) => ({ ...prev, [segKey]: msg }))
       } finally {
-        setPurchaseLoading(false)
+        setPurchaseLoading((prev) => ({ ...prev, [segKey]: false }))
       }
     },
     [openPurchase, purchaseCache]
@@ -465,8 +471,8 @@ export default function AdminOverviewClient() {
         seg={openSegment}
         count={c?.count ?? null}
         users={c?.users ?? null}
-        loading={segLoading}
-        error={segError}
+        loading={Boolean(segLoading[openSegment])}
+        error={segError[openSegment] ?? null}
       />
     )
   }
@@ -626,8 +632,8 @@ export default function AdminOverviewClient() {
               segKey={openPurchase}
               count={purchaseCache[openPurchase]?.count ?? null}
               purchases={purchaseCache[openPurchase]?.purchases ?? null}
-              loading={purchaseLoading}
-              error={purchaseError}
+              loading={Boolean(purchaseLoading[openPurchase])}
+              error={purchaseError[openPurchase] ?? null}
             />
           )}
 

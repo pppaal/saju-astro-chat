@@ -68,7 +68,10 @@ describe('RevenueClient', () => {
     expect(await q.findByText('$1,188.16')).toBeInTheDocument()
     expect(q.getByText('원화 정가 ₩1,000,000')).toBeInTheDocument()
     expect(q.getByText(/USD 정가, ₩ 는 같은 팩의 원화 정가/)).toBeInTheDocument()
-    expect(mockFetch).toHaveBeenCalledWith('/api/admin/revenue?days=30', { cache: 'no-store' })
+    expect(mockFetch).toHaveBeenCalledWith(
+      '/api/admin/revenue?days=30',
+      expect.objectContaining({ cache: 'no-store' })
+    )
     // Credit economy + by-pack table.
     expect(q.getByText('팩별 판매')).toBeInTheDocument()
     expect(q.getByText('₩450,000')).toBeInTheDocument()
@@ -108,7 +111,10 @@ describe('RevenueClient', () => {
     fireEvent.click(screen.getByRole('button', { name: '7일' }))
 
     await waitFor(() =>
-      expect(mockFetch).toHaveBeenCalledWith('/api/admin/revenue?days=7', { cache: 'no-store' })
+      expect(mockFetch).toHaveBeenCalledWith(
+        '/api/admin/revenue?days=7',
+        expect.objectContaining({ cache: 'no-store' })
+      )
     )
     await waitFor(() => expect(screen.getByText('$300.00')).toBeInTheDocument())
   })
