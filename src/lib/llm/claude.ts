@@ -854,6 +854,267 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
   })
 }
 
+// ── 도구 호출 루프용 Messages 호출 (소셜 어드민 에이전트) ────────────────────────
+// 기존 callClaude / callClaudeStream / buildAnthropicRequest 와 완전히 분리된 경로다 —
+// 기존 요청은 바이트 단위로 고정돼 있고(requestShape 테스트), 여기서 도구·콘텐츠 블록을
+// 다루는 요청을 따로 만든다. 공유하는 것은 돈 계산(calculateUsdCost)과 전송
+// (fetchWithRetry, 엔드포인트, ClaudeApiError)뿐.
+
+/** cache_control — 이 클라이언트는 전부 1시간 TTL. */
+export type ClaudeCacheControl = { type: 'ephemeral'; ttl: '1h' }
+
+/** 응답 블록은 받은 그대로 보관한다 — 모르는 type 도 그대로 (verbatim). */
+export type ClaudeContentBlock =
+  | { type: 'text'; text: string; cache_control?: ClaudeCacheControl }
+  | { type: 'thinking'; thinking: string; signature: string }
+  | { type: 'redacted_thinking'; data: string }
+  | { type: 'tool_use'; id: string; name: string; input: unknown }
+  | {
+      type: 'tool_result'
+      tool_use_id: string
+      content: string
+      is_error?: true
+      cache_control?: ClaudeCacheControl
+    }
+  | { type: 'fallback'; from: { model: string }; to: { model: string } }
+  | { type: string; [key: string]: unknown }
+
+export interface ClaudeMessageParam {
+  role: 'user' | 'assistant' | 'system'
+  content: string | ClaudeContentBlock[]
+}
+
+export interface ClaudeToolDefinition {
+  name: string
+  description: string
+  input_schema: Record<string, unknown>
+  strict: true
+}
+
+export interface CallClaudeMessagesOptions {
+  /** 필수 — 모델·effort·출력 상한은 정책(llm-policy)이 정한다. */
+  feature: LlmFeature
+  system: Array<{ type: 'text'; text: string; cache_control?: ClaudeCacheControl }>
+  tools: readonly ClaudeToolDefinition[]
+  messages: ClaudeMessageParam[]
+  /** 정책 상한으로 clamp, 항상 생각하는 모델은 최소 4000. */
+  maxTokens?: number
+  timeoutMs?: number
+  abortSignal?: AbortSignal
+  label?: string
+}
+
+export interface CallClaudeMessagesResult {
+  /** response.content — 파싱한 그대로, 거르지 않는다. */
+  content: ClaudeContentBlock[]
+  stopReason: string | null
+  stopDetails: Record<string, unknown> | null
+  /** 응답 model (실제로 답한 모델) */
+  model: string
+  inputTokens: number
+  outputTokens: number
+  cacheReadTokens: number
+  cacheCreationTokens: number
+  /** calculateUsdCost — usage.iterations 합 (fallback 시도 포함). */
+  usd: number
+  /** usage.iterations 에 'fallback_message' 가 있으면 true. */
+  fallbackRan: boolean
+  hasUsage: boolean
+}
+
+interface AnthropicMessagesRequest {
+  model: string
+  timeoutMs: number
+  headers: Record<string, string>
+  body: string
+}
+
+/**
+ * callClaudeMessages 전용 빌더. body 키 순서 고정 (캐시 prefix·테스트가 의존):
+ * model, max_tokens, output_config, system, tools, messages, [fallbacks].
+ * thinking·temperature·top_p·top_k·tool_choice·stream 은 절대 보내지 않는다 (tool_choice 는
+ * 기본 auto — 강제 any/tool 은 이 세대에서 400). effort 는 정책 값을 항상 명시한다.
+ */
+function buildAnthropicMessagesRequest(
+  opts: CallClaudeMessagesOptions,
+  apiKey: string
+): AnthropicMessagesRequest {
+  const policy = resolveLlmPolicy(opts.feature)
+  const model = policy.model
+  const requested =
+    typeof opts.maxTokens === 'number' && Number.isFinite(opts.maxTokens) && opts.maxTokens > 0
+      ? Math.floor(opts.maxTokens)
+      : policy.maxOutputTokens
+  const capped = Math.min(requested, policy.maxOutputTokens)
+  const maxTokens = modelRejectsSampling(model)
+    ? Math.max(MIN_MAX_TOKENS_ALWAYS_THINKING, capped)
+    : capped
+  const timeoutMs =
+    typeof opts.timeoutMs === 'number' && opts.timeoutMs > 0
+      ? opts.timeoutMs
+      : typeof policy.timeoutMs === 'number' && policy.timeoutMs > 0
+        ? policy.timeoutMs
+        : 60000
+  const serverFallback = modelUsesServerFallback(model)
+
+  const body = {
+    model,
+    max_tokens: maxTokens,
+    output_config: { effort: policy.effort ?? ('medium' as ClaudeEffort) },
+    system: opts.system,
+    tools: opts.tools,
+    messages: opts.messages,
+    ...(serverFallback ? { fallbacks: 'default' } : {}),
+  }
+
+  return {
+    model,
+    timeoutMs,
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': apiKey,
+      'anthropic-version': ANTHROPIC_VERSION,
+      'anthropic-beta': serverFallback
+        ? `${PROMPT_CACHE_BETA_HEADER},${SERVER_FALLBACK_BETA_HEADER}`
+        : PROMPT_CACHE_BETA_HEADER,
+    },
+    body: JSON.stringify(body),
+  }
+}
+
+/** non-2xx 본문에서 API 에러 type 만 뽑는다 (요청·메시지 본문은 절대 되돌려 싣지 않는다). */
+function apiErrorType(raw: string): string {
+  try {
+    const parsed = JSON.parse(raw) as { error?: { type?: unknown } } | null
+    const t = parsed?.error?.type
+    return typeof t === 'string' && /^[a-z_]{1,64}$/.test(t) ? t : 'unknown_error'
+  } catch {
+    return 'unknown_error'
+  }
+}
+
+/**
+ * 도구 정의 + 콘텐츠 블록 히스토리를 보내는 비스트리밍 Messages 호출.
+ *
+ * - 응답 content 는 받은 그대로 돌려준다 (thinking 서명·fallback·모르는 블록 포함) —
+ *   호출자가 히스토리에 그대로 붙여야 다음 요청의 생각 블록 prefix 검사가 통과한다.
+ * - stop_reason 'refusal' 도 throw 하지 않고 반환한다 (호출자가 처리, usd 는 계산됨).
+ * - non-2xx → ClaudeApiError(status, 'Claude API error: <status> <error type>').
+ * - 2xx 인데 본문 파싱 실패 → Error('claude_bad_response') (과금됐을 수 있음 — 호출자가 추정치 유지).
+ * - 전송 재시도 없음 (timeout/네트워크 뒤 재시도는 과금된 첫 시도를 숨길 수 있다). 429/5xx 만 1회.
+ * 로그에는 system·messages·도구 입력·응답 텍스트를 남기지 않는다.
+ */
+export async function callClaudeMessages(
+  opts: CallClaudeMessagesOptions
+): Promise<CallClaudeMessagesResult> {
+  const apiKey = process.env.ANTHROPIC_API_KEY
+  if (!apiKey) {
+    throw new Error('ANTHROPIC_API_KEY is not set')
+  }
+  const label = opts.label || 'claude-messages'
+  const request = buildAnthropicMessagesRequest(opts, apiKey)
+  const { model } = request
+
+  const response = await fetchWithRetry(
+    ANTHROPIC_ENDPOINT,
+    {
+      method: 'POST',
+      headers: request.headers,
+      body: request.body,
+      signal: opts.abortSignal,
+    },
+    {
+      maxRetries: 1,
+      initialDelayMs: 700,
+      maxDelayMs: 4000,
+      timeoutMs: request.timeoutMs,
+      retryOnTransportError: false,
+      retryStatusCodes: [408, 409, 425, 429, 500, 502, 503, 504, 529],
+      onRetry: (attempt, error, delayMs) => {
+        logger.warn(`[${label}] Claude retry scheduled`, {
+          attempt,
+          delayMs,
+          reason: error.message,
+        })
+      },
+    }
+  )
+
+  if (!response.ok) {
+    const errorText = await response.text().catch(() => '')
+    throw new ClaudeApiError(
+      response.status,
+      `Claude API error: ${response.status} ${apiErrorType(errorText)}`
+    )
+  }
+
+  const rawText = await response.text().catch(() => '')
+  let data: {
+    model?: unknown
+    content?: unknown
+    stop_reason?: unknown
+    stop_details?: unknown
+    usage?: AnthropicUsageWithIterations
+  } | null = null
+  try {
+    data = JSON.parse(rawText)
+  } catch {
+    data = null
+  }
+  if (!data || typeof data !== 'object' || !Array.isArray(data.content)) {
+    logger.warn(`[${label}] Claude messages response unreadable`, { model })
+    throw new Error('claude_bad_response')
+  }
+
+  const content = data.content as ClaudeContentBlock[]
+  const servedModel = typeof data.model === 'string' && data.model ? data.model : model
+  const stopReason = typeof data.stop_reason === 'string' ? data.stop_reason : null
+  const stopDetails =
+    data.stop_details && typeof data.stop_details === 'object' && !Array.isArray(data.stop_details)
+      ? (data.stop_details as Record<string, unknown>)
+      : null
+  const usage = data.usage && typeof data.usage === 'object' ? data.usage : undefined
+  const hasUsage = Boolean(
+    usage && (typeof usage.input_tokens === 'number' || typeof usage.output_tokens === 'number')
+  )
+  const usd = calculateUsdCost(usage, servedModel, model)
+  const fallbackRan = Array.isArray(usage?.iterations)
+    ? usage.iterations.some((it) => it?.type === 'fallback_message')
+    : false
+  const inputTokens = num(usage?.input_tokens)
+  const outputTokens = num(usage?.output_tokens)
+  const cacheReadTokens = num(usage?.cache_read_input_tokens)
+  const cacheCreationTokens = num(usage?.cache_creation_input_tokens)
+
+  logger.info('[claude] messages', {
+    feature: opts.feature,
+    label,
+    model: servedModel,
+    stopReason,
+    usd: Number(usd.toFixed(6)),
+    inputTokens,
+    outputTokens,
+    cacheReadTokens,
+    cacheCreationTokens,
+    fallbackRan,
+  })
+  recordCounter('claude.cost.usd_micro', Math.round(usd * 1_000_000), { model, label })
+
+  return {
+    content,
+    stopReason,
+    stopDetails,
+    model: servedModel,
+    inputTokens,
+    outputTokens,
+    cacheReadTokens,
+    cacheCreationTokens,
+    usd,
+    fallbackRan,
+    hasUsage,
+  }
+}
+
 /**
  * 텍스트에서 첫 번째 JSON 객체를 견고하게 추출해 파싱한다.
  *

@@ -59,9 +59,17 @@ function budget(mode: SocialBudgetMode, reason = 'ok') {
     mode,
     todaySpentUsd: 0,
     paceUsd: 200 / 31,
-    byKind: { draft: 0, judge: 0, reply: 0, learn: 0, visual: 0 },
+    byKind: { draft: 0, judge: 0, reply: 0, learn: 0, visual: 0, agent: 0 },
     ledger: 'redis' as const,
     reason,
+    agent: {
+      todayUsd: 0,
+      dailyCapUsd: mode === 'off' ? 0 : mode === 'lean' ? 2 : 5,
+      monthUsd: 0,
+      monthlyCapUsd: 50,
+      allowed: mode !== 'off',
+      reason: mode === 'off' ? ('mode_off' as const) : ('ok' as const),
+    },
   }
 }
 
@@ -118,6 +126,7 @@ describe('SOCIAL_FEATURE / estimate', () => {
       reply: 'social.reply',
       learn: 'social.learn',
       visual: 'social.visual',
+      agent: 'social.agent',
     })
   })
 

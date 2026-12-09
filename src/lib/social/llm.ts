@@ -21,15 +21,29 @@
  * 프롬프트 계약 (호출자 책임):
  *   - systemPrompt 는 하루 동안 고정(캐시 prefix) — 날짜·후보 번호 등 가변값은 userPrompt 로.
  *   - userPrompt 안의 신뢰할 수 없는 텍스트(댓글 등)는 이미 구분 블록 안에 있어야 한다.
+ *
+ * 어드민 에이전트(kind agent)는 callSocialAgentModel 로 같은 문을 지난다 — 도구 정의 +
+ * 콘텐츠 블록 히스토리를 보내는 callClaudeMessages 를 쓰고, 같은 순서(킬 스위치 → 키 → 모드 →
+ * 마감 → 추정 → 예약 → 호출 → 정산 1회)와 같은 정산 규칙을 따른다. 에이전트 폴더는
+ * '@/lib/llm/claude' 를 직접 import 하지 않는다 — 필요한 타입은 여기서 다시 내보낸다.
  */
 
-import { callClaude, extractJsonObject, isClaudeAvailable } from '@/lib/llm/claude'
+import {
+  callClaude,
+  callClaudeMessages,
+  extractJsonObject,
+  isClaudeAvailable,
+  type ClaudeContentBlock,
+  type ClaudeMessageParam,
+  type ClaudeToolDefinition,
+} from '@/lib/llm/claude'
 import { resolveLlmPolicy, worstCaseCallUsd, type LlmFeature } from '@/lib/config/llm-policy'
 import { logger } from '@/lib/logger'
 import {
   getSocialBudget,
   kindAllowedInMode,
   reserveSocialSpend,
+  reserveSocialSpendDetailed,
   settleSocialSpend,
   socialLlmEnabled,
   type SocialBudgetMode,
@@ -37,12 +51,15 @@ import {
   type SpendReservation,
 } from './spend'
 
+export type { ClaudeContentBlock, ClaudeMessageParam, ClaudeToolDefinition } from '@/lib/llm/claude'
+
 export const SOCIAL_FEATURE: Record<SocialSpendKind, LlmFeature> = {
   draft: 'social.draft',
   judge: 'social.judge',
   reply: 'social.reply',
   learn: 'social.learn',
   visual: 'social.visual',
+  agent: 'social.agent',
 }
 
 export interface SocialClaudeRequest {
@@ -62,6 +79,14 @@ export interface SocialClaudeRequest {
 
 /** 마감까지 이보다 적게 남았으면 새 호출을 시작하지 않는다. */
 export const MIN_CALL_WINDOW_MS = 20_000
+
+/**
+ * 에이전트 한 단계(생각 포함, effort medium)의 최소 창 — 대략 p95 단계 지연. 이보다 적게
+ * 남았으면 시작하지 않고 'deadline' 으로 돌려준다 → 턴이 [이어서 진행] 으로 끝나고, continue
+ * 라우트가 새 280초로 같은 단계를 다시 보낸다. 짧은 창에서 시작해 마감에 끊기면 추정치만
+ * 장부에 남고 아무것도 못 얻는다.
+ */
+export const AGENT_MIN_STEP_WINDOW_MS = 75_000
 
 export type SocialClaudeFailure =
   | 'disabled' // 킬 스위치 / 모드 off / 이 모드에서 허용 안 되는 kind
@@ -293,4 +318,288 @@ export async function callSocialClaudeJson<T>(
     }
   }
   return { ok: true, data, usd: r.usd, model: r.model, mode: r.mode }
+}
+
+// ── 어드민 에이전트 (kind agent) ────────────────────────────────────────────────
+
+/** 예약 추정 입력 (SPEC §6.3). */
+export interface AgentEstimateInput {
+  /** system + tools + 요청 messages 의 JSON (생각 서명 제외) — lastUsage 가 없을 때만 쓴다. */
+  requestText: string
+  /** 이번 호출에 새로 붙는 텍스트 (staged + facts) */
+  newText: string
+  /** 직전 호출: input+cacheRead+cacheWrite 합, output */
+  lastUsage: { inputTotal: number; output: number } | null
+}
+
+export interface SocialAgentModelRequest {
+  system: Array<{ type: 'text'; text: string; cache_control?: { type: 'ephemeral'; ttl: '1h' } }>
+  tools: readonly ClaudeToolDefinition[]
+  /** 캐시 breakpoint 가 이미 찍힌 요청용 복제본 */
+  messages: ClaudeMessageParam[]
+  /** 절대 시각(epoch ms). 남은 시간이 AGENT_MIN_STEP_WINDOW_MS 미만이면 예약도 호출도 안 한다. */
+  deadlineMs: number
+  estimate: AgentEstimateInput
+  /** 기본 'social-agent' */
+  label?: string
+}
+
+export type SocialAgentFailure =
+  | 'disabled'
+  | 'budget'
+  | 'agent_daily_cap'
+  | 'agent_monthly_cap'
+  /** 이 대화 한 단계의 (최악) 예약액이 오늘 에이전트 한도로는 안 들어간다 — 새 대화면 들어간다 */
+  | 'conversation_too_large'
+  | 'unavailable'
+  | 'deadline'
+  | 'error'
+
+export type SocialAgentModelResult =
+  | {
+      ok: true
+      content: ClaudeContentBlock[]
+      stopReason: string | null
+      stopDetails: Record<string, unknown> | null
+      usd: number
+      model: string
+      fallbackRan: boolean
+      mode: SocialBudgetMode
+      usage: {
+        inputTokens: number
+        outputTokens: number
+        cacheReadTokens: number
+        cacheCreationTokens: number
+      }
+      /** 예약 전에 읽은 예산 + 이번 호출의 정산 usd — SSE cost 이벤트용 */
+      agent: { todayUsd: number; dailyCapUsd: number }
+    }
+  | {
+      ok: false
+      reason: SocialAgentFailure
+      usd: number
+      mode: SocialBudgetMode
+      /** 'kill_switch' | budget.reason | 'http_429' | 'transport' ... */
+      detail?: string
+    }
+
+/** Claude 키가 설정돼 있고 소셜 LLM 킬 스위치가 켜져 있는가 (라우트 사전 검사용 — 진짜 관문은 예약). */
+export function socialClaudeConfigured(): boolean {
+  return socialLlmEnabled() && isClaudeAvailable()
+}
+
+/** 토큰 추정 — ASCII 3자 = 1토큰, 그 밖(한글 등)은 1자 = 1토큰. 과소 추정하지 않는다. */
+export function estimateAgentTokens(s: string): number {
+  if (!s) return 0
+  let ascii = 0
+  let other = 0
+  for (const ch of s) {
+    if (ch.charCodeAt(0) < 128) ascii += 1
+    else other += 1
+  }
+  return Math.ceil(ascii / ESTIMATE_CHARS_PER_TOKEN) + other
+}
+
+/**
+ * 에이전트 호출 1건의 예약 추정치 (USD, 최악 비용 상한).
+ * 입력 = lastUsage 가 있으면 직전 입력 합 + 직전 출력(생각 포함, 재생됨) + 새 텍스트, 없으면 요청 전체.
+ */
+export function estimateSocialAgentUsd(input: AgentEstimateInput): number {
+  const policy = resolveLlmPolicy(SOCIAL_FEATURE.agent)
+  const last = input.lastUsage
+  const inputTokens =
+    last && Number.isFinite(last.inputTotal) && Number.isFinite(last.output)
+      ? Math.max(0, last.inputTotal) + Math.max(0, last.output) + estimateAgentTokens(input.newText)
+      : estimateAgentTokens(input.requestText)
+  return worstCaseCallUsd({
+    model: policy.model,
+    inputTokens,
+    maxOutputTokens: policy.maxOutputTokens,
+  })
+}
+
+/** 새 대화 첫 단계의 대략적 입력 여유분 (facts + 짧은 메시지) — 토큰 */
+const FRESH_TURN_EXTRA_TOKENS = 2500
+
+/**
+ * 새 대화 첫 단계의 예약 추정치 — system + 도구 정의 JSON + 여유분. "새 대화를 시작하면
+ * 들어가는가" 판단용.
+ */
+export function freshConversationEstimateUsd(
+  system: SocialAgentModelRequest['system'],
+  tools: readonly ClaudeToolDefinition[]
+): number {
+  const policy = resolveLlmPolicy(SOCIAL_FEATURE.agent)
+  return worstCaseCallUsd({
+    model: policy.model,
+    inputTokens: estimateAgentTokens(JSON.stringify({ system, tools })) + FRESH_TURN_EXTRA_TOKENS,
+    maxOutputTokens: policy.maxOutputTokens,
+  })
+}
+
+/**
+ * 예약 전 크기 판정 — 추정치가 오늘 에이전트 한도(남은 몫)에 들어가는가.
+ *   - 들어가면 ok.
+ *   - 한도 자체보다 크거나, 남은 몫보다 크지만 새 대화(fresh)는 남은 몫에 들어가면
+ *     conversation_too_large (새 대화를 시작하라고 안내).
+ *   - 새 대화도 안 들어가면 agent_daily_cap (오늘 쓴 돈이 원인 — 내일, 또는 한도가 너무 작음).
+ * 판정은 조언용이고 진짜 관문은 예약의 INCRBY 검사다.
+ */
+export function agentStepFit(input: {
+  estimateUsd: number
+  freshEstimateUsd: number
+  dailyCapUsd: number
+  todayUsd: number
+}): 'ok' | 'conversation_too_large' | 'agent_daily_cap' {
+  const cap = Math.max(0, input.dailyCapUsd)
+  const remaining = Math.max(0, cap - Math.max(0, input.todayUsd))
+  if (input.estimateUsd <= remaining) return 'ok'
+  // 새 대화조차 한도 자체에 안 들어가면 대화 크기 탓이 아니다(한도가 너무 작음).
+  if (input.freshEstimateUsd > cap) return 'agent_daily_cap'
+  if (input.estimateUsd > cap) return 'conversation_too_large'
+  return input.freshEstimateUsd <= remaining ? 'conversation_too_large' : 'agent_daily_cap'
+}
+
+function agentLog(
+  level: 'info' | 'warn',
+  fields: {
+    mode: SocialBudgetMode
+    usd: number
+    reason: string
+    label: string
+    model?: string
+    stopReason?: string | null
+    detail?: string
+  }
+): void {
+  logger[level]('[social/llm]', { kind: 'agent', ...fields, usd: Number(fields.usd.toFixed(6)) })
+}
+
+/**
+ * 에이전트 모델 호출 1건 (도구 루프의 한 단계). 흐름은 callSocialClaude 와 같다:
+ * 킬 스위치 → 키 → 모드(agent 허용?) → 마감 → 추정 → reserveSocialSpendDetailed(agent) →
+ * callClaudeMessages → 정산 정확히 1회.
+ * 정산: 성공(refusal 포함) → usage 있으면 result.usd, 없으면 추정치 · ClaudeApiError → 0 ·
+ * 그 밖(timeout·네트워크·abort·파싱 실패) → 추정치 유지.
+ */
+export async function callSocialAgentModel(
+  req: SocialAgentModelRequest
+): Promise<SocialAgentModelResult> {
+  const label = req.label || 'social-agent'
+  if (!socialLlmEnabled()) {
+    agentLog('info', { mode: 'off', usd: 0, reason: 'disabled', label, detail: 'kill_switch' })
+    return { ok: false, reason: 'disabled', usd: 0, mode: 'off', detail: 'kill_switch' }
+  }
+  if (!isClaudeAvailable()) {
+    return { ok: false, reason: 'unavailable', usd: 0, mode: 'off' }
+  }
+
+  const budget = await getSocialBudget()
+  const mode = budget.mode
+  if (!kindAllowedInMode(mode, 'agent')) {
+    agentLog('info', { mode, usd: 0, reason: 'disabled', label, detail: budget.reason })
+    return { ok: false, reason: 'disabled', usd: 0, mode, detail: budget.reason }
+  }
+
+  const remainingMs = Number.isFinite(req.deadlineMs) ? req.deadlineMs - Date.now() : -1
+  if (remainingMs < AGENT_MIN_STEP_WINDOW_MS) {
+    agentLog('info', { mode, usd: 0, reason: 'deadline', label })
+    return { ok: false, reason: 'deadline', usd: 0, mode }
+  }
+
+  const policy = resolveLlmPolicy(SOCIAL_FEATURE.agent)
+  const estimateUsd = estimateSocialAgentUsd(req.estimate)
+  // 예약은 캐시를 모르는 최악값이라 긴 대화는 한도보다 커질 수 있다 — "오늘 한도 소진" 이 아니라
+  // "대화가 너무 길다" 로 구분해 알린다(예약 전, 장부에 아무것도 더하지 않는다).
+  const fit = agentStepFit({
+    estimateUsd,
+    freshEstimateUsd: freshConversationEstimateUsd(req.system, req.tools),
+    dailyCapUsd: budget.agent.dailyCapUsd,
+    todayUsd: budget.agent.todayUsd,
+  })
+  if (fit === 'conversation_too_large') {
+    agentLog('info', { mode, usd: 0, reason: fit, label, detail: estimateUsd.toFixed(4) })
+    return { ok: false, reason: fit, usd: 0, mode, detail: 'estimate_over_cap' }
+  }
+  const reserved = await reserveSocialSpendDetailed(estimateUsd, 'agent')
+  if (!reserved.ok) {
+    const reason: SocialAgentFailure =
+      reserved.reason === 'agent_day_cap'
+        ? 'agent_daily_cap'
+        : reserved.reason === 'agent_month_cap'
+          ? 'agent_monthly_cap'
+          : 'budget'
+    agentLog('info', { mode, usd: 0, reason, label, detail: reserved.reason })
+    return { ok: false, reason, usd: 0, mode, detail: reserved.reason }
+  }
+  const reservation = reserved.reservation
+  const policyTimeoutMs = policy.timeoutMs ?? 120_000
+  const timeoutMs = Math.min(policyTimeoutMs, remainingMs)
+  // 라우트 마감이 정책 timeout 보다 먼저면, 끊기는 이유는 마감이다(아래 catch 에서 구분).
+  const deadlineBound = remainingMs < policyTimeoutMs
+
+  try {
+    const result = await callClaudeMessages({
+      feature: SOCIAL_FEATURE.agent,
+      system: req.system,
+      tools: req.tools,
+      messages: req.messages,
+      maxTokens: policy.maxOutputTokens,
+      timeoutMs,
+      abortSignal: AbortSignal.timeout(timeoutMs),
+      label,
+    })
+    const usd = !result.hasUsage
+      ? estimateUsd
+      : Number.isFinite(result.usd) && result.usd > 0
+        ? result.usd
+        : 0
+    await settleSafely(reservation, usd)
+    agentLog(result.stopReason === 'refusal' ? 'warn' : 'info', {
+      mode,
+      usd,
+      reason: 'ok',
+      label,
+      model: result.model,
+      stopReason: result.stopReason,
+    })
+    return {
+      ok: true,
+      content: result.content,
+      stopReason: result.stopReason,
+      stopDetails: result.stopDetails,
+      usd,
+      model: result.model,
+      fallbackRan: result.fallbackRan,
+      mode,
+      usage: {
+        inputTokens: result.inputTokens,
+        outputTokens: result.outputTokens,
+        cacheReadTokens: result.cacheReadTokens,
+        cacheCreationTokens: result.cacheCreationTokens,
+      },
+      agent: {
+        todayUsd: budget.agent.todayUsd + usd,
+        dailyCapUsd: budget.agent.dailyCapUsd,
+      },
+    }
+  } catch (err) {
+    if (errorName(err) === 'ClaudeApiError') {
+      const status = (err as { status?: unknown }).status
+      await settleSafely(reservation, 0)
+      const detail = typeof status === 'number' ? `http_${status}` : 'http_error'
+      agentLog('warn', { mode, usd: 0, reason: 'error', label, detail })
+      return { ok: false, reason: 'error', usd: 0, mode, detail }
+    }
+    // timeout / 네트워크 / abort / 응답 파싱 실패 — 과금됐을 수 있으므로 추정치를 유지한다.
+    await settleSafely(reservation, estimateUsd)
+    // 라우트 마감에 끊겼으면 'deadline' — 루프가 [이어서 진행] 으로 끝내고 continue 가 새 창으로
+    // 같은 단계를 다시 보낸다(staged 는 그대로라 히스토리는 바뀌지 않는다).
+    if (deadlineBound && Date.now() >= req.deadlineMs - 1500) {
+      agentLog('warn', { mode, usd: estimateUsd, reason: 'deadline', label, detail: 'aborted' })
+      return { ok: false, reason: 'deadline', usd: estimateUsd, mode, detail: 'aborted' }
+    }
+    agentLog('warn', { mode, usd: estimateUsd, reason: 'error', label, detail: 'transport' })
+    return { ok: false, reason: 'error', usd: estimateUsd, mode, detail: 'transport' }
+  }
 }

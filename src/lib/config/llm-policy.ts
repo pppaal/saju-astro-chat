@@ -151,6 +151,7 @@ export type LlmFeature =
   | 'social.reply'
   | 'social.learn'
   | 'social.visual'
+  | 'social.agent' // src/lib/social/llm.ts 만 사용
   | 'default'
 
 export interface LlmPolicy {
@@ -281,6 +282,15 @@ export const LLM_POLICY: Record<Exclude<LlmFeature, 'default'>, LlmPolicy> = {
     maxOutputTokens: 6000,
     maxContinuations: 0,
     maxTotalOutputChars: 12000,
+    effort: 'medium',
+    timeoutMs: 120000,
+  },
+  // 어드민 에이전트 — 도구 호출 루프 한 단계. 생각 포함 8000 (짧은 답 + 도구 호출).
+  'social.agent': {
+    model: SOCIAL_MODEL,
+    maxOutputTokens: 8000,
+    maxContinuations: 0,
+    maxTotalOutputChars: 16000,
     effort: 'medium',
     timeoutMs: 120000,
   },

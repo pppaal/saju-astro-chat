@@ -7,8 +7,9 @@
  *
  * 장부 (Redis, micro-USD 정수 — cacheIncrBy 로 원자 가감):
  *   social:spend:{YYYY-MM}:total          월 합계 (열린 예약 포함)   TTL 40일
- *   social:spend:{YYYY-MM}:{kind}         월 kind 별                 TTL 40일
+ *   social:spend:{YYYY-MM}:{kind}         월 kind 별 (agent = 에이전트 월 합계)  TTL 40일
  *   social:spend:day:{YYYY-MM-DD}         UTC 일 합계                TTL 3일
+ *   social:spend:day:{YYYY-MM-DD}:agent   UTC 일 에이전트 합계       TTL 3일
  *   social:spend:settled:{reservationId}  정산 1회 보장 마커          TTL 2일
  *
  * 예약: 호출 *전* 에 추정치를 월 합계에 원자적으로 더하고(INCRBY), 그 결과가 예산을 넘으면
@@ -19,9 +20,17 @@
  *   off  ← SOCIAL_LLM=off · 예산 0 · API 키 없음 · Redis 장부 불가 · 월 100% 도달 · 오늘 ≥ 3×pace
  *   lean ← 월 ≥ 85% · 오늘 ≥ 2×pace
  *   full ← 그 외
- * pace = 예산 / 그 달 일수 ($200, 31일 ⇒ $6.45/일). lean 은 draft·reply 만 허용
+ * pace = 예산 / 그 달 일수 ($200, 31일 ⇒ $6.45/일). lean 은 draft·reply·agent 만 허용
  * (심사·비주얼·학습 없음). 남는 예산은 여유분이지 목표가 아니다 — 소진하려고 호출을
  * 늘리지 않는다.
+ *
+ * 어드민 에이전트(kind agent)는 같은 월 예산 안에서 자체 상한이 더 있다:
+ *   일 상한 (UTC 일) — full SOCIAL_AGENT_DAILY_USD (기본 $5) · lean SOCIAL_AGENT_LEAN_DAILY_USD
+ *   (기본 $2) · off 0. 월 상한 SOCIAL_AGENT_MONTHLY_USD (기본 $50). 상한 0 = 에이전트 꺼짐.
+ * lean 에서도 에이전트를 허용하는 이유: 예산이 빠듯할 때가 바로 오너가 "무슨 일이야"를 물어볼
+ * 때다. lean 일 상한 $2 가 남은 15% 를 에이전트가 먹지 못하게 묶는다.
+ * 에이전트 예약 순서: 월 합계 → 일 agent(일 상한 검사) → 월 agent(월 상한 검사) → 일 합계.
+ * 상한을 넘으면 더한 것을 전부 되돌리고 거절한다. INCRBY 실패(null) = 장부 불가(fail closed).
  *
  * Redis 장부를 읽거나 쓸 수 없으면 **fail closed (off)**. 인스턴스 메모리 장부로 강등하면
  * 콜드 스타트마다 $0 에서 다시 시작해 월 상한이 사라지고, 장애 동안의 지출이 월 합계에
@@ -35,7 +44,7 @@ import { cacheIncrBy, cacheMGetNumbersStrict, cacheSetNx } from '@/lib/cache/red
 import { isClaudeAvailable } from '@/lib/llm/claude'
 import { logger } from '@/lib/logger'
 
-export type SocialSpendKind = 'draft' | 'judge' | 'reply' | 'learn' | 'visual'
+export type SocialSpendKind = 'draft' | 'judge' | 'reply' | 'learn' | 'visual' | 'agent'
 export type SocialBudgetMode = 'full' | 'lean' | 'off'
 
 export const SOCIAL_SPEND_KINDS: readonly SocialSpendKind[] = [
@@ -44,6 +53,7 @@ export const SOCIAL_SPEND_KINDS: readonly SocialSpendKind[] = [
   'reply',
   'learn',
   'visual',
+  'agent',
 ]
 
 /** 소유자 결정: 소셜 Claude 지출 상한. env 로 낮출 수는 있어도 이보다 높일 수는 없다. */
@@ -66,7 +76,36 @@ export interface SocialBudget {
   /** 왜 이 모드인지 (사람이 읽는 코드): 'ok' | 'kill_switch' | 'budget_zero' | 'no_api_key' |
    *  'redis_unavailable' | 'month_100pct' | 'day_3x_pace' | 'month_85pct' | 'day_2x_pace' */
   reason: string
+  /** 어드민 에이전트의 자체 상한 (같은 월 예산 안). */
+  agent: SocialAgentBudget
 }
+
+export type SocialAgentBlockReason = 'ok' | 'mode_off' | 'daily_cap' | 'monthly_cap' | 'cap_zero'
+
+export interface SocialAgentBudget {
+  /** UTC 일 에이전트 합계 */
+  todayUsd: number
+  dailyCapUsd: number
+  /** 이번 달 에이전트 합계 (= byKind.agent) */
+  monthUsd: number
+  monthlyCapUsd: number
+  /** 모드가 agent 를 허용 && 오늘 < 일 상한 && 이번 달 < 월 상한 */
+  allowed: boolean
+  reason: SocialAgentBlockReason
+}
+
+/** reserveSocialSpendDetailed 의 거절 사유. */
+export type SocialReserveDenial =
+  | 'invalid'
+  | 'mode'
+  | 'budget'
+  | 'agent_day_cap'
+  | 'agent_month_cap'
+  | 'ledger'
+
+export type SocialReserveResult =
+  | { ok: true; reservation: SpendReservation }
+  | { ok: false; reason: SocialReserveDenial }
 
 export interface SpendReservation {
   id: string
@@ -105,11 +144,35 @@ export function socialBudgetUsd(): number {
   return Math.min(SOCIAL_BUDGET_CAP_USD, Math.max(0, n))
 }
 
-/** full → 전부, lean → draft·reply 만, off → 없음. */
+/** full → 전부, lean → draft·reply·agent 만, off → 없음. */
 export function kindAllowedInMode(mode: SocialBudgetMode, kind: SocialSpendKind): boolean {
   if (mode === 'full') return true
-  if (mode === 'lean') return kind === 'draft' || kind === 'reply'
+  if (mode === 'lean') return kind === 'draft' || kind === 'reply' || kind === 'agent'
   return false
+}
+
+/** USD env 하나 — 비었거나 숫자가 아니면 기본값, [min, max] 로 clamp. */
+function usdEnv(name: string, fallback: number, max: number): number {
+  const raw = (process.env[name] ?? '').trim()
+  if (!raw) return fallback
+  const n = Number(raw)
+  if (!Number.isFinite(n)) return fallback
+  return Math.min(max, Math.max(0, n))
+}
+
+/**
+ * 에이전트 일 상한 (UTC 일). full → SOCIAL_AGENT_DAILY_USD (기본 5, [0, 20]),
+ * lean → SOCIAL_AGENT_LEAN_DAILY_USD (기본 2, [0, 5]), off → 0. 0 = 에이전트 꺼짐.
+ */
+export function socialAgentDailyCapUsd(mode: SocialBudgetMode): number {
+  if (mode === 'full') return usdEnv('SOCIAL_AGENT_DAILY_USD', 5, 20)
+  if (mode === 'lean') return usdEnv('SOCIAL_AGENT_LEAN_DAILY_USD', 2, 5)
+  return 0
+}
+
+/** 에이전트 월 상한 — SOCIAL_AGENT_MONTHLY_USD (기본 50, [0, 200]). 0 = 에이전트 꺼짐. */
+export function socialAgentMonthlyCapUsd(): number {
+  return usdEnv('SOCIAL_AGENT_MONTHLY_USD', 50, SOCIAL_BUDGET_CAP_USD)
 }
 
 // ── keys (UTC) ─────────────────────────────────────────────────────────────
@@ -134,6 +197,7 @@ function daysInUtcMonth(now: Date): number {
 const totalKey = (month: string) => `social:spend:${month}:total`
 const kindKey = (month: string, kind: SocialSpendKind) => `social:spend:${month}:${kind}`
 const dayKey = (day: string) => `social:spend:day:${day}`
+const agentDayKey = (day: string) => `social:spend:day:${day}:agent`
 const settledKey = (id: string) => `social:spend:settled:${id}`
 
 /** USD → micro-USD 정수 (올림; 부동소수 잡음은 먼저 걷어낸다 — 0.1 이 100001 이 되지 않게). */
@@ -150,7 +214,7 @@ function reservedMicro(estimateUsd: number): number {
 // ── per-instance state ─────────────────────────────────────────────────────
 
 function emptyByKind(): Record<SocialSpendKind, number> {
-  return { draft: 0, judge: 0, reply: 0, learn: 0, visual: 0 }
+  return { draft: 0, judge: 0, reply: 0, learn: 0, visual: 0, agent: 0 }
 }
 
 let redisDownUntilMs = 0
@@ -188,6 +252,8 @@ interface LedgerSnapshot {
   monthMicro: number
   dayMicro: number
   byKindMicro: Record<SocialSpendKind, number>
+  /** UTC 일 에이전트 합계 */
+  agentDayMicro: number
 }
 
 async function readLedger(month: string, day: string): Promise<LedgerSnapshot> {
@@ -198,11 +264,12 @@ async function readLedger(month: string, day: string): Promise<LedgerSnapshot> {
       totalKey(month),
       dayKey(day),
       ...SOCIAL_SPEND_KINDS.map((k) => kindKey(month, k)),
+      agentDayKey(day),
     ])
   } catch {
     vals = null
   }
-  if (!Array.isArray(vals) || vals.length !== 2 + SOCIAL_SPEND_KINDS.length) {
+  if (!Array.isArray(vals) || vals.length !== 3 + SOCIAL_SPEND_KINDS.length) {
     markRedisDown('read')
     return unavailableSnapshot()
   }
@@ -215,11 +282,39 @@ async function readLedger(month: string, day: string): Promise<LedgerSnapshot> {
     monthMicro: Math.max(0, vals[0] || 0),
     dayMicro: Math.max(0, vals[1] || 0),
     byKindMicro,
+    agentDayMicro: Math.max(0, vals[2 + SOCIAL_SPEND_KINDS.length] || 0),
   }
 }
 
 function unavailableSnapshot(): LedgerSnapshot {
-  return { ledger: 'unavailable', monthMicro: 0, dayMicro: 0, byKindMicro: emptyByKind() }
+  return {
+    ledger: 'unavailable',
+    monthMicro: 0,
+    dayMicro: 0,
+    byKindMicro: emptyByKind(),
+    agentDayMicro: 0,
+  }
+}
+
+/** 에이전트 상한 판정 (읽기 스냅샷 기준 — 실제 관문은 예약의 INCRBY 검사). */
+function evaluateAgent(mode: SocialBudgetMode, snap: LedgerSnapshot): SocialAgentBudget {
+  const dailyCapUsd = socialAgentDailyCapUsd(mode)
+  const monthlyCapUsd = socialAgentMonthlyCapUsd()
+  const todayMicro = snap.agentDayMicro
+  const monthMicro = snap.byKindMicro.agent
+  let reason: SocialAgentBlockReason = 'ok'
+  if (!kindAllowedInMode(mode, 'agent')) reason = 'mode_off'
+  else if (dailyCapUsd <= 0 || monthlyCapUsd <= 0) reason = 'cap_zero'
+  else if (todayMicro >= Math.round(dailyCapUsd * MICRO)) reason = 'daily_cap'
+  else if (monthMicro >= Math.round(monthlyCapUsd * MICRO)) reason = 'monthly_cap'
+  return {
+    todayUsd: todayMicro / MICRO,
+    dailyCapUsd,
+    monthUsd: monthMicro / MICRO,
+    monthlyCapUsd,
+    allowed: reason === 'ok',
+    reason,
+  }
 }
 
 function evaluateMode(
@@ -273,6 +368,7 @@ export async function getSocialBudget(now: Date = new Date()): Promise<SocialBud
     byKind,
     ledger: snap.ledger,
     reason,
+    agent: evaluateAgent(mode, snap),
   }
 }
 
@@ -281,16 +377,32 @@ export async function getSocialBudget(now: Date = new Date()): Promise<SocialBud
 /**
  * 추정치를 장부에 원자적으로 더한다. 모드가 kind 를 막거나 spent + estimate > budget 이면
  * null (거절 — 호출하지 말 것). 정산(settleSocialSpend)은 호출 결과와 무관하게 반드시 한다.
+ * (거절 사유가 필요하면 reserveSocialSpendDetailed.)
  */
 export async function reserveSocialSpend(
   estimateUsd: number,
   kind: SocialSpendKind,
   now: Date = new Date()
 ): Promise<SpendReservation | null> {
-  if (!SOCIAL_SPEND_KINDS.includes(kind)) return null
+  const r = await reserveSocialSpendDetailed(estimateUsd, kind, now)
+  return r.ok ? r.reservation : null
+}
+
+/**
+ * reserveSocialSpend + 거절 사유. agent 가 아닌 kind 는 기존 순서 그대로
+ * (월 합계 INCRBY → 예산 검사 → kind·일 합계). agent 는 월 합계 → 일 agent(일 상한) →
+ * 월 agent(월 상한) → 일 합계 순서로, 상한을 넘으면 더한 것을 모두 되돌리고 거절한다.
+ * INCRBY 가 null 이면 'ledger' (더한 것은 되돌리고, fail closed).
+ */
+export async function reserveSocialSpendDetailed(
+  estimateUsd: number,
+  kind: SocialSpendKind,
+  now: Date = new Date()
+): Promise<SocialReserveResult> {
+  if (!SOCIAL_SPEND_KINDS.includes(kind)) return { ok: false, reason: 'invalid' }
   if (!Number.isFinite(estimateUsd) || estimateUsd < 0) {
     logger.warn('[social/spend] reservation denied: invalid estimate', { kind })
-    return null
+    return { ok: false, reason: 'invalid' }
   }
   const month = socialMonthKey(now)
   const day = utcDayKey(now)
@@ -301,17 +413,26 @@ export async function reserveSocialSpend(
       mode: budget.mode,
       reason: budget.reason,
     })
-    return null
+    return { ok: false, reason: 'mode' }
   }
   const { budgetMicro } = budgetNumbers(now)
   const est = reservedMicro(estimateUsd)
+
+  let agentCaps: { dayMicro: number; monthMicro: number } | null = null
+  if (kind === 'agent') {
+    const dayCap = socialAgentDailyCapUsd(budget.mode)
+    const monthCap = socialAgentMonthlyCapUsd()
+    if (dayCap <= 0) return { ok: false, reason: 'agent_day_cap' }
+    if (monthCap <= 0) return { ok: false, reason: 'agent_month_cap' }
+    agentCaps = { dayMicro: Math.round(dayCap * MICRO), monthMicro: Math.round(monthCap * MICRO) }
+  }
 
   // 모드가 off 가 아니면 장부는 redis 다 (evaluateMode 가 보장).
   const newTotal = await cacheIncrBy(totalKey(month), est, MONTH_TTL_SECONDS)
   if (newTotal === null) {
     // 쓰기 실패 — INCRBY 가 반영됐는지 모른다. 지출하지 않는다 (fail closed).
     markRedisDown('reserve')
-    return null
+    return { ok: false, reason: 'ledger' }
   }
   if (newTotal > budgetMicro) {
     // 예산을 넘는 예약 — 즉시 되돌리고 거절. (되돌리기 실패 시 장부가 과대계상될 뿐,
@@ -322,8 +443,13 @@ export async function reserveSocialSpend(
       estimateUsd,
       budgetUsd: budget.budgetUsd,
     })
-    return null
+    return { ok: false, reason: 'budget' }
   }
+
+  if (agentCaps) {
+    return reserveAgentRest(est, estimateUsd, month, day, agentCaps)
+  }
+
   const [k, d] = await Promise.all([
     cacheIncrBy(kindKey(month, kind), est, MONTH_TTL_SECONDS),
     cacheIncrBy(dayKey(day), est, DAY_TTL_SECONDS),
@@ -331,7 +457,57 @@ export async function reserveSocialSpend(
   if (k === null || d === null) {
     logger.warn('[social/spend] partial ledger write (kind/day counters)', { kind })
   }
-  return { id: randomUUID(), kind, estimateUsd, month, day, ledger: 'redis' }
+  return {
+    ok: true,
+    reservation: { id: randomUUID(), kind, estimateUsd, month, day, ledger: 'redis' },
+  }
+}
+
+/** 에이전트 예약의 나머지 (월 합계는 이미 더해졌다). 거절이면 더한 것을 모두 되돌린다. */
+async function reserveAgentRest(
+  est: number,
+  estimateUsd: number,
+  month: string,
+  day: string,
+  caps: { dayMicro: number; monthMicro: number }
+): Promise<SocialReserveResult> {
+  const added: Array<{ key: string; ttl: number }> = [
+    { key: totalKey(month), ttl: MONTH_TTL_SECONDS },
+  ]
+  const rollback = async () => {
+    await Promise.all(added.map((a) => cacheIncrBy(a.key, -est, a.ttl)))
+  }
+  const ledgerFail = async (where: string) => {
+    await rollback()
+    markRedisDown(where)
+    return { ok: false as const, reason: 'ledger' as const }
+  }
+
+  const agentDay = await cacheIncrBy(agentDayKey(day), est, DAY_TTL_SECONDS)
+  if (agentDay === null) return ledgerFail('reserve-agent-day')
+  added.push({ key: agentDayKey(day), ttl: DAY_TTL_SECONDS })
+  if (agentDay > caps.dayMicro) {
+    await rollback()
+    logger.info('[social/spend] reservation denied: agent daily cap', { estimateUsd })
+    return { ok: false, reason: 'agent_day_cap' }
+  }
+
+  const agentMonth = await cacheIncrBy(kindKey(month, 'agent'), est, MONTH_TTL_SECONDS)
+  if (agentMonth === null) return ledgerFail('reserve-agent-month')
+  added.push({ key: kindKey(month, 'agent'), ttl: MONTH_TTL_SECONDS })
+  if (agentMonth > caps.monthMicro) {
+    await rollback()
+    logger.info('[social/spend] reservation denied: agent monthly cap', { estimateUsd })
+    return { ok: false, reason: 'agent_month_cap' }
+  }
+
+  const dayTotal = await cacheIncrBy(dayKey(day), est, DAY_TTL_SECONDS)
+  if (dayTotal === null) return ledgerFail('reserve-agent-total-day')
+
+  return {
+    ok: true,
+    reservation: { id: randomUUID(), kind: 'agent', estimateUsd, month, day, ledger: 'redis' },
+  }
 }
 
 /**
@@ -347,12 +523,15 @@ export async function settleSocialSpend(res: SpendReservation, actualUsd: number
   rememberSettled(res.id)
   if (first === false) return // 다른 인스턴스가 이미 정산
   if (delta === 0) return
-  const [t, k, d] = await Promise.all([
+  const [t, k, d, a] = await Promise.all([
     cacheIncrBy(totalKey(res.month), delta, MONTH_TTL_SECONDS),
     cacheIncrBy(kindKey(res.month, res.kind), delta, MONTH_TTL_SECONDS),
     cacheIncrBy(dayKey(res.day), delta, DAY_TTL_SECONDS),
+    res.kind === 'agent'
+      ? cacheIncrBy(agentDayKey(res.day), delta, DAY_TTL_SECONDS)
+      : Promise.resolve(0),
   ])
-  if (t === null || k === null || d === null) {
+  if (t === null || k === null || d === null || a === null) {
     // 정산 실패 = 추정치가 그대로 남는다 (과대계상 — 예산 쪽으로 안전).
     logger.warn('[social/spend] settle could not update the Redis ledger', { kind: res.kind })
     markRedisDown('settle')

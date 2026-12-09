@@ -111,10 +111,10 @@ describe('env parsing', () => {
 })
 
 describe('kindAllowedInMode', () => {
-  it('full → all; lean → draft + reply only; off → none', () => {
-    const kinds: SocialSpendKind[] = ['draft', 'judge', 'reply', 'learn', 'visual']
+  it('full → all; lean → draft + reply + agent only; off → none', () => {
+    const kinds: SocialSpendKind[] = ['draft', 'judge', 'reply', 'learn', 'visual', 'agent']
     expect(kinds.filter((k) => kindAllowedInMode('full', k))).toEqual(kinds)
-    expect(kinds.filter((k) => kindAllowedInMode('lean', k))).toEqual(['draft', 'reply'])
+    expect(kinds.filter((k) => kindAllowedInMode('lean', k))).toEqual(['draft', 'reply', 'agent'])
     expect(kinds.filter((k) => kindAllowedInMode('off', k))).toEqual([])
   })
 })
@@ -132,7 +132,14 @@ describe('getSocialBudget — mode table (in order)', () => {
       todaySpentUsd: 0,
     })
     expect(b.paceUsd).toBeCloseTo(200 / 31, 9)
-    expect(Object.keys(b.byKind).sort()).toEqual(['draft', 'judge', 'learn', 'reply', 'visual'])
+    expect(Object.keys(b.byKind).sort()).toEqual([
+      'agent',
+      'draft',
+      'judge',
+      'learn',
+      'reply',
+      'visual',
+    ])
   })
 
   it('reports spent / today / byKind in USD from the micro ledger', async () => {
