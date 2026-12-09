@@ -1,10 +1,12 @@
 // src/app/api/cron/social-drafts/route.ts
 //
-// 매일 "오늘의 카드" 소셜 초안을 미리 생성해 둔다 — 아침에 어드민이 열면
-// 검토만 하면 되도록. 보안은 다른 cron 과 동일: IP 레이트리밋 → timing-safe
-// CRON_SECRET. 멱등(ensureDrafts) 이라 같은 날 두 번 돌아도 중복 생성 없음.
+// 매일 소셜 초안(카테고리 × 각도 = 기본 12건)을 미리 생성하고, 이어서 코드 렌더
+// 비주얼(캐러셀 슬라이드·키네틱 릴스)을 만든다. 보안은 다른 cron 과 동일: IP
+// 레이트리밋 → timing-safe CRON_SECRET. 멱등 — 없는 슬롯만 채우므로 같은 날 여러 번
+// 돌아도 중복 생성 없음(1차 실행이 마감 안에 못 끝낸 슬롯은 2·3차 실행이 채운다).
+// 실행 락(social:lock:drafts-cron:{date})으로 겹치는 실행을 막는다.
 //
-// Vercel cron: vercel.json — 매일 21:00 UTC (= 한국 아침 06:00 KST, 검토 여유).
+// Vercel cron: vercel.json — 08:35 / 09:05 / 09:35 UTC (≈ 미국 동부 새벽, 발행 슬롯 전).
 
 import { NextResponse } from 'next/server'
 import { logger } from '@/lib/logger'
@@ -13,16 +15,23 @@ import { extractLocale } from '@/lib/api/middleware'
 import { rateLimit } from '@/lib/rateLimit'
 import { getClientIp } from '@/lib/request-ip'
 import { timingSafeCompare } from '@/lib/security/timingSafe'
-import { ensureDrafts, updateDraft } from '@/lib/social/draftStore'
-import { generateDailyDrafts, todayKeyKST } from '@/lib/social/generateDrafts'
-import { isVideoConfigured, renderCardReel } from '@/lib/social/video'
-import { siteBaseUrl } from '@/lib/tarot/shareLink'
-import type { SocialPostDraft } from '@/lib/social/types'
+import { cacheDel, cacheSetNx } from '@/lib/cache/redis-cache'
+import { socialDayKey } from '@/lib/social/dayKey'
+import { fillDailyDrafts } from '@/lib/social/generateDrafts'
+import { renderDailyVisuals, type VisualRunReport } from '@/lib/social/visuals'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
-// 릴스 렌더(SOCIAL_VIDEO=on 시 카테고리당 ~15-40초)까지 포함 — Vercel Pro 상한.
+// 초안(best-of-N + 심사) + 비주얼 렌더까지 — Vercel Pro 상한.
 export const maxDuration = 300
+
+// 내부 마감(함수 시작 기준) — 초안은 200초(새 슬롯은 140초까지 시작, 진행 중인 Claude
+// 호출은 250초에 abort), 비주얼은 275초까지(호출도 그때 abort). maxDuration 300 안에서
+// catch/finally·로그가 반드시 돈다. 락 TTL 은 그보다 길게.
+const FILL_DEADLINE_MS = 200_000
+const FILL_CALL_DEADLINE_MS = 250_000
+const VISUALS_DEADLINE_MS = 275_000
+const RUN_LOCK_TTL_SECONDS = 290
 
 function validateCronSecret(request: Request): boolean {
   const authHeader = request.headers.get('authorization')
@@ -48,48 +57,35 @@ async function handle(request: Request): Promise<NextResponse> {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  const date = todayKeyKST()
+  const start = Date.now()
+  const date = socialDayKey()
+  const lockKey = `social:lock:drafts-cron:${date}`
+  // false = 다른 실행이 진행 중 → 건너뜀. null = 락 확인 불가(Redis 없음) → 단일 실행 가정.
+  const lock = await cacheSetNx(lockKey, String(start), RUN_LOCK_TTL_SECONDS)
+  if (lock === false) {
+    return NextResponse.json({ success: true, date, skipped: 'locked' })
+  }
   try {
     // 생성만 담당 — 실제 발행은 social-publish 크론이 하루 상한 내에서 시간
-    // 분산으로 처리한다("한 번에 우르르" 방지). 자동모드면 그 크론이 승인 없이
-    // 발행하고, 아니면 어드민이 수동 발행한다.
-    const { drafts, created } = await ensureDrafts(date, () => generateDailyDrafts(date))
-    const videos = await renderReels(date, drafts)
-    return NextResponse.json({ success: true, date, created, count: drafts.length, videos })
+    // 분산으로 처리한다("한 번에 우르르" 방지).
+    const fill = await fillDailyDrafts(date, {
+      deadlineMs: start + FILL_DEADLINE_MS,
+      callDeadlineMs: start + FILL_CALL_DEADLINE_MS,
+    })
+    let visuals: VisualRunReport | null = null
+    try {
+      visuals = await renderDailyVisuals(date, { deadlineMs: start + VISUALS_DEADLINE_MS })
+    } catch (error) {
+      // 비주얼 실패는 초안에 영향 없음(이미지 발행 폴백) — 리포트만 null.
+      logger.error('[Cron social-drafts] visuals failed', { date, error })
+    }
+    return NextResponse.json({ success: true, date, fill, visuals })
   } catch (error) {
     logger.error('[Cron social-drafts] generation failed', { date, error })
     return NextResponse.json({ success: false, error: 'generation_failed' }, { status: 500 })
+  } finally {
+    if (lock === true) await cacheDel(lockKey)
   }
-}
-
-// 초안별 릴스 렌더 — SOCIAL_VIDEO=on 일 때만. 순차 렌더 + 시간 예산(전체
-// 220초)으로 maxDuration 안에서 끊고, 남은 건 다음 실행(멱등 — videoUrl 있는
-// 초안은 스킵)이 이어서 한다. 렌더 실패는 초안에 영향 없음(이미지 발행 폴백).
-async function renderReels(date: string, drafts: SocialPostDraft[]): Promise<number> {
-  if (!isVideoConfigured()) return 0
-  const budgetMs = 220_000
-  const start = Date.now()
-  let rendered = 0
-  for (const d of drafts) {
-    if (d.videoUrl) continue
-    const remaining = budgetMs - (Date.now() - start)
-    if (remaining < 20_000) break
-    const cardUrl = /^https?:\/\//.test(d.cardImage)
-      ? d.cardImage
-      : `${siteBaseUrl()}${d.cardImage.startsWith('/') ? '' : '/'}${d.cardImage}`
-    const url = await renderCardReel({
-      cardImageUrl: cardUrl,
-      date,
-      category: d.category ?? 'tarot',
-      locale: d.locale,
-      timeoutMs: Math.min(90_000, remaining - 10_000),
-    })
-    if (url) {
-      await updateDraft(date, d.id, { videoUrl: url })
-      rendered += 1
-    }
-  }
-  return rendered
 }
 
 export async function GET(request: Request) {

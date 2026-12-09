@@ -1,7 +1,10 @@
 // src/app/api/admin/social/generate/route.ts
 //
-// 소셜 초안 생성 — 어드민이 "오늘 초안 만들기"를 누르거나 크론이 호출.
-// 이미 그 날짜 초안이 있으면 중복 생성하지 않고 기존 걸 돌려준다(멱등).
+// 소셜 초안 생성 — 어드민이 "오늘 초안 만들기"를 누르면 그 날짜(기본: 미국 동부
+// 소셜 데이)의 *없는 슬롯만* 채운다(멱등). force 는 발행된 슬롯을 보존한 채
+// 나머지 슬롯을 새로 만들어 교체한다. 마감 안에 못 끝낸 슬롯은 부분 결과로
+// 돌려주고, 다시 누르면 나머지를 채운다. 초안 크론과 같은 실행 락을 써서 크론과
+// 겹쳐 같은 슬롯에 Claude 비용을 두 번 쓰지 않는다.
 
 import { NextRequest } from 'next/server'
 import {
@@ -12,19 +15,36 @@ import {
   ErrorCodes,
   type ApiContext,
 } from '@/lib/api/middleware'
-import { ensureDrafts, regenerateDrafts } from '@/lib/social/draftStore'
-import { generateDailyDrafts, todayKeyKST } from '@/lib/social/generateDrafts'
+import { cacheDel, cacheSetNx } from '@/lib/cache/redis-cache'
+import { getDrafts } from '@/lib/social/draftStore'
+import { socialDayKey } from '@/lib/social/dayKey'
+import { fillDailyDrafts, type FillReport } from '@/lib/social/generateDrafts'
+import type { SocialPostDraft } from '@/lib/social/types'
 import { logger } from '@/lib/logger'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
-export const maxDuration = 60
+export const maxDuration = 300
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+const FILL_DEADLINE_MS = 240_000
+// 진행 중인 Claude 호출은 이때 abort — maxDuration 300 안에서 응답이 나간다.
+const FILL_CALL_DEADLINE_MS = 280_000
+const RUN_LOCK_TTL_SECONDS = 290
+
+interface GenerateResult {
+  date: string
+  created: boolean
+  drafts: SocialPostDraft[]
+  /** 이번 요청의 채움 리포트 — 락에 막혀 건너뛰었으면 null. */
+  fill: FillReport | null
+  skipped?: 'locked'
+}
 
 export const POST = withApiMiddleware(
   async (req: NextRequest, _context: ApiContext) => {
-    let date = todayKeyKST()
+    const start = Date.now()
+    let date = socialDayKey()
     let force = false
     try {
       const body = (await req.json().catch(() => null)) as {
@@ -37,19 +57,40 @@ export const POST = withApiMiddleware(
       /* body 없음 — 오늘 날짜로 */
     }
 
+    const lockKey = `social:lock:drafts-cron:${date}`
+    const lock = await cacheSetNx(lockKey, String(start), RUN_LOCK_TTL_SECONDS)
     try {
-      // force: 프롬프트 수정 직후 "지금 다시" 보기용 — 발행분은 보존하고 나머지만
-      // 새로 생성해 교체(regenerateDrafts). 기본은 기존 초안 있으면 그대로(ensure).
-      const { drafts, created } = force
-        ? await regenerateDrafts(date, () => generateDailyDrafts(date))
-        : await ensureDrafts(date, () => generateDailyDrafts(date))
+      if (lock === false) {
+        // 크론(또는 다른 어드민 요청)이 이미 채우는 중 — 현재 상태만 돌려준다.
+        const drafts = await getDrafts(date)
+        if (drafts.length === 0) {
+          return apiError(ErrorCodes.SERVICE_UNAVAILABLE, 'generation_in_progress')
+        }
+        const result: GenerateResult = {
+          date,
+          created: false,
+          drafts,
+          fill: null,
+          skipped: 'locked',
+        }
+        return apiSuccess(result)
+      }
+      const fill = await fillDailyDrafts(date, {
+        deadlineMs: start + FILL_DEADLINE_MS,
+        callDeadlineMs: start + FILL_CALL_DEADLINE_MS,
+        force,
+      })
+      const drafts = await getDrafts(date)
       if (drafts.length === 0) {
         return apiError(ErrorCodes.SERVICE_UNAVAILABLE, 'generation_unavailable')
       }
-      return apiSuccess({ date, created, drafts })
+      const result: GenerateResult = { date, created: fill.created > 0, drafts, fill }
+      return apiSuccess(result)
     } catch (error) {
       logger.error('[admin/social/generate] failed', { date, error })
       return apiError(ErrorCodes.INTERNAL_ERROR, 'generation_failed')
+    } finally {
+      if (lock === true) await cacheDel(lockKey)
     }
   },
   createAdminGuard({ route: 'admin/social/generate' })

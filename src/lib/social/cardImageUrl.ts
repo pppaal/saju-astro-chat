@@ -1,4 +1,4 @@
-import type { SocialCategory } from './types'
+import type { SocialCategory, SocialSlide } from './types'
 
 /**
  * 소셜 카드 이미지 URL(상대 경로) — 서버사이드 생성 라우트(/api/social/card).
@@ -27,5 +27,69 @@ export function socialCardImageUrl(input: {
   })
   if (input.glyph) p.set('g', input.glyph.slice(0, 4))
   if (input.bg) p.set('bg', input.bg)
+  return `/api/social/card?${p.toString()}`
+}
+
+// 코드포인트 단위 자르기 — 서로게이트 쌍(한자 확장·기호)을 반으로 쪼개지 않는다.
+function cut(s: string, max: number): string {
+  const chars = Array.from((s || '').trim())
+  return chars.length > max ? chars.slice(0, max).join('').trim() : chars.join('')
+}
+
+/**
+ * IG 캐러셀 슬라이드 이미지 URL(상대 경로) — 같은 카드 라우트의 `s=slide` 변형
+ * (1080×1350, 페이지 표시 i/n). IG 캐러셀 image_url 은 JPEG 만 받으므로 fmt=jpg.
+ * 문구는 Claude 가 쓰고 검증(visuals.ts)을 통과한 것만, 그림은 코드가 그린다.
+ * index 는 1부터(표시 그대로 — 1/6, 2/6 …).
+ */
+export function socialSlideImageUrl(input: {
+  category: SocialCategory
+  slide: SocialSlide
+  /** 1-based 슬라이드 번호. */
+  index: number
+  total: number
+  glyph?: string
+  bg?: string
+}): string {
+  const total = Math.max(1, Math.floor(input.total) || 1)
+  const index = Math.min(total, Math.max(1, Math.floor(input.index) || 1))
+  const p = new URLSearchParams({
+    s: 'slide',
+    v: input.category,
+    i: String(index),
+    n: String(total),
+    k: input.slide.kind,
+    t: cut(input.slide.heading, 70),
+  })
+  const body = cut(input.slide.body ?? '', 180)
+  if (body) p.set('b', body)
+  if (input.glyph) p.set('g', cut(input.glyph, 4))
+  if (input.bg) p.set('bg', input.bg)
+  p.set('fmt', 'jpg')
+  p.set('lang', 'en')
+  return `/api/social/card?${p.toString()}`
+}
+
+/**
+ * 키네틱 릴스 한 비트의 프레임 URL(상대 경로) — `s=beat` 변형(1080×1920 PNG, 큰
+ * 가운데 문구). video.ts 가 프레임들을 받아 ffmpeg 로 이어 붙인다. index 는 1부터.
+ */
+export function socialBeatImageUrl(input: {
+  category: SocialCategory
+  text: string
+  /** 1-based 비트 번호. */
+  index: number
+  glyph?: string
+  bg?: string
+}): string {
+  const p = new URLSearchParams({
+    s: 'beat',
+    v: input.category,
+    i: String(Math.max(1, Math.floor(input.index) || 1)),
+    t: cut(input.text, 60),
+  })
+  if (input.glyph) p.set('g', cut(input.glyph, 4))
+  if (input.bg) p.set('bg', input.bg)
+  p.set('lang', 'en')
   return `/api/social/card?${p.toString()}`
 }
