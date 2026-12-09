@@ -28,7 +28,12 @@ export const PERSONAL_SHINSAL_KEEP: Readonly<Record<string, string>> = {
 }
 // EN: 한국어 신살명 대신 정본 EN 이름(SHINSAL_NAME_EN — 'Blade Edge' · 'Spirit Gate' …, 음역
 // 'Yangin' · 'Gwimun' 아님) + 짧은 영어 뜻 (영어 응답 누수 방지, 다른 화면 · 상담사와 같은 이름).
-const PILLAR_EN: Record<string, string> = { year: 'Y', month: 'M', day: 'D', time: 'H' }
+const PILLAR_EN: Record<string, string> = {
+  year: 'year',
+  month: 'month',
+  day: 'day',
+  time: 'hour',
+}
 const PERSONAL_SHINSAL_MEAN_EN: Record<string, string> = {
   양인: 'sharp, aggressive',
   귀문관: 'obsessive, sensitive',

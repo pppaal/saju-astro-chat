@@ -228,8 +228,11 @@ export function findTransitAspects(
  * 올바른 공식: aspect 의 exact point 가 두 개(natal+target, natal-target).
  * transit 에서 가까운 쪽까지의 부호 있는 거리(전진 방향이 +)를 보고,
  * speed 부호와 같으면 applying(가까워지는 중), 다르면 separating.
+ *
+ * export — 운명상담사 트랜짓 줄(counselorTiming)이 정지(역행·순행 전환) 다음 날의 위치·속도로
+ * 정지 뒤 접근/분리를 같은 판정으로 다시 잰다(새 산술 아님).
  */
-function determineApplying(
+export function determineApplying(
   transitLon: number,
   natalLon: number,
   transitSpeed: number,

@@ -7,7 +7,7 @@ import {
   rangeDates,
   yearWindows,
 } from '../periodPillars'
-import { STEM_CLASH, toPairKeySet } from '@/lib/saju/relationTables'
+import { hiddenStemRelations, type HiddenStemNatal } from '@/lib/saju/hiddenStemRelations'
 import { computeDayBranch, computeDayStem } from './saju-shinsal'
 import { getSibsinFromStemInfo as getSibsin } from './shared/sibsin'
 import { iga, eulReul, waGwa } from '@/lib/i18n/koParticle'
@@ -18,7 +18,7 @@ import type {
   SignalLayer,
   Polarity,
 } from '../types'
-import type { FiveElement, SibsinKind, YinYang } from '@/lib/saju/types'
+import type { FiveElement, PillarKind, SibsinKind, YinYang } from '@/lib/saju/types'
 
 /**
  * 지장간(地藏干) 3층 활성 추출기.
@@ -76,32 +76,11 @@ const POS_KO: Record<string, string> = {
   time: '시주',
 }
 
-// 천간합 페어 — 본명 천간과 시기 지장간이 만나면 암합(暗合) 활성.
-// 합화 오행은 polarity 조정에 사용 (합화가 용신이면 길).
-const STEM_COMBINE: Record<string, { pair: string; transform: FiveElement }> = {
-  甲: { pair: '己', transform: '토' },
-  己: { pair: '甲', transform: '토' },
-  乙: { pair: '庚', transform: '금' },
-  庚: { pair: '乙', transform: '금' },
-  丙: { pair: '辛', transform: '수' },
-  辛: { pair: '丙', transform: '수' },
-  丁: { pair: '壬', transform: '목' },
-  壬: { pair: '丁', transform: '목' },
-  戊: { pair: '癸', transform: '화' },
-  癸: { pair: '戊', transform: '화' },
-}
-
-// 천간충 — 본명·시기 지장간 사이 천간충 페어.
-// 4쌍의 천간충(甲庚/乙辛/丙壬/丁癸)으로 지지충 6쌍(子↔午, 寅↔申, 巳↔亥) 본기
-// 페어가 모두 동일 구조로 환원된다:
-//   子 본기 癸 ↔ 午 본기 丁 = 癸-丁
-//   寅 본기 甲 ↔ 申 본기 庚 = 甲-庚
-//   巳 본기 丙 ↔ 亥 본기 壬 = 丙-壬
-// 丑-未, 辰-戌 본기는 동일 戊·己 (충 아님). 따라서 별도 지지충 테이블을 두지
-// 않고 본명 일지·시기 지지의 지장간 3층 매트릭스만 돌리면 정통 지지충 본기
-// 페어가 모두 자동 검출된다.
-// 쌍 목록은 엔진 공통 천간충(relationTables STEM_CLASH, 4쌍)에서 파생한다.
-const STEM_CLASH_KEYS: Set<string> = toPairKeySet(STEM_CLASH)
+// 접촉 표(통근·암합·충) 자체는 순수 헬퍼 saju/hiddenStemRelations 가 정한다 — 상담사 raw
+// 컨텍스트가 같은 함수를 판정 없이 쓴다. 천간합 合 오행은 relationTables STEM_COMBINE, 충은
+// 엔진 공통 천간충(STEM_CLASH, 4쌍: 甲庚/乙辛/丙壬/丁癸). 지지충 본기 페어(子午 癸-丁, 寅申
+// 甲-庚, 巳亥 丙-壬)는 일지 지장간 매트릭스에서 같은 구조로 검출된다(丑未·辰戌 본기는 戊·己 라
+// 충 아님). 여기서는 그 접촉 위에 극성·가중치(용신 비교, 화기 게이트, 충 ladder)만 얹는다.
 
 interface StemInfoLite {
   name: string
@@ -185,14 +164,17 @@ const sajuJijangganExtractor: SignalExtractor = {
     const dayMaster = STEMS.find((s) => s.name === dayMasterName) as StemInfoLite | undefined
     if (!dayMaster) return []
 
-    const dayElement = dayMaster.element
     const strength = natal.saju.strength
     const yongsin = natal.saju.yongsin
 
     // 본명 천간 — 암합 페어 검출용.
     const natalStems = collectNatalStems(natal)
-    // 본명 일지(日支)의 지장간 — 충 검출용 (정통은 일지 지장간이 충 기준).
-    const natalDayBranchJijanggan = JIJANGGAN[dayPillar.earthlyBranch?.name ?? ''] ?? {}
+    // 접촉 표 입력 — 일간, 본명 천간(위치 포함), 본명 일지(충은 일지 지장간 기준 — 정통).
+    const natalHidden: HiddenStemNatal = {
+      dayMaster: dayMaster.name,
+      stems: natalStems.map((s) => ({ pos: s.pos as PillarKind, stem: s.name })),
+      dayBranch: dayPillar.earthlyBranch?.name ?? '',
+    }
     // 합화(化氣) 게이트 입력 — 월령 지지 오행 (파합자는 natalStems 에서 합 자리만 빼고 센다).
     const monthBranchName = natal.saju.pillars.month?.earthlyBranch?.name ?? ''
     const monthBranchInfo = BRANCHES.find((b) => b.name === monthBranchName)
@@ -223,13 +205,11 @@ const sajuJijangganExtractor: SignalExtractor = {
         idPrefix: `saju.jijanggan.daeun.${w.startYear}.${branch}`,
         layer: 'decadal',
         branchName: branch,
-        jijanggan,
         dayMaster,
-        dayElement,
         strength,
         yongsin,
         natalStems,
-        natalDayBranchJijanggan,
+        natalHidden,
         monthElement,
         active,
         baseWeight: 1.0,
@@ -244,13 +224,11 @@ const sajuJijangganExtractor: SignalExtractor = {
         idPrefix: `saju.jijanggan.seun.${w.sajuYear}.${w.branch}`,
         layer: 'yearly',
         branchName: w.branch,
-        jijanggan,
         dayMaster,
-        dayElement,
         strength,
         yongsin,
         natalStems,
-        natalDayBranchJijanggan,
+        natalHidden,
         monthElement,
         active: { start: w.start, peak: w.peak, end: w.end },
         baseWeight: 0.85,
@@ -265,13 +243,11 @@ const sajuJijangganExtractor: SignalExtractor = {
         idPrefix: `saju.jijanggan.wolun.${w.startDate}.${w.branch}`,
         layer: 'monthly',
         branchName: w.branch,
-        jijanggan,
         dayMaster,
-        dayElement,
         strength,
         yongsin,
         natalStems,
-        natalDayBranchJijanggan,
+        natalHidden,
         monthElement,
         active: { start: w.start, peak: w.peak, end: w.end },
         baseWeight: 0.7,
@@ -290,13 +266,11 @@ const sajuJijangganExtractor: SignalExtractor = {
         idPrefix: `saju.jijanggan.iljin.${dayIso}.${branchName}`,
         layer: 'daily',
         branchName,
-        jijanggan,
         dayMaster,
-        dayElement,
         strength,
         yongsin,
         natalStems,
-        natalDayBranchJijanggan,
+        natalHidden,
         monthElement,
         active: {
           start: `${dayIso}T00:00:00.000Z`,
@@ -315,28 +289,30 @@ interface EmitArgs {
   idPrefix: string
   layer: SignalLayer
   branchName: string
-  jijanggan: { [key: string]: string }
   dayMaster: StemInfoLite
-  dayElement: FiveElement
   strength: 'strong' | 'medium' | 'weak'
   yongsin: { primary: FiveElement; secondary?: FiveElement; avoid: FiveElement[] }
   natalStems: Array<{ pos: string; name: string; info: StemInfoLite }>
-  natalDayBranchJijanggan: { [key: string]: string }
+  natalHidden: HiddenStemNatal
   monthElement?: FiveElement
   active: { start: string; peak: string; end: string }
   baseWeight: number
 }
 
 function emitJijangganSignals(out: ActiveSignal[], args: EmitArgs): void {
-  for (const [layer, stemName] of Object.entries(args.jijanggan)) {
+  // 접촉(통근·암합·충)은 순수 헬퍼가 나열한다 — 층 순(여기 → 중기 → 정기), 층 안에선
+  // 통근 → 암합(본명 천간 순) → 충(본명 일지 지장간 순). 여기선 극성·가중치만 얹는다.
+  for (const rel of hiddenStemRelations(args.branchName, args.natalHidden)) {
     // layer = '정기' | '중기' | '여기' / stemName = 천간 한 글자.
+    const layer: string = rel.layer
+    const stemName = rel.stem
     const stemInfo = STEMS.find((s) => s.name === stemName) as StemInfoLite | undefined
     if (!stemInfo) continue
     const layerWeight = JIJANGGAN_LAYER_WEIGHT[layer] ?? 0.35
     const layerLabel = JIJANGGAN_LABEL[layer] ?? layer
 
     // ── 1) 통근 강화 — 시기 지장간 오행 = 본명 일간 오행 ──
-    if (stemInfo.element === args.dayElement) {
+    if (rel.mode === 'tonggeun') {
       const sibsin: SibsinKind | null = getSibsin(args.dayMaster, stemInfo)
       const polarity: Polarity = polarityForTonggeun(layer, args.strength)
       out.push({
@@ -365,6 +341,7 @@ function emitJijangganSignals(out: ActiveSignal[], args: EmitArgs): void {
           },
         },
       })
+      continue
     }
 
     // ── 2) 암합 활성 — 시기 지장간 ↔ 본명 천간 합 ──
@@ -375,74 +352,66 @@ function emitJijangganSignals(out: ActiveSignal[], args: EmitArgs): void {
     //      → polarity 0, weight × 0.30 으로 약화 (signal 자체는 emit; evidence 보존)
     //   4) 인접도(adjacency) — 본명에서 합 페어 천간이 月-日 또는 日-時 위치면
     //      인접 보너스로 partial → full 승격, full 은 weight × 1.10
-    const combineDef = STEM_COMBINE[stemName]
-    if (combineDef) {
-      for (const ns of args.natalStems) {
-        if (ns.name === combineDef.pair) {
-          // 파합자 후보 = 본명 천간에서 이 합을 이루는 그 한 자리(ns.pos)만 뺀 나머지.
-          // 같은 글자가 다른 자리에 또 있으면(爭合·妒合) 그 글자는 여전히 파합자다.
-          const gate = isHwagiEstablished(
-            combineDef.transform,
-            args.monthElement,
-            args.natalStems.filter((s) => s.pos !== ns.pos).map((s) => s.name),
-            ns.pos
-          )
-          const basePolarity = polarityForAmhap(combineDef.transform, args.yongsin)
-          let polarity: Polarity = basePolarity
-          let weightMul = 0.9
-          if (gate.status === 'full') {
-            weightMul = 0.9 * (gate.adjacencyBonus ? 1.1 : 1.0)
-          } else if (gate.status === 'partial') {
-            // 극성 그대로 두되 강도만 절감.
-            weightMul = 0.9 * 0.7 * (gate.adjacencyBonus ? 1.1 : 1.0)
-          } else {
-            // failed — 합반 같은 무력 상태. polarity 중립화 + 강도 대폭 절감.
-            polarity = 0
-            weightMul = 0.9 * 0.3
-          }
-          out.push({
-            id: `${args.idPrefix}.amhap.${layer}.${stemName}-${ns.name}`,
-            source: 'saju',
-            kind: 'jijanggan',
-            name: `${args.branchName} 지장간 ${layerLabel}(${stemName}) ↔ 본명 ${POS_KO[ns.pos] ?? ns.pos}(${ns.name}) 암합`,
-            korean: amhapFlowLine(
-              args.branchName,
-              POS_KO[ns.pos] ?? ns.pos,
-              combineDef.transform,
-              polarity
-            ),
-            english: amhapFlowLineEn(
-              args.branchName,
-              POS_EN[ns.pos] ?? ns.pos,
-              combineDef.transform,
-              polarity
-            ),
-            polarity,
-            layer: args.layer,
-            active: args.active,
-            weight: args.baseWeight * layerWeight * weightMul,
-            evidence: {
-              module: 'saju-jijanggan',
-              element: combineDef.transform,
-              pillars: [args.branchName, ns.pos],
-              detail: {
-                mode: 'amhap',
-                jijangganLayer: layer,
-                jijangganStem: stemName,
-                natalStem: ns.name,
-                natalStemPos: ns.pos,
-                transform: combineDef.transform,
-                branch: args.branchName,
-                hwagiStatus: gate.status,
-                hwagiReasons: gate.reasons,
-                hwagiAdjacencyBonus: gate.adjacencyBonus,
-                monthElement: args.monthElement,
-                basePolarity,
-              },
-            },
-          })
-        }
+    if (rel.mode === 'amhap') {
+      const ns = { pos: rel.natalPos as string, name: rel.natalStem }
+      // 파합자 후보 = 본명 천간에서 이 합을 이루는 그 한 자리(ns.pos)만 뺀 나머지.
+      // 같은 글자가 다른 자리에 또 있으면(爭合·妒合) 그 글자는 여전히 파합자다.
+      const gate = isHwagiEstablished(
+        rel.transform,
+        args.monthElement,
+        args.natalStems.filter((s) => s.pos !== ns.pos).map((s) => s.name),
+        ns.pos
+      )
+      const basePolarity = polarityForAmhap(rel.transform, args.yongsin)
+      let polarity: Polarity = basePolarity
+      let weightMul = 0.9
+      if (gate.status === 'full') {
+        weightMul = 0.9 * (gate.adjacencyBonus ? 1.1 : 1.0)
+      } else if (gate.status === 'partial') {
+        // 극성 그대로 두되 강도만 절감.
+        weightMul = 0.9 * 0.7 * (gate.adjacencyBonus ? 1.1 : 1.0)
+      } else {
+        // failed — 합반 같은 무력 상태. polarity 중립화 + 강도 대폭 절감.
+        polarity = 0
+        weightMul = 0.9 * 0.3
       }
+      out.push({
+        id: `${args.idPrefix}.amhap.${layer}.${stemName}-${ns.name}`,
+        source: 'saju',
+        kind: 'jijanggan',
+        name: `${args.branchName} 지장간 ${layerLabel}(${stemName}) ↔ 본명 ${POS_KO[ns.pos] ?? ns.pos}(${ns.name}) 암합`,
+        korean: amhapFlowLine(args.branchName, POS_KO[ns.pos] ?? ns.pos, rel.transform, polarity),
+        english: amhapFlowLineEn(
+          args.branchName,
+          POS_EN[ns.pos] ?? ns.pos,
+          rel.transform,
+          polarity
+        ),
+        polarity,
+        layer: args.layer,
+        active: args.active,
+        weight: args.baseWeight * layerWeight * weightMul,
+        evidence: {
+          module: 'saju-jijanggan',
+          element: rel.transform,
+          pillars: [args.branchName, ns.pos],
+          detail: {
+            mode: 'amhap',
+            jijangganLayer: layer,
+            jijangganStem: stemName,
+            natalStem: ns.name,
+            natalStemPos: ns.pos,
+            transform: rel.transform,
+            branch: args.branchName,
+            hwagiStatus: gate.status,
+            hwagiReasons: gate.reasons,
+            hwagiAdjacencyBonus: gate.adjacencyBonus,
+            monthElement: args.monthElement,
+            basePolarity,
+          },
+        },
+      })
+      continue
     }
 
     // ── 3) 지장간 충 — 시기 지장간 ↔ 본명 일지 지장간 ──
@@ -450,41 +419,39 @@ function emitJijangganSignals(out: ActiveSignal[], args: EmitArgs): void {
     //   정기↔정기 : polarity -3, weight 1.00 — 본기 정충(正沖)
     //   정기↔중기 또는 중기↔정기 : -2, 0.80 — 한쪽이 본기인 비대칭 충
     //   중기↔중기 / 여기 포함 페어 : -1, 0.60 — 미세 잠재 충 (암충 餘衝)
-    for (const [natalLayer, natalStem] of Object.entries(args.natalDayBranchJijanggan)) {
-      if (STEM_CLASH_KEYS.has(`${stemName}-${natalStem}`)) {
-        const ladder = chungLadder(layer, natalLayer)
-        out.push({
-          id: `${args.idPrefix}.chung.${layer}.${stemName}-${natalLayer}.${natalStem}`,
-          source: 'saju',
-          kind: 'jijanggan',
-          name: `${args.branchName} 지장간 ${layerLabel}(${stemName}) ↔ 본명 일지 ${JIJANGGAN_LABEL[natalLayer] ?? natalLayer}(${natalStem}) 충`,
-          korean: chungFlowLine(args.branchName, layerLabel, ladder.tier === 'jeonggi-jeonggi'),
-          english: chungFlowLineEn(
-            args.branchName,
-            LAYER_LABEL_EN[layer] ?? layer,
-            ladder.tier === 'jeonggi-jeonggi'
-          ),
-          polarity: ladder.polarity,
-          layer: args.layer,
-          active: args.active,
-          weight: args.baseWeight * layerWeight * ladder.weightFactor,
-          evidence: {
-            module: 'saju-jijanggan',
-            element: stemInfo.element,
-            pillars: [args.branchName, 'day'],
-            detail: {
-              mode: 'chung',
-              jijangganLayer: layer,
-              jijangganStem: stemName,
-              natalDayLayer: natalLayer,
-              natalDayStem: natalStem,
-              chungTier: ladder.tier,
-              branch: args.branchName,
-            },
-          },
-        })
-      }
-    }
+    const natalLayer: string = rel.natalDayLayer
+    const natalStem = rel.natalDayStem
+    const ladder = chungLadder(layer, natalLayer)
+    out.push({
+      id: `${args.idPrefix}.chung.${layer}.${stemName}-${natalLayer}.${natalStem}`,
+      source: 'saju',
+      kind: 'jijanggan',
+      name: `${args.branchName} 지장간 ${layerLabel}(${stemName}) ↔ 본명 일지 ${JIJANGGAN_LABEL[natalLayer] ?? natalLayer}(${natalStem}) 충`,
+      korean: chungFlowLine(args.branchName, layerLabel, ladder.tier === 'jeonggi-jeonggi'),
+      english: chungFlowLineEn(
+        args.branchName,
+        LAYER_LABEL_EN[layer] ?? layer,
+        ladder.tier === 'jeonggi-jeonggi'
+      ),
+      polarity: ladder.polarity,
+      layer: args.layer,
+      active: args.active,
+      weight: args.baseWeight * layerWeight * ladder.weightFactor,
+      evidence: {
+        module: 'saju-jijanggan',
+        element: stemInfo.element,
+        pillars: [args.branchName, 'day'],
+        detail: {
+          mode: 'chung',
+          jijangganLayer: layer,
+          jijangganStem: stemName,
+          natalDayLayer: natalLayer,
+          natalDayStem: natalStem,
+          chungTier: ladder.tier,
+          branch: args.branchName,
+        },
+      },
+    })
   }
 }
 

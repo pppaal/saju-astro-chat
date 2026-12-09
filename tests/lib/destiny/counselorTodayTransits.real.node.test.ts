@@ -10,8 +10,8 @@
  * (현지 정오 06-11 7.34°, 06-12 7.04° — 판정의 astronomy-engine 독립값).
  *
  * 이제 트랜짓 순간은 그 날짜의 출생 tz 정오(counselorDayAnchor) — 캘린더 astro-transit
- * 추출기가 셀을 재는 순간과 같다. 상담사의 강한 트랜짓(≤2°)은 그 셀의 트랜짓 신호의
- * 부분집합이어야 한다.
+ * 추출기가 셀을 재는 순간과 같다. 상담사의 트랜짓 줄(오브 ≤3°)은 그 셀의 트랜짓 신호의
+ * 부분집합이어야 한다(창·가장 가까운 날도 그 신호의 run 에서 온다 — counselorTiming).
  *
  * 전역 setup 이 swisseph 를 모킹하므로 이 파일은 unmock 하고 node 에서 돈다. native swisseph
  * 가 없으면 로컬에선 skip, CI·destiny release 게이트에선 실패(tests/helpers/realEphemeris.ts).
@@ -32,7 +32,11 @@ const astroTransitExtractor = (await import('@/lib/calendar-engine/extractors/as
 const { createCache } = await import('@/lib/calendar-engine/cache')
 
 const ASTRO_ONLY = { saju: false, astro: true }
-const LBL: Record<string, string> = { ASC: 'Ascendant', Node: 'True Node' }
+const LBL: Record<string, string> = {
+  ASC: 'Ascendant',
+  Node: 'True Node',
+  Fortune: 'PartOfFortune',
+}
 
 const AUCKLAND = {
   birthDate: '1954-11-20',
@@ -57,11 +61,11 @@ function carrier(date: string): Date {
   return new Date(Date.UTC(y, m - 1, d, 12))
 }
 
-async function strongTransits(birth: typeof AUCKLAND, date: string): Promise<string[]> {
+async function transitLines(birth: typeof AUCKLAND, date: string): Promise<string[]> {
   const { daily } = await buildDestinyContext(birth, carrier(date), 'en', undefined, ASTRO_ONLY)
   expect(daily).toContain(`# Today: ${date}`)
   const lines = daily.split('\n')
-  const i = lines.findIndex((l) => l.startsWith('strong transits:'))
+  const i = lines.findIndex((l) => l.startsWith('transits (orb≤3°):'))
   expect(i).toBeGreaterThanOrEqual(0)
   const out: string[] = []
   for (let k = i + 1; k < lines.length && /^\s{2}\S/.test(lines[k]); k++) out.push(lines[k].trim())
@@ -92,14 +96,15 @@ async function calendarTransitKeys(birth: typeof AUCKLAND, date: string): Promis
 }
 
 function keyOf(line: string): string {
-  const m = /^(\w+)\(t\) \[(\w+)\] (\w+) ([\d.]+)°$/.exec(line)
+  // 줄 끝의 상태·날짜(applying · closest · in orb to …, 달은 (today))는 키에서 뺀다.
+  const m = /^(\w+)\(t\) \[(\w+)\] (\w+) ([\d.]+)°(?: .+)?$/.exec(line)
   expect(m, line).not.toBeNull()
   return `${LBL[m![1]] ?? m![1]}|${LBL[m![3]] ?? m![3]}|${m![2]}`
 }
 
 describeRealEphemeris('상담사 오늘 트랜짓 — 출생 tz 의 그 날짜 정오 (CNS-1)', () => {
   it('오클랜드 2026-06-11: 다음 날 자정의 달 □ 목성(0.2°)을 싣지 않는다', async () => {
-    const st = await strongTransits(AUCKLAND, '2026-06-11')
+    const st = await transitLines(AUCKLAND, '2026-06-11')
     expect(st.length).toBeGreaterThan(0)
     expect(st.some((l) => /^Moon\(t\) \[square\] Jupiter /.test(l))).toBe(false)
   }, 60_000)
@@ -110,12 +115,15 @@ describeRealEphemeris('상담사 오늘 트랜짓 — 출생 tz 의 그 날짜 �
     ['Pacific/Kiritimati', '2026-06-11', KIRITIMATI],
     ['Pacific/Kiritimati', '2026-03-03', KIRITIMATI],
   ] as const)(
-    '%s %s: 상담사의 강한 트랜짓은 모두 그 날짜 캘린더 셀에 있다',
+    '%s %s: 상담사의 트랜짓 줄은 모두 그 날짜 캘린더 셀에 있다',
     async (_tz, date, birth) => {
-      const st = await strongTransits(birth, date)
+      const st = await transitLines(birth, date)
       const cal = await calendarTransitKeys(birth, date)
       expect(st.length).toBeGreaterThan(0)
-      expect(st.filter((l) => !cal.has(keyOf(l)))).toEqual([])
+      // 캘린더 NatalContext 의 추가점은 카이런·릴리스뿐 — 상담사는 앵글 파생점(행운점·버텍스,
+      // B1)도 대상으로 더한다(같은 추출기 run, 추가점만 넓힘). 그 줄은 이 비교에서 뺀다.
+      const shared = st.filter((l) => !/^\w+\(t\) \[\w+\] (Fortune|Vertex) /.test(l))
+      expect(shared.filter((l) => !cal.has(keyOf(l)))).toEqual([])
     },
     60_000
   )

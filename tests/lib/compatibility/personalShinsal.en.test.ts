@@ -25,7 +25,7 @@ describe('formatPersonalShinsal — EN 이름은 SHINSAL_NAME_EN', () => {
   it('en: 정본 이름 + 기둥 + 짧은 뜻, 음역 · 한글 없음', () => {
     const line = formatPersonalShinsal('A(Sam)', SHINSAL, 'en')
     expect(line).toBe(
-      'A(Sam): Blade Edge(D, sharp, aggressive) · Spirit Gate(Y·M, obsessive, sensitive)'
+      'A(Sam): Blade Edge(day, sharp, aggressive) · Spirit Gate(year·month, obsessive, sensitive)'
     )
     expect(line).not.toMatch(ROMANIZED)
     expect(line).not.toMatch(HANGUL)

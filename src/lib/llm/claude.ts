@@ -10,42 +10,77 @@ import { fetchWithRetry } from '@/lib/http'
 import { logger } from '@/lib/logger'
 import { recordCounter, recordExternalCall } from '@/lib/metrics/index'
 import { sanitizeForXmlTagBoundary } from '@/lib/llm/promptSafety'
-import { modelSupportsPrefill, resolveLlmPolicy, type LlmFeature } from '@/lib/config/llm-policy'
+import {
+  modelRejectsSampling,
+  modelSupportsPrefill,
+  resolveLlmPolicy,
+  type LlmFeature,
+  type LlmPolicy,
+} from '@/lib/config/llm-policy'
 
 // 테스트들이 '@/lib/llm/claude' 를 factory 로 mock 하므로, 모델 능력 판정은 mock 되지
 // 않는 llm-policy 에 두고 여기서는 재노출만 한다.
 export { modelSupportsPrefill }
 
-// Claude pricing (per 1M tokens, USD) — Haiku 4.5 기준
-// Sonnet 4.6: input $3 / output $15 / cache_read $0.30
-// Haiku 4.5: input $1 / output $5 / cache_read $0.10
+// Claude pricing (per 1M tokens, USD) — 표에 없는 모델은 첫 행(가장 싼 단계) 단가로 잡는다.
+// input / output / cache_read / 1h cache write(= input × 2). 5분 cache write 는 input × 1.25.
 // (Sonnet 4.5 `claude-sonnet-4-5-20250929` 는 2026-11-30 Anthropic API 에서 은퇴 —
 //  같은 단가의 Sonnet 4.6 으로 교체. 은퇴 모델 ID 는 다시 넣지 말 것.)
-const CLAUDE_PRICING: Record<string, { input: number; output: number; cacheRead: number }> = {
-  'claude-haiku-4-5-20251001': { input: 1, output: 5, cacheRead: 0.1 },
-  'claude-sonnet-4-6': { input: 3, output: 15, cacheRead: 0.3 },
+// 지표 전용(claude.cost.usd_micro) — 크레딧·과금 로직은 이 표를 읽지 않는다.
+const CLAUDE_PRICING: Record<
+  string,
+  { input: number; output: number; cacheRead: number; cacheWrite1h: number }
+> = {
+  'claude-haiku-4-5-20251001': { input: 1, output: 5, cacheRead: 0.1, cacheWrite1h: 2 },
+  'claude-sonnet-4-6': { input: 3, output: 15, cacheRead: 0.3, cacheWrite1h: 6 },
+  'claude-sonnet-5-5': { input: 2, output: 10, cacheRead: 0.1, cacheWrite1h: 4 },
 }
 
-function calculateUsdCost(
-  model: string,
-  input?: number,
-  output?: number,
-  cacheRead?: number
-): number {
+/** Anthropic `usage` — cache_creation 은 TTL 별 쓰기 내역(있을 때만). */
+type AnthropicUsage = {
+  input_tokens?: number
+  output_tokens?: number
+  cache_read_input_tokens?: number
+  cache_creation_input_tokens?: number
+  cache_creation?: { ephemeral_5m_input_tokens?: number; ephemeral_1h_input_tokens?: number }
+}
+
+const usageNum = (v: unknown): number =>
+  typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0
+
+/**
+ * 호출 1건의 USD(지표용) — 캐시 쓰기 포함. TTL 별 내역이 있으면 그대로(5분 = input × 1.25,
+ * 1시간 = cacheWrite1h), 없으면 이 모듈의 cache_control 이 전부 1h 라 1h 로 본다.
+ */
+export function calculateUsdCost(model: string, usage: AnthropicUsage | undefined): number {
+  if (!usage) return 0
   const p = CLAUDE_PRICING[model] || CLAUDE_PRICING['claude-haiku-4-5-20251001']
-  const i = (input || 0) * (p.input / 1_000_000)
-  const o = (output || 0) * (p.output / 1_000_000)
-  const c = (cacheRead || 0) * (p.cacheRead / 1_000_000)
-  return i + o + c
+  const cc = usage.cache_creation
+  const hasBreakdown =
+    !!cc &&
+    (typeof cc.ephemeral_5m_input_tokens === 'number' ||
+      typeof cc.ephemeral_1h_input_tokens === 'number')
+  const write5m = hasBreakdown ? usageNum(cc!.ephemeral_5m_input_tokens) : 0
+  const write1h = hasBreakdown
+    ? usageNum(cc!.ephemeral_1h_input_tokens)
+    : usageNum(usage.cache_creation_input_tokens)
+  return (
+    (usageNum(usage.input_tokens) * p.input +
+      usageNum(usage.output_tokens) * p.output +
+      usageNum(usage.cache_read_input_tokens) * p.cacheRead +
+      write5m * p.input * 1.25 +
+      write1h * p.cacheWrite1h) /
+    1_000_000
+  )
 }
 
-export type ClaudeModel = 'claude-haiku-4-5-20251001' | 'claude-sonnet-4-6'
+export type ClaudeModel = 'claude-haiku-4-5-20251001' | 'claude-sonnet-4-6' | 'claude-sonnet-5-5'
 
 /** `output_config.effort` 값. Sonnet 4.6 계열만 받는다 (Haiku 4.5 는 400). */
 export type ClaudeEffort = 'low' | 'medium' | 'high'
 
 /** `output_config.effort` 를 받는 모델. 그 외 모델엔 effort 를 보내지 않는다. */
-const MODELS_WITH_EFFORT: ReadonlySet<string> = new Set(['claude-sonnet-4-6'])
+const MODELS_WITH_EFFORT: ReadonlySet<string> = new Set(['claude-sonnet-4-6', 'claude-sonnet-5-5'])
 
 /**
  * 이어쓰기 지시 (prefill 미지원 모델용). 직전 assistant 턴이 잘린 답 본문이다.
@@ -68,6 +103,22 @@ function effortConfig(
 ): { output_config?: { effort: ClaudeEffort } } {
   if (!effort || !MODELS_WITH_EFFORT.has(model)) return {}
   return { output_config: { effort } }
+}
+
+/**
+ * 정책의 thinking 'off' 를 `thinking: {type:'between_tools'}` 로 만든다 — `disabled` 를 400 으로
+ * 거부하는 모델의 "생각 끔" 값. 이 모델만 받고(다른 모델은 400 → 그 외엔 필드 생략 = 기존 body
+ * 그대로), `thinking` 안에 다른 필드를 둘 수 없으며, effort high 이하에서만 유효하다.
+ */
+const MODELS_WITH_BETWEEN_TOOLS: ReadonlySet<string> = new Set(['claude-sonnet-5-5'])
+const EFFORTS_ALLOWING_THINKING_OFF: ReadonlySet<string> = new Set(['low', 'medium', 'high'])
+function thinkingConfig(
+  model: string,
+  policy: Pick<LlmPolicy, 'thinking' | 'effort'>
+): { thinking?: { type: 'between_tools' } } {
+  if (policy.thinking !== 'off' || !MODELS_WITH_BETWEEN_TOOLS.has(model)) return {}
+  if (policy.effort && !EFFORTS_ALLOWING_THINKING_OFF.has(policy.effort)) return {}
+  return { thinking: { type: 'between_tools' } }
 }
 
 // 모델 선택의 진실 공급원은 src/lib/config/llm-policy.ts. 아래는 정책 표가
@@ -169,6 +220,7 @@ const CACHE_CONTROL_1H = { type: 'ephemeral' as const, ttl: '1h' as const }
 const MIN_CACHE_PREFIX_TOKENS: Record<string, number> = {
   'claude-haiku-4-5-20251001': 4096,
   'claude-sonnet-4-6': 1024,
+  'claude-sonnet-5-5': 512,
 }
 
 type UserMessageContent =
@@ -306,8 +358,9 @@ export async function callClaude(opts: CallClaudeOptions): Promise<CallClaudeRes
       body: JSON.stringify({
         model,
         max_tokens: maxTokens,
-        temperature,
+        ...(modelRejectsSampling(model) ? {} : { temperature }),
         ...effortConfig(model, policy.effort),
+        ...thinkingConfig(model, policy),
         system: [
           {
             type: 'text',
@@ -346,12 +399,7 @@ export async function callClaude(opts: CallClaudeOptions): Promise<CallClaudeRes
   const rawText = await response.text().catch(() => '')
   let data: {
     content?: Array<{ type: string; text?: string }>
-    usage?: {
-      input_tokens?: number
-      output_tokens?: number
-      cache_read_input_tokens?: number
-      cache_creation_input_tokens?: number
-    }
+    usage?: AnthropicUsage
   } | null = null
   try {
     data = JSON.parse(rawText)
@@ -403,12 +451,7 @@ export async function callClaude(opts: CallClaudeOptions): Promise<CallClaudeRes
     }
     // 비용 모니터링 — metric 카운터로 token + USD 추적.
     // Anthropic dashboard나 외부 모니터링이 polling/scrape 가능.
-    const usd = calculateUsdCost(
-      model,
-      usage.input_tokens,
-      usage.output_tokens,
-      usage.cache_read_input_tokens
-    )
+    const usd = calculateUsdCost(model, usage)
     recordCounter('claude.tokens.input', usage.input_tokens || 0, { model: model, label })
     recordCounter('claude.tokens.output', usage.output_tokens || 0, { model: model, label })
     recordCounter('claude.tokens.cache_read', usage.cache_read_input_tokens || 0, {
@@ -529,8 +572,9 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
       body: JSON.stringify({
         model,
         max_tokens: maxTokens,
-        temperature,
+        ...(modelRejectsSampling(model) ? {} : { temperature }),
         ...effortConfig(model, policy.effort),
+        ...thinkingConfig(model, policy),
         stream: true,
         system: [{ type: 'text', text: systemPrompt, cache_control: CACHE_CONTROL_1H }],
         messages: messagesWithMaybePrefill,
@@ -564,7 +608,9 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
       let outputTokens = 0
       let cacheReadTokens = 0
       let cacheCreateTokens = 0
+      let cacheCreation: AnthropicUsage['cache_creation'] = undefined
       let capturedStopReason: string | null = null
+      let refusalCategory: string | null = null
       try {
         while (true) {
           const { done, value } = await reader.read()
@@ -581,15 +627,15 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
             if (!dataLine) continue
             const json = dataLine.slice(6).trim()
             if (json === '[DONE]') continue
-            type StreamUsage = {
-              input_tokens?: number
-              output_tokens?: number
-              cache_read_input_tokens?: number
-              cache_creation_input_tokens?: number
-            }
+            type StreamUsage = AnthropicUsage
             let event: {
               type?: string
-              delta?: { text?: string; type?: string; stop_reason?: string }
+              delta?: {
+                text?: string
+                type?: string
+                stop_reason?: string
+                stop_details?: { category?: string | null } | null
+              }
               message?: { usage?: StreamUsage }
               usage?: StreamUsage
               error?: { type?: string; message?: string }
@@ -617,15 +663,29 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
               inputTokens = event.message.usage.input_tokens || 0
               cacheReadTokens = event.message.usage.cache_read_input_tokens || 0
               cacheCreateTokens = event.message.usage.cache_creation_input_tokens || 0
+              cacheCreation = event.message.usage.cache_creation
             } else if (event.type === 'message_delta') {
               if (event.usage) outputTokens = event.usage.output_tokens || 0
               // stop_reason 은 message_delta.delta.stop_reason 으로 옴.
               if (event.delta?.stop_reason) capturedStopReason = event.delta.stop_reason
+              if (event.delta?.stop_details) {
+                refusalCategory = event.delta.stop_details.category ?? null
+              }
             }
           }
         }
-        // 비용 + 캐시 모니터링
-        if (inputTokens || outputTokens || cacheReadTokens) {
+        // 안전 분류기 거절(refusal). 이어쓰기는 max_tokens 에서만 돌고, 빈 출력이면
+        // 소비자(claudeSSE)의 기존 빈 응답 경로가 처리한다 — 여기선 기록만.
+        if (capturedStopReason === 'refusal') {
+          logger.warn(`[${label}] Claude stream refusal`, {
+            model,
+            category: refusalCategory,
+            outputTokens,
+          })
+        }
+        // 비용 + 캐시 모니터링 — 비스트림 callClaude 와 같은 지표(USD 포함, 캐시 쓰기 포함).
+        // 상담사 두 라우트는 이 경로만 타므로 예전엔 usd_micro 가 아예 안 쌓였다.
+        if (inputTokens || outputTokens || cacheReadTokens || cacheCreateTokens) {
           const cacheable = cacheReadTokens + inputTokens
           const cacheHitRatio = cacheable > 0 ? cacheReadTokens / cacheable : 0
           logger.info(`[${label}] Claude stream usage`, {
@@ -643,10 +703,27 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
             model,
             label,
           })
+          const usd = calculateUsdCost(model, {
+            input_tokens: inputTokens,
+            output_tokens: outputTokens,
+            cache_read_input_tokens: cacheReadTokens,
+            cache_creation_input_tokens: cacheCreateTokens,
+            cache_creation: cacheCreation,
+          })
+          recordCounter('claude.cost.usd_micro', Math.round(usd * 1_000_000), { model, label })
           recordExternalCall('anthropic', model, 'success', 0, {
             input: inputTokens,
             output: outputTokens,
           })
+          if (usd > 0.1) {
+            logger.warn(`[${label}] Claude high-cost stream call`, {
+              model,
+              usd: usd.toFixed(4),
+              input: inputTokens,
+              output: outputTokens,
+              cacheCreate: cacheCreateTokens,
+            })
+          }
           if (cacheable > 2000 && cacheHitRatio < 0.05 && cacheCreateTokens === 0) {
             logger.warn(`[${label}] Claude stream cache miss on large prefix`, {
               cacheable,

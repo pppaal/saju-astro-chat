@@ -71,9 +71,10 @@ const birth = (date: string): DestinyBirth => ({
   timezone: 'Asia/Seoul',
 })
 
-// "MM-DD(요일·오늘) 壬午 (식신/정관)" 한 줄
+// "MM-DD(요일·오늘) 壬午 (식신/정관)" 한 줄 — 뒤에 원국 관계 꼬리(" · 申巳 육합,형 월 · 공망 申")가
+// 붙을 수 있다(S31). 해가 바뀌면 "YYYY-MM-DD(...)".
 const ROW =
-  /^\d\d-\d\d\([^)]*\) ([甲乙丙丁戊己庚辛壬癸])([子丑寅卯辰巳午未申酉戌亥]) \(([^/]+)\/([^)]+)\)$/
+  /^\d{4}-\d\d-\d\d \S+(?: \([^)]*\))? ([甲乙丙丁戊己庚辛壬癸])([子丑寅卯辰巳午未申酉戌亥]) \(([^/]+)\/([^)]+)\)(?: · .+)?$/
 
 describe('상담사 DAILY 블록 십신 — 10 일간 × 천간 10 × 지지 12 (TP-1)', () => {
   it('every row matches the yin-yang-aware ten gods (ko)', async () => {
@@ -96,7 +97,7 @@ describe('상담사 DAILY 블록 십신 — 10 일간 × 천간 10 × 지지 12 
           .slice(1)
           .map((l) => ROW.exec(l))
           .filter(Boolean)
-        expect(rows.length).toBe(8)
+        expect(rows.length).toBe(14) // DAILY_WINDOW_DAYS
         for (const r of rows) {
           const [, stem, branch, cheon, ji] = r!
           expect(cheon, `${dm} ${stem}`).toBe(tenGod(dm, stem))
@@ -116,10 +117,10 @@ describe('상담사 DAILY 블록 십신 — 10 일간 × 천간 10 × 지지 12 
     const b: DestinyBirth = { ...birth('1990-05-15'), gender: 'male' }
     const now = new Date('2026-07-07T12:00:00Z')
     const en = await buildDestinyContext(b, now, 'en', undefined, SAJU_ONLY)
-    expect(en.daily).toContain('07-07(Tue·today) 壬午 (Eating God/Direct Officer)')
-    expect(en.daily).toContain('07-09(Thu) 甲申 (Indirect Wealth/Companion)')
+    expect(en.daily).toContain('2026-07-07 Tue (today) 壬午 (Eating God/Direct Officer)')
+    expect(en.daily).toContain('2026-07-09 Thu 甲申 (Indirect Wealth/Companion)')
     const ko = await buildDestinyContext(b, now, 'ko', undefined, SAJU_ONLY)
-    expect(ko.daily).toMatch(/07-07\([^)]*\) 壬午 \(식신\/정관\)/)
+    expect(ko.daily).toContain('2026-07-07 화 (오늘) 壬午 (식신/정관)')
   })
 })
 
@@ -175,8 +176,8 @@ describe('상담사 신살 화이트리스트 = 엔진 신살 이름 (SDR-06)', 
     expect(koLine).not.toContain('천라지망')
     const en = await buildDestinyContext(b, now, 'en', undefined, SAJU_ONLY)
     const enLine = en.stable.split('\n').find((l) => l.startsWith('sinsal:')) ?? ''
-    expect(enLine).toContain('Literary Star(Y, study, creativity)')
-    expect(enLine).toContain('Literary Star(H, study, creativity)')
+    expect(enLine).toContain('Literary Star(year, study, creativity)')
+    expect(enLine).toContain('Literary Star(hour, study, creativity)')
     expect(enLine).not.toContain('Heaven-Earth Net')
   })
 
@@ -199,7 +200,7 @@ describe('상담사 신살 화이트리스트 = 엔진 신살 이름 (SDR-06)', 
     expect(koLine).toContain('현침(일, 예리함·날선 말)')
     const en = await buildDestinyContext(b, now, 'en', undefined, SAJU_ONLY)
     const enLine = en.stable.split('\n').find((l) => l.startsWith('sinsal:')) ?? ''
-    expect(enLine).toContain('Hanging Needle Star(D, keen, sharp-tongued)')
+    expect(enLine).toContain('Hanging Needle Star(day, keen, sharp-tongued)')
     expect(enLine).not.toMatch(/[\uAC00-\uD7A3]/)
   })
 

@@ -6,9 +6,10 @@
  *  - 강한 트랜짓이 정오 앵커·존 기준점 차트의 ASC/MC 를 대상으로 잡았고
  *    ('Jupiter(t) [sextile] MC 0.1°' / '목성(현재) [협력] 중천점'),
  *  - 일·월식 줄이 폴백 커스프의 하우스를 달았다('(eclipse@H11)' / '(식점 H11)').
- * 이제 formatAstroSelf 가 placeMask 로 앵글·앵글 파생점 대상 트랜짓·일식과 식점 하우스를
- * 빼고, astroSlim 은 하우스 없는 일식 줄을 태그 없이 싣는다. 대조군(시각·도시를 앎)에는
- * 같은 하늘의 앵글 각이 그대로 있어, 마스크가 실제로 일했음을 보인다.
+ * 이제 트랜짓 줄(counselorTiming)·일식 줄(formatAstroSelf)이 placeMask 로 앵글·앵글 파생점
+ * 대상과 식점 하우스를 빼고, astroSlim 은 하우스 없는 일식 줄을 태그 없이 싣는다. 본명 추가점
+ * 줄(B1 'points:')도 행운점·버텍스와 하우스를 뺀다. 대조군(시각·도시를 앎)에는 같은 하늘의
+ * 앵글 각이 그대로 있어, 마스크가 실제로 일했음을 보인다.
  *
  * 앵커 일치(G8 carryover): 미상이면 남은 시각 문자열('03:00')이 아니라 정오 앵커로 본명
  * 차트·SR·진행을 계산한다 — '03:00'+미상 컨텍스트 = '12:00'+미상 컨텍스트.
@@ -30,7 +31,7 @@ const { collectAstroFacts } = await import('@/lib/destiny/astroFacts')
 
 /** 앵글·하우스 인용 토큰 — KO·EN 둘 다. */
 const PLACE_TOKENS =
-  /\bASC\b|\bMC\b|\bAsc\b|Ascendant|Fortune|Vertex|@H\d|식점 H|상승점|중천점|포춘|버텍스|House \d|\bH\d{1,2}\b/
+  /\bASC\b|\bMC\b|\bAsc\b|Ascendant|Fortune|Vertex|@H\d|식점 H|상승점|중천점|포춘|포르투나|버텍스|House \d|\bH\d{1,2}\b/
 
 type Birth = Parameters<typeof buildDestinyContext>[0]
 
@@ -110,7 +111,13 @@ describeRealEphemeris('counselor context — no angles or houses when placeUnrel
         const text = await contextText(birth, date, locale)
         expect(leaks(text)).toEqual([])
         // 타이밍 블록 자체는 살아 있다(행성 대상 트랜짓)
-        expect(text).toMatch(locale === 'en' ? /strong transits:/ : /강한 트랜짓:/)
+        expect(text).toMatch(locale === 'en' ? /transits \(orb≤3°\):/ : /트랜짓 \(오브≤3°\):/)
+        // 본명 추가점 줄(B1)은 남되 시각·장소와 무관한 점만, 하우스 없이
+        expect(text).toMatch(
+          locale === 'en'
+            ? /^ {2}points: Chiron [A-Za-z]+ · Lilith [A-Za-z]+ · South Node [A-Za-z]+$/m
+            : /^ {2}포인트: 카이런 \S+ · 릴리스 \S+ · 남교점 \S+$/m
+        )
       })
     }
   }
@@ -128,16 +135,27 @@ describeRealEphemeris('counselor context — no angles or houses when placeUnrel
       '2026-01-01',
       'en'
     )
-    expect(london).toMatch(/03-03 lunar Virgo → natal Saturn \[square\] 0\.07° \(eclipse@H\d+\)/)
+    expect(london).toMatch(
+      /03-03 total lunar Virgo 12°: Saturn \[square\] 0\.07°, Pluto \[square\] 0\.27° \(eclipse@H\d+\)/
+    )
+    // 본명 추가점 줄(B1) — 시각·도시를 알면 행운점·버텍스와 하우스까지
+    expect(london).toMatch(
+      /^ {2}points: Chiron \w+ H\d+ · Lilith \w+ H\d+ · Fortune \w+ H\d+ · Vertex \w+ H\d+ · South Node \w+$/m
+    )
+    // 일식의 버텍스 접촉도 대조군에만 있다
+    expect(london).toMatch(/2026-08-12 total solar Leo 20°: Vertex \[square\] 0\.04°/)
   })
 
   it('eclipse lines to natal planets stay, without the house tag', async () => {
     const en = await contextText({ ...LONDON_2001, birthTimeUnknown: true }, '2026-01-01', 'en')
-    expect(en).toContain('03-03 lunar Virgo → natal Saturn [square] 0.07°')
-    expect(en).toContain('08-12 solar Leo → natal Mercury [conjunction] 0.70°')
+    expect(en).toContain(
+      '  2026-03-03 total lunar Virgo 12°: Saturn [square] 0.07°, Pluto [square] 0.27°\n'
+    )
+    // 시각 미상이면 출생일 중 움직이는 수성 접촉에 '~'(정오 기준 오브)
+    expect(en).toContain('  2026-08-12 total solar Leo 20°: ~Mercury [conjunction] 0.70°\n')
     expect(en).not.toMatch(/eclipse@H/)
     const ko = await contextText({ ...LONDON_2001, birthTimeUnknown: true }, '2026-01-01', 'ko')
-    expect(ko).toContain('03-03 월식 처녀 → 본명 토성 [긴장] 0.07°')
+    expect(ko).toContain('  2026-03-03 개기월식 처녀 12°: 토성 [긴장] 0.07°, 명왕성 [긴장] 0.27°\n')
     expect(ko).not.toMatch(/식점 H/)
   })
 

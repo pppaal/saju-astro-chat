@@ -251,6 +251,8 @@ export const koreanize = (s: string) =>
 //   - "· 통제 방향 ..." 절, "※..." 주석
 //   - "활성/→ 길성 보호" 류 수식
 //   - 알려진 서술형 꼬리말(자석 끌림·국 형성 설명 등)
+// 사실(카운트·공망 쌍 등)은 괄호에 넣지 말 것 — 여기서 통째로 지워진다(B6: 오행 사람별
+// 카운트·공망 쌍이 이렇게 사라졌었다). 사실은 ` · ` 로 잇는다.
 const stripParens = (s: string): string => {
   let prev = ''
   while (prev !== s) {
@@ -274,8 +276,6 @@ export function stripAux(text: string): string {
         .replace(/\s*—\s*자석 끌림·매력 자극.*$/, '')
         .replace(/\s*—\s*두 사람 지지가[^—]*$/, '')
         .replace(/\s*—\s*3지 중 2지[^—]*$/, '')
-        .replace(/\s+적중 영역은[^—]*$/, '')
-        .replace(/\s*→\s*[가-힣]+ 강\s*\/\s*[가-힣]+ 약\s*$/, '')
       s = s.replace(/\s*—\s*$/, '') // 설명 제거 후 남은 꼬리 대시
       s = s.replace(/\s{2,}/g, ' ').replace(/\s+$/, '')
       return s

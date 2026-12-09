@@ -13,7 +13,12 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { resolve, join } from 'node:path'
-import { resolveLlmPolicy, LLM_POLICY, modelSupportsPrefill } from '@/lib/config/llm-policy'
+import {
+  resolveLlmPolicy,
+  LLM_POLICY,
+  modelRejectsSampling,
+  modelSupportsPrefill,
+} from '@/lib/config/llm-policy'
 import { PREMIUM_CLAUDE_MODEL } from '@/lib/llm/claude'
 
 const API_ROOT = resolve(process.cwd(), 'src/app/api')
@@ -47,20 +52,46 @@ describe('LLM 비용 정책 가드(=훅) — 모델 선택 분산 재발 방지'
     ).toEqual([])
   })
 
-  it('정책 표가 의도한 모델 배정을 유지한다 (비용 절감: 타로·궁합 Haiku, 운명만 Sonnet)', () => {
+  it('정책 표가 의도한 모델 배정을 유지한다 (타로 Haiku, 운명·궁합 상담만 상담 모델)', () => {
     const HAIKU = 'claude-haiku-4-5-20251001'
-    const SONNET = 'claude-sonnet-4-6'
+    const COUNSELOR = 'claude-sonnet-5-5'
     // 기본(미등록 feature) 은 항상 싼 모델.
     expect(resolveLlmPolicy().model).toBe(HAIKU)
     expect(resolveLlmPolicy('default').model).toBe(HAIKU)
     // 비용 절감으로 Haiku 다운그레이드한 유료 기능들.
     expect(resolveLlmPolicy('tarot.interpret').model).toBe(HAIKU)
     expect(resolveLlmPolicy('tarot.followup').model).toBe(HAIKU)
-    expect(resolveLlmPolicy('compatibility.counselor').model).toBe(HAIKU)
-    // 간판 채널인 운명 실시간 상담만 Sonnet 유지 (통합 추론 품질 보호).
-    expect(resolveLlmPolicy('counselor.realtime').model).toBe(SONNET)
+    // 두 상담 채널(운명·궁합)은 원자료를 직접 교차 판단 → 같은 상담 모델 (블라인드 측정).
+    expect(resolveLlmPolicy('counselor.realtime').model).toBe(COUNSELOR)
+    expect(resolveLlmPolicy('compatibility.counselor').model).toBe(COUNSELOR)
     // 무료 데일리 타로는 싼 모델 유지.
     expect(resolveLlmPolicy('tarot.daily').model).toBe(HAIKU)
+  })
+
+  it('상담 정책: 생각 끔 + effort low + 출력 cap (운명 3500 · 궁합 6500)', () => {
+    expect(resolveLlmPolicy('counselor.realtime')).toEqual({
+      model: 'claude-sonnet-5-5',
+      maxOutputTokens: 3500,
+      maxContinuations: 2,
+      maxTotalOutputChars: 24000,
+      effort: 'low',
+      thinking: 'off',
+    })
+    expect(resolveLlmPolicy('compatibility.counselor')).toEqual({
+      model: 'claude-sonnet-5-5',
+      maxOutputTokens: 6500,
+      maxContinuations: 2,
+      maxTotalOutputChars: 24000,
+      effort: 'low',
+      thinking: 'off',
+    })
+  })
+
+  it("thinking 'off' 정책은 effort 를 high 이하로 둔다 (between_tools 는 xhigh/max 에서 400)", () => {
+    for (const [feature, policy] of Object.entries(LLM_POLICY)) {
+      if (policy.thinking !== 'off') continue
+      expect(['low', 'medium', 'high'], `${feature}.effort`).toContain(policy.effort)
+    }
   })
 
   // Anthropic API 에서 은퇴한 모델 ID. 정책·프리미엄 상수가 이 중 하나를 가리키면 모든
@@ -81,9 +112,10 @@ describe('LLM 비용 정책 가드(=훅) — 모델 선택 분산 재발 방지'
     expect(RETIRED_MODEL_IDS).not.toContain(PREMIUM_CLAUDE_MODEL)
   })
 
-  it('effort 를 받는 Sonnet 4.6 정책은 effort 를 명시한다 (미지정 시 high → 지연·토큰 증가)', () => {
+  it('effort 를 받는 모델의 정책은 effort 를 명시한다 (미지정 시 high → 지연·토큰 증가)', () => {
+    const EFFORT_MODELS = ['claude-sonnet-4-6', 'claude-sonnet-5-5']
     for (const [feature, policy] of Object.entries(LLM_POLICY)) {
-      if (policy.model === 'claude-sonnet-4-6') {
+      if (EFFORT_MODELS.includes(policy.model)) {
         expect(policy.effort, `${feature}.effort`).toBeDefined()
       }
     }
@@ -91,7 +123,14 @@ describe('LLM 비용 정책 가드(=훅) — 모델 선택 분산 재발 방지'
 
   it('prefill 을 거부하는 모델은 modelSupportsPrefill=false (이어쓰기 400 방지)', () => {
     expect(modelSupportsPrefill('claude-sonnet-4-6')).toBe(false)
+    expect(modelSupportsPrefill('claude-sonnet-5-5')).toBe(false)
     expect(modelSupportsPrefill('claude-haiku-4-5-20251001')).toBe(true)
+  })
+
+  it('샘플링 파라미터를 거부하는 모델만 modelRejectsSampling=true (temperature 400 방지)', () => {
+    expect(modelRejectsSampling('claude-sonnet-5-5')).toBe(true)
+    expect(modelRejectsSampling('claude-sonnet-4-6')).toBe(false)
+    expect(modelRejectsSampling('claude-haiku-4-5-20251001')).toBe(false)
   })
 
   it('src 어디에도 은퇴한 모델 ID 로 API 를 부르는 코드가 없다 (주석 제외)', () => {

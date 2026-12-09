@@ -322,7 +322,7 @@ describe('/api/counselor/realtime POST — 검증', () => {
     expect(mockEnsureCounselorContext.mock.calls[0][3]).toEqual({ saju: false, astro: true })
     const arg = mockStreamClaudeAsSSE.mock.calls[0][0]
     expect(arg.systemPrompt).toContain('서양 점성(astrology)만')
-    expect(arg.systemPrompt).not.toContain('일진 8일')
+    expect(arg.systemPrompt).not.toContain('## 일진 블록(오늘부터 14일)')
     expect(arg.systemPrompt).not.toContain('한 흐름 안에서 통합')
   })
 
@@ -346,9 +346,9 @@ describe('/api/counselor/realtime POST — 검증', () => {
 })
 
 // ── [Age today] = 상담사의 그 날짜 D (G12) ─────────────────────────────────
-// 상담사 컨텍스트는 보는 사람 tz 의 오늘 D 를, 출생 tz 의 D 정오(counselorDayAnchor)로 읽어
-// 대운 '(now)'·프로펙션 나이를 정한다. [Age today] 도 같은 순간이어야 셋이 같은 나이다.
-// 예전엔 실제 시계를 출생 tz 로 읽어, 두 tz 의 날짜가 갈리는 생일 경계에서 한 살 어긋났다.
+// 상담사 컨텍스트의 오늘 D 는 요청 시계(now, 한 번만 읽음)의 *출생 tz* 민용 날짜이고, 출생 tz 의
+// D 정오(counselorDayAnchor)로 대운 '(now)'·프로펙션 나이를 정한다. [Age today] 도 같은 now·같은
+// 날짜 기준이어야 셋이 같은 나이다 — 보는 사람 tz 는 나이를 바꾸지 않는다(LEAN+ 리뷰: 시계 하나).
 describe('/api/counselor/realtime — [Age today] 는 상담사 날짜 D 기준', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -377,9 +377,9 @@ describe('/api/counselor/realtime — [Age today] 는 상담사 날짜 D 기준'
     return mockStreamClaudeAsSSE.mock.calls[0][0].userPrompt as string
   }
 
-  it('서울 출생, LA 에서 봄(D = 05-14, 생일 전날) → 35 (실제 서울 시계로는 36)', async () => {
+  it('서울 출생, LA 에서 봄 → D = 서울 05-15(생일) → 36 (보는 사람 날짜 05-14 는 나이를 안 바꾼다)', async () => {
     const p = await agePrompt({ userTimezone: 'America/Los_Angeles' })
-    expect(p).toContain('[오늘 기준 만나이] 35세 (한국 36세)')
+    expect(p).toContain('[오늘 기준 만나이] 36세 (한국 37세)')
   })
 
   it('서울 출생, 서울에서 봄(D = 05-15, 생일) → 36', async () => {
@@ -387,13 +387,20 @@ describe('/api/counselor/realtime — [Age today] 는 상담사 날짜 D 기준'
     expect(p).toContain('[오늘 기준 만나이] 36세 (한국 37세)')
   })
 
-  it('LA 출생, 서울에서 봄(D = 05-15, 생일) → 36 (실제 LA 시계로는 아직 35) — en', async () => {
+  it('LA 출생, 서울에서 봄 → D = LA 05-14(생일 전날) → 35 — en', async () => {
     const p = await agePrompt({
       lang: 'en',
       latitude: 34.0522,
       longitude: -118.2437,
       userTimezone: 'Asia/Seoul',
     })
-    expect(p).toContain('[Age today] 36 ')
+    expect(p).toContain('[Age today] 35 ')
+  })
+
+  it('시계는 한 번 — ensureCounselorContext 에 같은 now 를 5번째 인자로 넘긴다', async () => {
+    await agePrompt({ userTimezone: 'America/Los_Angeles' })
+    const passed = mockEnsureCounselorContext.mock.calls[0][4]
+    expect(passed).toBeInstanceOf(Date)
+    expect((passed as Date).toISOString()).toBe('2026-05-15T03:00:00.000Z')
   })
 })

@@ -91,6 +91,10 @@ import { collectCompatSajuFacts } from '@/lib/compatibility/compatSajuFacts'
 import { currentSeun } from '@/lib/compatibility/sajuSynastryData'
 import { counselorDayAnchor } from '@/lib/destiny/counselorContext'
 import { ensureCounselorContext } from '@/lib/destiny/counselorContextCache'
+import { buildCompatCounselorContext } from '@/lib/compatibility/compatCounselorContext'
+import { buildPersonSeed } from '@/app/api/compatibility/counselor/routeSupport'
+import { compatibilityCounselorRequestSchema } from '@/lib/api/zodValidation'
+import { resolveCounselorSources } from '@/lib/destiny/counselorRequest'
 
 const ANN = {
   name: 'Ann',
@@ -184,12 +188,14 @@ describe('compat counselor route — saju block reaches the LLM when a birth tim
     expect(block).toContain('day-master 辛=Metal')
     expect(block).toContain('Rob Wealth')
     // 년·월·일 3×3 지지 관계 — A 일지 辰 ↔ B 년지 辰 자형, ↔ B 월지 戌 충.
-    expect(block).toContain('A D-branch 辰 ↔ B Y-branch 辰')
-    expect(block).toContain('A D-branch 辰 ↔ B M-branch 戌')
+    expect(block).toContain('A day-branch 辰 ↔ B year-branch 辰')
+    expect(block).toContain('A day-branch 辰 ↔ B month-branch 戌')
     // B 의 시주는 어디에도 없다(정오 앵커 날조 금지). A 는 시각을 알아 시주가 남는다.
-    expect(block).not.toMatch(/B H-(stem|branch)/)
-    expect(block).not.toMatch(/B·Bob [^\n]*H-pillar/)
-    expect(block).toMatch(/A H-(stem|branch)/)
+    expect(block).not.toMatch(/B hour-(stem|branch)/)
+    expect(block).not.toMatch(/B·Bob [^\n]*hour-pillar/)
+    expect(block).toMatch(/A hour-(stem|branch)/)
+    // 기둥은 year/month/day/hour 로 쓴다 — 한 글자 약자(Y-/M-/D-/H-)는 없다.
+    expect(block).not.toMatch(/\b[YMDH]-(stem|branch|pillar)\b/)
   })
 
   it('EN, both times unknown: the block is non-empty and carries no hour pillar at all', async () => {
@@ -198,7 +204,7 @@ describe('compat counselor route — saju block reaches the LLM when a birth tim
     const block = sajuBlock(ctx, '== Synastry ==')
     expect(block.length).toBeGreaterThan(500)
     expect(block).toContain('day-master 庚=Metal')
-    expect(block).not.toMatch(/\bH-(stem|branch|pillar)\b/)
+    expect(block).not.toMatch(/\bhour-(stem|branch|pillar)\b/)
   })
 
   it('EN, a stale time string with timeUnknown=true still yields the 삼주 block (noon anchor, no hour)', async () => {
@@ -206,7 +212,7 @@ describe('compat counselor route — saju block reaches the LLM when a birth tim
     const ctx = await payloadFor([ANN, bobStale], 'en')
     const block = sajuBlock(ctx, '== Synastry ==')
     expect(block.length).toBeGreaterThan(500)
-    expect(block).not.toMatch(/B H-(stem|branch)/)
+    expect(block).not.toMatch(/B hour-(stem|branch)/)
   })
 
   it('KO, B time unknown: the Korean synastry block is in the payload', async () => {
@@ -224,7 +230,7 @@ describe('compat counselor route — saju block reaches the LLM when a birth tim
     const ctx = await payloadFor([ANN, bobKnown], 'en')
     const block = sajuBlock(ctx, '== Synastry ==')
     expect(block.length).toBeGreaterThan(500)
-    expect(block).toMatch(/B H-(stem|branch)|B·Bob [^\n]*H-/)
+    expect(block).toMatch(/B hour-(stem|branch)|B·Bob [^\n]*hour-/)
   })
 })
 
@@ -290,9 +296,10 @@ describe('compat counselor route — 요청 경계 now 주입 (현재 대운·�
   }
 
   /**
-   * 고정한 '지금'에서 라우트가 낸 현재 대운 줄·올해 세운 줄 = 같은 날짜 규칙으로 엔진을 직접
-   * 돌린 값. 보는 사람 tz 가 없으면 '오늘' D 는 A 의 출생 tz(뉴욕) 날짜, 세운은 D·A 출생 tz,
-   * 대운은 각자 출생 tz 의 D 정오(운명상담사와 같은 규칙, 오너 결정 17).
+   * 고정한 '지금'에서 라우트가 낸 == Timing == 의 대운 줄·세운 줄 = 같은 날짜 규칙으로 엔진을
+   * 직접 돌린 값. 보는 사람 tz 가 없으면 '오늘' D 는 A 의 출생 tz(뉴욕) 날짜, 세운은 D·그 시계,
+   * 대운은 각자 출생 tz 의 D 정오(운명상담사와 같은 규칙, 오너 결정 17). LEAN+ C2/C3: 옛
+   * 'current daeun:' 줄과 '(this year: …)' 세운 cross 는 Timing 블록으로 대체됐다.
    */
   async function expectLinesAt(iso: string) {
     const pinned = new Date(iso)
@@ -311,11 +318,20 @@ describe('compat counselor route — 요청 경계 now 주입 (현재 대운·�
       const dB = facts.b.currentDaeun!
       expect(dA, 'A 현재 대운').toBeTruthy()
       expect(dB, 'B 현재 대운').toBeTruthy()
-      expect(ctx).toContain(
-        `current daeun: A·Ann ${dA.age}~${dA.age! + 9} ${dA.stem}${dA.branch} · B·Bob ${dB.age}~${dB.age! + 9} ${dB.stem}${dB.branch}`
+      expect(ctx).toMatch(
+        new RegExp(
+          `^daeun: A ${dA.age}~${dA.age! + 9} ${dA.stem}${dA.branch} from \\d{4}-\\d{2}-\\d{2} · next \\S\\S from \\d{4}-\\d{2}-\\d{2} \\| B ${dB.age}~${dB.age! + 9} ${dB.stem}${dB.branch} from `,
+          'm'
+        )
       )
       const seun = currentSeun(day, ANN.timeZone)
-      expect(ctx).toContain(`this year's annual ${seun.year} ${seun.stem}${seun.branch} cross`)
+      expect(ctx).toMatch(
+        new RegExp(
+          `^annual ${seun.year} ${seun.stem}${seun.branch} from \\d{4}-\\d{2}-\\d{2} · next `,
+          'm'
+        )
+      )
+      expect(ctx).not.toMatch(/current daeun:|this year's annual|\(this year:/)
       return { dA, dB, seun, ctx }
     } finally {
       vi.useRealTimers()
@@ -342,7 +358,7 @@ describe('compat counselor route — 요청 경계 now 주입 (현재 대운·�
   })
 })
 
-describe('compat counselor 세운 = 운명상담사 세운 — 立春 날, 보는 사람 tz ≠ 출생 tz (오너 결정 17, G14)', () => {
+describe('立春 날 세운 — 궁합은 보는 사람 시계, 운명상담사는 출생 tz 시계(한 시계), 머리줄이 기준을 밝힌다 (오너 결정 17, G14)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockConsumeCredits.mockResolvedValue({ success: true, remaining: 99 })
@@ -372,7 +388,7 @@ describe('compat counselor 세운 = 운명상담사 세운 — 立春 날, 보�
 
   /**
    * 같은 '지금'·같은 보는 사람 tz 로 두 상담사를 돌린다 — 궁합 상담사는 라우트 페이로드의
-   * "this year's annual" 줄, 운명상담사는 ensureCounselorContext(A 의 출생 · 같은 userTimezone)
+   * == Timing == "annual" 줄, 운명상담사는 ensureCounselorContext(A 의 출생 · 같은 userTimezone)
    * daily 의 "Annual" 줄.
    */
   async function bothAt(iso: string, viewerTz: string) {
@@ -381,7 +397,8 @@ describe('compat counselor 세운 = 운명상담사 세운 — 立春 날, 보�
     try {
       vi.mocked(streamClaudeAsSSE).mockClear()
       const ctx = await payloadFor([ANN, BOB], 'en', { userTimezone: viewerTz })
-      const compat = /this year's annual (\d+ \S\S) cross/.exec(ctx)?.[1] ?? null
+      const m = /^annual (\d+) (\S\S) from /m.exec(ctx)
+      const compat = m ? `${m[1]} ${m[2]}` : null
       const { dailyContext } = await ensureCounselorContext(
         {
           birthDate: ANN.date,
@@ -397,7 +414,9 @@ describe('compat counselor 세운 = 운명상담사 세운 — 立春 날, 보�
         { saju: true, astro: false }
       )
       const destiny = /^Annual (\d+ \S\S) /m.exec(dailyContext)?.[1] ?? null
-      return { compat, destiny }
+      const compatClock = /^== Timing \(([^)]*)\) ==$/m.exec(ctx)?.[1] ?? null
+      const destinyHeader = dailyContext.split('\n').find((l) => l.startsWith('# Today:')) ?? null
+      return { compat, destiny, compatClock, destinyHeader }
     } finally {
       vi.useRealTimers()
     }
@@ -416,11 +435,100 @@ describe('compat counselor 세운 = 운명상담사 세운 — 立春 날, 보�
     expect(r.compat).toBe(r.destiny)
   })
 
-  it('LA 에서 보는 전날 2/2 21:00 — 둘 다 아직 2025 乙巳', async () => {
+  it('LA 에서 보는 전날 2/2 21:00 — 궁합(LA 2/2)은 아직 乙巳, 운명(출생 tz 뉴욕 2/3 = 立春 날)은 丙午; 각자 시계를 밝힌다', async () => {
     const r = await bothAt('2026-02-03T05:00:00Z', 'America/Los_Angeles')
+    expect(r.compat).toBe('2025 乙巳')
+    expect(r.compatClock).toBe('one clock: America/Los_Angeles; today 2026-02-02')
+    // 운명상담사의 날짜 기준은 A 의 출생 tz 하나 — 같은 순간 뉴욕은 2/3(立春 날)이라 새 세운.
+    expect(r.destiny).toBe('2026 丙午')
+    expect(r.destinyHeader).toBe(
+      "# Today: 2026-02-03 (dates: America/New_York) · viewer's local date: 2026-02-02 (America/Los_Angeles)"
+    )
+  })
+
+  it('보는 사람 tz = 출생 tz(뉴욕) 면 두 상담사 세운이 같다 — 立春 전날 2/2 23:00 은 둘 다 乙巳', async () => {
+    const r = await bothAt('2026-02-03T04:00:00Z', 'America/New_York')
     expect(r.destiny).toBe('2025 乙巳')
     expect(r.compat).toBe(r.destiny)
+    expect(r.destinyHeader).toBe('# Today: 2026-02-02 (dates: America/New_York)')
   })
+})
+
+describe('compat counselor route — context comes from buildCompatCounselorContext (LEAN+ extraction)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockConsumeCredits.mockResolvedValue({ success: true, remaining: 99 })
+    mockClaim.mockResolvedValue(true)
+    mockRelease.mockResolvedValue(undefined)
+    mockCacheGet.mockResolvedValue(null)
+    mockCacheSet.mockResolvedValue(true)
+    vi.mocked(initializeApiContext).mockResolvedValue({
+      context: {
+        userId: 'user-123',
+        session: { user: { id: 'user-123' } },
+        ip: '127.0.0.1',
+        locale: 'en',
+        isAuthenticated: true,
+        isPremium: true,
+      },
+      error: undefined,
+    } as never)
+    vi.mocked(streamClaudeAsSSE).mockResolvedValue(
+      new Response('data: {"content":"ok","done":false}\n\n', {
+        headers: { 'Content-Type': 'text/event-stream' },
+      }) as never
+    )
+  })
+
+  // 라우트의 인라인 조립을 함수로 뺐다 — 라우트 페이로드는 같은 입력의 빌더 출력과 바이트 단위로
+  // 같아야 하고, 날짜 의존 Timing 블록은 맨 끝(안정 prefix 뒤)에 붙는다.
+  it.each(['en', 'ko'] as const)(
+    '%s: route payload === builder output; Timing is last',
+    async (lang) => {
+      const pinned = new Date('2026-12-07T03:00:00Z')
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(pinned)
+      try {
+        const persons = [ANN, BOB_NO_TIME]
+        const extra = { userTimezone: 'America/Los_Angeles' }
+        const ctx = await payloadFor(persons, lang, extra)
+        const parsed = compatibilityCounselorRequestSchema.parse({
+          persons,
+          lang,
+          sources: { saju: true, astro: false },
+          messages: [{ role: 'user', content: 'How is our compatibility?' }],
+          ...extra,
+        })
+        const built = await buildCompatCounselorContext({
+          persons: parsed.persons as never,
+          seeds: [
+            buildPersonSeed(parsed.persons[0] as Record<string, unknown>),
+            buildPersonSeed(parsed.persons[1] as Record<string, unknown>),
+          ] as never,
+          viewerTz: 'America/Los_Angeles',
+          now: pinned,
+          lang,
+          sources: resolveCounselorSources(parsed),
+          withAstro: false,
+        })
+        expect(ctx).toBe(built.cachedUserContext)
+        expect(ctx.endsWith(`\n${built.timing}`)).toBe(true)
+        expect(built.timing.split('\n')[0]).toBe(
+          lang === 'en'
+            ? '== Timing (one clock: America/Los_Angeles; today 2026-12-06) =='
+            : '== 시기 (기준 시계 하나: America/Los_Angeles; 오늘 2026-12-06) =='
+        )
+        // 시간 미상 B — 참여자 줄은 00:00 이 아니라 'time unknown'.
+        expect(ctx).toMatch(
+          lang === 'en'
+            ? /^B \(Bob\): 1988-11-02 time unknown/m
+            : /^B \(Bob\): 1988-11-02 시간 미상/m
+        )
+      } finally {
+        vi.useRealTimers()
+      }
+    }
+  )
 })
 
 describe('compat counselor route — 출생 tz·도시 둘 다 없으면 422 (서울 기둥 금지, G13)', () => {

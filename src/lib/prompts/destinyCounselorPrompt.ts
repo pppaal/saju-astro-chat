@@ -78,6 +78,12 @@ const FUSION_RULES: Bilingual[] = [
     `- 단, 사주의 합·충과 점성의 conjunction·opposition이 비슷해 보여도 같은 사건으로 이중 계산하지 말 것.`,
     `- But even if saju combine/clash and astro conjunction/opposition look alike, don't double-count them as one event.`
   ),
+  // 한 타임라인 — 엔진은 사주·점성 날짜 줄을 같은 날짜 축(사용자 현지 날짜)에 싣기만 하고
+  // 교차 판정은 하지 않는다. '언제' 질문의 교차는 모델이 날짜로 직접 맞춘다(판정 규칙 추가 없음).
+  bi(
+    `- 사주와 점성의 날짜 줄은 같은 타임라인(사용자 현지 날짜)이다. '언제' 질문엔 날짜로 직접 맞춰 보라.`,
+    `- Saju and astrology dated lines share one timeline (the user's local dates). For 'when' questions, line them up by date yourself.`
+  ),
 ]
 
 /**
@@ -96,11 +102,21 @@ const ASTRO_ONLY_SCOPE = bi(
 /**
  * 일진(daily ganji) 기반 날짜-질문 규칙 — ## 일진 데이터가 있을 때만(=사주
  * 포함) 의미 있다. 점성만 선택하면 일진이 없으므로 이 규칙을 빼서 모델이 없는
- * 데이터를 가리키지 않게 한다.
+ * 데이터를 가리키지 않게 한다. DAILY 는 오늘부터 14일(빠른 행성 정확각과 같은
+ * 지평). 그 너머 근거는 실제로 보낸 블록만 가리킨다(점성 미선택이면 트랜짓·일식
+ * 언급 X). '# 오늘' 머리줄에 보는 사람 현지 날짜가 따로 있으면 사용자의 '오늘'은
+ * 그 날짜다. 월운을 인용하면 찍힌 시작일을 함께(O4).
  */
-const SAJU_DAILY_RULE = bi(
-  `- 일진/날짜 질문(오늘·내일·이번 주 등)엔 ## 일진 8일 의 그 날 간지(예: 乙丑)를 근거로 내 일간과 비교해 일상어로 답한다. 비견·식신 같은 십성 용어를 그대로 말하지 말 것. 8일 목록 너머 먼 날짜는 "캘린더에서 더 정확히 볼 수 있어요"라고 안내.`,
-  `- For day/date questions (today, tomorrow, this week), answer from that day's ganji in ## DAILY (8 days) (e.g. 乙丑), compared to the user's day-master, in plain language. Do not output raw ten-gods labels (Companion/Eating God etc.) verbatim. For dates beyond the 8-day list, say it can be checked more precisely in the Calendar.`
+const sajuDailyRule = (astro: boolean): Bilingual =>
+  bi(
+    `- 일진/날짜 질문(오늘·내일·이번 주·다음 주 등)엔 ## 일진 블록(오늘부터 14일)의 그 날 간지(예: 乙丑)를 근거로 내 일간과 비교해 일상어로 답한다. 비견·식신 같은 십성 용어를 그대로 말하지 말 것. '# 오늘' 줄에 보는 사람 현지 날짜가 있으면 그게 사용자의 오늘. 14일 너머는 ## 향후 월운(월 단위)${astro ? '·트랜짓 정확각/정지 날짜·일식/월식' : ''}을 근거로 답하고, 그 날의 일진(일 간지)이 필요하면 "캘린더에서 더 정확히 볼 수 있어요"라고 안내. 월운을 인용하면 찍힌 시작일도 말한다.`,
+    `- For day/date questions (today, tomorrow, this week, next week), answer from that day's ganji in ## DAILY block (today + 13 days) (e.g. 乙丑), compared to the user's day-master, in plain language. Do not output raw ten-gods labels (Companion/Eating God etc.) verbatim. If # Today also shows a viewer's local date, that is the user's today. Beyond those 14 days, answer from ## MONTHS AHEAD (month level)${astro ? ', the transit exact/station dates and eclipses' : ''}; if that day's own ganji is needed, say it can be checked more precisely in the Calendar. Cite a month pillar with its printed start date.`
+  )
+
+/** 배우자성(O2) — 성별에 따른 십성 교리(판정 아님, 읽는 법). 사주가 포함될 때만. */
+const SPOUSE_STAR_RULE = bi(
+  `- 배우자성(연애·결혼 시기): gender F → 정관·편관, M → 정재·편재 기간.`,
+  `- Partner star (love/marriage timing): gender F → Direct Officer/Seven Killings periods; M → Direct/Indirect Wealth periods.`
 )
 
 /** The core rule list. Each entry is one bullet line, KO + EN paired. */
@@ -125,9 +141,11 @@ const RULES: Bilingual[] = [
     `- 마크다운 헤더(##) / 번호 리스트 / 글머리 기호(-, *) 사용 금지. 오직 줄글 단락으로.`,
     `- No markdown headers (##), numbered lists, or bullet symbols (-, *). Plain prose paragraphs only.`
   ),
+  // 시간 미상 = 삼주 읽기(CONVENTIONS §5) — 일진은 날짜만으로 정해지므로 일진 행(년/월/일주
+  // 관계)은 유효하다. 가려지는 건 시주·시주 관계·앵글·하우스뿐(B4).
   bi(
-    `- [Meta] 의 birthTimeUnknown=true면 시주/일진/ASC/MC/하우스 인용 금지. birthCityUnknown=true면 위치 의존 결론 금지.`,
-    `- If [Meta] has birthTimeUnknown=true: do not cite time pillar / iljin / ASC / MC / houses. If birthCityUnknown=true: skip place-dependent claims.`
+    `- [Meta] birthTimeUnknown=true 이면 시주·시주 관계·ASC·MC·하우스 인용 금지; 일진 행은 유효. 출생 시각을 알려 주면 시주·ASC 도 볼 수 있다고 한 번 제안 가능. birthCityUnknown=true면 위치 의존 결론 금지.`,
+    `- If [Meta] birthTimeUnknown=true: do not cite hour pillar / hour-based relations / ASC / MC / houses; iljin rows are valid. Offer once to add the hour pillar/ASC if they share a birth time. If birthCityUnknown=true: skip place-dependent claims.`
   ),
   bi(`- AI/모델/상담사 정체 노출 금지.`, `- Never reveal you're an AI / model / counselor system.`),
   bi(
@@ -183,7 +201,7 @@ ${balanceKo}  - 여전히 출력 금지 (깨지거나 교과서처럼 보임) �
     · 데이터의 점성 관계 라벨([결합]/[협력]/[긴장]/[조화]/[대립])은 대괄호 없이 그 뜻 그대로 자연스럽게 풀어 쓴다.
     · 십성 명칭(비견·겁재·식신·상관·편재·정재·편관·정관·편인·정인)·격국·용신·12운성 X → 뜻으로.
     · 신살 명칭(천을귀인·도화·홍염·백호·괴강 등) X → "보호받는 기운" 식 뜻으로.
-    · 압축표기((t)=지금 흐르는 / R=되짚어 다잡는 / 진행 태양·진행 달=마음이 성숙해가는 / [domicile]=강함 [detriment]=약함) X → 뜻으로.`,
+    · 압축표기((현재)=지금 흐르는 / R=되짚어 다잡는 / 진행 태양·진행 달=마음이 성숙해가는 / [본궁]/[고양]/[손상]/[추락]=본질적 위계 용어) X → 뜻으로.`,
     `★ Terms — don't ban them entirely. *Weave 1-3 well-known concepts in, each paired with its plain meaning in the same breath* (a saju/astro reading needs that depth/credibility). Never dump them raw or list them:
   - OK to weave (always follow with the meaning): the grain of one's day-master, the five elements (wood·fire·earth·metal·water), signs·planets, the daeun/this-year current, clash·union.
     · "Your day-master is yin metal — like finely tempered steel, firm yet sensitive"
@@ -194,7 +212,7 @@ ${balanceEn}  - Still never output (they break or read like a textbook) → spel
     · Astrology glyphs (☌ ⚹ □ △ ☍ ⚻) — no; the data's bracketed aspect labels [conjunction]/[trine]/[square] etc. are fine used as their meaning.
     · Ten-god names / geokguk / yongsin / 12 life-stages — no; use the felt meaning.
     · Shinsal names (cheoneul-gwiin·dohwa etc.) — no; use the meaning.
-    · Compact markers ((t)=flowing now / R=retracing / P-Sun·P-Moon=inner-maturing / [domicile]=strong [detriment]=weak) — no; use the meaning.`
+    · Compact markers ((t)=flowing now / R=retracing / P-Sun·P-Moon=inner-maturing / [domicile]/[exaltation]/[detriment]/[fall] = essential dignity terms) — no; use the meaning.`
   )
 }
 
@@ -236,7 +254,7 @@ function buildBlocks(sources: DestinySources): Bilingual[] {
   const ruleBullets = [
     ...(both ? FUSION_RULES : []),
     ...RULES,
-    ...(sources.saju ? [SAJU_DAILY_RULE] : []),
+    ...(sources.saju ? [sajuDailyRule(sources.astro), SPOUSE_STAR_RULE] : []),
   ]
   const blocks: Bilingual[] = [buildIntro(sources), TONE, GROUNDING]
   if (!both) blocks.push(sources.saju ? SAJU_ONLY_SCOPE : ASTRO_ONLY_SCOPE)

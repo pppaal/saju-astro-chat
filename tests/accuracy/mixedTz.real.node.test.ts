@@ -1,0 +1,88 @@
+/**
+ * One clock (LEAN+ review): the viewer's timezone never moves the destiny context's date basis.
+ *
+ * Case A (Seoul birth) seen from Los Angeles at the pinned instant 2026-12-07T03:00Z — Seoul
+ * 12:00 on 12-07, LA 19:00 on 12-06 — eight minutes after 大雪 (Sun 255°, 2026-12-07T02:52Z),
+ * which opens the 庚子 month. The # Today header claims Seoul dates, so every dated row must be
+ * the Seoul reading of that instant:
+ *  - today = 2026-12-07 and the monthly pillar is 庚子 (began today), not 己亥;
+ *  - every astro row (snapshot, exact windows, stations, eclipses) is byte-identical to the
+ *    same instant seen by a Seoul viewer;
+ *  - the viewer's own date is printed beside it, and DAILY starts at that earlier date with a
+ *    "viewer's today" tag, so "today?" from LA still finds its day pillar.
+ *
+ * @vitest-environment node
+ */
+import { describe, it, expect, vi } from 'vitest'
+
+vi.unmock('swisseph')
+vi.unmock('@/lib/astrology/foundation/ephe')
+
+const { describeRealEphemeris } = await import('../helpers/realEphemeris')
+const gates = await import('./lib/gates')
+const sky = await import('./lib/sky')
+const { CASES, PINNED_NOW } = await import('./lib/cases')
+const { parseDestiny } = await import('./lib/parseLeanPlus')
+
+const run = gates.LEAN_PLUS_DESTINY ? describeRealEphemeris : describe.skip
+
+async function build(userTimezone: string, tag: string) {
+  const { ensureCounselorContext } = await import('@/lib/destiny/counselorContextCache')
+  const body = { ...CASES.destiny.A_seoul_known.body, userTimezone }
+  return ensureCounselorContext(
+    body,
+    `acc-mixed-${tag}`,
+    'en',
+    { saju: true, astro: true },
+    PINNED_NOW
+  )
+}
+
+/** The daily block without the lines that legitimately follow the viewer (header, extra DAILY row, its count). */
+const withoutViewer = (daily: string) =>
+  daily
+    .split('\n')
+    .filter(
+      (l) =>
+        !l.startsWith('# Today:') &&
+        !l.startsWith('## DAILY (') &&
+        !/\(viewer's today\)|; viewer's today\)/.test(l)
+    )
+    .join('\n')
+
+run('one clock: Seoul birth seen from Los Angeles near 大雪', () => {
+  it('the pinned instant is just after 大雪 in both zones', () => {
+    // 大雪 = Sun at 255°; the Sun is past it at the pinned instant, not 8 minutes earlier.
+    const sunAt = (ms: number) => sky.lonAt('Sun', ms)
+    expect(sky.signedArc(sunAt(PINNED_NOW.getTime()), 255)).toBeGreaterThan(0)
+    expect(sky.signedArc(sunAt(PINNED_NOW.getTime() - 9 * 60_000), 255)).toBeLessThan(0)
+    expect(sky.ymdIn(PINNED_NOW.getTime(), 'Asia/Seoul')).toBe('2026-12-07')
+    expect(sky.ymdIn(PINNED_NOW.getTime(), 'America/Los_Angeles')).toBe('2026-12-06')
+  })
+
+  it('header, monthly pillar and DAILY use the Seoul date; the LA date is printed beside it', async () => {
+    const la = await build('America/Los_Angeles', 'la')
+    const d = parseDestiny(la.stableContext, la.dailyContext)
+    expect(d.header).toBe(
+      "# Today: 2026-12-07 (dates: Asia/Seoul) · viewer's local date: 2026-12-06 (America/Los_Angeles)"
+    )
+    expect(d.today).toBe('2026-12-07')
+    expect(d.viewer).toEqual({ ymd: '2026-12-06', tz: 'America/Los_Angeles' })
+    expect(d.monthly?.pillar).toBe('庚子')
+    expect(d.monthly?.from).toBe('2026-12-07')
+    expect(d.monthly?.beganToday).toBe(true)
+    expect(d.daily.length).toBe(15)
+    expect(d.daily[0]).toMatchObject({ ymd: '2026-12-06', viewerToday: true, today: false })
+    expect(d.daily[1]).toMatchObject({ ymd: '2026-12-07', viewerToday: false, today: true })
+    expect(d.daily.at(-1)?.ymd).toBe('2026-12-20')
+  })
+
+  it('every other row equals the same instant seen from Seoul (no stale astro rows)', async () => {
+    const la = await build('America/Los_Angeles', 'la')
+    const seoul = await build('Asia/Seoul', 'seoul')
+    expect(seoul.dailyContext).toContain('# Today: 2026-12-07 (dates: Asia/Seoul)\n')
+    expect(seoul.dailyContext).not.toContain("viewer's")
+    expect(withoutViewer(la.dailyContext)).toBe(withoutViewer(seoul.dailyContext))
+    expect(la.stableContext).toBe(seoul.stableContext)
+  })
+})

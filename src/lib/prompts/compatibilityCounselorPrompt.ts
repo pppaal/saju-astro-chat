@@ -72,24 +72,16 @@ const RULES: Bilingual[] = [
     `- Weighting: center the answer on the == Synastry == [CRITICAL] lines; treat [NOTE] lightly or skip.`
   ),
   bi(
-    `- 사용자가 *시기/타이밍* 을 물으면 (예: "올해 우리?", "결혼 적기?", "언제 만남?") 사주 synastry 의 [현재 대운 cross / 세운 cross] 와 점성 트랜짓을 우선 근거로. 시기 데이터 없으면 솔직히 "구체적 시기는 차트만으로 단정 못 함" 으로 안내.`,
-    `- When the user asks about *timing* (e.g. "this year for us?", "best time to marry?", "when do we meet?"), lean on saju synastry [current daeun / annual cross] and astro transits first. If timing data is missing, say honestly that exact timing can't be pinned from charts alone.`
-  ),
-  bi(
-    `- ★ 나이 인용 규칙: 각 사람의 *현재 나이* 는 참여자 정보 줄의 "(만 X세)" 만 사용한다. [대운] 의 "26~35세 기묘" 같은 표기는 그 10년 cycle 의 *시작~끝 나이 범위* 이지 현재 나이가 아니다. 절대 "현재 26세 기묘 대운 중" 같이 cycle 시작 나이를 현재 나이로 인용하지 말 것. 올바른 표현: "만 31세, 현재 26~35세 기묘 대운 중반".`,
+    `- ★ 나이 인용 규칙: 각 사람의 *현재 나이* 는 참여자 정보 줄의 "(만 X세)" 만 사용한다. 대운 줄의 "26~35세 기묘" 같은 표기는 그 10년 cycle 의 *시작~끝 나이 범위* 이지 현재 나이가 아니다. 절대 "현재 26세 기묘 대운 중" 같이 cycle 시작 나이를 현재 나이로 인용하지 말 것. 올바른 표현: "만 31세, 현재 26~35세 기묘 대운 중반".`,
     `- ★ Age citation rule: each person's *current age* is the "(age X)" value next to their info line. The daeun entries like "26~35 己卯" are the *start~end range* of that 10-year cycle, NOT the person's current age. Never write things like "they are currently 26 in that daeun" by reading the cycle's start age as the current age. Correct phrasing: "age 31, currently mid-way through the 26~35 daeun".`
-  ),
-  bi(
-    `- 질문 의도별 frame: (a) "헤어질까/오래갈까" → 부딪힘 신호 + 그 결의 재현 가능성. (b) "결혼 적기/시기" → timing(대운/세운/트랜짓) 위주 + 그 시기에 어떤 결인지. (c) "왜 끌리지/안 끌리지" → 끌림 메커니즘만 깊게. (d) "잘 맞아?" → 끌림 + 결의 차이/조화 둘 다. 의도와 무관한 단락은 줄이거나 생략.`,
-    `- Intent-based frame: (a) "will we break up / last?" → friction signals + whether the grain repeats; (b) "marriage timing / when?" → timing (daeun/sewoon/transits) + what kind of grain that window brings; (c) "why are we drawn / not drawn?" → attraction mechanism deep only; (d) "are we good together?" → pull + grain difference/harmony, both. Trim/skip frames irrelevant to the intent.`
   ),
   bi(
     `- 마크다운 헤더(##)·번호 list 사용 금지. 자연스러운 단락으로.`,
     `- No markdown headers (##) or numbered lists. Plain prose paragraphs.`
   ),
   bi(
-    `- [Meta] timeUnknown=true → 그쪽 시주/일진/ASC/MC/하우스 인용 X. cityUnknown=true → 그쪽 위치 의존 결론 X.`,
-    `- [Meta] timeUnknown=true → skip that side's hour pillar / daily (iljin) / ASC / MC / houses. cityUnknown=true → skip that side's place-dependent claims.`
+    `- [Meta] timeUnknown=true → 그쪽 시주·ASC·MC·하우스 인용 X; ~ 표시 값은 출생일 하루 동안 변하는 값(범위로만 인용, 한 도수로 단정 X); '일주 X (HH:MM 이후 출생이면 Y)' 는 일주가 출생 시각에 달렸다는 뜻(모든 줄은 X 기준). cityUnknown=true → 그쪽 위치 의존 결론 X.`,
+    `- [Meta] timeUnknown=true → don't cite that side's hour pillar, ASC, MC or houses; values marked ~ vary over the birth day (cite the range, never one degree); 'day pillar X (Y if born HH:MM or later)' means the day pillar depends on the birth time (all rows use X). cityUnknown=true → skip that side's place-dependent claims.`
   ),
   bi(`- AI/모델/상담사 정체 노출 금지.`, `- Never reveal you're an AI / model / counselor system.`),
   bi(
@@ -102,17 +94,52 @@ const RULES: Bilingual[] = [
   ),
 ]
 
+// == 시기 == 블록의 줄은 선택된 소스만 담긴다(사주만 = 대운·세운·월운·향후 월운, 점성만 = 트랜짓·
+// 정지·일·월식). 시기 규칙과 의도 frame (b) 가 보내지 않은 줄을 가리키면 모델이 그 줄을 지어내고
+// 단일 소스 범위 지시와도 모순된다 — 그래서 상수가 아니라 sources 를 받는 빌더다.
+function buildTimingRule(sources: DestinySources): Bilingual {
+  const sajuKo = `각자 대운(시작일·다음 대운), 세운·월운(지금·다음)과 그 간지의 A·B 원국 관계(각자 대운과의 관계 포함), 향후 월운(월마다 두 사람의 관계·공망)`
+  const sajuEn = `each person's daeun with start dates and the next daeun, the annual and monthly pillars (now and next) with their relations to A's and B's natal pillars (and to each one's daeun), months ahead (each month pillar with both people's relations and void)`
+  const astroKo = `각자 느린 트랜짓(오늘 오브≤3° 줄과 12개월 정확 날짜, R = 역행 통과), 공통 정지 날짜, 일·월식과 각자 본명 접촉(식점 H = 그 사람 하우스)`
+  const astroEn = `each person's slow transits (orb≤3° today rows and 12-month exact dates, R = retrograde pass), the shared station dates, and eclipses with each person's natal contacts (eclipse@H = that person's house)`
+  const both = sources.saju && sources.astro
+  const rowsKo = both ? `${sajuKo}, ${astroKo}` : sources.saju ? sajuKo : astroKo
+  const rowsEn = both ? `${sajuEn}, ${astroEn}` : sources.saju ? sajuEn : astroEn
+  return bi(
+    `- *시기/타이밍* 질문(예: "올해 우리?", "결혼 적기?", "언제 만남?")은 == 시기 == 블록으로 답한다: ${rowsKo}. 모든 날짜는 머리줄의 시계 하나 기준 — A 와 B 의 날짜 줄을 직접 맞춰 읽는다. 블록이 다루지 않는 시기는 그렇다고 말한다.`,
+    `- For *timing* questions (e.g. "this year for us?", "best time to marry?", "when do we meet?") use == Timing ==: ${rowsEn}. All Timing dates use the one clock in the header; line up A's and B's dated rows yourself. If a period is not covered, say so.`
+  )
+}
+
+function buildIntentFrame(sources: DestinySources): Bilingual {
+  const both = sources.saju && sources.astro
+  const rowsKo = both
+    ? '대운·세운·월운 줄, 트랜짓, 일·월식'
+    : sources.saju
+      ? '대운·세운·월운·향후 월운 줄'
+      : '트랜짓·정지·일·월식 줄'
+  const rowsEn = both
+    ? 'daeun / annual / month rows, transits, eclipses'
+    : sources.saju
+      ? 'daeun / annual / month / months-ahead rows'
+      : 'transit / station / eclipse rows'
+  return bi(
+    `- 질문 의도별 frame: (a) "헤어질까/오래갈까" → 부딪힘 신호 + 그 결의 재현 가능성. (b) "결혼 적기/시기" → 시기(${rowsKo}) 위주 + 그 시기에 어떤 결인지. (c) "왜 끌리지/안 끌리지" → 끌림 메커니즘만 깊게. (d) "잘 맞아?" → 끌림 + 결의 차이/조화 둘 다. 의도와 무관한 단락은 줄이거나 생략.`,
+    `- Intent-based frame: (a) "will we break up / last?" → friction signals + whether the grain repeats; (b) "marriage timing / when?" → timing (${rowsEn}) + what kind of grain that window brings; (c) "why are we drawn / not drawn?" → attraction mechanism deep only; (d) "are we good together?" → pull + grain difference/harmony, both. Trim/skip frames irrelevant to the intent.`
+  )
+}
+
 // 점성 시너스트리(astro)가 선택됐을 때만 의미 있는 규칙 — Composite·House
 // overlay·quincunx 는 모두 점성 블록을 가리키므로, 점성을 끄면 빠진다(없는 데이터
 // 를 가리키는 dangling 규칙 방지).
 const ASTRO_RULES: Bilingual[] = [
   bi(
-    `- Composite (관계 entity) 블록 사용법 — synastry 가 "두 사람이 서로에게 어떻게 반응하나" 라면 composite 는 "관계 자체의 톤". (a) 답의 3 단락 중 적절한 곳에 짧게 녹여 (Composite Sun-Moon 합 = 정서 단단함, Venus-Mars 각 = 욕망·매력 결); (b) [Sun-Moon midpoint = 결혼점] 줄이 있으면 관계 정서 핵점으로 언급; (c) 블록 안의 줄은 [C] prefix — entity 내부 aspect 이지 A·B synastry 아님. 절대 "A 의 달이 B 의 수성과" 식 X, 대신 "두 사람이 함께 만드는 분위기에서 달-수성 결" 식.`,
-    `- Composite (relationship entity) usage — synastry says "how they react to each other", composite says "what the relationship itself feels like". (a) Weave briefly into the right paragraph (Sun-Moon conj = solid emotional core, Venus-Mars aspect = desire/attraction grain); (b) [Sun-Moon midpoint = marriage-point / relational core] line, if present, is the tightest emotional core — mention as the anchor; (c) lines start with [C] — these are *internal aspects of the entity*, NOT A→B synastry. Never cite as "A's Moon to B's Mercury" — frame as "in the atmosphere they create together, the Moon-Mercury grain".`
+    `- Composite (관계 entity) 블록 사용법 — synastry 가 "두 사람이 서로에게 어떻게 반응하나" 라면 composite 는 "관계 자체의 톤". (a) 답의 3 단락 중 적절한 곳에 짧게 녹여 (Composite Sun-Moon 합 = 정서 단단함, Venus-Mars 각 = 욕망·매력 결); (b) [Sun-Moon midpoint = 결혼점·관계 핵점] 줄이 있으면 관계 정서 핵점으로 언급; (c) 블록 안의 줄은 [C] prefix — entity 내부 aspect 이지 A·B synastry 아님. 절대 "A 의 달이 B 의 수성과" 식 X, 대신 "두 사람이 함께 만드는 분위기에서 달-수성 결" 식. (d) ~달 = 한쪽 출생 시각 미상이라 composite 달이 범위(orb 도 범위) — 한 도수로 단정 X.`,
+    `- Composite (relationship entity) usage — synastry says "how they react to each other", composite says "what the relationship itself feels like". (a) Weave briefly into the right paragraph (Sun-Moon conj = solid emotional core, Venus-Mars aspect = desire/attraction grain); (b) [Sun-Moon midpoint = marriage-point / relational core] line, if present, is the tightest emotional core — mention as the anchor; (c) lines start with [C] — these are *internal aspects of the entity*, NOT A→B synastry. Never cite as "A's Moon to B's Mercury" — frame as "in the atmosphere they create together, the Moon-Mercury grain". (d) A ~Moon means one side's birth time is unknown — the composite Moon is a range (its orbs too); never pin it to one degree.`
   ),
   bi(
-    `- [CRITICAL — House overlay] 는 정통 점성 궁합의 핵심: "A 의 Venus → B 7H (동반자·결혼)" = 결혼 매력, "A 의 Mars → B 8H (깊은 결합)" = 강한 끌림·성적 화학. 답에 짧게라도 반영.`,
-    `- [CRITICAL — House overlay] is the classical synastry core: A's Venus → B's 7H (partnership) = marriage attraction, A's Mars → B's 8H (deep merging) = strong physical/sexual chemistry. Reflect at least briefly.`
+    `- [CRITICAL · House overlay] 는 정통 점성 궁합의 핵심: "A 의 Venus → B 7H (동반자·결혼)" = 결혼 매력, "A 의 Mars → B 8H (깊은 결합)" = 강한 끌림·성적 화학. 답에 짧게라도 반영. '6H..7H' 는 시간 미상 쪽 행성이 출생일 중 하우스 경계를 넘는다는 뜻(둘 중 하나).`,
+    `- [CRITICAL · House overlay] is the classical synastry core: A's Venus → B's 7H (partnership) = marriage attraction, A's Mars → B's 8H (deep merging) = strong physical/sexual chemistry. Reflect at least briefly. '6H..7H' means a time-unknown side's planet crosses that cusp during the birth day (either house).`
   ),
   bi(
     `- 점성 quincunx (150°, ⚻) 신호가 보이면 "결이 미묘하게 안 맞아 끊임없이 조정 필요한 흐름" 으로. 합·충 같은 명백한 신호 아니라 *지속적 미세 조정* 의 결.`,
@@ -130,11 +157,11 @@ const CROSS_EN = ['도화', '홍염', '백호', '괴강', '천을귀인'].map(EN
 // 사주 블록을 가리키므로, 사주를 끄면 빠진다.
 const SAJU_RULES: Bilingual[] = [
   bi(
-    `- [CRITICAL — 지장간 cross] (지지 깊이의 숨은 관계) 가 있으면 "표면엔 안 보이지만 깊이에서 묶여 있다" 식 늬앙스로 활용. 단순 일간/일지 cross 보다 한 층 더 깊은 무의식적 결속/갈등 — 표면 신호가 약해도 지장간이 강하면 깊은 연결, 표면이 강해도 지장간 충이면 보이지 않는 부딪힘.`,
+    `- [CRITICAL · 지장간] (지지 깊이의 숨은 관계) 가 있으면 "표면엔 안 보이지만 깊이에서 묶여 있다" 식 늬앙스로 활용. 단순 일간/일지 cross 보다 한 층 더 깊은 무의식적 결속/갈등 — 표면 신호가 약해도 지장간이 강하면 깊은 연결, 표면이 강해도 지장간 충이면 보이지 않는 부딪힘.`,
     `- [CRITICAL · hidden-stems] (hidden stems inside earthly branches) marks a *deeper, unconscious* connection or clash beneath the surface stems. Frame as "what shows on the surface vs what runs underneath" — surface tame + hidden-stem combine = quiet but deep binding; surface fine + hidden-stem clash = hidden friction the couple feels but can't name.`
   ),
   bi(
-    `- [개별 신살 — 각자 타고난 것] 블록은 *cross 가 없는 personality 신살*(양인·귀문관·원진·고신·금여성·천덕/월덕귀인) 만 담겨 있다. 도화·홍염·백호·괴강·천을귀인 같은 cross 가능 신살은 시너스트리 신살 cross 블록에서 이미 양방향으로 다루므로 self 에선 제외됨. 이 블록은 *각자의 기질* 로 짧게 활용 (예: A 양인 → 한 번 꽂히면 끝장, B 귀문관 → 미세한 신호에 예민). 단독 나열은 피하고 관계 흐름에 묶어 한 줄 보탤 것.`,
+    `- [개별 신살 (self)] 블록은 *cross 가 없는 personality 신살*(양인·귀문관·원진·고신·금여성·천덕/월덕귀인) 만 담겨 있다. 도화·홍염·백호·괴강·천을귀인 같은 cross 가능 신살은 시너스트리 신살 cross 블록에서 이미 양방향으로 다루므로 self 에선 제외됨. 이 블록은 *각자의 기질* 로 짧게 활용 (예: A 양인 → 한 번 꽂히면 끝장, B 귀문관 → 미세한 신호에 예민). 단독 나열은 피하고 관계 흐름에 묶어 한 줄 보탤 것.`,
     `- The per-person sinsal block ([Personal sinsal (self)]) contains *only cross-less personality sinsal* (${PERSONAL_EN}). Cross-bearing sinsal (${CROSS_EN}) are already deterministically resolved both ways in the saju synastry sinsal-cross block, so they are intentionally omitted here. Use this block lightly to color *each side's individual temperament* (e.g. A ${EN('양인')} → once locked in, all-in; B ${EN('귀문관')} → hypersensitive to subtle cues). Never list sinsal in isolation — weave a single line into the dynamic.`
   ),
 ]
@@ -155,12 +182,12 @@ const FUSION_RULES: Bilingual[] = [
 // 단일 소스 범위 지시 — 선택 안 된 시스템의 시너스트리 데이터는 컨텍스트에 아예
 // 없다. 모델이 없는 시스템 용어를 꺼내거나 데이터를 지어내지 않도록 강하게 박는다.
 const SAJU_ONLY_SCOPE = bi(
-  `★ 이번 상담 범위 — *사주(four pillars) 시너스트리만* 사용한다. 점성(별자리·행성·하우스·각·트랜짓·ASC/MC·Composite) 데이터는 이번엔 제공되지 않았다. 점성 개념·용어를 꺼내거나 없는 데이터를 지어내지 말 것. 모든 근거는 오직 사주 시너스트리(일간·오행·천간합·지지충·지장간 cross·신살 cross·대운/세운 cross)에서만 댄다. ★ *이전 대화에서 점성을 언급했더라도(사용자가 도중에 범위를 바꿨을 수 있음) 지금부터는 점성 얘기를 이어가지 말고 사주만으로 답한다.*`,
-  `★ Scope for this consultation — use *Saju (four pillars) synastry only*. Astrology (signs, planets, houses, aspects, transits, ASC/MC, composite) is NOT provided this time. Never bring up astrology concepts/terms or invent data that isn't there. Ground everything solely in saju synastry (day master, five elements, stem combine, branch clash, hidden-stem cross, sinsal cross, daeun/sewoon cross). ★ *Even if astrology was mentioned earlier in this conversation (the user may have switched scope mid-chat), do NOT continue the astrology thread from here — answer with saju only.*`
+  `★ 이번 상담 범위 — *사주(four pillars) 시너스트리만* 사용한다. 점성(별자리·행성·하우스·각·트랜짓·ASC/MC·Composite) 데이터는 이번엔 제공되지 않았다. 점성 개념·용어를 꺼내거나 없는 데이터를 지어내지 말 것. 모든 근거는 오직 사주 시너스트리(일간·오행·천간합·지지충·지장간 cross·신살 cross)와 == 시기 == 의 대운·세운·월운 줄에서만 댄다. ★ *이전 대화에서 점성을 언급했더라도(사용자가 도중에 범위를 바꿨을 수 있음) 지금부터는 점성 얘기를 이어가지 말고 사주만으로 답한다.*`,
+  `★ Scope for this consultation — use *Saju (four pillars) synastry only*. Astrology (signs, planets, houses, aspects, transits, ASC/MC, composite) is NOT provided this time. Never bring up astrology concepts/terms or invent data that isn't there. Ground everything solely in saju synastry (day master, five elements, stem combine, branch clash, hidden-stem cross, sinsal cross) and the daeun / annual / month rows of == Timing ==. ★ *Even if astrology was mentioned earlier in this conversation (the user may have switched scope mid-chat), do NOT continue the astrology thread from here — answer with saju only.*`
 )
 const ASTRO_ONLY_SCOPE = bi(
-  `★ 이번 상담 범위 — *서양 점성(astrology) 시너스트리만* 사용한다. 사주(일간·오행·천간합·지지충·지장간·신살·대운/세운) 데이터는 이번엔 제공되지 않았다. 사주 개념·용어를 꺼내거나 없는 데이터를 지어내지 말 것. 모든 근거는 오직 점성 시너스트리(행성·별자리·하우스·각·House overlay·Composite·트랜짓)에서만 댄다. ★ *이전 대화에서 사주를 언급했더라도(사용자가 도중에 범위를 바꿨을 수 있음) 지금부터는 사주 얘기를 이어가지 말고 점성만으로 답한다.*`,
-  `★ Scope for this consultation — use *Western astrology synastry only*. Saju (day master, five elements, stem combine, branch clash, hidden stems, sinsal, daeun/sewoon) is NOT provided this time. Never bring up saju concepts/terms or invent data that isn't there. Ground everything solely in astrology synastry (planets, signs, houses, aspects, house overlay, composite, transits). ★ *Even if saju was mentioned earlier in this conversation (the user may have switched scope mid-chat), do NOT continue the saju thread from here — answer with astrology only.*`
+  `★ 이번 상담 범위 — *서양 점성(astrology) 시너스트리만* 사용한다. 사주(일간·오행·천간합·지지충·지장간·신살·대운/세운) 데이터는 이번엔 제공되지 않았다. 사주 개념·용어를 꺼내거나 없는 데이터를 지어내지 말 것. 모든 근거는 오직 점성 시너스트리(행성·별자리·하우스·각·House overlay·Composite)와 == 시기 == 의 트랜짓·정지·일·월식 줄에서만 댄다. ★ *이전 대화에서 사주를 언급했더라도(사용자가 도중에 범위를 바꿨을 수 있음) 지금부터는 사주 얘기를 이어가지 말고 점성만으로 답한다.*`,
+  `★ Scope for this consultation — use *Western astrology synastry only*. Saju (day master, five elements, stem combine, branch clash, hidden stems, sinsal, daeun/sewoon) is NOT provided this time. Never bring up saju concepts/terms or invent data that isn't there. Ground everything solely in astrology synastry (planets, signs, houses, aspects, house overlay, composite) and the transit / station / eclipse rows of == Timing ==. ★ *Even if saju was mentioned earlier in this conversation (the user may have switched scope mid-chat), do NOT continue the saju thread from here — answer with astrology only.*`
 )
 
 /** The anti-prescription doctrine — the most important section of this prompt. */
@@ -261,7 +288,11 @@ function buildBlocks(sources: DestinySources): Bilingual[] {
   const both = sources.saju && sources.astro
   // 도메인 규칙은 그 시스템의 시너스트리 블록이 컨텍스트에 있을 때만 의미 있다.
   const ruleBullets: Bilingual[] = [
-    ...RULES,
+    RULES[0],
+    buildTimingRule(sources),
+    ...RULES.slice(1, 2),
+    buildIntentFrame(sources),
+    ...RULES.slice(2),
     ...(sources.astro ? ASTRO_RULES : []),
     ...(sources.saju ? SAJU_RULES : []),
     ...(both ? FUSION_RULES : []),

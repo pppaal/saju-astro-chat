@@ -30,7 +30,7 @@ describe('상담사 EN 라벨 띄어쓰기 (SI-6)', () => {
     const { stable } = await buildDestinyContext(SAMPLE, NOW, 'en', undefined, SAJU_ONLY)
     expect(stable).toContain('day_master: 壬 (yang Water) weak rooted')
     expect(stable).toContain(
-      '12 stages (rel. to day master 壬): Y decline · M death · D coming-of-age · H nurture'
+      '12 stages (rel. to day master 壬): year decline · month death · day coming-of-age · hour nurture'
     )
     // 붙은 형태가 어디에도 없다.
     expect(stable).not.toMatch(new RegExp(`\\b(yin|yang)(${ELEMENTS})\\b`))
@@ -54,7 +54,10 @@ describe('상담사 EN 라벨 띄어쓰기 (SI-6)', () => {
       SAJU_ONLY
     )
     expect(stable).toMatch(/^day_master: 乙 \(yin Wood\) /m)
-    expect(stable).toMatch(/^12 stages \(rel\. to day master 乙\): Y \S+ · M \S+ · D \S+$/m)
+    expect(stable).toMatch(
+      /^12 stages \(rel\. to day master 乙\): year \S+ · month \S+ · day \S+$/m
+    )
+    expect(stable).not.toMatch(/\bhour (?!unknown)\S/)
   })
 
   it('KO 는 그대로 붙여 쓴다(회귀 없음)', async () => {

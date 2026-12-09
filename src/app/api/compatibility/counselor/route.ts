@@ -21,7 +21,6 @@ import {
   makeReplayCacheKeys,
 } from '@/lib/api/counselorReplayCache'
 import { cacheGet, cacheSet } from '@/lib/cache/redis-cache'
-import type { Relation } from '../types'
 
 // 끊긴 턴 복원용 캐시 키 — userId 를 포함해 ownership 검증 (다른 사용자가
 // turnId 알아도 조회 불가). replay 키는 scopedIdemKey(=차감 멱등키) 로 완성
@@ -42,30 +41,14 @@ const COMPAT_REPLAY_RESULT_TTL_SEC = REPLAY_RESULT_TTL_SEC
 // 보냄. 같은 키 재진입 시 차감만 스킵.
 const idemStore = createIdempotencyStore('compatibility-counselor')
 
-// Inlined from the now-deleted routeSupportCommon (which served the
-// retired results/narrative-stream flow). The counselor route is the
-// only remaining caller. Keep in lockstep with Relation in ../types and
-// the <select> in src/app/compatibility/components/form/PersonCard.tsx.
-function relationLabel(locale: 'ko' | 'en', relation?: Relation, note?: string): string {
-  if (!relation) return locale === 'ko' ? '관계' : 'related'
-  const opt = getRelation(relation)
-  if (opt.key === 'other') return note?.trim() || (locale === 'ko' ? '기타' : 'other')
-  return locale === 'ko' ? opt.labelKo : opt.labelEn
-}
 import { resolveCounselorSources } from '@/lib/destiny/counselorRequest'
-import { counselorDayAnchor } from '@/lib/destiny/counselorContext'
 import { resolveViewerTimezone } from '@/lib/datetime/resolveTimezone'
-import { getNowInTimezone } from '@/lib/datetime/timezone'
-import { currentSeun } from '@/lib/compatibility/sajuSynastryData'
-import { getRelation, buildRelationToneBlock } from '@/lib/compatibility/counselor/relationConfig'
-import { formatSajuSynastry } from '@/lib/compatibility/sajuSynastryFormatter'
-import { formatAstroSynastry } from '@/lib/compatibility/astroSynastryFormatter'
-import { formatCompositeChart } from '@/lib/compatibility/compositeChartFormatter'
-import { koStructuralLabels } from '@/lib/llm/koStructuralLabels'
-import { collectCompatSajuFacts } from '@/lib/compatibility/compatSajuFacts'
-import { collectCompatAstroFacts } from '@/lib/compatibility/compatAstroFacts'
+import { buildRelationToneBlock } from '@/lib/compatibility/counselor/relationConfig'
+import {
+  buildCompatCounselorContext,
+  type CompatContextPerson,
+} from '@/lib/compatibility/compatCounselorContext'
 import { getUserDisplayName } from '@/lib/user/displayName'
-import { formatPersonalShinsal } from '@/lib/compatibility/personalShinsal'
 import {
   BIRTH_TIMEZONE_REQUIRED_MESSAGE,
   resolveBirthTimezoneStrict,
@@ -75,7 +58,7 @@ export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
 export const maxDuration = 90
 
-import { clampMessages, buildPersonSeed, getAgeFromBirthDate } from './routeSupport'
+import { clampMessages, buildPersonSeed } from './routeSupport'
 
 export async function POST(req: NextRequest) {
   // Hoisted to function scope so the outer catch can refund a credit that was
@@ -348,50 +331,13 @@ export async function POST(req: NextRequest) {
     const person1Seed = buildPersonSeed((persons?.[0] as Record<string, unknown>) || null)
     const person2Seed = buildPersonSeed((persons?.[1] as Record<string, unknown>) || null)
 
-    // 출생 시각 미상 — 시주/ASC/MC/하우스 cross 가 날조되지 않게 formatter 에 전달.
-    // 판정은 buildPersonSeed(birthTimeAnchor SSOT)가 이미 했다: 명시 플래그
-    // (timeUnknown/birthTimeUnknown) OR 시각 누락 OR 자정(00:00) = 미상.
-    // seed 가 null(생일 미파싱)이면 사주/점성 블록 자체가 안 만들어지므로 true 로 폴백.
-    const timeUnknownA = person1Seed?.timeUnknown ?? true
-    const timeUnknownB = person2Seed?.timeUnknown ?? true
-    // 도시 미상 — 좌표 없이 타임존 기준점으로 계산됐다. 점성 앵글·하우스·컴포지트 앵글은
-    // 시간 미상과 같은 마스크(placeMask: 시간 *또는* 도시 미상, 재감사 CS-2). 시주 마스크는
-    // 시간만 본다. [Meta] 줄도 같은 값을 쓴다.
-    const cityUnknownA = !!person1Seed?.source?.usedDefaultLocation
-    const cityUnknownB = !!person2Seed?.source?.usedDefaultLocation
-
     // 상담사 '오늘' — 운명상담사와 같은 규칙(오너 결정 17, 재감사 G3). 날짜 D 는 보는 사람의
-    // 현지 민용 날짜(resolveViewerTimezone — 기기 tz, 없으면 A 의 출생 tz). 세운은
-    // pillarsForLocalDate(D, A 출생 tz) — 立春이 든 그 현지 날이 새 세운. 대운·만 나이는
-    // 각자 출생 tz 의 D 정오(counselorDayAnchor). 예전엔 요청 순간을 절입 순간과 비교해
-    // 立春 당일 절입 시각 전에는 운명상담사와 다른 해를 말했다.
+    // 현지 민용 날짜(resolveViewerTimezone — 기기 tz, 없으면 A 의 출생 tz). 궁합 컨텍스트의
+    // 모든 기간(대운·세운·월운·월 타임라인·식·트랜짓)이 이 한 시계를 쓴다.
     const viewerTz = resolveViewerTimezone(
       { viewerTimezone: userTimezone, birth: { timezone: person1Seed?.timeZone ?? 'UTC' } },
       { context: 'compatibility-counselor' }
     )
-    const localToday = getNowInTimezone(viewerTz, now)
-    // 출생 tz 를 모르는 3번째+ 사람은 D 의 UTC 정오(UTC 날짜 = D).
-    const dayAnchorFor = (tz?: string | null): Date => counselorDayAnchor(localToday, tz || 'UTC')
-    const seun = person1Seed ? currentSeun(localToday, person1Seed.timeZone) : null
-
-    // Phase E (2026-06-06): stale 모니터링 정리.
-    // Phase A/B 후 사주/점성 시나스트리 블록은 compatSajuFacts /
-    // compatAstroFacts 가 server-side 에서 만든다. client 가 보내는
-    // person*Saju/Astro 는 LLM 으로 안 가고 contextTrace 디버그 로그·
-    // strict completeness 검증에만 쓰였다. strict ENV (COMPATIBILITY_
-    // COUNSELOR_STRICT) 는 production .env 에 없어 항상 false → fallback
-    // path 도 dead. fullContext 채널은 client 송신처 0 (옛 legacy 가정
-    // 만 남아 dead). 모두 제거.
-
-    // 시간 미상 헤더는 살린다 — 시간 모를 때 LLM 이 정오 앵커로 그럴듯한
-    // ASC/MC/시주를 만들지 않게 막는다. 판정은 위 SSOT 플래그와 동일 소스
-    // (예전엔 명시 플래그만 봐서 '00:00' 입력이 notices 없이 마스킹만 됐다).
-    const unknownNotices: string[] = []
-    if (timeUnknownA)
-      unknownNotices.push(lang === 'en' ? '# A birth time unknown.' : '# A 시간 미상.')
-    if (timeUnknownB)
-      unknownNotices.push(lang === 'en' ? '# B birth time unknown.' : '# B 시간 미상.')
-    const timeUnknownNotices = unknownNotices.join('\n')
 
     // 진짜 multi-turn — assistant 답변을 LLM이 자기 발화로 정확히
     // 인식하게. 예전엔 Q:/A: 한 덩어리 string으로 박아서 직전 답 톤이
@@ -434,70 +380,6 @@ export async function POST(req: NextRequest) {
       ? `<attached_file>\n${attachmentText}\n</attached_file>\n\n${rawUserQuestion}`
       : rawUserQuestion
 
-    // Format persons info. 라벨을 A/B로 통일해 커플 매트릭스의 "A의 갑목 일간
-    // ↔ B의 기토 일간" 같은 prose 셀과 매핑이 즉시 명확하다. 이름이 있으면
-    // 함께 표기해 응답에서 자연어로 부르기 쉽게 한다.
-    const normalizedLang = lang === 'ko' ? 'ko' : 'en'
-    const personsInfo = persons
-      .map(
-        (
-          p: {
-            name?: string
-            date?: string
-            time?: string
-            relation?: string
-            relationNote?: string
-            timeZone?: string
-            latitude?: number
-            longitude?: number
-          },
-          i: number
-        ) => {
-          const label = i === 0 ? 'A' : i === 1 ? 'B' : `P${i + 1}`
-          // T2 fix: partner name 은 클라 입력 (zod 120 chars 임의 문자열). 다른
-          // free-text 필드 (userQuestion, cvText, prior turns) 는 모두
-          // sanitizeForXmlTagBoundary 거치는데 name 만 raw 로 prompt 에 삽입돼
-          // prompt injection 가능했다.
-          const name = p.name ? sanitizeForXmlTagBoundary(p.name).slice(0, 120) : ''
-          const head = name ? `${label} (${name})` : label
-          // Show the current age inline. Without this the LLM has to
-          // derive "what age is this person now" from the birth year
-          // and the current date — and it kept getting confused
-          // between current age and the daeun stage start age (e.g.
-          // 32세 대운 시작 vs 만 35세 현재) in earlier production
-          // turns. Korean age = ageYears + 1 (one for the year of
-          // birth, conventional 만 vs 한국나이 offset).
-          // 만나이는 그 사람의 출생 시간대 기준으로 — 앞 두 사람은 seed 의 tz 를
-          // 넘기고, 3명+는 같은 엄격 resolver(명시 tz → 도시 좌표 tz, 없으면 UTC 날짜).
-          // getAgeFromBirthDate 가 SSOT 위임. 서울 기본값은 없다(G13).
-          const personTz =
-            i === 0
-              ? person1Seed?.timeZone
-              : i === 1
-                ? person2Seed?.timeZone
-                : resolveBirthTimezoneStrict({
-                    timezone: p.timeZone,
-                    latitude: p.latitude,
-                    longitude: p.longitude,
-                  })?.timeZone
-          const age = p.date ? getAgeFromBirthDate(p.date, personTz, dayAnchorFor(personTz)) : null
-          const ageNote =
-            age != null ? (normalizedLang === 'ko' ? ` (만 ${age}세)` : ` (age ${age})`) : ''
-          // Person 1 is always the anchor — no relation suffix. For
-          // everyone else, pipe through relationLabel so the LLM
-          // sees "연인 / 배우자 / 가족 / 형제자매 / 친구 / 동료 / 기타"
-          // in Korean (or the English equivalent) instead of the raw
-          // English enum key. relationLabel falls back to the freeform
-          // relationNote when the user picked "other".
-          const rel =
-            i > 0
-              ? ` - ${relationLabel(normalizedLang, p.relation as Relation | undefined, p.relationNote)}`
-              : ''
-          return `${head}: ${p.date} ${p.time}${ageNote}${rel}`
-        }
-      )
-      .join('\n')
-
     // System prompt — minimal. The previous build pulled in the full
     // counselorVoiceBase (identity + listening protocol + 16 signature
     // sentences + absolute rules + anti-patterns + length guide) plus
@@ -536,200 +418,24 @@ export async function POST(req: NextRequest) {
     //   2. 모델이 우리 점수/등급을 그대로 받아쓰는 환각 차단
     //   3. raw에서 직접 추론하게 함
     //   4. 호출당 계산 비용 절감 (cross-rules / 9-layer matrix 패스 스킵)
-    // ── Synastry (두 사람 사이 cross 신호) ──────────────────────
-    // 각자 natal/사주 raw만 주면 LLM이 *두 사람 관계*를 매번 직접 추론해야
-    // 함. cross 신호(천간합·지지충·천을귀인 발동·점성 aspect orb·house
-    // overlay)를 라인 단위로 미리 제공하면 정통 깊이 ↑↑ 토큰 ~5K 추가지만
-    // cached prefix라 prompt caching이 cover.
-    let sajuSynastryBlock = ''
-    let astroSynastryBlock = ''
-    let compositeChartBlock = ''
-    // ── 재료 준비실 (사주편) ──
-    // 옛 코드는 raw `effectivePerson*Saju` 를 두 번 캐스트해 (pillars + daeWoon)
-    // formatSajuSynastry / formatPersonalShinsal 입력으로 변형했다.
-    // Phase A (2026-06-06): collectCompatSajuFacts 가 두 사람치 정제 facts
-    // 한 번에 만들어, 라우트는 facts 의 평탄 필드만 읽음. raw shape 변경에
-    // formatter 두 개가 더 이상 묶이지 않음.
-    const compatSaju =
-      sources.saju && person1Seed && person2Seed
-        ? collectCompatSajuFacts(
-            {
-              birthDate: person1Seed.date,
-              birthTime: person1Seed.time,
-              // 시간 미상 → 그쪽 사주는 삼주 판정(용신·신살에 정오 앵커 시주 불포함).
-              timeUnknown: timeUnknownA,
-              gender: person1Seed.gender,
-              timezone: person1Seed.timeZone,
-              longitude: person1Seed.longitude,
-            },
-            {
-              birthDate: person2Seed.date,
-              birthTime: person2Seed.time,
-              timeUnknown: timeUnknownB,
-              gender: person2Seed.gender,
-              timezone: person2Seed.timeZone,
-              longitude: person2Seed.longitude,
-            },
-            // 현재 대운(만 나이)의 기준 — 상담사 '오늘' D 의 각자 출생 tz 정오.
-            { a: dayAnchorFor(person1Seed.timeZone), b: dayAnchorFor(person2Seed.timeZone) }
-          )
-        : null
-    try {
-      if (compatSaju) {
-        sajuSynastryBlock = formatSajuSynastry({
-          pillarsA: compatSaju.a.synastryPillars,
-          pillarsB: compatSaju.b.synastryPillars,
-          currentDaeunA: compatSaju.a.currentDaeun,
-          currentDaeunB: compatSaju.b.currentDaeun,
-          nameA: (persons?.[0] as { name?: string } | undefined)?.name ?? null,
-          nameB: (persons?.[1] as { name?: string } | undefined)?.name ?? null,
-          timeUnknownA,
-          timeUnknownB,
-          // 배우자성은 성별로 갈린다(남=재성이 처, 여=관성이 부). 안 넘기면 재성·관성이
-          // 다 올라가 남자에게 "부성", 여자에게 "처성" 이라는 모순 팩트가 섞인다.
-          genderA: person1Seed?.gender,
-          genderB: person2Seed?.gender,
-          lang,
-          // 용신 보완 cross — collectCompatSajuFacts 가 이미 계산해 둔 격국용신을
-          // 그대로 전달(추가 연산 0). 상대가 내 용신 오행을 채워주나/기신 가중하나.
-          yongsinA: compatSaju.a.base.yongsin,
-          yongsinB: compatSaju.b.base.yongsin,
-          // 올해 세운 — 상담사 '오늘' D 의 세운(위 currentSeun, 운명상담사와 같은 날짜 규칙).
-          seun,
-        })
-      }
-    } catch (err) {
-      logger.warn('[compat counselor] saju synastry failed', {
-        err: err instanceof Error ? err.message : String(err),
-      })
-    }
-    // ── 재료 준비실 (점성편) ──
-    // 옛 코드는 라우트 안에서 시각 파싱 + calculateNatalChart × 2 + toChart
-    // × 2 를 직접 했다. Phase B (2026-06-06): collectCompatAstroFacts 가
-    // 두 사람치 chart 페어 한 번에 만들어, formatter 둘 다 평탄 필드만 읽음.
-    const compatAstro =
-      sources.astro && person1Seed && person2Seed && process.env.NODE_ENV !== 'test'
-        ? await collectCompatAstroFacts(
-            {
-              birthDate: person1Seed.date,
-              birthTime: person1Seed.time,
-              latitude: person1Seed.latitude,
-              longitude: person1Seed.longitude,
-              timezone: person1Seed.timeZone,
-              timeUnknown: timeUnknownA,
-            },
-            {
-              birthDate: person2Seed.date,
-              birthTime: person2Seed.time,
-              latitude: person2Seed.latitude,
-              longitude: person2Seed.longitude,
-              timezone: person2Seed.timeZone,
-              timeUnknown: timeUnknownB,
-            }
-          )
-        : null
-    if (compatAstro) {
-      try {
-        const nA = (persons?.[0] as { name?: string } | undefined)?.name ?? null
-        const nB = (persons?.[1] as { name?: string } | undefined)?.name ?? null
-        astroSynastryBlock = formatAstroSynastry({
-          chartA: compatAstro.a.chart,
-          chartB: compatAstro.b.chart,
-          latA: compatAstro.a.latitude,
-          lonA: compatAstro.a.longitude,
-          latB: compatAstro.b.latitude,
-          lonB: compatAstro.b.longitude,
-          nameA: nA,
-          nameB: nB,
-          timeUnknownA,
-          timeUnknownB,
-          cityUnknownA,
-          cityUnknownB,
-          lang,
-        })
-        // Composite chart — 두 차트의 entity 톤 (관계 자체). synastry 가
-        // "서로에게 어떻게 반응하나" 면 composite 은 "둘이 같이 만드는 분위기".
-        compositeChartBlock = formatCompositeChart({
-          lang,
-          chartA: compatAstro.a.chart,
-          chartB: compatAstro.b.chart,
-          nameA: nA,
-          nameB: nB,
-          timeUnknownA,
-          timeUnknownB,
-          cityUnknownA,
-          cityUnknownB,
-        })
-      } catch (err) {
-        logger.warn('[compat counselor] astro synastry failed', {
-          err: err instanceof Error ? err.message : String(err),
-        })
-      }
-    }
-
-    // [Meta] 라인 — A/B 각자의 birthTimeUnknown / birthCityUnknown
-    // 플래그 + location/timezone. system prompt 의 "[Meta] 의 ...=true
-    // 면 인용 금지" 룰이 concrete 값에 매칭되게.
-    const metaLines: string[] = []
-    ;[person1Seed, person2Seed].forEach((seed, i) => {
-      if (!seed) return
-      const label = i === 0 ? 'A' : 'B'
-      const timeUnknown = i === 0 ? timeUnknownA : timeUnknownB
-      const cityUnknown = i === 0 ? cityUnknownA : cityUnknownB
-      // location/timezone 은 LLM 한테 직접 의미 없음 (이미 사주/점성 계산이
-      // 적용된 결과만 전달). unknown 플래그만 가드 룰 위해 명시.
-      metaLines.push(`[Meta] ${label}: timeUnknown=${timeUnknown}, cityUnknown=${cityUnknown}`)
+    // ── 컨텍스트 조립 ──
+    // 참여자·[Meta]·사주/점성 synastry·composite·== Timing == 은 buildCompatCounselorContext
+    // 가 만든다(라우트·덤프 하네스·정확도 테스트가 같은 함수). 날짜 의존 Timing 블록은 맨 끝 —
+    // 안정 prefix 뒤에 붙어 하루 단위로만 바뀐다(compatTimingCache).
+    const { cachedUserContext } = await buildCompatCounselorContext({
+      persons: persons as CompatContextPerson[],
+      seeds: [person1Seed, person2Seed],
+      viewerTz,
+      now,
+      lang,
+      sources,
+      // 천체력 계산은 테스트 환경에서 끈다(예전 인라인 게이트와 같은 동작).
+      withAstro: process.env.NODE_ENV !== 'test',
     })
-    const metaBlock = metaLines.join('\n')
 
-    // 개별 신살 — 각자 타고난 self 신살 중 *cross 없는* personality 신살
-    // (양인·귀문관·원진·고신·금여성·천덕/월덕귀인) 만 1인 1줄로. 도화·홍염·
-    // 백호·괴강·천을귀인 은 sajuSynastryFormatter 가 양방향 cross 처리해
-    // 중복 제거.
-    // T2 fix: name 을 sanitize 후 prompt 에 삽입.
-    const safeNameOf = (idx: number): string => {
-      const raw = (persons?.[idx] as { name?: string } | undefined)?.name
-      return raw ? sanitizeForXmlTagBoundary(raw).slice(0, 120) : ''
-    }
-    const personalShinsalLines = [
-      formatPersonalShinsal(
-        safeNameOf(0) ? `A(${safeNameOf(0)})` : 'A',
-        compatSaju?.a.shinsal,
-        lang
-      ),
-      formatPersonalShinsal(
-        safeNameOf(1) ? `B(${safeNameOf(1)})` : 'B',
-        compatSaju?.b.shinsal,
-        lang
-      ),
-    ].filter(Boolean)
-    const personalShinsalBlock = personalShinsalLines.length
-      ? `${lang === 'en' ? '[Personal sinsal (self)]' : '[개별 신살 (self)]'}\n${personalShinsalLines.join('\n')}`
-      : ''
-
-    // 각 블록은 빈 string 일 수 있어 filter(Boolean) 으로 거름. join('\n')
-    // 만으로 블록 사이 한 줄 띄움 (이전엔 prefix \n 추가해 빈 라인 중복).
-    const cachedUserContextRaw = [
-      lang === 'en' ? `== Participants ==` : `== 참여자 정보 ==`,
-      personsInfo,
-      metaBlock,
-      personalShinsalBlock,
-      sajuSynastryBlock,
-      astroSynastryBlock,
-      compositeChartBlock,
-      timeUnknownNotices,
-    ]
-      .filter(Boolean)
-      .join('\n')
-    // KO: 데이터 블록에 남은 영어 구조 태그(cross/[CRITICAL]/Composite 등)를
-    // 한글로 — 한국어 사용자에겐 한국어 데이터만. EN 은 그대로 영어 유지.
-    const cachedUserContext =
-      lang === 'ko' ? koStructuralLabels(cachedUserContextRaw) : cachedUserContextRaw
-
-    // 궁합은 오로지 교차(synastry + 세운 cross). 1인 개별 타이밍 (세운/
-    // 월운/일진·트랜짓·리턴) 은 "두 사람이 어떻게 얽히나"가 아니라 개인 운세라
-    // 궁합 철학과 안 맞고 토큰만 먹어 제거. 관계 시기는 cached 의 사주
-    // synastry 안 세운 cross 가 담당.
+    // 시기 데이터는 cachedUserContext 맨 끝의 == Timing == 블록(한 시계 기준 대운·세운·
+    // 월운·향후 월운·일월식·느린 트랜짓, 사람별 원국 관계 토큰)이 담당한다. 일진·리턴 같은
+    // 1인 일상 운세는 넣지 않는다.
     // 호출자 이름은 cachedUserContext 밖에서 주입 — 이전엔 callerLine
     // 이 cached prefix 안에 들어가서 (a) 유저 간 prompt-cache 공유 불가,
     // (b) 이름 변경시 다음 세션 캐시 무효화. 이제 휘발성 userPrompt
@@ -810,13 +516,13 @@ export async function POST(req: NextRequest) {
         cachedUserContext,
         userPrompt,
         priorTurns,
-        // 모델은 비용 정책(SSOT, llm-policy)이 정한다 — compatibility.counselor =
-        // Sonnet 4.5. 운명 상담사와 같은 깊이·톤. 캐싱(1h)으로 컨텍스트 비용 회수.
+        // 모델은 비용 정책(SSOT, llm-policy)이 정한다 — feature 라벨만 넘긴다.
+        // 운명 상담사와 같은 깊이·톤. 캐싱(1h)으로 컨텍스트 비용 회수.
         feature: 'compatibility.counselor',
-        // maxTokens 5000 + continuation hook — 5000 도달해도 자동으로 이어
+        // maxTokens 6500 + continuation hook — 6500 도달해도 자동으로 이어
         // 써서 답이 절대 중간에 안 잘림 (최대 2회 continuation, 누적 24000
         // chars 절대 cap). claudeWithContinuation 참고.
-        maxTokens: 5000,
+        maxTokens: 6500,
         enableContinuation: true,
         temperature: 0.7,
         timeoutMs: 80000,

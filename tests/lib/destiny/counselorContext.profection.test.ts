@@ -34,8 +34,31 @@ describe('buildDestinyContext — 프로펙션 줄', () => {
     }
   })
 
-  it('시각·출생지를 알면 프로펙션 줄이 있다(대조군)', async () => {
+  // 이 파일은 모킹된 천체력(tests/setup.ts)으로 돈다 — 사인·연주 값은 실제 천체력 테스트
+  // (counselorTiming.real.node.test.ts)에서 잠그고, 여기선 줄 문법·나이·날짜만 본다.
+  const PROF =
+    /^Profection: age (\d+) H(\d+) \w+ \([^)]+\), lord \w+ \(\w+ H\d+\) from (\S+) · next age (\d+) H(\d+) \w+, lord \w+ \(\w+ H\d+\) from (\S+)$/m
+
+  it('시각·출생지를 알면 프로펙션 줄이 있다(대조군) — 프로펙션 사인·연주 자리 + 다음 해(D2)', async () => {
     const { daily } = await buildDestinyContext(BIRTH, NOW, 'en', undefined, ASTRO_ONLY)
-    expect(daily).toMatch(/Profection \(age 36 basis\): H1 active/)
+    const m = PROF.exec(daily)
+    expect(m, daily).not.toBeNull()
+    expect(m!.slice(1)).toEqual(['36', '1', '2026-05-15', '37', '2', '2027-05-15'])
+    const ko = await buildDestinyContext(BIRTH, NOW, 'ko', undefined, ASTRO_ONLY)
+    expect(ko.daily).toMatch(
+      /^프로펙션: 만 36세 H1 \S+ \([^)]+\), 연주 \S+ \(\S+ H\d+\) 2026-05-15부터 · 다음 만 37세 H2 \S+, 연주 \S+ \(\S+ H\d+\) 2027-05-15부터$/m
+    )
   })
+
+  it('D (1990-12-31 23:59 Seoul): the profection year turns on the civil birthday 2026-12-31, not 2027-01-01', async () => {
+    const D = { ...BIRTH, birthDate: '1990-12-31', birthTime: '23:59' }
+    const at = (m: number, d: number) => new Date(Date.UTC(2026, m - 1, d, 12))
+    const row = async (m: number, d: number) =>
+      PROF.exec((await buildDestinyContext(D, at(m, d), 'en', undefined, ASTRO_ONLY)).daily)!.slice(
+        1
+      )
+    expect(await row(12, 7)).toEqual(['35', '12', '2025-12-31', '36', '1', '2026-12-31'])
+    expect(await row(12, 30)).toEqual(['35', '12', '2025-12-31', '36', '1', '2026-12-31'])
+    expect(await row(12, 31)).toEqual(['36', '1', '2026-12-31', '37', '2', '2027-12-31'])
+  }, 60_000)
 })

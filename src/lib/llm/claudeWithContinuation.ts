@@ -215,9 +215,16 @@ export async function streamClaudeWithContinuation(
           })
           continue
         }
-        // 여기 도달 = 이어쓰기 안 함. stop_reason 이 max_tokens 가 아니면 자연
-        // 종료(end_turn/stop_sequence), max_tokens 면 이어쓰기 소진으로 잘린 종료.
-        naturalEnd = stopReason !== 'max_tokens'
+        // 여기 도달 = 이어쓰기 안 함. end_turn/stop_sequence 면 자연 종료, max_tokens 면
+        // 이어쓰기 소진으로 잘린 종료. refusal(분류기·모델 거절)도 잘린 종료다 — 거절 전에 나간
+        // 부분 답(또는 이어쓰기 회차의 거절로 멈춘 답)을 완성본으로 저장·재생하지 않도록
+        // incomplete 로 신호한다(빈 출력 거절은 claudeSSE 의 기존 빈 응답 환불 경로 그대로).
+        naturalEnd = stopReason !== 'max_tokens' && stopReason !== 'refusal'
+        if (stopReason === 'refusal')
+          logger.warn(`[${label}] refusal stop — partial answer marked incomplete`, {
+            attempt,
+            accumulatedChars: accumulated.length,
+          })
         break
       }
 

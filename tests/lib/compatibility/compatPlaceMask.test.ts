@@ -99,10 +99,12 @@ describe('formatAstroSynastry — city-unknown masks like time-unknown (CS-2)', 
       expect(out).not.toMatch(/^A (Ascendant|MC|Fortune|Vertex) /m)
       expect(out).not.toMatch(/→ A \d+H/)
       expect(out).toMatch(/ASC A unknown \/ B Taurus/)
-      // A 행성 → B(앎) 앵글 각과 B 하우스 오버레이, B 버텍스 각은 남는다
-      expect(out).toMatch(/^A Mercury \[conjunction\] B Ascendant/m)
-      expect(out).toMatch(/A Venus → B 7H/)
-      expect(out).toMatch(/^A Venus \[conjunction\] B Vertex/m)
+      // A 행성 → B(앎) 앵글 각과 B 하우스 오버레이, B 버텍스 각은 남는다.
+      // 시간 미상이면 A 의 빠른 행성(≥0.5°/일)은 '~'(출생일 하루 범위) 표기가 붙는다.
+      const tilde = flag === 'timeUnknownA' ? '~' : ''
+      expect(out).toMatch(new RegExp(`^A ${tilde}Mercury \\[conjunction\\] B Ascendant`, 'm'))
+      expect(out).toMatch(new RegExp(`^A ${tilde}Venus → B 7H$`, 'm'))
+      expect(out).toMatch(new RegExp(`^A ${tilde}Venus \\[conjunction\\] B Vertex`, 'm'))
     })
   }
 

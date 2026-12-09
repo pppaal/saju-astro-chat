@@ -12,7 +12,11 @@ import { CALCULATION_STANDARDS } from '@/lib/config/calculationStandards'
 import type { CalculateSajuDataResult } from '@/lib/saju/types'
 import { determineYongsin, type YongsinResult } from '@/lib/saju/yongsin'
 import { determineGeokguk } from '@/lib/saju/geokguk'
-import { calculateStrengthScore, strengthClassOf } from '@/lib/saju/strengthScore'
+import {
+  calculateStrengthScore,
+  strengthClassOf,
+  type StrengthBand,
+} from '@/lib/saju/strengthScore'
 import { analyzeRelations, toAnalyzeInputFromSaju } from '@/lib/saju/relations'
 import { getJohuYongsin, type JohuYongsinInfo } from '@/lib/saju/johuYongsin'
 import { getGongmang } from '@/lib/saju/shinsal'
@@ -57,7 +61,7 @@ export interface SajuPillarFact {
   branchElement: string
   stemSibsin: string | null
   branchSibsin: string | null
-  jijanggan: string[] // 지장간 천간 0~3개 (정기, 중기, 여기 순)
+  jijanggan: string[] // 지장간 천간 0~3개 (여기, 중기, 정기 순 — pillarToFact 가 chogi→junggi→jeonggi 로 넣는다)
 }
 
 export interface SajuFacts {
@@ -79,7 +83,23 @@ export interface SajuFacts {
    * daymasterStrength·캘린더 natal strength 와 항상 같은 3분류. 계산 실패 시 빈 문자열.
    */
   strength: '신강' | '중화' | '신약' | ''
+  /**
+   * 일간 강약 5단계 라벨 — 강약 점수 SSOT 의 strengthBandOf 그대로(극신강·신강·중화·신약·극신약,
+   * CONVENTIONS §10). strength(3분류)는 이걸 접은 값이라 소비처(캘린더·리포트)는 그대로 둔다.
+   * 점수 숫자는 싣지 않는다(라벨만). 계산 실패 시 null.
+   */
+  strengthLevel5: StrengthBand | null
   geokguk: string | null
+  /**
+   * 격국 판정의 엔진 확신도 라벨(determineGeokguk.confidence — high/medium/low). 점수가 아니라
+   * 판정 경로의 라벨이다. 격국이 없으면(미정·실패) null.
+   */
+  geokgukConfidence: 'high' | 'medium' | 'low' | null
+  /**
+   * 격국이 월령 용사 폴백(투출 미확인 — 월지 본기 십신으로 정한 격)이면 그 사유 코드, 아니면 null.
+   * 'month-main-qi-no-protrusion' = 월지 본기 기준, 천간 투출 미확인(geokguk.ts 5c 경로).
+   */
+  geokgukFallbackReason: 'month-main-qi-no-protrusion' | null
   yongsin: YongsinResult | null
   relations: Array<{ kind: string; detail?: string; pillars?: string[] }>
   /** 정관 AND 편관 같이 있는 관살혼잡 형국. */
@@ -182,18 +202,26 @@ export function collectSajuFacts(input: SajuFactsInput): SajuFacts {
   // 캘린더는 중화로 갈렸다(엔진 감사 SD-08).
   const STRENGTH_KO = { strong: '신강', medium: '중화', weak: '신약' } as const
   let strengthLabel: SajuFacts['strength'] = ''
+  let strengthLevel5: StrengthBand | null = null
   try {
     const s = calculateStrengthScore(scoped as never)
+    strengthLevel5 = s.level
     strengthLabel = STRENGTH_KO[strengthClassOf(s.level)]
   } catch {
     /* leave empty */
   }
 
-  // 격국
+  // 격국 — 이름과 함께 엔진의 확신도 라벨·폴백 사유도 싣는다(판정 아님, 판정 경로의 사실).
   let geokguk: string | null = null
+  let geokgukConfidence: SajuFacts['geokgukConfidence'] = null
+  let geokgukFallbackReason: SajuFacts['geokgukFallbackReason'] = null
   try {
-    const g = determineGeokguk(simple as never).primary
-    geokguk = g && g !== '미정' ? g : null
+    const g = determineGeokguk(simple as never)
+    geokguk = g.primary && g.primary !== '미정' ? g.primary : null
+    if (geokguk) {
+      geokgukConfidence = g.confidence
+      geokgukFallbackReason = g.fallback ? 'month-main-qi-no-protrusion' : null
+    }
   } catch {
     geokguk = null
   }
@@ -254,7 +282,10 @@ export function collectSajuFacts(input: SajuFactsInput): SajuFacts {
       water: raw.fiveElements.water ?? 0,
     },
     strength: strengthLabel,
+    strengthLevel5,
     geokguk,
+    geokgukConfidence,
+    geokgukFallbackReason,
     yongsin,
     relations,
     gwansalHonjap,

@@ -236,18 +236,20 @@ describe('formatAstroSynastry — 하우스 오버레이 + ASC 라인', () => {
   const A = chartA([planet('Venus', 190)]) // B 의 7H (180~210)
   const B = chartB([planet('Mars', 130)]) // A 의 5H (120~150)
 
-  it('ko: House overlay 헤더 + 하우스 의미(동반자·결혼 / 연애·즐거움)', () => {
+  it('ko: House overlay 헤더 + 행성 → 상대 하우스 원자료(하우스 의미 풀이 없음)', () => {
     const out = formatAstroSynastry({ ...baseInput, chartA: A, chartB: B, lang: 'ko' })
     expect(out).toContain('[CRITICAL · House overlay]')
-    expect(out).toMatch(/A 금성 → B 7H \(동반자·결혼\)/)
-    expect(out).toMatch(/B 화성 → A 5H \(연애·즐거움\)/)
+    expect(out).toMatch(/^A 금성 → B 7H$/m)
+    expect(out).toMatch(/^B 화성 → A 5H$/m)
+    expect(out).not.toMatch(/동반자·결혼|연애·즐거움/)
     expect(out).toMatch(/상승점 A .+ \/ B/)
   })
 
-  it('en: House overlay 영어 의미 (partner·marriage / romance·pleasure) + ASC', () => {
+  it('en: House overlay rows are raw (no house-meaning gloss) + ASC', () => {
     const out = formatAstroSynastry({ ...baseInput, chartA: A, chartB: B, lang: 'en' })
-    expect(out).toMatch(/A Venus → B 7H \(partner·marriage\)/)
-    expect(out).toMatch(/B Mars → A 5H \(romance·pleasure\)/)
+    expect(out).toMatch(/^A Venus → B 7H$/m)
+    expect(out).toMatch(/^B Mars → A 5H$/m)
+    expect(out).not.toMatch(/partner·marriage|romance·pleasure/)
     expect(out).toMatch(/ASC A .+ \/ B/)
   })
 
@@ -259,11 +261,11 @@ describe('formatAstroSynastry — 하우스 오버레이 + ASC 라인', () => {
     const a2 = chartA([planet('Venus', 190), planet('Jupiter', 10), planet('Pluto', 220)])
     const b2 = chartB([planet('Mars', 130)])
     const outKo = formatAstroSynastry({ ...baseInput, chartA: a2, chartB: b2, lang: 'ko' })
-    expect(outKo).toMatch(/A 명왕성 → B 8H \(깊은 결합·변환\)/)
-    expect(outKo).toMatch(/A 목성 → B 1H \(자아·인상\)/)
+    expect(outKo).toMatch(/^A 명왕성 → B 8H$/m)
+    expect(outKo).toMatch(/^A 목성 → B 1H$/m)
     expect(outKo).not.toMatch(/동세대 공통 생략/)
     const outEn = formatAstroSynastry({ ...baseInput, chartA: a2, chartB: b2, lang: 'en' })
-    expect(outEn).toMatch(/A Pluto → B 8H \(deep merge·transformation\)/)
+    expect(outEn).toMatch(/^A Pluto → B 8H$/m)
     expect(outEn).not.toMatch(/omitted \d+ generational/)
   })
 })
@@ -277,16 +279,16 @@ describe('formatAstroSynastry — 시각 미상 시 ASC/MC/하우스 제외', ()
     const out = formatAstroSynastry({ ...baseInput, chartA: A, chartB: B, timeUnknownA: true })
     // B 화성 → A 5H 는 A 하우스가 필요 → 제외
     expect(out).not.toMatch(/B 화성 → A 5H/)
-    // A 금성 → B 7H 는 B 하우스 기반 → 유지
-    expect(out).toMatch(/A 금성 → B 7H/)
+    // A 금성 → B 7H 는 B 하우스 기반 → 유지. 시간 미상 쪽 금성(1°/일)은 '~' 범위 표기.
+    expect(out).toMatch(/^A ~금성 → B 7H$/m)
     // ASC A 는 미상 표기, B 는 별자리 유지
     expect(out).toMatch(/상승점 A 미상 \/ B /)
   })
 
   it('B 시각 미상: B 하우스로의 overlay(A→B) 제외 + ASC B=미상', () => {
     const out = formatAstroSynastry({ ...baseInput, chartA: A, chartB: B, timeUnknownB: true })
-    expect(out).not.toMatch(/A 금성 → B 7H/)
-    expect(out).toMatch(/B 화성 → A 5H/)
+    expect(out).not.toMatch(/A ~?금성 → B 7H/)
+    expect(out).toMatch(/^B ~화성 → A 5H$/m)
     expect(out).toMatch(/상승점 A .+ \/ B 미상/)
   })
 
