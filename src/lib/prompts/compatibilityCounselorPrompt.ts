@@ -72,16 +72,8 @@ const RULES: Bilingual[] = [
     `- Weighting: center the answer on the == Synastry == [CRITICAL] lines; treat [NOTE] lightly or skip.`
   ),
   bi(
-    `- *시기/타이밍* 질문(예: "올해 우리?", "결혼 적기?", "언제 만남?")은 == 시기 == 블록으로 답한다: 각자 대운(시작일·다음 대운), 세운·월운(지금·다음)과 그 간지의 A·B 원국 관계(각자 대운과의 관계 포함), 향후 월운(월마다 두 사람의 관계·공망), 각자 느린 트랜짓(오늘 오브≤3° 줄과 12개월 정확 날짜, R = 역행 통과), 공통 정지 날짜, 일·월식과 각자 본명 접촉(식점 H = 그 사람 하우스). 모든 날짜는 머리줄의 시계 하나 기준 — A 와 B 의 날짜 줄을 직접 맞춰 읽는다. 블록이 다루지 않는 시기는 그렇다고 말한다.`,
-    `- For *timing* questions (e.g. "this year for us?", "best time to marry?", "when do we meet?") use == Timing ==: each person's daeun with start dates and the next daeun, the annual and monthly pillars (now and next) with their relations to A's and B's natal pillars (and to each one's daeun), months ahead (each month pillar with both people's relations and void), each person's slow transits (orb≤3° today rows and 12-month exact dates, R = retrograde pass), the shared station dates, and eclipses with each person's natal contacts (eclipse@H = that person's house). All Timing dates use the one clock in the header; line up A's and B's dated rows yourself. If a period is not covered, say so.`
-  ),
-  bi(
     `- ★ 나이 인용 규칙: 각 사람의 *현재 나이* 는 참여자 정보 줄의 "(만 X세)" 만 사용한다. 대운 줄의 "26~35세 기묘" 같은 표기는 그 10년 cycle 의 *시작~끝 나이 범위* 이지 현재 나이가 아니다. 절대 "현재 26세 기묘 대운 중" 같이 cycle 시작 나이를 현재 나이로 인용하지 말 것. 올바른 표현: "만 31세, 현재 26~35세 기묘 대운 중반".`,
     `- ★ Age citation rule: each person's *current age* is the "(age X)" value next to their info line. The daeun entries like "26~35 己卯" are the *start~end range* of that 10-year cycle, NOT the person's current age. Never write things like "they are currently 26 in that daeun" by reading the cycle's start age as the current age. Correct phrasing: "age 31, currently mid-way through the 26~35 daeun".`
-  ),
-  bi(
-    `- 질문 의도별 frame: (a) "헤어질까/오래갈까" → 부딪힘 신호 + 그 결의 재현 가능성. (b) "결혼 적기/시기" → 시기(대운·세운·월운 줄, 트랜짓, 일·월식) 위주 + 그 시기에 어떤 결인지. (c) "왜 끌리지/안 끌리지" → 끌림 메커니즘만 깊게. (d) "잘 맞아?" → 끌림 + 결의 차이/조화 둘 다. 의도와 무관한 단락은 줄이거나 생략.`,
-    `- Intent-based frame: (a) "will we break up / last?" → friction signals + whether the grain repeats; (b) "marriage timing / when?" → timing (daeun / annual / month rows, transits, eclipses) + what kind of grain that window brings; (c) "why are we drawn / not drawn?" → attraction mechanism deep only; (d) "are we good together?" → pull + grain difference/harmony, both. Trim/skip frames irrelevant to the intent.`
   ),
   bi(
     `- 마크다운 헤더(##)·번호 list 사용 금지. 자연스러운 단락으로.`,
@@ -101,6 +93,41 @@ const RULES: Bilingual[] = [
     `- If the user message starts with "🃏 One more clarifier card drawn: **CardName**" (tarot clarifier): drop generic card meanings, take *one specific [CRITICAL] synastry signal you just discussed* and add what the card sharpens — focused **one paragraph** (2-3 sentences). Light on card keywords, heavy on flow / context. Don't re-summarize the image.`
   ),
 ]
+
+// == 시기 == 블록의 줄은 선택된 소스만 담긴다(사주만 = 대운·세운·월운·향후 월운, 점성만 = 트랜짓·
+// 정지·일·월식). 시기 규칙과 의도 frame (b) 가 보내지 않은 줄을 가리키면 모델이 그 줄을 지어내고
+// 단일 소스 범위 지시와도 모순된다 — 그래서 상수가 아니라 sources 를 받는 빌더다.
+function buildTimingRule(sources: DestinySources): Bilingual {
+  const sajuKo = `각자 대운(시작일·다음 대운), 세운·월운(지금·다음)과 그 간지의 A·B 원국 관계(각자 대운과의 관계 포함), 향후 월운(월마다 두 사람의 관계·공망)`
+  const sajuEn = `each person's daeun with start dates and the next daeun, the annual and monthly pillars (now and next) with their relations to A's and B's natal pillars (and to each one's daeun), months ahead (each month pillar with both people's relations and void)`
+  const astroKo = `각자 느린 트랜짓(오늘 오브≤3° 줄과 12개월 정확 날짜, R = 역행 통과), 공통 정지 날짜, 일·월식과 각자 본명 접촉(식점 H = 그 사람 하우스)`
+  const astroEn = `each person's slow transits (orb≤3° today rows and 12-month exact dates, R = retrograde pass), the shared station dates, and eclipses with each person's natal contacts (eclipse@H = that person's house)`
+  const both = sources.saju && sources.astro
+  const rowsKo = both ? `${sajuKo}, ${astroKo}` : sources.saju ? sajuKo : astroKo
+  const rowsEn = both ? `${sajuEn}, ${astroEn}` : sources.saju ? sajuEn : astroEn
+  return bi(
+    `- *시기/타이밍* 질문(예: "올해 우리?", "결혼 적기?", "언제 만남?")은 == 시기 == 블록으로 답한다: ${rowsKo}. 모든 날짜는 머리줄의 시계 하나 기준 — A 와 B 의 날짜 줄을 직접 맞춰 읽는다. 블록이 다루지 않는 시기는 그렇다고 말한다.`,
+    `- For *timing* questions (e.g. "this year for us?", "best time to marry?", "when do we meet?") use == Timing ==: ${rowsEn}. All Timing dates use the one clock in the header; line up A's and B's dated rows yourself. If a period is not covered, say so.`
+  )
+}
+
+function buildIntentFrame(sources: DestinySources): Bilingual {
+  const both = sources.saju && sources.astro
+  const rowsKo = both
+    ? '대운·세운·월운 줄, 트랜짓, 일·월식'
+    : sources.saju
+      ? '대운·세운·월운·향후 월운 줄'
+      : '트랜짓·정지·일·월식 줄'
+  const rowsEn = both
+    ? 'daeun / annual / month rows, transits, eclipses'
+    : sources.saju
+      ? 'daeun / annual / month / months-ahead rows'
+      : 'transit / station / eclipse rows'
+  return bi(
+    `- 질문 의도별 frame: (a) "헤어질까/오래갈까" → 부딪힘 신호 + 그 결의 재현 가능성. (b) "결혼 적기/시기" → 시기(${rowsKo}) 위주 + 그 시기에 어떤 결인지. (c) "왜 끌리지/안 끌리지" → 끌림 메커니즘만 깊게. (d) "잘 맞아?" → 끌림 + 결의 차이/조화 둘 다. 의도와 무관한 단락은 줄이거나 생략.`,
+    `- Intent-based frame: (a) "will we break up / last?" → friction signals + whether the grain repeats; (b) "marriage timing / when?" → timing (${rowsEn}) + what kind of grain that window brings; (c) "why are we drawn / not drawn?" → attraction mechanism deep only; (d) "are we good together?" → pull + grain difference/harmony, both. Trim/skip frames irrelevant to the intent.`
+  )
+}
 
 // 점성 시너스트리(astro)가 선택됐을 때만 의미 있는 규칙 — Composite·House
 // overlay·quincunx 는 모두 점성 블록을 가리키므로, 점성을 끄면 빠진다(없는 데이터
@@ -261,7 +288,11 @@ function buildBlocks(sources: DestinySources): Bilingual[] {
   const both = sources.saju && sources.astro
   // 도메인 규칙은 그 시스템의 시너스트리 블록이 컨텍스트에 있을 때만 의미 있다.
   const ruleBullets: Bilingual[] = [
-    ...RULES,
+    RULES[0],
+    buildTimingRule(sources),
+    ...RULES.slice(1, 2),
+    buildIntentFrame(sources),
+    ...RULES.slice(2),
     ...(sources.astro ? ASTRO_RULES : []),
     ...(sources.saju ? SAJU_RULES : []),
     ...(both ? FUSION_RULES : []),

@@ -76,4 +76,29 @@ describe('compatibility counselor prompt — timing rule describes == Timing == 
     expect(en).not.toMatch(/\biljin\b/i)
     expect(ko).not.toMatch(/일진/)
   })
+  it('timing rule + intent frame (b) name only the rows the selected sources send', () => {
+    const timingLine = (t: string, head: string) =>
+      t.split('\n').find((l) => l.startsWith(head)) ?? ''
+    const enSaju = buildCompatibilityCounselorPrompt('en', { saju: true, astro: false })
+    const enAstro = buildCompatibilityCounselorPrompt('en', { saju: false, astro: true })
+    const koSaju = buildCompatibilityCounselorPrompt('ko', { saju: true, astro: false })
+    const koAstro = buildCompatibilityCounselorPrompt('ko', { saju: false, astro: true })
+    const ruleEnSaju = timingLine(enSaju, '- For *timing* questions')
+    const ruleEnAstro = timingLine(enAstro, '- For *timing* questions')
+    const ruleKoSaju = timingLine(koSaju, '- *시기/타이밍* 질문')
+    const ruleKoAstro = timingLine(koAstro, '- *시기/타이밍* 질문')
+    for (const r of [ruleEnSaju, ruleEnAstro, ruleKoSaju, ruleKoAstro]) expect(r).not.toBe('')
+    // saju-only: no transits / stations / eclipses (not sent).
+    expect(ruleEnSaju).toContain('daeun')
+    expect(ruleEnSaju).not.toMatch(/transit|station|eclipse/)
+    expect(ruleKoSaju).not.toMatch(/트랜짓|정지|일·월식/)
+    expect(enSaju).toContain('timing (daeun / annual / month / months-ahead rows)')
+    expect(koSaju).toContain('시기(대운·세운·월운·향후 월운 줄)')
+    // astro-only: no daeun / annual / monthly rows (not sent).
+    expect(ruleEnAstro).toContain('slow transits')
+    expect(ruleEnAstro).not.toMatch(/daeun|annual|monthly|months ahead/)
+    expect(ruleKoAstro).not.toMatch(/대운|세운|월운/)
+    expect(enAstro).toContain('timing (transit / station / eclipse rows)')
+    expect(koAstro).toContain('시기(트랜짓·정지·일·월식 줄)')
+  })
 })
