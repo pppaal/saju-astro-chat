@@ -16,9 +16,16 @@ interface MySub {
 interface Diagnostics {
   vapidConfigured: boolean
   cronSecretSet: boolean
-  subscriptions: { total: number; active: number }
+  subscriptions: { total: number; active: number; failing?: number }
+  /** 관리자 본인 구독을 뺀 실제 발송 결과 */
+  delivery?: { lastSentAt: string | null; sentLast24h: number }
   mine: MySub[]
 }
+
+// 매일 아침 발송 기준 — 26시간 넘게 아무에게도 안 나갔으면 확인 필요.
+const STALE_SEND_MS = 26 * 60 * 60 * 1000
+
+const formatKst = (iso: string) => new Date(iso).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })
 
 function Row({ ok, label, detail }: { ok: boolean; label: string; detail?: string }) {
   return (
@@ -63,7 +70,11 @@ export default function PushClient() {
     setBusy('enable')
     setMsg(null)
     try {
-      const result = await subscribeToDailyFortunePush('ko')
+      // 이미 이 계정에 구독이 있으면 그 언어를 유지하고, 없으면 사이트 기본(영어)
+      // 로 켠다. 예전엔 항상 'ko' 로 덮어써서 관리자 본인 알림이 고객과 다른
+      // 언어로 와, 테스트가 고객이 받는 알림을 보여주지 못했다.
+      const locale: 'ko' | 'en' = diag?.mine[0]?.locale === 'ko' ? 'ko' : 'en'
+      const result = await subscribeToDailyFortunePush(locale)
       const map: Record<string, string> = {
         subscribed: '이 브라우저에서 알림을 켰어요. 이제 테스트를 보내보세요.',
         denied: '브라우저가 알림을 차단했어요. 사이트 권한에서 알림을 허용해주세요.',
@@ -140,13 +151,11 @@ export default function PushClient() {
             />
             <Row
               ok={diag.mine.length > 0}
-              label="② 내 브라우저 구독"
+              label="② 이 계정의 구독 (모든 기기)"
               detail={
                 diag.mine.length > 0
                   ? `이 계정에 구독 ${diag.mine.length}개 (마지막 발송: ${
-                      diag.mine[0].lastSentAt
-                        ? new Date(diag.mine[0].lastSentAt).toLocaleString('ko-KR')
-                        : '없음'
+                      diag.mine[0].lastSentAt ? formatKst(diag.mine[0].lastSentAt) : '없음'
                     })`
                   : '이 계정엔 구독이 없어요 — 아래에서 알림을 켜세요 (가장 흔한 원인)'
               }
@@ -156,12 +165,30 @@ export default function PushClient() {
               label="③ 크론 시크릿"
               detail={
                 diag.cronSecretSet
-                  ? '일일 자동 발송용 CRON_SECRET 설정됨'
+                  ? '일일 자동 발송용 CRON_SECRET 설정됨 (설정만 확인 — 실제 발송은 ④)'
                   : 'CRON_SECRET 미설정 — 자동(매일) 발송이 동작하지 않아요'
               }
             />
+            {diag.delivery && (
+              <Row
+                ok={
+                  diag.delivery.lastSentAt !== null &&
+                  Date.now() - new Date(diag.delivery.lastSentAt).getTime() <= STALE_SEND_MS
+                }
+                label="④ 마지막 자동 발송"
+                detail={
+                  diag.delivery.lastSentAt
+                    ? `${formatKst(diag.delivery.lastSentAt)} · 최근 24시간 ${
+                        diag.delivery.sentLast24h
+                      }개 구독에 발송됨 (내 구독 제외)`
+                    : '아직 고객 구독에 발송된 기록이 없어요'
+                }
+              />
+            )}
             <div className="mt-3 text-xs text-stone-500">
               전체 구독 {diag.subscriptions.total}개 · 활성 {diag.subscriptions.active}개
+              {diag.subscriptions.failing !== undefined &&
+                ` · 최근 발송 실패 중 ${diag.subscriptions.failing}개 (5회 연속 실패 시 자동 삭제)`}
             </div>
           </div>
 

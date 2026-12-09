@@ -1,6 +1,10 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
+import Link from 'next/link'
+import { useLatestRequest, isAbortError } from '../useLatestRequest'
+import { formatStripeAmount } from '../stripeAmount'
+import { formatKstDateTime } from '@/lib/admin/formatKst'
 
 interface AuditLog {
   id: string
@@ -12,6 +16,8 @@ interface AuditLog {
   metadata: unknown
   success: boolean
   errorMessage: string | null
+  /** 결제 대상 행(환불·복구)의 유저·팩 — 서버가 결제 id 로 붙인다. */
+  target?: { userId: string; userEmail: string | null; packCredits: number } | null
 }
 
 interface AuditData {
@@ -25,19 +31,52 @@ function fmt(n: number): string {
   return n.toLocaleString('ko-KR')
 }
 
-// metadata 에서 사람이 볼 핵심만 짧게 (amount/source/reason 등).
-function summarizeMeta(meta: unknown): string {
-  if (!meta || typeof meta !== 'object') return ''
-  const m = meta as Record<string, unknown>
+// 액션 코드 → 한국어. 모르는 코드는 원문.
+const ACTION_LABEL: Record<string, string> = {
+  grant_credits: '크레딧 지급',
+  refund_credit_pack: '팩 환불',
+  reconcile_purchase: '결제 복구',
+}
+
+const REJECTION_LABEL: Record<string, string> = {
+  daily_cap_exceeded: '하루 지급 한도 초과',
+}
+
+// metadata 에서 사람이 볼 핵심만 짧게.
+// 환불 금액은 Stripe 최소 단위이고 통화가 기록되지 않아(USD 999 = $9.99) 원화로
+// 단정하지 않는다 — 예전엔 '환불 940원'으로 보였다.
+function summarizeMeta(meta: unknown, target?: AuditLog['target']): string {
   const parts: string[] = []
+  const m = meta && typeof meta === 'object' ? (meta as Record<string, unknown>) : {}
+  const currency = typeof m.currency === 'string' ? m.currency : undefined
+  if (typeof m.pack === 'string') parts.push(`${m.pack} 팩`)
+  else if (target?.packCredits) parts.push(`${target.packCredits}크레딧 팩`)
+  if (typeof m.credits === 'number') parts.push(`+${m.credits}`)
   if (typeof m.amount === 'number') parts.push(`${m.amount > 0 ? '+' : ''}${m.amount}`)
-  if (typeof m.refundAmount === 'number')
-    parts.push(`환불 ${m.refundAmount.toLocaleString('ko-KR')}원`)
+  if (typeof m.refundAmount === 'number') {
+    const paid =
+      typeof m.originalAmount === 'number'
+        ? ` / 결제 ${formatStripeAmount(m.originalAmount, currency)}`
+        : ''
+    parts.push(`환불 ${formatStripeAmount(m.refundAmount, currency)}${paid}`)
+  }
+  if (typeof m.creditsRevoked === 'number') parts.push(`회수 ${m.creditsRevoked}크레딧`)
   if (typeof m.source === 'string') parts.push(String(m.source))
   if (typeof m.targetEmail === 'string') parts.push(String(m.targetEmail))
+  else if (target?.userEmail) parts.push(target.userEmail)
   if (typeof m.note === 'string' && m.note) parts.push(`"${m.note}"`)
-  if (typeof m.rejectionReason === 'string') parts.push(`거부: ${m.rejectionReason}`)
+  if (typeof m.rejectionReason === 'string')
+    parts.push(`거부: ${REJECTION_LABEL[m.rejectionReason] ?? m.rejectionReason}`)
   return parts.join(' · ')
+}
+
+// 이 행이 가리키는 유저 id (지급: targetId, 복구: metadata.userId, 환불: 결제의 유저).
+function targetUserId(l: AuditLog): string | null {
+  if (l.targetType === 'user' && l.targetId) return l.targetId
+  const m =
+    l.metadata && typeof l.metadata === 'object' ? (l.metadata as Record<string, unknown>) : {}
+  if (typeof m.userId === 'string' && m.userId) return m.userId
+  return l.target?.userId ?? null
 }
 
 export default function AuditClient() {
@@ -46,20 +85,28 @@ export default function AuditClient() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  // 기간을 빠르게 바꿀 때 늦게 온 이전 응답이 새 기간 화면을 덮지 않도록.
+  const beginRequest = useLatestRequest()
   const load = useCallback(async () => {
+    const req = beginRequest()
     setLoading(true)
     setError(null)
     try {
-      const res = await fetch(`/api/admin/audit-log?days=${days}`, { cache: 'no-store' })
+      const res = await fetch(`/api/admin/audit-log?days=${days}`, {
+        cache: 'no-store',
+        signal: req.signal,
+      })
       const json = await res.json()
+      if (!req.isLatest()) return
       if (!res.ok) throw new Error(json?.error?.message || json?.error || `HTTP ${res.status}`)
       setData((json?.data || json) as AuditData)
     } catch (err) {
+      if (!req.isLatest() || isAbortError(err)) return
       setError(err instanceof Error ? err.message : '알 수 없는 오류')
     } finally {
-      setLoading(false)
+      if (req.isLatest()) setLoading(false)
     }
-  }, [days])
+  }, [days, beginRequest])
 
   useEffect(() => {
     load()
@@ -122,7 +169,7 @@ export default function AuditClient() {
                     key={a.action}
                     className="rounded-full border border-stone-200 bg-white px-3 py-1 text-sm text-stone-600"
                   >
-                    {a.action}{' '}
+                    {ACTION_LABEL[a.action] ?? a.action}{' '}
                     <span className="font-mono tabular-nums text-stone-900">{fmt(a.count)}</span>
                   </span>
                 ))}
@@ -142,7 +189,7 @@ export default function AuditClient() {
                 기록 없음
               </div>
             ) : (
-              <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
+              <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-stone-200 text-left text-[12px] uppercase text-stone-400">
@@ -154,34 +201,73 @@ export default function AuditClient() {
                     </tr>
                   </thead>
                   <tbody>
-                    {data.recentLogs.map((l) => (
-                      <tr key={l.id} className="border-b border-stone-100 last:border-0 align-top">
-                        <td className="px-4 py-2 text-[13px] text-stone-500">
-                          {new Date(l.createdAt).toLocaleString('ko-KR')}
-                        </td>
-                        <td className="px-4 py-2 font-mono text-[13px] text-stone-700">
-                          {l.adminEmail}
-                        </td>
-                        <td className="px-4 py-2 text-stone-700">{l.action}</td>
-                        <td className="px-4 py-2 text-[13px] text-stone-500">
-                          {summarizeMeta(l.metadata)}
-                        </td>
-                        <td className="px-4 py-2 text-center">
-                          {l.success ? (
-                            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[12px] font-medium text-emerald-700">
-                              성공
+                    {data.recentLogs.map((l) => {
+                      const uid = targetUserId(l)
+                      return (
+                        <tr
+                          key={l.id}
+                          className="border-b border-stone-100 last:border-0 align-top"
+                        >
+                          <td className="px-4 py-2 text-[13px] text-stone-500">
+                            {formatKstDateTime(l.createdAt)}
+                          </td>
+                          <td className="px-4 py-2 font-mono text-[13px] text-stone-700">
+                            {l.adminEmail}
+                          </td>
+                          <td className="px-4 py-2 text-stone-700">
+                            <span className="whitespace-nowrap">
+                              {ACTION_LABEL[l.action] ?? l.action}
                             </span>
-                          ) : (
-                            <span
-                              className="rounded-full bg-rose-100 px-2 py-0.5 text-[12px] font-medium text-rose-700"
-                              title={l.errorMessage || ''}
-                            >
-                              실패
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
+                            {ACTION_LABEL[l.action] && (
+                              <span className="block font-mono text-[11px] text-stone-400">
+                                {l.action}
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-4 py-2 text-[13px] text-stone-500">
+                            {summarizeMeta(l.metadata, l.target)}
+                            {(l.targetType === 'bonus_credit_purchase' || uid) && (
+                              <span className="mt-0.5 block break-all text-[12px] text-stone-400">
+                                {l.targetType === 'bonus_credit_purchase' && l.targetId && (
+                                  <span className="font-mono">{l.targetId}</span>
+                                )}
+                                {uid && (
+                                  <>
+                                    {l.targetType === 'bonus_credit_purchase' && l.targetId
+                                      ? ' · '
+                                      : ''}
+                                    <Link
+                                      href={`/admin/users?q=${encodeURIComponent(uid)}`}
+                                      className="text-stone-500 underline hover:text-stone-800"
+                                    >
+                                      유저 보기
+                                    </Link>
+                                  </>
+                                )}
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-4 py-2 text-center">
+                            {l.success ? (
+                              <span className="whitespace-nowrap rounded-full bg-emerald-100 px-2 py-0.5 text-[12px] font-medium text-emerald-700">
+                                성공
+                              </span>
+                            ) : (
+                              <>
+                                <span className="whitespace-nowrap rounded-full bg-rose-100 px-2 py-0.5 text-[12px] font-medium text-rose-700">
+                                  실패
+                                </span>
+                                {l.errorMessage && (
+                                  <span className="mt-1 block break-all text-left text-[12px] text-rose-700">
+                                    {l.errorMessage}
+                                  </span>
+                                )}
+                              </>
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    })}
                   </tbody>
                 </table>
               </div>

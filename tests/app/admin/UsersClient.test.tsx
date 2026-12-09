@@ -106,7 +106,10 @@ describe('UsersClient', () => {
     typeAndSearch('alice')
 
     await waitFor(() =>
-      expect(mockFetch).toHaveBeenCalledWith('/api/admin/users?q=alice', { cache: 'no-store' })
+      expect(mockFetch).toHaveBeenCalledWith(
+        '/api/admin/users?q=alice',
+        expect.objectContaining({ cache: 'no-store' })
+      )
     )
     await waitFor(() => expect(screen.getByText('alice@x.com')).toBeInTheDocument())
     expect(screen.getByText('bob@x.com')).toBeInTheDocument()
@@ -139,7 +142,10 @@ describe('UsersClient', () => {
     fireEvent.click(screen.getByText('Alice'))
 
     await waitFor(() =>
-      expect(mockFetch).toHaveBeenCalledWith('/api/admin/users/u1', { cache: 'no-store' })
+      expect(mockFetch).toHaveBeenCalledWith(
+        '/api/admin/users/u1',
+        expect.objectContaining({ cache: 'no-store' })
+      )
     )
     await waitFor(() => expect(screen.getByText('유저 상세')).toBeInTheDocument())
     // Detail metrics & purchase history rendered.
@@ -160,6 +166,83 @@ describe('UsersClient', () => {
     fireEvent.click(screen.getByText('Alice'))
 
     await waitFor(() => expect(screen.getByText('상세 로드 실패')).toBeInTheDocument())
+  })
+
+  it('marks refunded packs, the cut purchase list and a resumed session start', async () => {
+    render(<UsersClient />)
+    fetchOnce({ data: SEARCH_RESULT })
+    typeAndSearch('alice')
+    await waitFor(() => expect(screen.getByText('alice@x.com')).toBeInTheDocument())
+
+    fetchOnce({
+      data: {
+        ...DETAIL,
+        spend: { ...DETAIL.spend, refundedCount: 1, refundedCredits: 40 },
+        purchases: {
+          paidCount: 2,
+          totalLots: 13,
+          recent: [
+            {
+              ...DETAIL.purchases.recent[0],
+              expired: true,
+              remaining: 0,
+              refunded: true,
+              refundReason: '관리자 환불',
+            },
+            DETAIL.purchases.recent[1],
+          ],
+        },
+        timeline: [
+          {
+            type: 'counselor',
+            label: '사주 상담',
+            detail: '−95 크레딧 · 95회 차감',
+            at: '2026-06-03T12:00:00.000Z',
+            startedAt: '2026-06-01T00:00:00.000Z',
+          },
+        ],
+      },
+    })
+    fireEvent.click(screen.getByText('Alice'))
+
+    await waitFor(() => expect(screen.getByText('유저 상세')).toBeInTheDocument())
+    expect(screen.getByText('환불됨 · 관리자 환불')).toBeInTheDocument()
+    expect(screen.getByText(/환불 40 · 순 200/)).toBeInTheDocument()
+    expect(screen.getByText(/환불 1건 포함/)).toBeInTheDocument()
+    expect(screen.getByText(/최근 2건 \/ 전체 13건 표시/)).toBeInTheDocument()
+    expect(screen.getByText(/−95 크레딧 · 95회 차감.*시작/)).toBeInTheDocument()
+    // 환불된 팩엔 환불 버튼이 없다
+    expect(screen.queryByText('환불')).not.toBeInTheDocument()
+  })
+
+  it('runs the search from a deep link and opens an exact User ID match', async () => {
+    fetchOnce({ data: SEARCH_RESULT })
+    fetchOnce({ data: DETAIL })
+    render(<UsersClient initialQuery="u1" />)
+
+    await waitFor(() =>
+      expect(mockFetch).toHaveBeenCalledWith(
+        '/api/admin/users?q=u1',
+        expect.objectContaining({ cache: 'no-store' })
+      )
+    )
+    await waitFor(() =>
+      expect(mockFetch).toHaveBeenCalledWith(
+        '/api/admin/users/u1',
+        expect.objectContaining({ cache: 'no-store' })
+      )
+    )
+    await waitFor(() => expect(screen.getByText('유저 상세')).toBeInTheDocument())
+    expect(screen.getByPlaceholderText('이메일 / 이름 / User ID')).toHaveValue('u1')
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not open a detail from a deep link that matches several users', async () => {
+    fetchOnce({ data: SEARCH_RESULT })
+    render(<UsersClient initialQuery="example" />)
+    await waitFor(() => expect(screen.getByText('alice@x.com')).toBeInTheDocument())
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText('유저 상세')).not.toBeInTheDocument()
   })
 
   it('renders empty purchase history when there are no purchases', async () => {

@@ -12,7 +12,7 @@ interface Step {
 interface FunnelData {
   rangeDays: number
   steps: Step[]
-  retention?: { returned: number; rate: number }
+  retention?: { returned: number; rate: number; eligible?: number; pending?: number }
 }
 
 function num(n: number): string {
@@ -80,7 +80,9 @@ export default function FunnelClient() {
       </div>
 
       {error && (
-        <div className="mb-6 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{error}</div>
+        <div className="mb-6 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+          {error}
+        </div>
       )}
 
       {loading && !data ? (
@@ -92,7 +94,10 @@ export default function FunnelClient() {
           {data.steps.map((s, i) => {
             const width = top > 0 ? Math.max((s.count / top) * 100, 3) : 3
             return (
-              <div key={s.key} className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+              <div
+                key={s.key}
+                className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm"
+              >
                 <div className="flex items-baseline justify-between">
                   <span className="text-sm font-medium text-stone-700">
                     {i + 1}. {s.label}
@@ -102,7 +107,10 @@ export default function FunnelClient() {
                   </span>
                 </div>
                 <div className="mt-3 h-2 overflow-hidden rounded-full bg-stone-100">
-                  <div className="h-full rounded-full bg-stone-800" style={{ width: `${width}%` }} />
+                  <div
+                    className="h-full rounded-full bg-stone-800"
+                    style={{ width: `${width}%` }}
+                  />
                 </div>
                 <div className="mt-2 flex justify-between text-[12px] text-stone-400">
                   <span>가입 대비 {s.fromStart}%</span>
@@ -126,8 +134,16 @@ export default function FunnelClient() {
                 />
               </div>
               <p className="mt-2 text-[12px] text-indigo-500">
-                가입 후 하루 이상 지나 다시 활동한 사용자 · 재방문율 {data.retention.rate}% (가입 대비)
+                가입 후 하루 이상 지나 다시 활동한 사용자 · 재방문율 {data.retention.rate}%
+                {data.retention.eligible !== undefined
+                  ? ` (가입 24시간 지난 ${num(data.retention.eligible)}명 대비)`
+                  : ' (가입 대비)'}
               </p>
+              {!!data.retention.pending && (
+                <p className="mt-1 text-[12px] text-indigo-400">
+                  가입 24시간이 안 된 {num(data.retention.pending)}명은 아직 판정 대기라 제외
+                </p>
+              )}
             </div>
           )}
           {top === 0 && (

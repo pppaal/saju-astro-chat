@@ -4,6 +4,7 @@ import Script from 'next/script'
 import { useEffect } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { useConsent } from '@/contexts/ConsentContext'
+import { isAdminPath } from './isAdminPath'
 
 type WindowWithGtag = Window & {
   gtag?: (...args: unknown[]) => void
@@ -24,9 +25,11 @@ export function GoogleAnalytics({ gaId, nonce }: { gaId: string; nonce?: string 
   const { status } = useConsent()
   const consentGranted = status === 'granted'
   const isGaIdValid = !gaId || GA_ID_RE.test(gaId)
+  // 어드민(내부 도구)은 외부 분석으로 보내지 않는다.
+  const onAdmin = isAdminPath(pathname)
 
   useEffect(() => {
-    if (!gaId || !consentGranted || !isGaIdValid) {
+    if (!gaId || !consentGranted || !isGaIdValid || onAdmin) {
       return
     }
 
@@ -39,7 +42,7 @@ export function GoogleAnalytics({ gaId, nonce }: { gaId: string; nonce?: string 
         page_path: url,
       })
     }
-  }, [pathname, searchParams, gaId, consentGranted, isGaIdValid])
+  }, [pathname, searchParams, gaId, consentGranted, isGaIdValid, onAdmin])
 
   // Keep Google Consent Mode in sync with banner choice
   useEffect(() => {
@@ -60,7 +63,7 @@ export function GoogleAnalytics({ gaId, nonce }: { gaId: string; nonce?: string 
     })
   }, [consentGranted, status, isGaIdValid])
 
-  if (!gaId || !consentGranted || !isGaIdValid) {
+  if (!gaId || !consentGranted || !isGaIdValid || onAdmin) {
     return null
   }
 

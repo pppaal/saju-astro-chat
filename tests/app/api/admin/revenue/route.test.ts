@@ -30,6 +30,10 @@ vi.mock('@/lib/db/prisma', () => ({
   },
 }))
 vi.mock('@/lib/auth/admin', () => ({ isAdminUser: vi.fn() }))
+vi.mock('@/lib/admin/packRefunds', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/admin/packRefunds')>()),
+  findPackRefunds: vi.fn(),
+}))
 vi.mock('@/lib/logger', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }))
@@ -38,6 +42,7 @@ import { GET } from '@/app/api/admin/revenue/route'
 import { getServerSession } from '@/lib/auth/session'
 import { prisma } from '@/lib/db/prisma'
 import { isAdminUser } from '@/lib/auth/admin'
+import { findPackRefunds, type PackRefund } from '@/lib/admin/packRefunds'
 
 const adminSession = { user: { id: 'admin-1', email: 'admin@example.com' }, expires: '2099-12-31' }
 
@@ -58,11 +63,14 @@ function setupAdmin() {
   vi.mocked(prisma.bonusCreditPurchase.aggregate)
     .mockResolvedValueOnce({ _sum: { amount: 1000 } } as any) // issuedPaid
     .mockResolvedValueOnce({ _sum: { amount: 300 } } as any) // issuedFree
-    .mockResolvedValueOnce({ _sum: { remaining: 400 } } as any) // outstanding
+    .mockResolvedValueOnce({ _sum: { remaining: 400 } } as any) // outstandingPaid
+    .mockResolvedValueOnce({ _sum: { remaining: 70 } } as any) // outstandingFree
     .mockResolvedValueOnce({ _sum: { remaining: 50 } } as any) // expiredLost
-  vi.mocked(prisma.creditTransaction.aggregate).mockResolvedValue({ _sum: { amount: -620 } } as any)
+  // CONSUME −620, 서비스 오류 환급(REFUND) +13
+  vi.mocked(prisma.creditTransaction.aggregate).mockImplementation((async (args: any) =>
+    args.where.type === 'REFUND' ? { _sum: { amount: 13 } } : { _sum: { amount: -620 } }) as any)
   // 기본: 기간 내 환불 없음
-  vi.mocked(prisma.creditTransaction.findMany).mockResolvedValue([] as any)
+  vi.mocked(findPackRefunds).mockResolvedValue(new Map())
 }
 
 describe('GET /api/admin/revenue', () => {
@@ -101,6 +109,10 @@ describe('GET /api/admin/revenue', () => {
     const data = (await (await GET(req('30'))).json()).data
     expect(data.revenue.windowKrw).toBe(24900 + 44900)
     expect(data.revenue.todayKrw).toBe(24900) // only the plus pack is today
+    // USD 정가(센트) — 고객 가격표 기준 주 지표: plus $19.99 + mega $34.99
+    expect(data.revenue.windowUsdCents).toBe(1999 + 3499)
+    expect(data.revenue.todayUsdCents).toBe(1999)
+    expect(data.revenue.unmatchedCount).toBe(0)
     expect(data.revenue.purchaseCount).toBe(2)
     // byPack sorted by krw desc → mega first
     expect(data.revenue.byPack[0]).toMatchObject({ credits: 140, count: 1, krw: 44900 })
@@ -108,7 +120,7 @@ describe('GET /api/admin/revenue', () => {
     expect(data.revenue.daily).toHaveLength(30)
     // R1 회귀: 마지막 버킷은 *오늘* 이어야 하고 오늘 매출이 거기 담겨야 한다.
     // (직전엔 버킷이 어제에서 끝나 오늘 매출이 차트에서 통째로 누락됐다.)
-    const todayKey = new Date().toISOString().slice(0, 10)
+    const todayKey = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10) // KST
     const last = data.revenue.daily[data.revenue.daily.length - 1]
     expect(last.date).toBe(todayKey)
     expect(last.krw).toBe(24900)
@@ -117,24 +129,145 @@ describe('GET /api/admin/revenue', () => {
     expect(data.revenue.refundedKrw).toBe(0)
   })
 
-  it('subtracts refunded purchases from net revenue', async () => {
+  it('subtracts stripe, admin and self refunds from net revenue', async () => {
     setupAdmin()
-    // mega 팩(140크레딧=₩44,900) 1건이 기간 내 환불됨.
-    vi.mocked(prisma.creditTransaction.findMany).mockResolvedValue([
-      { sourceRef: 'pi_mega', amount: -140 },
-    ] as any)
-    // 환불된 결제(pi_mega)의 원구매 = mega 팩 140크레딧
-    vi.mocked(prisma.bonusCreditPurchase.findMany)
-      .mockResolvedValueOnce([
-        { amount: 70, createdAt: new Date() },
-        { amount: 140, createdAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000) },
-      ] as any) // windowPurchases
-      .mockResolvedValueOnce([{ amount: 140 }] as any) // refundedPurchases 조회
+    // 30일 시드와 같은 3건: plus(stripe_refund) + standard(admin_refund) + mega(self_refund).
+    const r = (
+      paymentId: string,
+      reason: PackRefund['reason'],
+      packCredits: number,
+      creditsRevoked: number,
+      extra = {}
+    ) =>
+      [
+        paymentId,
+        {
+          paymentId,
+          reason,
+          packCredits,
+          creditsRevoked,
+          userId: 'u',
+          refundedAt: new Date(),
+          ...extra,
+        },
+      ] as const
+    vi.mocked(findPackRefunds).mockResolvedValue(
+      new Map<string, PackRefund>([
+        r('pi_plus', 'stripe_refund', 70, 67),
+        r('pi_std', 'admin_refund', 30, 26, {
+          actual: { originalAmount: 999, refundAmount: 940, feeWithheld: 59 },
+        }),
+        r('pi_mega', 'self_refund', 140, 140),
+      ])
+    )
     const data = (await (await GET(req('30'))).json()).data
+    // 환불 집합은 기간 시작 이후로 조회
+    expect(vi.mocked(findPackRefunds).mock.calls[0][0]).toHaveProperty('since')
     expect(data.revenue.windowKrw).toBe(24900 + 44900) // 총매출 불변
-    expect(data.revenue.refundedKrw).toBe(44900)
-    expect(data.revenue.netKrw).toBe(24900) // 순매출 = 69,800 − 44,900
-    expect(data.refunds).toEqual({ count: 1, krw: 44900, creditsRefunded: 140 })
+    // 관리자 환불은 실제 환불액: 원결제 999 = standard USD 정가 → USD 결제로 보고 940
+    // 센트를 그대로 뺀다. 원화는 같은 비율(940/999)을 원화 정가에 적용 → ₩12,138.
+    const adminKrw = Math.round((12900 * 940) / 999)
+    expect(data.revenue.refundedKrw).toBe(24900 + adminKrw + 44900)
+    expect(data.revenue.netKrw).toBe(24900 + 44900 - (24900 + adminKrw + 44900))
+    // USD: plus 1999(정가) + standard 940(실제) + mega 3499(정가)
+    expect(data.revenue.refundedUsdCents).toBe(1999 + 940 + 3499)
+    expect(data.revenue.netUsdCents).toBe(1999 + 3499 - (1999 + 940 + 3499))
+    // 실제 금액이 없는 Stripe 대시보드·셀프 환불 2건은 정가 추정
+    expect(data.revenue.refundedUsdCentsEstimated).toBe(2)
+    expect(data.refunds).toMatchObject({
+      count: 3,
+      krw: 24900 + adminKrw + 44900,
+      usdCents: 1999 + 940 + 3499,
+      usdEstimatedCount: 2,
+      creditsRefunded: 67 + 26 + 140,
+    })
+    const admin = data.refunds.items.find((i: any) => i.reason === 'admin_refund')
+    expect(admin).toMatchObject({
+      reasonLabel: '관리자 환불',
+      usdCents: 940,
+      usdEstimated: false,
+      listUsdCents: 999,
+      krw: adminKrw,
+    })
+    expect(admin.actual).toEqual({ originalAmount: 999, refundAmount: 940, feeWithheld: 59 })
+    const self = data.refunds.items.find((i: any) => i.reason === 'self_refund')
+    expect(self).toMatchObject({ usdCents: 3499, usdEstimated: true, krw: 44900 })
+  })
+
+  it('uses the refunded share when the charge was not the USD list price', async () => {
+    setupAdmin()
+    // 원결제 12,900 = standard 원화 정가 → 원화 결제로 보고 원화는 실제 12,200,
+    // USD 는 환불 비율(12200/12900)을 USD 정가 999 에 적용한 추정.
+    vi.mocked(findPackRefunds).mockResolvedValue(
+      new Map<string, PackRefund>([
+        [
+          'pi_std_krw',
+          {
+            paymentId: 'pi_std_krw',
+            reason: 'admin_refund',
+            packCredits: 30,
+            creditsRevoked: 30,
+            userId: 'u',
+            refundedAt: new Date(),
+            actual: { originalAmount: 12900, refundAmount: 12200, feeWithheld: 700 },
+          },
+        ],
+      ])
+    )
+    const data = (await (await GET(req('30'))).json()).data
+    expect(data.revenue.refundedKrw).toBe(12200)
+    expect(data.revenue.refundedUsdCents).toBe(Math.round((999 * 12200) / 12900))
+    expect(data.revenue.refundedUsdCentsEstimated).toBe(1)
+    expect(data.refunds.items[0]).toMatchObject({ usdEstimated: true, listUsdCents: 999 })
+  })
+
+  it('uses Korea-time days: today starts at KST midnight and the chart sums to the window', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    // 2026-12-09 20:47 KST
+    vi.setSystemTime(new Date('2026-12-09T11:47:00Z'))
+    try {
+      setupAdmin()
+      vi.mocked(prisma.bonusCreditPurchase.findMany).mockResolvedValue([
+        { amount: 8, createdAt: new Date('2026-12-08T15:40:00Z') }, // 00:40 KST today
+        { amount: 70, createdAt: new Date('2026-12-09T10:00:00Z') }, // 19:00 KST today
+        { amount: 30, createdAt: new Date('2026-12-02T22:30:00Z') }, // 12-03 07:30 KST (first day)
+        { amount: 30, createdAt: new Date('2026-12-02T23:06:00Z') }, // 12-03 08:06 KST (first day)
+      ] as any)
+      const data = (await (await GET(req('7'))).json()).data
+      // 윈도 시작 = 6일 전 KST 자정
+      const where = vi.mocked(prisma.bonusCreditPurchase.findMany).mock.calls[0][0] as any
+      expect(new Date(where.where.createdAt.gte).toISOString()).toBe('2026-12-02T15:00:00.000Z')
+      expect(data.timeZone).toBe('한국시간')
+      expect(data.revenue.todayKrw).toBe(2900 + 24900)
+      expect(data.revenue.daily.map((d: any) => d.date)).toEqual([
+        '2026-12-03',
+        '2026-12-04',
+        '2026-12-05',
+        '2026-12-06',
+        '2026-12-07',
+        '2026-12-08',
+        '2026-12-09',
+      ])
+      expect(data.revenue.daily[0]).toMatchObject({ krw: 12900 * 2, count: 2 })
+      const sumKrw = data.revenue.daily.reduce((s: number, d: any) => s + d.krw, 0)
+      const sumCount = data.revenue.daily.reduce((s: number, d: any) => s + d.count, 0)
+      expect(sumKrw).toBe(data.revenue.windowKrw)
+      expect(sumCount).toBe(data.revenue.purchaseCount)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('flags purchases whose credit count matches no current pack', async () => {
+    setupAdmin()
+    vi.mocked(prisma.bonusCreditPurchase.findMany).mockResolvedValue([
+      { amount: 12, createdAt: new Date() }, // mini
+      { amount: 40, createdAt: new Date() }, // 옛 팩 크기
+    ] as any)
+    const data = (await (await GET(req('30'))).json()).data
+    expect(data.revenue.unmatchedCount).toBe(1)
+    expect(data.revenue.windowUsdCents).toBe(499 + Math.round((40 * 499) / 12))
+    expect(data.revenue.byPack.find((p: any) => p.credits === 40).pack).toBe('기타 (40)')
   })
 
   it('reports credit economy, consumed as absolute value', async () => {
@@ -143,12 +276,37 @@ describe('GET /api/admin/revenue', () => {
     expect(data.credits).toEqual({
       issuedPaid: 1000,
       issuedFree: 300,
-      consumed: 620, // abs(-620)
-      outstanding: 400,
+      consumed: 607, // 순소비 = 620 − 오류 환급 13
+      consumedGross: 620,
+      serviceRefunded: 13,
+      outstanding: 470,
+      outstandingPaid: 400,
+      outstandingFree: 70,
       expiredLost: 50,
     })
-    // refunds 통계는 CreditTransaction(REVOKE/stripe_refund) SSOT 로 재구현.
-    expect(data.refunds).toEqual({ count: 0, krw: 0, creditsRefunded: 0 })
+    // 미사용 잔여는 유료/무료로 나누고, 만료시각이 지난 lot 은 뺀다.
+    const aggCalls = vi
+      .mocked(prisma.bonusCreditPurchase.aggregate)
+      .mock.calls.map((c) => (c[0] as any).where)
+    expect(aggCalls[2]).toMatchObject({
+      stripePaymentId: { not: null },
+      expired: false,
+      expiresAt: { gt: expect.any(Date) },
+    })
+    expect(aggCalls[3]).toMatchObject({
+      stripePaymentId: null,
+      expired: false,
+      expiresAt: { gt: expect.any(Date) },
+    })
+    // refunds 통계는 @/lib/admin/packRefunds(Stripe·관리자·셀프 환불) 기준.
+    expect(data.refunds).toEqual({
+      count: 0,
+      krw: 0,
+      usdCents: 0,
+      usdEstimatedCount: 0,
+      creditsRefunded: 0,
+      items: [],
+    })
   })
 
   it('returns 500 on db error', async () => {

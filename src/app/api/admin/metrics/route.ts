@@ -83,18 +83,29 @@ export const GET = withApiMiddleware(
   })
 )
 
-// Metric names for accurate filtering
-const REQUEST_METRICS = [
-  'api.request.total',
-  'http.request.total',
-  'destiny.report.total',
-  'tarot.reading.total',
-  'astrology.chart.total',
-]
+// 실제로 기록되는 카운터 이름만 집계한다. 예전 목록의 http.request.total,
+// destiny.report.total, tarot.reading.total, astrology.chart.total,
+// credits.usage.total 은 어떤 코드도 기록하지 않아 항상 0 이었다.
+//   - api.request.total / api.error.total : recordApiRequest (현재 타로 라우트만 호출)
+//   - api.error                           : errorHandler — 모든 API 라우트의 오류 응답
+//     (labels: route, code, status). 예전엔 이걸 빼먹어 Prometheus 출력엔 500 이
+//     보이는데 JSON 요약은 topErrors [] 였다.
+const REQUEST_METRICS = ['api.request.total']
 
 const ERROR_METRICS = ['api.error.total']
 
+const ROUTE_ERROR_METRIC = 'api.error'
+
 const CREDIT_METRICS = ['credits.usage.total']
+
+const COVERAGE: NonNullable<DashboardSummary['coverage']> = {
+  requests: '요청 수는 recordApiRequest 를 호출하는 라우트(현재 타로)만 셉니다.',
+  errors:
+    'totalErrors·topErrors 는 모든 API 라우트의 오류 응답(api.error)입니다. errorRate 는 타로 요청 대비 타로 오류입니다.',
+  timeRange:
+    'timeRange 는 적용되지 않습니다 — 이 서버 인스턴스가 시작된 뒤 메모리에 쌓인 값입니다(인스턴스마다 다름).',
+  credits: '크레딧 사용량 카운터는 기록되지 않습니다. 매출·크레딧 화면이나 상세 지표를 보세요.',
+}
 
 function matchesMetricName(name: string, allowed: string[]): boolean {
   return allowed.includes(name)
@@ -108,6 +119,7 @@ function generateDashboardSummary(
 
   let totalRequests = 0
   let totalErrors = 0
+  let routeErrors = 0
   let totalLatencySum = 0
   let totalLatencyCount = 0
 
@@ -164,6 +176,13 @@ function generateDashboardSummary(
       errorCounts[errorKey] = (errorCounts[errorKey] || 0) + counter.value
     }
 
+    if (name === ROUTE_ERROR_METRIC) {
+      routeErrors += counter.value
+      const route = String(labels.route || 'unknown')
+      const errorKey = `${route}:${labels.code || labels.status || 'unknown'}`
+      errorCounts[errorKey] = (errorCounts[errorKey] || 0) + counter.value
+    }
+
     if (matchesMetricName(name, CREDIT_METRICS)) {
       creditsByService[service] = (creditsByService[service] || 0) + counter.value
     }
@@ -214,8 +233,9 @@ function generateDashboardSummary(
 
   const topErrors: DashboardSummary['topErrors'] = Object.entries(errorCounts)
     .map(([key, count]) => {
-      const [service, category] = key.split(':')
-      return { service, category, count }
+      // 라우트 경로에 ':' 가 없으므로 마지막 ':' 로 나눈다.
+      const at = key.lastIndexOf(':')
+      return { service: key.slice(0, at), category: key.slice(at + 1), count }
     })
     .sort((a, b) => b.count - a.count)
     .slice(0, 10)
@@ -229,7 +249,9 @@ function generateDashboardSummary(
       avgLatencyMs: totalLatencyCount > 0 ? Math.round(totalLatencySum / totalLatencyCount) : 0,
       p95LatencyMs: overallP95,
       activeUsers,
+      totalErrors: routeErrors,
     },
+    coverage: COVERAGE,
     services,
     topErrors,
     credits: {

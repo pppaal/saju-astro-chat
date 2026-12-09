@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { describeAdminError, type AdminErrorView } from '../adminErrorMessages'
 
 interface RowResult {
   sessionId: string
@@ -33,16 +34,16 @@ const STATUS_LABEL: Record<string, { text: string; cls: string }> = {
   grant_failed: { text: '지급 실패', cls: 'bg-rose-100 text-rose-700' },
 }
 
-export default function ReconcileClient() {
-  const [query, setQuery] = useState('')
+export default function ReconcileClient({ initialQuery = '' }: { initialQuery?: string } = {}) {
+  const [query, setQuery] = useState(initialQuery)
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<AdminErrorView | null>(null)
   const [data, setData] = useState<ReconcileResponse | null>(null)
 
   const run = async (apply: boolean) => {
     const q = query.trim()
     if (q.length < 3) {
-      setError('결제 ID(pi_… / cs_… / ch_…) 또는 이메일을 입력하세요')
+      setError({ message: '결제 ID(pi_… / cs_… / ch_…) 또는 이메일을 입력하세요' })
       return
     }
     if (apply && !window.confirm('누락된 결제에 크레딧을 실제로 지급합니다. 진행할까요?')) {
@@ -59,22 +60,24 @@ export default function ReconcileClient() {
       })
       const json = await res.json()
       if (!res.ok) {
-        const err = (json?.error || json) as { message?: string; code?: string }
-        setError(err?.message || err?.code || `요청 실패 (HTTP ${res.status})`)
+        setError(describeAdminError(json, res.status))
         return
       }
       setData((json?.data || json) as ReconcileResponse)
     } catch (err) {
-      setError(err instanceof Error ? err.message : '알 수 없는 오류')
+      setError({ message: err instanceof Error ? err.message : '알 수 없는 오류' })
     } finally {
       setLoading(false)
     }
   }
 
   const missingCount = data?.results.filter((r) => r.status === 'missing').length ?? 0
+  // '복구'는 같은 입력으로 '점검'을 돌려 누락이 나온 뒤에만 켠다(안내 문구와 동작 일치).
+  const canApply =
+    !loading && !!data && !data.apply && data.query === query.trim() && missingCount > 0
 
   return (
-    <div className="mx-auto max-w-2xl px-5 py-8">
+    <div className="mx-auto max-w-2xl">
       <header className="mb-6">
         <h1 className="text-xl font-semibold tracking-tight text-stone-900">결제 점검·복구</h1>
         <p className="mt-2 text-sm leading-relaxed text-stone-600">
@@ -98,27 +101,33 @@ export default function ReconcileClient() {
           <button
             onClick={() => run(false)}
             disabled={loading}
-            className="flex-1 rounded-full border border-stone-300 bg-white px-4 py-2.5 text-sm font-medium text-stone-700 transition hover:bg-stone-100 disabled:opacity-50"
+            className="flex-1 whitespace-nowrap rounded-full border border-stone-300 bg-white px-4 py-2.5 text-sm font-medium text-stone-700 transition hover:bg-stone-100 disabled:opacity-50"
           >
             {loading ? '확인 중…' : '점검 (확인만)'}
           </button>
           <button
             onClick={() => run(true)}
-            disabled={loading}
-            className="flex-1 rounded-full bg-stone-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-stone-800 disabled:opacity-50"
+            disabled={!canApply}
+            title={
+              canApply ? undefined : '먼저 같은 입력으로 점검해 누락 건이 나와야 복구할 수 있어요'
+            }
+            className="flex-1 whitespace-nowrap rounded-full bg-stone-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-stone-800 disabled:cursor-not-allowed disabled:opacity-40"
           >
             복구 (크레딧 지급)
           </button>
         </div>
         <p className="text-[12px] text-stone-500">
-          먼저 “점검”으로 누락 여부를 확인한 뒤 “복구”를 누르세요. 멱등 처리라 여러 번 눌러도 중복
-          지급되지 않습니다. 환불된 결제는 자동으로 건너뜁니다.
+          먼저 “점검”으로 누락 여부를 확인한 뒤 “복구”를 누르세요(점검에서 누락이 나와야 켜집니다).
+          멱등 처리라 여러 번 눌러도 중복 지급되지 않습니다. 환불된 결제는 자동으로 건너뜁니다.
         </p>
       </div>
 
       {error && (
         <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
-          {error}
+          {error.message}
+          {error.code && (
+            <div className="mt-1 break-all font-mono text-[11px] text-rose-500">{error.code}</div>
+          )}
         </div>
       )}
 
