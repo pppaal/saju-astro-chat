@@ -253,11 +253,21 @@ export const GET = withApiMiddleware(
 
       // 방문→가입 전환: 같은 기간 신규 가입(실회원) 수 / 순방문(visit-days).
       // 정밀 코호트는 아니지만 방향 지표로 충분.
+      // '전체' 기간이면 가입도 방문 기록이 시작된 시점부터만 센다 — PageView 는 180일
+      // 보관이라, 그 전 가입자까지 넣으면 분모(방문)에 없는 사람이 분자에 들어간다.
+      let signupsSince = since
+      if (allTime) {
+        const firstRows = await prisma.$queryRaw<Array<{ first: Date | null }>>(Prisma.sql`
+          SELECT MIN("createdAt") AS first FROM "PageView"
+        `)
+        const first = firstRows[0]?.first
+        if (first) signupsSince = new Date(first)
+      }
       const realUserWhere: Prisma.UserWhereInput = {
         OR: [{ accounts: { some: {} } }, { passwordHash: { not: null } }],
       }
       const signups = await prisma.user.count({
-        where: { AND: [realUserWhere, { createdAt: { gte: since } }] },
+        where: { AND: [realUserWhere, { createdAt: { gte: signupsSince } }] },
       })
 
       // 시간대 0~23 채우기(빈 시간은 0).
@@ -298,7 +308,13 @@ export const GET = withApiMiddleware(
           yesterdaySameTimeVisits: num(tr.yesterday_same_time_visits),
         },
         realtime: { active: num(active.active), pageviews: num(active.pageviews) },
-        conversion: { visits, signups, rate: pct(signups, visits) },
+        conversion: {
+          visits,
+          signups,
+          rate: pct(signups, visits),
+          // 가입을 센 시작 시각('전체'면 첫 방문 기록 시각).
+          signupsSince: allTime && signupsSince.getTime() > 0 ? signupsSince.toISOString() : null,
+        },
         hourly,
         countries: countryRows.map((r) => ({
           country: String(r.country),

@@ -204,12 +204,21 @@ describe('GET /api/admin/visitors', () => {
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([{ active: 0n, pageviews: 0n }])
+      // 첫 방문 기록 시각
+      .mockResolvedValueOnce([{ first: new Date('2026-10-11T03:00:00Z') }])
     vi.mocked(prisma.user.count).mockResolvedValue(2)
 
     const data = (await (await GET(req('all'))).json()).data
     expect(data.rangeDays).toBe('all')
     expect(data.summary.visits).toBe(3)
-    expect(data.conversion).toMatchObject({ visits: 3, signups: 2 })
+    expect(data.conversion).toMatchObject({
+      visits: 3,
+      signups: 2,
+      signupsSince: '2026-10-11T03:00:00.000Z',
+    })
+    // 가입은 방문 기록이 시작된 뒤부터만 센다(그 전 가입자는 분모에 없다)
+    const where = vi.mocked(prisma.user.count).mock.calls[0][0] as any
+    expect(where.where.AND[1].createdAt.gte).toEqual(new Date('2026-10-11T03:00:00Z'))
   })
 
   it('handles empty data without dividing by zero', async () => {

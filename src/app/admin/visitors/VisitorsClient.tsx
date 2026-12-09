@@ -28,7 +28,7 @@ interface VisitorsData {
     yesterdaySameTimeVisits?: number
   }
   realtime?: { active: number; pageviews: number }
-  conversion?: { visits: number; signups: number; rate: number }
+  conversion?: { visits: number; signups: number; rate: number; signupsSince?: string | null }
   hourly?: { hour: number; visits: number; pageviews: number }[]
   countries?: { country: string; visits: number; pageviews: number }[]
   summary: {
@@ -229,6 +229,12 @@ export default function VisitorsClient() {
                 <div className="text-[11px] text-indigo-600">
                   가입 {num(data.conversion.signups)} / 방문 {num(data.conversion.visits)} (기간 내)
                 </div>
+                {data.conversion.signupsSince && (
+                  <div className="text-[11px] text-indigo-500">
+                    가입은 방문 기록 시작(
+                    {new Date(data.conversion.signupsSince).toLocaleDateString('ko-KR')}) 이후만
+                  </div>
+                )}
               </div>
             )}
           </div>
