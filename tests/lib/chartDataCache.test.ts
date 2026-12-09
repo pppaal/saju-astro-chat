@@ -50,6 +50,10 @@ import {
   clearChartCache,
   hasCachedData,
 } from '@/lib/cache/chartDataCache'
+import { SAJU_ENGINE_VERSION } from '@/lib/saju/engineVersion'
+
+// birthKey 꼬리 — 사주 엔진 버전(CRITIQUE M4).
+const V = `_s${SAJU_ENGINE_VERSION}`
 
 describe('chartDataCache', () => {
   beforeEach(() => {
@@ -238,7 +242,7 @@ describe('chartDataCache', () => {
         cacheKey,
         JSON.stringify({
           timestamp: Date.now(),
-          birthKey: '1990-01-15_14:30_37.5665_126.9780',
+          birthKey: `1990-01-15_14:30_37.5665_126.9780${V}`,
         })
       )
 
@@ -337,6 +341,14 @@ describe('chartDataCache', () => {
   })
 
   describe('birthKey generation', () => {
+    it('folds the saju engine version into birthKey and the storage key', () => {
+      saveChartData('1990-01-15', '14:30', 37.5665, 126.978, { saju: { test: true } })
+      const calls = sessionStorageMock.setItem.mock.calls
+      const dataCall = calls.find((c: string[]) => c[0].startsWith('destinyChartData_'))
+      expect(dataCall[0]).toBe(`destinyChartData_1990-01-15_14:30_37.5665_126.9780${V}`)
+      expect(JSON.parse(dataCall[1]).birthKey.endsWith(V)).toBe(true)
+    })
+
     it('generates consistent birthKey for same input', () => {
       saveChartData('1990-01-15', '14:30', 37.5665, 126.978, {
         saju: { test: true },
@@ -362,12 +374,27 @@ describe('chartDataCache', () => {
   })
 
   describe('legacy cache compatibility', () => {
+    it('ignores an entry saved before the engine-version suffix (old pillars, CRITIQUE M4)', () => {
+      const stale = {
+        saju: { pillars: { day: 'old-engine' } },
+        timestamp: Date.now(),
+        birthKey: '1990-01-15_14:30_37.5665_126.9780',
+      }
+      sessionStorageMock.setItem('destinyChartData', JSON.stringify(stale))
+      sessionStorageMock.setItem(
+        'destinyChartData_1990-01-15_14:30_37.5665_126.9780',
+        JSON.stringify(stale)
+      )
+
+      expect(loadChartData('1990-01-15', '14:30', 37.5665, 126.978)).toBeNull()
+    })
+
     it('falls back to legacy cache key when new key not found', () => {
       // Set legacy cache
       const legacyData = {
         saju: { pillars: {} },
         timestamp: Date.now(),
-        birthKey: '1990-01-15_14:30_37.5665_126.9780',
+        birthKey: `1990-01-15_14:30_37.5665_126.9780${V}`,
       }
       sessionStorageMock.setItem('destinyChartData', JSON.stringify(legacyData))
 
@@ -508,8 +535,8 @@ describe('chartDataCache', () => {
       // Should have saved with different cache keys
       expect(keys.length).toBeGreaterThanOrEqual(2)
       // 캐시 키는 좌표까지 포함(= birthKey) — 같은 시각·다른 도시 인물 분리.
-      expect(keys).toContain('destinyChartData_1990-01-15_14:30_37.5665_126.9780')
-      expect(keys).toContain('destinyChartData_1995-06-20_09:00_35.0000_127.0000')
+      expect(keys).toContain(`destinyChartData_1990-01-15_14:30_37.5665_126.9780${V}`)
+      expect(keys).toContain(`destinyChartData_1995-06-20_09:00_35.0000_127.0000${V}`)
     })
   })
 

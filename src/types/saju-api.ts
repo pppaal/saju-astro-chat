@@ -18,7 +18,9 @@ import type {
 
 export interface SajuApiRequest {
   birthDate: string // YYYY-MM-DD
-  birthTime: string // HH:mm
+  birthTime: string // HH:mm ('' = 시간 미상)
+  /** 출생시각 미상 — true 일 때만 미상(플래그가 없으면 '00:00' 도 실제 자정 출생). */
+  birthTimeUnknown?: boolean | null
   gender: 'male' | 'female'
   calendarType: 'solar' | 'lunar'
   timezone: string // e.g., "Asia/Seoul"
@@ -51,7 +53,8 @@ export interface SajuPillarDisplay {
 
 export interface SajuTableData {
   byPillar: {
-    time: SajuPillarDisplay
+    /** 출생시각 미상이면 null — 시주 칸을 지어내지 않는다(삼주 분석). */
+    time: SajuPillarDisplay | null
     day: SajuPillarDisplay
     month: SajuPillarDisplay
     year: SajuPillarDisplay
@@ -184,12 +187,15 @@ export interface SajuApiResponse {
   birthDate: string
   analysisDate: string
   userTimezone: string
+  /** 출생시각 미상 — 시주는 null, fiveElements 는 년·월·일 6글자로 센다. */
+  timeUnknown: boolean
 
   // Pillars (legacy format)
   yearPillar: PillarData
   monthPillar: PillarData
   dayPillar: PillarData
-  timePillar: PillarData
+  /** 출생시각 미상이면 null. */
+  timePillar: PillarData | null
 
   // Core data
   fiveElements: {
@@ -206,6 +212,9 @@ export interface SajuApiResponse {
     startAge: number
     isForward: boolean
     cycles: DaeunData[]
+    /** 요청 시각 기준 지금 걸린 대운 — 첫 대운 전이면 null 이고 preDaeun 이 채워진다. */
+    current: DaeunData | null
+    preDaeun: { startsAtAge: number } | null
   }
   yeonun: Array<{
     year: number

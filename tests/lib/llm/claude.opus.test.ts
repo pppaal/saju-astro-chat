@@ -475,6 +475,65 @@ describe('model capability helpers', () => {
     }
   })
 
+  // main(#1714) 의 상담 모델은 샘플링·prefill 을 거부하지만 생각을 끌 수 있다(between_tools) —
+  // 소셜 모델의 "항상 생각" 규칙(effort 강제 · thinking 생략 · max_tokens ≥ 4000)은 받지 않는다.
+  it('counselor model: rejects sampling + prefill, but is not always-thinking and has no server fallback', async () => {
+    const {
+      modelAlwaysThinks,
+      modelRejectsSampling,
+      modelSupportsPrefill,
+      modelUsesServerFallback,
+      worstCaseCallUsd,
+    } = await import('@/lib/config/llm-policy')
+    const COUNSELOR = 'claude-sonnet-5-5'
+    expect(modelRejectsSampling(COUNSELOR)).toBe(true)
+    expect(modelSupportsPrefill(COUNSELOR)).toBe(false)
+    expect(modelAlwaysThinks(COUNSELOR)).toBe(false)
+    expect(modelUsesServerFallback(COUNSELOR)).toBe(false)
+    expect(modelAlwaysThinks(MODEL)).toBe(true)
+    for (const m of ['claude-haiku-4-5-20251001', 'claude-sonnet-4-6', 'unknown-model']) {
+      expect(modelAlwaysThinks(m)).toBe(false)
+    }
+    // 예약 상한: 상담 모델은 4000 바닥 없이 요청한 출력 그대로 ($2 in / $10 out, 1h 쓰기 $4).
+    expect(
+      worstCaseCallUsd({ model: COUNSELOR, inputTokens: 1_000_000, maxOutputTokens: 100 })
+    ).toBeCloseTo(4 + 0.001, 9)
+  })
+
+  it('explicit counselor model on callClaude: no temperature even when passed, no social-only fields', async () => {
+    const originalKey = process.env.ANTHROPIC_API_KEY
+    process.env.ANTHROPIC_API_KEY = 'test-key'
+    const bodies: Array<Record<string, unknown>> = []
+    global.fetch = vi.fn(async (_url: string, init: { body: string }) => {
+      bodies.push(JSON.parse(init.body))
+      return new Response(
+        JSON.stringify({ content: [{ type: 'text', text: 'ok' }], usage: { input_tokens: 1 } }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      )
+    }) as unknown as typeof fetch
+    try {
+      const { callClaude } = await import('@/lib/llm/claude')
+      await callClaude({
+        model: 'claude-sonnet-5-5',
+        systemPrompt: 'S',
+        userPrompt: 'U',
+        temperature: 0.3,
+        maxTokens: 500,
+      })
+    } finally {
+      global.fetch = ORIGINAL_FETCH
+      if (originalKey === undefined) delete process.env.ANTHROPIC_API_KEY
+      else process.env.ANTHROPIC_API_KEY = originalKey
+    }
+    expect(bodies).toHaveLength(1)
+    const b = bodies[0]
+    expect(b).not.toHaveProperty('temperature')
+    expect(b).not.toHaveProperty('fallbacks')
+    expect(b).not.toHaveProperty('thinking') // default policy has no thinking 'off'
+    expect(b).not.toHaveProperty('output_config') // default policy has no effort
+    expect(b.max_tokens).toBe(500) // no always-thinking 4000 floor
+  })
+
   it('modelSupportsPrefill: false for the social model and the current Sonnet, true for the default', async () => {
     const { modelSupportsPrefill } = await import('@/lib/config/llm-policy')
     expect(modelSupportsPrefill(MODEL)).toBe(false)

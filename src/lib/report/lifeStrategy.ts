@@ -9,23 +9,26 @@
 // 전부 없으면 null. 순수·결정론: 같은 입력 → 같은 결과.
 
 import { CHEONEUL_GWIIN_MAP } from '@/lib/saju/constants'
+// 일간 한글 → 한자. 엔진 dayMaster.name 은 소스에 따라 한글("신") 또는 한자("辛")로 온다 —
+// 천을귀인 맵 키는 한자라 한글이면 변환한다(이미 한자면 그대로 통과). 정본 ganjiKo 파생.
+import { STEM_KO_TO_HAN } from '@/lib/saju/ganjiKo'
 import { ZODIAC_ANIMALS } from '@/lib/fortune/zodiacDaily'
 import type { SibsinCategoryCount } from '@/lib/saju/sibsinAnalysis'
 
-export interface LifeStrategyLucky {
+interface LifeStrategyLucky {
   colors: string[]
   direction: string
   numbers: number[]
 }
-export interface LifeStrategyGuin {
+interface LifeStrategyGuin {
   /** 천을귀인 띠(한글) — 예: ['호랑이띠','말띠']. */
   animals: string[]
 }
-export interface LifeStrategyCaution {
+interface LifeStrategyCaution {
   /** 곡선 저점(주의) 구간 — 미래 우선, 최대 2개. */
   years: Array<{ year: number; age: number }>
 }
-export interface LifeStrategyWealth {
+interface LifeStrategyWealth {
   /** 재물 획득 성향 한 줄(재성 기반). */
   styleKo: string
   styleEn: string
@@ -40,21 +43,6 @@ export interface LifeStrategy {
 const BRANCH_TO_ANIMAL_KO: Record<string, string> = Object.fromEntries(
   ZODIAC_ANIMALS.map((a) => [a.branch, a.ko])
 )
-
-// 일간 한글 → 한자. 엔진 dayMaster.name 은 소스에 따라 한글("신") 또는 한자("辛")
-// 로 온다 — 천을귀인 맵 키는 한자라 한글이면 변환한다(이미 한자면 그대로 통과).
-const STEM_KO_TO_HAN: Record<string, string> = {
-  갑: '甲',
-  을: '乙',
-  병: '丙',
-  정: '丁',
-  무: '戊',
-  기: '己',
-  경: '庚',
-  신: '辛',
-  임: '壬',
-  계: '癸',
-}
 
 export interface BuildLifeStrategyInput {
   yongsin?: { luckyColors?: string[]; luckyDirection?: string; luckyNumbers?: number[] } | null

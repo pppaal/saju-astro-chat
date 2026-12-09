@@ -8,6 +8,11 @@
  * 이 파일은 claude.ts 수정 *전* 에 작성되어 원본(14c367f)에서 통과했고, 이후에도
  * 계속 통과해야 한다. 기대값을 바꾸고 싶어지면 그건 기존 기능의 요청이 바뀐다는
  * 뜻이다 — 의도한 변경인지 먼저 확인할 것.
+ *
+ * 상담 두 채널(counselor.realtime · compatibility.counselor)의 기대값은 main(#1714)이
+ * 의도적으로 바꾼 모양이다: 상담 모델(claude-sonnet-5-5), temperature 없음(샘플링 거부),
+ * effort 'low', thinking between_tools. origin/main 3045f2b 의 claude.ts 가 같은 입력에
+ * 내는 요청과 바이트 단위로 같다.
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
@@ -184,9 +189,10 @@ describe('legacy request shape pin — callClaude', () => {
       ],
     })
     expectRequest(calls[0], {
-      model: 'claude-haiku-4-5-20251001',
+      model: 'claude-sonnet-5-5',
       max_tokens: 1500,
-      temperature: 0.7,
+      output_config: { effort: 'low' },
+      thinking: { type: 'between_tools' },
       system: [{ type: 'text', text: 'S-COMPAT', cache_control: CACHE_1H }],
       messages: [
         {
@@ -202,15 +208,15 @@ describe('legacy request shape pin — callClaude', () => {
     })
   })
 
-  it('counselor.realtime (effort low is sent)', async () => {
+  it('counselor.realtime (effort low + between_tools, no temperature)', async () => {
     const calls = installJsonFetch()
     const { callClaude } = await import('@/lib/llm/claude')
     await callClaude({ feature: 'counselor.realtime', systemPrompt: 'S', userPrompt: 'U' })
     expectRequest(calls[0], {
-      model: 'claude-sonnet-4-6',
+      model: 'claude-sonnet-5-5',
       max_tokens: 1500,
-      temperature: 0.7,
       output_config: { effort: 'low' },
+      thinking: { type: 'between_tools' },
       system: [{ type: 'text', text: 'S', cache_control: CACHE_1H }],
       messages: [{ role: 'user', content: 'U' }],
     })
@@ -268,10 +274,10 @@ describe('legacy request shape pin — callClaudeStream', () => {
     })
     expect(await drain(stream)).toBe('hi')
     expectRequest(calls[0], {
-      model: 'claude-sonnet-4-6',
+      model: 'claude-sonnet-5-5',
       max_tokens: 2000,
-      temperature: 0.7,
       output_config: { effort: 'low' },
+      thinking: { type: 'between_tools' },
       stream: true,
       system: [{ type: 'text', text: 'S-RT', cache_control: CACHE_1H }],
       messages: [

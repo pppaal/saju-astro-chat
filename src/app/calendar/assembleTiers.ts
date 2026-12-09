@@ -31,14 +31,13 @@ import { reconcileCellOneLine } from '@/components/calendar/adapters/toDay'
 import { SIBSIN_EN } from '@/lib/saju/sibsinLabels'
 import { translateSignalLabel } from '@/lib/calendar-engine/derivers/signalI18n'
 import { assembleDayTier } from './assembleDayTier'
-import { crossKeys, stripCrossPair, PLANET_EN_FROM_KO } from './crossPair'
+import { crossKeys, stripCrossPair, PLANET_EN_FROM_KO, pickDayReason } from './crossPair'
 
 import type { NatalContext } from '@/lib/calendar-engine/context/types'
 import type { CalendarCell } from '@/lib/calendar-engine/types'
 import type {
   DestinyUserSummary,
   DestinyMonth,
-  DestinyCalendarCell,
   DestinyDay,
   DestinyLifetime,
 } from '@/types/calendar'
@@ -136,7 +135,7 @@ export async function assembleTiers(args: AssembleTiersInput): Promise<Assembled
   // ─── 일(日) 티어 — 분리 어셈블러로 *미리 발진* ───────────────────────────
   // /api/calendar/day(월 그리드에서 고른 날짜)와 같은 코드 경로. 내부의
   // 시진 달 ephemeris(12회)가 아래 lifeCurve·어댑터 작업과 겹쳐 돌도록 여기서
-  // 시작하고, 포커스 셀 톤 정합 직전에 await 한다.
+  // 시작하고, 월 셀 근거·한 줄을 다 실은 뒤 await 한다.
   const dayP = assembleDayTier({
     natal,
     cells,
@@ -330,11 +329,6 @@ export async function assembleTiers(args: AssembleTiersInput): Promise<Assembled
     evidenceLadderEn: monthAdapter.evidenceLadderEn,
   }
 
-  // 이달 총평(deriveMonthSummary)은 여기서 만들지 않는다 — 포커스 셀 중립화
-  // (아래 toDay 이후 블록)가 good/caution/avoid 버킷과 bestDay 크라운을 *변경*하므로,
-  // 그 전에 생성하면 총평 문장이 지워진 최고일을 계속 추천하고 날수도 헤더와 1
-  // 어긋난다(감사: 순서 버그). 중립화 직후에 생성한다.
-
   // 이 달의 사주×점성 교차 — monthly 층 cross-activation 페어를 모아 카드 원료로.
   // 같은 페어가 그 달 여러 윈도우로 잡혀 id 는 달라도 의미는 같으므로 *페어* 기준
   // 중복 제거(가장 센 |polarity| 보존), |polarity| 상위 6개.
@@ -364,49 +358,14 @@ export async function assembleTiers(args: AssembleTiersInput): Promise<Assembled
     .sort((a, b) => Math.abs(b.polarity) - Math.abs(a.polarity))
     .slice(0, 6)
 
-  // ── 날짜별 "근거" — 그날 가장 센 사주×점성 교차의 *쉬운 뜻* 을 각 calendar 셀에.
-  //    선택일 리드아웃이 topReasons(전문용어) 대신 이 plain meaning 을 쓴다.
-  //    교차 meaning(s.korean)은 이미 novice용 plain 문장이라 용어 누수가 없다.
-  //
-  //    *그날 고유*(daily/hourly/instant 층) 교차를 우선한다 — monthly 층 교차는 그 달
-  //    내내 모든 날 셀에 똑같이 깔려, 그게 제일 세면 매일 같은 근거가 떠 "월 전체
-  //    근거처럼" 보였다(감사). 같은 날짜 안에서 day-specific 이 month-background 를
-  //    항상 이기게 rank 에 큰 가산점을 주고, day-specific 이 없을 때만 background 로.
-  const DAY_LAYERS = new Set(['daily', 'hourly', 'instant'])
-  type DReason = NonNullable<DestinyCalendarCell['reason']>
-  const reasonByDs = new Map<string, DReason>()
-  for (const c of monthCells) {
-    const ds = c.datetime.slice(5, 10) // 'MM-DD'
-    let best: DReason | null = null
-    let bestRank = -1
-    for (const s of c.signals) {
-      if (s.kind !== 'cross-activation') continue
-      // 부호 충돌로 톤이 무력화된(polarity 0) 교차는 근거 슬롯에서 제외 — 층 가산점
-      // (+1000) 때문에 유의미한 길/흉 교차를 밀어내고 "왜 이런 날"에 중립 문구가
-      // 뜨던 문제(감사 #9). 그날 남는 교차가 없으면 근거 없이 두는 게 정직하다.
-      if (s.polarity === 0) continue
-      const { sajuKo, astroKo } = crossKeys(s)
-      if (!sajuKo || !astroKo) continue
-      const meaning = stripCrossPair(s.korean ?? '')
-      if (!meaning) continue
-      const impact = Math.abs(s.polarity) * (s.weight ?? 1)
-      const rank = (DAY_LAYERS.has(s.layer) ? 1000 : 0) + impact
-      if (rank <= bestRank) continue
-      bestRank = rank
-      best = {
-        saju: sajuKo,
-        sajuEn: SIBSIN_EN[sajuKo] ?? translateSignalLabel(sajuKo, 'en'),
-        astro: astroKo,
-        astroEn: PLANET_EN_FROM_KO[astroKo] ?? astroKo,
-        meaning,
-        meaningEn: stripCrossPair(s.english ?? ''),
-        polarity: s.polarity,
-      }
-    }
-    if (best) reasonByDs.set(ds, best)
-  }
+  // ── 날짜별 "근거"(왜 이런 날일까요) — 그날 가장 센 사주×점성 교차의 *쉬운 뜻* 을
+  //    각 calendar 셀에. 선택일 리드아웃이 topReasons(전문용어) 대신 이 plain meaning
+  //    을 쓴다. 고르는 규칙(일진·정점 층 우선·시진은 가산점 없음·polarity 0 제외·
+  //    마크 부호 게이트)은 crossPair.pickDayReason 한 곳(엔진 감사 SYN-3 · X1).
+  //    부호 게이트: good·best 는 +, caution·avoid 는 −, 무색은 어느 쪽이든(계획 B1 #4).
+  const monthCellByDs = new Map(monthCells.map((c) => [c.datetime.slice(5, 10), c]))
   for (const cell of month.calendar) {
-    const r = reasonByDs.get(cell.ds)
+    const r = pickDayReason(monthCellByDs.get(cell.ds), cell.mark)
     if (r) cell.reason = r
   }
 
@@ -440,45 +399,13 @@ export async function assembleTiers(args: AssembleTiersInput): Promise<Assembled
   // 일 티어 수확 — 맨 위에서 미리 발진해 둔 분리 어셈블러 결과.
   const day = await dayP
 
-  // ── 포커스(오늘) 셀 톤 정합 ──
-  // 월 grid 의 셀 색은 *원점수 밴드*(60/35)인데, 일 카드 헤드라인은 toDay 가 화해한
-  // verdict(tense/bright)다. 밴드↔신호 톤이 어긋난 날(tense: 좋은밴드인데 흉신 우세 /
-  // bright: 낮은밴드인데 살릴 구석)은 같은 날 월=초록"좋음" vs 일=평이 로 모순됐다.
-  // 포커스일(양쪽에 동시에 보이는 유일한 날)만 화해와 어긋나는 밴드 바를 중립화해
-  // (mark→'focus': 바 없음, 오늘 링만) 두 화면의 톤을 일치시킨다. 비포커스일은
-  // 셀에 실린 화해 톤(cell.tone)이 리드아웃 태그·조언을 지배하므로(감사 #2 수정)
-  // 밴드 바(색=점수)는 그대로 둬도 문장·라벨과 축이 갈리지 않는다.
-  if (day.dayTone?.tense || day.dayTone?.bright) {
-    const focusCell = month.calendar.find((c) => c.focus)
-    if (
-      focusCell &&
-      focusCell.mark &&
-      focusCell.mark !== 'focus' &&
-      focusCell.mark !== 'converge'
-    ) {
-      const wasBest = focusCell.mark === 'best'
-      focusCell.mark = 'focus'
-      // 밴드 바를 중립화한 날은 good/caution/avoid 버킷에서도 빼야 한다 —
-      // 안 그러면 헤더·총평의 카운트(goodN/cautionN/avoidN)가 그리드의 실제
-      // 색 셀보다 1 많아진다(off-by-one). MM-DD 키로 세 버킷에서 제거.
-      const focusDs = focusCell.ds
-      month.cautionDays = month.cautionDays.filter((d) => d !== focusDs)
-      month.goodDays = month.goodDays.filter((d) => d !== focusDs)
-      month.avoidDays = month.avoidDays.filter((d) => d !== focusDs)
-      // 오늘(포커스)이 이달 '최고의 날'인데 tense/bright 로 grid 바를 중립화(회색)
-      // 했다면, month.bestDay 를 그대로 두면 안 된다 — MonthTier 가 회색 셀에
-      // "최고의 날 ✦"·"그날 추진하세요"를 그려 그리드(회색)·일 티어(tense)와 모순된다
-      // (감사). 크라운을 비우면 doDate 는 goodDays[0](실제 초록일)로 폴백하고
-      // keyDates 에서도 빠진다.
-      if (wasBest && month.bestDay?.date === focusDs) {
-        month.bestDay = { date: '', score: 0 }
-      }
-    }
-  }
+  // (포커스 셀 중립화는 없다 — 계획 B1 #2. 예전엔 일 verdict 가 tense/bright 인
+  //  날 포커스 셀 마크를 'focus' 로 지우고 버킷·크라운에서 빼, 이달 좋은 날 수·
+  //  verdict·최고의 날이 *여는 날짜* 에 따라 달라졌다. 셀마다 화해 톤(cell.tone)이
+  //  리드아웃 태그·라벨·조언을 지배하므로 밴드 마크(색=점수)를 그대로 둬도 문장과
+  //  축이 갈리지 않는다. 오늘 링은 cell.focus 로만 그린다.)
 
   // 이달 총평 — 타이밍·톤·지배 테마를 이어지는 한 문단으로 합성(deriveMonthSummary).
-  // *반드시* 위 포커스 셀 중립화 이후에 생성 — 중립화가 버킷·bestDay 를 바꾸므로
-  // 먼저 만들면 총평이 지워진 최고일을 추천하고 날수도 헤더와 1 어긋난다(감사).
   // 양쪽 로케일 요약을 함께 만들어 보관 — 클라이언트 로케일 토글 시 서버언어로
   // 굳던 문제 해소. 정본 태그 '이달 총평', body=ko / bodyEn=en 를 MonthTier 가 고른다.
   const monthReasonsBy = (en: boolean): string[] =>
@@ -495,7 +422,7 @@ export async function assembleTiers(args: AssembleTiersInput): Promise<Assembled
       .slice(0, 4)
       .map((r) => r.body)
 
-  // ── 월 verdict — 톤의 단일 권위. 중립화까지 끝난 *최종* 카운트로 1회 산출해
+  // ── 월 verdict — 톤의 단일 권위. 그리드 밴드 카운트(여는 날짜와 무관)로 1회 산출해
   //    month.verdict 에 부착하고, 총평(deriveMonthSummary)에도 같은 톤을 주입한다.
   //    히어로 칩(MonthTier)·총평 문단·공유카드가 전부 이 하나를 읽어 어긋날 수 없다.
   const monthVerdict = reconcileMonthTone({
@@ -563,6 +490,10 @@ export async function assembleTiers(args: AssembleTiersInput): Promise<Assembled
     const rows = (xs: unknown): Array<Record<string, unknown>> =>
       (xs as Array<Record<string, unknown>>) ?? []
     for (const c of rows(month.crossActivations)) sanitizeCrossEntry(c, 'meaning', 'meaningEn')
+    // 셀 '왜' 근거(cell.reason)도 교차 meaning 이라 같이 정화한다.
+    for (const cell of month.calendar) {
+      if (cell.reason) sanitizeCrossEntry(cell.reason, 'meaning', 'meaningEn')
+    }
   }
 
   return {

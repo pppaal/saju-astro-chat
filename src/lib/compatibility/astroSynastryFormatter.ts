@@ -3,22 +3,28 @@
  *
  * 두 사람의 natal chart (Sun~Pluto + Asc + MC + True Node + ExtraPoints
  * (Chiron/Lilith/Fortune/Vertex) + South Node 계산)를 받아 LLM이 그대로
- * 읽는 한 줄짜리 라인 list를 생성한다.
+ * 읽는 한 줄짜리 라인 list를 생성한다. 추가점은 chart.meta(출생 순간·좌표)가 있을 때만
+ * 계산된다 — compatAstroFacts 가 toChart(…, { withMeta: true }) 로 싣는다(재감사 CS-5).
+ *
+ * 시간 *또는* 도시 미상(placeUnreliable)인 사람은 앵글·앵글 파생점(ASC·MC·행운점·버텍스)
+ * 이 낀 각, 그 사람 하우스로의 오버레이, 그 사람 ASC 사인을 뺀다(placeMask, 재감사 CS-2).
  *
  * 출력 형식:
  *   Sun in Aquarius Conjunction Sun in Aquarius (Orb: 6°22')
  *   Partner A's Sun in the 4th Partner B's house
  *   Partner B's Sun in the 1st Partner A's house
  *
- * dev 검증: scripts/synastry-format.ts (95.02.09 06:40 男 + 91.02.03
- * 00:35 女 케이스에서 132 라인 출력 확인).
+ * 검증: tests/lib/compatibility/astroSynastryFormatter.test.ts.
  */
 
 import { extendChartWithExtraPoints } from '@/lib/astrology/foundation/extraPoints'
 import { calculateSynastry, OVERLAY_POINTS } from '@/lib/astrology/foundation/synastry'
 import { SIGN_KO } from '@/lib/astrology/signLabels'
 import { PLANET_KO as PLANET_KO_BASE } from '@/lib/calendar-engine/data/planetNames'
+import { isPlaceDependentPoint, isPlaceUnreliable } from '@/lib/astrology/foundation/placeMask'
 import type { AspectType, Chart, ExtraPoint, PlanetBase } from '@/lib/astrology/foundation/types'
+import { findHouseForLongitude } from '@/lib/astrology/foundation/shared'
+import { variesOverBirthDay, type MoonDayRange } from '@/lib/destiny/natalMoonRange'
 
 const ASPECT_TITLE: Record<AspectType, string> = {
   conjunction: 'Conjunction',
@@ -87,20 +93,6 @@ const ASP_EN: Partial<Record<AspectType, string>> = {
   square: '[square]',
   sextile: '[sextile]',
   quincunx: '[quincunx]',
-}
-const HOUSE_MEANING_EN: Record<number, string> = {
-  1: 'self·image',
-  2: 'wealth·values',
-  3: 'communication·daily',
-  4: 'home·roots',
-  5: 'romance·pleasure',
-  6: 'work·habits',
-  7: 'partner·marriage',
-  8: 'deep merge·transformation',
-  9: 'belief·expansion',
-  10: 'career·status',
-  11: 'friends·future',
-  12: 'inner·secrets',
 }
 // orb≤5 티어 상한. 12 는 너무 빡빡해 2~4° 의 개인행성 접촉(상승점-토성 합 등)이
 // 통째로 잘렸다 — 관계 해석의 실질 신호라 18 로 넓힌다(잘린 나머지는 아래 [참고]
@@ -219,18 +211,85 @@ export interface AstroSynastryInput {
   nameA?: string | null
   nameB?: string | null
   /**
-   * 출생 시각 미상 플래그. true 면 그 사람의 ASC/MC/하우스는 자정 기준 날조값이라
-   * synastry 에서 제외한다(앵글 aspect · 그 사람 하우스로의 overlay · ASC 표시).
+   * 출생 시각 미상 플래그. true 면 그 사람의 ASC/MC/하우스는 정오 앵커의 날조값이라
+   * synastry 에서 제외한다(앵글·행운점·버텍스 aspect · 그 사람 하우스로의 overlay · ASC 표시).
    * Moon 등 행성 경도는 시각 미상이어도 [Meta] 룰상 인용 허용이라 유지.
    */
   timeUnknownA?: boolean
   timeUnknownB?: boolean
+  /**
+   * 출생 도시 미상 플래그(좌표 = 출생 타임존 기준점). 시간 미상과 같은 마스크 — 기준점은
+   * 실제 출생지와 수백 km 떨어질 수 있어 ASC·MC·하우스가 날조다(재감사 CS-2).
+   */
+  cityUnknownA?: boolean
+  cityUnknownB?: boolean
+  /**
+   * 출생시각 미상 쪽 달의 출생일 하루 범위(00:00–23:59, compatAstroFacts). 주어지면 그 쪽 달이 낀
+   * aspect 는 정오 앵커 orb 대신 하루 범위의 orb 구간('0.3–9.8°')으로, 하우스 오버레이는 양 끝
+   * 하우스('6H..7H')로 싣는다(critic gap 4). 미상 쪽의 다른 빠른 점(하루 ≥0.5°)은 '~' 를 단다.
+   */
+  moonRangeA?: MoonDayRange | null
+  moonRangeB?: MoonDayRange | null
   /** 출력 언어. 'en' 이면 한국어 라벨이 영어 응답에 새지 않게 영어로 렌더. 기본 'ko'. */
   lang?: 'ko' | 'en'
 }
 
-// ASC/MC = 출생 시각 의존 앵글. 시각 미상이면 cross 에서 제외 대상.
-const ANGLE_POINTS = new Set(['Ascendant', 'MC'])
+/** 시너스트리 aspect 종류·각·허용 orb — calculateSynastry(findAspectBetween) 와 같은 표. */
+const RANGE_ASPECTS: ReadonlyArray<readonly [AspectType, number, number]> = [
+  ['conjunction', 0, 8],
+  ['sextile', 60, 5],
+  ['square', 90, 7],
+  ['trine', 120, 7],
+  ['opposition', 180, 8],
+  ['quincunx', 150, 3],
+]
+/** 표시 orb 상한(IMPORTANT 티어와 같음). */
+const RANGE_SHOW_MAX = 5
+
+/** [lo, hi] 황경 구간(hi ≥ lo, 펼친 값). 고정점이면 lo = hi. */
+type LonSpan = readonly [number, number]
+
+/** 출생일 하루 동안의 점 위치 구간 — 달은 범위, 빠른 점은 정오 ± 속도/2, 나머지는 한 점. */
+function spanOf(p: PlanetBase, unknown: boolean, moon: MoonDayRange | null | undefined): LonSpan {
+  if (unknown && p.name === 'Moon' && moon) {
+    const lo = moon.start.longitude
+    return [lo, lo + ((((moon.end.longitude - lo) % 360) + 360) % 360)]
+  }
+  if (unknown && variesOverBirthDay(p.name, p.speed)) {
+    const h = Math.abs(p.speed ?? 0) / 2
+    return [p.longitude - h, p.longitude + h]
+  }
+  return [p.longitude, p.longitude]
+}
+
+/** 두 구간 사이 분리각이 지나는 동안 aspect orb 의 [최소, 최대] — 0.05° 표본(출력은 0.1° 단위). */
+function orbRange(a: LonSpan, b: LonSpan, angle: number): [number, number] {
+  const s0 = a[0] - b[1]
+  const s1 = a[1] - b[0]
+  const steps = Math.max(1, Math.ceil((s1 - s0) / 0.05))
+  let min = Infinity
+  let max = -Infinity
+  for (let i = 0; i <= steps; i++) {
+    const sep = s0 + ((s1 - s0) * i) / steps
+    const d = Math.abs((((sep % 360) + 540) % 360) - 180)
+    const orb = Math.abs(d - angle)
+    if (orb < min) min = orb
+    if (orb > max) max = orb
+  }
+  return [min, max]
+}
+
+/** 구간이 지나는 하우스 — 처음·끝이 다르면 '6H..7H'. */
+function houseSpan(span: LonSpan, chart: Chart): number[] {
+  const out: number[] = []
+  const steps = Math.max(1, Math.ceil((span[1] - span[0]) / 0.25))
+  for (let i = 0; i <= steps; i++) {
+    const lon = (((span[0] + ((span[1] - span[0]) * i) / steps) % 360) + 360) % 360
+    const h = findHouseForLongitude(lon, chart.houses)
+    if (h > 0 && out[out.length - 1] !== h) out.push(h)
+  }
+  return out
+}
 
 /**
  * 점성 synastry 라인 list를 한 string으로 반환 (LLM 직접 injection용).
@@ -242,6 +301,15 @@ export function formatAstroSynastry(input: AstroSynastryInput): string {
   const chartA = expandChart(input.chartA, input.latA, input.lonA)
   const chartB = expandChart(input.chartB, input.latB, input.lonB)
   const synastry = calculateSynastry({ chartA, chartB })
+  // 시간 또는 도시 미상 → 그 사람의 앵글·하우스는 날조(placeMask 단일 판정).
+  const maskA = isPlaceUnreliable({
+    timeUnknown: input.timeUnknownA,
+    cityUnknown: input.cityUnknownA,
+  })
+  const maskB = isPlaceUnreliable({
+    timeUnknown: input.timeUnknownB,
+    cityUnknown: input.cityUnknownB,
+  })
 
   // 행성 소유를 이름에 고정한다. 예전 aspect 줄은 "Moon Square Mars"처럼
   // 누구의 달·화성인지 라벨이 아예 없어서, 모델이 소유·방향을 멋대로
@@ -257,7 +325,6 @@ export function formatAstroSynastry(input: AstroSynastryInput): string {
   const pk = (name: string) => (en ? (PLANET_LABEL[name] ?? PLANET_KO[name] ?? name) : pko(name))
   const aspD = (t: AspectType) =>
     en ? (ASP_EN[t] ?? ASPECT_TITLE[t] ?? t) : (ASP_SYM[t] ?? ASPECT_TITLE[t] ?? t)
-  const houseD = (h: number) => (en ? (HOUSE_MEANING_EN[h] ?? '') : (HOUSE_MEANING_KO[h] ?? ''))
   // EN 별자리 — 한글 별자리(물병자리)면 영어로, 영어면 그대로.
   const signD = (s: string | null | undefined) => {
     if (!en) return signKo(s)
@@ -266,9 +333,19 @@ export function formatAstroSynastry(input: AstroSynastryInput): string {
     return idx >= 0 ? SIGNS_EN[idx] : s
   }
 
+  // 출생시각 미상 쪽 점 — 달은 하루 범위(orb 구간 줄), 하루 ≥0.5° 움직이는 점은 '~'(정오 orb 근사).
+  const unknownA = !!input.timeUnknownA
+  const unknownB = !!input.timeUnknownB
+  const speedA = new Map(chartA.planets.map((p) => [p.name, p.speed]))
+  const speedB = new Map(chartB.planets.map((p) => [p.name, p.speed]))
+  const tilde = (unknown: boolean, name: string, speeds: Map<string, number | undefined>) =>
+    unknown && variesOverBirthDay(name, speeds.get(name)) ? '~' : ''
+  const ptA = (name: string) => `${tilde(unknownA, name, speedA)}${pk(name)}`
+  const ptB = (name: string) => `${tilde(unknownB, name, speedB)}${pk(name)}`
+
   // v2 compact: "A 금성 △ B 명왕성 0.5°" (owner-tagged, symbol, decimal orb)
   const aspLine = (asp: (typeof synastry.aspects)[number]): string =>
-    `${labelA} ${pk(asp.from.name)} ${aspD(asp.type)} ${labelB} ${pk(asp.to.name)} ${asp.orb.toFixed(1)}°`
+    `${labelA} ${ptA(asp.from.name)} ${aspD(asp.type)} ${labelB} ${ptB(asp.to.name)} ${asp.orb.toFixed(1)}°`
 
   // aspect를 티어로 분류 + generational 컨정션 묶음 + orb>5° 노이즈 drop
   type AspCand = { line: string; orb: number; personal: boolean; rank: number }
@@ -277,9 +354,13 @@ export function formatAstroSynastry(input: AstroSynastryInput): string {
   const generationalNames = new Set<string>()
   let generationalCount = 0
   for (const asp of synastry.aspects) {
-    // 시각 미상인 쪽의 앵글(ASC/MC) 이 낀 aspect 는 날조라 제외 (from=A, to=B).
-    if (input.timeUnknownA && ANGLE_POINTS.has(asp.from.name)) continue
-    if (input.timeUnknownB && ANGLE_POINTS.has(asp.to.name)) continue
+    // 미상인 쪽의 앵글·앵글 파생점(ASC/MC/행운점/버텍스)이 낀 aspect 는 날조라 제외
+    // (from=A, to=B). 상대(앎) 쪽 앵글에 닿는 미상 쪽 행성 각은 유효하다.
+    if (maskA && isPlaceDependentPoint(asp.from.name)) continue
+    if (maskB && isPlaceDependentPoint(asp.to.name)) continue
+    // 시간 미상 쪽 달 — 정오 앵커 orb 는 시각에 따라 0–7° 어디든 된다. 아래 범위 줄이 대신한다.
+    if (unknownA && input.moonRangeA && asp.from.name === 'Moon') continue
+    if (unknownB && input.moonRangeB && asp.to.name === 'Moon') continue
     const fromP = PERSONAL_POINTS.has(asp.from.name)
     const toP = PERSONAL_POINTS.has(asp.to.name)
     // 외행성↔외행성 컨정션 = 동세대 노이즈 → 묶어서 요약 1줄
@@ -307,6 +388,67 @@ export function formatAstroSynastry(input: AstroSynastryInput): string {
       rank,
     })
   }
+  // 시간 미상 쪽 달의 범위 줄 — 'A ~Moon [opposition] B Ascendant 0.3–9.8°'. 하루 중 최소 orb 가
+  // 표시 상한 안이면 싣고, 티어·정렬도 최소 orb 로 정한다. 양쪽 다 미상이면 달-달은 한 번(A 쪽).
+  const rangeRows = (
+    side: 'A' | 'B',
+    moon: PlanetBase,
+    others: PlanetBase[],
+    moonSpan: LonSpan,
+    otherUnknown: boolean,
+    otherMoon: MoonDayRange | null | undefined,
+    otherMask: boolean
+  ) => {
+    for (const o of others) {
+      if (otherMask && isPlaceDependentPoint(o.name)) continue
+      if (side === 'B' && o.name === 'Moon' && unknownA && input.moonRangeA) continue
+      const oSpan = spanOf(o, otherUnknown, otherMoon)
+      for (const [type, angle, limit] of RANGE_ASPECTS) {
+        const [min, max] = orbRange(moonSpan, oSpan, angle)
+        if (min > Math.min(limit, RANGE_SHOW_MAX)) continue
+        const mo = `~${pk('Moon')}`
+        const other = side === 'A' ? ptB(o.name) : ptA(o.name)
+        const oName = o.name === 'Moon' && otherUnknown ? `~${pk('Moon')}` : other
+        const orbTxt = `${min.toFixed(1)}–${max.toFixed(1)}°`
+        const line =
+          side === 'A'
+            ? `${labelA} ${mo} ${aspD(type)} ${labelB} ${oName} ${orbTxt}`
+            : `${labelA} ${oName} ${aspD(type)} ${labelB} ${mo} ${orbTxt}`
+        const hasExtra = EXTRA_POINTS.has(o.name)
+        ;(min <= 3 ? critical : important).push({
+          line,
+          orb: min,
+          personal: true,
+          rank: hasExtra ? 1 : 0,
+        })
+      }
+    }
+  }
+  const allA = [...chartA.planets, chartA.ascendant, chartA.mc].filter(Boolean) as PlanetBase[]
+  const allB = [...chartB.planets, chartB.ascendant, chartB.mc].filter(Boolean) as PlanetBase[]
+  const moonA = chartA.planets.find((p) => p.name === 'Moon')
+  const moonB = chartB.planets.find((p) => p.name === 'Moon')
+  if (unknownA && input.moonRangeA && moonA)
+    rangeRows(
+      'A',
+      moonA,
+      allB,
+      spanOf(moonA, true, input.moonRangeA),
+      unknownB,
+      input.moonRangeB,
+      maskB
+    )
+  if (unknownB && input.moonRangeB && moonB)
+    rangeRows(
+      'B',
+      moonB,
+      allA,
+      spanOf(moonB, true, input.moonRangeB),
+      unknownA,
+      input.moonRangeA,
+      maskA
+    )
+
   critical.sort((a, b) => a.orb - b.orb)
   // CRITICAL이 14줄까지 늘어 "반드시 해석" 무게가 흐려짐 → 타이트 상위 10만
   // CRITICAL로 두고, 넘치는 건(여전히 orb≤3) 버리지 않고 IMPORTANT로 강등.
@@ -324,56 +466,67 @@ export function formatAstroSynastry(input: AstroSynastryInput): string {
 
   // House overlay — 정통 점성 궁합의 핵심. "A 의 금성이 B 의 7번 하우스
   // (배우자궁) 에 떨어짐 = 결혼 매력" 식 절대적 신호. 이전 구현은 "양쪽
-  // 차이점만" 출력해서 본질을 놓침. 어느 행성이 상대의 어느 하우스에 떨어지는지
-  // + 그 하우스 의미까지 명시한다.
+  // 차이점만" 출력해서 본질을 놓침. 어느 행성이 상대의 어느 하우스에 떨어지는지만
+  // 원자료로 싣는다 — 하우스 의미 풀이(일·습관 등)는 모델이 안다(토큰 절약, 해석 X).
   //
   // 실을 포인트는 OVERLAY_POINTS(SSOT). 예전엔 개인 행성 5개만 남겼는데, 그건
   // *애스펙트*용 동세대-노이즈 논리를 오버레이에 잘못 복붙한 것이었다. 하우스는
   // 상대의 출생 시각이 정하므로 동세대 공통이 아니다 — 자세한 근거는 상수 주석.
-  const HOUSE_MEANING_KO: Record<number, string> = {
-    1: '자아·인상',
-    2: '재물·가치',
-    3: '소통·일상',
-    4: '가정·뿌리',
-    5: '연애·즐거움',
-    6: '일·습관',
-    7: '동반자·결혼',
-    8: '깊은 결합·변환',
-    9: '신념·확장',
-    10: '커리어·지위',
-    11: '친구·미래',
-    12: '내면·비밀',
-  }
   const overlayLinesAtoB: string[] = []
   const overlayLinesBtoA: string[] = []
-  // overlay A→B 는 B 의 하우스 경계가 필요 → B 시각 미상이면 통째 제외.
-  if (!input.timeUnknownB) {
+  // overlay A→B 는 B 의 하우스 경계가 필요 → B 시간·도시 미상이면 통째 제외.
+  // 시간 미상 쪽 행성은 출생일 하루 범위의 양 끝 하우스 — 커스프를 넘으면 '6H..7H'(critic gap 4).
+  const overlayHouses = (
+    name: string,
+    inHouse: number,
+    from: Chart,
+    unknown: boolean,
+    moon: MoonDayRange | null | undefined,
+    into: Chart
+  ): { mark: string; houses: number[] } => {
+    const p = from.planets.find((x) => x.name === name)
+    if (!unknown || !p || !(name === 'Moon' ? moon : variesOverBirthDay(name, p.speed)))
+      return { mark: '', houses: [inHouse] }
+    const hs = houseSpan(spanOf(p, true, moon), into)
+    return { mark: '~', houses: hs.length ? hs : [inHouse] }
+  }
+  const overlayLine = (
+    ownerLabel: string,
+    name: string,
+    hostLabel: string,
+    oh: { mark: string; houses: number[] }
+  ) => {
+    const hs = oh.houses
+    const first = hs[0]
+    const last = hs[hs.length - 1]
+    const where = first === last ? `${first}H` : `${first}H..${last}H`
+    return `${ownerLabel} ${oh.mark}${pk(name)} → ${hostLabel} ${where}`
+  }
+  if (!maskB) {
     for (const o of synastry.houseOverlaysAtoB) {
       if (!OVERLAY_POINTS.has(o.planet)) continue
-      overlayLinesAtoB.push(
-        `${labelA} ${pk(o.planet)} → ${labelB} ${o.inHouse}H (${houseD(o.inHouse)})`
-      )
+      const oh = overlayHouses(o.planet, o.inHouse, chartA, unknownA, input.moonRangeA, chartB)
+      overlayLinesAtoB.push(overlayLine(labelA, o.planet, labelB, oh))
     }
   }
-  // overlay B→A 는 A 의 하우스가 필요 → A 시각 미상이면 제외.
-  if (!input.timeUnknownA) {
+  // overlay B→A 는 A 의 하우스가 필요 → A 시간·도시 미상이면 제외.
+  if (!maskA) {
     for (const o of synastry.houseOverlaysBtoA) {
       if (!OVERLAY_POINTS.has(o.planet)) continue
-      overlayLinesBtoA.push(
-        `${labelB} ${pk(o.planet)} → ${labelA} ${o.inHouse}H (${houseD(o.inHouse)})`
-      )
+      const oh = overlayHouses(o.planet, o.inHouse, chartB, unknownB, input.moonRangeB, chartA)
+      overlayLinesBtoA.push(overlayLine(labelB, o.planet, labelA, oh))
     }
   }
-  // ASC 는 시각 의존 → 미상인 쪽은 '미상'으로 표기(날조 별자리 노출 금지).
-  const ascA = input.timeUnknownA ? L('미상', 'unknown') : signD(chartA.ascendant?.sign)
-  const ascB = input.timeUnknownB ? L('미상', 'unknown') : signD(chartB.ascendant?.sign)
+  // ASC 는 시각·장소 의존 → 미상인 쪽은 '미상'으로 표기(날조 별자리 노출 금지).
+  const ascA = maskA ? L('미상', 'unknown') : signD(chartA.ascendant?.sign)
+  const ascB = maskB ? L('미상', 'unknown') : signD(chartB.ascendant?.sign)
   const ascLine = `${L('상승점', 'ASC')} ${labelA} ${ascA} / ${labelB} ${ascB}`
 
   const out: string[] = [L('== 시너스트리 (점성 cross) ==', '== Synastry (astrology cross) ==')]
   out.push(
     L(
-      `[고정] A = ${nmA || 'A'} · B = ${nmB || 'B'} (각 줄: A행성 [관계어] B행성 오차° — [결합]끌어당김 [대립]팽팽 [조화]자연스러움 [긴장]마찰 [협력]보완 [미세조정]계속 맞춰가야)`,
-      `[FIXED] A = ${nmA || 'A'} · B = ${nmB || 'B'} (each line: A-planet [aspect] B-planet orb° — [conjunction]pull [opposition]taut [trine]natural [square]friction [sextile]support [quincunx]keep adjusting)`
+      `[고정] A = ${nmA || 'A'} · B = ${nmB || 'B'} (각 줄: A행성 [관계어] B행성 오차°${unknownA || unknownB ? ' · ~ = 시간 미상 쪽 하루 범위' : ''})`,
+      `[FIXED] A = ${nmA || 'A'} · B = ${nmB || 'B'} (each line: A-planet [aspect] B-planet orb°${unknownA || unknownB ? ' · ~ = birth-day range of the time-unknown side' : ''})`
     )
   )
   if (criticalShown.length) {

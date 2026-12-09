@@ -29,6 +29,10 @@ const SONNET: ClaudeModel = 'claude-sonnet-4-6'
 // 항상 생각(thinking)하는 세대: temperature/top_p/top_k 를 보내면 400, effort 로만
 // 깊이를 조절, prefill 불가, 서버측 fallback 지원.
 const SOCIAL_MODEL: ClaudeModel = 'claude-opus-5-5'
+// 상담 채널(운명·궁합) 모델. 블라인드 테스트에서 상위 단계 모델과 품질 차이가 측정되지
+// 않았고, 더 싼 단계(HAIKU)는 크게 떨어졌다. 샘플링 파라미터 거부 · prefill 거부 ·
+// 생각 끄기는 `disabled` 대신 `between_tools` (claude.ts 의 thinkingConfig).
+const SONNET_55: ClaudeModel = 'claude-sonnet-5-5'
 
 /**
  * 마지막 assistant 턴 prefill 을 거부(400)하는 모델. 이 모델들은 이어쓰기를
@@ -36,14 +40,30 @@ const SOCIAL_MODEL: ClaudeModel = 'claude-opus-5-5'
  * user 로 끝나게 (claude.ts). 기본(싼) 모델은 prefill 을 받으므로 기존 방식 그대로.
  * 모델을 바꿀 때 새 모델이 prefill 을 거부하면(최근 세대 전부) 여기에 추가한다.
  */
-const MODELS_WITHOUT_PREFILL: ReadonlySet<string> = new Set<ClaudeModel>([SONNET, SOCIAL_MODEL])
+const MODELS_WITHOUT_PREFILL: ReadonlySet<string> = new Set<ClaudeModel>([
+  SONNET,
+  SONNET_55,
+  SOCIAL_MODEL,
+])
 
 /**
- * 샘플링 파라미터(temperature/top_p/top_k)를 거부(400)하는 모델 — 항상 생각하는 세대.
- * claude.ts 는 이 모델들에 temperature 를 보내지 않고(옵션으로 넘어와도 무시),
- * `output_config.effort` 를 항상 명시하며, `thinking` 필드는 생략한다.
+ * 샘플링 파라미터(temperature/top_p/top_k)를 거부(400)하는 모델. claude.ts 는 이
+ * 모델들에 temperature 를 보내지 않는다 (옵션으로 넘어와도 무시). 어조·다양성은
+ * 시스템 프롬프트로만 조절한다.
  */
-const MODELS_REJECTING_SAMPLING: ReadonlySet<string> = new Set<ClaudeModel>([SOCIAL_MODEL])
+const MODELS_REJECTING_SAMPLING: ReadonlySet<string> = new Set<ClaudeModel>([
+  SONNET_55,
+  SOCIAL_MODEL,
+])
+
+/**
+ * 생각을 끌 수 없는(항상 생각하는) 모델 — 소셜 모델만. claude.ts 는 이 모델들에
+ * `output_config.effort` 를 항상 명시하고(미지정 ⇒ 'medium'), `thinking` 필드는 생략하며,
+ * max_tokens 를 최소 MIN_MAX_TOKENS_ALWAYS_THINKING 으로 올린다. SONNET_55 는 여기에
+ * 넣지 않는다: 상담 정책은 `thinking: 'off'`(between_tools)로 생각을 끄고, 요청 모양은
+ * main(#1714)의 상담 경로 그대로다.
+ */
+const MODELS_ALWAYS_THINKING: ReadonlySet<string> = new Set<ClaudeModel>([SOCIAL_MODEL])
 
 /**
  * 서버측 refusal fallback(`fallbacks: "default"` + 베타 헤더)을 켜는 모델.
@@ -60,12 +80,17 @@ export function modelRejectsSampling(model: string): boolean {
   return MODELS_REJECTING_SAMPLING.has(model)
 }
 
+/** true 면 생각을 끌 수 없는 세대 — effort 항상 명시, thinking 생략, max_tokens 최소 4000. */
+export function modelAlwaysThinks(model: string): boolean {
+  return MODELS_ALWAYS_THINKING.has(model)
+}
+
 /** true 면 요청에 서버측 fallback(`fallbacks: "default"` + 베타 헤더)을 싣는다. */
 export function modelUsesServerFallback(model: string): boolean {
   return MODELS_WITH_SERVER_FALLBACK.has(model)
 }
 
-/** 샘플링을 거부하는(항상 생각하는) 세대의 최소 max_tokens — 생각 토큰도 여기서 나간다. */
+/** 항상 생각하는 세대(modelAlwaysThinks)의 최소 max_tokens — 생각 토큰도 여기서 나간다. */
 export const MIN_MAX_TOKENS_ALWAYS_THINKING = 4000
 
 // Claude 단가 (USD / 1M tokens). cacheWrite1h = 1시간 TTL 캐시 쓰기 단가(입력의 2배) —
@@ -84,6 +109,7 @@ const CLAUDE_PRICING: Record<string, ModelPricing> = {
   'claude-haiku-4-5-20251001': { input: 1, output: 5, cacheRead: 0.1, cacheWrite1h: 2 },
   'claude-haiku-4-5': { input: 1, output: 5, cacheRead: 0.1, cacheWrite1h: 2 },
   'claude-sonnet-4-6': { input: 3, output: 15, cacheRead: 0.3, cacheWrite1h: 6 },
+  'claude-sonnet-5-5': { input: 2, output: 10, cacheRead: 0.1, cacheWrite1h: 4 },
   'claude-opus-5-5': { input: 4, output: 20, cacheRead: 0.2, cacheWrite1h: 8 },
   'claude-opus-5': { input: 5, output: 25, cacheRead: 0.5, cacheWrite1h: 10 },
   'claude-opus-4-8': { input: 5, output: 25, cacheRead: 0.5, cacheWrite1h: 10 },
@@ -127,7 +153,7 @@ export function worstCaseCallUsd(input: {
   inputTokens: number
   maxOutputTokens: number
 }): number {
-  const outTokens = modelRejectsSampling(input.model)
+  const outTokens = modelAlwaysThinks(input.model)
     ? Math.max(MIN_MAX_TOKENS_ALWAYS_THINKING, input.maxOutputTokens)
     : input.maxOutputTokens
   const inTokens = Math.max(0, input.inputTokens)
@@ -164,11 +190,20 @@ export interface LlmPolicy {
   /** 이어쓰기 누적 출력 절대 cap (chars) — 비용 폭주 방지선. */
   maxTotalOutputChars: number
   /**
-   * `output_config.effort`. effort 를 받는 모델에만 전송되고, 그 외 모델(기본 싼
-   * 모델)에선 claude.ts 가 무시한다. 미지정이면 모델 기본값 — 단, 샘플링을 거부하는
-   * 세대(modelRejectsSampling)는 claude.ts 가 항상 명시적으로 보낸다(미지정 ⇒ 'medium').
+   * `output_config.effort`. effort 를 받는 모델(SONNET, SONNET_55, SOCIAL_MODEL)에만
+   * 전송되고, 그 외 모델(HAIKU)에선 claude.ts 가 무시한다. 미지정이면 모델 기본값 — 단,
+   * 항상 생각하는 세대(modelAlwaysThinks)는 claude.ts 가 항상 명시적으로 보낸다(미지정 ⇒ 'medium').
    */
   effort?: ClaudeEffort
+  /**
+   * 생각(thinking) 모드. 'off' = 생각 없이 바로 답한다: `disabled` 를 400 으로 거부하는
+   * 모델(SONNET_55)엔 claude.ts 가 `thinking: {type:'between_tools'}` 를 보내고(effort
+   * high 이하에서만 유효), 생각 필드를 생략하면 이미 생각하지 않는 모델(HAIKU,
+   * SONNET)엔 아무것도 보내지 않는다. 'adaptive' 또는 미지정 = 필드 생략 (SONNET_55 는
+   * 생략 시 adaptive). 'adaptive' 로 바꾸기 전에 첫 토큰 지연(p50/p95)을 먼저 잰다.
+   * 항상 생각하는 모델(SOCIAL_MODEL)은 끌 수 없으므로 이 값을 무시한다.
+   */
+  thinking?: 'adaptive' | 'off'
   /**
    * 이 기능의 fetch timeout (ms). 호출자의 timeoutMs 는 이 값 *이상* 으로 올려진다
    * (긴 생각을 하는 모델이 기본 40초에 잘리지 않게). 선택값 — 기존 기능은 생략.
@@ -216,24 +251,31 @@ export const LLM_POLICY: Record<Exclude<LlmFeature, 'default'>, LlmPolicy> = {
     maxContinuations: 0,
     maxTotalOutputChars: 8000,
   },
-  // 궁합 상담사 — 비용 절감으로 Haiku 다운그레이드. 품질 별로면 model: SONNET,
-  // effort: 'low' 로 롤백.
+  // 궁합 상담사 — 두 사람의 사주·점성 원자료(원국·대운·연/월운·12개월 타임라인·
+  // 일식·느린 행성 정확 날짜)를 모델이 직접 교차 판단하는 채널이라 운명 상담사와 같은
+  // SONNET_55 로 올렸다 (블라인드 측정: 더 싼 단계는 품질이 크게 떨어짐). 생각 끔 +
+  // effort 'low' = 채팅 지연·비용 형태 유지. cap 6500: 새 토크나이저가 같은 글에
+  // 토큰을 ~30% 더 쓰므로 여유를 둔다. 라우트도 maxTokens 6500 을 요청한다.
   'compatibility.counselor': {
-    model: HAIKU,
-    maxOutputTokens: 5000,
-    maxContinuations: 2,
-    maxTotalOutputChars: 24000,
-  },
-  // 운명 실시간 상담사 — 사주+점성 통합 추론이 핵심인 간판 채널. Sonnet 유지.
-  // effort 'low': Sonnet 4.6 기본값은 high 라 그대로 두면 4.5 대비 지연·토큰이 는다.
-  // thinking 미사용 채팅에서 low 가 Sonnet 4.5(무사고) 와 같거나 나은 수준(Anthropic
-  // 마이그레이션 가이드). 답이 얕아지면 'medium' 으로 한 줄 올린다.
-  'counselor.realtime': {
-    model: SONNET,
-    maxOutputTokens: 2500,
+    model: SONNET_55,
+    maxOutputTokens: 6500,
     maxContinuations: 2,
     maxTotalOutputChars: 24000,
     effort: 'low',
+    thinking: 'off',
+  },
+  // 운명 실시간 상담사 — 사주+점성 통합 추론이 핵심인 간판 채널. SONNET_55.
+  // 생각 끔(between_tools) + effort 'low': 직전(생각 없는 채팅)과 같은 지연·비용 형태.
+  // 답이 얕아지면 effort 'medium' 이나 thinking 'adaptive' 로 한 줄 올린다 (그 전에
+  // 첫 토큰 지연 p50/p95 측정). cap 2500→3500: 새 토크나이저(~30% 더 많은 토큰) 여유,
+  // 라우트도 3500 을 요청한다.
+  'counselor.realtime': {
+    model: SONNET_55,
+    maxOutputTokens: 3500,
+    maxContinuations: 2,
+    maxTotalOutputChars: 24000,
+    effort: 'low',
+    thinking: 'off',
   },
   // ── 소셜 마케팅 (월 $200 Claude 예산, src/lib/social/spend.ts 가 강제) ──────────
   // 품질 우선 모델. 출력 cap 은 생각 토큰 포함(생각은 output 으로 과금) — 최소 4000 은

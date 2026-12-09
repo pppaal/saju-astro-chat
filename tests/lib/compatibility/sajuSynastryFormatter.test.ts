@@ -12,9 +12,11 @@
 import {
   formatSajuSynastry,
   computeSajuSynastryFacts,
+  stripAux,
   type SajuPillarInput,
 } from '@/lib/compatibility/sajuSynastryFormatter'
 import type { YongsinResult } from '@/lib/saju/yongsin'
+import { DOHWA_BY_DAY_BRANCH } from '@/lib/saju/shinsal'
 
 const P = (stem: string, branch: string): SajuPillarInput => ({ stem, branch })
 
@@ -157,8 +159,11 @@ describe('formatSajuSynastry', () => {
     pillarsB: pillars(['己', '丑'], ['甲', '申'], ['乙', '未'], ['丁', '亥']),
   }
 
-  it('returns empty string when fewer than 4 pillars', () => {
+  it('returns empty string when fewer than 3 pillars (year/month/day are the minimum)', () => {
     expect(formatSajuSynastry({ pillarsA: [P('甲', '子')], pillarsB: valid.pillarsB })).toBe('')
+    expect(
+      formatSajuSynastry({ pillarsA: valid.pillarsA.slice(0, 2), pillarsB: valid.pillarsB })
+    ).toBe('')
   })
 
   it('returns empty string when a day stem is missing', () => {
@@ -223,6 +228,50 @@ describe('formatSajuSynastry', () => {
       const out = formatSajuSynastry({ ...valid, timeUnknownB: true })
       expect(out).not.toContain('시천간 임 + B 시천간 정')
     })
+
+    // LEAN+ C3: 세운·대운 cross 는 == Timing == 블록(compatTiming)으로 옮겼다. 포매터는
+    // 넘긴 seun/currentDaeun 을 무시하고 시계도 읽지 않는다 — 입력 유무와 무관하게 같은 출력.
+    it('세운·대운 입력은 무시한다 — 시기 줄은 Timing 블록 몫(시계를 읽지 않는다)', () => {
+      const withSeun = formatSajuSynastry({
+        ...valid,
+        lang: 'en',
+        seun: { stem: '丙', branch: '午', year: 2026 },
+        currentDaeunA: { stem: '壬', branch: '午', age: 28 },
+        currentDaeunB: { stem: '庚', branch: '戌', age: 25 },
+      })
+      const without = formatSajuSynastry({ ...valid, lang: 'en' })
+      expect(withSeun).toBe(without)
+      expect(withSeun).not.toMatch(/this year's annual|\(this year:|current daeun/)
+    })
+
+    // 재감사 CS-1: compatSajuFacts 는 시간 미상이면 시주를 아예 빼고 3기둥을 넘긴다.
+    // 예전 4기둥 가드가 그 입력을 '' 로 돌려 유료 상담사에 사주 블록이 통째로 빠졌다.
+    // 3기둥 입력은 "4기둥 + 미상 플래그" 와 바이트 단위로 같은 삼주 블록이어야 한다.
+    it('3기둥(시주 없음) 입력도 4기둥+미상 플래그와 같은 삼주 블록을 만든다 (CS-1)', () => {
+      const seun = { stem: '丙', branch: '午', year: 2026 }
+      for (const lang of ['ko', 'en'] as const) {
+        const fourB = formatSajuSynastry({ ...valid, timeUnknownB: true, seun, lang })
+        const threeB = formatSajuSynastry({
+          ...valid,
+          pillarsB: valid.pillarsB.slice(0, 3),
+          timeUnknownB: true,
+          seun,
+          lang,
+        })
+        expect(threeB.length).toBeGreaterThan(200)
+        expect(threeB).toBe(fourB)
+        const both = formatSajuSynastry({
+          pillarsA: valid.pillarsA.slice(0, 3),
+          pillarsB: valid.pillarsB.slice(0, 3),
+          timeUnknownA: true,
+          timeUnknownB: true,
+          seun,
+          lang,
+        })
+        expect(both.length).toBeGreaterThan(200)
+        expect(both).not.toMatch(lang === 'en' ? /\bH-(stem|branch|pillar)\b/ : /시(지|천간|주) /)
+      }
+    })
   })
 
   describe('용신 보완 cross (오행 궁합)', () => {
@@ -241,21 +290,24 @@ describe('formatSajuSynastry', () => {
       reasoning: '',
     }
 
-    it('상대가 내 용신 오행을 채워주면 CRITICAL 용신 보완 블록에 나온다', () => {
+    // critic gap 16: 판정어('잘 채워줌'/'가중주의') 없이 용신·기신과 상대 오행 개수만 싣는다.
+    it('용신·기신 줄은 상대 오행 개수 원자료만 싣는다 (판정어 없음)', () => {
       const out = formatSajuSynastry({ ...valid, yongsinA: yongA, yongsinB: yongB, lang: 'ko' })
-      expect(out).toContain('용신 보완')
-      expect(out).toContain('A 억부용신 토 ← 상대 토3 잘 채워줌')
-      expect(out).toContain('B 조후용신 수 ← 상대 수2 잘 채워줌')
+      expect(out).toContain('[CRITICAL · 용신 × 상대 오행 수]')
+      expect(out).toContain('A 용신 토 / 기신 목 · 상대 토3 목2')
+      expect(out).toContain('B 용신 수 · 상대 수2')
+      expect(out).not.toMatch(/잘 채워줌|가중주의|용신 보완/)
     })
 
-    it('상대가 내 기신 오행을 2개 이상 가지면 가중주의를 붙인다', () => {
-      // A 기신 목 → B 목2
-      const out = formatSajuSynastry({ ...valid, yongsinA: yongA, lang: 'ko' })
-      expect(out).toContain('기신 목 상대 목2 가중주의')
+    it('EN: yongsin/gisin with partner element counts, no verdict words', () => {
+      const out = formatSajuSynastry({ ...valid, yongsinA: yongA, lang: 'en' })
+      expect(out).toContain('[CRITICAL · yongsin vs partner element counts]')
+      expect(out).toContain('A yongsin Earth / gisin Wood · partner counts Earth 3 Wood 2')
+      expect(out).not.toMatch(/fills|heavy caution|complement/i)
     })
 
     it('yongsin 미제공이면 블록이 없다 (하위호환)', () => {
-      expect(formatSajuSynastry(valid)).not.toContain('용신 보완')
+      expect(formatSajuSynastry(valid)).not.toContain('용신 × 상대')
     })
 
     it('EN 은 용신 라인에 한글이 없다', () => {
@@ -287,5 +339,134 @@ describe('formatSajuSynastry', () => {
       expect(lines.length).toBeGreaterThan(0)
       for (const l of lines) expect(l).not.toMatch(/[가-힣]/)
     })
+  })
+})
+
+// F2: 궁합 도화 cross 는 정본 DOHWA_BY_DAY_BRANCH(삼합국 年殺 자리)를 쓴다 — 로컬 복제 금지.
+// (출력 본문은 한자 괄호를 걷어 내므로 줄 머리 'A 일지 기준 도화 자리' 로 판정.)
+describe('formatSajuSynastry — 도화 cross follows DOHWA_BY_DAY_BRANCH', () => {
+  const BRANCHES = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥']
+  const READINGS = ['자', '축', '인', '묘', '진', '사', '오', '미', '신', '유', '술', '해']
+  const HANGUL: Record<string, string> = Object.fromEntries(
+    BRANCHES.map((b, i) => [b, READINGS[i]])
+  )
+  it.each(BRANCHES)('A day branch %s: fires only on the canon 도화 seat', (db) => {
+    const seat = DOHWA_BY_DAY_BRANCH[db]
+    expect(seat).toBeDefined()
+    for (const target of BRANCHES) {
+      const out = formatSajuSynastry({
+        pillarsA: pillars(['甲', db], ['甲', db], ['甲', db], ['甲', db]),
+        pillarsB: pillars(['乙', target], ['乙', target], ['乙', target], ['乙', target]),
+      })
+      // KO 출력은 지지를 한글 음으로 싣는다(子→자). 일지·도화 자리·적중 지지가 모두 사실로 남는다.
+      expect(
+        out.includes(
+          `A 일지 ${HANGUL[db]} 기준 도화 자리 ${HANGUL[seat]} → B 일지 ${HANGUL[seat]} 적중`
+        ),
+        `${db}→${target}`
+      ).toBe(target === seat)
+    }
+  })
+
+  // 도화·홍염·천을 사실(일지·기준 자리·적중 지지)은 괄호 밖에 있어 stripAux 를 통과하고,
+  // EN 에 "magnetic pull / charm trigger / romance intensity / benefic protection" 같은
+  // 판정 꼬리가 없다(doctrine-F5). 픽스처 P1: A 庚辰 일 / B 辛酉 일.
+  it('P1 EN: peach-blossom / Red Charm / Benefactor facts survive stripAux, no verdict tails', () => {
+    const out = stripAux(
+      formatSajuSynastry({
+        pillarsA: pillars(['庚', '午'], ['辛', '巳'], ['庚', '辰'], ['癸', '未']),
+        pillarsB: pillars(['戊', '辰'], ['壬', '戌'], ['辛', '酉'], ['壬', '辰']),
+        lang: 'en',
+      })
+    )
+    // A 일지 辰 → 申子辰 三合 의 도화 자리 酉 → B 일지 酉
+    expect(out).toContain('A day-branch 辰 → peach-blossom seat 酉 hits B day-branch 酉')
+    // B 일간 辛 → 천을귀인 寅·午 → A 년지 午
+    expect(out).toMatch(/B day-master 辛 → .+ 寅·午 hits A year-branch 午/)
+    expect(out).not.toMatch(
+      /magnetic pull|charm trigger|romance intensity|benefic protection|sensuality/i
+    )
+    // 한 글자 기둥 약자(Y-/M-/D-/H-) 대신 year/month/day/hour 를 쓴다.
+    expect(out).not.toMatch(/\b[YMDH]-(stem|branch)\b/)
+  })
+})
+
+// B6: 오행 사람별 카운트와 두 사람 공망 쌍은 사실이다 — 예전엔 괄호 안에 있어 최종
+// stripAux(stripParens)가 통째로 지웠고, 남은 줄엔 강/약·공허 같은 판정 꼬리만 있었다.
+// 이제 사실은 ` · ` 로 이어 괄호 밖에 두고, 판정 꼬리(balNote·공허 해석·일지·강 태그·
+// 공허 신호 약함)는 싣지 않는다. 픽스처: 상담 덤프 P1/P2 와 같은 사주.
+describe('formatSajuSynastry — 오행 카운트·공망 쌍이 stripAux 를 통과한다 (B6)', () => {
+  // P1: A 1990-05-15 14:30 서울 女 / B 1988-11-02 08:10 부산 男 (둘 다 시각 앎)
+  const P1 = {
+    pillarsA: pillars(['庚', '午'], ['辛', '巳'], ['庚', '辰'], ['癸', '未']),
+    pillarsB: pillars(['戊', '辰'], ['壬', '戌'], ['辛', '酉'], ['壬', '辰']),
+  }
+  // P2: A 1995-03-10 시각 미상(삼주) / B 1992-07-21 19:45 런던 男
+  const P2 = {
+    pillarsA: [P('乙', '亥'), P('己', '卯'), P('庚', '子')],
+    pillarsB: pillars(['壬', '申'], ['丁', '未'], ['戊', '戌'], ['辛', '酉']),
+    timeUnknownA: true,
+  }
+  const lineOf = (out: string, head: string) => out.split('\n').find((l) => l.startsWith(head))
+
+  it('P1 EN: 합산 + A/B 사람별 카운트, 판정 꼬리 없음', () => {
+    const out = formatSajuSynastry({ ...P1, lang: 'en' })
+    expect(lineOf(out, 'element totals')).toBe(
+      'element totals Wood 0 / Fire 2 / Earth 6 / Metal 5 / Water 3 · A: Wood 0 Fire 2 Earth 2 Metal 3 Water 1 · B: Wood 0 Fire 0 Earth 4 Metal 2 Water 2'
+    )
+  })
+
+  it('P1 EN: 공망 쌍 + 적중, 해석 꼬리·강도 태그 없음', () => {
+    // A 庚辰 → 甲戌旬 공망 申酉 (B 일지 酉 적중) · B 辛酉 → 甲寅旬 공망 子丑 (A 지지 적중 없음)
+    const out = formatSajuSynastry({ ...P1, lang: 'en' })
+    expect(lineOf(out, 'void cross')).toBe(
+      'void cross: A void 申酉 · B void 子丑 · A void → B day-branch 酉'
+    )
+    // 판정 꼬리는 이 두 줄에서 사라진다 (블록의 다른 줄 글로스는 이 항목 범위 밖).
+    for (const head of ['element totals', 'void cross']) {
+      expect(lineOf(out, head)).not.toMatch(/strong|weak|balanc|detached|attachment|empty/i)
+    }
+  })
+
+  it('P2 EN: 시각 미상 A 는 삼주 카운트, 적중 없으면 사실만', () => {
+    const out = formatSajuSynastry({ ...P2, lang: 'en' })
+    expect(lineOf(out, 'element totals')).toBe(
+      'element totals Wood 2 / Fire 1 / Earth 4 / Metal 4 / Water 3 · A: Wood 2 Fire 0 Earth 1 Metal 1 Water 2 · B: Wood 0 Fire 1 Earth 3 Metal 3 Water 1'
+    )
+    expect(lineOf(out, 'void cross')).toBe('void cross: A void 辰巳 · B void 辰巳 · no mutual hit')
+    expect(out).not.toMatch(/weak void signal|narrow spread|fairly balanced|needs balancing/)
+  })
+
+  it('P1/P2 KO: 같은 사실이 한글 음으로 남고 판정 꼬리는 없다', () => {
+    const k1 = formatSajuSynastry({ ...P1, lang: 'ko' })
+    expect(lineOf(k1, '오행 합산')).toBe(
+      '오행 합산 목0 화2 토6 금5 수3 · A 목0화2토2금3수1 · B 목0화0토4금2수2'
+    )
+    expect(lineOf(k1, '공망 cross')).toBe('공망 cross: A공망 신유 · B공망 자축 · A공망 → B 일지 유')
+    expect(k1).not.toMatch(/공허|초연|보완 필요|비교적 균형|일지·강|토 강|목 약/)
+    const k2 = formatSajuSynastry({ ...P2, lang: 'ko' })
+    expect(lineOf(k2, '오행 합산')).toBe(
+      '오행 합산 목2 화1 토4 금4 수3 · A 목2화0토1금1수2 · B 목0화1토3금3수1'
+    )
+    expect(lineOf(k2, '공망 cross')).toBe('공망 cross: A공망 진사 · B공망 진사 · 서로 적중 없음')
+  })
+
+  it('실명 라벨이면 공망 쌍·적중에 이름이 붙는다', () => {
+    const out = formatSajuSynastry({ ...P1, nameA: 'Mina', nameB: 'Joon', lang: 'en' })
+    expect(lineOf(out, 'void cross')).toBe(
+      'void cross: A·Mina void 申酉 · B·Joon void 子丑 · A·Mina void → B·Joon day-branch 酉'
+    )
+  })
+
+  it('stripAux 는 ` · ` 로 이은 사실 줄을 그대로 두고 괄호 글로스만 지운다', () => {
+    const facts = [
+      'element totals Wood 0 / Fire 2 / Earth 6 / Metal 5 / Water 3 · A: Wood 0 Fire 2 Earth 2 Metal 3 Water 1 · B: Wood 0 Fire 0 Earth 4 Metal 2 Water 2',
+      'void cross: A void 申酉 · B void 子丑 · A void → B day-branch 酉',
+      '오행 합산 목0 화2 토6 금5 수3 · A 목0화2토2금3수1 · B 목0화0토4금2수2',
+      '공망 cross: A공망 申酉 · B공망 子丑 · A공망 → B 일지 酉',
+    ].join('\n')
+    expect(stripAux(facts)).toBe(facts)
+    // 괄호 안에 둔 카운트는 지워진다 — 사실을 괄호에 넣으면 안 되는 이유(회귀 앵커).
+    expect(stripAux('element totals Wood 0 (A: Wood 0 / B: Wood 0)')).toBe('element totals Wood 0')
   })
 })

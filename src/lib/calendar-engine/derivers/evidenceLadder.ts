@@ -22,10 +22,16 @@ import { PLANET_KO } from '../data/planetNames'
 export type LadderScale = 'decadal' | 'yearly' | 'monthly' | 'daily'
 export type Lang = 'ko' | 'en'
 
-export interface EvidenceChip {
+interface EvidenceChip {
   /** 짧은 용어 라벨 — '정재', '금성 △ 금성' 등. */
   text: string
   source: 'saju' | 'astro'
+}
+
+/** 항성 이름 — EN 은 카탈로그 영문명, KO 는 한글명에서 글로스 괄호를 뗀 것. */
+interface RungStar {
+  en: string
+  ko: string
 }
 
 export interface EvidenceRung {
@@ -156,11 +162,177 @@ const POINT_KO_EXTRA: Record<string, string> = {
   IC: '천저점',
   Vertex: '버텍스',
 }
-const planetKoOr = (name: string, lang: Lang): string =>
+/** 행성·접점 표시명 — KO 는 한글(10행성·앵글·교점·소천체), EN 은 영문 키 그대로. */
+export const planetKoOr = (name: string, lang: Lang): string =>
   lang === 'ko' ? (PLANET_KO[name] ?? POINT_KO_EXTRA[name] ?? name) : name
+
+/** name 의 영문 행성/포인트 토큰만 한글로. 긴 키부터(‘True Node’ 가 ‘Node’ 보다
+ *  먼저) 치환해 부분겹침 방지. */
+function koPointTokens(name: string): string {
+  let t = name
+  const map: Array<[string, string]> = [
+    ...Object.entries(PLANET_KO),
+    ...Object.entries(POINT_KO_EXTRA),
+  ].sort((a, b) => b[0].length - a[0].length)
+  for (const [en, ko] of map) {
+    t = t.replace(new RegExp(`\\b${en}\\b`, 'g'), ko)
+  }
+  return t
+}
+
+/**
+ * 위계(dignity) 신호 — astro-dignity 추출기가 트랜짓 품위는 kind 'transit', 본명 Almuten
+ * 스냅샷은 kind 'natal-dignity'(정적 본명 — 사다리 입력에서 빠짐)로 낸다. evidence 를
+ * 뺀 월 셀에서도 module 은 남으므로 module(또는 id 접두)로 가린다.
+ */
+const isDignitySignal = (s: ActiveSignal): boolean =>
+  s.evidence?.module === 'astro-dignity' || s.id.startsWith('astro.dignity.')
+
+// ─── 신호 이름·id 읽기 — evidence 를 비운 월 셀에서도 살아남는 표지로 행성·기호를 복원 ───
+
+/** 트랜짓 이름의 어스펙트 기호 → 키 (astro-transit aspectSymbol 의 역). */
+const ASPECT_KEY_BY_SYMBOL: Readonly<Record<string, string>> = {
+  '☌': 'conjunction',
+  '☍': 'opposition',
+  '△': 'trine',
+  '□': 'square',
+  '✶': 'sextile',
+  '⚻': 'quincunx',
+  '⚺': 'semisextile',
+  Q: 'quintile',
+  bQ: 'biquintile',
+  '⚼': 'sesquiquadrate',
+}
+
+/**
+ * 어스펙트 키 → KO 이름 — v9 화면의 한 이름(결정 QA-5 '한 것에 한 이름'). STARS 보조 줄
+ * (calendar-view astroDetail) · 분야별 본문(dayDomains) · 사다리 결론(아래) · 시진별 달(toHourMoon)이
+ * 모두 이 표를 쓴다. 음역(컨정션 · 스퀘어 …)은 astro-transit aspectKorean 과 같다. 맨 '합' 은 쓰지
+ * 않는다 — 같은 화면의 사주 合 과 부딪친다(QA R-CA-4).
+ */
+export const ASPECT_KO: Readonly<Record<string, string>> = {
+  conjunction: '컨정션',
+  opposition: '어포지션',
+  trine: '트라인',
+  square: '스퀘어',
+  sextile: '섹스타일',
+  quincunx: '퀸컹스',
+  semisextile: '세미섹스타일',
+  quintile: '퀸타일',
+  biquintile: '바이퀸타일',
+  sesquiquadrate: '세스퀴쿼드러트',
+}
+
+/**
+ * 하늘에서 움직이는 행성이 아닌 점성 kind — 교차 키가 될 수 없는 집합(cross-activation
+ * NON_ACTIVE_ASTRO_KINDS)에 본명 품위 스냅샷을 더한 것.
+ */
+const NON_ACTIVE_ASTRO_KINDS: ReadonlySet<string> = new Set([
+  'eclipse',
+  'profection',
+  'zodiacal-releasing',
+  'planetary-hour',
+  'solar-arc',
+  'progression',
+  'progressed-moon',
+  'solar-return',
+  'lunar-return',
+  'natal-dignity',
+])
+
+/** 라이프사이클 마디 kind → 회귀하는 행성(astro-lifecycle EVENT_PLANET). 진행 달은 없음. */
+function lifecyclePlanet(event: string): string | undefined {
+  if (event.startsWith('progressed_')) return undefined
+  if (event.startsWith('jupiter_')) return 'Jupiter'
+  if (event.startsWith('saturn_')) return 'Saturn'
+  if (event.startsWith('uranus_')) return 'Uranus'
+  if (event.startsWith('neptune_')) return 'Neptune'
+  if (event.startsWith('pluto_')) return 'Pluto'
+  if (event.startsWith('chiron_')) return 'Chiron'
+  return undefined
+}
+
+const lifecycleKindOf = (s: ActiveSignal): string =>
+  typeof s.evidence?.detail?.event === 'string'
+    ? (s.evidence.detail.event as string)
+    : s.id.replace(/^astro\.lifecycle\./, '')
+
+/** 이름 머리의 천체 — 'True Node' 처럼 두 단어인 점도 받는다. */
+const KNOWN_BODIES = [
+  'True Node',
+  'North Node',
+  'South Node',
+  'Sun',
+  'Moon',
+  'Mercury',
+  'Venus',
+  'Mars',
+  'Jupiter',
+  'Saturn',
+  'Uranus',
+  'Neptune',
+  'Pluto',
+  'Chiron',
+  'Lilith',
+] as const
+function leadingBody(name: string): string | undefined {
+  return KNOWN_BODIES.find((b) => name === b || name.startsWith(`${b} `))
+}
+
+/**
+ * 점성 신호의 활성(하늘의) 행성 — evidence.planets[0](교차 추출기와 같은 키)이 있으면 그것,
+ * 없으면(월 셀) id·이름에서 복원. 하늘에서 움직이는 행성이 아닌 kind 는 undefined.
+ */
+function astroPlanetOf(s: ActiveSignal): string | undefined {
+  if (s.source !== 'astro' || NON_ACTIVE_ASTRO_KINDS.has(s.kind)) return undefined
+  if (s.kind === 'lifecycle') return lifecyclePlanet(lifecycleKindOf(s))
+  const fromEvidence = s.evidence?.planets?.[0]
+  if (fromEvidence) return fromEvidence
+  const m = /^astro\.(?:transit|dignity)\.([^|.]+)\|/.exec(s.id)
+  if (m) return m[1]
+  if (s.kind === 'moon-phase' || s.kind === 'void-of-course') return 'Moon'
+  return leadingBody(s.name)
+}
+
+/**
+ * 항성 합 신호 → 별 이름. evidence.detail(starName · starKorean)이 있으면 그것을, 월 셀처럼
+ * evidence 가 비었으면 id('astro.fixed-star.{Star}.{Planet}.{date}')와 이름
+ * ('Mars ☌ 레굴루스 (왕의 별)')에서 읽는다. 글로스 괄호('(왕의 별)')는 칩에 싣지 않는다(R-VC-3).
+ */
+function fixedStarName(s: ActiveSignal): RungStar | null {
+  if (s.kind !== 'fixed-star') return null
+  const detail = (s.evidence?.detail ?? {}) as { starName?: unknown; starKorean?: unknown }
+  const en =
+    (typeof detail.starName === 'string' && detail.starName) ||
+    /^astro\.fixed-star\.([^.]+)\./.exec(s.id)?.[1] ||
+    ''
+  if (!en) return null
+  const koRaw =
+    (typeof detail.starKorean === 'string' && detail.starKorean) ||
+    /☌\s*(.+)$/.exec(s.name)?.[1] ||
+    ''
+  const ko = koRaw.replace(/\s*[(（][^)）]*[)）]\s*$/, '').trim()
+  return { en, ko: ko && !/^[\x00-\x7F]+$/.test(ko) ? ko : en }
+}
+
+/**
+ * 위계 칩 — name 은 'Saturn 폴 (추락) in Aries' 처럼 한글 라벨이 박혀 있어 EN 칩·결론에
+ * 한글이 샜다. EN 은 english 머리('Saturn in Fall (Aries)'), KO 는 korean 에서 글로스
+ * 괄호를 뗀 짧은 라벨('토성 폴 (양자리)') — 별자리 괄호만 남겨 EN 과 짝을 맞춘다.
+ */
+function dignityChipText(s: ActiveSignal, lang: Lang): string {
+  if (lang === 'en') return (s.english ?? s.name).split(' — ')[0].trim()
+  if (!s.korean) return koPointTokens(s.name)
+  return s.korean
+    .replace(/\s*[(（][^)）]*[)）](?=\s*[(（])/g, '') // 마지막(별자리) 괄호 앞의 글로스 괄호
+    .replace(/\b5-tier\s+/g, '') // 본명 Almuten 라벨의 영문 토막
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+}
 
 /** 점성 지배신호 → 짧은 칩 라벨. transit 은 '금성 △ 금성', 그 외는 kind 라벨. */
 function astroChipText(s: ActiveSignal, lang: Lang): string {
+  if (isDignitySignal(s)) return dignityChipText(s, lang)
   if (s.kind === 'transit') {
     const planets = s.evidence?.planets
     const mark = ASPECT_MARK[s.evidence?.aspectType ?? ''] ?? '·'
@@ -168,21 +340,49 @@ function astroChipText(s: ActiveSignal, lang: Lang): string {
       return `${planetKoOr(planets[0], lang)} ${mark} ${planetKoOr(planets[1], lang)}`
     }
     // evidence 없으면 name('Venus △ Venus')의 영문 행성/포인트 토큰만 한글로.
-    // 긴 키부터(‘True Node’ 가 ‘Node’ 보다 먼저) 치환해 부분겹침 방지.
-    let t = s.name
-    if (lang === 'ko') {
-      const map: Array<[string, string]> = [
-        ...Object.entries(PLANET_KO),
-        ...Object.entries(POINT_KO_EXTRA),
-      ].sort((a, b) => b[0].length - a[0].length)
-      for (const [en, ko] of map) {
-        t = t.replace(new RegExp(`\\b${en}\\b`, 'g'), ko)
-      }
-    }
-    return t
+    return lang === 'ko' ? koPointTokens(s.name) : s.name
+  }
+  // 항성 합 — 'fixed star' 만 쓰면 어느 별인지 사라지고 행성 기호가 별처럼 읽혔다(R-VC-3).
+  // EN 은 영문 별 이름(이름 문자열엔 한글 별 이름이 박혀 있다), KO 는 한글 별 이름.
+  const star = fixedStarName(s)
+  if (star) {
+    const planet = astroPlanetOf(s)
+    const starText = lang === 'ko' ? star.ko : star.en
+    return planet ? `${planetKoOr(planet, lang)} ☌ ${starText}` : starText
   }
   return ASTRO_KIND_CHIP[lang][s.kind] ?? s.kind
 }
+
+// EN 결론 문장에선 각 기호를 말로 푼다(칩은 기호 유지) — 사다리 문장 줄의 '△' 가
+// 판정 기호 옆에서 기호처럼 읽혔다(FIX9b F10). 공백으로 떨어진 토큰만 바꿔 'Q' 등이
+// 이름 일부를 건드리지 않게 한다.
+const ASPECT_WORD_EN: Record<string, string> = {
+  '☌': 'conjunct',
+  '☍': 'opposite',
+  '△': 'trine',
+  '□': 'square',
+  '✶': 'sextile',
+  '⚻': 'quincunx',
+  '⚺': 'semisextile',
+  '⚼': 'sesquiquadrate',
+  Q: 'quintile',
+  bQ: 'biquintile',
+}
+const spellAspectsEn = (t: string): string =>
+  t
+    .split(' ')
+    .map((tok) => ASPECT_WORD_EN[tok] ?? tok)
+    .join(' ')
+// KO 결론도 같은 규칙(FIX9b F10 은 로케일을 가리지 않는다 · QA VC-7) — '달 □ 화성' → '달 스퀘어 화성'.
+// 말은 위 ASPECT_KO 한 표에서(기호 → 키 → 이름).
+const ASPECT_WORD_KO: Record<string, string> = Object.fromEntries(
+  Object.entries(ASPECT_KEY_BY_SYMBOL).map(([sym, key]) => [sym, ASPECT_KO[key] ?? key])
+)
+const spellAspectsKo = (t: string): string =>
+  t
+    .split(' ')
+    .map((tok) => ASPECT_WORD_KO[tok] ?? tok)
+    .join(' ')
 
 // 사주 결론 템플릿 — 전문어 0, 방향(부호)·시간층별. area/gloss 는 SIBSIN_DOMAIN.
 function sajuConclusion(sibsin: string, scale: LadderScale, polarity: number, lang: Lang): string {
@@ -203,7 +403,7 @@ function sajuConclusion(sibsin: string, scale: LadderScale, polarity: number, la
       const tail: Record<LadderScale, string> = {
         decadal: '긴 호흡의 시험대가 되는 10년',
         yearly: '올해 눌리기 쉬운 축',
-        monthly: '이달 삐걱이는 결',
+        monthly: '이달 걸리는 지점',
         daily: '오늘 조심할 지점',
       }
       return `${area} 쪽에 마찰 — ${tail[scale]}`
@@ -224,7 +424,8 @@ function sajuConclusion(sibsin: string, scale: LadderScale, polarity: number, la
     const tail: Record<LadderScale, string> = {
       decadal: 'a long-haul test over this 10-yr stretch',
       yearly: 'an axis that gets pressed this year',
-      monthly: 'a rough patch this month',
+      // 'a rough patch' 는 달 전체가 거칠다는 과장 — 한 축의 걸림으로 좁힌다(KO 짝 동일).
+      monthly: 'a sticking point this month',
       daily: 'a spot to watch today',
     }
     return `friction around ${area} — ${tail[scale]}`
@@ -236,8 +437,8 @@ function sajuConclusion(sibsin: string, scale: LadderScale, polarity: number, la
 function astroConclusion(s: ActiveSignal, scale: LadderScale, lang: Lang): string {
   const label = astroChipText(s, lang)
   return lang === 'ko'
-    ? `${label} 흐름이 ${SCALE_LABEL.ko[scale]}의 결을 잡아요`
-    : `${label} sets the tone for ${SCALE_LABEL.en[scale].toLowerCase()}`
+    ? `${spellAspectsKo(label)} 흐름이 ${SCALE_LABEL.ko[scale]}의 결을 잡아요`
+    : `${spellAspectsEn(label)} sets the tone for ${SCALE_LABEL.en[scale].toLowerCase()}`
 }
 
 /**
@@ -264,7 +465,14 @@ export function deriveEvidenceLadder(
     const sajuFallback = sajuPrimary
       ? undefined
       : pickDominant(inScale.filter((s) => s.source === 'saju' && s.polarity !== 0))
-    const astroDom = pickDominant(inScale.filter((s) => s.source === 'astro' && s.polarity !== 0))
+    // 점성 칩은 사주 결론과 같은 방향에서만 고른다 — 사주가 마찰(−)이라 말하는 칸에
+    // 더 무거운 길(+) 트랜짓 칩이 붙어 칩과 결론이 서로 반대말을 했다. 같은 부호 후보가
+    // 없으면 칩을 생략한다. 사주 결론이 중립(0)일 때만 예전처럼 부호 무관 최강(양보용).
+    const astroCands = inScale.filter((s) => s.source === 'astro' && s.polarity !== 0)
+    const sajuDir = sajuPrimary ? Math.sign(sajuPrimary.polarity) : 0
+    const astroDom = pickDominant(
+      sajuDir !== 0 ? astroCands.filter((s) => Math.sign(s.polarity) === sajuDir) : astroCands
+    )
 
     if (!sajuPrimary && !sajuFallback && !astroDom) continue
 

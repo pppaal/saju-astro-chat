@@ -266,7 +266,12 @@ function HourGraph({
         />
       ))}
       {hours.map((h, i) => {
-        const label = (ko ? h.when : h.whenEn).replace(/\s*\(.*\)/, '').trim()
+        // 축에는 창의 시작 시각만 — 실제 시계 창('05:32–07:32', O-2)을 최대 13칸 축에 다 쓰면
+        // 라벨끼리 겹친다. 절정 문장(rhythmPeaks)은 전체 창을 그대로 쓴다. 'a–b' 꼴이 아니면 그대로.
+        const label = (ko ? h.when : h.whenEn)
+          .replace(/\s*\(.*\)/, '')
+          .split('–')[0]
+          .trim()
         return (
           <text
             key={`t-${i}`}

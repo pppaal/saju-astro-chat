@@ -12,12 +12,14 @@ import { recordCounter, recordExternalCall } from '@/lib/metrics/index'
 import { sanitizeForXmlTagBoundary } from '@/lib/llm/promptSafety'
 import {
   MIN_MAX_TOKENS_ALWAYS_THINKING,
+  modelAlwaysThinks,
   modelRejectsSampling,
   modelSupportsPrefill,
   modelUsesServerFallback,
   pricingFor,
   resolveLlmPolicy,
   type LlmFeature,
+  type LlmPolicy,
   type ModelPricing,
 } from '@/lib/config/llm-policy'
 
@@ -73,7 +75,7 @@ function usageUsd(u: AnthropicUsage, p: ModelPricing): number {
  * 호출 1건의 USD. `usage.iterations` 가 있으면 시도별 합(각 시도를 그 시도의 모델 단가로),
  * 없으면 최상위 usage 를 응답 모델(없으면 요청 모델) 단가로.
  */
-function calculateUsdCost(
+function calculateCallUsd(
   usage: AnthropicUsageWithIterations | undefined,
   servedModel: string | undefined,
   requestedModel: string
@@ -88,7 +90,21 @@ function calculateUsdCost(
   return usageUsd(usage, pricingFor(servedModel ?? requestedModel))
 }
 
-export type ClaudeModel = 'claude-haiku-4-5-20251001' | 'claude-sonnet-4-6' | 'claude-opus-5-5'
+/**
+ * 호출 1건의 USD(지표용, main #1714 시그니처) — 캐시 쓰기 포함. TTL 별 내역이 있으면 그대로
+ * (5분 = input × 1.25, 1시간 = cacheWrite1h), 없으면 이 모듈의 cache_control 이 전부 1h 라
+ * 1h 로 본다. 단가는 llm-policy 의 pricingFor (표에 없는 모델은 최고 단가 — fail high).
+ */
+export function calculateUsdCost(model: string, usage: AnthropicUsage | undefined): number {
+  if (!usage) return 0
+  return usageUsd(usage, pricingFor(model))
+}
+
+export type ClaudeModel =
+  | 'claude-haiku-4-5-20251001'
+  | 'claude-sonnet-4-6'
+  | 'claude-sonnet-5-5'
+  | 'claude-opus-5-5'
 
 /** `output_config.effort` 값. effort 를 받는 모델만 보낸다 (기본 싼 모델은 400). */
 export type ClaudeEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
@@ -96,6 +112,7 @@ export type ClaudeEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 /** `output_config.effort` 를 받는 모델. 그 외 모델엔 effort 를 보내지 않는다. */
 const MODELS_WITH_EFFORT: ReadonlySet<string> = new Set<ClaudeModel>([
   'claude-sonnet-4-6',
+  'claude-sonnet-5-5',
   'claude-opus-5-5',
 ])
 
@@ -153,6 +170,22 @@ function effortConfig(
 ): { output_config?: { effort: ClaudeEffort } } {
   if (!effort || !MODELS_WITH_EFFORT.has(model)) return {}
   return { output_config: { effort } }
+}
+
+/**
+ * 정책의 thinking 'off' 를 `thinking: {type:'between_tools'}` 로 만든다 — `disabled` 를 400 으로
+ * 거부하는 모델의 "생각 끔" 값. 이 모델만 받고(다른 모델은 400 → 그 외엔 필드 생략 = 기존 body
+ * 그대로), `thinking` 안에 다른 필드를 둘 수 없으며, effort high 이하에서만 유효하다.
+ */
+const MODELS_WITH_BETWEEN_TOOLS: ReadonlySet<string> = new Set(['claude-sonnet-5-5'])
+const EFFORTS_ALLOWING_THINKING_OFF: ReadonlySet<string> = new Set(['low', 'medium', 'high'])
+function thinkingConfig(
+  model: string,
+  policy: Pick<LlmPolicy, 'thinking' | 'effort'>
+): { thinking?: { type: 'between_tools' } } {
+  if (policy.thinking !== 'off' || !MODELS_WITH_BETWEEN_TOOLS.has(model)) return {}
+  if (policy.effort && !EFFORTS_ALLOWING_THINKING_OFF.has(policy.effort)) return {}
+  return { thinking: { type: 'between_tools' } }
 }
 
 // 모델 선택의 진실 공급원은 src/lib/config/llm-policy.ts. 아래는 정책 표가
@@ -273,6 +306,7 @@ const CACHE_CONTROL_1H = { type: 'ephemeral' as const, ttl: '1h' as const }
 const MIN_CACHE_PREFIX_TOKENS: Record<string, number> = {
   'claude-haiku-4-5-20251001': 4096,
   'claude-sonnet-4-6': 1024,
+  'claude-sonnet-5-5': 512,
   'claude-opus-5-5': 512,
 }
 
@@ -383,9 +417,12 @@ interface AnthropicRequest {
 /**
  * callClaude / callClaudeStream 공용 요청 빌더 (모델 세대별 규칙을 한 곳에서).
  *
- * - 기존 모델: 헤더·body(키 순서 포함)가 기존과 바이트 단위로 같다.
- *   body = model, max_tokens, temperature, [output_config], [stream], system, messages
- * - 샘플링을 거부하는 세대(modelRejectsSampling): temperature 를 보내지 않고(옵션 무시),
+ * - 그 외 모델: 헤더·body(키 순서 포함)가 main(#1714)의 callClaude/callClaudeStream 과
+ *   바이트 단위로 같다.
+ *   body = model, max_tokens, [temperature], [output_config], [thinking], [stream], system, messages
+ *   샘플링을 거부하는 모델(modelRejectsSampling)엔 temperature 를 보내지 않고(옵션 무시),
+ *   thinking 은 정책 'off' + between_tools 모델일 때만 (thinkingConfig).
+ * - 항상 생각하는 세대(modelAlwaysThinks — 소셜 모델): temperature 를 보내지 않고(옵션 무시),
  *   output_config.effort 를 항상 명시(정책 미지정 ⇒ 'medium'), thinking 필드는 생략,
  *   max_tokens 는 최소 4000 (생각 토큰 여유). 서버측 fallback 모델이면
  *   `fallbacks: "default"` + 베타 헤더(캐시 베타와 콤마로 결합).
@@ -413,7 +450,7 @@ function buildAnthropicRequest(
   // 명시적 model 은 (deprecated) 호환을 위해 우선하되, 출력은 항상 정책 cap 으로 clamp.
   const policy = resolveLlmPolicy(feature)
   const model = explicitModel ?? policy.model
-  const alwaysThinking = modelRejectsSampling(model)
+  const alwaysThinking = modelAlwaysThinks(model)
   const cappedMaxTokens = Math.min(explicitMaxTokens, policy.maxOutputTokens)
   const maxTokens = alwaysThinking
     ? Math.max(MIN_MAX_TOKENS_ALWAYS_THINKING, cappedMaxTokens)
@@ -454,8 +491,9 @@ function buildAnthropicRequest(
     : {
         model,
         max_tokens: maxTokens,
-        temperature,
+        ...(modelRejectsSampling(model) ? {} : { temperature }),
         ...effortConfig(model, policy.effort),
+        ...thinkingConfig(model, policy),
         ...(mode.stream ? { stream: true } : {}),
         system,
         messages,
@@ -554,7 +592,7 @@ export async function callClaude(opts: CallClaudeOptions): Promise<CallClaudeRes
     : ''
   const servedModel = typeof data?.model === 'string' && data.model ? data.model : model
   const stopReason = typeof data?.stop_reason === 'string' ? data.stop_reason : null
-  const usd = calculateUsdCost(data?.usage, servedModel, model)
+  const usd = calculateCallUsd(data?.usage, servedModel, model)
 
   if (data?.usage) {
     const usage = data.usage
@@ -733,7 +771,9 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
       let outputTokens = 0
       let cacheReadTokens = 0
       let cacheCreateTokens = 0
+      let cacheCreation: AnthropicUsage['cache_creation'] = undefined
       let capturedStopReason: string | null = null
+      let refusalCategory: string | null = null
       try {
         while (true) {
           const { done, value } = await reader.read()
@@ -750,15 +790,15 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
             if (!dataLine) continue
             const json = dataLine.slice(6).trim()
             if (json === '[DONE]') continue
-            type StreamUsage = {
-              input_tokens?: number
-              output_tokens?: number
-              cache_read_input_tokens?: number
-              cache_creation_input_tokens?: number
-            }
+            type StreamUsage = AnthropicUsage
             let event: {
               type?: string
-              delta?: { text?: string; type?: string; stop_reason?: string }
+              delta?: {
+                text?: string
+                type?: string
+                stop_reason?: string
+                stop_details?: { category?: string | null } | null
+              }
               message?: { usage?: StreamUsage }
               usage?: StreamUsage
               error?: { type?: string; message?: string }
@@ -786,15 +826,29 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
               inputTokens = event.message.usage.input_tokens || 0
               cacheReadTokens = event.message.usage.cache_read_input_tokens || 0
               cacheCreateTokens = event.message.usage.cache_creation_input_tokens || 0
+              cacheCreation = event.message.usage.cache_creation
             } else if (event.type === 'message_delta') {
               if (event.usage) outputTokens = event.usage.output_tokens || 0
               // stop_reason 은 message_delta.delta.stop_reason 으로 옴.
               if (event.delta?.stop_reason) capturedStopReason = event.delta.stop_reason
+              if (event.delta?.stop_details) {
+                refusalCategory = event.delta.stop_details.category ?? null
+              }
             }
           }
         }
-        // 비용 + 캐시 모니터링
-        if (inputTokens || outputTokens || cacheReadTokens) {
+        // 안전 분류기 거절(refusal). 이어쓰기는 max_tokens 에서만 돌고, 빈 출력이면
+        // 소비자(claudeSSE)의 기존 빈 응답 경로가 처리한다 — 여기선 기록만.
+        if (capturedStopReason === 'refusal') {
+          logger.warn(`[${label}] Claude stream refusal`, {
+            model,
+            category: refusalCategory,
+            outputTokens,
+          })
+        }
+        // 비용 + 캐시 모니터링 — 비스트림 callClaude 와 같은 지표(USD 포함, 캐시 쓰기 포함).
+        // 상담사 두 라우트는 이 경로만 타므로 예전엔 usd_micro 가 아예 안 쌓였다.
+        if (inputTokens || outputTokens || cacheReadTokens || cacheCreateTokens) {
           const cacheable = cacheReadTokens + inputTokens
           const cacheHitRatio = cacheable > 0 ? cacheReadTokens / cacheable : 0
           logger.info(`[${label}] Claude stream usage`, {
@@ -812,10 +866,27 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
             model,
             label,
           })
+          const usd = calculateUsdCost(model, {
+            input_tokens: inputTokens,
+            output_tokens: outputTokens,
+            cache_read_input_tokens: cacheReadTokens,
+            cache_creation_input_tokens: cacheCreateTokens,
+            cache_creation: cacheCreation,
+          })
+          recordCounter('claude.cost.usd_micro', Math.round(usd * 1_000_000), { model, label })
           recordExternalCall('anthropic', model, 'success', 0, {
             input: inputTokens,
             output: outputTokens,
           })
+          if (usd > 0.1) {
+            logger.warn(`[${label}] Claude high-cost stream call`, {
+              model,
+              usd: usd.toFixed(4),
+              input: inputTokens,
+              output: outputTokens,
+              cacheCreate: cacheCreateTokens,
+            })
+          }
           if (cacheable > 2000 && cacheHitRatio < 0.05 && cacheCreateTokens === 0) {
             logger.warn(`[${label}] Claude stream cache miss on large prefix`, {
               cacheable,
@@ -857,7 +928,7 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
 // ── 도구 호출 루프용 Messages 호출 (소셜 어드민 에이전트) ────────────────────────
 // 기존 callClaude / callClaudeStream / buildAnthropicRequest 와 완전히 분리된 경로다 —
 // 기존 요청은 바이트 단위로 고정돼 있고(requestShape 테스트), 여기서 도구·콘텐츠 블록을
-// 다루는 요청을 따로 만든다. 공유하는 것은 돈 계산(calculateUsdCost)과 전송
+// 다루는 요청을 따로 만든다. 공유하는 것은 돈 계산(calculateCallUsd)과 전송
 // (fetchWithRetry, 엔드포인트, ClaudeApiError)뿐.
 
 /** cache_control — 이 클라이언트는 전부 1시간 TTL. */
@@ -915,7 +986,7 @@ export interface CallClaudeMessagesResult {
   outputTokens: number
   cacheReadTokens: number
   cacheCreationTokens: number
-  /** calculateUsdCost — usage.iterations 합 (fallback 시도 포함). */
+  /** calculateCallUsd — usage.iterations 합 (fallback 시도 포함). */
   usd: number
   /** usage.iterations 에 'fallback_message' 가 있으면 true. */
   fallbackRan: boolean
@@ -946,7 +1017,7 @@ function buildAnthropicMessagesRequest(
       ? Math.floor(opts.maxTokens)
       : policy.maxOutputTokens
   const capped = Math.min(requested, policy.maxOutputTokens)
-  const maxTokens = modelRejectsSampling(model)
+  const maxTokens = modelAlwaysThinks(model)
     ? Math.max(MIN_MAX_TOKENS_ALWAYS_THINKING, capped)
     : capped
   const timeoutMs =
@@ -1077,7 +1148,7 @@ export async function callClaudeMessages(
   const hasUsage = Boolean(
     usage && (typeof usage.input_tokens === 'number' || typeof usage.output_tokens === 'number')
   )
-  const usd = calculateUsdCost(usage, servedModel, model)
+  const usd = calculateCallUsd(usage, servedModel, model)
   const fallbackRan = Array.isArray(usage?.iterations)
     ? usage.iterations.some((it) => it?.type === 'fallback_message')
     : false

@@ -90,7 +90,21 @@ export async function GET(request: Request) {
         auth: true,
         locale: true,
         failCount: true,
-        user: { select: { profile: { select: { birthDate: true, tzId: true } } } },
+        // 본명 일주는 차트와 같은 함수로(출생시각·미상 플래그·경도·출생 타임존 — CRITIQUE H2).
+        user: {
+          select: {
+            profile: {
+              select: {
+                birthDate: true,
+                birthTime: true,
+                birthTimeUnknown: true,
+                latitude: true,
+                longitude: true,
+                tzId: true,
+              },
+            },
+          },
+        },
       },
       orderBy: { createdAt: 'asc' },
     })
@@ -112,8 +126,14 @@ export async function GET(request: Request) {
           // keyday 푸시(keyDay.ts)와 같은 기준으로 정렬.
           const tz = sub.user?.profile?.tzId || 'Asia/Seoul'
           const t = getNowInTimezone(tz)
+          const profile = sub.user?.profile
           const message = buildDailyFortuneMessage({
-            birthDate: sub.user?.profile?.birthDate ?? null,
+            birthDate: profile?.birthDate ?? null,
+            birthTime: profile?.birthTime ?? null,
+            birthTimeUnknown: profile?.birthTimeUnknown ?? null,
+            latitude: profile?.latitude ?? null,
+            longitude: profile?.longitude ?? null,
+            tzId: profile?.tzId ?? null,
             date: new Date(Date.UTC(t.year, t.month - 1, t.day)),
             locale,
           })
