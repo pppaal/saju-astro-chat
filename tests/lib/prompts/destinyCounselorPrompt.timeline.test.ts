@@ -13,7 +13,7 @@ const TIMELINE_EN =
 const TIMELINE_KO =
   "- 사주와 점성의 날짜 줄은 같은 타임라인(사용자 현지 날짜)이다. '언제' 질문엔 날짜로 직접 맞춰 보라."
 const B4_EN =
-  '- If [Meta] birthTimeUnknown=true: do not cite hour pillar / hour-based relations / ASC / MC / houses; iljin rows are valid. If birthCityUnknown=true: skip place-dependent claims.'
+  '- If [Meta] birthTimeUnknown=true: do not cite hour pillar / hour-based relations / ASC / MC / houses; iljin rows are valid. Offer once to add the hour pillar/ASC if they share a birth time. If birthCityUnknown=true: skip place-dependent claims.'
 // KO 프롬프트는 koStructuralLabels 를 거친다([Meta]→[메타], birthTimeUnknown=true→출생시간미상=참).
 const B4_KO = '이면 시주·시주 관계·ASC·MC·하우스 인용 금지; 일진 행은 유효.'
 

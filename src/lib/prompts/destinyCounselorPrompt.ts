@@ -105,13 +105,19 @@ const ASTRO_ONLY_SCOPE = bi(
  * 데이터를 가리키지 않게 한다. DAILY 는 오늘부터 14일(빠른 행성 정확각과 같은
  * 지평). 그 너머 근거는 실제로 보낸 블록만 가리킨다(점성 미선택이면 트랜짓·일식
  * 언급 X). '# 오늘' 머리줄에 보는 사람 현지 날짜가 따로 있으면 사용자의 '오늘'은
- * 그 날짜다.
+ * 그 날짜다. 월운을 인용하면 찍힌 시작일을 함께(O4).
  */
 const sajuDailyRule = (astro: boolean): Bilingual =>
   bi(
-    `- 일진/날짜 질문(오늘·내일·이번 주·다음 주 등)엔 ## 일진 블록(오늘부터 14일)의 그 날 간지(예: 乙丑)를 근거로 내 일간과 비교해 일상어로 답한다. 비견·식신 같은 십성 용어를 그대로 말하지 말 것. '# 오늘' 줄에 보는 사람 현지 날짜가 있으면 그게 사용자의 오늘. 14일 너머는 ## 향후 월운(월 단위)${astro ? '·트랜짓 정확각/정지 날짜·일식/월식' : ''}을 근거로 답하고, 그 날의 일진(일 간지)이 필요하면 "캘린더에서 더 정확히 볼 수 있어요"라고 안내.`,
-    `- For day/date questions (today, tomorrow, this week, next week), answer from that day's ganji in ## DAILY block (today + 13 days) (e.g. 乙丑), compared to the user's day-master, in plain language. Do not output raw ten-gods labels (Companion/Eating God etc.) verbatim. If # Today also shows a viewer's local date, that is the user's today. Beyond those 14 days, answer from ## MONTHS AHEAD (month level)${astro ? ', the transit exact/station dates and eclipses' : ''}; if that day's own ganji is needed, say it can be checked more precisely in the Calendar.`
+    `- 일진/날짜 질문(오늘·내일·이번 주·다음 주 등)엔 ## 일진 블록(오늘부터 14일)의 그 날 간지(예: 乙丑)를 근거로 내 일간과 비교해 일상어로 답한다. 비견·식신 같은 십성 용어를 그대로 말하지 말 것. '# 오늘' 줄에 보는 사람 현지 날짜가 있으면 그게 사용자의 오늘. 14일 너머는 ## 향후 월운(월 단위)${astro ? '·트랜짓 정확각/정지 날짜·일식/월식' : ''}을 근거로 답하고, 그 날의 일진(일 간지)이 필요하면 "캘린더에서 더 정확히 볼 수 있어요"라고 안내. 월운을 인용하면 찍힌 시작일도 말한다.`,
+    `- For day/date questions (today, tomorrow, this week, next week), answer from that day's ganji in ## DAILY block (today + 13 days) (e.g. 乙丑), compared to the user's day-master, in plain language. Do not output raw ten-gods labels (Companion/Eating God etc.) verbatim. If # Today also shows a viewer's local date, that is the user's today. Beyond those 14 days, answer from ## MONTHS AHEAD (month level)${astro ? ', the transit exact/station dates and eclipses' : ''}; if that day's own ganji is needed, say it can be checked more precisely in the Calendar. Cite a month pillar with its printed start date.`
   )
+
+/** 배우자성(O2) — 성별에 따른 십성 교리(판정 아님, 읽는 법). 사주가 포함될 때만. */
+const SPOUSE_STAR_RULE = bi(
+  `- 배우자성(연애·결혼 시기): gender F → 정관·편관, M → 정재·편재 기간.`,
+  `- Partner star (love/marriage timing): gender F → Direct Officer/Seven Killings periods; M → Direct/Indirect Wealth periods.`
+)
 
 /** The core rule list. Each entry is one bullet line, KO + EN paired. */
 const RULES: Bilingual[] = [
@@ -138,8 +144,8 @@ const RULES: Bilingual[] = [
   // 시간 미상 = 삼주 읽기(CONVENTIONS §5) — 일진은 날짜만으로 정해지므로 일진 행(년/월/일주
   // 관계)은 유효하다. 가려지는 건 시주·시주 관계·앵글·하우스뿐(B4).
   bi(
-    `- [Meta] birthTimeUnknown=true 이면 시주·시주 관계·ASC·MC·하우스 인용 금지; 일진 행은 유효. birthCityUnknown=true면 위치 의존 결론 금지.`,
-    `- If [Meta] birthTimeUnknown=true: do not cite hour pillar / hour-based relations / ASC / MC / houses; iljin rows are valid. If birthCityUnknown=true: skip place-dependent claims.`
+    `- [Meta] birthTimeUnknown=true 이면 시주·시주 관계·ASC·MC·하우스 인용 금지; 일진 행은 유효. 출생 시각을 알려 주면 시주·ASC 도 볼 수 있다고 한 번 제안 가능. birthCityUnknown=true면 위치 의존 결론 금지.`,
+    `- If [Meta] birthTimeUnknown=true: do not cite hour pillar / hour-based relations / ASC / MC / houses; iljin rows are valid. Offer once to add the hour pillar/ASC if they share a birth time. If birthCityUnknown=true: skip place-dependent claims.`
   ),
   bi(`- AI/모델/상담사 정체 노출 금지.`, `- Never reveal you're an AI / model / counselor system.`),
   bi(
@@ -248,7 +254,7 @@ function buildBlocks(sources: DestinySources): Bilingual[] {
   const ruleBullets = [
     ...(both ? FUSION_RULES : []),
     ...RULES,
-    ...(sources.saju ? [sajuDailyRule(sources.astro)] : []),
+    ...(sources.saju ? [sajuDailyRule(sources.astro), SPOUSE_STAR_RULE] : []),
   ]
   const blocks: Bilingual[] = [buildIntro(sources), TONE, GROUNDING]
   if (!both) blocks.push(sources.saju ? SAJU_ONLY_SCOPE : ASTRO_ONLY_SCOPE)
