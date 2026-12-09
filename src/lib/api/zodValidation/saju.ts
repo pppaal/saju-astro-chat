@@ -627,7 +627,9 @@ const counselorBirthGeoFields = {
   // 출생 tz — 잘못된 이름이면 요청을 거절하지 않고 무시한다(서버 resolver 가 좌표 → 기준 존으로
   // 넘어간다). 클라가 프로필 tz 를 그대로 싣기 시작해(H3) 옛 프로필의 이상한 값이 턴을 막으면 안 된다.
   timezone: timezoneSchema.optional().catch(undefined),
-  userTimezone: timezoneSchema.optional(),
+  // 기기 tz — 브라우저가 모르는 tz 를 'Etc/Unknown' 등으로 보고하면 매 턴이 422 였다(H7).
+  // 궁합 스키마처럼 버리고 서버가 출생 tz → 기준 존으로 '오늘'을 정한다(resolveUserTz).
+  userTimezone: timezoneSchema.optional().catch(undefined),
   latitude: latitudeSchema.optional(),
   longitude: longitudeSchema.optional(),
 }

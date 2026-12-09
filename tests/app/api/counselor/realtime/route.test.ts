@@ -153,6 +153,16 @@ describe('/api/counselor/realtime POST — 검증', () => {
     expect(mockStreamClaudeAsSSE).toHaveBeenCalledTimes(1)
   })
 
+  // H7 (live hotfix): Chromium 이 모르는 기기 tz 를 'Etc/Unknown' 으로 보고하면 예전엔 매 턴이
+  // 422 validation_failed 였다(궁합 상담은 같은 값을 버리고 진행). 이제 destiny 도 버리고 진행한다.
+  it("기기 tz 를 모르는 브라우저(userTimezone 'Etc/Unknown') → 422 가 아니라 정상 턴 (H7)", async () => {
+    const { POST } = await importRoute()
+    const res = await POST(makeReq({ ...realClientPayload, userTimezone: 'Etc/Unknown' }))
+    expect(res.status).toBe(200)
+    expect(mockStreamClaudeAsSSE).toHaveBeenCalledTimes(1)
+    expect(mockConsumeCredits).toHaveBeenCalledTimes(1)
+  })
+
   it("body.name 제공('다른 사람으로 보기') → 그 사람 이름으로 호명, DB 폴백 안 함", async () => {
     // 회귀: 예전엔 항상 getUserDisplayName(로그인 사용자)을 써서, 다른 사람을
     // 봐도 차트만 그 사람 거고 호명은 '나'였다. 이제 body.name 을 우선한다.
@@ -395,6 +405,11 @@ describe('/api/counselor/realtime — [Age today] 는 상담사 날짜 D 기준'
       userTimezone: 'Asia/Seoul',
     })
     expect(p).toContain('[Age today] 35 ')
+  })
+
+  it("기기 tz 가 'Etc/Unknown' 이면 무시 → 출생 tz(서울) 기준 → 36 (H7)", async () => {
+    const p = await agePrompt({ userTimezone: 'Etc/Unknown' })
+    expect(p).toContain('[오늘 기준 만나이] 36세 (한국 37세)')
   })
 
   it('시계는 한 번 — ensureCounselorContext 에 같은 now 를 5번째 인자로 넘긴다', async () => {
