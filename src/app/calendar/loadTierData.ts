@@ -147,16 +147,22 @@ export type BirthOverrideParse =
 
 /**
  * 출생지 이름이 없을 때의 상단 줄 라벨. 도시 미상 → '출생지 모름'(위치 의존 결론을 안 낸다),
- * 좌표만 있으면 출생 tz 의 도시 이름(예: America/New_York → New York).
+ * 좌표만 있으면 그 좌표(예: '32.72°N, 117.16°W'). 출생 tz 의 도시 이름을 출생지처럼 쓰지
+ * 않는다 — 샌디에이고 좌표가 'Los Angeles', 보스턴이 'New York', Etc/GMT+5 가 'GMT+5' 로
+ * 나왔다(calendar-fix 리뷰 5번). tz 는 날짜 기준 안내(MonthTier date-basis)에서 시간대로만.
  */
 export function placeFallbackLabel(
   cityUnknown: boolean,
-  timeZone: string | null | undefined,
+  coords: { latitude: number; longitude: number } | null | undefined,
   lang: 'ko' | 'en'
 ): string {
-  if (cityUnknown || !timeZone) return lang === 'en' ? 'Place unknown' : '출생지 모름'
-  const city = timeZone.split('/').pop()?.replace(/_/g, ' ')
-  return city || (lang === 'en' ? 'Place unknown' : '출생지 모름')
+  const unknown = lang === 'en' ? 'Place unknown' : '출생지 모름'
+  if (cityUnknown || !coords) return unknown
+  const { latitude: lat, longitude: lon } = coords
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return unknown
+  const deg = (v: number, pos: string, neg: string) =>
+    `${Math.abs(v).toFixed(2)}°${v < 0 ? neg : pos}`
+  return `${deg(lat, 'N', 'S')}, ${deg(lon, 'E', 'W')}`
 }
 
 /**
@@ -391,10 +397,8 @@ async function resolveBirthGuard(
       },
       timeUnknown: override.timeUnknown,
       // 장소 이름이 없으면 '서울'로 지어내지 않는다(감사 ui-run-06) — 도시 미상이면
-      // '출생지 모름', 좌표만 있으면 그 출생 tz 의 도시 이름.
-      place:
-        override.place ||
-        placeFallbackLabel(override.cityUnknown === true, override.timeZone, lang),
+      // '출생지 모름', 좌표만 있으면 그 좌표.
+      place: override.place || placeFallbackLabel(override.cityUnknown === true, override, lang),
       city: override.place || undefined,
       name: override.name || undefined,
     }
@@ -411,7 +415,7 @@ async function resolveBirthGuard(
     timeUnknown: resolved.timeUnknown,
     place:
       resolved.place ||
-      placeFallbackLabel(resolved.birth.birthCityUnknown === true, resolved.birth.timeZone, lang),
+      placeFallbackLabel(resolved.birth.birthCityUnknown === true, resolved.birth, lang),
     city: resolved.place || undefined,
     // 로그인 사용자의 CTA 링크에도 이름 — 링크에 출생 정보가 있으면 상담사는 /api/me/profile
     // 폴백을 건너뛰어(hasUrlBirthInfo) 이름 없이 세션을 열었다(calendar-fix 리뷰 4번).

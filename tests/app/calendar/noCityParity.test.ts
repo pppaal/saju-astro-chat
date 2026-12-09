@@ -52,8 +52,53 @@ describe('no birth city: calendar link = counselor fallback (consistency-03)', (
   })
 
   it('the place label never invents Seoul', () => {
-    expect(placeFallbackLabel(true, 'America/New_York', 'en')).toBe('Place unknown')
-    expect(placeFallbackLabel(true, 'Asia/Seoul', 'ko')).toBe('출생지 모름')
-    expect(placeFallbackLabel(false, 'America/Los_Angeles', 'en')).toBe('Los Angeles')
+    const nyc = { latitude: 40.7128, longitude: -74.006 }
+    expect(placeFallbackLabel(true, nyc, 'en')).toBe('Place unknown')
+    expect(placeFallbackLabel(true, { latitude: 37.5665, longitude: 126.978 }, 'ko')).toBe(
+      '출생지 모름'
+    )
+    expect(placeFallbackLabel(false, null, 'en')).toBe('Place unknown')
+  })
+
+  it('coordinates without a place name show the coordinates, never the tz city (review 5)', () => {
+    // 샌디에이고 좌표(tz America/Los_Angeles) — 예전엔 'Los Angeles' 라고 출생지처럼 적었다.
+    const sanDiego = { latitude: 32.7157, longitude: -117.1611, timeZone: 'America/Los_Angeles' }
+    expect(placeFallbackLabel(false, sanDiego, 'en')).toBe('32.72°N, 117.16°W')
+    // 보스턴(tz America/New_York) → 'New York' 아님. 남반구·동경도.
+    expect(placeFallbackLabel(false, { latitude: 42.3601, longitude: -71.0589 }, 'en')).toBe(
+      '42.36°N, 71.06°W'
+    )
+    expect(placeFallbackLabel(false, { latitude: -33.8688, longitude: 151.2093 }, 'ko')).toBe(
+      '33.87°S, 151.21°E'
+    )
+    for (const label of [
+      placeFallbackLabel(false, sanDiego, 'en'),
+      placeFallbackLabel(false, { latitude: 10, longitude: -75 }, 'en'),
+    ])
+      expect(label).not.toMatch(/Los Angeles|New York|GMT/)
+    expect(placeFallbackLabel(false, { latitude: Number.NaN, longitude: 1 }, 'en')).toBe(
+      'Place unknown'
+    )
+  })
+
+  it('a coordinates-only link puts the coordinates in the top line, not the tz city', () => {
+    const q = parseBirthOverrideQuery(
+      {
+        date: '1995-03-10',
+        time: '09:15',
+        gender: 'male',
+        lat: '32.7157',
+        lng: '-117.1611',
+        tz: 'America/Los_Angeles',
+      },
+      new Date('2026-12-09T20:00:00Z')
+    )
+    expect(q.kind).toBe('ok')
+    if (q.kind !== 'ok') return
+    expect(q.override.place).toBeFalsy()
+    expect(q.override.cityUnknown).not.toBe(true)
+    expect(placeFallbackLabel(q.override.cityUnknown === true, q.override, 'en')).toBe(
+      '32.72°N, 117.16°W'
+    )
   })
 })
