@@ -632,6 +632,46 @@ describe('Compatibility Counselor API - POST', () => {
   })
 
   // ----------------------------------------------------------
+  // H6 — a data source that failed to build is announced on the current turn
+  // ----------------------------------------------------------
+  describe('[Data note] when the saju synastry block failed to build (H6)', () => {
+    it('saju formatter throws → one EN data note before the question; charge unchanged', async () => {
+      const { formatSajuSynastry } = await import('@/lib/compatibility/sajuSynastryFormatter')
+      vi.mocked(formatSajuSynastry).mockImplementationOnce(() => {
+        throw new Error('INJECTED saju synastry failure')
+      })
+      await POST(
+        createRequest({
+          persons: validPersons,
+          lang: 'en',
+          sources: { saju: true, astro: false },
+          messages: [{ role: 'user', content: 'How are we this year?' }],
+        })
+      )
+      const arg = vi.mocked(streamClaudeAsSSE).mock.calls[0][0]
+      expect(arg.userPrompt).toContain(
+        '[Data note] Chart data is unavailable this turn — say so briefly and suggest asking again in a moment; do not invent saju or astrology.'
+      )
+      expect(arg.userPrompt.indexOf('[Data note]')).toBeLessThan(
+        arg.userPrompt.indexOf('How are we this year?')
+      )
+      expect(mockConsumeCredits).toHaveBeenCalledTimes(1)
+    })
+
+    it('healthy build → no data note', async () => {
+      await POST(
+        createRequest({
+          persons: validPersons,
+          lang: 'en',
+          messages: [{ role: 'user', content: 'How are we this year?' }],
+        })
+      )
+      const arg = vi.mocked(streamClaudeAsSSE).mock.calls[0][0]
+      expect(arg.userPrompt).not.toContain('[Data note]')
+    })
+  })
+
+  // ----------------------------------------------------------
   // Idempotent replay — serve cached answer, don't re-roll the LLM
   // ----------------------------------------------------------
   describe('Idempotent replay caching', () => {

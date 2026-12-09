@@ -106,3 +106,33 @@ export function buildScopeLine(sources: DestinySources, lang: CounselorLang): st
     ? `[Scope for THIS answer] Saju only. Even if astrology (planets, signs, houses) appeared earlier in this chat, do NOT continue it — answer using Saju (day master, five elements, ten gods, daeun, sewoon, iljin) only, and don't use astrology terms.\n\n`
     : `[이번 답변 범위] 사주만 사용. 이전 대화에 점성(행성·별자리·하우스)이 나왔더라도 지금은 이어가지 말고, 사주(일간·오행·십성·대운·세운·일진)만으로 답해. 점성 용어를 꺼내지 마.\n\n`
 }
+
+/**
+ * 이번 턴에 못 만든 데이터 소스를 알리는 한 줄(라이브 핫픽스 H6). 점성 절이나 사주 절이 빌드에
+ * 실패하면 컨텍스트에서 그 블록이 조용히 빠지는데, 범위 줄·시스템 프롬프트는 여전히 "두 시스템을
+ * 엮어라"라고 해 모델이 없는 데이터를 지어낼 수 있었다. 요청한 소스 중 빠진 것이 없으면 ''.
+ * 운명·궁합 상담사가 같은 문구를 쓴다(ko/en 짝).
+ */
+export function buildDataNote(
+  sources: DestinySources,
+  unavailable: ReadonlyArray<'saju' | 'astro'> | undefined,
+  lang: CounselorLang
+): string {
+  const missing = new Set((unavailable ?? []).filter((s) => sources[s]))
+  if (!missing.size) return ''
+  const sajuLeft = sources.saju && !missing.has('saju')
+  const astroLeft = sources.astro && !missing.has('astro')
+  if (sajuLeft && missing.has('astro')) {
+    return lang === 'en'
+      ? `[Data note] Astrology data is unavailable this turn — answer from saju only and say so briefly; do not invent astrology.\n\n`
+      : `[데이터 안내] 이번 턴엔 점성 데이터를 불러오지 못했다 — 사주만으로 답하고 그 점을 짧게 밝힐 것; 점성 내용을 지어내지 말 것.\n\n`
+  }
+  if (astroLeft && missing.has('saju')) {
+    return lang === 'en'
+      ? `[Data note] Saju data is unavailable this turn — answer from astrology only and say so briefly; do not invent saju.\n\n`
+      : `[데이터 안내] 이번 턴엔 사주 데이터를 불러오지 못했다 — 점성만으로 답하고 그 점을 짧게 밝힐 것; 사주 내용을 지어내지 말 것.\n\n`
+  }
+  return lang === 'en'
+    ? `[Data note] Chart data is unavailable this turn — say so briefly and suggest asking again in a moment; do not invent saju or astrology.\n\n`
+    : `[데이터 안내] 이번 턴엔 차트 데이터를 불러오지 못했다 — 그 점을 짧게 밝히고 잠시 뒤 다시 물어 달라고 안내할 것; 사주·점성 내용을 지어내지 말 것.\n\n`
+}

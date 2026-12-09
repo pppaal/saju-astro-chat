@@ -49,6 +49,49 @@ export interface CounselorBirthInput {
 /** 상담사 컨텍스트 *포맷* 버전 — 캐시 키의 vN. 조립 규칙이 바뀌면 올린다(CACHE_VERSIONING.md). */
 export const COUNSELOR_CTX_FORMAT_VERSION = 'v18'
 
+export type CounselorDataSource = 'saju' | 'astro'
+
+export interface CounselorContextResult {
+  stableContext: string
+  dailyContext: string
+  /**
+   * 요청했지만 이번 빌드에서 못 만든 소스(점성 throw → ['astro'], 빌드 전체 실패 → 요청한 전부).
+   * 라우트가 현재 턴에 [Data note] 한 줄로 알린다(라이브 핫픽스 H6). 정상 빌드면 필드 자체가 없다.
+   */
+  unavailable?: CounselorDataSource[]
+}
+
+/**
+ * 부분 실패 빌드는 60s 네거티브 TTL 로만 캐시된다. 그 1분 사이의 캐시 hit 도 무엇이 빠졌는지 알아야
+ * [Data note] 를 붙일 수 있어, *실패한 값에만* daily 캐시 값 앞에 이 표지 줄을 붙인다. 정상 값은
+ * 바이트 그대로(컨텍스트 출력 불변)이고, 표지는 반환 전에 떼어 낸다.
+ */
+const UNAVAILABLE_MARK = '#!unavailable:'
+
+function packDaily(daily: string, unavailable: CounselorDataSource[]): string {
+  return unavailable.length ? `${UNAVAILABLE_MARK}${unavailable.join(',')}\n${daily}` : daily
+}
+
+function unpackDaily(cached: string): { daily: string; unavailable: CounselorDataSource[] } {
+  if (!cached.startsWith(UNAVAILABLE_MARK)) return { daily: cached, unavailable: [] }
+  const nl = cached.indexOf('\n')
+  const head = cached.slice(UNAVAILABLE_MARK.length, nl < 0 ? undefined : nl)
+  const unavailable = head
+    .split(',')
+    .filter((s): s is CounselorDataSource => s === 'saju' || s === 'astro')
+  return { daily: nl < 0 ? '' : cached.slice(nl + 1), unavailable }
+}
+
+function contextResult(
+  stableContext: string,
+  dailyContext: string,
+  unavailable: CounselorDataSource[]
+): CounselorContextResult {
+  return unavailable.length
+    ? { stableContext, dailyContext, unavailable }
+    : { stableContext, dailyContext }
+}
+
 export interface CounselorMetaInput {
   birthDate: string
   /** 정규화된 'HH:MM'(시간 미상이면 앵커 — 출력엔 'unknown'). */
@@ -207,7 +250,7 @@ function birthFingerprint(b: CounselorBirthInput): string {
 // 인스턴스-로컬 map 이라 별도 인스턴스로 갈린 요청엔 안 닿지만(그 경우 기존과
 // 동일), 같은 인스턴스에선 빌드가 정확히 1회다. settle 시 제거 — 실패는 공유
 // 순간까지만이고 다음 호출은 새로 빌드한다(실패 캐싱 없음).
-const inFlightBuilds = new Map<string, Promise<{ stableContext: string; dailyContext: string }>>()
+const inFlightBuilds = new Map<string, Promise<CounselorContextResult>>()
 
 /**
  * 캐시 hit 이면 즉시 반환, miss 면 빌드 후 캐시하고 반환.
@@ -223,7 +266,7 @@ export async function ensureCounselorContext(
   // '오늘'(출생 tz 의 민용 날짜 — 보는 사람 날짜가 다르면 그것도 함께 적는다)을 정하는 순간.
   // 테스트·덤프·라우트가 한 번 읽은 시계를 그대로 넘길 수 있게 주입한다.
   now: Date = new Date()
-): Promise<{ stableContext: string; dailyContext: string }> {
+): Promise<CounselorContextResult> {
   // 시간 모름 → 정오 앵커(SSOT: birthTimeAnchor). 예전 '00:00' 앵커는 진태양시
   // 보정(-32분)으로 일주가 전날로 밀려, 상담사 LLM 이 통합리포트와 다른 사주를
   // 읽었다. '00:00' 입력도 미상으로 취급(프로필 저장 규약) — hourUnknown 판정과
@@ -297,7 +340,10 @@ export async function ensureCounselorContext(
     cacheGet<string>(dailyCtxKey),
   ])
   if (cachedStable && cachedDaily) {
-    return { stableContext: cachedStable, dailyContext: cachedDaily }
+    // 실패 값(60s)이면 표지를 떼고 무엇이 빠졌는지 함께 돌려준다(H6). 본문이 빈 실패 값은 예전처럼
+    // miss 로 보고 다시 빌드한다.
+    const { daily, unavailable } = unpackDaily(cachedDaily)
+    if (daily) return contextResult(cachedStable, daily, unavailable)
   }
 
   // miss — 같은 키의 빌드가 이미 돌고 있으면 합류(single-flight).
@@ -338,7 +384,7 @@ async function buildAndCacheContext(
     userTz: string
     sources: DestinySources
   }
-): Promise<{ stableContext: string; dailyContext: string }> {
+): Promise<CounselorContextResult> {
   const { stableCtxKey, dailyCtxKey, localNow, viewer, hourUnknown, cityUnknown, userTz, sources } =
     opts
   // 출생 tz 의 '오늘'(민용 날짜)을 실어 나르는 Date — buildDestinyContext 는 이 값의
@@ -382,6 +428,8 @@ async function buildAndCacheContext(
   let stableCtxBody = ''
   let dailyCtxBody = ''
   let buildFailed = false
+  // 요청했지만 못 만든 소스 — 라우트의 [Data note] 용(H6).
+  let unavailable: CounselorDataSource[] = []
   try {
     const split = await buildDestinyContext(
       {
@@ -404,9 +452,15 @@ async function buildAndCacheContext(
     dailyCtxBody = split.daily
     // 요청한 소스 중 하나가 조용히 실패(예: astro throw → 사주만 남음)했으면
     // 부분 결과다 — 30일 정본으로 굳히지 않고 아래 네거티브 TTL 로만 저장한다.
-    if (split.degraded) buildFailed = true
+    if (split.degraded) {
+      buildFailed = true
+      // buildDestinyContext 의 degraded 는 점성 절 throw 뿐이다(사주 throw 는 아래 catch).
+      unavailable = ['astro']
+    }
   } catch (err) {
     buildFailed = true
+    // 빌드 전체 실패 → [Meta] 만 남는다: 요청한 소스 전부가 빠졌다.
+    unavailable = (['saju', 'astro'] as const).filter((s) => sources[s])
     logger.warn('[counselorContextCache] destiny context build failed', {
       err: err instanceof Error ? err.message : String(err),
     })
@@ -426,7 +480,7 @@ async function buildAndCacheContext(
 
   await Promise.all([
     cacheSet(stableCtxKey, stableContext, stableTtl),
-    cacheSet(dailyCtxKey, dailyContext, dailyTtl),
+    cacheSet(dailyCtxKey, packDaily(dailyContext, unavailable), dailyTtl),
   ])
-  return { stableContext, dailyContext }
+  return contextResult(stableContext, dailyContext, unavailable)
 }

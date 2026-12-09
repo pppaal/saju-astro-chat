@@ -404,3 +404,60 @@ describe('/api/counselor/realtime — [Age today] 는 상담사 날짜 D 기준'
     expect((passed as Date).toISOString()).toBe('2026-05-15T03:00:00.000Z')
   })
 })
+
+// H6 (live hotfix) — when the astro (or saju) half fails to build, the context silently lacks it
+// while the scope line still says "use BOTH". The route now adds one [Data note] line to the
+// current turn. Charging is unchanged (the turn is still consumed once).
+describe('/api/counselor/realtime — [Data note] when a data source failed to build (H6)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockGetServerSession.mockResolvedValue({ user: { id: 'user-A' } })
+    mockRateLimit.mockResolvedValue({ allowed: true, headers: new Headers() })
+    mockCanUseCredits.mockResolvedValue({ allowed: true })
+    mockConsumeCredits.mockResolvedValue({ success: true })
+    mockKeyFor.mockReturnValue(null)
+    mockClaim.mockResolvedValue(true)
+    mockRelease.mockResolvedValue(undefined)
+    mockCacheGet.mockResolvedValue(null)
+    mockCacheSet.mockResolvedValue(undefined)
+    mockStreamClaudeAsSSE.mockResolvedValue(new NextResponse('stream-ok'))
+  })
+
+  const promptFor = async (unavailable: Array<'saju' | 'astro'> | undefined, lang = 'en') => {
+    mockEnsureCounselorContext.mockResolvedValue({
+      stableContext: 'stable',
+      dailyContext: 'daily',
+      ...(unavailable ? { unavailable } : {}),
+    })
+    const { POST } = await importRoute()
+    const res = await POST(makeReq({ ...realClientPayload, lang }))
+    expect(res.status).toBe(200)
+    return mockStreamClaudeAsSSE.mock.calls[0][0].userPrompt as string
+  }
+
+  it('astro failed → one EN line telling the model to answer from saju only', async () => {
+    const p = await promptFor(['astro'])
+    expect(p).toContain(
+      '[Data note] Astrology data is unavailable this turn — answer from saju only and say so briefly; do not invent astrology.'
+    )
+    // right after the scope line, before the question
+    expect(p.indexOf('[Data note]')).toBeGreaterThan(p.indexOf('[Scope for THIS answer]'))
+    expect(p.indexOf('[Data note]')).toBeLessThan(p.indexOf('직장운은?'))
+    expect(mockConsumeCredits).toHaveBeenCalledTimes(1)
+  })
+
+  it('KO pair', async () => {
+    const p = await promptFor(['astro'], 'ko')
+    expect(p).toContain('[데이터 안내] 이번 턴엔 점성 데이터를 불러오지 못했다')
+  })
+
+  it('whole build failed (saju + astro) → chart-data line', async () => {
+    const p = await promptFor(['saju', 'astro'])
+    expect(p).toContain('[Data note] Chart data is unavailable this turn')
+  })
+
+  it('healthy build → no data note (prompt unchanged)', async () => {
+    const p = await promptFor(undefined)
+    expect(p).not.toContain('[Data note]')
+  })
+})

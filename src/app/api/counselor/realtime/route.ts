@@ -47,6 +47,7 @@ import {
   resolveCounselorLang,
   resolveCounselorSources,
   buildScopeLine,
+  buildDataNote,
 } from '@/lib/destiny/counselorRequest'
 
 export const dynamic = 'force-dynamic'
@@ -271,10 +272,13 @@ export async function POST(req: NextRequest) {
 
   let stableContext: string
   let dailyContext: string
+  // 요청했지만 이번 빌드에서 못 만든 소스 — 현재 턴에 [Data note] 로 알린다(H6). 과금은 그대로.
+  let unavailableSources: Array<'saju' | 'astro'> | undefined
   try {
     const ctx = await ctxP
     stableContext = ctx.stableContext
     dailyContext = ctx.dailyContext
+    unavailableSources = ctx.unavailable
   } catch (err) {
     logger.error('[counselor/realtime] context compute failed', { err })
     return NextResponse.json({ error: 'cross_failed' }, { status: 500 })
@@ -494,7 +498,10 @@ export async function POST(req: NextRequest) {
     // 단일 소스든 둘 다든 현재 턴에 범위를 명시한다. 특히 "둘 다"는 직전 단일
     // 소스 답변을 recency 로 이어가지 않게 반드시 양시스템 지시를 박는다(시퀀스 버그).
     const scopeLine = buildScopeLine(sources, lang === 'en' ? 'en' : 'ko')
-    const userPrompt = `${dailyBlock}${metaLine}${scopeLine}${userPromptBody}`
+    // 점성/사주 절이 빌드에 실패했으면 범위 줄 바로 뒤에 한 줄로 알린다 — 범위 줄은 여전히
+    // "둘 다"라 이게 없으면 모델이 빠진 쪽을 지어낼 수 있었다(H6). 정상이면 ''.
+    const dataNote = buildDataNote(sources, unavailableSources, lang === 'en' ? 'en' : 'ko')
+    const userPrompt = `${dailyBlock}${metaLine}${scopeLine}${dataNote}${userPromptBody}`
 
     // If we charged for a new session but the stream delivers nothing (backend
     // error or empty completion), refund the credit so the user isn't billed for

@@ -43,7 +43,7 @@ const idemStore = createIdempotencyStore('compatibility-counselor')
 /** Current question cap (chars) — prior turns use sanitizePriorTurns' own cap (H5). */
 const MAX_QUESTION_CHARS = 2000
 
-import { resolveCounselorSources } from '@/lib/destiny/counselorRequest'
+import { resolveCounselorSources, buildDataNote } from '@/lib/destiny/counselorRequest'
 import { resolveViewerTimezone } from '@/lib/datetime/resolveTimezone'
 import { buildRelationToneBlock } from '@/lib/compatibility/counselor/relationConfig'
 import {
@@ -421,7 +421,7 @@ export async function POST(req: NextRequest) {
     // 참여자·[Meta]·사주/점성 synastry·composite·== Timing == 은 buildCompatCounselorContext
     // 가 만든다(라우트·덤프 하네스·정확도 테스트가 같은 함수). 날짜 의존 Timing 블록은 맨 끝 —
     // 안정 prefix 뒤에 붙어 하루 단위로만 바뀐다(compatTimingCache).
-    const { cachedUserContext } = await buildCompatCounselorContext({
+    const { cachedUserContext, unavailable } = await buildCompatCounselorContext({
       persons: persons as CompatContextPerson[],
       seeds: [person1Seed, person2Seed],
       viewerTz,
@@ -445,7 +445,10 @@ export async function POST(req: NextRequest) {
         ? `[호출자(질문자)] ${callerName} — 한국어로 답할 때 '${callerName}님'으로 호명한다.\n\n`
         : `[Caller] ${callerName} — address as 'Hi ${callerName},' naturally.\n\n`
       : ''
-    const userPrompt = `${callerLine}${userQuestion}`
+    // 사주/점성 블록이 빌드 실패로 빠졌으면 질문 앞에 한 줄로 알린다 — 시스템 프롬프트는 여전히
+    // 두 시스템을 쓰라고 해 모델이 빠진 쪽을 지어낼 수 있었다(H6). 정상이면 ''. 과금은 그대로.
+    const dataNote = buildDataNote(sources, unavailable, lang)
+    const userPrompt = `${callerLine}${dataNote}${userQuestion}`
 
     try {
       return await streamClaudeAsSSE({
