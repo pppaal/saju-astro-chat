@@ -801,6 +801,10 @@ export async function buildDestinyContext(
         longitude: lon,
         timeZone: tz,
         today,
+        // 보는 사람 날짜(다를 때만) — 달 줄의 '(오늘)' 표지를 그 날짜 기준으로 맞춘다(H4 후속).
+        viewerToday: viewer
+          ? `${viewer.day.year}-${pad(viewer.day.month)}-${pad(viewer.day.day)}`
+          : undefined,
         dayAnchor,
         chart,
         extraPoints,
@@ -1370,8 +1374,15 @@ function buildSajuSection(
   const oneDay = (date: string) => ({ start: date, end: date })
   const contains = (w: { startDate: string; endDate: string }, date: string) =>
     w.startDate <= date && date <= w.endDate
+  // '(오늘 시작)' 도 DAILY 의 (오늘)/(내일) 처럼 보는 사람 날짜를 따른다 — 창의 시작일은 출생 tz
+  // 날짜 그대로(한 시계), 표지만 사용자의 '오늘'에 맞춘다. 보는 사람 날짜가 다르고 시작일이 그
+  // 날짜가 아니면 표지 없이 'from <날짜>' 만 남는다(H4 후속 — 예전엔 LA 에서 보는 서울 출생자에게
+  // 같은 12-07 이 월운 줄에선 '오늘', DAILY 에선 '내일'이었다). 날짜가 같으면 예전과 동일.
+  const viewerIso = viewerDay
+    ? `${viewerDay.year}-${pad2(viewerDay.month)}-${pad2(viewerDay.day)}`
+    : todayIso
   const beganToday = (w: { startDate: string }) =>
-    w.startDate === todayIso ? L(' (오늘 시작)', ' (began today)') : ''
+    w.startDate === viewerIso ? L(' (오늘 시작)', ' (began today)') : ''
   const fromDate = (date: string) => L(` ${date}부터`, ` from ${date}`)
   const nextTag = (n: { stem: string; branch: string; startDate: string } | undefined) =>
     n

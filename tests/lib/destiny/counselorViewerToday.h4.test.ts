@@ -19,6 +19,7 @@ vi.mock('@/lib/cache/redis-cache', async (importOriginal) => {
 
 import { ensureCounselorContext } from '@/lib/destiny/counselorContextCache'
 import { buildDestinyCounselorPrompt } from '@/lib/prompts/destinyCounselorPrompt'
+import { formatTransitRows, type TransitRow } from '@/lib/destiny/counselorTiming'
 
 const NOW = new Date('2026-12-07T03:00:00Z')
 const SEOUL_BORN = {
@@ -84,6 +85,90 @@ describe('LA viewer of a Seoul-born user at 2026-12-07T03:00Z (H4)', () => {
     const rows = dailyRows(dailyContext)
     expect(rows[0]).toMatch(/^2026-12-07 Mon \(today\) /)
     expect(rows[1]).toMatch(/^2026-12-08 Tue \(tomorrow\) /)
+  })
+})
+
+// Review follow-up: the monthly '(began today)' marker and the transit Moon '(today)' row were still
+// put on the birth-tz date, so the same 12-07 read 'today' there and 'tomorrow' in DAILY.
+describe('every today marker in the daily block follows the viewer date (H4 follow-up)', () => {
+  const BOTH = { saju: true, astro: true }
+  /** Lines that call some date "today", other than the # Today header itself. */
+  const todayLines = (daily: string, re: RegExp) =>
+    daily
+      .split('\n')
+      .slice(1)
+      .filter((l) => re.test(l))
+
+  it('EN: exactly one line says today — the viewer-date DAILY row; month and Moon rows carry dates', async () => {
+    const { dailyContext } = await ensureCounselorContext(
+      { ...SEOUL_BORN, userTimezone: 'America/Los_Angeles' },
+      'user-h4-both-en',
+      'en',
+      BOTH,
+      NOW
+    )
+    const lines = todayLines(dailyContext, /\btoday\b/i)
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toMatch(/^2026-12-06 Sun \(today\) /)
+    // The month that began on the Seoul date 12-07 keeps its date, without a relative word.
+    expect(dailyContext).toMatch(/^Monthly 庚子 .* from 2026-12-07 · next /m)
+    // The Moon row (if the sky puts the Moon within 3°) is labelled by the date it was measured on.
+    for (const moon of dailyContext.split('\n').filter((l) => l.startsWith('  Moon(t) '))) {
+      expect(moon).toMatch(/ \(2026-12-07\)$/)
+    }
+  })
+
+  it('KO: exactly one line says 오늘 — the 12-06 DAILY row', async () => {
+    const { dailyContext } = await ensureCounselorContext(
+      { ...SEOUL_BORN, userTimezone: 'America/Los_Angeles' },
+      'user-h4-both-ko',
+      'ko',
+      BOTH,
+      NOW
+    )
+    const lines = todayLines(dailyContext, /오늘/)
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toMatch(/^2026-12-06 일 \(오늘\) /)
+    expect(dailyContext).toMatch(/^월운 庚子 .* 2026-12-07부터 · 다음 /m)
+  })
+
+  it('viewer in the birth zone: unchanged — the month still began today, the Moon row says today', async () => {
+    const { dailyContext } = await ensureCounselorContext(
+      { ...SEOUL_BORN, userTimezone: 'Asia/Seoul' },
+      'user-h4-both-seoul',
+      'en',
+      BOTH,
+      NOW
+    )
+    expect(dailyContext).toMatch(/^Monthly 庚子 .* from 2026-12-07 \(began today\) · next /m)
+    for (const moon of dailyContext.split('\n').filter((l) => l.startsWith('  Moon(t) '))) {
+      expect(moon).toMatch(/ \(today\)$/)
+    }
+  })
+})
+
+describe('formatTransitRows — Moon row label (H4 follow-up)', () => {
+  const moonRow = {
+    transit: 'Moon',
+    type: 'sextile',
+    natal: 'Sun',
+    orb: 0.2,
+    applying: true,
+  } as unknown as TransitRow
+
+  it('dated when the viewer date differs from the computed date', () => {
+    expect(formatTransitRows([moonRow], 'en', '2026-12-07', '2026-12-06')[1]).toMatch(
+      / \(2026-12-07\)$/
+    )
+    expect(formatTransitRows([moonRow], 'ko', '2026-12-07', '2026-12-06')[1]).toMatch(
+      / \(2026-12-07\)$/
+    )
+  })
+
+  it('(today) when the dates agree or no viewer date is given (unchanged)', () => {
+    expect(formatTransitRows([moonRow], 'en', '2026-12-07', '2026-12-07')[1]).toMatch(/ \(today\)$/)
+    expect(formatTransitRows([moonRow], 'en', '2026-12-07')[1]).toMatch(/ \(today\)$/)
+    expect(formatTransitRows([moonRow], 'ko', '2026-12-07')[1]).toMatch(/ \(오늘\)$/)
   })
 })
 

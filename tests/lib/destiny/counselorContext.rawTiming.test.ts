@@ -269,9 +269,14 @@ describe("one clock — the viewer's date labels the header, opens DAILY a day e
     expect(block[3]).toMatch(/^2026-12-08 Tue 丙辰 /)
     expect(daily).not.toContain("viewer's today")
     expect(block.at(-1)).toMatch(/^2026-12-20 Sun 戊辰 /)
-    // everything but the header and DAILY is the birth-tz reading — same as without a viewer
+    // everything but the header, DAILY and the relative '(began today)' marker is the birth-tz
+    // reading — same as without a viewer. The month began on the Seoul date 12-07, the viewer's
+    // tomorrow, so the viewer's context keeps the date and drops the marker (H4 follow-up).
     const plain = (await buildDestinyContext(A, DEC7, 'en', undefined, SAJU_ONLY)).daily
-    const cut = (t: string) => t.slice(t.indexOf('\n'), t.indexOf('## DAILY'))
+    expect(plain).toContain('from 2026-12-07 (began today) · next 辛丑')
+    expect(daily).toContain('Monthly 庚子 (Companion/Hurting Officer) from 2026-12-07 · next 辛丑')
+    const cut = (t: string) =>
+      t.slice(t.indexOf('\n'), t.indexOf('## DAILY')).replace(' (began today)', '')
     expect(cut(daily)).toBe(cut(plain))
   })
 
