@@ -63,9 +63,12 @@ function setupAdmin() {
   vi.mocked(prisma.bonusCreditPurchase.aggregate)
     .mockResolvedValueOnce({ _sum: { amount: 1000 } } as any) // issuedPaid
     .mockResolvedValueOnce({ _sum: { amount: 300 } } as any) // issuedFree
-    .mockResolvedValueOnce({ _sum: { remaining: 400 } } as any) // outstanding
+    .mockResolvedValueOnce({ _sum: { remaining: 400 } } as any) // outstandingPaid
+    .mockResolvedValueOnce({ _sum: { remaining: 70 } } as any) // outstandingFree
     .mockResolvedValueOnce({ _sum: { remaining: 50 } } as any) // expiredLost
-  vi.mocked(prisma.creditTransaction.aggregate).mockResolvedValue({ _sum: { amount: -620 } } as any)
+  // CONSUME −620, 서비스 오류 환급(REFUND) +13
+  vi.mocked(prisma.creditTransaction.aggregate).mockImplementation((async (args: any) =>
+    args.where.type === 'REFUND' ? { _sum: { amount: 13 } } : { _sum: { amount: -620 } }) as any)
   // 기본: 기간 내 환불 없음
   vi.mocked(findPackRefunds).mockResolvedValue(new Map())
 }
@@ -227,9 +230,27 @@ describe('GET /api/admin/revenue', () => {
     expect(data.credits).toEqual({
       issuedPaid: 1000,
       issuedFree: 300,
-      consumed: 620, // abs(-620)
-      outstanding: 400,
+      consumed: 607, // 순소비 = 620 − 오류 환급 13
+      consumedGross: 620,
+      serviceRefunded: 13,
+      outstanding: 470,
+      outstandingPaid: 400,
+      outstandingFree: 70,
       expiredLost: 50,
+    })
+    // 미사용 잔여는 유료/무료로 나누고, 만료시각이 지난 lot 은 뺀다.
+    const aggCalls = vi
+      .mocked(prisma.bonusCreditPurchase.aggregate)
+      .mock.calls.map((c) => (c[0] as any).where)
+    expect(aggCalls[2]).toMatchObject({
+      stripePaymentId: { not: null },
+      expired: false,
+      expiresAt: { gt: expect.any(Date) },
+    })
+    expect(aggCalls[3]).toMatchObject({
+      stripePaymentId: null,
+      expired: false,
+      expiresAt: { gt: expect.any(Date) },
     })
     // refunds 통계는 @/lib/admin/packRefunds(Stripe·관리자·셀프 환불) 기준.
     expect(data.refunds).toEqual({

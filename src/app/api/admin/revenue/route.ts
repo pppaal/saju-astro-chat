@@ -95,8 +95,16 @@ export const GET = withApiMiddleware(
             where: { stripePaymentId: null },
             _sum: { amount: true },
           }),
+          // 미사용 잔여 = 실제로 쓸 수 있는 lot(만료 표시 전 + 만료시각 전)만.
+          // 유료(환불 위험 부채)와 무료(보너스·추천·지급)를 나눠 홈의
+          // "미사용 구매 크레딧"(유료) 과 같은 정의를 쓴다. expiresAt 을 안 보면
+          // 만료 크론(15:00 UTC) 전까지 이미 만료된 lot 이 잔여로 남았다.
           prisma.bonusCreditPurchase.aggregate({
-            where: { expired: false },
+            where: { ...paidWhere, expired: false, expiresAt: { gt: now } },
+            _sum: { remaining: true },
+          }),
+          prisma.bonusCreditPurchase.aggregate({
+            where: { stripePaymentId: null, expired: false, expiresAt: { gt: now } },
             _sum: { remaining: true },
           }),
           prisma.bonusCreditPurchase.aggregate({
@@ -104,11 +112,18 @@ export const GET = withApiMiddleware(
             _sum: { remaining: true },
           }),
         ]),
-        // 기간 내 소비(CONSUME = 음수) 합계
-        prisma.creditTransaction.aggregate({
-          where: { type: 'CONSUME', createdAt: { gte: since } },
-          _sum: { amount: true },
-        }),
+        // 기간 내 소비(CONSUME = 음수)와 서비스 오류 환급(REFUND = 양수) 합계 —
+        // 순소비 = 소비 − 오류 환급.
+        Promise.all([
+          prisma.creditTransaction.aggregate({
+            where: { type: 'CONSUME', createdAt: { gte: since } },
+            _sum: { amount: true },
+          }),
+          prisma.creditTransaction.aggregate({
+            where: { type: 'REFUND', createdAt: { gte: since } },
+            _sum: { amount: true },
+          }),
+        ]),
         // 기간 내 크레딧팩 환불 — Stripe 대시보드·관리자·고객 셀프 환불 전부.
         // (예전엔 reason='stripe_refund' 만 봐서 관리자·셀프 환불이 순매출에서
         // 빠졌다. 기준은 @/lib/admin/packRefunds 참고. type='REFUND' 는 서비스
@@ -116,7 +131,11 @@ export const GET = withApiMiddleware(
         findPackRefunds({ since }),
       ])
 
-      const [paidAgg, freeAgg, outstandingAgg, expiredAgg] = economy
+      const [paidAgg, freeAgg, outstandingPaidAgg, outstandingFreeAgg, expiredAgg] = economy
+      const outstandingPaid = outstandingPaidAgg._sum.remaining ?? 0
+      const outstandingFree = outstandingFreeAgg._sum.remaining ?? 0
+      const consumedGross = Math.abs(consumeAgg[0]._sum.amount ?? 0)
+      const serviceRefunded = Math.abs(consumeAgg[1]._sum.amount ?? 0)
 
       // 환불된 결제의 팩 정가(KRW)를 매출에서 차감해 순매출(net)을 낸다.
       // 원구매 팩 크기를 정가로 환산(원구매 행이 없으면 회수 크레딧으로 대체).
@@ -201,8 +220,14 @@ export const GET = withApiMiddleware(
         credits: {
           issuedPaid: paidAgg._sum.amount ?? 0,
           issuedFree: freeAgg._sum.amount ?? 0,
-          consumed: Math.abs(consumeAgg._sum.amount ?? 0),
-          outstanding: outstandingAgg._sum.remaining ?? 0,
+          // 순소비(기간) = 소비 − 서비스 오류로 돌려준 크레딧
+          consumed: Math.max(0, consumedGross - serviceRefunded),
+          consumedGross,
+          serviceRefunded,
+          // 미사용 잔여(쓸 수 있는 lot) — 유료 + 무료
+          outstanding: outstandingPaid + outstandingFree,
+          outstandingPaid,
+          outstandingFree,
           expiredLost: expiredAgg._sum.remaining ?? 0,
         },
         // 기간 내 크레딧팩 환불 — count=환불 건수, krw=환불 정가 추정,

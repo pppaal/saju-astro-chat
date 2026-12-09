@@ -22,7 +22,11 @@ interface RevenueData {
     issuedPaid: number
     issuedFree: number
     consumed: number
+    consumedGross?: number
+    serviceRefunded?: number
     outstanding: number
+    outstandingPaid?: number
+    outstandingFree?: number
     expiredLost: number
   }
   refunds: {
@@ -312,20 +316,29 @@ export default function RevenueClient() {
             <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">
               크레딧 경제 (전체 누적, 소비는 기간 한정)
             </h2>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
               <Stat label="발행 (유료)" value={num(data.credits.issuedPaid)} hint="구매 크레딧" />
               <Stat label="발행 (무료)" value={num(data.credits.issuedFree)} hint="보너스·기프트" />
               {/* 소비만 윈도값(최근 N일) — 나머지 발행/잔여/만료는 전체 누적이라
                   섹션 제목에 한정 표기 + 라벨에 (기간) 을 붙여 오인 방지. */}
               <Stat
-                label="소비 (기간)"
+                label="순소비 (기간)"
                 value={num(data.credits.consumed)}
-                hint={`최근 ${days}일`}
+                hint={
+                  data.credits.consumedGross !== undefined
+                    ? `최근 ${days}일 · 소비 ${num(data.credits.consumedGross)} − 오류 환급 ${num(data.credits.serviceRefunded ?? 0)}`
+                    : `최근 ${days}일`
+                }
               />
               <Stat
-                label="미사용 잔여"
-                value={num(data.credits.outstanding)}
-                hint="만료 전 · 부채"
+                label="유료 미사용 (환불 위험)"
+                value={num(data.credits.outstandingPaid ?? data.credits.outstanding)}
+                hint="결제 후 미사용 · 만료 전"
+              />
+              <Stat
+                label="무료 미사용"
+                value={num(data.credits.outstandingFree ?? 0)}
+                hint="보너스·추천·지급 · 부채 아님"
               />
               <Stat label="만료 소멸" value={num(data.credits.expiredLost)} hint="미사용 만료" />
             </div>

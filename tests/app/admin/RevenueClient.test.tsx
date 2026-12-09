@@ -37,8 +37,12 @@ const REVENUE = {
   credits: {
     issuedPaid: 5000,
     issuedFree: 1200,
-    consumed: 3000,
+    consumed: 2987,
+    consumedGross: 3000,
+    serviceRefunded: 13,
     outstanding: 3200,
+    outstandingPaid: 2700,
+    outstandingFree: 500,
     expiredLost: 100,
   },
   refunds: { count: 2, krw: 50000, creditsRefunded: 80 },
@@ -70,6 +74,11 @@ describe('RevenueClient', () => {
     expect(q.getByText('₩450,000')).toBeInTheDocument()
     expect(q.getByText('$360.00')).toBeInTheDocument()
     expect(q.getByText('크레딧 경제 (전체 누적, 소비는 기간 한정)')).toBeInTheDocument()
+    // 유료(환불 위험) / 무료 미사용 분리 + 순소비
+    expect(q.getByText('유료 미사용 (환불 위험)')).toBeInTheDocument()
+    expect(q.getByText('2,700')).toBeInTheDocument()
+    expect(q.getByText('무료 미사용')).toBeInTheDocument()
+    expect(q.getByText('최근 30일 · 소비 3,000 − 오류 환급 13')).toBeInTheDocument()
     // Refund footnote.
     expect(q.getByText(/환불:/)).toBeInTheDocument()
   })
