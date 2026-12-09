@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useLatestRequest, isAbortError } from '../useLatestRequest'
+import { formatStripeAmount } from '../stripeAmount'
 
 type FailureStatus = 'failed' | 'processing' | 'stuck'
 
@@ -47,17 +48,7 @@ const FAILURE_STATUS: Record<FailureStatus, { text: string; cls: string }> = {
 
 // 환불 금액은 Stripe 최소 단위. 통화가 기록돼 있으면 그 통화로, 없으면 단위만 밝힌다.
 function minorAmount(amount: number | null, currency: string | null): string {
-  if (amount === null) return '금액 미기록'
-  if (!currency) return `${amount.toLocaleString('ko-KR')} (최소 단위, 통화 미기록)`
-  const cur = currency.toUpperCase()
-  const zeroDecimal = ['KRW', 'JPY', 'VND'].includes(cur)
-  try {
-    return new Intl.NumberFormat('en-US', { style: 'currency', currency: cur }).format(
-      zeroDecimal ? amount : amount / 100
-    )
-  } catch {
-    return `${amount} ${cur}`
-  }
+  return amount === null ? '금액 미기록' : formatStripeAmount(amount, currency ?? undefined)
 }
 
 function num(n: number): string {

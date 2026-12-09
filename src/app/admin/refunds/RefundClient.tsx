@@ -1,10 +1,12 @@
 'use client'
 
 import { useState } from 'react'
+import { formatStripeAmount } from '../stripeAmount'
 import { describeAdminError, type AdminErrorView } from '../adminErrorMessages'
 
 interface RefundResult {
   success: boolean
+  // 이름과 달리 원화가 아니라 Stripe 결제 통화의 최소 단위(USD 면 센트) 값이다.
   refundedKrw: number
   feeWithheld: number
   originalAmount: number
@@ -12,10 +14,8 @@ interface RefundResult {
   creditsRevoked: number
   alreadyUsedCredits: number
   feeSource: 'balance_transaction' | 'formula'
-}
-
-function formatKrw(n: number) {
-  return `₩${n.toLocaleString()}`
+  /** 결제 통화(소문자 ISO). API 가 내려줄 때만 — 지금은 기록되지 않는다. */
+  currency?: string
 }
 
 export default function RefundClient({
@@ -132,12 +132,16 @@ export default function RefundClient({
             <div className="font-semibold text-emerald-800">환불 완료</div>
             <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
               <dt className="text-emerald-700">원 결제액</dt>
-              <dd className="text-right font-mono">{formatKrw(result.originalAmount)}</dd>
+              <dd className="text-right font-mono">
+                {formatStripeAmount(result.originalAmount, result.currency)}
+              </dd>
               <dt className="text-emerald-700">차감(수수료)</dt>
-              <dd className="text-right font-mono">- {formatKrw(result.feeWithheld)}</dd>
+              <dd className="text-right font-mono">
+                - {formatStripeAmount(result.feeWithheld, result.currency)}
+              </dd>
               <dt className="text-emerald-700">실제 환불액</dt>
               <dd className="text-right font-mono font-semibold">
-                {formatKrw(result.refundedKrw)}
+                {formatStripeAmount(result.refundedKrw, result.currency)}
               </dd>
               <dt className="text-emerald-700">수수료 출처</dt>
               <dd className="text-right">
@@ -147,6 +151,12 @@ export default function RefundClient({
               <dd className="text-right">
                 {result.creditsRevoked} (이미 사용: {result.alreadyUsedCredits})
               </dd>
+              {!result.currency && (
+                <p className="col-span-2 text-[11px] text-emerald-700">
+                  금액은 Stripe 결제 통화의 최소 단위입니다(USD 면 센트: 999 = $9.99). 통화는 Stripe
+                  환불 상세에서 확인하세요.
+                </p>
+              )}
               <dt className="text-emerald-700">Stripe Refund ID</dt>
               <dd className="text-right break-all font-mono text-[11px]">
                 {result.stripeRefundId}
@@ -158,7 +168,7 @@ export default function RefundClient({
 
       <p className="mt-6 text-[12px] leading-relaxed text-stone-500">
         ※ Stripe 의 결제수수료는 환불 시 사장님께 돌려주지 않습니다. 그래서 환불액에서 미리 차감해
-        ±0원으로 정산합니다. (전자상거래법 7일 청약철회 — 디지털 미사용 한정, 부득이한 비용 차감
+        손익 ±0으로 정산합니다. (전자상거래법 7일 청약철회 — 디지털 미사용 한정, 부득이한 비용 차감
         가능)
       </p>
     </div>
