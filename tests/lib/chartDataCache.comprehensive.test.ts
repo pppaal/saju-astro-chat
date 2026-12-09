@@ -10,6 +10,10 @@ import {
   hasCachedData,
   cleanupExpiredCache,
 } from '@/lib/cache/chartDataCache'
+import { SAJU_ENGINE_VERSION } from '@/lib/saju/engineVersion'
+
+// birthKey 꼬리 — 사주 엔진 버전(CRITIQUE M4).
+const V = `_s${SAJU_ENGINE_VERSION}`
 
 // Mock logger
 vi.mock('@/lib/logger', () => ({
@@ -102,7 +106,7 @@ describe('chartDataCache', () => {
       )
       const savedData = JSON.parse(chartDataCall![1])
 
-      expect(savedData.birthKey).toBe('1990-01-15_10:30_37.5665_126.9780')
+      expect(savedData.birthKey).toBe(`1990-01-15_10:30_37.5665_126.9780${V}`)
     })
 
     it('should save advancedAstro data', () => {
@@ -130,7 +134,7 @@ describe('chartDataCache', () => {
 
     it('should load cached data when valid', () => {
       const sajuData = { dayMaster: '甲' }
-      const birthKey = '1990-01-15_10:30_37.5665_126.9780'
+      const birthKey = `1990-01-15_10:30_37.5665_126.9780${V}`
 
       // 캐시 키는 좌표까지 포함(= birthKey).
       mockSessionStorage[`destinyChartData_${birthKey}`] = JSON.stringify({
@@ -147,7 +151,7 @@ describe('chartDataCache', () => {
 
     it('should return null for expired cache', () => {
       const expiredTimestamp = Date.now() - 4000000 // More than 1 hour ago
-      const birthKey = '1990-01-15_10:30_37.5665_126.9780'
+      const birthKey = `1990-01-15_10:30_37.5665_126.9780${V}`
 
       mockSessionStorage['destinyChartData_1990-01-15_10:30'] = JSON.stringify({
         saju: { test: true },
@@ -173,7 +177,7 @@ describe('chartDataCache', () => {
     })
 
     it('should return null when no saju or astro data', () => {
-      const birthKey = '1990-01-15_10:30_37.5665_126.9780'
+      const birthKey = `1990-01-15_10:30_37.5665_126.9780${V}`
 
       mockSessionStorage['destinyChartData_1990-01-15_10:30'] = JSON.stringify({
         timestamp: Date.now(),
@@ -186,7 +190,7 @@ describe('chartDataCache', () => {
     })
 
     it('should fallback to legacy cache key', () => {
-      const birthKey = '1990-01-15_10:30_37.5665_126.9780'
+      const birthKey = `1990-01-15_10:30_37.5665_126.9780${V}`
 
       mockSessionStorage['destinyChartData'] = JSON.stringify({
         saju: { legacy: true },
@@ -219,7 +223,7 @@ describe('chartDataCache', () => {
 
   describe('hasCachedData', () => {
     it('should return true when valid cache exists', () => {
-      const birthKey = '1990-01-15_10:30_37.5665_126.9780'
+      const birthKey = `1990-01-15_10:30_37.5665_126.9780${V}`
 
       mockSessionStorage[`destinyChartData_${birthKey}`] = JSON.stringify({
         saju: { test: true },
@@ -239,7 +243,7 @@ describe('chartDataCache', () => {
     })
 
     it('should return false when cache has no saju or astro', () => {
-      const birthKey = '1990-01-15_10:30_37.5665_126.9780'
+      const birthKey = `1990-01-15_10:30_37.5665_126.9780${V}`
 
       mockSessionStorage['destinyChartData_1990-01-15_10:30'] = JSON.stringify({
         timestamp: Date.now(),
@@ -252,7 +256,7 @@ describe('chartDataCache', () => {
     })
 
     it('should return true when only astro data exists', () => {
-      const birthKey = '1990-01-15_10:30_37.5665_126.9780'
+      const birthKey = `1990-01-15_10:30_37.5665_126.9780${V}`
 
       mockSessionStorage[`destinyChartData_${birthKey}`] = JSON.stringify({
         astro: { sun: 'Aries' },

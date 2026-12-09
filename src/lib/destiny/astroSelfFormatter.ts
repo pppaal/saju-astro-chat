@@ -8,16 +8,26 @@
  *   3. Current transit aspects (오늘 행성 → natal)
  *   4. Profection (해 단위 house — 나이 % 12)
  *
- * dev 검증: scripts/destiny-counselor-lines-example.ts.
+ * skipAngles(= placeUnreliable: 출생시각 *또는* 출생지 미상) 면 모든 블록에서 앵글·앵글
+ * 파생점(행운점·버텍스)과 하우스를 뺀다 — 본명 위치·각, 항성 합, 트랜짓 대상, 일·월식
+ * 대상과 식점 하우스까지(placeMask 단일 판정, CALCULATION_SPEC §6, 재감사 AC-2·CNS-2).
+ *
+ * 검증: tests/lib/destiny/astroSelfFormatter.test.ts.
  */
 
 import { calculateTransitChart, findTransitAspects } from '@/lib/astrology/foundation/transit'
-import { extendChartWithExtraPoints } from '@/lib/astrology/foundation/extraPoints'
 import { findNatalAspects } from '@/lib/astrology/foundation/aspects'
 import { calculateSolarReturn, calculateLunarReturn } from '@/lib/astrology/foundation/returns'
 import { calculateSecondaryProgressions } from '@/lib/astrology/foundation/progressions'
 import { findFixedStarConjunctions } from '@/lib/astrology/foundation/fixedStars'
-import { findEclipseImpact, getUpcomingEclipses } from '@/lib/astrology/foundation/eclipses'
+import { isPlaceDependentPoint } from '@/lib/astrology/foundation/placeMask'
+import {
+  eclipseContacts,
+  eclipseHouseOf,
+  eclipseKindOf,
+  eclipseWindow,
+  expandChartWithPoints,
+} from '@/lib/destiny/eclipseRows'
 import type { NatalInput } from '@/lib/astrology/foundation/types'
 import { SIGN_KO_TO_EN } from '@/lib/astrology/signLabels'
 import { getDateComponentsInTimezone, getWeekdayInTimezone } from '@/lib/datetime'
@@ -25,22 +35,7 @@ import { getDateComponentsInTimezone, getWeekdayInTimezone } from '@/lib/datetim
 // 요일 ruler — Chaldean order의 day-of-week 매핑
 const DAY_RULER = ['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn'] as const
 // 0=일요일
-import type { AspectType, Chart, ExtraPoint, PlanetBase } from '@/lib/astrology/foundation/types'
-
-const SIGNS_KO = [
-  '양자리',
-  '황소자리',
-  '쌍둥이자리',
-  '게자리',
-  '사자자리',
-  '처녀자리',
-  '천칭자리',
-  '전갈자리',
-  '사수자리',
-  '염소자리',
-  '물병자리',
-  '물고기자리',
-] as const
+import type { AspectType, Chart } from '@/lib/astrology/foundation/types'
 
 const ASPECT_NAME: Record<AspectType, string> = {
   conjunction: 'Conjunction',
@@ -78,64 +73,13 @@ const PLANET_LABEL: Record<string, string> = {
 const sign = (ko: string) => SIGN_KO_TO_EN[ko] ?? ko
 const label = (name: string) => PLANET_LABEL[name] ?? name
 
-function orbToDegMin(orb: number): string {
-  const deg = Math.floor(orb)
-  const min = Math.round((orb - deg) * 60)
+/** 오브(도) → "D°MM'". 총 분을 먼저 반올림한 뒤 도로 올림 — 2.995° 는 "3°00'"
+ *  ("2°60'" 금지 — 감사 ASTRO-14). */
+export function orbToDegMin(orb: number): string {
+  const totalMin = Math.round(Math.abs(orb) * 60)
+  const deg = Math.floor(totalMin / 60)
+  const min = totalMin % 60
   return `${deg}°${String(min).padStart(2, '0')}'`
-}
-
-function extraToPlanet(name: string, ep: ExtraPoint | undefined): PlanetBase | null {
-  if (!ep) return null
-  return {
-    name,
-    longitude: ep.longitude,
-    sign: ep.sign,
-    degree: ep.degree,
-    minute: ep.minute,
-    formatted: ep.formatted,
-    house: ep.house,
-    retrograde: false,
-  }
-}
-
-/**
- * chart에 ExtraPoints + South Node 흡수해서 자세한 라인 출력 가능.
- */
-function expandChart(chart: Chart, latitude: number, longitude: number): Chart {
-  const jdUT = chart.meta?.jdUT
-  if (jdUT == null) return chart
-
-  const extras: PlanetBase[] = []
-  try {
-    const ex = extendChartWithExtraPoints(chart, jdUT, latitude, longitude)
-    for (const ep of [
-      extraToPlanet('Chiron', ex.chiron),
-      extraToPlanet('Lilith', ex.lilith),
-      extraToPlanet('PartOfFortune', ex.partOfFortune),
-      extraToPlanet('Vertex', ex.vertex),
-    ])
-      if (ep) extras.push(ep)
-  } catch {
-    /* skip */
-  }
-
-  const trueNode = chart.planets.find((p) => p.name === 'True Node')
-  if (trueNode) {
-    const southLon = (trueNode.longitude + 180) % 360
-    const signIdx = Math.floor(southLon / 30)
-    extras.push({
-      name: 'South Node',
-      longitude: southLon,
-      sign: SIGNS_KO[signIdx] as PlanetBase['sign'],
-      degree: Math.floor(southLon - signIdx * 30),
-      minute: 0,
-      formatted: '',
-      house: 0,
-      retrograde: false,
-    })
-  }
-
-  return { ...chart, planets: [...chart.planets, ...extras] }
 }
 
 export interface AstroSelfInput {
@@ -155,31 +99,52 @@ export interface AstroSelfInput {
    * 매 호출 calculateLunarReturn(무거운 ephemeris) 헛계산을 없앤다.
    */
   includeLunarReturn?: boolean
+  /**
+   * 현재 트랜짓 블록 계산 여부 — default true(하위호환). 운명상담사는 트랜짓 줄을
+   * counselorTiming(캘린더 astro-transit 추출기의 오브 창·접근/분리·정지)에서 따로 만들어,
+   * 같은 하늘을 두 번 계산하지 않게 false 로 넘긴다.
+   */
+  includeTransits?: boolean
+  /**
+   * 출생시각 미상 — 솔라 리턴 순간은 본명 태양 경도(시각 의존, 하루 ~1°)에서 정해지므로
+   * 시각을 모르면 SR 블록 자체를 내지 않는다. 출생지만 모르면(시각은 앎) SR 순간은 장소와
+   * 무관해 날짜만 싣고 차트(앵글·하우스)는 skipAngles 로 가린다(B3).
+   */
+  birthTimeUnknown?: boolean
   /** 섹션 헤더 라벨 — default '점성' (둘 사람 비교 시 'A 점성' / 'B 점성' 등) */
   label?: string
   /**
-   * 출생 도시 미상일 때 ASC/MC/houses 출력을 모두 생략한다.
-   * 이 값들은 정확한 출생 좌표 없이는 계산이 무의미한데, 그동안 default
-   * Seoul 좌표로 계산된 결과가 그대로 LLM 에 들어가 "위치 의존 결론
-   * 금지" 룰과 충돌하던 버그를 막기 위함.
+   * placeUnreliable(출생시각 또는 출생지 미상)일 때 ASC/MC·앵글 파생점(행운점·버텍스)·
+   * 하우스 출력을 모든 블록에서 생략한다 — 본명 위치·각, 항성 합, 트랜짓·일식의 본명 대상,
+   * 식점 하우스, SR/LR/진행 앵글, 프로펙션. 이 값들은 정오 앵커·존 기준점 좌표로 계산된
+   * 날조라 LLM 에 들어가면 [Meta] 의 "ASC/MC/하우스 인용 금지" 와 충돌한다(재감사 AC-2·CNS-2).
    */
   skipAngles?: boolean
 }
 
+/** 순간 at 의 timeZone 민용 날짜 'YYYY-MM-DD'. */
+function localDateIn(at: Date, timeZone: string): string {
+  const p = getDateComponentsInTimezone(at, timeZone)
+  return `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`
+}
+
 export async function formatAstroSelf(input: AstroSelfInput): Promise<string> {
   if (!input.chart) return ''
-  const chart = expandChart(input.chart, input.latitude, input.longitude)
+  const chart = expandChartWithPoints(input.chart, input.latitude, input.longitude)
   const skipAngles = !!input.skipAngles
-  const ANGLE_NAMES = new Set(['Ascendant', 'MC'])
+  // skipAngles 면 이 점이 낀 줄은 전부 뺀다(앵글 + 행운점·버텍스 — placeMask 단일 판정).
+  const masked = (name: string) => skipAngles && isPlaceDependentPoint(name)
   const out: string[] = [`== ${input.label ?? '점성'} ==`, '']
   if (skipAngles) {
-    out.push('# 출생지 미상 — house / Ascendant / MC 데이터 생략.')
+    out.push('# 출생시각·출생지 미상 — house / Ascendant / MC 데이터 생략.')
     out.push('')
   }
 
   // 행성 in 사인 (cityKnown 이면 ASC/MC + house 도 같이)
   out.push(skipAngles ? '[행성 in 사인]' : '[행성·angle in 사인 · house]')
-  const planetPoints = skipAngles ? chart.planets : [...chart.planets, chart.ascendant, chart.mc]
+  const planetPoints = skipAngles
+    ? chart.planets.filter((p) => !masked(p.name))
+    : [...chart.planets, chart.ascendant, chart.mc]
   for (const pl of planetPoints) {
     const houseStr = !skipAngles && pl.house > 0 ? `, House ${pl.house}` : ''
     out.push(
@@ -196,7 +161,7 @@ export async function formatAstroSelf(input: AstroSelfInput): Promise<string> {
   out.push(skipAngles ? '[Natal aspects — 행성 사이]' : '[Natal aspects — 행성·angle 사이]')
   const natalAspects = findNatalAspects(chart, { maxResults: 80 })
   for (const asp of natalAspects) {
-    if (skipAngles && (ANGLE_NAMES.has(asp.from.name) || ANGLE_NAMES.has(asp.to.name))) continue
+    if (masked(asp.from.name) || masked(asp.to.name)) continue
     const fromSign = signByName.get(asp.from.name) ?? '?'
     const toSign = signByName.get(asp.to.name) ?? '?'
     out.push(
@@ -213,7 +178,11 @@ export async function formatAstroSelf(input: AstroSelfInput): Promise<string> {
   try {
     const birthYear = input.natalInput?.year
     if (birthYear == null) throw new Error('no birth year for fixed-star precession')
-    const starConjs = findFixedStarConjunctions(chart, birthYear, 1.0).slice(0, 10)
+    const starConjs = findFixedStarConjunctions(chart, birthYear, 1.0, {
+      includeAngles: !skipAngles,
+    })
+      .filter((c) => !masked(c.planet))
+      .slice(0, 10)
     if (starConjs.length > 0) {
       out.push('[Fixed Stars — 본명 행성·angle ↔ 항성 합 (orb 1°)]')
       for (const c of starConjs) {
@@ -227,55 +196,84 @@ export async function formatAstroSelf(input: AstroSelfInput): Promise<string> {
     /* skip */
   }
 
-  // Current transit aspects
-  try {
-    const nowIso = (input.now ?? new Date()).toISOString()
-    const transitChart = await calculateTransitChart({
-      iso: nowIso,
-      latitude: input.latitude,
-      longitude: input.longitude,
-      timeZone: input.timeZone,
-    })
-    const transitAspects = findTransitAspects(
-      transitChart,
-      chart,
-      ['conjunction', 'sextile', 'square', 'trine', 'opposition'],
-      2.0
-    ).slice(0, 30)
-    if (transitAspects.length > 0) {
-      out.push(`[Current transits — 행성 (오늘) → natal, ${nowIso.slice(0, 10)}]`)
-      // transit chart의 행성 sign 매핑
-      const transitSignByName = new Map<string, string>()
-      for (const pl of [...transitChart.planets, transitChart.ascendant, transitChart.mc]) {
-        transitSignByName.set(pl.name, sign(pl.sign))
-      }
-      for (const asp of transitAspects) {
-        const fromSign = transitSignByName.get(asp.from.name) ?? '?'
-        const toSign = signByName.get(asp.to.name) ?? '?'
+  // Current transit aspects (includeTransits=false 면 건너뜀 — 상담사는 counselorTiming 에서 만든다)
+  if (input.includeTransits !== false)
+    try {
+      // 'Z' 가 붙은 절대 순간 — isoToJD 가 접미사를 존중하므로 사용자 tz 가 시각을
+      // 다시 해석하지 않는다(옛 경로는 UTC 를 현지 벽시계로 읽어 서울 9시간 이르게,
+      // LA 8시간 늦게 계산 — 감사 ASTRO-4). 운명상담사는 그 날짜의 출생 tz 정오
+      // (counselorDayAnchor — 캘린더 셀의 트랜짓 표본과 같은 순간)를 넘긴다(재감사 CNS-1).
+      const nowIso = (input.now ?? new Date()).toISOString()
+      const transitChart = await calculateTransitChart({
+        iso: nowIso,
+        latitude: input.latitude,
+        longitude: input.longitude,
+        timeZone: input.timeZone,
+      })
+      // placeUnreliable 면 본명 앵글·앵글 파생점을 대상으로 한 트랜짓은 날조 각이라 뺀다
+      // (findTransitAspects 는 본명 ASC·MC 를 늘 대상에 넣는다 — 재감사 AC-2·CNS-2).
+      const transitAspects = findTransitAspects(
+        transitChart,
+        chart,
+        ['conjunction', 'sextile', 'square', 'trine', 'opposition'],
+        2.0
+      )
+        .filter((asp) => !masked(asp.to.name))
+        .slice(0, 30)
+      if (transitAspects.length > 0) {
+        // 머리말 날짜는 그 순간의 차트 tz 날짜 — UTC 날짜(toISOString)는 UTC+12..+14 의
+        // 현지 정오에서 전날이다.
         out.push(
-          `${label(asp.from.name)} (transit) in ${fromSign} ${ASPECT_NAME[asp.type as AspectType] ?? asp.type} natal ${label(asp.to.name)} in ${toSign} (Orb: ${orbToDegMin(asp.orb)})`
+          `[Current transits — 행성 (오늘) → natal, ${localDateIn(new Date(nowIso), input.timeZone)}]`
         )
-      }
-      out.push('')
-    }
-  } catch {
-    /* skip — transit ephemeris 실패 시 */
-  }
-
-  // Eclipses — 다가오는 일식·월식 중 본명 차트에 임팩트 있는 것만
-  try {
-    const upcoming = getUpcomingEclipses(input.now ?? new Date(), 4)
-    if (upcoming.length > 0) {
-      const impacts = findEclipseImpact(chart, upcoming, 3.0).slice(0, 8)
-      if (impacts.length > 0) {
-        out.push('[Upcoming Eclipses — 본명 차트에 임팩트 (orb 3°)]')
-        for (const imp of impacts) {
+        // transit chart의 행성 sign 매핑
+        const transitSignByName = new Map<string, string>()
+        for (const pl of [...transitChart.planets, transitChart.ascendant, transitChart.mc]) {
+          transitSignByName.set(pl.name, sign(pl.sign))
+        }
+        for (const asp of transitAspects) {
+          const fromSign = transitSignByName.get(asp.from.name) ?? '?'
+          const toSign = signByName.get(asp.to.name) ?? '?'
           out.push(
-            `${imp.eclipse.type === 'solar' ? '일식' : '월식'} ${imp.eclipse.date} ${sign(imp.eclipse.sign)} ${imp.eclipse.degree}° ${imp.aspectType} ${label(imp.affectedPoint)} (House ${imp.house}, orb ${imp.orb.toFixed(2)}°)`
+            `${label(asp.from.name)} (transit) in ${fromSign} ${ASPECT_NAME[asp.type as AspectType] ?? asp.type} natal ${label(asp.to.name)} in ${toSign} (Orb: ${orbToDegMin(asp.orb)})`
           )
         }
         out.push('')
       }
+    } catch {
+      /* skip — transit ephemeris 실패 시 */
+    }
+
+  // Eclipses — 오늘(now 의 차트 tz 날짜)부터 12개월(끝 배타) 안의 일·월식 전부(최대 ECLIPSE_CAP).
+  // 줄마다 종류·정점 날짜·사인·도수와 본명 접촉(≤3°)을 싣고, 접촉이 없으면 'none' 으로 적는다 —
+  // 같은 해 것만 골라 12월엔 줄이 통째로 사라지던 것을 고친다(B2). 정점 순간은 차트 tz 의
+  // 민용 날짜로 바꾼다(캘린더 셀·사주 기간 줄과 같은 날짜 축). 판정은 싣지 않는다.
+  try {
+    const inWindow = eclipseWindow(input.now ?? new Date(), input.timeZone)
+    if (inWindow.length > 0) {
+      // placeUnreliable 면 본명 앵글·앵글 파생점 접촉을 빼고 식점 하우스도 적지 않는다 — 하우스는
+      // 폴백 커스프의 산물이다(재감사 AC-2·CNS-2). 하우스 미매칭(0)도 적지 않는다. 남교점은
+      // 북교점의 거울(합↔대립·사각↔사각)이라 같은 접촉을 두 번 싣지 않게 뺀다.
+      // 출생시각 미상이면 본명 달 접촉도 뺀다 — 달은 출생일 하루 ~13° 라 정오 앵커 orb 는 시각에
+      // 따라 0–7° 어디든 된다(트랜짓 줄과 같은 규칙). 하루 ≥0.5° 움직이는 빠른 점(태양·수성·금성·
+      // 화성)은 '~'(출생일 중 변동 — orb 근사)를 붙인다. 규칙은 eclipseRows(궁합과 공유).
+      const contactsOf = eclipseContacts(
+        chart,
+        inWindow.map(({ e }) => e),
+        { placeUnreliable: skipAngles, timeUnknown: !!input.birthTimeUnknown }
+      )
+      out.push('[Upcoming Eclipses — 12개월, 본명 접촉 (orb 3°)]')
+      for (const { e, day } of inWindow) {
+        const house = eclipseHouseOf(e, chart, skipAngles)
+        const houseStr = house > 0 ? ` (House ${house})` : ''
+        const contacts = (contactsOf.get(e) ?? []).map(
+          (c) => `${c.aspect} ${c.varies ? '~' : ''}${label(c.point)} ${c.orb.toFixed(2)}°`
+        )
+        out.push(
+          `${e.type === 'solar' ? '일식' : '월식'} ${day} ${eclipseKindOf(e)} ${sign(e.sign)} ${e.degree}°${houseStr}: ${contacts.length ? contacts.join('; ') : 'none'}`
+        )
+      }
+      out.push('')
     }
   } catch {
     /* skip */
@@ -291,24 +289,34 @@ export async function formatAstroSelf(input: AstroSelfInput): Promise<string> {
     const nowParts = getDateComponentsInTimezone(nowDate, input.timeZone)
     const nowYear = nowParts.year
     const nowMonth = nowParts.month // 1-12
-    try {
-      const sr = await calculateSolarReturn({
-        natal: input.natalInput,
-        year: nowYear,
-      })
-      out.push(`[Solar Return — ${nowYear}]`)
-      if (!skipAngles && sr.ascendant?.sign)
-        out.push(`Asc: ${sign(sr.ascendant.sign)} ${sr.ascendant.degree}°`)
-      if (!skipAngles && sr.mc?.sign) out.push(`MC: ${sign(sr.mc.sign)} ${sr.mc.degree}°`)
-      for (const pl of sr.planets) {
-        const houseStr = !skipAngles ? `, House ${pl.house}` : ''
+    // 지금 적용 중인 SR = 정확 순간이 now 이전인 마지막 회귀(B3). 달력 연도로 고르면 생일 전엔
+    // 아직 오지 않은 올해 SR(예: 12-31 생, 12-07 기준)을 실었다. 다음 SR 순간도 함께 —
+    // 둘 다 차트 tz 의 민용 날짜로. 시각 미상이면 회귀 순간 자체가 시각 의존이라 블록을 뺀다.
+    if (!input.birthTimeUnknown) {
+      try {
+        const natal = input.natalInput
+        const thisYear = await calculateSolarReturn({ natal, year: nowYear })
+        const reached = Date.parse(thisYear.exactReturnTime) <= nowDate.getTime()
+        const sr = reached ? thisYear : await calculateSolarReturn({ natal, year: nowYear - 1 })
+        const nextAt = reached
+          ? (await calculateSolarReturn({ natal, year: nowYear + 1 })).exactReturnTime
+          : thisYear.exactReturnTime
         out.push(
-          `${label(pl.name)} in ${sign(pl.sign)} ${pl.degree}°${houseStr}${pl.retrograde ? ' R' : ''}`
+          `[Solar Return — in force since ${localDateIn(new Date(sr.exactReturnTime), input.timeZone)}, next ${localDateIn(new Date(nextAt), input.timeZone)}]`
         )
+        if (!skipAngles && sr.ascendant?.sign)
+          out.push(`Asc: ${sign(sr.ascendant.sign)} ${sr.ascendant.degree}°`)
+        if (!skipAngles && sr.mc?.sign) out.push(`MC: ${sign(sr.mc.sign)} ${sr.mc.degree}°`)
+        for (const pl of sr.planets) {
+          const houseStr = !skipAngles ? `, House ${pl.house}` : ''
+          out.push(
+            `${label(pl.name)} in ${sign(pl.sign)} ${pl.degree}°${houseStr}${pl.retrograde ? ' R' : ''}`
+          )
+        }
+        out.push('')
+      } catch {
+        /* skip */
       }
-      out.push('')
-    } catch {
-      /* skip */
     }
     // includeLunarReturn=false 면 LR 계산 자체를 건너뛴다(상담사는 slim 이 어차피
     // LR 블록을 버려 소비처가 0). default true 로 다른 호출자 동작은 그대로.
@@ -348,16 +356,47 @@ export async function formatAstroSelf(input: AstroSelfInput): Promise<string> {
   // ── Secondary Progression — natalInput 있으면 ────────────────
   if (input.natalInput) {
     try {
-      const nowDate = input.now ?? new Date()
+      // 진행 목표일 = 그 순간의 차트 tz 날짜(UTC 날짜는 UTC+12..+14 정오에서 하루 이르다).
       const prog = await calculateSecondaryProgressions({
         natal: input.natalInput,
-        targetDate: nowDate.toISOString().slice(0, 10),
+        targetDate: localDateIn(input.now ?? new Date(), input.timeZone),
       })
       // 주요 행성만 (Sun~Mars + Asc + MC)
       const major = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars']
       const lines: string[] = []
+      // 출생시각 미상 — 진행 위치도 출생 순간에서 나오므로 정오 앵커 한 값이 아니라 출생일
+      // 00:00·23:59 로 진행한 두 값의 범위를 싣는다(본명 달 줄과 같은 규칙, 진행 달은 ~12° 폭).
+      const ranged = new Map<string, string>()
+      if (input.birthTimeUnknown) {
+        const targetDate = localDateIn(input.now ?? new Date(), input.timeZone)
+        const [early, late] = await Promise.all(
+          [
+            [0, 0],
+            [23, 59],
+          ].map(([hour, minute]) =>
+            calculateSecondaryProgressions({
+              natal: { ...input.natalInput!, hour, minute },
+              targetDate,
+            })
+          )
+        )
+        for (const name of ['Sun', 'Moon']) {
+          const a = early.planets.find((p) => p.name === name)
+          const b = late.planets.find((p) => p.name === name)
+          if (a && b)
+            ranged.set(
+              name,
+              `Progressed ${label(name)} range: ${sign(a.sign)} ${a.degree}°${String(a.minute).padStart(2, '0')}' – ${sign(b.sign)} ${b.degree}°${String(b.minute).padStart(2, '0')}'`
+            )
+        }
+      }
       for (const pl of prog.planets) {
         if (!major.includes(pl.name)) continue
+        const r = ranged.get(pl.name)
+        if (r) {
+          lines.push(r)
+          continue
+        }
         lines.push(
           `Progressed ${label(pl.name)}: ${sign(pl.sign)} ${pl.degree}°${pl.minute.toString().padStart(2, '0')}'${pl.retrograde ? ' R' : ''}`
         )

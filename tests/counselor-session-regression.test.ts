@@ -42,8 +42,9 @@ describe('운명상담사 (route.ts) — system prompt + cachedUserContext', () 
   })
 
   it('system prompt 에 [Meta] 룰 (#293)', () => {
-    expect(route).toMatch(/\[Meta\] 의 birthTimeUnknown=true.*인용 금지/)
-    expect(route).toMatch(/\[Meta\] has birthTimeUnknown=true/)
+    // B4(v15): '[Meta] birthTimeUnknown=true 이면 … 인용 금지; 일진 행은 유효' (옛 문구 '[Meta] 의 …').
+    expect(route).toMatch(/\[Meta\] (의 )?birthTimeUnknown=true.*인용 금지/)
+    expect(route).toMatch(/\[Meta\] (has )?birthTimeUnknown=true/)
   })
 
   it('system prompt 에 ||FOLLOWUP|| 마커 룰 (#306)', () => {
@@ -53,10 +54,14 @@ describe('운명상담사 (route.ts) — system prompt + cachedUserContext', () 
   })
 
   it('[Meta] 라인에 raw birthDate / birthTime / location / timezone (#306)', () => {
-    expect(route).toMatch(/\[Meta\] birthDate: \$\{body\.birthDate\}/)
+    // [Meta] 줄은 순수 헬퍼 buildCounselorMetaLines(m) 가 만든다(테스트 하네스 공용).
+    expect(route).toMatch(/\[Meta\] birthDate: \$\{(body|m)\.birthDate\}/)
     expect(route).toMatch(/birthTime: \$\{timeTag\}/)
     expect(route).toMatch(/location: \$\{locTag\}/)
-    expect(route).toMatch(/timezone: \$\{body\.timezone/)
+    // timezone 은 ensureCounselorContext 가 resolveBirthTimezone 으로 확정한 출생 tz
+    // (body.timezone → 출생 좌표 → 기준 존). 키·차트와 같은 값이 [Meta] 에 실린다.
+    expect(route).toMatch(/timezone: \$\{(tz|m\.timezone)\}/)
+    expect(route).toMatch(/const tz = body\.timezone \?\?/)
   })
 
   it('birthCityUnknown 시 위치 의존 결론 금지 — prompt rule (#298)', () => {
@@ -91,11 +96,12 @@ describe('운명상담사 (route.ts) — system prompt + cachedUserContext', () 
 })
 
 describe('궁합상담사 (route.ts) — system prompt + cachedUserContext', () => {
-  // 시스템 프롬프트는 buildCompatibilityCounselorPrompt(프롬프트 모듈)로 분리됨.
-  // route + 프롬프트 모듈 합집합을 grep 대상으로 둔다.
+  // 시스템 프롬프트는 buildCompatibilityCounselorPrompt(프롬프트 모듈)로, 컨텍스트 조립은
+  // buildCompatCounselorContext(LEAN+)로 분리됨. route + 두 모듈 합집합을 grep 대상으로 둔다.
   const route =
     read('app/api/compatibility/counselor/route.ts') +
-    read('lib/prompts/compatibilityCounselorPrompt.ts')
+    read('lib/prompts/compatibilityCounselorPrompt.ts') +
+    read('lib/compatibility/compatCounselorContext.ts')
 
   it('system prompt 에 "다정한 멘토" 톤 한 줄 (#306)', () => {
     expect(route).toMatch(/다정.*공감.*따뜻한 멘토/)

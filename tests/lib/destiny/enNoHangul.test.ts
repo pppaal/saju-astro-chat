@@ -49,9 +49,10 @@ describe('EN locale — no Hangul leaks', () => {
       '# 출생지 미상 — house / Ascendant / MC 데이터 생략.',
       '[Current transits — 행성 (오늘) → natal, 2026-06-29]',
       "Saturn (transit) in Aries Conjunction natal Sun in Aries 0°  Orb: 1°30'",
-      '[Upcoming Eclipses — 본명 행성·angle ↔ 항성]',
-      '일식 2026-08-12 Leo 20° conjunction Sun (House 5, orb 1.20°)',
-      '[Solar Return — 2026]',
+      '[Upcoming Eclipses — 12개월, 본명 접촉 (orb 3°)]',
+      '일식 2026-08-12 total Leo 20° (House 5): conjunction Sun 1.20°; square Lilith 2.10°',
+      '월식 2027-02-20 penumbral Virgo 1°: none',
+      '[Solar Return — in force since 2026-03-20, next 2027-03-20]',
       'Asc: Leo 12°',
       'Sun in Aries 0°, House 5',
       'Saturn in Cancer 4°, House 12',
@@ -61,6 +62,11 @@ describe('EN locale — no Hangul leaks', () => {
     ].join('\n')
     const out = slimAstroSelf(block, { locale: 'en', year: 2026 })
     expect(hangulHits(out), out).toEqual([])
+    // 한글 머리말 블록(일·월식·SR)이 버려진 게 아니라 영어로 다시 쓰였다
+    expect(out).toContain('2026-08-12 total solar Leo 20°: Sun [conjunction] 1.20°')
+    expect(out).toContain('2027-02-20 penumbral lunar Virgo 1°: none')
+    expect(out).toContain('solar return 2026-03-20 (in force')
+    expect(out).toContain('· next return 2027-03-20')
   })
 
   it('EN saju-only context is Hangul-free', async () => {

@@ -1,0 +1,545 @@
+/**
+ * Cross checks X1-X8 (lean-plus PLAN section 7) over the LEAN+ counselor contexts at the
+ * pinned instant:
+ *
+ *  X1  one clock: the same instant prints the same date string in saju and astro rows
+ *      (立春 2027 in the Annual line, in the 寅-month MONTHS AHEAD row, the 2027-02-06
+ *      annular eclipse row): Seoul cases print 2027-02-04 / 2027-02-07, Los Angeles prints
+ *      2027-02-03 / 2027-02-06.
+ *  X2  no year-less dates, no inclusive ends (`a~b`, `a..b`, "in orb to", "in force since").
+ *  X3  no duplicates: exact keys within and across the in-orb / fast / slow lists, eclipse
+ *      rows, MONTHS AHEAD vs the current month, repeated data lines.
+ *  X4  no verdict words in data rows (R7 list; compat adds the critic gap-16 words).
+ *  X5  the counselor request the routes send: model, no sampling params, effort inside
+ *      output_config, `thinking: {type: 'between_tools'}`, last message from the user, the
+ *      cached stable block byte-identical across turns and across two days; thinking deltas
+ *      never reach the user text.
+ *  X6  token budget (ctx-raw/tok.py formula) of system + stable + daily (destiny <= 5900 per
+ *      case) and system + cached pair block + first turn (compat <= 7000 per pair).
+ *  X7  masking: C (time unknown) prints no ASC/MC/house/hour tokens and no Moon degree
+ *      without `~`; B3 (city unknown) prints no houses, angles, Profection or ZR.
+ *  X8  determinism: two different system clocks with the same injected `now` produce
+ *      byte-identical contexts.
+ *
+ * @vitest-environment node
+ */
+import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest'
+
+vi.unmock('swisseph')
+vi.unmock('@/lib/astrology/foundation/ephe')
+
+const { describeRealEphemeris } = await import('../helpers/realEphemeris')
+const gates = await import('./lib/gates')
+const sky = await import('./lib/sky')
+const { CASES, DESTINY_IDS, COMPAT_IDS, PINNED_NOW } = await import('./lib/cases')
+const ctxLib = await import('./lib/contexts')
+const P = await import('./lib/parseLeanPlus')
+
+const run = gates.LEAN_PLUS_DESTINY ? describeRealEphemeris : describe.skip
+const runCompat = gates.LEAN_PLUS_COMPAT ? describeRealEphemeris : describe.skip
+
+const DAY_MS = 86_400_000
+const LICHUN_2027_NEAR = Date.parse('2027-02-04T00:00:00Z')
+const ANNULAR_2027 = Date.parse('2027-02-06T15:59:35Z')
+
+/** R7 verdict words (data rows only). */
+const VERDICT_R7 =
+  /\b(good|bad|lucky|unlucky|auspicious|inauspicious|favou?rable|unfavou?rable|strong match|magnetic(?: pull)?|harmonious|blessing|blessed|danger(?:ous)?|opportunit(?:y|ies)|pressure|fortunate|unfortunate|challenging|supportive|beneficial|harmful|positive|negative|ideal|worst|best)\b/i
+/** critic gap 16: compat verdict fields that must not come back in the new rows. */
+const VERDICT_GAP16 = /\b(bond|friction|balanced|strongest|weakest)\b|\(this year:/i
+/**
+ * Technical saju classifications that share a word with the lists above: the day-master
+ * strength band (`weak rooted · 5-band: balanced`) is a computed label, not a verdict.
+ */
+const stripTechnical = (s: string) =>
+  s
+    .replace(/\b(?:weak|strong|balanced)\s+(?:rooted|rootless)\b/g, '')
+    .replace(/5-band:\s*[\w-]+/g, '')
+
+const dataLines = (block: string) =>
+  block
+    .split('\n')
+    .filter((l) => l.trim() && !/^<\/?\w+>$/.test(l.trim()))
+    // the LEGEND explains notation; it is prompt-like text, not a data row
+    .filter((l, i, all) => {
+      const legendAt = all.findIndex((x) => x.trim() === '## LEGEND')
+      const legendEnd =
+        legendAt < 0 ? -1 : all.findIndex((x, j) => j > legendAt && /^(##|<\/)/.test(x.trim()))
+      return legendAt < 0 || i < legendAt || (legendEnd >= 0 && i >= legendEnd)
+    })
+
+async function destiny(id: string) {
+  const ctx = await ctxLib.buildCaseContext(id)
+  return {
+    ctx,
+    d: P.parseDestiny(ctx.stableContext, ctx.dailyContext),
+    body: CASES.destiny[id].body,
+  }
+}
+
+// ─── X1 ───
+run('X1 one clock: the same instant prints the same date string in saju and astro rows', () => {
+  for (const id of DESTINY_IDS) {
+    it(id, async () => {
+      const { d, body } = await destiny(id)
+      const tz = d.clockTz!
+      expect(tz, 'clock tz in the header').toBe(body.timezone)
+      const lichun = sky.crossingMs('Sun', 315, LICHUN_2027_NEAR, 3)
+      const lichunYmd = sky.ymdIn(lichun, tz)
+      const annularYmd = sky.ymdIn(ANNULAR_2027, tz)
+      // saju rows
+      expect(d.annual!.next!.from).toBe(lichunYmd)
+      const yinRow = d.monthsAhead.find((r) => r.pillar[1] === '寅')
+      expect(yinRow, '寅 month row').toBeTruthy()
+      expect(yinRow!.ymd).toBe(lichunYmd)
+      // astro rows
+      const ecl = d.eclipses.find((e) => e.kind === 'annular solar')
+      expect(ecl, 'annular eclipse row').toBeTruthy()
+      expect(ecl!.ymd).toBe(annularYmd)
+      // the literal values (a wrong zone on either side shows up here)
+      const seoul = tz === 'Asia/Seoul'
+      expect(lichunYmd).toBe(seoul ? '2027-02-04' : '2027-02-03')
+      expect(annularYmd).toBe(seoul ? '2027-02-07' : '2027-02-06')
+      // header today and the first DAILY row read the same clock
+      expect(d.today).toBe(sky.ymdIn(PINNED_NOW.getTime(), tz))
+      expect(d.daily[0].ymd).toBe(d.today)
+    })
+  }
+})
+
+// ─── X2 / X3 / X4 ───
+run('X2-X4 destiny: full dates, no duplicates, no verdict words', () => {
+  for (const id of DESTINY_IDS) {
+    describe(id, () => {
+      it('X2: every date has a year; periods end with the next start, not an inclusive end', async () => {
+        const { ctx } = await destiny(id)
+        const all = `${ctx.stableContext}\n${ctx.dailyContext}`
+        expect(P.bareShortDates(all)).toEqual([])
+        expect(P.inclusiveEnds(all)).toEqual([])
+        expect(all.match(/~\s?\d{4}-\d{2}-\d{2}/g) ?? [], 'approximate (~) dates').toEqual([])
+        expect(P.fullDates(ctx.dailyContext).length).toBeGreaterThan(40)
+      })
+
+      it('X3: no duplicated exact, eclipse, month or data row', async () => {
+        const { ctx, d } = await destiny(id)
+        expect(P.duplicates(P.exactKeys(d.fastExacts)), 'fast exacts').toEqual([])
+        expect(P.duplicates(P.exactKeys(d.slowExacts)), 'slow exacts').toEqual([])
+        // an exact printed on an in-orb row is not repeated in the fast/slow lists
+        const inOrb = new Set(P.exactKeys(d.transits))
+        const repeated = [...P.exactKeys(d.fastExacts), ...P.exactKeys(d.slowExacts)].filter((k) =>
+          inOrb.has(k)
+        )
+        expect(repeated, 'exacts repeated from in-orb rows').toEqual([])
+        expect(P.duplicates(d.eclipses.map((e) => `${e.ymd}|${e.kind}`)), 'eclipses').toEqual([])
+        expect(P.duplicates(d.monthsAhead.map((r) => r.ymd)), 'month rows').toEqual([])
+        expect(
+          d.monthsAhead.some((r) => r.ymd === d.monthly!.from),
+          'current month repeated'
+        ).toBe(false)
+        expect(d.stationLines, 'stations line').toBeLessThanOrEqual(1)
+        expect(
+          P.duplicates(d.stations.map((s) => `${s.body}|${s.kind}|${s.ymd}`)),
+          'stations'
+        ).toEqual([])
+        expect(P.duplicates(d.daily.map((r) => r.ymd)), 'DAILY rows').toEqual([])
+        const lines = dataLines(`${ctx.stableContext}\n${ctx.dailyContext}`).map((l) => l.trim())
+        expect(P.duplicates(lines.filter((l) => l.length > 12)), 'repeated data lines').toEqual([])
+      })
+
+      it('X4: no verdict words in the data rows', async () => {
+        const { ctx } = await destiny(id)
+        const hits = dataLines(`${ctx.stableContext}\n${ctx.dailyContext}`)
+          .map((l) => [l, VERDICT_R7.exec(stripTechnical(l))?.[0]] as const)
+          .filter(([, w]) => w)
+          .map(([l, w]) => `${w}: ${l.trim()}`)
+        expect(hits).toEqual([])
+      })
+    })
+  }
+})
+
+// ─── X5 ───
+interface CapturedBody {
+  model: string
+  temperature?: number
+  top_p?: number
+  top_k?: number
+  output_config?: { effort?: string }
+  thinking?: { type: string }
+  system: Array<{ type: string; text: string; cache_control?: unknown }>
+  messages: Array<{
+    role: string
+    content: string | Array<{ type: string; text: string; cache_control?: unknown }>
+  }>
+}
+
+const SSE = [
+  {
+    type: 'message_start',
+    message: {
+      usage: { input_tokens: 10, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
+    },
+  },
+  { type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '' } },
+  {
+    type: 'content_block_delta',
+    index: 0,
+    delta: { type: 'thinking_delta', thinking: 'PRIVATE-THINKING-TEXT' },
+  },
+  { type: 'content_block_delta', index: 0, delta: { type: 'signature_delta', signature: 'sig' } },
+  { type: 'content_block_stop', index: 0 },
+  { type: 'content_block_start', index: 1, content_block: { type: 'text', text: '' } },
+  { type: 'content_block_delta', index: 1, delta: { type: 'text_delta', text: 'Visible answer.' } },
+  { type: 'content_block_stop', index: 1 },
+  { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 5 } },
+  { type: 'message_stop' },
+]
+  .map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`)
+  .join('')
+
+function sseResponse(): Response {
+  const bytes = new TextEncoder().encode(SSE)
+  return new Response(
+    new ReadableStream({
+      start(c) {
+        c.enqueue(bytes)
+        c.close()
+      },
+    }),
+    { status: 200, headers: { 'content-type': 'text/event-stream' } }
+  )
+}
+
+async function drain(s: ReadableStream<string>): Promise<string> {
+  const r = s.getReader()
+  let out = ''
+  for (;;) {
+    const { done, value } = await r.read()
+    if (done) return out
+    out += value
+  }
+}
+
+function useCapturedFetch() {
+  const bodies: CapturedBody[] = []
+  const saved = process.env.ANTHROPIC_API_KEY
+  beforeAll(() => {
+    process.env.ANTHROPIC_API_KEY = 'test-placeholder-key'
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: unknown, init?: { body?: string }) => {
+        bodies.push(JSON.parse(String(init?.body)))
+        return sseResponse()
+      })
+    )
+  })
+  afterAll(() => {
+    vi.unstubAllGlobals()
+    if (saved === undefined) delete process.env.ANTHROPIC_API_KEY
+    else process.env.ANTHROPIC_API_KEY = saved
+  })
+  return bodies
+}
+
+function expectSonnet55Shape(b: CapturedBody) {
+  expect(b.model).toBe('claude-sonnet-5-5')
+  expect(b).not.toHaveProperty('temperature')
+  expect(b).not.toHaveProperty('top_p')
+  expect(b).not.toHaveProperty('top_k')
+  expect(b.output_config?.effort, 'effort inside output_config').toMatch(/^(low|medium|high)$/)
+  expect(b).not.toHaveProperty('effort')
+  expect(b.thinking).toEqual({ type: 'between_tools' })
+  expect(b.messages[b.messages.length - 1].role, 'last message (no assistant prefill)').toBe('user')
+  expect(b.system[0].cache_control, 'system block cached').toBeTruthy()
+}
+
+const firstBlock = (b: CapturedBody) => {
+  const c = b.messages[0].content
+  if (typeof c === 'string') throw new Error('first user message has no cached block')
+  return c[0]
+}
+
+run('X5 destiny: the Sonnet 5.5 request and the cached stable block', () => {
+  const bodies = useCapturedFetch()
+  const ID = 'D_seoul_late_zi'
+
+  it('turn 1 and turn 2 send the same stable bytes; day 2 rebuilds the same stable bytes', async () => {
+    const { callClaudeStream } = await import('@/lib/llm/claude')
+    const t1 = await ctxLib.buildDestinyRequest(ID)
+    const text1 = await drain(
+      await callClaudeStream({
+        systemPrompt: t1.system,
+        userPrompt: t1.user,
+        cachedUserContext: t1.stable,
+        feature: 'counselor.realtime',
+        maxTokens: 3500,
+        temperature: 0.7,
+        label: 'accuracy-x5',
+      })
+    )
+    // thinking deltas never reach the user
+    expect(text1).toBe('Visible answer.')
+    expect(text1).not.toContain('PRIVATE')
+
+    const t2 = await ctxLib.buildDestinyRequest(ID, 'And next month?')
+    await drain(
+      await callClaudeStream({
+        systemPrompt: t2.system,
+        userPrompt: t2.user,
+        cachedUserContext: t2.stable,
+        priorTurns: [
+          { role: 'user', content: 'What does this month look like for me?' },
+          { role: 'assistant', content: text1 },
+        ],
+        feature: 'counselor.realtime',
+        maxTokens: 3500,
+        temperature: 0.7,
+        label: 'accuracy-x5',
+      })
+    )
+    expect(bodies.length).toBe(2)
+    for (const b of bodies) expectSonnet55Shape(b)
+    const [b1, b2] = bodies
+    expect(firstBlock(b1).text).toBe(t1.stable)
+    expect(firstBlock(b1).cache_control, 'stable block cached').toBeTruthy()
+    expect(firstBlock(b2).text, 'stable bytes, turn 2').toBe(firstBlock(b1).text)
+    expect(b2.system[0].text, 'system bytes, turn 2').toBe(b1.system[0].text)
+    // the per-day block rides in the last user message, outside the cached prefix
+    expect(JSON.stringify(b1.messages[0].content)).toContain('<daily_context>')
+    expect(firstBlock(b1).text).not.toContain('<daily_context>')
+
+    // two days: a rebuild (fresh cache identity) at now + 1 day keeps the stable bytes
+    const day2 = await ctxLib.buildCaseContext(ID, {
+      now: new Date(PINNED_NOW.getTime() + DAY_MS),
+      fresh: 'day2',
+    })
+    expect(day2.stableContext, 'stable bytes, day 2').toBe(t1.stable)
+    const today2 = P.parseDestiny(day2.stableContext, day2.dailyContext).today
+    expect(today2).toBe(
+      sky.addDaysYmd(
+        P.parseDestiny(t1.stable, (await ctxLib.buildCaseContext(ID)).dailyContext).today!,
+        1
+      )
+    )
+  })
+})
+
+runCompat('X5 compat: the Sonnet 5.5 request and the cached pair block', () => {
+  const bodies = useCapturedFetch()
+  const ID = COMPAT_IDS[0]
+
+  it('turn 1 / turn 2 / day 2 keep the cached pair block bytes', async () => {
+    const { callClaudeStream } = await import('@/lib/llm/claude')
+    const t1 = await ctxLib.buildCompatRequest(ID)
+    const text = await drain(
+      await callClaudeStream({
+        systemPrompt: t1.system,
+        userPrompt: t1.user,
+        cachedUserContext: t1.cachedUserContext,
+        feature: 'compatibility.counselor',
+        maxTokens: 6500,
+        label: 'accuracy-x5-compat',
+      })
+    )
+    expect(text).toBe('Visible answer.')
+    await drain(
+      await callClaudeStream({
+        systemPrompt: t1.system,
+        userPrompt: 'And after that?',
+        cachedUserContext: t1.cachedUserContext,
+        priorTurns: [
+          { role: 'user', content: t1.user },
+          { role: 'assistant', content: text },
+        ],
+        feature: 'compatibility.counselor',
+        maxTokens: 6500,
+        label: 'accuracy-x5-compat',
+      })
+    )
+    for (const b of bodies) expectSonnet55Shape(b)
+    expect(firstBlock(bodies[1]).text).toBe(firstBlock(bodies[0]).text)
+    const day2 = await ctxLib.buildPairContext(ID, {
+      now: new Date(PINNED_NOW.getTime() + DAY_MS),
+      fresh: 'day2',
+    })
+    expect(day2.stable, 'birth-only blocks, day 2').toBe((await ctxLib.buildPairContext(ID)).stable)
+  })
+})
+
+// ─── X6 ───
+/**
+ * The budget covers what the context builders control, as ctx-raw/tok.py measured it:
+ * system + stable + `<daily_context>`. The route adds a fixed ~80-token tail on the first
+ * turn ([Age today] + scope line + the question); that full figure is reported alongside.
+ * 5600 → 5900: DAILY grew from 8 to 14 day rows to match the 14-day fast-exact horizon
+ * (grade fix F1, +6 rows ≈ +215 tokens, accepted by the blind-grade review), plus a few short
+ * prompt rules. No row was dropped to fit.
+ */
+const DESTINY_BUDGET = 5900
+run(`X6 destiny token budget (system + stable + daily) <= ${DESTINY_BUDGET}`, () => {
+  for (const id of DESTINY_IDS) {
+    it(id, async () => {
+      const r = await ctxLib.buildDestinyRequest(id)
+      const daily = (await ctxLib.buildCaseContext(id)).dailyContext
+      const tokens = P.estimateTokens(r.system + r.stable + daily)
+      const firstTurn = P.estimateTokens(r.system + r.stable + r.user)
+      expect(
+        tokens,
+        `${id}: ${tokens} tokens (first turn incl. route tail ${firstTurn})`
+      ).toBeLessThanOrEqual(DESTINY_BUDGET)
+      expect(firstTurn - tokens, 'route tail').toBeLessThan(150)
+    })
+  }
+})
+
+runCompat('X6 compat token budget (system + cached pair block + first turn) <= 7000', () => {
+  for (const id of COMPAT_IDS) {
+    it(id, async () => {
+      const r = await ctxLib.buildCompatRequest(id)
+      const tokens = P.estimateTokens(r.system + r.cachedUserContext + r.user)
+      expect(tokens, `${id}: ${tokens} tokens`).toBeLessThanOrEqual(7000)
+    })
+  }
+})
+
+// ─── X7 ───
+run('X7 masking', () => {
+  it('C (time unknown): no hour pillar, ASC/MC, houses, hour relations; the Moon only as a ~ range', async () => {
+    const { ctx, d } = await destiny('C_seoul_time_unknown')
+    const lines = dataLines(`${ctx.stableContext}\n${ctx.dailyContext}`).filter(
+      (l) => !l.startsWith('# ')
+    )
+    const all = lines.join('\n')
+    expect(d.natalPillars.hour ?? null).toBeNull()
+    expect(all).not.toMatch(/\b(ASC|MC|Vertex|Fortune)\b/)
+    expect(all).not.toMatch(/\bH\d{1,2}\b|eclipse@H/)
+    expect(
+      all.match(/\b\w+ \w+ (?:year|month|day)?,?hour\b/g) ?? [],
+      'hour relation tokens'
+    ).toEqual([])
+    expect(d.profection, 'Profection needs the ASC').toBeNull()
+    expect(d.zr, 'ZR needs the ASC').toBeNull()
+    // natal Moon: only the Moon~ range (with its noon value) and ~Moon targets
+    for (const l of lines.filter(
+      (x) => /\bMoon\b/.test(x) && !/Moon\(t\)/.test(x.replace(/~Moon|Moon~|P-Moon~?/g, ''))
+    )) {
+      const rest = l.replace(/~Moon|Moon~|P-Moon~?|Moon\(t\)/g, '')
+      expect(rest, l).not.toMatch(/\bMoon\b/)
+    }
+    for (const t of [...d.transits, ...d.fastExacts, ...d.slowExacts].filter(
+      (x) => x.target === 'Moon'
+    ))
+      expect(t.targetVaries, t.raw).toBe(true)
+    for (const e of d.eclipses)
+      for (const c of e.contacts)
+        if (c.target.replace('~', '') === 'Moon') expect(c.target, e.raw).toBe('~Moon')
+    expect(d.progression ?? '').toMatch(/P-Moon~/)
+  })
+
+  it('B3 (city unknown): no houses, angles, Profection, ZR', async () => {
+    const { ctx, d } = await destiny('B3_la_city_unknown')
+    const all = dataLines(`${ctx.stableContext}\n${ctx.dailyContext}`)
+      .filter((l) => !l.startsWith('# '))
+      .join('\n')
+    expect(all).not.toMatch(/\b(ASC|MC|Vertex|Fortune)\b/)
+    expect(all).not.toMatch(/\bH\d{1,2}\b|eclipse@H/)
+    expect(d.profection).toBeNull()
+    expect(d.zr).toBeNull()
+  })
+
+  it('A and D (time and place known) keep houses, Profection and ZR (the masks are not global)', async () => {
+    for (const id of ['A_seoul_known', 'D_seoul_late_zi']) {
+      const { d } = await destiny(id)
+      expect(d.profection, id).not.toBeNull()
+      expect(d.zr, id).not.toBeNull()
+      expect(d.natalPillars.hour, id).toMatch(/^[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]$/)
+    }
+  })
+})
+
+// ─── X8 ───
+run('X8 determinism: two system clocks, same injected now, byte-identical contexts', () => {
+  for (const id of DESTINY_IDS) {
+    it(id, async () => {
+      const a = await ctxLib.buildCaseContext(id, {
+        systemTime: new Date('2031-03-03T12:00:00Z'),
+        fresh: 'x8a',
+      })
+      const b = await ctxLib.buildCaseContext(id, {
+        systemTime: new Date('2019-07-01T00:00:00Z'),
+        fresh: 'x8b',
+      })
+      expect(a.stableContext).toBe(b.stableContext)
+      expect(a.dailyContext).toBe(b.dailyContext)
+      const base = await ctxLib.buildCaseContext(id)
+      expect(a.dailyContext).toBe(base.dailyContext)
+    })
+  }
+})
+
+runCompat('X1-X4, X7, X8 compat', () => {
+  for (const id of COMPAT_IDS) {
+    describe(id, () => {
+      it('X1: one viewer clock for saju and astro rows', async () => {
+        const ctx = await ctxLib.buildPairContext(id)
+        const c = P.parseCompat(ctx.cachedUserContext)
+        expect(c.clockTz).toBe(ctx.viewerTz)
+        expect(c.today).toBe(sky.ymdIn(PINNED_NOW.getTime(), ctx.viewerTz))
+        const lichunYmd = sky.ymdIn(sky.crossingMs('Sun', 315, LICHUN_2027_NEAR, 3), ctx.viewerTz)
+        const yin = c.monthsAhead.find((r) => r.pillar[1] === '寅')
+        if (yin) expect(yin.ymd).toBe(lichunYmd)
+        if (c.annual?.next) expect(c.annual.next.from).toBe(lichunYmd)
+        const ecl = c.eclipses.find((e) => e.kind === 'annular solar')
+        expect(ecl, 'annular eclipse row').toBeTruthy()
+        expect(ecl!.ymd).toBe(sky.ymdIn(ANNULAR_2027, ctx.viewerTz))
+      })
+
+      it('X2/X3: full dates, no duplicates', async () => {
+        const ctx = await ctxLib.buildPairContext(id)
+        const c = P.parseCompat(ctx.cachedUserContext)
+        expect(P.bareShortDates(ctx.cachedUserContext)).toEqual([])
+        expect(P.inclusiveEnds(ctx.cachedUserContext)).toEqual([])
+        expect(P.duplicates(P.exactKeys(c.slow.A)), 'A slow').toEqual([])
+        expect(P.duplicates(P.exactKeys(c.slow.B)), 'B slow').toEqual([])
+        expect(P.duplicates(c.monthsAhead.map((r) => r.ymd))).toEqual([])
+        expect(P.duplicates(c.eclipses.map((e) => `${e.ymd}|${e.kind}`))).toEqual([])
+        expect(c.stationLines).toBeLessThanOrEqual(1)
+      })
+
+      it('X4: no verdict words (R7 + gap 16) in the pair data', async () => {
+        const ctx = await ctxLib.buildPairContext(id)
+        const hits = dataLines(ctx.cachedUserContext)
+          .map((l) => stripTechnical(l))
+          .filter((l) => VERDICT_R7.test(l) || VERDICT_GAP16.test(l))
+        expect(hits).toEqual([])
+      })
+
+      it('X8: two system clocks, same now, byte-identical pair context', async () => {
+        const a = await ctxLib.buildPairContext(id, {
+          systemTime: new Date('2031-03-03T12:00:00Z'),
+          fresh: 'x8a',
+        })
+        const b = await ctxLib.buildPairContext(id, {
+          systemTime: new Date('2019-07-01T00:00:00Z'),
+          fresh: 'x8b',
+        })
+        expect(a.cachedUserContext).toBe(b.cachedUserContext)
+      })
+    })
+  }
+
+  it('X7: P2 person A (time and city unknown) has no ASC sign, houses or hour pillar; Moon as ~ range', async () => {
+    const ctx = await ctxLib.buildPairContext('P2')
+    const c = P.parseCompat(ctx.cachedUserContext)
+    const a = c.natalCore.A!
+    expect(a, 'natal core A').toBeTruthy()
+    expect(a.asc === null || a.asc === 'unknown', a.raw).toBe(true)
+    expect(a.hourUnknown, a.raw).toBe(true)
+    expect(a.moon.varies, a.raw).toBe(true)
+    expect(a.moon.range, a.raw).not.toBeNull()
+    for (const t of c.slow.A.filter((x) => x.target === 'Moon'))
+      expect(t.targetVaries, t.raw).toBe(true)
+    for (const e of c.eclipses)
+      expect(e.sides?.Araw ?? '', e.raw).not.toMatch(/eclipse@H|\bH\d{1,2}\b/)
+  })
+})

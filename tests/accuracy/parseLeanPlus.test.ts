@@ -1,0 +1,546 @@
+/**
+ * Unit tests for the LEAN+ context parser (tests/accuracy/lib/parseLeanPlus.ts) and the
+ * relation-token reference (tests/accuracy/lib/relationRef.ts).
+ *
+ * Fixtures (tests/fixtures/counselor/leanplus-excerpts):
+ *  - destiny.<case>.txt: the destiny counselor context (`<birth_data>` + `<daily_context>`)
+ *    of each reference case, captured from the format-v16 builder at the pinned instant
+ *    2026-12-07T03:00:00Z. Frozen copies: the real-engine tests re-parse live output.
+ *  - compat.P2.txt: the compat cachedUserContext of pair P2 (`== Participants ==` …
+ *    `== Natal core ==` … `== Timing ==`), captured from buildCompatCounselorContext at the
+ *    same pinned instant (viewer clock America/Los_Angeles). Frozen copy, like the above.
+ */
+import * as fs from 'node:fs'
+import * as path from 'node:path'
+import { describe, it, expect } from 'vitest'
+import {
+  bareShortDates,
+  dailyRow,
+  duplicates,
+  eclipseRow,
+  estimateTokens,
+  exactKeys,
+  extractTagged,
+  fullDates,
+  inclusiveEnds,
+  monthRow,
+  moonRange,
+  parseCompat,
+  parseDestiny,
+  pillarAltNotes,
+  progressedRange,
+  slowByBodyItems,
+  splitTop,
+  stationItems,
+  transitItems,
+} from './lib/parseLeanPlus'
+import { parseRelationTokens, relationIssues, pairKinds, isPunishment } from './lib/relationRef'
+import { REPO_ROOT } from './lib/gates'
+
+const DIR = path.join(REPO_ROOT, 'tests/fixtures/counselor/leanplus-excerpts')
+const read = (name: string) => fs.readFileSync(path.join(DIR, name), 'utf8')
+
+function destinyFixture(id: string) {
+  const text = read(`destiny.${id}.txt`)
+  const cut = text.indexOf('</birth_data>') + '</birth_data>'.length
+  return { text, d: parseDestiny(text.slice(0, cut), text.slice(cut)) }
+}
+
+describe('primitives', () => {
+  it('splitTop ignores separators inside parentheses', () => {
+    expect(splitTop('a (x · y) · b · c (d; (e · f))', ' · ')).toEqual([
+      'a (x · y)',
+      'b',
+      'c (d; (e · f))',
+    ])
+  })
+
+  it('date detectors: full dates, bare MM-DD, inclusive ends; times and age ranges are not dates', () => {
+    const s =
+      'from 2026-12-07 · next 2027-01-05 · exact 12-11 · 31~40 甲戌 · at 05:02 · 2026-02-04 05:02'
+    expect(fullDates(s)).toEqual(['2026-12-07', '2027-01-05', '2026-02-04'])
+    expect(bareShortDates(s)).toEqual(['12-11'])
+    expect(bareShortDates('2026-12-07 12:00 · 05:02 · 31~40')).toEqual([])
+    expect(inclusiveEnds('2026-12-07~2027-01-04 · 12-07..01-04 · in orb to 2027-01-04')).toEqual([
+      '2026-12-07~2027-01-04',
+      '12-07..01-04',
+      'in orb to',
+    ])
+    expect(inclusiveEnds('daeun 31~40 甲戌 from 2023-05-15 · next 丙子 from 2033-05-15')).toEqual(
+      []
+    )
+  })
+
+  it('estimateTokens is the ctx-raw/tok.py formula (ASCII / 3.8 + 1.2 per non-ASCII char)', () => {
+    expect(estimateTokens('abcd')).toBe(1)
+    expect(estimateTokens('甲子')).toBe(2)
+    expect(estimateTokens('a'.repeat(38) + '甲')).toBe(11)
+  })
+
+  it('duplicates and extractTagged', () => {
+    expect(duplicates(['a', 'b', 'a', 'c', 'b'])).toEqual(['a', 'b'])
+    expect(extractTagged('<daily_context>\nx\n</daily_context>', 'daily_context')).toEqual(['x'])
+  })
+})
+
+describe('row parsers', () => {
+  it('in-orb row: orb, station, exact dates, leaves orb', () => {
+    const [t] = transitItems(
+      '  Saturn(t) [square] Uranus 1.2° separating · station 2026-12-11 → applying · exact 2027-01-17 · leaves orb 2027-02-21',
+      'inorb'
+    )
+    expect(t).toMatchObject({
+      kind: 'inorb',
+      body: 'Saturn',
+      aspect: 'square',
+      target: 'Uranus',
+      targetVaries: false,
+      orb: 1.2,
+      stations: ['2026-12-11'],
+      leavesOrb: '2027-02-21',
+    })
+    expect(t.exacts).toEqual([{ ymd: '2027-01-17', retro: false }])
+    const [multi] = transitItems(
+      '  Node(t) [square] Lilith 1.8° applying · exact 2026-12-26, 2026-12-29, 2027-01-01 · leaves orb 2027-04-10',
+      'inorb'
+    )
+    expect(multi.exacts.map((e) => e.ymd)).toEqual(['2026-12-26', '2026-12-29', '2027-01-01'])
+  })
+
+  it('fast exact line: one item per mention, dated by the line', () => {
+    const items = transitItems(
+      '  2026-12-15 Sun(t) [opposition] MC · Venus(t) [opposition] Mercury · Sun(t) [square] ASC',
+      'fast',
+      '2026-12-15'
+    )
+    expect(items.map((i) => `${i.body} ${i.aspect} ${i.target} ${i.exacts[0].ymd}`)).toEqual([
+      'Sun opposition MC 2026-12-15',
+      'Venus opposition Mercury 2026-12-15',
+      'Sun square ASC 2026-12-15',
+    ])
+  })
+
+  it('slow exact row: R passes, grouped targets and ~ targets', () => {
+    const [a] = slowByBodyItems('  Saturn(t): [sextile] MC 2027-05-20, 2027-11-08 R')
+    expect(a.exacts).toEqual([
+      { ymd: '2027-05-20', retro: false },
+      { ymd: '2027-11-08', retro: true },
+    ])
+    const grouped = slowByBodyItems('  Jupiter(t): [trine] Sun/~Uranus 2027-09-09')
+    expect(grouped.map((g) => [g.target, g.targetVaries, g.exacts[0].ymd])).toEqual([
+      ['Sun', false, '2027-09-09'],
+      ['Uranus', true, '2027-09-09'],
+    ])
+    expect(exactKeys(grouped)).toEqual([
+      'Jupiter|trine|Sun|2027-09-09',
+      'Jupiter|trine|Uranus|2027-09-09',
+    ])
+  })
+
+  it('slow exact row grouped by body: per (aspect, target) items, R passes, ~ targets', () => {
+    const items = slowByBodyItems(
+      '  Saturn(t): [trine] Mars 2027-03-11 · [sextile] ~Mercury 2027-06-04, 2027-10-17 R · [square] Sun/Uranus 2027-07-01'
+    )
+    expect(items.map((i) => [i.body, i.aspect, i.target, i.targetVaries])).toEqual([
+      ['Saturn', 'trine', 'Mars', false],
+      ['Saturn', 'sextile', 'Mercury', true],
+      ['Saturn', 'square', 'Sun', false],
+      ['Saturn', 'square', 'Uranus', false],
+    ])
+    expect(items[1].exacts).toEqual([
+      { ymd: '2027-06-04', retro: false },
+      { ymd: '2027-10-17', retro: true },
+    ])
+    expect(items.every((i) => i.kind === 'slow')).toBe(true)
+    expect(slowByBodyItems('  Saturn(t) [trine] Mars: 2027-03-11')).toEqual([])
+  })
+
+  it('stations line', () => {
+    expect(
+      stationItems(
+        'stations (12 months; R/D = turns retrograde/direct): Saturn D 2026-12-11 · Jupiter R 2026-12-13'
+      )
+    ).toEqual([
+      { body: 'Saturn', kind: 'D', ymd: '2026-12-11' },
+      { body: 'Jupiter', kind: 'R', ymd: '2026-12-13' },
+    ])
+  })
+
+  it('eclipse rows: destiny contacts with house tag, compat sides', () => {
+    const d = eclipseRow(
+      '  2027-07-19 penumbral lunar Capricorn 25°: Saturn [conjunction] 0.34°, Chiron [opposition] 0.66° (eclipse@H4)'
+    )!
+    expect(d).toMatchObject({
+      ymd: '2027-07-19',
+      kind: 'penumbral lunar',
+      sign: 'Capricorn',
+      deg: 25,
+      house: 4,
+    })
+    expect(d.contacts.map((c) => `${c.target} ${c.aspect} ${c.orb}`)).toEqual([
+      'Saturn conjunction 0.34',
+      'Chiron opposition 0.66',
+    ])
+    const none = eclipseRow('  2027-02-21 penumbral lunar Virgo 1°: none')!
+    expect(none.contacts).toEqual([])
+    expect(none.house).toBeUndefined()
+    const c = eclipseRow(
+      '  2027-02-20 penumbral lunar Virgo 1°: A Pluto [square] 1.39° | B none (eclipse@H8)'
+    )!
+    expect(c.sides!.A.map((x) => x.target)).toEqual(['Pluto'])
+    expect(c.sides!.B).toEqual([])
+  })
+
+  it('MONTHS AHEAD and DAILY rows', () => {
+    const m = monthRow(
+      '2027-10-08 庚戌 (Rob Wealth/Direct Resource): 戌午 half-trine year (寅 absent) · 戌未 punishment,break day · void 戌'
+    )!
+    expect(m).toMatchObject({
+      ymd: '2027-10-08',
+      pillar: '庚戌',
+      tenGods: 'Rob Wealth/Direct Resource',
+      voids: ['戌'],
+    })
+    expect(
+      monthRow('2027-07-07 丁未 (Eating God/Indirect Wealth): no natal relation')!.relations
+    ).toBe('no natal relation')
+    const cm = monthRow(
+      '  2027-04-05 甲辰 A: 辰子 half-trine day (申 not in year/month/day) · void 辰 | B: 辰戌 clash day · void 辰'
+    )!
+    expect(cm.sides).toEqual({
+      A: '辰子 half-trine day (申 not in year/month/day) · void 辰',
+      B: '辰戌 clash day · void 辰',
+    })
+    expect(cm.voidSides).toEqual({ A: true, B: true })
+    const r = dailyRow(
+      '2026-12-08 Tue (tomorrow) 丙辰 (Hurting Officer/Direct Wealth) · 辰辰 punishment year · void 辰'
+    )!
+    expect(r).toMatchObject({
+      ymd: '2026-12-08',
+      weekday: 'Tue',
+      today: false,
+      pillar: '丙辰',
+      voids: ['辰'],
+    })
+    expect(r.relations).toBe('辰辰 punishment year · void 辰')
+    expect(dailyRow('2026-12-11 Fri 己未 (Indirect Wealth/Indirect Wealth)')!.relations).toBe('')
+  })
+
+  it('time-unknown notes: pillar alternatives, Moon~ and P-Moon~ ranges', () => {
+    expect(pillarAltNotes('day 乙未 Self/Indirect Wealth (甲午 if born before 00:32)')).toEqual([
+      expect.objectContaining({ alt: '甲午' }),
+    ])
+    expect(pillarAltNotes('day pillar 庚子 (辛丑 if born 22:53 or later)')).toEqual([
+      expect.objectContaining({ alt: '辛丑' }),
+    ])
+    const mr = moonRange(
+      "  Moon~ Gemini 19°32'–Cancer 2°08' over the birth day (noon Gemini 25°52')"
+    )!
+    expect(mr.start).toMatchObject({ sign: 'Gemini', deg: 19, min: 32 })
+    expect(mr.end).toMatchObject({ sign: 'Cancer', deg: 2, min: 8 })
+    expect(mr.noon).toMatchObject({ sign: 'Gemini', deg: 25, min: 52 })
+    const pm = progressedRange(
+      'progression: P-Sun~ Virgo 22°–23° / P-Moon~ Scorpio 2°–15°',
+      'Moon'
+    )!
+    expect([pm.start.deg, pm.end.deg]).toEqual([2, 15])
+  })
+})
+
+describe('relationRef (textbook tables)', () => {
+  it('pair kinds and the punishment convention (寅申/丑未 are clash, not punishment)', () => {
+    expect(pairKinds('丁', '癸', 'stem')).toEqual(['clash'])
+    expect(pairKinds('乙', '庚', 'stem')).toEqual(['combine'])
+    expect(pairKinds('未', '子', 'branch')).toEqual(['harm', 'resentment'])
+    expect(pairKinds('戌', '未', 'branch')).toEqual(['break', 'punishment'])
+    expect(isPunishment('丑', '未')).toBe(false)
+    expect(isPunishment('午', '午')).toBe(true)
+    expect(isPunishment('子', '子')).toBe(false)
+  })
+
+  it('parses tokens, voids and "none"', () => {
+    const p = parseRelationTokens(
+      '未亥卯 trine year,month (Wood) · 未子 harm,resentment day · void 戌'
+    )
+    expect(p.tokens.map((t) => [t.chars, t.kinds, t.pillars, t.element])).toEqual([
+      ['未亥卯', ['trine'], ['year', 'month'], 'Wood'],
+      ['未子', ['harm', 'resentment'], ['day'], null],
+    ])
+    expect(p.voids).toEqual(['戌'])
+    expect(parseRelationTokens('none').none).toBe(true)
+  })
+
+  it('flags a wrong kind, a wrong pillar and a missing relation (the check is not vacuous)', () => {
+    const natal = { year: '庚午', month: '辛巳', day: '庚辰', hour: '癸未' }
+    expect(relationIssues('丁未', natal, '未午 union year · 丁癸 clash hour')).toEqual([])
+    expect(relationIssues('丁未', natal, '未午 clash year · 丁癸 clash hour')).toEqual(
+      expect.arrayContaining([expect.stringContaining('is not clash')])
+    )
+    expect(relationIssues('丁未', natal, '未午 union month · 丁癸 clash hour')).toEqual(
+      expect.arrayContaining([expect.stringContaining('natal month branch is not 午')])
+    )
+    expect(relationIssues('丁未', natal, '未午 union year')).toEqual([
+      'missing 丁癸 clash hour (luck 丁未)',
+    ])
+  })
+})
+
+describe('parseDestiny on the captured v16 contexts', () => {
+  it('A (time and place known): header, pillars, periods, astro timing, 12-month lists', () => {
+    const { d } = destinyFixture('A_seoul_known')
+    expect(d.today).toBe('2026-12-07')
+    expect(d.clockTz).toBe('Asia/Seoul')
+    expect(d.natalPillars.day).toMatch(/^[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]$/)
+    expect(d.natalPillars.hour).toMatch(/^[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]$/)
+    expect(d.daeunNow).toEqual({
+      pillar: '丁丑',
+      from: '2023-05-15',
+      next: { pillar: '丙子', from: '2033-05-15' },
+    })
+    expect(d.annual).toMatchObject({ year: 2026, pillar: '丙午', from: '2026-02-04' })
+    expect(d.annual!.next).toEqual({
+      year: 2027,
+      pillar: '丁未',
+      from: '2027-02-04',
+      relations: '未午 union year · 丁癸 clash hour',
+    })
+    expect(d.monthly).toMatchObject({
+      pillar: '庚子',
+      from: '2026-12-07',
+      beganToday: true,
+      next: { pillar: '辛丑', from: '2027-01-05' },
+    })
+    expect(d.transits.length).toBeGreaterThanOrEqual(8)
+    expect(d.fastExacts.length).toBeGreaterThan(5)
+    expect(d.slowExacts.length).toBeGreaterThan(10)
+    expect(d.stationLines).toBe(1)
+    expect(d.stations[0]).toEqual({ body: 'Saturn', kind: 'D', ymd: '2026-12-11' })
+    expect(d.eclipses.map((e) => e.ymd)).toEqual([
+      '2027-02-07',
+      '2027-02-21',
+      '2027-07-19',
+      '2027-08-02',
+      '2027-08-17',
+    ])
+    expect(d.solarReturn).toMatchObject({ inForce: '2026-05-15', next: '2027-05-15' })
+    expect(d.solarReturn!.chart).toMatch(/^ASC Gemini/)
+    expect(d.profection!.cur).toEqual({
+      age: 36,
+      house: 1,
+      sign: 'Virgo',
+      lord: 'Mercury',
+      lordSign: 'Taurus',
+      lordHouse: 8,
+      from: '2026-05-15',
+    })
+    expect(d.profection!.next).toMatchObject({
+      age: 37,
+      house: 2,
+      sign: 'Libra',
+      lord: 'Venus',
+      from: '2027-05-15',
+    })
+    expect(d.zr!.parts.find((p) => p.level === 2)).toMatchObject({
+      sign: 'Leo',
+      from: '2026-07-15',
+      tags: 'peak',
+      next: { sign: 'Virgo', from: '2028-02-14' },
+    })
+    expect(d.monthsAhead.length).toBe(11)
+    expect(d.daily.length).toBe(8)
+    expect(d.daily[0]).toMatchObject({
+      ymd: '2026-12-07',
+      weekday: 'Mon',
+      today: true,
+      pillar: '乙卯',
+    })
+  })
+
+  it('B3 (city unknown): Los Angeles clock, SR without chart, no Profection/ZR', () => {
+    const { d } = destinyFixture('B3_la_city_unknown')
+    expect(d.today).toBe('2026-12-06')
+    expect(d.clockTz).toBe('America/Los_Angeles')
+    expect(d.solarReturn).toEqual({
+      inForce: '2026-03-09',
+      chart: '',
+      next: '2027-03-10',
+      raw: 'solar return 2026-03-09 (in force) · next return 2027-03-10',
+    })
+    expect(d.profection).toBeNull()
+    expect(d.zr).toBeNull()
+    expect(d.monthly!.from).toBe('2026-12-06')
+  })
+
+  it('C (time unknown): three pillars, day alternative, Moon~ and P-Moon~', () => {
+    const { d, text } = destinyFixture('C_seoul_time_unknown')
+    expect(d.natalPillars.hour ?? null).toBeNull()
+    expect(d.dayAlt).toEqual([{ alt: '甲午', hm: '00:32', before: true }])
+    expect(d.natalMoon).toBeTruthy()
+    expect(d.progression).toContain('P-Moon~ Scorpio 2°–15°')
+    expect(d.monthsAhead.find((r) => r.ymd === '2027-07-07')!.relations).toBe('no natal relation')
+    // the mask notice (`# Birth time unknown — … ASC, MC and houses are masked`) is the only mention
+    expect(
+      text
+        .split('\n')
+        .filter((l) => !l.startsWith('# '))
+        .join('\n')
+    ).not.toMatch(/\bASC\b/)
+  })
+
+  it('D (late 子 hour): profection and ZR boundaries on 12-31, next L2 from 2027-09-01', () => {
+    const { d } = destinyFixture('D_seoul_late_zi')
+    expect(d.profection!.cur).toMatchObject({
+      age: 35,
+      house: 12,
+      sign: 'Virgo',
+      from: '2025-12-31',
+    })
+    expect(d.profection!.next).toMatchObject({
+      age: 36,
+      house: 1,
+      sign: 'Libra',
+      lord: 'Venus',
+      from: '2026-12-31',
+    })
+    expect(d.zr!.parts.find((p) => p.level === 2)!.next).toEqual({
+      sign: 'Cancer',
+      from: '2027-09-01',
+    })
+    expect(d.solarReturn).toMatchObject({ inForce: '2025-12-31', next: '2026-12-31' })
+  })
+
+  it('every captured context has full dates only and no inclusive ends', () => {
+    for (const id of [
+      'A_seoul_known',
+      'B3_la_city_unknown',
+      'C_seoul_time_unknown',
+      'D_seoul_late_zi',
+    ]) {
+      const { text } = destinyFixture(id)
+      expect(bareShortDates(text), id).toEqual([])
+      expect(inclusiveEnds(text), id).toEqual([])
+    }
+  })
+})
+
+describe('parseCompat on the captured P2 context', () => {
+  const c = parseCompat(read('compat.P2.txt'))
+
+  it('meta, natal core (A time and city unknown) and the Timing header', () => {
+    expect(c.meta.A).toContain('timeUnknown=true')
+    expect(c.meta.A).toContain('day pillar 庚子 (辛丑 if born 22:53 or later)')
+    expect(c.natalCore.A).toMatchObject({
+      pillars: ['乙亥', '己卯', '庚子'],
+      hourUnknown: true,
+      asc: 'unknown',
+    })
+    expect(c.natalCore.A!.moon.varies).toBe(true)
+    expect(c.natalCore.A!.moon.range!.start).toMatchObject({ sign: 'Gemini', deg: 29, min: 10 })
+    expect(c.natalCore.B).toMatchObject({
+      pillars: ['壬申', '丁未', '戊戌', '辛酉'],
+      hourUnknown: false,
+    })
+    expect(c.natalCore.B!.asc).toEqual({ sign: 'Capricorn', deg: 7 })
+    expect(c.natalCore.B!.moon).toMatchObject({ varies: false, sign: 'Aries', deg: 16 })
+    expect(c.clockTz).toBe('America/Los_Angeles')
+    expect(c.today).toBe('2026-12-06')
+  })
+
+  it('daeun, annual, month and the per-person relation lines', () => {
+    expect(c.daeun.A).toEqual({
+      pillar: '壬午',
+      from: '2023-03-10',
+      next: { pillar: '癸未', from: '2033-03-10' },
+    })
+    expect(c.daeun.B).toEqual({
+      pillar: '庚戌',
+      from: '2017-07-21',
+      next: { pillar: '辛亥', from: '2027-07-21' },
+    })
+    expect(c.annual).toMatchObject({
+      year: 2026,
+      pillar: '丙午',
+      from: '2026-02-03',
+      next: { year: 2027, pillar: '丁未', from: '2027-02-03' },
+    })
+    expect(c.month).toMatchObject({
+      pillar: '庚子',
+      from: '2026-12-06',
+      beganToday: true,
+      next: { pillar: '辛丑', from: '2027-01-05' },
+    })
+    expect(c.pillarRelations.map((r) => r.pillar)).toEqual(['丙午', '丁未', '庚子'])
+    expect(c.pillarRelations[1].B).toBe(
+      '丁壬 combine year · 未戌 punishment,break day · daeun 庚戌: 未戌 punishment,break'
+    )
+  })
+
+  it('months ahead, eclipses and the shared stations line', () => {
+    expect(c.monthsAhead).toHaveLength(11)
+    expect(c.monthsAhead[0]).toMatchObject({ ymd: '2027-01-05', pillar: '辛丑' })
+    expect(
+      c.monthsAhead
+        .filter((r) => r.voidSides!.A || r.voidSides!.B)
+        .map((r) => [r.ymd, r.pillar, r.voidSides])
+    ).toEqual([
+      ['2027-04-04', '甲辰', { A: true, B: true }],
+      ['2027-05-05', '乙巳', { A: true, B: true }],
+    ])
+    expect(c.eclipses.map((e) => [e.ymd, e.sides!.A.length, e.sides!.B.length])).toEqual([
+      ['2027-02-06', 0, 5],
+      ['2027-02-20', 1, 0],
+      ['2027-07-18', 1, 0],
+      ['2027-08-02', 1, 2],
+      ['2027-08-17', 1, 1],
+    ])
+    expect(c.eclipses[3].sides!.A[0]).toMatchObject({ target: 'Venus', targetVaries: true })
+    expect(c.stationLines).toBe(1)
+    expect(c.stations).toHaveLength(18)
+    expect(c.stations[0]).toEqual({ body: 'Saturn', kind: 'D', ymd: '2026-12-10' })
+  })
+
+  it('slow transits per side: in-orb rows then by-body exact rows', () => {
+    const inorbA = c.slow.A.filter((t) => t.kind === 'inorb')
+    expect(inorbA.map((t) => `${t.body} ${t.target}${t.targetVaries ? '~' : ''}`)).toEqual([
+      'Saturn Lilith',
+      'Neptune Pluto',
+      'Node Mercury~',
+      'Saturn Venus~',
+      'Neptune Uranus',
+      'Jupiter Mercury~',
+      'Uranus Pluto',
+    ])
+    expect(inorbA[3]).toMatchObject({
+      orb: 1.4,
+      stations: ['2026-12-10'],
+      exacts: [{ ymd: '2027-01-19', retro: false }],
+      leavesOrb: '2027-02-21',
+    })
+    const satMerc = c.slow.A.find(
+      (t) => t.kind === 'slow' && t.body === 'Saturn' && t.target === 'Mercury'
+    )!
+    expect(satMerc).toMatchObject({ aspect: 'sextile', targetVaries: true })
+    expect(satMerc.exacts).toEqual([
+      { ymd: '2027-06-04', retro: false },
+      { ymd: '2027-10-17', retro: true },
+    ])
+    expect(c.slow.B[0]).toMatchObject({
+      kind: 'inorb',
+      body: 'Saturn',
+      aspect: 'square',
+      target: 'ASC',
+      orb: 0.4,
+      leavesOrb: '2027-02-04',
+    })
+    const nodeChiron = c.slow.B.find((t) => t.body === 'Node' && t.target === 'Chiron')!
+    expect(nodeChiron.exacts.map((e) => e.ymd)).toEqual([
+      '2027-07-17',
+      '2027-07-22',
+      '2027-08-05',
+      '2027-08-11',
+      '2027-08-19',
+    ])
+    expect(duplicates(exactKeys(c.slow.A))).toEqual([])
+    expect(duplicates(exactKeys(c.slow.B))).toEqual([])
+  })
+})

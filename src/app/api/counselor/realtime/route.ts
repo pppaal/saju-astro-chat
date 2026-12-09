@@ -11,6 +11,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from '@/lib/auth/session'
 import { ensureCounselorContext } from '@/lib/destiny/counselorContextCache'
+import { resolveBirthTimezone } from '@/lib/datetime/resolveTimezone'
 import { streamClaudeAsSSE } from '@/lib/llm/claudeSSE'
 import { sanitizeForXmlTagBoundary, sanitizePriorTurns } from '@/lib/llm/promptSafety'
 import { logger } from '@/lib/logger'
@@ -40,6 +41,8 @@ import { ensureCounselorSessionRecord } from '@/lib/counselor/ensureSessionRecor
 import { cacheGet, cacheSet } from '@/lib/cache/redis-cache'
 import { getUserDisplayName, sanitizeDisplayName } from '@/lib/user/displayName'
 import { currentManAge } from '@/lib/datetime/currentAge'
+import { getNowInTimezone } from '@/lib/datetime'
+import { counselorDayAnchor } from '@/lib/destiny/counselorContext'
 import {
   resolveCounselorLang,
   resolveCounselorSources,
@@ -131,6 +134,9 @@ const RATE_LIMIT_PER_MIN = 12
 // beside it, so the two languages can't silently drift apart.
 
 export async function POST(req: NextRequest) {
+  // 이 요청의 시계 — 한 번만 읽어 컨텍스트('오늘'·세운·트랜짓)와 [Age today] 가 같은 순간을
+  // 본다. 예전엔 두 곳이 따로 new Date() 를 읽어 자정·생일 경계에서 나이와 날짜가 갈릴 수 있었다.
+  const now = new Date()
   // 0) CSRF — this route bypasses withApiMiddleware, so guard the origin
   // explicitly. Without it, any third-party page could POST in a logged-in
   // user's browser (cookie auth) and burn their session credits.
@@ -246,7 +252,7 @@ export async function POST(req: NextRequest) {
   // 본명(stable·30d) + 일진/타이밍(daily·1d) 컨텍스트 — 공유 캐시 함수
   // (ensureCounselorContext). 진입 시 /api/counselor/warm 이 동일 키로 미리
   // 워밍하고, 콜드 동시 진입은 single-flight 로 한 빌드에 합류한다.
-  const ctxP = ensureCounselorContext(body, userId, lang, sources)
+  const ctxP = ensureCounselorContext(body, userId, lang, sources, now)
   // 402 조기 반환 시 unhandled rejection 이 되지 않게 미리 삼켜 둔다 —
   // 아래 await ctxP 는 원 promise 라 실패를 그대로 받는다.
   ctxP.catch(() => {})
@@ -431,19 +437,31 @@ export async function POST(req: NextRequest) {
     // 으로 정규화(위 bodyName). 비어 있으면(구버전 클라 / 미지정) 위에서 미리
     // 발진해 둔 DB 이름 조회(displayNameP)를 여기서 수확 — 컨텍스트 빌드와 겹침.
     const userName = bodyName ?? (displayNameP ? await displayNameP : null)
-    // 만나이 앵커 — 출생 시간대 기준(currentManAge)으로 도출해 profection 나이와
-    // 동일 기준을 쓴다. 예전 computeAgeYears 는 서버 로컬 시계로 계산해, 생일
-    // 경계에서 이 앵커와 대운/프로펙션 나이가 1년 어긋날 수 있었다.
+    // 만나이 앵커 — 상담사 컨텍스트가 보는 그 날짜 D(위에서 한 번 읽은 now 의 출생 tz 민용
+    // 날짜)의 기준 순간(counselorDayAnchor — 출생 tz 의 D 정오)에서 출생 tz 기준 만 나이를 잰다.
+    // 대운 '(now)' 표시·프로펙션 나이가 같은 순간을 읽으므로 셋이 늘 같은 나이다(G12). tz 해석은
+    // ensureCounselorContext 와 같은 resolver·같은 순서.
     const [aby, abm, abd] = (body.birthDate ?? '').split('-').map(Number)
-    const ageYearsFromBirth =
-      Number.isFinite(aby) && Number.isFinite(abm) && Number.isFinite(abd)
-        ? currentManAge({
-            birthYear: aby,
-            birthMonth: abm,
-            birthDate: abd,
-            birthTimeZone: body.timezone ?? 'Asia/Seoul',
-          })
-        : null
+    let ageYearsFromBirth: number | null = null
+    if (Number.isFinite(aby) && Number.isFinite(abm) && Number.isFinite(abd)) {
+      // 상담사 컨텍스트와 같은 출생 타임존 resolver(명시 tz → 출생 좌표의 tz → 기준 존).
+      const ageBirthTz = resolveBirthTimezone(
+        {
+          timezone: body.timezone,
+          latitude: body.birthCityUnknown ? undefined : body.latitude,
+          longitude: body.birthCityUnknown ? undefined : body.longitude,
+        },
+        { context: 'counselor/realtime' }
+      )
+      const counselorDay = getNowInTimezone(ageBirthTz, now)
+      ageYearsFromBirth = currentManAge({
+        birthYear: aby,
+        birthMonth: abm,
+        birthDate: abd,
+        birthTimeZone: ageBirthTz,
+        now: counselorDayAnchor(counselorDay, ageBirthTz),
+      })
+    }
     const metaParts: string[] = []
     if (userName) {
       // 호명은 인사/강조 시에만 자연스럽게. 매 답변마다 "○○님" 박는 인공
@@ -548,18 +566,19 @@ export async function POST(req: NextRequest) {
       userPrompt,
       cachedUserContext,
       priorTurns,
-      // 모델은 비용 정책(SSOT, llm-policy)이 정한다 — counselor.realtime =
-      // Sonnet 4.6. 사주+점성 통합 reasoning 과 자연스러운 한국어 톤이 핵심.
-      // maxTokens 3500 이면 Sonnet 40~55s 안에 완료 — 기존 120s timeout 안에 여유.
+      // 모델·effort·thinking 은 비용 정책(SSOT, llm-policy 의 counselor.realtime)이
+      // 정한다 — 여기서 모델을 고르지 않는다. 사주+점성 통합 reasoning 과 자연스러운
+      // 톤이 핵심. maxTokens 3500 이면 40~55s 안에 완료 — 기존 120s timeout 안에 여유.
       // 실질 질문에 신호 2~3개를 구체적으로 풀도록 깊이를 올렸으므로 cap 도 상향
-      // (2500→3500) — 이어쓰기 round-trip 을 줄인다.
+      // (2500→3500, 정책 cap 도 3500) — 이어쓰기 round-trip 을 줄인다.
       feature: 'counselor.realtime',
       maxTokens: 3500,
       // maxTokens 도달해도 자동 이어쓰기 — 답이 중간에 안 잘림.
       // 운명상담사도 본문 깊게 답할 때 종종 cap 도달.
       enableContinuation: true,
       // 0.5 → 0.7 — 비유·스토리텔링이 핵심인 채널이라 약간 풀어준다.
-      // (타로 interpret-stream 도 0.7 사용 중)
+      // (타로 interpret-stream 도 0.7 사용 중) 샘플링 파라미터를 거부하는 모델이면
+      // claude.ts 가 보내지 않는다 (modelRejectsSampling) — 그땐 어조를 프롬프트가 정한다.
       temperature: 0.7,
       label: 'counselor.realtime',
       onFailure,

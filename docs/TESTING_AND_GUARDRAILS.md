@@ -1,6 +1,6 @@
 # Testing And Guardrails
 
-Last audited: 2026-06-15 (Asia/Hong_Kong)
+Last audited: 2026-12-06 (engine release gate, external four-pillar cross-check)
 
 ## Status
 
@@ -41,17 +41,70 @@ For destiny/report changes, also run the release gate (below).
 npm run typecheck && npm run test:destiny:release
 ```
 
-`test:destiny:release` runs the integrated-report regression suite:
+`test:destiny:release` pins real values on the real Swiss Ephemeris (engine audit
+F10/F11, stage E16), not counts on the mocked one:
 
 ```
-vitest run tests/lib/report/integratedReport.real.test.ts \
-            tests/lib/report/integratedReport.render.test.ts \
-            --pool forks --poolOptions.forks.singleFork --testTimeout 120000
+vitest run tests/golden/ real.node \
+  tests/lib/report/integratedReport.real.test.ts \
+  tests/lib/report/integratedReport.render.test.ts \
+  tests/lib/calendar-engine/buildCalendar.determinism.test.ts \
+  tests/lib/astrology/real-ephemeris-correctness.test.ts \
+  tests/lib/report/tallyCrossRows.test.ts \
+  tests/lib/astrology/eclipses.test.ts \
+  tests/lib/astrology/foundation/eclipses.test.ts \
+  tests/lib/astrology/foundation/astroBugfixes.regression.test.ts \
+  tests/lib/saju/pillars.externalCrossCheck.test.ts
 ```
 
-Both test files exist and are the surviving guard for the report stack. The gate
-does **not** run the old `qa-destiny-three-services.ts` script (it was removed,
-see Status). This gate is enforced in CI on every non-draft PR (the
+- `tests/golden/` — the engine golden set (`engine-golden.json`, written by
+  `npm run golden:build` from independent references only: astronomy-engine,
+  KASI-checked 節 instants, the JDN day pillar under 子初換日, cited classical
+  tables). Saju pillars and 대운, derived saju (relations, shinsal, 화기격국, 용신
+  invariants), astrology positions, angles, cusps and houses, timing (profection,
+  solar arc, returns, planetary hours, VoC, sect, ZR), calendar cross invariants
+  and report cross rows. `goldenMarkers.guard.test.ts` keeps expected-failure,
+  skip and known-defect markers out of `tests/golden` and checks that this script
+  still lists the real-ephemeris suites and the cross-check.
+- `*.real.node.test.ts` — real-ephemeris astrology and calendar checks
+  (planetary day by real sunrise, sect by Sun altitude, VoC, outer-planet
+  milestones, solar arc, transit formatter).
+- `integratedReport.real.test.ts` / `integratedReport.render.test.ts` — the
+  production report path (`buildReportContext` → `natalToReportData` /
+  `buildCrossRows`) with exact pillars, planet signs and houses, ASC/MC and the
+  cross-row tones for a sample chart and the reference charts, and the rendered
+  report.
+- `buildCalendar.determinism.test.ts` — the calendar cell digest on the real
+  ephemeris, with an injected `now`, and a check that it does not depend on the
+  server clock.
+- `real-ephemeris-correctness.test.ts` — planet longitudes against
+  astronomy-engine within 0.02°.
+- `tallyCrossRows.test.ts`, `eclipses.test.ts`, `foundation/eclipses.test.ts` and
+  `astroBugfixes.regression.test.ts` — the remaining real-ephemeris files whose
+  names do not end in `.real.node`.
+- `pillars.externalCrossCheck.test.ts` — all four pillars against an independent
+  implementation, lunar-javascript 1.7.8 (`EightChar.setSect(1)`, 子初換日), fed our
+  conventions: year and month from the UT instant against the 節 instant, day and
+  hour from local mean solar time, a missing longitude replaced by the zone
+  reference point (transcribed from tzdata `zone1970.tab` in the test, not read
+  from the engine). Named audit cases (late 子, KDT/Madrid/Kashgar day boundary,
+  立春, KMT/LMT era, DST gap and overlap) must match exactly; a seeded sample
+  (mulberry32, seed 20261206) must have no unexplained mismatch. The only allowed
+  exceptions are sub-minute input-resolution cases — within 120 s of a 節, or mean
+  solar time within 60 s of an odd hour where the engine's whole-minute rounding
+  takes the other side — and they must stay under 2% of the sample.
+  `XCHECK_SCALE=10` runs the 10× sample (nightly or manual).
+
+Real-ephemeris files run under `@vitest-environment node` with
+`vi.unmock('swisseph')` and `vi.unmock('@/lib/astrology/foundation/ephe')`, and
+wrap their blocks in `describeRealEphemeris` (`tests/helpers/realEphemeris.ts`).
+Without native swisseph they skip on a developer machine but **fail** in CI
+(`CI=true`), in `test:destiny:release`, or with `REQUIRE_SWISSEPH=1`. CI jobs that
+run tests build and load native swisseph right after `npm ci` ("Build and verify
+native swisseph" step) and fail when it does not load.
+
+The gate does **not** run the old `qa-destiny-three-services.ts` script (it was
+removed, see Status). This gate is enforced in CI on every non-draft PR (the
 `destiny-release-gate` job in `pr-checks.yml` and the `Destiny release gate` step
 in `ci.yml`).
 
@@ -69,23 +122,28 @@ so they were intentionally dropped rather than pointed at missing modules. The
 
 ## Determinism Golden Tests
 
-Astronomical determinism is locked by golden suites that pin exact outputs:
+Astronomical determinism is locked by golden suites that pin exact outputs. The
+independent-reference set lives in `tests/golden/` and runs in the release gate
+(above); the older suites below pin engine output:
 
-- `tests/lib/Saju/determinism-golden.test.ts` — pins year/month/day/time
+- `tests/lib/saju/determinism-golden.test.ts` — pins year/month/day/time
   pillars, day master, and daeun start age/direction against
   `@/lib/saju/saju` (`calculateSajuData`).
 - `tests/lib/astrology/foundation/determinism-golden.test.ts` — pins
   astrology foundation output.
 
 Additional locked-value coverage lives in
-`tests/lib/Saju/saju-singlesource.daeun.test.ts` and
-`tests/lib/Saju/edge-cases.test.ts` (day-boundary / midnight transitions).
+`tests/lib/saju/saju-singlesource.daeun.test.ts`,
+`tests/lib/saju/edge-cases.test.ts` (day-boundary / midnight transitions) and
+`tests/lib/saju/doctrine-dayBoundary.test.ts` (the 子初換日 day boundary at 23:00
+mean solar time, swept minute by minute).
 
 These run as part of `npm test` (the full Vitest suite). Separately,
-`npm run test:ephemeris-golden` (`scripts/ephemeris-golden.mts`) is a Swiss
-Ephemeris golden run — Vitest mocks the ephemeris, so raw astronomical accuracy
-is only verified by this script. It is enforced in the `pr-checks.yml`
-`build-check` job.
+`npm run test:ephemeris-golden` (`scripts/ephemeris-golden.mts`) checks the real
+Swiss Ephemeris outside Vitest against the independent astro charts in
+`tests/golden/engine-golden.json` (planets, node, ASC/MC, cusps, houses and
+retrograde flags, with the golden tolerances). It is enforced in the
+`pr-checks.yml` `build-check` job.
 
 ## Recurrence Guards (source-level invariants)
 
@@ -113,7 +171,8 @@ guard here so the _class_ closes, not just the instance.
 
 ### `ci.yml` (push to main, PRs)
 
-Single `build-and-test` job: token-encryption verify, `check:env`, `lint`,
+Single `build-and-test` job: native swisseph build and load check, token-encryption
+verify, `check:env`, `lint`,
 `lint:mojibake`, `typecheck`, `ops:typecheck:gate`, `ops:destiny:gate:quick`,
 `ops:destiny:release`, `test:destiny-map` (critical smoke), `test:a11y`,
 coverage upload + threshold check (read from `vitest.config.ts`), `build`, SSR
@@ -126,6 +185,9 @@ E2E API run (`test:e2e:api`).
   block, ESLint on changed files, API-audit drift warning (non-blocking).
 - `test-matrix`: `unit` (`npm test`) and `integration` (`npm run test:integration`
   against a Postgres service).
+- `test-matrix`, `build-check`, `destiny-release-gate` and `coverage` build and load
+  native swisseph right after `npm ci` ("Build and verify native swisseph"), so the
+  real-ephemeris suites run instead of failing on a missing module.
 - `build-check`: `typecheck`, `test:ephemeris-golden`, `ops:typecheck:gate`,
   `ops:destiny:gate:quick`, `build`, SSR placeholder gate, bundle-size budget.
 - `destiny-release-gate`: `npm run ops:destiny:release`.

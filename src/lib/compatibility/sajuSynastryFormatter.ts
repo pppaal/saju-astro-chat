@@ -3,19 +3,21 @@
  *
  * 두 사람의 사주 cross 신호를 라인 list로 생성한다(정통 명리 cross 룰).
  * 카테고리: ① 일간 cross(오행 생극) ② 4기둥×4기둥(천간합/충·지지합/충/형/해/파/
- * 자형·삼합·방합) ③ 신살 cross(천을귀인) ④ 현재 대운 cross ⑤ 오행 균형.
+ * 자형·삼합·방합) ③ 신살 cross(천을귀인) ④ 오행 균형. 대운·세운은 궁합 Timing 블록(compatTiming).
  *
  * 구현 분리:
  *  - sajuSynastryData:  합/충/형·생극·십성 canon 표 + leaf 헬퍼(공망·12신살·세운)
  *  - sajuSynastryFacts: 구조화 추출(computeSajuSynastryFacts) — 차트용
  * 이 파일은 그 둘을 재노출하고, 텍스트 라인 포맷(formatSajuSynastry)만 직접 보유한다.
  *
- * dev 검증: scripts/saju-synastry-format.ts.
+ * 검증: tests/lib/compatibility/sajuSynastryFormatter.test.ts.
  */
 
 import { HYEONG_PAIR_TRIO, BRANCH_HYEONG_PAIR, SELF_HYEONG, isHyeong } from '@/lib/saju/hyeong'
 import { ELEMENT_KO_TO_EN } from '@/lib/saju/constants'
+import { DOHWA_BY_DAY_BRANCH } from '@/lib/saju/shinsal'
 import { SIBSIN_EN } from '@/lib/saju/sibsinLabels'
+import { shinsalNameEn } from '@/lib/calendar-engine/derivers/signalI18n'
 import {
   type SajuPillarInput,
   type SajuSynastryInput,
@@ -35,7 +37,6 @@ import {
   EL_CONTROLS,
   SIBSIN_GLOSS,
   CHEONULGWIIN,
-  currentSeun,
   sibsinOf,
   gongmangOf,
   twelveShinsalLabel,
@@ -50,7 +51,8 @@ export * from './sajuSynastryData'
 export * from './sajuSynastryFacts'
 
 // ── EN render maps — 한국어 라벨이 영어 응답에 새지 않게 (lang==='en' 일 때만 사용) ──
-const PILLAR_LABELS_EN = ['Y', 'M', 'D', 'H'] as const
+// 기둥 이름은 단어로 — 운명 상담 컨텍스트(R1)와 같은 year/month/day/hour(한 글자 Y/M/D/H 는 안 쓴다).
+const PILLAR_LABELS_EN = ['year', 'month', 'day', 'hour'] as const
 const SIBSIN_GLOSS_EN: Record<string, string> = {
   비견: 'peer, ally',
   겁재: 'rivalry, cooperation',
@@ -63,6 +65,15 @@ const SIBSIN_GLOSS_EN: Record<string, string> = {
   편인: 'protection, learning',
   정인: 'support, stability',
 }
+// 신살 cross 블록의 EN 이름 — 정본 SHINSAL_NAME_EN(상담 프롬프트 · Life · 상담사와 같은 이름).
+// 음역('Hongyeom' · 'Baekho' · 'Cheoneul-nobleman')을 쓰지 않는다(G14 후속).
+const SINSAL_EN = {
+  dohwa: shinsalNameEn('도화') ?? 'Peach Blossom',
+  hongyeom: shinsalNameEn('홍염') ?? 'Red Charm Star',
+  baekho: shinsalNameEn('백호') ?? 'White Tiger',
+  goegang: shinsalNameEn('괴강') ?? 'Strong-Willed Star',
+  cheoneul: shinsalNameEn('천을귀인') ?? 'Heavenly Benefactor',
+} as const
 // 12신살 — pickTwelveSingle 의 한국어 반환값 → 영어.
 const TWELVE_SINSAL_EN: Record<string, string> = {
   겁살: 'robbery-star',
@@ -80,12 +91,17 @@ const TWELVE_SINSAL_EN: Record<string, string> = {
   화개: 'canopy-star',
 }
 // 신살 일주 페어 라벨 (백호/괴강 등) 한자 그대로 유지 — 한자는 영어 응답에 안 샌다.
+const YANG_STEMS = new Set(['甲', '丙', '戊', '庚', '壬'])
 
 export function formatSajuSynastry(input: SajuSynastryInput): string {
-  if (input.pillarsA.length < 4 || input.pillarsB.length < 4) return ''
+  // 최소 년·월·일 3기둥. 시각 미상이면 compatSajuFacts 가 시주를 아예 빼고 3기둥을
+  // 넘긴다(삼주 판정 — 결정 9 / CONVENTIONS §5). 예전 가드는 4기둥을 요구해, 시간
+  // 모르는 한 사람만 있어도 상담사 사주 블록이 통째로 비었다(재감사 CS-1).
+  if (input.pillarsA.length < 3 || input.pillarsB.length < 3) return ''
   // 시각 미상이면 시주(時, index 3)는 정오 앵커(午시) 가정의 날조값 → cross 대상에서 제외.
   // 아래 모든 pillar 루프는 A.length / B.length 로 도므로, 잘라내면 자동으로
-  // 시주가 빠진다(일주=index 2 는 항상 유지). i 는 항상 A, j 는 항상 B 를 인덱싱.
+  // 시주가 빠진다(일주=index 2 는 항상 유지). 이미 3기둥이면 slice 는 그대로다.
+  // i 는 항상 A, j 는 항상 B 를 인덱싱.
   const A = input.timeUnknownA ? input.pillarsA.slice(0, 3) : input.pillarsA
   const B = input.timeUnknownB ? input.pillarsB.slice(0, 3) : input.pillarsB
   const aDay = A[2]
@@ -297,8 +313,8 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
     if (aCheonul.includes(B[j].branch)) {
       important.push(
         L(
-          `${labelA}의 천을귀인(${aCheonul.join('·')}, 일간 ${aDay.stem}) → ${labelB} ${PILLAR_LABELS[j]}지 ${B[j].branch} 활성 → 길성 보호`,
-          `${labelA}'s Cheoneul-nobleman(${aCheonul.join('·')}, day-master ${aDay.stem}) → ${labelB} ${PL[j]}-branch ${B[j].branch} activated → benefic protection`
+          `${labelA} 일간 ${aDay.stem} 기준 천을귀인 ${aCheonul.join('·')} → ${labelB} ${PILLAR_LABELS[j]}지 ${B[j].branch} 적중`,
+          `${labelA} day-master ${aDay.stem} → ${SINSAL_EN.cheoneul} ${aCheonul.join('·')} hits ${labelB} ${PL[j]}-branch ${B[j].branch}`
         )
       )
     }
@@ -307,8 +323,8 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
     if (bCheonul.includes(A[i].branch)) {
       important.push(
         L(
-          `${labelB}의 천을귀인(${bCheonul.join('·')}, 일간 ${bDay.stem}) → ${labelA} ${PILLAR_LABELS[i]}지 ${A[i].branch} 활성 → 길성 보호`,
-          `${labelB}'s Cheoneul-nobleman(${bCheonul.join('·')}, day-master ${bDay.stem}) → ${labelA} ${PL[i]}-branch ${A[i].branch} activated → benefic protection`
+          `${labelB} 일간 ${bDay.stem} 기준 천을귀인 ${bCheonul.join('·')} → ${labelA} ${PILLAR_LABELS[i]}지 ${A[i].branch} 적중`,
+          `${labelB} day-master ${bDay.stem} → ${SINSAL_EN.cheoneul} ${bCheonul.join('·')} hits ${labelA} ${PL[i]}-branch ${A[i].branch}`
         )
       )
     }
@@ -349,128 +365,9 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
       )
   }
 
-  // 6. 현재 대운 cross → IMPORTANT
-  // 나이 표기는 `시작~끝세` 범위로 (cycle 10년). 단순 `32세` 면 LLM 이
-  // "현재 32세" 로 오인 가능.
-  if (input.currentDaeunA && input.currentDaeunB) {
-    const dA = input.currentDaeunA,
-      dB = input.currentDaeunB
-    const ys = L('세', '')
-    const ageRange = (age?: number) =>
-      typeof age === 'number' ? `${age}~${age + 9}${ys}` : `?${ys}`
-    important.push(
-      L(
-        `현재 대운: ${labelA} ${ageRange(dA.age)} ${dA.stem}${dA.branch} · ${labelB} ${ageRange(dB.age)} ${dB.stem}${dB.branch}`,
-        `current daeun: ${labelA} ${ageRange(dA.age)} ${dA.stem}${dA.branch} · ${labelB} ${ageRange(dB.age)} ${dB.stem}${dB.branch}`
-      )
-    )
-    if (STEM_HAP[dA.stem]?.other === dB.stem)
-      important.push(
-        L(
-          `대운 천간 ${dA.stem}${dB.stem}合化${STEM_HAP[dA.stem]!.element} (흐름 결속)`,
-          `daeun stems ${dA.stem}${dB.stem} combine→${elD(STEM_HAP[dA.stem]!.element)} (flow bonding)`
-        )
-      )
-    if (STEM_CHUNG[dA.stem] === dB.stem)
-      important.push(L(`대운 천간충 (시기 흐름 충돌)`, `daeun stem-clash (period-flow conflict)`))
-    if (BRANCH_HAP[dA.branch]?.other === dB.branch)
-      important.push(
-        L(
-          `대운 지지 ${dA.branch}${dB.branch}합 (결속)`,
-          `daeun branches ${dA.branch}${dB.branch} union (bonding)`
-        )
-      )
-    if (BRANCH_CHUNG[dA.branch] === dB.branch)
-      important.push(L(`대운 지지충 (큰 흐름 충돌)`, `daeun branch-clash (major flow conflict)`))
-    if (dA.branch === dB.branch)
-      important.push(
-        L(
-          `대운 지지 ${dA.branch} 일치 (강한 시기 공명)`,
-          `daeun branch ${dA.branch} match (strong period resonance)`
-        )
-      )
-  }
-
-  // 6-2. 세운(올해) cross — 올해 세운 간지가 두 사람 일주·대운을 합/충/형으로
-  // 건드리는지. "올해 우리 어때 / 언제" 질문의 시기 해상도. (월운·일진은 과잉)
-  {
-    const seun = currentSeun(input.now ?? new Date())
-    const ss = seun.stem,
-      sb = seun.branch
-    const seunLines: string[] = []
-    const crossNatal = (lbl: string, day: SajuPillarInput) => {
-      if (STEM_HAP[ss]?.other === day.stem)
-        seunLines.push(
-          L(
-            `세운천간 ${ss} + ${lbl} 일간 ${day.stem} — ${ss}${day.stem}合化${STEM_HAP[ss]!.element} (올해 끌림·기회)`,
-            `annual stem ${ss} + ${lbl} day-master ${day.stem} — ${ss}${day.stem} combine→${elD(STEM_HAP[ss]!.element)} (this year: attraction/opportunity)`
-          )
-        )
-      if (STEM_CHUNG[ss] === day.stem)
-        seunLines.push(
-          L(
-            `세운천간 ${ss} ↔ ${lbl} 일간 ${day.stem} — 충 (올해 압박·결정)`,
-            `annual stem ${ss} ↔ ${lbl} day-master ${day.stem} — clash (this year: pressure/decision)`
-          )
-        )
-      if (BRANCH_HAP[sb]?.other === day.branch)
-        seunLines.push(
-          L(
-            `세운지지 ${sb} + ${lbl} 일지 ${day.branch} — 합 (올해 결속·안정)`,
-            `annual branch ${sb} + ${lbl} day-branch ${day.branch} — union (this year: bonding/stability)`
-          )
-        )
-      if (BRANCH_CHUNG[sb] === day.branch)
-        seunLines.push(
-          L(
-            `세운지지 ${sb} ↔ ${lbl} 일지 ${day.branch} — 충 (올해 이동·변동)`,
-            `annual branch ${sb} ↔ ${lbl} day-branch ${day.branch} — clash (this year: movement/change)`
-          )
-        )
-      else if (isHyeong(sb, day.branch))
-        seunLines.push(
-          L(
-            `세운지지 ${sb} ↔ ${lbl} 일지 ${day.branch} — 형 (올해 갈등·구설)`,
-            `annual branch ${sb} ↔ ${lbl} day-branch ${day.branch} — punishment (this year: conflict/gossip)`
-          )
-        )
-    }
-    crossNatal(labelA, aDay)
-    crossNatal(labelB, bDay)
-    const crossDaeun = (lbl: string, dae?: { stem: string; branch: string } | null) => {
-      if (!dae) return
-      if (STEM_CHUNG[ss] === dae.stem)
-        seunLines.push(
-          L(
-            `세운 ↔ ${lbl} 대운천간 ${dae.stem} — 충 (올해와 대운 흐름 충돌)`,
-            `annual ↔ ${lbl} daeun-stem ${dae.stem} — clash (this year vs daeun-flow conflict)`
-          )
-        )
-      if (BRANCH_CHUNG[sb] === dae.branch)
-        seunLines.push(
-          L(
-            `세운 ↔ ${lbl} 대운지지 ${dae.branch} — 충 (올해와 대운 흐름 충돌)`,
-            `annual ↔ ${lbl} daeun-branch ${dae.branch} — clash (this year vs daeun-flow conflict)`
-          )
-        )
-      if (BRANCH_HAP[sb]?.other === dae.branch)
-        seunLines.push(
-          L(
-            `세운 ↔ ${lbl} 대운지지 ${dae.branch} — 합 (올해 대운과 결속)`,
-            `annual ↔ ${lbl} daeun-branch ${dae.branch} — union (this year bonds with daeun)`
-          )
-        )
-    }
-    crossDaeun(labelA, input.currentDaeunA)
-    crossDaeun(labelB, input.currentDaeunB)
-    important.push(
-      L(
-        `올해 세운 ${seun.year}년 ${ss}${sb} cross${seunLines.length ? ':' : ' — 두 사람 본명·대운과 직접 합·충 없음 (올해 큰 변동 신호 약함)'}`,
-        `this year's annual ${seun.year} ${ss}${sb} cross${seunLines.length ? ':' : ' — no direct union/clash with either chart or daeun (weak signal for big change this year)'}`
-      )
-    )
-    for (const l of seunLines) important.push(`  ${l}`)
-  }
+  // 6. 대운·세운은 여기서 싣지 않는다 — 궁합 상담사 == Timing == 블록(compatTiming)이 날짜
+  // (시작일·다음 시작일)와 함께 각자 본명·대운과의 관계 토큰으로 싣는다(LEAN+ C2·C3). 예전
+  // '(this year: attraction/opportunity)' 류 꼬리는 판정이라 없앴다(critic gap 16).
 
   // 7. 오행 균형 → IMPORTANT (1줄)
   const els = ['목', '화', '토', '금', '수'] as const
@@ -486,23 +383,15 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
   }
   const merged: Record<string, number> = {}
   for (const e of els) merged[e] = countsA[e] + countsB[e]
-  const sorted = [...els].sort((a, b) => merged[b] - merged[a])
-  const balNote =
-    merged[sorted[0]] - merged[sorted[4]] >= 4
-      ? L(
-          `${sorted[0]} 강 / ${sorted[4]} 약 (보완 필요)`,
-          `${elD(sorted[0])} strong / ${elD(sorted[4])} weak (needs balancing)`
-        )
-      : L(
-          `${sorted[0]}~${sorted[4]} 폭 좁음 (비교적 균형)`,
-          `${elD(sorted[0])}~${elD(sorted[4])} narrow spread (fairly balanced)`
-        )
+  // 합산 + 사람별 분해를 ` · ` 로 잇는다(괄호 X) — 최종 stripAux(stripParens)가 괄호를
+  // 통째로 지워 A/B 개별 카운트가 사라졌다(B6). 강/약·균형 판정 꼬리(balNote)는 판정이라
+  // 싣지 않는다 — 판정은 상담 LLM 몫, 엔진은 원 카운트만.
   const elTally = (cnt: Record<string, number>, sp: string) =>
     els.map((e) => `${en ? `${elD(e)}${sp}` : e}${cnt[e]}`).join(en ? ' ' : '')
   important.push(
     L(
-      `오행 합산 ${els.map((e) => `${e}${merged[e]}`).join(' ')} (A ${els.map((e) => `${e}${countsA[e]}`).join('')} / B ${els.map((e) => `${e}${countsB[e]}`).join('')}) → ${balNote}`,
-      `element totals ${els.map((e) => `${elD(e)} ${merged[e]}`).join(' / ')} (A: ${elTally(countsA, ' ')} / B: ${elTally(countsB, ' ')}) → ${balNote}`
+      `오행 합산 ${els.map((e) => `${e}${merged[e]}`).join(' ')} · A ${elTally(countsA, '')} · B ${elTally(countsB, '')}`,
+      `element totals ${els.map((e) => `${elD(e)} ${merged[e]}`).join(' / ')} · A: ${elTally(countsA, ' ')} · B: ${elTally(countsB, ' ')}`
     )
   )
 
@@ -511,6 +400,8 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
   // 주용신/기신은 FiveElement('목/화/토/금/수')라 위 counts 키와 동일 →
   // 상대 카운트로 바로 인덱싱. yongsin 미제공(구버전·계산 실패)이면 통째 생략.
   {
+    // 원 카운트만 — '잘 채워줌/못 채움/가중주의' 같은 판정 꼬리는 싣지 않는다(critic gap 16).
+    // 'A 용신 수 / 기신 토 · 상대 수2 토2' — 판정은 상담 LLM 몫.
     const yongOne = (
       label: string,
       y: SajuSynastryInput['yongsinA'],
@@ -518,30 +409,12 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
     ): string | null => {
       if (!y?.primaryYongsin) return null
       const yong = y.primaryYongsin
-      const sup = partnerCnt[yong] ?? 0
-      // stripAux 가 괄호를 전부 제거하므로 유형·강도를 괄호 밖에 둔다.
-      const verdict =
-        sup >= 2
-          ? L('잘 채워줌', 'well supplied')
-          : sup === 1
-            ? L('약간 보완', 'partial')
-            : L('못 채움', 'not supplied')
-      // 용신 유형(조후/억부/…)은 KO 만 — EN 유형 라벨 맵이 없어 한글 누수 방지차 생략.
-      const ytype = y.yongsinType ? y.yongsinType.replace('용신', '') : ''
-      let line = L(
-        `${label} ${ytype}용신 ${yong} ← 상대 ${yong}${sup} ${verdict}`,
-        `${label} yongsin ${elD(yong)} ← partner ${elD(yong)} ${sup} ${verdict}`
+      const kib = y.kibsin && y.kibsin !== yong ? y.kibsin : null
+      const cnt = (e: string) => partnerCnt[e] ?? 0
+      return L(
+        `${label} 용신 ${yong}${kib ? ` / 기신 ${kib}` : ''} · 상대 ${yong}${cnt(yong)}${kib ? ` ${kib}${cnt(kib)}` : ''}`,
+        `${label} yongsin ${elD(yong)}${kib ? ` / gisin ${elD(kib)}` : ''} · partner counts ${elD(yong)} ${cnt(yong)}${kib ? ` ${elD(kib)} ${cnt(kib)}` : ''}`
       )
-      const kib = y.kibsin
-      if (kib) {
-        const kc = partnerCnt[kib] ?? 0
-        if (kc >= 2)
-          line += L(
-            ` · 기신 ${kib} 상대 ${kib}${kc} 가중주의`,
-            ` · avoids ${elD(kib)} but partner has ${kc}`
-          )
-      }
-      return line
     }
     const yLineA = yongOne(labelA, input.yongsinA, countsB)
     const yLineB = yongOne(labelB, input.yongsinB, countsA)
@@ -549,19 +422,20 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
     if (yLineB) yongsinCrossLines.push(yLineB)
   }
 
-  // 8. 공망 cross — 한 쪽 공망이 상대 지지에 걸리면 그 영역이 공허·초연.
-  // 일지(2)에 걸리면 가장 강한 신호.
+  // 8. 공망 cross — 한 쪽 공망이 상대 지지에 걸리는지(사실만).
+  // 두 사람 공망 쌍은 괄호 밖 ` · ` 로 싣는다 — 예전엔 `(A void 申酉 / B void 子丑)` 괄호라
+  // 최종 stripAux 가 쌍을 통째로 지웠다(B6). "공허·초연" 해석 꼬리·"(일지·강)" 강도 태그·
+  // "(공허 신호 약함)" 은 판정이라 싣지 않는다 — 일지 적중은 `일지`/`day-branch` 라벨로 남는다.
   {
     const aGong = gongmangOf(aDay.stem, aDay.branch)
     const bGong = gongmangOf(bDay.stem, bDay.branch)
     const hits: string[] = []
-    const dayStrong = (k: number) => (k === 2 ? L('(일지·강)', '(day-branch·strong)') : '')
     for (let j = 0; j < B.length; j++) {
       if (B[j].branch && aGong.includes(B[j].branch)) {
         hits.push(
           L(
-            `${labelA}공망 → ${labelB} ${PILLAR_LABELS[j]}지 ${B[j].branch}${j === 2 ? '(일지·강)' : ''}`,
-            `${labelA} void → ${labelB} ${PL[j]}-branch ${B[j].branch}${dayStrong(j)}`
+            `${labelA}공망 → ${labelB} ${PILLAR_LABELS[j]}지 ${B[j].branch}`,
+            `${labelA} void → ${labelB} ${PL[j]}-branch ${B[j].branch}`
           )
         )
       }
@@ -570,25 +444,26 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
       if (A[i].branch && bGong.includes(A[i].branch)) {
         hits.push(
           L(
-            `${labelB}공망 → ${labelA} ${PILLAR_LABELS[i]}지 ${A[i].branch}${i === 2 ? '(일지·강)' : ''}`,
-            `${labelB} void → ${labelA} ${PL[i]}-branch ${A[i].branch}${dayStrong(i)}`
+            `${labelB}공망 → ${labelA} ${PILLAR_LABELS[i]}지 ${A[i].branch}`,
+            `${labelB} void → ${labelA} ${PL[i]}-branch ${A[i].branch}`
           )
         )
       }
     }
+    const pairs = L(
+      `${labelA}공망 ${aGong.join('')} · ${labelB}공망 ${bGong.join('')}`,
+      `${labelA} void ${aGong.join('')} · ${labelB} void ${bGong.join('')}`
+    )
     if (hits.length) {
       important.push(
         L(
-          `공망 cross (${labelA}공망 ${aGong.join('')} / ${labelB}공망 ${bGong.join('')}): ${hits.join(' · ')} — 적중 영역은 서로 공허·초연·집착 약함`,
-          `void cross (${labelA} void ${aGong.join('')} / ${labelB} void ${bGong.join('')}): ${hits.join(' · ')} — hit areas feel mutually empty/detached, low attachment`
+          `공망 cross: ${pairs} · ${hits.join(' · ')}`,
+          `void cross: ${pairs} · ${hits.join(' · ')}`
         )
       )
     } else {
       chamgo.push(
-        L(
-          `공망 cross: ${labelA}공망 ${aGong.join('')} / ${labelB}공망 ${bGong.join('')} — 서로 적중 없음 (공허 신호 약함)`,
-          `void cross: ${labelA} void ${aGong.join('')} / ${labelB} void ${bGong.join('')} — no mutual hit (weak void signal)`
-        )
+        L(`공망 cross: ${pairs} · 서로 적중 없음`, `void cross: ${pairs} · no mutual hit`)
       )
     }
   }
@@ -599,17 +474,19 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
   // (정관/편관)이 부. 예전엔 4개를 성별 무관하게 다 올려 남자에게 "부성(남편성)",
   // 여자에게 "처성(아내성)" 을 팩트로 넘겼고 상담사가 그대로 읽었다(spouseStarsFor SSOT).
   // 일주(=배우자궁) 에 잡히면 가장 강한 신호.
+  // 역할 이름만(처성/부성) — 예전 괄호 뜻풀이('안정·가정' 등)는 판정성 글로스라 싣지 않고, 역할
+  // 이름 자체도 괄호에 있어 최종 stripAux 가 지웠다(doctrine-F5). 괄호 밖 사실로 둔다.
   const spouseRoleLabel: Record<string, string> = {
-    정재: '처성(안정·가정)',
-    편재: '처성(활달·자유)',
-    정관: '부성(책임·안정)',
-    편관: '부성(열정·자극)',
+    정재: '처성',
+    편재: '처성',
+    정관: '부성',
+    편관: '부성',
   }
   const spouseRoleLabelEn: Record<string, string> = {
-    정재: 'wife-star (stable·home)',
-    편재: 'wife-star (lively·free)',
-    정관: 'husband-star (responsible·stable)',
-    편관: 'husband-star (passion·spark)',
+    정재: 'wife-star',
+    편재: 'wife-star',
+    정관: 'husband-star',
+    편관: 'husband-star',
   }
   const roleD = (s: string) => (en ? (spouseRoleLabelEn[s] ?? '') : spouseRoleLabel[s])
   const sibsinCrossLines: string[] = []
@@ -628,9 +505,9 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
       if (spouseStars.has(s)) {
         const at =
           idx === 2
-            ? L('일주(배우자궁)', 'D-pillar(spouse-palace)')
+            ? L('일주(배우자궁)', 'day-pillar(spouse-palace)')
             : `${PL[idx]}${L('주', '-pillar')}`
-        hits.push(`${sibD(s)}(${roleD(s)}) ${L('→', 'at')} ${otherLabel} ${at} ${p.stem}`)
+        hits.push(`${sibD(s)} ${roleD(s)} ${L('→', 'at')} ${otherLabel} ${at} ${p.stem}`)
       }
       // 지지 본기 천간으로도 체크 — 지지 십성 보완.
       const branchStem = BRANCH_MAIN_STEM[p.branch]
@@ -639,10 +516,10 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
         if (spouseStars.has(sBr)) {
           const at =
             idx === 2
-              ? L('일지(배우자궁)', 'D-branch(spouse-palace)')
+              ? L('일지(배우자궁)', 'day-branch(spouse-palace)')
               : `${PL[idx]}${L('지', '-branch')}`
           hits.push(
-            `${sibD(sBr)}(${roleD(sBr)}) ${L('→', 'at')} ${otherLabel} ${at} ${p.branch}${L(`(본기 ${branchStem})`, `(main-qi ${branchStem})`)}`
+            `${sibD(sBr)} ${roleD(sBr)} ${L('→', 'at')} ${otherLabel} ${at} ${p.branch} ${L(`본기 ${branchStem}`, `main-qi ${branchStem}`)}`
           )
         }
       }
@@ -650,8 +527,8 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
     if (hits.length) {
       sibsinCrossLines.push(
         L(
-          `${fromLabel} 일간(${fromDay.stem}) 기준 ${otherLabel} 차트의 배우자성: ${hits.join(' · ')}`,
-          `spouse-stars in ${otherLabel}'s chart, relative to ${fromLabel} day-master(${fromDay.stem}): ${hits.join(' · ')}`
+          `${fromLabel} 일간 ${fromDay.stem} 기준 ${otherLabel} 차트의 배우자성: ${hits.join(' · ')}`,
+          `spouse-stars in ${otherLabel}'s chart, relative to ${fromLabel} day-master ${fromDay.stem}: ${hits.join(' · ')}`
         )
       )
     }
@@ -663,24 +540,13 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
 
   // ── 신살 cross — 도화/홍염/백호/괴강. 정통 명리에 명시된 lookup table 로
   // 결정적으로 계산 (LLM 한테 personalShinsal 추측 맡기지 않음).
-  //   - 도화 (자오묘유): A 일지의 三合 마지막 지지가 B 의 지지에 있으면 자석 끌림.
+  //   - 도화 (자오묘유): A 일지 三合국의 年殺 자리(DOHWA_BY_DAY_BRANCH — 寅午戌→卯,
+  //     申子辰→酉, 巳酉丑→午, 亥卯未→子)가 B 의 지지에 있으면 자석 끌림. 정본 표를 쓴다
+  //     (예전 로컬 복제본과 같은 값 — F2 에서 확인 후 교체).
   //   - 홍염 (일간별 특정 지지): A 일간 홍염 지지가 B 지지에 있으면 색기·끌림.
   //   - 백호일주: 둘 다 백호 또는 한쪽 백호 + 상대 일지가 그 백호 일지와 충 → 격정.
   //   - 괴강일주: 둘 다 괴강이면 강력 충돌·자극.
-  const DOHWA: Record<string, string> = {
-    申: '酉',
-    子: '酉',
-    辰: '酉',
-    寅: '卯',
-    午: '卯',
-    戌: '卯',
-    巳: '午',
-    酉: '午',
-    丑: '午',
-    亥: '子',
-    卯: '子',
-    未: '子',
-  }
+  const DOHWA = DOHWA_BY_DAY_BRANCH
   const HONGYEOM: Record<string, string> = {
     甲: '午',
     乙: '午',
@@ -709,8 +575,8 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
         if (br === aDohwa) {
           shinsalCrossLines.push(
             L(
-              `${labelA} 일지(${aDayBr}) 기준 도화 자리(${aDohwa}) 가 ${labelB} ${PILLAR_LABELS[idx]}지(${br}) 에 적중 — 자석 끌림·매력 자극`,
-              `${labelA} day-branch(${aDayBr}) → peach-blossom seat(${aDohwa}) hits ${labelB} ${PL[idx]}-branch(${br}) — magnetic pull, charm trigger`
+              `${labelA} 일지 ${aDayBr} 기준 도화 자리 ${aDohwa} → ${labelB} ${PILLAR_LABELS[idx]}지 ${br} 적중`,
+              `${labelA} day-branch ${aDayBr} → peach-blossom seat ${aDohwa} hits ${labelB} ${PL[idx]}-branch ${br}`
             )
           )
         }
@@ -724,8 +590,8 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
         if (br === bDohwa) {
           shinsalCrossLines.push(
             L(
-              `${labelB} 일지(${bDayBr}) 기준 도화 자리(${bDohwa}) 가 ${labelA} ${PILLAR_LABELS[idx]}지(${br}) 에 적중 — 자석 끌림·매력 자극`,
-              `${labelB} day-branch(${bDayBr}) → peach-blossom seat(${bDohwa}) hits ${labelA} ${PL[idx]}-branch(${br}) — magnetic pull, charm trigger`
+              `${labelB} 일지 ${bDayBr} 기준 도화 자리 ${bDohwa} → ${labelA} ${PILLAR_LABELS[idx]}지 ${br} 적중`,
+              `${labelB} day-branch ${bDayBr} → peach-blossom seat ${bDohwa} hits ${labelA} ${PL[idx]}-branch ${br}`
             )
           )
         }
@@ -740,8 +606,8 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
         if (br === aHy) {
           shinsalCrossLines.push(
             L(
-              `${labelA} 일간(${aDay.stem}) 기준 홍염살(${aHy}) 이 ${labelB} ${PILLAR_LABELS[idx]}지(${br}) 에 적중 — 색기·연애 강도 +`,
-              `${labelA} day-master(${aDay.stem}) → Hongyeom star(${aHy}) hits ${labelB} ${PL[idx]}-branch(${br}) — sensuality / romance intensity +`
+              `${labelA} 일간 ${aDay.stem} 기준 홍염살 ${aHy} → ${labelB} ${PILLAR_LABELS[idx]}지 ${br} 적중`,
+              `${labelA} day-master ${aDay.stem} → ${SINSAL_EN.hongyeom} ${aHy} hits ${labelB} ${PL[idx]}-branch ${br}`
             )
           )
         }
@@ -755,8 +621,8 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
         if (br === bHy) {
           shinsalCrossLines.push(
             L(
-              `${labelB} 일간(${bDay.stem}) 기준 홍염살(${bHy}) 이 ${labelA} ${PILLAR_LABELS[idx]}지(${br}) 에 적중 — 색기·연애 강도 +`,
-              `${labelB} day-master(${bDay.stem}) → Hongyeom star(${bHy}) hits ${labelA} ${PL[idx]}-branch(${br}) — sensuality / romance intensity +`
+              `${labelB} 일간 ${bDay.stem} 기준 홍염살 ${bHy} → ${labelA} ${PILLAR_LABELS[idx]}지 ${br} 적중`,
+              `${labelB} day-master ${bDay.stem} → ${SINSAL_EN.hongyeom} ${bHy} hits ${labelA} ${PL[idx]}-branch ${br}`
             )
           )
         }
@@ -771,8 +637,8 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
   if (aIsBaekho && bIsBaekho) {
     shinsalCrossLines.push(
       L(
-        `${labelA}·${labelB} 둘 다 백호 일주(${aDayPair} / ${bDayPair}) — 격정·강한 의지 충돌 가능, 한쪽이 누그러져야 안정`,
-        `${labelA}·${labelB} both Baekho day-pillar(${aDayPair} / ${bDayPair}) — possible intense clash of strong wills; one must soften for stability`
+        `${labelA}·${labelB} 둘 다 백호 일주 ${aDayPair} / ${bDayPair}`,
+        `${labelA}·${labelB} both ${SINSAL_EN.baekho} day-pillar ${aDayPair} / ${bDayPair}`
       )
     )
   } else if (aIsBaekho || bIsBaekho) {
@@ -783,8 +649,8 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
     if (baekhoBr && otherDayBr && BRANCH_CHUNG[baekhoBr] === otherDayBr) {
       shinsalCrossLines.push(
         L(
-          `${baekhoSide} 백호 일주(${aIsBaekho ? aDayPair : bDayPair}) + ${otherSide} 일지가 그 백호 지지와 충(${baekhoBr}↔${otherDayBr}) — 격정 충돌 가능`,
-          `${baekhoSide} Baekho day-pillar(${aIsBaekho ? aDayPair : bDayPair}) + ${otherSide} day-branch clashes that Baekho branch(${baekhoBr}↔${otherDayBr}) — possible intense clash`
+          `${baekhoSide} 백호 일주 ${aIsBaekho ? aDayPair : bDayPair} + ${otherSide} 일지가 그 백호 지지와 충 ${baekhoBr}↔${otherDayBr}`,
+          `${baekhoSide} ${SINSAL_EN.baekho} day-pillar ${aIsBaekho ? aDayPair : bDayPair} + ${otherSide} day-branch clashes that ${SINSAL_EN.baekho} branch ${baekhoBr}↔${otherDayBr}`
         )
       )
     }
@@ -795,8 +661,8 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
   if (aIsGoegang && bIsGoegang) {
     shinsalCrossLines.push(
       L(
-        `${labelA}·${labelB} 둘 다 괴강 일주(${aDayPair} / ${bDayPair}) — 카리스마 강 대 강, 서로 안 꺾이면 부딪힘`,
-        `${labelA}·${labelB} both Goegang day-pillar(${aDayPair} / ${bDayPair}) — charisma vs charisma; if neither yields, they collide`
+        `${labelA}·${labelB} 둘 다 괴강 일주 ${aDayPair} / ${bDayPair}`,
+        `${labelA}·${labelB} both ${SINSAL_EN.goegang} day-pillar ${aDayPair} / ${bDayPair}`
       )
     )
   }
@@ -829,8 +695,8 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
     if (bDayHidden.includes(aDay.stem)) {
       jijangganCrossLines.push(
         L(
-          `${labelA} 일간(${aDay.stem}) 이 ${labelB} 일지(${bDayBr}) 지장간 [${bDayHidden.join('·')}] 안에 숨어 있음 — 표면엔 안 보여도 ${labelB} 안에 ${labelA} 가 깊이 자리 잡은 관계`,
-          `${labelA} day-master(${aDay.stem}) is hidden inside ${labelB} day-branch(${bDayBr}) hidden-stems [${bDayHidden.join('·')}] — not visible on the surface, yet ${labelA} sits deep within ${labelB}`
+          `${labelA} 일간 ${aDay.stem} 이 ${labelB} 일지 ${bDayBr} 지장간 [${bDayHidden.join('·')}] 안에 있음`,
+          `${labelA} day-master ${aDay.stem} is inside ${labelB} day-branch ${bDayBr} hidden-stems [${bDayHidden.join('·')}]`
         )
       )
     }
@@ -840,8 +706,8 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
     if (aDayHidden.includes(bDay.stem)) {
       jijangganCrossLines.push(
         L(
-          `${labelB} 일간(${bDay.stem}) 이 ${labelA} 일지(${aDayBr}) 지장간 [${aDayHidden.join('·')}] 안에 숨어 있음 — 표면엔 안 보여도 ${labelA} 안에 ${labelB} 가 깊이 자리 잡은 관계`,
-          `${labelB} day-master(${bDay.stem}) is hidden inside ${labelA} day-branch(${aDayBr}) hidden-stems [${aDayHidden.join('·')}] — not visible on the surface, yet ${labelB} sits deep within ${labelA}`
+          `${labelB} 일간 ${bDay.stem} 이 ${labelA} 일지 ${aDayBr} 지장간 [${aDayHidden.join('·')}] 안에 있음`,
+          `${labelB} day-master ${bDay.stem} is inside ${labelA} day-branch ${aDayBr} hidden-stems [${aDayHidden.join('·')}]`
         )
       )
     }
@@ -856,28 +722,31 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
       if (STEM_HAP[aJeongi]?.other === bJeongi) {
         jijangganCrossLines.push(
           L(
-            `${labelA} 일지 본기(${aJeongi}) + ${labelB} 일지 본기(${bJeongi}) 합화${STEM_HAP[aJeongi]!.element} — 표면 외에 *지지 깊이* 에서 결속`,
-            `${labelA} day-branch main-qi(${aJeongi}) + ${labelB} day-branch main-qi(${bJeongi}) combine→${elD(STEM_HAP[aJeongi]!.element)} — bonding at *branch depth* beyond the surface`
+            `${labelA} 일지 본기 ${aJeongi} + ${labelB} 일지 본기 ${bJeongi} 합→${STEM_HAP[aJeongi]!.element}`,
+            `${labelA} day-branch main-qi ${aJeongi} + ${labelB} day-branch main-qi ${bJeongi} combine→${elD(STEM_HAP[aJeongi]!.element)}`
           )
         )
       } else if (STEM_CHUNG[aJeongi] === bJeongi) {
         jijangganCrossLines.push(
           L(
-            `${labelA} 일지 본기(${aJeongi}) ↔ ${labelB} 일지 본기(${bJeongi}) 충 — 표면은 잠잠해도 *지지 깊이* 에서 부딪힘`,
-            `${labelA} day-branch main-qi(${aJeongi}) ↔ ${labelB} day-branch main-qi(${bJeongi}) clash — calm on the surface, yet colliding at *branch depth*`
+            `${labelA} 일지 본기 ${aJeongi} ↔ ${labelB} 일지 본기 ${bJeongi} 충`,
+            `${labelA} day-branch main-qi ${aJeongi} ↔ ${labelB} day-branch main-qi ${bJeongi} clash`
           )
         )
       }
     }
   }
 
+  // 일간 음양 — 양간 甲丙戊庚壬 / 음간 乙丁己辛癸(C1 — 오행만으론 같은 금이라도 庚·辛 이 갈린다).
+  const pol = (stem: string) => (YANG_STEMS.has(stem) ? L('양', 'yang') : L('음', 'yin'))
+
   // ── 조립: 우선순위 티어 ── (헤더 짧게, 빈자료 블록 생략, 빈 라인 제거)
   const out: string[] = [L('== 시너스트리 (사주 cross) ==', '== Synastry (Saju cross) ==')]
   if (elA && elB) {
     out.push(
       L(
-        `[고정] ${labelA} 일간 ${aDay.stem}${elA} · ${labelB} 일간 ${bDay.stem}${elB} — 오행·방향 절대 뒤집지 말 것`,
-        `[FIXED] ${labelA} day-master ${se(aDay.stem, elA)} · ${labelB} day-master ${se(bDay.stem, elB)} — never reverse the element or direction`
+        `[고정] ${labelA} 일간 ${aDay.stem} ${pol(aDay.stem)}${elA} · ${labelB} 일간 ${bDay.stem} ${pol(bDay.stem)}${elB} — 오행·음양·방향 절대 뒤집지 말 것`,
+        `[FIXED] ${labelA} day-master ${aDay.stem} ${pol(aDay.stem)} ${elD(elA)} · ${labelB} day-master ${bDay.stem} ${pol(bDay.stem)} ${elD(elB)} — never reverse the element, polarity or direction`
       )
     )
   }
@@ -895,14 +764,16 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
     out.push(...sibsinCrossLines)
   }
   if (yongsinCrossLines.length) {
-    out.push(L('[CRITICAL · 용신 보완 (오행 궁합)]', '[CRITICAL · yongsin supply (element fit)]'))
+    out.push(
+      L('[CRITICAL · 용신 × 상대 오행 수]', '[CRITICAL · yongsin vs partner element counts]')
+    )
     out.push(...yongsinCrossLines)
   }
   if (shinsalCrossLines.length) {
     out.push(
       L(
         '[CRITICAL · 신살 (도화·홍염·백호·괴강)]',
-        '[CRITICAL · sinsal (peach-blossom·Hongyeom·Baekho·Goegang)]'
+        `[CRITICAL · sinsal (${SINSAL_EN.dohwa}·${SINSAL_EN.hongyeom}·${SINSAL_EN.baekho}·${SINSAL_EN.goegang})]`
       )
     )
     out.push(...shinsalCrossLines)

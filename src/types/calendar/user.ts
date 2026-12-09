@@ -114,8 +114,8 @@ export interface DestinyArabicLot {
   degree: number
   /** Whole-sign house, 1..12. */
   house: number
-  /** 적용된 sect — 낮/밤 차트 공식 분기. */
-  sect: Sect
+  /** 적용된 sect — 낮/밤 차트 공식 분기. 출생시각 미상이면 null(낮/밤을 지어내지 않음). */
+  sect: Sect | null
   /** 한자/한글 표기 (예: '복점·재물'). */
   korean?: string
 }
@@ -159,8 +159,8 @@ export interface DestinyUserSummary {
   dignities: DestinyDignityEntry[]
   /** Almuten Figuris (선택 — Hellenistic 정통 누락 5신호 중 하나). */
   almutenFiguris: DestinyAlmutenFiguris
-  /** sect — 낮/밤. */
-  sect: Sect
+  /** sect — 낮/밤. 출생시각 미상이면 null. */
+  sect: Sect | null
   /** 7대 Arabic Lots. */
   lots: DestinyArabicLot[]
 

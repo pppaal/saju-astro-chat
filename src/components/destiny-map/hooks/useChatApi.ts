@@ -157,6 +157,7 @@ export function useChatApi({
       normalizedGender ?? '',
       normalizedLatitude ?? '',
       normalizedLongitude ?? '',
+      profile.birthCityUnknown ? 'cU' : '',
       userTimezone ?? '',
       lang,
       `s${effectiveSources.saju ? 1 : 0}${effectiveSources.astro ? 1 : 0}`,
@@ -174,6 +175,7 @@ export function useChatApi({
         birthTimeUnknown: profile.birthTimeUnknown,
         latitude: normalizedLatitude,
         longitude: normalizedLongitude,
+        birthCityUnknown: profile.birthCityUnknown,
         gender: normalizedGender,
         city: profile.city,
         userTimezone,
@@ -194,6 +196,7 @@ export function useChatApi({
     profile?.gender,
     profile?.latitude,
     profile?.longitude,
+    profile?.birthCityUnknown,
     profile?.city,
     lang,
     effectiveSources,
@@ -318,6 +321,8 @@ export function useChatApi({
         birthTimeUnknown: profile.birthTimeUnknown,
         latitude: normalizedLatitude,
         longitude: normalizedLongitude,
+        // 출생지 미상(도시 미입력) — 서버가 위치 의존 블록을 뺀다(owner 결정 O-4).
+        birthCityUnknown: profile.birthCityUnknown,
         gender: normalizedGender,
         city: profile.city,
         // 기기 현재 시간대 — "오늘"/일진을 사용자 로컬 날짜로 계산(새벽 어긋남 방지).

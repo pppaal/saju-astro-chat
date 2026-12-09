@@ -20,7 +20,12 @@ import { logger } from '@/lib/logger'
 
 export interface Eclipse {
   type: 'solar' | 'lunar'
-  date: string // ISO date (YYYY-MM-DD)
+  date: string // ISO date (YYYY-MM-DD) — the UTC date of the peak
+  /**
+   * Peak instant (UTC ISO, second precision). `date` is its UTC date; a consumer that shows the
+   * eclipse on a local calendar converts this instant to the local civil date instead.
+   */
+  peakUtc?: string
   longitude: number // 이클립스 발생 시 태양(일식)/달(월식) 황도경도
   sign: ZodiacKo
   degree: number
@@ -172,6 +177,7 @@ function computeSolarEclipses(startJD: number, endJD: number): Eclipse[] {
     out.push({
       type: 'solar',
       date: dateStr,
+      peakUtc: iso,
       longitude: sunLon,
       sign,
       degree,
@@ -219,6 +225,7 @@ function computeLunarEclipses(startJD: number, endJD: number): Eclipse[] {
     out.push({
       type: 'lunar',
       date: dateStr,
+      peakUtc: iso,
       longitude: moonLon,
       sign,
       degree,

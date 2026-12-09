@@ -77,6 +77,47 @@ describe('DayTier (오늘의 일진 · LIGHT)', () => {
     expect(container.textContent).toContain('경쟁과 충동의 결이 두 배로')
   })
 
+  // 리뷰 UI-2 — 실제 시계 창 라벨(O-2, '05:32–07:32')을 하루 리듬 축에 다 쓰면 11–13칸이 겹친다.
+  // 축에는 시작 시각만, 절정 문장은 전체 창. 옛 명목 라벨('1-3am')은 그대로.
+  it.each(['ko', 'en'] as const)('하루 리듬 축은 실제 창의 시작 시각만 (%s)', (lc) => {
+    mockLocale = lc
+    const win = (a: string, b: string) => `${a}–${b}`
+    const rows: Array<[string, string, 'good' | 'caution']> = [
+      ['00:00', '01:32', 'caution'],
+      ['01:32', '03:32', 'good'],
+      ['05:32', '07:32', 'good'],
+      ['11:32', '13:32', 'good'],
+      ['17:32', '19:32', 'caution'],
+      ['23:32', '24:00', 'caution'],
+    ]
+    const d = {
+      ...day,
+      hourCrossings: rows.map(([a, b, tone], i) => ({
+        ...day.hourCrossings![0],
+        when: `${win(a, b)} (자시)`,
+        whenEn: `${win(a, b)} (Rat hour)`,
+        tone,
+        strength: i === 3 ? 2 : 1,
+      })),
+    } as DestinyDay
+    const { container } = render(<DayTier day={d} onRise={noop} sex="남" />)
+    const graph = container.querySelector(
+      'svg[role="img"][aria-label*="rhythm"], svg[role="img"][aria-label*="리듬"]'
+    )
+    expect(graph).not.toBeNull()
+    const axis = Array.from(graph!.querySelectorAll('text')).map((t) => t.textContent)
+    expect(axis).toEqual(rows.map(([a]) => a))
+    // 절정 문장은 전체 창 그대로(O-2).
+    expect(container.textContent).toContain(win('11:32', '13:32'))
+  })
+
+  it('옛 명목 라벨(하이픈)은 축에서도 그대로', () => {
+    const { container } = render(<DayTier day={day} onRise={noop} sex="남" />)
+    const graph = container.querySelector('svg[role="img"][aria-label*="리듬"]')
+    const axis = Array.from(graph?.querySelectorAll('text') ?? []).map((t) => t.textContent)
+    expect(axis).toContain('1-3시')
+  })
+
   it('fires onRise from the top zoom-out button', () => {
     const onRise = vi.fn()
     const { getAllByRole } = render(<DayTier day={day} onRise={onRise} sex="남" />)

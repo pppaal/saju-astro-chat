@@ -1,0 +1,51 @@
+// tests/lib/cache/engineVersionFloor.test.ts
+//
+// 엔진 버전 하한 — 子初換日(ST-1·ST-2) 엔진은 SAJU_ENGINE_VERSION 6 · CALENDAR_ENGINE_VERSION 'v19'
+// 로 나간다. PR #1704 의 s5 · cv18 은 子 버그가 남은 엔진이고, 프리뷰 배포가 그 키로 Redis·DB 에
+// 썼을 수 있다. 그래서 이 값들은 뒤로 갈 수 없다: #1704 가 이 브랜치 위로 리베이스되며 옛 값으로
+// 충돌을 풀면 여기서 빨개진다. 다음 엔진 변경은 s7 · 'v20' 이상을 쓴다.
+// 캐시 키가 상수를 실제로 접는지도 본다 — 키 문자열에 숫자를 손으로 적으면 bump 가 무효화를 못 한다.
+
+import { describe, expect, it } from 'vitest'
+import {
+  CALENDAR_ENGINE_VERSION,
+  ENGINE_VERSION_TAG,
+  HELLENISTIC_CACHE_VERSION,
+  NATAL_CHART_CACHE_VERSION,
+  SAJU_ENGINE_VERSION,
+  TRANSIT_CHART_CACHE_VERSION,
+} from '@/lib/cache/engineVersions'
+import { CacheKeys } from '@/lib/cache/redis-cache'
+
+describe('engine version floor (engine-only release, 子初換日)', () => {
+  it('SAJU_ENGINE_VERSION >= 6', () => {
+    expect(SAJU_ENGINE_VERSION).toBeGreaterThanOrEqual(6)
+  })
+
+  it("CALENDAR_ENGINE_VERSION >= 'v19'", () => {
+    expect(CALENDAR_ENGINE_VERSION).toMatch(/^v\d+$/)
+    expect(Number(CALENDAR_ENGINE_VERSION.slice(1))).toBeGreaterThanOrEqual(19)
+  })
+
+  it('the other engine caches keep at least the values this release ships', () => {
+    expect(NATAL_CHART_CACHE_VERSION).toBeGreaterThanOrEqual(3)
+    expect(TRANSIT_CHART_CACHE_VERSION).toBeGreaterThanOrEqual(3)
+    expect(HELLENISTIC_CACHE_VERSION).toBeGreaterThanOrEqual(2)
+  })
+
+  it('ENGINE_VERSION_TAG folds every engine version', () => {
+    expect(ENGINE_VERSION_TAG).toBe(
+      `s${SAJU_ENGINE_VERSION}.c${CALENDAR_ENGINE_VERSION}.n${NATAL_CHART_CACHE_VERSION}` +
+        `.t${TRANSIT_CHART_CACHE_VERSION}.h${HELLENISTIC_CACHE_VERSION}`
+    )
+  })
+
+  it('CacheKeys.saju and CacheKeys.natalChart carry the version constants', () => {
+    expect(CacheKeys.saju('1990-01-01', '12:00', 'M')).toMatch(
+      new RegExp(`^saju:v${SAJU_ENGINE_VERSION}:`)
+    )
+    expect(CacheKeys.natalChart('1990-01-01', '12:00', 37.57, 126.98, 'Asia/Seoul')).toMatch(
+      new RegExp(`^natal:v${NATAL_CHART_CACHE_VERSION}:`)
+    )
+  })
+})

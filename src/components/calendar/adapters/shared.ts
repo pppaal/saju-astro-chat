@@ -10,7 +10,10 @@
 
 import type { ZodiacKo } from '@/lib/astrology/foundation/types'
 import { PLANET_KO as PLANET_KO_BASE } from '@/lib/calendar-engine/data/planetNames'
-import { STEM_KO, BRANCH_KO } from '@/lib/saju/ganjiKo'
+import { gradeOf } from '@/lib/calendar-engine/extractors/saju-shinsal'
+// 한글 천간·지지 → 한자도 정본 파생(사주 엔진은 한글 천간 — "갑/을/병…" — 으로 들고 다님).
+import { STEM_KO, BRANCH_KO, STEM_KO_TO_HAN, BRANCH_KO_TO_HAN } from '@/lib/saju/ganjiKo'
+import { ELEMENT_KO_TO_EN } from '@/lib/saju/constants'
 
 // ── 천간 / 지지 한자↔한글↔영문 ──────────────────────────────────────────────
 // 한자→한글 음은 정본(saju/ganjiKo) 재export. 복사본 두지 않음(드리프트 차단).
@@ -40,34 +43,6 @@ export const BRANCH_HAN_TO_EN: Record<string, string> = {
   酉: 'yu',
   戌: 'sul',
   亥: 'hae',
-}
-
-// 한글 천간↔한자 (사주 엔진은 한글 천간 — "갑/을/병…" — 으로 들고 다님)
-export const STEM_KO_TO_HAN: Record<string, string> = {
-  갑: '甲',
-  을: '乙',
-  병: '丙',
-  정: '丁',
-  무: '戊',
-  기: '己',
-  경: '庚',
-  신: '辛',
-  임: '壬',
-  계: '癸',
-}
-export const BRANCH_KO_TO_HAN: Record<string, string> = {
-  자: '子',
-  축: '丑',
-  인: '寅',
-  묘: '卯',
-  진: '辰',
-  사: '巳',
-  오: '午',
-  미: '未',
-  신: '申',
-  유: '酉',
-  술: '戌',
-  해: '亥',
 }
 
 /**
@@ -104,13 +79,8 @@ export const ELEMENT_KO: Record<string, string> = {
   금: '금',
   수: '수',
 }
-export const ELEMENT_EN: Record<string, string> = {
-  목: 'Wood',
-  화: 'Fire',
-  토: 'Earth',
-  금: 'Metal',
-  수: 'Water',
-}
+/** 오행 한글 → 영문 라벨 — 정본 ELEMENT_KO_TO_EN 그대로. */
+export const ELEMENT_EN: Record<string, string> = ELEMENT_KO_TO_EN
 
 // ── 12점성 사인 (한글) ─────────────────────────────────────────────────────
 export const SIGN_KO: Record<ZodiacKo, string> = {
@@ -196,23 +166,13 @@ export function pad2(n: number): string {
 
 // ── 신살 polarity 캡 (audit 보완) ──────────────────────────────────────────
 /**
- * 신살 polarity cap — common 등급 ±2, classical-noble 등급 ±3.
- *  - 천을귀인/천덕귀인/월덕귀인/문창귀인/학당귀인/금여(성)/금여 = classical-noble
- *  - 그 외(도화/역마/양인/공망/겁살/망신/백호/지살/년살/월살/반안(살)/장성(살)/
- *    화개(살)/재살/천살/육해(살)) = common
+ * 신살 polarity cap — classical-noble 등급(정통 4길성: 천을·천덕·월덕·태극귀인) ±3,
+ * 그 외 등급 ±2. 등급은 calendar-engine saju-shinsal 의 gradeOf(CONVENTIONS §8
+ * 단일 출처)에서 읽는다 — 예전 로컬 집합은 문창·학당·금여를 4길성으로 잘못 넣고
+ * 태극귀인을 빠뜨렸다.
  */
-const CLASSICAL_NOBLE = new Set([
-  '천을귀인',
-  '천덕귀인',
-  '월덕귀인',
-  '문창귀인',
-  '문창',
-  '학당귀인',
-  '금여',
-  '금여성',
-])
 export function capShinsalPolarity(name: string, raw: number): number {
-  const cap = CLASSICAL_NOBLE.has(name) ? 3 : 2
+  const cap = gradeOf(name) === 'classical-noble' ? 3 : 2
   if (raw > cap) return cap
   if (raw < -cap) return -cap
   return raw

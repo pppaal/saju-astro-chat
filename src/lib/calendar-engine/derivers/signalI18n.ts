@@ -40,6 +40,7 @@ const SAJU_REL_EN: Record<string, string> = {
   암합: 'hidden combine',
   육합: 'six-combine',
   삼합: 'three-combine',
+  반합: 'half-combine',
   방합: 'directional combine',
   회국: 'gathering combination',
   월지: 'month branch',
@@ -80,6 +81,8 @@ const ASTRO_EN: Record<string, string> = {
 
 // shinsal (date-detail 에 이미 있지만 themeBreakdown 도 자주 나옴).
 // 영문은 interpretations.json name_en(정본)에 맞춰 dayTierEnMaps 와 동일하게 유지.
+// translateSignalLabel(화면 라벨 치환)은 이 표만 쓴다 — 아래 SHINSAL_NAME_EN 으로 넓히는 것은
+// 화면 EN 문구 변경이라 이 PR 범위 밖(엔진 분리 PR, CRITIQUE H1 — 51d836d 화면 부분 보류).
 const SHINSAL_EN: Record<string, string> = {
   도화: 'Peach Blossom',
   천을귀인: 'Heavenly Benefactor',
@@ -92,6 +95,85 @@ const SHINSAL_EN: Record<string, string> = {
   월덕귀인: 'Monthly Virtue',
   흉살: 'malefic',
   길성: 'lucky star',
+}
+
+// 신살 이름 KO→EN 정본 — 캘린더가 낼 수 있는 신살 전부(saju-shinsal SHINSAL_POLARITY 키 =
+// 엔진 ShinsalHit kind)와 그 '~살' 별칭. 영문은 interpretations.json shinsal name_en(정본).
+// 운명상담사 컨텍스트(counselorContext)·궁합 상담사(personalShinsal · sajuSynastryFormatter ·
+// compatibilityCounselorPrompt)·Life 신살 줄(lifetimeFlow)이 shinsalNameEn 으로 이 표를 쓴다.
+const SHINSAL_BASE_EN: Record<string, string> = {
+  // 12신살
+  장성: 'General Star',
+  반안: 'Saddle Star',
+  역마: 'Traveling Horse',
+  육해: 'Six Harms Star',
+  화개: 'Floral Canopy',
+  겁살: 'Robbery Star',
+  재살: 'Disaster Star',
+  천살: 'Heavenly Disaster Star',
+  월살: 'Withering Star',
+  망신: 'Disgrace Star',
+  지살: 'Earth Star',
+  년살: 'Year Star',
+  // 길성 (귀인·문창류)
+  천을귀인: 'Heavenly Benefactor',
+  태극귀인: 'Grand Polarity Star',
+  천덕귀인: 'Heavenly Virtue',
+  천덕: 'Heavenly Virtue',
+  월덕귀인: 'Monthly Virtue',
+  월덕: 'Monthly Virtue',
+  천주귀인: 'Heavenly Granary Star',
+  천관귀인: 'Heavenly Office Star',
+  복성귀인: 'Fortune Star',
+  암록: 'Hidden Stipend',
+  금여성: 'Golden Carriage Star',
+  금여: 'Golden Carriage',
+  천의성: 'Healer Star',
+  천문성: 'Heavenly Gate Star',
+  문창: 'Literary Star',
+  문창귀인: 'Literary Star',
+  문곡: 'Literary Arts Star',
+  학당귀인: "Scholar's Hall",
+  // 록·왕 — 신살로서의 이름(interpretations shinsal). 12운성 임관(Office Entry)과 다르다.
+  건록: 'Established Stipend',
+  제왕: 'Peak Star',
+  // 흉신·살
+  도화: 'Peach Blossom',
+  홍염: 'Red Charm Star',
+  현침: 'Hanging Needle Star',
+  고신: 'Solitary Star',
+  과숙: 'Widow Star',
+  괴강: 'Strong-Willed Star',
+  양인: 'Blade Edge',
+  백호: 'White Tiger',
+  공망: 'Voidness',
+  귀문관: 'Spirit Gate',
+  원진: 'Resentment Star',
+  천라지망: 'Heaven-Earth Net',
+  삼재: 'Three Calamities Period',
+}
+
+/**
+ * 신살 이름 → EN 정본 표 (별칭 '~살' 포함). 키가 '살'로 끝나지 않으면 '~살' 별칭을,
+ * '살'로 끝나면(겁살·재살…) 그대로 — 부분 치환('장성살' → 'General Star살')이 생기지 않게
+ * 긴 별칭 키도 표에 둔다.
+ */
+export const SHINSAL_NAME_EN: Readonly<Record<string, string>> = Object.freeze(
+  Object.fromEntries(
+    Object.entries(SHINSAL_BASE_EN).flatMap(([ko, en]) =>
+      ko.endsWith('살')
+        ? [[ko, en]]
+        : [
+            [ko, en],
+            [`${ko}살`, en],
+          ]
+    )
+  )
+)
+
+/** 신살 이름 하나의 EN — 표에 없으면 undefined (호출부가 폴백을 고른다). */
+export function shinsalNameEn(name: string): string | undefined {
+  return SHINSAL_NAME_EN[name] ?? SHINSAL_NAME_EN[name.replace(/살$/, '')]
 }
 
 // 글루/잔차 라벨 — 사주·점성 용어가 아닌 합성 문구. 전체 구절 단위로 치환

@@ -46,6 +46,7 @@ import {
   disconnectRedis,
   CacheKeys,
 } from '@/lib/cache/redis-cache'
+import { SAJU_ENGINE_VERSION } from '@/lib/saju/engineVersion'
 
 describe('Redis Cache - Edge Cases and Security', () => {
   const originalEnv = process.env
@@ -444,7 +445,7 @@ describe('Redis Cache - Edge Cases and Security', () => {
 
       // Cache keys are just Redis key strings — they don't execute SQL.
       // The key contains the raw input because it is safe as a Redis key.
-      expect(key).toContain('saju:v2:')
+      expect(key).toContain(`saju:v${SAJU_ENGINE_VERSION}:`)
       expect(typeof key).toBe('string')
     })
 

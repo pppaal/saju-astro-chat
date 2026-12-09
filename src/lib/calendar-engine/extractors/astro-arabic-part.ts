@@ -6,7 +6,8 @@ import { getCachedTransitChart } from '../ephe-cache'
 import { shortestAngle } from '@/lib/astrology/foundation/utils'
 import { pointKo } from '../data/astroFlow'
 
-// 7대 Lot KO 라벨 + 영역. 트랜짓이 닿으면 그 영역이 자극됨.
+// 7대 Lot KO 라벨 + 영역. 트랜짓이 닿으면 그 영역이 자극됨. 교차 행 STARS 보조 줄(astroDetail)도
+// 같은 라벨을 쓴다.
 const LOT_KO: Record<string, { label: string; domain: string }> = {
   Fortune: { label: '행운의 로트', domain: '몸·재물·운' },
   Spirit: { label: '정신의 로트', domain: '의지·커리어·목적' },
@@ -53,6 +54,8 @@ const astroArabicPartExtractor: SignalExtractor = {
   kind: 'arabic-part',
   async extract(ctx: ExtractorContext): Promise<ActiveSignal[]> {
     const { natal, range, cache } = ctx
+    // 섹트 미상(OD-5) — lot 공식이 낮/밤으로 갈리므로 지어낸 섹트로 계산하지 않는다.
+    if (natal.astro.sect === null) return []
     const isDayChart = natal.astro.sect === 'day'
     const natalLots = calculateArabicLots(natal.astro.chart, isDayChart)
 
