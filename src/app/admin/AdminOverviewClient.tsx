@@ -196,7 +196,7 @@ function UserListPanel({
           {error}
         </div>
       ) : users && users.length > 0 ? (
-        <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
+        <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-stone-200 text-left text-[12px] uppercase text-stone-400">
@@ -307,12 +307,12 @@ function PurchaseListPanel({
           {error}
         </div>
       ) : purchases && purchases.length > 0 ? (
-        <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
+        <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-stone-200 text-left text-[12px] uppercase text-stone-400">
                 <th className="px-4 py-2 font-medium">구매자</th>
-                <th className="px-4 py-2 font-medium">User ID</th>
+                <th className="hidden px-4 py-2 font-medium sm:table-cell">User ID</th>
                 <th className="px-4 py-2 text-right font-medium">크레딧</th>
                 <th className="px-4 py-2 text-right font-medium">결제일시</th>
               </tr>
@@ -323,7 +323,9 @@ function PurchaseListPanel({
                   <td className="px-4 py-2 font-mono text-[13px] text-stone-700">
                     {p.email || p.name || '—'}
                   </td>
-                  <td className="px-4 py-2 font-mono text-[11px] text-stone-400">{p.userId}</td>
+                  <td className="hidden px-4 py-2 font-mono text-[11px] text-stone-400 sm:table-cell">
+                    {p.userId}
+                  </td>
                   <td className="px-4 py-2 text-right font-mono tabular-nums text-stone-700">
                     +{fmt(p.amount)}
                   </td>

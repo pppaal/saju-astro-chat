@@ -119,7 +119,10 @@ function Stat({
       <div className={accent ? 'text-[13px] text-stone-300' : 'text-[13px] text-stone-500'}>
         {label}
       </div>
-      <div className="mt-2 font-mono text-2xl font-semibold tabular-nums">{value}</div>
+      {/* 휴대폰(카드 내용폭 ~123px)에서 8자리 금액이 카드 밖으로 넘치지 않게. */}
+      <div className="mt-2 break-all font-mono text-lg font-semibold tabular-nums sm:text-2xl">
+        {value}
+      </div>
       {hint && <div className="mt-1 text-[12px] text-stone-400">{hint}</div>}
     </div>
   )
@@ -290,7 +293,7 @@ export default function RevenueClient() {
                   onClick={() => downloadCsv('revenue-by-pack.csv', data.revenue.byPack)}
                 />
               </div>
-              <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
+              <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-stone-200 text-left text-[12px] uppercase text-stone-400">

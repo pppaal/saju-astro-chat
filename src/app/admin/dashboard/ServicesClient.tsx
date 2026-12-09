@@ -37,7 +37,11 @@ function fmt(n: number | undefined | null): string {
 }
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
-  return <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">{children}</h2>
+  return (
+    <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">
+      {children}
+    </h2>
+  )
 }
 
 export default function ServicesClient() {
@@ -52,7 +56,8 @@ export default function ServicesClient() {
     try {
       const res = await fetch(`/api/admin/usage?days=${days}`, { cache: 'no-store' })
       const json = await res.json()
-      if (!res.ok) throw new Error(json?.error?.message || json?.error || `사용량 HTTP ${res.status}`)
+      if (!res.ok)
+        throw new Error(json?.error?.message || json?.error || `사용량 HTTP ${res.status}`)
       setUsage((json?.data || json) as Usage)
     } catch (err) {
       setError(err instanceof Error ? err.message : '알 수 없는 오류')
@@ -75,7 +80,9 @@ export default function ServicesClient() {
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-stone-900">상세 지표</h1>
-          <p className="mt-1 text-sm text-stone-500">서비스 3개(사주·궁합·타로) 중심 · 최근 {days}일</p>
+          <p className="mt-1 text-sm text-stone-500">
+            서비스 3개(사주·궁합·타로) 중심 · 최근 {days}일
+          </p>
         </div>
         <div className="flex items-center gap-2">
           <div className="flex gap-1 rounded-full border border-stone-200 bg-white p-1">
@@ -102,7 +109,9 @@ export default function ServicesClient() {
       </div>
 
       {error && (
-        <div className="mb-6 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{error}</div>
+        <div className="mb-6 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+          {error}
+        </div>
       )}
 
       {loading && !usage ? (
@@ -120,7 +129,10 @@ export default function ServicesClient() {
                   const count = buckets[k]
                   const share = serviceTotal > 0 ? (count / serviceTotal) * 100 : 0
                   return (
-                    <div key={k} className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+                    <div
+                      key={k}
+                      className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm"
+                    >
                       <div className="text-[13px] text-stone-500">{SERVICE_LABEL[k]}</div>
                       <div className="mt-2 font-mono text-3xl font-semibold tabular-nums text-stone-900">
                         {fmt(count)}
@@ -156,7 +168,9 @@ export default function ServicesClient() {
                       key={d.day}
                       title={`${d.day}: ${d.total}건 (상담 ${d.counselor} / 타로 ${d.tarot})`}
                       className="flex-1 rounded-t bg-stone-800"
-                      style={{ height: `${Math.max((d.total / maxDay) * 100, d.total > 0 ? 4 : 0)}%` }}
+                      style={{
+                        height: `${Math.max((d.total / maxDay) * 100, d.total > 0 ? 4 : 0)}%`,
+                      }}
                     />
                   ))}
                 </div>
@@ -199,7 +213,7 @@ export default function ServicesClient() {
             <section className="mb-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
               <div>
                 <SectionTitle>인기 상담 주제</SectionTitle>
-                <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
+                <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white">
                   {usage.topTopics.length === 0 ? (
                     <p className="py-6 text-center text-sm text-stone-400">데이터 없음</p>
                   ) : (
@@ -209,7 +223,9 @@ export default function ServicesClient() {
                         className="flex items-center justify-between border-b border-stone-100 px-4 py-2 text-sm last:border-0"
                       >
                         <span className="text-stone-700">{t.topic}</span>
-                        <span className="font-mono tabular-nums text-stone-500">{fmt(t.count)}</span>
+                        <span className="font-mono tabular-nums text-stone-500">
+                          {fmt(t.count)}
+                        </span>
                       </div>
                     ))
                   )}
@@ -217,7 +233,7 @@ export default function ServicesClient() {
               </div>
               <div>
                 <SectionTitle>인기 타로 질문</SectionTitle>
-                <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
+                <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white">
                   {usage.topTarotQuestions.length === 0 ? (
                     <p className="py-6 text-center text-sm text-stone-400">데이터 없음</p>
                   ) : (
@@ -227,7 +243,9 @@ export default function ServicesClient() {
                         className="flex items-center justify-between gap-3 border-b border-stone-100 px-4 py-2 text-sm last:border-0"
                       >
                         <span className="truncate text-stone-700">{qn.question}</span>
-                        <span className="shrink-0 font-mono tabular-nums text-stone-500">{fmt(qn.count)}</span>
+                        <span className="shrink-0 font-mono tabular-nums text-stone-500">
+                          {fmt(qn.count)}
+                        </span>
                       </div>
                     ))
                   )}

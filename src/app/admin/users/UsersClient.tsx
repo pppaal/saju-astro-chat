@@ -199,7 +199,7 @@ export default function UsersClient() {
               일치하는 유저가 없습니다.
             </div>
           ) : (
-            <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
+            <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-stone-200 text-left text-[12px] uppercase text-stone-400">
@@ -330,7 +330,7 @@ export default function UsersClient() {
                     내역 없음
                   </div>
                 ) : (
-                  <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
+                  <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white">
                     <table className="w-full text-sm">
                       <thead>
                         <tr className="border-b border-stone-200 text-left text-[12px] uppercase text-stone-400">
@@ -381,16 +381,16 @@ export default function UsersClient() {
                   <div className="mb-2 text-[12px] font-medium uppercase tracking-wide text-stone-400">
                     최근 활동 타임라인
                   </div>
-                  <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
+                  <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white">
                     {detail.timeline.map((e, i) => (
                       <div
                         key={i}
-                        className="flex items-center justify-between gap-3 border-b border-stone-100 px-4 py-2 text-sm last:border-0"
+                        className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-stone-100 px-4 py-2 text-sm last:border-0"
                       >
                         <span className="shrink-0 rounded-full bg-stone-100 px-2 py-0.5 text-[12px] text-stone-600">
                           {e.label}
                         </span>
-                        <span className="flex-1 truncate text-[13px] text-stone-500">
+                        <span className="min-w-0 flex-1 break-words text-[13px] text-stone-500">
                           {e.detail}
                         </span>
                         <span className="shrink-0 text-[13px] text-stone-400">

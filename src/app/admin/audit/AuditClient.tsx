@@ -151,7 +151,7 @@ export default function AuditClient() {
                 기록 없음
               </div>
             ) : (
-              <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
+              <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-stone-200 text-left text-[12px] uppercase text-stone-400">

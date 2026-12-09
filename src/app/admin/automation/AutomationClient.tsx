@@ -74,7 +74,7 @@ export default function AutomationClient() {
             </span>
           </div>
 
-          <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
+          <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white shadow-sm">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-stone-200 bg-stone-50 text-xs text-stone-500">
                 <tr>
@@ -93,12 +93,12 @@ export default function AutomationClient() {
                     <td className="px-4 py-3 text-stone-500">{r.schedule ?? '—'}</td>
                     <td className="px-4 py-3">
                       <span
-                        className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${HEALTH_STYLE[r.health]}`}
+                        className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold ${HEALTH_STYLE[r.health]}`}
                       >
                         {HEALTH_LABEL[r.health]}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-xs text-stone-600">{r.detail}</td>
+                    <td className="min-w-[180px] px-4 py-3 text-xs text-stone-600">{r.detail}</td>
                   </tr>
                 ))}
               </tbody>

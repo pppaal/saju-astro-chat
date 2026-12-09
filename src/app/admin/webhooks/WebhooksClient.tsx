@@ -150,7 +150,7 @@ export default function WebhooksClient() {
               <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">
                 이벤트 타입별
               </h2>
-              <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
+              <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-stone-200 text-left text-[12px] uppercase text-stone-400">
@@ -194,7 +194,7 @@ export default function WebhooksClient() {
                 실패한 웹훅 이벤트가 없습니다 ✓
               </div>
             ) : (
-              <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
+              <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-stone-200 text-left text-[12px] uppercase text-stone-400">
@@ -208,11 +208,15 @@ export default function WebhooksClient() {
                     {data.recentFailures.map((e) => (
                       <tr key={e.id} className="border-b border-stone-100 align-top last:border-0">
                         <td className="px-4 py-2 text-[13px] text-stone-500">
-                          {new Date(e.processedAt).toLocaleString('ko-KR')}
+                          {new Date(e.processedAt).toLocaleString('ko-KR', {
+                            timeZone: 'Asia/Seoul',
+                          })}
                         </td>
                         <td className="px-4 py-2 font-mono text-[13px] text-stone-700">{e.type}</td>
-                        <td className="px-4 py-2 text-[13px] text-rose-600">{e.errorMsg || '—'}</td>
-                        <td className="px-4 py-2 font-mono text-[11px] text-stone-400">
+                        <td className="min-w-[200px] break-all px-4 py-2 text-[13px] text-rose-600">
+                          {e.errorMsg || '—'}
+                        </td>
+                        <td className="break-all px-4 py-2 font-mono text-[11px] text-stone-400">
                           {e.eventId}
                         </td>
                       </tr>
