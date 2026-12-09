@@ -1,6 +1,7 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { formatKstDate } from '@/lib/admin/formatKst'
 
 interface DailyRow {
   day: string
@@ -12,6 +13,8 @@ interface DailyRow {
 interface NameRow {
   path?: string
   host?: string
+  /** 출처로 묶인 원래 호스트들(유입 출처만). */
+  hosts?: string[]
   pageviews: number
   visits: number
 }
@@ -24,9 +27,11 @@ interface VisitorsData {
     loggedInVisits: number
     anonymousVisits: number
     yesterdayVisits: number
+    /** 어제 00:00(KST)부터 어제 같은 시각까지. */
+    yesterdaySameTimeVisits?: number
   }
   realtime?: { active: number; pageviews: number }
-  conversion?: { visits: number; signups: number; rate: number }
+  conversion?: { visits: number; signups: number; rate: number; signupsSince?: string | null }
   hourly?: { hour: number; visits: number; pageviews: number }[]
   countries?: { country: string; visits: number; pageviews: number }[]
   summary: {
@@ -86,6 +91,15 @@ export default function VisitorsClient() {
   }, [load])
 
   const maxDaily = data ? Math.max(1, ...data.daily.map((d) => d.visits)) : 1
+  // 날짜 라벨은 대략 8개만(폰에서 13px 칸마다 라벨을 찍으면 '10-10-10-'처럼 겹친다).
+  const dailyLabelStep = data ? Math.max(1, Math.ceil(data.daily.length / 8)) : 1
+
+  // 일별 차트는 막대가 많으면 가로 스크롤 — 가장 최근 날이 보이도록 오른쪽 끝에서 시작.
+  const dailyScrollRef = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    const el = dailyScrollRef.current
+    if (el) el.scrollLeft = el.scrollWidth
+  }, [data])
 
   return (
     <div>
@@ -97,13 +111,13 @@ export default function VisitorsClient() {
             순방문
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="flex gap-1 rounded-full border border-stone-200 bg-white p-1">
             {RANGES.map((r) => (
               <button
                 key={r.label}
                 onClick={() => setDays(r.value)}
-                className={`rounded-full px-3 py-1 text-sm font-medium transition ${
+                className={`whitespace-nowrap rounded-full px-2.5 py-1 text-sm font-medium transition sm:px-3 ${
                   days === r.value ? 'bg-stone-900 text-white' : 'text-stone-500 hover:bg-stone-100'
                 }`}
               >
@@ -114,7 +128,7 @@ export default function VisitorsClient() {
           <button
             onClick={load}
             disabled={loading}
-            className="rounded-full border border-stone-300 bg-white px-4 py-1.5 text-sm font-medium text-stone-700 transition hover:bg-stone-100 disabled:opacity-50"
+            className="whitespace-nowrap rounded-full border border-stone-300 bg-white px-4 py-1.5 text-sm font-medium text-stone-700 transition hover:bg-stone-100 disabled:opacity-50"
           >
             {loading ? '새로고침 중…' : '새로고침'}
           </button>
@@ -163,29 +177,36 @@ export default function VisitorsClient() {
                       {num(data.today.loggedInVisits)}
                     </span>
                   </div>
-                  <div className="mt-0.5 text-stone-400">
-                    어제 {num(data.today.yesterdayVisits)}
-                    {data.today.yesterdayVisits > 0 && (
-                      <span
-                        className={
-                          data.today.visits >= data.today.yesterdayVisits
-                            ? ' text-emerald-300'
-                            : ' text-rose-300'
-                        }
-                      >
-                        {' '}
-                        ({data.today.visits >= data.today.yesterdayVisits ? '▲' : '▼'}
-                        {Math.abs(
-                          Math.round(
-                            ((data.today.visits - data.today.yesterdayVisits) /
-                              data.today.yesterdayVisits) *
-                              100
-                          )
+                  {(() => {
+                    // 오늘(지금까지)은 어제 같은 시각까지와 비교 — 어제 전체와 비교하면
+                    // 아침마다 '급감'으로 보인다. 예전 응답(필드 없음)이면 어제 전체.
+                    const base = data.today.yesterdaySameTimeVisits ?? data.today.yesterdayVisits
+                    const sameTime = typeof data.today.yesterdaySameTimeVisits === 'number'
+                    return (
+                      <>
+                        <div className="mt-0.5 text-stone-400">
+                          {sameTime ? '어제 이 시각까지' : '어제'} {num(base)}
+                          {base > 0 && (
+                            <span
+                              className={
+                                data.today.visits >= base ? ' text-emerald-300' : ' text-rose-300'
+                              }
+                            >
+                              {' '}
+                              ({data.today.visits >= base ? '▲' : '▼'}
+                              {Math.abs(Math.round(((data.today.visits - base) / base) * 100))}
+                              %)
+                            </span>
+                          )}
+                        </div>
+                        {sameTime && (
+                          <div className="mt-0.5 text-stone-500">
+                            어제 전체 {num(data.today.yesterdayVisits)}
+                          </div>
                         )}
-                        %)
-                      </span>
-                    )}
-                  </div>
+                      </>
+                    )
+                  })()}
                 </div>
               </div>
             </div>
@@ -220,6 +241,12 @@ export default function VisitorsClient() {
                 <div className="text-[11px] text-indigo-600">
                   가입 {num(data.conversion.signups)} / 방문 {num(data.conversion.visits)} (기간 내)
                 </div>
+                {data.conversion.signupsSince && (
+                  <div className="text-[11px] text-indigo-500">
+                    가입은 방문 기록 시작(
+                    {formatKstDate(data.conversion.signupsSince)}) 이후만
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -249,15 +276,19 @@ export default function VisitorsClient() {
           {/* 일별 추이 */}
           <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
             <h2 className="mb-4 text-sm font-semibold text-stone-700">
-              일별 순방문 (비로그인/로그인)
+              일별 순방문 (비로그인/로그인) · 한국시간 기준
             </h2>
             {data.daily.length === 0 ? (
               <p className="py-6 text-center text-sm text-stone-400">
                 아직 방문 데이터가 없습니다. 배포 후 방문이 쌓이면 표시됩니다.
               </p>
             ) : (
-              <div className="flex items-end gap-1 overflow-x-auto">
-                {data.daily.map((d) => {
+              <div
+                ref={dailyScrollRef}
+                data-testid="daily-scroller"
+                className="flex items-end gap-1 overflow-x-auto"
+              >
+                {data.daily.map((d, i) => {
                   const h = Math.max((d.visits / maxDaily) * 120, 2)
                   const anonH = d.visits > 0 ? (d.anonymousVisits / d.visits) * h : 0
                   return (
@@ -276,7 +307,10 @@ export default function VisitorsClient() {
                         />
                         <div className="w-full bg-amber-400" style={{ height: `${anonH}px` }} />
                       </div>
-                      <span className="text-[9px] text-stone-400">{d.day.slice(5)}</span>
+                      <span className="h-3 whitespace-nowrap text-[9px] leading-3 text-stone-400">
+                        {/* 최근 날부터 거꾸로 일정 간격 — 오늘은 항상 라벨 */}
+                        {(data.daily.length - 1 - i) % dailyLabelStep === 0 ? d.day.slice(5) : ''}
+                      </span>
                     </div>
                   )
                 })}
@@ -359,7 +393,7 @@ export default function VisitorsClient() {
           <div className="grid gap-6 lg:grid-cols-2">
             <ListCard title="인기 경로" rows={data.topPaths} keyField="path" empty="데이터 없음" />
             <ListCard
-              title="유입 출처 (외부 referrer)"
+              title="유입 출처 (외부 referrer · 출처별)"
               rows={data.topReferrers}
               keyField="host"
               empty="외부 유입 기록 없음 (직접 방문/검색 등)"
@@ -388,7 +422,8 @@ export default function VisitorsClient() {
           <p className="text-[12px] leading-relaxed text-stone-400">
             ※ 방문자는 쿠키 없이 “일별 회전 익명 해시”로 집계합니다(원본 IP·UA 미저장, 개인 식별
             불가). 같은 사람도 날짜가 다르면 다른 방문으로 세므로 “순방문”은 일(日) 기준입니다.
-            봇/크롤러와 어드민 경로는 제외됩니다.
+            날짜·오늘·시간대는 한국시간 기준이며, 해시는 UTC 자정(한국 오전 9시)에 바뀌어 그 시각을
+            걸쳐 머문 방문자는 하루에 두 번 셀 수 있습니다. 봇/크롤러와 어드민 경로는 제외됩니다.
           </p>
         </div>
       ) : null}
@@ -446,7 +481,14 @@ function ListCard({
           {rows.map((r) => (
             <li key={r[keyField]} className="text-sm">
               <div className="flex items-baseline justify-between gap-2">
-                <span className="truncate font-mono text-[13px] text-stone-700">{r[keyField]}</span>
+                <span className="min-w-0 truncate font-mono text-[13px] text-stone-700">
+                  {r[keyField]}
+                  {r.hosts &&
+                    r.hosts.length > 0 &&
+                    !(r.hosts.length === 1 && r.hosts[0] === r[keyField]) && (
+                      <span className="ml-1 text-[11px] text-stone-400">{r.hosts.join(', ')}</span>
+                    )}
+                </span>
                 <span className="shrink-0 font-mono tabular-nums text-stone-500">
                   {num(r.visits)}
                   <span className="ml-1 text-[11px] text-stone-400">· PV {num(r.pageviews)}</span>

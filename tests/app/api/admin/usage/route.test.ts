@@ -26,7 +26,7 @@ vi.mock('@/lib/security/csrf', () => ({ csrfGuard: vi.fn(() => null) }))
 vi.mock('@/lib/db/prisma', () => ({
   prisma: {
     counselorChatSession: { groupBy: vi.fn() },
-    tarotReading: { count: vi.fn() },
+    tarotReading: { count: vi.fn(), groupBy: vi.fn() },
     $queryRaw: vi.fn(),
   },
 }))
@@ -59,8 +59,12 @@ function setupHappyPath() {
   ] as any)
 
   vi.mocked(prisma.tarotReading.count).mockResolvedValue(100)
+  vi.mocked(prisma.tarotReading.groupBy).mockResolvedValue([
+    { spreadId: 'single-card', _count: { id: 4 }, _max: { spreadTitle: 'Single Card' } },
+    { spreadId: 'three-card', _count: { id: 9 }, _max: { spreadTitle: 'Past · Present · Future' } },
+  ] as any)
 
-  // $queryRaw is called 4 times in route order: hourly, topTopics, topTarot, daily.
+  // $queryRaw is called 3 times in route order: hourly, daily, credits by apiRoute.
   vi.mocked(prisma.$queryRaw)
     .mockResolvedValueOnce([
       { hour: 9, source: 'counselor', count: 5n },
@@ -68,14 +72,20 @@ function setupHappyPath() {
       { hour: 21, source: 'counselor', count: 3n },
     ] as any)
     .mockResolvedValueOnce([
-      { topic: '연애', count: 10n },
-      { topic: '직장', count: 4n },
-    ] as any)
-    .mockResolvedValueOnce([{ question: '이직해도 될까?', count: 6n }] as any)
-    .mockResolvedValueOnce([
       { day: '2026-05-02', source: 'counselor', count: 1n },
       { day: '2026-05-01', source: 'counselor', count: 5n },
       { day: '2026-05-01', source: 'tarot', count: 2n },
+    ] as any)
+    .mockResolvedValueOnce([
+      // 차감은 'counselor/realtime', 환급은 '/api/counselor/realtime' 로 기록된다.
+      { route: 'counselor/realtime', type: 'CONSUME', amount: -1812n },
+      { route: '/api/counselor/realtime', type: 'REFUND', amount: 7n },
+      { route: 'compatibility/counselor', type: 'CONSUME', amount: -345n },
+      { route: '/api/compatibility/counselor', type: 'REFUND', amount: 3n },
+      { route: 'tarot/interpret-stream', type: 'CONSUME', amount: -135n },
+      { route: 'tarot/followup', type: 'CONSUME', amount: -41n },
+      { route: '/api/tarot/interpret-stream', type: 'REFUND', amount: 3n },
+      { route: null, type: 'CONSUME', amount: -2n },
     ] as any)
 }
 
@@ -156,22 +166,70 @@ describe('GET /api/admin/usage', () => {
       expect(data.hourly[0]).toEqual({ hour: 0, counselor: 0, tarot: 0, total: 0 })
     })
 
-    it('merges daily rows by date and sorts ascending', async () => {
-      const data = (await (await GET(createRequest())).json()).data
-      expect(data.daily).toEqual([
-        { day: '2026-05-01', counselor: 5, tarot: 2, total: 7 },
-        { day: '2026-05-02', counselor: 1, tarot: 0, total: 1 },
-      ])
+    it('merges daily rows by KST date and zero-fills every day in the window', async () => {
+      // 2026-05-02 12:00 KST 로 고정 — 30일 윈도 = 04-03 ~ 05-02 (KST 달력일 30개).
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-05-02T03:00:00Z'))
+      try {
+        const data = (await (await GET(createRequest())).json()).data
+        expect(data.daily).toHaveLength(30)
+        expect(data.daily[0]).toEqual({ day: '2026-04-03', counselor: 0, tarot: 0, total: 0 })
+        expect(data.daily[28]).toEqual({ day: '2026-05-01', counselor: 5, tarot: 2, total: 7 })
+        expect(data.daily[29]).toEqual({ day: '2026-05-02', counselor: 1, tarot: 0, total: 1 })
+        expect(data.since).toBe('2026-04-02T15:00:00.000Z')
+        expect(data.timeZone).toBe('Asia/Seoul')
+      } finally {
+        vi.useRealTimers()
+      }
     })
 
-    it('converts bigint counts to numbers for topics and tarot questions', async () => {
+    it('converts the UTC timestamp to KST twice-explicitly in every bucketing query', async () => {
+      // createdAt 은 timestamp WITHOUT time zone(UTC 값). 'Asia/Seoul' 한 번만 쓰면
+      // −9h 로 밀린다 → 반드시 AT TIME ZONE 'UTC' 를 먼저.
+      await GET(createRequest())
+      const sqlTexts = vi
+        .mocked(prisma.$queryRaw)
+        .mock.calls.map((c) => (c[0] as unknown as string[]).join('?'))
+      const bucketing = sqlTexts.filter((t) => t.includes("'Asia/Seoul'"))
+      expect(bucketing.length).toBeGreaterThanOrEqual(2)
+      for (const t of bucketing) {
+        const single = t.match(/"createdAt" AT TIME ZONE 'Asia\/Seoul'/g) ?? []
+        expect(single).toHaveLength(0)
+        expect(t).toContain(`("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Seoul'`)
+      }
+    })
+
+    it('returns tarot spread counts sorted desc instead of raw customer questions', async () => {
       const data = (await (await GET(createRequest())).json()).data
-      expect(data.topTopics).toEqual([
-        { topic: '연애', count: 10 },
-        { topic: '직장', count: 4 },
+      expect(data.tarotSpreads).toEqual([
+        { spreadId: 'three-card', title: 'Past · Present · Future', count: 9 },
+        { spreadId: 'single-card', title: 'Single Card', count: 4 },
       ])
-      expect(data.topTarotQuestions).toEqual([{ question: '이직해도 될까?', count: 6 }])
-      expect(typeof data.topTopics[0].count).toBe('number')
+      // 고객 자유 텍스트(질문 원문)와 기록되지 않는 keyTopics 는 응답에 없다.
+      expect(data).not.toHaveProperty('topTarotQuestions')
+      expect(data).not.toHaveProperty('topTopics')
+      const sqlTexts = vi
+        .mocked(prisma.$queryRaw)
+        .mock.calls.map((c) => (c[0] as unknown as string[]).join('?'))
+      for (const t of sqlTexts) {
+        expect(t).not.toMatch(/"question"/)
+        expect(t).not.toMatch(/keyTopics/)
+      }
+    })
+
+    it('reports consumed credits per service from the ledger, net of service-failure refunds', async () => {
+      const data = (await (await GET(createRequest())).json()).data
+      expect(data.creditsByService).toEqual({
+        saju: { consumed: 1812, refunded: 7, net: 1805 },
+        compat: { consumed: 345, refunded: 3, net: 342 },
+        tarot: { consumed: 176, refunded: 3, net: 173 },
+        other: { consumed: 2, refunded: 0, net: 2 },
+      })
+      const creditSql = vi
+        .mocked(prisma.$queryRaw)
+        .mock.calls.map((c) => (c[0] as unknown as string[]).join('?'))
+        .find((t) => t.includes('"CreditTransaction"'))
+      expect(creditSql).toContain("'CONSUME', 'REFUND'")
     })
 
     it('includes a generatedAt timestamp', async () => {

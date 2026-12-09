@@ -24,7 +24,11 @@ vi.mock('@/lib/auth/publicToken', () => ({ requirePublicToken: vi.fn(() => ({ va
 vi.mock('@/lib/security/csrf', () => ({ csrfGuard: vi.fn(() => null) }))
 
 vi.mock('@/lib/db/prisma', () => ({
-  prisma: { adminAuditLog: { findMany: vi.fn(), groupBy: vi.fn(), count: vi.fn() } },
+  prisma: {
+    adminAuditLog: { findMany: vi.fn(), groupBy: vi.fn(), count: vi.fn() },
+    bonusCreditPurchase: { findMany: vi.fn() },
+    user: { findMany: vi.fn() },
+  },
 }))
 vi.mock('@/lib/auth/admin', () => ({ isAdminUser: vi.fn() }))
 vi.mock('@/lib/logger', () => ({
@@ -109,6 +113,57 @@ describe('GET /api/admin/audit-log', () => {
     const res = await GET(req(days))
     expect(res.status).toBe(422)
     expect((await res.json()).error.code).toBe('VALIDATION_ERROR')
+  })
+
+  it('attaches the buyer and pack to refund and reconcile rows', async () => {
+    setupAdmin()
+    vi.mocked(prisma.adminAuditLog.findMany).mockResolvedValue([
+      {
+        id: 'log2',
+        createdAt: new Date('2026-06-02T10:00:00Z'),
+        adminEmail: 'admin@example.com',
+        action: 'refund_credit_pack',
+        targetType: 'bonus_credit_purchase',
+        targetId: 'pi_seed_1',
+        metadata: { originalAmount: 999, refundAmount: 940, feeWithheld: 59 },
+        success: true,
+        errorMessage: null,
+      },
+      {
+        id: 'log1',
+        createdAt: new Date('2026-06-01T10:00:00Z'),
+        adminEmail: 'admin@example.com',
+        action: 'grant_credits',
+        targetType: 'user',
+        targetId: 'u1',
+        metadata: { amount: 100 },
+        success: true,
+        errorMessage: null,
+      },
+    ] as any)
+    vi.mocked(prisma.bonusCreditPurchase.findMany).mockResolvedValue([
+      { stripePaymentId: 'pi_seed_1', amount: 30, userId: 'u35' },
+    ] as any)
+    vi.mocked(prisma.user.findMany).mockResolvedValue([
+      { id: 'u35', email: 'user35@example.test' },
+    ] as any)
+
+    const data = (await (await GET(req())).json()).data
+    expect(data.recentLogs[0].target).toEqual({
+      userId: 'u35',
+      userEmail: 'user35@example.test',
+      packCredits: 30,
+    })
+    expect(data.recentLogs[1].target).toBeNull()
+    expect(vi.mocked(prisma.bonusCreditPurchase.findMany).mock.calls[0][0]).toMatchObject({
+      where: { stripePaymentId: { in: ['pi_seed_1'] } },
+    })
+  })
+
+  it('skips the purchase lookup when no row points at a payment', async () => {
+    setupAdmin()
+    await GET(req())
+    expect(prisma.bonusCreditPurchase.findMany).not.toHaveBeenCalled()
   })
 
   it('returns 500 on db error', async () => {

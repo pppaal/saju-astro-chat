@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 // 어드민 공통 네비게이션. layout.tsx 에서 모든 /admin/* 페이지 상단에 렌더된다.
 // 메뉴가 많아져 그룹(드롭다운)으로 정리했다. 새 페이지는 해당 그룹 items 에
@@ -50,17 +50,35 @@ const NAV_GROUPS: NavGroup[] = [
 export default function AdminNav() {
   const pathname = usePathname()
   const [open, setOpen] = useState<string | null>(null)
+  // 열린 드롭다운이 화면 오른쪽 밖으로 나가면 버튼 오른쪽 끝에 맞춘다(폰 390px 에서
+  // 모니터링 메뉴가 가로 스크롤을 만들던 문제).
+  const [alignRight, setAlignRight] = useState(false)
   const navRef = useRef<HTMLElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
 
-  // 바깥 클릭 / 경로 변경 시 드롭다운 닫기.
+  // 바깥 클릭 / Esc / 경로 변경 시 드롭다운 닫기.
   useEffect(() => setOpen(null), [pathname])
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
       if (navRef.current && !navRef.current.contains(e.target as Node)) setOpen(null)
     }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(null)
+    }
     document.addEventListener('mousedown', onClick)
-    return () => document.removeEventListener('mousedown', onClick)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onClick)
+      document.removeEventListener('keydown', onKey)
+    }
   }, [])
+  useLayoutEffect(() => {
+    const menu = menuRef.current
+    if (!open || !menu?.parentElement) return
+    // 현재 정렬과 무관하게 '왼쪽 정렬이면 오른쪽 끝이 어디인가'로 판단한다.
+    const anchor = menu.parentElement.getBoundingClientRect()
+    setAlignRight(anchor.left + menu.offsetWidth > window.innerWidth - 8)
+  }, [open])
 
   const homeActive = pathname === '/admin'
   const groupActive = (g: NavGroup) => g.items.some((i) => pathname?.startsWith(i.href))
@@ -120,7 +138,11 @@ export default function AdminNav() {
                   </svg>
                 </button>
                 {isOpen && (
-                  <div className="absolute left-0 top-full z-30 mt-1 min-w-[160px] overflow-hidden rounded-xl border border-stone-200 bg-white py-1 shadow-lg">
+                  <div
+                    ref={menuRef}
+                    data-align={alignRight ? 'right' : 'left'}
+                    className={`absolute ${alignRight ? 'right-0' : 'left-0'} top-full z-30 mt-1 min-w-[160px] overflow-hidden rounded-xl border border-stone-200 bg-white py-1 shadow-lg`}
+                  >
                     {group.items.map((item) => {
                       const itemActive = pathname?.startsWith(item.href)
                       return (

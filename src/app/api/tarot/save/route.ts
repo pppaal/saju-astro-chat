@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server'
+import { enabledLocale } from '@/i18n/localeSwitch'
 import {
   withApiMiddleware,
   createAuthenticatedGuard,
@@ -100,11 +101,13 @@ export const POST = withApiMiddleware(
       affirmation,
       source = 'standalone',
       counselorSessionId,
-      locale = 'ko',
+      locale: requestedLocale,
       questionContext,
       clarifierCard,
       followupTurns,
     } = body
+    // 로케일 스위치 — 영어 전용(KO_ENABLED=false) 중엔 'en' 으로 저장(컬럼 기본값 'ko' 는 레거시).
+    const locale = enabledLocale(requestedLocale, 'ko')
 
     // clarifierCard / followupTurns 는 신규 컬럼이라 마이그레이션이 아직 적용되지
     // 않은 환경에서도 기본 저장은 살아남도록 "값이 실제로 들어왔을 때만" data 에

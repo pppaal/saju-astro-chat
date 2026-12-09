@@ -19,6 +19,7 @@ import {
 } from '@/lib/tarot/shareLink'
 import { buildCurveSvg, curveSvgDataUri } from '@/lib/share/curveSvg'
 import { recordCounter } from '@/lib/metrics/index'
+import { KO_ENABLED } from '@/i18n/localeSwitch'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -63,7 +64,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!reading) {
     return { title: 'DestinyPal Tarot', robots: { index: false, follow: false } }
   }
-  const isKo = reading.isKo
+  // 화면 문구 언어 — 공유한 사람의 언어(isKo)를 따르되, 영어 전용(KO_ENABLED=false) 중엔
+  // 옛 한국어 공유도 UI 문구는 영어로. 저장된 본문(헤드라인 등)은 공유 당시 언어 그대로다.
+  const isKo = KO_ENABLED && reading.isKo
   if (isCompatShare(reading)) {
     const headline = reading.verdict || (isKo ? 'DestinyPal 궁합' : 'DestinyPal Compatibility')
     const compatTitle = `${reading.nameA} ♥ ${reading.nameB} — DestinyPal`
@@ -150,7 +153,9 @@ export default async function SharedReadingPage({ params }: PageProps) {
   // 타로 고유 조회는 종류 분기(레거시 타로 = kind 미매치)에서 따로 세게 둔다.
   recordCounter('share.viewed', 1)
 
-  const isKo = reading.isKo
+  // 화면 문구 언어 — 공유한 사람의 언어(isKo)를 따르되, 영어 전용(KO_ENABLED=false) 중엔
+  // 옛 한국어 공유도 UI 문구는 영어로. 저장된 본문(헤드라인 등)은 공유 당시 언어 그대로다.
+  const isKo = KO_ENABLED && reading.isKo
 
   // 소셜 증거 — 이 결과(토큰)가 지금까지 몇 번 열렸나. 너무 작은 수(<5)는
   // 오히려 빈약해 보여 숨긴다. best-effort 라 실패하면 0 → 표시 안 함.

@@ -13,6 +13,12 @@ export interface CreateGithubIssueInput {
   body: string
   /** 추가 라벨(기본 라벨에 합쳐짐). */
   labels?: string[]
+  /**
+   * true 면 기본 라벨(AUTOFIX_GITHUB_LABELS, 예: sentry,claude-fix)을 붙이지 않고
+   * labels 만 쓴다. 코드 버그가 아닌 운영 경보(이상징후 등)가 자동수정 에이전트
+   * 입력으로 흘러가지 않게 할 때 쓴다.
+   */
+  replaceDefaultLabels?: boolean
 }
 
 export interface GithubIssueResult {
@@ -59,7 +65,9 @@ export async function createGithubIssue(
     return null
   }
 
-  const labels = Array.from(new Set([...defaultLabels(), ...(input.labels ?? [])]))
+  const labels = Array.from(
+    new Set([...(input.replaceDefaultLabels ? [] : defaultLabels()), ...(input.labels ?? [])])
+  )
   // GitHub 제목 길이 안전선(256). 본문은 넉넉.
   const title = input.title.slice(0, 256)
 

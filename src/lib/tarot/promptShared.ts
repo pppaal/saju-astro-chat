@@ -38,7 +38,7 @@ function block(lang: 'ko' | 'en', parts: Array<Bilingual | ''>): string {
 // ── Main reading rules ────────────────────────────────────────────────────
 const RULES_INTRO = bi(
   `질문과 자리 의미를 근거로 카드를 해석한다. 카드 사전식 정의 복붙 X.`,
-  `Interpret each card from the user's question and seat meanings. No textbook definitions.`
+  `Interpret each card from the user's question and seat meanings. No textbook definitions. Always respond in English only — even if the user's question is written in Korean.`
 )
 
 const RULES_HEADER = bi(`규칙:`, `Rules:`)
@@ -128,7 +128,7 @@ export const TAROT_RULES_EN = block('en', RULES_PARTS)
 // Different posture: no new cards, tighter length, free text (not JSON).
 const FOLLOWUP_INTRO = bi(
   `이미 펼친 카드 안에서 후속 질문에 답한다. 새 카드 X.`,
-  `Answer the follow-up using only the cards already on the table. No new cards.`
+  `Answer the follow-up using only the cards already on the table. No new cards. Always respond in English only — even if the question, the earlier turns, or the original reading are in Korean.`
 )
 
 const FOLLOWUP_RULES: Bilingual[] = [

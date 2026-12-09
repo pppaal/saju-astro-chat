@@ -15,6 +15,7 @@
 import { useState } from 'react'
 import styles from '../styles/shell.module.css'
 import { useI18n } from '@/i18n/I18nProvider'
+import { KO_ENABLED } from '@/i18n/localeSwitch'
 import { MenuDrawerPanel } from '@/components/ui/MenuDrawerPanel'
 
 export interface DestinypalTopbarProps {
@@ -45,15 +46,18 @@ export function DestinypalTopbar({ whoBirthLine, place, ilganHanja }: Destinypal
           {whoBirthLine} · {place} · {ilganHanja}
         </span>
       </div>
-      {/* 언어 토글 — 캘린더는 몰입형이라 글로벌 헤더를 숨겨, 토글을 자체 제공한다. */}
-      <button
-        type="button"
-        className={styles.localeToggle}
-        onClick={() => setLocale(ko ? 'en' : 'ko')}
-        aria-label={ko ? 'Switch to English' : '한국어로 전환'}
-      >
-        {ko ? 'EN' : 'KO'}
-      </button>
+      {/* 언어 토글 — 캘린더는 몰입형이라 글로벌 헤더를 숨겨, 토글을 자체 제공한다.
+          영어 전용(KO_ENABLED=false, i18n/localeSwitch) 중엔 숨긴다. */}
+      {KO_ENABLED ? (
+        <button
+          type="button"
+          className={styles.localeToggle}
+          onClick={() => setLocale(ko ? 'en' : 'ko')}
+          aria-label={ko ? 'Switch to English' : '한국어로 전환'}
+        >
+          {ko ? 'EN' : 'KO'}
+        </button>
+      ) : null}
       {/* 한지 톤이라 light variant 드로어. */}
       <MenuDrawerPanel
         open={drawerOpen}

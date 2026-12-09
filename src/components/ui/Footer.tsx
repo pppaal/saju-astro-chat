@@ -9,7 +9,8 @@ import styles from './Footer.module.css'
 // (and their subpaths). The disclaimer/links appearing below the fold makes
 // every page feel "scrollable" on mobile even when the main content fits in
 // the viewport. Policy pages, /about, /faq, /contact, /pricing, /profile,
-// /auth, /admin, /blog still show the footer.
+// /auth, /blog still show the footer. /admin is an internal tool with its own
+// shell, so the public footer (links + saju disclaimer) is hidden there too.
 const HIDE_FOOTER_PREFIXES = [
   '/destiny-counselor',
   '/tarot',
@@ -19,6 +20,7 @@ const HIDE_FOOTER_PREFIXES = [
   '/compatibility',
   '/report',
   '/astrology/counselor',
+  '/admin',
 ]
 
 export default function Footer() {

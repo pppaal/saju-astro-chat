@@ -61,6 +61,9 @@ describe('GET /api/admin/visitors', () => {
   })
 
   it('aggregates visitor data for admins (BigInt-safe)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    // 2026-06-11 21:00 KST
+    vi.setSystemTime(new Date('2026-06-11T12:00:00Z'))
     vi.mocked(getServerSession).mockResolvedValue(adminSession as never)
     vi.mocked(isAdminUser).mockResolvedValue(true)
     vi.mocked(prisma.$queryRaw)
@@ -74,7 +77,9 @@ describe('GET /api/admin/visitors', () => {
       // top paths
       .mockResolvedValueOnce([{ path: '/tarot', pageviews: 50n, visits: 20n }])
       // referrers
-      .mockResolvedValueOnce([{ host: 'google.com', pageviews: 30n, visits: 12n }])
+      .mockResolvedValueOnce([
+        { source: 'Google', hosts: ['google.com', 'www.google.com'], pageviews: 30n, visits: 12n },
+      ])
       // devices
       .mockResolvedValueOnce([
         { device: 'mobile', visits: 28n },
@@ -82,7 +87,13 @@ describe('GET /api/admin/visitors', () => {
       ])
       // today
       .mockResolvedValueOnce([
-        { today_visits: 8n, today_pageviews: 19n, today_logged_in: 3n, yesterday_visits: 6n },
+        {
+          today_visits: 8n,
+          today_pageviews: 19n,
+          today_logged_in: 3n,
+          yesterday_visits: 6n,
+          yesterday_same_time_visits: 5n,
+        },
       ])
       // hourly
       .mockResolvedValueOnce([
@@ -99,6 +110,7 @@ describe('GET /api/admin/visitors', () => {
     vi.mocked(prisma.user.count).mockResolvedValue(10)
 
     const res = await GET(req(30))
+    vi.useRealTimers()
     expect(res.status).toBe(200)
     const data = (await res.json()).data
     expect(data.today).toMatchObject({
@@ -107,6 +119,7 @@ describe('GET /api/admin/visitors', () => {
       loggedInVisits: 3,
       anonymousVisits: 5,
       yesterdayVisits: 6,
+      yesterdaySameTimeVisits: 5,
     })
     expect(data.realtime).toMatchObject({ active: 4, pageviews: 9 })
     // 전환: signups 10 / visits 40 = 25%
@@ -122,10 +135,35 @@ describe('GET /api/admin/visitors', () => {
       anonymousVisits: 25,
       loginShare: 37.5,
     })
-    expect(data.daily).toHaveLength(2)
-    expect(data.daily[0]).toMatchObject({ day: '2026-06-10', anonymousVisits: 15 })
+    // 30개의 KST 달력일(빈 날 0) — 마지막 막대가 오늘(KST)
+    expect(data.daily).toHaveLength(30)
+    expect(data.daily[29].day).toBe('2026-06-11')
+    expect(data.daily[0]).toMatchObject({ day: '2026-05-13', visits: 0 })
+    expect(data.daily.find((d: any) => d.day === '2026-06-10')).toMatchObject({
+      anonymousVisits: 15,
+    })
+    // SQL: 일별 키는 UTC→KST 이중 변환, 창 시작은 30일 전 KST 자정
+    const sqlOf = (i: number) => {
+      const q = vi.mocked(prisma.$queryRaw).mock.calls[i][0] as any
+      return { text: (q.strings ?? q.sql ?? []).join('?'), values: q.values ?? [] }
+    }
+    expect(sqlOf(1).text).toContain(`AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Seoul'`)
+    expect(sqlOf(1).text).not.toContain('date_trunc')
+    expect(sqlOf(0).values[0]).toEqual(new Date('2026-05-12T15:00:00Z'))
+    // 오늘 쿼리: 어제 같은 시각(지금−24h) 필터
+    expect(sqlOf(5).text).toContain('yesterday_same_time_visits')
+    expect(sqlOf(5).values).toContainEqual(new Date('2026-06-10T12:00:00Z'))
     expect(data.topPaths[0]).toMatchObject({ path: '/tarot', visits: 20 })
-    expect(data.topReferrers[0]).toMatchObject({ host: 'google.com', visits: 12 })
+    expect(data.topReferrers[0]).toEqual({
+      host: 'Google',
+      hosts: ['google.com', 'www.google.com'],
+      pageviews: 30,
+      visits: 12,
+    })
+    // 유입 출처는 호스트가 아니라 출처 단위로 묶는다
+    const refQ = vi.mocked(prisma.$queryRaw).mock.calls[3][0] as any
+    expect(refQ.strings.join('?')).toContain('CASE WHEN lower("referrerHost") ~')
+    expect(refQ.strings.join('?')).toContain('GROUP BY 1')
     expect(data.devices).toHaveLength(2)
   })
 
@@ -177,12 +215,21 @@ describe('GET /api/admin/visitors', () => {
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([{ active: 0n, pageviews: 0n }])
+      // 첫 방문 기록 시각
+      .mockResolvedValueOnce([{ first: new Date('2026-10-11T03:00:00Z') }])
     vi.mocked(prisma.user.count).mockResolvedValue(2)
 
     const data = (await (await GET(req('all'))).json()).data
     expect(data.rangeDays).toBe('all')
     expect(data.summary.visits).toBe(3)
-    expect(data.conversion).toMatchObject({ visits: 3, signups: 2 })
+    expect(data.conversion).toMatchObject({
+      visits: 3,
+      signups: 2,
+      signupsSince: '2026-10-11T03:00:00.000Z',
+    })
+    // 가입은 방문 기록이 시작된 뒤부터만 센다(그 전 가입자는 분모에 없다)
+    const where = vi.mocked(prisma.user.count).mock.calls[0][0] as any
+    expect(where.where.AND[1].createdAt.gte).toEqual(new Date('2026-10-11T03:00:00Z'))
   })
 
   it('handles empty data without dividing by zero', async () => {

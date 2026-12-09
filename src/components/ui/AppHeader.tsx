@@ -81,7 +81,8 @@ export function AppHeader({
       <div className={className} style={style}>
         {menuButton}
         {centerSlot ? <span className={styles.centerSlot}>{centerSlot}</span> : <span />}
-        <span>{rightSlot}</span>
+        {/* 우측 슬롯이 비어도(예: 영어 전용 중 EN/KO 토글 숨김) 햄버거 폭을 유지해 워드마크를 가운데에 둔다. */}
+        <span className={styles.homeRight}>{rightSlot}</span>
       </div>
     )
   }

@@ -315,6 +315,18 @@ export interface DashboardSummary {
     avgLatencyMs: number;
     p95LatencyMs: number;
     activeUsers: number;
+    /** 모든 API 라우트의 오류 응답 수(errorHandler 의 'api.error' 카운터). */
+    totalErrors?: number;
+  };
+  /**
+   * 집계 범위 안내 — 이 요약은 서버 인스턴스별 메모리 카운터라 범위가 좁다.
+   * 숫자를 읽는 쪽이 오해하지 않도록 무엇을 세는지 같이 내려준다.
+   */
+  coverage?: {
+    requests: string;
+    errors: string;
+    timeRange: string;
+    credits: string;
   };
   services: Record<string, {
     requests: number;

@@ -1,5 +1,6 @@
 // src/app/api/astrology/route.ts
 import { NextRequest } from 'next/server'
+import { enabledLocale } from '@/i18n/localeSwitch'
 import {
   calculateNatalChart,
   toChart,
@@ -58,7 +59,9 @@ export const POST = withApiMiddleware(async (req: NextRequest, context: ApiConte
     return apiError(ErrorCodes.VALIDATION_ERROR, errorMessage, { errors: validation.errors })
   }
 
-  const { date, time, latitude, longitude, timeZone, locale, options } = validation.data
+  const { date, time, latitude, longitude, timeZone, options } = validation.data
+  // 로케일 스위치 — 영어 전용(KO_ENABLED=false) 중엔 locale 'ko' 를 보내도 영어 라벨.
+  const locale = enabledLocale(validation.data.locale)
   const L = pickLabels(locale)
   const locKey = normalizeLocale(locale)
 
