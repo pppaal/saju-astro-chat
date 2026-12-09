@@ -389,7 +389,10 @@ export function monthRow(line: string): MonthRow | null {
 export interface DailyRow {
   ymd: string
   weekday: string
+  /** Tagged `today` (the birth-tz clock's today). */
   today: boolean
+  /** Tagged `viewer's today` (the viewer's local date, printed only when it differs). */
+  viewerToday: boolean
   pillar: string
   tenGods: string | null
   relations: string
@@ -403,10 +406,13 @@ export function dailyRow(line: string): DailyRow | null {
   const wd = /(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/.exec(m[2])
   const rest = m[4]
   const tg = /^\s*\(([^)]*)\)/.exec(rest)
+  // `(today)` / `(tomorrow; viewer's today)` — tags are '; '-joined inside one paren.
+  const tags = (/\(([^)]*)\)/.exec(m[2])?.[1] ?? '').split(';').map((t) => t.trim())
   return {
     ymd: m[1],
     weekday: wd ? wd[1] : '',
-    today: /today/.test(m[2]),
+    today: tags.includes('today'),
+    viewerToday: tags.includes("viewer's today"),
     pillar: m[3],
     tenGods: tg ? tg[1] : null,
     relations: rest.replace(/^\s*\([^)]*\)/, '').replace(/^\s*·\s*/, ''),
@@ -515,6 +521,8 @@ export interface DestinyParsed {
   header: string | null
   today: string | null
   clockTz: string | null
+  /** `· viewer's local date: <d> (<tz>)` on the # Today line, when the viewer's date differs. */
+  viewer: { ymd: string; tz: string } | null
   natalPillars: { year?: string; month?: string; day?: string; hour?: string | null; raw: string[] }
   dayAlt: PillarAltNote[]
   natalMoon: ReturnType<typeof moonRange>
@@ -572,6 +580,8 @@ export function parseDestiny(stableContext: string, dailyContext: string): Desti
   const clockTz = header
     ? (/([A-Za-z]+\/[A-Za-z_]+(?:\/[A-Za-z_]+)?|UTC)/.exec(header)?.[1] ?? null)
     : null
+  const vm = header ? new RegExp(`viewer's local date: (${D}) \\(([^)]+)\\)`).exec(header) : null
+  const viewer = vm ? { ymd: vm[1], tz: vm[2] } : null
 
   const pillarLines = subBlock(section(stable, 'SAJU'), /^pillars:/).rows
   const pick = (k: string) => {
@@ -696,6 +706,7 @@ export function parseDestiny(stableContext: string, dailyContext: string): Desti
     header,
     today,
     clockTz,
+    viewer,
     natalPillars,
     dayAlt,
     natalMoon,

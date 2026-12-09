@@ -46,7 +46,6 @@ import { counselorDayAnchor } from '@/lib/destiny/counselorContext'
 import {
   resolveCounselorLang,
   resolveCounselorSources,
-  resolveUserTz,
   buildScopeLine,
 } from '@/lib/destiny/counselorRequest'
 
@@ -135,6 +134,9 @@ const RATE_LIMIT_PER_MIN = 12
 // beside it, so the two languages can't silently drift apart.
 
 export async function POST(req: NextRequest) {
+  // 이 요청의 시계 — 한 번만 읽어 컨텍스트('오늘'·세운·트랜짓)와 [Age today] 가 같은 순간을
+  // 본다. 예전엔 두 곳이 따로 new Date() 를 읽어 자정·생일 경계에서 나이와 날짜가 갈릴 수 있었다.
+  const now = new Date()
   // 0) CSRF — this route bypasses withApiMiddleware, so guard the origin
   // explicitly. Without it, any third-party page could POST in a logged-in
   // user's browser (cookie auth) and burn their session credits.
@@ -250,7 +252,7 @@ export async function POST(req: NextRequest) {
   // 본명(stable·30d) + 일진/타이밍(daily·1d) 컨텍스트 — 공유 캐시 함수
   // (ensureCounselorContext). 진입 시 /api/counselor/warm 이 동일 키로 미리
   // 워밍하고, 콜드 동시 진입은 single-flight 로 한 빌드에 합류한다.
-  const ctxP = ensureCounselorContext(body, userId, lang, sources)
+  const ctxP = ensureCounselorContext(body, userId, lang, sources, now)
   // 402 조기 반환 시 unhandled rejection 이 되지 않게 미리 삼켜 둔다 —
   // 아래 await ctxP 는 원 promise 라 실패를 그대로 받는다.
   ctxP.catch(() => {})
@@ -435,11 +437,10 @@ export async function POST(req: NextRequest) {
     // 으로 정규화(위 bodyName). 비어 있으면(구버전 클라 / 미지정) 위에서 미리
     // 발진해 둔 DB 이름 조회(displayNameP)를 여기서 수확 — 컨텍스트 빌드와 겹침.
     const userName = bodyName ?? (displayNameP ? await displayNameP : null)
-    // 만나이 앵커 — 상담사 컨텍스트가 보는 그 날짜 D(보는 사람 tz 의 오늘)의 기준 순간
-    // (counselorDayAnchor — 출생 tz 의 D 정오)에서 출생 tz 기준 만 나이를 잰다. 대운 '(now)'
-    // 표시·프로펙션 나이가 같은 순간을 읽으므로 셋이 늘 같은 나이다. 예전엔 실제 시계를
-    // 출생 tz 로 읽어, 보는 사람 tz 와 출생 tz 의 날짜가 갈리는 생일 경계에서 하루(=1살)
-    // 어긋날 수 있었다(G12). tz 해석은 ensureCounselorContext 와 같은 resolver·같은 순서.
+    // 만나이 앵커 — 상담사 컨텍스트가 보는 그 날짜 D(위에서 한 번 읽은 now 의 출생 tz 민용
+    // 날짜)의 기준 순간(counselorDayAnchor — 출생 tz 의 D 정오)에서 출생 tz 기준 만 나이를 잰다.
+    // 대운 '(now)' 표시·프로펙션 나이가 같은 순간을 읽으므로 셋이 늘 같은 나이다(G12). tz 해석은
+    // ensureCounselorContext 와 같은 resolver·같은 순서.
     const [aby, abm, abd] = (body.birthDate ?? '').split('-').map(Number)
     let ageYearsFromBirth: number | null = null
     if (Number.isFinite(aby) && Number.isFinite(abm) && Number.isFinite(abd)) {
@@ -452,7 +453,7 @@ export async function POST(req: NextRequest) {
         },
         { context: 'counselor/realtime' }
       )
-      const counselorDay = getNowInTimezone(resolveUserTz({ ...body, timezone: ageBirthTz }))
+      const counselorDay = getNowInTimezone(ageBirthTz, now)
       ageYearsFromBirth = currentManAge({
         birthYear: aby,
         birthMonth: abm,

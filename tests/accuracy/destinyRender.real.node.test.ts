@@ -137,17 +137,24 @@ run('destiny render: saju timing (A1, A2, daeun)', () => {
         expect(rows.some((r) => r.ymd === m.from)).toBe(false)
       })
 
-      it('A2: DAILY — 8 consecutive days from today, Intl weekday, anchored day pillars', async () => {
+      it('A2: DAILY — 14 consecutive days from today (from the viewer date when earlier), Intl weekday, anchored day pillars', async () => {
         const { d, today, tz } = await load(id)
-        expect(d.daily.length).toBe(8)
+        // One clock: today = the birth-tz civil date of the pinned instant; the viewer's date is
+        // printed beside it only when it differs.
+        expect(today).toBe(sky.ymdIn(PINNED_NOW.getTime(), CASES.destiny[id].body.timezone))
+        const viewerYmd = sky.ymdIn(PINNED_NOW.getTime(), CASES.destiny[id].body.userTimezone)
+        expect(d.viewer?.ymd ?? today).toBe(viewerYmd)
+        const start = viewerYmd < today ? viewerYmd : today
+        const lead = (Date.parse(today) - Date.parse(start)) / 86_400_000
+        expect(d.daily.length).toBe(14 + lead)
         d.daily.forEach((r, i) => {
-          const ymd = sky.addDaysYmd(today, i)
+          const ymd = sky.addDaysYmd(start, i)
           expect(r.ymd, r.raw).toBe(ymd)
           expect(r.weekday, r.raw).toBe(saju.weekdayOf(ymd))
-          expect(r.today, r.raw).toBe(i === 0)
+          expect(r.today, r.raw).toBe(ymd === today)
+          expect(r.viewerToday, r.raw).toBe(!!d.viewer && ymd === viewerYmd)
           expect(r.pillar, r.raw).toBe(sky.dayPillarByAnchor(ymd))
         })
-        expect(today).toBe(sky.ymdIn(PINNED_NOW.getTime(), CASES.destiny[id].body.userTimezone))
         expect(tz).toBe(d.clockTz)
       })
 

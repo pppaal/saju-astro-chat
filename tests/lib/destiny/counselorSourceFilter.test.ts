@@ -89,7 +89,7 @@ describe('counselor source toggle — 시스템 프롬프트 지시', () => {
   it('사주만: 사주-범위 지시 + 융합 규칙 제거 + 일진 규칙 유지, 점성-범위 지시 없음', () => {
     const ko = buildDestinyCounselorPrompt('ko', { saju: true, astro: false })
     expect(ko).toContain('사주(four pillars)만')
-    expect(ko).toContain('일진 8일') // 일진 규칙 유지(사주 데이터 존재)
+    expect(ko).toContain('## 일진 블록(오늘부터 14일)') // 일진 규칙 유지(사주 데이터 존재)
     expect(ko).toContain('이전 대화에서 점성을 언급했더라도') // 대화 누수 차단
     expect(ko).not.toContain('한 흐름 안에서 통합') // 융합 규칙 제거
     expect(ko).not.toContain('서양 점성(astrology)만')
@@ -99,7 +99,7 @@ describe('counselor source toggle — 시스템 프롬프트 지시', () => {
     const ko = buildDestinyCounselorPrompt('ko', { saju: false, astro: true })
     expect(ko).toContain('서양 점성(astrology)만')
     expect(ko).toContain('이전 대화에서 사주를 언급했더라도')
-    expect(ko).not.toContain('일진 8일') // 일진 규칙 제거(일진 데이터 없음)
+    expect(ko).not.toContain('## 일진 블록(오늘부터 14일)') // 일진 규칙 제거(일진 데이터 없음)
     expect(ko).not.toContain('한 흐름 안에서 통합')
     expect(ko).not.toContain('사주(four pillars)만')
   })

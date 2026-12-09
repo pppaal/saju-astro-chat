@@ -272,32 +272,43 @@ export const COUNSELOR_SHINSAL_EN: Readonly<Record<string, { name: string; mean:
     ])
   )
 
+/** DAILY 창 길이 — 오늘 포함 14일(빠른 행성 정확각 창 `FAST_EXACT_DAYS` 와 같은 지평). */
+export const DAILY_WINDOW_DAYS = 14
+
 /**
- * 오늘(로컬 날짜) 포함 N일치 일진 간지 + 본명 년/월/일(/시)과의 관계(S31). queryDate 의
- * 서버(UTC) 날짜가 아니라 호출자가 넘긴 로컬 today({year,month,day}) 기준이라 한국 새벽에도
- * 안 어긋남. 일진은 날짜 산술(getIljinCalendar) — 출생시각과 무관하므로 시간 미상이어도 싣고,
- * 그때는 시주와의 관계만 뺀다(includeHour=false). 관계는 detectLuckRelationsAll(표 조회) —
- * 캘린더 saju-hyeongchung 추출기와 같은 표·같은 형 교리. 판정어는 없다.
+ * 오늘(출생 tz 의 민용 날짜) 포함 DAILY_WINDOW_DAYS 일치 일진 간지 + 본명 년/월/일(/시)과의
+ * 관계(S31). queryDate 의 서버(UTC) 날짜가 아니라 호출자가 넘긴 today({year,month,day}) 기준이라
+ * 한국 새벽에도 안 어긋남. 보는 사람의 날짜가 오늘보다 앞서면(서울 출생·LA 시청) 그 날부터
+ * 시작하고 '(보는 사람 오늘)' 표지를 단다 — 끝은 늘 오늘+13일. 일진은 날짜 산술(getIljinCalendar)
+ * — 출생시각과 무관하므로 시간 미상이어도 싣고, 그때는 시주와의 관계만 뺀다(includeHour=false).
+ * 관계는 detectLuckRelationsAll(표 조회) — 캘린더 saju-hyeongchung 추출기와 같은 표·같은 형
+ * 교리. 판정어는 없다.
  */
 function buildIljinWindowBlock(
   dayMaster: DayMaster,
   localToday: { year: number; month: number; day: number },
-  days: number,
   locale: Locale,
-  natal: { pillars: NatalStemBranchPillars; includeHour: boolean; voidBranches: string[] }
+  natal: { pillars: NatalStemBranchPillars; includeHour: boolean; voidBranches: string[] },
+  viewerDay?: { year: number; month: number; day: number }
 ): string {
   const L = (ko: string, en: string) => (locale === 'ko' ? ko : en)
   const sib = (s?: string) => (locale === 'en' ? sibEN(s) : s || '-')
   const pad = (n: number) => String(n).padStart(2, '0')
   const wdNames = locale === 'en' ? WEEKDAY_EN : WEEKDAY_KO
   const lines: string[] = []
-  const base = Date.UTC(localToday.year, localToday.month - 1, localToday.day)
+  const DAY_MS = 86400000
+  const todayMs = Date.UTC(localToday.year, localToday.month - 1, localToday.day)
+  const viewerMs = viewerDay
+    ? Date.UTC(viewerDay.year, viewerDay.month - 1, viewerDay.day)
+    : todayMs
+  const startMs = Math.min(todayMs, viewerMs)
+  const endMs = todayMs + (DAILY_WINDOW_DAYS - 1) * DAY_MS
   // getIljinCalendar 는 해당 '월 전체'(28~31일)를 매 호출 새로 빌드한다. 윈도우가
-  // 한 달 안에 있으면 같은 월을 7~8회 중복 빌드하므로 (연-월) 키로 메모이즈한다
+  // 한 달 안에 있으면 같은 월을 여러 번 중복 빌드하므로 (연-월) 키로 메모이즈한다
   // (순수 함수 — 출력 불변).
   const iljinByMonth = new Map<string, ReturnType<typeof getIljinCalendar>>()
-  for (let i = 0; i <= days; i++) {
-    const dt = new Date(base + i * 86400000)
+  for (let ms = startMs; ms <= endMs; ms += DAY_MS) {
+    const dt = new Date(ms)
     const wy = dt.getUTCFullYear()
     const wm = dt.getUTCMonth() + 1
     const wd = dt.getUTCDate()
@@ -310,7 +321,11 @@ function buildIljinWindowBlock(
     const found = cal.find((c) => c.day === wd)
     if (!found) continue
     const wday = wdNames[dt.getUTCDay()]
-    const tag = i === 0 ? L(' (오늘)', ' (today)') : i === 1 ? L(' (내일)', ' (tomorrow)') : ''
+    const tags: string[] = []
+    if (ms === todayMs) tags.push(L('오늘', 'today'))
+    else if (ms === todayMs + DAY_MS) tags.push(L('내일', 'tomorrow'))
+    if (viewerMs !== todayMs && ms === viewerMs) tags.push(L('보는 사람 오늘', "viewer's today"))
+    const tag = tags.length ? ` (${tags.join('; ')})` : ''
     // 날짜는 늘 YYYY-MM-DD(연도 없는 MM-DD 는 모델이 해를 잘못 읽는다).
     const dateLabel = `${wy}-${pad(wm)}-${pad(wd)}`
     const rels = detectLuckRelationsAll(natal.pillars, found.heavenlyStem, found.earthlyBranch, {
@@ -330,8 +345,8 @@ function buildIljinWindowBlock(
   const pillarsKo = natal.includeHour ? '년/월/일/시' : '년/월/일'
   const pillarsEn = natal.includeHour ? 'year/month/day/hour' : 'year/month/day'
   const header = L(
-    `## 일진 ${days + 1}일 (일주(십신: 본인 일간 ${dmName} 기준) · 원국 ${pillarsKo} 관계)`,
-    `## DAILY (${days + 1} days · day pillar (ten-gods rel. to day master ${dmName}) · relations to natal ${pillarsEn})`
+    `## 일진 ${lines.length}일 (일주(십신: 본인 일간 ${dmName} 기준) · 원국 ${pillarsKo} 관계)`,
+    `## DAILY (${lines.length} days · day pillar (ten-gods rel. to day master ${dmName}) · relations to natal ${pillarsEn})`
   )
   return `${header}\n${lines.join('\n')}`
 }
@@ -565,9 +580,9 @@ export interface DestinyContextSplit {
 
 export async function buildDestinyContext(
   birth: DestinyBirth,
-  // 보는 사람의 '오늘'(현지 민용 날짜)을 실은 Date — *UTC 필드(연·월·일)만* 읽고 시각은
-  // 버린다. ensureCounselorContext 가 보는 사람 tz 의 오늘로 Date.UTC(y, m-1, d, 12) 를
-  // 만들어 넘긴다. 순간이 필요한 계산(대운·프로펙션·트랜짓·리턴)은 아래 dayAnchor 를 쓴다.
+  // '오늘'(출생 tz 의 민용 날짜 — 시계 하나)을 실은 Date — *UTC 필드(연·월·일)만* 읽고 시각은
+  // 버린다. ensureCounselorContext 가 출생 tz 의 오늘로 Date.UTC(y, m-1, d, 12) 를 만들어
+  // 넘긴다. 순간이 필요한 계산(대운·프로펙션·트랜짓·리턴)은 아래 dayAnchor 를 쓴다.
   todayCarrier: Date,
   locale: Locale = 'ko',
   // displayTz 는 더 이상 사용 안 함 — "오늘"은 todayCarrier 에서 직접 뽑는다(아래
@@ -575,11 +590,14 @@ export async function buildDestinyContext(
   _displayTz?: string,
   // 이번 답변에 넣을 데이터 소스(사주만/점성만/둘 다). 선택 안 된 시스템은
   // 통째로 빠진다 — astro 는 무거운 천체력 계산까지 스킵해 토큰·지연 절약.
-  sources: DestinySources = ALL_SOURCES
+  sources: DestinySources = ALL_SOURCES,
+  // 보는 사람의 날짜가 출생 tz 의 오늘과 다를 때만(예: 서울 출생·LA 시청) — 머리줄에 그 날짜를
+  // 병기하고 DAILY 가 그 날부터 시작한다. 계산(스냅샷·월운·정확각 창)은 늘 출생 tz 의 오늘.
+  viewer?: { tz: string; day: CivilDay }
 ): Promise<DestinyContextSplit> {
   const L = (ko: string, en: string) => (locale === 'ko' ? ko : en)
-  // "오늘" = todayCarrier 의 UTC 필드(보는 사람 tz 의 민용 날짜 — TP-6 판정대로 보는 사람
-  // 기준을 유지). 서버-로컬 필드(getFullYear…)는 서버 TZ 에 따라 하루 밀리므로 getUTC* 로.
+  // "오늘" = todayCarrier 의 UTC 필드 = 출생 tz 의 민용 날짜(시계 하나 — 모든 행의 날짜 기준과
+  // 같다). 서버-로컬 필드(getFullYear…)는 서버 TZ 에 따라 하루 밀리므로 getUTC* 로.
   const localNow: CivilDay = {
     year: todayCarrier.getUTCFullYear(),
     month: todayCarrier.getUTCMonth() + 1,
@@ -593,7 +611,9 @@ export async function buildDestinyContext(
   // UTC+12..+14 에서 이미 다음 현지 날이었다(재감사 TP-5 · CNS-1).
   const dayAnchor = counselorDayAnchor(localNow, tz)
   // 사주 미선택이면 아예 빌드하지 않는다(원국·타이밍·일진 전부 스킵).
-  const saju = sources.saju ? buildSajuSection(birth, locale, localNow, dayAnchor, tz) : null
+  const saju = sources.saju
+    ? buildSajuSection(birth, locale, localNow, dayAnchor, tz, viewer?.day)
+    : null
 
   // birth identity header 는 [Meta] 와 중복이라 제거 (route.ts 에서 [Meta]
   // 가 birthDate/birthTime/gender/location/tz/flags 단일 source 로 출력).
@@ -901,8 +921,21 @@ export async function buildDestinyContext(
   // 날짜 anchor 제공. 두 곳에 똑같이 출력하면 dup.
   const timing = timingBody ? `${L('## 타이밍', '## TIMING')}\n\n${timingBody}` : ''
   // 오늘 + 날짜 규칙 — 모든 날짜는 YYYY-MM-DD, 순간(절입·정확·정지·식·리턴·ZR 경계)은 출생 tz 의
-  // 민용 날짜(R1·R3).
-  const dailyAnchor = L(`# 오늘: ${today} (날짜 기준: ${tz})`, `# Today: ${today} (dates: ${tz})`)
+  // 민용 날짜(R1·R3). 보는 사람의 날짜가 다르면 그 날짜와 tz 를 병기한다(시계는 여전히 하나).
+  const viewerYmd = viewer
+    ? `${viewer.day.year}-${pad(viewer.day.month)}-${pad(viewer.day.day)}`
+    : ''
+  const viewerClause =
+    viewerYmd && viewerYmd !== today
+      ? L(
+          ` · 보는 사람 현지 날짜: ${viewerYmd} (${viewer!.tz})`,
+          ` · viewer's local date: ${viewerYmd} (${viewer!.tz})`
+        )
+      : ''
+  const dailyAnchor = L(
+    `# 오늘: ${today} (날짜 기준: ${tz})${viewerClause}`,
+    `# Today: ${today} (dates: ${tz})${viewerClause}`
+  )
   const daily =
     [dailyAnchor, timing, saju?.monthsAhead, saju?.iljinWindow]
       .filter(Boolean)
@@ -930,7 +963,9 @@ function buildSajuSection(
   // calculateSajuData 로 끝까지 전달돼 대운(만 나이)이 그 날짜로 정해진다.
   dayAnchor: Date,
   // 출생 타임존(birthTimezoneOf) — 캘린더 셀과 같은 존.
-  tz: string
+  tz: string,
+  // 보는 사람의 날짜(출생 tz 의 오늘과 다를 때만) — DAILY 가 그 날도 싣도록 시작일을 당긴다.
+  viewerDay?: CivilDay
 ): {
   natal: string
   timing: string
@@ -1580,11 +1615,13 @@ function buildSajuSection(
   // 늘 반대쪽으로 냈다(TP-1). 천간 SSOT(STEMS)에서 일간 객체를 그대로 가져온다.
   const dayMasterStem = STEMS.find((st) => st.name === facts.dayMaster.name)
   const iljinWindow = dayMasterStem
-    ? buildIljinWindowBlock(dayMasterStem, localNow, 7, locale, {
-        pillars: natalSB,
-        includeHour,
-        voidBranches,
-      })
+    ? buildIljinWindowBlock(
+        dayMasterStem,
+        localNow,
+        locale,
+        { pillars: natalSB, includeHour, voidBranches },
+        viewerDay
+      )
     : ''
 
   // ## 향후 월운(D8, 첫 줄 = 다음 월운 D5) — 다음 달부터 오늘+365일 안에 시작하는 월주마다 한 줄:

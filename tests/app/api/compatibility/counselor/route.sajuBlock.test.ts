@@ -358,7 +358,7 @@ describe('compat counselor route — 요청 경계 now 주입 (현재 대운·�
   })
 })
 
-describe('compat counselor 세운 = 운명상담사 세운 — 立春 날, 보는 사람 tz ≠ 출생 tz (오너 결정 17, G14)', () => {
+describe('立春 날 세운 — 궁합은 보는 사람 시계, 운명상담사는 출생 tz 시계(한 시계), 머리줄이 기준을 밝힌다 (오너 결정 17, G14)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockConsumeCredits.mockResolvedValue({ success: true, remaining: 99 })
@@ -414,7 +414,9 @@ describe('compat counselor 세운 = 운명상담사 세운 — 立春 날, 보�
         { saju: true, astro: false }
       )
       const destiny = /^Annual (\d+ \S\S) /m.exec(dailyContext)?.[1] ?? null
-      return { compat, destiny }
+      const compatClock = /^== Timing \(([^)]*)\) ==$/m.exec(ctx)?.[1] ?? null
+      const destinyHeader = dailyContext.split('\n').find((l) => l.startsWith('# Today:')) ?? null
+      return { compat, destiny, compatClock, destinyHeader }
     } finally {
       vi.useRealTimers()
     }
@@ -433,10 +435,22 @@ describe('compat counselor 세운 = 운명상담사 세운 — 立春 날, 보�
     expect(r.compat).toBe(r.destiny)
   })
 
-  it('LA 에서 보는 전날 2/2 21:00 — 둘 다 아직 2025 乙巳', async () => {
+  it('LA 에서 보는 전날 2/2 21:00 — 궁합(LA 2/2)은 아직 乙巳, 운명(출생 tz 뉴욕 2/3 = 立春 날)은 丙午; 각자 시계를 밝힌다', async () => {
     const r = await bothAt('2026-02-03T05:00:00Z', 'America/Los_Angeles')
+    expect(r.compat).toBe('2025 乙巳')
+    expect(r.compatClock).toBe('one clock: America/Los_Angeles; today 2026-02-02')
+    // 운명상담사의 날짜 기준은 A 의 출생 tz 하나 — 같은 순간 뉴욕은 2/3(立春 날)이라 새 세운.
+    expect(r.destiny).toBe('2026 丙午')
+    expect(r.destinyHeader).toBe(
+      "# Today: 2026-02-03 (dates: America/New_York) · viewer's local date: 2026-02-02 (America/Los_Angeles)"
+    )
+  })
+
+  it('보는 사람 tz = 출생 tz(뉴욕) 면 두 상담사 세운이 같다 — 立春 전날 2/2 23:00 은 둘 다 乙巳', async () => {
+    const r = await bothAt('2026-02-03T04:00:00Z', 'America/New_York')
     expect(r.destiny).toBe('2025 乙巳')
     expect(r.compat).toBe(r.destiny)
+    expect(r.destinyHeader).toBe('# Today: 2026-02-02 (dates: America/New_York)')
   })
 })
 

@@ -97,7 +97,7 @@ describe('상담사 DAILY 블록 십신 — 10 일간 × 천간 10 × 지지 12 
           .slice(1)
           .map((l) => ROW.exec(l))
           .filter(Boolean)
-        expect(rows.length).toBe(8)
+        expect(rows.length).toBe(14) // DAILY_WINDOW_DAYS
         for (const r of rows) {
           const [, stem, branch, cheon, ji] = r!
           expect(cheon, `${dm} ${stem}`).toBe(tenGod(dm, stem))

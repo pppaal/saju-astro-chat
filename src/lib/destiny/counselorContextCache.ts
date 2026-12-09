@@ -47,7 +47,7 @@ export interface CounselorBirthInput {
 }
 
 /** 상담사 컨텍스트 *포맷* 버전 — 캐시 키의 vN. 조립 규칙이 바뀌면 올린다(CACHE_VERSIONING.md). */
-export const COUNSELOR_CTX_FORMAT_VERSION = 'v16'
+export const COUNSELOR_CTX_FORMAT_VERSION = 'v17'
 
 export interface CounselorMetaInput {
   birthDate: string
@@ -220,7 +220,8 @@ export async function ensureCounselorContext(
   // 이번 답변 데이터 소스(사주만/점성만/둘 다). 캐시 키에 포함해야 소스를
   // 바꾼 요청이 옛 소스로 빌드된 컨텍스트를 잘못 hit 하지 않는다.
   sources: DestinySources = { saju: true, astro: true },
-  // '오늘'(보는 사람 tz 의 민용 날짜)을 정하는 순간 — 테스트·덤프가 고정할 수 있게 주입한다.
+  // '오늘'(출생 tz 의 민용 날짜 — 보는 사람 날짜가 다르면 그것도 함께 적는다)을 정하는 순간.
+  // 테스트·덤프·라우트가 한 번 읽은 시계를 그대로 넘길 수 있게 주입한다.
   now: Date = new Date()
 ): Promise<{ stableContext: string; dailyContext: string }> {
   // 시간 모름 → 정오 앵커(SSOT: birthTimeAnchor). 예전 '00:00' 앵커는 진태양시
@@ -254,8 +255,17 @@ export async function ensureCounselorContext(
   const cityUnknown =
     !!body.birthCityUnknown || (body.latitude === undefined && body.longitude === undefined)
   const userTz = resolveUserTz(body)
-  const localNow = getNowInTimezone(userTz, now)
-  const localDateKey = `${localNow.year}-${localNow.month}-${localNow.day}`
+  // 시계는 하나(출생 tz). '오늘'·세운/월운·일진·트랜짓 스냅샷·정확각 창이 모두 같은 출생 tz 의
+  // 민용 날짜를 본다 — 예전엔 보는 사람 날짜를 '(dates: 출생 tz)' 로 표기해, 서울 출생·LA 시청이면
+  // 서울이 이미 12-07 인데 '오늘 12-06(서울)' 로 적고 하루 전 하늘·지난 월운을 실었다(LEAN+ 리뷰).
+  // 보는 사람의 날짜가 다르면 머리줄에 따로 적고 DAILY 가 그 날도 포함한다.
+  const localNow = getNowInTimezone(birthTz, now)
+  const viewerNow = getNowInTimezone(userTz, now)
+  const viewerDiffers =
+    viewerNow.year !== localNow.year ||
+    viewerNow.month !== localNow.month ||
+    viewerNow.day !== localNow.day
+  const localDateKey = `${localNow.year}-${localNow.month}-${localNow.day}${viewerDiffers ? `~v${viewerNow.year}-${viewerNow.month}-${viewerNow.day}` : ''}`
   // lang 을 키에 포함 — 빌드된 컨텍스트는 언어별로 다르다(한/영 라벨). 예전엔
   // 키에 lang 이 없어, ko 로 워밍/빌드한 캐시가 en 요청(쿠키/토글 전환)에 그대로
   // 서빙돼 "영문 시스템 프롬프트 + 한글 데이터" 혼용이 났다. v12→v13 으로 무효화.
@@ -273,6 +283,8 @@ export async function ensureCounselorContext(
   // v15→v16: LEAN+ — 모든 날짜 YYYY-MM-DD, 기간은 'from · next … from', 느린 행성 오브 행 캡 해제,
   // 빠른/느린 정확각·정지 목록, ## MONTHS AHEAD, 다음 세운 관계, 프로펙션·ZR 다음 기간,
   // 시간 미상 기둥 안정성(일주 대안) 줄.
+  // v16→v17: '오늘' = 출생 tz 의 민용 날짜(보는 사람 날짜가 다르면 머리줄에 병기, DAILY 는 둘 중
+  // 이른 날부터), DAILY 14일.
   const stableCtxKey = `counselor:ctx:stable:${COUNSELOR_CTX_FORMAT_VERSION}:${ENGINE_VERSION_TAG}:${lang}:${srcTag}:${userId}:${birthFingerprint(body)}:${hourUnknown ? 'tU' : 'tK'}:${cityUnknown ? 'cU' : 'cK'}:${userTz}`
   const dailyCtxKey = `counselor:ctx:daily:${COUNSELOR_CTX_FORMAT_VERSION}:${ENGINE_VERSION_TAG}:${lang}:${srcTag}:${userId}:${birthFingerprint(body)}:${hourUnknown ? 'tU' : 'tK'}:${cityUnknown ? 'cU' : 'cK'}:${userTz}:${localDateKey}`
 
@@ -294,6 +306,7 @@ export async function ensureCounselorContext(
     stableCtxKey,
     dailyCtxKey,
     localNow,
+    viewer: viewerDiffers ? { tz: userTz, day: viewerNow } : undefined,
     hourUnknown,
     cityUnknown,
     userTz,
@@ -315,15 +328,18 @@ async function buildAndCacheContext(
     stableCtxKey: string
     dailyCtxKey: string
     localNow: { year: number; month: number; day: number }
+    /** 보는 사람 tz 의 날짜가 출생 tz 의 오늘과 다를 때만 — 머리줄 병기·DAILY 시작일. */
+    viewer?: { tz: string; day: { year: number; month: number; day: number } }
     hourUnknown: boolean
     cityUnknown: boolean
     userTz: string
     sources: DestinySources
   }
 ): Promise<{ stableContext: string; dailyContext: string }> {
-  const { stableCtxKey, dailyCtxKey, localNow, hourUnknown, cityUnknown, userTz, sources } = opts
-  // 보는 사람의 '오늘'(현지 민용 날짜)을 실어 나르는 Date — buildDestinyContext 는 이
-  // 값의 *UTC 필드(연·월·일)만* 읽는다(서버 TZ 무관). 순간으로 쓰지 않는다: 대운·세운·월운·
+  const { stableCtxKey, dailyCtxKey, localNow, viewer, hourUnknown, cityUnknown, userTz, sources } =
+    opts
+  // 출생 tz 의 '오늘'(민용 날짜)을 실어 나르는 Date — buildDestinyContext 는 이 값의
+  // *UTC 필드(연·월·일)만* 읽는다(서버 TZ 무관). 순간으로 쓰지 않는다: 대운·세운·월운·
   // 트랜짓은 그 안에서 그 날짜로 다시 정한다 — 세운·월운은 캘린더와 같은 pillarsForLocalDate,
   // 순간이 필요한 계산은 출생 tz 의 그날 정오(counselorDayAnchor). 예전엔 이 UTC 정오를
   // 그대로 순간으로 써서 UTC+12..+14 에선 다음 현지 날을 읽었다(재감사 TP-5 · CNS-1).
@@ -378,7 +394,8 @@ async function buildAndCacheContext(
       queryDate,
       lang,
       userTz,
-      sources
+      sources,
+      viewer
     )
     stableCtxBody = split.stable
     dailyCtxBody = split.daily

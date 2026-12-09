@@ -14,7 +14,7 @@
  *      output_config, `thinking: {type: 'between_tools'}`, last message from the user, the
  *      cached stable block byte-identical across turns and across two days; thinking deltas
  *      never reach the user text.
- *  X6  token budget (ctx-raw/tok.py formula) of system + stable + daily (destiny <= 5600 per
+ *  X6  token budget (ctx-raw/tok.py formula) of system + stable + daily (destiny <= 5900 per
  *      case) and system + cached pair block + first turn (compat <= 7000 per pair).
  *  X7  masking: C (time unknown) prints no ASC/MC/house/hour tokens and no Moon degree
  *      without `~`; B3 (city unknown) prints no houses, angles, Profection or ZR.
@@ -371,8 +371,12 @@ runCompat('X5 compat: the Sonnet 5.5 request and the cached pair block', () => {
  * The budget covers what the context builders control, as ctx-raw/tok.py measured it:
  * system + stable + `<daily_context>`. The route adds a fixed ~80-token tail on the first
  * turn ([Age today] + scope line + the question); that full figure is reported alongside.
+ * 5600 → 5900: DAILY grew from 8 to 14 day rows to match the 14-day fast-exact horizon
+ * (grade fix F1, +6 rows ≈ +215 tokens, accepted by the blind-grade review), plus a few short
+ * prompt rules. No row was dropped to fit.
  */
-run('X6 destiny token budget (system + stable + daily) <= 5600', () => {
+const DESTINY_BUDGET = 5900
+run(`X6 destiny token budget (system + stable + daily) <= ${DESTINY_BUDGET}`, () => {
   for (const id of DESTINY_IDS) {
     it(id, async () => {
       const r = await ctxLib.buildDestinyRequest(id)
@@ -382,7 +386,7 @@ run('X6 destiny token budget (system + stable + daily) <= 5600', () => {
       expect(
         tokens,
         `${id}: ${tokens} tokens (first turn incl. route tail ${firstTurn})`
-      ).toBeLessThanOrEqual(5600)
+      ).toBeLessThanOrEqual(DESTINY_BUDGET)
       expect(firstTurn - tokens, 'route tail').toBeLessThan(150)
     })
   }

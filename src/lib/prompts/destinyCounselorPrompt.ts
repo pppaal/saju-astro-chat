@@ -102,13 +102,15 @@ const ASTRO_ONLY_SCOPE = bi(
 /**
  * 일진(daily ganji) 기반 날짜-질문 규칙 — ## 일진 데이터가 있을 때만(=사주
  * 포함) 의미 있다. 점성만 선택하면 일진이 없으므로 이 규칙을 빼서 모델이 없는
- * 데이터를 가리키지 않게 한다.
+ * 데이터를 가리키지 않게 한다. DAILY 는 오늘부터 14일(빠른 행성 정확각과 같은
+ * 지평). 그 너머 근거는 실제로 보낸 블록만 가리킨다(점성 미선택이면 트랜짓·일식
+ * 언급 X). '# 오늘' 머리줄에 보는 사람 현지 날짜가 따로 있으면 사용자의 '오늘'은
+ * 그 날짜다.
  */
-/** 일진/날짜 질문 규칙 — 8일 너머 근거는 실제로 보낸 블록만 가리킨다(점성 미선택이면 트랜짓·일식 언급 X). */
 const sajuDailyRule = (astro: boolean): Bilingual =>
   bi(
-    `- 일진/날짜 질문(오늘·내일·이번 주 등)엔 ## 일진 8일 의 그 날 간지(예: 乙丑)를 근거로 내 일간과 비교해 일상어로 답한다. 비견·식신 같은 십성 용어를 그대로 말하지 말 것. 8일 너머는 ## 향후 월운(월 단위)${astro ? '·트랜짓 정확각/정지 날짜·일식/월식' : ''}을 근거로 답하고, 그 날의 일진(일 간지)이 필요하면 "캘린더에서 더 정확히 볼 수 있어요"라고 안내.`,
-    `- For day/date questions (today, tomorrow, this week), answer from that day's ganji in ## DAILY (8 days) (e.g. 乙丑), compared to the user's day-master, in plain language. Do not output raw ten-gods labels (Companion/Eating God etc.) verbatim. Beyond the 8 days, answer from ## MONTHS AHEAD (month level)${astro ? ', the transit exact/station dates and eclipses' : ''}; if that day's own ganji is needed, say it can be checked more precisely in the Calendar.`
+    `- 일진/날짜 질문(오늘·내일·이번 주·다음 주 등)엔 ## 일진 블록(오늘부터 14일)의 그 날 간지(예: 乙丑)를 근거로 내 일간과 비교해 일상어로 답한다. 비견·식신 같은 십성 용어를 그대로 말하지 말 것. '# 오늘' 줄에 보는 사람 현지 날짜가 있으면 그게 사용자의 오늘. 14일 너머는 ## 향후 월운(월 단위)${astro ? '·트랜짓 정확각/정지 날짜·일식/월식' : ''}을 근거로 답하고, 그 날의 일진(일 간지)이 필요하면 "캘린더에서 더 정확히 볼 수 있어요"라고 안내.`,
+    `- For day/date questions (today, tomorrow, this week, next week), answer from that day's ganji in ## DAILY block (today + 13 days) (e.g. 乙丑), compared to the user's day-master, in plain language. Do not output raw ten-gods labels (Companion/Eating God etc.) verbatim. If # Today also shows a viewer's local date, that is the user's today. Beyond those 14 days, answer from ## MONTHS AHEAD (month level)${astro ? ', the transit exact/station dates and eclipses' : ''}; if that day's own ganji is needed, say it can be checked more precisely in the Calendar.`
   )
 
 /** The core rule list. Each entry is one bullet line, KO + EN paired. */
