@@ -41,8 +41,10 @@ export function crossKeys(s: {
 }
 
 // 매핑 의미문은 "편재 × 화성 — …" 로 시작 — 카드가 페어를 따로 보여주므로 머리 제거.
+// EN 은 머리를 떼면 소문자로 시작해("legitimate authority…") 문장 첫 글자를 대문자로
+// 올린다(감사 ai-text-18). KO 는 대소문자가 없어 그대로.
 export function stripCrossPair(t: string): string {
-  return t.replace(/^[^—]*×[^—]*—\s*/, '')
+  return t.replace(/^[^—]*×[^—]*—\s*/, '').replace(/^[a-z]/, (c) => c.toUpperCase())
 }
 
 /** 그날 '왜 이런 날' 근거 — 월 셀(DestinyCalendarCell.reason)과 일(DestinyDay.reason)이 같은 모양. */
