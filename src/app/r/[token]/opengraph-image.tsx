@@ -10,6 +10,7 @@
 // 라틴/숫자만 — best-effort).
 
 import { ImageResponse } from 'next/og'
+import { KO_ENABLED } from '@/i18n/localeSwitch'
 import {
   getShareLink,
   isCompatShare,
@@ -88,7 +89,8 @@ function lifeCurveImg(curve: number[], markerIndex: number, peakIndex: number): 
 export default async function Image({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params
   const reading: ShareLinkPayload | null = await getShareLink(token)
-  const isKo = reading?.isKo ?? true
+  // 영어 전용(KO_ENABLED=false) 중엔 옛 한국어 공유·없는 토큰도 영어 문구로 그린다.
+  const isKo = KO_ENABLED && (reading?.isKo ?? true)
   const displayDomain = siteBaseUrl()
     .replace(/^https?:\/\//, '')
     .replace(/\/$/, '')

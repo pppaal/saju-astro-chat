@@ -6,6 +6,7 @@
 // 파라미터로만 렌더 → 같은 입력=같은 이미지(CDN 캐시 가능). 한글은 loadOgFonts 서브셋.
 
 import { ImageResponse } from 'next/og'
+import { enabledLocale } from '@/i18n/localeSwitch'
 import { loadOgFonts } from '@/lib/share/ogFont'
 import { isAllowedCardBg } from '@/lib/social/aiImage'
 import { SOCIAL_CATEGORIES, type SocialCategory } from '@/lib/social/types'
@@ -68,7 +69,8 @@ export async function GET(req: Request): Promise<Response> {
   const v: SocialCategory = (SOCIAL_CATEGORIES as readonly string[]).includes(vRaw)
     ? (vRaw as SocialCategory)
     : 'saju'
-  const isKo = (url.searchParams.get('lang') || 'ko') !== 'en'
+  // 로케일 스위치 — 영어 전용(KO_ENABLED=false) 중엔 lang 이 없거나 'ko' 여도 영어 카드.
+  const isKo = enabledLocale(url.searchParams.get('lang'), 'ko') === 'ko'
   const title = clamp(url.searchParams.get('t') || '', 42)
   // 후크가 비면 제목을 헤드라인으로 승격(빈 카드 방지). 영어는 덜 촘촘해 max 를 넉넉히.
   const hook = clampWords(url.searchParams.get('h') || title, isKo ? 54 : 66)

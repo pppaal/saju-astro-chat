@@ -4,6 +4,7 @@
 // 설정된(키 있는) 플랫폼만 발행, 나머지는 스킵. 서버 전용.
 
 import { siteBaseUrl } from '@/lib/tarot/shareLink'
+import { isLocaleEnabled } from '@/i18n/localeSwitch'
 import { updateDraft } from '../draftStore'
 import type { SocialPostDraft, SocialPlatform } from '../types'
 import type { PublishAdapter, PublishResult } from './types'
@@ -78,16 +79,19 @@ export async function publishDraft(
  *   'true' | 'ko,en' : 두 로케일 모두 자동 발행
  *   'ko' 또는 'en'   : 해당 로케일만 (기본 추천: ko)
  *   미설정/그 외      : 꺼짐(어드민 수동 승인 흐름)
+ * 서빙하지 않는 로케일은 빠진다(로케일 스위치 — 영어 전용 중엔 'ko' 자동 발행 안 함).
  */
 export function autoPublishLocales(): Array<'ko' | 'en'> {
   const raw = (process.env.SOCIAL_AUTO_PUBLISH || '').trim().toLowerCase()
   if (!raw) return []
-  if (raw === 'true' || raw === '1' || raw === 'all') return ['ko', 'en']
-  const locales = raw
-    .split(',')
-    .map((s) => s.trim())
-    .filter((s): s is 'ko' | 'en' => s === 'ko' || s === 'en')
-  return [...new Set(locales)]
+  const all: Array<'ko' | 'en'> =
+    raw === 'true' || raw === '1' || raw === 'all'
+      ? ['ko', 'en']
+      : raw
+          .split(',')
+          .map((s) => s.trim())
+          .filter((s): s is 'ko' | 'en' => s === 'ko' || s === 'en')
+  return [...new Set(all)].filter((l) => isLocaleEnabled(l))
 }
 
 /**
