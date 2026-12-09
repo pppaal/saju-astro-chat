@@ -8,8 +8,24 @@
 import { ELEMENT_KO_TO_EN, ELEMENT_KO_TO_KEY, STEMS } from '@/lib/saju/constants'
 import { STEM_HANJA_TO_HANGUL } from '@/lib/saju/graphIds'
 import { collectSajuFacts } from '@/lib/destiny/sajuFacts'
-import { computeCurrentUnse, type CivilDay, type CurrentUnse } from '@/lib/saju/currentUnse'
-import { pillarsForLocalDate } from '@/lib/calendar-engine/periodPillars'
+import {
+  computeCurrentUnse,
+  detectLuckRelationsAll,
+  type CivilDay,
+  type CurrentUnse,
+  type LuckRelation,
+  type NatalStemBranchPillars,
+} from '@/lib/saju/currentUnse'
+import {
+  addDays as addDateDays,
+  daeunWindows,
+  monthWindows,
+  pillarsForLocalDate,
+  yearWindows,
+  type PeriodWindow,
+} from '@/lib/calendar-engine/periodPillars'
+import { halfHarmonyOf } from '@/lib/saju/relationTables'
+import { formatMoonPoint, moonRangeOverBirthDay } from '@/lib/destiny/natalMoonRange'
 import { DAEUN_SPAN_YEARS } from '@/lib/saju/daeunAge'
 import { resolveBirthInstant } from '@/lib/datetime/resolveBirthInstant'
 import { collectAstroFacts } from '@/lib/destiny/astroFacts'
@@ -19,7 +35,6 @@ import { slimAstroSelf } from '@/lib/destiny/astroSlim'
 import { getIljinCalendar } from '@/lib/saju/unse'
 import { parseHourMinute } from '@/lib/saju/timeParse'
 import { astroAnchorTime } from '@/lib/saju/birthTimeAnchor'
-import { isHyeong } from '@/lib/saju/hyeong'
 import { logger } from '@/lib/logger'
 import type { DayMaster, FiveElement, YinYang } from '@/lib/saju/types'
 import { getSibseong, BRANCH_MAIN_QI } from '@/lib/saju/core/sibsin'
@@ -78,12 +93,13 @@ const PLANET_KO_A: Record<string, string> = {
 // 접미사를 벗겨 짧게 쓰지만 정본 long form 을 인덱싱 후 가공.
 const SIGN_KO_A = SIGN_KO
 // essential dignity — ko 라벨. EN locale 은 raw enum(domicile/detriment) 유지.
-// 의미는 레전드의 [domicile]강 [detriment]약 와 동일, exaltation/fall 은 점성 표준.
+// 판정어(강함/약함)가 아니라 점성 위계 용어 그대로 — 레전드의 '본질적 위계' 와 같고,
+// domicile→본궁·detriment→손상 은 koStructuralLabels 의 같은 단어 매핑과 맞춘다.
 const DIGNITY_KO: Record<string, string> = {
-  domicile: '강함',
-  exaltation: '매우강함',
-  detriment: '약함',
-  fall: '쇠약',
+  domicile: '본궁',
+  exaltation: '고양',
+  detriment: '손상',
+  fall: '추락',
 }
 // English saju term maps (EN locale renders the saju side in English too).
 // 10개 십신은 SSOT(sibsinLabels) 에서, 일간=Self 는 이 소비처 고유 키라 spread 후 추가.
@@ -99,6 +115,16 @@ const STRENGTH_EN: Record<string, string> = {
   중화: 'balanced',
   신약: 'weak',
 }
+// facts.strengthLevel5 — 강약 점수 SSOT(strengthBandOf)의 5단계 라벨 그대로(점수 숫자는 싣지 않는다).
+const STRENGTH5_EN: Record<string, string> = {
+  극신강: 'very strong',
+  신강: 'strong',
+  중화: 'balanced',
+  신약: 'weak',
+  극신약: 'very weak',
+}
+// 격국 확신도 — determineGeokguk 의 판정 경로 라벨(high/medium/low). 점수가 아니다.
+const GEOK_CONF_KO: Record<string, string> = { high: '상', medium: '중', low: '하' }
 const YTYPE_EN: Record<string, string> = {
   조후용신: 'Climatic',
   병약용신: 'Remedial',
@@ -216,16 +242,99 @@ export const COUNSELOR_SHINSAL_EN: Readonly<Record<string, { name: string; mean:
     ])
   )
 
+/** 운 × 본명 관계의 기둥 라벨 — EN 은 단어(year/month/day/hour), KO 는 한 글자. */
+const PILLAR_WORD_EN: Record<string, string> = {
+  year: 'year',
+  month: 'month',
+  day: 'day',
+  time: 'hour',
+}
+const PILLAR_WORD_KO: Record<string, string> = { year: '년', month: '월', day: '일', time: '시' }
+// DAILY 행의 짧은 관계어 — 판정 없는 표준 관계 이름(合·沖·破·害·怨嗔·刑·六合·半合·三合).
+const DAILY_REL_EN: Record<string, string> = {
+  천간합: 'combine',
+  천간충: 'clash',
+  지지충: 'clash',
+  지지육합: 'union',
+  지지형: 'punishment',
+  지지파: 'break',
+  지지해: 'harm',
+  원진: 'resentment',
+  반합: 'half-trine',
+  지지삼합: 'trine',
+}
+const DAILY_REL_KO: Record<string, string> = {
+  천간합: '합',
+  천간충: '충',
+  지지충: '충',
+  지지육합: '육합',
+  지지형: '형',
+  지지파: '파',
+  지지해: '해',
+  원진: '원진',
+  반합: '반합',
+  지지삼합: '삼합',
+}
+
 /**
- * 오늘(로컬 날짜) 포함 N일치 일진 간지. queryDate 의 서버(UTC) 날짜가 아니라
- * 호출자가 넘긴 로컬 today({year,month,day}) 기준이라 한국 새벽에도 안 어긋남.
- * 일진은 KST 자정 경계로 계산(getIljinCalendar) — 전통 사주 일진 기준.
+ * 일진 한 행의 관계 꼬리 — `<운글자><본명글자> <관계들> <본명 기둥들>` 압축형(S31).
+ * 같은 두 글자의 관계는 기둥이 달라도 같으므로 글자 쌍으로 묶고 기둥을 쉼표로 잇는다
+ * (乙庚 combine year,day). 반합은 빠진 세 번째 지지, 삼합은 오행, 공망은 'void 申'.
+ */
+function dailyRelationTail(rels: LuckRelation[], locale: Locale): string[] {
+  const en = locale === 'en'
+  const pw = en ? PILLAR_WORD_EN : PILLAR_WORD_KO
+  const rw = en ? DAILY_REL_EN : DAILY_REL_KO
+  const pairs = new Map<string, { chars: string; kinds: LuckRelation[]; pills: string[] }>()
+  for (const r of rels) {
+    if (r.kind === '지지삼합' || r.kind === '공망') continue
+    const key = `${r.luckChar}${r.natalChar}`
+    const g = pairs.get(key) ?? { chars: key, kinds: [], pills: [] }
+    if (!g.pills.length)
+      g.kinds = rels.filter(
+        (x) => x.natalPillar === r.natalPillar && `${x.luckChar}${x.natalChar}` === key
+      )
+    if (!g.pills.includes(pw[r.natalPillar])) g.pills.push(pw[r.natalPillar])
+    pairs.set(key, g)
+  }
+  const out: string[] = []
+  for (const g of pairs.values()) {
+    const half = g.kinds.find((k) => k.kind === '반합')
+    const miss = half?.extra?.missing
+      ? en
+        ? ` (${half.extra.missing} absent)`
+        : ` (${half.extra.missing} 없음)`
+      : ''
+    out.push(
+      `${g.chars} ${g.kinds.map((k) => rw[k.kind] ?? k.kind).join(',')} ${g.pills.join(',')}${miss}`
+    )
+  }
+  const trines = rels.filter((r) => r.kind === '지지삼합')
+  if (trines.length) {
+    const el = trines[0].extra?.element ?? ''
+    const elDisp = en ? (ELEM_EN[el] ?? el) : el
+    out.push(
+      `${trines[0].luckChar}${trines.map((t) => t.natalChar).join('')} ${rw['지지삼합']} ${trines.map((t) => pw[t.natalPillar]).join(',')} (${elDisp})`
+    )
+  }
+  const voidHit = rels.find((r) => r.kind === '공망')
+  if (voidHit) out.push(`${en ? 'void' : '공망'} ${voidHit.luckChar}`)
+  return out
+}
+
+/**
+ * 오늘(로컬 날짜) 포함 N일치 일진 간지 + 본명 년/월/일(/시)과의 관계(S31). queryDate 의
+ * 서버(UTC) 날짜가 아니라 호출자가 넘긴 로컬 today({year,month,day}) 기준이라 한국 새벽에도
+ * 안 어긋남. 일진은 날짜 산술(getIljinCalendar) — 출생시각과 무관하므로 시간 미상이어도 싣고,
+ * 그때는 시주와의 관계만 뺀다(includeHour=false). 관계는 detectLuckRelationsAll(표 조회) —
+ * 캘린더 saju-hyeongchung 추출기와 같은 표·같은 형 교리. 판정어는 없다.
  */
 function buildIljinWindowBlock(
   dayMaster: DayMaster,
   localToday: { year: number; month: number; day: number },
   days: number,
-  locale: Locale
+  locale: Locale,
+  natal: { pillars: NatalStemBranchPillars; includeHour: boolean; voidBranches: string[] }
 ): string {
   const L = (ko: string, en: string) => (locale === 'ko' ? ko : en)
   const sib = (s?: string) => (locale === 'en' ? sibEN(s) : s || '-')
@@ -252,8 +361,15 @@ function buildIljinWindowBlock(
     if (!found) continue
     const wday = wdNames[dt.getUTCDay()]
     const tag = i === 0 ? L('·오늘', '·today') : i === 1 ? L('·내일', '·tomorrow') : ''
+    // 연도가 오늘과 다르면(연말 창) YYYY-MM-DD — 한 타임라인 날짜 규칙.
+    const dateLabel = `${wy === localToday.year ? '' : `${wy}-`}${pad(wm)}-${pad(wd)}`
+    const rels = detectLuckRelationsAll(natal.pillars, found.heavenlyStem, found.earthlyBranch, {
+      includeHour: natal.includeHour,
+      voidBranches: natal.voidBranches,
+    })
+    const tail = dailyRelationTail(rels, locale)
     lines.push(
-      `${pad(wm)}-${pad(wd)}(${wday}${tag}) ${found.heavenlyStem}${found.earthlyBranch} (${sib(found.sibsin?.cheon)}/${sib(found.sibsin?.ji)})`
+      `${dateLabel}(${wday}${tag}) ${found.heavenlyStem}${found.earthlyBranch} (${sib(found.sibsin?.cheon)}/${sib(found.sibsin?.ji)})${tail.length ? ` · ${tail.join(' · ')}` : ''}`
     )
   }
   if (!lines.length) return ''
@@ -261,9 +377,11 @@ function buildIljinWindowBlock(
   // 분명히. 없으면 LLM 이 "그 날의 stem 의 자체 십성" 으로 오인 가능.
   // DayMaster 는 StemBranchInfo (객체) 이므로 .name 으로 한자 추출.
   const dmName = dayMaster?.name || '?'
+  const pillarsKo = natal.includeHour ? '년/월/일/시' : '년/월/일'
+  const pillarsEn = natal.includeHour ? 'year/month/day/hour' : 'year/month/day'
   const header = L(
-    `## 일진 ${days + 1}일 (괄호 십성 = 본인 일간 ${dmName} 기준 천간/지지)`,
-    `## DAILY (${days + 1} days, parens = ten-gods relative to user's day master ${dmName})`
+    `## 일진 ${days + 1}일 (일주(십신: 본인 일간 ${dmName} 기준) · 원국 ${pillarsKo} 관계)`,
+    `## DAILY (${days + 1} days · day pillar (ten-gods rel. to day master ${dmName}) · relations to natal ${pillarsEn})`
   )
   return `${header}\n${lines.join('\n')}`
 }
@@ -293,6 +411,7 @@ const RELKIND_EN: Record<string, string> = {
   지지파: 'Branch break',
   지지해: 'Branch harm',
   원진: 'Resentment',
+  반합: 'Branch half-trine',
   공망: 'Void',
 }
 const sibEN = (s?: string | null) => (s ? (SIBSIN_EN[s] ?? s) : '-')
@@ -416,7 +535,9 @@ export function counselorDayAnchor(day: CivilDay, timeZone: string): Date {
 function buildInstructions(
   locale: Locale,
   sources: DestinySources,
-  dayMasterName?: string
+  dayMasterName?: string,
+  // 출생시각 미상이면 본명 달 줄·달 각에 '~'(그날 중 변동) 표지가 붙는다(R2) — 그때만 범례에 싣는다.
+  moonVaries = false
 ): string {
   // 데이터 옆에 둬야 의미가 있는 *legend / anchor* 만 둠. 행동 규칙
   // (jargon ban, tone, fuse rule, safety) 은 SYSTEM_PROMPT 에서 이미 다루므로
@@ -426,8 +547,10 @@ function buildInstructions(
   if (locale === 'en') {
     const lines = ['## LEGEND']
     if (sources.astro) {
+      // 데이터에 실제로 찍히는 표지만 — 관계는 [square] 같은 단어로 나가고 글리프(☌⚹□△☍)는
+      // 어디에도 안 나온다. 위계는 판정어(강/약) 없이 용어 이름만(LEG).
       lines.push(
-        '- astro symbols: ☌conjunction ⚹sextile □square △trine ☍opposition / R retrograde / (t)current transit / P-Sun, P-Moon = secondary progression / [detriment]=weak [domicile]=strong'
+        `- astro symbols: R retrograde / (t) current transit / P-Sun, P-Moon = secondary progression / [domicile]/[exaltation]/[detriment]/[fall] = essential dignity${moonVaries ? ' / ~ = varies over the birth day (time unknown)' : ''}`
       )
     }
     // 나이 anchor — 선택된 시스템의 나이 개념만 언급(없는 시스템 참조 방지).
@@ -454,7 +577,7 @@ function buildInstructions(
   const lines = ['## 데이터 범례']
   if (sources.astro) {
     lines.push(
-      '- 점성 표기: 관계어는 [결합]/[협력]/[긴장]/[조화]/[대립] 그대로 / R역행 / (t)현재트랜짓 / 진행 태양·진행 달=2차진행 / [detriment]약 [domicile]강'
+      `- 점성 기호: 관계어는 [결합]/[협력]/[긴장]/[조화]/[대립] 그대로 / R 역행 / (t) 현재 트랜짓 / 진행 태양·진행 달 = 2차 진행 / [본궁]/[고양]/[손상]/[추락] = 본질적 위계${moonVaries ? ' / ~ = 출생일 중 변동(시간 미상)' : ''}`
     )
   }
   // 나이 anchor — 선택된 시스템의 나이 개념만 언급(없는 시스템 참조 방지).
@@ -600,6 +723,18 @@ export async function buildDestinyContext(
             : pkA(n, locale)
 
       const placeUnreliable = aFacts.natal.placeUnreliable
+      // 출생시각 미상 — 달은 하루 ~13° 움직여 정오 앵커 한 값으로는 사인도 틀릴 수 있다(R2).
+      // 달 줄은 그날 00:00–23:59 범위 + 정오 값으로, 달이 낀 본명 각에는 '~'(그날 중 변동)를 단다.
+      const moonRange = birth.birthTimeUnknown
+        ? moonRangeOverBirthDay({
+            year: Y,
+            month: M,
+            date: D,
+            latitude: lat,
+            longitude: lon,
+            timeZone: tz,
+          })
+        : null
       const posLines: string[] = []
       for (const p of aFacts.natal.planets) {
         // ko 면 dignity 도 한국어로 (모델이 영어 enum 을 못 보게). EN 은 raw 유지.
@@ -608,6 +743,20 @@ export async function buildDestinyContext(
             ? ` [${locale === 'ko' ? (DIGNITY_KO[p.dignity] ?? p.dignity) : p.dignity}]`
             : ''
         const houseTag = placeUnreliable ? '' : ` H${p.house}`
+        if (p.name === 'Moon' && moonRange) {
+          const a = formatMoonPoint(moonRange.start, sgn(moonRange.start.sign))
+          const b = formatMoonPoint(moonRange.end, sgn(moonRange.end.sign))
+          const n = formatMoonPoint(moonRange.noon, sgn(moonRange.noon.sign))
+          // 사인이 하루 안에 바뀌면 위계도 바뀌므로 그때는 위계 태그를 싣지 않는다.
+          const dg = moonRange.start.sign === moonRange.end.sign ? dgTag : ''
+          posLines.push(
+            L(
+              `  ${pl(p.name)}~ ${a}–${b} (출생일 범위, 정오 ${n})${dg}`,
+              `  ${pl(p.name)}~ ${a}–${b} over the birth day (noon ${n})${dg}`
+            )
+          )
+          continue
+        }
         posLines.push(
           `  ${pl(p.name)} ${sgn(p.sign)}${houseTag}${p.retrograde ? ' R' : ''}${dgTag}`
         )
@@ -620,8 +769,11 @@ export async function buildDestinyContext(
       }
 
       const aspMap = locale === 'en' ? ASP_EN : ASP_SYM
+      // 시간 미상이면 달이 낀 각의 orb 는 정오 기준 근사 — '~' 로 표시(R2, 범례에 뜻).
+      const moonMark = (a: { from: string; to: string }) =>
+        birth.birthTimeUnknown && (a.from === 'Moon' || a.to === 'Moon') ? '~' : ''
       const fmtAsp = (a: { from: string; to: string; type: string; orb: number }) =>
-        `  ${pl(a.from)} ${aspMap[a.type] ?? a.type} ${pl(a.to)} ${a.orb.toFixed(1)}°`
+        `  ${moonMark(a)}${pl(a.from)} ${aspMap[a.type] ?? a.type} ${pl(a.to)} ${a.orb.toFixed(1)}°`
       const strong = aFacts.aspects.strong.map(fmtAsp)
       const mid = aFacts.aspects.mid.map(fmtAsp)
 
@@ -676,8 +828,9 @@ export async function buildDestinyContext(
         L('행성 (사인·하우스·디그니티):', 'planets (sign·house·dignity):'),
         ...posLines,
         '',
-        ...(strong.length ? [L('본명 강한각 (0-2°):', 'natal strong (0-2°):'), ...strong] : []),
-        ...(mid.length ? [L('본명 중간각 (2-5°):', 'natal mid (2-5°):'), ...mid] : []),
+        // orb 구간 이름만(tight/wide) — '강한/중간' 같은 판정어 없이(V1).
+        ...(strong.length ? [L('본명 근접각 (0-2°):', 'natal tight (0-2°):'), ...strong] : []),
+        ...(mid.length ? [L('본명 넓은각 (2-5°):', 'natal wide (2-5°):'), ...mid] : []),
       ].join('\n')
       astroTiming = [cur, profLine].filter(Boolean).join('\n')
     } catch (err) {
@@ -694,7 +847,16 @@ export async function buildDestinyContext(
   // 출생 메타 + 본명 사주 + 본명 점성 + 규칙. 사용자가 birth profile 을
   // 바꾸지 않는 한 동일한 바이트 → Anthropic prompt cache 가 평생 hit.
   const stable =
-    [saju?.natal, astroNatal, buildInstructions(locale, sources, saju?.dayMasterName)]
+    [
+      saju?.natal,
+      astroNatal,
+      buildInstructions(
+        locale,
+        sources,
+        saju?.dayMasterName,
+        !!sources.astro && !!astroNatal && !!birth.birthTimeUnknown
+      ),
+    ]
       .filter(Boolean)
       .join('\n\n')
       .trim() + '\n'
@@ -778,14 +940,9 @@ function buildSajuSection(
   const gwansalHonjap = facts.gwansalHonjap
 
   const L = (ko: string, en: string) => (locale === 'ko' ? ko : en)
-  const plab: Record<string, string> =
-    locale === 'en'
-      ? { year: 'Y', month: 'M', day: 'D', time: 'H' }
-      : { year: '년', month: '월', day: '일', time: '시' }
-  const PMAP: Record<string, string> =
-    locale === 'en'
-      ? { 년: 'Y', 월: 'M', 일: 'D', 시: 'H' }
-      : { 년: '년', 월: '월', 일: '일', 시: '시' }
+  // 기둥 이름 — EN 은 단어(year/month/day/hour; 예전 한 글자 Y/M/D/H 는 LLM 이 그대로 옮기기
+  // 쉬웠다 — R1), KO 는 한 글자 년/월/일/시.
+  const plab: Record<string, string> = locale === 'en' ? PILLAR_WORD_EN : PILLAR_WORD_KO
   const out: string[] = []
   out.push(L('## 사주', '## SAJU'), '')
 
@@ -807,10 +964,17 @@ function buildSajuSection(
   const stemKo = locale === 'en' ? '' : (STEM_HANJA_TO_HANGUL[dm.name] ?? '')
   // ko 는 붙여 쓰는 게 자연스럽고(壬임(양수)), en 은 띄어 쓴다(壬 (yang Water)) — 예전엔
   // en 도 붙여 'yangWater' 가 LLM 답에 그대로 새었다(재감사 SI-6).
+  // 5단계 강약 라벨(엔진 strengthBandOf 그대로 — 점수 숫자 없음, S11). 3분류는 그 접힌 값.
+  const lv5 = facts.strengthLevel5
+  const lv5Tag = lv5
+    ? locale === 'en'
+      ? ` · 5-band: ${STRENGTH5_EN[lv5] ?? lv5}`
+      : ` · 강약 5단계: ${lv5}`
+    : ''
   out.push(
     locale === 'en'
-      ? `day_master: ${dm.name} (${yinyang} ${dmElDisp}) ${strLab} ${rootLab}`
-      : `일간: ${dm.name}${stemKo}(${yinyang}${dmElDisp}) ${strLab} ${rootLab}`
+      ? `day_master: ${dm.name} (${yinyang} ${dmElDisp}) ${strLab} ${rootLab}${lv5Tag}`
+      : `일간: ${dm.name}${stemKo}(${yinyang}${dmElDisp}) ${strLab} ${rootLab}${lv5Tag}`
   )
   const fe = facts.fiveElements
   out.push(
@@ -838,21 +1002,30 @@ function buildSajuSection(
   }
   // 조후용신 (계절 균형 보조 신호) — 격국용신 옆에 한 줄. 단 균형이 좋아
   // 조후 결핍이 적은 사주(rating 1~3)는 노이즈가 되므로 rating 4 이상 (한
-  // 겨울/한여름 같은 강한 계절 결핍) 만 노출. 격국용신과 우선순위가 헷갈리지
-  // 않게 "(보조·계절)" 라벨로 명시.
+  // 겨울/한여름 같은 강한 계절 결핍) 만 노출. rating 은 내부 출력 필터일 뿐 줄에는
+  // 싣지 않는다(점수 = 판정, JOHU). 용신 줄과 우선순위가 헷갈리지 않게 "참고, 최종은
+  // 용신 줄" 라벨로 명시.
   const johu = facts.johuYongsin
   if (johu && johu.rating >= 4) {
     const ge2 = (e?: string) => (e ? (locale === 'en' ? (ELEM_EN[e] ?? e) : (ELEM[e] ?? e)) : '')
     const climate = locale === 'en' ? johu.climate_en : johu.climate
     out.push(
-      `${L('조후(보조·계절)', 'climate(aux)')}: ${ge2(johu.primaryYongsin)} (${climate}, ${johu.rating}/5)`
+      `${L('조후(보조·참고; 최종은 용신 줄)', 'climate(aux, reference; yongsin line is final)')}: ${ge2(johu.primaryYongsin)} (${climate})`
     )
   }
   if (geok) {
     // 캘린더 화면과 같은 EN 이름(GEOKGUK_NAME_EN). 표 밖 이름(없어야 정상)은 십성 strip 폴백.
     const bare = geok.replace(/격$/, '')
     const geokEn = `${GEOKGUK_NAME_EN[geok] ?? SIBSIN_EN[bare] ?? bare} structure`
-    out.push(`${L('격국', 'geokguk')}: ${locale === 'en' ? geokEn : geok}`)
+    // 엔진 확신도 라벨 + (폴백이면) 판정 경로 — 점수 없이 사유 글만(S11).
+    const conf = facts.geokgukConfidence
+    const fb = facts.geokgukFallbackReason === 'month-main-qi-no-protrusion'
+    const confTag = conf
+      ? locale === 'en'
+        ? ` (confidence ${conf}${fb ? ': month-branch main qi, no stem protrusion' : ''})`
+        : ` (확신도 ${GEOK_CONF_KO[conf] ?? conf}${fb ? ': 월지 본기 기준, 투출 미확인' : ''})`
+      : ''
+    out.push(`${L('격국', 'geokguk')}: ${locale === 'en' ? geokEn : geok}${confTag}`)
   }
   if (gwansalHonjap)
     out.push(
@@ -904,6 +1077,12 @@ function buildSajuSection(
   // 본명 형은 엔진(relations.ts)이 이미 isHyeong 단일 교리로 판정하므로 여기서
   // 다시 거르지 않는다(SD-07). 타이밍 교차 블록도 같은 isHyeong 을 쓴다.
   const shown = rel.filter((r) => r.kind !== '지지파')
+  // 본명 공망 두 지지(일주 기준) — 본명 기둥에 걸리지 않아도 싣는다. 운·일진이 그 지지를
+  // 밟는 날(아래 타이밍·DAILY 의 void)과 같은 쌍이다(VOID).
+  if (facts.gongmang.length === 2) {
+    out.push(`${L('공망(일주 기준)', 'void pair (day pillar)')}: ${facts.gongmang.join('')}`)
+    if (!shown.length) out.push('')
+  }
   if (shown.length) {
     out.push(L('합충:', 'combos:'))
     const gong: string[] = [],
@@ -943,6 +1122,18 @@ function buildSajuSection(
         if (tag) g.tags.push(tag)
         clashGroups.set(key, g)
       } else {
+        // 반합(두 지지) — 국이 완성된 것처럼 'trine' 으로 읽히지 않게 half-trine + 빠진
+        // 세 번째 지지를 적는다(CONVENTIONS §8.2, B5). 세 지지가 다 모인 삼합은 그대로.
+        const halfChars = pr.word === '반합' ? (pr.entities.match(BRANCH_RE) ?? []) : []
+        const half = halfChars.length === 2 ? halfHarmonyOf(halfChars[0], halfChars[1]) : null
+        if (half) {
+          combos.push(
+            locale === 'en'
+              ? `  ${pr.entities} Branch half-trine (${ELEM_EN[half.element] ?? half.element}; ${half.missing} absent)`
+              : `  ${pr.entities} 반합(${half.element}; ${half.missing} 없음)`
+          )
+          continue
+        }
         const elDisp = pr.el
           ? locale === 'en'
             ? (ELEM_EN[pr.el] ?? pr.el)
@@ -973,7 +1164,7 @@ function buildSajuSection(
       includeGeneralShinsal: true,
       includeLuckyDetails: true,
     }) as Array<{ kind?: string; pillars?: string[] }>
-    const POS_EN: Record<string, string> = { year: 'Y', month: 'M', day: 'D', time: 'H' }
+    const POS_EN = PILLAR_WORD_EN
     const isEn = locale === 'en'
     const SKIP = new Set(['공망', '삼재']) // 삼재 는 시기성 신살, 본명 컨텍스트 약함
     const hits: string[] = []
@@ -1011,9 +1202,9 @@ function buildSajuSection(
     if (stages) {
       // EN 로케일에선 단계명도 영어로 — 이전엔 stages[k] (장생/목욕…) 와
       // 괄호 anchor '(일간 X 기준)' 가 한국어 그대로 영어 컨텍스트에 새었다.
-      // ko 는 '년쇠·월사' 처럼 붙여 쓰고, en 은 기둥 코드와 단계를 띄운다('Y decline · M death')
-      // — 예전엔 en 도 붙여 'Ydecline·Mdeath' 가 됐다(재감사 SI-6). 기둥 코드는 위 기둥 줄
-      // ('Y 丁丑')과 같은 Y/M/D/H.
+      // ko 는 '년쇠·월사' 처럼 붙여 쓰고, en 은 기둥 이름과 단계를 띄운다('year decline ·
+      // month death') — 예전엔 en 도 붙여 'Ydecline·Mdeath' 가 됐다(재감사 SI-6). 기둥 이름은
+      // 위 기둥 줄('year 丁丑')과 같은 year/month/day/hour(R1).
       const stg = (s: string) => (locale === 'en' ? (STAGE_EN[s] ?? s) : s)
       const parts = pillarKeys
         .filter((k) => !!stages[k])
@@ -1062,6 +1253,43 @@ function buildSajuSection(
   const cur = facts.daeun.current
   const dlist = facts.daeun.list
   const sib1 = (s?: string | null) => (locale === 'en' ? sibEN(s) : s || '-')
+  // 한 타임라인 날짜 규칙 — 데일리 블록 안에선 오늘과 같은 해면 MM-DD, 아니면 YYYY-MM-DD.
+  // 기간 창은 캘린더 셀과 같은 헬퍼(periodPillars, 출생 tz 민용 날짜)에서 온다 — 사주와 점성
+  // 날짜 줄이 같은 날짜 축에 선다(LLM 이 날짜로 직접 맞춘다; 엔진은 교차 판정을 하지 않는다).
+  const pad2 = (n: number) => String(n).padStart(2, '0')
+  const todayIso = `${localNow.year}-${pad2(localNow.month)}-${pad2(localNow.day)}`
+  const dd = (date: string) => (date.slice(0, 4) === String(localNow.year) ? date.slice(5) : date)
+  const oneDay = (date: string) => ({ start: date, end: date })
+  const contains = (w: { startDate: string; endDate: string }, date: string) =>
+    w.startDate <= date && date <= w.endDate
+  const beganToday = (w: { startDate: string }) =>
+    w.startDate === todayIso ? L(' (오늘 시작)', ' (began today)') : ''
+  const nextTag = (n: { stem: string; branch: string; startDate: string } | undefined) =>
+    n
+      ? L(
+          ` · 다음 ${n.stem}${n.branch} ${dd(n.startDate)}부터`,
+          ` · next ${n.stem}${n.branch} from ${dd(n.startDate)}`
+        )
+      : ''
+  /** 기간 창 꼬리 ' · MM-DD~YYYY-MM-DD (began today) · next X from …' — 창이 그 간지와 다르면 ''. */
+  const windowTail = (
+    sb: { stem: string; branch: string },
+    windowsOf: (range: { start: string; end: string }) => PeriodWindow[]
+  ): string => {
+    const w = windowsOf(oneDay(todayIso)).find((x) => contains(x, todayIso))
+    if (!w || w.stem !== sb.stem || w.branch !== sb.branch) return ''
+    const after = addDateDays(w.endDate, 1)
+    const next = windowsOf(oneDay(after)).find((x) => x.startDate === after)
+    return ` · ${dd(w.startDate)}~${dd(w.endDate)}${beganToday(w)}${nextTag(next)}`
+  }
+  // 대운 창 — 출생 민용 생일 + 시작 나이(daeunAge SSOT, 캘린더 대운 셀과 같은 함수). 시계 없음.
+  const [bY, bM, bD] = birth.birthDate.split('-').map(Number)
+  const daeunSrc = {
+    input: { year: bY, month: bM, date: bD },
+    saju: {
+      daeun: dlist.map((d) => ({ startAge: d.age, stem: d.heavenlyStem, branch: d.earthlyBranch })),
+    },
+  }
   // 대운 흐름 (full timeline, current marked with its 십성) — prevents the LLM
   // from inventing past/future 대운 ages it can't see.
   // 나이 표기는 시작~끝 범위로. 단순 `32甲戌` 이면 LLM 이 "현재 32세 갑술
@@ -1087,6 +1315,20 @@ function buildSajuSection(
         : gz
     })
     timing.push(`${L('대운', 'daeun')}: ${tl.join(' / ')}`)
+    // 지금 대운의 날짜 창과 다음 대운 시작일(S25). 중간(지지 5년) 날짜는 싣지 않는다.
+    if (cur) {
+      const w = daeunWindows(daeunSrc, oneDay(todayIso)).find((x) => contains(x, todayIso))
+      if (w && w.stem === cur.heavenlyStem && w.branch === cur.earthlyBranch) {
+        const after = addDateDays(w.endDate, 1)
+        const next = daeunWindows(daeunSrc, oneDay(after)).find((x) => x.startDate === after)
+        timing.push(
+          L(
+            `현재 대운 ${w.stem}${w.branch} ${dd(w.startDate)}~${dd(w.endDate)}${beganToday(w)}${nextTag(next)}`,
+            `daeun now ${w.stem}${w.branch} ${dd(w.startDate)}~${dd(w.endDate)}${beganToday(w)}${nextTag(next)}`
+          )
+        )
+      }
+    }
     // 첫 대운 전(OD-12) — 현재 대운이 없다는 걸 데이터로 못박는다. 안 적으면 LLM 이
     // 목록 첫 대운을 '지금 대운'으로 읽는다(옛 엔진의 list[0] 폴백과 같은 오류).
     const pre = facts.daeun.preDaeun
@@ -1096,6 +1338,13 @@ function buildSajuSection(
           ? `before the first daeun: it starts at age ${pre.startsAtAge}; until then the month pillar governs`
           : `첫 대운 전: ${pre.startsAtAge}세부터 첫 대운 — 그 전까지는 월주가 시기를 맡음`
       )
+      // 첫 대운이 여는 날짜만(S25 preDaeun).
+      const first = daeunWindows(daeunSrc, {
+        start: todayIso,
+        end: addDateDays(todayIso, (pre.startsAtAge + 1) * 366),
+      }).find((x) => x.startDate > todayIso)
+      if (first)
+        timing.push(L(`대운 시작 ${dd(first.startDate)}`, `daeun starts ${dd(first.startDate)}`))
     }
   } else if (cur) {
     const endAge =
@@ -1104,7 +1353,7 @@ function buildSajuSection(
       `${L('대운', 'daeun')} ${endAge}: ${cur.heavenlyStem}${cur.earthlyBranch} ${sib1(cur.sibsin?.cheon)}/${sib1(cur.sibsin?.ji)}`
     )
   }
-  // 세운 / 월운 / 일진 lines (세운 carries the year)
+  // 세운 / 월운 lines (세운 carries the year) + 그 기간의 날짜 창(S26·S27)
   const periodLine = (label: string, v: { stem: string; branch: string }, withYear?: number) => {
     const s = sibsinOf(day, v.stem),
       b = sibsinOf(day, BRANCH_MAIN_QI[v.branch] ?? '')
@@ -1118,40 +1367,36 @@ function buildSajuSection(
   }
   // 세운 라벨의 연도는 그 세운의 사주년(입춘 기준 — period.year.sajuYear)이라야 간지와
   // 맞는다. 라벨만 Gregorian year 를 쓰면 1/1~입춘 구간에서 "2026 乙巳(=2025 간지)" 처럼
-  // 어긋났다.
+  // 어긋났다. 날짜 창은 立春·節 instant 를 출생 tz 민용 날짜로 읽은 캘린더 셀과 같은 값
+  // (yearWindows/monthWindows — pillarsForLocalDate 와 같은 절입 목록).
   if (current?.seun)
-    timing.push(periodLine(L('세운', 'Annual'), current.seun, period.year.sajuYear))
-  if (current?.wolun) timing.push(periodLine(L('월운', 'Monthly'), current.wolun))
-  // 일진 standalone 라인은 `## 일진 8일` 블록 첫 줄(`05-28(오늘) X (X/X)`)
-  // 과 동일 정보라 잉여. 교차 lines (`일진X ↔ ...`) 는 인라인으로 branch 를
-  // 가지고 있어 standalone 없어도 해독 가능. 토큰 절약 + DRY.
-  // 교차 — 대운·세운·월운·일진, flat, kind-after
+    timing.push(
+      periodLine(L('세운', 'Annual'), current.seun, period.year.sajuYear) +
+        windowTail(current.seun, (r) => yearWindows(r, tz))
+    )
+  if (current?.wolun)
+    timing.push(
+      periodLine(L('월운', 'Monthly'), current.wolun) +
+        windowTail(current.wolun, (r) => monthWindows(r, tz))
+    )
+  // 교차 — 대운·세운·월운 × 본명 기둥, 관계 전부(S32: 천간 합·충, 지지 충·육합·형·파·해·
+  // 원진·반합, 국 완성 삼합) + 운 지지가 본명 공망에 드는지(S34). 표 조회만(detectLuckRelationsAll)
+  // — 판정·가중치 없음. 일진 교차는 ## DAILY 의 각 행(S31)에 있어 여기선 싣지 않는다.
+  const natalSB: NatalStemBranchPillars = {
+    year: { stem: facts.pillars.year.stem, branch: facts.pillars.year.branch },
+    month: { stem: facts.pillars.month.stem, branch: facts.pillars.month.branch },
+    day: { stem: facts.pillars.day.stem, branch: facts.pillars.day.branch },
+    // 시간 미상이면 시주 없음 — 시주 관계는 만들지 않는다(CONVENTIONS §5).
+    time: facts.pillars.time
+      ? { stem: facts.pillars.time.stem, branch: facts.pillars.time.branch }
+      : null,
+  }
+  const includeHour = !!facts.pillars.time
+  const voidBranches = facts.gongmang.length === 2 ? facts.gongmang : []
   {
-    const relsBy = (src: string) => (current?.relations ?? []).filter((r) => r.source === src)
-    const natalBr: Array<[string, string]> = [
-      ['년', facts.pillars.year.branch],
-      ['월', facts.pillars.month.branch],
-      ['일', facts.pillars.day.branch],
-    ]
-    // 시간 미상이면 시지와의 형 교차를 만들지 않는다.
-    if (facts.pillars.time) natalBr.push(['시', facts.pillars.time.branch])
     const sp = locale === 'en' ? ' ' : ''
-    const arrow = (s: string) =>
-      locale === 'en'
-        ? s
-            .replace(/ - year/g, ' ↔ Y')
-            .replace(/ - month/g, ' ↔ M')
-            .replace(/ - day/g, ' ↔ D')
-            .replace(/ - time/g, ' ↔ H')
-        : s
-            .replace(/ - year/g, ' ↔ 년')
-            .replace(/ - month/g, ' ↔ 월')
-            .replace(/ - day/g, ' ↔ 일')
-            .replace(/ - time/g, ' ↔ 시')
-    const hwaNote = (detail: string): string => {
-      const stems = (detail.match(/[甲乙丙丁戊己庚辛壬癸]/g) ?? []).slice(0, 2)
-      if (stems.length < 2) return ''
-      const el = STEM_HAP_EL[stems.sort().join('')]
+    const hwaNote = (a: string, b: string): string => {
+      const el = STEM_HAP_EL[[a, b].sort().join('')]
       if (!el) return ''
       const cnt = (fe as Record<string, number>)[EL2KEY[el]] ?? 0
       const H = locale === 'en' ? (ELEM_EN[el] ?? el) : (ELEM[el] ?? el)
@@ -1165,51 +1410,80 @@ function buildSajuSection(
       locale === 'en'
         ? `(${a}${b}刑 / ${BRANCH_PY[a] ?? a}-${BRANCH_PY[b] ?? b} Punishment)`
         : `(${a}${b}刑)`
-    const crossLines: string[] = []
-    const pBranch: Record<string, string | undefined> = {
-      대운: cur?.earthlyBranch ?? undefined,
-      세운: current?.seun?.branch,
-      월운: current?.wolun?.branch,
-      일진: current?.iljin?.branch,
+    const kindText = (r: LuckRelation): string => {
+      if (r.kind === '천간합') return `${shortK(r.kind)}${hwaNote(r.luckChar, r.natalChar)}`
+      if (r.kind === '지지형') return `${shortK(r.kind)} ${hyeongTag(r.luckChar, r.natalChar)}`
+      if (r.kind === '반합') {
+        const el = r.extra?.element ?? ''
+        return locale === 'en'
+          ? `${shortK(r.kind)} (${ELEM_EN[el] ?? el}; ${r.extra?.missing ?? '?'} absent)`
+          : `${shortK(r.kind)}(${el}; ${r.extra?.missing ?? '?'} 없음)`
+      }
+      return shortK(r.kind)
     }
-    for (const [k, src] of [
-      ['대운', 'daeun'],
-      ['세운', 'seun'],
-      ['월운', 'wolun'],
-      ['일진', 'iljin'],
-    ] as const) {
+    const crossLines: string[] = []
+    const periods: Array<[string, { stem: string; branch: string } | null | undefined]> = [
+      ['대운', cur ? { stem: cur.heavenlyStem, branch: cur.earthlyBranch } : null],
+      ['세운', current?.seun],
+      ['월운', current?.wolun],
+    ]
+    for (const [k, sb] of periods) {
+      if (!sb?.stem || !sb.branch) continue
       const pfx = locale === 'en' ? (PERIOD_EN[k] ?? k) : k
-      const br = pBranch[k]
-      if (br)
-        for (const [lab, nb] of natalBr)
-          if (isHyeong(br, nb)) {
-            crossLines.push(
-              `  ${pfx}${sp}${br} ↔ ${locale === 'en' ? (PMAP[lab] ?? lab) : lab}${sp}${nb} ${shortK('지지형')} ${hyeongTag(br, nb)}`
-            )
-          }
-      const grp = new Map<
+      const rels = detectLuckRelationsAll(natalSB, sb.stem, sb.branch, {
+        includeHour,
+        voidBranches,
+      })
+      // 같은 기둥·같은 두 글자의 관계들은 한 줄(丑午 harm · Resentment), 같은 관계 묶음이
+      // 여러 기둥에 걸리면 기둥을 '·' 로 잇는다(乙 ↔ year·day 庚).
+      const perPair = new Map<
         string,
-        { luck: string; nat: string; word: string; note: string; pills: string[] }
+        { luck: string; nat: string; pill: string; rels: LuckRelation[] }
       >()
-      for (const r of relsBy(src)) {
-        const d = arrow(r.relation.detail || '')
-        const note = r.relation.kind === '천간합' ? hwaNote(r.relation.detail || '') : ''
-        const m = d.match(/^(?:운|luck) (\S+) ↔ (Y|M|D|H|년|월|일|시) (\S+)$/)
-        if (!m) continue
-        const key = `${r.relation.kind}|${m[1]}|${m[3]}|${note}`
-        const g = grp.get(key) ?? {
-          luck: m[1],
-          nat: m[3],
-          word: shortK(r.relation.kind),
-          note,
-          pills: [],
+      for (const r of rels) {
+        if (r.kind === '지지삼합' || r.kind === '공망') continue
+        const key = `${r.natalPillar}|${r.luckChar}|${r.natalChar}`
+        const g = perPair.get(key) ?? {
+          luck: r.luckChar,
+          nat: r.natalChar,
+          pill: plab[r.natalPillar] ?? r.natalPillar,
+          rels: [],
         }
-        g.pills.push(m[2])
+        g.rels.push(r)
+        perPair.set(key, g)
+      }
+      const grp = new Map<string, { luck: string; nat: string; label: string; pills: string[] }>()
+      for (const p of perPair.values()) {
+        const label = p.rels.map(kindText).join(L('·', ' · '))
+        const key = `${p.luck}|${p.nat}|${label}`
+        const g = grp.get(key) ?? { luck: p.luck, nat: p.nat, label, pills: [] }
+        g.pills.push(p.pill)
         grp.set(key, g)
       }
       for (const g of grp.values())
+        crossLines.push(`  ${pfx}${sp}${g.luck} ↔ ${g.pills.join('·')}${sp}${g.nat} ${g.label}`)
+      // 국 완성(운 지지 + 본명 두 지지 = 삼합).
+      const trines = rels.filter((r) => r.kind === '지지삼합')
+      if (trines.length) {
+        const el = trines[0].extra?.element ?? ''
+        const trio = (trines[0].extra?.trio ?? []).join('')
+        const parts = trines.map(
+          (t) => `${plab[t.natalPillar] ?? t.natalPillar}${sp}${t.natalChar}`
+        )
         crossLines.push(
-          `  ${pfx}${sp}${g.luck} ↔ ${g.pills.join('·')}${sp}${g.nat} ${g.word}${g.note}`
+          locale === 'en'
+            ? `  ${pfx} ${trines[0].luckChar} ↔ ${parts.join('·')} ${shortK('지지삼합')} → ${ELEM_EN[el] ?? el} (${trio})`
+            : `  ${pfx}${trines[0].luckChar} ↔ ${parts.join('·')} 삼합(${el}, ${trio})`
+        )
+      }
+      // 운 지지가 본명 일주 공망에 든다(S34) — 사실 한 줄, 해석 없음.
+      const voidHit = rels.find((r) => r.kind === '공망')
+      if (voidHit)
+        crossLines.push(
+          L(
+            `  ${k} ${voidHit.luckChar} 일주 공망(${voidHit.natalChar}) 해당`,
+            `  ${pfx} ${voidHit.luckChar} in natal void (${voidHit.natalChar})`
+          )
         )
     }
     if (crossLines.length) {
@@ -1222,7 +1496,13 @@ function buildSajuSection(
   // 이라 getSibseong 이 읽는 yin_yang 이 없어 같은 음양 십신(비견·식신·편재·편관·편인)을
   // 늘 반대쪽으로 냈다(TP-1). 천간 SSOT(STEMS)에서 일간 객체를 그대로 가져온다.
   const dayMasterStem = STEMS.find((st) => st.name === facts.dayMaster.name)
-  const iljinWindow = dayMasterStem ? buildIljinWindowBlock(dayMasterStem, localNow, 7, locale) : ''
+  const iljinWindow = dayMasterStem
+    ? buildIljinWindowBlock(dayMasterStem, localNow, 7, locale, {
+        pillars: natalSB,
+        includeHour,
+        voidBranches,
+      })
+    : ''
 
   return {
     natal:

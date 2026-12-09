@@ -117,7 +117,8 @@ describe('ensureCounselorContext (운명상담사 컨텍스트 캐시)', () => {
     const dailyKey = getKeys.find((k) => k.includes(':daily:'))!
     expect(stableKey).toContain(':en:')
     expect(stableKey).toContain('user-keys')
-    expect(stableKey).toContain('v14')
+    expect(stableKey).toContain(':v15:')
+    expect(dailyKey).toContain(':v15:')
     expect(dailyKey).toContain(':en:')
     // daily 키는 localDateKey(YYYY-M-D) 가 붙어 stable 보다 segment 가 많다.
     expect(dailyKey.split(':').length).toBeGreaterThan(stableKey.split(':').length)
@@ -209,9 +210,11 @@ describe('ensureCounselorContext (운명상담사 컨텍스트 캐시)', () => {
     const body = { ...fullBody, birthTimeUnknown: true, birthCityUnknown: true }
     const result = await ensureCounselorContext(body, 'user-en', 'en')
     // 영어 가드 + unknown 태그
+    // B4: 시주·시주 관계·앵글·하우스만 가린다 — 일진과 년/월/일주 관계는 유효.
     expect(result.stableContext).toContain(
-      'Birth time unknown — do not cite hour pillar / iljin / ASC / MC / houses.'
+      '# Birth time unknown — hour pillar, hour-based relations, ASC, MC and houses are masked; iljin and its relations to year/month/day are fine.'
     )
+    expect(result.stableContext).not.toContain('do not cite hour pillar / iljin')
     expect(result.stableContext).toContain('Birth city unknown')
     expect(result.stableContext).toContain('location: unknown')
     expect(result.stableContext).toContain('birthTime: unknown')

@@ -143,3 +143,61 @@ describe('collectSajuFacts — 순수 facts 계산', () => {
     ).toBe(true)
   })
 })
+
+describe('collectSajuFacts — 5단계 강약 · 격국 확신도/폴백 사유 (S11, 라벨만)', () => {
+  it('1990-05-15 14:30 F Seoul: 신약 band, 편관격 by month-main-qi fallback (confidence medium)', () => {
+    const f = collectSajuFacts({
+      birthDate: '1990-05-15',
+      birthTime: '14:30',
+      gender: 'female',
+      timezone: 'Asia/Seoul',
+      longitude: 126.978,
+    })
+    expect(f.strengthLevel5).toBe('신약')
+    expect(f.strength).toBe('신약')
+    expect(f.geokguk).toBe('편관격')
+    expect(f.geokgukConfidence).toBe('medium')
+    expect(f.geokgukFallbackReason).toBe('month-main-qi-no-protrusion')
+  })
+
+  it('1988-08-08 time unknown (three pillars): 정관격 with confidence high, no fallback', () => {
+    const f = collectSajuFacts({
+      birthDate: '1988-08-08',
+      birthTime: '12:00',
+      birthTimeUnknown: true,
+      gender: 'female',
+      timezone: 'Asia/Seoul',
+      longitude: 126.978,
+    })
+    expect(f.geokguk).toBe('정관격')
+    expect(f.geokgukConfidence).toBe('high')
+    expect(f.geokgukFallbackReason).toBeNull()
+  })
+
+  it('1990-12-31 23:59 M Seoul: 중화 band, 식신격 medium fallback', () => {
+    const f = collectSajuFacts({
+      birthDate: '1990-12-31',
+      birthTime: '23:59',
+      gender: 'male',
+      timezone: 'Asia/Seoul',
+      longitude: 126.978,
+    })
+    expect(f.strengthLevel5).toBe('중화')
+    expect(f.geokguk).toBe('식신격')
+    expect(f.geokgukConfidence).toBe('medium')
+    expect(f.geokgukFallbackReason).toBe('month-main-qi-no-protrusion')
+  })
+
+  it('strengthLevel5 is the strength SSOT band (folds to the 3-class strength)', () => {
+    const f = collectSajuFacts(BIRTH)
+    const fold: Record<StrengthBand, string> = {
+      극신강: '신강',
+      신강: '신강',
+      중화: '중화',
+      신약: '신약',
+      극신약: '신약',
+    }
+    expect(f.strengthLevel5).not.toBeNull()
+    expect(fold[f.strengthLevel5!]).toBe(f.strength)
+  })
+})

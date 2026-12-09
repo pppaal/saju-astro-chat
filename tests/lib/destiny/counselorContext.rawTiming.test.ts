@@ -1,0 +1,235 @@
+/**
+ * 상담사 컨텍스트 — 사주 raw 사실 + 한 타임라인 날짜(소유자 결정: 판정은 엔진이 안 한다).
+ *
+ * 엔진은 판정(좋다/나쁘다·점수·등급) 없이 완전하고 읽기 쉬운 사실만 보낸다. 시간 사실은 전부
+ * 보는 사람 현지 날짜 한 타임라인(YYYY-MM-DD, 같은 해면 MM-DD)에 실어 LLM 이 사주와 점성을
+ * 날짜로 직접 맞춘다. 여기서 잠그는 것:
+ *   S11  일간 줄의 5단계 강약 라벨, 격국 확신도/폴백 사유
+ *   JOHU 조후는 보조 참고(최종은 용신 줄)
+ *   VOID 일주 기준 공망 두 지지
+ *   B5   본명 반합 + 빠진 세 번째 지지
+ *   S25  현재 대운 시작~끝 + 다음 대운 시작일
+ *   S26/S27 세운·월운 시작~끝 + 다음 + (오늘 시작)
+ *   S32/S34 운 교차 줄 = 관계 전부(형·파·해·원진·반합·삼합·공망)
+ *   S31  일진 행 꼬리 = 원국 년/월/일/시 관계(시간 미상이면 시 빠짐)
+ *   R1   기둥 단어(year/month/day/hour · 년/월/일/시)
+ */
+import { describe, it, expect } from 'vitest'
+import { buildDestinyContext, type DestinyBirth } from '@/lib/destiny/counselorContext'
+
+const SAJU_ONLY = { saju: true, astro: false }
+const SEOUL = { timezone: 'Asia/Seoul', latitude: 37.5665, longitude: 126.978 }
+// 2026-12-07 21:00 KST — 大雪 당일(월운 庚子 시작일).
+const DEC7 = new Date(Date.UTC(2026, 11, 7, 12))
+const DEC6 = new Date(Date.UTC(2026, 11, 6, 12))
+
+const A: DestinyBirth = { birthDate: '1990-05-15', birthTime: '14:30', gender: 'female', ...SEOUL }
+const C: DestinyBirth = {
+  birthDate: '1988-08-08',
+  birthTime: '12:00',
+  birthTimeUnknown: true,
+  gender: 'female',
+  ...SEOUL,
+}
+const D: DestinyBirth = { birthDate: '1990-12-31', birthTime: '23:59', gender: 'male', ...SEOUL }
+const B3: DestinyBirth = {
+  birthDate: '1995-03-10',
+  birthTime: '09:15',
+  gender: 'male',
+  timezone: 'America/Los_Angeles',
+  latitude: 34.0522,
+  longitude: -118.2437,
+  birthCityUnknown: true,
+}
+
+const section = (text: string, head: string) => {
+  const i = text.indexOf(head)
+  if (i < 0) return ''
+  const rest = text.slice(i)
+  const j = rest.indexOf('\n## ', 1)
+  return j < 0 ? rest : rest.slice(0, j)
+}
+// 판정 어휘 — 엔진 컨텍스트 사실 줄엔 없어야 한다.
+const VERDICT =
+  /\b(good|bad|favou?rable|unfavou?rable|auspicious|inauspicious|lucky|unlucky|score|grade|strong day|weak day|polarity|tone)\b/i
+
+describe('S11 / JOHU / VOID / B5 — natal raw labels (EN)', () => {
+  it('A: 5-band, geokguk confidence + fallback reason, climate as aux reference, void pair', async () => {
+    const { stable } = await buildDestinyContext(A, DEC7, 'en', undefined, SAJU_ONLY)
+    expect(stable).toContain('day_master: 庚 (yang Metal) weak rooted · 5-band: weak')
+    expect(stable).toContain(
+      'geokguk: Pyeongwan (Indirect-officer) structure (confidence medium: month-branch main qi, no stem protrusion)'
+    )
+    expect(stable).toContain('climate(aux, reference; yongsin line is final): Water (hot)')
+    expect(stable).toContain('void pair (day pillar): 申酉')
+    expect(stable).toContain('  year 庚午 Companion/Direct Officer')
+    expect(stable).toContain('  hour 癸未 Hurting Officer/Direct Resource')
+  })
+
+  it('C (time unknown): confidence high carries no fallback note; void 辰巳', async () => {
+    const { stable } = await buildDestinyContext(C, DEC7, 'en', undefined, SAJU_ONLY)
+    expect(stable).toContain('geokguk: Jeonggwan (Direct-officer) structure (confidence high)')
+    expect(stable).toContain('void pair (day pillar): 辰巳')
+    expect(stable).toContain('  hour unknown (three-pillar reading)')
+  })
+
+  it('B3: natal half-trine names the element and the absent third branch', async () => {
+    const { stable } = await buildDestinyContext(B3, DEC6, 'en', undefined, SAJU_ONLY)
+    expect(stable).toContain('  亥-卯 Branch half-trine (Wood; 未 absent)')
+  })
+
+  it('KO pairs: 강약 5단계 · 확신도 · 조후(보조) · 공망(일주 기준)', async () => {
+    const { stable } = await buildDestinyContext(A, DEC7, 'ko', undefined, SAJU_ONLY)
+    expect(stable).toContain('일간: 庚경(양금) 신약 유근 · 강약 5단계: 신약')
+    expect(stable).toContain('격국: 편관격 (확신도 중: 월지 본기 기준, 투출 미확인)')
+    expect(stable).toContain('조후(보조·참고; 최종은 용신 줄): 水 (열)')
+    expect(stable).toContain('공망(일주 기준): 申酉')
+    const b3 = await buildDestinyContext(B3, DEC6, 'ko', undefined, SAJU_ONLY)
+    expect(b3.stable).toContain('  亥-卯 반합(목; 未 없음)')
+  })
+})
+
+describe('S25 / S26 / S27 — dated period lines on one timeline', () => {
+  it('A on 2026-12-07: daeun, annual and monthly windows with the next pillar start', async () => {
+    const { daily } = await buildDestinyContext(A, DEC7, 'en', undefined, SAJU_ONLY)
+    expect(daily).toContain('daeun now 丁丑 2023-05-15~2033-05-14 · next 丙子 from 2033-05-15')
+    expect(daily).toContain(
+      'Annual 2026 丙午 (Seven Killings/Direct Officer = Officer-Killings Mix) · 02-04~2027-02-03 · next 丁未 from 2027-02-04'
+    )
+    expect(daily).toContain(
+      'Monthly 庚子 (Companion/Hurting Officer) · 12-07~2027-01-04 (began today) · next 辛丑 from 2027-01-05'
+    )
+  })
+
+  it('A on 2026-12-06: the monthly window still 己亥, next 庚子 from 12-07 (no "began today")', async () => {
+    const { daily } = await buildDestinyContext(A, DEC6, 'en', undefined, SAJU_ONLY)
+    const line = daily.split('\n').find((l) => l.startsWith('Monthly ')) ?? ''
+    expect(line).toMatch(/^Monthly 己亥 \([^)]*\) · \d\d-\d\d~12-06 · next 庚子 from 12-07$/)
+    expect(line).not.toContain('began today')
+  })
+
+  it('KO: 현재 대운 · 세운 · 월운 날짜와 (오늘 시작)', async () => {
+    const { daily } = await buildDestinyContext(A, DEC7, 'ko', undefined, SAJU_ONLY)
+    expect(daily).toContain('현재 대운 丁丑 2023-05-15~2033-05-14 · 다음 丙子 2033-05-15부터')
+    expect(daily).toContain(
+      '세운 2026 丙午 (편관/정관 = 관살혼잡) · 02-04~2027-02-03 · 다음 丁未 2027-02-04부터'
+    )
+    expect(daily).toContain(
+      '월운 庚子 (비견/상관) · 12-07~2027-01-04 (오늘 시작) · 다음 辛丑 2027-01-05부터'
+    )
+  })
+
+  it('B3 (Los Angeles, city unknown): windows are in the birth zone, dated', async () => {
+    const { daily } = await buildDestinyContext(B3, DEC6, 'en', undefined, SAJU_ONLY)
+    expect(daily).toContain('daeun now 乙亥 03-10~2036-03-09 · next 甲戌 from 2036-03-10')
+    expect(daily).toContain('· 12-06~2027-01-04 (began today) · next 辛丑 from 2027-01-05')
+  })
+})
+
+describe('S32 / S34 — luck × natal cross lines carry every relation', () => {
+  it('A: harm · resentment, break, stem clash, half-trine with the absent branch', async () => {
+    const { daily } = await buildDestinyContext(A, DEC7, 'en', undefined, SAJU_ONLY)
+    const cross = daily.slice(daily.indexOf('cross:'), daily.indexOf('## DAILY'))
+    for (const l of [
+      '  Decade 丑 ↔ year 午 Branch harm · Resentment',
+      '  Decade 丑 ↔ day 辰 Branch break',
+      '  Decade 丁 ↔ hour 癸 Stem clash',
+      '  Decade 丑 ↔ hour 未 Branch clash',
+      '  Annual 午 ↔ year 午 Branch punishment (午午刑 / Wu-Wu Punishment)',
+      '  Annual 午 ↔ hour 未 Branch union',
+      '  Monthly 子 ↔ year 午 Branch clash',
+      '  Monthly 子 ↔ day 辰 Branch half-trine (Water; 申 absent)',
+      '  Monthly 子 ↔ hour 未 Branch harm · Resentment',
+    ])
+      expect(cross).toContain(l)
+    // 일진 교차 줄은 DAILY 블록 행 꼬리로 옮겼다(S31).
+    expect(cross).not.toMatch(/^ {2}Daily /m)
+  })
+
+  it('C: daeun in natal void, completed trine (not a half-trine), no hour relation', async () => {
+    const { daily } = await buildDestinyContext(C, DEC7, 'en', undefined, SAJU_ONLY)
+    expect(daily).toContain('daeun now 丙辰 2019-08-08~2029-08-07 · next 乙卯 from 2029-08-08')
+    expect(daily).toContain('  Decade 辰 in natal void (辰巳)')
+    expect(daily).toContain('  Monthly 子 ↔ year 辰·month 申 Branch trine → Water (申子辰)')
+    expect(daily).not.toMatch(/Monthly 子 ↔ (year 辰|month 申) Branch half-trine/)
+    expect(daily).not.toMatch(/↔ (\S+·)?hour /)
+  })
+
+  it('KO: 해·원진 / 반합(수; 申 없음) / 삼합 / 공망', async () => {
+    const a = await buildDestinyContext(A, DEC7, 'ko', undefined, SAJU_ONLY)
+    expect(a.daily).toContain('  대운丑 ↔ 년午 해·원진')
+    expect(a.daily).toContain('  월운子 ↔ 일辰 반합(수; 申 없음)')
+    const c = await buildDestinyContext(C, DEC7, 'ko', undefined, SAJU_ONLY)
+    expect(c.daily).toContain('  대운 辰 일주 공망(辰巳) 해당')
+    expect(c.daily).toContain('  월운子 ↔ 년辰·월申 삼합(수, 申子辰)')
+  })
+})
+
+describe('S31 — DAILY rows carry relations to natal year/month/day/hour', () => {
+  it('A: header names the four pillars; rows list kinds + pillars + void', async () => {
+    const { daily } = await buildDestinyContext(A, DEC7, 'en', undefined, SAJU_ONLY)
+    const block = section(daily, '## DAILY')
+    expect(block.split('\n')[0]).toBe(
+      '## DAILY (8 days · day pillar (ten-gods rel. to day master 庚) · relations to natal year/month/day/hour)'
+    )
+    expect(block).toContain(
+      '12-07(Mon·today) 乙卯 (Direct Wealth/Direct Wealth) · 乙庚 combine year,day · 卯午 break year · 乙辛 clash month · 卯辰 harm day · 卯未 half-trine hour (亥 absent)'
+    )
+    expect(block).toContain(
+      '12-12(Sat) 庚申 (Companion/Companion) · 申巳 union,punishment,break month · void 申'
+    )
+    expect(block).toContain(
+      '12-08(Tue·tomorrow) 丙辰 (Seven Killings/Indirect Resource) · 丙辛 combine month · 辰辰 punishment day'
+    )
+  })
+
+  it('C (time unknown): header drops /hour, rows never cite the hour pillar, completed trine row', async () => {
+    const { daily } = await buildDestinyContext(C, DEC7, 'en', undefined, SAJU_ONLY)
+    const block = section(daily, '## DAILY')
+    expect(block.split('\n')[0]).toBe(
+      '## DAILY (8 days · day pillar (ten-gods rel. to day master 乙) · relations to natal year/month/day)'
+    )
+    expect(block).not.toMatch(/\bhour\b/)
+    expect(block).toContain(
+      '12-08(Tue·tomorrow) 丙辰 (Hurting Officer/Direct Wealth) · 辰辰 punishment year · void 辰'
+    )
+    expect(block).toContain(
+      '12-09(Wed) 丁巳 (Eating God/Hurting Officer) · 巳申 union,punishment,break month · void 巳'
+    )
+  })
+
+  it('B3: completed trine in a DAILY row names the trio, pillars and element', async () => {
+    const { daily } = await buildDestinyContext(B3, DEC6, 'en', undefined, SAJU_ONLY)
+    expect(daily).toContain(
+      '12-11(Fri) 己未 (Direct Resource/Direct Resource) · 未子 harm,resentment day · 未亥卯 trine year,month (Wood)'
+    )
+  })
+
+  it('KO rows keep the 일진 8일 header anchor and the 공망 tail', async () => {
+    const { daily } = await buildDestinyContext(A, DEC7, 'ko', undefined, SAJU_ONLY)
+    expect(daily).toContain('## 일진 8일 (일주(십신: 본인 일간 庚 기준) · 원국 년/월/일/시 관계)')
+    expect(daily).toContain('12-12(토) 庚申 (비견/비견) · 申巳 육합,형,파 월 · 공망 申')
+    expect(daily).toContain(
+      '12-13(일) 辛酉 (겁재/겁재) · 酉巳 반합 월 (丑 없음) · 酉辰 육합 일 · 공망 酉'
+    )
+  })
+})
+
+describe('no verdict vocabulary in the engine fact lines (owner decision)', () => {
+  for (const [id, b, now] of [
+    ['A', A, DEC7],
+    ['C', C, DEC7],
+    ['D', D, DEC7],
+    ['B3', B3, DEC6],
+  ] as const) {
+    it(`${id}: TIMING and DAILY blocks are judgement-free`, async () => {
+      const { daily } = await buildDestinyContext(b, now, 'en', undefined, SAJU_ONLY)
+      const timing = section(daily, '## TIMING')
+      const rows = section(daily, '## DAILY')
+      expect(timing.length).toBeGreaterThan(0)
+      expect(rows.length).toBeGreaterThan(0)
+      expect(timing).not.toMatch(VERDICT)
+      expect(rows).not.toMatch(VERDICT)
+    })
+  }
+})

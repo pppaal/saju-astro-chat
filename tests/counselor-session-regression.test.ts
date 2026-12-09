@@ -42,8 +42,9 @@ describe('운명상담사 (route.ts) — system prompt + cachedUserContext', () 
   })
 
   it('system prompt 에 [Meta] 룰 (#293)', () => {
-    expect(route).toMatch(/\[Meta\] 의 birthTimeUnknown=true.*인용 금지/)
-    expect(route).toMatch(/\[Meta\] has birthTimeUnknown=true/)
+    // B4(v15): '[Meta] birthTimeUnknown=true 이면 … 인용 금지; 일진 행은 유효' (옛 문구 '[Meta] 의 …').
+    expect(route).toMatch(/\[Meta\] (의 )?birthTimeUnknown=true.*인용 금지/)
+    expect(route).toMatch(/\[Meta\] (has )?birthTimeUnknown=true/)
   })
 
   it('system prompt 에 ||FOLLOWUP|| 마커 룰 (#306)', () => {
@@ -53,12 +54,13 @@ describe('운명상담사 (route.ts) — system prompt + cachedUserContext', () 
   })
 
   it('[Meta] 라인에 raw birthDate / birthTime / location / timezone (#306)', () => {
-    expect(route).toMatch(/\[Meta\] birthDate: \$\{body\.birthDate\}/)
+    // [Meta] 줄은 순수 헬퍼 buildCounselorMetaLines(m) 가 만든다(테스트 하네스 공용).
+    expect(route).toMatch(/\[Meta\] birthDate: \$\{(body|m)\.birthDate\}/)
     expect(route).toMatch(/birthTime: \$\{timeTag\}/)
     expect(route).toMatch(/location: \$\{locTag\}/)
     // timezone 은 ensureCounselorContext 가 resolveBirthTimezone 으로 확정한 출생 tz
     // (body.timezone → 출생 좌표 → 기준 존). 키·차트와 같은 값이 [Meta] 에 실린다.
-    expect(route).toMatch(/timezone: \$\{tz\}/)
+    expect(route).toMatch(/timezone: \$\{(tz|m\.timezone)\}/)
     expect(route).toMatch(/const tz = body\.timezone \?\?/)
   })
 

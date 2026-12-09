@@ -285,3 +285,22 @@ export function halfHarmonyPairs(): ReadonlyArray<{ pair: Pair; element: FiveEle
   }
   return out
 }
+
+/**
+ * 두 지지(방향 무관)가 반합(왕지를 낀 삼합 짝)이면 그 삼합 트리오·오행·빠진 세 번째 지지.
+ * 반합이 아니면(生-墓 쌍·무관한 쌍·같은 지지) null. CONVENTIONS §8.2 — 반합은 국이 완성된
+ * 것처럼 쓰지 않고 빠진 지지를 함께 적는다(상담사 컨텍스트·캘린더가 같은 값을 읽는다).
+ */
+export function halfHarmonyOf(
+  a: string,
+  b: string
+): { element: FiveElement; trio: readonly [string, string, string]; missing: string } | null {
+  if (a === b) return null
+  const half = halfHarmonyPairs().find(
+    ({ pair }) => (pair[0] === a && pair[1] === b) || (pair[0] === b && pair[1] === a)
+  )
+  if (!half) return null
+  const trio = THREE_HARMONY.find((t) => t.members.includes(a) && t.members.includes(b))
+  const missing = trio?.members.find((m) => m !== a && m !== b)
+  return trio && missing ? { element: half.element, trio: trio.members, missing } : null
+}

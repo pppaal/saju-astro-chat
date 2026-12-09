@@ -330,7 +330,7 @@ describe('운명상담사 컨텍스트 — 시간 미상이면 시주를 쓰지 
       undefined,
       SAJU_ONLY
     )
-    expect(stable).toContain('H unknown (three-pillar reading)')
-    expect(stable).not.toMatch(/^\s+H 丙午/m)
+    expect(stable).toContain('hour unknown (three-pillar reading)')
+    expect(stable).not.toMatch(/^\s+hour 丙午/m)
   })
 })

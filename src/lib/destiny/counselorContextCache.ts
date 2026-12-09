@@ -15,8 +15,18 @@ import { resolveBirthTimeAnchor, TIME_UNKNOWN_ANCHOR } from '@/lib/saju/birthTim
 import { cacheGet, cacheSet, CACHE_TTL } from '@/lib/cache/redis-cache'
 import { ENGINE_VERSION_TAG } from '@/lib/cache/engineVersions'
 import { logger } from '@/lib/logger'
-import { defaultLatitudeFor, defaultLongitudeFor } from '@/lib/saju/timezone'
+import {
+  defaultLatitudeFor,
+  defaultLongitudeFor,
+  meanSolarMinuteOfDay,
+  sajuDayOfInstant,
+  SAJU_DAY_BOUNDARY_LMT_MIN,
+} from '@/lib/saju/timezone'
 import { resolveBirthTimezone } from '@/lib/datetime/resolveTimezone'
+import { resolveBirthInstantFromDate } from '@/lib/datetime/resolveBirthInstant'
+import { parseHourMinute } from '@/lib/saju/timeParse'
+import { computeDayPillarIndices } from '@/lib/saju/dayPillar'
+import { STEMS, BRANCHES } from '@/lib/saju/constants'
 
 export interface CounselorBirthInput {
   birthDate?: string
@@ -28,6 +38,95 @@ export interface CounselorBirthInput {
   timezone?: string
   userTimezone?: string
   birthCityUnknown?: boolean
+}
+
+/** 상담사 컨텍스트 *포맷* 버전 — 캐시 키의 vN. 조립 규칙이 바뀌면 올린다(CACHE_VERSIONING.md). */
+export const COUNSELOR_CTX_FORMAT_VERSION = 'v15'
+
+export interface CounselorMetaInput {
+  birthDate: string
+  /** 정규화된 'HH:MM'(시간 미상이면 앵커 — 출력엔 'unknown'). */
+  birthTime: string
+  birthTimeUnknown: boolean
+  birthCityUnknown: boolean
+  gender: 'male' | 'female'
+  /** 출생지 좌표(미상이면 undefined — location 태그는 'unknown'). */
+  latitude?: number
+  longitude?: number
+  /**
+   * 사주 기둥 계산에 실제로 들어간 경도(진태양시 보정) — 자시 노트가 기둥과 같은 경도를 쓴다.
+   * buildAndCacheContext 가 buildDestinyContext 에 넘기는 값(좌표 없으면 존 기준 경도)과 같다.
+   */
+  pillarLongitude: number
+  timezone: string
+  lang: 'ko' | 'en'
+  sources: DestinySources
+}
+
+/**
+ * 자시(子時) 일 바뀜 노트(R3) — 평균태양시 23:00–24:00 출생이면 사주 일주는 다음 날
+ * (子初換日, CONVENTIONS §1·§4)이고 점성은 민용 날짜 그대로다. 두 날짜를 나란히 적는다
+ * (판정 없음). 시간 미상·사주 미선택이면 ''. 본명-순수 — 시계를 읽지 않는다.
+ * 경도는 기둥과 같은 값(pillarLongitude — 출생지 미상이면 존 기준 경도로 풀린다).
+ */
+export function ziHourMetaNote(m: CounselorMetaInput): string {
+  if (m.birthTimeUnknown || !m.sources.saju) return ''
+  try {
+    const { h, m: mi } = parseHourMinute(m.birthTime)
+    const instant = resolveBirthInstantFromDate(m.birthDate, h, mi, m.timezone).utc
+    const solarMin = meanSolarMinuteOfDay(instant, m.pillarLongitude, m.timezone)
+    if (solarMin < SAJU_DAY_BOUNDARY_LMT_MIN) return ''
+    const sd = sajuDayOfInstant(instant, m.pillarLongitude, m.timezone)
+    const pad = (n: number) => String(n).padStart(2, '0')
+    const sajuDay = `${sd.y}-${pad(sd.m)}-${pad(sd.d)}`
+    const { stemIndex, branchIndex } = computeDayPillarIndices(sd.y, sd.m, sd.d)
+    const dayPillar = `${STEMS[stemIndex].name}${BRANCHES[branchIndex].name}`
+    const hm = `${pad(Math.floor(solarMin / 60))}:${pad(Math.floor(solarMin % 60))}`
+    const ko = `자시: 진태양 ${hm} → 사주 일자 ${sajuDay}(일주 ${dayPillar})`
+    const en = `zi-hour: solar ${hm} → saju day ${sajuDay} (day pillar ${dayPillar})`
+    const astroKo = m.sources.astro ? `; 점성은 민간일 ${m.birthDate}` : ''
+    const astroEn = m.sources.astro ? `; astro uses civil ${m.birthDate}` : ''
+    return m.lang === 'en' ? `${en}${astroEn}` : `${ko}${astroKo}`
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * <birth_data> 머리의 [Meta] 줄과 플래그 줄 — 순수 함수(캐시·시계·빌드 없음). 캐시 레이어와
+ * 덤프·테스트 하네스가 같은 문자열을 쓰도록 내보낸다. 이 줄들은 buildDestinyContext 밖에서
+ * 붙어 koStructuralLabels 가 안 닿으므로 lang 분기를 여기서 직접 한다(EN 에 한글 0).
+ */
+export function buildCounselorMetaLines(m: CounselorMetaInput): string[] {
+  const L = (ko: string, en: string) => (m.lang === 'en' ? en : ko)
+  const unknownTag = L('미상', 'unknown')
+  const locTag = m.birthCityUnknown
+    ? unknownTag
+    : `${m.latitude?.toFixed(4) ?? '?'},${m.longitude?.toFixed(4) ?? '?'}`
+  const timeTag = m.birthTimeUnknown ? unknownTag : m.birthTime || unknownTag
+  // 차트와 같은 정규화 값(normalizeGender) — 예전엔 Meta 만 raw exact-match 라 'F' 입력이 M 으로 샜다.
+  const genderTag = m.gender === 'female' ? 'F' : 'M'
+  const zi = ziHourMetaNote(m)
+  const parts: string[] = [
+    `[Meta] birthDate: ${m.birthDate} | birthTime: ${timeTag} | gender: ${genderTag} | location: ${locTag} | timezone: ${m.timezone} | birthTimeUnknown: ${m.birthTimeUnknown ? 'true' : 'false'} | birthCityUnknown: ${m.birthCityUnknown ? 'true' : 'false'}${zi ? ` | ${zi}` : ''}`,
+  ]
+  // 시간 미상 — 시주·시주 관계·앵글·하우스만 가려진다. 일진은 날짜만으로 정해지므로 일진과
+  // 년/월/일주의 관계는 유효하다(CONVENTIONS §5 삼주 읽기, B4).
+  if (m.birthTimeUnknown)
+    parts.push(
+      L(
+        '# 시간 미상 — 시주·시주 관련 관계·ASC·MC·하우스는 가려짐; 일진과 연/월/일주 관계는 사용 가능.',
+        '# Birth time unknown — hour pillar, hour-based relations, ASC, MC and houses are masked; iljin and its relations to year/month/day are fine.'
+      )
+    )
+  if (m.birthCityUnknown)
+    parts.push(
+      L(
+        '# 출생지 미상 — 위치 의존 결론 금지.',
+        '# Birth city unknown — avoid location-dependent conclusions.'
+      )
+    )
+  return parts
 }
 
 function birthFingerprint(b: CounselorBirthInput): string {
@@ -109,10 +208,13 @@ export async function ensureCounselorContext(
   // v13→v14: 2026-11 엔진 정합(절입 순간·관계·신살·강약/용신·프로펙션·교차)으로
   // 컨텍스트 내용이 바뀌어 무효화. stable 은 TTL 30일이라 안 올리면 옛 판정이 남는다.
   // 그 뒤로는 엔진 버전 묶음(ENGINE_VERSION_TAG — 사주·캘린더·본명·트랜짓·hellenistic)을
-  // 키에 접는다(엔진 감사 E14): 엔진이 올라가면 키가 저절로 바뀐다. v14 는 이제
+  // 키에 접는다(엔진 감사 E14): 엔진이 올라가면 키가 저절로 바뀐다. vN 은 이제
   // *컨텍스트 포맷*(이 파일·counselorContext 의 조립 규칙) 버전만 뜻한다.
-  const stableCtxKey = `counselor:ctx:stable:v14:${ENGINE_VERSION_TAG}:${lang}:${srcTag}:${userId}:${birthFingerprint(body)}:${hourUnknown ? 'tU' : 'tK'}:${cityUnknown ? 'cU' : 'cK'}:${userTz}`
-  const dailyCtxKey = `counselor:ctx:daily:v14:${ENGINE_VERSION_TAG}:${lang}:${srcTag}:${userId}:${birthFingerprint(body)}:${hourUnknown ? 'tU' : 'tK'}:${cityUnknown ? 'cU' : 'cK'}:${userTz}:${localDateKey}`
+  // v14→v15: 날짜 달린 원자료 타이밍(대운·세운·월운 날짜 창, 일진 행 관계, 운 × 본명 관계
+  // 전부, 공망 쌍), year/month/day/hour 기둥 이름, 시간 미상 플래그 문구, 자시 노트 등
+  // 포맷이 바뀌었다(CACHE_VERSIONING.md 표).
+  const stableCtxKey = `counselor:ctx:stable:${COUNSELOR_CTX_FORMAT_VERSION}:${ENGINE_VERSION_TAG}:${lang}:${srcTag}:${userId}:${birthFingerprint(body)}:${hourUnknown ? 'tU' : 'tK'}:${cityUnknown ? 'cU' : 'cK'}:${userTz}`
+  const dailyCtxKey = `counselor:ctx:daily:${COUNSELOR_CTX_FORMAT_VERSION}:${ENGINE_VERSION_TAG}:${lang}:${srcTag}:${userId}:${birthFingerprint(body)}:${hourUnknown ? 'tU' : 'tK'}:${cityUnknown ? 'cU' : 'cK'}:${userTz}:${localDateKey}`
 
   // 두 키는 독립 — Redis 왕복을 병렬로 (직렬 대비 ~5ms, 매 상담 메시지 hot path).
   const [cachedStable, cachedDaily] = await Promise.all([
@@ -178,37 +280,25 @@ async function buildAndCacheContext(
   const birthCityUnknown = cityUnknown
 
   // 이 Meta 블록은 buildDestinyContext 밖(캐시 레이어)에서 붙으므로 EN-safety
-  // 패스(koStructuralLabels)가 안 닿는다 → lang 분기를 직접 해야 EN 세션에
-  // 한국어('미상', '# 시간 미상…')가 새지 않는다.
-  const L = (ko: string, en: string) => (lang === 'en' ? en : ko)
-  const unknownTag = L('미상', 'unknown')
-  const parts: string[] = []
-  const locTag = birthCityUnknown
-    ? unknownTag
-    : `${body.latitude?.toFixed(4) ?? '?'},${body.longitude?.toFixed(4) ?? '?'}`
-  const timeTag = birthTimeUnknown ? unknownTag : (body.birthTime ?? unknownTag)
+  // 패스(koStructuralLabels)가 안 닿는다 → buildCounselorMetaLines 가 lang 분기를 직접 해
+  // EN 세션에 한국어('미상', '# 시간 미상…')가 새지 않는다.
   // 차트는 normalizeGender(body.gender)('F'/'Female'/'FEMALE' 등 관대 처리)로
   // 계산하는데, 예전엔 Meta 태그만 raw exact-match(body.gender === 'female')라
   // 'F'/'Female' 입력 시 차트는 여성인데 프롬프트엔 gender: M 으로 새 상담사가
   // 성별을 반대로 읽었다(대운 방향은 성별 의존). 차트와 같은 정규화 값을 쓴다.
-  const genderTag = gender === 'female' ? 'F' : 'M'
-  parts.push(
-    `[Meta] birthDate: ${body.birthDate} | birthTime: ${timeTag} | gender: ${genderTag} | location: ${locTag} | timezone: ${tz} | birthTimeUnknown: ${birthTimeUnknown ? 'true' : 'false'} | birthCityUnknown: ${birthCityUnknown ? 'true' : 'false'}`
-  )
-  if (birthTimeUnknown)
-    parts.push(
-      L(
-        '# 시간 미상 — 시주/일진/ASC/MC/하우스 인용 금지.',
-        '# Birth time unknown — do not cite hour pillar / iljin / ASC / MC / houses.'
-      )
-    )
-  if (birthCityUnknown)
-    parts.push(
-      L(
-        '# 출생지 미상 — 위치 의존 결론 금지.',
-        '# Birth city unknown — avoid location-dependent conclusions.'
-      )
-    )
+  const parts = buildCounselorMetaLines({
+    birthDate: body.birthDate ?? '',
+    birthTime,
+    birthTimeUnknown,
+    birthCityUnknown,
+    gender,
+    latitude: body.latitude,
+    longitude: body.longitude,
+    pillarLongitude: longitude,
+    timezone: tz,
+    lang,
+    sources,
+  })
 
   let stableCtxBody = ''
   let dailyCtxBody = ''

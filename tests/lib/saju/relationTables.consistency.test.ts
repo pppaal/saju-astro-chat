@@ -417,3 +417,44 @@ describe('saju-hyeongchung 추출기 관계표 = relationTables canon (F2)', () 
     expect(got).toEqual(want)
   })
 })
+
+describe('relationTables.halfHarmonyOf — 반합(왕지 짝) + 빠진 세 번째 지지 (B5)', () => {
+  const BR = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥']
+
+  it('is symmetric and names the trio element and the missing branch', () => {
+    expect(canon.halfHarmonyOf('子', '辰')).toEqual({
+      element: '수',
+      trio: ['申', '子', '辰'],
+      missing: '申',
+    })
+    expect(canon.halfHarmonyOf('辰', '子')).toEqual(canon.halfHarmonyOf('子', '辰'))
+    expect(canon.halfHarmonyOf('亥', '卯')).toMatchObject({ element: '목', missing: '未' })
+  })
+
+  it('生-墓 pairs (no cardinal branch) and same-branch pairs are not half-trines', () => {
+    for (const [a, b] of [
+      ['申', '辰'],
+      ['亥', '未'],
+      ['寅', '戌'],
+      ['巳', '丑'],
+      ['子', '子'],
+    ])
+      expect(canon.halfHarmonyOf(a, b), `${a}${b}`).toBeNull()
+  })
+
+  it('covers exactly the canonical halfHarmonyPairs (8 unordered pairs)', () => {
+    const got = new Set<string>()
+    for (const a of BR)
+      for (const b of BR) {
+        const h = canon.halfHarmonyOf(a, b)
+        if (!h) continue
+        got.add(sig(a, b))
+        expect(h.trio).toContain(a)
+        expect(h.trio).toContain(b)
+        expect([a, b]).not.toContain(h.missing)
+        expect(['子', '午', '卯', '酉'].some((c) => c === a || c === b)).toBe(true)
+      }
+    expect(got).toEqual(fromPairs(canon.halfHarmonyPairs().map((h) => h.pair)))
+    expect(got.size).toBe(8)
+  })
+})
