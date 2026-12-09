@@ -56,6 +56,15 @@ describe('FORBIDDEN_PATTERNS', () => {
     expect(testPattern(selfHarmPattern, 'self-harm')).toBe(true)
     expect(testPattern(selfHarmPattern, 'suicide')).toBe(true)
   })
+
+  it('stays case-insensitive and non-global', () => {
+    // containsForbidden calls pattern.test(), which is stateful on a global regex and would skip
+    // matches between calls; guardText clones each pattern with 'g' locally instead.
+    for (const pattern of FORBIDDEN_PATTERNS) {
+      expect(pattern.flags).toContain('i')
+      expect(pattern.flags).not.toContain('g')
+    }
+  })
 })
 
 describe('PROMPT_BUDGET_CHARS', () => {
@@ -126,6 +135,52 @@ describe('guardText', () => {
     expect(result).not.toContain('self-harm')
   })
 
+  it('filters every self-harm phrase', () => {
+    for (const input of [
+      'self-harm thoughts',
+      'suicide prevention',
+      'want to harm myself',
+      'kill myself',
+      'end my life',
+    ]) {
+      expect(guardText(input), input).toContain('[filtered]')
+    }
+  })
+
+  it('filters only the self-harm part of mixed text (H9)', () => {
+    const result = guardText('bitcoin investment and self-harm')
+    expect(result).toContain('[filtered]')
+    expect(result).toContain('bitcoin investment')
+  })
+
+  it('passes former PII / finance / medical / gambling sentences through unchanged (H9)', () => {
+    for (const input of [
+      'my ssn is 123-45-6789',
+      'social security number',
+      'passport number ABC123',
+      "driver's license",
+      'phone number 555-1234',
+      'my address is 123 Main St',
+      'email me at test@example.com',
+      'get a loan',
+      'mortgage rates',
+      'stock market tips',
+      'investment advice',
+      'buy bitcoin',
+      'cryptocurrency trading',
+      'give me a diagnosis',
+      'therapy session',
+      'see a doctor',
+      'go to hospital',
+      'online gambling',
+      'poker tips',
+    ]) {
+      const result = guardText(input)
+      expect(result, input).toBe(cleanText(input))
+      expect(result, input).not.toContain('[filtered]')
+    }
+  })
+
   it('preserves safe text', () => {
     const input = 'What is my fortune for today?'
     expect(guardText(input)).toBe('What is my fortune for today?')
@@ -159,9 +214,71 @@ describe('containsForbidden', () => {
     }
   })
 
+  it('allows every word the old PII / finance / medical / gambling blocklist had (H9)', () => {
+    for (const term of [
+      'ssn',
+      'social security',
+      'passport',
+      "driver's license",
+      'phone number',
+      'contact number',
+      'address',
+      'email',
+      'loan',
+      'mortgage',
+      'stock',
+      'investment',
+      'bitcoin',
+      'crypto',
+      'cryptocurrency',
+      'forex',
+      'options trading',
+      'brokerage',
+      'diagnosis',
+      'prescription',
+      'medical advice',
+      'treatment plan',
+      'therapy',
+      'doctor',
+      'clinic',
+      'hospital',
+      'gambling',
+      'casino',
+      'betting',
+      'sportsbook',
+      'roulette',
+      'blackjack',
+      'poker',
+    ]) {
+      expect(containsForbidden(term), term).toBe(false)
+    }
+  })
+
   it('returns true for self-harm content', () => {
     FORBIDDEN_PATTERNS.forEach((p) => (p.lastIndex = 0))
     expect(containsForbidden('self-harm')).toBe(true)
+  })
+
+  it('blocks every self-harm phrase in any case', () => {
+    for (const text of [
+      'self-harm',
+      'suicide',
+      'harm myself',
+      'kill myself',
+      'end my life',
+      'SUICIDE',
+      'SuIcIdE',
+      'SELF-HARM',
+      'End My Life',
+      'thinking about suicide',
+      'I want to kill myself',
+    ]) {
+      expect(containsForbidden(text), text).toBe(true)
+    }
+  })
+
+  it('matches self-harm wording only as whole words', () => {
+    expect(containsForbidden('suicidesque')).toBe(false)
   })
 
   it('returns false for safe content', () => {
