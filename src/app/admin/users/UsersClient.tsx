@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLatestRequest, isAbortError } from '../useLatestRequest'
 
 interface SearchUser {
@@ -77,8 +77,8 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
   )
 }
 
-export default function UsersClient() {
-  const [q, setQ] = useState('')
+export default function UsersClient({ initialQuery = '' }: { initialQuery?: string } = {}) {
+  const [q, setQ] = useState(initialQuery)
   const [results, setResults] = useState<SearchUser[] | null>(null)
   const [capped, setCapped] = useState(false)
   const [searching, setSearching] = useState(false)
@@ -93,41 +93,6 @@ export default function UsersClient() {
   // 늦게 오면 B 행이 강조된 채 A 상세(지급 링크·환불 버튼 포함)가 뜨던 경합 방지.
   const beginSearch = useLatestRequest()
   const beginDetail = useLatestRequest()
-
-  const search = useCallback(async () => {
-    const query = q.trim()
-    if (query.length < 2) {
-      setSearchError('검색어는 2자 이상 입력하세요')
-      return
-    }
-    const req = beginSearch()
-    beginDetail() // 진행 중이던 상세 요청은 무효
-    setSearching(true)
-    setSearchError(null)
-    setDetail(null)
-    setSelectedId(null)
-    try {
-      const res = await fetch(`/api/admin/users?q=${encodeURIComponent(query)}`, {
-        cache: 'no-store',
-        signal: req.signal,
-      })
-      const json = await res.json()
-      if (!req.isLatest()) return
-      if (!res.ok) {
-        const err = (json?.error || json) as { message?: string; code?: string }
-        setSearchError(err?.message || err?.code || `요청 실패 (HTTP ${res.status})`)
-        return
-      }
-      const payload = (json?.data || json) as { users: SearchUser[]; capped?: boolean }
-      setResults(payload.users)
-      setCapped(Boolean(payload.capped))
-    } catch (err) {
-      if (!req.isLatest() || isAbortError(err)) return
-      setSearchError(err instanceof Error ? err.message : '알 수 없는 오류')
-    } finally {
-      if (req.isLatest()) setSearching(false)
-    }
-  }, [q, beginSearch, beginDetail])
 
   const openDetail = useCallback(
     async (id: string) => {
@@ -155,6 +120,60 @@ export default function UsersClient() {
     },
     [beginDetail]
   )
+
+  // override: 딥링크(?q=)처럼 입력칸 state 가 아직 반영되기 전에 검색할 때.
+  // autoOpen: User ID 가 정확히 맞거나 결과가 1명이면 상세까지 연다.
+  const search = useCallback(
+    async (override?: string, autoOpen = false) => {
+      const query = (override ?? q).trim()
+      if (query.length < 2) {
+        setSearchError('검색어는 2자 이상 입력하세요')
+        return
+      }
+      const req = beginSearch()
+      beginDetail() // 진행 중이던 상세 요청은 무효
+      setSearching(true)
+      setSearchError(null)
+      setDetail(null)
+      setSelectedId(null)
+      try {
+        const res = await fetch(`/api/admin/users?q=${encodeURIComponent(query)}`, {
+          cache: 'no-store',
+          signal: req.signal,
+        })
+        const json = await res.json()
+        if (!req.isLatest()) return
+        if (!res.ok) {
+          const err = (json?.error || json) as { message?: string; code?: string }
+          setSearchError(err?.message || err?.code || `요청 실패 (HTTP ${res.status})`)
+          return
+        }
+        const payload = (json?.data || json) as { users: SearchUser[]; capped?: boolean }
+        setResults(payload.users)
+        setCapped(Boolean(payload.capped))
+        if (autoOpen) {
+          const match =
+            payload.users.find((u) => u.id === query) ??
+            (payload.users.length === 1 ? payload.users[0] : undefined)
+          if (match) void openDetail(match.id)
+        }
+      } catch (err) {
+        if (!req.isLatest() || isAbortError(err)) return
+        setSearchError(err instanceof Error ? err.message : '알 수 없는 오류')
+      } finally {
+        if (req.isLatest()) setSearching(false)
+      }
+    },
+    [q, beginSearch, beginDetail, openDetail]
+  )
+
+  // 딥링크로 들어온 검색어는 한 번만 자동 실행.
+  const initialRan = useRef(false)
+  useEffect(() => {
+    if (initialRan.current) return
+    initialRan.current = true
+    if (initialQuery.trim().length >= 2) void search(initialQuery, true)
+  }, [initialQuery, search])
 
   return (
     <div>

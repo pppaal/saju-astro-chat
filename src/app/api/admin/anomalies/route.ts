@@ -7,6 +7,9 @@
  *  - 크레딧 과다 소비 유저 (기간 내 CONSUME 합계 상위)
  *  - 무료 크레딧 과다 수령 유저 (기간 내 비결제 지급/보너스 합계 상위)
  * 운영자가 빠르게 의심 계정을 좁히도록 상위 N명만 반환한다.
+ *
+ * 자동 경보 크론(/api/cron/anomaly-check)과 같은 임계값(thresholds)을 함께 준다 —
+ * 화면의 24시간 보기에서 기준 초과 행을 표시하기 위함.
  */
 
 import { NextRequest } from 'next/server'
@@ -21,6 +24,7 @@ import {
 import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
 import { adminDaysQuerySchema, formatZodErrors } from '@/lib/api/zodValidation'
+import { getAnomalyThresholds } from '@/lib/admin/anomaly'
 
 export const dynamic = 'force-dynamic'
 
@@ -107,6 +111,7 @@ export const GET = withApiMiddleware(
         topConsumersTotal: consumersFiltered.length,
         topGrantedTotal: grantedFiltered.length,
         cap: TOP_N,
+        thresholds: getAnomalyThresholds(),
       } as Record<string, unknown>)
     } catch (err) {
       logger.error('[admin/anomalies] error', err)

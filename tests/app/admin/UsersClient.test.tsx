@@ -215,6 +215,36 @@ describe('UsersClient', () => {
     expect(screen.queryByText('환불')).not.toBeInTheDocument()
   })
 
+  it('runs the search from a deep link and opens an exact User ID match', async () => {
+    fetchOnce({ data: SEARCH_RESULT })
+    fetchOnce({ data: DETAIL })
+    render(<UsersClient initialQuery="u1" />)
+
+    await waitFor(() =>
+      expect(mockFetch).toHaveBeenCalledWith(
+        '/api/admin/users?q=u1',
+        expect.objectContaining({ cache: 'no-store' })
+      )
+    )
+    await waitFor(() =>
+      expect(mockFetch).toHaveBeenCalledWith(
+        '/api/admin/users/u1',
+        expect.objectContaining({ cache: 'no-store' })
+      )
+    )
+    await waitFor(() => expect(screen.getByText('유저 상세')).toBeInTheDocument())
+    expect(screen.getByPlaceholderText('이메일 / 이름 / User ID')).toHaveValue('u1')
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not open a detail from a deep link that matches several users', async () => {
+    fetchOnce({ data: SEARCH_RESULT })
+    render(<UsersClient initialQuery="example" />)
+    await waitFor(() => expect(screen.getByText('alice@x.com')).toBeInTheDocument())
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText('유저 상세')).not.toBeInTheDocument()
+  })
+
   it('renders empty purchase history when there are no purchases', async () => {
     render(<UsersClient />)
     fetchOnce({ data: SEARCH_RESULT })

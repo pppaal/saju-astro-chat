@@ -113,6 +113,18 @@ describe('GET /api/admin/anomalies', () => {
     expect(where.where.createdAt.gte).toBeInstanceOf(Date)
   })
 
+  it('returns the same alert thresholds the cron uses', async () => {
+    setupAdmin()
+    process.env.ANOMALY_CONSUME_THRESHOLD = '1200'
+    try {
+      const data = (await (await GET(req('1'))).json()).data
+      expect(data.rangeDays).toBe(1)
+      expect(data.thresholds).toEqual({ windowHours: 24, consume: 1200, freeGrant: 500 })
+    } finally {
+      delete process.env.ANOMALY_CONSUME_THRESHOLD
+    }
+  })
+
   it('returns 500 on db error', async () => {
     vi.mocked(getServerSession).mockResolvedValue(adminSession as any)
     vi.mocked(isAdminUser).mockResolvedValue(true)
