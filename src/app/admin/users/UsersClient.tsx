@@ -35,6 +35,8 @@ interface UserDetail {
   }
   spend: {
     purchasedCredits: number
+    refundedCount?: number
+    refundedCredits?: number
     consumedCredits: number
     firstPurchaseAt: string | null
   }
@@ -47,6 +49,8 @@ interface UserDetail {
       expired: boolean
       createdAt: string
       stripePaymentId: string | null
+      refunded?: boolean
+      refundReason?: string | null
     }[]
   }
   timeline?: { type: string; label: string; detail: string; at: string }[]
@@ -291,7 +295,7 @@ export default function UsersClient() {
                 </div>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                   <Field label="사용가능 잔액" value={fmt(detail.credits?.usable)} />
-                  <Field label="보너스 크레딧" value={fmt(detail.credits?.bonusCredits)} />
+                  <Field label="원장 카운터" value={fmt(detail.credits?.bonusCredits)} />
                   <Field label="총 받은 보너스" value={fmt(detail.credits?.totalBonusReceived)} />
                 </div>
               </div>
@@ -314,9 +318,36 @@ export default function UsersClient() {
                   크레딧 흐름 (첫 결제 {dt(detail.spend.firstPurchaseAt)})
                 </div>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  <Field label="구매 크레딧" value={fmt(detail.spend.purchasedCredits)} />
+                  <Field
+                    label="구매 크레딧"
+                    value={
+                      <>
+                        {fmt(detail.spend.purchasedCredits)}
+                        {(detail.spend.refundedCredits ?? 0) > 0 && (
+                          <span className="block text-[12px] font-normal text-rose-600">
+                            환불 {fmt(detail.spend.refundedCredits)} · 순{' '}
+                            {fmt(
+                              detail.spend.purchasedCredits - (detail.spend.refundedCredits ?? 0)
+                            )}
+                          </span>
+                        )}
+                      </>
+                    }
+                  />
                   <Field label="소비 크레딧" value={fmt(detail.spend.consumedCredits)} />
-                  <Field label="실결제 건수" value={fmt(detail.purchases.paidCount)} />
+                  <Field
+                    label="실결제 건수"
+                    value={
+                      <>
+                        {fmt(detail.purchases.paidCount)}
+                        {(detail.spend.refundedCount ?? 0) > 0 && (
+                          <span className="block text-[12px] font-normal text-rose-600">
+                            환불 {fmt(detail.spend.refundedCount)}건 포함
+                          </span>
+                        )}
+                      </>
+                    }
+                  />
                 </div>
               </div>
 
@@ -346,7 +377,16 @@ export default function UsersClient() {
                           <tr key={i} className="border-b border-stone-100 last:border-0">
                             <td className="px-4 py-2 text-stone-600">
                               {p.stripePaymentId ? '구매' : p.source}
-                              {p.expired && <span className="ml-1 text-rose-500">(만료)</span>}
+                              {p.refunded ? (
+                                <span
+                                  title={p.refundReason ?? undefined}
+                                  className="ml-1 whitespace-nowrap rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-700"
+                                >
+                                  환불됨{p.refundReason ? ` · ${p.refundReason}` : ''}
+                                </span>
+                              ) : (
+                                p.expired && <span className="ml-1 text-rose-500">(만료)</span>
+                              )}
                             </td>
                             <td className="px-4 py-2 text-right font-mono tabular-nums text-stone-700">
                               +{fmt(p.amount)}
@@ -358,14 +398,17 @@ export default function UsersClient() {
                               {new Date(p.createdAt).toLocaleDateString('ko-KR')}
                             </td>
                             <td className="px-4 py-2 text-right">
-                              {p.stripePaymentId && !p.expired && p.remaining > 0 && (
-                                <a
-                                  href={`/admin/credits?tab=refund&pid=${encodeURIComponent(p.stripePaymentId)}`}
-                                  className="rounded-full border border-stone-300 bg-white px-2.5 py-0.5 text-[12px] font-medium text-stone-700 transition hover:bg-stone-100"
-                                >
-                                  환불
-                                </a>
-                              )}
+                              {p.stripePaymentId &&
+                                !p.refunded &&
+                                !p.expired &&
+                                p.remaining > 0 && (
+                                  <a
+                                    href={`/admin/credits?tab=refund&pid=${encodeURIComponent(p.stripePaymentId)}`}
+                                    className="rounded-full border border-stone-300 bg-white px-2.5 py-0.5 text-[12px] font-medium text-stone-700 transition hover:bg-stone-100"
+                                  >
+                                    환불
+                                  </a>
+                                )}
                             </td>
                           </tr>
                         ))}

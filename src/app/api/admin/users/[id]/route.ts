@@ -5,7 +5,22 @@
  *
  * 검색 결과에서 유저 한 명을 클릭했을 때 보여줄 종합 상세:
  * 프로필 · 크레딧(사용가능 잔액) · 결제 이력 · 활동 타임라인 요약.
+ *
+ * 환불(관리자·셀프·Stripe 대시보드, 롤백 제외)은 결제 행에 refunded 로 표시하고
+ * 구매 크레딧·실결제 건수 옆에 환불분을 따로 준다 — 환불된 팩은 lot 이 만료
+ * 처리돼 예전엔 '(만료)'로만 보였다. 원장 행은 타입별로 라벨을 붙인다(환불·회수가
+ * '크레딧 적립 -67' 로 보이던 문제).
  */
+
+// 원장 타입 → 타임라인 라벨.
+const TX_TYPE_LABEL: Record<string, string> = {
+  GRANT: '크레딧 적립',
+  SIGNUP_BONUS: '가입 보너스',
+  CONSUME: '크레딧 소비',
+  REFUND: '오류 환급',
+  REVOKE: '회수·환불',
+  EXPIRE: '만료',
+}
 
 import { NextRequest } from 'next/server'
 import {
@@ -18,6 +33,7 @@ import {
 } from '@/lib/api/middleware'
 import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
+import { findPackRefunds, PACK_REFUND_REASON_LABEL } from '@/lib/admin/packRefunds'
 
 export const dynamic = 'force-dynamic'
 
@@ -62,6 +78,7 @@ export async function GET(request: NextRequest, routeContext: RouteContext) {
           purchasedAgg,
           consumedAgg,
           firstPurchase,
+          validBonusAgg,
         ] = await Promise.all([
           prisma.userCredits.findUnique({ where: { userId: id } }),
           prisma.bonusCreditPurchase.count({
@@ -118,7 +135,25 @@ export async function GET(request: NextRequest, routeContext: RouteContext) {
             orderBy: { createdAt: 'asc' },
             select: { createdAt: true },
           }),
+          // 지금 실제로 차감 가능한 lot 합 — getValidBonusCredits 와 같은 필터.
+          // (만료 시각이 지났지만 일일 만료 크론이 아직 안 돈 lot 은 제외)
+          prisma.bonusCreditPurchase.aggregate({
+            _sum: { remaining: true },
+            where: {
+              userId: id,
+              expired: false,
+              expiresAt: { gt: new Date() },
+              remaining: { gt: 0 },
+            },
+          }),
         ])
+
+        // 이 유저의 환불된 결제(전체 이력 — 표시 lot 과 무관하게 합계도 정확히).
+        const refunds = Array.from((await findPackRefunds()).values()).filter(
+          (r) => r.userId === id
+        )
+        const refundByPayment = new Map(refunds.map((r) => [r.paymentId, r]))
+        const refundedCredits = refunds.reduce((sum, r) => sum + (r.packCredits ?? 0), 0)
 
         // 여러 소스를 하나의 시간순 타임라인으로 병합 (최근 25개)
         const timeline = [
@@ -134,16 +169,21 @@ export async function GET(request: NextRequest, routeContext: RouteContext) {
             detail: '',
             at: c.createdAt.toISOString(),
           })),
-          ...recentPurchases.map((p) => ({
-            type: 'purchase',
-            // 실결제 여부는 source 기본값('purchase') 대신 stripePaymentId 로 판별.
-            label: p.stripePaymentId ? '구매' : `보너스(${p.source})`,
-            detail: `+${p.amount} 크레딧`,
-            at: p.createdAt.toISOString(),
-          })),
+          ...recentPurchases.map((p) => {
+            const refund = p.stripePaymentId ? refundByPayment.get(p.stripePaymentId) : undefined
+            return {
+              type: 'purchase',
+              // 실결제 여부는 source 기본값('purchase') 대신 stripePaymentId 로 판별.
+              label: p.stripePaymentId ? '구매' : `보너스(${p.source})`,
+              detail: `+${p.amount} 크레딧${
+                refund ? ` · 환불됨(${PACK_REFUND_REASON_LABEL[refund.reason]})` : ''
+              }`,
+              at: p.createdAt.toISOString(),
+            }
+          }),
           ...recentTx.map((tx) => ({
-            type: 'credit',
-            label: tx.type === 'CONSUME' ? '크레딧 소비' : '크레딧 적립',
+            type: tx.type === 'REVOKE' ? 'refund' : 'credit',
+            label: TX_TYPE_LABEL[tx.type] ?? tx.type,
             detail: `${tx.amount > 0 ? '+' : ''}${tx.amount} · ${tx.reason}`,
             at: tx.createdAt.toISOString(),
           })),
@@ -168,7 +208,12 @@ export async function GET(request: NextRequest, routeContext: RouteContext) {
                 // usedCredits 는 폐기된 frozen 컬럼이라 제외 — getCreditBalance/
                 // canUseCredits 와 동일한 bonus-only 정의로 맞춰 과금 로직과 어긋나지
                 // 않게 한다(직전엔 monthly @default(1) 만큼 +1 부풀려졌다).
-                usable: Math.max(0, credits.bonusCredits),
+                // 지금 쓸 수 있는 양 = min(원장 카운터, 유효 lot 합) — getCreditBalance 와
+                // 같은 정의. 만료 시각~만료 크론 사이엔 카운터가 부풀어 있다.
+                usable: Math.max(
+                  0,
+                  Math.min(credits.bonusCredits, validBonusAgg._sum.remaining ?? 0)
+                ),
                 bonusCredits: credits.bonusCredits,
                 totalBonusReceived: credits.totalBonusReceived,
               }
@@ -187,20 +232,28 @@ export async function GET(request: NextRequest, routeContext: RouteContext) {
           spend: {
             // 실결제로 받은 크레딧 총량.
             purchasedCredits: purchasedAgg._sum.amount ?? 0,
+            // 환불된 결제 건수·팩 크레딧(위 구매 크레딧·실결제 건수에 포함돼 있음).
+            refundedCount: refunds.length,
+            refundedCredits,
             // 소비 총량(양수로 노출). CONSUME amount 는 음수.
             consumedCredits: Math.abs(consumedAgg._sum.amount ?? 0),
             firstPurchaseAt: firstPurchase?.createdAt.toISOString() ?? null,
           },
           purchases: {
             paidCount: purchases,
-            recent: recentPurchases.map((p) => ({
-              amount: p.amount,
-              remaining: p.remaining,
-              source: p.source,
-              expired: p.expired,
-              createdAt: p.createdAt.toISOString(),
-              stripePaymentId: p.stripePaymentId,
-            })),
+            recent: recentPurchases.map((p) => {
+              const refund = p.stripePaymentId ? refundByPayment.get(p.stripePaymentId) : undefined
+              return {
+                amount: p.amount,
+                remaining: p.remaining,
+                source: p.source,
+                expired: p.expired,
+                createdAt: p.createdAt.toISOString(),
+                stripePaymentId: p.stripePaymentId,
+                refunded: Boolean(refund),
+                refundReason: refund ? PACK_REFUND_REASON_LABEL[refund.reason] : null,
+              }
+            }),
           },
           timeline,
         } as Record<string, unknown>)

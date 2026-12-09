@@ -38,6 +38,14 @@ vi.mock('@/lib/db/prisma', () => ({
     creditTransaction: { findMany: vi.fn(), aggregate: vi.fn() },
   },
 }))
+vi.mock('@/lib/admin/packRefunds', () => ({
+  findPackRefunds: vi.fn(async () => new Map()),
+  PACK_REFUND_REASON_LABEL: {
+    stripe_refund: 'Stripe 대시보드 환불',
+    admin_refund: '관리자 환불',
+    self_refund: '고객 셀프 환불',
+  },
+}))
 vi.mock('@/lib/auth/admin', () => ({ isAdminUser: vi.fn() }))
 vi.mock('@/lib/logger', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
@@ -47,6 +55,7 @@ import { GET } from '@/app/api/admin/users/[id]/route'
 import { getServerSession } from '@/lib/auth/session'
 import { prisma } from '@/lib/db/prisma'
 import { isAdminUser } from '@/lib/auth/admin'
+import { findPackRefunds } from '@/lib/admin/packRefunds'
 
 const adminSession = { user: { id: 'admin-1', email: 'admin@example.com' }, expires: '2099-12-31' }
 
@@ -104,9 +113,12 @@ function setupHappyPath() {
     },
   ] as any)
   // 신규: 구매·소비 집계 + 첫 결제 시각.
-  vi.mocked(prisma.bonusCreditPurchase.aggregate).mockResolvedValue({
-    _sum: { amount: 100 },
-  } as any)
+  // aggregate 2회: 실결제 구매 합(_sum.amount), 지금 차감 가능한 lot 합(_sum.remaining).
+  vi.mocked(prisma.bonusCreditPurchase.aggregate).mockImplementation(async (args: any) =>
+    args?._sum?.remaining
+      ? ({ _sum: { remaining: 150 } } as any)
+      : ({ _sum: { amount: 100 } } as any)
+  )
   vi.mocked(prisma.creditTransaction.aggregate).mockResolvedValue({
     _sum: { amount: -7 },
   } as any)
@@ -186,6 +198,64 @@ describe('GET /api/admin/users/[id]', () => {
     // 궁합 상담 라벨 매핑 확인
     expect(data.timeline.find((e: { type: string }) => e.type === 'counselor').label).toBe(
       '궁합 상담'
+    )
+  })
+
+  it('usable balance is the smaller of the ledger counter and the spendable lots', async () => {
+    setupHappyPath()
+    // 만료 시각이 지났지만 만료 크론 전인 lot 30 → 카운터 120 이지만 쓸 수 있는 건 90.
+    vi.mocked(prisma.bonusCreditPurchase.aggregate).mockImplementation(async (args: any) =>
+      args?._sum?.remaining
+        ? ({ _sum: { remaining: 90 } } as any)
+        : ({ _sum: { amount: 100 } } as any)
+    )
+    const data = (await (await call('u1')).json()).data
+    expect(data.credits).toMatchObject({ usable: 90, bonusCredits: 120 })
+    const validWhere = vi
+      .mocked(prisma.bonusCreditPurchase.aggregate)
+      .mock.calls.map((c) => c[0] as any)
+      .find((a) => a._sum.remaining)
+    expect(validWhere.where).toMatchObject({ userId: 'u1', expired: false })
+    expect(validWhere.where.expiresAt.gt).toBeInstanceOf(Date)
+  })
+
+  it('marks refunded packs and labels refund ledger rows as refunds, not accruals', async () => {
+    setupHappyPath()
+    vi.mocked(findPackRefunds).mockResolvedValueOnce(
+      new Map([
+        ['pi_1', { paymentId: 'pi_1', reason: 'admin_refund', userId: 'u1', packCredits: 100 }],
+        [
+          'pi_other',
+          { paymentId: 'pi_other', reason: 'self_refund', userId: 'someone-else', packCredits: 30 },
+        ],
+      ]) as any
+    )
+    vi.mocked(prisma.creditTransaction.findMany).mockResolvedValue([
+      {
+        createdAt: new Date('2026-06-02T09:00:00Z'),
+        amount: -80,
+        reason: 'admin_refund',
+        type: 'REVOKE',
+      },
+      {
+        createdAt: new Date('2026-06-01T09:00:00Z'),
+        amount: 2,
+        reason: 'counselor_stream_empty',
+        type: 'REFUND',
+      },
+    ] as any)
+    const data = (await (await call('u1')).json()).data
+    expect(data.purchases.recent[0]).toMatchObject({
+      stripePaymentId: 'pi_1',
+      refunded: true,
+      refundReason: '관리자 환불',
+    })
+    expect(data.spend).toMatchObject({ refundedCount: 1, refundedCredits: 100 })
+    const labels = data.timeline.map((e: any) => e.label)
+    expect(labels).toContain('회수·환불')
+    expect(labels).toContain('오류 환급')
+    expect(data.timeline.find((e: any) => e.detail.includes('admin_refund')).label).not.toBe(
+      '크레딧 적립'
     )
   })
 
