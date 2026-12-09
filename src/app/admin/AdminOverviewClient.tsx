@@ -16,7 +16,6 @@ interface Overview {
   readings: { total: number; today: number }
   credits: { outstanding: number }
   purchases: { total: number; today: number; last7d: number; last30d: number }
-  recentSignups: { id: string; email: string | null; name: string | null; createdAt: string }[]
   signupsDaily: { date: string; count: number }[]
 }
 

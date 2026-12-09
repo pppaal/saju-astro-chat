@@ -6,7 +6,8 @@
  * /admin 개요 페이지 전용 경량 집계. 기존 /api/admin/metrics 는 in-memory
  * 요청 지표(요청수/에러/레이턴시)라 회원수·결제 같은 DB 카운트가 없다.
  * comprehensive 는 섹션별 무거운 쿼리라 개요엔 과하다. 그래서 개요에 필요한
- * 숫자만 직접 prisma 로 집계해 한 번에 돌려준다.
+ * 숫자만 직접 prisma 로 집계해 한 번에 돌려준다. 화면이 쓰지 않는 개인정보
+ * (최근 가입자 이메일·이름 등)는 내려보내지 않는다 — 집계값만.
  */
 
 import { NextRequest } from 'next/server'
@@ -58,7 +59,6 @@ export const GET = withApiMiddleware(
         purchases7d,
         purchases30d,
         payingUsers,
-        recentSignups,
         signupRows,
       ] = await Promise.all([
         prisma.user.count({ where: realUserWhere }),
@@ -117,12 +117,6 @@ export const GET = withApiMiddleware(
         prisma.bonusCreditPurchase
           .groupBy({ by: ['userId'], where: { stripePaymentId: { not: null } } })
           .then((rows) => rows.length),
-        prisma.user.findMany({
-          where: realUserWhere,
-          orderBy: { createdAt: 'desc' },
-          take: 10,
-          select: { id: true, email: true, name: true, createdAt: true },
-        }),
         // 일별 가입 추이용: 최근 30일 신규 실회원의 가입일시.
         prisma.user.findMany({
           where: { AND: [realUserWhere, { createdAt: { gte: last30d } }] },
@@ -163,12 +157,6 @@ export const GET = withApiMiddleware(
           last7d: purchases7d,
           last30d: purchases30d,
         },
-        recentSignups: recentSignups.map((u) => ({
-          id: u.id,
-          email: u.email,
-          name: u.name,
-          createdAt: u.createdAt.toISOString(),
-        })),
         signupsDaily,
       } as Record<string, unknown>)
     } catch (err) {

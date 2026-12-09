@@ -201,12 +201,15 @@ describe('GET /api/admin/overview', () => {
       expect(payingWhere.where.stripePaymentId).toEqual({ not: null })
     })
 
-    it('serializes recent signups with ISO dates', async () => {
-      const data = (await (await GET(createRequest())).json()).data
-      expect(data.recentSignups).toHaveLength(2)
-      expect(data.recentSignups[0]).toMatchObject({ id: 'u1', email: 'a@b.com' })
-      expect(typeof data.recentSignups[0].createdAt).toBe('string')
-      expect(data.recentSignups[1].email).toBeNull()
+    it('returns aggregates only: no customer email or name in the payload', async () => {
+      const res = await GET(createRequest())
+      const text = await res.text()
+      expect(text).not.toContain('a@b.com')
+      expect(JSON.parse(text).data).not.toHaveProperty('recentSignups')
+      // 가입자 조회는 일별 버킷용 createdAt 만 고른다
+      for (const [args] of vi.mocked(prisma.user.findMany).mock.calls) {
+        expect((args as any).select).toEqual({ createdAt: true })
+      }
     })
 
     it('handles a zeroed-out instance', async () => {
@@ -230,7 +233,7 @@ describe('GET /api/admin/overview', () => {
       const data = (await res.json()).data
       expect(res.status).toBe(200)
       expect(data.users.total).toBe(0)
-      expect(data.recentSignups).toEqual([])
+      expect(data.signupsDaily).toHaveLength(30)
     })
   })
 

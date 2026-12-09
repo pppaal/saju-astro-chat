@@ -27,7 +27,6 @@ const OVERVIEW = {
   readings: { total: 9000, today: 17 },
   credits: { outstanding: 555 },
   purchases: { total: 99, today: 2, last7d: 11, last30d: 50 },
-  recentSignups: [],
   signupsDaily: [
     { date: '2026-05-22', count: 1 },
     { date: '2026-06-21', count: 3 },
