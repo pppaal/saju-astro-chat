@@ -18,3 +18,12 @@ export {
   type FlaggedComment,
   type ReplyStats,
 } from './replyStore'
+export {
+  autoHideDailyLimit,
+  autoHideEnabled,
+  autoHideMode,
+  autoHideVerdict,
+  type AutoHideMode,
+  type AutoHideRule,
+} from './autoHide'
+export { listHiddenComments, readHideCount, type HiddenComment } from './hiddenStore'

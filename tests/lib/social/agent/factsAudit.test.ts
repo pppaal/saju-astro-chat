@@ -78,9 +78,32 @@ describe('summarizeAction', () => {
     expect(line).not.toContain('Second line.')
   })
 
+  it('drafting helpers read as drafts for the owner to post or send by hand', () => {
+    expect(
+      summarizeAction('social.agent.draft_human_comments', 'threads', {
+        platform: 'threads',
+        comments: ['a', 'b', 'c'],
+      })
+    ).toBe('댓글 초안 3개 (쓰레드 · 직접 올리기용)')
+    expect(
+      summarizeAction('social.agent.draft_creator_outreach', '@moon.reader', {
+        platform: 'instagram',
+      })
+    ).toContain('크리에이터 DM 초안 @moon.reader')
+  })
+
   it('a kept pause says the owner stop stayed', () => {
     expect(
       summarizeAction('social.agent.pause', 'all', { kept_existing: true, until: null })
     ).toBeTruthy()
+  })
+
+  it('an admin unhide of a bot-hidden comment names the platform', () => {
+    expect(
+      summarizeAction('social.comment.unhide', 'threads:c1', {
+        platform: 'threads',
+        commentId: 'c1',
+      })
+    ).toBe('봇이 숨긴 댓글 숨김 해제 (쓰레드)')
   })
 })

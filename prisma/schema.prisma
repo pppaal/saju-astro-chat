@@ -574,6 +574,13 @@ model PageView {
   userId       String? // 로그인 상태일 때만 기록 (FK 없음 — 경량 로그)
   country      String? // x-vercel-ip-country 헤더 (있으면)
   device       String? // 거친 분류: mobile/tablet/desktop/bot
+  // 링크 꼬리표(UTM) — 허용 문자만·최대 64자(src/lib/analytics/utm.ts). 없으면 null.
+  utmSource    String?
+  utmMedium    String?
+  utmCampaign  String?
+  // 소셜 앱 인앱 브라우저: instagram | threads | facebook | none (UA 토큰, detectSocialInApp).
+  // null = 이 컬럼이 생기기 전 기록.
+  inApp        String?
 
   @@index([createdAt])
   @@index([visitorId, createdAt])

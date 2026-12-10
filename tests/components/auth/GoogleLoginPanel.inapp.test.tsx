@@ -42,6 +42,7 @@ vi.mock('@/i18n/I18nProvider', () => ({
 }))
 
 import GoogleLoginPanel from '@/components/auth/GoogleLoginPanel'
+import { LOGIN_INTENT_EVENT, readLoginIntent } from '@/lib/auth/loginIntent'
 
 const KAKAOTALK_UA =
   'Mozilla/5.0 (Linux; Android 13; SM-S908N) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120 Mobile Safari/537.36 KAKAOTALK 10.5.6'
@@ -160,5 +161,60 @@ describe('GoogleLoginPanel — in-app sign-in redirect', () => {
         expect(signIn).toHaveBeenCalledWith('google', { callbackUrl: '/dashboard' })
       })
     })
+  })
+})
+
+// 상단 "외부 브라우저로 열기" 배너(InAppBrowserNotice)는 페이지 진입이 아니라
+// 이 패널이 보내는 로그인 의도 신호로만 뜬다.
+describe('GoogleLoginPanel — login intent signal for the in-app notice', () => {
+  const seen: Array<ReturnType<typeof readLoginIntent>> = []
+  const onIntent = (e: Event) => seen.push(readLoginIntent(e))
+  beforeEach(() => {
+    cleanup()
+    i18nState.locale = 'ko'
+    seen.length = 0
+    vi.mocked(signIn).mockClear()
+    window.addEventListener(LOGIN_INTENT_EVENT, onIntent)
+  })
+  afterEach(() => {
+    cleanup()
+    window.removeEventListener(LOGIN_INTENT_EVENT, onIntent)
+  })
+
+  it('signals a panel intent when it opens inside an in-app browser', () => {
+    withUserAgent(KAKAOTALK_UA, () => {
+      act(() => {
+        render(<GoogleLoginPanel locale="ko" />)
+      })
+    })
+    expect(seen).toEqual([{ source: 'panel', force: false }])
+  })
+
+  it('signals nothing in a normal browser', () => {
+    withUserAgent(PLAIN_CHROME_UA, () => {
+      act(() => {
+        render(<GoogleLoginPanel locale="ko" />)
+      })
+      fireEvent.click(screen.getByRole('checkbox'))
+      fireEvent.click(screen.getByRole('button', { name: 'Google로 로그인' }))
+    })
+    expect(seen).toEqual([])
+  })
+
+  it('signals a forced intent before leaving for Google inside an in-app browser', () => {
+    withUserAgent(KAKAOTALK_UA, () => {
+      withLocation('https://app.example.com/', 'https://app.example.com', () => {
+        act(() => {
+          render(<GoogleLoginPanel locale="ko" callbackUrl="/dashboard" />)
+        })
+        fireEvent.click(screen.getByRole('checkbox'))
+        fireEvent.click(screen.getByRole('button', { name: 'Google로 로그인' }))
+      })
+    })
+    expect(seen).toEqual([
+      { source: 'panel', force: false },
+      { source: 'google', force: true },
+    ])
+    expect(signIn).not.toHaveBeenCalled()
   })
 })

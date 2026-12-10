@@ -64,10 +64,12 @@ import {
 import { SYSTEM_PROMPT } from './systemPrompt'
 import {
   AGENT_TOOL_SCHEMAS,
+  AUDITED_TOOLS,
+  HELPER_LLM_TOOLS,
+  TAINTING_TOOLS,
   AGENT_TOOLS,
   isAgentToolName,
   PROMPT_HASH,
-  WRITE_TOOLS,
   zodIssuePaths,
 } from './tools'
 import {
@@ -89,6 +91,11 @@ export const ROUTE_BUDGET_MS = 280_000
  * 몫(AGENT_MIN_STEP_WINDOW_MS)을 남기고 끝나므로 생성에 쓰는 창은 최소 약 125초.
  */
 export const GENERATE_MIN_WINDOW_MS = 200_000
+/**
+ * 초안 도우미(Claude 1회, 짧은 JSON)는 이만큼 남아야 시작한다 — 호출 창(약 60초) + 다음 모델 단계
+ * 몫(AGENT_MIN_STEP_WINDOW_MS). 모자라면 continue 로 미룬다.
+ */
+export const HELPER_MIN_WINDOW_MS = 140_000
 /** facts 메시지 여유분 (토큰 추정용 텍스트) — 실제 facts 는 1~2K 자 */
 const FACTS_ALLOWANCE_TEXT = 'x'.repeat(3000)
 export const MAX_TOOLS_PER_STEP = 8
@@ -506,16 +513,17 @@ function modelFailureCode(
 }
 
 /**
- * 이 대화가 플래그된 댓글을 읽었는가 — 히스토리(append-only)에 list_flagged_comments tool_use 가
- * 한 번이라도 있으면 true. 같은 응답 안의 병렬 호출도 포함한다(지금 실행 중인 assistant 메시지가
- * 이미 messages 에 있다). 한 번 오염되면 그 대화는 끝까지 오염 — 공개 글 도구는 새 대화에서.
+ * 이 대화가 신뢰 못 할 남의 텍스트를 읽었는가 — 히스토리(append-only)에 TAINTING_TOOLS
+ * (list_flagged_comments · draft_human_comments) tool_use 가 한 번이라도 있으면 true.
+ * 같은 응답 안의 병렬 호출도 포함한다(지금 실행 중인 assistant 메시지가 이미 messages 에
+ * 있다). 한 번 오염되면 그 대화는 끝까지 오염 — 공개 글 도구는 새 대화에서.
  */
 export function conversationSawUntrusted(messages: readonly ClaudeMessageParam[]): boolean {
   return messages.some(
     (m) =>
       m.role === 'assistant' &&
       Array.isArray(m.content) &&
-      m.content.some((b) => isToolUse(b) && b.name === 'list_flagged_comments')
+      m.content.some((b) => isToolUse(b) && isAgentToolName(b.name) && TAINTING_TOOLS.has(b.name))
   )
 }
 
@@ -590,7 +598,7 @@ async function runTools(s: RunState, step: number): Promise<void> {
           { issues }
         )
         summaryKo = toolErrorSummaryKo(errorCode)
-        if (WRITE_TOOLS.has(toolName)) {
+        if (AUDITED_TOOLS.has(toolName)) {
           await auditWriteTool(toolName, block.input, null, handlerCtx, 'invalid_input')
         }
       } else {
@@ -611,7 +619,7 @@ async function runTools(s: RunState, step: number): Promise<void> {
           content = errorToolResultJson('internal', 'The tool failed on the server.')
           summaryKo = toolErrorSummaryKo(errorCode)
         }
-        wrote = WRITE_TOOLS.has(toolName)
+        wrote = AUDITED_TOOLS.has(toolName)
       }
     }
 
@@ -689,6 +697,8 @@ async function maybeRunPendingTools(
   }
   const hasGenerate = blocks.some((b) => b.name === 'generate_drafts')
   if (hasGenerate && s.ctx.deadlineMs - Date.now() < GENERATE_MIN_WINDOW_MS) return 'deadline'
+  const hasHelper = blocks.some((b) => isAgentToolName(b.name) && HELPER_LLM_TOOLS.has(b.name))
+  if (hasHelper && s.ctx.deadlineMs - Date.now() < HELPER_MIN_WINDOW_MS) return 'deadline'
   await runTools(s, step)
   return 'ran'
 }

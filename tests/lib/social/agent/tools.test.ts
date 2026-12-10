@@ -1,6 +1,6 @@
 /**
  * 에이전트 도구 정의 (agent/tools.ts) — 캐시 접두사의 맨 앞이라 바이트가 고정돼야 한다.
- * 16개 이름순, strict, 모든 객체 스키마 additionalProperties:false + required = 전 속성,
+ * 19개 이름순, strict, 모든 객체 스키마 additionalProperties:false + required = 전 속성,
  * strict 가 지원하지 않는 수치·문자열 제약 없음, JSON 고정(해시 핀), zod 와 속성 집합 일치,
  * promptHash 는 설명이 바뀌면 바뀐다. 사용자·돈·비밀·삭제·답글 도구는 없다.
  */
@@ -12,7 +12,10 @@ import {
   AGENT_TOOLS,
   AGENT_TOOL_NAMES,
   AGENT_TOOL_SCHEMAS,
+  AUDITED_TOOLS,
+  HELPER_LLM_TOOLS,
   PROMPT_HASH,
+  TAINTING_TOOLS,
   WRITE_TOOLS,
   computePromptHash,
   isAgentToolName,
@@ -21,6 +24,9 @@ import {
 import { SYSTEM_PROMPT } from '@/lib/social/agent/systemPrompt'
 
 const EXPECTED_NAMES = [
+  'boost_pick',
+  'draft_creator_outreach',
+  'draft_human_comments',
   'edit_draft',
   'generate_drafts',
   'get_draft',
@@ -40,8 +46,9 @@ const EXPECTED_NAMES = [
 ]
 
 // AGENT_TOOLS 를 의도적으로 바꿨다면 이 값도 바꾼다 (기존 대화는 prompt_changed 로 닫힌다).
-// 2026-12-10 리뷰 수정: edit_draft 태그 문구(#tarot 태그 on tarot·null 이면 저장 태그를 5개로)로 다시 잰 값.
-const TOOLS_JSON_SHA256 = '00b63ea3d543da7f3b7c6331a1f390534637330c35a40f6fc6a37729624bf978'
+// 2026-12-10: 초안 도우미 3개(boost_pick·draft_creator_outreach·draft_human_comments)와
+// get_insights 지표(reach·saves·shares_per_1k·likes_per_1k)를 더해 다시 잰 값.
+const TOOLS_JSON_SHA256 = '449162aed3900a5af226e7d9662fc4aeb30cdd17ba06513ff49f616c1c178c05'
 
 type Schema = Record<string, unknown>
 
@@ -71,7 +78,7 @@ function allKeys(schema: unknown, out: Set<string> = new Set()): Set<string> {
 }
 
 describe('AGENT_TOOLS', () => {
-  it('has the 16 tools sorted by name', () => {
+  it('has the 19 tools sorted by name', () => {
     expect(AGENT_TOOLS.map((t) => t.name)).toEqual(EXPECTED_NAMES)
     expect([...AGENT_TOOL_NAMES]).toEqual(EXPECTED_NAMES)
     expect([...EXPECTED_NAMES].sort()).toEqual(EXPECTED_NAMES)
@@ -171,6 +178,21 @@ describe('AGENT_TOOLS', () => {
     expect(isAgentToolName('grant_credits')).toBe(false)
     expect(isAgentToolName(42)).toBe(false)
   })
+
+  it('drafting helpers are audited but are not write tools; pasted posts taint the conversation', () => {
+    expect([...HELPER_LLM_TOOLS].sort()).toEqual(['draft_creator_outreach', 'draft_human_comments'])
+    for (const t of HELPER_LLM_TOOLS) expect(WRITE_TOOLS.has(t)).toBe(false)
+    expect([...AUDITED_TOOLS].sort()).toEqual([...WRITE_TOOLS, ...HELPER_LLM_TOOLS].sort())
+    expect(AUDITED_TOOLS.has('boost_pick')).toBe(false) // 읽기 전용
+    expect([...TAINTING_TOOLS].sort()).toEqual(['draft_human_comments', 'list_flagged_comments'])
+  })
+
+  it('helper descriptions say they only draft and never post', () => {
+    const byName = Object.fromEntries(AGENT_TOOLS.map((t) => [t.name, t.description]))
+    for (const n of ['draft_human_comments', 'draft_creator_outreach', 'boost_pick']) {
+      expect(byName[n].toLowerCase()).toMatch(/never|nothing|not /)
+    }
+  })
 })
 
 describe('AGENT_TOOL_SCHEMAS (zod re-validation)', () => {
@@ -242,6 +264,48 @@ describe('AGENT_TOOL_SCHEMAS (zod re-validation)', () => {
     expect(
       p.get_insights.safeParse({ days: 2, platform: 'all', metric: 'views', limit: 5 }).success
     ).toBe(false)
+    expect(
+      p.get_insights.safeParse({ days: 7, platform: 'all', metric: 'shares_per_1k', limit: 5 })
+        .success
+    ).toBe(true)
+    expect(
+      p.get_insights.safeParse({ days: 7, platform: 'all', metric: 'clicks', limit: 5 }).success
+    ).toBe(false)
+  })
+
+  it('validates the drafting helper inputs', () => {
+    const p = AGENT_TOOL_SCHEMAS
+    expect(p.boost_pick.safeParse({ days: 7 }).success).toBe(true)
+    expect(p.boost_pick.safeParse({ days: 30 }).success).toBe(false)
+    expect(
+      p.draft_human_comments.safeParse({ platform: 'threads', post_text: 'A long enough post' })
+        .success
+    ).toBe(true)
+    expect(p.draft_human_comments.safeParse({ platform: 'threads', post_text: '' }).success).toBe(
+      false
+    )
+    expect(
+      p.draft_human_comments.safeParse({ platform: 'threads', post_text: 'x'.repeat(4001) }).success
+    ).toBe(false)
+    expect(
+      p.draft_human_comments.safeParse({ platform: 'tiktok', post_text: 'hello there' }).success
+    ).toBe(false)
+    const ok = {
+      handle: '@moon.reader_1',
+      platform: 'instagram',
+      niche: 'tarot readings for beginners',
+      free_credits: 30,
+    }
+    expect(p.draft_creator_outreach.safeParse(ok).success).toBe(true)
+    expect(p.draft_creator_outreach.safeParse({ ...ok, free_credits: null }).success).toBe(true)
+    expect(p.draft_creator_outreach.safeParse({ ...ok, handle: 'bad handle!' }).success).toBe(false)
+    expect(p.draft_creator_outreach.safeParse({ ...ok, handle: 'x'.repeat(31) }).success).toBe(
+      false
+    )
+    expect(p.draft_creator_outreach.safeParse({ ...ok, niche: 'ab' }).success).toBe(false)
+    expect(p.draft_creator_outreach.safeParse({ ...ok, free_credits: 0 }).success).toBe(false)
+    expect(p.draft_creator_outreach.safeParse({ ...ok, free_credits: 501 }).success).toBe(false)
+    expect(p.draft_creator_outreach.safeParse({ ...ok, free_credits: 2.5 }).success).toBe(false)
   })
 
   it('zodIssuePaths carries paths and codes only, never values', () => {

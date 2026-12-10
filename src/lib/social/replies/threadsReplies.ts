@@ -7,6 +7,8 @@
 //        (has_replies 인 댓글에 우리가 이미 답했는지 — Redis 클레임의 보조 확인)
 //   POST /{user-id}/threads  media_type=TEXT, text, reply_to_id → creation id
 //   POST /{user-id}/threads_publish creation_id                → 답글 id
+//   POST /{reply-id}/manage_reply  hide=true|false             (자동 숨김·어드민 숨김 해제 —
+//        최상위 답글만, 그 아래 답글도 함께 숨겨진다)
 //
 // 응답 필드는 전부 선택으로 파싱한다(문서 미검증 — SPEC §1.3). 권한 스코프:
 // threads_read_replies · threads_manage_replies. 에러는 classifyMetaError 로 분류해
@@ -223,4 +225,23 @@ export async function postThreadsReply(input: {
     if (pub.kind !== 'transient') break
   }
   return last
+}
+
+/**
+ * 우리 글에 달린 답글 숨김/해제 — POST /{reply-id}/manage_reply hide=true|false
+ * (threads_manage_replies). 삭제는 하지 않는다. 재시도 없음(호출자가 다음 실행에서).
+ */
+export async function setThreadsReplyHidden(input: {
+  replyId: string
+  token: string
+  hide: boolean
+}): Promise<MetaResult<{ success: boolean }>> {
+  if (!isSafeMetaId(input.replyId)) return classifyMetaError(400, null)
+  const r = await postForm(`${GRAPH}/${input.replyId}/manage_reply`, {
+    hide: input.hide ? 'true' : 'false',
+    access_token: input.token,
+  })
+  if (!r.ok) return r
+  const success = asRecord(r.data)?.success
+  return { ok: true, data: { success: success !== false } }
 }

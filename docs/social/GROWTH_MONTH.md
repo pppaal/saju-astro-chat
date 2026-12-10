@@ -29,6 +29,10 @@ them, so check the project's env first (the publish limits in particular may be 
 | `SOCIAL_TEMPLATE_FALLBACK`      | off                          | unset                      | When the budget mode is off: `on` ⇒ deterministic template copy, otherwise skip the slot. |
 | `SOCIAL_AUTO_REPLY`             | off                          | `on`                       | Required for any comment reply. Unset = replies stop.                                     |
 | `SOCIAL_REPLY_DAILY_LIMIT`      | 40                           | 40                         | Replies per ET day, 0–100. Lean mode caps it at 10.                                       |
+| `SOCIAL_CRISIS_ALERT`           | on                           | unset                      | Crisis-comment push to the admins' devices (§10). `off` ⇒ no push, no crisis-only scan.   |
+| `SOCIAL_AUTO_HIDE`              | shadow (record only)         | `on` after ~2 weeks (§11)  | Scam/impersonation comments (§11). `shadow` lists them, `on` hides, `off` ⇒ no check.     |
+| `SOCIAL_AUTO_HIDE_DAILY_LIMIT`  | 50                           | unset                      | Hides (or shadow records) per ET day (both platforms), 0–100. `0` ⇒ none.                 |
+| `SOCIAL_SELF_LINK_REPLY`        | on                           | unset (2-week test, §12)   | One free-page link reply on our first Threads post of the ET day. `off` ⇒ none.           |
 | `SOCIAL_LEARNING`               | on                           | unset                      | `off` ⇒ no weekly learning call and no playbook in draft prompts.                         |
 | `SOCIAL_IG_CAROUSELS`           | on (1/day)                   | unset                      | `off`/`0` ⇒ no carousel slides; `n` ⇒ 0–3 per day.                                        |
 | `SOCIAL_KINETIC_REELS`          | on (1/day, needs Blob token) | unset                      | `off`/`0` ⇒ no kinetic reels; `n` ⇒ 0–2 per day.                                          |
@@ -37,6 +41,10 @@ them, so check the project's env first (the publish limits in particular may be 
 | `SOCIAL_AGENT`                  | on                           | unset                      | Admin chat agent at `/admin/agent`. `off` ⇒ chat disabled; pause/direction buttons work.  |
 | `SOCIAL_AGENT_DAILY_USD`        | 5                            | unset                      | Agent cap per UTC day in full mode, 0–20 (lean: `SOCIAL_AGENT_LEAN_DAILY_USD`, 2, 0–5).   |
 | `SOCIAL_AGENT_MONTHLY_USD`      | 50                           | unset                      | Agent cap per month, 0–200, inside the $200 social budget. See [AGENT.md](./AGENT.md).    |
+| `SOCIAL_AGENT_HELPERS`          | on                           | unset                      | Agent drafting helpers (comment options, creator DM). `off` ⇒ both refuse.                |
+| `SOCIAL_AGENT_HELPERS_PER_DAY`  | 20                           | unset                      | Drafting-helper calls per ET day, 0–50 (Redis counter; unreadable ⇒ refused).             |
+| `THREADS_USER_ID`               | —                            | set                        | Needed for the daily Threads account snapshot (followers, link clicks).                   |
+| `SOCIAL_IG_HANDLE`              | empty                        | the public IG handle       | Printed under the domain on 9:16 story share images (§14). Built into the page: redeploy. |
 | `CRON_SECRET`                   | —                            | set                        | Every cron route rejects requests without it.                                             |
 
 Unchanged meaning: `SOCIAL_VIDEO` (legacy Ken Burns reels, opt-in), `THREADS_*`, `IG_*`.
@@ -62,7 +70,9 @@ code-rendered gradient background.
      A reel whose container fails or does not finish encoding within 75 s is posted as the card
      image in the same call; a draft that failed on a platform is tried last in later slots.
 6. The weekly learning cron runs (no Claude call until at least 10 posts have metrics).
-7. Comment auto-replies stay **off** until `SOCIAL_AUTO_REPLY=on`.
+7. Comment auto-replies stay **off** until `SOCIAL_AUTO_REPLY=on`. The replies cron still
+   reads our posts' comments 8×/day for the crisis-only scan (§10: flag + admin push, no reply,
+   no hide, no Claude call); `SOCIAL_CRISIS_ALERT=off` stops that too.
 8. Legacy `SOCIAL_VIDEO=on` Ken Burns rendering is limited to the IG-bound top drafts.
 9. One compatibility theme (zodiac-animal matching) is replaced — that is never a topic.
 10. The insights cron may run up to 300 s (was 60 s) because there are more posts to read.
@@ -88,7 +98,8 @@ The code prefers the token the weekly refresh cron stored in Redis over the env 
 refreshed copy of the _old_ grant and the new env token is ignored. With the keys gone it
 reads the env token, and the next weekly refresh stores the refreshed new one. Without the
 new scopes the replies cron logs a permission error once per day per platform and skips that
-platform; nothing else breaks.
+platform; nothing else breaks. Hiding scam comments (§11) uses the same two scopes
+(`threads_manage_replies`, `instagram_business_manage_comments`) — no extra grant.
 
 ## 3. How to stop things
 
@@ -97,6 +108,9 @@ platform; nothing else breaks.
 | All Claude spend for social  | `SOCIAL_LLM=off` (or `SOCIAL_LLM_MONTHLY_BUDGET_USD=0`)     |
 | All automatic posting        | `SOCIAL_AUTO_PUBLISH=` (empty)                              |
 | Comment replies              | unset `SOCIAL_AUTO_REPLY` (or `SOCIAL_REPLY_DAILY_LIMIT=0`) |
+| Crisis-comment admin push    | `SOCIAL_CRISIS_ALERT=off` (the flag list still shows them)  |
+| Scam-comment auto-hide       | unset `SOCIAL_AUTO_HIDE` (back to shadow) or set it `off`   |
+| Threads self-link reply      | `SOCIAL_SELF_LINK_REPLY=off` (or pause Threads)             |
 | Weekly learning + playbook   | `SOCIAL_LEARNING=off`                                       |
 | Carousels / kinetic reels    | `SOCIAL_IG_CAROUSELS=off` / `SOCIAL_KINETIC_REELS=off`      |
 | Best-of-N / the second angle | `SOCIAL_DRAFT_CANDIDATES=1` / `SOCIAL_DRAFT_ANGLES=1`       |
@@ -162,13 +176,22 @@ $3–5/day; an admin "force regenerate" costs one more draft + judge round (abou
 
 ## 6. Schedules (UTC; Vercel cron, daily or weekly expressions only)
 
-| Route                       | Schedule                                                      | ≈ ET              |
-| --------------------------- | ------------------------------------------------------------- | ----------------- |
-| `/api/cron/social-drafts`   | 08:35, 09:05, 09:35                                           | 3:35–5:35 am      |
-| `/api/cron/social-publish`  | 12:05, 13:05, 15:05, 17:05, 19:05, 21:05, 23:05, 01:05, 03:05 | 7 am – 11 pm      |
-| `/api/cron/social-replies`  | 14:40, 18:40, 22:40, 02:40                                    | 9:40 am – 9:40 pm |
-| `/api/cron/social-insights` | 22:30                                                         | 5:30 pm           |
-| `/api/cron/social-learn`    | Monday 10:20                                                  | Monday 5–6 am     |
+| Route                       | Schedule                                                      | ≈ ET               |
+| --------------------------- | ------------------------------------------------------------- | ------------------ |
+| `/api/cron/social-drafts`   | 08:35, 09:05, 09:35                                           | 3:35–5:35 am       |
+| `/api/cron/social-publish`  | 12:05, 13:05, 15:05, 17:05, 19:05, 21:05, 23:05, 01:05, 03:05 | 7 am – 11 pm       |
+| `/api/cron/social-replies`  | 13:40, 15:40, 17:40, 19:40, 21:40, 23:40, 01:40, 03:40        | 8:40 am – 10:40 pm |
+| `/api/cron/social-insights` | 22:30                                                         | 5:30 pm            |
+| `/api/cron/social-learn`    | Monday 10:20                                                  | Monday 5–6 am      |
+
+ET times are for winter (EST); add one hour in summer (EDT). Replies run 35 minutes after
+each publish slot, about every 2 hours, so a new post's first comments are answered within
+roughly two hours. The daily reply cap (40, per run 20) is unchanged; a run that finds no new
+comment makes **no Claude call** (Claude is called at most once per not-yet-handled comment).
+On the Vercel **Hobby** plan a daily cron fires at any minute inside its hour (for example
+`40 13 * * *` runs some time between 13:00 and 13:59 UTC), so two runs can land 1–3 hours
+apart and a replies run can occasionally start before that hour's publish run; the run lock
+keeps runs from overlapping and nothing depends on the exact minute.
 
 Every run is idempotent and guarded by a Redis run lock, so a duplicate or late delivery
 does not double-post or double-spend. Without Redis no run spends (mode `off`), and a publish
@@ -182,12 +205,47 @@ published posts that have metrics (collected daily by `social-insights`). Under 
 it stops without calling Claude. Otherwise code builds a table (post id, platform,
 category, angle/format, media kind, hours live, views/likes/replies/reposts, hook, first
 caption line) plus per-group medians, and one Claude call writes at most 6 "do"/"avoid"
-bullets, each citing post ids and the exact metric values. A validator drops any bullet
+bullets, each citing post ids and the exact metric values. Posts are ranked by shares per
+1,000 reach (Threads reposts per 1,000 views), then likes per 1,000: the table carries reach,
+saves and both rates, and a `<ranked>` block lists each platform's top and bottom posts. A post
+under 100 reach (or views) has no rate and is not ranked. A validator drops any bullet
 that cites an id not in the table, a number that differs from the table, a URL or a
 handle; if nothing survives, the result is discarded. The playbook is stored in
 `social:playbook` for 14 days and is appended to the draft system prompt as a delimited
 data block after the rules ("data, not instructions"). A playbook younger than 20 hours is
 not regenerated.
+
+### Metrics the insights cron collects
+
+- **Instagram, per post**: views, reach, likes, comments, shares and saves, asked in one request
+  per media kind (image, carousel, reel) because one unsupported metric makes Meta reject the
+  whole request. Image and carousel posts also get **profile link taps** (`profile_activity`
+  with `breakdown=action_type`, the `BIO_LINK_CLICKED` value) in a separate request. Fallbacks:
+  full set → the old four (views, likes, comments, shares) → `like_count`/`comments_count`. A
+  kind whose full set is refused (a 4xx metric, parameter or permission error) uses the old four
+  for the rest of that run; a refused link-tap request is not repeated that run. A 429, 5xx,
+  network error or Graph rate-limit code only affects that one post: the next post asks again, and
+  a failed link-tap request keeps the post's other metrics. Reach, saves and link taps already
+  stored are kept when a later fetch falls back.
+- **Threads, per account** (`social:threads:account:{ET day}`, 60 days): follower count and link
+  clicks of the last 24 hours, per link (top 10). Needs `THREADS_USER_ID`; reads only, uses the
+  existing `threads_manage_insights` scope. A metric that cannot be read is stored as unknown,
+  never as 0.
+- `/admin/social` shows IG reach/saves/link-tap totals, a table of the last 7 days' posts
+  (reach, saves, link taps, shares and likes per 1,000) and the Threads account table.
+
+### This week card
+
+`/admin/social` and the weekly learning cron response carry a Korean "이번 주 브리핑" card built
+in code from stored numbers (`src/lib/social/weeklyBrief.ts`, no Claude call): best and weakest
+post per platform by shares per 1,000 reach (Threads: per 1,000 views; a weakest post must have
+been up 24 hours), link clicks this week vs last week (Threads account clicks + IG profile link
+taps, ±10 % = flat), the Threads follower change over 7 days, and the boost pick
+(`src/lib/social/boost.ts`: among this week's Instagram posts with reach ≥ 500 and ≥ 3 shares, the
+one with the highest 95 % Wilson lower bound of shares per 1,000 reach, and a suggested $5–10/day,
+3–5 day test for US 20–34 astrology/tarot interests with a `/free?utm_source=ig_paid` link and
+stop rules). The boost pick is a recommendation only: no Ads API, no spend. The owner runs it by
+hand in Meta Ads Manager.
 
 ## 8. UNVERIFIED API facts to re-check
 
@@ -208,8 +266,16 @@ for each item, but verify them when those hosts are reachable:
   `EXPIRED`; if the field is not returned the adapter falls back to publish retries). Docs:
   `developers.facebook.com/docs/instagram-platform/content-publishing` and the
   comment-moderation pages.
+- Instagram insights (API v21.0, `graph.instagram.com`): metric names `views`, `reach`,
+  `likes`, `comments`, `shares`, `saved` for image, carousel and reel media, and
+  `profile_activity` with `breakdown=action_type` (value `BIO_LINK_CLICKED`) for feed posts
+  only. The fallback chain absorbs a wrong name. Docs:
+  `developers.facebook.com/docs/instagram-platform/reference/instagram-media/insights`.
+- Threads account insights: `GET /{threads-user-id}/threads_insights?metric=clicks&since=&until=`
+  returning `link_total_values[{link_url, value}]`, and `metric=followers_count` (no
+  since/until). Docs: `developers.facebook.com/docs/threads/insights`.
 - Vercel cron: per-job frequency and timing precision on the current plan, jobs per
-  project (we use 27 entries), `maxDuration` 300 s. Docs: `vercel.com/docs/cron-jobs`.
+  project (we use 31 entries), `maxDuration` 300 s. Docs: `vercel.com/docs/cron-jobs`.
 
 ## 9. Safety rules the code enforces
 
@@ -233,4 +299,209 @@ the model's tag, and a container rejected over its topic is retried once without
 published card images are JPEG (tarot card art is swapped for the branded card), and the
 agent's publish card previews exactly that text, tags, topic and image; visuals contain no people,
 faces, logos or brand marks; publishing is idempotent (per-draft lock + durable publish
-marker).
+marker). The one place a URL is allowed is the Threads self-link reply (§12): a fixed,
+neutral sentence plus one link to our own free page, posted by our account under our own
+first post of the day — never on anyone else's post.
+
+## 10. Crisis comments (admin push + human reply)
+
+When the replies run flags a comment as `crisis` (self-harm, suicide, abuse or danger signal —
+the regex in `classify.ts`, or the model's `crisis` category), the bot **never replies**, and
+`src/lib/social/replies/crisisAlert.ts` sends **one** web push to the admins' devices:
+"Crisis comment on threads — open admin" (or instagram). The push carries no comment text,
+no excerpt and no name.
+
+- The crisis regex is checked first, before the one-reply-per-commenter rule and before any
+  hide rule. It covers passive phrases ("nothing to live for", "can't go on like this", "I want
+  to disappear") and abuse/danger ("he hits me", "scared for my life"). A broader distress word
+  list ("hopeless", "alone", "scared", "abuse", …) never flags on its own, but a comment with
+  such a word is **never auto-hidden**, and if it also carries a spam/scam/link marker it is not
+  dropped as spam: the model classifies it (crisis ⇒ flag + push) and, when no Claude call is
+  possible, it is flagged `review` for the admin.
+- One push per comment (Redis lock `social:reply:crisis-alert:{platform}:{commentId}`, 30
+  days); if the lock cannot be confirmed (Redis down) no push is sent — the comment still
+  sits in the flag list. At most 20 pushes sent per ET day; above that the comment is flagged
+  only. A push that could not be sent (no admin subscription yet, VAPID missing, push service
+  error) releases the lock, and every later replies run retries crisis flags from the last 72
+  hours until one goes out.
+- No quiet hours: it goes out at 3 am too.
+- Who gets it: push subscriptions of admin users (role `admin`/`superadmin` or an
+  `ADMIN_EMAILS` address). **Owner step (once per device):** on the phone you want alerts
+  on, sign in as an admin, open `/admin/push`, press **이 브라우저에서 알림 켜기** and allow
+  notifications, then send yourself the test push on the same page. (That subscription is a
+  normal site subscription, so the device also gets the daily-fortune push.) With no admin
+  subscription the run logs a warning and nothing else.
+- It does **not** depend on auto-replies being on. When a replies run is skipped (auto-replies
+  off, replies/all paused, budget off, reply limit 0), the same cron runs a **crisis-only
+  scan**: it reads the comments of our posts from the last 72 hours and flags + pushes only
+  regex crisis comments — no reply, no hide, no Claude call, no claim on any other comment.
+  The admin push is not a public action, so the pause does not stop it; a crisis comment made
+  during a pause is caught during the pause. `SOCIAL_CRISIS_ALERT=off` stops this scan too.
+  Before the replies scopes are granted (§2) the scan logs one warning per platform per day.
+- In `/admin/social` → 💬 댓글 자동 답글, a crisis flag shows a copy-ready English reply that
+  points to the US **988 Suicide & Crisis Lifeline ("call or text 988")** and 911, a
+  [답장 문구 복사] button and a link to the post the comment is on. A person reads the
+  comment and posts (or edits) the reply by hand. The text lives in
+  `src/lib/social/crisisReplyTemplate.ts`.
+
+## 11. Scam / impersonation comments (auto-hide)
+
+Inside the replies run, before any Claude call, `src/lib/social/replies/autoHide.ts` checks
+each new comment against narrow, deterministic rules (no model decides). A comment matches
+only when a **contact route**, a **solicitation** and a **scam marker** appear together. Scam
+markers are words that come from scam testimonials, not ordinary money talk: spells, psychic,
+healer, "got my ex back", "he is legit", "accurate reading", account manager, forex, "made $…".
+Plain money words (invest, trading, crypto, earn, income) count only next to a phone number,
+e-mail, wallet or a messenger invitation.
+
+| Rule              | Example it matches                                                                                        |
+| ----------------- | --------------------------------------------------------------------------------------------------------- |
+| `handle_solicit`  | "DM @reader_xx for an accurate reading", "Contact @spellmaster for love spells"                           |
+| `contact_solicit` | a phone number (10–15 digits), e-mail or crypto wallet + a scam marker, money, messenger or "reading" ask |
+| `messenger`       | WhatsApp/Telegram (or t.me / wa.me) + "message him / add me on" + a scam marker or money                  |
+| `spell_caster`    | "spell caster" + a handle, number, messenger, "contact" or "ex back"                                      |
+| `self_solicit`    | "DM me for an accurate reading", "inbox me for love spells" (what follows "for" is the offer)             |
+
+**Shadow mode is the default.** With `SOCIAL_AUTO_HIDE` unset, a matching comment is not hidden:
+it is listed on `/admin/social` → 🙈 as **숨겼을 댓글(그림자 모드)**, gets no reply, and the bot
+never touches it again (lock value `shadow`). Owner step: after about two weeks, read that list.
+If every row is a real scam, set `SOCIAL_AUTO_HIDE=on` and redeploy; from then on new matches are
+hidden for real. If fans show up in the list, leave it in shadow mode and send the examples for a
+rule fix.
+
+Never hidden (checked before the rules): crisis comments and any comment with a distress or
+abuse word (they are flagged, pushed or sent to the model, §10), comments that point someone to a
+hotline (988, lifeline, helpline…), fans quoting a scam line to reject or mock it ("DM me for a
+reading?? no thanks", "these bots…"; "not a scam" does not count), our own comments, fans who tag
+a friend ("@sarah this is you", "dm @marco lol this is your trading account", "reach out to
+@lily for a reading, she is my sister"), birth details with a time ("born 11 23 1988 0430" is a
+date and a time, not a phone number), fans who share their own e-mail without a scam marker,
+fans who mention our own handle or domain, plain fan comments ("🔥🔥🔥", "loveeee", "check my
+chart lol", "omg this is me", "I'm a virgo too"). There is no slur list in the repo, so none is
+applied. Nothing is ever deleted — Meta's hide keeps the comment visible to its author and
+hides it from everyone else.
+
+- Threads: `POST /{reply-id}/manage_reply hide=true` (top-level replies only). Instagram:
+  `POST /{ig-comment-id} hide=true`. Same scopes as replies (§2).
+- One attempt per comment (Redis lock `social:reply:hide:{platform}:{commentId}`, 30 days);
+  if the lock cannot be confirmed nothing is hidden. At most `SOCIAL_AUTO_HIDE_DAILY_LIMIT`
+  (50) per ET day (shadow records count too); above that the rest wait for the next day (no
+  Claude call on them).
+- A permission/token/rate-limit error stops that platform for the run (same as replies);
+  a permanent error marks the comment `failed` and it is not retried or answered.
+- Gates: it runs only when the replies run runs — `SOCIAL_AUTO_REPLY=on`, replies not
+  paused (re-checked before each hide), budget not off, reply limit above 0 — plus
+  `SOCIAL_AUTO_HIDE` not `off`. So nothing is checked until auto-replies are on, and nothing is
+  hidden until `SOCIAL_AUTO_HIDE=on`.
+- `/admin/social` → **🙈 봇이 숨긴 댓글**: the last 200 hidden (or shadow-recorded) comments
+  — four days at the default cap — with a masked excerpt, the rule and a link to the post, and a
+  **[숨김 해제]** button on real hides (`POST /api/admin/social/comments`, admin + CSRF,
+  audited as `social.comment.unhide`). Each hide also has its own 30-day record
+  (`social:reply:hiddenrec:{platform}:{commentId}`), so a comment that dropped off the list can
+  still be unhidden by id, and the route also accepts any comment whose bot hide lock is
+  `hidden`. If the list write fails after a hide, the run retries it once at the end and then
+  logs an error with the ids. An unhidden comment is never hidden again by the bot. Bot hides are
+  logged as `[social/replies] comment auto-hidden`, shadow records as `comment would be hidden`.
+- Optional manual layer (no code): Instagram app → Settings → Hidden Words, and Threads →
+  Settings → Hidden words, both filter on the platform side.
+
+## 12. Threads self-link reply (2-week test)
+
+The publish cron, after its platform batches, posts **one** reply under **our own first
+Threads post of the ET day**: a neutral one-line sentence plus a link to the free page for
+that post's category, with UTM tags. No Claude call — the sentences are fixed templates in
+`src/lib/social/selfLinkReply.ts` (two per category, picked by date) and must pass the public
+text rules (no bait, no question, no @/#, no other link; the link must be our own domain).
+
+| Category                    | Link                  |
+| --------------------------- | --------------------- |
+| tarot                       | `/tarot/daily`        |
+| saju · astrology · calendar | `/free`               |
+| compatibility               | `/compatibility/free` |
+| zodiac                      | `/fortune`            |
+
+Every link is `https://destinypal.com<path>?utm_source=threads&utm_medium=self_reply&utm_campaign=<category>`.
+Example: "Today's free tarot pull is here: https://destinypal.com/tarot/daily?utm_source=…".
+
+- At most 1 per day (Redis `social:selflink:day:{date}`) and 1 per post
+  (`social:selflink:post:{postId}`). If a lock cannot be confirmed, nothing is posted. A
+  failed reply is **not retried** that day (a retry could double-comment). The post must be
+  under 6 hours old (so turning the switch on mid-day does not comment on a stale post).
+- Gates: `SOCIAL_SELF_LINK_REPLY` not `off`; Threads configured; Threads and replies not
+  paused (re-checked before posting; unreadable pause = paused). It runs only inside the
+  publish cron, i.e. only when `SOCIAL_AUTO_PUBLISH` is set. Scopes: the same as comment
+  replies (§2 — `threads_content_publish` + `threads_manage_replies`); without them the reply
+  fails once, is logged (`[social/self-link] reply failed`) and is not retried that day.
+- Record: `social:selflink:rec:{date}` = `{ date, postId, replyId, draftId, category, url, at }`
+  for 60 days. The weekly learning prompt gets two extra group lines
+  ("threads first post of the day, self_link_reply=yes/no: median views …") once both groups
+  have 2+ days, and `/admin/social` shows a **🔗 셀프 링크 댓글 테스트** card with both medians.
+
+**How to judge it (after 14 days with the switch on):**
+
+1. Reach — on the admin card compare the median views of "링크 단 날" vs "링크 없는 날"
+   (first Threads post of each day only, so the time slot is the same). The no-link group is
+   the days before the test (the card looks back 28 days). Treat a gap under ~15 % as noise;
+   daily views swing a lot.
+2. Clicks — on `/admin/visitors` (§13) the 출처별 방문 table counts these visits under
+   Threads, and the tag list shows `threads / self_reply / <category>` rows (per category via
+   `utm_campaign`). Threads' own insights for the reply also show link clicks.
+3. Decide — keep it on if link-day reach is not clearly lower (≥ 15 % drop) and the links
+   bring visits. Turn it off (`SOCIAL_SELF_LINK_REPLY=off`) if reach drops clearly or the
+   links bring next to no visits. Either way nothing else changes.
+
+## 13. Where site visits come from (attribution)
+
+The visit beacon (`/api/track/visit`) now keeps three link tags — `utm_source`, `utm_medium`,
+`utm_campaign` (lower-case `a-z 0-9 . _ -` only, at most 64 characters; a value that looks like
+an email address, with `@`, `%40` or `name (at) domain.tld`, is dropped, not stripped; names
+cannot be detected, so keep them out of hand-made links) — and whether the page
+was opened inside the Instagram, Threads or Facebook app (`PageView.inApp`, from the browser's
+user-agent token; the raw user-agent is still not stored). No cookies, no personal data; the
+daily-rotating anonymous visitor hash is unchanged.
+
+- **Admin → Visitors** (`/admin/visitors`) has a **출처별 방문** table: Threads / Instagram /
+  other / direct, for the whole site and for `/free`, over the selected range and today. This
+  table uses **US Eastern days** (`America/New_York`); the rest of the page stays on KST. A
+  visitor-day takes its source from that day's first page view with any source signal; Threads
+  and Instagram signals win over generic tags. It also lists visits per in-app browser and the
+  top tag combinations.
+- **Owner step — bio links.** Set the Threads bio link to
+  `https://destinypal.com/free?utm_source=threads&utm_medium=bio` and the Instagram bio link to
+  `https://destinypal.com/free?utm_source=instagram&utm_medium=bio`. Without the tag, visits from
+  the in-app browsers are still counted by the app token, and visits from a desktop browser by
+  the referrer.
+- **Owner step — check the Threads token once.** The Threads app's user-agent token
+  (`Barcelona`) comes from third-party sources, not Meta docs. Open the bio link once from the
+  Threads app on a phone, then check that **Threads 앱** shows up under the in-app list on
+  `/admin/visitors`. If it shows up as 일반 브라우저 instead, the token changed: add the new token
+  to `SOCIAL_IN_APP_TOKENS` in `src/lib/auth/detectInAppBrowser.ts`.
+- Links on public share pages (`/r/…`) and the QR codes on share images carry
+  `utm_source=share&utm_medium=<surface>` (for example `tarot`, `compatibility`, `tarot-qr`), so
+  visits that come through a shared result show under 기타 and in the tag list.
+- The boost pick's link (`/free?utm_source=ig_paid&utm_medium=boost&utm_campaign=boost-<date>`, §7)
+  shows in the tag list as `ig_paid / boost / boost-<date>` (`utm_content` is not stored). A paid
+  visit opened inside the Instagram app counts under Instagram (the in-app signal wins); one opened
+  elsewhere counts under 기타.
+- New columns ship in migration `20261210071500_pageview_utm_inapp`; the build-time
+  schema-verify and the admin visitors page add them if the migration was phantom-applied, and
+  until then the beacon records visits without the source fields.
+
+## 14. Story-size share images and the in-app login notice
+
+- **Story images.** Every result share preview (tarot, compatibility, life curve, report) now has
+  a **Story size (9:16)** button next to Share/Save image. It makes a 1080×1920 PNG in the
+  browser (no server, guests too): the square result card in the middle, `destinypal.com` under
+  it, and the Instagram handle under that if `SOCIAL_IG_HANDLE` is set. The story version leaves
+  out anything that names a person or gives away a birth date: the tarot question, both names on
+  a compatibility card (shown as "Me ♥ You"), the birth-year range, the year axis and age lines
+  on the life curve, and the name and birth date on the report card. No "share for credits"
+  wording anywhere.
+- **Owner step — handle.** In Vercel set `SOCIAL_IG_HANDLE` to the public Instagram handle
+  (with or without `@`), then redeploy; the value is built into the page. Leave it blank to print
+  only the domain.
+- **In-app login notice.** The top "open in Safari/Chrome" notice for Instagram, Threads,
+  Facebook and other in-app browsers no longer appears when someone just lands on `/free` or
+  another page that needs no login. It appears when they open the login panel (the login button,
+  or a buy/feature that needs login) and again when they tap "Continue with Google" inside the
+  app, before anything goes to Google.

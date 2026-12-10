@@ -78,5 +78,14 @@ export function createFakeRedisModule(f: FakeRedis) {
     },
     cacheMGetNumbersStrict: async (keys: string[]) =>
       f.up ? keys.map((k) => Number(f.store.get(k) ?? 0)) : null,
+    cacheIncr: async (key: string, ttl?: number) => {
+      if (!f.up || f.failWrites.has(key)) return null
+      const v = Number(f.store.get(key) ?? 0) + 1
+      f.store.set(key, v)
+      if (ttl) f.ttls.set(key, ttl)
+      return v
+    },
+    cacheMGetNumbers: async (keys: string[]) =>
+      keys.map((k) => (f.up ? Number(f.store.get(k) ?? 0) : 0)),
   }
 }

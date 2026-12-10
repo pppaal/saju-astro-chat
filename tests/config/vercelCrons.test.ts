@@ -59,7 +59,7 @@ describe('vercel.json crons — Hobby-safe expressions', () => {
     }
   })
 
-  it('total entries ≤ 40 (older Pro limit; 27 after the social growth change)', () => {
+  it('total entries ≤ 40 (older Pro limit; 31 after replies went to every ~2 hours)', () => {
     expect(crons.length).toBeLessThanOrEqual(40)
   })
 
@@ -84,10 +84,29 @@ describe('vercel.json crons — social schedules', () => {
     expect(expected).toHaveLength(9)
   })
 
-  it('social-replies: 4×/day', () => {
-    expect(schedulesFor('/api/cron/social-replies')).toEqual(
-      ['40 14 * * *', '40 18 * * *', '40 22 * * *', '40 2 * * *'].sort()
+  it('social-replies: 8×/day, every ~2 hours ≈ 8:40am–10:40pm ET (EST), at :40', () => {
+    const replies = schedulesFor('/api/cron/social-replies')
+    expect(replies).toEqual(
+      [
+        '40 13 * * *',
+        '40 15 * * *',
+        '40 17 * * *',
+        '40 19 * * *',
+        '40 21 * * *',
+        '40 23 * * *',
+        '40 1 * * *',
+        '40 3 * * *',
+      ].sort()
     )
+    // 발행(:05)과 같은 분에 겹치지 않는다 — 같은 시각 항목이 없다.
+    const publish = new Set(schedulesFor('/api/cron/social-publish'))
+    for (const r of replies) expect(publish.has(r)).toBe(false)
+    // 미국 동부(EST = UTC-5) 기준 오전 8시 ~ 밤 11시 안.
+    for (const r of replies) {
+      const et = (Number(r.split(' ')[1]) + 24 - 5) % 24
+      expect(et, r).toBeGreaterThanOrEqual(8)
+      expect(et, r).toBeLessThanOrEqual(22)
+    }
   })
 
   it('social-learn: weekly on Monday', () => {
@@ -97,10 +116,7 @@ describe('vercel.json crons — social schedules', () => {
   it('unchanged entries stay exactly as they were', () => {
     const unchanged: Array<[string, string]> = [
       ['/api/cron/reset-credits', '0 15 * * *'],
-      ['/api/cron/daily-fortune', '0 22 * * *'],
       ['/api/cron/reconcile-activity', '0 17 * * *'],
-      ['/api/cron/keyday-push', '10 22 * * *'],
-      ['/api/cron/winback-push', '0 4 * * *'],
       ['/api/cron/anomaly-check', '0 6 * * *'],
       ['/api/cron/threads-token-refresh', '30 20 * * 1'],
       ['/api/cron/ig-token-refresh', '40 20 * * 1'],
@@ -108,5 +124,27 @@ describe('vercel.json crons — social schedules', () => {
       ['/api/cron/indexnow', '30 22 * * *'],
     ]
     for (const [p, s] of unchanged) expect(schedulesFor(p), p).toEqual([s])
+  })
+})
+
+describe('vercel.json crons — push schedules (US audience)', () => {
+  // 영어 전용·미국 대상 — 운세·큰 날 푸시는 미국 동부 아침(13:00/13:10 UTC = 8–9am ET),
+  // 윈백은 미국 낮(17:00 UTC = 12–1pm ET). 예전 22:00/22:10/04:00 UTC 는 한국 시간 기준이었다.
+  it('daily-fortune 13:00, keyday-push 13:10, winback-push 17:00 UTC', () => {
+    expect(schedulesFor('/api/cron/daily-fortune')).toEqual(['0 13 * * *'])
+    expect(schedulesFor('/api/cron/keyday-push')).toEqual(['10 13 * * *'])
+    expect(schedulesFor('/api/cron/winback-push')).toEqual(['0 17 * * *'])
+  })
+
+  it('morning pushes land between 5am and 10am in every continental US zone', () => {
+    // EST(-5)/EDT(-4) … PST(-8)/PDT(-7) — 시각만 본다(분 무시).
+    for (const p of ['/api/cron/daily-fortune', '/api/cron/keyday-push']) {
+      const hourUtc = Number(schedulesFor(p)[0].split(' ')[1])
+      for (const offset of [-4, -5, -6, -7, -8]) {
+        const local = (hourUtc + offset + 24) % 24
+        expect(local, `${p} @ UTC${offset}`).toBeGreaterThanOrEqual(5)
+        expect(local, `${p} @ UTC${offset}`).toBeLessThanOrEqual(10)
+      }
+    }
   })
 })

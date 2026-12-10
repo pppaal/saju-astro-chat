@@ -3,11 +3,15 @@
 import { useEffect, useRef } from 'react'
 import { usePathname } from 'next/navigation'
 import { isAdminPath } from './isAdminPath'
+import { readUtmParams } from '@/lib/analytics/utm'
 
 /**
  * 익명 방문 비콘 — 페이지 전환마다 /api/track/visit 로 pathname 을 보낸다.
  * 서버가 일별 회전 해시로 익명 집계(쿠키·PII 없음)하므로 동의와 무관하게
  * 동작한다. best-effort: 실패해도 무시.
+ *
+ * 주소에 링크 꼬리표(utm_source/medium/campaign)가 있으면 그 원시 값도 함께 보낸다
+ * (서버가 허용 문자·64자로 정제). 다른 쿼리 값은 보내지 않는다.
  *
  * GA/Clarity 와 달리 1st-party 라 어드민 '방문자' 탭에서 직접 본다.
  */
@@ -24,11 +28,12 @@ export function VisitorBeacon() {
     lastSent.current = pathname
 
     const referrer = typeof document !== 'undefined' ? document.referrer : ''
+    const utm = typeof window !== 'undefined' ? readUtmParams(window.location.search) : {}
     try {
       void fetch('/api/track/visit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ path: pathname, referrer }),
+        body: JSON.stringify({ path: pathname, referrer, ...utm }),
         keepalive: true,
         cache: 'no-store',
       }).catch(() => {})

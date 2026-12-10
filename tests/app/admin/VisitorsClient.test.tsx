@@ -185,4 +185,56 @@ describe('VisitorsClient', () => {
     // ListCard + device empty states.
     expect(screen.getAllByText('데이터 없음').length).toBeGreaterThan(0)
   })
+
+  it('renders the by-source breakdown (US Eastern) for the site and /free', async () => {
+    fetchOnce({
+      data: {
+        ...VISITORS,
+        bySource: {
+          timeZone: 'America/New_York',
+          fromDay: '2026-11-11',
+          today: '2026-12-10',
+          site: { threads: 12, instagram: 7, other: 4, direct: 30 },
+          free: { threads: 9, instagram: 5, other: 1, direct: 2 },
+          todaySite: { threads: 3, instagram: 1, other: 0, direct: 5 },
+          todayFree: { threads: 2, instagram: 1, other: 0, direct: 0 },
+          inApp: [
+            { app: 'threads', visits: 6 },
+            { app: 'unknown', visits: 3 },
+          ],
+          topUtm: [{ source: 'threads', medium: 'bio', campaign: null, visits: 8 }],
+        },
+        bySourceNotReady: false,
+      },
+    })
+    render(<VisitorsClient />)
+    const section = await screen.findByTestId('source-breakdown')
+    expect(section).toHaveTextContent('출처별 방문 · 미국 동부 기준')
+    expect(section).toHaveTextContent('2026-11-11 ~ 2026-12-10')
+    const rows = Array.from(section.querySelectorAll('tbody tr')).map((tr) =>
+      Array.from(tr.querySelectorAll('td')).map((td) => td.textContent)
+    )
+    expect(rows[0]).toEqual(['Threads', '12', '9', '3', '2'])
+    expect(rows[1]).toEqual(['Instagram', '7', '5', '1', '1'])
+    expect(rows[3][0]).toMatch(/^직접/)
+    // 합계 행
+    expect(rows[4]).toEqual(['합계', '53', '17', '9', '3'])
+    expect(section).toHaveTextContent('Threads 앱 · 6')
+    expect(section).toHaveTextContent('기록 전 · 3')
+    expect(section).toHaveTextContent('threads / bio')
+  })
+
+  it('shows a preparing note when the source columns were just created', async () => {
+    fetchOnce({ data: { ...VISITORS, bySource: null, bySourceNotReady: true } })
+    render(<VisitorsClient />)
+    const section = await screen.findByTestId('source-breakdown')
+    expect(section).toHaveTextContent('출처 기록 컬럼을 준비했습니다')
+  })
+
+  it('hides the breakdown for older API responses without bySource', async () => {
+    fetchOnce({ data: VISITORS })
+    render(<VisitorsClient />)
+    await waitFor(() => expect(screen.getByText('오늘 방문자 (KST)')).toBeInTheDocument())
+    expect(screen.queryByTestId('source-breakdown')).not.toBeInTheDocument()
+  })
 })

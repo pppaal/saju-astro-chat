@@ -11,6 +11,7 @@ import {
   listThreadsComments,
   parseThreadsComment,
   postThreadsReply,
+  setThreadsReplyHidden,
 } from '@/lib/social/replies/threadsReplies'
 
 const fetchMock = vi.fn()
@@ -226,5 +227,40 @@ describe('postThreadsReply', () => {
     })
     expect(!r.ok && r.kind).toBe('transient')
     expect(fetchMock).toHaveBeenCalledTimes(4)
+  })
+})
+
+describe('setThreadsReplyHidden', () => {
+  it('POSTs hide=true|false to /{reply-id}/manage_reply (never DELETE)', async () => {
+    fetchMock.mockResolvedValue(json({ success: true }))
+    expect(await setThreadsReplyHidden({ replyId: 'r1', token: 'TK', hide: true })).toEqual({
+      ok: true,
+      data: { success: true },
+    })
+    expect(String(fetchMock.mock.calls[0][0])).toBe(
+      'https://graph.threads.net/v1.0/r1/manage_reply'
+    )
+    expect(fetchMock.mock.calls[0][1].method).toBe('POST')
+    expect(formOf(fetchMock.mock.calls[0][1])).toEqual({ hide: 'true', access_token: 'TK' })
+    await setThreadsReplyHidden({ replyId: 'r1', token: 'TK', hide: false })
+    expect(formOf(fetchMock.mock.calls[1][1])).toEqual({ hide: 'false', access_token: 'TK' })
+  })
+
+  it('classifies a missing threads_manage_replies scope as permission; no retry', async () => {
+    fetchMock.mockResolvedValueOnce(json({ error: { code: 10, type: 'OAuthException' } }, 400))
+    const r = await setThreadsReplyHidden({ replyId: 'r1', token: 'TK', hide: true })
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.kind).toBe('permission')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('unsafe id never fetches; network error is transient', async () => {
+    const bad = await setThreadsReplyHidden({ replyId: '../x', token: 'TK', hide: true })
+    expect(bad.ok).toBe(false)
+    expect(fetchMock).not.toHaveBeenCalled()
+    fetchMock.mockRejectedValueOnce(new Error('net'))
+    const r = await setThreadsReplyHidden({ replyId: 'r1', token: 'TK', hide: true })
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.kind).toBe('transient')
   })
 })

@@ -1,13 +1,18 @@
 // src/app/api/cron/social-replies/route.ts
 //
-// 우리 Threads·Instagram 글에 달린 댓글에 짧은 답글을 자동으로 단다(하루 4회).
-// 기본 off — SOCIAL_AUTO_REPLY=on 일 때만. 판단(답글/스킵/어드민 플래그)과 본문은
+// 우리 Threads·Instagram 글에 달린 댓글에 짧은 답글을 자동으로 단다(하루 8회, 약 2시간마다).
+// 기본 off — SOCIAL_AUTO_REPLY=on 일 때만. 꺼져 있거나 정지·예산 off 여도 위기 전용 스캔(읽기 +
+// 위기 댓글 관리자 푸시, 답글·숨김·Claude 없음)은 돈다(SOCIAL_CRISIS_ALERT=off 면 그것도 없음).
+// 판단(답글/스킵/어드민 플래그)과 본문은
 // Claude 가 쓰되 소셜 예산 가드를 지나고, 결정론 필터·검증이 앞뒤를 막는다
 // (src/lib/social/replies). 답글은 리딩을 계산·언급하지 않고 출생 정보를 되풀이하지 않는다.
 // 보안은 다른 cron 과 동일: IP 레이트리밋 → timing-safe CRON_SECRET. 겹치는 실행은
 // 실행 락(social:lock:replies-run)이 막는다.
 //
-// Vercel cron: vercel.json — 14:40 / 18:40 / 22:40 / 02:40 UTC (≈ 미국 동부 오전~밤).
+// Vercel cron: vercel.json — 13:40 / 15:40 / 17:40 / 19:40 / 21:40 / 23:40 / 01:40 / 03:40 UTC
+// (≈ 미국 동부 오전 8:40 ~ 밤 10:40, 서머타임엔 +1시간; 발행 :05 의 35분 뒤). Hobby 플랜은 하루 1회
+// 크론을 그 시(hour) 안 아무 때나 실행하므로 실제 간격은 1~3시간으로 흔들릴 수 있다 — 실행 락이
+// 겹침을 막고, 새 댓글이 없으면 Claude 호출 0회(runReplies).
 
 import { NextResponse } from 'next/server'
 import { logger } from '@/lib/logger'
@@ -59,6 +64,16 @@ async function handle(request: Request): Promise<NextResponse> {
         skipped: report.skippedRun,
         dayKey: report.dayKey,
         mode: report.mode,
+        // 답글은 건너뛰어도 위기 전용 스캔(읽기 + 위기 플래그 + 관리자 푸시)은 돌았을 수 있다.
+        ...(report.crisisOnly
+          ? {
+              crisisScan: {
+                scanned: report.scanned,
+                flagged: report.flaggedSensitive,
+                crisisAlerts: report.crisisAlerts,
+              },
+            }
+          : {}),
       })
     }
     return NextResponse.json({ success: true, report })

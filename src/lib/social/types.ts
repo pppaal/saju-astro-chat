@@ -40,7 +40,10 @@ export const CATEGORY_META: Record<SocialCategory, { labelKo: string; emoji: str
 // published: 발행 완료(어댑터 연결 후). 발행 전까진 어드민이 텍스트 편집 가능.
 export type SocialDraftStatus = 'pending' | 'approved' | 'rejected' | 'published'
 
-/** 발행된 게시물의 성과 지표 (Threads insights API). */
+/**
+ * 발행된 게시물의 성과 지표 — Threads 형태로 통일(IG 는 comments→replies, shares→reposts).
+ * 아래 선택 필드는 IG 전용이고, 구버전 저장값·Threads·폴백 수집에는 없다(0 이 아니라 "모름").
+ */
 export interface SocialPostMetrics {
   views: number
   likes: number
@@ -49,6 +52,14 @@ export interface SocialPostMetrics {
   quotes: number
   /** ISO — 마지막 수집 시각. */
   fetchedAt: string
+  /** IG `reach` — 이 게시물을 본 계정 수(고유). */
+  reach?: number
+  /** IG `saved` — 저장 수. */
+  saves?: number
+  /** IG 피드(이미지·캐러셀) `profile_activity` 중 BIO_LINK_CLICKED — 프로필 링크 탭. */
+  profileLinkTaps?: number
+  /** 어느 요청이 성공했나: full(종류별 전체) · core(조회·좋아요·댓글·공유) · basic(기본 필드). */
+  metricSet?: 'full' | 'core' | 'basic'
 }
 
 export interface SocialVariant {

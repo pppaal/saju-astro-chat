@@ -6,6 +6,7 @@
 //   GET  /{ig-media-id}/comments?fields=id,text,timestamp,username,from{id,username},
 //        hidden,replies{id,username,from{id}}         (최상위 댓글 + 달린 답글)
 //   POST /{ig-comment-id}/replies  message=…           → 답글 id
+//   POST /{ig-comment-id}  hide=true|false              (자동 숨김·어드민 숨김 해제 — 삭제 안 함)
 //
 // 응답 필드는 전부 선택으로 파싱한다(문서 미검증 — SPEC §1.4). 권한 스코프:
 // instagram_business_manage_comments. 에러는 classifyMetaError 로 분류한다.
@@ -157,4 +158,33 @@ export async function postIgReply(input: {
   if (!res.ok) return classifyMetaError(res.status, body)
   const id = asRecord(body)?.id
   return { ok: true, data: { id: isSafeMetaId(id) ? id : 'unknown' } }
+}
+
+/**
+ * 우리 미디어의 댓글 숨김/해제 — POST /{ig-comment-id} hide=true|false
+ * (instagram_business_manage_comments). 삭제는 하지 않는다. 재시도 없음.
+ */
+export async function setIgCommentHidden(input: {
+  commentId: string
+  token: string
+  hide: boolean
+}): Promise<MetaResult<{ success: boolean }>> {
+  if (!isSafeMetaId(input.commentId)) return classifyMetaError(400, null)
+  let res: Response
+  try {
+    res = await fetch(`${GRAPH}/${input.commentId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        hide: input.hide ? 'true' : 'false',
+        access_token: input.token,
+      }),
+    })
+  } catch {
+    return classifyMetaError(0, null)
+  }
+  const body = (await res.json().catch(() => null)) as unknown
+  if (!res.ok) return classifyMetaError(res.status, body)
+  const success = asRecord(body)?.success
+  return { ok: true, data: { success: success !== false } }
 }

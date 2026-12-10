@@ -4,6 +4,7 @@
 // 패널(Claude 예산·발행 진행·댓글 답글·플래그 댓글·비주얼·플레이북) + 카테고리
 // 탭 + 날짜별 초안 검토/편집/발행. 날짜는 소셜 하루(미국 동부, dayKey.ts) 기준.
 // 발행된 Threads·IG 게시물은 insights API 로 조회수·좋아요를 수집해 카드에 표시한다.
+// 그 아래 주간 브리핑 카드·최근 7일 게시물 지표 표·쓰레드 계정 표(InsightsPanels.tsx).
 
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -22,8 +23,16 @@ import {
 } from '@/lib/social/types'
 import { socialDayKey } from '@/lib/social/dayKey'
 import type { SocialSummary } from '@/lib/social/insights'
+import type { LearningRow } from '@/lib/social/learn'
+import type { ThreadsAccountSnapshot } from '@/lib/social/threadsAccount'
+import type { WeeklyBrief } from '@/lib/social/weeklyBrief'
 import type { SocialStatus } from '@/lib/social/status'
 import PauseControls, { PauseChip } from '../agent/components/PauseControls'
+import CrisisReplyTemplate from './CrisisReplyTemplate'
+import HiddenCommentsPanel from './HiddenCommentsPanel'
+import SelfLinkPanel from './SelfLinkPanel'
+import type { SelfLinkView } from '@/lib/social/selfLinkReply'
+import { PostMetricsTable, ThreadsAccountTable, WeeklyBriefCard } from './InsightsPanels'
 
 interface PublishResult {
   ok: boolean
@@ -135,6 +144,10 @@ export default function SocialClient() {
   const [publishConfigured, setPublishConfigured] = useState<SocialPlatform[]>([])
   const [autoPublish, setAutoPublish] = useState<string[]>([])
   const [summary, setSummary] = useState<SocialSummary | null>(null)
+  const [selfLink, setSelfLink] = useState<SelfLinkView | null>(null)
+  const [recentPosts, setRecentPosts] = useState<LearningRow[]>([])
+  const [threadsAccount, setThreadsAccount] = useState<ThreadsAccountSnapshot[]>([])
+  const [brief, setBrief] = useState<WeeklyBrief | null>(null)
   const [status, setStatus] = useState<SocialStatus | null>(null)
   const [category, setCategory] = useState<CategoryFilter>('all')
   // 플랫폼 필터 — 체크된 플랫폼의 캡션만 카드에 표시 (기본: 전부).
@@ -179,9 +192,19 @@ export default function SocialClient() {
     try {
       const res = await fetch('/api/admin/social/insights', { cache: 'no-store' })
       const json = (await res.json().catch(() => null)) as {
-        data?: { summary?: SocialSummary }
+        data?: {
+          summary?: SocialSummary
+          selfLink?: SelfLinkView | null
+          recentPosts?: LearningRow[]
+          threadsAccount?: ThreadsAccountSnapshot[]
+          brief?: WeeklyBrief | null
+        }
       } | null
       if (json?.data?.summary) setSummary(json.data.summary)
+      if (json?.data?.selfLink?.withLink) setSelfLink(json.data.selfLink)
+      setRecentPosts(Array.isArray(json?.data?.recentPosts) ? json.data.recentPosts : [])
+      setThreadsAccount(Array.isArray(json?.data?.threadsAccount) ? json.data.threadsAccount : [])
+      setBrief(json?.data?.brief && Array.isArray(json.data.brief.linesKo) ? json.data.brief : null)
     } catch {
       /* 요약 실패는 치명적이지 않음 — 조용히 스킵 */
     }
@@ -409,6 +432,14 @@ export default function SocialClient() {
             value={formatCount(summary.totalReplies + summary.totalReposts)}
             icon="💬"
           />
+          {/* IG 전용 — 예전 응답에는 없을 수 있다(?? 0). 도달은 게시물별 도달의 합. */}
+          <StatCard label="IG 도달(합)" value={formatCount(summary.totalReach ?? 0)} icon="📡" />
+          <StatCard label="IG 저장" value={formatCount(summary.totalSaves ?? 0)} icon="🔖" />
+          <StatCard
+            label="IG 프로필 링크 탭"
+            value={formatCount(summary.totalProfileLinkTaps ?? 0)}
+            icon="🔗"
+          />
           {Object.keys(summary.byCategory).length > 0 ? (
             <div className="col-span-2 rounded-xl border border-stone-200 bg-white px-4 py-3 shadow-sm md:col-span-4">
               <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-stone-400">
@@ -459,7 +490,17 @@ export default function SocialClient() {
         </div>
       ) : null}
 
+      {brief ? <WeeklyBriefCard brief={brief} /> : null}
+      <PostMetricsTable rows={recentPosts} />
+      <ThreadsAccountTable rows={threadsAccount} />
+
       {status ? <StatusPanel status={status} /> : null}
+
+      {/* ===== 셀프 링크 댓글 2주 테스트 (첫 Threads 글: 링크 단 날 vs 안 단 날) ===== */}
+      {selfLink ? <SelfLinkPanel view={selfLink} /> : null}
+
+      {/* ===== 봇이 숨긴 댓글 (사기·사칭 자동 숨김 + 숨김 해제) ===== */}
+      <HiddenCommentsPanel />
 
       {/* ===== 날짜 + 카테고리 탭 ===== */}
       <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -681,7 +722,7 @@ function StatusPanel({ status }: { status: SocialStatus }) {
           </p>
         )}
         {status.flagged.length > 0 ? (
-          <ul className="mt-2 max-h-48 space-y-1.5 overflow-y-auto">
+          <ul className="mt-2 max-h-80 space-y-1.5 overflow-y-auto">
             {status.flagged.map((f) => (
               <li
                 key={`${f.platform}:${f.commentId}`}
@@ -694,7 +735,10 @@ function StatusPanel({ status }: { status: SocialStatus }) {
                   {f.platform} · {f.at.slice(0, 16).replace('T', ' ')}
                 </span>
                 <p className="mt-0.5 text-stone-700">{f.excerpt}</p>
-                {f.permalink ? (
+                {f.category === 'crisis' ? (
+                  // 위기 댓글 — 봇은 답하지 않는다. 사람이 올릴 988 안내 문구 + 댓글 열기.
+                  <CrisisReplyTemplate permalink={f.permalink} />
+                ) : f.permalink ? (
                   <a
                     href={f.permalink}
                     target="_blank"

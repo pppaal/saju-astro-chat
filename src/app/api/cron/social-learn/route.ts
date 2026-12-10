@@ -7,6 +7,8 @@
 // 미만이면 Claude 를 부르지 않는다. 비용은 소셜 예산 가드(llm.ts)를 지난다.
 // 보안은 다른 cron 과 동일: IP 레이트리밋 → timing-safe CRON_SECRET. 겹치는 실행은
 // 실행 락(social:lock:learn)이 막는다.
+// 학습 뒤에 주간 오너 브리핑(weeklyBrief.ts — 베스트/아쉬운 글, 링크 클릭 추세, 광고 후보)을
+// 만들어 응답 brief 에 싣는다. 결정론·Claude 없음이라 학습이 꺼져 있거나 실패해도 만든다.
 //
 // Vercel cron: vercel.json — 매주 월 10:20 UTC (≈ 미국 동부 월요일 새벽, 그날 초안 전).
 
@@ -19,6 +21,7 @@ import { getClientIp } from '@/lib/request-ip'
 import { timingSafeCompare } from '@/lib/security/timingSafe'
 import { cacheDel, cacheSetNx } from '@/lib/cache/redis-cache'
 import { runWeeklyLearning } from '@/lib/social/learn'
+import { buildWeeklyBrief } from '@/lib/social/weeklyBrief'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -65,13 +68,28 @@ async function handle(request: Request): Promise<NextResponse> {
     const result = await runWeeklyLearning(new Date(start), {
       deadlineMs: start + CALL_DEADLINE_MS,
     })
+    let brief: { linesKo: string[]; postsWithMetrics: number; boostPicked: boolean } | null = null
+    try {
+      const b = await buildWeeklyBrief(new Date(start))
+      brief = {
+        linesKo: b.linesKo,
+        postsWithMetrics: b.postsWithMetrics,
+        boostPicked: b.boost.ok,
+      }
+    } catch (error) {
+      logger.warn('[Cron social-learn] weekly brief failed', {
+        error: error instanceof Error ? error.message : 'unknown',
+      })
+    }
     logger.info('[Cron social-learn] done', {
       status: result.status,
       posts: result.posts,
       usd: result.usd,
       reason: result.reason,
+      briefPosts: brief?.postsWithMetrics ?? null,
+      boostPicked: brief?.boostPicked ?? null,
     })
-    return NextResponse.json({ success: true, ...result })
+    return NextResponse.json({ success: true, ...result, brief })
   } catch (error) {
     logger.error('[Cron social-learn] failed', {
       error: error instanceof Error ? error.message : 'unknown',

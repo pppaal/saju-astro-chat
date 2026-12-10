@@ -257,6 +257,10 @@ const REQUIRED_TABLES = [
         "userId" TEXT,
         "country" TEXT,
         "device" TEXT,
+        "utmSource" TEXT,
+        "utmMedium" TEXT,
+        "utmCampaign" TEXT,
+        "inApp" TEXT,
         CONSTRAINT "PageView_pkey" PRIMARY KEY ("id")
       );
       CREATE INDEX IF NOT EXISTS "PageView_createdAt_idx" ON "PageView"("createdAt");
@@ -358,6 +362,18 @@ const REQUIRED_SCHEMA = [
     migration: '20260709000000_birth_time_unknown_flag',
     columns: [
       { name: 'birthTimeUnknown', ddl: `ADD COLUMN IF NOT EXISTS "birthTimeUnknown" BOOLEAN` },
+    ],
+  },
+  {
+    // 방문 출처(UTM 3개 + 인앱 표시). phantom-apply 로 빠지면 방문 기록이 컬럼 없는
+    // INSERT 로 떨어지고(/api/track/visit 는 옛 컬럼만으로 재시도) 출처 집계가 비게 된다.
+    table: 'PageView',
+    migration: '20261210071500_pageview_utm_inapp',
+    columns: [
+      { name: 'utmSource', ddl: `ADD COLUMN IF NOT EXISTS "utmSource" TEXT` },
+      { name: 'utmMedium', ddl: `ADD COLUMN IF NOT EXISTS "utmMedium" TEXT` },
+      { name: 'utmCampaign', ddl: `ADD COLUMN IF NOT EXISTS "utmCampaign" TEXT` },
+      { name: 'inApp', ddl: `ADD COLUMN IF NOT EXISTS "inApp" TEXT` },
     ],
   },
   {

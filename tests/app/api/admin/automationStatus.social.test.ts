@@ -163,7 +163,7 @@ describe('automation-status — social rows', () => {
     expect(r['social-publish'].detail).toContain('Threads 4/8')
     expect(r['social-replies']).toMatchObject({
       health: 'on',
-      schedule: expect.stringContaining('4×/day'),
+      schedule: expect.stringContaining('8×/day'),
     })
     expect(r['social-replies'].detail).toContain('7/40')
     expect(r['social-visuals'].health).toBe('on')
