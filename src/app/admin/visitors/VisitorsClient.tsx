@@ -18,6 +18,20 @@ interface NameRow {
   pageviews: number
   visits: number
 }
+type SourceKey = 'threads' | 'instagram' | 'other' | 'direct'
+type SourceCounts = Record<SourceKey, number>
+/** 출처별 방문 — 미국 동부(America/New_York) 하루 기준, 방문자-일 단위. */
+interface BySource {
+  timeZone: string
+  fromDay: string | null
+  today: string
+  site: SourceCounts
+  free: SourceCounts
+  todaySite: SourceCounts
+  todayFree: SourceCounts
+  inApp: { app: string; visits: number }[]
+  topUtm: { source: string; medium: string | null; campaign: string | null; visits: number }[]
+}
 interface VisitorsData {
   rangeDays: number
   notReady?: boolean
@@ -45,6 +59,9 @@ interface VisitorsData {
   topPaths: NameRow[]
   topReferrers: NameRow[]
   devices: { device: string; visits: number }[]
+  bySource?: BySource | null
+  /** 출처 컬럼이 아직 없어(마이그레이션 직후) 이번 응답엔 출처 집계가 없다. */
+  bySourceNotReady?: boolean
 }
 
 const RANGES: { label: string; value: number | 'all' }[] = [
@@ -273,6 +290,11 @@ export default function VisitorsClient() {
               accent="emerald"
             />
           </div>
+
+          {/* 출처별 방문 (미국 동부 기준) */}
+          {(data.bySource || data.bySourceNotReady) && (
+            <SourceBreakdown bySource={data.bySource ?? null} notReady={!!data.bySourceNotReady} />
+          )}
 
           {/* 일별 추이 */}
           <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
@@ -504,6 +526,131 @@ function ListCard({
             </li>
           ))}
         </ul>
+      )}
+    </section>
+  )
+}
+
+const SOURCE_ROWS: { key: SourceKey; label: string }[] = [
+  { key: 'threads', label: 'Threads' },
+  { key: 'instagram', label: 'Instagram' },
+  { key: 'other', label: '기타 (다른 링크·공유·검색 등)' },
+  { key: 'direct', label: '직접 (출처 없음)' },
+]
+
+const IN_APP_LABEL: Record<string, string> = {
+  threads: 'Threads 앱',
+  instagram: 'Instagram 앱',
+  facebook: 'Facebook 앱',
+  none: '일반 브라우저',
+  unknown: '기록 전',
+}
+
+function sumCounts(c: SourceCounts): number {
+  return c.threads + c.instagram + c.other + c.direct
+}
+
+function SourceBreakdown({ bySource, notReady }: { bySource: BySource | null; notReady: boolean }) {
+  return (
+    <section
+      data-testid="source-breakdown"
+      className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm"
+    >
+      <h2 className="mb-1 text-sm font-semibold text-stone-700">출처별 방문 · 미국 동부 기준</h2>
+      <p className="mb-4 text-[11px] text-stone-400">
+        방문자-일 단위 · 날짜는 미국 동부(America/New_York) 기준
+        {bySource?.fromDay ? ` · ${bySource.fromDay} ~ ${bySource.today}` : ''}
+      </p>
+      {!bySource ? (
+        <p className="py-4 text-center text-sm text-stone-400">
+          {notReady
+            ? '출처 기록 컬럼을 준비했습니다. 새 방문부터 쌓이니 잠시 후 새로고침해 주세요.'
+            : '출처 집계를 불러오지 못했습니다.'}
+        </p>
+      ) : (
+        <>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[420px] text-sm">
+              <thead>
+                <tr className="text-left text-[12px] text-stone-500">
+                  <th className="py-1.5 pr-2 font-medium">출처</th>
+                  <th className="py-1.5 pr-2 text-right font-medium">사이트 전체</th>
+                  <th className="py-1.5 pr-2 text-right font-medium">/free</th>
+                  <th className="py-1.5 pr-2 text-right font-medium">오늘 전체</th>
+                  <th className="py-1.5 text-right font-medium">오늘 /free</th>
+                </tr>
+              </thead>
+              <tbody className="font-mono tabular-nums">
+                {SOURCE_ROWS.map(({ key, label }) => (
+                  <tr key={key} className="border-t border-stone-100">
+                    <td className="py-1.5 pr-2 font-sans text-stone-700">{label}</td>
+                    <td className="py-1.5 pr-2 text-right">{num(bySource.site[key])}</td>
+                    <td className="py-1.5 pr-2 text-right">{num(bySource.free[key])}</td>
+                    <td className="py-1.5 pr-2 text-right">{num(bySource.todaySite[key])}</td>
+                    <td className="py-1.5 text-right">{num(bySource.todayFree[key])}</td>
+                  </tr>
+                ))}
+                <tr className="border-t border-stone-200 text-stone-500">
+                  <td className="py-1.5 pr-2 font-sans">합계</td>
+                  <td className="py-1.5 pr-2 text-right">{num(sumCounts(bySource.site))}</td>
+                  <td className="py-1.5 pr-2 text-right">{num(sumCounts(bySource.free))}</td>
+                  <td className="py-1.5 pr-2 text-right">{num(sumCounts(bySource.todaySite))}</td>
+                  <td className="py-1.5 text-right">{num(sumCounts(bySource.todayFree))}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          {bySource.inApp.length > 0 && (
+            <div className="mt-4">
+              <div className="mb-1.5 text-[12px] font-medium text-stone-500">
+                앱 안 브라우저(인앱)로 연 방문
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {bySource.inApp.map((r) => (
+                  <span
+                    key={r.app}
+                    className="rounded-full bg-stone-100 px-3 py-1 text-[12px] text-stone-700"
+                  >
+                    {IN_APP_LABEL[r.app] ?? r.app} ·{' '}
+                    <span className="font-mono">{num(r.visits)}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {bySource.topUtm.length > 0 && (
+            <div className="mt-4">
+              <div className="mb-1.5 text-[12px] font-medium text-stone-500">
+                링크 꼬리표(UTM) 상위
+              </div>
+              <ul className="space-y-1 text-[12px]">
+                {bySource.topUtm.map((u) => (
+                  <li
+                    key={`${u.source}|${u.medium ?? ''}|${u.campaign ?? ''}`}
+                    className="flex justify-between gap-2"
+                  >
+                    <span className="min-w-0 truncate font-mono text-stone-700">
+                      {u.source}
+                      {u.medium ? ` / ${u.medium}` : ''}
+                      {u.campaign ? ` / ${u.campaign}` : ''}
+                    </span>
+                    <span className="shrink-0 font-mono tabular-nums text-stone-500">
+                      {num(u.visits)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <p className="mt-4 text-[11px] leading-relaxed text-stone-400">
+            ※ 출처는 그날 첫 ‘출처 있는’ 페이지뷰로 정합니다: 링크 꼬리표(utm_source) → 앱 안
+            브라우저(Threads·Instagram 앱) → 이전 사이트(referrer) 순. Threads·Instagram 신호가
+            있으면 그쪽으로 셉니다. 공유 링크(utm_source=share)·Facebook 앱은 ‘기타’입니다.
+          </p>
+        </>
       )}
     </section>
   )

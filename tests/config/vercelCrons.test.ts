@@ -116,10 +116,7 @@ describe('vercel.json crons — social schedules', () => {
   it('unchanged entries stay exactly as they were', () => {
     const unchanged: Array<[string, string]> = [
       ['/api/cron/reset-credits', '0 15 * * *'],
-      ['/api/cron/daily-fortune', '0 22 * * *'],
       ['/api/cron/reconcile-activity', '0 17 * * *'],
-      ['/api/cron/keyday-push', '10 22 * * *'],
-      ['/api/cron/winback-push', '0 4 * * *'],
       ['/api/cron/anomaly-check', '0 6 * * *'],
       ['/api/cron/threads-token-refresh', '30 20 * * 1'],
       ['/api/cron/ig-token-refresh', '40 20 * * 1'],
@@ -127,5 +124,27 @@ describe('vercel.json crons — social schedules', () => {
       ['/api/cron/indexnow', '30 22 * * *'],
     ]
     for (const [p, s] of unchanged) expect(schedulesFor(p), p).toEqual([s])
+  })
+})
+
+describe('vercel.json crons — push schedules (US audience)', () => {
+  // 영어 전용·미국 대상 — 운세·큰 날 푸시는 미국 동부 아침(13:00/13:10 UTC = 8–9am ET),
+  // 윈백은 미국 낮(17:00 UTC = 12–1pm ET). 예전 22:00/22:10/04:00 UTC 는 한국 시간 기준이었다.
+  it('daily-fortune 13:00, keyday-push 13:10, winback-push 17:00 UTC', () => {
+    expect(schedulesFor('/api/cron/daily-fortune')).toEqual(['0 13 * * *'])
+    expect(schedulesFor('/api/cron/keyday-push')).toEqual(['10 13 * * *'])
+    expect(schedulesFor('/api/cron/winback-push')).toEqual(['0 17 * * *'])
+  })
+
+  it('morning pushes land between 5am and 10am in every continental US zone', () => {
+    // EST(-5)/EDT(-4) … PST(-8)/PDT(-7) — 시각만 본다(분 무시).
+    for (const p of ['/api/cron/daily-fortune', '/api/cron/keyday-push']) {
+      const hourUtc = Number(schedulesFor(p)[0].split(' ')[1])
+      for (const offset of [-4, -5, -6, -7, -8]) {
+        const local = (hourUtc + offset + 24) % 24
+        expect(local, `${p} @ UTC${offset}`).toBeGreaterThanOrEqual(5)
+        expect(local, `${p} @ UTC${offset}`).toBeLessThanOrEqual(10)
+      }
+    }
   })
 })

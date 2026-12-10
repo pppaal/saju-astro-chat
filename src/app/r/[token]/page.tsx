@@ -19,6 +19,7 @@ import {
 } from '@/lib/tarot/shareLink'
 import { buildCurveSvg, curveSvgDataUri } from '@/lib/share/curveSvg'
 import { recordCounter } from '@/lib/metrics/index'
+import { withShareUtm } from '@/lib/share/shareUtm'
 import { KO_ENABLED } from '@/i18n/localeSwitch'
 
 export const dynamic = 'force-dynamic'
@@ -222,7 +223,7 @@ export default async function SharedReadingPage({ params }: PageProps) {
           }}
         >
           <Link
-            href="/"
+            href={withShareUtm('/', 'compatibility')}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -416,7 +417,10 @@ export default async function SharedReadingPage({ params }: PageProps) {
 
           <div style={{ marginTop: socialProof ? 24 : 40 }}>
             <Link
-              href={reading.inviter ? `/compatibility/free?invite=${token}` : '/compatibility/free'}
+              href={withShareUtm(
+                reading.inviter ? `/compatibility/free?invite=${token}` : '/compatibility/free',
+                'compatibility'
+              )}
               style={{
                 display: 'inline-block',
                 padding: '16px 34px',
@@ -472,7 +476,7 @@ export default async function SharedReadingPage({ params }: PageProps) {
           }}
         >
           <Link
-            href="/"
+            href={withShareUtm('/', 'calendar')}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -589,7 +593,7 @@ export default async function SharedReadingPage({ params }: PageProps) {
 
           <div style={{ marginTop: 44 }}>
             <Link
-              href="/free"
+              href={withShareUtm('/free', 'calendar')}
               style={{
                 display: 'inline-block',
                 padding: '15px 30px',
@@ -638,7 +642,7 @@ export default async function SharedReadingPage({ params }: PageProps) {
           }}
         >
           <Link
-            href="/"
+            href={withShareUtm('/', 'report')}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -785,7 +789,10 @@ export default async function SharedReadingPage({ params }: PageProps) {
             <Link
               // 초대 토큰을 실어 랜딩→전환을 리포트 퍼널로 귀속(K 계산). 리포트 페이지의
               // ReportInviteTracker 가 ?invite= 를 읽어 invite_landed/converted 를 쏜다.
-              href={`/integrated-report?invite=${encodeURIComponent(token)}`}
+              href={withShareUtm(
+                `/integrated-report?invite=${encodeURIComponent(token)}`,
+                'report'
+              )}
               style={{
                 display: 'inline-block',
                 padding: '15px 30px',
@@ -852,7 +859,7 @@ export default async function SharedReadingPage({ params }: PageProps) {
           }}
         >
           <Link
-            href="/"
+            href={withShareUtm('/', 'day')}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -944,7 +951,7 @@ export default async function SharedReadingPage({ params }: PageProps) {
 
           <div style={{ marginTop: 40 }}>
             <Link
-              href="/free"
+              href={withShareUtm('/free', 'day')}
               style={{
                 display: 'inline-block',
                 padding: '15px 30px',
@@ -1005,7 +1012,7 @@ export default async function SharedReadingPage({ params }: PageProps) {
           }}
         >
           <Link
-            href="/"
+            href={withShareUtm('/', 'life')}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -1098,7 +1105,7 @@ export default async function SharedReadingPage({ params }: PageProps) {
 
           <div style={{ marginTop: 40 }}>
             <Link
-              href="/free"
+              href={withShareUtm('/free', 'life')}
               style={{
                 display: 'inline-block',
                 padding: '15px 30px',
@@ -1144,7 +1151,7 @@ export default async function SharedReadingPage({ params }: PageProps) {
       >
         {/* 브랜드 */}
         <Link
-          href="/"
+          href={withShareUtm('/', 'tarot')}
           style={{
             display: 'inline-flex',
             alignItems: 'center',
@@ -1279,7 +1286,7 @@ export default async function SharedReadingPage({ params }: PageProps) {
             바로 무료로 받게 /tarot/daily 로 보낸다(즉시 가치 → 전환율↑). */}
         <div style={{ marginTop: 44 }}>
           <Link
-            href="/tarot/daily"
+            href={withShareUtm('/tarot/daily', 'tarot')}
             style={{
               display: 'inline-block',
               padding: '15px 30px',

@@ -16,12 +16,16 @@ import { Share2, Download, Loader2, X, Link2, Check } from 'lucide-react'
 import { apiFetch } from '@/lib/api'
 import { logger } from '@/lib/logger'
 import { makeShareQr } from '@/lib/share/qr'
+import { withShareUtm } from '@/lib/share/shareUtm'
 import {
   CompatShareCard,
   COMPAT_SHARE_CARD_SIZE,
   type CompatShareCardData,
 } from './CompatShareCard'
 import type { CompatInviter } from '@/lib/tarot/shareLink'
+import { storySafeCompat } from '@/lib/share/storySafe'
+import { StoryShareButton } from '@/components/share/StoryShareButton'
+import { STORY_THEME_NIGHT } from '@/components/share/StoryShareFrame'
 import { trackFunnel } from '@/lib/metrics/trackFunnel'
 
 export type CompatShareData = CompatShareCardData
@@ -186,7 +190,7 @@ export function ShareCompatibilityButton({
     setError(null)
     trackFunnel('compat_free.share_clicked')
     // 캡처 전에 QR 을 먼저 만들어 카드에 실어 보낸다(무료 궁합 진입점으로 유입).
-    setQrDataUrl(await makeShareQr('/compatibility/free?s=card'))
+    setQrDataUrl(await makeShareQr(withShareUtm('/compatibility/free', 'compatibility-qr')))
     setPhase('rendering')
   }
 
@@ -407,6 +411,16 @@ export function ShareCompatibilityButton({
                 <Download className="w-4 h-4" />
                 {isKo ? '이미지 저장' : 'Save image'}
               </button>
+            </div>
+            {/* 스토리용 9:16 — 두 사람 이름 대신 '나 / 너', 이름 섞인 한 줄 제외. */}
+            <div className="mt-2">
+              <StoryShareButton
+                kind="compatibility"
+                isKo={isKo}
+                theme={STORY_THEME_NIGHT}
+                card={<CompatShareCard data={storySafeCompat(data)} />}
+                shareTitle={isKo ? 'DestinyPal 궁합' : 'Our DestinyPal Match'}
+              />
             </div>
             <p className="mt-3 text-[11px] text-center" style={{ color: '#9aa3b8' }}>
               {isKo

@@ -30,6 +30,13 @@ const nextConfig = {
   compress: true, // Enable gzip compression
   reactStrictMode: true,
 
+  // 클라이언트 번들에 빌드 때 인라인하는 공개 값(비밀 아님).
+  // SOCIAL_IG_HANDLE: 스토리(9:16) 공유 이미지 하단 @핸들 — 비우면 핸들 줄 생략
+  // (src/lib/share/storyBrand.ts). 바꾸면 재배포해야 반영된다.
+  env: {
+    SOCIAL_IG_HANDLE: process.env.SOCIAL_IG_HANDLE ?? '',
+  },
+
   typescript: {
     ignoreBuildErrors: false,
   },

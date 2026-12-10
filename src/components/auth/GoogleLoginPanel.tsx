@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { isInAppBrowser } from '@/lib/auth/detectInAppBrowser'
 import { openInExternalBrowser } from '@/lib/auth/openExternalBrowser'
+import { signalLoginIntent } from '@/lib/auth/loginIntent'
 import { isStandalonePWA } from '@/lib/auth/detectPWA'
 import { useI18n } from '@/i18n/I18nProvider'
 import { copyToClipboard } from '@/lib/utils/clipboard'
@@ -104,7 +105,12 @@ export default function GoogleLoginPanel({
   // 카카오 버튼 노출 여부 — env 미설정 배포에서는 조용히 구글 단독으로 남는다.
   const [kakaoAvailable, setKakaoAvailable] = useState(false)
   useEffect(() => {
-    setInApp(isInAppBrowser())
+    const blockedWebview = isInAppBrowser()
+    setInApp(blockedWebview)
+    // 이 패널은 로그인 버튼·로그인이 필요한 구매/기능 클릭·/auth/signin 에서만
+    // 열린다 → 인앱이면 지금이 상단 "외부 브라우저로 열기" 배너를 띄울 때다.
+    // (배너는 페이지 진입만으로는 뜨지 않는다 — InAppBrowserNotice 참고.)
+    if (blockedWebview) signalLoginIntent({ source: 'panel' })
     setPwa(isStandalonePWA())
     let mounted = true
     if (!HIDE_KAKAO_LOGIN) {
@@ -138,6 +144,9 @@ export default function GoogleLoginPanel({
     // 외부 브라우저로 점프시켜 다른 사이트처럼 매끄럽게 로그인되게 한다.
     // 카카오 OAuth 는 카톡 등 인앱 웹뷰에서도 동작하므로 점프 없이 바로 진행.
     if (provider === 'google' && inApp) {
+      // 구글로 보내기 전에: 배너를 (닫았더라도) 다시 띄워 iOS 처럼 자동 점프가
+      // 안 되는 경우 "⋯ → 외부 브라우저로 열기" 안내가 바로 보이게 한다.
+      signalLoginIntent({ source: 'google', force: true })
       handleOpenExternal()
       return
     }

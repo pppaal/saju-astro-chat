@@ -38,10 +38,39 @@ const IN_APP_UA_MARKERS = [
   '; wv)',
 ] as const
 
+// ── 소셜 앱 인앱 브라우저 — 어느 앱인지까지 ─────────────────────────────────
+// 방문 출처 집계(/api/track/visit 의 PageView.inApp)와 로그인 안내가 같은 표를 쓴다.
+// 위에서부터 첫 일치. 새 토큰은 해당 앱 줄의 정규식에 `|토큰` 으로 더하면 된다.
+//
+// - Threads: 'Barcelona'(Threads 의 내부 코드명)는 Meta 공식 문서가 아니라 외부 자료에서
+//   나온 토큰이라 미확인(UNCONFIRMED). 그래서 'Threads' 토큰도 같이 본다. Threads 앱은
+//   Instagram 기반이라 UA 에 'Instagram' 이 같이 붙을 수 있어 Instagram 보다 먼저 검사한다.
+// - Instagram 은 Facebook 표식(FBAN 등)이 섞일 수 있어 Facebook 보다 먼저.
+export type SocialInApp = 'instagram' | 'threads' | 'facebook'
+/** PageView.inApp 에 저장하는 값 — 소셜 인앱이 아니면 'none'. */
+export type SocialInAppFlag = SocialInApp | 'none'
+
+export const SOCIAL_IN_APP_TOKENS: ReadonlyArray<readonly [SocialInApp, RegExp]> = [
+  ['threads', /\b(?:Barcelona|Threads)\b/i],
+  ['instagram', /\bInstagram\b/i],
+  ['facebook', /FBAN|FBAV|FB_IAB|FB4A/i],
+]
+
+/** UA → 소셜 앱 인앱 브라우저 종류(없으면 'none'). 순수 함수, 서버/클라 공용. */
+export function detectSocialInApp(userAgent: string | null | undefined): SocialInAppFlag {
+  if (!userAgent) return 'none'
+  for (const [app, pattern] of SOCIAL_IN_APP_TOKENS) {
+    if (pattern.test(userAgent)) return app
+  }
+  return 'none'
+}
+
 export function isInAppBrowserUA(userAgent: string): boolean {
   if (!userAgent) return false
   const ua = userAgent.toLowerCase()
-  return IN_APP_UA_MARKERS.some((marker) => ua.includes(marker))
+  if (IN_APP_UA_MARKERS.some((marker) => ua.includes(marker))) return true
+  // Threads('Barcelona'/'Threads') 등 소셜 앱 표 — 위 목록에 없는 토큰도 여기서 잡는다.
+  return detectSocialInApp(userAgent) !== 'none'
 }
 
 // Browser-only helper. Returns false during SSR so the server-rendered markup

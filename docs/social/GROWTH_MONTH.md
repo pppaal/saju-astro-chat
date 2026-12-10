@@ -357,9 +357,59 @@ Example: "Today's free tarot pull is here: https://destinypal.com/tarot/daily?ut
    (first Threads post of each day only, so the time slot is the same). The no-link group is
    the days before the test (the card looks back 28 days). Treat a gap under ~15 % as noise;
    daily views swing a lot.
-2. Clicks — in the site analytics, filter visits by `utm_medium=self_reply` (per category via
-   `utm_campaign`). The app does not record UTM itself; use Vercel Analytics or whatever web
-   analytics is connected. Threads' own insights for the reply also show link clicks.
+2. Clicks — on `/admin/visitors` (§13) the 출처별 방문 table counts these visits under
+   Threads, and the tag list shows `threads / self_reply / <category>` rows (per category via
+   `utm_campaign`). Threads' own insights for the reply also show link clicks.
 3. Decide — keep it on if link-day reach is not clearly lower (≥ 15 % drop) and the links
    bring visits. Turn it off (`SOCIAL_SELF_LINK_REPLY=off`) if reach drops clearly or the
    links bring next to no visits. Either way nothing else changes.
+
+## 13. Where site visits come from (attribution)
+
+The visit beacon (`/api/track/visit`) now keeps three link tags — `utm_source`, `utm_medium`,
+`utm_campaign` (lower-case `a-z 0-9 . _ -` only, at most 64 characters) — and whether the page
+was opened inside the Instagram, Threads or Facebook app (`PageView.inApp`, from the browser's
+user-agent token; the raw user-agent is still not stored). No cookies, no personal data; the
+daily-rotating anonymous visitor hash is unchanged.
+
+- **Admin → Visitors** (`/admin/visitors`) has a **출처별 방문** table: Threads / Instagram /
+  other / direct, for the whole site and for `/free`, over the selected range and today. This
+  table uses **US Eastern days** (`America/New_York`); the rest of the page stays on KST. A
+  visitor-day takes its source from that day's first page view with any source signal; Threads
+  and Instagram signals win over generic tags. It also lists visits per in-app browser and the
+  top tag combinations.
+- **Owner step — bio links.** Set the Threads bio link to
+  `https://destinypal.com/free?utm_source=threads&utm_medium=bio` and the Instagram bio link to
+  `https://destinypal.com/free?utm_source=instagram&utm_medium=bio`. Without the tag, visits from
+  the in-app browsers are still counted by the app token, and visits from a desktop browser by
+  the referrer.
+- **Owner step — check the Threads token once.** The Threads app's user-agent token
+  (`Barcelona`) comes from third-party sources, not Meta docs. Open the bio link once from the
+  Threads app on a phone, then check that **Threads 앱** shows up under the in-app list on
+  `/admin/visitors`. If it shows up as 일반 브라우저 instead, the token changed: add the new token
+  to `SOCIAL_IN_APP_TOKENS` in `src/lib/auth/detectInAppBrowser.ts`.
+- Links on public share pages (`/r/…`) and the QR codes on share images carry
+  `utm_source=share&utm_medium=<surface>` (for example `tarot`, `compatibility`, `tarot-qr`), so
+  visits that come through a shared result show under 기타 and in the tag list.
+- New columns ship in migration `20261210071500_pageview_utm_inapp`; the build-time
+  schema-verify and the admin visitors page add them if the migration was phantom-applied, and
+  until then the beacon records visits without the source fields.
+
+## 14. Story-size share images and the in-app login notice
+
+- **Story images.** Every result share preview (tarot, compatibility, life curve, report) now has
+  a **Story size (9:16)** button next to Share/Save image. It makes a 1080×1920 PNG in the
+  browser (no server, guests too): the square result card in the middle, `destinypal.com` under
+  it, and the Instagram handle under that if `SOCIAL_IG_HANDLE` is set. The story version leaves
+  out anything that names a person or gives away a birth date: the tarot question, both names on
+  a compatibility card (shown as "Me ♥ You"), the birth-year range, the year axis and age lines
+  on the life curve, and the name and birth date on the report card. No "share for credits"
+  wording anywhere.
+- **Owner step — handle.** In Vercel set `SOCIAL_IG_HANDLE` to the public Instagram handle
+  (with or without `@`), then redeploy; the value is built into the page. Leave it blank to print
+  only the domain.
+- **In-app login notice.** The top "open in Safari/Chrome" notice for Instagram, Threads,
+  Facebook and other in-app browsers no longer appears when someone just lands on `/free` or
+  another page that needs no login. It appears when they open the login panel (the login button,
+  or a buy/feature that needs login) and again when they tap "Continue with Google" inside the
+  app, before anything goes to Google.

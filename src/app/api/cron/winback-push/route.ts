@@ -6,7 +6,8 @@
 // 않는 "진짜 사용"이기 때문. 과발송 방지로 Redis 마커(유저당 1회/창)를 둔다.
 //
 // 보안은 다른 cron 과 동일: IP 레이트리밋 → timing-safe CRON_SECRET.
-// Vercel cron: 매일 04:00 UTC (= 한국 오후 13:00 KST, 점심 후 한가한 시간).
+// Vercel cron: 매일 17:00 UTC (= 미국 동부 낮 12시 EST / 1시 EDT, 서부 오전 9~10시 —
+// 점심 무렵 한가한 시간). 예전 04:00 UTC 는 한국 오후지만 미국 밤 11시~자정이었다.
 
 import { NextResponse } from 'next/server'
 import { enabledLocale } from '@/i18n/localeSwitch'
