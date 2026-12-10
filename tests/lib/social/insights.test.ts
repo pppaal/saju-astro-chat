@@ -189,6 +189,112 @@ describe('fetchIgInsights', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3)
   })
 
+  it('프로필 링크 탭 요청이 네트워크 오류로 끊겨도 이미 받은 지표는 남기고, 다음 게시물은 다시 묻는다', async () => {
+    const memo = newIgFetchMemo()
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse(200, {
+          data: [
+            { name: 'views', total_value: { value: 500 } },
+            { name: 'reach', total_value: { value: 320 } },
+            { name: 'saved', total_value: { value: 6 } },
+          ],
+        })
+      )
+      .mockRejectedValueOnce(new TypeError('fetch failed'))
+      .mockResolvedValueOnce(
+        jsonResponse(200, { data: [{ name: 'reach', total_value: { value: 90 } }] })
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(200, {
+          data: [
+            {
+              name: 'profile_activity',
+              total_value: {
+                value: 2,
+                breakdowns: [
+                  {
+                    dimension_keys: ['action_type'],
+                    results: [{ dimension_values: ['BIO_LINK_CLICKED'], value: 2 }],
+                  },
+                ],
+              },
+            },
+          ],
+        })
+      )
+    const a = await fetchIgInsights('img-1', 'image', memo)
+    expect(a).toMatchObject({ metrics: { views: 500, reach: 320, saves: 6, metricSet: 'full' } })
+    expect('metrics' in a && a.metrics.profileLinkTaps).toBeUndefined()
+    expect(memo.tapsUnsupported).toBe(false)
+    const b = await fetchIgInsights('img-2', 'image', memo)
+    expect(b).toMatchObject({ metrics: { reach: 90, profileLinkTaps: 2 } })
+    expect(fetchMock).toHaveBeenCalledTimes(4)
+  })
+
+  it.each([
+    ['429', 429, { error: { message: 'too many' } }],
+    ['5xx', 503, { error: { message: 'unavailable' } }],
+    ['Graph 요청 한도(코드 4)', 400, { error: { message: 'limit', code: 4 } }],
+    ['Graph 요청 한도(코드 80002)', 400, { error: { message: 'bu limit', code: 80002 } }],
+  ])('프로필 링크 탭이 일시 오류(%s)면 탭을 끄지 않는다', async (_label, status, body) => {
+    const memo = newIgFetchMemo()
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse(200, { data: [{ name: 'reach', total_value: { value: 150 } }] })
+      )
+      .mockResolvedValueOnce(jsonResponse(status, body))
+    const a = await fetchIgInsights('img-1', 'image', memo)
+    expect(a).toMatchObject({ metrics: { reach: 150, metricSet: 'full' } })
+    expect(memo.tapsUnsupported).toBe(false)
+  })
+
+  it.each([
+    ['5xx', () => jsonResponse(500, { error: { message: 'oops' } })],
+    ['429', () => jsonResponse(429, { error: { message: 'slow down' } })],
+    ['요청 한도(코드 17)', () => jsonResponse(400, { error: { message: 'limit', code: 17 } })],
+  ])(
+    '전체 지표가 일시 오류(%s)로 실패하면 이 게시물만 core 로 두고 다음 게시물은 다시 전체를 묻는다',
+    async (_label, failure) => {
+      const memo = newIgFetchMemo()
+      memo.tapsUnsupported = true
+      fetchMock
+        .mockResolvedValueOnce(failure())
+        .mockResolvedValueOnce(
+          jsonResponse(200, { data: [{ name: 'views', total_value: { value: 50 } }] })
+        )
+        .mockResolvedValueOnce(
+          jsonResponse(200, {
+            data: [
+              { name: 'views', total_value: { value: 70 } },
+              { name: 'reach', total_value: { value: 60 } },
+            ],
+          })
+        )
+      const a = await fetchIgInsights('img-1', 'image', memo)
+      expect(a).toMatchObject({ metrics: { views: 50, metricSet: 'core' } })
+      expect(memo.coreOnly.has('image')).toBe(false)
+      const b = await fetchIgInsights('img-2', 'image', memo)
+      expect(b).toMatchObject({ metrics: { views: 70, reach: 60, metricSet: 'full' } })
+      expect(String(fetchMock.mock.calls[2][0])).toContain(
+        `metric=${IG_METRICS_BY_KIND.image.join(',')}&`
+      )
+    }
+  )
+
+  it('전체 지표 요청이 네트워크 오류로 끊기면 core 로 다시 묻는다(예외로 지표를 버리지 않는다)', async () => {
+    const memo = newIgFetchMemo()
+    memo.tapsUnsupported = true
+    fetchMock
+      .mockRejectedValueOnce(new TypeError('fetch failed'))
+      .mockResolvedValueOnce(
+        jsonResponse(200, { data: [{ name: 'views', total_value: { value: 33 } }] })
+      )
+    const a = await fetchIgInsights('img-1', 'image', memo)
+    expect(a).toMatchObject({ metrics: { views: 33, metricSet: 'core' } })
+    expect(memo.coreOnly.has('image')).toBe(false)
+  })
+
   it('igMediaKindOf 는 모르는 값을 unknown 으로 돌린다', () => {
     expect(igMediaKindOf('reel')).toBe('reel')
     expect(igMediaKindOf('carousel')).toBe('carousel')

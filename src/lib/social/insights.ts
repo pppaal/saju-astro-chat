@@ -26,6 +26,7 @@ import { logger } from '@/lib/logger'
 import { getThreadsAccessToken } from './threadsToken'
 import { getIgAccessToken } from './igToken'
 import { getDrafts, mutateDrafts } from './draftStore'
+import { classifyMetaError } from './replies/classify'
 import {
   draftCategory,
   type SocialPostDraft,
@@ -66,6 +67,9 @@ export function igMediaKindOf(kind: string | undefined): IgMediaKind {
  * 한 번의 수집 실행 동안 기억하는 것 — 같은 실패를 게시물마다 되풀이하지 않게.
  *   - coreOnly: 종류별 전체 요청이 거절되고 core 가 성공한 종류(다음 게시물은 core 부터)
  *   - tapsUnsupported: profile_activity 요청이 거절됐다(이번 실행에서는 다시 묻지 않는다)
+ * "거절" 은 지표·파라미터·권한 오류(4xx)만이다. 429·5xx·네트워크 오류·Graph 요청 한도(코드
+ * 4/17/32/613/800xx)는 그 게시물만 건너뛰고 memo 에 남기지 않는다 — 한 번의 일시 오류가 이번
+ * 실행의 나머지 게시물에서 도달·저장·링크 탭을 지우지 않게.
  */
 export interface IgFetchMemo {
   coreOnly: Set<IgMediaKind>
@@ -174,7 +178,11 @@ export async function fetchThreadsInsights(
   }
 }
 
-type IgCall = { ok: true; data: InsightEntry[] } | { ok: false; error: string }
+/**
+ * rejected: 요청 자체가 거절됐다(지원 안 되는 지표·파라미터·권한 — 다시 물어도 같다).
+ * false 면 일시 오류(429·5xx·네트워크·요청 한도)라 이번 게시물만 포기한다.
+ */
+type IgCall = { ok: true; data: InsightEntry[] } | { ok: false; error: string; rejected: boolean }
 
 async function igInsightsCall(
   mediaId: string,
@@ -182,16 +190,30 @@ async function igInsightsCall(
   token: string,
   extraQuery = ''
 ): Promise<IgCall> {
-  const res = await fetch(
-    `${IG_GRAPH}/${encodeURIComponent(mediaId)}/insights?metric=${metrics.join(',')}${extraQuery}&access_token=${encodeURIComponent(token)}`,
-    { cache: 'no-store' }
-  )
-  const body = (await res.json().catch(() => null)) as {
-    data?: InsightEntry[]
-    error?: { message?: string; code?: number }
-  } | null
-  if (res.ok && Array.isArray(body?.data)) return { ok: true, data: body.data }
-  return { ok: false, error: body?.error?.message || `HTTP ${res.status}` }
+  try {
+    const res = await fetch(
+      `${IG_GRAPH}/${encodeURIComponent(mediaId)}/insights?metric=${metrics.join(',')}${extraQuery}&access_token=${encodeURIComponent(token)}`,
+      { cache: 'no-store' }
+    )
+    const body = (await res.json().catch(() => null)) as {
+      data?: InsightEntry[]
+      error?: { message?: string; code?: number }
+    } | null
+    if (res.ok && Array.isArray(body?.data)) return { ok: true, data: body.data }
+    // 200 인데 data 가 없으면(이상 응답) 일시 오류로 본다.
+    const kind = res.ok ? 'transient' : classifyMetaError(res.status, body).kind
+    return {
+      ok: false,
+      error: body?.error?.message || `HTTP ${res.status}`,
+      rejected: kind === 'permanent' || kind === 'permission' || kind === 'token',
+    }
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : 'network_error',
+      rejected: false,
+    }
+  }
 }
 
 /**
@@ -209,6 +231,7 @@ export async function fetchIgInsights(
   if (!t) return { error: 'not_configured' }
   try {
     let firstError: string | null = null
+    let fullRejected = false
     let entries: InsightEntry[] | null = null
     let metricSet: 'full' | 'core' = 'core'
     if (!memo.coreOnly.has(kind)) {
@@ -218,6 +241,7 @@ export async function fetchIgInsights(
         metricSet = 'full'
       } else {
         firstError = full.error
+        fullRejected = full.rejected
       }
     }
     if (!entries) {
@@ -225,12 +249,21 @@ export async function fetchIgInsights(
       if (core.ok) {
         entries = core.data
         // 전체가 거절되고 core 가 됐다 = 이 종류에 지원 안 되는 지표가 있다. 이번 실행은 core 부터.
-        if (firstError !== null) {
+        // 일시 오류(429·5xx·네트워크)였다면 이 게시물만 core 로 두고 기억하지 않는다.
+        if (firstError !== null && fullRejected) {
           memo.coreOnly.add(kind)
           logger.warn('[social/insights] ig full metric set rejected — using core', {
             kind,
             error: firstError.slice(0, 200),
           })
+        } else if (firstError !== null) {
+          logger.warn(
+            '[social/insights] ig full metric set failed (transient) — core for this post',
+            {
+              kind,
+              error: firstError.slice(0, 200),
+            }
+          )
         }
       } else {
         firstError = firstError ?? core.error
@@ -264,11 +297,19 @@ export async function fetchIgInsights(
         if (taps.ok) {
           const n = parseProfileLinkTaps(taps.data)
           if (n !== null) metrics.profileLinkTaps = n
-        } else {
+        } else if (taps.rejected) {
           memo.tapsUnsupported = true
           logger.warn('[social/insights] ig profile_activity rejected — skipping link taps', {
             error: taps.error.slice(0, 200),
           })
+        } else {
+          // 일시 오류 — 이 게시물의 링크 탭만 비우고, 이미 받은 지표는 그대로 저장한다.
+          logger.warn(
+            '[social/insights] ig profile_activity failed (transient) — no taps this post',
+            {
+              error: taps.error.slice(0, 200),
+            }
+          )
         }
       }
       return { metrics }

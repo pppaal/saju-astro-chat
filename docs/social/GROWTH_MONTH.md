@@ -222,9 +222,11 @@ not regenerated.
   whole request. Image and carousel posts also get **profile link taps** (`profile_activity`
   with `breakdown=action_type`, the `BIO_LINK_CLICKED` value) in a separate request. Fallbacks:
   full set → the old four (views, likes, comments, shares) → `like_count`/`comments_count`. A
-  kind whose full set is refused uses the old four for the rest of that run; a refused link-tap
-  request is not repeated that run. Reach, saves and link taps already stored are kept when a
-  later fetch falls back.
+  kind whose full set is refused (a 4xx metric, parameter or permission error) uses the old four
+  for the rest of that run; a refused link-tap request is not repeated that run. A 429, 5xx,
+  network error or Graph rate-limit code only affects that one post: the next post asks again, and
+  a failed link-tap request keeps the post's other metrics. Reach, saves and link taps already
+  stored are kept when a later fetch falls back.
 - **Threads, per account** (`social:threads:account:{ET day}`, 60 days): follower count and link
   clicks of the last 24 hours, per link (top 10). Needs `THREADS_USER_ID`; reads only, uses the
   existing `threads_manage_insights` scope. A metric that cannot be read is stored as unknown,
