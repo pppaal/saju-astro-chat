@@ -1,11 +1,12 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import { useI18n } from '@/i18n/I18nProvider'
 import { useModalDismiss, useModalTransition } from '@/hooks/useModalA11y'
 import { useFocusTrap } from '@/hooks/useFocusTrap'
+import { trackFunnelEvent } from '@/lib/metrics/trackFunnelEvent'
 import styles from './CreditDepletedModal.module.css'
 
 interface CreditDepletedModalProps {
@@ -34,6 +35,9 @@ export default function CreditDepletedModal({
   // 미끼 오퍼를 띄워 /pricing 평면그리드로 보내지 않고 피크 순간에 전환시킨다.
   const [starter, setStarter] = useState<{ credits: number; krw: number; usd: number } | null>(null)
   const [starterBusy, setStarterBusy] = useState(false)
+  // 계측용 — 제안이 보인 모달 종류(소진/부족). 자격 조회 effect 가 isOpen 에만 반응하게 ref 로.
+  const typeRef = useRef(type)
+  typeRef.current = type
   useEffect(() => {
     if (!isOpen) return
     let cancelled = false
@@ -42,7 +46,13 @@ export default function CreditDepletedModal({
       .then((r) => (r.ok ? r.json() : null))
       .then((res) => {
         const pack = res?.data?.pack ?? res?.pack ?? null
-        if (!cancelled && pack) setStarter(pack)
+        if (!cancelled && pack) {
+          setStarter(pack)
+          trackFunnelEvent('starter_offer_shown', {
+            source: typeRef.current === 'low' ? 'modal_low' : 'modal_depleted',
+            pack: 'starter',
+          })
+        }
       })
       .catch(() => {
         /* 자격 조회 실패는 조용히 무시 — 일반 흐름으로 폴백 */
@@ -72,6 +82,7 @@ export default function CreditDepletedModal({
   const handleStarterCheckout = useCallback(async () => {
     if (starterBusy) return
     setStarterBusy(true)
+    trackFunnelEvent('starter_offer_clicked', { source: 'modal', pack: 'starter' })
     saveReturnUrl()
     try {
       const res = await fetch('/api/checkout', {
@@ -84,6 +95,8 @@ export default function CreditDepletedModal({
       const inner = (data?.data ?? data ?? {}) as Record<string, unknown>
       const url = typeof inner.url === 'string' ? inner.url : null
       if (url) {
+        // 결제 길목 계측 — Stripe 로 보내기 직전(keepalive 라 이동 중에도 전송).
+        trackFunnelEvent('checkout_started', { source: 'modal', pack: 'starter' })
         window.location.href = url
         return
       }

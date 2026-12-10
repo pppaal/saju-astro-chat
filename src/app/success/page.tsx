@@ -8,6 +8,8 @@ import { useI18n } from '@/i18n/I18nProvider'
 import BackButton from '@/components/ui/BackButton'
 import { SUPPORT_EMAIL } from '@/lib/config/contact'
 import { CREDIT_PACKS, type CreditPackType } from '@/lib/config/pricing'
+import { trackFunnelEvent } from '@/lib/metrics/trackFunnelEvent'
+import { claimOnce } from '@/lib/metrics/claimOnce'
 import styles from './success.module.css'
 
 // 팩별 지급 크레딧 수는 pricing.ts(SSOT)에서 도출한다. 예전엔 이 파일에 로컬
@@ -62,6 +64,17 @@ function SuccessContent() {
       .then(() => setSessionRefreshed(true))
       .catch(() => setSessionRefreshed(true))
   }, [status, sessionRefreshed, update])
+
+  // 결제 길목 계측 — 결제 성공 페이지 도착(Stripe 세션 id 당 1회). 세션 id 는 이 기기의
+  // 중복 방지 표시에만 쓰고 이벤트에는 싣지 않는다(팩 id 만).
+  useEffect(() => {
+    if (!sessionId) return
+    if (!claimOnce(`dp:success-event:${sessionId}`)) return
+    trackFunnelEvent('checkout_returned_success', {
+      source: 'success_page',
+      pack: pack && pack in CREDIT_PACKS ? (pack as CreditPackType) : undefined,
+    })
+  }, [sessionId, pack])
 
   // localStorage 에서 returnUrl 가져오기
   useEffect(() => {

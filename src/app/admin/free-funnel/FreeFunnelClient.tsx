@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
+import FunnelEventsSection from './FunnelEventsSection'
 
 interface FunnelData {
   rangeDays: number
@@ -184,6 +185,9 @@ export default function FreeFunnelClient() {
               })}
             </div>
           </section>
+
+          {/* 결제 길목 + 무료 퍼널 비콘 — FunnelEvent(영구), ET 하루 기준 */}
+          <FunnelEventsSection days={days} />
 
           {/* 공유 생성수 — 바이럴 씨앗 */}
           {data.shares && (

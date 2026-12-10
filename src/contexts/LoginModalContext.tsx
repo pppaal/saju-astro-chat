@@ -13,6 +13,7 @@ import { useSession } from 'next-auth/react'
 import LoginRequiredModal from '@/components/auth/LoginRequiredModal'
 import { CREDIT_MODAL_EVENT, type CreditModalDetail } from '@/lib/api/ApiClient'
 import type { LoginPromptContext } from '@/lib/auth/loginPrompt'
+import { trackFunnelEvent } from '@/lib/metrics/trackFunnelEvent'
 
 interface LoginModalContextType {
   // 로그인 모달을 띄운다. callbackUrl 을 주면 로그인 후 그 경로로 복귀.
@@ -37,6 +38,8 @@ export function LoginModalProvider({ children }: { children: ReactNode }) {
     setContext(ctx)
     openRef.current = true
     setIsOpen(true)
+    // 결제 길목 계측 — 어디서 막혀 로그인 안내가 떴는지(영구 저장, 개인정보 없음).
+    trackFunnelEvent('login_prompt_shown', { context: ctx })
   }, [])
 
   const hideLogin = useCallback(() => {
@@ -58,6 +61,10 @@ export function LoginModalProvider({ children }: { children: ReactNode }) {
       setContext(detail.context ?? 'generic')
       openRef.current = true
       setIsOpen(true)
+      trackFunnelEvent('login_prompt_shown', {
+        context: detail.context ?? 'generic',
+        source: 'api_401',
+      })
     }
     window.addEventListener(CREDIT_MODAL_EVENT, onSignal)
     return () => window.removeEventListener(CREDIT_MODAL_EVENT, onSignal)

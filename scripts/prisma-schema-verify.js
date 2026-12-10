@@ -49,7 +49,9 @@ async function connect() {
       return client
     } catch (e) {
       lastErr = e
-      console.error(`[schema-verify] connect 실패 (${connectionString.replace(/:[^:@/]+@/, ':***@')}): ${e.message}`)
+      console.error(
+        `[schema-verify] connect 실패 (${connectionString.replace(/:[^:@/]+@/, ':***@')}): ${e.message}`
+      )
       try {
         await client.end()
       } catch {
@@ -270,6 +272,28 @@ const REQUIRED_TABLES = [
         ON "PageView"("isLoggedIn", "createdAt");
       CREATE INDEX IF NOT EXISTS "PageView_path_createdAt_idx"
         ON "PageView"("path", "createdAt");
+    `,
+  },
+  {
+    // 결제 길목·무료 퍼널 이벤트 로그. phantom-apply 로 빠지면 /api/track/event 가 첫 쓰기에서
+    // 런타임 self-heal(funnelEventStore.ts)로 만들지만, 빌드타임에 먼저 맞춰 둔다.
+    table: 'FunnelEvent',
+    migration: '20261210114000_funnel_event',
+    createSql: `
+      CREATE TABLE IF NOT EXISTS "FunnelEvent" (
+        "id" TEXT NOT NULL,
+        "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        "type" TEXT NOT NULL,
+        "visitorId" TEXT,
+        "userId" TEXT,
+        "path" TEXT,
+        "source" TEXT,
+        "meta" JSONB,
+        CONSTRAINT "FunnelEvent_pkey" PRIMARY KEY ("id")
+      );
+      CREATE INDEX IF NOT EXISTS "FunnelEvent_createdAt_idx" ON "FunnelEvent"("createdAt");
+      CREATE INDEX IF NOT EXISTS "FunnelEvent_type_createdAt_idx"
+        ON "FunnelEvent"("type", "createdAt");
     `,
   },
 ]

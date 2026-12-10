@@ -23,6 +23,7 @@ import { fetchWithRetry } from '@/lib/http'
 import { SSR_PRICING_KEYS } from './pricingCopyKeys'
 import { RefundConsentModal } from '@/components/pricing/RefundConsentModal'
 import { EmailCollectionModal } from '@/components/pricing/EmailCollectionModal'
+import { trackFunnelEvent } from '@/lib/metrics/trackFunnelEvent'
 
 interface CreditPackDisplay {
   id: CreditPackType
@@ -271,6 +272,8 @@ export default function PricingPageClient({ initialLocale, initialCopy }: Pricin
             ? (obj as { url: string }).url
             : null
       if (checkoutUrl) {
+        // 결제 길목 계측 — Stripe 로 보내기 직전(keepalive 라 이동 중에도 전송).
+        trackFunnelEvent('checkout_started', { source: 'pricing', pack: packId })
         window.location.href = checkoutUrl
       } else {
         // 디버그용 코드/HTTP status 는 logger 로만 남기고 (Sentry 등에서 추적),
