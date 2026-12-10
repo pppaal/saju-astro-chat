@@ -218,8 +218,8 @@ function mostlyEnglish(s: string): boolean {
   return ascii / letters.length >= 0.8
 }
 
-/** 공개 비주얼 문구 공통 규칙 — 위반 코드(없으면 null). */
-function textProblem(s: string): string | null {
+/** 공개 비주얼 문구 공통 규칙 — 위반 코드(없으면 null). 숏폼 키트의 결정론 비트도 같은 규칙. */
+export function textProblem(s: string): string | null {
   if (URL_OR_DOMAIN_RE.test(s)) return 'url'
   if (HANDLE_RE.test(s)) return 'handle'
   if (HASHTAG_RE.test(s)) return 'hashtag'
@@ -516,7 +516,7 @@ function absoluteUrl(path: string): string {
 }
 
 /** 초안 카드의 글리프·AI 배경을 슬라이드/프레임에도 — 카드 라우트 URL 에서 읽는다(새 생성 없음). */
-function cardLook(d: SocialPostDraft): { glyph?: string; bg?: string } {
+export function cardLook(d: SocialPostDraft): { glyph?: string; bg?: string } {
   const ci = d.cardImage || ''
   const q = ci.indexOf('?')
   if (q < 0 || !ci.slice(0, q).endsWith('/api/social/card')) return {}
