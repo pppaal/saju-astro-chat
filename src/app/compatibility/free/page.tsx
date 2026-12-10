@@ -966,7 +966,9 @@ function ResultView({
           }}
           inviter={inviter}
         />
-        <ReferralInviteButton isKo={isKo} />
+        {/* 게스트 로그인 안내는 끈다 — 두 사람·결과가 React state 에만 있어 Google 로그인
+            (전체 페이지 이동) 뒤 돌아오면 빈 폼이 된다. 로그인 유저에겐 초대 버튼 그대로. */}
+        <ReferralInviteButton isKo={isKo} guestSignIn={false} />
       </div>
 
       {/* 깊은 해석(처방·시기·1:1)은 유료 궁합 상담사 — 가장 눈에 띄는 CTA */}

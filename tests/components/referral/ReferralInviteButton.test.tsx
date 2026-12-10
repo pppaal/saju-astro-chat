@@ -47,6 +47,31 @@ describe('ReferralInviteButton', () => {
     expect(screen.getByText(new RegExp(`나 \\+${REFERRER_CREDITS}`))).toBeInTheDocument()
   })
 
+  // 결과가 React state·게스트 id 에만 있는 화면(무료 궁합·오늘의 타로) — 로그인 왕복이
+  // 결과를 지우거나 바꾸므로 게스트에겐 예전처럼 아무것도 안 그린다.
+  it('guestSignIn={false}: nothing for guests, the invite button for signed-in users', () => {
+    const { container } = render(<ReferralInviteButton isKo={false} guestSignIn={false} />)
+    expect(container).toBeEmptyDOMElement()
+    expect(showLogin).not.toHaveBeenCalled()
+    cleanup()
+    session.status = 'authenticated'
+    render(<ReferralInviteButton isKo={false} guestSignIn={false} />)
+    expect(
+      screen.getByRole('button', { name: `Invite a friend, earn ${REFERRER_CREDITS} credits` })
+    ).toBeInTheDocument()
+  })
+
+  it('the compat free result and the daily tarot card turn the guest sign-in off', async () => {
+    const { readFileSync } = await import('node:fs')
+    const path = await import('node:path')
+    for (const file of ['src/app/compatibility/free/page.tsx', 'src/app/tarot/daily/page.tsx']) {
+      const src = readFileSync(path.join(process.cwd(), file), 'utf8')
+      const uses = src.match(/<ReferralInviteButton[^>]*\/>/g) ?? []
+      expect(uses.length).toBeGreaterThan(0)
+      for (const u of uses) expect(u).toContain('guestSignIn={false}')
+    }
+  })
+
   it('renders nothing while the session is loading', () => {
     session.status = 'loading'
     const { container } = render(<ReferralInviteButton isKo={false} />)

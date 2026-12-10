@@ -10,6 +10,11 @@
  * 친구가 내 링크로 새로 가입하고(/api/referral/link: 신규 가입자만) 첫 결제를 할 때
  * 지급(referralService.grantReferralRewardOnFirstPurchase)이라 카피도 그대로 적는다.
  * 액수는 rewards.ts(SSOT). 추천 로직 자체는 건드리지 않는다.
+ *
+ * 게스트 로그인 안내는 결과가 URL 에 있는 화면에서만 켠다(guestSignIn). Google 로그인은
+ * 전체 페이지 이동이라, 결과를 React state 에만 들고 있는 화면(/compatibility/free)은
+ * 돌아오면 빈 폼이 되고, 게스트 id 로 뽑은 오늘의 카드(/tarot/daily)는 로그인 후 사용자
+ * id 로 다시 뽑혀 '오늘의 카드'가 바뀐다 — 그런 화면에선 예전처럼 게스트에게 아무것도 안 그린다.
  */
 
 import { useCallback, useRef, useState } from 'react'
@@ -42,7 +47,14 @@ const RULE_STYLE = {
   textAlign: 'center',
 } as const
 
-export function ReferralInviteButton({ isKo }: { isKo: boolean }) {
+export function ReferralInviteButton({
+  isKo,
+  guestSignIn = true,
+}: {
+  isKo: boolean
+  /** 게스트에게 '로그인하고 내 초대 링크 받기'를 보일지 — 로그인 왕복 뒤 결과가 그대로인 화면만. */
+  guestSignIn?: boolean
+}) {
   const { status } = useSession()
   const loginModal = useOptionalLoginModal()
   const [phase, setPhase] = useState<'idle' | 'creating' | 'copied'>('idle')
@@ -103,6 +115,7 @@ export function ReferralInviteButton({ isKo }: { isKo: boolean }) {
   // 게스트 — 추천 코드가 없으니 로그인 버튼 + 실제 보상 규칙. 로그인 후엔 지금 보던
   // 결과 페이지(쿼리 포함)로 돌아와 초대 버튼을 바로 쓴다.
   if (status !== 'authenticated') {
+    if (!guestSignIn) return null
     const handleSignIn = () => {
       const here =
         typeof window !== 'undefined'
