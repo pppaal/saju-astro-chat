@@ -11,6 +11,7 @@ import type { DestinyLifetime } from '@/types/calendar/lifetime'
 import type { DestinyMonth } from '@/types/calendar/month'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 import { SIGNUP_BONUS_CREDITS } from '@/lib/config/signupBonus'
+import { firstUpcoming } from '@/lib/calendar-engine/derivers/upcomingDays'
 
 export interface CounselorSuggestion {
   /** 안정 키(렌더 key·테스트용) — 'this-year' / 'best-day' 등. */
@@ -62,14 +63,16 @@ export function lifetimeCounselorSuggestions(lifetime: DestinyLifetime): Counsel
 
   const ty = lifetime.thisYear
   if (ty && ty.gzKr && ty.gzEn) {
-    const year = lifetime.currentYear
+    // 연도 숫자는 붙이지 않는다 — 세운(thisYear)은 立春(2월 4일 무렵)에 바뀌고 달력 연도
+    // (lifetime.currentYear)는 1월 1일에 바뀌어, 1월 1일~입춘 사이엔 '2027년 병오년'처럼
+    // 서로 다른 해를 한 문장에 묶게 된다. 화면의 올해 카드('올해는 병오 세운')와 같은 말로.
     const area = ty.area?.trim()
     const areaEn = ty.areaEn?.trim()
     out.push({
       id: 'this-year',
       text: {
-        ko: `${year}년 ${ty.gzKr}년 기운이 ${area ? `제 ${area} 쪽에 ` : '제게 '}어떻게 작용하나요? 무엇에 집중하면 좋을까요?`,
-        en: `How does ${year}, a ${capitalize(ty.gzEn)} year${areaEn ? ` (${areaEn})` : ''}, play out for me, and what should I focus on?`,
+        ko: `올해 ${ty.gzKr}년 기운이 ${area ? `제 ${area} 쪽에 ` : '제게 '}어떻게 작용하나요? 무엇에 집중하면 좋을까요?`,
+        en: `How does this ${capitalize(ty.gzEn)} year${areaEn ? ` (${areaEn})` : ''} play out for me, and what should I focus on?`,
       },
     })
   }
@@ -108,14 +111,27 @@ export function lifetimeCounselorSuggestions(lifetime: DestinyLifetime): Counsel
 }
 
 /**
- * /calendar — 이달 최고의 날, 사주·점성이 함께 가리킨 큰 날, 주의일.
+ * /calendar — 이달 최고의 날(지났으면 남은 첫 좋은 날), 사주·점성이 함께 가리킨 큰 날, 주의일.
+ *
+ * `fromDay`(기준 일-of-month, 보통 오늘 = month.focusDay) 이후 날짜만 쓴다 — 월 총평의
+ * pickMonthActionDates 와 같은 규칙(캘린더 감사 ai-text-04: 지난 최고일·조심일을 권하지
+ * 않는다). 그래야 같은 화면의 총평과 칩이 서로 다른 날을 가리키지 않는다.
  */
-export function monthCounselorSuggestions(month: DestinyMonth): CounselorSuggestion[] {
+export function monthCounselorSuggestions(
+  month: DestinyMonth,
+  fromDay: number
+): CounselorSuggestion[] {
   const out: CounselorSuggestion[] = []
   const used = new Set<string>()
+  const upcoming = (d: string | undefined | null) => {
+    const md = parseMonthDay(d)
+    return md && md.d >= fromDay ? md : null
+  }
+  const valid = (days: ReadonlyArray<string> | undefined) =>
+    (days ?? []).filter((d) => parseMonthDay(d) && !used.has(d))
 
-  const best = parseMonthDay(month.bestDay?.date)
-  if (best && (month.bestDay?.score ?? 0) > 0) {
+  const best = (month.bestDay?.score ?? 0) > 0 ? upcoming(month.bestDay?.date) : null
+  if (best) {
     const label = dayLabel(best)
     used.add(month.bestDay.date)
     out.push({
@@ -125,12 +141,27 @@ export function monthCounselorSuggestions(month: DestinyMonth): CounselorSuggest
         en: `My calendar marks ${label.en} as my best day this month. What is it good for?`,
       },
     })
+  } else {
+    // 최고일이 지났으면 남은 첫 좋은 날(총평의 doDate 와 같은 폴백).
+    const good = firstUpcoming(valid(month.goodDays), fromDay)
+    const goodMd = good ? parseMonthDay(good) : null
+    if (good && goodMd) {
+      const label = dayLabel(goodMd)
+      used.add(good)
+      out.push({
+        id: 'good-day',
+        text: {
+          ko: `${label.ko}이 이번 달 좋은 날로 나왔는데, 그날 무엇을 하면 좋을까요?`,
+          en: `My calendar marks ${label.en} as a good day this month. What is it good for?`,
+        },
+      })
+    }
   }
 
   const both = (month.keyDays ?? []).find(
-    (k) => k.bothSystems && parseMonthDay(k.date) && !used.has(k.date)
+    (k) => k.bothSystems && upcoming(k.date) && !used.has(k.date)
   )
-  const bothMd = both ? parseMonthDay(both.date) : null
+  const bothMd = both ? upcoming(both.date) : null
   if (both && bothMd) {
     const label = dayLabel(bothMd)
     used.add(both.date)
@@ -143,7 +174,8 @@ export function monthCounselorSuggestions(month: DestinyMonth): CounselorSuggest
     })
   }
 
-  const caution = (month.cautionDays ?? []).find((d) => parseMonthDay(d) && !used.has(d))
+  // 남은 조심·피할 날 중 가장 이른 날(총평의 avoidDate 와 같은 규칙).
+  const caution = firstUpcoming([...valid(month.cautionDays), ...valid(month.avoidDays)], fromDay)
   const cautionMd = caution ? parseMonthDay(caution) : null
   if (cautionMd) {
     const label = dayLabel(cautionMd)

@@ -64,7 +64,8 @@ export default async function DestinypalPage({ searchParams }: { searchParams: P
             birth={counselorBirth}
             funnelEvent="calendar.counselor_cta"
             // 추천 첫 질문 — 이달 엔진 결과(최고의 날·사주×점성 큰 날·주의일)에서만. 입력창만 채움.
-            suggestions={monthCounselorSuggestions(month)}
+            // 오늘(month.focusDay = 펼침 기준일) 이후 날짜만 — 월 총평과 같은 규칙.
+            suggestions={monthCounselorSuggestions(month, month.focusDay)}
             suggestionEvent="calendar.counselor_question"
             question={{
               ko: '이번 달 제 운 흐름을 더 자세히 봐주세요.',
