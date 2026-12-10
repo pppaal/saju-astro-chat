@@ -29,4 +29,9 @@ export const CREDIT_COSTS = {
   compatibilityTurn: 1,
   /** 데일리 타로 — 무료 (라우트에 과금 코드 없음; 정책 문서화용) */
   dailyTarot: 0,
+  /**
+   * 신년 리포트(2027 丁未) 1회 — 권장가, 오너 미승인. 가격을 바꾸려면 이 한 줄만.
+   * 기능 플래그(YEAR_REPORT_ENABLED, 기본 꺼짐) 뒤에 있고 아직 과금 경로가 없다.
+   */
+  yearReport: 25,
 } as const
