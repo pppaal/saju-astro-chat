@@ -475,7 +475,10 @@ export default function CounselorPage() {
                     messages: [{ role: 'user', content: q, id: `seed-${Date.now()}` }],
                   })
                 }
-                showLogin()
+                // 맥락: 질문을 저장했고 로그인 후 Chat 이 복원·자동 재전송한다 → "질문은
+                // 저장해 뒀어요 · 로그인하면 바로 답이 이어져요". 단, 생년월일이 없으면
+                // 재전송 직후 입력 모달이 먼저 떠 '바로 답'이 아니므로 기본 안내로.
+                showLogin(undefined, needsBirthInfo ? 'generic' : 'counselor')
                 return true
               }
               // 생년월일·출생시간이 없으면 전송 대신 입력 모달을 띄운다.

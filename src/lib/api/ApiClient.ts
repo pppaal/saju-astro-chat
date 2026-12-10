@@ -4,6 +4,7 @@
 // by default; callers must pass an explicit baseUrl or use root-relative paths.
 
 import { logger } from '@/lib/logger'
+import { loginContextForApiPath, type LoginPromptContext } from '@/lib/auth/loginPrompt'
 
 // ==========================================
 // Simple fetch wrapper for internal API calls
@@ -29,6 +30,14 @@ export interface ApiFetchOptions extends Omit<RequestInit, 'headers'> {
  */
 export const CREDIT_MODAL_EVENT = 'dp:credit-modal'
 export type CreditModalKind = 'depleted' | 'guest'
+/**
+ * CREDIT_MODAL_EVENT 의 detail. 'guest'(401)면 context 로 어느 화면에서 막혔는지
+ * (상담·궁합·타로·그 외)를 실어, 로그인 모달 카피가 그 자리에 맞게 바뀐다.
+ */
+export interface CreditModalDetail {
+  kind: CreditModalKind
+  context?: LoginPromptContext
+}
 
 /**
  * 잔액 위젯(CreditBadge) 재조회 신호. 크레딧을 차감(또는 환불)하는 라우트의
@@ -60,16 +69,17 @@ function notifyCreditBalanceMaybeChanged(url: string, method?: string): void {
   }
 }
 
-function notifyCreditLimit(res: Response): void {
+function notifyCreditLimit(res: Response, url: string): void {
   if (typeof window === 'undefined') return
-  let kind: CreditModalKind | null = null
-  if (res.status === 402) kind = 'depleted'
+  let detail: CreditModalDetail | null = null
+  if (res.status === 402) detail = { kind: 'depleted' }
   // 401 = 비로그인. 게스트 폐지 후 모든 gated 액션은 로그인 필수 → blur 로그인
   // 모달로 유도(LoginModalContext 가 'guest' 이벤트를 수신). (audit 2026-06)
-  else if (res.status === 401) kind = 'guest'
-  if (!kind) return
+  // 요청 경로로 맥락을 붙여 모달이 "질문은 저장해 뒀어요" 같은 맞춤 안내를 고른다.
+  else if (res.status === 401) detail = { kind: 'guest', context: loginContextForApiPath(url) }
+  if (!detail) return
   try {
-    window.dispatchEvent(new CustomEvent(CREDIT_MODAL_EVENT, { detail: { kind } }))
+    window.dispatchEvent(new CustomEvent(CREDIT_MODAL_EVENT, { detail }))
   } catch {
     /* 모달 신호 실패가 요청 자체를 깨뜨리면 안 됨 */
   }
@@ -101,7 +111,7 @@ export async function apiFetch(url: string, options?: ApiFetchOptions): Promise<
     credentials: 'include', // Ensure cookies are sent with requests
   })
   // 크레딧/게스트 한도 응답이면 전역 모달 신호. body 는 안 읽으므로 스트림 안전.
-  if (!suppressAuthModal) notifyCreditLimit(response)
+  if (!suppressAuthModal) notifyCreditLimit(response, url)
   // 과금 라우트 응답이면 잔액 위젯 재조회 신호 (모달 억제 여부와 무관).
   notifyCreditBalanceMaybeChanged(url, fetchOptions.method ?? undefined)
   return response
