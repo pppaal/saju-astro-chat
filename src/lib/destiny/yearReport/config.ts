@@ -32,13 +32,15 @@ export function isYearReportEnabled(
 
 /**
  * 리포트 분량 — 프롬프트와 구매 버튼 문구가 같은 숫자를 읽는다(EN 단어 · KO 공백 제외 글자).
+ * v2(계절 네 장 + 주요 날짜 + 다섯 영역, 필드마다 글자 상한)는 v1 보다 짧고 촘촘하다 —
+ * 필드 상한(reportSchema.REPORT_LIMITS)을 다 채우면 약 2,100단어라 이 띠가 그 안에 든다.
  */
 export const YEAR_REPORT_LENGTH = {
-  en: { min: 1600, max: 2000, unit: 'words' },
-  ko: { min: 4000, max: 5500, unit: 'chars' },
+  en: { min: 1300, max: 1600, unit: 'words' },
+  ko: { min: 3300, max: 4000, unit: 'chars' },
 } as const
 
-/** '1,600–2,000' / '4,000~5,500' — 숫자만(단위는 호출자가 붙인다). */
+/** '1,300–1,600' / '3,300~4,000' — 숫자만(단위는 호출자가 붙인다). */
 export function yearReportLengthLabel(lang: 'ko' | 'en'): string {
   const L = YEAR_REPORT_LENGTH[lang]
   const f = (n: number) => n.toLocaleString('en-US')

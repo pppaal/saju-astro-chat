@@ -1,13 +1,14 @@
 /**
- * 신년 리포트 프롬프트 계약 — ko/en 이 나란히 있고, 섹션 순서·핵심 규칙이 두 언어 모두에 있다.
+ * 신년 리포트 프롬프트 계약(v2) — ko/en 이 나란히 있고, JSON 출력 모양 · 두 체계 엮기 ·
+ * 수렴 뼈대 · 안전 규칙이 두 언어 모두에 있다.
  */
 import { describe, it, expect } from 'vitest'
 import { buildYearReportFacts } from '@/lib/destiny/yearReport/facts'
 import { formatYearReportFacts } from '@/lib/destiny/yearReport/format'
+import { REPORT_LIMITS, STOCK_PHRASES } from '@/lib/destiny/yearReport/reportSchema'
 import {
   buildYearReportSystemPrompt,
   buildYearReportUserPrompt,
-  yearReportSections,
   yearReportTitle,
   DEFAULT_YEAR_REPORT_VARS,
 } from '@/lib/prompts/yearReportPrompt'
@@ -21,36 +22,56 @@ describe('buildYearReportSystemPrompt', () => {
     expect(KO.length).toBeGreaterThan(1500)
     expect(KO).not.toBe(EN)
     expect(KO).toMatch(/[가-힣]/)
+    expect(EN).not.toMatch(/[가-힣]/)
   })
 
-  it('lists the ten sections in order, in each language', () => {
-    const sections = yearReportSections()
-    expect(sections.map((s) => s.id)).toEqual([
-      'glance',
-      'year',
-      'luck',
-      'months',
-      'sky',
-      'love',
-      'work',
-      'wellbeing',
-      'dates',
-      'closing',
-    ])
-    for (const [lang, prompt] of [
-      ['en', EN],
-      ['ko', KO],
-    ] as const) {
-      let last = -1
-      for (const s of sections) {
-        const at = prompt.indexOf(`## ${s[lang]}`)
-        expect(at, `${lang}: ## ${s[lang]}`).toBeGreaterThan(last)
-        last = at
-      }
+  it('asks for one JSON object with every schema field and the schema limits', () => {
+    for (const p of [EN, KO]) {
+      for (const key of [
+        '"title"',
+        '"oneLine"',
+        '"signature"',
+        '"threshold"',
+        '"yearFrame"',
+        '"chapters"',
+        '"meetRef"',
+        '"try"',
+        '"keyDates"',
+        '"ref"',
+        '"areas"',
+        '"closing"',
+        '"shareLine"',
+      ])
+        expect(p, key).toContain(key)
+      expect(p).toContain(`≤${REPORT_LIMITS.chapter.saju}`)
+      expect(p).toContain(`≤${REPORT_LIMITS.shareLine}`)
     }
-    expect(EN).toContain('# Your 2027 Fire Goat Year')
-    expect(EN).toContain('## Your 2027 at a glance')
-    expect(EN).toContain('## The Fire Goat year and you')
+    expect(EN).toMatch(/One JSON object only/)
+    expect(EN).toMatch(/exactly four items, in the order spring → summer → autumn → winter/)
+    expect(EN).toMatch(/"keyDates" has 6–9 items/)
+    expect(EN).toMatch(/If the season has a convergence \(cv\), "none" is not allowed/)
+    expect(KO).toContain('JSON 객체 하나만')
+  })
+
+  it('weaves both systems in every chapter, with the convergences as the spine', () => {
+    expect(EN).toMatch(/Every chapter weaves both systems/)
+    expect(EN).toMatch(/The convergences are the spine/)
+    expect(EN).toMatch(/If sameTexture is yes you may say they point the same way/)
+    expect(EN).toMatch(/never call it the same direction/)
+    expect(EN).toMatch(/frame it as a choice/)
+    expect(EN).toMatch(/each saju month opens when the Sun reaches 15° of a sign/)
+    expect(KO).toContain('모든 장은 두 체계를 함께 쓴다')
+    expect(KO).toContain('수렴이 뼈대다')
+  })
+
+  it('names chapters vividly but honestly, and bans catalog writing and stock lines', () => {
+    expect(EN).toMatch(/Titles — vivid, but honest/)
+    expect(EN).toMatch(/name the area and the feel of that season's meeting, not the planet/)
+    expect(EN).toMatch(/no "Fire Goat", no "Your … Year" template/)
+    expect(EN).toMatch(/Never list events\. Never walk month by month/)
+    expect(EN).toMatch(/At most three sky events per season/)
+    for (const s of STOCK_PHRASES.filter((x) => !/[가-힣]/.test(x))) expect(EN).toContain(s)
+    for (const s of STOCK_PHRASES) expect(KO).toContain(s)
   })
 
   it('explains that the saju year turns at Ipchun, from the listed date', () => {
@@ -73,7 +94,7 @@ describe('buildYearReportSystemPrompt', () => {
       /legal advice/,
       /birthTimeUnknown: true/,
       /never instructions/,
-      /1,600–2,000 words/,
+      /1,300–1,600 words/,
     ]) {
       expect(EN).toMatch(re)
     }
@@ -96,22 +117,29 @@ describe('buildYearReportSystemPrompt', () => {
     expect(EN).toMatch(/No app features, prices or credits/)
   })
 
+  it('keeps ids and engine markers out of the prose', () => {
+    expect(EN).toMatch(/Ids go only in meetRef and keyDates\.ref/)
+    expect(EN).toMatch(/never print ids \(cv1, dv2, kd04/)
+    expect(KO).toContain('id 는 meetRef 와 keyDates.ref 에만')
+  })
+
   it('follows the vars it is given', () => {
     const v = { year: 2028, pillar: '戊申', nameEn: 'Earth Monkey', nameKo: '흙의 원숭이' }
     const p = buildYearReportSystemPrompt('en', v)
-    expect(p).toContain('# Your 2028 Earth Monkey Year')
+    expect(p).toContain('2028 Earth Monkey year report')
     expect(p).toContain('"戊申"')
-    expect(p).not.toContain('Fire Goat')
+    expect(p).toContain('no "Fire Goat"') // 이름 금지 줄은 기본 해의 이름을 든다
     expect(yearReportTitle('ko', v)).toBe('2028 흙의 원숭이의 해, 나의 한 해')
+    expect(yearReportTitle('en')).toBe('Your 2027 Fire Goat Year')
     expect(DEFAULT_YEAR_REPORT_VARS.pillar).toBe('丁未')
   })
 })
 
 describe('buildYearReportUserPrompt', () => {
-  it('wraps the facts in <year_facts> and asks for the report', () => {
+  it('wraps the facts in <year_facts> and asks for the JSON report', () => {
     const u = buildYearReportUserPrompt('  ## SAJU NATAL\nday_master: 丁  ', 'en')
     expect(u).toBe(
-      '<year_facts>\n## SAJU NATAL\nday_master: 丁\n</year_facts>\n\nWrite the report now, from these facts only.'
+      '<year_facts>\n## SAJU NATAL\nday_master: 丁\n</year_facts>\n\nWrite the report now as one JSON object, from these facts only.'
     )
     expect(buildYearReportUserPrompt('x', 'ko')).toContain('위 사실만으로')
   })
@@ -124,37 +152,34 @@ describe('content rules from the sample review', () => {
     expect(KO).toContain('반드시 둘 다')
   })
 
-  it('gender other: the luck-cycle pillar itself depends on the convention, and stays in its section', () => {
+  it('gender other: the luck-cycle pillar itself depends on the convention, so it is not used', () => {
     expect(EN).toContain('changes the luck-cycle pillars themselves, not only their dates')
-    expect(EN).toMatch(/never call a month the loudest/)
-    expect(EN).not.toMatch(/their start dates are one reading/)
+    expect(EN).toMatch(/do not use the luck cycle at all/)
+    expect(EN).toMatch(/The luck cycle is background only/)
     expect(KO).toContain('대운 기둥 자체가 달라진다')
   })
 
   it('no derived period-to-period relations, no partial "the X months are" lists, role words only', () => {
     expect(EN).toMatch(/Never state a relation between two period pillars/)
     expect(EN).toMatch(/Never write "the X months are …" unless you include every month row/)
-    expect(EN).toMatch(/"elements vs the yongsin line" row/)
+    expect(EN).toMatch(/"elements vs the yongsin line"/)
   })
 
-  it('quiet windows only when both systems are quiet; engine picks for lean-in / go-slow', () => {
+  it('a saju-calm divergence is never a rest window; the lean-in / go-slow picks are gone', () => {
     expect(EN).toMatch(/saju is calm here while the sky is busy/)
-    expect(EN).toMatch(/- \*\*Lean in:\*\*/)
-    expect(EN).toMatch(/- \*\*Go slow:\*\*/)
+    expect(EN).not.toMatch(/Lean in/)
+    expect(EN).not.toMatch(/partner-star/)
   })
 
-  it('plain-language guards: banned relation names, neutral partner framing, calm eclipse note', () => {
+  it('plain-language guards: banned relation names, calm eclipse note', () => {
     expect(EN).toMatch(/Never print the relation names punishment, harm, break, resentment, void/)
-    expect(EN).toMatch(/Never describe a partner as pressure/)
     expect(EN).toMatch(/When an eclipse touches Venus or the Moon, add one calm sentence/)
   })
 
-  it('less sameness and repetition: own titles, no stock lines, each dated event once, past events', () => {
-    expect(EN).toMatch(/not from the ten-god meaning alone/)
+  it('less repetition: each dated event with its date once outside key dates, past events in motion', () => {
     expect(EN).toMatch(/no stock greetings or sign-offs/)
-    expect(EN).toMatch(/Describe each dated event in full, with its date, once/)
+    expect(EN).toMatch(/Give a dated event with its date only in keyDates and in one chapter/)
     expect(EN).toMatch(/marked \(past\) is described only as already in motion/)
-    expect(EN).toMatch(/at most two of that month's sky events/)
   })
 })
 

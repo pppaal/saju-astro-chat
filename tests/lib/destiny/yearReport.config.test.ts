@@ -38,9 +38,9 @@ describe('year report config', () => {
   })
 
   it('one length target feeds the prompt and the purchase copy (no drifting numbers)', () => {
-    expect(YEAR_REPORT_LENGTH.en).toMatchObject({ min: 1600, max: 2000, unit: 'words' })
-    expect(yearReportLengthLabel('en')).toBe('1,600–2,000')
-    expect(yearReportLengthLabel('ko')).toBe('4,000~5,500')
+    expect(YEAR_REPORT_LENGTH.en).toMatchObject({ min: 1300, max: 1600, unit: 'words' })
+    expect(yearReportLengthLabel('en')).toBe('1,300–1,600')
+    expect(yearReportLengthLabel('ko')).toBe('3,300~4,000')
     expect(buildYearReportSystemPrompt('en')).toContain(`${yearReportLengthLabel('en')} words`)
     expect(buildYearReportSystemPrompt('ko')).toContain(`${yearReportLengthLabel('ko')}자`)
     const cta = readFileSync(join(process.cwd(), 'src/app/2027/UnlockYearReport.tsx'), 'utf-8')
