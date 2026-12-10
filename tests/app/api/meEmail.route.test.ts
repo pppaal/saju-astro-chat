@@ -79,7 +79,7 @@ vi.mock('@/lib/db/prisma', () => ({
   prisma: {
     user: {
       findUnique: vi.fn(),
-      update: vi.fn(),
+      updateMany: vi.fn(),
     },
   },
 }))
@@ -134,27 +134,53 @@ describe('PATCH /api/me/email', () => {
     expect(res.status).toBe(200)
     expect(data.data.success).toBe(true)
     expect(data.data.email).toBe('a@b.com')
-    expect(prisma.user.update).not.toHaveBeenCalled()
+    expect(prisma.user.updateMany).not.toHaveBeenCalled()
   })
 
   it('신규 이메일이면 update 호출 + success', async () => {
     vi.mocked(prisma.user.findUnique).mockResolvedValue({ email: null } as any)
-    vi.mocked(prisma.user.update).mockResolvedValue({} as any)
+    vi.mocked(prisma.user.updateMany).mockResolvedValue({ count: 1 } as any)
     const res = await PATCH(patchReq({ email: 'new@b.com' }))
     const data = await res.json()
     expect(res.status).toBe(200)
     expect(data.data.success).toBe(true)
     expect(data.data.email).toBe('new@b.com')
-    const arg = vi.mocked(prisma.user.update).mock.calls[0][0] as any
+    const arg = vi.mocked(prisma.user.updateMany).mock.calls[0][0] as any
     expect(arg.where.id).toBe('user_123')
     expect(arg.data.email).toBe('new@b.com')
+    // 보충 전용 — 비어 있는 이메일만, 구글·이메일 코드 로그인 계정이 아닐 때만 쓴다(원자적 조건).
+    expect(arg.where.email).toBeNull()
+    expect(arg.where.accounts).toEqual({
+      none: { provider: { in: ['google', 'email-code'] } },
+    })
+  })
+
+  it('이미 이메일이 있는 계정은 다른 주소로 바꾸지 못한다(email_already_set)', async () => {
+    // 회귀 가드: 소유 확인 없는 이메일 변경으로 남의 주소를 미리 점유하면, 그 주소의 주인이
+    // 나중에 이메일 코드/구글로 로그인할 때 점유자 계정으로 들어가는 탈취 통로가 됐다.
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({ email: 'mine@b.com' } as any)
+    vi.mocked(prisma.user.updateMany).mockResolvedValue({ count: 0 } as any)
+    const res = await PATCH(patchReq({ email: 'victim@gmail.com' }))
+    const data = await res.json()
+    expect(res.status).toBe(400)
+    expect(data.error.message).toBe('email_already_set')
+  })
+
+  it('이메일이 비어 있어도 구글·이메일 코드 로그인 계정이면 쓰지 않는다(조건부 쓰기 0건)', async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({ email: null } as any)
+    // where 의 accounts.none 조건에 걸려 0건.
+    vi.mocked(prisma.user.updateMany).mockResolvedValue({ count: 0 } as any)
+    const res = await PATCH(patchReq({ email: 'victim@gmail.com' }))
+    const data = await res.json()
+    expect(res.status).toBe(400)
+    expect(data.error.message).toBe('email_already_set')
   })
 
   it('P2002(unique 충돌)이면 BAD_REQUEST email_in_use', async () => {
     vi.mocked(prisma.user.findUnique).mockResolvedValue({ email: null } as any)
     const err = new Error('unique') as Error & { code?: string }
     err.code = 'P2002'
-    vi.mocked(prisma.user.update).mockRejectedValue(err)
+    vi.mocked(prisma.user.updateMany).mockRejectedValue(err)
     const res = await PATCH(patchReq({ email: 'taken@b.com' }))
     const data = await res.json()
     expect(res.status).toBe(400)
@@ -164,7 +190,7 @@ describe('PATCH /api/me/email', () => {
 
   it('기타 DB 오류면 INTERNAL_ERROR update_failed', async () => {
     vi.mocked(prisma.user.findUnique).mockResolvedValue({ email: null } as any)
-    vi.mocked(prisma.user.update).mockRejectedValue(new Error('boom'))
+    vi.mocked(prisma.user.updateMany).mockRejectedValue(new Error('boom'))
     const res = await PATCH(patchReq({ email: 'new@b.com' }))
     const data = await res.json()
     expect(res.status).toBe(500)
@@ -193,7 +219,7 @@ describe('PATCH /api/me/email', () => {
       expect(data.error.message).toBe('email_in_use')
       // DB 접근 전에 차단.
       expect(prisma.user.findUnique).not.toHaveBeenCalled()
-      expect(prisma.user.update).not.toHaveBeenCalled()
+      expect(prisma.user.updateMany).not.toHaveBeenCalled()
     } finally {
       process.env.ADMIN_EMAILS = prev
     }
@@ -204,10 +230,10 @@ describe('PATCH /api/me/email', () => {
     delete process.env.ADMIN_EMAILS
     try {
       vi.mocked(prisma.user.findUnique).mockResolvedValue({ email: null } as any)
-      vi.mocked(prisma.user.update).mockResolvedValue({} as any)
+      vi.mocked(prisma.user.updateMany).mockResolvedValue({ count: 1 } as any)
       const res = await PATCH(patchReq({ email: 'regular@b.com' }))
       expect(res.status).toBe(200)
-      expect(prisma.user.update).toHaveBeenCalled()
+      expect(prisma.user.updateMany).toHaveBeenCalled()
     } finally {
       process.env.ADMIN_EMAILS = prev
     }

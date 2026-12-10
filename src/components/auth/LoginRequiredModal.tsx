@@ -83,23 +83,32 @@ export default function LoginRequiredModal({
     return null
   }
 
+  // 로그인 후 돌아올 곳 — 쿼리까지 그대로(구글·이메일 코드 공통). pathname 만 쓰면
+  // ?persons=… 같은 쿼리가 빠져 로그인 뒤 같은 화면으로 못 돌아온다.
+  const currentUrl = `${window.location.pathname}${window.location.search}` || pathname
   const copy = loginPromptCopy(context, normalizedLocale, { inApp })
 
   // createPortal — 부모 트리의 transform/filter 가 position:fixed 의 컨테이닝
   // 블록을 viewport 가 아닌 부모로 바꿔 모달이 화면 밖에 mount 되던 회귀 차단.
+  // 오버레이는 스크롤 가능(overflow-y-auto) + 카드는 m-auto 로 가운데 — 카드가 화면보다 크면
+  // (인앱 브라우저의 이메일 로그인 단계, iPhone SE 375×560 등) 위쪽부터 보이고 스크롤된다.
+  // items-center 로 가운데 정렬하면 넘친 위·아래가 스크롤로도 닿지 않아 닫기(X)·제목·
+  // "브라우저로 열기" 안내가 잘렸다(body 스크롤은 잠겨 있으므로).
   return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-label={isKo ? '로그인 필요' : 'Sign in required'}
       onClick={onClose}
-      className="fixed inset-0 flex items-center justify-center px-4 backdrop-blur-md"
+      data-testid="login-required-overlay"
+      className="fixed inset-0 flex overflow-y-auto overscroll-contain px-4 py-6 backdrop-blur-md"
       style={{ zIndex: 'var(--z-modal-backdrop)', backgroundColor: 'rgba(7, 9, 26, 0.55)' }}
     >
       {/* 카드 내부 클릭이 backdrop(onClose)로 버블링되지 않도록 차단 */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl sm:p-7"
+        data-testid="login-required-card"
+        className="relative m-auto w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl sm:p-7"
       >
         {/* 닫기 버튼 */}
         <button
@@ -162,7 +171,7 @@ export default function LoginRequiredModal({
         <div className="mt-5">
           <GoogleLoginPanel
             locale={normalizedLocale}
-            callbackUrl={callbackUrl || pathname}
+            callbackUrl={callbackUrl || currentUrl}
             providersReady={providersReady}
             variant="light"
           />
