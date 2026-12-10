@@ -453,7 +453,9 @@ Example: "Today's free tarot pull is here: https://destinypal.com/tarot/daily?ut
 ## 13. Where site visits come from (attribution)
 
 The visit beacon (`/api/track/visit`) now keeps three link tags — `utm_source`, `utm_medium`,
-`utm_campaign` (lower-case `a-z 0-9 . _ -` only, at most 64 characters) — and whether the page
+`utm_campaign` (lower-case `a-z 0-9 . _ -` only, at most 64 characters; a value that looks like
+an email address, with `@`, `%40` or `name (at) domain.tld`, is dropped, not stripped; names
+cannot be detected, so keep them out of hand-made links) — and whether the page
 was opened inside the Instagram, Threads or Facebook app (`PageView.inApp`, from the browser's
 user-agent token; the raw user-agent is still not stored). No cookies, no personal data; the
 daily-rotating anonymous visitor hash is unchanged.

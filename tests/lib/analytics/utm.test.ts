@@ -12,8 +12,22 @@ describe('sanitizeUtmValue', () => {
     expect(sanitizeUtmValue('fire goat 2027')).toBe('fire_goat_2027')
     expect(sanitizeUtmValue('bio+link')).toBe('bio_link')
     expect(sanitizeUtmValue('<script>alert(1)</script>')).toBe('scriptalert1script')
-    expect(sanitizeUtmValue('me@example.com')).toBe('meexample.com')
     expect(sanitizeUtmValue('ünï©ødé')).toBe('nd')
+  })
+
+  it('drops email-like values entirely instead of stripping the @', () => {
+    expect(sanitizeUtmValue('me@example.com')).toBeNull()
+    expect(sanitizeUtmValue('jane.doe@gmail.com')).toBeNull()
+    expect(sanitizeUtmValue('Newsletter jane.doe@gmail.com')).toBeNull()
+    expect(sanitizeUtmValue('jane.doe%40gmail.com')).toBeNull()
+    expect(sanitizeUtmValue('jane.doe (at) gmail.com')).toBeNull()
+    expect(sanitizeUtmValue('jane[at]mail.example.org')).toBeNull()
+    expect(sanitizeUtmValue('@destinypal')).toBeNull()
+    // 이메일이 아닌 평범한 라벨은 그대로
+    expect(sanitizeUtmValue('boost-2026-12-08')).toBe('boost-2026-12-08')
+    expect(sanitizeUtmValue('self_reply')).toBe('self_reply')
+    expect(sanitizeUtmValue('meet at noon')).toBe('meet_at_noon')
+    expect(sanitizeUtmValue('newsletter.dec')).toBe('newsletter.dec')
   })
 
   it('caps the value at 64 characters', () => {
@@ -56,5 +70,15 @@ describe('sanitizeUtmFields', () => {
     expect(
       sanitizeUtmFields({ utm_source: 'Instagram', utm_medium: 'Bio', utm_campaign: 7 })
     ).toEqual({ utmSource: 'instagram', utmMedium: 'bio', utmCampaign: null })
+  })
+
+  it('an email in one tag nulls only that tag', () => {
+    expect(
+      sanitizeUtmFields({
+        utm_source: 'newsletter',
+        utm_medium: 'email',
+        utm_campaign: 'jane.doe@gmail.com',
+      })
+    ).toEqual({ utmSource: 'newsletter', utmMedium: 'email', utmCampaign: null })
   })
 })

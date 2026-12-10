@@ -112,7 +112,7 @@ describe('POST /api/track/visit', () => {
           referrer: '',
           utm_source: 'Threads',
           utm_medium: 'bio link',
-          utm_campaign: 'x'.repeat(200) + '@<>',
+          utm_campaign: 'x'.repeat(200) + '<>',
         },
         UA_THREADS
       )
@@ -133,6 +133,20 @@ describe('POST /api/track/visit', () => {
     expect(JSON.stringify(call.data)).not.toContain('Barcelona')
     // RETURNING 을 id 로 좁힌다(마이그레이션 전 DB 에서도 재시도 INSERT 가 되게).
     expect(call.select).toEqual({ id: true })
+  })
+
+  it('does not store an email address passed as a UTM tag', async () => {
+    await POST(
+      req({
+        path: '/free',
+        utm_source: 'newsletter',
+        utm_medium: 'email',
+        utm_campaign: 'jane.doe@gmail.com',
+      })
+    )
+    const data = vi.mocked(prisma.pageView.create).mock.calls[0][0].data as Record<string, unknown>
+    expect(data).toMatchObject({ utmSource: 'newsletter', utmMedium: 'email', utmCampaign: null })
+    expect(JSON.stringify(data)).not.toContain('gmail')
   })
 
   it('records inApp none and null UTMs for a normal browser without tags', async () => {
