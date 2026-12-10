@@ -43,6 +43,24 @@ describe('sanitizeEventPath', () => {
     expect(sanitizeEventPath('//evil.example/x')).toBeNull()
     expect(sanitizeEventPath(42)).toBeNull()
     expect(sanitizeEventPath('/' + 'a'.repeat(500))).toHaveLength(200)
+    expect(sanitizeEventPath('/tarot/love-and-relationships/three_card.v2~x')).toBe(
+      '/tarot/love-and-relationships/three_card.v2~x'
+    )
+  })
+
+  // 자유 텍스트(이름·이메일·생년월일)를 경로에 실어 보내도 저장하지 않는다.
+  it('drops paths carrying free text (spaces, @, %, unicode, quotes)', () => {
+    for (const raw of [
+      '/jane doe jane@x.com 1990-01-01',
+      '/destiny/jane@x.com',
+      '/destiny/jane%20doe',
+      '/destiny/김철수',
+      '/destiny/<script>',
+      "/destiny/o'neil",
+      '/a+b',
+    ]) {
+      expect(sanitizeEventPath(raw)).toBeNull()
+    }
   })
 })
 

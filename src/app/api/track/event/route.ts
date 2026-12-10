@@ -10,7 +10,8 @@
  * 공개 비콘 — 로그인 불필요. withApiMiddleware 가 CSRF(Origin 검증, POST)·IP/사용자별
  * 레이트리밋을 건다. 본문은 zod 로 고정 목록·고정 라벨만 받는다(자유 텍스트 금지).
  * 개인정보 없음: 사람은 userId(로그인) 또는 일별 회전 익명 해시(visitorId), 경로는
- * pathname 만, 인앱 표시는 UA 토큰(원본 UA 미저장).
+ * pathname 만이고 경로 문자(영숫자 / _ . ~ -) 외가 섞이면 버린다(sanitizeEventPath — 자유
+ * 텍스트 차단), 인앱 표시는 UA 토큰(원본 UA 미저장).
  */
 
 import { NextRequest } from 'next/server'

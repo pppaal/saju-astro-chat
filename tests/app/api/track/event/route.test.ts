@@ -18,11 +18,16 @@ vi.mock('@/lib/metrics', () => ({ recordCounter: vi.fn(), recordTiming: vi.fn() 
 vi.mock('@/lib/auth/publicToken', () => ({ requirePublicToken: vi.fn(() => ({ valid: true })) }))
 vi.mock('@/lib/security/csrf', () => ({ csrfGuard: vi.fn(() => null) }))
 vi.mock('@/lib/db/prisma', () => ({ prisma: {} }))
-vi.mock('@/lib/funnel/funnelEventStore', () => ({
-  recordFunnelEvent: vi.fn(async () => true),
-  sanitizeEventPath: (raw: unknown) =>
-    typeof raw === 'string' && raw.startsWith('/') ? raw.split('?')[0].split('#')[0] : null,
-}))
+vi.mock('@/lib/funnel/funnelEventStore', async () => {
+  // 쓰기만 가짜 — 경로 정제는 실제 함수(자유 텍스트 경로가 저장되지 않는지 끝까지 확인).
+  const actual = await vi.importActual<typeof import('@/lib/funnel/funnelEventStore')>(
+    '@/lib/funnel/funnelEventStore'
+  )
+  return {
+    recordFunnelEvent: vi.fn(async () => true),
+    sanitizeEventPath: actual.sanitizeEventPath,
+  }
+})
 vi.mock('@/lib/logger', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }))
@@ -105,6 +110,16 @@ describe('POST /api/track/event', () => {
     })
     expect(JSON.stringify(row)).not.toContain('Barcelona')
     expect(JSON.stringify(row)).not.toContain('a@b.com')
+  })
+
+  it('stores no path when the path carries free text (the event itself is kept)', async () => {
+    const res = await POST(
+      req({ type: 'login_prompt_shown', path: '/jane doe jane@x.com 1990-01-01' })
+    )
+    expect(res.status).toBe(200)
+    const [row] = recorded()
+    expect(row).toMatchObject({ type: 'login_prompt_shown', path: null })
+    expect(JSON.stringify(row)).not.toMatch(/jane|1990/)
   })
 
   it.each([

@@ -99,11 +99,18 @@ export function __resetFunnelEventHealForTests(): void {
   missingTableLogged = false
 }
 
-/** pathname 만, 200자 제한. 쿼리·해시는 버린다(생년월일 등이 실릴 수 있음). */
+/**
+ * 앱 경로에 쓰이는 문자만 — 영숫자와 / _ . ~ - . 공백·@·%·유니코드 등이 섞이면 자유 텍스트
+ * (이름·이메일·생년월일)일 수 있어 경로를 통째로 버린다(이벤트는 경로 없이 저장).
+ */
+const EVENT_PATH_RE = /^\/[A-Za-z0-9/_.~-]*$/
+
+/** pathname 만, 200자 제한. 쿼리·해시는 버리고, 경로 문자 외가 있으면 null. */
 export function sanitizeEventPath(raw: unknown): string | null {
   if (typeof raw !== 'string' || !raw.startsWith('/') || raw.startsWith('//')) return null
   const path = raw.split('?')[0].split('#')[0].slice(0, 200)
-  return path || null
+  if (!path || !EVENT_PATH_RE.test(path)) return null
+  return path
 }
 
 /**
