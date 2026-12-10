@@ -97,8 +97,8 @@ export default function DailyFortunePushBanner({ locale }: { locale: 'ko' | 'en'
         </div>
         <div className="flex-1">
           <h3 className="text-[12.5px] font-semibold text-[#1c1917]">
-            {/* 발송은 22:00 UTC(= 07:00 KST) 한 번 — 미국에선 오후라 EN 은 '아침'을 약속하지 않는다
-                (감사 ai-text-15). KO 는 실제로 아침이라 그대로. */}
+            {/* 발송은 13:00 UTC 한 번 — 미국 동부 아침 8~9시지만 서부는 새벽 5~6시라 EN 은
+                '아침'을 약속하지 않는다(감사 ai-text-15). */}
             {t('push.dailyFortuneTitle', 'Get your daily fortune')}
           </h3>
           <p className="mt-0.5 text-[11px] leading-snug text-[#57534e]">

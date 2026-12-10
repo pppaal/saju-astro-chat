@@ -10,7 +10,9 @@
 // 푸시와 웹이 같은 본명·같은 birthKey 를 본다(엔진 감사 F1).
 //
 // 보안은 다른 cron 과 동일: IP 레이트리밋 → timing-safe CRON_SECRET.
-// Vercel cron: 매일 22:10 UTC (= 한국 아침 07:10 KST, 데일리 운세 직후).
+// Vercel cron: 매일 13:10 UTC (= 미국 동부 오전 8:10 EST / 9:10 EDT, 데일리 운세 직후).
+// '오늘' 은 본명 타임존(profileToCalendarBirth 가 tzId 를 요구) 기준이라, 13:10 UTC 엔
+// 미국 사용자의 날짜가 UTC 날짜와 같다. 예전 22:10 UTC 는 한국 아침이지만 미국 오후였다.
 
 import { NextResponse } from 'next/server'
 import { enabledLocale } from '@/i18n/localeSwitch'

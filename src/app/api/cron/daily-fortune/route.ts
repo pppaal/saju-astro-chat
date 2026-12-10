@@ -12,7 +12,9 @@
  *
  * 응답: { success, sent, pruned, failed }
  *
- * Vercel cron: vercel.json — 매일 22:00 UTC (= 한국 아침 07:00 KST).
+ * Vercel cron: vercel.json — 매일 13:00 UTC (= 미국 동부 오전 8시 EST / 9시 EDT,
+ * 서부 5~6시). 영어 전용·미국 대상이라 미국 아침에 맞췄다(예전 22:00 UTC 는 한국
+ * 아침 07:00 이지만 미국에선 오후 5~6시였다). 발송 대상은 그대로 — 활성 구독 전체.
  */
 
 import { NextResponse } from 'next/server'
@@ -27,6 +29,7 @@ import { timingSafeCompare } from '@/lib/security/timingSafe'
 import { getWebPush } from '@/lib/push/webPush'
 import { buildDailyFortuneMessage } from '@/lib/push/dailyFortuneMessage'
 import { getNowInTimezone } from '@/lib/datetime/timezone'
+import { pushLocalTimeZone } from '@/lib/push/pushTimeZone'
 
 export const dynamic = 'force-dynamic'
 
@@ -122,12 +125,12 @@ export async function GET(request: Request) {
         batch.map(async (sub) => {
           // 수신 로케일은 스위치를 거친다 — 영어 전용 중엔 옛 'ko' 행(컬럼 기본값)도 영어로 받는다.
           const locale = enabledLocale(sub.locale, 'ko')
-          // 발송 당일 = *수신자 타임존*의 오늘 날짜. cron 은 22:00 UTC(= KST 아침
-          // 07:00)에 돌므로 `now`(UTC 달력)를 그대로 주면 어제 일진으로 작성돼
-          // 웹 캘린더(getNowInTimezone 기준)와 다른 날을 설명한다(감사 #4).
-          // keyday 푸시(keyDay.ts)와 같은 기준으로 정렬.
-          const tz = sub.user?.profile?.tzId || 'Asia/Seoul'
-          const t = getNowInTimezone(tz)
+          // 발송 당일 = *수신자 타임존*의 오늘 날짜(웹 캘린더 getNowInTimezone 과 같은
+          // 기준, 감사 #4). 저장된 타임존이 없으면 수신 언어의 기본 존 — 영어는
+          // America/New_York. 예전엔 무조건 Asia/Seoul 로 떨어져 타임존 없는 미국
+          // 사용자가 한국 날짜(= 다음 날) 운세를 받았다. 시계는 cron 경계의 `now` 한 번.
+          const tz = pushLocalTimeZone(sub.user?.profile?.tzId, locale)
+          const t = getNowInTimezone(tz, now)
           const profile = sub.user?.profile
           const message = buildDailyFortuneMessage({
             birthDate: profile?.birthDate ?? null,
