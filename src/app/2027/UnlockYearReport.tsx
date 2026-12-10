@@ -8,7 +8,8 @@
      눌러도 서버의 입력 잠금이 두 번째를 차감 없이 첫 리포트로 돌린다.
    - 409(그 키의 리포트가 아직 없음 — 첫 요청이 진행 중이거나 그 시도가 정리돼 키가 풀림)면 키를
      버린다. 다음 누름은 새 키로 가고, 서버가 진행 중·완성 리포트를 찾아 주거나 새로 판다.
-   - 새로 쓰면 SSE 로 받는 글을 그대로 보여 주고, 끝나면 보관된 리포트 페이지로 옮긴다. */
+   - 새로 쓰면 SSE 로 받는 동안 진행을 보여 주고(v2 는 JSON 이라 원문 대신 다 쓰인 제목·한 줄과
+     단어 수 — previewYearReportStream), 끝나면 보관된 리포트 페이지로 옮긴다. */
 
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
@@ -16,6 +17,7 @@ import { useSession } from 'next-auth/react'
 import { apiFetch } from '@/lib/api/ApiClient'
 import { useLoginModal } from '@/contexts/LoginModalContext'
 import ReportMarkdown from '@/components/yearReport/ReportMarkdown'
+import { previewYearReportStream } from '@/lib/destiny/yearReport/streamPreview'
 import type { YearReportBirthBody } from '@/lib/destiny/yearReport/input'
 import styles from './year.module.css'
 
@@ -245,8 +247,8 @@ export default function UnlockYearReport({
       <ul className={styles.ctaList}>
         <li>
           {L(
-            `사주 열두 달 전부를 날짜와 함께, 대운 흐름, 사랑·일·몸과 마음의 리듬, 주요 날짜 — 내 명식으로 쓴 약 ${lengthLabel}자.`,
-            `All twelve saju months with dates, your luck-cycle context, love, work and wellbeing themes, and key dates — ${lengthLabel} words written from your own chart.`
+            `사주의 달과 나의 하늘을 한 달력에 — 두 체계가 만나는 때를 짚는 네 계절의 장, 주요 날짜, 다섯 삶의 영역. 내 명식으로 쓴 약 ${lengthLabel}자.`,
+            `Your saju months and your personal sky on one calendar — four seasonal chapters on where the two systems meet, your key dates, and five areas of life. About ${lengthLabel} words written from your own chart.`
           )}
         </li>
         <li>
@@ -267,13 +269,35 @@ export default function UnlockYearReport({
         <div className={styles.streamBox}>
           <p className={styles.streamHint}>
             {L(
-              '쓰는 대로 보여 드려요. 끝나면 보관된 리포트로 옮겨요 — 창을 닫아도 계속 써서 저장해요.',
-              'You’re seeing it as it’s written. When it’s done you’ll move to your saved report — if you close this tab, it keeps writing and saves.'
+              '지금 쓰고 있어요. 끝나면 보관된 리포트로 옮겨요 — 창을 닫아도 계속 써서 저장해요.',
+              'It’s being written now. When it’s done you’ll move to your saved report — if you close this tab, it keeps writing and saves.'
             )}
           </p>
-          {phase.text ? <ReportMarkdown content={phase.text} /> : null}
+          <StreamProgress text={phase.text} lang={lang} />
         </div>
       )}
     </section>
+  )
+}
+
+/** 쓰는 중 미리보기 — JSON 이면 다 쓰인 제목·한 줄과 단어 수, 아니면 원문 그대로. */
+function StreamProgress({ text, lang }: { text: string; lang: Lang }) {
+  if (!text) return null
+  const p = previewYearReportStream(text)
+  if (!p.json) return <ReportMarkdown content={text} />
+  return (
+    <div>
+      {p.title ? <h2>{p.title}</h2> : null}
+      {p.oneLine ? (
+        <p>
+          <em>{p.oneLine}</em>
+        </p>
+      ) : null}
+      <p className={styles.streamHint}>
+        {lang === 'ko'
+          ? `지금까지 약 ${p.words.toLocaleString('en-US')}단어`
+          : `About ${p.words.toLocaleString('en-US')} words so far`}
+      </p>
+    </div>
   )
 }

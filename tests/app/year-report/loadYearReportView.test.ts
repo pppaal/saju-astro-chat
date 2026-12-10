@@ -91,6 +91,42 @@ describe('loadYearReportView (owner-only)', () => {
     expect(r.report.staleAt).toBe('2027-01-20T17:15:00.000Z')
   })
 
+  it('a v2 envelope ({v:2, cross, text}) is shown as markdown with the engine dates', async () => {
+    const saved = ROWS[0].content
+    const cross = {
+      targetYear: 2027,
+      seasons: [{ key: 'spring', from: '2027-02-03', to: '2027-05-04', meetingIds: [] }],
+      keyDates: [{ id: 'kd01', date: '2027-02-03' }],
+    }
+    const chapter = { season: 'spring', title: 'Open door', saju: 'S.', sky: 'K.', meet: 'M.' }
+    ROWS[0].content = JSON.stringify({
+      v: 2,
+      cross,
+      text: {
+        title: 'Steady Hands',
+        oneLine: 'One line.',
+        signature: 'Sig.',
+        threshold: 'Thr.',
+        yearFrame: { saju: 'a', sky: 'b', meet: 'c' },
+        chapters: [{ ...chapter, meetRef: 'none', try: 'T.' }],
+        keyDates: [{ ref: 'kd01', title: 'Ipchun', note: 'The year turns.' }],
+        areas: { you: 'y', people: 'p', work: 'w', home: 'h', making: 'm' },
+        closing: 'Close.',
+        shareLine: 'Share.',
+      },
+    })
+    try {
+      const r = await loadYearReportView('ckreportowner0001', NOW)
+      if (r.kind !== 'ok') throw new Error(r.kind)
+      expect(r.report.content).toMatch(/^# Steady Hands\n/)
+      expect(r.report.content).toContain('## Spring · Open door\n\n*Feb 3 – May 4*')
+      expect(r.report.content).toContain('- **Feb 3** — Ipchun. The year turns.')
+      expect(r.report.content).not.toContain('"v":2')
+    } finally {
+      ROWS[0].content = saved
+    }
+  })
+
   it('signed out → login prompt, no DB read', async () => {
     session.current = null
     expect(await loadYearReportView('ckreportowner0001', NOW)).toEqual({

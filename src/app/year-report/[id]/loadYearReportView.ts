@@ -6,6 +6,8 @@
    - 비로그인 → login(로그인 모달로 이 페이지에 돌아오게).
    - 남의 리포트 · 없는 id · 형식이 틀린 id → missing(404 — 존재 여부를 드러내지 않는다).
    - 생성 중인데 오래 멈춘 시도는 먼저 정리(실패 + 1회 환불)하고 다시 읽는다.
+   - 저장본이 v2 봉투({v:2, cross, text})면 엔진 날짜와 함께 마크다운으로 편다(yearReportContentToMarkdown —
+     새 화면 전까지의 다리). v1 마크다운·깨진 JSON 원문도 읽을 수 있게 편다.
    - 완성본이면 리포트 위 "나의 네 기둥" 카드를 엔진 사실에서 다시 계산해 싣는다(모델 아님 —
      본문이 "연주의 개"처럼 부르는 기둥을 읽는 사람이 볼 수 있게). 계산이 실패하면 카드만 뺀다.
    ============================================================ */
@@ -18,6 +20,7 @@ import { buildYearReportFacts } from '@/lib/destiny/yearReport/facts'
 import { snapshotToFactsInput, type YearReportBirthSnapshot } from '@/lib/destiny/yearReport/input'
 import { buildPillarCard, type PillarCardCell } from '@/lib/destiny/yearReport/pillarCard'
 import { findForOwner, type YearReportStatus } from '@/lib/destiny/yearReport/store'
+import { yearReportContentToMarkdown } from '@/lib/destiny/yearReport/reportSchema'
 import { settleStaleYearReports, YEAR_REPORT_STALE_MS } from '@/lib/destiny/yearReport/service'
 
 type Lang = 'ko' | 'en'
@@ -78,7 +81,10 @@ export async function loadYearReportView(
     report: {
       id: rec.id,
       status: rec.status,
-      content: rec.status === 'completed' ? rec.content : '',
+      content:
+        rec.status === 'completed'
+          ? yearReportContentToMarkdown(rec.content, rec.locale === 'ko' ? 'ko' : 'en')
+          : '',
       chargedCredits: rec.chargedCredits,
       refunded: rec.refundedAt !== null,
       datesTz: rec.birthSnapshot?.datesTz ?? null,

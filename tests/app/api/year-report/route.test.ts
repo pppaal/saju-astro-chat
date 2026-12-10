@@ -11,6 +11,8 @@
  *  - 환불 잠금(refundedAt): markFailed 기록 실패 → 지금 환불 안 함 → 정리가 1회 환불, 24h 마커가
  *    지워진 뒤 다시 정리가 돌아도 두 번째 환불 없음 · 환불이 던지면 잠금을 풀고 정리가 다시 환불
  *  - 사실 검사: 걸리면 한 번 다시 쓰고, 그래도 걸리면 환불
+ *  - v2 JSON: 맞으면 {v:2, cross, text} 봉투로 저장 · 모양이 어긋나면(장 순서 등) 한 번 다시 쓰기 ·
+ *    JSON 이 깨졌으면 안전 대체로 원문 저장(환불·재작성 없음, 차감 1회)
  *
  * 저장소(YearReport)·멱등 스토어·크레딧은 메모리 가짜로 — 실제 라우트 + 실제 withApiMiddleware 를 탄다.
  */
@@ -225,22 +227,79 @@ vi.mock('@/lib/destiny/yearReport/facts', () => ({
   buildYearReportFacts: (...a: unknown[]) => (buildFacts as any)(...a),
 }))
 vi.mock('@/lib/destiny/yearReport/format', () => ({ formatYearReportFacts: () => 'FACTS' }))
-const retryLlm = vi.fn(async () => ({ text: '# fixed report', stopReason: 'end_turn' }))
+// 두 시계 한 줄 — 가짜(규칙 자체는 yearReport.crossTimeline 테스트가 핀). 봄에 수렴 cv1, 후보 6개.
+const CROSS = {
+  version: 1,
+  targetYear: 2027,
+  seasons: [
+    { key: 'threshold', from: '2027-01-01', to: '2027-02-02', meetingIds: [] },
+    { key: 'spring', from: '2027-02-03', to: '2027-05-04', meetingIds: ['cv1'] },
+    { key: 'summer', from: '2027-05-05', to: '2027-08-06', meetingIds: [] },
+    { key: 'autumn', from: '2027-08-07', to: '2027-11-06', meetingIds: [] },
+    { key: 'winter', from: '2027-11-07', to: '2028-02-03', meetingIds: [] },
+  ],
+  meetings: {
+    convergences: [{ id: 'cv1', season: 'spring', area: 'you', sameTexture: true }],
+    divergences: [],
+  },
+  keyDates: ['02-03', '02-06', '02-13', '04-26', '07-24', '08-19'].map((d, i) => ({
+    id: `kd0${i + 1}`,
+    date: `2027-${d}`,
+  })),
+}
+const buildCross = vi.fn(() => CROSS)
+vi.mock('@/lib/destiny/yearReport/crossTimeline', () => ({
+  buildCrossTimeline: (...a: unknown[]) => (buildCross as any)(...a),
+}))
+/** 모델이 쓰는 v2 JSON(검사를 통과하는 모양). over 로 한 필드를 바꾼다. */
+function reportJson(over: Record<string, unknown> = {}): string {
+  const chapter = (season: string, meetRef: string) => ({
+    season,
+    title: `The ${season} doorway`,
+    saju: `Your saju months in ${season} lean on you.`,
+    sky: `The sky in ${season} adds one contact.`,
+    meet: `In ${season} the two clocks meet on one area.`,
+    meetRef,
+    try: 'Name one small thing to finish.',
+  })
+  return JSON.stringify({
+    title: 'Steady Hands, Open Door',
+    oneLine: 'A year where your own pace sets the tone.',
+    signature: 'Your chart leans on fire while the sky leans on water.',
+    threshold: 'The saju year turns at Ipchun, the Start of Spring.',
+    yearFrame: { saju: 'The year pillar.', sky: 'The profection.', meet: 'Both weigh You.' },
+    chapters: [
+      chapter('spring', 'cv1'),
+      chapter('summer', 'none'),
+      chapter('autumn', 'none'),
+      chapter('winter', 'none'),
+    ],
+    keyDates: ['kd01', 'kd02', 'kd03', 'kd04', 'kd05', 'kd06'].map((ref) => ({
+      ref,
+      title: 'A date to mark',
+      note: 'Why it matters for you.',
+    })),
+    areas: { you: 'You.', people: 'People.', work: 'Work.', home: 'Home.', making: 'Making.' },
+    closing: 'A pattern to reflect on, in your own time.',
+    shareLine: 'Two clocks, one sun, and a year that is mine.',
+    ...over,
+  })
+}
+const FIXED_JSON = reportJson({ title: 'Fixed Hands, Open Door' })
+const retryLlm = vi.fn(async () => ({ text: FIXED_JSON, stopReason: 'end_turn' }))
 vi.mock('@/lib/llm/claude', () => ({
   isClaudeAvailable: () => true,
   callClaude: (...a: unknown[]) => (retryLlm as any)(...a),
 }))
-// 사실 검사 — 가짜(검사 규칙 자체는 yearReport.validate.test 가 핀). 기본 통과.
-const checks = { failFirst: 0, failRetry: false }
+// 사실(날짜·시각·문자) 검사 — 가짜(규칙 자체는 yearReport.validate.test 가 핀). 글에 BADDATE 가
+// 있으면 사실 밖 날짜로 본다. JSON 의 모양·id 검사는 진짜 reportSchema 가 한다.
 vi.mock('@/lib/destiny/yearReport/validate', () => ({
-  validateYearReport: vi.fn((text: string) => {
-    const bad = text.startsWith('# fixed') ? checks.failRetry : checks.failFirst-- > 0
-    return bad
+  validateYearReport: vi.fn((text: string) =>
+    text.includes('BADDATE')
       ? { ok: false, problems: [{ kind: 'date', detail: 'Mar 13' }], warnings: [] }
       : { ok: true, problems: [], warnings: [] }
-  }),
+  ),
   summarizeYearReportCheck: () => ({}),
-  yearReportRetryInstruction: () => 'fix it',
 }))
 
 type SSEOpts = {
@@ -251,14 +310,13 @@ type SSEOpts = {
   userPrompt?: string
 }
 type Behavior = 'complete' | 'empty' | 'incomplete' | 'hang' | 'throw'
-const llm = { behavior: 'complete' as Behavior, calls: 0 }
-const REPORT =
-  '# Your 2027 Fire Goat Year\n\n## Your 2027 at a glance\n\nIn Saju the year turns at Ipchun.'
+const REPORT = reportJson()
+const llm = { behavior: 'complete' as Behavior, calls: 0, text: REPORT }
 vi.mock('@/lib/llm/claudeSSE', () => ({
   streamClaudeAsSSE: vi.fn(async (o: SSEOpts) => {
     llm.calls += 1
     if (llm.behavior === 'throw') throw new Error('upstream 500')
-    if (llm.behavior === 'complete') await o.onComplete?.(REPORT)
+    if (llm.behavior === 'complete') await o.onComplete?.(llm.text)
     if (llm.behavior === 'incomplete') await o.onComplete?.('# partial', { incomplete: true })
     if (llm.behavior === 'empty') {
       // 실패 콜백이 두 경로에서 겹쳐 불려도 환불은 한 번.
@@ -317,11 +375,12 @@ beforeEach(() => {
   seq = 0
   llm.behavior = 'complete'
   llm.calls = 0
+  llm.text = REPORT
   refundFault.throwOnce = false
   storeFault.markFailedThrowsOnce = false
-  checks.failFirst = 0
-  checks.failRetry = false
   retryLlm.mockClear()
+  retryLlm.mockImplementation(async () => ({ text: FIXED_JSON, stopReason: 'end_turn' }))
+  buildCross.mockClear()
   buildFacts.mockImplementation(async () => FACTS)
   vi.mocked(consumeCredits).mockClear()
   vi.mocked(streamClaudeAsSSE).mockClear()
@@ -372,7 +431,19 @@ describe('POST /api/year-report', () => {
     ])
     const rec = rows.find((r) => r.id === id)!
     expect(rec.status).toBe('completed')
-    expect(rec.content).toBe(REPORT.trim())
+    // v2 봉투: 엔진의 두 시계 한 줄 + 모델 JSON
+    const env = JSON.parse(rec.content)
+    expect(env.v).toBe(2)
+    expect(env.cross).toEqual(CROSS)
+    expect(env.text.title).toBe('Steady Hands, Open Door')
+    expect(env.text.chapters.map((c: { season: string }) => c.season)).toEqual([
+      'spring',
+      'summer',
+      'autumn',
+      'winter',
+    ])
+    expect(buildCross).toHaveBeenCalledTimes(1)
+    expect(retryLlm).not.toHaveBeenCalled()
     expect(rec.chargedCredits).toBe(PRICE)
     expect(wallet.refunds).toEqual([])
     expect(released).toEqual([]) // claim 유지 — 같은 키는 계속 이 리포트
@@ -613,7 +684,7 @@ describe('POST /api/year-report', () => {
 
   // ── 사실 검사 ─────────────────────────────────────────────────────────────
   it('draft fails the facts check → rewritten once and the rewrite is saved (one charge, no refund)', async () => {
-    checks.failFirst = 1
+    llm.text = reportJson({ closing: 'See you on BADDATE.' })
     const res = await POST(req(body()))
     const id = res.headers.get('X-Year-Report-Id')!
     expect(retryLlm).toHaveBeenCalledTimes(1)
@@ -623,16 +694,20 @@ describe('POST /api/year-report', () => {
     }
     expect(opts.feature).toBe('year.report')
     expect(opts.priorTurns.map((t) => t.role)).toEqual(['user', 'assistant'])
+    expect(opts.priorTurns[1].content).toBe(llm.text)
     const rec = rows.find((r) => r.id === id)!
     expect(rec.status).toBe('completed')
-    expect(rec.content).toBe('# fixed report')
+    expect(JSON.parse(rec.content).text.title).toBe('Fixed Hands, Open Door')
     expect(wallet.consumes).toEqual([PRICE])
     expect(wallet.refunds).toEqual([])
   })
 
   it('rewrite still fails the check → attempt failed and refunded once', async () => {
-    checks.failFirst = 1
-    checks.failRetry = true
+    llm.text = reportJson({ closing: 'See you on BADDATE.' })
+    retryLlm.mockImplementation(async () => ({
+      text: reportJson({ closing: 'Still BADDATE.' }),
+      stopReason: 'end_turn',
+    }))
     const res = await POST(req(body()))
     const id = res.headers.get('X-Year-Report-Id')!
     const rec = rows.find((r) => r.id === id)!
@@ -641,5 +716,57 @@ describe('POST /api/year-report', () => {
     expect(rec.content).toBe('')
     expect(wallet.refunds).toEqual([`year-report:${id}`])
     expect(wallet.balance).toBe(PRICE * 4)
+  })
+
+  // ── v2 JSON 모양 · 안전 대체 ─────────────────────────────────────────────────
+  it('JSON in the wrong shape for the timeline (chapter order, unknown ids) → rewritten once', async () => {
+    const parsed = JSON.parse(reportJson())
+    llm.text = JSON.stringify({
+      ...parsed,
+      chapters: [parsed.chapters[1], parsed.chapters[0], parsed.chapters[2], parsed.chapters[3]],
+      keyDates: [{ ref: 'kd99', title: 'Made up', note: 'Not a candidate.' }, ...parsed.keyDates],
+    })
+    const res = await POST(req(body()))
+    const id = res.headers.get('X-Year-Report-Id')!
+    expect(retryLlm).toHaveBeenCalledTimes(1)
+    const opts = (retryLlm.mock.calls[0] as unknown[])[0] as { userPrompt: string }
+    expect(opts.userPrompt).toMatch(/spring, summer, autumn, winter/)
+    expect(opts.userPrompt).toContain('unknown:kd99')
+    const rec = rows.find((r) => r.id === id)!
+    expect(rec.status).toBe('completed')
+    expect(JSON.parse(rec.content).v).toBe(2)
+    expect(wallet.consumes).toEqual([PRICE])
+    expect(wallet.refunds).toEqual([])
+  })
+
+  it('model output is not valid JSON → safe fallback: the raw text is stored (no rewrite, no refund)', async () => {
+    llm.text = '# A year of steady hands\n\nThe saju year turns at Ipchun, and the sky agrees.'
+    const res = await POST(req(body()))
+    const id = res.headers.get('X-Year-Report-Id')!
+    const rec = rows.find((r) => r.id === id)!
+    expect(rec.status).toBe('completed')
+    expect(rec.content).toBe(llm.text)
+    expect(retryLlm).not.toHaveBeenCalled()
+    expect(wallet.consumes).toEqual([PRICE])
+    expect(wallet.refunds).toEqual([])
+  })
+
+  it('truncated JSON is stored raw too (still one charge, no refund)', async () => {
+    llm.text = reportJson().slice(0, 300)
+    const res = await POST(req(body()))
+    const rec = rows.find((r) => r.id === res.headers.get('X-Year-Report-Id'))!
+    expect(rec.status).toBe('completed')
+    expect(rec.content).toBe(llm.text.trim())
+    expect(wallet.refunds).toEqual([])
+  })
+
+  it('raw fallback still blocks dates that are not in the facts → rewritten once', async () => {
+    llm.text = '# A year\n\nSomething happens on BADDATE.'
+    const res = await POST(req(body()))
+    const rec = rows.find((r) => r.id === res.headers.get('X-Year-Report-Id'))!
+    expect(retryLlm).toHaveBeenCalledTimes(1)
+    expect(rec.status).toBe('completed')
+    expect(JSON.parse(rec.content).text.title).toBe('Fixed Hands, Open Door')
+    expect(wallet.refunds).toEqual([])
   })
 })

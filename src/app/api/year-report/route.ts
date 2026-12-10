@@ -17,10 +17,12 @@
  *      consumeCredits(트랜잭션 원자 차감) → generating.
  *      행 생성이 입력 잠금이다: (userId, year, inputHash) 부분 unique 라 다른 탭·다른 키가 같은
  *      입력으로 동시에 들어와도 두 번째 createPending 은 P2002 → 첫 시도 id 를 돌려준다(과금 0).
- *   4) Claude 스트리밍(SSE, 사용자가 진행을 본다). 끝나면 결정론 검사(validateYearReport — 사실표에
- *      없는 날짜·시각·한자·빠진 섹션)를 거쳐 전문을 DB 에 저장(completed). 검사에 걸리면 한 번 다시
- *      쓰게 하고(비스트리밍), 그래도 걸리면 실패 + 환불. 연결이 끊겨도 끝까지 생성해 저장한다
- *      (keepGeneratingOnDisconnect).
+ *   4) Claude 스트리밍(SSE, 사용자가 진행을 본다). 모델은 JSON 한 개(reportSchema)를 쓴다. 끝나면
+ *      judgeYearReportDraft 가 판정한다: JSON 이 맞고 결정론 검사(사실 밖 날짜·시각·한자, 장 순서,
+ *      수렴 id, 주요 날짜 후보 id, 겁주기·상투 문장 …)를 통과하면 v2 봉투({v:2, cross, text})로 저장
+ *      (completed). JSON 이 깨졌으면 안전 대체로 원문을 그대로 저장한다(사실 밖 날짜·시각·문자 검사는
+ *      그대로). 검사에 걸리면 한 번 다시 쓰게 하고(비스트리밍), 그래도 걸리면 실패 + 환불.
+ *      연결이 끊겨도 끝까지 생성해 저장한다(keepGeneratingOnDisconnect).
  *   5) 어느 단계든 차감 뒤 실패(빈 응답 · 잘린 응답 · 저장 실패 · 스트림 전 예외) →
  *      refundCreditsOnce(키 = 행 id) 한 번 + 행 failed(키 해제) + claim release.
  *      서버 함수가 생성 도중 죽은 시도는 settleStaleYearReports(크론 · 보기 페이지 · 다음 요청)가
@@ -44,6 +46,12 @@ import {
 } from '@/lib/destiny/yearReport/config'
 import { buildYearReportFacts } from '@/lib/destiny/yearReport/facts'
 import { formatYearReportFacts } from '@/lib/destiny/yearReport/format'
+import { buildCrossTimeline } from '@/lib/destiny/yearReport/crossTimeline'
+import {
+  judgeYearReportDraft,
+  type YearReportDraftVerdict,
+  type YearReportOutputContext,
+} from '@/lib/destiny/yearReport/reportSchema'
 import { normalizeYearReportInput, yearReportRequestSchema } from '@/lib/destiny/yearReport/input'
 import {
   createPending,
@@ -55,12 +63,6 @@ import {
   markCompleted,
   markGenerating,
 } from '@/lib/destiny/yearReport/store'
-import {
-  summarizeYearReportCheck,
-  validateYearReport,
-  yearReportRetryInstruction,
-  type YearReportCheck,
-} from '@/lib/destiny/yearReport/validate'
 import {
   failYearReportAttempt,
   settleStaleYearReports,
@@ -74,7 +76,7 @@ import {
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
-// 2,000단어 한 편 스트리밍 + (검사에 걸리면) 비스트리밍 재작성 1회 여유. 이보다 오래 걸려 함수가
+// 약 1,600단어 JSON 한 편 스트리밍 + (검사에 걸리면) 비스트리밍 재작성 1회 여유. 이보다 오래 걸려 함수가
 // 죽으면 콜백이 돌지 않으므로 settleStaleYearReports(15분 뒤, 크론·보기 페이지)가 실패 처리·환불한다.
 export const maxDuration = 300
 
@@ -186,7 +188,9 @@ async function handler(req: NextRequest, context: ApiContext): Promise<Response>
       await idemStore.release(scopedKey)
       return json({ error: 'engine_unavailable' }, 503)
     }
-    const factsText = formatYearReportFacts(facts, lang)
+    // 두 시계 한 줄(사주 달 × 하늘) — 순수 계산, 역시 과금 전. 글쓴이 사실과 저장 봉투가 같은 값을 쓴다.
+    const cross = buildCrossTimeline(facts)
+    const factsText = formatYearReportFacts(facts, lang, cross)
 
     // 3c) 행 생성 — idempotencyKey unique + 입력 잠금(부분 unique)이 DB 잠금.
     const created = await createPending({
@@ -246,15 +250,18 @@ async function handler(req: NextRequest, context: ApiContext): Promise<Response>
 
     const systemPrompt = buildYearReportSystemPrompt(lang)
     const userPrompt = buildYearReportUserPrompt(factsText, lang)
-    const checkInput = {
+    const checkCtx: YearReportOutputContext = {
       factsText,
       lang,
       yearPillar: `${facts.year.stem}${facts.year.branch}`,
       targetYear: YEAR_REPORT_TARGET_YEAR,
+      cross,
+      birthDate: input.factsInput.birthDate,
     }
+    type StoreVerdict = Extract<YearReportDraftVerdict, { kind: 'store' }>
 
-    /** 검사에 걸린 초안 → 한 번 다시 쓰기(비스트리밍). 통과한 글 또는 null. */
-    const rewrite = async (draft: string, problems: YearReportCheck): Promise<string | null> => {
+    /** 검사에 걸린 초안 → 한 번 다시 쓰기(비스트리밍). 저장할 판정 또는 null. */
+    const rewrite = async (draft: string, instruction: string): Promise<StoreVerdict | null> => {
       try {
         const r = await callClaude({
           feature: 'year.report',
@@ -264,20 +271,20 @@ async function handler(req: NextRequest, context: ApiContext): Promise<Response>
             { role: 'user', content: userPrompt },
             { role: 'assistant', content: draft },
           ],
-          userPrompt: yearReportRetryInstruction(problems, lang),
+          userPrompt: instruction,
           maxTokens: 8000,
           timeoutMs: RETRY_TIMEOUT_MS,
           retryOnTransportError: false,
         })
         if (r.stopReason === 'max_tokens') return null
-        const text = r.text.trim()
-        const again = validateYearReport(text, checkInput)
+        const again = judgeYearReportDraft(r.text.trim(), checkCtx)
         logger.info('[year-report] rewrite checked', {
           reportId: rid,
-          ok: again.ok,
-          ...summarizeYearReportCheck(again),
+          ok: again.kind === 'store',
+          ...(again.kind === 'store' ? { format: again.format } : {}),
+          ...again.summary,
         })
-        return again.ok ? text : null
+        return again.kind === 'store' ? again : null
       } catch (err) {
         logger.warn('[year-report] rewrite failed', {
           reportId: rid,
@@ -304,26 +311,33 @@ async function handler(req: NextRequest, context: ApiContext): Promise<Response>
           await fail('incomplete')
           return
         }
-        let text = full.trim()
-        const check = validateYearReport(text, checkInput)
-        if (!check.ok) {
-          // 사실표 밖의 날짜·시각 등 — 그대로 유료 리포트로 저장하지 않는다. 한 번 다시 쓴다.
-          logger.warn('[year-report] draft failed the facts check — rewriting once', {
+        const draft = full.trim()
+        const verdict = judgeYearReportDraft(draft, checkCtx)
+        let stored: StoreVerdict
+        if (verdict.kind === 'retry') {
+          // 사실 밖 날짜·시각, 어긋난 장·id 등 — 그대로 유료 리포트로 저장하지 않는다. 한 번 다시 쓴다.
+          logger.warn('[year-report] draft failed the check — rewriting once', {
             reportId: rid,
-            ...summarizeYearReportCheck(check),
+            ...verdict.summary,
           })
-          const fixed = await rewrite(text, check)
+          const fixed = await rewrite(draft, verdict.instruction)
           if (!fixed) {
             await fail('facts_check_failed')
             return
           }
-          text = fixed
-        } else if (check.warnings.length) {
-          logger.info('[year-report] draft warnings', {
+          stored = fixed
+        } else {
+          stored = verdict
+          if (Object.keys(verdict.summary).length)
+            logger.info('[year-report] draft notes', { reportId: rid, ...verdict.summary })
+        }
+        if (stored.format === 'raw') {
+          // JSON 이 깨졌다 — 산 사람이 빈손이 되지 않게 원문을 저장한다(보기 페이지가 읽을 수 있게 편다).
+          logger.warn('[year-report] stored raw text (model JSON was not valid)', {
             reportId: rid,
-            ...summarizeYearReportCheck(check),
           })
         }
+        const text = stored.content
         try {
           const ok = await markCompleted(rid, text, new Date())
           if (!ok) logger.warn('[year-report] completed after the attempt was settled', { rid })
