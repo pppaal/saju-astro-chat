@@ -36,6 +36,8 @@ const FILL_DEADLINE_MS = 200_000
 const FILL_CALL_DEADLINE_MS = 250_000
 const VISUALS_DEADLINE_MS = 275_000
 const RUN_LOCK_TTL_SECONDS = 290
+// 오너가 일부러 소셜 AI 를 끈 예산 사유(spend.ts evaluateMode) — 초안 0 건이어도 오류가 아니다.
+const OWNER_OFF_REASONS = new Set(['kill_switch', 'budget_zero'])
 
 function validateCronSecret(request: Request): boolean {
   const authHeader = request.headers.get('authorization')
@@ -85,6 +87,24 @@ async function handle(request: Request): Promise<NextResponse> {
       deadlineMs: start + FILL_DEADLINE_MS,
       callDeadlineMs: start + FILL_CALL_DEADLINE_MS,
     })
+    // 그날 초안이 하나도 없다 = 오늘 게시 0 건. 200 성공으로 숨기지 않고 오류로 남긴다 —
+    // 로그·크론 기록에 실패로 보인다(같은 창의 2·3차 실행은 원래대로 빈 슬롯을 다시 채운다).
+    // 그릴 초안이 없으니 비주얼은 건너뛴다. (원인은 [social/llm] 경고의 reason·detail·apiError 에.)
+    // 단 오너가 일부러 끈 경우(SOCIAL_LLM=off · 월 예산 0)는 오류가 아니다 — 경고 + 200 skipped.
+    if (fill.total === 0 && fill.mode === 'off' && OWNER_OFF_REASONS.has(fill.budgetReason ?? '')) {
+      logger.warn('[Cron social-drafts] social AI is switched off — no drafts today', {
+        date,
+        reason: fill.budgetReason,
+      })
+      return NextResponse.json({ success: true, date, skipped: 'llm_off', fill })
+    }
+    if (fill.total === 0) {
+      logger.error('[Cron social-drafts] no drafts saved for the day — nothing will post', {
+        date,
+        fill,
+      })
+      return NextResponse.json({ success: false, date, error: 'no_drafts', fill }, { status: 500 })
+    }
     let visuals: VisualRunReport | null = null
     try {
       visuals = await renderDailyVisuals(date, { deadlineMs: start + VISUALS_DEADLINE_MS })

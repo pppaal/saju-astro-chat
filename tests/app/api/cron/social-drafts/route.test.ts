@@ -32,6 +32,7 @@ import { rateLimit } from '@/lib/rateLimit'
 import { cacheDel, cacheGetManyResult, cacheSetNx } from '@/lib/cache/redis-cache'
 import { fillDailyDrafts } from '@/lib/social/generateDrafts'
 import { renderDailyVisuals } from '@/lib/social/visuals'
+import { logger } from '@/lib/logger'
 
 const SECRET = 'cron-secret-for-test'
 const LOCK = 'social:lock:drafts-cron:2026-12-09'
@@ -122,6 +123,56 @@ describe('/api/cron/social-drafts', () => {
     expect(body.fill).toEqual(FILL)
     expect(body.visuals).toBeNull()
     expect(cacheDel).toHaveBeenCalledWith(LOCK)
+  })
+
+  it('a day with zero saved drafts is a 500 (not a silent success), skips visuals, releases the lock', async () => {
+    const empty = { ...FILL, created: 0, total: 0, missingSlots: ['tarot:A'], usd: 0 }
+    vi.mocked(fillDailyDrafts).mockResolvedValueOnce(empty as never)
+    const res = await GET(req(`Bearer ${SECRET}`))
+    expect(res.status).toBe(500)
+    const body = await res.json()
+    expect(body).toEqual({ success: false, date: '2026-12-09', error: 'no_drafts', fill: empty })
+    expect(renderDailyVisuals).not.toHaveBeenCalled()
+    expect(cacheDel).toHaveBeenCalledWith(LOCK)
+  })
+
+  it.each(['kill_switch', 'budget_zero'])(
+    'owner switched social AI off (%s) → 200 skipped, no error log',
+    async (budgetReason) => {
+      const off = { ...FILL, created: 0, total: 0, mode: 'off', usd: 0, budgetReason }
+      vi.mocked(fillDailyDrafts).mockResolvedValueOnce(off as never)
+      const res = await GET(req(`Bearer ${SECRET}`))
+      expect(res.status).toBe(200)
+      expect(await res.json()).toEqual({
+        success: true,
+        date: '2026-12-09',
+        skipped: 'llm_off',
+        fill: off,
+      })
+      expect(logger.error).not.toHaveBeenCalled()
+      expect(renderDailyVisuals).not.toHaveBeenCalled()
+      expect(cacheDel).toHaveBeenCalledWith(LOCK)
+    }
+  )
+
+  it.each(['redis_unavailable', 'no_api_key', 'month_100pct', 'day_3x_pace'])(
+    'off for a problem (%s) with zero drafts is still a 500',
+    async (budgetReason) => {
+      const off = { ...FILL, created: 0, total: 0, mode: 'off', usd: 0, budgetReason }
+      vi.mocked(fillDailyDrafts).mockResolvedValueOnce(off as never)
+      const res = await GET(req(`Bearer ${SECRET}`))
+      expect(res.status).toBe(500)
+      expect(logger.error).toHaveBeenCalled()
+    }
+  )
+
+  it('a later run that adds nothing but the day already has drafts stays a success', async () => {
+    const done = { ...FILL, created: 0, total: 12 }
+    vi.mocked(fillDailyDrafts).mockResolvedValueOnce(done as never)
+    vi.mocked(renderDailyVisuals).mockResolvedValueOnce(VISUALS as never)
+    const res = await GET(req(`Bearer ${SECRET}`))
+    expect(res.status).toBe(200)
+    expect((await res.json()).success).toBe(true)
   })
 
   it('a fill failure returns 500 and still releases the lock', async () => {

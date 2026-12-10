@@ -16,7 +16,8 @@
  * (과금 없음)만 전송 계층이 1회 재시도하고, 그 밖의 재시도는 다음 cron 이 새 예약으로 한다.
  * 마감: deadlineMs 를 주면 그 시각에 진행 중인 호출을 abort 하고(함수 maxDuration 에 죽기
  * 전에), 남은 시간이 MIN_CALL_WINDOW_MS 보다 짧으면 예약도 호출도 하지 않는다.
- * 프롬프트 텍스트는 절대 로그에 남기지 않는다 — kind / mode / usd / model / reason 만.
+ * 프롬프트 텍스트는 절대 로그에 남기지 않는다 — kind / mode / usd / model / reason / detail 와,
+ * API 오류면 apiError(Anthropic 오류 type + 메시지 최대 200자, anthropicErrorSummary) 만.
  *
  * 프롬프트 계약 (호출자 책임):
  *   - systemPrompt 는 하루 동안 고정(캐시 prefix) — 날짜·후보 번호 등 가변값은 userPrompt 로.
@@ -134,6 +135,28 @@ function errorName(err: unknown): string {
     : ''
 }
 
+/**
+ * Anthropic 오류 본문에서 error.type · error.message 만 뽑는다(최대 200자) — 요청이 *왜*
+ * 거절됐는지(예: 모르는 베타 헤더, 모델 접근 없음) 로그로 보이게. 프롬프트는 싣지 않는다.
+ * ClaudeApiError 메시지는 'Claude API error: <status> <본문 앞부분>' 이고 본문이 잘려 있을 수
+ * 있어서(JSON.parse 불가) 정규식으로 읽는다. callClaudeMessages(에이전트)는 본문 대신
+ * 'Claude API error: <status> <error type>' 만 싣는다 — 그때는 type 만. 못 읽으면 undefined.
+ */
+export function anthropicErrorSummary(message: unknown): string | undefined {
+  if (typeof message !== 'string') return undefined
+  const typeOnly = /^Claude API error: \d{3} ([a-z_]{1,64})\s*$/.exec(message)?.[1]
+  if (typeOnly) return typeOnly
+  const type = /"error"\s*:\s*\{\s*"type"\s*:\s*"([a-z_]{1,64})"/.exec(message)?.[1] ?? ''
+  const raw = /"message"\s*:\s*"((?:[^"\\]|\\.){0,400})/.exec(message)?.[1] ?? ''
+  const text = raw
+    .replace(/\\(["\\/])/g, '$1')
+    .replace(/\\[nrt]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  const out = [type, text].filter(Boolean).join(': ')
+  return out ? out.slice(0, 200) : undefined
+}
+
 function logResult(
   level: 'info' | 'warn',
   fields: {
@@ -144,6 +167,8 @@ function logResult(
     reason: string
     label: string
     detail?: string
+    /** Anthropic 이 돌려준 오류 type·message (anthropicErrorSummary) */
+    apiError?: string
   }
 ): void {
   logger[level]('[social/llm]', { ...fields, usd: Number(fields.usd.toFixed(6)) })
@@ -268,7 +293,16 @@ export async function callSocialClaude(req: SocialClaudeRequest): Promise<Social
       const status = (err as { status?: unknown }).status
       await settleSafely(reservation, 0)
       const detail = typeof status === 'number' ? `http_${status}` : 'http_error'
-      logResult('warn', { kind, mode, usd: 0, reason: 'error', label, detail })
+      const apiError = anthropicErrorSummary((err as { message?: unknown }).message)
+      logResult('warn', {
+        kind,
+        mode,
+        usd: 0,
+        reason: 'error',
+        label,
+        detail,
+        ...(apiError ? { apiError } : {}),
+      })
       return { ok: false, reason: 'error', usd: 0, mode, detail }
     }
     // timeout / 네트워크 / 마감 abort / 응답 파싱 실패 — 과금됐을 수 있으므로 추정치를 유지한다.
@@ -470,6 +504,8 @@ function agentLog(
     model?: string
     stopReason?: string | null
     detail?: string
+    /** Anthropic 오류 type (anthropicErrorSummary) */
+    apiError?: string
   }
 ): void {
   logger[level]('[social/llm]', { kind: 'agent', ...fields, usd: Number(fields.usd.toFixed(6)) })
@@ -588,7 +624,16 @@ export async function callSocialAgentModel(
       const status = (err as { status?: unknown }).status
       await settleSafely(reservation, 0)
       const detail = typeof status === 'number' ? `http_${status}` : 'http_error'
-      agentLog('warn', { mode, usd: 0, reason: 'error', label, detail })
+      // callClaudeMessages 는 본문 대신 오류 type 만 싣는다 — 그 type 만 남는다.
+      const apiError = anthropicErrorSummary((err as { message?: unknown }).message)
+      agentLog('warn', {
+        mode,
+        usd: 0,
+        reason: 'error',
+        label,
+        detail,
+        ...(apiError ? { apiError } : {}),
+      })
       return { ok: false, reason: 'error', usd: 0, mode, detail }
     }
     // timeout / 네트워크 / abort / 응답 파싱 실패 — 과금됐을 수 있으므로 추정치를 유지한다.
