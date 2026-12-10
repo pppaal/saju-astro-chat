@@ -275,8 +275,9 @@ const REQUIRED_TABLES = [
     `,
   },
   {
-    // 결제 길목·무료 퍼널 이벤트 로그. phantom-apply 로 빠지면 /api/track/event 가 첫 쓰기에서
-    // 런타임 self-heal(funnelEventStore.ts)로 만들지만, 빌드타임에 먼저 맞춰 둔다.
+    // 결제 길목·무료 퍼널 이벤트 로그. phantom-apply 로 빠지면 어드민 무료 퍼널 화면
+    // (funnelEventStore.ts loadFunnelEventDaily)이 런타임 self-heal 로 만들지만, 공개 비콘
+    // /api/track/event 는 DDL 없이 건너뛰므로 빌드타임에 먼저 맞춰 둔다.
     table: 'FunnelEvent',
     migration: '20261210114000_funnel_event',
     createSql: `
