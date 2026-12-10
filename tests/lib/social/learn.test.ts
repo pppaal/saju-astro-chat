@@ -17,15 +17,20 @@ vi.mock('@/lib/social/draftStore', () => ({ getDrafts: vi.fn(async () => []) }))
 vi.mock('@/lib/social/llm', () => ({ callSocialClaudeJson: vi.fn() }))
 
 import {
+  LEARN_MIN_REACH,
   LEARN_SYSTEM_PROMPT,
   PLAYBOOK_DATA_NOTE,
   PLAYBOOK_KEY,
   PLAYBOOK_TTL_SECONDS,
   buildLearnUserPrompt,
+  buildRankedBlock,
   collectLearningRows,
+  compareByRates,
+  engagementRates,
   getPlaybook,
   learningEnabled,
   renderPlaybookBlock,
+  rowMetric,
   runWeeklyLearning,
   validatePlaybookBullets,
   type SocialPlaybook,
@@ -376,8 +381,169 @@ describe('collectLearningRows', () => {
   })
 })
 
+describe('engagement rates (shares / likes per 1,000 reach)', () => {
+  it('uses IG reach and Threads views as the base, rounded to one decimal', () => {
+    expect(
+      engagementRates({ platform: 'instagram', views: 900, likes: 31, reposts: 7, reach: 600 })
+    ).toEqual({ rateBase: 'reach', sharesPer1k: 11.7, likesPer1k: 51.7 })
+    expect(
+      engagementRates({ platform: 'threads', views: 400, likes: 10, reposts: 3, reach: null })
+    ).toEqual({ rateBase: 'views', sharesPer1k: 7.5, likesPer1k: 25 })
+  })
+
+  it(`leaves rates empty under ${LEARN_MIN_REACH} reach or when IG reach was not collected`, () => {
+    const empty = { rateBase: null, sharesPer1k: null, likesPer1k: null }
+    expect(
+      engagementRates({ platform: 'instagram', views: 5000, likes: 9, reposts: 9, reach: 99 })
+    ).toEqual(empty)
+    // IG 인데 도달이 없으면 조회수로 대신하지 않는다
+    expect(
+      engagementRates({ platform: 'instagram', views: 5000, likes: 9, reposts: 9, reach: null })
+    ).toEqual(empty)
+    expect(
+      engagementRates({ platform: 'threads', views: 99, likes: 9, reposts: 9, reach: null })
+    ).toEqual(empty)
+    expect(
+      engagementRates({ platform: 'threads', views: 100, likes: 0, reposts: 1, reach: null })
+    ).toEqual({ rateBase: 'views', sharesPer1k: 10, likesPer1k: 0 })
+  })
+
+  it('collects IG reach, saves and profile link taps; Threads has none of them', () => {
+    const rows = collectLearningRows([
+      {
+        date: '2026-12-10',
+        drafts: [
+          draft('a', '2026-12-10', [
+            variant('instagram', 'ig-1', 800, {
+              metrics: {
+                views: 800,
+                likes: 40,
+                replies: 1,
+                reposts: 6,
+                quotes: 0,
+                reach: 500,
+                saves: 9,
+                profileLinkTaps: 3,
+                fetchedAt: '2026-12-10T22:35:00Z',
+              },
+            }),
+            variant('threads', 'th-1', 300),
+          ]),
+        ],
+      },
+    ])
+    expect(rows[0]).toMatchObject({
+      postId: 'ig-1',
+      draftId: 'a',
+      reach: 500,
+      saves: 9,
+      profileLinkTaps: 3,
+      rateBase: 'reach',
+      sharesPer1k: 12,
+      likesPer1k: 80,
+    })
+    expect(rows[1]).toMatchObject({
+      postId: 'th-1',
+      reach: null,
+      saves: null,
+      profileLinkTaps: null,
+      rateBase: 'views',
+      sharesPer1k: 3.3,
+      likesPer1k: 100,
+    })
+    expect(rowMetric(rows[0], 'saves')).toBe(9)
+    expect(rowMetric(rows[1], 'saves')).toBeNull()
+    expect(rowMetric(rows[0], 'shares_per_1k')).toBe(12)
+  })
+
+  it('ranks by shares_per_1k, then likes_per_1k, rows without rates last', () => {
+    const base = collectLearningRows([{ date: '2026-12-10', drafts: draftsWithPosts(1) }])[0]
+    const a = { ...base, postId: 'a', sharesPer1k: 5, likesPer1k: 10 }
+    const b = { ...base, postId: 'b', sharesPer1k: 5, likesPer1k: 30 }
+    const c = { ...base, postId: 'c', sharesPer1k: 9, likesPer1k: 1 }
+    const d = { ...base, postId: 'd', sharesPer1k: null, likesPer1k: null }
+    expect([a, d, b, c].sort(compareByRates).map((r) => r.postId)).toEqual(['c', 'b', 'a', 'd'])
+  })
+
+  it('ranked block lists top/bottom per platform and counts posts under the minimum', () => {
+    const drafts = Array.from({ length: 8 }, (_, i) =>
+      draft(`t${i}`, '2026-12-10', [
+        variant('threads', `t${i}`, i === 7 ? 50 : 200, {
+          metrics: {
+            views: i === 7 ? 50 : 200,
+            likes: 10,
+            replies: 0,
+            reposts: i,
+            quotes: 0,
+            fetchedAt: '2026-12-10T22:35:00Z',
+          },
+        }),
+      ])
+    )
+    const rows = collectLearningRows([{ date: '2026-12-10', drafts }])
+    const block = buildRankedBlock(rows)
+    expect(block[0]).toContain(
+      'threads top by shares_per_1k (per 1,000 views): t6 (shares_per_1k 30'
+    )
+    expect(block[1]).toMatch(/^threads bottom by shares_per_1k: t0 /)
+    expect(block[2]).toBe(`threads: 1 post(s) under ${LEARN_MIN_REACH} views, not ranked.`)
+    expect(block.join('\n')).not.toContain('t7 (')
+    const prompt = buildLearnUserPrompt(rows)
+    expect(prompt).toContain('<ranked>')
+    expect(prompt).toContain('</ranked>')
+    // 분모 미달 행의 비율 칸은 '-'
+    const t7 = prompt.split('\n').find((l) => l.startsWith('t7 |'))!
+    expect(t7).toContain('| - | - | - | - |')
+  })
+
+  it('ranked block says nothing is ranked when no IG post has enough reach', () => {
+    const rows = collectLearningRows([
+      { date: '2026-12-10', drafts: [draft('a', '2026-12-10', [variant('instagram', 'ig', 50)])] },
+    ])
+    expect(buildRankedBlock(rows)).toEqual([
+      `instagram: no post has reach >= ${LEARN_MIN_REACH} yet; nothing ranked.`,
+    ])
+  })
+})
+
 describe('validatePlaybookBullets', () => {
   const rows = collectLearningRows([{ date: '2026-12-10', drafts: draftsWithPosts(3) }])
+
+  it('accepts rate evidence with decimals and rejects a rate the row does not have', () => {
+    // p2 = threads, views 200, likes 20, reposts 1 → shares_per_1k 5, likes_per_1k 100
+    const ok = validatePlaybookBullets(
+      {
+        bullets: [
+          {
+            kind: 'do',
+            text: 'Open with the card name.',
+            evidence: [
+              { postId: 'p2', metric: 'shares_per_1k', value: 5 },
+              { postId: 'p2', metric: 'likes_per_1k', value: '100.0' },
+            ],
+          },
+        ],
+      },
+      rows
+    )
+    expect(ok?.[0].evidence).toEqual([
+      { postId: 'p2', metric: 'shares_per_1k', value: 5 },
+      { postId: 'p2', metric: 'likes_per_1k', value: 100 },
+    ])
+    // p1 = instagram without reach → no rate, no saves → rejected
+    for (const metric of ['shares_per_1k', 'saves', 'reach']) {
+      expect(
+        validatePlaybookBullets(
+          {
+            bullets: [
+              { kind: 'do', text: 'Short hooks.', evidence: [{ postId: 'p1', metric, value: 0 }] },
+            ],
+          },
+          rows
+        )
+      ).toBeNull()
+    }
+  })
 
   it('accepts exact evidence, numeric ids and numeric-string values; dedupes text', () => {
     const out = validatePlaybookBullets(
