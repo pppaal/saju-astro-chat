@@ -32,6 +32,7 @@ import {
   findStations,
   isNode,
   jdToMs,
+  msToJd,
   natalTargets,
   skySeries,
   slowBodies,
@@ -62,7 +63,8 @@ import { currentManAge } from '@/lib/datetime/currentAge'
 import { normalizeGender } from '@/lib/utils/gender'
 import { getEclipsesBetween } from '@/lib/astrology/foundation/eclipses'
 import { calculateSolarReturn } from '@/lib/astrology/foundation/returns'
-import { formatLongitude } from '@/lib/astrology/foundation/utils'
+import { calculateProfection } from '@/lib/astrology/foundation/profections'
+import { formatLongitude, ZODIAC_SIGNS } from '@/lib/astrology/foundation/utils'
 import type { AspectType, Chart } from '@/lib/astrology/foundation/types'
 import { logger } from '@/lib/logger'
 import { YEAR_REPORT_TARGET_YEAR } from './config'
@@ -287,10 +289,35 @@ export interface YearAstroFacts {
     sign: string
     degree: number
     house: number | null
+    /** 홀사인 하우스(ASC 사인 = 1) — 해마다 쓰는 기법(프로펙션 등)과 같은 하우스. 앵글이 없으면 null. */
+    wsHouse: number | null
     contacts: Array<{ point: string; aspect: string; orb: number; varies: boolean }>
   }>
   /** 그 해 솔라 리턴 순간 — 출생시각 미상이면 null(순간이 출생시각에 달렸다). */
   solarReturn: YearInstant | null
+  /**
+   * 연간 프로펙션(홀사인) — 생일마다 한 칸. 창을 생일로 나눈 구간(from·to 포함). 출생시각이나
+   * 출생지를 모르면 null(ASC 사인이 없다).
+   */
+  profection: Array<{
+    from: string
+    to: string
+    age: number
+    house: number
+    sign: string
+    lord: string
+  }> | null
+  /**
+   * 목성·토성의 홀사인 하우스 구간 — 창 첫날의 사인과 사인 진입으로 나눈다(from·to 포함).
+   * 출생시각이나 출생지를 모르면 null.
+   */
+  slowHouses: Array<{
+    body: 'Jupiter' | 'Saturn'
+    from: string
+    to: string
+    sign: string
+    house: number
+  }> | null
 }
 
 const pad2 = (n: number) => String(n).padStart(2, '0')
@@ -305,6 +332,31 @@ export function instantIn(utcMs: number, timeZone: string): YearInstant {
     time: `${pad2(p.hour)}:${pad2(p.minute)}`,
   }
 }
+
+/** 창 [from, toExclusive) 를 생일(민용 날짜)로 나눈 나이 구간 — 날짜는 포함 범위. */
+export function ageSegments(
+  birth: { y: number; m: number; d: number },
+  targetYear: number,
+  from: string,
+  toExclusive: string
+): Array<{ from: string; to: string; age: number }> {
+  const last = addDaysYmd(toExclusive, -1)
+  const cuts = [
+    civilBirthdayIn(targetYear, birth.m, birth.d),
+    civilBirthdayIn(targetYear + 1, birth.m, birth.d),
+  ]
+  const ageOn = (d: string) => targetYear - birth.y - 1 + cuts.filter((c) => d >= c).length
+  const starts = [from, ...cuts.filter((c) => c > from && c <= last)]
+  return starts.map((s, i) => ({
+    from: s,
+    to: i + 1 < starts.length ? addDaysYmd(starts[i + 1], -1) : last,
+    age: ageOn(s),
+  }))
+}
+
+const signIndex = (sign: string) => ZODIAC_SIGNS.indexOf(sign as (typeof ZODIAC_SIGNS)[number])
+/** 홀사인 하우스 — ASC 사인 인덱스 기준. */
+const wholeSignHouse = (signIdx: number, ascIdx: number) => ((signIdx - ascIdx + 12) % 12) + 1
 
 function relationsOf(
   natal: NatalStemBranchPillars,
@@ -424,6 +476,8 @@ async function buildAstro(args: {
   targetYear: number
   skyFrom: string
   skyToExclusive: string
+  /** 창을 생일로 나눈 나이 구간(프로펙션). */
+  ages: Array<{ from: string; to: string; age: number }>
   now: Date
 }): Promise<YearAstroFacts> {
   const aFacts = await collectAstroFacts(
@@ -546,8 +600,17 @@ async function buildAstro(args: {
     inWindow.map(({ e }) => e),
     { placeUnreliable, timeUnknown: args.timeUnknown }
   )
+  // 홀사인 기준 ASC 사인 — 앵글을 믿을 수 있을 때만(시간·출생지 둘 다 알 때).
+  const ascLon = chart.ascendant?.longitude
+  const ascIdx =
+    placeUnreliable || args.timeUnknown || !chart.ascendant
+      ? -1
+      : typeof ascLon === 'number' && Number.isFinite(ascLon)
+        ? Math.floor((((ascLon % 360) + 360) % 360) / 30)
+        : signIndex(chart.ascendant.sign)
   const eclipses: YearAstroFacts['eclipses'] = inWindow.map(({ e, day }) => {
     const house = eclipseHouseOf(e, chart, placeUnreliable)
+    const eIdx = signIndex(e.sign)
     return {
       type: e.type,
       kind: eclipseKindOf(e),
@@ -555,6 +618,7 @@ async function buildAstro(args: {
       sign: e.sign,
       degree: e.degree,
       house: house > 0 ? house : null,
+      wsHouse: ascIdx >= 0 && eIdx >= 0 ? wholeSignHouse(eIdx, ascIdx) : null,
       contacts: (contactsOf.get(e) ?? [])
         .filter((c) => keep.has(c.point))
         .map((c) => ({ point: c.point, aspect: c.aspect, orb: c.orb, varies: c.varies })),
@@ -581,6 +645,50 @@ async function buildAstro(args: {
     solarReturn = instantIn(Date.parse(sr.exactReturnTime), tz)
   }
 
+  // 프로펙션 — 생일마다 ASC 사인에서 한 칸(홀사인), 그 사인의 전통 지배성 = 그 해의 주인.
+  const profection: YearAstroFacts['profection'] =
+    ascIdx >= 0
+      ? args.ages.map((seg) => {
+          const p = calculateProfection(chart, seg.age)
+          return {
+            ...seg,
+            house: p.activatedHouse,
+            sign: p.activatedSign,
+            lord: p.lordOfYear,
+          }
+        })
+      : null
+
+  // 목성·토성 홀사인 하우스 — 창 첫날의 사인 + 그 천체의 사인 진입(역행 되돌림 포함).
+  const lastDay = addDaysYmd(args.skyToExclusive, -1)
+  let slowHouses: YearAstroFacts['slowHouses'] = null
+  if (ascIdx >= 0) {
+    slowHouses = []
+    for (const body of ['Jupiter', 'Saturn'] as const) {
+      const start = bodyAt(body, msToJd(fromMs))
+      if (!start) continue
+      const segs: Array<{ from: string; sign: string }> = [
+        { from: args.skyFrom, sign: formatLongitude(start.lon).sign },
+      ]
+      for (const x of ingresses) {
+        if (x.body !== body) continue
+        if (x.date <= args.skyFrom) segs[0] = { from: args.skyFrom, sign: x.sign }
+        else segs.push({ from: x.date, sign: x.sign })
+      }
+      segs.forEach((g, i) => {
+        const idx = signIndex(g.sign)
+        if (idx < 0) return
+        slowHouses!.push({
+          body,
+          from: g.from,
+          to: i + 1 < segs.length ? addDaysYmd(segs[i + 1].from, -1) : lastDay,
+          sign: g.sign,
+          house: wholeSignHouse(idx, ascIdx),
+        })
+      })
+    }
+  }
+
   return {
     placeUnreliable,
     natal: { points, moonRange },
@@ -591,6 +699,8 @@ async function buildAstro(args: {
     ingresses,
     eclipses,
     solarReturn,
+    profection,
+    slowHouses,
   }
 }
 
@@ -902,6 +1012,7 @@ export async function buildYearReportFacts(
         targetYear,
         skyFrom,
         skyToExclusive,
+        ages: ageSegments({ y: bY, m: bM, d: bD }, targetYear, skyFrom, skyToExclusive),
         now,
       })
     } catch (err) {

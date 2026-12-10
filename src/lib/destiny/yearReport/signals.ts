@@ -92,6 +92,16 @@ const ASPECT_W: Record<string, number> = {
   sextile: 1.5,
 }
 
+/** 느린 행성 접촉 가중치 = 천체 × 대상 × 각(표에 없으면 천체 1.5 · 대상 1 · 각 1). */
+export function transitWeight(body: string, target: string, aspect: string): number {
+  return (BODY_W[body] ?? 1.5) * targetWeight(target) * (ASPECT_W[aspect] ?? 1)
+}
+
+/** 본명 점 가중치(식 접촉 가중치에도 쓴다). */
+export function targetWeight(target: string): number {
+  return TARGET_W[target] ?? 1
+}
+
 export const transitKey = (t: Pick<YearTransit, 'body' | 'aspect' | 'target'>) =>
   `${t.body}|${t.aspect}|${t.target}`
 
@@ -114,12 +124,7 @@ export function topTransits(f: YearReportFacts, n = 6): Set<string> {
       const exacts = t.events.filter((e) => e.kind === 'exact')
       if (!exacts.length) return null
       const future = exacts.some((e) => e.date >= f.asOf)
-      const w =
-        (BODY_W[t.body] ?? 1.5) *
-        (TARGET_W[t.target] ?? 1) *
-        (ASPECT_W[t.aspect] ?? 1) *
-        approx *
-        (future ? 1 : 0.5)
+      const w = transitWeight(t.body, t.target, t.aspect) * approx * (future ? 1 : 0.5)
       return { key: transitKey(t), w, i }
     })
     .filter((x): x is { key: string; w: number; i: number } => x !== null)
