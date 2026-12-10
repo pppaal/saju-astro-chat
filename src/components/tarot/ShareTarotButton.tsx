@@ -15,6 +15,9 @@ import { apiFetch } from '@/lib/api'
 import { tarotLogger } from '@/lib/logger'
 import { makeShareQr } from '@/lib/share/qr'
 import { withShareUtm } from '@/lib/share/shareUtm'
+import { storySafeTarot } from '@/lib/share/storySafe'
+import { StoryShareButton } from '@/components/share/StoryShareButton'
+import { STORY_THEME_NIGHT } from '@/components/share/StoryShareFrame'
 import { TarotShareCard, SHARE_CARD_SIZE, type ShareCardData } from './TarotShareCard'
 
 interface ShareTarotButtonProps {
@@ -373,6 +376,17 @@ export function ShareTarotButton({ data: shareData, language, body }: ShareTarot
                 <Download className="w-4 h-4" />
                 {isKo ? '이미지 저장' : 'Save image'}
               </button>
+            </div>
+            {/* 스토리용 9:16 — 질문·QR 없이(이름·사정이 들어가기 쉬운 질문은 빼고). */}
+            <div className="mt-2">
+              <StoryShareButton
+                kind="tarot"
+                isKo={isKo}
+                theme={STORY_THEME_NIGHT}
+                card={<TarotShareCard data={storySafeTarot(shareData)} />}
+                preload={shareData.cards.map((c) => c.image)}
+                shareTitle={isKo ? 'DestinyPal 타로' : 'My DestinyPal Tarot Reading'}
+              />
             </div>
             <p className="mt-3 text-[11px] text-center" style={{ color: '#9aa3b8' }}>
               {isKo

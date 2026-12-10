@@ -19,6 +19,9 @@ import { apiFetch } from '@/lib/api'
 import { trackFunnel } from '@/lib/metrics/trackFunnel'
 import { logger } from '@/lib/logger'
 import { SHARE_BUTTON_TEXT, SHARE_ERROR_TEXT } from './shareColors'
+import { storySafeLife } from '@/lib/share/storySafe'
+import { StoryShareButton } from '@/components/share/StoryShareButton'
+import { STORY_THEME_AMBER } from '@/components/share/StoryShareFrame'
 import { LifeShareCard, LIFE_CARD_SIZE } from './LifeShareCard'
 
 export interface LifeShareData {
@@ -478,6 +481,16 @@ export function ShareLifeButton({ data }: { data: LifeShareData }) {
                 <Download className="w-4 h-4" />
                 {isKo ? '이미지 저장' : 'Save image'}
               </button>
+            </div>
+            {/* 스토리용 9:16 — 생년~수명 구간·연도 축·나이 문구 없이. */}
+            <div style={{ marginTop: 8 }}>
+              <StoryShareButton
+                kind="life"
+                isKo={isKo}
+                theme={STORY_THEME_AMBER}
+                card={<LifeShareCard data={storySafeLife(data)} />}
+                shareTitle={isKo ? 'DestinyPal 인생 곡선' : 'My DestinyPal Life Curve'}
+              />
             </div>
             <p
               style={{

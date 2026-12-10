@@ -265,3 +265,22 @@ daily-rotating anonymous visitor hash is unchanged.
 - New columns ship in migration `20261210071500_pageview_utm_inapp`; the build-time
   schema-verify and the admin visitors page add them if the migration was phantom-applied, and
   until then the beacon records visits without the source fields.
+
+## 11. Story-size share images and the in-app login notice
+
+- **Story images.** Every result share preview (tarot, compatibility, life curve, report) now has
+  a **Story size (9:16)** button next to Share/Save image. It makes a 1080×1920 PNG in the
+  browser (no server, guests too): the square result card in the middle, `destinypal.com` under
+  it, and the Instagram handle under that if `SOCIAL_IG_HANDLE` is set. The story version leaves
+  out anything that names a person or gives away a birth date: the tarot question, both names on
+  a compatibility card (shown as "Me ♥ You"), the birth-year range, the year axis and age lines
+  on the life curve, and the name and birth date on the report card. No "share for credits"
+  wording anywhere.
+- **Owner step — handle.** In Vercel set `SOCIAL_IG_HANDLE` to the public Instagram handle
+  (with or without `@`), then redeploy; the value is built into the page. Leave it blank to print
+  only the domain.
+- **In-app login notice.** The top "open in Safari/Chrome" notice for Instagram, Threads,
+  Facebook and other in-app browsers no longer appears when someone just lands on `/free` or
+  another page that needs no login. It appears when they open the login panel (the login button,
+  or a buy/feature that needs login) and again when they tap "Continue with Google" inside the
+  app, before anything goes to Google.
