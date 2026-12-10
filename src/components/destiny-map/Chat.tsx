@@ -45,6 +45,7 @@ const Chat = memo(function Chat({
   autoScroll = true,
   ragSessionId,
   autoSendSeed = false,
+  initialInput,
   autoFocus = false,
   initialSessionId,
   initialSources,
@@ -75,7 +76,8 @@ const Chat = memo(function Chat({
   const [renamingId, setRenamingId] = React.useState<string | null>(null)
   const [renameValue, setRenameValue] = React.useState('')
 
-  const [input, setInput] = React.useState('')
+  // initialInput(?draft=) 은 마운트 때 한 번만 — 사용자가 직접 보낸다(자동 전송 없음).
+  const [input, setInput] = React.useState(initialInput ?? '')
   const [notice, setNotice] = React.useState<string | null>(null)
   // 이번 상담에 넣을 데이터 소스(사주/점성). 메인에서 고른 값(initialSources)으로
   // 시작하고, 없으면 둘 다. 이후 입력창 체크박스로 언제든 전환. (사람 전환 시

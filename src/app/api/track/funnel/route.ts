@@ -51,6 +51,11 @@ const FUNNEL_EVENTS = [
   // /destiny 인생유형 공유 — trackFunnel.ts 의 FunnelEvent 와 동일하게 유지.
   'destiny.share_link',
   'destiny.share_image',
+  // 무료 결과(/destiny·/calendar) → 상담사 — 기본 버튼 vs 추천 첫 질문(입력창 미리 채움).
+  'destiny.counselor_cta',
+  'destiny.counselor_question',
+  'calendar.counselor_cta',
+  'calendar.counselor_question',
 ] as const
 
 const funnelSchema = z.object({ event: z.enum(FUNNEL_EVENTS) })

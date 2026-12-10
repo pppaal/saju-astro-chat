@@ -36,6 +36,10 @@ const BEACON_LABEL: Record<string, string> = {
   'compat_free.report_viewed': '무료 궁합 결과 노출',
   'referral.invite_clicked': '친구 초대 클릭',
   'referral.link_clicked': '초대 링크 클릭(친구)',
+  'destiny.counselor_cta': '인생 흐름 → 상담사 버튼',
+  'destiny.counselor_question': '인생 흐름 → 추천 질문',
+  'calendar.counselor_cta': '캘린더 → 상담사 버튼',
+  'calendar.counselor_question': '캘린더 → 추천 질문',
 }
 
 const isPaywall = (t: string): t is FunnelEventType =>

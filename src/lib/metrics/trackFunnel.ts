@@ -34,6 +34,12 @@ export type FunnelEvent =
   // /destiny 인생유형 공유 — 링크(재유입 큰 경로) vs 이미지 카드(스토리용)를 분리 계측.
   | 'destiny.share_link'
   | 'destiny.share_image'
+  // 무료 결과(/destiny·/calendar) → 상담사 — 기본 버튼(?q= 바로 전송) vs 엔진 결과에서 뽑은
+  // 추천 첫 질문 칩(?draft= 입력창만 채움). 어느 쪽이 상담 시작으로 더 이어지는지 비교한다.
+  | 'destiny.counselor_cta'
+  | 'destiny.counselor_question'
+  | 'calendar.counselor_cta'
+  | 'calendar.counselor_question'
 
 export function trackFunnel(event: FunnelEvent): void {
   try {
