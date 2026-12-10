@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { useLatestRequest, isAbortError } from '../useLatestRequest'
+import YearReportPanel from './YearReportPanel'
 
 interface RevenueData {
   rangeDays: number
@@ -384,6 +385,8 @@ export default function RevenueClient() {
               </ul>
             )}
           </section>
+
+          <YearReportPanel days={days} />
         </>
       ) : null}
     </div>
