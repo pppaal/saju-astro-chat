@@ -4,12 +4,34 @@ import { useState, useMemo } from 'react'
 import Link from 'next/link'
 import { useI18n } from '@/i18n/I18nProvider'
 import ScrollToTop from '@/components/ui/ScrollToTop'
+import { KO_ENABLED } from '@/i18n/localeSwitch'
+import { CREDIT_COSTS } from '@/lib/config/creditCosts'
+import { BONUS_CREDIT_EXPIRATION_MONTHS } from '@/lib/config/pricing'
+import { SIGNUP_BONUS_CREDITS, SIGNUP_BONUS_VALID_DAYS } from '@/lib/config/signupBonus'
 import styles from './faq.module.css'
+
+// 답변 속 숫자는 SSOT 에서 — 크레딧 소모(creditCosts.ts), 구매 크레딧 만료(pricing.ts,
+// addBonusCredits 와 같은 3개월), 가입 보너스 액수·기한(signupBonus.ts, creditService 거울).
+const Q = CREDIT_COSTS.counselorTurn
+const T_SMALL = CREDIT_COSTS.tarotReading.small
+const T_LARGE = CREDIT_COSTS.tarotReading.large
+const PAID_MONTHS = BONUS_CREDIT_EXPIRATION_MONTHS
+const BONUS = SIGNUP_BONUS_CREDITS
+const BONUS_DAYS = SIGNUP_BONUS_VALID_DAYS
 
 /** 단색 라인 아이콘 — light editorial 톤. 컬러 이모지 대체. */
 function SearchIcon({ size = 18 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
       <circle cx="11" cy="11" r="7" />
       <line x1="16.5" y1="16.5" x2="21" y2="21" />
     </svg>
@@ -18,7 +40,17 @@ function SearchIcon({ size = 18 }: { size?: number }) {
 
 function ChevronIcon() {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <polyline points="6 9 12 15 18 9" />
     </svg>
   )
@@ -26,7 +58,17 @@ function ChevronIcon() {
 
 function ChatIcon() {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <path d="M21 11.5a8.38 8.38 0 0 1-9 8.3 9 9 0 0 1-3.4-.6L3 20.5l1.3-4.1A8.4 8.4 0 0 1 3.5 11 8.5 8.5 0 0 1 12 3a8.5 8.5 0 0 1 9 8.5Z" />
     </svg>
   )
@@ -64,8 +106,14 @@ const faqs: FaqItem[] = [
     icon: '🌍',
     q: 'Is DestinyPal available in my language?',
     qKo: 'DestinyPal은 어떤 언어를 지원하나요?',
-    a: "Currently we fully support English and Korean. AI responses can understand and respond in many languages. We're continuously expanding language support.",
-    aKo: '현재 영어와 한국어를 완벽히 지원합니다. AI 응답은 다양한 언어를 이해하고 답변할 수 있습니다. 지속적으로 언어 지원을 확대하고 있습니다.',
+    // 영어 전용(KO_ENABLED=false) 중엔 한국어를 고를 수 없으므로 '영어·한국어 지원'이라
+    // 말하지 않는다. 스위치를 다시 켜면 원래 답으로 돌아간다(i18n/localeSwitch).
+    a: KO_ENABLED
+      ? "Currently we fully support English and Korean. AI responses can understand and respond in many languages. We're continuously expanding language support."
+      : 'DestinyPal is currently available in English.',
+    aKo: KO_ENABLED
+      ? '현재 영어와 한국어를 완벽히 지원합니다. AI 응답은 다양한 언어를 이해하고 답변할 수 있습니다. 지속적으로 언어 지원을 확대하고 있습니다.'
+      : '현재 DestinyPal 은 영어로 제공됩니다.',
   },
   {
     category: 'general',
@@ -89,8 +137,8 @@ const faqs: FaqItem[] = [
     icon: '🃏',
     q: 'How does tarot reading work in DestinyPal?',
     qKo: 'DestinyPal의 타로 리딩은 어떻게 작동하나요?',
-    a: 'Choose a spread (1, 2, 3, 5, or 7 cards), set your intention, then draw. Couple readings use the 3-, 5-, or 7-card spreads through a relationship lens. Our AI interprets each card in context — considering its position, neighboring cards, your Saju/astrology profile, and the question you asked. You can ask follow-up questions on the same reading to deepen the interpretation without redrawing.',
-    aKo: '스프레드를 선택하고(1·2·3·5·7장) 의도를 설정한 뒤 카드를 뽑습니다. 커플 리딩은 3·5·7장 스프레드를 관계의 관점에서 풀어냅니다. AI 가 각 카드를 위치·인접 카드·귀하의 사주/점성 프로필·질문 맥락에 따라 해석합니다. 같은 리딩에 대해 후속 질문을 이어가며 해석을 더 깊이 파고들 수 있고, 다시 뽑지 않아도 됩니다.',
+    a: 'Choose a spread (1, 2, 3, 5, or 7 cards), set your intention, then draw. Our AI interprets each card in context — considering its position, neighboring cards, your Saju/astrology profile, and the question you asked. You can ask follow-up questions on the same reading to deepen the interpretation without redrawing.',
+    aKo: '스프레드를 선택하고(1·2·3·5·7장) 의도를 설정한 뒤 카드를 뽑습니다. AI 가 각 카드를 위치·인접 카드·귀하의 사주/점성 프로필·질문 맥락에 따라 해석합니다. 같은 리딩에 대해 후속 질문을 이어가며 해석을 더 깊이 파고들 수 있고, 다시 뽑지 않아도 됩니다.',
   },
   // 커플 타로 비활성화 — 기능이 꺼져 있어 FAQ 항목도 숨김. 재활성화 시 복원.
   /*
@@ -133,16 +181,16 @@ const faqs: FaqItem[] = [
     icon: '👤',
     q: 'Can I use DestinyPal without creating an account?',
     qKo: '계정 생성 없이 사용할 수 있나요?',
-    a: 'You can explore some features without an account, but creating a free account unlocks personalized readings, history tracking, and the ability to save your birth chart and preferences for faster access.',
-    aKo: '계정 없이도 일부 기능을 탐색할 수 있지만, 무료 계정을 만들면 개인화된 리딩, 기록 추적, 출생 차트 및 환경설정 저장 기능이 잠금 해제되어 더 빠르게 접근할 수 있습니다.',
+    a: `Yes, for the reports: the Saju × astrology report, life flow, fortune calendar, compatibility report and daily tarot card work without an account. The AI counselors and tarot readings need a free sign-in; new accounts get ${BONUS} free credits, and your history is saved.`,
+    aKo: `리포트는 계정 없이 볼 수 있어요: 사주·점성 리포트, 인생 흐름, 운흐름 캘린더, 궁합 리포트, 오늘의 타로 카드. AI 상담사와 타로 리딩은 무료 로그인이 필요하고, 새 계정에는 ${BONUS}크레딧을 드리며 기록이 저장됩니다.`,
   },
   {
     category: 'account',
     icon: '🔑',
     q: 'How do I reset my password?',
     qKo: '비밀번호를 재설정하려면 어떻게 하나요?',
-    a: "Click 'Forgot Password' on the login page, enter your email, and we'll send you a secure reset link. If you don't receive it within a few minutes, check your spam folder or contact support.",
-    aKo: "로그인 페이지에서 '비밀번호 찾기'를 클릭하고 이메일을 입력하면 안전한 재설정 링크를 보내드립니다. 몇 분 내에 받지 못하면 스팸 폴더를 확인하거나 지원팀에 문의하세요.",
+    a: "DestinyPal uses Google sign-in, so there's no separate DestinyPal password. To change your password, update it in your Google account.",
+    aKo: 'DestinyPal 은 Google 로그인을 사용해 별도 비밀번호가 없습니다. 비밀번호는 Google 계정에서 바꾸시면 됩니다.',
   },
   {
     category: 'account',
@@ -174,24 +222,24 @@ const faqs: FaqItem[] = [
     icon: '↩️',
     q: 'What happens to my credit if a reading fails?',
     qKo: '리딩이 실패하면 크레딧은 어떻게 되나요?',
-    a: 'If a reading fails because of a system issue on our end — the AI provider is temporarily unavailable, the generation errors out, or the response comes back empty/invalid — the consumed credit is automatically restored to your balance. For couple readings, if both sides fail, both credits are returned. You do not need to contact support; just refresh and try again.',
-    aKo: '당사 시스템 측 문제로 리딩이 실패한 경우(AI 공급자 일시 비가용, 생성 오류, 빈/유효하지 않은 응답 반환 등) 차감된 크레딧이 자동으로 잔액에 복구됩니다. 커플 리딩에서 양측 모두 실패하면 두 크레딧 모두 환불됩니다. 별도 문의는 불필요하며, 새로고침 후 다시 시도하시면 됩니다.',
+    a: 'If a reading fails because of a system issue on our end — the AI provider is temporarily unavailable, the generation errors out, or the response comes back empty/invalid — the consumed credit is automatically restored to your balance. You do not need to contact support; just refresh and try again.',
+    aKo: '당사 시스템 측 문제로 리딩이 실패한 경우(AI 공급자 일시 비가용, 생성 오류, 빈/유효하지 않은 응답 반환 등) 차감된 크레딧이 자동으로 잔액에 복구됩니다. 별도 문의는 불필요하며, 새로고침 후 다시 시도하시면 됩니다.',
   },
   {
     category: 'payment',
     icon: '🌟',
     q: 'What can I use without paying?',
     qKo: '무료로 사용할 수 있는 기능은 무엇인가요?',
-    a: "Signup includes free credits to try basic readings (fortune, tarot, compatibility), and this month's Fortune Calendar is free. Paid AI features — Destiny Counselor, Tarot Counselor, Compatibility Counselor, and the extended Yearly/Monthly/Daily Fortune Calendar — cost credits, sold as one-time packs.",
-    aKo: '회원가입 시 무료 크레딧이 지급되어 기본 리딩(운세·타로·궁합)을 시작할 수 있고, 이번 달 운세 캘린더는 무료입니다. 유료 AI 기능 — 운명 상담사, 타로 상담사, 궁합 상담사, 확장된 일·월·년 운세 — 은 크레딧을 소모하며, 일회성 팩으로 구매합니다.',
+    a: `All reports are free and need no credits: the Saju × astrology report, life flow, fortune calendar, compatibility report, daily tarot card, zodiac fortune and compatibility, and the tarot card meanings. Credits are used only for AI chat answers — Destiny Counselor, Compatibility Counselor and tarot readings. New accounts get ${BONUS} free credits (valid ${BONUS_DAYS} days); after that, credits come in one-time packs.`,
+    aKo: `리포트는 모두 무료이고 크레딧이 들지 않아요: 사주·점성 리포트, 인생 흐름, 운흐름 캘린더, 궁합 리포트, 오늘의 타로 카드, 띠 운세·띠 궁합, 타로 카드 뜻. 크레딧은 AI 채팅 답변 — 운명 상담사, 궁합 상담사, 타로 리딩 — 에만 쓰입니다. 새 계정에는 ${BONUS}크레딧(${BONUS_DAYS}일 유효)을 드리고, 그 뒤에는 일회성 팩으로 구매합니다.`,
   },
   {
     category: 'payment',
     icon: '💎',
     q: 'How do credits work?',
     qKo: '크레딧은 어떻게 작동하나요?',
-    a: 'Buy a credit pack once — no subscription, no auto-renewal. Each service shows its credit cost before use. Purchased credits are valid for 3 months from the purchase date.',
-    aKo: '크레딧 팩을 한 번 구매하시면 됩니다 — 구독 없음, 자동 결제 없음. 각 서비스는 이용 전에 소모 크레딧을 표시합니다. 구매한 크레딧은 구매일로부터 3개월간 유효합니다.',
+    a: `Buy a credit pack once — no subscription, no auto-renewal. Each counselor question uses ${Q} credit; a tarot reading uses ${T_SMALL} (1–3 cards) or ${T_LARGE} (5–7 cards), shown on each spread before you draw. Purchased credits are valid for ${PAID_MONTHS} months from the purchase date; the ${BONUS} free sign-up credits for ${BONUS_DAYS} days.`,
+    aKo: `크레딧 팩을 한 번 구매하시면 됩니다 — 구독 없음, 자동 결제 없음. 상담 질문은 1개에 ${Q}크레딧, 타로 리딩은 1~3장 ${T_SMALL}크레딧·5~7장 ${T_LARGE}크레딧이며 카드를 뽑기 전에 스프레드마다 표시됩니다. 구매한 크레딧은 구매일로부터 ${PAID_MONTHS}개월, 가입 보너스 ${BONUS}크레딧은 ${BONUS_DAYS}일간 유효합니다.`,
   },
   {
     category: 'payment',
@@ -251,11 +299,7 @@ function FaqAccordion({
 }) {
   return (
     <div className={`${styles.accordion} ${isOpen ? styles.open : ''}`}>
-      <button
-        className={styles.accordionHeader}
-        onClick={onClick}
-        aria-expanded={isOpen}
-      >
+      <button className={styles.accordionHeader} onClick={onClick} aria-expanded={isOpen}>
         <span className={styles.accordionQuestion}>{isKo ? item.qKo : item.q}</span>
         <span className={styles.accordionToggle}>
           <ChevronIcon />
@@ -324,116 +368,120 @@ export default function FaqPage() {
   return (
     <main className={styles.container}>
       <div className={styles.inner}>
+        <section className={styles.hero}>
+          <p className={styles.eyebrow}>DestinyPal FAQ</p>
+          <h1 className={styles.title}>{isKo ? '자주 묻는 질문' : 'Frequently Asked Questions'}</h1>
+          <p className={styles.subtitle}>
+            {isKo
+              ? '궁금한 점이 있으시면 아래에서 찾아보세요'
+              : 'Find answers to common questions below'}
+          </p>
+        </section>
 
-      <section className={styles.hero}>
-        <p className={styles.eyebrow}>DestinyPal FAQ</p>
-        <h1 className={styles.title}>{isKo ? '자주 묻는 질문' : 'Frequently Asked Questions'}</h1>
-        <p className={styles.subtitle}>
-          {isKo
-            ? '궁금한 점이 있으시면 아래에서 찾아보세요'
-            : 'Find answers to common questions below'}
-        </p>
-      </section>
-
-      {/* Search Box */}
-      <div className={styles.searchContainer}>
-        <div className={styles.searchBox}>
-          <span className={styles.searchIcon}>
-            <SearchIcon />
-          </span>
-          <input
-            type="text"
-            className={styles.searchInput}
-            placeholder={isKo ? 'FAQ 검색...' : 'Search FAQ...'}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-          {searchQuery && (
-            <button
-              className={styles.searchClear}
-              onClick={() => setSearchQuery('')}
-              aria-label="Clear search"
-            >
-              ✕
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Category Filter */}
-      <div className={styles.categoryContainer}>
-        <div className={styles.categoryButtons}>
-          {(Object.keys(categoryLabels) as Category[]).map((category) => (
-            <button
-              key={category}
-              className={`${styles.categoryButton} ${selectedCategory === category ? styles.active : ''}`}
-              onClick={() => setSelectedCategory(category)}
-            >
-              {isKo ? categoryLabels[category].ko : categoryLabels[category].en}
-            </button>
-          ))}
-        </div>
-        <button className={styles.expandAllButton} onClick={handleExpandAll}>
-          {expandAll ? (isKo ? '모두 접기' : 'Collapse All') : isKo ? '모두 펼치기' : 'Expand All'}
-        </button>
-      </div>
-
-      {/* Results count */}
-      {searchQuery && (
-        <div className={styles.resultsCount}>
-          {isKo
-            ? `${filteredFaqs.length}개의 결과를 찾았습니다`
-            : `Found ${filteredFaqs.length} result${filteredFaqs.length !== 1 ? 's' : ''}`}
-        </div>
-      )}
-
-      <section className={styles.faqSection}>
-        {filteredFaqs.length > 0 ? (
-          filteredFaqs.map((item) => {
-            const originalIndex = faqs.indexOf(item)
-            return (
-              <FaqAccordion
-                key={originalIndex}
-                item={item}
-                isOpen={expandAll || openIndex === originalIndex}
-                onClick={() => handleToggle(originalIndex)}
-                isKo={isKo}
-              />
-            )
-          })
-        ) : (
-          <div className={styles.noResults}>
-            <div className={styles.noResultsIcon}>
-            <SearchIcon size={36} />
+        {/* Search Box */}
+        <div className={styles.searchContainer}>
+          <div className={styles.searchBox}>
+            <span className={styles.searchIcon}>
+              <SearchIcon />
+            </span>
+            <input
+              type="text"
+              className={styles.searchInput}
+              placeholder={isKo ? 'FAQ 검색...' : 'Search FAQ...'}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            {searchQuery && (
+              <button
+                className={styles.searchClear}
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+              >
+                ✕
+              </button>
+            )}
           </div>
-            <p className={styles.noResultsText}>
-              {isKo
-                ? '검색 결과가 없습니다. 다른 키워드를 시도해보세요.'
-                : 'No results found. Try different keywords.'}
-            </p>
+        </div>
+
+        {/* Category Filter */}
+        <div className={styles.categoryContainer}>
+          <div className={styles.categoryButtons}>
+            {(Object.keys(categoryLabels) as Category[]).map((category) => (
+              <button
+                key={category}
+                className={`${styles.categoryButton} ${selectedCategory === category ? styles.active : ''}`}
+                onClick={() => setSelectedCategory(category)}
+              >
+                {isKo ? categoryLabels[category].ko : categoryLabels[category].en}
+              </button>
+            ))}
+          </div>
+          <button className={styles.expandAllButton} onClick={handleExpandAll}>
+            {expandAll
+              ? isKo
+                ? '모두 접기'
+                : 'Collapse All'
+              : isKo
+                ? '모두 펼치기'
+                : 'Expand All'}
+          </button>
+        </div>
+
+        {/* Results count */}
+        {searchQuery && (
+          <div className={styles.resultsCount}>
+            {isKo
+              ? `${filteredFaqs.length}개의 결과를 찾았습니다`
+              : `Found ${filteredFaqs.length} result${filteredFaqs.length !== 1 ? 's' : ''}`}
           </div>
         )}
-      </section>
 
-      <section className={styles.contactSection}>
-        <div className={styles.contactCard}>
-          <div className={styles.contactIcon}>
-            <ChatIcon />
+        <section className={styles.faqSection}>
+          {filteredFaqs.length > 0 ? (
+            filteredFaqs.map((item) => {
+              const originalIndex = faqs.indexOf(item)
+              return (
+                <FaqAccordion
+                  key={originalIndex}
+                  item={item}
+                  isOpen={expandAll || openIndex === originalIndex}
+                  onClick={() => handleToggle(originalIndex)}
+                  isKo={isKo}
+                />
+              )
+            })
+          ) : (
+            <div className={styles.noResults}>
+              <div className={styles.noResultsIcon}>
+                <SearchIcon size={36} />
+              </div>
+              <p className={styles.noResultsText}>
+                {isKo
+                  ? '검색 결과가 없습니다. 다른 키워드를 시도해보세요.'
+                  : 'No results found. Try different keywords.'}
+              </p>
+            </div>
+          )}
+        </section>
+
+        <section className={styles.contactSection}>
+          <div className={styles.contactCard}>
+            <div className={styles.contactIcon}>
+              <ChatIcon />
+            </div>
+            <h3 className={styles.contactTitle}>
+              {isKo ? '더 궁금한 점이 있으신가요?' : 'Still have questions?'}
+            </h3>
+            <p className={styles.contactDesc}>
+              {isKo
+                ? '언제든지 문의해 주세요. 48시간 내 답변드립니다.'
+                : 'Feel free to reach out. We respond within 48 hours.'}
+            </p>
+            <Link href="/contact" className={styles.contactButton}>
+              {isKo ? '문의하기' : 'Contact Us'}
+            </Link>
           </div>
-          <h3 className={styles.contactTitle}>
-            {isKo ? '더 궁금한 점이 있으신가요?' : 'Still have questions?'}
-          </h3>
-          <p className={styles.contactDesc}>
-            {isKo
-              ? '언제든지 문의해 주세요. 48시간 내 답변드립니다.'
-              : 'Feel free to reach out. We respond within 48 hours.'}
-          </p>
-          <Link href="/contact" className={styles.contactButton}>
-            {isKo ? '문의하기' : 'Contact Us'}
-          </Link>
-        </div>
-      </section>
-
+        </section>
       </div>
 
       <ScrollToTop label={isKo ? '맨 위로' : 'Top'} />

@@ -53,6 +53,34 @@ describe('content consistency guardrails', () => {
     expect(faqPage).not.toContain('unlimited readings')
   })
 
+  // 없는 상품을 약속하지 않는다 — 캘린더엔 과금 코드가 없고(확장 기간 1크레딧 없음),
+  // '프리미엄 리포트(유료)'도 없다(리포트는 전부 무료·결정적 엔진). 커플 타로는 비활성
+  // (/api/tarot/couple-reading 404), 로그인은 Google OAuth 뿐이라 비밀번호 찾기가 없다.
+  it('pricing / FAQ / home FAQ copy does not promise features that do not exist', () => {
+    const files = [
+      'src/i18n/locales/en/misc.json',
+      'src/i18n/locales/ko/misc.json',
+      'src/app/faq/page.tsx',
+      'src/app/(main)/page.tsx',
+    ]
+    for (const f of files) {
+      const txt = readUtf8(f)
+      const lower = txt.toLowerCase()
+      expect(lower, f).not.toContain('additional credit')
+      expect(lower, f).not.toContain('extended yearly')
+      expect(lower, f).not.toContain('premium report')
+      expect(txt, f).not.toContain('프리미엄 리포트')
+      expect(txt, f).not.toContain('1크레딧이 추가로')
+      expect(txt, f).not.toContain('확장된 일·월·년')
+      expect(txt, f).not.toContain("'Forgot Password'")
+      expect(txt, f).not.toContain('비밀번호 찾기')
+    }
+    // 커플 리딩 언급은 주석 처리된(숨긴) 항목 밖에서는 없어야 한다.
+    const faqLive = readUtf8('src/app/faq/page.tsx').replace(/\/\*[\s\S]*?\*\//g, '')
+    expect(faqLive.toLowerCase()).not.toContain('couple reading')
+    expect(faqLive).not.toContain('커플 리딩')
+  })
+
   it('policy pages do not contain personal gmail addresses', () => {
     const terms = readUtf8('src/app/policy/terms/page.tsx').toLowerCase()
     const privacy = readUtf8('src/app/policy/privacy/page.tsx').toLowerCase()
