@@ -193,7 +193,7 @@ function sectionGuide(v: YearReportPromptVars): Bilingual {
 - 달마다: M1~M12.
 - ${v.year}년의 하늘: [top] 접촉(정확 날짜·역행 통과), 본명 접촉이 있는 일·월식, 수성 역행 구간(R 날짜부터 D 날짜까지), 사인 진입, 솔라 리턴(있을 때). [top]이 아닌 접촉은 달마다에서 쓴 것 말고는 늘어놓지 않는다.
 - 사랑과 관계 / 일과 돈 / 몸과 마음의 리듬: 그 주제와 이어지는 사실만 골라(사랑: 금성·달·배우자성 줄·합/육합 달; 일: MC·토성·목성·관/재 달; 리듬: 마찰이 많은 달·화성/토성 정지, 쉬어 가는 창은 "두 체계 모두 조용" 목록에서만 — 목록이 "없음"이면 그렇게 솔직히 말하고 사주 마찰이 적은 달을 "사주는 잔잔하지만 하늘은 바빠요"처럼 쓴다).
-- 주요 날짜: 입춘, 음력설(날짜가 둘이면 둘 다), 일·월식, [top] 정확 날짜, 수성 역행 시작, 솔라 리턴, 기댈 창 달의 시작. 대운 항목과 (지남) 사건은 넣지 않는다.
+- 주요 날짜: 다음 가운데서 10~14개 — 입춘, 음력설(날짜가 둘이면 한 항목에 둘 다), 본명 점에 닿는 일·월식, [top] 정확 날짜, 수성 역행 시작, 솔라 리턴, 기댈 창 달의 시작. 대운 항목과 (지남) 사건은 넣지 않는다.
 - 맺으며: 3~5문장, 이 사람에게 맞춘 자기 말로. 이것은 돌아보기 위한 흐름이지 확정이 아니라는 말을 한 번, 따뜻하게. 정해진 축복 문구 없음. 앱 기능·가격·크레딧 이야기 없음.`,
     `★ Section by section:
 - Your ${v.year} at a glance: when the year turns (★ above, briefly), then the 2–3 big themes of the year (from the year pillar's natal relations and the [top] contacts; the luck cycle only when gender is known), then the lean-in / go-slow list.
@@ -202,7 +202,7 @@ function sectionGuide(v: YearReportPromptVars): Bilingual {
 - Month by month: M1…M12.
 - The sky in ${v.year}: the [top] contacts (exact dates, retrograde passes), the eclipses that touch a natal point, Mercury retrograde periods (from its R date to its D date), the sign ingress, and the solar return (when listed). Do not list contacts that are not [top] beyond what the month paragraphs already use.
 - Love & relationships / Work & money / Wellbeing: pick only the facts that connect (love: Venus, the Moon, the partner-star line, combine/union months; work: MC, Saturn, Jupiter, Officer/Wealth months; wellbeing: friction-heavy months, Mars/Saturn stations, and quieter windows only from the "quiet in both systems" list — if that list says none, say so honestly and describe low-friction months as "saju is calm here while the sky is busy").
-- Key dates: Ipchun, Lunar New Year (both dates when two are listed), the eclipses, the [top] exact dates, the start of each Mercury retrograde, the solar return, and the start of the lean-in months. No luck-cycle items and no (past) events.
+- Key dates: choose 10–14 from — Ipchun, Lunar New Year (both dates in one item when two are listed), the eclipses that touch a natal point, the [top] exact dates, the start of each Mercury retrograde, the solar return, and the start of the lean-in months. No luck-cycle items and no (past) events.
 - A closing note: 3–5 sentences in your own words for this reader. Say once, warmly, that these are tendencies to reflect on, not certainties. No stock blessing. No app features, prices or credits.`
   )
 }

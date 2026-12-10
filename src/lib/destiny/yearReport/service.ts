@@ -33,6 +33,29 @@ export const YEAR_REPORT_STALE_MS = 15 * 60 * 1000
 
 export const YEAR_REPORT_API_ROUTE = '/api/year-report'
 
+/**
+ * 시도를 실패로 끝내는 사유 — YearReport.failReason 에 적히고, 차감된 시도면 원장 환급 사유가
+ * `year_report_<사유>` 가 된다(어드민 라벨: src/lib/admin/ledgerLabels.ts, 가드 테스트가 확인).
+ */
+export const YEAR_REPORT_FAIL_REASONS = [
+  'incomplete',
+  'facts_check_failed',
+  'persist_failed',
+  'empty_or_error',
+  'prestream_error',
+  'stale_generating',
+  'stale_pending',
+] as const
+export type YearReportFailReason = (typeof YEAR_REPORT_FAIL_REASONS)[number]
+
+/** 환불을 다시 시도할 때의 원장 사유(첫 환불이 던져 잠금이 풀린 시도). */
+export const YEAR_REPORT_REFUND_RETRY_REASON = 'year_report_refund_retry'
+
+/** 실패 사유 → 원장 환급 사유. */
+export function yearReportLedgerReason(reason: YearReportFailReason): string {
+  return `year_report_${reason}`
+}
+
 /** 한 시도의 환불 dedupe 키 — refundCreditsOnce 가 앞에 'refund:' 를 붙인다. */
 export function yearReportRefundKey(reportId: string): string {
   return `year-report:${reportId}`
@@ -49,7 +72,7 @@ const errMsg = (err: unknown) => (err instanceof Error ? err.message : String(er
 /** 잠금을 이미 쥔 시도의 환불 — 던지면 잠금을 되돌린다. 던지지 않는다. */
 async function refundLocked(
   attempt: { id: string; userId: string; charged: number },
-  reason: string,
+  ledgerReason: string,
   lockedAt: Date
 ): Promise<boolean> {
   try {
@@ -57,7 +80,7 @@ async function refundLocked(
       userId: attempt.userId,
       creditType: 'reading',
       amount: attempt.charged,
-      reason: `year_report_${reason}`.slice(0, 64),
+      reason: ledgerReason,
       apiRoute: YEAR_REPORT_API_ROUTE,
     })
     // false = 같은 키로 이미 환불됨(마커) — 표지는 그대로 둔다.
@@ -67,7 +90,7 @@ async function refundLocked(
   } catch (err) {
     logger.error('[yearReport] refund failed — releasing the lock for a later retry', {
       reportId: attempt.id,
-      reason,
+      reason: ledgerReason,
       err: errMsg(err),
     })
     await releaseRefundLock(attempt.id, lockedAt).catch((e) =>
@@ -88,7 +111,7 @@ async function refundLocked(
  */
 export async function failYearReportAttempt(
   attempt: { id: string; userId: string; charged: number },
-  reason: string,
+  reason: YearReportFailReason,
   now: Date
 ): Promise<FailAttemptResult> {
   const lockAt = attempt.charged > 0 ? now : undefined
@@ -107,7 +130,7 @@ export async function failYearReportAttempt(
   }
   if (!won) return { failed: false, refunded: false }
   if (!lockAt) return { failed: true, refunded: false }
-  const refunded = await refundLocked(attempt, reason, lockAt)
+  const refunded = await refundLocked(attempt, yearReportLedgerReason(reason), lockAt)
   logger.info('[yearReport] attempt failed', { reportId: attempt.id, reason, refunded })
   return { failed: true, refunded }
 }
@@ -156,7 +179,7 @@ export async function settleStaleYearReports(
       if (!(await claimRefundRetry(r.id, now))) continue
       await refundLocked(
         { id: r.id, userId: r.userId, charged: r.chargedCredits },
-        'refund_retry',
+        YEAR_REPORT_REFUND_RETRY_REASON,
         now
       )
       settled += 1

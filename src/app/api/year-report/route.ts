@@ -65,6 +65,7 @@ import {
   failYearReportAttempt,
   settleStaleYearReports,
   YEAR_REPORT_API_ROUTE,
+  type YearReportFailReason,
 } from '@/lib/destiny/yearReport/service'
 import {
   buildYearReportSystemPrompt,
@@ -238,7 +239,7 @@ async function handler(req: NextRequest, context: ApiContext): Promise<Response>
     await markGenerating(rid, charged)
 
     // 차감 뒤 실패의 단일 출구 — 환불 1회 + failed + claim 해제.
-    const fail = async (reason: string) => {
+    const fail = async (reason: YearReportFailReason) => {
       await failYearReportAttempt({ id: rid, userId, charged }, reason, new Date())
       await idemStore.release(scopedKey)
     }

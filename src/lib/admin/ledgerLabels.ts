@@ -30,6 +30,15 @@ export const TX_REASON_LABEL: Record<string, string> = {
   tarot_claude_stream_partial: '타로 응답 중단 → 환급',
   tarot_handler_error: '타로 처리 오류 → 환급',
   tarot_followup_error: '타로 후속 질문 오류 → 환급',
+  // 신년 리포트(year_report_<실패 사유> — src/lib/destiny/yearReport/service.ts)
+  year_report_incomplete: '신년 리포트 미완성 → 환급',
+  year_report_facts_check_failed: '신년 리포트 사실 검증 실패 → 환급',
+  year_report_persist_failed: '신년 리포트 저장 실패 → 환급',
+  year_report_empty_or_error: '신년 리포트 응답 없음·오류 → 환급',
+  year_report_prestream_error: '신년 리포트 시작 전 오류 → 환급',
+  year_report_stale_generating: '신년 리포트 생성 중단(정리) → 환급',
+  year_report_stale_pending: '신년 리포트 시작 전 중단(정리)',
+  year_report_refund_retry: '신년 리포트 환급 재시도',
   // 크레딧팩 환불(REVOKE)과 되돌림
   stripe_refund: PACK_REFUND_REASON_LABEL.stripe_refund,
   admin_refund: PACK_REFUND_REASON_LABEL.admin_refund,

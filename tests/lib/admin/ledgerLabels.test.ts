@@ -11,6 +11,11 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync, readdirSync, statSync } from 'fs'
 import path from 'path'
 import { TX_REASON_LABEL } from '@/lib/admin/ledgerLabels'
+import {
+  YEAR_REPORT_FAIL_REASONS,
+  YEAR_REPORT_REFUND_RETRY_REASON,
+  yearReportLedgerReason,
+} from '@/lib/destiny/yearReport/service'
 
 const SRC = path.resolve(__dirname, '../../../src')
 
@@ -73,6 +78,14 @@ describe('TX_REASON_LABEL', () => {
     const missing = [...reasons.entries()]
       .filter(([code]) => !TX_REASON_LABEL[code])
       .map(([code, where]) => `${code} (${where[0]})`)
+    expect(missing).toEqual([])
+  })
+
+  it('has a label for every year-report fail reason (passed as a variable, not a literal)', () => {
+    const missing = [
+      ...YEAR_REPORT_FAIL_REASONS.map(yearReportLedgerReason),
+      YEAR_REPORT_REFUND_RETRY_REASON,
+    ].filter((code) => !TX_REASON_LABEL[code])
     expect(missing).toEqual([])
   })
 
