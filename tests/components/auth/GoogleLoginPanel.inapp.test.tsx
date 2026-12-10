@@ -164,6 +164,36 @@ describe('GoogleLoginPanel — in-app sign-in redirect', () => {
   })
 })
 
+// provider 조회(getProviders → 이메일 로그인 켜짐 여부)는 비동기 — 그 뒤의 상태·신호를 기다린다.
+async function flushProviders() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+}
+
+// 이메일 코드 로그인이 꺼진 배포(getProviders 에 'email-code' 없음): 예전 화면 그대로.
+describe('GoogleLoginPanel — email-code sign-in off', () => {
+  beforeEach(() => {
+    cleanup()
+    i18nState.locale = 'ko'
+  })
+  afterEach(() => cleanup())
+
+  it('shows no email option, in an in-app browser or not', async () => {
+    for (const ua of [KAKAOTALK_UA, PLAIN_CHROME_UA]) {
+      withUserAgent(ua, () => {
+        act(() => {
+          render(<GoogleLoginPanel locale="ko" />)
+        })
+      })
+      await flushProviders()
+      expect(screen.queryByTestId('email-code-login')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('email-code-open')).not.toBeInTheDocument()
+      cleanup()
+    }
+  })
+})
+
 // 상단 "외부 브라우저로 열기" 배너(InAppBrowserNotice)는 페이지 진입이 아니라
 // 이 패널이 보내는 로그인 의도 신호로만 뜬다.
 describe('GoogleLoginPanel — login intent signal for the in-app notice', () => {
@@ -181,12 +211,14 @@ describe('GoogleLoginPanel — login intent signal for the in-app notice', () =>
     window.removeEventListener(LOGIN_INTENT_EVENT, onIntent)
   })
 
-  it('signals a panel intent when it opens inside an in-app browser', () => {
+  it('signals a panel intent when it opens inside an in-app browser', async () => {
     withUserAgent(KAKAOTALK_UA, () => {
       act(() => {
         render(<GoogleLoginPanel locale="ko" />)
       })
     })
+    // 신호는 provider 조회(이메일 로그인 켜짐 여부) 뒤에 나간다 — 꺼져 있으면 예전과 같다.
+    await flushProviders()
     expect(seen).toEqual([{ source: 'panel', force: false }])
   })
 
@@ -201,12 +233,15 @@ describe('GoogleLoginPanel — login intent signal for the in-app notice', () =>
     expect(seen).toEqual([])
   })
 
-  it('signals a forced intent before leaving for Google inside an in-app browser', () => {
+  it('signals a forced intent before leaving for Google inside an in-app browser', async () => {
+    withUserAgent(KAKAOTALK_UA, () => {
+      act(() => {
+        render(<GoogleLoginPanel locale="ko" callbackUrl="/dashboard" />)
+      })
+    })
+    await flushProviders()
     withUserAgent(KAKAOTALK_UA, () => {
       withLocation('https://app.example.com/', 'https://app.example.com', () => {
-        act(() => {
-          render(<GoogleLoginPanel locale="ko" callbackUrl="/dashboard" />)
-        })
         fireEvent.click(screen.getByRole('checkbox'))
         fireEvent.click(screen.getByRole('button', { name: 'Google로 로그인' }))
       })

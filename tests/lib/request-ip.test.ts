@@ -1,7 +1,11 @@
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
 import { getClientIp } from '@/lib/request-ip'
 
 describe('getClientIp', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
   it('should extract IP from x-forwarded-for', () => {
     const headers = new Headers({ 'x-forwarded-for': '192.168.1.1' })
     expect(getClientIp(headers)).toBe('192.168.1.1')
@@ -22,12 +26,23 @@ describe('getClientIp', () => {
     expect(getClientIp(headers)).toBe('10.0.0.1')
   })
 
-  it('should fallback to cf-connecting-ip when cf-ray is present', () => {
+  it('should fallback to cf-connecting-ip when cf-ray is present behind Cloudflare', () => {
+    vi.stubEnv('TRUST_CLOUDFLARE', 'true')
     const headers = new Headers({
       'cf-connecting-ip': '172.16.0.1',
       'cf-ray': '8abc1234-DFW',
     })
     expect(getClientIp(headers)).toBe('172.16.0.1')
+  })
+
+  it('should ignore cf-connecting-ip + cf-ray when TRUST_CLOUDFLARE is unset', () => {
+    vi.stubEnv('TRUST_CLOUDFLARE', undefined)
+    const headers = new Headers({
+      'cf-connecting-ip': '172.16.0.1',
+      'cf-ray': '8abc1234-DFW',
+      'x-real-ip': '10.0.0.1',
+    })
+    expect(getClientIp(headers)).toBe('10.0.0.1')
   })
 
   it('should NOT trust cf-connecting-ip without cf-ray (spoof guard)', () => {
@@ -40,7 +55,8 @@ describe('getClientIp', () => {
     expect(getClientIp(headers)).toBe('10.0.0.1')
   })
 
-  it('should prioritize cf-connecting-ip over x-real-ip when cf-ray is present', () => {
+  it('should prioritize cf-connecting-ip over x-real-ip when cf-ray is present behind Cloudflare', () => {
+    vi.stubEnv('TRUST_CLOUDFLARE', 'true')
     const headers = new Headers({
       'cf-connecting-ip': '172.16.0.1',
       'cf-ray': '8abc1234-DFW',
@@ -191,5 +207,39 @@ describe('getClientIp - Cloudflare trust gating', () => {
     })
 
     expect(getClientIp(headers, UNTRUSTED_REMOTE)).toBe('203.0.113.10')
+  })
+})
+
+/**
+ * Vercel 운영 배포(VERCEL=1)에서 클라이언트가 cf-ray + cf-connecting-ip 를 위조하면 예전에는
+ * 그 값이 그대로 IP 가 돼 요청마다 IP 한도 키를 바꿀 수 있었다(이메일 코드 가입 IP 한도 우회).
+ */
+describe('getClientIp - forged Cloudflare headers on Vercel', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('uses x-vercel-forwarded-for, not a client-sent cf-connecting-ip, when TRUST_CLOUDFLARE is unset', () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('VERCEL', '1')
+    vi.stubEnv('TRUST_CLOUDFLARE', undefined)
+    const headers = new Headers({
+      'x-vercel-forwarded-for': '203.0.113.7',
+      'cf-ray': 'x',
+      'cf-connecting-ip': '198.51.100.186',
+    })
+    expect(getClientIp(headers)).toBe('203.0.113.7')
+  })
+
+  it('still uses cf-connecting-ip on Vercel when the operator sets TRUST_CLOUDFLARE=true', () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('VERCEL', '1')
+    vi.stubEnv('TRUST_CLOUDFLARE', 'true')
+    const headers = new Headers({
+      'x-vercel-forwarded-for': '104.16.0.1',
+      'cf-ray': '8abc1234-DFW',
+      'cf-connecting-ip': '198.51.100.186',
+    })
+    expect(getClientIp(headers)).toBe('198.51.100.186')
   })
 })

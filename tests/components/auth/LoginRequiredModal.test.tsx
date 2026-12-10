@@ -41,6 +41,8 @@ function renderProvider(props: React.ComponentProps<typeof Opener> = {}) {
 beforeEach(() => {
   i18n.locale = 'en'
   inApp.value = false
+  // 모달은 복귀 경로를 window.location(경로+쿼리)에서 만든다 — usePathname 목과 맞춘다.
+  window.history.pushState({}, '', '/destiny-counselor')
 })
 afterEach(() => cleanup())
 

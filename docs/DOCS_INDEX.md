@@ -58,10 +58,11 @@ Last audited: 2026-06-15 (Asia/Hong_Kong)
 
 ## Feature Subsystem Docs
 
-| Document                        | Covers                                                                  | Audience                     | Last audited |
-| ------------------------------- | ----------------------------------------------------------------------- | ---------------------------- | ------------ |
-| `docs/TAROT_OVERVIEW.md`        | Tarot routes, shared prompt rules, result typography, card asset sizing | Product/backend/AI engineers | 2026-05-17   |
-| `docs/EVAL_TAROT_PROMPTS.jsonl` | Routing/safety evaluation cases for tarot prompts                       | AI engineers                 | 2026-05-17   |
+| Document                                | Covers                                                                  | Audience                     | Last audited |
+| --------------------------------------- | ----------------------------------------------------------------------- | ---------------------------- | ------------ |
+| `docs/TAROT_OVERVIEW.md`                | Tarot routes, shared prompt rules, result typography, card asset sizing | Product/backend/AI engineers | 2026-05-17   |
+| `docs/EVAL_TAROT_PROMPTS.jsonl`         | Routing/safety evaluation cases for tarot prompts                       | AI engineers                 | 2026-05-17   |
+| `docs/architecture/email-code-login.md` | Email 6-digit code sign-in (flag, limits, hashing, Google linking, UI)  | Backend/security engineers   | 2026-12-10   |
 
 ## Library Docs
 
