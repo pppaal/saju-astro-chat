@@ -12,6 +12,7 @@
 import { signIn } from 'next-auth/react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { EMAIL_CODE_PROVIDER_ID } from '@/lib/auth/emailCode/config'
+import { SUPPORT_EMAIL } from '@/lib/config/contact'
 
 const REQUEST_URL = '/api/auth/email-code/request'
 const DEFAULT_COOLDOWN_SECONDS = 30
@@ -54,9 +55,15 @@ function copyFor(isKo: boolean) {
         invalidCode:
           '코드가 맞지 않아요. 가장 최근 메일의 코드를 확인하거나 새 코드를 받아 주세요.',
         tooManyAttempts: '이 코드로 너무 많이 시도했어요. 새 코드를 받아 주세요.',
-        rateLimited: '이 네트워크에서 시도가 너무 많아요. 몇 분 뒤에 다시 시도해 주세요.',
+        attemptsExhausted: '오늘 이 이메일로 너무 많이 시도했어요. 내일 다시 시도해 주세요.',
+        rateLimited: '이 네트워크에서 시도가 너무 많아요. 조금 기다린 뒤 다시 시도해 주세요.',
         signupLimited:
           '이 네트워크에서 오늘은 새 계정을 더 만들 수 없어요. 내일 다시 시도하거나 Google로 로그인해 주세요.',
+        signupLimitedInApp:
+          '이 네트워크에서 오늘은 새 계정을 더 만들 수 없어요. 내일 다시 시도하거나, 이 페이지를 브라우저에서 열어 Google로 로그인해 주세요.',
+        accountConflict: `이 이메일은 다른 방법으로 로그인하는 계정에 연결돼 있어 코드로는 로그인할 수 없어요. 예전에 쓰던 방법으로 로그인하거나 ${SUPPORT_EMAIL} 로 문의해 주세요.`,
+        mailboxInUse:
+          '이 받은편지함은 다른 표기의 주소(점이나 +태그 차이 등)로 이미 가입돼 있어요. 전에 쓰던 주소로 로그인해 주세요.',
         generic: '문제가 생겼어요. 잠시 후 다시 시도해 주세요.',
       }
     : {
@@ -78,9 +85,15 @@ function copyFor(isKo: boolean) {
         invalidEmail: 'Enter a valid email address.',
         invalidCode: "That code didn't work. Check the latest email, or send a new code.",
         tooManyAttempts: 'Too many tries for this code. Send a new code to continue.',
-        rateLimited: 'Too many attempts from this network. Wait a few minutes and try again.',
+        attemptsExhausted: 'Too many tries for this email today. Please try again tomorrow.',
+        rateLimited: 'Too many attempts from this network. Please wait a while and try again.',
         signupLimited:
           "We can't create more new accounts from this network today. Try again tomorrow or continue with Google.",
+        signupLimitedInApp:
+          "We can't create more new accounts from this network today. Try again tomorrow, or open this page in your browser to continue with Google.",
+        accountConflict: `This email belongs to an account that signs in another way, so a code can't sign you in. Sign in the way you did before, or email ${SUPPORT_EMAIL} for help.`,
+        mailboxInUse:
+          'This inbox already has an account under a different spelling of the address (for example with or without dots or a +tag). Sign in with the address you used before.',
         generic: 'Something went wrong. Please try again in a moment.',
       }
 }
@@ -162,6 +175,11 @@ export default function EmailCodeLogin({
         setError(c.invalidEmail)
         return
       }
+      if (res.status === 429) {
+        // IP 한도(공유 네트워크 등) — 코드가 오지 않으니 기다리게 두지 않는다.
+        setError(c.rateLimited)
+        return
+      }
       if (!res.ok) {
         setError(c.generic)
         return
@@ -204,17 +222,18 @@ export default function EmailCodeLogin({
         return
       }
       const errCode = res?.code
-      setError(
-        errCode === 'too_many_attempts'
-          ? c.tooManyAttempts
-          : errCode === 'rate_limited'
-            ? c.rateLimited
-            : errCode === 'signup_limited'
-              ? c.signupLimited
-              : res?.error === 'CredentialsSignin'
-                ? c.invalidCode
-                : c.generic
-      )
+      const byCode: Record<string, string> = {
+        too_many_attempts: c.tooManyAttempts,
+        attempts_exhausted: c.attemptsExhausted,
+        rate_limited: c.rateLimited,
+        // 인앱 브라우저(primary)에서는 구글이 막혀 있으니 "브라우저에서 열기" 로 안내.
+        signup_limited: primary ? c.signupLimitedInApp : c.signupLimited,
+        account_conflict: c.accountConflict,
+        mailbox_in_use: c.mailboxInUse,
+      }
+      const mapped =
+        errCode && Object.prototype.hasOwnProperty.call(byCode, errCode) ? byCode[errCode] : null
+      setError(mapped ?? (res?.error === 'CredentialsSignin' ? c.invalidCode : c.generic))
       setCode('')
       codeInputRef.current?.focus()
     } catch {

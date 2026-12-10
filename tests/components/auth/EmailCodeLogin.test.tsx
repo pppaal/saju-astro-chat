@@ -175,7 +175,7 @@ describe('GoogleLoginPanel with email-code sign-in on', () => {
 describe('EmailCodeLogin flow', () => {
   let location: ReturnType<typeof stubLocation>
 
-  function renderFlow(callbackUrl = '/destiny-map/result?name=Jane&q=love') {
+  function renderFlow(callbackUrl = '/destiny-map/result?name=Jane&q=love', primary = true) {
     const requireConsent = vi.fn(() => true)
     act(() => {
       render(
@@ -183,12 +183,25 @@ describe('EmailCodeLogin flow', () => {
           locale="en"
           callbackUrl={callbackUrl}
           variant="light"
-          primary
+          primary={primary}
           requireConsent={requireConsent}
         />
       )
     })
+    if (!primary) fireEvent.click(screen.getByTestId('email-code-open'))
     return { requireConsent }
+  }
+
+  async function failVerifyWith(code: string) {
+    vi.mocked(signIn).mockResolvedValue({
+      ok: true,
+      status: 200,
+      error: 'CredentialsSignin',
+      code,
+      url: null,
+    } as never)
+    fireEvent.change(screen.getByLabelText('6-digit code'), { target: { value: '654321' } })
+    await flush()
   }
 
   async function reachCodeStep(email = ' Jane@Example.com ') {
@@ -277,7 +290,10 @@ describe('EmailCodeLogin flow', () => {
   it.each([
     ['credentials', "That code didn't work. Check the latest email, or send a new code."],
     ['too_many_attempts', 'Too many tries for this code. Send a new code to continue.'],
-    ['rate_limited', 'Too many attempts from this network. Wait a few minutes and try again.'],
+    ['rate_limited', 'Too many attempts from this network. Please wait a while and try again.'],
+    ['attempts_exhausted', 'Too many tries for this email today. Please try again tomorrow.'],
+    ['account_conflict', 'This email belongs to an account that signs in another way'],
+    ['mailbox_in_use', 'This inbox already has an account under a different spelling'],
   ])(
     'shows a clear message for %s without revealing whether the account exists',
     async (code, msg) => {
@@ -297,6 +313,42 @@ describe('EmailCodeLogin flow', () => {
       expect(location.loc.assign).not.toHaveBeenCalled()
     }
   )
+
+  it('in an in-app browser, the sign-up limit message points to the browser, not the blocked Google button', async () => {
+    renderFlow(undefined, true)
+    await reachCodeStep()
+    await failVerifyWith('signup_limited')
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent('open this page in your browser to continue with Google')
+  })
+
+  it('in a normal browser, the sign-up limit message offers Google directly', async () => {
+    renderFlow(undefined, false)
+    await reachCodeStep()
+    await failVerifyWith('signup_limited')
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent('Try again tomorrow or continue with Google.')
+    expect(alert).not.toHaveTextContent('open this page in your browser')
+  })
+
+  it('says so when the network is rate-limited instead of waiting for a code that is not coming', async () => {
+    renderFlow()
+    vi.mocked(global.fetch).mockResolvedValue({
+      ok: false,
+      status: 429,
+      json: async () => ({
+        success: false,
+        error: { code: 'RATE_LIMITED', message: 'rate_limited' },
+      }),
+    } as Response)
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'jane@example.com' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send code' }))
+    await flush()
+    expect(screen.getByRole('alert')).toHaveTextContent('Too many attempts from this network.')
+    // 코드 단계로 넘어가지 않는다("코드를 보냈어요" 안내 없음).
+    expect(screen.queryByLabelText('6-digit code')).toBeNull()
+    expect(screen.queryByText(/Check jane@example.com/)).toBeNull()
+  })
 
   it('shows a generic message when the sign-in call itself fails', async () => {
     renderFlow()
