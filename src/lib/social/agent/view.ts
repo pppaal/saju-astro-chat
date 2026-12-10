@@ -181,6 +181,10 @@ export function platformKo(p: string): string {
 type SummaryValue = string | number | boolean | null | string[]
 
 const SUMMARY_FIELDS: Record<AgentToolName, readonly string[]> = {
+  boost_pick: ['days'],
+  // 붙여 넣은 남의 글·크리에이터 메모·핸들은 자유 텍스트라 싣지 않는다.
+  draft_creator_outreach: ['platform', 'free_credits'],
+  draft_human_comments: ['platform'],
   edit_draft: ['date', 'draft_id'],
   generate_drafts: ['categories'],
   get_draft: ['date', 'draft_id'],
@@ -290,6 +294,14 @@ export function toolErrorSummaryKo(code: string, details?: Record<string, unknow
     publish_uncertain: '이전 게시 결과 불명',
     no_caption: '캡션 없음',
     draft_skipped: '건너뛴 초안',
+    helpers_off: '초안 도우미가 꺼져 있어요 (SOCIAL_AGENT_HELPERS)',
+    helper_cap: '오늘 초안 도우미 한도 도달',
+    sensitive_post: '위기·자해 신호가 있는 글이라 댓글 초안을 만들지 않았어요',
+    post_too_short: '글 내용을 더 붙여 넣어 주세요',
+    no_options: '규칙을 통과한 댓글 안이 없어요',
+    invalid_dm: 'DM 초안이 검사를 통과하지 못했어요',
+    llm_unavailable: 'AI 예산·설정 때문에 지금은 못 써요',
+    llm_failed: 'AI 호출 실패',
   }
   return KO[code] ?? '처리하지 못했어요'
 }

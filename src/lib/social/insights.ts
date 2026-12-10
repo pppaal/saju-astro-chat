@@ -3,7 +3,15 @@
 // 게시물 성과 수집(Threads·Instagram) — 각 플랫폼 insights API 로 조회수/
 // 좋아요 등을 읽어 초안 variant 에 저장한다. 지표는 Threads 형태
 // (views/likes/replies/reposts/quotes)로 통일하고 IG 는 거기 매핑한다
-// (comments→replies, shares→reposts). 서버 전용.
+// (comments→replies, shares→reposts). IG 는 여기에 도달(reach)·저장(saved)과, 피드
+// 게시물이면 프로필 링크 탭(profile_activity 의 BIO_LINK_CLICKED)을 더한다. 서버 전용.
+//
+// IG 요청은 미디어 종류별(이미지·캐러셀·릴스)로 따로 정한다 — 한 요청에 그 종류가 지원하지
+// 않는 지표가 하나라도 있으면 Meta 가 요청 전체를 거절하기 때문. 폴백 순서:
+//   종류별 전체(full) → 예전부터 쓰던 4개(core: views·likes·comments·shares) →
+//   기본 필드(basic: like_count·comments_count). 프로필 링크 탭은 별도 요청(breakdown)이라
+//   실패해도 나머지 지표는 남는다. 지표 이름은 코드가 고정한 API v21.0 기준이며, Meta 문서를
+//   이 환경에서 열 수 없어 UNVERIFIED — 실패해도 폴백이 받아낸다(docs/social/GROWTH_MONTH.md §8).
 //
 // 요구 권한: Threads 는 threads_manage_insights, IG 는
 // instagram_business_manage_insights. 없으면 Meta 가 permission 에러를 주는데
@@ -28,7 +36,45 @@ import {
 const GRAPH = 'https://graph.threads.net/v1.0'
 const METRICS = 'views,likes,replies,reposts,quotes' as const
 const IG_GRAPH = 'https://graph.instagram.com/v21.0'
-const IG_METRICS = 'views,likes,comments,shares' as const
+
+/** IG 미디어 종류 — variant.mediaKind(발행기가 기록) 기준. 구버전·텍스트는 unknown. */
+export type IgMediaKind = 'image' | 'carousel' | 'reel' | 'unknown'
+
+/** 예전부터 쓰던(동작 확인된) 4개 — 종류별 요청이 거절될 때의 폴백. */
+export const IG_CORE_METRICS: readonly string[] = ['views', 'likes', 'comments', 'shares']
+
+/**
+ * 종류별 요청 지표 (API v21.0, UNVERIFIED). 지금은 네 종류가 같은 목록이지만 따로 둔다 — 한
+ * 종류에서 거절되는 지표가 생기면 그 종류만 고치면 되고, 실행 중 거절된 종류는 memo 가 core 로
+ * 돌린다. 프로필 링크 탭(profile_activity)은 breakdown 이 붙는 별도 요청이고 피드만 묻는다.
+ */
+export const IG_METRICS_BY_KIND: Record<IgMediaKind, readonly string[]> = {
+  image: ['views', 'reach', 'likes', 'comments', 'shares', 'saved'],
+  carousel: ['views', 'reach', 'likes', 'comments', 'shares', 'saved'],
+  reel: ['views', 'reach', 'likes', 'comments', 'shares', 'saved'],
+  unknown: ['views', 'reach', 'likes', 'comments', 'shares', 'saved'],
+}
+
+/** profile_activity(프로필 링크 탭)를 묻는 종류 — 릴스는 이 지표를 지원하지 않는다. */
+const IG_TAPS_KINDS: ReadonlySet<IgMediaKind> = new Set<IgMediaKind>(['image', 'carousel'])
+
+export function igMediaKindOf(kind: string | undefined): IgMediaKind {
+  return kind === 'image' || kind === 'carousel' || kind === 'reel' ? kind : 'unknown'
+}
+
+/**
+ * 한 번의 수집 실행 동안 기억하는 것 — 같은 실패를 게시물마다 되풀이하지 않게.
+ *   - coreOnly: 종류별 전체 요청이 거절되고 core 가 성공한 종류(다음 게시물은 core 부터)
+ *   - tapsUnsupported: profile_activity 요청이 거절됐다(이번 실행에서는 다시 묻지 않는다)
+ */
+export interface IgFetchMemo {
+  coreOnly: Set<IgMediaKind>
+  tapsUnsupported: boolean
+}
+
+export function newIgFetchMemo(): IgFetchMemo {
+  return { coreOnly: new Set<IgMediaKind>(), tapsUnsupported: false }
+}
 
 /** insights 수집이 가능한 설정인가 (Threads 또는 IG 토큰 존재 — env 기준). */
 export function insightsConfigured(): boolean {
@@ -38,11 +84,46 @@ export function insightsConfigured(): boolean {
   )
 }
 
-// Threads insights 응답 — metric 별로 values[] 또는 total_value 로 온다.
-interface InsightEntry {
+// insights 응답 — metric 별로 values[] 또는 total_value 로 온다. breakdown 을 요청하면
+// total_value.breakdowns[].results[] 에 차원값별 수치가 온다.
+export interface InsightEntry {
   name?: string
   values?: Array<{ value?: number }>
-  total_value?: { value?: number }
+  total_value?: {
+    value?: number
+    breakdowns?: Array<{
+      dimension_keys?: string[]
+      results?: Array<{ dimension_values?: unknown[]; value?: number }>
+    }>
+  }
+}
+
+function entryValue(entries: InsightEntry[], name: string): number | undefined {
+  const entry = entries.find((e) => e.name === name)
+  if (!entry) return undefined
+  const v = entry.total_value?.value ?? entry.values?.[0]?.value
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined
+}
+
+/**
+ * profile_activity(breakdown=action_type) 응답에서 BIO_LINK_CLICKED 수. 항목이 없으면 null
+ * (모름). 항목은 있는데 그 차원이 없으면 0 — Meta 는 0 인 차원을 빼고 준다.
+ */
+export function parseProfileLinkTaps(entries: InsightEntry[]): number | null {
+  const entry = entries.find((e) => e.name === 'profile_activity')
+  if (!entry) return null
+  const breakdowns = entry.total_value?.breakdowns
+  if (!Array.isArray(breakdowns)) return entry.total_value?.value === 0 ? 0 : null
+  for (const b of breakdowns) {
+    for (const r of b?.results ?? []) {
+      const dims = Array.isArray(r?.dimension_values) ? r.dimension_values : []
+      if (dims.some((d) => typeof d === 'string' && d.toUpperCase() === 'BIO_LINK_CLICKED')) {
+        const v = r.value
+        return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0
+      }
+    }
+  }
+  return 0
 }
 
 /** 발행 URL(threads.net/t/{id}) 폴백에서 media id 추출 — 구버전 초안용. */
@@ -93,42 +174,104 @@ export async function fetchThreadsInsights(
   }
 }
 
+type IgCall = { ok: true; data: InsightEntry[] } | { ok: false; error: string }
+
+async function igInsightsCall(
+  mediaId: string,
+  metrics: readonly string[],
+  token: string,
+  extraQuery = ''
+): Promise<IgCall> {
+  const res = await fetch(
+    `${IG_GRAPH}/${encodeURIComponent(mediaId)}/insights?metric=${metrics.join(',')}${extraQuery}&access_token=${encodeURIComponent(token)}`,
+    { cache: 'no-store' }
+  )
+  const body = (await res.json().catch(() => null)) as {
+    data?: InsightEntry[]
+    error?: { message?: string; code?: number }
+  } | null
+  if (res.ok && Array.isArray(body?.data)) return { ok: true, data: body.data }
+  return { ok: false, error: body?.error?.message || `HTTP ${res.status}` }
+}
+
 /**
  * 단일 IG 미디어의 insights 조회 — Threads 지표 형태로 매핑(comments→replies,
- * shares→reposts, quotes 없음). insights 권한이 없으면 like_count/
- * comments_count 기본 필드로 폴백해 최소한의 수치는 쌓는다.
+ * shares→reposts, quotes 없음) + 도달·저장·(피드면) 프로필 링크 탭.
+ * 폴백: 종류별 전체 → core 4개 → like_count/comments_count 기본 필드(insights 권한이 없어도
+ * instagram_business_basic 만으로 읽힌다). 어느 단계가 성공했는지 metricSet 에 남긴다.
  */
 export async function fetchIgInsights(
-  mediaId: string
+  mediaId: string,
+  kind: IgMediaKind = 'unknown',
+  memo: IgFetchMemo = newIgFetchMemo()
 ): Promise<{ metrics: SocialPostMetrics } | { error: string }> {
   const t = await getIgAccessToken()
   if (!t) return { error: 'not_configured' }
   try {
-    const res = await fetch(
-      `${IG_GRAPH}/${encodeURIComponent(mediaId)}/insights?metric=${IG_METRICS}&access_token=${encodeURIComponent(t)}`,
-      { cache: 'no-store' }
-    )
-    const body = (await res.json().catch(() => null)) as {
-      data?: InsightEntry[]
-      error?: { message?: string; code?: number }
-    } | null
-    if (res.ok && body?.data) {
-      const read = (name: string): number => {
-        const entry = body.data!.find((e) => e.name === name)
-        if (!entry) return 0
-        const v = entry.total_value?.value ?? entry.values?.[0]?.value
-        return typeof v === 'number' ? v : 0
+    let firstError: string | null = null
+    let entries: InsightEntry[] | null = null
+    let metricSet: 'full' | 'core' = 'core'
+    if (!memo.coreOnly.has(kind)) {
+      const full = await igInsightsCall(mediaId, IG_METRICS_BY_KIND[kind], t)
+      if (full.ok) {
+        entries = full.data
+        metricSet = 'full'
+      } else {
+        firstError = full.error
       }
-      return {
-        metrics: {
-          views: read('views'),
-          likes: read('likes'),
-          replies: read('comments'),
-          reposts: read('shares'),
-          quotes: 0,
-          fetchedAt: new Date().toISOString(),
-        },
+    }
+    if (!entries) {
+      const core = await igInsightsCall(mediaId, IG_CORE_METRICS, t)
+      if (core.ok) {
+        entries = core.data
+        // 전체가 거절되고 core 가 됐다 = 이 종류에 지원 안 되는 지표가 있다. 이번 실행은 core 부터.
+        if (firstError !== null) {
+          memo.coreOnly.add(kind)
+          logger.warn('[social/insights] ig full metric set rejected — using core', {
+            kind,
+            error: firstError.slice(0, 200),
+          })
+        }
+      } else {
+        firstError = firstError ?? core.error
       }
+    }
+
+    if (entries) {
+      const data = entries
+      const metrics: SocialPostMetrics = {
+        views: entryValue(data, 'views') ?? 0,
+        likes: entryValue(data, 'likes') ?? 0,
+        replies: entryValue(data, 'comments') ?? 0,
+        reposts: entryValue(data, 'shares') ?? 0,
+        quotes: 0,
+        fetchedAt: new Date().toISOString(),
+        metricSet,
+      }
+      if (metricSet === 'full') {
+        const reach = entryValue(data, 'reach')
+        const saves = entryValue(data, 'saved')
+        if (reach !== undefined) metrics.reach = reach
+        if (saves !== undefined) metrics.saves = saves
+      }
+      if (IG_TAPS_KINDS.has(kind) && !memo.tapsUnsupported) {
+        const taps = await igInsightsCall(
+          mediaId,
+          ['profile_activity'],
+          t,
+          '&breakdown=action_type'
+        )
+        if (taps.ok) {
+          const n = parseProfileLinkTaps(taps.data)
+          if (n !== null) metrics.profileLinkTaps = n
+        } else {
+          memo.tapsUnsupported = true
+          logger.warn('[social/insights] ig profile_activity rejected — skipping link taps', {
+            error: taps.error.slice(0, 200),
+          })
+        }
+      }
+      return { metrics }
     }
 
     // insights 권한/지표 미지원 → 기본 필드 폴백 (조회수는 못 얻지만
@@ -151,10 +294,11 @@ export async function fetchIgInsights(
           reposts: 0,
           quotes: 0,
           fetchedAt: new Date().toISOString(),
+          metricSet: 'basic',
         },
       }
     }
-    return { error: body?.error?.message || fb?.error?.message || `HTTP ${res.status}` }
+    return { error: firstError || fb?.error?.message || `HTTP ${fbRes.status}` }
   } catch (error) {
     logger.warn('[social/insights] ig fetch failed', { mediaId, error })
     return { error: error instanceof Error ? error.message : 'network_error' }
@@ -172,6 +316,24 @@ export interface FetchedMetrics {
 /** variant 의 insights 조회 키 — externalId, 없으면(구버전) Threads URL 의 media id. */
 function variantMediaId(v: SocialVariant): string | null {
   return v.externalId || mediaIdFromUrl(v.publishedUrl)
+}
+
+const IG_EXTRA_KEYS = ['reach', 'saves', 'profileLinkTaps'] as const
+
+/**
+ * 새 수집값에 IG 선택 지표(도달·저장·프로필 링크 탭)가 없으면 이전 값을 이어 받는다 — 일시적인
+ * 거절로 core/basic 폴백이 된 날 이미 모은 도달·저장이 사라지지 않게. 새 값이 있으면 새 값.
+ */
+export function carryIgExtras(
+  prev: SocialPostMetrics | undefined,
+  next: SocialPostMetrics
+): SocialPostMetrics {
+  if (!prev) return next
+  const out: SocialPostMetrics = { ...next }
+  for (const k of IG_EXTRA_KEYS) {
+    if (out[k] === undefined && typeof prev[k] === 'number') out[k] = prev[k]
+  }
+  return out
 }
 
 /**
@@ -197,7 +359,7 @@ export function mergeFetchedMetrics(
       if (v.metrics && v.metrics.fetchedAt > hit.metrics.fetchedAt) return v
       changed = true
       applied += 1
-      return { ...v, metrics: hit.metrics }
+      return { ...v, metrics: carryIgExtras(v.metrics, hit.metrics) }
     })
     return changed ? { ...d, variants } : d
   })
@@ -211,11 +373,13 @@ export function mergeFetchedMetrics(
  * 저장이 실패하면(락 경합 등) updated=0, firstError='metrics_save_failed'.
  */
 export async function refreshMetricsForDate(
-  date: string
+  date: string,
+  opts: { igMemo?: IgFetchMemo } = {}
 ): Promise<{ drafts: SocialPostDraft[]; updated: number; firstError: string | null }> {
   const drafts = await getDrafts(date)
   const fetched: FetchedMetrics[] = []
   let firstError: string | null = null
+  const igMemo = opts.igMemo ?? newIgFetchMemo()
 
   for (const draft of drafts) {
     for (const v of draft.variants) {
@@ -225,7 +389,7 @@ export async function refreshMetricsForDate(
       const result =
         v.platform === 'threads'
           ? await fetchThreadsInsights(mediaId)
-          : await fetchIgInsights(mediaId)
+          : await fetchIgInsights(mediaId, igMediaKindOf(v.mediaKind), igMemo)
       if ('metrics' in result) {
         fetched.push({ draftId: draft.id, platform: v.platform, mediaId, metrics: result.metrics })
       } else if (!firstError && result.error !== 'not_configured') {
@@ -258,6 +422,12 @@ export interface SocialSummary {
   totalLikes: number
   totalReplies: number
   totalReposts: number
+  /** IG 저장 합계(수집된 게시물만). */
+  totalSaves: number
+  /** IG 도달 합계(게시물별 고유 계정 수의 합 — 계정 전체 고유 도달이 아니다). */
+  totalReach: number
+  /** IG 피드 프로필 링크 탭 합계. */
+  totalProfileLinkTaps: number
   byCategory: Record<string, { posts: number; views: number; likes: number }>
   best: {
     date: string
@@ -277,6 +447,9 @@ export function summarizeDrafts(
     totalLikes: 0,
     totalReplies: 0,
     totalReposts: 0,
+    totalSaves: 0,
+    totalReach: 0,
+    totalProfileLinkTaps: 0,
     byCategory: {},
     best: null,
   }
@@ -295,6 +468,9 @@ export function summarizeDrafts(
         summary.totalLikes += v.metrics.likes
         summary.totalReplies += v.metrics.replies
         summary.totalReposts += v.metrics.reposts
+        summary.totalSaves += v.metrics.saves ?? 0
+        summary.totalReach += v.metrics.reach ?? 0
+        summary.totalProfileLinkTaps += v.metrics.profileLinkTaps ?? 0
         bucket.views += v.metrics.views
         bucket.likes += v.metrics.likes
         if (!summary.best || v.metrics.views > summary.best.views) {

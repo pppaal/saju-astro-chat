@@ -77,6 +77,7 @@ describe('comment auto-replies (Threads + Instagram)', () => {
 describe('weekly learning playbook', () => {
   const row: LearningRow = {
     postId: '101',
+    draftId: 'd101',
     platform: 'threads',
     date: '2026-12-01',
     category: 'saju',
@@ -90,6 +91,12 @@ describe('weekly learning playbook', () => {
     likes: 40,
     replies: 12,
     reposts: 3,
+    reach: null,
+    saves: null,
+    profileLinkTaps: null,
+    rateBase: 'views',
+    sharesPer1k: 3.3,
+    likesPer1k: 44.4,
   }
   const ev = [{ postId: '101', metric: 'replies', value: 12 }]
 
