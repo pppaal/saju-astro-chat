@@ -4,7 +4,8 @@
 // 패널(Claude 예산·발행 진행·댓글 답글·플래그 댓글·비주얼·플레이북) + 카테고리
 // 탭 + 날짜별 초안 검토/편집/발행. 날짜는 소셜 하루(미국 동부, dayKey.ts) 기준.
 // 발행된 Threads·IG 게시물은 insights API 로 조회수·좋아요를 수집해 카드에 표시한다.
-// 그 아래 주간 브리핑 카드·최근 7일 게시물 지표 표·쓰레드 계정 표(InsightsPanels.tsx).
+// 그 아래 주간 브리핑 카드·최근 7일 게시물 지표 표·쓰레드 계정 표(InsightsPanels.tsx),
+// 틱톡·쇼츠 수동 업로드용 숏폼 영상 키트(ShortVideoKitPanel.tsx).
 
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -31,6 +32,7 @@ import PauseControls, { PauseChip } from '../agent/components/PauseControls'
 import CrisisReplyTemplate from './CrisisReplyTemplate'
 import HiddenCommentsPanel from './HiddenCommentsPanel'
 import SelfLinkPanel from './SelfLinkPanel'
+import ShortVideoKitPanel from './ShortVideoKitPanel'
 import type { SelfLinkView } from '@/lib/social/selfLinkReply'
 import { PostMetricsTable, ThreadsAccountTable, WeeklyBriefCard } from './InsightsPanels'
 
@@ -501,6 +503,9 @@ export default function SocialClient() {
 
       {/* ===== 봇이 숨긴 댓글 (사기·사칭 자동 숨김 + 숨김 해제) ===== */}
       <HiddenCommentsPanel />
+
+      {/* ===== 숏폼 영상 키트 (틱톡·유튜브 쇼츠 수동 업로드 — 영상 다운로드 + 캡션 복사) ===== */}
+      <ShortVideoKitPanel />
 
       {/* ===== 날짜 + 카테고리 탭 ===== */}
       <div className="mb-3 flex flex-wrap items-center gap-2">
