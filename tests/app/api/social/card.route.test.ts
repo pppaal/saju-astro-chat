@@ -33,7 +33,11 @@ vi.mock('next/og', () => ({
     }
   },
 }))
-vi.mock('@/lib/share/ogFont', () => ({ loadOgFonts: vi.fn(async () => []) }))
+vi.mock('@/lib/share/ogFont', () => ({
+  HEAVY_HAN_FONT: 'HeavyHan',
+  loadOgFonts: vi.fn(async () => []),
+  loadOgFontsWithHeavyHan: vi.fn(async () => []),
+}))
 vi.mock('@/lib/rateLimit', () => ({
   rateLimit: vi.fn(async () => ({ allowed: h.rateAllowed })),
 }))
@@ -57,6 +61,7 @@ vi.mock('sharp', () => ({
 
 import { GET } from '@/app/api/social/card/route'
 import { socialBeatImageUrl, socialSlideImageUrl } from '@/lib/social/cardImageUrl'
+import { loadOgFonts, loadOgFontsWithHeavyHan } from '@/lib/share/ogFont'
 
 /** JSX 트리의 모든 문자열 자식. */
 function texts(node: unknown): string[] {
@@ -331,6 +336,44 @@ describe('GET /api/social/card?s=beat', () => {
     expect(texts(h.renders[0].el)).toContain('Fire meets water today')
     expect(res.headers.get('content-type')).toBe('image/png')
     expect(h.sharpCalls).toHaveLength(0)
+  })
+
+  it('헤드라인은 HeavyKR → HeavyHan(한자·콜론용 900) 순 — 보조 폰트는 헤드라인 글자로 받는다', async () => {
+    vi.mocked(loadOgFonts).mockClear()
+    vi.mocked(loadOgFontsWithHeavyHan).mockClear()
+    const text = '2027 is 丁未: yin Fire over Goat'
+    await GET(req(socialBeatImageUrl({ category: 'zodiac', text, index: 2, glyph: '丁未' })))
+    expect(styleOf(h.renders[0].el, text)).toMatchObject({
+      fontFamily: 'HeavyKR, HeavyHan, sans-serif',
+      fontWeight: 800,
+    })
+    expect(vi.mocked(loadOgFontsWithHeavyHan).mock.calls[0][0]).toBe(text)
+    expect(vi.mocked(loadOgFonts)).not.toHaveBeenCalled()
+  })
+
+  it('두 글자 글리프(丁未)는 비트에서 잘리지 않게 프레임 안에 — 한 글자는 기존 모서리 배치', async () => {
+    await GET(
+      req(socialBeatImageUrl({ category: 'zodiac', text: 'Fire Goat', index: 1, glyph: '丁未' }))
+    )
+    expect(styleOf(h.renders[0].el, '丁未')).toMatchObject({
+      right: 88,
+      bottom: 170,
+      fontSize: 200,
+    })
+    await GET(
+      req(socialBeatImageUrl({ category: 'saju', text: 'Water day', index: 1, glyph: '四柱' }))
+    )
+    expect(styleOf(h.renders[1].el, '四柱')).toMatchObject({
+      right: 88,
+      bottom: 170,
+      fontSize: 200,
+    })
+    await GET(req(socialBeatImageUrl({ category: 'zodiac', text: 'Horse', index: 1, glyph: '午' })))
+    expect(styleOf(h.renders[2].el, '午')).toMatchObject({
+      right: -30,
+      bottom: -140,
+      fontSize: 720,
+    })
   })
 })
 
