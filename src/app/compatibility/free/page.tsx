@@ -36,6 +36,10 @@ import {
 import type { FreeReportTheme } from '@/lib/compatibility/freeReport/types'
 import type { CompatInviter } from '@/lib/tarot/shareLink'
 import { trackFunnel } from '@/lib/metrics/trackFunnel'
+import {
+  buildCompatCounselorHref,
+  toCounselorPerson,
+} from '@/app/compatibility/lib/counselorHandoff'
 import { logger } from '@/lib/logger'
 import { defaultLatitudeFor, defaultLongitudeFor, getUserTimezone } from '@/lib/saju/timezone'
 import { resolveBirthTimezoneOnDevice } from '@/lib/datetime/resolveTimezone'
@@ -495,6 +499,11 @@ export default function FreeCompatibilityPage() {
             isKo={isKo}
             locale={locale}
             timeUnknown={personA.timeUnknown || personB.timeUnknown}
+            // 유료 상담사로 두 사람을 그대로 — 다시 입력하지 않게(상담사가 받는 ?persons= 형식).
+            counselorHref={buildCompatCounselorHref([
+              toCounselorPerson(personA, labelA),
+              toCounselorPerson(personB, labelB),
+            ])}
             cameFromInvite={cameFromInvite}
             inviter={
               personA.birthDate && (personA.gender === 'male' || personA.gender === 'female')
@@ -770,6 +779,7 @@ function ResultView({
   isKo,
   locale,
   timeUnknown,
+  counselorHref,
   cameFromInvite,
   inviter,
   onReset,
@@ -781,6 +791,8 @@ function ResultView({
   isKo: boolean
   locale: 'ko' | 'en'
   timeUnknown: boolean
+  /** 두 사람을 실은 유료 궁합 상담사 링크(counselorHandoff). */
+  counselorHref: string
   cameFromInvite?: boolean
   inviter?: CompatInviter
   onReset: () => void
@@ -961,7 +973,9 @@ function ResultView({
       <div className={s.closing}>
         <p className={s.closingText}>{view.closing}</p>
         <Link
-          href="/compatibility/counselor"
+          href={counselorHref}
+          // 생년 정보가 실린 링크 — 화면에 보인다고 미리 요청(prefetch)하지 않는다.
+          prefetch={false}
           className={s.counselorCta}
           onClick={() => trackFunnel('compat_free.counselor_cta')}
         >
