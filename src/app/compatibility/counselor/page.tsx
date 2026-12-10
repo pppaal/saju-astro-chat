@@ -15,6 +15,7 @@ import { apiFetch } from '@/lib/api'
 import { type TarotResultSummary } from '@/components/destiny-map/InlineTarotModal'
 import { useFileUpload } from '@/components/destiny-map/hooks/useFileUpload'
 import { pushRecentPair } from '@/app/compatibility/lib'
+import { parseCompatCounselorPersons } from '@/app/compatibility/lib/counselorHandoff'
 import { normalizeGender } from '@/lib/utils/gender'
 import { resolveBirthTimeAnchor } from '@/lib/saju/birthTimeAnchor'
 import { type PickedPersonData } from './CompatPersonPickerModal'
@@ -285,7 +286,8 @@ function CompatibilityCounselorContent() {
 
         // 2) Fresh-start path: ?persons=... from the form.
         if (personsParam) {
-          const parsed = JSON.parse(decodeURIComponent(personsParam)) as PersonData[]
+          // 파서는 무료 궁합 → 상담사 핸드오프 빌더와 한 파일(counselorHandoff)에 — 같은 규칙.
+          const parsed = parseCompatCounselorPersons(personsParam)
           setPersons(parsed)
 
           // 다음 번에 자동으로 채워주려고 최근 페어로 저장 (localStorage).

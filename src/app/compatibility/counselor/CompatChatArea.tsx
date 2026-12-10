@@ -10,6 +10,8 @@ import { FollowUpChips } from '@/components/chat/FollowUpChips'
 import { ChatInputArea, DataSourceToggles } from '@/components/destiny-map/chat-panels'
 import type { DestinySources } from '@/components/destiny-map/chat-types'
 import type { useClarifierCard } from '@/hooks/useClarifierCard'
+import LastFreeQuestionNotice from '@/components/counselor/LastFreeQuestionNotice'
+import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 import styles from './compatibility-counselor.module.css'
 import type { ChatMessage } from './types'
 
@@ -258,16 +260,25 @@ export function CompatChatArea({
           // 입력 카드 *안* topSlot 으로. 예전엔 입력창 밖 위에 따로 떠 있어
           // 두 상담사의 입력 영역이 다르게 보였다. variant="synastry": 누르면
           // 궁합 전용 설명 팝업. 최소 하나는 항상 켜짐.
+          // 무료 질문 1개 남음 — 답이 끝난 뒤 크레딧 1 + 첫구매 자격일 때만 한 줄.
           topSlot={
-            <DataSourceToggles
-              sources={sources}
-              onChange={onChangeSources}
-              lang={locale}
-              disabled={isLoading}
-              theme="light"
-              showInfo
-              variant="synastry"
-            />
+            <>
+              <LastFreeQuestionNotice
+                lang={isKo ? 'ko' : 'en'}
+                busy={isLoading}
+                answerCount={messages.filter((m) => m.role === 'assistant' && m.content).length}
+                questionCost={CREDIT_COSTS.compatibilityTurn}
+              />
+              <DataSourceToggles
+                sources={sources}
+                onChange={onChangeSources}
+                lang={locale}
+                disabled={isLoading}
+                theme="light"
+                showInfo
+                variant="synastry"
+              />
+            </>
           }
         />
         {fileNotice && <div className={styles.fileNotice}>{fileNotice}</div>}

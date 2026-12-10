@@ -12,7 +12,7 @@
 
 import { ImageResponse } from 'next/og'
 import { enabledLocale } from '@/i18n/localeSwitch'
-import { loadOgFonts } from '@/lib/share/ogFont'
+import { HEAVY_HAN_FONT, loadOgFonts, loadOgFontsWithHeavyHan } from '@/lib/share/ogFont'
 import { isAllowedCardBg } from '@/lib/social/aiImage'
 import { SOCIAL_CATEGORIES, type SocialCategory } from '@/lib/social/types'
 import { siteBaseUrl } from '@/lib/tarot/shareLink'
@@ -86,14 +86,18 @@ function footerCta(isKo: boolean): string {
 // 캘린더(오행 한 글자)는 잘리지 않게 프레임 안에 통째로 그린다.
 const GLYPH_UNCROPPED: ReadonlySet<SocialCategory> = new Set<SocialCategory>(['calendar'])
 
-/** 글리프 위치·크기 — sizes 는 기존 모서리 배치의 (한 글자, 두 글자 이상) 크기. */
+/**
+ * 글리프 위치·크기 — sizes 는 기존 모서리 배치의 (한 글자, 두 글자 이상) 크기. keepMultiWhole =
+ * 두 글자 이상이면 버티컬과 무관하게 잘리지 않게(키네틱 비트 — 모서리에서 잘린 未 가 夫 처럼 읽혔다).
+ */
 function glyphPlacement(
   v: SocialCategory,
   glyph: string,
-  sizes: { single: number; multi: number }
+  sizes: { single: number; multi: number },
+  keepMultiWhole = false
 ): { right: number; bottom: number; fontSize: number } {
-  const multi = glyph.length >= 2
-  if (GLYPH_UNCROPPED.has(v)) {
+  const multi = Array.from(glyph).length >= 2
+  if (GLYPH_UNCROPPED.has(v) || (keepMultiWhole && multi)) {
     // 하단 CTA 줄 위, 오른쪽 여백 안 — 글자 전체가 보인다.
     return { right: 88, bottom: 170, fontSize: multi ? 200 : 300 }
   }
@@ -335,12 +339,15 @@ function backdrop(
   look: VariantLook,
   size: { width: number; height: number },
   overlay: string,
-  glyphPx: number
+  glyphPx: number,
+  keepMultiWhole = false
 ) {
-  const glyphAt = glyphPlacement(look.v, look.glyph, {
-    single: glyphPx,
-    multi: Math.round(glyphPx * 0.72),
-  })
+  const glyphAt = glyphPlacement(
+    look.v,
+    look.glyph,
+    { single: glyphPx, multi: Math.round(glyphPx * 0.72) },
+    keepMultiWhole
+  )
   return [
     look.bg ? (
       // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text -- satori(ImageResponse) 렌더러는 원시 <img> 만 지원하고 alt 는 무의미(출력물이 이미지)
@@ -588,14 +595,16 @@ async function renderBeat(url: URL): Promise<Response> {
   const len = text.length
   const textSize = len <= 16 ? 122 : len <= 28 ? 106 : len <= 44 ? 90 : 78
 
-  const fonts = await loadOgFonts(look.eyebrow, text, look.glyph)
+  // 헤드라인의 한자·콜론은 굵은 보조 폰트로(Black Han Sans 엔 한자가 없고 콜론이 기울어 있다).
+  const fonts = await loadOgFontsWithHeavyHan(text, look.eyebrow, look.glyph)
   const res = new ImageResponse(
     <div style={ROOT_STYLE}>
       {backdrop(
         look,
         BEAT_SIZE,
         'linear-gradient(180deg, rgba(11,8,18,0.72) 0%, rgba(11,8,18,0.62) 50%, rgba(11,8,18,0.86) 100%)',
-        720
+        720,
+        true
       )}
       <div
         style={{
@@ -632,7 +641,7 @@ async function renderBeat(url: URL): Promise<Response> {
               fontSize: textSize,
               fontWeight: 800,
               lineHeight: 1.12,
-              fontFamily: 'HeavyKR, sans-serif',
+              fontFamily: `HeavyKR, ${HEAVY_HAN_FONT}, sans-serif`,
               color: '#fbf7ef',
             }}
           >

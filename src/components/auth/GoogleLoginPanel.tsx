@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import { isInAppBrowser } from '@/lib/auth/detectInAppBrowser'
 import { openInExternalBrowser } from '@/lib/auth/openExternalBrowser'
 import { signalLoginIntent } from '@/lib/auth/loginIntent'
+import { trackFunnelEvent } from '@/lib/metrics/trackFunnelEvent'
 import { isStandalonePWA } from '@/lib/auth/detectPWA'
 import { useI18n } from '@/i18n/I18nProvider'
 import { copyToClipboard } from '@/lib/utils/clipboard'
@@ -151,10 +152,11 @@ export default function GoogleLoginPanel({
   // 토스트로 안내('manual').
   const handleOpenExternal = () => {
     const result = openInExternalBrowser(callbackUrl)
-    if (result === 'redirected') return
+    if (result === 'redirected') return result
     void copyCurrentUrl()
     setCopied(true)
     window.setTimeout(() => setCopied(false), 1800)
+    return result
   }
 
   const handleSignIn = (provider: 'google' | 'kakao' = 'google') => {
@@ -170,7 +172,12 @@ export default function GoogleLoginPanel({
       // 구글로 보내기 전에: 배너를 (닫았더라도) 다시 띄워 iOS 처럼 자동 점프가
       // 안 되는 경우 "⋯ → 외부 브라우저로 열기" 안내가 바로 보이게 한다.
       signalLoginIntent({ source: 'google', force: true })
-      handleOpenExternal()
+      const result = handleOpenExternal()
+      // 결제 길목 계측 — 소셜 인앱에서 구글 로그인이 막혀 외부 브라우저로 넘긴 순간.
+      // source: 'redirected'(안드로이드·카톡 자동 이동) / 'manual'(iOS — 링크 복사 안내).
+      trackFunnelEvent('inapp_google_blocked', {
+        source: result === 'not-in-app' ? 'not_in_app' : result,
+      })
       return
     }
     void signIn(provider, { callbackUrl })

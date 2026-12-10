@@ -29,6 +29,12 @@ vi.mock('@/lib/metrics/index', () => ({
   recordCounter: (...a: any[]) => (recordCounter as any)(...a),
 }))
 
+const recordFunnelEvent = vi.fn(async (..._a: any[]) => true)
+vi.mock('@/lib/db/prisma', () => ({ prisma: {} }))
+vi.mock('@/lib/funnel/funnelEventStore', () => ({
+  recordFunnelEvent: (...a: any[]) => (recordFunnelEvent as any)(...a),
+}))
+
 import { POST } from '@/app/api/track/funnel/route'
 
 function makeReq(body: unknown, raw = false) {
@@ -48,6 +54,20 @@ describe('POST /api/track/funnel', () => {
     expect(res.status).toBe(200)
     expect(data.data.ok).toBe(true)
     expect(recordCounter).toHaveBeenCalledWith('funnel.integrated_report.viewed', 1)
+  })
+
+  it('같은 이벤트를 FunnelEvent 에도 영구 저장(이벤트 이름 + 익명 해시만)', async () => {
+    await POST(makeReq({ event: 'compat_free.counselor_cta' }))
+    expect(recordFunnelEvent).toHaveBeenCalledTimes(1)
+    const row = recordFunnelEvent.mock.calls[0][1] as Record<string, unknown>
+    expect(row).toMatchObject({ type: 'compat_free.counselor_cta', userId: null })
+    expect(typeof row.visitorId).toBe('string')
+    expect(Object.keys(row).sort()).toEqual(['type', 'userId', 'visitorId'])
+  })
+
+  it('허용 외 이벤트는 DB 에도 남기지 않음', async () => {
+    await POST(makeReq({ event: 'evil.event' }))
+    expect(recordFunnelEvent).not.toHaveBeenCalled()
   })
 
   it('허용 외 이벤트는 조용히 skipped (집계 안 함)', async () => {

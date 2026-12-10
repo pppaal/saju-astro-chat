@@ -16,7 +16,6 @@
  */
 
 import { NextRequest } from 'next/server'
-import { createHash } from 'crypto'
 import { z } from 'zod'
 import {
   withApiMiddleware,
@@ -31,6 +30,7 @@ import { logger } from '@/lib/logger'
 import { sanitizeUtmFields, type UtmFields } from '@/lib/analytics/utm'
 import { detectSocialInApp, type SocialInAppFlag } from '@/lib/auth/detectInAppBrowser'
 import { isMissingColumnError } from '@/lib/admin/visitSourceBreakdown'
+import { dailyVisitorHash } from '@/lib/analytics/visitorHash'
 
 export const dynamic = 'force-dynamic'
 
@@ -65,16 +65,8 @@ function createPageView(data: PageViewBase | (PageViewBase & PageViewSource)): P
   return prisma.pageView.create({ data, select: { id: true } })
 }
 
-const SALT = process.env.NEXTAUTH_SECRET || process.env.AUTH_SECRET || 'destinypal-pageview-salt'
-
-// 일별 회전 익명 해시 — 날짜가 바뀌면 같은 사람도 다른 해시가 된다.
-function dailyVisitorHash(ip: string, userAgent: string): string {
-  const dayUtc = new Date().toISOString().slice(0, 10) // YYYY-MM-DD
-  return createHash('sha256')
-    .update(`${dayUtc}|${ip}|${userAgent}|${SALT}`)
-    .digest('hex')
-    .slice(0, 32)
-}
+// 일별 회전 익명 해시 — 날짜가 바뀌면 같은 사람도 다른 해시가 된다. 퍼널 이벤트
+// 비콘과 같은 함수(analytics/visitorHash)라 같은 날 안에서는 둘을 이을 수 있다.
 
 function coarseDevice(ua: string): string {
   const s = ua.toLowerCase()

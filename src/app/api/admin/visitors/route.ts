@@ -13,7 +13,7 @@
  * 방문자 해시는 UTC 자정(KST 09:00)에 바뀌므로 그 시각을 걸친 사람은 KST 하루에
  * 두 번 셀 수 있다(기존 '오늘'과 같은 한계).
  *
- * 예외: bySource(출처별 방문 — threads/instagram/other/direct, 사이트 전체·/free)는 소셜
+ * 예외: bySource(출처별 방문 — threads/instagram/tiktok/youtube/other/direct, 사이트 전체·/free)는 소셜
  * 운영 기준인 미국 동부(America/New_York) 달력일로 센다(visitSourceBreakdown.ts).
  */
 

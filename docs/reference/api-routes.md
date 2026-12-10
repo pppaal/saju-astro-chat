@@ -15,7 +15,7 @@ status: auto-generated
 <!-- gen:api-routes -->
 <!-- 이 표는 자동 생성됩니다. 직접 수정하지 마세요 — `npm run docs:sync`. -->
 
-**총 118개 라우트** (원천: `src/app/api/**/route.ts`)
+**총 123개 라우트** (원천: `src/app/api/**/route.ts`)
 
 | 라우트                                                | 메서드             |
 | ----------------------------------------------------- | ------------------ |
@@ -25,10 +25,12 @@ status: auto-generated
 | `/api/admin/automation-status`                        | GET                |
 | `/api/admin/free-funnel`                              | GET                |
 | `/api/admin/funnel`                                   | GET                |
+| `/api/admin/funnel-events`                            | GET                |
 | `/api/admin/grant-credits`                            | POST               |
 | `/api/admin/metrics`                                  | GET                |
 | `/api/admin/metrics/funnel`                           | GET                |
 | `/api/admin/overview`                                 | GET                |
+| `/api/admin/payments-config`                          | GET                |
 | `/api/admin/purchases`                                | GET                |
 | `/api/admin/push`                                     | GET, POST          |
 | `/api/admin/reconcile-activity`                       | GET                |
@@ -51,6 +53,8 @@ status: auto-generated
 | `/api/admin/social/insights`                          | GET, POST          |
 | `/api/admin/social/pause`                             | GET, POST, DELETE  |
 | `/api/admin/social/publish/[id]`                      | POST               |
+| `/api/admin/social/shortkit`                          | GET                |
+| `/api/admin/social/shortkit/render`                   | POST               |
 | `/api/admin/social/status`                            | GET                |
 | `/api/admin/usage`                                    | GET                |
 | `/api/admin/users`                                    | GET                |
@@ -133,6 +137,7 @@ status: auto-generated
 | `/api/tarot/save`                                     | GET, POST          |
 | `/api/tarot/save/[id]`                                | GET, PATCH, DELETE |
 | `/api/tarot/share`                                    | POST               |
+| `/api/track/event`                                    | POST               |
 | `/api/track/funnel`                                   | POST               |
 | `/api/track/visit`                                    | POST               |
 | `/api/webhook/sentry`                                 | POST               |

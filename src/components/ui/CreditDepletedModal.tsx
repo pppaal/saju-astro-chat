@@ -1,11 +1,12 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import { useI18n } from '@/i18n/I18nProvider'
 import { useModalDismiss, useModalTransition } from '@/hooks/useModalA11y'
 import { useFocusTrap } from '@/hooks/useFocusTrap'
+import { trackFunnelEvent } from '@/lib/metrics/trackFunnelEvent'
 import styles from './CreditDepletedModal.module.css'
 
 interface CreditDepletedModalProps {
@@ -34,6 +35,9 @@ export default function CreditDepletedModal({
   // 미끼 오퍼를 띄워 /pricing 평면그리드로 보내지 않고 피크 순간에 전환시킨다.
   const [starter, setStarter] = useState<{ credits: number; krw: number; usd: number } | null>(null)
   const [starterBusy, setStarterBusy] = useState(false)
+  // 계측용 — 제안이 보인 모달 종류(소진/부족). 자격 조회 effect 가 isOpen 에만 반응하게 ref 로.
+  const typeRef = useRef(type)
+  typeRef.current = type
   useEffect(() => {
     if (!isOpen) return
     let cancelled = false
@@ -42,7 +46,13 @@ export default function CreditDepletedModal({
       .then((r) => (r.ok ? r.json() : null))
       .then((res) => {
         const pack = res?.data?.pack ?? res?.pack ?? null
-        if (!cancelled && pack) setStarter(pack)
+        if (!cancelled && pack) {
+          setStarter(pack)
+          trackFunnelEvent('starter_offer_shown', {
+            source: typeRef.current === 'low' ? 'modal_low' : 'modal_depleted',
+            pack: 'starter',
+          })
+        }
       })
       .catch(() => {
         /* 자격 조회 실패는 조용히 무시 — 일반 흐름으로 폴백 */
@@ -72,6 +82,7 @@ export default function CreditDepletedModal({
   const handleStarterCheckout = useCallback(async () => {
     if (starterBusy) return
     setStarterBusy(true)
+    trackFunnelEvent('starter_offer_clicked', { source: 'modal', pack: 'starter' })
     saveReturnUrl()
     try {
       const res = await fetch('/api/checkout', {
@@ -84,6 +95,8 @@ export default function CreditDepletedModal({
       const inner = (data?.data ?? data ?? {}) as Record<string, unknown>
       const url = typeof inner.url === 'string' ? inner.url : null
       if (url) {
+        // 결제 길목 계측 — Stripe 로 보내기 직전(keepalive 라 이동 중에도 전송).
+        trackFunnelEvent('checkout_started', { source: 'modal', pack: 'starter' })
         window.location.href = url
         return
       }
@@ -110,10 +123,17 @@ export default function CreditDepletedModal({
 
   // 문구는 en/ko 사전(credits.* · common.*)에 있다. 인라인 fallback 은 사전 로드 전에만 쓰이므로
   // 영어로 둔다 — 한국어 fallback 은 영어 사용자에게 그대로 새어 나갔다.
+  // '부족' 모드는 아직 쓸 크레딧이 있는 사람(예: 무료 질문 1개 남음 안내)에게 열린다 —
+  // 막힌 것처럼 말하지 않고 남은 수를 단·복수 맞춰 그대로, 경고 아이콘 없이.
   const getTitle = () =>
     isDepleted
       ? t('credits.depleted.title', "You're out of credits")
-      : t('credits.low.title', 'Running low on credits')
+      : remainingCredits === 1
+        ? t('credits.low.titleOne', 'You have 1 credit left')
+        : t('credits.low.title', 'You have {count} credits left').replace(
+            '{count}',
+            String(remainingCredits)
+          )
 
   const getDescription = () => (
     <p className={styles.mainDesc}>
@@ -124,8 +144,8 @@ export default function CreditDepletedModal({
           )
         : t(
             'credits.low.description',
-            'You have {count} credits left. Top up to keep using the service.'
-          ).replace('{count}', String(remainingCredits))}
+            'You can keep going with what you have. If you want more for later, the options are below.'
+          )}
     </p>
   )
 
@@ -145,14 +165,11 @@ export default function CreditDepletedModal({
         className={`${styles.modal} ${isAnimating ? styles.modalVisible : ''}`}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* 단일 골드 sparkle — depleted/low 둘 다 같은 아이콘, 컨테이너 톤만
-            warning 일 때 옐로우 그라데이션으로 약간 강조. 옛 펄싱 링 3개
+        {/* 단일 골드 sparkle — depleted/low 둘 다 같은 아이콘·같은 톤. '부족'은 아직 쓸
+            크레딧이 있는 상태라 경고(⚠·옐로우)로 겁주지 않는다. 옛 펄싱 링 3개
             제거 — 모달이 너무 시끄럽고 산만했음. */}
-        <div
-          className={`${styles.iconContainer} ${isDepleted ? '' : styles.warning}`}
-          aria-hidden="true"
-        >
-          {isDepleted ? '✦' : '⚠'}
+        <div className={styles.iconContainer} aria-hidden="true">
+          ✦
         </div>
 
         <h2 id="credit-modal-title" className={styles.title}>
@@ -169,7 +186,11 @@ export default function CreditDepletedModal({
             <span className={styles.creditLabel}>{t('credits.remaining', 'Credits left')}</span>
             <span className={`${styles.creditValue} ${isDepleted ? styles.empty : styles.low}`}>
               {remainingCredits}
-              <span className={styles.creditUnit}>{t('credits.unit', 'credits')}</span>
+              <span className={styles.creditUnit}>
+                {remainingCredits === 1
+                  ? t('credits.unitOne', 'credit')
+                  : t('credits.unit', 'credits')}
+              </span>
             </span>
           </div>
         </div>

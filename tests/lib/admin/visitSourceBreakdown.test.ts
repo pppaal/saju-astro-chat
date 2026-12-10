@@ -40,6 +40,8 @@ describe('loadVisitSourceBreakdown', () => {
       .mockResolvedValueOnce([
         { src: 'threads', visits: 12n, free_visits: 9n, today_visits: 3n, today_free_visits: 2n },
         { src: 'instagram', visits: 7n, free_visits: 5n, today_visits: 1n, today_free_visits: 1n },
+        { src: 'tiktok', visits: 6n, free_visits: 6n, today_visits: 2n, today_free_visits: 2n },
+        { src: 'youtube', visits: 3n, free_visits: 2n, today_visits: 0n, today_free_visits: 0n },
         { src: 'other', visits: 4n, free_visits: 1n, today_visits: 0n, today_free_visits: 0n },
         { src: 'direct', visits: 30n, free_visits: 2n, today_visits: 5n, today_free_visits: 0n },
         { src: 'bogus', visits: 99n, free_visits: 99n, today_visits: 99n, today_free_visits: 99n },
@@ -62,10 +64,38 @@ describe('loadVisitSourceBreakdown', () => {
     expect(out.timeZone).toBe('America/New_York')
     expect(out.today).toBe('2026-12-10')
     expect(out.fromDay).toBe('2026-11-11')
-    expect(out.site).toEqual({ threads: 12, instagram: 7, other: 4, direct: 30 })
-    expect(out.free).toEqual({ threads: 9, instagram: 5, other: 1, direct: 2 })
-    expect(out.todaySite).toEqual({ threads: 3, instagram: 1, other: 0, direct: 5 })
-    expect(out.todayFree).toEqual({ threads: 2, instagram: 1, other: 0, direct: 0 })
+    expect(out.site).toEqual({
+      threads: 12,
+      instagram: 7,
+      tiktok: 6,
+      youtube: 3,
+      other: 4,
+      direct: 30,
+    })
+    expect(out.free).toEqual({
+      threads: 9,
+      instagram: 5,
+      tiktok: 6,
+      youtube: 2,
+      other: 1,
+      direct: 2,
+    })
+    expect(out.todaySite).toEqual({
+      threads: 3,
+      instagram: 1,
+      tiktok: 2,
+      youtube: 0,
+      other: 0,
+      direct: 5,
+    })
+    expect(out.todayFree).toEqual({
+      threads: 2,
+      instagram: 1,
+      tiktok: 2,
+      youtube: 0,
+      other: 0,
+      direct: 0,
+    })
     expect(out.inApp[1]).toEqual({ app: 'instagram', visits: 7 })
     expect(out.topUtm[0]).toEqual({ source: 'threads', medium: 'bio', campaign: null, visits: 8 })
 
@@ -87,7 +117,14 @@ describe('loadVisitSourceBreakdown', () => {
       days: 'all',
       now: new Date('2026-12-10T15:00:00Z'),
     })
-    expect(out.site).toEqual({ threads: 0, instagram: 0, other: 0, direct: 0 })
+    expect(out.site).toEqual({
+      threads: 0,
+      instagram: 0,
+      tiktok: 0,
+      youtube: 0,
+      other: 0,
+      direct: 0,
+    })
     expect(out.inApp).toEqual([])
     expect(out.topUtm).toEqual([])
     expect(out.fromDay).toBeNull()

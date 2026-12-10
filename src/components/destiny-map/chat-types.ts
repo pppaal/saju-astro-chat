@@ -171,6 +171,8 @@ export interface ChatProps {
   ragSessionId?: string
   // Auto-send initial seeded question
   autoSendSeed?: boolean
+  // 마운트 시 입력창에 미리 채울 문자열(자동 전송 안 함). /destiny-counselor?draft= 용.
+  initialInput?: string
   // Auto-focus the chat input on mount (pops mobile keyboard where the
   // platform allows it, e.g. Android/desktop).
   autoFocus?: boolean

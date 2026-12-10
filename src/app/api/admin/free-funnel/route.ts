@@ -14,8 +14,8 @@
 // 쓴 사람, /free 나 도구보다 먼저 상담사에 간 사람까지 세서 전환율이 부풀었다).
 // 기간은 오늘(KST) 포함 KST 달력일 N개 — 개요·가입 퍼널과 같은 경계(businessDay).
 // 방문자 해시(visitorId)는 하루마다 바뀌므로 같은 날(UTC) 안의 여정만 이어진다.
-// 추가로 경로별 순방문자와 /free 유입 출처(referrerHost)를 보여 인스타/유튜브 같은
-// 채널이 실제로 사람을 보내는지 확인한다.
+// 추가로 경로별 순방문자와 /free 유입 출처(소셜 버킷 → referrer 호스트 → utm_source)를
+// 보여 인스타/틱톡/유튜브 같은 채널이 실제로 사람을 보내는지 확인한다.
 
 import { NextRequest } from 'next/server'
 import {
@@ -33,6 +33,8 @@ import { adminDaysQuerySchema, formatZodErrors } from '@/lib/api/zodValidation'
 import { getShareCreatedCounts } from '@/lib/metrics/shareCounts'
 import { FREE_TOOL_PATHS } from '@/lib/free/freeToolPaths'
 import { kstWindowStart } from '@/lib/admin/businessDay'
+import { HUB_DIRECT_LABEL, hubSourcesSql } from '@/lib/admin/visitSource'
+import { isMissingColumnError } from '@/lib/admin/visitSourceBreakdown'
 
 export const dynamic = 'force-dynamic'
 
@@ -52,6 +54,26 @@ function toolPathCondition(column: Prisma.Sql): Prisma.Sql {
 
 type Row = Record<string, unknown>
 const n = (v: unknown): number => (typeof v === 'bigint' ? Number(v) : Number(v ?? 0))
+
+// /free 유입 출처 — 소셜 버킷(threads·instagram·tiktok·youtube) 이름으로 묶는다(hubSourcesSql).
+// UTM 컬럼이 아직 없으면(마이그레이션 phantom-apply — 방문자 화면이 self-heal 한다) 예전처럼
+// referrer 호스트만으로 센다. 컬럼 누락이 아닌 실패는 그대로 던져 아래 catch 가 빈 값으로 폴백.
+async function loadHubSources(since: Date): Promise<Row[]> {
+  try {
+    return await prisma.$queryRaw<Row[]>(hubSourcesSql(since, HUB))
+  } catch (err) {
+    if (!isMissingColumnError(err)) throw err
+    return prisma.$queryRaw<Row[]>(Prisma.sql`
+      SELECT COALESCE("referrerHost", ${HUB_DIRECT_LABEL}::text) AS source,
+        COUNT(DISTINCT "visitorId") AS visitors
+      FROM "PageView"
+      WHERE "createdAt" >= ${since} AND "path" = ${HUB}
+      GROUP BY 1
+      ORDER BY visitors DESC
+      LIMIT 12
+    `)
+  }
+}
 
 export const GET = withApiMiddleware(
   async (req: NextRequest, _context: ApiContext) => {
@@ -157,16 +179,8 @@ export const GET = withApiMiddleware(
             GROUP BY 1
             ORDER BY visitors DESC
           `),
-          // /free 유입 출처 — 인스타/유튜브 등 외부 채널이 실제로 보내는지.
-          prisma.$queryRaw<Row[]>(Prisma.sql`
-            SELECT COALESCE("referrerHost", '(직접/북마크)') AS source,
-              COUNT(DISTINCT "visitorId") AS visitors
-            FROM "PageView"
-            WHERE "createdAt" >= ${since} AND "path" = ${HUB}
-            GROUP BY 1
-            ORDER BY visitors DESC
-            LIMIT 12
-          `),
+          // /free 유입 출처 — 인스타/틱톡/유튜브 등 외부 채널이 실제로 보내는지.
+          loadHubSources(since),
         ])
 
         const f = funnelRows[0] ?? {}

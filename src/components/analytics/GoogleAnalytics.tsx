@@ -4,6 +4,7 @@ import Script from 'next/script'
 import { useEffect } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { useConsent } from '@/contexts/ConsentContext'
+import { ANALYTICS_REDACTED_PARAMS, redactedPagePath } from '@/lib/analytics/redactPageUrl'
 import { isAdminPath } from './isAdminPath'
 
 type WindowWithGtag = Window & {
@@ -33,13 +34,16 @@ export function GoogleAnalytics({ gaId, nonce }: { gaId: string; nonce?: string 
       return
     }
 
-    const url = pathname + (searchParams?.toString() ? `?${searchParams.toString()}` : '')
+    // 쿼리의 개인 정보(출생 정보·?persons=·질문 텍스트)는 빼고 보낸다 — redactPageUrl.
+    // page_location 도 같이 덮어쓴다: GA4 는 기본으로 전체 URL(document.location)을 싣는다.
+    const url = redactedPagePath(pathname, searchParams)
 
     // Send pageview with custom URL
     const gtag = getGtag()
     if (gtag) {
       gtag('config', gaId, {
         page_path: url,
+        page_location: `${window.location.origin}${url}`,
       })
     }
   }, [pathname, searchParams, gaId, consentGranted, isGaIdValid, onAdmin])
@@ -90,8 +94,13 @@ export function GoogleAnalytics({ gaId, nonce }: { gaId: string; nonce?: string 
             });
             gtag('js', new Date());
 
+            var dpUrl = new URL(window.location.href);
+            ${JSON.stringify(ANALYTICS_REDACTED_PARAMS)}.forEach(function (k) {
+              dpUrl.searchParams.delete(k);
+            });
             gtag('config', '${gaId}', {
-              page_path: window.location.pathname,
+              page_path: dpUrl.pathname + dpUrl.search,
+              page_location: dpUrl.origin + dpUrl.pathname + dpUrl.search,
             });
           `,
         }}
@@ -140,18 +149,15 @@ export const analytics = {
   startTrial: () => trackEvent('begin_checkout'),
 
   // Free → Premium conversion funnel
-  freeResultView: (source: string = 'destiny-map') =>
-    trackEvent('free_result_view', { source }),
+  freeResultView: (source: string = 'destiny-map') => trackEvent('free_result_view', { source }),
   premiumCtaClick: (
     location: string,
     target: 'comprehensive' | 'themed' | 'pricing' | 'monthly' | 'yearly'
   ) => trackEvent('premium_cta_click', { location, target }),
   premiumThemeSelect: (theme: string, period?: string) =>
     trackEvent('premium_theme_select', { theme, period: period || 'none' }),
-  premiumReportStart: (
-    type: 'comprehensive' | 'themed' | 'monthly' | 'yearly',
-    theme?: string
-  ) => trackEvent('premium_report_start', { type, theme: theme || 'none' }),
+  premiumReportStart: (type: 'comprehensive' | 'themed' | 'monthly' | 'yearly', theme?: string) =>
+    trackEvent('premium_report_start', { type, theme: theme || 'none' }),
 
   // Purchase events (for GA4 conversion tracking)
   purchase: (params: { transaction_id: string; value: number; currency: string; plan: string }) =>

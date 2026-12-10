@@ -119,11 +119,13 @@
       "description": "You've used all your credits. Top up to keep getting readings and counseling."
     },
     "low": {
-      "title": "Running low on credits",
-      "description": "You have {count} credits left. Top up to keep using the service."
+      "title": "You have {count} credits left",
+      "titleOne": "You have 1 credit left",
+      "description": "You can keep going with what you have. If you want more for later, the options are below."
     },
     "remaining": "Credits left",
     "unit": "credits",
+    "unitOne": "credit",
     "starter": {
       "badge": "First purchase only",
       "title": "Starter pack",
