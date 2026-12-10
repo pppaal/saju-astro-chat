@@ -17,7 +17,8 @@ describe('Client IP Extraction', () => {
   })
 
   describe('Cloudflare Headers', () => {
-    it('should prioritize cf-connecting-ip header when cf-ray is present', () => {
+    it('should prioritize cf-connecting-ip header when cf-ray is present behind Cloudflare', () => {
+      process.env.TRUST_CLOUDFLARE = 'true'
       const headers = new Headers({
         'cf-connecting-ip': '1.2.3.4',
         'cf-ray': '8abc1234-DFW',
@@ -30,7 +31,8 @@ describe('Client IP Extraction', () => {
       expect(ip).toBe('1.2.3.4')
     })
 
-    it('should use cf-connecting-ip when paired with cf-ray', () => {
+    it('should use cf-connecting-ip when paired with cf-ray behind Cloudflare', () => {
+      process.env.TRUST_CLOUDFLARE = 'true'
       const headers = new Headers({
         'cf-connecting-ip': '203.0.113.1',
         'cf-ray': '8abc1234-DFW',
@@ -272,14 +274,19 @@ describe('Client IP Extraction', () => {
 
   describe('Header Priority', () => {
     it('should follow correct priority order', () => {
-      // Priority: cf-connecting-ip (with cf-ray) > vercel > x-real-ip > x-forwarded-for > remote
+      // Priority: cf-connecting-ip (with cf-ray, TRUST_CLOUDFLARE=true only) > vercel >
+      // x-real-ip > x-forwarded-for > remote
       const headers1 = new Headers({
         'cf-connecting-ip': '1.1.1.1',
         'cf-ray': '8abc1234-DFW',
         'x-real-ip': '2.2.2.2',
         'x-forwarded-for': '3.3.3.3',
       })
+      // Not declared behind Cloudflare: client-sent cf-* headers are ignored.
+      expect(getClientIp(headers1)).toBe('2.2.2.2')
+      process.env.TRUST_CLOUDFLARE = 'true'
       expect(getClientIp(headers1)).toBe('1.1.1.1')
+      delete process.env.TRUST_CLOUDFLARE
 
       const headers2 = new Headers({
         'x-real-ip': '2.2.2.2',
@@ -366,6 +373,7 @@ describe('Client IP Extraction', () => {
     })
 
     it('should handle case-insensitive headers', () => {
+      process.env.TRUST_CLOUDFLARE = 'true'
       const headers = new Headers({
         'CF-CONNECTING-IP': '203.0.113.1',
         'CF-RAY': '8abc1234-DFW',
@@ -380,6 +388,7 @@ describe('Client IP Extraction', () => {
 
   describe('Real-World Scenarios', () => {
     it('should handle Cloudflare proxy chain', () => {
+      process.env.TRUST_CLOUDFLARE = 'true'
       const headers = new Headers({
         'cf-connecting-ip': '203.0.113.1',
         'cf-ray': '8abc1234-DFW',
@@ -423,7 +432,8 @@ describe('Client IP Extraction', () => {
       expect(ip).toBe('::1')
     })
 
-    it('should handle mobile network IP', () => {
+    it('should handle mobile network IP behind Cloudflare', () => {
+      process.env.TRUST_CLOUDFLARE = 'true'
       const headers = new Headers({
         'cf-connecting-ip': '203.0.113.50',
         'cf-ray': '8abc1234-DFW',
@@ -470,6 +480,7 @@ describe('Client IP Extraction', () => {
     })
 
     it('should handle compressed IPv6', () => {
+      process.env.TRUST_CLOUDFLARE = 'true'
       const headers = new Headers({
         'cf-connecting-ip': '2001:db8::1',
         'cf-ray': '8abc1234-DFW',

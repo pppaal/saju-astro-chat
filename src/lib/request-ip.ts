@@ -126,12 +126,13 @@ export function getClientIp(headers: Headers, remoteAddr?: string): string {
   }
 
   // Trusted proxy - check proxy headers
-  // Only trust cf-connecting-ip when cf-ray is also present. Cloudflare always
-  // sets both, but Vercel does NOT strip a client-supplied cf-connecting-ip,
-  // so without this gating an attacker could rotate cf-connecting-ip per request
-  // to evade per-IP rate limits.
+  // Only trust cf-connecting-ip on a deployment the operator declared to be behind
+  // Cloudflare (TRUST_CLOUDFLARE=true), and only alongside cf-ray. Vercel does NOT
+  // strip client-supplied cf-* headers, so on plain Vercel a client could send both
+  // cf-ray and a fresh cf-connecting-ip on every request and rotate every per-IP
+  // rate-limit key. Without the flag, Vercel's own x-vercel-forwarded-for wins.
   const cfConnecting = headers.get('cf-connecting-ip')
-  if (cfConnecting && headers.get('cf-ray')) return cfConnecting
+  if (cfConnecting && headers.get('cf-ray') && isBehindCloudflare()) return cfConnecting
 
   const vercelForwarded = getFirstForwardedIp(headers.get('x-vercel-forwarded-for'))
   if (vercelForwarded) return vercelForwarded
