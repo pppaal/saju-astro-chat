@@ -26,7 +26,9 @@ import { timingLabels } from '@/lib/destiny/astroSlim'
 import type { LuckRelation } from '@/lib/saju/currentUnse'
 import type { YearLuckFacts, YearReportFacts, YearTransit } from './facts'
 import { YEAR_TRANSIT_ORB } from './facts'
-import { OUTER_BODIES, transitKey, yearSignals, type MonthSkyEvent } from './signals'
+import { OUTER_BODIES, transitKey, yearSignals } from './signals'
+import { buildCrossTimeline, type CrossTimeline } from './crossTimeline'
+import { formatCrossTimeline } from './crossFormat'
 
 type Locale = 'ko' | 'en'
 
@@ -232,32 +234,6 @@ function luckLines(
   return out
 }
 
-function skyEventLabel(e: MonthSkyEvent, f: YearReportFacts, locale: Locale): string {
-  const L = (ko: string, en: string) => (locale === 'ko' ? ko : en)
-  const p = (n: string) =>
-    timingLabels.point(n === 'True Node' || n === 'Mean Node' ? 'Node' : n, locale)
-  if (e.kind === 'eclipse') {
-    const ec = f.astro?.eclipses.find((x) => x.date === e.date)
-    if (!ec) return e.date
-    const kind = locale === 'en' ? `${ec.type} eclipse` : ec.type === 'solar' ? '일식' : '월식'
-    const contacts = ec.contacts.length
-      ? ec.contacts
-          .map(
-            (c) => `${c.varies ? '~' : ''}${p(c.point)} ${timingLabels.aspect(c.aspect, locale)}`
-          )
-          .join(', ')
-      : L('접촉 없음', 'no natal contact')
-    return `${e.date} ${kind} (${contacts})`
-  }
-  if (e.kind === 'station') {
-    const [body, kind] = e.key.split('|')
-    return `${e.date} ${p(body)} ${kind}`
-  }
-  const [body, aspect, target] = e.key.split('|')
-  const approx = OUTER_BODIES.has(body) ? '≈' : ''
-  return `${approx}${e.date} ${p(body)} ${timingLabels.aspect(aspect, locale)} ${p(target)}${e.top ? ' [top]' : ''}`
-}
-
 const YONGSIN_ROLE: Record<string, { ko: string; en: string }> = {
   primary: { ko: '용신(도움)', en: 'helpful' },
   secondary: { ko: '희신(도움)', en: 'favorable' },
@@ -267,8 +243,13 @@ const YONGSIN_ROLE: Record<string, { ko: string; en: string }> = {
 
 /**
  * 신년 리포트 사실 텍스트. EN 은 영어 라벨(간지 글자는 그대로), KO 는 한국어 라벨.
+ * 끝에 두 시계 한 줄(CROSS-TIMELINE) 절이 붙는다 — cross 를 주지 않으면 여기서 계산한다(순수).
  */
-export function formatYearReportFacts(f: YearReportFacts, locale: Locale = 'en'): string {
+export function formatYearReportFacts(
+  f: YearReportFacts,
+  locale: Locale = 'en',
+  cross: CrossTimeline = buildCrossTimeline(f)
+): string {
   const L = (ko: string, en: string) => (locale === 'ko' ? ko : en)
   const en = locale === 'en'
   const plab = en ? PILLAR_WORD_EN : PILLAR_WORD_KO
@@ -383,18 +364,7 @@ export function formatYearReportFacts(f: YearReportFacts, locale: Locale = 'en')
     out.push(`  ${plab.time} ${L('미상 (삼주 분석)', 'unknown (three-pillar reading)')}`)
   if (s.voidPair.length === 2)
     out.push(`${L('공망(일주 기준)', 'void pair (day pillar)')}: ${s.voidPair.join('')}`)
-  if (m.gender !== 'other')
-    out.push(
-      m.gender === 'female'
-        ? L(
-            '배우자성(전통 규칙, 여): 정관·편관',
-            'partner star (traditional rule, gender F): Direct Officer / Seven Killings'
-          )
-        : L(
-            '배우자성(전통 규칙, 남): 정재·편재',
-            'partner star (traditional rule, gender M): Direct Wealth / Indirect Wealth'
-          )
-    )
+  // 배우자성(성별 규칙) 줄은 싣지 않는다 — v2 는 일지(성별 무관)가 "사랑과 사람"을 맡는다.
   out.push('')
 
   // ── 대상 사주년 ──
@@ -507,37 +477,17 @@ export function formatYearReportFacts(f: YearReportFacts, locale: Locale = 'en')
         `    signals: saju friction ${ms.friction} · cooperative ${ms.cooperative}${a0 ? ` · sky events ${ms.sky.length} (hard ${hard} · soft ${soft})` : ''}`
       )
     )
-    if (ms.sky.length)
-      out.push(
-        `    ${L('이 달의 하늘', 'sky in this month')}: ${ms.sky.map((e) => skyEventLabel(e, f, locale)).join(' · ')}`
-      )
   }
-  const mList = (ns: number[]) =>
-    ns.length ? ns.map((n) => `M${n}`).join(', ') : L('없음', 'none')
-  out.push(
-    L(
-      `달 고르기(엔진): 기댈 창 ${mList(sig.leanIn)} · 천천히 갈 창 ${mList(sig.goSlow)}`,
-      `engine picks: lean in ${mList(sig.leanIn)} · go slow ${mList(sig.goSlow)}`
-    )
-  )
-  if (a0)
-    out.push(
-      L(
-        `두 체계 모두 조용(사주 마찰 0 · 하늘 사건 ≤1): ${mList(sig.quietBoth)} · 사주는 조용한데 하늘이 바쁨(마찰 0 · 하늘 ≥2): ${mList(sig.sajuCalmSkyBusy)}`,
-        `quiet in both systems (saju friction 0 · ≤1 sky event): ${mList(sig.quietBoth)} · saju calm but sky busy (friction 0 · ≥2 sky events): ${mList(sig.sajuCalmSkyBusy)}`
-      )
-    )
-  else
-    out.push(
-      L(
-        `사주가 조용한 달(마찰 0 — 하늘 사실 없음): ${mList(sig.months.filter((x) => x.friction === 0).map((x) => x.n))}`,
-        `saju-quiet months (friction 0 — no sky facts this time): ${mList(sig.months.filter((x) => x.friction === 0).map((x) => x.n))}`
-      )
-    )
+  // 달마다의 하늘 목록·"기댈/천천히" 고르기는 싣지 않는다(v2) — 하늘은 아래 SKY 절에, 달과 하늘의
+  // 만남은 CROSS-TIMELINE 의 수렴·분기에 있다(달마다 사건을 늘어놓는 글이 되지 않게).
   out.push('')
 
   // ── 점성 ──
   const a = f.astro
+  const finish = () => {
+    out.push('', ...formatCrossTimeline(cross, locale))
+    return out.join('\n').trim() + '\n'
+  }
   if (!a) {
     if (f.degraded)
       out.push(
@@ -547,7 +497,7 @@ export function formatYearReportFacts(f: YearReportFacts, locale: Locale = 'en')
         ),
         ''
       )
-    return out.join('\n').trim() + '\n'
+    return finish()
   }
   const sg = (x: string) => timingLabels.sign(x, locale)
   const pt = (n: string) =>
@@ -644,5 +594,5 @@ export function formatYearReportFacts(f: YearReportFacts, locale: Locale = 'en')
           `solar return ${Y}: not listed (birth time unknown — the moment depends on the birth time)`
         )
   )
-  return out.join('\n').trim() + '\n'
+  return finish()
 }

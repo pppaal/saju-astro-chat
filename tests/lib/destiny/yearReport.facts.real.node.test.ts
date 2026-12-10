@@ -109,7 +109,8 @@ describe('buildYearReportFacts — saju (no ephemeris)', () => {
     expect(txt).toContain(
       '丁未 to natal: 未戌 punishment,break year · 未卯 half-trine month (亥 absent)'
     )
-    expect(txt).toContain('partner star (traditional rule, gender F)')
+    // v2: 사랑과 사람 영역은 일지(배우자궁)로 읽는다 — 성별 규약의 배우자 별 줄은 없앴다.
+    expect(txt).not.toContain('partner star')
   })
 
   it('B (time unknown): three pillars, no hour, the day-pillar alternative, LA dates', async () => {
@@ -212,12 +213,18 @@ describe('buildYearReportFacts — saju (no ephemeris)', () => {
     )
   })
 
-  it('each month carries saju signal counts, and the engine picks lean-in / go-slow months', async () => {
+  it('each month carries saju signal counts; v2 drops the lean-in / go-slow picks for the cross-timeline', async () => {
     const f = await buildYearReportFacts(A, { now: NOW, astro: false })
     const txt = formatYearReportFacts(f, 'en')
     expect(txt.match(/^ {4}signals: saju friction \d+ · cooperative \d+$/gm)).toHaveLength(12)
-    expect(txt).toMatch(/^engine picks: lean in M\d+, M\d+, M\d+ · go slow M\d+, M\d+$/m)
-    expect(txt).toMatch(/^saju-quiet months \(friction 0 — no sky facts this time\): /m)
+    expect(txt).not.toMatch(/^engine picks:/m)
+    expect(txt).not.toMatch(/^saju-quiet months/m)
+    // 하늘이 없으면 두 시계 절은 사주 쪽만 — 수렴은 없고, 못 보는 것에 점성 전체가 든다.
+    expect(txt).toContain('## CROSS-TIMELINE')
+    expect(txt).toMatch(/^CONVERGENCES .*\n {2}none — the sky side is not available this time$/m)
+    expect(txt).toMatch(/^DIVERGENCES .*\n {2}none$/m)
+    expect(txt).not.toContain('PERSONAL SKY EVENTS')
+    expect(txt).toMatch(/^CANNOT SEE: .*the whole sky side/m)
   })
 
   it('targetYear moves the whole frame (2028 = 戊申)', async () => {
@@ -291,11 +298,16 @@ describeRealEphemeris('buildYearReportFacts — sky 2027 (real ephemeris)', () =
       for (const c of e.contacts) expect(['Ascendant', 'MC', 'Moon']).not.toContain(c.point)
     }
     const txt = formatYearReportFacts(f, 'en')
-    // 맨 위 마스크 안내 줄은 'ASC, MC' 를 이름으로 부르므로 점성 섹션만 본다.
-    const astroPart = txt.slice(txt.indexOf('## ASTRO NATAL'))
+    // 맨 위 마스크 안내 줄과 '못 보는 것' 줄은 'ASC, MC' 를 이름으로 부르므로 그 줄들은 뺀다.
+    const astroPart = txt
+      .slice(txt.indexOf('## ASTRO NATAL'))
+      .split('\n')
+      .filter((l) => !l.startsWith('CANNOT SEE:'))
+      .join('\n')
     expect(astroPart.length).toBeGreaterThan(100)
-    expect(astroPart).not.toMatch(/\bASC\b|\bMC\b| H\d/)
+    expect(astroPart).not.toMatch(/\bASC\b|\bMC\b|\bDSC\b|\bIC\b| H\d|\bhouses? \d/)
     expect(txt).toContain('solar return 2027: not listed (birth time unknown')
+    expect(txt).toMatch(/^CANNOT SEE: hour pillar, rising sign \(ASC\), MC, houses, profection/m)
   })
 
   it('is deterministic across server time zones (UTC vs America/Los_Angeles)', async () => {
