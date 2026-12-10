@@ -7,7 +7,10 @@ import { prisma } from '@/lib/db/prisma'
 import { withDbRetry } from '@/lib/db/retry'
 import { revokeGoogleTokensForAccount, revokeGoogleTokensForUser } from '@/lib/auth/tokenRevoke'
 import { encryptToken, hasTokenEncryptionKey } from '@/lib/security/tokenCrypto'
-import { generateReferralCode } from '@/lib/referral'
+import { createAuthUser } from '@/lib/auth/createAuthUser'
+import { isEmailCodeLoginEnabled } from '@/lib/auth/emailCode/config'
+import { createEmailCodeProvider } from '@/lib/auth/emailCode/provider'
+import { checkGoogleEmailLinking } from '@/lib/auth/googleEmailLinking'
 import { logger } from '@/lib/logger'
 
 // ============================================
@@ -102,29 +105,8 @@ function createFilteredPrismaAdapter(): Adapter {
   ensureEncryptionKey()
 
   return {
-    createUser: async (user: Omit<AdapterUser, 'id'>) => {
-      try {
-        const referralCode = generateReferralCode()
-        const createdUser = await withDbRetry(
-          () =>
-            prisma.user.create({
-              data: {
-                ...user,
-                settings: {
-                  create: {
-                    referralCode,
-                  },
-                },
-              },
-            }),
-          { label: 'adapter.createUser' }
-        )
-        return createdUser as AdapterUser
-      } catch (error) {
-        logger.error('[auth] createUser failed:', error)
-        throw error
-      }
-    },
+    // 이메일 코드 가입도 같은 함수(createAuthUser)로 만든다 — 보너스·추천 경로 동일.
+    createUser: async (user: Omit<AdapterUser, 'id'>) => createAuthUser(user),
     // 매 세션 refresh 마다 호출되는 hot path — 25+ 컬럼 + 관계 전부 가져
     // 오던 default SELECT 를 next-auth 가 실제로 쓰는 5 컬럼만 명시.
     // 이벤트 트래픽 시 분당 수천 회 호출 → pgbouncer connection 시간 단축.
@@ -270,8 +252,21 @@ if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
           prompt: 'select_account',
         },
       },
+      // 이메일 코드로 먼저 가입한 사람이 나중에 같은 이메일의 구글로 로그인하면
+      // 같은 계정으로 이어지게 한다. 대신 연결은 signIn 콜백의 checkGoogleEmailLinking
+      // 이 좁게 허용한다 — 구글이 이메일을 확인(email_verified)했고 기존 계정의
+      // 로그인 수단이 이메일 코드뿐일 때만. 그 밖의 경우는 예전과 똑같이
+      // OAuthAccountNotLinked 로 막는다.
+      allowDangerousEmailAccountLinking: true,
     })
   )
+}
+
+// 이메일 6자리 코드 로그인 — AUTH_EMAIL_CODE=on + RESEND_API_KEY + AUTH_EMAIL_FROM 일 때만
+// 등록된다(꺼져 있으면 provider 자체가 없음 → /api/auth/providers 에도 안 보여 UI 도 없다).
+// 인스타·스레드·틱톡 인앱 브라우저처럼 구글이 막히는 곳에서 같은 화면 안에서 로그인하게 한다.
+if (isEmailCodeLoginEnabled()) {
+  providers.push(createEmailCodeProvider())
 }
 
 // 카카오 로그인 — 한국 시장 핵심 진입로. 구글 OAuth 는 카톡/인스타 인앱
@@ -332,6 +327,15 @@ export const authOptions: NextAuthConfig = {
       logger.info(
         `[auth] signIn callback: provider=${account?.provider} hasEmail=${!!user?.email} profile=${!!profile}`
       )
+      // 구글 → 기존 이메일 계정 연결 가드 (위 allowDangerousEmailAccountLinking 참고).
+      // 거절 시 예전 동작과 같은 OAuthAccountNotLinked 로 보낸다.
+      if (account?.provider === 'google') {
+        return checkGoogleEmailLinking({
+          email: user?.email ?? null,
+          providerAccountId: account.providerAccountId,
+          emailVerified: (profile as { email_verified?: unknown } | undefined)?.email_verified,
+        })
+      }
       return true
     },
     async jwt({ token, user, trigger, session: updatedSession }) {
