@@ -1,7 +1,8 @@
 // src/app/api/admin/social/insights/route.ts
 //
 // 소셜 성과 — GET: 전체(인덱스된 날짜) 요약 집계(저장된 metrics 만, 외부 호출
-// 없음). POST { date }: 그 날짜의 발행된 Threads 게시물 insights 를 API 로
+// 없음) + 셀프 링크 댓글 2주 테스트 비교(링크 단 날 vs 안 단 날의 첫 Threads 글).
+// POST { date }: 그 날짜의 발행된 Threads 게시물 insights 를 API 로
 // 재수집해 저장 후 갱신된 초안을 돌려준다.
 
 import { NextRequest } from 'next/server'
@@ -16,6 +17,8 @@ import {
 } from '@/lib/api/middleware'
 import { getDrafts, listDraftDates } from '@/lib/social/draftStore'
 import { insightsConfigured, refreshMetricsForDate, summarizeDrafts } from '@/lib/social/insights'
+import { socialDayKey } from '@/lib/social/dayKey'
+import { buildSelfLinkView } from '@/lib/social/selfLinkReply'
 import { logger } from '@/lib/logger'
 
 export const dynamic = 'force-dynamic'
@@ -29,7 +32,8 @@ export const GET = withApiMiddleware(
       dates.map(async (date) => ({ date, drafts: await getDrafts(date) }))
     )
     const summary = summarizeDrafts(all)
-    return apiSuccess({ summary, insightsConfigured: insightsConfigured() })
+    const selfLink = await buildSelfLinkView(all, socialDayKey()).catch(() => null)
+    return apiSuccess({ summary, insightsConfigured: insightsConfigured(), selfLink })
   },
   createAdminGuard({ route: 'admin/social/insights' })
 )

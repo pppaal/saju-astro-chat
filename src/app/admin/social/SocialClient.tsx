@@ -26,6 +26,8 @@ import type { SocialStatus } from '@/lib/social/status'
 import PauseControls, { PauseChip } from '../agent/components/PauseControls'
 import CrisisReplyTemplate from './CrisisReplyTemplate'
 import HiddenCommentsPanel from './HiddenCommentsPanel'
+import SelfLinkPanel from './SelfLinkPanel'
+import type { SelfLinkView } from '@/lib/social/selfLinkReply'
 
 interface PublishResult {
   ok: boolean
@@ -137,6 +139,7 @@ export default function SocialClient() {
   const [publishConfigured, setPublishConfigured] = useState<SocialPlatform[]>([])
   const [autoPublish, setAutoPublish] = useState<string[]>([])
   const [summary, setSummary] = useState<SocialSummary | null>(null)
+  const [selfLink, setSelfLink] = useState<SelfLinkView | null>(null)
   const [status, setStatus] = useState<SocialStatus | null>(null)
   const [category, setCategory] = useState<CategoryFilter>('all')
   // 플랫폼 필터 — 체크된 플랫폼의 캡션만 카드에 표시 (기본: 전부).
@@ -181,9 +184,10 @@ export default function SocialClient() {
     try {
       const res = await fetch('/api/admin/social/insights', { cache: 'no-store' })
       const json = (await res.json().catch(() => null)) as {
-        data?: { summary?: SocialSummary }
+        data?: { summary?: SocialSummary; selfLink?: SelfLinkView | null }
       } | null
       if (json?.data?.summary) setSummary(json.data.summary)
+      if (json?.data?.selfLink?.withLink) setSelfLink(json.data.selfLink)
     } catch {
       /* 요약 실패는 치명적이지 않음 — 조용히 스킵 */
     }
@@ -462,6 +466,9 @@ export default function SocialClient() {
       ) : null}
 
       {status ? <StatusPanel status={status} /> : null}
+
+      {/* ===== 셀프 링크 댓글 2주 테스트 (첫 Threads 글: 링크 단 날 vs 안 단 날) ===== */}
+      {selfLink ? <SelfLinkPanel view={selfLink} /> : null}
 
       {/* ===== 봇이 숨긴 댓글 (사기·사칭 자동 숨김 + 숨김 해제) ===== */}
       <HiddenCommentsPanel />

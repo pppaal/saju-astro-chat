@@ -24,6 +24,7 @@ import { recentSocialDayKeys } from './dayKey'
 import { getDrafts } from './draftStore'
 import { callSocialClaudeJson } from './llm'
 import { HANGUL_RE } from './publicTextRules'
+import { compareSelfLinkDays, readSelfLinkRecords, selfLinkSummaryLines } from './selfLinkReply'
 import {
   draftAngle,
   draftCategory,
@@ -290,10 +291,14 @@ export const LEARN_SYSTEM_PROMPT = [
   '{"bullets":[{"kind":"do","text":"one sentence of advice","evidence":[{"postId":"123","metric":"replies","value":12}]}]}',
 ].join('\n')
 
-/** user 프롬프트 — 게시물 표 + 그룹 중앙값(구분 블록 안). */
+/**
+ * user 프롬프트 — 게시물 표 + 그룹 중앙값(구분 블록 안). extraGroupLines 는 코드가 만든 추가
+ * 비교 줄(예: 셀프 링크 댓글 단 날 vs 안 단 날의 첫 Threads 글 중앙값)로 <groups> 끝에 붙는다.
+ */
 export function buildLearnUserPrompt(
   rows: LearningRow[],
-  windowDays: number = LEARN_WINDOW_DAYS
+  windowDays: number = LEARN_WINDOW_DAYS,
+  extraGroupLines: readonly string[] = []
 ): string {
   const header =
     'post_id | platform | date | category | angle | format | media | hours_live | views | likes | replies | reposts | hook | first_line'
@@ -323,6 +328,7 @@ export function buildLearnUserPrompt(
     '</posts>',
     '<groups>',
     ...buildGroupSummary(rows),
+    ...extraGroupLines,
     '</groups>',
     'Write the playbook JSON now.',
   ].join('\n')
@@ -485,6 +491,23 @@ export function renderPlaybookBlock(pb: SocialPlaybook | null): string {
  * 주간 학습 1회. 순서: 킬 스위치 → 14일 게시물 표 → (< 10건이면 스킵) → 직전 플레이북이
  * 20시간 이내면 스킵 → Claude 1회(social.learn) → 검증 → 저장(TTL 14일).
  */
+/**
+ * 셀프 링크 댓글 2주 테스트 — 링크 단 날 vs 안 단 날의 첫 Threads 글 중앙값 두 줄(두 그룹 모두
+ * 2일 이상일 때만). 기록을 읽지 못하면 빈 배열(학습은 그대로).
+ */
+async function selfLinkGroupLines(
+  dates: readonly string[],
+  all: Array<{ date: string; drafts: SocialPostDraft[] }>
+): Promise<string[]> {
+  try {
+    const records = await readSelfLinkRecords(dates)
+    if (records.size === 0) return []
+    return selfLinkSummaryLines(compareSelfLinkDays(all, records))
+  } catch {
+    return []
+  }
+}
+
 export async function runWeeklyLearning(
   now: Date = new Date(),
   opts: { deadlineMs?: number } = {}
@@ -510,11 +533,12 @@ export async function runWeeklyLearning(
     }
   }
 
+  const extraGroupLines = await selfLinkGroupLines(dates, all)
   const result = await callSocialClaudeJson(
     {
       kind: 'learn',
       systemPrompt: LEARN_SYSTEM_PROMPT,
-      userPrompt: buildLearnUserPrompt(rows),
+      userPrompt: buildLearnUserPrompt(rows, LEARN_WINDOW_DAYS, extraGroupLines),
       label: 'social-learn',
       ...(opts.deadlineMs !== undefined ? { deadlineMs: opts.deadlineMs } : {}),
     },

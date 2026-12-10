@@ -32,6 +32,7 @@ them, so check the project's env first (the publish limits in particular may be 
 | `SOCIAL_CRISIS_ALERT`           | on                           | unset                      | Crisis-comment push to the admins' devices (§10). `off` ⇒ flag only, no push.             |
 | `SOCIAL_AUTO_HIDE`              | on                           | unset                      | Hide scam/impersonation comments (§11). Runs only inside the replies run. `off` ⇒ none.   |
 | `SOCIAL_AUTO_HIDE_DAILY_LIMIT`  | 50                           | unset                      | Hides per ET day (both platforms), 0–100. `0` ⇒ none.                                     |
+| `SOCIAL_SELF_LINK_REPLY`        | on                           | unset (2-week test, §12)   | One free-page link reply on our first Threads post of the ET day. `off` ⇒ none.           |
 | `SOCIAL_LEARNING`               | on                           | unset                      | `off` ⇒ no weekly learning call and no playbook in draft prompts.                         |
 | `SOCIAL_IG_CAROUSELS`           | on (1/day)                   | unset                      | `off`/`0` ⇒ no carousel slides; `n` ⇒ 0–3 per day.                                        |
 | `SOCIAL_KINETIC_REELS`          | on (1/day, needs Blob token) | unset                      | `off`/`0` ⇒ no kinetic reels; `n` ⇒ 0–2 per day.                                          |
@@ -103,6 +104,7 @@ platform; nothing else breaks. Hiding scam comments (§11) uses the same two sco
 | Comment replies              | unset `SOCIAL_AUTO_REPLY` (or `SOCIAL_REPLY_DAILY_LIMIT=0`)  |
 | Crisis-comment admin push    | `SOCIAL_CRISIS_ALERT=off` (the flag list still shows them)   |
 | Scam-comment auto-hide       | `SOCIAL_AUTO_HIDE=off` (or `SOCIAL_AUTO_HIDE_DAILY_LIMIT=0`) |
+| Threads self-link reply      | `SOCIAL_SELF_LINK_REPLY=off` (or pause Threads)              |
 | Weekly learning + playbook   | `SOCIAL_LEARNING=off`                                        |
 | Carousels / kinetic reels    | `SOCIAL_IG_CAROUSELS=off` / `SOCIAL_KINETIC_REELS=off`       |
 | Best-of-N / the second angle | `SOCIAL_DRAFT_CANDIDATES=1` / `SOCIAL_DRAFT_ANGLES=1`        |
@@ -248,7 +250,9 @@ the model's tag, and a container rejected over its topic is retried once without
 published card images are JPEG (tarot card art is swapped for the branded card), and the
 agent's publish card previews exactly that text, tags, topic and image; visuals contain no people,
 faces, logos or brand marks; publishing is idempotent (per-draft lock + durable publish
-marker).
+marker). The one place a URL is allowed is the Threads self-link reply (§12): a fixed,
+neutral sentence plus one link to our own free page, posted by our account under our own
+first post of the day — never on anyone else's post.
 
 ## 10. Crisis comments (admin push + human reply)
 
@@ -314,3 +318,48 @@ comment visible to its author and hides it from everyone else.
   again by the bot. Bot hides are logged as `[social/replies] comment auto-hidden`.
 - Optional manual layer (no code): Instagram app → Settings → Hidden Words, and Threads →
   Settings → Hidden words, both filter on the platform side.
+
+## 12. Threads self-link reply (2-week test)
+
+The publish cron, after its platform batches, posts **one** reply under **our own first
+Threads post of the ET day**: a neutral one-line sentence plus a link to the free page for
+that post's category, with UTM tags. No Claude call — the sentences are fixed templates in
+`src/lib/social/selfLinkReply.ts` (two per category, picked by date) and must pass the public
+text rules (no bait, no question, no @/#, no other link; the link must be our own domain).
+
+| Category                    | Link                  |
+| --------------------------- | --------------------- |
+| tarot                       | `/tarot/daily`        |
+| saju · astrology · calendar | `/free`               |
+| compatibility               | `/compatibility/free` |
+| zodiac                      | `/fortune`            |
+
+Every link is `https://destinypal.com<path>?utm_source=threads&utm_medium=self_reply&utm_campaign=<category>`.
+Example: "Today's free tarot pull is here: https://destinypal.com/tarot/daily?utm_source=…".
+
+- At most 1 per day (Redis `social:selflink:day:{date}`) and 1 per post
+  (`social:selflink:post:{postId}`). If a lock cannot be confirmed, nothing is posted. A
+  failed reply is **not retried** that day (a retry could double-comment). The post must be
+  under 6 hours old (so turning the switch on mid-day does not comment on a stale post).
+- Gates: `SOCIAL_SELF_LINK_REPLY` not `off`; Threads configured; Threads and replies not
+  paused (re-checked before posting; unreadable pause = paused). It runs only inside the
+  publish cron, i.e. only when `SOCIAL_AUTO_PUBLISH` is set. Scopes: the same as comment
+  replies (§2 — `threads_content_publish` + `threads_manage_replies`); without them the reply
+  fails once, is logged (`[social/self-link] reply failed`) and is not retried that day.
+- Record: `social:selflink:rec:{date}` = `{ date, postId, replyId, draftId, category, url, at }`
+  for 60 days. The weekly learning prompt gets two extra group lines
+  ("threads first post of the day, self_link_reply=yes/no: median views …") once both groups
+  have 2+ days, and `/admin/social` shows a **🔗 셀프 링크 댓글 테스트** card with both medians.
+
+**How to judge it (after 14 days with the switch on):**
+
+1. Reach — on the admin card compare the median views of "링크 단 날" vs "링크 없는 날"
+   (first Threads post of each day only, so the time slot is the same). The no-link group is
+   the days before the test (the card looks back 28 days). Treat a gap under ~15 % as noise;
+   daily views swing a lot.
+2. Clicks — in the site analytics, filter visits by `utm_medium=self_reply` (per category via
+   `utm_campaign`). The app does not record UTM itself; use Vercel Analytics or whatever web
+   analytics is connected. Threads' own insights for the reply also show link clicks.
+3. Decide — keep it on if link-day reach is not clearly lower (≥ 15 % drop) and the links
+   bring visits. Turn it off (`SOCIAL_SELF_LINK_REPLY=off`) if reach drops clearly or the
+   links bring next to no visits. Either way nothing else changes.
