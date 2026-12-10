@@ -16,6 +16,7 @@ import BirthGate from '@/components/birth/BirthGate'
 import { loadLifetimeData, parseBirthOverride } from '../calendar/loadTierData'
 import DestinyLifeClient from './DestinyLifeClient'
 import CounselorCTA from '@/components/report/CounselorCTA'
+import YearReportEntry from '@/components/yearReport/YearReportEntry'
 
 // 서버 컴포넌트 — 세션/쿼리 기반이라 force-dynamic.
 export const dynamic = 'force-dynamic'
@@ -54,6 +55,8 @@ export default async function DestinyLifePage({ searchParams }: { searchParams: 
           en: 'Walk me through my life’s larger flow and luck cycles.',
         }}
       />
+      {/* 2027 신년 리포트 무료 미리보기 — 플래그 꺼짐이면 렌더하지 않는다. */}
+      <YearReportEntry lang={lang} />
     </>
   )
 }
