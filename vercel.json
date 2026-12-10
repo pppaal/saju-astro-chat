@@ -119,19 +119,35 @@
     },
     {
       "path": "/api/cron/social-replies",
-      "schedule": "40 14 * * *"
+      "schedule": "40 13 * * *"
     },
     {
       "path": "/api/cron/social-replies",
-      "schedule": "40 18 * * *"
+      "schedule": "40 15 * * *"
     },
     {
       "path": "/api/cron/social-replies",
-      "schedule": "40 22 * * *"
+      "schedule": "40 17 * * *"
     },
     {
       "path": "/api/cron/social-replies",
-      "schedule": "40 2 * * *"
+      "schedule": "40 19 * * *"
+    },
+    {
+      "path": "/api/cron/social-replies",
+      "schedule": "40 21 * * *"
+    },
+    {
+      "path": "/api/cron/social-replies",
+      "schedule": "40 23 * * *"
+    },
+    {
+      "path": "/api/cron/social-replies",
+      "schedule": "40 1 * * *"
+    },
+    {
+      "path": "/api/cron/social-replies",
+      "schedule": "40 3 * * *"
     },
     {
       "path": "/api/cron/social-learn",

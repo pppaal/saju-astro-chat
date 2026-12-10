@@ -217,7 +217,7 @@ function socialRows(
       id: 'social-replies',
       label: '소셜 댓글 자동 답글',
       kind: 'cron',
-      schedule: '4×/day (≈ 9:40am·1:40pm·5:40pm·9:40pm ET)',
+      schedule: '8×/day (≈ every 2h, 8:40am–10:40pm ET)',
       health: replyH,
       detail: replyD,
     },

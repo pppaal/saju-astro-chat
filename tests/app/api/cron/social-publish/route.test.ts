@@ -46,6 +46,9 @@ vi.mock('@/lib/social/pause', () => ({
 vi.mock('@/lib/social/direction', () => ({
   getDirection: vi.fn(async () => null),
 }))
+vi.mock('@/lib/social/selfLinkReply', () => ({
+  runSelfLinkReply: vi.fn(async () => ({ status: 'disabled' })),
+}))
 vi.mock('@/lib/social/schedule', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/social/schedule')>()
   return { ...actual, pickNextPlatformDraft: vi.fn() }
@@ -58,6 +61,8 @@ import { autoPublishLocales, configuredPlatforms, publishAndRecord } from '@/lib
 import { pickNextPlatformDraft } from '@/lib/social/schedule'
 import { isPaused, readForfeit, recordForfeitUnits } from '@/lib/social/pause'
 import { getDirection } from '@/lib/social/direction'
+import { runSelfLinkReply } from '@/lib/social/selfLinkReply'
+import { getDrafts } from '@/lib/social/draftStore'
 
 const SECRET = 'cron-secret-for-test'
 const RUN_LOCK = 'social:lock:publish-run'
@@ -135,6 +140,7 @@ describe('/api/cron/social-publish', () => {
     vi.mocked(readForfeit).mockResolvedValue(0)
     vi.mocked(recordForfeitUnits).mockImplementation(async (_p, _d, units) => units.length)
     vi.mocked(getDirection).mockResolvedValue(null)
+    vi.mocked(runSelfLinkReply).mockResolvedValue({ status: 'disabled' })
     wireDefaultPublishing()
   })
   afterEach(() => {
@@ -512,6 +518,62 @@ describe('/api/cron/social-publish', () => {
       const res = await GET(req(`Bearer ${SECRET}`))
       expect(res.status).toBe(200)
       expect(publishAndRecord).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('self-link reply (first Threads post of the day)', () => {
+    it('runs once after the platform batches when Threads is a target; result in the body', async () => {
+      vi.setSystemTime(new Date('2026-12-09T12:05:00Z'))
+      vi.mocked(runSelfLinkReply).mockImplementation(async () => {
+        // 플랫폼 배치가 끝난 뒤에 불린다 — 방금 나간 Threads 글이 이미 기록돼 있다.
+        expect(h.order.some((o) => o.startsWith('threads:'))).toBe(true)
+        return { status: 'posted', postId: 'threads-d1', replyId: 'R1', category: 'saju' }
+      })
+      const body = await (await GET(req(`Bearer ${SECRET}`))).json()
+      expect(runSelfLinkReply).toHaveBeenCalledTimes(1)
+      expect(runSelfLinkReply).toHaveBeenCalledWith({ date: '2026-12-09', getDrafts })
+      expect(body.selfLink).toEqual({
+        status: 'posted',
+        postId: 'threads-d1',
+        replyId: 'R1',
+        category: 'saju',
+      })
+      expect(body.success).toBe(true)
+    })
+
+    it('Instagram-only setup ⇒ never runs', async () => {
+      vi.setSystemTime(new Date('2026-12-09T15:05:00Z'))
+      vi.mocked(configuredPlatforms).mockReturnValue(['instagram'])
+      const body = await (await GET(req(`Bearer ${SECRET}`))).json()
+      expect(runSelfLinkReply).not.toHaveBeenCalled()
+      expect(body.selfLink).toBeUndefined()
+    })
+
+    it('auto publish off or run locked ⇒ never runs', async () => {
+      vi.mocked(autoPublishLocales).mockReturnValue([])
+      await GET(req(`Bearer ${SECRET}`))
+      vi.mocked(autoPublishLocales).mockReturnValue(['en'])
+      vi.mocked(cacheSetNx).mockResolvedValueOnce(false)
+      await GET(req(`Bearer ${SECRET}`))
+      expect(runSelfLinkReply).not.toHaveBeenCalled()
+    })
+
+    it('a failed self-link does not change the publish result', async () => {
+      vi.setSystemTime(new Date('2026-12-09T12:05:00Z'))
+      vi.mocked(runSelfLinkReply).mockResolvedValue({ status: 'failed', detail: 'http_400' })
+      const res = await GET(req(`Bearer ${SECRET}`))
+      expect(res.status).toBe(200)
+      const body = await res.json()
+      expect(body.success).toBe(true)
+      expect(body.published).toBe(1)
+    })
+
+    it('all platforms throwing ⇒ 500 and no self-link attempt', async () => {
+      vi.setSystemTime(new Date('2026-12-09T19:05:00Z'))
+      vi.mocked(publishAndRecord).mockRejectedValue(new Error('boom'))
+      const res = await GET(req(`Bearer ${SECRET}`))
+      expect(res.status).toBe(500)
+      expect(runSelfLinkReply).not.toHaveBeenCalled()
     })
   })
 

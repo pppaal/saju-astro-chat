@@ -12,6 +12,7 @@ vi.mock('@/lib/logger', () => ({
 vi.mock('@/lib/cache/redis-cache', () => ({
   cacheGet: vi.fn(async () => null),
   cacheSet: vi.fn(async () => true),
+  cacheGetManyResult: vi.fn(async (keys: string[]) => ({ hit: true, data: keys.map(() => null) })),
 }))
 vi.mock('@/lib/social/draftStore', () => ({ getDrafts: vi.fn(async () => []) }))
 vi.mock('@/lib/social/llm', () => ({ callSocialClaudeJson: vi.fn() }))
@@ -30,7 +31,7 @@ import {
   validatePlaybookBullets,
   type SocialPlaybook,
 } from '@/lib/social/learn'
-import { cacheGet, cacheSet } from '@/lib/cache/redis-cache'
+import { cacheGet, cacheGetManyResult, cacheSet } from '@/lib/cache/redis-cache'
 import { getDrafts } from '@/lib/social/draftStore'
 import { callSocialClaudeJson } from '@/lib/social/llm'
 import type { SocialPostDraft, SocialVariant } from '@/lib/social/types'
@@ -122,6 +123,10 @@ beforeEach(() => {
   vi.mocked(cacheGet).mockResolvedValue(null)
   vi.mocked(cacheSet).mockResolvedValue(true)
   vi.mocked(getDrafts).mockResolvedValue([])
+  vi.mocked(cacheGetManyResult).mockImplementation((async (keys: string[]) => ({
+    hit: true,
+    data: keys.map(() => null),
+  })) as never)
 })
 afterEach(() => {
   process.env = ORIGINAL_ENV
@@ -136,6 +141,65 @@ describe('learningEnabled', () => {
     }
     process.env.SOCIAL_LEARNING = 'on'
     expect(learningEnabled()).toBe(true)
+  })
+})
+
+describe('runWeeklyLearning — self-link reply comparison', () => {
+  it('adds "first post of the day, self_link_reply=yes/no" medians to the groups block', async () => {
+    // 4일 × 하루 3글(첫 Threads 글 = 13:05). 12-10·12-11 은 첫 글에 셀프 링크 기록.
+    const days = ['2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13']
+    const byDate = new Map(
+      days.map((date, d) => [
+        date,
+        [0, 1, 2].map((k) =>
+          draft(`d${d}${k}`, date, [
+            variant('threads', `p${d}${k}`, 100 * (d + 1) + k, {
+              publishedAt: `${date}T${13 + 2 * k}:05:00Z`,
+            }),
+          ])
+        ),
+      ])
+    )
+    vi.mocked(getDrafts).mockImplementation(async (d: string) => byDate.get(d) ?? [])
+    const rec = (date: string, postId: string) => ({
+      date,
+      postId,
+      replyId: 'r',
+      draftId: 'd',
+      category: 'saju',
+      url: 'u',
+      at: `${date}T13:10:00Z`,
+    })
+    vi.mocked(cacheGetManyResult).mockImplementation((async (keys: string[]) => ({
+      hit: true,
+      data: keys.map((k) =>
+        k === 'social:selflink:rec:2026-12-10'
+          ? rec('2026-12-10', 'p00')
+          : k === 'social:selflink:rec:2026-12-11'
+            ? rec('2026-12-11', 'p10')
+            : null
+      ),
+    })) as never)
+    mockLlmReturns({ bullets: [] })
+    await runWeeklyLearning(NOW)
+    const [req] = vi.mocked(callSocialClaudeJson).mock.calls[0]
+    expect(req.userPrompt).toContain(
+      'threads first post of the day, self_link_reply=yes: n=2, median views 150'
+    )
+    expect(req.userPrompt).toContain(
+      'threads first post of the day, self_link_reply=no: n=2, median views 350'
+    )
+    const groups = req.userPrompt.split('<groups>')[1].split('</groups>')[0]
+    expect(groups).toContain('self_link_reply=yes')
+  })
+
+  it('no records (or Redis error) ⇒ prompt unchanged, learning still runs', async () => {
+    mockDraftsFor('2026-12-10', draftsWithPosts(12))
+    vi.mocked(cacheGetManyResult).mockRejectedValueOnce(new Error('down'))
+    mockLlmReturns({ bullets: [] })
+    await runWeeklyLearning(NOW)
+    const [req] = vi.mocked(callSocialClaudeJson).mock.calls[0]
+    expect(req.userPrompt).not.toContain('self_link_reply')
   })
 })
 

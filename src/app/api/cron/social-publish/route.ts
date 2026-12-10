@@ -18,6 +18,10 @@
 // 읽지 못해 멈춘 경우(by 'unknown')는 기록하지 않는다 — Redis 가 돌아오면 다음 실행이 따라잡는다.
 // 이번 주 방향(direction.ts)의 집중 카테고리는 다음 초안 고르기에 넘긴다.
 //
+// 셀프 링크 댓글(selfLinkReply.ts): 플랫폼 배치가 끝난 뒤, Threads 가 대상이면 그날 첫 Threads
+// 글에 무료 페이지 링크 답글 1개(하루 1번·글당 1번, SOCIAL_SELF_LINK_REPLY, 일시정지 존중).
+// 이미 단 날은 락만 보고 끝난다. 실패해도 발행 결과에는 영향이 없다.
+//
 // Vercel cron: vercel.json — 매일 위 9개 시각의 5분. 보안은 다른 cron 과 동일.
 
 import { NextResponse } from 'next/server'
@@ -33,6 +37,7 @@ import { getDrafts } from '@/lib/social/draftStore'
 import { autoPublishLocales, configuredPlatforms, publishAndRecord } from '@/lib/social/publish'
 import { readPublishMarkers } from '@/lib/social/publish/marker'
 import { getDirection } from '@/lib/social/direction'
+import { runSelfLinkReply, type SelfLinkResult } from '@/lib/social/selfLinkReply'
 import {
   isPaused,
   readForfeit,
@@ -62,6 +67,8 @@ const RUN_LOCK_TTL_SECONDS = 280
 // 새 게시를 시작하지 않는 내부 마감(함수 시작 기준) — 릴스 1건(인코딩 대기 ≤ 75초 +
 // 게시 재시도 + 이미지 폴백 ≈ 105초)이 들어가도 maxDuration(300초) 안에 끝나게.
 const START_DEADLINE_MS = 175_000
+// 셀프 링크 댓글(요청 2번)을 시작하지 않는 마감 — maxDuration(300초) 안에 여유 있게.
+const SELF_LINK_DEADLINE_MS = 240_000
 
 function validateCronSecret(request: Request): boolean {
   const authHeader = request.headers.get('authorization')
@@ -295,11 +302,20 @@ async function handle(request: Request): Promise<NextResponse> {
     if (anyThrew && outcomes.every((o) => o.published === 0)) {
       return NextResponse.json({ success: false, date, outcomes }, { status: 500 })
     }
+    // 그날 첫 Threads 글에 셀프 링크 답글(하루 1번). 절대 throw 하지 않는다.
+    let selfLink: SelfLinkResult | undefined
+    if (targets.includes('threads') && Date.now() - start < SELF_LINK_DEADLINE_MS) {
+      selfLink = await runSelfLinkReply({ date, getDrafts })
+      if (selfLink.status === 'posted' || selfLink.status === 'failed') {
+        logger.info('[Cron social-publish] self-link reply', { date, ...selfLink })
+      }
+    }
     return NextResponse.json({
       success: true,
       date,
       published: outcomes.reduce((n, o) => n + o.published, 0),
       outcomes,
+      ...(selfLink ? { selfLink } : {}),
     })
   } finally {
     if (lock === true) await cacheDel(RUN_LOCK_KEY)

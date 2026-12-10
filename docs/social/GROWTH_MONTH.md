@@ -29,6 +29,10 @@ them, so check the project's env first (the publish limits in particular may be 
 | `SOCIAL_TEMPLATE_FALLBACK`      | off                          | unset                      | When the budget mode is off: `on` ⇒ deterministic template copy, otherwise skip the slot. |
 | `SOCIAL_AUTO_REPLY`             | off                          | `on`                       | Required for any comment reply. Unset = replies stop.                                     |
 | `SOCIAL_REPLY_DAILY_LIMIT`      | 40                           | 40                         | Replies per ET day, 0–100. Lean mode caps it at 10.                                       |
+| `SOCIAL_CRISIS_ALERT`           | on                           | unset                      | Crisis-comment push to the admins' devices (§10). `off` ⇒ flag only, no push.             |
+| `SOCIAL_AUTO_HIDE`              | on                           | unset                      | Hide scam/impersonation comments (§11). Runs only inside the replies run. `off` ⇒ none.   |
+| `SOCIAL_AUTO_HIDE_DAILY_LIMIT`  | 50                           | unset                      | Hides per ET day (both platforms), 0–100. `0` ⇒ none.                                     |
+| `SOCIAL_SELF_LINK_REPLY`        | on                           | unset (2-week test, §12)   | One free-page link reply on our first Threads post of the ET day. `off` ⇒ none.           |
 | `SOCIAL_LEARNING`               | on                           | unset                      | `off` ⇒ no weekly learning call and no playbook in draft prompts.                         |
 | `SOCIAL_IG_CAROUSELS`           | on (1/day)                   | unset                      | `off`/`0` ⇒ no carousel slides; `n` ⇒ 0–3 per day.                                        |
 | `SOCIAL_KINETIC_REELS`          | on (1/day, needs Blob token) | unset                      | `off`/`0` ⇒ no kinetic reels; `n` ⇒ 0–2 per day.                                          |
@@ -88,19 +92,23 @@ The code prefers the token the weekly refresh cron stored in Redis over the env 
 refreshed copy of the _old_ grant and the new env token is ignored. With the keys gone it
 reads the env token, and the next weekly refresh stores the refreshed new one. Without the
 new scopes the replies cron logs a permission error once per day per platform and skips that
-platform; nothing else breaks.
+platform; nothing else breaks. Hiding scam comments (§11) uses the same two scopes
+(`threads_manage_replies`, `instagram_business_manage_comments`) — no extra grant.
 
 ## 3. How to stop things
 
-| To stop…                     | Do this                                                     |
-| ---------------------------- | ----------------------------------------------------------- |
-| All Claude spend for social  | `SOCIAL_LLM=off` (or `SOCIAL_LLM_MONTHLY_BUDGET_USD=0`)     |
-| All automatic posting        | `SOCIAL_AUTO_PUBLISH=` (empty)                              |
-| Comment replies              | unset `SOCIAL_AUTO_REPLY` (or `SOCIAL_REPLY_DAILY_LIMIT=0`) |
-| Weekly learning + playbook   | `SOCIAL_LEARNING=off`                                       |
-| Carousels / kinetic reels    | `SOCIAL_IG_CAROUSELS=off` / `SOCIAL_KINETIC_REELS=off`      |
-| Best-of-N / the second angle | `SOCIAL_DRAFT_CANDIDATES=1` / `SOCIAL_DRAFT_ANGLES=1`       |
-| The admin chat agent         | `SOCIAL_AGENT=off`                                          |
+| To stop…                     | Do this                                                      |
+| ---------------------------- | ------------------------------------------------------------ |
+| All Claude spend for social  | `SOCIAL_LLM=off` (or `SOCIAL_LLM_MONTHLY_BUDGET_USD=0`)      |
+| All automatic posting        | `SOCIAL_AUTO_PUBLISH=` (empty)                               |
+| Comment replies              | unset `SOCIAL_AUTO_REPLY` (or `SOCIAL_REPLY_DAILY_LIMIT=0`)  |
+| Crisis-comment admin push    | `SOCIAL_CRISIS_ALERT=off` (the flag list still shows them)   |
+| Scam-comment auto-hide       | `SOCIAL_AUTO_HIDE=off` (or `SOCIAL_AUTO_HIDE_DAILY_LIMIT=0`) |
+| Threads self-link reply      | `SOCIAL_SELF_LINK_REPLY=off` (or pause Threads)              |
+| Weekly learning + playbook   | `SOCIAL_LEARNING=off`                                        |
+| Carousels / kinetic reels    | `SOCIAL_IG_CAROUSELS=off` / `SOCIAL_KINETIC_REELS=off`       |
+| Best-of-N / the second angle | `SOCIAL_DRAFT_CANDIDATES=1` / `SOCIAL_DRAFT_ANGLES=1`        |
+| The admin chat agent         | `SOCIAL_AGENT=off`                                           |
 
 Env changes apply on the next request after Vercel redeploys or picks up the new values.
 
@@ -162,13 +170,22 @@ $3–5/day; an admin "force regenerate" costs one more draft + judge round (abou
 
 ## 6. Schedules (UTC; Vercel cron, daily or weekly expressions only)
 
-| Route                       | Schedule                                                      | ≈ ET              |
-| --------------------------- | ------------------------------------------------------------- | ----------------- |
-| `/api/cron/social-drafts`   | 08:35, 09:05, 09:35                                           | 3:35–5:35 am      |
-| `/api/cron/social-publish`  | 12:05, 13:05, 15:05, 17:05, 19:05, 21:05, 23:05, 01:05, 03:05 | 7 am – 11 pm      |
-| `/api/cron/social-replies`  | 14:40, 18:40, 22:40, 02:40                                    | 9:40 am – 9:40 pm |
-| `/api/cron/social-insights` | 22:30                                                         | 5:30 pm           |
-| `/api/cron/social-learn`    | Monday 10:20                                                  | Monday 5–6 am     |
+| Route                       | Schedule                                                      | ≈ ET               |
+| --------------------------- | ------------------------------------------------------------- | ------------------ |
+| `/api/cron/social-drafts`   | 08:35, 09:05, 09:35                                           | 3:35–5:35 am       |
+| `/api/cron/social-publish`  | 12:05, 13:05, 15:05, 17:05, 19:05, 21:05, 23:05, 01:05, 03:05 | 7 am – 11 pm       |
+| `/api/cron/social-replies`  | 13:40, 15:40, 17:40, 19:40, 21:40, 23:40, 01:40, 03:40        | 8:40 am – 10:40 pm |
+| `/api/cron/social-insights` | 22:30                                                         | 5:30 pm            |
+| `/api/cron/social-learn`    | Monday 10:20                                                  | Monday 5–6 am      |
+
+ET times are for winter (EST); add one hour in summer (EDT). Replies run 35 minutes after
+each publish slot, about every 2 hours, so a new post's first comments are answered within
+roughly two hours. The daily reply cap (40, per run 20) is unchanged; a run that finds no new
+comment makes **no Claude call** (Claude is called at most once per not-yet-handled comment).
+On the Vercel **Hobby** plan a daily cron fires at any minute inside its hour (for example
+`40 13 * * *` runs some time between 13:00 and 13:59 UTC), so two runs can land 1–3 hours
+apart and a replies run can occasionally start before that hour's publish run; the run lock
+keeps runs from overlapping and nothing depends on the exact minute.
 
 Every run is idempotent and guarded by a Redis run lock, so a duplicate or late delivery
 does not double-post or double-spend. Without Redis no run spends (mode `off`), and a publish
@@ -209,7 +226,7 @@ for each item, but verify them when those hosts are reachable:
   `developers.facebook.com/docs/instagram-platform/content-publishing` and the
   comment-moderation pages.
 - Vercel cron: per-job frequency and timing precision on the current plan, jobs per
-  project (we use 27 entries), `maxDuration` 300 s. Docs: `vercel.com/docs/cron-jobs`.
+  project (we use 31 entries), `maxDuration` 300 s. Docs: `vercel.com/docs/cron-jobs`.
 
 ## 9. Safety rules the code enforces
 
@@ -233,4 +250,116 @@ the model's tag, and a container rejected over its topic is retried once without
 published card images are JPEG (tarot card art is swapped for the branded card), and the
 agent's publish card previews exactly that text, tags, topic and image; visuals contain no people,
 faces, logos or brand marks; publishing is idempotent (per-draft lock + durable publish
-marker).
+marker). The one place a URL is allowed is the Threads self-link reply (§12): a fixed,
+neutral sentence plus one link to our own free page, posted by our account under our own
+first post of the day — never on anyone else's post.
+
+## 10. Crisis comments (admin push + human reply)
+
+When the replies run flags a comment as `crisis` (self-harm or suicide signal — the regex
+in `classify.ts`, or the model's `crisis` category), the bot **never replies**, and
+`src/lib/social/replies/crisisAlert.ts` sends **one** web push to the admins' devices:
+"Crisis comment on threads — open admin" (or instagram). The push carries no comment text,
+no excerpt and no name.
+
+- One push per comment (Redis lock `social:reply:crisis-alert:{platform}:{commentId}`, 30
+  days); if the lock cannot be confirmed (Redis down) no push is sent — the comment still
+  sits in the flag list. At most 20 pushes per ET day; above that the comment is flagged only.
+- No quiet hours: it goes out at 3 am too.
+- Who gets it: push subscriptions of admin users (role `admin`/`superadmin` or an
+  `ADMIN_EMAILS` address). **Owner step (once per device):** on the phone you want alerts
+  on, sign in as an admin, open `/admin/push`, press **이 브라우저에서 알림 켜기** and allow
+  notifications, then send yourself the test push on the same page. (That subscription is a
+  normal site subscription, so the device also gets the daily-fortune push.) With no admin
+  subscription the run logs a warning and nothing else.
+- It runs inside the replies run, so it follows the same gates: `SOCIAL_AUTO_REPLY=on`, not
+  paused, budget not off.
+- In `/admin/social` → 💬 댓글 자동 답글, a crisis flag shows a copy-ready English reply that
+  points to the US **988 Suicide & Crisis Lifeline ("call or text 988")** and 911, a
+  [답장 문구 복사] button and a link to the post the comment is on. A person reads the
+  comment and posts (or edits) the reply by hand. The text lives in
+  `src/lib/social/crisisReplyTemplate.ts`.
+
+## 11. Scam / impersonation comments (auto-hide)
+
+Inside the replies run, before any Claude call, `src/lib/social/replies/autoHide.ts` checks
+each new comment against narrow, deterministic rules (no model decides). A comment is hidden
+only when a **contact route** and a **solicitation** appear together:
+
+| Rule              | Example it hides                                                                                       |
+| ----------------- | ------------------------------------------------------------------------------------------------------ |
+| `handle_solicit`  | "DM @reader_xx for a reading", "Contact @spellmaster for love spells"                                  |
+| `contact_solicit` | a phone number (10–15 digits), e-mail or crypto wallet + "contact/DM/WhatsApp/reading/investment"      |
+| `messenger`       | WhatsApp/Telegram (or t.me / wa.me) + "message him / contact them", or "add me on telegram for crypto" |
+| `spell_caster`    | "spell caster" + a handle, number, messenger, "contact" or "ex back"                                   |
+| `self_solicit`    | "DM me for an accurate reading" (no @handle)                                                           |
+
+Never hidden: crisis comments (they are flagged and pushed, §10), comments that point
+someone to a hotline (988, lifeline, helpline…), our own comments, fans who tag a friend
+("@sarah this is you"), fans who mention our own handle or domain, plain fan comments
+("🔥🔥🔥", "loveeee", "check my chart lol", "omg this is me", "I'm a virgo too"). There is no
+slur list in the repo, so none is applied. Nothing is ever deleted — Meta's hide keeps the
+comment visible to its author and hides it from everyone else.
+
+- Threads: `POST /{reply-id}/manage_reply hide=true` (top-level replies only). Instagram:
+  `POST /{ig-comment-id} hide=true`. Same scopes as replies (§2).
+- One attempt per comment (Redis lock `social:reply:hide:{platform}:{commentId}`, 30 days);
+  if the lock cannot be confirmed nothing is hidden. At most `SOCIAL_AUTO_HIDE_DAILY_LIMIT`
+  (50) per ET day; above that the rest wait for the next day (no Claude call on them).
+- A permission/token/rate-limit error stops that platform for the run (same as replies);
+  a permanent error marks the comment `failed` and it is not retried or answered.
+- Gates: it runs only when the replies run runs — `SOCIAL_AUTO_REPLY=on`, replies not
+  paused (re-checked before each hide), budget not off, reply limit above 0 — plus
+  `SOCIAL_AUTO_HIDE` not `off`. So `SOCIAL_AUTO_HIDE` defaults on but is effectively off
+  until auto-replies are on.
+- `/admin/social` → **🙈 봇이 숨긴 댓글**: the last 50 hidden comments (masked excerpt, rule,
+  link to the post) with a **[숨김 해제]** button (`POST /api/admin/social/comments`,
+  admin + CSRF, audited as `social.comment.unhide`). An unhidden comment is never hidden
+  again by the bot. Bot hides are logged as `[social/replies] comment auto-hidden`.
+- Optional manual layer (no code): Instagram app → Settings → Hidden Words, and Threads →
+  Settings → Hidden words, both filter on the platform side.
+
+## 12. Threads self-link reply (2-week test)
+
+The publish cron, after its platform batches, posts **one** reply under **our own first
+Threads post of the ET day**: a neutral one-line sentence plus a link to the free page for
+that post's category, with UTM tags. No Claude call — the sentences are fixed templates in
+`src/lib/social/selfLinkReply.ts` (two per category, picked by date) and must pass the public
+text rules (no bait, no question, no @/#, no other link; the link must be our own domain).
+
+| Category                    | Link                  |
+| --------------------------- | --------------------- |
+| tarot                       | `/tarot/daily`        |
+| saju · astrology · calendar | `/free`               |
+| compatibility               | `/compatibility/free` |
+| zodiac                      | `/fortune`            |
+
+Every link is `https://destinypal.com<path>?utm_source=threads&utm_medium=self_reply&utm_campaign=<category>`.
+Example: "Today's free tarot pull is here: https://destinypal.com/tarot/daily?utm_source=…".
+
+- At most 1 per day (Redis `social:selflink:day:{date}`) and 1 per post
+  (`social:selflink:post:{postId}`). If a lock cannot be confirmed, nothing is posted. A
+  failed reply is **not retried** that day (a retry could double-comment). The post must be
+  under 6 hours old (so turning the switch on mid-day does not comment on a stale post).
+- Gates: `SOCIAL_SELF_LINK_REPLY` not `off`; Threads configured; Threads and replies not
+  paused (re-checked before posting; unreadable pause = paused). It runs only inside the
+  publish cron, i.e. only when `SOCIAL_AUTO_PUBLISH` is set. Scopes: the same as comment
+  replies (§2 — `threads_content_publish` + `threads_manage_replies`); without them the reply
+  fails once, is logged (`[social/self-link] reply failed`) and is not retried that day.
+- Record: `social:selflink:rec:{date}` = `{ date, postId, replyId, draftId, category, url, at }`
+  for 60 days. The weekly learning prompt gets two extra group lines
+  ("threads first post of the day, self_link_reply=yes/no: median views …") once both groups
+  have 2+ days, and `/admin/social` shows a **🔗 셀프 링크 댓글 테스트** card with both medians.
+
+**How to judge it (after 14 days with the switch on):**
+
+1. Reach — on the admin card compare the median views of "링크 단 날" vs "링크 없는 날"
+   (first Threads post of each day only, so the time slot is the same). The no-link group is
+   the days before the test (the card looks back 28 days). Treat a gap under ~15 % as noise;
+   daily views swing a lot.
+2. Clicks — in the site analytics, filter visits by `utm_medium=self_reply` (per category via
+   `utm_campaign`). The app does not record UTM itself; use Vercel Analytics or whatever web
+   analytics is connected. Threads' own insights for the reply also show link clicks.
+3. Decide — keep it on if link-day reach is not clearly lower (≥ 15 % drop) and the links
+   bring visits. Turn it off (`SOCIAL_SELF_LINK_REPLY=off`) if reach drops clearly or the
+   links bring next to no visits. Either way nothing else changes.

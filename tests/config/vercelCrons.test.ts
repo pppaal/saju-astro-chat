@@ -59,7 +59,7 @@ describe('vercel.json crons — Hobby-safe expressions', () => {
     }
   })
 
-  it('total entries ≤ 40 (older Pro limit; 27 after the social growth change)', () => {
+  it('total entries ≤ 40 (older Pro limit; 31 after replies went to every ~2 hours)', () => {
     expect(crons.length).toBeLessThanOrEqual(40)
   })
 
@@ -84,10 +84,29 @@ describe('vercel.json crons — social schedules', () => {
     expect(expected).toHaveLength(9)
   })
 
-  it('social-replies: 4×/day', () => {
-    expect(schedulesFor('/api/cron/social-replies')).toEqual(
-      ['40 14 * * *', '40 18 * * *', '40 22 * * *', '40 2 * * *'].sort()
+  it('social-replies: 8×/day, every ~2 hours ≈ 8:40am–10:40pm ET (EST), at :40', () => {
+    const replies = schedulesFor('/api/cron/social-replies')
+    expect(replies).toEqual(
+      [
+        '40 13 * * *',
+        '40 15 * * *',
+        '40 17 * * *',
+        '40 19 * * *',
+        '40 21 * * *',
+        '40 23 * * *',
+        '40 1 * * *',
+        '40 3 * * *',
+      ].sort()
     )
+    // 발행(:05)과 같은 분에 겹치지 않는다 — 같은 시각 항목이 없다.
+    const publish = new Set(schedulesFor('/api/cron/social-publish'))
+    for (const r of replies) expect(publish.has(r)).toBe(false)
+    // 미국 동부(EST = UTC-5) 기준 오전 8시 ~ 밤 11시 안.
+    for (const r of replies) {
+      const et = (Number(r.split(' ')[1]) + 24 - 5) % 24
+      expect(et, r).toBeGreaterThanOrEqual(8)
+      expect(et, r).toBeLessThanOrEqual(22)
+    }
   })
 
   it('social-learn: weekly on Monday', () => {
