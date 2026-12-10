@@ -109,6 +109,13 @@ export function EmailCollectionModal({
               ? '이미 다른 계정에서 사용 중인 이메일이에요. 다른 주소를 입력해주세요.'
               : 'This email is already used by another account. Please try a different address.'
           )
+        } else if (msg === 'email_already_set') {
+          // 계정에 이미 이메일이 있음(다른 탭·기기에서 채웠거나 로그인 수단이 준 이메일).
+          setError(
+            isKo
+              ? '이 계정에는 이미 이메일이 있어요. 페이지를 새로고침한 뒤 다시 시도해 주세요.'
+              : 'This account already has an email. Refresh the page and try again.'
+          )
         } else if (msg === 'invalid_email' || msg === 'invalid_email_format') {
           setError(isKo ? '이메일 형식이 올바르지 않아요.' : "That email doesn't look right.")
         } else {

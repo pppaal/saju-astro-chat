@@ -2,7 +2,8 @@
  * POST /api/auth/email-code/request
  * - 기능 꺼짐 → 404 (요청 처리 안 함)
  * - 형식이 틀린 이메일만 422
- * - 계정 유무·한도·발송 실패와 무관하게 항상 같은 성공 응답(열거 불가)
+ * - 계정 유무·이메일/받은편지함/전체 한도·발송 실패와 무관하게 항상 같은 성공 응답(열거 불가)
+ * - IP 한도만 429(계정·이메일과 무관)
  * - 회원 테이블을 아예 조회하지 않는다
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
@@ -132,10 +133,11 @@ describe('POST /api/auth/email-code/request', () => {
     expect(await call({ email: 'someone@example.com' })).toEqual(baseline)
 
     for (const prefix of [
-      'email-code:req:ip',
       'email-code:req:cool',
       'email-code:req:email',
       'email-code:req:mbox',
+      'email-code:req:global-hour',
+      'email-code:req:global-day',
     ]) {
       limits.blocked.clear()
       limits.blocked.add(prefix)
@@ -143,5 +145,15 @@ describe('POST /api/auth/email-code/request', () => {
       expect(await call({ email: 'someone@example.com' })).toEqual(baseline)
       expect(sendLoginCodeEmail).not.toHaveBeenCalled()
     }
+  })
+
+  it('tells the client when its network (IP) limit is hit instead of pretending a code was sent', async () => {
+    // IP 한도는 계정·이메일과 무관 — 알려도 열거 통로가 아니고, 숨기면 공유 IP 사용자가
+    // 오지 않을 코드를 기다린다.
+    limits.blocked.add('email-code:req:ip')
+    const r = await call({ email: 'someone@example.com' })
+    expect(r.status).toBe(429)
+    expect(r.body.error).toMatchObject({ code: 'RATE_LIMITED', message: 'rate_limited' })
+    expect(sendLoginCodeEmail).not.toHaveBeenCalled()
   })
 })

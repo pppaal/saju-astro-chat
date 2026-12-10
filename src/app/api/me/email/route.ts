@@ -11,8 +11,12 @@ import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
 import { userEmailUpdateSchema } from '@/lib/api/zodValidation'
 import { isAdminEmail } from '@/lib/auth/admin'
+import { EMAIL_CODE_PROVIDER_ID } from '@/lib/auth/emailCode/config'
 
 export const runtime = 'nodejs'
+
+/** 이메일을 로그인 수단이 증명하는 provider — 이 계정이 있는 행의 이메일은 여기서 못 바꾼다. */
+const EMAIL_PROVIDER_LOGINS = ['google', EMAIL_CODE_PROVIDER_ID] as const
 
 // PATCH /api/me/email — 사용자가 결제 직전에 이메일 주소 보충.
 //
@@ -27,6 +31,13 @@ export const runtime = 'nodejs'
 // Idempotent: 같은 이메일을 두 번 PATCH 해도 동일한 200 응답. unique 충돌
 // (다른 계정이 이 이메일을 이미 점유) 은 409 로 분리해 모달에서 친절한
 // 안내를 띄울 수 있게 한다.
+//
+// 🔒 *비어 있는* 이메일만 채운다(보충 전용) — 이미 이메일이 있는 계정, 그리고 구글·이메일 코드
+// 로그인 계정(이메일을 로그인 수단이 증명)은 바꾸지 못한다(email_already_set). 소유 확인 없이
+// 이메일을 바꿀 수 있으면, 남의 주소를 미리 써 넣은 계정에 나중에 그 주소의 주인이 이메일 코드나
+// 구글로 로그인해 들어가는(계정 탈취) 통로가 된다. 이메일 코드 로그인·구글 연결은 구글·이메일 코드
+// 계정이 있는 행만 이어 주므로(src/lib/auth/emailCode/user.ts, googleEmailLinking.ts), 여기서
+// 채울 수 있는 행(카카오 등)의 이메일은 로그인 연결에 쓰이지 않는다.
 export const PATCH = withApiMiddleware(
   async (req: NextRequest, context: ApiContext) => {
     const rawBody = await req.json().catch(() => ({}))
@@ -70,10 +81,19 @@ export const PATCH = withApiMiddleware(
         return apiSuccess({ success: true, email })
       }
 
-      await prisma.user.update({
-        where: { id: userId },
+      // 원자적 조건부 쓰기 — 이메일이 비어 있고, 구글·이메일 코드 로그인 계정이 아닐 때만.
+      const written = await prisma.user.updateMany({
+        where: {
+          id: userId,
+          email: null,
+          accounts: { none: { provider: { in: [...EMAIL_PROVIDER_LOGINS] } } },
+        },
         data: { email },
       })
+      if (written.count !== 1) {
+        logger.warn('[me/email PATCH] refused: email already set or provider-owned', { userId })
+        return apiError(ErrorCodes.BAD_REQUEST, 'email_already_set')
+      }
 
       return apiSuccess({ success: true, email })
     } catch (e: unknown) {

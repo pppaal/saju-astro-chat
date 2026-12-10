@@ -15,8 +15,10 @@ import {
 } from '@/lib/auth/emailCode/crypto'
 import {
   getEmailFrom,
+  getGlobalSendCaps,
   isEmailCodeCallbackPath,
   isEmailCodeLoginEnabled,
+  rateLimitFailClosed,
 } from '@/lib/auth/emailCode/config'
 
 const SECRET = 'test-secret-at-least-32-characters-long!!'
@@ -55,7 +57,7 @@ describe('normalizeEmail', () => {
   })
 })
 
-describe('canonicalMailbox (rate-limit key only)', () => {
+describe('canonicalMailbox (rate-limit key and one-account-per-inbox key)', () => {
   it('strips +tags and gmail dots', () => {
     expect(canonicalMailbox('j.a.n.e+promo@gmail.com')).toBe('jane@gmail.com')
     expect(canonicalMailbox('jane@googlemail.com')).toBe('jane@gmail.com')
@@ -150,5 +152,27 @@ describe('isEmailCodeLoginEnabled', () => {
     expect(isEmailCodeCallbackPath('/api/auth/callback/email-code')).toBe(true)
     expect(isEmailCodeCallbackPath('/api/auth/callback/email-code/')).toBe(true)
     expect(isEmailCodeCallbackPath('/api/auth/callback/google')).toBe(false)
+  })
+})
+
+describe('limits config', () => {
+  it('fails closed everywhere except local development', () => {
+    expect(rateLimitFailClosed({ NODE_ENV: 'production' })).toBe(true)
+    expect(rateLimitFailClosed({ NODE_ENV: 'test' })).toBe(true)
+    expect(rateLimitFailClosed({})).toBe(true)
+    expect(rateLimitFailClosed({ NODE_ENV: 'development' })).toBe(false)
+  })
+
+  it('reads site-wide send caps from env with safe defaults', () => {
+    expect(getGlobalSendCaps({})).toEqual({ perHour: 200, perDay: 1000 })
+    expect(
+      getGlobalSendCaps({
+        AUTH_EMAIL_CODE_MAX_SENDS_PER_HOUR: ' 50 ',
+        AUTH_EMAIL_CODE_MAX_SENDS_PER_DAY: '300',
+      })
+    ).toEqual({ perHour: 50, perDay: 300 })
+    for (const bad of ['0', '-5', '1.5', 'abc', '']) {
+      expect(getGlobalSendCaps({ AUTH_EMAIL_CODE_MAX_SENDS_PER_HOUR: bad }).perHour).toBe(200)
+    }
   })
 })

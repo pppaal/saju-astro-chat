@@ -5,10 +5,12 @@
  * 때만 살아 있고, 꺼져 있으면 404. 확인(로그인)은 Auth.js Credentials provider
  * 'email-code' (POST /api/auth/callback/email-code) 가 한다.
  *
- * 계정 존재 여부를 드러내지 않는다 — 형식이 맞는 이메일이면 계정이 있든 없든, 요청 한도에
- * 걸리든, 메일 발송이 실패하든 항상 같은 성공 응답. 형식이 틀린 이메일만 422.
- * CSRF(Origin 검사)는 withApiMiddleware 가, 한도(IP·이메일·받은편지함·30초)는
- * requestLoginCode 가 맡는다(한도에 걸려도 일반 응답을 줘야 해서 미들웨어 한도 대신).
+ * 계정 존재 여부를 드러내지 않는다 — 형식이 맞는 이메일이면 계정이 있든 없든, 이메일·
+ * 받은편지함·30초·사이트 전체 발송 한도에 걸리든, 메일 발송이 실패하든 항상 같은 성공 응답.
+ * 형식이 틀린 이메일만 422, IP 한도만 429(rate_limited) — IP 한도는 계정·이메일과 무관해
+ * 알려도 열거 통로가 아니고, 알리지 않으면 공유 IP(통신사 CGNAT·학교 와이파이) 사용자가 오지
+ * 않을 코드를 기다린다. CSRF(Origin 검사)는 withApiMiddleware 가, 한도는 requestLoginCode 가
+ * 맡는다(한도에 걸려도 일반 응답을 줘야 해서 미들웨어 한도 대신).
  */
 
 import { NextRequest, NextResponse } from 'next/server'
@@ -56,12 +58,15 @@ const handler = withApiMiddleware(
       return apiError(ErrorCodes.NOT_FOUND, 'not_found')
     }
 
-    await requestLoginCode({
+    const result = await requestLoginCode({
       email,
       ip: context.ip,
       locale: enabledLocale(context.locale),
       secret,
     })
+    if (result === 'limited_ip') {
+      return apiError(ErrorCodes.RATE_LIMITED, 'rate_limited')
+    }
     return apiSuccess(GENERIC_RESPONSE)
   },
   { route: ROUTE, maxBodyBytes: 2048 }

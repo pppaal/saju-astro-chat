@@ -16,7 +16,17 @@ import { logger } from '@/lib/logger'
 
 export type NewAuthUser = Omit<AdapterUser, 'id'> & { id?: string }
 
-export async function createAuthUser(user: NewAuthUser): Promise<AdapterUser> {
+/** 같은 트랜잭션으로 함께 만들 로그인 수단 행(이메일 코드 가입만 쓴다 — 구글은 Auth.js 가 linkAccount). */
+export interface NewAuthAccount {
+  type: string
+  provider: string
+  providerAccountId: string
+}
+
+export async function createAuthUser(
+  user: NewAuthUser,
+  options: { account?: NewAuthAccount } = {}
+): Promise<AdapterUser> {
   try {
     const referralCode = generateReferralCode()
     const createdUser = await withDbRetry(
@@ -29,6 +39,7 @@ export async function createAuthUser(user: NewAuthUser): Promise<AdapterUser> {
                 referralCode,
               },
             },
+            ...(options.account ? { accounts: { create: options.account } } : {}),
           },
         }),
       { label: 'adapter.createUser' }

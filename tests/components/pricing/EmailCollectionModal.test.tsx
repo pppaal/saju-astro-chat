@@ -131,6 +131,19 @@ describe('EmailCollectionModal', () => {
     expect(onSaved).not.toHaveBeenCalled()
   })
 
+  it('shows the email_already_set message (account already has an email)', async () => {
+    ;(global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ok: false,
+      json: async () => ({ success: false, error: { message: 'email_already_set' } }),
+    })
+    const { onSaved } = renderModal()
+    fireEvent.change(screen.getByLabelText('이메일 주소'), { target: { value: 'a@b.com' } })
+    fireEvent.click(screen.getByRole('button', { name: '저장하고 결제 진행' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/이미 이메일이 있어요/)
+    expect(onSaved).not.toHaveBeenCalled()
+  })
+
   it('shows the invalid_email error message', async () => {
     ;(global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
       ok: false,

@@ -32,8 +32,10 @@ export function normalizeEmail(raw: unknown): string | null {
 }
 
 /**
- * 요청 한도용 "받은편지함" 키 — `a+tag@x` 와 `a@x` 는 같은 받은편지함, gmail 은 점도
- * 무시한다. 계정 식별에는 쓰지 않는다(식별은 normalizeEmail 결과 그대로).
+ * "받은편지함" 키 — `a+tag@x` 와 `a@x` 는 같은 받은편지함, gmail 은 점도 무시한다.
+ * 요청 한도 키, 그리고 'email-code' Account 의 providerAccountId(해시)로 쓴다 — 같은
+ * 받은편지함으로는 이메일 코드 계정이 하나만 생긴다(변형 주소로 가입 보너스 파밍 차단).
+ * 로그인할 계정을 *찾는* 데는 쓰지 않는다(찾기는 normalizeEmail 결과 그대로).
  */
 export function canonicalMailbox(email: string): string {
   const at = email.lastIndexOf('@')

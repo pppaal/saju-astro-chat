@@ -41,11 +41,21 @@ with `CRON_SECRET` (timing-safe); the Stripe webhook authenticates by signature.
 
 Email 6-digit code sign-in (added 2026-12-10, off unless `AUTH_EMAIL_CODE=on` +
 `RESEND_API_KEY` + `AUTH_EMAIL_FROM`): the request route answers identically whether
-or not an account exists, stores only HMAC-SHA256 hashes, limits requests per IP /
-email / mailbox, burns a code after 5 wrong tries (atomic counter), and consumes it
-once. Google is linked to an existing account only when that account's sole sign-in
-method is the email code and Google reports `email_verified`. See
-`docs/architecture/email-code-login.md`.
+or not an account exists (only the per-IP limit returns 429), stores only HMAC-SHA256
+hashes, limits requests per IP / email / mailbox plus a site-wide send cap, burns a
+code after 5 wrong tries (atomic counter), caps verify tries per email at 10 per 24 h
+across new codes, and consumes a code once. All its limiters fail closed (Upstash
+required in production). It signs into an existing account only when that row's
+email was proven by a sign-in method (a `google` or `email-code` Account), and
+`PATCH /api/me/email` only fills an empty email on rows without those accounts, so a
+self-typed email can never be adopted. One email-code account per canonical mailbox
+(`+tag` / Gmail dots). Google is linked to an existing account only when that
+account's sole sign-in method is the email code and Google reports `email_verified`.
+See `docs/architecture/email-code-login.md`.
+
+Client IP: `getClientIp` honours `cf-connecting-ip` only when `TRUST_CLOUDFLARE=true`
+(and `cf-ray` is present). Vercel does not strip client-sent `cf-*` headers, so
+without the flag `x-vercel-forwarded-for` is used and per-IP keys cannot be rotated.
 
 ### AuthZ / IDOR
 
