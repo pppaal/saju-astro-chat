@@ -7,7 +7,8 @@ function normalizeEmail(email?: string | null) {
   return (email || '').trim().toLowerCase()
 }
 
-function getAdminEmails(): Set<string> {
+/** ADMIN_EMAILS allowlist (소문자). 관리자 알림 대상 조회(소셜 위기 댓글 푸시)도 같은 목록을 쓴다. */
+export function getAdminEmails(): Set<string> {
   const raw = process.env.ADMIN_EMAILS || ''
   const list = raw
     .split(',')

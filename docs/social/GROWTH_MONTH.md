@@ -29,6 +29,7 @@ them, so check the project's env first (the publish limits in particular may be 
 | `SOCIAL_TEMPLATE_FALLBACK`      | off                          | unset                      | When the budget mode is off: `on` ⇒ deterministic template copy, otherwise skip the slot. |
 | `SOCIAL_AUTO_REPLY`             | off                          | `on`                       | Required for any comment reply. Unset = replies stop.                                     |
 | `SOCIAL_REPLY_DAILY_LIMIT`      | 40                           | 40                         | Replies per ET day, 0–100. Lean mode caps it at 10.                                       |
+| `SOCIAL_CRISIS_ALERT`           | on                           | unset                      | Crisis-comment push to the admins' devices (§10). `off` ⇒ flag only, no push.            |
 | `SOCIAL_LEARNING`               | on                           | unset                      | `off` ⇒ no weekly learning call and no playbook in draft prompts.                         |
 | `SOCIAL_IG_CAROUSELS`           | on (1/day)                   | unset                      | `off`/`0` ⇒ no carousel slides; `n` ⇒ 0–3 per day.                                        |
 | `SOCIAL_KINETIC_REELS`          | on (1/day, needs Blob token) | unset                      | `off`/`0` ⇒ no kinetic reels; `n` ⇒ 0–2 per day.                                          |
@@ -97,6 +98,7 @@ platform; nothing else breaks.
 | All Claude spend for social  | `SOCIAL_LLM=off` (or `SOCIAL_LLM_MONTHLY_BUDGET_USD=0`)     |
 | All automatic posting        | `SOCIAL_AUTO_PUBLISH=` (empty)                              |
 | Comment replies              | unset `SOCIAL_AUTO_REPLY` (or `SOCIAL_REPLY_DAILY_LIMIT=0`) |
+| Crisis-comment admin push    | `SOCIAL_CRISIS_ALERT=off` (the flag list still shows them)  |
 | Weekly learning + playbook   | `SOCIAL_LEARNING=off`                                       |
 | Carousels / kinetic reels    | `SOCIAL_IG_CAROUSELS=off` / `SOCIAL_KINETIC_REELS=off`      |
 | Best-of-N / the second angle | `SOCIAL_DRAFT_CANDIDATES=1` / `SOCIAL_DRAFT_ANGLES=1`       |
@@ -234,3 +236,30 @@ published card images are JPEG (tarot card art is swapped for the branded card),
 agent's publish card previews exactly that text, tags, topic and image; visuals contain no people,
 faces, logos or brand marks; publishing is idempotent (per-draft lock + durable publish
 marker).
+
+## 10. Crisis comments (admin push + human reply)
+
+When the replies run flags a comment as `crisis` (self-harm or suicide signal — the regex
+in `classify.ts`, or the model's `crisis` category), the bot **never replies**, and
+`src/lib/social/replies/crisisAlert.ts` sends **one** web push to the admins' devices:
+"Crisis comment on threads — open admin" (or instagram). The push carries no comment text,
+no excerpt and no name.
+
+- One push per comment (Redis lock `social:reply:crisis-alert:{platform}:{commentId}`, 30
+  days); if the lock cannot be confirmed (Redis down) no push is sent — the comment still
+  sits in the flag list. At most 20 pushes per ET day; above that the comment is flagged only.
+- No quiet hours: it goes out at 3 am too.
+- Who gets it: push subscriptions of admin users (role `admin`/`superadmin` or an
+  `ADMIN_EMAILS` address). **Owner step (once per device):** on the phone you want alerts
+  on, sign in as an admin, open `/admin/push`, press **이 브라우저에서 알림 켜기** and allow
+  notifications, then send yourself the test push on the same page. (That subscription is a
+  normal site subscription, so the device also gets the daily-fortune push.) With no admin
+  subscription the run logs a warning and nothing else.
+- It runs inside the replies run, so it follows the same gates: `SOCIAL_AUTO_REPLY=on`, not
+  paused, budget not off.
+- In `/admin/social` → 💬 댓글 자동 답글, a crisis flag shows a copy-ready English reply that
+  points to the US **988 Suicide & Crisis Lifeline ("call or text 988")** and 911, a
+  [답장 문구 복사] button and a link to the post the comment is on. A person reads the
+  comment and posts (or edits) the reply by hand. The text lives in
+  `src/lib/social/crisisReplyTemplate.ts`.
+

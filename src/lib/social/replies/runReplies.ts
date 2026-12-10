@@ -13,6 +13,8 @@
 //    중단, 로그는 하루 1회.
 // 3) 결정론 스킵(LLM 없음): 우리 댓글 · 이미 처리 · 숨김 · 같은 글 같은 작성자 · 링크 ·
 //    스팸 · 이모지만/짧음 · 위기 키워드(⇒ 어드민 플래그, 절대 답글 없음).
+//    위기 플래그(정규식이든 모델 판단이든)는 관리자 기기로 즉시 푸시 1건(crisisAlert.ts —
+//    원문 없이, 댓글당 1번).
 // 4) 댓글당 Claude 1회(kind 'reply' — 예산 가드 통과 시에만). 댓글은 마스킹 + 구분 블록.
 // 5) 결과 검증 — 민감 카테고리 ⇒ 플래그, 본문 검증 실패 ⇒ 스킵.
 // 6) 게시 전 클레임(SET NX) → 작성자 키 → 게시 → done / 일시 실패면 두 키 해제(검증된
@@ -49,6 +51,7 @@ import {
   type MetaFailure,
   type ReplyPlatform,
 } from './classify'
+import { sendCrisisAlert } from './crisisAlert'
 import { getIgIdentity, listIgComments, postIgReply } from './igComments'
 import {
   REPLY_CLAIM_TTL_SECONDS,
@@ -157,6 +160,8 @@ export interface ReplyRunReport {
   replied: number
   skipped: number
   flaggedSensitive: number
+  /** 위기 댓글로 관리자에게 보낸 푸시 수(댓글당 1번, crisisAlert.ts). */
+  crisisAlerts: number
   llmCalls: number
   usd: number
   stoppedPlatforms: Array<{ platform: ReplyPlatform; reason: ReplyStopReason }>
@@ -228,6 +233,7 @@ function emptyReport(dayKey: string): ReplyRunReport {
     replied: 0,
     skipped: 0,
     flaggedSensitive: 0,
+    crisisAlerts: 0,
     llmCalls: 0,
     usd: 0,
     stoppedPlatforms: [],
@@ -435,6 +441,15 @@ async function markFlagged(
     commentId: c.id,
     category,
   })
+  // 위기(자해·자살 신호) — 관리자 기기로 즉시 푸시(원문 없이, 댓글당 1번). 답글은 여전히 없음.
+  if (category === 'crisis') {
+    const alert = await sendCrisisAlert({
+      platform: ctx.platform,
+      commentId: c.id,
+      dayKey: s.dayKey,
+    })
+    if (alert === 'sent') s.report.crisisAlerts++
+  }
 }
 
 /** 상한 확인 — 넘으면 이번 실행의 Claude 호출을 끝낸다. */
@@ -797,6 +812,7 @@ export async function runReplies(opts: {
     replied: report.replied,
     skipped: report.skipped,
     flagged: report.flaggedSensitive,
+    crisisAlerts: report.crisisAlerts,
     llmCalls: report.llmCalls,
     usd: report.usd,
     stopped: report.stoppedPlatforms,

@@ -22,6 +22,7 @@ const h = vi.hoisted(() => {
     llm: vi.fn(),
     getSocialBudget: vi.fn(),
     getDrafts: vi.fn(),
+    crisisAlert: vi.fn(),
     logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
   }
 })
@@ -65,6 +66,7 @@ vi.mock('@/lib/social/draftStore', () => ({ getDrafts: h.getDrafts }))
 vi.mock('@/lib/social/threadsToken', () => ({ getThreadsAccessToken: vi.fn(async () => 'TT') }))
 vi.mock('@/lib/social/igToken', () => ({ getIgAccessToken: vi.fn(async () => 'IT') }))
 vi.mock('@/lib/logger', () => ({ logger: h.logger }))
+vi.mock('@/lib/social/replies/crisisAlert', () => ({ sendCrisisAlert: h.crisisAlert }))
 
 import { autoReplyEnabled, replyDailyLimit, runReplies } from '@/lib/social/replies'
 import { getReplyStats, listFlaggedComments } from '@/lib/social/replies'
@@ -308,6 +310,7 @@ beforeEach(() => {
         : { ok: false, reason: 'invalid_json', usd: 0.012, mode: 'full' }
     })
   for (const fn of Object.values(h.logger)) fn.mockReset()
+  h.crisisAlert.mockReset().mockResolvedValue('sent')
 })
 
 afterEach(() => {
@@ -980,6 +983,64 @@ describe('platform failures', () => {
 })
 
 // ── privacy ──────────────────────────────────────────────────────────────────
+
+describe('crisis alert (admin push)', () => {
+  it('a regex crisis flag pushes once per comment; the bot never replies', async () => {
+    meta.threadsComments.T1 = [tc('c_crisis', 'honestly I want to die')]
+    const r = await run()
+    expect(h.llm).not.toHaveBeenCalled()
+    expect(postCalls()).toHaveLength(0)
+    expect(r.crisisAlerts).toBe(1)
+    expect(h.crisisAlert).toHaveBeenCalledTimes(1)
+    // 원문은 알림 함수에 넘기지도 않는다 — 플랫폼·id·날짜만.
+    expect(h.crisisAlert).toHaveBeenCalledWith({
+      platform: 'threads',
+      commentId: 'c_crisis',
+      dayKey: DAY,
+    })
+    const r2 = await run()
+    expect(r2.crisisAlerts).toBe(0)
+    expect(h.crisisAlert).toHaveBeenCalledTimes(1)
+  })
+
+  it('a model crisis verdict pushes too; other sensitive flags and review do not', async () => {
+    const byComment: Record<string, LlmOut> = {
+      k1: { action: 'skip', category: 'crisis', reason: 'self-harm', text: '' },
+      k2: { action: 'skip', category: 'health', reason: 'meds', text: '' },
+      k3: { action: 'reply', category: 'nonsense', reason: 'x', text: 'x' },
+    }
+    llmResponder = (prompt) => {
+      const key = Object.keys(byComment).find((k) => prompt.includes(`text-${k}`))
+      return key ? byComment[key] : uniqueReply()
+    }
+    meta.igComments.I1 = [
+      ic('k1', 'text-k1 everything feels heavy lately'),
+      ic('k2', 'text-k2 should I stop my meds'),
+      ic('k3', 'text-k3 hmm'),
+    ]
+    const r = await run()
+    expect(postCalls()).toHaveLength(0)
+    expect(claim('instagram', 'k1')).toBe('flagged:crisis')
+    expect(claim('instagram', 'k2')).toBe('flagged:health')
+    expect(claim('instagram', 'k3')).toBe('flagged:review')
+    expect(h.crisisAlert).toHaveBeenCalledTimes(1)
+    expect(h.crisisAlert).toHaveBeenCalledWith({
+      platform: 'instagram',
+      commentId: 'k1',
+      dayKey: DAY,
+    })
+    expect(r.crisisAlerts).toBe(1)
+  })
+
+  it('an alert that was not sent is not counted and does not stop the run', async () => {
+    h.crisisAlert.mockResolvedValue('no_subscription')
+    meta.threadsComments.T1 = [tc('c_crisis', 'I want to die'), tc('c2', 'love this')]
+    const r = await run()
+    expect(r.crisisAlerts).toBe(0)
+    expect(r.flaggedSensitive).toBe(1)
+    expect(r.replied).toBe(1)
+  })
+})
 
 describe('privacy', () => {
   it('never logs comment text or commenter names', async () => {

@@ -24,6 +24,7 @@ import { socialDayKey } from '@/lib/social/dayKey'
 import type { SocialSummary } from '@/lib/social/insights'
 import type { SocialStatus } from '@/lib/social/status'
 import PauseControls, { PauseChip } from '../agent/components/PauseControls'
+import CrisisReplyTemplate from './CrisisReplyTemplate'
 
 interface PublishResult {
   ok: boolean
@@ -681,7 +682,7 @@ function StatusPanel({ status }: { status: SocialStatus }) {
           </p>
         )}
         {status.flagged.length > 0 ? (
-          <ul className="mt-2 max-h-48 space-y-1.5 overflow-y-auto">
+          <ul className="mt-2 max-h-80 space-y-1.5 overflow-y-auto">
             {status.flagged.map((f) => (
               <li
                 key={`${f.platform}:${f.commentId}`}
@@ -694,7 +695,10 @@ function StatusPanel({ status }: { status: SocialStatus }) {
                   {f.platform} · {f.at.slice(0, 16).replace('T', ' ')}
                 </span>
                 <p className="mt-0.5 text-stone-700">{f.excerpt}</p>
-                {f.permalink ? (
+                {f.category === 'crisis' ? (
+                  // 위기 댓글 — 봇은 답하지 않는다. 사람이 올릴 988 안내 문구 + 댓글 열기.
+                  <CrisisReplyTemplate permalink={f.permalink} />
+                ) : f.permalink ? (
                   <a
                     href={f.permalink}
                     target="_blank"
