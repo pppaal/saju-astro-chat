@@ -5,9 +5,11 @@
  * 한 테이블에 쌓는다. 예전엔 무료 퍼널 비콘이 서버 인메모리 카운터(recordCounter)에만
  * 남아 재시작마다 사라졌고, 결제 길목 단계는 아예 기록되지 않았다.
  *
- * self-heal: 마이그레이션이 phantom-apply 로 빠진 DB 에서도 이벤트를 잃지 않도록,
- * 테이블이 없으면(P2021/42P01) 라이브 커넥션으로 CREATE TABLE IF NOT EXISTS 를 한 번
- * 실행하고(프로세스당 1회, 동시 요청은 같은 Promise 공유) 재시도한다. 같은 DDL 이
+ * self-heal: 마이그레이션이 phantom-apply 로 빠진 DB 대비로, 테이블이 없으면(P2021/42P01)
+ * CREATE TABLE IF NOT EXISTS 를 실행한다(프로세스당 1회 성공, 동시 요청은 같은 Promise 공유).
+ * 단 DDL 은 어드민 화면의 집계(loadFunnelEventDaily)에서만 돌린다 — 로그인 없는 공개 비콘
+ * (recordFunnelEvent ← /api/track/event·/api/track/funnel)은 테이블이 없으면 그냥 건너뛴다
+ * (track/visit 과 같은 원칙: 스키마는 schema-verify·어드민 self-heal 이 만든다). 같은 DDL 이
  * prisma/migrations/20261210114000_funnel_event 와 scripts/prisma-schema-verify.js 에 있다.
  *
  * 집계는 미국 동부(America/New_York) 달력일 — 어드민 방문자 화면의 출처별 방문과 같은 경계.
@@ -50,7 +52,6 @@ type WriteClient = {
       select: { id: true }
     }) => PromiseLike<unknown>
   }
-  $executeRawUnsafe: (query: string) => PromiseLike<unknown>
 }
 type ReadClient = {
   $queryRaw: <T = unknown>(query: Prisma.Sql) => PromiseLike<T>
@@ -66,8 +67,13 @@ export function isMissingTableError(err: unknown): boolean {
 }
 
 let healPromise: Promise<boolean> | null = null
+/** 공개 쓰기 경로의 '테이블 없음' 로그는 프로세스당 1회만(비콘마다 로그를 쌓지 않게). */
+let missingTableLogged = false
 
-/** CREATE TABLE IF NOT EXISTS — 프로세스당 1회(성공 시). 실패하면 다음 호출이 다시 시도. */
+/**
+ * CREATE TABLE IF NOT EXISTS — 프로세스당 1회(성공 시). 실패하면 다음 호출이 다시 시도.
+ * 어드민 경로(loadFunnelEventDaily)에서만 부른다 — 공개 비콘에서 DDL 을 돌리지 않는다.
+ */
 export function ensureFunnelEventTable(db: {
   $executeRawUnsafe: (q: string) => PromiseLike<unknown>
 }): Promise<boolean> {
@@ -90,6 +96,7 @@ export function ensureFunnelEventTable(db: {
 /** 테스트 전용 — self-heal 메모 초기화. */
 export function __resetFunnelEventHealForTests(): void {
   healPromise = null
+  missingTableLogged = false
 }
 
 /** pathname 만, 200자 제한. 쿼리·해시는 버린다(생년월일 등이 실릴 수 있음). */
@@ -101,7 +108,8 @@ export function sanitizeEventPath(raw: unknown): string | null {
 
 /**
  * 이벤트 1건 저장. best-effort — 실패해도 throw 하지 않고 false.
- * 테이블이 없으면 self-heal 후 한 번 재시도.
+ * 공개 비콘 경로라 DDL 은 돌리지 않는다: 테이블이 없으면 false(로그는 프로세스당 1회 warn).
+ * 테이블은 마이그레이션·schema-verify·어드민 화면 self-heal(loadFunnelEventDaily)이 만든다.
  */
 export async function recordFunnelEvent(db: WriteClient, row: FunnelEventRow): Promise<boolean> {
   const data: Prisma.FunnelEventCreateInput = {
@@ -116,13 +124,12 @@ export async function recordFunnelEvent(db: WriteClient, row: FunnelEventRow): P
     await db.funnelEvent.create({ data, select: { id: true } })
     return true
   } catch (err) {
-    if (isMissingTableError(err) && (await ensureFunnelEventTable(db))) {
-      try {
-        await db.funnelEvent.create({ data, select: { id: true } })
-        return true
-      } catch (retryErr) {
-        err = retryErr
+    if (isMissingTableError(err)) {
+      if (!missingTableLogged) {
+        missingTableLogged = true
+        logger.warn('[funnelEvent] table missing — writes skipped until migration/admin self-heal')
       }
+      return false
     }
     logger.warn('[funnelEvent] write skipped', { code: (err as { code?: string })?.code })
     return false

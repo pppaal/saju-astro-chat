@@ -72,7 +72,7 @@ export const POST = withApiMiddleware(
     const inApp = detectSocialInApp(ua)
     if (inApp !== 'none') meta.inApp = inApp
 
-    // best-effort — DB 쓰기 실패(테이블 부재 포함, self-heal 시도 후)도 200 으로 흡수.
+    // best-effort — DB 쓰기 실패(테이블 부재 포함 — 공개 경로라 DDL 없이 건너뜀)도 200 으로 흡수.
     const ok = await recordFunnelEvent(prisma, {
       type: body.type,
       visitorId: dailyVisitorHash(context.ip || 'unknown', ua),

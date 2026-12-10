@@ -1,5 +1,5 @@
 /**
- * FunnelEvent 저장·집계 — self-heal(테이블 부재 시 생성 후 재시도), 경로 정제,
+ * FunnelEvent 저장·집계 — 공개 쓰기 경로는 DDL 없이 건너뜀, 어드민 집계만 self-heal, 경로 정제,
  * ET 하루 단위 집계(주입 now).
  */
 
@@ -11,6 +11,7 @@ vi.mock('@/lib/logger', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }))
 
+import { logger } from '@/lib/logger'
 import {
   FUNNEL_EVENT_DDL,
   isMissingTableError,
@@ -78,24 +79,20 @@ describe('recordFunnelEvent', () => {
     })
   })
 
-  it('self-heals a missing table once and retries the write', async () => {
+  // 공개 비콘(로그인 없음) 경로 — 테이블이 없어도 DDL 을 돌리지 않고, 로그도 프로세스당 1회만.
+  it('never runs DDL from the public write path: a missing table returns false', async () => {
     const db = writeDb()
-    db.funnelEvent.create.mockRejectedValueOnce(missingTable())
-    const ok = await recordFunnelEvent(db, {
-      type: 'login_prompt_shown',
-      meta: { context: 'tarot' },
-    })
-    expect(ok).toBe(true)
-    expect(db.$executeRawUnsafe).toHaveBeenCalledTimes(FUNNEL_EVENT_DDL.length)
-    expect(String(db.$executeRawUnsafe.mock.calls[0][0])).toContain(
-      'CREATE TABLE IF NOT EXISTS "FunnelEvent"'
-    )
-    expect(db.funnelEvent.create).toHaveBeenCalledTimes(2)
-
-    // 같은 프로세스에선 다시 DDL 을 돌리지 않는다.
-    db.funnelEvent.create.mockRejectedValueOnce(missingTable())
-    await recordFunnelEvent(db, { type: 'login_prompt_shown' })
-    expect(db.$executeRawUnsafe).toHaveBeenCalledTimes(FUNNEL_EVENT_DDL.length)
+    db.funnelEvent.create.mockRejectedValue(missingTable())
+    await expect(
+      recordFunnelEvent(db, { type: 'login_prompt_shown', meta: { context: 'tarot' } })
+    ).resolves.toBe(false)
+    await expect(recordFunnelEvent(db, { type: 'checkout_started' })).resolves.toBe(false)
+    await expect(recordFunnelEvent(db, { type: 'checkout_started' })).resolves.toBe(false)
+    expect(db.$executeRawUnsafe).not.toHaveBeenCalled()
+    expect(db.funnelEvent.create).toHaveBeenCalledTimes(3)
+    // 비콘마다 로그를 쌓지 않는다(warn 1회, error·Sentry 없음).
+    expect(vi.mocked(logger.warn)).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(logger.error)).not.toHaveBeenCalled()
   })
 
   it('never throws: other DB errors return false without running DDL', async () => {
@@ -105,11 +102,11 @@ describe('recordFunnelEvent', () => {
     expect(db.$executeRawUnsafe).not.toHaveBeenCalled()
   })
 
-  it('returns false when the heal itself fails', async () => {
+  it('writes again once the table exists (after the admin self-heal)', async () => {
     const db = writeDb()
-    db.funnelEvent.create.mockRejectedValue(missingTable())
-    db.$executeRawUnsafe.mockRejectedValueOnce(new Error('permission denied'))
+    db.funnelEvent.create.mockRejectedValueOnce(missingTable())
     await expect(recordFunnelEvent(db, { type: 'checkout_started' })).resolves.toBe(false)
+    await expect(recordFunnelEvent(db, { type: 'checkout_started' })).resolves.toBe(true)
   })
 })
 
