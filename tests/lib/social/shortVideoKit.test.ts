@@ -31,6 +31,7 @@ import {
   loadShortVideoKit,
   planShortVideo,
   renderShortVideo,
+  SHORT_VIDEO_CTA,
 } from '@/lib/social/shortVideoKit'
 import {
   BEAT_MAX_WORDS,
@@ -39,6 +40,8 @@ import {
   CAROUSEL_CTA_HEADING,
   REEL_SECONDS_MAX,
   REEL_SECONDS_MIN,
+  textProblem,
+  validateBeats,
 } from '@/lib/social/visuals'
 
 const BASE = 'https://destinypal.com'
@@ -80,7 +83,7 @@ describe('deriveBeats (deterministic, no LLM)', () => {
     expect(b.length).toBeGreaterThanOrEqual(BEATS_MIN)
     expect(b.length).toBeLessThanOrEqual(BEATS_MAX)
     expect(b[0].text).toBe('A Water-Rat day rewards quiet planning')
-    expect(b[b.length - 1].text).toBe(CAROUSEL_CTA_HEADING)
+    expect(b[b.length - 1].text).toBe(SHORT_VIDEO_CTA)
     for (const beat of b) {
       expect(beat.text.split(' ').filter(Boolean).length).toBeLessThanOrEqual(BEAT_MAX_WORDS)
       expect(beat.text).not.toMatch(/https?:|#/)
@@ -110,6 +113,64 @@ describe('deriveBeats (deterministic, no LLM)', () => {
     expect(texts).toContain('Rat opens the twelve branches')
   })
 
+  it('ends on the platform-neutral CTA (TikTok and Shorts both have a profile link), shown longest', () => {
+    expect(SHORT_VIDEO_CTA).toBe('free reading — link on profile')
+    expect(SHORT_VIDEO_CTA).not.toMatch(/\bbio\b/)
+    expect(textProblem(SHORT_VIDEO_CTA)).toBeNull()
+    const b = deriveBeats(draft('cta'))!
+    const cta = b[b.length - 1]
+    expect(cta.text).toBe(SHORT_VIDEO_CTA)
+    for (const beat of b.slice(0, -1)) expect(cta.seconds).toBeGreaterThan(beat.seconds)
+    expect(cta.seconds).toBeGreaterThanOrEqual(2.2)
+  })
+
+  it('strips emoji leftovers (VS16, ZWJ, skin tone) instead of drawing them on a frame', () => {
+    const b = deriveBeats(draft('emoji', { hook: 'Rest today ❤️' }))!
+    expect(b[0].text).toBe('Rest today')
+    expect(b[0].text).not.toMatch(/[\u200d\ufe0f\u{1f3fb}-\u{1f3ff}]/u)
+    const zwj = deriveBeats(draft('zwj', { hook: 'Quiet planning wins 👩‍💻 today' }))!
+    expect(zwj[0].text).toBe('Quiet planning wins today')
+    const tone = deriveBeats(draft('tone', { hook: 'Wave hello 👋🏽 to the Rat' }))!
+    expect(tone[0].text).toBe('Wave hello to the Rat')
+  })
+
+  it('does not split after abbreviations or initials (no one-word "Mr." frame)', () => {
+    const b = deriveBeats(draft('abbr', { hook: 'Mr. Rat says hi' }))!
+    expect(b[0].text).toBe('Mr. Rat says hi')
+    expect(b.map((x) => x.text)).not.toContain('Mr.')
+    const caption = deriveBeats(
+      draft('abbr2', {
+        variants: [
+          {
+            platform: 'instagram',
+            caption:
+              'Water days favor listening, e.g. a slow walk. Rat opens the twelve branches. It marks a new cycle.',
+            hashtags: [],
+          },
+        ],
+      })
+    )!
+    const texts = caption.map((x) => x.text)
+    expect(texts).not.toContain('Water days favor listening, e.g.')
+    expect(texts).toContain('Water days favor listening, e.g. a slow walk.')
+  })
+
+  it('keeps the original clause separator when a long line is split (a colon stays a colon)', () => {
+    const b = deriveBeats(
+      draft('colon', { hook: 'Water-Rat day: listen first, then act on what you hear today' })
+    )!
+    expect(b[0].text).toBe('Water-Rat day: listen first')
+    expect(b[1].text).toBe('then act on what you hear today')
+    const dash = deriveBeats(
+      draft('dash', { hook: 'Water-Rat day — listen first, then act on what you hear today' })
+    )!
+    expect(dash[0].text).toBe('Water-Rat day — listen first')
+    const semi = deriveBeats(
+      draft('semi', { hook: 'Slow down today; listen first, then act on what you hear' })
+    )!
+    expect(semi[0].text).toBe('Slow down today; listen first')
+  })
+
   it('returns null when there is not enough clean text for 4 beats', () => {
     expect(
       deriveBeats(
@@ -133,6 +194,38 @@ describe('planShortVideo', () => {
     ]
     const plan = planShortVideo(draft('e', { beats }))
     expect(plan).toMatchObject({ kind: 'kinetic', beatsSource: 'draft' })
+  })
+
+  it('swaps the stored IG CTA ("link in bio") for the profile CTA and makes it the longest line', () => {
+    const beats = [
+      { text: 'Your 2027 starts at Ipchun', seconds: 2.2 },
+      { text: 'Feb 4 in Korea', seconds: 2 },
+      { text: 'Not on January 1', seconds: 2 },
+      { text: CAROUSEL_CTA_HEADING, seconds: 1.6 },
+    ]
+    const plan = planShortVideo(draft('e2', { beats }))
+    if (plan.kind !== 'kinetic') throw new Error('expected kinetic')
+    expect(plan.beats.map((b) => b.text)).toEqual([
+      'Your 2027 starts at Ipchun',
+      'Feb 4 in Korea',
+      'Not on January 1',
+      SHORT_VIDEO_CTA,
+    ])
+    const cta = plan.beats[3].seconds
+    for (const b of plan.beats.slice(0, 3)) expect(cta).toBeGreaterThan(b.seconds)
+    expect(validateBeats(plan.beats)).toEqual(plan.beats)
+  })
+
+  it('leaves stored beats without a CTA as they are', () => {
+    const beats = [
+      { text: 'Your 2027 starts at Ipchun', seconds: 2 },
+      { text: 'Feb 4 in Korea', seconds: 2 },
+      { text: 'Not on January 1', seconds: 2 },
+      { text: 'Fire Goat year begins', seconds: 2 },
+    ]
+    const plan = planShortVideo(draft('e3', { beats }))
+    if (plan.kind !== 'kinetic') throw new Error('expected kinetic')
+    expect(plan.beats).toEqual(beats)
   })
 
   it('derives beats when none are stored, else falls back to the card (Ken Burns)', () => {

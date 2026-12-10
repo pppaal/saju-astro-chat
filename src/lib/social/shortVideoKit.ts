@@ -14,6 +14,9 @@
 //     검증(validateBeats — 8단어·60자·금지어·브랜드·URL 등)을 통과하면 키네틱 릴스
 //  3) 그것도 안 되면 카드 이미지 Ken Burns 릴스
 // 새 LLM 호출은 없다. 렌더는 저장하지 않는다(초안 videoUrl 을 바꾸면 IG 발행이 릴스로 바뀐다).
+// 키트 영상의 마지막 줄은 SHORT_VIDEO_CTA('link on profile') — 같은 파일이 틱톡·쇼츠 둘 다로
+// 가는데 유튜브엔 'bio' 가 없다. 저장 비트의 IG CTA('link in bio')도 키트 렌더에선 이 문구로
+// 바꾸고, 그 줄을 가장 길게 보여 준다(루프 직전 마지막 장면이자 유입을 만드는 유일한 줄).
 
 import { siteBaseUrl } from '@/lib/tarot/shareLink'
 import { publishableCardImage, socialBeatImageUrl } from './cardImageUrl'
@@ -32,6 +35,7 @@ import { renderCardReelMp4, renderKineticReelMp4 } from './video'
 import {
   BEAT_MAX_CHARS,
   BEAT_MAX_WORDS,
+  BEAT_SECONDS_MAX,
   BEATS_MAX,
   BEATS_MIN,
   CAROUSEL_CTA_HEADING,
@@ -45,9 +49,17 @@ export const KIT_KINETIC_TIMEOUT_MS = 120_000
 /** Ken Burns 렌더 제한 — 초안 크론과 같은 값. */
 export const KIT_KENBURNS_TIMEOUT_MS = 90_000
 
+/** 키트 영상(틱톡·쇼츠 공용)의 마지막 줄 — 두 플랫폼 모두 프로필에 링크가 있다. */
+export const SHORT_VIDEO_CTA = 'free reading — link on profile'
+/** CTA 줄 최소 노출(초) — 다른 줄보다 짧으면 안 된다(검증이 8~12초로 비례 조정할 수 있다). */
+const SHORT_VIDEO_CTA_SECONDS = 2.4
+
 /* ===================== 결정론 비트 ===================== */
 
 const EMOJI_RE = /\p{Extended_Pictographic}/gu
+// 이모지를 지워도 남는 보이지 않는 조각 — ZWJ, 변형 선택자(FE0E/FE0F), 키캡(20E3), 피부색(1F3FB–1F3FF),
+// 태그 문자(E0020–E007F). 남겨 두면 'Rest today ❤️' 가 'Rest today ️' 로 공개 프레임에 그려진다.
+const EMOJI_LEFTOVER_RE = /[\u200d\ufe0e\ufe0f\u20e3\u{1f3fb}-\u{1f3ff}\u{e0020}-\u{e007f}]/gu
 
 function words(s: string): number {
   return s.split(' ').filter(Boolean).length
@@ -57,11 +69,12 @@ function fitsBeat(s: string): boolean {
   return s.length > 0 && words(s) <= BEAT_MAX_WORDS && Array.from(s).length <= BEAT_MAX_CHARS
 }
 
-/** 한 줄 정리 — 해시태그·이모지·제어문자 제거, 공백 접기, 끝의 쉼표·대시 제거. */
+/** 한 줄 정리 — 해시태그·이모지(남는 보이지 않는 조각까지)·제어문자 제거, 공백 접기, 끝의 쉼표·대시 제거. */
 function cleanBeatText(s: string): string {
   return s
     .replace(/(^|\s)#[\p{L}\p{N}_]+/gu, '$1')
     .replace(EMOJI_RE, '')
+    .replace(EMOJI_LEFTOVER_RE, '')
     .replace(/[\u0000-\u001f\u007f]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
@@ -69,40 +82,65 @@ function cleanBeatText(s: string): string {
     .trim()
 }
 
+// 절 경계 — 쉼표·세미콜론·콜론(뒤에 공백), 앞뒤 공백 있는 대시. 캡처해서 원래 구분자를 다시 붙인다.
+const CLAUSE_SPLIT_RE = /(\s*[,;:—–]\s+|\s+[—–]\s*)/
+
+/** 절 구분자 원형 — ', ' · ': ' · '; ' · ' — '. 쉼표로 바꿔 끼우면 줄의 뜻이 달라질 수 있다. */
+function clauseJoiner(sep: string): string {
+  const c = sep.trim()
+  return c === '—' || c === '–' ? ` ${c} ` : `${c} `
+}
+
 /**
  * 문장 → 비트 줄들. 8단어·60자 안이면 한 줄. 넘으면 절 경계(, ; : — –)에서 나눠 앞에서부터
- * 붙일 수 있는 만큼 붙인다. 그래도 넘는 조각이 있으면 null(단어 중간 끊기 대신 버린다).
+ * 붙일 수 있는 만큼 붙인다 — 붙일 때는 원래 구분자 그대로(콜론이 쉼표가 되지 않게). 그래도 넘는
+ * 조각이 있으면 null(단어 중간 끊기 대신 버린다).
  */
 function sentenceToBeats(sentence: string): string[] | null {
   const s = cleanBeatText(sentence)
   if (!s) return null
   if (fitsBeat(s)) return [s]
-  const parts = s
-    .split(/\s*[,;:—–]\s+|\s+[—–]\s*/)
-    .map(cleanBeatText)
-    .filter(Boolean)
+  const tokens = s.split(CLAUSE_SPLIT_RE)
+  const parts: Array<{ text: string; joiner: string }> = []
+  for (let i = 0; i < tokens.length; i += 2) {
+    const text = cleanBeatText(tokens[i])
+    if (!text) continue
+    parts.push({ text, joiner: i > 0 ? clauseJoiner(tokens[i - 1]) : '' })
+  }
   if (parts.length < 2) return null
   const out: string[] = []
   let cur = ''
   for (const part of parts) {
-    if (!fitsBeat(part)) return null
-    const joined = cur ? `${cur}, ${part}` : part
+    if (!fitsBeat(part.text)) return null
+    const joined = cur ? `${cur}${part.joiner || ', '}${part.text}` : part.text
     if (fitsBeat(joined)) cur = joined
     else {
       out.push(cur)
-      cur = part
+      cur = part.text
     }
   }
   if (cur) out.push(cur)
   return out
 }
 
+// 문장 끝이 아닌 마침표 — 흔한 약어(Mr. Dr. St. vs. e.g. i.e.)와 이니셜(J. · U.S.). 여기서 나누면
+// 'Mr.' 한 단어짜리 비트가 생긴다.
+const ABBREVIATION_END_RE = /(?:^|[\s(.])(?:Mr|Mrs|Ms|Dr|St|Jr|Sr|vs|e\.g|i\.e|[A-Z])\.$/
+
 function sentencesOf(text: string): string[] {
-  return (text || '')
-    .split(/\r?\n/)
-    .flatMap((line) => line.split(/(?<=[.!?])\s+/))
-    .map((s) => s.trim())
-    .filter(Boolean)
+  const out: string[] = []
+  for (const line of (text || '').split(/\r?\n/)) {
+    let cur = ''
+    for (const piece of line.split(/(?<=[.!?])\s+/)) {
+      cur = cur ? `${cur} ${piece}` : piece
+      if (!ABBREVIATION_END_RE.test(cur.trim())) {
+        out.push(cur)
+        cur = ''
+      }
+    }
+    if (cur) out.push(cur)
+  }
+  return out.map((s) => s.trim()).filter(Boolean)
 }
 
 /** 비트 노출 초(검증 전) — 단어가 많을수록 길게. validateBeats 가 합을 8~12초로 맞춘다. */
@@ -112,7 +150,7 @@ function beatSeconds(text: string): number {
 
 /**
  * 초안 텍스트 → 키네틱 비트 4~6개(결정론) 또는 null. 후크(1~2줄, 필수) → IG 캡션 문장들
- * (규칙 위반·링크·"link in bio" 문장은 건너뜀) → 마지막 "free reading — link in bio".
+ * (규칙 위반·링크·"link in bio" 문장은 건너뜀) → 마지막 SHORT_VIDEO_CTA(가장 긴 줄).
  * 결과는 validateBeats(초안 크론과 같은 검증)를 통과한 것만.
  */
 export function deriveBeats(d: SocialPostDraft): SocialReelBeat[] | null {
@@ -139,8 +177,29 @@ export function deriveBeats(d: SocialPostDraft): SocialReelBeat[] | null {
     }
   }
   if (lines.length < BEATS_MIN - 1) return null
-  lines.push(CAROUSEL_CTA_HEADING)
-  return validateBeats(lines.map((text) => ({ text, seconds: beatSeconds(text) })))
+  const content = lines.map((text) => ({ text, seconds: beatSeconds(text) }))
+  return validateBeats([...content, { text: SHORT_VIDEO_CTA, seconds: ctaSeconds(content) }])
+}
+
+/** CTA 줄 노출(초) — 2.4초 이상, 다른 줄 중 가장 긴 것보다 0.2초 길게(3초 상한). */
+function ctaSeconds(content: readonly SocialReelBeat[]): number {
+  const longest = Math.max(0, ...content.map((b) => b.seconds))
+  return Math.min(BEAT_SECONDS_MAX, Math.max(SHORT_VIDEO_CTA_SECONDS, longest + 0.2))
+}
+
+/**
+ * 저장 비트(IG 릴스용) → 키트 렌더용. 마지막 줄이 IG CTA 면 SHORT_VIDEO_CTA 로 바꾸고 가장 길게.
+ * 길이 조정이 검증(8~12초, 줄당 1.2~3초)에 안 맞으면 문구만 바꾼다. CTA 가 없으면 그대로.
+ */
+function forShortVideo(beats: SocialReelBeat[]): SocialReelBeat[] {
+  const last = beats[beats.length - 1]
+  if (!last || (last.text !== CAROUSEL_CTA_HEADING && last.text !== SHORT_VIDEO_CTA)) return beats
+  const content = beats.slice(0, -1)
+  return (
+    validateBeats([...content, { text: SHORT_VIDEO_CTA, seconds: ctaSeconds(content) }]) ??
+    validateBeats([...content, { text: SHORT_VIDEO_CTA, seconds: last.seconds }]) ??
+    beats
+  )
 }
 
 /* ===================== 계획 ===================== */
@@ -161,7 +220,7 @@ function kenBurnsCard(d: SocialPostDraft): string | null {
 /** 즉석 렌더 계획 — 저장된 비트 → 결정론 비트 → Ken Burns → 없음. */
 export function planShortVideo(d: SocialPostDraft): ShortVideoPlan {
   const stored = d.beats?.length ? validateBeats(d.beats) : null
-  if (stored) return { kind: 'kinetic', beats: stored, beatsSource: 'draft' }
+  if (stored) return { kind: 'kinetic', beats: forShortVideo(stored), beatsSource: 'draft' }
   const derived = deriveBeats(d)
   if (derived) return { kind: 'kinetic', beats: derived, beatsSource: 'derived' }
   if (kenBurnsCard(d)) return { kind: 'kenburns' }

@@ -192,7 +192,10 @@ export const REEL_SECONDS_MAX = 12
 const BRAND_OR_PERSON_RE =
   /\b(?:instagram|insta|tiktok|facebook|youtube|snapchat|twitter|netflix|spotify|starbucks|disney|nike|iphone|chatgpt|openai|co-star|costar|celebrit(?:y|ies)|influencers?|selfies?|(?:photo|picture|image)s? of)\b/i
 const HANGUL_RE = /[ᄀ-ᇿ㄰-㆏가-힯]/
-const EMOJI_RE = /\p{Extended_Pictographic}/u
+// 그림 이모지 + 이모지를 지워도 남는 보이지 않는 조각(ZWJ·변형 선택자·키캡·피부색·태그 문자) —
+// 남으면 공개 프레임에 빈칸/깨진 글자로 그려진다. 키캡 이모지는 숫자 + FE0F + 20E3 라 앞 규칙만으론 못 잡는다.
+const EMOJI_RE =
+  /[\p{Extended_Pictographic}\u200d\ufe0e\ufe0f\u20e3\u{1f3fb}-\u{1f3ff}\u{e0020}-\u{e007f}]/u
 const HANDLE_RE = /(^|[^\p{L}\p{N}_])@[\p{L}\p{N}_]/u
 const HASHTAG_RE = /#[\p{L}\p{N}_]/u
 const INCOMPLETE_END_RE = /(…|\.\.\.|[,;:—–-])\s*$/

@@ -580,6 +580,17 @@ describe('validateBeats', () => {
     expect(validateBeats(b(['you are doomed', 'b', 'c', 'd']))).toBeNull()
     expect(validateBeats(null)).toBeNull()
   })
+
+  it('이모지를 지워도 남는 보이지 않는 조각(변형 선택자·ZWJ·키캡·피부색)도 이모지로 거절', () => {
+    const b = (first: string) => ({
+      beats: [first, 'b', 'c', 'd'].map((text) => ({ text, seconds: 2.5 })),
+    })
+    expect(validateBeats(b('Rest today \ufe0f'))).toBeNull()
+    expect(validateBeats(b('Step 1\ufe0f\u20e3 first'))).toBeNull()
+    expect(validateBeats(b('Breathe\u200d slowly'))).toBeNull()
+    expect(validateBeats(b('Wave \u{1f3fd} hello'))).toBeNull()
+    expect(validateBeats(b('Rest today'))).not.toBeNull()
+  })
 })
 
 /* ===================== 프롬프트 ===================== */
