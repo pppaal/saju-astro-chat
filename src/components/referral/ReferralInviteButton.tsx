@@ -5,9 +5,11 @@
  * (/?ref=CODE)를 바로 공유하게 한다. 공유 버튼(결과 자랑)과 달리 이건 "친구
  * 데려오면 둘 다 크레딧" 동기를 노출하는 자리다.
  *
- * 로그인 유저만 코드가 있으므로 비로그인 시엔 렌더하지 않는다(게스트는 이미
- * 결과 공유 버튼으로 바이럴에 기여). 보상은 친구의 첫 결제 시 지급(서버 정책)
- * 이라 카피도 그대로 정직하게 적는다.
+ * 추천 코드는 로그인 유저만 있으므로, 게스트(무료 결과의 대부분)에게는 "로그인하면
+ * 초대 링크를 받아요" 버튼 + 같은 보상 규칙을 보여 준다(로그인 이유 하나 더). 보상은
+ * 친구가 내 링크로 새로 가입하고(/api/referral/link: 신규 가입자만) 첫 결제를 할 때
+ * 지급(referralService.grantReferralRewardOnFirstPurchase)이라 카피도 그대로 적는다.
+ * 액수는 rewards.ts(SSOT). 추천 로직 자체는 건드리지 않는다.
  */
 
 import { useCallback, useRef, useState } from 'react'
@@ -17,9 +19,32 @@ import { apiFetch } from '@/lib/api'
 import { trackFunnel } from '@/lib/metrics/trackFunnel'
 import { logger } from '@/lib/logger'
 import { REFERRER_CREDITS, REFEREE_CREDITS } from '@/lib/referral/rewards'
+import { useOptionalLoginModal } from '@/contexts/LoginModalContext'
+import { buildSignInUrl } from '@/lib/auth/signInUrl'
+
+const BUTTON_STYLE = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 8,
+  padding: '11px 22px',
+  borderRadius: 999,
+  background: 'rgba(212,181,114,0.12)',
+  color: '#d4b572',
+  border: '1px solid rgba(212,181,114,0.4)',
+  fontSize: 14,
+  fontWeight: 700,
+} as const
+
+const RULE_STYLE = {
+  fontSize: 11.5,
+  lineHeight: 1.5,
+  color: '#9aa3b8',
+  textAlign: 'center',
+} as const
 
 export function ReferralInviteButton({ isKo }: { isKo: boolean }) {
   const { status } = useSession()
+  const loginModal = useOptionalLoginModal()
   const [phase, setPhase] = useState<'idle' | 'creating' | 'copied'>('idle')
   const [error, setError] = useState<string | null>(null)
   const busyRef = useRef(false)
@@ -72,8 +97,34 @@ export function ReferralInviteButton({ isKo }: { isKo: boolean }) {
     }
   }, [isKo])
 
-  // 비로그인 유저는 추천 코드가 없으므로 노출하지 않는다.
-  if (status !== 'authenticated') return null
+  // 세션 확인 중엔 아무것도 그리지 않는다(게스트 안내가 깜빡였다 사라지는 것 방지).
+  if (status === 'loading') return null
+
+  // 게스트 — 추천 코드가 없으니 로그인 버튼 + 실제 보상 규칙. 로그인 후엔 지금 보던
+  // 결과 페이지(쿼리 포함)로 돌아와 초대 버튼을 바로 쓴다.
+  if (status !== 'authenticated') {
+    const handleSignIn = () => {
+      const here =
+        typeof window !== 'undefined'
+          ? `${window.location.pathname}${window.location.search}`
+          : undefined
+      if (loginModal) loginModal.showLogin(here)
+      else if (typeof window !== 'undefined') window.location.href = buildSignInUrl(here)
+    }
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+        <button type="button" onClick={handleSignIn} style={{ ...BUTTON_STYLE, cursor: 'pointer' }}>
+          <Gift className="w-4 h-4" />
+          {isKo ? '로그인하고 내 초대 링크 받기' : 'Sign in to get your invite link'}
+        </button>
+        <p style={RULE_STYLE}>
+          {isKo
+            ? `친구가 내 링크로 가입해 첫 결제를 하면 나 +${REFERRER_CREDITS} · 친구 +${REFEREE_CREDITS} 크레딧.`
+            : `When a friend signs up with your link and makes their first purchase: you +${REFERRER_CREDITS}, they +${REFEREE_CREDITS} credits.`}
+        </p>
+      </div>
+    )
+  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
@@ -81,19 +132,7 @@ export function ReferralInviteButton({ isKo }: { isKo: boolean }) {
         type="button"
         onClick={() => void handleInvite()}
         disabled={phase === 'creating'}
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: 8,
-          padding: '11px 22px',
-          borderRadius: 999,
-          background: 'rgba(212,181,114,0.12)',
-          color: '#d4b572',
-          border: '1px solid rgba(212,181,114,0.4)',
-          fontSize: 14,
-          fontWeight: 700,
-          cursor: phase === 'creating' ? 'wait' : 'pointer',
-        }}
+        style={{ ...BUTTON_STYLE, cursor: phase === 'creating' ? 'wait' : 'pointer' }}
       >
         {phase === 'creating' ? (
           <Loader2 className="w-4 h-4 animate-spin" />
@@ -110,7 +149,7 @@ export function ReferralInviteButton({ isKo }: { isKo: boolean }) {
             ? `친구 초대하고 ${REFERRER_CREDITS} 크레딧 받기`
             : `Invite a friend, earn ${REFERRER_CREDITS} credits`}
       </button>
-      <p style={{ fontSize: 11.5, lineHeight: 1.5, color: '#9aa3b8', textAlign: 'center' }}>
+      <p style={RULE_STYLE}>
         {isKo
           ? `친구가 첫 결제하면 나 +${REFERRER_CREDITS} · 친구 +${REFEREE_CREDITS} 크레딧.`
           : `When your friend makes their first purchase: you +${REFERRER_CREDITS}, they +${REFEREE_CREDITS} credits.`}
