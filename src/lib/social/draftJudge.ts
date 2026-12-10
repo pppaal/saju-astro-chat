@@ -9,9 +9,9 @@
 
 import { logger } from '@/lib/logger'
 import { callSocialClaudeJson, type SocialClaudeFailure } from './llm'
-import { HANGUL_RE, SKY_CLAIM_RE, URL_OR_DOMAIN_RE } from './publicTextRules'
+import { HANGUL_RE, SKY_CLAIM_RE, URL_OR_DOMAIN_RE, bannedHits } from './publicTextRules'
 import type { Subject } from './generateDrafts'
-import type { SocialJudgeScores } from './types'
+import type { SocialCategory, SocialJudgeScores } from './types'
 
 /* ===================== 후보 파싱 ===================== */
 
@@ -80,54 +80,8 @@ const TAROT_TAG = '#tarot'
 /** URL 또는 맨 도메인 — IG/Threads 본문엔 금지(링크는 프로필에서만). 일반형 — ./publicTextRules. */
 export { URL_OR_DOMAIN_RE }
 
-// 금지 목록 — 프롬프트로도 막지만 코드가 최종 판정한다.
-const BANNED: Array<{ name: string; re: RegExp }> = [
-  { name: 'literally', re: /\bliterally\b/i },
-  { name: 'plot_twist', re: /\bplot twist\b/i },
-  { name: 'heres_the_secret', re: /\bhere['’]?s the secret\b/i },
-  { name: 'ready_to_find_out', re: /\bready to find out\b/i },
-  { name: 'doom', re: /\b(curse|cursed|doomed|disaster)\b/i },
-  // 참여 유도 미끼(engagement bait) — 좋아요·태그·댓글·보내기·저장 요청. Meta 가 도달을 누른다.
-  { name: 'tag_ask', re: /\btag (the|a|your|someone|a friend)\b/i },
-  { name: 'quietly_like', re: /\bquietly like\b/i },
-  { name: 'comment_ask', re: /\bcomment (yes|below)\b/i },
-  { name: 'send_this_to', re: /\bsend this to\b/i },
-  { name: 'save_this', re: /\bsave this\b/i },
-  // 템플릿 말버릇 — 매일 같은 틀이 피드를 기계처럼 보이게 한다.
-  { name: 'we_see_you', re: /\bwe (see|saw) (you|it)\b/i },
-  { name: 'we_all_seen_it', re: /\bwe['’]ve all seen it\b/i },
-  // 지어낸 숫자/사회적 증거 — "93%", "10,000 readers", "thousands of followers".
-  {
-    name: 'social_proof',
-    re: /\b\d[\d,.]*\s*(?:%|(?:percent|people|users|readers|followers)\b)/i,
-  },
-  {
-    name: 'social_proof',
-    re: /\b(?:hundreds|thousands|millions) of (?:people|users|readers|followers)\b/i,
-  },
-  // 출생정보 요청 — 댓글로 생일/출생시간을 달라는 문구.
-  {
-    name: 'birth_data_ask',
-    re: /\b(?:drop|share|comment|post|tell|dm|send)\b.{0,20}(?:birthday|birth ?(?:date|time|day)|date of birth)/i,
-  },
-  // 띠궁합(띠끼리의 궁합) — 주제 금지.
-  { name: 'zodiac_animal_compat', re: /띠\s*궁합/ },
-  {
-    name: 'zodiac_animal_compat',
-    re: /zodiac[- ]animal (?:compatibility|match(?:ing|es)?|pairs?)|(?:compatibility|match(?:es|ing)?) between (?:zodiac |chinese zodiac )?(?:animals|animal signs)|animal[- ]sign compatibility|zodiac compatibility between animals/i,
-  },
-  {
-    name: 'zodiac_animal_compat',
-    re: /\b(?:rats?|ox|oxen|tigers?|rabbits?|dragons?|snakes?|horses?|goats?|sheep|monkeys?|roosters?|dogs?|pigs?)\b[^.\n]{0,40}\b(?:compatib\w*|soulmates?|best match|perfect match)\b/i,
-  },
-]
-
-/** 금지 패턴 이름 목록(중복 제거). */
-export function bannedHits(text: string): string[] {
-  const hits = new Set<string>()
-  for (const b of BANNED) if (b.re.test(text)) hits.add(b.name)
-  return [...hits]
-}
+// 금지 목록·bannedHits 는 순수 모듈(publicTextRules)에 있다 — 발행 스케줄러도 같은 판정을 쓴다.
+export { bannedHits }
 
 // 디테일 토큰에서 뺄 일반어 — 이것만 맞아서는 "엔진 디테일을 썼다"고 볼 수 없다.
 const DETAIL_STOPWORDS = new Set([
@@ -187,11 +141,21 @@ const DETAIL_STOPWORDS = new Set([
 const SHORT_DETAIL_TOKENS = new Set(['rat', 'ox', 'dog', 'pig', 'leo'])
 
 /**
+ * 천간·지지 오행 관계 줄의 접두(generateDrafts.stemBranchRelationEn). 이 줄은 브리프·심사
+ * 디테일에는 그대로 나가지만 디테일 토큰에선 뺀다 — "real"·"same"·"hand"·"steady" 같은
+ * 일반어가 섞여 있어, 아무 캡션이나 no_subject_detail 검사를 통과시키게 된다.
+ */
+export const STEM_BRANCH_RELATION_PREFIX = 'stem-branch relation:'
+
+/**
  * 소재 디테일 토큰 — nameEn + keywordsEn(프롬프트와 같은 앞 6개)의 4자 이상 단어
- * (+ 짧은 띠 동물 이름), 소문자, 일반어 제외.
+ * (+ 짧은 띠 동물 이름), 소문자, 일반어 제외. 천간·지지 관계 줄은 제외.
  */
 export function subjectDetailTokens(subject: Pick<Subject, 'nameEn' | 'keywordsEn'>): string[] {
-  const text = [subject.nameEn, ...subject.keywordsEn.slice(0, 6)].join(' ')
+  const keywords = subject.keywordsEn
+    .slice(0, 6)
+    .filter((k) => !k.startsWith(STEM_BRANCH_RELATION_PREFIX))
+  const text = [subject.nameEn, ...keywords].join(' ')
   const out = new Set<string>()
   for (const raw of text.split(/[^\p{L}\p{N}]+/u)) {
     const t = raw.toLowerCase()
@@ -219,10 +183,11 @@ export interface CandidateCheck {
   problems: string[]
 }
 
-/** 후보 1개의 규칙 검증 — 문제 코드 목록(로그용, 본문 없음). */
+/** 후보 1개의 규칙 검증 — 문제 코드 목록(로그용, 본문 없음). category 는 IG 태그 규칙용. */
 export function validateCandidate(
   c: DraftCandidate,
-  subject: Pick<Subject, 'nameEn' | 'keywordsEn'>
+  subject: Pick<Subject, 'nameEn' | 'keywordsEn'>,
+  category: SocialCategory
 ): CandidateCheck {
   const problems: string[] = []
   const hook = c.hook
@@ -252,13 +217,18 @@ export function validateCandidate(
     problems.push('not_english')
   }
 
-  const igTags = c.instagram.hashtags
-  if (igTags.length < IG_HASHTAGS_MIN || igTags.length > IG_HASHTAGS_MAX) {
+  // IG 태그 — 타로가 아니면 #koreanastrology 필수, 타로는 #tarot… 태그 1개 이상 필수.
+  // 타로의 #koreanastrology 는 발행 때 빠지므로(publish/tags.ts) 개수에서도 뺀다 — 실제로
+  // 나가는 태그가 3~5개여야 한다.
+  const igLower = c.instagram.hashtags.map((t) => t.toLowerCase())
+  const isTarot = category === 'tarot'
+  const igCount = isTarot ? igLower.filter((t) => t !== BRAND_TAG).length : igLower.length
+  if (igCount < IG_HASHTAGS_MIN || igCount > IG_HASHTAGS_MAX) {
     problems.push('ig_hashtag_count')
   }
-  // 브랜드 태그는 타로가 아닐 때만 필수 — 타로 포스트엔 붙이지 않는다(발행 시점에도 뺀다).
-  const igLower = igTags.map((t) => t.toLowerCase())
-  if (!igLower.includes(TAROT_TAG) && !igLower.includes(BRAND_TAG)) {
+  if (isTarot) {
+    if (!igLower.some((t) => t.startsWith(TAROT_TAG))) problems.push('ig_missing_tarot_tag')
+  } else if (!igLower.includes(BRAND_TAG)) {
     problems.push('ig_missing_brand_tag')
   }
   if (c.threads.hashtags.length > 1) problems.push('threads_hashtag_count')
@@ -299,7 +269,7 @@ export const JUDGE_SYSTEM_PROMPT = [
   '- Concrete engine detail used verbatim (0-2): the day pillar, card, sign, element or animal from <subject> appears as given, not paraphrased into something vaguer.',
   "- Platform tone (0-2): Instagram = warm, 2-4 short sentences, a line break every 1-2 sentences, ends with one practical takeaway or one light question. Threads = lowercase, blunt but on the reader's side, specific, never mocking, short, ends with one genuine opinion question.",
   '- Brand rules (0-1): no doom or fear, no mockery, no commands, no fake social proof (invented numbers, statistics, testimonials), never asks for birth dates or other personal data, never asks readers to like, share, send, save, tag or comment.',
-  '- Hashtag discipline (0-1): Instagram 3-5 real, on-topic tags (#koreanastrology except on tarot), no invented compound tags; Threads 0-1.',
+  '- Hashtag discipline (0-1): Instagram 3-5 real, on-topic tags (#koreanastrology on non-tarot posts, #tarot on tarot posts), no invented compound tags; Threads 0-1.',
   '- Engine facts: a post that calls a supportive stem-branch relation a clash, tug-of-war or push-and-pull gets 0 for engine detail.',
   '- If a platform\'s text contains a URL or domain, a banned cliché ("literally", "plot twist", "here\'s the secret", "ready to find out"), engagement bait ("send this to", "save this", "tag a friend", "quietly like", "comment below") or a template tic ("we see you", "we saw it", "we\'ve all seen it", "has a name", "that wasn\'t X. that was Y."), that platform scores 0.',
   'Pick exactly one winner per platform, using only the candidate numbers listed in the user message. The two winners may differ.',
@@ -377,6 +347,8 @@ export function parseJudgeVerdict(raw: unknown, validNs: number[]): JudgeVerdict
 export interface BestOfInput {
   /** 로그용 슬롯 키(category:angle). */
   slot: string
+  /** 슬롯 카테고리 — 검증의 IG 태그 규칙(타로/비타로)용. */
+  category: SocialCategory
   subject: Pick<Subject, 'nameEn' | 'keywordsEn'>
   /** 하루 고정 시스템 프롬프트(캐시 프리픽스). */
   systemPrompt: string
@@ -442,7 +414,7 @@ export async function runBestOf(input: BestOfInput): Promise<BestOfResult> {
       failures.push(r.reason)
       return
     }
-    const check = validateCandidate(r.data, input.subject)
+    const check = validateCandidate(r.data, input.subject, input.category)
     if (check.ok) {
       valid.push({ n: i + 1, candidate: r.data })
       return

@@ -36,3 +36,59 @@ export const PERSONAL_PREDICTION_RE = /\byou(?:'|’)?ll\b|\byou will\b|\byour c
  */
 export const OFF_PLATFORM_CONTACT_RE =
   /(?:^|[^\w@])@[a-z0-9_.]{2,30}\b|\b(?:telegram|whats\s?app|wechat|kakao\s?talk|discord|snapchat|viber|kik|signal app|line app|onlyfans|cash\s?app|venmo|paypal|zelle)\b|\b(?:dm|pm|message|text|email|contact|call|whisper to)\s+(?:me|us|our\s+\w+)\b|\b(?:send|drop)\s+(?:me|us)\s+an?\s+(?:dm|message|note)\b|\bdirect\s+message\b|\bin\s+(?:my|our)\s+dms?\b|\bslide\s+into\b/i
+
+// 금지 목록 — 프롬프트로도 막지만 코드가 최종 판정한다. 초안 검증(draftJudge)·비주얼 문구
+// (visuals)·이번 주 방향(direction)·자동 발행 선택(schedule)이 같은 목록을 쓴다.
+const BANNED: Array<{ name: string; re: RegExp }> = [
+  { name: 'literally', re: /\bliterally\b/i },
+  { name: 'plot_twist', re: /\bplot twist\b/i },
+  { name: 'heres_the_secret', re: /\bhere['’]?s the secret\b/i },
+  { name: 'ready_to_find_out', re: /\bready to find out\b/i },
+  { name: 'doom', re: /\b(curse|cursed|doomed|disaster)\b/i },
+  // 참여 유도 미끼(engagement bait) — 좋아요·태그·댓글·보내기·저장 요청. Meta 가 도달을 누른다.
+  // ("price tag a week ago" 같은 명사 tag 는 제외)
+  { name: 'tag_ask', re: /(?<!\b(?:price|name|gift) )\btag (the|a|your|someone|a friend)\b/i },
+  { name: 'quietly_like', re: /\bquietly like\b/i },
+  { name: 'comment_ask', re: /\bcomment (yes|below)\b/i },
+  { name: 'send_this_to', re: /\bsend this to\b/i },
+  // "save this post" · 문장 끝/쉼표/접속어로 이어지는 "save this" 만 — 게시물 자체를 저장하라는
+  // 요청. "save this week's bonus" · "save this talk for a calmer day" 같은 조언은 통과.
+  {
+    name: 'save_this',
+    re: /\bsave this post\b|\bsave this(?: one)?(?=\s*(?:[,.!?:;—–…]|$|(?:and|so|if|for later|for when|for next time|for the next)\b))/im,
+  },
+  // 템플릿 말버릇 — 매일 같은 틀이 피드를 기계처럼 보이게 한다. "we see it as …"(해석)은 통과.
+  { name: 'we_see_you', re: /\bwe (?:see|saw) you\b|\bwe saw it\b(?! as\b)/i },
+  { name: 'we_all_seen_it', re: /\bwe['’]ve all seen it\b/i },
+  // 지어낸 숫자/사회적 증거 — "93%", "10,000 readers", "thousands of followers".
+  {
+    name: 'social_proof',
+    re: /\b\d[\d,.]*\s*(?:%|(?:percent|people|users|readers|followers)\b)/i,
+  },
+  {
+    name: 'social_proof',
+    re: /\b(?:hundreds|thousands|millions) of (?:people|users|readers|followers)\b/i,
+  },
+  // 출생정보 요청 — 댓글로 생일/출생시간을 달라는 문구.
+  {
+    name: 'birth_data_ask',
+    re: /\b(?:drop|share|comment|post|tell|dm|send)\b.{0,20}(?:birthday|birth ?(?:date|time|day)|date of birth)/i,
+  },
+  // 띠궁합(띠끼리의 궁합) — 주제 금지.
+  { name: 'zodiac_animal_compat', re: /띠\s*궁합/ },
+  {
+    name: 'zodiac_animal_compat',
+    re: /zodiac[- ]animal (?:compatibility|match(?:ing|es)?|pairs?)|(?:compatibility|match(?:es|ing)?) between (?:zodiac |chinese zodiac )?(?:animals|animal signs)|animal[- ]sign compatibility|zodiac compatibility between animals/i,
+  },
+  {
+    name: 'zodiac_animal_compat',
+    re: /\b(?:rats?|ox|oxen|tigers?|rabbits?|dragons?|snakes?|horses?|goats?|sheep|monkeys?|roosters?|dogs?|pigs?)\b[^.\n]{0,40}\b(?:compatib\w*|soulmates?|best match|perfect match)\b/i,
+  },
+]
+
+/** 금지 패턴 이름 목록(중복 제거). */
+export function bannedHits(text: string): string[] {
+  const hits = new Set<string>()
+  for (const b of BANNED) if (b.re.test(text)) hits.add(b.name)
+  return [...hits]
+}

@@ -74,7 +74,19 @@ export const threadsAdapter: PublishAdapter = {
         ? { media_type: 'IMAGE', image_url: input.imageUrl, text, access_token: c.token }
         : { media_type: 'TEXT', text, access_token: c.token }
       if (topicTag) containerParams.topic_tag = topicTag
-      const createRes = await postForm(`${GRAPH}/${c.userId}/threads`, containerParams)
+      let createRes = await postForm(`${GRAPH}/${c.userId}/threads`, containerParams)
+      // 토픽 태그가 거절되면(400) 토픽 없이 한 번만 다시 만든다 — 토픽 칩 하나 때문에 그 글이
+      // 통째로 실패하지 않게. 컨테이너는 게시 전이라 다시 만들어도 중복 게시가 아니다.
+      if (!createRes.ok && createRes.status === 400 && containerParams.topic_tag) {
+        const t = await createRes.text().catch(() => '')
+        logger.warn('[publish/threads] container rejected with topic_tag, retrying without it', {
+          topicTag,
+          status: createRes.status,
+          body: t.slice(0, 200),
+        })
+        delete containerParams.topic_tag
+        createRes = await postForm(`${GRAPH}/${c.userId}/threads`, containerParams)
+      }
       if (!createRes.ok) {
         const t = await createRes.text().catch(() => '')
         return {

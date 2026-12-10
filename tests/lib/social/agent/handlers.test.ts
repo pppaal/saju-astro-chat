@@ -314,6 +314,53 @@ describe('edit_draft', () => {
     })
   })
 
+  it('a caption-only edit of an old 6-7 tag draft trims the stored IG tags to the publish rule', async () => {
+    // 오늘 밤(2026-12-10) 저장 초안 모양 — 예전 5~8 규칙의 태그 7개 + 은퇴 태그.
+    const oldTags = [
+      '#relationships',
+      '#relationshipadvice',
+      '#astrology',
+      '#astrologycompatibility',
+      '#zodiaccompatibility',
+      BRAND,
+      '#horoscope',
+    ]
+    await saveDrafts(DATE, [
+      draft('d1', {
+        variants: [
+          {
+            platform: 'threads',
+            caption: `${SUBJECT.nameEn} and the quiet pull between two people.`,
+            hashtags: ['#astrology'],
+          },
+          {
+            platform: 'instagram',
+            caption: `${SUBJECT.nameEn}.\nA calm look at how two charts meet.`,
+            hashtags: oldTags,
+          },
+        ],
+      }),
+    ])
+    const r = await run(
+      'edit_draft',
+      editInput({ threads_caption: `${SUBJECT.nameEn}: what draws two people in.` })
+    )
+    expect(r).toMatchObject({
+      ok: true,
+      data: { changed: ['threads_caption', 'instagram_hashtags'] },
+    })
+    const ig = (await getDrafts(DATE))
+      .find((d) => d.id === 'd1')!
+      .variants.find((v) => v.platform === 'instagram')!
+    expect(ig.hashtags).toEqual([
+      '#relationships',
+      '#relationshipadvice',
+      '#astrology',
+      '#astrologycompatibility',
+      BRAND,
+    ])
+  })
+
   it('writes an audit row (via agent) for success and failure', async () => {
     await run('edit_draft', editInput({ hook: 'Two charts, one quiet pull.' }))
     await run('edit_draft', editInput({ threads_hashtags: ['#a', '#b'] }))

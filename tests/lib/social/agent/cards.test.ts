@@ -134,9 +134,51 @@ describe('createPublishCard (agent side) — never publishes', () => {
     })
     expect(r.card.preview.threads).toContain('threads d1')
     expect(r.card.preview.instagram).toContain('ig d1')
-    expect(r.card.preview.imageUrl).toBe('/api/social/card?h=Hook')
+    // 발행과 같은 이미지 — 기본 카드는 JPEG(fmt=jpg).
+    expect(r.card.preview.imageUrl).toBe('/api/social/card?h=Hook&fmt=jpg')
     expect(R().store.has(cardKey(r.card.cardId))).toBe(true)
     expect(publishAndRecord).not.toHaveBeenCalled()
+  })
+
+  it('the preview shows what publishing sends: category topic, ≤ 5 IG tags, branded JPEG card', async () => {
+    // 오늘 밤 타로 초안 모양 — 태그 7개(#koreanastrology 포함), 카드 아트 WebP.
+    h.drafts = [
+      draft('d1', {
+        category: 'tarot',
+        cardName: 'Three of Cups (upright)',
+        cardImage: '/images/tarot/three-of-cups.webp',
+        hook: 'The Three of Cups toasts everyone.',
+        variants: [
+          { platform: 'threads', caption: 'three of cups day.', hashtags: ['#koreanastrology'] },
+          {
+            platform: 'instagram',
+            caption: 'Three of Cups.',
+            hashtags: [
+              '#tarot',
+              '#dailytarot',
+              '#tarotreading',
+              '#tarotcards',
+              '#threeofcups',
+              '#tarotcommunity',
+              '#koreanastrology',
+            ],
+          },
+        ],
+      }),
+    ]
+    const r = await make({ platforms: ['threads', 'instagram'] })
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    expect(r.card.preview.threads).toBe('three of cups day.\n\n(topic: Tarot)')
+    expect(r.card.preview.instagram).toContain(
+      '#tarot #dailytarot #tarotreading #tarotcards #threeofcups'
+    )
+    expect(r.card.preview.instagram).not.toMatch(/#koreanastrology|#tarotcommunity/)
+    const img = new URL(r.card.preview.imageUrl!, 'https://x.test')
+    expect(img.pathname).toBe('/api/social/card')
+    expect(img.searchParams.get('v')).toBe('tarot')
+    expect(img.searchParams.get('fmt')).toBe('jpg')
+    expect(r.card.preview.imageUrl!.startsWith('/')).toBe(true)
   })
 
   it('refuses missing, skipped, caption-less, unconfigured, published and uncertain drafts', async () => {

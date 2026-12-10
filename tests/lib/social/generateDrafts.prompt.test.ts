@@ -235,10 +235,11 @@ describe('social draft prompt invariants (KO)', () => {
 describe('owner direction + per-draft note (agent)', () => {
   const sha = (x: string) => createHash('sha256').update(x).digest('hex')
   // 방향·노트가 없을 때의 기준 프롬프트 해시. 2026-12-10 카피 정리(참여 유도 금지·IG 3~5 태그·
-  // 사주 천간·지지 관계 줄)로 다시 잰 값 — 방향·노트는 여전히 이 바이트를 바꾸지 않아야 한다.
-  const HEAD_SYSTEM_SHA = 'a170554f2c16130464dca3f36120e8da695bf09603d890f671fc4640c99a6657'
+  // 사주 천간·지지 관계 줄)와 그 리뷰 수정(IG 태그 줄: 비타로 #koreanastrology · 타로 #tarot)으로
+  // 다시 잰 값 — 방향·노트는 여전히 이 바이트를 바꾸지 않아야 한다.
+  const HEAD_SYSTEM_SHA = '345528024add3f5ec8f3f78f48bbdc976d6d9a3208cdd2437a8e1150a10e12fb'
   const HEAD_SYSTEM_WITH_PLAYBOOK_SHA =
-    '24c93ecec9d8d3fd8a391b4642b30b7c5a06cc91094f533ad277e0bf78e36b53'
+    '7788453a1c80c0d49417c889c65f2a6023f6461aa030cb25db64e72ab3708779'
   const HEAD_USER_SHA = '04eec9c17d3150a777bb63f1c3bff44e10df571c8e36ad04c233bb92e8f26726'
   const userOf = (opts: Record<string, unknown> = {}) =>
     buildPrompt('en', 'saju', subjectFor('saju', DATE), CTA, {
@@ -343,9 +344,10 @@ describe('tone + engagement-bait rules (2026-12-10 audit)', () => {
     expect(sp).toContain('Posts go out anytime from 7am to 11pm ET: no morning-only advice.')
   })
 
-  it('Instagram hashtags 3-5 with the brand tag skipped on tarot', () => {
+  it('Instagram hashtags 3-5: the brand tag on non-tarot posts, #tarot on tarot', () => {
+    // 브랜드/타로 태그 1개 + 소재 1~2 + 카테고리 1~2 → 최소 3개(검증 하한과 같다).
     expect(sp).toContain(
-      'Hashtags (Instagram 3-5): #koreanastrology (skip on tarot) + 1-2 subject tags (#threeofcups #virgo #yearofthetiger) + 1-2 category tags'
+      'Hashtags (Instagram 3-5 total): #koreanastrology on every non-tarot post, #tarot on tarot posts + 1-2 subject tags (#threeofcups #virgo #yearofthetiger) + 1-2 category tags'
     )
     expect(sp).not.toMatch(/Instagram 5-8|Always include #koreanastrology/)
   })
@@ -393,10 +395,23 @@ describe('engine facts in the English brief', () => {
     expect(ELEMENT_TIMING_EN['토']).toBe('organizing, reviewing contracts, laying groundwork')
   })
 
+  it('calendar: every English angle is a question, like the ko title (never a bare recommendation)', () => {
+    const angles = new Set<string>()
+    for (let i = 0; i < 12; i++) {
+      const date = new Date(Date.UTC(2026, 11, 1 + i)).toISOString().slice(0, 10)
+      const s = subjectFor('calendar', date)
+      expect(s.nameEn).toMatch(/\?$/)
+      expect(s.nameKo).toContain('?')
+      angles.add(s.nameEn.split(': ')[1])
+    }
+    expect(angles.size).toBe(12)
+  })
+
   it('calendar: an Earth (土) day brief says groundwork, not "start something new"', () => {
-    // 2026-12-10 = 戊午 (Earth stem), angle "starting something new".
+    // 2026-12-10 = 戊午 (Earth stem), angle "start something new?" — 카드 부제는 질문이고
+    // 답(기반 다지기)은 엔진 타이밍 줄이 준다. 예전엔 "starting something new" 라 권유로 읽혔다.
     const subject = subjectFor('calendar', '2026-12-10')
-    expect(subject.nameEn).toBe('Earth-Horse day: starting something new')
+    expect(subject.nameEn).toBe('Earth-Horse day: start something new?')
     expect(subject.keywordsEn).toContain(
       'Earth day: good for organizing, reviewing contracts, laying groundwork'
     )

@@ -66,7 +66,7 @@ function tool(
 export const AGENT_TOOLS: readonly ClaudeToolDefinition[] = deepFreeze([
   tool(
     'edit_draft',
-    'Change the wording of one unpublished draft. Pass new text only for the fields to change and null for the rest. The edited draft must pass the same checks as generated drafts (hook one complete sentence within 60 characters; no links or domains; Instagram 3-5 real hashtags (#koreanastrology except on tarot); Threads under 420 characters with at most one hashtag; no fake social proof; no invented sky facts; never ask readers for personal data; still mentions the topic detail; no @handles, messaging apps or requests to DM; no asks to like, share, send, save, tag or comment). If a check fails nothing is saved and the result lists problem codes. Published drafts, and drafts being published right now, cannot be edited. A hook change is refused when the draft already has a carousel or reel (they show the old hook); captions can still change. Refused in a conversation that has read flagged comments. Write natural American English.',
+    'Change the wording of one unpublished draft. Pass new text only for the fields to change and null for the rest. The edited draft must pass the same checks as generated drafts (hook one complete sentence within 60 characters; no links or domains; Instagram 3-5 real hashtags (#koreanastrology, or a #tarot tag on tarot); Threads under 420 characters with at most one hashtag; no fake social proof; no invented sky facts; never ask readers for personal data; still mentions the topic detail; no @handles, messaging apps or requests to DM; no asks to like, share, send, save, tag or comment). If a check fails nothing is saved and the result lists problem codes. Published drafts, and drafts being published right now, cannot be edited. A hook change is refused when the draft already has a carousel or reel (they show the old hook); captions can still change. Refused in a conversation that has read flagged comments. Write natural American English.',
     {
       type: 'object',
       properties: {
@@ -91,7 +91,7 @@ export const AGENT_TOOLS: readonly ClaudeToolDefinition[] = deepFreeze([
         instagram_hashtags: {
           anyOf: [{ type: 'array', items: { type: 'string' } }, { type: 'null' }],
           description:
-            '3-5 Instagram hashtags (#koreanastrology except on tarot), or null to keep.',
+            '3-5 Instagram hashtags (#koreanastrology, or a #tarot tag on tarot), or null to keep. Leaving it null trims the stored tags to the publish rule (at most 5).',
         },
         reason: REASON(),
       },

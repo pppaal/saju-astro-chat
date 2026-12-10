@@ -27,7 +27,8 @@ import { ensureDailyBackgrounds } from './aiImage'
 import { logger } from '@/lib/logger'
 import { socialDayKey } from './dayKey'
 import { appendDrafts, getDrafts, publishedDraftIds, replaceSlotDraft } from './draftStore'
-import { runBestOf, type DraftCandidate } from './draftJudge'
+import { STEM_BRANCH_RELATION_PREFIX, runBestOf, type DraftCandidate } from './draftJudge'
+import { IG_CATEGORY_TAGS_EN } from './publish/tags'
 import { buildTemplateDraft, templateFallbackEnabled } from './draftTemplates'
 import { getSocialBudget, kindAllowedInMode, type SocialBudgetMode } from './spend'
 import { getPlaybook, renderPlaybookBlock } from './learn'
@@ -198,7 +199,7 @@ export function stemBranchRelationEn(
   const stemEl = ELEMENT_EN[s].toLowerCase()
   const branchEl = ELEMENT_EN[b].toLowerCase()
   const animal = BRANCH_ANIMAL_EN[branchIndex].toLowerCase()
-  const prefix = 'stem-branch relation:'
+  const prefix = STEM_BRANCH_RELATION_PREFIX
   if (s === b) {
     return {
       kind: 'same',
@@ -387,19 +388,22 @@ export const ELEMENT_TIMING_EN: Record<string, string> = {
   금: 'deciding, wrapping up, cutting ties',
   수: 'research, study, prepping conversations',
 }
+// 각도 = 오늘에게 던지는 *질문*(ko 제목은 끝에 '?' 를 붙이고, en 은 질문형으로 적는다).
+// 답은 엔진 타이밍(ELEMENT_TIMING_*)이 한다 — 카드 부제가 "Earth-Horse day: starting
+// something new" 처럼 권유로 읽혀 토(土)일 판정(정리·기반 다지기)과 어긋나던 것을 막는다.
 const CALENDAR_ANGLES = [
   { ko: '중요한 결정을 내리기 좋은가', en: 'a day for big decisions?' },
-  { ko: '계약·서명 타이밍', en: 'signing & contracts timing' },
-  { ko: '고백·솔직한 대화 타이밍', en: 'timing the honest talk' },
-  { ko: '쉬어가야 하는 신호', en: 'signals to rest' },
-  { ko: '돈 쓰기 vs 아끼기', en: 'spend or save today' },
-  { ko: '새 일 시작하기', en: 'starting something new' },
-  { ko: '관계 회복의 타이밍', en: 'mending a relationship' },
-  { ko: '이직·면접 같은 승부수', en: 'bold career moves' },
-  { ko: '건강 리듬 점검', en: 'checking your energy rhythm' },
-  { ko: '미뤄둔 일 처리하기', en: 'clearing the backlog' },
-  { ko: '만남과 약속 잡기', en: 'scheduling meetings & dates' },
-  { ko: '한 주 계획 세우기', en: 'planning the week ahead' },
+  { ko: '계약·서명 타이밍', en: 'a day to sign?' },
+  { ko: '고백·솔직한 대화 타이밍', en: 'time for the honest talk?' },
+  { ko: '쉬어가야 하는 신호', en: 'a day to rest?' },
+  { ko: '돈 쓰기 vs 아끼기', en: 'spend or save today?' },
+  { ko: '새 일 시작하기', en: 'start something new?' },
+  { ko: '관계 회복의 타이밍', en: 'a day to mend things?' },
+  { ko: '이직·면접 같은 승부수', en: 'make the bold career move?' },
+  { ko: '건강 리듬 점검', en: 'push or pace yourself?' },
+  { ko: '미뤄둔 일 처리하기', en: 'clear the backlog?' },
+  { ko: '만남과 약속 잡기', en: 'book the meeting or the date?' },
+  { ko: '한 주 계획 세우기', en: 'plan the week ahead?' },
 ]
 
 function calendarSubject(date: string): Subject {
@@ -502,18 +506,11 @@ const CATEGORY_TAGS_KO: Record<SocialCategory, string> = {
   calendar: '#운세 #오늘의운세 #운세캘린더 #타이밍 등',
   zodiac: '#띠별운세 #오늘의운세 #12간지 #일진 등',
 }
-const CATEGORY_TAGS_EN: Record<SocialCategory, string> = {
-  tarot: '#tarot #dailytarot #tarotreading #tarotcards',
-  saju: '#koreanastrology #saju #astrology #dailyhoroscope',
-  astrology: '#astrology #horoscope #zodiacsigns #dailyhoroscope',
-  compatibility: '#astrologycompatibility #relationships #koreanastrology',
-  calendar: '#astrology #dailyhoroscope #horoscope #koreanastrology',
-  zodiac: '#chinesezodiac #koreanastrology #saju',
-}
+// 영어 앵커는 발행 시점 태그 선택(publish/tags.ts)과 같은 표.
 
 /** 영어 태그 앵커 — 카테고리 태그 + 소재 전용 태그(띠운세 #yearofthe…). */
 export function tagAnchorsEn(category: SocialCategory, subject: Pick<Subject, 'tagsEn'>): string {
-  return [CATEGORY_TAGS_EN[category], ...(subject.tagsEn ?? [])].join(' ') + ' etc.'
+  return [...IG_CATEGORY_TAGS_EN[category], ...(subject.tagsEn ?? [])].join(' ') + ' etc.'
 }
 
 /* ===================== 슬롯 · 포맷 ===================== */
@@ -665,7 +662,7 @@ export function buildDraftSystemPrompt(
     '- No engagement bait: never ask readers to like, share, send, save, tag or comment, on any platform.',
     '- Never write "we see you", "we saw it", "we\'ve all seen it", "has a name", or "that wasn\'t X. that was Y.".',
     '- Posts go out anytime from 7am to 11pm ET: no morning-only advice.',
-    "- Hashtags (Instagram 3-5): #koreanastrology (skip on tarot) + 1-2 subject tags (#threeofcups #virgo #yearofthetiger) + 1-2 category tags taken from the brief's tag anchors. Only real tags people actually search — NEVER invent compound tags (#moneylove) and NEVER add tags unrelated to this post's topic (#tarot on a compatibility post, #koreanastrology on tarot). Threads 0-1 only (tag-stuffing reads as spam), YouTube #Shorts.",
+    "- Hashtags (Instagram 3-5 total): #koreanastrology on every non-tarot post, #tarot on tarot posts + 1-2 subject tags (#threeofcups #virgo #yearofthetiger) + 1-2 category tags taken from the brief's tag anchors. Only real tags people actually search — NEVER invent compound tags (#moneylove) and NEVER add tags unrelated to this post's topic (#tarot on a compatibility post, #koreanastrology on tarot). Threads 0-1 only (tag-stuffing reads as spam), YouTube #Shorts.",
     '- Honesty: no fake social proof. Never claim how many people read, use, love or agree with anything; no invented numbers, percentages or statistics; no testimonials or quotes attributed to users or followers.',
     "- No invented sky facts: these posts get no computed planetary positions, so never name a planet's position, a house, an aspect, a transit, a retrograde or an ingress.",
     '- Privacy: never ask readers to share their birthday, birth date, birth time or any other personal data in comments or replies. Every question must be answerable without it (e.g. "fire or water?").',
@@ -752,7 +749,7 @@ function buildPromptKo(
       '- 저주·공포 조장 금지(양면이 있되 희망을 남긴다). 놀림·명령·비난 금지.',
       '- 후크는 스크롤을 멈추게 하는 한 줄. 구체적 디테일 1개 + 살짝 양면의 여운. *공백 포함 50자 이내의 완결된 문장* — 카드 이미지에 그대로 박혀서 길면 중간에 잘린다("…"로 끝나는 카드는 실패작).',
       `- 콘텐츠 각도: ${CATEGORY_ANGLE_KO[category]}`,
-      '- 인스타 톤(중요): 광고 카피 말투·클리셰("반전은요?", "~의 비밀", "지금 확인해보세요") 금지. 첫 문장이 전부다 — 피드에선 첫 줄까지만 보이니, 구체적 행동/상황 1개로 열어 "더보기"를 누르게 하라. 따뜻한 해요체 2~4문장, 1~2문장마다 줄바꿈. 소재의 간지/카드명/오행을 그대로 써서 "어떻게 알았지" 느낌을 준다. 마지막은 저장하고 싶어지는 실용 한 줄 또는 가벼운 질문 1개.',
+      '- 인스타 톤(중요): 광고 카피 말투·클리셰("반전은요?", "~의 비밀", "지금 확인해보세요") 금지. 첫 문장이 전부다 — 피드에선 첫 줄까지만 보이니, 구체적 행동/상황 1개로 열어 "더보기"를 누르게 하라. 따뜻한 해요체 2~4문장, 1~2문장마다 줄바꿈. 소재의 간지/카드명/오행을 그대로 써서 "어떻게 알았지" 느낌을 준다. 마지막은 바로 써먹을 실용 한 줄 또는 가벼운 질문 1개.',
       '- 쓰레드 톤(중요): 브랜드 광고 말투 절대 금지. *반말 구어체*로, 친구한테 톡 보내듯 툭 던진다(ㅋㅋ·물음표·이모지 자연스럽게). 인스타(해요체)와 확실히 다르게.',
       '  · 구체적이고 "어 내 얘기" 싶은 한 줄로 시작해 스크롤을 멈춘다(예: "지금 딱 한 명 떠올랐지?"). 독자 편에 서서 — 조롱·저주·인신공격 금지.',
       '  · 1~2문장마다 줄바꿈해 리듬을 만든다(문단 덩어리 금지).',
@@ -976,6 +973,7 @@ export async function fillDailyDrafts(
         )
         const r = await runBestOf({
           slot: slot.key,
+          category: slot.category,
           subject,
           systemPrompt,
           userPrompts,
@@ -1205,6 +1203,7 @@ export async function generateExtraDrafts(
     const slotKey = `${category}:${angle}:x${n}`
     const r = await runBestOf({
       slot: slotKey,
+      category,
       subject,
       systemPrompt,
       userPrompts,

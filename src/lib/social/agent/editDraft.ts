@@ -13,6 +13,7 @@ import {
 } from '@/lib/social/draftStore'
 import { normalizeHashtags, validateCandidate, type DraftCandidate } from '@/lib/social/draftJudge'
 import { subjectFor } from '@/lib/social/generateDrafts'
+import { instagramPublishHashtags } from '@/lib/social/publish/tags'
 import { PERSONAL_PREDICTION_RE } from '@/lib/social/publicTextRules'
 import {
   draftCategory,
@@ -88,6 +89,7 @@ export async function applyDraftEdit(
   const th = variant(draft, 'threads')
   const ig = variant(draft, 'instagram')
   const yt = variant(draft, 'youtube')
+  const category = draftCategory(draft)
 
   const hook = patch.hook !== null ? patch.hook.trim() : draft.hook
   const threadsCaption =
@@ -98,10 +100,14 @@ export async function applyDraftEdit(
       : (th?.hashtags ?? [])
   const igCaption =
     patch.instagram_caption !== null ? patch.instagram_caption.trim() : (ig?.caption ?? '')
+  // 태그를 고치지 않는 수정이면 저장된 IG 태그에 발행 규칙(≤ 5개, 타로는 브랜드 태그 제외,
+  // 앵커에서 뺀 태그 제외)을 먼저 적용한다 — 예전 초안(6~7개)도 캡션만 고칠 수 있게. 발행이
+  // 어차피 같은 규칙으로 자르므로 게시물은 달라지지 않는다.
+  const storedIgTags = ig?.hashtags ?? []
   const igTags =
     patch.instagram_hashtags !== null
       ? normalizeHashtags(patch.instagram_hashtags)
-      : (ig?.hashtags ?? [])
+      : instagramPublishHashtags(storedIgTags, category)
 
   const changed = fields.filter((f) => {
     switch (f) {
@@ -114,7 +120,7 @@ export async function applyDraftEdit(
       case 'instagram_caption':
         return igCaption !== (ig?.caption ?? '')
       case 'instagram_hashtags':
-        return igTags.join(' ') !== (ig?.hashtags ?? []).join(' ')
+        return igTags.join(' ') !== storedIgTags.join(' ')
     }
   })
   if (changed.length === 0) {
@@ -123,6 +129,10 @@ export async function applyDraftEdit(
       code: 'nothing_to_change',
       message: 'The new text equals the current text.',
     }
+  }
+  // 저장된 태그가 발행 규칙으로 줄었으면 그것도 바뀐 필드로 알린다(감사 로그·어드민 보고).
+  if (!changed.includes('instagram_hashtags') && igTags.join(' ') !== storedIgTags.join(' ')) {
+    changed.push('instagram_hashtags')
   }
 
   const candidate: DraftCandidate = {
@@ -135,7 +145,7 @@ export async function applyDraftEdit(
       hashtags: yt?.hashtags ?? [],
     },
   }
-  const check = validateCandidate(candidate, subjectFor(draftCategory(draft), draft.date))
+  const check = validateCandidate(candidate, subjectFor(category, draft.date), category)
   const problems = [...check.problems]
   if ([hook, igCaption, threadsCaption].some((t) => PERSONAL_PREDICTION_RE.test(t))) {
     problems.push('personal_prediction')

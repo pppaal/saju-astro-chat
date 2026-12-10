@@ -40,7 +40,10 @@ function candidateFor(userPrompt: string) {
     hook: `Hook number ${n} for today.`,
     instagram: {
       caption: `${topic}.\nA calm line for candidate ${n}.`,
-      hashtags: ['#koreanastrology', '#astrology', '#horoscope', '#dailyhoroscope', '#zodiacsigns'],
+      // 타로 슬롯은 #koreanastrology 대신 #tarot 태그(검증이 카테고리별로 본다).
+      hashtags: userPrompt.includes('real tags for this category): #tarot')
+        ? ['#tarot', '#dailytarot', '#tarotreading', '#tarotcards']
+        : ['#koreanastrology', '#astrology', '#horoscope', '#dailyhoroscope', '#zodiacsigns'],
     },
     threads: {
       caption: `${topic.toLowerCase()}\nthreads take ${n}`,

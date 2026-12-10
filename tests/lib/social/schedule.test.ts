@@ -16,6 +16,7 @@ import {
   categoryOrderForDate,
   localeOrderForDate,
   draftVisualKind,
+  bannedCopyHits,
 } from '@/lib/social/schedule'
 import type { SocialPostDraft, SocialVariant } from '@/lib/social/types'
 
@@ -38,6 +39,7 @@ vi.mock('@/lib/cache/redis-cache', () => ({
   cacheSet: vi.fn(async () => true),
 }))
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }))
+import { logger } from '@/lib/logger'
 
 function variant(platform: SocialVariant['platform'], extra: Partial<SocialVariant> = {}) {
   return { platform, caption: `${platform} caption`, hashtags: [], ...extra }
@@ -654,5 +656,73 @@ describe('pickNextPlatformDraft — 이번 주 방향(focus)', () => {
     expect(
       (await pickNextPlatformDraft('2026-12-09', ['en'], 'instagram', NOW, ['compatibility']))?.id
     ).toBe('img-focus')
+  })
+})
+
+describe('pickNextPlatformDraft — 금지 문구(참여 유도·말버릇)는 건너뛴다', () => {
+  // 오늘 밤(2026-12-10) 저장 초안의 실제 문구 모양. 실패가 아니라 건너뛰기 — 크론은 첫 실패에서
+  // 그 플랫폼을 멈추므로, 금지 문구 초안 하나가 남은 슬롯을 다 막으면 안 된다.
+  const bait = draft({
+    id: 'bait',
+    locale: 'en',
+    category: 'astrology',
+    judge: { instagram: 9, threads: 9, candidates: 3 },
+    variants: [
+      variant('threads', { caption: 'virgo fixed your plan. send this to the virgo who did.' }),
+      variant('instagram', {
+        caption: 'A Virgo correcting your plans is a Virgo falling for you.',
+      }),
+    ],
+  })
+  const clean = draft({
+    id: 'clean',
+    locale: 'en',
+    category: 'saju',
+    judge: { instagram: 10, threads: 1, candidates: 3 },
+    variants: [
+      variant('threads', { caption: 'earth-horse day. fast or stuck?' }),
+      variant('instagram', { caption: 'Save this and tag the Tiger in your life.' }),
+    ],
+  })
+
+  it('per platform: a banned Threads caption is skipped for Threads only, and vice versa', async () => {
+    getDraftsMock.mockResolvedValue([bait, clean])
+    expect((await pickNextPlatformDraft('2026-12-10', ['en'], 'threads', NOW))?.id).toBe('clean')
+    expect((await pickNextPlatformDraft('2026-12-10', ['en'], 'instagram', NOW))?.id).toBe('bait')
+    expect(bannedCopyHits(bait, 'threads')).toEqual(['send_this_to'])
+    expect(bannedCopyHits(clean, 'instagram').sort()).toEqual(['save_this', 'tag_ask'])
+    expect(vi.mocked(logger.info)).toHaveBeenCalledWith(
+      '[social/schedule] skipped drafts with banned copy',
+      expect.objectContaining({
+        platform: 'threads',
+        skipped: [{ id: 'bait', hits: ['send_this_to'] }],
+      })
+    )
+  })
+
+  it('the hook counts too (it is printed on the card), and all-banned means null, not an error', async () => {
+    const hookBait = draft({ ...clean, id: 'hook-bait', hook: 'we see you, overthinkers.' })
+    getDraftsMock.mockResolvedValue([bait, hookBait])
+    expect(await pickNextPlatformDraft('2026-12-10', ['en'], 'threads', NOW)).toBeNull()
+  })
+
+  it('a banned IG variant is not held back as the IG share of a visual draft', async () => {
+    process.env.IG_USER_ID = '1784'
+    process.env.IG_ACCESS_TOKEN = 'tok'
+    try {
+      const visualBaitIg = draft({
+        ...clean,
+        id: 'visual',
+        slideImageUrls: ['/s1', '/s2', '/s3'],
+        judge: { instagram: 9, threads: 9, candidates: 3 },
+      })
+      const plain = draft({ ...clean, id: 'plain', category: 'tarot' })
+      getDraftsMock.mockResolvedValue([visualBaitIg, plain])
+      // IG 로는 못 나가므로(금지 문구) IG 몫으로 묶지 않고 Threads 가 judge 순으로 쓴다.
+      expect((await pickNextPlatformDraft('2026-12-10', ['en'], 'threads', NOW))?.id).toBe('visual')
+    } finally {
+      delete process.env.IG_USER_ID
+      delete process.env.IG_ACCESS_TOKEN
+    }
   })
 })

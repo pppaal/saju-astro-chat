@@ -11,8 +11,10 @@
 // 본다(초안 쓰기가 실패해도 중복 게시 없음). 서버 전용.
 
 import { computeDayPillarIndices } from '@/lib/saju/dayPillar'
+import { logger } from '@/lib/logger'
 import { socialDayHourOrdinal } from './dayKey'
 import { getDrafts } from './draftStore'
+import { bannedHits } from './publicTextRules'
 import { instagramAdapter } from './publish/instagram'
 import { markerMapKey, readPublishMarkers, type PublishMarkerMap } from './publish/marker'
 import {
@@ -52,7 +54,11 @@ export function platformDailyLimit(platform: AutoPublishPlatform): number {
  */
 export const PUBLISH_SLOT_HOURS_UTC: readonly number[] = [12, 13, 15, 17, 19, 21, 23, 1, 3]
 
-/** 플랫폼별 발행 슬롯 — IG 는 하루 3번(오전·오후·저녁 퇴근길)만. */
+/**
+ * 플랫폼별 발행 슬롯 — IG 는 하루 3번(오전·오후·저녁 퇴근길)만. 상한이 슬롯 수보다 적으면
+ * 앞 슬롯부터 채우고(duePublishCount 의 올림) 뒤 슬롯은 놓친 게시를 채우는 따라잡기 몫이다
+ * — 예: IG 상한 2 면 15·19 UTC 에 게시, 23 UTC 는 앞 슬롯이 실패했을 때만 쓰인다.
+ */
 export const PLATFORM_SLOT_HOURS_UTC: Record<AutoPublishPlatform, readonly number[]> = {
   threads: [12, 13, 15, 17, 19, 21, 23, 1, 3], // ≈ 7–8am … 10–11pm ET
   instagram: [15, 19, 23], // ≈ 10–11am, 2–3pm, 6–7pm ET
@@ -141,9 +147,20 @@ export function draftVisualKind(d: SocialPostDraft): 'reel' | 'carousel' | null 
 }
 
 /**
+ * 공개 문구(후크 + 그 플랫폼 캡션)의 금지 패턴(참여 유도·말버릇 등, publicTextRules) — 저장된
+ * 초안이 예전 규칙으로 만들어졌거나 어드민이 직접 고친 경우에도 자동 발행이 금지 문구를
+ * 내보내지 않게. 없으면 빈 배열.
+ */
+export function bannedCopyHits(draft: SocialPostDraft, platform: SocialPlatform): string[] {
+  const caption = draft.variants.find((v) => v.platform === platform)?.caption ?? ''
+  return bannedHits([draft.hook ?? '', caption].join('\n'))
+}
+
+/**
  * 해당 플랫폼으로 발행 가능한가 — 반려 아님 + 그 플랫폼 variant 에 캡션 있음 +
- * 그 플랫폼 미발행(기록·마커). status='published' 는 배제하지 않는다: 한 초안이
- * Threads 로 먼저 나가도 IG variant 는 아직 미발행일 수 있다(플랫폼별 독립 판단).
+ * 그 플랫폼 미발행(기록·마커) + 금지 문구 없음. status='published' 는 배제하지 않는다:
+ * 한 초안이 Threads 로 먼저 나가도 IG variant 는 아직 미발행일 수 있다(플랫폼별 독립 판단).
+ * 금지 문구는 *건너뛴다*(실패로 만들지 않는다) — 크론은 첫 실패에서 그 플랫폼을 멈추므로.
  */
 function isEligibleFor(
   draft: SocialPostDraft,
@@ -153,7 +170,8 @@ function isEligibleFor(
   if (draft.status === 'rejected') return false
   const variant = draft.variants.find((v) => v.platform === platform)
   if (!variant || !variant.caption) return false
-  return !isPublishedOn(draft, platform, markers)
+  if (isPublishedOn(draft, platform, markers)) return false
+  return bannedCopyHits(draft, platform).length === 0
 }
 
 // 같은 초안이 두 플랫폼에 같은 시간대에 나가면 "복붙 계정"처럼 보인다 — 다른
@@ -269,6 +287,19 @@ export async function pickNextPlatformDraft(
       !uncertainOn(d, platform) &&
       !publishedElsewhereRecently(d, platform, markers, now)
   )
+  // 금지 문구로 건너뛴 미발행 초안 — 어드민이 고치거나 다시 만들 수 있게 남긴다(본문 없음).
+  const bannedSkipped = drafts
+    .filter((d) => locales.includes(d.locale) && d.status !== 'rejected')
+    .filter((d) => !isPublishedOn(d, platform, markers))
+    .map((d) => ({ id: d.id, hits: bannedCopyHits(d, platform) }))
+    .filter((x) => x.hits.length > 0)
+  if (bannedSkipped.length > 0) {
+    logger.info('[social/schedule] skipped drafts with banned copy', {
+      date,
+      platform,
+      skipped: bannedSkipped,
+    })
+  }
 
   if (platform === 'threads') {
     // IG 몫 — IG 가 실제로 가져갈 비주얼 초안은 Threads 가 먼저 쓰지 않는다.

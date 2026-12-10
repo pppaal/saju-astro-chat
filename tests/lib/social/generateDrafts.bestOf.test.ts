@@ -33,7 +33,10 @@ function candidateFor(userPrompt: string) {
     hook: `Hook number ${n} for today.`,
     instagram: {
       caption: `${topic}.\nA calm line for candidate ${n}.`,
-      hashtags: ['#koreanastrology', '#astrology', '#horoscope', '#dailyhoroscope', '#zodiacsigns'],
+      // 타로 슬롯은 #koreanastrology 대신 #tarot 태그(검증이 카테고리별로 본다).
+      hashtags: userPrompt.includes('real tags for this category): #tarot')
+        ? ['#tarot', '#dailytarot', '#tarotreading', '#tarotcards']
+        : ['#koreanastrology', '#astrology', '#horoscope', '#dailyhoroscope', '#zodiacsigns'],
     },
     threads: {
       caption: `${topic.toLowerCase()}\nthreads take ${n}`,
@@ -388,6 +391,21 @@ describe('fillDailyDrafts — idempotency, deadline, force', () => {
 })
 
 describe('subjects are unchanged (pinned snapshot from the pre-change code)', () => {
+  // 캘린더 영어 각도 — 질문형(현재) → 예전 문구.
+  const OLD_CALENDAR_ANGLE_EN: Record<string, string> = {
+    'a day for big decisions?': 'a day for big decisions?',
+    'a day to sign?': 'signing & contracts timing',
+    'time for the honest talk?': 'timing the honest talk',
+    'a day to rest?': 'signals to rest',
+    'spend or save today?': 'spend or save today',
+    'start something new?': 'starting something new',
+    'a day to mend things?': 'mending a relationship',
+    'make the bold career move?': 'bold career moves',
+    'push or pace yourself?': 'checking your energy rhythm',
+    'clear the backlog?': 'clearing the backlog',
+    'book the meeting or the date?': 'scheduling meetings & dates',
+    'plan the week ahead?': 'planning the week ahead',
+  }
   const PINNED: Record<string, { hash: string; names: Record<string, string> }> = {
     '2026-07-20': {
       hash: '2768000ea8705234acd3b43d17a9e7f60e92d939e8089846e81d3c033dc9f6f8',
@@ -396,7 +414,7 @@ describe('subjects are unchanged (pinned snapshot from the pre-change code)', ()
         saju: 'Wood-Goat day (乙未)',
         astrology: 'Sign spotlight: Libra',
         compatibility: 'Friends-to-lovers pairings',
-        calendar: 'Wood-Goat day: mending a relationship',
+        calendar: 'Wood-Goat day: a day to mend things?',
         zodiac: 'Rabbit rising · Ox caution (乙未)',
       },
     },
@@ -407,7 +425,7 @@ describe('subjects are unchanged (pinned snapshot from the pre-change code)', ()
         saju: 'Fire-Snake day (丁巳)',
         astrology: 'Sign spotlight: Leo',
         compatibility: 'Pairings that survive long distance',
-        calendar: 'Fire-Snake day: spend or save today',
+        calendar: 'Fire-Snake day: spend or save today?',
         zodiac: 'Ox rising · Pig caution (丁巳)',
       },
     },
@@ -418,7 +436,7 @@ describe('subjects are unchanged (pinned snapshot from the pre-change code)', ()
         saju: 'Metal-Dragon day (庚辰)',
         astrology: 'Sign spotlight: Cancer',
         compatibility: 'Love languages, by five elements',
-        calendar: 'Metal-Dragon day: signals to rest',
+        calendar: 'Metal-Dragon day: a day to rest?',
         zodiac: 'Rat rising · Dog caution (庚辰)',
       },
     },
@@ -436,10 +454,15 @@ describe('subjects are unchanged (pinned snapshot from the pre-change code)', ()
       expect(astro.keywordsEn).not.toContain('transits')
       // 두 번째 의도된 변경(엔진 사실 영어화): 사주·캘린더에 천간·지지 관계 줄, 캘린더 영어
       // 타이밍 판정("Earth day: good for …" ← 예전 "Earth day energy"), 띠운세 tagsEn.
+      // 세 번째: 캘린더 영어 각도를 질문형으로(카드 부제가 권유로 읽히지 않게).
       // 이것들도 되돌리면 옛 스냅샷과 같아야 한다(다른 소재 드리프트 없음).
       const undoEngineFacts = (sub: (typeof subs)[number], category: string) => {
         const rest = { ...sub }
         delete rest.tagsEn
+        if (category === 'calendar') {
+          const [day, angle] = sub.nameEn.split(': ')
+          rest.nameEn = `${day}: ${OLD_CALENDAR_ANGLE_EN[angle] ?? angle}`
+        }
         const keywordsEn = sub.keywordsEn
           .filter((k) => !k.startsWith('stem-branch relation:'))
           .map((k) =>
@@ -469,7 +492,7 @@ describe('template copy', () => {
       for (const c of SOCIAL_CATEGORIES) {
         const subject = subjectFor(c, date)
         const copy = buildTemplateCopy(c, subject, ctaUrlFor(c, subject))
-        expect(validateCandidate(copy, subject)).toEqual({ ok: true, problems: [] })
+        expect(validateCandidate(copy, subject, c)).toEqual({ ok: true, problems: [] })
         expect([...copy.hook].length).toBeLessThanOrEqual(60)
         expect(copy.youtube.script).toContain(ctaUrlFor(c, subject))
       }

@@ -69,6 +69,75 @@ describe('instagramPublishHashtags', () => {
     expect(instagramPublishHashtags(tags, 'astrology')).toContain('#koreanastrology')
   })
 
+  it('over 5: keeps brand, subject (#yearofthe…, sign, tarot card) and category tags first, in original order', () => {
+    // 오늘 밤(2026-12-10) 저장 초안 — 앞 5개만 자르면 #yearoftherat(소재의 절반)이 빠졌다.
+    expect(
+      instagramPublishHashtags(
+        [
+          '#chinesezodiac',
+          '#zodiacsigns',
+          '#dailyhoroscope',
+          '#koreanastrology',
+          '#yearofthetiger',
+          '#yearoftherat',
+          '#astrology',
+        ],
+        'zodiac'
+      )
+    ).toEqual([
+      '#chinesezodiac',
+      '#zodiacsigns',
+      '#koreanastrology',
+      '#yearofthetiger',
+      '#yearoftherat',
+    ])
+    expect(
+      instagramPublishHashtags(
+        [
+          '#koreanastrology',
+          '#saju',
+          '#astrology',
+          '#dailyhoroscope',
+          '#horoscope',
+          '#yearofthehorse',
+          '#fiveelements',
+        ],
+        'saju'
+      )
+    ).toEqual(['#koreanastrology', '#saju', '#astrology', '#dailyhoroscope', '#yearofthehorse'])
+    expect(
+      instagramPublishHashtags(
+        ['#zodiacsigns', '#horoscope', '#a', '#b', '#c', '#Virgo', '#astrology'],
+        'astrology'
+      )
+    ).toEqual(['#zodiacsigns', '#horoscope', '#a', '#Virgo', '#astrology'])
+  })
+
+  it('drops retired anchors (#zodiaccompatibility) even under the cap', () => {
+    expect(
+      instagramPublishHashtags(
+        [
+          '#relationships',
+          '#relationshipadvice',
+          '#astrology',
+          '#astrologycompatibility',
+          '#zodiaccompatibility',
+          '#koreanastrology',
+        ],
+        'compatibility'
+      )
+    ).toEqual([
+      '#relationships',
+      '#relationshipadvice',
+      '#astrology',
+      '#astrologycompatibility',
+      '#koreanastrology',
+    ])
+    expect(
+      instagramPublishHashtags(['#ZodiacCompatibility', '#koreanastrology'], 'compatibility')
+    ).toEqual(['#koreanastrology'])
+  })
+
   it('ignores blanks and non-strings, and tolerates a missing list', () => {
     expect(instagramPublishHashtags(['', '  ', '#', '#saju'], 'saju')).toEqual(['#saju'])
     expect(instagramPublishHashtags(undefined, 'saju')).toEqual([])
@@ -136,6 +205,51 @@ describe('threadsAdapter — topic_tag', () => {
   it('falls back to the first hashtag when no topicTag is given (old callers)', async () => {
     await threadsAdapter.publish({ caption: 'x', hashtags: ['#Tarot'] })
     expect(bodies[0].get('topic_tag')).toBe('Tarot')
+  })
+
+  it('retries the container once without topic_tag when Threads rejects it (400)', async () => {
+    let calls = 0
+    globalThis.fetch = vi.fn(async (_url: unknown, init?: { body?: unknown }) => {
+      calls += 1
+      const body = new URLSearchParams(String(init?.body ?? ''))
+      bodies.push(body)
+      if (calls === 1) {
+        return new Response('{"error":{"message":"Invalid parameter topic_tag"}}', { status: 400 })
+      }
+      return new Response(JSON.stringify({ id: `id${calls}` }), { status: 200 })
+    }) as unknown as typeof fetch
+    const res = await threadsAdapter.publish({
+      caption: 'fire feeds earth today.',
+      hashtags: [],
+      topicTag: 'Chinese Zodiac',
+    })
+    expect(res.ok).toBe(true)
+    expect(bodies[0].get('topic_tag')).toBe('Chinese Zodiac')
+    expect(bodies[1].has('topic_tag')).toBe(false)
+    expect(bodies[1].get('text')).toBe('fire feeds earth today.')
+    // 컨테이너 2번(두 번째는 토픽 없이) + 게시 1번.
+    expect(bodies).toHaveLength(3)
+    expect(bodies[2].get('creation_id')).toBe('id2')
+  })
+
+  it('does not retry a rejected container that had no topic_tag, or a non-400 failure', async () => {
+    globalThis.fetch = vi.fn(async (_url: unknown, init?: { body?: unknown }) => {
+      bodies.push(new URLSearchParams(String(init?.body ?? '')))
+      return new Response('bad', { status: bodies.length === 1 ? 400 : 500 })
+    }) as unknown as typeof fetch
+    const noTopic = await threadsAdapter.publish({ caption: 'x', hashtags: [], topicTag: '.&' })
+    expect(noTopic).toMatchObject({ ok: false, error: expect.stringContaining('container: 400') })
+    expect(bodies).toHaveLength(1)
+    const serverError = await threadsAdapter.publish({
+      caption: 'x',
+      hashtags: [],
+      topicTag: 'Tarot',
+    })
+    expect(serverError).toMatchObject({
+      ok: false,
+      error: expect.stringContaining('container: 500'),
+    })
+    expect(bodies).toHaveLength(2)
   })
 
   it('omits topic_tag when nothing is left after sanitizing', async () => {

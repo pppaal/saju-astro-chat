@@ -224,9 +224,13 @@ positions are computed for social) and visuals never predict ("you will / you'll
 domains in Instagram or Threads bodies (the bio link is named only when a post promises a
 concrete free thing); no engagement bait ("send this to", "save this", "tag a friend",
 "quietly like", "comment below") and no template tics ("we see you", "we saw it", "we've all
-seen it"); Instagram carries 3–5 real hashtags (#koreanastrology except on tarot, and publish
-trims any stored draft to 5); Threads gets a fixed topic per category (Tarot, Astrology,
-Chinese Zodiac, Relationships) instead of the model's tag; published card images are JPEG
-(tarot card art is swapped for the branded card); visuals contain no people,
+seen it"); the auto-publish picker skips any stored draft whose hook or caption hits one of
+these bans (it never fails the run on them); Instagram carries 3–5 real hashtags
+(#koreanastrology on non-tarot posts, a #tarot tag on tarot; publish trims any stored draft
+to 5, keeping the brand, subject and category tags first and dropping retired ones); Threads
+gets a fixed topic per category (Tarot, Astrology, Chinese Zodiac, Relationships) instead of
+the model's tag, and a container rejected over its topic is retried once without it;
+published card images are JPEG (tarot card art is swapped for the branded card), and the
+agent's publish card previews exactly that text, tags, topic and image; visuals contain no people,
 faces, logos or brand marks; publishing is idempotent (per-draft lock + durable publish
 marker).
