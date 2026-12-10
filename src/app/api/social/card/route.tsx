@@ -5,7 +5,7 @@
 // generateDrafts 가 cardImage 로 이 URL 을 싣고, publish 어댑터가 image_url 로 발행한다.
 // 파라미터로만 렌더 → 같은 입력=같은 이미지(CDN 캐시 가능). 한글은 loadOgFonts 서브셋.
 //
-// 변형(s=…): 기본(없음) = 위 단일 카드(출력 불변). s=slide = IG 캐러셀 한 장
+// 변형(s=…): 기본(없음) = 위 단일 카드(fmt=jpg 면 JPEG — 발행이 붙인다). s=slide = IG 캐러셀 한 장
 // (1080×1350, i/n 페이지 표시, fmt=jpg 면 JPEG — IG 캐러셀은 JPEG 만 받음),
 // s=beat = 키네틱 릴스 프레임(1080×1920, 큰 가운데 문구). 셋 다 같은 팔레트·폰트·
 // 강조색·글리프 워터마크·bg 허용목록. 사람·얼굴·로고·브랜드 마크는 어떤 변형에도 없다.
@@ -103,7 +103,7 @@ export async function GET(req: Request): Promise<Response> {
   const hookSize = hook.length <= 22 ? 96 : hook.length <= 40 ? 80 : hook.length <= 54 ? 70 : 62
 
   const fonts = await loadOgFonts(eyebrow, hook, title, cta, glyph)
-  return new ImageResponse(
+  const res = new ImageResponse(
     <div
       style={{
         position: 'relative',
@@ -224,6 +224,8 @@ export async function GET(req: Request): Promise<Response> {
     </div>,
     { ...SIZE, fonts: fonts.length ? fonts : undefined }
   )
+  // fmt=jpg — 발행용(IG 는 JPEG 를 문서화). 그 밖의 호출(미리보기 등)은 PNG 그대로.
+  return url.searchParams.get('fmt') === 'jpg' ? toJpeg(res) : res
 }
 
 /* ===================== 변형: 캐러셀 슬라이드 · 릴스 비트 ===================== */
@@ -367,7 +369,7 @@ async function toJpeg(res: Response): Promise<Response> {
   try {
     png = Buffer.from(await res.arrayBuffer())
   } catch (error) {
-    logger.warn('[social/card] slide render failed', {
+    logger.warn('[social/card] render failed', {
       error: error instanceof Error ? error.message : String(error),
     })
     return new Response('render failed', { status: 500 })

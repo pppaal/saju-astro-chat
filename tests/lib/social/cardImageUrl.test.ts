@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  publishableCardImage,
   socialBeatImageUrl,
   socialCardImageUrl,
   socialSlideImageUrl,
@@ -134,5 +135,69 @@ describe('socialBeatImageUrl', () => {
     // fmt=jpg 는 슬라이드 전용 — ffmpeg 프레임은 PNG.
     expect(q.has('fmt')).toBe(false)
     expect(q.has('n')).toBe(false)
+  })
+})
+
+describe('publishableCardImage — 발행 직전 JPEG 정리', () => {
+  const base = { cardName: 'Three of Cups (upright)', hook: 'your group chat is the medicine' }
+
+  it('기본 카드(상대 경로)에 fmt=jpg 를 붙인다', () => {
+    const rel = socialCardImageUrl({ category: 'saju', title: 'T', hook: 'H', locale: 'en' })
+    const out = publishableCardImage({ ...base, cardImage: rel })!
+    expect(out).toBe(`${rel}&fmt=jpg`)
+    expect(query(out).get('fmt')).toBe('jpg')
+  })
+
+  it('절대 URL 도 같은 규칙(경로 기준)', () => {
+    const abs = 'https://destinypal.com/api/social/card?v=zodiac&t=x&h=y&lang=en'
+    expect(publishableCardImage({ ...base, cardImage: abs })).toBe(`${abs}&fmt=jpg`)
+  })
+
+  it('슬라이드/비트 변형(s=)과 fmt 가 이미 있는 URL 은 건드리지 않는다', () => {
+    const slide = socialSlideImageUrl({
+      category: 'tarot',
+      slide: { kind: 'cover', heading: 'x' },
+      index: 1,
+      total: 4,
+    })
+    expect(publishableCardImage({ ...base, cardImage: slide })).toBe(slide)
+    const beat = socialBeatImageUrl({ category: 'tarot', text: 'x', index: 1 })
+    expect(publishableCardImage({ ...base, cardImage: beat })).toBe(beat)
+    const already = '/api/social/card?v=saju&fmt=jpg'
+    expect(publishableCardImage({ ...base, cardImage: already })).toBe(already)
+  })
+
+  it('타로 카드 아트(webp)는 그 카드의 브랜디드 카드 JPEG 로 바꾼다', () => {
+    for (const art of [
+      '/images/tarot/23-three-of-cups.webp',
+      'https://destinypal.com/images/tarot/23-three-of-cups.webp',
+    ]) {
+      const out = publishableCardImage({ ...base, cardImage: art })!
+      const q = query(out)
+      expect(q.get('v')).toBe('tarot')
+      expect(q.get('t')).toBe('Three of Cups (upright)')
+      expect(q.get('h')).toBe('your group chat is the medicine')
+      expect(q.get('lang')).toBe('en')
+      expect(q.get('fmt')).toBe('jpg')
+      expect(q.has('s')).toBe(false)
+    }
+  })
+
+  it('타로 후크가 비면 카드 이름을 헤드라인으로', () => {
+    const out = publishableCardImage({
+      cardImage: '/images/tarot/00-fool.webp',
+      cardName: 'The Fool (reversed)',
+      hook: '  ',
+    })!
+    expect(query(out).get('h')).toBe('The Fool (reversed)')
+  })
+
+  it('그 밖의 이미지는 그대로, 빈 값은 undefined', () => {
+    expect(publishableCardImage({ ...base, cardImage: '/cards/0.jpg' })).toBe('/cards/0.jpg')
+    expect(publishableCardImage({ ...base, cardImage: 'https://cdn.example.com/a.webp' })).toBe(
+      'https://cdn.example.com/a.webp'
+    )
+    expect(publishableCardImage({ ...base, cardImage: '' })).toBeUndefined()
+    expect(publishableCardImage({ ...base, cardImage: undefined })).toBeUndefined()
   })
 })

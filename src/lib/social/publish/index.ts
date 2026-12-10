@@ -12,10 +12,17 @@
 import { cacheDel, cacheSetNx } from '@/lib/cache/redis-cache'
 import { logger } from '@/lib/logger'
 import { siteBaseUrl } from '@/lib/tarot/shareLink'
+import { publishableCardImage } from '../cardImageUrl'
 import { getDrafts, mutateDrafts } from '../draftStore'
 import { HANGUL_RE } from '../publicTextRules'
-import type { SocialPostDraft, SocialPlatform, SocialVariant } from '../types'
+import {
+  draftCategory,
+  type SocialPostDraft,
+  type SocialPlatform,
+  type SocialVariant,
+} from '../types'
 import { readPublishMarker, writePublishMarker } from './marker'
+import { instagramPublishHashtags, threadsTopicTag } from './tags'
 import type { PublishAdapter, PublishInput, PublishResult } from './types'
 import { threadsAdapter } from './threads'
 import { instagramAdapter } from './instagram'
@@ -59,18 +66,37 @@ function carouselImageUrls(draft: SocialPostDraft): string[] | undefined {
   return urls.length === raw.length ? urls : undefined
 }
 
-function buildPublishInput(
+/**
+ * 어댑터 입력 조립 — 저장된 초안(예전 프롬프트로 만든 것 포함)도 여기서 발행 규칙을 탄다:
+ * IG 해시태그 ≤ 5(타로는 #koreanastrology 제외), Threads 는 모델 태그 대신 카테고리 고정
+ * 토픽, 카드 이미지는 JPEG(fmt=jpg)·타로 아트는 브랜디드 카드로 교체(cardImageUrl.ts).
+ */
+export function buildPublishInput(
   draft: SocialPostDraft,
   variant: SocialVariant,
   platform: SocialPlatform
 ): PublishInput {
+  const category = draftCategory(draft)
+  const hashtags =
+    platform === 'instagram'
+      ? instagramPublishHashtags(variant.hashtags, category)
+      : platform === 'threads'
+        ? []
+        : variant.hashtags
   const input: PublishInput = {
     caption: variant.caption,
-    hashtags: variant.hashtags,
-    imageUrl: absoluteImageUrl(draft.cardImage),
+    hashtags,
+    imageUrl: absoluteImageUrl(
+      publishableCardImage({
+        cardImage: draft.cardImage,
+        cardName: draft.cardName ?? '',
+        hook: draft.hook ?? '',
+      })
+    ),
     videoUrl: draft.videoUrl,
     script: variant.script,
   }
+  if (platform === 'threads') input.topicTag = threadsTopicTag(category)
   // 캐러셀은 IG 전용(Threads 는 이번 달 단일 이미지/텍스트 유지).
   if (platform === 'instagram') {
     const slides = carouselImageUrls(draft)

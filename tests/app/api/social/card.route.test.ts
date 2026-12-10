@@ -86,10 +86,8 @@ beforeEach(() => {
 })
 
 describe('GET /api/social/card — 기본(s 없음)', () => {
-  it('기존 카드 그대로 — 1080×1350 PNG, sharp 변환 없음, fmt=jpg 도 무시', async () => {
-    const res = await GET(
-      req('/api/social/card?v=saju&t=Fire%20Horse&h=Hold%20the%20line&lang=en&fmt=jpg')
-    )
+  it('기본은 1080×1350 PNG(sharp 변환 없음)', async () => {
+    const res = await GET(req('/api/social/card?v=saju&t=Fire%20Horse&h=Hold%20the%20line&lang=en'))
     expect(res.headers.get('content-type')).toBe('image/png')
     expect(h.renders).toHaveLength(1)
     expect(h.renders[0].opts).toMatchObject({ width: 1080, height: 1350 })
@@ -97,6 +95,23 @@ describe('GET /api/social/card — 기본(s 없음)', () => {
     const t = texts(h.renders[0].el)
     expect(t).toContain('Hold the line')
     expect(t).toContain('KOREAN ASTROLOGY × ZODIAC')
+  })
+
+  it('fmt=jpg ⇒ sharp JPEG(품질 90) — 발행이 붙이는 파라미터', async () => {
+    const res = await GET(
+      req('/api/social/card?v=saju&t=Fire%20Horse&h=Hold%20the%20line&lang=en&fmt=jpg')
+    )
+    expect(res.headers.get('content-type')).toBe('image/jpeg')
+    expect(h.renders[0].opts).toMatchObject({ width: 1080, height: 1350 })
+    expect(h.sharpCalls).toEqual([{ quality: 90 }])
+    expect(Array.from(new Uint8Array(await res.arrayBuffer()))).toEqual([0xff, 0xd8, 0xff])
+  })
+
+  it('fmt=jpg 인데 sharp 가 실패하면 PNG 그대로', async () => {
+    h.sharpFail = true
+    const res = await GET(req('/api/social/card?v=tarot&t=x&h=y&fmt=jpg'))
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-type')).toBe('image/png')
   })
 
   it('레이트리밋은 모든 변형에 그대로', async () => {
