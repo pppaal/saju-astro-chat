@@ -82,6 +82,11 @@ export function CreditModalProvider({ children }: { children: ReactNode }) {
   )
 }
 
+/** Provider 밖에서도 안전한 버전 — 없으면 null(보조 UI 가 테스트·임베드에서 throw 하지 않게). */
+export function useOptionalCreditModal(): CreditModalContextType | null {
+  return useContext(CreditModalContext)
+}
+
 export function useCreditModal() {
   const context = useContext(CreditModalContext)
   if (!context) {

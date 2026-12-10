@@ -21,6 +21,8 @@ import { useI18n } from '@/i18n/I18nProvider'
 import { useClarifierCard } from '@/hooks/useClarifierCard'
 import { useChatAutoScroll } from '@/hooks/useChatAutoScroll'
 import { useChatAutoSave } from '@/hooks/useChatAutoSave'
+import LastFreeQuestionNotice from '@/components/counselor/LastFreeQuestionNotice'
+import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 
 const InlineTarotModal = dynamic(() => import('./InlineTarotModal'), { ssr: false })
 const CrisisModal = dynamic(() => import('./modals/CrisisModal'), { ssr: false })
@@ -445,6 +447,8 @@ ${result.overallMessage}${result.guidance ? `\n\n**\uC870\uC5B8:** ${result.guid
   }
 
   const visibleMessages = messages.filter((m) => m.role !== 'system')
+  // 끝난 상담 답 개수 — '무료 질문 1개 남음' 안내가 새 답 뒤에만 크레딧을 다시 확인한다.
+  const answerCount = messages.filter((m) => m.role === 'assistant' && !!m.content).length
 
   return (
     <div className={`${styles.chatContainer} ${styles.lightTheme}`}>
@@ -659,14 +663,23 @@ ${result.overallMessage}${result.guidance ? `\n\n**\uC870\uC5B8:** ${result.guid
               autoFocus={autoFocus}
               theme="light"
               viewTransitionName={inputViewTransitionName}
+              // 무료 질문 1개 남음 — 답이 끝난 뒤 크레딧 1 + 첫구매 자격일 때만 한 줄.
               topSlot={
-                <DataSourceToggles
-                  sources={sources}
-                  onChange={setSources}
-                  lang={effectiveLang}
-                  disabled={loading}
-                  showInfo
-                />
+                <>
+                  <LastFreeQuestionNotice
+                    lang={effectiveLang}
+                    busy={loading}
+                    answerCount={answerCount}
+                    questionCost={CREDIT_COSTS.counselorTurn}
+                  />
+                  <DataSourceToggles
+                    sources={sources}
+                    onChange={setSources}
+                    lang={effectiveLang}
+                    disabled={loading}
+                    showInfo
+                  />
+                </>
               }
             />
           </div>
