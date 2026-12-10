@@ -132,10 +132,6 @@
   }
 }
 
-.iconContainer.warning {
-  background: linear-gradient(135deg, #fef9c3, #fde68a);
-}
-
 .title {
   font-family: var(--font-cinzel), Georgia, serif;
   font-size: 19px;

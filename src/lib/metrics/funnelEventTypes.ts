@@ -13,9 +13,13 @@ export const FUNNEL_EVENT_TYPES = [
   'inapp_google_blocked',
   /** 크레딧 소진(402) 안내 모달이 열림. */
   'credits_depleted_shown',
-  /** 첫구매 스타터팩 제안이 화면에 보임(모달 또는 '무료 질문 1개 남음' 안내). */
+  /** 상담 답 직후 '무료 질문 1개 남음 · 첫 구매 N크레딧 $X' 한 줄 안내가 보임. */
+  'last_free_notice_shown',
+  /** 그 안내를 누름(크레딧 모달이 열림 — 모달의 스타터 제안은 아래 두 유형으로 따로 센다). */
+  'last_free_notice_clicked',
+  /** 크레딧 모달 안의 첫구매 스타터팩 제안이 보임. */
   'starter_offer_shown',
-  /** 스타터팩 제안을 누름. */
+  /** 모달의 스타터팩 버튼을 누름. */
   'starter_offer_clicked',
   /** 결제 페이지(Stripe)로 보내기 직전(클라이언트). */
   'checkout_started',
@@ -37,6 +41,8 @@ export const FUNNEL_EVENT_LABEL: Record<FunnelEventType, string> = {
   login_prompt_shown: '로그인 안내',
   inapp_google_blocked: '인앱 구글 막힘',
   credits_depleted_shown: '크레딧 소진',
+  last_free_notice_shown: '무료 1개 남음 안내',
+  last_free_notice_clicked: '무료 1개 남음 클릭',
   starter_offer_shown: '스타터 제안 노출',
   starter_offer_clicked: '스타터 클릭',
   checkout_started: '결제창 이동',

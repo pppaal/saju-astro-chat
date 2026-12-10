@@ -123,10 +123,17 @@ export default function CreditDepletedModal({
 
   // 문구는 en/ko 사전(credits.* · common.*)에 있다. 인라인 fallback 은 사전 로드 전에만 쓰이므로
   // 영어로 둔다 — 한국어 fallback 은 영어 사용자에게 그대로 새어 나갔다.
+  // '부족' 모드는 아직 쓸 크레딧이 있는 사람(예: 무료 질문 1개 남음 안내)에게 열린다 —
+  // 막힌 것처럼 말하지 않고 남은 수를 단·복수 맞춰 그대로, 경고 아이콘 없이.
   const getTitle = () =>
     isDepleted
       ? t('credits.depleted.title', "You're out of credits")
-      : t('credits.low.title', 'Running low on credits')
+      : remainingCredits === 1
+        ? t('credits.low.titleOne', 'You have 1 credit left')
+        : t('credits.low.title', 'You have {count} credits left').replace(
+            '{count}',
+            String(remainingCredits)
+          )
 
   const getDescription = () => (
     <p className={styles.mainDesc}>
@@ -137,8 +144,8 @@ export default function CreditDepletedModal({
           )
         : t(
             'credits.low.description',
-            'You have {count} credits left. Top up to keep using the service.'
-          ).replace('{count}', String(remainingCredits))}
+            'You can keep going with what you have. If you want more for later, the options are below.'
+          )}
     </p>
   )
 
@@ -158,14 +165,11 @@ export default function CreditDepletedModal({
         className={`${styles.modal} ${isAnimating ? styles.modalVisible : ''}`}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* 단일 골드 sparkle — depleted/low 둘 다 같은 아이콘, 컨테이너 톤만
-            warning 일 때 옐로우 그라데이션으로 약간 강조. 옛 펄싱 링 3개
+        {/* 단일 골드 sparkle — depleted/low 둘 다 같은 아이콘·같은 톤. '부족'은 아직 쓸
+            크레딧이 있는 상태라 경고(⚠·옐로우)로 겁주지 않는다. 옛 펄싱 링 3개
             제거 — 모달이 너무 시끄럽고 산만했음. */}
-        <div
-          className={`${styles.iconContainer} ${isDepleted ? '' : styles.warning}`}
-          aria-hidden="true"
-        >
-          {isDepleted ? '✦' : '⚠'}
+        <div className={styles.iconContainer} aria-hidden="true">
+          ✦
         </div>
 
         <h2 id="credit-modal-title" className={styles.title}>
@@ -182,7 +186,11 @@ export default function CreditDepletedModal({
             <span className={styles.creditLabel}>{t('credits.remaining', 'Credits left')}</span>
             <span className={`${styles.creditValue} ${isDepleted ? styles.empty : styles.low}`}>
               {remainingCredits}
-              <span className={styles.creditUnit}>{t('credits.unit', 'credits')}</span>
+              <span className={styles.creditUnit}>
+                {remainingCredits === 1
+                  ? t('credits.unitOne', 'credit')
+                  : t('credits.unit', 'credits')}
+              </span>
             </span>
           </div>
         </div>

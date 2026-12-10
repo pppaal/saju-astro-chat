@@ -74,7 +74,9 @@ export default function LastFreeQuestionNotice({
           setOffer(starter)
           if (!shownTrackedRef.current) {
             shownTrackedRef.current = true
-            trackFunnelEvent('starter_offer_shown', { source: 'low_notice', pack: 'starter' })
+            // 안내 자체는 별도 유형 — 눌러서 열린 모달이 starter_offer_* 를 다시 세므로,
+            // 같은 유형을 쓰면 한 여정이 노출·클릭 2번으로 잡힌다.
+            trackFunnelEvent('last_free_notice_shown', { source: 'low_notice', pack: 'starter' })
           }
         } else {
           setOffer(null)
@@ -89,7 +91,7 @@ export default function LastFreeQuestionNotice({
   }, [busy, status, answerCount, questionCost])
 
   const onClick = useCallback(() => {
-    trackFunnelEvent('starter_offer_clicked', { source: 'low_notice', pack: 'starter' })
+    trackFunnelEvent('last_free_notice_clicked', { source: 'low_notice', pack: 'starter' })
     creditModal?.showLowCredits(1)
   }, [creditModal])
 

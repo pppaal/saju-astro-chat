@@ -1,7 +1,8 @@
 'use client'
 
 // 결제 길목 이벤트(FunnelEvent, 영구 저장) — 미국 동부(ET) 하루 단위 유형별 건수.
-// 위: 로그인 안내 → 크레딧 소진 → 스타터 제안/클릭 → 결제창 이동 → 결제 완료 도착.
+// 위: 로그인 안내 → 크레딧 소진 → 무료 1개 남음 안내/클릭 → (모달) 스타터 제안/클릭 →
+//     결제창 이동 → 결제 완료 도착.
 // 아래: 무료 퍼널 비콘(유료 버튼 클릭·공유 등) — 예전엔 서버 메모리에만 있어 재시작마다 사라졌다.
 
 import { useEffect, useState } from 'react'
@@ -94,7 +95,7 @@ export default function FunnelEventsSection({ days }: { days: number }) {
       {data ? (
         <div className="space-y-4">
           <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white shadow-sm">
-            <table className="w-full min-w-[720px] text-sm">
+            <table className="w-full min-w-[880px] text-sm">
               <thead>
                 <tr className="border-b border-stone-100 text-left text-xs text-stone-500">
                   <th className="px-3 py-2 font-medium">날짜 (ET)</th>

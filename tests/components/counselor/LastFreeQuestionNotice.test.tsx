@@ -58,17 +58,22 @@ describe('LastFreeQuestionNotice', () => {
     rerender(<LastFreeQuestionNotice {...props} busy={false} answerCount={1} />)
     const notice = await screen.findByTestId('last-free-question-notice')
     expect(notice.textContent).toBe('1 free question left · first purchase: 8 credits for $1.99')
-    expect(trackFunnelEvent).toHaveBeenCalledWith('starter_offer_shown', {
+    expect(trackFunnelEvent).toHaveBeenCalledWith('last_free_notice_shown', {
       source: 'low_notice',
       pack: 'starter',
     })
 
     fireEvent.click(notice)
     expect(showLowCredits).toHaveBeenCalledWith(1)
-    expect(trackFunnelEvent).toHaveBeenCalledWith('starter_offer_clicked', {
+    expect(trackFunnelEvent).toHaveBeenCalledWith('last_free_notice_clicked', {
       source: 'low_notice',
       pack: 'starter',
     })
+    // 안내는 starter_offer_* 를 쓰지 않는다 — 열린 모달이 자기 노출·클릭을 따로 센다
+    // (같은 유형이면 안내 → 모달 → 결제 한 여정이 노출 2·클릭 2 로 잡혔다).
+    const types = vi.mocked(trackFunnelEvent).mock.calls.map((c) => c[0])
+    expect(types).not.toContain('starter_offer_shown')
+    expect(types).not.toContain('starter_offer_clicked')
   })
 
   it('hides while the next answer is being written', async () => {
