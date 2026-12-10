@@ -46,6 +46,7 @@ const CREDIT_MUTATING_ROUTES = [
   '/api/tarot/followup',
   '/api/counselor/realtime',
   '/api/compatibility/counselor',
+  '/api/year-report',
 ]
 
 function notifyCreditBalanceMaybeChanged(url: string, method?: string): void {
