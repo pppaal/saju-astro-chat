@@ -10,6 +10,8 @@
 // null 을 돌려 기존 이미지 발행 경로가 그대로 유지된다(graceful degrade).
 // 예외: 키네틱 텍스트 릴스(renderKineticReel)와 그 실패 폴백(renderCardReel
 // force)은 Blob 토큰만 본다 — 켜고 끄기는 visuals.ts 의 SOCIAL_KINETIC_REELS.
+// 렌더 본체(renderCardReelMp4·renderKineticReelMp4)는 업로드 없이 MP4 바이트를 돌려준다 —
+// 숏폼 키트 어드민 렌더(shortVideoKit.ts)가 틱톡·쇼츠 수동 업로드용으로 같은 경로를 쓴다.
 
 import { spawn, type ChildProcess } from 'child_process'
 import { mkdtemp, readFile, writeFile, rm } from 'fs/promises'
@@ -177,6 +179,57 @@ export function runFfmpeg(
   })
 }
 
+/** 프레임·카드 이미지 받기 상한 — 호출부 예산이 더 작으면 그 값. */
+const CARD_FETCH_TIMEOUT_MS = 30_000
+/** 받기 뒤 남은 예산이 이보다 적으면 ffmpeg 를 띄우지 않는다. */
+const MIN_FFMPEG_MS = 5_000
+
+/**
+ * 카드 이미지 URL → Ken Burns 릴스 MP4 바이트(업로드 없음). 게이트 없음 — 호출부가 정한다
+ * (renderCardReel 은 SOCIAL_VIDEO/Blob, 숏폼 키트 어드민 렌더는 어드민 가드).
+ * 실패는 전부 null(로그만).
+ */
+export async function renderCardReelMp4(params: {
+  cardImageUrl: string
+  category: SocialCategory
+  /** 렌더 제한(ms) — 호출부 예산 안에서. */
+  timeoutMs?: number
+}): Promise<Buffer | null> {
+  const { cardImageUrl, category, timeoutMs = 90_000 } = params
+  // timeoutMs 는 카드 받기 + ffmpeg 전체 예산 — 받기가 늘어지면 그만큼 ffmpeg 몫이 준다(키네틱과 같은
+  // 규칙). 받기에 신호가 없으면 멈춘 응답이 호출부 예산·렌더 락을 플랫폼 maxDuration 까지 붙잡는다.
+  const started = Date.now()
+  let dir: string | null = null
+  try {
+    const res = await fetch(cardImageUrl, {
+      signal: AbortSignal.timeout(Math.min(CARD_FETCH_TIMEOUT_MS, timeoutMs)),
+    })
+    if (!res.ok) {
+      logger.warn('[social/video] card image fetch failed', { category, status: res.status })
+      return null
+    }
+    const png = Buffer.from(await res.arrayBuffer())
+
+    dir = await mkdtemp(join(tmpdir(), 'social-reel-'))
+    const inPng = join(dir, 'card.png')
+    const outMp4 = join(dir, 'reel.mp4')
+    await writeFile(inPng, png)
+
+    const remaining = timeoutMs - (Date.now() - started)
+    if (remaining < MIN_FFMPEG_MS) throw new Error('no time left for ffmpeg')
+    await runFfmpeg(buildReelArgs(inPng, outMp4), remaining)
+    return await readFile(outMp4)
+  } catch (error) {
+    logger.warn('[social/video] card reel render failed', {
+      category,
+      error: error instanceof Error ? error.message : String(error),
+    })
+    return null
+  } finally {
+    if (dir) await rm(dir, { recursive: true, force: true }).catch(() => {})
+  }
+}
+
 /**
  * 카드 이미지 URL → 릴스 MP4 렌더 → Blob 업로드 → 공개 URL.
  * 실패는 전부 null(로그만) — 호출부는 이미지 발행으로 폴백한다.
@@ -205,23 +258,12 @@ export async function renderCardReel(params: {
     ? `social/reel/${date}-${safePathPart(params.draftId)}-kenburns.mp4`
     : `social/reel/${date}-${category}-${locale}.mp4`
 
-  let dir: string | null = null
+  const mp4 = await renderCardReelMp4({ cardImageUrl, category, timeoutMs })
+  if (!mp4) {
+    logger.warn('[social/video] render failed — falling back to image publish', { category })
+    return null
+  }
   try {
-    const res = await fetch(cardImageUrl)
-    if (!res.ok) {
-      logger.warn('[social/video] card image fetch failed', { category, status: res.status })
-      return null
-    }
-    const png = Buffer.from(await res.arrayBuffer())
-
-    dir = await mkdtemp(join(tmpdir(), 'social-reel-'))
-    const inPng = join(dir, 'card.png')
-    const outMp4 = join(dir, 'reel.mp4')
-    await writeFile(inPng, png)
-
-    await runFfmpeg(buildReelArgs(inPng, outMp4), timeoutMs)
-
-    const mp4 = await readFile(outMp4)
     const blob = await put(blobPath, mp4, {
       access: 'public',
       contentType: 'video/mp4',
@@ -231,49 +273,48 @@ export async function renderCardReel(params: {
     logger.info('[social/video] reel rendered', { category, bytes: mp4.length, url: blob.url })
     return blob.url
   } catch (error) {
-    logger.warn('[social/video] render failed — falling back to image publish', {
+    logger.warn('[social/video] reel upload failed — falling back to image publish', {
       category,
       error: error instanceof Error ? error.message : String(error),
     })
     return null
-  } finally {
-    if (dir) await rm(dir, { recursive: true, force: true }).catch(() => {})
   }
 }
 
 /* ===================== 키네틱 텍스트 릴스 ===================== */
 //
 // 비트(한 화면 문구) 프레임 4~6장(카드 라우트 s=beat, 1080×1920 PNG) → 비트마다
-// 슬로우줌(1.0→1.06) → 0.4초 크로스페이드로 이어 붙인 8~12초 MP4(30fps, 무음).
-// 문구는 Claude 가 쓰고(visuals.ts 검증), 그림·움직임은 전부 우리 코드.
+// 슬로우줌(1.0→1.06) → 바탕을 거치는 짧은 페이드(앞 비트 0.15초 아웃 → 다음 비트 0.15초 인)로
+// 이어 붙인 8~12초 MP4(30fps, 무음). 문구는 Claude 가 쓰고(visuals.ts 검증), 그림·움직임은 전부 우리 코드.
 //
-// 크로스페이드는 xfade 필터 대신 "알파 페이드인 + overlay" 로 만든다 — 번들된
-// @ffmpeg-installer 바이너리(4.1, 2018)엔 xfade(4.3+)가 없다. 결과는 같다:
-// 비트 k 는 누적 시각에 맞춰 0.4초 동안 앞 비트 위로 서서히 덮인다.
+// 예전엔 0.4초 크로스페이드였다 — 그 동안 앞·뒤 헤드라인이 겹쳐 둘 다 못 읽었다(무음 영상이라 글이
+// 유일한 채널). 이제 비트는 겹치지 않는다: 비트 k 는 앞 비트들의 seconds 합에서 시작해 자기 seconds 만큼
+// 화면을 차지하고, 경계에서만 바탕(다크 단색)으로 잠깐 내려갔다 올라온다.
+// 페이드는 xfade 필터 대신 "알파 페이드 + overlay" — 번들된 @ffmpeg-installer 바이너리(4.1, 2018)엔
+// xfade(4.3+)가 없다.
 
 const KINETIC_FPS = 30
-const KINETIC_XFADE_SEC = 0.4
+/** 비트 경계 페이드(아웃·인 각각) — 두 헤드라인이 같은 화면에 겹치지 않는다. */
+const KINETIC_FADE_SEC = 0.15
 const KINETIC_ZOOM = 0.06
 const KINETIC_W = 1080
 const KINETIC_H = 1920
 const KINETIC_MAX_FRAMES = 10
 
-/** 비트별 클립 프레임 수 — 마지막 외엔 크로스페이드 겹침(0.4초)만큼 길게(총 길이 = Σseconds). */
+/** 비트별 클립 프레임 수 — 겹침 없음(총 길이 = Σseconds). */
 function kineticClipFrames(seconds: number[]): number[] {
-  const n = seconds.length
-  return seconds.map((s, i) =>
-    Math.max(1, Math.round((i < n - 1 ? s + KINETIC_XFADE_SEC : s) * KINETIC_FPS))
-  )
+  return seconds.map((s) => Math.max(1, Math.round(s * KINETIC_FPS)))
 }
 
 /**
  * 키네틱 릴스 ffmpeg 인자 — 순수 함수(테스트 대상). 파이프라인:
  *  0) 바탕: 1080×1920 다크 단색(총 길이)
- *  1) 프레임 i: 2160×3840 업스케일(줌 지터 방지) → zoompan 1.0→1.06, d=클립 프레임,
- *     30fps → (i>0) 알파 페이드인 0.4초 → 시작 시각 = 누적 클립 길이 − 0.4 × i
- *  2) 바탕 위에 순서대로 overlay(eof_action=pass) — 다음 비트가 앞 비트를 덮는다
+ *  1) 프레임 i: 2160×3840 업스케일(줌 지터 방지) → zoompan 1.0→1.06, d=클립 프레임, 30fps
+ *     → (i>0) 알파 페이드인 0.15초 · (마지막 외) 끝 0.15초 알파 페이드아웃
+ *     → 시작 시각 = 앞 클립 길이의 합(겹침 없음)
+ *  2) 바탕 위에 순서대로 overlay(eof_action=pass) — 클립이 끝나면 바탕이 비친다
  *  3) H.264 yuv420p + faststart, 오디오 없음, 총 프레임 고정
- * 총 길이 = Σseconds (각 비트가 seconds 만큼 화면을 차지).
+ * 총 길이 = Σseconds (각 비트가 seconds 만큼 화면을 차지, 앞뒤 헤드라인이 겹치는 프레임 없음).
  */
 export function buildKineticReelArgs(
   frames: string[],
@@ -282,8 +323,7 @@ export function buildKineticReelArgs(
 ): string[] {
   const n = Math.min(frames.length, seconds.length)
   const clip = kineticClipFrames(seconds.slice(0, n))
-  const xfadeFrames = Math.round(KINETIC_XFADE_SEC * KINETIC_FPS)
-  const totalFrames = clip.reduce((a, b) => a + b, 0) - xfadeFrames * Math.max(0, n - 1)
+  const totalFrames = clip.reduce((a, b) => a + b, 0)
   const totalSec = totalFrames / KINETIC_FPS
 
   const parts: string[] = [
@@ -291,16 +331,23 @@ export function buildKineticReelArgs(
   ]
   let cumFrames = 0
   for (let i = 0; i < n; i++) {
-    const start = cumFrames / KINETIC_FPS - KINETIC_XFADE_SEC * i
+    const start = cumFrames / KINETIC_FPS
     cumFrames += clip[i]
-    const fadeIn = i === 0 ? '' : `,fade=t=in:st=0:d=${KINETIC_XFADE_SEC}:alpha=1`
+    const fades: string[] = []
+    if (i > 0) fades.push(`fade=t=in:st=0:d=${KINETIC_FADE_SEC}:alpha=1`)
+    if (i < n - 1) {
+      // 마지막 프레임((d−1)/fps)에서 알파 0 — 다음 비트의 첫 프레임(알파 0)과 바탕에서 만난다.
+      const outSt = Math.max(0, (clip[i] - 1) / KINETIC_FPS - KINETIC_FADE_SEC)
+      fades.push(`fade=t=out:st=${outSt.toFixed(3)}:d=${KINETIC_FADE_SEC}:alpha=1`)
+    }
     parts.push(
       [
         `[${i}:v]scale=${KINETIC_W * 2}:${KINETIC_H * 2}:flags=lanczos`,
         `zoompan=z='1+${KINETIC_ZOOM}*on/${clip[i]}':x='(iw-iw/zoom)/2':y='(ih-ih/zoom)/2':d=${clip[i]}:s=${KINETIC_W}x${KINETIC_H}:fps=${KINETIC_FPS}`,
         'setsar=1',
-        `format=yuva420p${fadeIn}`,
-        `setpts=PTS-STARTPTS+${Math.max(0, start).toFixed(3)}/TB[c${i}]`,
+        'format=yuva420p',
+        ...fades,
+        `setpts=PTS-STARTPTS+${start.toFixed(3)}/TB[c${i}]`,
       ].join(',')
     )
   }
@@ -345,27 +392,30 @@ function pngSize(buf: Buffer): { width: number; height: number } | null {
   return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) }
 }
 
+/** 키네틱 릴스 입력이 렌더 가능한가 — 비트 1~10개, 프레임 수 = 초 수, 초는 (0, 10]. */
+export function kineticInputOk(frameUrls: readonly string[], seconds: readonly number[]): boolean {
+  return (
+    frameUrls.length > 0 &&
+    frameUrls.length <= KINETIC_MAX_FRAMES &&
+    frameUrls.length === seconds.length &&
+    !seconds.some((s) => !Number.isFinite(s) || s <= 0 || s > 10)
+  )
+}
+
 /**
- * 비트 프레임 URL(절대) + 비트별 초 → 키네틱 릴스 MP4 → Blob
- * (`social/reel/{date}-{draftId}-kinetic.mp4`) → 공개 URL. Blob 토큰만 필요하다
- * (SOCIAL_VIDEO 게이트 없음 — 켜고 끄기는 visuals.ts 의 SOCIAL_KINETIC_REELS).
- * 실패는 전부 null(로그만) — 호출부가 Ken Burns 릴스로 폴백한다.
+ * 비트 프레임 URL(절대) + 비트별 초 → 키네틱 릴스 MP4 바이트(업로드 없음). 게이트 없음 —
+ * 호출부가 정한다(renderKineticReel 은 Blob 토큰, 숏폼 키트 어드민 렌더는 어드민 가드).
+ * 실패는 전부 null(로그만).
  */
-export async function renderKineticReel(p: {
+export async function renderKineticReelMp4(p: {
   frameUrls: string[]
   seconds: number[]
-  date: string
+  /** 로그용 식별자. */
   draftId: string
   timeoutMs?: number
-}): Promise<string | null> {
-  if (!blobConfigured()) return null
-  const { frameUrls, seconds, date, draftId, timeoutMs = 120_000 } = p
-  if (
-    frameUrls.length === 0 ||
-    frameUrls.length > KINETIC_MAX_FRAMES ||
-    frameUrls.length !== seconds.length ||
-    seconds.some((s) => !Number.isFinite(s) || s <= 0 || s > 10)
-  ) {
+}): Promise<Buffer | null> {
+  const { frameUrls, seconds, draftId, timeoutMs = 120_000 } = p
+  if (!kineticInputOk(frameUrls, seconds)) {
     logger.warn('[social/video] kinetic reel input rejected', {
       draftId,
       frames: frameUrls.length,
@@ -379,7 +429,7 @@ export async function renderKineticReel(p: {
   try {
     const pngs = await Promise.all(
       frameUrls.map(async (url, i) => {
-        const res = await fetch(url, { signal: AbortSignal.timeout(30_000) })
+        const res = await fetch(url, { signal: AbortSignal.timeout(CARD_FETCH_TIMEOUT_MS) })
         if (!res.ok) throw new Error(`frame ${i + 1} fetch ${res.status}`)
         const buf = Buffer.from(await res.arrayBuffer())
         const size = pngSize(buf)
@@ -400,23 +450,17 @@ export async function renderKineticReel(p: {
     }
     const outMp4 = join(dir, 'reel.mp4')
     const remaining = timeoutMs - (Date.now() - started)
-    if (remaining < 5_000) throw new Error('no time left for ffmpeg')
+    if (remaining < MIN_FFMPEG_MS) throw new Error('no time left for ffmpeg')
     await runFfmpeg(buildKineticReelArgs(inputs, seconds, outMp4), remaining)
 
     const mp4 = await readFile(outMp4)
-    const blob = await put(`social/reel/${date}-${safePathPart(draftId)}-kinetic.mp4`, mp4, {
-      access: 'public',
-      contentType: 'video/mp4',
-      addRandomSuffix: false,
-      allowOverwrite: true,
-    })
     logger.info('[social/video] kinetic reel rendered', {
       draftId,
       beats: frameUrls.length,
       bytes: mp4.length,
       ms: Date.now() - started,
     })
-    return blob.url
+    return mp4
   } catch (error) {
     logger.warn('[social/video] kinetic render failed', {
       draftId,
@@ -425,5 +469,39 @@ export async function renderKineticReel(p: {
     return null
   } finally {
     if (dir) await rm(dir, { recursive: true, force: true }).catch(() => {})
+  }
+}
+
+/**
+ * 비트 프레임 URL(절대) + 비트별 초 → 키네틱 릴스 MP4 → Blob
+ * (`social/reel/{date}-{draftId}-kinetic.mp4`) → 공개 URL. Blob 토큰만 필요하다
+ * (SOCIAL_VIDEO 게이트 없음 — 켜고 끄기는 visuals.ts 의 SOCIAL_KINETIC_REELS).
+ * 실패는 전부 null(로그만) — 호출부가 Ken Burns 릴스로 폴백한다.
+ */
+export async function renderKineticReel(p: {
+  frameUrls: string[]
+  seconds: number[]
+  date: string
+  draftId: string
+  timeoutMs?: number
+}): Promise<string | null> {
+  if (!blobConfigured()) return null
+  const { frameUrls, seconds, date, draftId, timeoutMs = 120_000 } = p
+  const mp4 = await renderKineticReelMp4({ frameUrls, seconds, draftId, timeoutMs })
+  if (!mp4) return null
+  try {
+    const blob = await put(`social/reel/${date}-${safePathPart(draftId)}-kinetic.mp4`, mp4, {
+      access: 'public',
+      contentType: 'video/mp4',
+      addRandomSuffix: false,
+      allowOverwrite: true,
+    })
+    return blob.url
+  } catch (error) {
+    logger.warn('[social/video] kinetic upload failed', {
+      draftId,
+      error: error instanceof Error ? error.message : String(error),
+    })
+    return null
   }
 }
