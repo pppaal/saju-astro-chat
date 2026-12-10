@@ -69,6 +69,13 @@ export function createFakeRedisModule(f: FakeRedis) {
       f.store.delete(key)
       return true
     },
+    cacheDelIfValue: async (key: string, value: string) => {
+      f.log.push(`delifvalue:${key}`)
+      if (!f.up || f.failWrites.has(key)) return null
+      if (!f.store.has(key) || f.store.get(key) !== value) return false
+      f.store.delete(key)
+      return true
+    },
     cacheIncrBy: async (key: string, delta: number, ttl?: number) => {
       if (!f.up || f.failWrites.has(key)) return null
       const v = Number(f.store.get(key) ?? 0) + Math.round(delta)

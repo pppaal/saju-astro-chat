@@ -244,6 +244,30 @@ describe('POST /api/admin/social/shortkit/render — render', () => {
     expect((await POST(postReq(okBody))).status).toBe(200)
   })
 
+  it('stores a per-request token and releases with compare-and-delete (never a blind delete)', async () => {
+    let held: unknown = null
+    h.render.mockImplementationOnce(async () => {
+      held = R().store.get(LOCK_KEY)
+      return { mp4: Buffer.from('a'), kind: 'kinetic' }
+    })
+    expect((await POST(postReq(okBody))).status).toBe(200)
+    expect(typeof held).toBe('string')
+    expect(held).toMatch(/^[0-9a-f-]{36}$/)
+    expect(R().log).toContain(`delifvalue:${LOCK_KEY}`)
+    expect(R().log).not.toContain(`del:${LOCK_KEY}`)
+    expect(R().store.has(LOCK_KEY)).toBe(false)
+  })
+
+  it('a render that outlives the lock TTL does not delete the lock a newer render took', async () => {
+    h.render.mockImplementationOnce(async () => {
+      // TTL 이 지나 키가 사라지고 다른 렌더가 다시 잡은 상황.
+      R().store.set(LOCK_KEY, 'newer-render-token')
+      return { mp4: Buffer.from('a'), kind: 'kinetic' }
+    })
+    expect((await POST(postReq(okBody))).status).toBe(200)
+    expect(R().store.get(LOCK_KEY)).toBe('newer-render-token')
+  })
+
   it('500 render_failed when both renderers fail; lock released', async () => {
     h.render.mockResolvedValueOnce(null)
     const res = await POST(postReq(okBody))

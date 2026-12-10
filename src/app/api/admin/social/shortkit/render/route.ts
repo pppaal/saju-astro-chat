@@ -6,11 +6,14 @@
 //  · 같은 렌더러(video.ts — ffmpeg 타임아웃·프로세스 그룹 kill 그대로), 같은 계획
 //    (shortVideoKit.planShortVideo — 저장 비트 → 결정론 비트 → Ken Burns). LLM 호출 없음.
 //  · 동시에 1개만: 인스턴스 안 플래그 + Redis 락(NX, TTL). 바쁘면 503 render_in_progress.
+//    락 값은 요청마다 새 토큰이고, 풀 때는 그 토큰이 그대로일 때만 지운다(compare-and-delete) —
+//    TTL 이 지나 다른 렌더가 다시 잡은 락을 늦게 끝난 렌더가 지우지 않는다.
 //  · 결과는 저장하지 않는다(초안 videoUrl 을 바꾸면 IG 발행이 릴스로 바뀐다).
 //  · 응답: MP4 바이트(Content-Disposition: attachment). 서버리스 응답 본문 상한(약 4.5MB)을
 //    넘으면 Blob 이 설정돼 있을 때만 social/shortkit/ 경로에 올리고 JSON {url, downloadUrl}.
 //  · 어드민 가드 + 분당 6회 레이트리밋 + 본문 4KB 상한.
 
+import { randomUUID } from 'crypto'
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { put } from '@vercel/blob'
@@ -23,7 +26,7 @@ import {
   type ApiContext,
 } from '@/lib/api/middleware'
 import { formatZodErrors } from '@/lib/api/zodValidation'
-import { cacheDel, cacheSetNx } from '@/lib/cache/redis-cache'
+import { cacheDelIfValue, cacheSetNx } from '@/lib/cache/redis-cache'
 import { getDrafts } from '@/lib/social/draftStore'
 import { blobDownloadUrl, buildKitItem, renderShortVideo } from '@/lib/social/shortVideoKit'
 import { logger } from '@/lib/logger'
@@ -32,7 +35,10 @@ export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
 export const maxDuration = 300
 
-/** 렌더 전체 예산 — 키네틱(최대 120초) 실패 후 Ken Burns(최대 90초)까지 maxDuration 안에서. */
+/**
+ * 렌더 전체 예산 — 키네틱(최대 120초) 실패 후 Ken Burns(최대 90초)까지 maxDuration 안에서.
+ * 두 렌더 모두 프레임·카드 받기를 자기 timeoutMs 안에서 끝낸다(video.ts) — 받기가 멈춰도 예산을 넘지 않는다.
+ */
 const RENDER_BUDGET_MS = 240_000
 /** Redis 락 TTL — 예산보다 길고 maxDuration(300초)보다 짧게(죽은 함수의 락이 오래 남지 않게). */
 const RENDER_LOCK_TTL_SECONDS = 280
@@ -56,13 +62,11 @@ let localRenderBusy = false
 async function acquireRenderSlot(): Promise<{ release: () => Promise<void> } | null> {
   if (localRenderBusy) return null
   localRenderBusy = true
+  // 이 요청만의 토큰 — 풀 때 Redis 값이 아직 이 토큰일 때만 지운다.
+  const token = randomUUID()
   let redisLock: boolean | null
   try {
-    redisLock = await cacheSetNx(
-      SHORTKIT_RENDER_LOCK_KEY,
-      String(Date.now()),
-      RENDER_LOCK_TTL_SECONDS
-    )
+    redisLock = await cacheSetNx(SHORTKIT_RENDER_LOCK_KEY, token, RENDER_LOCK_TTL_SECONDS)
   } catch {
     redisLock = null
   }
@@ -73,7 +77,7 @@ async function acquireRenderSlot(): Promise<{ release: () => Promise<void> } | n
   return {
     release: async () => {
       localRenderBusy = false
-      if (redisLock) await cacheDel(SHORTKIT_RENDER_LOCK_KEY).catch(() => {})
+      if (redisLock) await cacheDelIfValue(SHORTKIT_RENDER_LOCK_KEY, token).catch(() => null)
     },
   }
 }

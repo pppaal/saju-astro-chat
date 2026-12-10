@@ -384,6 +384,29 @@ export async function cacheDel(key: string): Promise<boolean> {
   return result.ok
 }
 
+// 값이 그대로일 때만 지운다 — GET 과 DEL 을 한 번에(Lua) 해서 그 사이에 남이 잡은 락을 지우지 않는다.
+const DEL_IF_VALUE_LUA =
+  "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end"
+
+/**
+ * compare-and-delete (Redis 전용 — L1 우회). cacheSetNx 로 잡은 락을 그 주인만 풀 때 쓴다:
+ * TTL 이 지나 다른 요청이 같은 키를 다시 잡았으면 지우지 않는다. `value` 는 cacheSetNx 에
+ * 넘긴 것과 같은 문자열(저장은 같은 JSON 직렬화). true = 지움, false = 값이 다르거나 키가
+ * 없음, null = Redis 미설정/오류.
+ */
+export async function cacheDelIfValue(key: string, value: string): Promise<boolean | null> {
+  try {
+    validateCacheKey(key)
+    const client = getRedisClient()
+    if (!client) return null
+    const n = await client.eval(DEL_IF_VALUE_LUA, [key], [JSON.stringify(value)])
+    return Number(n) === 1
+  } catch {
+    logger.warn('[cache] compare-and-delete failed', { key })
+    return null
+  }
+}
+
 /**
  * Cache key generators with versioning for automatic invalidation
  *
