@@ -26,11 +26,11 @@ describe('loginPromptCopy', () => {
     expect(CREDIT_COSTS.compatibilityTurn).toBe(1)
   })
 
-  it('counselor: question saved, bonus as questions, answer right after sign-in', () => {
+  it('counselor: question saved, bonus as questions for new accounts, question sent after sign-in', () => {
     const en = loginPromptCopy('counselor', 'en')
     expect(en.title).toBe('Your question is saved')
     expect(en.body).toContain(`${SIGNUP_BONUS_CREDITS} questions`)
-    expect(en.body).toContain('Your answer appears right after you sign in')
+    expect(en.body).toContain('we’ll send your question for you')
     expect(en.note).toContain(`${SIGNUP_BONUS_VALID_DAYS} days`)
     const ko = loginPromptCopy('counselor', 'ko')
     expect(ko.title).toBe('질문은 저장해 뒀어요')
@@ -67,6 +67,19 @@ describe('loginPromptCopy', () => {
       `New accounts get ${SIGNUP_BONUS_CREDITS} free credits. 1 credit = 1 counselor question.`
     )
     expect(en.body).not.toMatch(/saved|right after/i)
+  })
+
+  // 모달은 세션이 만료된 기존 사용자에게도 뜬다 — 보너스는 새 계정 1회(initializeUserCredits)라
+  // '가입하면'으로만 말하고, 크레딧 0 인 기존 사용자에게 '바로 답'을 약속하지 않는다.
+  it('offers the bonus to new accounts only and never promises an instant answer', () => {
+    for (const ctx of ['counselor', 'compatibility', 'tarot', 'generic'] as const) {
+      const en = loginPromptCopy(ctx, 'en').body
+      const ko = loginPromptCopy(ctx, 'ko').body
+      expect(en).toMatch(/^(New here\? Sign up free|New accounts get)/)
+      expect(ko).toMatch(/^(처음이면 무료로 가입하고|새로 가입하면)/)
+      expect(en).not.toMatch(/Sign in free and|answer appears|right after you sign in/i)
+      expect(ko).not.toMatch(/무료로 로그인하면|바로 답이/)
+    }
   })
 
   it('in-app browsers never promise the saved question (sign-in moves to another browser)', () => {

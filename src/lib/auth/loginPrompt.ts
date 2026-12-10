@@ -17,6 +17,10 @@
 //    localStorage·쿼리가 따라가지 않으므로 '저장됨/바로 이어짐'을 약속하지 않는다.
 //  - 보너스 액수·기한은 signupBonus.ts(creditService 거울), '질문 N개'는 1 크레딧 = 상담
 //    질문 1개일 때만 쓴다(creditCosts.ts).
+//  - 보너스는 새 계정에만(creditService.initializeUserCredits — UserCredits 행이 없을 때 1회).
+//    모달은 세션이 만료된 기존 사용자에게도 뜨므로 '가입하면'으로만 말하고, '로그인하면 바로
+//    답'도 약속하지 않는다(크레딧 0 인 기존 사용자는 답 대신 크레딧 안내를 본다) — 로그인하면
+//    저장한 질문을 대신 보내 준다는 것까지만.
 
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 import { SIGNUP_BONUS_CREDITS, SIGNUP_BONUS_VALID_DAYS } from '@/lib/config/signupBonus'
@@ -59,13 +63,14 @@ export function loginPromptCopy(
     : `Free sign-up credits are valid for ${SIGNUP_BONUS_VALID_DAYS} days.`
   // 상담 질문 1개 = 1 크레딧일 때만 '질문 N개'라고 말한다.
   const counselorQuestionIsOneCredit = CREDIT_COSTS.counselorTurn === 1
+  // 새 계정 한정 — '처음이면 / New here?' 로 기존 사용자에게 약속하지 않는다.
   const bonusFor = (perQuestion: number) =>
     perQuestion === 1
       ? ko
-        ? `질문 ${n}개를 드려요`
+        ? `질문 ${n}개를 받아요`
         : `get ${n} questions on us`
       : ko
-        ? `${n} 크레딧을 드려요`
+        ? `${n} 크레딧을 받아요`
         : `get ${n} free credits`
 
   const generic: LoginPromptCopy = {
@@ -84,8 +89,8 @@ export function loginPromptCopy(
     return {
       title: savedTitle,
       body: ko
-        ? `무료로 로그인하면 ${bonus}. 로그인하면 바로 답이 이어져요.`
-        : `Sign in free and ${bonus}. Your answer appears right after you sign in.`,
+        ? `처음이면 무료로 가입하고 ${bonus}. 로그인하면 저장한 질문을 바로 보내 드려요.`
+        : `New here? Sign up free and ${bonus}. Once you’re signed in, we’ll send your question for you.`,
       note,
     }
   }
@@ -94,8 +99,8 @@ export function loginPromptCopy(
     return {
       title: savedTitle,
       body: ko
-        ? `무료로 로그인하면 ${bonus}. 두 사람 정보 그대로, 로그인하면 바로 답이 이어져요.`
-        : `Sign in free and ${bonus}. Your answer appears right after you sign in, with both people still filled in.`,
+        ? `처음이면 무료로 가입하고 ${bonus}. 두 사람 정보 그대로, 로그인하면 저장한 질문을 바로 보내 드려요.`
+        : `New here? Sign up free and ${bonus}. Once you’re signed in, we’ll send your question for you, with both people still filled in.`,
       note,
     }
   }
@@ -104,8 +109,8 @@ export function loginPromptCopy(
   return {
     title: savedTitle,
     body: ko
-      ? `무료로 로그인하면 ${n} 크레딧을 드려요(1~3장 리딩은 ${small} 크레딧). 로그인하면 바로 리딩으로 돌아가요.`
-      : `Sign in free and get ${n} free credits (a 1–3 card reading uses ${small}). We’ll take you right back to your reading.`,
+      ? `처음이면 무료로 가입하고 ${n} 크레딧을 받아요(1~3장 리딩은 ${small} 크레딧). 로그인하면 바로 리딩으로 돌아가요.`
+      : `New here? Sign up free and get ${n} free credits (a 1–3 card reading uses ${small}). We’ll take you right back to your reading.`,
     note,
   }
 }

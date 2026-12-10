@@ -55,11 +55,12 @@ describe('LoginRequiredModal copy by context', () => {
     expect(screen.queryByText(/question is saved/i)).toBeNull()
   })
 
-  it('counselor: says the question is saved and the answer follows sign-in', () => {
+  it('counselor: says the question is saved and is sent after sign-in (bonus for new accounts)', () => {
     renderProvider({ ctx: 'counselor' })
     fireEvent.click(screen.getByText('open'))
     expect(screen.getByRole('heading', { name: 'Your question is saved' })).toBeInTheDocument()
-    expect(screen.getByText(/Your answer appears right after you sign in/)).toBeInTheDocument()
+    expect(screen.getByText(/New here\? Sign up free/)).toBeInTheDocument()
+    expect(screen.getByText(/we’ll send your question for you/)).toBeInTheDocument()
     // 복귀 경로 기본값은 현재 페이지.
     expect(screen.getByTestId('google-panel')).toHaveAttribute(
       'data-callback',
