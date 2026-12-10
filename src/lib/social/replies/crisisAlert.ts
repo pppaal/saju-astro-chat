@@ -7,8 +7,10 @@
 //     내용은 /admin/social 의 플래그 목록(마스킹 발췌)에서만 본다.
 //   - 댓글당 1번: Redis SET NX `social:reply:crisis-alert:{platform}:{commentId}` (30일).
 //     락을 확인하지 못하면(Redis 불가) 보내지 않는다 — 플래그 목록에는 그대로 남는다.
-//   - 하루 상한 20건(ET 하루, `social:reply:crisis-alert-count:{dayKey}`) — 넘으면 푸시 없이
-//     플래그만. 한꺼번에 몰려오는 댓글이 알림 폭탄이 되지 않게.
+//     보내지 못한 경우(관리자 구독 없음 · VAPID 없음 · 푸시 서비스 실패 · 예외)는 락을 풀어
+//     다음 답글 실행이 다시 보낸다(runReplies 의 재시도 — 최근 72시간 위기 플래그).
+//   - 하루 상한 20건(ET 하루, `social:reply:crisis-alert-count:{dayKey}`, 실제로 보낸 수) — 넘으면
+//     푸시 없이 플래그만(락 유지). 한꺼번에 몰려오는 댓글이 알림 폭탄이 되지 않게.
 //   - 밤 시간 제한 없음 — 마케팅 푸시와 달리 바로 보낸다.
 //   - 대상: 관리자(역할 admin/superadmin 또는 ADMIN_EMAILS)의 푸시 구독. 없으면 경고 로그만
 //     (관리자 기기에서 사이트 알림을 한 번 허용해야 받는다).
@@ -16,7 +18,7 @@
 //   - 봇은 이 댓글에 여전히 답하지 않는다. 답은 사람이(관리자 화면의 988 템플릿).
 //   - 어떤 실패도 throw 하지 않는다 — 알림 실패가 답글 실행을 멈추지 않게.
 
-import { cacheIncr, cacheSetNx } from '@/lib/cache/redis-cache'
+import { cacheDel, cacheIncr, cacheMGetNumbers, cacheSetNx } from '@/lib/cache/redis-cache'
 import { logger } from '@/lib/logger'
 import type { ReplyPlatform } from './classify'
 
@@ -96,8 +98,18 @@ async function adminPushTargets(): Promise<AdminTarget[]> {
   })
 }
 
+/** 보내지 못한 알림의 락을 푼다 — 다음 답글 실행이 다시 보낸다. 실패해도 throw 하지 않는다. */
+async function releaseAlertLock(platform: ReplyPlatform, commentId: string): Promise<void> {
+  try {
+    await cacheDel(crisisAlertKey(platform, commentId))
+  } catch {
+    logger.warn('[social/replies] crisis alert lock release failed', { platform, commentId })
+  }
+}
+
 /**
  * 위기 댓글 1건의 관리자 푸시. 댓글당 한 번, 하루 20건까지. throw 하지 않는다.
+ * 보내지 못하면(구독 없음·VAPID 없음·실패·예외) 락을 풀어 다음 실행이 다시 시도한다.
  * 로그에는 플랫폼·댓글 id·결과만 — 댓글 원문은 이 함수에 들어오지도 않는다.
  */
 export async function sendCrisisAlert(input: {
@@ -107,6 +119,7 @@ export async function sendCrisisAlert(input: {
 }): Promise<CrisisAlertOutcome> {
   const { platform, commentId, dayKey } = input
   const fields = { platform, commentId }
+  let locked = false
   try {
     if (!crisisAlertEnabled()) return 'disabled'
     const lock = await cacheSetNx(
@@ -119,16 +132,21 @@ export async function sendCrisisAlert(input: {
       logger.warn('[social/replies] crisis alert lock unavailable — no push', fields)
       return 'lock_unavailable'
     }
-    const n = await cacheIncr(crisisAlertCountKey(dayKey), CRISIS_ALERT_COUNTER_TTL_SECONDS)
-    if (n !== null && n > CRISIS_ALERT_DAILY_CAP) {
-      logger.warn('[social/replies] crisis alert daily cap reached — flagged only', fields)
-      return 'cap'
-    }
+    locked = true
 
     const targets = await adminPushTargets()
     if (targets.length === 0) {
+      await releaseAlertLock(platform, commentId)
+      locked = false
       logger.warn('[social/replies] crisis comment flagged but no admin push subscription', fields)
       return 'no_subscription'
+    }
+    // 하루 상한은 실제로 보낸 수로 센다 — 실패한 시도가 상한을 갉아먹지 않게. 답글 실행은 실행
+    // 락으로 한 번에 하나라 읽고-보내고-올리는 사이에 경쟁이 없다. 못 읽으면 0(보낸다).
+    const [sentToday] = await cacheMGetNumbers([crisisAlertCountKey(dayKey)])
+    if ((sentToday ?? 0) >= CRISIS_ALERT_DAILY_CAP) {
+      logger.warn('[social/replies] crisis alert daily cap reached — flagged only', fields)
+      return 'cap'
     }
     const { sendPushToTargets } = await import('@/lib/push/sender')
     const payload = crisisAlertPayload(platform, commentId)
@@ -137,16 +155,26 @@ export async function sendCrisisAlert(input: {
       label: 'social-crisis',
     })
     if (summary.notConfigured) {
+      await releaseAlertLock(platform, commentId)
+      locked = false
       logger.warn('[social/replies] crisis alert not sent — VAPID not configured', fields)
       return 'not_configured'
     }
     if (summary.sent === 0) {
-      logger.warn('[social/replies] crisis alert push failed', { ...fields, ...summary })
+      await releaseAlertLock(platform, commentId)
+      locked = false
+      logger.warn('[social/replies] crisis alert push failed — will retry next run', {
+        ...fields,
+        ...summary,
+      })
       return 'failed'
     }
+    locked = false
+    await cacheIncr(crisisAlertCountKey(dayKey), CRISIS_ALERT_COUNTER_TTL_SECONDS)
     logger.info('[social/replies] crisis alert sent', { ...fields, sent: summary.sent })
     return 'sent'
   } catch (error) {
+    if (locked) await releaseAlertLock(platform, commentId)
     logger.error('[social/replies] crisis alert failed', {
       ...fields,
       error: error instanceof Error ? error.message : 'unknown',

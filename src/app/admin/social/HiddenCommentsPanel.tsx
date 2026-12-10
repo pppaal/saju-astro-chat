@@ -3,6 +3,8 @@
 // 봇이 숨긴 댓글 — 사기·사칭 자동 숨김(결정론 규칙) 목록 + [숨김 해제] 버튼.
 // GET/POST /api/admin/social/comments (관리자 인증 + CSRF). 해제한 댓글은 봇이 다시 숨기지 않는다.
 // 숨김은 삭제가 아니다 — 작성자 본인에게는 계속 보이고, 해제하면 모두에게 다시 보인다.
+// 그림자 모드(기본, SOCIAL_AUTO_HIDE 미설정): 규칙에 걸린 댓글을 "숨겼을 댓글" 로만 보여 준다 —
+// 실제로 숨기지 않았으니 해제 버튼이 없다. 2주쯤 보고 잘못 고른 댓글이 없으면 on 으로.
 
 import { useCallback, useEffect, useState } from 'react'
 
@@ -16,11 +18,29 @@ interface HiddenItem {
   at: string
   unhiddenAt?: string
   unhiddenBy?: string
+  /** 그림자 모드 기록 — 실제로 숨기지 않음 */
+  shadow?: boolean
 }
 
 interface HiddenView {
   hidden: HiddenItem[]
-  autoHide: { enabled: boolean; dailyLimit: number; today: number; dayKey: string }
+  autoHide: {
+    enabled: boolean
+    mode?: 'off' | 'shadow' | 'on'
+    dailyLimit: number
+    today: number
+    dayKey: string
+  }
+}
+
+function statusLine(a: HiddenView['autoHide']): string {
+  if (!a.enabled) {
+    return '자동 숨김 꺼짐 — SOCIAL_AUTO_REPLY=on 이고 SOCIAL_AUTO_HIDE 가 off 가 아닐 때만 돌아요.'
+  }
+  if (a.mode === 'shadow') {
+    return `그림자 모드 — 숨기지 않고 "숨겼을 댓글" 만 기록해요 · 오늘 ${a.today}/${a.dailyLimit}. 2주쯤 보고 잘못 고른 댓글이 없으면 SOCIAL_AUTO_HIDE=on 으로 켜세요.`
+  }
+  return `자동 숨김 켜짐 · 오늘 ${a.today}/${a.dailyLimit}`
 }
 
 const RULE_LABEL: Record<string, string> = {
@@ -91,9 +111,7 @@ export default function HiddenCommentsPanel() {
         🙈 봇이 숨긴 댓글 (사기·사칭)
       </p>
       <p className="text-xs text-stone-600">
-        {a.enabled
-          ? `자동 숨김 켜짐 · 오늘 ${a.today}/${a.dailyLimit}`
-          : '자동 숨김 꺼짐 — SOCIAL_AUTO_REPLY=on 이고 SOCIAL_AUTO_HIDE 가 off 가 아닐 때만 숨겨요.'}
+        {statusLine(a)}
         <span className="ml-1 text-stone-400">
           · 숨김은 삭제가 아니에요. 잘못 숨겼으면 [숨김 해제] — 다시 숨기지 않아요.
         </span>
@@ -125,7 +143,9 @@ export default function HiddenCommentsPanel() {
                       글 열기 ↗
                     </a>
                   ) : null}
-                  {h.unhiddenAt ? (
+                  {h.shadow ? (
+                    <span className="text-amber-700">숨겼을 댓글(그림자 모드 — 숨기지 않음)</span>
+                  ) : h.unhiddenAt ? (
                     <span className="text-emerald-700">
                       숨김 해제됨 · {shortTime(h.unhiddenAt)}
                     </span>

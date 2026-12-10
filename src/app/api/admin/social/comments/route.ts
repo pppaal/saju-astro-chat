@@ -2,8 +2,10 @@
 //
 // 봇이 숨긴 댓글(사기·사칭 자동 숨김) — 어드민 목록 + 숨김 해제 버튼용. LLM 없음.
 //   GET                                   → { hidden: HiddenComment[], autoHide: {...} }
-//   POST { platform, commentId }          → 숨김 해제(hide=false). 봇이 숨긴 목록에 있는
-//                                            댓글만 — 임의 댓글을 조작하는 통로가 아니다.
+//   POST { platform, commentId }          → 숨김 해제(hide=false). 봇이 숨긴 댓글만 — 목록(최신
+//                                            200) 또는 댓글당 기록(30일)에 있거나, 숨김 락이 'hidden'
+//                                            인 댓글. 임의 댓글을 조작하는 통로가 아니다. 그림자 모드
+//                                            기록(실제로 숨기지 않음)은 해제할 것이 없다.
 //                                            해제한 댓글은 봇이 다시 숨기지 않는다(락 'unhidden').
 // 감사: social.comment.unhide (성공·실패 모두). 관리자 인증 + CSRF(변경 요청) = 미들웨어.
 // 일시정지는 사람의 클릭을 막지 않는다(손 게시와 같은 규칙).
@@ -23,7 +25,7 @@ import { socialDayKey } from '@/lib/social/dayKey'
 import { getIgAccessToken } from '@/lib/social/igToken'
 import {
   autoHideDailyLimit,
-  autoHideEnabled,
+  autoHideMode,
   autoReplyEnabled,
   listHiddenComments,
   readHideCount,
@@ -32,7 +34,9 @@ import { isSafeMetaId } from '@/lib/social/replies/classify'
 import {
   getHiddenComment,
   markCommentUnhidden,
+  readHideLock,
   setHideLockValue,
+  type HiddenComment,
 } from '@/lib/social/replies/hiddenStore'
 import { setIgCommentHidden } from '@/lib/social/replies/igComments'
 import { setThreadsReplyHidden } from '@/lib/social/replies/threadsReplies'
@@ -54,11 +58,14 @@ async function listView() {
     listHiddenComments().catch(() => []),
     readHideCount(dayKey).catch(() => 0),
   ])
+  const mode = autoHideMode()
   return {
     hidden,
     autoHide: {
       // 숨김은 답글 실행 안에서만 돈다 — SOCIAL_AUTO_REPLY 가 꺼져 있으면 실제로는 꺼짐.
-      enabled: autoHideEnabled() && autoReplyEnabled() && autoHideDailyLimit() > 0,
+      enabled: mode !== 'off' && autoReplyEnabled() && autoHideDailyLimit() > 0,
+      // shadow = 규칙에 걸린 댓글을 기록만 하고 숨기지 않음(기본), on = 실제 숨김.
+      mode,
       dailyLimit: autoHideDailyLimit(),
       today,
       dayKey,
@@ -82,12 +89,32 @@ export const POST = withApiMiddleware(async (req: NextRequest, context: ApiConte
   const { platform, commentId } = parsed.data
   const actor = actorFromContext(req, context)
 
-  const entry = await getHiddenComment(platform, commentId)
-  if (!entry) {
+  const listed = await getHiddenComment(platform, commentId)
+  // 목록·기록이 모두 사라졌어도(쓰기 실패) 봇이 숨긴 댓글이면 락이 'hidden' 으로 남아 있다.
+  const lock = listed ? null : await readHideLock(platform, commentId)
+  if (!listed && lock === 'unhidden') {
+    return agentJsonError(409, 'already_unhidden', '이미 숨김을 해제한 댓글이에요.')
+  }
+  if (!listed && lock !== 'hidden') {
     return agentJsonError(404, 'not_found', '봇이 숨긴 목록에 없는 댓글이에요.')
+  }
+  const entry: HiddenComment = listed ?? {
+    platform,
+    commentId,
+    postExternalId: '',
+    rule: 'unknown',
+    excerpt: '',
+    at: '',
   }
   if (entry.unhiddenAt) {
     return agentJsonError(409, 'already_unhidden', '이미 숨김을 해제한 댓글이에요.')
+  }
+  if (entry.shadow) {
+    return agentJsonError(
+      409,
+      'not_hidden',
+      '그림자 모드 기록이에요 — 실제로 숨기지 않았으니 해제할 것이 없어요.'
+    )
   }
 
   const token = platform === 'threads' ? await getThreadsAccessToken() : await getIgAccessToken()

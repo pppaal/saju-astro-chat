@@ -1,7 +1,7 @@
 /**
  * HiddenCommentsPanel — 봇이 숨긴 댓글 목록 + [숨김 해제] 버튼.
  * 핀: 목록·규칙 이름·상태 줄 · 해제 = POST {platform, commentId} 후 새 목록 · 실패 메시지 표시 ·
- * 목록 응답이 없으면 아무것도 그리지 않음(다른 패널을 깨지 않게).
+ * 그림자 모드 상태 줄 + 기록 항목에는 해제 버튼 없음 · 목록 응답이 없으면 아무것도 그리지 않음.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -84,6 +84,23 @@ describe('HiddenCommentsPanel', () => {
     fireEvent.click(button)
     await screen.findByText('숨김 해제 권한이 없어요')
     expect(screen.getByRole('button', { name: '숨김 해제' })).toBeTruthy()
+  })
+
+  it('shadow mode: explains it and shows "would hide" rows without an unhide button', async () => {
+    mockFetch.mockResolvedValue(
+      respond({
+        data: {
+          hidden: [{ ...ITEM, shadow: true }],
+          autoHide: { ...VIEW.autoHide, mode: 'shadow' },
+        },
+      })
+    )
+    render(<HiddenCommentsPanel />)
+    const panel = await screen.findByTestId('hidden-comments')
+    expect(panel.textContent).toContain('그림자 모드')
+    expect(panel.textContent).toContain('SOCIAL_AUTO_HIDE=on')
+    expect(panel.textContent).toContain('숨겼을 댓글')
+    expect(screen.queryByRole('button', { name: '숨김 해제' })).toBeNull()
   })
 
   it('off state and empty list are explained', async () => {

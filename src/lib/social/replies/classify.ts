@@ -60,9 +60,54 @@ const SPAM_RE = /\bdm me\b|\bpromo|\bfollowers\b|\bcrypto|\bgiveaway|\bcheck my\
 /** 같은 문자 5 번 이상 연속 (!!!!!, 🔥🔥🔥🔥🔥, aaaaa). */
 const REPEATED_RE = /(.)\1{4,}/u
 const MENTION_RE = /@[A-Za-z0-9._]+/g
-const CRISIS_RE =
-  /suicid|kill (?:my ?self|me)\b|\bkms\b|end (?:my life|it all)|self[- ]?harm|want(?:s|ed)? to die|(?:don'?t|do not|dont) want to (?:live|be alive|be here|exist)|better off dead|no reason to live|hurt(?:ing)? myself|\bunalive\b|cutting myself/i
+/**
+ * 위기 신호(자해·자살·학대·위험) — 걸리면 답글 없이 플래그 + 관리자 푸시. 오탐의 비용은 관리자
+ * 알림 1건뿐이라, 모델이 위기로 볼 만한 분명한 표현은 여기서 바로 잡는다.
+ */
+const CRISIS_RE = new RegExp(
+  [
+    String.raw`suicid|kill (?:my ?self|me)\b|\bkms\b|end (?:my life|it all)|self[- ]?harm`,
+    String.raw`want(?:s|ed)? to die|(?:don'?t|do not|dont) want to (?:live|be alive|be here|exist)`,
+    String.raw`better off dead|no reason to live|hurt(?:ing)? myself|\bunalive\b|cutting myself`,
+    // 수동적 자살 사고 — "살 이유가 없다", "더는 못 버티겠다", "사라지고 싶다"
+    String.raw`nothing (?:left )?to live for|no (?:will|wish) to live|lost the will to live`,
+    String.raw`(?:can'?t|cannot|can not) go on (?:anymore|any more|like this|living)`,
+    String.raw`(?:want|wanna) to (?:just )?disappear|(?:isn'?t|is not|not) worth living`,
+    String.raw`(?:take|taking|end|ending) my (?:own )?life(?!\s+back)|give up on (?:life|living)`,
+    // 학대·위험 — 누군가 나를 때린다/위협한다
+    String.raw`\b(?:he|she|they|husband|wife|partner|boyfriend|girlfriend|bf|gf|dad|father|mom|mother|stepdad|stepfather|ex)\s+(?:hits|beats|chokes|strangles|abuses|rapes|raped|is abusing|keeps hitting)\s+me\b`,
+    String.raw`\bbeat me up\b|domestic (?:violence|abuse)|(?:scared|afraid|fear(?:ful)?) for my life`,
+    String.raw`threaten(?:s|ed|ing)? to kill|(?:i'?m|i am) (?:being abused|in danger|not safe at home)`,
+  ].join('|'),
+  'i'
+)
+/**
+ * 넓은 고통·학대 단어 — 이것만으로 플래그하지는 않는다. 이 신호가 있는 댓글은 절대 자동
+ * 숨김하지 않고, 스팸·사기·링크 표지와 섞여 있으면 스킵 대신 모델 분류(위기면 푸시) 또는
+ * 어드민 검토로 보낸다(runReplies). 정규식이 놓친 위기 글을 숨기거나 버리지 않게.
+ */
+const DISTRESS_RE = new RegExp(
+  [
+    String.raw`nothing (?:left )?to live for|(?:can'?t|cannot|can not) go on|give up|giving up`,
+    String.raw`disappear|hopeless|worthless|no hope|no point|empty inside|can'?t take (?:it|this)`,
+    String.raw`\b(?:hurts?|hurting|hits?|hitting|beats?|beating|chok(?:es|ed|ing))\s+me\b`,
+    String.raw`\babus(?:e|ed|er|ers|es|ing|ive)\b|\bviolen(?:ce|t)\b|\bdanger(?:ous)?\b|\bunsafe\b`,
+    String.raw`\b(?:scared|afraid|terrified|frightened|alone|lonely|desperate)\b`,
+    String.raw`\bhelp me\b|\bplease help\b|\bdepress(?:ed|ion)\b|\bpanic\b|\boverdose\b|\bpills\b`,
+    String.raw`\bcry(?:ing)?\b|\bkill(?:ed|ing|s)?\b|\bdie\b|\bdying\b|\bgrie(?:f|ving)\b`,
+  ].join('|'),
+  'i'
+)
 const LETTER_RE = /\p{L}/gu
+
+/**
+ * 고통·학대 신호가 있는가(넓게). 위기 플래그 자체는 deterministicVerdict 의 CRISIS_RE 가 한다 —
+ * 이 함수는 "숨기지 말 것 · 스팸으로 버리지 말 것" 을 정하는 안전 장치다.
+ */
+export function hasDistressSignal(text: string): boolean {
+  const t = (text ?? '').normalize('NFKC')
+  return CRISIS_RE.test(t) || DISTRESS_RE.test(t)
+}
 
 export type DeterministicVerdict =
   | { kind: 'flag'; category: 'crisis' }

@@ -1,8 +1,8 @@
 /**
  * crisisAlert — 위기 댓글 관리자 푸시.
- * 핀: 기본 on · 킬 스위치 · 댓글당 1번(SET NX) · 락 확인 불가면 안 보냄 · 하루 20건 상한 ·
- * 대상 = 관리자(역할 + ADMIN_EMAILS) 구독 · 본문에 댓글 원문 없음 · VAPID 없음/실패/예외에도
- * throw 하지 않음 · 밤 시간 제한 없음(시각 무관).
+ * 핀: 기본 on · 킬 스위치 · 댓글당 1번(SET NX) · 락 확인 불가면 안 보냄 · 하루 20건 상한(보낸
+ * 수) · 대상 = 관리자(역할 + ADMIN_EMAILS) 구독 · 본문에 댓글 원문 없음 · VAPID 없음/실패/예외에도
+ * throw 하지 않고 락을 풀어 다음 실행이 다시 보냄 · 밤 시간 제한 없음(시각 무관).
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
@@ -27,6 +27,14 @@ vi.mock('@/lib/cache/redis-cache', () => ({
     const n = Number(h.store.get(k) ?? 0) + 1
     h.store.set(k, n)
     return n
+  }),
+  cacheMGetNumbers: vi.fn(async (keys: string[]) =>
+    keys.map((k) => (h.state.redisDown ? 0 : Number(h.store.get(k) ?? 0)))
+  ),
+  cacheDel: vi.fn(async (k: string) => {
+    if (h.state.redisDown) return false
+    h.store.delete(k)
+    return true
   }),
 }))
 vi.mock('@/lib/db/prisma', () => ({ prisma: { pushSubscription: { findMany: h.findMany } } }))
@@ -130,14 +138,19 @@ describe('sendCrisisAlert', () => {
     expect(h.send).toHaveBeenCalledTimes(CRISIS_ALERT_DAILY_CAP)
   })
 
-  it('no admin subscription ⇒ warn, no push', async () => {
+  it('no admin subscription ⇒ warn, no push, lock released (the next run retries)', async () => {
     h.findMany.mockResolvedValue([])
     expect(await alert()).toBe('no_subscription')
     expect(h.send).not.toHaveBeenCalled()
     expect(h.logger.warn).toHaveBeenCalled()
+    expect(h.store.has('social:reply:crisis-alert:threads:c1')).toBe(false)
+    // 관리자가 알림을 켠 뒤 — 같은 댓글을 다시 보낼 수 있다.
+    h.findMany.mockResolvedValue([SUB])
+    expect(await alert()).toBe('sent')
+    expect(await alert()).toBe('duplicate')
   })
 
-  it('VAPID not configured / push failure / DB error never throw', async () => {
+  it('VAPID not configured / push failure / DB error never throw, and release the lock', async () => {
     h.send.mockResolvedValueOnce({ total: 1, sent: 0, pruned: 0, failed: 0, notConfigured: true })
     expect(await alert('a')).toBe('not_configured')
     h.send.mockResolvedValueOnce({ total: 1, sent: 0, pruned: 0, failed: 1 })
@@ -145,6 +158,28 @@ describe('sendCrisisAlert', () => {
     h.findMany.mockRejectedValueOnce(new Error('db down'))
     expect(await alert('c')).toBe('failed')
     expect(h.logger.error).toHaveBeenCalled()
+    for (const id of ['a', 'b', 'c']) {
+      expect(h.store.has(`social:reply:crisis-alert:threads:${id}`)).toBe(false)
+    }
+    // 재시도는 보낸다.
+    expect(await alert('b')).toBe('sent')
+  })
+
+  it('failed attempts do not use up the daily cap (it counts pushes actually sent)', async () => {
+    for (let i = 0; i < CRISIS_ALERT_DAILY_CAP + 5; i++) {
+      h.send.mockResolvedValueOnce({ total: 1, sent: 0, pruned: 0, failed: 1 })
+      expect(await alert(`f${i}`)).toBe('failed')
+    }
+    expect(h.store.get('social:reply:crisis-alert-count:2026-12-09')).toBeUndefined()
+    expect(await alert('real')).toBe('sent')
+    expect(h.store.get('social:reply:crisis-alert-count:2026-12-09')).toBe(1)
+  })
+
+  it('over the cap the lock is kept: that comment stays flag-only (no later burst)', async () => {
+    h.store.set('social:reply:crisis-alert-count:2026-12-09', CRISIS_ALERT_DAILY_CAP)
+    expect(await alert('late')).toBe('cap')
+    expect(h.store.has('social:reply:crisis-alert:threads:late')).toBe(true)
+    expect(h.send).not.toHaveBeenCalled()
   })
 
   it('no quiet hours: sends at 3am ET the same way', async () => {

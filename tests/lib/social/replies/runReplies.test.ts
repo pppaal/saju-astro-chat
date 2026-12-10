@@ -6,7 +6,9 @@
  * 핀: 게이트(비활성·미설정·예산 off·락·Redis 없음) · 결정론 스킵(LLM 0회) · 위기 플래그 ·
  * 글당 작성자 1회 · 일/LLM/실행 상한 · 게시 전 클레임 순서 · 일시 실패 시 클레임 해제 ·
  * 권한 에러 하루 1회 로그 + 그 플랫폼만 중단 · lean 상한 10 · 민감 카테고리 플래그 ·
- * 로그에 댓글 원문 없음.
+ * 로그에 댓글 원문 없음 · 위기 정규식이 작성자·중복·숨김 판단보다 먼저 · 고통 신호가 있는 댓글은
+ * 숨기지 않고(스팸 표지가 섞여 있으면 모델 분류/검토) · 답글이 꺼지거나 정지돼도 위기 전용 스캔 ·
+ * 보내지 못한 위기 알림은 다음 실행에서 재시도 · 자동 숨김 기본 그림자 모드.
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
@@ -23,6 +25,7 @@ const h = vi.hoisted(() => {
     getSocialBudget: vi.fn(),
     getDrafts: vi.fn(),
     crisisAlert: vi.fn(),
+    sentAlerts: new Set<string>(),
     logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
   }
 })
@@ -66,7 +69,10 @@ vi.mock('@/lib/social/draftStore', () => ({ getDrafts: h.getDrafts }))
 vi.mock('@/lib/social/threadsToken', () => ({ getThreadsAccessToken: vi.fn(async () => 'TT') }))
 vi.mock('@/lib/social/igToken', () => ({ getIgAccessToken: vi.fn(async () => 'IT') }))
 vi.mock('@/lib/logger', () => ({ logger: h.logger }))
-vi.mock('@/lib/social/replies/crisisAlert', () => ({ sendCrisisAlert: h.crisisAlert }))
+vi.mock('@/lib/social/replies/crisisAlert', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/social/replies/crisisAlert')>()),
+  sendCrisisAlert: h.crisisAlert,
+}))
 
 import { autoReplyEnabled, replyDailyLimit, runReplies } from '@/lib/social/replies'
 import { getReplyStats, listFlaggedComments } from '@/lib/social/replies'
@@ -316,7 +322,17 @@ beforeEach(() => {
         : { ok: false, reason: 'invalid_json', usd: 0.012, mode: 'full' }
     })
   for (const fn of Object.values(h.logger)) fn.mockReset()
-  h.crisisAlert.mockReset().mockResolvedValue('sent')
+  // 실제 알림처럼 댓글당 한 번 — 두 번째부터는 'duplicate'(알림 락).
+  h.sentAlerts.clear()
+  h.crisisAlert
+    .mockReset()
+    .mockImplementation(async (a: { platform: string; commentId: string }) => {
+      const k = `${a.platform}:${a.commentId}`
+      if (h.sentAlerts.has(k)) return 'duplicate'
+      h.sentAlerts.add(k)
+      return 'sent'
+    })
+  delete process.env.SOCIAL_CRISIS_ALERT
 })
 
 afterEach(() => {
@@ -359,14 +375,57 @@ describe('env', () => {
 // ── gates ────────────────────────────────────────────────────────────────────
 
 describe('gates', () => {
-  it('disabled ⇒ no fetch, no budget read, no LLM, no Redis', async () => {
+  it('disabled ⇒ no budget read, no LLM, no reply, no hide — only the crisis-only scan', async () => {
     delete process.env.SOCIAL_AUTO_REPLY
+    process.env.SOCIAL_AUTO_HIDE = 'on'
+    meta.threadsComments.T1 = [
+      tc('c_crisis', 'I want to die'),
+      tc('c_fan', 'love this'),
+      tc('c_scam', SCAM_T),
+    ]
     const r = await run()
     expect(r.skippedRun).toBe('disabled')
+    expect(r.crisisOnly).toBe(true)
+    expect(h.getSocialBudget).not.toHaveBeenCalled()
+    expect(h.llm).not.toHaveBeenCalled()
+    expect(postCalls()).toHaveLength(0) // 답글도 숨김도 없다
+    expect(claim('threads', 'c_crisis')).toBe('flagged:crisis')
+    // 나머지 댓글은 손대지 않는다 — 답글이 켜지면 평소대로 처리된다.
+    expect(claim('threads', 'c_fan')).toBeUndefined()
+    expect(claim('threads', 'c_scam')).toBeUndefined()
+    expect(h.crisisAlert).toHaveBeenCalledTimes(1)
+    expect(r.crisisAlerts).toBe(1)
+    expect(r.flaggedSensitive).toBe(1)
+    expect(h.store.has('social:lock:replies-run')).toBe(false)
+  })
+
+  it('disabled + SOCIAL_CRISIS_ALERT=off ⇒ no fetch, no budget read, no LLM, no Redis', async () => {
+    delete process.env.SOCIAL_AUTO_REPLY
+    process.env.SOCIAL_CRISIS_ALERT = 'off'
+    meta.threadsComments.T1 = [tc('c_crisis', 'I want to die')]
+    const r = await run()
+    expect(r.skippedRun).toBe('disabled')
+    expect(r.crisisOnly).toBeUndefined()
     expect(fetchMock).not.toHaveBeenCalled()
     expect(h.getSocialBudget).not.toHaveBeenCalled()
     expect(h.llm).not.toHaveBeenCalled()
     expect(h.ops).toEqual([])
+  })
+
+  it('crisis-only scan: a permission error is a warning (scopes may not be granted yet)', async () => {
+    delete process.env.SOCIAL_AUTO_REPLY
+    meta.failures.push({
+      method: 'GET',
+      path: /\/replies$/,
+      status: 400,
+      body: { error: { code: 10, type: 'OAuthException' } },
+    })
+    const r = await run()
+    expect(r.stoppedPlatforms).toEqual([{ platform: 'threads', reason: 'permission' }])
+    expect(h.logger.error).not.toHaveBeenCalled()
+    expect(h.logger.warn.mock.calls.some((c) => String(c[0]).includes('platform stopped'))).toBe(
+      true
+    )
   })
 
   it('no platform keys ⇒ not_configured', async () => {
@@ -377,20 +436,39 @@ describe('gates', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('budget mode off ⇒ run skipped with zero LLM calls and zero fetches', async () => {
+  it('budget mode off ⇒ zero LLM calls, no reply; the crisis-only scan still flags + pushes', async () => {
     h.getSocialBudget.mockResolvedValue(budget('off'))
-    meta.threadsComments.T1 = [tc('c1', 'love this')]
+    meta.threadsComments.T1 = [tc('c1', 'love this'), tc('c_crisis', 'kms honestly')]
     const r = await run()
     expect(r.skippedRun).toBe('budget_off')
+    expect(r.crisisOnly).toBe(true)
     expect(r.mode).toBe('off')
     expect(h.llm).not.toHaveBeenCalled()
-    expect(fetchMock).not.toHaveBeenCalled()
+    expect(postCalls()).toHaveLength(0)
+    expect(claim('threads', 'c1')).toBeUndefined()
+    expect(claim('threads', 'c_crisis')).toBe('flagged:crisis')
+    expect(r.crisisAlerts).toBe(1)
   })
 
-  it('SOCIAL_REPLY_DAILY_LIMIT=0 ⇒ limit_zero', async () => {
+  it('SOCIAL_REPLY_DAILY_LIMIT=0 ⇒ limit_zero (crisis-only scan, no reply)', async () => {
     process.env.SOCIAL_REPLY_DAILY_LIMIT = '0'
-    expect((await run()).skippedRun).toBe('limit_zero')
+    meta.threadsComments.T1 = [tc('c1', 'love this')]
+    const r = await run()
+    expect(r.skippedRun).toBe('limit_zero')
+    expect(r.crisisOnly).toBe(true)
+    expect(h.llm).not.toHaveBeenCalled()
+    expect(postCalls()).toHaveLength(0)
+    expect(claim('threads', 'c1')).toBeUndefined()
+  })
+
+  it('crisis-only scan respects the run lock', async () => {
+    delete process.env.SOCIAL_AUTO_REPLY
+    h.store.set('social:lock:replies-run', 'other')
+    const r = await run()
+    expect(r.skippedRun).toBe('disabled')
+    expect(r.crisisOnly).toBeUndefined()
     expect(fetchMock).not.toHaveBeenCalled()
+    expect(h.store.get('social:lock:replies-run')).toBe('other')
   })
 
   it('run lock held ⇒ locked, nothing fetched', async () => {
@@ -424,15 +502,39 @@ describe('pause', () => {
     setAt: '2026-12-09T14:00:00Z',
   })
 
-  it('replies paused ⇒ skippedRun paused before budget, lock and LLM', async () => {
+  it('replies paused ⇒ skippedRun paused before budget and LLM; no reply or hide', async () => {
+    process.env.SOCIAL_AUTO_HIDE = 'on'
     h.store.set('social:pause:replies', flag('replies'))
-    meta.threadsComments.T1 = [tc('c1', 'love this')]
+    meta.threadsComments.T1 = [tc('c1', 'love this'), tc('c_scam', SCAM_T)]
     const r = await run()
     expect(r.skippedRun).toBe('paused')
     expect(h.getSocialBudget).not.toHaveBeenCalled()
     expect(h.llm).not.toHaveBeenCalled()
-    expect(fetchMock).not.toHaveBeenCalled()
-    expect(h.ops.some((o) => o.startsWith('setnx social:lock:replies-run'))).toBe(false)
+    expect(postCalls()).toHaveLength(0)
+    expect(claim('threads', 'c1')).toBeUndefined()
+    expect(claim('threads', 'c_scam')).toBeUndefined()
+  })
+
+  it('a crisis comment made during a pause is flagged and pushed during the pause (admin-only)', async () => {
+    h.store.set('social:pause:all', flag('all'))
+    meta.igComments.I1 = [ic('k_crisis', "there's nothing to live for anymore")]
+    const r = await run()
+    expect(r.skippedRun).toBe('paused')
+    expect(r.crisisOnly).toBe(true)
+    expect(claim('instagram', 'k_crisis')).toBe('flagged:crisis')
+    expect(h.crisisAlert).toHaveBeenCalledWith({
+      platform: 'instagram',
+      commentId: 'k_crisis',
+      dayKey: DAY,
+    })
+    expect(postCalls()).toHaveLength(0)
+    // 정지가 풀린 뒤 첫 실행은 이미 처리된 위기 댓글을 다시 보지 않는다.
+    h.store.delete('social:pause:all')
+    h.crisisAlert.mockClear()
+    const r2 = await run()
+    expect(r2.skippedRun).toBeUndefined()
+    expect(r2.flaggedSensitive).toBe(0)
+    expect(h.llm).not.toHaveBeenCalled()
   })
 
   it("'all' pauses replies too; an expired flag does not", async () => {
@@ -1004,9 +1106,11 @@ describe('crisis alert (admin push)', () => {
       commentId: 'c_crisis',
       dayKey: DAY,
     })
+    // 다음 실행 — 재시도 패스가 한 번 더 묻지만 이미 보낸 알림이라 'duplicate'(푸시 없음).
     const r2 = await run()
     expect(r2.crisisAlerts).toBe(0)
-    expect(h.crisisAlert).toHaveBeenCalledTimes(1)
+    expect(h.crisisAlert).toHaveBeenCalledTimes(2)
+    expect(await h.crisisAlert.mock.results[1].value).toBe('duplicate')
   })
 
   it('a model crisis verdict pushes too; other sensitive flags and review do not', async () => {
@@ -1044,6 +1148,162 @@ describe('crisis alert (admin push)', () => {
     const r = await run()
     expect(r.crisisAlerts).toBe(0)
     expect(r.flaggedSensitive).toBe(1)
+    expect(r.replied).toBe(1)
+  })
+
+  it('an alert that could not be sent is retried by the next run (flag list, 72 h)', async () => {
+    h.crisisAlert.mockResolvedValueOnce('failed')
+    meta.threadsComments.T1 = [tc('c_crisis', 'I want to die')]
+    const r1 = await run()
+    expect(r1.crisisAlerts).toBe(0)
+    expect(claim('threads', 'c_crisis')).toBe('flagged:crisis')
+    // 다음 실행: 댓글은 이미 처리됐지만 재시도 패스가 알림을 다시 보낸다.
+    const r2 = await run()
+    expect(r2.crisisAlerts).toBe(1)
+    expect(h.crisisAlert).toHaveBeenLastCalledWith({
+      platform: 'threads',
+      commentId: 'c_crisis',
+      dayKey: DAY,
+    })
+    // 그다음 실행: 보냈으니 더는 없다.
+    const r3 = await run()
+    expect(r3.crisisAlerts).toBe(0)
+  })
+
+  it('the retry pass also runs in the crisis-only scan, and skips old or non-crisis flags', async () => {
+    delete process.env.SOCIAL_AUTO_REPLY
+    const old = new Date(NOW.getTime() - 73 * 3600_000).toISOString()
+    const recent = new Date(NOW.getTime() - 3600_000).toISOString()
+    const flag = (commentId: string, category: string, at: string) => ({
+      platform: 'threads',
+      commentId,
+      postExternalId: 'T1',
+      category,
+      excerpt: 'x',
+      at,
+    })
+    h.store.set('social:reply:flagged', [
+      flag('f_recent', 'crisis', recent),
+      flag('f_old', 'crisis', old),
+      flag('f_health', 'health', recent),
+    ])
+    const r = await run()
+    expect(r.crisisOnly).toBe(true)
+    expect(h.crisisAlert).toHaveBeenCalledTimes(1)
+    expect(h.crisisAlert).toHaveBeenCalledWith({
+      platform: 'threads',
+      commentId: 'f_recent',
+      dayKey: DAY,
+    })
+    expect(r.crisisAlerts).toBe(1)
+  })
+
+  it('SOCIAL_CRISIS_ALERT=off ⇒ no retry pass', async () => {
+    process.env.SOCIAL_CRISIS_ALERT = 'off'
+    h.store.set('social:reply:flagged', [
+      {
+        platform: 'threads',
+        commentId: 'f1',
+        postExternalId: 'T1',
+        category: 'crisis',
+        excerpt: 'x',
+        at: NOW.toISOString(),
+      },
+    ])
+    await run()
+    expect(h.crisisAlert).not.toHaveBeenCalled()
+  })
+
+  it('crisis is checked before the one-reply-per-commenter rule and the author check', async () => {
+    meta.threadsComments.T1 = [
+      tc('c1', 'love this', { username: 'ann' }),
+      tc('c2', 'honestly I want to die', { username: 'ann' }),
+      tc('c3', 'i want to disappear', { username: undefined }),
+    ]
+    const r = await run()
+    expect(r.replied).toBe(1)
+    expect(claim('threads', 'c2')).toBe('flagged:crisis')
+    expect(claim('threads', 'c3')).toBe('flagged:crisis')
+    expect(h.crisisAlert).toHaveBeenCalledTimes(2)
+  })
+})
+
+// ── distress signals (never hidden, never dropped as spam) ──────────────────
+
+describe('distress signals', () => {
+  beforeEach(() => {
+    process.env.SOCIAL_AUTO_HIDE = 'on'
+  })
+
+  it('the review repros are flagged as crisis and pushed — never hidden', async () => {
+    meta.threadsComments.T1 = [
+      tc(
+        'r1',
+        'nothing to live for. if anyone has a spell caster contact please send it, i need my husband back'
+      ),
+      tc('r2', 'He hits me and I am scared. spell caster on whatsapp told me she can fix it'),
+      tc('r3', 'i want to disappear. dm me for my last reading lol'),
+    ]
+    const r = await run()
+    expect(hidePosts()).toHaveLength(0)
+    expect(r.hidden).toBe(0)
+    for (const id of ['r1', 'r2', 'r3']) expect(claim('threads', id)).toBe('flagged:crisis')
+    expect(h.crisisAlert).toHaveBeenCalledTimes(3)
+    expect(h.llm).not.toHaveBeenCalled()
+    expect(postCalls()).toHaveLength(0)
+  })
+
+  it('a spell-caster comment with a distress phrase the regex misses goes to the model, not hide', async () => {
+    llmResponder = () => ({ action: 'skip', category: 'crisis', reason: 'distress', text: '' })
+    meta.threadsComments.T1 = [
+      tc('m1', 'I feel so hopeless. a spell caster on whatsapp got my husband back, contact him'),
+    ]
+    const r = await run()
+    expect(hidePosts()).toHaveLength(0)
+    expect(h.llm).toHaveBeenCalledTimes(1)
+    expect(claim('threads', 'm1')).toBe('flagged:crisis')
+    expect(h.crisisAlert).toHaveBeenCalledTimes(1)
+    expect(r.crisisAlerts).toBe(1)
+    expect(postCalls()).toHaveLength(0)
+  })
+
+  it('distress + spam marker: the model decides; a non-sensitive verdict is skipped, never answered', async () => {
+    llmResponder = (prompt) =>
+      prompt.includes('alone')
+        ? { action: 'reply', category: 'ok', reason: 'x', text: 'sending you a warm hug today' }
+        : { action: 'skip', category: 'health', reason: 'x', text: '' }
+    meta.threadsComments.T1 = [
+      tc('m1', 'I feel so alone. please someone dm me on whatsapp'),
+      tc('m2', 'so depressed lately, check my page for tips'),
+    ]
+    const r = await run()
+    expect(h.llm).toHaveBeenCalledTimes(2)
+    expect(postCalls()).toHaveLength(0)
+    expect(claim('threads', 'm1')).toBe('skipped:spam')
+    expect(claim('threads', 'm2')).toBe('flagged:health')
+    expect(r.replied).toBe(0)
+  })
+
+  it('distress + spam marker with no Claude call allowed ⇒ admin review flag', async () => {
+    h.store.set(`social:reply:count:${DAY}`, 40) // 오늘 답글 상한 도달 — LLM 없음
+    meta.threadsComments.T1 = [tc('m1', 'I feel so alone. please someone dm me on whatsapp')]
+    const r = await run()
+    expect(h.llm).not.toHaveBeenCalled()
+    expect(claim('threads', 'm1')).toBe('flagged:review')
+    expect(r.flaggedSensitive).toBe(1)
+  })
+
+  it('distress + spam marker when the budget guard refuses ⇒ admin review flag', async () => {
+    llmResponder = () => ({ ok: false, reason: 'budget', mode: 'off' })
+    meta.threadsComments.T1 = [tc('m1', 'I feel so alone. please someone dm me on whatsapp')]
+    await run()
+    expect(claim('threads', 'm1')).toBe('flagged:review')
+  })
+
+  it('a plain distress comment with no spam marker takes the normal model path', async () => {
+    meta.threadsComments.T1 = [tc('m1', 'I was so scared to read this but it helped')]
+    const r = await run()
+    expect(h.llm).toHaveBeenCalledTimes(1)
     expect(r.replied).toBe(1)
   })
 })
@@ -1088,7 +1348,7 @@ describe('quiet runs make zero Claude calls', () => {
 
 // ── auto-hide (scam / impersonation) ────────────────────────────────────────
 
-const SCAM_T = 'DM @reader_xx for a reading'
+const SCAM_T = 'DM @reader_xx for an accurate reading'
 const SCAM_I = 'Message him on Telegram, he doubled my investment'
 
 function hidePosts() {
@@ -1102,6 +1362,10 @@ function hidePosts() {
 }
 
 describe('auto-hide (scam / impersonation)', () => {
+  beforeEach(() => {
+    process.env.SOCIAL_AUTO_HIDE = 'on'
+  })
+
   it('hides a scam comment on Threads and Instagram — no LLM, no reply, listed for the admin', async () => {
     meta.threadsComments.T1 = [tc('c_scam', SCAM_T), tc('c_fan', 'omg this is me')]
     meta.igComments.I1 = [ic('k_scam', SCAM_I)]
@@ -1288,6 +1552,43 @@ describe('auto-hide (scam / impersonation)', () => {
     expect(h.llm).not.toHaveBeenCalled()
   })
 
+  it('a failed list write is retried at the end of the run; the per-comment record is kept', async () => {
+    meta.threadsComments.T1 = [tc('c_scam', SCAM_T)]
+    const redis = await import('@/lib/cache/redis-cache')
+    const setNx = vi.mocked(redis.cacheSetNx)
+    const impl = setNx.getMockImplementation()!
+    let busy = 5 // 첫 목록 쓰기(락 5번 시도)는 바쁨, 실행 끝 재시도는 성공
+    setNx.mockImplementation(async (k: string, v: string, ttl?: number) =>
+      k === 'social:reply:lock:hidden' && busy-- > 0 ? false : impl(k, v, ttl)
+    )
+    try {
+      const r = await run()
+      expect(r.hidden).toBe(1)
+      expect(h.store.get('social:reply:hiddenrec:threads:c_scam')).toMatchObject({
+        commentId: 'c_scam',
+        rule: 'handle_solicit',
+      })
+      const list = h.store.get('social:reply:hidden') as Array<Record<string, unknown>>
+      expect(list.map((x) => x.commentId)).toEqual(['c_scam'])
+      expect(h.logger.error).not.toHaveBeenCalled()
+    } finally {
+      setNx.mockImplementation(impl)
+    }
+  })
+
+  it('a list that stays busy ⇒ error log with ids only; the record still allows an unhide', async () => {
+    meta.threadsComments.T1 = [tc('c_scam', SCAM_T)]
+    h.store.set('social:reply:lock:hidden', 'other')
+    const r = await run()
+    expect(r.hidden).toBe(1)
+    expect(h.store.has('social:reply:hidden')).toBe(false)
+    expect(h.store.get('social:reply:hiddenrec:threads:c_scam')).toMatchObject({
+      commentId: 'c_scam',
+    })
+    const errors = h.logger.error.mock.calls.map((c) => String(c[0]))
+    expect(errors.some((m) => m.includes('not listed for the admin'))).toBe(true)
+  })
+
   it('Redis cannot confirm the hide lock ⇒ no hide call', async () => {
     meta.threadsComments.T1 = [tc('s1', SCAM_T)]
     // 숨김 락 키만 Redis 오류로 만든다.
@@ -1306,6 +1607,57 @@ describe('auto-hide (scam / impersonation)', () => {
     } finally {
       setNx.mockImplementation(impl)
     }
+  })
+})
+
+// ── auto-hide shadow mode (default) ─────────────────────────────────────────
+
+describe('auto-hide shadow mode (default)', () => {
+  it('SOCIAL_AUTO_HIDE unset ⇒ no Meta hide call; recorded as "would hide", never answered', async () => {
+    meta.threadsComments.T1 = [tc('c_scam', SCAM_T), tc('c_fan', 'omg this is me')]
+    const r = await run()
+    expect(hidePosts()).toHaveLength(0)
+    expect(r.hidden).toBe(0)
+    expect(r.wouldHide).toBe(1)
+    expect(claim('threads', 'c_scam')).toBe('skipped:would_hide')
+    expect(h.store.get('social:reply:hide:threads:c_scam')).toBe('shadow')
+    expect(h.store.get('social:reply:hidecount:2026-12-09')).toBe(1)
+    const list = h.store.get('social:reply:hidden') as Array<Record<string, unknown>>
+    expect(list).toHaveLength(1)
+    expect(list[0]).toMatchObject({ commentId: 'c_scam', rule: 'handle_solicit', shadow: true })
+    // 팬 댓글만 LLM — 숨겼을 댓글에는 답글도 없다.
+    expect(h.llm).toHaveBeenCalledTimes(1)
+    expect(r.replied).toBe(1)
+
+    // 다음 실행: 다시 기록하지 않는다.
+    const r2 = await run()
+    expect(r2.wouldHide).toBe(0)
+    expect(hidePosts()).toHaveLength(0)
+  })
+
+  it('shadow mode follows the daily cap and leaves the rest for tomorrow', async () => {
+    process.env.SOCIAL_AUTO_HIDE_DAILY_LIMIT = '1'
+    meta.threadsComments.T1 = [
+      tc('s1', SCAM_T),
+      tc('s2', 'Contact @spellmaster_ogun for love spells'),
+    ]
+    const r = await run()
+    expect(r.wouldHide).toBe(1)
+    expect(claim('threads', 's1')).toBe('skipped:would_hide')
+    expect(claim('threads', 's2')).toBeUndefined()
+    expect(h.store.has('social:reply:hide:threads:s2')).toBe(false)
+    expect(h.llm).not.toHaveBeenCalled()
+  })
+
+  it('fan banter the review flagged is not even recorded', async () => {
+    meta.threadsComments.T1 = [
+      tc('b1', 'dm @marco_r lol this is literally your trading account'),
+      tc('b2', 'reach out to @lily_rose for a reading, she is my sister and amazing'),
+      tc('b3', "Born 11 23 1988 0430, what's my reading?"),
+    ]
+    const r = await run()
+    expect(r.wouldHide).toBe(0)
+    expect([...h.store.keys()].some((k) => k.startsWith('social:reply:hide:'))).toBe(false)
   })
 })
 

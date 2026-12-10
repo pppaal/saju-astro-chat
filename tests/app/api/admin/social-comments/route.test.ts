@@ -2,9 +2,10 @@
  * /api/admin/social/comments — 봇이 숨긴 댓글 목록 + 숨김 해제 버튼 (LLM 없음).
  * 진짜 미들웨어 + 진짜 hiddenStore 를 인메모리 Redis 위에서. Meta 호출은 fetch spy.
  *
- * 핀: 목록·오늘 숨김 수·켜짐 여부 · 해제 = POST hide=false (DELETE 없음) · 해제 후 락 'unhidden'
- * (봇이 다시 숨기지 않음) · 목록에 없는 댓글은 404 · 두 번째 해제 409 · 권한 오류 502 + 감사 ·
- * 관리자 아님/CSRF 실패 403 · 잘못된 id 400.
+ * 핀: 목록·오늘 숨김 수·켜짐 여부·모드(기본 shadow) · 해제 = POST hide=false (DELETE 없음) ·
+ * 해제 후 락 'unhidden'(봇이 다시 숨기지 않음) · 목록에서 밀려난 댓글도 댓글당 기록 또는 락
+ * 'hidden' 으로 해제 가능 · 그림자 모드 기록은 409 · 봇이 숨기지 않은 댓글은 404 · 두 번째 해제 409 ·
+ * 권한 오류 502 + 감사 · 관리자 아님/CSRF 실패 403 · 잘못된 id 400.
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
@@ -54,6 +55,7 @@ import { logAdminAction } from '@/lib/auth/adminAudit'
 import { getIgAccessToken } from '@/lib/social/igToken'
 import {
   HIDDEN_LIST_KEY,
+  hiddenRecordKey,
   hideCountKey,
   hideLockKey,
   type HiddenComment,
@@ -132,8 +134,19 @@ describe('GET /api/admin/social/comments', () => {
     expect(res.status).toBe(200)
     const { data } = await res.json()
     expect(data.hidden.map((x: HiddenComment) => x.commentId)).toEqual(['c_scam', 'k_scam'])
-    expect(data.autoHide).toMatchObject({ enabled: true, dailyLimit: 50, today: 3 })
+    expect(data.autoHide).toMatchObject({
+      enabled: true,
+      mode: 'shadow',
+      dailyLimit: 50,
+      today: 3,
+    })
     expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('reports mode on when SOCIAL_AUTO_HIDE=on', async () => {
+    process.env.SOCIAL_AUTO_HIDE = 'on'
+    const { data } = await (await GET(req('GET'))).json()
+    expect(data.autoHide).toMatchObject({ enabled: true, mode: 'on' })
   })
 
   it('reports auto-hide as off when SOCIAL_AUTO_HIDE=off or SOCIAL_AUTO_REPLY is not on', async () => {
@@ -204,9 +217,55 @@ describe('POST /api/admin/social/comments (unhide)', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 
+  it('a hide pushed off the list is still unhidden via its per-comment record', async () => {
+    R().store.set(HIDDEN_LIST_KEY, [ENTRY_I])
+    R().store.set(hiddenRecordKey('threads', 'c_scam'), ENTRY_T)
+    const res = await POST(req('POST', { platform: 'threads', commentId: 'c_scam' }))
+    expect(res.status).toBe(200)
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    expect(R().store.get(hideLockKey('threads', 'c_scam'))).toBe('unhidden')
+    expect(R().store.get(hiddenRecordKey('threads', 'c_scam'))).toMatchObject({
+      unhiddenBy: 'admin@example.com',
+    })
+    // 두 번째는 409(기록에 해제가 남았다).
+    fetchSpy.mockClear()
+    expect((await POST(req('POST', { platform: 'threads', commentId: 'c_scam' }))).status).toBe(409)
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('no list entry and no record, but the bot hide lock says hidden ⇒ unhide still works', async () => {
+    R().store.set(HIDDEN_LIST_KEY, [])
+    const res = await POST(req('POST', { platform: 'threads', commentId: 'c_scam' }))
+    expect(res.status).toBe(200)
+    expect(R().store.get(hideLockKey('threads', 'c_scam'))).toBe('unhidden')
+    expect(auditRows()).toEqual([
+      expect.objectContaining({ action: 'social.comment.unhide', success: true }),
+    ])
+    // 이제 락이 'unhidden' — 다시 누르면 409.
+    fetchSpy.mockClear()
+    expect((await POST(req('POST', { platform: 'threads', commentId: 'c_scam' }))).status).toBe(409)
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('a shadow-mode record (never actually hidden) is 409 — nothing sent', async () => {
+    R().store.set(HIDDEN_LIST_KEY, [{ ...ENTRY_T, shadow: true }])
+    R().store.set(hideLockKey('threads', 'c_scam'), 'shadow')
+    const res = await POST(req('POST', { platform: 'threads', commentId: 'c_scam' }))
+    expect(res.status).toBe(409)
+    expect(JSON.stringify(await res.json())).toContain('not_hidden')
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
   it('a comment the bot did not hide is 404 — not a way to touch arbitrary comments', async () => {
     const res = await POST(req('POST', { platform: 'threads', commentId: 'someone_else' }))
     expect(res.status).toBe(404)
+    // 락이 'failed'·'shadow'·'pending' 인 댓글도 봇이 숨긴 댓글이 아니다.
+    for (const v of ['failed', 'shadow', 'pending']) {
+      R().store.set(hideLockKey('threads', 'other_id'), v)
+      expect((await POST(req('POST', { platform: 'threads', commentId: 'other_id' }))).status).toBe(
+        404
+      )
+    }
     expect(fetchSpy).not.toHaveBeenCalled()
     expect(auditRows()).toEqual([])
   })

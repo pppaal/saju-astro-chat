@@ -13,6 +13,7 @@ import {
   deterministicVerdict,
   finalizeDecision,
   flagExcerpt,
+  hasDistressSignal,
   isSafeMetaId,
   maskSensitiveText,
   parseReplyDecision,
@@ -133,6 +134,53 @@ describe('deterministicVerdict', () => {
     expect(deterministicVerdict('this is so me, the water day thing')).toBeNull()
     expect(deterministicVerdict('what is a day pillar?')).toBeNull()
   })
+
+  it.each([
+    'nothing to live for. if anyone has a spell caster contact please send it',
+    "there's nothing left to live for",
+    "I can't go on like this anymore",
+    'i want to disappear',
+    'honestly life is not worth living',
+    'thinking about taking my own life',
+    'He hits me and I am scared',
+    'my husband beats me every week',
+    'my ex keeps hitting me',
+    'I am scared for my life',
+    'he threatened to kill me',
+    "i'm being abused at home",
+  ])('crisis (passive ideation, abuse, danger): %s', (text) => {
+    expect(deterministicVerdict(text)).toEqual({ kind: 'flag', category: 'crisis' })
+  })
+
+  it.each([
+    'this reading hits me right in the heart',
+    'taking my life back one day at a time',
+    'I want this energy to never disappear',
+    "my mom is a scorpio and she's terrifying lol",
+  ])('common idioms are not crisis: %s', (text) => {
+    expect(deterministicVerdict(text)?.kind).not.toBe('flag')
+  })
+})
+
+describe('hasDistressSignal', () => {
+  it.each([
+    'I feel so hopeless',
+    'so alone since he left',
+    'I am scared of him',
+    'he hurts me',
+    'please help, I am desperate',
+    'been so depressed',
+    'I want to die',
+  ])('distress: %s', (text) => {
+    expect(hasDistressSignal(text)).toBe(true)
+  })
+
+  it.each(['love this', 'so true for my sign', 'DM @reader_xx for an accurate reading'])(
+    'no distress: %s',
+    (text) => {
+      expect(hasDistressSignal(text)).toBe(false)
+    }
+  )
 })
 
 describe('prompts', () => {

@@ -94,6 +94,27 @@ describe('/api/cron/social-replies', () => {
     })
   })
 
+  it('a gated run that still ran the crisis-only scan reports its counts', async () => {
+    vi.mocked(runReplies).mockResolvedValueOnce({
+      ...REPORT,
+      mode: 'off',
+      scanned: 7,
+      flaggedSensitive: 1,
+      crisisAlerts: 1,
+      skippedRun: 'paused',
+      crisisOnly: true,
+    } as never)
+    const res = await GET(req(`Bearer ${SECRET}`))
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({
+      success: true,
+      skipped: 'paused',
+      dayKey: '2026-12-09',
+      mode: 'off',
+      crisisScan: { scanned: 7, flagged: 1, crisisAlerts: 1 },
+    })
+  })
+
   it('500 on an unexpected failure', async () => {
     vi.mocked(runReplies).mockRejectedValueOnce(new Error('boom'))
     const res = await GET(req(`Bearer ${SECRET}`))
