@@ -11,6 +11,7 @@
 //   운명 상담사 채팅 = 턴당 1
 //   궁합 상담사 채팅 = 턴당 1
 //   데일리 타로 = 0 (무료 — 일일 재방문 훅. 라우트가 아예 과금하지 않음)
+//   신년 리포트(2027) = 1회 25 (권장가 · 오너 미승인 · 플래그 YEAR_REPORT_2027 기본 꺼짐)
 //   커플 타로 = 0 (무료 — LLM 미사용 결정적 엔진)
 export const CREDIT_COSTS = {
   tarotReading: {
@@ -31,7 +32,7 @@ export const CREDIT_COSTS = {
   dailyTarot: 0,
   /**
    * 신년 리포트(2027 丁未) 1회 — 권장가, 오너 미승인. 가격을 바꾸려면 이 한 줄만.
-   * 기능 플래그(YEAR_REPORT_ENABLED, 기본 꺼짐) 뒤에 있고 아직 과금 경로가 없다.
+   * 기능 플래그(YEAR_REPORT_2027=on, 기본 꺼짐) 뒤에 있다. 과금 경로: /api/year-report.
    */
   yearReport: 25,
 } as const

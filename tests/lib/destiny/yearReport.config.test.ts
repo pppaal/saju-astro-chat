@@ -10,13 +10,15 @@ import {
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 
 describe('year report config', () => {
-  it('is off unless YEAR_REPORT_ENABLED is exactly "true"', () => {
+  it('is off unless YEAR_REPORT_2027 is "on"', () => {
     expect(isYearReportEnabled({})).toBe(false)
-    for (const v of ['', 'false', '1', 'yes', 'TRUE', 'on']) {
-      expect(isYearReportEnabled({ YEAR_REPORT_ENABLED: v }), v).toBe(false)
+    for (const v of ['', 'off', 'false', '1', 'yes', 'true', 'TRUE', 'onn']) {
+      expect(isYearReportEnabled({ YEAR_REPORT_2027: v }), v).toBe(false)
     }
-    expect(isYearReportEnabled({ YEAR_REPORT_ENABLED: 'true' })).toBe(true)
-    expect(isYearReportEnabled({ YEAR_REPORT_ENABLED: ' true ' })).toBe(true)
+    // 예전 이름은 더 이상 켜지 않는다.
+    expect(isYearReportEnabled({ YEAR_REPORT_ENABLED: 'true' })).toBe(false)
+    expect(isYearReportEnabled({ YEAR_REPORT_2027: 'on' })).toBe(true)
+    expect(isYearReportEnabled({ YEAR_REPORT_2027: ' ON ' })).toBe(true)
   })
 
   it('reads the price from the credit-cost SSOT (recommended, not yet approved)', () => {
