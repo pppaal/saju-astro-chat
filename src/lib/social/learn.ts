@@ -384,8 +384,8 @@ export function buildRankedBlock(rows: LearningRow[]): string[] {
       continue
     }
     const top = ranked.slice(0, RANKED_EACH)
-    const bottom =
-      ranked.length > RANKED_EACH ? ranked.slice(-RANKED_EACH).reverse() : ([] as LearningRow[])
+    // 하위는 상위에 들어가지 않은 게시물에서만 고른다 — 4~5개일 때 같은 글이 양쪽에 뜨지 않게.
+    const bottom = ranked.slice(Math.max(RANKED_EACH, ranked.length - RANKED_EACH)).reverse()
     lines.push(`${platform} top by shares_per_1k (per 1,000 ${base}): ${top.map(fmt).join('; ')}`)
     if (bottom.length > 0) {
       lines.push(`${platform} bottom by shares_per_1k: ${bottom.map(fmt).join('; ')}`)

@@ -560,6 +560,46 @@ describe('engagement rates (shares / likes per 1,000 reach)', () => {
     expect(t7).toContain('| - | - | - | - |')
   })
 
+  const rankedThreads = (reposts: number[]) =>
+    collectLearningRows([
+      {
+        date: '2026-12-10',
+        drafts: reposts.map((r, i) =>
+          draft(`p${i + 1}`, '2026-12-10', [
+            variant('threads', `p${i + 1}`, 1000, {
+              metrics: {
+                views: 1000,
+                likes: 10,
+                replies: 0,
+                reposts: r,
+                quotes: 0,
+                fetchedAt: '2026-12-10T22:35:00Z',
+              },
+            }),
+          ])
+        ),
+      },
+    ])
+
+  it('ranked block never lists a post as both top and bottom (4 ranked posts)', () => {
+    const block = buildRankedBlock(rankedThreads([9, 7, 5, 1]))
+    expect(block[0]).toMatch(/^threads top by shares_per_1k .*: p1 .*; p2 .*; p3 /)
+    expect(block[1]).toBe('threads bottom by shares_per_1k: p4 (shares_per_1k 1, likes_per_1k 10)')
+    expect(block).toHaveLength(2)
+  })
+
+  it('ranked block with 5 ranked posts puts only the two not in the top in the bottom', () => {
+    const block = buildRankedBlock(rankedThreads([9, 7, 5, 3, 1]))
+    expect(block[1]).toMatch(/^threads bottom by shares_per_1k: p5 .*; p4 \(/)
+    expect(block[1]).not.toMatch(/p[123] \(/)
+  })
+
+  it('ranked block with 3 or fewer ranked posts prints no bottom line', () => {
+    const block = buildRankedBlock(rankedThreads([9, 7, 5]))
+    expect(block).toHaveLength(1)
+    expect(block[0]).toMatch(/^threads top by shares_per_1k/)
+  })
+
   it('ranked block says nothing is ranked when no IG post has enough reach', () => {
     const rows = collectLearningRows([
       { date: '2026-12-10', drafts: [draft('a', '2026-12-10', [variant('instagram', 'ig', 50)])] },
