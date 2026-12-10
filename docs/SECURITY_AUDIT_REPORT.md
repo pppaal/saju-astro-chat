@@ -39,6 +39,14 @@ public lookups (`cities`), tarot draw/interpret (credit-gated), analytics beacon
 (`track/visit`), `csp-report`, and public `share/[id]`. Cron routes authenticate
 with `CRON_SECRET` (timing-safe); the Stripe webhook authenticates by signature.
 
+Email 6-digit code sign-in (added 2026-12-10, off unless `AUTH_EMAIL_CODE=on` +
+`RESEND_API_KEY` + `AUTH_EMAIL_FROM`): the request route answers identically whether
+or not an account exists, stores only HMAC-SHA256 hashes, limits requests per IP /
+email / mailbox, burns a code after 5 wrong tries (atomic counter), and consumes it
+once. Google is linked to an existing account only when that account's sole sign-in
+method is the email code and Google reports `email_verified`. See
+`docs/architecture/email-code-login.md`.
+
 ### AuthZ / IDOR
 
 All user-owned resources are scoped to the authenticated user. Prisma reads/writes

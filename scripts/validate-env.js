@@ -120,6 +120,15 @@ function main() {
   if (!requirePush && pushMissing.length) {
     warnings.push(`Push keys missing: ${pushMissing.join(", ")}`);
   }
+  // Email sign-in code: AUTH_EMAIL_CODE=on only takes effect with a Resend key + sender.
+  if (String(process.env.AUTH_EMAIL_CODE || "").trim().toLowerCase() === "on") {
+    const missingEmailCode = ["RESEND_API_KEY", "AUTH_EMAIL_FROM"].filter(isMissing);
+    if (missingEmailCode.length) {
+      warnings.push(
+        `AUTH_EMAIL_CODE=on but ${missingEmailCode.join(", ")} missing; email sign-in stays off`
+      );
+    }
+  }
 
   if (missing.length) problems.push(`Missing required: ${missing.join(", ")}`);
   if (missingPush.length) problems.push(`Push keys missing: ${missingPush.join(", ")}`);
