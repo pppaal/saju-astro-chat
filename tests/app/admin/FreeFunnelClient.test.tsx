@@ -5,11 +5,21 @@ import FreeFunnelClient from '@/app/admin/free-funnel/FreeFunnelClient'
 
 const mockFetch = global.fetch as ReturnType<typeof vi.fn>
 
-function fetchOnce(body: unknown, status = 200) {
-  mockFetch.mockResolvedValueOnce({
-    ok: status >= 200 && status < 300,
-    status,
-    json: async () => body,
+const EMPTY_EVENTS = {
+  timeZone: 'America/New_York',
+  today: '2026-12-09',
+  days: ['2026-12-09'],
+  types: [] as unknown[],
+}
+
+// 페이지 안의 결제 길목 섹션(FunnelEventsSection)도 /api/admin/funnel-events 를 부른다 —
+// 자식 effect 가 먼저 돌아 1회용 응답을 가로채지 않도록 URL 로 나눠 응답한다.
+function fetchOnce(body: unknown, status = 200, events: unknown = EMPTY_EVENTS) {
+  mockFetch.mockImplementation(async (url: unknown) => {
+    if (String(url).includes('/api/admin/funnel-events')) {
+      return { ok: true, status: 200, json: async () => ({ data: events }) }
+    }
+    return { ok: status >= 200 && status < 300, status, json: async () => body }
   })
 }
 
@@ -67,6 +77,24 @@ describe('FreeFunnelClient', () => {
     render(<FreeFunnelClient />)
     expect(await screen.findByText('공유 링크 도착 (/r)')).toBeInTheDocument()
     expect(screen.getByText('띠 운세')).toBeInTheDocument()
+  })
+
+  it('shows persisted paywall events and labels the free-result counselor beacons', async () => {
+    fetchOnce({ data: BASE }, 200, {
+      ...EMPTY_EVENTS,
+      types: [
+        { type: 'checkout_started', total: 4, people: 3, byDay: { '2026-12-09': 4 } },
+        {
+          type: 'destiny.counselor_question',
+          total: 5,
+          people: 5,
+          byDay: { '2026-12-09': 5 },
+        },
+      ],
+    })
+    render(<FreeFunnelClient />)
+    expect(await screen.findByText('인생 흐름 → 추천 질문')).toBeInTheDocument()
+    expect(screen.getByText('12/09 (오늘)')).toBeInTheDocument()
   })
 
   it('describes referral rates against the same signup cohort', async () => {

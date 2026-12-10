@@ -628,6 +628,25 @@ model PageView {
   @@index([path, createdAt])
 }
 
+/// 결제 길목·무료 퍼널 이벤트 로그 (src/lib/funnel/funnelEventStore.ts).
+/// 로그인 안내·인앱 구글 막힘·크레딧 소진·스타터 제안·결제창 이동·결제 완료 같은 유료 전환
+/// 단계(src/lib/metrics/funnelEventTypes.ts)와 무료 퍼널 비콘(trackFunnel 'x.y' 이벤트)을 쌓는다.
+/// 개인정보 없음 — 사람은 userId 또는 일별 회전 익명 해시(visitorId)로만, path 는 pathname 만,
+/// source·meta 는 고정 라벨뿐. FK 없음(경량 로그, PageView 와 같은 방식).
+model FunnelEvent {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  type      String
+  visitorId String? // 일별 회전 익명 해시 (PageView.visitorId 와 같은 함수)
+  userId    String? // 로그인 상태일 때만
+  path      String? // pathname only
+  source    String? // 짧은 고정 라벨 (어느 화면/버튼)
+  meta      Json? // { context?, pack?, inApp? } — 고정 라벨만
+
+  @@index([createdAt])
+  @@index([type, createdAt])
+}
+
 /// calendar-engine v2 — 1 사용자 1 월치 빌드 결과 캐시.
 /// 본명 입력 + 월 키로 unique. 같은 입력이면 cell 데이터 재계산 없이 반환.
 /// 영구 캐시 (본명 변동 없으면 결과도 결정적).

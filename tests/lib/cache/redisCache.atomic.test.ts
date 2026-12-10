@@ -14,6 +14,7 @@ const mockRedis = {
   mget: vi.fn(),
   incrby: vi.fn(),
   expire: vi.fn(),
+  eval: vi.fn(),
 }
 
 vi.mock('@upstash/redis', () => ({
@@ -65,6 +66,12 @@ describe('without Redis env', () => {
     const { cacheSetNx } = await import('@/lib/cache/redis-cache')
     expect(await cacheSetNx('social:lock:x', 'pending', 60)).toBeNull()
     expect(mockRedis.set).not.toHaveBeenCalled()
+  })
+
+  it('cacheDelIfValue → null (unknown), no client call', async () => {
+    const { cacheDelIfValue } = await import('@/lib/cache/redis-cache')
+    expect(await cacheDelIfValue('social:lock:x', 'tok')).toBeNull()
+    expect(mockRedis.eval).not.toHaveBeenCalled()
   })
 
   it('cacheMGetNumbersStrict → null (while cacheMGetNumbers keeps returning zeros)', async () => {
@@ -150,6 +157,26 @@ describe('with a mocked Upstash client', () => {
     expect(await cacheMGetNumbersStrict(['a', 'b', 'c', 'd'])).toEqual([12, 34, 0, 0])
     expect(await cacheMGetNumbersStrict(['a'])).toBeNull()
     expect(await cacheMGetNumbersStrict([])).toEqual([])
+  })
+
+  it('cacheDelIfValue: one atomic Lua GET+DEL with the same JSON value cacheSetNx stored', async () => {
+    mockRedis.eval.mockResolvedValueOnce(1).mockResolvedValueOnce(0)
+    const { cacheDelIfValue } = await import('@/lib/cache/redis-cache')
+    expect(await cacheDelIfValue('lock:d', 'tok-1')).toBe(true)
+    // 다른 요청이 TTL 뒤 다시 잡은 락(값이 다름) — 지우지 않는다.
+    expect(await cacheDelIfValue('lock:d', 'tok-1')).toBe(false)
+    const [script, keys, args] = mockRedis.eval.mock.calls[0]
+    expect(script).toContain("redis.call('get', KEYS[1]) == ARGV[1]")
+    expect(script).toContain("redis.call('del', KEYS[1])")
+    expect(keys).toEqual(['lock:d'])
+    expect(args).toEqual([JSON.stringify('tok-1')])
+    expect(mockRedis.del).not.toHaveBeenCalled()
+  })
+
+  it('cacheDelIfValue: client error → null', async () => {
+    mockRedis.eval.mockRejectedValueOnce(new Error('down'))
+    const { cacheDelIfValue } = await import('@/lib/cache/redis-cache')
+    expect(await cacheDelIfValue('lock:e', 'tok')).toBeNull()
   })
 
   it('invalid key → null (never throws)', async () => {

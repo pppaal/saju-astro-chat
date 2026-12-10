@@ -14,13 +14,16 @@ import styles from './pricing.module.css'
 import {
   CREDIT_PACKS,
   BASE_CREDIT_PRICE_KRW,
+  BONUS_CREDIT_EXPIRATION_MONTHS,
   getCreditPackDiscount,
   type CreditPackType,
 } from '@/lib/config/pricing'
+import { SIGNUP_BONUS_CREDITS, SIGNUP_BONUS_VALID_DAYS } from '@/lib/config/signupBonus'
 import { fetchWithRetry } from '@/lib/http'
 import { SSR_PRICING_KEYS } from './pricingCopyKeys'
 import { RefundConsentModal } from '@/components/pricing/RefundConsentModal'
 import { EmailCollectionModal } from '@/components/pricing/EmailCollectionModal'
+import { trackFunnelEvent } from '@/lib/metrics/trackFunnelEvent'
 
 interface CreditPackDisplay {
   id: CreditPackType
@@ -269,6 +272,8 @@ export default function PricingPageClient({ initialLocale, initialCopy }: Pricin
             ? (obj as { url: string }).url
             : null
       if (checkoutUrl) {
+        // 결제 길목 계측 — Stripe 로 보내기 직전(keepalive 라 이동 중에도 전송).
+        trackFunnelEvent('checkout_started', { source: 'pricing', pack: packId })
         window.location.href = checkoutUrl
       } else {
         // 디버그용 코드/HTTP status 는 logger 로만 남기고 (Sentry 등에서 추적),
@@ -372,6 +377,15 @@ export default function PricingPageClient({ initialLocale, initialCopy }: Pricin
               )
             })}
           </div>
+
+          {/* 팩 바로 아래 정직한 한 줄 — 일회성·갱신 없음 + 크레딧 종류별 실제 만료 규칙.
+              구매분: addBonusCredits 의 +3개월(= BONUS_CREDIT_EXPIRATION_MONTHS),
+              가입 보너스: initializeUserCredits 의 +90일(signupBonus.ts 거울, 테스트로 대조). */}
+          <p className={styles.packsNote} data-testid="packs-terms">
+            {isKo
+              ? `일회성 팩이에요 — 구독 없음, 자동 갱신 없음. 구매한 크레딧은 구매일로부터 ${BONUS_CREDIT_EXPIRATION_MONTHS}개월, 가입 보너스 ${SIGNUP_BONUS_CREDITS}크레딧은 가입일로부터 ${SIGNUP_BONUS_VALID_DAYS}일 동안 쓸 수 있어요.`
+              : `One-time packs — no subscription, nothing renews. Purchased credits expire ${BONUS_CREDIT_EXPIRATION_MONTHS} months after purchase; the ${SIGNUP_BONUS_CREDITS} free sign-up credits expire ${SIGNUP_BONUS_VALID_DAYS} days after sign-up.`}
+          </p>
         </section>
 
         {/* How It Works */}
@@ -487,7 +501,9 @@ export default function PricingPageClient({ initialLocale, initialCopy }: Pricin
           <h2 className={styles.ctaTitle}>{pt('ctaTitle')}</h2>
           <p className={styles.ctaSub}>{pt('ctaSub')}</p>
           <div className={styles.ctaButtons}>
-            <Link href="/" className={styles.ctaPrimary}>
+            {/* 무료로 시작 — 로그인·크레딧 없이 바로 결과가 나오는 통합 리포트(/free 히어로와
+                같은 목적지). '/' 는 로그인이 필요한 상담 채팅이라 '무료' 약속과 어긋났다. */}
+            <Link href="/integrated-report" className={styles.ctaPrimary}>
               {pt('startFree')}
             </Link>
             <Link href="/about" className={styles.ctaSecondary}>

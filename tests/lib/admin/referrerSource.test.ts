@@ -21,6 +21,9 @@ describe('referrerSource', () => {
     ['search.naver.com', 'Naver'],
     ['chatgpt.com', 'ChatGPT'],
     ['www.pinterest.com', 'Pinterest'],
+    ['m.youtube.com', 'YouTube'],
+    ['youtu.be', 'YouTube'],
+    ['www.tiktok.com', 'TikTok'],
     ['WWW.Example.org', 'example.org'],
     ['m.blog.example.net', 'blog.example.net'],
   ])('%s → %s', (host, source) => {

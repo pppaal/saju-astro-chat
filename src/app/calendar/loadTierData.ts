@@ -72,7 +72,7 @@ export type LoadLifetimeResult =
   | { kind: 'no-birth'; lang: 'ko' | 'en' }
   | { kind: 'guest'; lang: 'ko' | 'en' }
   | { kind: 'rate-limited'; lang: 'ko' | 'en' }
-  | ({ kind: 'ok'; lang: 'ko' | 'en' } & AssembledLifetime)
+  | ({ kind: 'ok'; lang: 'ko' | 'en'; counselorBirth: CounselorBirth } & AssembledLifetime)
 
 // 쿼리파라미터로 들어온 생일 — 로그인 없이도 캘린더/인생흐름을 그 사람 기준으로
 // 빌드한다(통합 리포트와 같은 규약: date/time/lat/lng/tz/gender).
@@ -461,7 +461,13 @@ export async function loadTierData(
     nextMonthCells,
   })
 
-  const counselorBirth: CounselorBirth = {
+  return { kind: 'ok', lang, counselorBirth: toCounselorBirth(guard), ...assembled }
+}
+
+/** 가드를 통과한 그 사람 → 상담사 CTA 가 실을 출생 정보(캘린더·인생 흐름 공용). */
+function toCounselorBirth(guard: Extract<BirthGuardResult, { kind: 'ok' }>): CounselorBirth {
+  const BIRTH = guard.birth
+  return {
     name: guard.name,
     birthDate: BIRTH.birthDate,
     birthTime: BIRTH.birthTime,
@@ -471,8 +477,6 @@ export async function loadTierData(
     ...(BIRTH.birthCityUnknown ? {} : { latitude: BIRTH.latitude, longitude: BIRTH.longitude }),
     timeZone: BIRTH.timeZone,
   }
-
-  return { kind: 'ok', lang, counselorBirth, ...assembled }
 }
 
 /**
@@ -524,5 +528,7 @@ export async function loadLifetimeData(
     focusDayCell,
   })
 
-  return { kind: 'ok', lang, ...assembled }
+  // 인생 흐름 CTA 도 이 화면이 그린 사람을 싣는다(?date= override 때 localStorage 의 다른
+  // 사람으로 상담이 열리지 않게 — 캘린더 consistency-10 과 같은 규약).
+  return { kind: 'ok', lang, counselorBirth: toCounselorBirth(guard), ...assembled }
 }

@@ -275,6 +275,29 @@ const REQUIRED_TABLES = [
     `,
   },
   {
+    // 결제 길목·무료 퍼널 이벤트 로그. phantom-apply 로 빠지면 어드민 무료 퍼널 화면
+    // (funnelEventStore.ts loadFunnelEventDaily)이 런타임 self-heal 로 만들지만, 공개 비콘
+    // /api/track/event 는 DDL 없이 건너뛰므로 빌드타임에 먼저 맞춰 둔다.
+    table: 'FunnelEvent',
+    migration: '20261210114000_funnel_event',
+    createSql: `
+      CREATE TABLE IF NOT EXISTS "FunnelEvent" (
+        "id" TEXT NOT NULL,
+        "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        "type" TEXT NOT NULL,
+        "visitorId" TEXT,
+        "userId" TEXT,
+        "path" TEXT,
+        "source" TEXT,
+        "meta" JSONB,
+        CONSTRAINT "FunnelEvent_pkey" PRIMARY KEY ("id")
+      );
+      CREATE INDEX IF NOT EXISTS "FunnelEvent_createdAt_idx" ON "FunnelEvent"("createdAt");
+      CREATE INDEX IF NOT EXISTS "FunnelEvent_type_createdAt_idx"
+        ON "FunnelEvent"("type", "createdAt");
+    `,
+  },
+  {
     // 신년 리포트(2027, 1회 유료). phantom-apply 로 빠지면 /api/year-report 가 P2021 로 죽는다 —
     // 라우트 쪽 self-heal(src/lib/destiny/yearReport/store.ts)과 같은 DDL.
     table: 'YearReport',

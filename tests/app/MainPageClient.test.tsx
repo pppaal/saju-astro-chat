@@ -241,6 +241,25 @@ describe('MainPageClient', () => {
     )
   })
 
+  // 무료(로그인·크레딧 불필요) 리포트에만 FREE 배지 — 크레딧을 쓰는 상담사(타로·궁합)와
+  // 무료 리포트가 라벨 없이 섞이지 않게.
+  it('labels only the free reports with a FREE badge, not the paid counselors', () => {
+    renderPage()
+    const badgeOf = (title: string) =>
+      screen.getByText(title).closest('a')!.querySelector('.homeServiceFreeBadge')
+    for (const free of [
+      'Compatibility Report',
+      'Saju · Astrology Report',
+      'Fortune Calendar',
+      'Life Flow',
+    ]) {
+      expect(badgeOf(free)?.textContent).toBe('FREE')
+    }
+    for (const paid of ['Tarot Counselor', 'Compatibility Counselor']) {
+      expect(badgeOf(paid)).toBeNull()
+    }
+  })
+
   it('clicking a service link collapses the list', () => {
     renderPage()
     // 기본 펼침 상태 → 서비스 링크를 누르면 목록이 접힌다.

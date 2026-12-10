@@ -17,6 +17,7 @@ import { loadLifetimeData, parseBirthOverride } from '../calendar/loadTierData'
 import DestinyLifeClient from './DestinyLifeClient'
 import CounselorCTA from '@/components/report/CounselorCTA'
 import YearReportEntry from '@/components/yearReport/YearReportEntry'
+import { lifetimeCounselorSuggestions } from '@/lib/funnel/counselorSuggestions'
 
 // 서버 컴포넌트 — 세션/쿼리 기반이라 force-dynamic.
 export const dynamic = 'force-dynamic'
@@ -44,12 +45,18 @@ export default async function DestinyLifePage({ searchParams }: { searchParams: 
   if (data.kind === 'guest')
     return <BirthGate base="/destiny" locale={data.lang} signedIn={false} />
 
-  const { topbar, user, lifetime, lang } = data
+  const { topbar, user, lifetime, lang, counselorBirth } = data
   return (
     <>
       <DestinyLifeClient topbar={topbar} user={user} lifetime={lifetime} />
+      {/* 추천 첫 질문 — 이 화면이 그린 엔진 결과(올해 세운·지금 대운·곡선 다음 마디)에서만.
+          누르면 상담사 입력창에 채워질 뿐 자동 전송하지 않는다. */}
       <CounselorCTA
         lang={lang}
+        birth={counselorBirth}
+        funnelEvent="destiny.counselor_cta"
+        suggestions={lifetimeCounselorSuggestions(lifetime)}
+        suggestionEvent="destiny.counselor_question"
         question={{
           ko: '제 인생 큰 흐름(대운)을 더 깊이 짚어주세요.',
           en: 'Walk me through my life’s larger flow and luck cycles.',

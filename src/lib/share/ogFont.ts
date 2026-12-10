@@ -68,17 +68,11 @@ async function fetchSubset(
   }
 }
 
-/**
- * OG 이미지에 쓸 폰트 묶음을 만든다. `texts` 의 모든 글자를 커버하는 한글
- * 서브셋(본문 700 / 굵은 헤드 800)을 best-effort 로 받는다. 실패하면 빈 배열
- * (라틴/숫자는 satori 기본 폰트로 렌더, 한글만 빠짐).
- */
-export async function loadOgFonts(...texts: Array<string | undefined>): Promise<OgFont[]> {
-  const text = texts.filter(Boolean).join(' ').trim()
-  if (!text) return []
+/** 본문(Noto Sans KR 700) + 굵은 헤드(Black Han Sans) 묶음 — heavyText 는 Black Han Sans 서브셋 글자. */
+async function buildFonts(text: string, heavyText: string): Promise<OgFont[]> {
   const [body, heavy] = await Promise.all([
     fetchSubset('Noto Sans KR', 700, text),
-    fetchSubset('Black Han Sans', 400, text),
+    heavyText.trim() ? fetchSubset('Black Han Sans', 400, heavyText) : Promise.resolve(null),
   ])
   const fonts: OgFont[] = []
   if (body) {
@@ -93,4 +87,47 @@ export async function loadOgFonts(...texts: Array<string | undefined>): Promise<
     fonts.push({ name: 'HeavyKR', data: body, weight: 800, style: 'normal' })
   }
   return fonts
+}
+
+/**
+ * OG 이미지에 쓸 폰트 묶음을 만든다. `texts` 의 모든 글자를 커버하는 한글
+ * 서브셋(본문 700 / 굵은 헤드 800)을 best-effort 로 받는다. 실패하면 빈 배열
+ * (라틴/숫자는 satori 기본 폰트로 렌더, 한글만 빠짐).
+ */
+export async function loadOgFonts(...texts: Array<string | undefined>): Promise<OgFont[]> {
+  const text = texts.filter(Boolean).join(' ').trim()
+  if (!text) return []
+  return buildFonts(text, text)
+}
+
+/** 굵은 헤드라인 보조 폰트(Noto Sans KR 900) 이름 — 헤드라인 fontFamily 를 'HeavyKR, HeavyHan, …' 순으로. */
+export const HEAVY_HAN_FONT = 'HeavyHan'
+
+// Black Han Sans 엔 한자가 없어 satori 가 가는 NotoKR(700)로 폴백한다(굵은 헤드라인 안에서 丁未 가 약해
+// 보인다). 콜론(:)은 있지만 위로 뜨고 기울어 '2027:'·'10:46' 이 어색하다. 이 글자들만 900 으로 그린다.
+const HEAVY_HAN_CHARS_RE = /[\p{Script=Han}:]/gu
+
+/**
+ * loadOgFonts + 굵은 헤드라인 보조 폰트. `headline` 의 한자·콜론을 Noto Sans KR 900 서브셋
+ * (HEAVY_HAN_FONT, weight 800)으로 받고, 콜론은 Black Han Sans 서브셋에서 뺀다 — satori 는 글자마다
+ * fontFamily 순서대로 그 글자를 가진 첫 폰트를 쓰므로 'HeavyKR, HeavyHan' 이면 라틴·한글은 Black Han
+ * Sans, 한자·콜론은 900 이 된다. 보조 폰트를 못 받으면 loadOgFonts 와 같다(best-effort).
+ */
+export async function loadOgFontsWithHeavyHan(
+  headline: string,
+  ...texts: Array<string | undefined>
+): Promise<OgFont[]> {
+  const text = [headline, ...texts].filter(Boolean).join(' ').trim()
+  if (!text) return []
+  const special = Array.from(new Set(headline.match(HEAVY_HAN_CHARS_RE) ?? [])).join('')
+  if (!special) return buildFonts(text, text)
+  const [base, heavyHan] = await Promise.all([
+    buildFonts(text, text.replace(/:/g, '')),
+    fetchSubset('Noto Sans KR', 900, special),
+  ])
+  if (!heavyHan) {
+    // 보조 폰트가 없으면 콜론을 뺀 Black Han Sans 대신 원래 묶음(콜론 포함)으로.
+    return special.includes(':') ? buildFonts(text, text) : base
+  }
+  return [...base, { name: HEAVY_HAN_FONT, data: heavyHan, weight: 800, style: 'normal' }]
 }

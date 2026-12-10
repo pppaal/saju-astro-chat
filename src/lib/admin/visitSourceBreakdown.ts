@@ -1,5 +1,5 @@
 /**
- * 어드민 방문자 화면의 '출처별 방문' — threads / instagram / other / direct 를
+ * 어드민 방문자 화면의 '출처별 방문' — threads / instagram / tiktok / youtube / other / direct 를
  * 사이트 전체와 /free(소셜 바이오 랜딩)로 나눠 센다.
  *
  * 이 화면만 **미국 동부(America/New_York) 달력일** 기준이다(소셜 하루 dayKey.ts 와 같은
@@ -49,7 +49,7 @@ const FREE_HUB = '/free'
 const num = (v: unknown): number => (typeof v === 'bigint' ? Number(v) : Number(v ?? 0))
 
 function emptyCounts(): SourceCounts {
-  return { threads: 0, instagram: 0, other: 0, direct: 0 }
+  return { threads: 0, instagram: 0, tiktok: 0, youtube: 0, other: 0, direct: 0 }
 }
 
 /** ET 하루 키 SQL — "createdAt"(UTC 저장) → America/New_York 날짜. */

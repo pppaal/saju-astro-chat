@@ -24,6 +24,7 @@ import {
 import { isBirthTimeUnknown, resolveBirthTimeAnchor } from '@/lib/saju/birthTimeAnchor'
 import { resolveBirthTimezoneOnDevice } from '@/lib/datetime/resolveTimezone'
 import { getUserTimezone } from '@/lib/saju/timezone'
+import { COUNSELOR_DRAFT_PARAM } from '@/lib/counselor/draftParam'
 
 export interface StoredBirthInfo {
   name?: string // 표시 이름 — 운명상담사/타로/궁합에 매핑
@@ -205,6 +206,9 @@ export function buildReportBirthQuery(info: StoredBirthInfo | null, locale: 'ko'
  * the reading falls back to Seoul coords. Going direct lets
  * useCounselorData read everything and InitialQuestionSender auto-send the
  * question so the answer appears immediately.
+ *
+ * mode 'prefill' — 질문을 `?draft=` 로 실어 입력창에만 채운다(자동 전송·크레딧 차감 없음,
+ * 사용자가 직접 보낸다). 무료 결과 화면의 '추천 첫 질문' 칩용.
  */
 export function buildCounselorHref(
   info: StoredBirthInfo,
@@ -212,7 +216,8 @@ export function buildCounselorHref(
   lang: 'en' | 'ko',
   // 메인에서 고른 데이터 소스(사주/점성). 기본 둘 다 → 둘 다일 땐 파라미터 생략
   // (하위호환·URL 깔끔). 한쪽만 끄면 saju=0 / astro=0 으로 실어 보낸다.
-  sources?: { saju: boolean; astro: boolean }
+  sources?: { saju: boolean; astro: boolean },
+  mode: 'send' | 'prefill' = 'send'
 ): string {
   const params = new URLSearchParams()
   if (info.name) params.set('name', info.name)
@@ -231,7 +236,7 @@ export function buildCounselorHref(
   if (sources && !sources.saju) params.set('saju', '0')
   if (sources && !sources.astro) params.set('astro', '0')
   const q = question.trim()
-  if (q) params.set('q', q)
+  if (q) params.set(mode === 'prefill' ? COUNSELOR_DRAFT_PARAM : 'q', q)
   return `/destiny-counselor?${params.toString()}`
 }
 

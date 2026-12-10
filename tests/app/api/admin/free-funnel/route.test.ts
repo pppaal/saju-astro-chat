@@ -218,6 +218,44 @@ describe('GET /api/admin/free-funnel', () => {
     expect(prisma.referralReward.count).not.toHaveBeenCalled()
   })
 
+  it('groups /free sources by social bucket (TikTok/YouTube bio links included), then host, then utm', async () => {
+    setupAdmin()
+    await GET(req('30'))
+    const { text, values } = sqlText(2)
+    // 버킷 판정식(visitSourceSql)을 그대로 쓰고, 이름 있는 버킷은 이름으로 묶는다.
+    expect(text).toContain('CASE WHEN src IN (')
+    expect(text).toContain(`NULLIF("referrerHost", '')`)
+    expect(text).toContain('|| "utmSource"')
+    for (const v of [
+      'threads',
+      'instagram',
+      'tiktok',
+      'youtube',
+      'utm:',
+      '(직접/북마크)',
+      '/free',
+    ]) {
+      expect(values).toContain(v)
+    }
+  })
+
+  it('falls back to the host-only sources query when the UTM columns are missing', async () => {
+    setupAdmin()
+    vi.mocked(prisma.$queryRaw).mockReset()
+    vi.mocked(prisma.$queryRaw)
+      .mockResolvedValueOnce([{ hub: 10n, hub_tool: 5n, hub_counselor: 1n }])
+      .mockResolvedValueOnce([])
+      .mockRejectedValueOnce(
+        Object.assign(new Error('column "utmSource" does not exist'), { code: '42703' })
+      )
+      .mockResolvedValueOnce([{ source: '(직접/북마크)', visitors: 4n }])
+    const data = (await (await GET(req('7'))).json()).data
+    expect(data.unavailable).toBeUndefined()
+    expect(data.funnel.hub).toBe(10)
+    expect(data.sources).toEqual([{ source: '(직접/북마크)', visitors: 4 }])
+    expect(sqlText(3).text).not.toContain('utmSource')
+  })
+
   it('falls back to empty data with unavailable when PageView cannot be read', async () => {
     setupAdmin()
     vi.mocked(prisma.$queryRaw).mockReset()

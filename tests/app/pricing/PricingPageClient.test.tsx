@@ -143,6 +143,28 @@ describe('PricingPageClient', () => {
     expect(screen.getByText('Best value')).toBeInTheDocument()
   })
 
+  // '무료로 시작'은 로그인·크레딧 없이 결과가 나오는 통합 리포트로 — '/'(로그인이
+  // 필요한 상담 채팅)로 보내면 '무료' 약속과 어긋난다.
+  it('Start Free links to the free integrated report, not the sign-in chat', () => {
+    renderPage('en')
+    expect(screen.getByRole('link', { name: 'startFree' })).toHaveAttribute(
+      'href',
+      '/integrated-report'
+    )
+  })
+
+  // 팩 바로 아래 한 줄 — 일회성·갱신 없음 + 크레딧 종류별 실제 만료(구매 3개월, 가입 보너스 90일).
+  it('states one-time packs, no renewal and the real expiry for paid vs sign-up credits', () => {
+    renderPage('en')
+    expect(screen.getByTestId('packs-terms')).toHaveTextContent(
+      'One-time packs — no subscription, nothing renews. Purchased credits expire 3 months after purchase; the 5 free sign-up credits expire 90 days after sign-up.'
+    )
+    cleanup()
+    renderPage('ko')
+    expect(screen.getByTestId('packs-terms')).toHaveTextContent('구매일로부터 3개월')
+    expect(screen.getByTestId('packs-terms')).toHaveTextContent('가입일로부터 90일')
+  })
+
   it('shows the reference rate footer derived from the SSOT', () => {
     renderPage('en')
     expect(screen.getByText(new RegExp(`Reference rate: 1 credit`, 'i'))).toBeInTheDocument()

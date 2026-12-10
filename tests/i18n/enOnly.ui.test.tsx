@@ -129,12 +129,27 @@ describe('CreditDepletedModal — no Korean under the default switch', () => {
 
   it('low-credit modal without the starter offer', async () => {
     await renderModal({ type: 'low', remainingCredits: 3 }, false)
-    await waitFor(() => expect(document.body.textContent).toContain('Running low on credits'))
+    await waitFor(() => expect(document.body.textContent).toContain('You have 3 credits left'))
     const text = document.body.textContent ?? ''
-    expect(text).toContain('You have 3 credits left')
+    expect(text).toContain('You can keep going with what you have')
     expect(text).toContain('Buy credits')
     expect(text).not.toMatch(HANGUL)
     expect(text).not.toContain('{count}')
+    expect(text).not.toContain('⚠')
+  })
+
+  // '무료 질문 1개 남음' 안내가 여는 모드 — 단수형, 막힌 것처럼 말하지 않는다.
+  it('low-credit modal with exactly 1 credit left: singular, calm, no warning icon', async () => {
+    await renderModal({ type: 'low', remainingCredits: 1 }, true)
+    await waitFor(() => expect(document.body.textContent).toContain('You have 1 credit left'))
+    const text = document.body.textContent ?? ''
+    expect(text).not.toContain('1 credits')
+    // 잔액 표시의 단위도 단수(숫자와 단위가 붙은 span 이라 textContent 에선 '1credit').
+    expect(text).toContain('1credit')
+    expect(text).not.toContain('1credits')
+    expect(text).not.toMatch(/running low|top up to keep/i)
+    expect(text).not.toContain('⚠')
+    expect(text).not.toMatch(HANGUL)
   })
 })
 

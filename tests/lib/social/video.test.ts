@@ -24,6 +24,7 @@ import {
   isVideoConfigured,
   killLiveFfmpeg,
   renderCardReel,
+  renderCardReelMp4,
   renderKineticReel,
 } from '@/lib/social/video'
 
@@ -111,9 +112,16 @@ describe('buildKineticReelArgs', () => {
     expect(args).toContain('-an')
   })
 
-  it('비트 사이 0.4초 크로스페이드 — 첫 비트 외 전부 알파 페이드인, 순서대로 overlay', () => {
-    expect(filter.match(/fade=t=in:st=0:d=0\.4:alpha=1/g)).toHaveLength(4)
-    expect(chains.find((c) => c.startsWith('[0:v]'))).not.toContain('fade=')
+  it('비트 경계는 바탕을 거치는 짧은 페이드 — 첫 비트 외 페이드인, 마지막 외 페이드아웃, 순서대로 overlay', () => {
+    expect(filter.match(/fade=t=in:st=0:d=0\.15:alpha=1/g)).toHaveLength(4)
+    expect(filter.match(/fade=t=out:st=[\d.]+:d=0\.15:alpha=1/g)).toHaveLength(4)
+    expect(filter).not.toContain('d=0.4')
+    const first = chains.find((c) => c.startsWith('[0:v]'))!
+    expect(first).not.toContain('fade=t=in')
+    expect(first).toContain('fade=t=out')
+    const last = chains.find((c) => c.startsWith('[4:v]'))!
+    expect(last).toContain('fade=t=in')
+    expect(last).not.toContain('fade=t=out')
     const overlays = chains.filter((c) => c.includes('overlay='))
     expect(overlays).toEqual([
       '[base][c0]overlay=eof_action=pass[o0]',
@@ -124,22 +132,26 @@ describe('buildKineticReelArgs', () => {
     ])
   })
 
-  it('페이드 시작 시각 = 누적 클립 길이 − 0.4초 × 순번, 총 길이 = Σseconds (8~12초)', () => {
-    const clipSec = chains
+  it('두 헤드라인이 겹치는 프레임이 없다 — 비트 k 는 앞 비트가 끝난 뒤 시작, 총 길이 = Σseconds (8~12초)', () => {
+    const clipFrames = chains
       .filter((c) => c.includes('zoompan='))
-      .map((c) => Number(/:d=(\d+):s=/.exec(c)![1]) / 30)
+      .map((c) => Number(/:d=(\d+):s=/.exec(c)![1]))
+    expect(clipFrames).toEqual(seconds.map((s) => Math.round(s * 30)))
     const offsets = chains
       .filter((c) => c.includes('setpts='))
       .map((c) => Number(/STARTPTS\+([\d.]+)\/TB/.exec(c)![1]))
-    let cum = 0
-    const expected = clipSec.map((d, k) => {
-      const o = cum - 0.4 * k
-      cum += d
-      return o
-    })
-    expected.forEach((o, k) => expect(offsets[k]).toBeCloseTo(o, 6))
-    // 비트 k 의 페이드는 앞 비트들의 seconds 합에서 시작한다.
+    // 비트 k 는 앞 비트들의 seconds 합에서 시작한다(겹침 0).
     expect(offsets).toEqual([0, 2, 4.2, 6.6, 8.4])
+    for (let k = 1; k < offsets.length; k++) {
+      expect(offsets[k] * 30).toBeCloseTo(offsets[k - 1] * 30 + clipFrames[k - 1], 6)
+    }
+    // 페이드아웃은 클립 마지막 프레임에서 알파 0 으로 끝난다 — 다음 비트는 알파 0 에서 시작.
+    const outStarts = chains
+      .filter((c) => c.includes('fade=t=out'))
+      .map((c) => Number(/fade=t=out:st=([\d.]+):/.exec(c)![1]))
+    outStarts.forEach((st, k) => {
+      expect(st + 0.15).toBeCloseTo((clipFrames[k] - 1) / 30, 3)
+    })
 
     const totalFrames = Number(args[args.indexOf('-frames:v') + 1])
     expect(totalFrames).toBe(300)
@@ -314,7 +326,10 @@ describe('renderCardReel force / draftId', () => {
     fakeFfmpeg(0)
     const url = await renderCardReel({ ...base, force: true, draftId: 'draft-9' })
     expect(url).toBe('https://blob.test/social/reel/2026-12-09-draft-9-kenburns.mp4')
-    expect(fetchMock()).toHaveBeenCalledWith(base.cardImageUrl)
+    expect(fetchMock()).toHaveBeenCalledWith(
+      base.cardImageUrl,
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    )
   })
 
   it('draftId 없으면 기존 카테고리 경로 그대로', async () => {
@@ -324,5 +339,45 @@ describe('renderCardReel force / draftId', () => {
     fakeFfmpeg(0)
     const url = await renderCardReel(base)
     expect(url).toBe('https://blob.test/social/reel/2026-12-09-saju-en.mp4')
+  })
+})
+
+describe('renderCardReelMp4 — 카드 받기도 렌더 예산 안에서', () => {
+  const p = {
+    cardImageUrl: 'https://destinypal.com/api/social/card?v=saju',
+    category: 'saju' as const,
+  }
+
+  beforeEach(() => {
+    blockRealSpawn()
+    fetchMock().mockReset()
+  })
+
+  it('받기에 시간 제한 신호를 단다(멈춘 응답이 예산·렌더 락을 붙잡지 않게)', async () => {
+    fetchMock().mockImplementation(async () => new Response(pngHeader(1080, 1350)))
+    fakeFfmpeg(0)
+    const mp4 = await renderCardReelMp4({ ...p, timeoutMs: 60_000 })
+    expect(mp4?.toString()).toBe('fake-mp4')
+    const init = fetchMock().mock.calls[0][1] as RequestInit
+    expect(init.signal).toBeInstanceOf(AbortSignal)
+  })
+
+  it('받기가 끝난 뒤 남은 예산이 5초 미만이면 ffmpeg 를 띄우지 않고 null', async () => {
+    fetchMock().mockImplementation(async () => new Response(pngHeader(1080, 1350)))
+    const mp4 = await renderCardReelMp4({ ...p, timeoutMs: 4_000 })
+    expect(mp4).toBeNull()
+    expect(spawnMock).not.toHaveBeenCalled()
+  })
+
+  it('받기가 중단(시간 초과)되면 null — ffmpeg 없음', async () => {
+    fetchMock().mockImplementation(async (_u, init) => {
+      const signal = (init as RequestInit).signal!
+      return await new Promise<Response>((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason))
+      })
+    })
+    const mp4 = await renderCardReelMp4({ ...p, timeoutMs: 20 })
+    expect(mp4).toBeNull()
+    expect(spawnMock).not.toHaveBeenCalled()
   })
 })

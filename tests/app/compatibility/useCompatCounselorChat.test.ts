@@ -173,6 +173,8 @@ describe('beforeSend (login gate)', () => {
     const { config } = setup()
     const result = config.beforeSend('blocked question')
     expect(result).toBe(false)
+    // 질문을 저장하므로 로그인 모달은 '질문 저장됨' 맥락으로.
+    expect(mockRequireLogin).toHaveBeenLastCalledWith(undefined, 'compatibility')
     expect(mockSavePendingChat).toHaveBeenCalledWith(
       'compat',
       expect.objectContaining({
@@ -188,6 +190,8 @@ describe('beforeSend (login gate)', () => {
     const { config } = setup({ persons: makePersons(1) })
     expect(config.beforeSend('q')).toBe(false)
     expect(mockSavePendingChat).not.toHaveBeenCalled()
+    // 저장하지 않으니 '질문 저장됨'을 약속하지 않는 기본 안내.
+    expect(mockRequireLogin).toHaveBeenLastCalledWith(undefined, 'generic')
   })
 })
 
