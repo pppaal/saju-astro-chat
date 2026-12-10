@@ -777,6 +777,8 @@ export interface FillReport {
   missingSlots: string[]
   mode: SocialBudgetMode
   usd: number
+  /** 예산 모드의 사유(getSocialBudget().reason) — 'kill_switch' 처럼 오너가 일부러 끈 경우를 가린다. */
+  budgetReason?: string
 }
 
 // 동시에 도는 슬롯 상한 — 슬롯마다 후보 N 개 병렬이라 최대 4×3 = 12 요청.
@@ -835,8 +837,11 @@ export async function fillDailyDrafts(
   const force = opts.force === true
   const callDeadlineMs = opts.callDeadlineMs ?? opts.deadlineMs + DEFAULT_CALL_GRACE_MS
   let mode: SocialBudgetMode = 'off'
+  let budgetReason: string | undefined
   try {
-    mode = (await getSocialBudget()).mode
+    const budget = await getSocialBudget()
+    mode = budget.mode
+    budgetReason = budget.reason
   } catch (error) {
     logger.warn('[social/generate] budget unavailable — treating as off', { error })
   }
@@ -973,7 +978,15 @@ export async function fillDailyDrafts(
     llmCalls,
     usd: Math.round(usd * 1e6) / 1e6,
   })
-  return { date, created, total: final.length, missingSlots, mode, usd }
+  return {
+    date,
+    created,
+    total: final.length,
+    missingSlots,
+    mode,
+    usd,
+    ...(budgetReason ? { budgetReason } : {}),
+  }
 }
 
 /* ===================== 에이전트 추가 초안 ===================== */

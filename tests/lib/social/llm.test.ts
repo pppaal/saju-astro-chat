@@ -38,6 +38,7 @@ vi.mock('@/lib/logger', () => ({ logger: mocks.logger }))
 
 import { ClaudeApiError, ClaudeRefusalError } from '@/lib/llm/claude'
 import {
+  anthropicErrorSummary,
   callSocialClaude,
   callSocialClaudeJson,
   estimateSocialClaudeUsd,
@@ -328,6 +329,20 @@ describe('callSocialClaude — failures and settlement', () => {
     expect(mocks.callClaude).toHaveBeenCalledTimes(1)
   })
 
+  it('ClaudeApiError logs the Anthropic error type and message (why it was rejected)', async () => {
+    const body =
+      '{"type":"error","error":{"type":"invalid_request_error","message":"Unexpected value(s) `server-side-fallback-2026-07-01` for the `anthropic-beta` header."},"request_id":"req_1"}'
+    mocks.callClaude.mockRejectedValueOnce(new ClaudeApiError(400, `Claude API error: 400 ${body}`))
+    await callSocialClaude({ kind: 'draft', systemPrompt: 'S', userPrompt: 'U' })
+    const warn = mocks.logger.warn.mock.calls.find((c) => c[0] === '[social/llm]')
+    expect(warn?.[1]).toMatchObject({
+      reason: 'error',
+      detail: 'http_400',
+      apiError:
+        'invalid_request_error: Unexpected value(s) `server-side-fallback-2026-07-01` for the `anthropic-beta` header.',
+    })
+  })
+
   it('timeout / network error keeps the full estimate (fail closed)', async () => {
     const timeout = Object.assign(new Error('Failed after 2 attempts: aborted'), {
       name: 'FetchWithRetryError',
@@ -483,5 +498,35 @@ describe('callSocialClaudeJson', () => {
       parse
     )
     expect(r).toEqual({ ok: false, reason: 'refusal', usd: 0.009, mode: 'full' })
+  })
+})
+
+describe('anthropicErrorSummary', () => {
+  it('reads type + message, even from a body cut mid-string', () => {
+    expect(
+      anthropicErrorSummary(
+        'Claude API error: 404 {"type":"error","error":{"type":"not_found_error","message":"model: claude-opus-5-5"}}'
+      )
+    ).toBe('not_found_error: model: claude-opus-5-5')
+    expect(
+      anthropicErrorSummary(
+        'Claude API error: 400 {"type":"error","error":{"type":"invalid_request_error","message":"max_tokens: must be at most 64000 for this mod'
+      )
+    ).toBe('invalid_request_error: max_tokens: must be at most 64000 for this mod')
+  })
+
+  it('caps at 200 chars and returns undefined when there is nothing to read', () => {
+    const long = `Claude API error: 400 {"type":"error","error":{"type":"invalid_request_error","message":"${'a'.repeat(390)}"}}`
+    expect(anthropicErrorSummary(long)?.length).toBe(200)
+    expect(anthropicErrorSummary('Claude API error: 500 ')).toBeUndefined()
+    expect(anthropicErrorSummary('Claude API error: 502 <html>bad gateway</html>')).toBeUndefined()
+    expect(anthropicErrorSummary(undefined)).toBeUndefined()
+  })
+
+  it('reads the type-only form callClaudeMessages throws (agent path)', () => {
+    expect(anthropicErrorSummary('Claude API error: 400 invalid_request_error')).toBe(
+      'invalid_request_error'
+    )
+    expect(anthropicErrorSummary('Claude API error: 529 overloaded_error')).toBe('overloaded_error')
   })
 })

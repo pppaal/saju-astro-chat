@@ -198,6 +198,8 @@ describe('callSocialAgentModel', () => {
     const r = await callSocialAgentModel(req())
     expect(r).toMatchObject({ ok: false, reason: 'error', usd: 0, detail: 'http_400' })
     expect(totalMicro()).toBe(0)
+    const warn = vi.mocked(logger.warn).mock.calls.find((c) => c[0] === '[social/llm]')
+    expect(warn?.[1]).toMatchObject({ kind: 'agent', apiError: 'invalid_request_error' })
   })
 
   it('a transport error keeps the estimate on the ledger', async () => {
