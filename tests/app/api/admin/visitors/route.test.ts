@@ -257,4 +257,91 @@ describe('GET /api/admin/visitors', () => {
     expect(data.hourly).toHaveLength(24)
     expect(data.daily).toEqual([])
   })
+
+  function mockMainQueries() {
+    vi.mocked(prisma.$queryRaw)
+      .mockResolvedValueOnce([{ pageviews: 10n, visits: 5n, logged_in_visits: 1n }])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        { today_visits: 1n, today_pageviews: 2n, today_logged_in: 0n, yesterday_visits: 0n },
+      ])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ active: 0n, pageviews: 0n }])
+    vi.mocked(prisma.user.count).mockResolvedValue(0)
+  }
+
+  it('adds a by-source breakdown (threads/instagram/other/direct) on US Eastern days', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    // 2026-12-10 03:00 UTC — KST 로는 10일 12시, ET 로는 아직 9일 밤 10시.
+    vi.setSystemTime(new Date('2026-12-10T03:00:00Z'))
+    vi.mocked(getServerSession).mockResolvedValue(adminSession as never)
+    vi.mocked(isAdminUser).mockResolvedValue(true)
+    mockMainQueries()
+    vi.mocked(prisma.$queryRaw)
+      .mockResolvedValueOnce([
+        { src: 'threads', visits: 6n, free_visits: 4n, today_visits: 2n, today_free_visits: 1n },
+        { src: 'direct', visits: 9n, free_visits: 1n, today_visits: 3n, today_free_visits: 0n },
+      ])
+      .mockResolvedValueOnce([{ app: 'threads', visits: 6n }])
+      .mockResolvedValueOnce([{ source: 'threads', medium: 'bio', campaign: null, visits: 4n }])
+
+    const res = await GET(req(7))
+    vi.useRealTimers()
+    const data = (await res.json()).data
+    expect(data.bySource).toMatchObject({
+      timeZone: 'America/New_York',
+      today: '2026-12-09',
+      fromDay: '2026-12-03',
+      site: { threads: 6, instagram: 0, other: 0, direct: 9 },
+      free: { threads: 4, instagram: 0, other: 0, direct: 1 },
+      todaySite: { threads: 2, direct: 3 },
+      todayFree: { threads: 1 },
+    })
+    expect(data.bySource.inApp).toEqual([{ app: 'threads', visits: 6 }])
+    expect(data.bySourceNotReady).toBe(false)
+    // 다른 지표는 KST 그대로(이 화면만 ET).
+    const dailyQ = vi.mocked(prisma.$queryRaw).mock.calls[1][0] as any
+    expect(dailyQ.strings.join('?')).toContain(`AT TIME ZONE 'Asia/Seoul'`)
+    const srcQ = vi.mocked(prisma.$queryRaw).mock.calls[9][0] as any
+    expect(srcQ.values).toContain('America/New_York')
+  })
+
+  it('self-heals missing source columns and keeps the rest of the page', async () => {
+    vi.mocked(getServerSession).mockResolvedValue(adminSession as never)
+    vi.mocked(isAdminUser).mockResolvedValue(true)
+    mockMainQueries()
+    vi.mocked(prisma.$queryRaw).mockRejectedValueOnce(
+      Object.assign(new Error('column "utmSource" does not exist'), { code: '42703' })
+    )
+    vi.mocked(prisma.$executeRawUnsafe).mockResolvedValue(0 as never)
+
+    const res = await GET(req(30))
+    expect(res.status).toBe(200)
+    const data = (await res.json()).data
+    expect(data.summary.visits).toBe(5)
+    expect(data.bySource).toBeNull()
+    expect(data.bySourceNotReady).toBe(true)
+    const ddl = vi.mocked(prisma.$executeRawUnsafe).mock.calls.map((c) => String(c[0]))
+    expect(ddl.some((d) => d.includes('ADD COLUMN IF NOT EXISTS "utmSource"'))).toBe(true)
+    expect(ddl.some((d) => d.includes('ADD COLUMN IF NOT EXISTS "inApp"'))).toBe(true)
+  })
+
+  it('a by-source query error does not break the visitors page', async () => {
+    vi.mocked(getServerSession).mockResolvedValue(adminSession as never)
+    vi.mocked(isAdminUser).mockResolvedValue(true)
+    mockMainQueries()
+    vi.mocked(prisma.$queryRaw).mockRejectedValueOnce(new Error('statement timeout'))
+
+    const res = await GET(req(30))
+    expect(res.status).toBe(200)
+    const data = (await res.json()).data
+    expect(data.summary.visits).toBe(5)
+    expect(data.bySource).toBeNull()
+    expect(data.bySourceNotReady).toBe(false)
+    expect(prisma.$executeRawUnsafe).not.toHaveBeenCalled()
+  })
 })

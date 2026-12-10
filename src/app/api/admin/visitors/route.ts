@@ -12,6 +12,9 @@
  * 전체가 아니라 어제 같은 시각까지와 비교한다 — 아침마다 '급감'으로 보이던 문제.
  * 방문자 해시는 UTC 자정(KST 09:00)에 바뀌므로 그 시각을 걸친 사람은 KST 하루에
  * 두 번 셀 수 있다(기존 '오늘'과 같은 한계).
+ *
+ * 예외: bySource(출처별 방문 — threads/instagram/other/direct, 사이트 전체·/free)는 소셜
+ * 운영 기준인 미국 동부(America/New_York) 달력일로 센다(visitSourceBreakdown.ts).
  */
 
 import { NextRequest } from 'next/server'
@@ -30,6 +33,12 @@ import { logger } from '@/lib/logger'
 import { runWithConcurrency } from '@/lib/utils/concurrency'
 import { DAY_MS, kstDayKeys, kstStartOfDay, kstWindowStart } from '@/lib/admin/businessDay'
 import { referrerSourceSql } from '@/lib/admin/referrerSource'
+import {
+  isMissingColumnError,
+  loadVisitSourceBreakdown,
+  PAGEVIEW_SOURCE_DDL,
+  type VisitSourceBreakdown,
+} from '@/lib/admin/visitSourceBreakdown'
 
 export const dynamic = 'force-dynamic'
 
@@ -61,6 +70,10 @@ const PAGEVIEW_DDL = [
      "userId" TEXT,
      "country" TEXT,
      "device" TEXT,
+     "utmSource" TEXT,
+     "utmMedium" TEXT,
+     "utmCampaign" TEXT,
+     "inApp" TEXT,
      CONSTRAINT "PageView_pkey" PRIMARY KEY ("id")
    )`,
   `CREATE INDEX IF NOT EXISTS "PageView_createdAt_idx" ON "PageView"("createdAt")`,
@@ -71,13 +84,36 @@ const PAGEVIEW_DDL = [
 
 async function ensurePageViewTable(): Promise<boolean> {
   try {
-    for (const stmt of PAGEVIEW_DDL) {
+    for (const stmt of [...PAGEVIEW_DDL, ...PAGEVIEW_SOURCE_DDL]) {
       await prisma.$executeRawUnsafe(stmt)
     }
     return true
   } catch (err) {
     logger.error('[admin/visitors] PageView self-heal failed', { err })
     return false
+  }
+}
+
+// 출처별 방문 — 실패해도 나머지 방문자 화면은 그대로 뜬다. 출처 컬럼이 아직 없으면
+// (마이그레이션 phantom-apply) 컬럼을 만들고 이번 응답은 '준비 중'(notReady)으로.
+async function loadBySource(
+  days: number | 'all',
+  now: Date
+): Promise<{ data: VisitSourceBreakdown | null; notReady: boolean }> {
+  try {
+    return { data: await loadVisitSourceBreakdown(prisma, { days, now }), notReady: false }
+  } catch (err) {
+    if (isMissingColumnError(err)) {
+      try {
+        for (const stmt of PAGEVIEW_SOURCE_DDL) await prisma.$executeRawUnsafe(stmt)
+        logger.warn('[admin/visitors] PageView source columns missing — self-heal added them')
+      } catch (healErr) {
+        logger.error('[admin/visitors] PageView source column self-heal failed', { healErr })
+      }
+      return { data: null, notReady: true }
+    }
+    logger.warn('[admin/visitors] source breakdown failed', { err })
+    return { data: null, notReady: false }
   }
 }
 
@@ -101,6 +137,7 @@ const emptyResult = (days: number | 'all', notReady: boolean): Record<string, un
   topPaths: [],
   topReferrers: [],
   devices: [],
+  bySource: null,
 })
 
 export const GET = withApiMiddleware(
@@ -282,6 +319,9 @@ export const GET = withApiMiddleware(
 
       const active = activeRows[0] || {}
 
+      // 출처별 방문(미국 동부 하루 기준) — 위 집계가 끝난 뒤 순서대로(커넥션 압박 방지).
+      const bySource = await loadBySource(rangeDays, now)
+
       // 일별: KST 날짜로 묶고, 숫자 기간이면 빈 날도 0 으로 채운다(막대 간격 = 하루).
       const dailyByDay = new Map(dailyRows.map((r) => [String(r.day), r]))
       // 방문 기록이 아예 없으면 빈 배열(화면의 '아직 데이터 없음' 안내).
@@ -346,6 +386,9 @@ export const GET = withApiMiddleware(
           visits: num(r.visits),
         })),
         devices: deviceRows.map((r) => ({ device: String(r.device), visits: num(r.visits) })),
+        // 출처별 방문(threads/instagram/other/direct) — America/New_York 하루 기준.
+        bySource: bySource.data,
+        bySourceNotReady: bySource.notReady,
       } as Record<string, unknown>)
     } catch (err) {
       logger.error('[admin/visitors] error', err)

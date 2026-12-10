@@ -234,3 +234,34 @@ published card images are JPEG (tarot card art is swapped for the branded card),
 agent's publish card previews exactly that text, tags, topic and image; visuals contain no people,
 faces, logos or brand marks; publishing is idempotent (per-draft lock + durable publish
 marker).
+
+## 10. Where site visits come from (attribution)
+
+The visit beacon (`/api/track/visit`) now keeps three link tags — `utm_source`, `utm_medium`,
+`utm_campaign` (lower-case `a-z 0-9 . _ -` only, at most 64 characters) — and whether the page
+was opened inside the Instagram, Threads or Facebook app (`PageView.inApp`, from the browser's
+user-agent token; the raw user-agent is still not stored). No cookies, no personal data; the
+daily-rotating anonymous visitor hash is unchanged.
+
+- **Admin → Visitors** (`/admin/visitors`) has a **출처별 방문** table: Threads / Instagram /
+  other / direct, for the whole site and for `/free`, over the selected range and today. This
+  table uses **US Eastern days** (`America/New_York`); the rest of the page stays on KST. A
+  visitor-day takes its source from that day's first page view with any source signal; Threads
+  and Instagram signals win over generic tags. It also lists visits per in-app browser and the
+  top tag combinations.
+- **Owner step — bio links.** Set the Threads bio link to
+  `https://destinypal.com/free?utm_source=threads&utm_medium=bio` and the Instagram bio link to
+  `https://destinypal.com/free?utm_source=instagram&utm_medium=bio`. Without the tag, visits from
+  the in-app browsers are still counted by the app token, and visits from a desktop browser by
+  the referrer.
+- **Owner step — check the Threads token once.** The Threads app's user-agent token
+  (`Barcelona`) comes from third-party sources, not Meta docs. Open the bio link once from the
+  Threads app on a phone, then check that **Threads 앱** shows up under the in-app list on
+  `/admin/visitors`. If it shows up as 일반 브라우저 instead, the token changed: add the new token
+  to `SOCIAL_IN_APP_TOKENS` in `src/lib/auth/detectInAppBrowser.ts`.
+- Links on public share pages (`/r/…`) and the QR codes on share images carry
+  `utm_source=share&utm_medium=<surface>` (for example `tarot`, `compatibility`, `tarot-qr`), so
+  visits that come through a shared result show under 기타 and in the tag list.
+- New columns ship in migration `20261210071500_pageview_utm_inapp`; the build-time
+  schema-verify and the admin visitors page add them if the migration was phantom-applied, and
+  until then the beacon records visits without the source fields.

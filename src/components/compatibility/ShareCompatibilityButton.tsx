@@ -16,6 +16,7 @@ import { Share2, Download, Loader2, X, Link2, Check } from 'lucide-react'
 import { apiFetch } from '@/lib/api'
 import { logger } from '@/lib/logger'
 import { makeShareQr } from '@/lib/share/qr'
+import { withShareUtm } from '@/lib/share/shareUtm'
 import {
   CompatShareCard,
   COMPAT_SHARE_CARD_SIZE,
@@ -186,7 +187,7 @@ export function ShareCompatibilityButton({
     setError(null)
     trackFunnel('compat_free.share_clicked')
     // 캡처 전에 QR 을 먼저 만들어 카드에 실어 보낸다(무료 궁합 진입점으로 유입).
-    setQrDataUrl(await makeShareQr('/compatibility/free?s=card'))
+    setQrDataUrl(await makeShareQr(withShareUtm('/compatibility/free', 'compatibility-qr')))
     setPhase('rendering')
   }
 
