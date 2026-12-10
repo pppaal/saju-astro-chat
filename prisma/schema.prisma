@@ -696,3 +696,21 @@ model CreditTransaction {
   // 어떤 코드도 안 써 항상 NULL 인데, 최다 쓰기 원장 테이블의 모든 INSERT 가
   // 인덱스 2개를 헛갱신하고 있었다. ledger 전환으로 컬럼을 실제 쓸 때 재생성.
 }
+
+/// 이메일 6자리 코드 로그인 (AUTH_EMAIL_CODE=on 일 때만 쓰임 — src/lib/auth/emailCode).
+/// 인앱 브라우저(인스타·스레드·틱톡)에서 구글 로그인이 막힐 때 같은 화면에서 로그인하게 한다.
+/// 원문 이메일·코드는 저장하지 않는다: emailHash/codeHash 는 서버 비밀키(AUTH_SECRET/NEXTAUTH_SECRET)
+/// 로 만든 HMAC-SHA256. attempts 는 시도 횟수 — 비교 *전에* 원자적으로 +1 하고 5회면 소각.
+/// consumedAt 이 채워지면 1회용으로 사용 완료. 새 코드 요청 시 같은 이메일의 이전 행은 지운다.
+model EmailLoginCode {
+  id         String    @id @default(cuid())
+  emailHash  String
+  codeHash   String
+  expiresAt  DateTime
+  attempts   Int       @default(0)
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([emailHash])
+  @@index([expiresAt])
+}

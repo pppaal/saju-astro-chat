@@ -272,6 +272,26 @@ const REQUIRED_TABLES = [
         ON "PageView"("path", "createdAt");
     `,
   },
+  {
+    // 이메일 6자리 코드 로그인(AUTH_EMAIL_CODE=on 일 때만 사용). phantom-apply 로 빠지면
+    // 코드 요청/확인이 P2021 로 죽는다 — 앱 쪽(src/lib/auth/emailCode/store.ts)도 같은 DDL 로 self-heal.
+    table: 'EmailLoginCode',
+    migration: '20261210143000_email_login_code',
+    createSql: `
+      CREATE TABLE IF NOT EXISTS "EmailLoginCode" (
+        "id" TEXT NOT NULL,
+        "emailHash" TEXT NOT NULL,
+        "codeHash" TEXT NOT NULL,
+        "expiresAt" TIMESTAMP(3) NOT NULL,
+        "attempts" INTEGER NOT NULL DEFAULT 0,
+        "consumedAt" TIMESTAMP(3),
+        "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        CONSTRAINT "EmailLoginCode_pkey" PRIMARY KEY ("id")
+      );
+      CREATE INDEX IF NOT EXISTS "EmailLoginCode_emailHash_idx" ON "EmailLoginCode"("emailHash");
+      CREATE INDEX IF NOT EXISTS "EmailLoginCode_expiresAt_idx" ON "EmailLoginCode"("expiresAt");
+    `,
+  },
 ]
 
 // 각 항목: { table, columns: [{ name, ddl, postSql? }] } — DDL 은 ALTER TABLE
