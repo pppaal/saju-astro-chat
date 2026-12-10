@@ -10,6 +10,7 @@ import { SUPPORT_EMAIL } from '@/lib/config/contact'
 import { CREDIT_PACKS, type CreditPackType } from '@/lib/config/pricing'
 import { trackFunnelEvent } from '@/lib/metrics/trackFunnelEvent'
 import { claimOnce } from '@/lib/metrics/claimOnce'
+import { buildGa4Purchase, sendGa4PurchaseOnce } from '@/lib/analytics/ga4Purchase'
 import styles from './success.module.css'
 
 // 팩별 지급 크레딧 수는 pricing.ts(SSOT)에서 도출한다. 예전엔 이 파일에 로컬
@@ -32,6 +33,10 @@ const POLL_INTERVAL_MS = 1500
 const POLL_MAX_ATTEMPTS = 15
 
 type PollPhase = 'waiting' | 'arrived' | 'timeout'
+
+// GA 스크립트가 늦게 뜨는 경우 purchase 전송 대기 — 0.5s × 20 = 최대 10초.
+const GA4_WAIT_MS = 500
+const GA4_WAIT_TRIES = 20
 
 // 주문번호 표시용 — Stripe session id (cs_live_...) 그대로 노출하면 길고
 // 내부 식별자 느낌이라, 끝 12자만 대문자로 잘라서 사용자가 CS 문의 시 우리
@@ -75,6 +80,29 @@ function SuccessContent() {
       pack: pack && pack in CREDIT_PACKS ? (pack as CreditPackType) : undefined,
     })
   }, [sessionId, pack])
+
+  // GA4 'purchase' — 크레딧 도착이 확인된 뒤(아래 polling 의 'arrived') Stripe 세션 id 당 1회.
+  // 값은 이 페이지가 이미 가진 ?pack= 의 pricing.ts 정가(USD) — 새 서버 호출 없음. 손으로
+  // 친 /success URL 로 가짜 구매가 잡히지 않게 도착 확인 후에만 보낸다. gtag 는 GA 스크립트
+  // (afterInteractive)·동의 후에만 생기므로 잠시 기다렸다 보내고, 끝내 없으면 보내지 않는다.
+  useEffect(() => {
+    if (pollPhase !== 'arrived') return
+    const params = buildGa4Purchase(sessionId, pack)
+    if (!params) return
+    let tries = 0
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const attempt = () => {
+      const gtag = (window as Window & { gtag?: (...args: unknown[]) => void }).gtag
+      const result = sendGa4PurchaseOnce(params, { gtag, claim: claimOnce })
+      if (result === 'no-gtag' && ++tries < GA4_WAIT_TRIES) {
+        timer = setTimeout(attempt, GA4_WAIT_MS)
+      }
+    }
+    attempt()
+    return () => {
+      if (timer) clearTimeout(timer)
+    }
+  }, [pollPhase, sessionId, pack])
 
   // localStorage 에서 returnUrl 가져오기
   useEffect(() => {
