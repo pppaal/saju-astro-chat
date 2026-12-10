@@ -49,7 +49,9 @@ async function connect() {
       return client
     } catch (e) {
       lastErr = e
-      console.error(`[schema-verify] connect 실패 (${connectionString.replace(/:[^:@/]+@/, ':***@')}): ${e.message}`)
+      console.error(
+        `[schema-verify] connect 실패 (${connectionString.replace(/:[^:@/]+@/, ':***@')}): ${e.message}`
+      )
       try {
         await client.end()
       } catch {
@@ -300,6 +302,9 @@ const REQUIRED_TABLES = [
       CREATE INDEX IF NOT EXISTS "YearReport_userId_year_inputHash_idx"
         ON "YearReport"("userId", "year", "inputHash");
       CREATE INDEX IF NOT EXISTS "YearReport_createdAt_idx" ON "YearReport"("createdAt");
+      CREATE UNIQUE INDEX IF NOT EXISTS "YearReport_active_input_key"
+        ON "YearReport"("userId", "year", "inputHash")
+        WHERE "status" IN ('pending', 'generating', 'completed');
       DO $$ BEGIN
         ALTER TABLE "YearReport" ADD CONSTRAINT "YearReport_userId_fkey"
           FOREIGN KEY ("userId") REFERENCES "User"("id")

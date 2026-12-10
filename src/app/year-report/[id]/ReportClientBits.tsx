@@ -11,10 +11,18 @@ import styles from './report.module.css'
 type Lang = 'ko' | 'en'
 const pick = (lang: Lang, ko: string, en: string) => (lang === 'ko' ? ko : en)
 
-/** 비로그인 — 기존 로그인 모달을 띄우고, 로그인하면 이 리포트로 돌아온다. */
-export function SignInPrompt({ lang, id }: { lang: Lang; id: string }) {
+/** 비로그인 — 기존 로그인 모달을 띄우고, 로그인하면 이 페이지(리포트 또는 목록)로 돌아온다. */
+export function SignInPrompt({
+  lang,
+  id,
+  back: backPath,
+}: {
+  lang: Lang
+  id?: string
+  back?: string
+}) {
   const { showLogin } = useLoginModal()
-  const back = `/year-report/${id}`
+  const back = backPath ?? (id ? `/year-report/${id}` : '/year-report')
   useEffect(() => {
     showLogin(back)
   }, [showLogin, back])
@@ -25,25 +33,34 @@ export function SignInPrompt({ lang, id }: { lang: Lang; id: string }) {
   )
 }
 
-/** 생성 중 — 몇 초마다 서버 상태를 다시 읽는다(최대 약 10분). */
-export function GeneratingRefresher() {
+/**
+ * 생성 중 — 서버 상태를 다시 읽는다. 처음 3분은 6초마다(보통 1~2분이면 끝난다), 그 뒤로는 30초마다,
+ * 멈춘 시도 정리 시각(staleAt) + 1분까지. 그 시각이 지나 새로고침되면 보기 로더가 정리(실패 + 환불)를
+ * 하고 이 페이지가 '돌려드렸어요' 상태로 바뀐다 — 사람이 손으로 새로고침하지 않아도.
+ */
+export function GeneratingRefresher({ staleAt }: { staleAt: string }) {
   const router = useRouter()
   useEffect(() => {
-    let n = 0
-    const t = window.setInterval(() => {
-      n += 1
-      if (n > 100) {
-        window.clearInterval(t)
-        return
-      }
+    const started = Date.now()
+    const until = (Date.parse(staleAt) || started + 15 * 60_000) + 60_000
+    let t: number | undefined
+    const tick = () => {
       router.refresh()
-    }, 6000)
-    return () => window.clearInterval(t)
-  }, [router])
+      schedule()
+    }
+    const schedule = () => {
+      const now = Date.now()
+      if (now > until) return
+      const gap = now - started < 3 * 60_000 ? 6_000 : 30_000
+      t = window.setTimeout(tick, Math.min(gap, Math.max(1_000, until - now)))
+    }
+    schedule()
+    return () => window.clearTimeout(t)
+  }, [router, staleAt])
   return null
 }
 
-/** 인쇄 + 공유(제목과 "한눈에" 부분만, 출생 정보 없음). */
+/** 인쇄 + 공유(제목 + 엔진 사실 요약 — 입춘 시각·세운·일간 한 줄·눈여겨볼 달. 출생 정보·본문 없음). */
 export function ReportActions({ lang, id }: { lang: Lang; id: string }) {
   const [share, setShare] = useState<
     { k: 'idle' } | { k: 'busy' } | { k: 'done'; url: string; copied: boolean } | { k: 'fail' }
@@ -89,8 +106,8 @@ export function ReportActions({ lang, id }: { lang: Lang; id: string }) {
       <p className={styles.small}>
         {pick(
           lang,
-          '공유 링크에는 제목과 “한눈에 보는 2027” 부분만 들어가요. 생년월일·출생 시간은 들어가지 않아요.',
-          'A share link shows only the title and the “at a glance” section — never your birth date or time.'
+          '공유 링크에는 제목과 짧은 요약(나의 2027이 시작하는 시각, 일간과 올해 기운의 한 줄, 눈여겨볼 달)만 들어가요. 리포트 본문, 생년월일, 출생 시간은 들어가지 않아요.',
+          'A share link shows only the title and a short summary (when your 2027 starts, one line on the year and your day master, and months to watch) — never the report text, your birth date or your birth time.'
         )}
       </p>
       {share.k === 'done' && (

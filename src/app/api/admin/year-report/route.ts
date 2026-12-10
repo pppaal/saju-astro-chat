@@ -1,11 +1,13 @@
 // src/app/api/admin/year-report/route.ts
 //
 // 신년 리포트(2027) 운영 지표 — 미국 동부(ET) 날짜별 생성 · 완성 · 환불 건수.
-// 기능 플래그 YEAR_REPORT_2027 이 꺼져 있으면 404(매출 화면의 패널이 숨는다).
+// 판매 플래그(YEAR_REPORT_2027)와 무관하게 연다(어드민 전용) — 판매를 닫은 뒤에도 환불·완성
+// 건수를 보고, 멈춘 시도를 정리할 수 있어야 한다. salesOpen 으로 판매 상태를 알려 준다(패널은
+// 판매가 닫혔고 건수가 0 이면 숨는다).
 // 열 때마다 오래 멈춘 생성 시도를 먼저 정리한다(실패 + 1회 환불) — 함수가 생성 도중 죽은
 // 시도가 '차감됐는데 리포트 없음'으로 남지 않게. 출생 정보·본문은 읽지 않는다(건수만).
 
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest } from 'next/server'
 import {
   withApiMiddleware,
   createAdminGuard,
@@ -64,6 +66,7 @@ const guarded = withApiMiddleware(
         priceCredits: YEAR_REPORT_PRICE_CREDITS,
         timeZone: SOCIAL_DAY_TIMEZONE,
         rangeDays: days,
+        salesOpen: isYearReportEnabled(),
         settledStale: settled,
         totals,
         daily,
@@ -79,6 +82,5 @@ const guarded = withApiMiddleware(
 )
 
 export async function GET(req: NextRequest) {
-  if (!isYearReportEnabled()) return NextResponse.json({ error: 'not_found' }, { status: 404 })
   return guarded(req)
 }

@@ -1,8 +1,10 @@
 /**
  * POST /api/year-report/[id]/share — 내 신년 리포트의 공유 링크(기존 SharedResult) 만들기.
  *
- * 공유 내용은 제목 + "한눈에" 부분만(출생 정보가 보이는 문장은 빼고, resultData 는 비운다).
- * 기능 플래그 꺼짐 → 404. 로그인 필수 · CSRF · 사용자 rate limit(withApiMiddleware).
+ * 공유 내용은 제목 + 엔진 사실 요약(입춘 시각 · 세운 · 일간 한 줄 · 눈여겨볼 달)뿐 — 모델이 쓴
+ * 본문은 싣지 않는다(출생 정보가 새지 않게). resultData 는 비운다.
+ * 판매 플래그와 무관(산 사람은 판매가 끝나도 공유할 수 있다). 로그인 필수 · CSRF · 사용자 rate
+ * limit(withApiMiddleware).
  * 남의 리포트 · 없는 리포트 → 404(존재를 드러내지 않는다). 완성 전 → 409. 과금 없음.
  */
 import { NextRequest, NextResponse } from 'next/server'
@@ -10,7 +12,9 @@ import { withApiMiddleware, createAuthenticatedGuard, type ApiContext } from '@/
 import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
 import { enabledLocale } from '@/i18n/localeSwitch'
-import { isYearReportEnabled } from '@/lib/destiny/yearReport/config'
+import { YEAR_REPORT_TARGET_YEAR } from '@/lib/destiny/yearReport/config'
+import { buildYearReportFacts } from '@/lib/destiny/yearReport/facts'
+import { snapshotToFactsInput } from '@/lib/destiny/yearReport/input'
 import { findForOwner } from '@/lib/destiny/yearReport/store'
 import { buildYearReportShare } from '@/lib/destiny/yearReport/share'
 
@@ -26,7 +30,6 @@ const SHARE_TTL_MS = 400 * 24 * 60 * 60 * 1000
 const json = (body: Record<string, unknown>, status = 200) => NextResponse.json(body, { status })
 
 export async function POST(request: NextRequest, routeContext: RouteContext) {
-  if (!isYearReportEnabled()) return json({ error: 'not_found' }, 404)
   const { id } = await routeContext.params
 
   const handler = withApiMiddleware(
@@ -38,11 +41,17 @@ export async function POST(request: NextRequest, routeContext: RouteContext) {
       if (!rec) return json({ error: 'not_found' }, 404)
       if (rec.status !== 'completed') return json({ error: 'not_ready' }, 409)
 
-      const lang = enabledLocale(rec.locale)
-      const payload = buildYearReportShare(rec.content, rec.birthSnapshot, lang)
-      if (!payload) return json({ error: 'nothing_to_share' }, 422)
+      if (!rec.birthSnapshot) return json({ error: 'nothing_to_share' }, 422)
 
+      const lang = enabledLocale(rec.locale)
       try {
+        // 점성 없이 사주만(빠르고 결정론) — 요약에 쓰는 건 입춘 시각·세운·월 경계·관계뿐.
+        const facts = await buildYearReportFacts(snapshotToFactsInput(rec.birthSnapshot), {
+          now: new Date(),
+          targetYear: YEAR_REPORT_TARGET_YEAR,
+          astro: false,
+        })
+        const payload = buildYearReportShare(facts, lang)
         const shared = await prisma.sharedResult.create({
           data: {
             userId,
@@ -55,6 +64,7 @@ export async function POST(request: NextRequest, routeContext: RouteContext) {
         })
         return json({ shareId: shared.id, url: `/shared/${shared.id}` })
       } catch (err) {
+        // 출생 값은 남기지 않는다 — id 와 오류 메시지만.
         logger.error('[year-report/share] create failed', {
           reportId: id,
           err: err instanceof Error ? err.message : String(err),

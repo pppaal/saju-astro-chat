@@ -1,6 +1,7 @@
 /**
  * /year-report/[id] — 주인만 본다. 남의 id · 없는 id · 형식이 틀린 id 는 모두 404(missing),
- * 비로그인은 로그인 유도, 플래그 꺼짐은 404(off). 저장소의 주인 조회는 where 에 userId 를 건다.
+ * 비로그인은 로그인 유도. 판매 플래그를 꺼도 산 사람은 계속 읽는다(salesOpen 만 false).
+ * 저장소의 주인 조회는 where 에 userId 를 건다. 완성본엔 엔진이 계산한 네 기둥 카드가 붙는다.
  *
  * @vitest-environment node
  */
@@ -69,10 +70,25 @@ describe('loadYearReportView (owner-only)', () => {
     delete process.env.YEAR_REPORT_2027
   })
 
-  it('flag off → off (404) without touching the DB', async () => {
+  it('sales flag off → the owner still reads the report (salesOpen false)', async () => {
     delete process.env.YEAR_REPORT_2027
-    expect(await loadYearReportView('ckreportowner0001', NOW)).toEqual({ kind: 'off' })
-    expect(findFirst).not.toHaveBeenCalled()
+    const r = await loadYearReportView('ckreportowner0001', NOW)
+    if (r.kind !== 'ok') throw new Error(r.kind)
+    expect(r.salesOpen).toBe(false)
+    expect(r.report.status).toBe('completed')
+    expect(r.report.content).toContain('at a glance')
+  })
+
+  it('completed report carries the four-pillar card from the engine, not from the model', async () => {
+    const r = await loadYearReportView('ckreportowner0001', NOW)
+    if (r.kind !== 'ok') throw new Error(r.kind)
+    expect(r.salesOpen).toBe(true)
+    const cells = r.report.pillars
+    expect(cells?.map((c) => c.key)).toEqual(['year', 'month', 'day', 'time'])
+    const day = cells?.find((c) => c.key === 'day')
+    expect(day).toMatchObject({ label: 'Day (you)', hanja: '丁酉' })
+    expect(day?.words).toMatch(/Fire · Rooster/)
+    expect(r.report.staleAt).toBe('2027-01-20T17:15:00.000Z')
   })
 
   it('signed out → login prompt, no DB read', async () => {
@@ -119,6 +135,7 @@ describe('loadYearReportView (owner-only)', () => {
     const fresh = await loadYearReportView('ckreportowner0001', new Date('2027-01-20T17:05:00Z'))
     if (fresh.kind !== 'ok') throw new Error(fresh.kind)
     expect(fresh.report.content).toBe('')
+    expect(fresh.report.pillars).toBeNull()
     expect(settle).not.toHaveBeenCalled()
     await loadYearReportView('ckreportowner0001', NOW)
     expect(settle).toHaveBeenCalledWith(NOW, { userId: 'user-A', limit: 5 })
@@ -126,12 +143,14 @@ describe('loadYearReportView (owner-only)', () => {
 })
 
 describe('/year-report/[id] page', () => {
-  it('flag off → notFound() (404)', async () => {
+  it('sales flag off → the owner still gets the page', async () => {
     delete process.env.YEAR_REPORT_2027
+    session.current = { user: { id: 'user-A' } }
+    ROWS[0].status = 'completed'
     const { default: Page } = await import('@/app/year-report/[id]/page')
     await expect(
       Page({ params: Promise.resolve({ id: 'ckreportowner0001' }) })
-    ).rejects.toMatchObject({ digest: expect.stringContaining('404') })
+    ).resolves.toBeTruthy()
   })
   it("someone else's report → notFound() (404)", async () => {
     process.env.YEAR_REPORT_2027 = 'on'

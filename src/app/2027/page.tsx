@@ -8,12 +8,17 @@
 
 import { Suspense } from 'react'
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { generateLocalizedMetadata, getServerLocale } from '@/components/seo/SEO'
 import BirthGate from '@/components/birth/BirthGate'
 import BirthRequiredFallback from '../calendar/birth-required'
 import { hasBirthQuery } from '../calendar/birthPageMeta'
-import { isYearReportEnabled, YEAR_REPORT_PRICE_CREDITS } from '@/lib/destiny/yearReport/config'
+import {
+  isYearReportEnabled,
+  YEAR_REPORT_PRICE_CREDITS,
+  yearReportLengthLabel,
+} from '@/lib/destiny/yearReport/config'
 import { loadYearTeaser } from './loadYearTeaser'
 import ViewerTzBridge from './ViewerTzBridge'
 import UnlockYearReport from './UnlockYearReport'
@@ -159,13 +164,40 @@ export default async function YearTeaserPage({ searchParams }: { searchParams: P
           </section>
         )}
 
-        <UnlockYearReport
-          lang={lang}
-          price={YEAR_REPORT_PRICE_CREDITS}
-          year={teaser.targetYear}
-          birth={data.birth}
-          viewerTz={data.viewerTz}
-        />
+        {data.owned.reportId ? (
+          <section className={styles.cta}>
+            <p className={styles.line}>
+              {L(
+                `이 출생 정보로 산 ${teaser.targetYear} 리포트가 이미 계정에 있어요.`,
+                `You already have the full ${teaser.targetYear} report for this birth profile.`
+              )}
+            </p>
+            <Link href={`/year-report/${data.owned.reportId}`} className={styles.ctaButton}>
+              {L(`내 ${teaser.targetYear} 리포트 열기`, `Open your ${teaser.targetYear} report`)}
+            </Link>
+          </section>
+        ) : (
+          <>
+            {data.owned.hasAny && (
+              <p className={styles.small}>
+                <Link href="/year-report" className={styles.ownedLink}>
+                  {L(
+                    `계정에 보관된 ${teaser.targetYear} 리포트 보기`,
+                    `See the ${teaser.targetYear} reports saved to your account`
+                  )}
+                </Link>
+              </p>
+            )}
+            <UnlockYearReport
+              lang={lang}
+              price={YEAR_REPORT_PRICE_CREDITS}
+              year={teaser.targetYear}
+              lengthLabel={yearReportLengthLabel(lang)}
+              birth={data.birth}
+              viewerTz={data.viewerTz}
+            />
+          </>
+        )}
 
         <p className={styles.footer}>
           {L(

@@ -5,7 +5,15 @@
  *   pending(행 생성, 차감 전) → generating(차감 완료, 생성 중) → completed(전문 저장)
  *                        ↘ failed(실패 — 차감됐으면 환불, idempotencyKey 를 비워 키 해제)
  * 전이는 전부 "현재 상태 조건부 updateMany" 라 두 경로(스트림 콜백 · 오래된 생성 정리)가 겹쳐도
- * 한쪽만 이긴다 — 이긴 쪽만 환불한다(이중 환불 방지는 refundCreditsOnce 키가 한 번 더 막는다).
+ * 한쪽만 이긴다 — 이긴 쪽만 환불한다.
+ *
+ * 두 잠금(DB 가 막는다):
+ *  - 입력 잠금: (userId, year, inputHash) 부분 unique — 상태가 pending|generating|completed 인 행은
+ *    한 입력에 하나뿐. 다른 탭·다른 멱등 키로 같은 출생 입력을 동시에 사도 두 번째 createPending
+ *    이 P2002 로 막혀 차감 0 으로 첫 시도를 돌려받는다. failed 행은 빠진다(실패 뒤 재구매 가능).
+ *  - 환불 잠금: refundedAt 이 그 행의 영구 환불 표지다. 실패 전이와 같은 쓰기에서(또는 환불 재시도
+ *    때 조건부로) 먼저 찍고 나서 환불한다 — refundCreditsOnce 의 24h 마커가 지워진 뒤에도 같은
+ *    시도를 두 번 환불하지 않는다. 환불이 던지면 표지를 되돌려 정리 작업이 다시 시도한다.
  *
  * self-heal: 배포 직후 phantom-apply 로 테이블이 없으면(P2021/42P01) 라이브 커넥션으로
  * CREATE TABLE IF NOT EXISTS 를 실행하고 한 번 더 시도한다 — /api/admin/visitors 의 PageView
@@ -36,6 +44,12 @@ export interface YearReportRecord {
   refundedAt: Date | null
 }
 
+/**
+ * 입력 잠금 — 한 사용자·한 해·한 출생 입력의 살아 있는(pending|generating|completed) 행은 하나.
+ * Prisma 스키마로는 부분 인덱스를 못 적어 마이그레이션·self-heal·schema-verify 에만 있다.
+ */
+export const YEAR_REPORT_ACTIVE_INPUT_INDEX_DDL = `CREATE UNIQUE INDEX IF NOT EXISTS "YearReport_active_input_key" ON "YearReport"("userId", "year", "inputHash") WHERE "status" IN ('pending', 'generating', 'completed')`
+
 const YEAR_REPORT_DDL = [
   `CREATE TABLE IF NOT EXISTS "YearReport" (
      "id" TEXT NOT NULL,
@@ -57,6 +71,7 @@ const YEAR_REPORT_DDL = [
   `CREATE UNIQUE INDEX IF NOT EXISTS "YearReport_idempotencyKey_key" ON "YearReport"("idempotencyKey")`,
   `CREATE INDEX IF NOT EXISTS "YearReport_userId_year_inputHash_idx" ON "YearReport"("userId", "year", "inputHash")`,
   `CREATE INDEX IF NOT EXISTS "YearReport_createdAt_idx" ON "YearReport"("createdAt")`,
+  YEAR_REPORT_ACTIVE_INPUT_INDEX_DDL,
   `DO $$ BEGIN
      ALTER TABLE "YearReport" ADD CONSTRAINT "YearReport_userId_fkey"
        FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -200,8 +215,9 @@ export async function findForOwner(id: string, userId: string): Promise<YearRepo
 }
 
 /**
- * pending 행 생성 — idempotencyKey unique 가 두 번째 잠금이다. 같은 키가 이미 행을 가졌으면
- * { duplicate: true }.
+ * pending 행 생성 — idempotencyKey unique 와 입력 잠금(부분 unique)이 DB 잠금이다. 같은 키가
+ * 이미 행을 가졌거나 같은 입력의 살아 있는 행이 있으면 { duplicate: true } — 호출자는 그 행을
+ * 찾아 차감 없이 돌려준다.
  */
 export async function createPending(
   input: CreatePendingInput
@@ -260,21 +276,50 @@ export async function markCompleted(id: string, content: string, now: Date): Pro
 /**
  * pending|generating → failed. 키를 비워 같은 idempotency 키의 재시도가 새 행으로 다시 시작하게 한다.
  * 이 호출이 전이를 이겼을 때만 true — 호출자는 true 일 때만 환불한다.
+ *
+ * refundLockAt 을 주면(차감된 시도) 같은 쓰기에서 refundedAt 을 찍는다 — 전이와 환불 잠금이
+ * 한 번의 조건부 쓰기라, 이긴 쪽 하나만 환불한다.
  */
-export async function markFailed(id: string, reason: string): Promise<boolean> {
+export async function markFailed(
+  id: string,
+  reason: string,
+  refundLockAt?: Date
+): Promise<boolean> {
   const r = await withSelfHeal('markFailed', () =>
     prisma.yearReport.updateMany({
       where: { id, status: { in: ['pending', 'generating'] } },
-      data: { status: 'failed', failReason: reason.slice(0, 120), idempotencyKey: null },
+      data: {
+        status: 'failed',
+        failReason: reason.slice(0, 120),
+        idempotencyKey: null,
+        ...(refundLockAt ? { refundedAt: refundLockAt } : {}),
+      },
     })
   )
   return r.count === 1
 }
 
-/** 환불 완료 시각 기록(어드민 '환불' 집계). */
-export async function markRefunded(id: string, now: Date): Promise<void> {
-  await withSelfHeal('markRefunded', () =>
-    prisma.yearReport.updateMany({ where: { id }, data: { refundedAt: now } })
+/**
+ * 이미 failed 인데 환불 표지가 없는 차감된 시도의 환불 잠금(환불이 던져 표지를 되돌린 행의
+ * 재시도용). 이 호출이 표지를 찍었을 때만 true.
+ */
+export async function claimRefundRetry(id: string, now: Date): Promise<boolean> {
+  const r = await withSelfHeal('claimRefundRetry', () =>
+    prisma.yearReport.updateMany({
+      where: { id, status: 'failed', refundedAt: null, chargedCredits: { gt: 0 } },
+      data: { refundedAt: now },
+    })
+  )
+  return r.count === 1
+}
+
+/** 환불이 실패했을 때 잠금 표지를 되돌린다(그 표지가 이 시도가 찍은 값일 때만). */
+export async function releaseRefundLock(id: string, lockedAt: Date): Promise<void> {
+  await withSelfHeal('releaseRefundLock', () =>
+    prisma.yearReport.updateMany({
+      where: { id, status: 'failed', refundedAt: lockedAt },
+      data: { refundedAt: null },
+    })
   )
 }
 
@@ -292,6 +337,41 @@ export async function findStaleGenerating(
       },
       orderBy: { createdAt: 'asc' },
       take: opts.limit ?? 20,
+      select: SELECT,
+    })
+  )
+  return rows.map(toRecord)
+}
+
+/** 차감됐는데 환불 표지 없이 failed 로 남은 시도(환불이 던진 경우) — 환불 재시도 대상. */
+export async function findUnrefundedFailed(
+  olderThan: Date,
+  opts: { userId?: string; limit?: number } = {}
+): Promise<YearReportRecord[]> {
+  const rows = await withSelfHeal('findUnrefunded', () =>
+    prisma.yearReport.findMany({
+      where: {
+        status: 'failed',
+        refundedAt: null,
+        chargedCredits: { gt: 0 },
+        createdAt: { lt: olderThan },
+        ...(opts.userId ? { userId: opts.userId } : {}),
+      },
+      orderBy: { createdAt: 'asc' },
+      take: opts.limit ?? 20,
+      select: SELECT,
+    })
+  )
+  return rows.map(toRecord)
+}
+
+/** 이 사용자의 그 해 리포트(최근 순, 최대 20) — /year-report 목록·/2027 "내 리포트 열기". */
+export async function listForOwner(userId: string, year: number): Promise<YearReportRecord[]> {
+  const rows = await withSelfHeal('listForOwner', () =>
+    prisma.yearReport.findMany({
+      where: { userId, year },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
       select: SELECT,
     })
   )

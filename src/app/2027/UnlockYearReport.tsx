@@ -4,7 +4,10 @@
    - 비로그인 → 기존 로그인 모달(돌아올 곳 = 지금 이 미리보기 URL).
    - 잔액 부족(402) → apiFetch 가 기존 크레딧 모달을 띄운다(여기선 한 줄 안내만).
    - 멱등 키는 같은 출생 입력이면 탭 세션 동안 같은 값 — 두 번 눌러도, 새로고침 뒤 다시 눌러도
-     서버가 같은 리포트를 돌려주고 다시 과금하지 않는다.
+     서버가 같은 리포트를 돌려주고 다시 과금하지 않는다. 다른 탭(다른 키)이 같은 입력으로 동시에
+     눌러도 서버의 입력 잠금이 두 번째를 차감 없이 첫 리포트로 돌린다.
+   - 409(그 키의 리포트가 아직 없음 — 첫 요청이 진행 중이거나 그 시도가 정리돼 키가 풀림)면 키를
+     버린다. 다음 누름은 새 키로 가고, 서버가 진행 중·완성 리포트를 찾아 주거나 새로 판다.
    - 새로 쓰면 SSE 로 받는 글을 그대로 보여 주고, 끝나면 보관된 리포트 페이지로 옮긴다. */
 
 import { useRef, useState } from 'react'
@@ -64,12 +67,15 @@ export default function UnlockYearReport({
   lang,
   price,
   year,
+  lengthLabel,
   birth,
   viewerTz,
 }: {
   lang: Lang
   price: number
   year: number
+  /** 분량 숫자('1,600–2,000' / '4,000~5,500') — config 의 YEAR_REPORT_LENGTH(프롬프트와 같은 값). */
+  lengthLabel: string
   birth: YearReportBirthBody
   viewerTz: string | null
 }) {
@@ -119,6 +125,8 @@ export default function UnlockYearReport({
       } else if (res.status === 401) {
         setPhase({ k: 'idle' })
       } else if (res.status === 409) {
+        // 이 키로는 리포트를 찾을 수 없다 — 다음 누름은 새 키로(서버 입력 잠금이 이중 차감을 막는다).
+        forgetKey(slot)
         setPhase({
           k: 'note',
           text: L(
@@ -237,14 +245,14 @@ export default function UnlockYearReport({
       <ul className={styles.ctaList}>
         <li>
           {L(
-            '사주 열두 달 전부를 날짜와 함께, 대운 흐름, 사랑·일·몸과 마음의 리듬, 주요 날짜 — 내 명식으로 쓴 약 2,500단어.',
-            'All twelve saju months with dates, your luck-cycle context, love, work and wellbeing themes, and key dates — about 2,500 words written from your own chart.'
+            `사주 열두 달 전부를 날짜와 함께, 대운 흐름, 사랑·일·몸과 마음의 리듬, 주요 날짜 — 내 명식으로 쓴 약 ${lengthLabel}자.`,
+            `All twelve saju months with dates, your luck-cycle context, love, work and wellbeing themes, and key dates — ${lengthLabel} words written from your own chart.`
           )}
         </li>
         <li>
           {L(
-            '한 번 구매. 계정에 보관돼 다시 읽거나 인쇄할 수 있어요. 이미 산 리포트는 다시 차감 없이 열려요.',
-            'One-time purchase. Saved to your account to reread or print. If you already bought it, it opens without a second charge.'
+            '한 번 구매. 계정에 보관돼요 — 이 페이지나 /year-report 에서 언제든 다시 열고 인쇄할 수 있어요. 같은 출생 정보로 이미 산 리포트는 다시 차감 없이 열려요.',
+            'One-time purchase, saved to your account — reopen or print it any time from this page or from /year-report. If you already bought it for this birth profile, it opens without a second charge.'
           )}
         </li>
         <li>

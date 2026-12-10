@@ -1,7 +1,8 @@
 'use client'
 
 // 매출 화면 — 신년 리포트(2027) ET 날짜별 생성 · 완성 · 환불 건수.
-// 기능 플래그가 꺼져 있으면 API 가 404 → 패널을 그리지 않는다.
+// 판매가 닫혀 있고(YEAR_REPORT_2027 꺼짐) 기간 안 건수가 0 이면 패널을 그리지 않는다.
+// 판매를 닫은 뒤에도 건수가 있으면 보인다(환불·정리 확인용).
 
 import { useEffect, useState } from 'react'
 
@@ -10,6 +11,7 @@ interface YearReportStats {
   priceCredits: number
   timeZone: string
   rangeDays: number
+  salesOpen: boolean
   settledStale: number
   totals: { created: number; completed: number; refunded: number }
   daily: { day: string; created: number; completed: number; refunded: number }[]
@@ -45,7 +47,9 @@ export default function YearReportPanel({ days }: { days: number }) {
     return () => ctrl.abort()
   }, [days])
 
-  if (hidden) return null
+  const t = stats?.totals
+  const empty = !!t && t.created + t.completed + t.refunded === 0
+  if (hidden || (stats && !stats.salesOpen && empty && stats.settledStale === 0)) return null
   return (
     <section className="mb-8">
       <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">
@@ -55,8 +59,9 @@ export default function YearReportPanel({ days }: { days: number }) {
       {stats && (
         <div className="rounded-2xl border border-stone-200 bg-white p-4">
           <p className="mb-3 text-[13px] text-stone-600">
-            합계 — 생성 {stats.totals.created} · 완성 {stats.totals.completed} · 환불{' '}
-            {stats.totals.refunded} · 가격 {stats.priceCredits}크레딧
+            {stats.salesOpen ? '판매 중' : '판매 닫힘(YEAR_REPORT_2027 꺼짐)'} · 합계 — 생성{' '}
+            {stats.totals.created} · 완성 {stats.totals.completed} · 환불 {stats.totals.refunded} ·
+            가격 {stats.priceCredits}크레딧
             {stats.settledStale > 0 && ` · 이번에 멈춘 시도 ${stats.settledStale}건 정리`}
           </p>
           <table className="w-full text-left text-[13px] text-stone-700">

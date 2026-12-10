@@ -1,6 +1,6 @@
 /**
  * /2027 무료 미리보기 로더 — 플래그 꺼짐 404, 출생 입력 경로(쿼리 · 세션 · 게이트), 보는 사람 tz,
- * 그리고 "모델 호출 없음 · 과금 없음".
+ * "모델 호출 없음 · 과금 없음", 그리고 이미 산 리포트로 돌아가는 길(owned).
  *
  * @vitest-environment node
  */
@@ -36,7 +36,18 @@ const charge = vi.fn(() => {
 vi.mock('@/lib/credits/creditService', () => ({ consumeCredits: charge, canUseCredits: charge }))
 vi.mock('@/lib/credits/refundOnce', () => ({ refundCreditsOnce: charge }))
 
+// 로그인 · 이미 산 리포트 — 기본은 비로그인(owned 없음).
+const owner = {
+  session: null as { user: { id: string } } | null,
+  rows: [] as Array<{ id: string; inputHash: string; status: string }>,
+}
+vi.mock('@/lib/auth/session', () => ({ getServerSession: vi.fn(async () => owner.session) }))
+vi.mock('@/lib/destiny/yearReport/store', () => ({
+  listForOwner: vi.fn(async () => owner.rows),
+}))
+
 const { loadYearTeaser } = await import('@/app/2027/loadYearTeaser')
+const { normalizeYearReportInput } = await import('@/lib/destiny/yearReport/input')
 
 const NOW = new Date('2027-01-20T17:00:00Z')
 const Q = {
@@ -56,6 +67,8 @@ describe('loadYearTeaser', () => {
     process.env.YEAR_REPORT_2027 = 'on'
     rl.allowed = true
     sessionBirth.current = { kind: 'anonymous' }
+    owner.session = null
+    owner.rows = []
     llm.mockClear()
     charge.mockClear()
   })
@@ -143,6 +156,27 @@ describe('loadYearTeaser', () => {
     expect(charge).not.toHaveBeenCalled()
   })
 
+  it('signed-in owner of a completed report for this birth → owned.reportId (open it, no second purchase)', async () => {
+    const first = await loadYearTeaser({ ...Q, vtz: 'America/New_York' }, NOW)
+    if (first.kind !== 'ok') throw new Error(first.kind)
+    expect(first.owned).toEqual({ reportId: null, hasAny: false })
+    const hash = normalizeYearReportInput(first.birth, 'America/New_York', 2027).inputHash
+    owner.session = { user: { id: 'user-A' } }
+    owner.rows = [
+      { id: 'yr_other', inputHash: 'another-birth', status: 'completed' },
+      { id: 'yr_done', inputHash: hash, status: 'completed' },
+    ]
+    const r = await loadYearTeaser({ ...Q, vtz: 'America/New_York' }, NOW)
+    if (r.kind !== 'ok') throw new Error(r.kind)
+    expect(r.owned).toEqual({ reportId: 'yr_done', hasAny: true })
+    // 실패·진행 중인 시도는 "산 리포트"가 아니다.
+    owner.rows = [{ id: 'yr_fail', inputHash: hash, status: 'failed' }]
+    const r2 = await loadYearTeaser({ ...Q, vtz: 'America/New_York' }, NOW)
+    if (r2.kind !== 'ok') throw new Error(r2.kind)
+    expect(r2.owned).toEqual({ reportId: null, hasAny: false })
+    expect(charge).not.toHaveBeenCalled()
+  })
+
   it('anonymous query builds are IP rate limited', async () => {
     rl.allowed = false
     expect((await loadYearTeaser({ ...Q, vtz: 'America/New_York' }, NOW)).kind).toBe('rate-limited')
@@ -165,6 +199,24 @@ describe('/2027 page files never reach the model or the credit ledger', () => {
       expect(src).not.toMatch(/from '@\/lib\/prompts\//)
     })
   }
+  it('no hardcoded Ipchun date in year-report copy — 2027 Ipchun is Feb 3 in US time zones', () => {
+    const copyFiles = [
+      'src/app/2027/page.tsx',
+      'src/app/2027/UnlockYearReport.tsx',
+      'src/app/year-report/[id]/page.tsx',
+      'src/app/year-report/[id]/ReportClientBits.tsx',
+      'src/lib/destiny/yearReport/teaser.ts',
+      'src/lib/destiny/yearReport/share.ts',
+      'src/lib/prompts/yearReportPrompt.ts',
+    ]
+    for (const f of copyFiles) {
+      const code = readFileSync(join(process.cwd(), f), 'utf-8')
+        .split('\n')
+        .filter((l) => !/^\s*(\*|\/\/|\/\*)/.test(l))
+        .join('\n')
+      expect(code, f).not.toMatch(/Feb\.? 4\b|February 4|2월 4일/)
+    }
+  })
   it('the CTA only buys through POST /api/year-report (server-side money path)', () => {
     const src = readFileSync(join(process.cwd(), 'src/app/2027/UnlockYearReport.tsx'), 'utf-8')
     expect(src).toMatch(/apiFetch\('\/api\/year-report'/)

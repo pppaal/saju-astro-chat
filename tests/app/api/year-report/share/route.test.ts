@@ -1,5 +1,6 @@
 /**
- * POST /api/year-report/[id]/share — 플래그 꺼짐 404, 로그인 필수, 주인만, 완성본만, 출생 정보 없음.
+ * POST /api/year-report/[id]/share — 판매 플래그와 무관, 로그인 필수, 주인만, 완성본만,
+ * 설명은 엔진 사실 요약(모델 본문 아님) — 출생 정보 없음.
  *
  * @vitest-environment node
  */
@@ -81,10 +82,10 @@ describe('POST /api/year-report/[id]/share', () => {
     delete process.env.YEAR_REPORT_2027
   })
 
-  it('flag off → 404, nothing created', async () => {
+  it('sales flag off → the owner can still share', async () => {
     delete process.env.YEAR_REPORT_2027
-    expect((await call(REC.id)).status).toBe(404)
-    expect(created).toHaveLength(0)
+    expect((await call(REC.id)).status).toBe(200)
+    expect(created).toHaveLength(1)
   })
 
   it('signed out → 401', async () => {
@@ -104,7 +105,18 @@ describe('POST /api/year-report/[id]/share', () => {
     expect((await call(REC.id)).status).toBe(409)
   })
 
-  it('owner → SharedResult with the title and the scrubbed glance only, no resultData', async () => {
+  it('no birth snapshot → 422, nothing created', async () => {
+    const saved = REC.birthSnapshot
+    ;(REC as { birthSnapshot: unknown }).birthSnapshot = null
+    try {
+      expect((await call(REC.id)).status).toBe(422)
+      expect(created).toHaveLength(0)
+    } finally {
+      REC.birthSnapshot = saved
+    }
+  })
+
+  it('owner → SharedResult with the title and an engine summary only (never the model text), no resultData', async () => {
     const res = await call(REC.id)
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ shareId: 'share-1', url: '/shared/share-1' })
@@ -114,9 +126,10 @@ describe('POST /api/year-report/[id]/share', () => {
       userId: 'user-A',
       resultType: 'year-report',
       title: 'Your 2027 Fire Goat Year',
-      description: 'A steady year.',
     })
+    expect(String(row.description)).toContain('Your 2027 starts Feb 3 at 8:46 PM (local time)')
+    expect(String(row.description)).toContain('丁未')
     expect(row).not.toHaveProperty('resultData')
-    expect(JSON.stringify(row)).not.toMatch(/1994|March 12|14:20|Chicago|Secret/)
+    expect(JSON.stringify(row)).not.toMatch(/1994|March 12|14:20|Chicago|Secret|steady year/)
   })
 })

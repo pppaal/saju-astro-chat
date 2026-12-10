@@ -7,6 +7,10 @@
  *  - 생성 실패 → 환불 1회 + claim 해제 + 행 failed(키 해제) → 같은 키 재시도는 새 시도로 정상 과금
  *  - 같은 입력의 완성 리포트가 있으면 → 과금 없이 그 리포트
  *  - 잔액 부족 → 402, 행·claim 남기지 않음
+ *  - 입력 잠금: 다른 키(다른 탭)로 같은 입력을 동시에 사도 차감 1회
+ *  - 환불 잠금(refundedAt): markFailed 기록 실패 → 지금 환불 안 함 → 정리가 1회 환불, 24h 마커가
+ *    지워진 뒤 다시 정리가 돌아도 두 번째 환불 없음 · 환불이 던지면 잠금을 풀고 정리가 다시 환불
+ *  - 사실 검사: 걸리면 한 번 다시 쓰고, 그래도 걸리면 환불
  *
  * 저장소(YearReport)·멱등 스토어·크레딧은 메모리 가짜로 — 실제 라우트 + 실제 withApiMiddleware 를 탄다.
  */
@@ -36,8 +40,13 @@ vi.mock('@/lib/credits/creditService', () => ({
   }),
 }))
 const refundKeys = new Set<string>()
+const refundFault = { throwOnce: false }
 vi.mock('@/lib/credits/refundOnce', () => ({
   refundCreditsOnce: vi.fn(async (key: string, params: { amount: number }) => {
+    if (refundFault.throwOnce) {
+      refundFault.throwOnce = false
+      throw new Error('ledger down')
+    }
     if (refundKeys.has(key)) return false
     refundKeys.add(key)
     wallet.balance += params.amount
@@ -87,6 +96,8 @@ type Rec = {
 }
 const rows: Rec[] = []
 let seq = 0
+const storeFault = { markFailedThrowsOnce: false }
+const ACTIVE = new Set(['pending', 'generating', 'completed'])
 vi.mock('@/lib/destiny/yearReport/store', () => ({
   hashIdempotencyKey: (k: string) => `h(${k})`,
   findCompletedForInput: async (userId: string, year: number, inputHash: string) =>
@@ -106,7 +117,22 @@ vi.mock('@/lib/destiny/yearReport/store', () => ({
         (r.status === 'pending' || r.status === 'generating')
     ) ?? null,
   findByIdempotencyKey: async (h: string) => rows.find((r) => r.idempotencyKey === h) ?? null,
-  findStaleGenerating: async () => [],
+  findStaleGenerating: async (olderThan: Date, opts: { userId?: string } = {}) =>
+    rows.filter(
+      (r) =>
+        (r.status === 'pending' || r.status === 'generating') &&
+        r.createdAt < olderThan &&
+        (!opts.userId || r.userId === opts.userId)
+    ),
+  findUnrefundedFailed: async (olderThan: Date, opts: { userId?: string } = {}) =>
+    rows.filter(
+      (r) =>
+        r.status === 'failed' &&
+        r.refundedAt === null &&
+        r.chargedCredits > 0 &&
+        r.createdAt < olderThan &&
+        (!opts.userId || r.userId === opts.userId)
+    ),
   createPending: async (i: {
     userId: string
     year: number
@@ -116,6 +142,17 @@ vi.mock('@/lib/destiny/yearReport/store', () => ({
     idempotencyKeyHash: string
   }) => {
     if (rows.some((r) => r.idempotencyKey === i.idempotencyKeyHash)) return { duplicate: true }
+    // 입력 잠금(부분 unique) — 같은 입력의 살아 있는 행이 있으면 P2002.
+    if (
+      rows.some(
+        (r) =>
+          r.userId === i.userId &&
+          r.year === i.year &&
+          r.inputHash === i.inputHash &&
+          ACTIVE.has(r.status)
+      )
+    )
+      return { duplicate: true }
     const rec: Rec = {
       id: `yr_${++seq}`,
       userId: i.userId,
@@ -154,27 +191,57 @@ vi.mock('@/lib/destiny/yearReport/store', () => ({
     r.completedAt = now
     return true
   },
-  markFailed: async (id: string, reason: string) => {
+  markFailed: async (id: string, reason: string, refundLockAt?: Date) => {
+    if (storeFault.markFailedThrowsOnce) {
+      storeFault.markFailedThrowsOnce = false
+      throw new Error('db blip')
+    }
     const r = rows.find((x) => x.id === id && (x.status === 'pending' || x.status === 'generating'))
     if (!r) return false
     r.status = 'failed'
     r.failReason = reason
     r.idempotencyKey = null
+    if (refundLockAt) r.refundedAt = refundLockAt
     return true
   },
-  markRefunded: async (id: string, now: Date) => {
-    const r = rows.find((x) => x.id === id)
-    if (r) r.refundedAt = now
+  claimRefundRetry: async (id: string, now: Date) => {
+    const r = rows.find(
+      (x) => x.id === id && x.status === 'failed' && x.refundedAt === null && x.chargedCredits > 0
+    )
+    if (!r) return false
+    r.refundedAt = now
+    return true
+  },
+  releaseRefundLock: async (id: string, lockedAt: Date) => {
+    const r = rows.find((x) => x.id === id && x.status === 'failed' && x.refundedAt === lockedAt)
+    if (r) r.refundedAt = null
   },
 }))
 
 // ── 엔진 · 모델 ──────────────────────────────────────────────────────────────
-const buildFacts = vi.fn(async () => ({ degraded: false, astro: {} }))
+const FACTS = { degraded: false, astro: {}, year: { stem: '丁', branch: '未' } }
+const buildFacts = vi.fn(async () => FACTS)
 vi.mock('@/lib/destiny/yearReport/facts', () => ({
   buildYearReportFacts: (...a: unknown[]) => (buildFacts as any)(...a),
 }))
 vi.mock('@/lib/destiny/yearReport/format', () => ({ formatYearReportFacts: () => 'FACTS' }))
-vi.mock('@/lib/llm/claude', () => ({ isClaudeAvailable: () => true }))
+const retryLlm = vi.fn(async () => ({ text: '# fixed report', stopReason: 'end_turn' }))
+vi.mock('@/lib/llm/claude', () => ({
+  isClaudeAvailable: () => true,
+  callClaude: (...a: unknown[]) => (retryLlm as any)(...a),
+}))
+// 사실 검사 — 가짜(검사 규칙 자체는 yearReport.validate.test 가 핀). 기본 통과.
+const checks = { failFirst: 0, failRetry: false }
+vi.mock('@/lib/destiny/yearReport/validate', () => ({
+  validateYearReport: vi.fn((text: string) => {
+    const bad = text.startsWith('# fixed') ? checks.failRetry : checks.failFirst-- > 0
+    return bad
+      ? { ok: false, problems: [{ kind: 'date', detail: 'Mar 13' }], warnings: [] }
+      : { ok: true, problems: [], warnings: [] }
+  }),
+  summarizeYearReportCheck: () => ({}),
+  yearReportRetryInstruction: () => 'fix it',
+}))
 
 type SSEOpts = {
   onComplete?: (full: string, meta?: { incomplete?: boolean }) => Promise<void> | void
@@ -245,8 +312,15 @@ beforeEach(() => {
   claims.clear()
   released.length = 0
   rows.length = 0
+  seq = 0
   llm.behavior = 'complete'
   llm.calls = 0
+  refundFault.throwOnce = false
+  storeFault.markFailedThrowsOnce = false
+  checks.failFirst = 0
+  checks.failRetry = false
+  retryLlm.mockClear()
+  buildFacts.mockImplementation(async () => FACTS)
   vi.mocked(consumeCredits).mockClear()
   vi.mocked(streamClaudeAsSSE).mockClear()
   buildFacts.mockClear()
@@ -442,5 +516,128 @@ describe('POST /api/year-report', () => {
     expect(consumeCredits).not.toHaveBeenCalled()
     expect(wallet.refunds).toEqual([])
     expect(claims.size).toBe(0)
+  })
+
+  // ── 입력 잠금 ─────────────────────────────────────────────────────────────
+  it('two tabs (different keys, same birth) pressed together → charged once, both get the same report', async () => {
+    let open!: () => void
+    const gate = new Promise<void>((r) => (open = r))
+    let n = 0
+    buildFacts.mockImplementation(async () => {
+      n += 1
+      if (n <= 2) await gate // 두 요청 모두 사전 검사를 통과한 뒤 겹친다
+      return FACTS
+    })
+    const p1 = POST(req(body(), 'tab-1'))
+    const p2 = POST(req(body(), 'tab-2'))
+    await new Promise((r) => setTimeout(r, 20))
+    open()
+    const [r1, r2] = await Promise.all([p1, p2])
+    expect(wallet.consumes).toEqual([25])
+    expect(rows).toHaveLength(1)
+    const streamed = [r1, r2].find((r) => r.headers.get('content-type')?.includes('event-stream'))!
+    const other = [r1, r2].find((r) => r !== streamed)!
+    const id = streamed.headers.get('X-Year-Report-Id')
+    expect(await other.json()).toMatchObject({ reportId: id, charged: false })
+    expect(llm.calls).toBe(1)
+    // 진 쪽 claim 은 풀렸다(그 탭의 키로 다시 눌러도 막히지 않는다).
+    expect(released.some((k) => k.includes('tab-'))).toBe(true)
+  })
+
+  it('same key, claim still held but its row was settled → in-flight for the input if any, else 409', async () => {
+    llm.behavior = 'hang'
+    await POST(req(body(), 'k-stale'))
+    rows[0].createdAt = new Date(Date.now() - 60 * 60 * 1000) // 함수가 죽고 1시간
+    // 다른 키가 와서 정리(실패 + 환불)하고 새로 산다.
+    const r2 = await POST(req(body(), 'k-other'))
+    expect(r2.headers.get('content-type')).toContain('text/event-stream')
+    expect(rows[0]).toMatchObject({ status: 'failed', idempotencyKey: null })
+    expect(wallet.refunds).toEqual(['year-report:yr_1'])
+    // 같은 탭(k-stale, claim 6h 유지)으로 다시 → 그 키의 행은 없지만 같은 입력의 진행 중 리포트로.
+    const r3 = await POST(req(body(), 'k-stale'))
+    expect(await r3.json()).toMatchObject({ reportId: 'yr_2', charged: false })
+    expect(wallet.consumes).toEqual([25, 25])
+    // 진행 중인 것도 없으면 409(클라는 키를 버리고 새 키로 다시 누른다).
+    rows[1].status = 'failed'
+    rows[1].idempotencyKey = null
+    const r4 = await POST(req(body(), 'k-stale'))
+    expect(r4.status).toBe(409)
+    expect(wallet.consumes).toEqual([25, 25])
+  })
+
+  // ── 환불 잠금 ─────────────────────────────────────────────────────────────
+  it('markFailed write fails → no refund yet; the settler refunds once; after the 24h marker sweep no second refund', async () => {
+    llm.behavior = 'throw'
+    storeFault.markFailedThrowsOnce = true
+    await POST(req(body(), 'k-a'))
+    expect(rows[0].status).toBe('generating') // 전이를 못 적었다 — 정리에 맡긴다
+    expect(wallet.refunds).toEqual([])
+    // 15분 뒤 같은 사용자의 다른 요청이 정리한다.
+    rows[0].createdAt = new Date(Date.now() - 20 * 60 * 1000)
+    llm.behavior = 'complete'
+    const other = { ...BIRTH, birthDate: '1990-01-01' }
+    await POST(req(body(other), 'k-b'))
+    expect(rows[0]).toMatchObject({ status: 'failed' })
+    expect(rows[0].refundedAt).toBeInstanceOf(Date)
+    expect(wallet.refunds).toEqual(['year-report:yr_1'])
+    // 24h 뒤 refundCreditsOnce 마커가 지워지고 정리가 다시 돈다 → 행의 refundedAt 이 막는다.
+    refundKeys.clear()
+    rows[0].createdAt = new Date(Date.now() - 25 * 60 * 60 * 1000)
+    await POST(req(body({ ...BIRTH, birthDate: '1985-05-05' }), 'k-c'))
+    expect(wallet.refunds).toEqual(['year-report:yr_1'])
+    expect(wallet.consumes).toEqual([25, 25, 25])
+    expect(wallet.balance).toBe(100 - 25 - 25 - 25 + 25)
+  })
+
+  it('refund throws → lock released, attempt failed; the settler retries the refund exactly once', async () => {
+    llm.behavior = 'empty'
+    refundFault.throwOnce = true
+    const res = await POST(req(body(), 'k-r'))
+    const id = res.headers.get('X-Year-Report-Id')!
+    const rec = rows.find((r) => r.id === id)!
+    expect(rec.status).toBe('failed')
+    expect(rec.refundedAt).toBeNull()
+    expect(wallet.refunds).toEqual([])
+    rec.createdAt = new Date(Date.now() - 20 * 60 * 1000)
+    llm.behavior = 'complete'
+    await POST(req(body({ ...BIRTH, birthDate: '1990-01-01' }), 'k-s'))
+    expect(wallet.refunds).toEqual([`year-report:${id}`])
+    expect(rec.refundedAt).toBeInstanceOf(Date)
+    // 또 돌아도 그대로.
+    refundKeys.clear()
+    await POST(req(body({ ...BIRTH, birthDate: '1985-05-05' }), 'k-t'))
+    expect(wallet.refunds).toEqual([`year-report:${id}`])
+  })
+
+  // ── 사실 검사 ─────────────────────────────────────────────────────────────
+  it('draft fails the facts check → rewritten once and the rewrite is saved (one charge, no refund)', async () => {
+    checks.failFirst = 1
+    const res = await POST(req(body()))
+    const id = res.headers.get('X-Year-Report-Id')!
+    expect(retryLlm).toHaveBeenCalledTimes(1)
+    const opts = (retryLlm.mock.calls[0] as unknown[])[0] as {
+      feature: string
+      priorTurns: Array<{ role: string; content: string }>
+    }
+    expect(opts.feature).toBe('year.report')
+    expect(opts.priorTurns.map((t) => t.role)).toEqual(['user', 'assistant'])
+    const rec = rows.find((r) => r.id === id)!
+    expect(rec.status).toBe('completed')
+    expect(rec.content).toBe('# fixed report')
+    expect(wallet.consumes).toEqual([25])
+    expect(wallet.refunds).toEqual([])
+  })
+
+  it('rewrite still fails the check → attempt failed and refunded once', async () => {
+    checks.failFirst = 1
+    checks.failRetry = true
+    const res = await POST(req(body()))
+    const id = res.headers.get('X-Year-Report-Id')!
+    const rec = rows.find((r) => r.id === id)!
+    expect(rec.status).toBe('failed')
+    expect(rec.failReason).toBe('facts_check_failed')
+    expect(rec.content).toBe('')
+    expect(wallet.refunds).toEqual([`year-report:${id}`])
+    expect(wallet.balance).toBe(100)
   })
 })

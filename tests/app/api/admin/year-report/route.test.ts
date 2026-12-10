@@ -1,5 +1,6 @@
 /**
- * GET /api/admin/year-report — ET 날짜별 생성·완성·환불 건수. 플래그 꺼짐 404, 어드민만.
+ * GET /api/admin/year-report — ET 날짜별 생성·완성·환불 건수. 어드민만. 판매 플래그와 무관
+ * (판매를 닫아도 멈춘 시도 정리·환불 현황은 계속 본다 — salesOpen 으로 상태만 알린다).
  *
  * @vitest-environment node
  */
@@ -44,10 +45,20 @@ describe('GET /api/admin/year-report', () => {
     delete process.env.YEAR_REPORT_2027
   })
 
-  it('flag off → 404 before auth', async () => {
+  it('sales flag off → still served to admins (salesOpen false), stale attempts still settled', async () => {
     delete process.env.YEAR_REPORT_2027
-    expect((await GET(req('?days=7'))).status).toBe(404)
-    expect(getServerSession).not.toHaveBeenCalled()
+    const res = await GET(req('?days=7'))
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    const data = body.data ?? body
+    expect(data.salesOpen).toBe(false)
+    expect(settle).toHaveBeenCalledTimes(1)
+  })
+
+  it('sales flag off does not open the route to non-admins', async () => {
+    delete process.env.YEAR_REPORT_2027
+    vi.mocked(isAdminUser).mockResolvedValue(false)
+    expect((await GET(req('?days=7'))).status).toBe(403)
   })
 
   it('non-admin → 403', async () => {
@@ -62,6 +73,7 @@ describe('GET /api/admin/year-report', () => {
     const data = body.data ?? body
     expect(data.timeZone).toBe('America/New_York')
     expect(data.priceCredits).toBe(25)
+    expect(data.salesOpen).toBe(true)
     expect(data.daily).toEqual([
       { day: '2027-01-21', created: 4, completed: 3, refunded: 1 },
       { day: '2027-01-20', created: 0, completed: 0, refunded: 0 },
