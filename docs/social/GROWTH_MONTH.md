@@ -44,6 +44,7 @@ them, so check the project's env first (the publish limits in particular may be 
 | `SOCIAL_AGENT_HELPERS`          | on                           | unset                      | Agent drafting helpers (comment options, creator DM). `off` ⇒ both refuse.                |
 | `SOCIAL_AGENT_HELPERS_PER_DAY`  | 20                           | unset                      | Drafting-helper calls per ET day, 0–50 (Redis counter; unreadable ⇒ refused).             |
 | `THREADS_USER_ID`               | —                            | set                        | Needed for the daily Threads account snapshot (followers, link clicks).                   |
+| `SOCIAL_IG_HANDLE`              | empty                        | the public IG handle       | Printed under the domain on 9:16 story share images (§14). Built into the page: redeploy. |
 | `CRON_SECRET`                   | —                            | set                        | Every cron route rejects requests without it.                                             |
 
 Unchanged meaning: `SOCIAL_VIDEO` (legacy Ken Burns reels, opt-in), `THREADS_*`, `IG_*`.
@@ -434,9 +435,10 @@ daily-rotating anonymous visitor hash is unchanged.
 - Links on public share pages (`/r/…`) and the QR codes on share images carry
   `utm_source=share&utm_medium=<surface>` (for example `tarot`, `compatibility`, `tarot-qr`), so
   visits that come through a shared result show under 기타 and in the tag list.
-- The boost pick's link (`/free?utm_source=ig_paid&utm_medium=boost`, §7) shows in the tag list
-  as `ig_paid / boost`. A paid visit opened inside the Instagram app counts under Instagram (the
-  in-app signal wins); one opened elsewhere counts under 기타.
+- The boost pick's link (`/free?utm_source=ig_paid&utm_medium=boost&utm_campaign=boost-<date>`, §7)
+  shows in the tag list as `ig_paid / boost / boost-<date>` (`utm_content` is not stored). A paid
+  visit opened inside the Instagram app counts under Instagram (the in-app signal wins); one opened
+  elsewhere counts under 기타.
 - New columns ship in migration `20261210071500_pageview_utm_inapp`; the build-time
   schema-verify and the admin visitors page add them if the migration was phantom-applied, and
   until then the beacon records visits without the source fields.
