@@ -143,6 +143,27 @@ describe('ShortVideoKitPanel', () => {
     expect(clickSpy).toHaveBeenCalled()
   })
 
+  it('offers a TikTok/Shorts re-render for a stored IG reel (its last line may say "link in bio")', async () => {
+    serve(KIT, () => ({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'content-type': 'video/mp4' }),
+      blob: async () => new Blob(['mp4']),
+      json: async () => null,
+    }))
+    render(<ShortVideoKitPanel />)
+    const btn = await screen.findByRole('button', { name: /틱톡·쇼츠용으로 새로 렌더/ })
+    // 저장 릴스 다운로드 링크는 그대로 있다.
+    expect(screen.getByRole('link', { name: /영상 다운로드/ })).toBeInTheDocument()
+    fireEvent.click(btn)
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalled())
+    const call = mockFetch.mock.calls.find((c) => String(c[0]).includes('/render'))!
+    expect(JSON.parse(String((call[1] as RequestInit).body))).toEqual({
+      date: '2026-12-10',
+      draftId: 'stored-1',
+    })
+  })
+
   it('shows a Korean message when another render is running', async () => {
     serve(KIT, () => ({
       ok: false,
