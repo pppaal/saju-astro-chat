@@ -15,7 +15,7 @@ interface KitData {
   date: string
   today: string
   days: string[]
-  bioLinks: { tiktok: string; youtube: string }
+  bioLinks: { tiktok: string; youtube: string } | null
   items: ShortVideoKitItem[]
 }
 
@@ -192,12 +192,24 @@ export default function ShortVideoKitPanel() {
     try {
       const qs = d ? `?date=${encodeURIComponent(d)}` : ''
       const res = await fetch(`/api/admin/social/shortkit${qs}`, { cache: 'no-store' })
-      const json = (await res.json().catch(() => null)) as { data?: KitData } | null
-      if (!res.ok || !json?.data) {
+      const json = (await res.json().catch(() => null)) as { data?: Partial<KitData> } | null
+      const kit = json?.data
+      // 응답 모양이 다르면(배포 직후 예전 서버 등) 패널만 오류로 — 소셜 화면 전체를 깨지 않는다.
+      if (!res.ok || !kit || !Array.isArray(kit.items)) {
         setError('숏폼 키트를 불러오지 못했어요.')
         return
       }
-      setData(json.data)
+      const links = kit.bioLinks
+      setData({
+        date: typeof kit.date === 'string' ? kit.date : '',
+        today: typeof kit.today === 'string' ? kit.today : '',
+        days: Array.isArray(kit.days) ? kit.days : [],
+        bioLinks:
+          links && typeof links.tiktok === 'string' && typeof links.youtube === 'string'
+            ? links
+            : null,
+        items: kit.items,
+      })
     } catch {
       setError('숏폼 키트를 불러오지 못했어요.')
     } finally {
@@ -268,7 +280,7 @@ export default function ShortVideoKitPanel() {
             복사해 틱톡·유튜브 앱에서 올리세요(하루 10분). 인스타 릴스는 자동으로 올라갑니다.
           </p>
 
-          {data ? (
+          {data?.bioLinks ? (
             <div className="mt-2 grid gap-2 text-xs md:grid-cols-2">
               {(
                 [

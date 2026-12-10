@@ -216,12 +216,44 @@ describe('VisitorsClient', () => {
     )
     expect(rows[0]).toEqual(['Threads', '12', '9', '3', '2'])
     expect(rows[1]).toEqual(['Instagram', '7', '5', '1', '1'])
-    expect(rows[3][0]).toMatch(/^직접/)
+    // 예전 응답(tiktok·youtube 키 없음)도 0 으로 그려진다.
+    expect(rows[2]).toEqual(['TikTok', '0', '0', '0', '0'])
+    expect(rows[3]).toEqual(['YouTube', '0', '0', '0', '0'])
+    expect(rows[5][0]).toMatch(/^직접/)
     // 합계 행
-    expect(rows[4]).toEqual(['합계', '53', '17', '9', '3'])
+    expect(rows[6]).toEqual(['합계', '53', '17', '9', '3'])
     expect(section).toHaveTextContent('Threads 앱 · 6')
     expect(section).toHaveTextContent('기록 전 · 3')
     expect(section).toHaveTextContent('threads / bio')
+  })
+
+  it('shows TikTok and YouTube as their own by-source rows', async () => {
+    fetchOnce({
+      data: {
+        ...VISITORS,
+        bySource: {
+          timeZone: 'America/New_York',
+          fromDay: '2026-11-11',
+          today: '2026-12-10',
+          site: { threads: 1, instagram: 2, tiktok: 6, youtube: 3, other: 4, direct: 5 },
+          free: { threads: 0, instagram: 1, tiktok: 6, youtube: 2, other: 0, direct: 1 },
+          todaySite: { threads: 0, instagram: 0, tiktok: 2, youtube: 1, other: 0, direct: 1 },
+          todayFree: { threads: 0, instagram: 0, tiktok: 2, youtube: 0, other: 0, direct: 0 },
+          inApp: [],
+          topUtm: [{ source: 'tiktok', medium: 'bio', campaign: null, visits: 6 }],
+        },
+        bySourceNotReady: false,
+      },
+    })
+    render(<VisitorsClient />)
+    const section = await screen.findByTestId('source-breakdown')
+    const rows = Array.from(section.querySelectorAll('tbody tr')).map((tr) =>
+      Array.from(tr.querySelectorAll('td')).map((td) => td.textContent)
+    )
+    expect(rows[2]).toEqual(['TikTok', '6', '6', '2', '2'])
+    expect(rows[3]).toEqual(['YouTube', '3', '2', '1', '0'])
+    expect(rows[6]).toEqual(['합계', '21', '10', '4', '2'])
+    expect(section).toHaveTextContent('tiktok / bio')
   })
 
   it('shows a preparing note when the source columns were just created', async () => {
