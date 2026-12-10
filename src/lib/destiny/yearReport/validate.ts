@@ -209,23 +209,3 @@ export function summarizeYearReportCheck(c: YearReportCheck): Record<string, num
   for (const w of c.warnings) out[`warn_${w.kind}`] = (out[`warn_${w.kind}`] ?? 0) + 1
   return out
 }
-
-/** 다시 쓰기 요청 — 무엇이 사실표와 안 맞았는지 모델에게 알린다(사용자 입력 없음). */
-export function yearReportRetryInstruction(c: YearReportCheck, lang: YearReportLang): string {
-  const by = (k: YearReportProblemKind) =>
-    c.problems.filter((p) => p.kind === k).map((p) => p.detail)
-  const lines: string[] = []
-  const dates = by('date')
-  const clocks = by('clock')
-  const cjk = [...by('cjk'), ...by('hangul')]
-  if (lang === 'ko') {
-    if (dates.length) lines.push(`- 사실표에 없는 날짜: ${dates.join(', ')}`)
-    if (clocks.length) lines.push(`- 사실표에 없는 시각: ${clocks.join(', ')}`)
-    if (cjk.length) lines.push(`- 허용되지 않은 한자: ${cjk.join(', ')}`)
-    return `방금 글에 다음 문제가 있었어요:\n${lines.join('\n')}\n같은 규칙으로 리포트 전체를 처음부터 다시 써 주세요. 날짜·시각은 <year_facts> 에 있는 것만 쓰고, 고친 점을 설명하지 말고 리포트만 쓰세요.`
-  }
-  if (dates.length) lines.push(`- dates not in the facts: ${dates.join(', ')}`)
-  if (clocks.length) lines.push(`- clock times not in the facts: ${clocks.join(', ')}`)
-  if (cjk.length) lines.push(`- characters that are not allowed: ${cjk.join(', ')}`)
-  return `Your draft had these problems:\n${lines.join('\n')}\nRewrite the whole report from the start under the same rules. Use only dates and clock times that appear in <year_facts>. Do not explain the changes — output only the report.`
-}

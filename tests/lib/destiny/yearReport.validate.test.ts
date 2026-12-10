@@ -6,11 +6,7 @@
  * @vitest-environment node
  */
 import { describe, it, expect } from 'vitest'
-import {
-  summarizeYearReportCheck,
-  validateYearReport,
-  yearReportRetryInstruction,
-} from '@/lib/destiny/yearReport/validate'
+import { summarizeYearReportCheck, validateYearReport } from '@/lib/destiny/yearReport/validate'
 
 const FACTS = [
   '# 2027 YEAR REPORT FACTS · saju year 丁未 · every date is YYYY-MM-DD in America/New_York',
@@ -91,14 +87,6 @@ describe('validateYearReport (en)', () => {
     const sum = summarizeYearReportCheck(c)
     expect(sum).toMatchObject({ date: 2, clock: 1 })
     expect(JSON.stringify(sum)).not.toMatch(/Mar|9:15/)
-  })
-
-  it('retry instruction names the problems and asks for the whole report again', () => {
-    const c = validateYearReport(report('Mar 13.'), INPUT)
-    const en = yearReportRetryInstruction(c, 'en')
-    expect(en).toContain('dates not in the facts: Mar 13')
-    expect(en).toContain('Rewrite the whole report')
-    expect(yearReportRetryInstruction(c, 'ko')).toContain('사실표에 없는 날짜: Mar 13')
   })
 })
 
