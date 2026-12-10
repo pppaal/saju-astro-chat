@@ -18,7 +18,7 @@ interface NameRow {
   pageviews: number
   visits: number
 }
-type SourceKey = 'threads' | 'instagram' | 'other' | 'direct'
+type SourceKey = 'threads' | 'instagram' | 'tiktok' | 'youtube' | 'other' | 'direct'
 type SourceCounts = Record<SourceKey, number>
 /** 출처별 방문 — 미국 동부(America/New_York) 하루 기준, 방문자-일 단위. */
 interface BySource {
@@ -534,6 +534,8 @@ function ListCard({
 const SOURCE_ROWS: { key: SourceKey; label: string }[] = [
   { key: 'threads', label: 'Threads' },
   { key: 'instagram', label: 'Instagram' },
+  { key: 'tiktok', label: 'TikTok' },
+  { key: 'youtube', label: 'YouTube' },
   { key: 'other', label: '기타 (다른 링크·공유·검색 등)' },
   { key: 'direct', label: '직접 (출처 없음)' },
 ]
@@ -547,7 +549,8 @@ const IN_APP_LABEL: Record<string, string> = {
 }
 
 function sumCounts(c: SourceCounts): number {
-  return c.threads + c.instagram + c.other + c.direct
+  // 배포 직후 예전 응답(tiktok·youtube 키 없음)이 와도 NaN 이 되지 않게 ?? 0.
+  return SOURCE_ROWS.reduce((acc, { key }) => acc + (c[key] ?? 0), 0)
 }
 
 function SourceBreakdown({ bySource, notReady }: { bySource: BySource | null; notReady: boolean }) {
@@ -584,10 +587,10 @@ function SourceBreakdown({ bySource, notReady }: { bySource: BySource | null; no
                 {SOURCE_ROWS.map(({ key, label }) => (
                   <tr key={key} className="border-t border-stone-100">
                     <td className="py-1.5 pr-2 font-sans text-stone-700">{label}</td>
-                    <td className="py-1.5 pr-2 text-right">{num(bySource.site[key])}</td>
-                    <td className="py-1.5 pr-2 text-right">{num(bySource.free[key])}</td>
-                    <td className="py-1.5 pr-2 text-right">{num(bySource.todaySite[key])}</td>
-                    <td className="py-1.5 text-right">{num(bySource.todayFree[key])}</td>
+                    <td className="py-1.5 pr-2 text-right">{num(bySource.site[key] ?? 0)}</td>
+                    <td className="py-1.5 pr-2 text-right">{num(bySource.free[key] ?? 0)}</td>
+                    <td className="py-1.5 pr-2 text-right">{num(bySource.todaySite[key] ?? 0)}</td>
+                    <td className="py-1.5 text-right">{num(bySource.todayFree[key] ?? 0)}</td>
                   </tr>
                 ))}
                 <tr className="border-t border-stone-200 text-stone-500">
@@ -648,7 +651,9 @@ function SourceBreakdown({ bySource, notReady }: { bySource: BySource | null; no
           <p className="mt-4 text-[11px] leading-relaxed text-stone-400">
             ※ 출처는 그날 첫 ‘출처 있는’ 페이지뷰로 정합니다: 링크 꼬리표(utm_source) → 앱 안
             브라우저(Threads·Instagram 앱) → 이전 사이트(referrer) 순. Threads·Instagram 신호가
-            있으면 그쪽으로 셉니다. 공유 링크(utm_source=share)·Facebook 앱은 ‘기타’입니다.
+            있으면 그쪽으로 셉니다. TikTok·YouTube 는 바이오 링크 꼬리표(utm_source=tiktok ·
+            utm_source=youtube)나 tiktok.com·youtube.com 에서 온 방문입니다. 공유 링크
+            (utm_source=share)·Facebook 앱은 ‘기타’입니다.
           </p>
         </>
       )}

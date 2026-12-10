@@ -192,7 +192,10 @@ export const REEL_SECONDS_MAX = 12
 const BRAND_OR_PERSON_RE =
   /\b(?:instagram|insta|tiktok|facebook|youtube|snapchat|twitter|netflix|spotify|starbucks|disney|nike|iphone|chatgpt|openai|co-star|costar|celebrit(?:y|ies)|influencers?|selfies?|(?:photo|picture|image)s? of)\b/i
 const HANGUL_RE = /[ᄀ-ᇿ㄰-㆏가-힯]/
-const EMOJI_RE = /\p{Extended_Pictographic}/u
+// 그림 이모지 + 이모지를 지워도 남는 보이지 않는 조각(ZWJ·변형 선택자·키캡·피부색·태그 문자) —
+// 남으면 공개 프레임에 빈칸/깨진 글자로 그려진다. 키캡 이모지는 숫자 + FE0F + 20E3 라 앞 규칙만으론 못 잡는다.
+const EMOJI_RE =
+  /[\p{Extended_Pictographic}\u200d\ufe0e\ufe0f\u20e3\u{1f3fb}-\u{1f3ff}\u{e0020}-\u{e007f}]/u
 const HANDLE_RE = /(^|[^\p{L}\p{N}_])@[\p{L}\p{N}_]/u
 const HASHTAG_RE = /#[\p{L}\p{N}_]/u
 const INCOMPLETE_END_RE = /(…|\.\.\.|[,;:—–-])\s*$/
@@ -218,8 +221,8 @@ function mostlyEnglish(s: string): boolean {
   return ascii / letters.length >= 0.8
 }
 
-/** 공개 비주얼 문구 공통 규칙 — 위반 코드(없으면 null). */
-function textProblem(s: string): string | null {
+/** 공개 비주얼 문구 공통 규칙 — 위반 코드(없으면 null). 숏폼 키트의 결정론 비트도 같은 규칙. */
+export function textProblem(s: string): string | null {
   if (URL_OR_DOMAIN_RE.test(s)) return 'url'
   if (HANDLE_RE.test(s)) return 'handle'
   if (HASHTAG_RE.test(s)) return 'hashtag'
@@ -516,7 +519,7 @@ function absoluteUrl(path: string): string {
 }
 
 /** 초안 카드의 글리프·AI 배경을 슬라이드/프레임에도 — 카드 라우트 URL 에서 읽는다(새 생성 없음). */
-function cardLook(d: SocialPostDraft): { glyph?: string; bg?: string } {
+export function cardLook(d: SocialPostDraft): { glyph?: string; bg?: string } {
   const ci = d.cardImage || ''
   const q = ci.indexOf('?')
   if (q < 0 || !ci.slice(0, q).endsWith('/api/social/card')) return {}
