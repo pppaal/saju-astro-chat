@@ -1,17 +1,19 @@
 /**
- * 신년 리포트 — 생성 뒤 결정론 검사(모델 출력 × 사실표). 순수 함수, 시계 없음.
+ * 신년 리포트 — 생성 뒤 결정론 검사(모델이 쓴 글 × 사실표). 순수 함수, 시계 없음.
+ *
+ * v2 에서는 글쓴이 JSON 의 글 필드를 이어 붙인 본문(reportSchema.validateYearReportOutput)과,
+ * JSON 이 깨져 원문을 그대로 저장하는 길(라우트의 안전 대체)이 이 검사를 함께 쓴다.
  *
  * 막는 것(problems — 하나라도 있으면 라우트가 한 번 다시 쓰게 하고, 그래도 걸리면 환불):
  *  - 사실표에 없는 날짜("Mar 13", "2028년 1월 5일") — 본문 날짜는 사실표 날짜(같은 tz)만.
  *  - 사실표에 없는 시각("3:15 PM") — 입춘·솔라 리턴·기둥 경계 등 사실표 시각만.
  *  - 한자: 세운 간지 한 번 외에는 없음. EN 본문엔 한글 없음.
- *  - 정해진 ## 섹션 제목이 빠짐.
  * 알리기만 하는 것(warnings — 로그 집계용, 재생성 사유 아님): YYYY-MM-DD 그대로, 관계·십성
  * 원어(punishment · Seven Killings …), "will", 분량 밖, 내부 용어("fact sheet" 등).
  *
  * 로그에 남길 땐 종류별 개수만 — 문제 문자열(날짜)은 생일 근처일 수 있어 남기지 않는다.
  */
-import { yearReportSections, type YearReportLang } from '@/lib/prompts/yearReportPrompt'
+import type { YearReportLang } from '@/lib/prompts/yearReportPrompt'
 import { YEAR_REPORT_LENGTH } from './config'
 
 export type YearReportProblemKind =
@@ -19,7 +21,6 @@ export type YearReportProblemKind =
   | 'clock'
   | 'cjk'
   | 'hangul'
-  | 'heading'
   | 'iso_date'
   | 'jargon'
   | 'will'
@@ -127,12 +128,6 @@ function to24(h12: number, min: number, pm: boolean): string {
   return `${pad2(h)}:${pad2(min)}`
 }
 
-const norm = (s: string) =>
-  s
-    .replace(/[*_`#]/g, '')
-    .trim()
-    .toLowerCase()
-
 export function validateYearReport(text: string, input: YearReportCheckInput): YearReportCheck {
   const problems: YearReportProblem[] = []
   const warnings: YearReportProblem[] = []
@@ -186,19 +181,6 @@ export function validateYearReport(text: string, input: YearReportCheckInput): Y
     problems.push({ kind: 'cjk', detail: `${input.yearPillar} ×${runs.length - extra.length}` })
   if (!ko && HANGUL_RE.test(text)) problems.push({ kind: 'hangul', detail: 'hangul in EN text' })
 
-  // ── 섹션 ──
-  const headings = text
-    .split(/\r?\n/)
-    .filter((l) => /^##\s+/.test(l))
-    .map((l) => norm(l.replace(/^##\s+/, '')))
-  let at = 0
-  for (const s of yearReportSections()) {
-    const want = norm(ko ? s.ko : s.en)
-    const idx = headings.indexOf(want, at)
-    if (idx < 0) problems.push({ kind: 'heading', detail: ko ? s.ko : s.en })
-    else at = idx + 1
-  }
-
   // ── 알림만 ──
   const iso = text.match(ISO_RE) ?? []
   if (iso.length) warnings.push({ kind: 'iso_date', detail: `${iso.length}` })
@@ -236,17 +218,14 @@ export function yearReportRetryInstruction(c: YearReportCheck, lang: YearReportL
   const dates = by('date')
   const clocks = by('clock')
   const cjk = [...by('cjk'), ...by('hangul')]
-  const heads = by('heading')
   if (lang === 'ko') {
     if (dates.length) lines.push(`- 사실표에 없는 날짜: ${dates.join(', ')}`)
     if (clocks.length) lines.push(`- 사실표에 없는 시각: ${clocks.join(', ')}`)
     if (cjk.length) lines.push(`- 허용되지 않은 한자: ${cjk.join(', ')}`)
-    if (heads.length) lines.push(`- 빠진 섹션 제목: ${heads.join(', ')}`)
     return `방금 글에 다음 문제가 있었어요:\n${lines.join('\n')}\n같은 규칙으로 리포트 전체를 처음부터 다시 써 주세요. 날짜·시각은 <year_facts> 에 있는 것만 쓰고, 고친 점을 설명하지 말고 리포트만 쓰세요.`
   }
   if (dates.length) lines.push(`- dates not in the facts: ${dates.join(', ')}`)
   if (clocks.length) lines.push(`- clock times not in the facts: ${clocks.join(', ')}`)
   if (cjk.length) lines.push(`- characters that are not allowed: ${cjk.join(', ')}`)
-  if (heads.length) lines.push(`- missing section headings: ${heads.join(', ')}`)
   return `Your draft had these problems:\n${lines.join('\n')}\nRewrite the whole report from the start under the same rules. Use only dates and clock times that appear in <year_facts>. Do not explain the changes — output only the report.`
 }

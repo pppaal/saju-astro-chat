@@ -1,6 +1,7 @@
 /**
  * 신년 리포트 생성 뒤 검사 — 본문 날짜·시각은 사실표에 있는 것만, 한자는 세운 한 번,
- * EN 에 한글 없음, ## 섹션 제목 모두. 원어·will·분량은 경고만. 로그 요약엔 날짜 문자열이 없다.
+ * EN 에 한글 없음. 원어·will·분량은 경고만. 로그 요약엔 날짜 문자열이 없다.
+ * (v2: 섹션 제목은 더 보지 않는다 — 구조는 reportSchema 가 JSON 으로 본다.)
  *
  * @vitest-environment node
  */
@@ -10,7 +11,6 @@ import {
   validateYearReport,
   yearReportRetryInstruction,
 } from '@/lib/destiny/yearReport/validate'
-import { yearReportSections, yearReportTitle } from '@/lib/prompts/yearReportPrompt'
 
 const FACTS = [
   '# 2027 YEAR REPORT FACTS · saju year 丁未 · every date is YYYY-MM-DD in America/New_York',
@@ -30,8 +30,7 @@ const INPUT = {
 }
 
 function report(body: string): string {
-  const heads = yearReportSections().map((s) => `## ${s.en}\n\nText.`)
-  return `# ${yearReportTitle('en')}\n\n${body}\n\n${heads.join('\n\n')}\n`
+  return `# A year of steady hands\n\n${body}\n`
 }
 
 describe('validateYearReport (en)', () => {
@@ -73,10 +72,9 @@ describe('validateYearReport (en)', () => {
     expect(validateYearReport(report('입춘 is Feb 3.'), INPUT).problems[0].kind).toBe('hangul')
   })
 
-  it('a missing ## section heading is a problem', () => {
-    const text = report('Feb 3.').replace('## Key dates', '## Dates')
-    const c = validateYearReport(text, INPUT)
-    expect(c.problems).toEqual([{ kind: 'heading', detail: 'Key dates' }])
+  it('section headings are no longer checked (v2 structure lives in the JSON schema)', () => {
+    const c = validateYearReport('Just one line on Feb 3.', INPUT)
+    expect(c.problems).toEqual([])
   })
 
   it('jargon, "will", ISO dates and length are warnings only', () => {
@@ -106,10 +104,7 @@ describe('validateYearReport (en)', () => {
 
 describe('validateYearReport (ko)', () => {
   const ko = { ...INPUT, lang: 'ko' as const }
-  const koReport = (body: string) =>
-    `# ${yearReportTitle('ko')}\n\n${body}\n\n${yearReportSections()
-      .map((s) => `## ${s.ko}\n\n글.`)
-      .join('\n\n')}\n`
+  const koReport = (body: string) => `# 꾸준한 손의 해\n\n${body}\n`
 
   it('Korean dates and 오전/오후 clocks are checked the same way', () => {
     expect(validateYearReport(koReport('2월 3일 오후 8시 46분에 바뀌어요.'), ko).ok).toBe(true)
