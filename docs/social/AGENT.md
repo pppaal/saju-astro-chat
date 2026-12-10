@@ -35,8 +35,10 @@ reached on Instagram, or per 1,000 views on Threads. A post under 100 reach (or 
 and is left out of a rate ranking, as is a row without the chosen metric (saves and reach exist
 only for Instagram posts collected with the full metric set).
 
-`boost_pick` reads stored metrics only. It picks the Instagram post with the best shares per 1,000
-reach (then likes per 1,000) among posts that reached at least 100 accounts, and returns a fixed
+`boost_pick` reads stored metrics only. Because it steers real ad money, its bar is higher than the
+learning rates': only Instagram posts that reached at least 500 accounts and got at least 3 shares
+count, and they are ranked by the 95 % Wilson lower bound of shares per 1,000 reach (then likes per
+1,000), so one or two lucky shares on a small post do not win. It returns a fixed
 suggested test: $5–10 a day for 3–5 days (at most $50), US ages 20–34 with astrology, tarot and
 horoscope interests, a link to `/free?utm_source=ig_paid&utm_medium=boost` tagged with the date
 and draft id, and stop rules (after 2 days: cost per link click over $1.00 or link CTR under 0.8 %;
@@ -245,7 +247,7 @@ re-measure them from the `usage` the API returns once the agent is live.
 | Comment/DM helper says `helper_cap`             | `SOCIAL_AGENT_HELPERS_PER_DAY` reached; it resets at midnight ET.                                     |
 | Comment helper says `sensitive_post`            | The pasted post shows crisis or self-harm signals; no brand comment is drafted (by design).           |
 | Comment helper says `no_options` / `invalid_dm` | Every draft failed the code checks. Try again, or write it in your own words.                         |
-| `boost_pick` says no post qualifies             | No Instagram post this week reached 100 accounts with reach collected. Wait for more data.            |
+| `boost_pick` says no post qualifies             | No Instagram post this week has reach ≥ 500 and 3+ shares. Wait for more data.                        |
 
 ## 9. Where things live
 

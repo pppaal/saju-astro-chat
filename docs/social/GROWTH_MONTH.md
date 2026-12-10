@@ -239,7 +239,8 @@ in code from stored numbers (`src/lib/social/weeklyBrief.ts`, no Claude call): b
 post per platform by shares per 1,000 reach (Threads: per 1,000 views; a weakest post must have
 been up 24 hours), link clicks this week vs last week (Threads account clicks + IG profile link
 taps, ±10 % = flat), the Threads follower change over 7 days, and the boost pick
-(`src/lib/social/boost.ts`: the best Instagram post this week and a suggested $5–10/day,
+(`src/lib/social/boost.ts`: among this week's Instagram posts with reach ≥ 500 and ≥ 3 shares, the
+one with the highest 95 % Wilson lower bound of shares per 1,000 reach, and a suggested $5–10/day,
 3–5 day test for US 20–34 astrology/tarot interests with a `/free?utm_source=ig_paid` link and
 stop rules). The boost pick is a recommendation only: no Ads API, no spend. The owner runs it by
 hand in Meta Ads Manager.

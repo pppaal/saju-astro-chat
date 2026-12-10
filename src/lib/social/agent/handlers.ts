@@ -804,6 +804,7 @@ const boostPickTool: Handler<'boost_pick'> = async (input, ctx) => {
         picked: false,
         reason: res.reason,
         min_reach: res.minReach,
+        min_shares: res.minShares,
         note: 'No Instagram post qualifies yet. Suggest waiting for more data instead of boosting.',
       },
       summaryKo: res.summaryKo[0] ?? '광고 후보 없음',
@@ -821,6 +822,7 @@ const boostPickTool: Handler<'boost_pick'> = async (input, ctx) => {
     shares: p.shares,
     saves: p.saves,
     shares_per_1k: p.sharesPer1k,
+    shares_per_1k_lower_bound: p.sharesPer1kLow,
     likes_per_1k: p.likesPer1k,
   })
   const plan = res.plan

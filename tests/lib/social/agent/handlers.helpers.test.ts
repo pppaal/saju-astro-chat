@@ -222,6 +222,7 @@ describe('boost_pick', () => {
       saves: 5,
       sharesPer1k: 12.5,
       likesPer1k: 62.5,
+      sharesPer1kLow: 5.8,
     }
     vi.mocked(findBoostPick).mockResolvedValue({
       ok: true,
@@ -247,7 +248,7 @@ describe('boost_pick', () => {
     expect(r.data).toMatchObject({
       picked: true,
       posts_compared: 3,
-      pick: { draft_id: 'd9', shares_per_1k: 12.5, reach: 640 },
+      pick: { draft_id: 'd9', shares_per_1k: 12.5, shares_per_1k_lower_bound: 5.8, reach: 640 },
       runner_up: null,
       suggested_test: {
         daily_budget_usd: '5-10',
@@ -263,15 +264,16 @@ describe('boost_pick', () => {
   it('no qualifying post ⇒ picked:false with the reason', async () => {
     vi.mocked(findBoostPick).mockResolvedValue({
       ok: false,
-      reason: 'reach_too_low',
+      reason: 'too_few_shares',
       considered: 0,
-      minReach: 100,
-      summaryKo: ['도달 100 이상인 인스타그램 게시물이 아직 없어'],
+      minReach: 500,
+      minShares: 3,
+      summaryKo: ['도달 500 이상 글 중 공유가 3회 이상인 글이 없어'],
     })
     const r = await run('boost_pick', { days: 14 })
     expect(r).toMatchObject({
       ok: true,
-      data: { picked: false, reason: 'reach_too_low', min_reach: 100 },
+      data: { picked: false, reason: 'too_few_shares', min_reach: 500, min_shares: 3 },
     })
   })
 })

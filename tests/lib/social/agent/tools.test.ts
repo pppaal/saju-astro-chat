@@ -48,7 +48,7 @@ const EXPECTED_NAMES = [
 // AGENT_TOOLS 를 의도적으로 바꿨다면 이 값도 바꾼다 (기존 대화는 prompt_changed 로 닫힌다).
 // 2026-12-10: 초안 도우미 3개(boost_pick·draft_creator_outreach·draft_human_comments)와
 // get_insights 지표(reach·saves·shares_per_1k·likes_per_1k)를 더해 다시 잰 값.
-const TOOLS_JSON_SHA256 = '0886e7e3b15acf1fe6897a1e1b2a3cfb39934132ddb3866173ac56085b3da359'
+const TOOLS_JSON_SHA256 = '449162aed3900a5af226e7d9662fc4aeb30cdd17ba06513ff49f616c1c178c05'
 
 type Schema = Record<string, unknown>
 

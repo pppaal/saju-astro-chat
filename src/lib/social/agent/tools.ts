@@ -78,7 +78,7 @@ function tool(
 export const AGENT_TOOLS: readonly ClaudeToolDefinition[] = deepFreeze([
   tool(
     'boost_pick',
-    "Pick this week's best Instagram post for a small paid boost test, from stored metrics: the highest shares per 1,000 accounts reached (then likes per 1,000) among posts that reached at least 100 accounts. Returns the post and a suggested test the owner runs by hand in Meta Ads Manager: $5-10 a day for 3-5 days, US ages 20-34 with astrology and tarot interests, a /free link tagged utm_source=ig_paid, and stop rules. Recommendation only: it creates no ads and spends nothing. Ad money is the owner's decision and is separate from the Claude budget.",
+    "Pick this week's best Instagram post for a small paid boost test, from stored metrics: among posts that reached at least 500 accounts and got at least 3 shares, the highest small-sample-adjusted share rate (95% Wilson lower bound of shares per 1,000 accounts reached; then likes per 1,000). Returns the post and a suggested test the owner runs by hand in Meta Ads Manager: $5-10 a day for 3-5 days, US ages 20-34 with astrology and tarot interests, a /free link tagged utm_source=ig_paid, and stop rules. Recommendation only: it creates no ads and spends nothing. Ad money is the owner's decision and is separate from the Claude budget.",
     {
       type: 'object',
       properties: {
