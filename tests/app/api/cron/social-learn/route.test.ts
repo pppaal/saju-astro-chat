@@ -1,5 +1,6 @@
 /**
- * /api/cron/social-learn — 보안(429/401), 실행 락(겹침 스킵·해제), 결과 전달, 예외 격리.
+ * /api/cron/social-learn — 보안(429/401), 실행 락(겹침 스킵·해제), 결과 전달, 예외 격리,
+ * 주간 브리핑(brief) 첨부 — 브리핑이 실패해도 학습 결과는 그대로 간다.
  * 학습 자체는 tests/lib/social/learn.test.ts 가 핀.
  */
 
@@ -17,13 +18,27 @@ vi.mock('@/lib/cache/redis-cache', () => ({
   cacheDel: vi.fn(async () => true),
 }))
 vi.mock('@/lib/social/learn', () => ({ runWeeklyLearning: vi.fn() }))
+vi.mock('@/lib/social/weeklyBrief', () => ({ buildWeeklyBrief: vi.fn() }))
 
 import { GET, POST, maxDuration } from '@/app/api/cron/social-learn/route'
 import { rateLimit } from '@/lib/rateLimit'
 import { cacheDel, cacheSetNx } from '@/lib/cache/redis-cache'
 import { runWeeklyLearning } from '@/lib/social/learn'
+import { buildWeeklyBrief } from '@/lib/social/weeklyBrief'
+import type { WeeklyBrief } from '@/lib/social/weeklyBrief'
 
 const SECRET = 'cron-secret-for-test'
+
+const BRIEF = {
+  linesKo: ['이번 주 지표가 붙은 글 12개'],
+  postsWithMetrics: 12,
+  boost: { ok: true },
+} as unknown as WeeklyBrief
+const BRIEF_OUT = {
+  linesKo: ['이번 주 지표가 붙은 글 12개'],
+  postsWithMetrics: 12,
+  boostPicked: true,
+}
 
 function req(auth?: string, method = 'GET') {
   return new NextRequest('http://localhost:3000/api/cron/social-learn', {
@@ -45,6 +60,7 @@ describe('/api/cron/social-learn', () => {
       usd: 0.14,
       bullets: 5,
     })
+    vi.mocked(buildWeeklyBrief).mockResolvedValue(BRIEF)
   })
   afterEach(() => {
     process.env = originalEnv
@@ -78,6 +94,7 @@ describe('/api/cron/social-learn', () => {
       posts: 24,
       usd: 0.14,
       bullets: 5,
+      brief: BRIEF_OUT,
     })
     expect(cacheSetNx).toHaveBeenCalledWith('social:lock:learn', expect.any(String), 290)
     expect(cacheDel).toHaveBeenCalledWith('social:lock:learn')
@@ -95,8 +112,29 @@ describe('/api/cron/social-learn', () => {
     vi.mocked(cacheSetNx).mockResolvedValueOnce(null)
     vi.mocked(runWeeklyLearning).mockResolvedValueOnce({ status: 'disabled', posts: 0, usd: 0 })
     const res = await GET(req(`Bearer ${SECRET}`))
-    expect(await res.json()).toEqual({ success: true, status: 'disabled', posts: 0, usd: 0 })
+    expect(await res.json()).toEqual({
+      success: true,
+      status: 'disabled',
+      posts: 0,
+      usd: 0,
+      brief: BRIEF_OUT,
+    })
     expect(cacheDel).not.toHaveBeenCalled()
+  })
+
+  it('still returns the learning result when the weekly brief fails', async () => {
+    vi.mocked(buildWeeklyBrief).mockRejectedValueOnce(new Error('redis down'))
+    const res = await GET(req(`Bearer ${SECRET}`))
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({
+      success: true,
+      status: 'stored',
+      posts: 24,
+      usd: 0.14,
+      bullets: 5,
+      brief: null,
+    })
+    expect(cacheDel).toHaveBeenCalledWith('social:lock:learn')
   })
 
   it('500 on an unexpected error, lock still released', async () => {

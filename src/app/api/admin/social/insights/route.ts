@@ -1,7 +1,9 @@
 // src/app/api/admin/social/insights/route.ts
 //
 // 소셜 성과 — GET: 전체(인덱스된 날짜) 요약 집계(저장된 metrics 만, 외부 호출
-// 없음). POST { date }: 그 날짜의 발행된 Threads 게시물 insights 를 API 로
+// 없음) + 최근 7일 게시물 지표 표(도달·저장·프로필 링크 탭·도달 대비 공유/좋아요, 공유율 순)
+// + Threads 계정 스냅샷 14일(팔로워·링크 클릭) + 주간 브리핑(weeklyBrief.ts). 전부 저장값
+// 읽기만 — Claude·Meta 호출 없음. POST { date }: 그 날짜의 발행된 게시물 insights 를 API 로
 // 재수집해 저장 후 갱신된 초안을 돌려준다.
 
 import { NextRequest } from 'next/server'
@@ -16,7 +18,15 @@ import {
 } from '@/lib/api/middleware'
 import { getDrafts, listDraftDates } from '@/lib/social/draftStore'
 import { insightsConfigured, refreshMetricsForDate, summarizeDrafts } from '@/lib/social/insights'
+import { recentSocialDayKeys } from '@/lib/social/dayKey'
+import { collectLearningRows, compareByRates } from '@/lib/social/learn'
+import { readThreadsAccountSnapshots } from '@/lib/social/threadsAccount'
+import { buildWeeklyBrief, BRIEF_DAYS } from '@/lib/social/weeklyBrief'
 import { logger } from '@/lib/logger'
+
+/** 최근 게시물 지표 표 — 최대 행 수 */
+const RECENT_POSTS_MAX = 20
+const ACCOUNT_DAYS = 14
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -29,7 +39,28 @@ export const GET = withApiMiddleware(
       dates.map(async (date) => ({ date, drafts: await getDrafts(date) }))
     )
     const summary = summarizeDrafts(all)
-    return apiSuccess({ summary, insightsConfigured: insightsConfigured() })
+    const now = new Date()
+    const recent = new Set(recentSocialDayKeys(BRIEF_DAYS, now))
+    const recentPosts = collectLearningRows(all.filter((d) => recent.has(d.date)))
+      .sort(compareByRates)
+      .slice(0, RECENT_POSTS_MAX)
+    // 브리핑·계정 표는 덤 — 실패해도 요약은 보여 준다.
+    const [threadsAccount, brief] = await Promise.all([
+      readThreadsAccountSnapshots(ACCOUNT_DAYS, now).catch(() => []),
+      buildWeeklyBrief(now).catch((error: unknown) => {
+        logger.warn('[admin/social/insights] weekly brief failed', {
+          error: error instanceof Error ? error.message : 'unknown',
+        })
+        return null
+      }),
+    ])
+    return apiSuccess({
+      summary,
+      insightsConfigured: insightsConfigured(),
+      recentPosts,
+      threadsAccount,
+      brief,
+    })
   },
   createAdminGuard({ route: 'admin/social/insights' })
 )
