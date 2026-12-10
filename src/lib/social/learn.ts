@@ -660,10 +660,6 @@ export function renderPlaybookBlock(pb: SocialPlaybook | null): string {
 // ── 주간 실행 ────────────────────────────────────────────────────────────────
 
 /**
- * 주간 학습 1회. 순서: 킬 스위치 → 14일 게시물 표 → (< 10건이면 스킵) → 직전 플레이북이
- * 20시간 이내면 스킵 → Claude 1회(social.learn) → 검증 → 저장(TTL 14일).
- */
-/**
  * 셀프 링크 댓글 2주 테스트 — 링크 단 날 vs 안 단 날의 첫 Threads 글 중앙값 두 줄(두 그룹 모두
  * 2일 이상일 때만). 기록을 읽지 못하면 빈 배열(학습은 그대로).
  */
@@ -680,6 +676,10 @@ async function selfLinkGroupLines(
   }
 }
 
+/**
+ * 주간 학습 1회. 순서: 킬 스위치 → 14일 게시물 표 → (< 10건이면 스킵) → 직전 플레이북이
+ * 20시간 이내면 스킵 → Claude 1회(social.learn) → 검증 → 저장(TTL 14일).
+ */
 export async function runWeeklyLearning(
   now: Date = new Date(),
   opts: { deadlineMs?: number } = {}

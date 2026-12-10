@@ -434,6 +434,9 @@ daily-rotating anonymous visitor hash is unchanged.
 - Links on public share pages (`/r/…`) and the QR codes on share images carry
   `utm_source=share&utm_medium=<surface>` (for example `tarot`, `compatibility`, `tarot-qr`), so
   visits that come through a shared result show under 기타 and in the tag list.
+- The boost pick's link (`/free?utm_source=ig_paid&utm_medium=boost`, §7) shows in the tag list
+  as `ig_paid / boost`. A paid visit opened inside the Instagram app counts under Instagram (the
+  in-app signal wins); one opened elsewhere counts under 기타.
 - New columns ship in migration `20261210071500_pageview_utm_inapp`; the build-time
   schema-verify and the admin visitors page add them if the migration was phantom-applied, and
   until then the beacon records visits without the source fields.
