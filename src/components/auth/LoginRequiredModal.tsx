@@ -62,6 +62,10 @@ export default function LoginRequiredModal({
 
   if (!isOpen || !mounted) {return null}
 
+  // 로그인 후 돌아올 곳 — 쿼리까지 그대로(구글·이메일 코드 공통). pathname 만 쓰면
+  // ?persons=… 같은 쿼리가 빠져 로그인 뒤 같은 화면으로 못 돌아온다.
+  const currentUrl = `${window.location.pathname}${window.location.search}` || pathname
+
   // createPortal — 부모 트리의 transform/filter 가 position:fixed 의 컨테이닝
   // 블록을 viewport 가 아닌 부모로 바꿔 모달이 화면 밖에 mount 되던 회귀 차단.
   return createPortal(
@@ -141,7 +145,7 @@ export default function LoginRequiredModal({
         <div className="mt-5">
           <GoogleLoginPanel
             locale={normalizedLocale}
-            callbackUrl={callbackUrl || pathname}
+            callbackUrl={callbackUrl || currentUrl}
             providersReady={providersReady}
             variant="light"
           />

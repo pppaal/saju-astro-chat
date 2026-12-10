@@ -9,6 +9,8 @@ import { signalLoginIntent } from '@/lib/auth/loginIntent'
 import { isStandalonePWA } from '@/lib/auth/detectPWA'
 import { useI18n } from '@/i18n/I18nProvider'
 import { copyToClipboard } from '@/lib/utils/clipboard'
+import { EMAIL_CODE_PROVIDER_ID } from '@/lib/auth/emailCode/config'
+import EmailCodeLogin from './EmailCodeLogin'
 
 interface GoogleLoginPanelProps {
   locale: 'ko' | 'en'
@@ -33,17 +35,23 @@ interface GoogleLoginPanelProps {
 // 영향 없다(로그인 UI 진입점만 사라짐).
 const HIDE_KAKAO_LOGIN = true
 
-// 카카오 provider 활성 여부(KAKAO_CLIENT_ID/SECRET)는 서버 env 로만 결정되므로
-// 클라는 /api/auth/providers 를 조회해 알아낸다. 모듈 레벨 캐시로 드로어/모달이
-// 여러 번 열려도 fetch 는 페이지 로드당 1회.
-let kakaoEnabledCache: Promise<boolean> | null = null
-function isKakaoEnabled(): Promise<boolean> {
-  if (!kakaoEnabledCache) {
-    kakaoEnabledCache = getProviders()
-      .then((p) => Boolean(p?.kakao))
-      .catch(() => false)
+// 카카오·이메일 코드 provider 활성 여부(KAKAO_CLIENT_ID/SECRET, AUTH_EMAIL_CODE 등)는
+// 서버 env 로만 결정되므로 클라는 /api/auth/providers 를 조회해 알아낸다. 모듈 레벨
+// 캐시로 드로어/모달이 여러 번 열려도 fetch 는 페이지 로드당 1회(실패하면 다음에 재시도).
+type ProviderFlags = { kakao: boolean; emailCode: boolean }
+let providerFlagsCache: Promise<ProviderFlags> | null = null
+function loadProviderFlags(): Promise<ProviderFlags> {
+  if (!providerFlagsCache) {
+    // Promise.resolve().then — getProviders 가 동기로 throw 해도 렌더를 깨지 않고 "없음" 처리.
+    providerFlagsCache = Promise.resolve()
+      .then(() => getProviders())
+      .then((p) => ({ kakao: Boolean(p?.kakao), emailCode: Boolean(p?.[EMAIL_CODE_PROVIDER_ID]) }))
+      .catch(() => {
+        providerFlagsCache = null
+        return { kakao: false, emailCode: false }
+      })
   }
-  return kakaoEnabledCache
+  return providerFlagsCache
 }
 
 const KakaoIcon = () => (
@@ -104,24 +112,39 @@ export default function GoogleLoginPanel({
   const [copied, setCopied] = useState(false)
   // 카카오 버튼 노출 여부 — env 미설정 배포에서는 조용히 구글 단독으로 남는다.
   const [kakaoAvailable, setKakaoAvailable] = useState(false)
+  // 이메일 6자리 코드 로그인 — 서버에 'email-code' provider 가 있을 때만(기본 꺼짐).
+  const [emailAvailable, setEmailAvailable] = useState(false)
   useEffect(() => {
     const blockedWebview = isInAppBrowser()
     setInApp(blockedWebview)
-    // 이 패널은 로그인 버튼·로그인이 필요한 구매/기능 클릭·/auth/signin 에서만
-    // 열린다 → 인앱이면 지금이 상단 "외부 브라우저로 열기" 배너를 띄울 때다.
-    // (배너는 페이지 진입만으로는 뜨지 않는다 — InAppBrowserNotice 참고.)
-    if (blockedWebview) signalLoginIntent({ source: 'panel' })
     setPwa(isStandalonePWA())
     let mounted = true
-    if (!HIDE_KAKAO_LOGIN) {
-      void isKakaoEnabled().then((enabled) => {
-        if (mounted) setKakaoAvailable(enabled)
-      })
-    }
+    void loadProviderFlags().then((flags) => {
+      if (!mounted) return
+      if (!HIDE_KAKAO_LOGIN) setKakaoAvailable(flags.kakao)
+      setEmailAvailable(flags.emailCode)
+      // 이 패널은 로그인 버튼·로그인이 필요한 구매/기능 클릭·/auth/signin 에서만
+      // 열린다 → 인앱이면 지금이 상단 "외부 브라우저로 열기" 배너를 띄울 때다.
+      // (배너는 페이지 진입만으로는 뜨지 않는다 — InAppBrowserNotice 참고.)
+      // 단 이메일 로그인이 켜져 있으면 띄우지 않는다 — 이 앱 안에서 로그인할 수 있으니
+      // 밖으로 내보내지 않는다(밖으로 나가면 생년월일·질문이 사라진다). 구글 버튼을
+      // 직접 누르면 그때는 아래 handleSignIn 이 배너를 띄운다.
+      if (blockedWebview && !flags.emailCode) signalLoginIntent({ source: 'panel' })
+    })
     return () => {
       mounted = false
     }
   }, [])
+
+  // 이메일 코드 요청/확인 전 약관 동의 확인(구글 버튼과 같은 규칙).
+  const requireConsent = () => {
+    if (agreed) return true
+    setShowWarn(true)
+    return false
+  }
+
+  // 인앱 브라우저 + 이메일 로그인 가능 → 이메일이 주 로그인 수단, 구글('브라우저로 열기')은 보조.
+  const emailFirst = inApp && emailAvailable
 
   // 인앱 브라우저면 외부 브라우저로 점프시킨다. 카톡/안드로이드는 자동
   // 리다이렉트('redirected'), iOS 인스타/페북은 자동 불가라 링크 복사 +
@@ -170,6 +193,58 @@ export default function GoogleLoginPanel({
     ? 'mt-2 inline-flex items-center rounded-md border border-amber-400/60 px-2 py-1 text-[11px] font-medium text-amber-800 hover:bg-amber-100'
     : 'mt-2 inline-flex items-center rounded-md border border-amber-300/40 px-2 py-1 text-[11px] font-medium text-amber-100 hover:bg-amber-400/15'
 
+  // 인앱 브라우저 경고(구글 차단 + 외부 브라우저로 열기). 이메일 로그인이 주 수단이면
+  // 구글 버튼 아래(보조)로, 아니면 예전처럼 맨 위에 둔다.
+  const inAppWarning = (
+    <div
+      data-testid="inapp-browser-warning"
+      role={emailFirst ? undefined : 'alert'}
+      className={warnBoxClass}
+    >
+      <p className="font-medium">
+        {t('auth.inAppBrowserBlockedTitle', 'Google sign-in is blocked in this view.')}
+      </p>
+      <p className={warnSubClass}>
+        {t(
+          'auth.inAppBrowserBlockedGuide',
+          'Open this page in Chrome or Safari (via the top-right menu → "Open in browser") to continue.'
+        )}
+      </p>
+      <button type="button" onClick={handleOpenExternal} className={warnBtnClass}>
+        {t('auth.openInBrowser', 'Open in browser')}
+      </button>
+      {copied && (
+        <span className="ml-2 text-[11px] font-medium opacity-85">
+          {t('common.copied', 'Copied')}
+        </span>
+      )}
+    </div>
+  )
+
+  const emailLogin = emailAvailable ? (
+    <EmailCodeLogin
+      locale={locale}
+      callbackUrl={callbackUrl}
+      variant={variant}
+      primary={emailFirst}
+      requireConsent={requireConsent}
+    />
+  ) : null
+
+  const orDivider = (
+    <div
+      className={
+        'flex items-center gap-3 text-[11px] uppercase tracking-wide ' +
+        (isLight ? 'text-stone-400' : 'text-white/45')
+      }
+      aria-hidden="true"
+    >
+      <span className={'h-px flex-1 ' + (isLight ? 'bg-stone-300' : 'bg-white/15')} />
+      {isKo ? '또는' : 'or'}
+      <span className={'h-px flex-1 ' + (isLight ? 'bg-stone-300' : 'bg-white/15')} />
+    </div>
+  )
+
   return (
     <div
       id={panelId}
@@ -196,27 +271,7 @@ export default function GoogleLoginPanel({
         </div>
       )}
 
-      {inApp && (
-        <div data-testid="inapp-browser-warning" role="alert" className={warnBoxClass}>
-          <p className="font-medium">
-            {t('auth.inAppBrowserBlockedTitle', 'Google sign-in is blocked in this view.')}
-          </p>
-          <p className={warnSubClass}>
-            {t(
-              'auth.inAppBrowserBlockedGuide',
-              'Open this page in Chrome or Safari (via the top-right menu → "Open in browser") to continue.'
-            )}
-          </p>
-          <button type="button" onClick={handleOpenExternal} className={warnBtnClass}>
-            {t('auth.openInBrowser', 'Open in browser')}
-          </button>
-          {copied && (
-            <span className="ml-2 text-[11px] font-medium opacity-85">
-              {t('common.copied', 'Copied')}
-            </span>
-          )}
-        </div>
-      )}
+      {inApp && !emailFirst && inAppWarning}
 
       {/* PWA (홈 화면 추가 앱) 사용자 — OAuth callback 이 외부 브라우저로
           빠지면 PWA 안으로 못 돌아오는 케이스가 있다. 미리 안내 + 브라우저
@@ -336,6 +391,10 @@ export default function GoogleLoginPanel({
         </p>
       )}
 
+      {/* 인앱 + 이메일 로그인 가능: 이메일이 먼저(이 앱 안에서 끝남), 구글은 보조. */}
+      {emailFirst && emailLogin}
+      {emailFirst && orDivider}
+
       {/* Google 버튼 — disabled 외관 대신 항상 활성. 미동의 시 클릭하면 위 체크박스가
           빨갛게 강조되고 안내 텍스트가 뜨므로 사용자가 다음 행동을 즉시 알 수 있음. */}
       <button
@@ -361,6 +420,12 @@ export default function GoogleLoginPanel({
           {isKo ? '카카오로 로그인' : 'Continue with Kakao'}
         </button>
       )}
+
+      {emailFirst && inAppWarning}
+
+      {/* 일반 브라우저: 구글이 먼저, 이메일은 "이메일로 계속하기"로 접혀 있다. */}
+      {!emailFirst && emailLogin && orDivider}
+      {!emailFirst && emailLogin}
     </div>
   )
 }
