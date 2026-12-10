@@ -434,15 +434,29 @@ describe('subjects are unchanged (pinned snapshot from the pre-change code)', ()
       const astro = subs[SOCIAL_CATEGORIES.indexOf('astrology')]
       expect(astro.keywordsEn).not.toContain('natal chart')
       expect(astro.keywordsEn).not.toContain('transits')
-      const restored = subs.map((sub, i) =>
-        SOCIAL_CATEGORIES[i] === 'astrology'
+      // 두 번째 의도된 변경(엔진 사실 영어화): 사주·캘린더에 천간·지지 관계 줄, 캘린더 영어
+      // 타이밍 판정("Earth day: good for …" ← 예전 "Earth day energy"), 띠운세 tagsEn.
+      // 이것들도 되돌리면 옛 스냅샷과 같아야 한다(다른 소재 드리프트 없음).
+      const undoEngineFacts = (sub: (typeof subs)[number], category: string) => {
+        const rest = { ...sub }
+        delete rest.tagsEn
+        const keywordsEn = sub.keywordsEn
+          .filter((k) => !k.startsWith('stem-branch relation:'))
+          .map((k) =>
+            category === 'calendar' ? k.replace(/^(\w+) day: good for .+$/, '$1 day energy') : k
+          )
+        return { ...rest, keywordsEn }
+      }
+      const restored = subs.map((raw, i) => {
+        const sub = undoEngineFacts(raw, SOCIAL_CATEGORIES[i])
+        return SOCIAL_CATEGORIES[i] === 'astrology'
           ? {
               ...sub,
               keywordsKo: [...sub.keywordsKo, '출생차트', '트랜짓'],
               keywordsEn: [...sub.keywordsEn, 'natal chart', 'transits'],
             }
           : sub
-      )
+      })
       expect(createHash('sha256').update(JSON.stringify(restored)).digest('hex')).toBe(pin.hash)
     })
   }
@@ -450,7 +464,8 @@ describe('subjects are unchanged (pinned snapshot from the pre-change code)', ()
 
 describe('template copy', () => {
   it('passes the same deterministic validator for every category', () => {
-    for (const date of ['2026-07-20', '2026-12-09', '2027-01-01']) {
+    // validateCandidate 는 참여 유도 금지(send this to·save this·tag a…)와 IG 3~5 태그도 본다.
+    for (const date of ['2026-07-20', '2026-12-09', '2026-12-10', '2027-01-01']) {
       for (const c of SOCIAL_CATEGORIES) {
         const subject = subjectFor(c, date)
         const copy = buildTemplateCopy(c, subject, ctaUrlFor(c, subject))
@@ -459,5 +474,26 @@ describe('template copy', () => {
         expect(copy.youtube.script).toContain(ctaUrlFor(c, subject))
       }
     }
+  })
+
+  it('IG tags: 3–5, no #koreanastrology on tarot, zodiac carries #yearofthe<animal>', () => {
+    for (const date of ['2026-07-20', '2026-12-10']) {
+      for (const c of SOCIAL_CATEGORIES) {
+        const subject = subjectFor(c, date)
+        const tags = buildTemplateCopy(c, subject, ctaUrlFor(c, subject)).instagram.hashtags
+        expect(tags.length).toBeGreaterThanOrEqual(3)
+        expect(tags.length).toBeLessThanOrEqual(5)
+        if (c === 'tarot') expect(tags).not.toContain('#koreanastrology')
+        else expect(tags).toContain('#koreanastrology')
+      }
+    }
+    const zodiac = subjectFor('zodiac', '2026-12-10')
+    expect(zodiac.tagsEn).toEqual([expect.stringMatching(/^#yearofthe[a-z]+$/)])
+    expect(buildTemplateCopy('zodiac', zodiac, 'x').instagram.hashtags).toEqual([
+      '#chinesezodiac',
+      '#koreanastrology',
+      '#saju',
+      zodiac.tagsEn![0],
+    ])
   })
 })

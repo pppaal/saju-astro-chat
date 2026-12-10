@@ -56,12 +56,12 @@ function good(over: Partial<DraftCandidate> = {}): DraftCandidate {
     hook: 'Water-Snake day: you already know what you want.',
     instagram: {
       caption:
-        'You reread that text three times before sending it.\nOn a Water-Snake day (癸巳), that pause is the point.\nSave this for the next time you rush a reply.',
+        'You reread that text three times before sending it.\nOn a Water-Snake day (癸巳), that pause is the point.\nGive the next reply one extra beat.',
       hashtags: ['#koreanastrology', '#saju', '#astrology', '#dailyhoroscope', '#horoscope'],
     },
     threads: {
       caption:
-        "water-snake day.\nyou already drafted the reply. you just haven't sent it.\nsend this to the friend who overthinks every text.",
+        "water-snake day.\nyou already drafted the reply. you just haven't sent it.\nsend it now or sleep on it?",
       hashtags: ['#koreanastrology'],
     },
     youtube: {
@@ -146,23 +146,25 @@ describe('validateCandidate', () => {
     )
   })
 
-  it('IG hashtags 5–8 incl. #koreanastrology; Threads ≤ 1', () => {
+  it('IG hashtags 3–5 incl. #koreanastrology (except tarot); Threads ≤ 1', () => {
     const c = good()
-    const four = { ...c, instagram: { ...c.instagram, hashtags: c.instagram.hashtags.slice(0, 4) } }
-    expect(problemsOf(four)).toContain('ig_hashtag_count')
-    const nine = {
-      ...c,
-      instagram: {
-        ...c.instagram,
-        hashtags: [...c.instagram.hashtags, '#a', '#b', '#c', '#d'],
-      },
-    }
-    expect(problemsOf(nine)).toContain('ig_hashtag_count')
-    const noBrand = {
-      ...c,
-      instagram: { ...c.instagram, hashtags: ['#saju', '#astrology', '#a', '#b', '#c'] },
-    }
+    const withTags = (hashtags: string[]) => ({ ...c, instagram: { ...c.instagram, hashtags } })
+    expect(problemsOf(withTags(c.instagram.hashtags.slice(0, 2)))).toContain('ig_hashtag_count')
+    expect(problemsOf(withTags(c.instagram.hashtags.slice(0, 3)))).not.toContain('ig_hashtag_count')
+    expect(problemsOf(withTags(c.instagram.hashtags.slice(0, 5)))).not.toContain('ig_hashtag_count')
+    // 6개부터 실패 — 예전 5~8 규칙의 6·7개(오늘 밤 초안)도 이제 거절.
+    expect(problemsOf(withTags([...c.instagram.hashtags, '#a']))).toContain('ig_hashtag_count')
+    expect(problemsOf(withTags([...c.instagram.hashtags, '#a', '#b']))).toContain(
+      'ig_hashtag_count'
+    )
+    const noBrand = withTags(['#saju', '#astrology', '#a', '#b', '#c'])
     expect(problemsOf(noBrand)).toContain('ig_missing_brand_tag')
+    // 타로 포스트(#tarot)는 브랜드 태그가 필요 없다.
+    const tarot = withTags(['#tarot', '#dailytarot', '#threeofcups'])
+    expect(problemsOf(tarot)).not.toContain('ig_missing_brand_tag')
+    expect(problemsOf(withTags(['#Tarot', '#tarotreading', '#dailytarot']))).not.toContain(
+      'ig_missing_brand_tag'
+    )
     const brandUpper = {
       ...c,
       instagram: { ...c.instagram, hashtags: ['#KoreanAstrology', '#astrology', '#a', '#b', '#c'] },
@@ -246,6 +248,25 @@ describe('validateCandidate', () => {
       'Water-Snake day: Rat and Ox are a perfect match.',
       'banned:zodiac_animal_compat',
     ],
+    // 참여 유도 미끼 + 템플릿 말버릇(오늘 밤 초안 감사).
+    ['tag a friend', 'Water-Snake day. Tag a friend who needs this.', 'banned:tag_ask'],
+    ['tag the', 'Water-Snake day. tag the one who overthinks.', 'banned:tag_ask'],
+    ['tag your', 'Water-Snake day. Tag your Snake-year friend.', 'banned:tag_ask'],
+    ['tag someone', 'Water-Snake day. tag someone who rests.', 'banned:tag_ask'],
+    ['quietly like', 'water-snake day. if this stung, just quietly like.', 'banned:quietly_like'],
+    ['comment yes', 'Water-Snake day. Comment YES if this is you.', 'banned:comment_ask'],
+    ['comment below', 'Water-Snake day. comment below.', 'banned:comment_ask'],
+    ['we see you', 'Water-Snake day. we see you, overthinkers.', 'banned:we_see_you'],
+    ['we saw it', 'Water-Snake day. we saw it.', 'banned:we_see_you'],
+    ['we saw you', 'Water-Snake day. We saw you reread it.', 'banned:we_see_you'],
+    ["we've all seen it", "Water-Snake day. we've all seen it.", 'banned:we_all_seen_it'],
+    ['we’ve all seen it', 'Water-Snake day. we’ve all seen it.', 'banned:we_all_seen_it'],
+    [
+      'send this to',
+      'Water-Snake day. Send this to the friend who overthinks.',
+      'banned:send_this_to',
+    ],
+    ['save this', 'Water-Snake day. Save this for later.', 'banned:save_this'],
   ])('bans %s', (_name, caption, code) => {
     expect(problemsOf(withIg(caption))).toContain(code)
   })
@@ -285,6 +306,21 @@ describe('validateCandidate', () => {
     expect(
       bannedHits(
         'born in a Horse year? today is the day to ask that favor. 3 signs you need rest. list of 3.'
+      )
+    ).toEqual([])
+    // 비슷하지만 요청이 아닌 문장 — 오탐 없음.
+    expect(
+      bannedHits(
+        [
+          'free reading — link in bio',
+          "who's yours?",
+          'we see your point, and the Earth stem does too.',
+          'save money, not face: an Earth day is for contracts.',
+          'send the email after lunch.',
+          'the comment you almost made can wait.',
+          'a price tag on your time.',
+          'fire or water?',
+        ].join('\n')
       )
     ).toEqual([])
   })

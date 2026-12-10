@@ -72,6 +72,10 @@ export function parseCandidate(raw: unknown): DraftCandidate | null {
 export const HOOK_MAX_CHARS = 60
 export const THREADS_MAX_CHARS = 420
 export const BRAND_TAG = '#koreanastrology'
+/** IG 해시태그 개수 — IG 는 2025-12 부터 게시물당 5개 상한. 발행 시점에도 5개로 자른다. */
+export const IG_HASHTAGS_MIN = 3
+export const IG_HASHTAGS_MAX = 5
+const TAROT_TAG = '#tarot'
 
 /** URL 또는 맨 도메인 — IG/Threads 본문엔 금지(링크는 프로필에서만). 일반형 — ./publicTextRules. */
 export { URL_OR_DOMAIN_RE }
@@ -83,6 +87,15 @@ const BANNED: Array<{ name: string; re: RegExp }> = [
   { name: 'heres_the_secret', re: /\bhere['’]?s the secret\b/i },
   { name: 'ready_to_find_out', re: /\bready to find out\b/i },
   { name: 'doom', re: /\b(curse|cursed|doomed|disaster)\b/i },
+  // 참여 유도 미끼(engagement bait) — 좋아요·태그·댓글·보내기·저장 요청. Meta 가 도달을 누른다.
+  { name: 'tag_ask', re: /\btag (the|a|your|someone|a friend)\b/i },
+  { name: 'quietly_like', re: /\bquietly like\b/i },
+  { name: 'comment_ask', re: /\bcomment (yes|below)\b/i },
+  { name: 'send_this_to', re: /\bsend this to\b/i },
+  { name: 'save_this', re: /\bsave this\b/i },
+  // 템플릿 말버릇 — 매일 같은 틀이 피드를 기계처럼 보이게 한다.
+  { name: 'we_see_you', re: /\bwe (see|saw) (you|it)\b/i },
+  { name: 'we_all_seen_it', re: /\bwe['’]ve all seen it\b/i },
   // 지어낸 숫자/사회적 증거 — "93%", "10,000 readers", "thousands of followers".
   {
     name: 'social_proof',
@@ -240,8 +253,14 @@ export function validateCandidate(
   }
 
   const igTags = c.instagram.hashtags
-  if (igTags.length < 5 || igTags.length > 8) problems.push('ig_hashtag_count')
-  if (!igTags.some((t) => t.toLowerCase() === BRAND_TAG)) problems.push('ig_missing_brand_tag')
+  if (igTags.length < IG_HASHTAGS_MIN || igTags.length > IG_HASHTAGS_MAX) {
+    problems.push('ig_hashtag_count')
+  }
+  // 브랜드 태그는 타로가 아닐 때만 필수 — 타로 포스트엔 붙이지 않는다(발행 시점에도 뺀다).
+  const igLower = igTags.map((t) => t.toLowerCase())
+  if (!igLower.includes(TAROT_TAG) && !igLower.includes(BRAND_TAG)) {
+    problems.push('ig_missing_brand_tag')
+  }
   if (c.threads.hashtags.length > 1) problems.push('threads_hashtag_count')
   if ([...c.threads.caption].length > THREADS_MAX_CHARS) problems.push('threads_too_long')
 
@@ -278,10 +297,11 @@ export const JUDGE_SYSTEM_PROMPT = [
   'Score each platform out of 10 with this rubric:',
   '- Hook specificity (0-3): one concrete, scroll-stopping detail beats a generic or fortune-cookie line. The hook must be a complete sentence within 60 characters.',
   '- Concrete engine detail used verbatim (0-2): the day pillar, card, sign, element or animal from <subject> appears as given, not paraphrased into something vaguer.',
-  '- Platform tone (0-2): Instagram = warm, 2-4 short sentences, a line break every 1-2 sentences, ends with a save-worthy line or one light question. Threads = lowercase, blunt-but-kind call-out, short, one share trigger or one question (not both).',
-  '- Brand rules (0-1): no doom or fear, no mockery, no commands, no fake social proof (invented numbers, statistics, testimonials), never asks for birth dates or other personal data.',
-  '- Hashtag discipline (0-1): Instagram 5-8 real, on-topic tags including #koreanastrology, no invented compound tags; Threads 0-1.',
-  '- If a platform\'s text contains a URL or domain, or a banned cliché ("literally", "plot twist", "here\'s the secret", "ready to find out"), that platform scores 0.',
+  "- Platform tone (0-2): Instagram = warm, 2-4 short sentences, a line break every 1-2 sentences, ends with one practical takeaway or one light question. Threads = lowercase, blunt but on the reader's side, specific, never mocking, short, ends with one genuine opinion question.",
+  '- Brand rules (0-1): no doom or fear, no mockery, no commands, no fake social proof (invented numbers, statistics, testimonials), never asks for birth dates or other personal data, never asks readers to like, share, send, save, tag or comment.',
+  '- Hashtag discipline (0-1): Instagram 3-5 real, on-topic tags (#koreanastrology except on tarot), no invented compound tags; Threads 0-1.',
+  '- Engine facts: a post that calls a supportive stem-branch relation a clash, tug-of-war or push-and-pull gets 0 for engine detail.',
+  '- If a platform\'s text contains a URL or domain, a banned cliché ("literally", "plot twist", "here\'s the secret", "ready to find out"), engagement bait ("send this to", "save this", "tag a friend", "quietly like", "comment below") or a template tic ("we see you", "we saw it", "we\'ve all seen it", "has a name", "that wasn\'t X. that was Y."), that platform scores 0.',
   'Pick exactly one winner per platform, using only the candidate numbers listed in the user message. The two winners may differ.',
   'Output ONLY this JSON:',
   '{"instagram":{"winner":1,"score":8},"threads":{"winner":2,"score":7},"rationale":"one short sentence (max 200 characters)"}',

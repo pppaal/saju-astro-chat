@@ -17,7 +17,7 @@ function candidate(over: Partial<DraftCandidate> = {}): DraftCandidate {
   return {
     hook: 'A Water-Snake day rewards slow, quiet moves',
     instagram: {
-      caption: 'The Water Snake day favors patience. Save this for your next big decision.',
+      caption: 'The Water Snake day favors patience. Give your next big decision one more night.',
       hashtags: ['#koreanastrology', '#saju', '#astrology', '#horoscope', '#dailyhoroscope'],
     },
     threads: { caption: 'Water Snake energy today: go slow, win anyway.', hashtags: [] },

@@ -24,9 +24,10 @@ export function templateFallbackEnabled(): boolean {
   return v === 'on' || v === 'true' || v === '1'
 }
 
-// 실제 검색되는 기존 태그만(생성 프롬프트의 카테고리 앵커와 같은 계열), 5개 고정.
+// 실제 검색되는 기존 태그만(생성 프롬프트의 카테고리 앵커와 같은 계열), 3~5개(IG 상한 5).
+// 타로엔 #koreanastrology 를 붙이지 않는다. 띠운세는 소재 태그(#yearofthe…)를 뒤에 붙인다.
 const TEMPLATE_TAGS: Record<SocialCategory, string[]> = {
-  tarot: ['#tarot', '#dailytarot', '#tarotreading', '#tarotcards', '#koreanastrology'],
+  tarot: ['#tarot', '#dailytarot', '#tarotreading', '#tarotcards'],
   saju: ['#koreanastrology', '#saju', '#astrology', '#dailyhoroscope', '#horoscope'],
   astrology: ['#astrology', '#horoscope', '#zodiacsigns', '#dailyhoroscope', '#koreanastrology'],
   compatibility: [
@@ -37,7 +38,7 @@ const TEMPLATE_TAGS: Record<SocialCategory, string[]> = {
     '#koreanastrology',
   ],
   calendar: ['#astrology', '#dailyhoroscope', '#horoscope', '#zodiacsigns', '#koreanastrology'],
-  zodiac: ['#chinesezodiac', '#zodiacsigns', '#dailyhoroscope', '#horoscope', '#koreanastrology'],
+  zodiac: ['#chinesezodiac', '#koreanastrology', '#saju'],
 }
 
 function capitalize(s: string): string {
@@ -70,7 +71,7 @@ export function templateHook(nameEn: string): string {
 /** 템플릿 카피(후보와 같은 모양) — 검증 함수를 그대로 통과하도록 만든다. */
 export function buildTemplateCopy(
   category: SocialCategory,
-  subject: Pick<Subject, 'nameEn' | 'keywordsEn'>,
+  subject: Pick<Subject, 'nameEn' | 'keywordsEn' | 'tagsEn'>,
   ctaUrl: string
 ): DraftCandidate {
   const hook = templateHook(subject.nameEn)
@@ -100,7 +101,10 @@ export function buildTemplateCopy(
     .join(' ')
   return {
     hook,
-    instagram: { caption: igCaption, hashtags: [...TEMPLATE_TAGS[category]] },
+    instagram: {
+      caption: igCaption,
+      hashtags: [...TEMPLATE_TAGS[category], ...(subject.tagsEn ?? [])].slice(0, 5),
+    },
     threads: { caption: threadsCaption, hashtags: ['#koreanastrology'] },
     youtube: { caption: clampChars(subject.nameEn, 90), script, hashtags: ['#Shorts'] },
   }

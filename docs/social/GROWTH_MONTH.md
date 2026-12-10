@@ -221,6 +221,12 @@ cannot classify, are flagged for the admin, never answered); "link in bio" appea
 most about 1 in 4 replies and the same reply text is never posted twice on one platform in a
 day; posts and visuals never name planets, houses, aspects or transits (no planetary
 positions are computed for social) and visuals never predict ("you will / you'll"); zodiac-animal pair compatibility is never a topic; no URLs or bare
-domains in Instagram or Threads bodies ("link in bio" instead); visuals contain no people,
+domains in Instagram or Threads bodies (the bio link is named only when a post promises a
+concrete free thing); no engagement bait ("send this to", "save this", "tag a friend",
+"quietly like", "comment below") and no template tics ("we see you", "we saw it", "we've all
+seen it"); Instagram carries 3–5 real hashtags (#koreanastrology except on tarot, and publish
+trims any stored draft to 5); Threads gets a fixed topic per category (Tarot, Astrology,
+Chinese Zodiac, Relationships) instead of the model's tag; published card images are JPEG
+(tarot card art is swapped for the branded card); visuals contain no people,
 faces, logos or brand marks; publishing is idempotent (per-draft lock + durable publish
 marker).

@@ -40,7 +40,7 @@ const EXPECTED_NAMES = [
 ]
 
 // AGENT_TOOLS 를 의도적으로 바꿨다면 이 값도 바꾼다 (기존 대화는 prompt_changed 로 닫힌다).
-const TOOLS_JSON_SHA256 = '2adab3da33c570160e67a56890e3b43f9809881cb6a513d6d4b238231619477d'
+const TOOLS_JSON_SHA256 = 'a3a49e2923e559ca98aba6cd262a50d5020b54121924d72c7dd75d971a573655'
 
 type Schema = Record<string, unknown>
 
