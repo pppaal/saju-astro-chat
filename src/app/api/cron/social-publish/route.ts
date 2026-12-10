@@ -3,7 +3,7 @@
 // 시간 분산 자동 발행(Threads·Instagram) — 미국 동부 기준 하루 9개 슬롯(UTC 12·13·
 // 15·17·19·21·23·01·03시)에 돌면서, 슬롯마다 "지금까지 나갔어야 할 수
 // (duePublishCount) − 오늘 발행 수"만큼만 게시한다(회당 플랫폼별 최대 3). 놓친
-// 슬롯은 다음 슬롯이 따라잡는다. 기본 상한은 Threads 8 · IG 3(IG 는 15·19·23 UTC
+// 슬롯은 다음 슬롯이 따라잡는다. 기본 상한은 Threads 4 · IG 2(IG 는 15·19·23 UTC
 // 슬롯만) — SOCIAL_THREADS_DAILY_LIMIT / SOCIAL_IG_DAILY_LIMIT 로 조절. 자동모드
 // (SOCIAL_AUTO_PUBLISH)가 꺼져 있으면 no-op(어드민 수동 발행만). 유튜브는 수동 유지.
 //

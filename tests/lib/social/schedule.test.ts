@@ -83,27 +83,27 @@ describe('platformDailyLimit', () => {
     else process.env.SOCIAL_IG_DAILY_LIMIT = saved.ig
   })
 
-  it('기본값 — threads 8, instagram 3', () => {
+  it('기본값 — threads 4, instagram 2', () => {
     delete process.env.SOCIAL_THREADS_DAILY_LIMIT
     delete process.env.SOCIAL_IG_DAILY_LIMIT
-    expect(platformDailyLimit('threads')).toBe(8)
-    expect(platformDailyLimit('instagram')).toBe(3)
+    expect(platformDailyLimit('threads')).toBe(4)
+    expect(platformDailyLimit('instagram')).toBe(2)
   })
 
   it('env 로 오버라이드하되 10 에서 캡', () => {
-    process.env.SOCIAL_THREADS_DAILY_LIMIT = '4'
+    process.env.SOCIAL_THREADS_DAILY_LIMIT = '8'
     process.env.SOCIAL_IG_DAILY_LIMIT = '99'
-    expect(platformDailyLimit('threads')).toBe(4)
+    expect(platformDailyLimit('threads')).toBe(8)
     expect(platformDailyLimit('instagram')).toBe(10)
   })
 
   it('잘못된 값(0·음수·문자)은 기본값', () => {
     process.env.SOCIAL_THREADS_DAILY_LIMIT = '0'
     process.env.SOCIAL_IG_DAILY_LIMIT = 'abc'
-    expect(platformDailyLimit('threads')).toBe(8)
-    expect(platformDailyLimit('instagram')).toBe(3)
+    expect(platformDailyLimit('threads')).toBe(4)
+    expect(platformDailyLimit('instagram')).toBe(2)
     process.env.SOCIAL_THREADS_DAILY_LIMIT = '-3'
-    expect(platformDailyLimit('threads')).toBe(8)
+    expect(platformDailyLimit('threads')).toBe(4)
   })
 })
 

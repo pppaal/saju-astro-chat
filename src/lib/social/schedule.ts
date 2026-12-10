@@ -32,15 +32,15 @@ export type AutoPublishPlatform = 'threads' | 'instagram'
 
 const AUTO_PLATFORMS: readonly AutoPublishPlatform[] = ['threads', 'instagram']
 
-// 플랫폼별 하루 상한 env·기본값 — Threads 8(카테고리 6종 × 각도 2 = 12 초안 중
-// 상위 8), IG 3(피드 도배는 언팔로 직결 — 릴스·캐러셀·이미지 각 1 정도). 최대 10.
+// 플랫폼별 하루 상한 env·기본값 — Threads 4(12 초안 중 상위 4만: 새 계정은 양보다
+// 질), IG 2(피드 도배는 언팔로 직결). env 로 올릴 수 있고 최대 10.
 const LIMIT_CONFIG: Record<AutoPublishPlatform, { env: string; fallback: number }> = {
-  threads: { env: 'SOCIAL_THREADS_DAILY_LIMIT', fallback: 8 },
-  instagram: { env: 'SOCIAL_IG_DAILY_LIMIT', fallback: 3 },
+  threads: { env: 'SOCIAL_THREADS_DAILY_LIMIT', fallback: 4 },
+  instagram: { env: 'SOCIAL_IG_DAILY_LIMIT', fallback: 2 },
 }
 const DAILY_LIMIT_CAP = 10
 
-/** 플랫폼별 하루 자동 발행 상한 (기본 Threads 8 · IG 3, env 로 1~10). */
+/** 플랫폼별 하루 자동 발행 상한 (기본 Threads 4 · IG 2, env 로 1~10). */
 export function platformDailyLimit(platform: AutoPublishPlatform): number {
   const { env, fallback } = LIMIT_CONFIG[platform]
   const raw = parseInt((process.env[env] || '').trim(), 10)

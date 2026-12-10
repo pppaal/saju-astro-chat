@@ -118,9 +118,14 @@ describe('/api/cron/social-publish', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.useFakeTimers({ toFake: ['Date'] })
-    process.env = { ...originalEnv, CRON_SECRET: SECRET }
-    delete process.env.SOCIAL_THREADS_DAILY_LIMIT
-    delete process.env.SOCIAL_IG_DAILY_LIMIT
+    // 페이싱(몫·따라잡기·회당 3·정지 포기) 시나리오는 상한 8·3 에서 핀한다 — env 오버라이드
+    // 경로다. 코드 기본값(4·2) 자체는 schedule.test / slots.test 가 본다.
+    process.env = {
+      ...originalEnv,
+      CRON_SECRET: SECRET,
+      SOCIAL_THREADS_DAILY_LIMIT: '8',
+      SOCIAL_IG_DAILY_LIMIT: '3',
+    }
     h.drafts = Array.from({ length: 12 }, (_, i) => mk(`d${i + 1}`))
     h.order = []
     vi.mocked(cacheSetNx).mockResolvedValue(true)
