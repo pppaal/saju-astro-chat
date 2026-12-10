@@ -21,6 +21,7 @@ import { logger } from '@/lib/logger'
 import { getDrafts } from '@/lib/social/draftStore'
 import { readPauseState, effectivePause, type PauseState } from '@/lib/social/pause'
 import { configuredPlatforms, publishAndRecord, publishLockKey } from '@/lib/social/publish'
+import { buildPublishInput, publishCardImage } from '@/lib/social/publish/input'
 import { markerMapKey, readPublishMarkers } from '@/lib/social/publish/marker'
 import { composeText, composeTextForThreads } from '@/lib/social/publish/types'
 import type { SocialPostDraft } from '@/lib/social/types'
@@ -295,16 +296,20 @@ function previewFor(
   for (const p of platforms) {
     const v = variantOf(d, p)
     if (!v) continue
+    // 발행과 같은 조립(publish/input.buildPublishInput) — 어드민이 승인하는 글·태그·토픽이 곧
+    // 나가는 것. Threads 는 태그를 본문에 넣지 않고 카테고리 고정 토픽으로, IG 는 ≤ 5개 태그.
+    const input = buildPublishInput(d, v, p)
     if (p === 'threads') {
-      // 쓰레드 어댑터와 같은 조립 — 태그는 본문에 넣지 않고 토픽 태그로.
-      const { text } = composeTextForThreads({ caption: v.caption, hashtags: [] })
-      const topic = v.hashtags[0] ? `\n\n(topic: ${v.hashtags[0]})` : ''
+      const { text } = composeTextForThreads({ caption: input.caption, hashtags: [] })
+      const topic = input.topicTag ? `\n\n(topic: ${input.topicTag})` : ''
       preview.threads = `${text}${topic}`
     } else {
-      preview.instagram = composeText({ caption: v.caption, hashtags: v.hashtags })
+      preview.instagram = composeText({ caption: input.caption, hashtags: input.hashtags })
     }
   }
-  if (d.cardImage) preview.imageUrl = d.cardImage
+  // 단일 이미지 게시에 실리는 카드(JPEG·타로는 브랜디드 카드). 같은 출처 상대 경로 그대로.
+  const image = publishCardImage(d)
+  if (image) preview.imageUrl = image
   return preview
 }
 

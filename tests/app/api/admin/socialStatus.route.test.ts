@@ -233,12 +233,13 @@ describe('GET /api/admin/social/status', () => {
         { kind: 'avoid', text: 'Long intros.' },
       ],
     })
-    // 18:30 UTC: Threads 슬롯 12·13·15·17 지남(4/9) → ceil(8·4/9)=4, IG 15·17 지남(2/3) → 2
+    // 18:30 UTC, 기본 상한 4·2: Threads 슬롯 12·13·15·17 지남(4/9) → ceil(4·4/9)=2,
+    // IG 15 지남(1/3) → ceil(2·1/3)=1
     expect(status.schedule).toEqual({
-      threadsLimit: 8,
-      igLimit: 3,
-      threadsDue: 4,
-      igDue: 2,
+      threadsLimit: 4,
+      igLimit: 2,
+      threadsDue: 2,
+      igDue: 1,
       threadsForfeited: 0,
       igForfeited: 0,
       threadsPublished: 1,
@@ -278,9 +279,10 @@ describe('GET /api/admin/social/status', () => {
   })
 
   it('the target subtracts slots forfeited by a pause (same as the cron effectiveDue)', async () => {
-    redis.store.set('social:pause:forfeit:threads:2026-12-09', { units: [3, 4] })
+    // 기본 상한 4 ⇒ 18:30 UTC 몫 2. 그중 1 을 포기 ⇒ 목표 1.
+    redis.store.set('social:pause:forfeit:threads:2026-12-09', { units: [2] })
     const { status } = (await (await GET(get())).json()).data
-    expect(status.schedule).toMatchObject({ threadsDue: 2, threadsForfeited: 2, igForfeited: 0 })
+    expect(status.schedule).toMatchObject({ threadsDue: 1, threadsForfeited: 1, igForfeited: 0 })
   })
 
   it('reports pause flags and the effective state per target', async () => {

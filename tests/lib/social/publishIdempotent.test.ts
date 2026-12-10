@@ -340,7 +340,8 @@ describe('publishAndRecord — 입력 조립', () => {
       imageUrl?: string
     }
     expect(thInput.carouselImageUrls).toBeUndefined()
-    expect(thInput.imageUrl).toMatch(/^https?:\/\/.+\/api\/social\/card\?x=1$/)
+    // 기본 카드는 발행 시점에 JPEG(fmt=jpg) 로.
+    expect(thInput.imageUrl).toMatch(/^https?:\/\/.+\/api\/social\/card\?x=1&fmt=jpg$/)
     expect(stored()?.variants.find((v) => v.platform === 'instagram')?.mediaKind).toBe('carousel')
   })
 
@@ -349,6 +350,87 @@ describe('publishAndRecord — 입력 조립', () => {
     await publishAndRecord(d, ['instagram'])
     const igInput = publishInstagram.mock.calls[0][0] as { carouselImageUrls?: string[] }
     expect(igInput.carouselImageUrls).toBeUndefined()
+  })
+
+  it('저장된 초안도 발행 시점 태그 규칙 — IG 앞 5개, Threads 는 카테고리 고정 토픽', async () => {
+    const d = seed(
+      baseDraft({
+        category: 'zodiac',
+        variants: [
+          {
+            platform: 'instagram',
+            caption: 'ig cap',
+            hashtags: [
+              '#chinesezodiac',
+              '#koreanastrology',
+              '#ChineseZodiac',
+              '#yearofthehorse',
+              '#zodiacsigns',
+              '#horoscope',
+              '#dailyhoroscope',
+            ],
+          },
+          { platform: 'threads', caption: 'th cap', hashtags: ['#koreanastrology'] },
+          { platform: 'youtube', caption: 'yt', hashtags: [] },
+        ],
+      })
+    )
+    await publishAndRecord(d, ['instagram', 'threads'])
+    const igInput = publishInstagram.mock.calls[0][0] as { hashtags: string[] }
+    expect(igInput.hashtags).toEqual([
+      '#chinesezodiac',
+      '#koreanastrology',
+      '#yearofthehorse',
+      '#zodiacsigns',
+      '#horoscope',
+    ])
+    const thInput = publishThreads.mock.calls[0][0] as { hashtags: string[]; topicTag?: string }
+    expect(thInput.topicTag).toBe('Chinese Zodiac')
+    expect(thInput.hashtags).toEqual([])
+    // 저장된 초안의 태그는 그대로(발행 입력만 정리).
+    expect(stored()?.variants.find((v) => v.platform === 'instagram')?.hashtags).toHaveLength(7)
+  })
+
+  it('타로 초안 — IG 에서 #koreanastrology 제외, 카드 아트(webp) 대신 브랜디드 JPEG 카드', async () => {
+    const d = seed(
+      baseDraft({
+        category: 'tarot',
+        cardName: 'Three of Cups (upright)',
+        cardImage: '/images/tarot/23-three-of-cups.webp',
+        hook: 'your group chat is the medicine',
+        variants: [
+          {
+            platform: 'instagram',
+            caption: 'ig cap',
+            hashtags: ['#tarot', '#koreanastrology', '#dailytarot', '#threeofcups'],
+          },
+          { platform: 'threads', caption: 'th cap', hashtags: ['#koreanastrology'] },
+          { platform: 'youtube', caption: 'yt', hashtags: [] },
+        ],
+      })
+    )
+    await publishAndRecord(d, ['instagram', 'threads'])
+    const igInput = publishInstagram.mock.calls[0][0] as { hashtags: string[]; imageUrl?: string }
+    expect(igInput.hashtags).toEqual(['#tarot', '#dailytarot', '#threeofcups'])
+    for (const input of [igInput, publishThreads.mock.calls[0][0] as { imageUrl?: string }]) {
+      expect(input.imageUrl).toMatch(/^https?:\/\/.+\/api\/social\/card\?/)
+      const q = new URL(input.imageUrl!).searchParams
+      expect(q.get('v')).toBe('tarot')
+      expect(q.get('t')).toBe('Three of Cups (upright)')
+      expect(q.get('fmt')).toBe('jpg')
+    }
+    expect((publishThreads.mock.calls[0][0] as { topicTag?: string }).topicTag).toBe('Tarot')
+  })
+
+  it('카테고리 없는 옛 초안은 타로 토픽, 캐러셀 슬라이드 URL 은 그대로', async () => {
+    const slides = ['/api/social/card?s=slide&i=1&fmt=jpg', '/api/social/card?s=slide&i=2&fmt=jpg']
+    const d = seed(baseDraft({ category: undefined, slideImageUrls: slides }))
+    await publishAndRecord(d, ['instagram', 'threads'])
+    const igInput = publishInstagram.mock.calls[0][0] as { carouselImageUrls?: string[] }
+    expect(igInput.carouselImageUrls?.map((u) => new URL(u).pathname + new URL(u).search)).toEqual(
+      slides
+    )
+    expect((publishThreads.mock.calls[0][0] as { topicTag?: string }).topicTag).toBe('Tarot')
   })
 })
 

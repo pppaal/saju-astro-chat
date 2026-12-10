@@ -3,10 +3,10 @@
 Owner decisions this runbook implements: social runs on **Claude API credit only, at most
 $200/month** (spent on quality, never burned, never exceeded); **no new paid image/video
 model** (visuals are rendered by our own code: the satori card route and ffmpeg; Claude
-only writes words and structure, never people, faces, real persons or brands); **Threads 8
-posts/day, Instagram 3 posts/day**; **comment auto-replies on**; social is
-**English-only, US-first**. The content day is the America/New_York calendar day
-(`src/lib/social/dayKey.ts`).
+only writes words and structure, never people, faces, real persons or brands); **Threads 4
+posts/day, Instagram 2 posts/day** by default (was 8 / 3; the env vars below still raise it);
+**comment auto-replies on**; social is **English-only, US-first**. The content day is the
+America/New_York calendar day (`src/lib/social/dayKey.ts`).
 
 Build contract and design notes live with the code:
 `src/lib/social/{spend,llm,generateDrafts,draftJudge,schedule,visuals,learn,insights,status}.ts`,
@@ -20,8 +20,8 @@ them, so check the project's env first (the publish limits in particular may be 
 | Variable                        | Default when unset           | Recommended for production | What it does / kill switch                                                                |
 | ------------------------------- | ---------------------------- | -------------------------- | ----------------------------------------------------------------------------------------- |
 | `SOCIAL_AUTO_PUBLISH`           | empty (manual only)          | `en`                       | Empty stops all automatic posting. `en` posts the English drafts.                         |
-| `SOCIAL_THREADS_DAILY_LIMIT`    | 8                            | 8 (or unset)               | Threads posts per ET day, 1–10.                                                           |
-| `SOCIAL_IG_DAILY_LIMIT`         | 3                            | 3 (or unset)               | Instagram posts per ET day, 1–10.                                                         |
+| `SOCIAL_THREADS_DAILY_LIMIT`    | 4                            | 4 (or unset)               | Threads posts per ET day, 1–10.                                                           |
+| `SOCIAL_IG_DAILY_LIMIT`         | 2                            | 2 (or unset)               | Instagram posts per ET day, 1–10.                                                         |
 | `SOCIAL_LLM`                    | on                           | unset                      | **Master kill switch**: `off` ⇒ no social Claude call at all.                             |
 | `SOCIAL_LLM_MONTHLY_BUDGET_USD` | 200                          | 200                        | Monthly cap, clamped to 0–200. `0` = off. Lean at 85 %, off at 100 %.                     |
 | `SOCIAL_DRAFT_CANDIDATES`       | 3                            | unset                      | Best-of-N per slot, 1–3. `1` = no judge call.                                             |
@@ -54,7 +54,7 @@ code-rendered gradient background.
 2. 12 drafts/day (6 categories × 2 angles) instead of 6.
 3. The content day key moves from KST to America/New_York. The drafts cron runs
    08:35 / 09:05 / 09:35 UTC instead of 21:00 UTC; the admin page opens on the ET date.
-4. The publish cron fires 9×/day on US slots; default limits become Threads 8 / IG 3 — only
+4. The publish cron fires 9×/day on US slots; default limits become Threads 4 / IG 2 — only
    when `SOCIAL_AUTO_PUBLISH` is set and only if Vercel does not already pin the limits.
 5. When Instagram is configured (`IG_USER_ID` + `IG_ACCESS_TOKEN`), Instagram gets 1 carousel
    - 1 kinetic reel per day (code-rendered; the reel only with `BLOB_READ_WRITE_TOKEN`). Without
@@ -221,6 +221,16 @@ cannot classify, are flagged for the admin, never answered); "link in bio" appea
 most about 1 in 4 replies and the same reply text is never posted twice on one platform in a
 day; posts and visuals never name planets, houses, aspects or transits (no planetary
 positions are computed for social) and visuals never predict ("you will / you'll"); zodiac-animal pair compatibility is never a topic; no URLs or bare
-domains in Instagram or Threads bodies ("link in bio" instead); visuals contain no people,
+domains in Instagram or Threads bodies (the bio link is named only when a post promises a
+concrete free thing); no engagement bait ("send this to", "save this", "tag a friend",
+"quietly like", "comment below") and no template tics ("we see you", "we saw it", "we've all
+seen it"); the auto-publish picker skips any stored draft whose hook or caption hits one of
+these bans (it never fails the run on them); Instagram carries 3–5 real hashtags
+(#koreanastrology on non-tarot posts, a #tarot tag on tarot; publish trims any stored draft
+to 5, keeping the brand, subject and category tags first and dropping retired ones); Threads
+gets a fixed topic per category (Tarot, Astrology, Chinese Zodiac, Relationships) instead of
+the model's tag, and a container rejected over its topic is retried once without it;
+published card images are JPEG (tarot card art is swapped for the branded card), and the
+agent's publish card previews exactly that text, tags, topic and image; visuals contain no people,
 faces, logos or brand marks; publishing is idempotent (per-draft lock + durable publish
 marker).

@@ -19,6 +19,11 @@ export interface PublishInput {
    * Instagram 은 CAROUSEL 로 발행한다(실패 시 같은 호출에서 단일 이미지로 폴백).
    */
   carouselImageUrls?: string[]
+  /**
+   * Threads 토픽(topic_tag) — 발행 오케스트레이터가 카테고리별 고정 토픽을 넣는다
+   * (publish/tags.ts). 없으면 Threads 어댑터는 hashtags[0] 을 쓴다(예전 호출부 호환).
+   */
+  topicTag?: string
 }
 
 /** 실제로 게시된 미디어 종류. */
@@ -65,7 +70,8 @@ export interface PublishAdapter {
 export const THREADS_MAX_CHARS = 500
 const THREADS_SAFE_CHARS = 480
 // 쓰레드는 해시태그 도배가 스팸처럼 보인다(인스타 문법). 태그는 최대 1개만
-// 남긴다 — 인스타는 composeText 로 5~8개 그대로 유지되므로 영향 없음.
+// 남긴다 — 인스타는 발행 시점에 3~5개로 정리된 태그(publish/tags.ts)를 composeText 가
+// 그대로 붙이므로 영향 없음.
 const THREADS_MAX_HASHTAGS = 1
 
 // 본문에 남은 URL·도메인을 제거한다(백스톱 — Threads·Instagram 공통). 본문 외부

@@ -80,10 +80,10 @@ describe('duePublishCount — instagram (limit 3, 3 slots)', () => {
     [12, 0],
     [13, 0],
     [15, 1],
-    [17, 2],
+    [17, 1],
     [19, 2],
     [21, 2],
-    [23, 2],
+    [23, 3],
     [1, 3],
     [3, 3],
   ]
@@ -92,6 +92,10 @@ describe('duePublishCount — instagram (limit 3, 3 slots)', () => {
       expect(duePublishCount('instagram', at(hour), 3)).toBe(due)
     })
   }
+
+  it('IG slots are 15 · 19 · 23 UTC (≈ 10–11am · 2–3pm · 6–7pm ET)', () => {
+    expect([...PLATFORM_SLOT_HOURS_UTC.instagram]).toEqual([15, 19, 23])
+  })
 })
 
 describe('duePublishCount — bounds and day boundary', () => {
@@ -138,11 +142,22 @@ describe('duePublishCount — bounds and day boundary', () => {
       else process.env.SOCIAL_IG_DAILY_LIMIT = saved.ig
     })
 
-    it('unset ⇒ threads 8 / instagram 3 by the end of the day', () => {
+    it('unset ⇒ threads 4 / instagram 2 by the end of the day', () => {
       delete process.env.SOCIAL_THREADS_DAILY_LIMIT
       delete process.env.SOCIAL_IG_DAILY_LIMIT
-      expect(duePublishCount('threads', at(3))).toBe(8)
-      expect(duePublishCount('instagram', at(3))).toBe(3)
+      expect(duePublishCount('threads', at(3))).toBe(4)
+      expect(duePublishCount('instagram', at(3))).toBe(2)
+    })
+
+    it('unset ⇒ threads 4 spread over the day (1 · 2 · 3 · 4 at 12 · 15 · 19 · 23 UTC), IG 2 (1 at 15, 2 at 19)', () => {
+      delete process.env.SOCIAL_THREADS_DAILY_LIMIT
+      delete process.env.SOCIAL_IG_DAILY_LIMIT
+      expect(
+        [12, 13, 15, 17, 19, 21, 23, 1, 3].map((h) => duePublishCount('threads', at(h)))
+      ).toEqual([1, 1, 2, 2, 3, 3, 4, 4, 4])
+      expect([12, 15, 17, 19, 23].map((h) => duePublishCount('instagram', at(h)))).toEqual([
+        0, 1, 1, 2, 2,
+      ])
     })
 
     it('env override is honoured (threads 2 ⇒ 1 by 12 UTC, 2 by 03 UTC)', () => {

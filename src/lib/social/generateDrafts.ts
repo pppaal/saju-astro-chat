@@ -6,7 +6,7 @@
 // 언어만 LLM" 이라는 제품 철학이 소셜 콘텐츠에도 그대로 적용된다.
 //
 // CTA 링크는 버티컬별 무료 진입점 — 소셜에서 들어온 사람이 로그인 없이 바로
-// 써보게 한다(유튜브 대본에만 URL, IG/Threads 는 "link in bio").
+// 써보게 한다(유튜브 대본에만 URL, IG/Threads 는 구체적인 무료 혜택을 약속할 때만 "link in bio").
 //
 // 하루 = America/New_York 소셜 데이(dayKey.ts), 슬롯 = 카테고리 × 각도(A/B) →
 // 기본 12건. 슬롯마다 후보 N(기본 3)을 쓰게 하고 결정론 검증 + 심사로 고른다
@@ -19,7 +19,7 @@ import { cardSlug } from '@/lib/tarot/cardPages'
 import { TAROT_REVERSED_BYTE_THRESHOLD } from '@/lib/tarot/reversedProbability'
 import type { Card } from '@/lib/tarot/tarot.types'
 import { computeDayPillarIndices } from '@/lib/saju/dayPillar'
-import { STEMS, BRANCHES } from '@/lib/saju/constants'
+import { STEMS, BRANCHES, FIVE_ELEMENT_RELATIONS } from '@/lib/saju/constants'
 import { computeAllZodiacDaily } from '@/lib/fortune/zodiacDaily'
 import { siteBaseUrl } from '@/lib/tarot/shareLink'
 import { socialCardImageUrl } from './cardImageUrl'
@@ -27,7 +27,8 @@ import { ensureDailyBackgrounds } from './aiImage'
 import { logger } from '@/lib/logger'
 import { socialDayKey } from './dayKey'
 import { appendDrafts, getDrafts, publishedDraftIds, replaceSlotDraft } from './draftStore'
-import { runBestOf, type DraftCandidate } from './draftJudge'
+import { STEM_BRANCH_RELATION_PREFIX, runBestOf, type DraftCandidate } from './draftJudge'
+import { IG_CATEGORY_TAGS_EN } from './publish/tags'
 import { buildTemplateDraft, templateFallbackEnabled } from './draftTemplates'
 import { getSocialBudget, kindAllowedInMode, type SocialBudgetMode } from './spend'
 import { getPlaybook, renderPlaybookBlock } from './learn'
@@ -73,6 +74,8 @@ export interface Subject {
   /** 소재별 딥링크 — 있으면 카테고리 기본 CTA(ctaPathFor)보다 우선.
    *  예: 타로 = 그날 카드의 의미 사전 페이지, 띠운세 = /fortune. */
   ctaPath?: string
+  /** 소재 전용 실제 태그(예: 띠운세 '#yearofthetiger') — 카테고리 태그 앵커 뒤에 붙는다. */
+  tagsEn?: string[]
 }
 
 // 오행(한글) → 한자. 카드 글리프·강조에 쓴다.
@@ -128,6 +131,8 @@ function zodiacSubject(date: string): Subject {
     ],
     glyph: day.dayGanzhi.hanja.slice(1), // 일진 지지 한자 — 띠 정체성 워터마크
     ctaPath: '/fortune',
+    // 오늘 가장 잘 풀리는 띠의 실제 태그(#yearofthetiger) — 동물을 모르면 생략.
+    ...(best.animal.en ? { tagsEn: [`#yearofthe${best.animal.en.toLowerCase()}`] } : {}),
   }
 }
 
@@ -171,6 +176,60 @@ const BRANCH_ANIMAL_EN = [
   'Pig',
 ]
 
+/** 일간(천간) 오행 vs 일지(지지) 오행 관계 — 방향 포함. */
+export type StemBranchRelationKind =
+  | 'same'
+  | 'branch_generates_stem'
+  | 'stem_generates_branch'
+  | 'branch_controls_stem'
+  | 'stem_controls_branch'
+
+/**
+ * 오늘 기둥의 천간·지지 오행 관계를 결정론으로(정본 표 saju/constants FIVE_ELEMENT_RELATIONS)
+ * 계산해 영어 사실 한 줄로. 예: 戊午 = 火生土 → "the horse's fire feeds the earth stem
+ * (supportive)". 모델이 상생 기둥을 "밀당/줄다리기"로 쓰던 것(오늘 밤 戊午 초안)을 막는다 —
+ * 'controlling' 일 때만 마찰이다.
+ */
+export function stemBranchRelationEn(
+  stemIndex: number,
+  branchIndex: number
+): { kind: StemBranchRelationKind; text: string } {
+  const s = STEMS[stemIndex].element
+  const b = BRANCHES[branchIndex].element
+  const stemEl = ELEMENT_EN[s].toLowerCase()
+  const branchEl = ELEMENT_EN[b].toLowerCase()
+  const animal = BRANCH_ANIMAL_EN[branchIndex].toLowerCase()
+  const prefix = STEM_BRANCH_RELATION_PREFIX
+  if (s === b) {
+    return {
+      kind: 'same',
+      text: `${prefix} the ${animal}'s ${branchEl} matches the ${stemEl} stem (same element, steady and doubled)`,
+    }
+  }
+  if (FIVE_ELEMENT_RELATIONS.생하는관계[b] === s) {
+    return {
+      kind: 'branch_generates_stem',
+      text: `${prefix} the ${animal}'s ${branchEl} feeds the ${stemEl} stem (supportive)`,
+    }
+  }
+  if (FIVE_ELEMENT_RELATIONS.생하는관계[s] === b) {
+    return {
+      kind: 'stem_generates_branch',
+      text: `${prefix} the ${stemEl} stem feeds the ${animal}'s ${branchEl} (supportive, energy flows outward)`,
+    }
+  }
+  if (FIVE_ELEMENT_RELATIONS.극하는관계[b] === s) {
+    return {
+      kind: 'branch_controls_stem',
+      text: `${prefix} the ${animal}'s ${branchEl} presses on the ${stemEl} stem (controlling: real friction)`,
+    }
+  }
+  return {
+    kind: 'stem_controls_branch',
+    text: `${prefix} the ${stemEl} stem reins in the ${animal}'s ${branchEl} (controlling: friction, the stem has the upper hand)`,
+  }
+}
+
 function sajuSubject(date: string): Subject {
   const [y, m, d] = date.split('-').map(Number)
   const { stemIndex, branchIndex } = computeDayPillarIndices(y, m, d)
@@ -195,6 +254,8 @@ function sajuSubject(date: string): Subject {
       dayNameEn,
       `day stem ${stem.name} (${ELEMENT_EN[stem.element]})`,
       `day branch ${branch.name} (${ELEMENT_EN[branch.element]}, ${BRANCH_ANIMAL_EN[branchIndex]} energy)`,
+      // 천간·지지 오행 관계(엔진 계산) — 상생 기둥을 "충돌"로 쓰지 않게.
+      stemBranchRelationEn(stemIndex, branchIndex).text,
     ],
   }
 }
@@ -318,19 +379,31 @@ const ELEMENT_TIMING_KO: Record<string, string> = {
   금: '결단·마무리·끊어내기에 유리한',
   수: '조사·공부·소통 준비에 유리한',
 }
+// 같은 판정의 영어판(키도 같은 한글 오행) — 영어 브리프에 엔진 타이밍을 그대로 싣는다.
+// (예전엔 영어 브리프에 "Earth day energy" 뿐이라 모델이 토(土)일을 "새 일 시작하기 좋은 날"로 썼다.)
+export const ELEMENT_TIMING_EN: Record<string, string> = {
+  목: 'starting, planning, new conversations',
+  화: 'presenting, promoting, pushing forward',
+  토: 'organizing, reviewing contracts, laying groundwork',
+  금: 'deciding, wrapping up, cutting ties',
+  수: 'research, study, prepping conversations',
+}
+// 각도 = 오늘에게 던지는 *질문*(ko 제목은 끝에 '?' 를 붙이고, en 은 질문형으로 적는다).
+// 답은 엔진 타이밍(ELEMENT_TIMING_*)이 한다 — 카드 부제가 "Earth-Horse day: starting
+// something new" 처럼 권유로 읽혀 토(土)일 판정(정리·기반 다지기)과 어긋나던 것을 막는다.
 const CALENDAR_ANGLES = [
   { ko: '중요한 결정을 내리기 좋은가', en: 'a day for big decisions?' },
-  { ko: '계약·서명 타이밍', en: 'signing & contracts timing' },
-  { ko: '고백·솔직한 대화 타이밍', en: 'timing the honest talk' },
-  { ko: '쉬어가야 하는 신호', en: 'signals to rest' },
-  { ko: '돈 쓰기 vs 아끼기', en: 'spend or save today' },
-  { ko: '새 일 시작하기', en: 'starting something new' },
-  { ko: '관계 회복의 타이밍', en: 'mending a relationship' },
-  { ko: '이직·면접 같은 승부수', en: 'bold career moves' },
-  { ko: '건강 리듬 점검', en: 'checking your energy rhythm' },
-  { ko: '미뤄둔 일 처리하기', en: 'clearing the backlog' },
-  { ko: '만남과 약속 잡기', en: 'scheduling meetings & dates' },
-  { ko: '한 주 계획 세우기', en: 'planning the week ahead' },
+  { ko: '계약·서명 타이밍', en: 'a day to sign?' },
+  { ko: '고백·솔직한 대화 타이밍', en: 'time for the honest talk?' },
+  { ko: '쉬어가야 하는 신호', en: 'a day to rest?' },
+  { ko: '돈 쓰기 vs 아끼기', en: 'spend or save today?' },
+  { ko: '새 일 시작하기', en: 'start something new?' },
+  { ko: '관계 회복의 타이밍', en: 'a day to mend things?' },
+  { ko: '이직·면접 같은 승부수', en: 'make the bold career move?' },
+  { ko: '건강 리듬 점검', en: 'push or pace yourself?' },
+  { ko: '미뤄둔 일 처리하기', en: 'clear the backlog?' },
+  { ko: '만남과 약속 잡기', en: 'book the meeting or the date?' },
+  { ko: '한 주 계획 세우기', en: 'plan the week ahead?' },
 ]
 
 function calendarSubject(date: string): Subject {
@@ -354,7 +427,9 @@ function calendarSubject(date: string): Subject {
     ],
     keywordsEn: [
       `${calDayNameEn} (${stem.name}${BRANCHES[branchIndex].name})`,
-      `${ELEMENT_EN[stem.element]} day energy`,
+      // 엔진 타이밍 판정(한국어 keywordsKo 와 같은 표) — "오늘 뭘 하기 좋은가"의 답.
+      `${ELEMENT_EN[stem.element]} day: good for ${ELEMENT_TIMING_EN[stem.element]}`,
+      stemBranchRelationEn(stemIndex, branchIndex).text,
       'personal fortune calendar',
     ],
   }
@@ -396,29 +471,29 @@ function ctaPathFor(category: SocialCategory): string {
 const CATEGORY_ANGLE_KO: Record<SocialCategory, string> = {
   tarot:
     '카드를 "요새 이런 사람" 캐릭터로 세워라 — 카드 이름을 제목처럼 앞세우지 말고, 딱 집히는 행동/상황 1개로 열고 카드는 그 정체를 밝히는 근거로 뒤에 붙여라(예: 펜타클 시종 = 강의만 저장해두고 시작은 안 하는 사람). 두루뭉술한 덕담·바넘 금지, "어 내 얘긴데" 소리 나오게.',
-  saju: '오늘의 일진(간지) 기운을 "오늘 왜 유독 이런 컨디션/기분인지" 짚어 "아 그래서 오늘 이랬구나" 싶게 풀어라. 미신처럼 단정 금지, 리듬/컨디션 조언 톤. 오늘 같은 하루 보낸 사람이 "내 얘기네" 하고 저장·공유하게.',
+  saju: '오늘의 일진(간지) 기운을 "오늘 왜 유독 이런 컨디션/기분인지" 짚어 "아 그래서 오늘 이랬구나" 싶게 풀어라. 미신처럼 단정 금지, 리듬/컨디션 조언 톤. 오늘 같은 하루 보낸 사람이 "내 얘기네" 싶게. 천간·지지 오행 관계는 디테일 그대로 — 극(controlling)이 아니면 충돌·밀당으로 쓰지 말 것.',
   astrology:
     '해당 별자리 독자가 "어 내 얘기네" 하고 멈추게, 구체적 상황 1개를 짚어라. 다른 별자리 독자도 재미있게.',
   compatibility:
     '연애/관계 공감 소재로 풀되, 이분법 단정 대신 "이런 조합은 이런 식으로 부딪히고 이렇게 풀린다"는 통찰을 담아라.',
   calendar:
-    '"오늘은 이걸 하기 좋은 날 / 이건 미루는 게 나은 날"을 딱 하나 짚어 스크린샷하고 싶게 만들어라. 오늘·이번 주 바로 쓸 행동 1개. "오늘 이거 하려던 사람 잠깐!" 같은 가벼운 타이밍 알림 톤(겁주지 말 것).',
+    '"오늘은 이걸 하기 좋은 날 / 이건 미루는 게 나은 날"을 딱 하나 짚어 스크린샷하고 싶게 만들어라. 오늘·이번 주 바로 쓸 행동 1개. "오늘 이거 하려던 사람 잠깐!" 같은 가벼운 타이밍 알림 톤(겁주지 말 것). 각도의 질문엔 엔진 타이밍으로 답하라 — 답이 "시작하는 날이 아니라 기반 다지는 날"이어도.',
   zodiac:
-    '오늘 가장 잘 풀리는 띠 하나와 조심할 띠 하나를 콕 집어라 — 독자가 자기 띠부터 찾고, 해당 띠 친구를 태그하게. "말띠 오늘 미뤄둔 부탁 꺼내기 좋은 날" 처럼 행동 1개로 구체화. 단정 대신 흐름 표현, 겁주지 말 것. 나머지 띠는 링크에서 확인하게 궁금증만 남겨라.',
+    '오늘 가장 잘 풀리는 띠 하나와 조심할 띠 하나를 콕 집어라 — 독자가 자기 띠부터 찾게. "말띠 오늘 미뤄둔 부탁 꺼내기 좋은 날" 처럼 행동 1개로 구체화. 단정 대신 흐름 표현, 겁주지 말 것. 나머지 띠는 링크에서 확인하게 궁금증만 남겨라.',
 }
 
 const CATEGORY_ANGLE_EN: Record<SocialCategory, string> = {
   tarot:
     'Cast the card as a "that person who…" character — do not lead with the card name like a headline; open with one sharp behavior/scene and reveal the card as the reason (e.g. Page of Pentacles = keeps saving courses but never starting). No vague fortune-cookie/Barnum lines; make readers go "wait, that is so me."',
-  saju: 'Turn the day pillar energy into a "so THAT is why today felt like this" read — practical rhythm/energy advice, no superstition, no doom. Make people who had the same kind of day go "this is me" and save/share it.',
+  saju: 'Turn the day pillar energy into a "so THAT is why today felt like this" read — practical rhythm/energy advice, no superstition, no doom. Make people who had the same kind of day go "this is me". Use the stem-branch relation from the details as given: never call the day a clash, tug-of-war or push-and-pull unless that relation says controlling.',
   astrology:
     'Make readers of that sign stop scrolling with one specific relatable situation; keep it fun for others too.',
   compatibility:
     'Relationship-relatable, but insightful: how this pairing clashes and how it resolves — no binary verdicts.',
   calendar:
-    'Pin one thing that is "a good day to do X / better to hold off on Y" so it is screenshot-worthy. One action for today or this week. A light timing-alert tone ("about to do this today? hold on —"), never scary.',
+    'Pin one thing that is "a good day to do X / better to hold off on Y" so it is screenshot-worthy. One action for today or this week. A light timing-alert tone ("about to do this today? hold on —"), never scary. Answer the angle question with the engine\'s timing, even when the answer is "not a launch day — do the groundwork". Never call the stem-branch relation a clash unless it says controlling.',
   zodiac:
-    'Call out today\'s luckiest zodiac animal and the one that should take care — make readers hunt for their own sign and tag a friend born in that year. Anchor each with ONE concrete action ("born in a Horse year? today\'s the day to ask that favor"). Flow language, never doom; leave the other signs as a curiosity gap for the link.',
+    'Call out today\'s luckiest zodiac animal and the one that should take care — make readers hunt for their own sign. Anchor each with ONE concrete action ("born in a Horse year? today\'s the day to ask that favor"). Flow language, never doom; leave the other signs as a curiosity gap for the link.',
 }
 
 // 카테고리별 해시태그 힌트 — *실제로 검색량 있는 기존 태그*만 나열한다.
@@ -431,26 +506,24 @@ const CATEGORY_TAGS_KO: Record<SocialCategory, string> = {
   calendar: '#운세 #오늘의운세 #운세캘린더 #타이밍 등',
   zodiac: '#띠별운세 #오늘의운세 #12간지 #일진 등',
 }
-const CATEGORY_TAGS_EN: Record<SocialCategory, string> = {
-  tarot: '#tarot #dailytarot #tarotreading #tarotcards etc.',
-  saju: '#koreanastrology #saju #astrology #dailyhoroscope etc.',
-  astrology: '#astrology #horoscope #zodiacsigns #dailyhoroscope etc.',
-  compatibility:
-    '#zodiaccompatibility #astrologycompatibility #relationships #koreanastrology etc.',
-  calendar: '#astrology #dailyhoroscope #horoscope #koreanastrology etc.',
-  zodiac: '#chinesezodiac #zodiacsigns #dailyhoroscope #koreanastrology etc.',
+// 영어 앵커는 발행 시점 태그 선택(publish/tags.ts)과 같은 표.
+
+/** 영어 태그 앵커 — 카테고리 태그 + 소재 전용 태그(띠운세 #yearofthe…). */
+export function tagAnchorsEn(category: SocialCategory, subject: Pick<Subject, 'tagsEn'>): string {
+  return [...IG_CATEGORY_TAGS_EN[category], ...(subject.tagsEn ?? [])].join(' ') + ' etc.'
 }
 
 /* ===================== 슬롯 · 포맷 ===================== */
 
 // 각도 B 포맷표 — JDN 홀짝으로 교대(같은 카테고리라도 매일 다른 뼈대).
+// (예전 send_to 자리는 for_the_friend — 보내기·태그 요청 없이 "그 친구" 유형만.)
 const ANGLE_B_FORMATS: Record<SocialCategory, readonly [SocialFormat, SocialFormat]> = {
-  tarot: ['myth_fact', 'send_to'],
+  tarot: ['myth_fact', 'for_the_friend'],
   saju: ['list3', 'save_for_later'],
-  astrology: ['send_to', 'this_or_that'],
+  astrology: ['for_the_friend', 'this_or_that'],
   compatibility: ['this_or_that', 'question'],
   calendar: ['save_for_later', 'list3'],
-  zodiac: ['send_to', 'list3'],
+  zodiac: ['for_the_friend', 'list3'],
 }
 
 function jdnOf(date: string): number {
@@ -500,12 +573,15 @@ export function dailySlots(): DraftSlot[] {
 /* ===================== 프롬프트 ===================== */
 
 // 포맷 지시(각도 B) — 출생정보를 묻는 질문은 어떤 포맷에서도 금지.
+const FOR_THE_FRIEND_INSTRUCTION =
+  'for_the_friend — describe one specific, recognizable kind of friend this detail fits, grounded in the detail, and close with "who\'s yours?". No asks to send, share or tag.'
 const FORMAT_INSTRUCTIONS_EN: Record<SocialFormat, string> = {
   classic: 'classic — the default skeleton described in the rules.',
   question:
     'question — build the post around ONE poll-style question readers can answer in a word or an emoji (e.g. "fire or water?"), grounded in the detail. Never ask for birthdays, birth dates/times or any personal data.',
-  send_to:
-    'send_to — the post is a share trigger: "send this to the … who …", aimed at one specific, recognizable kind of person, grounded in the detail.',
+  for_the_friend: FOR_THE_FRIEND_INSTRUCTION,
+  // 옛 초안 호환 — 같은 지시(보내기 요청 없음).
+  send_to: FOR_THE_FRIEND_INSTRUCTION,
   myth_fact:
     'myth_fact — name one common misconception about this topic, then give the grounded take from the detail. Kind, never mocking.',
   list3:
@@ -513,7 +589,7 @@ const FORMAT_INSTRUCTIONS_EN: Record<SocialFormat, string> = {
   this_or_that:
     'this_or_that — offer two concrete options tied to the detail and ask readers to pick one; say in one line what each pick says.',
   save_for_later:
-    'save_for_later — a short "do / hold off" checklist for today (2-3 do, 1-2 hold off), practical and screenshot-worthy; close with a nudge to save it.',
+    'save_for_later — a short "do / hold off" checklist for today (2-3 do, 1-2 hold off), practical and screenshot-worthy.',
 }
 
 // 후보 방향 — 샘플링 파라미터 없이 후보끼리 달라지게 하는 장치.
@@ -571,19 +647,22 @@ export function buildDraftSystemPrompt(
     '- The hook is one scroll-stopping line: one concrete detail + a slight two-sided twist. *A complete sentence within 60 characters* — it is printed verbatim on the card image, and anything longer gets chopped mid-thought (a card ending in "…" is a failed card).',
     '- Content angle and format: follow the "Content angle" and "Format" lines of the brief; the format sets the post skeleton on every platform. Open the way the "Candidate direction" says.',
     '- English-first naming: write the day pillar as its element-animal English name with the hanja in parentheses at most once — "Water-Snake day (癸巳)" — and NEVER open the post with raw hanja (western readers cannot read it). Zodiac animals: "Ox-year people" / "born in an Ox year" — never "ox people"/"pig people" (reads wrong in English).',
-    '- Instagram tone (important): NOT brand-ad copy — ban clichés ("The plot twist?", "Here\'s the secret", "Ready to find out?"). The first line is everything (the feed truncates after it): open with one concrete behavior/scene that makes people tap "more". 2-4 short sentences, line break every 1-2 sentences. Use the concrete detail (day pillar, card name, element, sign) verbatim so it reads "how did it know". End with one save-worthy practical line or one light question.',
-    '- Threads tone (important): NOT brand-ad voice. Lowercase, blunt, a little savage — Co-Star style. Call the reader out.',
-    '  - Open with a spiky call-out hook that stops the scroll ("you already know who you just thought of.", "if this stung, just quietly like and keep scrolling."). Called-out but never cruel — no mockery or doom.',
+    '- Instagram tone (important): NOT brand-ad copy — ban clichés ("The plot twist?", "Here\'s the secret", "Ready to find out?"). The first line is everything (the feed truncates after it): open with one concrete behavior/scene that makes people tap "more". 2-4 short sentences, line break every 1-2 sentences. Use the concrete detail (day pillar, card name, element, sign) verbatim so it reads "how did it know". End with one practical takeaway or one light question.',
+    "- Threads tone (important): NOT brand-ad voice. Lowercase, blunt but on the reader's side. Specific, never mocking.",
+    '  - Open with one specific, recognizable line that stops the scroll ("you already know who you just thought of."). Never cruel — no mockery or doom.',
     '  - Break lines every 1-2 sentences for rhythm (no dense paragraphs).',
     '  - Use the concrete detail (day pillar, card name, element) so it reads "how did it know," not generic.',
-    '  - Never put a URL/link in the Threads body — links suppress reach. Nudge to "link in bio" instead.',
-    '  - Toolkit — pick ONE of these per post, not both (using every trick daily makes the feed read templated): a share-trigger line ("send this to the friend who…") OR a closing question ("fire or water?"). Vary the post skeleton day to day.',
+    '  - Never put a URL/link in the Threads body — links suppress reach.',
+    '  - End with ONE genuine opinion question tied to the post (e.g. "fire or water?"). Never ask readers to like, share, send, save, tag or comment. Vary the post skeleton day to day.',
     '  - Ban the word "literally". At most ONE staccato fragment ("hold. that. order.") per post — stacking them reads like parody.',
     '  - Keep the Threads caption under 420 chars (excluding hashtags); short posts win.',
     '  - Frame it as "Korean astrology" (rides the K-wave; instantly graspable to western readers who don\'t know "Saju") crossed with their familiar zodiac — lean into "your western sign says X, your Korean chart says Y" when it fits.',
     '- YouTube: a Shorts script (15-25s, hook -> body -> CTA).',
-    '- CTA: only the YouTube script may include the CTA URL given in the brief, written as "<that URL> (free, no sign-up)". NO URL in Instagram or Threads bodies — IG caption links aren\'t clickable and read as spam; no bare domains either. Nudge both to "link in bio" instead.',
-    "- Hashtags (Instagram 5-8): only real tags people actually search — NEVER invent compound tags (#moneylove) and NEVER add tags unrelated to this post's topic (#tarot on a compatibility post). Mix 2-3 big tags + 2-3 category tags taken from the brief's tag anchors. Always include #koreanastrology (brand). If a specific sign/animal is featured, add its own tag (#taurus, #yearofthehorse). Threads 0-1 only (tag-stuffing reads as spam), YouTube #Shorts.",
+    '- CTA: only the YouTube script may include the CTA URL given in the brief, written as "<that URL> (free, no sign-up)". NO URL in Instagram or Threads bodies — IG caption links aren\'t clickable and read as spam; no bare domains either. Mention the bio link only when the post promises a concrete free thing, and name it ("free compatibility check, no sign-up — link in bio"). Most posts need no CTA.',
+    '- No engagement bait: never ask readers to like, share, send, save, tag or comment, on any platform.',
+    '- Never write "we see you", "we saw it", "we\'ve all seen it", "has a name", or "that wasn\'t X. that was Y.".',
+    '- Posts go out anytime from 7am to 11pm ET: no morning-only advice.',
+    "- Hashtags (Instagram 3-5 total): #koreanastrology on every non-tarot post, #tarot on tarot posts + 1-2 subject tags (#threeofcups #virgo #yearofthetiger) + 1-2 category tags taken from the brief's tag anchors. Only real tags people actually search — NEVER invent compound tags (#moneylove) and NEVER add tags unrelated to this post's topic (#tarot on a compatibility post, #koreanastrology on tarot). Threads 0-1 only (tag-stuffing reads as spam), YouTube #Shorts.",
     '- Honesty: no fake social proof. Never claim how many people read, use, love or agree with anything; no invented numbers, percentages or statistics; no testimonials or quotes attributed to users or followers.',
     "- No invented sky facts: these posts get no computed planetary positions, so never name a planet's position, a house, an aspect, a transit, a retrograde or an ingress.",
     '- Privacy: never ask readers to share their birthday, birth date, birth time or any other personal data in comments or replies. Every question must be answerable without it (e.g. "fire or water?").',
@@ -592,7 +671,7 @@ export function buildDraftSystemPrompt(
     'Output ONLY this JSON:',
     '{"hook":"shared one-line hook",',
     '"instagram":{"caption":"caption (2-4 sentences)","hashtags":["#tag1","#tag2"]},',
-    '"threads":{"caption":"blunt lowercase call-out (share trigger or 1 question)","hashtags":["#tag"]},',
+    '"threads":{"caption":"blunt lowercase post on the reader\'s side (ends with 1 opinion question)","hashtags":["#tag"]},',
     '"youtube":{"caption":"Shorts title","script":"15-25s script (hook->body->CTA)","hashtags":["#Shorts"]}}',
     ...playbookSection(playbookBlock),
     ...directionSection(directionBlock),
@@ -628,7 +707,7 @@ export function buildDraftUserPrompt(
     `Category: ${category}`,
     `Content angle: ${CATEGORY_ANGLE_EN[category]}`,
     `Format: ${FORMAT_INSTRUCTIONS_EN[format]}`,
-    `Tag anchors (real tags for this category): ${CATEGORY_TAGS_EN[category]}`,
+    `Tag anchors (real tags for this category): ${tagAnchorsEn(category, subject)}`,
     `YouTube script CTA (the only place a URL may appear): ${ctaUrl} (free, no sign-up)`,
     opts.candidate ? `Candidate direction: ${candidateDirection(opts.candidate)}` : '',
     opts.note && opts.note.trim()
@@ -670,22 +749,22 @@ function buildPromptKo(
       '- 저주·공포 조장 금지(양면이 있되 희망을 남긴다). 놀림·명령·비난 금지.',
       '- 후크는 스크롤을 멈추게 하는 한 줄. 구체적 디테일 1개 + 살짝 양면의 여운. *공백 포함 50자 이내의 완결된 문장* — 카드 이미지에 그대로 박혀서 길면 중간에 잘린다("…"로 끝나는 카드는 실패작).',
       `- 콘텐츠 각도: ${CATEGORY_ANGLE_KO[category]}`,
-      '- 인스타 톤(중요): 광고 카피 말투·클리셰("반전은요?", "~의 비밀", "지금 확인해보세요") 금지. 첫 문장이 전부다 — 피드에선 첫 줄까지만 보이니, 구체적 행동/상황 1개로 열어 "더보기"를 누르게 하라. 따뜻한 해요체 2~4문장, 1~2문장마다 줄바꿈. 소재의 간지/카드명/오행을 그대로 써서 "어떻게 알았지" 느낌을 준다. 마지막은 저장하고 싶어지는 실용 한 줄 또는 가벼운 질문 1개.',
+      '- 인스타 톤(중요): 광고 카피 말투·클리셰("반전은요?", "~의 비밀", "지금 확인해보세요") 금지. 첫 문장이 전부다 — 피드에선 첫 줄까지만 보이니, 구체적 행동/상황 1개로 열어 "더보기"를 누르게 하라. 따뜻한 해요체 2~4문장, 1~2문장마다 줄바꿈. 소재의 간지/카드명/오행을 그대로 써서 "어떻게 알았지" 느낌을 준다. 마지막은 바로 써먹을 실용 한 줄 또는 가벼운 질문 1개.',
       '- 쓰레드 톤(중요): 브랜드 광고 말투 절대 금지. *반말 구어체*로, 친구한테 톡 보내듯 툭 던진다(ㅋㅋ·물음표·이모지 자연스럽게). 인스타(해요체)와 확실히 다르게.',
-      '  · *저격/팩폭 훅*으로 시작해 스크롤을 멈춘다 — "지금 딱 한 명 떠올랐지?", "이거 보고 찔렸으면 조용히 하트." 처럼 콕 집어라. 단 조롱·저주·인신공격은 금지(찔리되 기분 나쁘지 않게).',
+      '  · 구체적이고 "어 내 얘기" 싶은 한 줄로 시작해 스크롤을 멈춘다(예: "지금 딱 한 명 떠올랐지?"). 독자 편에 서서 — 조롱·저주·인신공격 금지.',
       '  · 1~2문장마다 줄바꿈해 리듬을 만든다(문단 덩어리 금지).',
       '  · 소재의 구체 수치/간지/카드명/오행을 그대로 써서 "이거 어떻게 알았지" 느낌을 준다.',
-      '  · 본문에 URL/링크 절대 금지 — 링크가 있으면 도달이 눌린다. "프사 링크"로만 유도.',
-      '  · 다 읽고 "이거 ○○한테 보내야겠다" 싶게, 특정한 사람이 떠오르는 한 줄을 꼭 넣어라(공유 트리거).',
-      '  · 마지막에 반말 참여 유도 1개(예: "넌 불이야 물이야? 댓글 ㄱㄱ").',
+      '  · 본문에 URL/링크 절대 금지 — 링크가 있으면 도달이 눌린다.',
+      '  · 마지막은 포스트와 이어지는 진짜 의견 질문 1개(예: "넌 불이야 물이야?"). 좋아요·공유·보내기·저장·태그·댓글을 요청하지 말 것.',
+      '  · "우리는 다 알아", "그건 X가 아니라 Y였다" 같은 틀에 박힌 말버릇 금지. 게시는 미국 동부 오전 7시~밤 11시 아무 때나 — 아침 전용 조언 금지.',
       '  · 캡션은 해시태그 제외 420자 이내로 짧게(줄바꿈 포함). 길면 스크롤에서 진다.',
       '- 유튜브 톤: Shorts 대본(15~25초, 오프닝 훅→본문→CTA).',
-      `- CTA: 유튜브 대본에만 "${ctaUrl} (로그인 없이 무료)". 인스타·쓰레드 본문엔 URL 금지 — 인스타 캡션 링크는 클릭이 안 돼 스팸처럼 보일 뿐이다. 둘 다 "프로필 링크에서 무료로" 식으로만 유도.`,
-      `- 해시태그(인스타 5~8개): 사람들이 *실제로 검색하는 기존 태그만*. 지어낸 합성 태그 금지, 이 포스트 주제와 무관한 태그 금지(예: 궁합 포스트에 #타로). 대형 태그 2~3개 + 카테고리 태그 2~3개: ${CATEGORY_TAGS_KO[category]}. 특정 별자리/띠를 다루면 그 태그(#사수자리 #말띠)도 포함. 쓰레드는 0~1개만(도배는 스팸), 유튜브 #Shorts.`,
+      `- CTA: 유튜브 대본에만 "${ctaUrl} (로그인 없이 무료)". 인스타·쓰레드 본문엔 URL 금지 — 인스타 캡션 링크는 클릭이 안 돼 스팸처럼 보일 뿐이다. 프로필 링크는 포스트가 구체적인 무료 혜택을 약속할 때만, 그 이름을 붙여서("무료 궁합 확인, 로그인 없이 — 프로필 링크"). 대부분의 포스트엔 CTA 가 필요 없다.`,
+      `- 해시태그(인스타 3~5개): 사람들이 *실제로 검색하는 기존 태그만*. 지어낸 합성 태그 금지, 이 포스트 주제와 무관한 태그 금지(예: 궁합 포스트에 #타로). 소재 태그 1~2개 + 카테고리 태그 1~2개: ${CATEGORY_TAGS_KO[category]}. 특정 별자리/띠를 다루면 그 태그(#사수자리 #말띠)도 포함. 쓰레드는 0~1개만(도배는 스팸), 유튜브 #Shorts.`,
       '반드시 아래 JSON 만 출력:',
       '{"hook":"공통 후크 한 줄",',
       '"instagram":{"caption":"감성 캡션(2~4문장)","hashtags":["#태그"]},',
-      '"threads":{"caption":"반말 저격 구어체(공유 트리거 + 참여 질문 1개)","hashtags":["#태그"]},',
+      '"threads":{"caption":"반말 구어체, 독자 편(의견 질문 1개로 끝)","hashtags":["#태그"]},',
       '"youtube":{"caption":"Shorts 제목","script":"15~25초 대본 (훅→본문→CTA)","hashtags":["#Shorts"]}}',
     ].join('\n'),
     userPrompt: [
@@ -710,7 +789,7 @@ function toVariants(ig: DraftCandidate, th: DraftCandidate): SocialVariant[] {
     {
       platform: 'instagram',
       caption: ig.instagram.caption,
-      hashtags: ig.instagram.hashtags.slice(0, 8),
+      hashtags: ig.instagram.hashtags.slice(0, 5),
     },
     { platform: 'threads', caption: th.threads.caption, hashtags: th.threads.hashtags.slice(0, 1) },
     {
@@ -894,6 +973,7 @@ export async function fillDailyDrafts(
         )
         const r = await runBestOf({
           slot: slot.key,
+          category: slot.category,
           subject,
           systemPrompt,
           userPrompts,
@@ -1123,6 +1203,7 @@ export async function generateExtraDrafts(
     const slotKey = `${category}:${angle}:x${n}`
     const r = await runBestOf({
       slot: slotKey,
+      category,
       subject,
       systemPrompt,
       userPrompts,

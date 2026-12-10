@@ -61,7 +61,8 @@ const STATUS_LABEL: Record<SocialDraftStatus, string> = {
 const FORMAT_LABEL: Record<SocialFormat, string> = {
   classic: '기본',
   question: '질문',
-  send_to: '보내기',
+  for_the_friend: '그 친구',
+  send_to: '보내기(구)',
   myth_fact: '미신 vs 사실',
   list3: '3가지',
   this_or_that: '양자택일',

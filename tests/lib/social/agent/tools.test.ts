@@ -40,7 +40,8 @@ const EXPECTED_NAMES = [
 ]
 
 // AGENT_TOOLS 를 의도적으로 바꿨다면 이 값도 바꾼다 (기존 대화는 prompt_changed 로 닫힌다).
-const TOOLS_JSON_SHA256 = '2adab3da33c570160e67a56890e3b43f9809881cb6a513d6d4b238231619477d'
+// 2026-12-10 리뷰 수정: edit_draft 태그 문구(#tarot 태그 on tarot·null 이면 저장 태그를 5개로)로 다시 잰 값.
+const TOOLS_JSON_SHA256 = '00b63ea3d543da7f3b7c6331a1f390534637330c35a40f6fc6a37729624bf978'
 
 type Schema = Record<string, unknown>
 

@@ -7,7 +7,7 @@ instructions, usually in Korean ("오늘 상태 알려줘", "궁합 글 2개 더
 functions through typed tools and answers in the owner's language.
 
 Scheduled posting does not depend on the agent. The crons keep posting on their own
-(Threads 8 / Instagram 3 per US day, see [GROWTH_MONTH.md](./GROWTH_MONTH.md)). The agent only
+(by default Threads 4 / Instagram 2 per US day, see [GROWTH_MONTH.md](./GROWTH_MONTH.md)). The agent only
 inspects things and adjusts them. The **pause switch works without the LLM** (plain buttons and
 plain routes), so it still works when the agent is off, over budget, or Claude is down.
 

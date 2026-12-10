@@ -56,12 +56,12 @@ function good(over: Partial<DraftCandidate> = {}): DraftCandidate {
     hook: 'Water-Snake day: you already know what you want.',
     instagram: {
       caption:
-        'You reread that text three times before sending it.\nOn a Water-Snake day (癸巳), that pause is the point.\nSave this for the next time you rush a reply.',
+        'You reread that text three times before sending it.\nOn a Water-Snake day (癸巳), that pause is the point.\nGive the next reply one extra beat.',
       hashtags: ['#koreanastrology', '#saju', '#astrology', '#dailyhoroscope', '#horoscope'],
     },
     threads: {
       caption:
-        "water-snake day.\nyou already drafted the reply. you just haven't sent it.\nsend this to the friend who overthinks every text.",
+        "water-snake day.\nyou already drafted the reply. you just haven't sent it.\nsend it now or sleep on it?",
       hashtags: ['#koreanastrology'],
     },
     youtube: {
@@ -81,7 +81,7 @@ function withThreads(caption: string, hashtags?: string[]): DraftCandidate {
   const c = good()
   return { ...c, threads: { caption, hashtags: hashtags ?? c.threads.hashtags } }
 }
-const problemsOf = (c: DraftCandidate) => validateCandidate(c, SUBJECT).problems
+const problemsOf = (c: DraftCandidate) => validateCandidate(c, SUBJECT, 'saju').problems
 
 beforeEach(() => {
   queues.draft = []
@@ -119,7 +119,7 @@ describe('parseCandidate', () => {
 
 describe('validateCandidate', () => {
   it('accepts a well-formed candidate (YouTube script may carry the CTA URL)', () => {
-    expect(validateCandidate(good(), SUBJECT)).toEqual({ ok: true, problems: [] })
+    expect(validateCandidate(good(), SUBJECT, 'saju')).toEqual({ ok: true, problems: [] })
   })
 
   it('hook: present, ≤ 60 chars, complete (no trailing ellipsis)', () => {
@@ -146,23 +146,23 @@ describe('validateCandidate', () => {
     )
   })
 
-  it('IG hashtags 5–8 incl. #koreanastrology; Threads ≤ 1', () => {
+  it('IG hashtags 3–5 incl. #koreanastrology (a #tarot tag on tarot); Threads ≤ 1', () => {
     const c = good()
-    const four = { ...c, instagram: { ...c.instagram, hashtags: c.instagram.hashtags.slice(0, 4) } }
-    expect(problemsOf(four)).toContain('ig_hashtag_count')
-    const nine = {
-      ...c,
-      instagram: {
-        ...c.instagram,
-        hashtags: [...c.instagram.hashtags, '#a', '#b', '#c', '#d'],
-      },
-    }
-    expect(problemsOf(nine)).toContain('ig_hashtag_count')
-    const noBrand = {
-      ...c,
-      instagram: { ...c.instagram, hashtags: ['#saju', '#astrology', '#a', '#b', '#c'] },
-    }
+    const withTags = (hashtags: string[]) => ({ ...c, instagram: { ...c.instagram, hashtags } })
+    expect(problemsOf(withTags(c.instagram.hashtags.slice(0, 2)))).toContain('ig_hashtag_count')
+    expect(problemsOf(withTags(c.instagram.hashtags.slice(0, 3)))).not.toContain('ig_hashtag_count')
+    expect(problemsOf(withTags(c.instagram.hashtags.slice(0, 5)))).not.toContain('ig_hashtag_count')
+    // 6개부터 실패 — 예전 5~8 규칙의 6·7개(오늘 밤 초안)도 이제 거절.
+    expect(problemsOf(withTags([...c.instagram.hashtags, '#a']))).toContain('ig_hashtag_count')
+    expect(problemsOf(withTags([...c.instagram.hashtags, '#a', '#b']))).toContain(
+      'ig_hashtag_count'
+    )
+    const noBrand = withTags(['#saju', '#astrology', '#a', '#b', '#c'])
     expect(problemsOf(noBrand)).toContain('ig_missing_brand_tag')
+    // 비타로 포스트는 #tarot 이 있어도 브랜드 태그가 필요하다(카테고리로 판단).
+    expect(problemsOf(withTags(['#tarot', '#dailytarot', '#threeofcups']))).toContain(
+      'ig_missing_brand_tag'
+    )
     const brandUpper = {
       ...c,
       instagram: { ...c.instagram, hashtags: ['#KoreanAstrology', '#astrology', '#a', '#b', '#c'] },
@@ -172,6 +172,31 @@ describe('validateCandidate', () => {
       'threads_hashtag_count'
     )
     expect(problemsOf(withThreads(c.threads.caption, []))).not.toContain('threads_hashtag_count')
+  })
+
+  it('tarot: brand tag not required, but one #tarot… tag is; the brand tag does not count', () => {
+    const c = good()
+    const tarotProblems = (hashtags: string[]) =>
+      validateCandidate({ ...c, instagram: { ...c.instagram, hashtags } }, SUBJECT, 'tarot')
+        .problems
+    // 프롬프트대로(#koreanastrology 생략, 소재 1 + 앵커 2) — 정확한 #tarot 이 없어도 통과.
+    expect(tarotProblems(['#threeofcups', '#tarotreading', '#dailytarot'])).toEqual([])
+    expect(tarotProblems(['#tarot', '#dailytarot', '#threeofcups'])).toEqual([])
+    expect(tarotProblems(['#Tarot', '#TarotReading', '#dailytarot'])).toEqual([])
+    // #tarot… 태그가 하나도 없으면 실패.
+    expect(tarotProblems(['#threeofcups', '#cups', '#friendship'])).toContain(
+      'ig_missing_tarot_tag'
+    )
+    expect(tarotProblems(['#threeofcups', '#cups', '#friendship'])).not.toContain(
+      'ig_missing_brand_tag'
+    )
+    // 타로의 #koreanastrology 는 발행 때 빠진다 — 개수에서도 빼서 실제로 나갈 태그가 3개 미만이면 실패.
+    expect(tarotProblems(['#koreanastrology', '#tarot', '#threeofcups'])).toContain(
+      'ig_hashtag_count'
+    )
+    expect(
+      tarotProblems(['#koreanastrology', '#tarot', '#threeofcups', '#dailytarot'])
+    ).not.toContain('ig_hashtag_count')
   })
 
   it('Threads caption ≤ 420 chars', () => {
@@ -209,7 +234,8 @@ describe('validateCandidate', () => {
           instagram: { ...good().instagram, caption: ig },
           threads: { caption: 'x', hashtags: [] },
         },
-        zodiac
+        zodiac,
+        'zodiac'
       ).problems
     expect(c('Born in an Ox-year? Ask for that favor today.')).not.toContain('no_subject_detail')
     expect(c('Take a deep breath of oxygen and a piggy bank.')).toContain('no_subject_detail')
@@ -221,6 +247,36 @@ describe('validateCandidate', () => {
     expect(t).not.toContain('energy')
     expect(t).not.toContain('day')
     expect(t.every((x) => x === x.toLowerCase())).toBe(true)
+  })
+
+  it('the stem-branch relation line never counts as subject detail', () => {
+    // 2026-12-28 = 丙子 — 관계 줄의 일반어("real"·"presses"…)로 아무 캡션이나 통과하던 것.
+    const subject = {
+      nameEn: 'Fire-Rat day (丙子)',
+      keywordsEn: [
+        'Fire-Rat day (丙子)',
+        'day stem 丙 (Fire)',
+        'day branch 子 (Water, Rat energy)',
+        "stem-branch relation: the rat's water presses on the fire stem (controlling: real friction)",
+      ],
+    }
+    const tokens = subjectDetailTokens(subject)
+    expect(tokens).toEqual(expect.arrayContaining(['fire', 'rat', 'water', 'stem', 'branch']))
+    for (const generic of ['real', 'friction', 'presses', 'controlling', 'relation']) {
+      expect(tokens).not.toContain(generic)
+    }
+    const generic = (text: string) =>
+      validateCandidate(
+        {
+          ...good(),
+          instagram: { ...good().instagram, caption: text },
+          threads: { caption: text.toLowerCase(), hashtags: [] },
+        },
+        subject,
+        'saju'
+      ).problems
+    expect(generic('Some days the real work is waiting.')).toContain('no_subject_detail')
+    expect(generic('A Fire-Rat day: the real work is waiting.')).not.toContain('no_subject_detail')
   })
 
   it.each([
@@ -246,6 +302,29 @@ describe('validateCandidate', () => {
       'Water-Snake day: Rat and Ox are a perfect match.',
       'banned:zodiac_animal_compat',
     ],
+    // 참여 유도 미끼 + 템플릿 말버릇(오늘 밤 초안 감사).
+    ['tag a friend', 'Water-Snake day. Tag a friend who needs this.', 'banned:tag_ask'],
+    ['tag the', 'Water-Snake day. tag the one who overthinks.', 'banned:tag_ask'],
+    ['tag your', 'Water-Snake day. Tag your Snake-year friend.', 'banned:tag_ask'],
+    ['tag someone', 'Water-Snake day. tag someone who rests.', 'banned:tag_ask'],
+    ['quietly like', 'water-snake day. if this stung, just quietly like.', 'banned:quietly_like'],
+    ['comment yes', 'Water-Snake day. Comment YES if this is you.', 'banned:comment_ask'],
+    ['comment below', 'Water-Snake day. comment below.', 'banned:comment_ask'],
+    ['we see you', 'Water-Snake day. we see you, overthinkers.', 'banned:we_see_you'],
+    ['we saw it', 'Water-Snake day. we saw it.', 'banned:we_see_you'],
+    ['we saw you', 'Water-Snake day. We saw you reread it.', 'banned:we_see_you'],
+    ["we've all seen it", "Water-Snake day. we've all seen it.", 'banned:we_all_seen_it'],
+    ['we’ve all seen it', 'Water-Snake day. we’ve all seen it.', 'banned:we_all_seen_it'],
+    [
+      'send this to',
+      'Water-Snake day. Send this to the friend who overthinks.',
+      'banned:send_this_to',
+    ],
+    ['save this', 'Water-Snake day. Save this for later.', 'banned:save_this'],
+    ['save this,', "water-snake day. save this, you'll need it again.", 'banned:save_this'],
+    ['save this and', 'Water-Snake day. Save this and tag the Tiger and Rat.', 'banned:save_this'],
+    ['save this post', 'Water-Snake day. Save this post for the next one.', 'banned:save_this'],
+    ['save this (end)', 'Water-Snake day: rest early. save this', 'banned:save_this'],
   ])('bans %s', (_name, caption, code) => {
     expect(problemsOf(withIg(caption))).toContain(code)
   })
@@ -285,6 +364,28 @@ describe('validateCandidate', () => {
     expect(
       bannedHits(
         'born in a Horse year? today is the day to ask that favor. 3 signs you need rest. list of 3.'
+      )
+    ).toEqual([])
+    // 비슷하지만 요청이 아닌 문장 — 오탐 없음.
+    expect(
+      bannedHits(
+        [
+          'free reading — link in bio',
+          "who's yours?",
+          'we see your point, and the Earth stem does too.',
+          'save money, not face: an Earth day is for contracts.',
+          'send the email after lunch.',
+          'the comment you almost made can wait.',
+          'a price tag on your time.',
+          'fire or water?',
+          // 2026-12-10 리뷰 — 조언 속 "save this …"·해석의 "we see it"·명사 tag 는 통과.
+          "Save this week's bonus instead of spending it.",
+          'Save this talk for a calmer Water day.',
+          'save this decision for later; an Earth day is for groundwork.',
+          'In Korean astrology we see it as a seed day.',
+          'we saw it as a sign to slow down.',
+          'it had a price tag a week ago.',
+        ].join('\n')
       )
     ).toEqual([])
   })
@@ -349,6 +450,7 @@ describe('judge prompt + verdict', () => {
 describe('runBestOf', () => {
   const input = (n: number, judge = true) => ({
     slot: 'saju:A',
+    category: 'saju' as const,
     subject: SUBJECT,
     systemPrompt: 'SYS',
     userPrompts: Array.from({ length: n }, (_, i) => `U${i + 1}`),
@@ -356,6 +458,23 @@ describe('runBestOf', () => {
   })
   const c2 = good({ hook: 'Water-Snake day: the pause is the plan.' })
   const c3 = good({ hook: 'Snake energy says: send it tomorrow.' })
+
+  it('validates with the slot category: a tarot slot keeps prompt-shaped tags without #koreanastrology', async () => {
+    const tarotTags = good()
+    tarotTags.instagram = {
+      ...tarotTags.instagram,
+      hashtags: ['#threeofcups', '#tarotreading', '#dailytarot'],
+    }
+    queues.draft = [{ raw: tarotTags }]
+    const tarot = await runBestOf({ ...input(1, false), slot: 'tarot:A', category: 'tarot' })
+    expect(tarot.validCount).toBe(1)
+    expect(tarot.rejected).toBe(0)
+    // 같은 태그가 사주 슬롯이면 브랜드 태그 누락으로 탈락.
+    queues.draft = [{ raw: tarotTags }]
+    const saju = await runBestOf(input(1, false))
+    expect(saju.validCount).toBe(0)
+    expect(saju.rejected).toBe(1)
+  })
 
   it('deadline: candidates carry it; the judge is skipped when < JUDGE_MIN_REMAINING_MS is left', async () => {
     queues.draft = [{ raw: good() }, { raw: c2 }, { raw: c3 }]

@@ -414,6 +414,12 @@ const CATEGORY_LABEL_EN: Record<SocialCategory, string> = {
   zodiac: 'Korean zodiac animals (daily)',
 }
 
+// for_the_friend(그리고 옛 send_to) — 알아볼 만한 친구 유형 하나. 보내기·태그 요청은 없다.
+const FOR_THE_FRIEND_CAROUSEL =
+  'the cover names one recognizable kind of friend; the detail slides show why the detail fits them. No asks to send, share or tag.'
+const FOR_THE_FRIEND_REEL =
+  'name one recognizable kind of friend, then why the detail fits them. No asks to send, share or tag.'
+
 // 캐러셀 장 구성 — 초안 포맷과 같은 뼈대(번호는 코드가 붙인다).
 const CAROUSEL_STRUCTURE: Record<SocialFormat, string> = {
   classic:
@@ -422,9 +428,10 @@ const CAROUSEL_STRUCTURE: Record<SocialFormat, string> = {
   myth_fact:
     'the first detail slide states the common myth (heading starts with "Myth:"); the following detail slides give the grounded take (headings start with "Fact:").',
   save_for_later:
-    'detail slides are a checklist: "Do" slides first, then "Hold off" slides; the cover says it is worth saving.',
-  send_to:
-    'the cover names the kind of person to send this to; the detail slides show why it fits them.',
+    'detail slides are a checklist: "Do" slides first, then "Hold off" slides; the cover says what the checklist is for.',
+  for_the_friend: FOR_THE_FRIEND_CAROUSEL,
+  // 옛 초안(send_to) 도 같은 뼈대 — 보내기/태그 요청 없이.
+  send_to: FOR_THE_FRIEND_CAROUSEL,
   this_or_that:
     'the first detail slide is option one, the second is option two, then what each pick says.',
   question:
@@ -436,7 +443,8 @@ const REEL_STRUCTURE: Record<SocialFormat, string> = {
   list3: 'hook promising three points, then the three points, one beat each.',
   myth_fact: 'the myth, then the grounded fact from the detail.',
   save_for_later: 'a quick do / hold-off checklist, one item per beat.',
-  send_to: 'name the kind of person this is for, then why.',
+  for_the_friend: FOR_THE_FRIEND_REEL,
+  send_to: FOR_THE_FRIEND_REEL,
   this_or_that: 'option one, option two, what each pick says.',
   question: 'one light question, then what the answers say. Never ask for personal data.',
 }

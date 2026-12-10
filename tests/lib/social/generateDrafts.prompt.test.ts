@@ -8,12 +8,17 @@ vi.mock('@/lib/social/learn', () => ({
 }))
 
 import {
+  ELEMENT_TIMING_EN,
   PLAYBOOK_PREAMBLE,
   buildDraftSystemPrompt,
   buildPrompt,
   formatFor,
+  stemBranchRelationEn,
   subjectFor,
+  tagAnchorsEn,
 } from '@/lib/social/generateDrafts'
+import { STEMS, BRANCHES } from '@/lib/saju/constants'
+import { computeDayPillarIndices } from '@/lib/saju/dayPillar'
 import { SOCIAL_CATEGORIES } from '@/lib/social/types'
 import { renderDirectionBlock } from '@/lib/social/direction'
 
@@ -50,7 +55,7 @@ describe('social draft prompt invariants (EN)', () => {
           tarot: '#dailytarot',
           saju: '#koreanastrology',
           astrology: '#dailyhoroscope',
-          compatibility: '#zodiaccompatibility',
+          compatibility: '#astrologycompatibility',
           calendar: '#dailyhoroscope',
           zodiac: '#chinesezodiac',
         }[category]
@@ -165,16 +170,16 @@ describe('angle B format table (JDN parity)', () => {
   it('alternates per the fixed table', () => {
     // 2026-07-20 은 짝수 JDN, 2027-01-01 은 홀수 JDN.
     expect(formatFor('tarot', 'B', '2026-07-20')).toBe('myth_fact')
-    expect(formatFor('tarot', 'B', '2027-01-01')).toBe('send_to')
+    expect(formatFor('tarot', 'B', '2027-01-01')).toBe('for_the_friend')
     expect(formatFor('saju', 'B', '2026-07-20')).toBe('list3')
     expect(formatFor('saju', 'B', '2027-01-01')).toBe('save_for_later')
-    expect(formatFor('astrology', 'B', '2026-07-20')).toBe('send_to')
+    expect(formatFor('astrology', 'B', '2026-07-20')).toBe('for_the_friend')
     expect(formatFor('astrology', 'B', '2027-01-01')).toBe('this_or_that')
     expect(formatFor('compatibility', 'B', '2026-07-20')).toBe('this_or_that')
     expect(formatFor('compatibility', 'B', '2027-01-01')).toBe('question')
     expect(formatFor('calendar', 'B', '2026-07-20')).toBe('save_for_later')
     expect(formatFor('calendar', 'B', '2027-01-01')).toBe('list3')
-    expect(formatFor('zodiac', 'B', '2026-07-20')).toBe('send_to')
+    expect(formatFor('zodiac', 'B', '2026-07-20')).toBe('for_the_friend')
     expect(formatFor('zodiac', 'B', '2027-01-01')).toBe('list3')
   })
 
@@ -229,11 +234,13 @@ describe('social draft prompt invariants (KO)', () => {
 
 describe('owner direction + per-draft note (agent)', () => {
   const sha = (x: string) => createHash('sha256').update(x).digest('hex')
-  // 이 해시는 방향·노트 기능이 들어가기 전(HEAD) 코드에서 같은 입력으로 잰 값이다.
-  const HEAD_SYSTEM_SHA = '319451af1b1044e8106648140daf3cc67dbb99ea13c63d82660f3f0e454a38f6'
+  // 방향·노트가 없을 때의 기준 프롬프트 해시. 2026-12-10 카피 정리(참여 유도 금지·IG 3~5 태그·
+  // 사주 천간·지지 관계 줄)와 그 리뷰 수정(IG 태그 줄: 비타로 #koreanastrology · 타로 #tarot)으로
+  // 다시 잰 값 — 방향·노트는 여전히 이 바이트를 바꾸지 않아야 한다.
+  const HEAD_SYSTEM_SHA = '345528024add3f5ec8f3f78f48bbdc976d6d9a3208cdd2437a8e1150a10e12fb'
   const HEAD_SYSTEM_WITH_PLAYBOOK_SHA =
-    'dbb4fb974319309d151c1b19454f7accf490668b3ccd8cc941adc01179f37235'
-  const HEAD_USER_SHA = '849c2329acda8b224ea453e42cf1f367617ea7be9bc1d00a5dc4b32b3e78eed9'
+    '7788453a1c80c0d49417c889c65f2a6023f6461aa030cb25db64e72ab3708779'
+  const HEAD_USER_SHA = '04eec9c17d3150a777bb63f1c3bff44e10df571c8e36ad04c233bb92e8f26726'
   const userOf = (opts: Record<string, unknown> = {}) =>
     buildPrompt('en', 'saju', subjectFor('saju', DATE), CTA, {
       angle: 'B',
@@ -295,5 +302,180 @@ describe('owner direction + per-draft note (agent)', () => {
     expect(user.indexOf('<owner_note>')).toBeLessThan(user.indexOf('Fill the JSON above'))
     const sys = buildPrompt('en', 'saju', subjectFor('saju', DATE), CTA, { note }).systemPrompt
     expect(sys).not.toContain('owner_note')
+  })
+})
+
+describe('tone + engagement-bait rules (2026-12-10 audit)', () => {
+  const sp = buildDraftSystemPrompt('')
+
+  it('Threads voice is blunt but on the reader\'s side — not "savage"', () => {
+    expect(sp).toContain("Lowercase, blunt but on the reader's side. Specific, never mocking.")
+    expect(sp).not.toMatch(/savage|Co-Star|Call the reader out/i)
+  })
+
+  it('no like/share/send/save/tag/comment asks anywhere in the examples', () => {
+    for (const bait of [
+      'quietly like',
+      'send this to',
+      'save this',
+      'tag a friend',
+      'comment below',
+      'share trigger',
+      'nudge to save',
+      'Nudge both to "link in bio"',
+    ]) {
+      expect(sp.toLowerCase()).not.toContain(bait.toLowerCase())
+    }
+    expect(sp).toContain(
+      'End with ONE genuine opinion question tied to the post (e.g. "fire or water?"). Never ask readers to like, share, send, save, tag or comment.'
+    )
+  })
+
+  it('bio link only for a concrete free thing; most posts need no CTA', () => {
+    expect(sp).toContain(
+      'Mention the bio link only when the post promises a concrete free thing, and name it ("free compatibility check, no sign-up — link in bio"). Most posts need no CTA.'
+    )
+  })
+
+  it('bans the template tics and morning-only advice', () => {
+    expect(sp).toContain(
+      'Never write "we see you", "we saw it", "we\'ve all seen it", "has a name", or "that wasn\'t X. that was Y.".'
+    )
+    expect(sp).toContain('Posts go out anytime from 7am to 11pm ET: no morning-only advice.')
+  })
+
+  it('Instagram hashtags 3-5: the brand tag on non-tarot posts, #tarot on tarot', () => {
+    // 브랜드/타로 태그 1개 + 소재 1~2 + 카테고리 1~2 → 최소 3개(검증 하한과 같다).
+    expect(sp).toContain(
+      'Hashtags (Instagram 3-5 total): #koreanastrology on every non-tarot post, #tarot on tarot posts + 1-2 subject tags (#threeofcups #virgo #yearofthetiger) + 1-2 category tags'
+    )
+    expect(sp).not.toMatch(/Instagram 5-8|Always include #koreanastrology/)
+  })
+
+  it('formats: for_the_friend closes with "who\'s yours?" and never asks to send; no save nudges', () => {
+    const subject = subjectFor('tarot', '2027-01-01')
+    for (const format of ['for_the_friend', 'send_to'] as const) {
+      const { userPrompt } = buildPrompt('en', 'tarot', subject, CTA, { angle: 'B', format })
+      const line = userPrompt.split('\n').find((l) => l.startsWith('Format:'))!
+      expect(line).toContain("who's yours?")
+      expect(line).not.toMatch(/send this|share trigger/i)
+    }
+    const save = buildPrompt('en', 'saju', subjectFor('saju', DATE), CTA, {
+      angle: 'B',
+      format: 'save_for_later',
+    }).userPrompt
+    expect(save).not.toMatch(/save it|nudge to save/i)
+  })
+
+  it('category angles carry no save/share/tag asks', () => {
+    for (const category of SOCIAL_CATEGORIES) {
+      const { userPrompt } = buildPrompt('en', category, subjectFor(category, DATE), CTA)
+      const angle = userPrompt.split('\n').find((l) => l.startsWith('Content angle:'))!
+      expect(angle).not.toMatch(/save\/share|tag a friend|share it/i)
+    }
+  })
+})
+
+describe('tag anchors', () => {
+  it('compatibility drops #zodiaccompatibility; zodiac is #chinesezodiac #koreanastrology #saju + the year animal', () => {
+    expect(tagAnchorsEn('compatibility', {})).not.toContain('#zodiaccompatibility')
+    const zodiac = subjectFor('zodiac', '2026-12-10')
+    const anchors = tagAnchorsEn('zodiac', zodiac)
+    expect(anchors).toBe('#chinesezodiac #koreanastrology #saju #yearofthetiger etc.')
+    expect(anchors).not.toMatch(/#zodiacsigns|#horoscope/)
+    expect(tagAnchorsEn('zodiac', {})).toBe('#chinesezodiac #koreanastrology #saju etc.')
+    // 타로 앵커엔 브랜드 태그가 없다.
+    expect(tagAnchorsEn('tarot', {})).not.toContain('#koreanastrology')
+  })
+})
+
+describe('engine facts in the English brief', () => {
+  it('ELEMENT_TIMING_EN is keyed exactly like the Korean timing table (오행 한글)', () => {
+    expect(Object.keys(ELEMENT_TIMING_EN).sort()).toEqual(['금', '목', '수', '토', '화'].sort())
+    expect(ELEMENT_TIMING_EN['토']).toBe('organizing, reviewing contracts, laying groundwork')
+  })
+
+  it('calendar: every English angle is a question, like the ko title (never a bare recommendation)', () => {
+    const angles = new Set<string>()
+    for (let i = 0; i < 12; i++) {
+      const date = new Date(Date.UTC(2026, 11, 1 + i)).toISOString().slice(0, 10)
+      const s = subjectFor('calendar', date)
+      expect(s.nameEn).toMatch(/\?$/)
+      expect(s.nameKo).toContain('?')
+      angles.add(s.nameEn.split(': ')[1])
+    }
+    expect(angles.size).toBe(12)
+  })
+
+  it('calendar: an Earth (土) day brief says groundwork, not "start something new"', () => {
+    // 2026-12-10 = 戊午 (Earth stem), angle "start something new?" — 카드 부제는 질문이고
+    // 답(기반 다지기)은 엔진 타이밍 줄이 준다. 예전엔 "starting something new" 라 권유로 읽혔다.
+    const subject = subjectFor('calendar', '2026-12-10')
+    expect(subject.nameEn).toBe('Earth-Horse day: start something new?')
+    expect(subject.keywordsEn).toContain(
+      'Earth day: good for organizing, reviewing contracts, laying groundwork'
+    )
+    const { userPrompt } = buildPrompt('en', 'calendar', subject, CTA, { angle: 'A' })
+    expect(userPrompt).toContain(
+      'Earth day: good for organizing, reviewing contracts, laying groundwork'
+    )
+    expect(userPrompt).toContain(
+      'Answer the angle question with the engine\'s timing, even when the answer is "not a launch day — do the groundwork".'
+    )
+    expect(userPrompt).not.toContain('Earth day energy')
+  })
+
+  it('saju: 戊午 is fire feeding earth (supportive), stated as a plain fact in the brief', () => {
+    expect(stemBranchRelationEn(4, 6)).toEqual({
+      kind: 'branch_generates_stem',
+      text: "stem-branch relation: the horse's fire feeds the earth stem (supportive)",
+    })
+    const subject = subjectFor('saju', '2026-12-10')
+    expect(subject.nameEn).toBe('Earth-Horse day (戊午)')
+    const { userPrompt } = buildPrompt('en', 'saju', subject, CTA, { angle: 'A' })
+    expect(userPrompt).toContain(
+      "stem-branch relation: the horse's fire feeds the earth stem (supportive)"
+    )
+    expect(userPrompt).toContain('never call the day a clash, tug-of-war or push-and-pull')
+  })
+
+  it('the relation follows the canonical 상생·상극 table in every direction (all 60 pillars)', () => {
+    const GEN: Record<string, string> = { 목: '화', 화: '토', 토: '금', 금: '수', 수: '목' }
+    const CTL: Record<string, string> = { 목: '토', 토: '수', 수: '화', 화: '금', 금: '목' }
+    const seen = new Set<string>()
+    for (let i = 0; i < 60; i++) {
+      const stemIndex = i % 10
+      const branchIndex = i % 12
+      const s = STEMS[stemIndex].element
+      const b = BRANCHES[branchIndex].element
+      const { kind, text } = stemBranchRelationEn(stemIndex, branchIndex)
+      const expected =
+        s === b
+          ? 'same'
+          : GEN[b] === s
+            ? 'branch_generates_stem'
+            : GEN[s] === b
+              ? 'stem_generates_branch'
+              : CTL[b] === s
+                ? 'branch_controls_stem'
+                : 'stem_controls_branch'
+      expect(kind).toBe(expected)
+      expect(text.startsWith('stem-branch relation: ')).toBe(true)
+      expect(text.includes('controlling')).toBe(
+        kind.endsWith('controls_stem') || kind.endsWith('controls_branch')
+      )
+      seen.add(kind)
+    }
+    expect(seen.size).toBe(5)
+  })
+
+  it('subjects use the real day pillar for the relation line', () => {
+    for (const date of ['2026-07-20', '2026-12-10', '2027-01-01']) {
+      const [y, m, d] = date.split('-').map(Number)
+      const { stemIndex, branchIndex } = computeDayPillarIndices(y, m, d)
+      const line = stemBranchRelationEn(stemIndex, branchIndex).text
+      expect(subjectFor('saju', date).keywordsEn).toContain(line)
+      expect(subjectFor('calendar', date).keywordsEn).toContain(line)
+    }
   })
 })

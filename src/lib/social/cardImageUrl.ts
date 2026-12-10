@@ -30,6 +30,51 @@ export function socialCardImageUrl(input: {
   return `/api/social/card?${p.toString()}`
 }
 
+const CARD_ROUTE_PATH = '/api/social/card'
+// 타로 카드 아트(280×420 애니메이션 WebP) — IG 는 JPEG 만 문서화돼 있고 Threads 에도 작다.
+const TAROT_ART_RE = /\/images\/tarot\/.+\.webp$/
+
+function withJpeg(url: string): string {
+  return `${url}${url.includes('?') ? '&' : '?'}fmt=jpg`
+}
+
+/**
+ * 발행용 카드 이미지(상대 또는 절대 경로) — 저장된 초안의 cardImage 를 게시 직전에 바꾼다.
+ *  · 우리 카드 라우트(/api/social/card, s= 없는 기본 카드)면 fmt=jpg 를 붙인다(IG 는 JPEG 를
+ *    문서화). fmt 가 이미 있거나 s=slide/beat 변형이면 그대로(슬라이드는 이미 JPEG).
+ *  · 타로 카드 아트(/images/tarot/….webp)면 그 카드의 브랜디드 카드 URL(JPEG)로 교체.
+ *  · 그 밖(외부 URL 등)은 그대로.
+ * 예전 프롬프트로 만든 초안도 발행 시점에 고쳐진다(초안 자체는 바꾸지 않는다).
+ */
+export function publishableCardImage(input: {
+  cardImage: string | undefined
+  cardName: string
+  hook: string
+}): string | undefined {
+  const raw = (input.cardImage || '').trim()
+  if (!raw) return undefined
+  let parsed: URL
+  try {
+    parsed = new URL(raw, 'http://card.invalid')
+  } catch {
+    return raw
+  }
+  if (TAROT_ART_RE.test(parsed.pathname)) {
+    const name = input.cardName.trim()
+    return withJpeg(
+      socialCardImageUrl({
+        category: 'tarot',
+        title: name,
+        hook: input.hook.trim() || name,
+        locale: 'en',
+      })
+    )
+  }
+  if (parsed.pathname !== CARD_ROUTE_PATH) return raw
+  if (parsed.searchParams.has('s') || parsed.searchParams.has('fmt')) return raw
+  return withJpeg(raw)
+}
+
 // 코드포인트 단위 자르기 — 서로게이트 쌍(한자 확장·기호)을 반으로 쪼개지 않는다.
 function cut(s: string, max: number): string {
   const chars = Array.from((s || '').trim())

@@ -17,7 +17,7 @@ function candidate(over: Partial<DraftCandidate> = {}): DraftCandidate {
   return {
     hook: 'A Water-Snake day rewards slow, quiet moves',
     instagram: {
-      caption: 'The Water Snake day favors patience. Save this for your next big decision.',
+      caption: 'The Water Snake day favors patience. Give your next big decision one more night.',
       hashtags: ['#koreanastrology', '#saju', '#astrology', '#horoscope', '#dailyhoroscope'],
     },
     threads: { caption: 'Water Snake energy today: go slow, win anyway.', hashtags: [] },
@@ -28,12 +28,12 @@ function candidate(over: Partial<DraftCandidate> = {}): DraftCandidate {
 
 describe('draft checks (generation + agent edit_draft share validateCandidate)', () => {
   it('a clean English candidate passes', () => {
-    expect(validateCandidate(candidate(), SUBJECT)).toEqual({ ok: true, problems: [] })
+    expect(validateCandidate(candidate(), SUBJECT, 'saju')).toEqual({ ok: true, problems: [] })
   })
 
   it('hanja in parentheses is allowed (day pillar naming rule)', () => {
     const c = candidate({ hook: 'A Water-Snake day (癸巳) rewards slow moves' })
-    expect(validateCandidate(c, SUBJECT).problems).not.toContain('not_english')
+    expect(validateCandidate(c, SUBJECT, 'saju').problems).not.toContain('not_english')
   })
 
   it.each([
@@ -59,7 +59,7 @@ describe('draft checks (generation + agent edit_draft share validateCandidate)',
       candidate({ youtube: { ...candidate().youtube, script: 'Water Snake day 입니다' } }),
     ],
   ])('Hangul in the %s fails with not_english', (_where, c) => {
-    expect(validateCandidate(c, SUBJECT).problems).toContain('not_english')
+    expect(validateCandidate(c, SUBJECT, 'saju').problems).toContain('not_english')
   })
 })
 

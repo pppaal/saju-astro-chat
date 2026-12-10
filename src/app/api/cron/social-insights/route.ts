@@ -20,7 +20,7 @@ import { insightsConfigured, refreshMetricsForDate } from '@/lib/social/insights
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
-// 하루 최대 11건(Threads 8 + IG 3) × 7일 × 게시물당 1~2회 조회 — 순차라 넉넉히.
+// 하루 기본 6건(Threads 4 + IG 2, env 로 각 최대 10) × 7일 × 게시물당 1~2회 조회 — 순차라 넉넉히.
 export const maxDuration = 300
 
 const REFRESH_RECENT_DATES = 7

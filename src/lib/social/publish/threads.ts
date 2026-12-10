@@ -45,6 +45,13 @@ async function postForm(url: string, params: Record<string, string>): Promise<Re
   })
 }
 
+/**
+ * Threads topic_tag 정리 — '#' 접두 제거, 마침표·앰퍼샌드 제거(API 가 거부), 50자 상한.
+ */
+export function sanitizeTopicTag(raw: string): string {
+  return raw.replace(/^#+/, '').trim().replace(/[.&]/g, '').slice(0, 50).trim()
+}
+
 export const threadsAdapter: PublishAdapter = {
   platform: 'threads',
   isConfigured: () => isEnvConfigured(),
@@ -54,9 +61,10 @@ export const threadsAdapter: PublishAdapter = {
     if (!c) return { ok: false, platform: 'threads', skipped: 'not_configured' }
 
     // 해시태그는 *본문에 넣지 않는다* — 본문 끝 "#koreanastrology" 는 Threads
-    // 에서 어색한 꼬리 줄로 렌더된다. 대신 첫 태그를 API 의 topic_tag 로 넘겨
-    // 토픽 칩(계정명 옆)만 달고 본문은 깨끗하게 유지한다.
-    const topicTag = (input.hashtags[0] || '').replace(/^#/, '').trim()
+    // 에서 어색한 꼬리 줄로 렌더된다. 대신 토픽을 API 의 topic_tag 로 넘겨
+    // 토픽 칩(계정명 옆)만 달고 본문은 깨끗하게 유지한다. 토픽은 오케스트레이터가 주는
+    // 카테고리별 고정값(input.topicTag), 없으면 예전처럼 첫 태그.
+    const topicTag = sanitizeTopicTag(input.topicTag ?? input.hashtags[0] ?? '')
     // 500자 상한에 맞춰 안전 조립 — 초과 시 캡션 트림.
     const { text, trimmed } = composeTextForThreads({ ...input, hashtags: [] })
     if (trimmed) logger.warn('[publish/threads] text trimmed to fit 500-char limit')
@@ -66,7 +74,19 @@ export const threadsAdapter: PublishAdapter = {
         ? { media_type: 'IMAGE', image_url: input.imageUrl, text, access_token: c.token }
         : { media_type: 'TEXT', text, access_token: c.token }
       if (topicTag) containerParams.topic_tag = topicTag
-      const createRes = await postForm(`${GRAPH}/${c.userId}/threads`, containerParams)
+      let createRes = await postForm(`${GRAPH}/${c.userId}/threads`, containerParams)
+      // 토픽 태그가 거절되면(400) 토픽 없이 한 번만 다시 만든다 — 토픽 칩 하나 때문에 그 글이
+      // 통째로 실패하지 않게. 컨테이너는 게시 전이라 다시 만들어도 중복 게시가 아니다.
+      if (!createRes.ok && createRes.status === 400 && containerParams.topic_tag) {
+        const t = await createRes.text().catch(() => '')
+        logger.warn('[publish/threads] container rejected with topic_tag, retrying without it', {
+          topicTag,
+          status: createRes.status,
+          body: t.slice(0, 200),
+        })
+        delete containerParams.topic_tag
+        createRes = await postForm(`${GRAPH}/${c.userId}/threads`, containerParams)
+      }
       if (!createRes.ok) {
         const t = await createRes.text().catch(() => '')
         return {
