@@ -1,0 +1,343 @@
+/**
+ * 신년 리포트 저장소 — YearReport 테이블 읽기·쓰기 한 곳.
+ *
+ * 상태 전이(한 행 = 한 번의 구매 시도):
+ *   pending(행 생성, 차감 전) → generating(차감 완료, 생성 중) → completed(전문 저장)
+ *                        ↘ failed(실패 — 차감됐으면 환불, idempotencyKey 를 비워 키 해제)
+ * 전이는 전부 "현재 상태 조건부 updateMany" 라 두 경로(스트림 콜백 · 오래된 생성 정리)가 겹쳐도
+ * 한쪽만 이긴다 — 이긴 쪽만 환불한다(이중 환불 방지는 refundCreditsOnce 키가 한 번 더 막는다).
+ *
+ * self-heal: 배포 직후 phantom-apply 로 테이블이 없으면(P2021/42P01) 라이브 커넥션으로
+ * CREATE TABLE IF NOT EXISTS 를 실행하고 한 번 더 시도한다 — /api/admin/visitors 의 PageView
+ * self-heal 과 같은 패턴. DDL 은 마이그레이션 20261210120000_year_report ·
+ * scripts/prisma-schema-verify.js 와 같다.
+ */
+import { createHash } from 'node:crypto'
+import { Prisma } from '@prisma/client'
+import { prisma } from '@/lib/db/prisma'
+import { logger } from '@/lib/logger'
+import { parseBirthSnapshot, type YearReportBirthSnapshot } from './input'
+
+export type YearReportStatus = 'pending' | 'generating' | 'completed' | 'failed'
+
+export interface YearReportRecord {
+  id: string
+  userId: string
+  year: number
+  inputHash: string
+  locale: string
+  birthSnapshot: YearReportBirthSnapshot | null
+  content: string
+  status: YearReportStatus
+  chargedCredits: number
+  failReason: string | null
+  createdAt: Date
+  completedAt: Date | null
+  refundedAt: Date | null
+}
+
+const YEAR_REPORT_DDL = [
+  `CREATE TABLE IF NOT EXISTS "YearReport" (
+     "id" TEXT NOT NULL,
+     "userId" TEXT NOT NULL,
+     "year" INTEGER NOT NULL,
+     "inputHash" TEXT NOT NULL,
+     "locale" TEXT NOT NULL DEFAULT 'en',
+     "birthSnapshot" JSONB NOT NULL,
+     "content" TEXT NOT NULL DEFAULT '',
+     "status" TEXT NOT NULL DEFAULT 'pending',
+     "chargedCredits" INTEGER NOT NULL DEFAULT 0,
+     "failReason" TEXT,
+     "idempotencyKey" TEXT,
+     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+     "completedAt" TIMESTAMP(3),
+     "refundedAt" TIMESTAMP(3),
+     CONSTRAINT "YearReport_pkey" PRIMARY KEY ("id")
+   )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS "YearReport_idempotencyKey_key" ON "YearReport"("idempotencyKey")`,
+  `CREATE INDEX IF NOT EXISTS "YearReport_userId_year_inputHash_idx" ON "YearReport"("userId", "year", "inputHash")`,
+  `CREATE INDEX IF NOT EXISTS "YearReport_createdAt_idx" ON "YearReport"("createdAt")`,
+  `DO $$ BEGIN
+     ALTER TABLE "YearReport" ADD CONSTRAINT "YearReport_userId_fkey"
+       FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+   EXCEPTION WHEN duplicate_object THEN null; END $$`,
+]
+
+/** 테이블이 없다는 오류인가(Prisma P2021 · Postgres 42P01 · 메시지). */
+export function isMissingTableError(err: unknown): boolean {
+  const code = (err as { code?: string } | undefined)?.code
+  if (code === 'P2021' || code === '42P01') return true
+  const msg = err instanceof Error ? err.message : String(err ?? '')
+  return /relation "?YearReport"? does not exist|table .*YearReport.* does not exist/i.test(msg)
+}
+
+async function ensureYearReportTable(): Promise<boolean> {
+  try {
+    for (const stmt of YEAR_REPORT_DDL) await prisma.$executeRawUnsafe(stmt)
+    return true
+  } catch (err) {
+    logger.error('[yearReport/store] YearReport self-heal failed', {
+      err: err instanceof Error ? err.message : String(err),
+    })
+    return false
+  }
+}
+
+/** 테이블이 없으면 한 번 만들고 다시 시도. 그 밖의 오류는 그대로 던진다. */
+async function withSelfHeal<T>(label: string, fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn()
+  } catch (err) {
+    if (!isMissingTableError(err)) throw err
+    const healed = await ensureYearReportTable()
+    logger.warn(`[yearReport/store] YearReport table missing (${label}) — self-heal`, { healed })
+    if (!healed) throw err
+    return fn()
+  }
+}
+
+/** DB 에는 원문 키 대신 해시만 — 길이 고정, 헤더 원문 비노출. */
+export function hashIdempotencyKey(scopedKey: string): string {
+  return createHash('sha256').update(scopedKey).digest('hex')
+}
+
+const STATUSES: ReadonlySet<string> = new Set(['pending', 'generating', 'completed', 'failed'])
+
+type Row = {
+  id: string
+  userId: string
+  year: number
+  inputHash: string
+  locale: string
+  birthSnapshot: Prisma.JsonValue
+  content: string
+  status: string
+  chargedCredits: number
+  failReason: string | null
+  createdAt: Date
+  completedAt: Date | null
+  refundedAt: Date | null
+}
+
+const SELECT = {
+  id: true,
+  userId: true,
+  year: true,
+  inputHash: true,
+  locale: true,
+  birthSnapshot: true,
+  content: true,
+  status: true,
+  chargedCredits: true,
+  failReason: true,
+  createdAt: true,
+  completedAt: true,
+  refundedAt: true,
+} as const
+
+function toRecord(r: Row): YearReportRecord {
+  return {
+    ...r,
+    birthSnapshot: parseBirthSnapshot(r.birthSnapshot),
+    status: (STATUSES.has(r.status) ? r.status : 'failed') as YearReportStatus,
+  }
+}
+
+export interface CreatePendingInput {
+  userId: string
+  year: number
+  inputHash: string
+  locale: string
+  birthSnapshot: YearReportBirthSnapshot
+  idempotencyKeyHash: string
+}
+
+/** 같은 입력의 완성 리포트(가장 최근). */
+export async function findCompletedForInput(
+  userId: string,
+  year: number,
+  inputHash: string
+): Promise<YearReportRecord | null> {
+  const row = await withSelfHeal('findCompleted', () =>
+    prisma.yearReport.findFirst({
+      where: { userId, year, inputHash, status: 'completed' },
+      orderBy: { createdAt: 'desc' },
+      select: SELECT,
+    })
+  )
+  return row ? toRecord(row) : null
+}
+
+/** 같은 입력으로 진행 중(pending/generating)인 시도(가장 최근). */
+export async function findInFlightForInput(
+  userId: string,
+  year: number,
+  inputHash: string
+): Promise<YearReportRecord | null> {
+  const row = await withSelfHeal('findInFlight', () =>
+    prisma.yearReport.findFirst({
+      where: { userId, year, inputHash, status: { in: ['pending', 'generating'] } },
+      orderBy: { createdAt: 'desc' },
+      select: SELECT,
+    })
+  )
+  return row ? toRecord(row) : null
+}
+
+export async function findByIdempotencyKey(keyHash: string): Promise<YearReportRecord | null> {
+  const row = await withSelfHeal('findByKey', () =>
+    prisma.yearReport.findUnique({ where: { idempotencyKey: keyHash }, select: SELECT })
+  )
+  return row ? toRecord(row) : null
+}
+
+/** 소유자 본인의 리포트만(다른 사람 id 는 null — 존재 여부도 숨긴다). */
+export async function findForOwner(id: string, userId: string): Promise<YearReportRecord | null> {
+  const row = await withSelfHeal('findForOwner', () =>
+    prisma.yearReport.findFirst({ where: { id, userId }, select: SELECT })
+  )
+  return row ? toRecord(row) : null
+}
+
+/**
+ * pending 행 생성 — idempotencyKey unique 가 두 번째 잠금이다. 같은 키가 이미 행을 가졌으면
+ * { duplicate: true }.
+ */
+export async function createPending(
+  input: CreatePendingInput
+): Promise<{ record: YearReportRecord } | { duplicate: true }> {
+  try {
+    const row = await withSelfHeal('createPending', () =>
+      prisma.yearReport.create({
+        data: {
+          userId: input.userId,
+          year: input.year,
+          inputHash: input.inputHash,
+          locale: input.locale,
+          birthSnapshot: input.birthSnapshot as unknown as Prisma.InputJsonValue,
+          idempotencyKey: input.idempotencyKeyHash,
+          status: 'pending',
+        },
+        select: SELECT,
+      })
+    )
+    return { record: toRecord(row) }
+  } catch (err) {
+    if ((err as { code?: string } | undefined)?.code === 'P2002') return { duplicate: true }
+    throw err
+  }
+}
+
+/** 차감 전 실패(잔액 부족·차감 오류) — 행을 지운다(과금 없음 = 시도 기록도 없음). */
+export async function deletePending(id: string): Promise<void> {
+  await withSelfHeal('deletePending', () =>
+    prisma.yearReport.deleteMany({ where: { id, status: 'pending' } })
+  )
+}
+
+/** pending → generating(차감 완료). */
+export async function markGenerating(id: string, chargedCredits: number): Promise<boolean> {
+  const r = await withSelfHeal('markGenerating', () =>
+    prisma.yearReport.updateMany({
+      where: { id, status: 'pending' },
+      data: { status: 'generating', chargedCredits },
+    })
+  )
+  return r.count === 1
+}
+
+/** generating → completed(전문 저장). 이미 실패 처리됐으면 false(덮어쓰지 않는다). */
+export async function markCompleted(id: string, content: string, now: Date): Promise<boolean> {
+  const r = await withSelfHeal('markCompleted', () =>
+    prisma.yearReport.updateMany({
+      where: { id, status: 'generating' },
+      data: { status: 'completed', content, completedAt: now },
+    })
+  )
+  return r.count === 1
+}
+
+/**
+ * pending|generating → failed. 키를 비워 같은 idempotency 키의 재시도가 새 행으로 다시 시작하게 한다.
+ * 이 호출이 전이를 이겼을 때만 true — 호출자는 true 일 때만 환불한다.
+ */
+export async function markFailed(id: string, reason: string): Promise<boolean> {
+  const r = await withSelfHeal('markFailed', () =>
+    prisma.yearReport.updateMany({
+      where: { id, status: { in: ['pending', 'generating'] } },
+      data: { status: 'failed', failReason: reason.slice(0, 120), idempotencyKey: null },
+    })
+  )
+  return r.count === 1
+}
+
+/** 환불 완료 시각 기록(어드민 '환불' 집계). */
+export async function markRefunded(id: string, now: Date): Promise<void> {
+  await withSelfHeal('markRefunded', () =>
+    prisma.yearReport.updateMany({ where: { id }, data: { refundedAt: now } })
+  )
+}
+
+/** 생성 중으로 남은 지 오래된 시도(함수가 중간에 죽어 콜백이 안 돈 경우) — 정리 대상. */
+export async function findStaleGenerating(
+  olderThan: Date,
+  opts: { userId?: string; limit?: number } = {}
+): Promise<YearReportRecord[]> {
+  const rows = await withSelfHeal('findStale', () =>
+    prisma.yearReport.findMany({
+      where: {
+        status: { in: ['pending', 'generating'] },
+        createdAt: { lt: olderThan },
+        ...(opts.userId ? { userId: opts.userId } : {}),
+      },
+      orderBy: { createdAt: 'asc' },
+      take: opts.limit ?? 20,
+      select: SELECT,
+    })
+  )
+  return rows.map(toRecord)
+}
+
+export interface YearReportDayCount {
+  /** America/New_York 날짜 'YYYY-MM-DD'. */
+  day: string
+  created: number
+  completed: number
+  refunded: number
+}
+
+/**
+ * 어드민 — ET(America/New_York) 하루별 생성·완성·환불 수. since 이후에 일어난 일만.
+ * 생성 = createdAt, 완성 = completedAt, 환불 = refundedAt 이 그 날짜에 든 행.
+ */
+export async function dailyCountsEt(since: Date): Promise<YearReportDayCount[]> {
+  const rows = await withSelfHeal('dailyCounts', () =>
+    prisma.$queryRaw<Array<{ day: string; kind: string; n: bigint | number }>>(Prisma.sql`
+      SELECT day, kind, COUNT(*) AS n FROM (
+        SELECT to_char(("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'America/New_York', 'YYYY-MM-DD') AS day,
+               'created' AS kind
+          FROM "YearReport" WHERE "createdAt" >= ${since}
+        UNION ALL
+        SELECT to_char(("completedAt" AT TIME ZONE 'UTC') AT TIME ZONE 'America/New_York', 'YYYY-MM-DD'),
+               'completed'
+          FROM "YearReport" WHERE "completedAt" IS NOT NULL AND "completedAt" >= ${since}
+        UNION ALL
+        SELECT to_char(("refundedAt" AT TIME ZONE 'UTC') AT TIME ZONE 'America/New_York', 'YYYY-MM-DD'),
+               'refunded'
+          FROM "YearReport" WHERE "refundedAt" IS NOT NULL AND "refundedAt" >= ${since}
+      ) t
+      GROUP BY day, kind
+      ORDER BY day DESC
+    `)
+  )
+  const byDay = new Map<string, YearReportDayCount>()
+  for (const r of rows) {
+    const cur = byDay.get(r.day) ?? { day: r.day, created: 0, completed: 0, refunded: 0 }
+    const n = Number(r.n)
+    if (r.kind === 'created') cur.created = n
+    else if (r.kind === 'completed') cur.completed = n
+    else if (r.kind === 'refunded') cur.refunded = n
+    byDay.set(r.day, cur)
+  }
+  return [...byDay.values()].sort((a, b) => (a.day < b.day ? 1 : -1))
+}

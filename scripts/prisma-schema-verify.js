@@ -272,6 +272,41 @@ const REQUIRED_TABLES = [
         ON "PageView"("path", "createdAt");
     `,
   },
+  {
+    // 신년 리포트(2027, 1회 유료). phantom-apply 로 빠지면 /api/year-report 가 P2021 로 죽는다 —
+    // 라우트 쪽 self-heal(src/lib/destiny/yearReport/store.ts)과 같은 DDL.
+    table: 'YearReport',
+    migration: '20261210120000_year_report',
+    createSql: `
+      CREATE TABLE IF NOT EXISTS "YearReport" (
+        "id" TEXT NOT NULL,
+        "userId" TEXT NOT NULL,
+        "year" INTEGER NOT NULL,
+        "inputHash" TEXT NOT NULL,
+        "locale" TEXT NOT NULL DEFAULT 'en',
+        "birthSnapshot" JSONB NOT NULL,
+        "content" TEXT NOT NULL DEFAULT '',
+        "status" TEXT NOT NULL DEFAULT 'pending',
+        "chargedCredits" INTEGER NOT NULL DEFAULT 0,
+        "failReason" TEXT,
+        "idempotencyKey" TEXT,
+        "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        "completedAt" TIMESTAMP(3),
+        "refundedAt" TIMESTAMP(3),
+        CONSTRAINT "YearReport_pkey" PRIMARY KEY ("id")
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS "YearReport_idempotencyKey_key"
+        ON "YearReport"("idempotencyKey");
+      CREATE INDEX IF NOT EXISTS "YearReport_userId_year_inputHash_idx"
+        ON "YearReport"("userId", "year", "inputHash");
+      CREATE INDEX IF NOT EXISTS "YearReport_createdAt_idx" ON "YearReport"("createdAt");
+      DO $$ BEGIN
+        ALTER TABLE "YearReport" ADD CONSTRAINT "YearReport_userId_fkey"
+          FOREIGN KEY ("userId") REFERENCES "User"("id")
+          ON DELETE CASCADE ON UPDATE CASCADE;
+      EXCEPTION WHEN duplicate_object THEN null; END $$;
+    `,
+  },
 ]
 
 // 각 항목: { table, columns: [{ name, ddl, postSql? }] } — DDL 은 ALTER TABLE
