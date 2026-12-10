@@ -39,6 +39,15 @@ const shareKindsOf = (byKind: Record<string, number>): string[] => [
 
 const num = (n: number): string => n.toLocaleString('ko-KR')
 
+// /free 유입 출처 라벨 — 소셜 버킷 이름(visitSource.hubSourcesSql)을 화면용으로. 그 밖(호스트·
+// 'utm:…'·'(직접/북마크)')은 그대로.
+const HUB_SOURCE_LABEL: Record<string, string> = {
+  threads: 'Threads',
+  instagram: 'Instagram',
+  tiktok: 'TikTok',
+  youtube: 'YouTube',
+}
+
 // 경로 → 사람이 읽는 라벨.
 const PATH_LABEL: Record<string, string> = {
   '/free': '무료 허브 (/free)',
@@ -274,14 +283,17 @@ export default function FreeFunnelClient() {
                     key={s.source}
                     className="flex items-center justify-between border-b border-stone-100 px-3 py-2 text-sm last:border-0"
                   >
-                    <span className="truncate text-stone-700">{s.source}</span>
+                    <span className="truncate text-stone-700">
+                      {HUB_SOURCE_LABEL[s.source] ?? s.source}
+                    </span>
                     <span className="font-mono tabular-nums text-stone-900">{num(s.visitors)}</span>
                   </div>
                 ))
               )}
             </div>
             <p className="mt-2 text-xs text-stone-400">
-              인스타·유튜브 등 외부 채널이 실제로 사람을 보내는지 확인하는 지표예요.
+              인스타·틱톡·유튜브 등 외부 채널이 실제로 사람을 보내는지 확인하는 지표예요.
+              틱톡·유튜브는 바이오 링크 꼬리표(utm_source=tiktok · youtube)로 셉니다.
             </p>
           </section>
 
