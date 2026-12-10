@@ -14,7 +14,9 @@
  * 이 빌더가 같은 규칙을 쓰게 한다.
  *
  * 개인정보: 이름·생년월일·출생시각·도시·좌표가 URL 에 실린다(상담사 페이지의 기존
- * 설계). 브라우저 방문 기록과, 클라이언트 전환 시 RSC 요청 로그에 남을 수 있다.
+ * 설계). 브라우저 방문 기록과, 클라이언트 전환 시 RSC 요청 로그에 남을 수 있다. 외부
+ * 분석(GA)으로는 보내지 않는다 — GoogleAnalytics 가 page_path/page_location 에서 `persons`
+ * 등 개인 정보 쿼리를 지운다(lib/analytics/redactPageUrl). 링크는 prefetch 하지 않는다.
  */
 
 import type { PersonData } from '../counselor/types'
