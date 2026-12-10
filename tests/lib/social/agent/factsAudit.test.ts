@@ -83,4 +83,13 @@ describe('summarizeAction', () => {
       summarizeAction('social.agent.pause', 'all', { kept_existing: true, until: null })
     ).toBeTruthy()
   })
+
+  it('an admin unhide of a bot-hidden comment names the platform', () => {
+    expect(
+      summarizeAction('social.comment.unhide', 'threads:c1', {
+        platform: 'threads',
+        commentId: 'c1',
+      })
+    ).toBe('봇이 숨긴 댓글 숨김 해제 (쓰레드)')
+  })
 })

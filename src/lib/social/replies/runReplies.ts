@@ -15,6 +15,12 @@
 //    스팸 · 이모지만/짧음 · 위기 키워드(⇒ 어드민 플래그, 절대 답글 없음).
 //    위기 플래그(정규식이든 모델 판단이든)는 관리자 기기로 즉시 푸시 1건(crisisAlert.ts —
 //    원문 없이, 댓글당 1번).
+// 3a) 사기·사칭 댓글 자동 숨김(autoHide.ts — 결정론 규칙, LLM 없음): 아직 처리하지 않은
+//    댓글이 "연락 경로 + 권유" 규칙에 걸리면 플랫폼 숨김 API(삭제 아님)를 부르고 어드민
+//    "봇이 숨긴 댓글" 목록에 남긴다(hiddenStore.ts). 위기 댓글·우리 댓글은 절대 숨기지 않는다.
+//    댓글당 락 1번, ET 하루 상한(SOCIAL_AUTO_HIDE_DAILY_LIMIT, 기본 50), Meta 호출 직전 정지
+//    재확인, 권한·토큰·레이트리밋 에러는 그 플랫폼을 이번 실행에서 멈춘다(답글과 같은 처리).
+//    어드민이 해제한 댓글은 다시 숨기지 않는다. 킬 스위치 SOCIAL_AUTO_HIDE=off.
 // 4) 댓글당 Claude 1회(kind 'reply' — 예산 가드 통과 시에만). 댓글은 마스킹 + 구분 블록.
 // 5) 결과 검증 — 민감 카테고리 ⇒ 플래그, 본문 검증 실패 ⇒ 스킵.
 // 6) 게시 전 클레임(SET NX) → 작성자 키 → 게시 → done / 일시 실패면 두 키 해제(검증된
@@ -51,8 +57,16 @@ import {
   type MetaFailure,
   type ReplyPlatform,
 } from './classify'
+import { autoHideDailyLimit, autoHideEnabled, autoHideVerdict, type AutoHideRule } from './autoHide'
 import { sendCrisisAlert } from './crisisAlert'
-import { getIgIdentity, listIgComments, postIgReply } from './igComments'
+import {
+  addHiddenComment,
+  bumpHideCounter,
+  claimHide,
+  releaseHide,
+  setHideLockValue,
+} from './hiddenStore'
+import { getIgIdentity, listIgComments, postIgReply, setIgCommentHidden } from './igComments'
 import {
   REPLY_CLAIM_TTL_SECONDS,
   REPLY_RUN_LOCK_KEY,
@@ -78,6 +92,7 @@ import {
   listThreadsChildReplies,
   listThreadsComments,
   postThreadsReply,
+  setThreadsReplyHidden,
 } from './threadsReplies'
 
 // ── 설정 ────────────────────────────────────────────────────────────────────
@@ -162,6 +177,8 @@ export interface ReplyRunReport {
   flaggedSensitive: number
   /** 위기 댓글로 관리자에게 보낸 푸시 수(댓글당 1번, crisisAlert.ts). */
   crisisAlerts: number
+  /** 사기·사칭 규칙으로 숨긴 댓글 수(autoHide.ts). */
+  hidden: number
   llmCalls: number
   usd: number
   stoppedPlatforms: Array<{ platform: ReplyPlatform; reason: ReplyStopReason }>
@@ -219,6 +236,10 @@ interface RunState {
   usersThisRun: Set<string>
   /** 게시 직전 재확인에서 일시정지가 보였다 — 이번 실행을 끝낸다. */
   paused: boolean
+  /** 자동 숨김 — 켜짐(env) · 하루 상한 · 이번 실행에서 상한에 닿았는가. */
+  hideEnabled: boolean
+  hideLimit: number
+  hideCapReached: boolean
 }
 
 function sameUser(a: string | undefined, b: string | undefined): boolean {
@@ -234,6 +255,7 @@ function emptyReport(dayKey: string): ReplyRunReport {
     skipped: 0,
     flaggedSensitive: 0,
     crisisAlerts: 0,
+    hidden: 0,
     llmCalls: 0,
     usd: 0,
     stoppedPlatforms: [],
@@ -598,6 +620,82 @@ async function postWithClaim(
   await onMetaFailure(s, ctx, res)
 }
 
+type HideOutcome = 'hidden' | 'retry' | 'not_hidden'
+
+/**
+ * 사기·사칭 댓글 숨김 1건. 'hidden' = 숨김(클레임 skipped:hidden), 'retry' = 이번엔 못 함 —
+ * 표시 없이 남겨 다음 실행이 다시 본다(LLM 호출 없음), 'not_hidden' = 이 댓글은 숨기지 않기로
+ * 끝남(이미 시도했거나 어드민이 해제, 영구 실패) — 답글 없이 스팸 스킵.
+ */
+async function tryAutoHide(
+  s: RunState,
+  ctx: PlatformCtx,
+  post: OurPost,
+  c: NormalizedComment,
+  rule: AutoHideRule
+): Promise<HideOutcome> {
+  if (s.hideCapReached) return 'retry'
+  // 일시정지 재확인 — Meta 호출 전. 멈췄으면 아무것도 잡지 않고 이번 실행을 끝낸다.
+  const pause = await isPaused('replies', new Date(s.nowIso))
+  if (pause.paused) {
+    s.paused = true
+    s.llmStopped = true
+    s.report.pausedMidRun = true
+    return 'retry'
+  }
+  const lock = await claimHide(ctx.platform, c.id)
+  if (lock === null) return 'retry' // 락을 확인하지 못하면 숨기지 않는다
+  if (lock === false) return 'not_hidden' // 이미 시도함 또는 어드민이 해제 — 다시 숨기지 않는다
+  const n = await bumpHideCounter(s.dayKey)
+  if (n === null || n > s.hideLimit) {
+    await releaseHide(ctx.platform, c.id)
+    if (n !== null) {
+      s.hideCapReached = true
+      logger.warn('[social/replies] auto-hide daily cap reached', {
+        dayKey: s.dayKey,
+        limit: s.hideLimit,
+      })
+    }
+    return 'retry'
+  }
+  const res =
+    ctx.platform === 'threads'
+      ? await setThreadsReplyHidden({ replyId: c.id, token: ctx.token, hide: true })
+      : await setIgCommentHidden({ commentId: c.id, token: ctx.token, hide: true })
+  if (res.ok) {
+    await setHideLockValue(ctx.platform, c.id, 'hidden')
+    s.report.hidden++
+    await addHiddenComment({
+      platform: ctx.platform,
+      commentId: c.id,
+      postExternalId: post.externalId,
+      ...(post.permalink ? { permalink: post.permalink } : {}),
+      rule,
+      excerpt: flagExcerpt(c.text),
+      at: s.nowIso,
+    })
+    logger.info('[social/replies] comment auto-hidden', {
+      platform: ctx.platform,
+      commentId: c.id,
+      rule,
+    })
+    return 'hidden'
+  }
+  if (res.kind === 'permanent') {
+    await setHideLockValue(ctx.platform, c.id, 'failed')
+    logger.warn('[social/replies] auto-hide failed', {
+      platform: ctx.platform,
+      commentId: c.id,
+      detail: res.detail,
+    })
+    return 'not_hidden'
+  }
+  // 권한·토큰·레이트리밋·일시 장애 — 락을 풀어 다음 실행이 다시 시도. 권한류는 플랫폼 중단.
+  await releaseHide(ctx.platform, c.id)
+  await onMetaFailure(s, ctx, res)
+  return 'retry'
+}
+
 async function handleComment(
   s: RunState,
   ctx: PlatformCtx,
@@ -615,6 +713,17 @@ async function handleComment(
   const handled = await readHandledState(claimKey, userKey, replyTextKey(ctx.platform, c.id))
   if (!handled) return // 상태를 알 수 없음 — 다음 실행에서
   if (handled.claimed) return
+
+  // 사기·사칭 숨김 — 위기 댓글·우리 계정 핸들은 autoHideVerdict 가 먼저 뺀다. LLM 전.
+  const hideRule = s.hideEnabled
+    ? autoHideVerdict(c.text, ctx.username ? [ctx.username] : [])?.rule
+    : undefined
+  if (hideRule) {
+    const outcome = await tryAutoHide(s, ctx, post, c, hideRule)
+    if (outcome === 'hidden') await markSkipped(s, claimKey, 'hidden')
+    else if (outcome === 'not_hidden') await markSkipped(s, claimKey, 'spam')
+    return
+  }
   if (handled.userReplied || s.usersThisRun.has(userKey)) {
     await markSkipped(s, claimKey, 'user_dup')
     return
@@ -794,6 +903,9 @@ export async function runReplies(opts: {
     llmStopped: false,
     usersThisRun: new Set(),
     paused: false,
+    hideEnabled: autoHideEnabled() && autoHideDailyLimit() > 0,
+    hideLimit: autoHideDailyLimit(),
+    hideCapReached: false,
   }
   try {
     await execute(s, now, contexts)
@@ -813,6 +925,7 @@ export async function runReplies(opts: {
     skipped: report.skipped,
     flagged: report.flaggedSensitive,
     crisisAlerts: report.crisisAlerts,
+    hidden: report.hidden,
     llmCalls: report.llmCalls,
     usd: report.usd,
     stopped: report.stoppedPlatforms,

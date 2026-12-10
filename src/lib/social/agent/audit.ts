@@ -165,6 +165,8 @@ export function summarizeAction(
       return `확인 카드 게시 (${strList(meta.platforms).map(platformKo).join('·')})`
     case 'social.publish_card.cancel':
       return '확인 카드 취소'
+    case 'social.comment.unhide':
+      return `봇이 숨긴 댓글 숨김 해제 (${platformKo(str(meta.platform))})`
     default:
       return action
   }

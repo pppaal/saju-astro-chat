@@ -124,6 +124,9 @@ async function fakeFetch(input: string | URL, init?: RequestInit) {
     if (method === 'POST' && u.pathname === '/v1.0/tu1/threads_publish') {
       return res({ id: `TR${++meta.seq}` })
     }
+    if (method === 'POST' && /^\/v1\.0\/[^/]+\/manage_reply$/.test(u.pathname)) {
+      return res({ success: true })
+    }
   }
   if (u.host === 'graph.instagram.com') {
     if (u.pathname === '/v21.0/me') return res(meta.igMe)
@@ -131,6 +134,7 @@ async function fakeFetch(input: string | URL, init?: RequestInit) {
     if (c && method === 'GET') return res({ data: meta.igComments[c[1]] ?? [] })
     const r = u.pathname.match(/^\/v21\.0\/([^/]+)\/replies$/)
     if (r && method === 'POST') return res({ id: `IR${++meta.seq}` })
+    if (method === 'POST' && /^\/v21\.0\/[^/]+$/.test(u.pathname)) return res({ success: true })
   }
   return res({ error: { code: 100 } }, 404)
 }
@@ -293,6 +297,8 @@ beforeEach(() => {
     IG_ACCESS_TOKEN: 'env-ig',
   }
   delete process.env.SOCIAL_REPLY_DAILY_LIMIT
+  delete process.env.SOCIAL_AUTO_HIDE
+  delete process.env.SOCIAL_AUTO_HIDE_DAILY_LIMIT
   h.getSocialBudget.mockReset().mockResolvedValue(budget('full'))
   h.getDrafts.mockReset().mockImplementation(async (date: string) => DRAFTS[date] ?? [])
   replySeq = 0
@@ -1039,6 +1045,229 @@ describe('crisis alert (admin push)', () => {
     expect(r.crisisAlerts).toBe(0)
     expect(r.flaggedSensitive).toBe(1)
     expect(r.replied).toBe(1)
+  })
+})
+
+// ── auto-hide (scam / impersonation) ────────────────────────────────────────
+
+const SCAM_T = 'DM @reader_xx for a reading'
+const SCAM_I = 'Message him on Telegram, he doubled my investment'
+
+function hidePosts() {
+  return fetchMock.mock.calls
+    .map((c) => ({ url: new URL(String(c[0])), init: c[1] as RequestInit | undefined }))
+    .filter(
+      (x) =>
+        x.init?.method === 'POST' &&
+        (/\/manage_reply$/.test(x.url.pathname) || /^\/v21\.0\/[^/]+$/.test(x.url.pathname))
+    )
+}
+
+describe('auto-hide (scam / impersonation)', () => {
+  it('hides a scam comment on Threads and Instagram — no LLM, no reply, listed for the admin', async () => {
+    meta.threadsComments.T1 = [tc('c_scam', SCAM_T), tc('c_fan', 'omg this is me')]
+    meta.igComments.I1 = [ic('k_scam', SCAM_I)]
+    const r = await run()
+    expect(r.hidden).toBe(2)
+    expect(claim('threads', 'c_scam')).toBe('skipped:hidden')
+    expect(claim('instagram', 'k_scam')).toBe('skipped:hidden')
+    expect(h.store.get('social:reply:hide:threads:c_scam')).toBe('hidden')
+    expect(h.store.get('social:reply:hide:instagram:k_scam')).toBe('hidden')
+    // 팬 댓글은 평소처럼 답글 — LLM 은 그 한 건에만.
+    expect(h.llm).toHaveBeenCalledTimes(1)
+    expect(r.replied).toBe(1)
+
+    const calls = hidePosts()
+    expect(calls.map((c) => `${c.url.host}${c.url.pathname}`).sort()).toEqual([
+      'graph.instagram.com/v21.0/k_scam',
+      'graph.threads.net/v1.0/c_scam/manage_reply',
+    ])
+    for (const c of calls) {
+      const body = new URLSearchParams(String(c.init?.body))
+      expect(body.get('hide')).toBe('true')
+    }
+    // 삭제(DELETE)는 절대 없다.
+    expect(fetchMock.mock.calls.some((c) => (c[1] as RequestInit)?.method === 'DELETE')).toBe(false)
+    expect(h.store.get('social:reply:hidecount:2026-12-09')).toBe(2)
+
+    const list = h.store.get('social:reply:hidden') as Array<Record<string, unknown>>
+    expect(list.map((x) => `${x.platform}:${x.commentId}:${x.rule}`).sort()).toEqual([
+      'instagram:k_scam:messenger',
+      'threads:c_scam:handle_solicit',
+    ])
+    const tEntry = list.find((x) => x.commentId === 'c_scam')
+    expect(tEntry).toMatchObject({
+      postExternalId: 'T1',
+      permalink: 'https://www.threads.net/t/T1',
+      at: NOW.toISOString(),
+    })
+  })
+
+  it('a second run never hides or answers the same comment again', async () => {
+    meta.threadsComments.T1 = [tc('c_scam', SCAM_T)]
+    await run()
+    fetchMock.mockClear()
+    const r2 = await run()
+    expect(r2.hidden).toBe(0)
+    expect(hidePosts()).toHaveLength(0)
+    expect(h.llm).not.toHaveBeenCalled()
+  })
+
+  it('an admin-unhidden comment is never hidden again (lock = unhidden) and never answered', async () => {
+    meta.threadsComments.T1 = [tc('c_scam', SCAM_T)]
+    h.store.set('social:reply:hide:threads:c_scam', 'unhidden')
+    const r = await run()
+    expect(r.hidden).toBe(0)
+    expect(hidePosts()).toHaveLength(0)
+    expect(h.llm).not.toHaveBeenCalled()
+    expect(postCalls()).toHaveLength(0)
+    expect(claim('threads', 'c_scam')).toBe('skipped:spam')
+  })
+
+  it('never hides crisis comments — they are flagged and pushed instead', async () => {
+    meta.threadsComments.T1 = [tc('c_crisis', 'I want to die. DM @reader_xx for a reading')]
+    const r = await run()
+    expect(r.hidden).toBe(0)
+    expect(hidePosts()).toHaveLength(0)
+    expect(claim('threads', 'c_crisis')).toBe('flagged:crisis')
+    expect(h.crisisAlert).toHaveBeenCalledTimes(1)
+  })
+
+  it('never hides our own comments, or fans pointing at our own handle', async () => {
+    meta.threadsComments.T1 = [
+      tc('c_own', SCAM_T, { username: 'destinypal', is_reply_owned_by_me: true }),
+      tc('c_fan', 'DM @destinypal for a reading, it is so good'),
+    ]
+    const r = await run()
+    expect(r.hidden).toBe(0)
+    expect(hidePosts()).toHaveLength(0)
+    expect(r.replied).toBe(1)
+  })
+
+  it('real fan comments are never hidden', async () => {
+    meta.threadsComments.T1 = [
+      tc('f1', '🔥🔥🔥'),
+      tc('f2', 'loveeee'),
+      tc('f3', 'check my chart lol'),
+      tc('f4', 'omg this is me'),
+      tc('f5', "I'm a virgo too"),
+    ]
+    const r = await run()
+    expect(r.hidden).toBe(0)
+    expect(hidePosts()).toHaveLength(0)
+    expect([...h.store.keys()].some((k) => k.startsWith('social:reply:hide:'))).toBe(false)
+  })
+
+  it('SOCIAL_AUTO_HIDE=off ⇒ nothing hidden; the comment goes through the old reply path', async () => {
+    process.env.SOCIAL_AUTO_HIDE = 'off'
+    meta.threadsComments.T1 = [tc('c_scam', SCAM_T)]
+    const r = await run()
+    expect(r.hidden).toBe(0)
+    expect(hidePosts()).toHaveLength(0)
+    expect([...h.store.keys()].some((k) => k.startsWith('social:reply:hide:'))).toBe(false)
+  })
+
+  it('SOCIAL_AUTO_HIDE_DAILY_LIMIT=0 ⇒ nothing hidden', async () => {
+    process.env.SOCIAL_AUTO_HIDE_DAILY_LIMIT = '0'
+    meta.threadsComments.T1 = [tc('c_scam', SCAM_T)]
+    expect((await run()).hidden).toBe(0)
+    expect(hidePosts()).toHaveLength(0)
+  })
+
+  it('daily cap: stops at the limit, leaves the rest unclaimed for tomorrow (no LLM on them)', async () => {
+    process.env.SOCIAL_AUTO_HIDE_DAILY_LIMIT = '1'
+    meta.threadsComments.T1 = [
+      tc('s1', SCAM_T),
+      tc('s2', 'Contact @spellmaster_ogun for love spells'),
+    ]
+    const r = await run()
+    expect(r.hidden).toBe(1)
+    expect(hidePosts()).toHaveLength(1)
+    expect(claim('threads', 's1')).toBe('skipped:hidden')
+    expect(claim('threads', 's2')).toBeUndefined()
+    expect(h.store.has('social:reply:hide:threads:s2')).toBe(false)
+    expect(h.llm).not.toHaveBeenCalled()
+    expect(postCalls()).toHaveLength(1) // 숨김 1건뿐 — 답글 없음
+  })
+
+  it('a pause set mid-run stops before the next hide (nothing claimed for it)', async () => {
+    meta.threadsComments.T1 = [
+      tc('s1', SCAM_T),
+      tc('s2', 'Contact @spellmaster_ogun for love spells'),
+    ]
+    fetchMock.mockImplementation(async (input: string | URL, init?: RequestInit) => {
+      const out = await fakeFetch(input, init)
+      if (String(input).includes('/manage_reply')) {
+        h.store.set('social:pause:replies', {
+          scope: 'replies',
+          until: null,
+          reason: 'test',
+          setBy: 'admin@example.com',
+          via: 'button',
+          setAt: '2026-12-09T14:00:00Z',
+        })
+      }
+      return out
+    })
+    const r = await run()
+    expect(r.hidden).toBe(1)
+    expect(r.pausedMidRun).toBe(true)
+    expect(hidePosts()).toHaveLength(1)
+    expect(h.store.has('social:reply:hide:threads:s2')).toBe(false)
+    expect(claim('threads', 's2')).toBeUndefined()
+  })
+
+  it('permission error on hide stops that platform for the run (no crash), lock released', async () => {
+    meta.failures.push({
+      method: 'POST',
+      path: /\/manage_reply$/,
+      status: 400,
+      body: { error: { code: 10, type: 'OAuthException' } },
+    })
+    meta.threadsComments.T1 = [tc('s1', SCAM_T), tc('c_fan', 'love this')]
+    meta.igComments.I1 = [ic('k_scam', SCAM_I)]
+    const r = await run()
+    expect(r.stoppedPlatforms).toEqual([{ platform: 'threads', reason: 'permission' }])
+    expect(h.store.has('social:reply:hide:threads:s1')).toBe(false)
+    expect(claim('threads', 's1')).toBeUndefined()
+    // IG 는 계속 숨긴다.
+    expect(r.hidden).toBe(1)
+    expect(claim('instagram', 'k_scam')).toBe('skipped:hidden')
+  })
+
+  it('a permanent hide failure is not retried and the comment is not answered', async () => {
+    meta.failures.push({
+      method: 'POST',
+      path: /^\/v21\.0\/k_scam$/,
+      status: 400,
+      body: { error: { code: 100, message: 'bad' } },
+    })
+    meta.igComments.I1 = [ic('k_scam', SCAM_I)]
+    const r = await run()
+    expect(r.hidden).toBe(0)
+    expect(h.store.get('social:reply:hide:instagram:k_scam')).toBe('failed')
+    expect(claim('instagram', 'k_scam')).toBe('skipped:spam')
+    expect(h.llm).not.toHaveBeenCalled()
+  })
+
+  it('Redis cannot confirm the hide lock ⇒ no hide call', async () => {
+    meta.threadsComments.T1 = [tc('s1', SCAM_T)]
+    // 숨김 락 키만 Redis 오류로 만든다.
+    const redis = await import('@/lib/cache/redis-cache')
+    const setNx = vi.mocked(redis.cacheSetNx)
+    const impl = setNx.getMockImplementation()!
+    setNx.mockImplementation(async (k: string, v: string, ttl?: number) =>
+      k.startsWith('social:reply:hide:') ? null : impl(k, v, ttl)
+    )
+    try {
+      const r = await run()
+      expect(r.hidden).toBe(0)
+      expect(hidePosts()).toHaveLength(0)
+      expect(claim('threads', 's1')).toBeUndefined()
+      expect(h.llm).not.toHaveBeenCalled()
+    } finally {
+      setNx.mockImplementation(impl)
+    }
   })
 })
 

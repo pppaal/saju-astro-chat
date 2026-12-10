@@ -9,6 +9,7 @@ import {
   listIgComments,
   parseIgComment,
   postIgReply,
+  setIgCommentHidden,
 } from '@/lib/social/replies/igComments'
 
 const fetchMock = vi.fn()
@@ -135,5 +136,33 @@ describe('postIgReply', () => {
     const bad = await postIgReply({ commentId: 'a/b', token: 'tok', text: 'hi' })
     expect(bad.ok).toBe(false)
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('setIgCommentHidden', () => {
+  it('POSTs hide=true|false to /{comment-id} (never DELETE)', async () => {
+    fetchMock.mockResolvedValue(json({ success: true }))
+    expect(await setIgCommentHidden({ commentId: 'k1', token: 'TK', hide: true })).toEqual({
+      ok: true,
+      data: { success: true },
+    })
+    expect(String(fetchMock.mock.calls[0][0])).toBe('https://graph.instagram.com/v21.0/k1')
+    expect(fetchMock.mock.calls[0][1].method).toBe('POST')
+    const form = Object.fromEntries(new URLSearchParams(String(fetchMock.mock.calls[0][1].body)))
+    expect(form).toEqual({ hide: 'true', access_token: 'TK' })
+    await setIgCommentHidden({ commentId: 'k1', token: 'TK', hide: false })
+    const form2 = Object.fromEntries(new URLSearchParams(String(fetchMock.mock.calls[1][1].body)))
+    expect(form2.hide).toBe('false')
+  })
+
+  it('classifies a missing comments scope as permission; unsafe id never fetches', async () => {
+    fetchMock.mockResolvedValueOnce(json({ error: { code: 10, type: 'OAuthException' } }, 400))
+    const r = await setIgCommentHidden({ commentId: 'k1', token: 'TK', hide: true })
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.kind).toBe('permission')
+    fetchMock.mockClear()
+    const bad = await setIgCommentHidden({ commentId: 'a/b', token: 'TK', hide: true })
+    expect(bad.ok).toBe(false)
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

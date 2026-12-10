@@ -29,7 +29,9 @@ them, so check the project's env first (the publish limits in particular may be 
 | `SOCIAL_TEMPLATE_FALLBACK`      | off                          | unset                      | When the budget mode is off: `on` ⇒ deterministic template copy, otherwise skip the slot. |
 | `SOCIAL_AUTO_REPLY`             | off                          | `on`                       | Required for any comment reply. Unset = replies stop.                                     |
 | `SOCIAL_REPLY_DAILY_LIMIT`      | 40                           | 40                         | Replies per ET day, 0–100. Lean mode caps it at 10.                                       |
-| `SOCIAL_CRISIS_ALERT`           | on                           | unset                      | Crisis-comment push to the admins' devices (§10). `off` ⇒ flag only, no push.            |
+| `SOCIAL_CRISIS_ALERT`           | on                           | unset                      | Crisis-comment push to the admins' devices (§10). `off` ⇒ flag only, no push.             |
+| `SOCIAL_AUTO_HIDE`              | on                           | unset                      | Hide scam/impersonation comments (§11). Runs only inside the replies run. `off` ⇒ none.   |
+| `SOCIAL_AUTO_HIDE_DAILY_LIMIT`  | 50                           | unset                      | Hides per ET day (both platforms), 0–100. `0` ⇒ none.                                     |
 | `SOCIAL_LEARNING`               | on                           | unset                      | `off` ⇒ no weekly learning call and no playbook in draft prompts.                         |
 | `SOCIAL_IG_CAROUSELS`           | on (1/day)                   | unset                      | `off`/`0` ⇒ no carousel slides; `n` ⇒ 0–3 per day.                                        |
 | `SOCIAL_KINETIC_REELS`          | on (1/day, needs Blob token) | unset                      | `off`/`0` ⇒ no kinetic reels; `n` ⇒ 0–2 per day.                                          |
@@ -89,20 +91,22 @@ The code prefers the token the weekly refresh cron stored in Redis over the env 
 refreshed copy of the _old_ grant and the new env token is ignored. With the keys gone it
 reads the env token, and the next weekly refresh stores the refreshed new one. Without the
 new scopes the replies cron logs a permission error once per day per platform and skips that
-platform; nothing else breaks.
+platform; nothing else breaks. Hiding scam comments (§11) uses the same two scopes
+(`threads_manage_replies`, `instagram_business_manage_comments`) — no extra grant.
 
 ## 3. How to stop things
 
-| To stop…                     | Do this                                                     |
-| ---------------------------- | ----------------------------------------------------------- |
-| All Claude spend for social  | `SOCIAL_LLM=off` (or `SOCIAL_LLM_MONTHLY_BUDGET_USD=0`)     |
-| All automatic posting        | `SOCIAL_AUTO_PUBLISH=` (empty)                              |
-| Comment replies              | unset `SOCIAL_AUTO_REPLY` (or `SOCIAL_REPLY_DAILY_LIMIT=0`) |
-| Crisis-comment admin push    | `SOCIAL_CRISIS_ALERT=off` (the flag list still shows them)  |
-| Weekly learning + playbook   | `SOCIAL_LEARNING=off`                                       |
-| Carousels / kinetic reels    | `SOCIAL_IG_CAROUSELS=off` / `SOCIAL_KINETIC_REELS=off`      |
-| Best-of-N / the second angle | `SOCIAL_DRAFT_CANDIDATES=1` / `SOCIAL_DRAFT_ANGLES=1`       |
-| The admin chat agent         | `SOCIAL_AGENT=off`                                          |
+| To stop…                     | Do this                                                      |
+| ---------------------------- | ------------------------------------------------------------ |
+| All Claude spend for social  | `SOCIAL_LLM=off` (or `SOCIAL_LLM_MONTHLY_BUDGET_USD=0`)      |
+| All automatic posting        | `SOCIAL_AUTO_PUBLISH=` (empty)                               |
+| Comment replies              | unset `SOCIAL_AUTO_REPLY` (or `SOCIAL_REPLY_DAILY_LIMIT=0`)  |
+| Crisis-comment admin push    | `SOCIAL_CRISIS_ALERT=off` (the flag list still shows them)   |
+| Scam-comment auto-hide       | `SOCIAL_AUTO_HIDE=off` (or `SOCIAL_AUTO_HIDE_DAILY_LIMIT=0`) |
+| Weekly learning + playbook   | `SOCIAL_LEARNING=off`                                        |
+| Carousels / kinetic reels    | `SOCIAL_IG_CAROUSELS=off` / `SOCIAL_KINETIC_REELS=off`       |
+| Best-of-N / the second angle | `SOCIAL_DRAFT_CANDIDATES=1` / `SOCIAL_DRAFT_ANGLES=1`        |
+| The admin chat agent         | `SOCIAL_AGENT=off`                                           |
 
 Env changes apply on the next request after Vercel redeploys or picks up the new values.
 
@@ -263,3 +267,41 @@ no excerpt and no name.
   comment and posts (or edits) the reply by hand. The text lives in
   `src/lib/social/crisisReplyTemplate.ts`.
 
+## 11. Scam / impersonation comments (auto-hide)
+
+Inside the replies run, before any Claude call, `src/lib/social/replies/autoHide.ts` checks
+each new comment against narrow, deterministic rules (no model decides). A comment is hidden
+only when a **contact route** and a **solicitation** appear together:
+
+| Rule              | Example it hides                                                                                       |
+| ----------------- | ------------------------------------------------------------------------------------------------------ |
+| `handle_solicit`  | "DM @reader_xx for a reading", "Contact @spellmaster for love spells"                                  |
+| `contact_solicit` | a phone number (10–15 digits), e-mail or crypto wallet + "contact/DM/WhatsApp/reading/investment"      |
+| `messenger`       | WhatsApp/Telegram (or t.me / wa.me) + "message him / contact them", or "add me on telegram for crypto" |
+| `spell_caster`    | "spell caster" + a handle, number, messenger, "contact" or "ex back"                                   |
+| `self_solicit`    | "DM me for an accurate reading" (no @handle)                                                           |
+
+Never hidden: crisis comments (they are flagged and pushed, §10), comments that point
+someone to a hotline (988, lifeline, helpline…), our own comments, fans who tag a friend
+("@sarah this is you"), fans who mention our own handle or domain, plain fan comments
+("🔥🔥🔥", "loveeee", "check my chart lol", "omg this is me", "I'm a virgo too"). There is no
+slur list in the repo, so none is applied. Nothing is ever deleted — Meta's hide keeps the
+comment visible to its author and hides it from everyone else.
+
+- Threads: `POST /{reply-id}/manage_reply hide=true` (top-level replies only). Instagram:
+  `POST /{ig-comment-id} hide=true`. Same scopes as replies (§2).
+- One attempt per comment (Redis lock `social:reply:hide:{platform}:{commentId}`, 30 days);
+  if the lock cannot be confirmed nothing is hidden. At most `SOCIAL_AUTO_HIDE_DAILY_LIMIT`
+  (50) per ET day; above that the rest wait for the next day (no Claude call on them).
+- A permission/token/rate-limit error stops that platform for the run (same as replies);
+  a permanent error marks the comment `failed` and it is not retried or answered.
+- Gates: it runs only when the replies run runs — `SOCIAL_AUTO_REPLY=on`, replies not
+  paused (re-checked before each hide), budget not off, reply limit above 0 — plus
+  `SOCIAL_AUTO_HIDE` not `off`. So `SOCIAL_AUTO_HIDE` defaults on but is effectively off
+  until auto-replies are on.
+- `/admin/social` → **🙈 봇이 숨긴 댓글**: the last 50 hidden comments (masked excerpt, rule,
+  link to the post) with a **[숨김 해제]** button (`POST /api/admin/social/comments`,
+  admin + CSRF, audited as `social.comment.unhide`). An unhidden comment is never hidden
+  again by the bot. Bot hides are logged as `[social/replies] comment auto-hidden`.
+- Optional manual layer (no code): Instagram app → Settings → Hidden Words, and Threads →
+  Settings → Hidden words, both filter on the platform side.

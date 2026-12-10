@@ -25,6 +25,7 @@ import type { SocialSummary } from '@/lib/social/insights'
 import type { SocialStatus } from '@/lib/social/status'
 import PauseControls, { PauseChip } from '../agent/components/PauseControls'
 import CrisisReplyTemplate from './CrisisReplyTemplate'
+import HiddenCommentsPanel from './HiddenCommentsPanel'
 
 interface PublishResult {
   ok: boolean
@@ -461,6 +462,9 @@ export default function SocialClient() {
       ) : null}
 
       {status ? <StatusPanel status={status} /> : null}
+
+      {/* ===== 봇이 숨긴 댓글 (사기·사칭 자동 숨김 + 숨김 해제) ===== */}
+      <HiddenCommentsPanel />
 
       {/* ===== 날짜 + 카테고리 탭 ===== */}
       <div className="mb-3 flex flex-wrap items-center gap-2">

@@ -1,0 +1,131 @@
+// src/app/api/admin/social/comments/route.ts
+//
+// 봇이 숨긴 댓글(사기·사칭 자동 숨김) — 어드민 목록 + 숨김 해제 버튼용. LLM 없음.
+//   GET                                   → { hidden: HiddenComment[], autoHide: {...} }
+//   POST { platform, commentId }          → 숨김 해제(hide=false). 봇이 숨긴 목록에 있는
+//                                            댓글만 — 임의 댓글을 조작하는 통로가 아니다.
+//                                            해제한 댓글은 봇이 다시 숨기지 않는다(락 'unhidden').
+// 감사: social.comment.unhide (성공·실패 모두). 관리자 인증 + CSRF(변경 요청) = 미들웨어.
+// 일시정지는 사람의 클릭을 막지 않는다(손 게시와 같은 규칙).
+
+import { NextRequest } from 'next/server'
+import { z } from 'zod'
+import {
+  withApiMiddleware,
+  createAdminGuard,
+  apiSuccess,
+  type ApiContext,
+} from '@/lib/api/middleware'
+import { logger } from '@/lib/logger'
+import { actorFromContext, auditAgentAction } from '@/lib/social/agent/audit'
+import { agentJsonError } from '@/lib/social/agent/sse'
+import { socialDayKey } from '@/lib/social/dayKey'
+import { getIgAccessToken } from '@/lib/social/igToken'
+import {
+  autoHideDailyLimit,
+  autoHideEnabled,
+  autoReplyEnabled,
+  listHiddenComments,
+  readHideCount,
+} from '@/lib/social/replies'
+import { isSafeMetaId } from '@/lib/social/replies/classify'
+import {
+  getHiddenComment,
+  markCommentUnhidden,
+  setHideLockValue,
+} from '@/lib/social/replies/hiddenStore'
+import { setIgCommentHidden } from '@/lib/social/replies/igComments'
+import { setThreadsReplyHidden } from '@/lib/social/replies/threadsReplies'
+import { getThreadsAccessToken } from '@/lib/social/threadsToken'
+
+export const dynamic = 'force-dynamic'
+export const runtime = 'nodejs'
+
+const GUARD = createAdminGuard({ route: 'admin/social/comments', limit: 30 })
+
+const bodySchema = z.object({
+  platform: z.enum(['threads', 'instagram']),
+  commentId: z.string().refine((v) => isSafeMetaId(v), 'invalid_comment_id'),
+})
+
+async function listView() {
+  const dayKey = socialDayKey()
+  const [hidden, today] = await Promise.all([
+    listHiddenComments().catch(() => []),
+    readHideCount(dayKey).catch(() => 0),
+  ])
+  return {
+    hidden,
+    autoHide: {
+      // 숨김은 답글 실행 안에서만 돈다 — SOCIAL_AUTO_REPLY 가 꺼져 있으면 실제로는 꺼짐.
+      enabled: autoHideEnabled() && autoReplyEnabled() && autoHideDailyLimit() > 0,
+      dailyLimit: autoHideDailyLimit(),
+      today,
+      dayKey,
+    },
+  }
+}
+
+export const GET = withApiMiddleware(async (_req: NextRequest, _context: ApiContext) => {
+  return apiSuccess(await listView())
+}, GUARD)
+
+export const POST = withApiMiddleware(async (req: NextRequest, context: ApiContext) => {
+  let json: unknown
+  try {
+    json = await req.json()
+  } catch {
+    return agentJsonError(400, 'invalid_json', '요청 형식이 맞지 않아요.')
+  }
+  const parsed = bodySchema.safeParse(json)
+  if (!parsed.success) return agentJsonError(400, 'invalid_payload', '댓글 정보가 맞지 않아요.')
+  const { platform, commentId } = parsed.data
+  const actor = actorFromContext(req, context)
+
+  const entry = await getHiddenComment(platform, commentId)
+  if (!entry) {
+    return agentJsonError(404, 'not_found', '봇이 숨긴 목록에 없는 댓글이에요.')
+  }
+  if (entry.unhiddenAt) {
+    return agentJsonError(409, 'already_unhidden', '이미 숨김을 해제한 댓글이에요.')
+  }
+
+  const token = platform === 'threads' ? await getThreadsAccessToken() : await getIgAccessToken()
+  if (!token) {
+    return agentJsonError(503, 'not_configured', '이 플랫폼 토큰이 없어요 — 설정을 확인하세요.')
+  }
+  const res =
+    platform === 'threads'
+      ? await setThreadsReplyHidden({ replyId: commentId, token, hide: false })
+      : await setIgCommentHidden({ commentId, token, hide: false })
+
+  const at = new Date().toISOString()
+  await auditAgentAction({
+    ctx: actor,
+    action: 'social.comment.unhide',
+    targetId: `${platform}:${commentId}`,
+    via: 'button',
+    success: res.ok,
+    metadata: { platform, commentId, rule: entry.rule, hiddenAt: entry.at },
+    ...(res.ok ? {} : { errorMessage: res.detail }),
+  })
+
+  if (!res.ok) {
+    logger.warn('[admin/social/comments] unhide failed', {
+      platform,
+      commentId,
+      kind: res.kind,
+      detail: res.detail,
+    })
+    const message =
+      res.kind === 'permission' || res.kind === 'token'
+        ? '숨김 해제 권한이 없어요 — Meta 재인증(threads_manage_replies / instagram_business_manage_comments) 후 다시 눌러 주세요.'
+        : '숨김 해제에 실패했어요 — 잠시 뒤 다시 눌러 주세요.'
+    return agentJsonError(502, `meta_${res.kind}`, message)
+  }
+
+  // 봇이 다시 숨기지 않게 락을 'unhidden' 으로(30일), 목록 항목에 해제 기록.
+  await setHideLockValue(platform, commentId, 'unhidden')
+  await markCommentUnhidden(platform, commentId, actor.adminEmail, at)
+  return apiSuccess(await listView())
+}, GUARD)

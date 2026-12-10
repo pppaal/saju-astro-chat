@@ -15,7 +15,7 @@ status: auto-generated
 <!-- gen:api-routes -->
 <!-- 이 표는 자동 생성됩니다. 직접 수정하지 마세요 — `npm run docs:sync`. -->
 
-**총 116개 라우트** (원천: `src/app/api/**/route.ts`)
+**총 117개 라우트** (원천: `src/app/api/**/route.ts`)
 
 | 라우트                                                | 메서드             |
 | ----------------------------------------------------- | ------------------ |
@@ -43,6 +43,7 @@ status: auto-generated
 | `/api/admin/social/agent/conversations/[id]/continue` | POST               |
 | `/api/admin/social/agent/conversations/[id]/messages` | POST               |
 | `/api/admin/social/agent/conversations/[id]/stop`     | POST               |
+| `/api/admin/social/comments`                          | GET, POST          |
 | `/api/admin/social/direction`                         | GET, POST, DELETE  |
 | `/api/admin/social/drafts`                            | GET                |
 | `/api/admin/social/drafts/[id]`                       | PATCH              |
