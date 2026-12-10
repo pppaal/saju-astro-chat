@@ -167,29 +167,29 @@ describe('/api/cron/social-publish', () => {
     expect(cacheDel).not.toHaveBeenCalled()
   })
 
-  it('17:05 UTC: publishes only the slot share (IG 2 − 1, Threads 4 − 2), IG first, releases lock', async () => {
-    vi.setSystemTime(new Date('2026-12-09T17:05:00Z'))
+  it('19:05 UTC: publishes only the slot share (IG 2 − 1, Threads 5 − 2), IG first, releases lock', async () => {
+    vi.setSystemTime(new Date('2026-12-09T19:05:00Z'))
     h.drafts[0] = mk('p1', ['threads', 'instagram'])
     h.drafts[1] = mk('p2', ['threads'])
     const res = await GET(req(`Bearer ${SECRET}`))
     expect(res.status).toBe(200)
     const body = await res.json()
     expect(body.date).toBe('2026-12-09')
-    expect(body.published).toBe(3)
+    expect(body.published).toBe(4)
     expect(body.outcomes).toEqual([
       expect.objectContaining({ platform: 'instagram', published: 1, due: 2 }),
-      expect.objectContaining({ platform: 'threads', published: 2, due: 4 }),
+      expect.objectContaining({ platform: 'threads', published: 3, due: 5 }),
     ])
     // IG 가 먼저 돈다(Threads 의 60분 교차 제외가 방금 나간 IG 를 보도록).
     expect(h.order[0].startsWith('instagram:')).toBe(true)
-    expect(h.order.filter((o) => o.startsWith('threads:'))).toHaveLength(2)
+    expect(h.order.filter((o) => o.startsWith('threads:'))).toHaveLength(3)
     expect(cacheSetNx).toHaveBeenCalledWith(RUN_LOCK, expect.any(String), 280)
     expect(cacheDel).toHaveBeenCalledWith(RUN_LOCK)
     // 선택은 ET 하루 키 + 같은 now 로.
     const [date, locales, , now] = vi.mocked(pickNextPlatformDraft).mock.calls[0]
     expect(date).toBe('2026-12-09')
     expect(locales).toEqual(['en'])
-    expect((now as Date).toISOString()).toBe('2026-12-09T17:05:00.000Z')
+    expect((now as Date).toISOString()).toBe('2026-12-09T19:05:00.000Z')
   })
 
   it('03:05 UTC uses the previous ET date and caps catch-up at 3 per platform per run', async () => {
@@ -254,7 +254,7 @@ describe('/api/cron/social-publish', () => {
     expect(h.order.filter((o) => o.startsWith('instagram:'))).toHaveLength(1)
   })
 
-  it('a reel that fails at 15:05 is not re-picked at 17:05 — plain image drafts go out instead', async () => {
+  it('a reel that fails at 15:05 is not re-picked at 19:05 — plain image drafts go out instead', async () => {
     // 실제 선택 로직(pickNextPlatformDraft) + 실패 기록(publishError) 을 흉내 내는 publishAndRecord.
     const actual =
       await vi.importActual<typeof import('@/lib/social/schedule')>('@/lib/social/schedule')
@@ -282,7 +282,7 @@ describe('/api/cron/social-publish', () => {
     expect(first.outcomes[0]).toMatchObject({ platform: 'instagram', published: 0, due: 1 })
     expect(h.order).toEqual(['instagram:reel'])
 
-    vi.setSystemTime(new Date('2026-12-09T17:05:00Z'))
+    vi.setSystemTime(new Date('2026-12-09T19:05:00Z'))
     const second = await (await GET(req(`Bearer ${SECRET}`))).json()
     expect(second.outcomes[0]).toMatchObject({ platform: 'instagram', published: 2, due: 2 })
     expect(h.order).toEqual(['instagram:reel', 'instagram:plain1', 'instagram:plain2'])
@@ -318,7 +318,7 @@ describe('/api/cron/social-publish', () => {
     expect(res.status).toBe(500)
     const body = await res.json()
     expect(body.outcomes).toEqual([
-      expect.objectContaining({ platform: 'instagram', error: 'publish_failed', due: 2 }),
+      expect.objectContaining({ platform: 'instagram', error: 'publish_failed', due: 1 }),
       expect.objectContaining({ platform: 'threads', error: 'publish_failed', due: 4 }),
     ])
     expect(cacheDel).toHaveBeenCalledWith(RUN_LOCK)
@@ -334,7 +334,7 @@ describe('/api/cron/social-publish', () => {
       )
       const body = await (await GET(req(`Bearer ${SECRET}`))).json()
       expect(body.outcomes).toEqual([
-        expect.objectContaining({ platform: 'instagram', published: 2, due: 2 }),
+        expect.objectContaining({ platform: 'instagram', published: 1, due: 1 }),
         expect.objectContaining({
           platform: 'threads',
           published: 0,

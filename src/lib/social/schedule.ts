@@ -52,10 +52,10 @@ export function platformDailyLimit(platform: AutoPublishPlatform): number {
  */
 export const PUBLISH_SLOT_HOURS_UTC: readonly number[] = [12, 13, 15, 17, 19, 21, 23, 1, 3]
 
-/** 플랫폼별 발행 슬롯 — IG 는 하루 3번(오전·점심·저녁 피크)만. */
+/** 플랫폼별 발행 슬롯 — IG 는 하루 3번(오전·오후·저녁 퇴근길)만. */
 export const PLATFORM_SLOT_HOURS_UTC: Record<AutoPublishPlatform, readonly number[]> = {
   threads: [12, 13, 15, 17, 19, 21, 23, 1, 3], // ≈ 7–8am … 10–11pm ET
-  instagram: [15, 17, 1], // ≈ 10–11am, 12–1pm, 8–9pm ET
+  instagram: [15, 19, 23], // ≈ 10–11am, 2–3pm, 6–7pm ET
 }
 
 /** 한 번의 크론 실행에서 플랫폼당 최대 게시 수 — 따라잡기도 한 번에 몰리지 않게. */

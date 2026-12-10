@@ -41,6 +41,65 @@ function clampWords(s: string, max: number): string {
   return `${base.trim().replace(/[,—-]$/, '')}…`
 }
 
+// 부제(제목) 줄 — 37px 로 두 줄까지 들어가는 64자. 단어 중간에서 절대 자르지 않고(마지막
+// 공백에서), 그래도 넘칠 때만 말줄임표. (예전 42자 글자 단위 컷은 "is the match b…" 를 냈다.)
+const SUBTITLE_MAX = 64
+function clampSubtitle(s: string, max: number = SUBTITLE_MAX): string {
+  const t = (s || '').trim().replace(/\s+/g, ' ')
+  if (t.length <= max) return t
+  const cut = t.slice(0, max)
+  const lastSpace = cut.lastIndexOf(' ')
+  // 공백이 하나도 없으면(한 단어가 64자 초과) 어쩔 수 없이 글자 단위.
+  const base = lastSpace > 0 ? cut.slice(0, lastSpace) : cut.slice(0, max - 1)
+  return `${base.replace(/[\s,;:—–·-]+$/, '')}…`
+}
+
+// 아이브로(상단 라벨) — 버티컬별로 무엇의 카드인지 바로 읽히게. 예전 단일 문구
+// 'KOREAN ASTROLOGY × ZODIAC' 는 타로·점성 카드에서 틀린 말이었다. ko/en 짝 유지.
+const EYEBROW: Record<SocialCategory, { en: string; ko: string }> = {
+  tarot: { en: 'TAROT · CARD OF THE DAY', ko: '타로 · 오늘의 카드' },
+  saju: { en: 'KOREAN ASTROLOGY (SAJU)', ko: '사주 · 오늘의 일진' },
+  astrology: { en: 'ASTROLOGY × KOREAN SAJU', ko: '별자리 × 사주' },
+  compatibility: { en: 'KOREAN ASTROLOGY · COMPATIBILITY', ko: '사주 · 궁합' },
+  calendar: { en: 'KOREAN ASTROLOGY (SAJU)', ko: '사주 · 운세 캘린더' },
+  zodiac: { en: 'KOREAN ZODIAC · 12 ANIMALS', ko: '띠별 운세 · 12간지' },
+}
+
+function cardEyebrow(v: SocialCategory, isKo: boolean): string {
+  return isKo ? EYEBROW[v].ko : EYEBROW[v].en
+}
+
+/** 사이트 도메인(스킴·끝 슬래시 없이). */
+function siteDomain(): string {
+  return siteBaseUrl()
+    .replace(/^https?:\/\//, '')
+    .replace(/\/$/, '')
+}
+
+/** 하단 CTA 줄 — 무료 진입점(/free)까지 적는다. */
+function footerCta(isKo: boolean): string {
+  const target = `${siteDomain()}/free`
+  return isKo ? `생일만 넣으면 무료로 · ${target}` : `Free — just your birthday · ${target}`
+}
+
+// 글리프 워터마크를 모서리에 크게 걸쳐 자르면 한 획짜리 한자(土)가 십자가처럼 읽힌다 —
+// 캘린더(오행 한 글자)는 잘리지 않게 프레임 안에 통째로 그린다.
+const GLYPH_UNCROPPED: ReadonlySet<SocialCategory> = new Set<SocialCategory>(['calendar'])
+
+/** 글리프 위치·크기 — sizes 는 기존 모서리 배치의 (한 글자, 두 글자 이상) 크기. */
+function glyphPlacement(
+  v: SocialCategory,
+  glyph: string,
+  sizes: { single: number; multi: number }
+): { right: number; bottom: number; fontSize: number } {
+  const multi = glyph.length >= 2
+  if (GLYPH_UNCROPPED.has(v)) {
+    // 하단 CTA 줄 위, 오른쪽 여백 안 — 글자 전체가 보인다.
+    return { right: 88, bottom: 170, fontSize: multi ? 200 : 300 }
+  }
+  return { right: -30, bottom: -140, fontSize: multi ? sizes.multi : sizes.single }
+}
+
 // 버티컬별 강조색 — 카드 결을 가른다(사주=골드, 점성=별빛, 궁합=로즈…).
 const ACCENT: Record<SocialCategory, string> = {
   tarot: '#c9a0ff',
@@ -82,7 +141,7 @@ export async function GET(req: Request): Promise<Response> {
   // 소셜은 영어 전용(미국 독자) — lang 이 없으면 영어. 한국어 카드는 lang=ko 를 명시할 때만,
   // 그리고 로케일 스위치가 KO 를 켤 때만(KO_ENABLED=false 동안엔 lang=ko 여도 영어 카드).
   const isKo = enabledLocale(url.searchParams.get('lang'), 'en') === 'ko'
-  const title = clamp(url.searchParams.get('t') || '', 42)
+  const title = clampSubtitle(url.searchParams.get('t') || '')
   // 후크가 비면 제목을 헤드라인으로 승격(빈 카드 방지). 영어는 덜 촘촘해 max 를 넉넉히.
   const hook = clampWords(url.searchParams.get('h') || title, isKo ? 54 : 66)
   const glyph = clamp(url.searchParams.get('g') || '', 4)
@@ -91,14 +150,11 @@ export async function GET(req: Request): Promise<Response> {
   const bg = bgRaw && isAllowedCardBg(bgRaw) ? bgRaw : null
   const accent = ACCENT[v]
   const soft = SOFT[v]
-  // 브랜드 라인 — 동·서양 융합이 우리 차별점이라 이걸 아이브로로. EN 은 K-웨이브
-  // 후광을 탄 'KOREAN ASTROLOGY'(발견 훅)를 앞세우고, 서양이 아는 'ZODIAC'와 융합해
-  // 우리 moat(사주 × 서양 점성)를 드러낸다. 버티컬은 강조색·후크·제목으로 구분.
-  const eyebrow = isKo ? '사주 × 별자리' : 'KOREAN ASTROLOGY × ZODIAC'
-  const domain = siteBaseUrl()
-    .replace(/^https?:\/\//, '')
-    .replace(/\/$/, '')
-  const cta = isKo ? `생일만 넣으면 무료로 · ${domain}` : `Free — just your birthday · ${domain}`
+  // 브랜드 라인 — 버티컬별 아이브로(EYEBROW). EN 은 K-웨이브 후광을 탄 'KOREAN ASTROLOGY'
+  // (발견 훅)를 사주 계열에 앞세우고, 타로·점성은 그 카드가 무엇인지 그대로 적는다.
+  const eyebrow = cardEyebrow(v, isKo)
+  const cta = footerCta(isKo)
+  const glyphAt = glyphPlacement(v, glyph, { single: 560, multi: 400 })
   // 후크가 짧으면 더 크게(임팩트), 길면 줄여 넘침 방지.
   const hookSize = hook.length <= 22 ? 96 : hook.length <= 40 ? 80 : hook.length <= 54 ? 70 : 62
 
@@ -156,7 +212,7 @@ export async function GET(req: Request): Promise<Response> {
             width: 1000,
             height: 1000,
             display: 'flex',
-            background: `radial-gradient(closest-side, ${soft}0.22), ${soft}0) 72%)`,
+            background: `radial-gradient(closest-side, ${soft}0.22) 0%, ${soft}0) 72%)`,
           }}
         />
       ) : null}
@@ -165,10 +221,10 @@ export async function GET(req: Request): Promise<Response> {
         <div
           style={{
             position: 'absolute',
-            right: -30,
-            bottom: -140,
+            right: glyphAt.right,
+            bottom: glyphAt.bottom,
             display: 'flex',
-            fontSize: glyph.length >= 2 ? 400 : 560,
+            fontSize: glyphAt.fontSize,
             lineHeight: 1,
             fontFamily: 'HeavyKR, sans-serif',
             color: `${soft}0.16)`,
@@ -210,7 +266,10 @@ export async function GET(req: Request): Promise<Response> {
             {hook}
           </div>
           {title && title !== hook ? (
-            <div style={{ fontSize: 37, color: '#c3bccc', lineHeight: 1.35 }}>{title}</div>
+            // 64자까지 두 줄로 감싼다(폭 904px · 37px). 줄바꿈은 satori 가 단어 경계에서.
+            <div style={{ fontSize: 37, color: '#c3bccc', lineHeight: 1.35, maxWidth: 904 }}>
+              {title}
+            </div>
           ) : null}
         </div>
 
@@ -249,7 +308,6 @@ interface VariantLook {
   accent: string
   soft: string
   eyebrow: string
-  domain: string
 }
 
 // 소셜(EN 전용) 용이라 lang 미지정 = en — 기본 카드와 같다.
@@ -268,10 +326,7 @@ function variantLook(url: URL): VariantLook {
     bg: bgRaw && isAllowedCardBg(bgRaw) ? bgRaw : null,
     accent: ACCENT[v],
     soft: SOFT[v],
-    eyebrow: isKo ? '사주 × 별자리' : 'KOREAN ASTROLOGY × ZODIAC',
-    domain: siteBaseUrl()
-      .replace(/^https?:\/\//, '')
-      .replace(/\/$/, ''),
+    eyebrow: cardEyebrow(v, isKo),
   }
 }
 
@@ -282,6 +337,10 @@ function backdrop(
   overlay: string,
   glyphPx: number
 ) {
+  const glyphAt = glyphPlacement(look.v, look.glyph, {
+    single: glyphPx,
+    multi: Math.round(glyphPx * 0.72),
+  })
   return [
     look.bg ? (
       // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text -- satori(ImageResponse) 렌더러는 원시 <img> 만 지원하고 alt 는 무의미(출력물이 이미지)
@@ -333,10 +392,10 @@ function backdrop(
         key="glyph"
         style={{
           position: 'absolute',
-          right: -30,
-          bottom: -140,
+          right: glyphAt.right,
+          bottom: glyphAt.bottom,
           display: 'flex',
-          fontSize: look.glyph.length >= 2 ? Math.round(glyphPx * 0.72) : glyphPx,
+          fontSize: glyphAt.fontSize,
           lineHeight: 1,
           fontFamily: 'HeavyKR, sans-serif',
           color: `${look.soft}0.13)`,
@@ -401,9 +460,7 @@ async function renderSlide(url: URL): Promise<Response> {
   const body = kind === 'cta' ? '' : clampWords(url.searchParams.get('b') || '', 180)
   const pager = `${index}/${total}`
   const swipe = look.isKo ? '넘겨 보기' : 'Swipe'
-  const ctaLine = look.isKo
-    ? `생일만 넣으면 무료로 · ${look.domain}`
-    : `Free — just your birthday · ${look.domain}`
+  const ctaLine = footerCta(look.isKo)
   const label = kind === 'detail' ? String(Math.max(1, index - 1)).padStart(2, '0') : ''
   const len = heading.length
   const headingSize =

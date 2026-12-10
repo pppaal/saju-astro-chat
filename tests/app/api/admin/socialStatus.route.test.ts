@@ -233,12 +233,12 @@ describe('GET /api/admin/social/status', () => {
         { kind: 'avoid', text: 'Long intros.' },
       ],
     })
-    // 18:30 UTC: Threads 슬롯 12·13·15·17 지남(4/9) → ceil(8·4/9)=4, IG 15·17 지남(2/3) → 2
+    // 18:30 UTC: Threads 슬롯 12·13·15·17 지남(4/9) → ceil(8·4/9)=4, IG 15 지남(1/3) → 1
     expect(status.schedule).toEqual({
       threadsLimit: 8,
       igLimit: 3,
       threadsDue: 4,
-      igDue: 2,
+      igDue: 1,
       threadsForfeited: 0,
       igForfeited: 0,
       threadsPublished: 1,

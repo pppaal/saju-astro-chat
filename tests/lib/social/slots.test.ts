@@ -80,10 +80,10 @@ describe('duePublishCount — instagram (limit 3, 3 slots)', () => {
     [12, 0],
     [13, 0],
     [15, 1],
-    [17, 2],
+    [17, 1],
     [19, 2],
     [21, 2],
-    [23, 2],
+    [23, 3],
     [1, 3],
     [3, 3],
   ]
@@ -92,6 +92,10 @@ describe('duePublishCount — instagram (limit 3, 3 slots)', () => {
       expect(duePublishCount('instagram', at(hour), 3)).toBe(due)
     })
   }
+
+  it('IG slots are 15 · 19 · 23 UTC (≈ 10–11am · 2–3pm · 6–7pm ET)', () => {
+    expect([...PLATFORM_SLOT_HOURS_UTC.instagram]).toEqual([15, 19, 23])
+  })
 })
 
 describe('duePublishCount — bounds and day boundary', () => {

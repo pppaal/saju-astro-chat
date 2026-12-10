@@ -94,7 +94,7 @@ describe('GET /api/social/card — 기본(s 없음)', () => {
     expect(h.sharpCalls).toHaveLength(0)
     const t = texts(h.renders[0].el)
     expect(t).toContain('Hold the line')
-    expect(t).toContain('KOREAN ASTROLOGY × ZODIAC')
+    expect(t).toContain('KOREAN ASTROLOGY (SAJU)')
   })
 
   it('fmt=jpg ⇒ sharp JPEG(품질 90) — 발행이 붙이는 파라미터', async () => {
@@ -119,6 +119,106 @@ describe('GET /api/social/card — 기본(s 없음)', () => {
     const res = await GET(req('/api/social/card?s=slide&t=x'))
     expect(res.status).toBe(429)
     expect(h.renders).toHaveLength(0)
+  })
+})
+
+/** JSX 트리에서 children 이 정확히 text 인 요소의 style. */
+function styleOf(node: unknown, text: string): Record<string, unknown> | null {
+  if (!node || typeof node !== 'object') return null
+  if (Array.isArray(node)) {
+    for (const n of node) {
+      const hit = styleOf(n, text)
+      if (hit) return hit
+    }
+    return null
+  }
+  const el = node as { props?: { style?: Record<string, unknown>; children?: unknown } }
+  if (!el.props) return null
+  if (el.props.children === text) return el.props.style ?? {}
+  return styleOf(el.props.children, text)
+}
+
+describe('GET /api/social/card — 카드 문구(아이브로·부제·푸터·글리프)', () => {
+  const EYEBROWS: Record<string, string> = {
+    tarot: 'TAROT · CARD OF THE DAY',
+    astrology: 'ASTROLOGY × KOREAN SAJU',
+    compatibility: 'KOREAN ASTROLOGY · COMPATIBILITY',
+    zodiac: 'KOREAN ZODIAC · 12 ANIMALS',
+    saju: 'KOREAN ASTROLOGY (SAJU)',
+    calendar: 'KOREAN ASTROLOGY (SAJU)',
+  }
+
+  it('아이브로는 버티컬별 — 타로·점성 카드에 ZODIAC 이 붙지 않는다(기본·슬라이드·비트)', async () => {
+    for (const [v, eyebrow] of Object.entries(EYEBROWS)) {
+      h.renders.length = 0
+      await GET(req(`/api/social/card?v=${v}&t=T&h=H`))
+      await GET(req(`/api/social/card?s=slide&v=${v}&i=1&n=3&k=cover&t=T`))
+      await GET(req(`/api/social/card?s=beat&v=${v}&t=T`))
+      for (const r of h.renders) {
+        const t = texts(r.el)
+        expect(t).toContain(eyebrow)
+        expect(t).not.toContain('KOREAN ASTROLOGY × ZODIAC')
+      }
+    }
+  })
+
+  it('부제는 64자 단어 경계 컷 — 단어 중간에서 자르지 않고, 넘칠 때만 말줄임', async () => {
+    // 예전 42자 글자 컷은 "When families disapprove — is the match b…" 를 냈다.
+    await GET(
+      req(
+        `/api/social/card?v=compatibility&h=H&t=${encodeURIComponent('When families disapprove — is the match bad?')}`
+      )
+    )
+    expect(texts(h.renders[0].el)).toContain('When families disapprove — is the match bad?')
+
+    const long =
+      'Why anniversaries spark fights — timing compatibility for couples who plan everything'
+    await GET(req(`/api/social/card?v=compatibility&h=H&t=${encodeURIComponent(long)}`))
+    const sub = texts(h.renders[1].el).find((s) => s.startsWith('Why anniversaries'))!
+    expect(sub).toBe('Why anniversaries spark fights — timing compatibility for…')
+    expect(sub.length).toBeLessThanOrEqual(64)
+    // 잘린 자리 앞은 온전한 단어.
+    expect(long.startsWith(sub.slice(0, -1))).toBe(true)
+    expect(long.charAt(sub.length - 1)).toBe(' ')
+    // 두 줄로 감싸는 폭.
+    expect(styleOf(h.renders[1].el, sub)).toMatchObject({ fontSize: 37, maxWidth: 904 })
+  })
+
+  it('정확히 64자면 그대로(말줄임 없음)', async () => {
+    const t64 = `${'word '.repeat(12)}abcd`
+    expect(t64).toHaveLength(64)
+    await GET(req(`/api/social/card?v=saju&h=H&t=${encodeURIComponent(t64)}`))
+    expect(texts(h.renders[0].el)).toContain(t64)
+  })
+
+  it('푸터는 도메인 + /free (기본 카드·CTA 슬라이드)', async () => {
+    await GET(req('/api/social/card?v=saju&t=T&h=H'))
+    await GET(req('/api/social/card?s=slide&v=saju&i=5&n=5&k=cta&t=free%20reading'))
+    for (const r of h.renders) {
+      const footer = texts(r.el).find((s) => s.startsWith('Free — just your birthday · '))
+      expect(footer).toMatch(/^Free — just your birthday · [^ ]+\/free$/)
+    }
+  })
+
+  it('캘린더 글리프(土)는 잘리지 않게 프레임 안에, 다른 버티컬은 기존 모서리 배치', async () => {
+    await GET(req(`/api/social/card?v=calendar&t=T&h=H&g=${encodeURIComponent('土')}`))
+    const cal = styleOf(h.renders[0].el, '土')!
+    expect(cal).toMatchObject({ position: 'absolute', right: 88, bottom: 170, fontSize: 300 })
+    await GET(req(`/api/social/card?v=zodiac&t=T&h=H&g=${encodeURIComponent('午')}`))
+    expect(styleOf(h.renders[1].el, '午')).toMatchObject({
+      right: -30,
+      bottom: -140,
+      fontSize: 560,
+    })
+    await GET(req(`/api/social/card?v=saju&t=T&h=H&g=${encodeURIComponent('戊午')}`))
+    expect(styleOf(h.renders[2].el, '戊午')).toMatchObject({ fontSize: 400 })
+    // 슬라이드 배경도 같은 규칙.
+    await GET(
+      req(
+        `/api/social/card?s=slide&v=calendar&i=2&n=3&k=detail&t=T&b=B&g=${encodeURIComponent('土')}`
+      )
+    )
+    expect(styleOf(h.renders[3].el, '土')).toMatchObject({ right: 88, bottom: 170 })
   })
 })
 
@@ -242,7 +342,7 @@ describe('GET /api/social/card — 영어 전용 기본값', () => {
   it('lang 이 없으면 영어 카드(미국 독자) — 영어 전용 중엔 lang=ko 여도 영어', async () => {
     await GET(req('/api/social/card?v=saju&t=Fire%20Horse&h=Hold%20the%20line'))
     const en = texts(h.renders[0].el).join(' ')
-    expect(en).toContain('KOREAN ASTROLOGY × ZODIAC')
+    expect(en).toContain('KOREAN ASTROLOGY (SAJU)')
     expect(en).toContain('Free — just your birthday')
     expect(en).not.toMatch(/[가-힣]/)
 
@@ -254,7 +354,7 @@ describe('GET /api/social/card — 영어 전용 기본값', () => {
     await GET(req('/api/social/card?s=slide&v=saju&i=1&n=3&k=detail&t=Fire&b=Hold&lang=ko'))
     await GET(req('/api/social/card?s=beat&v=saju&t=Fire%20Horse&lang=ko'))
     for (const r of h.renders) expect(texts(r.el).join(' ')).not.toMatch(/[가-힣]/)
-    expect(texts(h.renders[0].el).join(' ')).toContain('KOREAN ASTROLOGY × ZODIAC')
+    expect(texts(h.renders[0].el).join(' ')).toContain('KOREAN ASTROLOGY (SAJU)')
   })
 
   it('KO 를 다시 켜면 한국어 카드는 lang=ko 를 명시할 때만', async () => {
@@ -262,8 +362,8 @@ describe('GET /api/social/card — 영어 전용 기본값', () => {
     await GET(req('/api/social/card?v=saju&t=Fire%20Horse&h=Hold%20the%20line'))
     expect(texts(h.renders[0].el).join(' ')).not.toMatch(/[가-힣]/)
     await GET(req('/api/social/card?v=saju&t=Fire%20Horse&h=Hold%20the%20line&lang=ko'))
-    expect(texts(h.renders[1].el).join(' ')).toContain('사주 × 별자리')
+    expect(texts(h.renders[1].el).join(' ')).toContain('사주 · 오늘의 일진')
     await GET(req('/api/social/card?s=slide&v=saju&i=1&n=3&k=detail&t=Fire&b=Hold&lang=ko'))
-    expect(texts(h.renders[2].el).join(' ')).toContain('사주 × 별자리')
+    expect(texts(h.renders[2].el).join(' ')).toContain('사주 · 오늘의 일진')
   })
 })
