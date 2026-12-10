@@ -19,6 +19,9 @@
 //     것은 소셜 페이지에서).
 //   - 발행 중인 초안은 고치거나 건너뛰지 않는다(publish_in_progress) — 확인 카드가 본 그대로 나가게.
 //   - 쓰기 도구는 성공·실패 모두 감사 로그(바꾼 문구·이전 값 포함). 읽기 도구는 logger 에 이름·소요시간만.
+//   - 초안 도우미(draft_human_comments·draft_creator_outreach)는 사장님이 손으로 올릴 글만 돌려준다
+//     (게시·전송 없음). Claude 를 부르므로 쓰기 도구처럼 감사한다(AUDITED_TOOLS). 붙여 넣은 남의 글은
+//     대화를 오염시킨다(TAINTING_TOOLS — 루프가 계산). boost_pick 은 읽기 — 광고 안 텍스트만.
 
 import { cacheDel, cacheGetManyResult, cacheSetNx, cacheSetResult } from '@/lib/cache/redis-cache'
 import { logger } from '@/lib/logger'
@@ -38,8 +41,11 @@ import {
   collectLearningRows,
   getPlaybook,
   learningEnabled,
+  LEARN_MIN_REACH,
+  rowMetric,
   type LearningRow,
 } from '@/lib/social/learn'
+import { findBoostPick } from '@/lib/social/boost'
 import {
   clearPauseScopes,
   effectivePause,
@@ -58,6 +64,7 @@ import { OFF_PLATFORM_CONTACT_RE } from '@/lib/social/publicTextRules'
 import { autoPublishLocales, configuredPlatforms } from '@/lib/social/publish'
 import { markerMapKey, readPublishMarkers } from '@/lib/social/publish/marker'
 import { listFlaggedComments } from '@/lib/social/replies'
+import { flagExcerpt } from '@/lib/social/replies/classify'
 import {
   duePublishCount,
   draftVisualKind,
@@ -86,7 +93,8 @@ import {
 } from './cards'
 import type { AgentToolName } from './contract'
 import { applyDraftEdit } from './editDraft'
-import { WRITE_TOOLS, type AgentToolInput } from './tools'
+import { draftCreatorOutreach, draftHumanComments } from './ownerDrafts'
+import { AUDITED_TOOLS, type AgentToolInput } from './tools'
 import {
   categoryKo,
   ET_TIME_ZONE,
@@ -656,12 +664,14 @@ const getInsights: Handler<'get_insights'> = async (input, ctx) => {
     (r) => input.platform === 'all' || r.platform === input.platform
   )
   const metric = input.metric
-  const toRow = (r: LearningRow) => ({
-    draft_id: r.postId,
+  // 행의 postId 는 외부 게시물 id — draft_id 는 우리 초안 id(get_draft 로 이어지게).
+  const withDraftId = (r: LearningRow) => ({
+    draft_id: r.draftId,
     date: r.date,
     platform: r.platform,
     category: r.category,
     format: r.format,
+    media: r.mediaKind,
     hours_live: r.hoursLive,
     hook: r.hook,
     first_line: r.firstLine,
@@ -669,26 +679,19 @@ const getInsights: Handler<'get_insights'> = async (input, ctx) => {
     likes: r.likes,
     replies: r.replies,
     reposts: r.reposts,
+    reach: r.reach,
+    saves: r.saves,
+    profile_link_taps: r.profileLinkTaps,
+    shares_per_1k: r.sharesPer1k,
+    likes_per_1k: r.likesPer1k,
   })
-  // 행의 postId 는 외부 게시물 id — 초안 id 로 바꿔 준다(get_draft 로 이어지게).
-  const idByPost = new Map<string, string>()
-  for (const { drafts } of all) {
-    for (const d of drafts) {
-      for (const v of d.variants) {
-        if (v.externalId) idByPost.set(v.externalId, d.id)
-        const m = v.publishedUrl?.match(/\/t\/([A-Za-z0-9_-]+)\/?$/)
-        if (m) idByPost.set(m[1], d.id)
-      }
-    }
-  }
-  const withDraftId = (r: LearningRow) => ({
-    ...toRow(r),
-    draft_id: idByPost.get(r.postId) ?? null,
-  })
-  const best = [...rows].sort((a, b) => b[metric] - a[metric]).slice(0, input.limit)
-  const worst = rows
+  // 값이 없는 행(도달 미달·IG 전용 지표)은 순위에서 뺀다.
+  const ranked = rows.filter((r) => rowMetric(r, metric) !== null)
+  const val = (r: LearningRow) => rowMetric(r, metric) ?? 0
+  const best = [...ranked].sort((a, b) => val(b) - val(a)).slice(0, input.limit)
+  const worst = ranked
     .filter((r) => r.hoursLive !== null && r.hoursLive >= 6)
-    .sort((a, b) => a[metric] - b[metric])
+    .sort((a, b) => val(a) - val(b))
     .slice(0, input.limit)
   const totals = summarizeDrafts(all)
   let latest: string | null = null
@@ -705,6 +708,10 @@ const getInsights: Handler<'get_insights'> = async (input, ctx) => {
     platform: input.platform,
     metric,
     posts_with_metrics: rows.length,
+    posts_ranked: ranked.length,
+    ...(metric === 'shares_per_1k' || metric === 'likes_per_1k'
+      ? { min_reach_for_rates: LEARN_MIN_REACH }
+      : {}),
     totals: {
       published_posts: totals.publishedPosts,
       views: totals.totalViews,
@@ -720,7 +727,7 @@ const getInsights: Handler<'get_insights'> = async (input, ctx) => {
   }
   const top = best[0]
   const summaryKo = top
-    ? `최근 ${input.days}일 ${rows.length}개 게시물 · 1위 ${categoryKo(top.category)} ${metric} ${top[metric]}`
+    ? `최근 ${input.days}일 ${rows.length}개 게시물 · 1위 ${categoryKo(top.category)} ${metric} ${val(top)}`
     : `최근 ${input.days}일 지표 있는 게시물 없음`
   return { ok: true, data, summaryKo }
 }
@@ -785,6 +792,145 @@ const listFlagged: Handler<'list_flagged_comments'> = async (input) => {
     ok: true,
     data: { comments },
     summaryKo: `확인 필요 댓글 ${comments.length}개`,
+  }
+}
+
+const boostPickTool: Handler<'boost_pick'> = async (input, ctx) => {
+  const res = await findBoostPick(nowOf(ctx), input.days)
+  if (!res.ok) {
+    return {
+      ok: true,
+      data: {
+        picked: false,
+        reason: res.reason,
+        min_reach: res.minReach,
+        note: 'No Instagram post qualifies yet. Suggest waiting for more data instead of boosting.',
+      },
+      summaryKo: res.summaryKo[0] ?? '광고 후보 없음',
+    }
+  }
+  const post = (p: NonNullable<typeof res.runnerUp>) => ({
+    draft_id: p.draftId,
+    date: p.date,
+    category: p.category,
+    media: p.mediaKind,
+    hook: p.hook,
+    hours_live: p.hoursLive,
+    reach: p.reach,
+    likes: p.likes,
+    shares: p.shares,
+    saves: p.saves,
+    shares_per_1k: p.sharesPer1k,
+    likes_per_1k: p.likesPer1k,
+  })
+  const plan = res.plan
+  return {
+    ok: true,
+    data: {
+      picked: true,
+      posts_compared: res.considered,
+      pick: post(res.pick),
+      runner_up: res.runnerUp ? post(res.runnerUp) : null,
+      suggested_test: {
+        daily_budget_usd: `${plan.dailyBudgetUsd.min}-${plan.dailyBudgetUsd.max}`,
+        days: `${plan.days.min}-${plan.days.max}`,
+        max_total_usd: plan.maxTotalUsd,
+        audience: `US, ages ${plan.audience.ageMin}-${plan.audience.ageMax}, interests: ${plan.audience.interests.join(', ')}`,
+        goal: plan.goal,
+        link: plan.link,
+        stop_rules: plan.stopRules,
+        notes: plan.notes,
+      },
+      note: 'Recommendation only. Nothing was boosted and no money was spent; the owner decides and runs it in Meta Ads Manager.',
+    },
+    summaryKo: `광고 후보: ${res.pick.date} ${categoryKo(res.pick.category)} · 도달 1천당 공유 ${res.pick.sharesPer1k}`,
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 초안 도우미 — 사장님이 손으로 올리거나 보낼 글. 게시·전송 없음.
+
+const HELPER_OWNER_NOTES_KO = {
+  comments: [
+    '직접 고쳐서 올리세요 — 봇은 남의 글에 댓글을 달지 않아요.',
+    '같은 문장을 여러 글에 쓰지 마세요(스팸으로 보여요). 링크·생일 질문·풀이는 넣지 마세요.',
+  ],
+  outreach: [
+    'DM 은 직접 보내세요 — 이 도구는 보내지 않아요.',
+    "무료 크레딧도 대가라서 게시물에 #ad 또는 '유료 파트너십' 표시가 꼭 있어야 해요(미국 FTC). DM 끝에 넣어 뒀어요.",
+    '크레딧은 관리자 크레딧 지급 화면에서만 주세요 — 이 도구는 크레딧을 주지 않아요.',
+  ],
+}
+
+/** 감사용 남의 글 요약 — 날짜·숫자를 가린 발췌(≤ 160자)와 길이만. 원문은 남기지 않는다. */
+function postExcerptForAudit(text: string): { excerpt: string; chars: number } {
+  return { excerpt: flagExcerpt(text), chars: text.trim().length }
+}
+
+const draftHumanCommentsTool: Handler<'draft_human_comments'> = async (input, ctx) => {
+  const post = postExcerptForAudit(input.post_text)
+  const res = await draftHumanComments(
+    { platform: input.platform, postText: input.post_text },
+    { now: nowOf(ctx), deadlineMs: ctx.deadlineMs - AGENT_MIN_STEP_WINDOW_MS }
+  )
+  if (!res.ok) {
+    return {
+      ok: false,
+      code: res.code,
+      message: res.message,
+      details: { usd: round4(res.usd), ...(res.detail ? { detail: res.detail } : {}) },
+      audit: { post, usd: round4(res.usd), detail: res.detail ?? null },
+    }
+  }
+  return {
+    ok: true,
+    data: {
+      platform: input.platform,
+      comment_options: res.comments,
+      dropped_by_checks: res.rejected.length,
+      usd: round4(res.usd),
+      note: 'Drafts for the owner to edit and post by hand. Nothing was posted. Show the options as they are.',
+      owner_notes_ko: HELPER_OWNER_NOTES_KO.comments,
+    },
+    summaryKo: `댓글 초안 ${res.comments.length}개 (${platformKo(input.platform)} · 직접 올리기용) · $${round2(res.usd).toFixed(2)}`,
+    audit: { post, comments: res.comments, rejected: res.rejected, usd: round4(res.usd) },
+  }
+}
+
+const draftCreatorOutreachTool: Handler<'draft_creator_outreach'> = async (input, ctx) => {
+  const handle = `@${input.handle.replace(/^@/, '')}`
+  const res = await draftCreatorOutreach(
+    { platform: input.platform, niche: input.niche, freeCredits: input.free_credits },
+    { now: nowOf(ctx), deadlineMs: ctx.deadlineMs - AGENT_MIN_STEP_WINDOW_MS }
+  )
+  if (!res.ok) {
+    return {
+      ok: false,
+      code: res.code,
+      message: res.message,
+      details: { usd: round4(res.usd), ...(res.detail ? { detail: res.detail } : {}) },
+      audit: { handle, niche: input.niche, usd: round4(res.usd), detail: res.detail ?? null },
+    }
+  }
+  return {
+    ok: true,
+    data: {
+      handle,
+      platform: input.platform,
+      dm_text: res.dm,
+      disclosure_line: res.disclosure,
+      usd: round4(res.usd),
+      note: 'A draft for the owner to send by hand. Nothing was sent and no credits were granted. Keep the disclosure line.',
+      owner_notes_ko: HELPER_OWNER_NOTES_KO.outreach,
+    },
+    summaryKo: `크리에이터 DM 초안 (${handle} · ${platformKo(input.platform)}) · $${round2(res.usd).toFixed(2)}`,
+    audit: {
+      handle,
+      niche: input.niche,
+      freeCredits: input.free_credits,
+      dm: res.dm,
+      usd: round4(res.usd),
+    },
   }
 }
 
@@ -1241,6 +1387,9 @@ const setDirectionTool: Handler<'set_direction'> = async (input, ctx) => {
 // 분배
 
 const HANDLERS: { [N in AgentToolName]: Handler<N> } = {
+  boost_pick: boostPickTool,
+  draft_creator_outreach: draftCreatorOutreachTool,
+  draft_human_comments: draftHumanCommentsTool,
   edit_draft: editDraft,
   generate_drafts: generateDrafts,
   get_draft: getDraft,
@@ -1260,6 +1409,8 @@ const HANDLERS: { [N in AgentToolName]: Handler<N> } = {
 }
 
 const AUDIT_ACTION: Partial<Record<AgentToolName, (input: Record<string, unknown>) => string>> = {
+  draft_creator_outreach: () => 'social.agent.draft_creator_outreach',
+  draft_human_comments: () => 'social.agent.draft_human_comments',
   edit_draft: () => 'social.agent.edit_draft',
   generate_drafts: () => 'social.agent.generate_drafts',
   pause: () => 'social.agent.pause',
@@ -1290,6 +1441,10 @@ function auditTarget(
       return 'direction'
     case 'request_publish_now':
       return result && result.ok && result.card ? result.card.cardId : null
+    case 'draft_human_comments':
+      return typeof input.platform === 'string' ? input.platform : null
+    case 'draft_creator_outreach':
+      return typeof input.handle === 'string' ? `@${input.handle.replace(/^@/, '')}` : null
     default:
       return null
   }
@@ -1387,12 +1542,17 @@ function auditMetadata(
         date: input.date ?? null,
         platforms: input.platforms,
       }
+    case 'draft_human_comments':
+      // 남의 글은 가린 발췌만(핸들러가 남긴 post), 만든 안과 버린 사유·비용.
+      return { ...base, platform: input.platform ?? null, ...extra }
+    case 'draft_creator_outreach':
+      return { ...base, platform: input.platform ?? null, ...extra }
     default:
       return base
   }
 }
 
-/** 쓰기 도구 감사 — 성공·실패 모두 (zod 실패도 루프가 이걸로 남긴다). */
+/** 쓰기 도구·초안 도우미 감사 — 성공·실패 모두 (zod 실패도 루프가 이걸로 남긴다). */
 export async function auditWriteTool(
   name: AgentToolName,
   input: unknown,
@@ -1429,7 +1589,7 @@ export async function runToolHandler<N extends AgentToolName>(
 ): Promise<ToolHandlerResult> {
   const started = Date.now()
   const handler = HANDLERS[name] as Handler<N>
-  const isWrite = WRITE_TOOLS.has(name)
+  const isWrite = AUDITED_TOOLS.has(name)
   let result: ToolHandlerResult
   try {
     result = await handler(input, ctx)

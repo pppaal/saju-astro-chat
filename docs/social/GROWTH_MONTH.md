@@ -37,6 +37,9 @@ them, so check the project's env first (the publish limits in particular may be 
 | `SOCIAL_AGENT`                  | on                           | unset                      | Admin chat agent at `/admin/agent`. `off` ⇒ chat disabled; pause/direction buttons work.  |
 | `SOCIAL_AGENT_DAILY_USD`        | 5                            | unset                      | Agent cap per UTC day in full mode, 0–20 (lean: `SOCIAL_AGENT_LEAN_DAILY_USD`, 2, 0–5).   |
 | `SOCIAL_AGENT_MONTHLY_USD`      | 50                           | unset                      | Agent cap per month, 0–200, inside the $200 social budget. See [AGENT.md](./AGENT.md).    |
+| `SOCIAL_AGENT_HELPERS`          | on                           | unset                      | Agent drafting helpers (comment options, creator DM). `off` ⇒ both refuse.                |
+| `SOCIAL_AGENT_HELPERS_PER_DAY`  | 20                           | unset                      | Drafting-helper calls per ET day, 0–50 (Redis counter; unreadable ⇒ refused).             |
+| `THREADS_USER_ID`               | —                            | set                        | Needed for the daily Threads account snapshot (followers, link clicks).                   |
 | `CRON_SECRET`                   | —                            | set                        | Every cron route rejects requests without it.                                             |
 
 Unchanged meaning: `SOCIAL_VIDEO` (legacy Ken Burns reels, opt-in), `THREADS_*`, `IG_*`.
@@ -182,12 +185,44 @@ published posts that have metrics (collected daily by `social-insights`). Under 
 it stops without calling Claude. Otherwise code builds a table (post id, platform,
 category, angle/format, media kind, hours live, views/likes/replies/reposts, hook, first
 caption line) plus per-group medians, and one Claude call writes at most 6 "do"/"avoid"
-bullets, each citing post ids and the exact metric values. A validator drops any bullet
+bullets, each citing post ids and the exact metric values. Posts are ranked by shares per
+1,000 reach (Threads reposts per 1,000 views), then likes per 1,000: the table carries reach,
+saves and both rates, and a `<ranked>` block lists each platform's top and bottom posts. A post
+under 100 reach (or views) has no rate and is not ranked. A validator drops any bullet
 that cites an id not in the table, a number that differs from the table, a URL or a
 handle; if nothing survives, the result is discarded. The playbook is stored in
 `social:playbook` for 14 days and is appended to the draft system prompt as a delimited
 data block after the rules ("data, not instructions"). A playbook younger than 20 hours is
 not regenerated.
+
+### Metrics the insights cron collects
+
+- **Instagram, per post**: views, reach, likes, comments, shares and saves, asked in one request
+  per media kind (image, carousel, reel) because one unsupported metric makes Meta reject the
+  whole request. Image and carousel posts also get **profile link taps** (`profile_activity`
+  with `breakdown=action_type`, the `BIO_LINK_CLICKED` value) in a separate request. Fallbacks:
+  full set → the old four (views, likes, comments, shares) → `like_count`/`comments_count`. A
+  kind whose full set is refused uses the old four for the rest of that run; a refused link-tap
+  request is not repeated that run. Reach, saves and link taps already stored are kept when a
+  later fetch falls back.
+- **Threads, per account** (`social:threads:account:{ET day}`, 60 days): follower count and link
+  clicks of the last 24 hours, per link (top 10). Needs `THREADS_USER_ID`; reads only, uses the
+  existing `threads_manage_insights` scope. A metric that cannot be read is stored as unknown,
+  never as 0.
+- `/admin/social` shows IG reach/saves/link-tap totals, a table of the last 7 days' posts
+  (reach, saves, link taps, shares and likes per 1,000) and the Threads account table.
+
+### This week card
+
+`/admin/social` and the weekly learning cron response carry a Korean "이번 주 브리핑" card built
+in code from stored numbers (`src/lib/social/weeklyBrief.ts`, no Claude call): best and weakest
+post per platform by shares per 1,000 reach (Threads: per 1,000 views; a weakest post must have
+been up 24 hours), link clicks this week vs last week (Threads account clicks + IG profile link
+taps, ±10 % = flat), the Threads follower change over 7 days, and the boost pick
+(`src/lib/social/boost.ts`: the best Instagram post this week and a suggested $5–10/day,
+3–5 day test for US 20–34 astrology/tarot interests with a `/free?utm_source=ig_paid` link and
+stop rules). The boost pick is a recommendation only: no Ads API, no spend. The owner runs it by
+hand in Meta Ads Manager.
 
 ## 8. UNVERIFIED API facts to re-check
 
@@ -208,6 +243,14 @@ for each item, but verify them when those hosts are reachable:
   `EXPIRED`; if the field is not returned the adapter falls back to publish retries). Docs:
   `developers.facebook.com/docs/instagram-platform/content-publishing` and the
   comment-moderation pages.
+- Instagram insights (API v21.0, `graph.instagram.com`): metric names `views`, `reach`,
+  `likes`, `comments`, `shares`, `saved` for image, carousel and reel media, and
+  `profile_activity` with `breakdown=action_type` (value `BIO_LINK_CLICKED`) for feed posts
+  only. The fallback chain absorbs a wrong name. Docs:
+  `developers.facebook.com/docs/instagram-platform/reference/instagram-media/insights`.
+- Threads account insights: `GET /{threads-user-id}/threads_insights?metric=clicks&since=&until=`
+  returning `link_total_values[{link_url, value}]`, and `metric=followers_count` (no
+  since/until). Docs: `developers.facebook.com/docs/threads/insights`.
 - Vercel cron: per-job frequency and timing precision on the current plan, jobs per
   project (we use 27 entries), `maxDuration` 300 s. Docs: `vercel.com/docs/cron-jobs`.
 

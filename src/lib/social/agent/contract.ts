@@ -1,6 +1,9 @@
 // 소셜 에이전트 — 서버 라우트와 어드민 UI 사이의 계약. 타입·상수만 (어떤 모듈도 import 하지 않는다).
 
 export type AgentToolName =
+  | 'boost_pick'
+  | 'draft_creator_outreach'
+  | 'draft_human_comments'
   | 'edit_draft'
   | 'generate_drafts'
   | 'get_draft'
@@ -252,6 +255,9 @@ export type AgentSseEvent =
     }
 
 export const AGENT_TOOL_LABEL_KO: Record<AgentToolName, string> = {
+  boost_pick: '광고 후보 추천',
+  draft_creator_outreach: '크리에이터 DM 초안',
+  draft_human_comments: '댓글 초안 (직접 올리기)',
   edit_draft: '초안 수정',
   generate_drafts: '초안 추가 생성',
   get_draft: '초안 보기',

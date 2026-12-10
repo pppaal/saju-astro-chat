@@ -266,6 +266,9 @@ export const TURN_STATUS_KO: Record<AgentTurnStatus, string> = {
 
 /** 진행 줄에 쓰는 "~ 중" 문구. 서버 labelKo 보다 자연스러운 동사형. */
 const TOOL_PROGRESS_KO: Record<AgentToolName, string> = {
+  boost_pick: '광고 후보 고르는 중',
+  draft_creator_outreach: '크리에이터 DM 초안 쓰는 중 (1~2분)',
+  draft_human_comments: '댓글 초안 쓰는 중 (1~2분)',
   edit_draft: '초안 고치는 중',
   generate_drafts: '초안 새로 쓰는 중 (1~2분)',
   get_draft: '초안 살펴보는 중',

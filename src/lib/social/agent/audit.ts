@@ -3,7 +3,8 @@
 // 소셜 에이전트·일시정지·방향·확인 카드 감사 로그 — 기존 AdminAuditLog 테이블에
 // logAdminAction 으로 쓴다 (targetType 'social_agent'). 스키마 변경 없음.
 // 쓰기 도구는 실패해도 전부 남긴다(소유자가 에이전트가 무엇을 시도했는지 볼 수 있게).
-// 읽기 도구는 감사하지 않는다(logger 에 이름·소요시간만).
+// 초안 도우미(댓글·크리에이터 DM — Claude 를 부른다)도 같이 남긴다. 읽기 도구는 감사하지
+// 않는다(logger 에 이름·소요시간만).
 
 import { getAdminActionHistory, logAdminAction } from '@/lib/auth/adminAudit'
 import { logger } from '@/lib/logger'
@@ -165,6 +166,12 @@ export function summarizeAction(
       return `확인 카드 게시 (${strList(meta.platforms).map(platformKo).join('·')})`
     case 'social.publish_card.cancel':
       return '확인 카드 취소'
+    case 'social.agent.draft_human_comments': {
+      const n = strList(meta.comments).length
+      return `댓글 초안 ${n}개 (${platformKo(str(meta.platform) || targetId || '')} · 직접 올리기용)`
+    }
+    case 'social.agent.draft_creator_outreach':
+      return `크리에이터 DM 초안 ${targetId ?? ''} (${platformKo(str(meta.platform))})`
     default:
       return action
   }

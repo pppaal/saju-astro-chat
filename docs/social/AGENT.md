@@ -13,7 +13,7 @@ plain routes), so it still works when the agent is off, over budget, or Claude i
 
 ## 1. What it can and cannot do
 
-16 tools, all typed (strict JSON schema on the model side, zod validation again on our side).
+19 tools, all typed (strict JSON schema on the model side, zod validation again on our side).
 
 **Read tools** (no side effects, not audited):
 
@@ -27,6 +27,45 @@ plain routes), so it still works when the agent is off, over budget, or Claude i
 | `get_insights`          | Post metrics for the last N social days (best and worst posts)                    |
 | `get_playbook`          | The weekly learning playbook in use                                               |
 | `list_flagged_comments` | Comments the reply bot flagged (text is marked untrusted; the agent cannot reply) |
+| `boost_pick`            | This week's best Instagram post for a small paid test, plus the suggested test    |
+
+`get_insights` ranks by `views`, `likes`, `replies`, `reposts`, `reach`, `saves`, `shares_per_1k`
+or `likes_per_1k`. The two rates are shares (or Threads reposts) and likes per 1,000 accounts
+reached on Instagram, or per 1,000 views on Threads. A post under 100 reach (or views) has no rate
+and is left out of a rate ranking, as is a row without the chosen metric (saves and reach exist
+only for Instagram posts collected with the full metric set).
+
+`boost_pick` reads stored metrics only. It picks the Instagram post with the best shares per 1,000
+reach (then likes per 1,000) among posts that reached at least 100 accounts, and returns a fixed
+suggested test: $5–10 a day for 3–5 days (at most $50), US ages 20–34 with astrology, tarot and
+horoscope interests, a link to `/free?utm_source=ig_paid&utm_medium=boost` tagged with the date
+and draft id, and stop rules (after 2 days: cost per link click over $1.00 or link CTR under 0.8 %;
+hostile comments). **It creates no ads and spends nothing.** The owner runs the test by hand in
+Meta Ads Manager; ad money is separate from the Claude budget. There is no Ads API code.
+
+**Drafting helpers** (call Claude once each; audited like writes; they post and send nothing):
+
+| Tool                     | In plain words                                                                                        |
+| ------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `draft_human_comments`   | The admin pastes someone else's Threads/IG post; returns 3 short comment options to post **by hand**  |
+| `draft_creator_outreach` | Creator handle + niche + optional free credits → a short collab DM to send **by hand**, with FTC line |
+
+- Comment options are checked in code. An option is dropped if it has a link, @handle or hashtag,
+  asks for a birthday, sign or other personal detail, gives a reading or prediction, asks anyone
+  to like/share/save/tag/follow/comment/DM, promotes DestinyPal, states planet positions as fact,
+  is empty praise, or copies the post's sentences. Posts with crisis or self-harm signals get no
+  options and no Claude call (the result points to 988). The pasted post goes to the model inside a
+  fenced block with dates and long numbers masked, and the audit row keeps only a masked excerpt.
+- The DM offers free credits to try a full reading of their own chart and an honest post only if
+  they like it. The code always appends the disclosure line (free credits are payment under US FTC
+  rules, so the post must carry `#ad` or Instagram's Paid partnership label). The DM may not carry
+  links, @handles, hashtags, emojis, numbers other than the credit amount, accuracy or growth
+  claims, or a birth-details ask. The handle is stored in the audit row and is **not** sent to the
+  model. The tool grants no credits; credits are granted on the admin credits page.
+- Limits: `SOCIAL_AGENT_HELPERS=off` turns both off; `SOCIAL_AGENT_HELPERS_PER_DAY` (default 20)
+  caps the calls per ET day in a Redis counter (Redis unreadable → refused). Each call is a
+  `kind: 'agent'` Claude call, so the agent's daily/monthly caps, the $200 ledger and
+  `SOCIAL_LLM=off` apply. A refused call that spent nothing gives its count back.
 
 **Write tools** (every call is audited, success or failure):
 
@@ -42,12 +81,13 @@ plain routes), so it still works when the agent is off, over budget, or Claude i
 | `request_publish_now` | **Only creates a confirm card.** It never posts. See §2                                                                    |
 
 **No tool exists for:** users, credits, payments, money, env vars, secrets, deploys, deleting
-published posts, or replying to public comments. The agent cannot reach them at all.
+published posts, replying to public comments, commenting on other people's posts, sending DMs or
+creating ads. The agent cannot reach them at all; the drafting helpers only return text.
 
-Untrusted text (flagged comments) reaches the model only as a field marked untrusted, and it is
-fenced in three layers:
+Untrusted text (flagged comments, and posts the admin pastes into `draft_human_comments`) reaches
+the model only as a field marked untrusted, and it is fenced in three layers:
 
-- **Taint.** Once `list_flagged_comments` has run in a conversation, that conversation can no
+- **Taint.** Once `list_flagged_comments` or `draft_human_comments` has run in a conversation, that conversation can no
   longer use `edit_draft`, `set_direction` (set), `generate_drafts` with a note, `resume` or
   `restore_draft` (`untrusted_context`). Read-only tools, `skip_draft`, `pause`, clearing the
   direction and publish cards still work. Start a new conversation for those writes.
@@ -65,7 +105,9 @@ text the agent set comes back as `untrusted_direction_text`.
 
 Every write is audited with what was written: `edit_draft` keeps the new and the old hook,
 captions and hashtags (or what it tried to write when refused), `generate_drafts` keeps its note,
-`skip_draft` the cards it cancelled, and `pause`/`resume` the flag they replaced.
+`skip_draft` the cards it cancelled, and `pause`/`resume` the flag they replaced. The drafting
+helpers keep the options or DM they returned, the cost, and (for comments) a masked excerpt of the
+pasted post.
 
 ## 2. Publishing: the confirm-card rule
 
@@ -148,6 +190,8 @@ visual rank on Instagram). It never overrides the content rules.
 | `SOCIAL_AGENT_MONTHLY_USD`          | 50         | 0–200  | Agent cap per month (inside the $200 social budget)                                                                |
 | `SOCIAL_AGENT_MAX_STEPS`            | 8          | 1–12   | Model calls per admin turn                                                                                         |
 | `SOCIAL_AGENT_EXTRA_DRAFTS_PER_DAY` | 6          | 0–12   | `generate_drafts` drafts per ET day                                                                                |
+| `SOCIAL_AGENT_HELPERS`              | on         | on/off | `off` turns off `draft_human_comments` and `draft_creator_outreach`                                                |
+| `SOCIAL_AGENT_HELPERS_PER_DAY`      | 20         | 0–50   | Drafting-helper calls per ET day (Redis counter; 0 = off)                                                          |
 | `SOCIAL_AGENT_ADMIN_TZ`             | Asia/Seoul | IANA   | The admin's time zone in the facts message (how the agent reads "내일 아침"). The admin UI always shows KST and ET |
 
 No new secret. `ANTHROPIC_API_KEY` and the Upstash Redis variables are already required.
@@ -198,10 +242,15 @@ re-measure them from the `usage` the API returns once the agent is live.
 | "길이 제한에 걸려…"                             | `max_tokens`; no partial tool call is ever run. Split the request, then send again.                   |
 | "안전 필터에 걸려 처리하지 않았어요…" (refusal) | The safety filter declined. Nothing from that exchange is kept or re-sent; say it differently.        |
 | Pause shows "정지 상태 확인 불가"               | Redis is unreachable; posting and replies are treated as paused until it is back.                     |
+| Comment/DM helper says `helper_cap`             | `SOCIAL_AGENT_HELPERS_PER_DAY` reached; it resets at midnight ET.                                     |
+| Comment helper says `sensitive_post`            | The pasted post shows crisis or self-harm signals; no brand comment is drafted (by design).           |
+| Comment helper says `no_options` / `invalid_dm` | Every draft failed the code checks. Try again, or write it in your own words.                         |
+| `boost_pick` says no post qualifies             | No Instagram post this week reached 100 accounts with reach collected. Wait for more data.            |
 
 ## 9. Where things live
 
-- Loop, tools, prompt, store: `src/lib/social/agent/`
+- Loop, tools, prompt, store: `src/lib/social/agent/` (drafting helpers: `agent/ownerDrafts.ts`;
+  boost pick: `src/lib/social/boost.ts`)
 - Pause and direction: `src/lib/social/pause.ts`, `src/lib/social/direction.ts`
 - Model calls: only through `src/lib/social/llm.ts` (`callSocialAgentModel`), which reserves and
   settles on `src/lib/social/spend.ts`. Enforced by `tests/lib/social/llmDoor.guard.test.ts`.
