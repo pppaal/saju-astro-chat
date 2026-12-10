@@ -487,7 +487,9 @@ export default function PricingPageClient({ initialLocale, initialCopy }: Pricin
           <h2 className={styles.ctaTitle}>{pt('ctaTitle')}</h2>
           <p className={styles.ctaSub}>{pt('ctaSub')}</p>
           <div className={styles.ctaButtons}>
-            <Link href="/" className={styles.ctaPrimary}>
+            {/* 무료로 시작 — 로그인·크레딧 없이 바로 결과가 나오는 통합 리포트(/free 히어로와
+                같은 목적지). '/' 는 로그인이 필요한 상담 채팅이라 '무료' 약속과 어긋났다. */}
+            <Link href="/integrated-report" className={styles.ctaPrimary}>
               {pt('startFree')}
             </Link>
             <Link href="/about" className={styles.ctaSecondary}>

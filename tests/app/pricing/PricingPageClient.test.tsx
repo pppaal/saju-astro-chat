@@ -143,6 +143,16 @@ describe('PricingPageClient', () => {
     expect(screen.getByText('Best value')).toBeInTheDocument()
   })
 
+  // '무료로 시작'은 로그인·크레딧 없이 결과가 나오는 통합 리포트로 — '/'(로그인이
+  // 필요한 상담 채팅)로 보내면 '무료' 약속과 어긋난다.
+  it('Start Free links to the free integrated report, not the sign-in chat', () => {
+    renderPage('en')
+    expect(screen.getByRole('link', { name: 'startFree' })).toHaveAttribute(
+      'href',
+      '/integrated-report'
+    )
+  })
+
   it('shows the reference rate footer derived from the SSOT', () => {
     renderPage('en')
     expect(screen.getByText(new RegExp(`Reference rate: 1 credit`, 'i'))).toBeInTheDocument()
