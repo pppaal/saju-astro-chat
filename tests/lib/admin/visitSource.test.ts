@@ -61,6 +61,17 @@ describe('classifyVisitSource', () => {
     expect(classifyVisitSource({ inApp: 'threads', referrerHost: 'instagram.com' })).toBe('threads')
   })
 
+  it('mixed signals follow the same order: a TikTok/YouTube bio link opened in the IG app is instagram', () => {
+    expect(classifyVisitSource({ utmSource: 'tiktok', inApp: 'instagram' })).toBe('instagram')
+    expect(classifyVisitSource({ utmSource: 'youtube', inApp: 'threads' })).toBe('threads')
+    expect(classifyVisitSource({ utmSource: 'tiktok', referrerHost: 'm.youtube.com' })).toBe(
+      'tiktok'
+    )
+    expect(classifyVisitSource({ utmSource: 'share', referrerHost: 'www.tiktok.com' })).toBe(
+      'tiktok'
+    )
+  })
+
   it('does not fold look-alike hosts', () => {
     expect(classifyVisitSource({ referrerHost: 'mythreads.net' })).toBe('other')
     expect(classifyVisitSource({ referrerHost: 'notinstagram.com' })).toBe('other')
@@ -120,6 +131,105 @@ describe('visitSourceSql', () => {
       'facebook',
     ]) {
       expect(q.values).toContain(v)
+    }
+  })
+
+  /**
+   * SQL CASE 를 가지(WHEN … THEN 버킷)로 풀어 낸다 — 값이 어느 조각 뒤에 오는지로 종류를 가른다:
+   * `IN (`/`,` 뒤 = utm 별칭, `"inApp" = ` 뒤 = 인앱 값, `~ ` 뒤 = 호스트 패턴, `THEN `/`ELSE ` 뒤 = 버킷.
+   */
+  function sqlBranches() {
+    const q = visitSourceSql()
+    type Branch = { bucket: string; utm: string[]; inApp: string[]; hosts: string[] }
+    const branches: Branch[] = []
+    let cur: Omit<Branch, 'bucket'> = { utm: [], inApp: [], hosts: [] }
+    q.values.forEach((value, i) => {
+      const before = q.strings[i]
+      const v = String(value)
+      if (/\b(?:THEN|ELSE)\s*$/.test(before)) {
+        branches.push({ bucket: v, ...cur })
+        cur = { utm: [], inApp: [], hosts: [] }
+      } else if (/"inApp" = $/.test(before)) cur.inApp.push(v)
+      else if (/~ $/.test(before)) cur.hosts.push(v)
+      else if (/(?:IN \(|,\s*)$/.test(before)) cur.utm.push(v)
+      else throw new Error(`unclassified SQL value ${v} after ${JSON.stringify(before)}`)
+    })
+    return branches
+  }
+
+  /** 풀어 낸 SQL 가지를 위에서부터 평가(첫 일치) — 'other' 가지만 아래 규칙으로 직접 확인한다. */
+  function sqlClassify(row: { utmSource?: string; inApp?: string; referrerHost?: string }): string {
+    const host = (row.referrerHost ?? '').toLowerCase()
+    for (const b of sqlBranches()) {
+      if (b.bucket === 'other') {
+        const external = host !== '' && !b.hosts.some((p) => new RegExp(p).test(host))
+        if (row.utmSource != null || b.inApp.includes(row.inApp ?? '') || external) return 'other'
+        continue
+      }
+      if (b.bucket === 'direct') return 'direct'
+      if (
+        (row.utmSource != null && b.utm.includes(row.utmSource)) ||
+        b.inApp.includes(row.inApp ?? '') ||
+        (host !== '' && b.hosts.some((p) => new RegExp(p).test(host)))
+      ) {
+        return b.bucket
+      }
+    }
+    throw new Error('CASE without ELSE')
+  }
+
+  it('THEN buckets come in exactly the JS precedence order (VISIT_SOURCE_BUCKETS)', () => {
+    expect(sqlBranches().map((b) => b.bucket)).toEqual([...VISIT_SOURCE_BUCKETS])
+  })
+
+  it('each named branch carries its own aliases and host pattern, nothing else', () => {
+    const byBucket = Object.fromEntries(sqlBranches().map((b) => [b.bucket, b]))
+    expect(byBucket.threads.utm).toEqual([...UTM_SOURCE_ALIASES.threads])
+    expect(byBucket.threads.inApp).toEqual(['threads'])
+    expect(byBucket.threads.hosts).toEqual([THREADS_HOST_PATTERN])
+    expect(byBucket.instagram.utm).toEqual([...UTM_SOURCE_ALIASES.instagram])
+    expect(byBucket.instagram.inApp).toEqual(['instagram'])
+    expect(byBucket.instagram.hosts).toEqual([INSTAGRAM_HOST_PATTERN])
+    expect(byBucket.tiktok.utm).toEqual([...UTM_SOURCE_ALIASES.tiktok])
+    expect(byBucket.tiktok.inApp).toEqual([])
+    expect(byBucket.tiktok.hosts).toEqual([TIKTOK_HOST_PATTERN])
+    expect(byBucket.youtube.utm).toEqual([...UTM_SOURCE_ALIASES.youtube])
+    expect(byBucket.youtube.inApp).toEqual([])
+    expect(byBucket.youtube.hosts).toEqual([YOUTUBE_HOST_PATTERN])
+    expect(byBucket.other.inApp).toEqual(['facebook'])
+    expect(byBucket.other.hosts).toEqual([...NON_SOURCE_HOST_PATTERNS])
+  })
+
+  it('SQL and JS agree row by row, including mixed signals', () => {
+    const rows = [
+      { utmSource: 'threads' },
+      { utmSource: 'ig' },
+      { utmSource: 'tiktok' },
+      { utmSource: 'yt' },
+      { utmSource: 'share' },
+      { inApp: 'threads' },
+      { inApp: 'instagram' },
+      { inApp: 'facebook' },
+      { referrerHost: 'l.threads.com' },
+      { referrerHost: 'l.instagram.com' },
+      { referrerHost: 'www.tiktok.com' },
+      { referrerHost: 'youtu.be' },
+      { referrerHost: 'www.google.com' },
+      { referrerHost: 'accounts.google.com' },
+      { referrerHost: 'checkout.stripe.com' },
+      {},
+      // 섞인 신호 — 가지 순서가 결과를 정한다.
+      { utmSource: 'tiktok', inApp: 'instagram' },
+      { utmSource: 'youtube', inApp: 'threads' },
+      { utmSource: 'tiktok', referrerHost: 'l.instagram.com' },
+      { utmSource: 'youtube', referrerHost: 'www.tiktok.com' },
+      { utmSource: 'tiktok', referrerHost: 'm.youtube.com' },
+      { utmSource: 'share', referrerHost: 'www.tiktok.com' },
+      { utmSource: 'newsletter', inApp: 'facebook', referrerHost: 'youtu.be' },
+      { inApp: 'threads', referrerHost: 'instagram.com' },
+    ]
+    for (const row of rows) {
+      expect({ row, bucket: sqlClassify(row) }).toEqual({ row, bucket: classifyVisitSource(row) })
     }
   })
 

@@ -12,10 +12,14 @@
  *                  외부 referrer(OAuth·결제 복귀 호스트는 제외)
  *   6) direct    — 아무 신호 없음
  * Threads·Instagram 신호가 일반 UTM 보다 앞선다 — 공유 링크(utm_source=share)를 Instagram
- * 앱에서 연 방문은 instagram 으로 센다. TikTok 인앱 브라우저는 UA 로 따로 표시하지 않는다
- * (PageView.inApp 은 instagram/threads/facebook 만) — 틱톡 바이오 링크는 UTM 으로 잡는다.
+ * 앱에서 연 방문은 instagram 으로 센다. 섞인 신호도 같은 순서다: utm_source=tiktok 링크를
+ * Instagram 인앱 브라우저에서 열면 instagram(인앱이 실제로 본 앱). TikTok 인앱 브라우저는 UA 로
+ * 따로 표시하지 않는다(PageView.inApp 은 instagram/threads/facebook 만) — 틱톡 바이오 링크는
+ * UTM 으로 잡는다.
  *
- * SQL(visitSourceSql)과 JS(classifyVisitSource)가 같은 표를 쓴다 — 테스트가 대조한다.
+ * SQL(visitSourceSql)과 JS(classifyVisitSource)가 같은 표를 쓴다 — 테스트가 SQL 의 WHEN 가지를
+ * 순서대로 풀어 같은 행들에 대해 JS 와 같은 버킷이 나오는지, THEN 순서가 VISIT_SOURCE_BUCKETS 와
+ * 같은지 대조한다(가지 순서를 바꾸면 테스트가 깨진다).
  */
 
 import { Prisma } from '@prisma/client'
