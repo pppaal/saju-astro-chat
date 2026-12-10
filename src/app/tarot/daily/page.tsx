@@ -349,8 +349,10 @@ export default function DailyTarotPage() {
                   </p>
                 </div>
                 <ShareTarotButton data={shareData} language={locale} body={reading.message} />
-                {/* 결과 자랑(위)과 별개로 "친구 데려오면 크레딧" 동기 — 로그인 유저만 렌더됨. */}
-                <ReferralInviteButton isKo={isKo} />
+                {/* 결과 자랑(위)과 별개로 "친구 데려오면 크레딧" 동기 — 로그인 유저만 렌더됨.
+                    게스트 로그인 안내는 끈다: 오늘의 카드는 게스트 id 로 뽑혀, 로그인하고 오면
+                    사용자 id 로 다시 뽑혀 다른 카드가 된다(api/tarot/daily resolveDailyId). */}
+                <ReferralInviteButton isKo={isKo} guestSignIn={false} />
               </div>
             ) : null}
 

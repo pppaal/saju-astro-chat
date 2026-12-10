@@ -37,6 +37,21 @@ describe('apiFetch → central credit-modal signal', () => {
     window.removeEventListener(CREDIT_MODAL_EVENT, spy)
   })
 
+  // 401 신호에 요청 경로로 맥락을 붙여, 로그인 모달이 그 자리에 맞는 안내를 고른다.
+  it.each([
+    ['/api/counselor/realtime', 'counselor'],
+    ['/api/compatibility/counselor', 'compatibility'],
+    ['/api/tarot/prefetch', 'tarot'],
+    ['/api/anything', 'generic'],
+  ])('tags the 401 signal from %s with context %s', async (url, context) => {
+    mockFetchOnce(401)
+    const spy = vi.fn()
+    window.addEventListener(CREDIT_MODAL_EVENT, spy)
+    await apiFetch(url, { method: 'POST' })
+    expect((spy.mock.calls[0][0] as CustomEvent).detail).toEqual({ kind: 'guest', context })
+    window.removeEventListener(CREDIT_MODAL_EVENT, spy)
+  })
+
   it('does NOT dispatch on a 200', async () => {
     const spy = vi.fn()
     window.addEventListener(CREDIT_MODAL_EVENT, spy)

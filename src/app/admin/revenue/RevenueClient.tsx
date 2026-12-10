@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { useLatestRequest, isAbortError } from '../useLatestRequest'
+import PaymentsConfigCard from './PaymentsConfigCard'
 
 interface RevenueData {
   rangeDays: number
@@ -386,6 +387,9 @@ export default function RevenueClient() {
           </section>
         </>
       ) : null}
+
+      {/* 결제 설정 점검 — 매출 데이터와 별개로 자체 조회(읽기 전용, 1분 캐시). */}
+      <PaymentsConfigCard />
     </div>
   )
 }

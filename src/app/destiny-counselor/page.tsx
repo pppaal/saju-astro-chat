@@ -33,6 +33,11 @@ import { useCounselorNewChat } from '@/lib/counselor/useCounselorNewChat'
 import { loadPendingChat, savePendingChat } from '@/lib/chat/pendingChat'
 import { AppHeader, AppHeaderIconButton } from '@/components/ui/AppHeader'
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock'
+import {
+  COUNSELOR_DRAFT_PARAM,
+  counselorPathWithoutDraft,
+  readCounselorDraftParam,
+} from '@/lib/counselor/draftParam'
 
 type SearchParams = Record<string, string | string[] | undefined>
 
@@ -119,7 +124,21 @@ export default function CounselorPage() {
     (Array.isArray(sp.birthDate) ? sp.birthDate[0] : sp.birthDate) &&
     (Array.isArray(sp.birthTime) ? sp.birthTime[0] : sp.birthTime)
   )
-  const bareEntry = !initialSessionId && !initialQuestion && !hasUrlBirth
+  // ?draft= — 무료 결과 화면의 '추천 첫 질문'. 입력창에만 채우고 자동 전송하지 않는다
+  // (?q= 와 다름). 마운트 때 한 번만 읽어 고정 — 아래에서 URL 에서 지워도 값이 남고,
+  // 이 진입은 '새 질문' 이라 최근 채팅 자동 이어보기를 하지 않는다. ?q= 가 같이 오면 q 우선.
+  const [initialDraft] = useState(() =>
+    initialQuestion ? '' : readCounselorDraftParam(sp[COUNSELOR_DRAFT_PARAM])
+  )
+  useEffect(() => {
+    // 새로고침·공유 시 같은 문구가 다시 채워지지 않도록 draft 만 URL 에서 뺀다(나머지 유지).
+    // q 와 함께 온 진입(initialDraft '')은 건드리지 않는다 — URL 이 바뀌면 InitialQuestionSender
+    // 의 자동 전송 타이머가 정리돼 버린다.
+    if (!initialDraft) return
+    const next = counselorPathWithoutDraft('/destiny-counselor', rawSearchParams.toString())
+    if (next) router.replace(next, { scroll: false })
+  }, [initialDraft, rawSearchParams, router])
+  const bareEntry = !initialSessionId && !initialQuestion && !hasUrlBirth && !initialDraft
   // mount 1 회만 시도 — 삭제 후 router.replace('/destiny-counselor') 로
   // URL 이 다시 맨몸이 돼도 직전 채팅을 재-resume 하지 않도록 ref 로 가드.
   const autoResumeAttemptedRef = useRef(false)
@@ -453,6 +472,8 @@ export default function CounselorPage() {
             userContext={userContext}
             autoScroll={false}
             autoSendSeed
+            // 첫 마운트에만 — '새 채팅'(chatResetKey 증가)으로 다시 만든 Chat 엔 채우지 않는다.
+            initialInput={chatResetKey === 0 && initialDraft ? initialDraft : undefined}
             autoFocus
             initialSessionId={initialSessionId}
             initialSources={initialSources}
@@ -475,7 +496,10 @@ export default function CounselorPage() {
                     messages: [{ role: 'user', content: q, id: `seed-${Date.now()}` }],
                   })
                 }
-                showLogin()
+                // 맥락: 질문을 저장했고 로그인 후 Chat 이 복원·자동 재전송한다 → "질문은
+                // 저장해 뒀어요 · 로그인하면 저장한 질문을 바로 보내 드려요". 단, 생년월일이
+                // 없으면 재전송 직후 입력 모달이 먼저 떠 바로 보내지 않으므로 기본 안내로.
+                showLogin(undefined, needsBirthInfo ? 'generic' : 'counselor')
                 return true
               }
               // 생년월일·출생시간이 없으면 전송 대신 입력 모달을 띄운다.

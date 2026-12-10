@@ -8,6 +8,14 @@ import { useI18n } from '@/i18n/I18nProvider'
 import BackButton from '@/components/ui/BackButton'
 import { SUPPORT_EMAIL } from '@/lib/config/contact'
 import { CREDIT_PACKS, type CreditPackType } from '@/lib/config/pricing'
+import { trackFunnelEvent } from '@/lib/metrics/trackFunnelEvent'
+import { claimOnce } from '@/lib/metrics/claimOnce'
+import {
+  buildGa4Purchase,
+  findRecentPurchaseRowId,
+  ga4PurchaseRowOnceKey,
+  sendGa4PurchaseOnce,
+} from '@/lib/analytics/ga4Purchase'
 import styles from './success.module.css'
 
 // 팩별 지급 크레딧 수는 pricing.ts(SSOT)에서 도출한다. 예전엔 이 파일에 로컬
@@ -30,6 +38,14 @@ const POLL_INTERVAL_MS = 1500
 const POLL_MAX_ATTEMPTS = 15
 
 type PollPhase = 'waiting' | 'arrived' | 'timeout'
+
+// GA 스크립트가 늦게 뜨는 경우 purchase 전송 대기 — 0.5s × 20 = 최대 10초.
+const GA4_WAIT_MS = 500
+const GA4_WAIT_TRIES = 20
+// 실결제 행 확인 — 잔액이 처음부터 충분해 webhook 보다 먼저 'arrived' 가 된 경우를 위해
+// 행이 생길 때까지 잠시 다시 본다. 1.5s × 8 = 약 12초.
+const PURCHASE_LOOKUP_MS = 1500
+const PURCHASE_LOOKUP_TRIES = 8
 
 // 주문번호 표시용 — Stripe session id (cs_live_...) 그대로 노출하면 길고
 // 내부 식별자 느낌이라, 끝 12자만 대문자로 잘라서 사용자가 CS 문의 시 우리
@@ -62,6 +78,69 @@ function SuccessContent() {
       .then(() => setSessionRefreshed(true))
       .catch(() => setSessionRefreshed(true))
   }, [status, sessionRefreshed, update])
+
+  // 결제 길목 계측 — 결제 성공 페이지 도착(Stripe 세션 id 당 1회). 세션 id 는 이 기기의
+  // 중복 방지 표시에만 쓰고 이벤트에는 싣지 않는다(팩 id 만).
+  useEffect(() => {
+    if (!sessionId) return
+    if (!claimOnce(`dp:success-event:${sessionId}`)) return
+    trackFunnelEvent('checkout_returned_success', {
+      source: 'success_page',
+      pack: pack && pack in CREDIT_PACKS ? (pack as CreditPackType) : undefined,
+    })
+  }, [sessionId, pack])
+
+  // GA4 'purchase' — 크레딧 도착 표시(아래 polling 의 'arrived') 뒤, 실결제 행이 확인될 때만
+  // 1회(실결제 행 id 당 + Stripe 세션 id 당). 값은 ?pack= 의 pricing.ts 정가(USD).
+  // 'arrived' 는 결제 증명이 아니다 — 잔액이 처음부터 팩 크레딧 이상이면 첫 조회에서 바로
+  // 'arrived' 라, 손으로 친 /success?session_id=cs_live_…&pack=… 도 통과한다. 그래서 읽기
+  // 전용 /api/me/purchases 에 방금(30분 안) 지급된 이 팩의 실결제 행이 있어야 보낸다
+  // (findRecentPurchaseRowId). gtag 는 GA 스크립트(afterInteractive)·동의 후에만 생기므로
+  // 잠시 기다렸다 보내고, 끝내 없으면 보내지 않는다.
+  useEffect(() => {
+    if (pollPhase !== 'arrived') return
+    const params = buildGa4Purchase(sessionId, pack)
+    if (!params) return
+    let cancelled = false
+    let timer: ReturnType<typeof setTimeout> | null = null
+
+    let gaTries = 0
+    const sendWhenGaReady = (rowId: string) => {
+      if (cancelled) return
+      const gtag = (window as Window & { gtag?: (...args: unknown[]) => void }).gtag
+      // 행 id 표시를 먼저 — 이미 센 결제면 세션 id 표시를 남기지 않고 멈춘다.
+      const claim = (key: string) => claimOnce(ga4PurchaseRowOnceKey(rowId)) && claimOnce(key)
+      const result = sendGa4PurchaseOnce(params, { gtag, claim })
+      if (result === 'no-gtag' && ++gaTries < GA4_WAIT_TRIES) {
+        timer = setTimeout(() => sendWhenGaReady(rowId), GA4_WAIT_MS)
+      }
+    }
+
+    let lookups = 0
+    const findRow = async () => {
+      if (cancelled) return
+      let rowId: string | null = null
+      try {
+        const res = await fetch('/api/me/purchases', { cache: 'no-store' })
+        if (res.ok) rowId = findRecentPurchaseRowId(await res.json().catch(() => null), pack)
+      } catch {
+        /* 확인 실패 — 다시 보거나, 끝내 못 보면 보내지 않는다 */
+      }
+      if (cancelled) return
+      if (rowId) {
+        sendWhenGaReady(rowId)
+        return
+      }
+      if (++lookups < PURCHASE_LOOKUP_TRIES) {
+        timer = setTimeout(() => void findRow(), PURCHASE_LOOKUP_MS)
+      }
+    }
+    void findRow()
+    return () => {
+      cancelled = true
+      if (timer) clearTimeout(timer)
+    }
+  }, [pollPhase, sessionId, pack])
 
   // localStorage 에서 returnUrl 가져오기
   useEffect(() => {

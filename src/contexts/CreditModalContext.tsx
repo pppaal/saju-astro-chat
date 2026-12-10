@@ -3,6 +3,7 @@
 import { createContext, useContext, useState, useCallback, useEffect, ReactNode } from 'react'
 import CreditDepletedModal from '@/components/ui/CreditDepletedModal'
 import { CREDIT_MODAL_EVENT, type CreditModalKind } from '@/lib/api/ApiClient'
+import { trackFunnelEvent } from '@/lib/metrics/trackFunnelEvent'
 
 interface CreditModalContextType {
   showDepleted: () => void
@@ -21,6 +22,8 @@ export function CreditModalProvider({ children }: { children: ReactNode }) {
     setModalType('depleted')
     setRemainingCredits(0)
     setIsOpen(true)
+    // 결제 길목 계측 — 크레딧 소진 안내가 뜬 순간(영구 저장).
+    trackFunnelEvent('credits_depleted_shown')
   }, [])
 
   const showLowCredits = useCallback((remaining: number) => {
@@ -67,9 +70,7 @@ export function CreditModalProvider({ children }: { children: ReactNode }) {
   }, [showDepleted])
 
   return (
-    <CreditModalContext.Provider
-      value={{ showDepleted, showLowCredits, checkAndShowModal }}
-    >
+    <CreditModalContext.Provider value={{ showDepleted, showLowCredits, checkAndShowModal }}>
       {children}
       <CreditDepletedModal
         isOpen={isOpen}
@@ -79,6 +80,11 @@ export function CreditModalProvider({ children }: { children: ReactNode }) {
       />
     </CreditModalContext.Provider>
   )
+}
+
+/** Provider 밖에서도 안전한 버전 — 없으면 null(보조 UI 가 테스트·임베드에서 throw 하지 않게). */
+export function useOptionalCreditModal(): CreditModalContextType | null {
+  return useContext(CreditModalContext)
 }
 
 export function useCreditModal() {

@@ -5,6 +5,8 @@ import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useI18n } from '@/i18n/I18nProvider'
+import { isInAppBrowser } from '@/lib/auth/detectInAppBrowser'
+import { loginPromptCopy, type LoginPromptContext } from '@/lib/auth/loginPrompt'
 import GoogleLoginPanel from './GoogleLoginPanel'
 
 interface LoginRequiredModalProps {
@@ -12,6 +14,8 @@ interface LoginRequiredModalProps {
   onClose: () => void
   // 로그인 후 돌아올 경로. 없으면 현재 경로로 복귀.
   callbackUrl?: string
+  // 어디서 막혔는지 — 상담·궁합·타로면 "질문은 저장해 뒀어요" 맞춤 안내(loginPrompt.ts).
+  context?: LoginPromptContext
 }
 
 /**
@@ -23,6 +27,7 @@ export default function LoginRequiredModal({
   isOpen,
   onClose,
   callbackUrl,
+  context = 'generic',
 }: LoginRequiredModalProps) {
   const pathname = usePathname() ?? '/'
   const { locale } = useI18n()
@@ -31,13 +36,21 @@ export default function LoginRequiredModal({
 
   const [providersReady, setProvidersReady] = useState(false)
   const [mounted, setMounted] = useState(false)
+  // 인앱 브라우저(인스타·스레드 등) — 구글 로그인이 외부 브라우저로 넘어가 저장된 질문이
+  // 따라가지 않으므로, 그때는 '저장됨/바로 이어짐'을 약속하지 않는 기본 안내로 바꾼다.
+  const [inApp, setInApp] = useState(false)
   useEffect(() => {
     setMounted(true)
   }, [])
+  useEffect(() => {
+    if (isOpen) setInApp(isInAppBrowser())
+  }, [isOpen])
 
   // 모달이 떠 있는 동안 배경 스크롤 잠금.
   useEffect(() => {
-    if (!isOpen) {return}
+    if (!isOpen) {
+      return
+    }
     const original = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     return () => {
@@ -47,20 +60,30 @@ export default function LoginRequiredModal({
 
   // ESC 로 닫기.
   useEffect(() => {
-    if (!isOpen) {return}
+    if (!isOpen) {
+      return
+    }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {onClose()}
+      if (e.key === 'Escape') {
+        onClose()
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [isOpen, onClose])
 
   useEffect(() => {
-    if (!isOpen) {return}
+    if (!isOpen) {
+      return
+    }
     void getProviders().then((p) => setProvidersReady(Boolean(p?.google)))
   }, [isOpen])
 
-  if (!isOpen || !mounted) {return null}
+  if (!isOpen || !mounted) {
+    return null
+  }
+
+  const copy = loginPromptCopy(context, normalizedLocale, { inApp })
 
   // createPortal — 부모 트리의 transform/filter 가 position:fixed 의 컨테이닝
   // 블록을 viewport 가 아닌 부모로 바꿔 모달이 화면 밖에 mount 되던 회귀 차단.
@@ -85,7 +108,16 @@ export default function LoginRequiredModal({
           aria-label={isKo ? '닫기' : 'Close'}
           className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-black/5 hover:text-slate-600"
         >
-          <svg viewBox="0 0 24 24" width={20} height={20} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            width={20}
+            height={20}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
             <line x1="6" y1="6" x2="18" y2="18" />
             <line x1="18" y1="6" x2="6" y2="18" />
           </svg>
@@ -119,23 +151,12 @@ export default function LoginRequiredModal({
           <span className="text-pink-500">{isKo ? '타로' : 'Tarot'}</span>
         </p>
 
-        <h2 className="mt-2 text-center text-2xl font-extrabold text-slate-900">
-          {isKo ? (
-            <>
-              지금 로그인하면 <span className="text-amber-500">무료!</span>
-            </>
-          ) : (
-            <>
-              Sign in — it&apos;s <span className="text-amber-500">FREE!</span>
-            </>
-          )}
-        </h2>
+        {/* 맥락별 카피 — 어디서 막혔는지(상담·궁합·타로)에 맞춰, 코드로 확인한 사실만
+            (질문 저장·로그인 후 바로 이어짐·가입 보너스 액수와 기한). loginPrompt.ts 참고. */}
+        <h2 className="mt-2 text-center text-2xl font-extrabold text-slate-900">{copy.title}</h2>
 
-        <p className="mt-2 text-center text-[13px] text-slate-500">
-          {isKo
-            ? '사주 · 점성술 · 타로, 로그인 후 바로 이용할 수 있어요.'
-            : 'Sign in to use Saju, Astrology, and Tarot right away.'}
-        </p>
+        <p className="mt-2 text-center text-[13px] text-slate-600">{copy.body}</p>
+        <p className="mt-1 text-center text-[11.5px] text-slate-400">{copy.note}</p>
 
         {/* Google 로그인 + 약관 동의 (기존 패널 재사용, 흰 배경용 light variant) */}
         <div className="mt-5">

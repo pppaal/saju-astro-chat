@@ -165,6 +165,14 @@ const FREE_TOOLS: readonly FreeTool[] = [
   },
 ]
 
+// 히어로 CTA 목적지 — 헤드라인("사주도 별자리도 너를 같은 사람이라 말해")이 약속하는
+// 바로 그 결과, 통합 리포트의 사주×별자리 교차 행(같은 결론/긴장)이 나오는 곳.
+// 로그인 없이 생년월일 입력(BirthGate, 시간 모름 허용)만으로 바로 풀이가 나오고,
+// 크레딧을 쓰지 않는다. 예전엔 '/'(로그인이 필요한 상담 채팅)로 보내 '무료 결과·가입
+// 없이' 약속과 어긋났다. FREE_TOOL_PATHS 에 들어 있는 경로라 어드민 무료 퍼널 2단계
+// (무료 도구 사용)로 그대로 집계된다 — tests/lib/free/freeToolPaths.test.ts 가 대조.
+const HERO_CTA_HREF = '/integrated-report'
+
 const CSS = `
 .fh-wrap{
   --card:#ffffff; --ink:#20242e; --muted:#6b7180; --gold:#b58a3e;
@@ -294,9 +302,9 @@ export default async function FreeFunnelHub() {
               : "Just your birth date, 30 seconds. We'll find the spot that gives you chills."}
           </p>
 
-          {/* CTA — 메인(전체 결과 플로우)으로 연결하는 1차 진입로 */}
+          {/* CTA — 헤드라인이 약속한 무료 교차검증 결과(통합 리포트)로 가는 1차 진입로 */}
           <div className="fh-cta">
-            <Link href="/" className="fh-btn">
+            <Link href={HERO_CTA_HREF} className="fh-btn">
               {isKo ? '내 결과 보기 →' : 'See my result →'}
             </Link>
             <span className="fh-reassure">

@@ -21,6 +21,8 @@ import { useI18n } from '@/i18n/I18nProvider'
 import { useClarifierCard } from '@/hooks/useClarifierCard'
 import { useChatAutoScroll } from '@/hooks/useChatAutoScroll'
 import { useChatAutoSave } from '@/hooks/useChatAutoSave'
+import LastFreeQuestionNotice from '@/components/counselor/LastFreeQuestionNotice'
+import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 
 const InlineTarotModal = dynamic(() => import('./InlineTarotModal'), { ssr: false })
 const CrisisModal = dynamic(() => import('./modals/CrisisModal'), { ssr: false })
@@ -43,6 +45,7 @@ const Chat = memo(function Chat({
   autoScroll = true,
   ragSessionId,
   autoSendSeed = false,
+  initialInput,
   autoFocus = false,
   initialSessionId,
   initialSources,
@@ -73,7 +76,8 @@ const Chat = memo(function Chat({
   const [renamingId, setRenamingId] = React.useState<string | null>(null)
   const [renameValue, setRenameValue] = React.useState('')
 
-  const [input, setInput] = React.useState('')
+  // initialInput(?draft=) 은 마운트 때 한 번만 — 사용자가 직접 보낸다(자동 전송 없음).
+  const [input, setInput] = React.useState(initialInput ?? '')
   const [notice, setNotice] = React.useState<string | null>(null)
   // 이번 상담에 넣을 데이터 소스(사주/점성). 메인에서 고른 값(initialSources)으로
   // 시작하고, 없으면 둘 다. 이후 입력창 체크박스로 언제든 전환. (사람 전환 시
@@ -445,6 +449,8 @@ ${result.overallMessage}${result.guidance ? `\n\n**\uC870\uC5B8:** ${result.guid
   }
 
   const visibleMessages = messages.filter((m) => m.role !== 'system')
+  // 끝난 상담 답 개수 — '무료 질문 1개 남음' 안내가 새 답 뒤에만 크레딧을 다시 확인한다.
+  const answerCount = messages.filter((m) => m.role === 'assistant' && !!m.content).length
 
   return (
     <div className={`${styles.chatContainer} ${styles.lightTheme}`}>
@@ -659,14 +665,23 @@ ${result.overallMessage}${result.guidance ? `\n\n**\uC870\uC5B8:** ${result.guid
               autoFocus={autoFocus}
               theme="light"
               viewTransitionName={inputViewTransitionName}
+              // 무료 질문 1개 남음 — 답이 끝난 뒤 크레딧 1 + 첫구매 자격일 때만 한 줄.
               topSlot={
-                <DataSourceToggles
-                  sources={sources}
-                  onChange={setSources}
-                  lang={effectiveLang}
-                  disabled={loading}
-                  showInfo
-                />
+                <>
+                  <LastFreeQuestionNotice
+                    lang={effectiveLang}
+                    busy={loading}
+                    answerCount={answerCount}
+                    questionCost={CREDIT_COSTS.counselorTurn}
+                  />
+                  <DataSourceToggles
+                    sources={sources}
+                    onChange={setSources}
+                    lang={effectiveLang}
+                    disabled={loading}
+                    showInfo
+                  />
+                </>
               }
             />
           </div>

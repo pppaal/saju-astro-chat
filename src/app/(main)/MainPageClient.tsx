@@ -66,9 +66,15 @@ function buildBirthHref(base: string, info: StoredBirthInfo | null, locale: Loca
   return `${base}?${buildReportBirthQuery(info, locale)}`
 }
 
-// 메인에 바로 노출하는 리포트들 — 전부 로그인 없이 열람 가능. birthLink 가 true 면
-// 저장된 생일을 date/time/lat/lng/tz/gender 쿼리로 실어 그 사람 기준으로 연다
-// (없으면 페이지가 샘플로 폴백). 궁합은 자체 입력 폼이라 파라미터 없이 링크.
+// 메인에 바로 노출하는 서비스들. birthLink 가 true 면 저장된 생일을
+// date/time/lat/lng/tz/gender 쿼리로 실어 그 사람 기준으로 연다(없으면 생일 입력
+// 게이트). 궁합은 자체 입력 폼이라 파라미터 없이 링크.
+// free: 로그인·크레딧 없이 결과가 나오는 항목에만 켠다(FREE 배지). 상담사(타로·궁합)는
+// 크레딧을 쓰므로(creditCosts.ts: 타로 1~2, 궁합 상담 턴당 1) 배지 없이 둬서 유료와
+// 무료가 라벨 없이 섞이지 않게 한다. 무료 판정 근거: 통합 리포트·캘린더·인생 흐름은
+// 서버 컴포넌트(loadTierData/buildReportContext)로 로그인 없이 계산하고 과금 코드가 없다.
+// 궁합 리포트는 /api/saju·/api/astrology·/api/compatibility/report(토큰·레이트리밋만,
+// 차감 없음)만 부른다.
 type MoreService = {
   href: string
   birthLink?: boolean // true 면 buildBirthHref 로 생일 쿼리를 붙인다
@@ -95,6 +101,7 @@ const MORE_SERVICES: readonly MoreService[] = [
   },
   {
     href: '/compatibility/free',
+    free: true,
     icon: '💕',
     tint: '#ec4899',
     title: { ko: '궁합 리포트', en: 'Compatibility Report' },
@@ -102,6 +109,7 @@ const MORE_SERVICES: readonly MoreService[] = [
   },
   {
     href: '/integrated-report',
+    free: true,
     birthLink: true,
     icon: '📜',
     tint: '#e8cc8a',
@@ -110,6 +118,7 @@ const MORE_SERVICES: readonly MoreService[] = [
   },
   {
     href: '/calendar',
+    free: true,
     birthLink: true,
     icon: '🗓️',
     tint: '#38bdf8',
@@ -118,6 +127,7 @@ const MORE_SERVICES: readonly MoreService[] = [
   },
   {
     href: '/destiny',
+    free: true,
     birthLink: true,
     icon: '🌌',
     tint: '#8b9dff',
@@ -482,7 +492,11 @@ export default function MainPageClient({ initialLocale }: MainPageClientProps) {
                         <span className={styles.homeServiceDropText}>
                           <span className={styles.homeServiceDropTitle}>
                             {s.title[locale]}
-                            {s.free && <span className={styles.homeServiceFreeBadge}>FREE</span>}
+                            {s.free && (
+                              <span className={styles.homeServiceFreeBadge}>
+                                {locale === 'ko' ? '무료' : 'FREE'}
+                              </span>
+                            )}
                           </span>
                           <span className={styles.homeServiceDropDesc}>{s.desc[locale]}</span>
                         </span>

@@ -398,7 +398,7 @@ function TarotReadingPage() {
     // autostart=1 마커를 붙여 복귀시킨다. 질문은 이미 ?question= 으로 URL 에
     // 있어 로그인 왕복에도 보존됨 → 복귀 시 같은 질문으로 자동 시작.
     const resumeCb = `${callbackUrl}${callbackUrl.includes('?') ? '&' : '?'}autostart=1`
-    if (!requireLogin(resumeCb)) {
+    if (!requireLogin(resumeCb, 'tarot')) {
       return
     }
     void gameHook.handleStartReading()

@@ -3,6 +3,7 @@ import MainPageClient from './MainPageClient'
 import { getServerI18n } from '@/i18n/server'
 import { generateJsonLd, generateLocalizedMetadata, getServerLocale } from '@/components/seo/SEO'
 import { JsonLd } from '@/components/seo/JsonLd'
+import { SIGNUP_BONUS_CREDITS } from '@/lib/config/signupBonus'
 
 const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://destinypal.com'
 
@@ -99,12 +100,12 @@ export default async function MainPage() {
           {
             question: 'DestinyPal은 무엇인가요?',
             answer:
-              'DestinyPal은 AI가 사주와 서양 점성을 함께 분석하는 운세 플랫폼입니다. 운명 상담, 운세 캘린더, 타로, 궁합, 프리미엄 리포트 — 5가지 도구로 결정의 순간에 흐름과 타이밍을 알려드립니다.',
+              'DestinyPal은 AI가 사주와 서양 점성을 함께 분석하는 운세 플랫폼입니다. 운명 상담, 운세 캘린더, 타로, 궁합, 사주·점성 리포트 — 5가지 도구로 결정의 순간에 흐름과 타이밍을 알려드립니다.',
           },
           {
             question: 'DestinyPal에서 무엇을 할 수 있나요?',
             answer:
-              'AI 운명 상담사와 대화하고, 매일의 운세 캘린더를 보고, 타로 카드를 뽑고, 사주 기반 궁합을 보고, 깊이 있는 AI 프리미엄 리포트를 받아볼 수 있습니다.',
+              'AI 운명 상담사와 대화하고, 매일의 운세 캘린더를 보고, 타로 카드를 뽑고, 사주 기반 궁합을 보고, 사주와 별자리를 겹쳐 읽은 리포트를 무료로 볼 수 있습니다.',
           },
           {
             question: '사주만 보나요? 점성술도 같이 보나요?',
@@ -113,8 +114,7 @@ export default async function MainPage() {
           },
           {
             question: '무료로 사용할 수 있나요?',
-            answer:
-              '회원가입 시 무료 크레딧을 드리며, 기본 운세·타로·궁합은 무료로 시작할 수 있습니다. 더 깊이 있는 AI 프리미엄 리포트는 유료입니다.',
+            answer: `네. 사주·점성 리포트, 인생 흐름, 운흐름 캘린더, 궁합 리포트, 오늘의 타로 카드는 무료이고 로그인도 필요 없어요. AI 상담사와 타로 리딩은 크레딧을 쓰며, 새 계정에는 ${SIGNUP_BONUS_CREDITS}크레딧을 드리고 그 뒤에는 일회성 팩으로 구매합니다.`,
           },
           {
             question: '한국어 사주 풀이도 정확한가요?',
@@ -126,12 +126,12 @@ export default async function MainPage() {
           {
             question: 'What is DestinyPal?',
             answer:
-              'DestinyPal is an AI platform that reads your Saju (Korean Four Pillars) alongside Western astrology. Five tools — destiny counselor, fortune calendar, tarot, compatibility, and premium reports — give you flow and timing when a decision is on the table.',
+              'DestinyPal is an AI platform that reads your Saju (Korean Four Pillars) alongside Western astrology. Five tools — destiny counselor, fortune calendar, tarot, compatibility, and a Saju × astrology report — give you flow and timing when a decision is on the table.',
           },
           {
             question: 'What can I do on DestinyPal?',
             answer:
-              'Chat with an AI destiny counselor, see your daily fortune calendar, pull tarot cards, run Saju-based compatibility, and get deep AI premium reports.',
+              'Chat with an AI destiny counselor, see your daily fortune calendar, pull tarot cards, run Saju-based compatibility, and read a free report that layers your Saju and birth chart.',
           },
           {
             question: 'Is it just Saju, or do you read astrology too?',
@@ -140,8 +140,7 @@ export default async function MainPage() {
           },
           {
             question: 'Can I use it for free?',
-            answer:
-              'You get free credits at signup, and basic readings (fortune, tarot, compatibility) are free to start. Deeper AI premium reports are paid.',
+            answer: `Yes. The Saju × astrology report, life flow, fortune calendar, compatibility report and daily tarot card are free, with no sign-in needed. The AI counselors and tarot readings use credits; new accounts get ${SIGNUP_BONUS_CREDITS} free credits, and after that credits come in one-time packs.`,
           },
           {
             question: 'How accurate is the Saju reading?',

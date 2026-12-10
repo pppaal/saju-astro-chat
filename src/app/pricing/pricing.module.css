@@ -246,6 +246,15 @@
   align-items: stretch;
 }
 
+.packsNote {
+  margin: 14px auto 0;
+  max-width: 680px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-2);
+}
+
 .creditCard {
   position: relative;
   background: linear-gradient(180deg, var(--surface-strong), var(--surface));
