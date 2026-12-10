@@ -274,6 +274,7 @@ vi.mock('@/lib/llm/claudeSSE', () => ({
 import { POST } from '@/app/api/year-report/route'
 import { consumeCredits } from '@/lib/credits/creditService'
 import { streamClaudeAsSSE } from '@/lib/llm/claudeSSE'
+import { YEAR_REPORT_PRICE_CREDITS as PRICE } from '@/lib/destiny/yearReport/config'
 
 const BIRTH = {
   birthDate: '1994-03-12',
@@ -305,7 +306,8 @@ beforeEach(() => {
   process.env.YEAR_REPORT_2027 = 'on'
   process.env.ANTHROPIC_API_KEY = 'test'
   session.current = { user: { id: 'user-A' } }
-  wallet.balance = 100
+  // 가격이 바뀌어도(오너 승인 전 권장가) 세 번 살 수 있는 잔액.
+  wallet.balance = PRICE * 4
   wallet.consumes = []
   wallet.refunds = []
   refundKeys.clear()
@@ -355,23 +357,23 @@ describe('POST /api/year-report', () => {
     expect(consumeCredits).not.toHaveBeenCalled()
   })
 
-  it('success → charges exactly once (25), streams, persists the full text', async () => {
+  it('success → charges exactly once (the price), streams, persists the full text', async () => {
     const res = await POST(req(body()))
     expect(res.status).toBe(200)
     expect(res.headers.get('content-type')).toContain('text/event-stream')
     const id = res.headers.get('X-Year-Report-Id')
     expect(id).toBeTruthy()
-    expect(wallet.consumes).toEqual([25])
+    expect(wallet.consumes).toEqual([PRICE])
     expect(vi.mocked(consumeCredits).mock.calls[0]).toEqual([
       'user-A',
       'reading',
-      25,
+      PRICE,
       { apiRoute: 'year-report', activityRef: id },
     ])
     const rec = rows.find((r) => r.id === id)!
     expect(rec.status).toBe('completed')
     expect(rec.content).toBe(REPORT.trim())
-    expect(rec.chargedCredits).toBe(25)
+    expect(rec.chargedCredits).toBe(PRICE)
     expect(wallet.refunds).toEqual([])
     expect(released).toEqual([]) // claim 유지 — 같은 키는 계속 이 리포트
     const opts = vi.mocked(streamClaudeAsSSE).mock.calls[0][0] as SSEOpts & {
@@ -402,13 +404,13 @@ describe('POST /api/year-report', () => {
     llm.behavior = 'hang'
     const first = await POST(req(body()))
     const id = first.headers.get('X-Year-Report-Id')
-    expect(wallet.consumes).toEqual([25])
+    expect(wallet.consumes).toEqual([PRICE])
 
     const again = await POST(req(body()))
     expect(again.status).toBe(200)
     const j = await again.json()
     expect(j).toMatchObject({ reportId: id, status: 'generating', charged: false })
-    expect(wallet.consumes).toEqual([25])
+    expect(wallet.consumes).toEqual([PRICE])
     expect(llm.calls).toBe(1)
   })
 
@@ -420,7 +422,7 @@ describe('POST /api/year-report', () => {
     const again = await POST(req(body()))
     const j = await again.json()
     expect(j).toMatchObject({ reportId: id, charged: false, replay: true })
-    expect(wallet.consumes).toEqual([25])
+    expect(wallet.consumes).toEqual([PRICE])
     expect(llm.calls).toBe(1)
   })
 
@@ -429,7 +431,7 @@ describe('POST /api/year-report', () => {
     const id = first.headers.get('X-Year-Report-Id')
     const again = await POST(req(body()))
     expect(await again.json()).toMatchObject({ reportId: id, status: 'completed', charged: false })
-    expect(wallet.consumes).toEqual([25])
+    expect(wallet.consumes).toEqual([PRICE])
     expect(llm.calls).toBe(1)
   })
 
@@ -440,7 +442,7 @@ describe('POST /api/year-report', () => {
     const same = { ...BIRTH, birthTime: '14:20', latitude: 41.87811 }
     const res = await POST(req(body(same), 'key-2'))
     expect(await res.json()).toMatchObject({ reportId: id, status: 'completed', charged: false })
-    expect(wallet.consumes).toEqual([25])
+    expect(wallet.consumes).toEqual([PRICE])
     expect(llm.calls).toBe(1)
   })
 
@@ -449,16 +451,16 @@ describe('POST /api/year-report', () => {
     const other = { ...BIRTH, birthDate: '1990-01-01' }
     const res = await POST(req(body(other), 'key-2'))
     expect(res.headers.get('content-type')).toContain('text/event-stream')
-    expect(wallet.consumes).toEqual([25, 25])
+    expect(wallet.consumes).toEqual([PRICE, PRICE])
   })
 
   it('generation failure → refund exactly once, claim released, attempt failed', async () => {
     llm.behavior = 'empty'
     const res = await POST(req(body()))
     const id = res.headers.get('X-Year-Report-Id')!
-    expect(wallet.consumes).toEqual([25])
+    expect(wallet.consumes).toEqual([PRICE])
     expect(wallet.refunds).toEqual([`year-report:${id}`])
-    expect(wallet.balance).toBe(100)
+    expect(wallet.balance).toBe(PRICE * 4)
     const rec = rows.find((r) => r.id === id)!
     expect(rec.status).toBe('failed')
     expect(rec.idempotencyKey).toBeNull()
@@ -472,7 +474,7 @@ describe('POST /api/year-report', () => {
     const id2 = retry.headers.get('X-Year-Report-Id')
     expect(id2).toBeTruthy()
     expect(id2).not.toBe(id)
-    expect(wallet.consumes).toEqual([25, 25])
+    expect(wallet.consumes).toEqual([PRICE, PRICE])
     expect(wallet.refunds).toEqual([`year-report:${id}`])
     expect(rows.find((r) => r.id === id2)!.status).toBe('completed')
   })
@@ -491,18 +493,18 @@ describe('POST /api/year-report', () => {
     llm.behavior = 'throw'
     const res = await POST(req(body()))
     expect(res.status).toBe(500)
-    expect(wallet.consumes).toEqual([25])
+    expect(wallet.consumes).toEqual([PRICE])
     expect(wallet.refunds).toHaveLength(1)
-    expect(wallet.balance).toBe(100)
+    expect(wallet.balance).toBe(PRICE * 4)
     expect(claims.size).toBe(0)
     expect(rows[0].status).toBe('failed')
   })
 
   it('not enough credits → 402, nothing charged, no row, claim released', async () => {
-    wallet.balance = 24
+    wallet.balance = PRICE - 1
     const res = await POST(req(body()))
     expect(res.status).toBe(402)
-    expect(await res.json()).toMatchObject({ error: 'insufficient_credits', required: 25 })
+    expect(await res.json()).toMatchObject({ error: 'insufficient_credits', required: PRICE })
     expect(consumeCredits).not.toHaveBeenCalled()
     expect(rows).toHaveLength(0)
     expect(claims.size).toBe(0)
@@ -533,7 +535,7 @@ describe('POST /api/year-report', () => {
     await new Promise((r) => setTimeout(r, 20))
     open()
     const [r1, r2] = await Promise.all([p1, p2])
-    expect(wallet.consumes).toEqual([25])
+    expect(wallet.consumes).toEqual([PRICE])
     expect(rows).toHaveLength(1)
     const streamed = [r1, r2].find((r) => r.headers.get('content-type')?.includes('event-stream'))!
     const other = [r1, r2].find((r) => r !== streamed)!
@@ -556,13 +558,13 @@ describe('POST /api/year-report', () => {
     // 같은 탭(k-stale, claim 6h 유지)으로 다시 → 그 키의 행은 없지만 같은 입력의 진행 중 리포트로.
     const r3 = await POST(req(body(), 'k-stale'))
     expect(await r3.json()).toMatchObject({ reportId: 'yr_2', charged: false })
-    expect(wallet.consumes).toEqual([25, 25])
+    expect(wallet.consumes).toEqual([PRICE, PRICE])
     // 진행 중인 것도 없으면 409(클라는 키를 버리고 새 키로 다시 누른다).
     rows[1].status = 'failed'
     rows[1].idempotencyKey = null
     const r4 = await POST(req(body(), 'k-stale'))
     expect(r4.status).toBe(409)
-    expect(wallet.consumes).toEqual([25, 25])
+    expect(wallet.consumes).toEqual([PRICE, PRICE])
   })
 
   // ── 환불 잠금 ─────────────────────────────────────────────────────────────
@@ -585,8 +587,8 @@ describe('POST /api/year-report', () => {
     rows[0].createdAt = new Date(Date.now() - 25 * 60 * 60 * 1000)
     await POST(req(body({ ...BIRTH, birthDate: '1985-05-05' }), 'k-c'))
     expect(wallet.refunds).toEqual(['year-report:yr_1'])
-    expect(wallet.consumes).toEqual([25, 25, 25])
-    expect(wallet.balance).toBe(100 - 25 - 25 - 25 + 25)
+    expect(wallet.consumes).toEqual([PRICE, PRICE, PRICE])
+    expect(wallet.balance).toBe(PRICE * 4 - PRICE - PRICE - PRICE + PRICE)
   })
 
   it('refund throws → lock released, attempt failed; the settler retries the refund exactly once', async () => {
@@ -624,7 +626,7 @@ describe('POST /api/year-report', () => {
     const rec = rows.find((r) => r.id === id)!
     expect(rec.status).toBe('completed')
     expect(rec.content).toBe('# fixed report')
-    expect(wallet.consumes).toEqual([25])
+    expect(wallet.consumes).toEqual([PRICE])
     expect(wallet.refunds).toEqual([])
   })
 
@@ -638,6 +640,6 @@ describe('POST /api/year-report', () => {
     expect(rec.failReason).toBe('facts_check_failed')
     expect(rec.content).toBe('')
     expect(wallet.refunds).toEqual([`year-report:${id}`])
-    expect(wallet.balance).toBe(100)
+    expect(wallet.balance).toBe(PRICE * 4)
   })
 })

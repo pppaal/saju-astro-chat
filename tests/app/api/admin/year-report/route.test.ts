@@ -23,6 +23,7 @@ vi.mock('@/lib/destiny/yearReport/store', () => ({ dailyCountsEt: daily }))
 const { GET } = await import('@/app/api/admin/year-report/route')
 const { getServerSession } = await import('@/lib/auth/session')
 const { isAdminUser } = await import('@/lib/auth/admin')
+const { YEAR_REPORT_PRICE_CREDITS } = await import('@/lib/destiny/yearReport/config')
 
 const req = (q = '') => new NextRequest(`http://localhost/api/admin/year-report${q}`)
 
@@ -72,7 +73,7 @@ describe('GET /api/admin/year-report', () => {
     const body = await res.json()
     const data = body.data ?? body
     expect(data.timeZone).toBe('America/New_York')
-    expect(data.priceCredits).toBe(25)
+    expect(data.priceCredits).toBe(YEAR_REPORT_PRICE_CREDITS)
     expect(data.salesOpen).toBe(true)
     expect(data.daily).toEqual([
       { day: '2027-01-21', created: 4, completed: 3, refunded: 1 },

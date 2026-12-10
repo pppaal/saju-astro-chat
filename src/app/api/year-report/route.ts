@@ -182,7 +182,7 @@ async function handler(req: NextRequest, context: ApiContext): Promise<Response>
       targetYear: YEAR_REPORT_TARGET_YEAR,
     })
     if (facts.degraded) {
-      // 점성 절반이 빠진 리포트를 25크레딧에 팔지 않는다.
+      // 점성 절반이 빠진 리포트를 유료로 팔지 않는다.
       await idemStore.release(scopedKey)
       return json({ error: 'engine_unavailable' }, 503)
     }
@@ -300,7 +300,7 @@ async function handler(req: NextRequest, context: ApiContext): Promise<Response>
       keepGeneratingOnDisconnect: true,
       onComplete: async (full, meta) => {
         if (meta?.incomplete) {
-          // 잘린 리포트는 25크레딧짜리 완성본이 아니다 — 환불하고 다시 시도하게 한다.
+          // 잘린 리포트는 값을 받은 완성본이 아니다 — 환불하고 다시 시도하게 한다.
           await fail('incomplete')
           return
         }
