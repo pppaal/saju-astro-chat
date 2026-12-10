@@ -1048,6 +1048,44 @@ describe('crisis alert (admin push)', () => {
   })
 })
 
+// ── quiet runs (8×/day schedule) ─────────────────────────────────────────────
+
+describe('quiet runs make zero Claude calls', () => {
+  it('no comments anywhere ⇒ zero LLM calls, zero POSTs, nothing claimed', async () => {
+    const r = await run()
+    expect(r.skippedRun).toBeUndefined()
+    expect(h.llm).not.toHaveBeenCalled()
+    expect(postCalls()).toHaveLength(0)
+    expect(r.replied).toBe(0)
+    expect([...h.store.keys()].some((k) => k.startsWith('social:reply:claim:'))).toBe(false)
+    expect(h.store.has('social:lock:replies-run')).toBe(false) // 락은 풀린다
+  })
+
+  it('only already-handled comments ⇒ zero LLM calls on the next runs', async () => {
+    meta.threadsComments.T1 = [tc('c1', 'love this'), tc('c_link', 'see destinypal.com')]
+    meta.igComments.I1 = [ic('k1', 'so true for me')]
+    await run()
+    const firstCalls = h.llm.mock.calls.length
+    expect(firstCalls).toBe(2)
+    // 다음 7번의 실행 — 새 댓글 없음.
+    for (let i = 0; i < 7; i++) {
+      const r = await run()
+      expect(r.replied).toBe(0)
+    }
+    expect(h.llm).toHaveBeenCalledTimes(firstCalls)
+  })
+
+  it('our own replies and hidden comments never cost a Claude call', async () => {
+    meta.threadsComments.T1 = [
+      tc('c_own', 'thanks so much', { username: 'destinypal', is_reply_owned_by_me: true }),
+      tc('c_hidden', 'whatever', { hide_status: 'HIDDEN' }),
+    ]
+    meta.igComments.I1 = [ic('k_hidden', 'x', { hidden: true })]
+    await run()
+    expect(h.llm).not.toHaveBeenCalled()
+  })
+})
+
 // ── auto-hide (scam / impersonation) ────────────────────────────────────────
 
 const SCAM_T = 'DM @reader_xx for a reading'

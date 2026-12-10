@@ -168,13 +168,22 @@ $3–5/day; an admin "force regenerate" costs one more draft + judge round (abou
 
 ## 6. Schedules (UTC; Vercel cron, daily or weekly expressions only)
 
-| Route                       | Schedule                                                      | ≈ ET              |
-| --------------------------- | ------------------------------------------------------------- | ----------------- |
-| `/api/cron/social-drafts`   | 08:35, 09:05, 09:35                                           | 3:35–5:35 am      |
-| `/api/cron/social-publish`  | 12:05, 13:05, 15:05, 17:05, 19:05, 21:05, 23:05, 01:05, 03:05 | 7 am – 11 pm      |
-| `/api/cron/social-replies`  | 14:40, 18:40, 22:40, 02:40                                    | 9:40 am – 9:40 pm |
-| `/api/cron/social-insights` | 22:30                                                         | 5:30 pm           |
-| `/api/cron/social-learn`    | Monday 10:20                                                  | Monday 5–6 am     |
+| Route                       | Schedule                                                      | ≈ ET               |
+| --------------------------- | ------------------------------------------------------------- | ------------------ |
+| `/api/cron/social-drafts`   | 08:35, 09:05, 09:35                                           | 3:35–5:35 am       |
+| `/api/cron/social-publish`  | 12:05, 13:05, 15:05, 17:05, 19:05, 21:05, 23:05, 01:05, 03:05 | 7 am – 11 pm       |
+| `/api/cron/social-replies`  | 13:40, 15:40, 17:40, 19:40, 21:40, 23:40, 01:40, 03:40        | 8:40 am – 10:40 pm |
+| `/api/cron/social-insights` | 22:30                                                         | 5:30 pm            |
+| `/api/cron/social-learn`    | Monday 10:20                                                  | Monday 5–6 am      |
+
+ET times are for winter (EST); add one hour in summer (EDT). Replies run 35 minutes after
+each publish slot, about every 2 hours, so a new post's first comments are answered within
+roughly two hours. The daily reply cap (40, per run 20) is unchanged; a run that finds no new
+comment makes **no Claude call** (Claude is called at most once per not-yet-handled comment).
+On the Vercel **Hobby** plan a daily cron fires at any minute inside its hour (for example
+`40 13 * * *` runs some time between 13:00 and 13:59 UTC), so two runs can land 1–3 hours
+apart and a replies run can occasionally start before that hour's publish run; the run lock
+keeps runs from overlapping and nothing depends on the exact minute.
 
 Every run is idempotent and guarded by a Redis run lock, so a duplicate or late delivery
 does not double-post or double-spend. Without Redis no run spends (mode `off`), and a publish
@@ -215,7 +224,7 @@ for each item, but verify them when those hosts are reachable:
   `developers.facebook.com/docs/instagram-platform/content-publishing` and the
   comment-moderation pages.
 - Vercel cron: per-job frequency and timing precision on the current plan, jobs per
-  project (we use 27 entries), `maxDuration` 300 s. Docs: `vercel.com/docs/cron-jobs`.
+  project (we use 31 entries), `maxDuration` 300 s. Docs: `vercel.com/docs/cron-jobs`.
 
 ## 9. Safety rules the code enforces
 

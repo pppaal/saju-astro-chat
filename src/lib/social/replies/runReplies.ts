@@ -1,6 +1,7 @@
 // src/lib/social/replies/runReplies.ts
 //
-// 댓글 자동 답글 파이프라인 (크론 social-replies, 하루 4회). 서버 전용.
+// 댓글 자동 답글 파이프라인 (크론 social-replies, 하루 8회 ≈ 2시간마다). 서버 전용.
+// 새 댓글이 없으면 Claude 를 부르지 않는다 — 호출은 처리 전 댓글 1건당 최대 1회뿐.
 //
 // 0) 게이트: SOCIAL_AUTO_REPLY=on · 일시정지(pause.ts — 'replies' 또는 'all', 읽지 못해도 멈춤) ·
 //    플랫폼 키 · 예산 모드(off ⇒ 건너뜀) · 일 상한 > 0 · 실행 락. 게시 직전에도 정지를 다시 보고,
