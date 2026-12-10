@@ -16,12 +16,17 @@ import {
   PILLAR_WORD_KO,
   tenGodsPair,
 } from '@/lib/destiny/relationTokens'
-import { formatDaeunStartAlt, formatPillarAlt } from '@/lib/destiny/natalStability'
+import {
+  formatDaeunStartAlt,
+  formatPillarAlt,
+  type DaeunStartAlt,
+} from '@/lib/destiny/natalStability'
 import { formatMoonPoint, moonDayMajority } from '@/lib/destiny/natalMoonRange'
 import { timingLabels } from '@/lib/destiny/astroSlim'
 import type { LuckRelation } from '@/lib/saju/currentUnse'
-import type { YearReportFacts, YearTransit } from './facts'
+import type { YearLuckFacts, YearReportFacts, YearTransit } from './facts'
 import { YEAR_TRANSIT_ORB } from './facts'
+import { OUTER_BODIES, transitKey, yearSignals, type MonthSkyEvent } from './signals'
 
 type Locale = 'ko' | 'en'
 
@@ -121,20 +126,143 @@ function relTail(rels: LuckRelation[], locale: Locale, includeHour: boolean): st
   return toks.length ? toks.join(' · ') : noRelationLabel(locale)
 }
 
-function transitLine(t: YearTransit, locale: Locale): string {
+/** 기준일 전 날짜 표지 — 구매 시점에 이미 지난 사건. */
+function pastTag(date: string, asOf: string, locale: Locale): string {
+  return date < asOf ? (locale === 'ko' ? ' (지남)' : ' (past)') : ''
+}
+
+function transitLine(t: YearTransit, locale: Locale, asOf: string, top: boolean): string {
   const L = (ko: string, en: string) => (locale === 'ko' ? ko : en)
   const p = (n: string) =>
     timingLabels.point(n === 'True Node' || n === 'Mean Node' ? 'Node' : n, locale)
-  const head = `  ${p(t.body)}(t) ${timingLabels.aspect(t.aspect, locale)} ${t.varies ? '~' : ''}${p(t.target)}`
+  // 세대 행성의 정확 날짜는 며칠 번진다 — '≈' 로 적어 "무렵"으로 쓰게 한다.
+  const approx = OUTER_BODIES.has(t.body) ? '≈' : ''
+  const head = `  ${top ? '[top] ' : ''}${p(t.body)}(t) ${timingLabels.aspect(t.aspect, locale)} ${t.varies ? '~' : ''}${p(t.target)}`
   const parts: string[] = t.inOrbAtStart
     ? [L('창 첫날 이미 오브 안', 'in orb at window start')]
     : []
   for (const e of t.events) {
-    if (e.kind === 'enter') parts.push(L(`오브 진입 ${e.date}`, `enters orb ${e.date}`))
-    else if (e.kind === 'leave') parts.push(L(`오브 이탈 ${e.date}`, `leaves orb ${e.date}`))
-    else parts.push(`${L('정확', 'exact')} ${e.date}${e.retro ? ' R' : ''}`)
+    const past = pastTag(e.date, asOf, locale)
+    if (e.kind === 'enter')
+      parts.push(L(`오브 진입 ${e.date}${past}`, `enters orb ${e.date}${past}`))
+    else if (e.kind === 'leave')
+      parts.push(L(`오브 이탈 ${e.date}${past}`, `leaves orb ${e.date}${past}`))
+    else parts.push(`${L('정확', 'exact')} ${approx}${e.date}${e.retro ? ' R' : ''}${past}`)
   }
   return `${head}: ${parts.join(' · ')}`
+}
+
+/** 대운 시작 나이 → 그 해 범위. 엔진은 시작 나이를 반올림 정책(내림)으로 정수화하므로 실제
+ *  전환은 그 나이의 생일과 다음 생일 사이 어딘가다 — 날짜를 찍지 않고 해 범위로만 적는다. */
+function luckYears(birthYear: number, age: number): string {
+  return `≈${birthYear + age}–${birthYear + age + 1}`
+}
+
+function luckLines(
+  lk: YearLuckFacts,
+  f: YearReportFacts,
+  locale: Locale,
+  includeHour: boolean,
+  startAlt: DaeunStartAlt | null
+): string[] {
+  const L = (ko: string, en: string) => (locale === 'ko' ? ko : en)
+  const en = locale === 'en'
+  const day = f.saju.dayMaster.stem
+  const Y = f.targetYear
+  const bY = Number(f.meta.birthDate.slice(0, 4))
+  const out: string[] = []
+  if (lk.list.length) {
+    const ys = en ? '' : '세'
+    const cells = lk.list.map((d, i) => {
+      const nextAge = lk.list[i + 1]?.age
+      const end = typeof nextAge === 'number' ? nextAge - 1 : d.age + DAEUN_SPAN_YEARS - 1
+      return `${d.age}~${end}${ys} ${d.stem}${d.branch}`
+    })
+    out.push(`${L('대운', 'daeun')}: ${cells.join(' / ')}`)
+  }
+  out.push(
+    L(
+      '# 대운 시작 나이는 정수로 내림한 값 — 실제 전환은 그 나이의 생일과 다음 생일 사이. 대운의 때는 해(≈YYYY–YYYY)로만 말하고 월·일을 붙이지 않는다.',
+      '# daeun start ages are rounded down — the real change falls between that birthday and the next. Give luck-cycle timing as years (≈YYYY–YYYY) only, never a month or day.'
+    )
+  )
+  if (startAlt) {
+    out.push(
+      L(
+        `대운 시작 ${startAlt.noon}세 (${formatDaeunStartAlt(startAlt, 'ko')})`,
+        `daeun start age ${startAlt.noon} (${formatDaeunStartAlt(startAlt, 'en')})`
+      )
+    )
+    out.push(
+      L(
+        '# 대운의 때가 출생 시각에 달림 — 이 절의 모든 나이·해는 조건부(어느 쪽이면 몇 세). 주요 날짜에 대운을 넣지 않는다.',
+        '# luck-cycle timing depends on the birth time — every age and year in this section is conditional. Keep luck-cycle items out of Key dates.'
+      )
+    )
+  }
+  if (lk.preDaeun)
+    out.push(
+      L(
+        `첫 대운 전: 만 ${lk.preDaeun.startsAtAge}세(${luckYears(bY, lk.preDaeun.startsAtAge)})에 시작 — 그 전까지는 월주가 시기를 맡음`,
+        `before the first daeun: it starts at age ${lk.preDaeun.startsAtAge} (${luckYears(bY, lk.preDaeun.startsAtAge)}); until then the month pillar governs`
+      )
+    )
+  for (const w of lk.inForce) {
+    const isNew = lk.startsInYear && w.startDate === lk.startsInYear.startDate
+    const head = isNew
+      ? L(
+          `이 무렵 새 대운: ${w.stem}${w.branch} 만 ${w.startAge}세부터 (${luckYears(bY, w.startAge)} — 이 사주년 안일 수도, 그 뒤일 수도)`,
+          `new daeun around now: ${w.stem}${w.branch} from age ${w.startAge} (${luckYears(bY, w.startAge)} — may open inside this saju year or after it)`
+        )
+      : L(
+          `${Y}-01-01 에 걸린 대운: ${w.stem}${w.branch} 만 ${w.startAge}~${w.startAge + DAEUN_SPAN_YEARS - 1}세 (${luckYears(bY, w.startAge)}부터)`,
+          `daeun in force on ${Y}-01-01: ${w.stem}${w.branch} ages ${w.startAge}~${w.startAge + DAEUN_SPAN_YEARS - 1} (since ${luckYears(bY, w.startAge)})`
+        )
+    out.push(
+      `${head} · ${L('십성', 'ten gods')}: ${tenGodsPair(day, w.stem, w.branch, locale, { honjap: true })} · ${L('원국 관계', 'to natal')}: ${relTail(w.relations, locale, includeHour)}`
+    )
+  }
+  if (!lk.startsInYear && lk.nextAfter)
+    out.push(
+      L(
+        `이 사주년 창 안에 새 대운 없음 · 다음 ${lk.nextAfter.stem}${lk.nextAfter.branch} 만 ${lk.nextAfter.startAge}세부터 (${luckYears(bY, lk.nextAfter.startAge)})`,
+        `no new daeun in this saju-year window · next ${lk.nextAfter.stem}${lk.nextAfter.branch} from age ${lk.nextAfter.startAge} (${luckYears(bY, lk.nextAfter.startAge)})`
+      )
+    )
+  return out
+}
+
+function skyEventLabel(e: MonthSkyEvent, f: YearReportFacts, locale: Locale): string {
+  const L = (ko: string, en: string) => (locale === 'ko' ? ko : en)
+  const p = (n: string) =>
+    timingLabels.point(n === 'True Node' || n === 'Mean Node' ? 'Node' : n, locale)
+  if (e.kind === 'eclipse') {
+    const ec = f.astro?.eclipses.find((x) => x.date === e.date)
+    if (!ec) return e.date
+    const kind = locale === 'en' ? `${ec.type} eclipse` : ec.type === 'solar' ? '일식' : '월식'
+    const contacts = ec.contacts.length
+      ? ec.contacts
+          .map(
+            (c) => `${c.varies ? '~' : ''}${p(c.point)} ${timingLabels.aspect(c.aspect, locale)}`
+          )
+          .join(', ')
+      : L('접촉 없음', 'no natal contact')
+    return `${e.date} ${kind} (${contacts})`
+  }
+  if (e.kind === 'station') {
+    const [body, kind] = e.key.split('|')
+    return `${e.date} ${p(body)} ${kind}`
+  }
+  const [body, aspect, target] = e.key.split('|')
+  const approx = OUTER_BODIES.has(body) ? '≈' : ''
+  return `${approx}${e.date} ${p(body)} ${timingLabels.aspect(aspect, locale)} ${p(target)}${e.top ? ' [top]' : ''}`
+}
+
+const YONGSIN_ROLE: Record<string, { ko: string; en: string }> = {
+  primary: { ko: '용신(도움)', en: 'helpful' },
+  secondary: { ko: '희신(도움)', en: 'favorable' },
+  foe: { ko: '기신(부담)', en: 'demanding (foe)' },
+  rival: { ko: '구신(부담)', en: 'demanding (rival)' },
 }
 
 /**
@@ -183,8 +311,8 @@ export function formatYearReportFacts(f: YearReportFacts, locale: Locale = 'en')
   if (m.gender === 'other')
     out.push(
       L(
-        '# 성별 기타/미입력 — 대운 방향·시작 나이는 앱 기본(남성) 규약으로 계산함; 배우자성 규칙 없음.',
-        "# Gender other/not given — luck-cycle direction and start age use the app's default (male) convention; no partner-star rule."
+        '# 성별 기타/미입력 — 대운은 이분법 성별 규약으로 세고, 규약에 따라 대운 기둥 자체(와 그 원국 관계)가 달라짐 — 날짜만이 아님. 대운 절에 두 읽기(A 앱 기본·남성 규약 / B 여성 규약)를 모두 적음; 배우자성 규칙 없음.',
+        "# Gender other/not given — luck cycles are counted with a binary gender convention, and the convention changes the luck-cycle pillars themselves (and their natal relations), not only their dates. Both readings are listed under LUCK CYCLE (A = the app's default, male convention; B = female convention); no partner-star rule."
       )
     )
   out.push(
@@ -296,66 +424,61 @@ export function formatYearReportFacts(f: YearReportFacts, locale: Locale = 'en')
       `${Y}-01-01 until Ipchun: the previous saju year ${yr.previous.stem}${yr.previous.branch} (${pillarNickname(yr.previous.stem, yr.previous.branch, locale)}, from ${yr.previous.startDate}) still runs`
     )
   )
+  const usLny =
+    yr.lunarNewYearUs && yr.lunarNewYearUs !== yr.lunarNewYear
+      ? L(
+          `, 음력설(미국 달력 대부분 · 중국 음력) ${yr.lunarNewYearUs}`,
+          `; Lunar New Year on most US calendars (Chinese lunar calendar) ${yr.lunarNewYearUs}`
+        )
+      : ''
   out.push(
     L(
-      `사주의 새해가 아닌 날: 양력 ${Y}-01-01${yr.lunarNewYear ? `, 설날(한국 음력) ${yr.lunarNewYear}` : ''}`,
-      `not the saju new year: calendar ${Y}-01-01${yr.lunarNewYear ? `; Seollal (Korean Lunar New Year) ${yr.lunarNewYear}` : ''}`
+      `사주의 새해가 아닌 날: 양력 ${Y}-01-01${usLny}${yr.lunarNewYear ? `, 설날(한국 음력) ${yr.lunarNewYear}` : ''}`,
+      `not the saju new year: calendar ${Y}-01-01${usLny}${yr.lunarNewYear ? `; Seollal (Korean Lunar New Year) ${yr.lunarNewYear}` : ''}`
     )
   )
+  if (s.yongsin) {
+    const ys = s.yongsin
+    const roleOf = (e: string | null | undefined) => {
+      if (!e) return null
+      const k =
+        e === ys.primary
+          ? 'primary'
+          : e === ys.secondary
+            ? 'secondary'
+            : e === ys.foe
+              ? 'foe'
+              : e === ys.rival
+                ? 'rival'
+                : null
+      return k
+        ? YONGSIN_ROLE[k][locale]
+        : L('용신 줄에 없음(역할 없음)', 'not on the line (no listed role)')
+    }
+    const se = stemInfo(yr.stem)?.element
+    const be = branchInfo(yr.branch)?.element
+    out.push(
+      L(
+        `${yp} 오행 × 용신 줄: 천간 ${yr.stem} ${elem(se)} → ${roleOf(se)} · 지지 ${yr.branch} ${elem(be)} → ${roleOf(be)} (이 역할 말만 쓴다)`,
+        `${yp} elements vs the yongsin line: stem ${yr.stem} ${elem(se)} → ${roleOf(se)} · branch ${yr.branch} ${elem(be)} → ${roleOf(be)} (use only these role words)`
+      )
+    )
+  }
   out.push(`${yp} ${L('원국 관계', 'to natal')}: ${relTail(yr.relations, locale, includeHour)}`)
   out.push('')
 
   // ── 대운 ──
-  const lk = f.luck
   out.push(L('## 대운 (10년 운)', '## LUCK CYCLE (daeun, 10-year)'))
-  if (lk.list.length) {
-    const ys = en ? '' : '세'
-    const cells = lk.list.map((d, i) => {
-      const nextAge = lk.list[i + 1]?.age
-      const end = typeof nextAge === 'number' ? nextAge - 1 : d.age + DAEUN_SPAN_YEARS - 1
-      return `${d.age}~${end}${ys} ${d.stem}${d.branch}`
-    })
-    out.push(`${L('대운', 'daeun')}: ${cells.join(' / ')}`)
-  }
-  if (s.daeunStartAlt)
-    out.push(
-      L(
-        `대운 시작 ${s.daeunStartAlt.noon}세 (${formatDaeunStartAlt(s.daeunStartAlt, 'ko')})`,
-        `daeun start age ${s.daeunStartAlt.noon} (${formatDaeunStartAlt(s.daeunStartAlt, 'en')})`
-      )
-    )
-  if (lk.preDaeun)
-    out.push(
-      L(
-        `첫 대운 전: 만 ${lk.preDaeun.startsAtAge}세에 시작${lk.preDaeun.firstStartDate ? ` (${lk.preDaeun.firstStartDate})` : ''} — 그 전까지는 월주가 시기를 맡음`,
-        `before the first daeun: it starts at age ${lk.preDaeun.startsAtAge}${lk.preDaeun.firstStartDate ? ` (${lk.preDaeun.firstStartDate})` : ''}; until then the month pillar governs`
-      )
-    )
-  for (const w of lk.inForce) {
-    const isNew = lk.startsInYear && w.startDate === lk.startsInYear.startDate
-    const head = isNew
-      ? L(
-          `이 해에 새 대운: ${w.stem}${w.branch} ${w.startDate}부터 (만 ${w.startAge}세)`,
-          `new daeun this year: ${w.stem}${w.branch} from ${w.startDate} (age ${w.startAge})`
-        )
-      : L(
-          `${Y}-01-01 에 걸린 대운: ${w.stem}${w.branch} 만 ${w.startAge}~${w.startAge + DAEUN_SPAN_YEARS - 1}세, ${w.startDate}부터`,
-          `daeun in force on ${Y}-01-01: ${w.stem}${w.branch} ages ${w.startAge}~${w.startAge + DAEUN_SPAN_YEARS - 1}, from ${w.startDate}`
-        )
-    out.push(
-      `${head} · ${L('십성', 'ten gods')}: ${tenGodsPair(day, w.stem, w.branch, locale, { honjap: true })} · ${L('원국 관계', 'to natal')}: ${relTail(w.relations, locale, includeHour)}`
-    )
-  }
-  if (!lk.startsInYear && lk.nextAfter)
-    out.push(
-      L(
-        `이 사주년 창(${Y}-01-01 ~ ${yr.end.date}) 안에 새 대운 없음 · 다음 ${lk.nextAfter.stem}${lk.nextAfter.branch} ${lk.nextAfter.startDate}부터`,
-        `no new daeun opens between ${Y}-01-01 and ${yr.end.date} · next ${lk.nextAfter.stem}${lk.nextAfter.branch} from ${lk.nextAfter.startDate}`
-      )
-    )
+  if (f.luckAlt) {
+    out.push(L('읽기 A — 앱 기본(남성) 규약:', "reading A — the app's default (male) convention:"))
+    out.push(...luckLines(f.luck, f, locale, includeHour, s.daeunStartAlt))
+    out.push(L('읽기 B — 여성 규약:', 'reading B — female convention:'))
+    out.push(...luckLines(f.luckAlt, f, locale, includeHour, f.luckAlt.startAlt))
+  } else out.push(...luckLines(f.luck, f, locale, includeHour, s.daeunStartAlt))
   out.push('')
 
   // ── 12 월주 ──
+  const a0 = f.astro !== null
   const pillarsEn = includeHour ? 'year/month/day/hour' : 'year/month/day'
   const pillarsKo = includeHour ? '년/월/일/시' : '년/월/일'
   out.push(
@@ -364,6 +487,7 @@ export function formatYearReportFacts(f: YearReportFacts, locale: Locale = 'en')
       `## 12 SAJU MONTHS OF ${Y} (each month pillar opens on its solar-term day; ten gods rel. to day master ${day}; relations to natal ${pillarsEn})`
     )
   )
+  const sig = yearSignals(f)
   for (const mo of f.months) {
     const t = TERM_NAME[mo.termIndex]
     const term = t ? (en ? `${t.en} ${t.hanja}` : `${t.ko} ${t.hanja}`) : ''
@@ -373,7 +497,43 @@ export function formatYearReportFacts(f: YearReportFacts, locale: Locale = 'en')
         `M${mo.n} ${mo.stem}${mo.branch} ${mo.startDate} → last day ${mo.lastDay} · ${term} at ${mo.opensAt.time} · ${tenGodsPair(day, mo.stem, mo.branch, locale)} · to natal: ${relTail(mo.relations, locale, includeHour)}`
       )
     )
+    const ms = sig.months.find((x) => x.n === mo.n)
+    if (!ms) continue
+    const hard = ms.sky.filter((e) => e.tone === 'hard').length
+    const soft = ms.sky.filter((e) => e.tone === 'soft').length
+    out.push(
+      L(
+        `    신호: 사주 마찰 ${ms.friction} · 협력 ${ms.cooperative}${a0 ? ` · 하늘 사건 ${ms.sky.length} (딱딱 ${hard} · 부드러움 ${soft})` : ''}`,
+        `    signals: saju friction ${ms.friction} · cooperative ${ms.cooperative}${a0 ? ` · sky events ${ms.sky.length} (hard ${hard} · soft ${soft})` : ''}`
+      )
+    )
+    if (ms.sky.length)
+      out.push(
+        `    ${L('이 달의 하늘', 'sky in this month')}: ${ms.sky.map((e) => skyEventLabel(e, f, locale)).join(' · ')}`
+      )
   }
+  const mList = (ns: number[]) =>
+    ns.length ? ns.map((n) => `M${n}`).join(', ') : L('없음', 'none')
+  out.push(
+    L(
+      `달 고르기(엔진): 기댈 창 ${mList(sig.leanIn)} · 천천히 갈 창 ${mList(sig.goSlow)}`,
+      `engine picks: lean in ${mList(sig.leanIn)} · go slow ${mList(sig.goSlow)}`
+    )
+  )
+  if (a0)
+    out.push(
+      L(
+        `두 체계 모두 조용(사주 마찰 0 · 하늘 사건 ≤1): ${mList(sig.quietBoth)} · 사주는 조용한데 하늘이 바쁨(마찰 0 · 하늘 ≥2): ${mList(sig.sajuCalmSkyBusy)}`,
+        `quiet in both systems (saju friction 0 · ≤1 sky event): ${mList(sig.quietBoth)} · saju calm but sky busy (friction 0 · ≥2 sky events): ${mList(sig.sajuCalmSkyBusy)}`
+      )
+    )
+  else
+    out.push(
+      L(
+        `사주가 조용한 달(마찰 0 — 하늘 사실 없음): ${mList(sig.months.filter((x) => x.friction === 0).map((x) => x.n))}`,
+        `saju-quiet months (friction 0 — no sky facts this time): ${mList(sig.months.filter((x) => x.friction === 0).map((x) => x.n))}`
+      )
+    )
   out.push('')
 
   // ── 점성 ──
@@ -416,8 +576,8 @@ export function formatYearReportFacts(f: YearReportFacts, locale: Locale = 'en')
   })()
   out.push(
     L(
-      `## ${Y} 하늘 (창 ${a.window.from} ~ ${toIncl} 포함; 오브 ${YEAR_TRANSIT_ORB}°; R = 그 순간 역행)`,
-      `## SKY ${Y} (window ${a.window.from} → ${toIncl} inclusive; orb ${YEAR_TRANSIT_ORB}°; R = retrograde at that moment)`
+      `## ${Y} 하늘 (창 ${a.window.from} ~ ${toIncl} 포함; 오브 ${YEAR_TRANSIT_ORB}°; R = 그 순간 역행; [top] = 엔진이 고른 주요 접촉; ≈ = 며칠 번지는 날짜("무렵"); (지남) = 기준일 ${f.asOf} 전)`,
+      `## SKY ${Y} (window ${a.window.from} → ${toIncl} inclusive; orb ${YEAR_TRANSIT_ORB}°; R = retrograde at that moment; [top] = the engine's main contacts; ≈ = a date that spreads over several days ("around"); (past) = before ${f.asOf})`
     )
   )
   if (a.transits.length) {
@@ -427,7 +587,7 @@ export function formatYearReportFacts(f: YearReportFacts, locale: Locale = 'en')
         'slow planets to natal (enters orb · exact · leaves orb; no "leaves orb" = still in orb at the window end):'
       )
     )
-    for (const t of a.transits) out.push(transitLine(t, locale))
+    for (const t of a.transits) out.push(transitLine(t, locale, f.asOf, sig.top.has(transitKey(t))))
   } else out.push(L('느린 행성 → 본명: 창 안에 없음', 'slow planets to natal: none in the window'))
   if (a.moonArc.length) {
     out.push(
@@ -436,15 +596,17 @@ export function formatYearReportFacts(f: YearReportFacts, locale: Locale = 'en')
         'slow planets to the ~Moon range (birth time unknown; in orb = exact to some point of the birth-day Moon range; exact = its noon value):'
       )
     )
-    for (const t of a.moonArc) out.push(transitLine(t, locale))
+    for (const t of a.moonArc) out.push(transitLine(t, locale, f.asOf, sig.top.has(transitKey(t))))
   }
-  if (a.stations.length)
+  // 세대 행성(천왕·해왕·명왕)의 정지는 배경 — 본명 접촉은 위 [top]/정확 R 표지로 이미 보인다.
+  const stations = a.stations.filter((x) => !OUTER_BODIES.has(x.body))
+  if (stations.length)
     out.push(
-      `${L('정지 (R = 역행 시작, D = 순행 시작)', 'stations (R = turns retrograde, D = turns direct)')}: ${a.stations.map((x) => `${pt(x.body)} ${x.kind} ${x.date}`).join(' · ')}`
+      `${L('정지 (R = 역행 시작, D = 순행 시작)', 'stations (R = turns retrograde, D = turns direct)')}: ${stations.map((x) => `${pt(x.body)} ${x.kind} ${x.date}${pastTag(x.date, f.asOf, locale)}`).join(' · ')}`
     )
   if (a.ingresses.length)
     out.push(
-      `${L('사인 진입 (R = 역행으로 되돌아 들어감)', 'sign ingresses (R = moving back while retrograde)')}: ${a.ingresses.map((x) => `${pt(x.body)} → ${sg(x.sign)} ${x.date}${x.retro ? ' R' : ''}`).join(' · ')}`
+      `${L('사인 진입 (R = 역행으로 되돌아 들어감)', 'sign ingresses (R = moving back while retrograde)')}: ${a.ingresses.map((x) => `${pt(x.body)} → ${sg(x.sign)} ${x.date}${x.retro ? ' R' : ''}${pastTag(x.date, f.asOf, locale)}`).join(' · ')}`
     )
   if (a.eclipses.length) {
     out.push(
@@ -466,7 +628,9 @@ export function formatYearReportFacts(f: YearReportFacts, locale: Locale = 'en')
             )
             .join('; ')
         : L('접촉 없음', 'none')
-      out.push(`  ${e.date} ${kind} ${sg(e.sign)} ${e.degree}°${house}: ${contacts}`)
+      out.push(
+        `  ${e.date}${pastTag(e.date, f.asOf, locale)} ${kind} ${sg(e.sign)} ${e.degree}°${house}: ${contacts}`
+      )
     }
   }
   out.push(

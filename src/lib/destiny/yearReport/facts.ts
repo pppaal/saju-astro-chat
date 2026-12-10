@@ -189,26 +189,20 @@ export interface YearReportFacts {
     previous: YearPillarRef & { startDate: string }
     /** 대상 연도의 음력 설(한국 음력 1월 1일) 양력 날짜. 표 밖이면 null. */
     lunarNewYear: string | null
+    /**
+     * 미국 달력 대부분이 적는 음력설(중국 음력 — UTC+8 기준 삭) 날짜. 한국 설날과 하루 다를 수
+     * 있다(2027: 중국·미국 2월 6일, 한국 2월 7일). 표 밖이면 null.
+     */
+    lunarNewYearUs: string | null
     relations: LuckRelation[]
   }
-  luck: {
-    list: Array<{ age: number; stem: string; branch: string }>
-    /** 1월 1일 ~ 다음 입춘 전날과 겹치는 대운 창(시간 순). */
-    inForce: Array<
-      YearPillarRef & {
-        startAge: number
-        startDate: string
-        endDate: string
-        relations: LuckRelation[]
-      }
-    >
-    /** 그 창 안에서 새 대운이 열리면 그 칸. */
-    startsInYear: (YearPillarRef & { startAge: number; startDate: string }) | null
-    /** 창 안에서 새 대운이 열리지 않으면 — 지금 대운 다음 칸(시작 날짜). */
-    nextAfter: (YearPillarRef & { startAge: number; startDate: string }) | null
-    /** 첫 대운 전이면 — 시작 나이와 그 날짜. */
-    preDaeun: { startsAtAge: number; firstStartDate: string | null } | null
-  }
+  luck: YearLuckFacts
+  /**
+   * 성별 기타/미입력 — 대운은 이분법 성별 규약에 따라 방향(순행/역행)이 갈리고, 기둥 자체가
+   * 달라진다. luck 은 앱 기본(male) 규약, luckAlt 는 다른 규약(female)으로 같은 창을 계산한 것.
+   * male/female 이면 null.
+   */
+  luckAlt: (YearLuckFacts & { convention: 'female'; startAlt: DaeunStartAlt | null }) | null
   months: Array<
     YearPillarRef & {
       /** 1 = 寅월(입춘) … 12 = 丑월(소한). */
@@ -224,6 +218,26 @@ export interface YearReportFacts {
   astro: YearAstroFacts | null
   /** 점성을 요청했는데 계산이 실패함. */
   degraded: boolean
+}
+
+/** 한 성별 규약으로 계산한 그 해의 대운 사실. */
+export interface YearLuckFacts {
+  list: Array<{ age: number; stem: string; branch: string }>
+  /** 1월 1일 ~ 다음 입춘 전날과 겹치는 대운 창(시간 순). */
+  inForce: Array<
+    YearPillarRef & {
+      startAge: number
+      startDate: string
+      endDate: string
+      relations: LuckRelation[]
+    }
+  >
+  /** 그 창 안에서 새 대운이 열리면 그 칸. */
+  startsInYear: (YearPillarRef & { startAge: number; startDate: string }) | null
+  /** 창 안에서 새 대운이 열리지 않으면 — 지금 대운 다음 칸(시작 날짜). */
+  nextAfter: (YearPillarRef & { startAge: number; startDate: string }) | null
+  /** 첫 대운 전이면 — 시작 나이와 그 날짜. */
+  preDaeun: { startsAtAge: number; firstStartDate: string | null } | null
 }
 
 export interface YearTransitEvent {
@@ -583,6 +597,96 @@ async function buildAstro(args: {
 /**
  * 신년 리포트 사실 — 순수 데이터(JSON 가능). 포매팅은 formatYearReportFacts.
  */
+/**
+ * 중국 음력설(정월 초하루, UTC+8 기준 삭) 양력 날짜 — 미국 달력 대부분이 "Lunar New Year"로 적는
+ * 날. 한국 설날(lunarToSolar, KST 기준)과는 삭이 15~16시 UTC 사이에 들면 하루 갈린다.
+ * 2027: 삭 2027-02-06T15:56Z → 베이징 2월 6일 23:56, 서울 2월 7일 00:56.
+ * 표 밖의 해는 null(리포트는 한국 설날만 적는다).
+ */
+const LUNAR_NEW_YEAR_CN: Readonly<Record<number, string>> = {
+  2026: '2026-02-17',
+  2027: '2027-02-06',
+  2028: '2028-01-26',
+}
+
+interface LuckArgs {
+  birth: { y: number; m: number; d: number }
+  skyFrom: string
+  coverEnd: string
+  natalSB: NatalStemBranchPillars
+  includeHour: boolean
+  voidBranches: string[]
+}
+
+/** 대운 목록(한 성별 규약) → 그 해 창의 대운 사실. */
+function luckFor(
+  list: Array<{ age: number; heavenlyStem: string; earthlyBranch: string }>,
+  a: LuckArgs
+): YearLuckFacts {
+  const { skyFrom, coverEnd } = a
+  const daeunSrc = {
+    input: { year: a.birth.y, month: a.birth.m, date: a.birth.d },
+    saju: {
+      daeun: list.map((d) => ({
+        startAge: d.age,
+        stem: d.heavenlyStem,
+        branch: d.earthlyBranch,
+      })),
+    },
+  }
+  const dws = daeunWindows(daeunSrc, { start: skyFrom, end: coverEnd })
+  const inForce = dws.map((w) => ({
+    stem: w.stem,
+    branch: w.branch,
+    startAge: w.startAge,
+    startDate: w.startDate,
+    endDate: w.endDate,
+    relations: relationsOf(a.natalSB, w, a.includeHour, a.voidBranches),
+  }))
+  const opening = dws.find((w) => w.startDate > skyFrom && w.startDate <= coverEnd)
+  const firstStart = daeunWindows(daeunSrc, {
+    start: skyFrom,
+    end: addDaysYmd(skyFrom, 120 * 366),
+  })[0]
+  const lastInForce = dws[dws.length - 1]
+  const nextAfterW =
+    !opening && lastInForce
+      ? daeunWindows(daeunSrc, {
+          start: addDaysYmd(lastInForce.endDate, 1),
+          end: addDaysYmd(lastInForce.endDate, 1),
+        })[0]
+      : undefined
+  // 첫 대운 전 — 1월 1일에 걸린 대운 창이 없다(창은 이어 붙어 있으므로 첫 창이 그 뒤에 연다).
+  const preDaeun =
+    dws.length === 0 || dws[0].startDate > skyFrom
+      ? {
+          startsAtAge: list[0]?.age ?? 0,
+          firstStartDate: firstStart?.startDate ?? null,
+        }
+      : null
+  return {
+    list: list.map((d) => ({ age: d.age, stem: d.heavenlyStem, branch: d.earthlyBranch })),
+    inForce,
+    startsInYear: opening
+      ? {
+          stem: opening.stem,
+          branch: opening.branch,
+          startAge: opening.startAge,
+          startDate: opening.startDate,
+        }
+      : null,
+    nextAfter: nextAfterW
+      ? {
+          stem: nextAfterW.stem,
+          branch: nextAfterW.branch,
+          startAge: nextAfterW.startAge,
+          startDate: nextAfterW.startDate,
+        }
+      : null,
+    preDaeun,
+  }
+}
+
 export async function buildYearReportFacts(
   input: YearReportInput,
   opts: YearReportOptions = {}
@@ -696,6 +800,7 @@ export async function buildYearReportFacts(
   const lunarNewYear = lny.ok
     ? `${lny.solar.year}-${pad2(lny.solar.month)}-${pad2(lny.solar.day)}`
     : null
+  const lunarNewYearUs = LUNAR_NEW_YEAR_CN[targetYear] ?? null
 
   // 사주년 창 — 1월 1일부터 다음 입춘 날짜까지(그 날 포함). 대운·하늘 창이 같은 축을 본다.
   const skyFrom = `${targetYear}-01-01`
@@ -704,45 +809,48 @@ export async function buildYearReportFacts(
 
   // ── 대운 ──
   const [bY, bM, bD] = input.birthDate.split('-').map(Number)
-  const daeunSrc = {
-    input: { year: bY, month: bM, date: bD },
-    saju: {
-      daeun: facts.daeun.list.map((d) => ({
-        startAge: d.age,
-        stem: d.heavenlyStem,
-        branch: d.earthlyBranch,
-      })),
-    },
+  const luckArgs = {
+    birth: { y: bY, m: bM, d: bD },
+    skyFrom,
+    coverEnd,
+    natalSB,
+    includeHour,
+    voidBranches,
   }
-  const dws = daeunWindows(daeunSrc, { start: skyFrom, end: coverEnd })
-  const inForce = dws.map((w) => ({
-    stem: w.stem,
-    branch: w.branch,
-    startAge: w.startAge,
-    startDate: w.startDate,
-    endDate: w.endDate,
-    relations: relationsOf(natalSB, w, includeHour, voidBranches),
-  }))
-  const opening = dws.find((w) => w.startDate > skyFrom && w.startDate <= coverEnd)
-  const firstStart = daeunWindows(daeunSrc, {
-    start: skyFrom,
-    end: addDaysYmd(skyFrom, 120 * 366),
-  })[0]
-  const lastInForce = dws[dws.length - 1]
-  const nextAfterW =
-    !opening && lastInForce
-      ? daeunWindows(daeunSrc, {
-          start: addDaysYmd(lastInForce.endDate, 1),
-          end: addDaysYmd(lastInForce.endDate, 1),
-        })[0]
-      : undefined
-  // 첫 대운 전 — 1월 1일에 걸린 대운 창이 없다(창은 이어 붙어 있으므로 첫 창이 그 뒤에 연다).
-  const preDaeun =
-    dws.length === 0 || dws[0].startDate > skyFrom
-      ? {
-          startsAtAge: facts.daeun.list[0]?.age ?? 0,
-          firstStartDate: firstStart?.startDate ?? null,
-        }
+  const luck = luckFor(facts.daeun.list, luckArgs)
+  // 성별 기타/미입력 — 다른 규약(female)의 대운도 같은 창으로(기둥 자체가 달라진다).
+  const luckAlt =
+    gender === 'other'
+      ? (() => {
+          const alt = collectSajuFacts({
+            birthDate: input.birthDate,
+            birthTime: anchor.time,
+            birthTimeUnknown: timeUnknown,
+            gender: 'female',
+            timezone: birthTz,
+            longitude,
+            now,
+          })
+          const altStability = timeUnknown
+            ? (() => {
+                try {
+                  return natalPillarStability({
+                    birthDate: input.birthDate,
+                    gender: 'female',
+                    timeZone: birthTz,
+                    longitude,
+                  })
+                } catch {
+                  return null
+                }
+              })()
+            : null
+          return {
+            ...luckFor(alt.daeun.list, luckArgs),
+            convention: 'female' as const,
+            startAlt: altStability?.daeunStartAge ?? null,
+          }
+        })()
       : null
 
   // ── 12 월주 ──
@@ -851,33 +959,11 @@ export async function buildYearReportFacts(
       next: { stem: nextW.stem, branch: nextW.branch },
       previous: { stem: prevW.stem, branch: prevW.branch, startDate: prevW.startDate },
       lunarNewYear,
+      lunarNewYearUs,
       relations: relationsOf(natalSB, yearPillar, includeHour, voidBranches),
     },
-    luck: {
-      list: facts.daeun.list.map((d) => ({
-        age: d.age,
-        stem: d.heavenlyStem,
-        branch: d.earthlyBranch,
-      })),
-      inForce,
-      startsInYear: opening
-        ? {
-            stem: opening.stem,
-            branch: opening.branch,
-            startAge: opening.startAge,
-            startDate: opening.startDate,
-          }
-        : null,
-      nextAfter: nextAfterW
-        ? {
-            stem: nextAfterW.stem,
-            branch: nextAfterW.branch,
-            startAge: nextAfterW.startAge,
-            startDate: nextAfterW.startDate,
-          }
-        : null,
-      preDaeun,
-    },
+    luck,
+    luckAlt,
     months,
     astro,
     degraded,

@@ -2,12 +2,17 @@
  * 신년 리포트 설정 — 기능 플래그는 기본 꺼짐, 가격은 CREDIT_COSTS 한 줄에서만 온다.
  */
 import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import {
   isYearReportEnabled,
+  YEAR_REPORT_LENGTH,
   YEAR_REPORT_PRICE_CREDITS,
   YEAR_REPORT_TARGET_YEAR,
+  yearReportLengthLabel,
 } from '@/lib/destiny/yearReport/config'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
+import { buildYearReportSystemPrompt } from '@/lib/prompts/yearReportPrompt'
 
 describe('year report config', () => {
   it('is off unless YEAR_REPORT_2027 is "on"', () => {
@@ -30,5 +35,22 @@ describe('year report config', () => {
 
   it('targets the 2027 saju year', () => {
     expect(YEAR_REPORT_TARGET_YEAR).toBe(2027)
+  })
+
+  it('one length target feeds the prompt and the purchase copy (no drifting numbers)', () => {
+    expect(YEAR_REPORT_LENGTH.en).toMatchObject({ min: 1600, max: 2000, unit: 'words' })
+    expect(yearReportLengthLabel('en')).toBe('1,600–2,000')
+    expect(yearReportLengthLabel('ko')).toBe('4,000~5,500')
+    expect(buildYearReportSystemPrompt('en')).toContain(`${yearReportLengthLabel('en')} words`)
+    expect(buildYearReportSystemPrompt('ko')).toContain(`${yearReportLengthLabel('ko')}자`)
+    const cta = readFileSync(join(process.cwd(), 'src/app/2027/UnlockYearReport.tsx'), 'utf-8')
+    expect(cta).not.toMatch(/2,500/)
+  })
+
+  it('the paid route ships the Swiss Ephemeris addon and ephe files (output tracing)', () => {
+    const cfg = readFileSync(join(process.cwd(), 'next.config.ts'), 'utf-8')
+    const entry = cfg.match(/'\/app\/api\/year-report':\s*\[([^\]]*)\]/)
+    expect(entry?.[1]).toContain('swisseph/build/Release')
+    expect(entry?.[1]).toContain('public/ephe')
   })
 })

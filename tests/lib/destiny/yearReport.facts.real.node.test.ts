@@ -139,13 +139,85 @@ describe('buildYearReportFacts — saju (no ephemeris)', () => {
     expect(txt).not.toMatch(/\bhour\b.*(combine|clash|union|punishment|harm|break)/)
   })
 
-  it('gender other uses the default luck convention and drops the partner-star line', async () => {
-    const f = await buildYearReportFacts({ ...A, gender: 'other' }, { now: NOW, astro: false })
+  it('gender other: both luck conventions are listed (the pillars differ, not only the dates)', async () => {
+    const C: Input = {
+      birthDate: '2000-07-21',
+      birthTime: '08:05',
+      gender: 'other',
+      latitude: 40.7128,
+      longitude: -74.006,
+      timezone: 'America/New_York',
+      userTimezone: 'America/New_York',
+    }
+    const f = await buildYearReportFacts(C, { now: NOW, astro: false })
     expect(f.meta.gender).toBe('other')
     expect(f.meta.luckConvention).toBe('male')
+    expect(f.luck.inForce.map((d) => `${d.stem}${d.branch}`)).toEqual(['丙戌'])
+    expect(f.luckAlt?.convention).toBe('female')
+    expect(f.luckAlt?.inForce.map((d) => `${d.stem}${d.branch}`)).toEqual(['庚辰'])
     const txt = formatYearReportFacts(f, 'en')
     expect(txt).toContain('# Gender other/not given')
+    expect(txt).toContain('changes the luck-cycle pillars themselves')
+    expect(txt).toContain("reading A — the app's default (male) convention:")
+    expect(txt).toContain('reading B — female convention:')
+    expect(txt).toMatch(/daeun in force on 2027-01-01: 丙戌 ages 25~34/)
+    expect(txt).toMatch(/daeun in force on 2027-01-01: 庚辰 ages 24~33/)
     expect(txt).not.toContain('partner star')
+    const ko = formatYearReportFacts(f, 'ko')
+    expect(ko).toContain('# 성별 기타/미입력')
+    expect(ko).toContain('읽기 B — 여성 규약:')
+    // 성별을 알면 다른 규약은 계산하지 않는다.
+    expect((await buildYearReportFacts(A, { now: NOW, astro: false })).luckAlt).toBeNull()
+  })
+
+  it('luck-cycle timing is printed as an age and a year range, never as an exact day', async () => {
+    const f = await buildYearReportFacts(A, { now: NOW, astro: false })
+    const txt = formatYearReportFacts(f, 'en')
+    expect(txt).toContain('daeun in force on 2027-01-01: 癸亥 ages 32~41 (since ≈2026–2027)')
+    expect(txt).toContain('next 壬戌 from age 42 (≈2036–2037)')
+    expect(txt).not.toContain('2026-03-12')
+    expect(txt).not.toContain('2036-03-12')
+  })
+
+  it('time unknown and the start age depends on it → luck timing is marked conditional', async () => {
+    const f = await buildYearReportFacts(
+      {
+        birthDate: '1966-04-05',
+        birthTimeUnknown: true,
+        gender: 'female',
+        latitude: 40.7128,
+        longitude: -74.006,
+        timezone: 'America/New_York',
+        userTimezone: 'America/New_York',
+      },
+      { now: NOW, astro: false }
+    )
+    expect(f.saju.daeunStartAlt).not.toBeNull()
+    const en = formatYearReportFacts(f, 'en')
+    expect(en).toContain('# luck-cycle timing depends on the birth time')
+    expect(en).toMatch(/new daeun around now: 乙酉 from age 61 \(≈2027–2028 — may open/)
+    expect(en).not.toMatch(/new daeun[^\n]*2027-04-05/)
+    expect(formatYearReportFacts(f, 'ko')).toContain('# 대운의 때가 출생 시각에 달림')
+  })
+
+  it('both Lunar New Year dates (US calendars and Korean Seollal) and the yongsin roles of the year', async () => {
+    const f = await buildYearReportFacts(A, { now: NOW, astro: false })
+    expect(f.year.lunarNewYearUs).toBe('2027-02-06')
+    const txt = formatYearReportFacts(f, 'en')
+    expect(txt).toContain(
+      'not the saju new year: calendar 2027-01-01; Lunar New Year on most US calendars (Chinese lunar calendar) 2027-02-06; Seollal (Korean Lunar New Year) 2027-02-07'
+    )
+    expect(txt).toMatch(
+      /丁未 elements vs the yongsin line: stem 丁 Fire → [^·]+ · branch 未 Earth → /
+    )
+  })
+
+  it('each month carries saju signal counts, and the engine picks lean-in / go-slow months', async () => {
+    const f = await buildYearReportFacts(A, { now: NOW, astro: false })
+    const txt = formatYearReportFacts(f, 'en')
+    expect(txt.match(/^ {4}signals: saju friction \d+ · cooperative \d+$/gm)).toHaveLength(12)
+    expect(txt).toMatch(/^engine picks: lean in M\d+, M\d+, M\d+ · go slow M\d+, M\d+$/m)
+    expect(txt).toMatch(/^saju-quiet months \(friction 0 — no sky facts this time\): /m)
   })
 
   it('targetYear moves the whole frame (2028 = 戊申)', async () => {
