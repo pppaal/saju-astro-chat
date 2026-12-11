@@ -69,8 +69,9 @@ async function dismissConsent(page: Page) {
   }
 }
 
-const grid = (page: Page) => page.locator('section[aria-labelledby="fc-mtitle"]')
-const title = (page: Page) => page.locator('#fc-mtitle')
+// `:visible` skips the hidden copy React can hold for a moment while the first cold response streams.
+const grid = (page: Page) => page.locator('section[aria-labelledby="fc-mtitle"]:visible')
+const title = (page: Page) => page.locator('#fc-mtitle:visible')
 
 async function openPreview(page: Page) {
   await prepare(page)
@@ -141,7 +142,10 @@ test.describe('Fortune calendar v2', () => {
       expect(sb!.y, 'sheet does not start at the top edge').toBeGreaterThan(0)
       // The page behind is inert and does not scroll.
       expect(await page.evaluate(() => document.body.style.overflow)).toBe('hidden')
-      expect(await page.locator('main').evaluate((el) => (el as HTMLElement).inert)).toBe(true)
+      // The calendar's own <main> (inside the layout's main#main-content) is inert.
+      expect(await title(page).evaluate((el) => (el.closest('main') as HTMLElement).inert)).toBe(
+        true
+      )
 
       await page.keyboard.press('Escape')
       await expect(sheet).toBeHidden()
