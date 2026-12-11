@@ -738,15 +738,17 @@ export function deriveDayActions(args: {
   const seed = args.seed ?? 0
   const bias = bandBias(args.scoreBand)
 
-  // band 선두 행동 1개(seed 회전) + 십신 do 2개(밴드 편향 회전) = do 3개.
+  // 십신 do 2개(밴드 편향 회전) + band 행동 1개(seed 회전) = do 3개. 그날 주제(십신)가 먼저
+  // 온다(v21): 예전엔 band 줄('작은 일 세 개 끝내기' 등 3줄)이 124일 중 93일 맨 앞이라 날마다
+  // 같은 첫 줄이었다(cal3 clarity).
   const lead = pickBySeed(
     BAND_LEAD[args.scoreBand],
     seed,
     hashStringToInt('lead:' + args.scoreBand)
   )
   const dos = pickDistinct(sib.do, seed, hashStringToInt('do:' + key), 2, bias)
-  const doKo = [lead.ko, dos[0].ko, dos[1].ko]
-  const doEn = [lead.en, dos[0].en, dos[1].en]
+  const doKo = [dos[0].ko, dos[1].ko, lead.ko]
+  const doEn = [dos[0].en, dos[1].en, lead.en]
 
   // 십신 avoid 2개(밴드 편향 회전) + (low band 공통 1개, seed 회전).
   const avoids = pickDistinct(sib.avoid, seed, hashStringToInt('avoid:' + key), 2, bias)
