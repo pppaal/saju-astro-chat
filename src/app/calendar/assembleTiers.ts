@@ -22,6 +22,8 @@ import { deriveMonthSummary } from '@/lib/calendar-engine/derivers/monthSummary'
 import { reconcileMonthTone } from '@/lib/calendar-engine/derivers/reconcile'
 import { personSeed } from '@/lib/calendar-engine/derivers/personSeed'
 import { deriveLayeredScores } from '@/lib/calendar-engine/derivers/layeredScore'
+import { dayCrossNatalOf, dayCrossOfCell } from '@/lib/calendar-engine/plain/dayCrossOfCell'
+import type { DayCross } from '@/lib/calendar-engine/plain/dayCross'
 import { pickMonthActionDates } from '@/lib/calendar-engine/derivers/upcomingDays'
 import { pillarsForLocalDate } from '@/lib/calendar-engine/periodPillars'
 import { toGanji } from '@/components/calendar/adapters/shared'
@@ -418,16 +420,21 @@ export async function assembleTiers(args: AssembleTiersInput): Promise<Assembled
       oneLineEn: string
       tone: 'positive' | 'mixed' | 'caution'
       flavor: 'volatile' | 'flat'
+      cross: DayCross | null
     }
   >()
+  // day cross v2 — 그날 사실(dayFacts) × 그날 판정(같은 톤·같은 점수·같은 상위 기여 신호).
+  const crossNatal = dayCrossNatalOf(natal)
   for (const c of monthCells) {
     const iso = c.datetime.slice(0, 10)
-    const u = reconcileCellOneLine(c, layered.daily.get(iso)?.score)
+    const score = layered.daily.get(iso)?.score
+    const u = reconcileCellOneLine(c, score)
     oneLineByDs.set(c.datetime.slice(5, 10), {
       oneLine: u.oneLine,
       oneLineEn: u.oneLineEn,
       tone: u.dayTone.tone,
       flavor: u.dayTone.flavor,
+      cross: dayCrossOfCell(c, crossNatal, layered.rates, u.dayTone.tone, score ?? 50),
     })
   }
   for (const cell of month.calendar) {
@@ -437,6 +444,7 @@ export async function assembleTiers(args: AssembleTiersInput): Promise<Assembled
       cell.oneLineEn = u.oneLineEn
       cell.tone = u.tone
       cell.flavor = u.flavor
+      if (u.cross) cell.cross = u.cross
     }
   }
 

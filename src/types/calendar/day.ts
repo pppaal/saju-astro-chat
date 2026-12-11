@@ -8,6 +8,7 @@
 // 백엔드 CalendarCell (한 datetime 의 signals[] + derivedScore + matched
 // patterns) 가 그대로 매핑.
 
+import type { DayCross } from '@/lib/calendar-engine/plain/dayCross'
 import type {
   Ganji,
   TaggedNarrative,
@@ -171,6 +172,11 @@ export interface DestinyIljinHeader {
   oneLineEn?: string
   /** 활성 신호 총 개수. */
   totalSignals: number
+  /**
+   * 그날의 사주 × 점성 한 줄(day cross v2) — 월 그리드 셀의 cross 와 같은 소스(월 셀 ·
+   * 같은 톤·점수). 문구는 renderDayCross. 셀에 dayFacts 가 없으면 생략.
+   */
+  cross?: DayCross
 }
 
 // ============================================================================

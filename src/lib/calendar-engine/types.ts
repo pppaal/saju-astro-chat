@@ -1,4 +1,5 @@
 import type { FiveElement, SibsinKind } from '@/lib/saju/types'
+import type { DayFacts } from './dayFacts'
 
 type SignalSource = 'saju' | 'astro'
 
@@ -144,6 +145,11 @@ export interface CalendarCell {
   cautions: string[] // 상위 3~5개 주의 사유 텍스트 (KO, topReasons mirror)
   topReasonsEn?: string[] // 우호 사유 (EN)
   cautionsEn?: string[] // 주의 사유 (EN)
+  /**
+   * 하루의 사실 — 그날 일주 × 본명 관계, 그날 십성, 그 현지 날짜 안에서 정확한 빠른 천체 접촉.
+   * 일 단위 빌드에만 붙는다(dayFacts.ts). day cross v2(plain/dayCross.ts)의 입력.
+   */
+  dayFacts?: DayFacts
 }
 
 export interface SignalPattern {

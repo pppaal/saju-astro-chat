@@ -9,6 +9,7 @@
 import type { Ganji, TaggedNarrative, SibsinKind } from './shared'
 import type { MonthVerdict } from '@/lib/calendar-engine/derivers/reconcile'
 import type { EvidenceRung } from '@/lib/calendar-engine/derivers/evidenceLadder'
+import type { DayCross } from '@/lib/calendar-engine/plain/dayCross'
 
 // ============================================================================
 // 응용 격국 패턴 — 한 달 동안 며칠 활성됐는가 (Phase B 보강).
@@ -137,6 +138,12 @@ export interface DestinyCalendarCell {
    * 과 같은 축(감사 ai-text-01).
    */
   flavor?: 'volatile' | 'flat'
+  /**
+   * 그날의 사주 × 점성 한 줄(day cross v2) — *그날 사실*만(그날 일주 × 본명 기둥, 그 현지
+   * 날짜 안에서 정확한 빠른 천체 접촉). 구조만 싣고 문구는 renderDayCross 가 읽을 때 만든다.
+   * 셀에 dayFacts 가 없으면(옛 캐시) 생략.
+   */
+  cross?: DayCross
 }
 
 // ============================================================================

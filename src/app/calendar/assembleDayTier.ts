@@ -30,6 +30,7 @@ import { reconcileCellOneLine } from '@/components/calendar/adapters/toDay'
 import { buildHourCrossings } from '@/components/calendar/adapters/toHourCrossings'
 import { buildHourMoon } from '@/components/calendar/adapters/toHourMoon'
 import { crossKeys, stripCrossPair, PLANET_EN_FROM_KO } from './crossPair'
+import { dayCrossNatalOf, dayCrossOfCell } from '@/lib/calendar-engine/plain/dayCrossOfCell'
 
 import type { NatalContext } from '@/lib/calendar-engine/context/types'
 import type { CalendarCell } from '@/lib/calendar-engine/types'
@@ -192,6 +193,17 @@ export async function assembleDayTier(input: AssembleDayTierInput): Promise<Dest
   const unified = monthPopCell
     ? reconcileCellOneLine(monthPopCell, layered.daily.get(targetDayIso)?.score)
     : null
+  // day cross v2 — 월 그리드 셀의 cross 와 같은 입력(월 셀 · 같은 톤 · 같은 점수 · 같은 희소도).
+  const dayCross =
+    monthPopCell && unified
+      ? dayCrossOfCell(
+          monthPopCell,
+          dayCrossNatalOf(natal),
+          layered.rates,
+          unified.dayTone.tone,
+          layered.daily.get(targetDayIso)?.score ?? 50
+        )
+      : null
 
   const advanced = natal.saju.analyses
   const statusResult = advanced?.geokguk?.statusResult
@@ -333,6 +345,7 @@ export async function assembleDayTier(input: AssembleDayTierInput): Promise<Dest
     oneLine: unified?.oneLine ?? dayAdapter.oneLine,
     oneLineEn: unified?.oneLineEn ?? dayAdapter.oneLineEn,
     totalSignals: dayAdapter.totalSignals,
+    ...(dayCross ? { cross: dayCross } : {}),
     signals: daySajuSignals,
     transits: dayTransits,
     crossSignals: dayCrossSignals,

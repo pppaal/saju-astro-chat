@@ -9,6 +9,7 @@ import type {
 import type { NatalContext } from './context/types'
 import { createCache } from './cache'
 import { STATIC_NATAL_KINDS } from './signalTaxonomy'
+import { attachDayFacts } from './dayFacts'
 
 // 등록된 extractor — 새 추출기 추가 시 여기 import + getRegisteredExtractors에 push
 import sajuShinsalExtractor from './extractors/saju-shinsal'
@@ -93,7 +94,12 @@ export async function buildCalendar(
   allSignals.push(...extractCrossActivations(allSignals))
 
   // 3) 시점별 그룹핑 + derivers
-  return groupIntoCells(allSignals, range, options)
+  const cells = groupIntoCells(allSignals, range, options)
+
+  // 4) 하루의 사실(day cross v2 입력) — 일 단위 빌드만. 그날 일주 × 본명 관계와 그 현지 날짜 안의
+  //    정확한 빠른 천체 접촉. 천체력은 묶음 전체에 한 번(~수십 ms/월).
+  if (range.granularity === 'day') attachDayFacts(natal, cells)
+  return cells
 }
 
 /**
