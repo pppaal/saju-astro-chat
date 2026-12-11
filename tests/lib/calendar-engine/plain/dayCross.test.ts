@@ -3,7 +3,12 @@
  * 실제 사람·실제 천체력 골든은 tests/golden/dayCross.golden.test.ts.
  */
 import { describe, it, expect } from 'vitest'
-import { buildDayCross, type DayCrossNatal } from '@/lib/calendar-engine/plain/dayCross'
+import {
+  AREAS,
+  buildDayCross,
+  dayAreaEvidence,
+  type DayCrossNatal,
+} from '@/lib/calendar-engine/plain/dayCross'
 import type { DayFacts } from '@/lib/calendar-engine/dayFacts'
 import type { ExactContact } from '@/lib/calendar-engine/exactContacts'
 import type { LuckRelation } from '@/lib/saju/currentUnse'
@@ -227,5 +232,42 @@ describe('buildDayCross', () => {
       ],
     })
     expect(run(f, 'caution')).toEqual(run(f, 'caution'))
+  })
+})
+
+describe('dayAreaEvidence — day-scale five-area evidence (v21)', () => {
+  it('sums the day facts per area, saju and sky apart, in the five-area order', () => {
+    const f = facts({
+      relations: [rel('지지충', 'month', '申', '寅')],
+      tenGodPolarity: 2,
+      contacts: [contact('MC', 'square', -2)],
+    })
+    const rows = dayAreaEvidence({ facts: f, natal: NATAL })
+    const work = rows.find((r) => r.area === 'work')!
+    expect(work.saju).toBeLessThan(0)
+    expect(work.sky).toBeLessThan(0)
+    expect(work.net).toBe(-1)
+    // 정인 day (+2) adds positive saju evidence to the ten god's area.
+    expect(rows.some((r) => r.area !== 'work' && r.saju > 0)).toBe(true)
+    const order = rows.map((r) => AREAS.indexOf(r.area))
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+    expect(rows.every((r) => AREAS.includes(r.area))).toBe(true)
+  })
+
+  it('rides on the day cross, and is left out when the day has no evidence', () => {
+    const x = run(
+      facts({
+        relations: [rel('지지충', 'month', '申', '寅')],
+        contacts: [contact('MC', 'square', -2)],
+      }),
+      'caution'
+    )
+    expect(x.areas?.find((r) => r.area === 'work')?.net).toBe(-1)
+    expect(run(facts(), 'mixed').areas).toBeUndefined()
+  })
+
+  it('does not depend on the grade (tone and score are not inputs)', () => {
+    const f = facts({ relations: [rel('지지충', 'day', '寅', '申')], tenGodPolarity: -2 })
+    expect(run(f, 'positive').areas).toEqual(run(f, 'caution').areas)
   })
 })

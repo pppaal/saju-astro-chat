@@ -76,6 +76,8 @@ function birthOf(id: string) {
 }
 
 const got = new Map<string, Got>()
+/** v21 invariants on the real month cells (layer by real window length, time-unknown Moon). */
+const cellIssues: string[] = []
 
 describeRealEphemeris('day cross v2 golden (5 synthetic people x 2 months)', () => {
   beforeAll(async () => {
@@ -96,6 +98,23 @@ describeRealEphemeris('day cross v2 golden (5 synthetic people x 2 months)', () 
           { includeEvidence: false }
         )
         const layered = deriveLayeredScores(cells)
+        const timeUnknown = natal.saju.timeUnknown === true
+        for (const c of cells) {
+          for (const s of c.signals) {
+            const tag = `${id} ${c.datetime.slice(0, 10)} ${s.id}`
+            if (s.id.startsWith('astro.transit.')) {
+              const [planet, point] = s.id.slice('astro.transit.'.length).split('|')
+              if ((s.layer === 'daily') !== (planet === 'Moon')) cellIssues.push(`layer ${tag}`)
+              if (timeUnknown && point === 'Moon') cellIssues.push(`natal Moon ${tag}`)
+            }
+            if (s.id.startsWith('astro.arabic-part.')) {
+              const planet = s.id.split('.')[3]
+              if ((s.layer === 'daily') !== (planet === 'Moon')) cellIssues.push(`lot ${tag}`)
+            }
+            if (s.kind === 'zodiacal-releasing' && s.layer === 'daily') cellIssues.push(`zr ${tag}`)
+            if (s.kind === 'moon-phase' && s.polarity !== 0) cellIssues.push(`phase ${tag}`)
+          }
+        }
         for (const c of cells) {
           const date = c.datetime.slice(0, 10)
           const score = layered.daily.get(date)?.score ?? 50
@@ -124,6 +143,10 @@ describeRealEphemeris('day cross v2 golden (5 synthetic people x 2 months)', () 
   it('covers every reference day', () => {
     expect(got.size).toBe(golden.rows.length)
     for (const row of golden.rows) expect(got.has(`${row.person}|${row.date}`)).toBe(true)
+  })
+
+  it('only Moon transits and Moon lot contacts are daily; no ZR day layer; phases carry no sign', () => {
+    expect(cellIssues).toEqual([])
   })
 
   it('grade and tone are the ones the reference was fed', () => {

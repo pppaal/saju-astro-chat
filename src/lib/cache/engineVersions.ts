@@ -132,7 +132,17 @@ export { SAJU_ENGINE_VERSION }
 //     최대식 UTC 날짜를 그대로 써서 서울·시드니에선 하루 이르게 떴다). foundation Eclipse 에
 //     peakUtc 가 실리고, 식 신호의 active 창·detail 이 바뀌어 월 셀·포커스 1일 셀에 구워지므로 bump.
 //     운명상담사 컨텍스트 키는 ENGINE_VERSION_TAG 로 따라온다.
-export const CALENDAR_ENGINE_VERSION = 'v20'
+// v21: 하루 판정을 그날 사실로(cal3 cross-v2-spec · correctness · clarity, 2026-12). 셀에 그날 사실
+//     (dayFacts — 일주 × 본명 관계, 그날 십성, 그 현지 날짜 안에서 정확한 빠른 천체 접촉)이 붙고,
+//     일 등급 보정 A+B+C(기신 오행을 만드는 합은 −|p| + 해석문 한 문장, 간지 흐름 줄은 용신 부호·
+//     중립이면 없음, 일 점수 top-8 의 신살은 하나까지). 트랜짓 층은 실제 창 길이로(달만 daily),
+//     ZR L3·느린 행성 로트 접촉도 daily 아님. 출생시각 미상이면 본명 달로 가는 트랜짓을 뺀다.
+//     달 위상은 정확한 경계 순간의 현지 날짜(lunations.ts, 극성 0). 일식 문구가 어스펙트를 그대로
+//     말하고 '~6개월' 약속을 지웠다. 교차 매핑 meaning 의 돈·건강·법·안전 단정을 경향 문구로.
+//     큰 날의 양 체계 수렴은 그날의 하늘 사건이 있어야 한다(convergence). 셀 모양·문구·점수가
+//     바뀌어 월 셀·포커스 1일 셀에 구워지므로 bump. 운명상담사 컨텍스트 키는 ENGINE_VERSION_TAG 로
+//     따라온다.
+export const CALENDAR_ENGINE_VERSION = 'v21'
 
 /**
  * 본명 차트 Redis 캐시(CacheKeys.natalChart, `natal:v${N}:…`).
@@ -160,7 +170,7 @@ export const HELLENISTIC_CACHE_VERSION = 2
 
 /**
  * 엔진 버전 묶음 태그 — 여러 엔진 결과를 함께 캐시하는 키에 넣는다.
- * 예: 's6.cv20.n3.t3.h2'(현재 값). 어느 값이 올라가도 태그가 바뀐다.
+ * 예: 's6.cv21.n3.t3.h2'(현재 값). 어느 값이 올라가도 태그가 바뀐다.
  */
 export const ENGINE_VERSION_TAG = [
   `s${SAJU_ENGINE_VERSION}`,

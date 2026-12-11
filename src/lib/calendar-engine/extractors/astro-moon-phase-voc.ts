@@ -1,13 +1,10 @@
-import {
-  checkVoidOfCourse,
-  getMoonPhase,
-  getMoonPhaseName,
-} from '@/lib/astrology/foundation/electional'
+import { checkVoidOfCourse, getMoonPhaseName } from '@/lib/astrology/foundation/electional'
 import type { Chart } from '@/lib/astrology/foundation/types'
 import type { ActiveSignal, ExtractorContext, SignalExtractor, Polarity } from '../types'
 import { getCachedTransitChart } from '../ephe-cache'
 import { getDateComponentsInTimezone } from '@/lib/datetime/timezone'
 import { noonPlanetPosition, rangeDays, shiftDay } from './shared/noonRuns'
+import { phaseBoundaries } from '../lunations'
 
 /**
  * 달 위상(Moon Phase) + 보이드 오브 코스(Void of Course) 추출기.
@@ -15,25 +12,25 @@ import { noonPlanetPosition, rangeDays, shiftDay } from './shared/noonRuns'
  * (구 astro-planetary-hour — 실제 행성시를 계산하지 않아 이름을 바로잡음.
  *  진짜 행성시(Chaldean order)는 'planetary-hour' kind 로 추후 별도 구현.)
  *
- * 매일 정오(natal TZ) 트랜짓 차트 1개로:
- *  - 달 위상 분류 (삭/상현/보름/하현) — 위상 변경 시점에 monthly 신호 (kind: moon-phase)
- *  - 그날 VoC 여부 — daily 신호 (kind: void-of-course; timing-void-of-course-moon 룰이 사용)
+ *  - 달 위상 (8단계) — 이각이 45° 배수를 지나는 *정확한 순간*의 현지 날짜에 시작하는 monthly
+ *    신호(kind: moon-phase, lunations.ts). 삭·망 표시가 실제 삭·망 날짜에 놓인다(v21).
+ *  - 그날 VoC 여부 — 매일 정오(natal TZ) 트랜짓 차트로 daily 신호 (kind: void-of-course;
+ *    timing-void-of-course-moon 룰이 사용)
  *
  * VoC 판정(checkVoidOfCourse, 재감사 AC-4): 애스펙트 대상은 태양~명왕성(노드 제외), 위치는
  * 정오에 얼리지 않고 진입까지 실제로 움직이며, 끝은 달의 실제 사인 진입(이분법, 1초).
  *
  * 주의(알려진 한계):
- *  - 위상/VoC 는 정오 1회 샘플 — 그 날 정오에 보이드인지를 본다(보이드가 정오 뒤에
+ *  - VoC 는 정오 1회 샘플 — 그 날 정오에 보이드인지를 본다(보이드가 정오 뒤에
  *    시작하는 날은 신호가 없다).
- *  - PHASE_POLARITY 키가 snake_case getMoonPhase 결과(new_moon 등)와
- *    불일치(camelCase)라 달 위상 polarity 는 현재 항상 0(사실상 비활성).
- *    의도적으로 점수에 반영하려면 키를 맞춰야 함 — 지금은 VoC 만 실효.
+ *  - 달 위상 polarity 는 0 이다(점수·톤에 넣지 않는 배경). 예전 PHASE_POLARITY 표는 키가
+ *    snake_case 위상 이름과 어긋나 한 번도 쓰이지 않았고, 'full moon = 나쁨' 같은 고정 부호는
+ *    근거가 약해 지웠다.
  *
  * 활성 윈도우:
- *  - Moon Phase: 그 단계 동안 (보통 3~4일) — 첫 정오가 그 위상인 날 00:00 ~ 마지막 날
- *    23:59:59.999. 범위 가장자리의 위상은 천체력으로 범위 밖까지 이어 진짜 시작·끝을
- *    찾는다(엔진 감사 X1). 예전엔 범위 안에서 위상이 *바뀔 때만* 신호를 내, 1일 빌드엔
- *    위상 신호가 없고 월 빌드도 마지막 위상을 빠뜨렸다.
+ *  - Moon Phase: 그 위상 경계 순간의 현지 날짜 00:00 ~ 다음 경계 순간의 현지 날짜 직전
+ *    (…T23:59:59.999Z). 경계는 범위 밖까지 찾아 범위 가장자리 위상도 진짜 시작·끝을 갖는다
+ *    (범위 불변, 엔진 감사 X1). 삭·상현·망·하현의 peak 는 그 정확한 순간(떠 있는 현지 키).
  *  - VoC: 그 날 00:00(명목) ~ 달의 다음 sign 진입. 진입 = checkVoidOfCourse 의 voidEndTime
  *    (실제 진입 instant)을 현지 벽시계로 옮긴 떠 있는 키(YYYY-MM-DDTHH:mm:ssZ = 현지 시각).
  *    예전엔 hoursRemaining 을 `${day}T00:00Z` 에 더해, 정오에서 잰 시간을 자정에 붙인 셈이라
@@ -42,7 +39,7 @@ import { noonPlanetPosition, rangeDays, shiftDay } from './shared/noonRuns'
  *    범위에 닿으면 낸다(범위 불변, 엔진 감사 X1).
  */
 
-/** 위상 run 을 범위 밖으로 찾을 때의 상한(일) — 한 위상은 길어야 ~5일. */
+/** 위상 경계를 범위 밖으로 찾는 여유(일) — 한 위상은 길어야 ~5일, 존 오프셋 ±1일. */
 const PHASE_SCAN_CAP_DAYS = 10
 
 /**
@@ -94,17 +91,6 @@ const PHASE_MEANING_EN: Record<string, string> = {
   waning_crescent: 'resting and preparing what comes next — good for rest and reflection',
 }
 
-const PHASE_POLARITY: Record<string, -1 | 0 | 1> = {
-  newMoon: 1, // 시작에 좋음
-  waxingCrescent: 1,
-  firstQuarter: 0,
-  waxingGibbous: 1,
-  fullMoon: -1, // 절정·과부하·관계 폭발
-  waningGibbous: 0,
-  lastQuarter: 0,
-  waningCrescent: 0,
-}
-
 const astroMoonPhaseVocExtractor: SignalExtractor = {
   source: 'astro',
   kind: ['moon-phase', 'void-of-course'],
@@ -114,19 +100,6 @@ const astroMoonPhaseVocExtractor: SignalExtractor = {
     const start = new Date(range.start)
     const end = new Date(range.end)
     const timeZone = natal.astro.location.timeZone
-
-    // 날짜별 정오 위상 — 범위 안은 차트, 범위 밖은 같은 계산의 단일 행성 위치.
-    const phaseByDay = new Map<string, string>()
-    const phaseOn = (dayIso: string): string | null => {
-      const known = phaseByDay.get(dayIso)
-      if (known) return known
-      const sun = noonPlanetPosition('Sun', dayIso, timeZone)
-      const moon = noonPlanetPosition('Moon', dayIso, timeZone)
-      if (!sun || !moon) return null
-      const phase = getMoonPhase(sun.longitude, moon.longitude)
-      phaseByDay.set(dayIso, phase)
-      return phase
-    }
 
     const chartFor = async (dayIso: string): Promise<Chart | null> => {
       try {
@@ -183,12 +156,6 @@ const astroMoonPhaseVocExtractor: SignalExtractor = {
       const chart = await chartFor(dayIso)
       if (!chart) continue
 
-      const sun = chart.planets.find((p) => p.name === 'Sun')
-      const moon = chart.planets.find((p) => p.name === 'Moon')
-      if (!sun || !moon) continue
-
-      phaseByDay.set(dayIso, getMoonPhase(sun.longitude, moon.longitude))
-
       // Void of Course
       const voc = vocSignal(dayIso, chart)
       if (voc) signals.push(voc)
@@ -212,59 +179,67 @@ const astroMoonPhaseVocExtractor: SignalExtractor = {
       if (voc && Date.parse(voc.active.end) >= start.getTime()) signals.push(voc)
     }
 
-    // Moon Phase — 범위 안 날들의 위상 run 을 모아, 가장자리 run 은 범위 밖으로 잇는다.
+    // Moon Phase — 정확한 위상 경계(lunations)로 run 을 만든다. 범위 앞뒤로 여유를 두고 찾아
+    // 가장자리 run 도 진짜 시작·끝을 갖는다.
     const days = rangeDays(range)
-    let i = 0
-    while (i < days.length) {
-      const phase = phaseByDay.get(days[i])
-      if (!phase) {
-        i++
-        continue
+    if (days.length > 0) {
+      const DAY = 86_400_000
+      const from = Date.parse(`${days[0]}T00:00:00.000Z`) - PHASE_SCAN_CAP_DAYS * DAY
+      const to = Date.parse(`${days[days.length - 1]}T00:00:00.000Z`) + PHASE_SCAN_CAP_DAYS * DAY
+      let bounds: ReturnType<typeof phaseBoundaries> = []
+      try {
+        bounds = phaseBoundaries(from, to, timeZone)
+      } catch {
+        bounds = [] // 천체력 실패 — 위상 신호 없이(polarity 0 배경이라 점수 영향 없음)
       }
-      let j = i
-      while (j + 1 < days.length && phaseByDay.get(days[j + 1]) === phase) j++
-      // 진짜 첫날 — 범위 첫날이면 뒤로 같은 위상이 끝날 때까지.
-      let firstDay = days[i]
-      if (i === 0) {
-        for (let k = 1; k <= PHASE_SCAN_CAP_DAYS; k++) {
-          const prev = shiftDay(days[0], -k)
-          if (phaseOn(prev) !== phase) break
-          firstDay = prev
-        }
+      const firstRangeDay = days[0]
+      const lastRangeDay = days[days.length - 1]
+      for (let k = 0; k + 1 < bounds.length; k++) {
+        const b = bounds[k]
+        const nextDay = bounds[k + 1].date
+        const firstDay = b.date
+        // 같은 현지 날짜에 경계가 둘이면(실제로는 없다) 앞 위상은 하루도 갖지 못한다.
+        if (nextDay <= firstDay) continue
+        // 범위와 겹치는 run 만 — [firstDay, nextDay) ∩ [firstRangeDay, lastRangeDay].
+        if (nextDay <= firstRangeDay || firstDay > lastRangeDay) continue
+        const phase = b.phase
+        const startMs = Date.parse(`${firstDay}T00:00:00.000Z`)
+        const endMs = Date.parse(`${nextDay}T00:00:00.000Z`) - 1
+        const principal =
+          phase === 'new_moon' ||
+          phase === 'first_quarter' ||
+          phase === 'full_moon' ||
+          phase === 'last_quarter'
+        const peakIso = principal
+          ? `${firstDay}T${b.time}:00.000Z`
+          : new Date((startMs + endMs) / 2).toISOString()
+        signals.push({
+          id: `astro.moon-phase.${firstDay}.${phase}`,
+          source: 'astro',
+          kind: 'moon-phase',
+          name: `달 위상: ${getMoonPhaseName(phase)}`,
+          korean: `${getMoonPhaseName(phase)} — ${PHASE_MEANING[phase] ?? '달 주기의 한 국면이에요'}`,
+          english: `Moon phase — ${PHASE_MEANING_EN[phase] ?? 'a stage of the lunar cycle'}`,
+          polarity: 0 as Polarity,
+          layer: 'monthly', // 한 위상이 약 3~4일이지만 "월" 사이클의 일부
+          active: {
+            start: new Date(startMs).toISOString(),
+            peak: peakIso,
+            end: new Date(endMs).toISOString(),
+          },
+          weight: 0.4,
+          evidence: {
+            module: 'astro-moon-phase-voc',
+            planets: ['Moon', 'Sun'],
+            detail: {
+              phase,
+              exactAt: new Date(b.atMs).toISOString(),
+              exactLocalDate: b.date,
+              exactLocalTime: b.time,
+            },
+          },
+        })
       }
-      // 다음 위상 첫날 — 범위 끝이면 앞으로 위상이 바뀌는 날까지.
-      let nextDay = shiftDay(days[j], 1)
-      if (j === days.length - 1) {
-        for (let k = 1; k <= PHASE_SCAN_CAP_DAYS; k++) {
-          nextDay = shiftDay(days[j], k)
-          if (phaseOn(nextDay) !== phase) break
-        }
-      }
-      // 끝은 다음 위상 첫날 직전(…T23:59:59.999Z) — 다음 날 셀에 걸리지 않게(하루 끝 관례).
-      const startMs = Date.parse(`${firstDay}T00:00:00.000Z`)
-      const endMs = Date.parse(`${nextDay}T00:00:00.000Z`) - 1
-      signals.push({
-        id: `astro.moon-phase.${firstDay}.${phase}`,
-        source: 'astro',
-        kind: 'moon-phase',
-        name: `달 위상: ${getMoonPhaseName(phase as never)}`,
-        korean: `${getMoonPhaseName(phase as never)} — ${PHASE_MEANING[phase] ?? '달 주기의 한 국면이에요'}`,
-        english: `Moon phase — ${PHASE_MEANING_EN[phase] ?? 'a stage of the lunar cycle'}`,
-        polarity: PHASE_POLARITY[phase] ?? 0,
-        layer: 'monthly', // 한 위상이 약 3~4일이지만 "월" 사이클의 일부
-        active: {
-          start: new Date(startMs).toISOString(),
-          peak: new Date((startMs + endMs) / 2).toISOString(),
-          end: new Date(endMs).toISOString(),
-        },
-        weight: 0.4,
-        evidence: {
-          module: 'astro-moon-phase-voc',
-          planets: ['Moon', 'Sun'],
-          detail: { phase },
-        },
-      })
-      i = j + 1
     }
 
     return signals

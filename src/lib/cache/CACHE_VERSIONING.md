@@ -1,7 +1,7 @@
 # Cache Versioning Strategy
 
-Last synced with the code: 2026-12-09 (calendar fixes on top of the engine-only release:
-`SAJU_ENGINE_VERSION` 6, `CALENDAR_ENGINE_VERSION` `'v20'` — eclipse peaks on the birth-tz civil date).
+Last synced with the code: 2026-12-11 (calendar day facts and grade fix on top of the engine-only
+release: `SAJU_ENGINE_VERSION` 6, `CALENDAR_ENGINE_VERSION` `'v21'`).
 
 ## Overview
 
@@ -19,11 +19,11 @@ leaf [`src/lib/saju/engineVersion.ts`](../saju/engineVersion.ts), which `engineV
 | Constant                      | Key it versions                                                                       | Bump when                                                                                                   |
 | ----------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `SAJU_ENGINE_VERSION`         | `saju:v{N}:…` (`CacheKeys.saju`, `/api/saju`)                                         | `calculateSajuData` output changes (pillars, 대운, strength, …). Defined in `src/lib/saju/engineVersion.ts` |
-| `CALENDAR_ENGINE_VERSION`     | calendar `birthKey` → `NatalContextCache`, `CalendarBuildCache`, `day:` focus entries | any extractor or deriver output changes (`'v20'` today; history in the file)                                |
+| `CALENDAR_ENGINE_VERSION`     | calendar `birthKey` → `NatalContextCache`, `CalendarBuildCache`, `day:` focus entries | any extractor or deriver output changes (`'v21'` today; history in the file)                                |
 | `NATAL_CHART_CACHE_VERSION`   | `natal:v{N}:…` (`CacheKeys.natalChart`)                                               | the natal chart for the same input changes                                                                  |
 | `TRANSIT_CHART_CACHE_VERSION` | `ephe:transit:v{N}:…` (`calendar-engine/ephe-cache.ts`)                               | the transit chart behind an ISO key changes (e.g. `isoToJD` instant rules)                                  |
 | `HELLENISTIC_CACHE_VERSION`   | `hellenistic:v{N}:…` (`destiny/astroFacts.ts`)                                        | lots, ZR, sect, almuten or other hellenistic output changes                                                 |
-| `ENGINE_VERSION_TAG`          | `counselor:ctx:stable` / `counselor:ctx:daily` (`destiny/counselorContextCache.ts`)   | never by hand: it is built from the five values above, e.g. `s6.cv20.n3.t3.h2`                              |
+| `ENGINE_VERSION_TAG`          | `counselor:ctx:stable` / `counselor:ctx:daily` (`destiny/counselorContextCache.ts`)   | never by hand: it is built from the five values above, e.g. `s6.cv21.n3.t3.h2`                              |
 
 Rules:
 
@@ -75,7 +75,17 @@ The engine-only release ships `SAJU_ENGINE_VERSION` **6** and `CALENDAR_ENGINE_V
 (`s6.cv20.n3.t3.h2`): eclipse signals now peak on the birth-tz civil date, so cached cells change. PR #1704's engine used `s5`/`cv18` and still had the late-子
 day bug, and its preview deployments may have written entries under those keys, so this release
 takes the next numbers instead of reusing them. Any later engine change must take at least `s7` /
-`'v20'`; `tests/lib/cache/engineVersionFloor.test.ts` keeps the values from going backwards.
+`'v21'`; `tests/lib/cache/engineVersionFloor.test.ts` keeps the values from going backwards.
+
+**`'v21'`** (`s6.cv21.n3.t3.h2`) is the calendar redesign's engine step: day cells carry the day's
+own facts (`dayFacts`: day-pillar relations to the natal pillars, the day ten god, and fast-planet
+contacts exact inside the local day) for the day cross; the day grade gets the A+B+C fix (a
+combination that forms an avoided element scores negative, element-flow lines take their sign from
+yongsin, at most one symbolic star in the day top 8); transit layers follow the real window length
+(only the Moon is daily); time-unknown charts drop transits to the natal Moon; moon phases start on
+the local date of the exact boundary; and cached eclipse and cross-mapping text was reworded (no
+duration promise, no money, health, legal or safety calls). Cached cells change shape, text and
+score, so the cells are rebuilt.
 
 The bump invalidates Redis `saju:`, `natal:` and `counselor:ctx`, and the DB `NatalContextCache` and
 `CalendarBuildCache`, all at once. The first requests after the deploy recompute (cold start), and

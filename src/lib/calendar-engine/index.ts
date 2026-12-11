@@ -82,9 +82,17 @@ export async function buildCalendar(
   // 출생시각/출생지 미상 — ASC·MC·하우스(와 그로부터 계산한 lot)에 기대는 점성 신호는
   // 정오 앵커·기본 좌표 폴백 차트의 날조라 뺀다(CALCULATION_SPEC §6). cross-activation 이 그
   // 신호를 재료로 쓰지 않도록 post-pass 전에 거른다.
-  const allSignals = natal.astro.placeUnreliable
-    ? signalArrays.flat().filter((s) => !isPlaceDependentSignal(s))
-    : signalArrays.flat()
+  // 출생시각 미상이면 본명 달 위치도 최대 ~6.5° 불확실하다 — 하루 단위 트랜짓의 대상으로는
+  // 믿을 수 없어 '본명 달로 가는 트랜짓'도 뺀다(v21, cal3 correctness: LA 사례에서 63건이
+  // 1월 6일의 점수를 움직였다). 움직이는 달(트랜짓 달)은 실제 하늘이라 그대로 둔다.
+  const timeUnknown = natal.saju.timeUnknown === true
+  const allSignals = signalArrays
+    .flat()
+    .filter(
+      (s) =>
+        !(natal.astro.placeUnreliable && isPlaceDependentSignal(s)) &&
+        !(timeUnknown && isTransitToNatalMoon(s))
+    )
 
   // 2b) Cross-activation post-pass — 사주 × 점성 동시 활성 페어 (A·B등급 매핑) 합성.
   //     표준 extractor 와 달리 *다른 추출기들의 결과* 를 입력으로 받기 때문에
@@ -123,6 +131,11 @@ const ANGLE_POINTS: ReadonlySet<string> = new Set([
   'DSC',
   'IC',
 ])
+
+/** 본명 달로 가는 트랜짓인가(트랜짓 행성 → 본명 점 순서의 evidence.planets). */
+export function isTransitToNatalMoon(s: ActiveSignal): boolean {
+  return s.source === 'astro' && s.kind === 'transit' && s.evidence?.planets?.[1] === 'Moon'
+}
 
 /** placeUnreliable(출생시각/출생지 미상) 일 때 버릴 신호인가. */
 export function isPlaceDependentSignal(s: ActiveSignal): boolean {

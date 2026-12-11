@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { deriveConvergence } from '@/lib/calendar-engine/derivers/convergence'
+import { deriveConvergence, dayScaleSkyEvents } from '@/lib/calendar-engine/derivers/convergence'
 import type { ActiveSignal, CalendarCell } from '@/lib/calendar-engine/types'
 
 // 타이밍 표면화(스텝 1) — 큰 날에 window{start,peak,end} + confidence 부착 검증.
@@ -318,5 +318,76 @@ describe('deriveConvergence — 정적 본명(natal-dignity)은 큰 날 무게�
     expect(keyDays).toHaveLength(1)
     expect(keyDays[0].bothSystems).toBe(false)
     expect(keyDays[0].astro).toEqual([])
+  })
+})
+
+// ── v21: 양 체계 수렴은 *그날의* 하늘 사건이 있어야 한다 ──
+describe('deriveConvergence — bothSystems needs a day-scale sky event (v21)', () => {
+  // 몇 달짜리 느린 배경(정점이 몇 주 뒤) + 그날 무거운 사주.
+  const background = sig({
+    source: 'astro',
+    kind: 'lifecycle',
+    polarity: 2,
+    weight: 0.8,
+    active: win('2026-06-01T00:00:00Z', '2026-08-20T00:00:00Z', '2026-10-30T00:00:00Z'),
+  })
+  const sajuToday = sig({
+    source: 'saju',
+    kind: 'hyeongchung',
+    polarity: 2,
+    weight: 0.8,
+    active: win('2026-07-15T00:00:00Z', '2026-07-15T12:00:00Z', '2026-07-15T23:59:59Z'),
+  })
+  const contact = (body: string, target: string, aspect: string) => ({
+    body,
+    target,
+    aspect,
+    at: '2026-07-15T09:40Z',
+    date: '2026-07-15',
+    time: '09:40',
+    house: null,
+    polarity: -1,
+  })
+  const withContacts = (contacts: ReturnType<typeof contact>[]) =>
+    ({
+      ...cell('2026-07-15T00:00:00Z', [background, sajuToday]),
+      dayFacts: { pillar: '甲子', relations: [], tenGod: null, tenGodPolarity: 0, contacts },
+    }) as unknown as CalendarCell
+
+  it('a slow background alone is not a convergence', () => {
+    const d = deriveConvergence([withContacts([])], 5, 'en').keyDays[0]
+    expect(d.bothSystems).toBe(false)
+    expect(d.skyToday).toBeUndefined()
+    expect(dayScaleSkyEvents(withContacts([]))).toEqual([])
+  })
+
+  it('a fast planet exact that day on a luminary or angle (conj/opp/square) makes it one', () => {
+    const c = withContacts([contact('Mars', 'Sun', 'square')])
+    const d = deriveConvergence([c], 5, 'en').keyDays[0]
+    expect(d.bothSystems).toBe(true)
+    expect(d.skyToday).toEqual(['Mars □ Sun'])
+  })
+
+  it('Moon contacts, soft aspects and other natal points do not count', () => {
+    const c = withContacts([
+      contact('Moon', 'Sun', 'conjunction'),
+      contact('Venus', 'Sun', 'sextile'),
+      contact('Mercury', 'Saturn', 'square'),
+    ])
+    expect(dayScaleSkyEvents(c)).toEqual([])
+    expect(deriveConvergence([c], 5, 'en').keyDays[0].bothSystems).toBe(false)
+  })
+
+  it('a heavy sky signal that peaks on the cell date counts by itself', () => {
+    const peakToday = sig({
+      source: 'astro',
+      kind: 'lifecycle',
+      polarity: 2,
+      weight: 0.8,
+      active: win('2026-07-01T00:00:00Z', '2026-07-15T03:00:00Z', '2026-07-30T00:00:00Z'),
+    })
+    const c = cell('2026-07-15T00:00:00Z', [peakToday, sajuToday])
+    expect(dayScaleSkyEvents(c)).toEqual(['test'])
+    expect(deriveConvergence([c], 5, 'en').keyDays[0].bothSystems).toBe(true)
   })
 })

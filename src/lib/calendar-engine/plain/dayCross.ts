@@ -95,6 +95,22 @@ export interface DayCross {
   other?: SajuSide | SkySide
   /** quiet 날 — 그날 십성(테마 문장용). */
   theme?: SajuSide
+  /**
+   * 하루 단위 영역 근거(dayAreaEvidence) — 그날 사실만으로 다섯 영역에 실린 부호 합.
+   * 예전 삶의 영역 줄(dayDomains)은 몇 달짜리 느린 트랜짓이 지배해 '일·건강'이 매일 −였다.
+   * 근거가 있는 영역만, 영역 순서대로. 건강 영역은 없다.
+   */
+  areas?: DayAreaEvidence[]
+}
+
+export interface DayAreaEvidence {
+  area: Area
+  /** 사주 쪽 부호 실린 가중치 합(그날 일주 × 본명 관계 + 그날 십성). */
+  saju: number
+  /** 점성 쪽 부호 실린 가중치 합(그날 정확한 빠른 천체 접촉). */
+  sky: number
+  /** saju + sky 의 부호. */
+  net: Sign
 }
 
 export interface DayCrossNatal {
@@ -423,8 +439,51 @@ function leanGuard(tex: Texture, want: Want): Texture {
   return tex
 }
 
+const round2 = (x: number) => Math.round(x * 100) / 100
+
+/**
+ * 하루 단위 영역 근거 — 그날 사실(일주 × 본명 관계, 그날 십성, 그날 정확한 접촉)을 다섯 영역에
+ * 부호 실린 기본 가중치로 더한다. 판정(톤)과 무관한 원자료라 시트의 '영역' 줄이 이걸 쓴다.
+ */
+export function dayAreaEvidence(
+  input: Pick<DayCrossInput, 'facts' | 'natal'> & { drivers?: readonly DayContributor[] }
+): DayAreaEvidence[] {
+  const full: DayCrossInput = {
+    facts: input.facts,
+    natal: input.natal,
+    tone: 'mixed',
+    score: 50,
+    drivers: input.drivers ?? [],
+  }
+  const { touches, theme } = sajuCandidates(full)
+  const sky = skyCandidates(full)
+  const acc = new Map<Area, { saju: number; sky: number }>()
+  const add = (area: Area, key: 'saju' | 'sky', v: number) => {
+    const row = acc.get(area) ?? { saju: 0, sky: 0 }
+    row[key] += v
+    acc.set(area, row)
+  }
+  for (const x of [...touches, theme]) if (x.c.sign !== 0) add(x.c.area, 'saju', x.c.sign * x.w)
+  for (const x of sky) if (x.c.sign !== 0) add(x.c.area, 'sky', x.c.sign * x.w)
+  const out: DayAreaEvidence[] = []
+  for (const area of AREAS) {
+    const row = acc.get(area)
+    if (!row) continue
+    const saju = round2(row.saju)
+    const skyW = round2(row.sky)
+    out.push({ area, saju, sky: skyW, net: sgn(round2(saju + skyW)) })
+  }
+  return out
+}
+
 /** 하루의 사주 × 점성 한 줄 — spec §3.5. */
 export function buildDayCross(input: DayCrossInput): DayCross {
+  const cross = pickDayCross(input)
+  const areas = dayAreaEvidence(input)
+  return areas.length > 0 ? { ...cross, areas } : cross
+}
+
+function pickDayCross(input: DayCrossInput): DayCross {
   const want = wantOf(input.tone, input.score)
   const { touches, theme } = sajuCandidates(input)
   const S = [...touches, theme]

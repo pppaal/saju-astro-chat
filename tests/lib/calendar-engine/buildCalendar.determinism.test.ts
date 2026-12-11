@@ -36,7 +36,7 @@ const RANGE = {
 }
 
 /** 셀 수치 골격 digest — 의도적 산식/룰 변경 때만 갱신(아래 갱신 이력). */
-const GOLDEN = '8d45eb9b441c16689ee9a2f6caf2870e1339c702'
+const GOLDEN = '387b1b52840b727ff026ac10de37233143d79c71'
 
 /** 대운 기준 시각 — 빌드 범위 첫날(2026-06-01 KST 정오). */
 const NOW = new Date('2026-06-01T03:00:00Z')
@@ -152,6 +152,11 @@ describeRealEphemeris('buildCalendar 결정론 골든 (real ephemeris)', () => {
     // 매일 같은 본명 품위가 yearly 층 평균에 들어갔다. 격국명·패턴·일주 archetype 창의 연 단위
     // 전환은 digest 에 영향 없음(정적 본명은 원래 점수 밖 — kind 를 'transit' 으로 되돌리면
     // 옛 골든과 같음을 따로 확인). 의도된 갱신.
+    // 2026-12 갱신(v21, cal3 cross-v2-spec 일 등급 보정 A+B+C 와 층 정리): 기신 오행을 만드는
+    // 합은 −|p|, 간지 흐름 줄은 용신으로 부호(중립 오행이면 줄 없음), 일 점수 top-8 의 신살은
+    // 하나까지. 트랜짓 층은 실제 창 길이로(달만 daily, 태양·수성·금성·화성·목성 monthly),
+    // ZR L3·느린 행성의 로트 접촉도 daily 가 아니다. 달 위상은 정확한 경계 순간의 현지 날짜로
+    // 시작한다(극성 0 이라 점수엔 무관). 신호 구성·점수 골격이 바뀐다. 의도된 갱신.
     expect(digest(await build())).toBe(GOLDEN)
   }, 60_000)
 

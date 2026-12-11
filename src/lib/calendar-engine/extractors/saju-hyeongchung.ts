@@ -31,6 +31,11 @@ import { isHyeong } from '@/lib/saju/hyeong'
  *   生-墓 쌍(申辰·亥未·寅戌·巳丑)은 합이 아니고, 2지지 방합은 없다.
  *
  * 활성 윈도우: 해당 1일.
+ *
+ * 합의 부호는 *만드는 오행*을 본다(v21): 합이 만드는 오행이 이 차트의 기신·구신
+ * (yongsin.avoid)이면 합이라도 부담이라 polarity 를 −|p| 로 뒤집는다(예: 토 일간이 목을
+ * 꺼리는데 일진이 목국을 완성하는 날). 해석문 뒤에 그 사실을 한 문장 붙인다. 그 밖의 합은
+ * 예전처럼 +. (cal3 correctness §5.7 — 예전엔 모든 합이 고정 + 라 이런 날이 '좋은 날'로 떴다.)
  */
 
 // 관계표는 전부 relationTables(SSOT)에서 파생한다 — 로컬 복제 금지. 예전 이 파일의
@@ -47,8 +52,7 @@ const STEM_HAPS: ReadonlyArray<readonly [string, string, string]> = STEM_COMBINE
 // 본명 relations·운·궁합과 같은 쌍만 충으로 본다(SD-11).
 const STEM_CHUNGS: ReadonlyArray<Pair> = STEM_CLASH
 
-// ─── 지지 육합 (6쌍) ───
-const BRANCH_YUKHAP: ReadonlyArray<Pair> = SIX_HARMONY.map((h) => h.pair)
+// ─── 지지 육합 (6쌍) — SIX_HARMONY 를 그대로(합화 오행 포함) 돈다 ───
 
 // ─── 지지 삼합 (4그룹: 申子辰 수 · 亥卯未 목 · 寅午戌 화 · 巳酉丑 금) ───
 const BRANCH_SAMHAP_GROUPS: ReadonlyArray<string[]> = THREE_HARMONY.map((t) => [...t.members])
@@ -112,6 +116,18 @@ const PILLAR_NAMES: Record<PillarKind, string> = {
   time: '시주',
 }
 
+/** 합이 기신 오행을 만들 때 해석문 뒤에 붙는 한 문장(ko/en) — 경향으로만. */
+const AVOID_NOTE = {
+  ko: ' 다만 이렇게 모이는 오행은 이 차트가 다루기 어려워하는 기운이라, 순하게 흐르기보다 버겁게 느껴질 수 있어요.',
+  en: ' For this chart, though, the element it forms is a hard one to use, so it can feel heavy rather than smooth.',
+} as const
+
+/** 합의 부호 — 만드는 오행이 기신·구신이면 −|base|, 아니면 base. */
+function comboPolarity(base: Polarity, formed: string | undefined, avoid: ReadonlySet<string>) {
+  const hard = formed !== undefined && avoid.has(formed)
+  return { polarity: (hard ? -Math.abs(base) : base) as Polarity, hard }
+}
+
 const sajuHyeongchungExtractor: SignalExtractor = {
   source: 'saju',
   kind: 'hyeongchung',
@@ -133,6 +149,7 @@ const sajuHyeongchungExtractor: SignalExtractor = {
     }
 
     const natalBranches = new Set(natalPillars.map((np) => np.branch))
+    const avoid: ReadonlySet<string> = new Set(natal.saju.yongsin?.avoid ?? [])
     const signals: ActiveSignal[] = []
     const start = new Date(range.start)
     const end = new Date(range.end)
@@ -156,6 +173,8 @@ const sajuHyeongchungExtractor: SignalExtractor = {
       const completedSamhap = BRANCH_SAMHAP_GROUPS.filter(completes)
       for (const group of completedSamhap) {
         const holders = natalPillars.filter((np) => othersOf(group).includes(np.branch))
+        const formed = THREE_HARMONY.find((t) => t.members.join('') === group.join(''))?.element
+        const c = comboPolarity(3, formed, avoid)
         signals.push(
           makeSignal({
             dayIso,
@@ -163,7 +182,7 @@ const sajuHyeongchungExtractor: SignalExtractor = {
             peakIso,
             endIso,
             kindLabel: '삼합',
-            polarity: 3,
+            polarity: c.polarity,
             weight: 0.7,
             name: `삼합 ${targetBranch}-${othersOf(group).join('-')} (${group.join('')})`,
             detail: {
@@ -172,13 +191,17 @@ const sajuHyeongchungExtractor: SignalExtractor = {
               natalPillar: holders[0]?.kind,
               natalPillars: holders.map((np) => np.kind),
               samhapGroup: group,
+              formedElement: formed,
+              formedElementAvoided: c.hard,
             },
+            avoidNote: c.hard,
           })
         )
       }
       for (const group of BRANCH_BANGHAP_GROUPS) {
         if (!completes(group.branches)) continue
         const holders = natalPillars.filter((np) => othersOf(group.branches).includes(np.branch))
+        const c = comboPolarity(1, group.element, avoid)
         signals.push(
           makeSignal({
             dayIso,
@@ -186,7 +209,8 @@ const sajuHyeongchungExtractor: SignalExtractor = {
             peakIso,
             endIso,
             kindLabel: '방합',
-            polarity: 1,
+            polarity: c.polarity,
+            avoidNote: c.hard,
             weight: 0.55,
             name: `방합 ${targetBranch}-${othersOf(group.branches).join('-')} (${group.branches.join('')} ${group.season})`,
             detail: {
@@ -197,6 +221,7 @@ const sajuHyeongchungExtractor: SignalExtractor = {
               banghapGroup: group.branches,
               season: group.season,
               element: group.element,
+              formedElementAvoided: c.hard,
             },
           })
         )
@@ -206,6 +231,7 @@ const sajuHyeongchungExtractor: SignalExtractor = {
         // 천간합
         for (const [a, b, transformed] of STEM_HAPS) {
           if ((targetStem === a && np.stem === b) || (targetStem === b && np.stem === a)) {
+            const c = comboPolarity(2, transformed, avoid)
             signals.push(
               makeSignal({
                 dayIso,
@@ -213,10 +239,17 @@ const sajuHyeongchungExtractor: SignalExtractor = {
                 peakIso,
                 endIso,
                 kindLabel: '천간합',
-                polarity: 2,
+                polarity: c.polarity,
+                avoidNote: c.hard,
                 weight: 0.65,
                 name: `천간합 ${targetStem}-${np.stem} (화${transformed})`,
-                detail: { targetStem, natalStem: np.stem, natalPillar: np.kind, transformed },
+                detail: {
+                  targetStem,
+                  natalStem: np.stem,
+                  natalPillar: np.kind,
+                  transformed,
+                  formedElementAvoided: c.hard,
+                },
               })
             )
           }
@@ -240,8 +273,10 @@ const sajuHyeongchungExtractor: SignalExtractor = {
           }
         }
         // 지지 육합
-        for (const [a, b] of BRANCH_YUKHAP) {
+        for (const { pair, element } of SIX_HARMONY) {
+          const [a, b] = pair
           if ((targetBranch === a && np.branch === b) || (targetBranch === b && np.branch === a)) {
+            const c = comboPolarity(2, element, avoid)
             signals.push(
               makeSignal({
                 dayIso,
@@ -249,10 +284,17 @@ const sajuHyeongchungExtractor: SignalExtractor = {
                 peakIso,
                 endIso,
                 kindLabel: '육합',
-                polarity: 2,
+                polarity: c.polarity,
+                avoidNote: c.hard,
                 weight: 0.65,
                 name: `육합 ${targetBranch}-${np.branch} (${PILLAR_NAMES[np.kind]})`,
-                detail: { targetBranch, natalBranch: np.branch, natalPillar: np.kind },
+                detail: {
+                  targetBranch,
+                  natalBranch: np.branch,
+                  natalPillar: np.kind,
+                  formedElement: element,
+                  formedElementAvoided: c.hard,
+                },
               })
             )
           }
@@ -264,6 +306,7 @@ const sajuHyeongchungExtractor: SignalExtractor = {
           if (!((targetBranch === a && np.branch === b) || (targetBranch === b && np.branch === a)))
             continue
           if (completedSamhap.some((g) => g.join('') === half.trio.join(''))) continue
+          const c = comboPolarity(2, half.element, avoid)
           signals.push(
             makeSignal({
               dayIso,
@@ -271,7 +314,8 @@ const sajuHyeongchungExtractor: SignalExtractor = {
               peakIso,
               endIso,
               kindLabel: '반합',
-              polarity: 2,
+              polarity: c.polarity,
+              avoidNote: c.hard,
               weight: 0.6,
               name: `반합 ${targetBranch}-${np.branch} (${half.trio.join('')} ${half.element})`,
               detail: {
@@ -281,6 +325,7 @@ const sajuHyeongchungExtractor: SignalExtractor = {
                 banhapPair: [a, b],
                 trio: [...half.trio],
                 element: half.element,
+                formedElementAvoided: c.hard,
               },
               korean: banhapMeaning(half, 'ko'),
               english: banhapMeaning(half, 'en'),
@@ -395,6 +440,8 @@ interface MakeSignalArgs {
   /** 사전에 없는 관계(반합)의 짝 단위 해석문 — 있으면 사전 조회 대신 쓴다. */
   korean?: string
   english?: string
+  /** 합이 기신 오행을 만든다 — 해석문 뒤에 AVOID_NOTE 를 붙인다. */
+  avoidNote?: boolean
 }
 
 // 삼형(三刑) 페어 → 트리오 키. 지지형 사전 키는 trio(寅巳申·丑戌未)라
@@ -496,8 +543,10 @@ function makeSignal(args: MakeSignalArgs): ActiveSignal {
     samhap?.join('') ??
     banghap?.join('') ??
     (args.kindLabel === '지지형' && a && b ? HYUNG_TRIO_KEY[`${a}${b}`] : undefined)
-  const korean = args.korean ?? relationMeaning(args.kindLabel, a, b, groupKey, 'ko')
-  const english = args.english ?? relationMeaning(args.kindLabel, a, b, groupKey, 'en')
+  const koreanBase = args.korean ?? relationMeaning(args.kindLabel, a, b, groupKey, 'ko')
+  const englishBase = args.english ?? relationMeaning(args.kindLabel, a, b, groupKey, 'en')
+  const korean = koreanBase && args.avoidNote ? `${koreanBase}${AVOID_NOTE.ko}` : koreanBase
+  const english = englishBase && args.avoidNote ? `${englishBase}${AVOID_NOTE.en}` : englishBase
   return {
     id: `saju.hyeongchung.${args.kindLabel}.${args.dayIso}.${args.detail.natalPillar}.${args.detail.targetBranch ?? args.detail.targetStem}`,
     source: 'saju',

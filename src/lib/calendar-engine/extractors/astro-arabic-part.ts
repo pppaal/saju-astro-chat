@@ -96,7 +96,9 @@ const astroArabicPartExtractor: SignalExtractor = {
             korean: `${pointKo(planet.name)} 트랜짓이 ${LOT_KO[lot.name]?.label ?? `${lot.name} 로트`}에 닿는 시기 — ${LOT_KO[lot.name]?.domain ?? lot.name} 영역이 자극돼요`,
             english: `${planet.name} transit touches the ${LOT_EN[lot.name]?.label ?? `Lot of ${lot.name}`} — stirring its domain of ${LOT_EN[lot.name]?.domain ?? lot.name}`,
             polarity,
-            layer: 'daily',
+            // 층은 움직이는 천체의 속도 — 달만 하루 단위로 지나간다. 느린 행성은 같은 로트에
+            // 몇 달 머물러 매일 같은 신호가 나므로 하루 점수·톤에 넣지 않는다(v21).
+            layer: lotContactLayer(planet.name),
             active: {
               start: `${dayIso}T00:00:00.000Z`,
               peak: `${dayIso}T12:00:00.000Z`,
@@ -127,6 +129,13 @@ function clampPolarity(n: number): Polarity {
   if (n >= 3) return 3
   if (n <= -3) return -3
   return Math.round(n) as Polarity
+}
+
+/** 로트 접촉의 층 — 달 'daily', 태양~화성 'monthly', 목성 이후 'yearly'. */
+function lotContactLayer(planet: string): 'daily' | 'monthly' | 'yearly' {
+  if (planet === 'Moon') return 'daily'
+  if (['Sun', 'Mercury', 'Venus', 'Mars'].includes(planet)) return 'monthly'
+  return 'yearly'
 }
 
 export default astroArabicPartExtractor

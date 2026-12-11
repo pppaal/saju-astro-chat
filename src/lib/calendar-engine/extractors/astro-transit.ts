@@ -254,11 +254,16 @@ function splitConsecutive<T extends { iso: string }>(hits: T[]): T[][] {
 }
 
 const SLOW_PLANETS = new Set(['Saturn', 'Uranus', 'Neptune', 'Pluto'])
-const MEDIUM_PLANETS = new Set(['Jupiter', 'Mars'])
+/**
+ * 층은 *실제 창 길이*를 따른다(v21). 달 어스펙트만 하루~이틀이라 'daily'. 태양·수성·금성은
+ * 오브 안에 5~12일(수성 역행이면 몇 주), 화성·목성은 몇 주라 'monthly'. 예전엔 태양·수성·
+ * 금성을 'daily' 로 붙여, 여러 날 이어지는 같은 신호가 매일의 점수·톤·'이유'를 움직였다
+ * (cal3 correctness: 톤 순합의 33.5% 가 하루보다 긴 신호).
+ */
 function transitLayer(planet: string): SignalLayer {
   if (SLOW_PLANETS.has(planet)) return 'yearly'
-  if (MEDIUM_PLANETS.has(planet)) return 'monthly'
-  return 'daily'
+  if (planet === 'Moon') return 'daily'
+  return 'monthly'
 }
 
 const ASPECT_BASE_WEIGHT: Record<string, number> = {

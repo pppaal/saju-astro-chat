@@ -33,6 +33,12 @@ describe('engine version floor (engine-only release, 子初換日)', () => {
     expect(Number(CALENDAR_ENGINE_VERSION.slice(1))).toBeGreaterThanOrEqual(20)
   })
 
+  // 셀에 그날 사실(dayFacts)이 붙고 일 등급 보정·층 정리·문구 수정이 구워진다(cal3 cross-v2).
+  // 옛 셀에는 dayFacts 가 없어 하루 교차 줄을 못 만들므로 v21 이상.
+  it("CALENDAR_ENGINE_VERSION >= 'v21' (day facts + grade fix)", () => {
+    expect(Number(CALENDAR_ENGINE_VERSION.slice(1))).toBeGreaterThanOrEqual(21)
+  })
+
   it('the other engine caches keep at least the values this release ships', () => {
     expect(NATAL_CHART_CACHE_VERSION).toBeGreaterThanOrEqual(3)
     expect(TRANSIT_CHART_CACHE_VERSION).toBeGreaterThanOrEqual(3)

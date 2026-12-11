@@ -24,6 +24,35 @@ import { STATIC_NATAL_KINDS } from '../signalTaxonomy'
 
 const PEAK_WINDOW_DAYS = 15
 
+/** 빠른 천체 접촉을 '그날의 하늘 사건'으로 칠 때의 대상 — 광명성과 앵글만. */
+const DAY_EVENT_TARGETS: ReadonlySet<string> = new Set(['Sun', 'Moon', 'Ascendant', 'MC'])
+const DAY_EVENT_ASPECTS: ReadonlySet<string> = new Set(['conjunction', 'opposition', 'square'])
+const ASPECT_GLYPH: Record<string, string> = { conjunction: '☌', opposition: '☍', square: '□' }
+
+/**
+ * 그날 *하루 단위로* 일어난 하늘 사건(v21) — 큰 날의 '사주 × 점성' 은 이게 있어야 한다.
+ *  - 무거운 점성 신호(느린 트랜짓·일식·생애 주기·앵글 접촉)가 바로 그날 정점(가장 정확)인 것.
+ *  - 또는 그 현지 날짜 안에서 정확한 빠른 천체(태양·수성·금성·화성) 접촉 중 광명성·앵글과의
+ *    합·충·스퀘어(dayFacts). 달 접촉은 거의 매일 있어 사건으로 치지 않는다.
+ * 예전엔 몇 달짜리 느린 배경 트랜짓만 있어도 '양 체계 수렴' 이 돼, 큰 날의 하늘 쪽이
+ * 50/50 같은 배경이었다(cal3 correctness).
+ */
+export function dayScaleSkyEvents(c: CalendarCell): string[] {
+  const date = c.datetime.slice(0, 10)
+  const out: string[] = []
+  for (const s of c.signals) {
+    if (!isHeavyAstro(s)) continue
+    const peak = s.active?.peak
+    if (peak && peak.slice(0, 10) === date) out.push(s.name)
+  }
+  for (const e of c.dayFacts?.contacts ?? []) {
+    if (e.body === 'Moon') continue
+    if (!DAY_EVENT_TARGETS.has(e.target) || !DAY_EVENT_ASPECTS.has(e.aspect)) continue
+    out.push(`${e.body} ${ASPECT_GLYPH[e.aspect]} ${e.target}`)
+  }
+  return out
+}
+
 // transit 이 정확히 맞는 날(active.peak) 일수록 1.0, 윈도우 가장자리로 갈수록 감쇠.
 // → 느린 transit 이 한 달 내내 비슷하게 깔려 핵심일이 무뎌지던 문제 해소.
 function exactnessFactor(cellDate: string, s: ActiveSignal): number {
@@ -196,7 +225,9 @@ interface ConvergenceDay {
   score: number
   astro: string[] // 그날 무거운 점성 이벤트
   saju: string[] // 그날 무거운 사주 이벤트
-  bothSystems: boolean // 점성·사주 둘 다 무거운 게 있었나 (진짜 수렴)
+  bothSystems: boolean // 사주 무거움 + 점성 무거움 + 그날의 하늘 사건(dayScaleSkyEvents)
+  /** 그날 하루 단위 하늘 사건 이름(dayScaleSkyEvents) — 큰 날의 하늘 쪽은 이것으로 말한다. */
+  skyToday?: string[]
   meaning?: string // 톤(polarity) 한 줄 의미
   tone?: MeaningTone // meaning 과 같은 톤 — 라벨 prefix 정합용
   /**
@@ -270,7 +301,9 @@ export function deriveConvergence(
       sumImp += imp
     }
     if (astroHeavy === 0 && sajuHeavy === 0) continue
-    const bothSystems = astroHeavy > 0 && sajuHeavy > 0
+    // 양 체계 수렴 = 사주도 무겁고, 점성도 무거우면서 *그날의* 하늘 사건이 있을 때만.
+    const skyToday = dayScaleSkyEvents(c)
+    const bothSystems = astroHeavy > 0 && sajuHeavy > 0 && skyToday.length > 0
     const score = astroHeavy + sajuHeavy + (bothSystems ? Math.min(astroHeavy, sajuHeavy) * 1.5 : 0)
     // 칩은 순톤과 같은 방향 토큰을 우선해 라벨(meaning)과 어긋나지 않게 정렬.
     // bothSystems(=astro+saju 둘 다 무거움)인데 표시 astro 칩이 비면, '큰 날'이
@@ -288,6 +321,7 @@ export function deriveConvergence(
       astro,
       saju,
       bothSystems,
+      ...(skyToday.length > 0 ? { skyToday } : {}),
       meaning: composeMeaning(
         netPol,
         sumImp,
