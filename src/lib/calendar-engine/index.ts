@@ -82,16 +82,17 @@ export async function buildCalendar(
   // 출생시각/출생지 미상 — ASC·MC·하우스(와 그로부터 계산한 lot)에 기대는 점성 신호는
   // 정오 앵커·기본 좌표 폴백 차트의 날조라 뺀다(CALCULATION_SPEC §6). cross-activation 이 그
   // 신호를 재료로 쓰지 않도록 post-pass 전에 거른다.
-  // 출생시각 미상이면 본명 달 위치도 최대 ~6.5° 불확실하다 — 하루 단위 트랜짓의 대상으로는
-  // 믿을 수 없어 '본명 달로 가는 트랜짓'도 뺀다(v21, cal3 correctness: LA 사례에서 63건이
-  // 1월 6일의 점수를 움직였다). 움직이는 달(트랜짓 달)은 실제 하늘이라 그대로 둔다.
+  // 출생시각 미상이면 본명 달 위치도 최대 ~6.5° 불확실하다 — 본명 달에 기대는 신호(본명 달로
+  // 가는 트랜짓 · 일식/월식, 본명 달 기준의 진행 · 솔라 아크 · 루나 리턴)는 믿을 수 없어 뺀다
+  // (v21, cal3 correctness: LA 사례에서 63건이 1월 6일의 점수를 움직였다; 일식이 본명 달에
+  // 닿으면 큰 날까지 만들었다). 움직이는 달(트랜짓 달)은 실제 하늘이라 그대로 둔다.
   const timeUnknown = natal.saju.timeUnknown === true
   const allSignals = signalArrays
     .flat()
     .filter(
       (s) =>
         !(natal.astro.placeUnreliable && isPlaceDependentSignal(s)) &&
-        !(timeUnknown && isTransitToNatalMoon(s))
+        !(timeUnknown && isNatalMoonDependentSignal(s))
     )
 
   // 2b) Cross-activation post-pass — 사주 × 점성 동시 활성 페어 (A·B등급 매핑) 합성.
@@ -135,6 +136,34 @@ const ANGLE_POINTS: ReadonlySet<string> = new Set([
 /** 본명 달로 가는 트랜짓인가(트랜짓 행성 → 본명 점 순서의 evidence.planets). */
 export function isTransitToNatalMoon(s: ActiveSignal): boolean {
   return s.source === 'astro' && s.kind === 'transit' && s.evidence?.planets?.[1] === 'Moon'
+}
+
+/**
+ * 본명 달 위치에 기대는 점성 신호인가 — 출생시각 미상이면 뺀다(본명 달이 ~6.5° 불확실).
+ *  · transit(트랜짓 · 월교점): 본명 점 = planets[1]
+ *  · eclipse: 닿는 본명 점 = planets[0]
+ *  · progression: 진행 행성 → 본명 점 = planets[1]
+ *  · progressed-moon: 진행 달 자체가 본명 달에서 나온다(같은 만큼 불확실)
+ *  · solar-arc: 아크 행성 또는 본명 점이 달
+ *  · lunar-return: 본명 달 자리로 돌아오는 순간(시각이 최대 ~12시간 어긋난다)
+ */
+export function isNatalMoonDependentSignal(s: ActiveSignal): boolean {
+  if (s.source !== 'astro') return false
+  const pl = s.evidence?.planets ?? []
+  switch (s.kind) {
+    case 'transit':
+    case 'progression':
+      return pl[1] === 'Moon'
+    case 'eclipse':
+      return pl[0] === 'Moon'
+    case 'progressed-moon':
+    case 'lunar-return':
+      return true
+    case 'solar-arc':
+      return pl.includes('Moon')
+    default:
+      return false
+  }
 }
 
 /** placeUnreliable(출생시각/출생지 미상) 일 때 버릴 신호인가. */

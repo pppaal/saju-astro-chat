@@ -107,6 +107,19 @@ describeRealEphemeris('day cross v2 golden (5 synthetic people x 2 months)', () 
               if ((s.layer === 'daily') !== (planet === 'Moon')) cellIssues.push(`layer ${tag}`)
               if (timeUnknown && point === 'Moon') cellIssues.push(`natal Moon ${tag}`)
             }
+            // Time unknown: no eclipse, progression, solar arc or lunar return on the natal Moon
+            // (month cells carry no evidence, so read the signal id: astro.eclipse.<date>.<point>,
+            // astro.progression.<planet>.<month>.<aspect>.<point>, astro.solar-arc.<arc>.<natal>...).
+            if (timeUnknown && s.source === 'astro') {
+              const parts = s.id.split('.')
+              const moonTarget =
+                (s.kind === 'eclipse' && parts.at(-1) === 'Moon') ||
+                (s.kind === 'progression' && parts.at(-1) === 'Moon') ||
+                (s.kind === 'solar-arc' && (parts[2] === 'Moon' || parts[3] === 'Moon')) ||
+                s.kind === 'progressed-moon' ||
+                s.kind === 'lunar-return'
+              if (moonTarget) cellIssues.push(`natal Moon ${s.kind} ${tag}`)
+            }
             if (s.id.startsWith('astro.arabic-part.')) {
               const planet = s.id.split('.')[3]
               if ((s.layer === 'daily') !== (planet === 'Moon')) cellIssues.push(`lot ${tag}`)
@@ -145,7 +158,7 @@ describeRealEphemeris('day cross v2 golden (5 synthetic people x 2 months)', () 
     for (const row of golden.rows) expect(got.has(`${row.person}|${row.date}`)).toBe(true)
   })
 
-  it('only Moon transits and Moon lot contacts are daily; no ZR day layer; phases carry no sign', () => {
+  it('only Moon transits and Moon lot contacts are daily; no ZR day layer; phases carry no sign; no natal-Moon signal when the birth time is unknown', () => {
     expect(cellIssues).toEqual([])
   })
 
