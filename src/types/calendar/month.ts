@@ -181,8 +181,11 @@ export interface DestinyMonthKeyDay {
   astro: string[]
   /** 사주측 무거운 신호 라벨들. */
   saju: string[]
-  /** 두 시스템 모두 무거웠나 (진짜 수렴). */
+  /** 두 시스템 모두 무거웠나 (진짜 수렴) — v21 부터 그날의 하늘 사건(skyToday)도 있어야 참. */
   bothSystems: boolean
+  /** 그날 하루 단위 하늘 사건(정확한 빠른 천체의 광명성·앵글 접촉, 그날 정점인 일식 등).
+   *  큰 날의 하늘 쪽은 느린 배경(astro) 대신 이것으로 말한다. */
+  skyToday?: string[]
   /** 활성 구간 — 빌드업→정점→소멸 (ISO). */
   window?: { start: string; peak: string; end: string }
   /** 사주↔점성 신뢰도 0~100. */

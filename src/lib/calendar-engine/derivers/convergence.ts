@@ -29,9 +29,14 @@ const DAY_EVENT_TARGETS: ReadonlySet<string> = new Set(['Sun', 'Moon', 'Ascendan
 const DAY_EVENT_ASPECTS: ReadonlySet<string> = new Set(['conjunction', 'opposition', 'square'])
 const ASPECT_GLYPH: Record<string, string> = { conjunction: '☌', opposition: '☍', square: '□' }
 
+/** 하루 단위 사건으로 칠 무거운 점성 신호의 최대 창(일) — 느린 행성의 '정확한 날'은 제외. */
+const DAY_EVENT_MAX_SPAN_DAYS = 3
+
 /**
  * 그날 *하루 단위로* 일어난 하늘 사건(v21) — 큰 날의 '사주 × 점성' 은 이게 있어야 한다.
- *  - 무거운 점성 신호(느린 트랜짓·일식·생애 주기·앵글 접촉)가 바로 그날 정점(가장 정확)인 것.
+ *  - 일식·월식이 그날 정점(현지 날짜)인 것, 또는 창이 사흘 이하인 무거운 점성 신호가 그날
+ *    정점인 것. 느린 행성 트랜짓은 창이 몇 달이라 '정확한 날'이 있어도 치지 않는다 — 스무 개
+ *    넘게 깔린 느린 트랜짓 중 하나는 거의 매일 정확해, 그걸 세면 다시 거의 모든 날이 수렴이 된다.
  *  - 또는 그 현지 날짜 안에서 정확한 빠른 천체(태양·수성·금성·화성) 접촉 중 광명성·앵글과의
  *    합·충·스퀘어(dayFacts). 달 접촉은 거의 매일 있어 사건으로 치지 않는다.
  * 예전엔 몇 달짜리 느린 배경 트랜짓만 있어도 '양 체계 수렴' 이 돼, 큰 날의 하늘 쪽이
@@ -43,7 +48,9 @@ export function dayScaleSkyEvents(c: CalendarCell): string[] {
   for (const s of c.signals) {
     if (!isHeavyAstro(s)) continue
     const peak = s.active?.peak
-    if (peak && peak.slice(0, 10) === date) out.push(s.name)
+    if (!peak || peak.slice(0, 10) !== date) continue
+    const spanDays = (toUtcMs(s.active.end) - toUtcMs(s.active.start)) / 86_400_000
+    if (s.kind === 'eclipse' || spanDays <= DAY_EVENT_MAX_SPAN_DAYS) out.push(s.name)
   }
   for (const e of c.dayFacts?.contacts ?? []) {
     if (e.body === 'Moon') continue

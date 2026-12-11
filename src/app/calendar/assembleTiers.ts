@@ -305,6 +305,7 @@ export async function assembleTiers(args: AssembleTiersInput): Promise<Assembled
     astro: k.astro,
     saju: k.saju,
     bothSystems: k.bothSystems,
+    ...(k.skyToday ? { skyToday: k.skyToday } : {}),
     window: k.window,
     confidence: k.confidence,
   }))

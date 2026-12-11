@@ -40,6 +40,35 @@ function cell(datetime: string, signals: ActiveSignal[]): CalendarCell {
   }
 }
 
+/**
+ * v21: 양 체계 수렴(bothSystems)은 그날의 하늘 사건이 있어야 참이다. 창·확신도를 보는 옛
+ * 테스트는 그날 정확한 빠른 천체 접촉(화성 □ 본명 태양)을 붙여 같은 의미를 유지한다.
+ */
+function withSkyEvent(c: CalendarCell): CalendarCell {
+  const date = c.datetime.slice(0, 10)
+  return {
+    ...c,
+    dayFacts: {
+      pillar: { stem: '甲', branch: '子' },
+      relations: [],
+      tenGod: '비견',
+      tenGodPolarity: 0,
+      contacts: [
+        {
+          body: 'Mars',
+          target: 'Sun',
+          aspect: 'square',
+          at: `${date}T09:40Z`,
+          date,
+          time: '09:40',
+          house: null,
+          polarity: -1,
+        },
+      ],
+    },
+  } as CalendarCell
+}
+
 describe('deriveConvergence — window + confidence (타이밍 표면화)', () => {
   it('큰 날에 구성 신호들의 active window 를 집계해 붙인다 (점→구간)', () => {
     // 무거운 신호: astro lifecycle + saju hyeongchung. imp=|2|×0.6=1.2 ≥ MIN_IMPACT.
@@ -58,7 +87,7 @@ describe('deriveConvergence — window + confidence (타이밍 표면화)', () =
       active: win('2026-07-12T00:00:00Z', '2026-07-14T00:00:00Z', '2026-07-18T00:00:00Z'),
     })
     const { keyDays } = deriveConvergence(
-      [cell('2026-07-15T00:00:00Z', [astroHeavy, sajuHeavy])],
+      [withSkyEvent(cell('2026-07-15T00:00:00Z', [astroHeavy, sajuHeavy]))],
       5,
       'ko'
     )
@@ -78,20 +107,24 @@ describe('deriveConvergence — window + confidence (타이밍 표면화)', () =
     const w = win('2026-08-01T00:00:00Z', '2026-08-03T00:00:00Z', '2026-08-05T00:00:00Z')
     const aligned = deriveConvergence(
       [
-        cell('2026-08-03T00:00:00Z', [
-          sig({ source: 'astro', kind: 'lifecycle', polarity: 2, weight: 0.6, active: w }),
-          sig({ source: 'saju', kind: 'hyeongchung', polarity: 2, weight: 0.6, active: w }),
-        ]),
+        withSkyEvent(
+          cell('2026-08-03T00:00:00Z', [
+            sig({ source: 'astro', kind: 'lifecycle', polarity: 2, weight: 0.6, active: w }),
+            sig({ source: 'saju', kind: 'hyeongchung', polarity: 2, weight: 0.6, active: w }),
+          ])
+        ),
       ],
       5,
       'ko'
     ).keyDays[0]
     const opposed = deriveConvergence(
       [
-        cell('2026-08-03T00:00:00Z', [
-          sig({ source: 'astro', kind: 'lifecycle', polarity: 2, weight: 0.6, active: w }),
-          sig({ source: 'saju', kind: 'hyeongchung', polarity: -2, weight: 0.6, active: w }),
-        ]),
+        withSkyEvent(
+          cell('2026-08-03T00:00:00Z', [
+            sig({ source: 'astro', kind: 'lifecycle', polarity: 2, weight: 0.6, active: w }),
+            sig({ source: 'saju', kind: 'hyeongchung', polarity: -2, weight: 0.6, active: w }),
+          ])
+        ),
       ],
       5,
       'ko'
@@ -142,10 +175,12 @@ describe('deriveConvergence — meaning 톤 (positive/negative/neutral/disagree)
     const w = win('2026-11-10T00:00:00Z', '2026-11-15T00:00:00Z', '2026-11-20T00:00:00Z')
     const d = deriveConvergence(
       [
-        cell('2026-11-15T00:00:00Z', [
-          sig({ source: 'astro', kind: 'lifecycle', polarity: 3, weight: 0.9, active: w }),
-          sig({ source: 'saju', kind: 'hyeongchung', polarity: -2, weight: 0.6, active: w }),
-        ]),
+        withSkyEvent(
+          cell('2026-11-15T00:00:00Z', [
+            sig({ source: 'astro', kind: 'lifecycle', polarity: 3, weight: 0.9, active: w }),
+            sig({ source: 'saju', kind: 'hyeongchung', polarity: -2, weight: 0.6, active: w }),
+          ])
+        ),
       ],
       5,
       'ko'
@@ -378,16 +413,44 @@ describe('deriveConvergence — bothSystems needs a day-scale sky event (v21)', 
     expect(deriveConvergence([c], 5, 'en').keyDays[0].bothSystems).toBe(false)
   })
 
-  it('a heavy sky signal that peaks on the cell date counts by itself', () => {
+  it('a short heavy sky signal (window of 3 days or less) that peaks that day counts', () => {
     const peakToday = sig({
       source: 'astro',
       kind: 'lifecycle',
       polarity: 2,
       weight: 0.8,
-      active: win('2026-07-01T00:00:00Z', '2026-07-15T03:00:00Z', '2026-07-30T00:00:00Z'),
+      active: win('2026-07-14T00:00:00Z', '2026-07-15T03:00:00Z', '2026-07-16T23:59:59Z'),
     })
     const c = cell('2026-07-15T00:00:00Z', [peakToday, sajuToday])
     expect(dayScaleSkyEvents(c)).toEqual(['test'])
     expect(deriveConvergence([c], 5, 'en').keyDays[0].bothSystems).toBe(true)
+  })
+
+  it('a slow transit exact that day does not count (one of 20+ is exact on most days)', () => {
+    const slowExact = sig({
+      source: 'astro',
+      kind: 'lifecycle',
+      polarity: 2,
+      weight: 0.8,
+      active: win('2026-05-01T00:00:00Z', '2026-07-15T12:00:00Z', '2026-09-30T00:00:00Z'),
+    })
+    const c = cell('2026-07-15T00:00:00Z', [slowExact, sajuToday])
+    expect(dayScaleSkyEvents(c)).toEqual([])
+    expect(deriveConvergence([c], 5, 'en').keyDays[0].bothSystems).toBe(false)
+  })
+
+  it('an eclipse counts on its local peak date even with its ±14-day window', () => {
+    const eclipse = {
+      ...sig({
+        source: 'astro',
+        kind: 'eclipse',
+        polarity: -2,
+        weight: 0.8,
+        active: win('2026-07-01T00:00:00Z', '2026-07-15T09:00:00', '2026-07-29T23:59:59Z'),
+      }),
+      name: 'Solar eclipse square to natal Saturn',
+    }
+    const c = cell('2026-07-15T00:00:00Z', [eclipse, sajuToday])
+    expect(dayScaleSkyEvents(c)).toEqual(['Solar eclipse square to natal Saturn'])
   })
 })
