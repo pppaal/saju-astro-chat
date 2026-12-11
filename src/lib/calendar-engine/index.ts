@@ -218,10 +218,18 @@ function groupIntoCells(
   }
 
   // 신호를 활성 윈도우의 모든 셀에 push
+  // 걷는 구간을 빌드 범위로 자른다 — 긴 창(대운·외행성)은 몇 년짜리라 범위 밖 수만 칸을 걸으며
+  // cells.get 미스만 냈다(cal3 perf: 월 빌드 self time 11%, 10~16배 낭비). 같은 step 격자를
+  // 지키므로(clampBounds) 붙는 셀은 예전과 바이트 그대로다.
+  const cellKeys = Array.from(cells.keys())
+  const clampBounds =
+    cellKeys.length > 0
+      ? { min: toUtcMs(cellKeys[0]), max: toUtcMs(cellKeys[cellKeys.length - 1]) }
+      : undefined
   for (const signal of signals) {
     const startCell = isoForCell(signal.active.start)
     const endCell = isoForCell(signal.active.end)
-    for (const cellKey of cellsBetween(startCell, endCell, range.granularity)) {
+    for (const cellKey of cellsBetween(startCell, endCell, range.granularity, clampBounds)) {
       const cell = cells.get(cellKey)
       if (!cell) continue
       cell.signals.push(options.includeEvidence ? signal : stripEvidence(signal))
@@ -313,13 +321,19 @@ function* iterateRange(range: CalendarRange): Generator<string> {
 function* cellsBetween(
   startIso: string,
   endIso: string,
-  granularity: 'day' | 'hour'
+  granularity: 'day' | 'hour',
+  clamp?: { min: number; max: number }
 ): Generator<string> {
   // startIso/endIso 는 이미 isoForCell 로 `...Z` 정규화된 키지만, 방어적으로
   // toUtcMs 를 거쳐 어떤 입력이 와도 서버 TZ 에 흔들리지 않게 한다.
-  const start = toUtcMs(startIso)
-  const end = toUtcMs(endIso)
+  let start = toUtcMs(startIso)
+  let end = toUtcMs(endIso)
   const step = granularity === 'hour' ? 3600_000 : 86_400_000
+  if (clamp) {
+    // 시작을 clamp.min 이상인 첫 격자점(start + k·step)으로 — 격자를 지켜야 예전과 같은 키만 낸다.
+    if (start < clamp.min) start += Math.ceil((clamp.min - start) / step) * step
+    if (end > clamp.max) end = clamp.max
+  }
   for (let t = start; t <= end; t += step) {
     yield new Date(t).toISOString()
   }

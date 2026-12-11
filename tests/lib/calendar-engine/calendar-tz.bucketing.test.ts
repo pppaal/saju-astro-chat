@@ -204,3 +204,57 @@ describe('calendar-tz: convergence exactness is now server-TZ independent', () =
     expect(days).toBeCloseTo(0.5, 10)
   })
 })
+
+describe('calendar-tz: the bucketing walk is clamped to the built range', () => {
+  it('a years-long window lands on every cell of the range and nothing else', () => {
+    const sig = transitLikeSignal(
+      'decade',
+      '2019-07-04T00:00:00.000Z',
+      '2026-03-10T00:00:00.000Z',
+      '2033-01-01T00:00:00.000Z'
+    )
+    const cells = groupIntoCells([sig], MARCH, OPTS)
+    expect(cells).toHaveLength(31)
+    expect(cells.every((c) => c.signals.filter((s) => s.id === 'decade').length === 1)).toBe(true)
+  })
+
+  it('keeps the step grid: an off-grid range start still matches only grid keys', () => {
+    // 셀 키가 자정이 아닌 시각으로 시작하는 범위 — 예전 걷기는 자정 키만 내서 아무 셀에도
+    // 붙지 않았다. 자르기가 격자를 지키므로 이 동작도 그대로여야 한다.
+    const offGrid: CalendarRange = {
+      start: '2026-03-01T05:00:00.000Z',
+      end: '2026-03-03T05:00:00.000Z',
+      granularity: 'day',
+    }
+    const sig = transitLikeSignal(
+      'long',
+      '2026-01-01T00:00:00.000Z',
+      '2026-03-02T00:00:00.000Z',
+      '2026-06-01T00:00:00.000Z'
+    )
+    const cells = groupIntoCells([sig], offGrid, OPTS)
+    expect(cells.map((c) => c.datetime)).toEqual([
+      '2026-03-01T05:00:00.000Z',
+      '2026-03-02T05:00:00.000Z',
+      '2026-03-03T05:00:00.000Z',
+    ])
+    expect(cells.every((c) => c.signals.length === 0)).toBe(true)
+  })
+
+  it('a window entirely outside the range attaches nowhere', () => {
+    const before = transitLikeSignal(
+      'before',
+      '2026-01-01T00:00:00.000Z',
+      '2026-01-15T00:00:00.000Z',
+      '2026-02-28T00:00:00.000Z'
+    )
+    const after = transitLikeSignal(
+      'after',
+      '2026-04-01T00:00:00.000Z',
+      '2026-04-15T00:00:00.000Z',
+      '2026-05-01T00:00:00.000Z'
+    )
+    const cells = groupIntoCells([before, after], MARCH, OPTS)
+    expect(cells.every((c) => c.signals.length === 0)).toBe(true)
+  })
+})

@@ -146,6 +146,13 @@ describe('Saju Timezone Utils', () => {
       expect(getOffsetMinutes(instant, 'Invalid/Timezone')).toBe(0)
     })
 
+    it('keeps returning 0 for an invalid zone on repeat calls (never cached)', () => {
+      const instant = new Date(Date.UTC(2024, 0, 1, 12, 0, 0))
+      expect(getOffsetMinutes(instant, 'Not/AZone')).toBe(0)
+      expect(getOffsetMinutes(instant, 'Not/AZone')).toBe(0)
+      expect(getOffsetMinutes(instant, 'Asia/Seoul')).toBe(540)
+    })
+
     it('handles different dates correctly', () => {
       // Asia/Seoul doesn't have DST, should always be +9
       const date1 = new Date(Date.UTC(2024, 0, 1, 0, 0, 0))
