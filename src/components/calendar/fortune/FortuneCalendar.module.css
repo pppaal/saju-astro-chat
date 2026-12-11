@@ -13,6 +13,8 @@
   --line: #e6e1d6;
   --line-2: #efebe3;
   --sun: #c26a00;
+  /* 작은 글자용 해 색 — --sun 은 흰 바탕에서 3.9:1 이라 아이콘에만(review L2, WCAG AA 4.5:1). */
+  --sun-ink: #9a5200;
   --sun-soft: #fff0d4;
   --cloud: #557089;
   --cloud-soft: #e6ecf2;
@@ -57,6 +59,7 @@
     --line: #2f2d29;
     --line-2: #262421;
     --sun: #f2ae45;
+    --sun-ink: #f2ae45;
     --sun-soft: #33281a;
     --cloud: #97aec6;
     --cloud-soft: #1e2731;
@@ -224,16 +227,17 @@
   padding: 0 6px 0 8px;
 }
 /* 긴 달 이름(September 2026)이 Today 버튼 옆에서 'January 2…' 로 잘리던 프로토타입 버그 —
-   제목은 줄어들 수 있고, 모자라면 연도가 다음 줄로 내려간다. 말줄임은 쓰지 않는다. */
+   제목은 한 줄로 두고(달을 넘길 때 격자가 위아래로 뛰지 않게 — review L1), 좁은 화면에선 글자가
+   줄어든다. 말줄임은 쓰지 않는다. */
 .mhead h1 {
   margin: 0;
-  font-size: clamp(21px, 6.2vw, 28px);
+  font-size: clamp(18px, 5.6vw, 28px);
   line-height: 1.15;
   font-weight: 600;
   letter-spacing: -0.01em;
   flex: 1 1 auto;
   min-width: 0;
-  white-space: normal;
+  white-space: nowrap;
   overflow-wrap: normal;
 }
 .mname,
@@ -298,10 +302,34 @@
   align-items: center;
   gap: 4px;
 }
+.cal {
+  position: relative;
+}
+/* 달을 읽는 중 · 실패 안내는 격자 위에 떠 있다 — 줄을 끼워 넣어 격자를 밀어내지 않게(review L1). */
 .status {
-  margin: 0 8px 8px;
+  position: absolute;
+  left: 50%;
+  top: 120px;
+  transform: translateX(-50%);
+  z-index: 2;
+  margin: 0;
+  max-width: calc(100% - 24px);
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
   font-size: 13.5px;
-  color: var(--ink-2);
+  color: var(--ink);
+  text-align: center;
+}
+.navbtn[aria-busy='true'] .ic {
+  animation: fc-pulse 0.9s ease-in-out infinite;
+}
+@keyframes fc-pulse {
+  50% {
+    opacity: 0.35;
+  }
 }
 .dow {
   display: grid;
@@ -396,7 +424,7 @@
   font-weight: 500;
 }
 .isPast .mk {
-  opacity: 0.42;
+  opacity: 0.5;
 }
 .cell:focus-visible {
   outline: 3px solid var(--sun);
@@ -601,15 +629,15 @@
   margin: 2px 0;
 }
 .sw {
-  font-size: 10.5px;
+  font-size: 11px;
   line-height: 1.15;
-  color: var(--ink-2);
+  color: var(--ink);
   text-align: center;
   padding: 0 2px;
 }
 .kGood .sw,
 .kBest .sw {
-  color: var(--sun);
+  color: var(--sun-ink);
   font-weight: 600;
 }
 .kEasy .sw {
@@ -683,8 +711,13 @@
   color: var(--ink-3);
   font-size: 14px;
 }
-.past {
-  opacity: 0.55;
+.past,
+.past .what,
+.past .dt small {
+  color: var(--ink-3);
+}
+.past .ic {
+  opacity: 0.5;
 }
 .chips {
   display: flex;
@@ -1053,6 +1086,8 @@
   margin: 6px 0 0;
   font-size: 12.5px;
   color: var(--ink-3);
+  /* 로그인 확인 전에는 비워 두고 자리만 잡는다 — 확인 뒤 줄이 끼어들며 뛰지 않게(review L5). */
+  min-height: 3.2em;
 }
 .addmenu {
   margin-top: 8px;
@@ -1146,6 +1181,9 @@
 .foot a {
   font-weight: 700;
   color: var(--ink);
+  display: inline-block;
+  padding: 12px 0;
+  margin: -12px 0;
 }
 .toast {
   position: fixed;
@@ -1227,7 +1265,7 @@
   }
   .kGood .word,
   .kBest .word {
-    color: var(--sun);
+    color: var(--sun-ink);
   }
   .kEasy .word {
     color: var(--cloud);
@@ -1237,7 +1275,7 @@
     font-weight: 500;
   }
   .isPast .word {
-    opacity: 0.55;
+    color: var(--ink-3);
   }
   .hol {
     font-size: 11.5px;
@@ -1269,6 +1307,12 @@
     max-height: calc(100vh - 28px);
     overflow-y: auto;
     padding: 14px 18px 18px;
+    /* 아래에 더 있다는 그림자(스크롤 그림자) — 끝까지 내리면 사라진다(review L6). */
+    background:
+      linear-gradient(transparent, var(--surface) 70%) bottom / 100% 44px no-repeat local,
+      radial-gradient(farthest-side at 50% 100%, rgba(0, 0, 0, 0.16), transparent) bottom / 100%
+        14px no-repeat scroll,
+      var(--surface);
   }
   .sheet,
   .scrim {
@@ -1295,5 +1339,71 @@
   .scrim,
   .toast {
     transition: none;
+  }
+}
+
+/* ---------- 전역 모바일 규칙 되돌리기 ----------
+   globals.css 의 (max-width: 768px) 규칙 두 개가 이 화면을 덮었다(review H1 · H2):
+   · [role='dialog'] { position: fixed; inset: 0 } — 바텀 시트가 화면 위에 붙어 아래 68px 이 비었다.
+   · button:not(.btn-primary)… { min-width: 44px; min-height: 44px; padding: 10px 16px } (특이도 0,3,1)
+     — 격자 칸 · 띠 칸 · 링크 버튼이 부풀고 공휴일 이름이 'Ch' 로 잘렸다.
+   같은 폭 조건에서 같은 속성만, 더 높은 특이도(.root ×3)로 이 모듈의 값으로 되돌린다. 누르는 높이는
+   각 클래스의 min-height 가 지킨다(칸 62px · 띠 88px · 버튼 44–52px). */
+@media (max-width: 768px) {
+  .root.root.root .sheet {
+    top: auto;
+    inset: auto 0 0 0;
+  }
+  .root.root.root .navbtn,
+  .root.root.root .iconbtn {
+    padding: 0;
+    min-width: 0;
+    min-height: 0;
+  }
+  .root.root.root .todaybtn {
+    padding: 0 12px;
+    min-width: 0;
+    min-height: 0;
+  }
+  .root.root.root .cell {
+    padding: 4px 0 0;
+    min-width: 0;
+    min-height: 62px;
+  }
+  .root.root.root .sday {
+    padding: 6px 0;
+    min-width: 0;
+    min-height: 88px;
+  }
+  .root.root.root .linkbtn {
+    padding: 10px 0 10px 8px;
+    min-width: 0;
+    min-height: 44px;
+  }
+  .root.root.root .brow {
+    padding: 10px 0;
+    min-width: 0;
+    min-height: 52px;
+  }
+  .root.root.root .chip {
+    padding: 0 14px;
+    min-width: 0;
+    min-height: 44px;
+  }
+  .root.root.root .btn {
+    padding: 0 18px;
+    min-width: 0;
+    min-height: 48px;
+  }
+  .root.root.root .actions .btn {
+    padding: 0 10px;
+  }
+  .root.root.root .addmenu .btn {
+    min-height: 44px;
+  }
+  .root.root.root .factLink {
+    padding: 10px 0;
+    min-width: 0;
+    min-height: 24px;
   }
 }

@@ -1,9 +1,10 @@
 /**
  * 쉬운 달력 화면 말(크롬) — ko/en 쌍. 클라이언트와 서버가 같이 쓴다(서버 전용 임포트 없음).
  *
- * 한 상태엔 한 이름: Good · Up and down · Ordinary · Take it easy · Best day. 'Mixed' 는 쉬운 말
- * 검사에서 'Ordinary' 와 구분되지 않아(cal3 clarity G2) 'Up and down' 으로 바꿨다. 'Go easy on'
- * 은 잘못 읽혀(D8) 'Try not to' 다. 해 · 구름 표시는 날씨가 아니라는 말을 그리드 위에 둔다(G1).
+ * 한 상태엔 한 이름: Good · Uneven · Ordinary · Take it easy · Best. 'Mixed' 는 쉬운 말 검사에서
+ * 'Ordinary' 와 구분되지 않았고(cal3 clarity G2), 'Up and down' 은 세 단어라 띠 칸에서 줄이 갈리고
+ * 철자가 셋으로 갈렸다(review M8) — 한 단어 'Uneven'. 'Go easy on' 은 잘못 읽혀(D8) 'Try not to'.
+ * 해 · 구름 표시는 날씨가 아니라는 말을 그리드 위에 한 번만 둔다(G1 · review M9).
  *
  * 로케일은 호출부가 enabledLocale() 로 정한 값을 넘긴다(plainFor 참고) — 이 모듈은 고르지 않는다.
  */
@@ -16,8 +17,8 @@ export const KIND_WORDS: Readonly<Record<DayKind, { word: Pair; title: Pair }>> 
   best: { word: { en: 'Best', ko: '최고' }, title: { en: 'Best day', ko: '최고의 날' } },
   good: { word: { en: 'Good', ko: '좋음' }, title: { en: 'Good day', ko: '좋은 날' } },
   mixed: {
-    word: { en: 'Up and down', ko: '들쭉날쭉' },
-    title: { en: 'Up-and-down day', ko: '들쭉날쭉한 날' },
+    word: { en: 'Uneven', ko: '들쭉날쭉' },
+    title: { en: 'Uneven day', ko: '들쭉날쭉한 날' },
   },
   ordinary: { word: { en: 'Ordinary', ko: '보통' }, title: { en: 'Ordinary day', ko: '보통 날' } },
   easy: {
@@ -67,12 +68,12 @@ const UI = {
     ko: '달력은 오늘부터 12달 앞뒤까지 볼 수 있어요.',
   },
   keyLine: { en: 'For you, not the weather.', ko: '날씨가 아니라 나에게 어떤 날인지예요.' },
-  keyGood: { en: 'your better days', ko: '좋은 날' },
-  keyEasy: { en: 'take-it-easy days', ko: '쉬어 갈 날' },
+  keyGood: { en: 'Good days', ko: '좋은 날' },
+  keyEasy: { en: 'Take-it-easy days', ko: '쉬어 갈 날' },
   newMoon: { en: 'New moon', ko: '삭(새달)' },
   fullMoon: { en: 'Full moon', ko: '보름달' },
-  seasonLegend: { en: 'Korean calendar: new month', ko: '절기: 사주 달이 바뀌는 날' },
-  seasonMark: { en: 'New month', ko: '절기' },
+  seasonLegend: { en: 'Season shift', ko: '절기: 사주 달이 바뀌는 날' },
+  seasonMark: { en: 'Season shift', ko: '절기' },
   dayOpenTitle: { en: 'Day reading', ko: '하루 읽기' },
   close: { en: 'Close', ko: '닫기' },
   prevDay: { en: 'Previous day', ko: '전날' },
@@ -105,6 +106,7 @@ const UI = {
   },
   whyTitle: { en: 'Why this day?', ko: '왜 이런 날일까요?' },
   whyCross: { en: 'Saju and astrology today', ko: '오늘의 사주와 점성' },
+  whyCrossSaju: { en: 'Your saju today', ko: '오늘의 내 사주' },
   whyGrade: { en: 'How this day was graded', ko: '이날 등급을 매긴 방식' },
   whyTheme: { en: 'Your saju (Korean birth chart) today', ko: '오늘의 내 사주' },
   whyBackground: { en: 'In the background', ko: '배경' },
@@ -114,6 +116,16 @@ const UI = {
     en: 'Each day is read by a fixed set of rules: the same birth details always give the same calendar. A mark shows how a day leans; it does not predict events.',
     ko: '하루는 정해진 규칙으로 읽어요. 같은 출생 정보면 늘 같은 달력이 나와요. 표시는 그날이 어느 쪽으로 기우는지일 뿐, 일어날 일을 말하지 않아요.',
   },
+  hoursNote: {
+    en: 'Smoother hours follow the saju hour cycle, which repeats every 5 days.',
+    ko: '수월한 시간은 사주의 시간 주기를 따라서, 5일마다 되풀이돼요.',
+  },
+  zoneDiffers: {
+    en: 'Your device is on a different time zone, so a date here can be up to a day ahead of or behind yours.',
+    ko: '기기의 시간대가 달라서, 여기 날짜가 내 날짜보다 하루 빠르거나 늦을 수 있어요.',
+  },
+  pastSr: { en: 'passed', ko: '지난 날' },
+  busy: { en: 'Loading', ko: '불러오는 중' },
   chartDetails: { en: 'Chart details', ko: '차트 자세히' },
   promise: {
     en: 'A reading is a tendency, not a promise.',
@@ -153,8 +165,8 @@ const UI = {
     ko: '읽는 방식: DestinyPal 은 정해진 규칙으로 매일의 사주(네 기둥)와 점성 차트를 읽고, 같은 달의 다른 날과 비교해요. 그래서 어느 달이든 좋은 날과 쉬어 갈 날이 있어요. 읽기는 경향이지 약속이 아니에요.',
   },
   sampleNote: {
-    en: 'This is a made-up person, so you can see how the calendar works. Dates and hours follow Seoul time.',
-    ko: '달력이 어떻게 보이는지 보여 주려고 만든 예시 인물이에요. 날짜와 시각은 서울 시간이에요.',
+    en: 'This is a made-up person, so you can see how the calendar works.',
+    ko: '달력이 어떻게 보이는지 보여 주려고 만든 예시 인물이에요.',
   },
   seeMine: { en: 'See my calendar', ko: '내 달력 보기' },
   whoLabel: { en: 'Whose calendar', ko: '누구의 달력' },
@@ -268,8 +280,8 @@ export const say = {
     locale === 'ko' ? `${zone} 시간` : `${zone} time`,
   legendNote: (month: string, locale: AppLocale) =>
     locale === 'ko'
-      ? `해와 구름은 날씨가 아니라 그날이 나에게 어느 쪽으로 기우는지예요. 하루하루를 다른 사람이 아니라 ${month}의 내 다른 날과 비교해요. 줄(—)은 보통 날, 두드러지는 게 없는 날이에요.`
-      : `Sun and cloud show how a day leans for you, not the weather. Each day is compared with your other days in ${month}, not with other people. A dash is an ordinary day: nothing stands out.`,
+      ? `하루하루를 다른 사람이 아니라 ${month}의 내 다른 날과 비교해요. 줄(—)은 보통 날, 두드러지는 게 없는 날이에요.`
+      : `Each day is compared with your other days in ${month}, not with other people. A dash is an ordinary day: nothing stands out.`,
   heroSub: (k: DayKind, month: string, locale: AppLocale) =>
     locale === 'ko'
       ? k === 'best'
@@ -306,7 +318,7 @@ export const say = {
   ) =>
     locale === 'ko'
       ? `좋은 날 ${c.good}일, 들쭉날쭉한 날 ${c.mixed}일, 보통 날 ${c.ordinary}일, 쉬어 갈 날 ${c.easy}일이에요.${best ? ` 최고의 날은 ${best}이에요.` : ''}`
-      : `${c.good} good, ${c.mixed} up-and-down, ${c.ordinary} ordinary and ${c.easy} take-it-easy days.${best ? ` Best day: ${best}.` : ''}`,
+      : `${c.good} good, ${c.mixed} uneven, ${c.ordinary} ordinary and ${c.easy} take-it-easy days.${best ? ` Best day: ${best}.` : ''}`,
   addMonth: (month: string, locale: AppLocale) =>
     locale === 'ko'
       ? `${month}의 좋은 날을 내 캘린더에`

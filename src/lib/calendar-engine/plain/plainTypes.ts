@@ -44,6 +44,8 @@ export interface PlainRow {
 export interface PlainWhy {
   /** 사주 × 점성 — 그날 사실 문장들(renderDayCross.why, 등급 줄 제외). */
   cross: string[]
+  /** 점성 쪽 접촉 문장이 있나 — 없으면 머리를 'Your saju today' 로. */
+  crossSky: boolean
   /** 등급 — '이달 다른 날과 비교' + '대부분 사주에서'(+ 결 · 기울기). */
   grade: string[]
   /** 그날 사주 테마 한 줄 + 'Good for / Try not to 는 대부분 이 테마에서'. */
@@ -118,6 +120,8 @@ export interface PlainCalendarModel {
   locale: AppLocale
   /** 출생지 존 기준 오늘 'YYYY-MM-DD' — 서버가 정한다(하이드레이션 일치). */
   todayIso: string
+  /** 출생지 IANA 존 — 탭을 자정 넘어 열어 두면 화면이 이 존으로 오늘을 다시 본다. */
+  timeZone: string
   /** 'Seoul' — '(Seoul time)' 에 쓰는 존 도시. */
   zone: string
   timeUnknown: boolean

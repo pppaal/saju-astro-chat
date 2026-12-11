@@ -22,6 +22,9 @@ export function dayCrossNatalOf(natal: NatalContext): DayCrossNatal {
       avoid: y.avoid ?? [],
     },
     housesKnown: !timeUnknown && natal.astro.placeUnreliable !== true,
+    natalBranches: [natal.saju.pillars.year, natal.saju.pillars.month, natal.saju.pillars.day]
+      .concat(natal.saju.pillars.time ? [natal.saju.pillars.time] : [])
+      .map((x) => x.earthlyBranch.name),
   }
 }
 

@@ -14,6 +14,7 @@ const natalFindUnique = vi.fn()
 const natalUpsert = vi.fn()
 const cellsFindUnique = vi.fn()
 const cellsUpsert = vi.fn()
+const cellsDeleteMany = vi.fn()
 
 vi.mock('@/lib/db/prisma', () => ({
   prisma: {
@@ -24,6 +25,7 @@ vi.mock('@/lib/db/prisma', () => ({
     calendarBuildCache: {
       findUnique: (...a: unknown[]) => cellsFindUnique(...a),
       upsert: (...a: unknown[]) => cellsUpsert(...a),
+      deleteMany: (...a: unknown[]) => cellsDeleteMany(...a),
     },
   },
   Prisma: {},
@@ -483,8 +485,43 @@ describe('getOrBuildDerivedRow (small view-model rows)', () => {
   it('read and write failures are fail-soft', async () => {
     cellsFindUnique.mockRejectedValue(new Error('r'))
     cellsUpsert.mockRejectedValue(new Error('w'))
-    const res = await getOrBuildDerivedRow(INPUT, KEY, async () => 7)
+    const res = await getOrBuildDerivedRow(INPUT, KEY, async () => 7, {
+      stalePrefix: 'plain:2026-12:en:',
+    })
     expect(res).toBe(7)
     expect(warn).toHaveBeenCalledTimes(2)
+    // 새 행을 못 썼으면 옛 행도 지우지 않는다.
+    expect(cellsDeleteMany).not.toHaveBeenCalled()
+  })
+
+  it('miss with stalePrefix: deletes the same person-month rows of other deploys after writing', async () => {
+    cellsFindUnique.mockResolvedValue(null)
+    cellsUpsert.mockResolvedValue({})
+    cellsDeleteMany.mockResolvedValue({ count: 2 })
+    const tasks: Array<() => Promise<void>> = []
+    await getOrBuildDerivedRow(INPUT, KEY, async () => ({ ym: '2026-12' }), {
+      deferWrite: (t) => tasks.push(t),
+      stalePrefix: 'plain:2026-12:en:',
+    })
+    expect(cellsDeleteMany).not.toHaveBeenCalled()
+    await tasks[0]()
+    const birthKey = cellsUpsert.mock.calls[0][0].where.birthKey_monthKey.birthKey
+    expect(cellsDeleteMany).toHaveBeenCalledWith({
+      where: { birthKey, monthKey: { startsWith: 'plain:2026-12:en:', not: KEY } },
+    })
+  })
+
+  it('a hit never deletes, and a cleanup failure is fail-soft', async () => {
+    cellsFindUnique.mockResolvedValue({ data: 1 })
+    await getOrBuildDerivedRow(INPUT, KEY, vi.fn(), { stalePrefix: 'plain:2026-12:en:' })
+    expect(cellsDeleteMany).not.toHaveBeenCalled()
+    cellsFindUnique.mockResolvedValue(null)
+    cellsUpsert.mockResolvedValue({})
+    cellsDeleteMany.mockRejectedValue(new Error('d'))
+    const res = await getOrBuildDerivedRow(INPUT, KEY, async () => 3, {
+      stalePrefix: 'plain:2026-12:en:',
+    })
+    expect(res).toBe(3)
+    expect(warn).toHaveBeenCalledTimes(1)
   })
 })

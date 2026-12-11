@@ -17,8 +17,7 @@ import type { DestinyCalendarCell, DestinyMonth } from '@/types/calendar'
 import type { CalendarCell } from '../types'
 import type { PhaseBoundary } from '../lunations'
 import { deriveDayActionRefs, type DayActionBand } from '../derivers/dayActions'
-import { computeDayPillarIndices } from '@/lib/saju/dayPillar'
-import { STEMS, BRANCHES } from '@/lib/saju/constants'
+import { dayPillarOf } from '../dayFacts'
 import { getSibsinKo } from '@/lib/saju/cycleRelations'
 import { SIBSIN_HANJA } from '@/lib/saju/sibsinLabels'
 import { toGanji } from '@/components/calendar/adapters/shared'
@@ -77,12 +76,6 @@ export interface PlainMonthInput {
 
 const pad = (n: number) => String(n).padStart(2, '0')
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s)
-
-function dayPillarOf(iso: string): { stem: string; branch: string } {
-  const [y, m, d] = iso.split('-').map(Number)
-  const { stemIndex, branchIndex } = computeDayPillarIndices(y, m, d)
-  return { stem: STEMS[stemIndex]?.name ?? '', branch: BRANCHES[branchIndex]?.name ?? '' }
-}
 
 const YANG = new Set(['甲', '丙', '戊', '庚', '壬'])
 const STEM_ROMAN: Readonly<Record<string, string>> = {
@@ -327,8 +320,10 @@ function buildDay(cell: DestinyCalendarCell, ctx: Ctx): PlainDay {
     }
     for (const r of refs.avoid) {
       const w = TRY_NOT_WORDS[r]
-      if (!w || tryNot.includes(w[L])) continue
-      tryNot.push(w[L])
+      // 목록 항목은 Good for 처럼 대문자로 시작(review M8) — 'Try not to' 머리 아래 한 줄씩 읽힌다.
+      const item = L === 'ko' ? w?.ko : w ? cap(w.en) : undefined
+      if (!item || tryNot.includes(item)) continue
+      tryNot.push(item)
     }
     tip = TIP_WORDS[refs.tip]?.[L] ?? null
   }
@@ -399,7 +394,10 @@ function buildDay(cell: DestinyCalendarCell, ctx: Ctx): PlainDay {
     noteLines.push(
       `${ui('goodFor', L)}: ${good.map((x) => (L === 'ko' ? x.t : x.t.toLowerCase())).join('; ')}.`
     )
-  if (tryNot.length) noteLines.push(`${ui('tryNot', L)}: ${tryNot.join('; ')}.`)
+  if (tryNot.length)
+    noteLines.push(
+      `${ui('tryNot', L)}: ${tryNot.map((x) => (L === 'ko' ? x : x.toLowerCase())).join('; ')}.`
+    )
   noteLines.push(ui('promise', L))
 
   return {
@@ -416,6 +414,7 @@ function buildDay(cell: DestinyCalendarCell, ctx: Ctx): PlainDay {
     hours,
     why: {
       cross: rendered?.why ?? [],
+      crossSky: !!(cell.cross?.sky || cell.cross?.other?.side === 'sky'),
       grade,
       theme: themeLines(theme, rendered?.why ?? [], L),
       background,
@@ -482,11 +481,21 @@ export function buildPlainMonth(input: PlainMonthInput): PlainMonth {
     })
   }
   let shift: PlainMonth['shift'] = null
+  let termRow: PlainRow | null = null
   if (sw && sw.day > 1) {
     const term = TERM_BY_BRANCH[sw.after.hanja[1]]
+    if (term)
+      termRow = {
+        label: L === 'ko' ? '절기' : 'Solar term',
+        text:
+          L === 'ko'
+            ? `${term.ko} · ${m}월 ${sw.day}일`
+            : `${term.en} (${term.roman}) · ${monthShort(m, L)} ${sw.day}`,
+      }
     const after = segs[segs.length - 1]
     if (term) {
-      const named = L === 'ko' ? `${term.ko}` : `${term.en}, ${term.roman}`
+      // 로마자 읽기(Daeseol)는 Chart details 쪽 독자용 — 쉬운 문장엔 영어 이름만(review M2).
+      const named = L === 'ko' ? `${term.ko}` : term.en
       events.push({
         d: sw.day,
         kind: 'season',
@@ -494,14 +503,14 @@ export function buildPlainMonth(input: PlainMonthInput): PlainMonth {
         text:
           L === 'ko'
             ? `절기: 사주 달이 새로 시작돼요(${named}). 이달 주제가 ‘${after?.theme ?? ''}’ 쪽으로 바뀌어요.`
-            : `Korean solar calendar: a new month starts (${named}). The month theme turns to ${after?.theme ?? ''}.`,
+            : `Season shift: a new saju month starts (${named}). The month theme turns to ${after?.theme ?? ''}.`,
       })
       shift = {
         d: sw.day,
         text:
           L === 'ko'
             ? `주제는 절기(24절기)를 따라요. ${m}월 ${sw.day}일에 사주 달이 새로 시작돼요(${named}).`
-            : `The theme follows the Korean solar calendar (24 seasonal markers), which starts a new month on ${monthShort(m, L)} ${sw.day} (${named}).`,
+            : `The theme follows the 24 seasonal markers that saju uses for its months. A new saju month starts on ${monthShort(m, L)} ${sw.day} (${named}).`,
       }
     }
   }
@@ -570,6 +579,7 @@ export function buildPlainMonth(input: PlainMonthInput): PlainMonth {
           : 'Month pillar',
     text: `${s.pillar} (${toGanji(s.pillar[0], s.pillar[1]).en}) · ${pillarPlain(s.pillar, L)} · ${tenGodTerm(s.tenGod, L)}`,
   }))
+  if (termRow) details.push(termRow)
   details.push({
     label: L === 'ko' ? '일간' : 'Day master',
     text: `${input.dayMasterStem} ${stemPlain(input.dayMasterStem, L)} (${STEM_ROMAN[input.dayMasterStem] ?? ''})`,
@@ -609,9 +619,4 @@ export function buildPlainMonth(input: PlainMonthInput): PlainMonth {
     background,
     details,
   }
-}
-
-/** 그 달 머리말 한 줄에 쓰는 '최고의 날' 날짜 — 없으면 null. */
-export function bestDayIso(month: PlainMonth): string | null {
-  return month.best ? `${month.ym}-${pad(month.best)}` : null
 }

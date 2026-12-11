@@ -131,9 +131,37 @@ test.describe('Fortune calendar v2', () => {
       await expect(sheet).toContainText(/Try not to/)
       await expect(sheet).not.toContainText(/Go easy on/)
 
+      // The sheet sits on the bottom edge (a global mobile dialog rule once pinned it to the top).
+      await page.waitForTimeout(400)
+      const sb = await sheet.boundingBox()
+      expect(
+        Math.abs(sb!.y + sb!.height - 844),
+        'sheet bottom = screen bottom'
+      ).toBeLessThanOrEqual(1)
+      expect(sb!.y, 'sheet does not start at the top edge').toBeGreaterThan(0)
+      // The page behind is inert and does not scroll.
+      expect(await page.evaluate(() => document.body.style.overflow)).toBe('hidden')
+      expect(await page.locator('main').evaluate((el) => (el as HTMLElement).inert)).toBe(true)
+
       await page.keyboard.press('Escape')
       await expect(sheet).toBeHidden()
       await expect(today).toBeFocused()
+    })
+
+    test('grid cells keep their own padding: holiday names and day words are not clipped', async ({
+      page,
+    }) => {
+      await openPreview(page)
+      const cells = grid(page).locator('[data-iso]')
+      const pad = await cells.first().evaluate((el) => getComputedStyle(el).paddingLeft)
+      expect(pad).toBe('0px')
+      const clipped = await grid(page).evaluate(
+        (g) =>
+          Array.from(g.querySelectorAll<HTMLElement>('[data-iso] span')).filter(
+            (s) => s.offsetParent !== null && s.scrollWidth > s.clientWidth + 1
+          ).length
+      )
+      expect(clipped).toBe(0)
     })
 
     test('no sideways scroll at 320px either', async ({ page }) => {

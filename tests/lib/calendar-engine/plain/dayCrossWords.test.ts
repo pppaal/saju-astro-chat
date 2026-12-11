@@ -239,14 +239,20 @@ describe('renderDayCross', () => {
       timeZone: 'Asia/Seoul',
       grade: { tone: 'mixed', month: 12 },
     })
-    expect(r.line).toBe('Both point at work today: tasks can start and stall.')
+    expect(r.line).toBe(
+      'Your saju and astrology both bring up work today: tasks can start and stall.'
+    )
     expect(r.caption).toBe(
-      'Saju: Monkey–Tiger clash · Astrology: Moon in step with your career point'
+      "Saju: today's Monkey pulls against your birth-month Tiger · Astrology: Moon in step with your career point"
     )
     expect(r.why).toContain(
       'In astrology: the Moon is in step with your career point around 10:38 am (Seoul time). In astrology your career point stands for work and standing.'
     )
-    expect(r.why).toContain('Both charts land on work.')
+    expect(r.why).toContain('Both bring up work.')
+    // review F5: the overlap is close to chance, so the panel says it is a description, not proof
+    expect(r.why).toContain(
+      'That overlap shows up on about 4 in 10 days, so read it as a description of the day, not extra proof.'
+    )
     expect(r.why).toContain('Graded on a curve: an in-between day for you in December.')
     expect(r.why).toContain('The grade comes mostly from your saju; astrology adds a little.')
     expect(r.details[0]).toBe('申寅沖 · jiji-chung (지지충) · natal month pillar → Work')
@@ -261,11 +267,11 @@ describe('renderDayCross', () => {
     }
     const s = renderDayCross(split, 'en', { timeZone: 'Asia/Seoul' })
     expect(s.line).toBe(
-      'Your saju points at home and family today: support from people close to you tends to come easily.'
+      'Your saju brings up home and family today: support from people close to you tends to come easily.'
     )
     expect(s.caption).toBe("Saju: today's Earth feeds your Metal")
     expect(s.why[1]).toBe(
-      'Astrology points at love and people instead: the Moon is in harmony with your birth Venus around 1:20 pm (Seoul time). In astrology your Venus stands for love and the people you like.'
+      'Astrology brings up a different area, love and people: the Moon is in harmony with your birth Venus around 1:20 pm (Seoul time). In astrology your Venus stands for love and the people you like.'
     )
 
     const quiet = renderDayCross(
@@ -291,8 +297,15 @@ describe('renderDayCross', () => {
       'en',
       { timeZone: 'America/Los_Angeles' }
     )
-    expect(house.why[0]).toContain('(3rd house)')
+    // review M4: the house number stays out of the plain sentence (the product's five-area table
+    // reads oddly against astrology convention) and lives in Chart details.
+    expect(house.why[0]).not.toMatch(/house\)/)
+    expect(house.why[0]).toContain('It is passing your ideas zone.')
     expect(house.why[0]).toContain('(Los Angeles time)')
+    expect(house.details[0]).toContain('in house 3 (3rd, whole sign)')
+    expect(house.why).toContain(
+      "In your saju: today's pillar does not pair with or pull against your birth chart."
+    )
     const ko = renderDayCross(
       {
         case: 'sajuOnly',
@@ -306,6 +319,55 @@ describe('renderDayCross', () => {
     )
     expect(ko.why[0]).toBe(
       '내 사주에서: 오늘의 원숭이가 내 태어난 달의 호랑이와 부딪혀요. 사주에서 월주는 일과 바깥 세상을 뜻해요.'
+    )
+    expect(ko.why).toContain('점성에서: 오늘은 내 차트와 정확히 맞닿는 접촉이 없어요.')
+  })
+
+  it("never reads 'point at you' or 'at you:' (review F7)", () => {
+    for (const { r, locale } of renders) {
+      if (locale !== 'en') continue
+      expect(r.line, r.line).not.toMatch(/point(s)? at you\b|at you:|bring(s)? up you\b/)
+    }
+  })
+
+  it('names the point actually hit when the contact is opposite an angle (review M4)', () => {
+    const r = renderDayCross(
+      {
+        case: 'skyOnly',
+        area: 'home',
+        texture: '-',
+        want: '-',
+        sky: sky({ area: 'home', sign: -1 }, { target: 'MC', aspect: 'opposition', time: '09:40' }),
+      },
+      'en',
+      { timeZone: 'Asia/Seoul' }
+    )
+    expect(r.why[0]).toBe(
+      'In astrology: the Moon is on the base of your chart (opposite your career point) around 9:40 am (Seoul time). In astrology the base of your chart stands for home and roots.'
+    )
+  })
+
+  it('says a trio already in the chart is joined, not completed (review L7)', () => {
+    const base = touch('지지삼합', 'dayBranch', '亥', '未')
+    const trio = {
+      ...base,
+      relation: { ...base.relation!, extra: { element: '목' as const, trio: ['亥', '卯', '未'] } },
+    }
+    const cross: DayCross = {
+      case: 'sajuOnly',
+      area: 'people',
+      texture: '+',
+      want: '+',
+      saju: trio,
+    }
+    const fresh = renderDayCross(cross, 'en', { timeZone: 'Asia/Seoul' })
+    expect(fresh.caption).toBe("Saju: today's Pig joins your Rabbit and Goat")
+    const held = renderDayCross({ ...cross, saju: { ...trio, trioInChart: true } }, 'en', {
+      timeZone: 'Asia/Seoul',
+    })
+    expect(held.caption).toBe("Saju: today's Pig joins the trio in your chart")
+    expect(held.why[0]).toContain(
+      "today's Pig joins the Pig–Rabbit–Goat trio already in your chart."
     )
   })
 })

@@ -1,7 +1,9 @@
 'use client'
 
 /**
- * 이달의 좋은 날 — 점수 상위 5개(다가오는 날 먼저) + 'Find a good day for…' 묶음 칩.
+ * 이달의 좋은 날 — 다가오는 좋은 날 중 점수 상위 5개(날짜순). 다가오는 날이 5개보다 적을 때만
+ * 지난 좋은 날로 채운다(뒤에, 흐리게) — 이달 좋은 날 .ics('오늘부터')와 같은 날들을 먼저 보인다
+ * (review M7). + 'Find a good day for…' 묶음 칩.
  * 행의 활동 말은 그날 자기 Good for 목록에서 — 등급 줄(lead)보다 그날 주제 줄을 먼저(G7).
  */
 import type { AppLocale } from '@/i18n/localeSwitch'
@@ -19,6 +21,7 @@ import { cx, isGood } from './calendarView'
 import styles from './FortuneCalendar.module.css'
 
 const GROUPS: ActivityGroup[] = ['work', 'people', 'learn', 'make']
+const BEST_N = 5
 
 export function BestDays({
   month: m,
@@ -40,11 +43,20 @@ export function BestDays({
   let head: string
   let sub: string
   if (!group) {
-    const top = [...goods].sort((a, b) => b.score - a.score || a.d - b.d).slice(0, 5)
-    const up = top.filter((d) => d.iso >= todayIso).sort((a, b) => a.d - b.d)
-    const past = top.filter((d) => d.iso < todayIso).sort((a, b) => a.d - b.d)
+    const byScore = (a: PlainDay, b: PlainDay) => b.score - a.score || a.d - b.d
+    const up = goods
+      .filter((d) => d.iso >= todayIso)
+      .sort(byScore)
+      .slice(0, BEST_N)
+      .sort((a, b) => a.d - b.d)
+    const past = goods
+      .filter((d) => d.iso < todayIso)
+      .sort(byScore)
+      .slice(0, BEST_N - up.length)
+      .sort((a, b) => a.d - b.d)
+    const top = [...up, ...past]
     const used = new Set<string>()
-    rows = [...up, ...past].map((d) => {
+    rows = top.map((d) => {
       const pick =
         d.good.find((g) => !g.band && !used.has(g.t)) ??
         d.good.find((g) => !used.has(g.t)) ??

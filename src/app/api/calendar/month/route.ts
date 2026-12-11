@@ -14,6 +14,9 @@
 //   · 생일 override(date/time/lat/lng/tz/gender) — /calendar 페이지 · /api/calendar/day 와 같은
 //     규약 · 같은 zod 검사(parseBirthOverrideQuery). 검사에 걸리면 422. 없으면 세션 본명.
 // 응답에 출생 정보는 담지 않는다(달력 문장 · 날짜만).
+//
+// CALENDAR_V2 가 꺼져 있으면(기본) 404 — 아무도 볼 수 없는 화면을 위해 공개 계산 · 캐시 쓰기
+// 엔드포인트를 열어 두지 않는다(review F4).
 
 import { NextRequest } from 'next/server'
 import {
@@ -33,12 +36,14 @@ import {
 import { loadPlainMonth, natalLoader, validPlainYm } from '@/app/calendar/plainMonthServer'
 import { plainLocale } from '@/lib/calendar-engine/plain/plainCalendar'
 import { deferToAfter } from '@/app/calendar/deferWrite'
+import { calendarV2Enabled } from '@/lib/config/calendarV2'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
 
 export const GET = withApiMiddleware(
   async (req: NextRequest) => {
+    if (!calendarV2Enabled()) return apiError(ErrorCodes.NOT_FOUND, 'not_found')
     const sp = Object.fromEntries(req.nextUrl.searchParams.entries())
     const ym = typeof sp.ym === 'string' ? sp.ym : ''
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym)) {

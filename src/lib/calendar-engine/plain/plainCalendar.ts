@@ -271,9 +271,11 @@ export const TIP_WORDS: Readonly<Record<DayActionRef, Pair | null>> = {
     'Keep your pace, but pause a moment before you react.',
     '속도는 살리되, 반응하기 전에 잠깐 멈춰 보세요.'
   ),
+  // 사람 쪽 한 줄(예: 'time with others tends to feel easy')과 같은 시트에 서도 어긋나 읽히지
+  // 않게 — 'not into people' 대신 사람과의 시간은 편하게 두라고(review M5).
   'sib:겁재:tip:1': p(
-    'Put the competitive edge into tasks, not into people.',
-    '경쟁심은 일에만 쓰고 사람에겐 거두세요.'
+    'Point the competitive edge at tasks, and keep time with people easy.',
+    '경쟁심은 일에 쓰고, 사람과의 시간은 편하게 두세요.'
   ),
   'sib:겁재:tip:2': null, // 큰돈 결제
   'sib:식신:tip:0': p(

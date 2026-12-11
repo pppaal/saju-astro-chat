@@ -3,7 +3,7 @@
  * buildPlainMonth 의 약속을 잠근다.
  *
  *  - 하루 표시는 그날 톤에서만: positive → Good(최고의 날은 엔진 bestDay 이고 positive 일 때만),
- *    caution → Take it easy, mixed → Up and down / Ordinary. 개수는 표시와 맞는다.
+ *    caution → Take it easy, mixed → Uneven / Ordinary. 개수는 표시와 맞는다.
  *  - 날마다 한 줄(day cross v2) · Good for · Try not to 가 있다. 쉬어 가는 날엔 차분한 항목만.
  *  - 영어 문장엔 한글이 없고 정직 검사를 통과한다(한자 · 한글은 Chart details 에만).
  *  - 달력 메모: 삭 · 망은 정확한 순간의 서울 날짜, 절기(대설), 크리스마스.

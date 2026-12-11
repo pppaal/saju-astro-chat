@@ -99,7 +99,9 @@ under the same calendar `birthKey`, with monthKey `plain:YYYY-MM:<locale>:p1:<de
 the natal read, the month cells and `assembleTiers`. `PlainMonth` also bakes in deriver output and the
 plain word tables, which `CALENDAR_ENGINE_VERSION` does not cover, so the key carries the deploy tag:
 the first 12 characters of `VERCEL_GIT_COMMIT_SHA` (a Vercel system variable). Each deploy starts with
-fresh plain rows, and old ones age out through the `dataRetention` `builtAt` sweep. With no deploy tag
+fresh plain rows. When a new deploy writes its row, the same deferred write deletes that person's rows
+with the same `plain:YYYY-MM:<locale>:` prefix and another tag, so rows do not pile up per deploy; any
+left behind age out through the `dataRetention` `builtAt` sweep. With no deploy tag
 (local, tests, scripts) plain rows are neither read nor written. Bump `PLAIN_MONTH_ROW_VERSION` only to
 change the row shape within one deploy. Writes run after the response (`after()`), like the natal and
 month-cell writes.

@@ -62,6 +62,8 @@ export interface SajuSide {
   /** touch(합) — 합이 만드는 오행과 그 오행의 용신 역할. */
   formedElement?: FiveElement
   elementRole?: 'useful' | 'avoid' | 'neutral'
+  /** touch(삼합) — 세 지지가 이미 원국에 다 있다(그날은 '완성'이 아니라 '합류'). */
+  trioInChart?: boolean
   /** theme — 그날 십성(한국어 '정인'), 키, 엔진 십성 줄 polarity, 그날 천간 오행·본명 일간 오행. */
   tenGod?: string
   tenGodKey?: TenGodKey
@@ -120,6 +122,8 @@ export interface DayCrossNatal {
   yongsin: { primary: FiveElement; secondary?: FiveElement; avoid: readonly FiveElement[] }
   /** 출생시각·출생지를 알아 홀사인 하우스를 쓸 수 있나. */
   housesKnown: boolean
+  /** 본명 지지(연·월·일·시 — 시각 미상이면 셋). 삼합이 이미 원국에 다 있는지 볼 때만 쓴다. */
+  natalBranches?: readonly string[]
 }
 
 export interface DayCrossInput {
@@ -270,6 +274,14 @@ function driverOfContact(
   return null
 }
 
+/** 삼합의 세 지지가 이미 본명 원국에 모두 있나(본명 지지를 모르면 false). */
+function trioAlreadyInChart(r: LuckRelation, natal: DayCrossNatal): boolean {
+  const trio = r.extra?.trio
+  const mine = natal.natalBranches
+  if (!trio || !mine?.length) return false
+  return trio.every((b) => mine.includes(b))
+}
+
 function sajuCandidates(input: DayCrossInput): { touches: Cand[]; theme: Cand } {
   const { facts, natal, drivers } = input
   const avoid = new Set(natal.yongsin.avoid)
@@ -299,6 +311,7 @@ function sajuCandidates(input: DayCrossInput): { touches: Cand[]; theme: Cand } 
               elementRole: avoid.has(el) ? 'avoid' : useful.has(el) ? 'useful' : 'neutral',
             }
           : {}),
+        ...(r.kind === '지지삼합' && trioAlreadyInChart(r, natal) ? { trioInChart: true } : {}),
         driverRank: m ? m.rank : null,
       },
       w: w0 * PALACE_W[palace],

@@ -176,6 +176,68 @@ describe('day sheet (mobile)', () => {
     expect(dialog().hidden).toBe(true)
   })
 
+  it('keeps Tab inside the open sheet, makes the page behind inert, and locks scrolling', async () => {
+    render(
+      <div>
+        <a href="#main">Skip to main content</a>
+        <FortuneCalendar model={makeModel()} />
+      </div>
+    )
+    const skip = screen.getByText('Skip to main content')
+    fireEvent.click(cell('2026-12-20'))
+    await flushFrames()
+    const close = within(dialog()).getByRole('button', { name: 'Close' })
+    expect(document.activeElement).toBe(close)
+    // 뒤 화면(달력 머리 · 본문 · 꼬리, 사이트의 건너뛰기 링크)은 inert, 시트 · 스크림은 아니다.
+    expect(document.querySelector('header')!.inert).toBe(true)
+    expect(document.querySelector('main')!.inert).toBe(true)
+    expect(document.querySelector('footer')!.inert).toBe(true)
+    expect(skip.inert).toBe(true)
+    expect(dialog().inert).toBeFalsy()
+    expect(document.querySelector<HTMLElement>(`.${styles.scrim}`)!.inert).toBeFalsy()
+    expect(document.body.style.overflow).toBe('hidden')
+
+    // 마지막 → Tab → 처음, 처음 → Shift+Tab → 마지막(닫힌 details 안은 summary 만).
+    const reachable = Array.from(
+      dialog().querySelectorAll<HTMLElement>('a[href], button:not([disabled]), summary')
+    ).filter((el) => {
+      const closed = el.closest('details:not([open])')
+      return !closed || (el.tagName === 'SUMMARY' && el.parentElement === closed)
+    })
+    const first = reachable[0]
+    const last = reachable[reachable.length - 1]
+    expect(reachable).toContain(close)
+    last.focus()
+    fireEvent.keyDown(document, { key: 'Tab' })
+    expect(document.activeElement).toBe(first)
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(last)
+    // 포커스가 시트 밖(예: body)이면 Tab 은 시트 처음으로.
+    ;(document.activeElement as HTMLElement).blur()
+    fireEvent.keyDown(document, { key: 'Tab' })
+    expect(document.activeElement).toBe(first)
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(document.querySelector('main')!.inert).toBe(false)
+    expect(skip.inert).toBe(false)
+    expect(document.body.style.overflow).toBe('')
+  })
+
+  it('returns focus to the grid cell of the day shown after moving inside the sheet', async () => {
+    render(<FortuneCalendar model={makeModel()} />)
+    fireEvent.click(cell('2026-12-20'))
+    await flushFrames()
+    // 'The days after' 줄에서 다른 날로 — 그 버튼은 시트가 다시 그려지며 사라진다.
+    const strip = within(dialog())
+      .getAllByRole('button')
+      .find((b) => /22/.test(b.textContent ?? ''))!
+    fireEvent.click(strip)
+    await flushFrames()
+    expect(dialog().getAttribute('aria-label')).toBe('Day reading: Tuesday, December 22')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(document.activeElement).toBe(cell('2026-12-22'))
+  })
+
   it('moves day by day with the arrow keys and the day buttons', async () => {
     render(<FortuneCalendar model={makeModel()} />)
     fireEvent.click(cell('2026-12-20'))
@@ -198,11 +260,16 @@ describe('day sheet (mobile)', () => {
     render(<FortuneCalendar model={makeModel()} />)
     fireEvent.click(cell('2026-12-20'))
     await flushFrames()
-    expect(within(dialog()).getByText(/Both point at work that day/)).toBeTruthy()
-    expect(within(dialog()).queryByText(/Both point at work today/)).toBeNull()
+    expect(within(dialog()).getByText(/both bring up work that day/)).toBeTruthy()
+    expect(within(dialog()).queryByText(/both bring up work today/)).toBeNull()
+    // Why 제목도 그날 시제로.
+    expect(within(dialog()).getByText('Saju and astrology that day')).toBeTruthy()
     fireEvent.click(cell('2026-12-11'))
     await flushFrames()
-    expect(within(dialog()).getByText(/Both point at work today/)).toBeTruthy()
+    expect(within(dialog()).getByText(/both bring up work today/)).toBeTruthy()
+    // 11일은 하늘 접점이 없는 날(fixture crossSky=false) — '내 사주' 제목.
+    expect(within(dialog()).getByText('Your saju today')).toBeTruthy()
+    expect(within(dialog()).queryByText('Saju and astrology today')).toBeNull()
   })
 
   it('lists Good for and Try not to, never "Go easy on"', async () => {
@@ -212,7 +279,7 @@ describe('day sheet (mobile)', () => {
     const d = within(dialog())
     expect(d.getByText('Good for')).toBeTruthy()
     expect(d.getByText('Try not to')).toBeTruthy()
-    expect(d.getByText('skim what needs a close read')).toBeTruthy()
+    expect(d.getByText('Skim what needs a close read')).toBeTruthy()
     expect(dialog().textContent).not.toMatch(/Go easy on/)
   })
 
@@ -265,6 +332,18 @@ describe('ask and add to calendar', () => {
     expect(caption).toContain('Your first 5 questions are free when you sign up.')
     fireEvent.click(ask)
     expect(trackFunnel).toHaveBeenCalledWith('calendar.counselor_day')
+  })
+
+  it('leaves the credit caption empty until the sign-in check finishes', async () => {
+    ;(useSession as ReturnType<typeof vi.fn>).mockReturnValue({
+      status: 'loading',
+      data: null,
+      update: vi.fn(),
+    })
+    render(<FortuneCalendar model={makeModel()} />)
+    fireEvent.click(cell('2026-12-20'))
+    await flushFrames()
+    expect(dialog().textContent).not.toMatch(/credit/)
   })
 
   it('drops the sign-up line for signed-in people', async () => {
@@ -333,6 +412,111 @@ describe('ask and add to calendar', () => {
 })
 
 describe('other months', () => {
+  it('sends only the server-given birth fields, never the address bar query', async () => {
+    window.history.replaceState(
+      null,
+      '',
+      '/calendar?name=Jane&place=Somewhere&utm_source=x&date=1990-01-01'
+    )
+    const fetchMock = vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () => ({
+        data: { month: makeMonth(new URL(url, 'http://x').searchParams.get('ym')!) },
+      }),
+    }))
+    vi.stubGlobal('fetch', fetchMock)
+    render(<FortuneCalendar model={makeModel()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Next month' }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    const url = new URL(fetchMock.mock.calls[0][0], 'http://x')
+    expect([...url.searchParams.keys()]).toEqual(['ym'])
+    window.history.replaceState(null, '', '/')
+  })
+
+  it('ignores a late month response after the person moved elsewhere', async () => {
+    let resolve: (v: unknown) => void = () => {}
+    const fetchMock = vi.fn(
+      () =>
+        new Promise((r) => {
+          resolve = r
+        })
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    render(<FortuneCalendar model={makeModel()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Next month' }))
+    expect(screen.getByRole('button', { name: 'Next month' }).getAttribute('aria-busy')).toBe(
+      'true'
+    )
+    // 1월을 읽는 중에 이전 달 — 1월에서 센 이전 달 = 12월(이미 있음)로 바로 돌아온다.
+    fireEvent.click(screen.getByRole('button', { name: 'Previous month' }))
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('December 2026')
+    await act(async () => {
+      resolve({ ok: true, json: async () => ({ data: { month: makeMonth('2027-01') } }) })
+    })
+    // 늦게 온 1월은 화면을 바꾸지 않는다(받은 달은 기억해서 다음엔 요청 없이 연다).
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('December 2026')
+    expect(screen.queryByRole('status', { name: /Reading/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Next month' }))
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('January 2027')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('counts a second Next tap from the month still loading', async () => {
+    const pending = new Map<string, (v: unknown) => void>()
+    const fetchMock = vi.fn(
+      (url: string) =>
+        new Promise((r) => {
+          pending.set(new URL(url, 'http://x').searchParams.get('ym')!, r)
+        })
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    render(<FortuneCalendar model={makeModel()} />)
+    const next = screen.getByRole('button', { name: 'Next month' })
+    fireEvent.click(next)
+    fireEvent.click(next)
+    const asked = fetchMock.mock.calls.map((c) => new URL(c[0], 'http://x').searchParams.get('ym'))
+    expect(asked).toEqual(['2027-01', '2027-02'])
+    // 1월이 늦게 와도 화면은 2월을 기다린다.
+    await act(async () => {
+      pending.get('2027-01')!({
+        ok: true,
+        json: async () => ({ data: { month: makeMonth('2027-01') } }),
+      })
+    })
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('December 2026')
+    await act(async () => {
+      pending.get('2027-02')!({
+        ok: true,
+        json: async () => ({ data: { month: makeMonth('2027-02') } }),
+      })
+    })
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('February 2027')
+    )
+  })
+
+  it('does not show a stale failure on top of the month now shown', async () => {
+    let reject: (e: unknown) => void = () => {}
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise((_r, j) => {
+            reject = j
+          })
+      )
+    )
+    render(<FortuneCalendar model={makeModel()} />)
+    // 11월(없음)을 읽는 중에 다음 달 — 11월에서 센 다음 달 = 12월로 바로 돌아온다.
+    fireEvent.click(screen.getByRole('button', { name: 'Previous month' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Next month' }))
+    await act(async () => {
+      reject(new Error('boom'))
+    })
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('December 2026')
+    expect(screen.queryByText("Couldn't load that month. Try again.")).toBeNull()
+  })
+
   it('fetches the next month with the override query and shows it', async () => {
     const fetchMock = vi.fn(async (url: string) => ({
       ok: true,
@@ -427,7 +611,57 @@ describe('other months', () => {
   })
 })
 
+describe('today after midnight', () => {
+  it('moves Today forward when the birthplace date turns over while the tab stays open', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    // 23:59 Seoul on Dec 11 — 1분 뒤 Seoul 은 Dec 12.
+    vi.setSystemTime(new Date('2026-12-11T14:59:30Z'))
+    try {
+      render(<FortuneCalendar model={makeModel()} />)
+      expect(cell('2026-12-11').getAttribute('aria-current')).toBe('date')
+      act(() => {
+        vi.advanceTimersByTime(60_000)
+      })
+      expect(cell('2026-12-12').getAttribute('aria-current')).toBe('date')
+      expect(cell('2026-12-11').getAttribute('aria-current')).toBeNull()
+      expect(cell('2026-12-11').getAttribute('aria-label')).toContain('(passed)')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('never moves Today back when the device clock is behind', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    vi.setSystemTime(new Date('2026-12-09T03:00:00Z'))
+    try {
+      render(<FortuneCalendar model={makeModel()} />)
+      act(() => {
+        vi.advanceTimersByTime(60_000)
+      })
+      expect(cell('2026-12-11').getAttribute('aria-current')).toBe('date')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
 describe('month report and best days', () => {
+  it('lists upcoming good days first and fills with passed ones only when short', () => {
+    render(<FortuneCalendar model={makeModel()} />)
+    const sec = screen
+      .getByRole('heading', { name: 'Your best days in December' })
+      .closest('section')!
+    const rows = Array.from(sec.querySelectorAll('ul button'))
+    const m = makeModel().months[0]
+    const upcoming = m.days.filter(
+      (d) => (d.k === 'good' || d.k === 'best') && d.iso >= '2026-12-11'
+    )
+    expect(upcoming.length).toBeGreaterThanOrEqual(5)
+    expect(rows).toHaveLength(5)
+    // 지난 날은 하나도 없다 — 다가오는 좋은 날이 5개 이상이니까.
+    expect(sec.textContent).not.toMatch(/already passed/)
+  })
+
   it('titles the report by count, without a verdict word', () => {
     render(<FortuneCalendar model={makeModel()} />)
     const m = makeModel().months[0]

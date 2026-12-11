@@ -4,6 +4,10 @@
  *
  * 규칙:
  *  - 시트 한 문장 = 여는 말 + 영역 + 경향. 경향은 'tends to' · 'can' — 약속하지 않는다.
+ *    둘이 같은 영역에 닿는 날도 'bring up'(꺼낸다)으로만 — 'agree' · 'confirm' 처럼 두 체계가
+ *    서로 확인해 주는 말로 읽히지 않게. 겹침은 열흘에 네 번쯤이라 '왜' 패널이 그 점을 말한다.
+ *  - 캡션의 사주 쪽은 동사 문장('today's Ox pulls against your birth-day Goat')으로 — 'clash'
+ *    같은 명사 꼬리표는 Chart details 에만.
  *  - 돈·건강·법·안전·여행·'피하라'·'the sky'·'because/why'·'will happen' 같은 말은 쓰지 않는다
  *    (tests/lib/calendar-engine/plain/dayCrossWords.test.ts 가 모든 조합을 검사).
  *  - 캡션과 '왜' 패널은 띠 동물·오행·쉬운 행성 말로. 한자·한국어 용어·기호·하우스 번호는
@@ -41,7 +45,8 @@ export interface RenderContext {
 
 // ── 영역 말 ─────────────────────────────────────────────────────────
 export const AREA_WORD: Readonly<Record<Area, Pair>> = {
-  you: { ko: '나', en: 'you' },
+  // 문장 속에 들어가는 명사구 — 'you' 를 그대로 쓰면 'brings up you today' 처럼 읽힌다.
+  you: { ko: '나', en: 'your own pace' },
   people: { ko: '사랑과 사람', en: 'love and people' },
   work: { ko: '일', en: 'work' },
   home: { ko: '집과 가족', en: 'home and family' },
@@ -192,17 +197,24 @@ export const TENDENCY_BY_TEN_GOD: Readonly<Record<string, Readonly<Record<Textur
     },
     '0': { en: 'responsibility and reputation are in focus.', ko: '책임과 평판에 초점이 가요.' },
   },
+  // 편인의 영역은 집(home) — 경향도 집 안의 조용한 시간으로 말해 'home and family' 와 어긋나지 않게.
   편인: {
     '+': {
-      en: 'quiet study and time alone tend to feel right.',
-      ko: '혼자 공부하고 쉬는 시간이 잘 맞는 편이에요.',
+      en: 'quiet time at home tends to feel right.',
+      ko: '집에서의 조용한 시간이 잘 맞는 편이에요.',
     },
-    '-': { en: 'you may feel a bit cut off.', ko: '조금 동떨어진 느낌이 들 수 있어요.' },
+    '-': {
+      en: 'you may feel a bit cut off at home.',
+      ko: '집에서도 조금 동떨어진 느낌이 들 수 있어요.',
+    },
     mix: {
-      en: 'time alone can feel good, then lonely.',
+      en: 'time to yourself can feel good, then lonely.',
       ko: '혼자 있는 시간이 좋았다가 외로울 수 있어요.',
     },
-    '0': { en: 'learning and time alone are in focus.', ko: '배움과 혼자만의 시간에 초점이 가요.' },
+    '0': {
+      en: 'quiet time and learning at home are in focus.',
+      ko: '집에서의 조용한 시간과 배움에 초점이 가요.',
+    },
   },
   정인: {
     '+': {
@@ -282,15 +294,8 @@ const REL_NOUN: Partial<Record<LuckRelationKind, RelNoun>> = {
   반합: 'team-up',
   지지삼합: 'trio',
 }
-const REL_NOUN_WORD: Readonly<Record<RelNoun, Pair>> = {
-  clash: { en: 'clash', ko: '충' },
-  friction: { en: 'friction', ko: '마찰' },
-  pairing: { en: 'pairing', ko: '합' },
-  'team-up': { en: 'team-up', ko: '반합' },
-  trio: { en: 'trio', ko: '삼합' },
-}
 const REL_VERB: Readonly<Record<RelNoun, Pair>> = {
-  clash: { en: 'clashes with', ko: '부딪혀요' },
+  clash: { en: 'pulls against', ko: '부딪혀요' },
   friction: { en: 'rubs against', ko: '어긋나요' },
   pairing: { en: 'pairs with', ko: '짝을 이뤄요' },
   'team-up': { en: 'teams up with', ko: '손을 잡아요' },
@@ -547,22 +552,48 @@ function themeMechanism(c: SajuSide, locale: Locale, core: boolean): string {
   }
 }
 
-/** 캡션의 사주 사실 — 'Monkey–Tiger clash' · 'Metal–Wood clash' · 'Pig–Rabbit–Goat trio'. */
+/** 삼합에서 그날 지지를 뺀 두 지지(띠 동물). */
+function trioOthers(c: SajuSide, locale: Locale): string[] {
+  const r = c.relation!
+  const trio = r.extra?.trio ?? [r.luckChar, r.natalChar]
+  return trio.filter((x) => x !== r.luckChar).map((x) => ANIMAL[x]?.[locale] ?? x)
+}
+
+/**
+ * 캡션의 사주 사실 — 동사 한 문장: "today's Ox pulls against your birth-day Goat" ·
+ * "today's Metal pairs with your core Wood" · "today's Pig joins your Rabbit and Goat".
+ * 'clash' 같은 명사 꼬리표는 Chart details 에만(review M6 — 미국 독자에게 뜻이 없고 겁을 준다).
+ */
 function sajuHint(c: SajuSide, locale: Locale): string {
   if (c.kind === 'theme') return themeMechanism(c, locale, false)
   const r = c.relation!
+  const p = c.palace ?? 'year'
   const noun = REL_NOUN[r.kind] ?? 'friction'
-  const nounWord = REL_NOUN_WORD[noun][locale]
-  if (r.kind === '천간합' || r.kind === '천간충') {
-    const a = el(STEM_ELEMENT[r.luckChar], locale)
-    const b = el(STEM_ELEMENT[r.natalChar], locale)
-    return `${a}–${b} ${nounWord}`
-  }
   if (r.kind === '지지삼합') {
-    const trio = r.extra?.trio ?? [r.luckChar, r.natalChar]
-    return `${trio.map((x) => ANIMAL[x]?.[locale] ?? x).join('–')} ${nounWord}`
+    const luck = ANIMAL[r.luckChar]?.[locale] ?? r.luckChar
+    const others = trioOthers(c, locale)
+    if (locale === 'ko') {
+      return c.trioInChart
+        ? `오늘의 ${josa(luck, '이', '가')} 내 원국의 삼합에 합류해요`
+        : `오늘의 ${josa(luck, '이', '가')} 내 ${josa(others.join('·'), '과', '와')} 셋을 이뤄요`
+    }
+    return c.trioInChart
+      ? `today's ${luck} joins the trio in your chart`
+      : `today's ${luck} joins your ${others.join(' and ')}`
   }
-  return `${ANIMAL[r.luckChar]?.[locale] ?? r.luckChar}–${ANIMAL[r.natalChar]?.[locale] ?? r.natalChar} ${nounWord}`
+  const stems = r.kind === '천간합' || r.kind === '천간충'
+  const luck = stems
+    ? el(STEM_ELEMENT[r.luckChar], locale)
+    : (ANIMAL[r.luckChar]?.[locale] ?? r.luckChar)
+  const natal = stems
+    ? el(STEM_ELEMENT[r.natalChar], locale)
+    : (ANIMAL[r.natalChar]?.[locale] ?? r.natalChar)
+  if (locale === 'ko') {
+    const who = p === 'dayStem' ? `내 중심 ${natal}` : `내 ${PALACE_WORD[p].ko} ${natal}`
+    return `오늘의 ${josa(luck, '이', '가')} ${josa(who, '과', '와')} ${REL_VERB[noun].ko}`
+  }
+  const who = p === 'dayStem' ? `your core ${natal}` : `your ${PALACE_WORD[p].en} ${natal}`
+  return `today's ${luck} ${REL_VERB[noun].en} ${who}`
 }
 
 function sajuPlain(c: SajuSide, locale: Locale): string {
@@ -603,6 +634,13 @@ function sajuPlain(c: SajuSide, locale: Locale): string {
   }
   const luck = ANIMAL[r.luckChar]?.[locale] ?? r.luckChar
   const natal = ANIMAL[r.natalChar]?.[locale] ?? r.natalChar
+  if (r.kind === '지지삼합' && c.trioInChart) {
+    // 원국에 이미 세 지지가 다 있으면 그날은 '완성'이 아니라 '합류'(review L7).
+    const trio = (r.extra?.trio ?? []).map((x) => ANIMAL[x]?.[locale] ?? x)
+    return locale === 'ko'
+      ? `오늘의 ${josa(luck, '이', '가')} 내 원국에 이미 있는 ${trio.join('·')} 삼합에 합류해요. ${means}`
+      : `today's ${luck} joins the ${trio.join('–')} trio already in your chart. ${means}`
+  }
   let built = ''
   if (c.formedElement && (c.elementRole === 'useful' || c.elementRole === 'avoid')) {
     const e = el(c.formedElement, locale)
@@ -683,27 +721,38 @@ function skyPlain(c: SkySide, locale: Locale, timeZone: string): string {
       : e.target === 'MC' && opp
         ? OPPOSITE_MC_MEANS
         : POINT_MEANS[e.target]
+  // 앵글의 맞은편에 닿으면 그 맞은편 점을 이름으로 부른다(review M4 — 'opposite your career
+  // point' 다음에 '차트의 바닥은…'을 설명하면 다른 점 이야기처럼 읽혔다).
+  const oppPoint =
+    opp && e.target === 'MC'
+      ? { en: 'the base of your chart', ko: '내 차트의 바닥', of: POINT_WORD.MC }
+      : opp && e.target === 'Ascendant'
+        ? { en: 'your partner point', ko: '내 파트너 포인트', of: POINT_WORD.Ascendant }
+        : null
+  // 하우스 번호는 쉬운 문장에 쓰지 않는다 — 이 제품의 다섯 영역 표(8하우스 = 집 등)는 점성의
+  // 관례와 다르게 보인다. 번호는 Chart details 에만.
   if (locale === 'ko') {
     const body = BODY_WORD[e.body]?.ko ?? e.body
     const tgt = POINT_WORD[e.target]?.ko ?? `본명 ${BODY_WORD[e.target]?.ko ?? e.target}`
-    const base = `${josa(body, '이', '가')} ${at} 무렵(${city} 시간) 내 ${josa(tgt, '과', '와')} ${ASPECT_VERB_KO[e.aspect]}.`
-    if (c.kind === 'house')
-      return `${base} 지금 내 ${ZONE_WORD[c.area].ko} 영역(${e.house}하우스)을 지나고 있어요.`
+    const base = oppPoint
+      ? `${josa(body, '이', '가')} ${at} 무렵(${city} 시간) ${oppPoint.ko}(${oppPoint.of.ko}의 맞은편)에 와요.`
+      : `${josa(body, '이', '가')} ${at} 무렵(${city} 시간) 내 ${josa(tgt, '과', '와')} ${ASPECT_VERB_KO[e.aspect]}.`
+    if (c.kind === 'house') return `${base} 지금 내 ${ZONE_WORD[c.area].ko} 영역을 지나고 있어요.`
     return means ? `${base} 점성에서 ${means.ko}.` : base
   }
   const body = e.body === 'Sun' || e.body === 'Moon' ? `the ${e.body}` : e.body
   const tgt = POINT_WORD[e.target]?.en ?? `birth ${e.target}`
-  const base = `${body} is ${ASPECT_WORD[e.aspect].en} your ${tgt} around ${at} (${city} time).`
-  if (c.kind === 'house') {
-    return `${base} It is passing your ${ZONE_WORD[c.area].en} zone (${ordinalEn(e.house ?? 0)} house).`
-  }
+  const base = oppPoint
+    ? `${body} is on ${oppPoint.en} (opposite your ${oppPoint.of.en}) around ${at} (${city} time).`
+    : `${body} is ${ASPECT_WORD[e.aspect].en} your ${tgt} around ${at} (${city} time).`
+  if (c.kind === 'house') return `${base} It is passing your ${ZONE_WORD[c.area].en} zone.`
   return means ? `${base} In astrology ${means.en}.` : base
 }
 
 function skyDetail(c: SkySide, locale: Locale, timeZone: string): string {
   const e = c.contact
   const city = zoneCity(timeZone, 'en')
-  const house = e.house ? `, ${e.body} in house ${e.house} (whole sign)` : ''
+  const house = e.house ? `, ${e.body} in house ${e.house} (${ordinalEn(e.house)}, whole sign)` : ''
   const via = c.kind === 'house' ? 'house' : 'point row'
   const pol = e.polarity > 0 ? `+${e.polarity}` : `${e.polarity}`
   return `${e.body} ${ASPECT_SYMBOL[e.aspect]} natal ${e.target}, exact ${e.time} ${city} time${house} · ${via} → ${AREA_LABEL[c.area][locale]} · polarity ${pol}`
@@ -732,29 +781,42 @@ function sheetLine(cross: DayCross, locale: Locale): string {
     const tk = cap(t)
     switch (cross.case) {
       case 'both':
-        return `오늘은 사주와 점성 모두 ${area} 쪽을 가리켜요. ${tk}`
+        return `오늘은 사주와 점성 모두 ${area} 이야기를 꺼내요. ${tk}`
       case 'splitSaju':
-        return `오늘 사주는 ${area} 쪽을 가리켜요. ${tk}`
-      case 'splitSky':
-        return `오늘 점성은 ${area} 쪽을 가리켜요. ${tk}`
       case 'sajuOnly':
-        return `오늘은 사주만 한 곳을 가리켜요. ${area} 쪽이에요. ${tk}`
-      case 'skyOnly':
-        return `오늘은 점성만 한 곳을 가리켜요. ${area} 쪽이에요. ${tk}`
+        return `오늘 사주는 ${area} 이야기를 꺼내요. ${tk}`
+      default:
+        return `오늘 점성은 ${area} 이야기를 꺼내요. ${tk}`
     }
   }
   switch (cross.case) {
     case 'both':
-      return `Both point at ${area} today: ${t}`
+      return `Your saju and astrology both bring up ${area} today: ${t}`
     case 'splitSaju':
-      return `Your saju points at ${area} today: ${t}`
-    case 'splitSky':
-      return `Astrology points at ${area} today: ${t}`
     case 'sajuOnly':
-      return `Only your saju points somewhere today, at ${area}: ${t}`
+      return `Your saju brings up ${area} today: ${t}`
     default:
-      return `Only astrology points somewhere today, at ${area}: ${t}`
+      return `Astrology brings up ${area} today: ${t}`
   }
+}
+
+/**
+ * 둘이 같은 영역에 닿는 날의 덧말(review F5) — 근거: 5명 × 2달 310일에서 41%, 하늘을 같은 달
+ * 다른 날로 옮긴 우연 기준선 39%(cal3 build/v21 sim-report). 그래서 '두 번째 증거'가 아니라 묘사.
+ */
+const OVERLAP_NOTE: Pair = {
+  en: 'That overlap shows up on about 4 in 10 days, so read it as a description of the day, not extra proof.',
+  ko: '이런 겹침은 열흘에 네 번쯤 있어요. 증거가 하나 더 붙는 게 아니라 그날을 묘사하는 말로 읽어 주세요.',
+}
+/** 점성 쪽에 그날 정확한 접촉이 하나도 없을 때(sajuOnly). */
+const NO_SKY: Pair = {
+  en: 'In astrology: no exact contact with your chart today.',
+  ko: '점성에서: 오늘은 내 차트와 정확히 맞닿는 접촉이 없어요.',
+}
+/** 사주 쪽에 그날 일주의 합 · 충 같은 관계가 없을 때(skyOnly). */
+const NO_SAJU_TOUCH: Pair = {
+  en: "In your saju: today's pillar does not pair with or pull against your birth chart.",
+  ko: '내 사주에서: 오늘 일주는 내 원국과 합도 충도 이루지 않아요.',
 }
 
 function gradeLines(grade: NonNullable<RenderContext['grade']>, locale: Locale): string[] {
@@ -810,25 +872,30 @@ export function renderDayCross(
     )
   if (cross.case === 'both' && cross.area) {
     const a = AREA_WORD[cross.area][locale]
-    why.push(locale === 'ko' ? `두 차트 모두 ${a} 쪽에 닿아요.` : `Both charts land on ${a}.`)
+    why.push(
+      locale === 'ko' ? `둘 다 ${a} 이야기를 꺼내요.` : `Both bring up ${a}.`,
+      OVERLAP_NOTE[locale]
+    )
   }
   const o = cross.other
   if (o && cross.case === 'splitSaju' && o.side === 'sky') {
     const a = AREA_WORD[o.area][locale]
     why.push(
       locale === 'ko'
-        ? `점성은 대신 ${a} 쪽을 가리켜요: ${skyPlain(o, locale, tz)}`
-        : `Astrology points at ${a} instead: ${skyPlain(o, locale, tz)}`
+        ? `점성은 다른 쪽, ${a} 이야기를 꺼내요: ${skyPlain(o, locale, tz)}`
+        : `Astrology brings up a different area, ${a}: ${skyPlain(o, locale, tz)}`
     )
   }
   if (o && cross.case === 'splitSky' && o.side === 'saju') {
     const a = AREA_WORD[o.area][locale]
     why.push(
       locale === 'ko'
-        ? `사주는 대신 ${a} 쪽을 가리켜요: ${sajuPlain(o, locale)}`
-        : `Your saju points at ${a} instead: ${sajuPlain(o, locale)}`
+        ? `사주는 다른 쪽, ${a} 이야기를 꺼내요: ${sajuPlain(o, locale)}`
+        : `Your saju brings up a different area, ${a}: ${sajuPlain(o, locale)}`
     )
   }
+  if (cross.case === 'sajuOnly') why.push(NO_SKY[locale])
+  if (cross.case === 'skyOnly') why.push(NO_SAJU_TOUCH[locale])
   if (cross.case === 'quiet' && cross.theme) {
     why.push(
       `${locale === 'ko' ? '내 사주에서: ' : 'In your saju: '}${sajuPlain(cross.theme, locale)}`

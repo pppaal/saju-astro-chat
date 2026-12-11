@@ -2,7 +2,7 @@
  * 쉬운 달력 서버 glue — 캐시 키 · 배포 태그 · 예시 화면 기억 · 페이지 로더 가드.
  * (진짜 엔진 경로는 plainMonthServer.real.node.test.ts.)
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 vi.mock('@/i18n/server', () => ({ detectServerLocale: vi.fn(async () => 'en') }))
 
@@ -24,6 +24,8 @@ vi.mock('@/app/calendar/loadTierData', async (orig) => ({
 import {
   plainCacheTag,
   plainRowKey,
+  plainRowPrefix,
+  overrideFetchParams,
   PLAIN_MONTH_ROW_VERSION,
   loadPlainMonth,
   loadPlainCalendar,
@@ -32,6 +34,7 @@ import {
   validPlainYm,
 } from '@/app/calendar/plainMonthServer'
 import type { PlainMonth } from '@/lib/calendar-engine/plain/plainTypes'
+import { parseBirthOverride, parseBirthOverrideQuery } from '@/app/calendar/loadTierData'
 
 const BIRTH = {
   birthDate: '1990-07-04',
@@ -92,6 +95,9 @@ describe('loadPlainMonth', () => {
     expect(birth).toBe(BIRTH)
     expect(key).toBe(plainRowKey('2026-12', 'en', 'abc1234'))
     expect(io.deferWrite).toBe(deferWrite)
+    // 새 배포 행을 쓸 때 같은 사람 · 달 · 로케일의 지난 배포 행을 지운다(review F8).
+    expect(io.stalePrefix).toBe('plain:2026-12:en:')
+    expect(key.startsWith(io.stalePrefix)).toBe(true)
     // 행이 있으면 본명도 월 셀도 읽지 않는다.
     expect(natal).not.toHaveBeenCalled()
     expect(monthCells).not.toHaveBeenCalled()
@@ -183,9 +189,114 @@ describe('loadPlainCalendar (page loader)', () => {
       expect(r.model.who).toContain('New York')
       expect(r.counselorBirth).toMatchObject({ birthDate: '1990-07-04', name: 'Sam' })
       expect((derived.mock.calls[0][3] as any).deferWrite).toBe(deferWrite)
+      expect(r.model.timeZone).toBe('America/New_York')
+      // 세션 본명이면 다른 달 fetch 에 생일 쿼리를 싣지 않는다.
+      expect(r.fetchParams).toEqual({})
     } finally {
       if (prev === undefined) delete process.env.VERCEL_GIT_COMMIT_SHA
       else process.env.VERCEL_GIT_COMMIT_SHA = prev
     }
+  })
+})
+
+describe('overrideFetchParams (review F3)', () => {
+  beforeEach(() => {
+    vi.stubEnv('VERCEL_GIT_COMMIT_SHA', 'abc1234')
+  })
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('round-trips through the same query schema, without name, place or anything else', () => {
+    const queries = [
+      {
+        date: '1997-03-21',
+        time: '14:30',
+        gender: 'female',
+        lat: '41.8781',
+        lng: '-87.6298',
+        tz: 'America/Chicago',
+        name: 'Jane',
+        place: 'Chicago',
+        utm_source: 'x',
+      },
+      { date: '1988-11-02', gender: 'male', tz: 'America/New_York' },
+      {
+        date: '1975-06-30',
+        time: '00:00',
+        tu: '0',
+        lat: '39.7392',
+        lng: '-104.9903',
+        tz: 'America/Denver',
+      },
+      {
+        date: '2001-01-15',
+        time: '23:40',
+        tu: '1',
+        lat: '34.05',
+        lng: '-118.24',
+        tz: 'America/Los_Angeles',
+      },
+    ]
+    for (const q of queries) {
+      const a = parseBirthOverrideQuery(q)
+      expect(a.kind).toBe('ok')
+      if (a.kind !== 'ok') continue
+      const params = overrideFetchParams(a.override)
+      expect(
+        Object.keys(params).every((k) =>
+          ['date', 'time', 'tu', 'lat', 'lng', 'tz', 'gender'].includes(k)
+        )
+      ).toBe(true)
+      const b = parseBirthOverrideQuery(params)
+      expect(b.kind).toBe('ok')
+      if (b.kind !== 'ok') continue
+      const { name: _n, place: _p, ...want } = a.override
+      expect(b.override).toEqual(want)
+    }
+  })
+
+  it('a page with a broken override and a session sends no override keys', async () => {
+    resolveBirthGuard.mockResolvedValue({
+      kind: 'ok',
+      birth: BIRTH,
+      timeUnknown: false,
+      place: 'New York',
+    })
+    derived.mockImplementation(async (_b: unknown, key: string) => fakeMonth(key.split(':')[1]))
+    // parseBirthOverride 는 깨진 쿼리를 null 로 — 페이지는 세션으로 간다.
+    const broken = parseBirthOverride({ date: '1850-01-01' })
+    expect(broken).toBeNull()
+    const r = await loadPlainCalendar(broken, new Date('2026-12-11T03:00:00Z'))
+    expect(r.kind).toBe('ok')
+    if (r.kind === 'ok') expect(r.fetchParams).toEqual({})
+  })
+
+  it('an accepted override is forwarded as its computed fields only', async () => {
+    const o = parseBirthOverride({
+      date: '1997-03-21',
+      time: '14:30',
+      gender: 'female',
+      tz: 'America/Chicago',
+      name: 'Jane',
+    })!
+    resolveBirthGuard.mockResolvedValue({ kind: 'ok', birth: BIRTH, timeUnknown: false, place: '' })
+    derived.mockImplementation(async (_b: unknown, key: string) => fakeMonth(key.split(':')[1]))
+    const r = await loadPlainCalendar(o, new Date('2026-12-11T03:00:00Z'))
+    if (r.kind !== 'ok') throw new Error('expected ok')
+    expect(r.fetchParams).toEqual({
+      date: '1997-03-21',
+      tu: '0',
+      time: '14:30',
+      tz: 'America/Chicago',
+      gender: 'female',
+    })
+  })
+
+  it('row prefix is the key without its version and deploy', () => {
+    expect(
+      plainRowKey('2026-12', 'en', 'abc1234').startsWith(plainRowPrefix('2026-12', 'en'))
+    ).toBe(true)
+    expect(plainRowPrefix('2026-12', 'en')).toBe('plain:2026-12:en:')
   })
 })

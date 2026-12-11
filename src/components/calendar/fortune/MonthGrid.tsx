@@ -55,6 +55,7 @@ export function MonthGrid(p: MonthGridProps) {
           className={styles.navbtn}
           aria-label={ui('prevMonth', L)}
           aria-disabled={!p.canPrev}
+          aria-busy={p.loading || undefined}
           onClick={p.onPrev}
         >
           <Icon id="left" className={styles.ic} />
@@ -64,6 +65,7 @@ export function MonthGrid(p: MonthGridProps) {
           className={styles.navbtn}
           aria-label={ui('nextMonth', L)}
           aria-disabled={!p.canNext}
+          aria-busy={p.loading || undefined}
           onClick={p.onNext}
           onPointerEnter={p.onNextIntent}
           onFocus={p.onNextIntent}
@@ -116,7 +118,7 @@ export function MonthGrid(p: MonthGridProps) {
           const dimmed =
             p.group !== null && !(isGood(d) && !past && d.good.some((g) => g.g === p.group))
           const label = [
-            `${longDate(d.iso, L)}: ${KIND_WORDS[d.k].title[L]}${isToday ? ` (${ui('today', L).toLowerCase()})` : ''}`,
+            `${longDate(d.iso, L)}: ${KIND_WORDS[d.k].title[L]}${isToday ? ` (${ui('today', L).toLowerCase()})` : past ? ` (${ui('pastSr', L)})` : ''}`,
             ...evs.map((e) => e.label),
           ].join('. ')
           return (

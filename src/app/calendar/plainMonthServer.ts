@@ -65,7 +65,29 @@ export function plainCacheTag(
 
 /** 캐시 행 monthKey — 'plain:2026-12:en:p1:<배포>'. 월 셀 'YYYY-MM:' · 일 'day:' 키와 형태가 다르다. */
 export function plainRowKey(ym: string, locale: AppLocale, tag: string): string {
-  return `plain:${ym}:${locale}:${PLAIN_MONTH_ROW_VERSION}:${tag}`
+  return `${plainRowPrefix(ym, locale)}${PLAIN_MONTH_ROW_VERSION}:${tag}`
+}
+
+/** 같은 사람 · 달 · 로케일의 쉬운 달력 행 접두 — 새 배포의 행을 쓸 때 지난 배포 행을 지운다. */
+export function plainRowPrefix(ym: string, locale: AppLocale): string {
+  return `plain:${ym}:${locale}:`
+}
+
+/**
+ * 다른 달 fetch 에 실을 생일 쿼리 — 검사를 통과한 override 의 계산 필드만(review F3).
+ * name · place · utm 같은 주소창 값은 싣지 않는다. 같은 스키마로 다시 읽으면 같은 override
+ * (표시용 name · place 제외)가 나온다: 시간 미상은 tu=1 로 정오 앵커, 출생지 미상은 좌표 없이.
+ */
+export function overrideFetchParams(o: BirthOverride): Record<string, string> {
+  const q: Record<string, string> = { date: o.birthDate, tu: o.timeUnknown ? '1' : '0' }
+  if (!o.timeUnknown) q.time = o.birthTime
+  if (!o.cityUnknown) {
+    q.lat = String(o.latitude)
+    q.lng = String(o.longitude)
+  }
+  q.tz = o.timeZone
+  q.gender = o.gender
+  return q
 }
 
 /** 그 달의 삭 · 망(정확한 순간) — 존 차이를 덮게 앞뒤 2일 여유. */
@@ -169,7 +191,7 @@ export async function loadPlainMonth(args: LoadPlainMonthArgs): Promise<PlainMon
     args.birth,
     plainRowKey(args.ym, args.locale, tag),
     () => buildPlainMonthFresh(args, now),
-    { now, deferWrite: args.deferWrite }
+    { now, deferWrite: args.deferWrite, stalePrefix: plainRowPrefix(args.ym, args.locale) }
   )
 }
 
@@ -196,6 +218,7 @@ export function plainCalendarModel(args: {
   return {
     locale: args.locale,
     todayIso: args.todayIso,
+    timeZone: args.timeZone,
     zone: zoneCity(args.timeZone, args.locale),
     timeUnknown: args.timeUnknown,
     sample: args.sample,
@@ -217,7 +240,14 @@ export type LoadPlainCalendarResult =
   | { kind: 'no-birth'; lang: 'ko' | 'en' }
   | { kind: 'guest'; lang: 'ko' | 'en' }
   | { kind: 'rate-limited'; lang: 'ko' | 'en' }
-  | { kind: 'ok'; lang: 'ko' | 'en'; counselorBirth: CounselorBirth; model: PlainCalendarModel }
+  | {
+      kind: 'ok'
+      lang: 'ko' | 'en'
+      counselorBirth: CounselorBirth
+      model: PlainCalendarModel
+      /** 다른 달 fetch 쿼리 — override 가 쓰였으면 그 계산 필드, 세션 본명이면 빈 객체. */
+      fetchParams: Record<string, string>
+    }
 
 /**
  * /calendar(CALENDAR_V2) 서버 로더 — loadTierData 와 같은 가드(세션 본명 · override IP 한도 ·
@@ -258,7 +288,10 @@ export async function loadPlainCalendar(
     who: [birthLine, guard.place].filter(Boolean).join(' · '),
     months: [month],
   })
-  return { kind: 'ok', lang, counselorBirth: toCounselorBirth(guard), model }
+  // 검사를 통과해 실제로 쓰인 override 만 싣는다 — 깨진 쿼리로 세션 본명을 보는 사람의 다음 달
+  // fetch 가 422 로 막히지 않게(페이지는 깨진 override 를 무시하고 세션으로 간다).
+  const fetchParams = override ? overrideFetchParams(override) : {}
+  return { kind: 'ok', lang, counselorBirth: toCounselorBirth(guard), model, fetchParams }
 }
 
 // ── 예시 화면(/calendar/preview) — 같은 예시 인물의 같은 달은 프로세스 안에서 한 번만 ─────

@@ -1,5 +1,5 @@
 {
-  "_about": "Day cross v2 reference rows (cal3 cross-v2-spec). case/area/texture/line/caption come from an independent Python replica of the rule; exact local times come from astronomy-engine (30-step bisection, truncated to the minute), so the engine (Swiss Ephemeris) may differ by up to 2 minutes. score/tone are the engine grade (v21) the replica was fed. One tendency phrase was reworded after the replica ran: \"openings come and go\" -> \"openings can come and go\".",
+  "_about": "Day cross v2 reference rows (cal3 cross-v2-spec). case/area/texture/line/caption come from an independent Python replica of the rule; exact local times come from astronomy-engine (30-step bisection, truncated to the minute), so the engine (Swiss Ephemeris) may differ by up to 2 minutes. score/tone are the engine grade (v21) the replica was fed. Wording v22 (review fixes): 'both bring up' / 'brings up' instead of 'point at', a verb caption instead of a noun tag ('pulls against' instead of 'clash'), 'your own pace' for the you area, and home-fitting words for the Indirect Resource tendency.",
   "grade": "v21",
   "people": {
     "chicago-f-1994": {
@@ -53,7 +53,7 @@
       "case": "both",
       "area": "making",
       "texture": "+",
-      "line": "Both point at ideas and making today: ideas and projects tend to flow.",
+      "line": "Your saju and astrology both bring up ideas and making today: ideas and projects tend to flow.",
       "caption": "Saju: your Fire feeds today's Earth · Astrology: Moon in step with your Jupiter",
       "times": ["09:43"]
     },
@@ -65,7 +65,7 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "+",
-      "line": "Your saju points at work today: tasks tend to move with less push.",
+      "line": "Your saju brings up work today: tasks tend to move with less push.",
       "caption": "Saju: your Fire shapes today's Metal",
       "times": ["00:56"]
     },
@@ -77,7 +77,7 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "+",
-      "line": "Your saju points at work today: side openings tend to show up.",
+      "line": "Your saju brings up work today: side openings tend to show up.",
       "caption": "Saju: your Fire shapes today's Metal",
       "times": ["11:19"]
     },
@@ -89,8 +89,8 @@
       "case": "splitSaju",
       "area": "you",
       "texture": "-",
-      "line": "Your saju points at you today: you may feel more on edge than usual.",
-      "caption": "Saju: Water–Fire pairing",
+      "line": "Your saju brings up your own pace today: you may feel more on edge than usual.",
+      "caption": "Saju: today's Water pairs with your core Fire",
       "times": ["21:59"]
     },
     {
@@ -101,8 +101,8 @@
       "case": "splitSaju",
       "area": "making",
       "texture": "-",
-      "line": "Your saju points at ideas and making today: thinking can feel scattered.",
-      "caption": "Saju: Ox–Goat clash",
+      "line": "Your saju brings up ideas and making today: thinking can feel scattered.",
+      "caption": "Saju: today's Ox pulls against your birth-hour Goat",
       "times": ["20:40"]
     },
     {
@@ -113,7 +113,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "-",
-      "line": "Your saju points at home and family today: leaning on others can feel complicated.",
+      "line": "Your saju brings up home and family today: leaning on others can feel complicated.",
       "caption": "Saju: today's Wood feeds your Fire",
       "times": ["23:53"]
     },
@@ -125,8 +125,8 @@
       "case": "splitSaju",
       "area": "people",
       "texture": "-",
-      "line": "Your saju points at love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: Rabbit–Rooster clash",
+      "line": "Your saju brings up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Rabbit pulls against your birth-day Rooster",
       "times": ["17:30"]
     },
     {
@@ -137,8 +137,8 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "-",
-      "line": "Your saju points at home and family today: home and family can feel touchy.",
-      "caption": "Saju: Dragon–Dog clash",
+      "line": "Your saju brings up home and family today: home and family can feel touchy.",
+      "caption": "Saju: today's Dragon pulls against your birth-year Dog",
       "times": ["21:31"]
     },
     {
@@ -149,8 +149,8 @@
       "case": "both",
       "area": "people",
       "texture": "+",
-      "line": "Both point at love and people today: time with others tends to feel easy.",
-      "caption": "Saju: Snake–Rooster team-up · Astrology: Mercury in harmony with your Venus",
+      "line": "Your saju and astrology both bring up love and people today: time with others tends to feel easy.",
+      "caption": "Saju: today's Snake teams up with your birth-day Rooster · Astrology: Mercury in harmony with your Venus",
       "times": ["13:55"]
     },
     {
@@ -161,7 +161,7 @@
       "case": "splitSaju",
       "area": "making",
       "texture": "+",
-      "line": "Your saju points at ideas and making today: speaking up tends to land well.",
+      "line": "Your saju brings up ideas and making today: speaking up tends to land well.",
       "caption": "Saju: your Fire feeds today's Earth",
       "times": ["04:13"]
     },
@@ -173,7 +173,7 @@
       "case": "both",
       "area": "making",
       "texture": "+",
-      "line": "Both point at ideas and making today: ideas and projects tend to flow.",
+      "line": "Your saju and astrology both bring up ideas and making today: ideas and projects tend to flow.",
       "caption": "Saju: your Fire feeds today's Earth · Astrology: Moon in step with your Jupiter",
       "times": ["02:23"]
     },
@@ -185,7 +185,7 @@
       "case": "both",
       "area": "work",
       "texture": "mix",
-      "line": "Both point at work today: tasks can start and stall.",
+      "line": "Your saju and astrology both bring up work today: tasks can start and stall.",
       "caption": "Saju: your Fire shapes today's Metal · Astrology: Moon at odds with your career point",
       "times": ["09:28"]
     },
@@ -197,7 +197,7 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "+",
-      "line": "Your saju points at work today: side openings tend to show up.",
+      "line": "Your saju brings up work today: side openings tend to show up.",
       "caption": "Saju: your Fire shapes today's Metal",
       "times": ["14:00"]
     },
@@ -209,8 +209,8 @@
       "case": "splitSaju",
       "area": "you",
       "texture": "-",
-      "line": "Your saju points at you today: you may feel more on edge than usual.",
-      "caption": "Saju: Water–Fire pairing",
+      "line": "Your saju brings up your own pace today: you may feel more on edge than usual.",
+      "caption": "Saju: today's Water pairs with your core Fire",
       "times": ["18:41"]
     },
     {
@@ -221,8 +221,8 @@
       "case": "both",
       "area": "work",
       "texture": "-",
-      "line": "Both point at work today: work can feel pushier than usual.",
-      "caption": "Saju: Pig–Rabbit–Goat trio · Astrology: Moon meeting your Saturn",
+      "line": "Your saju and astrology both bring up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Pig joins your Rabbit and Goat · Astrology: Moon meeting your Saturn",
       "times": ["08:46"]
     },
     {
@@ -233,7 +233,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "-",
-      "line": "Your saju points at home and family today: leaning on others can feel complicated.",
+      "line": "Your saju brings up home and family today: leaning on others can feel complicated.",
       "caption": "Saju: today's Wood feeds your Fire",
       "times": ["17:31"]
     },
@@ -245,8 +245,8 @@
       "case": "splitSaju",
       "area": "making",
       "texture": "-",
-      "line": "Your saju points at ideas and making today: thinking can feel scattered.",
-      "caption": "Saju: Ox–Goat clash",
+      "line": "Your saju brings up ideas and making today: thinking can feel scattered.",
+      "caption": "Saju: today's Ox pulls against your birth-hour Goat",
       "times": ["05:08"]
     },
     {
@@ -257,7 +257,7 @@
       "case": "both",
       "area": "you",
       "texture": "-",
-      "line": "Both point at you today: competition can run hot; pick your battles.",
+      "line": "Your saju and astrology both bring up your own pace today: competition can run hot; pick your battles.",
       "caption": "Saju: today's Fire matches your Fire · Astrology: Venus at odds with your rising sign",
       "times": ["23:09"]
     },
@@ -269,8 +269,8 @@
       "case": "splitSaju",
       "area": "people",
       "texture": "-",
-      "line": "Your saju points at love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: Rabbit–Rooster clash",
+      "line": "Your saju brings up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Rabbit pulls against your birth-day Rooster",
       "times": ["19:39"]
     },
     {
@@ -281,7 +281,7 @@
       "case": "both",
       "area": "making",
       "texture": "mix",
-      "line": "Both point at ideas and making today: speaking up can land well, or land hard.",
+      "line": "Your saju and astrology both bring up ideas and making today: speaking up can land well, or land hard.",
       "caption": "Saju: your Fire feeds today's Earth · Astrology: Moon opposite your Jupiter",
       "times": ["14:55"]
     },
@@ -293,7 +293,7 @@
       "case": "splitSaju",
       "area": "making",
       "texture": "+",
-      "line": "Your saju points at ideas and making today: ideas and projects tend to flow.",
+      "line": "Your saju brings up ideas and making today: ideas and projects tend to flow.",
       "caption": "Saju: your Fire feeds today's Earth",
       "times": ["07:38"]
     },
@@ -305,7 +305,7 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "+",
-      "line": "Your saju points at work today: tasks tend to move with less push.",
+      "line": "Your saju brings up work today: tasks tend to move with less push.",
       "caption": "Saju: your Fire shapes today's Metal",
       "times": ["07:14"]
     },
@@ -317,7 +317,7 @@
       "case": "both",
       "area": "work",
       "texture": "+",
-      "line": "Both point at work today: side openings tend to show up.",
+      "line": "Your saju and astrology both bring up work today: side openings tend to show up.",
       "caption": "Saju: your Fire shapes today's Metal · Astrology: Moon in step with your career point",
       "times": ["15:29"]
     },
@@ -329,8 +329,8 @@
       "case": "splitSaju",
       "area": "you",
       "texture": "mix",
-      "line": "Your saju points at you today: your energy can swing.",
-      "caption": "Saju: Water–Fire pairing",
+      "line": "Your saju brings up your own pace today: your energy can swing.",
+      "caption": "Saju: today's Water pairs with your core Fire",
       "times": ["14:34"]
     },
     {
@@ -341,8 +341,8 @@
       "case": "both",
       "area": "work",
       "texture": "-",
-      "line": "Both point at work today: work can feel pushier than usual.",
-      "caption": "Saju: Rooster–Rabbit clash · Astrology: Moon at odds with your career point",
+      "line": "Your saju and astrology both bring up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Rooster pulls against your birth-month Rabbit · Astrology: Moon at odds with your career point",
       "times": ["14:42"]
     },
     {
@@ -353,7 +353,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "-",
-      "line": "Your saju points at home and family today: leaning on others can feel complicated.",
+      "line": "Your saju brings up home and family today: leaning on others can feel complicated.",
       "caption": "Saju: today's Wood feeds your Fire",
       "times": ["14:25"]
     },
@@ -365,8 +365,8 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "-",
-      "line": "Your saju points at work today: work can feel pushier than usual.",
-      "caption": "Saju: Pig–Rabbit–Goat trio",
+      "line": "Your saju brings up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Pig joins your Rabbit and Goat",
       "times": ["12:54"]
     },
     {
@@ -377,7 +377,7 @@
       "case": "splitSaju",
       "area": "you",
       "texture": "-",
-      "line": "Your saju points at you today: competition can run hot; pick your battles.",
+      "line": "Your saju brings up your own pace today: competition can run hot; pick your battles.",
       "caption": "Saju: today's Fire matches your Fire",
       "times": ["00:55"]
     },
@@ -389,8 +389,8 @@
       "case": "splitSaju",
       "area": "making",
       "texture": "-",
-      "line": "Your saju points at ideas and making today: thinking can feel scattered.",
-      "caption": "Saju: Ox–Goat clash",
+      "line": "Your saju brings up ideas and making today: thinking can feel scattered.",
+      "caption": "Saju: today's Ox pulls against your birth-hour Goat",
       "times": ["06:12"]
     },
     {
@@ -401,7 +401,7 @@
       "case": "splitSaju",
       "area": "making",
       "texture": "+",
-      "line": "Your saju points at ideas and making today: speaking up tends to land well.",
+      "line": "Your saju brings up ideas and making today: speaking up tends to land well.",
       "caption": "Saju: your Fire feeds today's Earth",
       "times": ["06:43"]
     },
@@ -413,7 +413,7 @@
       "case": "both",
       "area": "making",
       "texture": "+",
-      "line": "Both point at ideas and making today: ideas and projects tend to flow.",
+      "line": "Your saju and astrology both bring up ideas and making today: ideas and projects tend to flow.",
       "caption": "Saju: your Fire feeds today's Earth · Astrology: Moon in harmony with your Mercury",
       "times": ["19:21"]
     },
@@ -425,7 +425,7 @@
       "case": "both",
       "area": "work",
       "texture": "+",
-      "line": "Both point at work today: tasks tend to move with less push.",
+      "line": "Your saju and astrology both bring up work today: tasks tend to move with less push.",
       "caption": "Saju: your Fire shapes today's Metal · Astrology: Moon in harmony with your Saturn",
       "times": ["14:09"]
     },
@@ -437,7 +437,7 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "+",
-      "line": "Your saju points at work today: side openings tend to show up.",
+      "line": "Your saju brings up work today: side openings tend to show up.",
       "caption": "Saju: your Fire shapes today's Metal",
       "times": ["08:11"]
     },
@@ -449,8 +449,8 @@
       "case": "both",
       "area": "making",
       "texture": "+",
-      "line": "Both point at ideas and making today: ideas and projects tend to flow.",
-      "caption": "Saju: Horse–Goat pairing · Astrology: Mercury in step with your Jupiter",
+      "line": "Your saju and astrology both bring up ideas and making today: ideas and projects tend to flow.",
+      "caption": "Saju: today's Horse pairs with your birth-hour Goat · Astrology: Mercury in step with your Jupiter",
       "times": ["13:18"]
     },
     {
@@ -461,8 +461,8 @@
       "case": "both",
       "area": "you",
       "texture": "mix",
-      "line": "Both point at you today: your energy can swing.",
-      "caption": "Saju: Water–Fire clash · Astrology: Moon in harmony with your rising sign",
+      "line": "Your saju and astrology both bring up your own pace today: your energy can swing.",
+      "caption": "Saju: today's Water pulls against your core Fire · Astrology: Moon in harmony with your rising sign",
       "times": ["13:48"]
     },
     {
@@ -473,7 +473,7 @@
       "case": "both",
       "area": "home",
       "texture": "-",
-      "line": "Both point at home and family today: leaning on others can feel complicated.",
+      "line": "Your saju and astrology both bring up home and family today: leaning on others can feel complicated.",
       "caption": "Saju: today's Wood feeds your Fire · Astrology: Moon at odds with your birth Moon",
       "times": ["23:34"]
     },
@@ -485,8 +485,8 @@
       "case": "both",
       "area": "work",
       "texture": "mix",
-      "line": "Both point at work today: tasks can start and stall.",
-      "caption": "Saju: Rooster–Rabbit clash · Astrology: Moon in harmony with your career point",
+      "line": "Your saju and astrology both bring up work today: tasks can start and stall.",
+      "caption": "Saju: today's Rooster pulls against your birth-month Rabbit · Astrology: Moon in harmony with your career point",
       "times": ["02:40"]
     },
     {
@@ -497,7 +497,7 @@
       "case": "splitSaju",
       "area": "you",
       "texture": "mix",
-      "line": "Your saju points at you today: drive can run hot, then flat.",
+      "line": "Your saju brings up your own pace today: drive can run hot, then flat.",
       "caption": "Saju: today's Fire matches your Fire",
       "times": ["08:32"]
     },
@@ -509,8 +509,8 @@
       "case": "both",
       "area": "work",
       "texture": "-",
-      "line": "Both point at work today: work can feel pushier than usual.",
-      "caption": "Saju: Pig–Rabbit–Goat trio · Astrology: Moon at odds with your career point",
+      "line": "Your saju and astrology both bring up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Pig joins your Rabbit and Goat · Astrology: Moon at odds with your career point",
       "times": ["15:33"]
     },
     {
@@ -521,8 +521,8 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "-",
-      "line": "Your saju points at work today: work can feel pushier than usual.",
-      "caption": "Saju: Rat–Rabbit friction",
+      "line": "Your saju brings up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Rat rubs against your birth-month Rabbit",
       "times": ["15:19"]
     },
     {
@@ -533,7 +533,7 @@
       "case": "both",
       "area": "making",
       "texture": "+",
-      "line": "Both point at ideas and making today: ideas and projects tend to flow.",
+      "line": "Your saju and astrology both bring up ideas and making today: ideas and projects tend to flow.",
       "caption": "Saju: your Fire feeds today's Earth · Astrology: Moon meeting your Mercury",
       "times": ["19:16"]
     },
@@ -545,8 +545,8 @@
       "case": "both",
       "area": "people",
       "texture": "-",
-      "line": "Both point at love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: Tiger–Rooster friction · Astrology: Moon in your people zone",
+      "line": "Your saju and astrology both bring up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Tiger rubs against your birth-day Rooster · Astrology: Moon in your people zone",
       "times": ["00:40"]
     },
     {
@@ -557,8 +557,8 @@
       "case": "both",
       "area": "people",
       "texture": "mix",
-      "line": "Both point at love and people today: people can feel warm, then touchy.",
-      "caption": "Saju: Rabbit–Rooster clash · Astrology: Venus in harmony with your Venus",
+      "line": "Your saju and astrology both bring up love and people today: people can feel warm, then touchy.",
+      "caption": "Saju: today's Rabbit pulls against your birth-day Rooster · Astrology: Venus in harmony with your Venus",
       "times": ["02:57"]
     },
     {
@@ -569,8 +569,8 @@
       "case": "both",
       "area": "home",
       "texture": "-",
-      "line": "Both point at home and family today: home and family can feel touchy.",
-      "caption": "Saju: Dragon–Dog clash · Astrology: Moon meeting your birth Moon",
+      "line": "Your saju and astrology both bring up home and family today: home and family can feel touchy.",
+      "caption": "Saju: today's Dragon pulls against your birth-year Dog · Astrology: Moon meeting your birth Moon",
       "times": ["11:43"]
     },
     {
@@ -581,8 +581,8 @@
       "case": "both",
       "area": "people",
       "texture": "+",
-      "line": "Both point at love and people today: time with others tends to feel easy.",
-      "caption": "Saju: Snake–Rooster team-up · Astrology: Moon meeting your Venus",
+      "line": "Your saju and astrology both bring up love and people today: time with others tends to feel easy.",
+      "caption": "Saju: today's Snake teams up with your birth-day Rooster · Astrology: Moon meeting your Venus",
       "times": ["01:15"]
     },
     {
@@ -593,7 +593,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "-",
-      "line": "Your saju points at home and family today: leaning on others can feel complicated.",
+      "line": "Your saju brings up home and family today: leaning on others can feel complicated.",
       "caption": "Saju: today's Wood feeds your Fire",
       "times": ["09:48"]
     },
@@ -605,7 +605,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "mix",
-      "line": "Your saju points at home and family today: time alone can feel good, then lonely.",
+      "line": "Your saju brings up home and family today: time to yourself can feel good, then lonely.",
       "caption": "Saju: today's Wood feeds your Fire",
       "times": ["03:27"]
     },
@@ -617,7 +617,7 @@
       "case": "both",
       "area": "you",
       "texture": "mix",
-      "line": "Both point at you today: drive can run hot, then flat.",
+      "line": "Your saju and astrology both bring up your own pace today: drive can run hot, then flat.",
       "caption": "Saju: today's Fire matches your Fire · Astrology: Moon in step with your Sun",
       "times": ["13:07"]
     },
@@ -629,8 +629,8 @@
       "case": "both",
       "area": "work",
       "texture": "-",
-      "line": "Both point at work today: work can feel pushier than usual.",
-      "caption": "Saju: Rooster–Rabbit clash · Astrology: Moon at odds with your Saturn",
+      "line": "Your saju and astrology both bring up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Rooster pulls against your birth-month Rabbit · Astrology: Moon at odds with your Saturn",
       "times": ["11:05"]
     },
     {
@@ -641,7 +641,7 @@
       "case": "both",
       "area": "making",
       "texture": "+",
-      "line": "Both point at ideas and making today: speaking up tends to land well.",
+      "line": "Your saju and astrology both bring up ideas and making today: speaking up tends to land well.",
       "caption": "Saju: your Fire feeds today's Earth · Astrology: Moon in harmony with your Mercury",
       "times": ["19:53"]
     },
@@ -653,7 +653,7 @@
       "case": "splitSaju",
       "area": "making",
       "texture": "+",
-      "line": "Your saju points at ideas and making today: ideas and projects tend to flow.",
+      "line": "Your saju brings up ideas and making today: ideas and projects tend to flow.",
       "caption": "Saju: your Fire feeds today's Earth",
       "times": ["10:05"]
     },
@@ -665,8 +665,8 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "-",
-      "line": "Your saju points at work today: work can feel pushier than usual.",
-      "caption": "Saju: Rat–Rabbit friction",
+      "line": "Your saju brings up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Rat rubs against your birth-month Rabbit",
       "times": ["15:27"]
     },
     {
@@ -677,7 +677,7 @@
       "case": "both",
       "area": "work",
       "texture": "mix",
-      "line": "Both point at work today: openings can come and go.",
+      "line": "Your saju and astrology both bring up work today: openings can come and go.",
       "caption": "Saju: your Fire shapes today's Metal · Astrology: Moon at odds with your career point",
       "times": ["02:16"]
     },
@@ -689,8 +689,8 @@
       "case": "both",
       "area": "you",
       "texture": "-",
-      "line": "Both point at you today: you may feel more on edge than usual.",
-      "caption": "Saju: Water–Fire pairing · Astrology: Moon in your self zone",
+      "line": "Your saju and astrology both bring up your own pace today: you may feel more on edge than usual.",
+      "caption": "Saju: today's Water pairs with your core Fire · Astrology: Moon in your self zone",
       "times": ["23:32"]
     },
     {
@@ -701,8 +701,8 @@
       "case": "splitSaju",
       "area": "people",
       "texture": "-",
-      "line": "Your saju points at love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: Rabbit–Rooster clash",
+      "line": "Your saju brings up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Rabbit pulls against your birth-day Rooster",
       "times": ["11:11"]
     },
     {
@@ -713,8 +713,8 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "-",
-      "line": "Your saju points at home and family today: home and family can feel touchy.",
-      "caption": "Saju: Dragon–Dog clash",
+      "line": "Your saju brings up home and family today: home and family can feel touchy.",
+      "caption": "Saju: today's Dragon pulls against your birth-year Dog",
       "times": ["15:28"]
     },
     {
@@ -725,7 +725,7 @@
       "case": "both",
       "area": "home",
       "texture": "-",
-      "line": "Both point at home and family today: you may feel a bit cut off.",
+      "line": "Your saju and astrology both bring up home and family today: you may feel a bit cut off at home.",
       "caption": "Saju: today's Wood feeds your Fire · Astrology: Moon opposite your birth Moon",
       "times": ["02:01"]
     },
@@ -737,8 +737,8 @@
       "case": "both",
       "area": "making",
       "texture": "mix",
-      "line": "Both point at ideas and making today: ideas come in bursts.",
-      "caption": "Saju: Horse–Goat pairing · Astrology: Moon in your ideas zone",
+      "line": "Your saju and astrology both bring up ideas and making today: ideas come in bursts.",
+      "caption": "Saju: today's Horse pairs with your birth-hour Goat · Astrology: Moon in your ideas zone",
       "times": ["22:03"]
     },
     {
@@ -749,7 +749,7 @@
       "case": "both",
       "area": "you",
       "texture": "mix",
-      "line": "Both point at you today: your energy can swing.",
+      "line": "Your saju and astrology both bring up your own pace today: your energy can swing.",
       "caption": "Saju: today's Fire matches your Fire · Astrology: Moon in harmony with your Mars",
       "times": ["19:19"]
     },
@@ -761,7 +761,7 @@
       "case": "both",
       "area": "making",
       "texture": "+",
-      "line": "Both point at ideas and making today: speaking up tends to land well.",
+      "line": "Your saju and astrology both bring up ideas and making today: speaking up tends to land well.",
       "caption": "Saju: your Fire feeds today's Earth · Astrology: Moon meeting your Jupiter",
       "times": ["14:45"]
     },
@@ -773,7 +773,7 @@
       "case": "both",
       "area": "making",
       "texture": "+",
-      "line": "Both point at ideas and making today: ideas and projects tend to flow.",
+      "line": "Your saju and astrology both bring up ideas and making today: ideas and projects tend to flow.",
       "caption": "Saju: your Fire feeds today's Earth · Astrology: Venus in step with your Mercury",
       "times": ["06:15"]
     },
@@ -785,7 +785,7 @@
       "case": "both",
       "area": "work",
       "texture": "+",
-      "line": "Both point at work today: tasks tend to move with less push.",
+      "line": "Your saju and astrology both bring up work today: tasks tend to move with less push.",
       "caption": "Saju: your Fire shapes today's Metal · Astrology: Mercury in step with your career point",
       "times": ["13:34"]
     },
@@ -797,8 +797,8 @@
       "case": "splitSaju",
       "area": "people",
       "texture": "-",
-      "line": "Your saju points at love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: Rooster–Rabbit clash",
+      "line": "Your saju brings up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Rooster pulls against your birth-day Rabbit",
       "times": ["04:28"]
     },
     {
@@ -809,8 +809,8 @@
       "case": "both",
       "area": "people",
       "texture": "+",
-      "line": "Both point at love and people today: time with others tends to feel easy.",
-      "caption": "Saju: Dog–Rabbit pairing · Astrology: Moon in step with your Venus",
+      "line": "Your saju and astrology both bring up love and people today: time with others tends to feel easy.",
+      "caption": "Saju: today's Dog pairs with your birth-day Rabbit · Astrology: Moon in step with your Venus",
       "times": ["06:55"]
     },
     {
@@ -821,8 +821,8 @@
       "case": "both",
       "area": "work",
       "texture": "-",
-      "line": "Both point at work today: work can feel pushier than usual.",
-      "caption": "Saju: Pig–Snake clash · Astrology: Moon at odds with your Saturn",
+      "line": "Your saju and astrology both bring up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Pig pulls against your birth-month Snake · Astrology: Moon at odds with your Saturn",
       "times": ["21:13"]
     },
     {
@@ -833,7 +833,7 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "+",
-      "line": "Your saju points at work today: tasks tend to move with less push.",
+      "line": "Your saju brings up work today: tasks tend to move with less push.",
       "caption": "Saju: your Earth shapes today's Water",
       "times": ["07:53"]
     },
@@ -845,7 +845,7 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "+",
-      "line": "Your saju points at work today: side openings tend to show up.",
+      "line": "Your saju brings up work today: side openings tend to show up.",
       "caption": "Saju: your Earth shapes today's Water",
       "times": ["00:12"]
     },
@@ -857,7 +857,7 @@
       "case": "both",
       "area": "work",
       "texture": "-",
-      "line": "Both point at work today: duties can feel heavier than usual.",
+      "line": "Your saju and astrology both bring up work today: duties can feel heavier than usual.",
       "caption": "Saju: today's Wood reins in your Earth · Astrology: Moon meeting your career point",
       "times": ["19:12"]
     },
@@ -869,7 +869,7 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "-",
-      "line": "Your saju points at work today: work can feel pushier than usual.",
+      "line": "Your saju brings up work today: work can feel pushier than usual.",
       "caption": "Saju: today's Wood reins in your Earth",
       "times": []
     },
@@ -881,7 +881,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: support from people close to you tends to come easily.",
+      "line": "Your saju brings up home and family today: support from people close to you tends to come easily.",
       "caption": "Saju: today's Fire feeds your Earth",
       "times": ["18:17"]
     },
@@ -893,7 +893,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: quiet study and time alone tend to feel right.",
+      "line": "Your saju brings up home and family today: quiet time at home tends to feel right.",
       "caption": "Saju: today's Fire feeds your Earth",
       "times": ["17:47"]
     },
@@ -905,8 +905,8 @@
       "case": "both",
       "area": "home",
       "texture": "mix",
-      "line": "Both point at home and family today: home can feel cozy, then crowded.",
-      "caption": "Saju: Horse–Rabbit friction · Astrology: Moon in your home zone",
+      "line": "Your saju and astrology both bring up home and family today: home can feel cozy, then crowded.",
+      "caption": "Saju: today's Horse rubs against your birth-year Rabbit · Astrology: Moon in your home zone",
       "times": ["09:22"]
     },
     {
@@ -917,8 +917,8 @@
       "case": "splitSaju",
       "area": "people",
       "texture": "-",
-      "line": "Your saju points at love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: Pig–Rabbit–Goat trio",
+      "line": "Your saju brings up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Goat joins your Pig and Rabbit",
       "times": ["07:05"]
     },
     {
@@ -929,8 +929,8 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "+",
-      "line": "Your saju points at work today: tasks tend to move with less push.",
-      "caption": "Saju: Monkey–Snake pairing",
+      "line": "Your saju brings up work today: tasks tend to move with less push.",
+      "caption": "Saju: today's Monkey pairs with your birth-month Snake",
       "times": ["09:07"]
     },
     {
@@ -941,8 +941,8 @@
       "case": "splitSaju",
       "area": "people",
       "texture": "-",
-      "line": "Your saju points at love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: Rooster–Rabbit clash",
+      "line": "Your saju brings up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Rooster pulls against your birth-day Rabbit",
       "times": ["22:36"]
     },
     {
@@ -953,7 +953,7 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "+",
-      "line": "Your saju points at work today: tasks tend to move with less push.",
+      "line": "Your saju brings up work today: tasks tend to move with less push.",
       "caption": "Saju: your Earth shapes today's Water",
       "times": ["07:18"]
     },
@@ -965,8 +965,8 @@
       "case": "both",
       "area": "work",
       "texture": "-",
-      "line": "Both point at work today: work can feel pushier than usual.",
-      "caption": "Saju: Pig–Snake clash · Astrology: Moon in your work zone",
+      "line": "Your saju and astrology both bring up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Pig pulls against your birth-month Snake · Astrology: Moon in your work zone",
       "times": ["18:02"]
     },
     {
@@ -977,7 +977,7 @@
       "case": "both",
       "area": "work",
       "texture": "mix",
-      "line": "Both point at work today: duties can feel light, then heavy.",
+      "line": "Your saju and astrology both bring up work today: duties can feel light, then heavy.",
       "caption": "Saju: today's Wood reins in your Earth · Astrology: Moon in harmony with your career point",
       "times": ["19:14"]
     },
@@ -989,7 +989,7 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "-",
-      "line": "Your saju points at work today: work can feel pushier than usual.",
+      "line": "Your saju brings up work today: work can feel pushier than usual.",
       "caption": "Saju: today's Wood reins in your Earth",
       "times": ["19:41"]
     },
@@ -1001,7 +1001,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: support from people close to you tends to come easily.",
+      "line": "Your saju brings up home and family today: support from people close to you tends to come easily.",
       "caption": "Saju: today's Fire feeds your Earth",
       "times": ["14:56"]
     },
@@ -1013,7 +1013,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: quiet study and time alone tend to feel right.",
+      "line": "Your saju brings up home and family today: quiet time at home tends to feel right.",
       "caption": "Saju: today's Fire feeds your Earth",
       "times": ["01:01"]
     },
@@ -1025,8 +1025,8 @@
       "case": "both",
       "area": "making",
       "texture": "-",
-      "line": "Both point at ideas and making today: thinking can feel scattered.",
-      "caption": "Saju: Dragon–Pig friction · Astrology: Mercury opposite your Mercury",
+      "line": "Your saju and astrology both bring up ideas and making today: thinking can feel scattered.",
+      "caption": "Saju: today's Dragon rubs against your birth-hour Pig · Astrology: Mercury opposite your Mercury",
       "times": ["21:45"]
     },
     {
@@ -1037,8 +1037,8 @@
       "case": "splitSaju",
       "area": "making",
       "texture": "mix",
-      "line": "Your saju points at ideas and making today: ideas come in bursts.",
-      "caption": "Saju: Snake–Pig clash",
+      "line": "Your saju brings up ideas and making today: ideas come in bursts.",
+      "caption": "Saju: today's Snake pulls against your birth-hour Pig",
       "times": ["10:02"]
     },
     {
@@ -1049,8 +1049,8 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: home and family time tends to feel right.",
-      "caption": "Saju: Metal–Wood pairing",
+      "line": "Your saju brings up home and family today: home and family time tends to feel right.",
+      "caption": "Saju: today's Metal pairs with your birth-year Wood",
       "times": ["06:53"]
     },
     {
@@ -1061,8 +1061,8 @@
       "case": "splitSaju",
       "area": "people",
       "texture": "-",
-      "line": "Your saju points at love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: Pig–Rabbit–Goat trio",
+      "line": "Your saju brings up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Goat joins your Pig and Rabbit",
       "times": ["08:27"]
     },
     {
@@ -1073,7 +1073,7 @@
       "case": "both",
       "area": "work",
       "texture": "mix",
-      "line": "Both point at work today: tasks can start and stall.",
+      "line": "Your saju and astrology both bring up work today: tasks can start and stall.",
       "caption": "Saju: your Earth shapes today's Water · Astrology: Moon meeting your Saturn",
       "times": ["17:58"]
     },
@@ -1085,8 +1085,8 @@
       "case": "both",
       "area": "people",
       "texture": "-",
-      "line": "Both point at love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: Rooster–Rabbit clash · Astrology: Moon on your partner point",
+      "line": "Your saju and astrology both bring up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Rooster pulls against your birth-day Rabbit · Astrology: Moon on your partner point",
       "times": ["16:22"]
     },
     {
@@ -1097,8 +1097,8 @@
       "case": "both",
       "area": "you",
       "texture": "+",
-      "line": "Both point at you today: your own plans tend to move more easily.",
-      "caption": "Saju: Wood–Earth pairing · Astrology: Moon in harmony with your Mars",
+      "line": "Your saju and astrology both bring up your own pace today: your own plans tend to move more easily.",
+      "caption": "Saju: today's Wood pairs with your core Earth · Astrology: Moon in harmony with your Mars",
       "times": ["05:40"]
     },
     {
@@ -1109,8 +1109,8 @@
       "case": "both",
       "area": "work",
       "texture": "-",
-      "line": "Both point at work today: work can feel pushier than usual.",
-      "caption": "Saju: Pig–Snake clash · Astrology: Moon at odds with your career point",
+      "line": "Your saju and astrology both bring up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Pig pulls against your birth-month Snake · Astrology: Moon at odds with your career point",
       "times": ["04:17"]
     },
     {
@@ -1121,7 +1121,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: support from people close to you tends to come easily.",
+      "line": "Your saju brings up home and family today: support from people close to you tends to come easily.",
       "caption": "Saju: today's Fire feeds your Earth",
       "times": ["20:45"]
     },
@@ -1133,7 +1133,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: quiet study and time alone tend to feel right.",
+      "line": "Your saju brings up home and family today: quiet time at home tends to feel right.",
       "caption": "Saju: today's Fire feeds your Earth",
       "times": ["13:26"]
     },
@@ -1145,8 +1145,8 @@
       "case": "both",
       "area": "making",
       "texture": "-",
-      "line": "Both point at ideas and making today: thinking can feel scattered.",
-      "caption": "Saju: Tiger–Pig pairing · Astrology: Moon in your ideas zone",
+      "line": "Your saju and astrology both bring up ideas and making today: thinking can feel scattered.",
+      "caption": "Saju: today's Tiger pairs with your birth-hour Pig · Astrology: Moon in your ideas zone",
       "times": ["07:18"]
     },
     {
@@ -1157,8 +1157,8 @@
       "case": "both",
       "area": "making",
       "texture": "-",
-      "line": "Both point at ideas and making today: thinking can feel scattered.",
-      "caption": "Saju: Rabbit–Pig team-up · Astrology: Moon opposite your Jupiter",
+      "line": "Your saju and astrology both bring up ideas and making today: thinking can feel scattered.",
+      "caption": "Saju: today's Rabbit teams up with your birth-hour Pig · Astrology: Moon opposite your Jupiter",
       "times": ["02:57"]
     },
     {
@@ -1169,8 +1169,8 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: home and family time tends to feel right.",
-      "caption": "Saju: Metal–Wood pairing",
+      "line": "Your saju brings up home and family today: home and family time tends to feel right.",
+      "caption": "Saju: today's Metal pairs with your birth-year Wood",
       "times": ["05:52"]
     },
     {
@@ -1181,8 +1181,8 @@
       "case": "splitSaju",
       "area": "making",
       "texture": "mix",
-      "line": "Your saju points at ideas and making today: ideas come in bursts.",
-      "caption": "Saju: Snake–Pig clash",
+      "line": "Your saju brings up ideas and making today: ideas come in bursts.",
+      "caption": "Saju: today's Snake pulls against your birth-hour Pig",
       "times": ["12:40"]
     },
     {
@@ -1193,7 +1193,7 @@
       "case": "both",
       "area": "work",
       "texture": "+",
-      "line": "Both point at work today: tasks tend to move with less push.",
+      "line": "Your saju and astrology both bring up work today: tasks tend to move with less push.",
       "caption": "Saju: your Earth shapes today's Water · Astrology: Moon meeting your career point",
       "times": ["00:58"]
     },
@@ -1205,7 +1205,7 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "+",
-      "line": "Your saju points at work today: side openings tend to show up.",
+      "line": "Your saju brings up work today: side openings tend to show up.",
       "caption": "Saju: your Earth shapes today's Water",
       "times": ["09:12"]
     },
@@ -1217,8 +1217,8 @@
       "case": "splitSaju",
       "area": "you",
       "texture": "+",
-      "line": "Your saju points at you today: your own plans tend to move more easily.",
-      "caption": "Saju: Wood–Earth pairing",
+      "line": "Your saju brings up your own pace today: your own plans tend to move more easily.",
+      "caption": "Saju: today's Wood pairs with your core Earth",
       "times": ["00:19"]
     },
     {
@@ -1229,8 +1229,8 @@
       "case": "splitSaju",
       "area": "people",
       "texture": "-",
-      "line": "Your saju points at love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: Rooster–Rabbit clash",
+      "line": "Your saju brings up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Rooster pulls against your birth-day Rabbit",
       "times": ["15:32"]
     },
     {
@@ -1241,7 +1241,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: support from people close to you tends to come easily.",
+      "line": "Your saju brings up home and family today: support from people close to you tends to come easily.",
       "caption": "Saju: today's Fire feeds your Earth",
       "times": []
     },
@@ -1253,8 +1253,8 @@
       "case": "both",
       "area": "work",
       "texture": "mix",
-      "line": "Both point at work today: tasks can start and stall.",
-      "caption": "Saju: Pig–Snake clash · Astrology: Moon in step with your career point",
+      "line": "Your saju and astrology both bring up work today: tasks can start and stall.",
+      "caption": "Saju: today's Pig pulls against your birth-month Snake · Astrology: Moon in step with your career point",
       "times": ["01:54"]
     },
     {
@@ -1265,8 +1265,8 @@
       "case": "splitSaju",
       "area": "people",
       "texture": "-",
-      "line": "Your saju points at love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: Rat–Rabbit friction",
+      "line": "Your saju brings up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Rat rubs against your birth-day Rabbit",
       "times": ["12:11"]
     },
     {
@@ -1277,7 +1277,7 @@
       "case": "skyOnly",
       "area": "work",
       "texture": "-",
-      "line": "Only astrology points somewhere today, at work: work can feel pushier than usual.",
+      "line": "Astrology brings up work today: work can feel pushier than usual.",
       "caption": "Astrology: Moon at odds with your career point",
       "times": ["14:31"]
     },
@@ -1289,8 +1289,8 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: home and family time tends to feel right.",
-      "caption": "Saju: Metal–Wood pairing",
+      "line": "Your saju brings up home and family today: home and family time tends to feel right.",
+      "caption": "Saju: today's Metal pairs with your birth-year Wood",
       "times": ["01:16"]
     },
     {
@@ -1301,8 +1301,8 @@
       "case": "splitSaju",
       "area": "making",
       "texture": "-",
-      "line": "Your saju points at ideas and making today: thinking can feel scattered.",
-      "caption": "Saju: Rabbit–Pig team-up",
+      "line": "Your saju brings up ideas and making today: thinking can feel scattered.",
+      "caption": "Saju: today's Rabbit teams up with your birth-hour Pig",
       "times": ["03:26"]
     },
     {
@@ -1313,7 +1313,7 @@
       "case": "both",
       "area": "work",
       "texture": "+",
-      "line": "Both point at work today: tasks tend to move with less push.",
+      "line": "Your saju and astrology both bring up work today: tasks tend to move with less push.",
       "caption": "Saju: your Earth shapes today's Water · Astrology: Moon in harmony with your career point",
       "times": ["01:40"]
     },
@@ -1325,7 +1325,7 @@
       "case": "both",
       "area": "work",
       "texture": "mix",
-      "line": "Both point at work today: openings can come and go.",
+      "line": "Your saju and astrology both bring up work today: openings can come and go.",
       "caption": "Saju: your Earth shapes today's Water · Astrology: Moon at odds with your Saturn",
       "times": ["22:31"]
     },
@@ -1337,8 +1337,8 @@
       "case": "splitSaju",
       "area": "you",
       "texture": "+",
-      "line": "Your saju points at you today: your own plans tend to move more easily.",
-      "caption": "Saju: Wood–Earth pairing",
+      "line": "Your saju brings up your own pace today: your own plans tend to move more easily.",
+      "caption": "Saju: today's Wood pairs with your core Earth",
       "times": ["22:34"]
     },
     {
@@ -1349,8 +1349,8 @@
       "case": "both",
       "area": "people",
       "texture": "-",
-      "line": "Both point at love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: Pig–Rabbit–Goat trio · Astrology: Sun opposite your Venus",
+      "line": "Your saju and astrology both bring up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Goat joins your Pig and Rabbit · Astrology: Sun opposite your Venus",
       "times": ["17:40"]
     },
     {
@@ -1361,7 +1361,7 @@
       "case": "both",
       "area": "home",
       "texture": "+",
-      "line": "Both point at home and family today: support from people close to you tends to come easily.",
+      "line": "Your saju and astrology both bring up home and family today: support from people close to you tends to come easily.",
       "caption": "Saju: today's Fire feeds your Earth · Astrology: Moon in step with your birth Moon",
       "times": ["18:34"]
     },
@@ -1373,7 +1373,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: quiet study and time alone tend to feel right.",
+      "line": "Your saju brings up home and family today: quiet time at home tends to feel right.",
       "caption": "Saju: today's Fire feeds your Earth",
       "times": ["03:49"]
     },
@@ -1385,8 +1385,8 @@
       "case": "splitSaju",
       "area": "people",
       "texture": "+",
-      "line": "Your saju points at love and people today: time with others tends to feel easy.",
-      "caption": "Saju: Dog–Rabbit pairing",
+      "line": "Your saju brings up love and people today: time with others tends to feel easy.",
+      "caption": "Saju: today's Dog pairs with your birth-day Rabbit",
       "times": ["05:44"]
     },
     {
@@ -1397,8 +1397,8 @@
       "case": "both",
       "area": "work",
       "texture": "-",
-      "line": "Both point at work today: work can feel pushier than usual.",
-      "caption": "Saju: Pig–Snake clash · Astrology: Moon in your work zone",
+      "line": "Your saju and astrology both bring up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Pig pulls against your birth-month Snake · Astrology: Moon in your work zone",
       "times": ["12:43"]
     },
     {
@@ -1409,8 +1409,8 @@
       "case": "both",
       "area": "people",
       "texture": "mix",
-      "line": "Both point at love and people today: people can feel warm, then touchy.",
-      "caption": "Saju: Rat–Rabbit friction · Astrology: Moon meeting your Venus",
+      "line": "Your saju and astrology both bring up love and people today: people can feel warm, then touchy.",
+      "caption": "Saju: today's Rat rubs against your birth-day Rabbit · Astrology: Moon meeting your Venus",
       "times": ["20:28"]
     },
     {
@@ -1421,8 +1421,8 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "-",
-      "line": "Your saju points at home and family today: home and family can feel touchy.",
-      "caption": "Saju: Metal–Wood clash",
+      "line": "Your saju brings up home and family today: home and family can feel touchy.",
+      "caption": "Saju: today's Metal pulls against your birth-year Wood",
       "times": ["03:54"]
     },
     {
@@ -1433,8 +1433,8 @@
       "case": "splitSaju",
       "area": "making",
       "texture": "-",
-      "line": "Your saju points at ideas and making today: thinking can feel scattered.",
-      "caption": "Saju: Tiger–Pig pairing",
+      "line": "Your saju brings up ideas and making today: thinking can feel scattered.",
+      "caption": "Saju: today's Tiger pairs with your birth-hour Pig",
       "times": ["15:08"]
     },
     {
@@ -1445,7 +1445,7 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "+",
-      "line": "Your saju points at work today: side openings tend to show up.",
+      "line": "Your saju brings up work today: side openings tend to show up.",
       "caption": "Saju: your Earth shapes today's Water",
       "times": ["21:37"]
     },
@@ -1457,7 +1457,7 @@
       "case": "both",
       "area": "work",
       "texture": "mix",
-      "line": "Both point at work today: duties can feel light, then heavy.",
+      "line": "Your saju and astrology both bring up work today: duties can feel light, then heavy.",
       "caption": "Saju: today's Wood reins in your Earth · Astrology: Moon in step with your career point",
       "times": ["16:55"]
     },
@@ -1469,8 +1469,8 @@
       "case": "both",
       "area": "making",
       "texture": "-",
-      "line": "Both point at ideas and making today: thinking can feel scattered.",
-      "caption": "Saju: Snake–Pig clash · Astrology: Moon in your ideas zone",
+      "line": "Your saju and astrology both bring up ideas and making today: thinking can feel scattered.",
+      "caption": "Saju: today's Snake pulls against your birth-hour Pig · Astrology: Moon in your ideas zone",
       "times": ["15:39"]
     },
     {
@@ -1481,7 +1481,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: support from people close to you tends to come easily.",
+      "line": "Your saju brings up home and family today: support from people close to you tends to come easily.",
       "caption": "Saju: today's Fire feeds your Earth",
       "times": ["01:28"]
     },
@@ -1493,7 +1493,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: quiet study and time alone tend to feel right.",
+      "line": "Your saju brings up home and family today: quiet time at home tends to feel right.",
       "caption": "Saju: today's Fire feeds your Earth",
       "times": ["12:54"]
     },
@@ -1505,8 +1505,8 @@
       "case": "both",
       "area": "work",
       "texture": "+",
-      "line": "Both point at work today: tasks tend to move with less push.",
-      "caption": "Saju: Monkey–Snake pairing · Astrology: Moon in harmony with your Saturn",
+      "line": "Your saju and astrology both bring up work today: tasks tend to move with less push.",
+      "caption": "Saju: today's Monkey pairs with your birth-month Snake · Astrology: Moon in harmony with your Saturn",
       "times": ["19:10"]
     },
     {
@@ -1517,8 +1517,8 @@
       "case": "both",
       "area": "people",
       "texture": "mix",
-      "line": "Both point at love and people today: people can feel warm, then touchy.",
-      "caption": "Saju: Rooster–Rabbit clash · Astrology: Moon in harmony with your Venus",
+      "line": "Your saju and astrology both bring up love and people today: people can feel warm, then touchy.",
+      "caption": "Saju: today's Rooster pulls against your birth-day Rabbit · Astrology: Moon in harmony with your Venus",
       "times": ["13:37"]
     },
     {
@@ -1529,8 +1529,8 @@
       "case": "both",
       "area": "people",
       "texture": "+",
-      "line": "Both point at love and people today: time with others tends to feel easy.",
-      "caption": "Saju: Dog–Rabbit pairing · Astrology: Moon in your people zone",
+      "line": "Your saju and astrology both bring up love and people today: time with others tends to feel easy.",
+      "caption": "Saju: today's Dog pairs with your birth-day Rabbit · Astrology: Moon in your people zone",
       "times": ["16:54"]
     },
     {
@@ -1541,8 +1541,8 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "-",
-      "line": "Your saju points at home and family today: home and family can feel touchy.",
-      "caption": "Saju: Rooster–Rabbit clash",
+      "line": "Your saju brings up home and family today: home and family can feel touchy.",
+      "caption": "Saju: today's Rooster pulls against your birth-year Rabbit",
       "times": ["12:41"]
     },
     {
@@ -1553,8 +1553,8 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: home and family time tends to feel right.",
-      "caption": "Saju: Dog–Rabbit pairing",
+      "line": "Your saju brings up home and family today: home and family time tends to feel right.",
+      "caption": "Saju: today's Dog pairs with your birth-year Rabbit",
       "times": ["08:36"]
     },
     {
@@ -1565,8 +1565,8 @@
       "case": "sajuOnly",
       "area": "people",
       "texture": "+",
-      "line": "Only your saju points somewhere today, at love and people: time with others tends to feel easy.",
-      "caption": "Saju: Pig–Tiger pairing",
+      "line": "Your saju brings up love and people today: time with others tends to feel easy.",
+      "caption": "Saju: today's Pig pairs with your birth-day Tiger",
       "times": []
     },
     {
@@ -1577,7 +1577,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: quiet study and time alone tend to feel right.",
+      "line": "Your saju brings up home and family today: quiet time at home tends to feel right.",
       "caption": "Saju: today's Water feeds your Wood",
       "times": ["03:55"]
     },
@@ -1589,7 +1589,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: support from people close to you tends to come easily.",
+      "line": "Your saju brings up home and family today: support from people close to you tends to come easily.",
       "caption": "Saju: today's Water feeds your Wood",
       "times": ["10:00"]
     },
@@ -1601,8 +1601,8 @@
       "case": "both",
       "area": "work",
       "texture": "-",
-      "line": "Both point at work today: work can feel pushier than usual.",
-      "caption": "Saju: Tiger–Monkey clash · Astrology: Moon opposite your Saturn",
+      "line": "Your saju and astrology both bring up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Tiger pulls against your birth-month Monkey · Astrology: Moon opposite your Saturn",
       "times": ["05:53"]
     },
     {
@@ -1613,8 +1613,8 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "-",
-      "line": "Your saju points at work today: work can feel pushier than usual.",
-      "caption": "Saju: Rabbit–Monkey friction",
+      "line": "Your saju brings up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Rabbit rubs against your birth-month Monkey",
       "times": ["03:24"]
     },
     {
@@ -1625,8 +1625,8 @@
       "case": "sajuOnly",
       "area": "work",
       "texture": "-",
-      "line": "Only your saju points somewhere today, at work: work can feel pushier than usual.",
-      "caption": "Saju: Fire–Water clash",
+      "line": "Your saju brings up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Fire pulls against your birth-month Water",
       "times": []
     },
     {
@@ -1637,8 +1637,8 @@
       "case": "both",
       "area": "people",
       "texture": "mix",
-      "line": "Both point at love and people today: people can feel warm, then touchy.",
-      "caption": "Saju: Snake–Tiger friction · Astrology: Moon in harmony with your Venus",
+      "line": "Your saju and astrology both bring up love and people today: people can feel warm, then touchy.",
+      "caption": "Saju: today's Snake rubs against your birth-day Tiger · Astrology: Moon in harmony with your Venus",
       "times": ["01:33"]
     },
     {
@@ -1649,8 +1649,8 @@
       "case": "splitSaju",
       "area": "people",
       "texture": "+",
-      "line": "Your saju points at love and people today: time with others tends to feel easy.",
-      "caption": "Saju: Horse–Tiger team-up",
+      "line": "Your saju brings up love and people today: time with others tends to feel easy.",
+      "caption": "Saju: today's Horse teams up with your birth-day Tiger",
       "times": ["05:07"]
     },
     {
@@ -1661,8 +1661,8 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: home and family time tends to feel right.",
-      "caption": "Saju: Goat–Rabbit team-up",
+      "line": "Your saju brings up home and family today: home and family time tends to feel right.",
+      "caption": "Saju: today's Goat teams up with your birth-year Rabbit",
       "times": ["05:59"]
     },
     {
@@ -1673,8 +1673,8 @@
       "case": "splitSaju",
       "area": "people",
       "texture": "-",
-      "line": "Your saju points at love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: Monkey–Tiger clash",
+      "line": "Your saju brings up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Monkey pulls against your birth-day Tiger",
       "times": ["18:07"]
     },
     {
@@ -1685,8 +1685,8 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "-",
-      "line": "Your saju points at home and family today: home and family can feel touchy.",
-      "caption": "Saju: Rooster–Rabbit clash",
+      "line": "Your saju brings up home and family today: home and family can feel touchy.",
+      "caption": "Saju: today's Rooster pulls against your birth-year Rabbit",
       "times": ["18:55"]
     },
     {
@@ -1697,7 +1697,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: quiet study and time alone tend to feel right.",
+      "line": "Your saju brings up home and family today: quiet time at home tends to feel right.",
       "caption": "Saju: today's Water feeds your Wood",
       "times": []
     },
@@ -1709,7 +1709,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: support from people close to you tends to come easily.",
+      "line": "Your saju brings up home and family today: support from people close to you tends to come easily.",
       "caption": "Saju: today's Water feeds your Wood",
       "times": ["06:21"]
     },
@@ -1721,8 +1721,8 @@
       "case": "both",
       "area": "work",
       "texture": "+",
-      "line": "Both point at work today: tasks tend to move with less push.",
-      "caption": "Saju: Rat–Monkey team-up · Astrology: Moon in step with your Saturn",
+      "line": "Your saju and astrology both bring up work today: tasks tend to move with less push.",
+      "caption": "Saju: today's Rat teams up with your birth-month Monkey · Astrology: Moon in step with your Saturn",
       "times": ["06:13"]
     },
     {
@@ -1733,7 +1733,7 @@
       "case": "both",
       "area": "you",
       "texture": "mix",
-      "line": "Both point at you today: drive can run hot, then flat.",
+      "line": "Your saju and astrology both bring up your own pace today: drive can run hot, then flat.",
       "caption": "Saju: today's Wood matches your Wood · Astrology: Moon in harmony with your Mars",
       "times": ["03:03"]
     },
@@ -1745,8 +1745,8 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "-",
-      "line": "Your saju points at work today: work can feel pushier than usual.",
-      "caption": "Saju: Tiger–Monkey clash",
+      "line": "Your saju brings up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Tiger pulls against your birth-month Monkey",
       "times": ["21:16"]
     },
     {
@@ -1757,8 +1757,8 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "-",
-      "line": "Your saju points at work today: work can feel pushier than usual.",
-      "caption": "Saju: Rabbit–Monkey friction",
+      "line": "Your saju brings up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Rabbit rubs against your birth-month Monkey",
       "times": ["09:38"]
     },
     {
@@ -1769,8 +1769,8 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "-",
-      "line": "Your saju points at home and family today: home and family can feel touchy.",
-      "caption": "Saju: Dragon–Rabbit friction",
+      "line": "Your saju brings up home and family today: home and family can feel touchy.",
+      "caption": "Saju: today's Dragon rubs against your birth-year Rabbit",
       "times": ["17:30"]
     },
     {
@@ -1781,8 +1781,8 @@
       "case": "both",
       "area": "people",
       "texture": "-",
-      "line": "Both point at love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: Snake–Tiger friction · Astrology: Moon at odds with your Venus",
+      "line": "Your saju and astrology both bring up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Snake rubs against your birth-day Tiger · Astrology: Moon at odds with your Venus",
       "times": ["00:16"]
     },
     {
@@ -1793,8 +1793,8 @@
       "case": "both",
       "area": "you",
       "texture": "-",
-      "line": "Both point at you today: you may feel more on edge than usual.",
-      "caption": "Saju: Metal–Wood clash · Astrology: Moon at odds with your Sun",
+      "line": "Your saju and astrology both bring up your own pace today: you may feel more on edge than usual.",
+      "caption": "Saju: today's Metal pulls against your core Wood · Astrology: Moon at odds with your Sun",
       "times": ["01:37"]
     },
     {
@@ -1805,8 +1805,8 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: home and family time tends to feel right.",
-      "caption": "Saju: Goat–Rabbit team-up",
+      "line": "Your saju brings up home and family today: home and family time tends to feel right.",
+      "caption": "Saju: today's Goat teams up with your birth-year Rabbit",
       "times": ["11:23"]
     },
     {
@@ -1817,8 +1817,8 @@
       "case": "splitSaju",
       "area": "people",
       "texture": "-",
-      "line": "Your saju points at love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: Monkey–Tiger clash",
+      "line": "Your saju brings up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Monkey pulls against your birth-day Tiger",
       "times": ["09:10"]
     },
     {
@@ -1829,7 +1829,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: support from people close to you tends to come easily.",
+      "line": "Your saju brings up home and family today: support from people close to you tends to come easily.",
       "caption": "Saju: today's Water feeds your Wood",
       "times": ["10:13"]
     },
@@ -1841,8 +1841,8 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "mix",
-      "line": "Your saju points at home and family today: home can feel cozy, then crowded.",
-      "caption": "Saju: Dog–Rabbit pairing",
+      "line": "Your saju brings up home and family today: home can feel cozy, then crowded.",
+      "caption": "Saju: today's Dog pairs with your birth-year Rabbit",
       "times": ["16:56"]
     },
     {
@@ -1853,7 +1853,7 @@
       "case": "splitSky",
       "area": "you",
       "texture": "-",
-      "line": "Astrology points at you today: you may feel more on edge than usual.",
+      "line": "Astrology brings up your own pace today: you may feel more on edge than usual.",
       "caption": "Astrology: Moon at odds with your Mars",
       "times": ["11:04"]
     },
@@ -1865,8 +1865,8 @@
       "case": "both",
       "area": "work",
       "texture": "mix",
-      "line": "Both point at work today: tasks can start and stall.",
-      "caption": "Saju: Fire–Water clash · Astrology: Moon in harmony with your Saturn",
+      "line": "Your saju and astrology both bring up work today: tasks can start and stall.",
+      "caption": "Saju: today's Fire pulls against your birth-month Water · Astrology: Moon in harmony with your Saturn",
       "times": ["19:40"]
     },
     {
@@ -1877,8 +1877,8 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "+",
-      "line": "Your saju points at work today: tasks tend to move with less push.",
-      "caption": "Saju: Fire–Water pairing",
+      "line": "Your saju brings up work today: tasks tend to move with less push.",
+      "caption": "Saju: today's Fire pairs with your birth-month Water",
       "times": ["15:04"]
     },
     {
@@ -1889,8 +1889,8 @@
       "case": "sajuOnly",
       "area": "work",
       "texture": "mix",
-      "line": "Only your saju points somewhere today, at work: tasks can start and stall.",
-      "caption": "Saju: Tiger–Monkey clash",
+      "line": "Your saju brings up work today: tasks can start and stall.",
+      "caption": "Saju: today's Tiger pulls against your birth-month Monkey",
       "times": []
     },
     {
@@ -1901,8 +1901,8 @@
       "case": "splitSaju",
       "area": "you",
       "texture": "+",
-      "line": "Your saju points at you today: your own plans tend to move more easily.",
-      "caption": "Saju: Earth–Wood pairing",
+      "line": "Your saju brings up your own pace today: your own plans tend to move more easily.",
+      "caption": "Saju: today's Earth pairs with your core Wood",
       "times": ["09:41"]
     },
     {
@@ -1913,8 +1913,8 @@
       "case": "both",
       "area": "you",
       "texture": "mix",
-      "line": "Both point at you today: your energy can swing.",
-      "caption": "Saju: Metal–Wood clash · Astrology: Moon in step with your Sun",
+      "line": "Your saju and astrology both bring up your own pace today: your energy can swing.",
+      "caption": "Saju: today's Metal pulls against your core Wood · Astrology: Moon in step with your Sun",
       "times": ["15:40"]
     },
     {
@@ -1925,8 +1925,8 @@
       "case": "both",
       "area": "people",
       "texture": "-",
-      "line": "Both point at love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: Snake–Tiger friction · Astrology: Moon at odds with your Venus",
+      "line": "Your saju and astrology both bring up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Snake rubs against your birth-day Tiger · Astrology: Moon at odds with your Venus",
       "times": ["19:40"]
     },
     {
@@ -1937,7 +1937,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: quiet study and time alone tend to feel right.",
+      "line": "Your saju brings up home and family today: quiet time at home tends to feel right.",
       "caption": "Saju: today's Water feeds your Wood",
       "times": []
     },
@@ -1949,7 +1949,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: support from people close to you tends to come easily.",
+      "line": "Your saju brings up home and family today: support from people close to you tends to come easily.",
       "caption": "Saju: today's Water feeds your Wood",
       "times": []
     },
@@ -1961,8 +1961,8 @@
       "case": "splitSaju",
       "area": "people",
       "texture": "-",
-      "line": "Your saju points at love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: Monkey–Tiger clash",
+      "line": "Your saju brings up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Monkey pulls against your birth-day Tiger",
       "times": ["10:41"]
     },
     {
@@ -1973,8 +1973,8 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "-",
-      "line": "Your saju points at home and family today: home and family can feel touchy.",
-      "caption": "Saju: Rooster–Rabbit clash",
+      "line": "Your saju brings up home and family today: home and family can feel touchy.",
+      "caption": "Saju: today's Rooster pulls against your birth-year Rabbit",
       "times": []
     },
     {
@@ -1985,8 +1985,8 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: home and family time tends to feel right.",
-      "caption": "Saju: Dog–Rabbit pairing",
+      "line": "Your saju brings up home and family today: home and family time tends to feel right.",
+      "caption": "Saju: today's Dog pairs with your birth-year Rabbit",
       "times": ["12:09"]
     },
     {
@@ -1997,8 +1997,8 @@
       "case": "splitSaju",
       "area": "people",
       "texture": "+",
-      "line": "Your saju points at love and people today: time with others tends to feel easy.",
-      "caption": "Saju: Pig–Tiger pairing",
+      "line": "Your saju brings up love and people today: time with others tends to feel easy.",
+      "caption": "Saju: today's Pig pairs with your birth-day Tiger",
       "times": ["10:22"]
     },
     {
@@ -2009,8 +2009,8 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "+",
-      "line": "Your saju points at work today: tasks tend to move with less push.",
-      "caption": "Saju: Rat–Monkey team-up",
+      "line": "Your saju brings up work today: tasks tend to move with less push.",
+      "caption": "Saju: today's Rat teams up with your birth-month Monkey",
       "times": ["00:10"]
     },
     {
@@ -2021,8 +2021,8 @@
       "case": "both",
       "area": "you",
       "texture": "mix",
-      "line": "Both point at you today: your energy can swing.",
-      "caption": "Saju: Earth–Wood pairing · Astrology: Moon at odds with your Mars",
+      "line": "Your saju and astrology both bring up your own pace today: your energy can swing.",
+      "caption": "Saju: today's Earth pairs with your core Wood · Astrology: Moon at odds with your Mars",
       "times": ["22:51"]
     },
     {
@@ -2033,8 +2033,8 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "-",
-      "line": "Your saju points at work today: work can feel pushier than usual.",
-      "caption": "Saju: Tiger–Monkey clash",
+      "line": "Your saju brings up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Tiger pulls against your birth-month Monkey",
       "times": ["16:24"]
     },
     {
@@ -2045,8 +2045,8 @@
       "case": "both",
       "area": "work",
       "texture": "mix",
-      "line": "Both point at work today: tasks can start and stall.",
-      "caption": "Saju: Rabbit–Monkey friction · Astrology: Moon in step with your Saturn",
+      "line": "Your saju and astrology both bring up work today: tasks can start and stall.",
+      "caption": "Saju: today's Rabbit rubs against your birth-month Monkey · Astrology: Moon in step with your Saturn",
       "times": ["12:29"]
     },
     {
@@ -2057,7 +2057,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: quiet study and time alone tend to feel right.",
+      "line": "Your saju brings up home and family today: quiet time at home tends to feel right.",
       "caption": "Saju: today's Water feeds your Wood",
       "times": ["09:38"]
     },
@@ -2069,7 +2069,7 @@
       "case": "sajuOnly",
       "area": "home",
       "texture": "+",
-      "line": "Only your saju points somewhere today, at home and family: support from people close to you tends to come easily.",
+      "line": "Your saju brings up home and family today: support from people close to you tends to come easily.",
       "caption": "Saju: today's Water feeds your Wood",
       "times": []
     },
@@ -2081,8 +2081,8 @@
       "case": "both",
       "area": "people",
       "texture": "+",
-      "line": "Both point at love and people today: time with others tends to feel easy.",
-      "caption": "Saju: Horse–Tiger team-up · Astrology: Moon in harmony with your Venus",
+      "line": "Your saju and astrology both bring up love and people today: time with others tends to feel easy.",
+      "caption": "Saju: today's Horse teams up with your birth-day Tiger · Astrology: Moon in harmony with your Venus",
       "times": ["04:58"]
     },
     {
@@ -2093,8 +2093,8 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: home and family time tends to feel right.",
-      "caption": "Saju: Goat–Rabbit team-up",
+      "line": "Your saju brings up home and family today: home and family time tends to feel right.",
+      "caption": "Saju: today's Goat teams up with your birth-year Rabbit",
       "times": ["09:04"]
     },
     {
@@ -2105,8 +2105,8 @@
       "case": "both",
       "area": "people",
       "texture": "-",
-      "line": "Both point at love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: Monkey–Tiger clash · Astrology: Moon at odds with your Venus",
+      "line": "Your saju and astrology both bring up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Monkey pulls against your birth-day Tiger · Astrology: Moon at odds with your Venus",
       "times": ["09:50"]
     },
     {
@@ -2117,8 +2117,8 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "-",
-      "line": "Your saju points at home and family today: home and family can feel touchy.",
-      "caption": "Saju: Rooster–Rabbit clash",
+      "line": "Your saju brings up home and family today: home and family can feel touchy.",
+      "caption": "Saju: today's Rooster pulls against your birth-year Rabbit",
       "times": ["12:05"]
     },
     {
@@ -2129,8 +2129,8 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: home and family time tends to feel right.",
-      "caption": "Saju: Dog–Rabbit pairing",
+      "line": "Your saju brings up home and family today: home and family time tends to feel right.",
+      "caption": "Saju: today's Dog pairs with your birth-year Rabbit",
       "times": ["11:23"]
     },
     {
@@ -2141,8 +2141,8 @@
       "case": "splitSaju",
       "area": "people",
       "texture": "+",
-      "line": "Your saju points at love and people today: time with others tends to feel easy.",
-      "caption": "Saju: Pig–Tiger pairing",
+      "line": "Your saju brings up love and people today: time with others tends to feel easy.",
+      "caption": "Saju: today's Pig pairs with your birth-day Tiger",
       "times": ["09:11"]
     },
     {
@@ -2153,8 +2153,8 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "-",
-      "line": "Your saju points at home and family today: home and family can feel touchy.",
-      "caption": "Saju: Rat–Rabbit friction",
+      "line": "Your saju brings up home and family today: home and family can feel touchy.",
+      "caption": "Saju: today's Rat rubs against your birth-year Rabbit",
       "times": ["21:47"]
     },
     {
@@ -2165,7 +2165,7 @@
       "case": "skyOnly",
       "area": "making",
       "texture": "mix",
-      "line": "Only astrology points somewhere today, at ideas and making: ideas come in bursts.",
+      "line": "Astrology brings up ideas and making today: ideas come in bursts.",
       "caption": "Astrology: Moon at odds with your Jupiter",
       "times": ["08:33"]
     },
@@ -2177,7 +2177,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: quiet study and time alone tend to feel right.",
+      "line": "Your saju brings up home and family today: quiet time at home tends to feel right.",
       "caption": "Saju: today's Water feeds your Wood",
       "times": ["10:37"]
     },
@@ -2189,7 +2189,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: support from people close to you tends to come easily.",
+      "line": "Your saju brings up home and family today: support from people close to you tends to come easily.",
       "caption": "Saju: today's Water feeds your Wood",
       "times": ["08:49"]
     },
@@ -2201,8 +2201,8 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: home and family time tends to feel right.",
-      "caption": "Saju: Wood–Earth pairing",
+      "line": "Your saju brings up home and family today: home and family time tends to feel right.",
+      "caption": "Saju: today's Wood pairs with your birth-year Earth",
       "times": ["05:14"]
     },
     {
@@ -2213,8 +2213,8 @@
       "case": "both",
       "area": "people",
       "texture": "mix",
-      "line": "Both point at love and people today: people can feel warm, then touchy.",
-      "caption": "Saju: Snake–Tiger friction · Astrology: Venus in harmony with your Venus",
+      "line": "Your saju and astrology both bring up love and people today: people can feel warm, then touchy.",
+      "caption": "Saju: today's Snake rubs against your birth-day Tiger · Astrology: Venus in harmony with your Venus",
       "times": ["14:21"]
     },
     {
@@ -2225,8 +2225,8 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "-",
-      "line": "Your saju points at work today: work can feel pushier than usual.",
-      "caption": "Saju: Fire–Water clash",
+      "line": "Your saju brings up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Fire pulls against your birth-month Water",
       "times": ["17:12"]
     },
     {
@@ -2237,8 +2237,8 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "+",
-      "line": "Your saju points at work today: tasks tend to move with less push.",
-      "caption": "Saju: Fire–Water pairing",
+      "line": "Your saju brings up work today: tasks tend to move with less push.",
+      "caption": "Saju: today's Fire pairs with your birth-month Water",
       "times": ["22:28"]
     },
     {
@@ -2249,8 +2249,8 @@
       "case": "splitSaju",
       "area": "people",
       "texture": "-",
-      "line": "Your saju points at love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: Monkey–Tiger clash",
+      "line": "Your saju brings up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Monkey pulls against your birth-day Tiger",
       "times": ["18:05"]
     },
     {
@@ -2261,8 +2261,8 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "-",
-      "line": "Your saju points at home and family today: home and family can feel touchy.",
-      "caption": "Saju: Rooster–Rabbit clash",
+      "line": "Your saju brings up home and family today: home and family can feel touchy.",
+      "caption": "Saju: today's Rooster pulls against your birth-year Rabbit",
       "times": ["15:31"]
     },
     {
@@ -2273,8 +2273,8 @@
       "case": "both",
       "area": "you",
       "texture": "-",
-      "line": "Both point at you today: you may feel more on edge than usual.",
-      "caption": "Saju: Metal–Wood clash · Astrology: Moon at odds with your Sun",
+      "line": "Your saju and astrology both bring up your own pace today: you may feel more on edge than usual.",
+      "caption": "Saju: today's Metal pulls against your core Wood · Astrology: Moon at odds with your Sun",
       "times": ["09:04"]
     },
     {
@@ -2285,8 +2285,8 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "-",
-      "line": "Your saju points at home and family today: home and family can feel touchy.",
-      "caption": "Saju: Rooster–Dragon pairing",
+      "line": "Your saju brings up home and family today: home and family can feel touchy.",
+      "caption": "Saju: today's Rooster pairs with your birth-year Dragon",
       "times": ["02:08"]
     },
     {
@@ -2297,8 +2297,8 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "-",
-      "line": "Your saju points at home and family today: home and family can feel touchy.",
-      "caption": "Saju: Dog–Dragon clash",
+      "line": "Your saju brings up home and family today: home and family can feel touchy.",
+      "caption": "Saju: today's Dog pulls against your birth-year Dragon",
       "times": ["17:18"]
     },
     {
@@ -2309,7 +2309,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "-",
-      "line": "Your saju points at home and family today: leaning on others can feel complicated.",
+      "line": "Your saju brings up home and family today: leaning on others can feel complicated.",
       "caption": "Saju: today's Metal feeds your Water",
       "times": ["06:57"]
     },
@@ -2321,8 +2321,8 @@
       "case": "splitSaju",
       "area": "people",
       "texture": "-",
-      "line": "Your saju points at love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: Rat–Horse clash",
+      "line": "Your saju brings up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Rat pulls against your birth-day Horse",
       "times": ["18:37"]
     },
     {
@@ -2333,8 +2333,8 @@
       "case": "both",
       "area": "home",
       "texture": "+",
-      "line": "Both point at home and family today: home and family time tends to feel right.",
-      "caption": "Saju: Water–Earth pairing · Astrology: Moon in your home zone",
+      "line": "Your saju and astrology both bring up home and family today: home and family time tends to feel right.",
+      "caption": "Saju: today's Water pairs with your birth-year Earth · Astrology: Moon in your home zone",
       "times": ["16:06"]
     },
     {
@@ -2345,7 +2345,7 @@
       "case": "splitSaju",
       "area": "making",
       "texture": "+",
-      "line": "Your saju points at ideas and making today: ideas and projects tend to flow.",
+      "line": "Your saju brings up ideas and making today: ideas and projects tend to flow.",
       "caption": "Saju: your Water feeds today's Wood",
       "times": []
     },
@@ -2357,7 +2357,7 @@
       "case": "both",
       "area": "making",
       "texture": "+",
-      "line": "Both point at ideas and making today: speaking up tends to land well.",
+      "line": "Your saju and astrology both bring up ideas and making today: speaking up tends to land well.",
       "caption": "Saju: your Water feeds today's Wood · Astrology: Moon meeting your Mercury",
       "times": ["06:01"]
     },
@@ -2369,8 +2369,8 @@
       "case": "both",
       "area": "home",
       "texture": "-",
-      "line": "Both point at home and family today: home and family can feel touchy.",
-      "caption": "Saju: Dragon–Dragon friction · Astrology: Venus at the base of your chart",
+      "line": "Your saju and astrology both bring up home and family today: home and family can feel touchy.",
+      "caption": "Saju: today's Dragon rubs against your birth-year Dragon · Astrology: Venus at the base of your chart",
       "times": ["03:54"]
     },
     {
@@ -2381,8 +2381,8 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "-",
-      "line": "Your saju points at work today: work can feel pushier than usual.",
-      "caption": "Saju: Snake–Pig clash",
+      "line": "Your saju brings up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Snake pulls against your birth-month Pig",
       "times": ["21:10"]
     },
     {
@@ -2393,8 +2393,8 @@
       "case": "splitSaju",
       "area": "people",
       "texture": "-",
-      "line": "Your saju points at love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: Horse–Horse friction",
+      "line": "Your saju brings up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Horse rubs against your birth-day Horse",
       "times": ["06:41"]
     },
     {
@@ -2405,8 +2405,8 @@
       "case": "splitSaju",
       "area": "people",
       "texture": "+",
-      "line": "Your saju points at love and people today: time with others tends to feel easy.",
-      "caption": "Saju: Goat–Horse pairing",
+      "line": "Your saju brings up love and people today: time with others tends to feel easy.",
+      "caption": "Saju: today's Goat pairs with your birth-day Horse",
       "times": ["01:04"]
     },
     {
@@ -2417,7 +2417,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "mix",
-      "line": "Your saju points at home and family today: time alone can feel good, then lonely.",
+      "line": "Your saju brings up home and family today: time to yourself can feel good, then lonely.",
       "caption": "Saju: today's Metal feeds your Water",
       "times": ["12:56"]
     },
@@ -2429,7 +2429,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "-",
-      "line": "Your saju points at home and family today: leaning on others can feel complicated.",
+      "line": "Your saju brings up home and family today: leaning on others can feel complicated.",
       "caption": "Saju: today's Metal feeds your Water",
       "times": ["14:03"]
     },
@@ -2441,8 +2441,8 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "-",
-      "line": "Your saju points at home and family today: home and family can feel touchy.",
-      "caption": "Saju: Dog–Dragon clash",
+      "line": "Your saju brings up home and family today: home and family can feel touchy.",
+      "caption": "Saju: today's Dog pulls against your birth-year Dragon",
       "times": ["19:28"]
     },
     {
@@ -2453,7 +2453,7 @@
       "case": "both",
       "area": "you",
       "texture": "-",
-      "line": "Both point at you today: competition can run hot; pick your battles.",
+      "line": "Your saju and astrology both bring up your own pace today: competition can run hot; pick your battles.",
       "caption": "Saju: today's Water matches your Water · Astrology: Moon at odds with your Sun",
       "times": ["03:38"]
     },
@@ -2465,7 +2465,7 @@
       "case": "splitSaju",
       "area": "making",
       "texture": "+",
-      "line": "Your saju points at ideas and making today: ideas and projects tend to flow.",
+      "line": "Your saju brings up ideas and making today: ideas and projects tend to flow.",
       "caption": "Saju: your Water feeds today's Wood",
       "times": ["01:42"]
     },
@@ -2477,7 +2477,7 @@
       "case": "both",
       "area": "making",
       "texture": "+",
-      "line": "Both point at ideas and making today: speaking up tends to land well.",
+      "line": "Your saju and astrology both bring up ideas and making today: speaking up tends to land well.",
       "caption": "Saju: your Water feeds today's Wood · Astrology: Moon in step with your Jupiter",
       "times": ["11:16"]
     },
@@ -2489,7 +2489,7 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "+",
-      "line": "Your saju points at work today: side openings tend to show up.",
+      "line": "Your saju brings up work today: side openings tend to show up.",
       "caption": "Saju: your Water shapes today's Fire",
       "times": ["09:47"]
     },
@@ -2501,7 +2501,7 @@
       "case": "both",
       "area": "work",
       "texture": "+",
-      "line": "Both point at work today: tasks tend to move with less push.",
+      "line": "Your saju and astrology both bring up work today: tasks tend to move with less push.",
       "caption": "Saju: your Water shapes today's Fire · Astrology: Moon meeting your career point",
       "times": ["20:11"]
     },
@@ -2513,8 +2513,8 @@
       "case": "both",
       "area": "home",
       "texture": "-",
-      "line": "Both point at home and family today: home and family can feel touchy.",
-      "caption": "Saju: Dragon–Dragon friction · Astrology: Mars at odds with your birth Moon",
+      "line": "Your saju and astrology both bring up home and family today: home and family can feel touchy.",
+      "caption": "Saju: today's Dragon rubs against your birth-year Dragon · Astrology: Mars at odds with your birth Moon",
       "times": ["15:20"]
     },
     {
@@ -2525,8 +2525,8 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "-",
-      "line": "Your saju points at work today: work can feel pushier than usual.",
-      "caption": "Saju: Snake–Pig clash",
+      "line": "Your saju brings up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Snake pulls against your birth-month Pig",
       "times": ["14:06"]
     },
     {
@@ -2537,7 +2537,7 @@
       "case": "both",
       "area": "home",
       "texture": "-",
-      "line": "Both point at home and family today: you may feel a bit cut off.",
+      "line": "Your saju and astrology both bring up home and family today: you may feel a bit cut off at home.",
       "caption": "Saju: today's Metal feeds your Water · Astrology: Moon meeting your birth Moon",
       "times": ["06:12"]
     },
@@ -2549,7 +2549,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "-",
-      "line": "Your saju points at home and family today: leaning on others can feel complicated.",
+      "line": "Your saju brings up home and family today: leaning on others can feel complicated.",
       "caption": "Saju: today's Metal feeds your Water",
       "times": ["18:53"]
     },
@@ -2561,7 +2561,7 @@
       "case": "splitSaju",
       "area": "you",
       "texture": "-",
-      "line": "Your saju points at you today: you may feel more on edge than usual.",
+      "line": "Your saju brings up your own pace today: you may feel more on edge than usual.",
       "caption": "Saju: today's Water matches your Water",
       "times": ["06:23"]
     },
@@ -2573,7 +2573,7 @@
       "case": "both",
       "area": "you",
       "texture": "-",
-      "line": "Both point at you today: competition can run hot; pick your battles.",
+      "line": "Your saju and astrology both bring up your own pace today: competition can run hot; pick your battles.",
       "caption": "Saju: today's Water matches your Water · Astrology: Sun at odds with your Mars",
       "times": ["19:30"]
     },
@@ -2585,7 +2585,7 @@
       "case": "splitSaju",
       "area": "making",
       "texture": "+",
-      "line": "Your saju points at ideas and making today: ideas and projects tend to flow.",
+      "line": "Your saju brings up ideas and making today: ideas and projects tend to flow.",
       "caption": "Saju: your Water feeds today's Wood",
       "times": ["04:56"]
     },
@@ -2597,8 +2597,8 @@
       "case": "both",
       "area": "making",
       "texture": "-",
-      "line": "Both point at ideas and making today: thinking can feel scattered.",
-      "caption": "Saju: Wood–Metal clash · Astrology: Moon at odds with your Mercury",
+      "line": "Your saju and astrology both bring up ideas and making today: thinking can feel scattered.",
+      "caption": "Saju: today's Wood pulls against your birth-hour Metal · Astrology: Moon at odds with your Mercury",
       "times": ["13:44"]
     },
     {
@@ -2609,8 +2609,8 @@
       "case": "splitSaju",
       "area": "people",
       "texture": "-",
-      "line": "Your saju points at love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: Rat–Horse clash",
+      "line": "Your saju brings up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Rat pulls against your birth-day Horse",
       "times": ["05:36"]
     },
     {
@@ -2621,7 +2621,7 @@
       "case": "both",
       "area": "work",
       "texture": "mix",
-      "line": "Both point at work today: tasks can start and stall.",
+      "line": "Your saju and astrology both bring up work today: tasks can start and stall.",
       "caption": "Saju: your Water shapes today's Fire · Astrology: Moon at odds with your Saturn",
       "times": ["23:38"]
     },
@@ -2633,8 +2633,8 @@
       "case": "both",
       "area": "work",
       "texture": "+",
-      "line": "Both point at work today: tasks tend to move with less push.",
-      "caption": "Saju: Tiger–Pig pairing · Astrology: Sun in your work zone",
+      "line": "Your saju and astrology both bring up work today: tasks tend to move with less push.",
+      "caption": "Saju: today's Tiger pairs with your birth-month Pig · Astrology: Sun in your work zone",
       "times": ["01:36"]
     },
     {
@@ -2645,8 +2645,8 @@
       "case": "sajuOnly",
       "area": "work",
       "texture": "+",
-      "line": "Only your saju points somewhere today, at work: tasks tend to move with less push.",
-      "caption": "Saju: Rabbit–Pig team-up",
+      "line": "Your saju brings up work today: tasks tend to move with less push.",
+      "caption": "Saju: today's Rabbit teams up with your birth-month Pig",
       "times": []
     },
     {
@@ -2657,7 +2657,7 @@
       "case": "both",
       "area": "home",
       "texture": "-",
-      "line": "Both point at home and family today: you may feel a bit cut off.",
+      "line": "Your saju and astrology both bring up home and family today: you may feel a bit cut off at home.",
       "caption": "Saju: today's Metal feeds your Water · Astrology: Moon at the base of your chart",
       "times": ["10:30"]
     },
@@ -2669,8 +2669,8 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "-",
-      "line": "Your saju points at work today: work can feel pushier than usual.",
-      "caption": "Saju: Snake–Pig clash",
+      "line": "Your saju brings up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Snake pulls against your birth-month Pig",
       "times": ["06:58"]
     },
     {
@@ -2681,7 +2681,7 @@
       "case": "both",
       "area": "you",
       "texture": "-",
-      "line": "Both point at you today: you may feel more on edge than usual.",
+      "line": "Your saju and astrology both bring up your own pace today: you may feel more on edge than usual.",
       "caption": "Saju: today's Water matches your Water · Astrology: Moon meeting your Sun",
       "times": ["20:01"]
     },
@@ -2693,8 +2693,8 @@
       "case": "splitSaju",
       "area": "people",
       "texture": "+",
-      "line": "Your saju points at love and people today: time with others tends to feel easy.",
-      "caption": "Saju: Goat–Horse pairing",
+      "line": "Your saju brings up love and people today: time with others tends to feel easy.",
+      "caption": "Saju: today's Goat pairs with your birth-day Horse",
       "times": ["18:19"]
     },
     {
@@ -2705,7 +2705,7 @@
       "case": "both",
       "area": "making",
       "texture": "+",
-      "line": "Both point at ideas and making today: ideas and projects tend to flow.",
+      "line": "Your saju and astrology both bring up ideas and making today: ideas and projects tend to flow.",
       "caption": "Saju: your Water feeds today's Wood · Astrology: Venus meeting your Mercury",
       "times": ["04:01"]
     },
@@ -2717,7 +2717,7 @@
       "case": "splitSaju",
       "area": "making",
       "texture": "+",
-      "line": "Your saju points at ideas and making today: speaking up tends to land well.",
+      "line": "Your saju brings up ideas and making today: speaking up tends to land well.",
       "caption": "Saju: your Water feeds today's Wood",
       "times": ["09:48"]
     },
@@ -2729,7 +2729,7 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "+",
-      "line": "Your saju points at work today: side openings tend to show up.",
+      "line": "Your saju brings up work today: side openings tend to show up.",
       "caption": "Saju: your Water shapes today's Fire",
       "times": ["07:14"]
     },
@@ -2741,8 +2741,8 @@
       "case": "both",
       "area": "work",
       "texture": "-",
-      "line": "Both point at work today: work can feel pushier than usual.",
-      "caption": "Saju: Pig–Pig friction · Astrology: Moon at odds with your career point",
+      "line": "Your saju and astrology both bring up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Pig rubs against your birth-month Pig · Astrology: Moon at odds with your career point",
       "times": ["22:42"]
     },
     {
@@ -2753,8 +2753,8 @@
       "case": "both",
       "area": "people",
       "texture": "-",
-      "line": "Both point at love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: Rat–Horse clash · Astrology: Moon on your partner point",
+      "line": "Your saju and astrology both bring up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Rat pulls against your birth-day Horse · Astrology: Moon on your partner point",
       "times": ["19:51"]
     },
     {
@@ -2765,7 +2765,7 @@
       "case": "sajuOnly",
       "area": "work",
       "texture": "0",
-      "line": "Only your saju points somewhere today, at work: responsibility and reputation are in focus.",
+      "line": "Your saju brings up work today: responsibility and reputation are in focus.",
       "caption": "Saju: today's Earth reins in your Water",
       "times": []
     },
@@ -2777,8 +2777,8 @@
       "case": "both",
       "area": "work",
       "texture": "+",
-      "line": "Both point at work today: tasks tend to move with less push.",
-      "caption": "Saju: Tiger–Pig pairing · Astrology: Moon in step with your career point",
+      "line": "Your saju and astrology both bring up work today: tasks tend to move with less push.",
+      "caption": "Saju: today's Tiger pairs with your birth-month Pig · Astrology: Moon in step with your career point",
       "times": ["11:01"]
     },
     {
@@ -2789,8 +2789,8 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "+",
-      "line": "Your saju points at work today: tasks tend to move with less push.",
-      "caption": "Saju: Rabbit–Pig team-up",
+      "line": "Your saju brings up work today: tasks tend to move with less push.",
+      "caption": "Saju: today's Rabbit teams up with your birth-month Pig",
       "times": ["07:51"]
     },
     {
@@ -2801,7 +2801,7 @@
       "case": "splitSaju",
       "area": "you",
       "texture": "-",
-      "line": "Your saju points at you today: you may feel more on edge than usual.",
+      "line": "Your saju brings up your own pace today: you may feel more on edge than usual.",
       "caption": "Saju: today's Water matches your Water",
       "times": ["18:33"]
     },
@@ -2813,8 +2813,8 @@
       "case": "both",
       "area": "work",
       "texture": "-",
-      "line": "Both point at work today: work can feel pushier than usual.",
-      "caption": "Saju: Snake–Pig clash · Astrology: Mercury at odds with your career point",
+      "line": "Your saju and astrology both bring up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Snake pulls against your birth-month Pig · Astrology: Mercury at odds with your career point",
       "times": ["16:06"]
     },
     {
@@ -2825,7 +2825,7 @@
       "case": "splitSaju",
       "area": "making",
       "texture": "+",
-      "line": "Your saju points at ideas and making today: ideas and projects tend to flow.",
+      "line": "Your saju brings up ideas and making today: ideas and projects tend to flow.",
       "caption": "Saju: your Water feeds today's Wood",
       "times": ["13:28"]
     },
@@ -2837,7 +2837,7 @@
       "case": "splitSaju",
       "area": "making",
       "texture": "+",
-      "line": "Your saju points at ideas and making today: speaking up tends to land well.",
+      "line": "Your saju brings up ideas and making today: speaking up tends to land well.",
       "caption": "Saju: your Water feeds today's Wood",
       "times": ["14:53"]
     },
@@ -2849,7 +2849,7 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "+",
-      "line": "Your saju points at work today: side openings tend to show up.",
+      "line": "Your saju brings up work today: side openings tend to show up.",
       "caption": "Saju: your Water shapes today's Fire",
       "times": ["18:26"]
     },
@@ -2861,7 +2861,7 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "+",
-      "line": "Your saju points at work today: tasks tend to move with less push.",
+      "line": "Your saju brings up work today: tasks tend to move with less push.",
       "caption": "Saju: your Water shapes today's Fire",
       "times": ["10:34"]
     },
@@ -2873,8 +2873,8 @@
       "case": "splitSaju",
       "area": "people",
       "texture": "+",
-      "line": "Your saju points at love and people today: time with others tends to feel easy.",
-      "caption": "Saju: Dog–Horse team-up",
+      "line": "Your saju brings up love and people today: time with others tends to feel easy.",
+      "caption": "Saju: today's Dog teams up with your birth-day Horse",
       "times": ["10:41"]
     },
     {
@@ -2885,8 +2885,8 @@
       "case": "both",
       "area": "work",
       "texture": "-",
-      "line": "Both point at work today: work can feel pushier than usual.",
-      "caption": "Saju: Pig–Pig friction · Astrology: Moon opposite your Saturn",
+      "line": "Your saju and astrology both bring up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Pig rubs against your birth-month Pig · Astrology: Moon opposite your Saturn",
       "times": ["06:17"]
     },
     {
@@ -2897,8 +2897,8 @@
       "case": "splitSaju",
       "area": "people",
       "texture": "-",
-      "line": "Your saju points at love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: Rat–Horse clash",
+      "line": "Your saju brings up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Rat pulls against your birth-day Horse",
       "times": []
     },
     {
@@ -2909,7 +2909,7 @@
       "case": "both",
       "area": "home",
       "texture": "mix",
-      "line": "Both point at home and family today: support can feel warm, then crowded.",
+      "line": "Your saju and astrology both bring up home and family today: support can feel warm, then crowded.",
       "caption": "Saju: today's Metal feeds your Water · Astrology: Moon in step with your birth Moon",
       "times": ["16:20"]
     },
@@ -2921,8 +2921,8 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "+",
-      "line": "Your saju points at work today: tasks tend to move with less push.",
-      "caption": "Saju: Tiger–Pig pairing",
+      "line": "Your saju brings up work today: tasks tend to move with less push.",
+      "caption": "Saju: today's Tiger pairs with your birth-month Pig",
       "times": ["00:38"]
     },
     {
@@ -2933,8 +2933,8 @@
       "case": "both",
       "area": "work",
       "texture": "+",
-      "line": "Both point at work today: tasks tend to move with less push.",
-      "caption": "Saju: Rabbit–Pig team-up · Astrology: Moon in harmony with your career point",
+      "line": "Your saju and astrology both bring up work today: tasks tend to move with less push.",
+      "caption": "Saju: today's Rabbit teams up with your birth-month Pig · Astrology: Moon in harmony with your career point",
       "times": ["08:12"]
     },
     {
@@ -2945,7 +2945,7 @@
       "case": "splitSaju",
       "area": "making",
       "texture": "+",
-      "line": "Your saju points at ideas and making today: ideas and projects tend to flow.",
+      "line": "Your saju brings up ideas and making today: ideas and projects tend to flow.",
       "caption": "Saju: your Water feeds today's Wood",
       "times": ["01:41"]
     },
@@ -2957,8 +2957,8 @@
       "case": "both",
       "area": "work",
       "texture": "-",
-      "line": "Both point at work today: work can feel pushier than usual.",
-      "caption": "Saju: Snake–Pig clash · Astrology: Moon at odds with your Saturn",
+      "line": "Your saju and astrology both bring up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Snake pulls against your birth-month Pig · Astrology: Moon at odds with your Saturn",
       "times": ["08:19"]
     },
     {
@@ -2969,7 +2969,7 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "+",
-      "line": "Your saju points at work today: side openings tend to show up.",
+      "line": "Your saju brings up work today: side openings tend to show up.",
       "caption": "Saju: your Water shapes today's Fire",
       "times": ["22:12"]
     },
@@ -2981,7 +2981,7 @@
       "case": "both",
       "area": "work",
       "texture": "+",
-      "line": "Both point at work today: tasks tend to move with less push.",
+      "line": "Your saju and astrology both bring up work today: tasks tend to move with less push.",
       "caption": "Saju: your Water shapes today's Fire · Astrology: Moon in step with your Saturn",
       "times": ["14:38"]
     },
@@ -2993,8 +2993,8 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "+",
-      "line": "Your saju points at work today: tasks tend to move with less push.",
-      "caption": "Saju: Earth–Water pairing",
+      "line": "Your saju brings up work today: tasks tend to move with less push.",
+      "caption": "Saju: today's Earth pairs with your birth-month Water",
       "times": ["04:31"]
     },
     {
@@ -3005,8 +3005,8 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "mix",
-      "line": "Your saju points at home and family today: home can feel cozy, then crowded.",
-      "caption": "Saju: Rooster–Dragon pairing",
+      "line": "Your saju brings up home and family today: home can feel cozy, then crowded.",
+      "caption": "Saju: today's Rooster pairs with your birth-year Dragon",
       "times": ["06:26"]
     },
     {
@@ -3017,8 +3017,8 @@
       "case": "both",
       "area": "home",
       "texture": "-",
-      "line": "Both point at home and family today: home and family can feel touchy.",
-      "caption": "Saju: Dog–Dragon clash · Astrology: Moon opposite your birth Moon",
+      "line": "Your saju and astrology both bring up home and family today: home and family can feel touchy.",
+      "caption": "Saju: today's Dog pulls against your birth-year Dragon · Astrology: Moon opposite your birth Moon",
       "times": ["14:03"]
     },
     {
@@ -3029,7 +3029,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: quiet study and time alone tend to feel right.",
+      "line": "Your saju brings up home and family today: quiet time at home tends to feel right.",
       "caption": "Saju: today's Earth feeds your Metal",
       "times": ["07:13"]
     },
@@ -3041,8 +3041,8 @@
       "case": "both",
       "area": "home",
       "texture": "+",
-      "line": "Both point at home and family today: home and family time tends to feel right.",
-      "caption": "Saju: Metal–Wood pairing · Astrology: Moon in your home zone",
+      "line": "Your saju and astrology both bring up home and family today: home and family time tends to feel right.",
+      "caption": "Saju: today's Metal pairs with your birth-year Wood · Astrology: Moon in your home zone",
       "times": ["18:05"]
     },
     {
@@ -3053,8 +3053,8 @@
       "case": "both",
       "area": "people",
       "texture": "-",
-      "line": "Both point at love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: Pig–Rabbit–Goat trio · Astrology: Moon at odds with your Venus",
+      "line": "Your saju and astrology both bring up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Pig joins the trio in your chart · Astrology: Moon at odds with your Venus",
       "times": ["13:31"]
     },
     {
@@ -3065,8 +3065,8 @@
       "case": "both",
       "area": "making",
       "texture": "mix",
-      "line": "Both point at ideas and making today: ideas come in bursts.",
-      "caption": "Saju: Rat–Rabbit friction · Astrology: Sun meeting your Jupiter",
+      "line": "Your saju and astrology both bring up ideas and making today: ideas come in bursts.",
+      "caption": "Saju: today's Rat rubs against your birth-hour Rabbit · Astrology: Sun meeting your Jupiter",
       "times": ["01:16"]
     },
     {
@@ -3077,8 +3077,8 @@
       "case": "both",
       "area": "people",
       "texture": "mix",
-      "line": "Both point at love and people today: people can feel warm, then touchy.",
-      "caption": "Saju: Ox–Goat clash · Astrology: Moon in step with your Venus",
+      "line": "Your saju and astrology both bring up love and people today: people can feel warm, then touchy.",
+      "caption": "Saju: today's Ox pulls against your birth-day Goat · Astrology: Moon in step with your Venus",
       "times": ["22:23"]
     },
     {
@@ -3089,7 +3089,7 @@
       "case": "both",
       "area": "work",
       "texture": "mix",
-      "line": "Both point at work today: tasks can start and stall.",
+      "line": "Your saju and astrology both bring up work today: tasks can start and stall.",
       "caption": "Saju: your Metal shapes today's Wood · Astrology: Moon in harmony with your Saturn",
       "times": ["12:43"]
     },
@@ -3101,7 +3101,7 @@
       "case": "both",
       "area": "work",
       "texture": "-",
-      "line": "Both point at work today: plans can scatter across too many openings.",
+      "line": "Your saju and astrology both bring up work today: plans can scatter across too many openings.",
       "caption": "Saju: your Metal shapes today's Wood · Astrology: Moon meeting your career point",
       "times": ["10:06"]
     },
@@ -3113,8 +3113,8 @@
       "case": "both",
       "area": "you",
       "texture": "+",
-      "line": "Both point at you today: your own plans tend to move more easily.",
-      "caption": "Saju: Fire–Metal pairing · Astrology: Mercury in step with your rising sign",
+      "line": "Your saju and astrology both bring up your own pace today: your own plans tend to move more easily.",
+      "caption": "Saju: today's Fire pairs with your core Metal · Astrology: Mercury in step with your rising sign",
       "times": ["05:56"]
     },
     {
@@ -3125,8 +3125,8 @@
       "case": "both",
       "area": "home",
       "texture": "-",
-      "line": "Both point at home and family today: home and family can feel touchy.",
-      "caption": "Saju: Snake–Pig clash · Astrology: Mercury opposite your birth Moon",
+      "line": "Your saju and astrology both bring up home and family today: home and family can feel touchy.",
+      "caption": "Saju: today's Snake pulls against your birth-year Pig · Astrology: Mercury opposite your birth Moon",
       "times": ["14:58"]
     },
     {
@@ -3137,7 +3137,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: support from people close to you tends to come easily.",
+      "line": "Your saju brings up home and family today: support from people close to you tends to come easily.",
       "caption": "Saju: today's Earth feeds your Metal",
       "times": ["21:23"]
     },
@@ -3149,7 +3149,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: quiet study and time alone tend to feel right.",
+      "line": "Your saju brings up home and family today: quiet time at home tends to feel right.",
       "caption": "Saju: today's Earth feeds your Metal",
       "times": ["12:24"]
     },
@@ -3161,8 +3161,8 @@
       "case": "both",
       "area": "work",
       "texture": "mix",
-      "line": "Both point at work today: tasks can start and stall.",
-      "caption": "Saju: Monkey–Tiger clash · Astrology: Moon in step with your career point",
+      "line": "Your saju and astrology both bring up work today: tasks can start and stall.",
+      "caption": "Saju: today's Monkey pulls against your birth-month Tiger · Astrology: Moon in step with your career point",
       "times": ["10:38"]
     },
     {
@@ -3173,8 +3173,8 @@
       "case": "both",
       "area": "making",
       "texture": "-",
-      "line": "Both point at ideas and making today: thinking can feel scattered.",
-      "caption": "Saju: Rooster–Rabbit clash · Astrology: Moon meeting your Mercury",
+      "line": "Your saju and astrology both bring up ideas and making today: thinking can feel scattered.",
+      "caption": "Saju: today's Rooster pulls against your birth-hour Rabbit · Astrology: Moon meeting your Mercury",
       "times": ["19:28"]
     },
     {
@@ -3185,8 +3185,8 @@
       "case": "both",
       "area": "making",
       "texture": "mix",
-      "line": "Both point at ideas and making today: ideas come in bursts.",
-      "caption": "Saju: Dog–Rabbit pairing · Astrology: Mercury meeting your Jupiter",
+      "line": "Your saju and astrology both bring up ideas and making today: ideas come in bursts.",
+      "caption": "Saju: today's Dog pairs with your birth-hour Rabbit · Astrology: Mercury meeting your Jupiter",
       "times": ["06:12"]
     },
     {
@@ -3197,8 +3197,8 @@
       "case": "both",
       "area": "work",
       "texture": "-",
-      "line": "Both point at work today: work can feel pushier than usual.",
-      "caption": "Saju: Water–Earth pairing · Astrology: Moon in your work zone",
+      "line": "Your saju and astrology both bring up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Water pairs with your birth-month Earth · Astrology: Moon in your work zone",
       "times": ["14:28"]
     },
     {
@@ -3209,7 +3209,7 @@
       "case": "both",
       "area": "work",
       "texture": "-",
-      "line": "Both point at work today: steady work can feel like a grind.",
+      "line": "Your saju and astrology both bring up work today: steady work can feel like a grind.",
       "caption": "Saju: your Metal shapes today's Wood · Astrology: Moon meeting your Saturn",
       "times": ["13:08"]
     },
@@ -3221,8 +3221,8 @@
       "case": "splitSaju",
       "area": "people",
       "texture": "-",
-      "line": "Your saju points at love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: Ox–Goat clash",
+      "line": "Your saju brings up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Ox pulls against your birth-day Goat",
       "times": []
     },
     {
@@ -3233,8 +3233,8 @@
       "case": "both",
       "area": "you",
       "texture": "+",
-      "line": "Both point at you today: your own plans tend to move more easily.",
-      "caption": "Saju: Fire–Metal pairing · Astrology: Moon in step with your rising sign",
+      "line": "Your saju and astrology both bring up your own pace today: your own plans tend to move more easily.",
+      "caption": "Saju: today's Fire pairs with your core Metal · Astrology: Moon in step with your rising sign",
       "times": ["03:51"]
     },
     {
@@ -3245,7 +3245,7 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "-",
-      "line": "Your saju points at work today: work can feel pushier than usual.",
+      "line": "Your saju brings up work today: work can feel pushier than usual.",
       "caption": "Saju: today's Fire reins in your Metal",
       "times": ["19:04"]
     },
@@ -3257,7 +3257,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: support from people close to you tends to come easily.",
+      "line": "Your saju brings up home and family today: support from people close to you tends to come easily.",
       "caption": "Saju: today's Earth feeds your Metal",
       "times": ["13:20"]
     },
@@ -3269,8 +3269,8 @@
       "case": "both",
       "area": "home",
       "texture": "-",
-      "line": "Both point at home and family today: home and family can feel touchy.",
-      "caption": "Saju: Snake–Pig clash · Astrology: Moon at the base of your chart",
+      "line": "Your saju and astrology both bring up home and family today: home and family can feel touchy.",
+      "caption": "Saju: today's Snake pulls against your birth-year Pig · Astrology: Moon at the base of your chart",
       "times": ["19:55"]
     },
     {
@@ -3281,8 +3281,8 @@
       "case": "splitSaju",
       "area": "people",
       "texture": "+",
-      "line": "Your saju points at love and people today: time with others tends to feel easy.",
-      "caption": "Saju: Horse–Goat pairing",
+      "line": "Your saju brings up love and people today: time with others tends to feel easy.",
+      "caption": "Saju: today's Horse pairs with your birth-day Goat",
       "times": ["10:18"]
     },
     {
@@ -3293,8 +3293,8 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "mix",
-      "line": "Your saju points at home and family today: home can feel cozy, then crowded.",
-      "caption": "Saju: Pig–Rabbit–Goat trio",
+      "line": "Your saju brings up home and family today: home can feel cozy, then crowded.",
+      "caption": "Saju: today's Goat joins the trio in your chart",
       "times": ["14:44"]
     },
     {
@@ -3305,8 +3305,8 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "-",
-      "line": "Your saju points at work today: work can feel pushier than usual.",
-      "caption": "Saju: Monkey–Tiger clash",
+      "line": "Your saju brings up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Monkey pulls against your birth-month Tiger",
       "times": ["14:07"]
     },
     {
@@ -3317,8 +3317,8 @@
       "case": "splitSaju",
       "area": "making",
       "texture": "-",
-      "line": "Your saju points at ideas and making today: thinking can feel scattered.",
-      "caption": "Saju: Rooster–Rabbit clash",
+      "line": "Your saju brings up ideas and making today: thinking can feel scattered.",
+      "caption": "Saju: today's Rooster pulls against your birth-hour Rabbit",
       "times": ["20:42"]
     },
     {
@@ -3329,7 +3329,7 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "-",
-      "line": "Your saju points at work today: steady work can feel like a grind.",
+      "line": "Your saju brings up work today: steady work can feel like a grind.",
       "caption": "Saju: your Metal shapes today's Wood",
       "times": ["09:52"]
     },
@@ -3341,7 +3341,7 @@
       "case": "both",
       "area": "work",
       "texture": "-",
-      "line": "Both point at work today: plans can scatter across too many openings.",
+      "line": "Your saju and astrology both bring up work today: plans can scatter across too many openings.",
       "caption": "Saju: your Metal shapes today's Wood · Astrology: Moon at odds with your career point",
       "times": ["19:21"]
     },
@@ -3353,7 +3353,7 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "-",
-      "line": "Your saju points at work today: duties can feel heavier than usual.",
+      "line": "Your saju brings up work today: duties can feel heavier than usual.",
       "caption": "Saju: today's Fire reins in your Metal",
       "times": ["11:44"]
     },
@@ -3365,8 +3365,8 @@
       "case": "both",
       "area": "people",
       "texture": "mix",
-      "line": "Both point at love and people today: people can feel warm, then touchy.",
-      "caption": "Saju: Ox–Goat clash · Astrology: Mercury meeting your Venus",
+      "line": "Your saju and astrology both bring up love and people today: people can feel warm, then touchy.",
+      "caption": "Saju: today's Ox pulls against your birth-day Goat · Astrology: Mercury meeting your Venus",
       "times": ["00:47"]
     },
     {
@@ -3377,7 +3377,7 @@
       "case": "both",
       "area": "home",
       "texture": "+",
-      "line": "Both point at home and family today: support from people close to you tends to come easily.",
+      "line": "Your saju and astrology both bring up home and family today: support from people close to you tends to come easily.",
       "caption": "Saju: today's Earth feeds your Metal · Astrology: Moon in harmony with your birth Moon",
       "times": ["19:24"]
     },
@@ -3389,7 +3389,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: quiet study and time alone tend to feel right.",
+      "line": "Your saju brings up home and family today: quiet time at home tends to feel right.",
       "caption": "Saju: today's Earth feeds your Metal",
       "times": ["08:26"]
     },
@@ -3401,8 +3401,8 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: home and family time tends to feel right.",
-      "caption": "Saju: Metal–Wood pairing",
+      "line": "Your saju brings up home and family today: home and family time tends to feel right.",
+      "caption": "Saju: today's Metal pairs with your birth-year Wood",
       "times": ["08:10"]
     },
     {
@@ -3413,8 +3413,8 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "-",
-      "line": "Your saju points at home and family today: home and family can feel touchy.",
-      "caption": "Saju: Snake–Pig clash",
+      "line": "Your saju brings up home and family today: home and family can feel touchy.",
+      "caption": "Saju: today's Snake pulls against your birth-year Pig",
       "times": ["12:42"]
     },
     {
@@ -3425,8 +3425,8 @@
       "case": "splitSaju",
       "area": "people",
       "texture": "+",
-      "line": "Your saju points at love and people today: time with others tends to feel easy.",
-      "caption": "Saju: Horse–Goat pairing",
+      "line": "Your saju brings up love and people today: time with others tends to feel easy.",
+      "caption": "Saju: today's Horse pairs with your birth-day Goat",
       "times": ["18:04"]
     },
     {
@@ -3437,8 +3437,8 @@
       "case": "both",
       "area": "home",
       "texture": "mix",
-      "line": "Both point at home and family today: home can feel cozy, then crowded.",
-      "caption": "Saju: Pig–Rabbit–Goat trio · Astrology: Moon opposite your birth Moon",
+      "line": "Your saju and astrology both bring up home and family today: home can feel cozy, then crowded.",
+      "caption": "Saju: today's Goat joins the trio in your chart · Astrology: Moon opposite your birth Moon",
       "times": ["14:42"]
     },
     {
@@ -3449,8 +3449,8 @@
       "case": "both",
       "area": "work",
       "texture": "-",
-      "line": "Both point at work today: work can feel pushier than usual.",
-      "caption": "Saju: Monkey–Tiger clash · Astrology: Moon at odds with your Saturn",
+      "line": "Your saju and astrology both bring up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Monkey pulls against your birth-month Tiger · Astrology: Moon at odds with your Saturn",
       "times": ["05:53"]
     },
     {
@@ -3461,8 +3461,8 @@
       "case": "splitSaju",
       "area": "making",
       "texture": "-",
-      "line": "Your saju points at ideas and making today: thinking can feel scattered.",
-      "caption": "Saju: Rooster–Rabbit clash",
+      "line": "Your saju brings up ideas and making today: thinking can feel scattered.",
+      "caption": "Saju: today's Rooster pulls against your birth-hour Rabbit",
       "times": []
     },
     {
@@ -3473,8 +3473,8 @@
       "case": "splitSaju",
       "area": "you",
       "texture": "+",
-      "line": "Your saju points at you today: your own plans tend to move more easily.",
-      "caption": "Saju: Fire–Metal pairing",
+      "line": "Your saju brings up your own pace today: your own plans tend to move more easily.",
+      "caption": "Saju: today's Fire pairs with your core Metal",
       "times": ["03:33"]
     },
     {
@@ -3485,7 +3485,7 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "-",
-      "line": "Your saju points at work today: work can feel pushier than usual.",
+      "line": "Your saju brings up work today: work can feel pushier than usual.",
       "caption": "Saju: today's Fire reins in your Metal",
       "times": ["04:08"]
     },
@@ -3497,7 +3497,7 @@
       "case": "both",
       "area": "home",
       "texture": "+",
-      "line": "Both point at home and family today: support from people close to you tends to come easily.",
+      "line": "Your saju and astrology both bring up home and family today: support from people close to you tends to come easily.",
       "caption": "Saju: today's Earth feeds your Metal · Astrology: Moon in harmony with your birth Moon",
       "times": ["16:05"]
     },
@@ -3509,7 +3509,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: quiet study and time alone tend to feel right.",
+      "line": "Your saju brings up home and family today: quiet time at home tends to feel right.",
       "caption": "Saju: today's Earth feeds your Metal",
       "times": ["06:28"]
     },
@@ -3521,8 +3521,8 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: home and family time tends to feel right.",
-      "caption": "Saju: Metal–Wood pairing",
+      "line": "Your saju brings up home and family today: home and family time tends to feel right.",
+      "caption": "Saju: today's Metal pairs with your birth-year Wood",
       "times": []
     },
     {
@@ -3533,8 +3533,8 @@
       "case": "both",
       "area": "people",
       "texture": "mix",
-      "line": "Both point at love and people today: people can feel warm, then touchy.",
-      "caption": "Saju: Pig–Rabbit–Goat trio · Astrology: Moon in step with your Venus",
+      "line": "Your saju and astrology both bring up love and people today: people can feel warm, then touchy.",
+      "caption": "Saju: today's Rabbit joins the trio in your chart · Astrology: Moon in step with your Venus",
       "times": ["04:40"]
     },
     {
@@ -3545,8 +3545,8 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "mix",
-      "line": "Your saju points at home and family today: home can feel cozy, then crowded.",
-      "caption": "Saju: Dragon–Pig friction",
+      "line": "Your saju brings up home and family today: home can feel cozy, then crowded.",
+      "caption": "Saju: today's Dragon rubs against your birth-year Pig",
       "times": ["16:35"]
     },
     {
@@ -3557,8 +3557,8 @@
       "case": "both",
       "area": "home",
       "texture": "-",
-      "line": "Both point at home and family today: home and family can feel touchy.",
-      "caption": "Saju: Snake–Pig clash · Astrology: Sun in your home zone",
+      "line": "Your saju and astrology both bring up home and family today: home and family can feel touchy.",
+      "caption": "Saju: today's Snake pulls against your birth-year Pig · Astrology: Sun in your home zone",
       "times": ["19:26"]
     },
     {
@@ -3569,8 +3569,8 @@
       "case": "splitSaju",
       "area": "people",
       "texture": "+",
-      "line": "Your saju points at love and people today: time with others tends to feel easy.",
-      "caption": "Saju: Horse–Goat pairing",
+      "line": "Your saju brings up love and people today: time with others tends to feel easy.",
+      "caption": "Saju: today's Horse pairs with your birth-day Goat",
       "times": ["03:56"]
     },
     {
@@ -3581,7 +3581,7 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "-",
-      "line": "Your saju points at work today: plans can scatter across too many openings.",
+      "line": "Your saju brings up work today: plans can scatter across too many openings.",
       "caption": "Saju: your Metal shapes today's Wood",
       "times": ["17:49"]
     },
@@ -3593,8 +3593,8 @@
       "case": "splitSaju",
       "area": "you",
       "texture": "+",
-      "line": "Your saju points at you today: your own plans tend to move more easily.",
-      "caption": "Saju: Fire–Metal pairing",
+      "line": "Your saju brings up your own pace today: your own plans tend to move more easily.",
+      "caption": "Saju: today's Fire pairs with your core Metal",
       "times": ["10:50"]
     },
     {
@@ -3605,8 +3605,8 @@
       "case": "both",
       "area": "making",
       "texture": "-",
-      "line": "Both point at ideas and making today: thinking can feel scattered.",
-      "caption": "Saju: Rooster–Rabbit clash · Astrology: Moon in your ideas zone",
+      "line": "Your saju and astrology both bring up ideas and making today: thinking can feel scattered.",
+      "caption": "Saju: today's Rooster pulls against your birth-hour Rabbit · Astrology: Moon in your ideas zone",
       "times": ["18:17"]
     },
     {
@@ -3617,7 +3617,7 @@
       "case": "both",
       "area": "home",
       "texture": "+",
-      "line": "Both point at home and family today: support from people close to you tends to come easily.",
+      "line": "Your saju and astrology both bring up home and family today: support from people close to you tends to come easily.",
       "caption": "Saju: today's Earth feeds your Metal · Astrology: Moon meeting your birth Moon",
       "times": ["00:51"]
     },
@@ -3629,7 +3629,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: quiet study and time alone tend to feel right.",
+      "line": "Your saju brings up home and family today: quiet time at home tends to feel right.",
       "caption": "Saju: today's Earth feeds your Metal",
       "times": ["01:47"]
     },
@@ -3641,8 +3641,8 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: home and family time tends to feel right.",
-      "caption": "Saju: Metal–Wood pairing",
+      "line": "Your saju brings up home and family today: home and family time tends to feel right.",
+      "caption": "Saju: today's Metal pairs with your birth-year Wood",
       "times": ["13:19"]
     },
     {
@@ -3653,8 +3653,8 @@
       "case": "both",
       "area": "people",
       "texture": "-",
-      "line": "Both point at love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: Ox–Goat clash · Astrology: Moon on your partner point",
+      "line": "Your saju and astrology both bring up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Ox pulls against your birth-day Goat · Astrology: Moon on your partner point",
       "times": ["21:22"]
     },
     {
@@ -3665,7 +3665,7 @@
       "case": "both",
       "area": "making",
       "texture": "+",
-      "line": "Both point at ideas and making today: speaking up tends to land well.",
+      "line": "Your saju and astrology both bring up ideas and making today: speaking up tends to land well.",
       "caption": "Saju: your Metal feeds today's Water · Astrology: Moon in harmony with your Jupiter",
       "times": ["11:58"]
     },
@@ -3677,8 +3677,8 @@
       "case": "splitSaju",
       "area": "people",
       "texture": "-",
-      "line": "Your saju points at love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: Pig–Rabbit–Goat trio",
+      "line": "Your saju brings up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Rabbit joins the trio in your chart",
       "times": ["08:17"]
     },
     {
@@ -3689,7 +3689,7 @@
       "case": "both",
       "area": "work",
       "texture": "-",
-      "line": "Both point at work today: steady work can feel like a grind.",
+      "line": "Your saju and astrology both bring up work today: steady work can feel like a grind.",
       "caption": "Saju: your Metal shapes today's Wood · Astrology: Moon opposite your Saturn",
       "times": ["13:29"]
     },
@@ -3701,8 +3701,8 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "-",
-      "line": "Your saju points at home and family today: home and family can feel touchy.",
-      "caption": "Saju: Snake–Pig clash",
+      "line": "Your saju brings up home and family today: home and family can feel touchy.",
+      "caption": "Saju: today's Snake pulls against your birth-year Pig",
       "times": []
     },
     {
@@ -3713,8 +3713,8 @@
       "case": "both",
       "area": "you",
       "texture": "+",
-      "line": "Both point at you today: your own plans tend to move more easily.",
-      "caption": "Saju: Fire–Metal pairing · Astrology: Moon in harmony with your rising sign",
+      "line": "Your saju and astrology both bring up your own pace today: your own plans tend to move more easily.",
+      "caption": "Saju: today's Fire pairs with your core Metal · Astrology: Moon in harmony with your rising sign",
       "times": ["00:12"]
     },
     {
@@ -3725,7 +3725,7 @@
       "case": "splitSaju",
       "area": "work",
       "texture": "-",
-      "line": "Your saju points at work today: work can feel pushier than usual.",
+      "line": "Your saju brings up work today: work can feel pushier than usual.",
       "caption": "Saju: today's Fire reins in your Metal",
       "times": ["06:09"]
     },
@@ -3737,7 +3737,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: support from people close to you tends to come easily.",
+      "line": "Your saju brings up home and family today: support from people close to you tends to come easily.",
       "caption": "Saju: today's Earth feeds your Metal",
       "times": ["20:57"]
     },
@@ -3749,7 +3749,7 @@
       "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju points at home and family today: quiet study and time alone tend to feel right.",
+      "line": "Your saju brings up home and family today: quiet time at home tends to feel right.",
       "caption": "Saju: today's Earth feeds your Metal",
       "times": ["01:02"]
     },
@@ -3761,8 +3761,8 @@
       "case": "both",
       "area": "home",
       "texture": "mix",
-      "line": "Both point at home and family today: home can feel cozy, then crowded.",
-      "caption": "Saju: Metal–Wood pairing · Astrology: Moon opposite your birth Moon",
+      "line": "Your saju and astrology both bring up home and family today: home can feel cozy, then crowded.",
+      "caption": "Saju: today's Metal pairs with your birth-year Wood · Astrology: Moon opposite your birth Moon",
       "times": ["20:57"]
     }
   ]

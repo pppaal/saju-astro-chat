@@ -10,6 +10,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { NextRequest, NextResponse } from 'next/server'
 
 const STATUS_MAP: Record<string, number> = {
+  NOT_FOUND: 404,
   UNAUTHORIZED: 401,
   VALIDATION_ERROR: 422,
   INTERNAL_ERROR: 500,
@@ -44,6 +45,7 @@ vi.mock('@/lib/api/middleware', () => ({
     error: { code, message, details },
   })),
   ErrorCodes: {
+    NOT_FOUND: 'NOT_FOUND',
     UNAUTHORIZED: 'UNAUTHORIZED',
     VALIDATION_ERROR: 'VALIDATION_ERROR',
     INTERNAL_ERROR: 'INTERNAL_ERROR',
@@ -94,10 +96,21 @@ async function call(params: Record<string, string>) {
 
 describe('GET /api/calendar/month', () => {
   beforeEach(() => {
+    vi.stubEnv('CALENDAR_V2', 'on')
     getOrBuildNatalContext.mockClear()
     loadPlainMonth.mockClear()
     loadSessionBirth.mockReset()
     loadSessionBirth.mockResolvedValue({ kind: 'anonymous' })
+  })
+
+  it('answers 404 while CALENDAR_V2 is off, before any parsing or engine work', async () => {
+    for (const v of ['', 'off', '0']) {
+      vi.stubEnv('CALENDAR_V2', v)
+      const r = await call({ ym: TODAY_YM, ...OVERRIDE })
+      expect(r.status).toBe(404)
+    }
+    expect(loadPlainMonth).not.toHaveBeenCalled()
+    expect(loadSessionBirth).not.toHaveBeenCalled()
   })
 
   it('is rate limited like the day route (20 per minute)', () => {

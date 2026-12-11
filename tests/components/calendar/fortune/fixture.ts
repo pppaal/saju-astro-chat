@@ -34,8 +34,9 @@ function day(ym: string, d: number, k: DayKind, monthName: string): PlainDay {
     k,
     lean: k === 'mixed' ? (d % 2 ? 'bright' : 'slow') : null,
     score: k === 'best' ? 90 : k === 'good' ? 70 + (d % 7) : k === 'easy' ? 20 : 50,
-    line: `Both point at work today: tasks tend to move (day ${d}).`,
-    caption: 'Saju: Snake–Pig clash · Astrology: Moon in step with your career point',
+    line: `Your saju and astrology both bring up work today: tasks tend to move (day ${d}).`,
+    caption:
+      "Saju: today's Snake pulls against your birth-year Pig · Astrology: Moon in step with your career point",
     good: [
       {
         t: d % 2 ? 'Bringing peers onto your side' : 'A task you can finish on your own',
@@ -45,11 +46,12 @@ function day(ym: string, d: number, k: DayKind, monthName: string): PlainDay {
       { t: 'Checking the details carefully', g: 'work', band: false },
       { t: "Building on what's already working", g: 'work', band: true },
     ],
-    tryNot: ['skim what needs a close read', 'lean on others for every choice'],
+    tryNot: ['Skim what needs a close read', 'Lean on others for every choice'],
     tip: 'A good stretch for taking in and learning.',
     hours: d % 3 === 0 ? '7:30 am – 11:30 am' : null,
     why: {
       cross: [`In your saju: today's Earth feeds your core Metal (day ${d}).`],
+      crossSky: d % 2 === 0,
       grade: [
         `Graded on a curve: one of your better days in ${monthName}.`,
         'The grade comes mostly from your saju; astrology adds a little.',
@@ -104,13 +106,16 @@ export function makeMonth(
       { from: 1, to: 6, label: `${name.slice(0, 3)} 1–6`, theme: 'learning and alone time' },
       { from: 7, to: len, label: `From ${name.slice(0, 3)} 7`, theme: 'competition and drive' },
     ],
-    shift: { d: 7, text: `On ${name.slice(0, 3)} 7 the Korean solar calendar starts a new month.` },
+    shift: {
+      d: 7,
+      text: `The theme follows the 24 seasonal markers that saju uses for its months. A new saju month starts on ${name.slice(0, 3)} 7 (Major Snow).`,
+    },
     events: [
       {
         d: 7,
         kind: 'season',
-        label: 'New month',
-        text: 'Korean solar calendar: a new month starts (Major Snow, Daeseol).',
+        label: 'Season shift',
+        text: 'Season shift: a new saju month starts (Major Snow).',
       },
       { d: 9, kind: 'new', label: 'New moon', text: 'New moon at 9:52 am (Seoul time)' },
       { d: 24, kind: 'full', label: 'Full moon', text: 'Full moon at 10:28 am (Seoul time)' },
@@ -128,6 +133,7 @@ export function makeModel(over: Partial<PlainCalendarModel> = {}): PlainCalendar
   return {
     locale: 'en',
     todayIso: '2026-12-11',
+    timeZone: 'Asia/Seoul',
     zone: 'Seoul',
     timeUnknown: false,
     sample: false,

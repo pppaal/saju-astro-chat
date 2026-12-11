@@ -9,11 +9,18 @@
  * 버튼에 손이 갈 때, 그리고 오늘의 달을 보고 있으면 화면이 한가해진 뒤(requestIdleCallback) 한 번.
  * 데이터 절약 모드 · 2G 에서는 한가할 때 미리 받지 않는다(누를 때 받는다).
  *
- * 모바일: 날짜를 누르면 바텀 시트(role=dialog · Escape · 좌우 화살표 · 닫으면 누른 칸으로 포커스).
+ * 모바일: 날짜를 누르면 바텀 시트(role=dialog · Escape · 좌우 화살표 · Tab 은 시트 안에서 돈다 ·
+ * 뒤 화면은 inert · 배경 스크롤 잠금 · 닫으면 그날 칸으로 포커스).
  * 데스크톱(≥1000px): 오른쪽 고정 패널이 고른 날을 보여 준다(CSS 가 둘 중 하나만 보인다 — 서버
  * 렌더와 첫 하이드레이션이 같은 마크업을 내도록 화면 폭은 누를 때만 읽는다).
  *
  * 개인정보: 퍼널 이벤트는 이름만 보낸다(출생 정보 · 날짜 없음). 캘린더 파일에도 출생 정보는 없다.
+ * 다른 달 fetch 에는 서버가 정한 fetchParams(검사를 통과한 override 의 계산 필드만)만 싣는다 —
+ * 주소창의 name · place · utm 같은 값은 보내지 않는다.
+ *
+ * 오늘: 서버가 출생지 존으로 정한 todayIso 로 시작하고, 탭이 다시 보이거나 1분마다 그 존의 날짜를
+ * 다시 본다(자정을 넘겨 열어 둔 탭이 어제를 '오늘'로 보여 주지 않게). 앞으로만 간다 — 기기 시계가
+ * 늦어도 서버가 정한 오늘보다 뒤로 가지 않는다.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
@@ -45,6 +52,62 @@ const TOAST_MS = 2600
 /** 한가할 때 다음 달 미리 받기 — requestIdleCallback 최대 대기 / 없을 때의 지연. */
 const IDLE_TIMEOUT_MS = 5000
 const IDLE_FALLBACK_MS = 3000
+/** 출생지 존의 날짜를 다시 보는 주기. */
+const TODAY_TICK_MS = 60_000
+
+/** 그 존의 지금 날짜 'YYYY-MM-DD'. 존을 모르면 null. */
+export function zoneTodayIso(timeZone: string, now: Date = new Date()): string | null {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(now)
+  } catch {
+    return null
+  }
+}
+
+/** 그 존의 UTC 오프셋(분). */
+function zoneOffsetMin(timeZone: string, now: Date): number | null {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).formatToParts(now)
+    const n = (t: string) => Number(parts.find((x) => x.type === t)?.value)
+    const wall = Date.UTC(n('year'), n('month') - 1, n('day'), n('hour'), n('minute'))
+    return Math.round((wall - Math.floor(now.getTime() / 60_000) * 60_000) / 60_000)
+  } catch {
+    return null
+  }
+}
+
+/** 기기 시간대가 달력 존과 지금 다른 오프셋인가(날짜가 하루 어긋날 수 있다). */
+export function deviceZoneDiffers(timeZone: string, now: Date = new Date()): boolean {
+  const device = Intl.DateTimeFormat().resolvedOptions().timeZone
+  if (!device || device === timeZone) return false
+  const a = zoneOffsetMin(timeZone, now)
+  const b = zoneOffsetMin(device, now)
+  return a !== null && b !== null && a !== b
+}
+
+const FOCUSABLE =
+  'a[href], button:not([disabled]), summary, [tabindex]:not([tabindex="-1"]), input, select, textarea'
+
+/** Tab 으로 닿는가 — 숨긴 곳 · 닫힌 details 안(그 summary 는 제외)이면 아니다. */
+function isReachable(el: HTMLElement): boolean {
+  if (el.closest('[hidden]')) return false
+  const closed = el.closest('details:not([open])')
+  if (!closed) return true
+  return el.tagName === 'SUMMARY' && el.parentElement === closed
+}
 
 export interface FortuneCalendarProps {
   model: PlainCalendarModel
@@ -53,7 +116,10 @@ export interface FortuneCalendarProps {
    * consistency-10). 예시 화면은 넘기지 않는다(상담사는 보는 사람 자신의 명식을 쓴다).
    */
   counselorBirth?: Omit<StoredBirthInfo, 'savedAt'>
-  /** 다른 달 fetch 에 강제로 실을 생일 override 쿼리(예시 화면 = 예시 인물). */
+  /**
+   * 다른 달 fetch 에 실을 생일 override 쿼리 — 서버가 정한다(검사를 통과한 override 의 계산 필드만:
+   * date · time · tu · lat · lng · tz · gender; 세션 본명이면 없음). 예시 화면 = 예시 인물.
+   */
   fetchParams?: Record<string, string>
 }
 
@@ -88,8 +154,9 @@ export default function FortuneCalendar({
   fetchParams,
 }: FortuneCalendarProps) {
   const L = model.locale
-  const todayIso = model.todayIso
+  const [todayIso, setTodayIso] = useState(model.todayIso)
   const todayYm = todayIso.slice(0, 7)
+  const [zoneNote, setZoneNote] = useState(false)
 
   const [months, setMonths] = useState<Record<string, PlainMonth>>(() =>
     Object.fromEntries(model.months.map((m) => [m.ym, m]))
@@ -110,7 +177,12 @@ export default function FortuneCalendar({
 
   const idx = useMemo(() => indexMonths(months), [months])
   const inflight = useRef(new Map<string, Promise<PlainMonth | null>>())
+  /** 지금 보려는 달 — 늦게 온 응답이 그사이 바뀐 화면을 덮지 않게(review F2) · 연타는 이 달에서 센다. */
+  const wantedYm = useRef(ym)
   const lastTrigger = useRef<HTMLElement | null>(null)
+  /** 시트를 연 날 — 시트 안에서 다른 날로 옮겨 가면 닫을 때 그날 칸으로 돌아간다(review M1). */
+  const openedIso = useRef<string | null>(null)
+  const rootRef = useRef<HTMLDivElement | null>(null)
   const sheetRef = useRef<HTMLElement | null>(null)
   const sheetTimer = useRef<number | undefined>(undefined)
   const toastTimer = useRef<number | undefined>(undefined)
@@ -119,9 +191,31 @@ export default function FortuneCalendar({
   const { status: authStatus } = useSession()
   const info: StoredBirthInfo | null = counselorBirth ? { ...counselorBirth, savedAt: '' } : null
   const freeLine = authStatus === 'unauthenticated' ? firstQuestionsFreeLine(L) : null
-  const askCaption = [say.askCaption(CREDIT_COSTS.counselorTurn, L), freeLine]
-    .filter(Boolean)
-    .join(' ')
+  // 로그인 확인 전에는 비워 둔다(자리는 CSS 가 잡는다) — 확인 뒤 한 번에 채워 줄이 뛰지 않게.
+  const askCaption =
+    authStatus === 'loading'
+      ? ''
+      : [say.askCaption(CREDIT_COSTS.counselorTurn, L), freeLine].filter(Boolean).join(' ')
+
+  // ── 오늘 다시 보기 · 기기 시간대 안내 ───────────────────────────────
+  useEffect(() => {
+    const tz = model.timeZone
+    if (!tz) return
+    const tick = () => {
+      const iso = zoneTodayIso(tz)
+      if (iso) setTodayIso((prev) => (iso > prev ? iso : prev))
+    }
+    setZoneNote(deviceZoneDiffers(tz))
+    const onVis = () => {
+      if (document.visibilityState === 'visible') tick()
+    }
+    document.addEventListener('visibilitychange', onVis)
+    const timer = window.setInterval(tick, TODAY_TICK_MS)
+    return () => {
+      document.removeEventListener('visibilitychange', onVis)
+      window.clearInterval(timer)
+    }
+  }, [model.timeZone])
 
   const showToast = useCallback((msg: string) => {
     setToast(msg)
@@ -134,8 +228,8 @@ export default function FortuneCalendar({
     (target: string): Promise<PlainMonth | null> => {
       const known = inflight.current.get(target)
       if (known) return known
-      const qs = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search)
-      for (const [k, v] of Object.entries(fetchParams ?? {})) qs.set(k, v)
+      // 서버가 정한 계산 필드만 — 주소창 쿼리(name · place · utm …)는 싣지 않는다(review F3).
+      const qs = new URLSearchParams(fetchParams ?? {})
       qs.set('ym', target)
       const p = fetch(`/api/calendar/month?${qs.toString()}`)
         .then(async (res) => {
@@ -201,7 +295,9 @@ export default function FortuneCalendar({
         setStatus({ ym: target, kind: 'range' })
         return
       }
+      wantedYm.current = target
       const show = (m: PlainMonth) => {
+        wantedYm.current = m.ym
         setYm(m.ym)
         setSel(selectIso ?? firstSelection(m, todayIso))
         setTapped(false)
@@ -211,17 +307,69 @@ export default function FortuneCalendar({
       const have = months[target]
       if (have) return show(have)
       setStatus({ ym: target, kind: 'loading' })
+      // 늦게 온 응답 — 그사이 다른 달로 옮겼으면 화면은 그대로(받은 달은 fetchMonth 가 기억한다).
       fetchMonth(target).then(
-        (m) => m && show(m),
-        (err: unknown) =>
+        (m) => {
+          if (m && wantedYm.current === target) show(m)
+        },
+        (err: unknown) => {
+          if (wantedYm.current !== target) return
+          wantedYm.current = ym
           setStatus({
             ym: target,
             kind: err instanceof Error && err.message === 'range' ? 'range' : 'failed',
           })
+        }
       )
     },
-    [fetchMonth, model.maxYm, model.minYm, months, todayIso]
+    [fetchMonth, model.maxYm, model.minYm, months, todayIso, ym]
   )
+  /** 이전 · 다음 — 읽는 중인 달이 있으면 그 달에서 센다(연타가 사라지지 않게 — review L1). */
+  const stepMonth = useCallback(
+    (n: number) => goMonth(addMonths(wantedYm.current || ym, n)),
+    [goMonth, ym]
+  )
+
+  // ── 시트 뒤 화면: inert + 스크롤 잠금(review H3 · F9) ────────────────
+  // 달력 안의 머리 · 본문 · 꼬리와, 달력 바깥(사이트 머리 · 건너뛰기 링크 …)의 형제들을 inert 로.
+  // 시트 · 스크림(닫기 탭) · 토스트는 남긴다. 원래 inert 였던 것은 건드리지 않고, 건 것만 푼다.
+  const inertOn = useRef<HTMLElement[]>([])
+  const setBackgroundInert = useCallback((on: boolean) => {
+    if (!on) {
+      for (const el of inertOn.current) el.inert = false
+      inertOn.current = []
+      if (typeof document !== 'undefined') document.body.style.overflow = ''
+      return
+    }
+    const root = rootRef.current
+    if (!root || inertOn.current.length) return
+    const targets: HTMLElement[] = []
+    for (const el of Array.from(root.children)) {
+      if (el instanceof HTMLElement && el !== sheetRef.current && el.dataset.inertKeep !== '1') {
+        targets.push(el)
+      }
+    }
+    for (let node: HTMLElement | null = root; node && node !== document.body; ) {
+      const parent: HTMLElement | null = node.parentElement
+      if (!parent) break
+      for (const sib of Array.from(parent.children)) {
+        if (
+          sib !== node &&
+          sib instanceof HTMLElement &&
+          !/^(SCRIPT|STYLE|LINK)$/.test(sib.tagName)
+        ) {
+          targets.push(sib)
+        }
+      }
+      node = parent
+    }
+    for (const el of targets) {
+      if (el.inert) continue
+      el.inert = true
+      inertOn.current.push(el)
+    }
+    document.body.style.overflow = 'hidden'
+  }, [])
 
   // ── 하루 열기 · 시트 ──────────────────────────────────────────────
   const openDay = useCallback(
@@ -231,6 +379,7 @@ export default function FortuneCalendar({
       if (!iso.startsWith(ym)) {
         const m = months[iso.slice(0, 7)]
         if (m) {
+          wantedYm.current = m.ym
           setYm(m.ym)
           setGroup(null)
           setStatus(null)
@@ -240,7 +389,11 @@ export default function FortuneCalendar({
       setTapped(true)
       trackFunnel('calendar.day_open')
       if (isDesktop()) return
-      if (trigger) lastTrigger.current = trigger
+      // 시트 밖에서 연 버튼만 기억한다 — 시트 안 버튼은 다른 날로 옮겨 가면 사라진다.
+      if (trigger && !sheetRef.current?.contains(trigger)) {
+        lastTrigger.current = trigger
+        openedIso.current = iso
+      }
       window.clearTimeout(sheetTimer.current)
       setSheetIso(iso)
       window.requestAnimationFrame(() => setSheetOn(true))
@@ -251,26 +404,62 @@ export default function FortuneCalendar({
   const closeSheet = useCallback(() => {
     if (!sheetIso) return
     setSheetOn(false)
+    setBackgroundInert(false)
     window.clearTimeout(sheetTimer.current)
     sheetTimer.current = window.setTimeout(() => setSheetIso(null), SHEET_MS)
+    // 연 버튼으로 — 시트 안에서 다른 날로 옮겨 갔으면 그날의 격자 칸으로(없으면 달 제목).
     const t = lastTrigger.current
-    if (t && document.body.contains(t)) t.focus({ preventScroll: true })
-  }, [sheetIso])
+    const same = openedIso.current === sheetIso
+    const target =
+      (same && t && document.body.contains(t) ? t : null) ??
+      rootRef.current?.querySelector<HTMLElement>(`[data-iso="${sheetIso}"]`) ??
+      (t && document.body.contains(t) ? t : null) ??
+      rootRef.current?.querySelector<HTMLElement>('#fc-mtitle')
+    target?.focus({ preventScroll: true })
+  }, [sheetIso, setBackgroundInert])
 
-  // 시트가 열리면(또는 다른 날로 바뀌면) 맨 위로 · 닫기 버튼에 포커스.
+  // 시트가 열리면(또는 다른 날로 바뀌면) 맨 위로 · 닫기 버튼에 포커스 · 뒤 화면 inert.
   useEffect(() => {
     if (!sheetIso || !sheetOn) return
     const sh = sheetRef.current
     if (!sh) return
+    setBackgroundInert(true)
     sh.scrollTop = 0
     sh.querySelector<HTMLElement>('[data-close]')?.focus({ preventScroll: true })
-  }, [sheetIso, sheetOn])
+  }, [sheetIso, sheetOn, setBackgroundInert])
+
+  // 언마운트 · 데스크톱 전환 때 잠금을 푼다.
+  useEffect(() => {
+    if (!sheetIso) setBackgroundInert(false)
+  }, [sheetIso, setBackgroundInert])
+  useEffect(() => () => setBackgroundInert(false), [setBackgroundInert])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!sheetIso) return
       if (e.key === 'Escape') {
         closeSheet()
+        return
+      }
+      // Tab 은 시트 안에서 돈다(뒤 화면이 inert 를 모르는 브라우저 · 테스트 환경에서도).
+      if (e.key === 'Tab') {
+        const sh = sheetRef.current
+        if (!sh) return
+        const items = Array.from(sh.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(isReachable)
+        if (!items.length) return
+        const first = items[0]
+        const last = items[items.length - 1]
+        const active = document.activeElement as HTMLElement | null
+        if (!active || !sh.contains(active)) {
+          e.preventDefault()
+          first.focus()
+        } else if (e.shiftKey && active === first) {
+          e.preventDefault()
+          last.focus()
+        } else if (!e.shiftKey && active === last) {
+          e.preventDefault()
+          first.focus()
+        }
         return
       }
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
@@ -331,6 +520,7 @@ export default function FortuneCalendar({
 
   if (!month) return null
 
+  const loadingNext = status?.kind === 'loading'
   const statusText =
     status?.kind === 'loading'
       ? ui('loadingMonth', L)
@@ -360,7 +550,7 @@ export default function FortuneCalendar({
   }
 
   return (
-    <div className={styles.root}>
+    <div className={styles.root} ref={rootRef}>
       <IconSprite />
       <header className={styles.top}>
         <div className={styles.brand}>
@@ -393,12 +583,12 @@ export default function FortuneCalendar({
             selected={sel}
             selectedQuiet={!tapped}
             group={group}
-            loading={status?.kind === 'loading'}
+            loading={loadingNext}
             status={statusText}
             canPrev={addMonths(ym, -1) >= model.minYm}
             canNext={addMonths(ym, 1) <= model.maxYm}
-            onPrev={() => goMonth(addMonths(ym, -1))}
-            onNext={() => goMonth(addMonths(ym, 1))}
+            onPrev={() => stepMonth(-1)}
+            onNext={() => stepMonth(1)}
             onNextIntent={() => prefetch(addMonths(ym, 1))}
             onToday={() => goMonth(todayYm, todayIso)}
             onOpen={openDay}
@@ -456,7 +646,10 @@ export default function FortuneCalendar({
 
       <footer className={styles.foot}>
         <p>{ui('howItWorks', L)}</p>
-        <p>{say.zoneFooter(model.zone, L)}</p>
+        <p>
+          {say.zoneFooter(model.zone, L)}
+          {zoneNote && <> {ui('zoneDiffers', L)}</>}
+        </p>
         {model.sample ? (
           <p>
             {ui('sampleNote', L)} <a href="/calendar">{ui('seeMine', L)}</a>
@@ -472,6 +665,7 @@ export default function FortuneCalendar({
         className={`${styles.scrim} ${sheetOn ? styles.scrimOn : ''}`}
         onClick={closeSheet}
         aria-hidden="true"
+        data-inert-keep="1"
       />
       <aside
         ref={sheetRef}
@@ -503,6 +697,7 @@ export default function FortuneCalendar({
         className={`${styles.toast} ${toast ? styles.toastOn : ''}`}
         role="status"
         aria-live="polite"
+        data-inert-keep="1"
       >
         {toast}
       </div>

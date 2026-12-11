@@ -219,12 +219,15 @@ export async function getOrBuildMonthCells(
  * bump 때 함께 무효화되고, dataRetention 의 builtAt 스윕이 같이 치운다.
  *
  * 반복 방문은 이 작은 행 하나만 읽는다 — 본명 · 월 셀(~3 MB) 읽기와 월 티어 어셈블을 건너뛴다.
+ *
+ * `stalePrefix` — miss 로 새 행을 쓸 때, 같은 사람의 같은 접두(예: 'plain:2026-12:en:') 행 중
+ * 이 키가 아닌 것(지난 배포의 행)을 같은 연기 쓰기 안에서 지운다. 배포마다 행이 쌓이지 않게.
  */
 export async function getOrBuildDerivedRow<T>(
   input: BuildContextInput,
   key: string,
   build: () => Promise<T>,
-  io: CacheIoOptions & { now?: Date } = {}
+  io: CacheIoOptions & { now?: Date; stalePrefix?: string } = {}
 ): Promise<T> {
   const birthKey = natalCacheKeyFor(input, io.now ?? new Date())
   try {
@@ -248,6 +251,15 @@ export async function getOrBuildDerivedRow<T>(
       })
     } catch (err) {
       logger.warn('[calendar-cache] derived row write failed — continuing uncached', err)
+      return
+    }
+    if (!io.stalePrefix || !key.startsWith(io.stalePrefix)) return
+    try {
+      await prisma.calendarBuildCache.deleteMany({
+        where: { birthKey, monthKey: { startsWith: io.stalePrefix, not: key } },
+      })
+    } catch (err) {
+      logger.warn('[calendar-cache] stale derived rows cleanup failed — left for retention', err)
     }
   }, io)
 

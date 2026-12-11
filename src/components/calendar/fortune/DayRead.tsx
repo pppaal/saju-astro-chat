@@ -258,7 +258,8 @@ export function DayRead(props: DayReadProps) {
         <div className={styles.whyb}>
           {w.cross.length > 0 && (
             <>
-              <h4>{ui('whyCross', L)}</h4>
+              {/* 하늘 접점이 없는 날은 '사주와 점성' 이 아니라 '내 사주' — 제목도 그날 시제로. */}
+              <h4>{t(ui(w.crossSky ? 'whyCross' : 'whyCrossSaju', L))}</h4>
               {w.cross.map((s, i) => (
                 <p key={i} className={i === 0 ? styles.crossFirst : undefined}>
                   {t(s)}
@@ -270,9 +271,10 @@ export function DayRead(props: DayReadProps) {
           {w.grade.map((s, i) => (
             <p key={i}>{s}</p>
           ))}
+          {day.hours && !props.timeUnknown && <p className={styles.small}>{ui('hoursNote', L)}</p>}
           {w.theme.length > 0 && (
             <>
-              <h4>{ui('whyTheme', L)}</h4>
+              <h4>{t(ui('whyTheme', L))}</h4>
               {w.theme.map((s, i) => (
                 <p key={i}>{t(s)}</p>
               ))}

@@ -57,7 +57,11 @@ export default async function DestinypalPage({ searchParams }: { searchParams: P
       return <BirthGate base="/calendar" locale={plain.lang} signedIn={false} />
     return (
       <>
-        <FortuneCalendar model={plain.model} counselorBirth={plain.counselorBirth} />
+        <FortuneCalendar
+          model={plain.model}
+          counselorBirth={plain.counselorBirth}
+          fetchParams={plain.fetchParams}
+        />
         <DailyFortunePushBanner locale={plain.lang} />
       </>
     )
