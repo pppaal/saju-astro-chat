@@ -84,8 +84,9 @@ combination that forms an avoided element scores negative, element-flow lines ta
 yongsin, at most one symbolic star in the day top 8); transit layers follow the real window length
 (only the Moon is daily); time-unknown charts drop transits to the natal Moon; moon phases start on
 the local date of the exact boundary; and cached eclipse and cross-mapping text was reworded (no
-duration promise, no money, health, legal or safety calls). Cached cells change shape, text and
-score, so the cells are rebuilt.
+duration promise, no money, health, legal or safety calls). Month cells cached without evidence now
+keep the hour-window fields (label, clock span, centre instant, hour pillar, ten god), so a day sheet
+can be built from the month cells. Cached cells change shape, text and score, so the cells are rebuilt.
 
 The bump invalidates Redis `saju:`, `natal:` and `counselor:ctx`, and the DB `NatalContextCache` and
 `CalendarBuildCache`, all at once. The first requests after the deploy recompute (cold start), and

@@ -358,8 +358,33 @@ function* cellsBetween(
   }
 }
 
-function stripEvidence(signal: ActiveSignal): ActiveSignal {
-  return { ...signal, evidence: { module: signal.evidence.module, detail: {} } }
+/**
+ * evidence 를 비운 셀(월 셀)에도 남기는 시진 창 필드(v21) — 하루 시트의 시간대 줄(라벨·
+ * 상승궁 순간)을 월 셀만으로 만들 수 있게 한다. 예전엔 이 몇 글자 때문에 날마다 evidence 를
+ * 실은 1일 빌드를 다시 돌렸다(cal3 perf: 하루 72.8ms → 월 셀에서 7.4ms). 시진 십성은
+ * evidence.sibsin 이 아니라 detail.hourSibsin 으로 남긴다 — 패턴 deriver 가 evidence.sibsin 을
+ * 보므로 그 자리에 두면 월 셀 점수가 바뀐다.
+ */
+const HOUR_WINDOW_KEYS = [
+  'hourStem',
+  'hourBranch',
+  'windowLabel',
+  'clockStart',
+  'clockEnd',
+  'pieceStart',
+  'pieceEnd',
+  'centerUtc',
+  'segment',
+] as const
+
+export function stripEvidence(signal: ActiveSignal): ActiveSignal {
+  const detail: Record<string, unknown> = {}
+  if (signal.evidence.module === 'saju-hour' && signal.layer === 'hourly') {
+    const d = (signal.evidence.detail ?? {}) as Record<string, unknown>
+    for (const k of HOUR_WINDOW_KEYS) if (d[k] !== undefined) detail[k] = d[k]
+    if (signal.evidence.sibsin) detail.hourSibsin = signal.evidence.sibsin
+  }
+  return { ...signal, evidence: { module: signal.evidence.module, detail } }
 }
 
 /**
