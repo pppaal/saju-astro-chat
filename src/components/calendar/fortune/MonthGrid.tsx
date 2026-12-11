@@ -119,7 +119,7 @@ export function MonthGrid(p: MonthGridProps) {
             p.group !== null && !(isGood(d) && !past && d.good.some((g) => g.g === p.group))
           const label = [
             `${longDate(d.iso, L)}: ${KIND_WORDS[d.k].title[L]}${isToday ? ` (${ui('today', L).toLowerCase()})` : past ? ` (${ui('pastSr', L)})` : ''}`,
-            ...evs.map((e) => e.label),
+            ...evs.map((e) => e.label.replace(/\u00AD/g, '')),
           ].join('. ')
           return (
             <button

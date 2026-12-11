@@ -220,6 +220,20 @@ describe('plain wording is honest and paired', () => {
     }
   })
 
+  it('long holiday cell names can break with a hyphen in a narrow cell; full names never carry one', () => {
+    const SHY = '\u00AD'
+    for (const [k, v] of Object.entries(HOLIDAY_WORDS)) {
+      expect(v.full.en, k).not.toContain(SHY)
+      expect(v.full.ko, k).not.toContain(SHY)
+      expect(v.short.ko, k).not.toContain(SHY)
+      // A one-word short name longer than 8 letters must offer a break point.
+      if (!/\s/.test(v.short.en) && v.short.en.replace(/\u00AD/g, '').length > 8) {
+        expect(v.short.en, k).toContain(SHY)
+      }
+    }
+    expect(HOLIDAY_WORDS.christmas.short.en.replace(/\u00AD/g, '')).toBe('Christmas')
+  })
+
   it('names one state one way: no "Mixed" and no "Go easy on" anywhere on screen', () => {
     for (const v of Object.values(KIND_WORDS)) {
       expect(v.word.en).not.toMatch(/mixed/i)

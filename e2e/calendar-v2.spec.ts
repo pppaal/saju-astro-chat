@@ -159,13 +159,26 @@ test.describe('Fortune calendar v2', () => {
       const cells = grid(page).locator('[data-iso]')
       const pad = await cells.first().evaluate((el) => getComputedStyle(el).paddingLeft)
       expect(pad).toBe('0px')
-      const clipped = await grid(page).evaluate(
-        (g) =>
-          Array.from(g.querySelectorAll<HTMLElement>('[data-iso] span')).filter(
-            (s) => s.offsetParent !== null && s.scrollWidth > s.clientWidth + 1
-          ).length
-      )
-      expect(clipped).toBe(0)
+      const clippedSpans = () =>
+        grid(page).evaluate((g) =>
+          Array.from(g.querySelectorAll<HTMLElement>('[data-iso] span'))
+            .filter(
+              (s) =>
+                s.offsetParent !== null &&
+                (s.scrollWidth > s.clientWidth + 1 || s.scrollHeight > s.clientHeight + 1)
+            )
+            .map((s) => s.textContent)
+        )
+      expect(await clippedSpans(), '390px, this month').toEqual([])
+      await page.setViewportSize({ width: 320, height: 640 })
+      expect(await clippedSpans(), '320px, this month').toEqual([])
+      // The next month too (from December this is January, with "New Year's" and "MLK Day").
+      const next = monthName(todayIn('Asia/Seoul').nextYm)
+      await page.getByRole('button', { name: 'Next month' }).click()
+      await expect(title(page)).toHaveText(new RegExp(`^${next}\\s`), { timeout: 30_000 })
+      expect(await clippedSpans(), `320px, ${next}`).toEqual([])
+      await page.setViewportSize({ width: 390, height: 844 })
+      expect(await clippedSpans(), `390px, ${next}`).toEqual([])
     })
 
     test('no sideways scroll at 320px either', async ({ page }) => {

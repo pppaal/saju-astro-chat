@@ -432,28 +432,43 @@ export const THEME_SOURCE = p(
   '하기 좋은 일과 덜 하면 좋은 일은 대부분 이 주제에서 나와요.'
 )
 
+/** 짧은 이름 안의 soft hyphen — 좁은 칸(320px)에서만 하이픈을 달고 두 줄로 나뉜다. 화면 읽기용 이름에서는 뺀다. */
+const SHY = '\u00AD'
+
 /** US 연방 공휴일 이름(공개 달력 날짜 — 읽기가 아니다). */
 export const HOLIDAY_WORDS: Readonly<Record<string, { full: Pair; short: Pair }>> = {
   newYear: { full: p("New Year's Day", '신정'), short: p("New Year's", '신정') },
   mlk: { full: p('Martin Luther King Jr. Day', '마틴 루서 킹 데이'), short: p('MLK Day', 'MLK') },
-  presidents: { full: p("Presidents' Day", '대통령의 날'), short: p("Presidents'", '대통령') },
-  memorial: { full: p('Memorial Day', '메모리얼 데이'), short: p('Memorial', '메모리얼') },
-  juneteenth: { full: p('Juneteenth', '준틴스'), short: p('Juneteenth', '준틴스') },
+  presidents: {
+    full: p("Presidents' Day", '대통령의 날'),
+    short: p(`Presi${SHY}dents'`, '대통령'),
+  },
+  memorial: { full: p('Memorial Day', '메모리얼 데이'), short: p(`Memo${SHY}rial`, '메모리얼') },
+  juneteenth: { full: p('Juneteenth', '준틴스'), short: p(`June${SHY}teenth`, '준틴스') },
   independence: { full: p('Independence Day', '독립기념일'), short: p('July 4th', '7월 4일') },
   labor: { full: p('Labor Day', '노동절'), short: p('Labor Day', '노동절') },
-  columbus: { full: p('Columbus Day', '콜럼버스 데이'), short: p('Columbus', '콜럼버스') },
-  veterans: { full: p('Veterans Day', '재향군인의 날'), short: p('Veterans', '재향군인') },
+  columbus: { full: p('Columbus Day', '콜럼버스 데이'), short: p(`Colum${SHY}bus`, '콜럼버스') },
+  veterans: { full: p('Veterans Day', '재향군인의 날'), short: p(`Vet${SHY}erans`, '재향군인') },
   thanksgiving: {
     full: p('Thanksgiving Day', '추수감사절'),
-    short: p('Thanksgiving', '추수감사절'),
+    short: p(`Thanks${SHY}giving`, '추수감사절'),
   },
-  christmas: { full: p('Christmas Day', '크리스마스'), short: p('Christmas', '크리스마스') },
+  christmas: { full: p('Christmas Day', '크리스마스'), short: p(`Christ${SHY}mas`, '크리스마스') },
   // 한국 고정 공휴일(ko 화면) — 음력 명절(설 · 추석)은 싣지 않는다.
-  krSamil: { full: p('Independence Movement Day', '삼일절'), short: p('Samiljeol', '삼일절') },
-  krChildren: { full: p("Children's Day", '어린이날'), short: p("Children's", '어린이날') },
-  krMemorial: { full: p('Memorial Day (Korea)', '현충일'), short: p('Memorial', '현충일') },
-  krLiberation: { full: p('Liberation Day', '광복절'), short: p('Liberation', '광복절') },
-  krFoundation: { full: p('National Foundation Day', '개천절'), short: p('Foundation', '개천절') },
+  krSamil: {
+    full: p('Independence Movement Day', '삼일절'),
+    short: p(`Sam${SHY}il${SHY}jeol`, '삼일절'),
+  },
+  krChildren: { full: p("Children's Day", '어린이날'), short: p(`Chil${SHY}dren's`, '어린이날') },
+  krMemorial: { full: p('Memorial Day (Korea)', '현충일'), short: p(`Memo${SHY}rial`, '현충일') },
+  krLiberation: {
+    full: p('Liberation Day', '광복절'),
+    short: p(`Lib${SHY}er${SHY}ation`, '광복절'),
+  },
+  krFoundation: {
+    full: p('National Foundation Day', '개천절'),
+    short: p(`Foun${SHY}da${SHY}tion`, '개천절'),
+  },
   krHangul: { full: p('Hangul Day', '한글날'), short: p('Hangul Day', '한글날') },
 }
 

@@ -126,6 +126,18 @@ describe('month grid', () => {
     expect(cell('2026-12-09').getAttribute('aria-label')).toContain('New moon')
   })
 
+  it('shows a holiday name with its soft hyphen in the cell, but reads it without one', () => {
+    const model = makeModel()
+    const month = model.months[0]
+    const hol = month.events.find((e) => e.kind === 'holiday')!
+    hol.label = 'Christ\u00ADmas'
+    render(<FortuneCalendar model={model} />)
+    const c = cell('2026-12-25')
+    expect(c.getAttribute('aria-label')).toContain('Christmas')
+    expect(c.getAttribute('aria-label')).not.toContain('\u00AD')
+    expect(c.textContent).toContain('Christ\u00ADmas')
+  })
+
   it('shows legend counts that equal the marks on the grid', () => {
     const model = makeModel()
     render(<FortuneCalendar model={model} />)
