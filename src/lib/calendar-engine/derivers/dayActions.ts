@@ -16,7 +16,7 @@
  * 고르고, 순풍(good) 밴드에선 더 적극적인 쪽으로 치우친다(판단 불변, 선택 편향만).
  */
 
-import { pickBySeed, hashStringToInt } from './personSeed'
+import { hashStringToInt } from './personSeed'
 
 type Pair = { ko: string; en: string }
 
@@ -690,25 +690,24 @@ const SIBSIN_CATEGORY_FALLBACK: Record<string, keyof typeof SIBSIN_ACTIONS> = {
 }
 
 /**
- * 같은 풀에서 *서로 다른* n개를 결정론적으로 고른다. band 편향(bias)으로 시작
+ * 같은 풀에서 *서로 다른* n개의 위치를 결정론적으로 고른다. band 편향(bias)으로 시작
  * 오프셋을 밀어 — good 이면 풀 앞쪽(적극), low 면 뒤쪽(방어)에서 출발 — 같은
  * 십신이라도 밴드에 따라 다른 행동이 노출되게 한다(판단 불변, 표현·선택만).
  * seed 로 사람마다 다시 회전. 풀이 n보다 작으면 있는 만큼만 안전하게 반환.
  */
-function pickDistinct(
-  pool: readonly Pair[],
+function pickDistinctIndices(
+  len: number,
   seed: number,
   key: number,
   n: number,
   bias: number
-): Pair[] {
-  const len = pool.length
+): number[] {
   if (len === 0) return []
   const start = pickIndex(len, seed, key + bias)
-  const out: Pair[] = []
+  const out: number[] = []
   const take = Math.min(n, len)
   for (let i = 0; i < take; i++) {
-    out.push(pool[(start + i) % len])
+    out.push((start + i) % len)
   }
   return out
 }
@@ -725,11 +724,68 @@ function bandBias(band: DayActionBand): number {
   return 1 // mid — 한 칸
 }
 
-export function deriveDayActions(args: {
+/**
+ * 풀 항목 하나의 안정 키 — 쉬운 말 표(plain/plainCalendar.ts)는 문구가 아니라 이 키로 매핑한다.
+ * 문구를 고쳐도 키는 그대로라, 표에 빠진 항목은 전수 테스트가 잡는다.
+ *   'sib:<십신>:do:<i>' · 'sib:<십신>:avoid:<i>' · 'sib:<십신>:tip:<i>' · 'lead:<band>:<i>' · 'low:<i>'
+ */
+export type DayActionRef = string
+
+export interface DayActionRefs {
+  do: DayActionRef[]
+  avoid: DayActionRef[]
+  tip: DayActionRef
+}
+
+export interface DayActionPoolEntry {
+  ref: DayActionRef
+  /** 시트에서의 자리 — do(해보면 좋은 것) · avoid(피할 것) · tip(한 끗). */
+  slot: 'do' | 'avoid' | 'tip'
+  ko: string
+  en: string
+}
+
+/** 키 → 풀 문구. 모르는 키면 undefined. */
+export function dayActionText(ref: DayActionRef): Pair | undefined {
+  const p = ref.split(':')
+  if (p[0] === 'sib' && p.length === 4) {
+    const sib = SIBSIN_ACTIONS[p[1]]
+    const slot = p[2] as keyof SibsinActions
+    return sib && (slot === 'do' || slot === 'avoid' || slot === 'tip')
+      ? sib[slot][Number(p[3])]
+      : undefined
+  }
+  if (p[0] === 'lead' && p.length === 3) {
+    return BAND_LEAD[p[1] as DayActionBand]?.[Number(p[2])]
+  }
+  if (p[0] === 'low' && p.length === 2) return BAND_AVOID_LOW[Number(p[1])]
+  return undefined
+}
+
+/** 모든 풀 항목(키 · 자리 · 문구) — 쉬운 말 표의 전수 테스트용. */
+export function dayActionPoolEntries(): DayActionPoolEntry[] {
+  const out: DayActionPoolEntry[] = []
+  for (const [sib, a] of Object.entries(SIBSIN_ACTIONS)) {
+    for (const slot of ['do', 'avoid', 'tip'] as const) {
+      a[slot].forEach((x, i) => out.push({ ref: `sib:${sib}:${slot}:${i}`, slot, ...x }))
+    }
+  }
+  for (const band of ['good', 'mid', 'low'] as const) {
+    BAND_LEAD[band].forEach((x, i) => out.push({ ref: `lead:${band}:${i}`, slot: 'do', ...x }))
+  }
+  BAND_AVOID_LOW.forEach((x, i) => out.push({ ref: `low:${i}`, slot: 'avoid', ...x }))
+  return out
+}
+
+/**
+ * deriveDayActions 와 같은 선택을 *키*로 돌려준다(문구 대신). 같은 입력 → 같은 키, 그리고
+ * dayActionText 로 바꾸면 deriveDayActions 의 문구와 정확히 같다(그 함수가 이걸로 만든다).
+ */
+export function deriveDayActionRefs(args: {
   iljinSibsin: string
   scoreBand: DayActionBand
   seed?: number
-}): DayActions | null {
+}): DayActionRefs | null {
   const key = SIBSIN_ACTIONS[args.iljinSibsin]
     ? args.iljinSibsin
     : SIBSIN_CATEGORY_FALLBACK[args.iljinSibsin]
@@ -741,33 +797,50 @@ export function deriveDayActions(args: {
   // 십신 do 2개(밴드 편향 회전) + band 행동 1개(seed 회전) = do 3개. 그날 주제(십신)가 먼저
   // 온다(v21): 예전엔 band 줄('작은 일 세 개 끝내기' 등 3줄)이 124일 중 93일 맨 앞이라 날마다
   // 같은 첫 줄이었다(cal3 clarity).
-  const lead = pickBySeed(
-    BAND_LEAD[args.scoreBand],
-    seed,
-    hashStringToInt('lead:' + args.scoreBand)
-  )
-  const dos = pickDistinct(sib.do, seed, hashStringToInt('do:' + key), 2, bias)
-  const doKo = [dos[0].ko, dos[1].ko, lead.ko]
-  const doEn = [dos[0].en, dos[1].en, lead.en]
+  const leadPool = BAND_LEAD[args.scoreBand]
+  const leadIdx = pickIndex(leadPool.length, seed, hashStringToInt('lead:' + args.scoreBand))
+  const dos = pickDistinctIndices(sib.do.length, seed, hashStringToInt('do:' + key), 2, bias)
+  const doRefs = [
+    `sib:${key}:do:${dos[0]}`,
+    `sib:${key}:do:${dos[1]}`,
+    `lead:${args.scoreBand}:${leadIdx}`,
+  ]
 
   // 십신 avoid 2개(밴드 편향 회전) + (low band 공통 1개, seed 회전).
-  const avoids = pickDistinct(sib.avoid, seed, hashStringToInt('avoid:' + key), 2, bias)
-  const avoidKo = [avoids[0].ko, avoids[1].ko]
-  const avoidEn = [avoids[0].en, avoids[1].en]
+  const avoids = pickDistinctIndices(
+    sib.avoid.length,
+    seed,
+    hashStringToInt('avoid:' + key),
+    2,
+    bias
+  )
+  const avoidRefs = [`sib:${key}:avoid:${avoids[0]}`, `sib:${key}:avoid:${avoids[1]}`]
   if (args.scoreBand === 'low') {
-    const extra = pickBySeed(BAND_AVOID_LOW, seed, hashStringToInt('avoidlow'))
-    avoidKo.push(extra.ko)
-    avoidEn.push(extra.en)
+    avoidRefs.push(`low:${pickIndex(BAND_AVOID_LOW.length, seed, hashStringToInt('avoidlow'))}`)
   }
 
   // 한 끗 팁 — 십신 풀에서 seed 회전.
-  const tip = pickBySeed(sib.tip, seed, hashStringToInt('tip:' + key))
+  const tipRef = `sib:${key}:tip:${pickIndex(sib.tip.length, seed, hashStringToInt('tip:' + key))}`
 
+  return { do: doRefs, avoid: avoidRefs, tip: tipRef }
+}
+
+export function deriveDayActions(args: {
+  iljinSibsin: string
+  scoreBand: DayActionBand
+  seed?: number
+}): DayActions | null {
+  const refs = deriveDayActionRefs(args)
+  if (!refs) return null
+  const text = (r: DayActionRef): Pair => dayActionText(r) as Pair
+  const dos = refs.do.map(text)
+  const avoids = refs.avoid.map(text)
+  const tip = text(refs.tip)
   return {
-    do: doKo,
-    doEn,
-    avoid: avoidKo,
-    avoidEn,
+    do: dos.map((x) => x.ko),
+    doEn: dos.map((x) => x.en),
+    avoid: avoids.map((x) => x.ko),
+    avoidEn: avoids.map((x) => x.en),
     tip: tip.ko,
     tipEn: tip.en,
   }

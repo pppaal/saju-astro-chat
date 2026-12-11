@@ -1,0 +1,318 @@
+/**
+ * 쉬운 달력 내용 표 — 엔진 행동 풀(dayActions)과 화면 말(plainWords)을 전수로 잠근다.
+ *
+ *  - 빠짐 없음: 엔진 풀의 모든 ref 가 자기 표(Good for · Try not to · Tip)에 키를 갖고, 표엔 풀에
+ *    없는 키가 없다(엔진에 줄이 늘면 이 테스트가 먼저 깨진다).
+ *  - 빈칸(null)은 돈 · 건강 줄만 — 목록을 고정해 둔다(늘리거나 줄이면 의도적으로 고쳐야 한다).
+ *  - 어느 날이든 Good for · Try not to 가 최소 하나 남는다.
+ *  - ko/en 둘 다 비어 있지 않고, 영어엔 한글이 없고, 정직 검사(honestyViolations)를 통과한다.
+ *  - 로케일 입구는 enabledLocale 하나(EN 전용 중엔 무조건 'en').
+ */
+import { describe, it, expect } from 'vitest'
+import {
+  DO_WORDS,
+  TRY_NOT_WORDS,
+  TIP_WORDS,
+  RUNG_WORDS,
+  READ_WORDS,
+  LEAN_WORDS,
+  HOLIDAY_WORDS,
+  TERM_BY_BRANCH,
+  MOSTLY_SAJU,
+  THEME_SOURCE,
+  gradeLine,
+  honestyViolations,
+  plainLocale,
+} from '@/lib/calendar-engine/plain/plainCalendar'
+import {
+  KIND_WORDS,
+  GROUP_WORDS,
+  ui,
+  say,
+  type UiKey,
+} from '@/lib/calendar-engine/plain/plainWords'
+import {
+  dayActionPoolEntries,
+  deriveDayActionRefs,
+  deriveDayActions,
+  dayActionText,
+} from '@/lib/calendar-engine/derivers/dayActions'
+import { enabledLocale } from '@/i18n/localeSwitch'
+
+const HANGUL = /[ㄱ-ㆎ가-힣]/
+const BANNED_KO =
+  /돈|재물|투자|대출|건강|병원|질병|수면|소송|법적|계약|안전|사고|위험|여행|반드시|틀림없|확실히|경고|재앙/
+
+const POOL = dayActionPoolEntries()
+const TABLE = { do: DO_WORDS, avoid: TRY_NOT_WORDS, tip: TIP_WORDS } as const
+const TEN_GODS = ['비견', '겁재', '식신', '상관', '정재', '편재', '정관', '편관', '정인', '편인']
+
+function cleanEn(label: string, en: string) {
+  expect(en.trim(), label).not.toBe('')
+  expect(HANGUL.test(en), `${label}: Hangul in EN "${en}"`).toBe(false)
+  expect(honestyViolations(en), `${label}: "${en}"`).toEqual([])
+}
+function cleanKo(label: string, ko: string) {
+  expect(ko.trim(), label).not.toBe('')
+  expect(BANNED_KO.test(ko), `${label}: "${ko}"`).toBe(false)
+}
+
+describe('plain tables cover the engine action pool exactly', () => {
+  it('has a key for every pool ref, in the table for its slot', () => {
+    expect(POOL.length).toBe(132)
+    for (const e of POOL) {
+      expect(Object.prototype.hasOwnProperty.call(TABLE[e.slot], e.ref), `${e.slot} ${e.ref}`).toBe(
+        true
+      )
+    }
+  })
+
+  it('has no key that the pool does not have', () => {
+    for (const slot of ['do', 'avoid', 'tip'] as const) {
+      const pool = new Set(POOL.filter((e) => e.slot === slot).map((e) => e.ref))
+      for (const k of Object.keys(TABLE[slot])) expect(pool.has(k), `${slot} ${k}`).toBe(true)
+    }
+  })
+
+  it('leaves out only the money and health lines (fixed list)', () => {
+    const nulls = POOL.filter((e) => TABLE[e.slot][e.ref] === null).map((e) => e.ref)
+    expect(nulls.sort()).toEqual(
+      [
+        'sib:겁재:do:3',
+        'sib:식신:do:3',
+        'sib:정재:do:0',
+        'sib:정재:do:1',
+        'sib:편재:do:4',
+        'sib:비견:avoid:0',
+        'sib:겁재:avoid:2',
+        'sib:식신:avoid:0',
+        'sib:정재:avoid:1',
+        'sib:편재:avoid:2',
+        'sib:편관:avoid:3',
+        'sib:겁재:tip:2',
+        'sib:정재:tip:0',
+        'sib:편재:tip:1',
+        'sib:편재:tip:2',
+      ].sort()
+    )
+  })
+
+  it('keeps at least one Good for and one Try not to on any day', () => {
+    // Good for: 등급 줄(lead)은 하나도 빠지지 않는다 → 하루에 최소 하나.
+    for (const e of POOL.filter((x) => x.ref.startsWith('lead:'))) {
+      expect(DO_WORDS[e.ref], e.ref).not.toBeNull()
+    }
+    // Try not to: 하루에 십성 줄 두 개를 고르므로, 십성마다 빈칸이 하나 이하면 최소 하나 남는다.
+    for (const g of TEN_GODS) {
+      const avoid = POOL.filter((e) => e.ref.startsWith(`sib:${g}:avoid:`))
+      expect(avoid.length).toBeGreaterThanOrEqual(2)
+      expect(avoid.filter((e) => TRY_NOT_WORDS[e.ref] === null).length, g).toBeLessThanOrEqual(1)
+    }
+  })
+
+  it('every day the engine can pick renders at least one item in each list', () => {
+    for (const g of TEN_GODS) {
+      for (const band of ['good', 'mid', 'low'] as const) {
+        for (let seed = 0; seed < 60; seed++) {
+          const refs = deriveDayActionRefs({ iljinSibsin: g, scoreBand: band, seed })!
+          expect(
+            refs.do.some((r) => DO_WORDS[r]),
+            `${g} ${band} ${seed}`
+          ).toBe(true)
+          expect(
+            refs.avoid.some((r) => TRY_NOT_WORDS[r]),
+            `${g} ${band} ${seed}`
+          ).toBe(true)
+        }
+      }
+    }
+  })
+})
+
+describe('engine refs stay in step with the engine wording', () => {
+  it('refs mapped to text equal deriveDayActions output', () => {
+    for (const g of TEN_GODS) {
+      for (const band of ['good', 'mid', 'low'] as const) {
+        for (let seed = 0; seed < 40; seed++) {
+          const refs = deriveDayActionRefs({ iljinSibsin: g, scoreBand: band, seed })!
+          const text = deriveDayActions({ iljinSibsin: g, scoreBand: band, seed })!
+          expect(refs.do.map((r) => dayActionText(r)!.ko)).toEqual(text.do)
+          expect(refs.do.map((r) => dayActionText(r)!.en)).toEqual(text.doEn)
+          expect(refs.avoid.map((r) => dayActionText(r)!.ko)).toEqual(text.avoid)
+          expect(refs.avoid.map((r) => dayActionText(r)!.en)).toEqual(text.avoidEn)
+          expect(dayActionText(refs.tip)!.ko).toBe(text.tip)
+          expect(dayActionText(refs.tip)!.en).toBe(text.tipEn)
+        }
+      }
+    }
+  })
+
+  it('is pure: same input, same refs', () => {
+    const a = deriveDayActionRefs({ iljinSibsin: '정인', scoreBand: 'good', seed: 7 })
+    const b = deriveDayActionRefs({ iljinSibsin: '정인', scoreBand: 'good', seed: 7 })
+    expect(a).toEqual(b)
+  })
+})
+
+describe('plain wording is honest and paired', () => {
+  it('Good for / Try not to / Tip entries are clean in both languages', () => {
+    for (const slot of ['do', 'avoid', 'tip'] as const) {
+      for (const [ref, w] of Object.entries(TABLE[slot])) {
+        if (!w) continue
+        cleanEn(`${slot} ${ref}`, w.en)
+        cleanKo(`${slot} ${ref}`, w.ko)
+      }
+    }
+  })
+
+  it('Try not to items read as verb phrases (no "Go easy on")', () => {
+    for (const [ref, w] of Object.entries(TRY_NOT_WORDS)) {
+      if (!w) continue
+      expect(/^go easy/i.test(w.en), ref).toBe(false)
+      expect(/[.!]$/.test(w.en), `${ref} should be a phrase, not a sentence`).toBe(false)
+    }
+  })
+
+  it('carries no tense words, so one line works on today and other days', () => {
+    for (const slot of ['do', 'avoid', 'tip'] as const) {
+      for (const [ref, w] of Object.entries(TABLE[slot])) {
+        if (!w) continue
+        expect(/\b(today|tonight|tomorrow)\b/i.test(w.en), ref).toBe(false)
+      }
+    }
+  })
+
+  it('Good for entries carry an energy and a known group', () => {
+    const groups = new Set(Object.keys(GROUP_WORDS))
+    for (const [ref, w] of Object.entries(DO_WORDS)) {
+      if (!w) continue
+      expect(['calm', 'active']).toContain(w.energy)
+      if (w.group !== null) expect(groups.has(w.group), ref).toBe(true)
+    }
+  })
+
+  it('kind, group, rung, read, lean, holiday and term words are clean pairs', () => {
+    const pairs: Array<[string, { en: string; ko: string }]> = [
+      ...Object.entries(KIND_WORDS).flatMap(([k, v]) => [
+        [`kind ${k} word`, v.word] as [string, { en: string; ko: string }],
+        [`kind ${k} title`, v.title] as [string, { en: string; ko: string }],
+      ]),
+      ...Object.entries(GROUP_WORDS).map(([k, v]) => [`group ${k}`, v] as [string, typeof v]),
+      ...Object.entries(RUNG_WORDS).flatMap(([k, v]) =>
+        Object.entries(v).map(([kk, vv]) => [`rung ${k}.${kk}`, vv] as [string, typeof vv])
+      ),
+      ...Object.entries(READ_WORDS).map(([k, v]) => [`read ${k}`, v] as [string, typeof v]),
+      ...Object.entries(LEAN_WORDS).map(([k, v]) => [`lean ${k}`, v] as [string, typeof v]),
+      ...Object.entries(HOLIDAY_WORDS).flatMap(([k, v]) => [
+        [`holiday ${k} full`, v.full] as [string, { en: string; ko: string }],
+        [`holiday ${k} short`, v.short] as [string, { en: string; ko: string }],
+      ]),
+      ['mostly saju', MOSTLY_SAJU],
+      ['theme source', THEME_SOURCE],
+    ]
+    for (const [label, v] of pairs) {
+      cleanEn(label, v.en)
+      cleanKo(label, v.ko)
+    }
+    for (const [b, t] of Object.entries(TERM_BY_BRANCH)) {
+      cleanEn(`term ${b}`, `${t.en} ${t.roman}`)
+      cleanKo(`term ${b}`, t.ko)
+    }
+  })
+
+  it('names one state one way: no "Mixed" and no "Go easy on" anywhere on screen', () => {
+    for (const v of Object.values(KIND_WORDS)) {
+      expect(v.word.en).not.toMatch(/mixed/i)
+      expect(v.title.en).not.toMatch(/mixed/i)
+    }
+    expect(ui('tryNot', 'en')).toBe('Try not to')
+    expect(ui('chartDetails', 'en')).toBe('Chart details')
+  })
+
+  it('screen chrome (UI table) has both languages and passes the honesty check', () => {
+    const keys = [
+      'brandSub',
+      'keyLine',
+      'goodFor',
+      'tryNot',
+      'nextGood',
+      'next7',
+      'daysAfter',
+      'tip',
+      'smootherHours',
+      'hoursHidden',
+      'onCalendar',
+      'addToCalendar',
+      'askAbout',
+      'addNote',
+      'icsSaved',
+      'whyTitle',
+      'whyCross',
+      'whyGrade',
+      'whyTheme',
+      'whyBackground',
+      'whyNotes',
+      'howMarks',
+      'howMarksText',
+      'promise',
+      'leanBright',
+      'leanSlow',
+      'findNote',
+      'monthAbout',
+      'easyDays',
+      'easyNote',
+      'publicDates',
+      'backgroundNote',
+      'timeUnknownText',
+      'howItWorks',
+      'sampleNote',
+      'seeMine',
+      'biggerPicture',
+    ] as UiKey[]
+    for (const k of keys) {
+      cleanEn(`ui ${k}`, ui(k, 'en'))
+      expect(ui(k, 'ko').trim(), `ui ${k} ko`).not.toBe('')
+    }
+    expect(ui('promise', 'en')).toBe('A reading is a tendency, not a promise.')
+  })
+
+  it('sentence helpers are clean and grammatical in English', () => {
+    const lines = [
+      say.legendNote('December', 'en'),
+      say.heroSub('best', 'December', 'en'),
+      say.heroSub('easy', 'December', 'en'),
+      say.reportTitle(1, 'December', 'en'),
+      say.reportTitle(8, 'December', 'en'),
+      say.reportLead({ good: 8, mixed: 8, ordinary: 8, easy: 7 }, 'Sun, Dec 20', 'en'),
+      say.addMonthNote(3, true, 'December', 'en'),
+      say.monthSaved(1, 'en'),
+      say.zoneFooter('Seoul', 'en'),
+      say.hoursValue('7:30 am – 11:30 am', 'Seoul', 'en'),
+      say.askCaption(1, 'en'),
+      gradeLine('positive', 'December', 'en'),
+      gradeLine('mixed', 'December', 'en'),
+      gradeLine('caution', 'December', 'en'),
+    ]
+    for (const l of lines) cleanEn('say', l)
+    expect(say.reportTitle(1, 'December', 'en')).toBe('1 good day in December')
+    expect(say.monthSaved(1, 'en')).toBe('Saved 1 good day as a calendar file.')
+    expect(say.askCaption(1, 'en')).toContain('Each question uses 1 credit.')
+    expect(say.askCaption(2, 'en')).toContain('Each question uses 2 credits.')
+  })
+
+  it('the honesty filter catches the words it is meant to', () => {
+    expect(honestyViolations('Good for spending money')).not.toEqual([])
+    expect(honestyViolations('Avoid travel')).not.toEqual([])
+    expect(honestyViolations('the sky confirms it')).not.toEqual([])
+    expect(honestyViolations('This will happen')).not.toEqual([])
+    expect(honestyViolations('A task you can finish on your own')).toEqual([])
+  })
+})
+
+describe('locale entry', () => {
+  it('routes every input through enabledLocale', () => {
+    for (const raw of ['ko', 'en', 'fr', '', null, undefined, 42]) {
+      expect(plainLocale(raw)).toBe(enabledLocale(raw))
+    }
+  })
+})

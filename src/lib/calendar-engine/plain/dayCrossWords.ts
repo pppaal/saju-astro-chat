@@ -236,7 +236,7 @@ export const THEME_BY_TEN_GOD: Readonly<Record<string, Pair>> = {
 }
 
 // ── 사주 말 ─────────────────────────────────────────────────────────
-const ANIMAL: Readonly<Record<string, Pair>> = {
+export const ANIMAL: Readonly<Record<string, Pair>> = {
   子: { ko: '쥐', en: 'Rat' },
   丑: { ko: '소', en: 'Ox' },
   寅: { ko: '호랑이', en: 'Tiger' },
@@ -250,14 +250,14 @@ const ANIMAL: Readonly<Record<string, Pair>> = {
   戌: { ko: '개', en: 'Dog' },
   亥: { ko: '돼지', en: 'Pig' },
 }
-const ELEMENT_WORD: Readonly<Record<FiveElement, Pair>> = {
+export const ELEMENT_WORD: Readonly<Record<FiveElement, Pair>> = {
   목: { ko: '나무', en: 'Wood' },
   화: { ko: '불', en: 'Fire' },
   토: { ko: '흙', en: 'Earth' },
   금: { ko: '쇠', en: 'Metal' },
   수: { ko: '물', en: 'Water' },
 }
-const STEM_ELEMENT: Readonly<Record<string, FiveElement>> = {
+export const STEM_ELEMENT: Readonly<Record<string, FiveElement>> = {
   甲: '목',
   乙: '목',
   丙: '화',
@@ -320,7 +320,7 @@ const REL_ROMAN: Partial<Record<LuckRelationKind, string>> = {
   반합: 'banhap',
   지지삼합: 'jiji-samhap',
 }
-const TEN_GOD_EN: Readonly<Record<string, string>> = {
+export const TEN_GOD_EN: Readonly<Record<string, string>> = {
   비견: 'Companion',
   겁재: 'Rob Wealth',
   식신: 'Eating God',
@@ -332,7 +332,7 @@ const TEN_GOD_EN: Readonly<Record<string, string>> = {
   편인: 'Indirect Resource',
   정인: 'Direct Resource',
 }
-const TEN_GOD_ROMAN: Readonly<Record<string, string>> = {
+export const TEN_GOD_ROMAN: Readonly<Record<string, string>> = {
   비견: 'bigyeon',
   겁재: 'geopjae',
   식신: 'siksin',
@@ -489,13 +489,13 @@ function josa(word: string, withFinal: string, withoutFinal: string): string {
   return `${word}${(ch - 0xac00) % 28 > 0 ? withFinal : withoutFinal}`
 }
 
-function zoneCity(timeZone: string, locale: Locale): string {
+export function zoneCity(timeZone: string, locale: Locale): string {
   if (locale === 'ko' && CITY_KO[timeZone]) return CITY_KO[timeZone]
   const last = timeZone.split('/').pop() ?? timeZone
   return last.replace(/_/g, ' ')
 }
 
-function clock(hhmm: string, locale: Locale): string {
+export function clock(hhmm: string, locale: Locale): string {
   const h = Number(hhmm.slice(0, 2))
   const m = hhmm.slice(3, 5)
   const h12 = h % 12 || 12
