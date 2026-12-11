@@ -2,8 +2,12 @@
 //
 // 쉬운 달력(CALENDAR_V2) — 다른 달로 이동할 때 그 달의 PlainMonth.
 //
-// 서버 렌더와 같은 경로(그 달 셀 → assembleTiers(scope 'month') → buildPlainMonth)라 첫 화면의
-// 달과 이동한 달의 글 · 표시가 같은 규칙에서 나온다.
+// 서버 렌더와 같은 경로(loadPlainMonth: 쉬운 달력 캐시 행 우선 → 그 달 셀 → 월 티어 →
+// buildPlainMonth)라 첫 화면의 달과 이동한 달의 글 · 표시가 같은 규칙에서 나온다. 캐시 행이
+// 있으면 본명 · 월 셀도 읽지 않는다. 캐시 쓰기는 응답 뒤(after()).
+//
+// GET 이라 CSRF 검사 대상이 아니다(withApiMiddleware 는 상태를 바꾸는 메서드만 검사한다) —
+// 이 라우트는 아무것도 바꾸지 않고, 계정 데이터는 세션 쿠키로만 읽는다.
 //
 // 입력:
 //   · ym=YYYY-MM (필수) — 출생지 존 기준 오늘이 든 달 ±12달만(캐시 행 증식 · 무한 풀빌드 방지).
@@ -20,14 +24,15 @@ import {
   ErrorCodes,
 } from '@/lib/api/middleware'
 import { detectServerLocale } from '@/i18n/server'
-import { getOrBuildNatalContext } from '@/lib/calendar-engine/persistence'
 import { getNowInTimezone, formatDateString } from '@/lib/datetime/timezone'
 import {
   parseBirthOverrideQuery,
   loadSessionBirth,
   type BirthInput,
 } from '@/app/calendar/loadTierData'
-import { loadPlainMonth, validPlainYm } from '@/app/calendar/plainMonthServer'
+import { loadPlainMonth, natalLoader, validPlainYm } from '@/app/calendar/plainMonthServer'
+import { plainLocale } from '@/lib/calendar-engine/plain/plainCalendar'
+import { deferToAfter } from '@/app/calendar/deferWrite'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -79,9 +84,16 @@ export const GET = withApiMiddleware(
       return apiError(ErrorCodes.VALIDATION_ERROR, 'month_out_of_range')
     }
 
-    const locale = await detectServerLocale()
-    const natal = await getOrBuildNatalContext({ ...birth, now })
-    const month = await loadPlainMonth({ birth, natal, ym, locale, todayIso, timeUnknown, now })
+    const locale = plainLocale(await detectServerLocale())
+    const month = await loadPlainMonth({
+      birth,
+      natal: natalLoader(birth, now, deferToAfter),
+      ym,
+      locale,
+      timeUnknown,
+      now,
+      deferWrite: deferToAfter,
+    })
     return apiSuccess({ month })
   },
   // 페이지 override 한도(IP 당 20/분) · /api/calendar/day 와 같은 결. 클라이언트는 받은 달을

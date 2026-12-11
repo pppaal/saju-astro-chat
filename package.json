@@ -73,6 +73,7 @@
     "test:e2e:browser": "playwright test",
     "test:e2e:smoke:public": "playwright test e2e/public-pages-smoke.spec.ts",
     "test:e2e:calendar": "playwright test --config=playwright.calendar.config.ts",
+    "test:e2e:calendar:v2": "cross-env CALENDAR_V2=on playwright test --config=playwright.calendar.config.ts",
     "test:e2e:critical": "playwright test --config=playwright.ci.config.ts e2e/critical-flows e2e/myjourney-core-services-persistence.spec.ts",
     "test:ssr-placeholders": "node scripts/check-ssr-placeholders.mjs",
     "test:mojibake:smoke": "node scripts/smoke-mojibake-html.mjs",

@@ -21,6 +21,7 @@ import {
   getOrBuildNatalContext,
   getOrBuildMonthCells,
   getFocusDayCell,
+  type DeferWrite,
 } from '@/lib/calendar-engine/persistence'
 import { assembleTiers, type AssembledTiers } from './assembleTiers'
 import { formatBirthLine } from './birthLine'
@@ -39,8 +40,6 @@ import {
   timezoneSchema,
 } from '@/lib/api/zodValidation/common'
 import { logger } from '@/lib/logger'
-import type { NatalContext } from '@/lib/calendar-engine/context/types'
-import type { CalendarCell } from '@/lib/calendar-engine/types'
 
 export type LoadTierResult =
   | { kind: 'login'; lang: 'ko' | 'en' }
@@ -50,27 +49,7 @@ export type LoadTierResult =
   | { kind: 'guest'; lang: 'ko' | 'en' }
   // 익명 override 빌드 IP 한도 초과 — 잠시 후 재시도 안내.
   | { kind: 'rate-limited'; lang: 'ko' | 'en' }
-  | ({
-      kind: 'ok'
-      lang: 'ko' | 'en'
-      counselorBirth: CounselorBirth
-      /** 쉬운 달력(CALENDAR_V2)이 같은 빌드에서 다시 읽는 엔진 입력 — 클라이언트로 보내지 않는다. */
-      engine: TierEngineData
-    } & AssembledTiers)
-
-/**
- * 같은 요청에서 이미 만든 엔진 값 — 쉬운 달력(buildPlainMonth)이 셀을 다시 빌드하지 않고 쓴다.
- * 서버 전용(셀 · 본명 컨텍스트는 크다): 페이지가 클라이언트 props 로 넘기지 않는다.
- */
-export interface TierEngineData {
-  birth: BirthInput
-  natal: NatalContext
-  /** 그 달 월 셀(evidence 를 비운 것). */
-  cells: CalendarCell[]
-  /** 출생지 존 기준 오늘 'YYYY-MM-DD'. */
-  todayIso: string
-  timeUnknown: boolean
-}
+  | ({ kind: 'ok'; lang: 'ko' | 'en'; counselorBirth: CounselorBirth } & AssembledTiers)
 
 /**
  * 캘린더가 그린 그 사람 — 상담사 CTA 가 localStorage 대신 이것을 싣는다(캘린더 감사
@@ -345,8 +324,8 @@ export async function loadSessionBirth(): Promise<SessionBirthResult> {
 // (예시 화면 sample.ts·생년월일 입력 카드가 같은 표기를 쓴다).
 export { formatBirthLine }
 
-/** 공용 본명 가드 — override(IP 한도) 또는 세션 본명. 두 로더가 공유. */
-type BirthGuardResult =
+/** 공용 본명 가드 — override(IP 한도) 또는 세션 본명. 세 로더(캘린더 · 쉬운 달력 · 인생)가 공유. */
+export type BirthGuardResult =
   | { kind: 'guest' }
   | { kind: 'no-birth' }
   | { kind: 'rate-limited' }
@@ -360,7 +339,7 @@ type BirthGuardResult =
       name?: string
     }
 
-async function resolveBirthGuard(
+export async function resolveBirthGuard(
   override: BirthOverride | null | undefined,
   lang: 'ko' | 'en'
 ): Promise<BirthGuardResult> {
@@ -422,11 +401,8 @@ async function resolveBirthGuard(
 export async function loadTierData(
   override?: BirthOverride | null,
   now: Date = new Date(),
-  /**
-   * plain: 쉬운 달력(CALENDAR_V2) — 하루 시트를 월 셀에서 만들므로 그 하루의 evidence 빌드
-   * (getFocusDayCell)와 다음 달 셀을 건너뛴다. 다음 달은 클라이언트가 필요할 때 받는다.
-   */
-  opts: { plain?: boolean } = {}
+  /** deferWrite: 캐시 쓰기를 응답 뒤로(페이지 = deferToAfter). 없으면 기다려 쓴다. */
+  opts: { deferWrite?: DeferWrite } = {}
 ): Promise<LoadTierResult> {
   const lang = await detectServerLocale()
 
@@ -450,18 +426,22 @@ export async function loadTierData(
   const targetDayIso = formatDateString(today.year, today.month, today.day)
 
   // 같은 now 로 본명을 짓는다 — 대운 목록 길이(만 100세+)가 서버 시계가 아니라 이 순간을 본다.
-  const natal = await getOrBuildNatalContext({ ...BIRTH, now })
+  // 본명 캐시 읽기와 월 셀 행 읽기를 한 번에 띄운다(월 행 키는 출생 입력만 필요 — DB 왕복 1회
+  // 절약). 캐시 쓰기는 opts.deferWrite 로 응답 뒤에.
+  const io = { deferWrite: opts.deferWrite }
+  const natalP = getOrBuildNatalContext({ ...BIRTH, now }, io)
   // 캘린더는 그 달만 빌드. evidence 가 필요한 그 하루는 따로(focusDayCell).
   // 오늘+7일이 월을 넘으면 다음 달 cells 도 얹는다 — "다가오는 7일"이 월 경계에서
   // 잘려 다음 달 초 큰 날이 안 보이던 문제(감사 #13).
   const lastDayOfMonth = new Date(Date.UTC(TARGET_YEAR, TARGET_MONTH, 0)).getUTCDate()
   const needNextMonth = TARGET_DAY + 7 > lastDayOfMonth
   const [nmY, nmM] = TARGET_MONTH === 12 ? [TARGET_YEAR + 1, 1] : [TARGET_YEAR, TARGET_MONTH + 1]
-  const [cells, focusDayCell, nextMonthCells] = await Promise.all([
-    getOrBuildMonthCells(BIRTH, natal, TARGET_YEAR, TARGET_MONTH, { includeEvidence: false }),
-    opts.plain ? Promise.resolve(null) : getFocusDayCell(BIRTH, natal, targetDayIso),
-    needNextMonth && !opts.plain
-      ? getOrBuildMonthCells(BIRTH, natal, nmY, nmM, { includeEvidence: false })
+  const [natal, cells, focusDayCell, nextMonthCells] = await Promise.all([
+    natalP,
+    getOrBuildMonthCells(BIRTH, natalP, TARGET_YEAR, TARGET_MONTH, { includeEvidence: false }, io),
+    natalP.then((n) => getFocusDayCell(BIRTH, n, targetDayIso)),
+    needNextMonth
+      ? getOrBuildMonthCells(BIRTH, natalP, nmY, nmM, { includeEvidence: false }, io)
       : Promise.resolve(undefined),
   ])
 
@@ -492,13 +472,12 @@ export async function loadTierData(
     kind: 'ok',
     lang,
     counselorBirth: toCounselorBirth(guard),
-    engine: { birth: BIRTH, natal, cells, todayIso: targetDayIso, timeUnknown: guard.timeUnknown },
     ...assembled,
   }
 }
 
-/** 가드를 통과한 그 사람 → 상담사 CTA 가 실을 출생 정보(캘린더·인생 흐름 공용). */
-function toCounselorBirth(guard: Extract<BirthGuardResult, { kind: 'ok' }>): CounselorBirth {
+/** 가드를 통과한 그 사람 → 상담사 CTA 가 실을 출생 정보(캘린더 · 쉬운 달력 · 인생 흐름 공용). */
+export function toCounselorBirth(guard: Extract<BirthGuardResult, { kind: 'ok' }>): CounselorBirth {
   const BIRTH = guard.birth
   return {
     name: guard.name,

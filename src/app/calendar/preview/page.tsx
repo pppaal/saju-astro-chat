@@ -23,7 +23,13 @@ import {
 import { assembleTiers } from '../assembleTiers'
 import { calendarV2Enabled } from '@/lib/config/calendarV2'
 import FortuneCalendar from '@/components/calendar/fortune/FortuneCalendar'
-import { plainCalendarModel, plainMonthFromAssembled } from '../plainMonthServer'
+import {
+  loadPlainMonth,
+  memoizedSampleMonth,
+  natalLoader,
+  plainCalendarModel,
+} from '../plainMonthServer'
+import { deferToAfter } from '../deferWrite'
 import { plainLocale } from '@/lib/calendar-engine/plain/plainCalendar'
 
 // Server component: 빌드 비용(Swiss Ephemeris) 을 서버에서 한 번만 치름.
@@ -53,16 +59,41 @@ export default async function DestinypalPreview() {
     lng: String(BIRTH.longitude),
     tz: BIRTH.timeZone,
   }
-  // 쉬운 달력(CALENDAR_V2=on) — 하루 시트를 월 셀에서 만들어 그 하루 evidence · 다음 달 셀을
-  // 빌드하지 않는다(다음 달은 클라이언트가 필요할 때 받는다).
-  const v2 = calendarV2Enabled()
+  // 쉬운 달력(CALENDAR_V2=on) — 예시 인물의 그 달 PlainMonth 만(일 티어 · 하루 근거 · 다음 달
+  // 셀 없음 — 하루 시트는 월 셀에서, 다음 달은 클라이언트가 필요할 때 받는다). 예시는 모든
+  // 방문자에게 같아 서버 인스턴스가 (달, 로케일)마다 한 번만 만든다(perf 권고 7).
+  if (calendarV2Enabled()) {
+    const locale = plainLocale(lang)
+    const ym = TARGET_DAY_ISO.slice(0, 7)
+    const month = await memoizedSampleMonth(`${ym}|${locale}`, () =>
+      loadPlainMonth({
+        birth: BIRTH,
+        natal: natalLoader(BIRTH, now, deferToAfter),
+        ym,
+        locale,
+        timeUnknown: false,
+        now,
+        deferWrite: deferToAfter,
+      })
+    )
+    const model = plainCalendarModel({
+      locale,
+      todayIso: TARGET_DAY_ISO,
+      timeZone: BIRTH.timeZone,
+      timeUnknown: false,
+      sample: true,
+      who: `${sampleWhoLine(lang)} · ${samplePlace(lang)}`,
+      months: [month],
+    })
+    return <FortuneCalendar model={model} fetchParams={sampleQuery} />
+  }
 
   // ─── NatalContext + 그 달 cells (DB 캐시 우선) ────────────────────────
   const natal = await getOrBuildNatalContext({ ...BIRTH, now })
   const [cells, focusDayCell, nextMonthCells] = await Promise.all([
     getOrBuildMonthCells(BIRTH, natal, TARGET_YEAR, TARGET_MONTH, { includeEvidence: false }),
-    v2 ? Promise.resolve(null) : getFocusDayCell(BIRTH, natal, TARGET_DAY_ISO),
-    target.nextMonth && !v2
+    getFocusDayCell(BIRTH, natal, TARGET_DAY_ISO),
+    target.nextMonth
       ? getOrBuildMonthCells(BIRTH, natal, target.nextMonth.year, target.nextMonth.month, {
           includeEvidence: false,
         })
@@ -90,29 +121,6 @@ export default async function DestinypalPreview() {
     scope: 'month',
     nextMonthCells,
   })
-
-  if (v2) {
-    const locale = plainLocale(lang)
-    const model = plainCalendarModel({
-      locale,
-      todayIso: TARGET_DAY_ISO,
-      timeZone: BIRTH.timeZone,
-      timeUnknown: false,
-      sample: true,
-      who: `${sampleWhoLine(lang)} · ${samplePlace(lang)}`,
-      months: [
-        plainMonthFromAssembled({
-          locale,
-          month,
-          cells,
-          dayMasterStem: user.ilgan.hanja,
-          timeZone: BIRTH.timeZone,
-          timeUnknown: false,
-        }),
-      ],
-    })
-    return <FortuneCalendar model={model} fetchParams={sampleQuery} />
-  }
 
   return (
     <PreviewClient

@@ -1,14 +1,21 @@
 import { defineConfig, devices } from '@playwright/test'
 import path from 'node:path'
 
-const baseURL = process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:3005'
+// CALENDAR_V2=on runs the new screen (e2e/calendar-v2.spec.ts); off runs the old one
+// (e2e/calendar-flow.spec.ts). The webServer inherits the flag from this process. Each mode gets
+// its own port so a reused server never serves the other mode.
+const calendarV2 = ['on', '1', 'true'].includes(
+  (process.env.CALENDAR_V2 ?? '').trim().toLowerCase()
+)
+const port = calendarV2 ? 3006 : 3005
+const baseURL = process.env.PLAYWRIGHT_BASE_URL || `http://localhost:${port}`
 const mockedFontResponses = path.join(process.cwd(), 'tests', 'playwright', 'google-fonts-mock.js')
 const distDir = process.env.NEXT_DIST_DIR || 'tmp/.next-playwright-calendar'
 
 export default defineConfig({
   testDir: './e2e',
   outputDir: 'tmp/test-results/calendar',
-  testMatch: ['calendar-flow.spec.ts', 'calendar-check.spec.ts'],
+  testMatch: ['calendar-flow.spec.ts', 'calendar-v2.spec.ts', 'calendar-check.spec.ts'],
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
@@ -43,7 +50,7 @@ export default defineConfig({
   ],
   ...(process.env.PLAYWRIGHT_SKIP_WEBSERVER !== 'true' && {
     webServer: {
-      command: `cross-env NEXT_DIST_DIR=${distDir} NEXT_FONT_GOOGLE_MOCKED_RESPONSES="${mockedFontResponses}" DEMO_TOKEN=demo-test-token SUPPORT_EMAIL=support@destinypal.com npx next dev --webpack --port 3005`,
+      command: `cross-env NEXT_DIST_DIR=${distDir} NEXT_FONT_GOOGLE_MOCKED_RESPONSES="${mockedFontResponses}" DEMO_TOKEN=demo-test-token SUPPORT_EMAIL=support@destinypal.com npx next dev --webpack --port ${port}`,
       url: baseURL,
       reuseExistingServer: true,
       timeout: 600 * 1000,

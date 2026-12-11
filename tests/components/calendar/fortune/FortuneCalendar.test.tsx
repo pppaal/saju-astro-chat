@@ -42,6 +42,17 @@ const cell = (iso: string) => document.querySelector<HTMLButtonElement>(`[data-i
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')!
 const panel = () => document.querySelector<HTMLElement>(`aside.${styles.panel}`)!
 
+/** jsdom Blob → 글(Blob.text 가 없으면 FileReader). */
+function readBlob(b: Blob): Promise<string> {
+  if (typeof b.text === 'function') return b.text()
+  return new Promise((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => resolve(String(r.result))
+    r.onerror = () => reject(r.error)
+    r.readAsText(b)
+  })
+}
+
 async function flushFrames() {
   await act(async () => {
     await new Promise((r) => setTimeout(r, 30))
@@ -304,8 +315,18 @@ describe('ask and add to calendar', () => {
     expect(gHref.startsWith('https://calendar.google.com/calendar/render?')).toBe(true)
     expect(gHref).toContain('dates=20261220%2F20261221')
     expect(gHref).not.toMatch(/1995|06%3A40|Seoul/)
+    // 고정 안내 줄 — 읽기는 경향이지 약속이 아니다(Google 메모 · .ics 둘 다).
+    const details = new URL(gHref).searchParams.get('details') ?? ''
+    expect(details.split('\n').at(-1)).toBe('A reading is a tendency, not a promise.')
     fireEvent.click(within(dialog()).getByRole('button', { name: /Apple or Outlook/ }))
     expect(createObjectURL).toHaveBeenCalledTimes(1)
+    const blob = (createObjectURL.mock.calls[0] as unknown as [Blob])[0]
+    expect(blob.type).toBe('text/calendar;charset=utf-8')
+    const ics = await readBlob(blob)
+    expect(ics).toContain('DTSTART;VALUE=DATE:20261220')
+    expect(ics).toContain('DTEND;VALUE=DATE:20261221')
+    expect(ics.replace(/\r\n /g, '')).toContain('A reading is a tendency\\, not a promise.')
+    expect(ics).not.toMatch(/1995|06:40|Seoul/)
     expect(trackFunnel).toHaveBeenCalledWith('calendar.add_to_calendar')
     expect(screen.getByRole('status').textContent).toContain('Calendar file saved')
   })
@@ -337,6 +358,48 @@ describe('other months', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next month' }))
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('January 2027')
     expect(fetchMock.mock.calls.filter((c) => String(c[0]).includes('ym=2027-01'))).toHaveLength(1)
+  })
+
+  it('prefetches next month once when the page goes idle on the current month', async () => {
+    const fetchMock = vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () => ({
+        data: { month: makeMonth(new URL(url, 'http://x').searchParams.get('ym')!) },
+      }),
+    }))
+    vi.stubGlobal('fetch', fetchMock)
+    const idle: Array<() => void> = []
+    vi.stubGlobal('requestIdleCallback', (cb: () => void) => idle.push(cb))
+    vi.stubGlobal('cancelIdleCallback', vi.fn())
+    render(<FortuneCalendar model={makeModel()} />)
+    expect(fetchMock).not.toHaveBeenCalled()
+    await act(async () => {
+      idle.splice(0).forEach((cb) => cb())
+    })
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    expect(new URL(fetchMock.mock.calls[0][0], 'http://x').searchParams.get('ym')).toBe('2027-01')
+    // 받아 둔 달은 다시 묻지 않는다 — 'Next' 는 요청 없이 바로 열린다.
+    await act(async () => {
+      idle.splice(0).forEach((cb) => cb())
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Next month' }))
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('January 2027')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not prefetch on idle with data saver on, or when next month is out of range', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    const idle: Array<() => void> = []
+    vi.stubGlobal('requestIdleCallback', (cb: () => void) => idle.push(cb))
+    vi.stubGlobal('navigator', { ...navigator, connection: { saveData: true } })
+    const { unmount } = render(<FortuneCalendar model={makeModel()} />)
+    expect(idle).toHaveLength(0)
+    unmount()
+    vi.stubGlobal('navigator', { ...navigator, connection: { effectiveType: '4g' } })
+    render(<FortuneCalendar model={makeModel({ maxYm: '2026-12' })} />)
+    expect(idle).toHaveLength(0)
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('says so when a month fails to load', async () => {
@@ -372,6 +435,26 @@ describe('month report and best days', () => {
       screen.getByRole('heading', { name: `${m.counts.good} good days in December` })
     ).toBeTruthy()
     expect(document.body.textContent).not.toMatch(/A (smooth|slower|mixed|even) month/)
+  })
+
+  it("exports the month's good days from today as one calendar file", async () => {
+    const createObjectURL = vi.fn(() => 'blob:x')
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() }))
+    const model = makeModel()
+    render(<FortuneCalendar model={model} />)
+    fireEvent.click(screen.getByRole('button', { name: "Add December's good days to my calendar" }))
+    expect(createObjectURL).toHaveBeenCalledTimes(1)
+    const ics = await readBlob((createObjectURL.mock.calls[0] as unknown as [Blob])[0])
+    const want = model.months[0].days
+      .filter((d) => (d.k === 'good' || d.k === 'best') && d.iso >= model.todayIso)
+      .map((d) => d.iso.replace(/-/g, ''))
+    const got = [...ics.matchAll(/DTSTART;VALUE=DATE:(\d{8})/g)].map((x) => x[1])
+    expect(want.length).toBeGreaterThan(0)
+    expect(got).toEqual(want)
+    const unfolded = ics.replace(/\r\n /g, '')
+    expect(unfolded.split('A reading is a tendency\\, not a promise.').length - 1).toBe(want.length)
+    expect(ics).not.toMatch(/1995|06:40|Seoul/)
+    expect(trackFunnel).toHaveBeenCalledWith('calendar.add_to_calendar')
   })
 
   it('disables Add good days when none are left', () => {

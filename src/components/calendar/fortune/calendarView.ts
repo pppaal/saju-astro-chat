@@ -44,6 +44,16 @@ export function nextDays(idx: DayIndex, fromIso: string, n = 7): PlainDay[] {
   return out
 }
 
+/** 데이터 절약 모드 · 2G 면 한가할 때 미리 받지 않는다(Network Information API — 없으면 받는다). */
+export function shouldIdlePrefetch(nav: Navigator | undefined): boolean {
+  const conn = (
+    nav as (Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }) | undefined
+  )?.connection
+  if (!conn) return true
+  if (conn.saveData) return false
+  return !/(^|-)2g$/.test(conn.effectiveType ?? '')
+}
+
 const KIND_CLASS: Record<DayKind, string | undefined> = {
   best: styles.kBest,
   good: styles.kGood,

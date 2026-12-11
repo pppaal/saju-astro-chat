@@ -113,7 +113,28 @@ function dedupeByBody<T extends { body: string }>(rows: T[]): T[] {
   return out
 }
 
+/** 월 티어까지만(일 티어 없음) — 쉬운 달력(CALENDAR_V2)은 하루 시트를 월 셀에서 만든다. */
+export type AssembledMonthTiers = Omit<AssembledTiers, 'day'>
+
 export async function assembleTiers(args: AssembleTiersInput): Promise<AssembledTiers> {
+  const out = await assembleCore(args, true)
+  return { ...out, day: out.day as DestinyDay }
+}
+
+/**
+ * 일 티어를 빼고 어셈블 — 쉬운 달력 서버(plainMonthServer)가 쓴다. 일 티어(시진 달 ephemeris
+ * 12회 + 하루 근거)는 쉬운 달력이 버리던 일이다(UI 단계 열린 이슈). 월 티어는 assembleTiers 와
+ * 바이트 그대로 같다(월 티어는 일 티어를 읽지 않는다 — tests/app/calendar/assembleTiers.test.ts).
+ */
+export async function assembleMonthTiers(args: AssembleTiersInput): Promise<AssembledMonthTiers> {
+  const { day: _day, ...rest } = await assembleCore(args, false)
+  return rest
+}
+
+async function assembleCore(
+  args: AssembleTiersInput,
+  withDay: boolean
+): Promise<AssembledMonthTiers & { day: DestinyDay | null }> {
   const {
     natal,
     cells,
@@ -140,16 +161,18 @@ export async function assembleTiers(args: AssembleTiersInput): Promise<Assembled
   // /api/calendar/day(월 그리드에서 고른 날짜)와 같은 코드 경로. 내부의
   // 시진 달 ephemeris(12회)가 아래 lifeCurve·어댑터 작업과 겹쳐 돌도록 여기서
   // 시작하고, 월 셀 근거·한 줄을 다 실은 뒤 await 한다.
-  const dayP = assembleDayTier({
-    natal,
-    cells,
-    lang,
-    targetDayIso,
-    focusDayCell,
-    now,
-    layered,
-    nextMonthCells: args.nextMonthCells,
-  })
+  const dayP: Promise<DestinyDay | null> = withDay
+    ? assembleDayTier({
+        natal,
+        cells,
+        lang,
+        targetDayIso,
+        focusDayCell,
+        now,
+        layered,
+        nextMonthCells: args.nextMonthCells,
+      })
+    : Promise.resolve(null)
 
   // ─── 인생 굴곡 곡선 (사주 다층 + 실 외행성 트랜짓) ────────────────────────
   // 외행성은 느려 step=3 샘플 + 보간이면 envelope 보존(ephemeris 호출 ~31회).

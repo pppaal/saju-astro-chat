@@ -5,8 +5,9 @@
  *
  * 서버가 그 달의 PlainMonth(문장까지 렌더된 것)를 넘기고, 이 컴포넌트는 그리기 · 이동 · 시트만
  * 한다. 판단은 하나도 하지 않는다(엔진 → buildPlainMonth). 다른 달은 /api/calendar/month 로
- * 받아 기억하고(같은 달을 다시 묻지 않음), 다음 달은 버튼에 손이 갈 때 · 오늘 뒤 7일이 달을
- * 넘을 때만 미리 받는다.
+ * 받아 기억하고(같은 달을 다시 묻지 않음), 다음 달은 미리 받는다 — 오늘 뒤 7일이 달을 넘을 때,
+ * 버튼에 손이 갈 때, 그리고 오늘의 달을 보고 있으면 화면이 한가해진 뒤(requestIdleCallback) 한 번.
+ * 데이터 절약 모드 · 2G 에서는 한가할 때 미리 받지 않는다(누를 때 받는다).
  *
  * 모바일: 날짜를 누르면 바텀 시트(role=dialog · Escape · 좌우 화살표 · 닫으면 누른 칸으로 포커스).
  * 데스크톱(≥1000px): 오른쪽 고정 패널이 고른 날을 보여 준다(CSS 가 둘 중 하나만 보인다 — 서버
@@ -35,12 +36,15 @@ import { TodayCard } from './TodayCard'
 import { BestDays } from './BestDays'
 import { MonthReport } from './MonthReport'
 import { DayRead } from './DayRead'
-import { indexMonths } from './calendarView'
+import { indexMonths, shouldIdlePrefetch } from './calendarView'
 import styles from './FortuneCalendar.module.css'
 
 const DESKTOP_QUERY = '(min-width: 1000px)'
 const SHEET_MS = 260
 const TOAST_MS = 2600
+/** 한가할 때 다음 달 미리 받기 — requestIdleCallback 최대 대기 / 없을 때의 지연. */
+const IDLE_TIMEOUT_MS = 5000
+const IDLE_FALLBACK_MS = 3000
 
 export interface FortuneCalendarProps {
   model: PlainCalendarModel
@@ -170,6 +174,26 @@ export default function FortuneCalendar({
     const ahead = addDays(todayIso, 7).slice(0, 7)
     if (ahead !== todayYm) prefetch(ahead)
   }, [prefetch, todayIso, todayYm])
+
+  // 오늘의 달을 보고 있으면, 화면이 한가해진 뒤 다음 달을 한 번 미리 받는다 — 'Next' 가 바로
+  // 열린다. 서버는 쉬운 달력 캐시 행이 있으면 작은 행 하나만 읽는다.
+  const nextOfToday = addMonths(todayYm, 1)
+  const haveNextOfToday = !!months[nextOfToday]
+  useEffect(() => {
+    if (ym !== todayYm || haveNextOfToday || nextOfToday > model.maxYm) return
+    if (!shouldIdlePrefetch(typeof navigator === 'undefined' ? undefined : navigator)) return
+    const run = () => prefetch(nextOfToday)
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
+      cancelIdleCallback?: (handle: number) => void
+    }
+    if (typeof w.requestIdleCallback === 'function') {
+      const handle = w.requestIdleCallback(run, { timeout: IDLE_TIMEOUT_MS })
+      return () => w.cancelIdleCallback?.(handle)
+    }
+    const timer = window.setTimeout(run, IDLE_FALLBACK_MS)
+    return () => window.clearTimeout(timer)
+  }, [haveNextOfToday, model.maxYm, nextOfToday, prefetch, todayYm, ym])
 
   const goMonth = useCallback(
     (target: string, selectIso?: string) => {

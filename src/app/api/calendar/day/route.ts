@@ -30,6 +30,7 @@ import {
   getFocusDayCell,
 } from '@/lib/calendar-engine/persistence'
 import { assembleDayTier } from '@/app/calendar/assembleDayTier'
+import { deferToAfter } from '@/app/calendar/deferWrite'
 import {
   parseBirthOverrideQuery,
   loadSessionBirth,
@@ -96,7 +97,9 @@ export const GET = withApiMiddleware(
     const lang = await detectServerLocale()
     const [y, m] = dayIso.split('-').map(Number)
 
-    const natal = await getOrBuildNatalContext(birth)
+    // 본명 캐시 읽기와 월 셀 행 읽기를 한 번에(행 키는 출생 입력만 필요). 캐시 쓰기는 응답 뒤.
+    const io = { deferWrite: deferToAfter }
+    const natalP = getOrBuildNatalContext(birth, io)
     // 그 달 cells(점수 모집단 — 월 그리드와 동일) + 그 하루 evidence 셀.
     // 대상일+7일이 월을 넘으면 다음 달 cells 도 — "다가오는 7일" 월말 절단 방지
     // (감사 #13). 캐시 히트라 정상 사용에선 추가 빌드 없음.
@@ -104,11 +107,12 @@ export const GET = withApiMiddleware(
     const lastDayOfMonth = new Date(Date.UTC(y, m, 0)).getUTCDate()
     const needNextMonth = d + 7 > lastDayOfMonth
     const [nmY, nmM] = m === 12 ? [y + 1, 1] : [y, m + 1]
-    const [cells, focusDayCell, nextMonthCells] = await Promise.all([
-      getOrBuildMonthCells(birth, natal, y, m, { includeEvidence: false }),
-      getFocusDayCell(birth, natal, dayIso),
+    const [natal, cells, focusDayCell, nextMonthCells] = await Promise.all([
+      natalP,
+      getOrBuildMonthCells(birth, natalP, y, m, { includeEvidence: false }, io),
+      natalP.then((n) => getFocusDayCell(birth, n, dayIso)),
       needNextMonth
-        ? getOrBuildMonthCells(birth, natal, nmY, nmM, { includeEvidence: false })
+        ? getOrBuildMonthCells(birth, natalP, nmY, nmM, { includeEvidence: false }, io)
         : Promise.resolve(undefined),
     ])
 

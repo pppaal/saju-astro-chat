@@ -51,6 +51,7 @@ import {
   getOrBuildNatalContext,
   getOrBuildMonthCells,
   getFocusDayCell,
+  getOrBuildDerivedRow,
   CALENDAR_ENGINE_VERSION,
 } from '@/lib/calendar-engine/persistence'
 
@@ -367,5 +368,123 @@ describe('getFocusDayCell', () => {
     const res = await getFocusDayCell(INPUT, FAKE_NATAL, ISO)
     expect(res).toBeNull()
     expect(warn).toHaveBeenCalled()
+  })
+})
+
+// ── 쓰기 연기(after()) · 본명 Promise · 파생 행 — perf 보고 권고 2 · 3 ─────────────────────
+describe('deferred cache writes (io.deferWrite)', () => {
+  it('natal: the write goes to deferWrite and is not awaited before returning', async () => {
+    natalFindUnique.mockResolvedValue(null)
+    buildNatalContext.mockResolvedValue(FAKE_NATAL)
+    natalUpsert.mockResolvedValue({})
+    const tasks: Array<() => Promise<void>> = []
+    const res = await getOrBuildNatalContext(INPUT, { deferWrite: (t) => tasks.push(t) })
+    expect(res).toBe(FAKE_NATAL)
+    expect(natalUpsert).not.toHaveBeenCalled()
+    expect(tasks).toHaveLength(1)
+    await tasks[0]()
+    expect(natalUpsert).toHaveBeenCalledTimes(1)
+  })
+
+  it('month cells: deferred write, and a failing deferred write only warns', async () => {
+    cellsFindUnique.mockResolvedValue(null)
+    const CELLS = [cell('2026-12-01')]
+    buildCalendar.mockResolvedValue(CELLS)
+    cellsUpsert.mockRejectedValue(new Error('w'))
+    const tasks: Array<() => Promise<void>> = []
+    const res = await getOrBuildMonthCells(
+      INPUT,
+      FAKE_NATAL,
+      2026,
+      12,
+      { includeEvidence: false },
+      { deferWrite: (t) => tasks.push(t) }
+    )
+    expect(res).toBe(CELLS)
+    expect(cellsUpsert).not.toHaveBeenCalled()
+    await expect(tasks[0]()).resolves.toBeUndefined()
+    expect(warn).toHaveBeenCalledTimes(1)
+  })
+
+  it('without deferWrite the write is awaited as before (cron, scripts)', async () => {
+    cellsFindUnique.mockResolvedValue(null)
+    buildCalendar.mockResolvedValue([cell('2026-12-01')])
+    let written = false
+    cellsUpsert.mockImplementation(async () => {
+      await new Promise((r) => setTimeout(r, 5))
+      written = true
+    })
+    await getOrBuildMonthCells(INPUT, FAKE_NATAL, 2026, 12)
+    expect(written).toBe(true)
+  })
+})
+
+describe('getOrBuildMonthCells with a natal promise', () => {
+  it('reads the month row before natal resolves, and never waits for natal on a hit', async () => {
+    const CELLS = [cell('2026-12-01')]
+    cellsFindUnique.mockResolvedValue({ data: CELLS })
+    let resolveNatal: (n: NatalContext) => void = () => undefined
+    const natalP = new Promise<NatalContext>((r) => {
+      resolveNatal = r
+    })
+    const res = await getOrBuildMonthCells(INPUT, natalP, 2026, 12)
+    expect(res).toBe(CELLS)
+    expect(cellsFindUnique).toHaveBeenCalledTimes(1)
+    expect(buildCalendar).not.toHaveBeenCalled()
+    resolveNatal(FAKE_NATAL)
+  })
+
+  it('on a miss it waits for natal and builds with the resolved value', async () => {
+    cellsFindUnique.mockResolvedValue(null)
+    buildCalendar.mockResolvedValue([cell('2026-12-01')])
+    cellsUpsert.mockResolvedValue({})
+    await getOrBuildMonthCells(INPUT, Promise.resolve(FAKE_NATAL), 2026, 12)
+    expect(buildCalendar.mock.calls[0][0]).toBe(FAKE_NATAL)
+  })
+})
+
+describe('getOrBuildDerivedRow (small view-model rows)', () => {
+  const KEY = 'plain:2026-12:en:p1:abc1234'
+
+  it('hit: returns the row and never builds', async () => {
+    cellsFindUnique.mockResolvedValue({ data: { ym: '2026-12' } })
+    const build = vi.fn()
+    const res = await getOrBuildDerivedRow(INPUT, KEY, build)
+    expect(res).toEqual({ ym: '2026-12' })
+    expect(build).not.toHaveBeenCalled()
+    expect(cellsFindUnique.mock.calls[0][0].where.birthKey_monthKey.monthKey).toBe(KEY)
+  })
+
+  it('miss: builds, then writes the same key (deferred when asked)', async () => {
+    cellsFindUnique.mockResolvedValue(null)
+    cellsUpsert.mockResolvedValue({})
+    const tasks: Array<() => Promise<void>> = []
+    const res = await getOrBuildDerivedRow(INPUT, KEY, async () => ({ ym: '2026-12' }), {
+      deferWrite: (t) => tasks.push(t),
+    })
+    expect(res).toEqual({ ym: '2026-12' })
+    expect(cellsUpsert).not.toHaveBeenCalled()
+    await tasks[0]()
+    const arg = cellsUpsert.mock.calls[0][0]
+    expect(arg.where.birthKey_monthKey.monthKey).toBe(KEY)
+    expect(arg.create.data).toEqual({ ym: '2026-12' })
+  })
+
+  it('uses the same birth key as the natal row (engine version folded in)', async () => {
+    natalFindUnique.mockResolvedValue({ engineSignature: CALENDAR_ENGINE_VERSION, data: {} })
+    cellsFindUnique.mockResolvedValue({ data: {} })
+    await getOrBuildNatalContext(INPUT)
+    await getOrBuildDerivedRow(INPUT, KEY, vi.fn())
+    expect(cellsFindUnique.mock.calls[0][0].where.birthKey_monthKey.birthKey).toBe(
+      natalFindUnique.mock.calls[0][0].where.birthKey
+    )
+  })
+
+  it('read and write failures are fail-soft', async () => {
+    cellsFindUnique.mockRejectedValue(new Error('r'))
+    cellsUpsert.mockRejectedValue(new Error('w'))
+    const res = await getOrBuildDerivedRow(INPUT, KEY, async () => 7)
+    expect(res).toBe(7)
+    expect(warn).toHaveBeenCalledTimes(2)
   })
 })

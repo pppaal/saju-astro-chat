@@ -92,6 +92,18 @@ The bump invalidates Redis `saju:`, `natal:` and `counselor:ctx`, and the DB `Na
 `CalendarBuildCache`, all at once. The first requests after the deploy recompute (cold start), and
 a rollback is correct but also cold once `dataRetention` has swept the old `NatalContextCache` rows.
 
+### Plain month rows (`CALENDAR_V2`, `src/app/calendar/plainMonthServer.ts`)
+
+The easy calendar stores its finished view model (`PlainMonth`, about 79 KB) in `CalendarBuildCache`
+under the same calendar `birthKey`, with monthKey `plain:YYYY-MM:<locale>:p1:<deploy>`. A hit skips
+the natal read, the month cells and `assembleTiers`. `PlainMonth` also bakes in deriver output and the
+plain word tables, which `CALENDAR_ENGINE_VERSION` does not cover, so the key carries the deploy tag:
+the first 12 characters of `VERCEL_GIT_COMMIT_SHA` (a Vercel system variable). Each deploy starts with
+fresh plain rows, and old ones age out through the `dataRetention` `builtAt` sweep. With no deploy tag
+(local, tests, scripts) plain rows are neither read nor written. Bump `PLAIN_MONTH_ROW_VERSION` only to
+change the row shape within one deploy. Writes run after the response (`after()`), like the natal and
+month-cell writes.
+
 ### Client-side and persisted copies (no server key)
 
 - **`src/lib/cache/chartDataCache.ts`** (sessionStorage, 1 h TTL, counselor UI): `birthKey` ends
