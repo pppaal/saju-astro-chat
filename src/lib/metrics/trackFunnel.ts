@@ -40,6 +40,10 @@ export type FunnelEvent =
   | 'destiny.counselor_question'
   | 'calendar.counselor_cta'
   | 'calendar.counselor_question'
+  // 쉬운 달력(CALENDAR_V2) — 날짜 시트 열기 · 내 캘린더에 넣기 · 그날 상담(입력창만 채움).
+  | 'calendar.day_open'
+  | 'calendar.add_to_calendar'
+  | 'calendar.counselor_day'
 
 export function trackFunnel(event: FunnelEvent): void {
   try {

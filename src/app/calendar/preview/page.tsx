@@ -21,6 +21,10 @@ import {
   getFocusDayCell,
 } from '@/lib/calendar-engine/persistence'
 import { assembleTiers } from '../assembleTiers'
+import { calendarV2Enabled } from '@/lib/config/calendarV2'
+import FortuneCalendar from '@/components/calendar/fortune/FortuneCalendar'
+import { plainCalendarModel, plainMonthFromAssembled } from '../plainMonthServer'
+import { plainLocale } from '@/lib/calendar-engine/plain/plainCalendar'
 
 // Server component: 빌드 비용(Swiss Ephemeris) 을 서버에서 한 번만 치름.
 export const dynamic = 'force-dynamic'
@@ -40,12 +44,25 @@ export default async function DestinypalPreview() {
   const TARGET_MONTH = target.month
   const TARGET_DAY_ISO = target.iso
 
+  // 예시 인물 override 쿼리 — 다른 달 · 다른 날 fetch 가 세션 본명/401 로 새지 않게.
+  const sampleQuery = {
+    date: BIRTH.birthDate,
+    time: BIRTH.birthTime,
+    gender: BIRTH.gender,
+    lat: String(BIRTH.latitude),
+    lng: String(BIRTH.longitude),
+    tz: BIRTH.timeZone,
+  }
+  // 쉬운 달력(CALENDAR_V2=on) — 하루 시트를 월 셀에서 만들어 그 하루 evidence · 다음 달 셀을
+  // 빌드하지 않는다(다음 달은 클라이언트가 필요할 때 받는다).
+  const v2 = calendarV2Enabled()
+
   // ─── NatalContext + 그 달 cells (DB 캐시 우선) ────────────────────────
   const natal = await getOrBuildNatalContext({ ...BIRTH, now })
   const [cells, focusDayCell, nextMonthCells] = await Promise.all([
     getOrBuildMonthCells(BIRTH, natal, TARGET_YEAR, TARGET_MONTH, { includeEvidence: false }),
-    getFocusDayCell(BIRTH, natal, TARGET_DAY_ISO),
-    target.nextMonth
+    v2 ? Promise.resolve(null) : getFocusDayCell(BIRTH, natal, TARGET_DAY_ISO),
+    target.nextMonth && !v2
       ? getOrBuildMonthCells(BIRTH, natal, target.nextMonth.year, target.nextMonth.month, {
           includeEvidence: false,
         })
@@ -74,6 +91,29 @@ export default async function DestinypalPreview() {
     nextMonthCells,
   })
 
+  if (v2) {
+    const locale = plainLocale(lang)
+    const model = plainCalendarModel({
+      locale,
+      todayIso: TARGET_DAY_ISO,
+      timeZone: BIRTH.timeZone,
+      timeUnknown: false,
+      sample: true,
+      who: `${sampleWhoLine(lang)} · ${samplePlace(lang)}`,
+      months: [
+        plainMonthFromAssembled({
+          locale,
+          month,
+          cells,
+          dayMasterStem: user.ilgan.hanja,
+          timeZone: BIRTH.timeZone,
+          timeUnknown: false,
+        }),
+      ],
+    })
+    return <FortuneCalendar model={model} fetchParams={sampleQuery} />
+  }
+
   return (
     <PreviewClient
       topbar={topbar}
@@ -83,14 +123,7 @@ export default async function DestinypalPreview() {
       day={day}
       // preview 는 세션이 아닌 고정 본명 — 일 티어 재빌드 fetch 도 같은 본명으로
       // (override 쿼리 규약). 없으면 세션 본명/401 로 새서 다른 사람 하루가 뜬다.
-      dayFetchParams={{
-        date: BIRTH.birthDate,
-        time: BIRTH.birthTime,
-        gender: BIRTH.gender,
-        lat: String(BIRTH.latitude),
-        lng: String(BIRTH.longitude),
-        tz: BIRTH.timeZone,
-      }}
+      dayFetchParams={sampleQuery}
       footer={
         <p
           style={{

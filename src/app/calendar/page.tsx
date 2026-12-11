@@ -18,6 +18,10 @@ import CounselorCTA from '@/components/report/CounselorCTA'
 import { monthCounselorSuggestions } from '@/lib/funnel/counselorSuggestions'
 import DailyFortunePushBanner from '@/components/push/DailyFortunePushBanner'
 import { loadTierData, parseBirthOverride } from './loadTierData'
+import { calendarV2Enabled } from '@/lib/config/calendarV2'
+import FortuneCalendar from '@/components/calendar/fortune/FortuneCalendar'
+import { plainCalendarModel, plainMonthFromAssembled } from './plainMonthServer'
+import { plainLocale } from '@/lib/calendar-engine/plain/plainCalendar'
 
 // 서버 컴포넌트 — Swiss Ephemeris 비용 서버에서 한 번에 치름.
 // 세션/쿼리 기반이므로 force-dynamic 필수 (정적 캐시 금지).
@@ -37,7 +41,8 @@ export async function generateMetadata({
 export default async function DestinypalPage({ searchParams }: { searchParams: Promise<SP> }) {
   // ?date=&time=&lat=&lng=&tz=&gender= 가 있으면 로그인 없이 그 사람 기준으로.
   const override = parseBirthOverride(await searchParams)
-  const data = await loadTierData(override)
+  const v2 = calendarV2Enabled()
+  const data = await loadTierData(override, undefined, { plain: v2 })
   if (data.kind === 'login') return <BirthRequiredFallback reason="login" locale={data.lang} />
   if (data.kind === 'no-birth')
     return <BirthRequiredFallback reason="no-birth" locale={data.lang} />
@@ -47,6 +52,38 @@ export default async function DestinypalPage({ searchParams }: { searchParams: P
     return <BirthGate base="/calendar" locale={data.lang} signedIn={false} />
 
   const { topbar, user, lifetime, month, day, lang, counselorBirth } = data
+
+  // 쉬운 달력(CALENDAR_V2=on) — 같은 가드 · 같은 빌드에서 그 달을 PlainMonth 로. 상담사
+  // 'Ask about this day' 도 이 화면이 그린 사람(counselorBirth)을 싣는다(consistency-10).
+  if (v2) {
+    const locale = plainLocale(lang)
+    const { engine } = data
+    const model = plainCalendarModel({
+      locale,
+      todayIso: engine.todayIso,
+      timeZone: engine.birth.timeZone,
+      timeUnknown: engine.timeUnknown,
+      sample: false,
+      who: [topbar.whoBirthLine, topbar.place].filter(Boolean).join(' · '),
+      months: [
+        plainMonthFromAssembled({
+          locale,
+          month,
+          cells: engine.cells,
+          dayMasterStem: user.ilgan.hanja,
+          timeZone: engine.birth.timeZone,
+          timeUnknown: engine.timeUnknown,
+        }),
+      ],
+    })
+    return (
+      <>
+        <FortuneCalendar model={model} counselorBirth={counselorBirth} />
+        <DailyFortunePushBanner locale={lang} />
+      </>
+    )
+  }
+
   // 상담사 CTA 는 티어 스크롤 *안* (월·일 끝)에 — 셸이 100dvh · overflow hidden 이라
   // 셸 뒤에 두면 스크롤로 닿지 않았다(캘린더 감사 ui-run-01). CTA 는 이 화면이 그린
   // 사람(override/세션)을 싣는다 — localStorage 의 다른 사람이 아니라(consistency-10).

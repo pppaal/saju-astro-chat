@@ -56,6 +56,9 @@ const FUNNEL_EVENTS = [
   'destiny.counselor_question',
   'calendar.counselor_cta',
   'calendar.counselor_question',
+  'calendar.day_open',
+  'calendar.add_to_calendar',
+  'calendar.counselor_day',
 ] as const
 
 const funnelSchema = z.object({ event: z.enum(FUNNEL_EVENTS) })

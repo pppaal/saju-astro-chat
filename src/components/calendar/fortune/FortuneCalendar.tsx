@@ -1,0 +1,487 @@
+'use client'
+
+/**
+ * 쉬운 달력(CALENDAR_V2) — 진짜 달력 화면.
+ *
+ * 서버가 그 달의 PlainMonth(문장까지 렌더된 것)를 넘기고, 이 컴포넌트는 그리기 · 이동 · 시트만
+ * 한다. 판단은 하나도 하지 않는다(엔진 → buildPlainMonth). 다른 달은 /api/calendar/month 로
+ * 받아 기억하고(같은 달을 다시 묻지 않음), 다음 달은 버튼에 손이 갈 때 · 오늘 뒤 7일이 달을
+ * 넘을 때만 미리 받는다.
+ *
+ * 모바일: 날짜를 누르면 바텀 시트(role=dialog · Escape · 좌우 화살표 · 닫으면 누른 칸으로 포커스).
+ * 데스크톱(≥1000px): 오른쪽 고정 패널이 고른 날을 보여 준다(CSS 가 둘 중 하나만 보인다 — 서버
+ * 렌더와 첫 하이드레이션이 같은 마크업을 내도록 화면 폭은 누를 때만 읽는다).
+ *
+ * 개인정보: 퍼널 이벤트는 이름만 보낸다(출생 정보 · 날짜 없음). 캘린더 파일에도 출생 정보는 없다.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSession } from 'next-auth/react'
+import type {
+  ActivityGroup,
+  PlainCalendarModel,
+  PlainDay,
+  PlainMonth,
+} from '@/lib/calendar-engine/plain/plainTypes'
+import { addDays, addMonths, longDate, say, ui } from '@/lib/calendar-engine/plain/plainWords'
+import { buildIcs, type CalendarNote } from '@/lib/calendar-engine/plain/ics'
+import { counselorCtaHref } from '@/components/report/CounselorCTA'
+import type { StoredBirthInfo } from '@/app/(main)/birthInfoStorage'
+import { CREDIT_COSTS } from '@/lib/config/creditCosts'
+import { firstQuestionsFreeLine } from '@/lib/funnel/counselorSuggestions'
+import { trackFunnel } from '@/lib/metrics/trackFunnel'
+import { IconSprite } from './icons'
+import { MonthGrid } from './MonthGrid'
+import { TodayCard } from './TodayCard'
+import { BestDays } from './BestDays'
+import { MonthReport } from './MonthReport'
+import { DayRead } from './DayRead'
+import { indexMonths } from './calendarView'
+import styles from './FortuneCalendar.module.css'
+
+const DESKTOP_QUERY = '(min-width: 1000px)'
+const SHEET_MS = 260
+const TOAST_MS = 2600
+
+export interface FortuneCalendarProps {
+  model: PlainCalendarModel
+  /**
+   * 화면이 그린 사람 — 'Ask about this day' 가 이 명식으로 상담사를 연다(캘린더 감사
+   * consistency-10). 예시 화면은 넘기지 않는다(상담사는 보는 사람 자신의 명식을 쓴다).
+   */
+  counselorBirth?: Omit<StoredBirthInfo, 'savedAt'>
+  /** 다른 달 fetch 에 강제로 실을 생일 override 쿼리(예시 화면 = 예시 인물). */
+  fetchParams?: Record<string, string>
+}
+
+type MonthStatus = { ym: string; kind: 'loading' | 'failed' | 'range' } | null
+
+function isDesktop(): boolean {
+  return typeof window !== 'undefined' && !!window.matchMedia?.(DESKTOP_QUERY).matches
+}
+
+function firstSelection(m: PlainMonth, todayIso: string): string {
+  if (todayIso.startsWith(m.ym)) return todayIso
+  return `${m.ym}-${String(m.best ?? 1).padStart(2, '0')}`
+}
+
+const noteOf = (d: PlainDay): CalendarNote => ({ iso: d.iso, ...d.note })
+
+function downloadIcs(text: string, name: string) {
+  const blob = new Blob([text], { type: 'text/calendar;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1500)
+}
+
+export default function FortuneCalendar({
+  model,
+  counselorBirth,
+  fetchParams,
+}: FortuneCalendarProps) {
+  const L = model.locale
+  const todayIso = model.todayIso
+  const todayYm = todayIso.slice(0, 7)
+
+  const [months, setMonths] = useState<Record<string, PlainMonth>>(() =>
+    Object.fromEntries(model.months.map((m) => [m.ym, m]))
+  )
+  const [ym, setYm] = useState<string>(() =>
+    model.months.some((m) => m.ym === todayYm) ? todayYm : (model.months[0]?.ym ?? todayYm)
+  )
+  const month = months[ym]
+  const [sel, setSel] = useState<string | null>(() =>
+    month ? firstSelection(month, todayIso) : null
+  )
+  const [tapped, setTapped] = useState(false)
+  const [group, setGroup] = useState<ActivityGroup | null>(null)
+  const [sheetIso, setSheetIso] = useState<string | null>(null)
+  const [sheetOn, setSheetOn] = useState(false)
+  const [toast, setToast] = useState<string | null>(null)
+  const [status, setStatus] = useState<MonthStatus>(null)
+
+  const idx = useMemo(() => indexMonths(months), [months])
+  const inflight = useRef(new Map<string, Promise<PlainMonth | null>>())
+  const lastTrigger = useRef<HTMLElement | null>(null)
+  const sheetRef = useRef<HTMLElement | null>(null)
+  const sheetTimer = useRef<number | undefined>(undefined)
+  const toastTimer = useRef<number | undefined>(undefined)
+
+  // ── 상담사 링크 · 크레딧 안내(실제 상수에서) ─────────────────────────
+  const { status: authStatus } = useSession()
+  const info: StoredBirthInfo | null = counselorBirth ? { ...counselorBirth, savedAt: '' } : null
+  const freeLine = authStatus === 'unauthenticated' ? firstQuestionsFreeLine(L) : null
+  const askCaption = [say.askCaption(CREDIT_COSTS.counselorTurn, L), freeLine]
+    .filter(Boolean)
+    .join(' ')
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg)
+    window.clearTimeout(toastTimer.current)
+    toastTimer.current = window.setTimeout(() => setToast(null), TOAST_MS)
+  }, [])
+
+  // ── 달 받기 ───────────────────────────────────────────────────────
+  const fetchMonth = useCallback(
+    (target: string): Promise<PlainMonth | null> => {
+      const known = inflight.current.get(target)
+      if (known) return known
+      const qs = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search)
+      for (const [k, v] of Object.entries(fetchParams ?? {})) qs.set(k, v)
+      qs.set('ym', target)
+      const p = fetch(`/api/calendar/month?${qs.toString()}`)
+        .then(async (res) => {
+          if (!res.ok) {
+            const body = (await res.json().catch(() => null)) as {
+              error?: { message?: string }
+            } | null
+            throw new Error(body?.error?.message === 'month_out_of_range' ? 'range' : 'failed')
+          }
+          const json = (await res.json()) as { data?: { month?: PlainMonth } }
+          const m = json?.data?.month
+          if (!m || m.ym !== target) throw new Error('failed')
+          setMonths((prev) => (prev[target] ? prev : { ...prev, [target]: m }))
+          return m
+        })
+        .catch((err: unknown) => {
+          inflight.current.delete(target)
+          throw err
+        })
+      inflight.current.set(target, p)
+      return p
+    },
+    [fetchParams]
+  )
+
+  const prefetch = useCallback(
+    (target: string) => {
+      if (months[target] || target < model.minYm || target > model.maxYm) return
+      fetchMonth(target).catch(() => undefined)
+    },
+    [fetchMonth, model.maxYm, model.minYm, months]
+  )
+
+  // 오늘 뒤 7일(오늘 카드 띠 · 다음 좋은 날)이 달을 넘으면 다음 달을 미리.
+  useEffect(() => {
+    const ahead = addDays(todayIso, 7).slice(0, 7)
+    if (ahead !== todayYm) prefetch(ahead)
+  }, [prefetch, todayIso, todayYm])
+
+  const goMonth = useCallback(
+    (target: string, selectIso?: string) => {
+      if (target < model.minYm || target > model.maxYm) {
+        setStatus({ ym: target, kind: 'range' })
+        return
+      }
+      const show = (m: PlainMonth) => {
+        setYm(m.ym)
+        setSel(selectIso ?? firstSelection(m, todayIso))
+        setTapped(false)
+        setGroup(null)
+        setStatus(null)
+      }
+      const have = months[target]
+      if (have) return show(have)
+      setStatus({ ym: target, kind: 'loading' })
+      fetchMonth(target).then(
+        (m) => m && show(m),
+        (err: unknown) =>
+          setStatus({
+            ym: target,
+            kind: err instanceof Error && err.message === 'range' ? 'range' : 'failed',
+          })
+      )
+    },
+    [fetchMonth, model.maxYm, model.minYm, months, todayIso]
+  )
+
+  // ── 하루 열기 · 시트 ──────────────────────────────────────────────
+  const openDay = useCallback(
+    (iso: string, trigger?: HTMLElement | null) => {
+      const day = idx.byIso.get(iso)
+      if (!day) return
+      if (!iso.startsWith(ym)) {
+        const m = months[iso.slice(0, 7)]
+        if (m) {
+          setYm(m.ym)
+          setGroup(null)
+          setStatus(null)
+        }
+      }
+      setSel(iso)
+      setTapped(true)
+      trackFunnel('calendar.day_open')
+      if (isDesktop()) return
+      if (trigger) lastTrigger.current = trigger
+      window.clearTimeout(sheetTimer.current)
+      setSheetIso(iso)
+      window.requestAnimationFrame(() => setSheetOn(true))
+    },
+    [idx, months, ym]
+  )
+
+  const closeSheet = useCallback(() => {
+    if (!sheetIso) return
+    setSheetOn(false)
+    window.clearTimeout(sheetTimer.current)
+    sheetTimer.current = window.setTimeout(() => setSheetIso(null), SHEET_MS)
+    const t = lastTrigger.current
+    if (t && document.body.contains(t)) t.focus({ preventScroll: true })
+  }, [sheetIso])
+
+  // 시트가 열리면(또는 다른 날로 바뀌면) 맨 위로 · 닫기 버튼에 포커스.
+  useEffect(() => {
+    if (!sheetIso || !sheetOn) return
+    const sh = sheetRef.current
+    if (!sh) return
+    sh.scrollTop = 0
+    sh.querySelector<HTMLElement>('[data-close]')?.focus({ preventScroll: true })
+  }, [sheetIso, sheetOn])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!sheetIso) return
+      if (e.key === 'Escape') {
+        closeSheet()
+        return
+      }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        const n = addDays(sheetIso, e.key === 'ArrowLeft' ? -1 : 1)
+        if (idx.byIso.has(n)) {
+          e.preventDefault()
+          openDay(n)
+        }
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [closeSheet, idx, openDay, sheetIso])
+
+  // 화면 폭이 바뀌면(회전 · 창 크기) 열린 시트는 닫는다 — 데스크톱은 패널이 그 날을 보여 준다.
+  useEffect(() => {
+    const mq = window.matchMedia?.(DESKTOP_QUERY)
+    if (!mq) return
+    const onChange = () => {
+      if (mq.matches) {
+        setSheetOn(false)
+        setSheetIso(null)
+      }
+    }
+    mq.addEventListener?.('change', onChange)
+    return () => mq.removeEventListener?.('change', onChange)
+  }, [])
+
+  useEffect(
+    () => () => {
+      window.clearTimeout(sheetTimer.current)
+      window.clearTimeout(toastTimer.current)
+    },
+    []
+  )
+
+  // ── 캘린더에 넣기 · 묻기 ──────────────────────────────────────────
+  const onAddGoogle = useCallback(() => trackFunnel('calendar.add_to_calendar'), [])
+  const onAddIcs = useCallback(
+    (d: PlainDay) => {
+      downloadIcs(buildIcs([noteOf(d)], todayIso), `destinypal-${d.iso}.ics`)
+      trackFunnel('calendar.add_to_calendar')
+      showToast(ui('icsSaved', L))
+    },
+    [L, showToast, todayIso]
+  )
+  const onAddMonth = useCallback(
+    (isos: string[]) => {
+      const days = isos.map((iso) => idx.byIso.get(iso)).filter((d): d is PlainDay => !!d)
+      if (!days.length) return
+      downloadIcs(buildIcs(days.map(noteOf), todayIso), `destinypal-good-days-${ym}.ics`)
+      trackFunnel('calendar.add_to_calendar')
+      showToast(say.monthSaved(days.length, L))
+    },
+    [L, idx, showToast, todayIso, ym]
+  )
+  const onAsk = useCallback(() => trackFunnel('calendar.counselor_day'), [])
+
+  if (!month) return null
+
+  const statusText =
+    status?.kind === 'loading'
+      ? ui('loadingMonth', L)
+      : status?.kind === 'failed'
+        ? ui('monthFailed', L)
+        : status?.kind === 'range'
+          ? ui('outOfRange', L)
+          : null
+  const today = idx.byIso.get(todayIso)
+  const selDay = (sel && idx.byIso.get(sel)) || today || month.days[0]
+  const selMonth = months[selDay.iso.slice(0, 7)] ?? month
+  const sheetDay = sheetIso ? idx.byIso.get(sheetIso) : undefined
+  const sheetMonth = sheetDay ? (months[sheetDay.iso.slice(0, 7)] ?? month) : undefined
+  const [whoHead, ...whoRest] = model.who.split(' · ')
+
+  const readProps = {
+    locale: L,
+    todayIso,
+    zone: model.zone,
+    timeUnknown: model.timeUnknown,
+    idx,
+    onOpen: openDay,
+    askCaption,
+    onAsk,
+    onAddGoogle,
+    onAddIcs,
+  }
+
+  return (
+    <div className={styles.root}>
+      <IconSprite />
+      <header className={styles.top}>
+        <div className={styles.brand}>
+          <span className={styles.logo} aria-hidden="true">
+            <svg className={styles.ic}>
+              <use href="#fc-logo" />
+            </svg>
+          </span>
+          <span className={styles.bt}>
+            <b>DestinyPal</b>
+            <span>{ui('brandSub', L)}</span>
+          </span>
+        </div>
+        {model.who && (
+          <p className={styles.who}>
+            <span className={styles.vh}>{ui('whoLabel', L)}: </span>
+            <b>{whoHead}</b>
+            {whoRest.join(' · ')}
+          </p>
+        )}
+      </header>
+
+      <main className={styles.layout}>
+        <div className={styles.colMain}>
+          <MonthGrid
+            month={month}
+            locale={L}
+            todayIso={todayIso}
+            zone={model.zone}
+            selected={sel}
+            selectedQuiet={!tapped}
+            group={group}
+            loading={status?.kind === 'loading'}
+            status={statusText}
+            canPrev={addMonths(ym, -1) >= model.minYm}
+            canNext={addMonths(ym, 1) <= model.maxYm}
+            onPrev={() => goMonth(addMonths(ym, -1))}
+            onNext={() => goMonth(addMonths(ym, 1))}
+            onNextIntent={() => prefetch(addMonths(ym, 1))}
+            onToday={() => goMonth(todayYm, todayIso)}
+            onOpen={openDay}
+          />
+
+          {model.timeUnknown && (
+            <div className={styles.note}>
+              <b>{ui('timeUnknownTitle', L)}</b> {ui('timeUnknownText', L)}
+            </div>
+          )}
+
+          {today && ym === todayYm && (
+            <div className={styles.todayWrap}>
+              <TodayCard
+                day={today}
+                month={month}
+                locale={L}
+                todayIso={todayIso}
+                idx={idx}
+                onOpen={openDay}
+              />
+            </div>
+          )}
+
+          <div className={styles.bestReport}>
+            <BestDays
+              month={month}
+              locale={L}
+              todayIso={todayIso}
+              group={group}
+              onGroup={setGroup}
+              onOpen={openDay}
+            />
+            <MonthReport
+              month={month}
+              locale={L}
+              todayIso={todayIso}
+              onOpen={openDay}
+              onAddMonth={onAddMonth}
+            />
+          </div>
+        </div>
+
+        <aside className={`${styles.card} ${styles.panel}`} aria-label={ui('dayOpenTitle', L)}>
+          <DayRead
+            key={`panel-${selDay.iso}`}
+            {...readProps}
+            day={selDay}
+            month={selMonth}
+            where="panel"
+            askHref={counselorCtaHref(info, selDay.ask, L, 'prefill')}
+          />
+        </aside>
+      </main>
+
+      <footer className={styles.foot}>
+        <p>{ui('howItWorks', L)}</p>
+        <p>{say.zoneFooter(model.zone, L)}</p>
+        {model.sample ? (
+          <p>
+            {ui('sampleNote', L)} <a href="/calendar">{ui('seeMine', L)}</a>
+          </p>
+        ) : (
+          <p>
+            <a href="/destiny">{ui('biggerPicture', L)}</a>
+          </p>
+        )}
+      </footer>
+
+      <div
+        className={`${styles.scrim} ${sheetOn ? styles.scrimOn : ''}`}
+        onClick={closeSheet}
+        aria-hidden="true"
+      />
+      <aside
+        ref={sheetRef}
+        className={`${styles.sheet} ${sheetOn ? styles.sheetOn : ''}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={
+          sheetDay
+            ? `${ui('dayOpenTitle', L)}: ${longDate(sheetDay.iso, L)}`
+            : ui('dayOpenTitle', L)
+        }
+        hidden={!sheetDay}
+      >
+        <div className={styles.grab} aria-hidden="true" />
+        {sheetDay && sheetMonth && (
+          <DayRead
+            key={`sheet-${sheetDay.iso}`}
+            {...readProps}
+            day={sheetDay}
+            month={sheetMonth}
+            where="sheet"
+            onClose={closeSheet}
+            askHref={counselorCtaHref(info, sheetDay.ask, L, 'prefill')}
+          />
+        )}
+      </aside>
+
+      <div
+        className={`${styles.toast} ${toast ? styles.toastOn : ''}`}
+        role="status"
+        aria-live="polite"
+      >
+        {toast}
+      </div>
+    </div>
+  )
+}
