@@ -36,6 +36,8 @@ const MAX_SESSION_ID_LEN = 128
 interface PersistMessage {
   role: 'user' | 'assistant'
   content: string
+  /** 이 턴을 만들 때 켜져 있던 데이터 소스(destiny) — 재개 시 범위 판정에 쓴다. */
+  sources?: { saju: boolean; astro: boolean }
 }
 
 export interface EnsureCounselorSessionArgs {
@@ -106,8 +108,13 @@ export async function ensureCounselorSessionRecord(
             m.content.trim() !== ''
         )
         // chat-history 라우트가 저장하는 shape 와 동일하게 맞춘다({role, content,
-        // timestamp}). 클라 저장이 나중에 같은 id 로 덮어쓸 때도 형식이 일관.
-        .map((m) => ({ role: m.role, content: m.content, timestamp: new Date().toISOString() }))
+        // timestamp} + 있으면 sources). 클라 저장이 나중에 같은 id 로 덮어쓸 때도 형식이 일관.
+        .map((m) => ({
+          role: m.role,
+          content: m.content,
+          timestamp: new Date().toISOString(),
+          ...(m.sources ? { sources: { saju: m.sources.saju, astro: m.sources.astro } } : {}),
+        }))
 
   // seed 모드(destiny)는 실제 메시지가 있어야 의미가 있다. existenceOnly 는
   // 메시지가 비어도(행만 만들면 되므로) 진행한다 — 단 제목/질문 단서는 필요.

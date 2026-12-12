@@ -85,6 +85,36 @@ describe('counselor source toggle — 컨텍스트 데이터 격리', () => {
   })
 })
 
+// 점성만이 '둘 다'보다 점성 사실을 덜 받는지 — 받지 않는다. 출생 점성 블록(## ASTRO ~ ## LEGEND)은
+// 바이트 동일, '둘 다'의 점성 타이밍 묶음(트랜짓 ~ 프로펙션·ZR, ## MONTHS AHEAD 앞까지)은 점성만
+// 일별 컨텍스트에 그대로 들어 있다. 빠지는 건 사주 블록뿐이다.
+describe('counselor source toggle — astro-only gets every astrology fact that both mode sends', () => {
+  const between = (text: string, start: string, end: string | null) => {
+    const i = text.indexOf(start)
+    expect(i).toBeGreaterThanOrEqual(0)
+    const j = end ? text.indexOf(end, i) : -1
+    return (j > i ? text.slice(i, j) : text.slice(i)).trim()
+  }
+
+  it.each([
+    ['birth time known', BIRTH],
+    ['birth time unknown', { ...BIRTH, birthTime: '00:00', birthTimeUnknown: true }],
+  ])('EN, %s: natal astro block identical, astro timing fully carried', async (_label, birth) => {
+    const both = await buildDestinyContext(birth, NOW, 'en', undefined, { saju: true, astro: true })
+    const astro = await buildDestinyContext(birth, NOW, 'en', undefined, {
+      saju: false,
+      astro: true,
+    })
+    const natalBoth = between(both.stable, '## ASTRO', '## LEGEND')
+    expect(natalBoth.length).toBeGreaterThan(200)
+    expect(between(astro.stable, '## ASTRO', '## LEGEND')).toBe(natalBoth)
+
+    const timingBoth = between(both.daily, 'transits (orb', '## MONTHS AHEAD')
+    expect(timingBoth).toMatch(/eclipses/)
+    expect(astro.daily).toContain(timingBoth)
+  })
+})
+
 describe('counselor source toggle — 시스템 프롬프트 지시', () => {
   it('사주만: 사주-범위 지시 + 융합 규칙 제거 + 일진 규칙 유지, 점성-범위 지시 없음', () => {
     const ko = buildDestinyCounselorPrompt('ko', { saju: true, astro: false })

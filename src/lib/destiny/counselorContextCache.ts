@@ -51,9 +51,12 @@ export interface CounselorBirthInput {
  * v18 은 건너뛴다: 미병합 브랜치 claude/counselor-quality-3 가 다른 행 포맷으로 'v18' 을 쓴다.
  * 두 쪽이 같은 값을 쓰면 이 줄이 충돌 없이 합쳐져 Redis 가 다른 포맷의 컨텍스트를 돌려준다
  * (stable 30일·daily 1일). 값이 다르면 병합 때 이 줄이 반드시 충돌한다 — 그때는 두 값보다 큰
- * 새 값(v20)을 쓰고 CACHE_VERSIONING.md 에 두 변경을 함께 적은 한 줄을 남긴다.
+ * 새 값을 쓰고 CACHE_VERSIONING.md 에 두 변경을 함께 적은 한 줄을 남긴다.
+ * v20 도 건너뛴다: 위 병합 해소값으로 CACHE_VERSIONING.md 가 v20 을 적어 두었다 — 다른 포맷이 같은
+ * 값을 쓰면 조용히 섞이므로 v21 로 간다(v21: 시간 미상 플래그 줄이 소스별 — 점성만이면 ASC·MC·
+ * 하우스만, 사주만이면 시주·시주 관계만).
  */
-export const COUNSELOR_CTX_FORMAT_VERSION = 'v19'
+export const COUNSELOR_CTX_FORMAT_VERSION = 'v21'
 
 export type CounselorDataSource = 'saju' | 'astro'
 
@@ -204,9 +207,18 @@ function stabilityOf(m: CounselorMetaInput): NatalStability | null {
   }
 }
 
-/** 시간 미상 플래그 줄 — 기둥이 출생일 안에서 안정적이면 예전 문구 그대로. */
+/**
+ * 시간 미상 플래그 줄 — 기둥이 출생일 안에서 안정적이면 예전 문구 그대로.
+ * 소스별: 점성만이면 사주 낱말(시주·일진) 없이 가려지는 점성 항목만, 사주만이면 점성 낱말
+ * (ASC·MC·하우스) 없이 사주 항목만 적는다. 둘 다면 예전 문구 그대로(바이트 동일).
+ */
 function timeUnknownFlagLine(m: CounselorMetaInput): string {
   const en = m.lang === 'en'
+  if (!m.sources.saju) {
+    return en
+      ? '# Birth time unknown — ASC, MC and houses are masked; points marked ~ move over the birth day.'
+      : '# 시간 미상 — ASC·MC·하우스는 가려짐; ~ 표시 점은 출생일 하루 동안 움직임.'
+  }
   const st = stabilityOf(m)
   const moving = new Set(st?.pillars.map((a) => a.pillar) ?? [])
   const stableKeys = (['year', 'month', 'day'] as const).filter((k) => !moving.has(k))
@@ -214,9 +226,13 @@ function timeUnknownFlagLine(m: CounselorMetaInput): string {
   const fine = en
     ? `iljin and its relations to ${stableKeys.join('/')} are fine`
     : `일진과 ${stableKeys.map((k) => KO_P[k]).join('/')}주 관계는 사용 가능`
-  const head = en
-    ? '# Birth time unknown — hour pillar, hour-based relations, ASC, MC and houses are masked'
-    : '# 시간 미상 — 시주·시주 관련 관계·ASC·MC·하우스는 가려짐'
+  const head = m.sources.astro
+    ? en
+      ? '# Birth time unknown — hour pillar, hour-based relations, ASC, MC and houses are masked'
+      : '# 시간 미상 — 시주·시주 관련 관계·ASC·MC·하우스는 가려짐'
+    : en
+      ? '# Birth time unknown — hour pillar and hour-based relations are masked'
+      : '# 시간 미상 — 시주·시주 관련 관계는 가려짐'
   const alts = (st?.pillars ?? []).map((a) =>
     en
       ? `${a.pillar} pillar ${a.noon} (${formatPillarAlt(a, 'en')}); rows use ${a.noon}`
@@ -338,6 +354,8 @@ export async function ensureCounselorContext(
   // v17→v19(v18 은 claude/counselor-quality-3 몫이라 건너뜀): 일진 행의 (오늘)/(내일), 기간 줄의
   // (오늘 시작), 트랜짓 달 줄의 (오늘) 표지가 보는 사람 날짜를 따른다(달 줄은 그때 잰 날짜를 단다,
   // '보는 사람 오늘' 표지 없음 — 보는 사람 날짜가 출생 tz 날짜와 같으면 바이트 동일, 라이브 핫픽스 H4).
+  // v19→v21(v20 은 위 병합 해소값이라 건너뜀): 시간 미상 플래그 줄이 소스별 — 점성만이면 사주 낱말
+  // 없이 'ASC·MC·하우스 가려짐; ~ 점은 하루 동안 움직임', 사주만이면 점성 낱말 없이 시주 항목만.
   const stableCtxKey = `counselor:ctx:stable:${COUNSELOR_CTX_FORMAT_VERSION}:${ENGINE_VERSION_TAG}:${lang}:${srcTag}:${userId}:${birthFingerprint(body)}:${hourUnknown ? 'tU' : 'tK'}:${cityUnknown ? 'cU' : 'cK'}:${userTz}`
   const dailyCtxKey = `counselor:ctx:daily:${COUNSELOR_CTX_FORMAT_VERSION}:${ENGINE_VERSION_TAG}:${lang}:${srcTag}:${userId}:${birthFingerprint(body)}:${hourUnknown ? 'tU' : 'tK'}:${cityUnknown ? 'cU' : 'cK'}:${userTz}:${localDateKey}`
 
