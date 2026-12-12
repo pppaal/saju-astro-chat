@@ -5,7 +5,11 @@
  *
  * @vitest-environment node
  */
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { buildYearCalendar } from '@/lib/destiny/yearReport/calendarModel'
+import { serializeYearReportContent } from '@/lib/destiny/yearReport/reportSchema'
 
 vi.mock('@/i18n/server', () => ({ detectServerLocale: vi.fn(async () => 'en') }))
 const session = { current: null as { user: { id: string } } | null }
@@ -122,6 +126,45 @@ describe('loadYearReportView (owner-only)', () => {
       expect(r.report.content).toContain('## Spring · Open door\n\n*Feb 3 – May 4*')
       expect(r.report.content).toContain('- **Feb 3** — Ipchun. The year turns.')
       expect(r.report.content).not.toContain('"v":2')
+    } finally {
+      ROWS[0].content = saved
+    }
+  })
+
+  it('a v3 envelope → the calendar view (stored engine calendar + written text), no markdown, no pillar card', async () => {
+    const saved = ROWS[0].content
+    const fx = (n: string) =>
+      JSON.parse(readFileSync(join(__dirname, '../../fixtures/yearReport', n), 'utf-8'))
+    const A = fx('A.json')
+    const text = fx('A.writer.en.json')
+    const calendar = buildYearCalendar(A.cross, A.facts, A.cross.datesTz, NOW)
+    ROWS[0].content = serializeYearReportContent({
+      lang: 'en',
+      cross: A.cross,
+      calendar,
+      text,
+      fallbacks: [],
+    })
+    try {
+      const r = await loadYearReportView('ckreportowner0001', NOW)
+      if (r.kind !== 'ok') throw new Error(r.kind)
+      expect(r.report.content).toBe('')
+      expect(r.report.pillars).toBeNull()
+      const c = r.report.calendar
+      if (!c) throw new Error('expected a calendar view')
+      expect(c.tz).toBe(calendar.tz)
+      expect(c.serverToday).toBe('2027-01-20')
+      expect(c.view.stretches.map((s) => s.title)).toEqual(
+        text.stretches.map((s: { title: string }) => s.title)
+      )
+      expect(c.view.top3.map((t) => c.view.days[t.ref].date)).toEqual([
+        '2027-02-13',
+        '2027-07-24',
+        '2027-08-19',
+      ])
+      // 파일 일정 UID 는 리포트 id 로 — 출생 값 없음.
+      expect(JSON.stringify(c.view)).toContain('ckreportowner0001-')
+      expect(JSON.stringify(r)).not.toContain('1994-03-12')
     } finally {
       ROWS[0].content = saved
     }

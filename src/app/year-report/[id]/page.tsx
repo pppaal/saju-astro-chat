@@ -1,15 +1,17 @@
 /* ============================================================
-   /year-report/[id] — 보관된 2027 신년 리포트 (주인만)
+   /year-report/[id] — 보관된 2027 리포트 (주인만)
    ───────────────────────────────────────────────────────────
    남의 리포트 · 없는 id 는 404. 판매 플래그와 무관하다(판매가 끝나도 산 사람은 읽는다).
-   읽기 좋은 한 단 레이아웃, 인쇄용 CSS, 리포트 위 "나의 네 기둥" 카드(엔진 사실 — 본문이 부르는
-   기둥 이름을 볼 수 있게). 공유는 제목 + 엔진 사실 요약만(출생 정보·모델 글 없음).
+   v3 완성본 → "나의 2027 달력"(YearCalendarReport — 벽 달력 · 구간 카드 · 달마다 · 날 시트 ·
+   달력에 넣기 · 공유 카드). 그 밖(v2 · v1 마크다운 · 깨진 원문)은 예전 한 단 읽기 화면(폴백):
+   "나의 네 기둥" 카드 + 마크다운 + 인쇄/공유. 생성 중 · 실패 · 로그인 상태는 폴백 화면 틀을 쓴다.
    ============================================================ */
 
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import ReportMarkdown from '@/components/yearReport/ReportMarkdown'
+import YearCalendarReport from '@/components/yearReport/YearCalendarReport'
 import { detectServerLocale } from '@/i18n/server'
 import { YEAR_REPORT_TARGET_YEAR } from '@/lib/destiny/yearReport/config'
 import { loadYearReportView } from './loadYearReportView'
@@ -23,7 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const lang = await detectServerLocale()
   const year = YEAR_REPORT_TARGET_YEAR
   return {
-    title: lang === 'ko' ? `나의 ${year} 리포트` : `Your ${year} report`,
+    title: lang === 'ko' ? `나의 ${year} 달력` : `Your ${year} calendar`,
     robots: { index: false, follow: false },
   }
 }
@@ -38,6 +40,9 @@ export default async function YearReportPage({ params }: { params: Promise<{ id:
     return (
       <main className={styles.page}>
         <div className={styles.wrap}>
+          <Link href="/" className={styles.back}>
+            DestinyPal
+          </Link>
           <div className={styles.paper}>
             <p className={styles.status}>
               {L(
@@ -53,6 +58,10 @@ export default async function YearReportPage({ params }: { params: Promise<{ id:
   }
 
   const { report, lang, salesOpen } = data
+  if (report.status === 'completed' && report.calendar) {
+    const c = report.calendar
+    return <YearCalendarReport view={c.view} tz={c.tz} serverToday={c.serverToday} />
+  }
   const year = YEAR_REPORT_TARGET_YEAR
   return (
     <main className={styles.page} data-print-area>

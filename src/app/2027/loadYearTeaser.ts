@@ -1,6 +1,9 @@
 /* ============================================================
    /2027 — 무료 미리보기 로더 (엔진만 · LLM 없음 · 과금 없음)
    ───────────────────────────────────────────────────────────
+   v3 "Your 2027 Calendar" 미리보기: 사실(사주 + 점성) → 두 시계 한 줄 → 엔진 달력 → 미리보기 화면
+   모델(buildYearPreviewView — 만나는 횟수 · 해 막대 · 나의 그림 · 사주 새해 · 첫 구간을 결정론 템플릿
+   글로). 점성이 빠진 사실(degraded)이면 미리보기도 열지 않는다(구매 라우트도 503 이다).
    출생 입력은 캘린더·인생 흐름과 같은 두 경로를 쓴다.
      1) ?date=&time=&tu=&lat=&lng=&tz=&gender= 쿼리(BirthGate 가 localStorage 에서 붙여 준다)
         — 익명 풀빌드 남용을 IP 한도로 막는다(캘린더와 같은 규약, 키만 다름).
@@ -24,7 +27,10 @@ import { loadSessionBirth, parseBirthOverride, type BirthInput } from '../calend
 import { isYearReportEnabled, YEAR_REPORT_TARGET_YEAR } from '@/lib/destiny/yearReport/config'
 import { buildYearReportFacts } from '@/lib/destiny/yearReport/facts'
 import { normalizeYearReportInput, type YearReportBirthBody } from '@/lib/destiny/yearReport/input'
-import { buildYearTeaser, type YearTeaser } from '@/lib/destiny/yearReport/teaser'
+import { buildCrossTimeline } from '@/lib/destiny/yearReport/crossTimeline'
+import { buildYearCalendar } from '@/lib/destiny/yearReport/calendarModel'
+import { buildYearPreviewView } from '@/lib/destiny/yearReport/calendarView'
+import type { YearPreviewView } from '@/lib/destiny/yearReport/calendarViewTypes'
 
 type SP = Record<string, string | string[] | undefined>
 type Lang = 'ko' | 'en'
@@ -42,7 +48,12 @@ export type YearTeaserLoad =
   | {
       kind: 'ok'
       lang: Lang
-      teaser: YearTeaser
+      /** 미리보기 화면 모델(엔진 + 템플릿 글 — 잠긴 구간의 글 · 날짜는 없음). */
+      preview: YearPreviewView
+      /** 날짜의 tz(보는 사람 tz, 모르면 출생 tz). */
+      tz: string
+      /** 그 tz 의 오늘. */
+      serverToday: string
       /** 구매 요청 본문에 그대로 싣는 출생 입력(계산 필드만 — 이름·도시 이름 없음). */
       birth: YearReportBirthBody
       /** 기기 tz(유효할 때만) — 구매 요청의 userTimezone. */
@@ -69,8 +80,8 @@ export function birthInputToBody(b: BirthInput): YearReportBirthBody {
 }
 
 /**
- * /2027 서버 로더. `now` 는 주입 가능(결정론 규약) — 미리보기는 대상 연도(2027)만 보므로 결과는
- * now 와 무관하지만 사실 빌더 계약을 따른다.
+ * /2027 서버 로더. `now` 는 주입 가능(결정론 규약) — 구간 · 날짜는 대상 연도(2027)만 보므로 now 와
+ * 무관하고, 오늘(serverToday)만 now 를 쓴다.
  */
 export async function loadYearTeaser(sp: SP, now: Date = new Date()): Promise<YearTeaserLoad> {
   if (!isYearReportEnabled()) return { kind: 'off' }
@@ -107,17 +118,24 @@ export async function loadYearTeaser(sp: SP, now: Date = new Date()): Promise<Ye
   const body = birthInputToBody(birth)
   try {
     const n = normalizeYearReportInput(body, viewerTz ?? undefined, YEAR_REPORT_TARGET_YEAR)
-    // 점성 없이 사주만 — 미리보기에 쓰는 건 입춘 시각·세운·월 경계·관계뿐이다(빠르고 결정론).
+    // 사주 + 점성 — 만나는 구간은 두 체계가 다 있어야 나온다. 점성이 빠지면 미리보기를 열지 않는다.
     const facts = await buildYearReportFacts(n.factsInput, {
       now,
       targetYear: YEAR_REPORT_TARGET_YEAR,
-      astro: false,
     })
+    if (facts.degraded) {
+      logger.warn('[year-teaser] astro facts unavailable — preview not shown')
+      return { kind: 'error', lang }
+    }
+    const cross = buildCrossTimeline(facts)
+    const calendar = buildYearCalendar(cross, facts, cross.datesTz, now)
     const owned = await ownedReports(n.inputHash)
     return {
       kind: 'ok',
       lang,
-      teaser: buildYearTeaser(facts, lang),
+      preview: buildYearPreviewView(calendar, lang),
+      tz: calendar.tz,
+      serverToday: calendar.asOf,
       birth: body,
       viewerTz,
       owned,

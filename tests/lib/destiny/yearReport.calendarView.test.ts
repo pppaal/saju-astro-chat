@@ -1,0 +1,224 @@
+/**
+ * 신년 리포트 v3 화면 모델 — 저장된 엔진 달력(+글) → 화면 모델(buildYearCalendarView), /2027 무료
+ * 미리보기(buildYearPreviewView), "지금"(nextUpRows · defaultMonthKey · todayInTz).
+ * 고정 엔진 출력(tests/fixtures/yearReport/{A,B,C}.json)과 A 의 손으로 쓴 글(A.writer.en.json)로 본다.
+ *
+ * @vitest-environment node
+ */
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, it, expect } from 'vitest'
+import { buildYearCalendar, type YearCalendar } from '@/lib/destiny/yearReport/calendarModel'
+import { buildYearCalendarView, buildYearPreviewView } from '@/lib/destiny/yearReport/calendarView'
+import {
+  defaultMonthKey,
+  nextUpRows,
+  todayInTz,
+  type YearCalendarView,
+} from '@/lib/destiny/yearReport/calendarViewTypes'
+import type { YearCalendarText } from '@/lib/destiny/yearReport/reportSchema'
+
+const NOW = new Date('2027-01-20T17:00:00Z')
+const fx = (n: string) =>
+  JSON.parse(readFileSync(join(__dirname, '../../fixtures/yearReport', n), 'utf-8'))
+const FX = { A: fx('A.json'), B: fx('B.json'), C: fx('C.json') }
+const TEXT_A = fx('A.writer.en.json') as YearCalendarText
+const cal = (p: 'A' | 'B' | 'C'): YearCalendar =>
+  buildYearCalendar(FX[p].cross, FX[p].facts, FX[p].cross.datesTz, NOW)
+const view = (p: 'A' | 'B' | 'C', text: YearCalendarText | null = null, lang: 'en' | 'ko' = 'en') =>
+  buildYearCalendarView({ calendar: cal(p), text, lang, uidBase: 'ckrep0001' })
+
+const HANGUL = /[가-힣]/
+const HANJA = /[一-鿿]/
+
+/** 본문 글 칸(태그 · 인장 · 한자 줄을 뺀 것)만 모은다. */
+function mainStrings(v: YearCalendarView): string[] {
+  const out: string[] = [v.yearRangeLabel, ...v.headline.map((h) => h.text), ...v.sentences]
+  for (const s of v.stretches) out.push(s.title, s.line, s.do, s.whySaju, s.whySky, s.pill)
+  for (const d of Object.values(v.days)) out.push(d.title, d.line, d.whySaju, d.whySky)
+  for (const m of v.months) out.push(m.line, m.try)
+  out.push(v.carry.line, v.signature.label, v.signature.line, v.signature.why, v.closing)
+  return out.filter((x): x is string => typeof x === 'string')
+}
+
+describe('buildYearCalendarView (stored v3 report → screen)', () => {
+  it('A with the written text: the writer’s titles, the engine’s dates and the three dates to circle', () => {
+    const v = view('A', TEXT_A)
+    expect(v.year).toBe(2027)
+    expect(v.stretches.map((s) => s.title)).toEqual(TEXT_A.stretches.map((s) => s.title))
+    expect(v.stretches.map((s) => [s.ref, s.tone, s.from, s.to])).toEqual([
+      ['cv1', 'clear', '2027-02-03', '2027-03-04'],
+      ['cv2', 'mixed', '2027-04-04', '2027-05-04'],
+      ['cv3', 'mixed', '2027-06-14', '2027-07-06'],
+      ['cv4', 'clear', '2027-07-09', '2027-08-06'],
+      ['cv5', 'clear', '2027-08-07', '2027-09-02'],
+    ])
+    expect(v.top3.map((t) => v.days[t.ref].date)).toEqual([
+      '2027-02-13',
+      '2027-07-24',
+      '2027-08-19',
+    ])
+    expect(v.counts).toMatchObject({ stretches: 5, calls: 3, days: 12, top3: 3 })
+    expect(v.months).toHaveLength(14)
+    expect(v.months[0].key).toBe('2027-01')
+    expect(v.months[13].key).toBe('2028-02')
+    expect(v.readMinutes).toBeGreaterThanOrEqual(1)
+    expect(v.readMinutes).toBeLessThanOrEqual(3)
+  })
+
+  it('every marked day in the order is a day the engine marked, in date order', () => {
+    for (const p of ['A', 'B', 'C'] as const) {
+      const c = cal(p)
+      const v = view(p)
+      expect(v.order).toEqual(c.days.map((d) => d.ref))
+      const dates = v.order.map((r) => v.days[r].date)
+      expect([...dates].sort()).toEqual(dates)
+    }
+  })
+
+  it('add-to-calendar files: stable UIDs from the report id, the birthday is never in a file', () => {
+    for (const p of ['A', 'B', 'C'] as const) {
+      const v = view(p)
+      const birthday = Object.values(v.days).filter((d) => d.kind === 'birthday')
+      for (const d of birthday) expect(d.ics).toBeNull()
+      expect(v.files.birthdayLeftOut).toBe(birthday.length > 0)
+      const uids = v.files.all.map((e) => e.uid)
+      expect(new Set(uids).size).toBe(uids.length)
+      for (const u of uids) expect(u).toMatch(/^ckrep0001-[a-z0-9]+-2027@destinypal\.com$/)
+      expect(v.files.all).toHaveLength(v.counts.daysInFiles + v.counts.stretchesInFiles)
+      // 생일(태어난 달·날)은 파일 어디에도 — 날짜로도 — 없다.
+      for (const d of birthday) {
+        expect(JSON.stringify(v.files)).not.toContain(d.date.replace(/-/g, ''))
+        expect(JSON.stringify(v.files)).not.toContain(d.dateShort)
+      }
+    }
+  })
+
+  it('the Korean new year is a timed event (the engine’s UTC instant); stretches are all-day', () => {
+    const v = view('A', TEXT_A)
+    const ny = v.days.kd01
+    expect(ny.kind).toBe('new')
+    expect(ny.ics?.allDay).toBe(false)
+    expect(ny.ics?.start).toMatch(/^20270204T0\d{5}Z$/)
+    const s = v.stretches[0].ics
+    expect(s).toMatchObject({ allDay: true, start: '20270203', end: '20270305' })
+  })
+
+  it('no text (another language or missing) → every field from the deterministic templates', () => {
+    for (const p of ['A', 'B', 'C'] as const) {
+      const v = view(p, null)
+      for (const s of v.stretches) {
+        expect(s.title.length).toBeGreaterThan(0)
+        expect(s.line.length).toBeGreaterThan(0)
+      }
+      expect(v.sentences.length).toBeGreaterThan(0)
+      expect(v.closing.length).toBeGreaterThan(0)
+    }
+  })
+
+  it('main text has no Hangul or Hanja in English (they live only in the small tags and the seal)', () => {
+    for (const p of ['A', 'B', 'C'] as const) {
+      const v = view(p, p === 'A' ? TEXT_A : null)
+      for (const t of mainStrings(v)) {
+        expect(t, t).not.toMatch(HANGUL)
+        expect(t, t).not.toMatch(HANJA)
+      }
+      expect(v.seal.join('')).toMatch(HANJA)
+    }
+  })
+
+  it('the share card carries no birth data (no birthday, no dates, no times)', () => {
+    for (const p of ['A', 'B', 'C'] as const) {
+      const v = view(p)
+      const s = JSON.stringify(v.share)
+      for (const d of Object.values(v.days).filter((x) => x.kind === 'birthday')) {
+        expect(s).not.toContain(d.date)
+        expect(s).not.toContain(d.dateShort)
+      }
+      expect(s).not.toMatch(/\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2}/)
+      expect(v.share.footer.toLowerCase()).toContain('destinypal')
+    }
+  })
+
+  it('ko view keeps ko/en pairs (pill labels in Korean)', () => {
+    const v = view('B', null, 'ko')
+    expect(v.lang).toBe('ko')
+    expect(v.stretches[0].pill).toMatch(HANGUL)
+  })
+})
+
+describe('buildYearPreviewView (/2027 free preview)', () => {
+  it('shows the count, the new year in the viewer’s time and only the first stretch', () => {
+    const c = cal('A')
+    const pv = buildYearPreviewView(c, 'en')
+    expect(pv.count).toBe(c.stretches.length)
+    expect(pv.newYear).toMatchObject({
+      dateLong: 'Wednesday, Feb 3',
+      time: '7:46 PM',
+      koreaDate: 'Feb 4',
+    })
+    expect(pv.first?.ref).toBe('cv1')
+    expect(Object.keys(pv.days)).toEqual(pv.first?.peak ? [pv.first.peak.ref] : [])
+    expect(pv.counts).toEqual({
+      more: c.stretches.length - 1,
+      calls: c.calls.length,
+      days: c.days.length,
+    })
+  })
+
+  it('locked months show grey cells only — no tone, no title of a paid stretch', () => {
+    for (const p of ['A', 'B', 'C'] as const) {
+      const c = cal(p)
+      const pv = buildYearPreviewView(c, 'en')
+      const first = c.stretches[0]
+      for (const m of pv.locked)
+        for (const cell of m.cells) {
+          if (!cell.tone) continue
+          const inFirst = first && cell.date >= first.from && cell.date <= first.to
+          expect(cell.tone, `${p} ${cell.date}`).toBe(inFirst ? first.tone : 'lockd')
+          expect(cell.ref).toBeNull()
+        }
+      const s = JSON.stringify(pv)
+      const v = buildYearCalendarView({ calendar: c, text: null, lang: 'en', uidBase: 'x' })
+      for (const st of v.stretches.slice(1)) expect(s).not.toContain(st.do)
+      expect(s).not.toContain('"yourCall"')
+    }
+  })
+})
+
+describe('now: nextUpRows · defaultMonthKey · todayInTz', () => {
+  const v = view('A', TEXT_A)
+
+  it('before the year: the next two marked days; the month list opens on this month or the first marked one', () => {
+    const rows = nextUpRows(v, '2027-01-20')
+    expect(rows.map((r) => r.kind)).toEqual(['day', 'day'])
+    expect(rows.map((r) => (r.kind === 'day' ? r.ref : ''))).toEqual(['kd01', 'kd02'])
+    expect(rows[0]).toMatchObject({ label: 'Next up' })
+    expect(rows[1]).toMatchObject({ label: 'After that' })
+    expect(defaultMonthKey(v, '2027-01-20')).toBe('2027-01')
+    expect(defaultMonthKey(v, '2026-12-12')).toBe('2027-02')
+  })
+
+  it('after the year: nothing left (the card says the year is complete)', () => {
+    expect(nextUpRows(v, '2028-03-01')).toEqual([])
+  })
+
+  it('inside a stretch: the stretch row (“Now, until …”) and the next marked day', () => {
+    const rows = nextUpRows(v, '2027-07-15')
+    expect(rows[0]).toMatchObject({ kind: 'span', anchor: 'yr-cv4', sub: 'Now, until Aug 6' })
+    expect(rows[1]).toMatchObject({ kind: 'day', ref: 'kd10' })
+    expect(defaultMonthKey(v, '2027-07-15')).toBe('2027-07')
+  })
+
+  it('a marked day today is labeled Today', () => {
+    const rows = nextUpRows(v, '2027-02-13')
+    const day = rows.find((r) => r.kind === 'day')
+    expect(day).toMatchObject({ ref: 'kd04', label: 'Today' })
+  })
+
+  it('todayInTz uses the report time zone', () => {
+    const late = new Date('2027-02-04T03:30:00Z')
+    expect(todayInTz(late, 'America/Los_Angeles')).toBe('2027-02-03')
+    expect(todayInTz(late, 'Asia/Seoul')).toBe('2027-02-04')
+  })
+})

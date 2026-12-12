@@ -1,0 +1,808 @@
+/**
+ * 신년 리포트 v3 "Your 2027 Calendar" — 화면 모델 빌더(서버). 순수 함수, 시계 없음.
+ *
+ * 엔진 달력(calendarModel) + 저장된 글(reportSchema v3 · 빠진 ref 는 결정론 템플릿)을 그리기 좋은
+ * 모양(calendarViewTypes)으로 한 번 바꾼다: 날짜 이름표 · 결 알약 · 띠의 끝 · Why 태그(보는 언어) ·
+ * 파일 일정(.ics) · 공유 카드 데이터. 컴포넌트는 이 모델만 읽는다.
+ *
+ * 미리보기(buildYearPreviewView)는 첫 구간 하나만 글(템플릿)과 날짜를 싣고, 나머지 구간은 칸의
+ * 회색만 싣는다 — 잠긴 내용이 페이지 데이터로 새지 않게.
+ *
+ * 쓰는 말: 본문은 쉬운 말. 한글 · 한자는 엔진이 만든 작은 태그(사주 달 이름표 · Why 태그 ·
+ * 인장)에만.
+ */
+import type { Area } from './areas'
+import {
+  AREA_LABEL,
+  calClock,
+  calDate,
+  type CalCall,
+  type CalDay,
+  type CalLang,
+  type CalMonth,
+  type CalStretch,
+  type YearCalendar,
+} from './calendarModel'
+import { templateDay, templateYearCalendarText } from './calendarTemplates'
+import { icsDate, icsUtc, type IcsEvent } from './ics'
+import type { YearCalendarText } from './reportSchema'
+import { yearCalendarMainSize } from './validate'
+import type {
+  CellTone,
+  ShareCardData,
+  ViewCell,
+  ViewChrome,
+  ViewDay,
+  ViewMonth,
+  ViewMonthItem,
+  ViewSpan,
+  ViewStretch,
+  ViewTile,
+  ViewTone,
+  ViewYourCall,
+  YearCalendarView,
+  YearPreviewView,
+} from './calendarViewTypes'
+
+type L = CalLang
+const pick = (lang: L, ko: string, en: string) => (lang === 'ko' ? ko : en)
+
+// ── 날짜 이름표 ──
+
+const MON_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const MONTH_EN = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+]
+const DOW_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const DOW_EN_FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const DOW_KO = ['일', '월', '화', '수', '목', '금', '토']
+
+const parts = (ymd: string) => ymd.split('-').map(Number) as [number, number, number]
+const weekday = (ymd: string) => {
+  const [y, m, d] = parts(ymd)
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay()
+}
+const addDays = (ymd: string, n: number) => {
+  const [y, m, d] = parts(ymd)
+  return new Date(Date.UTC(y, m - 1, d) + n * 86_400_000).toISOString().slice(0, 10)
+}
+
+export function viewTile(ymd: string, lang: L): ViewTile {
+  const [, m, d] = parts(ymd)
+  const w = weekday(ymd)
+  return lang === 'ko' ? { m: `${m}월`, d, w: DOW_KO[w] } : { m: MON_EN[m - 1], d, w: DOW_EN[w] }
+}
+
+/** 'Saturday, February 13' / '2월 13일 토요일' (기준 해와 다르면 해를 붙인다). */
+export function viewDateLong(ymd: string, lang: L, baseYear: number): string {
+  const [y, m, d] = parts(ymd)
+  const w = weekday(ymd)
+  if (lang === 'ko') return `${y !== baseYear ? `${y}년 ` : ''}${m}월 ${d}일 ${DOW_KO[w]}요일`
+  return `${DOW_EN_FULL[w]}, ${MONTH_EN[m - 1]} ${d}${y !== baseYear ? `, ${y}` : ''}`
+}
+
+/** 'Saturday, Jul 24' / '7월 24일 토요일'. */
+function dowShort(ymd: string, lang: L, baseYear: number): string {
+  const w = weekday(ymd)
+  return lang === 'ko'
+    ? `${calDate(ymd, 'ko', baseYear)} ${DOW_KO[w]}요일`
+    : `${DOW_EN_FULL[w]}, ${calDate(ymd, 'en', baseYear)}`
+}
+
+/** 'Feb 3 – Mar 4' / 'Dec 7 – Jan 4, 2028'. */
+function rangeLabel(from: string, to: string, lang: L, baseYear: number): string {
+  return `${calDate(from, lang, baseYear)} – ${calDate(to, lang, baseYear)}`
+}
+
+// ── 결 이름표 ──
+
+const PILL = {
+  clear: { ko: '또렷한 구간', en: 'Clear stretch' },
+  mixed: { ko: '섞인 구간', en: 'Mixed stretch' },
+  call: { ko: '내가 정하는 때', en: 'Your call' },
+} as const
+const PILL_LONG = {
+  clear: PILL.clear,
+  mixed: { ko: '섞인 구간 · 천천히', en: 'Mixed stretch · go gently' },
+} as const
+const CALL_SPAN_TITLE = { ko: '내가 정하는 구간', en: 'Your-call stretch' } as const
+const WHY_TONE_LABEL = {
+  clear: { ko: '왜 "또렷"인가요', en: 'Why “clear”' },
+  mixed: { ko: '왜 "섞임"인가요', en: 'Why “mixed”' },
+} as const
+
+const DISCLAIMER = {
+  ko: '읽기는 흐름이지 약속이 아니에요.',
+  en: 'A reading is a tendency, not a promise.',
+} as const
+
+// ── 간지 한글 읽기(작은 태그용) ──
+
+const HANGUL_READING: Record<string, string> = {
+  甲: '갑',
+  乙: '을',
+  丙: '병',
+  丁: '정',
+  戊: '무',
+  己: '기',
+  庚: '경',
+  辛: '신',
+  壬: '임',
+  癸: '계',
+  子: '자',
+  丑: '축',
+  寅: '인',
+  卯: '묘',
+  辰: '진',
+  巳: '사',
+  午: '오',
+  未: '미',
+  申: '신',
+  酉: '유',
+  戌: '술',
+  亥: '해',
+}
+
+function chromeOf(cal: YearCalendar, lang: L): ViewChrome {
+  const hanja = cal.year.pillar.hanja
+  const [a = '', b = ''] = [...hanja]
+  return {
+    lang,
+    year: cal.targetYear,
+    seal: [a, b],
+    yearName: cal.year.pillar.name[lang],
+    yearKo: `${HANGUL_READING[a] ?? ''}${HANGUL_READING[b] ?? ''}년`,
+    tzName: cal.tzLabel.name[lang],
+    tzAbbr: cal.tzLabel.abbr,
+  }
+}
+
+const tagsOf = (xs: Array<{ ko: string; en: string }>, lang: L) => xs.map((x) => x[lang])
+
+// ── 파일 일정 ──
+
+interface IcsCtx {
+  uidBase: string
+  year: number
+  lang: L
+}
+
+const uidOf = (c: IcsCtx, ref: string) => `${c.uidBase}-${ref}-${c.year}@destinypal.com`
+const fileDay = (ymd: string, prefix: string, c: IcsCtx) => {
+  const [, m, d] = parts(ymd)
+  return `destinypal-${c.year}-${prefix}${MON_EN[m - 1].toLowerCase()}-${d}.ics`
+}
+
+function dayIcs(
+  cal: YearCalendar,
+  d: CalDay,
+  t: { title: string; line: string; whySaju: string; whySky: string },
+  c: IcsCtx
+): IcsEvent | null {
+  if (!d.inFiles) return null
+  const utc =
+    d.kind === 'new' ? cal.clocks.ipchun.utc : d.kind === 'end' ? cal.clocks.nextIpchun.utc : null
+  const lang = c.lang
+  return {
+    uid: uidOf(c, d.ref),
+    title: `${t.title} (DestinyPal ${c.year})`,
+    desc: [
+      t.line,
+      '',
+      `${pick(lang, '사주', 'Saju')}: ${t.whySaju}`,
+      `${pick(lang, '하늘', 'Sky')}: ${t.whySky}`,
+      '',
+      DISCLAIMER[lang],
+    ].join('\n'),
+    allDay: !utc,
+    start: utc ? icsUtc(utc) : icsDate(d.date),
+    end: utc ? icsUtc(utc, 60) : icsDate(addDays(d.date, 1)),
+    file: fileDay(d.date, '', c),
+  }
+}
+
+function stretchIcs(
+  s: CalStretch,
+  t: { title: string; line: string; do: string; whySaju: string; whySky: string },
+  c: IcsCtx
+): IcsEvent {
+  const lang = c.lang
+  return {
+    uid: uidOf(c, s.ref),
+    title: `${PILL[s.tone][lang]}: ${t.title} (DestinyPal ${c.year})`,
+    desc: [
+      t.line,
+      t.do,
+      '',
+      `${pick(lang, '사주', 'Saju')}: ${t.whySaju}`,
+      `${pick(lang, '하늘', 'Sky')}: ${t.whySky}`,
+      '',
+      DISCLAIMER[lang],
+    ].join('\n'),
+    allDay: true,
+    start: icsDate(s.from),
+    end: icsDate(addDays(s.to, 1)),
+    file: fileDay(s.from, 'stretch-', c),
+  }
+}
+
+function callIcs(s: CalCall, yc: { line: string; do: string } | null, c: IcsCtx): IcsEvent {
+  const lang = c.lang
+  return {
+    uid: uidOf(c, s.ref),
+    title: `${CALL_SPAN_TITLE[lang]} (DestinyPal ${c.year})`,
+    desc: [...(yc ? [yc.line, yc.do, ''] : []), DISCLAIMER[lang]].join('\n'),
+    allDay: true,
+    start: icsDate(s.from),
+    end: icsDate(addDays(s.to, 1)),
+    file: fileDay(s.from, 'yourcall-', c),
+  }
+}
+
+// ── 달 ──
+
+const MINI_YEAR_SHOWN = (cal: YearCalendar, m: CalMonth, i: number) =>
+  m.year !== cal.targetYear || i === 0 ? String(m.year) : null
+
+function cellsOf(
+  cal: YearCalendar,
+  m: CalMonth,
+  lang: L,
+  toneOf: (date: string, tone: ViewTone | null) => CellTone | null,
+  opts: { marks: 'all' | 'turns'; refs: boolean; titleOf: (ref: string) => string | null }
+): ViewCell[] {
+  const tones = m.days.map((d) => toneOf(d.date, d.tone))
+  return m.days.map((d, i) => {
+    const tone = tones[i]
+    const w = weekday(d.date)
+    const mark = d.mark === 'key' && opts.marks === 'turns' ? null : d.mark
+    const ref = opts.refs ? d.ref : null
+    const title = ref ? opts.titleOf(ref) : null
+    return {
+      date: d.date,
+      day: parts(d.date)[2],
+      tone,
+      rs: !!tone && (i === 0 || tones[i - 1] !== tone || w === 0),
+      re: !!tone && (i === m.days.length - 1 || tones[i + 1] !== tone || w === 6),
+      mark,
+      ref,
+      out: d.out,
+      label: ref
+        ? `${viewDateLong(d.date, lang, cal.targetYear)}${title ? `: ${title}` : ''}`
+        : null,
+    }
+  })
+}
+
+function sajuLine(cal: YearCalendar, m: CalMonth, lang: L): ViewMonth['saju'] {
+  const Y = cal.targetYear
+  return m.saju.map((s) => {
+    const name = s.name[lang]
+    if (s.kind === 'prevYear')
+      return {
+        hanja: s.hanja,
+        text: pick(lang, `${name} 해가 아직 이어져요`, `${name} year still runs`),
+      }
+    if (s.kind === 'nextYear')
+      return {
+        hanja: s.hanja,
+        text: pick(
+          lang,
+          `${calDate(s.from ?? m.days[0].date, 'ko', Y)}부터 ${name} 해`,
+          `${name} year from ${calDate(s.from ?? m.days[0].date, 'en', Y)}`
+        ),
+      }
+    const when =
+      s.from && s.to
+        ? pick(
+            lang,
+            `, ${rangeLabel(s.from, s.to, 'ko', Y)}`,
+            `, ${rangeLabel(s.from, s.to, 'en', Y)}`
+          )
+        : s.from
+          ? pick(lang, `, ${calDate(s.from, 'ko', Y)}부터`, `, from ${calDate(s.from, 'en', Y)}`)
+          : s.to
+            ? pick(lang, `, ${calDate(s.to, 'ko', Y)}까지`, `, until ${calDate(s.to, 'en', Y)}`)
+            : ''
+    return { hanja: s.hanja, text: pick(lang, `${name} 달${when}`, `${name} month${when}`) }
+  })
+}
+
+function monthShell(
+  cal: YearCalendar,
+  m: CalMonth,
+  i: number,
+  lang: L,
+  cells: ViewCell[]
+): Omit<ViewMonth, 'line' | 'try' | 'items' | 'saju'> {
+  const Y = cal.targetYear
+  const short = lang === 'ko' ? `${m.month}월` : MON_EN[m.month - 1]
+  return {
+    key: m.key,
+    chip:
+      m.year !== Y
+        ? lang === 'ko'
+          ? `${m.year % 100}년 ${short}`
+          : `${short} ’${m.year % 100}`
+        : short,
+    name: lang === 'ko' ? `${m.month}월` : MONTH_EN[m.month - 1],
+    year: m.year,
+    miniTitle: short,
+    miniYear: MINI_YEAR_SHOWN(cal, m, i),
+    lead: weekday(m.days[0].date),
+    cells,
+    prev: i > 0 ? cal.months[i - 1].key : null,
+    next: i + 1 < cal.months.length ? cal.months[i + 1].key : null,
+  }
+}
+
+// ── 전체 리포트 ──
+
+/** 글에서 ref 의 항목 — 없으면 템플릿(저장본이 일부 빠져도 화면이 비지 않게). */
+function byRef<T extends { ref: string }>(xs: T[], ref: string, fallback: () => T): T {
+  return xs.find((x) => x.ref === ref) ?? fallback()
+}
+
+function splitHeadline(s: string): YearCalendarView['headline'] {
+  const out: YearCalendarView['headline'] = []
+  const re = /\*([^*]+)\*/g
+  let last = 0
+  for (const m of s.matchAll(re)) {
+    if (m.index! > last) out.push({ text: s.slice(last, m.index), em: false })
+    out.push({ text: m[1], em: true })
+    last = m.index! + m[0].length
+  }
+  if (last < s.length) out.push({ text: s.slice(last).replace(/\*/g, ''), em: false })
+  return out
+}
+
+function stretchView(
+  cal: YearCalendar,
+  s: CalStretch,
+  t: YearCalendarText['stretches'][number],
+  days: Map<string, { title: string }>,
+  lang: L,
+  ics: IcsCtx
+): ViewStretch {
+  const Y = cal.targetYear
+  const toYear = parts(s.to)[0]
+  const peakDay = s.peakRef ? cal.days.find((d) => d.ref === s.peakRef) : undefined
+  const peakTitle = s.peakRef ? days.get(s.peakRef)?.title : undefined
+  return {
+    ref: s.ref,
+    anchor: `yr-${s.ref}`,
+    tone: s.tone,
+    pill: PILL_LONG[s.tone][lang],
+    pillShort: PILL[s.tone][lang],
+    areaLabel: AREA_LABEL[s.area as Area][lang],
+    from: s.from,
+    to: s.to,
+    fromLabel: calDate(s.from, lang, parts(s.from)[0]),
+    toLabel: calDate(s.to, lang, parts(s.to)[0]),
+    rangeLabel: rangeLabel(s.from, s.to, lang, Y),
+    lengthLabel:
+      lang === 'ko'
+        ? `${s.days}일${toYear !== Y ? `, ${toYear}년까지` : ''}`
+        : `${s.days} days${toYear !== Y ? `, into ${toYear}` : ''}`,
+    title: t.title,
+    line: t.line,
+    do: t.do,
+    whySaju: t.whySaju,
+    whySky: t.whySky,
+    tagsSaju: tagsOf(s.tags.saju, lang),
+    tagsSky: tagsOf(s.tags.sky, lang),
+    whyToneLabel: WHY_TONE_LABEL[s.tone][lang],
+    whyTone: s.whyTone[lang],
+    peak:
+      peakDay && peakTitle
+        ? {
+            ref: peakDay.ref,
+            tile: viewTile(peakDay.date, lang),
+            label: `${pick(lang, '정점', 'Peak')}${peakDay.around ? pick(lang, '(무렵)', ' (around)') : ''}: ${dowShort(peakDay.date, lang, Y)}`,
+            title: peakTitle,
+          }
+        : null,
+    ics: stretchIcs(s, t, ics),
+  }
+}
+
+function dayView(
+  cal: YearCalendar,
+  d: CalDay,
+  t: YearCalendarText['days'][number],
+  stretchTitle: (ref: string) => string | null,
+  lang: L,
+  ics: IcsCtx
+): ViewDay {
+  const Y = cal.targetYear
+  const inStretch = d.stretchRef ? cal.stretches.find((s) => s.ref === d.stretchRef) : undefined
+  const ctx: ViewDay['ctx'] =
+    d.kind === 'new' || d.kind === 'end' || !d.stretchRef || !d.tone
+      ? null
+      : inStretch
+        ? {
+            tone: inStretch.tone,
+            label: `${PILL[inStretch.tone][lang]} · ${stretchTitle(inStretch.ref) ?? ''}`.replace(
+              / · $/,
+              ''
+            ),
+            anchor: `yr-${inStretch.ref}`,
+          }
+        : { tone: 'call', label: CALL_SPAN_TITLE[lang], anchor: 'yr-yourcall' }
+  return {
+    ref: d.ref,
+    date: d.date,
+    kind: d.kind,
+    tile: viewTile(d.date, lang),
+    dateLong: viewDateLong(d.date, lang, Y),
+    dateShort: calDate(d.date, lang, Y),
+    timeLabel: d.time ? `${calClock(d.time, lang)} ${cal.tzLabel.abbr}` : null,
+    around: d.around,
+    title: t.title,
+    line: t.line,
+    whySaju: t.whySaju,
+    whySky: t.whySky,
+    tagsSaju: tagsOf(d.tags.saju, lang),
+    tagsSky: tagsOf(d.tags.sky, lang),
+    ctx,
+    note: d.note ? d.note[lang] : null,
+    ics: dayIcs(cal, d, t, ics),
+    top3: d.top3,
+  }
+}
+
+function shareOf(
+  cal: YearCalendar,
+  text: YearCalendarText,
+  lang: L,
+  seal: [string, string]
+): ShareCardData {
+  return {
+    header: pick(lang, `DESTINYPAL · 나의 ${cal.targetYear}`, `DESTINYPAL · MY ${cal.targetYear}`),
+    seal,
+    label: text.signature.label,
+    sub: cal.share.sub[lang],
+    count: cal.share.count[lang],
+    line: text.shareLine,
+    bars: cal.share.bars,
+    ticks: cal.share.ticks.map((t) => ({ label: t.label[lang], x: t.x })),
+    legend: { clear: pick(lang, '또렷', 'clear'), mixed: pick(lang, '섞임', 'mixed') },
+    footer: pick(
+      lang,
+      `이 카드엔 생년월일이 없어요 · destinypal.com/${cal.targetYear}`,
+      `No birth date on this card · destinypal.com/${cal.targetYear}`
+    ),
+    icon: { saju: cal.share.icon.saju, chart: cal.share.icon.chart },
+  }
+}
+
+export interface YearCalendarViewInput {
+  calendar: YearCalendar
+  /** 저장된 글. null(다른 언어로 쓰였거나 없음)이면 전부 결정론 템플릿. */
+  text: YearCalendarText | null
+  lang: L
+  /** 파일 일정 UID 의 앞부분 — 리포트 id(출생 값이 아닌 불투명 id). */
+  uidBase: string
+}
+
+/** 저장된 v3 리포트 → 화면 모델. */
+export function buildYearCalendarView({
+  calendar: cal,
+  text: written,
+  lang,
+  uidBase,
+}: YearCalendarViewInput): YearCalendarView {
+  const Y = cal.targetYear
+  const chrome = chromeOf(cal, lang)
+  let tpl: YearCalendarText | null = null
+  const template = () => (tpl ??= templateYearCalendarText(cal, lang))
+  const text = written ?? template()
+  const ics: IcsCtx = { uidBase, year: Y, lang }
+
+  const stretchText = new Map(
+    cal.stretches.map((s) => [
+      s.ref,
+      byRef(text.stretches, s.ref, () =>
+        byRef(template().stretches, s.ref, () => template().stretches[0])
+      ),
+    ])
+  )
+  const dayText = new Map(
+    cal.days.map((d) => [d.ref, byRef(text.days, d.ref, () => templateDay(cal, d, lang))])
+  )
+  const stretches = cal.stretches.map((s) =>
+    stretchView(cal, s, stretchText.get(s.ref)!, dayText, lang, ics)
+  )
+  const titleOfStretch = (ref: string) => stretchText.get(ref)?.title ?? null
+  const days: Record<string, ViewDay> = {}
+  for (const d of cal.days)
+    days[d.ref] = dayView(cal, d, dayText.get(d.ref)!, titleOfStretch, lang, ics)
+  const order = cal.days.map((d) => d.ref)
+
+  const yc = text.yourCall ?? (cal.calls.length ? template().yourCall : null)
+  const yourCall: ViewYourCall | null =
+    cal.calls.length && yc
+      ? {
+          title: yc.title,
+          line: yc.line,
+          do: yc.do,
+          whySaju: yc.whySaju,
+          whySky: yc.whySky,
+          tagsSaju: cal.calls.map((c) => c.tags.saju[0]?.[lang]).filter((x): x is string => !!x),
+          tagsSky: cal.calls.flatMap((c) => tagsOf(c.tags.sky, lang)),
+          countLabel:
+            lang === 'ko'
+              ? `${cal.calls.length}구간`
+              : `${cal.calls.length} ${cal.calls.length === 1 ? 'stretch' : 'stretches'}`,
+          spans: cal.calls.map((c) => ({
+            ref: c.ref,
+            from: c.from,
+            to: c.to,
+            rangeLabel: rangeLabel(c.from, c.to, lang, Y),
+            ics: callIcs(c, yc, ics),
+          })),
+        }
+      : null
+
+  const spans: ViewSpan[] = [
+    ...stretches.map((s) => ({
+      kind: 'stretch' as const,
+      ref: s.ref,
+      anchor: s.anchor,
+      tone: s.tone as ViewTone,
+      from: s.from,
+      to: s.to,
+      pill: s.pillShort,
+      title: s.title,
+      toLabel: calDate(s.to, lang, Y),
+    })),
+    ...cal.calls.map((c) => ({
+      kind: 'call' as const,
+      ref: c.ref,
+      anchor: 'yr-yourcall',
+      tone: 'call' as const,
+      from: c.from,
+      to: c.to,
+      pill: PILL.call[lang],
+      title: CALL_SPAN_TITLE[lang],
+      toLabel: calDate(c.to, lang, Y),
+    })),
+  ].sort((a, b) => a.from.localeCompare(b.from))
+
+  const months: ViewMonth[] = cal.months.map((m, i) => {
+    const cells = cellsOf(cal, m, lang, (_d, tone) => tone, {
+      marks: 'all',
+      refs: true,
+      titleOf: (ref) => days[ref]?.title ?? null,
+    })
+    const first = m.days[0].date
+    const last = m.days[m.days.length - 1].date
+    const items: Array<[string, ViewMonthItem]> = []
+    for (const s of stretches)
+      if (s.from <= last && s.to >= first)
+        items.push([
+          s.from,
+          {
+            kind: 'stretch',
+            key: s.ref,
+            anchor: s.anchor,
+            tone: s.tone,
+            pill: s.pillShort,
+            title: s.title,
+            fromLabel: calDate(s.from, lang, Y),
+            toLabel: calDate(s.to, lang, Y),
+          },
+        ])
+    for (const c of cal.calls)
+      if (c.from <= last && c.to >= first)
+        items.push([
+          c.from,
+          {
+            kind: 'call',
+            key: c.ref,
+            anchor: 'yr-yourcall',
+            pill: PILL.call[lang],
+            title: CALL_SPAN_TITLE[lang],
+            fromLabel: calDate(c.from, lang, Y),
+            toLabel: calDate(c.to, lang, Y),
+          },
+        ])
+    for (const ref of m.dayRefs) {
+      const d = days[ref]
+      if (d)
+        items.push([
+          d.date,
+          { kind: 'day', key: ref, ref, tile: d.tile, title: d.title, line: d.line },
+        ])
+    }
+    items.sort((a, b) => a[0].localeCompare(b[0]))
+    const mt = text.months[m.key] ?? template().months[m.key] ?? { line: '', try: '' }
+    return {
+      ...monthShell(cal, m, i, lang, cells),
+      line: mt.line,
+      try: mt.try,
+      saju: sajuLine(cal, m, lang),
+      items: items.map((x) => x[1]),
+    }
+  })
+
+  const carryChips = text.carry.chips.flatMap((ch) => {
+    const ss = cal.stretches
+      .filter((s) => ch.refs.includes(s.ref))
+      .sort((a, b) => a.from.localeCompare(b.from))
+    if (!ss.length) return []
+    return [
+      {
+        label: ch.label,
+        range: rangeLabel(ss[0].from, ss[ss.length - 1].to, lang, Y),
+        tone: ss.every((s) => s.tone === 'clear') ? ('clear' as const) : ('mixed' as const),
+      },
+    ]
+  })
+
+  const top3 = cal.top3.flatMap((ref) => {
+    const s = cal.stretches.find((x) => x.ref === ref)
+    return s?.peakRef && days[s.peakRef] ? [{ ref: s.peakRef, tone: s.tone }] : []
+  })
+
+  const main = yearCalendarMainSize(
+    { ...text, stretches: [...stretchText.values()] } as YearCalendarText,
+    cal,
+    lang
+  )
+  const allFiles = [
+    ...order.map((r) => days[r].ics).filter((x): x is IcsEvent => !!x),
+    ...stretches.map((s) => s.ics),
+    ...(yourCall?.spans.map((s) => s.ics) ?? []),
+  ]
+
+  return {
+    ...chrome,
+    yearRangeLabel: cal.yearRange.label[lang],
+    headline: splitHeadline(text.headline),
+    sentences: text.sentences,
+    counts: {
+      stretches: cal.counts.stretches,
+      calls: cal.counts.calls,
+      days: cal.counts.days,
+      top3: top3.length,
+      daysInFiles: cal.counts.daysInFiles,
+      stretchesInFiles: cal.counts.stretchesInFiles,
+    },
+    readMinutes: Math.max(1, Math.round(main / (lang === 'ko' ? 500 : 200))),
+    stretches,
+    yourCall,
+    carry: { line: text.carry.line, chips: carryChips },
+    top3,
+    days,
+    order,
+    spans,
+    months,
+    unknown: cal.unknown
+      ? {
+          title: cal.unknown.title[lang],
+          items: cal.unknown.items.map((x) => ({ text: x.text[lang], tags: x.tags })),
+          tail: cal.unknown.tail[lang],
+        }
+      : null,
+    signature: {
+      label: text.signature.label,
+      line: text.signature.line,
+      extra: text.signature.extra ?? null,
+      why: text.signature.why,
+      tags: tagsOf(cal.signature.tags, lang),
+    },
+    share: shareOf(cal, text, lang, chrome.seal),
+    closing: text.closing,
+    files: {
+      all: allFiles,
+      name: `destinypal-${Y}.ics`,
+      stamp: `${cal.asOf.replace(/-/g, '')}T000000Z`,
+      birthdayLeftOut: cal.days.some((d) => !d.inFiles),
+    },
+  }
+}
+
+// ── 미리보기 ──
+
+/** /2027 무료 미리보기 — 엔진 달력 + 템플릿 글(모델 호출 없음). */
+export function buildYearPreviewView(cal: YearCalendar, lang: L): YearPreviewView {
+  const Y = cal.targetYear
+  const chrome = chromeOf(cal, lang)
+  const tpl = templateYearCalendarText(cal, lang)
+  const ics: IcsCtx = { uidBase: 'preview', year: Y, lang }
+  const first = cal.stretches[0] ?? null
+  const ip = cal.clocks.ipchun
+  const nx = cal.clocks.nextIpchun
+  const span = Math.max(
+    1,
+    (Date.parse(`${nx.date}T00:00:00Z`) - Date.parse(`${ip.date}T00:00:00Z`)) / 86_400_000
+  )
+  const pos = (d: string) =>
+    ((Date.parse(`${d}T00:00:00Z`) - Date.parse(`${ip.date}T00:00:00Z`)) / 86_400_000 / span) * 100
+  const round2 = (n: number) => Math.round(n * 100) / 100
+  const blocks = cal.stretches.map((s) => ({
+    left: round2(pos(s.from)),
+    width: round2(Math.max(1.2, pos(addDays(s.to, 1)) - pos(s.from))),
+    free: !!first && s.ref === first.ref,
+  }))
+  const ticks: string[] = []
+  for (let i = 0; i <= 12; i += 2) {
+    const mo = ((parts(ip.date)[1] - 1 + i) % 12) + 1
+    ticks.push(lang === 'ko' ? `${mo}월` : MON_EN[mo - 1])
+  }
+
+  const freeTone = (date: string, tone: ViewTone | null): CellTone | null => {
+    if (!tone || tone === 'call') return null
+    const s = cal.stretches.find((x) => x.from <= date && date <= x.to)
+    if (!s) return null
+    return first && s.ref === first.ref ? s.tone : 'lockd'
+  }
+  const lockedMonth = (m: CalMonth, i: number): ViewMonth => ({
+    ...monthShell(
+      cal,
+      m,
+      i,
+      lang,
+      cellsOf(cal, m, lang, freeTone, { marks: 'turns', refs: false, titleOf: () => null })
+    ),
+    line: '',
+    try: '',
+    saju: [],
+    items: [],
+  })
+  const febIdx = cal.months.findIndex((m) => m.key === ip.date.slice(0, 7))
+
+  const days: Record<string, ViewDay> = {}
+  let firstView: ViewStretch | null = null
+  if (first) {
+    const t = tpl.stretches.find((x) => x.ref === first.ref)!
+    const peak = first.peakRef ? cal.days.find((d) => d.ref === first.peakRef) : undefined
+    const titles = new Map<string, { title: string }>()
+    if (peak) {
+      const pt = templateDay(cal, peak, lang)
+      titles.set(peak.ref, pt)
+      days[peak.ref] = dayView(cal, peak, pt, () => t.title, lang, ics)
+    }
+    firstView = stretchView(cal, first, t, titles, lang, ics)
+  }
+  const sig = tpl.signature
+
+  return {
+    ...chrome,
+    count: cal.counts.stretches,
+    strip: { blocks, ticks },
+    signature: { label: sig.label, line: sig.line, extra: sig.extra ?? null },
+    newYear: {
+      dateLong: dowShort(ip.date, lang, Y),
+      time: calClock(ip.time, lang),
+      koreaDate: ip.korea.date !== ip.date ? calDate(ip.korea.date, lang, Y) : null,
+      lunarNewYear: cal.clocks.lunarNewYear ? calDate(cal.clocks.lunarNewYear, lang, Y) : null,
+      seollal: cal.clocks.seollal ? calDate(cal.clocks.seollal, lang, Y) : null,
+    },
+    feb: febIdx >= 0 ? lockedMonth(cal.months[febIdx], febIdx) : null,
+    first: firstView,
+    days,
+    locked: cal.months
+      .map((m, i) => ({ m, i }))
+      .filter(({ i }) => i >= Math.max(1, febIdx) && i < Math.max(1, febIdx) + 8)
+      .map(({ m, i }) => lockedMonth(m, i)),
+    counts: {
+      more: Math.max(0, cal.counts.stretches - 1),
+      calls: cal.counts.calls,
+      days: cal.counts.days,
+    },
+    stamp: `${cal.asOf.replace(/-/g, '')}T000000Z`,
+  }
+}

@@ -1,6 +1,6 @@
 'use client'
 
-/* /2027 — "Unlock the full 2027 report — N credits" 버튼과 구매 직후 스트리밍 미리보기.
+/* /2027 — 구매 카드("Unlock for N credits", 산 뒤 받는 것 목록)와 구매 직후 스트리밍 미리보기.
    - 비로그인 → 기존 로그인 모달(돌아올 곳 = 지금 이 미리보기 URL).
    - 잔액 부족(402) → apiFetch 가 기존 크레딧 모달을 띄운다(여기선 한 줄 안내만).
    - 멱등 키는 같은 출생 입력이면 탭 세션 동안 같은 값 — 두 번 눌러도, 새로고침 뒤 다시 눌러도
@@ -19,7 +19,8 @@ import { useLoginModal } from '@/contexts/LoginModalContext'
 import ReportMarkdown from '@/components/yearReport/ReportMarkdown'
 import { previewYearReportStream } from '@/lib/destiny/yearReport/streamPreview'
 import type { YearReportBirthBody } from '@/lib/destiny/yearReport/input'
-import styles from './year.module.css'
+import { IconCheck } from '@/components/yearReport/ui'
+import styles from '@/components/yearReport/yearCalendar.module.css'
 
 type Lang = 'ko' | 'en'
 type Phase =
@@ -69,15 +70,15 @@ export default function UnlockYearReport({
   lang,
   price,
   year,
-  lengthLabel,
+  inside,
   birth,
   viewerTz,
 }: {
   lang: Lang
   price: number
   year: number
-  /** 본문 분량 숫자('400' / '1,100') — config 의 YEAR_REPORT_LENGTH(프롬프트 · 검사와 같은 값). */
-  lengthLabel: string
+  /** 산 뒤 받는 것 — 엔진 개수로 만든 목록(미리보기 페이지가 넘긴다). */
+  inside: string[]
   birth: YearReportBirthBody
   viewerTz: string | null
 }) {
@@ -235,42 +236,34 @@ export default function UnlockYearReport({
   const working = phase.k === 'working' || phase.k === 'writing'
 
   return (
-    <section className={styles.cta} aria-live="polite">
-      <button type="button" className={styles.ctaButton} onClick={unlock} disabled={working}>
-        {working
-          ? L('리포트를 쓰는 중…', 'Writing your report…')
-          : L(
-              `${year} 전체 리포트 열기 — ${price}크레딧`,
-              `Unlock the full ${year} report — ${price} credits`
-            )}
-      </button>
-      <ul className={styles.ctaList}>
-        <li>
-          {L(
-            `사주의 달과 나의 하늘을 한 달력에 — 두 읽기가 만나는 구간, 동그라미 칠 날, 달마다 한 줄. 본문은 내 명식으로 쓴 약 ${lengthLabel}자.`,
-            `Your saju months and your personal sky on one calendar: the stretches where the two meet, the days worth circling, and a line for every month. The main read is about ${lengthLabel} words, written from your own chart.`
-          )}
-        </li>
-        <li>
-          {L(
-            '한 번 구매. 계정에 보관돼요 — 이 페이지나 /year-report 에서 언제든 다시 열고 인쇄할 수 있어요. 같은 출생 정보로 이미 산 리포트는 다시 차감 없이 열려요.',
-            'One-time purchase, saved to your account — reopen or print it any time from this page or from /year-report. If you already bought it for this birth profile, it opens without a second charge.'
-          )}
-        </li>
-        <li>
-          {L(
-            '리포트를 끝까지 쓰지 못하면 크레딧은 자동으로 돌려드려요.',
-            'If the report can’t be finished, the credits are returned automatically.'
-          )}
-        </li>
+    <section className={styles.pay} aria-live="polite" aria-labelledby="yr-pay">
+      <h2 id="yr-pay">{L(`나의 ${year} 달력 전체 받기`, `Get your whole ${year} calendar`)}</h2>
+      <ul>
+        {inside.map((x) => (
+          <li key={x}>
+            <IconCheck />
+            <span>{x}</span>
+          </li>
+        ))}
       </ul>
-      {phase.k === 'note' && <p className={styles.note}>{phase.text}</p>}
+      <button type="button" className={styles.payBtn} onClick={unlock} disabled={working}>
+        {working
+          ? L('달력을 만드는 중…', 'Making your calendar…')
+          : L(`${price}크레딧으로 열기`, `Unlock for ${price} credits`)}
+      </button>
+      <p className={styles.fine}>
+        {L(
+          '한 번 결제, 구독 없음. 계정에 보관돼 언제든 다시 열 수 있어요. 끝까지 만들지 못하면 크레딧은 자동으로 돌려드려요.',
+          'One time. No subscription. Saved to your account to reopen any time. If it can’t be finished, the credits go back automatically.'
+        )}
+      </p>
+      {phase.k === 'note' && <p className={styles.payNote}>{phase.text}</p>}
       {phase.k === 'writing' && (
-        <div className={styles.streamBox}>
-          <p className={styles.streamHint}>
+        <div className={styles.stream}>
+          <p>
             {L(
-              '지금 쓰고 있어요. 끝나면 보관된 리포트로 옮겨요 — 창을 닫아도 계속 써서 저장해요.',
-              'It’s being written now. When it’s done you’ll move to your saved report — if you close this tab, it keeps writing and saves.'
+              '지금 쓰고 있어요. 끝나면 보관된 달력으로 옮겨요 — 창을 닫아도 계속 써서 저장해요.',
+              'It’s being written now. When it’s done you’ll move to your saved calendar — if you close this tab, it keeps writing and saves.'
             )}
           </p>
           <StreamProgress text={phase.text} lang={lang} />
@@ -280,20 +273,16 @@ export default function UnlockYearReport({
   )
 }
 
-/** 쓰는 중 미리보기 — JSON 이면 다 쓰인 제목·한 줄과 단어 수, 아니면 원문 그대로. */
+/** 쓰는 중 미리보기 — JSON 이면 다 쓰인 머리 한 줄 · 첫 문장과 단어 수, 아니면 원문 그대로. */
 function StreamProgress({ text, lang }: { text: string; lang: Lang }) {
   if (!text) return null
   const p = previewYearReportStream(text)
   if (!p.json) return <ReportMarkdown content={text} />
   return (
     <div>
-      {p.title ? <h2>{p.title}</h2> : null}
-      {p.oneLine ? (
-        <p>
-          <em>{p.oneLine}</em>
-        </p>
-      ) : null}
-      <p className={styles.streamHint}>
+      {p.title ? <b>{p.title}</b> : null}
+      {p.oneLine ? <p>{p.oneLine}</p> : null}
+      <p>
         {lang === 'ko'
           ? `지금까지 약 ${p.words.toLocaleString('en-US')}단어`
           : `About ${p.words.toLocaleString('en-US')} words so far`}

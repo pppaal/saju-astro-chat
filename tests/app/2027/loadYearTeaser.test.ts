@@ -4,7 +4,7 @@
  *
  * @vitest-environment node
  */
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
@@ -98,9 +98,14 @@ describe('loadYearTeaser', () => {
   it('query birth + New York viewer → dates in ET, purchase body without name/place, no model, no charge', async () => {
     const r = await loadYearTeaser({ ...Q, vtz: 'America/New_York' }, NOW)
     if (r.kind !== 'ok') throw new Error(`expected ok, got ${r.kind}`)
-    expect(r.teaser.start).toMatchObject({ date: '2027-02-03', time: '20:46', dateLabel: 'Feb 3' })
-    expect(r.teaser.datesTz).toBe('America/New_York')
-    expect(r.teaser.months).toHaveLength(3)
+    expect(r.preview.newYear).toMatchObject({ dateLong: 'Wednesday, Feb 3', time: '8:46 PM' })
+    expect(r.tz).toBe('America/New_York')
+    expect(r.preview.tzName).toBe('Eastern time')
+    expect(r.serverToday).toBe('2027-01-20')
+    expect(r.preview.year).toBe(2027)
+    // 첫 구간만 글과 함께 — 나머지는 개수 · 회색 칸으로만.
+    expect(r.preview.count).toBe(r.preview.counts.more + 1)
+    if (r.preview.first) expect(r.preview.first.title.length).toBeGreaterThan(0)
     expect(r.viewerTz).toBe('America/New_York')
     expect(r.birth).toEqual({
       birthDate: '1994-03-12',
@@ -121,9 +126,8 @@ describe('loadYearTeaser', () => {
     const r = await loadYearTeaser({ ...Q, vtz: 'unknown' }, NOW)
     if (r.kind !== 'ok') throw new Error(`expected ok, got ${r.kind}`)
     expect(r.viewerTz).toBeNull()
-    expect(r.teaser.datesTz).toBe('America/Chicago')
-    expect(r.teaser.start.date).toBe('2027-02-03')
-    expect(r.teaser.start.time).toBe('19:46')
+    expect(r.tz).toBe('America/Chicago')
+    expect(r.preview.newYear).toMatchObject({ dateLong: 'Wednesday, Feb 3', time: '7:46 PM' })
   })
 
   it('signed-in profile birth (time unknown, city unknown) → ok; body keeps the unknown flags', async () => {
@@ -152,8 +156,7 @@ describe('loadYearTeaser', () => {
       timezone: 'America/New_York',
       birthCityUnknown: true,
     })
-    expect(r.teaser.timeUnknown).toBe(true)
-    expect(r.teaser.start).toMatchObject({ date: '2027-02-03', time: '17:46' })
+    expect(r.preview.newYear).toMatchObject({ dateLong: 'Wednesday, Feb 3', time: '5:46 PM' })
     expect(llm).not.toHaveBeenCalled()
     expect(charge).not.toHaveBeenCalled()
   })
@@ -192,6 +195,9 @@ describe('/2027 page files never reach the model or the credit ledger', () => {
     'src/app/2027/ViewerTzBridge.tsx',
     'src/app/2027/UnlockYearReport.tsx',
     'src/lib/destiny/yearReport/teaser.ts',
+    'src/lib/destiny/yearReport/calendarView.ts',
+    'src/lib/destiny/yearReport/calendarViewTypes.ts',
+    'src/components/yearReport/YearPreview.tsx',
   ]
   for (const f of files) {
     it(`${f}: no LLM / credit imports`, () => {
@@ -209,7 +215,11 @@ describe('/2027 page files never reach the model or the credit ledger', () => {
       'src/app/year-report/[id]/ReportClientBits.tsx',
       'src/lib/destiny/yearReport/teaser.ts',
       'src/lib/destiny/yearReport/share.ts',
+      'src/lib/destiny/yearReport/calendarView.ts',
       'src/lib/prompts/yearReportPrompt.ts',
+      ...readdirSync(join(process.cwd(), 'src/components/yearReport')).map(
+        (n) => `src/components/yearReport/${n}`
+      ),
     ]
     for (const f of copyFiles) {
       const code = readFileSync(join(process.cwd(), f), 'utf-8')
