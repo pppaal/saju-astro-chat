@@ -1,7 +1,12 @@
 /**
  * 'Smoother hours' — 그날 시진(2시간 창) 가운데 엔진이 + 로 본 칸만, 깨어 있는 시간
  * (07:00–22:00 에 시작)에서, 이어지는 칸은 합쳐 최대 두 구간. 두 칸이 안 되면 보여 주지 않는다
- * (한 칸짜리 줄은 흔해서 정보가 없다). 출생시각을 모르면 시주가 없으니 null.
+ * (한 칸짜리 줄은 흔해서 정보가 없다).
+ *
+ * 출생시각을 몰라도 시진 칸의 부호는 본명 용신에서 나온다(시주가 아니라). 그래서 도움 되는
+ * 오행(주용신)이 모든 출생 시각에서 같을 때(natalBalanceStability)는 그대로 보이고(mode 'show'),
+ * 시각에 따라 바뀌면 보이지 않는다(mode 'dependsOnHour' → null, 화면이 'Depends on your birth
+ * hour' 를 쓴다). 시각을 알면 늘 'show'.
  *
  * 규칙은 하루 화면의 시간대 줄(buildHourCrossings: tone good = polarity > 0)과 같다 — 같은 월
  * 셀의 같은 시진 신호(엔진이 evidence 를 비운 월 셀에도 창 필드를 남긴다, v21)에서 읽는다.
@@ -68,13 +73,16 @@ export function smootherHourBlocks(signals: readonly ActiveSignal[]): Array<[str
   return merged.slice(0, 2)
 }
 
+/** 'show' — 보인다 · 'dependsOnHour' — 출생시각 미상이고 도움 되는 오행이 시각에 기댄다. */
+export type SmootherHoursMode = 'show' | 'dependsOnHour'
+
 /** 화면 문자열 — '7:30 am – 11:30 am and 3:30 pm – 5:30 pm'. 없으면 null. */
 export function smootherHours(
   signals: readonly ActiveSignal[],
-  timeUnknown: boolean,
+  mode: SmootherHoursMode,
   locale: AppLocale
 ): string | null {
-  if (timeUnknown) return null
+  if (mode === 'dependsOnHour') return null
   const blocks = smootherHourBlocks(signals)
   if (!blocks.length) return null
   const and = locale === 'ko' ? ', ' : ' and '

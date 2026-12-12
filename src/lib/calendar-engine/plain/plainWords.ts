@@ -9,7 +9,7 @@
  * 로케일은 호출부가 enabledLocale() 로 정한 값을 넘긴다(plainFor 참고) — 이 모듈은 고르지 않는다.
  */
 import type { AppLocale } from '@/i18n/localeSwitch'
-import type { ActivityGroup, DayKind } from './plainTypes'
+import type { ActivityGroup, DayKind, PlainEvidence, ReasonTag } from './plainTypes'
 
 type Pair = { ko: string; en: string }
 
@@ -88,7 +88,13 @@ const UI = {
   daysAfter: { en: 'The days after', ko: '그다음 날들' },
   tip: { en: 'Tip:', ko: '한 끗:' },
   smootherHours: { en: 'Smoother hours', ko: '수월한 시간' },
-  hoursHidden: { en: 'Hidden: needs a birth time', ko: '출생 시각이 있어야 보여요' },
+  // 출생시각 미상 + 도움 되는 오행이 시각에 따라 바뀐다 — 시간을 '숨긴' 게 아니라 정할 수 없다.
+  hoursDepends: { en: 'Depends on your birth hour', ko: '출생 시각에 따라 달라요' },
+  addIt: { en: 'Add it', ko: '추가하기' },
+  hoursStableNote: {
+    en: 'Your helpful element comes out the same at every birth hour, so these hours hold without your birth time.',
+    ko: '도움 되는 오행이 어느 출생 시각이든 같아서, 출생 시각 없이도 이 시간은 그대로예요.',
+  },
   onCalendar: { en: 'On the calendar', ko: '달력 메모' },
   nextGoodDay: { en: 'Next good day', ko: '다음 좋은 날' },
   nextGoodFromToday: { en: 'Next good day from today', ko: '오늘부터 다음 좋은 날' },
@@ -104,11 +110,53 @@ const UI = {
     en: 'Calendar file saved. Open it to add the note.',
     ko: '캘린더 파일을 저장했어요. 열면 메모가 들어가요.',
   },
+  // ── 'Why this mark' 카드(한 줄 바로 아래) ──
+  evKick: { en: 'Why this mark', ko: '이 표시의 이유' },
+  evLifts: { en: 'Lifts', ko: '올림' },
+  evPulls: { en: 'Pulls', ko: '내림' },
+  evFromSaju: { en: 'From your saju', ko: '내 사주에서' },
+  evFromAstro: { en: 'From astrology (the planets)', ko: '점성에서(행성)' },
+  evNoAstro: {
+    en: 'Nothing from astrology counted that day',
+    ko: '그날 점성은 점수에 들지 않았어요',
+  },
+  evNotInMark: { en: 'Not in the mark', ko: '표시에 안 들어감' },
+  evNoAstroSmall: {
+    en: 'Its contacts with your chart were too small to move the mark.',
+    ko: '내 차트와의 접촉이 너무 작아 표시를 움직이지 못했어요.',
+  },
+  evNoAstroNone: {
+    en: 'No planet touched your chart closely enough.',
+    ko: '내 차트에 충분히 가까이 닿은 행성이 없었어요.',
+  },
+  evShowDetails: { en: 'Show chart details', ko: '차트 자세히 보기' },
+  // ── 'Why this day?' 접힘 — 날마다 같은 순서 ──
   whyTitle: { en: 'Why this day?', ko: '왜 이런 날일까요?' },
-  whyCross: { en: 'Saju and astrology today', ko: '오늘의 사주와 점성' },
-  whyCrossSaju: { en: 'Your saju today', ko: '오늘의 내 사주' },
-  whyGrade: { en: 'How this day was graded', ko: '이날 등급을 매긴 방식' },
-  whyTheme: { en: 'Your saju (Korean birth chart) today', ko: '오늘의 내 사주' },
+  whyYou: { en: 'Your chart in plain words', ko: '쉬운 말로 본 내 차트' },
+  tuFoldLine: {
+    en: "No birth time: we read 3 of your 4 saju pillars, and this day leaves out your rising sign, houses and the Moon's exact spot.",
+    ko: '출생 시각이 없어요: 사주 네 기둥 중 셋을 읽고, 이날 읽기에서 상승궁 · 하우스 · 달의 정확한 자리는 빠져요.',
+  },
+  whySetMark: { en: 'What set the mark', ko: '표시를 정한 것' },
+  whySetMarkNote: {
+    en: 'The 8 strongest signals of the day, grouped when they say the same thing. Lifts push the mark up, pulls push it down. The bars use the same scale every day.',
+    ko: '그날 가장 강한 신호 8개를, 같은 말을 하면 묶었어요. 올림은 표시를 올리고, 내림은 내려요. 막대는 매일 같은 기준이에요.',
+  },
+  scalePulls: { en: '← pulls', ko: '← 내림' },
+  scaleLifts: { en: 'lifts →', ko: '올림 →' },
+  whyNoAstroTop8: {
+    en: 'Nothing from astrology made the top 8 that day.',
+    ko: '그날 점성은 상위 8 안에 들지 않았어요.',
+  },
+  whyAlso: { en: 'Also in the planets (not counted)', ko: '행성에서 더(점수엔 안 듦)' },
+  whyAlsoNote: {
+    en: 'Exact contacts that day that were too small to change the mark.',
+    ko: '그날 정확히 맞았지만 표시를 바꾸기엔 작았던 접촉이에요.',
+  },
+  whyAgree: { en: 'Do they agree?', ko: '둘이 같은 쪽을 가리키나요?' },
+  whyGrade: { en: 'How the mark was set', ko: '표시를 매긴 방식' },
+  shareLabel: { en: 'Saju and astrology:', ko: '사주와 점성:' },
+  howDecides: { en: 'How the calendar decides', ko: '달력이 정하는 방식' },
   whyBackground: { en: 'In the background', ko: '배경' },
   whyNotes: { en: 'Calendar notes', ko: '달력 메모' },
   howMarks: { en: 'How the marks work', ko: '표시를 읽는 법' },
@@ -117,8 +165,8 @@ const UI = {
     ko: '하루는 정해진 규칙으로 읽어요. 같은 출생 정보면 늘 같은 달력이 나와요. 표시는 그날이 어느 쪽으로 기우는지일 뿐, 일어날 일을 말하지 않아요.',
   },
   hoursNote: {
-    en: 'Smoother hours follow the saju hour cycle, which repeats every 5 days.',
-    ko: '수월한 시간은 사주의 시간 주기를 따라서, 5일마다 되풀이돼요.',
+    en: 'Smoother hours follow the saju two-hour cycle, which repeats every 5 days.',
+    ko: '수월한 시간은 사주의 두 시간 주기를 따라서, 5일마다 되풀이돼요.',
   },
   zoneDiffers: {
     en: 'Your device is on a different time zone, so a date here can be up to a day ahead of or behind yours.',
@@ -131,8 +179,6 @@ const UI = {
     en: 'A reading is a tendency, not a promise.',
     ko: '읽기는 경향이지 약속이 아니에요.',
   },
-  leanBright: { en: 'Leans to the brighter side.', ko: '밝은 쪽으로 조금 기울어요.' },
-  leanSlow: { en: 'Leans to the slower side.', ko: '느린 쪽으로 조금 기울어요.' },
   bestDaysSub: { en: 'good days', ko: '좋은 날' },
   findGoodDay: { en: 'Find a good day for…', ko: '이런 일에 좋은 날 찾기…' },
   findNote: {
@@ -151,15 +197,25 @@ const UI = {
     ko: '달 시각과 공휴일은 공개된 달력 날짜이지 읽기가 아니에요.',
   },
   backgroundNote: {
-    en: "These stay the same for weeks at a time or longer, so they don't make one day better than another.",
+    en: "These stay the same for weeks or longer, so they don't make one day better than another.",
     ko: '이 줄들은 몇 주 이상 그대로라서, 어느 하루를 더 좋게 만들지는 않아요.',
   },
   biggerPicture: { en: 'Your bigger picture', ko: '내 인생 흐름 보기' },
-  timeUnknownTitle: { en: 'No birth time.', ko: '출생 시각이 없어요.' },
-  timeUnknownText: {
-    en: 'The calendar still reads every day from the birth date and place. It leaves out what needs the time: the smoother hours of each day, the rising sign and houses on the astrology side, and the hour pillar on the saju side. Days can read a little less sharply.',
-    ko: '달력은 출생 날짜와 장소로 매일을 읽어요. 시각이 필요한 것은 빼요: 하루의 수월한 시간, 점성의 상승궁과 하우스, 사주의 시주. 하루 읽기가 조금 덜 또렷할 수 있어요.',
+  // 출생시각 미상 — 페이지에 차분한 메모 하나(시트마다 상자를 달지 않는다, cal4 plan §5).
+  // 시각이 없다고 날이 나빠지지 않는다 — 덜 정확할 뿐이라고만 말한다.
+  tuNoteTitle: {
+    en: 'No birth time? Your calendar still works.',
+    ko: '출생 시각이 없어도 달력은 그대로 쓸 수 있어요.',
   },
+  tuNoteText: {
+    en: "We read each day from your birth date and place: 3 of your 4 saju pillars, and where the planets were on your birthday. What needs the exact clock is left out: your rising sign, houses, the Moon's exact spot and your saju hour pillar. A few days could move one step (say, Good to Uneven) once you add your time.",
+    ko: '출생 날짜와 장소로 매일을 읽어요: 사주 네 기둥 중 셋, 그리고 태어난 날의 행성 자리. 정확한 시각이 필요한 것은 빼요: 상승궁, 하우스, 달의 정확한 자리, 사주의 시주. 시각을 넣으면 며칠은 한 단계(예: 좋음에서 들쭉날쭉으로) 바뀔 수 있어요.',
+  },
+  tuNoteUnstable: {
+    en: "Your chart's balance depends on your birth hour, so treat the marks as a rough guide until you add your time.",
+    ko: '내 차트의 균형이 출생 시각에 따라 달라서, 시각을 넣기 전까지는 표시를 대략적인 안내로 봐 주세요.',
+  },
+  addBirthTime: { en: 'Add your birth time', ko: '출생 시각 추가하기' },
   howItWorks: {
     en: 'How this works: DestinyPal reads your saju (Korean four pillars) and your astrology chart for each day with a fixed set of rules, then compares every day with your other days in the same month. So every month has good days and take-it-easy days. A reading is a tendency, not a promise.',
     ko: '읽는 방식: DestinyPal 은 정해진 규칙으로 매일의 사주(네 기둥)와 점성 차트를 읽고, 같은 달의 다른 날과 비교해요. 그래서 어느 달이든 좋은 날과 쉬어 갈 날이 있어요. 읽기는 경향이지 약속이 아니에요.',
@@ -173,6 +229,162 @@ const UI = {
 } as const satisfies Record<string, Pair>
 
 export type UiKey = keyof typeof UI
+
+// ── 'Why this mark' 카드 ─────────────────────────────────────────────
+const TAG_SIZE: Readonly<Record<'big' | 'medium' | 'small', Pair>> = {
+  big: { en: 'Big', ko: '큰' },
+  medium: { en: 'Medium', ko: '중간' },
+  small: { en: 'Small', ko: '작은' },
+}
+/** 'Big lift' · 'Small pull' · 'Lift and pull' — 크기 띠는 고정(매일 같은 기준). */
+export function tagWords(t: ReasonTag, locale: AppLocale): string {
+  if (t.dir === 'mix' || !t.size) return locale === 'ko' ? '올림과 내림' : 'Lift and pull'
+  const dir =
+    t.dir === 'lift' ? (locale === 'ko' ? '올림' : 'lift') : locale === 'ko' ? '내림' : 'pull'
+  return `${TAG_SIZE[t.size][locale]} ${dir}`
+}
+
+const VERDICT: Readonly<Record<PlainEvidence['verdict'], Pair>> = {
+  lifts: {
+    en: 'More lifted the day than pulled it down.',
+    ko: '끌어내린 것보다 끌어올린 게 많았어요.',
+  },
+  pulls: {
+    en: 'More pulled the day down than lifted it.',
+    ko: '끌어올린 것보다 끌어내린 게 많았어요.',
+  },
+  even: { en: 'Lifts and pulls came out about even.', ko: '올림과 내림이 거의 비슷했어요.' },
+  swing: {
+    en: 'Big lifts and big pulls both showed up, so the day can swing.',
+    ko: '큰 올림과 큰 내림이 함께 있어서, 하루가 오르내릴 수 있어요.',
+  },
+  swingSmall: {
+    en: 'Lifts and pulls both showed up, so the day can swing.',
+    ko: '올림과 내림이 함께 있어서, 하루가 오르내릴 수 있어요.',
+  },
+  liftsMid: {
+    en: 'More lifted the day than pulled it down, but not enough to stand out this month.',
+    ko: '끌어내린 것보다 끌어올린 게 많았지만, 이달에 두드러질 만큼은 아니었어요.',
+  },
+  pullsMid: {
+    en: 'More pulled the day down than lifted it, but not enough to stand out this month.',
+    ko: '끌어올린 것보다 끌어내린 게 많았지만, 이달에 두드러질 만큼은 아니었어요.',
+  },
+}
+const VERDICT_SUB: Readonly<Record<NonNullable<PlainEvidence['verdictSub']>, Pair>> = {
+  pullsBigger: { en: 'The pulls were a bit bigger.', ko: '내림이 조금 더 컸어요.' },
+  liftsBigger: { en: 'The lifts were a bit bigger.', ko: '올림이 조금 더 컸어요.' },
+}
+export function verdictWords(ev: Pick<PlainEvidence, 'verdict' | 'verdictSub'>, locale: AppLocale) {
+  return {
+    text: VERDICT[ev.verdict][locale],
+    sub: ev.verdictSub ? VERDICT_SUB[ev.verdictSub][locale] : null,
+  }
+}
+
+/**
+ * 'How the calendar decides' — 접힘의 링크가 여는 정적 페이지(/calendar/how)의 글. 문단은 굵게 쓸
+ * 앞부분(lead)과 나머지(text). 시간 기준은 지금 출생지(기준 전환은 cal4 plan §4 에서 이 글도 바꾼다).
+ */
+export interface HowSection {
+  title: Pair
+  items?: ReadonlyArray<{ lead: Pair; text: Pair }>
+  paras: readonly Pair[]
+}
+export const HOW_DECIDES: {
+  title: Pair
+  intro: Pair
+  back: Pair
+  sections: readonly HowSection[]
+} = {
+  title: { en: 'How the calendar decides', ko: '달력이 정하는 방식' },
+  intro: {
+    en: 'A fixed set of rules reads each day. The same birth details always give the same calendar. The writing on the sheet never changes the mark.',
+    ko: '정해진 규칙이 하루하루를 읽어요. 같은 출생 정보면 늘 같은 달력이 나와요. 시트의 글이 표시를 바꾸는 일은 없어요.',
+  },
+  back: { en: 'Back to the calendar', ko: '달력으로 돌아가기' },
+  sections: [
+    {
+      title: { en: 'What the marks mean', ko: '표시의 뜻' },
+      items: [
+        {
+          lead: { en: 'Good (sun):', ko: '좋음(해):' },
+          text: {
+            en: "more lifted the day than pulled it down. Best is the month's top day.",
+            ko: '끌어내린 것보다 끌어올린 게 많았어요. 최고는 그달의 가장 높은 날이에요.',
+          },
+        },
+        {
+          lead: { en: 'Uneven (sun and cloud):', ko: '들쭉날쭉(해와 구름):' },
+          text: {
+            en: 'lifts and pulls both showed up, so the day can swing.',
+            ko: '올림과 내림이 함께 있어서, 하루가 오르내릴 수 있어요.',
+          },
+        },
+        {
+          lead: { en: 'Ordinary (dash):', ko: '보통(줄):' },
+          text: {
+            en: 'lifts and pulls came out about even, or one side was bigger but not enough to stand out.',
+            ko: '올림과 내림이 거의 비슷했거나, 한쪽이 컸지만 두드러질 만큼은 아니었어요.',
+          },
+        },
+        {
+          lead: { en: 'Take it easy (cloud):', ko: '쉬어 가기(구름):' },
+          text: {
+            en: 'more pulled the day down than lifted it.',
+            ko: '끌어올린 것보다 끌어내린 게 많았어요.',
+          },
+        },
+      ],
+      paras: [
+        {
+          en: 'Every mark is compared with your other days in the same month, not with other people. Every month has better and slower days.',
+          ko: '표시는 다른 사람이 아니라 같은 달의 내 다른 날과 비교해요. 어느 달이든 좋은 날과 느린 날이 있어요.',
+        },
+      ],
+    },
+    {
+      title: { en: 'What counts', ko: '무엇을 세나요' },
+      paras: [
+        {
+          en: 'Each day, the 8 strongest signals set the mark. Lifts push it up, pulls push it down. A signal counts more when it is rare that month. Signals that say the same thing are shown together ("counted 4 ways"). At most one saju marker (such as a Helper day) counts per day.',
+          ko: '하루마다 가장 강한 신호 8개가 표시를 정해요. 올림은 표시를 올리고, 내림은 내려요. 그달에 드문 신호일수록 더 크게 쳐요. 같은 말을 하는 신호는 함께 보여요("4가지로 셌어요"). 사주 표시(예: 도움받는 날)는 하루에 하나까지만 세요.',
+        },
+        {
+          en: 'Size words on the sheet (Big, Medium and Small) come from fixed size bands, the same every day.',
+          ko: '시트의 크기 말(큰 · 중간 · 작은)은 매일 같은 고정 띠에서 나와요.',
+        },
+      ],
+    },
+    {
+      title: { en: 'Saju and astrology', ko: '사주와 점성' },
+      paras: [
+        {
+          en: "About 9 of 10 parts of a typical mark come from saju; astrology adds the rest. Each day's card shows that day's real share. Saju and astrology land on the same part of life on about 4 in 10 days, about as often as chance, so when they agree it describes the day; it isn't proof.",
+          ko: '보통 표시의 열에 아홉쯤은 사주에서 오고, 나머지를 점성이 더해요. 날마다 카드가 그날의 실제 몫을 보여 줘요. 사주와 점성이 삶의 같은 부분에 닿는 날은 열흘에 네 번쯤으로, 우연과 비슷해요. 그래서 둘이 맞으면 그날을 설명할 뿐, 증거는 아니에요.',
+        },
+      ],
+    },
+    {
+      title: { en: 'Time', ko: '시간' },
+      paras: [
+        {
+          en: "Days and hours follow the time where you were born, and your birth chart uses where you were born too. Without a birth time we read 3 of your 4 saju pillars and leave out your rising sign, houses and the Moon's exact spot.",
+          ko: '날짜와 시각은 태어난 곳의 시간을 따르고, 출생 차트도 태어난 곳을 써요. 출생 시각이 없으면 사주 네 기둥 중 셋을 읽고, 상승궁 · 하우스 · 달의 정확한 자리는 빼요.',
+        },
+      ],
+    },
+    {
+      title: { en: 'What it never does', ko: '하지 않는 일' },
+      paras: [
+        {
+          en: "It doesn't make calls about money, health, legal matters or safety. A mark is a tendency, not a prediction.",
+          ko: '돈 · 건강 · 법 · 안전에 대해서는 판단하지 않아요. 표시는 경향이지 예언이 아니에요.',
+        },
+      ],
+    },
+  ],
+}
 
 export function ui(key: UiKey, locale: AppLocale): string {
   return UI[key][locale]
@@ -337,6 +549,14 @@ export const say = {
     locale === 'ko'
       ? `날짜와 시각은 태어난 곳인 ${zone} 시간을 따라요.`
       : `Dates and hours follow ${zone} time, where you were born.`,
+  /** 시트 날짜 아래 기준 줄 — 지금은 출생지 존(기준 전환은 cal4 plan §4). */
+  basisLine: (zone: string, locale: AppLocale) =>
+    locale === 'ko' ? `${zone} 시간 · 태어난 곳` : `${zone} time · where you were born`,
+  /** 카드 막대의 읽기 — 숫자는 화면에 쓰지 않고 스크린 리더에만. */
+  evBalance: (lift: number, pull: number, locale: AppLocale) =>
+    locale === 'ko'
+      ? `올림 ${lift.toFixed(1)}, 내림 ${pull.toFixed(1)} — 매일 같은 기준`
+      : `Lifts ${lift.toFixed(1)}, pulls ${pull.toFixed(1)} on the same scale every day`,
   hoursValue: (hours: string, zone: string, locale: AppLocale) =>
     locale === 'ko'
       ? `${hours} 무렵 (태어난 곳 ${zone} 시간)`

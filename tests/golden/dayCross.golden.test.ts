@@ -10,8 +10,14 @@
  * Per day: case, area, texture, sheet line and caption must match exactly; the clock times
  * in the Why panel may differ by up to 2 minutes (Swiss Ephemeris vs astronomy-engine and
  * minute rounding). On top, the spec's ship bars: no line points against the grade,
- * BOTH 35-55%, quiet at most 5%, at least 20 distinct line+caption per person-month, and
- * the shown saju side is an engine top-8 driver on at least 90% of saju days.
+ * quiet at most 5%, at least 15 distinct line+caption per person-month, and the shown saju
+ * side is an engine top-8 driver on at least 90% of saju days.
+ *
+ * Rule v23 (cal4 evidence plan §3): BOTH only when the sky contact is one of the day's top-8
+ * signals, so the sentence never says 'both' while the card says nothing from astrology
+ * counted. BOTH fell from ~45% to ~10% of days (the old 35-55% bar is gone), and with the
+ * caption off the sheet (the 'Why this mark' card replaced it) the distinct-text bar is 15.
+ * The reference rows that v23 changes were re-derived from the engine (see the JSON _about).
  *
  * @vitest-environment node
  */
@@ -46,6 +52,7 @@ interface Got {
   times: string[]
   sajuShown: boolean
   sajuDriver: boolean
+  skyDriver: boolean
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -147,6 +154,7 @@ describeRealEphemeris('day cross v2 golden (5 synthetic people x 2 months)', () 
             times: r ? clockTimes(r.why) : [],
             sajuShown: !!x?.saju,
             sajuDriver: x?.saju?.driverRank != null,
+            skyDriver: x?.sky?.driverRank != null,
           })
         }
       }
@@ -215,16 +223,16 @@ describeRealEphemeris('day cross v2 golden (5 synthetic people x 2 months)', () 
       expect(bad.map((g) => `${g.person} ${g.date}`)).toEqual([])
     })
 
-    it('both systems on the same area on 35-55% of days, quiet at most 5%', () => {
+    it('says both only when the astrology side counted in the grade; quiet at most 5%', () => {
       const n = all().length
-      const both = all().filter((g) => g.case === 'both').length
+      const both = all().filter((g) => g.case === 'both')
       const quiet = all().filter((g) => g.case === 'quiet').length
-      expect(both / n).toBeGreaterThanOrEqual(0.35)
-      expect(both / n).toBeLessThanOrEqual(0.55)
+      expect(both.length).toBeGreaterThan(0)
+      expect(both.filter((g) => !g.skyDriver).map((g) => `${g.person} ${g.date}`)).toEqual([])
       expect(quiet / n).toBeLessThanOrEqual(0.05)
     })
 
-    it('at least 20 distinct line+caption per person-month', () => {
+    it('at least 15 distinct line+caption per person-month', () => {
       const by = new Map<string, Set<string>>()
       for (const g of all()) {
         const k = `${g.person}|${g.date.slice(0, 7)}`
@@ -232,7 +240,7 @@ describeRealEphemeris('day cross v2 golden (5 synthetic people x 2 months)', () 
         s.add(`${g.line}|${g.caption}`)
         by.set(k, s)
       }
-      for (const [k, s] of by) expect(s.size, k).toBeGreaterThanOrEqual(20)
+      for (const [k, s] of by) expect(s.size, k).toBeGreaterThanOrEqual(15)
     })
 
     it('the shown saju side is an engine top-8 driver on at least 90% of saju days', () => {

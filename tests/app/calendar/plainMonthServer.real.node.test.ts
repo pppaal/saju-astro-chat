@@ -45,8 +45,14 @@ const { describeRealEphemeris } = await import('../../helpers/realEphemeris')
 const { buildNatalContext } = await import('@/lib/calendar-engine/context/build')
 const { buildCalendar } = await import('@/lib/calendar-engine/index')
 const { assembleTiers } = await import('@/app/calendar/assembleTiers')
-const { loadPlainMonth, natalLoader, plainMonthFromAssembled, plainRowKey } =
-  await import('@/app/calendar/plainMonthServer')
+const {
+  balanceStableFor,
+  loadPlainMonth,
+  natalLoader,
+  plainMonthFromAssembled,
+  plainNatalOf,
+  plainRowKey,
+} = await import('@/app/calendar/plainMonthServer')
 const { SAMPLE_BIRTH } = await import('@/app/calendar/preview/sample')
 
 type Plain = Awaited<ReturnType<typeof loadPlainMonth>>
@@ -91,7 +97,12 @@ describeRealEphemeris('loadPlainMonth on the real engine (sample person, Dec 202
       dayMasterStem: a.user.ilgan.hanja,
       timeZone: SAMPLE_BIRTH.timeZone,
       timeUnknown: false,
+      balanceStable: balanceStableFor(SAMPLE_BIRTH, false),
+      natal: plainNatalOf(natal, SAMPLE_BIRTH, false),
     })
+    // p2: the month carries 'Your chart in plain words' and every day its evidence card.
+    expect(oldPage.chart).not.toBeNull()
+    expect(oldPage.days.every((d) => d.ev)).toBe(true)
   }, 120_000)
 
   it('month-only assembly gives the same PlainMonth as the old page path; writes can wait', async () => {

@@ -57,16 +57,19 @@ describe('smoother hours', () => {
       ['07:30', '11:30'],
       ['13:30', '15:30'],
     ])
-    expect(smootherHours(day, false, 'en')).toBe('7:30 am – 11:30 am and 1:30 pm – 3:30 pm')
+    expect(smootherHours(day, 'show', 'en')).toBe('7:30 am – 11:30 am and 1:30 pm – 3:30 pm')
   })
 
   it('shows nothing with fewer than two plus hours', () => {
-    expect(smootherHours([hour('戊', '辰', '07:30', '09:30', 1)], false, 'en')).toBeNull()
-    expect(smootherHours([], false, 'en')).toBeNull()
+    expect(smootherHours([hour('戊', '辰', '07:30', '09:30', 1)], 'show', 'en')).toBeNull()
+    expect(smootherHours([], 'show', 'en')).toBeNull()
   })
 
-  it('hides the hours when the birth time is unknown', () => {
-    expect(smootherHours(day, true, 'en')).toBeNull()
+  it('no birth time: shows the hours only when the helpful element is stable (mode show)', () => {
+    // natalBalanceStability stable → 'show' (the windows come from the yongsin, not the hour pillar)
+    expect(smootherHours(day, 'show', 'en')).toBe('7:30 am – 11:30 am and 1:30 pm – 3:30 pm')
+    // unstable → 'dependsOnHour' → null; the sheet says 'Depends on your birth hour'
+    expect(smootherHours(day, 'dependsOnHour', 'en')).toBeNull()
   })
 
   it('reads each hour pillar once (the midnight pillar can appear twice in a day)', () => {
@@ -102,7 +105,7 @@ describe('smoother hours', () => {
 
   it('is pure', () => {
     const before = JSON.stringify(day)
-    smootherHours(day, false, 'en')
+    smootherHours(day, 'show', 'en')
     expect(JSON.stringify(day)).toBe(before)
   })
 })

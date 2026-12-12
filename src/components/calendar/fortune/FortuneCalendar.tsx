@@ -42,7 +42,7 @@ import { MonthGrid } from './MonthGrid'
 import { TodayCard } from './TodayCard'
 import { BestDays } from './BestDays'
 import { MonthReport } from './MonthReport'
-import { DayRead } from './DayRead'
+import { ADD_BIRTH_TIME_HREF, DayRead } from './DayRead'
 import { indexMonths, shouldIdlePrefetch } from './calendarView'
 import styles from './FortuneCalendar.module.css'
 
@@ -541,6 +541,7 @@ export default function FortuneCalendar({
     todayIso,
     zone: model.zone,
     timeUnknown: model.timeUnknown,
+    balanceStable: model.balanceStable,
     idx,
     onOpen: openDay,
     askCaption,
@@ -594,9 +595,14 @@ export default function FortuneCalendar({
             onOpen={openDay}
           />
 
+          {/* 출생시각 미상 — 페이지에 차분한 메모 하나(시트마다 상자를 달지 않는다). */}
           {model.timeUnknown && (
             <div className={styles.note}>
-              <b>{ui('timeUnknownTitle', L)}</b> {ui('timeUnknownText', L)}
+              <b>{ui('tuNoteTitle', L)}</b> {ui('tuNoteText', L)}
+              {!model.balanceStable && <> {ui('tuNoteUnstable', L)}</>}{' '}
+              <a className={styles.addtime} href={ADD_BIRTH_TIME_HREF}>
+                {ui('addBirthTime', L)}
+              </a>
             </div>
           )}
 

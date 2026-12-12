@@ -237,7 +237,11 @@ describe('renderDayCross', () => {
     }
     const r = renderDayCross(both, 'en', {
       timeZone: 'Asia/Seoul',
-      grade: { tone: 'mixed', month: 12 },
+      grade: {
+        tone: 'mixed',
+        month: 12,
+        share: 'About 9 of 10 parts saju, 1 part astrology.',
+      },
     })
     expect(r.line).toBe(
       'Your saju and astrology both bring up work today: tasks can start and stall.'
@@ -249,12 +253,12 @@ describe('renderDayCross', () => {
       'In astrology: the Moon is in step with your career point around 10:38 am (Seoul time). In astrology your career point stands for work and standing.'
     )
     expect(r.why).toContain('Both bring up work.')
-    // review F5: the overlap is close to chance, so the panel says it is a description, not proof
-    expect(r.why).toContain(
-      'That overlap shows up on about 4 in 10 days, so read it as a description of the day, not extra proof.'
-    )
+    // cal4 plan §3: the 4-in-10 base rate lives only in the fold's 'Do they agree?', not here.
+    expect(r.why.join(' ')).not.toMatch(/4 in 10/)
     expect(r.why).toContain('Graded on a curve: an in-between day for you in December.')
-    expect(r.why).toContain('The grade comes mostly from your saju; astrology adds a little.')
+    // The share line is the card's own string (PlainEvidence.share.text), so the two never disagree.
+    expect(r.why).toContain('About 9 of 10 parts saju, 1 part astrology.')
+    expect(r.why.join(' ')).not.toMatch(/mostly from your saju/)
     expect(r.details[0]).toBe('申寅沖 · jiji-chung (지지충) · natal month pillar → Work')
 
     const split: DayCross = {
@@ -283,6 +287,46 @@ describe('renderDayCross', () => {
       "A quiet day in both charts. Today's saju theme: learning and alone time."
     )
     expect(quiet.caption).toBe('')
+  })
+
+  it('a push-pull saju fact against the lead sign reads as pulled two ways', () => {
+    const c: DayCross = {
+      case: 'sajuOnly',
+      area: 'you',
+      texture: '-',
+      want: 'lean-',
+      saju: theme('정관', -2, 'you'),
+    }
+    const plain = renderDayCross(c, 'en', { timeZone: 'Asia/Seoul' })
+    const mix = renderDayCross(c, 'en', { timeZone: 'Asia/Seoul', leadPushPull: true })
+    expect(mix.line).toBe('Your saju brings up your own pace today: you may feel pulled two ways.')
+    expect(plain.line).not.toBe(mix.line)
+    expect(mix.line).not.toMatch(/swing/)
+  })
+
+  it('without a birth time, a Moon contact to a personal planet gets a part of day, not minutes', () => {
+    const c: DayCross = {
+      case: 'skyOnly',
+      area: 'people',
+      texture: '-',
+      want: '-',
+      sky: sky(
+        { area: 'people', sign: -1 },
+        { target: 'Mars', aspect: 'opposition', time: '11:25' }
+      ),
+    }
+    const tu = renderDayCross(c, 'en', { timeZone: 'America/Los_Angeles', timeUnknown: true })
+    const known = renderDayCross(c, 'en', { timeZone: 'America/Los_Angeles' })
+    expect(tu.why.join(' ')).toMatch(/late morning/)
+    expect(tu.why.join(' ')).not.toMatch(/11:25/)
+    expect(known.why.join(' ')).toMatch(/11:25 am/)
+    // Slow planets keep their clock time even without a birth time.
+    const slow = renderDayCross(
+      { ...c, sky: sky({ area: 'people', sign: -1 }, { target: 'Pluto', time: '11:57' }) },
+      'en',
+      { timeZone: 'America/Los_Angeles', timeUnknown: true }
+    )
+    expect(slow.why.join(' ')).toMatch(/11:57 am/)
   })
 
   it('uses correct English ordinals and Korean particles', () => {

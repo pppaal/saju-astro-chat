@@ -8,6 +8,8 @@
  * 00:00 · 12:00 · 23:59 + 분 단위 이분). 본명-순수: 시계를 읽지 않는다.
  */
 import { calculateSajuData } from '@/lib/saju/saju'
+import { determineYongsin } from '@/lib/saju/yongsin'
+import type { FiveElement } from '@/lib/saju/types'
 
 type Locale = 'ko' | 'en'
 export type StablePillar = 'year' | 'month' | 'day'
@@ -147,6 +149,79 @@ function computeStability(input: NatalStabilityInput): NatalStability {
       altBefore: false,
     }
   return { pillars, daeunStartAge }
+}
+
+export interface NatalBalanceStability {
+  /** 출생일의 모든 시각에서 주용신(도움 되는 오행)이 시각 미상 삼주 판정과 같은가. */
+  stable: boolean
+  /** 그 하루 동안 나온 주용신들(삼주 판정 값이 먼저). */
+  elements: FiveElement[]
+}
+
+const BALANCE_MEMO = new Map<string, NatalBalanceStability>()
+
+/**
+ * 출생시각 미상일 때 '도움 되는 오행'(주용신)이 출생 시각에 기대는가(cal4 plan §5).
+ *
+ * 시간 미상 차트는 삼주(시주 없음)로 용신을 정하고, 하루의 시진 신호 부호(수월한 시간)도 그
+ * 용신에서 나온다. 출생일 하루를 30분 지점마다(한 시간 간격 24곳 — 경도 보정이 어떻든 열두
+ * 시진을 다 덮고, 자정 무렵 일주가 바뀌는 쪽도 덮는다) 사주를 세워 determineYongsin 을 돌리고,
+ * 주용신이 모두 삼주 값과 같으면 stable. 그때만 수월한 시간을 시각 없이 보여 준다.
+ * 보조용신까지 같기를 요구하면 합성 LA 1999(주용신 水는 모든 시각에 같다)도 불안정이 된다 —
+ * 시진 부호의 큰 쪽(+2)은 주용신이 정한다. 본명-순수, 시계를 읽지 않는다.
+ */
+export function natalBalanceStability(input: NatalStabilityInput): NatalBalanceStability {
+  const key = `${input.birthDate}|${input.gender}|${input.timeZone}|${input.longitude ?? ''}`
+  const hit = BALANCE_MEMO.get(key)
+  if (hit) return hit
+  const by = Number(input.birthDate.slice(0, 4))
+  const fixedNow = new Date(Date.UTC(by + 30, 0, 1))
+  const sb = (p: { heavenlyStem: { name: string }; earthlyBranch: { name: string } }) => ({
+    stem: p.heavenlyStem.name,
+    branch: p.earthlyBranch.name,
+  })
+  const at = (min: number) =>
+    calculateSajuData(
+      input.birthDate,
+      hm(min),
+      input.gender,
+      'solar',
+      input.timeZone,
+      undefined,
+      input.longitude,
+      fixedNow,
+      { timeUnknown: false }
+    )
+  const noon = at(720)
+  const three = determineYongsin({
+    year: sb(noon.yearPillar),
+    month: sb(noon.monthPillar),
+    day: sb(noon.dayPillar),
+    time: null,
+  }).primaryYongsin
+  const elements: FiveElement[] = [three]
+  const seen = new Set<string>()
+  for (let min = 30; min < 1440; min += 60) {
+    const r = at(min)
+    const four = {
+      year: sb(r.yearPillar),
+      month: sb(r.monthPillar),
+      day: sb(r.dayPillar),
+      time: sb(r.timePillar),
+    }
+    const k = `${four.year.stem}${four.year.branch}${four.month.stem}${four.month.branch}${four.day.stem}${four.day.branch}${four.time.stem}${four.time.branch}`
+    if (seen.has(k)) continue
+    seen.add(k)
+    const e = determineYongsin(four).primaryYongsin
+    if (!elements.includes(e)) elements.push(e)
+  }
+  const out = { stable: elements.length === 1, elements }
+  if (BALANCE_MEMO.size >= STABILITY_MEMO_MAX) {
+    const first = BALANCE_MEMO.keys().next().value
+    if (first !== undefined) BALANCE_MEMO.delete(first)
+  }
+  BALANCE_MEMO.set(key, out)
+  return out
 }
 
 /** '甲午 if born before 00:32' / '00:32 이전 출생이면 甲午'. */

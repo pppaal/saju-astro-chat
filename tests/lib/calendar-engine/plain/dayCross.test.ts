@@ -5,6 +5,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   AREAS,
+  ASPECT_SYMBOL,
   buildDayCross,
   dayAreaEvidence,
   type DayCrossNatal,
@@ -55,6 +56,15 @@ const contact = (
   polarity: polarity as ExactContact['polarity'],
   ...over,
 })
+/** 그 접촉이 그날 점수 상위 8 에 든 것처럼 — 'both' 는 점성 쪽이 점수에 들었을 때만(cal4 plan §3). */
+const driverOf = (c: ExactContact, importance = 2): DayContributor => ({
+  id: `astro.transit.${c.body}.${c.aspect}.${c.target}`,
+  name: `${c.body} ${ASPECT_SYMBOL[c.aspect]} ${c.target}`,
+  kind: 'transit',
+  source: 'astro',
+  polarity: c.polarity,
+  importance,
+})
 const run = (
   f: DayFacts,
   tone: 'positive' | 'mixed' | 'caution',
@@ -65,18 +75,38 @@ const run = (
 
 describe('buildDayCross', () => {
   it('BOTH: a saju relation and an exact sky contact land on the same area', () => {
+    const mc = contact('MC', 'square', -2)
     const x = run(
       facts({
         relations: [rel('지지충', 'month', '申', '寅')],
-        contacts: [contact('MC', 'square', -2)],
+        contacts: [mc],
       }),
-      'caution'
+      'caution',
+      35,
+      [driverOf(mc)]
     )
     expect(x.case).toBe('both')
     expect(x.area).toBe('work')
     expect(x.texture).toBe('-')
     expect(x.saju?.relation?.kind).toBe('지지충')
     expect(x.sky?.contact.target).toBe('MC')
+    expect(x.sky?.driverRank).toBe(0)
+  })
+
+  it('says both only when the astrology side counted; otherwise saju leads and keeps the overlap', () => {
+    const mc = contact('MC', 'square', -2)
+    const x = run(
+      facts({ relations: [rel('지지충', 'month', '申', '寅')], contacts: [mc] }),
+      'caution'
+    )
+    expect(x.case).toBe('splitSaju')
+    expect(x.area).toBe('work')
+    expect(x.saju?.relation?.kind).toBe('지지충')
+    expect(x.sky).toBeUndefined()
+    // 같은 영역의 점수 밖 접촉은 접힘의 'Do they agree?' 가 쓴다.
+    expect(x.other?.side).toBe('sky')
+    expect(x.other?.area).toBe('work')
+    expect(x.other?.side === 'sky' && x.other.driverRank).toBeNull()
   })
 
   it('never points against the grade: a positive day with only friction is quiet', () => {
@@ -125,10 +155,13 @@ describe('buildDayCross', () => {
       relations: [rel('지지충', 'time', '申', '寅')], // 시주 → making
       contacts: [contact('Uranus', 'conjunction', -1, { house: 3 })], // 3하우스 → making
     })
-    const known = run(f, 'caution')
+    const known = run(f, 'caution', 35, [driverOf(f.contacts[0])])
     expect(known.case).toBe('both')
     expect(known.sky?.kind).toBe('house')
-    const unknown = run(f, 'caution', 35, [], { ...NATAL, housesKnown: false })
+    const unknown = run(f, 'caution', 35, [driverOf(f.contacts[0])], {
+      ...NATAL,
+      housesKnown: false,
+    })
     expect(unknown.case).toBe('sajuOnly')
     expect(unknown.sky).toBeUndefined()
   })
@@ -148,13 +181,16 @@ describe('buildDayCross', () => {
   })
 
   it('a point contact does meet the day ten god', () => {
+    const jup = contact('Jupiter', 'sextile', 2)
     const x = run(
       facts({
         tenGod: '식신',
         tenGodPolarity: 3,
-        contacts: [contact('Jupiter', 'sextile', 2)],
+        contacts: [jup],
       }),
-      'positive'
+      'positive',
+      65,
+      [driverOf(jup)]
     )
     expect(x.case).toBe('both')
     expect(x.area).toBe('making')
@@ -162,13 +198,15 @@ describe('buildDayCross', () => {
   })
 
   it('mixed days follow the lean and never state the opposite direction', () => {
+    const sat = contact('Saturn', 'trine', 2)
     const x = run(
       facts({
         relations: [rel('지지충', 'month', '申', '寅')],
-        contacts: [contact('Saturn', 'trine', 2)],
+        contacts: [sat],
       }),
       'mixed',
-      40
+      40,
+      [driverOf(sat)]
     )
     expect(x.want).toBe('lean-')
     expect(x.case).toBe('both')

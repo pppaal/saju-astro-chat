@@ -6,6 +6,10 @@
  *  - 모바일: 날짜 → 바텀 시트(dialog), 닫기 버튼에 포커스, Escape · 배경으로 닫고 누른 칸으로 포커스.
  *  - 데스크톱: 시트 없이 오른쪽 패널이 그 날을 보인다.
  *  - 오늘이 아닌 날의 'today' → 'that day'.
+ *  - 'Why this mark' 카드는 한 줄 바로 아래. 칩은 접힘 · Chart details 를 열고 그 줄을 강조한다.
+ *    점성에서 센 게 없으면 'Not in the mark'. 몫 문장은 카드와 접힘이 같은 문자열.
+ *  - 접힘 순서는 날마다 같다: Your chart in plain words → … → Chart details(마지막).
+ *  - 출생시각 미상: 페이지 안내 + 도움 되는 오행이 시각에 기대면 'Depends on your birth hour'.
  *  - 'Ask about this day' — 입력창만 채우는 상담사 링크 + 실제 상수에서 온 크레딧 안내.
  *  - 다른 달은 /api/calendar/month 로(override 쿼리 포함), 실패하면 안내.
  *  - 퍼널 이벤트엔 이름만(출생 정보 · 날짜 없음).
@@ -159,10 +163,19 @@ describe('month grid', () => {
 
   it('shows the time-unknown note only when the birth time is unknown', () => {
     const { unmount } = render(<FortuneCalendar model={makeModel()} />)
-    expect(screen.queryByText('No birth time.')).toBeNull()
+    expect(screen.queryByText('No birth time? Your calendar still works.')).toBeNull()
     unmount()
-    render(<FortuneCalendar model={makeModel({ timeUnknown: true })} />)
-    expect(screen.getByText('No birth time.')).toBeTruthy()
+    const r = render(<FortuneCalendar model={makeModel({ timeUnknown: true })} />)
+    expect(screen.getByText('No birth time? Your calendar still works.')).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/depends on your birth hour, so treat/)
+    const add = screen.getAllByRole('link', { name: 'Add your birth time' })[0]
+    expect(add.getAttribute('href')).toBe('/profile')
+    r.unmount()
+    // The helpful element changes with the birth hour: say the marks are a rough guide.
+    render(<FortuneCalendar model={makeModel({ timeUnknown: true, balanceStable: false })} />)
+    expect(document.body.textContent).toMatch(
+      "Your chart's balance depends on your birth hour, so treat the marks as a rough guide"
+    )
   })
 })
 
@@ -274,14 +287,12 @@ describe('day sheet (mobile)', () => {
     await flushFrames()
     expect(within(dialog()).getByText(/both bring up work that day/)).toBeTruthy()
     expect(within(dialog()).queryByText(/both bring up work today/)).toBeNull()
-    // Why 제목도 그날 시제로.
-    expect(within(dialog()).getByText('Saju and astrology that day')).toBeTruthy()
+    // 접힘의 주제 줄도 그날 시제로.
+    expect(dialog().textContent).toContain("come from the day's saju theme")
     fireEvent.click(cell('2026-12-11'))
     await flushFrames()
     expect(within(dialog()).getByText(/both bring up work today/)).toBeTruthy()
-    // 11일은 하늘 접점이 없는 날(fixture crossSky=false) — '내 사주' 제목.
-    expect(within(dialog()).getByText('Your saju today')).toBeTruthy()
-    expect(within(dialog()).queryByText('Saju and astrology today')).toBeNull()
+    expect(dialog().textContent).toContain("come from today's saju theme")
   })
 
   it('lists Good for and Try not to, never "Go easy on"', async () => {
@@ -295,17 +306,129 @@ describe('day sheet (mobile)', () => {
     expect(dialog().textContent).not.toMatch(/Go easy on/)
   })
 
-  it('opens Why this day? with the cross line first and Chart details last', async () => {
+  it('keeps the same fold order every day, Your chart in plain words first and Chart details last', async () => {
+    render(<FortuneCalendar model={makeModel()} />)
+    for (const iso of ['2026-12-20', '2026-12-21']) {
+      fireEvent.click(cell(iso))
+      await flushFrames()
+      const why = within(dialog()).getByText('Why this day?').closest('details')!
+      const text = why.textContent ?? ''
+      const order = [
+        'Your chart in plain words',
+        'What set the mark',
+        'Also in the planets (not counted)',
+        'Do they agree?',
+        'How the mark was set',
+        'In the background',
+        'How the marks work',
+        'Chart details',
+      ].map((h) => text.indexOf(h))
+      expect(
+        order.every((i) => i > -1),
+        `${iso} ${order}`
+      ).toBe(true)
+      expect([...order].sort((a, b) => a - b)).toEqual(order)
+      const nested = why.querySelectorAll('details')
+      expect(nested[nested.length - 1].textContent).toContain('Chart details')
+      // The 4-in-10 base rate lives only in 'Do they agree?'; the old caption is gone.
+      expect(dialog().textContent).not.toMatch(/Saju: today's Snake/)
+      expect(
+        within(why).getByRole('link', { name: 'How the calendar decides' }).getAttribute('href')
+      ).toBe('/calendar/how')
+    }
+  })
+
+  it("puts the 'Why this mark' card right under the day sentence", async () => {
+    render(<FortuneCalendar model={makeModel()} />)
+    fireEvent.click(cell('2026-12-20'))
+    await flushFrames()
+    const card = within(dialog()).getByRole('region', { name: 'Why this mark' })
+    const text = dialog().textContent ?? ''
+    const line = text.indexOf('both bring up work that day')
+    const kick = text.indexOf('Why this mark')
+    expect(line).toBeGreaterThan(-1)
+    expect(kick).toBeGreaterThan(line)
+    expect(kick).toBeLessThan(text.indexOf('Good for'))
+    const c = within(card)
+    expect(c.getByText('More lifted the day than pulled it down.')).toBeTruthy()
+    expect(c.getByText('From your saju')).toBeTruthy()
+    expect(c.getByText('Big lift')).toBeTruthy()
+    expect(c.getByText('Medium pull')).toBeTruthy()
+    expect(c.getByRole('img', { name: /lift/i })).toBeTruthy()
+    // Astrology counted on the 20th (fixture: even days).
+    expect(c.getByText('Moon in harmony with your birth Venus')).toBeTruthy()
+    expect(c.queryByText('Not in the mark')).toBeNull()
+    // No Hangul or Hanja on the card: original names stay in Chart details.
+    expect(card.textContent).not.toMatch(/[\u3131-\u318e\uac00-\ud7a3\u4e00-\u9fff]/)
+  })
+
+  it("says 'Not in the mark' when nothing from astrology counted", async () => {
+    render(<FortuneCalendar model={makeModel()} />)
+    fireEvent.click(cell('2026-12-21'))
+    await flushFrames()
+    const card = within(within(dialog()).getByRole('region', { name: 'Why this mark' }))
+    expect(card.getByText('Nothing from astrology counted that day')).toBeTruthy()
+    expect(card.getByText('Not in the mark')).toBeTruthy()
+    expect(card.getByText('All 10 parts from saju.')).toBeTruthy()
+    expect(
+      within(dialog()).getByText('Nothing from astrology made the top 8 that day.')
+    ).toBeTruthy()
+  })
+
+  it('uses one share string on the card and in the fold', async () => {
+    render(<FortuneCalendar model={makeModel()} />)
+    fireEvent.click(cell('2026-12-20'))
+    await flushFrames()
+    const hits = within(dialog()).getAllByText('About 9 of 10 parts saju, 1 part astrology.')
+    expect(hits).toHaveLength(2)
+  })
+
+  it('a reason chip opens the fold and Chart details, and highlights its row', async () => {
     render(<FortuneCalendar model={makeModel()} />)
     fireEvent.click(cell('2026-12-20'))
     await flushFrames()
     const why = within(dialog()).getByText('Why this day?').closest('details')!
-    const text = why.textContent ?? ''
-    expect(text.indexOf('Saju and astrology')).toBeGreaterThan(-1)
-    expect(text.indexOf('Saju and astrology')).toBeLessThan(text.indexOf('How this day was graded'))
-    expect(text.indexOf('Chart details')).toBeGreaterThan(text.indexOf('How the marks work'))
-    const nested = why.querySelectorAll('details')
-    expect(nested[nested.length - 1].textContent).toContain('Chart details')
+    expect(why.open).toBe(false)
+    const chip = within(dialog()).getByRole('button', {
+      name: /^Dragon day rubs against your birth-year Pig .*Medium pull\. Show chart details$/,
+    })
+    fireEvent.click(chip)
+    await flushFrames()
+    expect(why.open).toBe(true)
+    const det = Array.from(why.querySelectorAll('details')).pop()!
+    expect(det.open).toBe(true)
+    const row = det.querySelector<HTMLElement>('[data-dkey="rel:辰|year|b"]')!
+    expect(row.className).toContain(styles.hl)
+    expect(document.activeElement).toBe(row)
+    // Only that row is highlighted.
+    expect(det.querySelector('[data-dkey="stem"]')!.className).not.toContain(styles.hl)
+    expect(row.nextElementSibling!.className).toContain(styles.hl)
+    expect(row.nextElementSibling!.textContent).toContain(
+      'Dragon day rubs against your birth-year Pig'
+    )
+  })
+
+  it('no birth time: hours stay when the helpful element is stable, else say it depends', async () => {
+    const { unmount } = render(<FortuneCalendar model={makeModel({ timeUnknown: true })} />)
+    // Dec 21 has hours in the fixture (d % 3 === 0).
+    fireEvent.click(cell('2026-12-21'))
+    await flushFrames()
+    expect(within(dialog()).getByText(/7:30 am – 11:30 am/)).toBeTruthy()
+    expect(dialog().textContent).toContain('these hours hold without your birth time')
+    unmount()
+    const month = makeMonth('2026-12')
+    for (const d of month.days) d.hours = null
+    render(
+      <FortuneCalendar
+        model={makeModel({ timeUnknown: true, balanceStable: false, months: [month] })}
+      />
+    )
+    fireEvent.click(cell('2026-12-21'))
+    await flushFrames()
+    expect(within(dialog()).getByText(/Depends on your birth hour/)).toBeTruthy()
+    expect(within(dialog()).getByRole('link', { name: 'Add it' }).getAttribute('href')).toBe(
+      '/profile'
+    )
   })
 
   it('reports opening a day with the event name only', async () => {

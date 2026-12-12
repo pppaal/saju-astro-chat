@@ -10,6 +10,7 @@ import type { Ganji, TaggedNarrative, SibsinKind } from './shared'
 import type { MonthVerdict } from '@/lib/calendar-engine/derivers/reconcile'
 import type { EvidenceRung } from '@/lib/calendar-engine/derivers/evidenceLadder'
 import type { DayCross } from '@/lib/calendar-engine/plain/dayCross'
+import type { DayContributor } from '@/lib/calendar-engine/derivers/layeredScore'
 
 // ============================================================================
 // 응용 격국 패턴 — 한 달 동안 며칠 활성됐는가 (Phase B 보강).
@@ -144,6 +145,11 @@ export interface DestinyCalendarCell {
    * 셀에 dayFacts 가 없으면(옛 캐시) 생략.
    */
   cross?: DayCross
+  /**
+   * 그날 점수 상위 8 신호(topDayContributors — cross 와 같은 호출). 쉬운 달력의 'Why this mark'
+   * 카드가 묶어 보인다. 어셈블 때만 싣고 저장하지 않는다.
+   */
+  drivers?: DayContributor[]
 }
 
 // ============================================================================

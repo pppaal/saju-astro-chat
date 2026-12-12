@@ -14,12 +14,8 @@ import {
   TRY_NOT_WORDS,
   TIP_WORDS,
   RUNG_WORDS,
-  READ_WORDS,
-  LEAN_WORDS,
   HOLIDAY_WORDS,
   TERM_BY_BRANCH,
-  MOSTLY_SAJU,
-  THEME_SOURCE,
   gradeLine,
   honestyViolations,
   plainLocale,
@@ -27,10 +23,14 @@ import {
 import {
   KIND_WORDS,
   GROUP_WORDS,
+  HOW_DECIDES,
+  tagWords,
+  verdictWords,
   ui,
   say,
   type UiKey,
 } from '@/lib/calendar-engine/plain/plainWords'
+import type { PlainEvidence, ReasonTag } from '@/lib/calendar-engine/plain/plainTypes'
 import {
   dayActionPoolEntries,
   deriveDayActionRefs,
@@ -191,7 +191,7 @@ describe('plain wording is honest and paired', () => {
     }
   })
 
-  it('kind, group, rung, read, lean, holiday and term words are clean pairs', () => {
+  it('kind, group, rung, holiday and term words are clean pairs', () => {
     const pairs: Array<[string, { en: string; ko: string }]> = [
       ...Object.entries(KIND_WORDS).flatMap(([k, v]) => [
         [`kind ${k} word`, v.word] as [string, { en: string; ko: string }],
@@ -201,14 +201,10 @@ describe('plain wording is honest and paired', () => {
       ...Object.entries(RUNG_WORDS).flatMap(([k, v]) =>
         Object.entries(v).map(([kk, vv]) => [`rung ${k}.${kk}`, vv] as [string, typeof vv])
       ),
-      ...Object.entries(READ_WORDS).map(([k, v]) => [`read ${k}`, v] as [string, typeof v]),
-      ...Object.entries(LEAN_WORDS).map(([k, v]) => [`lean ${k}`, v] as [string, typeof v]),
       ...Object.entries(HOLIDAY_WORDS).flatMap(([k, v]) => [
         [`holiday ${k} full`, v.full] as [string, { en: string; ko: string }],
         [`holiday ${k} short`, v.short] as [string, { en: string; ko: string }],
       ]),
-      ['mostly saju', MOSTLY_SAJU],
-      ['theme source', THEME_SOURCE],
     ]
     for (const [label, v] of pairs) {
       cleanEn(label, v.en)
@@ -254,30 +250,53 @@ describe('plain wording is honest and paired', () => {
       'daysAfter',
       'tip',
       'smootherHours',
-      'hoursHidden',
+      'hoursDepends',
+      'addIt',
+      'hoursStableNote',
       'onCalendar',
       'addToCalendar',
       'askAbout',
       'addNote',
       'icsSaved',
       'whyTitle',
-      'whyCross',
       'whyGrade',
-      'whyTheme',
+      'whyYou',
+      'whySetMark',
+      'whySetMarkNote',
+      'whyNoAstroTop8',
+      'whyAlso',
+      'whyAlsoNote',
+      'whyAgree',
+      'shareLabel',
+      'tuFoldLine',
+      'scaleLifts',
+      'scalePulls',
       'whyBackground',
       'whyNotes',
       'howMarks',
       'howMarksText',
       'promise',
-      'leanBright',
-      'leanSlow',
+      'evKick',
+      'evLifts',
+      'evPulls',
+      'evFromSaju',
+      'evFromAstro',
+      'evNoAstro',
+      'evNotInMark',
+      'evNoAstroSmall',
+      'evNoAstroNone',
+      'evShowDetails',
       'findNote',
       'monthAbout',
       'easyDays',
       'easyNote',
       'publicDates',
       'backgroundNote',
-      'timeUnknownText',
+      'tuNoteTitle',
+      'tuNoteText',
+      'tuNoteUnstable',
+      'addBirthTime',
+      'howDecides',
       'howItWorks',
       'sampleNote',
       'seeMine',
@@ -288,6 +307,71 @@ describe('plain wording is honest and paired', () => {
       expect(ui(k, 'ko').trim(), `ui ${k} ko`).not.toBe('')
     }
     expect(ui('promise', 'en')).toBe('A reading is a tendency, not a promise.')
+    expect(ui('evKick', 'en')).toBe('Why this mark')
+    expect(ui('evNoAstro', 'en')).toBe('Nothing from astrology counted that day')
+    expect(ui('tuNoteTitle', 'en')).toBe('No birth time? Your calendar still works.')
+  })
+
+  it('evidence tags and verdicts are clean pairs', () => {
+    const tags: ReasonTag[] = [
+      { size: 'big', dir: 'lift' },
+      { size: 'medium', dir: 'lift' },
+      { size: 'small', dir: 'lift' },
+      { size: 'small', dir: 'pull' },
+      { size: 'medium', dir: 'pull' },
+      { size: 'big', dir: 'pull' },
+      { size: null, dir: 'mix' },
+    ]
+    for (const t of tags) {
+      cleanEn(`tag ${t.size} ${t.dir}`, tagWords(t, 'en'))
+      cleanKo(`tag ${t.size} ${t.dir}`, tagWords(t, 'ko'))
+    }
+    expect(tagWords({ size: 'big', dir: 'pull' }, 'en')).toBe('Big pull')
+    expect(tagWords({ size: null, dir: 'mix' }, 'en')).toBe('Lift and pull')
+    const verdicts: Array<Pick<PlainEvidence, 'verdict' | 'verdictSub'>> = [
+      { verdict: 'lifts' },
+      { verdict: 'pulls' },
+      { verdict: 'even', verdictSub: 'pullsBigger' },
+      { verdict: 'even', verdictSub: 'liftsBigger' },
+      { verdict: 'swing' },
+      { verdict: 'swingSmall', verdictSub: 'pullsBigger' },
+      { verdict: 'liftsMid' },
+      { verdict: 'pullsMid' },
+    ]
+    for (const v of verdicts) {
+      for (const locale of ['en', 'ko'] as const) {
+        const w = verdictWords(v, locale)
+        const check = locale === 'en' ? cleanEn : cleanKo
+        check(`verdict ${v.verdict}`, w.text)
+        if (v.verdictSub) check(`verdict ${v.verdict} sub`, w.sub ?? '')
+      }
+    }
+  })
+
+  it('the How the calendar decides page is clean and paired (its last section names the limits)', () => {
+    const last = HOW_DECIDES.sections[HOW_DECIDES.sections.length - 1]
+    expect(last.title.en).toBe('What it never does')
+    expect(HOW_DECIDES.sections.length).toBeGreaterThanOrEqual(4)
+    for (const locale of ['en', 'ko'] as const) {
+      for (const sec of HOW_DECIDES.sections) {
+        const pairs = [
+          sec.title,
+          ...sec.paras,
+          ...(sec.items ?? []).flatMap((i) => [i.lead, i.text]),
+        ]
+        for (const p of pairs) {
+          expect(p[locale].trim(), sec.title.en).not.toBe('')
+          // 'What it never does' has to name money, health, legal matters and safety.
+          if (sec === last) continue
+          if (locale === 'en') cleanEn(`how ${sec.title.en}`, p.en)
+          else cleanKo(`how ${sec.title.en}`, p.ko)
+        }
+      }
+      for (const p of [HOW_DECIDES.title, HOW_DECIDES.intro, HOW_DECIDES.back]) {
+        if (locale === 'en') cleanEn('how head', p.en)
+        else cleanKo('how head', p.ko)
+      }
+    }
   })
 
   it('sentence helpers are clean and grammatical in English', () => {

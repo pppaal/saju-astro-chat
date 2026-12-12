@@ -4,13 +4,16 @@
  * 판단은 하나도 새로 하지 않는다. 표시 · 문장만 고른다:
  *  - 하루 표시(kind)는 그날 화해 톤(cell.tone · flavor)에서만(밴드 마크가 아니라 — 엔진 감사 #2).
  *    최고의 날은 엔진 bestDay 가 좋은 톤일 때만.
- *  - 시트 한 줄 · 캡션 · '왜' 첫 블록은 day cross v2(renderDayCross) — 그날 사실만.
+ *  - 시트 한 줄은 day cross v2(renderDayCross) — 그날 사실만. 그 아래 'Why this mark' 카드와
+ *    접힘의 근거는 그날 점수 상위 8(cell.drivers)을 묶은 것(dayEvidence.ts, cal4 plan §1–3).
  *  - Good for / Try not to / Tip 은 deriveDayActionRefs 의 ref 를 plainCalendar 표로.
  *  - 시간 · 달 위상 · 절기 · 식(蝕)은 엔진 값(시진 신호 창 · 정확한 달 위상 순간 · 절입일 ·
  *    식 정점) 그대로, 출생지 존 시각.
  *
- * 순수 함수 — 시계 · 천체력 · DB 를 읽지 않는다(달 위상은 호출부가 계산해 넘긴다). 같은 입력이면
- * 같은 출력. 오늘에 따라 달라지는 말('in 2 days')은 화면이 todayIso 로 붙인다.
+ * 문장의 'today' 는 그대로 둔다 — 오늘이 아닌 날은 화면이 tense()(undateText)로 'that day' 로 바꾼다.
+ *
+ * 순수 함수 — 시계 · 천체력 · DB 를 읽지 않는다(달 위상 · 본명 안정성은 호출부가 계산해 넘긴다).
+ * 같은 입력이면 같은 출력. 오늘에 따라 달라지는 말('in 2 days')은 화면이 todayIso 로 붙인다.
  */
 import type { AppLocale } from '@/i18n/localeSwitch'
 import type { DestinyCalendarCell, DestinyMonth } from '@/types/calendar'
@@ -20,9 +23,12 @@ import { deriveDayActionRefs, type DayActionBand } from '../derivers/dayActions'
 import { dayPillarOf } from '../dayFacts'
 import { getSibsinKo } from '@/lib/saju/cycleRelations'
 import { SIBSIN_HANJA } from '@/lib/saju/sibsinLabels'
+import { SIGN_KO } from '@/lib/astrology/signLabels'
+import type { FiveElement } from '@/lib/saju/types'
 import { toGanji } from '@/components/calendar/adapters/shared'
 import {
   ANIMAL,
+  AREA_WORD,
   ELEMENT_WORD,
   STEM_ELEMENT,
   TEN_GOD_EN,
@@ -32,21 +38,18 @@ import {
   renderDayCross,
   zoneCity,
 } from './dayCrossWords'
+import { buildDayEvidence, type EvidenceNatal } from './dayEvidence'
 import {
   DO_WORDS,
   HOLIDAY_WORDS,
-  LEAN_WORDS,
-  MOSTLY_SAJU,
-  READ_WORDS,
   RUNG_WORDS,
   TERM_BY_BRANCH,
-  THEME_SOURCE,
   TIP_WORDS,
   TRY_NOT_WORDS,
   gradeLine,
 } from './plainCalendar'
 import { holidaysInMonth } from './publicHolidays'
-import { smootherHours } from './smootherHours'
+import { smootherHours, type SmootherHoursMode } from './smootherHours'
 import { KIND_WORDS, dowOf, monthName, monthShort, ui } from './plainWords'
 import type {
   DayKind,
@@ -58,6 +61,34 @@ import type {
   PlainSegment,
 } from './plainTypes'
 
+type NatalPillarKey = 'year' | 'month' | 'day' | 'time'
+
+/**
+ * 본명 — 'Why this mark' 카드(EvidenceNatal), 'Your chart in plain words'(달에 한 번),
+ * Chart details 의 출생 줄. 서버 glue(plainMonthServer)가 NatalContext 에서 만든다.
+ */
+export interface PlainNatal {
+  evidence: EvidenceNatal
+  /** 본명 기둥 간지(한자 '乙亥') — 시각 미상이면 time 없음. */
+  pillars: { year: string; month: string; day: string; time?: string }
+  /** 본명 태양 · 달 별자리(영어 이름), 상승궁(하우스를 모르면 null). */
+  sun: string
+  moon: { sign: string; degree: number; speed: number }
+  asc: string | null
+  /** 출생 날짜 'YYYY-MM-DD' · 시각 'HH:MM'(미상이면 null) — 'Read from Feb 9, 1995, 6:40 AM, Seoul'. */
+  birthDate: string
+  birthTime: string | null
+  /** 출생지 IANA 존 — 출생 차트의 도시 이름. */
+  birthZone: string
+  /** 시각 미상 — 출생일 안에서 바뀌는 기둥(natalPillarStability). 시각을 알면 []. */
+  pillarAlts: ReadonlyArray<{
+    pillar: 'year' | 'month' | 'day'
+    alt: string
+    switchHm: string
+    altBefore: boolean
+  }>
+}
+
 export interface PlainMonthInput {
   locale: AppLocale
   /** assembleTiers 가 낸 월 티어(calendar[] 에 tone · flavor · cross 가 실린 것). */
@@ -68,8 +99,15 @@ export interface PlainMonthInput {
   dayMasterStem: string
   /** 출생지 IANA 존 — 날짜 · 시각의 기준. */
   timeZone: string
-  /** 출생시각 미상 — 시간 줄(시진)을 숨긴다. */
+  /** 출생시각 미상 — 시주 · 상승궁 · 하우스 · 달 접촉이 빠진다. */
   timeUnknown: boolean
+  /**
+   * 출생시각 미상일 때 도움 되는 오행이 모든 출생 시각에서 같은가(natalBalanceStability) —
+   * 같으면 수월한 시간을 보이고, 아니면 감춘다(화면이 'Depends on your birth hour'). 기본 true.
+   */
+  balanceStable?: boolean
+  /** 본명 — 없으면 근거 카드(ev) · 'Your chart in plain words' 없이 만든다. */
+  natal?: PlainNatal | null
   /** 그 달 근처의 정확한 달 위상 경계(phaseBoundaries) — 삭 · 망만 쓴다. */
   lunations: readonly PhaseBoundary[]
 }
@@ -137,13 +175,6 @@ function kindOf(cell: DestinyCalendarCell, bestD: number | null): DayKind {
   return cell.flavor === 'volatile' ? 'mixed' : 'ordinary'
 }
 
-function leanOf(cell: DestinyCalendarCell, k: DayKind): PlainDay['lean'] {
-  if (k !== 'mixed') return null
-  if (cell.mark === 'good' || cell.mark === 'best') return 'bright'
-  if (cell.mark === 'caution' || cell.mark === 'avoid') return 'slow'
-  return null
-}
-
 const BAND_OF_TONE: Record<'positive' | 'mixed' | 'caution', DayActionBand> = {
   positive: 'good',
   mixed: 'mid',
@@ -197,6 +228,8 @@ interface Ctx {
   decade: Rung | null
   year: Rung | null
   engineCellByIso: Map<string, CalendarCell>
+  natal: PlainNatal | null
+  hoursMode: SmootherHoursMode
 }
 
 function segLabel(from: number, to: number, single: boolean, m: number, locale: AppLocale): string {
@@ -249,19 +282,13 @@ function eclipseNote(cell: CalendarCell | undefined, iso: string, ctx: Ctx): str
   return `The ${kindWord} eclipse on ${when} (${z}) is still close enough to count as a small background note for this day.`
 }
 
-/** '왜' 의 사주 주제 줄(W4 · W5). 사주×점성 블록이 이미 주제를 말했으면 되풀이하지 않는다. */
-function themeLines(theme: string, crossWhy: readonly string[], L: AppLocale): string[] {
+/** 접힘 'How the mark was set' 의 사주 주제 한 줄(W4 · W5). */
+function themeLines(theme: string, L: AppLocale): string[] {
   if (!theme) return []
-  if (crossWhy.some((l) => l.includes(theme))) {
-    return [
-      L === 'ko'
-        ? `하기 좋은 일과 덜 하면 좋은 일은 대부분 오늘 사주의 주제(${theme})에서 나와요.`
-        : `Most of the Good for and Try not to ideas come from today's saju theme, ${theme}.`,
-    ]
-  }
   return [
-    L === 'ko' ? `오늘 내 사주의 주제: ${theme}.` : `Today's theme in your saju: ${theme}.`,
-    THEME_SOURCE[L],
+    L === 'ko'
+      ? `하기 좋은 일과 덜 하면 좋은 일은 대부분 오늘 사주의 주제(${theme})에서 나와요.`
+      : `Most of the Good for and Try not to ideas come from today's saju theme, ${theme}.`,
   ]
 }
 
@@ -279,20 +306,238 @@ function askQuestion(k: DayKind, iso: string, locale: AppLocale): string {
   return `What should I keep in mind on ${date}, in my chart?`
 }
 
+/** 'Feb 9, 1995, 6:40 AM, Seoul' · 'Aug 30, 1999, Los Angeles, birth time unknown'. */
+function readFromWords(n: PlainNatal, L: AppLocale): string {
+  const [y, mo, d] = n.birthDate.split('-').map(Number)
+  const city = zoneCity(n.birthZone, L)
+  if (L === 'ko') {
+    const t = n.birthTime ? ` ${clock(n.birthTime, L)}` : ''
+    return `${y}년 ${mo}월 ${d}일${t}, ${city}${n.birthTime ? '' : ', 출생 시각 모름'}`
+  }
+  const date = `${monthShort(mo, L)} ${d}, ${y}`
+  if (!n.birthTime) return `${date}, ${city}, birth time unknown`
+  return `${date}, ${clock(n.birthTime, L).replace(/ (am|pm)$/, (_m, x: string) => ` ${x.toUpperCase()}`)}, ${city}`
+}
+
+const PILLAR_AREA_OF: Readonly<Record<NatalPillarKey, keyof typeof AREA_WORD>> = {
+  year: 'home',
+  month: 'work',
+  day: 'people',
+  time: 'making',
+}
+const PILLAR_ADJ: Readonly<Record<NatalPillarKey, { en: string; ko: string }>> = {
+  year: { en: 'birth-year', ko: '태어난 해의' },
+  month: { en: 'birth-month', ko: '태어난 달의' },
+  day: { en: 'birth-day', ko: '태어난 날의' },
+  time: { en: 'birth-hour', ko: '태어난 시의' },
+}
+const PILLAR_NOUN: Readonly<Record<'year' | 'month' | 'day', { en: string; ko: string }>> = {
+  year: { en: 'year', ko: '연주' },
+  month: { en: 'month', ko: '월주' },
+  day: { en: 'day', ko: '일주' },
+}
+
+const signWord = (sign: string, L: AppLocale) => (L === 'ko' ? (SIGN_KO[sign] ?? sign) : sign)
+
+/** 'Your chart in plain words' — 본명이라 날마다 같다(달에 한 번). */
+function chartPlain(n: PlainNatal, L: AppLocale): NonNullable<PlainMonth['chart']> {
+  const el = (e: FiveElement) => ELEMENT_WORD[e][L]
+  const ev = n.evidence
+  const pill = (['year', 'month', 'day', 'time'] as const).map((k) => {
+    const hz = n.pillars[k]
+    if (!hz) return L === 'ko' ? '태어난 시는 몰라요' : 'birth hour unknown'
+    const a = ANIMAL[hz[1]]?.[L] ?? hz[1]
+    const area = AREA_WORD[PILLAR_AREA_OF[k]][L]
+    return L === 'ko' ? `${PILLAR_ADJ[k].ko} ${a}(${area})` : `${PILLAR_ADJ[k].en} ${a} (${area})`
+  })
+  const rows: PlainRow[] = [
+    {
+      label: L === 'ko' ? '사주' : 'Saju',
+      text:
+        L === 'ko'
+          ? `중심 오행 ${el(ev.dayMasterElement)}(나) · ${pill.join(' · ')}.`
+          : `core element ${el(ev.dayMasterElement)} (that's you) · ${pill.join(' · ')}.`,
+    },
+  ]
+  const helps = [ev.yongsin.primary, ev.yongsin.secondary].filter(Boolean) as FiveElement[]
+  rows.push({
+    label: L === 'ko' ? '내 차트에 도움' : 'Helps your chart',
+    text: `${helps.map(el).join(', ')}.`,
+  })
+  if (ev.yongsin.avoid.length)
+    rows.push({
+      label: L === 'ko' ? '내 차트가 다루기 어려운 것' : 'Harder for your chart',
+      text: `${ev.yongsin.avoid.map(el).join(', ')}.`,
+    })
+  const sun = signWord(n.sun, L)
+  const moon = signWord(n.moon.sign, L)
+  let astro: string
+  if (ev.timeUnknown)
+    astro =
+      L === 'ko'
+        ? `태양 ${sun}. 상승궁 · 하우스 · 달의 정확한 자리는 출생 시각이 있어야 해요.`
+        : `Sun in ${sun}. Your rising sign, houses and the Moon's exact spot need a birth time.`
+  else if (!n.asc)
+    astro =
+      L === 'ko'
+        ? `태양 ${sun} · 달 ${moon}. 상승궁과 하우스는 출생지가 있어야 해요.`
+        : `Sun in ${sun} · Moon in ${moon}. Your rising sign and houses need a birth place.`
+  else
+    astro =
+      L === 'ko'
+        ? `태양 ${sun} · 달 ${moon} · 상승궁 ${signWord(n.asc, L)}.`
+        : `Sun in ${sun} · Moon in ${moon} · rising sign ${n.asc}.`
+  rows.push({ label: L === 'ko' ? '점성' : 'Astrology', text: astro })
+  const from = readFromWords(n, L)
+  return {
+    rows,
+    note:
+      L === 'ko'
+        ? `${from} 기준으로 읽었어요. 날마다 같고, 이유마다 내 차트의 어느 부분에 닿는지 적었어요.`
+        : `Read from ${from}. These stay the same every day; each reason names the part of your chart it touches.`,
+  }
+}
+
+/** 별자리 안 도수 → 초반 · 중반 · 후반. */
+function thirdOf(deg: number, L: AppLocale): string {
+  const i = deg < 10 ? 0 : deg < 20 ? 1 : 2
+  return L === 'ko' ? ['초반', '중반', '후반'][i] : ['early', 'mid', 'late'][i]
+}
+const SIGNS = [
+  'Aries',
+  'Taurus',
+  'Gemini',
+  'Cancer',
+  'Leo',
+  'Virgo',
+  'Libra',
+  'Scorpio',
+  'Sagittarius',
+  'Capricorn',
+  'Aquarius',
+  'Pisces',
+]
+
+/** 시각 미상 — 정오 달 자리와 하루 동안 움직일 수 있는 범위(Chart details 'Birth Moon'). */
+function birthMoonRow(n: PlainNatal, L: AppLocale): PlainRow | null {
+  const si = SIGNS.indexOf(n.moon.sign)
+  if (si < 0) return null
+  const lon = si * 30 + n.moon.degree
+  const half = Math.round((Math.abs(n.moon.speed || 13.2) / 2) * 10) / 10
+  const at = (x: number) => {
+    const v = ((x % 360) + 360) % 360
+    return { sign: SIGNS[Math.floor(v / 30)], deg: v % 30 }
+  }
+  const lo = at(lon - half)
+  const hi = at(lon + half)
+  let range: string
+  if (lo.sign === hi.sign) {
+    const a = thirdOf(lo.deg, L)
+    const b = thirdOf(hi.deg, L)
+    const sg = signWord(lo.sign, L)
+    range =
+      a === b
+        ? L === 'ko'
+          ? `${sg} ${a}`
+          : `${a} ${sg}`
+        : L === 'ko'
+          ? `${sg} ${a}에서 ${b}`
+          : `${a} to ${b} ${sg}`
+  } else
+    range =
+      L === 'ko'
+        ? `${signWord(lo.sign, L)} ${thirdOf(lo.deg, L)}에서 ${signWord(hi.sign, L)} ${thirdOf(hi.deg, L)}까지`
+        : `${thirdOf(lo.deg, L)} ${lo.sign} to ${thirdOf(hi.deg, L)} ${hi.sign}`
+  const deg = n.moon.degree.toFixed(2)
+  return {
+    label: L === 'ko' ? '출생 달' : 'Birth Moon',
+    text:
+      L === 'ko'
+        ? `정오 기준 약 ${signWord(n.moon.sign, L)} ${deg}°. 출생 시각이 없으면 양쪽으로 ${half}°쯤(${range}) 움직일 수 있어서, 하루 접촉에는 쓰지 않아요.`
+        : `About ${n.moon.sign} ${deg}° at noon. Without a birth time it could sit up to about ${half}° either side (${range}), so it isn't used for day contacts.`,
+  }
+}
+
+/** Chart details 의 출생 줄들 — 기둥 · (시각 미상) 다른 기둥 · 달 범위 · 빠진 것. */
+function birthRows(n: PlainNatal, L: AppLocale): PlainRow[] {
+  const p = n.pillars
+  const rows: PlainRow[] = []
+  const base = [p.year, p.month, p.day].join(' · ')
+  if (p.time) {
+    rows.push({ label: L === 'ko' ? '출생 기둥' : 'Birth pillars', text: `${base} · ${p.time}` })
+    return rows
+  }
+  const alts = n.pillarAlts.map((a, i) => {
+    const t = clock(a.switchHm, L)
+    const last = i === n.pillarAlts.length - 1
+    if (L === 'ko')
+      return `${t} ${a.altBefore ? '전' : '이후'}에 태어났다면 ${PILLAR_NOUN[a.pillar].ko}가 ${a.alt}${last ? '가 되고, 이 달력도 다르게 읽혀요.' : '가 돼요.'}`
+    return `Born ${a.altBefore ? 'before' : 'after'} ${t}? Then your ${PILLAR_NOUN[a.pillar].en} pillar would be ${a.alt}${last ? ', and this calendar would read differently.' : '.'}`
+  })
+  rows.push({
+    label: L === 'ko' ? '출생 기둥' : 'Birth pillars',
+    text: `${base} · ${L === 'ko' ? '시주 모름.' : 'hour unknown.'}${alts.length ? ` ${alts.join(' ')}` : ''}`,
+  })
+  const moon = birthMoonRow(n, L)
+  if (moon) rows.push(moon)
+  rows.push({
+    label: L === 'ko' ? '빠진 것' : 'Left out',
+    text:
+      L === 'ko'
+        ? '시주, 상승궁, 하우스, 접촉점으로서의 출생 달.'
+        : 'Hour pillar, rising sign, houses, the birth Moon as a contact point.',
+    link: 'addTime',
+  })
+  return rows
+}
+
+/** 그날 자시(子時) 창 — 사주의 하루가 바뀌는 때(늦은 자시를 먼저). */
+function ratHour(cell: CalendarCell | undefined): [string, string] | null {
+  const wins = (cell?.signals ?? [])
+    .filter((s) => s.kind === 'pillar-sibsin' && s.layer === 'hourly')
+    .map((s) => (s.evidence?.detail ?? {}) as Record<string, unknown>)
+    .filter((d) => d.hourBranch === '子' && typeof d.clockStart === 'string')
+    .map((d) => [String(d.clockStart), String(d.clockEnd ?? '')] as [string, string])
+  if (!wins.length) return null
+  return wins.find(([a]) => a >= '12:00') ?? wins[0]
+}
+
 function buildDay(cell: DestinyCalendarCell, ctx: Ctx): PlainDay {
   const L = ctx.locale
   const iso = cell.iso ?? `${ctx.ym}-${pad(cell.d)}`
   const k = kindOf(cell, ctx.bestD)
   const tone = cell.tone ?? 'mixed'
   const engineCell = ctx.engineCellByIso.get(iso)
+  const score = cell.score ?? Math.round(cell.intensity * 100)
 
   // ── 그날 사주 주제(십성) ──
   const dp = dayPillarOf(iso)
   const tenGod = getSibsinKo(ctx.dayMasterStem, dp.stem)
   const theme = themeOf(tenGod, L)
 
-  // ── 시트 한 줄 · 캡션 · 사주×점성 ──
-  const rendered = cell.cross ? renderDayCross(cell.cross, L, { timeZone: ctx.timeZone }) : null
+  // ── 'Why this mark' — 점수 상위 8 을 묶은 근거(카드 · 접힘 · Chart details) ──
+  const evr =
+    ctx.natal && cell.drivers?.length
+      ? buildDayEvidence({
+          drivers: cell.drivers,
+          signals: engineCell?.signals ?? [],
+          facts: engineCell?.dayFacts ?? null,
+          cross: cell.cross ?? null,
+          natal: ctx.natal.evidence,
+          mark: k,
+          locale: L,
+          timeZone: ctx.timeZone,
+        })
+      : null
+
+  // ── 시트 한 줄 ──
+  const rendered = cell.cross
+    ? renderDayCross(cell.cross, L, {
+        timeZone: ctx.timeZone,
+        leadPushPull: evr?.leadPushPull,
+        timeUnknown: ctx.timeUnknown,
+      })
+    : null
   const line =
     rendered?.line ??
     (theme
@@ -329,17 +574,14 @@ function buildDay(cell: DestinyCalendarCell, ctx: Ctx): PlainDay {
   }
 
   // ── 시간 · 메모 ──
-  const hours = smootherHours(engineCell?.signals ?? [], ctx.timeUnknown, L)
+  const hours = smootherHours(engineCell?.signals ?? [], ctx.hoursMode, L)
   const dayEvents = ctx.events.filter((e) => e.d === cell.d)
   const notes = dayEvents.filter((e) => e.kind !== 'holiday').map((e) => e.text)
   const ecl = eclipseNote(engineCell, iso, ctx)
   if (ecl) notes.push(ecl)
 
-  // ── 등급 줄 ──
-  const grade = [gradeLine(tone, ctx.name, L), MOSTLY_SAJU[L]]
-  if (k === 'mixed' || k === 'ordinary') grade.push(READ_WORDS[k][L])
-  const lean = leanOf(cell, k)
-  if (lean) grade.push(LEAN_WORDS[lean][L])
+  // ── 등급 줄(곡선) — 사주 · 점성 몫은 ev.share.text 한 문자열(카드와 접힘이 같다) ──
+  const grade = [gradeLine(tone, ctx.name, L)]
 
   // ── 배경 ──
   const background: PlainRow[] = []
@@ -348,7 +590,7 @@ function buildDay(cell: DestinyCalendarCell, ctx: Ctx): PlainDay {
   const mr = monthRungRow(ctx, cell.d)
   if (mr) background.push(mr)
 
-  // ── Chart details ──
+  // ── Chart details — 한자 · 한글 용어는 여기에만 ──
   const g = toGanji(dp.stem, dp.branch)
   const details: PlainRow[] = [
     {
@@ -371,7 +613,19 @@ function buildDay(cell: DestinyCalendarCell, ctx: Ctx): PlainDay {
       label: L === 'ko' ? '월주' : 'Month pillar',
       text: `${seg.pillar} (${toGanji(seg.pillar[0], seg.pillar[1]).en}) · ${tenGodTerm(seg.tenGod, L)}`,
     })
-  if (rendered && cell.cross) {
+  if (evr) {
+    details.push(...evr.details)
+    details.push({
+      label: L === 'ko' ? '점수에 든 신호' : 'Signals in the mark',
+      text: (cell.drivers ?? [])
+        .map((d, i) => {
+          const v = Math.sign(d.polarity) * d.importance
+          const dir = v > 0 ? (L === 'ko' ? '올림' : 'lift') : L === 'ko' ? '내림' : 'pull'
+          return `${i + 1}. ${d.name} · ${dir} ${Math.abs(v).toFixed(1)}`
+        })
+        .join('\n'),
+    })
+  } else if (rendered && cell.cross) {
     let i = 0
     if (cell.cross.saju)
       details.push({ label: L === 'ko' ? '사주 쪽' : 'Saju side', text: rendered.details[i++] })
@@ -381,6 +635,33 @@ function buildDay(cell: DestinyCalendarCell, ctx: Ctx): PlainDay {
         text: rendered.details[i++],
       })
   }
+  details.push({
+    label: L === 'ko' ? '이달 점수' : 'Month score',
+    text:
+      L === 'ko'
+        ? `100점 중 ${score}점 — ${ctx.name}의 내 다른 날과 비교했어요(상위 8 신호의 올림에서 내림을 뺀 값을 그 달 안에 펼쳤어요).`
+        : `${score} of 100, compared with your other days in ${ctx.name} (lifts minus pulls of the top 8, spread over the month).`,
+  })
+  if (ctx.natal) {
+    details.push(...birthRows(ctx.natal, L))
+    const from = readFromWords(ctx.natal, L)
+    details.push({
+      label: L === 'ko' ? '시계' : 'Clock',
+      text:
+        L === 'ko'
+          ? `날짜와 시각: 태어난 곳인 ${ctx.zone} 시간(${ctx.timeZone}). 출생 차트: ${from}.`
+          : `Days and hours: ${ctx.zone} time (${ctx.timeZone}), where you were born. Birth chart: ${from}.`,
+    })
+  }
+  const rat = ratHour(engineCell)
+  if (rat)
+    details.push({
+      label: L === 'ko' ? '하루가 바뀌는 때' : 'Day turn',
+      text:
+        L === 'ko'
+          ? `사주에서는 하루가 자시(子時, 여기서는 ${rat[0]}–${rat[1]})에 바뀌어요. 이 달력은 보통 달력처럼 자정에 하루를 시작해요.`
+          : `In saju a day turns at the Rat hour (子時, ${rat[0]}–${rat[1]} here). This calendar starts each day at midnight, like a normal calendar.`,
+    })
 
   // ── 캘린더 메모 · 상담 질문 ──
   const title = KIND_WORDS[k].title[L]
@@ -404,19 +685,16 @@ function buildDay(cell: DestinyCalendarCell, ctx: Ctx): PlainDay {
     d: cell.d,
     iso,
     k,
-    lean,
-    score: cell.score ?? Math.round(cell.intensity * 100),
+    score,
     line,
-    caption: rendered?.caption ?? '',
+    ev: evr?.ev ?? null,
     good: good.slice(0, 3),
     tryNot: tryNot.slice(0, 3),
     tip,
     hours,
     why: {
-      cross: rendered?.why ?? [],
-      crossSky: !!(cell.cross?.sky || cell.cross?.other?.side === 'sky'),
       grade,
-      theme: themeLines(theme, rendered?.why ?? [], L),
+      theme: themeLines(theme, L),
       background,
       notes,
       details,
@@ -550,6 +828,8 @@ export function buildPlainMonth(input: PlainMonthInput): PlainMonth {
     decade: rungOf(month, 'decadal'),
     year: rungOf(month, 'yearly'),
     engineCellByIso,
+    natal: input.natal ?? null,
+    hoursMode: input.timeUnknown && input.balanceStable === false ? 'dependsOnHour' : 'show',
   }
 
   const days = cal.map((c) => buildDay(c, ctx))
@@ -618,5 +898,6 @@ export function buildPlainMonth(input: PlainMonthInput): PlainMonth {
     days,
     background,
     details,
+    chart: input.natal ? chartPlain(input.natal, L) : null,
   }
 }

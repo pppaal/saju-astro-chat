@@ -29,6 +29,8 @@ import {
   PLAIN_MONTH_ROW_VERSION,
   loadPlainMonth,
   loadPlainCalendar,
+  balanceStableFor,
+  plainCalendarModel,
   memoizedSampleMonth,
   __resetSampleMemoForTests,
   validPlainYm,
@@ -67,11 +69,58 @@ describe('deploy tag and row key', () => {
     expect(plainRowKey('2026-12', 'ko', 'abc1234')).not.toBe(key)
   })
 
+  it('p2: rows written before the evidence card (p1) are never read back', () => {
+    expect(PLAIN_MONTH_ROW_VERSION).toBe('p2')
+    expect(plainRowKey('2026-12', 'en', 'abc1234')).toContain(':p2:')
+  })
+
   it('bounds months to 12 either side of today', () => {
     expect(validPlainYm('2027-12', '2026-12-11')).toBe(true)
     expect(validPlainYm('2028-01', '2026-12-11')).toBe(false)
     expect(validPlainYm('2025-12', '2026-12-11')).toBe(true)
     expect(validPlainYm('2025-11', '2026-12-11')).toBe(false)
+  })
+})
+
+describe('unknown birth time: smoother hours only when the helpful element is stable', () => {
+  const base = {
+    locale: 'en' as const,
+    todayIso: '2026-12-11',
+    timeZone: 'America/Chicago',
+    sample: false,
+    who: '',
+    months: [],
+  }
+  it('a known birth time is always stable', () => {
+    expect(balanceStableFor(BIRTH, false)).toBe(true)
+    expect(
+      plainCalendarModel({ ...base, timeUnknown: false, balanceStable: false }).balanceStable
+    ).toBe(true)
+  })
+  it('without a time, it asks natalBalanceStability (synthetic Chicago 1994 depends on the hour)', () => {
+    const chicago = {
+      birthDate: '1994-03-12',
+      birthTime: '12:00',
+      gender: 'female' as const,
+      latitude: 41.8781,
+      longitude: -87.6298,
+      timeZone: 'America/Chicago',
+    }
+    expect(balanceStableFor(chicago, true)).toBe(false)
+    expect(
+      balanceStableFor(
+        {
+          ...chicago,
+          birthDate: '1999-08-30',
+          timeZone: 'America/Los_Angeles',
+          longitude: -118.2437,
+        },
+        true
+      )
+    ).toBe(true)
+    expect(
+      plainCalendarModel({ ...base, timeUnknown: true, balanceStable: false }).balanceStable
+    ).toBe(false)
   })
 })
 

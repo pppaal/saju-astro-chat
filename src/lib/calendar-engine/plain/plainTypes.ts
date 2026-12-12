@@ -39,16 +39,69 @@ export interface PlainEvent {
 export interface PlainRow {
   label: string
   text: string
+  /** Chart details — 'Why this mark' 칩이 스크롤해 강조하는 줄의 키(PlainReason.key). */
+  key?: string
+  /** 굵게 앞에 붙는 쉬운 이름(Chart details 의 이유 줄). */
+  head?: string
+  /** 줄 끝 링크 — 'Add your birth time'. */
+  link?: 'addTime'
+}
+
+/** 크기 띠(고정 — Big ≥ 4 · Medium ≥ 2.5 · Small) + 방향. 섞인 묶음(push-pull)은 size null. */
+export type ReasonTag = { size: 'big' | 'medium' | 'small' | null; dir: 'lift' | 'pull' | 'mix' }
+
+/**
+ * 그날 점수 상위 8 신호를 같은 뜻끼리 묶은 이유 하나(cal4 plan §3 · rules.mjs).
+ * 쉬운 말만 — 한자 · 한글 용어는 details 에만.
+ */
+export interface PlainReason {
+  /** 안정 키 — Chart details 줄의 키이기도 하다. */
+  key: string
+  system: 'saju' | 'astrology'
+  /** 카드 글(첫 줄 · 점성 줄은 짧은 이름, 둘째 줄은 이름 + 영역). */
+  text: string
+  /** 접힘(What set the mark) 글. */
+  long: string
+  /** 'around 1:20 pm' · 'late morning' · 'all day'. */
+  when?: string
+  /** 한 줄 뜻 — 카드 첫 사주 줄 · 점성 줄에만. */
+  mean?: string
+  /** 'Counted 5 ways: …' — 둘 이상 묶였을 때만(접힘). */
+  ways?: string
+  tag: ReasonTag
+  /** 접힘 막대 길이(같은 고정 척도) — 숫자로 쓰지 않는다. */
+  lift: number
+  pull: number
+}
+
+export interface PlainEvidence {
+  /** 표시(mark)에서 — 위 8 신호의 부호 합과 맞는지 테스트가 본다. */
+  verdict: 'lifts' | 'pulls' | 'even' | 'swing' | 'swingSmall' | 'liftsMid' | 'pullsMid'
+  verdictSub?: 'pullsBigger' | 'liftsBigger'
+  /** 위 8 의 + 합 · − 합(절댓값) — 카드 막대(고정 척도 26). */
+  balance: { lift: number; pull: number }
+  /** 카드 '내 사주에서' — 많아야 둘. 첫 줄은 그날 문장의 사주 사실. */
+  saju: PlainReason[]
+  /** 카드 '점성에서' — 위 8 안의 가장 높은 점성 항목. 없으면 null. */
+  astro: PlainReason | null
+  /** 'Two more Moon contacts also pulled the day down.' */
+  astroMore?: string
+  /** astro 가 null 일 때 — 그날 접촉이 작아서인지(small), 접촉이 아예 없어서인지(none). */
+  astroNone?: 'small' | 'none'
+  /** 'About 9 of 10 parts saju, 1 part astrology.' — 카드 바닥과 접힘이 같은 문자열을 쓴다. */
+  share: { sajuParts: number; text: string }
+  /** 위 8 의 모든 묶음 — 사주(큰 것부터) 다음 점성(순위대로). */
+  groups: PlainReason[]
+  /** 'Do they agree?' — 4-in-10 기준율은 여기에만. */
+  agree: string[]
+  /** 'Also in the planets (not counted)' — 점수에 들지 않은 그날 정확한 접촉. */
+  also: string[]
 }
 
 export interface PlainWhy {
-  /** 사주 × 점성 — 그날 사실 문장들(renderDayCross.why, 등급 줄 제외). */
-  cross: string[]
-  /** 점성 쪽 접촉 문장이 있나 — 없으면 머리를 'Your saju today' 로. */
-  crossSky: boolean
-  /** 등급 — '이달 다른 날과 비교' + '대부분 사주에서'(+ 결 · 기울기). */
+  /** 등급 — '이달 다른 날과 비교'(곡선). 사주 · 점성 몫은 ev.share 한 문자열에서. */
   grade: string[]
-  /** 그날 사주 테마 한 줄 + 'Good for / Try not to 는 대부분 이 테마에서'. */
+  /** 'Good for / Try not to 는 대부분 그날 사주 주제에서' 한 줄. */
   theme: string[]
   /** 배경(10년 · 올해 · 이달) — 날마다 같은 줄. */
   background: PlainRow[]
@@ -62,19 +115,21 @@ export interface PlainDay {
   d: number
   iso: string
   k: DayKind
-  /** 들쭉날쭉한 날만 — 점수 밴드가 어느 쪽으로 기우는지. */
-  lean: 'bright' | 'slow' | null
   /** 0..100 월 안 상대 점수 — 목록 정렬용(화면엔 숫자를 쓰지 않는다). */
   score: number
   /** 시트 한 줄(day cross v2). */
   line: string
-  /** 그 아래 작은 출처 표시(쉬운 이름). 없으면 ''. */
-  caption: string
+  /** 'Why this mark' 카드 — 한 줄 바로 아래(캡션을 대신한다). 셀에 근거가 없으면 null. */
+  ev: PlainEvidence | null
   good: PlainGood[]
   /** 'Try not to …' 뒤에 붙는 동사구. */
   tryNot: string[]
   tip: string | null
-  /** 'around 7:30 am – 11:30 am' — 2칸 미만 · 출생시각 미상이면 null. */
+  /**
+   * 'around 7:30 am – 11:30 am' — 2칸 미만이면 null. 출생시각 미상이면 도움 되는 오행이 모든 출생
+   * 시각에서 같을 때만(natalBalanceStability) 보이고, 아니면 null(화면이 'Depends on your birth
+   * hour' 를 쓴다).
+   */
   hours: string | null
   why: PlainWhy
   /** 달력에 넣을 종일 메모(.ics · Google) — 출생 정보는 들어가지 않는다. */
@@ -114,6 +169,11 @@ export interface PlainMonth {
   background: PlainRow[]
   /** 리포트 'Chart details'. */
   details: PlainRow[]
+  /**
+   * 'Your chart in plain words' — 본명이라 날마다 같다(그래서 하루가 아니라 달에 한 번).
+   * 본명 입력이 없으면 null.
+   */
+  chart: { rows: PlainRow[]; note: string } | null
 }
 
 export interface PlainCalendarModel {
@@ -125,6 +185,12 @@ export interface PlainCalendarModel {
   /** 'Seoul' — '(Seoul time)' 에 쓰는 존 도시. */
   zone: string
   timeUnknown: boolean
+  /**
+   * 출생시각 미상일 때 도움 되는 오행이 모든 출생 시각에서 같은가(natalBalanceStability) —
+   * 같으면 수월한 시간을 보이고, 다르면 페이지 메모가 '대략적인 안내'라고 덧붙인다.
+   * 시각을 알면 true.
+   */
+  balanceStable: boolean
   /** 예시 화면(/calendar/preview) — 만든 사람이라는 안내를 붙인다. */
   sample: boolean
   /** 상단 오른쪽 한 줄 — 'Sample · Feb 9, 1995 · 6:40 AM'. */

@@ -39,8 +39,18 @@ export interface RenderedDayCross {
 export interface RenderContext {
   /** 출생지 존 — 시각 옆 '(Seoul time)'. */
   timeZone: string
-  /** 있으면 '왜' 패널 끝에 등급 문장(월 안 상대 등급 + 사주가 대부분). */
-  grade?: { tone: 'positive' | 'mixed' | 'caution'; month: number }
+  /**
+   * 있으면 '왜' 패널 끝에 등급 문장(월 안 상대 등급). share 가 있으면 그 뒤에 그날의 사주 · 점성 몫
+   * (PlainEvidence.share.text — 카드와 같은 문자열이라 둘이 어긋날 수 없다).
+   */
+  grade?: { tone: 'positive' | 'mixed' | 'caution'; month: number; share?: string }
+  /**
+   * 그날 문장의 사주 사실이 push-pull 묶음(합과 충이 같이)이고 그 합이 리드 부호와 반대 —
+   * 경향을 영역의 'mix' 로(cal4 plan §3: 'you may feel pulled two ways').
+   */
+  leadPushPull?: boolean
+  /** 출생시각 미상 — 달 → 본명 태양 · 수성 · 금성 · 화성 접촉은 분 대신 하루의 때로. */
+  timeUnknown?: boolean
 }
 
 // ── 영역 말 ─────────────────────────────────────────────────────────
@@ -69,7 +79,7 @@ export const TENDENCY_BY_AREA: Readonly<Record<Area, Readonly<Record<Texture, Pa
       ko: '내 계획이 비교적 수월하게 움직이는 편이에요.',
     },
     '-': { en: 'you may feel more on edge than usual.', ko: '평소보다 예민하게 느껴질 수 있어요.' },
-    mix: { en: 'your energy can swing.', ko: '기운이 오르내릴 수 있어요.' },
+    mix: { en: 'you may feel pulled two ways.', ko: '두 쪽으로 끌리는 느낌일 수 있어요.' },
     '0': { en: 'the focus is on you and your own plans.', ko: '나와 내 계획에 초점이 가요.' },
   },
   people: {
@@ -301,7 +311,7 @@ const REL_VERB: Readonly<Record<RelNoun, Pair>> = {
   'team-up': { en: 'teams up with', ko: '손을 잡아요' },
   trio: { en: 'completes a trio with', ko: '셋을 이뤄요' },
 }
-const REL_HANJA: Partial<Record<LuckRelationKind, string>> = {
+export const REL_HANJA: Partial<Record<LuckRelationKind, string>> = {
   지지충: '沖',
   천간충: '沖',
   지지형: '刑',
@@ -313,7 +323,7 @@ const REL_HANJA: Partial<Record<LuckRelationKind, string>> = {
   반합: '半合',
   지지삼합: '三合',
 }
-const REL_ROMAN: Partial<Record<LuckRelationKind, string>> = {
+export const REL_ROMAN: Partial<Record<LuckRelationKind, string>> = {
   지지충: 'jiji-chung',
   천간충: 'cheongan-chung',
   지지형: 'jiji-hyeong',
@@ -488,7 +498,7 @@ const MONTH_EN = [
 
 // ── 도우미 ──────────────────────────────────────────────────────────
 /** 받침 유무로 조사 고르기(이/가, 을/를, 와/과, 은/는). */
-function josa(word: string, withFinal: string, withoutFinal: string): string {
+export function josa(word: string, withFinal: string, withoutFinal: string): string {
   const ch = word.charCodeAt(word.length - 1)
   if (ch < 0xac00 || ch > 0xd7a3) return `${word}${withoutFinal}`
   return `${word}${(ch - 0xac00) % 28 > 0 ? withFinal : withoutFinal}`
@@ -498,6 +508,35 @@ export function zoneCity(timeZone: string, locale: Locale): string {
   if (locale === 'ko' && CITY_KO[timeZone]) return CITY_KO[timeZone]
   const last = timeZone.split('/').pop() ?? timeZone
   return last.replace(/_/g, ' ')
+}
+
+/** 본명 개인 행성 — 출생시각 미상이면 달이 하루에 ±6.5° 움직여 이 점들과의 정확한 분이 흔들린다. */
+export const PERSONAL_POINTS: ReadonlySet<string> = new Set(['Sun', 'Mercury', 'Venus', 'Mars'])
+
+const PART_OF_DAY: ReadonlyArray<[number, Pair]> = [
+  [1, { en: 'just after midnight', ko: '자정 직후' }],
+  [5, { en: 'overnight', ko: '한밤' }],
+  [9, { en: 'early morning', ko: '이른 아침' }],
+  [12, { en: 'late morning', ko: '늦은 오전' }],
+  [14, { en: 'around midday', ko: '한낮 무렵' }],
+  [17, { en: 'afternoon', ko: '오후' }],
+  [20, { en: 'evening', ko: '저녁' }],
+  [24, { en: 'late evening', ko: '늦은 저녁' }],
+]
+
+/** 'HH:MM' → 하루의 때('late morning' · '늦은 오전') — 출생시각 미상인 달 접촉에. */
+export function partOfDay(hhmm: string, locale: Locale): string {
+  const h = Number(hhmm.slice(0, 2))
+  for (const [end, w] of PART_OF_DAY) if (h < end) return w[locale]
+  return PART_OF_DAY[PART_OF_DAY.length - 1][1][locale]
+}
+
+/** 출생시각 미상이고 달 → 본명 개인 행성이면 분 단위 시각을 쓰지 않는다(cal4 plan §5). */
+export function approxContact(
+  e: { body: string; target: string },
+  timeUnknown: boolean | undefined
+): boolean {
+  return !!timeUnknown && e.body === 'Moon' && PERSONAL_POINTS.has(e.target)
 }
 
 export function clock(hhmm: string, locale: Locale): string {
@@ -710,10 +749,11 @@ function skyHint(c: SkySide, locale: Locale): string {
   return `${body} ${ASPECT_WORD[e.aspect].en} your ${tgt}`
 }
 
-function skyPlain(c: SkySide, locale: Locale, timeZone: string): string {
+function skyPlain(c: SkySide, locale: Locale, timeZone: string, timeUnknown?: boolean): string {
   const e = c.contact
   const city = zoneCity(timeZone, locale)
-  const at = clock(e.time, locale)
+  const approx = approxContact(e, timeUnknown)
+  const at = approx ? partOfDay(e.time, locale) : clock(e.time, locale)
   const opp = e.aspect === 'opposition'
   const means =
     e.target === 'Ascendant' && opp
@@ -734,17 +774,19 @@ function skyPlain(c: SkySide, locale: Locale, timeZone: string): string {
   if (locale === 'ko') {
     const body = BODY_WORD[e.body]?.ko ?? e.body
     const tgt = POINT_WORD[e.target]?.ko ?? `본명 ${BODY_WORD[e.target]?.ko ?? e.target}`
+    const when = approx ? `${at}(${city} 시간)` : `${at} 무렵(${city} 시간)`
     const base = oppPoint
-      ? `${josa(body, '이', '가')} ${at} 무렵(${city} 시간) ${oppPoint.ko}(${oppPoint.of.ko}의 맞은편)에 와요.`
-      : `${josa(body, '이', '가')} ${at} 무렵(${city} 시간) 내 ${josa(tgt, '과', '와')} ${ASPECT_VERB_KO[e.aspect]}.`
+      ? `${josa(body, '이', '가')} ${when} ${oppPoint.ko}(${oppPoint.of.ko}의 맞은편)에 와요.`
+      : `${josa(body, '이', '가')} ${when} 내 ${josa(tgt, '과', '와')} ${ASPECT_VERB_KO[e.aspect]}.`
     if (c.kind === 'house') return `${base} 지금 내 ${ZONE_WORD[c.area].ko} 영역을 지나고 있어요.`
     return means ? `${base} 점성에서 ${means.ko}.` : base
   }
   const body = e.body === 'Sun' || e.body === 'Moon' ? `the ${e.body}` : e.body
   const tgt = POINT_WORD[e.target]?.en ?? `birth ${e.target}`
+  const when = approx ? `in the ${at} (${city} time)` : `around ${at} (${city} time)`
   const base = oppPoint
-    ? `${body} is on ${oppPoint.en} (opposite your ${oppPoint.of.en}) around ${at} (${city} time).`
-    : `${body} is ${ASPECT_WORD[e.aspect].en} your ${tgt} around ${at} (${city} time).`
+    ? `${body} is on ${oppPoint.en} (opposite your ${oppPoint.of.en}) ${when}.`
+    : `${body} is ${ASPECT_WORD[e.aspect].en} your ${tgt} ${when}.`
   if (c.kind === 'house') return `${base} It is passing your ${ZONE_WORD[c.area].en} zone.`
   return means ? `${base} In astrology ${means.en}.` : base
 }
@@ -759,16 +801,17 @@ function skyDetail(c: SkySide, locale: Locale, timeZone: string): string {
 }
 
 // ── 시트 한 줄 ──────────────────────────────────────────────────────
-function tendency(cross: DayCross, locale: Locale): string {
+function tendency(cross: DayCross, locale: Locale, leadPushPull?: boolean): string {
   const a = cross.area!
   const sj = cross.saju
+  if (leadPushPull && sj && sj.area === a) return TENDENCY_BY_AREA[a].mix[locale]
   if (sj && sj.kind === 'theme' && sj.area === a && sj.tenGod && TENDENCY_BY_TEN_GOD[sj.tenGod]) {
     return TENDENCY_BY_TEN_GOD[sj.tenGod][cross.texture][locale]
   }
   return TENDENCY_BY_AREA[a][cross.texture][locale]
 }
 
-function sheetLine(cross: DayCross, locale: Locale): string {
+function sheetLine(cross: DayCross, locale: Locale, leadPushPull?: boolean): string {
   if (cross.case === 'quiet' || !cross.area) {
     const theme = THEME_BY_TEN_GOD[cross.theme?.tenGod ?? '']?.[locale] ?? ''
     return locale === 'ko'
@@ -776,7 +819,7 @@ function sheetLine(cross: DayCross, locale: Locale): string {
       : `A quiet day in both charts. Today's saju theme: ${theme}.`
   }
   const area = AREA_WORD[cross.area][locale]
-  const t = tendency(cross, locale)
+  const t = tendency(cross, locale, leadPushPull)
   if (locale === 'ko') {
     const tk = cap(t)
     switch (cross.case) {
@@ -800,14 +843,6 @@ function sheetLine(cross: DayCross, locale: Locale): string {
   }
 }
 
-/**
- * 둘이 같은 영역에 닿는 날의 덧말(review F5) — 근거: 5명 × 2달 310일에서 41%, 하늘을 같은 달
- * 다른 날로 옮긴 우연 기준선 39%(cal3 build/v21 sim-report). 그래서 '두 번째 증거'가 아니라 묘사.
- */
-const OVERLAP_NOTE: Pair = {
-  en: 'That overlap shows up on about 4 in 10 days, so read it as a description of the day, not extra proof.',
-  ko: '이런 겹침은 열흘에 네 번쯤 있어요. 증거가 하나 더 붙는 게 아니라 그날을 묘사하는 말로 읽어 주세요.',
-}
 /** 점성 쪽에 그날 정확한 접촉이 하나도 없을 때(sajuOnly). */
 const NO_SKY: Pair = {
   en: 'In astrology: no exact contact with your chart today.',
@@ -828,10 +863,7 @@ function gradeLines(grade: NonNullable<RenderContext['grade']>, locale: Locale):
         : grade.tone === 'caution'
           ? `${m}월 중 비교적 버거운 날이에요.`
           : `${m}월 중 중간쯤인 날이에요.`
-    return [
-      `이달 다른 날과 비교한 등급이에요: ${where}`,
-      '등급은 대부분 사주에서 나오고, 점성은 조금 더해요.',
-    ]
+    return [`이달 다른 날과 비교한 등급이에요: ${where}`, ...(grade.share ? [grade.share] : [])]
   }
   const month = MONTH_EN[m - 1] ?? ''
   const where =
@@ -840,10 +872,7 @@ function gradeLines(grade: NonNullable<RenderContext['grade']>, locale: Locale):
       : grade.tone === 'caution'
         ? `one of your harder days in ${month}.`
         : `an in-between day for you in ${month}.`
-  return [
-    `Graded on a curve: ${where}`,
-    'The grade comes mostly from your saju; astrology adds a little.',
-  ]
+  return [`Graded on a curve: ${where}`, ...(grade.share ? [grade.share] : [])]
 }
 
 /** DayCross → 시트 한 줄 · 캡션 · '왜' 패널 · 'Chart details'. */
@@ -853,7 +882,7 @@ export function renderDayCross(
   ctx: RenderContext
 ): RenderedDayCross {
   const tz = ctx.timeZone
-  const line = sheetLine(cross, locale)
+  const line = sheetLine(cross, locale, ctx.leadPushPull)
   const sajuLabel = locale === 'ko' ? '사주' : 'Saju'
   const skyLabel = locale === 'ko' ? '점성' : 'Astrology'
   const parts: string[] = []
@@ -868,22 +897,27 @@ export function renderDayCross(
     )
   if (cross.sky)
     why.push(
-      `${locale === 'ko' ? '점성에서: ' : 'In astrology: '}${skyPlain(cross.sky, locale, tz)}`
+      `${locale === 'ko' ? '점성에서: ' : 'In astrology: '}${skyPlain(cross.sky, locale, tz, ctx.timeUnknown)}`
     )
   if (cross.case === 'both' && cross.area) {
     const a = AREA_WORD[cross.area][locale]
-    why.push(
-      locale === 'ko' ? `둘 다 ${a} 이야기를 꺼내요.` : `Both bring up ${a}.`,
-      OVERLAP_NOTE[locale]
-    )
+    // 겹침의 기준율(열흘에 네 번쯤)은 시트가 아니라 접힘의 'Do they agree?' 에만(cal4 plan §3).
+    why.push(locale === 'ko' ? `둘 다 ${a} 이야기를 꺼내요.` : `Both bring up ${a}.`)
   }
   const o = cross.other
-  if (o && cross.case === 'splitSaju' && o.side === 'sky') {
+  if (o && cross.case === 'splitSaju' && o.side === 'sky' && o.area === cross.area) {
+    // 'both' 에서 내려온 날 — 같은 영역의 접촉이 상위 8 밖이었다.
+    why.push(
+      locale === 'ko'
+        ? `점성 접촉도 같은 쪽에 닿지만, 점수에 들 만큼 크지 않았어요: ${skyPlain(o, locale, tz, ctx.timeUnknown)}`
+        : `An astrology contact touches the same area, but it was too small to count: ${skyPlain(o, locale, tz, ctx.timeUnknown)}`
+    )
+  } else if (o && cross.case === 'splitSaju' && o.side === 'sky') {
     const a = AREA_WORD[o.area][locale]
     why.push(
       locale === 'ko'
-        ? `점성은 다른 쪽, ${a} 이야기를 꺼내요: ${skyPlain(o, locale, tz)}`
-        : `Astrology brings up a different area, ${a}: ${skyPlain(o, locale, tz)}`
+        ? `점성은 다른 쪽, ${a} 이야기를 꺼내요: ${skyPlain(o, locale, tz, ctx.timeUnknown)}`
+        : `Astrology brings up a different area, ${a}: ${skyPlain(o, locale, tz, ctx.timeUnknown)}`
     )
   }
   if (o && cross.case === 'splitSky' && o.side === 'saju') {

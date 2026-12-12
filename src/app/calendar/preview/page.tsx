@@ -81,6 +81,7 @@ export default async function DestinypalPreview() {
       todayIso: TARGET_DAY_ISO,
       timeZone: BIRTH.timeZone,
       timeUnknown: false,
+      balanceStable: true,
       sample: true,
       who: `${sampleWhoLine(lang)} · ${samplePlace(lang)}`,
       months: [month],

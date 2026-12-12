@@ -8,7 +8,10 @@
  *  - 영어 문장엔 한글이 없고 정직 검사를 통과한다(한자 · 한글은 Chart details 에만).
  *  - 달력 메모: 삭 · 망은 정확한 순간의 서울 날짜, 절기(대설), 크리스마스.
  *  - 캘린더 메모 · 상담 질문에 출생 정보가 없다.
- *  - 순수: 같은 입력이면 같은 출력, 입력을 바꾸지 않는다. 출생시각 미상이면 시간 줄이 없다.
+ *  - 'Why this mark'(cal4 plan §3): 31일 모두 근거(ev)가 있고 caption 은 없다. details 에 엔진
+ *    내부 말(polarity · point row)이 없다. 달에는 'Your chart in plain words'(chart)가 있다.
+ *  - 순수: 같은 입력이면 같은 출력, 입력을 바꾸지 않는다. 출생시각 미상이면 도움 되는 오행이
+ *    시각과 무관할 때만(balanceStable) 시간 줄이 남는다.
  *
  * @vitest-environment node
  */
@@ -25,6 +28,7 @@ const { phaseBoundaries } = await import('@/lib/calendar-engine/lunations')
 const { buildPlainMonth } = await import('@/lib/calendar-engine/plain/buildPlainMonth')
 const { DO_WORDS, honestyViolations } = await import('@/lib/calendar-engine/plain/plainCalendar')
 const { SAMPLE_BIRTH } = await import('@/app/calendar/preview/sample')
+const { plainNatalOf } = await import('@/app/calendar/plainMonthServer')
 
 type Input = Parameters<typeof buildPlainMonth>[0]
 type Month = ReturnType<typeof buildPlainMonth>
@@ -73,6 +77,7 @@ describeRealEphemeris('buildPlainMonth on the real engine (sample person, Dec 20
       dayMasterStem: assembled.user.ilgan.hanja,
       timeZone: SAMPLE_BIRTH.timeZone,
       timeUnknown: false,
+      natal: plainNatalOf(natal, SAMPLE_BIRTH, false),
       lunations: phaseBoundaries(
         Date.UTC(2026, 10, 29),
         Date.UTC(2027, 0, 3),
@@ -97,7 +102,6 @@ describeRealEphemeris('buildPlainMonth on the real engine (sample person, Dec 20
       if (tone === 'positive') expect(['good', 'best']).toContain(d.k)
       else if (tone === 'caution') expect(d.k).toBe('easy')
       else expect(['mixed', 'ordinary']).toContain(d.k)
-      if (d.k !== 'mixed') expect(d.lean).toBeNull()
     }
     const n = (k: string) => plain.days.filter((d) => d.k === k).length
     expect(plain.counts.good).toBe(n('good') + n('best'))
@@ -116,8 +120,7 @@ describeRealEphemeris('buildPlainMonth on the real engine (sample person, Dec 20
       expect(d.line.length, d.iso).toBeGreaterThan(10)
       expect(d.good.length, d.iso).toBeGreaterThan(0)
       expect(d.tryNot.length, d.iso).toBeGreaterThan(0)
-      expect(d.why.cross.length, d.iso).toBeGreaterThan(0)
-      expect(d.why.grade.join(' ')).toContain('mostly from your saju')
+      expect(d.why.grade[0], d.iso).toMatch(/^Graded on a curve: /)
       if (d.k === 'easy')
         for (const g of d.good) expect(CALM.has(g.t), `${d.iso} ${g.t}`).toBe(true)
     }
@@ -129,18 +132,30 @@ describeRealEphemeris('buildPlainMonth on the real engine (sample person, Dec 20
       const w = d.why
       texts.push(
         [`${d.iso} line`, d.line],
-        [`${d.iso} caption`, d.caption],
         ...d.good.map((g) => [`${d.iso} good`, g.t] as [string, string]),
         ...d.tryNot.map((t) => [`${d.iso} tryNot`, t] as [string, string]),
         [`${d.iso} tip`, d.tip ?? ''],
-        ...[...w.cross, ...w.grade, ...w.theme, ...w.notes].map(
-          (t) => [`${d.iso} why`, t] as [string, string]
-        ),
+        ...[...w.grade, ...w.theme, ...w.notes].map((t) => [`${d.iso} why`, t] as [string, string]),
         ...w.background.map((r) => [`${d.iso} bg`, `${r.label} ${r.text}`] as [string, string]),
         ...d.note.lines.map((t) => [`${d.iso} note`, t] as [string, string]),
         [`${d.iso} ask`, d.ask]
       )
+      const ev = d.ev!
+      const reasons = [...ev.saju, ...(ev.astro ? [ev.astro] : []), ...ev.groups]
+      texts.push(
+        ...reasons.flatMap((r) =>
+          [r.text, r.long, r.when, r.mean, r.ways]
+            .filter((t): t is string => !!t)
+            .map((t) => [`${d.iso} ev`, t] as [string, string])
+        ),
+        [`${d.iso} share`, ev.share.text],
+        ...[...ev.agree, ...ev.also, ev.astroMore ?? '', ev.astroNone ?? '']
+          .filter(Boolean)
+          .map((t) => [`${d.iso} ev fold`, t] as [string, string])
+      )
     }
+    for (const r of plain.chart?.rows ?? []) texts.push(['chart', `${r.label} ${r.text}`])
+    if (plain.chart) texts.push(['chart note', plain.chart.note])
     for (const s of plain.segs) texts.push(['seg', `${s.label} ${s.theme}`])
     for (const e of plain.events) texts.push(['event', `${e.label} ${e.text}`])
     for (const r of plain.background) texts.push(['month bg', `${r.label} ${r.text}`])
@@ -152,6 +167,42 @@ describeRealEphemeris('buildPlainMonth on the real engine (sample person, Dec 20
     }
     // Chart details 는 한자 · 용어를 싣는다(사주를 아는 독자용).
     expect(plain.days.some((d) => d.why.details.some((r) => HANJA.test(r.text)))).toBe(true)
+  })
+
+  it("gives all 31 days a 'Why this mark' card, no caption, and engine-free details", () => {
+    expect(plain.days).toHaveLength(31)
+    for (const d of plain.days) {
+      expect(d.ev, d.iso).not.toBeNull()
+      expect(d).not.toHaveProperty('caption')
+      expect(d).not.toHaveProperty('lean')
+      const ev = d.ev!
+      expect(ev.saju.length, d.iso).toBeLessThanOrEqual(2)
+      expect(['lifts', 'pulls', 'even', 'swing', 'swingSmall', 'liftsMid', 'pullsMid']).toContain(
+        ev.verdict
+      )
+      expect(ev.share.text).toMatch(/^(About \d+ of 10 parts saju|All 10 parts from saju)/)
+      for (const r of d.why.details) {
+        expect(r.text, `${d.iso} ${r.label}`).not.toMatch(/polarity|point row/)
+      }
+      // Every reason on the card has its own Chart details row to open.
+      const keys = new Set(d.why.details.map((r) => r.key).filter(Boolean))
+      for (const r of [...ev.saju, ...(ev.astro ? [ev.astro] : [])]) {
+        expect(keys.has(r.key), `${d.iso} ${r.key}`).toBe(true)
+      }
+    }
+  })
+
+  it('puts the chart in plain words once per month (saju, helpful element, astrology)', () => {
+    expect(plain.chart).not.toBeNull()
+    const labels = plain.chart!.rows.map((r) => r.label)
+    expect(labels[0]).toBe('Saju')
+    expect(labels).toContain('Helps your chart')
+    expect(labels).toContain('Astrology')
+    expect(plain.chart!.rows.find((r) => r.label === 'Saju')!.text).toContain('core element Metal')
+    const d = plain.days[19]
+    expect(d.why.details.find((r) => r.label === 'Birth pillars')?.text).toBe(
+      '乙亥 · 戊寅 · 辛未 · 辛卯'
+    )
   })
 
   it('puts public calendar dates on their birthplace-zone day', () => {
@@ -186,8 +237,10 @@ describeRealEphemeris('buildPlainMonth on the real engine (sample person, Dec 20
     expect(JSON.stringify(input.month)).toBe(before)
   })
 
-  it('hides every hour line when the birth time is unknown', () => {
-    const tu = buildPlainMonth({ ...input, timeUnknown: true })
-    expect(tu.days.every((d) => d.hours === null)).toBe(true)
+  it('no birth time: keeps the hours when the helpful element is stable, hides them when not', () => {
+    const stable = buildPlainMonth({ ...input, timeUnknown: true, balanceStable: true })
+    expect(stable.days.map((d) => d.hours)).toEqual(plain.days.map((d) => d.hours))
+    const unstable = buildPlainMonth({ ...input, timeUnknown: true, balanceStable: false })
+    expect(unstable.days.every((d) => d.hours === null)).toBe(true)
   })
 })

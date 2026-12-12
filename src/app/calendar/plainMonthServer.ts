@@ -26,7 +26,10 @@ import {
   type DeferWrite,
 } from '@/lib/calendar-engine/persistence'
 import { phaseBoundaries } from '@/lib/calendar-engine/lunations'
-import { buildPlainMonth } from '@/lib/calendar-engine/plain/buildPlainMonth'
+import { buildPlainMonth, type PlainNatal } from '@/lib/calendar-engine/plain/buildPlainMonth'
+import { evidenceNatalOf } from '@/lib/calendar-engine/plain/dayCrossOfCell'
+import { natalBalanceStability, natalPillarStability } from '@/lib/destiny/natalStability'
+import { logger } from '@/lib/logger'
 import { addMonths } from '@/lib/calendar-engine/plain/plainWords'
 import { zoneCity } from '@/lib/calendar-engine/plain/dayCrossWords'
 import { plainLocale } from '@/lib/calendar-engine/plain/plainCalendar'
@@ -49,8 +52,11 @@ import type { PlainCalendarModel, PlainMonth } from '@/lib/calendar-engine/plain
 /** 달력이 이동할 수 있는 범위 — 오늘이 든 달 ±12달. */
 export const PLAIN_MONTH_RANGE = 12
 
-/** 쉬운 달력 캐시 행의 모양 버전 — PlainMonth 타입이 바뀌면 올린다(배포 태그와 함께 키에 접힌다). */
-export const PLAIN_MONTH_ROW_VERSION = 'p1'
+/**
+ * 쉬운 달력 캐시 행의 모양 버전 — PlainMonth 타입이 바뀌면 올린다(배포 태그와 함께 키에 접힌다).
+ * p2: 'Why this mark' 근거(PlainDay.ev) · 달의 'Your chart in plain words'(chart), caption 제거.
+ */
+export const PLAIN_MONTH_ROW_VERSION = 'p2'
 
 /**
  * 배포 태그 — 이 배포의 커밋(Vercel 시스템 변수 VERCEL_GIT_COMMIT_SHA, 빌드 · 실행 모두 노출).
@@ -100,6 +106,78 @@ function lunationsFor(ym: string, timeZone: string) {
   )
 }
 
+/**
+ * 출생시각 미상일 때 도움 되는 오행이 모든 출생 시각에서 같은가(natalBalanceStability, 본명-순수 ·
+ * 기억됨). 시각을 알면 true. 계산이 실패하면 false — 수월한 시간을 감추는 쪽(보수적)으로.
+ */
+export function balanceStableFor(birth: BirthInput, timeUnknown: boolean): boolean {
+  if (!timeUnknown) return true
+  try {
+    return natalBalanceStability({
+      birthDate: birth.birthDate,
+      gender: birth.gender,
+      timeZone: birth.timeZone,
+      longitude: birth.longitude,
+    }).stable
+  } catch (err) {
+    logger.warn('[calendar] balance stability failed', { err: String(err) })
+    return false
+  }
+}
+
+/** 본명 컨텍스트 → 쉬운 달력의 본명 입력(근거 카드 · 'Your chart in plain words' · Chart details). */
+export function plainNatalOf(
+  natal: NatalContext,
+  birth: BirthInput,
+  timeUnknown: boolean
+): PlainNatal {
+  const p = natal.saju.pillars
+  const gz = (x: { heavenlyStem: { name: string }; earthlyBranch: { name: string } }) =>
+    `${x.heavenlyStem.name}${x.earthlyBranch.name}`
+  const chart = natal.astro.chart
+  const sun = chart.planets.find((x) => x.name === 'Sun')
+  const moon = chart.planets.find((x) => x.name === 'Moon')
+  const evidence = evidenceNatalOf(natal)
+  let pillarAlts: PlainNatal['pillarAlts'] = []
+  if (timeUnknown) {
+    try {
+      pillarAlts = natalPillarStability({
+        birthDate: birth.birthDate,
+        gender: birth.gender,
+        timeZone: birth.timeZone,
+        longitude: birth.longitude,
+      }).pillars.map(({ pillar, alt, switchHm, altBefore }) => ({
+        pillar,
+        alt,
+        switchHm,
+        altBefore,
+      }))
+    } catch (err) {
+      logger.warn('[calendar] pillar stability failed', { err: String(err) })
+    }
+  }
+  return {
+    evidence,
+    pillars: {
+      year: gz(p.year),
+      month: gz(p.month),
+      day: gz(p.day),
+      ...(p.time ? { time: gz(p.time) } : {}),
+    },
+    sun: sun?.sign ?? '',
+    moon: {
+      sign: moon?.sign ?? '',
+      degree: moon ? Math.round((moon.longitude % 30) * 100) / 100 : 0,
+      speed: moon?.speed ?? 13.2,
+    },
+    asc: evidence.housesKnown ? chart.ascendant.sign : null,
+    birthDate: birth.birthDate,
+    birthTime: timeUnknown ? null : birth.birthTime,
+    birthZone: birth.timeZone,
+    pillarAlts,
+  }
+}
+
 /** 이미 어셈블한 월 티어(+ 그 달 셀) → PlainMonth. */
 export function plainMonthFromAssembled(args: {
   locale: AppLocale
@@ -108,6 +186,8 @@ export function plainMonthFromAssembled(args: {
   dayMasterStem: string
   timeZone: string
   timeUnknown: boolean
+  balanceStable?: boolean
+  natal?: PlainNatal | null
 }): PlainMonth {
   return buildPlainMonth({
     locale: args.locale,
@@ -116,6 +196,8 @@ export function plainMonthFromAssembled(args: {
     dayMasterStem: args.dayMasterStem,
     timeZone: args.timeZone,
     timeUnknown: args.timeUnknown,
+    balanceStable: args.balanceStable,
+    natal: args.natal ?? null,
     lunations: lunationsFor(args.month.ym, args.timeZone),
   })
 }
@@ -175,6 +257,8 @@ async function buildPlainMonthFresh(args: LoadPlainMonthArgs, now: Date): Promis
     dayMasterStem: assembled.user.ilgan.hanja,
     timeZone: args.birth.timeZone,
     timeUnknown: args.timeUnknown,
+    balanceStable: balanceStableFor(args.birth, args.timeUnknown),
+    natal: plainNatalOf(natal, args.birth, args.timeUnknown),
   })
 }
 
@@ -210,6 +294,8 @@ export function plainCalendarModel(args: {
   todayIso: string
   timeZone: string
   timeUnknown: boolean
+  /** 출생시각 미상일 때 도움 되는 오행이 시각과 무관한가(balanceStableFor). 시각을 알면 true. */
+  balanceStable: boolean
   sample: boolean
   who: string
   months: PlainMonth[]
@@ -221,6 +307,7 @@ export function plainCalendarModel(args: {
     timeZone: args.timeZone,
     zone: zoneCity(args.timeZone, args.locale),
     timeUnknown: args.timeUnknown,
+    balanceStable: args.timeUnknown ? args.balanceStable : true,
     sample: args.sample,
     who: args.who,
     months: args.months,
@@ -284,6 +371,7 @@ export async function loadPlainCalendar(
     todayIso,
     timeZone: birth.timeZone,
     timeUnknown: guard.timeUnknown,
+    balanceStable: balanceStableFor(birth, guard.timeUnknown),
     sample: false,
     who: [birthLine, guard.place].filter(Boolean).join(' · '),
     months: [month],

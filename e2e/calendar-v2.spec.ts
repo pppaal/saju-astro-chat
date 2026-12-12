@@ -128,6 +128,8 @@ test.describe('Fortune calendar v2', () => {
       await expect(sheet).toBeVisible()
       await expect(sheet.getByRole('button', { name: 'Close' })).toBeFocused()
       await expect(sheet).toContainText('Why this day?')
+      // The 'Why this mark' card sits right under the day sentence.
+      await expect(sheet.getByRole('region', { name: 'Why this mark' })).toBeVisible()
       await expect(sheet).toContainText(/Good for/)
       await expect(sheet).toContainText(/Try not to/)
       await expect(sheet).not.toContainText(/Go easy on/)

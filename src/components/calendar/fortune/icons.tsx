@@ -19,6 +19,8 @@ export type IconId =
   | 'cal'
   | 'chat'
   | 'logo'
+  | 'pillars'
+  | 'orbit'
 
 export function Icon({ id, className }: { id: IconId; className?: string }) {
   return (
@@ -161,6 +163,29 @@ export function IconSprite() {
           strokeWidth="2"
           strokeLinejoin="round"
         />
+      </symbol>
+      {/* 'Why this mark' 카드 — 사주(네 기둥) · 점성(궤도). */}
+      <symbol id="fc-pillars" viewBox="0 0 24 24">
+        <g fill="currentColor">
+          <rect x="3" y="5" width="3.2" height="14" rx="1.2" />
+          <rect x="8.1" y="5" width="3.2" height="14" rx="1.2" />
+          <rect x="13.2" y="5" width="3.2" height="14" rx="1.2" />
+          <rect x="18.3" y="5" width="3.2" height="14" rx="1.2" opacity=".45" />
+        </g>
+      </symbol>
+      <symbol id="fc-orbit" viewBox="0 0 24 24">
+        <ellipse
+          cx="12"
+          cy="12"
+          rx="9.5"
+          ry="4.2"
+          transform="rotate(-20 12 12)"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+        />
+        <circle cx="12" cy="12" r="3.4" fill="currentColor" />
+        <circle cx="20" cy="8.6" r="1.7" fill="currentColor" />
       </symbol>
       <symbol id="fc-logo" viewBox="0 0 24 24">
         <circle cx="12" cy="12" r="4" fill="currentColor" />

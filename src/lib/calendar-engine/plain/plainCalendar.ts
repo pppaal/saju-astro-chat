@@ -386,19 +386,6 @@ export const RUNG_WORDS = {
   month: { label: p('This month', '이달') },
 } as const
 
-/** 등급 줄 — 들쭉날쭉 · 보통 날의 결(READ)과 기울기(LEAN). */
-export const READ_WORDS = {
-  mixed: p(
-    'Strong pluses and strong minuses both show up, so the day can swing.',
-    '센 플러스와 센 마이너스가 같이 있어서, 하루가 오르내릴 수 있어요.'
-  ),
-  ordinary: p('Pluses and minuses roughly balance out.', '플러스와 마이너스가 대체로 맞먹어요.'),
-} as const
-export const LEAN_WORDS = {
-  bright: p('This one leans to the brighter side.', '이날은 밝은 쪽으로 조금 기울어요.'),
-  slow: p('This one leans to the slower side.', '이날은 느린 쪽으로 조금 기울어요.'),
-} as const
-
 /** 등급 줄 — '이달 다른 날과 비교'(W1). */
 export function gradeLine(
   tone: 'positive' | 'mixed' | 'caution',
@@ -422,15 +409,6 @@ export function gradeLine(
         : `an in-between day for you in ${monthName}.`
   return `Graded on a curve: ${where} Every month has better and slower days, because each day is compared with your other days that month.`
 }
-
-export const MOSTLY_SAJU = p(
-  'The grade comes mostly from your saju; astrology adds a little.',
-  '등급은 대부분 사주에서 나오고, 점성은 조금 더해요.'
-)
-export const THEME_SOURCE = p(
-  'Most of the Good for and Try not to ideas come from this theme.',
-  '하기 좋은 일과 덜 하면 좋은 일은 대부분 이 주제에서 나와요.'
-)
 
 /** 짧은 이름 안의 soft hyphen — 좁은 칸(320px)에서만 하이픈을 달고 두 줄로 나뉜다. 화면 읽기용 이름에서는 뺀다. */
 const SHY = '\u00AD'

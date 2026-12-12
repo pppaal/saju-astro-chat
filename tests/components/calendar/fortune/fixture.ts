@@ -6,7 +6,9 @@ import type {
   DayKind,
   PlainCalendarModel,
   PlainDay,
+  PlainEvidence,
   PlainMonth,
+  PlainReason,
 } from '@/lib/calendar-engine/plain/plainTypes'
 
 const MONTHS = [
@@ -26,17 +28,79 @@ const MONTHS = [
 /** 12월 1일부터의 표시 — 31칸. 20일이 최고의 날. */
 const PATTERN: DayKind[] = ['good', 'mixed', 'ordinary', 'easy', 'good', 'ordinary', 'mixed']
 
+const STEM: PlainReason = {
+  key: 'stem',
+  system: 'saju',
+  text: 'Earth day feeds your core Metal',
+  long: 'Earth day feeds your core Metal',
+  tag: { size: 'big', dir: 'lift' },
+  lift: 9.2,
+  pull: 0,
+  mean: "Earth helps your chart, and it sets the day's theme: learning and support from others.",
+}
+const RUB: PlainReason = {
+  key: 'rel:辰|year|b',
+  system: 'saju',
+  text: 'Dragon day rubs against your birth-year Pig (home and family)',
+  long: 'Dragon day rubs against your birth-year Pig (home and family)',
+  tag: { size: 'medium', dir: 'pull' },
+  lift: 0,
+  pull: 3,
+}
+const MOON: PlainReason = {
+  key: 'astro:Moon △ Venus',
+  system: 'astrology',
+  text: 'Moon in harmony with your birth Venus',
+  long: 'Moon in harmony with your birth Venus',
+  tag: { size: 'small', dir: 'lift' },
+  lift: 2.4,
+  pull: 0,
+  when: 'around 1:20 pm',
+  mean: 'Your Venus stands for love and the people you like.',
+}
+
+/** 짝수 날엔 점성 한 줄이 점수에 들고, 홀수 날엔 '점성에서 센 게 없다'. */
+function evidence(d: number, k: DayKind): PlainEvidence {
+  const sky = d % 2 === 0
+  const verdict: PlainEvidence['verdict'] =
+    k === 'good' || k === 'best'
+      ? 'lifts'
+      : k === 'easy'
+        ? 'pulls'
+        : k === 'mixed'
+          ? 'swing'
+          : 'even'
+  return {
+    verdict,
+    ...(k === 'mixed' ? { verdictSub: 'pullsBigger' as const } : {}),
+    balance: { lift: 11.6, pull: 3 },
+    saju: [STEM, RUB],
+    astro: sky ? MOON : null,
+    ...(sky ? {} : { astroNone: 'small' as const }),
+    share: sky
+      ? { sajuParts: 9, text: 'About 9 of 10 parts saju, 1 part astrology.' }
+      : { sajuParts: 10, text: 'All 10 parts from saju.' },
+    groups: [
+      { ...STEM, ways: "Counted 3 ways: the day's theme, the day's Earth, a support pattern." },
+      RUB,
+      ...(sky ? [MOON] : []),
+    ],
+    agree: [
+      'Saju lands on home and family; the astrology that counted lands on love and people. The two often point at different parts of life.',
+    ],
+    also: ['The Moon at odds with your birth Uranus around 1:35 am'],
+  }
+}
+
 function day(ym: string, d: number, k: DayKind, monthName: string): PlainDay {
   const iso = `${ym}-${String(d).padStart(2, '0')}`
   return {
     d,
     iso,
     k,
-    lean: k === 'mixed' ? (d % 2 ? 'bright' : 'slow') : null,
     score: k === 'best' ? 90 : k === 'good' ? 70 + (d % 7) : k === 'easy' ? 20 : 50,
     line: `Your saju and astrology both bring up work today: tasks tend to move (day ${d}).`,
-    caption:
-      "Saju: today's Snake pulls against your birth-year Pig · Astrology: Moon in step with your career point",
+    ev: evidence(d, k),
     good: [
       {
         t: d % 2 ? 'Bringing peers onto your side' : 'A task you can finish on your own',
@@ -50,18 +114,37 @@ function day(ym: string, d: number, k: DayKind, monthName: string): PlainDay {
     tip: 'A good stretch for taking in and learning.',
     hours: d % 3 === 0 ? '7:30 am – 11:30 am' : null,
     why: {
-      cross: [`In your saju: today's Earth feeds your core Metal (day ${d}).`],
-      crossSky: d % 2 === 0,
-      grade: [
-        `Graded on a curve: one of your better days in ${monthName}.`,
-        'The grade comes mostly from your saju; astrology adds a little.',
-      ],
+      grade: [`Graded on a curve: one of your better days in ${monthName}.`],
       theme: ["Most of the Good for and Try not to ideas come from today's saju theme."],
       background: [
         { label: 'This year', text: 'Responsibility and reputation. It asks a bit more of you.' },
       ],
       notes: [],
-      details: [{ label: 'Day pillar', text: '戊辰 (mujin) · Earth Dragon' }],
+      details: [
+        { label: 'Day pillar', text: '戊辰 (mujin) · Earth Dragon' },
+        {
+          label: 'Saju · big lift',
+          head: 'Earth day feeds your core Metal',
+          text: "Direct Resource 正印 (jeongin), the day's ten god",
+          key: 'stem',
+        },
+        {
+          label: 'Saju · medium pull',
+          head: 'Dragon day rubs against your birth-year Pig',
+          text: '辰亥怨嗔 · wonjin',
+          key: 'rel:辰|year|b',
+        },
+        ...(d % 2 === 0
+          ? [
+              {
+                label: 'Astrology · small lift',
+                head: 'Moon in harmony with your birth Venus',
+                text: 'Moon △ Venus · exact 1:20 pm Seoul time (04:20 UTC)',
+                key: 'astro:Moon △ Venus',
+              },
+            ]
+          : []),
+      ],
     },
     note: {
       title: 'Good day · DestinyPal',
@@ -126,6 +209,17 @@ export function makeMonth(
       { label: 'This year', text: 'Responsibility and reputation. It asks a bit more of you.' },
     ],
     details: [{ label: 'Month pillar', text: '庚子 (gyeongja)' }],
+    chart: {
+      rows: [
+        {
+          label: 'Saju',
+          text: "core element Metal (that's you) · birth-year Pig (home and family) · birth-month Tiger (work).",
+        },
+        { label: 'Helps your chart', text: 'Earth.' },
+        { label: 'Astrology', text: 'Sun in Aquarius · Moon in Gemini · rising sign Aquarius.' },
+      ],
+      note: 'Read from Feb 9, 1995, 6:40 AM, Seoul. These stay the same every day; each reason names the part of your chart it touches.',
+    },
   }
 }
 
@@ -136,6 +230,7 @@ export function makeModel(over: Partial<PlainCalendarModel> = {}): PlainCalendar
     timeZone: 'Asia/Seoul',
     zone: 'Seoul',
     timeUnknown: false,
+    balanceStable: true,
     sample: false,
     who: 'Feb 9, 1995 · 6:40 AM · Seoul',
     months: [makeMonth('2026-12')],

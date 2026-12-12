@@ -14,7 +14,9 @@
  *    (천왕성·해왕성·명왕성) 시각을 알 때만 움직이는 천체의 홀사인 하우스.
  *  - 사주 리드 = 원하는 쪽을 가리키는 가장 센 사주 후보(엔진 상위 8 → 엔진 중요도 → 기본 가중치).
  *    점성 리드도 같은 규칙.
- *  - BOTH: 사주 리드의 영역에 허용 부호의 하늘 접촉이 닿으면. 십성 리드는 하우스와 만나지 않는다.
+ *  - BOTH: 사주 리드의 영역에 허용 부호의 하늘 접촉이 닿고, 그 접촉이 엔진 상위 8 안일 때만(cal4
+ *    plan §3 — 점수에 안 든 접촉으로 '둘 다'라고 하지 않는다). 십성 리드는 하우스와 만나지 않는다.
+ *    상위 8 밖의 접촉만 닿으면 사주 쪽 split 으로 내려가고 그 접촉을 other 로 남긴다.
  *  - SPLIT: 아니면 한쪽을 보이고 다른 쪽 영역을 '왜' 패널에 적는다. 사주가 먼저(점수의 84%가
  *    사주) — 단 사주에 원하는 쪽이 없거나, 점성 리드만 엔진 상위 8 이면 점성.
  *  - ONLY: 다른 체계에 후보가 아예 없을 때. QUIET: 둘 다 없을 때.
@@ -234,36 +236,46 @@ export function formedElementOf(r: LuckRelation): FiveElement | undefined {
   return r.extra?.element
 }
 
-/** 관계 → 엔진 상위 8 안의 같은 형충회합 신호(이름으로 대응; 구조화 근거는 월 셀 캐시에서 빠진다). */
+/**
+ * 엔진 형충회합 신호(이름 · id)가 그 관계에서 나왔나 — 이름으로 대응(구조화 근거는 월 셀 캐시에서
+ * 빠진다). id 에 기둥이 있으면(`saju.hyeongchung.<종류>.<날짜>.<기둥>.<글자>`) 그 기둥이어야 한다.
+ */
+export function relationMatchesSignal(
+  r: LuckRelation,
+  d: { name: string; id?: string; source?: string }
+): boolean {
+  const prefix = ENGINE_PREFIX[r.kind]
+  if (!prefix) return false
+  if ((d.source !== undefined && d.source !== 'saju') || !d.name.startsWith(`${prefix} `))
+    return false
+  const head = d.name.split(' (')[0]
+  const chars = new Set(head.match(HANJA) ?? [])
+  if (!chars.has(r.luckChar)) return false
+  if (r.kind !== '지지삼합' && !chars.has(r.natalChar)) return false
+  // 기둥 라벨이 있는 관계(충·형·파·해·원진·육합)는 같은 기둥이어야 한다. 합 · 삼합처럼 여러
+  // 기둥에 걸치는 관계는 기둥을 보지 않는다(라벨 · id 모두).
+  const multi = r.kind === '천간합' || r.kind === '반합' || r.kind === '지지삼합'
+  if (multi) return true
+  const label = /\((.)(.)?주\)/u.exec(d.name)
+  if (label && PILLAR_KO[r.natalPillar] !== label[0].slice(1, -1)) return false
+  const idPillar = d.id?.startsWith('saju.hyeongchung.') ? d.id.split('.')[4] : undefined
+  if (idPillar && idPillar in PILLAR_KO && idPillar !== r.natalPillar) return false
+  return true
+}
+
+/** 관계 → 엔진 상위 8 안의 같은 형충회합 신호. */
 function driverOfRelation(
   r: LuckRelation,
   drivers: readonly DayContributor[]
 ): { rank: number; d: DayContributor } | null {
-  const prefix = ENGINE_PREFIX[r.kind]
-  if (!prefix) return null
   for (let i = 0; i < drivers.length; i++) {
-    const d = drivers[i]
-    if (d.source !== 'saju' || !d.name.startsWith(`${prefix} `)) continue
-    const head = d.name.split(' (')[0]
-    const chars = new Set(head.match(HANJA) ?? [])
-    if (!chars.has(r.luckChar)) continue
-    if (r.kind !== '지지삼합' && !chars.has(r.natalChar)) continue
-    // 기둥 라벨이 있는 관계(충·형·파·해·원진·육합)는 같은 기둥이어야 한다.
-    const label = /\((.)(.)?주\)/u.exec(d.name)
-    if (
-      label &&
-      r.kind !== '천간합' &&
-      r.kind !== '반합' &&
-      r.kind !== '지지삼합' &&
-      PILLAR_KO[r.natalPillar] !== label[0].slice(1, -1)
-    )
-      continue
-    return { rank: i, d }
+    if (relationMatchesSignal(r, drivers[i])) return { rank: i, d: drivers[i] }
   }
   return null
 }
 
-function driverOfContact(
+/** 접촉 → 엔진 상위 8 안의 같은 트랜짓 신호(이름 'Moon △ Venus'). */
+export function driverOfContact(
   e: ExactContact,
   drivers: readonly DayContributor[]
 ): { rank: number; d: DayContributor } | null {
@@ -505,8 +517,12 @@ function pickDayCross(input: DayCrossInput): DayCross {
   const ls = leadOf(S, want)
   const lk = leadOf(K, want)
 
+  // 사주 리드의 영역에 닿는 하늘 접촉 — 결이 원하는 쪽에 가까운 것 → 점 행 → 엔진 기여 → 가중치.
+  // 'both' 는 그 접촉이 그날 점수의 상위 8 안에 들 때만(cal4 plan §3): 점수에 안 든 접촉으로
+  // '둘 다'라고 말하면 카드('점성에서: 아무것도 안 셌다')와 어긋난다. 들지 않으면 사주 쪽 문장으로
+  // 내려가고, 그 접촉은 other 로 남아 '왜' 패널의 'Do they agree?' 가 쓴다.
+  let overlap: SkySide | null = null
   if (ls) {
-    // 사주 리드의 영역에 닿는 하늘 접촉 — 결이 원하는 쪽에 가까운 것 → 점 행 → 엔진 기여 → 가중치.
     let best: { k: Cand; tex: Texture; key: number[] } | null = null
     if (allowed(ls.c.sign, want)) {
       for (const k of Kok) {
@@ -514,11 +530,17 @@ function pickDayCross(input: DayCrossInput): DayCross {
         if (ls.c.kind === 'theme' && k.c.kind === 'house') continue
         const tex = pairTexture(ls.c.sign, k.c.sign)
         if (!texOk(tex, want)) continue
-        const key = [texPref(tex, want), k.c.kind === 'point' ? 1 : 0, ...candKey(k)]
+        // 상위 8 안의 접촉이 먼저 — 같은 영역에 센 접촉이 있으면 그것으로 'both'.
+        const key = [
+          k.c.driverRank !== null ? 1 : 0,
+          texPref(tex, want),
+          k.c.kind === 'point' ? 1 : 0,
+          ...candKey(k),
+        ]
         if (!best || gt(key, best.key)) best = { k, tex, key }
       }
     }
-    if (best) {
+    if (best && best.k.c.driverRank !== null) {
       return {
         case: 'both',
         area: ls.c.area,
@@ -528,6 +550,7 @@ function pickDayCross(input: DayCrossInput): DayCross {
         sky: best.k.c as SkySide,
       }
     }
+    if (best) overlap = best.k.c as SkySide
   }
 
   if ((touches.length === 0 && K.length === 0) || (!ls && !lk)) {
@@ -541,7 +564,8 @@ function pickDayCross(input: DayCrossInput): DayCross {
     (lk !== null && lk.c.driverRank !== null && ls.c.driverRank === null)
   const lead = useSky && lk ? lk : (ls as Cand)
   const otherHas = lead.c.side === 'saju' ? K.length > 0 : touches.length > 0
-  const otherLead = lead.c.side === 'saju' ? lk : ls
+  const otherLead =
+    lead.c.side === 'saju' ? (overlap && lead === ls ? { c: overlap, w: 0, imp: 0 } : lk) : ls
   const c: DayCrossCase = otherHas
     ? lead.c.side === 'saju'
       ? 'splitSaju'

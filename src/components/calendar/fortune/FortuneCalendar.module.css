@@ -30,6 +30,14 @@
   --sheet-shadow: 0 -10px 40px rgba(30, 25, 15, 0.18);
   --wash-good: #fff6e3;
   --wash-easy: #eef2f6;
+  /* 'Why this mark' — 올림 · 내림 막대(CVD ΔE ≥ 20.8 · 채도 ≥ 0.1 검증), 몫 칸(점성 칸은 빗금 —
+     색만이 아니라 글이 늘 뜻을 싣는다), Chart details 강조. */
+  --lift-bar: #c26a00;
+  --pull-bar: #3a6fa8;
+  --saju-block: #4a463f;
+  --astro-block: #8fa3b8;
+  --cloud-ink: #44607a;
+  --hl: #fff0d4;
 
   min-height: 100vh;
   min-height: 100dvh;
@@ -75,6 +83,12 @@
     --sheet-shadow: 0 -10px 40px rgba(0, 0, 0, 0.55);
     --wash-good: #2a2316;
     --wash-easy: #1c232b;
+    --lift-bar: #c98424;
+    --pull-bar: #5f95d3;
+    --saju-block: #c3bdb2;
+    --astro-block: #5d7187;
+    --cloud-ink: #a9bdd2;
+    --hl: #3a2e1c;
   }
 }
 
@@ -556,12 +570,6 @@
   font-size: 17px;
   line-height: 1.4;
 }
-.caption {
-  margin: 4px 0 0;
-  font-size: 13px;
-  color: var(--ink-3);
-  line-height: 1.4;
-}
 .mini {
   display: grid;
   gap: 6px;
@@ -1003,12 +1011,6 @@
 .drTop .hero h3 {
   font-size: 28px;
 }
-.lean {
-  margin: 4px 0 0;
-  font-size: 13.5px;
-  color: var(--ink-2);
-  font-weight: 500;
-}
 .lists {
   display: grid;
   gap: 14px;
@@ -1354,6 +1356,440 @@
   }
 }
 
+/* ---------- 'Why this mark' 카드(cal4 프로토타입) ---------- */
+.basis {
+  margin: 2px 0 0 100px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-3);
+  line-height: 1.3;
+}
+.evCard {
+  margin: 4px 0 0;
+  background: var(--surface-2);
+  border: 1px solid var(--line-2);
+  border-radius: 16px;
+  padding: 9px 12px 8px;
+}
+.evKick {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.verdict {
+  margin: 2px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+}
+.vsub {
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.bal {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 3px 7px;
+  align-items: center;
+  margin: 7px 0 2px;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+.bal .bl:nth-of-type(3) {
+  margin-left: 6px;
+}
+.track {
+  height: 8px;
+  border-radius: 99px;
+  background: var(--line-2);
+  overflow: hidden;
+}
+.track i {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+}
+.trackLift i {
+  background: var(--lift-bar);
+}
+.trackPull i {
+  background: var(--pull-bar);
+}
+.evSec {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line);
+}
+.evLab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 2px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.evLab .ic,
+.whyb h5 .ic {
+  width: 14px;
+  height: 14px;
+}
+.evRows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.evRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1px 8px;
+  align-items: start;
+  padding: 4px 0;
+}
+.evRow + .evRow {
+  border-top: 1px solid var(--line-2);
+}
+.fact {
+  display: block;
+  width: 100%;
+  min-height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.36;
+  color: var(--ink);
+}
+.fact > span:first-child {
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-decoration-color: var(--plain);
+  text-underline-offset: 3px;
+}
+.fact:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.whenx {
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.minor {
+  font-weight: 500;
+  color: var(--ink-2);
+  font-size: 13.5px;
+}
+.factStatic {
+  cursor: default;
+}
+.factStatic > span:first-child,
+span.factStatic {
+  text-decoration: none;
+}
+.tag {
+  flex: none;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 7px 2px;
+  border-radius: 99px;
+  line-height: 1.4;
+  white-space: nowrap;
+  margin-top: 1px;
+}
+.tLift .tag {
+  background: var(--sun-soft);
+  color: var(--sun-ink);
+}
+.tPull .tag {
+  background: var(--cloud-soft);
+  color: var(--cloud-ink);
+}
+.tMix .tag {
+  background: linear-gradient(90deg, var(--sun-soft) 50%, var(--cloud-soft) 50%);
+  color: var(--ink-2);
+}
+.tNone .tag {
+  border: 1px dashed var(--plain);
+  color: var(--ink-3);
+  padding: 0 7px 1px;
+}
+.mean {
+  grid-column: 1 / -1;
+  margin: 1px 0 0;
+  font-size: 13px;
+  line-height: 1.42;
+  color: var(--ink-2);
+}
+.evFoot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 0;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line);
+  font-size: 12.5px;
+  line-height: 1.38;
+  color: var(--ink-2);
+}
+.blocks {
+  flex: none;
+  display: inline-grid;
+  grid-template-columns: repeat(10, 6px);
+  gap: 2px;
+}
+.blocks i {
+  width: 6px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--saju-block);
+}
+.blocks i.astroBlock {
+  background: repeating-linear-gradient(135deg, var(--astro-block) 0 2px, transparent 2px 4px);
+  box-shadow: inset 0 0 0 1px var(--astro-block);
+}
+.rb small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--ink-3);
+  line-height: 1.4;
+}
+.addtime {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-color: var(--line);
+  white-space: nowrap;
+}
+
+/* ---------- 'Why this day?' 접힘 ---------- */
+.whyb h5 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.you {
+  display: grid;
+  gap: 4px;
+  margin: 2px 0 6px;
+}
+.whyb .you p {
+  margin: 0;
+  font-size: 14px;
+}
+.you b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.whyb .you p.small {
+  font-size: 13px;
+}
+.marks {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+}
+.mkRow {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  align-items: start;
+  padding: 8px 0;
+  border-top: 1px solid var(--line-2);
+}
+.mkRow:first-child {
+  border-top: 0;
+}
+.mg {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 99px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  margin-top: 1px;
+}
+.tLift .mg {
+  background: var(--sun-soft);
+  color: var(--sun-ink);
+}
+.tPull .mg {
+  background: var(--cloud-soft);
+  color: var(--cloud-ink);
+}
+.tMix .mg {
+  background: var(--line-2);
+  color: var(--ink-2);
+}
+.mt {
+  font-size: 14px;
+  line-height: 1.38;
+  color: var(--ink);
+}
+.mways {
+  grid-column: 2 / -1;
+  font-size: 12.5px;
+  color: var(--ink-3);
+  line-height: 1.4;
+}
+.dbar {
+  grid-column: 2 / -1;
+  display: grid;
+  grid-template-columns: 1fr 1px 1fr;
+  align-items: center;
+  height: 8px;
+  margin-top: 3px;
+}
+.dbarL,
+.dbarR {
+  height: 6px;
+  display: flex;
+}
+.dbarL {
+  justify-content: flex-end;
+}
+.dbarL i {
+  background: var(--pull-bar);
+  border-radius: 3px 0 0 3px;
+  height: 100%;
+}
+.dbarR i {
+  background: var(--lift-bar);
+  border-radius: 0 3px 3px 0;
+  height: 100%;
+}
+.dbarMid {
+  width: 1px;
+  height: 10px;
+  background: var(--plain);
+}
+.scale {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  font-size: 11px;
+  color: var(--ink-3);
+  margin: 6px 0 0 26px;
+}
+.scale span:last-child {
+  text-align: right;
+}
+.also {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+.also li {
+  padding: 6px 0;
+  border-top: 1px solid var(--line-2);
+  font-size: 13.5px;
+  color: var(--ink-2);
+  line-height: 1.38;
+}
+.also li:first-child {
+  border-top: 0;
+}
+.foldLink {
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--line);
+}
+.readers dd {
+  white-space: pre-line;
+}
+.readers .hl {
+  background: var(--hl);
+  border-radius: 4px;
+}
+.readers dt[tabindex]:focus {
+  outline: none;
+}
+.readers dt[tabindex]:focus-visible {
+  outline: 2px solid var(--sun);
+}
+
+/* ---------- /calendar/how ---------- */
+.how {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 24px 16px 40px;
+}
+.how > .card {
+  padding: 18px 18px 20px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+.how h1 {
+  margin: 0 0 8px;
+  font-size: 24px;
+  line-height: 1.2;
+  color: var(--ink);
+}
+.how h2 {
+  margin: 18px 0 4px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.how p,
+.how li {
+  margin: 0 0 8px;
+}
+.how ul {
+  margin: 0 0 8px;
+  padding-left: 18px;
+}
+.how b {
+  color: var(--ink);
+}
+.howBack a {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+@media (max-width: 359px) {
+  .evFoot {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+  }
+  .basis {
+    margin-left: 0;
+  }
+}
+@media (forced-colors: active) {
+  .track i,
+  .dbar i,
+  .blocks i {
+    forced-color-adjust: none;
+  }
+}
+
 /* ---------- 전역 모바일 규칙 되돌리기 ----------
    globals.css 의 (max-width: 768px) 규칙 두 개가 이 화면을 덮었다(review H1 · H2):
    · [role='dialog'] { position: fixed; inset: 0 } — 바텀 시트가 화면 위에 붙어 아래 68px 이 비었다.
@@ -1391,6 +1827,11 @@
     padding: 10px 0 10px 8px;
     min-width: 0;
     min-height: 44px;
+  }
+  .root.root.root .fact {
+    padding: 0;
+    min-width: 0;
+    min-height: 24px;
   }
   .root.root.root .brow {
     padding: 10px 0;

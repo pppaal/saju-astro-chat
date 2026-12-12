@@ -1,5 +1,5 @@
 {
-  "_about": "Day cross v2 reference rows (cal3 cross-v2-spec). case/area/texture/line/caption come from an independent Python replica of the rule; exact local times come from astronomy-engine (30-step bisection, truncated to the minute), so the engine (Swiss Ephemeris) may differ by up to 2 minutes. score/tone are the engine grade (v21) the replica was fed. Wording v22 (review fixes): 'both bring up' / 'brings up' instead of 'point at', a verb caption instead of a noun tag ('pulls against' instead of 'clash'), 'your own pace' for the you area, and home-fitting words for the Indirect Resource tendency.",
+  "_about": "Day cross v2 reference rows (cal3 cross-v2-spec). case/area/texture/line/caption come from an independent Python replica of the rule; exact local times come from astronomy-engine (30-step bisection, truncated to the minute), so the engine (Swiss Ephemeris) may differ by up to 2 minutes. score/tone are the engine grade (v21) the replica was fed. Wording v22 (review fixes): 'both bring up' / 'brings up' instead of 'point at', a verb caption instead of a noun tag ('pulls against' instead of 'clash'), 'your own pace' for the you area, and home-fitting words for the Indirect Resource tendency. Rule v23 (cal4 evidence plan §3): BOTH only when the sky contact is one of the day's top-8 signals (otherwise the saju side leads and keeps the contact as the other side), a counted contact wins over an uncounted one, and the push-pull 'you' tendency reads 'you may feel pulled two ways'. The replica predates v23, so the rows that rule changes (103 of 310) were re-derived from the engine and reviewed by hand; every other row is still the independent reference.",
   "grade": "v21",
   "people": {
     "chicago-f-1994": {
@@ -146,11 +146,11 @@
       "date": "2026-12-09",
       "score": 56,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "people",
       "texture": "+",
-      "line": "Your saju and astrology both bring up love and people today: time with others tends to feel easy.",
-      "caption": "Saju: today's Snake teams up with your birth-day Rooster · Astrology: Mercury in harmony with your Venus",
+      "line": "Your saju brings up love and people today: time with others tends to feel easy.",
+      "caption": "Saju: today's Snake teams up with your birth-day Rooster",
       "times": ["13:55"]
     },
     {
@@ -170,11 +170,11 @@
       "date": "2026-12-11",
       "score": 81,
       "tone": "positive",
-      "case": "both",
+      "case": "splitSaju",
       "area": "making",
       "texture": "+",
-      "line": "Your saju and astrology both bring up ideas and making today: ideas and projects tend to flow.",
-      "caption": "Saju: your Fire feeds today's Earth · Astrology: Moon in step with your Jupiter",
+      "line": "Your saju brings up ideas and making today: ideas and projects tend to flow.",
+      "caption": "Saju: your Fire feeds today's Earth",
       "times": ["02:23"]
     },
     {
@@ -182,11 +182,11 @@
       "date": "2026-12-12",
       "score": 63,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "work",
-      "texture": "mix",
-      "line": "Your saju and astrology both bring up work today: tasks can start and stall.",
-      "caption": "Saju: your Fire shapes today's Metal · Astrology: Moon at odds with your career point",
+      "texture": "+",
+      "line": "Your saju brings up work today: tasks tend to move with less push.",
+      "caption": "Saju: your Fire shapes today's Metal",
       "times": ["09:28"]
     },
     {
@@ -254,11 +254,11 @@
       "date": "2026-12-18",
       "score": 29,
       "tone": "caution",
-      "case": "both",
+      "case": "splitSaju",
       "area": "you",
       "texture": "-",
-      "line": "Your saju and astrology both bring up your own pace today: competition can run hot; pick your battles.",
-      "caption": "Saju: today's Fire matches your Fire · Astrology: Venus at odds with your rising sign",
+      "line": "Your saju brings up your own pace today: competition can run hot; pick your battles.",
+      "caption": "Saju: today's Fire matches your Fire",
       "times": ["23:09"]
     },
     {
@@ -314,12 +314,12 @@
       "date": "2026-12-23",
       "score": 69,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "work",
       "texture": "+",
-      "line": "Your saju and astrology both bring up work today: side openings tend to show up.",
-      "caption": "Saju: your Fire shapes today's Metal · Astrology: Moon in step with your career point",
-      "times": ["15:29"]
+      "line": "Your saju brings up work today: side openings tend to show up.",
+      "caption": "Saju: your Fire shapes today's Metal",
+      "times": ["15:30"]
     },
     {
       "person": "chicago-f-1994",
@@ -329,21 +329,21 @@
       "case": "splitSaju",
       "area": "you",
       "texture": "mix",
-      "line": "Your saju brings up your own pace today: your energy can swing.",
+      "line": "Your saju brings up your own pace today: you may feel pulled two ways.",
       "caption": "Saju: today's Water pairs with your core Fire",
-      "times": ["14:34"]
+      "times": ["14:35"]
     },
     {
       "person": "chicago-f-1994",
       "date": "2026-12-25",
       "score": 44,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "work",
       "texture": "-",
-      "line": "Your saju and astrology both bring up work today: work can feel pushier than usual.",
-      "caption": "Saju: today's Rooster pulls against your birth-month Rabbit · Astrology: Moon at odds with your career point",
-      "times": ["14:42"]
+      "line": "Your saju brings up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Rooster pulls against your birth-month Rabbit",
+      "times": ["14:43"]
     },
     {
       "person": "chicago-f-1994",
@@ -410,11 +410,11 @@
       "date": "2026-12-31",
       "score": 53,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "making",
       "texture": "+",
-      "line": "Your saju and astrology both bring up ideas and making today: ideas and projects tend to flow.",
-      "caption": "Saju: your Fire feeds today's Earth · Astrology: Moon in harmony with your Mercury",
+      "line": "Your saju brings up ideas and making today: ideas and projects tend to flow.",
+      "caption": "Saju: your Fire feeds today's Earth",
       "times": ["19:21"]
     },
     {
@@ -422,12 +422,12 @@
       "date": "2027-01-01",
       "score": 53,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "work",
       "texture": "+",
-      "line": "Your saju and astrology both bring up work today: tasks tend to move with less push.",
-      "caption": "Saju: your Fire shapes today's Metal · Astrology: Moon in harmony with your Saturn",
-      "times": ["14:09"]
+      "line": "Your saju brings up work today: tasks tend to move with less push.",
+      "caption": "Saju: your Fire shapes today's Metal",
+      "times": ["14:10"]
     },
     {
       "person": "chicago-f-1994",
@@ -446,23 +446,23 @@
       "date": "2027-01-03",
       "score": 57,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "making",
       "texture": "+",
-      "line": "Your saju and astrology both bring up ideas and making today: ideas and projects tend to flow.",
-      "caption": "Saju: today's Horse pairs with your birth-hour Goat · Astrology: Mercury in step with your Jupiter",
-      "times": ["13:18"]
+      "line": "Your saju brings up ideas and making today: ideas and projects tend to flow.",
+      "caption": "Saju: today's Horse pairs with your birth-hour Goat",
+      "times": ["13:17"]
     },
     {
       "person": "chicago-f-1994",
       "date": "2027-01-04",
       "score": 48,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "you",
-      "texture": "mix",
-      "line": "Your saju and astrology both bring up your own pace today: your energy can swing.",
-      "caption": "Saju: today's Water pulls against your core Fire · Astrology: Moon in harmony with your rising sign",
+      "texture": "-",
+      "line": "Your saju brings up your own pace today: you may feel more on edge than usual.",
+      "caption": "Saju: today's Water pulls against your core Fire",
       "times": ["13:48"]
     },
     {
@@ -470,23 +470,23 @@
       "date": "2027-01-05",
       "score": 45,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "home",
       "texture": "-",
-      "line": "Your saju and astrology both bring up home and family today: leaning on others can feel complicated.",
-      "caption": "Saju: today's Wood feeds your Fire · Astrology: Moon at odds with your birth Moon",
-      "times": ["23:34"]
+      "line": "Your saju brings up home and family today: leaning on others can feel complicated.",
+      "caption": "Saju: today's Wood feeds your Fire",
+      "times": ["23:35"]
     },
     {
       "person": "chicago-f-1994",
       "date": "2027-01-06",
       "score": 51,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "work",
       "texture": "mix",
-      "line": "Your saju and astrology both bring up work today: tasks can start and stall.",
-      "caption": "Saju: today's Rooster pulls against your birth-month Rabbit · Astrology: Moon in harmony with your career point",
+      "line": "Your saju brings up work today: tasks can start and stall.",
+      "caption": "Saju: today's Rooster pulls against your birth-month Rabbit",
       "times": ["02:40"]
     },
     {
@@ -506,12 +506,12 @@
       "date": "2027-01-08",
       "score": 36,
       "tone": "caution",
-      "case": "both",
+      "case": "splitSaju",
       "area": "work",
       "texture": "-",
-      "line": "Your saju and astrology both bring up work today: work can feel pushier than usual.",
-      "caption": "Saju: today's Pig joins your Rabbit and Goat · Astrology: Moon at odds with your career point",
-      "times": ["15:33"]
+      "line": "Your saju brings up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Pig joins your Rabbit and Goat",
+      "times": ["15:34"]
     },
     {
       "person": "chicago-f-1994",
@@ -530,11 +530,11 @@
       "date": "2027-01-10",
       "score": 74,
       "tone": "positive",
-      "case": "both",
+      "case": "splitSaju",
       "area": "making",
       "texture": "+",
-      "line": "Your saju and astrology both bring up ideas and making today: ideas and projects tend to flow.",
-      "caption": "Saju: your Fire feeds today's Earth · Astrology: Moon meeting your Mercury",
+      "line": "Your saju brings up ideas and making today: ideas and projects tend to flow.",
+      "caption": "Saju: your Fire feeds today's Earth",
       "times": ["19:16"]
     },
     {
@@ -542,23 +542,23 @@
       "date": "2027-01-11",
       "score": 35,
       "tone": "caution",
-      "case": "both",
+      "case": "splitSaju",
       "area": "people",
       "texture": "-",
-      "line": "Your saju and astrology both bring up love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: today's Tiger rubs against your birth-day Rooster · Astrology: Moon in your people zone",
-      "times": ["00:40"]
+      "line": "Your saju brings up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Tiger rubs against your birth-day Rooster",
+      "times": ["00:41"]
     },
     {
       "person": "chicago-f-1994",
       "date": "2027-01-12",
       "score": 46,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "people",
-      "texture": "mix",
-      "line": "Your saju and astrology both bring up love and people today: people can feel warm, then touchy.",
-      "caption": "Saju: today's Rabbit pulls against your birth-day Rooster · Astrology: Venus in harmony with your Venus",
+      "texture": "-",
+      "line": "Your saju brings up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Rabbit pulls against your birth-day Rooster",
       "times": ["02:57"]
     },
     {
@@ -566,11 +566,11 @@
       "date": "2027-01-13",
       "score": 35,
       "tone": "caution",
-      "case": "both",
+      "case": "splitSaju",
       "area": "home",
       "texture": "-",
-      "line": "Your saju and astrology both bring up home and family today: home and family can feel touchy.",
-      "caption": "Saju: today's Dragon pulls against your birth-year Dog · Astrology: Moon meeting your birth Moon",
+      "line": "Your saju brings up home and family today: home and family can feel touchy.",
+      "caption": "Saju: today's Dragon pulls against your birth-year Dog",
       "times": ["11:43"]
     },
     {
@@ -578,11 +578,11 @@
       "date": "2027-01-14",
       "score": 52,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "people",
       "texture": "+",
-      "line": "Your saju and astrology both bring up love and people today: time with others tends to feel easy.",
-      "caption": "Saju: today's Snake teams up with your birth-day Rooster · Astrology: Moon meeting your Venus",
+      "line": "Your saju brings up love and people today: time with others tends to feel easy.",
+      "caption": "Saju: today's Snake teams up with your birth-day Rooster",
       "times": ["01:15"]
     },
     {
@@ -638,11 +638,11 @@
       "date": "2027-01-19",
       "score": 73,
       "tone": "positive",
-      "case": "both",
+      "case": "splitSaju",
       "area": "making",
       "texture": "+",
-      "line": "Your saju and astrology both bring up ideas and making today: speaking up tends to land well.",
-      "caption": "Saju: your Fire feeds today's Earth · Astrology: Moon in harmony with your Mercury",
+      "line": "Your saju brings up ideas and making today: speaking up tends to land well.",
+      "caption": "Saju: your Fire feeds today's Earth",
       "times": ["19:53"]
     },
     {
@@ -674,11 +674,11 @@
       "date": "2027-01-22",
       "score": 72,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "work",
-      "texture": "mix",
-      "line": "Your saju and astrology both bring up work today: openings can come and go.",
-      "caption": "Saju: your Fire shapes today's Metal · Astrology: Moon at odds with your career point",
+      "texture": "+",
+      "line": "Your saju brings up work today: side openings tend to show up.",
+      "caption": "Saju: your Fire shapes today's Metal",
       "times": ["02:16"]
     },
     {
@@ -686,12 +686,12 @@
       "date": "2027-01-23",
       "score": 11,
       "tone": "caution",
-      "case": "both",
+      "case": "splitSaju",
       "area": "you",
       "texture": "-",
-      "line": "Your saju and astrology both bring up your own pace today: you may feel more on edge than usual.",
-      "caption": "Saju: today's Water pairs with your core Fire · Astrology: Moon in your self zone",
-      "times": ["23:32"]
+      "line": "Your saju brings up your own pace today: you may feel more on edge than usual.",
+      "caption": "Saju: today's Water pairs with your core Fire",
+      "times": ["23:33"]
     },
     {
       "person": "chicago-f-1994",
@@ -722,35 +722,35 @@
       "date": "2027-01-26",
       "score": 44,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "home",
       "texture": "-",
-      "line": "Your saju and astrology both bring up home and family today: you may feel a bit cut off at home.",
-      "caption": "Saju: today's Wood feeds your Fire · Astrology: Moon opposite your birth Moon",
-      "times": ["02:01"]
+      "line": "Your saju brings up home and family today: you may feel a bit cut off at home.",
+      "caption": "Saju: today's Wood feeds your Fire",
+      "times": ["02:02"]
     },
     {
       "person": "chicago-f-1994",
       "date": "2027-01-27",
       "score": 51,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "making",
-      "texture": "mix",
-      "line": "Your saju and astrology both bring up ideas and making today: ideas come in bursts.",
-      "caption": "Saju: today's Horse pairs with your birth-hour Goat · Astrology: Moon in your ideas zone",
-      "times": ["22:03"]
+      "texture": "+",
+      "line": "Your saju brings up ideas and making today: ideas and projects tend to flow.",
+      "caption": "Saju: today's Horse pairs with your birth-hour Goat",
+      "times": ["22:04"]
     },
     {
       "person": "chicago-f-1994",
       "date": "2027-01-28",
       "score": 45,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "you",
-      "texture": "mix",
-      "line": "Your saju and astrology both bring up your own pace today: your energy can swing.",
-      "caption": "Saju: today's Fire matches your Fire · Astrology: Moon in harmony with your Mars",
+      "texture": "-",
+      "line": "Your saju brings up your own pace today: you may feel more on edge than usual.",
+      "caption": "Saju: today's Fire matches your Fire",
       "times": ["19:19"]
     },
     {
@@ -770,12 +770,12 @@
       "date": "2027-01-30",
       "score": 76,
       "tone": "positive",
-      "case": "both",
+      "case": "splitSaju",
       "area": "making",
       "texture": "+",
-      "line": "Your saju and astrology both bring up ideas and making today: ideas and projects tend to flow.",
-      "caption": "Saju: your Fire feeds today's Earth · Astrology: Venus in step with your Mercury",
-      "times": ["06:15"]
+      "line": "Your saju brings up ideas and making today: ideas and projects tend to flow.",
+      "caption": "Saju: your Fire feeds today's Earth",
+      "times": ["06:16"]
     },
     {
       "person": "chicago-f-1994",
@@ -784,10 +784,10 @@
       "tone": "mixed",
       "case": "both",
       "area": "work",
-      "texture": "+",
-      "line": "Your saju and astrology both bring up work today: tasks tend to move with less push.",
-      "caption": "Saju: your Fire shapes today's Metal · Astrology: Mercury in step with your career point",
-      "times": ["13:34"]
+      "texture": "mix",
+      "line": "Your saju and astrology both bring up work today: tasks can start and stall.",
+      "caption": "Saju: your Fire shapes today's Metal · Astrology: Moon at odds with your Saturn",
+      "times": ["07:27"]
     },
     {
       "person": "denver-f-1975",
@@ -806,11 +806,11 @@
       "date": "2026-12-02",
       "score": 80,
       "tone": "positive",
-      "case": "both",
+      "case": "splitSaju",
       "area": "people",
       "texture": "+",
-      "line": "Your saju and astrology both bring up love and people today: time with others tends to feel easy.",
-      "caption": "Saju: today's Dog pairs with your birth-day Rabbit · Astrology: Moon in step with your Venus",
+      "line": "Your saju brings up love and people today: time with others tends to feel easy.",
+      "caption": "Saju: today's Dog pairs with your birth-day Rabbit",
       "times": ["06:55"]
     },
     {
@@ -818,12 +818,12 @@
       "date": "2026-12-03",
       "score": 34,
       "tone": "caution",
-      "case": "both",
+      "case": "splitSaju",
       "area": "work",
       "texture": "-",
-      "line": "Your saju and astrology both bring up work today: work can feel pushier than usual.",
-      "caption": "Saju: today's Pig pulls against your birth-month Snake · Astrology: Moon at odds with your Saturn",
-      "times": ["21:13"]
+      "line": "Your saju brings up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Pig pulls against your birth-month Snake",
+      "times": ["21:14"]
     },
     {
       "person": "denver-f-1975",
@@ -854,12 +854,12 @@
       "date": "2026-12-06",
       "score": 32,
       "tone": "caution",
-      "case": "both",
+      "case": "splitSaju",
       "area": "work",
       "texture": "-",
-      "line": "Your saju and astrology both bring up work today: duties can feel heavier than usual.",
-      "caption": "Saju: today's Wood reins in your Earth · Astrology: Moon meeting your career point",
-      "times": ["19:12"]
+      "line": "Your saju brings up work today: duties can feel heavier than usual.",
+      "caption": "Saju: today's Wood reins in your Earth",
+      "times": ["19:13"]
     },
     {
       "person": "denver-f-1975",
@@ -962,11 +962,11 @@
       "date": "2026-12-15",
       "score": 43,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "work",
       "texture": "-",
-      "line": "Your saju and astrology both bring up work today: work can feel pushier than usual.",
-      "caption": "Saju: today's Pig pulls against your birth-month Snake · Astrology: Moon in your work zone",
+      "line": "Your saju brings up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Pig pulls against your birth-month Snake",
       "times": ["18:02"]
     },
     {
@@ -974,12 +974,12 @@
       "date": "2026-12-16",
       "score": 44,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "work",
-      "texture": "mix",
-      "line": "Your saju and astrology both bring up work today: duties can feel light, then heavy.",
-      "caption": "Saju: today's Wood reins in your Earth · Astrology: Moon in harmony with your career point",
-      "times": ["19:14"]
+      "texture": "-",
+      "line": "Your saju brings up work today: duties can feel heavier than usual.",
+      "caption": "Saju: today's Wood reins in your Earth",
+      "times": ["19:15"]
     },
     {
       "person": "denver-f-1975",
@@ -1022,12 +1022,12 @@
       "date": "2026-12-20",
       "score": 44,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "making",
       "texture": "-",
-      "line": "Your saju and astrology both bring up ideas and making today: thinking can feel scattered.",
-      "caption": "Saju: today's Dragon rubs against your birth-hour Pig · Astrology: Mercury opposite your Mercury",
-      "times": ["21:45"]
+      "line": "Your saju brings up ideas and making today: thinking can feel scattered.",
+      "caption": "Saju: today's Dragon rubs against your birth-hour Pig",
+      "times": ["21:44"]
     },
     {
       "person": "denver-f-1975",
@@ -1070,35 +1070,35 @@
       "date": "2026-12-24",
       "score": 63,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "work",
-      "texture": "mix",
-      "line": "Your saju and astrology both bring up work today: tasks can start and stall.",
-      "caption": "Saju: your Earth shapes today's Water · Astrology: Moon meeting your Saturn",
-      "times": ["17:58"]
+      "texture": "+",
+      "line": "Your saju brings up work today: tasks tend to move with less push.",
+      "caption": "Saju: your Earth shapes today's Water",
+      "times": ["17:59"]
     },
     {
       "person": "denver-f-1975",
       "date": "2026-12-25",
       "score": 47,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "people",
       "texture": "-",
-      "line": "Your saju and astrology both bring up love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: today's Rooster pulls against your birth-day Rabbit · Astrology: Moon on your partner point",
-      "times": ["16:22"]
+      "line": "Your saju brings up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Rooster pulls against your birth-day Rabbit",
+      "times": ["16:23"]
     },
     {
       "person": "denver-f-1975",
       "date": "2026-12-26",
       "score": 63,
       "tone": "positive",
-      "case": "both",
+      "case": "splitSaju",
       "area": "you",
       "texture": "+",
-      "line": "Your saju and astrology both bring up your own pace today: your own plans tend to move more easily.",
-      "caption": "Saju: today's Wood pairs with your core Earth · Astrology: Moon in harmony with your Mars",
+      "line": "Your saju brings up your own pace today: your own plans tend to move more easily.",
+      "caption": "Saju: today's Wood pairs with your core Earth",
       "times": ["05:40"]
     },
     {
@@ -1106,12 +1106,12 @@
       "date": "2026-12-27",
       "score": 19,
       "tone": "caution",
-      "case": "both",
+      "case": "splitSaju",
       "area": "work",
       "texture": "-",
-      "line": "Your saju and astrology both bring up work today: work can feel pushier than usual.",
-      "caption": "Saju: today's Pig pulls against your birth-month Snake · Astrology: Moon at odds with your career point",
-      "times": ["04:17"]
+      "line": "Your saju brings up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Pig pulls against your birth-month Snake",
+      "times": ["04:18"]
     },
     {
       "person": "denver-f-1975",
@@ -1142,11 +1142,11 @@
       "date": "2026-12-30",
       "score": 20,
       "tone": "caution",
-      "case": "both",
+      "case": "splitSaju",
       "area": "making",
       "texture": "-",
-      "line": "Your saju and astrology both bring up ideas and making today: thinking can feel scattered.",
-      "caption": "Saju: today's Tiger pairs with your birth-hour Pig · Astrology: Moon in your ideas zone",
+      "line": "Your saju brings up ideas and making today: thinking can feel scattered.",
+      "caption": "Saju: today's Tiger pairs with your birth-hour Pig",
       "times": ["07:18"]
     },
     {
@@ -1156,10 +1156,10 @@
       "tone": "mixed",
       "case": "both",
       "area": "making",
-      "texture": "-",
-      "line": "Your saju and astrology both bring up ideas and making today: thinking can feel scattered.",
-      "caption": "Saju: today's Rabbit teams up with your birth-hour Pig · Astrology: Moon opposite your Jupiter",
-      "times": ["02:57"]
+      "texture": "mix",
+      "line": "Your saju and astrology both bring up ideas and making today: ideas come in bursts.",
+      "caption": "Saju: today's Rabbit teams up with your birth-hour Pig · Astrology: Moon in harmony with your Mercury",
+      "times": ["13:39"]
     },
     {
       "person": "denver-f-1975",
@@ -1190,11 +1190,11 @@
       "date": "2027-01-03",
       "score": 75,
       "tone": "positive",
-      "case": "both",
+      "case": "splitSaju",
       "area": "work",
       "texture": "+",
-      "line": "Your saju and astrology both bring up work today: tasks tend to move with less push.",
-      "caption": "Saju: your Earth shapes today's Water · Astrology: Moon meeting your career point",
+      "line": "Your saju brings up work today: tasks tend to move with less push.",
+      "caption": "Saju: your Earth shapes today's Water",
       "times": ["00:58"]
     },
     {
@@ -1250,12 +1250,12 @@
       "date": "2027-01-08",
       "score": 43,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "work",
-      "texture": "mix",
-      "line": "Your saju and astrology both bring up work today: tasks can start and stall.",
-      "caption": "Saju: today's Pig pulls against your birth-month Snake · Astrology: Moon in step with your career point",
-      "times": ["01:54"]
+      "texture": "-",
+      "line": "Your saju brings up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Pig pulls against your birth-month Snake",
+      "times": ["01:55"]
     },
     {
       "person": "denver-f-1975",
@@ -1310,11 +1310,11 @@
       "date": "2027-01-13",
       "score": 58,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "work",
       "texture": "+",
-      "line": "Your saju and astrology both bring up work today: tasks tend to move with less push.",
-      "caption": "Saju: your Earth shapes today's Water · Astrology: Moon in harmony with your career point",
+      "line": "Your saju brings up work today: tasks tend to move with less push.",
+      "caption": "Saju: your Earth shapes today's Water",
       "times": ["01:40"]
     },
     {
@@ -1346,11 +1346,11 @@
       "date": "2027-01-16",
       "score": 33,
       "tone": "caution",
-      "case": "both",
+      "case": "splitSaju",
       "area": "people",
       "texture": "-",
-      "line": "Your saju and astrology both bring up love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: today's Goat joins your Pig and Rabbit · Astrology: Sun opposite your Venus",
+      "line": "Your saju brings up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Goat joins your Pig and Rabbit",
       "times": ["17:40"]
     },
     {
@@ -1358,12 +1358,12 @@
       "date": "2027-01-17",
       "score": 72,
       "tone": "positive",
-      "case": "both",
+      "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju and astrology both bring up home and family today: support from people close to you tends to come easily.",
-      "caption": "Saju: today's Fire feeds your Earth · Astrology: Moon in step with your birth Moon",
-      "times": ["18:34"]
+      "line": "Your saju brings up home and family today: support from people close to you tends to come easily.",
+      "caption": "Saju: today's Fire feeds your Earth",
+      "times": ["18:35"]
     },
     {
       "person": "denver-f-1975",
@@ -1406,12 +1406,12 @@
       "date": "2027-01-21",
       "score": 48,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "people",
-      "texture": "mix",
-      "line": "Your saju and astrology both bring up love and people today: people can feel warm, then touchy.",
-      "caption": "Saju: today's Rat rubs against your birth-day Rabbit · Astrology: Moon meeting your Venus",
-      "times": ["20:28"]
+      "texture": "-",
+      "line": "Your saju brings up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Rat rubs against your birth-day Rabbit",
+      "times": ["20:29"]
     },
     {
       "person": "denver-f-1975",
@@ -1454,11 +1454,11 @@
       "date": "2027-01-25",
       "score": 45,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "work",
-      "texture": "mix",
-      "line": "Your saju and astrology both bring up work today: duties can feel light, then heavy.",
-      "caption": "Saju: today's Wood reins in your Earth · Astrology: Moon in step with your career point",
+      "texture": "-",
+      "line": "Your saju brings up work today: duties can feel heavier than usual.",
+      "caption": "Saju: today's Wood reins in your Earth",
       "times": ["16:55"]
     },
     {
@@ -1502,12 +1502,12 @@
       "date": "2027-01-29",
       "score": 54,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "work",
       "texture": "+",
-      "line": "Your saju and astrology both bring up work today: tasks tend to move with less push.",
-      "caption": "Saju: today's Monkey pairs with your birth-month Snake · Astrology: Moon in harmony with your Saturn",
-      "times": ["19:10"]
+      "line": "Your saju brings up work today: tasks tend to move with less push.",
+      "caption": "Saju: today's Monkey pairs with your birth-month Snake",
+      "times": ["19:11"]
     },
     {
       "person": "denver-f-1975",
@@ -1526,12 +1526,12 @@
       "date": "2027-01-31",
       "score": 72,
       "tone": "positive",
-      "case": "both",
+      "case": "splitSaju",
       "area": "people",
       "texture": "+",
-      "line": "Your saju and astrology both bring up love and people today: time with others tends to feel easy.",
-      "caption": "Saju: today's Dog pairs with your birth-day Rabbit · Astrology: Moon in your people zone",
-      "times": ["16:54"]
+      "line": "Your saju brings up love and people today: time with others tends to feel easy.",
+      "caption": "Saju: today's Dog pairs with your birth-day Rabbit",
+      "times": ["16:55"]
     },
     {
       "person": "la-m-1999-tu",
@@ -1634,12 +1634,12 @@
       "date": "2026-12-09",
       "score": 48,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "people",
-      "texture": "mix",
-      "line": "Your saju and astrology both bring up love and people today: people can feel warm, then touchy.",
-      "caption": "Saju: today's Snake rubs against your birth-day Tiger · Astrology: Moon in harmony with your Venus",
-      "times": ["01:33"]
+      "texture": "-",
+      "line": "Your saju brings up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Snake rubs against your birth-day Tiger",
+      "times": ["01:34"]
     },
     {
       "person": "la-m-1999-tu",
@@ -1718,24 +1718,24 @@
       "date": "2026-12-16",
       "score": 55,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "work",
       "texture": "+",
-      "line": "Your saju and astrology both bring up work today: tasks tend to move with less push.",
-      "caption": "Saju: today's Rat teams up with your birth-month Monkey · Astrology: Moon in step with your Saturn",
-      "times": ["06:13"]
+      "line": "Your saju brings up work today: tasks tend to move with less push.",
+      "caption": "Saju: today's Rat teams up with your birth-month Monkey",
+      "times": ["06:14"]
     },
     {
       "person": "la-m-1999-tu",
       "date": "2026-12-17",
       "score": 49,
       "tone": "mixed",
-      "case": "both",
+      "case": "skyOnly",
       "area": "you",
       "texture": "mix",
-      "line": "Your saju and astrology both bring up your own pace today: drive can run hot, then flat.",
-      "caption": "Saju: today's Wood matches your Wood · Astrology: Moon in harmony with your Mars",
-      "times": ["03:03"]
+      "line": "Astrology brings up your own pace today: you may feel pulled two ways.",
+      "caption": "Astrology: Moon in harmony with your Mars",
+      "times": ["03:04"]
     },
     {
       "person": "la-m-1999-tu",
@@ -1778,11 +1778,11 @@
       "date": "2026-12-21",
       "score": 24,
       "tone": "caution",
-      "case": "both",
+      "case": "splitSaju",
       "area": "people",
       "texture": "-",
-      "line": "Your saju and astrology both bring up love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: today's Snake rubs against your birth-day Tiger · Astrology: Moon at odds with your Venus",
+      "line": "Your saju brings up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Snake rubs against your birth-day Tiger",
       "times": ["00:16"]
     },
     {
@@ -1790,11 +1790,11 @@
       "date": "2026-12-22",
       "score": 43,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "you",
       "texture": "-",
-      "line": "Your saju and astrology both bring up your own pace today: you may feel more on edge than usual.",
-      "caption": "Saju: today's Metal pulls against your core Wood · Astrology: Moon at odds with your Sun",
+      "line": "Your saju brings up your own pace today: you may feel more on edge than usual.",
+      "caption": "Saju: today's Metal pulls against your core Wood",
       "times": ["01:37"]
     },
     {
@@ -1862,12 +1862,12 @@
       "date": "2026-12-28",
       "score": 45,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "work",
-      "texture": "mix",
-      "line": "Your saju and astrology both bring up work today: tasks can start and stall.",
-      "caption": "Saju: today's Fire pulls against your birth-month Water · Astrology: Moon in harmony with your Saturn",
-      "times": ["19:40"]
+      "texture": "-",
+      "line": "Your saju brings up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Fire pulls against your birth-month Water",
+      "times": ["19:41"]
     },
     {
       "person": "la-m-1999-tu",
@@ -1913,7 +1913,7 @@
       "case": "both",
       "area": "you",
       "texture": "mix",
-      "line": "Your saju and astrology both bring up your own pace today: your energy can swing.",
+      "line": "Your saju and astrology both bring up your own pace today: you may feel pulled two ways.",
       "caption": "Saju: today's Metal pulls against your core Wood · Astrology: Moon in step with your Sun",
       "times": ["15:40"]
     },
@@ -1922,11 +1922,11 @@
       "date": "2027-01-02",
       "score": 38,
       "tone": "caution",
-      "case": "both",
+      "case": "splitSaju",
       "area": "people",
       "texture": "-",
-      "line": "Your saju and astrology both bring up love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: today's Snake rubs against your birth-day Tiger · Astrology: Moon at odds with your Venus",
+      "line": "Your saju brings up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Snake rubs against your birth-day Tiger",
       "times": ["19:40"]
     },
     {
@@ -2021,9 +2021,9 @@
       "case": "both",
       "area": "you",
       "texture": "mix",
-      "line": "Your saju and astrology both bring up your own pace today: your energy can swing.",
+      "line": "Your saju and astrology both bring up your own pace today: you may feel pulled two ways.",
       "caption": "Saju: today's Earth pairs with your core Wood · Astrology: Moon at odds with your Mars",
-      "times": ["22:51"]
+      "times": ["22:52"]
     },
     {
       "person": "la-m-1999-tu",
@@ -2102,12 +2102,12 @@
       "date": "2027-01-17",
       "score": 16,
       "tone": "caution",
-      "case": "both",
+      "case": "splitSaju",
       "area": "people",
       "texture": "-",
-      "line": "Your saju and astrology both bring up love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: today's Monkey pulls against your birth-day Tiger · Astrology: Moon at odds with your Venus",
-      "times": ["09:50"]
+      "line": "Your saju brings up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Monkey pulls against your birth-day Tiger",
+      "times": ["09:51"]
     },
     {
       "person": "la-m-1999-tu",
@@ -2210,11 +2210,11 @@
       "date": "2027-01-26",
       "score": 40,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "people",
-      "texture": "mix",
-      "line": "Your saju and astrology both bring up love and people today: people can feel warm, then touchy.",
-      "caption": "Saju: today's Snake rubs against your birth-day Tiger · Astrology: Venus in harmony with your Venus",
+      "texture": "-",
+      "line": "Your saju brings up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Snake rubs against your birth-day Tiger",
       "times": ["14:21"]
     },
     {
@@ -2330,11 +2330,11 @@
       "date": "2026-12-05",
       "score": 51,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju and astrology both bring up home and family today: home and family time tends to feel right.",
-      "caption": "Saju: today's Water pairs with your birth-year Earth · Astrology: Moon in your home zone",
+      "line": "Your saju brings up home and family today: home and family time tends to feel right.",
+      "caption": "Saju: today's Water pairs with your birth-year Earth",
       "times": ["16:06"]
     },
     {
@@ -2354,11 +2354,11 @@
       "date": "2026-12-07",
       "score": 69,
       "tone": "positive",
-      "case": "both",
+      "case": "splitSaju",
       "area": "making",
       "texture": "+",
-      "line": "Your saju and astrology both bring up ideas and making today: speaking up tends to land well.",
-      "caption": "Saju: your Water feeds today's Wood · Astrology: Moon meeting your Mercury",
+      "line": "Your saju brings up ideas and making today: speaking up tends to land well.",
+      "caption": "Saju: your Water feeds today's Wood",
       "times": ["06:01"]
     },
     {
@@ -2366,12 +2366,12 @@
       "date": "2026-12-08",
       "score": 41,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "home",
       "texture": "-",
-      "line": "Your saju and astrology both bring up home and family today: home and family can feel touchy.",
-      "caption": "Saju: today's Dragon rubs against your birth-year Dragon · Astrology: Venus at the base of your chart",
-      "times": ["03:54"]
+      "line": "Your saju brings up home and family today: home and family can feel touchy.",
+      "caption": "Saju: today's Dragon rubs against your birth-year Dragon",
+      "times": ["03:53"]
     },
     {
       "person": "nyc-m-1988",
@@ -2450,12 +2450,12 @@
       "date": "2026-12-15",
       "score": 33,
       "tone": "caution",
-      "case": "both",
+      "case": "splitSaju",
       "area": "you",
       "texture": "-",
-      "line": "Your saju and astrology both bring up your own pace today: competition can run hot; pick your battles.",
-      "caption": "Saju: today's Water matches your Water · Astrology: Moon at odds with your Sun",
-      "times": ["03:38"]
+      "line": "Your saju brings up your own pace today: competition can run hot; pick your battles.",
+      "caption": "Saju: today's Water matches your Water",
+      "times": ["03:39"]
     },
     {
       "person": "nyc-m-1988",
@@ -2498,11 +2498,11 @@
       "date": "2026-12-19",
       "score": 73,
       "tone": "positive",
-      "case": "both",
+      "case": "splitSaju",
       "area": "work",
       "texture": "+",
-      "line": "Your saju and astrology both bring up work today: tasks tend to move with less push.",
-      "caption": "Saju: your Water shapes today's Fire · Astrology: Moon meeting your career point",
+      "line": "Your saju brings up work today: tasks tend to move with less push.",
+      "caption": "Saju: your Water shapes today's Fire",
       "times": ["20:11"]
     },
     {
@@ -2510,12 +2510,12 @@
       "date": "2026-12-20",
       "score": 32,
       "tone": "caution",
-      "case": "both",
+      "case": "splitSaju",
       "area": "home",
       "texture": "-",
-      "line": "Your saju and astrology both bring up home and family today: home and family can feel touchy.",
-      "caption": "Saju: today's Dragon rubs against your birth-year Dragon · Astrology: Mars at odds with your birth Moon",
-      "times": ["15:20"]
+      "line": "Your saju brings up home and family today: home and family can feel touchy.",
+      "caption": "Saju: today's Dragon rubs against your birth-year Dragon",
+      "times": ["15:21"]
     },
     {
       "person": "nyc-m-1988",
@@ -2534,11 +2534,11 @@
       "date": "2026-12-22",
       "score": 40,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "home",
       "texture": "-",
-      "line": "Your saju and astrology both bring up home and family today: you may feel a bit cut off at home.",
-      "caption": "Saju: today's Metal feeds your Water · Astrology: Moon meeting your birth Moon",
+      "line": "Your saju brings up home and family today: you may feel a bit cut off at home.",
+      "caption": "Saju: today's Metal feeds your Water",
       "times": ["06:12"]
     },
     {
@@ -2570,11 +2570,11 @@
       "date": "2026-12-25",
       "score": 40,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "you",
       "texture": "-",
-      "line": "Your saju and astrology both bring up your own pace today: competition can run hot; pick your battles.",
-      "caption": "Saju: today's Water matches your Water · Astrology: Sun at odds with your Mars",
+      "line": "Your saju brings up your own pace today: competition can run hot; pick your battles.",
+      "caption": "Saju: today's Water matches your Water",
       "times": ["19:30"]
     },
     {
@@ -2594,12 +2594,12 @@
       "date": "2026-12-27",
       "score": 43,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "making",
       "texture": "-",
-      "line": "Your saju and astrology both bring up ideas and making today: thinking can feel scattered.",
-      "caption": "Saju: today's Wood pulls against your birth-hour Metal · Astrology: Moon at odds with your Mercury",
-      "times": ["13:44"]
+      "line": "Your saju brings up ideas and making today: thinking can feel scattered.",
+      "caption": "Saju: today's Wood pulls against your birth-hour Metal",
+      "times": ["13:45"]
     },
     {
       "person": "nyc-m-1988",
@@ -2618,23 +2618,23 @@
       "date": "2026-12-29",
       "score": 58,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "work",
-      "texture": "mix",
-      "line": "Your saju and astrology both bring up work today: tasks can start and stall.",
-      "caption": "Saju: your Water shapes today's Fire · Astrology: Moon at odds with your Saturn",
-      "times": ["23:38"]
+      "texture": "+",
+      "line": "Your saju brings up work today: tasks tend to move with less push.",
+      "caption": "Saju: your Water shapes today's Fire",
+      "times": ["23:39"]
     },
     {
       "person": "nyc-m-1988",
       "date": "2026-12-30",
       "score": 79,
       "tone": "positive",
-      "case": "both",
+      "case": "splitSaju",
       "area": "work",
       "texture": "+",
-      "line": "Your saju and astrology both bring up work today: tasks tend to move with less push.",
-      "caption": "Saju: today's Tiger pairs with your birth-month Pig · Astrology: Sun in your work zone",
+      "line": "Your saju brings up work today: tasks tend to move with less push.",
+      "caption": "Saju: today's Tiger pairs with your birth-month Pig",
       "times": ["01:36"]
     },
     {
@@ -2678,11 +2678,11 @@
       "date": "2027-01-03",
       "score": 39,
       "tone": "caution",
-      "case": "both",
+      "case": "splitSaju",
       "area": "you",
       "texture": "-",
-      "line": "Your saju and astrology both bring up your own pace today: you may feel more on edge than usual.",
-      "caption": "Saju: today's Water matches your Water · Astrology: Moon meeting your Sun",
+      "line": "Your saju brings up your own pace today: you may feel more on edge than usual.",
+      "caption": "Saju: today's Water matches your Water",
       "times": ["20:01"]
     },
     {
@@ -2702,11 +2702,11 @@
       "date": "2027-01-05",
       "score": 74,
       "tone": "positive",
-      "case": "both",
+      "case": "splitSaju",
       "area": "making",
       "texture": "+",
-      "line": "Your saju and astrology both bring up ideas and making today: ideas and projects tend to flow.",
-      "caption": "Saju: your Water feeds today's Wood · Astrology: Venus meeting your Mercury",
+      "line": "Your saju brings up ideas and making today: ideas and projects tend to flow.",
+      "caption": "Saju: your Water feeds today's Wood",
       "times": ["04:01"]
     },
     {
@@ -2738,12 +2738,12 @@
       "date": "2027-01-08",
       "score": 46,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "work",
       "texture": "-",
-      "line": "Your saju and astrology both bring up work today: work can feel pushier than usual.",
-      "caption": "Saju: today's Pig rubs against your birth-month Pig · Astrology: Moon at odds with your career point",
-      "times": ["22:42"]
+      "line": "Your saju brings up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Pig rubs against your birth-month Pig",
+      "times": ["22:43"]
     },
     {
       "person": "nyc-m-1988",
@@ -2754,8 +2754,8 @@
       "area": "people",
       "texture": "-",
       "line": "Your saju and astrology both bring up love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: today's Rat pulls against your birth-day Horse · Astrology: Moon on your partner point",
-      "times": ["19:51"]
+      "caption": "Saju: today's Rat pulls against your birth-day Horse · Astrology: Moon in your people zone",
+      "times": ["20:04"]
     },
     {
       "person": "nyc-m-1988",
@@ -2774,11 +2774,11 @@
       "date": "2027-01-11",
       "score": 71,
       "tone": "positive",
-      "case": "both",
+      "case": "splitSaju",
       "area": "work",
       "texture": "+",
-      "line": "Your saju and astrology both bring up work today: tasks tend to move with less push.",
-      "caption": "Saju: today's Tiger pairs with your birth-month Pig · Astrology: Moon in step with your career point",
+      "line": "Your saju brings up work today: tasks tend to move with less push.",
+      "caption": "Saju: today's Tiger pairs with your birth-month Pig",
       "times": ["11:01"]
     },
     {
@@ -2810,12 +2810,12 @@
       "date": "2027-01-14",
       "score": 27,
       "tone": "caution",
-      "case": "both",
+      "case": "splitSaju",
       "area": "work",
       "texture": "-",
-      "line": "Your saju and astrology both bring up work today: work can feel pushier than usual.",
-      "caption": "Saju: today's Snake pulls against your birth-month Pig · Astrology: Mercury at odds with your career point",
-      "times": ["16:06"]
+      "line": "Your saju brings up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Snake pulls against your birth-month Pig",
+      "times": ["16:05"]
     },
     {
       "person": "nyc-m-1988",
@@ -2882,12 +2882,12 @@
       "date": "2027-01-20",
       "score": 41,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "work",
       "texture": "-",
-      "line": "Your saju and astrology both bring up work today: work can feel pushier than usual.",
-      "caption": "Saju: today's Pig rubs against your birth-month Pig · Astrology: Moon opposite your Saturn",
-      "times": ["06:17"]
+      "line": "Your saju brings up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Pig rubs against your birth-month Pig",
+      "times": ["06:18"]
     },
     {
       "person": "nyc-m-1988",
@@ -2906,11 +2906,11 @@
       "date": "2027-01-22",
       "score": 41,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "home",
-      "texture": "mix",
-      "line": "Your saju and astrology both bring up home and family today: support can feel warm, then crowded.",
-      "caption": "Saju: today's Metal feeds your Water · Astrology: Moon in step with your birth Moon",
+      "texture": "-",
+      "line": "Your saju brings up home and family today: leaning on others can feel complicated.",
+      "caption": "Saju: today's Metal feeds your Water",
       "times": ["16:20"]
     },
     {
@@ -2930,12 +2930,12 @@
       "date": "2027-01-24",
       "score": 59,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "work",
       "texture": "+",
-      "line": "Your saju and astrology both bring up work today: tasks tend to move with less push.",
-      "caption": "Saju: today's Rabbit teams up with your birth-month Pig · Astrology: Moon in harmony with your career point",
-      "times": ["08:12"]
+      "line": "Your saju brings up work today: tasks tend to move with less push.",
+      "caption": "Saju: today's Rabbit teams up with your birth-month Pig",
+      "times": ["08:13"]
     },
     {
       "person": "nyc-m-1988",
@@ -2978,11 +2978,11 @@
       "date": "2027-01-28",
       "score": 74,
       "tone": "positive",
-      "case": "both",
+      "case": "splitSaju",
       "area": "work",
       "texture": "+",
-      "line": "Your saju and astrology both bring up work today: tasks tend to move with less push.",
-      "caption": "Saju: your Water shapes today's Fire · Astrology: Moon in step with your Saturn",
+      "line": "Your saju brings up work today: tasks tend to move with less push.",
+      "caption": "Saju: your Water shapes today's Fire",
       "times": ["14:38"]
     },
     {
@@ -3038,11 +3038,11 @@
       "date": "2026-12-02",
       "score": 65,
       "tone": "positive",
-      "case": "both",
+      "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju and astrology both bring up home and family today: home and family time tends to feel right.",
-      "caption": "Saju: today's Metal pairs with your birth-year Wood · Astrology: Moon in your home zone",
+      "line": "Your saju brings up home and family today: home and family time tends to feel right.",
+      "caption": "Saju: today's Metal pairs with your birth-year Wood",
       "times": ["18:05"]
     },
     {
@@ -3050,11 +3050,11 @@
       "date": "2026-12-03",
       "score": 46,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "people",
       "texture": "-",
-      "line": "Your saju and astrology both bring up love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: today's Pig joins the trio in your chart · Astrology: Moon at odds with your Venus",
+      "line": "Your saju brings up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Pig joins the trio in your chart",
       "times": ["13:31"]
     },
     {
@@ -3062,11 +3062,11 @@
       "date": "2026-12-04",
       "score": 55,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "making",
       "texture": "mix",
-      "line": "Your saju and astrology both bring up ideas and making today: ideas come in bursts.",
-      "caption": "Saju: today's Rat rubs against your birth-hour Rabbit · Astrology: Sun meeting your Jupiter",
+      "line": "Your saju brings up ideas and making today: ideas come in bursts.",
+      "caption": "Saju: today's Rat rubs against your birth-hour Rabbit",
       "times": ["01:16"]
     },
     {
@@ -3074,11 +3074,11 @@
       "date": "2026-12-05",
       "score": 40,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "people",
-      "texture": "mix",
-      "line": "Your saju and astrology both bring up love and people today: people can feel warm, then touchy.",
-      "caption": "Saju: today's Ox pulls against your birth-day Goat · Astrology: Moon in step with your Venus",
+      "texture": "-",
+      "line": "Your saju brings up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Ox pulls against your birth-day Goat",
       "times": ["22:23"]
     },
     {
@@ -3098,23 +3098,23 @@
       "date": "2026-12-07",
       "score": 24,
       "tone": "caution",
-      "case": "both",
+      "case": "splitSaju",
       "area": "work",
       "texture": "-",
-      "line": "Your saju and astrology both bring up work today: plans can scatter across too many openings.",
-      "caption": "Saju: your Metal shapes today's Wood · Astrology: Moon meeting your career point",
-      "times": ["10:06"]
+      "line": "Your saju brings up work today: plans can scatter across too many openings.",
+      "caption": "Saju: your Metal shapes today's Wood",
+      "times": ["10:07"]
     },
     {
       "person": "sample",
       "date": "2026-12-08",
       "score": 52,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "you",
       "texture": "+",
-      "line": "Your saju and astrology both bring up your own pace today: your own plans tend to move more easily.",
-      "caption": "Saju: today's Fire pairs with your core Metal · Astrology: Mercury in step with your rising sign",
+      "line": "Your saju brings up your own pace today: your own plans tend to move more easily.",
+      "caption": "Saju: today's Fire pairs with your core Metal",
       "times": ["05:56"]
     },
     {
@@ -3122,11 +3122,11 @@
       "date": "2026-12-09",
       "score": 17,
       "tone": "caution",
-      "case": "both",
+      "case": "splitSaju",
       "area": "home",
       "texture": "-",
-      "line": "Your saju and astrology both bring up home and family today: home and family can feel touchy.",
-      "caption": "Saju: today's Snake pulls against your birth-year Pig · Astrology: Mercury opposite your birth Moon",
+      "line": "Your saju brings up home and family today: home and family can feel touchy.",
+      "caption": "Saju: today's Snake pulls against your birth-year Pig",
       "times": ["14:58"]
     },
     {
@@ -3158,35 +3158,35 @@
       "date": "2026-12-12",
       "score": 44,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "work",
-      "texture": "mix",
-      "line": "Your saju and astrology both bring up work today: tasks can start and stall.",
-      "caption": "Saju: today's Monkey pulls against your birth-month Tiger · Astrology: Moon in step with your career point",
-      "times": ["10:38"]
+      "texture": "-",
+      "line": "Your saju brings up work today: work can feel pushier than usual.",
+      "caption": "Saju: today's Monkey pulls against your birth-month Tiger",
+      "times": ["10:39"]
     },
     {
       "person": "sample",
       "date": "2026-12-13",
       "score": 49,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "making",
       "texture": "-",
-      "line": "Your saju and astrology both bring up ideas and making today: thinking can feel scattered.",
-      "caption": "Saju: today's Rooster pulls against your birth-hour Rabbit · Astrology: Moon meeting your Mercury",
-      "times": ["19:28"]
+      "line": "Your saju brings up ideas and making today: thinking can feel scattered.",
+      "caption": "Saju: today's Rooster pulls against your birth-hour Rabbit",
+      "times": ["19:29"]
     },
     {
       "person": "sample",
       "date": "2026-12-14",
       "score": 50,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "making",
       "texture": "mix",
-      "line": "Your saju and astrology both bring up ideas and making today: ideas come in bursts.",
-      "caption": "Saju: today's Dog pairs with your birth-hour Rabbit · Astrology: Mercury meeting your Jupiter",
+      "line": "Your saju brings up ideas and making today: ideas come in bursts.",
+      "caption": "Saju: today's Dog pairs with your birth-hour Rabbit",
       "times": ["06:12"]
     },
     {
@@ -3230,11 +3230,11 @@
       "date": "2026-12-18",
       "score": 59,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "you",
       "texture": "+",
-      "line": "Your saju and astrology both bring up your own pace today: your own plans tend to move more easily.",
-      "caption": "Saju: today's Fire pairs with your core Metal · Astrology: Moon in step with your rising sign",
+      "line": "Your saju brings up your own pace today: your own plans tend to move more easily.",
+      "caption": "Saju: today's Fire pairs with your core Metal",
       "times": ["03:51"]
     },
     {
@@ -3266,11 +3266,11 @@
       "date": "2026-12-21",
       "score": 40,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "home",
       "texture": "-",
-      "line": "Your saju and astrology both bring up home and family today: home and family can feel touchy.",
-      "caption": "Saju: today's Snake pulls against your birth-year Pig · Astrology: Moon at the base of your chart",
+      "line": "Your saju brings up home and family today: home and family can feel touchy.",
+      "caption": "Saju: today's Snake pulls against your birth-year Pig",
       "times": ["19:55"]
     },
     {
@@ -3338,12 +3338,12 @@
       "date": "2026-12-27",
       "score": 27,
       "tone": "caution",
-      "case": "both",
+      "case": "splitSaju",
       "area": "work",
       "texture": "-",
-      "line": "Your saju and astrology both bring up work today: plans can scatter across too many openings.",
-      "caption": "Saju: your Metal shapes today's Wood · Astrology: Moon at odds with your career point",
-      "times": ["19:21"]
+      "line": "Your saju brings up work today: plans can scatter across too many openings.",
+      "caption": "Saju: your Metal shapes today's Wood",
+      "times": ["19:22"]
     },
     {
       "person": "sample",
@@ -3362,11 +3362,11 @@
       "date": "2026-12-29",
       "score": 41,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "people",
-      "texture": "mix",
-      "line": "Your saju and astrology both bring up love and people today: people can feel warm, then touchy.",
-      "caption": "Saju: today's Ox pulls against your birth-day Goat · Astrology: Mercury meeting your Venus",
+      "texture": "-",
+      "line": "Your saju brings up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Ox pulls against your birth-day Goat",
       "times": ["00:47"]
     },
     {
@@ -3374,11 +3374,11 @@
       "date": "2026-12-30",
       "score": 83,
       "tone": "positive",
-      "case": "both",
+      "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju and astrology both bring up home and family today: support from people close to you tends to come easily.",
-      "caption": "Saju: today's Earth feeds your Metal · Astrology: Moon in harmony with your birth Moon",
+      "line": "Your saju brings up home and family today: support from people close to you tends to come easily.",
+      "caption": "Saju: today's Earth feeds your Metal",
       "times": ["19:24"]
     },
     {
@@ -3494,11 +3494,11 @@
       "date": "2027-01-09",
       "score": 79,
       "tone": "positive",
-      "case": "both",
+      "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju and astrology both bring up home and family today: support from people close to you tends to come easily.",
-      "caption": "Saju: today's Earth feeds your Metal · Astrology: Moon in harmony with your birth Moon",
+      "line": "Your saju brings up home and family today: support from people close to you tends to come easily.",
+      "caption": "Saju: today's Earth feeds your Metal",
       "times": ["16:05"]
     },
     {
@@ -3530,12 +3530,12 @@
       "date": "2027-01-12",
       "score": 42,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "people",
-      "texture": "mix",
-      "line": "Your saju and astrology both bring up love and people today: people can feel warm, then touchy.",
-      "caption": "Saju: today's Rabbit joins the trio in your chart · Astrology: Moon in step with your Venus",
-      "times": ["04:40"]
+      "texture": "-",
+      "line": "Your saju brings up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Rabbit joins the trio in your chart",
+      "times": ["04:41"]
     },
     {
       "person": "sample",
@@ -3554,11 +3554,11 @@
       "date": "2027-01-14",
       "score": 25,
       "tone": "caution",
-      "case": "both",
+      "case": "splitSaju",
       "area": "home",
       "texture": "-",
-      "line": "Your saju and astrology both bring up home and family today: home and family can feel touchy.",
-      "caption": "Saju: today's Snake pulls against your birth-year Pig · Astrology: Sun in your home zone",
+      "line": "Your saju brings up home and family today: home and family can feel touchy.",
+      "caption": "Saju: today's Snake pulls against your birth-year Pig",
       "times": ["19:26"]
     },
     {
@@ -3602,11 +3602,11 @@
       "date": "2027-01-18",
       "score": 31,
       "tone": "caution",
-      "case": "both",
+      "case": "splitSaju",
       "area": "making",
       "texture": "-",
-      "line": "Your saju and astrology both bring up ideas and making today: thinking can feel scattered.",
-      "caption": "Saju: today's Rooster pulls against your birth-hour Rabbit · Astrology: Moon in your ideas zone",
+      "line": "Your saju brings up ideas and making today: thinking can feel scattered.",
+      "caption": "Saju: today's Rooster pulls against your birth-hour Rabbit",
       "times": ["18:17"]
     },
     {
@@ -3614,11 +3614,11 @@
       "date": "2027-01-19",
       "score": 69,
       "tone": "positive",
-      "case": "both",
+      "case": "splitSaju",
       "area": "home",
       "texture": "+",
-      "line": "Your saju and astrology both bring up home and family today: support from people close to you tends to come easily.",
-      "caption": "Saju: today's Earth feeds your Metal · Astrology: Moon meeting your birth Moon",
+      "line": "Your saju brings up home and family today: support from people close to you tends to come easily.",
+      "caption": "Saju: today's Earth feeds your Metal",
       "times": ["00:51"]
     },
     {
@@ -3650,12 +3650,12 @@
       "date": "2027-01-22",
       "score": 46,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "people",
       "texture": "-",
-      "line": "Your saju and astrology both bring up love and people today: feelings with people close to you can rub.",
-      "caption": "Saju: today's Ox pulls against your birth-day Goat · Astrology: Moon on your partner point",
-      "times": ["21:22"]
+      "line": "Your saju brings up love and people today: feelings with people close to you can rub.",
+      "caption": "Saju: today's Ox pulls against your birth-day Goat",
+      "times": ["21:23"]
     },
     {
       "person": "sample",
@@ -3710,12 +3710,12 @@
       "date": "2027-01-27",
       "score": 56,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "you",
       "texture": "+",
-      "line": "Your saju and astrology both bring up your own pace today: your own plans tend to move more easily.",
-      "caption": "Saju: today's Fire pairs with your core Metal · Astrology: Moon in harmony with your rising sign",
-      "times": ["00:12"]
+      "line": "Your saju brings up your own pace today: your own plans tend to move more easily.",
+      "caption": "Saju: today's Fire pairs with your core Metal",
+      "times": ["00:13"]
     },
     {
       "person": "sample",
@@ -3758,11 +3758,11 @@
       "date": "2027-01-31",
       "score": 58,
       "tone": "mixed",
-      "case": "both",
+      "case": "splitSaju",
       "area": "home",
-      "texture": "mix",
-      "line": "Your saju and astrology both bring up home and family today: home can feel cozy, then crowded.",
-      "caption": "Saju: today's Metal pairs with your birth-year Wood · Astrology: Moon opposite your birth Moon",
+      "texture": "+",
+      "line": "Your saju brings up home and family today: home and family time tends to feel right.",
+      "caption": "Saju: today's Metal pairs with your birth-year Wood",
       "times": ["20:57"]
     }
   ]
