@@ -97,8 +97,8 @@ export function buildScopeLine(sources: DestinySources, lang: CounselorLang): st
   const both = sources.saju && sources.astro
   if (both) {
     return lang === 'en'
-      ? `[Scope for THIS answer] Use BOTH Saju and astrology — even if an earlier turn answered with only one of them, weave the two together now (at least one signal from each).\n\n`
-      : `[이번 답변 범위] 사주·점성 둘 다 사용. 이전 턴에서 한쪽만 답했더라도 지금은 두 시스템을 함께 엮어서 답해 — 각각 최소 하나씩.\n\n`
+      ? `[Scope for THIS answer] Use BOTH Saju and astrology — even if an earlier turn answered with only one of them, weave the two together now (at least one signal from each, said in plain words).\n\n`
+      : `[이번 답변 범위] 사주·점성 둘 다 사용. 이전 턴에서 한쪽만 답했더라도 지금은 두 시스템을 함께 엮어서 답해 — 각각 최소 하나씩, 쉬운 말로.\n\n`
   }
   if (sources.astro) {
     return lang === 'en'
