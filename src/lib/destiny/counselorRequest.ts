@@ -139,3 +139,55 @@ export function buildDataNote(
     ? `[Data note] Chart data is unavailable this turn — say so briefly and suggest asking again in a moment; do not invent saju or astrology.\n\n`
     : `[데이터 안내] 이번 턴엔 차트 데이터를 불러오지 못했다 — 그 점을 짧게 밝히고 잠시 뒤 다시 물어 달라고 안내할 것; 사주·점성 내용을 지어내지 말 것.\n\n`
 }
+
+/**
+ * 만나이 앵커 줄(ko/en 짝) — 매 턴 userPrompt 앞에 붙는다. 대운 단서("대운 시작 나이와 혼동 금지")는
+ * 사주가 켜져 있을 때만 — 점성만 답변에 사주 낱말(대운)을 싣지 않는다. 라우트와 정확도 하네스가
+ * 같은 문구를 쓰도록 여기 한 곳에 둔다.
+ */
+export function buildAgeLine(age: number, sources: DestinySources, lang: CounselorLang): string {
+  return lang === 'en'
+    ? `[Age today] ${age} (use as the 'current age' anchor${sources.saju ? '; do not confuse with daeun start ages' : ''}).`
+    : `[오늘 기준 만나이] ${age}세 (한국 ${age + 1}세) — 현재 나이 앵커로 사용${sources.saju ? ', 대운 시작 나이와 혼동 금지' : ''}.`
+}
+
+/** 한 턴에 기록된 소스 태그(클라가 매 턴 싣는다). 태그 없는 옛 턴은 '둘 다'로 본다(보수적). */
+export type TurnSources = { saju?: boolean; astro?: boolean } | undefined
+
+/** 이 과거 턴이 *지금 꺼진* 소스를 썼는가 — 태그 없으면 둘 다 썼다고 본다. */
+export function turnUsedOffSource(turn: TurnSources, sources: DestinySources): boolean {
+  const usedSaju = turn ? turn.saju !== false : true
+  const usedAstro = turn ? turn.astro !== false : true
+  return (usedSaju && !sources.saju) || (usedAstro && !sources.astro)
+}
+
+/**
+ * 꺼진 소스를 쓴 과거 *답변* 자리에 넣는 한 줄(ko/en 짝). 그 답변 본문엔 지금 꺼진 시스템의 말이
+ * 섞여 있어, 그대로 재생하면 모델이 이어 간다(프롬프트로 "무시해"는 새어 나왔다). 예전엔 전환
+ * 지점 이전 턴을 질문까지 통째로 버려, 둘 다→점성만 전환이나 세션 재개(저장본에 태그가 없던
+ * 시절) 뒤 모델이 대화를 전혀 못 보고 차갑게 답했다. 이제 질문은 그대로 두고 답변 본문만 가린다.
+ */
+export function offScopeReplyStub(sources: DestinySources, lang: CounselorLang): string {
+  const offSaju = !sources.saju
+  if (lang === 'en') {
+    return `[Earlier answer hidden: it used ${offSaju ? 'Saju' : 'astrology'} data, which is switched off for this answer. The user's questions above still show what we talked about.]`
+  }
+  return `[이전 답변 생략: 지금은 꺼 둔 ${offSaju ? '사주' : '점성'} 데이터를 쓴 답이라 여기엔 싣지 않는다. 위의 사용자 질문으로 대화 흐름은 이어 간다.]`
+}
+
+/**
+ * 과거 턴을 이번 답변 범위에 맞춘다 — 사용자 질문은 늘 그대로, 지금 꺼진 소스를 쓴 assistant 답변만
+ * offScopeReplyStub 로 바꾼다. 둘 다 켜져 있으면 바뀌는 턴이 없다(바이트 동일). 턴 수·순서·역할은
+ * 그대로라 user/assistant 교대가 깨지지 않고, 자리표시 문구가 결정적이라 프롬프트 캐시도 유지된다.
+ */
+export function scopePriorTurns<T extends { role: string; content: string; sources?: TurnSources }>(
+  prior: readonly T[],
+  sources: DestinySources,
+  lang: CounselorLang
+): T[] {
+  return prior.map((m) =>
+    m.role === 'assistant' && turnUsedOffSource(m.sources, sources)
+      ? { ...m, content: offScopeReplyStub(sources, lang) }
+      : m
+  )
+}

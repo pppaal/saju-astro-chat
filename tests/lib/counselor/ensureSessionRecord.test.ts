@@ -76,6 +76,25 @@ describe('ensureCounselorSessionRecord', () => {
     expect(typeof data.messages[0].timestamp).toBe('string')
   })
 
+  it('턴별 sources 태그를 함께 남긴다 — 태그 없는 턴엔 키를 붙이지 않는다', async () => {
+    await ensureCounselorSessionRecord({
+      ...baseArgs(),
+      messages: [
+        { role: 'user', content: 'Love this year?', sources: { saju: false, astro: true } },
+        {
+          role: 'assistant',
+          content: 'Venus is kind to you...',
+          sources: { saju: false, astro: true },
+        },
+        { role: 'user', content: 'Old untagged turn' },
+      ],
+    })
+    const stored = mockCreate.mock.calls[0][0].data.messages
+    expect(stored[0].sources).toEqual({ saju: false, astro: true })
+    expect(stored[1].sources).toEqual({ saju: false, astro: true })
+    expect(stored[2]).not.toHaveProperty('sources')
+  })
+
   it('행이 이미 있으면 건드리지 않는다 (클라 자동 저장이 갱신 권한을 가짐)', async () => {
     mockFindUnique.mockResolvedValue({ id: 'chat_1718800000000_abcdefg' })
 

@@ -459,6 +459,28 @@ describe('/api/counselor/session/save', () => {
       })
     })
 
+    it('stores the per-turn sources tag so a resumed astro-only chat keeps its history', async () => {
+      mockFindUnique.mockResolvedValue(null)
+      mockCreate.mockResolvedValue({ id: 'session-src' })
+      const messages = [
+        { role: 'user', content: 'Love this year?', sources: { saju: false, astro: true } },
+        {
+          role: 'assistant',
+          content: 'Venus is kind to you...',
+          sources: { saju: false, astro: true },
+        },
+      ]
+      const req = new NextRequest('http://localhost:3000/api/counselor/session/save', {
+        method: 'POST',
+        body: JSON.stringify({ ...validSessionData, sessionId: 'session-src', messages }),
+      })
+      const { POST } = await import('@/app/api/counselor/session/save/route')
+      const response = await POST(req)
+      expect(response.status).toBe(200)
+      const stored = mockCreate.mock.calls[0][0].data.messages
+      expect(stored).toEqual(messages)
+    })
+
     it('derives a title from the first user message on create (사이드바 제목 NULL 방지)', async () => {
       // 회귀: 자동저장이 안전망보다 먼저 행을 만들면 title 이 NULL 로 남아
       // 목록이 매번 fallback 쿼리로 제목을 다시 뽑았다. 생성 시 박아 둔다.

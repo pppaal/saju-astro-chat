@@ -189,6 +189,38 @@ describe('Chat History & Counselor Schema Tests', () => {
         messages: [{ role: 'user', content: 'I need guidance' }],
       }).success).toBe(true)
     })
+
+    // 턴별 데이터 소스 태그가 저장본에 남아야 재개한 대화를 사주만/점성만으로 이어 갈 때
+    // 과거 질문을 잃지 않는다(예전엔 공용 chatMessageSchema 가 모르는 키라 떼어 냈다).
+    it('keeps the per-turn sources tag', () => {
+      const r = counselorSessionSaveRequestSchema.safeParse({
+        sessionId: 's-1',
+        messages: [
+          { role: 'user', content: 'Love?', sources: { saju: false, astro: true } },
+          { role: 'assistant', content: 'Venus...', sources: { saju: false, astro: true } },
+          { role: 'user', content: 'Old turn' },
+        ],
+      })
+      expect(r.success).toBe(true)
+      if (!r.success) return
+      expect(r.data.messages[0].sources).toEqual({ saju: false, astro: true })
+      expect(r.data.messages[1].sources).toEqual({ saju: false, astro: true })
+      expect(r.data.messages[2]).not.toHaveProperty('sources')
+    })
+
+    it('drops a malformed sources tag without failing the save', () => {
+      const r = counselorSessionSaveRequestSchema.safeParse({
+        sessionId: 's-1',
+        messages: [
+          { role: 'user', content: 'Hi', sources: { saju: 'yes', astro: true } },
+          { role: 'assistant', content: 'Hello', sources: 'astro' },
+        ],
+      })
+      expect(r.success).toBe(true)
+      if (!r.success) return
+      expect(r.data.messages[0].sources).toBeUndefined()
+      expect(r.data.messages[1].sources).toBeUndefined()
+    })
   })
 
   describe('counselorSessionLoadQuerySchema', () => {

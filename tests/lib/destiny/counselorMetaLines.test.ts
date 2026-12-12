@@ -97,22 +97,54 @@ describe('buildCounselorMetaLines (B4 · R3)', () => {
   })
 
   it('time unknown: masks only hour-dependent facts; day-based facts stay usable (ko/en pair)', () => {
-    // 출생일 안에서 기둥이 안 바뀌는 경우만 예전 문구 그대로 — 사주를 안 고르면 안정성 계산도 없다.
-    const astroOnly = { saju: false, astro: true }
-    const en = buildCounselorMetaLines(
-      base({ birthTimeUnknown: true, birthTime: '12:00', sources: astroOnly })
-    )
+    // 둘 다 — 예전 문구 그대로(시주·시주 관계·앵글·하우스만 가림, 일진과 년/월주 관계는 유효).
+    // 서울 출생일은 평균태양시 23:00(민용 23:32)에 일주가 바뀌므로 '일' 은 대안 줄로 따로 붙는다.
+    const c = { birthDate: '1990-05-15', birthTimeUnknown: true, birthTime: '12:00' }
+    const en = buildCounselorMetaLines(base({ ...c, gender: 'female' }))
     expect(en[0]).toContain('birthTime: unknown')
     expect(en[0]).not.toContain('day turn')
-    expect(en[1]).toBe(
-      '# Birth time unknown — hour pillar, hour-based relations, ASC, MC and houses are masked; iljin and its relations to year/month/day are fine.'
+    expect(en[1]).toMatch(
+      /^# Birth time unknown — hour pillar, hour-based relations, ASC, MC and houses are masked; iljin and its relations to year\/month are fine; day pillar /
     )
-    const ko = buildCounselorMetaLines(
-      base({ birthTimeUnknown: true, birthTime: '12:00', lang: 'ko', sources: astroOnly })
-    )
+    const ko = buildCounselorMetaLines(base({ ...c, gender: 'female', lang: 'ko' }))
     expect(ko[0]).toContain('birthTime: 미상')
-    expect(ko[1]).toBe(
-      '# 시간 미상 — 시주·시주 관련 관계·ASC·MC·하우스는 가려짐; 일진과 연/월/일주 관계는 사용 가능.'
+    expect(ko[1]).toMatch(
+      /^# 시간 미상 — 시주·시주 관련 관계·ASC·MC·하우스는 가려짐; 일진과 연\/월주 관계는 사용 가능; 일주 /
+    )
+  })
+
+  // 점성만 — 사주 낱말(시주·일진·일주·대운) 없이 가려지는 점성 항목만(v21). 예전엔 점성만 컨텍스트에도
+  // 'hour pillar … iljin … fine' 이 실려, "사주는 없다"는 범위 지시와 데이터가 어긋났다.
+  it('time unknown + astrology only: names only the masked astrology facts (ko/en pair)', () => {
+    const astroOnly = { saju: false, astro: true }
+    const c = { birthDate: '1988-08-08', birthTime: '12:00', birthTimeUnknown: true }
+    const en = buildCounselorMetaLines(base({ ...c, sources: astroOnly }))
+    expect(en[1]).toBe(
+      '# Birth time unknown — ASC, MC and houses are masked; points marked ~ move over the birth day.'
+    )
+    expect(en.join('\n')).not.toMatch(/pillar|iljin|daeun|saju/i)
+    const ko = buildCounselorMetaLines(base({ ...c, lang: 'ko', sources: astroOnly }))
+    expect(ko[1]).toBe('# 시간 미상 — ASC·MC·하우스는 가려짐; ~ 표시 점은 출생일 하루 동안 움직임.')
+    expect(ko.join('\n')).not.toMatch(/시주|일진|일주|대운|사주/)
+  })
+
+  // 사주만 — 점성 낱말(ASC·MC·하우스) 없이 사주 항목만. 기둥 안정성 줄은 그대로 붙는다.
+  it('time unknown + saju only: names only the masked saju facts, keeps the pillar-stability note', () => {
+    const sajuOnly = { saju: true, astro: false }
+    const c = {
+      birthDate: '1988-08-08',
+      birthTime: '12:00',
+      birthTimeUnknown: true,
+      gender: 'female' as const,
+      sources: sajuOnly,
+    }
+    const en = buildCounselorMetaLines(base(c))[1]
+    expect(en).toBe(
+      '# Birth time unknown — hour pillar and hour-based relations are masked; iljin and its relations to year/month are fine; day pillar 乙未 (甲午 if born before 00:32); rows use 乙未.'
+    )
+    expect(en).not.toMatch(/\bASC\b|\bMC\b|house/)
+    expect(buildCounselorMetaLines(base({ ...c, lang: 'ko' }))[1]).toBe(
+      '# 시간 미상 — 시주·시주 관련 관계는 가려짐; 일진과 연/월주 관계는 사용 가능; 일주 乙未(00:32 이전 출생이면 甲午) — 모든 행은 乙未 기준.'
     )
   })
 
@@ -143,7 +175,7 @@ describe('buildCounselorMetaLines (B4 · R3)', () => {
     expect(/[가-힣]/.test(en.join('\n'))).toBe(false)
   })
 
-  it("format version is v19 (v18 is claude/counselor-quality-3's)", () => {
-    expect(COUNSELOR_CTX_FORMAT_VERSION).toBe('v19')
+  it("format version is v21 (v18 is claude/counselor-quality-3's; v20 is its merge-resolution value)", () => {
+    expect(COUNSELOR_CTX_FORMAT_VERSION).toBe('v21')
   })
 })
