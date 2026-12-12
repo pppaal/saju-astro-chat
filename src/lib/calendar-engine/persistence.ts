@@ -29,6 +29,7 @@ import { buildNatalContext, type BuildContextInput } from './context/build'
 import { buildCalendar, makeOptionsKey } from './index'
 import type { NatalContext } from './context/types'
 import type { CalendarCell, CalendarBuildOptions, CalendarRange } from './types'
+import type { CellLocation } from './cellLocation'
 import { CALENDAR_ENGINE_VERSION } from '@/lib/cache/engineVersions'
 import {
   DAEUN_LIST_MIN_LENGTH,
@@ -287,10 +288,15 @@ export async function getOrBuildDerivedRow<T>(
 export async function getFocusDayCell(
   input: BuildContextInput,
   natal: NatalContext,
-  dateIso: string
+  dateIso: string,
+  /** 하루를 세는 곳(date basis) — 없으면 출생지. 넘기면 키에도 접힌다(makeOptionsKey). */
+  cellLocation?: CellLocation
 ): Promise<CalendarCell | null> {
   const birthKey = birthKeyFor(input)
-  const monthKey = `day:${dateIso}:${makeOptionsKey({ includeEvidence: true })}`
+  const options: CalendarBuildOptions = cellLocation
+    ? { includeEvidence: true, cellLocation }
+    : { includeEvidence: true }
+  const monthKey = `day:${dateIso}:${makeOptionsKey(options)}`
 
   try {
     const row = await prisma.calendarBuildCache.findUnique({
@@ -310,7 +316,7 @@ export async function getFocusDayCell(
     granularity: 'day',
   }
   try {
-    const cells = await buildCalendar(natal, range, { includeEvidence: true })
+    const cells = await buildCalendar(natal, range, options)
     try {
       const data = cells as unknown as Prisma.InputJsonValue
       await prisma.calendarBuildCache.upsert({

@@ -1,11 +1,11 @@
 import { getTwelveStage } from '@/lib/saju/shinsal'
 import {
-  calendarTimeZone,
   daeunWindows,
   monthWindows,
   rangeDates,
   yearWindows,
 } from '../periodPillars'
+import { cellTimeZoneOf } from '../cellLocation'
 import { computeDayBranch } from './saju-shinsal'
 import { iga } from '@/lib/i18n/koParticle'
 import type {
@@ -284,7 +284,7 @@ const sajuTwelveStageExtractor: SignalExtractor = {
     }
 
     // 2-2) 세운 매트릭스 (yearly) — 입춘이 든 현지 날부터(periodPillars 절입일 규칙)
-    const tz = calendarTimeZone(natal)
+    const tz = cellTimeZoneOf(ctx)
     for (const w of yearWindows(range, tz)) {
       const stageEmitInfo = {
         layer: 'yearly' as SignalLayer,

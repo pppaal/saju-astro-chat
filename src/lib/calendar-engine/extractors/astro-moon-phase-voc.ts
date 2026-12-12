@@ -5,6 +5,7 @@ import { getCachedTransitChart } from '../ephe-cache'
 import { getDateComponentsInTimezone } from '@/lib/datetime/timezone'
 import { noonPlanetPosition, rangeDays, shiftDay } from './shared/noonRuns'
 import { phaseBoundaries } from '../lunations'
+import { cellLocationOf } from '../cellLocation'
 
 /**
  * 달 위상(Moon Phase) + 보이드 오브 코스(Void of Course) 추출기.
@@ -14,7 +15,7 @@ import { phaseBoundaries } from '../lunations'
  *
  *  - 달 위상 (8단계) — 이각이 45° 배수를 지나는 *정확한 순간*의 현지 날짜에 시작하는 monthly
  *    신호(kind: moon-phase, lunations.ts). 삭·망 표시가 실제 삭·망 날짜에 놓인다(v21).
- *  - 그날 VoC 여부 — 매일 정오(natal TZ) 트랜짓 차트로 daily 신호 (kind: void-of-course;
+ *  - 그날 VoC 여부 — 매일 정오(셀 존 — 하루를 세는 곳) 트랜짓 차트로 daily 신호 (kind: void-of-course;
  *    timing-void-of-course-moon 룰이 사용)
  *
  * VoC 판정(checkVoidOfCourse, 재감사 AC-4): 애스펙트 대상은 태양~명왕성(노드 제외), 위치는
@@ -95,18 +96,20 @@ const astroMoonPhaseVocExtractor: SignalExtractor = {
   source: 'astro',
   kind: ['moon-phase', 'void-of-course'],
   async extract(ctx: ExtractorContext): Promise<ActiveSignal[]> {
-    const { natal, range, cache } = ctx
+    const { range, cache } = ctx
+    // 하루를 세는 곳(없으면 출생지) — 그 현지 정오 · 날짜 · 시각.
+    const cell = cellLocationOf(ctx)
     const signals: ActiveSignal[] = []
     const start = new Date(range.start)
     const end = new Date(range.end)
-    const timeZone = natal.astro.location.timeZone
+    const timeZone = cell.timeZone
 
     const chartFor = async (dayIso: string): Promise<Chart | null> => {
       try {
         return await getCachedTransitChart({
           iso: `${dayIso}T12:00:00`,
-          latitude: natal.astro.location.latitude,
-          longitude: natal.astro.location.longitude,
+          latitude: cell.latitude,
+          longitude: cell.longitude,
           timeZone,
           inMemoryCache: cache,
         })

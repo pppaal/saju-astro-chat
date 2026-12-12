@@ -1,5 +1,5 @@
 /**
- * Fortune calendar — the current screen with CALENDAR_V2 off (the default).
+ * Fortune calendar — the previous screen, shown only with the kill switch CALENDAR_V2=off.
  *
  * The old version of this file drove a birth-year form and a /api/calendar?year= response that
  * no longer exist, so it could not pass against the app. It now covers what ships today with the
@@ -7,12 +7,13 @@
  * a birth-query visit, and the day route's input checks. With the flag on these tests skip and
  * e2e/calendar-v2.spec.ts covers the new screen.
  *
- * Run: npm run test:e2e:calendar   (CALENDAR_V2=on npm run test:e2e:calendar for the new screen)
+ * Run: npm run test:e2e:calendar:off   (npm run test:e2e:calendar for the new screen, the default)
  * Synthetic people only. No database needed (calendar caches fail soft).
  */
 import { test, expect, type Page } from '@playwright/test'
 
-const V2 = ['on', '1', 'true'].includes((process.env.CALENDAR_V2 ?? '').trim().toLowerCase())
+// On unless the kill switch is set (src/lib/config/calendarV2.ts).
+const V2 = !['off', '0', 'false'].includes((process.env.CALENDAR_V2 ?? '').trim().toLowerCase())
 
 const US_QUERY =
   'date=1991-04-18&time=08:20&gender=female&lat=41.8781&lng=-87.6298&tz=America/Chicago'

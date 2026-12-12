@@ -1,11 +1,11 @@
 import { getGongmang } from '@/lib/saju/shinsal'
 import {
-  calendarTimeZone,
   daeunAnniversaryIso,
   daeunWindows,
   monthWindows,
   yearWindows,
 } from '../periodPillars'
+import { cellTimeZoneOf } from '../cellLocation'
 import { computeDayBranch } from './saju-shinsal'
 import type { ActiveSignal, ExtractorContext, SignalExtractor, SignalLayer } from '../types'
 
@@ -77,7 +77,7 @@ const sajuGongmangExtractor: SignalExtractor = {
 
     // 세운·월운·대운 창 — periodPillars 하나(재감사 G2 · TP-2/3): 셀 = 출생지 시간대의
     // 민용 날짜, 절입이 든 현지 날이 새 기둥, 대운은 만 나이 생일 경계(daeunAge SSOT).
-    const tz = calendarTimeZone(natal)
+    const tz = cellTimeZoneOf(ctx)
 
     // ─── 1) 대운 지지 (decadal) ───
     for (const w of daeunWindows(natal, range)) {

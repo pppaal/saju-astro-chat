@@ -1,10 +1,10 @@
 /**
- * Fortune calendar v2 (CALENDAR_V2=on) — the "real calendar" screen, end to end.
+ * Fortune calendar v2 (on by default) — the "real calendar" screen, end to end.
  *
- * Runs only when the server under test has the flag on. The calendar config starts its own
- * server and passes the flag through, so run it with:
- *   CALENDAR_V2=on npm run test:e2e:calendar
- * With the flag off these tests skip and e2e/calendar-flow.spec.ts covers the old screen.
+ * Runs unless the server under test has the kill switch on (CALENDAR_V2=off). The calendar config
+ * starts its own server and passes the flag through, so run it with:
+ *   npm run test:e2e:calendar
+ * With CALENDAR_V2=off these tests skip and e2e/calendar-flow.spec.ts covers the old screen.
  *
  * Checks the owner asked for: the month grid sits above the fold on a 390x844 phone, a day opens
  * as a sheet, month navigation goes through GET /api/calendar/month (built on tap, next month
@@ -17,7 +17,8 @@
 import { test, expect, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 
-const V2 = ['on', '1', 'true'].includes((process.env.CALENDAR_V2 ?? '').trim().toLowerCase())
+// On unless the kill switch is set (src/lib/config/calendarV2.ts).
+const V2 = !['off', '0', 'false'].includes((process.env.CALENDAR_V2 ?? '').trim().toLowerCase())
 
 const SAMPLE_QUERY = 'date=1995-02-09&time=06:40&gender=male&lat=37.5665&lng=126.978&tz=Asia/Seoul'
 const US_QUERY =
@@ -82,6 +83,10 @@ async function openPreview(page: Page) {
 
 test.describe('Fortune calendar v2', () => {
   test.skip(!V2, 'CALENDAR_V2 is off for this server — see e2e/calendar-flow.spec.ts')
+  // Days follow where the viewer is now (date basis). The sample person was born in Seoul, so a
+  // browser on Seoul time sees the same days as the birthplace — the checks below compute today
+  // in Seoul. The date-basis describe at the end moves the browser to Los Angeles.
+  test.use({ timezoneId: 'Asia/Seoul' })
 
   test.describe('on a 390x844 phone', () => {
     test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
@@ -299,13 +304,21 @@ test.describe('Fortune calendar v2', () => {
     expect(ics).not.toMatch(BIRTH_BITS)
   })
 
-  test('/calendar with a birth query draws that person in the new design', async ({ page }) => {
-    await prepare(page)
-    await page.goto(`/calendar?${US_QUERY}`, { waitUntil: 'domcontentloaded' })
-    await expect(title(page)).toBeVisible({ timeout: 60_000 })
-    const t = todayIn('America/Chicago')
-    await expect(title(page)).toHaveText(new RegExp(`^${t.name}\\s`))
-    await expect(page.locator('footer')).toContainText('Chicago')
+  test.describe('a Chicago-born person on Chicago time', () => {
+    test.use({ timezoneId: 'America/Chicago' })
+
+    test('/calendar with a birth query draws that person in the new design', async ({ page }) => {
+      await prepare(page)
+      await page.goto(`/calendar?${US_QUERY}`, { waitUntil: 'domcontentloaded' })
+      await expect(title(page)).toBeVisible({ timeout: 60_000 })
+      const t = todayIn('America/Chicago')
+      await expect(title(page)).toHaveText(new RegExp(`^${t.name}\\s`))
+      await expect(page.locator('footer')).toContainText(
+        'Dates and hours follow Chicago time, where you were born.'
+      )
+      // Same place as the birthplace: nothing to switch.
+      await expect(page.getByRole('button', { name: /Change which clock/ })).toHaveCount(0)
+    })
   })
 
   test('/calendar without a birth asks for one (no sample reading)', async ({ page }) => {
@@ -332,5 +345,79 @@ test.describe('Fortune calendar v2', () => {
     expect(ok.status()).toBe(200)
     const text = await ok.text()
     expect(text).not.toMatch(/1991-04-18|08:20|41\.87|-87\.62/)
+  })
+  test.describe('date basis: the Seoul-born sample viewed from Los Angeles', () => {
+    test.use({ timezoneId: 'America/Los_Angeles' })
+
+    const footer = (page: Page) => page.locator('footer')
+    const change = (page: Page) => page.getByRole('button', { name: /Change which clock/ })
+
+    test('days follow Los Angeles time, and the birthplace switch sticks', async ({
+      page,
+      context,
+    }) => {
+      await openPreview(page)
+      // First paint has no cookie yet (birthplace); the page writes dp_tz from the browser and
+      // refreshes once into Los Angeles time.
+      await expect(footer(page)).toContainText(
+        'Days and hours follow Los Angeles time, where you are now. Your birth chart uses Seoul, where you were born.',
+        { timeout: 60_000 }
+      )
+      await expect(page.getByText('Los Angeles time', { exact: false }).first()).toBeVisible()
+      const la = todayIn('America/Los_Angeles')
+      await expect(page.locator(`[data-iso="${la.iso}"]`).first()).toHaveAttribute(
+        'aria-current',
+        'date'
+      )
+      expect((await context.cookies()).find((c) => c.name === 'dp_tz')?.value).toBe(
+        'America/Los_Angeles'
+      )
+
+      // Switch to birthplace time.
+      await change(page).click()
+      const dialog = page.getByRole('dialog', { name: 'Which clock should your calendar use?' })
+      await expect(dialog).toBeVisible()
+      await dialog.getByRole('radio', { name: 'Where I was born (Seoul)' }).check()
+      await dialog.getByRole('button', { name: 'Done' }).click()
+      await expect(footer(page)).toContainText(
+        'Dates and hours follow Seoul time, where you were born.',
+        { timeout: 60_000 }
+      )
+      const seoul = todayIn('Asia/Seoul')
+      await expect(page.locator(`[data-iso="${seoul.iso}"]`).first()).toHaveAttribute(
+        'aria-current',
+        'date'
+      )
+      expect((await context.cookies()).find((c) => c.name === 'dp_basis')?.value).toBe('birth')
+
+      // It persists across a reload.
+      await page.reload({ waitUntil: 'domcontentloaded' })
+      await expect(footer(page)).toContainText(
+        'Dates and hours follow Seoul time, where you were born.',
+        { timeout: 60_000 }
+      )
+
+      // And switches back.
+      await change(page).click()
+      await page.getByRole('radio', { name: 'Where I am now (Los Angeles)' }).check()
+      await page.getByRole('button', { name: 'Done' }).click()
+      await expect(footer(page)).toContainText('Days and hours follow Los Angeles time', {
+        timeout: 60_000,
+      })
+    })
+
+    test('other months come back in the same clock', async ({ page }) => {
+      const zones: (string | null)[] = []
+      page.on('request', (r) => {
+        if (r.url().includes('/api/calendar/month?')) {
+          zones.push(new URL(r.url()).searchParams.get('vtz'))
+        }
+      })
+      await openPreview(page)
+      await expect(footer(page)).toContainText('where you are now', { timeout: 60_000 })
+      await page.getByRole('button', { name: 'Next month' }).click()
+      // Clicked or prefetched when idle — either way the request names the Los Angeles clock.
+      await expect.poll(() => zones.includes('America/Los_Angeles'), { timeout: 60_000 }).toBe(true)
+    })
   })
 })

@@ -6,6 +6,7 @@ import {
   type PlanetaryDayFrame,
 } from '@/lib/astrology/foundation/electional'
 import { resolveBirthInstant } from '@/lib/datetime/resolveBirthInstant'
+import { cellLocationOf } from '../cellLocation'
 
 /**
  * 점성 행성시(Planetary Hours) 추출기 — 24시간 변별력(사주 시주의 점성 짝).
@@ -55,8 +56,10 @@ const astroPlanetaryHourExtractor: SignalExtractor = {
   source: 'astro',
   kind: 'planetary-hour',
   extract(ctx: ExtractorContext): ActiveSignal[] {
-    const { natal, range } = ctx
-    const { latitude, longitude, timeZone } = natal.astro.location
+    const { range } = ctx
+    // 하루를 세는 곳(없으면 출생지) — 그 현지 정오 · 날짜 · 시각.
+    const cell = cellLocationOf(ctx)
+    const { latitude, longitude, timeZone } = cell
     const signals: ActiveSignal[] = []
     const start = new Date(range.start)
     const end = new Date(range.end)

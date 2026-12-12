@@ -68,6 +68,10 @@ export interface DayReadProps {
   locale: AppLocale
   todayIso: string
   zone: string
+  /** 하루를 세는 곳 — 'here' 지금 있는 곳(태어난 곳과 다르다) · 'born' 태어난 곳. */
+  zoneRole: 'here' | 'born'
+  /** 시계 고르기 열기 — 지금 있는 곳이 태어난 곳과 다를 때만(없으면 기준 줄은 글자만). */
+  onClock?: (trigger: HTMLElement) => void
   timeUnknown: boolean
   /** 출생시각 미상일 때 도움 되는 오행이 시각과 무관한가 — 아니면 시간 줄이 'Depends on your birth hour'. */
   balanceStable: boolean
@@ -185,7 +189,19 @@ export function DayRead(props: DayReadProps) {
         )}
       </div>
 
-      <p className={styles.basis}>{say.basisLine(zone, L)}</p>
+      {props.onClock ? (
+        <button
+          type="button"
+          className={cx(styles.basis, styles.basisBtn)}
+          aria-haspopup="dialog"
+          onClick={(e) => props.onClock?.(e.currentTarget)}
+        >
+          {say.basisLine(zone, props.zoneRole, L)}
+          <Icon id="right" className={styles.ic} />
+        </button>
+      ) : (
+        <p className={styles.basis}>{say.basisLine(zone, props.zoneRole, L)}</p>
+      )}
 
       <div className={cx(styles.drTop, kindClass(day.k))}>
         <DayHero day={day} month={month} locale={L} as="h3" />
@@ -232,7 +248,7 @@ export function DayRead(props: DayReadProps) {
           <div className={styles.r}>
             <span className={styles.ra}>{ui('smootherHours', L)}</span>
             <span className={styles.rb}>
-              {say.hoursValue(day.hours, zone, L)}
+              {say.hoursValue(day.hours, zone, props.zoneRole, L)}
               {props.timeUnknown && <small>{ui('hoursStableNote', L)}</small>}
             </span>
           </div>

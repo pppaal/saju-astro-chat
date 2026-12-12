@@ -60,6 +60,7 @@ import type {
   PlainRow,
   PlainSegment,
 } from './plainTypes'
+import { sameZone } from '@/lib/datetime/dayBasis'
 
 type NatalPillarKey = 'year' | 'month' | 'day' | 'time'
 
@@ -645,10 +646,15 @@ function buildDay(cell: DestinyCalendarCell, ctx: Ctx): PlainDay {
   if (ctx.natal) {
     details.push(...birthRows(ctx.natal, L))
     const from = readFromWords(ctx.natal, L)
+    // 하루를 세는 존이 태어난 곳과 다르면(date basis: 지금 있는 곳) 그 사실을 적는다. 같으면 예전 문장.
+    const here = !sameZone(ctx.timeZone, ctx.natal.birthZone)
     details.push({
       label: L === 'ko' ? '시계' : 'Clock',
-      text:
-        L === 'ko'
+      text: here
+        ? L === 'ko'
+          ? `날짜와 시각: 지금 있는 곳인 ${ctx.zone} 시간(${ctx.timeZone}). 출생 차트: ${from}. 출생 차트는 늘 태어난 곳을 써요.`
+          : `Days and hours: ${ctx.zone} time (${ctx.timeZone}), where you are now. Birth chart: ${from}. Your birth chart always uses where you were born.`
+        : L === 'ko'
           ? `날짜와 시각: 태어난 곳인 ${ctx.zone} 시간(${ctx.timeZone}). 출생 차트: ${from}.`
           : `Days and hours: ${ctx.zone} time (${ctx.timeZone}), where you were born. Birth chart: ${from}.`,
     })

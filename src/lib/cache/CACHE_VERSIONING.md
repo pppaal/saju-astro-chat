@@ -95,7 +95,7 @@ a rollback is correct but also cold once `dataRetention` has swept the old `Nata
 ### Plain month rows (`CALENDAR_V2`, `src/app/calendar/plainMonthServer.ts`)
 
 The easy calendar stores its finished view model (`PlainMonth`, about 79 KB) in `CalendarBuildCache`
-under the same calendar `birthKey`, with monthKey `plain:YYYY-MM:<locale>:p1:<deploy>`. A hit skips
+under the same calendar `birthKey`, with monthKey `plain:YYYY-MM:<locale>:p2:<deploy>`. A hit skips
 the natal read, the month cells and `assembleTiers`. `PlainMonth` also bakes in deriver output and the
 plain word tables, which `CALENDAR_ENGINE_VERSION` does not cover, so the key carries the deploy tag:
 the first 12 characters of `VERCEL_GIT_COMMIT_SHA` (a Vercel system variable). Each deploy starts with
@@ -105,6 +105,13 @@ left behind age out through the `dataRetention` `builtAt` sweep. With no deploy 
 (local, tests, scripts) plain rows are neither read nor written. Bump `PLAIN_MONTH_ROW_VERSION` only to
 change the row shape within one deploy. Writes run after the response (`after()`), like the natal and
 month-cell writes.
+
+Date basis (where the viewer counts days, `src/lib/datetime/dayBasis.ts`): when that zone differs from
+the birthplace, the row is `plain@<IANA zone>:YYYY-MM:<locale>:p2:<deploy>` and its stale-row prefix is
+`plain@<zone>:YYYY-MM:<locale>:`, which never overlaps the birthplace prefix. The month cells built for
+that zone fold the cell location into the options key (`makeOptionsKey` adds `cellLocation` only when
+passed). Birthplace keys and outputs are unchanged. Only zones that pass `strictIanaZone` (tzdata names
+or links, canonicalized) reach a key; raw cookie or header values never do.
 
 ### Client-side and persisted copies (no server key)
 

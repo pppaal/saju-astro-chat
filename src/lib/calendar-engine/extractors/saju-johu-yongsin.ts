@@ -1,7 +1,8 @@
 import { getJohuYongsin } from '@/lib/saju/johuYongsin'
 import { iga } from '@/lib/i18n/koParticle'
 import { STEMS, ELEMENT_KO_TO_EN } from '@/lib/saju/constants'
-import { calendarTimeZone, monthWindows } from '../periodPillars'
+import { monthWindows } from '../periodPillars'
+import { cellTimeZoneOf } from '../cellLocation'
 import type { ActiveSignal, ExtractorContext, SignalExtractor, Polarity } from '../types'
 import type { FiveElement } from '@/lib/saju/types'
 
@@ -51,7 +52,7 @@ const sajuJohuYongsinExtractor: SignalExtractor = {
     // 절기월마다 月支별로 조후용신 계산 — 창은 절입이 든 현지 날 ~ 다음 절입 전날
     // (periodPillars, 재감사 G2). 예전엔 양력 달마다 15일의 월지를 1일~말일에 도장해
     // 1일~절입 전날이 다음 달 조후를 달았다(TP-2).
-    for (const w of monthWindows(range, calendarTimeZone(natal))) {
+    for (const w of monthWindows(range, cellTimeZoneOf(ctx))) {
       const monthBranch = w.branch
       const info = getJohuYongsin(daymaster, monthBranch)
       if (!info) continue

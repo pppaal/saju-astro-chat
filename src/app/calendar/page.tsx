@@ -7,8 +7,10 @@
 
    항상 '그 달'만 빌드한다(저비용).
 
-   CALENDAR_V2=on 이면 쉬운 달력 — loadPlainCalendar 가 같은 가드를 거쳐 그 달의 PlainMonth
-   (캐시 행 우선)만 만든다. 캐시 쓰기는 두 화면 모두 응답 뒤로(deferToAfter).
+   CALENDAR_V2(기본 켜짐, 'off' 가 킬 스위치)면 쉬운 달력 — loadPlainCalendar 가 같은 가드를 거쳐
+   그 달의 PlainMonth(캐시 행 우선)만 만든다. 하루는 지금 있는 곳의 시계로 센다(dp_tz 쿠키 → IP 존,
+   보는 사람이 고르면 태어난 곳). 예전 5-tier 화면(킬 스위치)은 태어난 곳 그대로다.
+   캐시 쓰기는 두 화면 모두 응답 뒤로(deferToAfter).
    ============================================================ */
 
 import type { Metadata } from 'next'
@@ -25,6 +27,7 @@ import { calendarV2Enabled } from '@/lib/config/calendarV2'
 import FortuneCalendar from '@/components/calendar/fortune/FortuneCalendar'
 import { loadPlainCalendar } from './plainMonthServer'
 import { deferToAfter } from './deferWrite'
+import { pageDayZoneInput } from './dayBasisRequest'
 
 // 서버 컴포넌트 — Swiss Ephemeris 비용 서버에서 한 번에 치름.
 // 세션/쿼리 기반이므로 force-dynamic 필수 (정적 캐시 금지).
@@ -47,8 +50,12 @@ export default async function DestinypalPage({ searchParams }: { searchParams: P
 
   // 쉬운 달력(CALENDAR_V2=on) — 같은 가드, 그 달의 PlainMonth 만. 상담사 'Ask about this day' 도
   // 이 화면이 그린 사람(counselorBirth)을 싣는다(consistency-10).
+  // 하루 기준(date basis): 지금 있는 곳(dp_tz 쿠키 → IP 존) 또는 고른 태어난 곳(dp_basis).
   if (calendarV2Enabled()) {
-    const plain = await loadPlainCalendar(override, undefined, { deferWrite: deferToAfter })
+    const plain = await loadPlainCalendar(override, undefined, {
+      deferWrite: deferToAfter,
+      viewer: await pageDayZoneInput(),
+    })
     if (plain.kind === 'no-birth')
       return <BirthRequiredFallback reason="no-birth" locale={plain.lang} />
     if (plain.kind === 'rate-limited')
@@ -57,7 +64,9 @@ export default async function DestinypalPage({ searchParams }: { searchParams: P
       return <BirthGate base="/calendar" locale={plain.lang} signedIn={false} />
     return (
       <>
+        {/* key = 하루를 세는 존 — 시계를 바꾸거나 기기 존을 맞춰 새로 그리면 처음부터 다시 그린다. */}
         <FortuneCalendar
+          key={plain.model.timeZone}
           model={plain.model}
           counselorBirth={plain.counselorBirth}
           fetchParams={plain.fetchParams}
