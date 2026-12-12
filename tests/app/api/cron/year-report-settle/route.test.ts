@@ -51,7 +51,7 @@ describe('cron/year-report-settle', () => {
   })
 
   it('settles every user (no userId scope) even with the sales flag off', async () => {
-    delete process.env.YEAR_REPORT_2027
+    process.env.YEAR_REPORT_2027 = 'off'
     const res = await GET(req(`Bearer ${SECRET}`))
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ success: true, settled: 2 })

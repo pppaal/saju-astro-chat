@@ -83,7 +83,7 @@ describe('POST /api/year-report/[id]/share', () => {
   })
 
   it('sales flag off → the owner can still share', async () => {
-    delete process.env.YEAR_REPORT_2027
+    process.env.YEAR_REPORT_2027 = 'off'
     expect((await call(REC.id)).status).toBe(200)
     expect(created).toHaveLength(1)
   })

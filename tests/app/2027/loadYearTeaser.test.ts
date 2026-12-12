@@ -76,11 +76,13 @@ describe('loadYearTeaser', () => {
     delete process.env.YEAR_REPORT_2027
   })
 
-  it('flag off → off (page 404s)', async () => {
-    delete process.env.YEAR_REPORT_2027
+  it('flag off → off (page 404s); unset → on by default', async () => {
+    process.env.YEAR_REPORT_2027 = 'off'
     expect(await loadYearTeaser({ ...Q, vtz: 'America/New_York' }, NOW)).toEqual({ kind: 'off' })
-    process.env.YEAR_REPORT_2027 = 'true'
+    process.env.YEAR_REPORT_2027 = '0'
     expect((await loadYearTeaser({}, NOW)).kind).toBe('off')
+    delete process.env.YEAR_REPORT_2027
+    expect((await loadYearTeaser({}, NOW)).kind).not.toBe('off')
   })
 
   it('no birth: guest → gate (not signed in); signed in without profile → gate (signed in)', async () => {
@@ -226,10 +228,11 @@ describe('/2027 page files never reach the model or the credit ledger', () => {
 
 describe('/2027 page with the flag off', () => {
   it('calls notFound() (404)', async () => {
-    delete process.env.YEAR_REPORT_2027
+    process.env.YEAR_REPORT_2027 = 'off'
     const { default: Page } = await import('@/app/2027/page')
     await expect(Page({ searchParams: Promise.resolve({}) })).rejects.toMatchObject({
       digest: expect.stringContaining('404'),
     })
+    delete process.env.YEAR_REPORT_2027
   })
 })

@@ -1,5 +1,5 @@
 /**
- * 신년 리포트 설정 — 기능 플래그는 기본 꺼짐, 가격은 CREDIT_COSTS 한 줄에서만 온다.
+ * 신년 리포트 설정 — 판매 플래그는 기본 켜짐('off' 킬 스위치), 가격은 CREDIT_COSTS 한 줄에서만 온다.
  */
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
@@ -15,18 +15,19 @@ import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 import { buildYearReportSystemPrompt } from '@/lib/prompts/yearReportPrompt'
 
 describe('year report config', () => {
-  it('is off unless YEAR_REPORT_2027 is "on"', () => {
-    expect(isYearReportEnabled({})).toBe(false)
-    for (const v of ['', 'off', 'false', '1', 'yes', 'true', 'TRUE', 'onn']) {
+  it('is on by default; only off / 0 / false close sales (kill switch)', () => {
+    expect(isYearReportEnabled({})).toBe(true)
+    for (const v of ['', 'on', ' ON ', '1', 'yes', 'true', 'TRUE', 'offf']) {
+      expect(isYearReportEnabled({ YEAR_REPORT_2027: v }), v).toBe(true)
+    }
+    for (const v of ['off', 'OFF', ' off ', '0', 'false', 'False']) {
       expect(isYearReportEnabled({ YEAR_REPORT_2027: v }), v).toBe(false)
     }
-    // 예전 이름은 더 이상 켜지 않는다.
-    expect(isYearReportEnabled({ YEAR_REPORT_ENABLED: 'true' })).toBe(false)
-    expect(isYearReportEnabled({ YEAR_REPORT_2027: 'on' })).toBe(true)
-    expect(isYearReportEnabled({ YEAR_REPORT_2027: ' ON ' })).toBe(true)
+    // 예전 이름은 아무것도 바꾸지 않는다.
+    expect(isYearReportEnabled({ YEAR_REPORT_ENABLED: 'false' })).toBe(true)
   })
 
-  it('reads the price from the credit-cost SSOT (recommended, not yet approved)', () => {
+  it('reads the price from the credit-cost SSOT (owner approved at 25)', () => {
     expect(YEAR_REPORT_PRICE_CREDITS).toBe(CREDIT_COSTS.yearReport)
     expect(CREDIT_COSTS.yearReport).toBe(25)
     expect(Number.isInteger(YEAR_REPORT_PRICE_CREDITS)).toBe(true)

@@ -71,7 +71,7 @@ describe('loadYearReportView (owner-only)', () => {
   })
 
   it('sales flag off → the owner still reads the report (salesOpen false)', async () => {
-    delete process.env.YEAR_REPORT_2027
+    process.env.YEAR_REPORT_2027 = 'off'
     const r = await loadYearReportView('ckreportowner0001', NOW)
     if (r.kind !== 'ok') throw new Error(r.kind)
     expect(r.salesOpen).toBe(false)
@@ -180,7 +180,7 @@ describe('loadYearReportView (owner-only)', () => {
 
 describe('/year-report/[id] page', () => {
   it('sales flag off → the owner still gets the page', async () => {
-    delete process.env.YEAR_REPORT_2027
+    process.env.YEAR_REPORT_2027 = 'off'
     session.current = { user: { id: 'user-A' } }
     ROWS[0].status = 'completed'
     const { default: Page } = await import('@/app/year-report/[id]/page')

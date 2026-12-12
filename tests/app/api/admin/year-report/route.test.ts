@@ -47,7 +47,7 @@ describe('GET /api/admin/year-report', () => {
   })
 
   it('sales flag off → still served to admins (salesOpen false), stale attempts still settled', async () => {
-    delete process.env.YEAR_REPORT_2027
+    process.env.YEAR_REPORT_2027 = 'off'
     const res = await GET(req('?days=7'))
     expect(res.status).toBe(200)
     const body = await res.json()
@@ -57,7 +57,7 @@ describe('GET /api/admin/year-report', () => {
   })
 
   it('sales flag off does not open the route to non-admins', async () => {
-    delete process.env.YEAR_REPORT_2027
+    process.env.YEAR_REPORT_2027 = 'off'
     vi.mocked(isAdminUser).mockResolvedValue(false)
     expect((await GET(req('?days=7'))).status).toBe(403)
   })

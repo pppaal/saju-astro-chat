@@ -1,7 +1,7 @@
 /**
  * POST /api/year-report — 2027 丁未(Fire Goat) 신년 리포트 1회 구매·생성.
  *
- * 판매 플래그(YEAR_REPORT_2027=on) 꺼짐 → 무조건 404(미들웨어보다 먼저). 이미 산 리포트 보기·환불
+ * 판매 플래그(YEAR_REPORT_2027, 기본 켜짐) 를 off 로 끄면 → 무조건 404(미들웨어보다 먼저). 이미 산 리포트 보기·환불
  * 정리는 플래그와 무관하다(/year-report/[id] · /api/cron/year-report-settle).
  * 보호: withApiMiddleware(CSRF · 로그인 필수 · 사용자 rate limit, Redis 장애 시 fail-closed ·
  * 본문 8KB) + zod 검증.

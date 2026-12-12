@@ -329,7 +329,7 @@ beforeEach(() => {
   process.env.YEAR_REPORT_2027 = 'on'
   process.env.ANTHROPIC_API_KEY = 'test'
   session.current = { user: { id: 'user-A' } }
-  // 가격이 바뀌어도(오너 승인 전 권장가) 세 번 살 수 있는 잔액.
+  // 가격이 바뀌어도 세 번 살 수 있는 잔액.
   wallet.balance = PRICE * 4
   wallet.consumes = []
   wallet.refunds = []
@@ -357,14 +357,22 @@ afterEach(() => {
 })
 
 describe('POST /api/year-report', () => {
-  it('flag off → 404, no session lookup, no charge, no LLM', async () => {
-    delete process.env.YEAR_REPORT_2027
+  it('flag off (kill switch) → 404, no session lookup, no charge, no LLM', async () => {
+    process.env.YEAR_REPORT_2027 = 'off'
     const res = await POST(req(body()))
     expect(res.status).toBe(404)
     expect(consumeCredits).not.toHaveBeenCalled()
     expect(llm.calls).toBe(0)
-    process.env.YEAR_REPORT_2027 = 'off'
+    process.env.YEAR_REPORT_2027 = 'false'
     expect((await POST(req(body()))).status).toBe(404)
+    expect(consumeCredits).not.toHaveBeenCalled()
+  })
+
+  it('flag unset → on by default (sales open)', async () => {
+    delete process.env.YEAR_REPORT_2027
+    const res = await POST(req(body()))
+    expect(res.status).toBe(200)
+    expect(wallet.consumes).toEqual([PRICE])
   })
 
   it('signed out → 401, no charge', async () => {
