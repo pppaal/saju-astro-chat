@@ -51,13 +51,16 @@ vi.mock('@/lib/api/middleware', () => ({
 vi.mock('@/i18n/server', () => ({ detectServerLocale: vi.fn(async () => 'en') }))
 
 const getOrBuildNatalContext = vi.fn(async (_birth: unknown) => ({ natal: true }))
+const getOrBuildMonthCells = vi.fn(async (..._args: unknown[]) => [])
+const getFocusDayCell = vi.fn(async (..._args: unknown[]) => null)
 vi.mock('@/lib/calendar-engine/persistence', () => ({
   getOrBuildNatalContext: (b: unknown) => getOrBuildNatalContext(b),
-  getOrBuildMonthCells: vi.fn(async () => []),
-  getFocusDayCell: vi.fn(async () => null),
+  getOrBuildMonthCells: (...a: unknown[]) => getOrBuildMonthCells(...a),
+  getFocusDayCell: (...a: unknown[]) => getFocusDayCell(...a),
 }))
+const assembleDayTier = vi.fn(async (_input: unknown) => ({ date: '11-24' }))
 vi.mock('@/app/calendar/assembleDayTier', () => ({
-  assembleDayTier: vi.fn(async () => ({ date: '11-24' })),
+  assembleDayTier: (input: unknown) => assembleDayTier(input),
 }))
 vi.mock('@/app/calendar/loadTierData', async (orig) => ({
   ...(await orig<typeof import('@/app/calendar/loadTierData')>()),
@@ -158,5 +161,42 @@ describe('GET /api/calendar/day — override 쿼리 zod 검증(422, 500 아님)'
     const { status } = await call({ day: TODAY })
     expect(status).toBe(401)
     expect(getOrBuildNatalContext).not.toHaveBeenCalled()
+  })
+  describe('GET /api/calendar/day — vtz (date basis)', () => {
+    beforeEach(() => {
+      getOrBuildMonthCells.mockClear()
+      getFocusDayCell.mockClear()
+      assembleDayTier.mockClear()
+    })
+    const SEOUL = { ...BASE, lat: '37.5665', lng: '126.978', tz: 'Asia/Seoul' }
+
+    it('rejects a vtz that is not an exact IANA zone with 422 and no engine work', async () => {
+      for (const vtz of ['', 'asia/seoul', '+09:00', '../x', 'Not/AZone']) {
+        const r = await call({ ...SEOUL, vtz })
+        expect(r.status, vtz).toBe(422)
+        expect(r.body.error.message).toBe('invalid_time_zone')
+      }
+      expect(getOrBuildMonthCells).not.toHaveBeenCalled()
+    })
+
+    it('without vtz (or with the birth zone) counts days where the person was born', async () => {
+      for (const extra of [{}, { vtz: 'Asia/Seoul' }]) {
+        getOrBuildMonthCells.mockClear()
+        const r = await call({ ...SEOUL, ...extra })
+        expect(r.status).toBe(200)
+        expect(getOrBuildMonthCells.mock.calls[0][4]).toEqual({ includeEvidence: false })
+        expect(getFocusDayCell.mock.calls.at(-1)![3]).toBeUndefined()
+        expect(assembleDayTier.mock.calls.at(-1)![0]).not.toHaveProperty('cell')
+      }
+    })
+
+    it('a different vtz counts days at that zone (cell location from tzdata)', async () => {
+      const r = await call({ ...SEOUL, vtz: 'US/Pacific' })
+      expect(r.status).toBe(200)
+      const opts = getOrBuildMonthCells.mock.calls[0][4] as { cellLocation: { timeZone: string } }
+      expect(opts.cellLocation.timeZone).toBe('America/Los_Angeles')
+      expect(getFocusDayCell.mock.calls.at(-1)![3]).toEqual(opts.cellLocation)
+      expect(assembleDayTier.mock.calls.at(-1)![0]).toMatchObject({ cell: opts.cellLocation })
+    })
   })
 })

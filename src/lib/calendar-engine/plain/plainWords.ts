@@ -172,6 +172,22 @@ const UI = {
     en: 'Your device is on a different time zone, so a date here can be up to a day ahead of or behind yours.',
     ko: '기기의 시간대가 달라서, 여기 날짜가 내 날짜보다 하루 빠르거나 늦을 수 있어요.',
   },
+  clockChange: { en: 'Change', ko: '바꾸기' },
+  clockChangeLabel: {
+    en: 'Change which clock the calendar uses',
+    ko: '달력이 쓰는 시계 바꾸기',
+  },
+  clockTitle: {
+    en: 'Which clock should your calendar use?',
+    ko: '달력은 어느 곳의 시계를 쓸까요?',
+  },
+  clockDone: { en: 'Done', ko: '완료' },
+  clockCancel: { en: 'Cancel', ko: '취소' },
+  clockUpdating: { en: 'Updating your calendar…', ko: '달력을 새로 맞추는 중…' },
+  clockFailed: {
+    en: "Couldn't change the clock. Cookies may be turned off in this browser.",
+    ko: '시계를 바꾸지 못했어요. 이 브라우저에서 쿠키가 꺼져 있을 수 있어요.',
+  },
   pastSr: { en: 'passed', ko: '지난 날' },
   busy: { en: 'Loading', ko: '불러오는 중' },
   chartDetails: { en: 'Chart details', ko: '차트 자세히' },
@@ -369,8 +385,8 @@ export const HOW_DECIDES: {
       title: { en: 'Time', ko: '시간' },
       paras: [
         {
-          en: "Days and hours follow the time where you were born, and your birth chart uses where you were born too. Without a birth time we read 3 of your 4 saju pillars and leave out your rising sign, houses and the Moon's exact spot.",
-          ko: '날짜와 시각은 태어난 곳의 시간을 따르고, 출생 차트도 태어난 곳을 써요. 출생 시각이 없으면 사주 네 기둥 중 셋을 읽고, 상승궁 · 하우스 · 달의 정확한 자리는 빼요.',
+          en: "Days and hours follow the clock where you are now, so 'today' and the smoother hours match your phone. You can switch to the clock where you were born. Your birth chart always uses where and when you were born. Without a birth time we read 3 of your 4 saju pillars and leave out your rising sign, houses and the Moon's exact spot.",
+          ko: "날짜와 시각은 지금 있는 곳의 시계를 따라서, '오늘'과 수월한 시간이 휴대폰과 맞아요. 태어난 곳의 시계로 바꿀 수도 있어요. 출생 차트는 늘 태어난 곳 · 태어난 때를 써요. 출생 시각이 없으면 사주 네 기둥 중 셋을 읽고, 상승궁 · 하우스 · 달의 정확한 자리는 빼요.",
         },
       ],
     },
@@ -545,22 +561,49 @@ export const say = {
       : `Saved ${n} good day${n === 1 ? '' : 's'} as a calendar file.`,
   monthWhy: (month: string, locale: AppLocale) =>
     locale === 'ko' ? `${month}은 왜 이렇게 읽힐까요?` : `Why does ${month} read this way?`,
-  zoneFooter: (zone: string, locale: AppLocale) =>
+  /**
+   * 꼬리 기준 문장(date basis). role 'here' = 하루를 지금 있는 곳의 시계로 센다(태어난 곳과 다르다),
+   * 'born' = 태어난 곳의 시계(같은 곳이거나 태어난 곳을 골랐다).
+   */
+  zoneFooter: (zone: string, role: 'here' | 'born', birthCity: string, locale: AppLocale) =>
+    role === 'here'
+      ? locale === 'ko'
+        ? `날짜와 시각은 지금 있는 곳인 ${zone} 시간을 따라요. 출생 차트는 태어난 곳(${birthCity}) 기준이에요.`
+        : `Days and hours follow ${zone} time, where you are now. Your birth chart uses ${birthCity}, where you were born.`
+      : locale === 'ko'
+        ? `날짜와 시각은 태어난 곳인 ${zone} 시간을 따라요.`
+        : `Dates and hours follow ${zone} time, where you were born.`,
+  /** 시트 날짜 아래 기준 줄 — 하루를 세는 곳(지금 있는 곳 / 태어난 곳). */
+  basisLine: (zone: string, role: 'here' | 'born', locale: AppLocale) =>
+    role === 'here'
+      ? locale === 'ko'
+        ? `${zone} 시간 · 지금 있는 곳`
+        : `${zone} time · where you are now`
+      : locale === 'ko'
+        ? `${zone} 시간 · 태어난 곳`
+        : `${zone} time · where you were born`,
+  clockOptHere: (city: string, locale: AppLocale) =>
+    locale === 'ko' ? `지금 있는 곳 (${city})` : `Where I am now (${city})`,
+  clockOptBirth: (city: string, locale: AppLocale) =>
+    locale === 'ko' ? `태어난 곳 (${city})` : `Where I was born (${city})`,
+  /** 시계 고르기 아래 한 줄 — 무엇이 바뀌고 무엇이 그대로인지. */
+  clockNote: (birthCity: string, locale: AppLocale) =>
     locale === 'ko'
-      ? `날짜와 시각은 태어난 곳인 ${zone} 시간을 따라요.`
-      : `Dates and hours follow ${zone} time, where you were born.`,
-  /** 시트 날짜 아래 기준 줄 — 지금은 출생지 존(기준 전환은 cal4 plan §4). */
-  basisLine: (zone: string, locale: AppLocale) =>
-    locale === 'ko' ? `${zone} 시간 · 태어난 곳` : `${zone} time · where you were born`,
+      ? `시계는 '오늘', 날짜, 수월한 시간, 달의 날짜를 바꿔요. 출생 차트는 늘 태어난 곳(${birthCity}) 기준이에요. 옮기거나 여행하면 날짜와 시각은 새 곳을 따르고, 출생 차트는 그대로예요.`
+      : `The clock sets 'today', the dates, the smoother hours and the Moon dates. Your birth chart always uses ${birthCity}, where you were born. If you move or travel, days and hours follow your new place; your birth chart stays the same.`,
   /** 카드 막대의 읽기 — 숫자는 화면에 쓰지 않고 스크린 리더에만. */
   evBalance: (lift: number, pull: number, locale: AppLocale) =>
     locale === 'ko'
       ? `올림 ${lift.toFixed(1)}, 내림 ${pull.toFixed(1)} — 매일 같은 기준`
       : `Lifts ${lift.toFixed(1)}, pulls ${pull.toFixed(1)} on the same scale every day`,
-  hoursValue: (hours: string, zone: string, locale: AppLocale) =>
-    locale === 'ko'
-      ? `${hours} 무렵 (태어난 곳 ${zone} 시간)`
-      : `around ${hours} (${zone} time, where you were born)`,
+  hoursValue: (hours: string, zone: string, role: 'here' | 'born', locale: AppLocale) =>
+    role === 'here'
+      ? locale === 'ko'
+        ? `${hours} 무렵 (지금 있는 곳 ${zone} 시간)`
+        : `around ${hours} (${zone} time, where you are now)`
+      : locale === 'ko'
+        ? `${hours} 무렵 (태어난 곳 ${zone} 시간)`
+        : `around ${hours} (${zone} time, where you were born)`,
   askCaption: (credits: number, locale: AppLocale) =>
     locale === 'ko'
       ? `상담 채팅이 이 질문을 채운 채 열려요. 보내기 전에 고칠 수 있어요. 질문 하나에 ${credits}크레딧을 써요.`

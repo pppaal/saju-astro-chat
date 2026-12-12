@@ -223,12 +223,43 @@ export function makeMonth(
   }
 }
 
+/** 서울에서 태어나 지금 로스앤젤레스에 있는 사람 — 하루는 LA 시계(date basis 'here'). */
+export function makeLaViewerModel(over: Partial<PlainCalendarModel> = {}): PlainCalendarModel {
+  return makeModel({
+    timeZone: 'America/Los_Angeles',
+    zone: 'Los Angeles',
+    todayIso: '2026-12-10',
+    dayBasis: {
+      basis: 'here',
+      role: 'here',
+      birthZone: 'Asia/Seoul',
+      birthCity: 'Seoul',
+      hereZone: 'America/Los_Angeles',
+      hereCity: 'Los Angeles',
+      hereInput: 'America/Los_Angeles',
+      canSwitch: true,
+    },
+    ...over,
+  })
+}
+
 export function makeModel(over: Partial<PlainCalendarModel> = {}): PlainCalendarModel {
   return {
     locale: 'en',
     todayIso: '2026-12-11',
     timeZone: 'Asia/Seoul',
     zone: 'Seoul',
+    // 태어난 곳에서 보는 사람 — 바꿀 시계가 없다(예전 화면 그대로).
+    dayBasis: {
+      basis: 'here',
+      role: 'born',
+      birthZone: 'Asia/Seoul',
+      birthCity: 'Seoul',
+      hereZone: 'Asia/Seoul',
+      hereCity: 'Seoul',
+      hereInput: 'Asia/Seoul',
+      canSwitch: false,
+    },
     timeUnknown: false,
     balanceStable: true,
     sample: false,

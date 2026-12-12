@@ -1,11 +1,11 @@
 import { STEMS, ELEMENT_KO_TO_EN } from '@/lib/saju/constants'
 import {
-  calendarTimeZone,
   daeunAnniversaryIso,
   daeunWindows,
   monthWindows,
   yearWindows,
 } from '../periodPillars'
+import { cellTimeZoneOf } from '../cellLocation'
 import type { ActiveSignal, ExtractorContext, SignalExtractor, Polarity } from '../types'
 import type { FiveElement } from '@/lib/saju/types'
 
@@ -29,7 +29,7 @@ const sajuYongsinExtractor: SignalExtractor = {
     // 창은 periodPillars 하나(재감사 G2 · TP-7) — 대운은 만 나이 생일 경계(예전엔 1/1 이라
     // 생일 전 최대 11개월을 다음 대운으로 불렀다), 세운은 입춘이 든 현지 날(예전엔 2/4
     // 00:00Z 고정), 월운은 절기월(예전엔 양력 달에 15일의 절기월, TP-2).
-    const tz = calendarTimeZone(natal)
+    const tz = cellTimeZoneOf(ctx)
 
     // ─── 대운 ───
     for (const w of daeunWindows(natal, range)) {

@@ -13,6 +13,7 @@ import {
   rangeDays,
   type RunSample,
 } from './shared/noonRuns'
+import { cellLocationOf } from '../cellLocation'
 
 /**
  * 달의 노드 (North/South Node) 트랜짓 추출기.
@@ -37,6 +38,8 @@ const astroMoonNodesExtractor: SignalExtractor = {
   kind: 'transit',
   async extract(ctx: ExtractorContext): Promise<ActiveSignal[]> {
     const { natal, range, cache } = ctx
+    // 하루를 세는 곳(없으면 출생지) — 그 현지 정오 · 날짜 · 시각.
+    const cell = cellLocationOf(ctx)
     const natalChart = natal.astro.chart
     const start = new Date(range.start)
     const end = new Date(range.end)
@@ -60,9 +63,9 @@ const astroMoonNodesExtractor: SignalExtractor = {
       try {
         chart = await getCachedTransitChart({
           iso: noonIso,
-          latitude: natal.astro.location.latitude,
-          longitude: natal.astro.location.longitude,
-          timeZone: natal.astro.location.timeZone,
+          latitude: cell.latitude,
+          longitude: cell.longitude,
+          timeZone: cell.timeZone,
           inMemoryCache: cache,
         })
       } catch {
@@ -103,7 +106,7 @@ const astroMoonNodesExtractor: SignalExtractor = {
     const days = rangeDays(range)
     const firstDay = days[0]
     const lastDay = days[days.length - 1]
-    const timeZone = natal.astro.location.timeZone
+    const timeZone = cell.timeZone
     const signals: ActiveSignal[] = []
     for (const [key, group] of byKey) {
       group.sort((a, b) => a.day.localeCompare(b.day))

@@ -10,6 +10,7 @@ import type { NatalContext } from './context/types'
 import { createCache } from './cache'
 import { STATIC_NATAL_KINDS } from './signalTaxonomy'
 import { attachDayFacts } from './dayFacts'
+import { cellLocationKey } from './cellLocation'
 
 // 등록된 extractor — 새 추출기 추가 시 여기 import + getRegisteredExtractors에 push
 import sajuShinsalExtractor from './extractors/saju-shinsal'
@@ -68,7 +69,10 @@ export async function buildCalendar(
   options: CalendarBuildOptions = {}
 ): Promise<CalendarCell[]> {
   const cache = createCache()
-  const ctx = { natal, range, cache }
+  // 하루를 세는 곳 — 옵션이 없으면 ctx.cell 도 없다(추출기가 출생지를 그대로 읽는다: 바이트 동일).
+  const ctx = options.cellLocation
+    ? { natal, range, cache, cell: options.cellLocation }
+    : { natal, range, cache }
 
   // 1) 활성 추출기 결정
   const extractors = getRegisteredExtractors().filter((ex) => {
@@ -107,7 +111,7 @@ export async function buildCalendar(
 
   // 4) 하루의 사실(day cross v2 입력) — 일 단위 빌드만. 그날 일주 × 본명 관계와 그 현지 날짜 안의
   //    정확한 빠른 천체 접촉. 천체력은 묶음 전체에 한 번(~수십 ms/월).
-  if (range.granularity === 'day') attachDayFacts(natal, cells)
+  if (range.granularity === 'day') attachDayFacts(natal, cells, { cell: options.cellLocation })
   return cells
 }
 
@@ -523,6 +527,9 @@ export function makeOptionsKey(options: CalendarBuildOptions = {}): string {
     canonical.enabledExtractors = sortStrings(options.enabledExtractors)
   if (options.enablePatterns !== undefined) canonical.enablePatterns = options.enablePatterns
   if (options.includeEvidence !== undefined) canonical.includeEvidence = options.includeEvidence
+  // 셀 위치는 넘겼을 때만 — 출생지 빌드(옵션 없음)의 키는 예전과 같다.
+  if (options.cellLocation !== undefined)
+    canonical.cellLocation = cellLocationKey(options.cellLocation)
   const keys = Object.keys(canonical).sort()
   const json = JSON.stringify(canonical, keys)
   return createHash('sha1').update(json).digest('hex').slice(0, 16)

@@ -3,6 +3,7 @@ import type { Chart } from '@/lib/astrology/foundation/types'
 import type { ElectionalEventType } from '@/lib/astrology/foundation/electional'
 import type { ActiveSignal, ExtractorContext, SignalExtractor, Polarity } from '../types'
 import { getCachedTransitChart } from '../ephe-cache'
+import { cellLocationOf } from '../cellLocation'
 
 /**
  * Electional (택일) 추출기.
@@ -51,7 +52,9 @@ const astroElectionalExtractor: SignalExtractor = {
   source: 'astro',
   kind: 'electional',
   async extract(ctx: ExtractorContext): Promise<ActiveSignal[]> {
-    const { natal, range, cache } = ctx
+    const { range, cache } = ctx
+    // 하루를 세는 곳(없으면 출생지) — 그 현지 정오 · 날짜 · 시각.
+    const cell = cellLocationOf(ctx)
     const signals: ActiveSignal[] = []
     const start = new Date(range.start)
     const end = new Date(range.end)
@@ -62,9 +65,9 @@ const astroElectionalExtractor: SignalExtractor = {
       try {
         chart = await getCachedTransitChart({
           iso: noonIso,
-          latitude: natal.astro.location.latitude,
-          longitude: natal.astro.location.longitude,
-          timeZone: natal.astro.location.timeZone,
+          latitude: cell.latitude,
+          longitude: cell.longitude,
+          timeZone: cell.timeZone,
           inMemoryCache: cache,
         })
       } catch {
@@ -80,9 +83,9 @@ const astroElectionalExtractor: SignalExtractor = {
         : new Date(t)
       const frame = planetaryDayFrame(
         dayIso,
-        natal.astro.location.latitude,
-        natal.astro.location.longitude,
-        natal.astro.location.timeZone
+        cell.latitude,
+        cell.longitude,
+        cell.timeZone
       )
       for (const event of KEY_EVENTS) {
         const analysis = frame

@@ -195,13 +195,13 @@ describe('public holidays', () => {
 })
 
 describe('CALENDAR_V2 flag', () => {
-  it('is off by default and for any value other than on / 1 / true', () => {
-    expect(calendarV2Enabled({})).toBe(false)
-    for (const v of ['', 'off', '0', 'false', 'yes', 'enabled']) {
-      expect(calendarV2Enabled({ CALENDAR_V2: v })).toBe(false)
-    }
-    for (const v of ['on', 'ON', ' on ', '1', 'true', 'True']) {
+  it('is on by default and for any value other than off / 0 / false (the kill switch)', () => {
+    expect(calendarV2Enabled({})).toBe(true)
+    for (const v of ['', 'on', 'ON', ' on ', '1', 'true', 'True', 'yes', 'enabled', 'offf']) {
       expect(calendarV2Enabled({ CALENDAR_V2: v })).toBe(true)
+    }
+    for (const v of ['off', 'OFF', ' off ', '0', 'false', 'False', ' FALSE']) {
+      expect(calendarV2Enabled({ CALENDAR_V2: v })).toBe(false)
     }
   })
 })

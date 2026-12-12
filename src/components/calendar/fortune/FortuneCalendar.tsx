@@ -18,11 +18,17 @@
  * 다른 달 fetch 에는 서버가 정한 fetchParams(검사를 통과한 override 의 계산 필드만)만 싣는다 —
  * 주소창의 name · place · utm 같은 값은 보내지 않는다.
  *
- * 오늘: 서버가 출생지 존으로 정한 todayIso 로 시작하고, 탭이 다시 보이거나 1분마다 그 존의 날짜를
- * 다시 본다(자정을 넘겨 열어 둔 탭이 어제를 '오늘'로 보여 주지 않게). 앞으로만 간다 — 기기 시계가
- * 늦어도 서버가 정한 오늘보다 뒤로 가지 않는다.
+ * 오늘: 서버가 하루를 세는 존(model.timeZone)으로 정한 todayIso 로 시작하고, 탭이 다시 보이거나
+ * 1분마다 그 존의 날짜를 다시 본다(자정을 넘겨 열어 둔 탭이 어제를 '오늘'로 보여 주지 않게). 앞으로만
+ * 간다 — 기기 시계가 늦어도 서버가 정한 오늘보다 뒤로 가지 않는다.
+ *
+ * 하루 기준(date basis, 오너 옵션 D): 하루를 세는 존은 기본 지금 있는 곳이다. 서버는 dp_tz 쿠키(없으면
+ * IP 존 헤더)로 정하고, 이 화면은 처음 뜰 때 기기 Intl 존을 dp_tz 에 적어 둔다 — 서버가 쓴 값과
+ * 다르면 한 번 새로 받는다(세션마다 기기 존 하나당 한 번). 'Change' 는 시계 고르기(ClockChoice)를 열고,
+ * 고른 값은 dp_basis 쿠키에 남는다. 다른 달 fetch 는 `vtz` 로 같은 존을 싣는다. 출생 차트는 늘 태어난 곳.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
+import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import type {
   ActivityGroup,
@@ -37,12 +43,21 @@ import type { StoredBirthInfo } from '@/app/(main)/birthInfoStorage'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 import { firstQuestionsFreeLine } from '@/lib/funnel/counselorSuggestions'
 import { trackFunnel } from '@/lib/metrics/trackFunnel'
+import {
+  DAY_BASIS_COOKIE,
+  VIEWER_TZ_COOKIE,
+  deviceTimeZone,
+  readBrowserCookie,
+  writeBrowserCookie,
+  type DayBasis,
+} from '@/lib/datetime/dayBasisShared'
 import { IconSprite } from './icons'
 import { MonthGrid } from './MonthGrid'
 import { TodayCard } from './TodayCard'
 import { BestDays } from './BestDays'
 import { MonthReport } from './MonthReport'
 import { ADD_BIRTH_TIME_HREF, DayRead } from './DayRead'
+import { ClockChoice } from './ClockChoice'
 import { indexMonths, shouldIdlePrefetch } from './calendarView'
 import styles from './FortuneCalendar.module.css'
 
@@ -52,7 +67,7 @@ const TOAST_MS = 2600
 /** 한가할 때 다음 달 미리 받기 — requestIdleCallback 최대 대기 / 없을 때의 지연. */
 const IDLE_TIMEOUT_MS = 5000
 const IDLE_FALLBACK_MS = 3000
-/** 출생지 존의 날짜를 다시 보는 주기. */
+/** 하루를 세는 존의 날짜를 다시 보는 주기. */
 const TODAY_TICK_MS = 60_000
 
 /** 그 존의 지금 날짜 'YYYY-MM-DD'. 존을 모르면 null. */
@@ -109,6 +124,48 @@ function isReachable(el: HTMLElement): boolean {
   return el.tagName === 'SUMMARY' && el.parentElement === closed
 }
 
+/** 상자 안 Tab 순서 — 잠긴 입력 · 고른 것이 있는 라디오 묶음의 다른 라디오는 뺀다(Tab 이 안 간다). */
+function tabbables(box: HTMLElement): HTMLElement[] {
+  return Array.from(box.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => {
+    if (!isReachable(el)) return false
+    if (el instanceof HTMLInputElement) {
+      if (el.disabled) return false
+      if (el.type === 'radio' && !el.checked && el.name) {
+        const group = Array.from(
+          box.querySelectorAll<HTMLInputElement>('input[type="radio"]')
+        ).filter((r) => r.name === el.name)
+        if (group.some((r) => r.checked)) return false
+      }
+    }
+    return true
+  })
+}
+
+/** Tab 을 상자 안에서 돌린다(뒤 화면이 inert 를 모르는 브라우저 · 테스트 환경에서도). */
+function trapTab(box: HTMLElement | null, e: KeyboardEvent): void {
+  if (!box) return
+  const items = tabbables(box)
+  if (!items.length) return
+  const first = items[0]
+  const last = items[items.length - 1]
+  const active = document.activeElement as HTMLElement | null
+  if (!active || !box.contains(active)) {
+    e.preventDefault()
+    first.focus()
+  } else if (e.shiftKey && active === first) {
+    e.preventDefault()
+    last.focus()
+  } else if (!e.shiftKey && active === last) {
+    e.preventDefault()
+    first.focus()
+  }
+}
+
+/** 기기 존 고쳐 받기를 한 세션에 한 번만 — 서버가 그 존을 받아 주지 않아도 되풀이하지 않게. */
+const TZ_REFRESH_GUARD = 'dp_tz_refreshed'
+/** 장소가 없는 존 이름 — 서버(strictIanaZone)가 받지 않는다. */
+const NO_PLACE_ZONE = /^(UTC|GMT|UCT|Zulu|Universal|Greenwich|Etc\/)/
+
 export interface FortuneCalendarProps {
   model: PlainCalendarModel
   /**
@@ -154,6 +211,8 @@ export default function FortuneCalendar({
   fetchParams,
 }: FortuneCalendarProps) {
   const L = model.locale
+  const dayBasis = model.dayBasis
+  const router = useRouter()
   const [todayIso, setTodayIso] = useState(model.todayIso)
   const todayYm = todayIso.slice(0, 7)
   const [zoneNote, setZoneNote] = useState(false)
@@ -186,6 +245,13 @@ export default function FortuneCalendar({
   const sheetRef = useRef<HTMLElement | null>(null)
   const sheetTimer = useRef<number | undefined>(undefined)
   const toastTimer = useRef<number | undefined>(undefined)
+  // 시계 고르기 — 열림 · 고른 뒤 새로 받는 중 · 연 버튼(닫으면 그리로 포커스).
+  const [clockOpen, setClockOpen] = useState(false)
+  const [clockApplying, setClockApplying] = useState(false)
+  const [refreshing, startRefresh] = useTransition()
+  const clockRef = useRef<HTMLDivElement | null>(null)
+  const clockTrigger = useRef<HTMLElement | null>(null)
+  const tzChecked = useRef(false)
 
   // ── 상담사 링크 · 크레딧 안내(실제 상수에서) ─────────────────────────
   const { status: authStatus } = useSession()
@@ -198,6 +264,8 @@ export default function FortuneCalendar({
       : [say.askCaption(CREDIT_COSTS.counselorTurn, L), freeLine].filter(Boolean).join(' ')
 
   // ── 오늘 다시 보기 · 기기 시간대 안내 ───────────────────────────────
+  // 하루를 세는 존이 기기 존이면(기본) 안내는 뜨지 않는다 — 태어난 곳을 골랐거나 서버가 기기 존을
+  // 아직 모를 때만.
   useEffect(() => {
     const tz = model.timeZone
     if (!tz) return
@@ -231,6 +299,8 @@ export default function FortuneCalendar({
       // 서버가 정한 계산 필드만 — 주소창 쿼리(name · place · utm …)는 싣지 않는다(review F3).
       const qs = new URLSearchParams(fetchParams ?? {})
       qs.set('ym', target)
+      // 이 화면이 센 존 그대로 — 다른 달도 같은 시계로(쿠키가 그사이 바뀌어도 화면 안에서는 한 기준).
+      if (model.timeZone) qs.set('vtz', model.timeZone)
       const p = fetch(`/api/calendar/month?${qs.toString()}`)
         .then(async (res) => {
           if (!res.ok) {
@@ -252,7 +322,7 @@ export default function FortuneCalendar({
       inflight.current.set(target, p)
       return p
     },
-    [fetchParams]
+    [fetchParams, model.timeZone]
   )
 
   const prefetch = useCallback(
@@ -434,8 +504,92 @@ export default function FortuneCalendar({
   }, [sheetIso, setBackgroundInert])
   useEffect(() => () => setBackgroundInert(false), [setBackgroundInert])
 
+  // ── 시계 고르기 ────────────────────────────────────────────────────
+  const openClock = useCallback((trigger: HTMLElement) => {
+    clockTrigger.current = trigger
+    setClockApplying(false)
+    setClockOpen(true)
+  }, [])
+  const closeClock = useCallback(() => {
+    setClockOpen(false)
+    // 연 버튼이 꼬리(뒤 화면)에 있으면 inert 를 먼저 풀어야 포커스가 간다. 시트가 열려 있으면 그대로.
+    if (!sheetIso) setBackgroundInert(false)
+    const t = clockTrigger.current
+    if (t && document.body.contains(t)) t.focus({ preventScroll: true })
+  }, [sheetIso, setBackgroundInert])
+  // 열려 있는 동안 뒤 화면 inert(시트가 열려 있으면 이미 inert — 시트가 닫혀 있을 때만 푼다).
+  useEffect(() => {
+    if (clockOpen) setBackgroundInert(true)
+    else if (!sheetIso) setBackgroundInert(false)
+  }, [clockOpen, sheetIso, setBackgroundInert])
+  // 고른 뒤 새로 받기가 끝나면 닫는다(존이 바뀌면 page 의 key 로 화면이 새로 뜬다).
+  useEffect(() => {
+    if (clockApplying && !refreshing) {
+      setClockApplying(false)
+      setClockOpen(false)
+    }
+  }, [clockApplying, refreshing])
+
+  const applyClock = useCallback(
+    (choice: DayBasis) => {
+      if (choice === dayBasis.basis) {
+        closeClock()
+        return
+      }
+      let saved: boolean
+      if (choice === 'here') {
+        const device = deviceTimeZone()
+        if (device) writeBrowserCookie(VIEWER_TZ_COOKIE, device)
+        saved = writeBrowserCookie(DAY_BASIS_COOKIE, 'here')
+      } else {
+        saved = writeBrowserCookie(DAY_BASIS_COOKIE, 'birth')
+      }
+      if (!saved) {
+        closeClock()
+        showToast(ui('clockFailed', L))
+        return
+      }
+      setClockApplying(true)
+      startRefresh(() => router.refresh())
+    },
+    [L, closeClock, dayBasis.basis, router, showToast]
+  )
+
+  // 처음 뜰 때 기기 존을 dp_tz 에 적고, 서버가 쓴 '지금 있는 곳'과 다르면 한 번 새로 받는다.
+  useEffect(() => {
+    if (tzChecked.current) return
+    tzChecked.current = true
+    const device = deviceTimeZone()
+    if (!device) return
+    if (readBrowserCookie(VIEWER_TZ_COOKIE) !== device) {
+      // 쿠키가 막힌 브라우저 — 새로 받아도 서버는 모른다. 그대로 둔다(태어난 곳 · IP 존).
+      if (!writeBrowserCookie(VIEWER_TZ_COOKIE, device)) return
+    }
+    if (dayBasis.basis === 'birth') return
+    if (device === dayBasis.hereZone || device === dayBasis.hereInput) return
+    // 'UTC' · 'Etc/*' 는 서버가 받지 않는다(도시가 없다) — 새로 받아도 같은 화면이다.
+    if (NO_PLACE_ZONE.test(device)) return
+    try {
+      const key = `${TZ_REFRESH_GUARD}:${device}`
+      if (window.sessionStorage.getItem(key)) return
+      window.sessionStorage.setItem(key, '1')
+    } catch {
+      // 저장소가 막혀 있으면 이 화면 안의 가드(tzChecked)만 — 한 번은 새로 받는다.
+    }
+    startRefresh(() => router.refresh())
+  }, [dayBasis.basis, dayBasis.hereInput, dayBasis.hereZone, router])
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // 시계 고르기가 열려 있으면 그 안에서만 — Escape 는 고르기만 닫는다(시트는 그대로).
+      if (clockOpen) {
+        if (e.key === 'Escape') {
+          if (!clockApplying) closeClock()
+          return
+        }
+        if (e.key === 'Tab') trapTab(clockRef.current, e)
+        return
+      }
       if (!sheetIso) return
       if (e.key === 'Escape') {
         closeSheet()
@@ -443,23 +597,7 @@ export default function FortuneCalendar({
       }
       // Tab 은 시트 안에서 돈다(뒤 화면이 inert 를 모르는 브라우저 · 테스트 환경에서도).
       if (e.key === 'Tab') {
-        const sh = sheetRef.current
-        if (!sh) return
-        const items = Array.from(sh.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(isReachable)
-        if (!items.length) return
-        const first = items[0]
-        const last = items[items.length - 1]
-        const active = document.activeElement as HTMLElement | null
-        if (!active || !sh.contains(active)) {
-          e.preventDefault()
-          first.focus()
-        } else if (e.shiftKey && active === first) {
-          e.preventDefault()
-          last.focus()
-        } else if (!e.shiftKey && active === last) {
-          e.preventDefault()
-          first.focus()
-        }
+        trapTab(sheetRef.current, e)
         return
       }
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
@@ -472,7 +610,7 @@ export default function FortuneCalendar({
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [closeSheet, idx, openDay, sheetIso])
+  }, [clockApplying, clockOpen, closeClock, closeSheet, idx, openDay, sheetIso])
 
   // 화면 폭이 바뀌면(회전 · 창 크기) 열린 시트는 닫는다 — 데스크톱은 패널이 그 날을 보여 준다.
   useEffect(() => {
@@ -540,6 +678,8 @@ export default function FortuneCalendar({
     locale: L,
     todayIso,
     zone: model.zone,
+    zoneRole: dayBasis.role,
+    onClock: dayBasis.canSwitch ? openClock : undefined,
     timeUnknown: model.timeUnknown,
     balanceStable: model.balanceStable,
     idx,
@@ -653,8 +793,22 @@ export default function FortuneCalendar({
       <footer className={styles.foot}>
         <p>{ui('howItWorks', L)}</p>
         <p>
-          {say.zoneFooter(model.zone, L)}
+          {say.zoneFooter(model.zone, dayBasis.role, dayBasis.birthCity, L)}
           {zoneNote && <> {ui('zoneDiffers', L)}</>}
+          {dayBasis.canSwitch && (
+            <>
+              {' '}
+              <button
+                type="button"
+                className={styles.footBtn}
+                aria-label={ui('clockChangeLabel', L)}
+                aria-haspopup="dialog"
+                onClick={(e) => openClock(e.currentTarget)}
+              >
+                {ui('clockChange', L)}
+              </button>
+            </>
+          )}
         </p>
         {model.sample ? (
           <p>
@@ -698,6 +852,18 @@ export default function FortuneCalendar({
           />
         )}
       </aside>
+
+      {dayBasis.canSwitch && (
+        <ClockChoice
+          open={clockOpen}
+          basis={dayBasis}
+          locale={L}
+          applying={clockApplying}
+          boxRef={clockRef}
+          onClose={closeClock}
+          onApply={applyClock}
+        />
+      )}
 
       <div
         className={`${styles.toast} ${toast ? styles.toastOn : ''}`}

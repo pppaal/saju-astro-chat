@@ -28,6 +28,7 @@ import {
 } from './shared/noonRuns'
 import { SIGN_KO } from '@/lib/astrology/signLabels'
 import { civilYearWindows } from './shared/natalWindows'
+import { cellLocationOf } from '../cellLocation'
 
 /** 영문 행성/별자리 → 한글 (없으면 원문). ko 라벨에 영어가 새지 않게. */
 const koPlanet = (p: string): string => PLANET_KO[p] ?? p
@@ -221,6 +222,8 @@ const astroDignityExtractor: SignalExtractor = {
   kind: ['transit', 'natal-dignity'],
   async extract(ctx: ExtractorContext): Promise<ActiveSignal[]> {
     const { natal, range, cache } = ctx
+    // 하루를 세는 곳(없으면 출생지) — 그 현지 정오 · 날짜 · 시각.
+    const cell = cellLocationOf(ctx)
     const start = new Date(range.start)
     const end = new Date(range.end)
     // 섹트 미상(null, OD-5)이면 낮/밤 삼분성 지배성을 고를 수 없다 — 참여 지배성만 센다.
@@ -250,9 +253,9 @@ const astroDignityExtractor: SignalExtractor = {
       try {
         chart = await getCachedTransitChart({
           iso: noonIso,
-          latitude: natal.astro.location.latitude,
-          longitude: natal.astro.location.longitude,
-          timeZone: natal.astro.location.timeZone,
+          latitude: cell.latitude,
+          longitude: cell.longitude,
+          timeZone: cell.timeZone,
           inMemoryCache: cache,
         })
       } catch {
@@ -298,7 +301,7 @@ const astroDignityExtractor: SignalExtractor = {
     const days = rangeDays(range)
     const firstDay = days[0]
     const lastDay = days[days.length - 1]
-    const timeZone = natal.astro.location.timeZone
+    const timeZone = cell.timeZone
     const runOf = (
       seg: Hit[],
       tier: DignityTier,

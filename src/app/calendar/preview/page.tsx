@@ -30,7 +30,10 @@ import {
   plainCalendarModel,
 } from '../plainMonthServer'
 import { deferToAfter } from '../deferWrite'
+import { pageDayZoneInput } from '../dayBasisRequest'
 import { plainLocale } from '@/lib/calendar-engine/plain/plainCalendar'
+import { resolveDayZone } from '@/lib/datetime/dayBasis'
+import { getNowInTimezone, formatDateString } from '@/lib/datetime/timezone'
 
 // Server component: 빌드 비용(Swiss Ephemeris) 을 서버에서 한 번만 치름.
 export const dynamic = 'force-dynamic'
@@ -62,10 +65,14 @@ export default async function DestinypalPreview() {
   // 쉬운 달력(CALENDAR_V2=on) — 예시 인물의 그 달 PlainMonth 만(일 티어 · 하루 근거 · 다음 달
   // 셀 없음 — 하루 시트는 월 셀에서, 다음 달은 클라이언트가 필요할 때 받는다). 예시는 모든
   // 방문자에게 같아 서버 인스턴스가 (달, 로케일)마다 한 번만 만든다(perf 권고 7).
+  // 예시도 보는 사람의 시계로 센다(정식 화면과 같은 하루 기준) — LA 에서 보면 LA 날짜 · 시각.
   if (calendarV2Enabled()) {
     const locale = plainLocale(lang)
-    const ym = TARGET_DAY_ISO.slice(0, 7)
-    const month = await memoizedSampleMonth(`${ym}|${locale}`, () =>
+    const dayZone = resolveDayZone({ ...(await pageDayZoneInput()), birthZone: BIRTH.timeZone })
+    const t = getNowInTimezone(dayZone.timeZone, now)
+    const todayIso = formatDateString(t.year, t.month, t.day)
+    const ym = todayIso.slice(0, 7)
+    const month = await memoizedSampleMonth(`${ym}|${locale}|${dayZone.timeZone}`, () =>
       loadPlainMonth({
         birth: BIRTH,
         natal: natalLoader(BIRTH, now, deferToAfter),
@@ -74,19 +81,21 @@ export default async function DestinypalPreview() {
         timeUnknown: false,
         now,
         deferWrite: deferToAfter,
+        dayZone: dayZone.timeZone,
       })
     )
     const model = plainCalendarModel({
       locale,
-      todayIso: TARGET_DAY_ISO,
-      timeZone: BIRTH.timeZone,
+      todayIso,
+      timeZone: dayZone.timeZone,
+      dayZone,
       timeUnknown: false,
       balanceStable: true,
       sample: true,
       who: `${sampleWhoLine(lang)} · ${samplePlace(lang)}`,
       months: [month],
     })
-    return <FortuneCalendar model={model} fetchParams={sampleQuery} />
+    return <FortuneCalendar key={model.timeZone} model={model} fetchParams={sampleQuery} />
   }
 
   // ─── NatalContext + 그 달 cells (DB 캐시 우선) ────────────────────────

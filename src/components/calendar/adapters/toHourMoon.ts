@@ -155,9 +155,11 @@ export interface HourMoonEvent {
  */
 export async function buildHourMoon(
   focusDayIso: string,
-  natal: NatalContext
+  natal: NatalContext,
+  /** 하루를 세는 곳(date basis) — 시진 시각의 존 · 좌표. 없으면 출생지(예전 그대로). */
+  cell?: { latitude: number; longitude: number; timeZone: string }
 ): Promise<HourMoonEvent[]> {
-  const loc = natal.astro.location
+  const loc = cell ?? natal.astro.location
   const natalChart = natal.astro.chart
   const placeUnreliable = natal.astro.placeUnreliable === true
   const cache = createCache()
