@@ -107,6 +107,21 @@
   opacity: 0.5;
 }
 
+/* 라디오(둘 다/사주만/점성만 중 하나) — 같은 칩 모양에 둥근 점으로 '하나만 고름'을 보인다. */
+.radio {
+  border-radius: 50%;
+}
+
+.radio:checked::after {
+  top: 50%;
+  width: 0.42rem;
+  height: 0.42rem;
+  border: none;
+  border-radius: 50%;
+  background: #fff;
+  transform: translate(-50%, -50%);
+}
+
 /* 다크 배경(메인 코스믹) — 밝은 글자/테두리로 가독성 확보. */
 .toggles[data-theme='dark'] .toggle {
   border-color: rgba(255, 255, 255, 0.18);
@@ -134,6 +149,10 @@
 
 .toggles[data-theme='dark'] .checkbox:checked::after {
   border-color: #1e1b4b;
+}
+
+.toggles[data-theme='dark'] .radio:checked::after {
+  background: #1e1b4b;
 }
 
 /* "사주·점성이란?" 안내 버튼 — 체크박스 오른쪽 끝으로 밀어 한 줄 유지. */

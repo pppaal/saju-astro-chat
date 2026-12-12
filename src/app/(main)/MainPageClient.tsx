@@ -157,6 +157,9 @@ export default function MainPageClient({ initialLocale }: MainPageClientProps) {
   // 생일 없이 운명상담사 질문을 던졌으면 그 질문을 여기 담아두고, 생일 저장
   // 직후 운명상담사로 이동시킨다. (메인 = 운명상담사 한 흐름이라 service 분기 X)
   const pendingQuestionRef = useRef<string | null>(null)
+  // 그 질문과 함께 고른 데이터 소스(사주+점성/사주만/점성만) — 생일 저장 뒤에도 그대로 넘긴다.
+  // 예전엔 이 경로에서 소스를 버려, 점성만 골랐어도 상담사가 둘 다로 시작했다.
+  const pendingSourcesRef = useRef<{ saju: boolean; astro: boolean } | undefined>(undefined)
 
   // Hydrate birth info from localStorage after mount. Also auto-open
   // the modal when a service redirected here with `?openBirth=1` so the
@@ -277,8 +280,9 @@ export default function MainPageClient({ initialLocale }: MainPageClientProps) {
   }, [isAuthed])
 
   // 생일 없이 운명상담사 질문을 던진 경우 — 질문을 기억하고 생일 모달을 띄운다.
-  const handleRequireBirth = (question: string) => {
+  const handleRequireBirth = (question: string, sources?: { saju: boolean; astro: boolean }) => {
     pendingQuestionRef.current = question
+    pendingSourcesRef.current = sources
     setBirthModalOpen(true)
   }
 
@@ -306,9 +310,11 @@ export default function MainPageClient({ initialLocale }: MainPageClientProps) {
     // 생일 입력이 운명상담사 질문에서 시작됐다면, 방금 저장한 정보 + 그 질문
     // 으로 채팅 페이지에 직행 — 질문이 그대로 전달돼 자동으로 답변이 생성됨.
     const pendingQuestion = pendingQuestionRef.current
+    const pendingSources = pendingSourcesRef.current
     pendingQuestionRef.current = null
+    pendingSourcesRef.current = undefined
     if (pendingQuestion !== null) {
-      router.push(buildCounselorHref(info, pendingQuestion, locale))
+      router.push(buildCounselorHref(info, pendingQuestion, locale, pendingSources))
       return
     }
 

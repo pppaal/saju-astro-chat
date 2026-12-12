@@ -93,6 +93,16 @@ export default function CounselorPage() {
     if (!saju && !astro) return { saju: true, astro: true }
     return { saju, astro }
   }, [sp])
+  // 사용자가 지금 고른 소스 — URL 값으로 시작해 Chat 의 선택 칩(또는 불러온 대화의 범위 복원)을
+  // 따라간다. 사람 전환·내 정보 수정·새 채팅으로 Chat 이 다시 마운트돼도 이 값으로 시작하고,
+  // 사람 전환 URL 에도 실어 보낸다. 예전엔 그때마다 URL 기본값(둘 다)으로 돌아갔다.
+  const [chosenSources, setChosenSources] = useState(initialSources)
+  // URL 의 saju/astro 가 바뀌면(뒤로 가기·다른 진입) 그 값을 따른다 — 원시값 의존이라 같은 값이면 안 돈다.
+  const urlSaju = initialSources.saju
+  const urlAstro = initialSources.astro
+  useEffect(() => {
+    setChosenSources({ saju: urlSaju, astro: urlAstro })
+  }, [urlSaju, urlAstro])
 
   const { chartData, userContext, parsedParams, profileLoading } =
     useCounselorData(counselorSearchParams)
@@ -232,9 +242,9 @@ export default function CounselorPage() {
       setChatResetKey((k) => k + 1) // 정보 바뀜 → 새 대화로 시작
       // SPA 네비게이션 — 세션 유지. '다른 사람으로 보기'(persist=false)면 모달이
       // 내 프로필을 저장하지 않았으므로 이 인물은 URL 에만 실려 임시 조회된다.
-      router.push(buildCounselorHref(info, '', lang))
+      router.push(buildCounselorHref(info, '', lang, chosenSources))
     },
-    [router, lang]
+    [router, lang, chosenSources]
   )
 
   // 생년월일·출생시간이 없으면 진입하자마자 입력 폼을 띄운다(사용자 요청:
@@ -476,7 +486,8 @@ export default function CounselorPage() {
             initialInput={chatResetKey === 0 && initialDraft ? initialDraft : undefined}
             autoFocus
             initialSessionId={initialSessionId}
-            initialSources={initialSources}
+            initialSources={chosenSources}
+            onSourcesChange={setChosenSources}
             onSessionChange={setActiveSession}
             // inputViewTransitionName 제거 — morph 비활성화. root 크로스페이드만
             // 으로 두 페이지를 잇는다(메인 ↔ 운명상담사 입력창 폭 차이로 인한

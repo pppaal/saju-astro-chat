@@ -10,7 +10,8 @@ import styles from './Chat.module.css'
 import { type TarotResultSummary } from './InlineTarotModal'
 import { CHAT_I18N } from './chat-i18n'
 import { generateMessageId } from './chat-utils'
-import type { ChatProps, DestinySources } from './chat-types'
+import { lastTurnSources, type ChatProps, type DestinySources } from './chat-types'
+import type { Message } from './chat-constants'
 import { loadPendingChat } from '@/lib/chat/pendingChat'
 import { useChatSession } from './hooks/useChatSession'
 import { useFileUpload } from './hooks/useFileUpload'
@@ -49,6 +50,7 @@ const Chat = memo(function Chat({
   autoFocus = false,
   initialSessionId,
   initialSources,
+  onSourcesChange,
   onSessionChange,
   onSendBlocked,
   inputViewTransitionName,
@@ -80,10 +82,26 @@ const Chat = memo(function Chat({
   const [input, setInput] = React.useState(initialInput ?? '')
   const [notice, setNotice] = React.useState<string | null>(null)
   // 이번 상담에 넣을 데이터 소스(사주/점성). 메인에서 고른 값(initialSources)으로
-  // 시작하고, 없으면 둘 다. 이후 입력창 체크박스로 언제든 전환. (사람 전환 시
-  // Chat 이 key 로 remount 되므로 그때 다시 initialSources 가 적용된다.)
+  // 시작하고, 없으면 둘 다. 이후 입력창 선택 칩으로 언제든 전환. (사람 전환·새 채팅 시
+  // Chat 이 key 로 remount 되므로 그때 다시 initialSources 가 적용된다 — 부모는
+  // onSourcesChange 로 받은 마지막 선택을 initialSources 로 다시 넘긴다.)
   const [sources, setSources] = React.useState<DestinySources>(
     initialSources ?? { saju: true, astro: true }
+  )
+  const changeSources = React.useCallback(
+    (next: DestinySources) => {
+      setSources(next)
+      onSourcesChange?.(next)
+    },
+    [onSourcesChange]
+  )
+  // 불러온 대화가 쓰던 범위(마지막 소스 태그)로 선택을 맞춘다 — 태그 없는 옛 저장본이면 그대로.
+  const restoreSourcesFrom = React.useCallback(
+    (loaded: Message[] | null) => {
+      const restored = lastTurnSources(loaded)
+      if (restored) changeSources(restored)
+    },
+    [changeSources]
   )
   const [showTarotModal, setShowTarotModal] = React.useState(false)
   const [activeSessionId, setActiveSessionId] = React.useState<string | null>(null)
@@ -302,11 +320,12 @@ const Chat = memo(function Chat({
     if (!initialSessionId) return
     if (resumedSessionIdRef.current === initialSessionId) return
     resumedSessionIdRef.current = initialSessionId
-    void loadSession(initialSessionId).then(() => {
+    void loadSession(initialSessionId).then((loaded) => {
+      restoreSourcesFrom(loaded)
       setActiveSessionId(initialSessionId)
       scrollToLatest()
     })
-  }, [initialSessionId, loadSession, scrollToLatest])
+  }, [initialSessionId, loadSession, scrollToLatest, restoreSourcesFrom])
 
   const goToTarot = React.useCallback(() => {
     setShowTarotModal(true)
@@ -374,7 +393,7 @@ ${result.overallMessage}${result.guidance ? `\n\n**\uC870\uC5B8:** ${result.guid
   }
 
   const handleLoadSession = async (sessionId: string) => {
-    await loadSession(sessionId)
+    restoreSourcesFrom(await loadSession(sessionId))
     setActiveSessionId(sessionId)
     scrollToLatest()
   }
@@ -676,7 +695,7 @@ ${result.overallMessage}${result.guidance ? `\n\n**\uC870\uC5B8:** ${result.guid
                   />
                   <DataSourceToggles
                     sources={sources}
-                    onChange={setSources}
+                    onChange={changeSources}
                     lang={effectiveLang}
                     disabled={loading}
                     showInfo

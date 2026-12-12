@@ -210,6 +210,30 @@ describe('useChatSession', () => {
       expect(result.current.sessionIdRef.current).toBe('server-sid')
     })
 
+    // 호출부(Chat)가 불러온 대화의 소스 범위를 복원할 수 있게 메시지를 돌려준다.
+    it('returns the loaded messages (with their sources tags), or null on failure', async () => {
+      const loadedMessages = [
+        { role: 'user', content: 'Love?', sources: { saju: false, astro: true } },
+        { role: 'assistant', content: 'Venus...', sources: { saju: false, astro: true } },
+      ]
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ sessionId: 's1', messages: loadedMessages }),
+      })
+      const { result } = renderHook(() => useChatSession({ lang: 'en' }))
+      let loaded: unknown
+      await act(async () => {
+        loaded = await result.current.loadSession('s1')
+      })
+      expect(loaded).toEqual(loadedMessages)
+
+      mockFetch.mockRejectedValueOnce(new Error('boom'))
+      await act(async () => {
+        loaded = await result.current.loadSession('s2')
+      })
+      expect(loaded).toBeNull()
+    })
+
     it('should fall back to the requested id when the server omits sessionId', async () => {
       mockFetch.mockResolvedValue({
         ok: true,

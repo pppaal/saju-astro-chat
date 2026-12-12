@@ -2527,6 +2527,26 @@
 
 /* 잘린 답변 옆 "다시 시도" 칩 — 본문 톤 안 가리게 옅은 경고 색. dark 베이스,
    lightTheme 자손에서 라이트 톤으로 오버라이드 (compat 페이지 톤 동일). */
+/* 한쪽 소스만으로 만든 답 밑의 작은 표시 — "사주만으로 본 답" / "Astrology only". */
+.sourceBadge {
+  align-self: flex-start;
+  margin-top: 8px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(165, 180, 252, 0.4);
+  background: rgba(129, 140, 248, 0.12);
+  color: rgba(224, 231, 255, 0.9);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.lightTheme .sourceBadge {
+  border-color: rgba(99, 102, 241, 0.3);
+  background: rgba(99, 102, 241, 0.06);
+  color: rgba(55, 48, 163, 0.9);
+}
+
 .retryButton {
   display: inline-flex;
   align-items: center;

@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useId, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { LangKey } from '../chat-i18n'
 import type { DestinySources } from '../chat-types'
@@ -13,27 +13,41 @@ interface DataSourceTogglesProps {
   disabled?: boolean
   /** 주변 배경 톤. 'light'(상담사 흰 배경) / 'dark'(메인 코스믹 배경). 기본 light. */
   theme?: 'light' | 'dark'
-  /** 체크박스 옆 "사주·점성이란?" 안내 버튼을 띄울지. 메인에서만 켠다. 기본 false. */
+  /** 선택 칩 옆 "사주·점성이란?" 안내 버튼을 띄울지. 메인에서만 켠다. 기본 false. */
   showInfo?: boolean
-  /** 체크박스 위에 "이 상담에 넣을 자료" 보이는 라벨을 띄울지. 처음 보는
+  /** 선택 칩 위에 "이 상담에 넣을 자료" 보이는 라벨을 띄울지. 처음 보는
    *  사용자에게 용도를 바로 알려준다. 기본 false(기존 UI 영향 없음). */
   showGroupLabel?: boolean
   /** 안내 팝업 문구 결. 'self'(개인 사주·점성, 운명상담사) / 'synastry'(두 사람
-   *  궁합, 궁합상담사). 같은 체크박스라도 설명이 달라야 해서 분기. 기본 'self'. */
+   *  궁합, 궁합상담사). 같은 선택 칩이라도 설명이 달라야 해서 분기. 기본 'self'. */
   variant?: 'self' | 'synastry'
 }
 
-// 체크박스 글자 자체를 설명형으로 — 별도 안내 라벨 줄 없이 칩만 봐도 "이 걸로
-// 본다"는 용도가 읽히게. (group 은 aria-label 및 showGroupLabel 옵션용으로 유지.)
-const LABELS: Record<LangKey, { saju: string; astro: string; group: string }> = {
+// 세 갈래 중 하나를 고르는 칩 — 둘 다 / 사주만 / 점성만. 예전엔 두 체크박스가 처음부터 둘 다
+// 켜져 있어, "점성으로 보고 싶다"며 '점성' 칩을 누르면 점성이 *꺼져* 사주만 답이 나왔다(체크박스
+// 함정). 이제 누른 칩이 곧 이번 상담의 범위다. 칩 글자만 봐도 범위가 읽히게 '~만'을 붙인다.
+// (group 은 aria-label 및 showGroupLabel 옵션용으로 유지.)
+type SourceMode = 'both' | 'saju' | 'astro'
+const MODES: readonly SourceMode[] = ['both', 'saju', 'astro']
+const MODE_SOURCES: Record<SourceMode, DestinySources> = {
+  both: { saju: true, astro: true },
+  saju: { saju: true, astro: false },
+  astro: { saju: false, astro: true },
+}
+const modeOfSources = (s: DestinySources): SourceMode =>
+  s.saju && s.astro ? 'both' : s.astro ? 'astro' : s.saju ? 'saju' : 'both'
+
+const LABELS: Record<LangKey, Record<SourceMode, string> & { group: string }> = {
   ko: {
-    saju: '사주로 보기',
-    astro: '점성으로 보기',
+    both: '사주+점성',
+    saju: '사주만',
+    astro: '점성만',
     group: '이 상담에 쓸 자료를 골라요 (둘 다 추천)',
   },
   en: {
-    saju: 'Saju',
-    astro: 'Astrology',
+    both: 'Saju + Astrology',
+    saju: 'Saju only',
+    astro: 'Astrology only',
     group: 'Choose the data for this reading (both recommended)',
   },
 }
@@ -103,7 +117,7 @@ const INFO: Record<
         '타이밍과 마음, 두 축을 같이 봐서 조언이 더 구체적이에요',
       ],
     },
-    tip: '체크박스로 이번 상담에 어떤 관점을 쓸지 직접 고를 수 있어요. 가장 입체적인 해석을 위해 둘 다 켜두는 걸 추천해요.',
+    tip: '이번 상담에 쓸 관점을 사주+점성, 사주만, 점성만 중에서 고를 수 있어요. 가장 입체적인 해석을 위해 사주+점성을 추천해요.',
   },
   en: {
     trigger: 'What’s this?',
@@ -147,12 +161,12 @@ const INFO: Record<
         'Timing and heart, read together, make the advice more concrete',
       ],
     },
-    tip: 'Use the checkboxes to choose which lens this reading uses. For the fullest reading, we recommend keeping both on.',
+    tip: 'Choose Saju + Astrology, Saju only, or Astrology only for this reading. For the fullest reading, we recommend Saju + Astrology.',
   },
 }
 
 // 궁합(시너스트리) 버전 안내 — 개인 사주/점성이 아니라 *두 사람 사이* 의
-// 끌림·마찰을 읽는다는 점이 달라, INFO 와 별도로 둔다(체크박스는 같아도 설명이
+// 끌림·마찰을 읽는다는 점이 달라, INFO 와 별도로 둔다(선택 칩은 같아도 설명이
 // 달라야 사용자가 헷갈리지 않는다). ko/en 같이 둬서 드리프트 방지.
 const INFO_SYNASTRY: Record<
   LangKey,
@@ -171,7 +185,7 @@ const INFO_SYNASTRY: Record<
     trigger: '사주·점성 궁합이란?',
     title: '사주 궁합 vs 점성 궁합',
     intro:
-      '두 사람을 맞대어 보는 서로 다른 두 "언어"예요. 이번 풀이에 어떤 관점을 쓸지 체크박스로 고를 수 있어요.',
+      '두 사람을 맞대어 보는 서로 다른 두 "언어"예요. 이번 풀이에 어떤 관점을 쓸지 사주+점성, 사주만, 점성만 중에서 고를 수 있어요.',
     close: '닫기',
     saju: {
       title: '사주 궁합 (동양 명리)',
@@ -209,13 +223,13 @@ const INFO_SYNASTRY: Record<
         '타이밍과 마음, 두 축을 같이 봐서 조언이 더 구체적이에요',
       ],
     },
-    tip: '체크박스로 이번 궁합 풀이에 어떤 관점을 쓸지 고를 수 있어요. 가장 입체적인 해석을 위해 둘 다 켜두는 걸 추천해요.',
+    tip: '이번 궁합 풀이에 쓸 관점을 사주+점성, 사주만, 점성만 중에서 고를 수 있어요. 가장 입체적인 해석을 위해 사주+점성을 추천해요.',
   },
   en: {
     trigger: 'What’s this?',
     title: 'Saju compatibility vs. astrology synastry',
     intro:
-      'Two different “languages” for reading a couple. Use the checkboxes to choose which lens this reading uses.',
+      'Two different “languages” for reading a couple. Choose the lens for this reading: Saju + Astrology, Saju only, or Astrology only.',
     close: 'Close',
     saju: {
       title: 'Saju compatibility (Eastern)',
@@ -253,18 +267,18 @@ const INFO_SYNASTRY: Record<
         'Timing and heart, read together, make the advice more concrete',
       ],
     },
-    tip: 'Use the checkboxes to choose which lens this reading uses. For the fullest reading, we recommend keeping both on.',
+    tip: 'Choose Saju + Astrology, Saju only, or Astrology only for this reading. For the fullest reading, we recommend Saju + Astrology.',
   },
 }
 
 /**
- * 운명상담사 입력창 위에 끼는 데이터 소스 체크박스 — 이번 답변에 사주/점성 중
- * 무엇을 넣을지 고른다. 둘 다 끄면 빈 컨텍스트라 의미가 없으므로, 마지막 하나는
- * 끄지 못하게 막는다(서버도 둘 다 false 면 둘 다로 폴백하지만 UI 에서 먼저 차단).
+ * 운명상담사 입력창 위에 끼는 데이터 소스 선택 — 이번 답변에 사주+점성 / 사주만 / 점성만 중
+ * 하나를 고른다(라디오 그룹). 고를 수 있는 건 이 셋뿐이라 둘 다 꺼진 빈 컨텍스트는 생기지 않는다
+ * (서버도 둘 다 false 면 둘 다로 폴백).
  *
- * showInfo 가 켜지면 체크박스 옆에 작은 "사주·점성이란?" 버튼이 붙고, 누르면
+ * showInfo 가 켜지면 칩 옆에 작은 "사주·점성이란?" 버튼이 붙고, 누르면
  * 로그인 모달처럼 가운데에 설명 카드가 떠오른다. variant 로 개인(self)/궁합
- * (synastry) 설명을 분기한다. showGroupLabel 은 체크박스 위에 용도 라벨을 띄운다.
+ * (synastry) 설명을 분기한다. showGroupLabel 은 칩 위에 용도 라벨을 띄운다.
  */
 export const DataSourceToggles = React.memo(function DataSourceToggles({
   sources,
@@ -281,41 +295,34 @@ export const DataSourceToggles = React.memo(function DataSourceToggles({
   const infoSet = variant === 'synastry' ? INFO_SYNASTRY : INFO
   const copy = infoSet[lang] ?? infoSet.en
   const [infoOpen, setInfoOpen] = useState(false)
-  const toggle = (key: keyof DestinySources) => {
-    const next = { ...sources, [key]: !sources[key] }
-    // 최소 하나는 항상 켜둔다 — 마지막 체크를 끄려 하면 무시.
-    if (!next.saju && !next.astro) return
-    onChange(next)
-  }
+  // 한 화면에 그룹이 여럿이어도(메인·상담사) 라디오 묶음이 섞이지 않게 고유 name.
+  const groupName = useId()
+  const current = modeOfSources(sources)
   return (
     <div
       className={styles.toggles}
       data-theme={theme}
       data-haslabel={showGroupLabel || undefined}
-      role="group"
+      role="radiogroup"
       aria-label={L.group}
     >
       {showGroupLabel ? <span className={styles.groupLabel}>{L.group}</span> : null}
-      <label className={styles.toggle} data-active={sources.saju || undefined}>
-        <input
-          type="checkbox"
-          className={styles.checkbox}
-          checked={sources.saju}
-          disabled={disabled}
-          onChange={() => toggle('saju')}
-        />
-        <span>{L.saju}</span>
-      </label>
-      <label className={styles.toggle} data-active={sources.astro || undefined}>
-        <input
-          type="checkbox"
-          className={styles.checkbox}
-          checked={sources.astro}
-          disabled={disabled}
-          onChange={() => toggle('astro')}
-        />
-        <span>{L.astro}</span>
-      </label>
+      {MODES.map((mode) => (
+        <label key={mode} className={styles.toggle} data-active={current === mode || undefined}>
+          <input
+            type="radio"
+            name={groupName}
+            value={mode}
+            className={`${styles.checkbox} ${styles.radio}`}
+            checked={current === mode}
+            disabled={disabled}
+            onChange={() => {
+              if (mode !== current) onChange({ ...MODE_SOURCES[mode] })
+            }}
+          />
+          <span>{L[mode]}</span>
+        </label>
+      ))}
       {showInfo ? (
         <>
           <button
@@ -329,7 +336,7 @@ export const DataSourceToggles = React.memo(function DataSourceToggles({
               i
             </span>
             {/* 텍스트는 화면엔 숨기고(아이콘만) 스크린리더·테스트용으로만 둠 —
-                칩 2개 + 안내가 한 줄에 다 들어가게 폭 절약(둘째 줄로 안 내려감). */}
+                칩 + 안내가 되도록 한 줄에 들어가게 폭 절약. */}
             <span className={styles.infoLabel}>{copy.trigger}</span>
           </button>
           <DataSourceInfoModal copy={copy} open={infoOpen} onClose={() => setInfoOpen(false)} />
