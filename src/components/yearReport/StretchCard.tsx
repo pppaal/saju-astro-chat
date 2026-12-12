@@ -18,7 +18,7 @@ export default function StretchCard({
   stamp: string
   whyOpen?: boolean
 }) {
-  const { openDay } = useYearCalendar()
+  const { openDay, icsHref } = useYearCalendar()
   const L = (ko: string, en: string) => pick(lang, ko, en)
   return (
     <article className={styles.st} id={s.anchor} aria-labelledby={`${s.anchor}-t`}>
@@ -51,7 +51,7 @@ export default function StretchCard({
           </span>
         </button>
       ) : null}
-      <AddButtons ev={s.ics} stamp={stamp} />
+      <AddButtons ev={s.ics} stamp={stamp} href={icsHref?.(s.ref)} />
       <WhyFold
         summary={L('왜 이 구간인가요?', 'Why this stretch?')}
         open={whyOpen}

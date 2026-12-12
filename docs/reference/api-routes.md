@@ -15,7 +15,7 @@ status: auto-generated
 <!-- gen:api-routes -->
 <!-- 이 표는 자동 생성됩니다. 직접 수정하지 마세요 — `npm run docs:sync`. -->
 
-**총 127개 라우트** (원천: `src/app/api/**/route.ts`)
+**총 128개 라우트** (원천: `src/app/api/**/route.ts`)
 
 | 라우트                                                | 메서드             |
 | ----------------------------------------------------- | ------------------ |
@@ -145,6 +145,7 @@ status: auto-generated
 | `/api/webhook/sentry`                                 | POST               |
 | `/api/webhook/stripe`                                 | POST               |
 | `/api/year-report`                                    | POST               |
+| `/api/year-report/[id]/ics`                           | GET                |
 | `/api/year-report/[id]/share`                         | POST               |
 
 <!-- /gen:api-routes -->

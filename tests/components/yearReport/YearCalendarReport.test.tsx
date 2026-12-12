@@ -143,6 +143,45 @@ describe('YearCalendarReport', () => {
     if (birthday) expect(ics).not.toContain(birthday.date.replace(/-/g, ''))
     expect(ics).toContain('UID:ckrep0001-kd04-2027@destinypal.com')
   })
+
+  it('a stored report links every .ics button to the owner-only route (Google stays a template link)', () => {
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    render(
+      <YearCalendarReport
+        view={VIEW}
+        reportId="ckrep0001"
+        tz={TZ}
+        serverToday="2027-07-15"
+        now={new Date('2027-07-15T17:00:00Z')}
+      />
+    )
+    const base = '/api/year-report/ckrep0001/ics?ref='
+    const all = screen.getByRole('link', { name: /Download all dates/ })
+    expect(all.getAttribute('href')).toBe(`${base}all`)
+    expect(screen.queryByRole('button', { name: /Download all dates/ })).toBeNull()
+
+    const s = VIEW.stretches[0]
+    const card = document.getElementById(s.anchor)!
+    expect(within(card).getByRole('link', { name: 'Apple / Outlook' }).getAttribute('href')).toBe(
+      `${base}${s.ref}`
+    )
+    const google = within(card).getByRole('link', { name: 'Google' }).getAttribute('href')!
+    expect(google.startsWith('https://calendar.google.com/calendar/render?')).toBe(true)
+
+    const dates = document.getElementById('yr-dates')!
+    const hrefs = within(dates)
+      .getAllByRole('link', { name: 'Apple / Outlook' })
+      .map((a) => a.getAttribute('href'))
+    expect(hrefs).toEqual(VIEW.top3.map((t) => `${base}${t.ref}`))
+
+    fireEvent.click(within(dates).getAllByRole('button', { name: 'Why this day?' })[0])
+    const dialog = screen.getByRole('dialog')
+    expect(
+      within(dialog).getByRole('link', { name: 'Apple / Outlook' }).getAttribute('href')
+    ).toBe(`${base}${VIEW.top3[0].ref}`)
+    // 링크라서 기기에서 파일을 만들지 않는다.
+    expect(click).not.toHaveBeenCalled()
+  })
 })
 
 describe('YearPreview (/2027)', () => {
@@ -168,5 +207,8 @@ describe('YearPreview (/2027)', () => {
     expect(screen.getByTestId('pay-slot')).toBeTruthy()
     // 잠긴 구간의 글은 없다.
     for (const s of VIEW.stretches.slice(1)) expect(root.textContent).not.toContain(s.title)
+    // 미리보기엔 리포트가 없다 — 첫 구간의 .ics 는 기기에서 만든다(서버 라우트 링크 없음).
+    expect(within(root).getByRole('button', { name: 'Apple / Outlook' })).toBeTruthy()
+    expect(root.innerHTML).not.toContain('/api/year-report/')
   })
 })
