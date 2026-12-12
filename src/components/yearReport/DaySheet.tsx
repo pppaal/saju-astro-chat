@@ -13,12 +13,15 @@ export default function DaySheet({
   day,
   lang,
   stamp,
+  icsHref,
   onClose,
   whyOpen,
 }: {
   day: ViewDay
   lang: ViewLang
   stamp: string
+  /** 보관된 리포트의 .ics 링크(없으면 기기에서 만든다). */
+  icsHref?: string | null
   onClose: () => void
   /** 처음부터 Why 를 펼친다(스크린샷 · 테스트). */
   whyOpen?: boolean
@@ -105,7 +108,7 @@ export default function DaySheet({
           </div>
         ) : null}
         <p className={styles.shLine}>{day.line}</p>
-        {day.ics ? <AddButtons ev={day.ics} stamp={stamp} /> : null}
+        {day.ics ? <AddButtons ev={day.ics} stamp={stamp} href={icsHref} /> : null}
         {day.note ? <p className={`${styles.fine} ${styles.shNote}`}>{day.note}</p> : null}
         <WhyFold
           summary={L('왜 이 날인가요?', 'Why this day?')}

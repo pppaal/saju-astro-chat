@@ -24,11 +24,14 @@ import styles from './yearCalendar.module.css'
 
 export default function YearCalendarReport({
   view,
+  reportId,
   tz,
   serverToday,
   now,
 }: {
   view: YearCalendarView
+  /** 보관된 리포트 id — .ics 버튼이 서버 라우트(주인만)에서 파일을 받는다. 없으면 기기에서 만든다. */
+  reportId?: string
   /** 리포트 날짜의 tz(구매 때 보는 사람 tz) — "오늘"을 이 tz 로 고른다. */
   tz: string
   serverToday: string
@@ -47,6 +50,7 @@ export default function YearCalendarReport({
           lang={lang}
           tz={tz}
           stamp={stamp}
+          reportId={reportId}
           days={view.days}
           serverToday={serverToday}
           now={now}

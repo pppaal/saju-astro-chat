@@ -250,6 +250,13 @@ export interface YearPreviewView extends ViewChrome {
   stamp: string
 }
 
+// ── 달력 파일 링크 ──
+
+/** 보관된 리포트의 .ics 링크(GET /api/year-report/[id]/ics) — ref 'all' 이면 파일 하나에 전부. */
+export function yearReportIcsHref(reportId: string, ref: string): string {
+  return `/api/year-report/${encodeURIComponent(reportId)}/ics?ref=${encodeURIComponent(ref)}`
+}
+
 // ── 지금 ──
 
 export type NextUpRow =

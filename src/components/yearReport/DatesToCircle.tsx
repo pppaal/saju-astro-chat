@@ -21,7 +21,7 @@ export default function DatesToCircle({
   lang: ViewLang
   stamp: string
 }) {
-  const { openDay } = useYearCalendar()
+  const { openDay, icsHref } = useYearCalendar()
   const L = (ko: string, en: string) => pick(lang, ko, en)
   const n = view.top3.length
   if (!n) return null
@@ -53,7 +53,7 @@ export default function DatesToCircle({
                 </div>
               </div>
               <p>{d.line}</p>
-              {d.ics ? <AddButtons ev={d.ics} stamp={stamp} /> : null}
+              {d.ics ? <AddButtons ev={d.ics} stamp={stamp} href={icsHref?.(ref)} /> : null}
               <button
                 type="button"
                 className={cx(styles.btn, styles.selfStart)}

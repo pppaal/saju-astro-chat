@@ -1,8 +1,10 @@
 'use client'
 
-/* 한 파일로 전부 달력에 — 표시한 날(생일 빼고) + 모든 구간. Apple · Outlook · 컴퓨터의 Google. */
+/* 한 파일로 전부 달력에 — 표시한 날(생일 빼고) + 모든 구간. Apple · Outlook · 컴퓨터의 Google.
+   보관된 리포트면 서버 라우트 링크(?ref=all — 주인만), 아니면 기기에서 파일을 만든다. */
 
 import type { ViewLang, YearCalendarView } from '@/lib/destiny/yearReport/calendarViewTypes'
+import { useYearCalendar } from './YearCalendarContext'
 import { IconPlus, cx, downloadIcs, pick } from './ui'
 import styles from './yearCalendar.module.css'
 
@@ -13,6 +15,7 @@ export default function AddAll({
   view: Pick<YearCalendarView, 'files' | 'counts'>
   lang: ViewLang
 }) {
+  const { icsHref } = useYearCalendar()
   const L = (ko: string, en: string) => pick(lang, ko, en)
   const { files, counts } = view
   const meet = counts.stretches
@@ -47,14 +50,21 @@ export default function AddAll({
           'On a phone with Google Calendar, use the Google button on each date instead.'
         )}
       </p>
-      <button
-        type="button"
-        className={cx(styles.btn, styles.big, styles.primary)}
-        onClick={() => downloadIcs(files.all, files.stamp, files.name)}
-      >
-        <IconPlus />
-        {L('날짜 전부 받기 (.ics)', 'Download all dates (.ics)')}
-      </button>
+      {icsHref ? (
+        <a className={cx(styles.btn, styles.big, styles.primary)} href={icsHref('all')}>
+          <IconPlus />
+          {L('날짜 전부 받기 (.ics)', 'Download all dates (.ics)')}
+        </a>
+      ) : (
+        <button
+          type="button"
+          className={cx(styles.btn, styles.big, styles.primary)}
+          onClick={() => downloadIcs(files.all, files.stamp, files.name)}
+        >
+          <IconPlus />
+          {L('날짜 전부 받기 (.ics)', 'Download all dates (.ics)')}
+        </button>
+      )}
     </section>
   )
 }

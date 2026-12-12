@@ -60,7 +60,14 @@ export default async function YearReportPage({ params }: { params: Promise<{ id:
   const { report, lang, salesOpen } = data
   if (report.status === 'completed' && report.calendar) {
     const c = report.calendar
-    return <YearCalendarReport view={c.view} tz={c.tz} serverToday={c.serverToday} />
+    return (
+      <YearCalendarReport
+        view={c.view}
+        reportId={report.id}
+        tz={c.tz}
+        serverToday={c.serverToday}
+      />
+    )
   }
   const year = YEAR_REPORT_TARGET_YEAR
   return (
