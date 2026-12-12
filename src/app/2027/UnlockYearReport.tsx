@@ -76,7 +76,7 @@ export default function UnlockYearReport({
   lang: Lang
   price: number
   year: number
-  /** 분량 숫자('1,600–2,000' / '4,000~5,500') — config 의 YEAR_REPORT_LENGTH(프롬프트와 같은 값). */
+  /** 본문 분량 숫자('400' / '1,100') — config 의 YEAR_REPORT_LENGTH(프롬프트 · 검사와 같은 값). */
   lengthLabel: string
   birth: YearReportBirthBody
   viewerTz: string | null
@@ -247,8 +247,8 @@ export default function UnlockYearReport({
       <ul className={styles.ctaList}>
         <li>
           {L(
-            `사주의 달과 나의 하늘을 한 달력에 — 두 체계가 만나는 때를 짚는 네 계절의 장, 주요 날짜, 다섯 삶의 영역. 내 명식으로 쓴 약 ${lengthLabel}자.`,
-            `Your saju months and your personal sky on one calendar — four seasonal chapters on where the two systems meet, your key dates, and five areas of life. About ${lengthLabel} words written from your own chart.`
+            `사주의 달과 나의 하늘을 한 달력에 — 두 읽기가 만나는 구간, 동그라미 칠 날, 달마다 한 줄. 본문은 내 명식으로 쓴 약 ${lengthLabel}자.`,
+            `Your saju months and your personal sky on one calendar: the stretches where the two meet, the days worth circling, and a line for every month. The main read is about ${lengthLabel} words, written from your own chart.`
           )}
         </li>
         <li>

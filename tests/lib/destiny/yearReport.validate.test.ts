@@ -1,102 +1,409 @@
 /**
- * 신년 리포트 생성 뒤 검사 — 본문 날짜·시각은 사실표에 있는 것만, 한자는 세운 한 번,
- * EN 에 한글 없음. 원어·will·분량은 경고만. 로그 요약엔 날짜 문자열이 없다.
- * (v2: 섹션 제목은 더 보지 않는다 — 구조는 reportSchema 가 JSON 으로 본다.)
+ * 신년 리포트 v3 — 글쓴이 필드 검사(validate.ts) + 필드별 템플릿 대체(calendarTemplates.ts).
+ *  - 템플릿은 스스로 검사를 통과한다(A/B/C × en/ko) — 대체가 다시 걸리지 않는다.
+ *  - 손으로 쓴 A 의 v3 JSON(설계 시안 content/A.json 을 v3 로 옮긴 것, 실제 모델 호출 없이)이
+ *    문제 0개로 통과하고 본문 길이 약 400단어 안에 든다.
+ *  - 규칙마다: 쉬운 말 · ref 의 엔진 날짜 · 시각 · 결(agree/clear) · your call · 행동 · 강조 ·
+ *    한자/한글 · 공유 한 줄 · 칩. 걸린 필드만 템플릿으로 바뀐다.
  *
  * @vitest-environment node
  */
 import { describe, it, expect } from 'vitest'
-import { summarizeYearReportCheck, validateYearReport } from '@/lib/destiny/yearReport/validate'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import {
+  buildYearCalendar,
+  type YearCalendar,
+  type YearCalendarFacts,
+} from '@/lib/destiny/yearReport/calendarModel'
+import { templateYearCalendarText } from '@/lib/destiny/yearReport/calendarTemplates'
+import type { CrossTimeline } from '@/lib/destiny/yearReport/crossTimeline'
+import type { YearCalendarText } from '@/lib/destiny/yearReport/reportSchema'
+import {
+  applyYearCalendarFallbacks,
+  checkYearCalendarText,
+  summarizeYearCalendarCheck,
+  yearCalendarAllowed,
+  yearCalendarMainSize,
+  YEAR_CALENDAR_MAIN_CAP,
+} from '@/lib/destiny/yearReport/validate'
 
-const FACTS = [
-  '# 2027 YEAR REPORT FACTS · saju year 丁未 · every date is YYYY-MM-DD in America/New_York',
-  'starts at Ipchun (立春, Start of Spring): 2027-02-03 20:46 (UTC 2027-02-04T01:46:24Z)',
-  'not the saju new year: calendar 2027-01-01; Seollal (Korean Lunar New Year) 2027-02-07',
-  'M1 壬寅 2027-02-03 → last day 2027-03-05',
-  '  Pluto(t) [sextile] Venus: exact ≈2027-12-04',
-  'next saju year starts 2028-02-04 02:31',
-  'solar return 2027: 2027-03-12 15:17',
-].join('\n')
-
-const INPUT = {
-  factsText: FACTS,
-  lang: 'en' as const,
-  yearPillar: '丁未',
-  targetYear: 2027,
+const NOW = new Date('2027-01-20T17:00:00Z')
+const FIX = join(__dirname, '../../fixtures/yearReport')
+const calOf = (p: 'A' | 'B' | 'C'): YearCalendar => {
+  const fx = JSON.parse(readFileSync(join(FIX, `${p}.json`), 'utf-8')) as {
+    cross: CrossTimeline
+    facts: YearCalendarFacts
+  }
+  return buildYearCalendar(fx.cross, fx.facts, fx.cross.datesTz, NOW)
 }
+const CAL = { A: calOf('A'), B: calOf('B'), C: calOf('C') }
+const A_WRITER = JSON.parse(
+  readFileSync(join(FIX, 'A.writer.en.json'), 'utf-8')
+) as YearCalendarText
+const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x))
+const kinds = (c: ReturnType<typeof checkYearCalendarText>, path: string) =>
+  c.problems.filter((p) => p.path === path).map((p) => p.kind)
 
-function report(body: string): string {
-  return `# A year of steady hands\n\n${body}\n`
-}
+describe('templates pass their own validator', () => {
+  for (const p of ['A', 'B', 'C'] as const)
+    for (const lang of ['en', 'ko'] as const)
+      it(`${p} ${lang}`, () => {
+        const cal = CAL[p]
+        const t = templateYearCalendarText(cal, lang)
+        const c = checkYearCalendarText(t, cal, lang)
+        expect(c.problems).toEqual([])
+        expect(c.warnings).toEqual([])
+        expect(yearCalendarMainSize(t, cal, lang)).toBeLessThanOrEqual(YEAR_CALENDAR_MAIN_CAP[lang])
+        // 엔진 ref 마다 한 벌
+        expect(t.stretches.map((s) => s.ref)).toEqual(cal.stretches.map((s) => s.ref))
+        expect(t.days.map((d) => d.ref)).toEqual(cal.days.map((d) => d.ref))
+        expect(Object.keys(t.months)).toEqual(cal.months.map((m) => m.key))
+        expect(t.yourCall === null).toBe(cal.calls.length === 0)
+        // 템플릿 글에 한자 없음, 영어엔 한글도 없음
+        const flat = JSON.stringify(t)
+        expect(flat).not.toMatch(/[一-鿿]/)
+        if (lang === 'en') expect(flat).not.toMatch(/[가-힣]/)
+      })
 
-describe('validateYearReport (en)', () => {
-  it('passes a report whose dates and clock times all come from the facts', () => {
-    const c = validateYearReport(
-      report(
-        'Your year turns on Feb 3 at 8:46 PM, at Ipchun — 丁未. Seollal falls on Feb 7. The next year opens Feb 4, 2028 at 2:31 AM. Around Dec 4 Pluto meets Venus. Your solar return is Mar 12 at 3:17 PM.'
-      ),
-      INPUT
-    )
-    expect(c.problems).toEqual([])
-    expect(c.ok).toBe(true)
-  })
-
-  it('flags a date or clock time that is not in the facts', () => {
-    const c = validateYearReport(
-      report('Your birthday week starts Mar 13, and Ipchun lands at 9:15 PM on Feb 4, 2027.'),
-      INPUT
-    )
-    expect(c.ok).toBe(false)
-    expect(c.problems.filter((p) => p.kind === 'date').map((p) => p.detail)).toEqual([
-      'Mar 13',
-      'Feb 4, 2027',
-    ])
-    expect(c.problems.find((p) => p.kind === 'clock')?.detail).toBe('9:15 PM')
-  })
-
-  it('a full date must match its year exactly; a bare month-day may match any year', () => {
-    expect(validateYearReport(report('See Feb 4.'), INPUT).ok).toBe(true) // 2028-02-04
-    expect(validateYearReport(report('See Feb 4, 2027.'), INPUT).ok).toBe(false)
-  })
-
-  it('only the year pillar, once, may be written in Chinese characters; no Hangul in EN', () => {
-    expect(validateYearReport(report('丁未 and 丁未 again.'), INPUT).problems[0].kind).toBe('cjk')
-    expect(validateYearReport(report('Your day 丁酉.'), INPUT).problems[0]).toMatchObject({
-      kind: 'cjk',
-      detail: '丁酉',
-    })
-    expect(validateYearReport(report('입춘 is Feb 3.'), INPUT).problems[0].kind).toBe('hangul')
-  })
-
-  it('section headings are no longer checked (v2 structure lives in the JSON schema)', () => {
-    const c = validateYearReport('Just one line on Feb 3.', INPUT)
-    expect(c.problems).toEqual([])
-  })
-
-  it('jargon, "will", ISO dates and length are warnings only', () => {
-    const c = validateYearReport(
-      report('A punishment pattern will show on 2027-02-03 with Seven Killings energy.'),
-      INPUT
-    )
-    expect(c.ok).toBe(true)
-    expect(c.warnings.map((w) => w.kind).sort()).toEqual(['iso_date', 'jargon', 'length', 'will'])
-  })
-
-  it('log summary carries counts only — never the offending date strings', () => {
-    const c = validateYearReport(report('Mar 13 and Mar 11 at 9:15 PM.'), INPUT)
-    const sum = summarizeYearReportCheck(c)
-    expect(sum).toMatchObject({ date: 2, clock: 1 })
-    expect(JSON.stringify(sum)).not.toMatch(/Mar|9:15/)
+  it('templates are deterministic', () => {
+    expect(templateYearCalendarText(CAL.A, 'en')).toEqual(templateYearCalendarText(CAL.A, 'en'))
   })
 })
 
-describe('validateYearReport (ko)', () => {
-  const ko = { ...INPUT, lang: 'ko' as const }
-  const koReport = (body: string) => `# 꾸준한 손의 해\n\n${body}\n`
+describe('hand-written writer JSON for A (no live model)', () => {
+  it('passes with no problems and keeps the main path near 400 words', () => {
+    const c = checkYearCalendarText(A_WRITER, CAL.A, 'en')
+    expect(c.problems).toEqual([])
+    const { text, fallbacks } = applyYearCalendarFallbacks(A_WRITER, CAL.A, 'en')
+    expect(fallbacks).toEqual([])
+    expect(text.headline).toBe('Saju and your stars agree most on *work*.')
+    const main = yearCalendarMainSize(text, CAL.A, 'en')
+    expect(main).toBeGreaterThan(250)
+    expect(main).toBeLessThanOrEqual(400)
+  })
 
-  it('Korean dates and 오전/오후 clocks are checked the same way', () => {
-    expect(validateYearReport(koReport('2월 3일 오후 8시 46분에 바뀌어요.'), ko).ok).toBe(true)
-    const c = validateYearReport(koReport('3월 13일 오후 9시에.'), ko)
-    expect(c.problems.map((p) => p.kind)).toEqual(['date', 'clock'])
+  it('every date in it is an engine date for its ref', () => {
+    const cards = [
+      ...A_WRITER.stretches.map((s) => [`stretches.${s.ref}.line`, JSON.stringify(s)] as const),
+      ...A_WRITER.days.map((d) => [`days.${d.ref}.line`, JSON.stringify(d)] as const),
+    ]
+    const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+    for (const [path, json] of cards) {
+      const allowed = new Set(yearCalendarAllowed(CAL.A, path).dates)
+      for (const m of json.matchAll(
+        /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2})\b/g
+      )) {
+        const md = `${String(MON.indexOf(m[1]) + 1).padStart(2, '0')}-${m[2].padStart(2, '0')}`
+        expect([`2027-${md}`, `2028-${md}`].some((d) => allowed.has(d))).toBe(true)
+      }
+    }
+  })
+})
+
+describe('field rules', () => {
+  const check = (mut: (t: YearCalendarText) => void, cal = CAL.A) => {
+    const t = clone(A_WRITER)
+    mut(t)
+    return checkYearCalendarText(t, cal, 'en')
+  }
+  const cv = (t: YearCalendarText, ref: string) => t.stretches.find((s) => s.ref === ref)!
+  const day = (t: YearCalendarText, ref: string) => t.days.find((d) => d.ref === ref)!
+
+  it('a date that is not an engine date for that ref', () => {
+    // Jul 24 belongs to cv4, not cv1; Jan 1 belongs to nobody
+    expect(
+      kinds(
+        check((t) => (cv(t, 'cv1').do = 'Circle Jul 24.')),
+        'stretches.cv1.do'
+      )
+    ).toEqual(['date'])
+    expect(
+      kinds(
+        check((t) => (t.sentences[0] = 'From Jan 1 the year begins.')),
+        'sentences.0'
+      )
+    ).toEqual(['date'])
+    // ...but Jul 24 is fine on cv4 and in July's month line
+    expect(
+      kinds(
+        check((t) => (cv(t, 'cv4').line = 'It peaks Jul 24.')),
+        'stretches.cv4.line'
+      )
+    ).toEqual([])
+    expect(
+      kinds(
+        check((t) => (t.months['2027-07'].line = 'Jul 24 is the peak.')),
+        'months.2027-07.line'
+      )
+    ).toEqual([])
+    expect(
+      kinds(
+        check((t) => (t.months['2027-03'].line = 'Jul 24 is the peak.')),
+        'months.2027-03.line'
+      )
+    ).toEqual(['date'])
+  })
+
+  it('clock times: Ipchun anywhere, the solar-return time only on the birthday card', () => {
+    expect(
+      kinds(
+        check((t) => (day(t, 'kd01').line = 'It turns at 7:46 PM.')),
+        'days.kd01.line'
+      )
+    ).toEqual([])
+    expect(
+      kinds(
+        check((t) => (day(t, 'kd04').line = 'Look up at 2:17 PM.')),
+        'days.kd04.line'
+      )
+    ).toEqual(['clock'])
+    expect(
+      kinds(
+        check((t) => (day(t, 'kd06').line = 'Look up at 2:17 PM.')),
+        'days.kd06.line'
+      )
+    ).toEqual([])
+  })
+
+  it('jargon in main text, allowed in why fields', () => {
+    const line = 'Saturn trines your Ascendant here.'
+    expect(
+      kinds(
+        check((t) => (cv(t, 'cv1').line = line)),
+        'stretches.cv1.line'
+      )
+    ).toEqual(['jargon'])
+    expect(
+      kinds(
+        check((t) => (cv(t, 'cv1').whySky = line)),
+        'stretches.cv1.whySky'
+      )
+    ).toEqual([])
+    expect(
+      kinds(
+        check((t) => (t.signature.line = 'You have 3 Fire and no Water.')),
+        'signature.line'
+      )
+    ).toEqual(['jargon'])
+    expect(
+      kinds(
+        check((t) => (cv(t, 'cv2').title = 'Your day pillar in spring')),
+        'stretches.cv2.title'
+      )
+    ).toEqual(['jargon'])
+  })
+
+  it('"agree / same way / clear" only on clear refs; negation is fine', () => {
+    expect(
+      kinds(
+        check((t) => (cv(t, 'cv2').line = 'Both point the same way on your people.')),
+        'stretches.cv2.line'
+      )
+    ).toEqual(['agree'])
+    expect(
+      kinds(
+        check((t) => (cv(t, 'cv2').line = "They don't point the same way on your people.")),
+        'stretches.cv2.line'
+      )
+    ).toEqual([])
+    expect(
+      kinds(
+        check((t) => (cv(t, 'cv4').line = 'Both point the same way on your work.')),
+        'stretches.cv4.line'
+      )
+    ).toEqual([])
+    // kd07 sits in the mixed cv2
+    expect(
+      kinds(
+        check((t) => (day(t, 'kd07').line = 'A clear day for people.')),
+        'days.kd07.line'
+      )
+    ).toEqual(['agree'])
+  })
+
+  it('headline: one area word in *emphasis*; "agree" only for an all-clear area', () => {
+    expect(
+      kinds(
+        check((t) => (t.headline = 'Saju and your stars agree on *people*.')),
+        'headline'
+      )
+    ).toEqual(['agree'])
+    expect(
+      kinds(
+        check((t) => (t.headline = 'Saju and your stars meet on *people*.')),
+        'headline'
+      )
+    ).toEqual([])
+    expect(
+      kinds(
+        check((t) => (t.headline = 'Saju and your stars meet on people.')),
+        'headline'
+      )
+    ).toEqual(['emphasis'])
+    expect(
+      kinds(
+        check((t) => (t.headline = 'A *big* year for *work*.')),
+        'headline'
+      )
+    ).toEqual(['emphasis'])
+    expect(
+      kinds(
+        check((t) => (cv(t, 'cv1').line = 'Both point at *you*.')),
+        'stretches.cv1.line'
+      )
+    ).toEqual(['markup'])
+  })
+
+  it('your call is never rest, a break, good or bad', () => {
+    expect(
+      kinds(
+        check((t) => (t.yourCall!.line = 'A good time to rest and recharge.')),
+        'yourCall.line'
+      )
+    ).toEqual(['rest'])
+    expect(
+      kinds(
+        check((t) => (t.yourCall!.line = 'For the rest of the year, you set the pace.')),
+        'yourCall.line'
+      )
+    ).toEqual([])
+  })
+
+  it('"do" and "try" start with an action', () => {
+    expect(
+      kinds(
+        check((t) => (cv(t, 'cv1').do = 'Your work will be seen this month.')),
+        'stretches.cv1.do'
+      )
+    ).toEqual(['action'])
+    expect(
+      kinds(
+        check((t) => (t.months['2027-04'].try = 'Expect news from a friend.')),
+        'months.2027-04.try'
+      )
+    ).toEqual(['action'])
+  })
+
+  it('no Chinese characters anywhere, no Korean in English, no markers', () => {
+    expect(
+      kinds(
+        check((t) => (t.closing = 'The 丁未 year.')),
+        'closing'
+      )
+    ).toEqual(['hanja'])
+    expect(
+      kinds(
+        check((t) => (day(t, 'kd02').line = 'Seollal (설날).')),
+        'days.kd02.line'
+      )
+    ).toEqual(['hangul'])
+    expect(
+      kinds(
+        check((t) => (cv(t, 'cv1').whySky = 'See kd04.')),
+        'stretches.cv1.whySky'
+      )
+    ).toEqual(['marker'])
+  })
+
+  it('no fear, guarantees, or money / health / legal advice', () => {
+    expect(
+      kinds(
+        check((t) => (t.closing = 'Beware: a dangerous year.')),
+        'closing'
+      )
+    ).toEqual(['fear'])
+    expect(
+      kinds(
+        check((t) => (cv(t, 'cv4').do = 'Invest in stocks before Jul 24.')),
+        'stretches.cv4.do'
+      )
+    ).toEqual(['advice'])
+  })
+
+  it('length caps: over the cap is a warning, 25% over is a problem', () => {
+    const words = (n: number) => Array.from({ length: n }, () => 'word').join(' ')
+    const warn = check((t) => (cv(t, 'cv1').title = words(7)))
+    expect(kinds(warn, 'stretches.cv1.title')).toEqual([])
+    expect(warn.warnings).toContainEqual({ path: 'stretches.cv1.title', kind: 'length' })
+    expect(
+      kinds(
+        check((t) => (cv(t, 'cv1').title = words(9))),
+        'stretches.cv1.title'
+      )
+    ).toEqual(['length'])
+  })
+
+  it('shareLine carries no dates or numbers (the target year is fine)', () => {
+    expect(
+      kinds(
+        check((t) => (t.shareLine = 'My year starts Feb 3.')),
+        'shareLine'
+      )
+    ).toEqual(['birth'])
+    expect(
+      kinds(
+        check((t) => (t.shareLine = 'Born 1994, still here.')),
+        'shareLine'
+      )
+    ).toEqual(['birth'])
+    expect(
+      kinds(
+        check((t) => (t.shareLine = 'My 2027, on one calendar.')),
+        'shareLine'
+      )
+    ).toEqual([])
+  })
+
+  it('missing refs and bad chips', () => {
+    const c = check((t) => {
+      t.stretches = t.stretches.filter((s) => s.ref !== 'cv3')
+      t.carry.chips = [{ label: 'Make', refs: ['cv9'] }]
+    })
+    expect(kinds(c, 'stretches.cv3.title')).toEqual(['missing'])
+    expect(kinds(c, 'carry.chips')).toEqual(['chips'])
+  })
+})
+
+describe('applyYearCalendarFallbacks', () => {
+  it('replaces only the failing fields with the template, keeps the rest', () => {
+    const t = clone(A_WRITER)
+    t.stretches.find((s) => s.ref === 'cv2')!.line = 'Both point the same way on your people.'
+    t.closing = 'The 丁未 year.'
+    delete (t.months as Record<string, unknown>)['2027-05']
+    const { text, fallbacks } = applyYearCalendarFallbacks(t, CAL.A, 'en')
+    const tpl = templateYearCalendarText(CAL.A, 'en')
+    expect(fallbacks.sort()).toEqual(
+      ['closing', 'months.2027-05.line', 'months.2027-05.try', 'stretches.cv2.line'].sort()
+    )
+    expect(text.stretches.find((s) => s.ref === 'cv2')!.line).toBe(
+      tpl.stretches.find((s) => s.ref === 'cv2')!.line
+    )
+    expect(text.closing).toBe(tpl.closing)
+    expect(text.months['2027-05']).toEqual(tpl.months['2027-05'])
+    expect(text.stretches.find((s) => s.ref === 'cv2')!.do).toBe(
+      A_WRITER.stretches.find((s) => s.ref === 'cv2')!.do
+    )
+    expect(text.headline).toBe(A_WRITER.headline)
+    // 결과는 다시 검사해도 깨끗하다
+    expect(checkYearCalendarText(text, CAL.A, 'en').problems).toEqual([])
+  })
+
+  it('drops refs the engine does not have and keeps engine order', () => {
+    const t = clone(A_WRITER)
+    t.days = [...t.days].reverse()
+    t.days.push({ ref: 'kd16', title: 'x', line: 'y', whySaju: 'z', whySky: 'w' })
+    const c = checkYearCalendarText(t, CAL.A, 'en')
+    expect(c.warnings.some((w) => w.kind === 'unknownRef')).toBe(true)
+    const { text } = applyYearCalendarFallbacks(t, CAL.A, 'en', undefined, c)
+    expect(text.days.map((d) => d.ref)).toEqual(CAL.A.days.map((d) => d.ref))
+  })
+
+  it('logs kinds and counts only', () => {
+    const t = clone(A_WRITER)
+    t.closing = 'Beware Feb 13.'
+    const s = summarizeYearCalendarCheck(checkYearCalendarText(t, CAL.A, 'en'))
+    expect(s).toEqual({ fear: 1, failedFields: 1 })
+    expect(JSON.stringify(s)).not.toMatch(/Feb/)
   })
 })

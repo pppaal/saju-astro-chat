@@ -1,29 +1,155 @@
 /**
- * 신년 리포트 v2 — 글쓴이 JSON 의 모양 · 결정론 검사 · 저장 봉투 · 화면 다리.
- *
- * 두 시계 한 줄(cross)은 작은 가짜: 봄에 수렴 cv1(sameTexture yes), 여름에 cv2(sameTexture no),
- * 가을에 분기 dv1(사주 잔잔), 주요 날짜 후보 kd01–kd08.
+ * 신년 리포트 — 글쓴이 JSON 판정 · 저장 봉투 · 마크다운 다리.
+ *  v3: 엔진 달력 ref 마다의 글(reportSchema v3) — 저장 / 한 번 다시 쓰기 / 마지막엔 템플릿으로 메워 저장.
+ *  v2: 예전 저장본({v:2, cross, text})을 계속 읽는다.
  *
  * @vitest-environment node
  */
 import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { buildYearCalendar, type YearCalendarFacts } from '@/lib/destiny/yearReport/calendarModel'
+import { templateYearCalendarText } from '@/lib/destiny/yearReport/calendarTemplates'
 import type { CrossTimeline } from '@/lib/destiny/yearReport/crossTimeline'
 import {
-  REPORT_LIMITS,
-  STOCK_PHRASES,
   judgeYearReportDraft,
   parseYearReportContent,
-  parseYearReportOutput,
+  readYearCalendarDraft,
+  RETRY_FAILED_FIELDS,
   serializeYearReportContent,
-  summarizeYearReportOutputCheck,
-  validateYearReportOutput,
+  yearCalendarTextSchema,
   yearReportContentToMarkdown,
-  yearReportOutputRetryInstruction,
+  YEAR_CALENDAR_SCHEMA_VERSION,
+  type YearCalendarText,
   type YearReportOutput,
   type YearReportOutputContext,
 } from '@/lib/destiny/yearReport/reportSchema'
 
-const CROSS = {
+const FIX = join(__dirname, '../../fixtures/yearReport')
+const NOW = new Date('2027-01-20T17:00:00Z')
+const FX = JSON.parse(readFileSync(join(FIX, 'A.json'), 'utf-8')) as {
+  cross: CrossTimeline
+  facts: YearCalendarFacts
+}
+const CAL = buildYearCalendar(FX.cross, FX.facts, FX.cross.datesTz, NOW)
+const CTX: YearReportOutputContext = { lang: 'en', cross: FX.cross, calendar: CAL }
+const A_WRITER = JSON.parse(
+  readFileSync(join(FIX, 'A.writer.en.json'), 'utf-8')
+) as YearCalendarText
+const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x))
+const raw = (t: unknown) => JSON.stringify(t)
+
+describe('readYearCalendarDraft', () => {
+  it('reads plain, fenced and wrapped JSON; anything else is null', () => {
+    expect(readYearCalendarDraft(raw(A_WRITER))?.headline).toBe(A_WRITER.headline)
+    expect(readYearCalendarDraft('```json\n' + raw(A_WRITER) + '\n```')?.headline).toBe(
+      A_WRITER.headline
+    )
+    expect(readYearCalendarDraft('Here you go:\n' + raw(A_WRITER) + '\nDone.')?.headline).toBe(
+      A_WRITER.headline
+    )
+    expect(readYearCalendarDraft('# Not JSON')).toBeNull()
+    expect(readYearCalendarDraft('{"headline": "cut')).toBeNull()
+    expect(readYearCalendarDraft('[1, 2]')).toBeNull()
+  })
+
+  it('wrong shapes become empty, never strings indexed as arrays', () => {
+    const d = readYearCalendarDraft(
+      raw({
+        headline: 'x',
+        sentences: 'not an array',
+        stretches: [1, null, { ref: 'cv1' }],
+        months: [],
+      })
+    )!
+    expect(d.sentences).toBeUndefined()
+    expect(d.stretches).toEqual([{ ref: 'cv1' }])
+    expect(d.months).toBeUndefined()
+  })
+})
+
+describe('judgeYearReportDraft', () => {
+  it('clean draft → stored v3 envelope with the engine calendar and no fallbacks', () => {
+    const v = judgeYearReportDraft(raw(A_WRITER), CTX)
+    expect(v).toMatchObject({ kind: 'store', format: 'v3', fallbacks: [] })
+    if (v.kind !== 'store') return
+    expect(v.content.startsWith('{"v":3,')).toBe(true)
+    const p = parseYearReportContent(v.content)
+    expect(p.kind).toBe('v3')
+    if (p.kind !== 'v3') return
+    expect(p.schemaVersion).toBe(YEAR_CALENDAR_SCHEMA_VERSION)
+    expect(p.calendar).toEqual(CAL)
+    expect(p.text.headline).toBe(A_WRITER.headline)
+    expect(p.lang).toBe('en')
+  })
+
+  it('a few failing fields → stored, those fields from the template', () => {
+    const t = clone(A_WRITER)
+    t.closing = 'Beware this year.'
+    t.stretches[1].line = 'Both point the same way on your people.'
+    const v = judgeYearReportDraft(raw(t), CTX)
+    expect(v).toMatchObject({ kind: 'store', format: 'v3' })
+    if (v.kind !== 'store') return
+    expect(v.fallbacks.sort()).toEqual(['closing', 'stretches.cv2.line'])
+    expect(v.summary).toMatchObject({ fear: 1, agree: 1, failedFields: 2 })
+    const p = parseYearReportContent(v.content)
+    if (p.kind === 'v3') expect(p.text.closing).toBe(templateYearCalendarText(CAL, 'en').closing)
+  })
+
+  it(`${RETRY_FAILED_FIELDS}+ failing fields → one rewrite (paths and kinds only); the rewrite is always stored`, () => {
+    const t = clone(A_WRITER)
+    t.closing = 'Beware this year.'
+    t.stretches.forEach((s) => (s.line = 'Saturn trines your Ascendant.'))
+    const first = judgeYearReportDraft(raw(t), CTX)
+    expect(first.kind).toBe('retry')
+    if (first.kind !== 'retry') return
+    expect(first.instruction).toContain('- stretches.cv1.line: jargon')
+    expect(first.instruction).toContain('- closing: fear')
+    expect(first.instruction).not.toMatch(/Beware|Saturn/)
+    const last = judgeYearReportDraft(raw(t), CTX, { final: true })
+    expect(last).toMatchObject({ kind: 'store', format: 'v3' })
+    if (last.kind === 'store') expect(last.fallbacks).toHaveLength(6)
+  })
+
+  it('not JSON → rewrite; still not JSON on the rewrite → the whole text from templates', () => {
+    const first = judgeYearReportDraft('# A year of steady hands', CTX)
+    expect(first).toMatchObject({ kind: 'retry', summary: { not_json: 1 } })
+    const last = judgeYearReportDraft('# A year of steady hands', CTX, { final: true })
+    expect(last).toMatchObject({ kind: 'store', format: 'template', fallbacks: ['*'] })
+    if (last.kind !== 'store') return
+    const p = parseYearReportContent(last.content)
+    if (p.kind === 'v3') expect(p.text).toEqual(templateYearCalendarText(CAL, 'en'))
+  })
+
+  it('a main path far over ~400 words → rewrite', () => {
+    const t = clone(A_WRITER)
+    const words = (n: number) => `Make ${Array.from({ length: n - 1 }, () => 'word').join(' ')}.`
+    t.sentences = [words(37), words(37), words(37)]
+    t.stretches.forEach((s) => {
+      s.line = words(26)
+      s.do = words(20)
+    })
+    t.yourCall!.line = words(56)
+    const v = judgeYearReportDraft(raw(t), CTX)
+    expect(v).toMatchObject({ kind: 'retry', summary: { mainOver: 1 } })
+  })
+
+  it('stored text always satisfies the v3 schema', () => {
+    for (const draft of [raw(A_WRITER), '{}', 'nope'])
+      for (const final of [false, true]) {
+        const v = judgeYearReportDraft(draft, CTX, { final })
+        if (v.kind === 'store') {
+          const p = parseYearReportContent(v.content)
+          expect(p.kind).toBe('v3')
+          if (p.kind === 'v3') expect(yearCalendarTextSchema.safeParse(p.text).success).toBe(true)
+        }
+      }
+  })
+})
+
+// ── v2 저장본(읽기 전용) ──
+
+const V2_CROSS = {
   version: 1,
   targetYear: 2027,
   seasons: [
@@ -51,21 +177,6 @@ const CROSS = {
     '2028-01-24',
   ].map((date, i) => ({ id: `kd0${i + 1}`, date })),
 } as unknown as CrossTimeline
-
-const FACTS = [
-  'clocks: Ipchun 2027-02-03 19:46 · Lunar New Year on US calendars 2027-02-06 · Seollal in Korea 2027-02-07',
-  '[tr:Saturn|trine|Ascendant] exact 2027-02-13 · [tr:Jupiter|trine|MC] exact 2027-07-24',
-  'solar return 2027-03-12 14:17',
-].join('\n')
-
-const CTX: YearReportOutputContext = {
-  factsText: FACTS,
-  lang: 'en',
-  yearPillar: '丁未',
-  targetYear: 2027,
-  cross: CROSS,
-  birthDate: '1994-03-12',
-}
 
 const chapter = (season: string, meetRef: string, meet = `In ${season} two clocks meet.`) => ({
   season,
@@ -102,221 +213,50 @@ function good(): YearReportOutput {
   }
 }
 
-const kinds = (o: YearReportOutput, ctx = CTX) =>
-  validateYearReportOutput(o, ctx).problems.map((p) => `${p.kind}:${p.detail}`)
-
-describe('parseYearReportOutput', () => {
-  it('reads plain JSON, fenced JSON and JSON with a stray sentence around it', () => {
-    const raw = JSON.stringify(good())
-    expect(parseYearReportOutput(raw).ok).toBe(true)
-    expect(parseYearReportOutput('```json\n' + raw + '\n```').ok).toBe(true)
-    expect(parseYearReportOutput('Here is the report:\n' + raw + '\nDone.').ok).toBe(true)
-  })
-
-  it('not JSON / wrong shape → a reason and issue paths only (no prose in them)', () => {
-    expect(parseYearReportOutput('# A markdown report')).toEqual({
-      ok: false,
-      reason: 'not_json',
-      issues: [],
-    })
-    expect(parseYearReportOutput('{"title": "x", ').ok).toBe(false)
-    const { closing: _closing, ...rest } = good()
-    const r = parseYearReportOutput(JSON.stringify({ ...rest, oneLine: 'x'.repeat(400) }))
-    expect(r.ok).toBe(false)
-    if (!r.ok) {
-      expect(r.reason).toBe('schema')
-      expect(r.issues).toEqual(
-        expect.arrayContaining(['oneLine: too_big', 'closing: invalid_type'])
-      )
-    }
-  })
-
-  it('is lenient on counts (the validator decides) and strips unknown keys', () => {
-    const o = { ...good(), chapters: good().chapters.slice(0, 3), extra: 'ignored' }
-    const r = parseYearReportOutput(JSON.stringify(o))
-    expect(r.ok).toBe(true)
-    if (r.ok) expect('extra' in r.data).toBe(false)
-  })
-})
-
-describe('validateYearReportOutput', () => {
-  it('a report that follows the timeline passes', () => {
-    const c = validateYearReportOutput(good(), CTX)
-    expect(c.problems).toEqual([])
-    expect(c.ok).toBe(true)
-  })
-
-  it('chapters: exactly spring → winter', () => {
-    const o = good()
-    o.chapters = [o.chapters[1], o.chapters[0], o.chapters[2], o.chapters[3]]
-    expect(kinds(o)).toContain('chapters:summer,spring,autumn,winter')
-    expect(kinds({ ...good(), chapters: good().chapters.slice(0, 3) })).toContain(
-      'chapters:spring,summer,autumn'
-    )
-  })
-
-  it("meetRef must be one of that season's ids; none is not allowed where a convergence sits", () => {
-    const o = good()
-    o.chapters[0].meetRef = 'none'
-    o.chapters[2].meetRef = '[cv1]'
-    expect(kinds(o)).toEqual(
-      expect.arrayContaining(['meet_ref:spring:none', 'meet_ref:autumn:cv1'])
-    )
-    const ok = good()
-    ok.chapters[3].meetRef = 'NONE'
-    expect(kinds(ok)).toEqual([])
-  })
-
-  it('"same direction" only for a convergence whose textures match (a negation is fine)', () => {
-    const o = good()
-    o.chapters[1].meet = 'Both point the same way on Work & money.'
-    expect(kinds(o)).toContain('same_direction:summer')
-    o.chapters[1].meet = 'They do not point the same way; it is a tension to work with.'
-    expect(kinds(o)).toEqual([])
-  })
-
-  it('key dates: candidate ids only, no repeats, 6–9 of them', () => {
-    const o = good()
-    o.keyDates = [...o.keyDates, { ref: 'kd99', title: 'x', note: 'y' }, { ...o.keyDates[0] }]
-    expect(kinds(o)).toEqual(
-      expect.arrayContaining(['key_dates:unknown:kd99', 'key_dates:duplicate:kd01'])
-    )
-    expect(kinds({ ...good(), keyDates: good().keyDates.slice(0, 5) })).toContain(
-      'key_dates:count:5'
-    )
-  })
-
-  it('dates, clocks and characters must come from the facts', () => {
-    const o = good()
-    o.chapters[0].sky = 'Saturn turns exact on Mar 13 at 9:15 PM, quietly.'
-    o.areas.home = 'Your day pillar 丁酉 and 입춘.'
-    expect(kinds(o)).toEqual(
-      expect.arrayContaining([
-        'date:Mar 13',
-        'clock:9:15 PM',
-        'cjk:丁酉',
-        'hangul:hangul in EN text',
-      ])
-    )
-  })
-
-  it('fear and guarantee words, stock sentences and stock or year titles are problems', () => {
-    const o = good()
-    o.closing = 'This is definitely your year. These are tendencies to reflect on, not certainties.'
-    o.chapters[2].title = 'Making and Opportunities'
-    o.title = 'Your 2027 Fire Goat Year'
-    const k = kinds(o)
-    expect(k).toEqual(
-      expect.arrayContaining([
-        'fear:closing:definitely',
-        `stock:${STOCK_PHRASES[2]}`,
-        'title:chapters.2.title:stock',
-        'title:title:stock',
-        'title:title:year-name',
-      ])
-    )
-  })
-
-  it('internal markers in prose are problems; shareLine carries no dates, years or links', () => {
-    const o = good()
-    o.chapters[0].meet = 'See [cv1] and kd03 for the sameTexture flag.'
-    o.shareLine = 'Born 1994, my year opens Feb 3 — https://example.com'
-    expect(kinds(o)).toEqual(
-      expect.arrayContaining(['marker:chapters.0.meet', 'share_line:date-or-number'])
-    )
-  })
-
-  it('length, "will", pillar placement and rest-window wording are warnings only', () => {
-    const o = good()
-    o.oneLine = 'x '.repeat(REPORT_LIMITS.oneLine)
-    o.closing = 'You will rest. 丁未 again.'
-    o.threshold = 'The year turns at Ipchun.'
-    o.chapters[2].try = 'Treat it as a rest window.'
-    const c = validateYearReportOutput(o, CTX)
-    expect(c.problems).toEqual([])
-    expect(c.warnings.map((w) => `${w.kind}:${w.detail}`)).toEqual(
-      expect.arrayContaining([
-        'field_length:oneLine',
-        'will:1',
-        'pillar_place:closing',
-        'rest_window:autumn',
-      ])
-    )
-  })
-
-  it('log summary is counts only; the retry instruction names what to fix', () => {
-    const o = good()
-    o.chapters[0].sky = 'Saturn turns exact on Mar 13.'
-    o.chapters[0].meetRef = 'none'
-    const c = validateYearReportOutput(o, CTX)
-    const sum = summarizeYearReportOutputCheck(c)
-    expect(sum).toMatchObject({ date: 1, meet_ref: 1 })
-    expect(JSON.stringify(sum)).not.toMatch(/Mar|spring/)
-    const en = yearReportOutputRetryInstruction(c, 'en', ['oneLine: too_big'])
-    expect(en).toContain('dates not in the facts: Mar 13')
-    expect(en).toContain('spring:none')
-    expect(en).toContain('JSON shape problems: oneLine: too_big')
-    expect(en).toMatch(/output only the one JSON object/)
-    expect(yearReportOutputRetryInstruction(c, 'ko')).toContain('사실에 없는 날짜: Mar 13')
-  })
-})
-
-describe('judgeYearReportDraft', () => {
-  it('valid JSON that passes → stored as the v2 envelope', () => {
-    const v = judgeYearReportDraft(JSON.stringify(good()), CTX)
-    expect(v.kind).toBe('store')
-    if (v.kind === 'store') {
-      expect(v.format).toBe('v2')
-      const env = JSON.parse(v.content)
-      expect(env).toMatchObject({ v: 2, cross: CROSS, text: { title: 'Steady Hands, Open Door' } })
-    }
-  })
-
-  it('valid JSON with problems → retry with an instruction', () => {
-    const o = good()
-    o.chapters[0].meetRef = 'none'
-    const v = judgeYearReportDraft(JSON.stringify(o), CTX)
-    expect(v.kind).toBe('retry')
-    if (v.kind === 'retry') expect(v.summary).toMatchObject({ meet_ref: 1 })
-  })
-
-  it('not JSON → safe fallback stores the raw text, unless it has dates outside the facts', () => {
-    const raw = '# A year of steady hands\n\nThe saju year turns at Ipchun on Feb 3.'
-    const v = judgeYearReportDraft(raw, CTX)
-    expect(v).toMatchObject({ kind: 'store', format: 'raw', content: raw })
-    if (v.kind === 'store') expect(v.summary).toMatchObject({ raw_not_json: 1 })
-    const bad = judgeYearReportDraft('# A year\n\nSomething on Mar 13.', CTX)
-    expect(bad.kind).toBe('retry')
-    if (bad.kind === 'retry') expect(bad.instruction).toContain('Mar 13')
-  })
-})
-
 describe('stored content and the markdown bridge', () => {
-  it('round-trips the envelope; v1 markdown stays raw', () => {
-    const content = serializeYearReportContent(CROSS, good())
-    const p = parseYearReportContent(content)
+  it('v3 → markdown with engine dates, no refs', () => {
+    const content = serializeYearReportContent({
+      lang: 'en',
+      cross: FX.cross,
+      calendar: CAL,
+      text: A_WRITER,
+      fallbacks: [],
+    })
+    const md = yearReportContentToMarkdown(content, 'en')
+    expect(md.startsWith('# Saju and your stars agree most on *work*.')).toBe(true)
+    expect(md).toContain('*Feb 3, 2027 – Feb 3, 2028*')
+    expect(md).toContain('### How you come across\n\n*Feb 3 – Mar 4 · clear*')
+    expect(md).toContain('- **Feb 13** — How you come across.')
+    expect(md).toContain('- **Jan 2028** — ')
+    expect(md).not.toMatch(/\bcv\d|\bkd\d|"v":3/)
+  })
+
+  it('still reads a stored v2 envelope; v1 markdown stays raw', () => {
+    const v2 = JSON.stringify({ v: 2, cross: V2_CROSS, text: good() })
+    const p = parseYearReportContent(v2)
     expect(p.kind).toBe('v2')
     if (p.kind === 'v2') expect(p.text.title).toBe('Steady Hands, Open Door')
+    const md = yearReportContentToMarkdown(v2, 'en')
+    expect(
+      md.startsWith('# Steady Hands, Open Door\n\n*A year where your own pace sets the tone.*')
+    ).toBe(true)
+    expect(md).toContain('## Spring · The spring doorway\n\n*Feb 3 – May 4*')
+    expect(md).toContain('- **Love & people** — People.')
     expect(parseYearReportContent('# Your 2027 Fire Goat Year\n\nText.')).toEqual({
       kind: 'raw',
       text: '# Your 2027 Fire Goat Year\n\nText.',
     })
   })
 
-  it('v2 → markdown with engine dates: season ranges and key dates sorted by the engine date', () => {
-    const md = yearReportContentToMarkdown(serializeYearReportContent(CROSS, good()), 'en')
-    expect(
-      md.startsWith('# Steady Hands, Open Door\n\n*A year where your own pace sets the tone.*')
-    ).toBe(true)
-    expect(md).toContain('## Spring · The spring doorway\n\n*Feb 3 – May 4*')
-    expect(md).toContain('## Winter · The winter doorway\n\n*Nov 7 – Feb 3, 2028*')
-    expect(md).toContain('**Where they meet.** Both point the same way on You around Feb 13.')
-    // kd05(Jul 24) 이 kd04(Apr 26) 앞에 왔어도 화면은 엔진 날짜 순
-    const at = (s: string) => md.indexOf(s)
-    expect(at('- **Apr 26**')).toBeGreaterThan(0)
-    expect(at('- **Apr 26**')).toBeLessThan(at('- **Jul 24**'))
-    expect(md).toContain('- **Love & people** — People.')
-    expect(md).not.toMatch(/kd0|cv1|"v":2/)
+  it('an envelope with a broken text is read as raw, not trusted', () => {
+    const bad = JSON.stringify({
+      v: 3,
+      schemaVersion: YEAR_CALENDAR_SCHEMA_VERSION,
+      cross: {},
+      calendar: {},
+      text: { headline: 'x' },
+    })
+    expect(parseYearReportContent(bad).kind).toBe('raw')
   })
 
   it('JSON that did not pass the schema, or was cut off, still reads as paragraphs', () => {

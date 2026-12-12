@@ -38,13 +38,16 @@ describe('year report config', () => {
   })
 
   it('one length target feeds the prompt and the purchase copy (no drifting numbers)', () => {
-    expect(YEAR_REPORT_LENGTH.en).toMatchObject({ min: 1300, max: 1600, unit: 'words' })
-    expect(yearReportLengthLabel('en')).toBe('1,300–1,600')
-    expect(yearReportLengthLabel('ko')).toBe('3,300~4,000')
-    expect(buildYearReportSystemPrompt('en')).toContain(`${yearReportLengthLabel('en')} words`)
-    expect(buildYearReportSystemPrompt('ko')).toContain(`${yearReportLengthLabel('ko')}자`)
+    expect(YEAR_REPORT_LENGTH.en).toMatchObject({ max: 400, unit: 'words' })
+    expect(YEAR_REPORT_LENGTH.ko).toMatchObject({ max: 1100, unit: 'chars' })
+    expect(yearReportLengthLabel('en')).toBe('400')
+    expect(yearReportLengthLabel('ko')).toBe('1,100')
+    expect(buildYearReportSystemPrompt('en')).toContain(
+      `about ${yearReportLengthLabel('en')} words`
+    )
+    expect(buildYearReportSystemPrompt('ko')).toContain(`약 ${yearReportLengthLabel('ko')}자`)
     const cta = readFileSync(join(process.cwd(), 'src/app/2027/UnlockYearReport.tsx'), 'utf-8')
-    expect(cta).not.toMatch(/2,500/)
+    expect(cta).not.toMatch(/2,500|1,300|1,600/)
   })
 
   it('the paid route ships the Swiss Ephemeris addon and ephe files (output tracing)', () => {

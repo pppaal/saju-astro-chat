@@ -10,13 +10,16 @@
  *  - 입력 잠금: 다른 키(다른 탭)로 같은 입력을 동시에 사도 차감 1회
  *  - 환불 잠금(refundedAt): markFailed 기록 실패 → 지금 환불 안 함 → 정리가 1회 환불, 24h 마커가
  *    지워진 뒤 다시 정리가 돌아도 두 번째 환불 없음 · 환불이 던지면 잠금을 풀고 정리가 다시 환불
- *  - 사실 검사: 걸리면 한 번 다시 쓰고, 그래도 걸리면 환불
- *  - v2 JSON: 맞으면 {v:2, cross, text} 봉투로 저장 · 모양이 어긋나면(장 순서 등) 한 번 다시 쓰기 ·
- *    JSON 이 깨졌으면 안전 대체로 원문 저장(환불·재작성 없음, 차감 1회)
+ *  - v3 글 검사(진짜 validate · 진짜 엔진 달력, 고정 A): 맞으면 {v:3, schemaVersion, cross, calendar,
+ *    text, fallbacks} 봉투로 저장 · 걸린 필드가 몇 개면 그 필드만 템플릿 · 많거나 JSON 이 아니면 한 번
+ *    다시 쓰기 → 다시 쓴 초안은 언제나 저장(걸린 필드는 템플릿, 또 JSON 이 아니면 글 전체가 템플릿) ·
+ *    다시 쓰기 호출이 실패하면(오류 · 잘림) 실패 + 환불 1회. 어느 경우든 차감은 1회.
  *
  * 저장소(YearReport)·멱등 스토어·크레딧은 메모리 가짜로 — 실제 라우트 + 실제 withApiMiddleware 를 탄다.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { NextRequest } from 'next/server'
 
 // ── 세션 · rate limit ────────────────────────────────────────────────────────
@@ -221,85 +224,47 @@ vi.mock('@/lib/destiny/yearReport/store', () => ({
 }))
 
 // ── 엔진 · 모델 ──────────────────────────────────────────────────────────────
-const FACTS = { degraded: false, astro: {}, year: { stem: '丁', branch: '未' } }
+// 사실 수집·두 시계 한 줄은 고정 A(합성 인물)로 가짜 — 엔진 달력(calendarModel) · 글쓴이 브리프 ·
+// 글 검사(validate) · 판정(reportSchema)은 진짜다(규칙 자체는 yearReport.* 테스트가 핀).
+const FIX = join(process.cwd(), 'tests/fixtures/yearReport')
+const FX = JSON.parse(readFileSync(join(FIX, 'A.json'), 'utf-8')) as {
+  facts: Record<string, unknown>
+  cross: { datesTz: string; [k: string]: unknown }
+}
+const FACTS = { degraded: false, astro: {}, ...FX.facts }
 const buildFacts = vi.fn(async () => FACTS)
 vi.mock('@/lib/destiny/yearReport/facts', () => ({
   buildYearReportFacts: (...a: unknown[]) => (buildFacts as any)(...a),
 }))
 vi.mock('@/lib/destiny/yearReport/format', () => ({ formatYearReportFacts: () => 'FACTS' }))
-// 두 시계 한 줄 — 가짜(규칙 자체는 yearReport.crossTimeline 테스트가 핀). 봄에 수렴 cv1, 후보 6개.
-const CROSS = {
-  version: 1,
-  targetYear: 2027,
-  seasons: [
-    { key: 'threshold', from: '2027-01-01', to: '2027-02-02', meetingIds: [] },
-    { key: 'spring', from: '2027-02-03', to: '2027-05-04', meetingIds: ['cv1'] },
-    { key: 'summer', from: '2027-05-05', to: '2027-08-06', meetingIds: [] },
-    { key: 'autumn', from: '2027-08-07', to: '2027-11-06', meetingIds: [] },
-    { key: 'winter', from: '2027-11-07', to: '2028-02-03', meetingIds: [] },
-  ],
-  meetings: {
-    convergences: [{ id: 'cv1', season: 'spring', area: 'you', sameTexture: true }],
-    divergences: [],
-  },
-  keyDates: ['02-03', '02-06', '02-13', '04-26', '07-24', '08-19'].map((d, i) => ({
-    id: `kd0${i + 1}`,
-    date: `2027-${d}`,
-  })),
-}
+const CROSS = FX.cross
 const buildCross = vi.fn(() => CROSS)
 vi.mock('@/lib/destiny/yearReport/crossTimeline', () => ({
   buildCrossTimeline: (...a: unknown[]) => (buildCross as any)(...a),
 }))
-/** 모델이 쓰는 v2 JSON(검사를 통과하는 모양). over 로 한 필드를 바꾼다. */
-function reportJson(over: Record<string, unknown> = {}): string {
-  const chapter = (season: string, meetRef: string) => ({
-    season,
-    title: `The ${season} doorway`,
-    saju: `Your saju months in ${season} lean on you.`,
-    sky: `The sky in ${season} adds one contact.`,
-    meet: `In ${season} the two clocks meet on one area.`,
-    meetRef,
-    try: 'Name one small thing to finish.',
-  })
-  return JSON.stringify({
-    title: 'Steady Hands, Open Door',
-    oneLine: 'A year where your own pace sets the tone.',
-    signature: 'Your chart leans on fire while the sky leans on water.',
-    threshold: 'The saju year turns at Ipchun, the Start of Spring.',
-    yearFrame: { saju: 'The year pillar.', sky: 'The profection.', meet: 'Both weigh You.' },
-    chapters: [
-      chapter('spring', 'cv1'),
-      chapter('summer', 'none'),
-      chapter('autumn', 'none'),
-      chapter('winter', 'none'),
-    ],
-    keyDates: ['kd01', 'kd02', 'kd03', 'kd04', 'kd05', 'kd06'].map((ref) => ({
-      ref,
-      title: 'A date to mark',
-      note: 'Why it matters for you.',
-    })),
-    areas: { you: 'You.', people: 'People.', work: 'Work.', home: 'Home.', making: 'Making.' },
-    closing: 'A pattern to reflect on, in your own time.',
-    shareLine: 'Two clocks, one sun, and a year that is mine.',
-    ...over,
-  })
+/** 글쓴이 v3 JSON — A 를 손으로 쓴 것(검사 통과). edit 로 몇 필드를 바꾼다. */
+const A_WRITER = JSON.parse(readFileSync(join(FIX, 'A.writer.en.json'), 'utf-8')) as {
+  stretches: Array<Record<string, string>>
+  [k: string]: unknown
 }
-const FIXED_JSON = reportJson({ title: 'Fixed Hands, Open Door' })
+function writerJson(edit: (w: typeof A_WRITER) => void = () => {}): string {
+  const w = JSON.parse(JSON.stringify(A_WRITER)) as typeof A_WRITER
+  edit(w)
+  return JSON.stringify(w)
+}
+/** 걸린 필드 4개(쉬운 말 위반) — 템플릿으로 메우지 않고 한 번 다시 쓰게 한다. */
+const MANY_BAD = writerJson((w) => {
+  for (const st of w.stretches.slice(0, 4))
+    st.line = 'Your day master meets transiting Saturn here.'
+})
+const FIXED_CLOSING = 'Make it, show it, then tighten it, at your own pace.'
+const FIXED_JSON = writerJson((w) => {
+  w.closing = FIXED_CLOSING
+})
 const retryLlm = vi.fn(async () => ({ text: FIXED_JSON, stopReason: 'end_turn' }))
 vi.mock('@/lib/llm/claude', () => ({
   isClaudeAvailable: () => true,
   callClaude: (...a: unknown[]) => (retryLlm as any)(...a),
-}))
-// 사실(날짜·시각·문자) 검사 — 가짜(규칙 자체는 yearReport.validate.test 가 핀). 글에 BADDATE 가
-// 있으면 사실 밖 날짜로 본다. JSON 의 모양·id 검사는 진짜 reportSchema 가 한다.
-vi.mock('@/lib/destiny/yearReport/validate', () => ({
-  validateYearReport: vi.fn((text: string) =>
-    text.includes('BADDATE')
-      ? { ok: false, problems: [{ kind: 'date', detail: 'Mar 13' }], warnings: [] }
-      : { ok: true, problems: [], warnings: [] }
-  ),
-  summarizeYearReportCheck: () => ({}),
 }))
 
 type SSEOpts = {
@@ -310,7 +275,7 @@ type SSEOpts = {
   userPrompt?: string
 }
 type Behavior = 'complete' | 'empty' | 'incomplete' | 'hang' | 'throw'
-const REPORT = reportJson()
+const REPORT = writerJson()
 const llm = { behavior: 'complete' as Behavior, calls: 0, text: REPORT }
 vi.mock('@/lib/llm/claudeSSE', () => ({
   streamClaudeAsSSE: vi.fn(async (o: SSEOpts) => {
@@ -431,17 +396,28 @@ describe('POST /api/year-report', () => {
     ])
     const rec = rows.find((r) => r.id === id)!
     expect(rec.status).toBe('completed')
-    // v2 봉투: 엔진의 두 시계 한 줄 + 모델 JSON
+    // v3 봉투: 엔진의 두 시계 한 줄 + 엔진 달력 + ref 마다 붙은 글(검사 통과 — 템플릿 0)
     const env = JSON.parse(rec.content)
-    expect(env.v).toBe(2)
+    expect(env).toMatchObject({
+      v: 3,
+      schemaVersion: 'year-calendar-v3',
+      lang: 'en',
+      fallbacks: [],
+    })
     expect(env.cross).toEqual(CROSS)
-    expect(env.text.title).toBe('Steady Hands, Open Door')
-    expect(env.text.chapters.map((c: { season: string }) => c.season)).toEqual([
-      'spring',
-      'summer',
-      'autumn',
-      'winter',
+    expect(env.calendar.stretches.map((x: { ref: string }) => x.ref)).toEqual([
+      'cv1',
+      'cv2',
+      'cv3',
+      'cv4',
+      'cv5',
     ])
+    expect(
+      env.calendar.days
+        .filter((d: { top3: boolean }) => d.top3)
+        .map((d: { date: string }) => d.date)
+    ).toEqual(['2027-02-13', '2027-07-24', '2027-08-19'])
+    expect(env.text).toEqual(JSON.parse(REPORT))
     expect(buildCross).toHaveBeenCalledTimes(1)
     expect(retryLlm).not.toHaveBeenCalled()
     expect(rec.chargedCredits).toBe(PRICE)
@@ -453,6 +429,8 @@ describe('POST /api/year-report', () => {
     expect(opts.feature).toBe('year.report')
     expect(opts.keepGeneratingOnDisconnect).toBe(true)
     expect(opts.userPrompt).toContain('<year_facts>')
+    expect(opts.userPrompt).toContain('<calendar>')
+    expect(opts.userPrompt).toContain('- cv3 |')
     // 스냅샷엔 계산에 필요한 출생 값만 — 이름·도시 이름 없음.
     expect(Object.keys(rec.birthSnapshot as object).sort()).toEqual(
       [
@@ -682,32 +660,71 @@ describe('POST /api/year-report', () => {
     expect(wallet.refunds).toEqual([`year-report:${id}`])
   })
 
-  // ── 사실 검사 ─────────────────────────────────────────────────────────────
-  it('draft fails the facts check → rewritten once and the rewrite is saved (one charge, no refund)', async () => {
-    llm.text = reportJson({ closing: 'See you on BADDATE.' })
+  // ── v3 글 검사 · 템플릿 · 다시 쓰기 ────────────────────────────────────────────
+  it('a few fields fail the check → only those fields become templates, no rewrite (one charge)', async () => {
+    llm.text = writerJson((w) => {
+      w.closing = 'See you on Mar 13.' // 이 ref 의 엔진 날짜가 아니다
+    })
+    const res = await POST(req(body()))
+    const rec = rows.find((r) => r.id === res.headers.get('X-Year-Report-Id'))!
+    expect(retryLlm).not.toHaveBeenCalled()
+    expect(rec.status).toBe('completed')
+    const env = JSON.parse(rec.content)
+    expect(env.fallbacks).toEqual(['closing'])
+    expect(env.text.closing).not.toContain('Mar 13')
+    expect(env.text.headline).toBe(A_WRITER.headline)
+    expect(wallet.consumes).toEqual([PRICE])
+    expect(wallet.refunds).toEqual([])
+  })
+
+  it('many fields fail → rewritten once (paths and kinds only) and the rewrite is saved', async () => {
+    llm.text = MANY_BAD
     const res = await POST(req(body()))
     const id = res.headers.get('X-Year-Report-Id')!
     expect(retryLlm).toHaveBeenCalledTimes(1)
     const opts = (retryLlm.mock.calls[0] as unknown[])[0] as {
       feature: string
+      userPrompt: string
       priorTurns: Array<{ role: string; content: string }>
     }
     expect(opts.feature).toBe('year.report')
     expect(opts.priorTurns.map((t) => t.role)).toEqual(['user', 'assistant'])
-    expect(opts.priorTurns[1].content).toBe(llm.text)
+    expect(opts.priorTurns[1].content).toBe(MANY_BAD)
+    expect(opts.userPrompt).toContain('stretches.cv1.line: jargon')
+    expect(opts.userPrompt).not.toContain('Saturn') // 걸린 글을 되풀이하지 않는다
     const rec = rows.find((r) => r.id === id)!
     expect(rec.status).toBe('completed')
-    expect(JSON.parse(rec.content).text.title).toBe('Fixed Hands, Open Door')
+    const env = JSON.parse(rec.content)
+    expect(env.text.closing).toBe(FIXED_CLOSING)
+    expect(env.fallbacks).toEqual([])
     expect(wallet.consumes).toEqual([PRICE])
     expect(wallet.refunds).toEqual([])
   })
 
-  it('rewrite still fails the check → attempt failed and refunded once', async () => {
-    llm.text = reportJson({ closing: 'See you on BADDATE.' })
-    retryLlm.mockImplementation(async () => ({
-      text: reportJson({ closing: 'Still BADDATE.' }),
-      stopReason: 'end_turn',
-    }))
+  it('the rewrite still fails → saved anyway with those fields as templates (no refund)', async () => {
+    llm.text = MANY_BAD
+    retryLlm.mockImplementation(async () => ({ text: MANY_BAD, stopReason: 'end_turn' }))
+    const res = await POST(req(body()))
+    const rec = rows.find((r) => r.id === res.headers.get('X-Year-Report-Id'))!
+    expect(retryLlm).toHaveBeenCalledTimes(1)
+    expect(rec.status).toBe('completed')
+    const env = JSON.parse(rec.content)
+    expect(env.fallbacks).toEqual([
+      'stretches.cv1.line',
+      'stretches.cv2.line',
+      'stretches.cv3.line',
+      'stretches.cv4.line',
+    ])
+    expect(JSON.stringify(env.text)).not.toContain('day master')
+    expect(wallet.consumes).toEqual([PRICE])
+    expect(wallet.refunds).toEqual([])
+  })
+
+  it('the rewrite call fails (error or cut off) → attempt failed and refunded once', async () => {
+    llm.text = MANY_BAD
+    retryLlm.mockImplementation(async () => {
+      throw new Error('upstream 529')
+    })
     const res = await POST(req(body()))
     const id = res.headers.get('X-Year-Report-Id')!
     const rec = rows.find((r) => r.id === id)!
@@ -716,57 +733,44 @@ describe('POST /api/year-report', () => {
     expect(rec.content).toBe('')
     expect(wallet.refunds).toEqual([`year-report:${id}`])
     expect(wallet.balance).toBe(PRICE * 4)
+
+    retryLlm.mockImplementation(async () => ({ text: FIXED_JSON, stopReason: 'max_tokens' }))
+    const res2 = await POST(req(body(), 'key-2'))
+    const id2 = res2.headers.get('X-Year-Report-Id')!
+    expect(rows.find((r) => r.id === id2)!.status).toBe('failed')
+    expect(wallet.refunds).toEqual([`year-report:${id}`, `year-report:${id2}`])
+    expect(wallet.consumes).toEqual([PRICE, PRICE])
   })
 
-  // ── v2 JSON 모양 · 안전 대체 ─────────────────────────────────────────────────
-  it('JSON in the wrong shape for the timeline (chapter order, unknown ids) → rewritten once', async () => {
-    const parsed = JSON.parse(reportJson())
-    llm.text = JSON.stringify({
-      ...parsed,
-      chapters: [parsed.chapters[1], parsed.chapters[0], parsed.chapters[2], parsed.chapters[3]],
-      keyDates: [{ ref: 'kd99', title: 'Made up', note: 'Not a candidate.' }, ...parsed.keyDates],
-    })
-    const res = await POST(req(body()))
-    const id = res.headers.get('X-Year-Report-Id')!
-    expect(retryLlm).toHaveBeenCalledTimes(1)
-    const opts = (retryLlm.mock.calls[0] as unknown[])[0] as { userPrompt: string }
-    expect(opts.userPrompt).toMatch(/spring, summer, autumn, winter/)
-    expect(opts.userPrompt).toContain('unknown:kd99')
-    const rec = rows.find((r) => r.id === id)!
-    expect(rec.status).toBe('completed')
-    expect(JSON.parse(rec.content).v).toBe(2)
-    expect(wallet.consumes).toEqual([PRICE])
+  it('output is not JSON (or cut mid-object) → rewritten once; the JSON rewrite is saved as v3', async () => {
+    for (const bad of ['# A year of steady hands\n\nPlain prose.', REPORT.slice(0, 300)]) {
+      rows.length = 0
+      retryLlm.mockClear()
+      llm.text = bad
+      const res = await POST(req(body(), `k-${bad.length}`))
+      const rec = rows.find((r) => r.id === res.headers.get('X-Year-Report-Id'))!
+      expect(retryLlm).toHaveBeenCalledTimes(1)
+      const opts = (retryLlm.mock.calls[0] as unknown[])[0] as { userPrompt: string }
+      expect(opts.userPrompt).toContain('not one JSON object')
+      expect(rec.status).toBe('completed')
+      expect(JSON.parse(rec.content)).toMatchObject({ v: 3, fallbacks: [] })
+    }
     expect(wallet.refunds).toEqual([])
   })
 
-  it('model output is not valid JSON → safe fallback: the raw text is stored (no rewrite, no refund)', async () => {
-    llm.text = '# A year of steady hands\n\nThe saju year turns at Ipchun, and the sky agrees.'
-    const res = await POST(req(body()))
-    const id = res.headers.get('X-Year-Report-Id')!
-    const rec = rows.find((r) => r.id === id)!
-    expect(rec.status).toBe('completed')
-    expect(rec.content).toBe(llm.text)
-    expect(retryLlm).not.toHaveBeenCalled()
-    expect(wallet.consumes).toEqual([PRICE])
-    expect(wallet.refunds).toEqual([])
-  })
-
-  it('truncated JSON is stored raw too (still one charge, no refund)', async () => {
-    llm.text = reportJson().slice(0, 300)
+  it('not JSON twice → the engine calendar is stored with template text (one charge, no refund)', async () => {
+    llm.text = 'Not JSON at all.'
+    retryLlm.mockImplementation(async () => ({ text: 'Still not JSON.', stopReason: 'end_turn' }))
     const res = await POST(req(body()))
     const rec = rows.find((r) => r.id === res.headers.get('X-Year-Report-Id'))!
     expect(rec.status).toBe('completed')
-    expect(rec.content).toBe(llm.text.trim())
-    expect(wallet.refunds).toEqual([])
-  })
-
-  it('raw fallback still blocks dates that are not in the facts → rewritten once', async () => {
-    llm.text = '# A year\n\nSomething happens on BADDATE.'
-    const res = await POST(req(body()))
-    const rec = rows.find((r) => r.id === res.headers.get('X-Year-Report-Id'))!
-    expect(retryLlm).toHaveBeenCalledTimes(1)
-    expect(rec.status).toBe('completed')
-    expect(JSON.parse(rec.content).text.title).toBe('Fixed Hands, Open Door')
+    const env = JSON.parse(rec.content)
+    expect(env).toMatchObject({ v: 3, schemaVersion: 'year-calendar-v3', fallbacks: ['*'] })
+    expect(env.text.stretches.map((x: { ref: string }) => x.ref)).toEqual(
+      env.calendar.stretches.map((x: { ref: string }) => x.ref)
+    )
+    expect(rec.content).not.toContain('Still not JSON')
+    expect(wallet.consumes).toEqual([PRICE])
     expect(wallet.refunds).toEqual([])
   })
 })

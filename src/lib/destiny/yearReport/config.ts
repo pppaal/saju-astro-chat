@@ -31,18 +31,16 @@ export function isYearReportEnabled(
 }
 
 /**
- * 리포트 분량 — 프롬프트와 구매 버튼 문구가 같은 숫자를 읽는다(EN 단어 · KO 공백 제외 글자).
- * v2(계절 네 장 + 주요 날짜 + 다섯 영역, 필드마다 글자 상한)는 v1 보다 짧고 촘촘하다 —
- * 필드 상한(reportSchema.REPORT_LIMITS)을 다 채우면 약 2,100단어라 이 띠가 그 안에 든다.
+ * 리포트 분량 — v3 "Your 2027 Calendar" 의 본문 길(머리 한 줄 · 세 문장 · 서명 · 구간 카드 · your call ·
+ * 동그라미 칠 날 · 맺음) 상한. 프롬프트 · 검사(validate.YEAR_CALENDAR_MAIN_CAP) · 구매 버튼 문구가 같은
+ * 숫자를 읽는다(EN 단어 · KO 공백 제외 글자). 달마다 한 줄 · why 는 이 밖이다.
  */
 export const YEAR_REPORT_LENGTH = {
-  en: { min: 1300, max: 1600, unit: 'words' },
-  ko: { min: 3300, max: 4000, unit: 'chars' },
+  en: { max: 400, unit: 'words' },
+  ko: { max: 1100, unit: 'chars' },
 } as const
 
-/** '1,300–1,600' / '3,300~4,000' — 숫자만(단위는 호출자가 붙인다). */
+/** '400' / '1,100' — 숫자만(단위는 호출자가 붙인다). */
 export function yearReportLengthLabel(lang: 'ko' | 'en'): string {
-  const L = YEAR_REPORT_LENGTH[lang]
-  const f = (n: number) => n.toLocaleString('en-US')
-  return lang === 'ko' ? `${f(L.min)}~${f(L.max)}` : `${f(L.min)}–${f(L.max)}`
+  return YEAR_REPORT_LENGTH[lang].max.toLocaleString('en-US')
 }
