@@ -10,7 +10,12 @@ import styles from './Chat.module.css'
 import { type TarotResultSummary } from './InlineTarotModal'
 import { CHAT_I18N } from './chat-i18n'
 import { generateMessageId } from './chat-utils'
-import { lastTurnSources, type ChatProps, type DestinySources } from './chat-types'
+import {
+  lastTurnSources,
+  NO_CHART_SOURCES,
+  type ChatProps,
+  type DestinySources,
+} from './chat-types'
 import type { Message } from './chat-constants'
 import { loadPendingChat } from '@/lib/chat/pendingChat'
 import { useChatSession } from './hooks/useChatSession'
@@ -388,6 +393,8 @@ ${result.overallMessage}${result.guidance ? `\n\n**\uC870\uC5B8:** ${result.guid
         role: 'assistant',
         content: tarotMessage,
         id: generateMessageId('assistant'),
+        // 타로 결과 요약은 사주·점성 데이터를 안 쓴다 — 사주만/점성만 답변에서도 가려지지 않게.
+        sources: { ...NO_CHART_SOURCES },
       },
     ])
   }

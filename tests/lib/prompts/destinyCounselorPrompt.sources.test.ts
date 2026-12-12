@@ -154,7 +154,7 @@ const PLAIN_RULES: Record<PromptLang, (string | RegExp)[]> = {
     'short paragraphs of 2-4 sentences',
     'At most *ONE* technical term per paragraph, and explain it in plain words *right after* it',
     'No stacked jargon',
-    'rather than invented code names',
+    'No invented code names',
     'Keep concrete dates when timing matters, written the way people say them',
     'about 120-220 words',
     'a wall of qualifiers is not',
@@ -191,6 +191,31 @@ const GLOSS_EXAMPLE: Record<string, Record<PromptLang, string>> = {
   },
 }
 
+// 예전 밀도 규칙 — 160a9c2c7 의 destinyCounselorPrompt.ts 에서 그대로 옮겨 둔 원문(근거 가드·깊이 규칙·
+// 용어 블록 머리). '사라졌다' 검사가 헛돌지 않게, 찾는 문구가 이 원문에 실제로 있는지 먼저 본다.
+const OLD_DENSITY_RULES: Record<PromptLang, string> = {
+  en: [
+    `- Every concrete claim (timing, event, strength, warning) must *name the specific data line* it traces to (day master / ten gods / daeun·sewoon / transit / aspect / house, etc.) — not a vague "the chart says" but *which signal* (in plain language, yet unmistakably that signal). If you can't cite it, drop the sentence. "Be firm" means *grounded* certainty, not *invented* certainty.`,
+    `- Match depth to the weight of the question. Greetings / small talk / one-line factual asks ("what's my day master?") stay short (1-3 sentences). For any real question (career, relationships, money, health, timing, temperament, worries), do NOT cut it short — answer *in concrete detail*: pick *2-3 chart signals* relevant to that question and unpack *each* by pointing at the actual data line (day master / five elements / ten gods / daeun·sewoon·iljin / transit / aspect / house), one layer deeper.`,
+    `★ Terms — don't ban them entirely. *Weave 1-3 well-known concepts in, each paired with its plain meaning in the same breath* (a saju/astro reading needs that depth/credibility). Never dump them raw or list them:`,
+  ].join('\n'),
+  ko: [
+    `- 모든 구체적 주장(시기·사건·강점·경고)은 차트의 *한 데이터 라인*(일간/십성/대운·세운/트랜짓/각/하우스 등)을 *실제로 짚어* 근거를 댄다 — 막연히 "차트상" 이 아니라 *어떤 신호* 인지 명시한다(일상어로 풀되 그 신호가 뭔지 분명히). 못 대면 그 문장 빼라.`,
+    `- 답의 깊이는 질문 무게에 맞춘다. 인사·잡담·단순 사실 1줄 질문("내 일간 뭐야?")엔 짧게(1~3문장). 그 외 실질 질문(진로·관계·재물·건강·시기·성향·고민 등)엔 짧게 끊지 말고 *자세하고 구체적으로* 답한다: 그 질문에 관련된 차트 신호를 *2~3개 골라 각각* 실제 데이터 라인(일간·오행·십성·대운·세운·일진/트랜짓·각·하우스)을 짚어가며 한 겹 더 깊이 풀어라.`,
+    `★ 용어 — 완전 배제 X. *잘 알려진 개념 1~3개를 쉬운 뜻과 한 호흡에 녹여* 쓴다 (사주·점성 읽기다운 깊이·신뢰감을 위해). 단, 날것으로 던지거나 줄줄이 나열은 X:`,
+  ].join('\n'),
+}
+const OLD_DENSITY_PHRASES: Record<PromptLang, string[]> = {
+  en: [
+    'pick *2-3 chart signals*',
+    'do NOT cut it short',
+    'needs that depth/credibility',
+    'name the specific data line',
+    "If you can't cite it, drop the sentence",
+  ],
+  ko: ['2~3개 골라', '짧게 끊지 말고', '깊이·신뢰감', '실제로 짚어'],
+}
+
 describe('destiny counselor prompt — plain-language rules in every mode', () => {
   for (const [name, sources] of MODES) {
     for (const lang of LANGS) {
@@ -215,17 +240,11 @@ describe('destiny counselor prompt — plain-language rules in every mode', () =
 
       it(`${name} ${lang}: the old density rules are gone`, () => {
         const prompt = buildDestinyCounselorPrompt(lang, sources)
-        const gone =
-          lang === 'en'
-            ? [
-                'pick *2-3 chart signals*',
-                'do NOT cut it short',
-                'needs that depth/credibility',
-                'name the specific data line',
-                "if you can't cite it, drop the sentence",
-              ]
-            : ['신호 2~3개', '짧게 끊지 말 것', '깊이·신뢰도가 필요', '데이터 줄 이름을 대라']
-        for (const s of gone) expect(prompt).not.toContain(s)
+        for (const s of OLD_DENSITY_PHRASES[lang]) {
+          // 문구가 옛 원문에 실제로 있어야 '사라졌다'가 의미가 있다(오타·대소문자 어긋남 방지).
+          expect(OLD_DENSITY_RULES[lang]).toContain(s)
+          expect(prompt).not.toContain(s)
+        }
       })
 
       it(`${name} ${lang}: safety rules are unchanged`, () => {
@@ -252,4 +271,61 @@ describe('destiny counselor prompt — plain-language rules in every mode', () =
       })
     }
   }
+})
+
+// 서로 어긋나던 규칙 — 천간 규칙은 한자를 '그대로' 쓰라 하고 날것 출력 금지 목록은 한자를 막았다.
+// 별명 대신 '진짜 용어'를 쓰라 했지만 진짜 십성 이름은 금지 목록에 있었다(쓸 이름이 없었다).
+describe('destiny counselor prompt — rules no longer contradict the never-output list', () => {
+  it.each(LANGS)('%s: the stem rule keeps CJK out of the answer', (lang) => {
+    for (const sources of [BOTH, SAJU]) {
+      const prompt = buildDestinyCounselorPrompt(lang, sources)
+      if (lang === 'en') {
+        expect(prompt).toContain('"day_master: 庚 (yang Metal)"')
+        expect(prompt).toContain('never the character itself')
+        expect(prompt).not.toContain('copy them verbatim')
+      } else {
+        expect(prompt).toContain('일간: 庚경')
+        expect(prompt).toContain('답에는 한자를 쓰지 않는다')
+        expect(prompt).not.toContain('그대로 쓰고')
+      }
+    }
+  })
+
+  for (const [name, sources] of MODES) {
+    it.each(LANGS)(`${name} %s: banned terms get a describe-the-meaning path`, (lang) => {
+      const prompt = buildDestinyCounselorPrompt(lang, sources)
+      expect(prompt).toContain(
+        lang === 'en'
+          ? 'for a term on the never-output list below, just say what it means'
+          : '날것 출력 금지 목록의 용어면 이름 대신 그 뜻만'
+      )
+      expect(prompt).not.toContain('Use the real term with a short gloss rather than')
+      expect(prompt).not.toContain('진짜 용어 + 짧은 풀이가 낫다')
+    })
+  }
+})
+
+describe('destiny counselor prompt — both mode reads the day and the paragraphs from both sides', () => {
+  it.each(LANGS)(
+    '%s: the day/date rule pairs the day ganji with an astrology day signal',
+    (lang) => {
+      const both = buildDestinyCounselorPrompt(lang, BOTH)
+      const saju = buildDestinyCounselorPrompt(lang, SAJU)
+      const pair =
+        lang === 'en'
+          ? 'Pair it with one astrology signal for the same day — the Moon row marked (today)'
+          : '같은 날의 점성 신호도 하나 곁들인다 — (오늘) 표시된 달 행'
+      expect(both).toContain(pair)
+      expect(saju).not.toContain(pair)
+    }
+  )
+
+  it.each(LANGS)('%s: balance puts each system in its own paragraph', (lang) => {
+    const prompt = buildDestinyCounselorPrompt(lang, BOTH)
+    expect(prompt).toContain(
+      lang === 'en'
+        ? 'in its own paragraph so every paragraph keeps one term'
+        : '서로 다른 단락에 두어 단락당 용어 1개를 지킨다'
+    )
+  })
 })

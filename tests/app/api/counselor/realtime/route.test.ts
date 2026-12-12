@@ -687,8 +687,10 @@ describe('/api/counselor/realtime — astro-only data path and plain-language ru
     })
     expect(priorTurns.map((t) => t.role)).toEqual(['user', 'assistant'])
     expect(priorTurns[0].content).toBe('How is my year?')
-    expect(priorTurns[1].content).toContain('[Earlier answer hidden: it used Saju data')
+    expect(priorTurns[1].content).toContain('[Earlier answer not shown: it may draw on data')
     expect(JSON.stringify(priorTurns)).not.toContain('day master')
+    // 자리표시는 어느 시스템도 이름 대지 않는다 — 점성만 기록에 '사주' 낱말이 새지 않는다.
+    expect(JSON.stringify(priorTurns)).not.toMatch(/saju/i)
     expect(userPrompt).toContain('And my love life?')
   })
 
@@ -713,7 +715,7 @@ describe('/api/counselor/realtime — astro-only data path and plain-language ru
     const astro = await send({ sources: ASTRO_ONLY, messages: untagged })
     expect(astro.priorTurns).toHaveLength(2)
     expect(astro.priorTurns[0].content).toBe('How is my year?')
-    expect(astro.priorTurns[1].content).toContain('[Earlier answer hidden')
+    expect(astro.priorTurns[1].content).toContain('[Earlier answer not shown')
 
     mockStreamClaudeAsSSE.mockClear()
     const both = await send({ sources: { saju: true, astro: true }, messages: untagged })
@@ -721,5 +723,24 @@ describe('/api/counselor/realtime — astro-only data path and plain-language ru
       'How is my year?',
       'Your day master and Saturn both say...',
     ])
+  })
+
+  it('astro-only keeps a tagged tarot summary and drops an empty failed bubble instead of stubbing it', async () => {
+    const tarot = 'Tarot reading — The Star (upright): hope returns.'
+    const { priorTurns } = await send({
+      sources: ASTRO_ONLY,
+      messages: [
+        { role: 'user', content: 'Love?', sources: ASTRO_ONLY },
+        { role: 'assistant', content: 'Venus in your 7th house...', sources: ASTRO_ONLY },
+        { role: 'assistant', content: tarot, sources: { saju: false, astro: false } },
+        { role: 'user', content: 'And work?', sources: ASTRO_ONLY },
+        { role: 'assistant', content: '', sources: ASTRO_ONLY },
+        { role: 'user', content: 'And work, again?', sources: ASTRO_ONLY },
+      ],
+    })
+    const all = JSON.stringify(priorTurns)
+    expect(all).toContain(tarot)
+    expect(all).not.toContain('Earlier answer not shown')
+    expect(priorTurns.map((t) => t.content)).toContain('And work?')
   })
 })

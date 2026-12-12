@@ -12,6 +12,13 @@ export interface DestinySources {
 }
 
 /**
+ * 차트 데이터를 쓰지 않은 답(인라인 타로 결과 요약 등)에 다는 태그. 서버는 이 턴을 어떤 범위(사주만/
+ * 점성만)에서도 그대로 재생한다 — 태그가 없으면 '둘 다'로 읽혀 단일 소스 답변에서 가려졌다
+ * (scopePriorTurns). 배지도 달리지 않고(singleSourceOf), 재개 범위 복원에서도 건너뛴다(lastTurnSources).
+ */
+export const NO_CHART_SOURCES: DestinySources = { saju: false, astro: false }
+
+/**
  * 불러온 대화의 마지막 소스 태그 — 재개한 채팅을 그 대화가 쓰던 범위(사주만/점성만/둘 다)로
  * 이어 가게 한다. 예전엔 재개하면 늘 둘 다로 돌아가, 점성만으로 하던 대화가 갑자기 사주를 섞었다.
  * 태그가 하나도 없으면(옛 저장본) null — 호출부가 현재 선택을 그대로 둔다.

@@ -7,6 +7,8 @@
  * 꺼진 소스를 쓴 답변 본문만 결정적인 자리표시 한 줄로 바꾼다.
  */
 import { describe, it, expect } from 'vitest'
+import { normalizePriorTurns } from '@/lib/llm/claude'
+import { NO_CHART_SOURCES } from '@/components/destiny-map/chat-types'
 import {
   buildAgeLine,
   offScopeReplyStub,
@@ -24,6 +26,9 @@ type Turn = {
   content: string
   sources?: { saju: boolean; astro: boolean }
 }
+
+const STUB_EN = offScopeReplyStub('en')
+const STUB_KO = offScopeReplyStub('ko')
 
 const history: Turn[] = [
   { role: 'user', content: 'How is my year?', sources: BOTH },
@@ -62,16 +67,16 @@ describe('scopePriorTurns', () => {
     for (const [i, t] of out.entries()) {
       if (t.role === 'user') expect(t.content).toBe(history[i].content)
     }
-    expect(out[1].content).toBe(offScopeReplyStub(ASTRO, 'en'))
+    expect(out[1].content).toBe(STUB_EN)
     expect(out[3].content).toBe('Venus in your 7th house...') // 점성만 답은 그대로
-    expect(out[5].content).toBe(offScopeReplyStub(ASTRO, 'en'))
+    expect(out[5].content).toBe(STUB_EN)
     expect(out.map((t) => t.content).join('\n')).not.toMatch(/day master|wealth element/)
   })
 
   it('saju-only: hides answers that used astrology', () => {
     const out = scopePriorTurns(history, SAJU, 'ko')
-    expect(out[1].content).toBe(offScopeReplyStub(SAJU, 'ko'))
-    expect(out[3].content).toBe(offScopeReplyStub(SAJU, 'ko'))
+    expect(out[1].content).toBe(STUB_KO)
+    expect(out[3].content).toBe(STUB_KO)
     expect(out[5].content).toBe('Your wealth element...')
   })
 
@@ -83,13 +88,52 @@ describe('scopePriorTurns', () => {
       'And love?',
       'What about money?',
     ])
-    expect(
-      out
-        .filter((t) => t.role === 'assistant')
-        .every((t) => t.content === offScopeReplyStub(ASTRO, 'en'))
-    ).toBe(true)
+    expect(out.filter((t) => t.role === 'assistant').every((t) => t.content === STUB_EN)).toBe(true)
     // 둘 다면 태그 없는 턴도 그대로.
     expect(scopePriorTurns(untagged, BOTH, 'en')).toEqual(untagged)
+  })
+
+  // 인라인 타로 결과 요약은 차트 데이터를 안 쓴다 — 태그(NO_CHART_SOURCES)를 달면 어떤 범위에서도
+  // 그대로 재생된다. 예전엔 태그가 없어 '둘 다'로 읽혀 "사주 데이터를 쓴 답"이라는 거짓 자리표시로
+  // 바뀌었고, 클래리파이어 규칙이 이어 붙일 '지금까지의 리딩'이 사라졌다.
+  it('a tarot reading summary (no-chart tag) survives every scope', () => {
+    const tarot = '🃏 Tarot reading — The Star (upright): hope returns.'
+    const withTarot: Turn[] = [
+      { role: 'user', content: 'Love?', sources: ASTRO },
+      { role: 'assistant', content: 'Venus in your 7th house...', sources: ASTRO },
+      { role: 'assistant', content: tarot, sources: { ...NO_CHART_SOURCES } },
+    ]
+    for (const scope of [ASTRO, SAJU, BOTH]) {
+      expect(scopePriorTurns(withTarot, scope, 'en')[2].content).toBe(tarot)
+    }
+    // 정규화 뒤에도 타로 요약이 원문 그대로 앞 답에 이어진다(자리표시 없음).
+    const merged = normalizePriorTurns(
+      scopePriorTurns(withTarot, ASTRO, 'en') as { role: 'user' | 'assistant'; content: string }[]
+    )
+    expect(merged).toHaveLength(2)
+    expect(merged[1].content).toBe(`Venus in your 7th house...\n\n${tarot}`)
+    expect(merged[1].content).not.toContain(STUB_EN)
+  })
+
+  // 첫 토큰 전에 실패한 턴은 빈 말풍선을 남긴다 — 자리표시로 채우면 normalizePriorTurns 가 못 버리고
+  // 앞 답에 합쳐 버린다. 빈 답은 그대로 두어 정규화가 버리게 한다.
+  it('an empty (failed) assistant bubble is left empty so normalization drops it', () => {
+    const withEmpty: Turn[] = [
+      { role: 'user', content: 'Love?', sources: ASTRO },
+      { role: 'assistant', content: 'Venus in your 7th house...', sources: ASTRO },
+      { role: 'user', content: 'And work?', sources: ASTRO },
+      { role: 'assistant', content: '   ' },
+    ]
+    const scoped = scopePriorTurns(withEmpty, ASTRO, 'en')
+    expect(scoped[3].content).toBe('   ')
+    const normalized = normalizePriorTurns(
+      scoped as { role: 'user' | 'assistant'; content: string }[]
+    )
+    expect(normalized.map((t) => t.content)).toEqual([
+      'Love?',
+      'Venus in your 7th house...',
+      'And work?',
+    ])
   })
 
   it('does not mutate its input', () => {
@@ -100,13 +144,16 @@ describe('scopePriorTurns', () => {
 })
 
 describe('offScopeReplyStub', () => {
-  it('names the switched-off system (ko/en pair), deterministic', () => {
-    expect(offScopeReplyStub(ASTRO, 'en')).toContain('used Saju data')
-    expect(offScopeReplyStub(SAJU, 'en')).toContain('used astrology data')
-    expect(offScopeReplyStub(ASTRO, 'ko')).toContain('꺼 둔 사주 데이터')
-    expect(offScopeReplyStub(SAJU, 'ko')).toContain('꺼 둔 점성 데이터')
-    expect(offScopeReplyStub(ASTRO, 'en')).toBe(offScopeReplyStub(ASTRO, 'en'))
-    expect(offScopeReplyStub(ASTRO, 'en')).not.toMatch(/[가-힣]/)
+  // 어느 시스템도 이름 대지 않는다 — 태그 없는 옛 답(무엇을 썼는지 모름)에도 거짓이 아니고, 점성만
+  // 대화 기록에 '사주' 낱말이 새지 않는다(사주만도 같다).
+  it('is neutral about which system the hidden answer used (ko/en pair), deterministic', () => {
+    expect(STUB_EN).toBe(
+      "[Earlier answer not shown: it may draw on data that is switched off for this answer. The user's questions above still show what we talked about.]"
+    )
+    expect(STUB_EN).not.toMatch(/saju|astrolog|[가-힣]/i)
+    expect(STUB_KO).toContain('꺼 둔 자료')
+    expect(STUB_KO).not.toMatch(/사주|점성/)
+    expect(offScopeReplyStub('en')).toBe(STUB_EN)
   })
 })
 

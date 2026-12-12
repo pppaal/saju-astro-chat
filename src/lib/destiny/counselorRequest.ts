@@ -151,7 +151,11 @@ export function buildAgeLine(age: number, sources: DestinySources, lang: Counsel
     : `[오늘 기준 만나이] ${age}세 (한국 ${age + 1}세) — 현재 나이 앵커로 사용${sources.saju ? ', 대운 시작 나이와 혼동 금지' : ''}.`
 }
 
-/** 한 턴에 기록된 소스 태그(클라가 매 턴 싣는다). 태그 없는 옛 턴은 '둘 다'로 본다(보수적). */
+/**
+ * 한 턴에 기록된 소스 태그(클라가 매 턴 싣는다). 태그 없는 옛 턴은 '둘 다'로 본다(보수적).
+ * {saju:false, astro:false} 는 "차트 데이터를 안 쓴 턴" — 인라인 타로 결과 요약처럼 사주·점성 어느
+ * 쪽도 쓰지 않은 답이라 어떤 범위에서도 그대로 재생된다(클라 태그: chat-types 의 NO_CHART_SOURCES).
+ */
 export type TurnSources = { saju?: boolean; astro?: boolean } | undefined
 
 /** 이 과거 턴이 *지금 꺼진* 소스를 썼는가 — 태그 없으면 둘 다 썼다고 본다. */
@@ -162,23 +166,28 @@ export function turnUsedOffSource(turn: TurnSources, sources: DestinySources): b
 }
 
 /**
- * 꺼진 소스를 쓴 과거 *답변* 자리에 넣는 한 줄(ko/en 짝). 그 답변 본문엔 지금 꺼진 시스템의 말이
- * 섞여 있어, 그대로 재생하면 모델이 이어 간다(프롬프트로 "무시해"는 새어 나왔다). 예전엔 전환
+ * 꺼진 소스를 썼을 수 있는 과거 *답변* 자리에 넣는 한 줄(ko/en 짝). 그 답변 본문엔 지금 꺼진 시스템의
+ * 말이 섞여 있어, 그대로 재생하면 모델이 이어 간다(프롬프트로 "무시해"는 새어 나왔다). 예전엔 전환
  * 지점 이전 턴을 질문까지 통째로 버려, 둘 다→점성만 전환이나 세션 재개(저장본에 태그가 없던
  * 시절) 뒤 모델이 대화를 전혀 못 보고 차갑게 답했다. 이제 질문은 그대로 두고 답변 본문만 가린다.
+ *
+ * 문구는 어느 시스템도 이름 대지 않는다 — 태그 없는 옛 답(무엇을 썼는지 모름)에도 거짓이 되지 않고,
+ * 점성만 대화 기록에 '사주' 낱말이 새지 않는다(반대도 같다).
  */
-export function offScopeReplyStub(sources: DestinySources, lang: CounselorLang): string {
-  const offSaju = !sources.saju
+export function offScopeReplyStub(lang: CounselorLang): string {
   if (lang === 'en') {
-    return `[Earlier answer hidden: it used ${offSaju ? 'Saju' : 'astrology'} data, which is switched off for this answer. The user's questions above still show what we talked about.]`
+    return `[Earlier answer not shown: it may draw on data that is switched off for this answer. The user's questions above still show what we talked about.]`
   }
-  return `[이전 답변 생략: 지금은 꺼 둔 ${offSaju ? '사주' : '점성'} 데이터를 쓴 답이라 여기엔 싣지 않는다. 위의 사용자 질문으로 대화 흐름은 이어 간다.]`
+  return `[이전 답변 생략: 이번 답변에선 꺼 둔 자료를 썼을 수 있어 여기엔 싣지 않는다. 위의 사용자 질문으로 대화 흐름은 이어 간다.]`
 }
 
 /**
  * 과거 턴을 이번 답변 범위에 맞춘다 — 사용자 질문은 늘 그대로, 지금 꺼진 소스를 쓴 assistant 답변만
  * offScopeReplyStub 로 바꾼다. 둘 다 켜져 있으면 바뀌는 턴이 없다(바이트 동일). 턴 수·순서·역할은
  * 그대로라 user/assistant 교대가 깨지지 않고, 자리표시 문구가 결정적이라 프롬프트 캐시도 유지된다.
+ *  - 차트 데이터를 안 쓴 턴({saju:false, astro:false} — 인라인 타로 결과 요약)은 그대로 둔다.
+ *  - 내용이 빈 답(첫 토큰 전에 실패한 턴의 빈 말풍선)은 자리표시로 채우지 않는다 — 그대로 두어야
+ *    normalizePriorTurns 가 버린다(채우면 앞 답에 자리표시가 붙어 합쳐진다).
  */
 export function scopePriorTurns<T extends { role: string; content: string; sources?: TurnSources }>(
   prior: readonly T[],
@@ -186,8 +195,11 @@ export function scopePriorTurns<T extends { role: string; content: string; sourc
   lang: CounselorLang
 ): T[] {
   return prior.map((m) =>
-    m.role === 'assistant' && turnUsedOffSource(m.sources, sources)
-      ? { ...m, content: offScopeReplyStub(sources, lang) }
+    m.role === 'assistant' &&
+    typeof m.content === 'string' &&
+    m.content.trim() !== '' &&
+    turnUsedOffSource(m.sources, sources)
+      ? { ...m, content: offScopeReplyStub(lang) }
       : m
   )
 }

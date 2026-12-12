@@ -93,16 +93,13 @@ export default function CounselorPage() {
     if (!saju && !astro) return { saju: true, astro: true }
     return { saju, astro }
   }, [sp])
-  // 사용자가 지금 고른 소스 — URL 값으로 시작해 Chat 의 선택 칩(또는 불러온 대화의 범위 복원)을
-  // 따라간다. 사람 전환·내 정보 수정·새 채팅으로 Chat 이 다시 마운트돼도 이 값으로 시작하고,
-  // 사람 전환 URL 에도 실어 보낸다. 예전엔 그때마다 URL 기본값(둘 다)으로 돌아갔다.
+  // 사용자가 지금 고른 소스 — URL 값은 *첫 마운트의 초기값으로만* 쓰고, 그 뒤엔 Chat 의 선택 칩
+  // (또는 불러온 대화의 범위 복원)만 따라간다. 사람 전환·내 정보 수정·새 채팅으로 Chat 이 다시
+  // 마운트돼도 이 값으로 시작하고, 사람 전환 URL 에도 실어 보낸다. 예전엔 그때마다 URL 기본값
+  // (둘 다)으로 돌아갔다. URL 을 다시 따라가지 않는 이유: 사이드바의 과거 채팅 링크
+  // (?session=<id>)·뒤로 가기는 saju=0/astro=0 을 떨어뜨리는데, Chat 은 initialSources 를 마운트
+  // 때만 읽어 칩은 그대로인 채 이 값만 '둘 다'로 바뀌었고, 다음 새 채팅이 몰래 둘 다로 시작했다.
   const [chosenSources, setChosenSources] = useState(initialSources)
-  // URL 의 saju/astro 가 바뀌면(뒤로 가기·다른 진입) 그 값을 따른다 — 원시값 의존이라 같은 값이면 안 돈다.
-  const urlSaju = initialSources.saju
-  const urlAstro = initialSources.astro
-  useEffect(() => {
-    setChosenSources({ saju: urlSaju, astro: urlAstro })
-  }, [urlSaju, urlAstro])
 
   const { chartData, userContext, parsedParams, profileLoading } =
     useCounselorData(counselorSearchParams)
