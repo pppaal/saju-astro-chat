@@ -127,6 +127,15 @@ describe('vercel.json crons — social schedules', () => {
   })
 })
 
+describe('vercel.json crons — year report settle', () => {
+  // 신년 리포트 멈춘 시도 정리(실패 + 1회 환불) — 탭을 닫고 돌아오지 않는 사람도 하루 안에 환불.
+  it('year-report-settle: 4×/day, every 6 hours at :50', () => {
+    expect(schedulesFor('/api/cron/year-report-settle')).toEqual(
+      ['50 0 * * *', '50 6 * * *', '50 12 * * *', '50 18 * * *'].sort()
+    )
+  })
+})
+
 describe('vercel.json crons — push schedules (US audience)', () => {
   // 영어 전용·미국 대상 — 운세·큰 날 푸시는 미국 동부 아침(13:00/13:10 UTC = 8–9am ET),
   // 윈백은 미국 낮(17:00 UTC = 12–1pm ET). 예전 22:00/22:10/04:00 UTC 는 한국 시간 기준이었다.

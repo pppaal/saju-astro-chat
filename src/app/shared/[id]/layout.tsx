@@ -40,6 +40,7 @@ export async function generateMetadata({
     personality: 'Personality Analysis',
     persona: 'Personality Analysis',
     icp: 'ICP Analysis',
+    'year-report': '2027 Year Report',
   }
   const koTypeLabel: Record<string, string> = {
     saju: '사주 분석',
@@ -49,6 +50,7 @@ export async function generateMetadata({
     personality: '성격 분석',
     persona: '성격 분석',
     icp: 'ICP 분석',
+    'year-report': '2027 신년 리포트',
   }
 
   const enType = (resultType && enTypeLabel[resultType]) || 'Shared Reading'
@@ -57,7 +59,9 @@ export async function generateMetadata({
   const enTitle = resultTitle
     ? `${resultTitle} — Shared ${enType}`
     : `Shared ${enType} from DestinyPal`
-  const koTitle = resultTitle ? `${resultTitle} — 공유된 ${koType}` : `DestinyPal에서 공유된 ${koType}`
+  const koTitle = resultTitle
+    ? `${resultTitle} — 공유된 ${koType}`
+    : `DestinyPal에서 공유된 ${koType}`
 
   return {
     ...generateLocalizedMetadata(
@@ -72,7 +76,7 @@ export async function generateMetadata({
         },
         canonicalUrl: `${baseUrl}/shared/${id}`,
       },
-      locale,
+      locale
     ),
     // 1회성 공유 콘텐츠는 search index 제외 — 공유 링크가 검색 결과에 노출되는 건
     // 프라이버시 + SEO 양쪽 모두 부적절.

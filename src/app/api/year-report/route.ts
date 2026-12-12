@@ -1,0 +1,397 @@
+/**
+ * POST /api/year-report — 2027 丁未(Fire Goat) 신년 리포트 1회 구매·생성.
+ *
+ * 판매 플래그(YEAR_REPORT_2027, 기본 켜짐) 를 off 로 끄면 → 무조건 404(미들웨어보다 먼저). 이미 산 리포트 보기·환불
+ * 정리는 플래그와 무관하다(/year-report/[id] · /api/cron/year-report-settle).
+ * 보호: withApiMiddleware(CSRF · 로그인 필수 · 사용자 rate limit, Redis 장애 시 fail-closed ·
+ * 본문 8KB) + zod 검증.
+ *
+ * 돈 흐름(운명 상담사 realtime 과 같은 순서 — claim 먼저, 차감은 원자적, 실패 시 환불 + 해제):
+ *   0) 같은 사용자의 같은 출생 입력으로 완성된 2027 리포트가 있으면 → 그 id 를 돌려준다(과금 0).
+ *   1) x-idempotency-key(필수) 를 (사용자 + 입력 태그)로 scope 해 claim() — create-as-lock.
+ *      선점 실패(같은 키 재시도) → 그 키의 리포트 id, 없으면 같은 입력의 진행 중 리포트 id 를
+ *      돌려준다(과금 0). 둘 다 없으면 409(클라는 키를 버리고 새 키로 다시 누른다).
+ *   2) 선점 성공이어도 같은 키의 행이 이미 있으면(6h claim 만료 뒤 재시도) → 그 id(과금 0).
+ *      같은 입력으로 다른 키가 생성 중이면 → 그 id(과금 0).
+ *   3) 잔액 프리체크(402) → 엔진 사실 계산(실패해도 과금 전) → 행 생성(pending) →
+ *      consumeCredits(트랜잭션 원자 차감) → generating.
+ *      행 생성이 입력 잠금이다: (userId, year, inputHash) 부분 unique 라 다른 탭·다른 키가 같은
+ *      입력으로 동시에 들어와도 두 번째 createPending 은 P2002 → 첫 시도 id 를 돌려준다(과금 0).
+ *   4) Claude 스트리밍(SSE, 사용자가 진행을 본다). 엔진 달력(calendarModel — 과금 전에 계산)의 ref
+ *      마다 모델이 글을 붙인 JSON 한 개(reportSchema v3)를 쓴다. 끝나면 judgeYearReportDraft 가
+ *      판정한다: 필드마다 결정론 검사(쉬운 말 · 그 ref 의 엔진 날짜만 · 결 · 길이 · 겁주기/조언 …)를
+ *      하고, 걸린 필드만 템플릿으로 바꿔 v3 봉투({v:3, schemaVersion, cross, calendar, text, …})로
+ *      저장(completed). JSON 이 아니거나 걸린 필드가 많으면 한 번 다시 쓰게 하고(비스트리밍), 다시
+ *      쓴 초안은 언제나 저장한다(그래도 JSON 이 아니면 글 전체가 템플릿 — 엔진 달력은 그대로).
+ *      다시 쓰기 호출 자체가 실패하면(오류 · 시간 초과 · 잘림) 실패 + 환불.
+ *      연결이 끊겨도 끝까지 생성해 저장한다(keepGeneratingOnDisconnect).
+ *   5) 어느 단계든 차감 뒤 실패(빈 응답 · 잘린 응답 · 저장 실패 · 스트림 전 예외) →
+ *      refundCreditsOnce(키 = 행 id) 한 번 + 행 failed(키 해제) + claim release.
+ *      서버 함수가 생성 도중 죽은 시도는 settleStaleYearReports(크론 · 보기 페이지 · 다음 요청)가
+ *      같은 방식으로 정리한다.
+ *
+ * 응답: 새로 생성하면 SSE(`data: {content, done}`) + 헤더 X-Year-Report-Id. 과금 없이 기존 리포트를
+ * 돌려줄 땐 JSON { reportId, status, charged: false }.
+ */
+import { NextRequest, NextResponse } from 'next/server'
+import { withApiMiddleware, createAuthenticatedGuard, type ApiContext } from '@/lib/api/middleware'
+import { createIdempotencyStore, idemContentTag } from '@/lib/api/idempotency'
+import { canUseCredits, consumeCredits } from '@/lib/credits/creditService'
+import { streamClaudeAsSSE } from '@/lib/llm/claudeSSE'
+import { callClaude, isClaudeAvailable } from '@/lib/llm/claude'
+import { logger } from '@/lib/logger'
+import { enabledLocale } from '@/i18n/localeSwitch'
+import {
+  isYearReportEnabled,
+  YEAR_REPORT_PRICE_CREDITS,
+  YEAR_REPORT_TARGET_YEAR,
+} from '@/lib/destiny/yearReport/config'
+import { buildYearReportFacts } from '@/lib/destiny/yearReport/facts'
+import { formatYearReportFacts } from '@/lib/destiny/yearReport/format'
+import { buildCrossTimeline } from '@/lib/destiny/yearReport/crossTimeline'
+import { buildYearCalendar } from '@/lib/destiny/yearReport/calendarModel'
+import { formatYearCalendarForWriter } from '@/lib/destiny/yearReport/calendarFormat'
+import {
+  judgeYearReportDraft,
+  type YearReportDraftVerdict,
+  type YearReportOutputContext,
+} from '@/lib/destiny/yearReport/reportSchema'
+import { normalizeYearReportInput, yearReportRequestSchema } from '@/lib/destiny/yearReport/input'
+import {
+  createPending,
+  deletePending,
+  findByIdempotencyKey,
+  findCompletedForInput,
+  findInFlightForInput,
+  hashIdempotencyKey,
+  markCompleted,
+  markGenerating,
+} from '@/lib/destiny/yearReport/store'
+import {
+  failYearReportAttempt,
+  settleStaleYearReports,
+  YEAR_REPORT_API_ROUTE,
+  type YearReportFailReason,
+} from '@/lib/destiny/yearReport/service'
+import {
+  buildYearReportSystemPrompt,
+  buildYearReportUserPrompt,
+} from '@/lib/prompts/yearReportPrompt'
+
+export const dynamic = 'force-dynamic'
+export const runtime = 'nodejs'
+// 엔진 ref 마다 글을 붙인 JSON 한 편 스트리밍 + (검사에 걸리면) 비스트리밍 재작성 1회 여유. 이보다 오래 걸려 함수가
+// 죽으면 콜백이 돌지 않으므로 settleStaleYearReports(15분 뒤, 크론·보기 페이지)가 실패 처리·환불한다.
+export const maxDuration = 300
+
+// 키 scope = 라우트 + 사용자 + 헤더 키 + 입력 태그 → 같은 키를 다른 출생 입력에 재사용해 공짜로
+// 받는 free-replay 를 막는다.
+const idemStore = createIdempotencyStore('year-report')
+
+const RATE_LIMIT_PER_MIN = 6
+/** 검사에 걸린 초안을 다시 쓰는 비스트리밍 호출 한도(ms) — maxDuration 안에 끝나게. */
+const RETRY_TIMEOUT_MS = 150_000
+
+type Json = Record<string, unknown>
+const json = (body: Json, status = 200) => NextResponse.json(body, { status })
+
+async function handler(req: NextRequest, context: ApiContext): Promise<Response> {
+  const userId = context.userId
+  if (!userId) return json({ error: 'not_authenticated' }, 401)
+  const now = new Date()
+
+  let raw: unknown
+  try {
+    raw = await req.json()
+  } catch {
+    return json({ error: 'invalid_json' }, 400)
+  }
+  const parsed = yearReportRequestSchema.safeParse(raw)
+  if (!parsed.success) {
+    return json(
+      {
+        error: 'validation_failed',
+        details: parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
+      },
+      422
+    )
+  }
+  const lang = enabledLocale(context.locale)
+  const input = normalizeYearReportInput(
+    parsed.data.birth,
+    parsed.data.userTimezone,
+    YEAR_REPORT_TARGET_YEAR
+  )
+
+  // 0) 이미 산 리포트 — 다시 과금하지 않는다.
+  const done = await findCompletedForInput(userId, YEAR_REPORT_TARGET_YEAR, input.inputHash)
+  if (done) return json({ reportId: done.id, status: 'completed', charged: false })
+
+  // 1) 멱등 키 선점.
+  const scopedKey = idemStore.keyFor(req, `user:${userId}`, idemContentTag(input.inputHash))
+  if (!scopedKey) return json({ error: 'idempotency_key_required' }, 400)
+  const keyHash = hashIdempotencyKey(scopedKey)
+  const claimed = await idemStore.claim(scopedKey)
+  if (!claimed) {
+    const prior = await findByIdempotencyKey(keyHash)
+    if (prior) {
+      return json({ reportId: prior.id, status: prior.status, charged: false, replay: true })
+    }
+    // 그 키의 행이 없다 — 첫 요청이 아직 행을 만들기 전이거나, 그 시도가 정리돼 키가 풀렸다
+    // (claim 은 6h 남는다). 같은 입력의 진행 중 리포트가 있으면 그걸 돌려준다.
+    const live = await findInFlightForInput(userId, YEAR_REPORT_TARGET_YEAR, input.inputHash)
+    if (live) return json({ reportId: live.id, status: live.status, charged: false })
+    // 잠시 뒤 다시 — 클라는 이 키를 버리고 새 키로 시도한다(입력 잠금이 이중 차감을 막는다).
+    return json({ error: 'in_progress' }, 409)
+  }
+
+  // 여기부터 선점 소유. 차감까지 가지 않는 모든 길은 release 한다.
+  let reportId: string | null = null
+  let charged = 0
+  try {
+    // 2) 선점은 새로 됐지만 같은 키의 행이 이미 있다(6h claim 만료 뒤 같은 키 재시도) → 그 리포트.
+    const prior = await findByIdempotencyKey(keyHash)
+    if (prior) {
+      return json({ reportId: prior.id, status: prior.status, charged: false, replay: true })
+    }
+    // 같은 입력으로 다른 키가 생성 중(새 탭 등) → 그 리포트를 기다리게 한다. 오래 멈춘 시도는 먼저 정리.
+    await settleStaleYearReports(now, { userId, limit: 5 })
+    const inflight = await findInFlightForInput(userId, YEAR_REPORT_TARGET_YEAR, input.inputHash)
+    if (inflight) {
+      await idemStore.release(scopedKey)
+      return json({ reportId: inflight.id, status: inflight.status, charged: false })
+    }
+
+    // 모델 키가 없으면(설정 누락) 차감 전에 멈춘다.
+    if (!isClaudeAvailable()) {
+      await idemStore.release(scopedKey)
+      return json({ error: 'service_unavailable' }, 503)
+    }
+
+    // 3a) 잔액 프리체크 — 402 면 클라(apiFetch)가 크레딧 모달을 띄운다.
+    const credit = await canUseCredits(userId, 'reading', YEAR_REPORT_PRICE_CREDITS)
+    if (!credit.allowed) {
+      await idemStore.release(scopedKey)
+      return json(
+        {
+          error: 'insufficient_credits',
+          required: YEAR_REPORT_PRICE_CREDITS,
+          remaining: credit.remaining ?? 0,
+        },
+        402
+      )
+    }
+
+    // 3b) 엔진 사실 — 과금 전에 계산해 엔진 실패가 돈을 건드리지 않게.
+    const facts = await buildYearReportFacts(input.factsInput, {
+      now,
+      targetYear: YEAR_REPORT_TARGET_YEAR,
+    })
+    if (facts.degraded) {
+      // 점성 절반이 빠진 리포트를 유료로 팔지 않는다.
+      await idemStore.release(scopedKey)
+      return json({ error: 'engine_unavailable' }, 503)
+    }
+    // 두 시계 한 줄(사주 달 × 하늘) — 순수 계산, 역시 과금 전. 글쓴이 사실과 저장 봉투가 같은 값을 쓴다.
+    const cross = buildCrossTimeline(facts)
+    const factsText = formatYearReportFacts(facts, lang, cross)
+    // 엔진 달력(구간 · your call · 표시한 날 · 14달) — 순수 계산, 과금 전. 글쓴이 브리프 · 검사 · 저장 봉투가 같은 값.
+    const calendar = buildYearCalendar(cross, facts, cross.datesTz, now)
+    const calendarText = formatYearCalendarForWriter(calendar, lang)
+
+    // 3c) 행 생성 — idempotencyKey unique + 입력 잠금(부분 unique)이 DB 잠금.
+    const created = await createPending({
+      userId,
+      year: YEAR_REPORT_TARGET_YEAR,
+      inputHash: input.inputHash,
+      locale: lang,
+      birthSnapshot: input.snapshot,
+      idempotencyKeyHash: keyHash,
+    })
+    if ('duplicate' in created) {
+      const dup = await findByIdempotencyKey(keyHash)
+      if (dup) return json({ reportId: dup.id, status: dup.status, charged: false, replay: true })
+      // 같은 입력의 살아 있는 행(다른 탭·다른 키가 먼저 만들었다) — 이 요청은 차감하지 않는다.
+      await idemStore.release(scopedKey)
+      const live =
+        (await findCompletedForInput(userId, YEAR_REPORT_TARGET_YEAR, input.inputHash)) ??
+        (await findInFlightForInput(userId, YEAR_REPORT_TARGET_YEAR, input.inputHash))
+      if (live) return json({ reportId: live.id, status: live.status, charged: false })
+      return json({ error: 'in_progress' }, 409)
+    }
+    const rid = created.record.id
+    reportId = rid
+
+    // 3d) 차감 — 트랜잭션 원자 차감(기존 함수). 실패면 행을 지우고 해제.
+    let consumed: { success: boolean }
+    try {
+      consumed = await consumeCredits(userId, 'reading', YEAR_REPORT_PRICE_CREDITS, {
+        apiRoute: 'year-report',
+        activityRef: rid,
+      })
+    } catch (err) {
+      logger.warn('[year-report] credit deduction error', {
+        reportId: rid,
+        err: err instanceof Error ? err.message : String(err),
+      })
+      await deletePending(rid).catch(() => {})
+      await idemStore.release(scopedKey)
+      return json({ error: 'charge_failed' }, 503)
+    }
+    if (!consumed.success) {
+      await deletePending(rid).catch(() => {})
+      await idemStore.release(scopedKey)
+      return json(
+        { error: 'insufficient_credits', required: YEAR_REPORT_PRICE_CREDITS, remaining: 0 },
+        402
+      )
+    }
+    charged = YEAR_REPORT_PRICE_CREDITS
+    await markGenerating(rid, charged)
+
+    // 차감 뒤 실패의 단일 출구 — 환불 1회 + failed + claim 해제.
+    const fail = async (reason: YearReportFailReason) => {
+      await failYearReportAttempt({ id: rid, userId, charged }, reason, new Date())
+      await idemStore.release(scopedKey)
+    }
+
+    const systemPrompt = buildYearReportSystemPrompt(lang)
+    const userPrompt = buildYearReportUserPrompt(factsText, calendarText, lang)
+    const checkCtx: YearReportOutputContext = { lang, cross, calendar }
+    type StoreVerdict = Extract<YearReportDraftVerdict, { kind: 'store' }>
+
+    /** 검사에 걸린 초안 → 한 번 다시 쓰기(비스트리밍). 저장할 판정, 호출이 실패하면 null. */
+    const rewrite = async (draft: string, instruction: string): Promise<StoreVerdict | null> => {
+      try {
+        const r = await callClaude({
+          feature: 'year.report',
+          label: 'year.report.retry',
+          systemPrompt,
+          priorTurns: [
+            { role: 'user', content: userPrompt },
+            { role: 'assistant', content: draft },
+          ],
+          userPrompt: instruction,
+          maxTokens: 8000,
+          timeoutMs: RETRY_TIMEOUT_MS,
+          retryOnTransportError: false,
+        })
+        if (r.stopReason === 'max_tokens') return null
+        // 다시 쓴 초안은 언제나 저장한다(걸린 필드는 템플릿, JSON 이 아니면 글 전체가 템플릿).
+        const again = judgeYearReportDraft(r.text.trim(), checkCtx, { final: true })
+        logger.info('[year-report] rewrite checked', {
+          reportId: rid,
+          ok: again.kind === 'store',
+          ...(again.kind === 'store' ? { format: again.format } : {}),
+          ...again.summary,
+        })
+        return again.kind === 'store' ? again : null
+      } catch (err) {
+        logger.warn('[year-report] rewrite failed', {
+          reportId: rid,
+          err: err instanceof Error ? err.message : String(err),
+        })
+        return null
+      }
+    }
+
+    // 4) 스트리밍 생성.
+    return await streamClaudeAsSSE({
+      feature: 'year.report',
+      label: 'year.report',
+      systemPrompt,
+      userPrompt,
+      maxTokens: 8000,
+      enableContinuation: true,
+      // 사용자가 탭을 닫아도 끝까지 써서 저장한다 — 보기 페이지가 완성본을 보여 준다.
+      abortSignal: req.signal,
+      keepGeneratingOnDisconnect: true,
+      onComplete: async (full, meta) => {
+        if (meta?.incomplete) {
+          // 잘린 리포트는 값을 받은 완성본이 아니다 — 환불하고 다시 시도하게 한다.
+          await fail('incomplete')
+          return
+        }
+        const draft = full.trim()
+        const verdict = judgeYearReportDraft(draft, checkCtx)
+        let stored: StoreVerdict
+        if (verdict.kind === 'retry') {
+          // JSON 이 아니거나 걸린 필드가 많다 — 템플릿으로 메우기보다 한 번 다시 쓴다.
+          logger.warn('[year-report] draft failed the check — rewriting once', {
+            reportId: rid,
+            ...verdict.summary,
+          })
+          const fixed = await rewrite(draft, verdict.instruction)
+          if (!fixed) {
+            await fail('facts_check_failed')
+            return
+          }
+          stored = fixed
+        } else {
+          stored = verdict
+          if (Object.keys(verdict.summary).length)
+            logger.info('[year-report] draft notes', { reportId: rid, ...verdict.summary })
+        }
+        if (stored.format === 'template') {
+          // 다시 쓴 초안도 JSON 이 아니었다 — 엔진 달력 + 템플릿 글로 저장한다(산 사람이 빈손이 되지 않게).
+          logger.warn('[year-report] stored template text (model JSON was not valid)', {
+            reportId: rid,
+          })
+        } else if (stored.fallbacks.length) {
+          logger.info('[year-report] stored with template fields', {
+            reportId: rid,
+            fallbackFields: stored.fallbacks.length,
+          })
+        }
+        const text = stored.content
+        try {
+          const ok = await markCompleted(rid, text, new Date())
+          if (!ok) logger.warn('[year-report] completed after the attempt was settled', { rid })
+        } catch (err) {
+          logger.warn('[year-report] persist failed — retrying once', {
+            reportId: rid,
+            err: err instanceof Error ? err.message : String(err),
+          })
+          try {
+            await markCompleted(rid, text, new Date())
+          } catch {
+            await fail('persist_failed')
+          }
+        }
+      },
+      // 빈 응답·즉시 오류 — 아무것도 못 받았으니 환불.
+      onFailure: () => fail('empty_or_error'),
+      additionalHeaders: { 'X-Year-Report-Id': rid },
+    })
+  } catch (err) {
+    logger.error('[year-report] request failed', {
+      reportId,
+      charged,
+      err: err instanceof Error ? err.message : String(err),
+    })
+    if (reportId && charged > 0) {
+      await failYearReportAttempt({ id: reportId, userId, charged }, 'prestream_error', now)
+    } else if (reportId) {
+      await deletePending(reportId).catch(() => {})
+    }
+    await idemStore.release(scopedKey)
+    return json({ error: 'year_report_failed' }, 500)
+  }
+}
+
+const guarded = withApiMiddleware(handler, {
+  ...createAuthenticatedGuard({
+    route: YEAR_REPORT_API_ROUTE,
+    limit: RATE_LIMIT_PER_MIN,
+    windowSeconds: 60,
+    // Claude 장문 라우트 — Redis 장애가 Anthropic 비용 구멍이 되지 않게 막는다.
+    failClosed: true,
+  }),
+  maxBodyBytes: 8 * 1024,
+})
+
+export async function POST(req: NextRequest): Promise<Response> {
+  // 판매 플래그 꺼짐 = 이 라우트는 없다(인증·CSRF 보다 먼저, 존재 자체를 숨긴다).
+  if (!isYearReportEnabled()) return json({ error: 'not_found' }, 404)
+  return guarded(req)
+}

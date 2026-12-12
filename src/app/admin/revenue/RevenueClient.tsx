@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { useLatestRequest, isAbortError } from '../useLatestRequest'
+import YearReportPanel from './YearReportPanel'
 import PaymentsConfigCard from './PaymentsConfigCard'
 
 interface RevenueData {
@@ -385,6 +386,8 @@ export default function RevenueClient() {
               </ul>
             )}
           </section>
+
+          <YearReportPanel days={days} />
         </>
       ) : null}
 

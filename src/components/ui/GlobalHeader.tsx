@@ -36,7 +36,11 @@ function GlobalHeaderContent() {
   // 가진 몰입형 화면 — 글로벌 헤더의 "DestinyPal" 워드마크가 캘린더 토프바 위에
   // 겹쳐 뜨므로 /calendar* 에선 글로벌 헤더를 숨긴다.
   const isCalendarPage = Boolean(pathname && pathname.startsWith('/calendar'))
-  if (isMainPage || hasCustomPageHeader || isAdminPage || isCalendarPage) {
+  // "나의 2027 달력"(/2027 미리보기 · /year-report/[id])도 자체 상단 바(브랜드 · 나의 2027 · tz)를 가진다.
+  const isYearCalendarPage = Boolean(
+    pathname && (pathname === '/2027' || pathname.startsWith('/year-report/'))
+  )
+  if (isMainPage || hasCustomPageHeader || isAdminPage || isCalendarPage || isYearCalendarPage) {
     return null
   }
 

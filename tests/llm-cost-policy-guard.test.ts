@@ -66,6 +66,16 @@ describe('LLM 비용 정책 가드(=훅) — 모델 선택 분산 재발 방지'
     expect(resolveLlmPolicy('compatibility.counselor').model).toBe(COUNSELOR)
     // 무료 데일리 타로는 싼 모델 유지.
     expect(resolveLlmPolicy('tarot.daily').model).toBe(HAIKU)
+    // 유료 신년 리포트(1회 장문)는 운명 상담사와 같은 상담 모델.
+    expect(resolveLlmPolicy('year.report').model).toBe(COUNSELOR)
+  })
+
+  it('신년 리포트 정책: ~2,500단어 한 편이 한 요청 cap 안에 들어간다 (생각 끔)', () => {
+    const p = resolveLlmPolicy('year.report')
+    // 2,500 영어 단어 ≈ 3,300 토큰(+새 토크나이저 ~30%) — cap 이 그보다 넉넉해야 이어쓰기 없이 끝난다.
+    expect(p.maxOutputTokens).toBeGreaterThanOrEqual(6000)
+    expect(p.maxTotalOutputChars).toBeGreaterThanOrEqual(20000)
+    expect(p.thinking).toBe('off')
   })
 
   it('상담 정책: 생각 끔 + effort low + 출력 cap (운명 3500 · 궁합 6500)', () => {

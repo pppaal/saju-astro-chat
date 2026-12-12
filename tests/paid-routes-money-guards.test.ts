@@ -28,16 +28,31 @@ const IDEM_STORE_ROUTES: Array<{ label: string; path: string }> = [
   { label: '운명상담사 realtime', path: 'src/app/api/counselor/realtime/route.ts' },
   { label: '궁합 상담사', path: 'src/app/api/compatibility/counselor/route.ts' },
   { label: '타로 후속질문(followup)', path: 'src/app/api/tarot/followup/route.ts' },
+  { label: '신년 리포트(year-report)', path: 'src/app/api/year-report/route.ts' },
 ]
 
 // 실제로 크레딧을 차감하는 유료 라우트 — 실패 시 환불 경로 필수.
-const CHARGING_ROUTES: Array<{ label: string; path: string }> = [
+// refundVia: 환불을 라우트 밖 헬퍼에 둔 경우 — 라우트가 그 헬퍼를 부르고(via.call), 헬퍼 파일이
+// refundCreditsOnce 를 실제로 호출하는지(주석 말고 호출 형태) 둘 다 본다.
+const CHARGING_ROUTES: Array<{
+  label: string
+  path: string
+  refundVia?: { call: string; path: string }
+}> = [
   { label: '운명상담사 realtime', path: 'src/app/api/counselor/realtime/route.ts' },
   { label: '궁합 상담사', path: 'src/app/api/compatibility/counselor/route.ts' },
   { label: '타로 후속질문(followup)', path: 'src/app/api/tarot/followup/route.ts' },
   {
     label: '타로 해석 스트림(interpret-stream)',
     path: 'src/app/api/tarot/interpret-stream/route.ts',
+  },
+  {
+    label: '신년 리포트(year-report)',
+    path: 'src/app/api/year-report/route.ts',
+    refundVia: {
+      call: 'failYearReportAttempt(',
+      path: 'src/lib/destiny/yearReport/service.ts',
+    },
   },
 ]
 
@@ -58,8 +73,19 @@ describe('유료 라우트 돈 불변식 가드(=훅) — 드리프트 재발 �
   })
 
   describe('불변식 2: 차감 라우트는 실패 시 환불 (charge-without-refund 차단)', () => {
-    for (const { label, path } of CHARGING_ROUTES) {
+    for (const { label, path, refundVia } of CHARGING_ROUTES) {
       it(`${label}: 환불 경로가 있다 (refundCreditsOnce 직접 호출 또는 makeChargedRefunder)`, () => {
+        if (refundVia) {
+          expect(
+            read(path).includes(refundVia.call),
+            `${path}: ${refundVia.call} 호출이 없다`
+          ).toBe(true)
+          expect(
+            /refundCreditsOnce\s*\(/.test(read(refundVia.path)),
+            `${refundVia.path}: refundCreditsOnce(...) 호출이 없다 — 실패 시 사용자 과금 위험`
+          ).toBe(true)
+          return
+        }
         const src = read(path)
         // 환불은 refundCreditsOnce 직접 호출이거나, 그 불변식(creditType='reading'
         // + refundKey dedupe)을 캡슐화한 공유 헬퍼 makeChargedRefunder 를 통한다.

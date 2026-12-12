@@ -1,0 +1,172 @@
+/**
+ * "Your 2027 Calendar" 화면(보관된 v3 리포트)과 /2027 무료 미리보기의 렌더 계약.
+ * 고정 엔진 출력(tests/fixtures/yearReport/A.json) + 손으로 쓴 글(A.writer.en.json).
+ * - 시안 순서의 섹션들이 다 그려진다.
+ * - "지금" 카드는 주입한 now 로 고른다(구간 안 / 해 전 / 해 끝).
+ * - 날 시트: 열기 → Esc · 닫기 버튼으로 닫힘, 포커스가 연 버튼으로 돌아감, "Why this day?" 접힘.
+ * - 달 칩으로 달을 바꾸고, 이전/다음 달 버튼이 움직인다.
+ * - 전부 받기(.ics)는 Blob 하나로 — 생일 없이.
+ * - 미리보기는 첫 구간만 글과 함께, 잠긴 달력, pay 슬롯.
+ */
+
+import React from 'react'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, it, expect, afterEach, vi } from 'vitest'
+import { render, screen, cleanup, fireEvent, within } from '@testing-library/react'
+import YearCalendarReport from '@/components/yearReport/YearCalendarReport'
+import YearPreview from '@/components/yearReport/YearPreview'
+import { buildYearCalendar } from '@/lib/destiny/yearReport/calendarModel'
+import { buildYearCalendarView, buildYearPreviewView } from '@/lib/destiny/yearReport/calendarView'
+import type { YearCalendarText } from '@/lib/destiny/yearReport/reportSchema'
+
+vi.mock('next/link', () => ({
+  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}))
+
+const NOW = new Date('2027-01-20T17:00:00Z')
+const fx = (n: string) =>
+  JSON.parse(readFileSync(join(__dirname, '../../fixtures/yearReport', n), 'utf-8'))
+const A = fx('A.json')
+const TEXT = fx('A.writer.en.json') as YearCalendarText
+const CAL = buildYearCalendar(A.cross, A.facts, A.cross.datesTz, NOW)
+const VIEW = buildYearCalendarView({ calendar: CAL, text: TEXT, lang: 'en', uidBase: 'ckrep0001' })
+const TZ = CAL.tz
+
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
+
+function renderReport(now = new Date('2027-07-15T17:00:00Z')) {
+  return render(<YearCalendarReport view={VIEW} tz={TZ} serverToday="2027-07-15" now={now} />)
+}
+
+describe('YearCalendarReport', () => {
+  it('draws every section of the approved design, in order', () => {
+    const { container } = renderReport()
+    const root = screen.getByTestId('year-calendar')
+    expect(within(root).getByRole('heading', { level: 1 }).textContent).toContain('work')
+    const ids = Array.from(container.querySelectorAll('section[id], article[id]')).map((e) => e.id)
+    const want = [
+      'yr-wall',
+      'yr-stretches',
+      'yr-cv1',
+      'yr-yourcall',
+      'yr-dates',
+      'yr-months',
+      'yr-you',
+      'yr-addall',
+    ]
+    const at = want.map((id) => ids.indexOf(id))
+    for (const [i, id] of want.entries()) expect(at[i], id).toBeGreaterThanOrEqual(0)
+    expect([...at].sort((a, b) => a - b)).toEqual(at)
+    for (const s of VIEW.stretches) expect(screen.getAllByText(s.title).length).toBeGreaterThan(0)
+    expect(screen.getByRole('heading', { name: 'Circle these 3 dates' })).toBeTruthy()
+    // 본문에 한글 없음(작은 태그 · 인장 · 범례만).
+    const main = container.querySelector('main')!
+    const big = Array.from(main.querySelectorAll('h1, h2, h3, p')).map((e) => e.textContent ?? '')
+    for (const t of big) expect(t, t).not.toMatch(/[가-힣]/)
+  })
+
+  it('“now” card: inside a stretch → that stretch and the next marked day', () => {
+    renderReport(new Date('2027-07-15T17:00:00Z'))
+    const card = screen.getByTestId('yr-nextup')
+    expect(card.textContent).toContain('Your work, in full view')
+    expect(card.textContent).toContain('Now, until Aug 6')
+    expect(card.textContent).toContain(VIEW.days.kd10.title)
+  })
+
+  it('“now” card: before the year → next up + after that; after the year → complete', () => {
+    renderReport(NOW)
+    let card = screen.getByTestId('yr-nextup')
+    expect(card.textContent).toContain('Next up')
+    expect(card.textContent).toContain('After that')
+    cleanup()
+    renderReport(new Date('2028-03-01T17:00:00Z'))
+    card = screen.getByTestId('yr-nextup')
+    expect(card.textContent).toMatch(/year is complete/)
+  })
+
+  it('day sheet opens from a date, closes with Esc and the close button, and returns focus', () => {
+    renderReport()
+    const dates = document.getElementById('yr-dates')!
+    const why = within(dates).getAllByRole('button', { name: 'Why this day?' })[0]
+    why.focus()
+    fireEvent.click(why)
+    const dialog = screen.getByRole('dialog')
+    expect(dialog.getAttribute('aria-modal')).toBe('true')
+    expect(within(dialog).getByRole('heading').textContent).toBe(VIEW.days.kd04.title)
+    expect(dialog.textContent).toContain('Saturday, February 13')
+    expect(dialog.textContent).toContain(VIEW.days.kd04.whySaju)
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(why)
+
+    fireEvent.click(why)
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('month chips switch the month; previous/next move one month', () => {
+    renderReport()
+    const tabs = screen.getByRole('tablist', { name: 'Months' })
+    const jul = within(tabs).getByRole('tab', { name: 'Jul' })
+    expect(jul.getAttribute('aria-selected')).toBe('true')
+    fireEvent.click(within(tabs).getByRole('tab', { name: 'Feb' }))
+    expect(screen.getByRole('tabpanel').getAttribute('aria-label')).toBe('February 2027')
+    fireEvent.click(screen.getByRole('button', { name: 'Next month' }))
+    expect(screen.getByRole('tabpanel').getAttribute('aria-label')).toBe('March 2027')
+    fireEvent.click(screen.getByRole('button', { name: 'Previous month' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Previous month' }))
+    expect(screen.getByRole('tabpanel').getAttribute('aria-label')).toBe('January 2027')
+  })
+
+  it('“Download all dates” makes one .ics with every stretch and every day but the birthday', async () => {
+    const blobs: Blob[] = []
+    const create = vi.fn((b: Blob) => {
+      blobs.push(b)
+      return 'blob:x'
+    })
+    Object.assign(URL, { createObjectURL: create, revokeObjectURL: vi.fn() })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    renderReport()
+    fireEvent.click(screen.getByRole('button', { name: /Download all dates/ }))
+    expect(click).toHaveBeenCalledTimes(1)
+    const ics = await blobs[0].text()
+    expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(VIEW.files.all.length)
+    const birthday = Object.values(VIEW.days).find((d) => d.kind === 'birthday')
+    if (birthday) expect(ics).not.toContain(birthday.date.replace(/-/g, ''))
+    expect(ics).toContain('UID:ckrep0001-kd04-2027@destinypal.com')
+  })
+})
+
+describe('YearPreview (/2027)', () => {
+  const PV = buildYearPreviewView(CAL, 'en')
+
+  it('count, new year in the viewer’s time, the first stretch, a locked calendar and the pay slot', () => {
+    render(
+      <YearPreview
+        view={PV}
+        tz={TZ}
+        serverToday="2027-01-20"
+        pay={<div data-testid="pay-slot">pay</div>}
+      />
+    )
+    const root = screen.getByTestId('year-preview')
+    expect(within(root).getByRole('heading', { level: 1 }).textContent).toContain(
+      `${PV.count} times`
+    )
+    expect(root.textContent).toContain('Wednesday, Feb 3')
+    expect(root.textContent).toContain('7:46 PM')
+    expect(screen.getAllByText(PV.first!.title).length).toBeGreaterThan(0)
+    expect(screen.getByRole('region', { name: 'Locked calendar' })).toBeTruthy()
+    expect(screen.getByTestId('pay-slot')).toBeTruthy()
+    // 잠긴 구간의 글은 없다.
+    for (const s of VIEW.stretches.slice(1)) expect(root.textContent).not.toContain(s.title)
+  })
+})
