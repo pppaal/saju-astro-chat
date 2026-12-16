@@ -392,8 +392,17 @@ runCompat('X5 compat: the Sonnet 5.5 request and the cached pair block', () => {
  * hardest contact inside a "best" stretch, ~ points as likely). The both-sources EN system
  * prompt went from ≈2580 to ≈3750 tokens (D_seoul_late_zi 6227 → 7393, A 7195, B3 7075,
  * C 6996). Context rows are unchanged and the system block is prompt-cached.
+ * 7450 → 7950: the F+ round-2 fixes (saju-only had six small wrong facts and one breakup-sounding
+ * line, astro-only two small wrong facts). Reading checks only where the data needs them: a
+ * relation is a size of friction, not an event; a stretch is calm only when every daily row is
+ * clean, nothing past the last row; "the only day" needs a reason no other row shares; the
+ * sharpest days include every day-master clash; void months never "open widest"; partner
+ * months first; no "hottest time of year"; "your" on the natal planet only; two rows on one
+ * natal planet both named. Plus a signing/job-move timing line in the care block. The
+ * both-sources EN system prompt went from ≈3750 to ≈4250 tokens (D_seoul_late_zi 7393 → 7899,
+ * A 7701, B3 7581, C 7502). Context rows are unchanged and the system block is prompt-cached.
  */
-const DESTINY_BUDGET = 7450
+const DESTINY_BUDGET = 7950
 run(`X6 destiny token budget (system + stable + daily) <= ${DESTINY_BUDGET}`, () => {
   for (const id of DESTINY_IDS) {
     it(id, async () => {
