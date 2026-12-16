@@ -8,10 +8,19 @@ vi.mock('@/lib/social/learn', () => ({
 }))
 
 import {
+  DEEP_DIRECTION_EN,
   ELEMENT_TIMING_EN,
   PLAYBOOK_PREAMBLE,
   buildDraftSystemPrompt,
   buildPrompt,
+  candidateDirection,
+  candidateDirectionNumber,
+  ctaUrlFor,
+  dailySlots,
+  draftCandidateCeiling,
+  draftCandidates,
+  moreDraftRunsToday,
+  planCandidates,
   formatFor,
   stemBranchRelationEn,
   subjectFor,
@@ -21,6 +30,8 @@ import { STEMS, BRANCHES } from '@/lib/saju/constants'
 import { computeDayPillarIndices } from '@/lib/saju/dayPillar'
 import { SOCIAL_CATEGORIES } from '@/lib/social/types'
 import { renderDirectionBlock } from '@/lib/social/direction'
+import { seriesTopic } from '@/lib/social/series'
+import { bannedHits } from '@/lib/social/publicTextRules'
 
 // 프롬트 조립 불변식 — 인스타 카피 품질 사고(광고 클리셰·지어낸 해시태그·
 // 무관 태그·카드 "…" 잘림)의 재발을 잠근다. LLM 호출 없이 조립만 검증.
@@ -237,9 +248,11 @@ describe('owner direction + per-draft note (agent)', () => {
   // 방향·노트가 없을 때의 기준 프롬프트 해시. 2026-12-10 카피 정리(참여 유도 금지·IG 3~5 태그·
   // 사주 천간·지지 관계 줄)와 그 리뷰 수정(IG 태그 줄: 비타로 #koreanastrology · 타로 #tarot)으로
   // 다시 잰 값 — 방향·노트는 여전히 이 바이트를 바꾸지 않아야 한다.
-  const HEAD_SYSTEM_SHA = '345528024add3f5ec8f3f78f48bbdc976d6d9a3208cdd2437a8e1150a10e12fb'
+  // 2026-12-16: 시스템 프롬프트에 "Plain words" 규칙 한 줄을 일부러 더했다(오너: 처음 보는
+  // 사람도 이해하게) — 핀 갱신. 방향·노트가 없으면 여전히 이 값과 바이트 단위로 같다.
+  const HEAD_SYSTEM_SHA = '298e79b73096a7c25bb1227a307369bcf3ad3d64de32f815cb6cf11bfe508204'
   const HEAD_SYSTEM_WITH_PLAYBOOK_SHA =
-    '7788453a1c80c0d49417c889c65f2a6023f6461aa030cb25db64e72ab3708779'
+    'ca25ef478faf2cd805b0745eb42192b1054f6d845ca8c185e7fcadeac181ebcf'
   const HEAD_USER_SHA = '04eec9c17d3150a777bb63f1c3bff44e10df571c8e36ad04c233bb92e8f26726'
   const userOf = (opts: Record<string, unknown> = {}) =>
     buildPrompt('en', 'saju', subjectFor('saju', DATE), CTA, {
@@ -477,5 +490,111 @@ describe('engine facts in the English brief', () => {
       expect(subjectFor('saju', date).keywordsEn).toContain(line)
       expect(subjectFor('calendar', date).keywordsEn).toContain(line)
     }
+  })
+})
+
+describe('spend-up: plain words, 4th deep candidate, series slot (2026-12)', () => {
+  it('the system prompt asks for plain words and a short gloss for every Korean-astrology term', () => {
+    const sp = buildDraftSystemPrompt('')
+    expect(sp).toContain('write for someone who has never heard of Saju, tarot or astrology')
+    expect(sp).toContain('explain it in a few plain words')
+  })
+
+  it('the deep direction is plain-language and never asks to send, save, share or tag', () => {
+    expect(DEEP_DIRECTION_EN).toMatch(/never heard of Saju/)
+    expect(DEEP_DIRECTION_EN).toMatch(/Never ask anyone to send, save, share or tag\./)
+    const user = buildPrompt('en', 'saju', subjectFor('saju', DATE), CTA, {
+      candidate: 1,
+      deep: true,
+    }).userPrompt
+    expect(user).toContain(`Candidate direction: ${DEEP_DIRECTION_EN}`)
+    expect(user).not.toContain(candidateDirection(1))
+  })
+
+  it('draftCandidates: 4 while boosting, 3 otherwise; env is a ceiling 1..4; SOCIAL_DEEP_CANDIDATE=off', () => {
+    const saved = { ...process.env }
+    try {
+      delete process.env.SOCIAL_DRAFT_CANDIDATES
+      delete process.env.SOCIAL_DEEP_CANDIDATE
+      expect(draftCandidateCeiling()).toBe(4)
+      expect(draftCandidates(true)).toBe(4)
+      expect(draftCandidates(false)).toBe(3)
+      process.env.SOCIAL_DRAFT_CANDIDATES = '3'
+      expect(draftCandidates(true)).toBe(3)
+      process.env.SOCIAL_DRAFT_CANDIDATES = '9'
+      expect(draftCandidateCeiling()).toBe(4)
+      expect(draftCandidates(true)).toBe(4)
+      process.env.SOCIAL_DRAFT_CANDIDATES = '1'
+      expect(draftCandidates(true)).toBe(1)
+      process.env.SOCIAL_DRAFT_CANDIDATES = 'x'
+      process.env.SOCIAL_DEEP_CANDIDATE = 'off'
+      expect(draftCandidates(true)).toBe(3)
+    } finally {
+      process.env = saved
+    }
+  })
+
+  it('planCandidates: the 4th of 4 is deep (tier boost, direction 4); others keep directions 1..3', () => {
+    const boost = planCandidates(4, { boost: true, startCandidate: 1 })
+    expect(boost.prompts).toEqual([
+      { candidate: 1, deep: false },
+      { candidate: 2, deep: false },
+      { candidate: 3, deep: false },
+      { candidate: 4, deep: true },
+    ])
+    expect(boost.tiers).toEqual(['standard', 'standard', 'standard', 'boost'])
+    expect(boost.directions).toEqual([1, 2, 3, 4])
+    expect(boost.judgeTier).toBe('boost')
+    const plain = planCandidates(3, { boost: false, startCandidate: 1 })
+    expect(plain.tiers).toEqual(['standard', 'standard', 'standard'])
+    expect(plain.judgeTier).toBe('standard')
+    // 에이전트 추가 초안(후보 번호 n+1..): 방향 번호는 같은 순환.
+    expect(planCandidates(2, { boost: false, startCandidate: 5 }).directions).toEqual([2, 3])
+    expect(candidateDirectionNumber(4)).toBe(1)
+  })
+
+  it('dailySlots: 13 in the series window (series first, own key), 12 outside or with SOCIAL_SERIES=off', () => {
+    const inWindow = dailySlots('2026-12-26')
+    expect(inWindow).toHaveLength(13)
+    expect(inWindow[0]).toEqual({
+      category: 'zodiac',
+      angle: 'A',
+      key: 'zodiac:A:s-y2027',
+      series: 'y2027',
+    })
+    const keys = inWindow.map((s) => s.key)
+    expect(new Set(keys).size).toBe(13)
+    expect(dailySlots('2026-12-10')).toHaveLength(12)
+    expect(dailySlots()).toHaveLength(12)
+    process.env.SOCIAL_SERIES = 'off'
+    try {
+      expect(dailySlots('2026-12-26')).toHaveLength(12)
+    } finally {
+      delete process.env.SOCIAL_SERIES
+    }
+  })
+
+  it('series brief: year-vs-your-animal angle, engine details, CTA to /fortune/<animal>, no banned copy', () => {
+    const topic = seriesTopic('2026-12-27')!
+    const cta = ctaUrlFor('zodiac', topic.subject)
+    expect(cta).toMatch(/\/fortune\/ox$/)
+    const user = buildPrompt('en', 'zodiac', topic.subject, cta, {
+      angle: 'A',
+      format: 'classic',
+      candidate: 1,
+      angleOverride: topic.angleEn,
+    }).userPrompt
+    expect(user).toContain(`Content angle: ${topic.angleEn}`)
+    expect(user).toContain('Topic of the day: 2027 Fire Goat year for Ox-year people')
+    expect(user).toContain('direct clash (chung)')
+    expect(user).toContain('#yearoftheox')
+    expect(bannedHits(topic.subject.keywordsEn.join('\n'))).toEqual([])
+  })
+
+  it('moreDraftRunsToday: true before 10:30 UTC (runs 08:35–10:05), false for the last run', () => {
+    expect(moreDraftRunsToday(Date.parse('2026-12-16T08:35:00Z'))).toBe(true)
+    expect(moreDraftRunsToday(Date.parse('2026-12-16T10:05:00Z'))).toBe(true)
+    expect(moreDraftRunsToday(Date.parse('2026-12-16T10:35:00Z'))).toBe(false)
+    expect(moreDraftRunsToday(Date.parse('2026-12-16T18:00:00Z'))).toBe(false)
   })
 })

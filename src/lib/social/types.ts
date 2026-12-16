@@ -116,7 +116,28 @@ export interface SocialJudgeScores {
   candidates: number
   /** ≤ 200 chars, admin-only. */
   rationale?: string
+  /** 심사 v2 — 플랫폼별 승자의 기준 점수 (stop/plain/send/save/reply/detail/tone). */
+  criteria?: Partial<Record<'instagram' | 'threads', SocialJudgeCriteria>>
+  /** 플랫폼별 승자 후보의 방향 번호 (1..3 기본 방향, 4 = deep 쉬운 말 후보). */
+  winnerDirection?: { instagram: number; threads: number }
 }
+
+/**
+ * 심사 v2 기준 점수 (합 0-10). stop 0-2 · plain 0-2 · send 0-2 · save 0-1 · reply 0-1 ·
+ * detail 0-1 · tone 0-1. 하드 제로(URL·낚시 등)면 전부 0.
+ */
+export interface SocialJudgeCriteria {
+  stop: number
+  plain: number
+  send: number
+  save: number
+  reply: number
+  detail: number
+  tone: number
+}
+
+/** 매일 시리즈 슬롯 — y2027: 2027 불 양띠 해 × 내 띠 (12/26-2/6) · week12: 띠별 다음 7일. */
+export type SocialSeries = 'y2027' | 'week12'
 
 /** IG 캐러셀 한 장 — 코드 렌더(카드 라우트), 문구만 Claude. */
 export interface SocialSlide {
@@ -172,6 +193,12 @@ export interface SocialPostDraft {
    * `${category}:${angle}:x${n}` 이라 매일 12 슬롯 채우기·교체가 건드리지 않는다. Redis JSON 전용.
    */
   extraIndex?: number
+  /**
+   * 시리즈 슬롯 초안(series.ts) — 있으면 슬롯 키가 `${category}:A:s-${series}` 라 매일 12 슬롯·
+   * 추가 초안과 겹치지 않는다. seriesSlug = 동물 슬러그(engine slug, 양 = 'sheep') 또는 'all'.
+   */
+  series?: SocialSeries
+  seriesSlug?: string
 }
 
 /** 구버전 초안(category 없음)을 타로로 간주하는 헬퍼. */
@@ -187,10 +214,18 @@ export function draftAngle(d: SocialPostDraft): SocialAngle {
 /**
  * 하루 안의 슬롯 키 — `${category}:${angle}`. 슬롯당 초안 1건이 원칙.
  * 에이전트 추가 초안(extraIndex)은 `${category}:${angle}:x${extraIndex}` — 기본 슬롯과 겹치지 않는다.
+ * 시리즈 초안(series)은 `${category}:A:s-${series}`.
  */
 export function draftSlotKey(d: SocialPostDraft): string {
+  if (d.series === 'y2027' || d.series === 'week12')
+    return seriesSlotKey(draftCategory(d), d.series)
   const base = `${draftCategory(d)}:${draftAngle(d)}`
   return typeof d.extraIndex === 'number' && Number.isFinite(d.extraIndex) && d.extraIndex > 0
     ? `${base}:x${d.extraIndex}`
     : base
+}
+
+/** 시리즈 슬롯 키 — `${category}:A:s-${series}`. */
+export function seriesSlotKey(category: SocialCategory, series: SocialSeries): string {
+  return `${category}:A:s-${series}`
 }

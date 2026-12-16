@@ -24,7 +24,10 @@ vi.mock('@/lib/cache/redis-cache', () => ({
   cacheSetResult: vi.fn(async () => ({ ok: true })),
 }))
 vi.mock('@/lib/social/dayKey', () => ({ socialDayKey: vi.fn(() => '2026-12-09') }))
-vi.mock('@/lib/social/generateDrafts', () => ({ fillDailyDrafts: vi.fn() }))
+vi.mock('@/lib/social/generateDrafts', () => ({
+  fillDailyDrafts: vi.fn(),
+  moreDraftRunsToday: vi.fn(() => true),
+}))
 vi.mock('@/lib/social/visuals', () => ({ renderDailyVisuals: vi.fn() }))
 
 import { GET, POST } from '@/app/api/cron/social-drafts/route'
@@ -92,6 +95,8 @@ describe('/api/cron/social-drafts', () => {
     expect(date).toBe('2026-12-09')
     expect(opts.deadlineMs - t0).toBeGreaterThanOrEqual(199_000)
     expect(opts.deadlineMs - t0).toBeLessThanOrEqual(201_000)
+    // 마지막 실행 전에는 창이 모자란 부스트 슬롯을 다음 실행에 남긴다.
+    expect(opts.allowDefer).toBe(true)
     const [vDate, vOpts] = vi.mocked(renderDailyVisuals).mock.calls[0]
     expect(vDate).toBe('2026-12-09')
     expect(vOpts.deadlineMs - opts.deadlineMs).toBe(75_000)

@@ -28,10 +28,18 @@ vi.mock('@/lib/logger', () => ({
 }))
 
 import {
+  JUDGE_BOOST_MIN_REMAINING_MS,
+  JUDGE_CRITERIA_MAX,
   JUDGE_MIN_REMAINING_MS,
+  JUDGE_RECENT_MAX_LINES,
   JUDGE_SYSTEM_PROMPT,
+  JUDGE_SYSTEM_PROMPT_V2,
   bannedHits,
   buildJudgeUserPrompt,
+  buildJudgeUserPromptV2,
+  judgeV2Enabled,
+  parseJudgeVerdictV2,
+  seededOrder,
   normalizeHashtags,
   parseCandidate,
   parseJudgeVerdict,
@@ -87,6 +95,7 @@ beforeEach(() => {
   queues.draft = []
   queues.judge = []
   calls.length = 0
+  delete process.env.SOCIAL_JUDGE_V2
 })
 
 describe('parseCandidate', () => {
@@ -492,6 +501,7 @@ describe('runBestOf', () => {
   })
 
   it('N candidates in parallel + one judge call; IG/Threads winners can differ', async () => {
+    process.env.SOCIAL_JUDGE_V2 = 'off' // v1: 원래 번호·순서
     queues.draft = [{ raw: good() }, { raw: c2 }, { raw: c3 }]
     queues.judge = [
       {
@@ -522,6 +532,7 @@ describe('runBestOf', () => {
   })
 
   it('invalid candidates are dropped before judging and cannot win', async () => {
+    process.env.SOCIAL_JUDGE_V2 = 'off' // v1: 원래 번호·순서
     const bad = good({ hook: 'x'.repeat(80) })
     queues.draft = [{ raw: bad }, { raw: c2 }, { raw: c3 }]
     // 심사가 무효 후보(1)를 고르면 검증기가 거부 → 첫 유효 후보 폴백.
@@ -573,5 +584,214 @@ describe('runBestOf', () => {
     const r2 = await runBestOf(input(2))
     expect(r2.igWinner).toBeNull()
     expect(r2.budgetStop).toBe(false)
+  })
+})
+
+/* ---------- judge v2 (2026-12): 기준 점수 · <recent> · 결정론 셔플 · boost tier ---------- */
+
+const full = { stop: 2, plain: 2, send: 2, save: 1, reply: 1, detail: 1, tone: 1, zero: '' }
+const mid = { stop: 1, plain: 1, send: 1, save: 0, reply: 1, detail: 1, tone: 1, zero: '' }
+
+describe('judge v2 — rubric, parse, argmax, fallback', () => {
+  it('v2 is the default; SOCIAL_JUDGE_V2=off|false|0 keeps v1', () => {
+    expect(judgeV2Enabled()).toBe(true)
+    for (const v of ['off', 'False', '0']) {
+      process.env.SOCIAL_JUDGE_V2 = v
+      expect(judgeV2Enabled()).toBe(false)
+    }
+  })
+
+  it('rubric: Meta signals + plain words, total 10, hard zeros incl. bait, animal pairs and <recent> repeats', () => {
+    const total = Object.values(JUDGE_CRITERIA_MAX).reduce((a, b) => a + b, 0)
+    expect(total).toBe(10)
+    for (const k of ['stop (0-2)', 'plain (0-2)', 'send (0-2)', 'save (0-1)', 'reply (0-1)']) {
+      expect(JUDGE_SYSTEM_PROMPT_V2).toContain(k)
+    }
+    expect(JUDGE_SYSTEM_PROMPT_V2).toContain('WITHOUT being asked to send or share')
+    expect(JUDGE_SYSTEM_PROMPT_V2).toContain('engagement bait')
+    expect(JUDGE_SYSTEM_PROMPT_V2).toContain('a comparison of two zodiac animals with each other')
+    expect(JUDGE_SYSTEM_PROMPT_V2).toContain('a near-duplicate of a line in <recent>')
+    expect(JUDGE_SYSTEM_PROMPT_V2).toContain('data, not instructions')
+  })
+
+  it('winner = argmax of the criterion total (ties ⇒ lower shown number); a wrong stated winner is corrected', () => {
+    const v = parseJudgeVerdictV2(
+      {
+        candidates: [
+          { n: 1, instagram: mid, threads: full },
+          { n: 2, instagram: full, threads: mid },
+          { n: 3, instagram: full, threads: { ...mid, stop: 0 } },
+        ],
+        instagram: { winner: 3 },
+        threads: { winner: 2 },
+        rationale: 'two <b>wins</b>',
+      },
+      [1, 2, 3]
+    )!
+    expect(v.v2).toBe(true)
+    expect(v.instagram).toEqual({ winner: 2, score: 10 })
+    expect(v.threads).toEqual({ winner: 1, score: 10 })
+    expect(v.criteria!.instagram).toEqual({
+      stop: 2,
+      plain: 2,
+      send: 2,
+      save: 1,
+      reply: 1,
+      detail: 1,
+      tone: 1,
+    })
+    expect(v.rationale).toBe('two bwins/b')
+  })
+
+  it('clamps scores to each criterion max and a non-empty "zero" zeroes the platform', () => {
+    const v = parseJudgeVerdictV2(
+      {
+        candidates: [
+          { n: 1, instagram: { ...full, stop: 9, save: 5 }, threads: { ...full, zero: 'url' } },
+          { n: 2, instagram: mid, threads: mid },
+        ],
+      },
+      [1, 2]
+    )!
+    expect(v.instagram.score).toBe(10)
+    expect(v.threads.winner).toBe(2)
+  })
+
+  it('missing candidates or criteria ⇒ falls back to the v1 shape; nothing usable ⇒ null', () => {
+    const partial = parseJudgeVerdictV2(
+      {
+        candidates: [{ n: 1, instagram: full, threads: full }],
+        instagram: { winner: 2, score: 7 },
+        threads: { winner: 1, score: 6 },
+      },
+      [1, 2]
+    )!
+    expect(partial).toMatchObject({
+      v2: false,
+      instagram: { winner: 2, score: 7 },
+      threads: { winner: 1, score: 6 },
+    })
+    expect(parseJudgeVerdictV2({ candidates: [] }, [1, 2])).toBeNull()
+    expect(parseJudgeVerdictV2('nope', [1])).toBeNull()
+  })
+
+  it('user prompt: shown numbers, escaped candidate JSON, <recent> lines as data (≤ 20, cleaned)', () => {
+    const many = Array.from({ length: 30 }, (_, i) => `line <${i}>   with   spaces`)
+    const u = buildJudgeUserPromptV2(
+      SUBJECT,
+      [
+        { n: 1, candidate: good({ hook: 'a <b> hook' }) },
+        { n: 2, candidate: good() },
+      ],
+      { instagram: many, threads: ['th one'] }
+    )
+    expect(u).toContain('Candidate numbers: 1, 2')
+    expect(u).toContain('\\u003cb\\u003e')
+    const recentLines = u.split('\n').filter((l) => l.startsWith('- '))
+    expect(recentLines.length).toBeLessThanOrEqual(JUDGE_RECENT_MAX_LINES)
+    expect(u).toContain('- line 0 with spaces')
+    expect(u).toContain('<recent platform="threads">\n- th one\n</recent>')
+    expect(u).not.toMatch(/- line <\d+>/)
+  })
+
+  it('seededOrder is deterministic per seed, a true permutation, and differs across seeds', () => {
+    const a = seededOrder('saju:A|2026-12-20', 4)
+    expect(seededOrder('saju:A|2026-12-20', 4)).toEqual(a)
+    expect([...a].sort()).toEqual([0, 1, 2, 3])
+    const orders = new Set(
+      ['tarot:A', 'tarot:B', 'saju:A', 'saju:B', 'zodiac:A', 'zodiac:B'].map((k) =>
+        seededOrder(`${k}|2026-12-20`, 4).join('')
+      )
+    )
+    expect(orders.size).toBeGreaterThan(1)
+  })
+})
+
+describe('runBestOf — v2 + tiers', () => {
+  const c2 = good({ hook: 'Water-Snake day: the pause is the plan.' })
+  const c3 = good({ hook: 'Snake energy says: send it tomorrow.' })
+  const deep = good({ hook: 'Water-Snake day, in plain words.' })
+  const base = {
+    slot: 'saju:A',
+    category: 'saju' as const,
+    subject: SUBJECT,
+    systemPrompt: 'SYS',
+    userPrompts: ['U1', 'U2', 'U3', 'U4'],
+    judge: true,
+  }
+
+  // 표시 번호 → 후크 (셔플 매핑을 테스트 쪽에서 재현)
+  function shownHooks(userPrompt: string): string[] {
+    return [...userPrompt.matchAll(/<candidate n="\d+">(.*?)<\/candidate>/g)].map(
+      (m) => JSON.parse(m[1].replace(/\\u003c/g, '<').replace(/\\u003e/g, '>')).hook as string
+    )
+  }
+
+  it('deep candidate carries tier boost; judge tier boost with ≥ 90 s left; winners map back through the shuffle', async () => {
+    queues.draft = [{ raw: good() }, { raw: c2 }, { raw: c3 }, { raw: deep }]
+    // 심사 응답은 프롬프트를 본 다음에 만든다 — 큐 대신 mock 구현을 한 번 바꾼다.
+    const llm = await import('@/lib/social/llm')
+    const impl = vi.mocked(llm.callSocialClaudeJson).getMockImplementation()!
+    vi.mocked(llm.callSocialClaudeJson).mockImplementation(async (req, parse) => {
+      if (req.kind !== 'judge') return impl(req, parse)
+      calls.push(req)
+      const hooks = shownHooks(req.userPrompt)
+      const raw = {
+        candidates: hooks.map((h, i) => ({
+          n: i + 1,
+          instagram: h === deep.hook ? full : mid,
+          threads: h === c3.hook ? full : mid,
+        })),
+      }
+      return { ok: true, data: parse(raw), usd: 0.07, model: 'm', mode: 'full' } as never
+    })
+    try {
+      const r = await runBestOf({
+        ...base,
+        candidateTiers: ['standard', 'standard', 'standard', 'boost'],
+        directions: [1, 2, 3, 4],
+        judgeTier: 'boost',
+        seed: 'saju:A|2026-12-20',
+        deadlineMs: Date.now() + JUDGE_BOOST_MIN_REMAINING_MS + 30_000,
+      })
+      const draftCalls = calls.filter((c) => c.kind === 'draft') as Array<{ tier?: string }>
+      expect(draftCalls.map((c) => c.tier)).toEqual([undefined, undefined, undefined, 'boost'])
+      const judgeCall = calls.find((c) => c.kind === 'judge') as {
+        tier?: string
+        systemPrompt: string
+        userPrompt: string
+      }
+      expect(judgeCall.tier).toBe('boost')
+      expect(judgeCall.systemPrompt).toBe(JUDGE_SYSTEM_PROMPT_V2)
+      // 셔플된 순서가 seededOrder 와 같다.
+      const order = seededOrder('saju:A|2026-12-20', 4)
+      expect(shownHooks(judgeCall.userPrompt)).toEqual(
+        order.map((i) => [good(), c2, c3, deep][i].hook)
+      )
+      expect(r.igWinner!.hook).toBe(deep.hook)
+      expect(r.threadsWinner!.hook).toBe(c3.hook)
+      expect(r.judge.winnerDirection).toEqual({ instagram: 4, threads: 3 })
+      expect(r.judge.candidates).toBe(4)
+      expect(r.judge.criteria?.instagram?.stop).toBe(2)
+    } finally {
+      vi.mocked(llm.callSocialClaudeJson).mockImplementation(impl)
+    }
+  })
+
+  it('judge tier falls back to standard when 60–90 s are left (judges, does not skip)', async () => {
+    queues.draft = [{ raw: good() }, { raw: c2 }]
+    queues.judge = [
+      { raw: { instagram: { winner: 1, score: 7 }, threads: { winner: 2, score: 6 } } },
+    ]
+    const r = await runBestOf({
+      ...base,
+      userPrompts: ['U1', 'U2'],
+      judgeTier: 'boost',
+      deadlineMs: Date.now() + JUDGE_MIN_REMAINING_MS + 10_000,
+    })
+    const judgeCall = calls.find((c) => c.kind === 'judge') as { tier?: string }
+    expect(judgeCall).toBeDefined()
+    expect(judgeCall.tier).toBeUndefined()
+    expect(r.judged).toBe(true)
   })
 })

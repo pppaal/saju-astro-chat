@@ -13,12 +13,17 @@ const state = {
   // Date.now() 가짜 시계 — draft 호출마다 전진(마감 테스트용). null 이면 실제 시계.
   clock: null as null | number,
   clockStepMs: 0,
+  // 지출 조절기(getSocialBoost) — 기본 보통(stage 1).
+  boost: { boost: false, stage: 1 } as { boost: boolean; stage: 0 | 1 | 2 },
+  // 심사 응답을 user 프롬프트로 만드는 함수(v2 셔플 매핑 검증용). null 이면 judgeOut.
+  judgeFn: null as null | ((userPrompt: string) => unknown),
 }
 const llmCalls: Array<{ kind: string; systemPrompt: string; userPrompt: string }> = []
 let inFlight = 0
 let maxInFlight = 0
 
 function directionN(userPrompt: string): number {
+  if (userPrompt.includes('never heard of Saju')) return 4
   if (userPrompt.includes('concrete scene')) return 1
   if (userPrompt.includes('contrast or a question')) return 2
   if (userPrompt.includes('engine detail itself')) return 3
@@ -64,7 +69,7 @@ vi.mock('@/lib/social/llm', () => ({
         const data = parse(candidateFor(req.userPrompt))
         return { ok: true, data, usd: 0.04, model: 'claude-opus-5-5', mode: state.mode }
       }
-      const data = parse(state.judgeOut)
+      const data = parse(state.judgeFn ? state.judgeFn(req.userPrompt) : state.judgeOut)
       if (data === null) return { ok: false, reason: 'invalid_json', usd: 0.03, mode: state.mode }
       return { ok: true, data, usd: 0.05, model: 'claude-opus-5-5', mode: state.mode }
     }
@@ -72,6 +77,7 @@ vi.mock('@/lib/social/llm', () => ({
 }))
 vi.mock('@/lib/social/spend', () => ({
   getSocialBudget: vi.fn(async () => ({ mode: state.mode })),
+  getSocialBoost: vi.fn(async () => ({ ...state.boost, reason: 'test' })),
   kindAllowedInMode: (mode: Mode, kind: string) =>
     mode === 'full' ? true : mode === 'lean' ? kind === 'draft' || kind === 'reply' : false,
 }))
@@ -140,7 +146,13 @@ beforeEach(() => {
     playbook: '',
     clock: null,
     clockStepMs: 0,
+    boost: { boost: false, stage: 1 },
+    judgeFn: null,
   })
+  // 기존 테스트는 v1 심사(원래 번호·순서)를 핀한다. v2(기본)는 아래 spend-up 블록에서.
+  process.env.SOCIAL_JUDGE_V2 = 'off'
+  delete process.env.SOCIAL_SERIES
+  delete process.env.SOCIAL_DEEP_CANDIDATE
   delete process.env.SOCIAL_DRAFT_ANGLES
   delete process.env.SOCIAL_DRAFT_CANDIDATES
   delete process.env.SOCIAL_TEMPLATE_FALLBACK
@@ -172,7 +184,12 @@ describe('fillDailyDrafts — full mode (best-of-3 + judge)', () => {
       expect(d.copySource).toBe('llm')
       expect(d.format).toBe(formatFor(d.category!, d.angle!, DATE))
       expect(d.subjectDetails).toEqual(subjectFor(d.category!, DATE).keywordsEn)
-      expect(d.judge).toEqual({ instagram: 8, threads: 7, candidates: 3 })
+      expect(d.judge).toEqual({
+        instagram: 8,
+        threads: 7,
+        candidates: 3,
+        winnerDirection: { instagram: 2, threads: 3 },
+      })
       // IG(+hook·YouTube) = 후보 2, Threads = 후보 3
       expect(d.hook).toBe('Hook number 2 for today.')
       expect(d.variants.find((v) => v.platform === 'instagram')!.caption).toContain('candidate 2')
@@ -235,7 +252,7 @@ describe('fillDailyDrafts — full mode (best-of-3 + judge)', () => {
     expect(drafts()[0].judge).toEqual({ instagram: 0, threads: 0, candidates: 1 })
   })
 
-  it('clamps SOCIAL_DRAFT_CANDIDATES into 1..3', async () => {
+  it('SOCIAL_DRAFT_CANDIDATES is a ceiling in 1..4 (9 ⇒ 4; 3 without boost)', async () => {
     process.env.SOCIAL_DRAFT_CANDIDATES = '9'
     process.env.SOCIAL_DRAFT_ANGLES = '1'
     await fillDailyDrafts(DATE, { deadlineMs: far() })
@@ -518,5 +535,198 @@ describe('template copy', () => {
       '#saju',
       zodiac.tagsEn![0],
     ])
+  })
+})
+
+/* ---------- 지출 확대(2026-12): 부스트 · 심사 v2 · 시리즈 슬롯 · stage 2 · 미루기 ---------- */
+
+// v2 심사 응답 — <candidate n="k"> 블록 중 원하는 후크(Hook number X)에 만점, 나머지는 낮게.
+function v2JudgeFor(igHook: number, thHook: number) {
+  return (userPrompt: string) => {
+    const blocks = [...userPrompt.matchAll(/<candidate n="(\d+)">(.*?)<\/candidate>/g)]
+    const low = { stop: 0, plain: 1, send: 0, save: 0, reply: 0, detail: 1, tone: 1, zero: '' }
+    const top = { stop: 2, plain: 2, send: 2, save: 1, reply: 1, detail: 1, tone: 1, zero: '' }
+    return {
+      candidates: blocks.map(([, n, json]) => ({
+        n: Number(n),
+        instagram: json.includes(`Hook number ${igHook} `) ? top : low,
+        threads: json.includes(`Hook number ${thHook} `) ? top : low,
+      })),
+      instagram: { winner: 1 },
+      threads: { winner: 1 },
+      rationale: 'test',
+    }
+  }
+}
+
+describe('spend-up — boost governor, judge v2, series slot', () => {
+  beforeEach(() => {
+    delete process.env.SOCIAL_JUDGE_V2 // v2 = 기본
+  })
+
+  it('boost day: 4 candidates per slot (4th = deep, tier boost), judge at the boost tier, winner direction recorded', async () => {
+    state.boost = { boost: true, stage: 0 }
+    state.judgeFn = v2JudgeFor(4, 2)
+    const report = await fillDailyDrafts(DATE, { deadlineMs: far() })
+    expect(report).toMatchObject({ created: 12, boost: true, stage: 0 })
+    const draftCalls = byKind('draft') as Array<{ userPrompt: string; tier?: string }>
+    expect(draftCalls).toHaveLength(48)
+    const deep = draftCalls.filter((c) => c.tier === 'boost')
+    expect(deep).toHaveLength(12)
+    expect(deep.every((c) => directionN(c.userPrompt) === 4)).toBe(true)
+    expect(draftCalls.filter((c) => !c.tier).every((c) => directionN(c.userPrompt) !== 4)).toBe(
+      true
+    )
+    const judges = byKind('judge') as Array<{ systemPrompt: string; tier?: string }>
+    expect(judges).toHaveLength(12)
+    expect(judges.every((j) => j.tier === 'boost')).toBe(true)
+    expect(judges[0].systemPrompt).toContain('Score EVERY candidate')
+    expect(maxInFlight).toBeLessThanOrEqual(16)
+    for (const d of drafts()) {
+      expect(d.hook).toBe('Hook number 4 for today.')
+      expect(d.variants.find((v) => v.platform === 'threads')!.caption).toContain('threads take 2')
+      expect(d.judge?.winnerDirection).toEqual({ instagram: 4, threads: 2 })
+      expect(d.judge?.criteria?.instagram).toEqual({
+        stop: 2,
+        plain: 2,
+        send: 2,
+        save: 1,
+        reply: 1,
+        detail: 1,
+        tone: 1,
+      })
+      expect(d.judge?.candidates).toBe(4)
+      expect(d.judge?.instagram).toBe(10)
+    }
+  })
+
+  it('v2 shuffles the candidate order per slot (seeded) and maps winners back to the right copy', async () => {
+    state.judgeFn = v2JudgeFor(2, 3)
+    await fillDailyDrafts(DATE, { deadlineMs: far() })
+    const firstShown = byKind('judge').map(
+      (j) =>
+        /<candidate n="1">(.*?)<\/candidate>/.exec(j.userPrompt)![1].match(/Hook number (\d)/)![1]
+    )
+    // 적어도 한 슬롯은 원래 순서(1 이 먼저)가 아니다 — 위치 편향 제거.
+    expect(firstShown.some((n) => n !== '1')).toBe(true)
+    for (const d of drafts()) {
+      expect(d.hook).toBe('Hook number 2 for today.')
+      expect(d.variants.find((v) => v.platform === 'threads')!.caption).toContain('threads take 3')
+      expect(d.judge?.winnerDirection).toEqual({ instagram: 2, threads: 3 })
+    }
+    // 같은 날·슬롯 ⇒ 같은 순서 (결정론).
+    const order1 = byKind('judge').map((j) => j.userPrompt)
+    store.clear()
+    llmCalls.length = 0
+    await fillDailyDrafts(DATE, { deadlineMs: far() })
+    expect(new Set(byKind('judge').map((j) => j.userPrompt))).toEqual(new Set(order1))
+  })
+
+  it('the v2 judge sees <recent> lines of our own published posts from the last 7 days', async () => {
+    state.judgeFn = v2JudgeFor(1, 1)
+    const prev: SocialPostDraft = {
+      id: 'old1',
+      date: '2026-12-08',
+      locale: 'en',
+      category: 'tarot',
+      cardName: 'The Star',
+      cardImage: '/x.png',
+      isReversed: false,
+      hook: 'Old hook from yesterday',
+      variants: [
+        {
+          platform: 'threads',
+          caption: 'yesterday line one\nsecond',
+          hashtags: [],
+          externalId: 'T1',
+          publishedAt: '2026-12-08T12:05:00Z',
+        },
+        { platform: 'instagram', caption: 'not published', hashtags: [] },
+      ],
+      status: 'published',
+      createdAt: '',
+      updatedAt: '',
+    }
+    store.set('social:drafts:2026-12-08', [prev])
+    await fillDailyDrafts(DATE, { deadlineMs: far() })
+    const u = byKind('judge')[0].userPrompt
+    expect(u).toContain(
+      '<recent platform="threads">\n- Old hook from yesterday / yesterday line one\n</recent>'
+    )
+    expect(u).not.toContain('not published')
+  })
+
+  it('series window: 13 slots, the series draft carries series + animal slug and its own key', async () => {
+    const day = '2026-12-26'
+    const report = await fillDailyDrafts(day, { deadlineMs: far() })
+    expect(report.created).toBe(13)
+    const saved = (store.get(`social:drafts:${day}`) as SocialPostDraft[]) ?? []
+    const series = saved.filter((d) => d.series)
+    expect(series).toHaveLength(1)
+    expect(series[0]).toMatchObject({ series: 'y2027', seriesSlug: 'rat', category: 'zodiac' })
+    expect(draftSlotKey(series[0])).toBe('zodiac:A:s-y2027')
+    expect(series[0].cardName).toBe('2027 Fire Goat year for Rat-year people')
+    const seriesCalls = byKind('draft').filter((c) =>
+      c.userPrompt.includes('Content angle: Series')
+    )
+    expect(seriesCalls).toHaveLength(3)
+    expect(seriesCalls[0].userPrompt).toContain('/fortune/rat (free, no sign-up)')
+    // SOCIAL_SERIES=off ⇒ 12 슬롯.
+    store.clear()
+    process.env.SOCIAL_SERIES = 'off'
+    const off = await fillDailyDrafts(day, { deadlineMs: far() })
+    expect(off.created).toBe(12)
+  })
+
+  it('stage 2: regular slots drop to 2 candidates; the series slot keeps 3; the judge still runs', async () => {
+    state.boost = { boost: false, stage: 2 }
+    state.judgeFn = v2JudgeFor(1, 2)
+    const report = await fillDailyDrafts('2026-12-26', { deadlineMs: far() })
+    expect(report).toMatchObject({ created: 13, boost: false, stage: 2 })
+    expect(byKind('draft')).toHaveLength(12 * 2 + 3)
+    expect(byKind('judge')).toHaveLength(13)
+  })
+
+  it('boost but the window is short: defer to the next run (allowDefer) or fall back to standard slots', async () => {
+    state.boost = { boost: true, stage: 0 }
+    state.judgeFn = v2JudgeFor(1, 1)
+    const now = Date.now()
+    const deferred = await fillDailyDrafts(DATE, {
+      deadlineMs: now + 200_000,
+      callDeadlineMs: now + 120_000,
+      allowDefer: true,
+    })
+    expect(deferred.deferred).toBe(12)
+    expect(deferred.created).toBe(0)
+    expect(llmCalls).toHaveLength(0)
+
+    const fallback = await fillDailyDrafts(DATE, {
+      deadlineMs: now + 200_000,
+      callDeadlineMs: now + 120_000,
+    })
+    expect(fallback.created).toBe(12)
+    expect(byKind('draft')).toHaveLength(36)
+    expect((byKind('draft') as Array<{ tier?: string }>).some((c) => c.tier)).toBe(false)
+    expect((byKind('judge') as Array<{ tier?: string }>).some((c) => c.tier)).toBe(false)
+  })
+
+  it('SOCIAL_DEEP_CANDIDATE=off on a boost day ⇒ 3 candidates, the judge keeps the boost tier', async () => {
+    state.boost = { boost: true, stage: 0 }
+    state.judgeFn = v2JudgeFor(1, 1)
+    process.env.SOCIAL_DEEP_CANDIDATE = 'off'
+    await fillDailyDrafts(DATE, { deadlineMs: far() })
+    expect(byKind('draft')).toHaveLength(36)
+    expect((byKind('draft') as Array<{ tier?: string }>).some((c) => c.tier)).toBe(false)
+    expect((byKind('judge') as Array<{ tier?: string }>).every((c) => c.tier === 'boost')).toBe(
+      true
+    )
+  })
+
+  it('lean mode never reads the governor and never boosts', async () => {
+    state.mode = 'lean'
+    state.boost = { boost: true, stage: 0 }
+    await fillDailyDrafts(DATE, { deadlineMs: far() })
+    expect(byKind('draft')).toHaveLength(12)
+    expect((byKind('draft') as Array<{ tier?: string }>).some((c) => c.tier)).toBe(false)
   })
 })

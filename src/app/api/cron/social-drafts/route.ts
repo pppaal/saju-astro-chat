@@ -9,7 +9,10 @@
 // 이 크론은 하루 한 창에만 돌아 그 창을 놓치면 그날 게시가 0 이 된다. 정지 상태를 읽지 못하면
 // 진행한다 — 초안은 내부·되돌릴 수 있는 일이라 Redis 한 번의 실패로 내일 큐를 비우지 않는다.
 //
-// Vercel cron: vercel.json — 08:35 / 09:05 / 09:35 UTC (≈ 미국 동부 새벽, 발행 슬롯 전).
+// Vercel cron: vercel.json — 08:35 / 09:05 / 09:35 / 10:05 / 10:35 UTC (≈ 미국 동부 새벽, 첫 발행
+// 슬롯 12 UTC 전). 지출 조절기가 부스트인 날의 슬롯(deep 후보 high + high 심사)은 150초 창이
+// 필요해서, 마지막 실행 전까지는 창이 모자란 슬롯을 다음 실행에 남긴다(allowDefer). 마지막
+// 실행(10:30 UTC 이후)은 미루지 않고 보통 슬롯으로 내려서 만든다.
 
 import { NextResponse } from 'next/server'
 import { logger } from '@/lib/logger'
@@ -20,7 +23,7 @@ import { getClientIp } from '@/lib/request-ip'
 import { timingSafeCompare } from '@/lib/security/timingSafe'
 import { cacheDel, cacheSetNx } from '@/lib/cache/redis-cache'
 import { socialDayKey } from '@/lib/social/dayKey'
-import { fillDailyDrafts } from '@/lib/social/generateDrafts'
+import { fillDailyDrafts, moreDraftRunsToday } from '@/lib/social/generateDrafts'
 import { isPaused } from '@/lib/social/pause'
 import { renderDailyVisuals, type VisualRunReport } from '@/lib/social/visuals'
 
@@ -86,6 +89,7 @@ async function handle(request: Request): Promise<NextResponse> {
     const fill = await fillDailyDrafts(date, {
       deadlineMs: start + FILL_DEADLINE_MS,
       callDeadlineMs: start + FILL_CALL_DEADLINE_MS,
+      allowDefer: moreDraftRunsToday(start),
     })
     // 그날 초안이 하나도 없다 = 오늘 게시 0 건. 200 성공으로 숨기지 않고 오류로 남긴다 —
     // 로그·크론 기록에 실패로 보인다(같은 창의 2·3차 실행은 원래대로 빈 슬롯을 다시 채운다).
