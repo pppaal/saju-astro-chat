@@ -231,20 +231,37 @@ function birthYearsLine(animal: ZodiacAnimal): string {
 
 /* ===================== 관계 문구 (해 × 내 띠) ===================== */
 
-// "올해 vs 내 띠" 로만 — 두 동물을 짝(pair·pairing·duo)으로 묶는 말을 쓰지 않는다.
+// "올해 vs 내 띠" 로만 — 두 동물을 짝(pair·pairing·duo)으로 묶는 말을 쓰지 않는다. 영어 쉬운 말만:
+// 로마자 용어(chung·samhap…)는 RELATION_TERM_EN 으로 따로, 브리프에 "optional Saju term" 으로만 간다.
 const RELATION_SHORT_EN: Record<DailyRelation, string> = {
-  chung: 'a direct clash (chung) with your sign',
-  xing: 'friction (hyeong) with your sign',
-  hai: 'quiet friction (hae) with your sign',
-  pa: 'a breaking relation (pa) with your sign',
-  yukhap: 'six harmony (yukhap) with your sign',
-  samhap: 'three harmony (samhap) with your sign',
-  same: 'the same branch as your sign: your own year',
+  chung: 'a direct clash with your sign',
+  xing: 'friction with your sign',
+  hai: 'quiet friction with your sign',
+  pa: 'a breaking relation with your sign',
+  yukhap: 'six harmony with your sign',
+  samhap: 'three harmony with your sign',
+  same: 'the same animal as your sign: your own year',
   'seng-in': 'the year feeds your sign',
   'seng-out': 'your sign feeds the year',
   'geuk-in': 'the year presses on your sign',
   'geuk-out': 'your sign holds the year in check',
   bihwa: 'the same element as your sign',
+}
+
+/** 이름 붙은 관계 6가지의 로마자 용어 — 글에 한 번 쓸 수도, 안 쓸 수도 있다(처음 보는 사람용). */
+const RELATION_TERM_EN: Partial<Record<DailyRelation, string>> = {
+  chung: 'chung',
+  xing: 'hyeong',
+  hai: 'hae',
+  pa: 'pa',
+  yukhap: 'yukhap',
+  samhap: 'samhap',
+}
+
+/** " (optional Saju term: hae)" — 이름 없는 관계(생·극·같은 기운)는 빈 문자열. */
+function optionalTermEn(relation: DailyRelation): string {
+  const term = RELATION_TERM_EN[relation]
+  return term ? ` (optional Saju term: ${term})` : ''
 }
 
 /** 해 등급 → 1년짜리 말 (하루 라벨 Excellent·Caution 을 1년에 쓰지 않는다 — 약속·불운으로 읽힌다). */
@@ -270,7 +287,7 @@ function relationPlainEn(
   const el = ELEMENT_NAME[BRANCH_TO_ELEMENT_EN[animal.branch]] ?? ''
   switch (relation) {
     case 'chung':
-      return 'the 2027 branch sits opposite yours on the zodiac wheel: a year of movement, so finish old business first and keep plans flexible'
+      return 'the Goat sits opposite your animal on the zodiac wheel: a year of movement, so finish old business first and keep plans flexible'
     case 'xing':
       return 'small snags with rules and paperwork: clear agreements in writing keep the year smooth'
     case 'hai':
@@ -296,14 +313,14 @@ function relationPlainEn(
   }
 }
 
-/** 연간(丁, 음의 불) × 띠 오행 — stem 면의 한 줄. */
+/** 연간(丁, 음의 불) × 띠 오행 — stem 면의 한 줄. 한자·"heavenly stem" 없이 쉬운 말로. */
 function stemLineEn(yearStem: string, animal: ZodiacAnimal): string {
   const stemEl = STEM_TO_ELEMENT_EN[yearStem] as keyof typeof GENERATES
   const el = BRANCH_TO_ELEMENT_EN[animal.branch] as keyof typeof GENERATES
   const yinYang = STEMS.find((s) => s.name === yearStem)?.yin_yang === '음' ? 'yin' : 'yang'
   const stemName = ELEMENT_NAME[stemEl]
   const elName = ELEMENT_NAME[el]
-  const head = `2027's heavenly stem is ${yearStem} (${yinYang} ${stemName}${stemEl === 'fire' && yinYang === 'yin' ? ', the steady flame of a candle rather than a wildfire' : ''})`
+  const head = `2027's Fire is ${yinYang} ${stemName}${stemEl === 'fire' && yinYang === 'yin' ? ', the steady flame of a candle rather than a wildfire' : ''}`
   let rel: string
   if (stemEl === el) {
     rel = `${stemName} meets your ${elName}: more drive and more heat, so pace it`
@@ -370,8 +387,9 @@ const NO_PROMISES =
   'Keep it hopeful and practical: no promises about money, jobs, health, love or luck, no warnings about travel, driving or safety, and never call a date or a holiday unlucky.'
 const NO_PAIRS =
   'Never compare two animals with each other, never say which animals match, suit or clash with each other, never use the words compatible, soulmate, match, pair or duo.'
+// 2026-12 검증 리뷰: y2027 도 week12 처럼 — 한자 없이, 관계 용어는 선택(글 하나에 한 번까지).
 const OWN_WORDS =
-  'Use the facts in the details exactly (dates, birth years, relation names) but write the sentences yourself; do not paste the detail lines.'
+  'Use the dates and birth years in the details exactly but write the sentences yourself in plain words, for someone who has never heard of Saju; do not paste the detail lines. An "optional Saju term" in the details may be named once in the whole post, or left out.'
 // 다음 7일 — 요일·날짜·쉬운 이유만 지킨다. 관계 용어(samhap 등)는 선택: 처음 보는 사람에게 너무
 // 빽빽하고, 그날의 띠와 묶으면 띠 궁합처럼 읽힌다.
 const WEEK_OWN_WORDS =
@@ -444,9 +462,9 @@ function countdownLine(date: string): string {
   return `${ipchun}; Lunar New Year: ${lny}${toLny > 0 ? ` (${toLny} day${toLny === 1 ? '' : 's'} away)` : ''}`
 }
 
+/** '2027 is the Fire Goat year' — 한자(丁未)·"year pillar" 없이. */
 function yearPillarLine(withSheep: boolean): string {
-  const { stem, branch } = seriesYearFacts().pillar
-  return `2027 year pillar: Fire Goat (${stem}${branch})${withSheep ? ', called the Sheep on some calendars' : ''}`
+  return `2027 is the Fire Goat year${withSheep ? ', called the Sheep on some calendars' : ''}`
 }
 
 /** y2027 동물 날 (Y2027_START 부터 날짜 순 index). */
@@ -461,7 +479,9 @@ function y2027AnimalTopic(date: string, dayIndex: number): SeriesTopic {
   const tone = yearToneEn(relationGrade(relation))
   const name = animalNameEn(animal)
   const isGoat = animal.slug === 'sheep'
-  const relationLine = `The 2027 branch (${yearBranch}) vs the ${name} branch (${animal.branch}): ${RELATION_SHORT_EN[relation]}`
+  const short = RELATION_SHORT_EN[relation]
+  const term = optionalTermEn(relation)
+  const relationLine = `The 2027 Goat year vs your ${name} sign: ${short}`
   const plain = relationPlainEn(relation, animal, yearBranch)
   const toneLine = `Year tone for ${name}-year people: ${tone}`
   let nameEn: string
@@ -471,7 +491,7 @@ function y2027AnimalTopic(date: string, dayIndex: number): SeriesTopic {
     lines = [
       stemLineEn(facts.pillar.stem, animal),
       birthYearsLine(animal),
-      `${relationLine} (${plain})`,
+      `${relationLine}; ${plain}${term}`,
       toneLine,
       countdownLine(date),
       yearPillarLine(isGoat),
@@ -481,7 +501,7 @@ function y2027AnimalTopic(date: string, dayIndex: number): SeriesTopic {
     lines = [
       birthYearsLine(animal),
       'Korean astrology (Saju) starts each year at Ipchun, around Feb 4, not on Jan 1, so the animal for a January or early-February birthday is the one from the year before',
-      `${toneLine} (the 2027 branch ${yearBranch} vs your branch ${animal.branch}: ${RELATION_SHORT_EN[relation].replace(/ with your sign$/, '')})`,
+      `${toneLine} (the Goat year vs your sign: ${short.replace(/ with your sign$/, '')})${term}`,
       countdownLine(date),
       yearPillarLine(isGoat),
     ]
@@ -489,7 +509,7 @@ function y2027AnimalTopic(date: string, dayIndex: number): SeriesTopic {
     nameEn = `2027 Fire Goat year for ${name}-year people`
     lines = [
       yearPillarLine(isGoat),
-      relationLine,
+      `${relationLine}${term}`,
       plain,
       toneLine,
       birthYearsLine(animal),
@@ -516,6 +536,7 @@ function y2027AnimalTopic(date: string, dayIndex: number): SeriesTopic {
   }
 }
 
+/** 입춘 설명 글의 묶음 줄 — 처음 보는 사람용이라 로마자 용어 없이 쉬운 말만. */
 function groupLine(label: string, rows: YearRelation[]): string {
   return `${label}: ${rows.map((r) => `${animalNameEn(r.animal)} (${RELATION_SHORT_EN[r.relation].replace(/ with your sign$/, '')})`).join(', ')}`
 }
@@ -561,7 +582,7 @@ function lunarNewYearTopic(): SeriesTopic {
   lines.push(
     `Korean astrology (Saju) already started the Goat year at Ipchun, ${facts.ipchunEtLabel}`,
     `Goat-year people: born ${yearsList(goat)}, entering their own animal year`,
-    `2027 = ${facts.pillar.stem}${facts.pillar.branch}: yin Fire (${facts.pillar.stem}) over an Earth branch (${facts.pillar.branch})`
+    '2027 in Korean astrology: yin Fire over Earth, the Fire Goat'
   )
   return {
     series: 'y2027',

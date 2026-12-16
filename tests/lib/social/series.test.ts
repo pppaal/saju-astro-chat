@@ -133,9 +133,9 @@ describe('y2027 topics', () => {
     const t = seriesTopic('2026-12-26')!
     expect(t.facet).toBe('branch')
     const kw = t.subject.keywordsEn
-    expect(kw[0]).toBe('2027 year pillar: Fire Goat (丁未)')
+    expect(kw[0]).toBe('2027 is the Fire Goat year')
     expect(kw[1]).toBe(
-      'The 2027 branch (未) vs the Rat branch (子): quiet friction (hae) with your sign'
+      'The 2027 Goat year vs your Rat sign: quiet friction with your sign (optional Saju term: hae)'
     )
     expect(kw).toContain('Year tone for Rat-year people: a year that asks for patience')
     expect(kw).toContain(
@@ -149,9 +149,35 @@ describe('y2027 topics', () => {
     expect(ox.facet).toBe('stem')
     expect(ox.subject.nameEn).toBe("2027's Fire for Ox-year people")
     const oxText = ox.subject.keywordsEn.join(' | ')
-    expect(oxText).toContain('a direct clash (chung) with your sign')
+    expect(oxText).toContain('a direct clash with your sign; the Goat sits opposite your animal')
+    expect(oxText).toContain('(optional Saju term: chung)')
     expect(oxText).toContain('a year of change')
     expect(oxText).not.toMatch(/caution|take care|unlucky|excellent/i)
+  })
+
+  it('y2027 details are plain words for first-timers: no hanja, no "heavenly stem"/"branch", Saju terms only as one optional term', () => {
+    // 2026-12 검증 리뷰: 1/1 말띠 브리프에 丁·未·午·丁未 + heavenly stem · branch · yukhap 이 겹쳐 있었고,
+    // 입춘 설명 글에 로마자 용어 5개, 틀은 "relation names exactly" 를 요구했다.
+    const first = seriesTopic(Y2027_START)!
+    expect(first.angleEn).not.toContain('relation names')
+    expect(first.angleEn).toContain('dates and birth years in the details exactly')
+    expect(first.angleEn).toContain('"optional Saju term" in the details may be named once')
+    for (let i = 0; i < daysBetween(Y2027_START, '2027-02-06') + 1; i++) {
+      const date = addDays(Y2027_START, i)
+      const t = seriesTopic(date)!
+      expect(t.series, date).toBe('y2027')
+      for (const line of t.subject.keywordsEn) {
+        expect(line, `${date}: ${line}`).not.toMatch(/[\u4e00-\u9fff]/)
+        expect(line, `${date}: ${line}`).not.toMatch(/heavenly stem|\bbranch\b|year pillar/i)
+        const main = line.replace(/ \(optional Saju term: [a-z]+\)/, '')
+        expect(main, `${date}: ${line}`).not.toMatch(/\b(chung|hyeong|hae|pa|yukhap|samhap)\b/)
+        expect(line.match(/optional Saju term/g)?.length ?? 0).toBeLessThanOrEqual(1)
+      }
+      expect(
+        t.subject.keywordsEn.join('\n').match(/optional Saju term/g)?.length ?? 0,
+        date
+      ).toBeLessThanOrEqual(1)
+    }
   })
 
   it('birth years cover 1960-2007, four per animal, and say that January birthdays count as the year before', () => {
@@ -183,8 +209,8 @@ describe('y2027 topics', () => {
     expect(text).not.toContain('this moment')
     const groups = ipchun.subject.keywordsEn.filter((k) => /^The year (works|asks)/.test(k))
     expect(groups).toEqual([
-      'The year works with: Rabbit (three harmony (samhap)), Horse (six harmony (yukhap)), Monkey (the year feeds your sign), Rooster (the year feeds your sign), Pig (three harmony (samhap))',
-      'The year asks for patience from: Rat (quiet friction (hae)), Ox (a direct clash (chung)), Dog (friction (hyeong))',
+      'The year works with: Rabbit (three harmony), Horse (six harmony), Monkey (the year feeds your sign), Rooster (the year feeds your sign), Pig (three harmony)',
+      'The year asks for patience from: Rat (quiet friction), Ox (a direct clash), Dog (friction)',
     ])
     expect(text).not.toMatch(/pairing|take-care|warmest/i)
     const lny = seriesTopic('2027-02-06')!
@@ -194,6 +220,7 @@ describe('y2027 topics', () => {
     expect(lnyText).toContain('Lunar New Year: Sat Feb 6, 2027')
     expect(lnyText).toContain('Seollal (Korean Lunar New Year) is Sun Feb 7, a day later')
     expect(lnyText).toContain('born 1967, 1979, 1991 or 2003')
+    expect(lnyText).toContain('2027 in Korean astrology: yin Fire over Earth, the Fire Goat')
     // 2/7 은 이제 다음 7일 시리즈(설명 글이 하루 늦게 나가지 않는다).
     expect(seriesTopic('2027-02-07')!.series).toBe('week12')
   })
@@ -407,7 +434,7 @@ describe('every series subject Dec 2026 – Mar 2027 is safe to hand to the writ
     const lines = days.map((d) =>
       seriesTopic(d)!
         .subject.keywordsEn.map(mask)
-        .filter((l) => !/year pillar|Ipchun|Lunar New Year|born Y/.test(l))
+        .filter((l) => !/^Y is the Fire X year|Ipchun|Lunar New Year|born Y/.test(l))
     )
     for (let i = 0; i < days.length; i++) {
       for (let j = i + 1; j < Math.min(days.length, i + 7); j++) {
