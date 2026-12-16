@@ -72,9 +72,11 @@ import {
   POINT,
   STAGE,
   STAGE_ALIAS,
+  SKY_EVENT,
   STANDS_FOR,
   ZONE_WORD,
   astroMoreWords,
+  astroSkyMoreWords,
   hoursWaysWords,
   markerKey,
   patternKey,
@@ -266,6 +268,8 @@ interface Group {
   el?: FiveElement
   contact?: ExactContact
   body?: string
+  /** 누구에게나 같은 하늘의 일(밝은 별 · 빈 달 · 택일) — 내 차트와의 접촉이 아니다. */
+  sky?: boolean
 }
 
 interface HourDetail {
@@ -956,29 +960,37 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
         G.details = `${d.name} (Arabic lot, no single exact moment listed)`
         return
       }
+      // 누구에게나 같은 하늘의 일(cal6 P9) — 움직이는 천체가 밝은 별을 지나는 것 · 빈 달 · 택일
+      // 하늘은 내 본명과의 접촉이 아니다. 점수는 그대로 두고 '모두의 하늘' 로 말한다(카드 점성
+      // 줄은 내 차트와의 접촉이 먼저 — 아래 4).
+      const pre = SKY_EVENT.prefix[L]
       if (mod === 'astro-fixed-star') {
         const star = d.id.split('.')[2] ?? ''
         const body = t?.[0] ?? ''
+        G.sky = true
         G.label =
           L === 'ko'
-            ? `${josa(BODY[body]?.ko ?? body, '이', '가')} 별 ${josa(star, '과', '와')} 만나요`
-            : `${BODY[body]?.en ?? body} meets the star ${star}`
-        G.mean =
-          L === 'ko'
-            ? '점성가들은 밝은 별을 작은 덧말로 읽어요.'
-            : 'Astrologers read a bright star as a small extra note.'
+            ? `${pre}${josa(BODY[body]?.ko ?? body, '이', '가')} 별 ${josa(star, '을', '를')} 지나요`
+            : `${pre}${body === 'Sun' || body === 'Moon' ? `the ${body}` : (BODY[body]?.en ?? body)} passes the star ${star}`
+        G.mean = SKY_EVENT.starMean[L]
         G.area = null
-        G.details = `${d.name} · ${star}`
+        G.details = `${d.name} · ${star} · ${L === 'ko' ? '본명과 무관한 하늘의 일' : 'a sky event, not a contact with the birth chart'}`
         return
       }
       if (mod === 'astro-moon-phase-voc' || /VoC/u.test(d.name)) {
-        G.label = L === 'ko' ? '달이 별자리 사이에 머물러요' : 'The Moon is between signs'
-        G.mean =
-          L === 'ko'
-            ? '점성에서 ‘빈 달’이라 부르는 때예요. 새로 벌이기보다 마무리에 맞아요.'
-            : 'Astrologers call this a void Moon: a stretch better for finishing than starting.'
+        G.sky = true
+        G.label = `${pre}${L === 'ko' ? '달이 별자리 사이에 머물러요' : 'the Moon is between signs'}`
+        G.mean = SKY_EVENT.vocMean[L]
         G.area = null
         G.details = `${d.name} (void of course)`
+        return
+      }
+      if (mod === 'astro-electional') {
+        G.sky = true
+        G.label = `${pre}${SKY_EVENT.electionLabel[L]}`
+        G.mean = SKY_EVENT.electionMean[L]
+        G.area = null
+        G.details = `${d.name} (electional)`
         return
       }
       if (t && (BODY[t[0]] || POINT[t[2]])) {
@@ -1177,8 +1189,11 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
     return at < 0 ? undefined : all.find((g) => g.ranks.includes(at + 1))
   }
 
-  // 점성 줄 — 상위 8 안의 가장 높은 점성 항목(없으면 null). 그날 1위 신호를 담았으면 바꾸지 않는다.
-  let astro: Group | null = astroG[0] ?? null
+  // 점성 줄 — 그날 1위 신호가 점성이면 그것, 아니면 상위 8 안의 가장 높은 *내 차트와의* 접촉,
+  // 그것도 없으면 가장 높은 하늘의 일(밝은 별 · 빈 달 — 'Sky event for everyone'). 없으면 null.
+  // 그날 1위를 담은 점성 줄은 바꾸지 않는다.
+  let astro: Group | null =
+    astroG.find((g) => g.ranks.includes(1)) ?? astroG.find((g) => !g.sky) ?? astroG[0] ?? null
   const astroLocked = (): boolean => !!astro && astro.ranks.includes(1)
 
   // 사주 줄 — 첫 줄은 그날 문장의 사주 사실(A).
@@ -1242,7 +1257,7 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
         ? top && top.system === 'astrology'
           ? top
           : undefined
-        : astroG.find((g) => sideOf(g, s) > 0)
+        : (astroG.find((g) => sideOf(g, s) > 0 && !g.sky) ?? astroG.find((g) => sideOf(g, s) > 0))
       if (sky) astro = sky
     }
   }
@@ -1250,21 +1265,26 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
     !!A && !!lead && A.sign === 'mixed' && sgn(A.net) !== lead.sign && lead.sign !== 0
 
   // ── 5. 점성 줄의 나머지 ──
+  // 나머지 점성 — 내 차트와의 접촉('One more Moon contact …')과 하늘의 일('A sky event that
+  // everyone shares …')을 따로 센다.
   let astroMore: string | undefined
-  const astroRest = astroG.filter((g) => g !== astro)
-  if (astro && astroRest.length) {
-    const rest = astroRest
-    const dir = rest.every((g) => g.sign === -1)
-      ? 'pull'
-      : rest.every((g) => g.sign === 1)
-        ? 'lift'
-        : 'both'
-    astroMore = astroMoreWords(
-      rest.length,
-      rest.every((g) => g.body === 'Moon'),
-      dir,
-      L
-    )
+  if (astro) {
+    const dirOf = (rest: readonly Group[]) =>
+      rest.every((g) => g.sign === -1) ? 'pull' : rest.every((g) => g.sign === 1) ? 'lift' : 'both'
+    const restMine = astroG.filter((g) => g !== astro && !g.sky)
+    const restSky = astroG.filter((g) => g !== astro && g.sky)
+    const parts = [
+      restMine.length
+        ? astroMoreWords(
+            restMine.length,
+            restMine.every((g) => g.body === 'Moon'),
+            dirOf(restMine),
+            L
+          )
+        : '',
+      restSky.length ? astroSkyMoreWords(restSky.length, dirOf(restSky), L) : '',
+    ].filter(Boolean)
+    if (parts.length) astroMore = parts.join(' ')
   }
   const anySky =
     (facts?.contacts.length ?? 0) > 0 ||
@@ -1310,7 +1330,13 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
     const base = BASE[L]
     if (astro) {
       const aArea = astro.area ?? null
-      if (aArea && aArea === sajuArea)
+      if (astro.sky)
+        agree.push(
+          L === 'ko'
+            ? `사주는 ${sa} 쪽에 닿아요. ${SKY_EVENT.agree.ko}`
+            : `Saju lands on ${sa}. ${SKY_EVENT.agree.en}`
+        )
+      else if (aArea && aArea === sajuArea)
         agree.push(L === 'ko' ? `둘 다 ${sa} 쪽에 닿아요. ${base}` : `Both land on ${sa}. ${base}`)
       else if (aArea)
         agree.push(

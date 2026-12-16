@@ -48,6 +48,8 @@ const HANJA = /[一-鿿]/
 const ENGINE_STAR_EN =
   /Heavenly Benefactor|Hidden Stipend|Literary Star|Monthly Virtue|Heavenly Virtue|Peach Blossom|Traveling Horse|Blade Edge|White Tiger|Healer Star|Disaster Star|Robbery Star|Floral Canopy|Strong-Willed Star|Golden Carriage/
 const TRAVEL = /travel/i
+/** 누구에게나 같은 하늘의 일(밝은 별 · 빈 달 · 택일) — 내 차트와의 접촉이 아니다. */
+const SKY = /^Sky event for everyone: /
 
 const LA_1999_TU = {
   birthDate: '1999-08-30',
@@ -253,13 +255,23 @@ describeRealEphemeris("'Why this mark' on the real engine (synthetic people, Dec
     expect(evOf(sample, '2026-12-22').saju.map((r) => r.text)).toContain('Helper day')
   })
 
-  it('the astrology row is the top-ranked astrology item that counted, or none', () => {
+  it('the astrology row is the top-ranked contact with your chart that counted, else a sky event for everyone, or none', () => {
     for (const b of [sample, la]) {
-      for (const [iso, { drivers }] of b.byIso) {
+      for (const [iso, { drivers, topKey }] of b.byIso) {
         const ev = evOf(b, iso)
-        const firstAstro = drivers.find((d) => d.source === 'astro')
-        expect(ev.astro?.key ?? null, iso).toBe(firstAstro ? `astro:${firstAstro.name}` : null)
-        if (!ev.astro) expect(ev.astroNone, iso).toBeTruthy()
+        const astroKeys = drivers.filter((d) => d.source === 'astro').map((d) => `astro:${d.name}`)
+        if (!astroKeys.length) {
+          expect(ev.astro, iso).toBeNull()
+          expect(ev.astroNone, iso).toBeTruthy()
+          continue
+        }
+        expect(astroKeys, iso).toContain(ev.astro!.key)
+        const mine = ev.groups.filter((g) => g.system === 'astrology' && !SKY.test(g.text))
+        const both = ['even', 'swing', 'swingSmall'].includes(ev.verdict)
+        if (ev.astro!.key === topKey || both) continue
+        // Otherwise: the first-ranked contact with the chart, or the first sky event if none.
+        const want = mine.length ? mine[0].key : astroKeys[0]
+        expect(ev.astro!.key, iso).toBe(want)
       }
     }
     const a = evOf(la, '2026-12-21').astro!
@@ -387,6 +399,10 @@ describeRealEphemeris("'Why this mark' across months and zones (synthetic people
       ['Miami Dec 2026 (New York)', await build(X2_MIAMI, '2026-12')],
       ['Miami Apr 2027 (New York)', await build(X2_MIAMI, '2027-04')],
       ['Seattle May 2027 (New York)', await build(X1_SEATTLE, '2027-05', 'America/New_York')],
+      [
+        'sample Dec 2026 (Los Angeles)',
+        await build(SAMPLE_BIRTH, '2026-12', 'America/Los_Angeles'),
+      ],
     ]
   }, 300_000)
 
@@ -461,6 +477,38 @@ describeRealEphemeris("'Why this mark' across months and zones (synthetic people
     const a25 = evOf(apr, '2027-04-25')
     expect(a25.verdict).toBe('swing')
     expect(a25.saju.some((r) => r.key === 'stem' && r.lift > 5)).toBe(true)
+  })
+
+  it('fixed stars and the void Moon read as sky events for everyone, never as a contact with your chart', () => {
+    let skyRows = 0
+    for (const [name, b] of months) {
+      for (const d of b.plain.days) {
+        const ev = d.ev
+        if (!ev) continue
+        for (const g of ev.groups) {
+          if (g.system !== 'astrology') continue
+          expect(g.text, `${name} ${d.iso}`).not.toMatch(
+            /meets the star|^The Moon is between signs/
+          )
+          if (/ star /.test(g.text)) expect(g.text, `${name} ${d.iso}`).toMatch(SKY)
+        }
+        if (!ev.astro || !SKY.test(ev.astro.text)) continue
+        skyRows++
+        // The meaning line makes no size claim the tag could contradict, and 'Do they agree?'
+        // never blames the missing birth time for a sky event.
+        expect(ev.astro.mean, `${name} ${d.iso}`).not.toMatch(/small|big|minor/i)
+        expect(ev.agree.join(' '), `${name} ${d.iso}`).not.toMatch(/without a birth time/)
+        if (ev.agree.length)
+          expect(ev.agree[0], `${name} ${d.iso}`).toMatch(/is a sky event for everyone/)
+      }
+    }
+    expect(skyRows).toBeGreaterThan(0)
+    // Sample person seen from Los Angeles, Dec 24 2026: Sirius is the only astrology that counted.
+    const la24 = evOf(months.find(([n]) => n === 'sample Dec 2026 (Los Angeles)')![1], '2026-12-24')
+    expect(la24.astro!.text).toBe('Sky event for everyone: the Moon passes the star Sirius')
+    expect(la24.agree[0]).toBe(
+      'Saju lands on work. The astrology that counted is a sky event for everyone, so it doesn’t point at one part of your life.'
+    )
   })
 
   it('hour windows: only touching windows are joined, and the card never names hours it withholds', () => {

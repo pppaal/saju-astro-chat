@@ -566,7 +566,8 @@ export const BASE: Pair = p(
 )
 
 const NUM_EN = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight']
-const NUM_KO = ['', '하나', '둘', '셋', '넷', '다섯', '여섯', '일곱', '여덟']
+/** 'N 개' 앞의 관형 수사 — '한 개' · '두 개'. */
+const NUM_KO = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟']
 
 /** 'Two more Moon contacts also pulled the day down.' */
 export function astroMoreWords(
@@ -583,7 +584,7 @@ export function astroMoreWords(
         : dir === 'lift'
           ? '하루를 끌어올렸어요'
           : '점수에 들었어요 — 올린 것도 내린 것도 있어요'
-    return `${what} ${NUM_KO[n] ?? n}개가 더 ${how}.`
+    return `${what} ${NUM_KO[n] ?? n} 개가 더 ${how}.`
   }
   const what = `${moonAll ? 'Moon contact' : 'planet contact'}${n > 1 ? 's' : ''}`
   if (dir === 'both')
@@ -591,6 +592,52 @@ export function astroMoreWords(
   const how = dir === 'pull' ? 'pulled the day down' : 'lifted the day'
   return `${NUM_EN[n] ?? String(n)} more ${what} also ${how}.`
 }
+
+/**
+ * 누구에게나 같은 하늘의 일(밝은 별과 만남 · 빈 달 · 택일 하늘) — 카드 점성 줄 뒤 한 줄. 내 차트와의
+ * 접촉이 아니라서 'Moon contact' 로 세지 않는다(cal6 P9).
+ */
+export function astroSkyMoreWords(n: number, dir: 'pull' | 'lift' | 'both', L: AppLocale): string {
+  if (L === 'ko') {
+    const how =
+      dir === 'pull'
+        ? '하루를 끌어내렸어요'
+        : dir === 'lift'
+          ? '하루를 끌어올렸어요'
+          : '점수에 들었어요 — 올린 것도 내린 것도 있어요'
+    return `누구에게나 같은 하늘의 일 ${NUM_KO[n] ?? n} 개도 ${how}.`
+  }
+  const what =
+    n === 1
+      ? 'A sky event that everyone shares'
+      : `${NUM_EN[n] ?? String(n)} sky events that everyone shares`
+  if (dir === 'both')
+    return `${what} also counted: ${n === 2 ? 'one lifted the day and one pulled it down' : 'some lifted the day and some pulled it down'}.`
+  return `${what} also ${dir === 'pull' ? 'pulled the day down' : 'lifted the day'}.`
+}
+
+/** 누구에게나 같은 하늘의 일 — 카드 · 접힘 · Chart details 머리의 앞말과 뜻 한 줄. */
+export const SKY_EVENT = {
+  // 'the sky' 는 날씨로 읽혀 내용 문장에 쓰지 않는다(HONESTY_BANNED_EN).
+  prefix: p('Sky event for everyone: ', '모두의 하늘: '),
+  starMean: p(
+    'Astrologers read a bright star as a note on the day itself: the same sky for everyone, not a contact with your own chart.',
+    '점성가들은 밝은 별을 그날 자체에 붙는 덧말로 읽어요. 누구에게나 같은 하늘이고, 내 차트와 닿는 접촉은 아니에요.'
+  ),
+  vocMean: p(
+    'Astrologers call this a void Moon, and it is the same for everyone: a stretch better for finishing than starting.',
+    '점성에서 ‘빈 달’이라 부르는 때로, 누구에게나 같아요. 새로 벌이기보다 마무리에 맞아요.'
+  ),
+  electionLabel: p('a sky astrologers favor for planning', '점성가들이 계획할 날로 반기는 하늘'),
+  electionMean: p(
+    'Astrologers pick dates from the day’s sky, which is the same for everyone where you are.',
+    '점성가들은 그날 하늘로 날을 골라요. 그곳에선 누구에게나 같은 하늘이에요.'
+  ),
+  agree: p(
+    'The astrology that counted is a sky event for everyone, so it doesn’t point at one part of your life.',
+    '점수에 든 점성은 누구에게나 같은 하늘의 일이라, 내 삶의 한 부분을 가리키지 않아요.'
+  ),
+} as const
 
 /**
  * 'About 9 of 10 parts saju, 1 part astrology.' (+ 방향 덧말). midMark — 들쭉날쭉 · 보통 날은 점성이
