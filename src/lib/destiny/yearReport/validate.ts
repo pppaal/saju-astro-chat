@@ -16,10 +16,11 @@
  *  - ref 정체성(글이 다른 ref 에 붙지 않았나): 입춘 · 음력설 · 생일 · 식 · 해 끝 카드는 제목/한 줄에
  *    제 이름이 있어야 하고, 제목에 다른 날의 이름이 없어야 한다(한 줄의 "식 이틀 뒤" 같은 참말은
  *    괜찮다). whySky 는 그 ref 의 하늘 접촉(천체와 닿는 점, 쉬운 이름도)을, whySaju 는 그 ref 의
- *    사주 달 동물을 말해야 한다(영어는 동물을 안 말해도 되고, 다른 달 동물만 말하면 걸린다). 걸리면
- *    그 ref 의 필드 전부가 'mismatch' 다 — 한 필드만 템플릿으로 바꾸면 남의 글 제목 · 한 줄이 엔진
- *    날짜 · 태그 밑에 남는다. 다시 쓰기 판정(failedUnits)에서는 ref 하나가 하나로 센다. 이유(note)는
- *    다시 쓰기 지시에만 들어간다.
+ *    사주 달 동물을 말해야 한다(영어는 동물을 안 말해도 되고, 다른 달 동물만 말하면 걸린다). 영어
+ *    구간 · 정점 날 제목은 다른 영역(사람 · 일 · 집 · 생각)만 말하면 안 된다. 걸리면 그 ref 의 필드
+ *    전부가 'mismatch' 다 — 한 필드만 템플릿으로 바꾸면 남의 글 제목 · 한 줄이 엔진 날짜 · 태그 밑에
+ *    남는다. 다시 쓰기 판정(failedUnits)에서는 ref 하나가 하나로 센다. 이유(note)는 다시 쓰기
+ *    지시에만 들어간다.
  *  - 가져갈 칩: 이름이 겹치면 안 된다.
  * 걸린 필드는 calendarTemplates 의 같은 경로 템플릿으로 바꾼다(applyYearCalendarFallbacks).
  * 로그에는 경로 · 종류만 남긴다(글 자체는 생일 근처 날짜일 수 있다).
@@ -674,6 +675,23 @@ function namesMonth(text: string, m: CalPillar, lang: CalLang, cal: YearCalendar
   return !ANIMALS_EN.test(rest)
 }
 
+/** 영어 구간 · 정점 날 제목의 영역 낱말('you' 는 따로 없다 — 다른 영역 낱말이 없으면 된다). */
+const AREA_WORDS_EN: Record<Area, RegExp | null> = {
+  you: null,
+  people: /\b(people|someone|friends?|partners?|relationships?|love|loved ones)\b/i,
+  work: /\b(work|career|jobs?|projects?)\b/i,
+  home: /\b(home|family|household|roots)\b/i,
+  making: /\b(ideas?|making|creative|creating)\b/i,
+}
+const AREA_ORDER: readonly Area[] = ['you', 'people', 'work', 'home', 'making']
+
+/** 제목이 제 영역은 말하지 않고 다른 영역을 말하면 그 영역(영어만 — 한국어 '일'은 날짜 · 생일에 섞인다). */
+function titleOtherArea(title: string, area: Area, lang: CalLang): Area | null {
+  if (lang !== 'en') return null
+  if (AREA_WORDS_EN[area]?.test(title)) return null
+  return AREA_ORDER.find((a) => a !== area && AREA_WORDS_EN[a]?.test(title)) ?? null
+}
+
 interface RefMismatch {
   ref: string
   paths: string[]
@@ -688,6 +706,7 @@ function identityProblems(got: Flat, cal: YearCalendar, lang: CalLang): RefMisma
   const ko = lang === 'ko'
   const marks = kindMarks(cal, lang)
   const has = (path: string) => !!got.get(path)
+  const areaWord = (a: Area) => AREA_EMPHASIS[a][lang]
   for (const d of cal.days) {
     const base = `days.${d.ref}`
     if (!has(`${base}.title`)) continue
@@ -740,6 +759,10 @@ function identityProblems(got: Flat, cal: YearCalendar, lang: CalLang): RefMisma
             : `whySaju names a saju month other than this day's (${d.sajuMonth.name.en})`
         )
     }
+    // 정점 날 제목은 그 구간의 영역이다.
+    const other = d.kind === 'peak' && d.area ? titleOtherArea(title, d.area, lang) : null
+    if (other && d.area)
+      notes.push(`the title is about ${areaWord(other)}, but this day is about ${areaWord(d.area)}`)
     if (notes.length)
       out.push({
         ref: base,
@@ -764,6 +787,11 @@ function identityProblems(got: Flat, cal: YearCalendar, lang: CalLang): RefMisma
         ko
           ? `whySaju 가 이 구간의 사주 달(${s.sajuMonth.name.ko})이 아닌 달을 말해요`
           : `whySaju names a saju month other than this stretch's (${s.sajuMonth.name.en})`
+      )
+    const other = titleOtherArea(got.get(`${base}.title`) ?? '', s.area, lang)
+    if (other)
+      notes.push(
+        `the title is about ${areaWord(other)}, but this stretch is about ${areaWord(s.area)}`
       )
     if (notes.length)
       out.push({

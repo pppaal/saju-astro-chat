@@ -496,6 +496,18 @@ describe('ref identity (text attached to the wrong ref)', () => {
       /whySaju names a saju month other than this stretch's \(Water Tiger\)/
     )
   })
+
+  it('a stretch or peak-day title about another area is a mismatch (English titles)', () => {
+    const t = clone(A_WRITER)
+    // kd04 is the peak of the "you" stretch; cv1 is the "you" stretch.
+    t.days.find((d) => d.ref === 'kd04')!.title = 'Your work, in full view'
+    t.stretches.find((s) => s.ref === 'cv1')!.title = 'Soft focus on your people'
+    const c = checkYearCalendarText(t, CAL.A, 'en')
+    expect(failedRefs(c)).toEqual(['cv1', 'kd04'])
+    expect(c.problems.find((p) => p.path === 'days.kd04.title')!.note).toBe(
+      'the title is about work, but this day is about you'
+    )
+  })
 })
 
 describe('applyYearCalendarFallbacks', () => {
