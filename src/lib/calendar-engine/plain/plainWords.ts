@@ -611,8 +611,8 @@ export const say = {
   /** 시계 고르기 아래 한 줄 — 무엇이 바뀌고 무엇이 그대로인지. */
   clockNote: (birthCity: string, locale: AppLocale) =>
     locale === 'ko'
-      ? `시계는 '오늘', 날짜, 수월한 시간, 달의 날짜를 바꿔요. 출생 차트는 늘 태어난 곳(${birthCity}) 기준이에요. 옮기거나 여행하면 날짜와 시각은 새 곳을 따르고, 출생 차트는 그대로예요.`
-      : `The clock sets 'today', the dates, the smoother hours and the Moon dates. Your birth chart always uses ${birthCity}, where you were born. If you move or travel, days and hours follow your new place; your birth chart stays the same.`,
+      ? `시계는 '오늘', 날짜, 수월한 시간, 달의 날짜를 바꿔요. 그곳 날짜로 하루를 읽기 때문에 표시도 바뀔 수 있어요. 출생 차트는 늘 태어난 곳(${birthCity}) 기준이에요. 옮기거나 여행하면 날짜와 시각은 새 곳을 따르고, 출생 차트는 그대로예요.`
+      : `The clock sets 'today', the dates, the smoother hours and the Moon dates. The marks can change too, because each day is read for that place's date. Your birth chart always uses ${birthCity}, where you were born. If you move or travel, days and hours follow your new place; your birth chart stays the same.`,
   /** 카드 막대의 읽기 — 숫자는 화면에 쓰지 않고 스크린 리더에만. */
   evBalance: (lift: number, pull: number, locale: AppLocale) =>
     locale === 'ko'

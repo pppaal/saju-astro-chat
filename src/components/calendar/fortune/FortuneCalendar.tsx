@@ -165,6 +165,49 @@ function trapTab(box: HTMLElement | null, e: KeyboardEvent): void {
 const TZ_REFRESH_GUARD = 'dp_tz_refreshed'
 /** 장소가 없는 존 이름 — 서버(strictIanaZone)가 받지 않는다. */
 const NO_PLACE_ZONE = /^(UTC|GMT|UCT|Zulu|Universal|Greenwich|Etc\/)/
+/**
+ * 시계를 바꾸면 page 의 key(model.timeZone)로 달력이 새로 뜬다 — 보던 날과 시트가 열려 있었는지를
+ * 잠깐 적어 두고, 존이 바뀐 새 화면에서 그날을 다시 연다(리뷰 P11). 같은 존으로 다시 뜨면(새로 고침)
+ * 쓰지 않고, 오래된 기록도 쓰지 않는다.
+ */
+const KEEP_DAY_KEY = 'dp_cal_keep_day'
+const KEEP_DAY_MS = 60_000
+
+interface KeptDay {
+  iso: string
+  open: boolean
+  from: string
+  at: number
+}
+
+function keepDay(day: KeptDay): void {
+  try {
+    window.sessionStorage.setItem(KEEP_DAY_KEY, JSON.stringify(day))
+  } catch {
+    // 저장소가 막혀 있으면 새 화면은 달에서 시작한다(예전 그대로).
+  }
+}
+
+/** 적어 둔 날을 한 번만 꺼낸다 — 다른 존에서 막 바꾼 것일 때만. */
+function takeKeptDay(timeZone: string, now: number = Date.now()): KeptDay | null {
+  let raw: string | null = null
+  try {
+    raw = window.sessionStorage.getItem(KEEP_DAY_KEY)
+    if (raw) window.sessionStorage.removeItem(KEEP_DAY_KEY)
+  } catch {
+    return null
+  }
+  if (!raw) return null
+  try {
+    const v = JSON.parse(raw) as Partial<KeptDay>
+    if (typeof v.iso !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v.iso)) return null
+    if (typeof v.from !== 'string' || v.from === timeZone) return null
+    if (typeof v.at !== 'number' || Math.abs(now - v.at) > KEEP_DAY_MS) return null
+    return { iso: v.iso, open: v.open === true, from: v.from, at: v.at }
+  } catch {
+    return null
+  }
+}
 
 export interface FortuneCalendarProps {
   model: PlainCalendarModel
@@ -557,11 +600,33 @@ export default function FortuneCalendar({
         showToast(ui('clockFailed', L))
         return
       }
+      // 보던 날을 적어 둔다 — 존이 바뀌어 달력이 새로 뜨면 그날(열린 시트까지)로 돌아온다.
+      const keep = sheetIso ?? (tapped ? sel : null)
+      if (keep) keepDay({ iso: keep, open: !!sheetIso, from: model.timeZone, at: Date.now() })
       setClockApplying(true)
       startRefresh(() => router.refresh())
     },
-    [L, closeClock, dayBasis.basis, router, showToast]
+    [L, closeClock, dayBasis.basis, model.timeZone, router, sel, sheetIso, showToast, tapped]
   )
+
+  // 시계를 바꾼 뒤 새로 뜬 달력 — 보던 날을 다시 고르고, 시트가 열려 있었으면 다시 연다.
+  const keptChecked = useRef(false)
+  useEffect(() => {
+    if (keptChecked.current) return
+    keptChecked.current = true
+    const kept = takeKeptDay(model.timeZone)
+    if (!kept || !idx.byIso.has(kept.iso)) return
+    const keptYm = kept.iso.slice(0, 7)
+    if (keptYm !== ym && months[keptYm]) {
+      wantedYm.current = keptYm
+      setYm(keptYm)
+    }
+    setSel(kept.iso)
+    setTapped(true)
+    if (!kept.open || isDesktop()) return
+    setSheetIso(kept.iso)
+    window.requestAnimationFrame(() => setSheetOn(true))
+  }, [idx, model.timeZone, months, ym])
 
   // 처음 뜰 때 기기 존을 dp_tz 에 적고, 서버가 쓴 '지금 있는 곳'과 다르면 한 번 새로 받는다.
   useEffect(() => {

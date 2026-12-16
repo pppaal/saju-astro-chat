@@ -982,6 +982,85 @@ describe('date basis (where you are now)', () => {
     expect(refresh).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps the open day open when the clock change remounts the calendar', async () => {
+    deviceTz = 'America/Los_Angeles'
+    const { unmount } = render(<FortuneCalendar model={makeLaViewerModel()} />)
+    fireEvent.click(cell('2026-12-03'))
+    await flushFrames()
+    fireEvent.click(
+      within(dialog()).getByRole('button', { name: /Los Angeles time · where you are now/ })
+    )
+    await flushFrames()
+    const box = clockDialog()
+    // 시계를 바꾸면 표시도 바뀔 수 있다고 미리 말한다.
+    expect(box.textContent).toContain(
+      "The marks can change too, because each day is read for that place's date."
+    )
+    fireEvent.click(within(box).getByRole('radio', { name: 'Where I was born (Seoul)' }))
+    fireEvent.click(within(box).getByRole('button', { name: 'Done' }))
+    expect(refresh).toHaveBeenCalledTimes(1)
+    // 존이 바뀐 새 화면(page 의 key 가 바뀌어 새로 뜬다) — 같은 날의 시트가 다시 열린다.
+    unmount()
+    const seoul = makeLaViewerModel({
+      timeZone: 'Asia/Seoul',
+      zone: 'Seoul',
+      todayIso: '2026-12-11',
+    })
+    seoul.dayBasis = { ...seoul.dayBasis, basis: 'birth', role: 'born' }
+    const again = render(<FortuneCalendar model={seoul} />)
+    await flushFrames()
+    expect(dialog().hidden).toBe(false)
+    expect(dialog().getAttribute('aria-label')).toBe('Day reading: Thursday, December 3')
+    expect(cell('2026-12-03').className).toContain(styles.isSel)
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Close')
+    // 한 번만 — 같은 존으로 다시 떠도(새로 고침) 시트는 닫힌 채로 시작한다.
+    again.unmount()
+    render(<FortuneCalendar model={seoul} />)
+    await flushFrames()
+    expect(dialog().hidden).toBe(true)
+  })
+
+  it('does not reopen a day on a plain reload in the same clock', async () => {
+    deviceTz = 'America/Los_Angeles'
+    window.sessionStorage.setItem(
+      'dp_cal_keep_day',
+      JSON.stringify({ iso: '2026-12-03', open: true, from: 'America/Los_Angeles', at: Date.now() })
+    )
+    render(<FortuneCalendar model={makeLaViewerModel()} />)
+    await flushFrames()
+    expect(dialog().hidden).toBe(true)
+    expect(window.sessionStorage.getItem('dp_cal_keep_day')).toBeNull()
+  })
+
+  it('a stale saved day from long ago is ignored', async () => {
+    deviceTz = 'America/Los_Angeles'
+    window.sessionStorage.setItem(
+      'dp_cal_keep_day',
+      JSON.stringify({
+        iso: '2026-12-03',
+        open: true,
+        from: 'Asia/Seoul',
+        at: Date.now() - 600_000,
+      })
+    )
+    render(<FortuneCalendar model={makeLaViewerModel()} />)
+    await flushFrames()
+    expect(dialog().hidden).toBe(true)
+  })
+
+  it('on desktop the kept day shows in the panel', async () => {
+    deviceTz = 'America/Los_Angeles'
+    setDesktop(true)
+    window.sessionStorage.setItem(
+      'dp_cal_keep_day',
+      JSON.stringify({ iso: '2026-12-20', open: false, from: 'Asia/Seoul', at: Date.now() })
+    )
+    render(<FortuneCalendar model={makeLaViewerModel()} />)
+    await flushFrames()
+    expect(dialog().hidden).toBe(true)
+    expect(within(panel()).getByText(/Sunday, December 20/)).toBeTruthy()
+  })
+
   it('Cancel and the same choice change nothing', async () => {
     deviceTz = 'America/Los_Angeles'
     render(<FortuneCalendar model={makeLaViewerModel()} />)
