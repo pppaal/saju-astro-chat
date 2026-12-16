@@ -38,6 +38,7 @@
 //    문구는 2일 보관 — 재시도 때 Claude 재호출 없음) / 영구 실패면 failed.
 //    같은 댓글에 두 번 답글하지 않는다.
 // 7) 상한: 일 답글 replyDailyLimit(mode), 일 LLM 호출 1.5×상한, 실행당 ceil(상한/2).
+//    지출 조절기가 부스트면 분류를 social.reply.boost(medium effort)로 — 행동 규칙은 같다.
 // 8) 반복 방지(Meta 스팸 규칙): CTA("link in bio") 답글은 플랫폼당 하루 ceil(상한/8)
 //    (두 플랫폼 합 ≈ 답글 4개 중 1개), 같은 문구(정규화 해시)는 플랫폼당 하루 1번.
 //    넘으면 그 댓글은 답글 없이 스킵 — 문구를 잘라 고치지 않는다.
@@ -51,9 +52,9 @@ import { logger } from '@/lib/logger'
 import { recentSocialDayKeys, socialDayKey } from '../dayKey'
 import { getDrafts } from '../draftStore'
 import { getIgAccessToken } from '../igToken'
-import { callSocialClaudeJson } from '../llm'
+import { callSocialClaudeJson, type SocialClaudeTier } from '../llm'
 import { isPaused } from '../pause'
-import { getSocialBudget, type SocialBudgetMode } from '../spend'
+import { getSocialBoost, getSocialBudget, type SocialBudget, type SocialBudgetMode } from '../spend'
 import { getThreadsAccessToken } from '../threadsToken'
 import type { SocialPostDraft } from '../types'
 import {
@@ -274,6 +275,8 @@ interface RunState {
   unlistedHidden: HiddenComment[]
   /** 위기 전용 스캔(3c) — 정규식 위기 플래그만, 공개 행동·Claude 없음. */
   crisisOnly: boolean
+  /** 'boost' ⇒ social.reply.boost (medium effort) — 지출 조절기가 부스트일 때만. */
+  tier: SocialClaudeTier
 }
 
 function sameUser(a: string | undefined, b: string | undefined): boolean {
@@ -802,6 +805,7 @@ async function classifyWithClaude(
       }),
       label: 'social-reply',
       deadlineMs: s.deadlineMs,
+      ...(s.tier === 'boost' ? { tier: 'boost' as const } : {}),
     },
     parseReplyDecision
   )
@@ -1080,6 +1084,20 @@ function newRunState(
     hideCapReached: false,
     unlistedHidden: [],
     crisisOnly,
+    tier: 'standard',
+  }
+}
+
+/**
+ * 답글 분류 tier — full 모드에서 지출 조절기가 부스트면 'boost'(medium effort: 위기·안전 분류와
+ * 목소리가 더 낫다), 아니면 'standard'(low). 조절기를 읽지 못하면 standard.
+ */
+async function replyTier(now: Date, budget: SocialBudget): Promise<SocialClaudeTier> {
+  if (budget.mode !== 'full') return 'standard'
+  try {
+    return (await getSocialBoost(now, budget)).boost ? 'boost' : 'standard'
+  } catch {
+    return 'standard'
   }
 }
 
@@ -1160,6 +1178,7 @@ export async function runReplies(opts: {
   }
 
   const s = newRunState(report, now, opts.deadlineMs, budget.mode, limit, false)
+  s.tier = await replyTier(now, budget)
   try {
     await execute(s, now, contexts)
   } catch (error) {
@@ -1173,6 +1192,7 @@ export async function runReplies(opts: {
   logger.info('[social/replies] run done', {
     dayKey,
     mode: report.mode,
+    ...(s.tier === 'boost' ? { tier: 'boost' } : {}),
     scanned: report.scanned,
     replied: report.replied,
     skipped: report.skipped,

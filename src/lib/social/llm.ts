@@ -63,8 +63,39 @@ export const SOCIAL_FEATURE: Record<SocialSpendKind, LlmFeature> = {
   agent: 'social.agent',
 }
 
+/**
+ * 호출 tier. 'boost' 는 spend.ts getSocialBoost 가 stage 0 일 때만 호출자가 고른다 — 같은 모델,
+ * 더 깊은 생각(draft → social.draft.deep, judge → social.judge.boost, reply → social.reply.boost).
+ * 장부 kind 는 바뀌지 않는다 (deep 초안도 'draft' 로, 같은 kind 월 상한 안에서). full 모드가
+ * 아니면 'boost' 는 'standard' 로 내려간다.
+ */
+export type SocialClaudeTier = 'standard' | 'boost'
+
+export const SOCIAL_FEATURE_BY_TIER: Record<
+  SocialSpendKind,
+  Record<SocialClaudeTier, LlmFeature>
+> = {
+  draft: { standard: 'social.draft', boost: 'social.draft.deep' },
+  judge: { standard: 'social.judge', boost: 'social.judge.boost' },
+  reply: { standard: 'social.reply', boost: 'social.reply.boost' },
+  learn: { standard: 'social.learn', boost: 'social.learn' },
+  visual: { standard: 'social.visual', boost: 'social.visual' },
+  agent: { standard: 'social.agent', boost: 'social.agent' },
+}
+
+/** kind + tier → llm-policy feature. 모르는 tier 는 standard. */
+export function socialFeatureFor(
+  kind: SocialSpendKind,
+  tier: SocialClaudeTier = 'standard'
+): LlmFeature {
+  const row = SOCIAL_FEATURE_BY_TIER[kind]
+  return row ? (row[tier] ?? row.standard) : SOCIAL_FEATURE[kind]
+}
+
 export interface SocialClaudeRequest {
   kind: SocialSpendKind
+  /** 기본 'standard'. 'boost' = 같은 kind 의 깊은 생각 정책 (full 모드에서만). */
+  tier?: SocialClaudeTier
   /** 하루 동안 고정 ⇒ 캐시됨 */
   systemPrompt: string
   /** 호출마다; 신뢰할 수 없는 텍스트는 이미 구분 블록 안에 */
@@ -80,6 +111,20 @@ export interface SocialClaudeRequest {
 
 /** 마감까지 이보다 적게 남았으면 새 호출을 시작하지 않는다. */
 export const MIN_CALL_WINDOW_MS = 20_000
+
+/**
+ * effort high 이상 정책(deep 초안·부스트 심사·학습)의 최소 창. 생각이 길어 20초 창에서 시작하면
+ * 마감 abort 로 끝나고 최악 추정치만 장부에 남는다 — 그런 호출은 아예 시작하지 않는다.
+ */
+export const HIGH_EFFORT_MIN_CALL_WINDOW_MS = 90_000
+
+/** feature 의 effort 에 맞는 최소 호출 창 (ms). */
+export function minCallWindowMsFor(feature: LlmFeature): number {
+  const effort = resolveLlmPolicy(feature).effort
+  return effort === 'high' || effort === 'xhigh' || effort === 'max'
+    ? HIGH_EFFORT_MIN_CALL_WINDOW_MS
+    : MIN_CALL_WINDOW_MS
+}
 
 /**
  * 에이전트 한 단계(생각 포함, effort medium)의 최소 창 — 대략 p95 단계 지연. 이보다 적게
@@ -114,13 +159,14 @@ type SocialClaudeFailureResult = Extract<SocialClaudeResult, { ok: false }>
 // claude.ts 정산과 같은 표). 문자 3개 = 토큰 1개는 영어 기준 넉넉한(과대) 추정이다.
 const ESTIMATE_CHARS_PER_TOKEN = 3
 
-/** 소셜 호출 1건의 예약 추정치 (USD) — 최악 비용 상한. */
+/** 소셜 호출 1건의 예약 추정치 (USD) — 최악 비용 상한 (tier 의 정책 max_tokens 기준). */
 export function estimateSocialClaudeUsd(
   kind: SocialSpendKind,
   systemPrompt: string,
-  userPrompt: string
+  userPrompt: string,
+  tier: SocialClaudeTier = 'standard'
 ): number {
-  const policy = resolveLlmPolicy(SOCIAL_FEATURE[kind])
+  const policy = resolveLlmPolicy(socialFeatureFor(kind, tier))
   const chars = (systemPrompt?.length ?? 0) + (userPrompt?.length ?? 0)
   return worstCaseCallUsd({
     model: policy.model,
@@ -169,9 +215,16 @@ function logResult(
     detail?: string
     /** Anthropic 이 돌려준 오류 type·message (anthropicErrorSummary) */
     apiError?: string
+    /** 'boost' 일 때만 싣는다 */
+    tier?: SocialClaudeTier
   }
 ): void {
-  logger[level]('[social/llm]', { ...fields, usd: Number(fields.usd.toFixed(6)) })
+  const { tier, ...rest } = fields
+  logger[level]('[social/llm]', {
+    ...rest,
+    ...(tier === 'boost' ? { tier } : {}),
+    usd: Number(fields.usd.toFixed(6)),
+  })
 }
 
 async function settleSafely(res: SpendReservation, usd: number): Promise<void> {
@@ -186,10 +239,9 @@ async function settleSafely(res: SpendReservation, usd: number): Promise<void> {
 /** 소셜 Claude 호출 (텍스트). 예산 가드를 통과하지 못하면 호출하지 않는다. */
 export async function callSocialClaude(req: SocialClaudeRequest): Promise<SocialClaudeResult> {
   const kind = req.kind
-  const feature = SOCIAL_FEATURE[kind]
   const label = req.label || `social-${kind}`
 
-  if (!feature) {
+  if (!SOCIAL_FEATURE[kind]) {
     return { ok: false, reason: 'error', usd: 0, mode: 'off', detail: 'unknown_kind' }
   }
   // 킬 스위치는 I/O 없이 즉시 (Redis 도 Claude 도 건드리지 않는다).
@@ -214,21 +266,25 @@ export async function callSocialClaude(req: SocialClaudeRequest): Promise<Social
     logResult('info', { kind, mode, usd: 0, reason: 'disabled', label, detail: budget.reason })
     return { ok: false, reason: 'disabled', usd: 0, mode, detail: budget.reason }
   }
+  // 부스트 tier 는 full 모드에서만 (lean 은 오늘의 절약 설정 그대로).
+  const tier: SocialClaudeTier = req.tier === 'boost' && mode === 'full' ? 'boost' : 'standard'
+  const feature = socialFeatureFor(kind, tier)
 
   const remainingMs =
     typeof req.deadlineMs === 'number' && Number.isFinite(req.deadlineMs)
       ? req.deadlineMs - Date.now()
       : null
-  if (remainingMs !== null && remainingMs < MIN_CALL_WINDOW_MS) {
-    logResult('info', { kind, mode, usd: 0, reason: 'error', label, detail: 'deadline' })
+  if (remainingMs !== null && remainingMs < minCallWindowMsFor(feature)) {
+    logResult('info', { kind, mode, usd: 0, reason: 'error', label, detail: 'deadline', tier })
     return { ok: false, reason: 'error', usd: 0, mode, detail: 'deadline' }
   }
 
   const policy = resolveLlmPolicy(feature)
-  const estimateUsd = estimateSocialClaudeUsd(kind, req.systemPrompt, req.userPrompt)
+  const estimateUsd = estimateSocialClaudeUsd(kind, req.systemPrompt, req.userPrompt, tier)
+  // 거절 사유(월 예산 / kind 월 상한)는 spend.ts 가 로그로 남긴다.
   const reservation = await reserveSocialSpend(estimateUsd, kind)
   if (!reservation) {
-    logResult('info', { kind, mode, usd: 0, reason: 'budget', label })
+    logResult('info', { kind, mode, usd: 0, reason: 'budget', label, tier })
     return { ok: false, reason: 'budget', usd: 0, mode }
   }
 
@@ -268,7 +324,7 @@ export async function callSocialClaude(req: SocialClaudeRequest): Promise<Social
       })
       return { ok: false, reason: 'error', usd, mode, detail: 'empty_response' }
     }
-    logResult('info', { kind, mode, usd, model: result.model, reason: 'ok', label })
+    logResult('info', { kind, mode, usd, model: result.model, reason: 'ok', label, tier })
     return { ok: true, text: result.text, usd, model: result.model, mode }
   } catch (err) {
     const name = errorName(err)
