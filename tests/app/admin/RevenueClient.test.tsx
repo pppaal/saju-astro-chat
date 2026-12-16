@@ -5,11 +5,36 @@ import RevenueClient from '@/app/admin/revenue/RevenueClient'
 
 const mockFetch = global.fetch as ReturnType<typeof vi.fn>
 
+// 매출 화면은 신년 리포트 패널(/api/admin/year-report)도 따로 부른다 — 그 호출은 404(패널 숨김)로
+// 답하고, 매출 응답 큐는 /api/admin/revenue 호출에만 쓴다. 호출 순서에 기대지 않게.
+type Queued = { kind: 'ok'; body: unknown; status: number } | { kind: 'reject'; err: Error }
+let revenueQueue: Queued[] = []
+
 function fetchOnce(body: unknown, status = 200) {
-  mockFetch.mockResolvedValueOnce({
-    ok: status >= 200 && status < 300,
-    status,
-    json: async () => body,
+  revenueQueue.push({ kind: 'ok', body, status })
+}
+
+function rejectOnce(err: Error) {
+  revenueQueue.push({ kind: 'reject', err })
+}
+
+function revenueCalls() {
+  return mockFetch.mock.calls.filter(([url]) => String(url).startsWith('/api/admin/revenue'))
+}
+
+function installFetchRouter() {
+  mockFetch.mockImplementation(async (url: unknown) => {
+    if (String(url).startsWith('/api/admin/year-report')) {
+      return { ok: false, status: 404, json: async () => ({}) }
+    }
+    const next = revenueQueue.shift()
+    if (!next) return new Promise(() => {})
+    if (next.kind === 'reject') throw next.err
+    return {
+      ok: next.status >= 200 && next.status < 300,
+      status: next.status,
+      json: async () => next.body,
+    }
   })
 }
 
@@ -54,6 +79,8 @@ describe('RevenueClient', () => {
     // container-scoped queries below can't match stale revenue markup.
     cleanup()
     mockFetch.mockReset()
+    revenueQueue = []
+    installFetchRouter()
   })
 
   it('shows loading then renders revenue metrics', async () => {
@@ -94,7 +121,7 @@ describe('RevenueClient', () => {
   })
 
   it('renders an error banner when fetch rejects', async () => {
-    mockFetch.mockRejectedValueOnce(new Error('boom'))
+    rejectOnce(new Error('boom'))
     render(<RevenueClient />)
 
     await waitFor(() => expect(screen.getByText('boom')).toBeInTheDocument())
@@ -127,7 +154,7 @@ describe('RevenueClient', () => {
     fetchOnce({ data: REVENUE })
     fireEvent.click(screen.getByRole('button', { name: '새로고침' }))
 
-    await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(revenueCalls()).toHaveLength(2))
   })
 
   it('marks estimated refund amounts and shows the real one for admin refunds', async () => {

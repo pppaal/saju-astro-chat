@@ -75,6 +75,13 @@ const nextConfig = {
       './public/ephe/**/*',
     ],
     '/app/api/tarot/**': ['./node_modules/swisseph/build/Release/**/*.node', './public/ephe/**/*'],
+    // 신년 리포트 구매(유료) — buildYearReportFacts 가 Swiss Ephemeris 로 그 해 하늘을 계산한다.
+    // 빠지면 점성 계산이 실패해 facts.degraded → 모든 구매가 차감 전 503(판매 0). /2027 미리보기·
+    // 보기·공유는 사주만(astro:false)이라 필요 없다.
+    '/app/api/year-report': [
+      './node_modules/swisseph/build/Release/**/*.node',
+      './public/ephe/**/*',
+    ],
     // PAGE routes (RSC, force-dynamic) that build Swiss Ephemeris *inline* at
     // request time — not via an API route. On a cache miss (anonymous sample
     // person, or any first-time/uncached birthKey) the server component calls

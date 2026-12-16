@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 
 // ---------------------------------------------------------------------------
@@ -447,6 +447,38 @@ describe('Share API - GET /api/share/[id]', () => {
         expect(response.status).toBe(200)
         expect(data.type).toBe(resultType)
       }
+    })
+  })
+
+  // -------------------------------------------------------------------------
+  // Year report share — sales kill switch
+  // -------------------------------------------------------------------------
+  describe('year-report shares', () => {
+    const saved = process.env.YEAR_REPORT_2027
+    afterEach(() => {
+      if (saved === undefined) delete process.env.YEAR_REPORT_2027
+      else process.env.YEAR_REPORT_2027 = saved
+    })
+
+    it('says whether the /2027 button may show (off = kill switch hides it)', async () => {
+      const yr = { ...mockSharedResult, resultType: 'year-report' }
+      vi.mocked(prisma.sharedResult.findUnique).mockResolvedValue(yr as any)
+      vi.mocked(prisma.sharedResult.update).mockResolvedValue(yr as any)
+
+      delete process.env.YEAR_REPORT_2027
+      let data = await (await GET(createRequest('share-yr'), createParams('share-yr'))).json()
+      expect(data.ctaOpen).toBe(true)
+
+      process.env.YEAR_REPORT_2027 = 'off'
+      data = await (await GET(createRequest('share-yr'), createParams('share-yr'))).json()
+      expect(data.ctaOpen).toBe(false)
+    })
+
+    it('other result types carry no ctaOpen field', async () => {
+      vi.mocked(prisma.sharedResult.findUnique).mockResolvedValue(mockSharedResult as any)
+      vi.mocked(prisma.sharedResult.update).mockResolvedValue(mockSharedResult as any)
+      const data = await (await GET(createRequest('share-1'), createParams('share-1'))).json()
+      expect(data).not.toHaveProperty('ctaOpen')
     })
   })
 

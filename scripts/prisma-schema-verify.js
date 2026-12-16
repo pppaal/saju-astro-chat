@@ -298,6 +298,44 @@ const REQUIRED_TABLES = [
     `,
   },
   {
+    // 신년 리포트(2027, 1회 유료). phantom-apply 로 빠지면 /api/year-report 가 P2021 로 죽는다 —
+    // 라우트 쪽 self-heal(src/lib/destiny/yearReport/store.ts)과 같은 DDL.
+    table: 'YearReport',
+    migration: '20261210120000_year_report',
+    createSql: `
+      CREATE TABLE IF NOT EXISTS "YearReport" (
+        "id" TEXT NOT NULL,
+        "userId" TEXT NOT NULL,
+        "year" INTEGER NOT NULL,
+        "inputHash" TEXT NOT NULL,
+        "locale" TEXT NOT NULL DEFAULT 'en',
+        "birthSnapshot" JSONB NOT NULL,
+        "content" TEXT NOT NULL DEFAULT '',
+        "status" TEXT NOT NULL DEFAULT 'pending',
+        "chargedCredits" INTEGER NOT NULL DEFAULT 0,
+        "failReason" TEXT,
+        "idempotencyKey" TEXT,
+        "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        "completedAt" TIMESTAMP(3),
+        "refundedAt" TIMESTAMP(3),
+        CONSTRAINT "YearReport_pkey" PRIMARY KEY ("id")
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS "YearReport_idempotencyKey_key"
+        ON "YearReport"("idempotencyKey");
+      CREATE INDEX IF NOT EXISTS "YearReport_userId_year_inputHash_idx"
+        ON "YearReport"("userId", "year", "inputHash");
+      CREATE INDEX IF NOT EXISTS "YearReport_createdAt_idx" ON "YearReport"("createdAt");
+      CREATE UNIQUE INDEX IF NOT EXISTS "YearReport_active_input_key"
+        ON "YearReport"("userId", "year", "inputHash")
+        WHERE "status" IN ('pending', 'generating', 'completed');
+      DO $$ BEGIN
+        ALTER TABLE "YearReport" ADD CONSTRAINT "YearReport_userId_fkey"
+          FOREIGN KEY ("userId") REFERENCES "User"("id")
+          ON DELETE CASCADE ON UPDATE CASCADE;
+      EXCEPTION WHEN duplicate_object THEN null; END $$;
+    `,
+  },
+  {
     // 이메일 6자리 코드 로그인(AUTH_EMAIL_CODE=on 일 때만 사용). phantom-apply 로 빠지면
     // 코드 요청/확인이 P2021 로 죽는다 — 앱 쪽(src/lib/auth/emailCode/store.ts)도 같은 DDL 로 self-heal.
     table: 'EmailLoginCode',
@@ -442,6 +480,24 @@ const REQUIRED_SCHEMA = [
   },
 ]
 
+// 3) 테이블은 있는데 빠진 인덱스 — 돈 잠금이 걸린 부분 unique 인덱스는 schema.prisma 로 못 적어
+//    (Prisma 가 부분 인덱스를 모른다) `prisma db push` 로 만든 DB 나 손으로 만든 테이블에는 없다.
+//    테이블이 있으면 매번 확인한다. 있으면 DDL 을 보내지 않는다 — IF NOT EXISTS 라도 CREATE INDEX 는
+//    확인 전에 테이블 ShareLock 을 기다려, 열린 트랜잭션 하나가 빌드와 앱의 YearReport 쓰기를 함께 세운다.
+//    없을 때만 lock_timeout · statement_timeout 을 건 한 트랜잭션으로 만든다. 실패해도(잠금 대기 초과 ·
+//    이미 중복 행) 빌드는 막지 않고 경고만.
+const REQUIRED_INDEXES = [
+  {
+    // 신년 리포트 입력 잠금 — 다른 탭·다른 멱등 키로 같은 출생 입력을 동시에 사도 한 번만 차감.
+    // src/lib/destiny/yearReport/store.ts 의 YEAR_REPORT_ACTIVE_INPUT_INDEX_DDL 과 같은 DDL.
+    table: 'YearReport',
+    index: 'YearReport_active_input_key',
+    sql: `CREATE UNIQUE INDEX IF NOT EXISTS "YearReport_active_input_key"
+      ON "YearReport"("userId", "year", "inputHash")
+      WHERE "status" IN ('pending', 'generating', 'completed')`,
+  },
+]
+
 async function tableExists(client, table) {
   const res = await client.query(
     `SELECT 1
@@ -452,6 +508,26 @@ async function tableExists(client, table) {
     [table]
   )
   return res.rowCount > 0
+}
+
+async function indexExists(client, index) {
+  const res = await client.query(
+    `SELECT 1
+     FROM pg_indexes
+     WHERE schemaname = 'public'
+       AND indexname = $1
+     LIMIT 1`,
+    [index]
+  )
+  return res.rowCount > 0
+}
+
+/**
+ * 인덱스 DDL 한 번 — 한 쿼리 문자열 안의 한 트랜잭션(SET LOCAL 은 그 트랜잭션에만 걸린다). :6543
+ * transaction-mode pooler 로 붙었을 때 SET 과 DDL 이 다른 백엔드로 갈 수 없게 문장을 나누지 않는다.
+ */
+function guardedIndexSql(sql) {
+  return `BEGIN; SET LOCAL lock_timeout = '5s'; SET LOCAL statement_timeout = '60s'; ${sql}; COMMIT;`
 }
 
 async function columnExists(client, table, column) {
@@ -512,6 +588,24 @@ async function main() {
         totalFixed += 1
       }
     }
+    // 3) 필수 인덱스(테이블이 있을 때만) — 있으면 잠금 없이 넘어가고, 없을 때만 시간 제한을 걸어 만든다.
+    for (const entry of REQUIRED_INDEXES) {
+      if (!(await tableExists(client, entry.table))) continue
+      try {
+        if (await indexExists(client, entry.index)) {
+          console.log(`[schema-verify] ${entry.table}: index ${entry.index} present`)
+          continue
+        }
+        await client.query(guardedIndexSql(entry.sql))
+        console.log(`[schema-verify] ${entry.table}: index ${entry.index} created`)
+      } catch (e) {
+        await client.query('ROLLBACK').catch(() => {})
+        console.warn(
+          `[schema-verify] ${entry.table}: could not ensure index ${entry.index}: ${e.message}`
+        )
+      }
+    }
+
     if (totalFixed === 0) {
       console.log('[schema-verify] all critical columns present — no-op')
     } else {

@@ -1,0 +1,119 @@
+---
+title: 2027 신년 리포트 "Your 2027 Calendar" (Year report)
+tags: [architecture, year-report, credits]
+status: living
+---
+
+# 2027 신년 리포트 — "Your 2027 Calendar"
+
+한 번 사는 유료 리포트(2027 丁未 · Fire Goat). 판단(어떤 몇 주에 사주와 별이 같은 삶의 쪽에
+닿는지, 날짜, 결)은 엔진이 코드로 정하고, 모델은 엔진이 준 ref 마다 쉬운 말만 붙인다.
+화면은 달력이다: 첫 화면에서 "지금 무슨 구간이고 뭘 하면 되나"가 보이고, 이유와 사주 · 별의
+세부는 카드마다 "Why …?" 한 번 누르면 나온다(잘라내지 않는다).
+
+## 켜고 끄기
+
+`isYearReportEnabled()` ([`src/lib/destiny/yearReport/config.ts`](../../src/lib/destiny/yearReport/config.ts)).
+
+| env                | 뜻                                                                      |
+| ------------------ | ----------------------------------------------------------------------- |
+| `YEAR_REPORT_2027` | 판매 플래그 — **기본 켜짐**(오너 출시 승인). `off` · `0` · `false`만 끔 |
+
+끄면(킬 스위치): `/2027` 미리보기와 `POST /api/year-report` 가 404, 진입 CTA 가 숨는다.
+이미 산 리포트는 그대로다 — `/year-report`, `/year-report/[id]`, 달력 파일(.ics), 공유 링크,
+멈춘 시도의 환불 정리(크론 · 어드민)는 플래그와 무관하다.
+
+가격은 `CREDIT_COSTS.yearReport` = 25 크레딧(오너 승인, [`src/lib/config/creditCosts.ts`](../../src/lib/config/creditCosts.ts)).
+
+## 화면과 라우트
+
+| 경로                                  | 하는 일                                                                                      |
+| ------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `/2027`                               | 무료 미리보기 — 엔진만(모델 호출 · 과금 없음). 첫 구간만 글과 함께, 나머지는 잠긴 회색 달력. |
+| `POST /api/year-report`               | 구매 + 생성(SSE). 돈 흐름은 아래.                                                            |
+| `/year-report/[id]`                   | 산 리포트. v3 면 `YearCalendarReport`, 예전 v2 · v1 저장본은 예전 화면.                      |
+| `GET /api/year-report/[id]/ics?ref=…` | 달력 파일. `ref` = 엔진 ref 하나(`kdNN` · `end` · `cvN` · `dvN`) 또는 `all`. 주인만.         |
+| `POST /api/year-report/[id]/share`    | 공유 링크(`SharedResult`) — 제목 + 엔진 사실 요약만, 모델 글 · 출생 값 · 시각 없음.          |
+| `GET /api/cron/year-report-settle`    | 생성 도중 죽은 시도 정리(실패 + 1회 환불). 하루 네 번.                                       |
+| `GET /api/admin/year-report`          | 운영 지표(ET 날짜별 생성 · 완성 · 환불 건수). 어드민 전용.                                   |
+
+## 돈 흐름 (바꾸지 말 것)
+
+자세한 순서는 [`src/app/api/year-report/route.ts`](../../src/app/api/year-report/route.ts) 머리말.
+요약: 같은 입력의 완성본이 있으면 과금 0 → `x-idempotency-key` 를 `claim()`(create-as-lock) →
+잔액 확인 → 엔진 계산(실패해도 과금 전) → 행 생성(입력 잠금) → `consumeCredits`(원자 차감) →
+생성. 차감 뒤 어떤 실패든 `refundCreditsOnce`(키 = 행 id) 한 번 + 행 failed + claim release.
+리포트 하나에 과금은 한 번뿐이다. 원칙은 [`credits.md`](credits.md).
+
+차감이 실제로 됐는지 모르는 틈은 원장(`CreditTransaction` CONSUME, `metadata.activityRef` = 행 id)을
+읽어서 닫는다(읽기만 — 크레딧 코드는 그대로):
+
+- `consumeCredits` 가 던지면: 원장에 차감이 있으면 1회 환불 + 행 failed(`charge_error`). 0 으로 읽히거나
+  못 읽으면 행을 pending 으로 두고 정리 크론에 맡긴다(0 이어도 COMMIT 이 아직 닿는 중일 수 있어 지우지
+  않는다 — 지우면 늦게 닿은 차감을 아무도 못 찾는다). 어느 쪽이든 claim release + 503.
+- `markGenerating` 이 false 를 돌려주면 던진 것과 같이 다뤄 1회 환불한다.
+- 정리 크론(`settleStaleYearReports`)은 15분 넘은 pending 행도 원장을 보고, 차감이 있으면 1회 환불한다
+  (`stale_pending`). 원장을 못 읽으면 다음 정리로 미룬다.
+- 다시 쓰기(rewrite)는 요청 예산(280초)에서 남은 시간만 쓴다 — 남은 시간에 abort 하는 신호로 묶는다
+  (`timeoutMs` 는 정책 바닥 90초로 올려지고 상태 코드 재시도는 새 타임아웃을 받기 때문). 끊기면 다시 쓰기
+  실패와 같다(1회 환불). 30초도 안 남으면 다시 쓰지 않고 첫 글을 필드별 템플릿으로 고쳐 저장한다(함수가
+  300초에 죽어 환불이 15분 밀리는 일을 막는다). 단 첫 글에 쓸 모델 글이 없으면 — JSON 이 아니거나, JSON
+  객체지만 남는 필드가 하나도 없으면(`{}` · `{"report": {…}}` 처럼 다른 키로 감싼 JSON · `{"error": …}`) —
+  저장하지 않고 1회 환불한다(시간 조건 때문에 전부 템플릿인 리포트가 새로 생기지 않게). 필드가 하나라도
+  남으면 나머지만 템플릿으로 저장한다.
+- 두 탭 이중 과금 막이(부분 유니크 인덱스 `YearReport_active_input_key`)는 `schema.prisma` 에 없어
+  `prisma db push` 로 만든 DB 엔 빠진다. `scripts/prisma-schema-verify.js` 가 테이블이 있으면 `pg_indexes`
+  로 먼저 보고, 없을 때만 `lock_timeout` 5초 · `statement_timeout` 60초를 건 한 트랜잭션으로 만든다(있을 때
+  DDL 을 보내면 IF NOT EXISTS 라도 테이블 잠금을 기다려 빌드와 앱 쓰기가 함께 선다). 실패는 경고만.
+  마이그레이션 · 스토어 · verify 의 DDL 은 테스트로 같게 묶음.
+- 첫 글이 JSON 이 아니고 다시 쓰기도 JSON 이 아니면 엔진 달력 + 전부 템플릿 글로 저장하고 과금은
+  유지한다(다시 쓰기 호출 자체가 실패하면 1회 환불). 템플릿만 남은 리포트도 환불할지는 오너 결정.
+  JSON 객체지만 남는 모델 글이 하나도 없는 것(빈 객체 · 다른 키로 감싼 JSON 등)은 JSON 이 아닌 것과
+  똑같이 센다(`format: 'template'`, `fallbacks: ['*']`).
+
+## 데이터
+
+- 엔진 달력: `buildYearCalendar(cross, facts, tz, now)` ([`calendarModel.ts`](../../src/lib/destiny/yearReport/calendarModel.ts)) —
+  구간(clear · mixed), your call(구간을 쉬라고 하지 않는다), 동그라미 칠 날 3, 표시한 날, 14달, 입춘 ·
+  다음 입춘 시각(보는 사람 tz), 출생 시각을 몰라 빠진 것.
+- 저장: v3 봉투 `{v:3, schemaVersion:'year-calendar-v3', cross, calendar, text, …}`
+  ([`reportSchema.ts`](../../src/lib/destiny/yearReport/reportSchema.ts)). 보기 · 파일 · 공유는 저장된
+  달력을 읽을 뿐 엔진 · 모델을 다시 돌리지 않는다.
+- 글 검사: [`validate.ts`](../../src/lib/destiny/yearReport/validate.ts) — 본문 필드는 쉬운 말(전문 용어는
+  why 칸에만), 날짜는 그 ref 의 엔진 날짜만, 결 낱말 규칙, 길이 상한. 걸린 필드만 템플릿으로 바꾼다.
+  모양뿐 아니라 뜻도 본다(ref 정체성, `mismatch`): 고정된 날(새해 · 음력설 · 생일 · 식 · 해 끝)은 제
+  이름을 쓰고 제목에 다른 날 이름을 쓰지 않는다(한 줄의 "식 이틀 뒤" 같은 참말은 괜찮다), whySky 는 그
+  ref 의 행성(또는 식)과 내 점을(쉬운 이름 — "top of your birth chart", "planet of love" — 도 된다),
+  whySaju 는 그 ref 의 사주 달 동물을 말한다(영어는 다른 달 동물만 말하면 걸린다). 영어 구간 · 정점 날
+  제목이 다른 영역(사람 · 일 · 집 · 생각)만 말해도 걸린다. 글이 다른 ref 로 밀리거나 바뀌면 그 카드는
+  템플릿이 된다. 첫 초안을 다시 쓰게 하는 판정(4개)에서는 걸린 카드 하나를 하나로 세고, 다시 쓰기 지시에
+  카드마다 이유를 적는다. 출생 시각을 모르면 상승궁 · 차트 꼭대기 · 하우스 · 시주 · 올해의 주제를 근거로
+  말하는 필드가 걸린다(`masked`, "몰라서 못 본다"는 문장은 괜찮다). 칩 이름 중복도 걸리고, 그때 칩으로
+  지은 한 줄도 같이 템플릿이 된다.
+- 서명 이름(그림 한 줄)은 엔진 것(`signatureLabel`) — 미리보기 · 리포트 · 공유 카드가 같은 이름이다.
+- 출생 시각을 모를 때: 달 자리를 대강만 아는 접촉(달 `~`)은 같은 결이어도 'mixed' 이고 동그라미 칠 날에서
+  빠진다. 날짜가 움직이는 폭을 점마다 적는다(`skySpreadOf`: 빠른 행성 한 주 이상, 달 몇 주~몇 달, 식은 날짜
+  그대로 · 닿는지만 불확실). `/2027` 미리보기도 사기 전에 '볼 수 없는 것'을 한 줄로 보여 준다.
+- 화면 모델: [`calendarView.ts`](../../src/lib/destiny/yearReport/calendarView.ts) — 컴포넌트
+  (`src/components/yearReport/`)는 이 모델만 그린다.
+
+## 달력 파일(.ics)
+
+[`ics.ts`](../../src/lib/destiny/yearReport/ics.ts) — 순수 함수(서버 · 클라이언트 공용).
+
+- 날과 구간은 종일 일정. 입춘(해 시작)과 해 끝만 UTC 시각 1시간 일정.
+- UID = `리포트id-ref-2027@destinypal.com` — 다시 넣어도 겹치지 않는다. 화면 버튼과 라우트가 같은
+  일정(같은 UID · 날짜 · 글)을 만든다.
+- 생일은 파일에 없다(ref 를 직접 줘도 404). 설명에 출생 값(생년월일 · 시각 · 장소 · tz)이 없다.
+- 줄 접기는 RFC 5545 75옥텟, TEXT 이스케이프.
+- 라우트는 `withApiMiddleware` + `createAuthenticatedGuard`(로그인 · 사용자 rate limit). 남의 · 없는 ·
+  v3 아닌 리포트는 404, 완성 전은 409. `Cache-Control: private, no-store`.
+- 버튼: 산 리포트는 "Apple / Outlook" 이 라우트 링크(휴대폰에서 캘린더 추가 화면), 미리보기는
+  기기에서 파일을 만든다. "Google" 은 클라이언트에서 만드는 템플릿 링크 — Google 캘린더는 .ics 를
+  컴퓨터에서만 가져오므로 휴대폰에선 이 버튼을 쓰라고 안내한다. 알림 기능은 약속하지 않는다.
+
+## 남은 일
+
+- `/calendar` 에 산 사람의 리포트 날을 같은 한 줄로 표시(구현 계획 6단계 — 별도 브랜치).
+- 인덱스를 `schema.prisma` 에도 선언(Prisma `partialIndexes` 프리뷰) — `db push` DB 도 스스로 갖게.
+- 분석 이벤트(사용자 id 만: 읽은 섹션, Why 누름, ref 별 달력 추가, 공유 저장, 미리보기 → 구매).

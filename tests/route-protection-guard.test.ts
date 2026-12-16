@@ -83,6 +83,7 @@ const HANDROLLED: Record<string, { reason: string; requires: RegExp }> = {
   'src/app/api/cron/social-replies/route.ts': { reason: 'cron', requires: /CRON_SECRET/ },
   'src/app/api/cron/threads-token-refresh/route.ts': { reason: 'cron', requires: /CRON_SECRET/ },
   'src/app/api/cron/winback-push/route.ts': { reason: 'cron', requires: /CRON_SECRET/ },
+  'src/app/api/cron/year-report-settle/route.ts': { reason: 'cron', requires: /CRON_SECRET/ },
 }
 
 describe('API 라우트 보호 커버리지 가드(=훅) — 무방비 라우트 재발 방지', () => {

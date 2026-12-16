@@ -6,6 +6,7 @@ import { createErrorResponse, ErrorCodes } from '@/lib/api/errorHandler'
 import { extractLocale } from '@/lib/api/middleware'
 import { rateLimit } from '@/lib/rateLimit'
 import { getClientIp } from '@/lib/request-ip'
+import { isYearReportEnabled } from '@/lib/destiny/yearReport/config'
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -67,6 +68,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       description: sharedResult.description,
       data: sharedResult.resultData,
       createdAt: sharedResult.createdAt,
+      // 신년 리포트 공유의 "사러 가기" 버튼 — 판매 킬 스위치(YEAR_REPORT_2027=off)면 /2027 이 404 라
+      // 클라(공유 페이지)가 버튼을 숨긴다.
+      ...(sharedResult.resultType === 'year-report' ? { ctaOpen: isYearReportEnabled() } : {}),
     })
   } catch (error) {
     logger.error('Error fetching shared result:', { error })
