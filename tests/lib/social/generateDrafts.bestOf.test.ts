@@ -837,6 +837,28 @@ describe('spend-up — boost governor, judge v2, series slot', () => {
     expect(byKind('judge').some((j) => j.userPrompt.includes('Date note'))).toBe(false)
   })
 
+  it('every draft brief sets the Threads closing; about half the slots close without a question', async () => {
+    state.judgeFn = v2JudgeFor(1, 1)
+    const day = '2026-12-26'
+    await fillDailyDrafts(day, { deadlineMs: far() })
+    const calls = byKind('draft')
+    expect(calls.length).toBeGreaterThan(0)
+    const closingOf = (u: string) => u.split('\n').filter((l) => l.startsWith('Threads closing:'))
+    for (const c of calls) expect(closingOf(c.userPrompt)).toHaveLength(1)
+    // 슬롯(Topic + Format)마다 하나 — 후보끼리는 같은 맺음.
+    const bySlot = new Map<string, string>()
+    for (const c of calls) {
+      const key = `${/Topic of the day: (.*)/.exec(c.userPrompt)![1]}|${/Format: (\w+)/.exec(c.userPrompt)![1]}`
+      const line = closingOf(c.userPrompt)[0]
+      expect(bySlot.get(key) ?? line, key).toBe(line)
+      bySlot.set(key, line)
+    }
+    const statements = [...bySlot.values()].filter((l) => l.includes('not a question')).length
+    expect(bySlot.size).toBe(13)
+    expect(statements).toBeGreaterThanOrEqual(5)
+    expect(statements).toBeLessThanOrEqual(8)
+  })
+
   it('lean mode never reads the governor and never boosts', async () => {
     state.mode = 'lean'
     state.boost = { boost: true, stage: 0 }

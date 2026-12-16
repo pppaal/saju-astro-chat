@@ -747,15 +747,15 @@ export function buildDraftSystemPrompt(
     '- English-first naming: write the day pillar as its element-animal English name with the hanja in parentheses at most once — "Water-Snake day (癸巳)" — and NEVER open the post with raw hanja (western readers cannot read it). Zodiac animals: "Ox-year people" / "born in an Ox year" — never "ox people"/"pig people" (reads wrong in English).',
     '- Instagram tone (important): NOT brand-ad copy — ban clichés ("The plot twist?", "Here\'s the secret", "Ready to find out?"). The first line is everything (the feed truncates after it): open with one concrete behavior/scene that makes people tap "more". 2-4 short sentences, line break every 1-2 sentences. Use the concrete detail (day pillar, card name, element, sign) verbatim so it reads "how did it know". End with one practical takeaway or one light question.',
     "- Threads tone (important): NOT brand-ad voice. Lowercase, blunt but on the reader's side. Specific, never mocking.",
-    '  - Open with one specific, recognizable line that stops the scroll ("you already know who you just thought of."). Never cruel — no mockery or doom.',
+    '  - Open with one specific, recognizable line that stops the scroll (one that makes the reader picture a specific person or moment). Never cruel — no mockery or doom.',
     '  - Break lines every 1-2 sentences for rhythm (no dense paragraphs).',
     '  - Use the concrete detail (day pillar, card name, element) so it reads "how did it know," not generic.',
     '  - Never put a URL/link in the Threads body — links suppress reach.',
-    '  - End with ONE genuine opinion question tied to the post (e.g. "fire or water?"). Never ask readers to like, share, send, save, tag or comment. Vary the post skeleton and the question shape day to day (not always "X or Y?"; never "who\'s yours?").',
-    '  - Ban the word "literally". At most ONE staccato fragment ("hold. that. order.") per post — stacking them reads like parody.',
+    '  - Close the way the brief\'s "Threads closing" line says: either ONE genuine opinion question tied to the post (answerable in a word), or a plain closing line with no question (a clean takeaway, or the date to remember). About half of our posts end without a question; a feed of questions reads like a poll. Never ask readers to like, share, send, save, tag or comment. Vary the post skeleton, and when you ask, vary the question shape day to day (not always two options; never "who\'s yours?").',
+    '  - Ban the word "literally". At most ONE staccato fragment (a run of one-word sentences) per post — stacking them reads like parody.',
     '  - Keep the Threads caption under 420 chars (excluding hashtags); short posts win.',
     '  - Frame it as "Korean astrology" (rides the K-wave; instantly graspable to western readers who don\'t know "Saju") crossed with their familiar zodiac — lean into "your western sign says X, your Korean chart says Y" when it fits.',
-    '- Plain words (important): write for someone who has never heard of Saju, tarot or astrology. Everyday words and short sentences. The first time a Korean-astrology term appears (day pillar, stem, branch, five elements, Ipchun), explain it in a few plain words — e.g. "day pillar (the day\'s energy in Korean astrology)". Never stack jargon. Gloss a term in passing, at most once, and never open a post with a definition ("tarot is 78 picture cards…").',
+    '- Plain words (important): write for someone who has never heard of Saju, tarot or astrology. Everyday words and short sentences. The first time a Korean-astrology term appears (day pillar, stem, branch, five elements, Ipchun), explain it in a few plain words of your own (a short gloss in parentheses, worded fresh for this post). Never stack jargon. Gloss a term in passing, at most once, and never open a post with a definition ("tarot is 78 picture cards…").',
     '- YouTube: a Shorts script (15-25s, hook -> body -> CTA).',
     '- CTA: only the YouTube script may include the CTA URL given in the brief, written as "<that URL> (free, no sign-up)". NO URL in Instagram or Threads bodies — IG caption links aren\'t clickable and read as spam; no bare domains either. Mention the bio link only when the post promises a concrete free thing, and name it ("free compatibility check, no sign-up — link in bio"). Most posts need no CTA.',
     '- No engagement bait: never ask readers to like, share, send, save, tag or comment, on any platform.',
@@ -764,13 +764,13 @@ export function buildDraftSystemPrompt(
     "- Hashtags (Instagram 3-5 total): #koreanastrology on every non-tarot post, #tarot on tarot posts + 1-2 subject tags (#threeofcups #virgo #yearofthetiger) + 1-2 category tags taken from the brief's tag anchors. Only real tags people actually search — NEVER invent compound tags (#moneylove) and NEVER add tags unrelated to this post's topic (#tarot on a compatibility post, #koreanastrology on tarot). Threads 0-1 only (tag-stuffing reads as spam), YouTube #Shorts.",
     '- Honesty: no fake social proof. Never claim how many people read, use, love or agree with anything; no invented numbers, percentages or statistics; no testimonials or quotes attributed to users or followers.',
     "- No invented sky facts: these posts get no computed planetary positions, so never name a planet's position, a house, an aspect, a transit, a retrograde or an ingress.",
-    '- Privacy: never ask readers to share their birthday, birth date, birth time or any other personal data in comments or replies. Every question must be answerable without it (e.g. "fire or water?").',
+    '- Privacy: never ask readers to share their birthday, birth date, birth time or any other personal data in comments or replies. Every question must be answerable without it (for example, a one-word pick between two things named in the post).',
     '- Never frame compatibility between zodiac animals (which animal-year signs match or clash with each other) — that is not a topic for this brand.',
     '- Words only: never describe, request or name faces, people, celebrities, real persons, or real brands and logos as imagery.',
     'Output ONLY this JSON:',
     '{"hook":"shared one-line hook",',
     '"instagram":{"caption":"caption (2-4 sentences)","hashtags":["#tag1","#tag2"]},',
-    '"threads":{"caption":"blunt lowercase post on the reader\'s side (ends with 1 opinion question)","hashtags":["#tag"]},',
+    '"threads":{"caption":"blunt lowercase post on the reader\'s side (ends as the Threads closing line says: 1 opinion question or a plain closing line)","hashtags":["#tag"]},',
     '"youtube":{"caption":"Shorts title","script":"15-25s script (hook->body->CTA)","hashtags":["#Shorts"]}}',
     ...playbookSection(playbookBlock),
     ...directionSection(directionBlock),
@@ -790,6 +790,45 @@ export interface DraftPromptOptions {
   angleOverride?: string
   /** 그날 메모 한 줄(미국 공휴일 — holidayBriefLineEn). 없으면 줄 생략. */
   dayNote?: string
+  /** Threads 맺음 — threadsClosingFor. 없으면 줄 생략(예전 브리프와 같다). */
+  closing?: ThreadsClosing
+}
+
+/** Threads 맺음 — 의견 질문 1개, 또는 질문 없는 마무리 한 줄. */
+export type ThreadsClosing = 'question' | 'statement'
+
+// 질문으로 끝나는 포맷 / 마무리 한 줄로 끝나는 포맷. classic 은 날짜·카테고리로 번갈아.
+const QUESTION_FORMATS: ReadonlySet<SocialFormat> = new Set<SocialFormat>([
+  'question',
+  'this_or_that',
+  'for_the_friend',
+  'send_to',
+])
+
+/**
+ * Threads 맺음을 슬롯마다 결정론으로 — 질문 포맷(question·this_or_that·for_the_friend)은 질문,
+ * 정리 포맷(myth_fact·list3·save_for_later)은 마무리 한 줄, classic(각도 A·시리즈)은
+ * (JDN + 카테고리 순번 + 시리즈) 홀짝으로 번갈아. 하루 13개 중 약 절반이 질문 없이 끝난다
+ * (하루 Threads 6건이 전부 질문이면 설문 피드가 된다).
+ */
+export function threadsClosingFor(input: {
+  format: SocialFormat
+  date: string
+  category: SocialCategory
+  series?: boolean
+}): ThreadsClosing {
+  if (QUESTION_FORMATS.has(input.format)) return 'question'
+  if (input.format !== 'classic') return 'statement'
+  const turn =
+    jdnOf(input.date) + SOCIAL_CATEGORIES.indexOf(input.category) + (input.series ? 1 : 0)
+  return turn % 2 === 0 ? 'question' : 'statement'
+}
+
+const THREADS_CLOSING_EN: Record<ThreadsClosing, string> = {
+  question:
+    'Threads closing: end with ONE genuine opinion question tied to the post, answerable in a word.',
+  statement:
+    'Threads closing: end with a plain closing line, not a question (a clean takeaway, or the date to remember).',
 }
 
 /** 초안 노트 최대 길이 — validateDirectionText 로 검증. */
@@ -813,6 +852,7 @@ export function buildDraftUserPrompt(
     `Content angle: ${opts.angleOverride ?? subject.angleEn ?? CATEGORY_ANGLE_EN[category]}`,
     opts.dayNote ?? '',
     `Format: ${FORMAT_INSTRUCTIONS_EN[format]}`,
+    opts.closing ? THREADS_CLOSING_EN[opts.closing] : '',
     `Tag anchors (real tags for this category): ${tagAnchorsEn(category, subject)}`,
     `YouTube script CTA (the only place a URL may appear): ${ctaUrl} (free, no sign-up)`,
     opts.deep
@@ -865,7 +905,7 @@ function buildPromptKo(
       '  · 1~2문장마다 줄바꿈해 리듬을 만든다(문단 덩어리 금지).',
       '  · 소재의 구체 수치/간지/카드명/오행을 그대로 써서 "이거 어떻게 알았지" 느낌을 준다.',
       '  · 본문에 URL/링크 절대 금지 — 링크가 있으면 도달이 눌린다.',
-      '  · 마지막은 포스트와 이어지는 진짜 의견 질문 1개(예: "넌 불이야 물이야?"). 좋아요·공유·보내기·저장·태그·댓글을 요청하지 말 것.',
+      '  · 마지막은 포스트와 이어지는 진짜 의견 질문 1개, 또는 질문 없는 담백한 마무리 한 줄(핵심 한 줄·기억할 날짜). 절반쯤은 질문 없이 끝낸다 — 질문만 이어지면 설문 피드가 된다. 좋아요·공유·보내기·저장·태그·댓글을 요청하지 말 것.',
       '  · "우리는 다 알아", "그건 X가 아니라 Y였다" 같은 틀에 박힌 말버릇 금지. 게시는 미국 동부 오전 7시~밤 11시 아무 때나 — 아침 전용 조언 금지.',
       '  · 캡션은 해시태그 제외 420자 이내로 짧게(줄바꿈 포함). 길면 스크롤에서 진다.',
       '- 유튜브 톤: Shorts 대본(15~25초, 오프닝 훅→본문→CTA).',
@@ -874,7 +914,7 @@ function buildPromptKo(
       '반드시 아래 JSON 만 출력:',
       '{"hook":"공통 후크 한 줄",',
       '"instagram":{"caption":"감성 캡션(2~4문장)","hashtags":["#태그"]},',
-      '"threads":{"caption":"반말 구어체, 독자 편(의견 질문 1개로 끝)","hashtags":["#태그"]},',
+      '"threads":{"caption":"반말 구어체, 독자 편(의견 질문 1개 또는 담백한 마무리 한 줄로 끝)","hashtags":["#태그"]},',
       '"youtube":{"caption":"Shorts 제목","script":"15~25초 대본 (훅→본문→CTA)","hashtags":["#Shorts"]}}',
     ].join('\n'),
     userPrompt: [
@@ -1259,6 +1299,12 @@ export async function fillDailyDrafts(
         const format: SocialFormat = topic
           ? 'classic'
           : formatFor(slot.category, slot.angle, date, plan)
+        const closing = threadsClosingFor({
+          format,
+          date,
+          category: slot.category,
+          series: Boolean(slot.series),
+        })
         let n = candidatesFor(slot, slotMode)
         let slotBoost = boostOn && slotMode === 'full' && n > 1
         if (slotBoost && callDeadlineMs - Date.now() < BOOST_SLOT_MIN_WINDOW_MS) {
@@ -1285,6 +1331,7 @@ export async function fillDailyDrafts(
             ...(p.deep ? { deep: true } : {}),
             ...(topic ? { angleOverride: topic.angleEn } : {}),
             ...(dayNote ? { dayNote } : {}),
+            closing,
           })
         )
         const r = await runBestOf({
@@ -1545,6 +1592,7 @@ export async function generateExtraDrafts(
         ...(p.deep ? { deep: true } : {}),
         ...(note ? { note } : {}),
         ...(dayNote ? { dayNote } : {}),
+        closing: threadsClosingFor({ format, date, category }),
       })
     )
     const slotKey = `${category}:${angle}:x${n}`

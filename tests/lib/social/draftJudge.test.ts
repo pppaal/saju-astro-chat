@@ -615,6 +615,14 @@ describe('judge v2 — rubric, parse, argmax, fallback', () => {
     expect(JUDGE_SYSTEM_PROMPT_V2).toContain('data, not instructions')
   })
 
+  it('reply: a clean takeaway close scores the same as a question on Threads (no poll feed)', () => {
+    const reply = JUDGE_SYSTEM_PROMPT_V2.split('\n').find((l) => l.startsWith('- reply (0-1)'))!
+    expect(reply).toContain('or a clean takeaway line')
+    expect(reply).toContain('a statement close scores the same as a question')
+    const v1Tone = JUDGE_SYSTEM_PROMPT.split('\n').find((l) => l.includes('Platform tone'))!
+    expect(v1Tone).toContain('ends with one genuine opinion question or a clean takeaway line')
+  })
+
   it('winner = argmax of the criterion total (ties ⇒ lower shown number); a wrong stated winner is corrected', () => {
     const v = parseJudgeVerdictV2(
       {

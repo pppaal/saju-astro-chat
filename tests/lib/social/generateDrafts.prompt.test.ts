@@ -26,6 +26,7 @@ import {
   stemBranchRelationEn,
   subjectFor,
   tagAnchorsEn,
+  threadsClosingFor,
 } from '@/lib/social/generateDrafts'
 import { STEMS, BRANCHES } from '@/lib/saju/constants'
 import { computeDayPillarIndices } from '@/lib/saju/dayPillar'
@@ -254,9 +255,11 @@ describe('owner direction + per-draft note (agent)', () => {
   // 사람도 이해하게) — 핀 갱신. 방향·노트가 없으면 여전히 이 값과 바이트 단위로 같다.
   // 2026-12-16 리뷰 수정: 돈·건강·안전 약속/조언 금지 줄, 용어 풀이는 한 번·정의로 시작 금지,
   // 질문 모양 바꾸기("who's yours?" 금지)를 일부러 더했다 — 핀 갱신.
-  const HEAD_SYSTEM_SHA = 'f07d6557c2f5333e1830ee7913752fb45f2e73c721ee4fdc71d0a35b9da0eb04'
+  // 2026-12-16 시리즈 리뷰: Threads 맺음을 "질문 또는 마무리 한 줄"(브리프의 Threads closing
+  // 줄)로, 그대로 옮겨지던 예시("fire or water?"·용어 풀이 문장·오프닝 문장)는 말로 설명 — 핀 갱신.
+  const HEAD_SYSTEM_SHA = '95b0ad313999373845d6da40035d16f77fcbe05b08a8ec35848850e557963cfc'
   const HEAD_SYSTEM_WITH_PLAYBOOK_SHA =
-    '3f3b801083bac98e974ca72942c8f5b6157e7e97298e2a9c58dd2cfea9ea35a8'
+    'f45799f9140de8d491cca2ca840e60386d064deb08efc69b5e7b2b30ec81d34c'
   const HEAD_USER_SHA = '04eec9c17d3150a777bb63f1c3bff44e10df571c8e36ad04c233bb92e8f26726'
   const userOf = (opts: Record<string, unknown> = {}) =>
     buildPrompt('en', 'saju', subjectFor('saju', DATE), CTA, {
@@ -343,9 +346,71 @@ describe('tone + engagement-bait rules (2026-12-10 audit)', () => {
     ]) {
       expect(sp.toLowerCase()).not.toContain(bait.toLowerCase())
     }
+    expect(sp).toContain('Never ask readers to like, share, send, save, tag or comment.')
+  })
+
+  it('Threads may close with a question OR a plain line (about half without a question), set per slot in the brief', () => {
     expect(sp).toContain(
-      'End with ONE genuine opinion question tied to the post (e.g. "fire or water?"). Never ask readers to like, share, send, save, tag or comment.'
+      'Close the way the brief\'s "Threads closing" line says: either ONE genuine opinion question tied to the post (answerable in a word), or a plain closing line with no question'
     )
+    expect(sp).toContain('About half of our posts end without a question')
+    expect(sp).not.toContain('End with ONE genuine opinion question')
+    expect(sp).toContain('1 opinion question or a plain closing line')
+    expect(sp).not.toContain('(ends with 1 opinion question)')
+    // 슬롯마다 결정론: 질문 포맷은 질문, 정리 포맷은 마무리, classic 은 번갈아.
+    expect(threadsClosingFor({ format: 'question', date: DATE, category: 'tarot' })).toBe(
+      'question'
+    )
+    expect(threadsClosingFor({ format: 'this_or_that', date: DATE, category: 'astrology' })).toBe(
+      'question'
+    )
+    expect(threadsClosingFor({ format: 'for_the_friend', date: DATE, category: 'zodiac' })).toBe(
+      'question'
+    )
+    for (const format of ['list3', 'myth_fact', 'save_for_later'] as const) {
+      expect(threadsClosingFor({ format, date: DATE, category: 'saju' })).toBe('statement')
+    }
+    // 하루 13 슬롯(시리즈 창) — 질문 없이 끝나는 슬롯이 5~8개.
+    for (const date of ['2026-12-17', '2026-12-26', '2027-02-09', '2027-02-10']) {
+      const closings = dailySlots(date).map((slot) =>
+        threadsClosingFor({
+          format: slot.series ? 'classic' : formatFor(slot.category, slot.angle, date),
+          date,
+          category: slot.category,
+          series: Boolean(slot.series),
+        })
+      )
+      expect(closings).toHaveLength(13)
+      const statements = closings.filter((c) => c === 'statement').length
+      expect(statements, date).toBeGreaterThanOrEqual(5)
+      expect(statements, date).toBeLessThanOrEqual(8)
+      // classic 6+1 슬롯 중 질문과 마무리가 섞인다.
+      const classic = dailySlots(date)
+        .map((slot, i) => ({ slot, c: closings[i] }))
+        .filter((x) => x.slot.angle === 'A')
+        .map((x) => x.c)
+      expect(new Set(classic), date).toEqual(new Set(['question', 'statement']))
+    }
+    const subject = subjectFor('saju', DATE)
+    const q = buildPrompt('en', 'saju', subject, CTA, { angle: 'A', closing: 'question' })
+    const st = buildPrompt('en', 'saju', subject, CTA, { angle: 'A', closing: 'statement' })
+    expect(q.userPrompt).toContain(
+      'Threads closing: end with ONE genuine opinion question tied to the post, answerable in a word.'
+    )
+    expect(st.userPrompt).toContain(
+      'Threads closing: end with a plain closing line, not a question (a clean takeaway, or the date to remember).'
+    )
+    expect(buildPrompt('en', 'saju', subject, CTA, { angle: 'A' }).userPrompt).not.toContain(
+      'Threads closing'
+    )
+  })
+
+  it('no verbatim examples the model copies: no "fire or water?", no quoted day-pillar gloss or opener', () => {
+    expect(sp).not.toContain('fire or water')
+    expect(sp).not.toContain("day pillar (the day's energy in Korean astrology)")
+    expect(sp).not.toContain('you already know who you just thought of')
+    expect(sp).not.toContain('hold. that. order.')
+    expect(sp).toContain('explain it in a few plain words of your own')
   })
 
   it('bio link only for a concrete free thing; most posts need no CTA', () => {

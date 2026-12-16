@@ -219,7 +219,7 @@ export function tooSimilarInSeries(a: string, b: string): boolean {
   return jaccard(stripFrame(contentTokens(a)), stripFrame(contentTokens(b))) >= SIMILARITY_THRESHOLD
 }
 
-/** 같은 문장으로 보는 최소 단어 수 — 짧은 맺음 질문("fire or water?")은 겹쳐도 된다. */
+/** 같은 문장으로 보는 최소 단어 수 — 짧은 맺음 질문(두 단어 고르기 같은)은 겹쳐도 된다. */
 export const SHARED_SENTENCE_MIN_WORDS = 6
 
 function longSentences(text: string): Set<string> {
