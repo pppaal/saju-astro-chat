@@ -20,10 +20,36 @@ import { render, screen, fireEvent, within, act, waitFor } from '@testing-librar
 import { useSession } from 'next-auth/react'
 import FortuneCalendar from '@/components/calendar/fortune/FortuneCalendar'
 import styles from '@/components/calendar/fortune/FortuneCalendar.module.css'
-import { makeModel, makeMonth } from './fixture'
+import { makeLaViewerModel, makeModel, makeMonth } from './fixture'
 
 const trackFunnel = vi.fn()
 vi.mock('@/lib/metrics/trackFunnel', () => ({ trackFunnel: (e: string) => trackFunnel(e) }))
+
+// 하루 기준 — 새로 받기(router.refresh)와 기기 존(Intl)을 테스트가 정한다.
+const refresh = vi.fn()
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh, push: vi.fn(), replace: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),
+}))
+let deviceTz: string | null = 'Asia/Seoul'
+vi.mock('@/lib/datetime/dayBasisShared', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/datetime/dayBasisShared')>()),
+  deviceTimeZone: () => deviceTz,
+}))
+
+function clearDayBasisState() {
+  for (const name of ['dp_tz', 'dp_basis']) document.cookie = `${name}=; Max-Age=0; Path=/`
+  try {
+    window.sessionStorage.clear()
+  } catch {
+    // jsdom 은 늘 있다
+  }
+}
+const cookieOf = (name: string) =>
+  document.cookie
+    .split(';')
+    .map((c) => c.trim())
+    .find((c) => c.startsWith(`${name}=`))
+    ?.slice(name.length + 1) ?? null
 
 function setDesktop(desktop: boolean) {
   Object.defineProperty(window, 'matchMedia', {
@@ -64,7 +90,16 @@ async function flushFrames() {
 }
 
 beforeEach(() => {
+  // .ics 테스트의 a.click() 은 happy-dom 을 'blob:x' 로 옮긴다 — 그 뒤에는 쿠키가 없다. 되돌린다.
+  if (location.protocol !== 'http:') {
+    ;(window as unknown as { happyDOM: { setURL: (u: string) => void } }).happyDOM.setURL(
+      'http://localhost:3000/'
+    )
+  }
   trackFunnel.mockClear()
+  refresh.mockClear()
+  deviceTz = 'Asia/Seoul'
+  clearDayBasisState()
   setDesktop(false)
   ;(useSession as ReturnType<typeof vi.fn>).mockReturnValue({
     status: 'unauthenticated',
@@ -564,7 +599,9 @@ describe('other months', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next month' }))
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
     const url = new URL(fetchMock.mock.calls[0][0], 'http://x')
-    expect([...url.searchParams.keys()]).toEqual(['ym'])
+    // 계산 필드(없음) + 달 + 이 화면이 센 존(vtz)만.
+    expect([...url.searchParams.keys()]).toEqual(['ym', 'vtz'])
+    expect(url.searchParams.get('vtz')).toBe('Asia/Seoul')
     window.history.replaceState(null, '', '/')
   })
 
@@ -859,5 +896,180 @@ describe('footer', () => {
     expect(document.body.textContent).toContain(
       'Dates and hours follow Seoul time, where you were born.'
     )
+  })
+})
+
+describe('date basis (where you are now)', () => {
+  const clockDialog = () =>
+    screen.getByRole('dialog', { name: 'Which clock should your calendar use?' })
+  const changeBtn = () =>
+    screen.getByRole('button', { name: 'Change which clock the calendar uses' })
+
+  it('a viewer born where they are has nothing to switch and says "where you were born"', () => {
+    render(<FortuneCalendar model={makeModel()} />)
+    expect(
+      screen.queryByRole('button', { name: 'Change which clock the calendar uses' })
+    ).toBeNull()
+    expect(
+      screen.queryByRole('dialog', { name: 'Which clock should your calendar use?' })
+    ).toBeNull()
+    expect(document.querySelector('footer')!.textContent).toContain(
+      'Dates and hours follow Seoul time, where you were born.'
+    )
+  })
+
+  it('a Seoul-born viewer in Los Angeles reads Los Angeles time, with the birth chart from Seoul', async () => {
+    deviceTz = 'America/Los_Angeles'
+    render(<FortuneCalendar model={makeLaViewerModel()} />)
+    const foot = document.querySelector('footer')!.textContent ?? ''
+    expect(foot).toContain(
+      'Days and hours follow Los Angeles time, where you are now. Your birth chart uses Seoul, where you were born.'
+    )
+    expect(changeBtn().textContent).toBe('Change')
+    // 오늘은 LA 날짜.
+    expect(cell('2026-12-10').getAttribute('aria-current')).toBe('date')
+    expect(document.body.textContent).toContain('Los Angeles time')
+
+    // 시트: 기준 줄은 시계 고르기를 여는 버튼 · 수월한 시간은 LA 시계로.
+    fireEvent.click(cell('2026-12-03'))
+    await flushFrames()
+    const basis = within(dialog()).getByRole('button', {
+      name: /Los Angeles time · where you are now/,
+    })
+    expect(dialog().textContent).toContain('(Los Angeles time, where you are now)')
+    expect(dialog().textContent).not.toContain('where you were born)')
+    // 기기 존이 서버가 쓴 존과 같다 — 새로 받지 않는다.
+    expect(refresh).not.toHaveBeenCalled()
+    expect(cookieOf('dp_tz')).toBe('America%2FLos_Angeles')
+
+    // 시트 위로 시계 고르기 — Escape 는 고르기만 닫고 시트는 남는다, 포커스는 연 버튼으로.
+    fireEvent.click(basis)
+    await flushFrames()
+    expect(clockDialog()).toBeTruthy()
+    const here = within(clockDialog()).getByRole('radio', { name: 'Where I am now (Los Angeles)' })
+    expect((here as HTMLInputElement).checked).toBe(true)
+    expect(document.activeElement).toBe(here)
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(
+      screen.queryByRole('dialog', { name: 'Which clock should your calendar use?' })
+    ).toBeNull()
+    expect(dialog().hidden).toBe(false)
+    expect(document.activeElement).toBe(basis)
+    expect(cookieOf('dp_basis')).toBeNull()
+  })
+
+  it('switching to birthplace time saves the choice in a cookie and refreshes', async () => {
+    deviceTz = 'America/Los_Angeles'
+    render(<FortuneCalendar model={makeLaViewerModel()} />)
+    fireEvent.click(changeBtn())
+    await flushFrames()
+    const box = clockDialog()
+    expect(box.getAttribute('aria-modal')).toBe('true')
+    // Tab 은 고르기 안에서 돈다(고른 라디오 → Cancel → Done → 다시 라디오).
+    const done = within(box).getByRole('button', { name: 'Done' })
+    done.focus()
+    fireEvent.keyDown(document, { key: 'Tab' })
+    expect(document.activeElement).toBe(
+      within(box).getByRole('radio', { name: 'Where I am now (Los Angeles)' })
+    )
+    fireEvent.click(within(box).getByRole('radio', { name: 'Where I was born (Seoul)' }))
+    expect(box.textContent).toContain('Your birth chart always uses Seoul, where you were born.')
+    fireEvent.click(done)
+    expect(cookieOf('dp_basis')).toBe('birth')
+    expect(refresh).toHaveBeenCalledTimes(1)
+  })
+
+  it('Cancel and the same choice change nothing', async () => {
+    deviceTz = 'America/Los_Angeles'
+    render(<FortuneCalendar model={makeLaViewerModel()} />)
+    fireEvent.click(changeBtn())
+    await flushFrames()
+    fireEvent.click(within(clockDialog()).getByRole('radio', { name: 'Where I was born (Seoul)' }))
+    fireEvent.click(within(clockDialog()).getByRole('button', { name: 'Cancel' }))
+    expect(cookieOf('dp_basis')).toBeNull()
+    expect(document.activeElement).toBe(changeBtn())
+
+    fireEvent.click(changeBtn())
+    await flushFrames()
+    // 다시 열면 지금 기준에서 시작한다.
+    expect(
+      (
+        within(clockDialog()).getByRole('radio', {
+          name: 'Where I am now (Los Angeles)',
+        }) as HTMLInputElement
+      ).checked
+    ).toBe(true)
+    fireEvent.click(within(clockDialog()).getByRole('button', { name: 'Done' }))
+    expect(cookieOf('dp_basis')).toBeNull()
+    expect(refresh).not.toHaveBeenCalled()
+  })
+
+  it('switching back to where you are now also records the device zone', async () => {
+    deviceTz = 'America/Los_Angeles'
+    const model = makeLaViewerModel({
+      timeZone: 'Asia/Seoul',
+      zone: 'Seoul',
+      todayIso: '2026-12-11',
+    })
+    model.dayBasis = { ...model.dayBasis, basis: 'birth', role: 'born' }
+    render(<FortuneCalendar model={model} />)
+    expect(document.querySelector('footer')!.textContent).toContain(
+      'Dates and hours follow Seoul time, where you were born.'
+    )
+    // 태어난 곳을 골랐으면 기기 존이 달라도 새로 받지 않는다.
+    expect(refresh).not.toHaveBeenCalled()
+    fireEvent.click(changeBtn())
+    await flushFrames()
+    fireEvent.click(
+      within(clockDialog()).getByRole('radio', { name: 'Where I am now (Los Angeles)' })
+    )
+    fireEvent.click(within(clockDialog()).getByRole('button', { name: 'Done' }))
+    expect(cookieOf('dp_basis')).toBe('here')
+    expect(cookieOf('dp_tz')).toBe('America%2FLos_Angeles')
+    expect(refresh).toHaveBeenCalledTimes(1)
+  })
+
+  it('corrects the server once when the device zone differs from what it used', async () => {
+    // 서버는 IP 헤더로 LA 를 골랐는데, 기기는 뉴욕.
+    deviceTz = 'America/New_York'
+    const { unmount } = render(<FortuneCalendar model={makeLaViewerModel()} />)
+    await flushFrames()
+    expect(cookieOf('dp_tz')).toBe('America%2FNew_York')
+    expect(refresh).toHaveBeenCalledTimes(1)
+    unmount()
+    // 같은 세션에서 다시 떠도(서버가 아직 그 존을 못 썼어도) 되풀이하지 않는다.
+    render(<FortuneCalendar model={makeLaViewerModel()} />)
+    await flushFrames()
+    expect(refresh).toHaveBeenCalledTimes(1)
+  })
+
+  it('a legacy device name that the server canonicalized is not a difference', async () => {
+    deviceTz = 'Asia/Calcutta'
+    const model = makeLaViewerModel({ timeZone: 'Asia/Kolkata', zone: 'Kolkata' })
+    model.dayBasis = {
+      ...model.dayBasis,
+      hereZone: 'Asia/Kolkata',
+      hereCity: 'Kolkata',
+      hereInput: 'Asia/Calcutta',
+    }
+    render(<FortuneCalendar model={model} />)
+    await flushFrames()
+    expect(refresh).not.toHaveBeenCalled()
+  })
+
+  it('other months are fetched in the same clock', async () => {
+    deviceTz = 'America/Los_Angeles'
+    const fetchMock = vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () => ({
+        data: { month: makeMonth(new URL(url, 'http://x').searchParams.get('ym')!) },
+      }),
+    }))
+    vi.stubGlobal('fetch', fetchMock)
+    render(<FortuneCalendar model={makeLaViewerModel()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Next month' }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    const url = new URL(fetchMock.mock.calls[0][0], 'http://x')
+    expect(url.searchParams.get('vtz')).toBe('America/Los_Angeles')
   })
 })

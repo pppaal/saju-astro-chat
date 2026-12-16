@@ -86,6 +86,11 @@ export interface AssembleTiersInput {
    */
   scope?: 'month' | 'year'
   /**
+   * 하루를 세는 존(date basis) — 셀을 buildCalendar(..., { cellLocation }) 로 지은 그 존. 월운
+   * 전환일 · dateBasisTz 가 따른다. 없으면 출생지 존(예전 그대로). 본명 나이 · 대운은 늘 출생지.
+   */
+  dayTimeZone?: string
+  /**
    * 다음 달 cells(선택) — 월말에 "다가오는 7일"이 월 경계에서 잘리지 않게
    * assembleDayTier 로 그대로 전달(감사 #13). loadTierData 가 월말(±7일)일 때만
    * 캐시에서 얹어 준다.
@@ -213,12 +218,12 @@ async function assembleCore(
   const monthPrefix = `${TARGET_YEAR}-${String(TARGET_MONTH).padStart(2, '0')}`
   const monthCells = cells.filter((c) => c.datetime.slice(0, 7) === monthPrefix)
 
-  // ─── woolun(월운) 60갑자 — 셀과 같은 절입일 규칙(pillarsForLocalDate, 출생 tz) ───
+  // ─── woolun(월운) 60갑자 — 셀과 같은 절입일 규칙(pillarsForLocalDate, 하루를 세는 존) ───
   // 예전엔 UTC 15일의 월주를 머리말로 써서, 절입일 전 날들(예: 12-01~06)엔 그날 셀·
   // 일 화면·상담사가 己亥인데 머리말만 다음 달 庚子였다(감사 consistency-04).
   // 이제 머리말 = 펼친 날(보통 오늘)에 걸린 월운, 그 달 안의 절입일(전환일)과 앞뒤
   // 월운을 함께 싣는다.
-  const calTz = natal.input?.timeZone
+  const calTz = args.dayTimeZone ?? natal.input?.timeZone
   const lastDom = new Date(Date.UTC(TARGET_YEAR, TARGET_MONTH, 0)).getUTCDate()
   const monthPillarByDay: Array<{ stem: string; branch: string }> = [{ stem: '', branch: '' }]
   for (let d = 1; d <= lastDom; d++) {

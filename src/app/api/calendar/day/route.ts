@@ -14,6 +14,10 @@
 //     규약·동일 zod 검사(parseBirthOverrideQuery: 공용 date/lat/lng/tz 스키마). 검사에
 //     걸리면 422 — 범위 밖 입력(1850년 · lat=999)이 엔진 RangeError 500 으로 새지 않는다.
 //     없으면 세션 사용자의 저장된 본명.
+//   · vtz=IANA (선택) — 하루를 세는 존(date basis). strictIanaZone 을 통과하지 못하면 422. 없으면
+//     태어난 곳(예전 그대로): 이 라우트의 화면(예전 5-tier, CALENDAR_V2 킬 스위치)은 서버 렌더도
+//     태어난 곳으로 세므로, 쿠키로 시계를 바꾸면 그리드와 고른 날이 어긋난다. 그래서 쿠키는 읽지
+//     않고 명시한 vtz 만 따른다(쉬운 달력의 /api/calendar/month 와 같은 검사 · 같은 셀 위치 규칙).
 
 import { NextRequest } from 'next/server'
 import {
@@ -36,6 +40,8 @@ import {
   loadSessionBirth,
   type BirthInput,
 } from '@/app/calendar/loadTierData'
+import { cellLocationFor } from '@/lib/calendar-engine/cellLocation'
+import { requestedDayZone } from '@/lib/datetime/dayBasis'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -62,6 +68,10 @@ export const GET = withApiMiddleware(
     const dayIso = typeof sp.day === 'string' ? sp.day : ''
     if (!validDayIso(dayIso)) {
       return apiError(ErrorCodes.VALIDATION_ERROR, 'invalid_day')
+    }
+    const vtz = typeof sp.vtz === 'string' ? requestedDayZone(sp.vtz) : null
+    if (sp.vtz !== undefined && !vtz) {
+      return apiError(ErrorCodes.VALIDATION_ERROR, 'invalid_time_zone')
     }
 
     // 생일 — override 쿼리(익명 '다른 사람 보기') 우선, 없으면 세션 본명.
@@ -99,6 +109,11 @@ export const GET = withApiMiddleware(
 
     // 본명 캐시 읽기와 월 셀 행 읽기를 한 번에(행 키는 출생 입력만 필요). 캐시 쓰기는 응답 뒤.
     const io = { deferWrite: deferToAfter }
+    // 하루를 세는 곳 — vtz 가 태어난 곳과 다를 때만(같으면 예전 키 · 출력 그대로).
+    const cell = cellLocationFor(birth.timeZone, vtz)
+    const monthOpts = cell
+      ? { includeEvidence: false, cellLocation: cell }
+      : { includeEvidence: false }
     const natalP = getOrBuildNatalContext(birth, io)
     // 그 달 cells(점수 모집단 — 월 그리드와 동일) + 그 하루 evidence 셀.
     // 대상일+7일이 월을 넘으면 다음 달 cells 도 — "다가오는 7일" 월말 절단 방지
@@ -109,10 +124,10 @@ export const GET = withApiMiddleware(
     const [nmY, nmM] = m === 12 ? [y + 1, 1] : [y, m + 1]
     const [natal, cells, focusDayCell, nextMonthCells] = await Promise.all([
       natalP,
-      getOrBuildMonthCells(birth, natalP, y, m, { includeEvidence: false }, io),
-      natalP.then((n) => getFocusDayCell(birth, n, dayIso)),
+      getOrBuildMonthCells(birth, natalP, y, m, monthOpts, io),
+      natalP.then((n) => getFocusDayCell(birth, n, dayIso, cell)),
       needNextMonth
-        ? getOrBuildMonthCells(birth, natalP, nmY, nmM, { includeEvidence: false }, io)
+        ? getOrBuildMonthCells(birth, natalP, nmY, nmM, monthOpts, io)
         : Promise.resolve(undefined),
     ])
 
@@ -123,6 +138,7 @@ export const GET = withApiMiddleware(
       targetDayIso: dayIso,
       focusDayCell,
       nextMonthCells,
+      ...(cell ? { cell } : {}),
     })
 
     return apiSuccess({ day })

@@ -95,7 +95,8 @@ const astroEclipseExtractor: SignalExtractor = {
     const impacts = findEclipseImpact(natal.astro.chart, eclipses, 3.0)
     const signals: ActiveSignal[] = []
 
-    const timeZone = natal.input?.timeZone
+    // 정점의 민용 날짜는 하루를 세는 곳의 존(없으면 출생지 — 예전 그대로).
+    const timeZone = ctx.cell?.timeZone ?? natal.input?.timeZone
     for (const impact of impacts) {
       // 정점·±14일 창 모두 출생 tz 민용 날짜 기준(셀 규약). 창 끝은 그날 하루 전체.
       const peak = localPeak(impact.eclipse, timeZone)

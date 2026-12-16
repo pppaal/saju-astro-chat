@@ -1,10 +1,10 @@
 import { defineConfig, devices } from '@playwright/test'
 import path from 'node:path'
 
-// CALENDAR_V2=on runs the new screen (e2e/calendar-v2.spec.ts); off runs the old one
-// (e2e/calendar-flow.spec.ts). The webServer inherits the flag from this process. Each mode gets
-// its own port so a reused server never serves the other mode.
-const calendarV2 = ['on', '1', 'true'].includes(
+// The new screen is on by default (e2e/calendar-v2.spec.ts); CALENDAR_V2=off (or 0/false), the
+// kill switch, runs the old one (e2e/calendar-flow.spec.ts). The webServer inherits the flag from
+// this process. Each mode gets its own port so a reused server never serves the other mode.
+const calendarV2 = !['off', '0', 'false'].includes(
   (process.env.CALENDAR_V2 ?? '').trim().toLowerCase()
 )
 const port = calendarV2 ? 3006 : 3005

@@ -5,6 +5,7 @@ import { inferAspectPolarity } from '../aspect-polarity'
 import { getCachedTransitChart } from '../ephe-cache'
 import { shortestAngle } from '@/lib/astrology/foundation/utils'
 import { pointKo } from '../data/astroFlow'
+import { cellLocationOf } from '../cellLocation'
 
 // 7대 Lot KO 라벨 + 영역. 트랜짓이 닿으면 그 영역이 자극됨. 교차 행 STARS 보조 줄(astroDetail)도
 // 같은 라벨을 쓴다.
@@ -54,6 +55,8 @@ const astroArabicPartExtractor: SignalExtractor = {
   kind: 'arabic-part',
   async extract(ctx: ExtractorContext): Promise<ActiveSignal[]> {
     const { natal, range, cache } = ctx
+    // 하루를 세는 곳(없으면 출생지) — 그 현지 정오 · 날짜 · 시각.
+    const cell = cellLocationOf(ctx)
     // 섹트 미상(OD-5) — lot 공식이 낮/밤으로 갈리므로 지어낸 섹트로 계산하지 않는다.
     if (natal.astro.sect === null) return []
     const isDayChart = natal.astro.sect === 'day'
@@ -69,9 +72,9 @@ const astroArabicPartExtractor: SignalExtractor = {
       try {
         transitChart = await getCachedTransitChart({
           iso: noonIso,
-          latitude: natal.astro.location.latitude,
-          longitude: natal.astro.location.longitude,
-          timeZone: natal.astro.location.timeZone,
+          latitude: cell.latitude,
+          longitude: cell.longitude,
+          timeZone: cell.timeZone,
           inMemoryCache: cache,
         })
       } catch {

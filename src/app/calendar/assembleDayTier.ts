@@ -35,6 +35,7 @@ import { dayCrossNatalOf, dayCrossOfCell } from '@/lib/calendar-engine/plain/day
 import type { NatalContext } from '@/lib/calendar-engine/context/types'
 import type { CalendarCell } from '@/lib/calendar-engine/types'
 import type { DestinyDay } from '@/types/calendar'
+import type { CellLocation } from '@/lib/calendar-engine/cellLocation'
 
 const SIG_KIND_TO_CAT: Record<string, string> = {
   shinsal: 'saju/shinsal',
@@ -138,6 +139,11 @@ export interface AssembleDayTierInput {
    * 기준 — 사용자가 그 달을 열었을 때 볼 점수와 동일.
    */
   nextMonthCells?: CalendarCell[]
+  /**
+   * 하루를 세는 곳(date basis) — 셀을 이 위치로 지었으면 같은 위치를 준다(시진 상승궁 · 시진 달).
+   * 없으면 출생지(예전 그대로).
+   */
+  cell?: CellLocation
 }
 
 export async function assembleDayTier(input: AssembleDayTierInput): Promise<DestinyDay> {
@@ -151,7 +157,7 @@ export async function assembleDayTier(input: AssembleDayTierInput): Promise<Dest
   const dayCell = focusDayCell ?? yearDayCell
   // 시(時)별 달 정밀(12 시진 ephemeris)은 natal·targetDayIso 에만 의존하므로 여기서
   // 미리 발진해, 아래 어셈블 작업과 겹쳐 돈다. 끝의 day 객체에서 await.
-  const hourMoonP = buildHourMoon(targetDayIso, natal)
+  const hourMoonP = buildHourMoon(targetDayIso, natal, input.cell)
 
   // 층별 점수 — 월 그리드와 같은 소스(deriveLayeredScores.daily), 같은 모집단.
   // assembleTiers 경유면 precomputed 를 공유(이중 계산 제거), 단독 호출이면 계산.
@@ -381,7 +387,7 @@ export async function assembleDayTier(input: AssembleDayTierInput): Promise<Dest
     upcoming,
     nextBigDay,
     // 출생시각/출생지 미상이면 그 시각 상승궁을 구하지 않는다(좌표 폴백) — 사주 시진만.
-    hourCrossings: buildHourCrossings(dayCell, targetDayIso, natal.astro.location, {
+    hourCrossings: buildHourCrossings(dayCell, targetDayIso, input.cell ?? natal.astro.location, {
       placeUnreliable: natal.astro.placeUnreliable === true,
     }),
     // 시(時)별 달 정밀 — 그날 12 시진 달을 재계산해 달×본명 어스펙트 절정 시각.

@@ -21,6 +21,7 @@ import {
   rangeDays,
   type RunSample,
 } from './shared/noonRuns'
+import { cellLocationOf } from '../cellLocation'
 
 // Hellenistic 정통화 (Phase 2): minor aspect 5종 (semisextile/quincunx/
 // quintile/biquintile/sesquiquadrate) 은 비정통 (Kepler 이후 modern). 추출기에서
@@ -67,6 +68,8 @@ const astroTransitExtractor: SignalExtractor = {
   kind: 'transit',
   async extract(ctx: ExtractorContext): Promise<ActiveSignal[]> {
     const { natal, range, cache } = ctx
+    // 하루를 세는 곳(없으면 출생지) — 그 현지 정오 · 날짜 · 시각.
+    const cell = cellLocationOf(ctx)
     // 본명 카이런·릴리스를 본명 점에 합쳐 "트랜짓 → 본명 카이런/릴리스" 어스펙트도
     // 잡는다 (extraPoints는 이 extractor에서만 사용 — 다른 extractor는 영향 없음).
     const extraPoints = natal.astro.extraPoints ?? []
@@ -92,9 +95,9 @@ const astroTransitExtractor: SignalExtractor = {
       const windowIso = noonIso + '.000Z'
       const chart = await getCachedTransitChart({
         iso: noonIso,
-        latitude: natal.astro.location.latitude,
-        longitude: natal.astro.location.longitude,
-        timeZone: natal.astro.location.timeZone,
+        latitude: cell.latitude,
+        longitude: cell.longitude,
+        timeZone: cell.timeZone,
         inMemoryCache: cache,
       })
       dailyCharts.push({ iso: windowIso, chart })
@@ -134,7 +137,7 @@ const astroTransitExtractor: SignalExtractor = {
     const days = rangeDays(range)
     const firstDay = days[0]
     const lastDay = days[days.length - 1]
-    const timeZone = natal.astro.location.timeZone
+    const timeZone = cell.timeZone
     const natalPoints = [...natalChart.planets, natalChart.ascendant, natalChart.mc]
     const signals: ActiveSignal[] = []
     for (const [key, hits] of hitsByKey) {

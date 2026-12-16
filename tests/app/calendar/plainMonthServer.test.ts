@@ -82,6 +82,132 @@ describe('deploy tag and row key', () => {
   })
 })
 
+describe('date basis: rows and cells per counting zone', () => {
+  it('a zone other than the birthplace gets its own row; the birthplace key is unchanged', () => {
+    const born = plainRowKey('2026-12', 'en', 'abc1234')
+    expect(born).toBe('plain:2026-12:en:p2:abc1234')
+    expect(plainRowKey('2026-12', 'en', 'abc1234', null)).toBe(born)
+    const la = plainRowKey('2026-12', 'en', 'abc1234', 'America/Los_Angeles')
+    expect(la).toBe('plain@America/Los_Angeles:2026-12:en:p2:abc1234')
+    expect(la.startsWith(plainRowPrefix('2026-12', 'en', 'America/Los_Angeles'))).toBe(true)
+    // 지난 배포 행 지우기 접두가 서로 겹치지 않는다(출생지 행이 존 행을, 그 반대도 지우지 않는다).
+    expect(la.startsWith(plainRowPrefix('2026-12', 'en'))).toBe(false)
+    expect(born.startsWith(plainRowPrefix('2026-12', 'en', 'America/Los_Angeles'))).toBe(false)
+  })
+
+  it('loadPlainMonth keys by the validated zone only when it differs from the birthplace', async () => {
+    derived.mockResolvedValue(fakeMonth('2026-12'))
+    const args = {
+      birth: BIRTH,
+      natal: vi.fn(),
+      ym: '2026-12',
+      locale: 'en' as const,
+      timeUnknown: false,
+      cacheTag: 'abc1234',
+    }
+    const keyFor = async (dayZone: string | null | undefined) => {
+      derived.mockClear()
+      await loadPlainMonth({ ...args, dayZone })
+      const [, key, , io] = derived.mock.calls[0] as [unknown, string, unknown, any]
+      return { key, prefix: io.stalePrefix as string }
+    }
+    const born = plainRowKey('2026-12', 'en', 'abc1234')
+    for (const z of [undefined, null, 'America/New_York', 'US/Eastern', 'Bad/Zone', '+05:00']) {
+      expect((await keyFor(z)).key, String(z)).toBe(born)
+    }
+    const la = await keyFor('US/Pacific')
+    expect(la.key).toBe('plain@America/Los_Angeles:2026-12:en:p2:abc1234')
+    expect(la.prefix).toBe('plain@America/Los_Angeles:2026-12:en:')
+  })
+
+  it('without a cached row, the month cells are built at the counting zone', async () => {
+    monthCells.mockRejectedValue(new Error('stop here'))
+    const natal = vi.fn(async () => ({}))
+    const base = {
+      birth: BIRTH,
+      natal: natal as never,
+      ym: '2026-12',
+      locale: 'en' as const,
+      timeUnknown: false,
+      cacheTag: null,
+    }
+    await expect(loadPlainMonth({ ...base, dayZone: 'America/New_York' })).rejects.toThrow()
+    expect(monthCells.mock.calls[0][4]).toEqual({ includeEvidence: false })
+    await expect(loadPlainMonth({ ...base, dayZone: 'America/Los_Angeles' })).rejects.toThrow()
+    expect(monthCells.mock.calls[1][4]).toMatchObject({
+      includeEvidence: false,
+      cellLocation: { timeZone: 'America/Los_Angeles' },
+    })
+  })
+
+  describe('loadPlainCalendar with the viewer cookies and header', () => {
+    beforeEach(() => {
+      vi.stubEnv('VERCEL_GIT_COMMIT_SHA', 'abc1234')
+      resolveBirthGuard.mockResolvedValue({
+        kind: 'ok',
+        birth: BIRTH,
+        timeUnknown: false,
+        place: 'New York',
+      })
+      derived.mockImplementation(async (_b: unknown, key: string) => fakeMonth(key.split(':')[1]))
+    })
+    afterEach(() => {
+      vi.unstubAllEnvs()
+    })
+    // 2026-12-11 03:00Z = New York Dec 10 22:00 · Seoul Dec 11 12:00.
+    const now = new Date('2026-12-11T03:00:00Z')
+
+    it('a New York-born viewer in Seoul gets Seoul dates, a Seoul row and the switch', async () => {
+      const r = await loadPlainCalendar(null, now, { viewer: { cookieZone: 'Asia/Seoul' } })
+      expect(r.kind).toBe('ok')
+      if (r.kind !== 'ok') return
+      expect(r.model.todayIso).toBe('2026-12-11')
+      expect(r.model.timeZone).toBe('Asia/Seoul')
+      expect(r.model.zone).toBe('Seoul')
+      expect(r.model.dayBasis).toEqual({
+        basis: 'here',
+        role: 'here',
+        birthZone: 'America/New_York',
+        birthCity: 'New York',
+        hereZone: 'Asia/Seoul',
+        hereCity: 'Seoul',
+        hereInput: 'Asia/Seoul',
+        canSwitch: true,
+      })
+      expect(derived.mock.calls[0][1]).toBe('plain@Asia/Seoul:2026-12:en:p2:abc1234')
+    })
+
+    it('dp_basis=birth: New York dates and the birthplace row, switch still offered', async () => {
+      const r = await loadPlainCalendar(null, now, {
+        viewer: { cookieZone: 'Asia/Seoul', basisCookie: 'birth' },
+      })
+      if (r.kind !== 'ok') throw new Error(r.kind)
+      expect(r.model.todayIso).toBe('2026-12-10')
+      expect(r.model.timeZone).toBe('America/New_York')
+      expect(r.model.dayBasis).toMatchObject({ basis: 'birth', role: 'born', canSwitch: true })
+      expect(derived.mock.calls[0][1]).toBe('plain:2026-12:en:p2:abc1234')
+    })
+
+    it('an invalid cookie falls to the IP header; both invalid means the birthplace', async () => {
+      const a = await loadPlainCalendar(null, now, {
+        viewer: { cookieZone: 'seoul', headerZone: 'Asia/Seoul' },
+      })
+      if (a.kind !== 'ok') throw new Error(a.kind)
+      expect(a.model.timeZone).toBe('Asia/Seoul')
+      expect(a.model.dayBasis.hereInput).toBe('Asia/Seoul')
+      derived.mockClear()
+      const b = await loadPlainCalendar(null, now, {
+        viewer: { cookieZone: '../../x', headerZone: '+09:00' },
+      })
+      if (b.kind !== 'ok') throw new Error(b.kind)
+      expect(b.model.todayIso).toBe('2026-12-10')
+      expect(b.model.timeZone).toBe('America/New_York')
+      expect(b.model.dayBasis).toMatchObject({ role: 'born', canSwitch: false, hereInput: null })
+      expect(derived.mock.calls[0][1]).toBe('plain:2026-12:en:p2:abc1234')
+    })
+  })
+})
+
 describe('unknown birth time: smoother hours only when the helpful element is stable', () => {
   const base = {
     locale: 'en' as const,
@@ -193,11 +319,14 @@ describe('memoizedSampleMonth (preview)', () => {
     await expect(memoizedSampleMonth('2027-01|en', good)).resolves.toMatchObject({ ym: '2027-01' })
   })
 
-  it('keeps only a few months', async () => {
+  it('keeps only a few months (12 — the key now includes the clock zone)', async () => {
     const build = vi.fn(async () => fakeMonth('x'))
-    for (let i = 1; i <= 8; i++) await memoizedSampleMonth(`2026-${i}|en`, build)
-    await memoizedSampleMonth('2026-1|en', build)
-    expect(build).toHaveBeenCalledTimes(9)
+    for (let i = 1; i <= 14; i++) await memoizedSampleMonth(`2026-${i}|en|Asia/Seoul`, build)
+    await memoizedSampleMonth('2026-1|en|Asia/Seoul', build)
+    expect(build).toHaveBeenCalledTimes(15)
+    // 최근 것은 남는다.
+    await memoizedSampleMonth('2026-14|en|Asia/Seoul', build)
+    expect(build).toHaveBeenCalledTimes(15)
   })
 })
 

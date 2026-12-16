@@ -176,14 +176,41 @@ export interface PlainMonth {
   chart: { rows: PlainRow[]; note: string } | null
 }
 
+/**
+ * 하루 기준(date basis) — 화면 문구와 시계 고르기('Change')가 읽는다. 판단은 서버(resolveDayZone).
+ *  - 'born': 하루를 세는 존 = 태어난 곳(지금 있는 곳도 같거나, 보는 사람이 태어난 곳을 골랐다).
+ *  - 'here': 하루를 세는 존 = 지금 있는 곳(태어난 곳과 다르다).
+ */
+export interface PlainDayBasis {
+  /** 보는 사람이 고른 기준(쿠키). */
+  basis: 'here' | 'birth'
+  /** 하루를 세는 존이 어느 쪽인가 — 문구('where you are now' / 'where you were born')를 고른다. */
+  role: 'here' | 'born'
+  /** 태어난 곳 IANA · 도시('Seoul'). 출생 차트는 늘 여기. */
+  birthZone: string
+  birthCity: string
+  /** 지금 있는 곳(가장 나은 추정) IANA · 도시. 모르면 태어난 곳. */
+  hereZone: string
+  hereCity: string
+  /** 서버가 '지금 있는 곳'을 정한 날것 값(쿠키 · 헤더) — 브라우저가 자기 Intl 값과 비교한다. */
+  hereInput: string | null
+  /** 지금 있는 곳이 태어난 곳과 다른가 — 'Change' 를 보인다. */
+  canSwitch: boolean
+}
+
 export interface PlainCalendarModel {
   locale: AppLocale
-  /** 출생지 존 기준 오늘 'YYYY-MM-DD' — 서버가 정한다(하이드레이션 일치). */
+  /** 하루를 세는 존 기준 오늘 'YYYY-MM-DD' — 서버가 정한다(하이드레이션 일치). */
   todayIso: string
-  /** 출생지 IANA 존 — 탭을 자정 넘어 열어 두면 화면이 이 존으로 오늘을 다시 본다. */
+  /**
+   * 하루를 세는 IANA 존(기본 지금 있는 곳, 고르면 태어난 곳) — 탭을 자정 넘어 열어 두면 화면이 이
+   * 존으로 오늘을 다시 본다. 다른 달 fetch 는 이 존을 `vtz` 로 실어 같은 기준으로 받는다.
+   */
   timeZone: string
   /** 'Seoul' — '(Seoul time)' 에 쓰는 존 도시. */
   zone: string
+  /** 하루 기준 — 문구 · 시계 고르기. */
+  dayBasis: PlainDayBasis
   timeUnknown: boolean
   /**
    * 출생시각 미상일 때 도움 되는 오행이 모든 출생 시각에서 같은가(natalBalanceStability) —

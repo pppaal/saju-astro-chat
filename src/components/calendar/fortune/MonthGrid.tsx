@@ -75,7 +75,8 @@ export function MonthGrid(p: MonthGridProps) {
       </div>
       <p className={styles.mline}>
         <b>{say.goodDaysCount(m.counts.good, L)}</b>
-        {bestIso && <> · {say.bestDayIs(bestIso, L)}</>} · {say.zoneTime(p.zone, L)}
+        {bestIso && <> · {say.bestDayIs(bestIso, L)}</>} ·{' '}
+        <span className={styles.zoneTag}>{say.zoneTime(p.zone, L)}</span>
       </p>
       <p className={styles.keyline}>
         <span>

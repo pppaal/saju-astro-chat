@@ -19,6 +19,7 @@ import { STEMS, BRANCHES } from '@/lib/saju/constants'
 import { exactFastContacts, dayScaleNatalPoints, type ExactContact } from './exactContacts'
 import type { CalendarCell } from './types'
 import type { NatalContext } from './context/types'
+import type { CellLocation } from './cellLocation'
 
 export interface DayFacts {
   /** 그날 일주(현지 민용일). */
@@ -62,7 +63,11 @@ export function dayPillarOf(dateIso: string): { stem: string; branch: string } {
 export function attachDayFacts(
   natal: NatalContext,
   cells: CalendarCell[],
-  opts: { longitudeAt?: (body: ExactContact['body'], utcMs: number) => number } = {}
+  opts: {
+    longitudeAt?: (body: ExactContact['body'], utcMs: number) => number
+    /** 하루를 세는 곳 — 접촉의 현지 날짜 · 시각. 없으면 출생지(예전 그대로). */
+    cell?: CellLocation
+  } = {}
 ): void {
   if (cells.length === 0) return
   const dates = cells.map((c) => c.datetime.slice(0, 10)).sort()
@@ -81,7 +86,7 @@ export function attachDayFacts(
     contacts = exactFastContacts({
       points,
       ascLongitude: anglesKnown && chart.ascendant ? chart.ascendant.longitude : null,
-      timeZone: natal.astro.location.timeZone,
+      timeZone: (opts.cell ?? natal.astro.location).timeZone,
       firstDate: dates[0],
       lastDate: dates[dates.length - 1],
       longitudeAt: opts.longitudeAt,
