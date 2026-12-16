@@ -1248,3 +1248,36 @@ describe('2026-12-16 verify review 3 — holiday "today", greetings by common na
     expect(problems('Sheep-year people: hi.', SUBJECT)).toContain('sheep_not_in_subject')
   })
 })
+
+describe('2026-12-16 verify review 4 — start-day greetings by common names', () => {
+  it('"Happy New Year" greets Seollal; "President\'s Day" greets Presidents\' Day; a careful "today" still fails', async () => {
+    const { seriesTopic } = await import('@/lib/social/series')
+    const { weekAheadTodayMisused } = await import('@/lib/social/draftJudge')
+    const cases: Array<[string, string]> = [
+      [
+        '2027-02-07',
+        'Happy New Year from Korea, Horse-year people (born 1966, 1978, 1990 or 2002)! Today, share a bowl of rice-cake soup with someone.',
+      ],
+      ['2027-02-07', 'Happy New Year! Enjoy today with family.'],
+      ['2027-02-15', "Happy President's Day! Today, enjoy the long weekend's last day."],
+      ['2027-02-15', 'Happy Presidents Day! Today, enjoy the long weekend.'],
+      ['2027-02-15', 'Happy President’s Day: enjoy today.'],
+    ]
+    for (const [date, text] of cases) {
+      const t = seriesTopic(date)!
+      expect(t.series, date).toBe('week12')
+      expect(t.subject.keywordsEn.join('\n'), date).toContain('The week starts on a holiday')
+      expect(weekAheadTodayMisused(t.subject, text), `${date} ${text}`).toBe(false)
+    }
+    const seollal = seriesTopic('2027-02-07')!
+    // "Happy New Year's Eve/Day" 는 설날 인사가 아니고, 조심할 날 "today" 는 인사 옆이어도 실패.
+    expect(weekAheadTodayMisused(seollal.subject, "Happy New Year's Eve! Enjoy today.")).toBe(true)
+    expect(
+      weekAheadTodayMisused(seollal.subject, 'Happy New Year! Today is your careful day.')
+    ).toBe(true)
+    // 설날이 아닌 첫날(크리스마스)의 맨 "Happy New Year" 는 그날 인사가 아니다.
+    expect(
+      weekAheadTodayMisused(seriesTopic('2026-12-25')!.subject, 'Happy New Year! Enjoy today.')
+    ).toBe(true)
+  })
+})

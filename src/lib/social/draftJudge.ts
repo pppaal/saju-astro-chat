@@ -377,11 +377,19 @@ function weekAheadMisusesToday(
     if (named) return false
     if (firstDayAnimals.some((a) => new RegExp(`\\b${a}s?\\b`, 'i').test(seg))) return false
     if (!startKey || callsDayCareful(seg)) return true
-    const greets =
-      holidayKeysIn(seg).includes(startKey) ||
-      (i > 0 && holidayKeysIn(all[i - 1] ?? '').includes(startKey))
+    const greets = greetsStart(seg, startKey) || (i > 0 && greetsStart(all[i - 1] ?? '', startKey))
     return !greets
   })
+}
+
+// 음력 설·설날에는 "Happy New Year" 도 그 공휴일 인사다(한국식 새해 인사 — "Happy New Year from
+// Korea"). "Happy New Year's Eve/Day" 는 아니다.
+const BARE_NEW_YEAR_GREETING_RE = /\bhappy new year\b(?!['’]?s\b)/i
+
+/** 문장이 첫날 공휴일(startKey)을 부르는가 — 이름·별칭, 음력 설이면 맨 "Happy New Year" 도. */
+function greetsStart(seg: string, startKey: string): boolean {
+  if (holidayKeysIn(seg).includes(startKey)) return true
+  return startKey === 'lunar_new_year' && BARE_NEW_YEAR_GREETING_RE.test(seg)
 }
 
 /* ===================== 하드 제로 목록 (심사 · 안전 검사 공용) ===================== */
