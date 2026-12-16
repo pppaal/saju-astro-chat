@@ -14,6 +14,8 @@
  *  - 그 밖(또는 다시 쓴 초안): 걸린 필드만 템플릿으로 바꿔 v3 봉투로 저장한다. 다시 쓴 초안도
  *    JSON 이 아니면 리포트 전체를 템플릿으로 저장한다(엔진 달력은 그대로 — 산 사람이 빈손이 되지
  *    않게). 모델 호출 자체의 실패(빈 응답 · 잘림 · 다시 쓰기 오류)는 라우트의 환불 길이다.
+ *  - JSON 객체지만 남는 모델 글이 하나도 없으면(빈 객체 · 다른 키로 감싼 JSON · {"error": …}) JSON 이
+ *    아닌 것과 똑같이 다룬다 — 첫 초안이면 다시 쓰기, 마지막이면 format 'template'(글 전체가 템플릿).
  *
  * 저장 봉투 v3: {v:3, schemaVersion, lang, cross, calendar, text, fallbacks}. 예전 v2 봉투
  * ({v:2, cross, text})와 v1 마크다운 · 원문도 계속 읽는다(parseYearReportContent).
@@ -170,7 +172,7 @@ export type YearReportDraftVerdict =
       kind: 'store'
       /** markCompleted 에 넣을 값 — v3 봉투. */
       content: string
-      /** 'template' = 모델 JSON 을 쓸 수 없어 글 전체가 템플릿. */
+      /** 'template' = 모델 JSON 을 쓸 수 없어(JSON 이 아니거나 남는 글이 없어) 글 전체가 템플릿. */
       format: 'v3' | 'template'
       /** 템플릿으로 바꾼 필드 경로('*' = 전부). */
       fallbacks: string[]
@@ -240,30 +242,44 @@ export function judgeYearReportDraft(
   const template = templateYearCalendarText(cal, lang)
   const envelope = (text: YearCalendarText, fallbacks: string[]) =>
     serializeYearReportContent({ lang, cross: ctx.cross, calendar: cal, text, fallbacks })
+  /** 모델 글을 하나도 쓸 수 없다 — 글 전체가 템플릿인 봉투(JSON 이 아닌 것과 같은 저장 모양). */
+  const wholeTemplate = (summary: Record<string, number>): YearReportDraftVerdict => ({
+    kind: 'store',
+    content: envelope(template, ['*']),
+    format: 'template',
+    fallbacks: ['*'],
+    summary,
+  })
   const draft = readYearCalendarDraft(raw)
   if (!draft) {
     const summary = { not_json: 1 }
     if (!opts.final)
       return { kind: 'retry', instruction: retryInstruction(null, lang, null), summary }
-    return {
-      kind: 'store',
-      content: envelope(template, ['*']),
-      format: 'template',
-      fallbacks: ['*'],
-      summary,
-    }
+    return wholeTemplate(summary)
   }
   const check = checkYearCalendarText(draft, cal, lang, template)
-  const { text, fallbacks } = applyYearCalendarFallbacks(draft, cal, lang, template, check)
+  const { text, fallbacks, modelFields } = applyYearCalendarFallbacks(
+    draft,
+    cal,
+    lang,
+    template,
+    check
+  )
   const main = yearCalendarMainSize(text, cal, lang)
   const over = main > Math.ceil(YEAR_CALENDAR_MAIN_CAP[lang] * 1.1)
-  const summary = { ...summarizeYearCalendarCheck(check), ...(over ? { mainOver: 1 } : {}) }
-  if (!opts.final && (check.failedUnits >= RETRY_FAILED_FIELDS || over))
+  const summary = {
+    ...summarizeYearCalendarCheck(check),
+    ...(over ? { mainOver: 1 } : {}),
+    ...(modelFields ? {} : { noModelText: 1 }),
+  }
+  if (!opts.final && (check.failedUnits >= RETRY_FAILED_FIELDS || over || !modelFields))
     return {
       kind: 'retry',
       instruction: retryInstruction(check, lang, over ? main : null),
       summary,
     }
+  // JSON 객체지만 남는 모델 글이 없다(빈 객체 · 다른 키로 감싼 JSON 등) — JSON 이 아닌 것과 같다.
+  if (!modelFields) return wholeTemplate(summary)
   return { kind: 'store', content: envelope(text, fallbacks), format: 'v3', fallbacks, summary }
 }
 

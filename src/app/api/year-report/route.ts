@@ -299,11 +299,13 @@ async function handler(req: NextRequest, context: ApiContext): Promise<Response>
         // 다시 쓸 시간이 없다 — 첫 초안을 그대로 판정해 걸린 필드만 템플릿으로 저장한다.
         const asIs = judgeYearReportDraft(draft, checkCtx, { final: true })
         if (asIs.kind !== 'store' || asIs.format === 'template') {
-          // 첫 초안이 JSON 이 아니다 — 글 전체가 템플릿인 리포트를 새로 만들지 않는다. 다시 쓰기
-          // 호출이 실패한 것과 같게 실패 + 환불(이 시간 조건이 생기기 전과 같은 결과).
-          logger.warn('[year-report] no time left to rewrite a non-JSON draft — failing', {
+          // 첫 초안에 쓸 모델 글이 없다(JSON 이 아니거나, 빈 객체 · 다른 키로 감싼 JSON 처럼 남는 필드가
+          // 하나도 없다) — 글 전체가 템플릿인 리포트를 새로 만들지 않는다. 다시 쓰기 호출이 실패한 것과
+          // 같게 실패 + 환불(이 시간 조건이 생기기 전과 같은 결과).
+          logger.warn('[year-report] no time left to rewrite an unusable draft — failing', {
             reportId: rid,
             leftMs: left,
+            ...(asIs.kind === 'store' ? asIs.summary : {}),
           })
           return null
         }
@@ -393,8 +395,9 @@ async function handler(req: NextRequest, context: ApiContext): Promise<Response>
             logger.info('[year-report] draft notes', { reportId: rid, ...verdict.summary })
         }
         if (stored.format === 'template') {
-          // 다시 쓴 초안도 JSON 이 아니었다 — 엔진 달력 + 템플릿 글로 저장한다(산 사람이 빈손이 되지 않게).
-          logger.warn('[year-report] stored template text (model JSON was not valid)', {
+          // 다시 쓴 초안도 쓸 글이 없었다(JSON 이 아니거나 남는 필드가 없다) — 엔진 달력 + 템플릿 글로
+          // 저장한다(산 사람이 빈손이 되지 않게 — 오너 결정).
+          logger.warn('[year-report] stored template text (no usable model JSON)', {
             reportId: rid,
           })
         } else if (stored.fallbacks.length) {

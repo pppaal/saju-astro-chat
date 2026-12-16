@@ -919,19 +919,34 @@ export function checkYearCalendarText(
   return { problems, warnings, failedPaths, failedUnits }
 }
 
-/** 걸린 필드만 템플릿으로 바꾼 최종 글 + 바꾼 경로. */
+/**
+ * 걸린 필드만 템플릿으로 바꾼 최종 글 + 바꾼 경로 + 글쓴이 글이 남은 필드 수(modelFields — 0 이면
+ * 글 전체가 템플릿이다: 빈 객체 · 다른 키로 감싼 JSON 등. 서명 이름은 언제나 엔진 것이라 세지 않는다).
+ */
 export function applyYearCalendarFallbacks(
   draft: YearCalendarDraft,
   cal: YearCalendar,
   lang: CalLang,
   template: YearCalendarText = templateYearCalendarText(cal, lang),
   check: YearCalendarTextCheck = checkYearCalendarText(draft, cal, lang, template)
-): { text: YearCalendarText; fallbacks: string[] } {
+): { text: YearCalendarText; fallbacks: string[]; modelFields: number } {
   const failed = new Set(check.failedPaths)
   const got = flattenYearCalendarText(draft)
-  const take = (path: string, fallback: string): string =>
-    failed.has(path) ? fallback : (got.get(path) ?? fallback)
+  let modelFields = 0
+  const take = (path: string, fallback: string): string => {
+    const own = failed.has(path) ? undefined : got.get(path)
+    if (own === undefined) return fallback
+    modelFields++
+    return own
+  }
   const t = template
+  const chips = failed.has('carry.chips')
+    ? t.carry.chips
+    : (draft.carry?.chips ?? []).map((ch) => ({
+        label: clean(ch?.label) ?? '',
+        refs: (ch?.refs ?? []).filter((r): r is string => typeof r === 'string'),
+      }))
+  if (!failed.has('carry.chips') && chips.length) modelFields++
   const text: YearCalendarText = {
     headline: take('headline', t.headline),
     sentences: t.sentences.map((s, i) => take(`sentences.${i}`, s)),
@@ -961,12 +976,7 @@ export function applyYearCalendarFallbacks(
       : null,
     carry: {
       line: take('carry.line', t.carry.line),
-      chips: failed.has('carry.chips')
-        ? t.carry.chips
-        : (draft.carry?.chips ?? []).map((ch) => ({
-            label: clean(ch?.label) ?? '',
-            refs: (ch?.refs ?? []).filter((r): r is string => typeof r === 'string'),
-          })),
+      chips,
     },
     days: t.days.map((d) => ({
       ref: d.ref,
@@ -984,7 +994,7 @@ export function applyYearCalendarFallbacks(
     closing: take('closing', t.closing),
     shareLine: take('shareLine', t.shareLine),
   }
-  return { text, fallbacks: check.failedPaths }
+  return { text, fallbacks: check.failedPaths, modelFields }
 }
 
 /**

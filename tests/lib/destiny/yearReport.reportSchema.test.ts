@@ -159,6 +159,39 @@ describe('judgeYearReportDraft', () => {
     if (p.kind === 'v3') expect(p.text).toEqual(templateYearCalendarText(CAL, 'en'))
   })
 
+  it('a JSON object with no usable model text is judged like not JSON (rewrite first, whole template when final)', () => {
+    const notJson = judgeYearReportDraft('# Not JSON', CTX, { final: true })
+    if (notJson.kind !== 'store') throw new Error('expected store')
+    const empties = {
+      empty: '{}',
+      wrapped: raw({ report: A_WRITER }),
+      error: raw({ error: 'could not write the report' }),
+      // 서명 이름은 언제나 엔진 것 — 이름만 쓴 초안에는 남는 글이 없다.
+      labelOnly: raw({ signature: { label: A_WRITER.signature.label } }),
+    }
+    for (const [name, text] of Object.entries(empties)) {
+      expect(judgeYearReportDraft(text, CTX).kind, name).toBe('retry')
+      const last = judgeYearReportDraft(text, CTX, { final: true })
+      expect(last, name).toMatchObject({
+        kind: 'store',
+        format: 'template',
+        fallbacks: ['*'],
+        summary: { noModelText: 1 },
+      })
+      if (last.kind === 'store') expect(last.content, name).toBe(notJson.content)
+    }
+  })
+
+  it('one usable model field is enough to keep the v3 draft (the rest from templates)', () => {
+    const v = judgeYearReportDraft(raw({ closing: A_WRITER.closing }), CTX, { final: true })
+    expect(v).toMatchObject({ kind: 'store', format: 'v3' })
+    if (v.kind !== 'store') return
+    expect(v.fallbacks).not.toContain('closing')
+    expect(v.summary.noModelText).toBeUndefined()
+    const p = parseYearReportContent(v.content)
+    if (p.kind === 'v3') expect(p.text.closing).toBe(A_WRITER.closing)
+  })
+
   it('a main path far over ~400 words → rewrite', () => {
     const t = clone(A_WRITER)
     const words = (n: number) => `Make ${Array.from({ length: n - 1 }, () => 'word').join(' ')}.`

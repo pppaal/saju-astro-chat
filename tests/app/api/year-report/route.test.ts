@@ -1030,6 +1030,68 @@ describe('POST /api/year-report', () => {
     expect(released.some((k) => k.includes('k-late-prose'))).toBe(true)
   })
 
+  it('no time left and the first draft is a JSON object with nothing usable ({} · wrapped under another key) → no template-only report: failed and refunded once', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-20T15:00:00Z'))
+    const drafts = {
+      empty: '{}',
+      wrapped: JSON.stringify({ report: A_WRITER }),
+      error: '{"error":"could not write the report"}',
+    }
+    for (const [name, text] of Object.entries(drafts)) {
+      llm.text = text
+      llm.advanceMs = 255_000
+      const consumed = wallet.consumes.length
+      const res = await POST(
+        req(body({ ...BIRTH, birthDate: `1994-03-1${consumed}` }), `k-${name}`)
+      )
+      const rec = rows.find((r) => r.id === res.headers.get('X-Year-Report-Id'))!
+      expect(rec, name).toMatchObject({ status: 'failed', failReason: 'facts_check_failed' })
+      expect(rec.content, name).toBe('')
+      expect(
+        wallet.refunds.filter((k) => k === `year-report:${rec.id}`),
+        name
+      ).toHaveLength(1)
+      expect(
+        released.some((k) => k.includes(`k-${name}`)),
+        name
+      ).toBe(true)
+    }
+    expect(retryLlm).not.toHaveBeenCalled()
+    expect(wallet.consumes).toEqual([PRICE, PRICE, PRICE])
+    expect(wallet.refunds).toHaveLength(3)
+    expect(wallet.balance).toBe(PRICE * 4)
+  })
+
+  it('no time left and only one field of the first draft is usable → stored with the rest as templates (not template-only; one charge)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-20T15:00:00Z'))
+    llm.text = JSON.stringify({ closing: FIXED_CLOSING })
+    llm.advanceMs = 255_000
+    const res = await POST(req(body(), 'k-late-one'))
+    const rec = rows.find((r) => r.id === res.headers.get('X-Year-Report-Id'))!
+    expect(retryLlm).not.toHaveBeenCalled()
+    expect(rec.status).toBe('completed')
+    const env = JSON.parse(rec.content)
+    expect(env.text.closing).toBe(FIXED_CLOSING)
+    expect(env.fallbacks).not.toContain('closing')
+    expect(env.fallbacks).not.toEqual(['*'])
+    expect(wallet.consumes).toEqual([PRICE])
+    expect(wallet.refunds).toEqual([])
+  })
+
+  it('the rewrite comes back as a JSON object with nothing usable → template-only report kept like a non-JSON rewrite (one charge, no refund)', async () => {
+    llm.text = 'Not JSON at all.'
+    retryLlm.mockImplementation(async () => ({ text: '{}', stopReason: 'end_turn' }))
+    const res = await POST(req(body(), 'k-rewrite-empty'))
+    const rec = rows.find((r) => r.id === res.headers.get('X-Year-Report-Id'))!
+    expect(retryLlm).toHaveBeenCalledTimes(1)
+    expect(rec.status).toBe('completed')
+    expect(JSON.parse(rec.content)).toMatchObject({ v: 3, fallbacks: ['*'] })
+    expect(wallet.consumes).toEqual([PRICE])
+    expect(wallet.refunds).toEqual([])
+  })
+
   it('a rewrite gets only the time that is left (never past the function budget)', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-20T15:00:00Z'))
