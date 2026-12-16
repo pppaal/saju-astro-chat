@@ -132,10 +132,11 @@ export function safeTarotKeywords(keywords: string[]): string[] {
 // 무거운 카드 — 공휴일(holidays.holidayNameEn: 크리스마스·음력 설·밸런타인·아버지의 날 …)에 그대로
 // 뽑히면 "크리스마스의 상심·배신" 같은 글이 된다. 그날 뽑힌 방향의 키워드가 이 목록에 걸리면
 // 공휴일에만 다시 뽑는다. "Fear of change"·"Staying in a bad situation"·"Martyrdom"·"Burnout" 도
-// 무겁다(2027 아버지의 날 Eight of Cups 역방향·독립기념일 Hanged Man 역방향). "Release of fear"·
-// "Sharing the burden" 은 가벼운 쪽이라 뺀다.
+// 무겁다(2027 아버지의 날 Eight of Cups 역방향·독립기념일 Hanged Man 역방향). 처진 카드
+// ("Disharmony"·"Stagnation"·"Feeling stuck"·"Apathy"·"Missed opportunity" — 2027 대통령의 날·
+// 독립기념일·크리스마스)도 다시 뽑는다. "Release of fear"·"Sharing the burden" 은 가벼운 쪽이라 뺀다.
 const HEAVY_TAROT_KEYWORD_RE =
-  /\b(heartbreak|sorrow|grief|betrayal|manipulat\w*|jealous\w*|decepti\w*|cruel\w*|abuse|despair|depress\w*|anxiety|worry|nightmares?|rock bottom|painful\w*|break-up|broken family|poverty|financial (loss|failure|instability|insecurity)|hard times|bad luck|disaster|upheaval|chaos|destruction|imprisonment|feeling trapped|victim\w*|addiction|bondage|abandonment|tyrann\w*|ruthless\w*|defeat|loneliness|isolation|disputes|regret|sadness|failure|unhappiness|theft|conflict|aggression|volatility|bad situation|martyr\w*|stress|exhaust\w*|burnout|being attacked|turmoil|weakness|greed|poor investment|co-?dependen\w*|insecurity)\b|(?<!\brelease of )\bfear\b|(?<!\bsharing the )\bburden\b|^loss$/i
+  /\b(heartbreak|sorrow|grief|betrayal|manipulat\w*|jealous\w*|decepti\w*|cruel\w*|abuse|despair|depress\w*|anxiety|worry|nightmares?|rock bottom|painful\w*|break-up|broken family|poverty|financial (loss|failure|instability|insecurity)|hard times|bad luck|disaster|upheaval|chaos|destruction|imprisonment|feeling trapped|victim\w*|addiction|bondage|abandonment|tyrann\w*|ruthless\w*|defeat|loneliness|isolation|disputes|regret|sadness|failure|unhappiness|theft|conflict|aggression|volatility|bad situation|martyr\w*|stress|exhaust\w*|burnout|being attacked|turmoil|weakness|greed|poor investment|co-?dependen\w*|insecurity|disharmony|stagnation|stuck|apathy|boredom|disconnection|missed opportunit\w*)\b|(?<!\brelease of )\bfear\b|(?<!\bsharing the )\bburden\b|^loss$/i
 
 /** 그 방향의 키워드가 무거운 카드인가(공휴일 다시 뽑기 기준, 순수). */
 export function isHeavyTarotDraw(keywords: readonly string[]): boolean {
@@ -188,16 +189,16 @@ function tarotSubject(date: string): Subject {
 // 띠를 찾게 되고, 태그·공유로 번진다. 판정은 엔진(결정론), 카피만 Claude.
 // 띠 이름·태그는 시리즈(series.ts)와 같은 소셜 이름 — 엔진의 'Sheep' 은 'Goat'(#yearofthegoat).
 // slug 'sheep' 은 URL 에만 남는다(/fortune/sheep).
-// 미국 공휴일(holidays.ts)엔 조심할 띠를 빼고 가장 잘 풀리는 띠 하나만 — 제목·디테일·각도 모두.
+// 공휴일(holidays.ts — 미국 공휴일 + 한국 설날)엔 조심할 띠를 빼고 가장 잘 풀리는 띠 하나만 — 제목·디테일·각도 모두.
 // (크리스마스·밸런타인 카드 제목에 "Horse caution" 이 박히고 "closures"·"moving around" 문장이
 // 소재로 가던 것을 막는다. 브리프의 공휴일 메모와 각도가 서로 어긋나지 않게.)
 export const ZODIAC_HOLIDAY_ANGLE_KO =
-  '오늘 가장 잘 풀리는 띠 하나만 콕 집어라 — 독자가 자기 띠부터 찾게. 행동 1개로 구체화. 오늘은 미국 공휴일이라 조심할 띠는 쓰지 않는다: 어떤 띠에게도 오늘을 조심할 날·나쁜 날로 쓰지 말 것. 나머지 띠는 링크에서 확인하게 궁금증만 남겨라.'
+  '오늘 가장 잘 풀리는 띠 하나만 콕 집어라 — 독자가 자기 띠부터 찾게. 행동 1개로 구체화. 오늘은 공휴일(미국 공휴일 또는 한국 설날)이라 조심할 띠는 쓰지 않는다: 어떤 띠에게도 오늘을 조심할 날·나쁜 날로 쓰지 말 것. 나머지 띠는 링크에서 확인하게 궁금증만 남겨라.'
 // 띠운세 글의 날 이름 — 오행만. 그날의 띠를 쓰면 독자의 띠와 짝지은 궁합으로 읽힌다.
 const ZODIAC_DAY_NAMING_EN =
   'Name the day by its element only (a Wood day), never by an animal and never with hanja; say how the day treats each sign in plain words (the day backs Rat-year people), not as one animal with another.'
 export const ZODIAC_HOLIDAY_ANGLE_EN =
-  "Call out today's luckiest zodiac animal only, so readers hunt for their own sign, and anchor it with ONE concrete, kind action for the day. Today is a US holiday: name no caution animal and never frame the day as careful or bad for any sign. Leave the other signs as a curiosity gap for the link. " +
+  "Call out today's luckiest zodiac animal only, so readers hunt for their own sign, and anchor it with ONE concrete, kind action for the day. Today is a holiday: name no caution animal and never frame the day as careful or bad for any sign. Leave the other signs as a curiosity gap for the link. " +
   ZODIAC_DAY_NAMING_EN
 
 /**
@@ -212,7 +213,16 @@ function zodiacDayElementEn(hanja: string): string | null {
 function zodiacSubject(date: string): Subject {
   // KST 정오 — 날짜 경계 이슈 없이 해당 달력일의 일진을 가리킨다.
   const all = computeAllZodiacDaily(new Date(`${date}T12:00:00+09:00`))
-  const best = [...all].sort((a, b) => b.grade - a.grade)[0]
+  // 그날 다음 7일 시리즈가 같은 띠를 다루면 다음으로 좋은 띠를 집는다 — 같은 날 "Ox-year people,
+  // six harmony, today" 글이 시리즈와 정규 띠운세로 두 번 나가지 않게(반복 방지는 한쪽만 시리즈인
+  // 글의 첫 세 단어를 보지 않는다). 2026-12-17 ~ 2027-12 사이 24일.
+  const seriesTopicToday = seriesTopic(date)
+  const seriesSlug =
+    seriesTopicToday?.series === 'week12' && seriesTopicToday.slug !== 'all'
+      ? seriesTopicToday.slug
+      : null
+  const ranked = [...all].sort((a, b) => b.grade - a.grade)
+  const best = ranked.find((x) => x.animal.slug !== seriesSlug) ?? ranked[0]
   const worst = [...all].sort((a, b) => a.grade - b.grade)[0]
   const day = all[0]
   const bestEn = animalNameEn(best.animal)
@@ -464,6 +474,10 @@ export const ELEMENT_TIMING_EN: Record<string, string> = {
   금: 'deciding, wrapping up, cutting ties',
   수: 'research, study, prepping conversations',
 }
+// 공휴일엔 금(金)일의 "끊어내기"를 뺀다 — 브리프의 공휴일 메모("이별·정리는 쓰지 말 것")와
+// 어긋나 "New Year's Day is for cutting ties" 같은 글이 나왔다.
+const ELEMENT_TIMING_HOLIDAY_KO: Record<string, string> = { 금: '결단·마무리에 유리한' }
+export const ELEMENT_TIMING_HOLIDAY_EN: Record<string, string> = { 금: 'deciding and finishing' }
 // 각도 = 오늘에게 던지는 *질문*(ko 제목은 끝에 '?' 를 붙이고, en 은 질문형으로 적는다).
 // 답은 엔진 타이밍(ELEMENT_TIMING_*)이 한다 — 카드 부제가 "Earth-Horse day: starting
 // something new" 처럼 권유로 읽혀 토(土)일 판정(정리·기반 다지기)과 어긋나던 것을 막는다.
@@ -477,7 +491,13 @@ function calendarSubject(date: string, plan?: TopicPlan | null): Subject {
     CALENDAR_ANGLES[
       planPick(plan, plan?.calendarAngles ?? [], date) ?? jdn % CALENDAR_ANGLES.length
     ]
-  const timing = ELEMENT_TIMING_KO[stem.element] || ''
+  const holiday = holidayNameEn(date) !== null
+  const timing =
+    (holiday ? ELEMENT_TIMING_HOLIDAY_KO[stem.element] : undefined) ??
+    (ELEMENT_TIMING_KO[stem.element] || '')
+  const timingEn =
+    (holiday ? ELEMENT_TIMING_HOLIDAY_EN[stem.element] : undefined) ??
+    ELEMENT_TIMING_EN[stem.element]
   const calDayNameEn = `${ELEMENT_EN[stem.element]}-${BRANCH_ANIMAL_EN[branchIndex]} day`
   return {
     nameKo: `오늘(${ganzhiKo}일)은 ${angle.ko}? — ${stem.element}(${ELEMENT_EN[stem.element]}) 기운`,
@@ -493,7 +513,7 @@ function calendarSubject(date: string, plan?: TopicPlan | null): Subject {
     keywordsEn: [
       `${calDayNameEn} (${stem.name}${BRANCHES[branchIndex].name})`,
       // 엔진 타이밍 판정(한국어 keywordsKo 와 같은 표) — "오늘 뭘 하기 좋은가"의 답.
-      `${ELEMENT_EN[stem.element]} day: good for ${ELEMENT_TIMING_EN[stem.element]}`,
+      `${ELEMENT_EN[stem.element]} day: good for ${timingEn}`,
       stemBranchRelationEn(stemIndex, branchIndex).text,
       'personal fortune calendar',
     ],
@@ -1368,6 +1388,7 @@ export async function fillDailyDrafts(
           seed: `${slot.key}|${date}`,
           ...(recent ? { recent } : {}),
           ...(judgeDayNote ? { dayNote: judgeDayNote } : {}),
+          ...(holidayNameEn(date) ? { onHoliday: true } : {}),
         })
         usd += r.usd
         llmCalls += r.llmCalls
@@ -1629,6 +1650,7 @@ export async function generateExtraDrafts(
       directions: cand.directions,
       seed: `${slotKey}|${date}`,
       ...(judgeDayNote ? { dayNote: judgeDayNote } : {}),
+      ...(holidayNameEn(date) ? { onHoliday: true } : {}),
     })
     usd += r.usd
     logger.info('[social/generate-extra] slot', {

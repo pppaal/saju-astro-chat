@@ -389,11 +389,11 @@ const NO_PAIRS =
   'Never compare two animals with each other, never say which animals match, suit or clash with each other, never use the words compatible, soulmate, match, pair or duo.'
 // 2026-12 검증 리뷰: y2027 도 week12 처럼 — 한자 없이, 관계 용어는 선택(글 하나에 한 번까지).
 const OWN_WORDS =
-  'Use the dates and birth years in the details exactly but write the sentences yourself in plain words, for someone who has never heard of Saju; do not paste the detail lines. An "optional Saju term" in the details may be named once in the whole post, or left out.'
+  'Use the dates and birth years in the details exactly but write the sentences yourself in plain words, for someone who has never heard of Saju; do not paste the detail lines. An "optional Saju term" in the details may be named once in the whole post, or left out: use at most one romanized term in the whole post (Ipchun counts as one) and say what it means in plain words.'
 // 다음 7일 — 요일·날짜·쉬운 이유만 지킨다. 관계 용어(samhap 등)는 선택: 처음 보는 사람에게 너무
 // 빽빽하고, 그날의 띠와 묶으면 띠 궁합처럼 읽힌다.
 const WEEK_OWN_WORDS =
-  'Use the weekdays and dates in the details exactly and say each reason in your own plain words; do not paste the detail lines. An "optional Saju term" in the details may be named once in the whole post, or left out.'
+  'Use the weekdays and dates in the details exactly and say each reason in your own plain words; do not paste the detail lines. An "optional Saju term" in the details may be named once in the whole post, or left out: use at most one romanized term in the whole post (Ipchun counts as one) and say what it means in plain words.'
 const LINK_TRUTH =
   'The YouTube link opens a free daily reading for this animal, not a 2027 forecast or a week view: never promise more than that at the link.'
 // 12띠 한눈에·입춘·설 — CTA 가 /fortune (오늘의 12띠 하루 운세 목록)이라 그만큼만 약속한다.

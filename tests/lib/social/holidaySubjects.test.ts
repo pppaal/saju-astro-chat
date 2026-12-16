@@ -61,8 +61,9 @@ describe('US holidays: the regular zodiac slot names no caution animal', () => {
   })
 
   it('the brief carries the matching best-only angle line, not "the one that should take care"', () => {
+    // 2027-02-14: 엔진 최고 띠는 Ox 지만 그날 다음 7일 시리즈가 Ox 라 다음으로 좋은 Dragon.
     const z = subjectFor('zodiac', '2027-02-14')
-    expect(z.nameEn).toBe('Ox rising (Wood day)')
+    expect(z.nameEn).toBe('Dragon rising (Wood day)')
     const { userPrompt } = buildPrompt('en', 'zodiac', z, CTA, { angle: 'A', format: 'classic' })
     expect(userPrompt).toContain(`Content angle: ${ZODIAC_HOLIDAY_ANGLE_EN}`)
     expect(userPrompt).not.toContain('the one that should take care')
@@ -218,9 +219,10 @@ describe('the daily zodiac card names the day by its element only', () => {
 
 describe('Goat, not Sheep, in the daily zodiac subject (the slug stays in URLs only)', () => {
   it('丑 / 卯 days name the Goat and tag #yearofthegoat', () => {
-    // 2026-12-17 乙丑: Goat 가 조심할 띠, 2026-12-19 丁卯: Goat 가 가장 잘 풀리는 띠.
+    // 2026-12-17 乙丑: Goat 가 조심할 띠(가장 잘 풀리는 Rat 은 그날 시리즈 띠라 Snake), 2026-12-19
+    // 丁卯: Goat 가 가장 잘 풀리는 띠.
     const caution = subjectFor('zodiac', '2026-12-17')
-    expect(caution.nameEn).toBe('Rat rising · Goat caution (Wood day)')
+    expect(caution.nameEn).toBe('Snake rising · Goat caution (Wood day)')
     const rising = subjectFor('zodiac', '2026-12-19')
     expect(rising.nameEn).toBe('Goat rising · Rooster caution (Fire day)')
     expect(rising.tagsEn).toEqual(['#yearofthegoat'])
@@ -230,5 +232,63 @@ describe('Goat, not Sheep, in the daily zodiac subject (the slug stays in URLs o
       expect(text, d).not.toMatch(/sheep/i)
       expect(z.ctaPath).toBe('/fortune')
     }
+  })
+})
+
+describe('2026-12-16 verify review 3 — holiday briefs and same-day animals', () => {
+  it('a Metal-day holiday calendar brief drops "cutting ties"; ordinary Metal days keep it', () => {
+    for (const d of ['2027-01-01', '2027-05-31', '2027-06-20']) {
+      expect(holidayNameEn(d), d).not.toBeNull()
+      const cal = subjectFor('calendar', d)
+      const details = cal.keywordsEn.join('\n')
+      expect(details, d).toContain('Metal day: good for deciding and finishing')
+      expect(details, d).not.toMatch(/cutting ties/i)
+      expect(cal.keywordsKo.join('\n'), d).not.toContain('끊어내기')
+    }
+    // 2027-01-11 庚子 — 공휴일이 아닌 금(金)일.
+    expect(holidayNameEn('2027-01-11')).toBeNull()
+    expect(subjectFor('calendar', '2027-01-11').keywordsEn.join('\n')).toContain(
+      'Metal day: good for deciding, wrapping up, cutting ties'
+    )
+  })
+
+  it('the holiday zodiac angle says "a holiday", not "a US holiday" (Seollal is a Korean holiday)', () => {
+    expect(ZODIAC_HOLIDAY_ANGLE_EN).toContain('Today is a holiday:')
+    expect(ZODIAC_HOLIDAY_ANGLE_EN).not.toContain('US holiday')
+  })
+
+  it("the regular zodiac card never names the same rising animal as that day's week-ahead series post", async () => {
+    const { seriesTopic } = await import('@/lib/social/series')
+    const { computeAllZodiacDaily } = await import('@/lib/fortune/zodiacDaily')
+    let shifted = 0
+    for (let d = '2026-12-17'; d <= '2027-12-31'; d = addDays(d, 1)) {
+      const t = seriesTopic(d)
+      if (!t || t.series !== 'week12' || t.slug === 'all') continue
+      const rising = subjectFor('zodiac', d).nameEn.split(' rising')[0]
+      const seriesAnimal = /^Week ahead for (\w+)-year people/.exec(t.subject.nameEn)![1]
+      expect(rising, d).not.toBe(seriesAnimal)
+      const all = computeAllZodiacDaily(new Date(`${d}T12:00:00+09:00`))
+      const top = [...all].sort((a, b) => b.grade - a.grade)[0]
+      if (top.animal.slug === t.slug) shifted += 1
+    }
+    // 엔진 최고 띠가 그날 시리즈 띠인 날(검증 리뷰: 24일)만 바뀐다.
+    expect(shifted).toBe(24)
+  })
+
+  it('holiday tarot also re-draws low cards (disharmony, stagnation, feeling stuck, apathy, missed opportunity)', () => {
+    expect(subjectFor('tarot', '2027-02-15').nameEn).not.toBe('Three of Pentacles (reversed)')
+    expect(subjectFor('tarot', '2027-07-04').nameEn).not.toBe('Four of Cups (upright)')
+    expect(subjectFor('tarot', '2027-12-25').nameEn).not.toBe('Knight of Pentacles (reversed)')
+    for (const d of ['2027-02-15', '2027-07-04', '2027-12-25']) {
+      const kw = subjectFor('tarot', d).keywordsEn.join(' ')
+      expect(kw, d).not.toMatch(
+        /disharmony|stagnation|stuck|apathy|boredom|disconnection|missed opportunit/i
+      )
+    }
+  })
+
+  it('2028 Lunar New Year (US Jan 26) is a holiday too, a day before Seollal (Jan 27)', () => {
+    expect(holidayNameEn('2028-01-26')).toBe('Lunar New Year')
+    expect(holidayNameEn('2028-01-27')).toBe('Seollal (Korean Lunar New Year)')
   })
 })

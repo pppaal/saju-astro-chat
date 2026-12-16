@@ -361,7 +361,7 @@ describe('week12 topics', () => {
     const frame = seriesTopic('2027-02-09')!.angleEn
     expect(frame).not.toContain('relation names')
     expect(frame).toContain(
-      'An "optional Saju term" in the details may be named once in the whole post, or left out.'
+      'An "optional Saju term" in the details may be named once in the whole post, or left out: use at most one romanized term in the whole post (Ipchun counts as one) and say what it means in plain words.'
     )
   })
 

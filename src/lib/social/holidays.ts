@@ -24,9 +24,13 @@ const FIXED: Readonly<Record<string, string>> = {
   '12-31': "New Year's Eve",
 }
 
-/** 음력 설 (미국·중국 달력 날짜) — 해마다 다르다. series.ts 와 같은 표. */
+/**
+ * 음력 설 (미국·중국 달력 날짜) — 해마다 다르다. series.ts 와 같은 표. 2028 도 미국(1/26)과 한국
+ * 설날(1/27, koreanSeollal)이 하루 어긋난다 — 시리즈가 끝나도 정규 슬롯은 계속 돈다.
+ */
 export const LUNAR_NEW_YEAR_US: Readonly<Record<number, string>> = {
   2027: '2027-02-06',
+  2028: '2028-01-26',
 }
 
 function nthWeekday(year: number, month: number, weekday: number, n: number): number {

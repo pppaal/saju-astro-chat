@@ -24,13 +24,15 @@
 //   글끼리는 빼지 않는다(정규 글 둘이 "the version of you that counts is not the one from the year
 //   before" 같은 문장을 그대로 다시 쓰면 반복이다). 시리즈 가족 안에서도 후크가 그대로 같으면
 //   반복이다(첫 세 단어 규칙은 없지만 "Your Goat year starts with one small yes." 를 이틀 뒤 다시
-//   쓰는 것은 막는다).
+//   쓰는 것은 막는다 — 같은 후크는 한쪽만 시리즈여도 막는다). 틀을 빼고 내용어가 3개 미만인
+//   머리는 Jaccard 를 보지 않는다(입춘·음력 설 머리가 "starts" 하나로 막히던 것).
 //   한쪽만 시리즈 글이면 첫 세 단어 규칙을 보지 않는다 — 시리즈는 브리프대로 "Horse-year people …"·
 //   "Born in a Horse year? …" 로 열고, 같은 띠의 정규 띠운세 카드("Horse rising")가 며칠 안에 같은
 //   말로 열 수 있다(그건 틀이 같은 것이지 글이 같은 게 아니다). 내용어 Jaccard·본문 비교는 그대로.
 //
 // 시계·I/O 없음. 호출자(schedule.ts)가 최근 글을 모아 넘긴다. SOCIAL_REPEAT_GUARD=off 로 끈다.
 
+import { withoutLeadingHoliday } from './publicTextRules'
 import type { SocialPlatform, SocialPostDraft, SocialSeries } from './types'
 
 /** 같은 소재(cardName) 금지 창 — 오늘 포함 3 소셜일. */
@@ -147,11 +149,12 @@ export function repeatText(hook: string, caption: string): string {
 
 /**
  * Jaccard ≥ 0.5 (내용어) 또는 첫 세 단어 동일. firstWords=false 면 첫 세 단어 규칙을 건너뛴다
- * (한쪽만 시리즈 글일 때 — repeatsRecent).
+ * (한쪽만 시리즈 글일 때 — repeatsRecent). 첫 세 단어는 머리의 공휴일 이름(+ happy/merry)을 빼고
+ * 본다 — 공휴일엔 타로·사주가 둘 다 "New Year's Day …" 로 연다.
  */
 export function tooSimilar(a: string, b: string, firstWords = true): boolean {
-  const wa = words(a)
-  const wb = words(b)
+  const wa = words(withoutLeadingHoliday(a))
+  const wb = words(withoutLeadingHoliday(b))
   if (
     firstWords &&
     wa.length >= 3 &&
@@ -234,9 +237,20 @@ export function isSeriesFixedFactSentence(sentence: string): boolean {
   return COUNTDOWN_EVENT_RE.test(s) && COUNTDOWN_WHEN_RE.test(s)
 }
 
-/** 시리즈 글끼리(같은 가족) — 틀 단어를 뺀 내용어 Jaccard ≥ 0.5 만 (첫 세 단어 규칙 없음). */
+/** 시리즈 머리 Jaccard 를 보는 최소 내용어 수 — 틀을 빼고 1~2 개만 남으면 한 단어로 0.5 가 된다. */
+export const SERIES_MIN_TOKENS = 3
+
+/**
+ * 시리즈 글끼리(같은 가족) — 틀 단어를 뺀 내용어 Jaccard ≥ 0.5 만 (첫 세 단어 규칙 없음). 틀을
+ * 빼고 어느 한쪽 내용어가 3개 미만이면 보지 않는다 — 입춘 "The Fire Goat year starts tonight" 와
+ * 음력 설 "Happy Lunar New Year: the Goat year starts today" 가 "starts" 하나로 막히던 것.
+ * (후크가 그대로 같은 것은 repeatsRecent 가 따로 잡고, 본문은 tooSimilarBody 가 본다.)
+ */
 export function tooSimilarInSeries(a: string, b: string): boolean {
-  return jaccard(stripFrame(contentTokens(a)), stripFrame(contentTokens(b))) >= SIMILARITY_THRESHOLD
+  const ta = stripFrame(contentTokens(a))
+  const tb = stripFrame(contentTokens(b))
+  if (ta.size < SERIES_MIN_TOKENS || tb.size < SERIES_MIN_TOKENS) return false
+  return jaccard(ta, tb) >= SIMILARITY_THRESHOLD
 }
 
 /** 같은 문장으로 보는 최소 단어 수 — 짧은 맺음 질문(두 단어 고르기 같은)은 겹쳐도 된다. */
@@ -379,9 +393,11 @@ export function repeatsRecent(
     const sameSeries = Boolean(draft.series) && Boolean(r.series)
     // 한쪽만 시리즈 — 시리즈의 띠 머리("Horse-year people …")와 정규 띠운세가 같은 말로 연다.
     const oneSeries = Boolean(draft.series) !== Boolean(r.series)
+    // 후크가 그대로 같으면 어느 쪽이든 반복이다 — 후크는 카드 이미지에 박히는 머리다(한쪽만 시리즈
+    // 글이어도: 정규 "Horse-year people: ask for the favor." 를 이틀 뒤 시리즈가 그대로 쓰는 것).
+    const hook = hookKey(text)
+    if (hook && hook === hookKey(r.text)) return 'similar_text'
     if (sameSeries) {
-      const hook = hookKey(text)
-      if (hook && hook === hookKey(r.text)) return 'similar_text'
       if (tooSimilarInSeries(text, r.text)) return 'similar_text'
     } else if (tooSimilar(text, r.text, !oneSeries)) {
       return 'similar_text'

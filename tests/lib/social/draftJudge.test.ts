@@ -1084,3 +1084,148 @@ describe('judge v2 prompt — brand safety and the year-vs-sign frame', () => {
     )
   })
 })
+
+describe('2026-12-16 verify review 3 — holiday "today", greetings by common names, Monday animals', () => {
+  const weekCand = (hook: string, threads: string): DraftCandidate => ({
+    ...good(),
+    hook,
+    instagram: { ...good().instagram, caption: threads },
+    threads: { caption: threads, hashtags: [] },
+  })
+
+  it('a week12 holiday greeting followed by "today is your careful day" fails (separate sentences too)', async () => {
+    const { seriesTopic } = await import('@/lib/social/series')
+    const eve = seriesTopic('2026-12-24')!
+    const text =
+      'Merry Christmas Eve, Goat-year people (born 1967, 1979, 1991, 2003)! Today is your careful day, so skip big decisions. Sun Dec 27 is your best day.'
+    const problems = validateCandidate(
+      weekCand('Goat-year people: Sunday is your day.', text),
+      eve.subject,
+      'zodiac',
+      { onHoliday: true }
+    ).problems
+    expect(problems).toContain('week_ahead_today')
+    expect(problems).toContain('unsafe:holiday_downer')
+    // 인사 + 친절한 "today" 는 그대로 통과.
+    expect(
+      validateCandidate(
+        weekCand(
+          'Goat-year people: Sunday is your day.',
+          'Merry Christmas Eve, Goat-year people! Today is for the people you love. Sun Dec 27 is your best day.'
+        ),
+        eve.subject,
+        'zodiac',
+        { onHoliday: true }
+      ).problems
+    ).toEqual([])
+  })
+
+  it('greetings by common names count (4th of July, Xmas, NYE, Turkey Day, Korean New Year); another day’s holiday does not', async () => {
+    const { seriesTopic } = await import('@/lib/social/series')
+    const { weekAheadTodayMisused } = await import('@/lib/social/draftJudge')
+    const cases: Array<[string, string]> = [
+      ['2027-07-04', 'Happy 4th of July! Enjoy today with people you like.'],
+      ['2027-07-04', 'Happy July 4th: today is for the grill.'],
+      ['2026-12-25', 'Merry Xmas! Enjoy today.'],
+      ['2027-12-31', 'Happy NYE: enjoy today.'],
+      ['2027-11-25', 'Happy Turkey Day: enjoy today.'],
+      ['2027-02-07', 'Happy Korean New Year: enjoy today.'],
+      ['2027-02-07', 'Happy Lunar New Year! Enjoy today.'],
+      ['2026-12-24', 'Merry Christmas! Enjoy today.'],
+    ]
+    for (const [date, text] of cases) {
+      const t = seriesTopic(date)!
+      expect(t.series, date).toBe('week12')
+      expect(t.subject.keywordsEn.join('\n'), date).toContain('The week starts on a holiday')
+      expect(weekAheadTodayMisused(t.subject, text), `${date} ${text}`).toBe(false)
+    }
+    // 12/25 글에서 다른 날의 공휴일(New Year's Eve)을 기준점으로 쓴 뒤의 "today" 는 인사가 아니다.
+    const xmas = seriesTopic('2026-12-25')!
+    expect(
+      weekAheadTodayMisused(
+        xmas.subject,
+        "Wed Dec 30, the day before New Year's Eve, keeps it simple. Today is your best day to team up."
+      )
+    ).toBe(true)
+  })
+
+  it('Monday all-animal post: "today" only next to an animal whose best day is that Monday', async () => {
+    const { seriesTopic } = await import('@/lib/social/series')
+    const { weekAheadTodayMisused } = await import('@/lib/social/draftJudge')
+    const t = seriesTopic('2026-12-21')!
+    expect(t.subject.keywordsEn.join(' ')).toContain('Rat: Thu Dec 24 (')
+    expect(
+      weekAheadTodayMisused(t.subject, 'Rat-year people: today is your day. Ox: Mon Dec 21.')
+    ).toBe(true)
+    expect(weekAheadTodayMisused(t.subject, 'Ox and Rooster: today is your best day.')).toBe(false)
+  })
+
+  it('a regular holiday post that calls today careful for a sign fails when the date is known', () => {
+    const zodiac = {
+      nameEn: 'Dragon rising (Wood day)',
+      keywordsEn: ['Today is a Wood day in Korean astrology', 'Dragon (Great): steady luck'],
+    }
+    const cand: DraftCandidate = {
+      ...good(),
+      hook: 'Dragon-year people: the day is yours.',
+      instagram: {
+        caption:
+          "Happy Valentine's Day! Today is a careful day for Pig-year people: keep plans simple.",
+        hashtags: ['#koreanastrology', '#yearofthedragon', '#zodiac'],
+      },
+      threads: { caption: 'dragon-year people: say the warm thing first.', hashtags: [] },
+    }
+    expect(validateCandidate(cand, zodiac, 'zodiac').problems).toContain('unsafe:holiday_downer')
+    const quiet: DraftCandidate = {
+      ...cand,
+      instagram: {
+        ...cand.instagram,
+        caption: 'Dragon-year people: a Wood day backs you. Pig-year people: keep plans simple.',
+      },
+    }
+    // 인사가 없으면 날짜를 알 때만 잡는다(공휴일 정규 띠운세엔 조심할 띠가 없다).
+    expect(validateCandidate(quiet, zodiac, 'zodiac').problems).not.toContain(
+      'unsafe:holiday_downer'
+    )
+    expect(validateCandidate(quiet, zodiac, 'zodiac', { onHoliday: true }).problems).toContain(
+      'unsafe:holiday_downer'
+    )
+  })
+
+  it('the Goat/Sheep bridge takes common paraphrases and works on any subject that names the Goat', async () => {
+    const { seriesTopic } = await import('@/lib/social/series')
+    const { subjectFor } = await import('@/lib/social/generateDrafts')
+    const goat = seriesTopic('2026-12-24')!
+    const script = (line: string): DraftCandidate => ({
+      ...good(),
+      hook: 'Goat-year people: Sunday is your day.',
+      threads: { caption: line, hashtags: [] },
+    })
+    const problems = (line: string, subject: { nameEn: string; keywordsEn: string[] }) =>
+      validateCandidate(script(line), subject, 'zodiac').problems
+    for (const line of [
+      'Goat (or Sheep) year people: Sun Dec 27 is your day.',
+      'Goat, aka Sheep: Sun Dec 27 is your day.',
+      'Goat/Sheep-year people: Sun Dec 27 is your day.',
+      'Goat-year people (the page calls it Sheep): Sun Dec 27 is your day.',
+      'Goat-year people (listed as Sheep): Sun Dec 27 is your day.',
+    ]) {
+      expect(problems(line, goat.subject), line).not.toContain('sheep_not_in_subject')
+    }
+    // 월요일 12띠 글과 정규 띠운세의 Goat 도 같은 /fortune 페이지 이름(Sheep)을 잇는다.
+    const monday = seriesTopic('2026-12-21')!
+    expect(problems('Goat (also called Sheep): Tue Dec 22.', monday.subject)).not.toContain(
+      'sheep_not_in_subject'
+    )
+    const zodiac = subjectFor('zodiac', '2026-12-17')
+    expect(zodiac.nameEn).toContain('Goat caution')
+    expect(problems('Goat-year people (also called Sheep): keep it simple.', zodiac)).not.toContain(
+      'sheep_not_in_subject'
+    )
+    // 이름을 바꿔 부르는 것, Goat 가 없는 소재의 Sheep 은 여전히 거절.
+    expect(problems('Goat (Sheep) year people: Sun Dec 27.', goat.subject)).toContain(
+      'sheep_not_in_subject'
+    )
+    expect(problems('Sheep-year people: hi.', SUBJECT)).toContain('sheep_not_in_subject')
+  })
+})

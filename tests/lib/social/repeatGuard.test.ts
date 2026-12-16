@@ -419,4 +419,80 @@ describe('repeatsRecent — 2026-12 verify review: series vs regular openers, fi
     const w2 = { ...w, hook: 'Horse-year people: Tuesday is for the favor.' }
     expect(repeatsRecent(w2, [asRecent(y, 'threads')], '2027-02-07', 'threads')).toBeNull()
   })
+
+  it('the exact same hook is a repeat even when only one side is a series post (both orders)', () => {
+    // 2026-12-16 검증 리뷰 3: 한쪽만 시리즈면 첫 세 단어 규칙을 건너뛰어, 카드 이미지에 박히는 같은
+    // 후크가 정규 글과 시리즈 글로 두 번 나갔다.
+    const hook = 'Horse-year people: ask for the favor.'
+    const zodiac = regular(
+      'z-0205',
+      '2027-02-05',
+      'zodiac',
+      hook,
+      'horse-year people: a soft ask lands today.\nmonkey-year people: keep it simple.'
+    )
+    const week = seriesDraft(
+      's-0207c',
+      '2027-02-07',
+      hook,
+      'horse-year people (1966, 1978, 1990, 2002): tue feb 9 is your easy day for the favor.\nkeep sat feb 13 light.'
+    )
+    expect(week.series).toBe('week12')
+    for (const platform of ['threads', 'instagram'] as const) {
+      expect(repeatsRecent(week, [asRecent(zodiac, platform)], '2027-02-07', platform)).toBe(
+        'similar_text'
+      )
+      const later = { ...zodiac, id: 'z-0209', date: '2027-02-09' }
+      expect(repeatsRecent(later, [asRecent(week, platform)], '2027-02-09', platform)).toBe(
+        'similar_text'
+      )
+    }
+  })
+
+  it('the Lunar New Year post is not blocked by the Ipchun post over one shared word ("starts")', () => {
+    const ipchun = seriesDraft(
+      's-0203',
+      '2027-02-03',
+      'The Fire Goat year starts tonight at 8:46pm ET.',
+      'korean astrology turns the year at ipchun: wed feb 3, 8:46pm et (5:46pm pt).\nborn this week? you might be a goat.'
+    )
+    for (const hook of [
+      'Happy Lunar New Year: the Year of the Goat is here.',
+      'The Year of the Goat starts today.',
+      'the goat year starts today for most of the world.',
+    ]) {
+      const lny = seriesDraft(
+        's-0206',
+        '2027-02-06',
+        hook,
+        'the year of the goat starts today, sat feb 6.\nkorea celebrates seollal on sun feb 7.\ndumplings or rice cakes?'
+      )
+      expect(
+        repeatsRecent(lny, [asRecent(ipchun, 'threads')], '2027-02-06', 'threads'),
+        hook
+      ).toBeNull()
+    }
+  })
+
+  it('two holiday posts that open with the holiday name are not a first-three-words repeat', () => {
+    expect(
+      tooSimilar(
+        "New Year's Day card: the Knight of Wands. Go.",
+        "New Year's Day is a Metal-Dragon day: solid ground."
+      )
+    ).toBe(false)
+    expect(
+      tooSimilar(
+        'Lunar New Year card: the Star.',
+        'Lunar New Year is a Fire-Dragon day: warm start.'
+      )
+    ).toBe(false)
+    // 공휴일 이름 뒤가 같으면 여전히 반복.
+    expect(
+      tooSimilar(
+        'Merry Christmas, Ox-year people: slow wins.',
+        'Merry Christmas, Ox-year people: say the warm thing.'
+      )
+    ).toBe(true)
+  })
 })

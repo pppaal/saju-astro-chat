@@ -15,8 +15,10 @@ import {
   SKY_CLAIM_RE,
   URL_OR_DOMAIN_RE,
   bannedHits,
+  callsDayCareful,
   copySafetyHits,
-  mentionsHoliday,
+  holidayKeyOf,
+  holidayKeysIn,
 } from './publicTextRules'
 import { WEEK_HOLIDAY_START_PREFIX } from './holidays'
 import type { Subject } from './generateDrafts'
@@ -192,11 +194,16 @@ export interface CandidateCheck {
   problems: string[]
 }
 
-/** 후보 1개의 규칙 검증 — 문제 코드 목록(로그용, 본문 없음). category 는 IG 태그 규칙용. */
+/**
+ * 후보 1개의 규칙 검증 — 문제 코드 목록(로그용, 본문 없음). category 는 IG 태그 규칙용.
+ * onHoliday — 발행일이 공휴일(holidays.holidayNameEn)이면 true: 인사가 없어도 "today is a careful
+ * day" · 조심할 띠 문장을 공휴일을 나쁜 날로 쓴 것으로 본다.
+ */
 export function validateCandidate(
   c: DraftCandidate,
   subject: Pick<Subject, 'nameEn' | 'keywordsEn'>,
-  category: SocialCategory
+  category: SocialCategory,
+  opts: { onHoliday?: boolean } = {}
 ): CandidateCheck {
   const problems: string[] = []
   const hook = c.hook
@@ -261,7 +268,9 @@ export function validateCandidate(
   ].join('\n')
   for (const name of bannedHits(allText)) problems.push(`banned:${name}`)
   // 두려움·돈/건강/안전 약속·띠 짝짓기·말버릇 (publicTextRules.copySafetyHits).
-  for (const name of copySafetyHits(allText)) problems.push(`unsafe:${name}`)
+  for (const name of copySafetyHits(allText, { onHoliday: opts.onHoliday === true })) {
+    problems.push(`unsafe:${name}`)
+  }
   // 소재 기준 검사 — 다음 7일 시리즈는 앞날을 다룬다("today" 는 엔진의 그날 문장을 다른 날에
   // 붙인 흔적), Sheep 은 소재에 있을 때만(매일 붙는 말버릇 방지).
   const subjectText = [subject.nameEn, ...subject.keywordsEn].join('\n')
@@ -272,7 +281,7 @@ export function validateCandidate(
   const prose = allText.replace(/https?:\/\/\S+/gi, ' ')
   // 양띠 글(시리즈 Goat — CTA /fortune/sheep, 페이지 제목이 "Sheep Daily Fortune")은 이름을 잇는
   // 한마디 "(also called Sheep)" / "some calendars say Sheep" 를 받는다. 그 밖의 Sheep 은 여전히 막는다.
-  const spoken = GOAT_SUBJECT_RE.test(subject.nameEn) ? prose.replace(SHEEP_BRIDGE_RE, ' ') : prose
+  const spoken = GOAT_SIGN_RE.test(subjectText) ? prose.replace(SHEEP_BRIDGE_RE, ' ') : prose
   if (/\bsheep\b/i.test(spoken) && !/\bsheep\b/i.test(subjectText)) {
     problems.push('sheep_not_in_subject')
   }
@@ -282,11 +291,17 @@ export function validateCandidate(
   return { ok: problems.length === 0, problems }
 }
 
-/** 양띠 한 마리를 다루는 시리즈 소재 이름 (week12 · y2027 Goat 날) — CTA 가 /fortune/sheep. */
-const GOAT_SUBJECT_RE = /\bGoat-year people\b|\bBorn in a Goat year\b/
-/** Goat ↔ Sheep 이름 잇기 — "(also called Sheep)", "some calendars say Sheep", "the Sheep on some calendars". */
+/**
+ * Goat ↔ Sheep 이름 잇기 — "(also called Sheep)", "some calendars say Sheep", "the Sheep on some
+ * calendars", "Goat (or Sheep)", "Goat, aka Sheep", "Goat/Sheep", "the page calls it Sheep",
+ * "listed as Sheep". 소재가 Goat 를 부를 때만(양띠 시리즈 · 월요일 12띠 · 정규 띠운세의 Goat —
+ * /fortune 페이지가 그 띠를 Sheep 으로 쓴다). "Goat (Sheep) year people" 처럼 이름을 바꿔 부르는 것은
+ * 잇는 말이 아니다.
+ */
+/** 소재가 Goat 띠를 부르는가 — week12/y2027 Goat · 월요일 12띠 "Goat: Tue Dec 22" · "Goat rising/caution". */
+const GOAT_SIGN_RE = /\bGoat-year people\b|\bBorn in a Goat year\b|\bGoat(?: rising| caution|: )/
 const SHEEP_BRIDGE_RE =
-  /\b(?:also|sometimes) (?:called|known as) (?:the )?sheep\b|\bsome (?:calendars|charts|sites|traditions) (?:say|call it|call them|list it as) (?:the )?["'\u201c]?sheep\b|\b(?:called )?(?:the )?sheep on some (?:calendars|charts|sites)\b/gi
+  /\b(?:also|sometimes) (?:called|known as) (?:the )?sheep\b|\bsome (?:calendars|charts|sites|traditions) (?:say|call it|call them|list it as) (?:the )?["'\u201c]?sheep\b|\b(?:called )?(?:the )?sheep on some (?:calendars|charts|sites)\b|\bgoat\s*(?:\(\s*|,\s*)?(?:or|aka|a\.k\.a\.?)\s+(?:the )?sheep\b|\bgoat\s*\/\s*sheep\b|\b(?:the (?:page|site|reading) (?:calls it|calls them|lists it as)|listed as) (?:the )?["'\u201c]?sheep\b/gi
 
 /** 시리즈 "다음 7일" 소재 이름 (series.ts week12AnimalTopic · week12AllTopic). */
 const WEEK_AHEAD_SUBJECT_RE = /^(?:Week ahead for |This week's best day )/
@@ -308,11 +323,12 @@ const MONTH_DAY_RE = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\
 
 /**
  * 다음 7일 글의 "today" 가 틀렸는가. 첫날(= 글이 나가는 날, 이름의 "(Dec 23-29)" 첫 날짜)이
- * 좋은 날·조심할 날로 이름 붙었을 때(월요일 12띠 글은 어느 띠의 좋은 날이 첫날일 때)만 "today" 를
- * 쓸 수 있고, 그때도 "today" 가 든 문장에 다른 날짜가 있으면 안 된다("wed dec 23 … today's
- * energy" 를 dec 20 에 쓰는 실수). 첫날이 공휴일이면(디테일의 "The week starts on a holiday" 줄)
- * 그 공휴일을 부르는 문장(또는 바로 앞 문장이 공휴일 인사)의 "today" 도 받는다 —
- * "Merry Christmas Eve: enjoy today".
+ * 좋은 날·조심할 날로 이름 붙었을 때만 "today" 를 쓸 수 있고(월요일 12띠 글은 첫날이 좋은 날인 띠를
+ * 그 문장이 부를 때만), 그때도 "today" 가 든 문장에 다른 날짜가 있으면 안 된다("wed dec 23 …
+ * today's energy" 를 dec 20 에 쓰는 실수). 첫날이 공휴일이면(디테일의 "The week starts on a holiday"
+ * 줄) 그 공휴일을 부르는 인사 문장(또는 바로 앞 문장이 그 공휴일 인사)의 "today" 도 받는다 —
+ * "Merry Christmas Eve: enjoy today". 다른 공휴일 이름("the day before New Year's Eve")은 인사가
+ * 아니고, 조심할 날 말이 든 "today" 는 공휴일을 나쁜 날로 쓴 것이라 받지 않는다.
  */
 function weekAheadMisusesToday(
   subject: Pick<Subject, 'nameEn' | 'keywordsEn'>,
@@ -323,14 +339,24 @@ function weekAheadMisusesToday(
   if (todayAt.length === 0) return false
   const m = /\(([A-Z][a-z]{2}) (\d{1,2})-/.exec(subject.nameEn)
   if (!m) return true
+  const first = ` ${m[1]} ${m[2]}`
   const named = subject.keywordsEn.some(
-    (k) =>
-      (/^(?:Best|Careful) day: /.test(k) && k.includes(` ${m[1]} ${m[2]},`)) ||
-      (WEEK_ALL_SUBJECT_RE.test(subject.nameEn) && k.includes(` ${m[1]} ${m[2]} (`))
+    (k) => /^(?:Best|Careful) day: /.test(k) && k.includes(`${first},`)
   )
-  const holidayStart = subject.keywordsEn.some(
-    (k) => k.startsWith(WEEK_HOLIDAY_START_PREFIX) && k.includes(` ${m[1]} ${m[2]} is `)
+  // 월요일 12띠 글 — 첫날이 좋은 날인 띠들("Rat: Mon Dec 21 (six harmony)").
+  const firstDayAnimals = WEEK_ALL_SUBJECT_RE.test(subject.nameEn)
+    ? subject.keywordsEn.flatMap((k) =>
+        [...k.matchAll(/\b([A-Z][a-z]+): [A-Z][a-z]{2} ([A-Z][a-z]{2}) (\d{1,2}) \(/g)]
+          .filter((x) => x[2] === m[1] && x[3] === m[2])
+          .map((x) => x[1].toLowerCase())
+      )
+    : []
+  const startLine = subject.keywordsEn.find(
+    (k) => k.startsWith(WEEK_HOLIDAY_START_PREFIX) && k.includes(`${first} is `)
   )
+  const startKey = startLine
+    ? holidayKeyOf(startLine.slice(startLine.indexOf(`${first} is `) + first.length + 4))
+    : null
   const start = `${m[1].toLowerCase()} ${Number(m[2])}`
   return todayAt.some((i) => {
     const seg = all[i]
@@ -339,8 +365,11 @@ function weekAheadMisusesToday(
     )
     if (otherDate) return true
     if (named) return false
+    if (firstDayAnimals.some((a) => new RegExp(`\\b${a}s?\\b`, 'i').test(seg))) return false
+    if (!startKey || callsDayCareful(seg)) return true
     const greets =
-      holidayStart && (mentionsHoliday(seg) || (i > 0 && mentionsHoliday(all[i - 1] ?? '')))
+      holidayKeysIn(seg).includes(startKey) ||
+      (i > 0 && holidayKeysIn(all[i - 1] ?? '').includes(startKey))
     return !greets
   })
 }
@@ -655,6 +684,8 @@ export interface BestOfInput {
    * 심사가 날짜를 몰라 "공휴일을 나쁜 날로" 0점을 매길 수 없던 것.
    */
   dayNote?: string
+  /** 발행일이 공휴일(holidays.holidayNameEn) — 결정론 검증이 "today is a careful day" 를 잡게. */
+  onHoliday?: boolean
 }
 
 /** 심사 호출을 시작하려면 마감까지 최소 이만큼 남아 있어야 한다. */
@@ -714,7 +745,9 @@ export async function runBestOf(input: BestOfInput): Promise<BestOfResult> {
       failures.push(r.reason)
       return
     }
-    const check = validateCandidate(r.data, input.subject, input.category)
+    const check = validateCandidate(r.data, input.subject, input.category, {
+      onHoliday: input.onHoliday === true,
+    })
     if (check.ok) {
       valid.push({ n: i + 1, candidate: r.data })
       return

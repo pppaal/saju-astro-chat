@@ -12,6 +12,7 @@ import {
   updateDraft,
 } from '@/lib/social/draftStore'
 import { normalizeHashtags, validateCandidate, type DraftCandidate } from '@/lib/social/draftJudge'
+import { holidayNameEn } from '@/lib/social/holidays'
 import { storedSubjectOf } from '@/lib/social/generateDrafts'
 import { instagramPublishHashtags } from '@/lib/social/publish/tags'
 import { PERSONAL_PREDICTION_RE } from '@/lib/social/publicTextRules'
@@ -146,7 +147,9 @@ export async function applyDraftEdit(
     },
   }
   // 생성 때 소재 스냅샷으로 검증 — 주제 계획·시리즈 초안도 같은 소재로 본다.
-  const check = validateCandidate(candidate, storedSubjectOf({ ...draft, category }), category)
+  const check = validateCandidate(candidate, storedSubjectOf({ ...draft, category }), category, {
+    onHoliday: holidayNameEn(date) !== null,
+  })
   const problems = [...check.problems]
   if ([hook, igCaption, threadsCaption].some((t) => PERSONAL_PREDICTION_RE.test(t))) {
     problems.push('personal_prediction')

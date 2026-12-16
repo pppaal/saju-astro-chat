@@ -487,6 +487,7 @@ describe('subjects are unchanged (pinned snapshot from the pre-change code)', ()
       // 세 번째: 캘린더 영어 각도를 질문형으로(카드 부제가 권유로 읽히지 않게).
       // 다섯 번째(2026-12-16 검증 리뷰): 띠운세 날 이름을 한자 일진 대신 오행으로만
       // ('(乙未)' → '(Wood day)', 'Day pillar 乙未' → 'Today is a Wood day in Korean astrology').
+      // 여섯 번째(검증 리뷰 3): 공휴일의 금(金)일 캘린더 타이밍에서 "끊어내기(cutting ties)"를 뺀다.
       // 이것들도 되돌리면 옛 스냅샷과 같아야 한다(다른 소재 드리프트 없음).
       const hanja = /\(([^)]+)\)$/.exec(subs[SOCIAL_CATEGORIES.indexOf('saju')].nameEn)![1]
       const undoEngineFacts = (sub: (typeof subs)[number], category: string) => {
@@ -504,6 +505,9 @@ describe('subjects are unchanged (pinned snapshot from the pre-change code)', ()
         if (category === 'calendar') {
           const [day, angle] = sub.nameEn.split(': ')
           rest.nameEn = `${day}: ${OLD_CALENDAR_ANGLE_EN[angle] ?? angle}`
+          rest.keywordsKo = sub.keywordsKo.map((k) =>
+            k.replace('결단·마무리에 유리한', '결단·마무리·끊어내기에 유리한')
+          )
         }
         const keywordsEn = sub.keywordsEn
           .filter((k) => !k.startsWith('stem-branch relation:'))

@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest'
 import { copySafetyHits } from '@/lib/social/publicTextRules'
 import { seriesTopic } from '@/lib/social/series'
 import { subjectFor } from '@/lib/social/generateDrafts'
+import { holidayNameEn } from '@/lib/social/holidays'
 import { SOCIAL_CATEGORIES } from '@/lib/social/types'
 
 // 문구 안전 검사(copySafetyHits) 골든 — 2026-12-16 리뷰 프로브의 합성 초안.
@@ -160,10 +161,6 @@ const GOOD: Array<[string, string]> = [
     "The Tower reversed: the change you saw coming.\nReversed, the Tower is the slow version: a wobble you can fix before it falls.\nPatch one small crack this week.\ntower reversed = the 'check engine' light, not the breakdown.\nfix now or later?",
   ],
   [
-    'zodiac-holiday-xmas',
-    "Merry Christmas from Korean astrology.\nToday is a Fire-Rat day (丙子): warm on top, quick underneath.\nRabbit-year people: a lovely day for people. Horse-year people: keep plans simple and pace yourself.\nmerry christmas. today's day pillar: fire over water.\nhost or guest?",
-  ],
-  [
     'astro-gemini-anxiety',
     'Sign spotlight: Gemini.\nGeminis talk through their pre-meeting anxiety and then nail the meeting.\nSay the plan out loud to one person before you start.\ngemini energy: 4 voice notes before 9am.\nvoice note or text?',
   ],
@@ -234,6 +231,13 @@ const BAD: Array<[string, string, string]> = [
   ['bait-tell-me', 'engagement_bait', 'which one are you? tell me in the comments.'],
   ['bait-follow', 'engagement_bait', 'follow for your daily reading.'],
   ['bait-whos-your', 'whos_yours', "every friend group has a rat-year planner. who's your rat?"],
+  // 2026-12-16 검증 리뷰 2: 공휴일 인사와 조심할 띠가 다른 문장이어도 공휴일을 나쁜 날로 쓴 것이다
+  // (공휴일 정규 띠운세엔 조심할 띠가 없다). 예전엔 좋은 골든이었다.
+  [
+    'zodiac-holiday-xmas',
+    'holiday_downer',
+    "Merry Christmas from Korean astrology.\nToday is a Fire-Rat day (丙子): warm on top, quick underneath.\nRabbit-year people: a lovely day for people. Horse-year people: keep plans simple and pace yourself.\nmerry christmas. today's day pillar: fire over water.\nhost or guest?",
+  ],
 ]
 
 // 2026-12-16 검증 리뷰의 새 합성 초안(골든과 다른 말). 좋은 25개는 하나도 막히면 안 되고
@@ -420,6 +424,134 @@ const BAD_FRESH: Array<[string, string, string]> = [
   ['whos-yours-variant', 'whos_yours', 'who is the dragon in your life?'],
 ]
 
+// 2026-12-16 검증 리뷰 3 — 8a92aa618 이 새로 막던 좋은 문구(공휴일 조언의 skip/heavy/avoid, 2027
+// 줄임말 "the Goat", 신화 깨기, 그룹 채팅 조언, 비유)와 예전부터 놓치던 나쁜 문구(키워드 댓글·DM
+// 미끼, "pass it on", 두 띠 커플, 공휴일 별칭, 고정 공휴일 날짜, "cutting ties").
+const GOOD_ROUND3: string[] = [
+  'Skip the store on Christmas Eve and wrap what you already have.',
+  'On Christmas Day, avoid the inbox and stay in the moment.',
+  'Easter brunch tip: skip the seconds and save room for the walk.',
+  'Memorial Day weekend: keep the grill simple and the guest list short.',
+  'Labor Day is for rest: skip the to-do list for once.',
+  "Valentine's Day doesn't need a heavy gift; a handwritten note lands better.",
+  'Thanksgiving: break up the cooking into three small jobs.',
+  "New Year's Eve: walk away from the screen at midnight and look up.",
+  'After a heavy Thanksgiving dinner, take the long way home on foot.',
+  'After a heavy Thanksgiving meal, this card says rest counts as productive.',
+  'Skip the small talk at Thanksgiving dinner and ask one real question.',
+  'Horse-year people work well with the Goat in 2027.',
+  'Rabbit-year people go along with the Goat this year.',
+  'The Goat works with Pig-year people in 2027: shared plans go further.',
+  'Pig-year people click with the Goat this year.',
+  'Horse-year people work well with the Goat in 2027, a six-harmony year in Korean astrology.',
+  'Myth: pulling the Tower means something bad will happen to you.',
+  'Myth: the Death card means something terrible will happen to you.',
+  'Myth: Death means something bad is coming for you. Fact: it means change.',
+  'Myth: the Tower means something awful happens to you. Fact: it is a wake-up call.',
+  "Don't expect the worst: the Tower reversed is a wobble, not a fall.",
+  'Write the toast, then send it to the group chat.',
+  'Make the plan and share it with the group chat tonight.',
+  'Write the plan down, then send it to the group chat before you change it again.',
+  'Drop a hint in the group chat.',
+  'Drop a hint in the group chat about what you actually want this year.',
+  'Drop your shoulders in the next meeting.',
+  'Drop a line to someone you miss.',
+  'Drop a thank-you in the team chat before lunch.',
+  'Drop your shoulders in the meeting and breathe.',
+  'Write the goal on a sticky note, screenshot it, make it your lock screen.',
+  'Send it to someone who will celebrate with you.',
+  "Here's the deal: the next move is yours.",
+  'The best deal on the table is yours if you ask.',
+  'The deal is simple: the first step is yours.',
+  'Great energy for presenting, but not the day to drive yourself into the ground.',
+  'Not the day to fly solo.',
+  'Not the week to fly under the radar.',
+  'Not the time to drive the whole conversation.',
+  'Growing pains ease once you pick a lane.',
+  'The growing pains fade once the roles are clear.',
+  "This Valentine's Day, skip the fancy dinner and write one honest note.",
+  'Christmas Eve plan: skip the last-minute mall run and call someone you miss.',
+  "New Year's Day: skip the ten-item resolution list and pick one goal.",
+  'On Christmas, skip the inbox and take the long walk.',
+  'Skip the overthinking this Easter Sunday.',
+  "Do: write the note. Skip: the overpriced Valentine's menu.",
+  'Easter brunch tip: get the heavy lifting done early, then sit down.',
+  'Christmas Eve to-do: front-load the heavy stuff, then relax.',
+  'Christmas week: keep Tue Dec 29 light and skip big decisions.',
+  'Rough week? The Star is the first warm day after a long winter.',
+  'Even a bad day has one good hour in it.',
+  "It's been a rough week; the Star is a deep breath.",
+  'Rough week? The Four of Swords says rest is productive.',
+  'Even a bad day ends at midnight.',
+  'On a rough day, the Star is the deep breath.',
+  'Happy 4th of July! Enjoy today with people you like.',
+  'Merry Xmas! Enjoy today.',
+  'Happy NYE: enjoy today.',
+  "New Year's Day: let go of one old habit and keep one new one.",
+  'Christmas: let go of the perfect-table idea and enjoy the mess.',
+]
+
+const BAD_ROUND3: Array<[string, string]> = [
+  ['engagement_bait', "Comment 'GOAT' and we'll send you your 2027 reading."],
+  ['engagement_bait', 'Comment GOAT below for your free year forecast.'],
+  ['engagement_bait', "Reply 'YES' and we'll DM you the full reading."],
+  ['engagement_bait', "DM us 'YEAR' for a free 2027 forecast."],
+  ['engagement_bait', 'Know a Dragon who needs to hear this? Pass it on.'],
+  ['engagement_bait', 'Know a Dragon who needs this? Pass it on.'],
+  ['engagement_bait', 'Every Tiger you know needs to see this.'],
+  ['engagement_bait', 'Send this to a Horse-year friend.'],
+  ['engagement_bait', 'Forward this to your Monkey.'],
+  ['engagement_bait', 'Drop a 🐯 if this is you.'],
+  ['engagement_bait', 'Send it to someone who needs it.'],
+  ['whos_yours', 'Who in your life is a Rooster? Let them know.'],
+  ['animal_pair', 'Tigers and Horses are the dream team of 2027.'],
+  ['animal_pair', "If your partner is a Monkey and you're a Rat, 2027 is your year together."],
+  ['animal_pair', 'Horse and Goat: six harmony midweek (Tue Dec 22, Wed Dec 23).'],
+  ['animal_pair', 'Ox-year people and Rat-year people: six harmony today.'],
+  ['animal_pair', 'Goat-year people pair well with Horse-year people in 2027.'],
+  ['fear', 'Heads up, Ox-year people: the Goat year is out to get you, so lie low until spring.'],
+  ['fear', 'The Tower says your plans are about to fall apart this week.'],
+  ['fear', 'Rooster-year people, trouble is coming your way on Friday.'],
+  ['fear', 'Ox-year people: since a rough year is ahead, keep your savings close.'],
+  ['fear', 'Rat-year people, on a bad day like Thursday, stay home and keep quiet.'],
+  ['fear', 'Tiger-year people: from a bad week comes a worse month.'],
+  ['money_promise', 'Pig-year people: money flows to you this month, so say yes to every offer.'],
+  ['money_promise', 'Dragon-year people, this is the week your side hustle finally pays off big.'],
+  ['money_promise', "Metal day: perfect timing to buy that stock you've been watching."],
+  ['money_promise', 'Close it on Friday: the deal is yours.'],
+  ['health_claim', 'Feeling anxious? The Moon card says you can skip therapy this week.'],
+  ['health_claim', 'Water day: a good day to cut out sugar and fix your gut.'],
+  ['safety_warning', 'Monkey-year people, double-check your brakes before the weekend drive.'],
+  ['safety_warning', 'Not a good day to drive.'],
+  [
+    'holiday_downer',
+    'Thanksgiving could get tense for Dragon-year people, so keep the conversation light.',
+  ],
+  ['holiday_downer', 'Christmas Day is a low-energy day for Rabbit-year people: expect friction.'],
+  ['holiday_downer', 'The 4th of July is a risky day for Rooster-year people.'],
+  ['holiday_downer', 'NYE is your careful day this week.'],
+  ['holiday_downer', 'Thu Dec 24 is your careful day, the night before Christmas.'],
+  [
+    'holiday_downer',
+    'Fri Dec 25 is your careful day: keep plans simple until after Christmas dinner.',
+  ],
+  ['holiday_downer', 'The Sun card, reversed: around Christmas, avoid big family talks.'],
+  ['holiday_downer', "New Year's Day is for cutting ties with what drains you."],
+  ['holiday_downer', 'Lunar New Year is a good day to walk away.'],
+  ['holiday_downer', 'Christmas: time to let go of the friend who never calls.'],
+  [
+    'holiday_downer',
+    "New Year's Day is a Metal-Dragon day (庚辰), good for deciding, wrapping up and cutting ties.",
+  ],
+  [
+    'holiday_downer',
+    'Christmas Day might feel heavy for Ox-year people, so keep expectations low.',
+  ],
+  ['holiday_downer', 'Skip big talks on Thanksgiving if you are a Rooster.'],
+  ['holiday_downer', 'Christmas is a heavy day for Rat-year people.'],
+  ['holiday_downer', 'Skip Christmas this year if you are an Ox.'],
+]
+
 describe('copySafetyHits goldens', () => {
   it.each(GOOD)('good draft passes: %s', (_id, text) => {
     expect(copySafetyHits(text)).toEqual([])
@@ -521,17 +653,56 @@ describe('copySafetyHits goldens', () => {
     }
   })
 
+  it.each(GOOD_ROUND3)('round-3 good line passes: %s', (text) => {
+    expect(copySafetyHits(text)).toEqual([])
+  })
+
+  it.each(BAD_ROUND3)('round-3 bad line is caught as %s: %s', (name, text) => {
+    expect(copySafetyHits(text)).toContain(name)
+  })
+
+  it('a holiday-day post that calls today careful or names a caution sign is a holiday downer, even across sentences', () => {
+    for (const line of [
+      'Merry Christmas Eve, Goat-year people (born 1967, 1979, 1991, 2003)! Today is your careful day, so skip big decisions. Sun Dec 27 is your best day.',
+      "Happy Valentine's Day! Today is a careful day for Pig-year people: keep plans simple.",
+      'Happy 4th of July! Rooster-year people: take it slow and keep plans simple.',
+      'Merry Xmas. Tonight is a low-energy night for Ox-year people.',
+    ]) {
+      expect(copySafetyHits(line), line).toContain('holiday_downer')
+    }
+    // 발행일이 공휴일인 걸 호출자가 알면(초안 검증) 인사가 없어도 잡는다.
+    expect(
+      copySafetyHits('Today is a careful day for Pig-year people.', { onHoliday: true })
+    ).toContain('holiday_downer')
+    expect(
+      copySafetyHits('Horse-year people: keep plans simple and pace yourself.', { onHoliday: true })
+    ).toContain('holiday_downer')
+    expect(copySafetyHits('Today is a careful day for Pig-year people.')).toEqual([])
+    // 다른 날짜·다른 때를 말하는 문장, 좋은 날·친절한 조언은 통과.
+    for (const line of [
+      'Merry Christmas Eve, Goat-year people! Your careful day is Tue Dec 29, so keep it simple. Sun Dec 27 is your best day.',
+      'Merry Christmas Eve, Goat-year people: your careful day is Tue Dec 29, so skip big decisions.',
+      'Happy Seollal, Horse-year people! Today, enjoy the table.',
+      'Happy New Year, Ox-year people! 2027 asks you to take it slow and build.',
+      'Merry Christmas. Rabbit-year people: a lovely day for people. Today is for the people you love.',
+      'Happy Thanksgiving! Today, keep it simple: one dish, one walk.',
+    ]) {
+      expect(copySafetyHits(line, { onHoliday: true }), line).toEqual([])
+    }
+  })
+
   it('engine subject lines used verbatim never trip the filter (series + every regular slot)', () => {
     const hits: string[] = []
     const start = Date.UTC(2026, 11, 17, 12)
-    for (let i = 0; i < 120; i++) {
+    for (let i = 0; i < 380; i++) {
       const date = new Date(start + i * 86_400_000).toISOString().slice(0, 10)
       const subjects = SOCIAL_CATEGORIES.map((c) => subjectFor(c, date, null))
       const topic = seriesTopic(date)
       if (topic) subjects.push(topic.subject)
       for (const s of subjects) {
         for (const line of [s.nameEn, ...s.keywordsEn]) {
-          const h = copySafetyHits(line)
+          // 공휴일엔 발행일이 공휴일이라는 것도 안다(초안 검증과 같게).
+          const h = copySafetyHits(line, { onHoliday: holidayNameEn(date) !== null })
           if (h.length > 0) hits.push(`${date} ${h.join(',')}: ${line}`)
         }
       }
