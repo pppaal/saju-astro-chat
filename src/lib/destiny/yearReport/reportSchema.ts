@@ -9,7 +9,7 @@
  *
  * 판정(judgeYearReportDraft):
  *  - 첫 초안: JSON 이 아니거나, 걸린 것이 RETRY_FAILED_FIELDS 개 이상이거나(다른 ref 의 글로 걸린
- *    카드 하나는 하나로 센다), 본문 길이 상한의 1.1배를 넘으면 한 번 다시 쓰게 한다
+ *    카드 하나 · 가져갈 말은 하나로 센다), 본문 길이 상한의 1.1배를 넘으면 한 번 다시 쓰게 한다
  *    (무엇이 걸렸는지 경로 · 종류, 카드가 걸렸으면 그 이유까지 짚어서).
  *  - 그 밖(또는 다시 쓴 초안): 걸린 필드만 템플릿으로 바꿔 v3 봉투로 저장한다. 다시 쓴 초안도
  *    JSON 이 아니면 리포트 전체를 템플릿으로 저장한다(엔진 달력은 그대로 — 산 사람이 빈손이 되지
@@ -155,7 +155,7 @@ export function readYearCalendarDraft(raw: string): YearCalendarDraft | null {
 
 /**
  * 첫 초안에서 이만큼 걸리면 템플릿으로 메우기보다 한 번 다시 쓰게 한다 — 필드 하나, 또는 다른 ref 의
- * 글로 걸린 카드 하나(필드 4–5개)를 하나로 센다(check.failedUnits).
+ * 글로 걸린 카드 하나(필드 4–5개), 또는 가져갈 말(칩 + 한 줄)을 하나로 센다(check.failedUnits).
  */
 export const RETRY_FAILED_FIELDS = 4
 

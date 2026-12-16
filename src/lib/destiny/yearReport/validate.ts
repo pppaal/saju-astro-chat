@@ -23,7 +23,7 @@
  *    지시에만 들어간다.
  *  - 출생 시각을 몰라 엔진이 못 보는 것(cal.unknown: 상승궁 · 차트 꼭대기 · 하우스 · 시주 · 올해의
  *    주제)을 근거로 말하면 그 필드가 'masked' 다(부정문 — "없어서 못 본다" — 은 괜찮다).
- *  - 가져갈 칩: 이름이 겹치면 안 된다.
+ *  - 가져갈 칩: 이름이 겹치면 안 된다. 칩이 걸리면 칩으로 지은 한 줄(carry.line)도 같이 바꾼다.
  * 걸린 필드는 calendarTemplates 의 같은 경로 템플릿으로 바꾼다(applyYearCalendarFallbacks).
  * 로그에는 경로 · 종류만 남긴다(글 자체는 생일 근처 날짜일 수 있다).
  */
@@ -76,7 +76,7 @@ export interface YearCalendarTextCheck {
   warnings: FieldProblem[]
   /** 대체할 필드 경로(중복 없음). */
   failedPaths: string[]
-  /** 다시 쓰기 판정에 세는 수 — 걸린 ref 카드 하나는 하나로 센다. */
+  /** 다시 쓰기 판정에 세는 수 — 걸린 ref 카드 하나 · 가져갈 말(칩 + 한 줄)은 하나로 센다. */
   failedUnits: number
 }
 
@@ -908,7 +908,12 @@ export function checkYearCalendarText(
         problems.push({ path, kind: 'mismatch', note: m.note })
         unitOf.set(path, m.ref)
       }
-  if (!chipsOk(draft.carry?.chips, cal, lang)) problems.push({ path: 'carry.chips', kind: 'chips' })
+  if (!chipsOk(draft.carry?.chips, cal, lang)) {
+    // 한 줄은 칩 이름으로 짓는다 — 템플릿 칩 옆에 글쓴이의 한 줄이 남지 않게 같이 바꾼다.
+    problems.push({ path: 'carry.chips', kind: 'chips' })
+    if (want.get('carry.line')) problems.push({ path: 'carry.line', kind: 'chips' })
+    unitOf.set('carry.chips', 'carry').set('carry.line', 'carry')
+  }
   const failedPaths = [...new Set(problems.map((p) => p.path))]
   const failedUnits = new Set(failedPaths.map((p) => unitOf.get(p) ?? p)).size
   return { problems, warnings, failedPaths, failedUnits }

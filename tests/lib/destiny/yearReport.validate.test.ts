@@ -454,13 +454,19 @@ describe('ref identity (text attached to the wrong ref)', () => {
       }
   })
 
-  it('duplicate carry chip labels are rejected', () => {
+  it('duplicate carry chip labels are rejected, and the line built from them goes with them', () => {
     const t = clone(A_WRITER)
     t.carry.chips = [
       { label: 'Push & pull', refs: ['cv3'] },
       { label: 'Push & pull', refs: ['cv5'] },
     ]
-    expect(kinds(checkYearCalendarText(t, CAL.A, 'en'), 'carry.chips')).toEqual(['chips'])
+    const c = checkYearCalendarText(t, CAL.A, 'en')
+    expect(kinds(c, 'carry.chips')).toEqual(['chips'])
+    expect(kinds(c, 'carry.line')).toEqual(['chips'])
+    expect(c.failedUnits).toBe(1)
+    // 템플릿 칩 옆에 글쓴이의 한 줄("Make it. Show it. Then tighten it.")이 남지 않는다.
+    const { text } = applyYearCalendarFallbacks(t, CAL.A, 'en', undefined, c)
+    expect(text.carry).toEqual(templateYearCalendarText(CAL.A, 'en').carry)
   })
 
   it('true mentions of nearby days and plain names for points are not a mismatch', () => {
