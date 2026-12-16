@@ -75,12 +75,14 @@ const DAY20 = {
   granularity: 'day' as const,
 }
 // Swiss Ephemeris is native C on the platform libm, so the last bits of a double can differ
-// between machines (CI runner vs a dev box). Round every number to 9 significant digits before
-// hashing so the golden checks the engine's output, not float noise (1e-9 of a degree or a score).
+// between machines (CI runner vs a dev box). Round every number to 6 decimal places and then
+// 9 significant digits before hashing, so the golden checks the engine's output, not float noise.
+// The absolute step matters for tiny orbs: a slow transit 0.0001 deg from exact moved in its
+// 9th significant digit on the CI runner (Pluto, Uranus and Neptune to Lilith and the Moon).
 const stable = (x: unknown): unknown =>
   typeof x === 'number'
     ? Number.isFinite(x)
-      ? Number(x.toPrecision(9))
+      ? Number(Number(x.toFixed(6)).toPrecision(9)) || 0
       : x
     : Array.isArray(x)
       ? x.map(stable)
