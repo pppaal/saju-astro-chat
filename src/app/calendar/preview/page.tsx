@@ -21,6 +21,22 @@ import {
   getFocusDayCell,
 } from '@/lib/calendar-engine/persistence'
 import { assembleTiers } from '../assembleTiers'
+import { calendarV2Enabled } from '@/lib/config/calendarV2'
+import FortuneCalendar from '@/components/calendar/fortune/FortuneCalendar'
+import { headers } from 'next/headers'
+import {
+  allowSampleZoneBuild,
+  loadPlainMonth,
+  memoizedSampleMonth,
+  natalLoader,
+  plainCalendarModel,
+} from '../plainMonthServer'
+import { getClientIp } from '@/lib/request-ip'
+import { deferToAfter } from '../deferWrite'
+import { pageDayZoneInput } from '../dayBasisRequest'
+import { plainLocale } from '@/lib/calendar-engine/plain/plainCalendar'
+import { resolveDayZone } from '@/lib/datetime/dayBasis'
+import { getNowInTimezone, formatDateString } from '@/lib/datetime/timezone'
 
 // Server component: 빌드 비용(Swiss Ephemeris) 을 서버에서 한 번만 치름.
 export const dynamic = 'force-dynamic'
@@ -39,6 +55,63 @@ export default async function DestinypalPreview() {
   const TARGET_YEAR = target.year
   const TARGET_MONTH = target.month
   const TARGET_DAY_ISO = target.iso
+
+  // 예시 인물 override 쿼리 — 다른 달 · 다른 날 fetch 가 세션 본명/401 로 새지 않게.
+  const sampleQuery = {
+    date: BIRTH.birthDate,
+    time: BIRTH.birthTime,
+    gender: BIRTH.gender,
+    lat: String(BIRTH.latitude),
+    lng: String(BIRTH.longitude),
+    tz: BIRTH.timeZone,
+  }
+  // 쉬운 달력(CALENDAR_V2 기본 켜짐) — 예시 인물의 그 달 PlainMonth 만(일 티어 · 하루 근거 · 다음 달
+  // 셀 없음 — 하루 시트는 월 셀에서, 다음 달은 클라이언트가 필요할 때 받는다). 예시는 모든
+  // 같은 시계로 보는 방문자에게 같아 서버 인스턴스가 (달, 로케일, 하루 존)마다 한 번만 만든다(perf 권고 7).
+  // 예시도 보는 사람의 시계로 센다(정식 화면과 같은 하루 기준) — LA 에서 보면 LA 날짜 · 시각.
+  if (calendarV2Enabled()) {
+    const locale = plainLocale(lang)
+    const zoneInput = await pageDayZoneInput()
+    const at = (z: ReturnType<typeof resolveDayZone>) => {
+      const t = getNowInTimezone(z.timeZone, now)
+      const iso = formatDateString(t.year, t.month, t.day)
+      return { iso, key: `${iso.slice(0, 7)}|${locale}|${z.timeZone}` }
+    }
+    let dayZone = resolveDayZone({ ...zoneInput, birthZone: BIRTH.timeZone })
+    let day = at(dayZone)
+    // 태어난 곳이 아닌 존의 새 빌드는 IP 당 분당 한도 — 넘으면 태어난 곳 시계로(쿠키로 존을 바꿔 가며
+    // 빌드 · 캐시 행을 늘리는 남용 방지, 리뷰 CR5). 예시는 그대로 뜬다.
+    if (dayZone.differs && !(await allowSampleZoneBuild(day.key, getClientIp(await headers())))) {
+      dayZone = resolveDayZone({ ...zoneInput, basisCookie: 'birth', birthZone: BIRTH.timeZone })
+      day = at(dayZone)
+    }
+    const todayIso = day.iso
+    const ym = todayIso.slice(0, 7)
+    const month = await memoizedSampleMonth(day.key, () =>
+      loadPlainMonth({
+        birth: BIRTH,
+        natal: natalLoader(BIRTH, now, deferToAfter),
+        ym,
+        locale,
+        timeUnknown: false,
+        now,
+        deferWrite: deferToAfter,
+        dayZone: dayZone.timeZone,
+      })
+    )
+    const model = plainCalendarModel({
+      locale,
+      todayIso,
+      timeZone: dayZone.timeZone,
+      dayZone,
+      timeUnknown: false,
+      balanceStable: true,
+      sample: true,
+      who: `${sampleWhoLine(lang)} · ${samplePlace(lang)}`,
+      months: [month],
+    })
+    return <FortuneCalendar key={model.timeZone} model={model} fetchParams={sampleQuery} />
+  }
 
   // ─── NatalContext + 그 달 cells (DB 캐시 우선) ────────────────────────
   const natal = await getOrBuildNatalContext({ ...BIRTH, now })
@@ -83,14 +156,7 @@ export default async function DestinypalPreview() {
       day={day}
       // preview 는 세션이 아닌 고정 본명 — 일 티어 재빌드 fetch 도 같은 본명으로
       // (override 쿼리 규약). 없으면 세션 본명/401 로 새서 다른 사람 하루가 뜬다.
-      dayFetchParams={{
-        date: BIRTH.birthDate,
-        time: BIRTH.birthTime,
-        gender: BIRTH.gender,
-        lat: String(BIRTH.latitude),
-        lng: String(BIRTH.longitude),
-        tz: BIRTH.timeZone,
-      }}
+      dayFetchParams={sampleQuery}
       footer={
         <p
           style={{

@@ -1,12 +1,12 @@
 import { STEMS, BRANCHES, JIJANGGAN, ELEMENT_KO_TO_EN } from '@/lib/saju/constants'
 import {
-  calendarTimeZone,
   daeunAnniversaryIso,
   daeunWindows,
   monthWindows,
   rangeDates,
   yearWindows,
 } from '../periodPillars'
+import { cellTimeZoneOf } from '../cellLocation'
 import { hiddenStemRelations, type HiddenStemNatal } from '@/lib/saju/hiddenStemRelations'
 import { computeDayBranch, computeDayStem } from './saju-shinsal'
 import { getSibsinFromStemInfo as getSibsin } from './shared/sibsin'
@@ -184,7 +184,7 @@ const sajuJijangganExtractor: SignalExtractor = {
 
     // 세운·월운·대운 창 — periodPillars 하나(재감사 G2 · TP-2/3/7): 셀 = 출생지 시간대의
     // 민용 날짜, 절입이 든 현지 날이 새 기둥, 대운은 만 나이 생일 경계.
-    const tz = calendarTimeZone(natal)
+    const tz = cellTimeZoneOf(ctx)
     const rangeStart = new Date(range.start)
     const rangeEnd = new Date(range.end)
     const { from, to } = rangeDates(range)

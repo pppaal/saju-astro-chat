@@ -190,7 +190,8 @@ function emitSubSignals(args: {
   const { lot, level, parent, subPeriods, birthAnchorMs, range } = args
   const signals: ActiveSignal[] = []
   const baseKey = lot.toLowerCase()
-  const layer = level === 2 ? 'monthly' : 'daily'
+  // L3 도 며칠~몇 주짜리 구간이다 — 하루 층이 아니다(v21). L2 와 같은 월 층.
+  const layer = 'monthly' as const
   const lotKo = lot === 'Spirit' ? '영혼' : '운명·몸'
 
   for (const sub of subPeriods) {

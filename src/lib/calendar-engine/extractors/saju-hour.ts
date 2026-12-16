@@ -341,7 +341,8 @@ const sajuHourExtractor: SignalExtractor = {
     // 경도 미상이면 solarTimeCorrectionMinutes 가 존 기준 경도(Asia/Seoul = 126.978)를
     // 쓰고, 타임존 미상이면 본명 사주와 같은 기본 존(CALCULATION_STANDARDS.saju.baseTimezone) —
     // 본명 시주와 같은 기본값(OD-2). 예전엔 둘 중 하나라도 없으면 보정 0(시계 시각)이었다.
-    const loc = natal.astro?.location
+    // 하루를 세는 곳(date basis) — 지금 있는 곳의 해 기준 시진. 없으면 출생지(예전 그대로).
+    const loc = ctx.cell ?? natal.astro?.location
     const longitude = typeof loc?.longitude === 'number' ? loc.longitude : undefined
     const timeZone = normalizeTimeZone(loc?.timeZone, CALCULATION_STANDARDS.saju.baseTimezone)
 

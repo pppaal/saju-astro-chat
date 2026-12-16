@@ -1,0 +1,19 @@
+{
+  "_about": "Birth-zone goldens for the calendar date basis (owner option D). Hashes are sha256 (first 16 hex) of JSON.stringify of: Dec 2026 month cells (no evidence), the Dec 20 evidence cell, the assembled month tier, and the PlainMonth, for two synthetic people, after rounding every number to 6 decimal places and then 9 significant digits (Swiss Ephemeris runs on the platform libm, so the last bits of a double differ between a dev box and the CI runner; a slow transit about 0.0001 deg from exact moved in its 9th significant digit there). They must not change when the counting zone is the birthplace: the date basis adds an engine input only when the viewer counts days somewhere else. The cells, day20ev and month hashes were first captured unrounded on the branch before the date basis (commit acdf0c973, engine v21, plain rows p2); on 2026-12-16 the unrounded output still matched them byte for byte, and the rounded hashes were captured from that same output (re-captured the same day when the rounding gained the 6-decimal step). The two plain hashes were re-captured after the review fixes to the 'Why this mark' wording, all before p2 rows ever shipped. Regenerate only together with a deliberate engine or plain-row version change.",
+  "engineVersion": "v21",
+  "plainRowVersion": "p2",
+  "people": {
+    "sample": {
+      "cells": "fbf3ba31ebcc9e40",
+      "day20ev": "1b66ac543b411bd4",
+      "month": "95514e72314a9ae4",
+      "plain": "a33de6822bb9dded"
+    },
+    "la1999tu": {
+      "cells": "463373edf92dd009",
+      "day20ev": "250ba1a2def0e6a1",
+      "month": "d9ba6389540c53e8",
+      "plain": "10d79bc3d846649e"
+    }
+  }
+}

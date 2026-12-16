@@ -1,10 +1,6 @@
 import { STEMS, JIJANGGAN } from '@/lib/saju/constants'
-import {
-  calendarTimeZone,
-  daeunWindows,
-  pillarsForLocalDateString,
-  type DaeunWindow,
-} from '../periodPillars'
+import { daeunWindows, pillarsForLocalDateString, type DaeunWindow } from '../periodPillars'
+import { cellTimeZoneOf } from '../cellLocation'
 import { computeDayStem } from './saju-shinsal'
 import { getSibsinFromStemInfo as getSibsin } from './shared/sibsin'
 import type {
@@ -408,7 +404,7 @@ const sajuAppliedPatternExtractor: SignalExtractor = {
     const strength = natal.saju.strength
 
     const daeun = daeunWindows(natal, range)
-    const timeZone = calendarTimeZone(natal)
+    const timeZone = cellTimeZoneOf(ctx)
 
     const snapCache = new Map<string, ActiveSibsinSnapshot>()
     const start = new Date(range.start)
