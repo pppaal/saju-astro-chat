@@ -9,7 +9,9 @@
 //          고정 소재 2개: 입춘(사주 새해, 2/3 저녁 8:46 ET · 5:46 PT)과 음력 설(미국·중국 달력
 //          2027-02-06 — 한국 설날은 하루 늦은 2/7: 합삭이 서울 자정 직후라서).
 //   week12 2027-02-07 부터 (+ 시작 전 2026-12-17 ~ 12-25 워밍업)  "띠별 다음 7일"
-//          하루 한 띠씩 JDN 12일 주기, 다음 7일 중 가장 좋은 날·조심할 날(computeZodiacDaily 의
+//          하루 한 띠씩 JDN 12일 주기 (2/7 부터는 week12CycleOffset 만큼 민다 — y2027 마지막 7일에
+//          나온 띠가 7일 안에 다시 나오지 않게: 2/4 Dragon 다음 2/7 Dragon 이던 것 → 2/7 Horse),
+//          다음 7일 중 가장 좋은 날·조심할 날(computeZodiacDaily 의
 //          관계·등급). 디테일은 그 *날* 기준 문구(엔진의 "today" 문장은 넣지 않는다). 조심할 날은
 //          미국 공휴일을 고르지 않는다(holidays.ts). 월요일은 12띠 한눈에(seriesSlug 'all').
 //
@@ -40,6 +42,7 @@ import {
 } from '@/lib/fortune/zodiacDaily'
 import type { Subject } from './generateDrafts'
 import { LUNAR_NEW_YEAR_US, usHolidayName } from './holidays'
+import { SIMILAR_DAYS } from './repeatGuard'
 import type { SocialSeries } from './types'
 
 /** 2027 사주년 (입춘 2027-02-04 KST 부터). */
@@ -781,6 +784,56 @@ function week12AllTopic(date: string): SeriesTopic {
   }
 }
 
+/** y2027 동물 날의 띠 slug (입춘·설 고정 소재 날은 null). */
+function y2027AnimalSlug(date: string): string | null {
+  const facts = seriesYearFacts()
+  if (date === facts.ipchunEtDate || date === facts.lunarNewYear) return null
+  const i = daysBetween(Y2027_START, date)
+  return ZODIAC_ANIMALS[((i % 12) + 12) % 12].slug
+}
+
+let cachedWeek12Offset: number | null = null
+
+/**
+ * y2027 뒤 week12 의 띠 순환 오프셋 — 띠 = ZODIAC_ANIMALS[(JDN + 오프셋) % 12]. y2027 마지막
+ * SIMILAR_DAYS(7)일의 동물 날에 나온 띠가 반복 방지 창(7일) 안에서 week12 동물 날로 다시 나오지
+ * 않는 가장 작은 오프셋(0..11). 날짜 표만으로 정해지는 결정론 값 — 2027 은 2/4 Dragon · 2/5 Snake
+ * 뒤라 0(2/7 Dragon)·1(2/7 Snake)이 안 되고 2 (2/7 Horse). 워밍업(12/17~12/25)은 오프셋 없이
+ * JDN 그대로다 (그 뒤 y2027 첫 띠와 9일 떨어진다).
+ */
+export function week12CycleOffset(): number {
+  if (cachedWeek12Offset !== null) return cachedWeek12Offset
+  const start = addDays(y2027End(), 1)
+  const before: Array<{ date: string; slug: string }> = []
+  for (let i = 1; i <= SIMILAR_DAYS; i++) {
+    const d = addDays(start, -i)
+    const slug = activeSeries(d) === 'y2027' ? y2027AnimalSlug(d) : null
+    if (slug) before.push({ date: d, slug })
+  }
+  let offset = 0
+  for (let k = 0; k < 12; k++) {
+    let clash = false
+    for (let i = 0; i < SIMILAR_DAYS && !clash; i++) {
+      const d = addDays(start, i)
+      if (isMonday(d)) continue
+      const slug = ZODIAC_ANIMALS[(jdnOf(d) + k) % 12].slug
+      clash = before.some((b) => b.slug === slug && daysBetween(b.date, d) < SIMILAR_DAYS)
+    }
+    if (!clash) {
+      offset = k
+      break
+    }
+  }
+  cachedWeek12Offset = offset
+  return offset
+}
+
+/** week12 동물 날의 띠 — 워밍업은 JDN 그대로, y2027 뒤는 week12CycleOffset 만큼 민다. */
+export function week12AnimalFor(date: string): ZodiacAnimal {
+  const offset = date > y2027End() ? week12CycleOffset() : 0
+  return ZODIAC_ANIMALS[(jdnOf(date) + offset) % 12]
+}
+
 /**
  * 그 소셜 하루의 시리즈 소재 (없으면 null). 순수 — env 는 보지 않는다(호출자가
  * socialSeriesEnabled 로 거른다).
@@ -795,7 +848,7 @@ export function seriesTopic(date: string): SeriesTopic | null {
     return y2027AnimalTopic(date, daysBetween(Y2027_START, date))
   }
   if (isMonday(date)) return week12AllTopic(date)
-  return week12AnimalTopic(date, ZODIAC_ANIMALS[jdnOf(date) % 12])
+  return week12AnimalTopic(date, week12AnimalFor(date))
 }
 
 /** 설계 문서 이름 — seriesTopic(date)?.subject. */

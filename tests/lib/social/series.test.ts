@@ -23,8 +23,10 @@ import {
   seriesTopic,
   seriesYearFacts,
   socialSeriesEnabled,
+  week12CycleOffset,
   yearRelations,
 } from '@/lib/social/series'
+import { SIMILAR_DAYS } from '@/lib/social/repeatGuard'
 import { ZODIAC_ANIMALS, getAnimalBySlug } from '@/lib/fortune/zodiacDaily'
 import { HANGUL_RE, SKY_CLAIM_RE, bannedHits, copySafetyHits } from '@/lib/social/publicTextRules'
 import { usHolidayName } from '@/lib/social/holidays'
@@ -205,15 +207,49 @@ describe('week12 topics', () => {
     expect(mon.subject.keywordsEn).toHaveLength(6)
   })
 
-  it('other days: one animal by JDN, best and careful day inside the next 7 days', () => {
+  it('other days: one animal by JDN (+ the post-y2027 offset), best and careful day inside the next 7 days', () => {
     const date = '2027-02-10' // Wednesday
     const t = seriesTopic(date)!
     const [y, m, d] = date.split('-').map(Number)
-    expect(t.slug).toBe(ZODIAC_ANIMALS[computeDayPillarIndices(y, m, d).jdn % 12].slug)
+    expect(t.slug).toBe(
+      ZODIAC_ANIMALS[(computeDayPillarIndices(y, m, d).jdn + week12CycleOffset()) % 12].slug
+    )
     expect(t.subject.nameEn).toMatch(/^Week ahead for \w+-year people \(Feb 10-16\)$/)
     expect(t.subject.ctaPath).toBe(`/fortune/${t.slug}`)
     const best = t.subject.keywordsEn.find((k) => k.startsWith('Best day: '))!
     expect(best).toMatch(/^Best day: (Wed|Thu|Fri|Sat|Sun|Mon|Tue) Feb (1[0-6]), /)
+  })
+
+  it('the warm-up (Dec 17-25) follows the JDN cycle with no offset (Dec 17 Rat)', () => {
+    expect(seriesTopic('2026-12-17')!.slug).toBe('rat')
+    for (const date of everyDay('2026-12-17', '2026-12-25')) {
+      const t = seriesTopic(date)!
+      if (t.slug === 'all') continue
+      const [y, m, d] = date.split('-').map(Number)
+      expect(t.slug, date).toBe(ZODIAC_ANIMALS[computeDayPillarIndices(y, m, d).jdn % 12].slug)
+    }
+  })
+
+  it('hand-off: no week12 animal repeats a y2027 animal within the 7-day repeat window (Feb 4 Dragon → Feb 7 Horse)', () => {
+    // 2026-12 리뷰: 2/4 y2027 Dragon('years' 면) 다음 2/7 week12 Dragon — 같은 출생 연도·경계가
+    // 사흘 만에 다시 나가 반복 방지에 걸렸다.
+    expect(week12CycleOffset()).toBe(2)
+    expect(seriesTopic('2027-02-04')!.slug).toBe('dragon')
+    expect(seriesTopic('2027-02-05')!.slug).toBe('snake')
+    expect(seriesTopic('2027-02-07')!.slug).toBe('horse')
+    const days = everyDay('2027-01-24', '2027-02-20')
+    const animalDays = days
+      .map((date) => ({ date, t: seriesTopic(date)! }))
+      .filter((x) => x.t.slug !== 'all')
+    for (const a of animalDays) {
+      for (const b of animalDays) {
+        const gap = Math.round((Date.parse(b.date) - Date.parse(a.date)) / 86_400_000)
+        if (gap <= 0 || gap >= SIMILAR_DAYS) continue
+        expect(b.t.slug, `${a.date} ${a.t.series} vs ${b.date} ${b.t.series}`).not.toBe(a.t.slug)
+      }
+    }
+    // 오프셋 뒤에도 12일 주기 그대로 — 2/7 Horse 의 다음 Horse 는 2/19.
+    expect(seriesTopic('2027-02-19')!.slug).toBe('horse')
   })
 
   it('a month-crossing range is labelled across months', () => {

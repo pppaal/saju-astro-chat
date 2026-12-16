@@ -14,9 +14,13 @@
 //                        글이 막히지 않게. 그런 문장이 대부분인 본문은 Jaccard 가 여전히 잡는다.
 //   repeatsRecent(d, r)  (a) 같은 cardName(소재)이 최근 3 소셜일(오늘 포함) 안에 그 플랫폼으로 나감
 //                        (b) 최근 7 소셜일의 그 플랫폼 글 중 하나와 tooSimilar 또는 tooSimilarBody
-//   같은 시리즈(series.ts)끼리는 시리즈 틀 단어(goat·year·2027·week·ahead …)를 빼고 Jaccard 만
-//   본다 — "2027 Fire Goat year for Ox-year people" 같은 시리즈 머리는 의도된 반복이고, 매일 다른
-//   띠·사실 부분이 겹치는지만 막는다.
+//   시리즈 글끼리(series.ts — y2027 와 week12 는 한 시리즈 가족: 2/6 → 2/7 에 이어진다)는 시리즈
+//   틀 단어(goat·year·2027·week·ahead · 1월/2월 생일 경계 …)를 빼고 Jaccard 만 본다 — "2027 Fire
+//   Goat year for Ox-year people" 같은 시리즈 머리는 의도된 반복이고, 매일 다른 띠·사실 부분이
+//   겹치는지만 막는다.
+//   시리즈 고정 사실 문장(1월·2월 초 생일 경계 "you count as the year before", 입춘·설 시각·카운트
+//   다운 "it starts at ipchun, wed feb 3, 8:46pm et")은 같은 문장 규칙에서 언제나 뺀다 — 브리프가
+//   매번 그대로 쓰라고 주는 사실이라, 모델이 조금 바꿔 써도 반복이 아니다.
 //
 // 시계·I/O 없음. 호출자(schedule.ts)가 최근 글을 모아 넘긴다. SOCIAL_REPEAT_GUARD=off 로 끈다.
 
@@ -169,11 +173,48 @@ const SERIES_FRAME_WORDS = new Set([
   'seollal',
   'korean',
   'astrology',
+  // 1월·2월 초 생일 경계 · 입춘 카운트다운 — 시리즈마다 그대로 쓰는 고정 사실의 단어.
+  'january',
+  'february',
+  'early',
+  'birthday',
+  'birthdays',
+  'count',
+  'counts',
+  'spring',
+  'saju',
 ])
 
-const stripFrame = (t: Set<string>) => new Set([...t].filter((w) => !SERIES_FRAME_WORDS.has(w)))
+// 시각 토큰 ("8:46pm" → "46pm") — 입춘 시각은 매 글 같은 고정 사실.
+const TIME_TOKEN_RE = /^\d{1,2}(am|pm)$/
 
-/** 같은 시리즈 글끼리 — 틀 단어를 뺀 내용어 Jaccard ≥ 0.5 만 (첫 세 단어 규칙 없음). */
+const stripFrame = (t: Set<string>) =>
+  new Set([...t].filter((w) => !SERIES_FRAME_WORDS.has(w) && !TIME_TOKEN_RE.test(w)))
+
+// 고정 사실 문장 — words() 로 정리한 문장(소문자, 문장부호·하이픈 → 공백)에 맞춘다.
+const CUTOFF_MONTHS_RE = /\b(jan|january)\b.*\b(feb|february)\b/
+const CUTOFF_BIRTH_RE = /\b(birthdays?|born|birth)\b/
+const CUTOFF_RULE_RE =
+  /\b(counts?|counted|belongs?|makes? you)\b.*\b(year before|previous (animal|year|sign))\b|\bprevious animal\b/
+const COUNTDOWN_EVENT_RE = /\b(ipchun|lunar new year|seollal)\b/
+const COUNTDOWN_WHEN_RE =
+  /\b\d{1,2} \d{2}(am|pm)\b|\b\d{1,2}(am|pm)\b|\b(jan|feb|january|february) \d{1,2}\b|\bdays? away\b|\b(tonight|tomorrow)\b|\b(mon|tue|wed|thu|fri|sat|sun)(day)?\b/
+
+/**
+ * 시리즈 고정 사실 문장인가 — 1월·2월 초 생일 경계("a january or early-february birthday counts
+ * as the year before", "you count as the year before") 또는 입춘·설 날짜·시각·카운트다운("it starts
+ * at ipchun, wed feb 3, 8:46pm et"). 같은 문장 규칙에서 뺀다(Jaccard 에는 남는다). 인자는 words()
+ * 로 정리한 문장이어도, 원문이어도 된다.
+ */
+export function isSeriesFixedFactSentence(sentence: string): boolean {
+  const s = words(sentence).join(' ')
+  if (!s) return false
+  if (CUTOFF_RULE_RE.test(s)) return true
+  if (CUTOFF_MONTHS_RE.test(s) && CUTOFF_BIRTH_RE.test(s)) return true
+  return COUNTDOWN_EVENT_RE.test(s) && COUNTDOWN_WHEN_RE.test(s)
+}
+
+/** 시리즈 글끼리(같은 가족) — 틀 단어를 뺀 내용어 Jaccard ≥ 0.5 만 (첫 세 단어 규칙 없음). */
 export function tooSimilarInSeries(a: string, b: string): boolean {
   return jaccard(stripFrame(contentTokens(a)), stripFrame(contentTokens(b))) >= SIMILARITY_THRESHOLD
 }
@@ -240,7 +281,9 @@ export function tooSimilarBody(
 ): boolean {
   if (!a.trim() || !b.trim()) return false
   const subjectTokens = contentTokens(subjectText)
-  if (sharesSentence(a, b, (x) => copiedOrFrame(x, subjectTokens, sameSeries))) return true
+  const ignore = (x: string) =>
+    isSeriesFixedFactSentence(x) || copiedOrFrame(x, subjectTokens, sameSeries)
+  if (sharesSentence(a, b, ignore)) return true
   const ta = contentTokens(a)
   const tb = contentTokens(b)
   return (
@@ -310,7 +353,8 @@ export function repeatsRecent(
     if (name && age < SAME_SUBJECT_DAYS && r.cardName.trim().toLowerCase() === name) {
       return 'same_subject'
     }
-    const sameSeries = Boolean(draft.series) && r.series === draft.series
+    // y2027 와 week12 는 한 시리즈 가족 — 2/6(y2027 끝) 다음 날 2/7(week12)로 이어진다.
+    const sameSeries = Boolean(draft.series) && Boolean(r.series)
     if (sameSeries ? tooSimilarInSeries(text, r.text) : tooSimilar(text, r.text)) {
       return 'similar_text'
     }

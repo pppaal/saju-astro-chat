@@ -6,6 +6,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   SHARED_SENTENCE_MIN_WORDS,
+  isSeriesFixedFactSentence,
   repeatsRecent,
   sharesSentence,
   tooSimilar,
@@ -197,5 +198,107 @@ describe('repeatsRecent — sentences copied from the subject are not repeats on
       th: `horse years.\n${other}`,
     })
     expect(repeatsRecent(z2, [own], '2026-12-24')).toBe('similar_text')
+  })
+})
+
+describe('repeatsRecent — one series family (y2027 + week12) and its fixed fact sentences', () => {
+  // 2026-12 리뷰 (social4 reviews[1] #2): 브리프가 매번 주는 생일 경계·입춘 카운트다운을 모델이
+  // 조금 바꿔 쓰면("you count as the year before") 같은 문장 규칙에 걸렸고, y2027 → week12
+  // 사이(다른 시리즈)는 틀 단어도 빠지지 않았다.
+  const series = (id: string, date: string, hook: string, ig: string, th: string) => {
+    const t = seriesTopic(date)!
+    return d(id, {
+      date,
+      series: t.series,
+      seriesSlug: t.slug,
+      cardName: t.subject.nameEn,
+      subjectDetails: [...t.subject.keywordsEn],
+      hook,
+      ig,
+      th,
+    })
+  }
+  const asRecent = (x: SocialPostDraft, platform: 'threads' | 'instagram'): RecentPost => ({
+    id: x.id,
+    date: x.date,
+    cardName: x.cardName,
+    text: `${x.hook}\n${x.variants.find((v) => v.platform === platform)!.caption.split('\n')[0]}`,
+    body: x.variants.find((v) => v.platform === platform)!.caption,
+    series: x.series,
+  })
+
+  it('fixed fact sentences: the birthday cut-off and the Ipchun / LNY countdown, reworded', () => {
+    for (const s of [
+      'you count as the year before',
+      'A January or early-February birthday counts as the year before.',
+      'born in january or early february? that makes you the previous animal',
+      'it starts at ipchun (the saju new year), wed feb 3, 8:46pm et',
+      'the goat year starts at ipchun, feb 3, 8:46pm et (5:46pm pt)',
+      'lunar new year is sat feb 6, three days away',
+    ]) {
+      expect(isSeriesFixedFactSentence(s), s).toBe(true)
+    }
+    for (const s of [
+      'let small irritations sleep a night before you answer',
+      'ipchun is the reason your saju year feels different',
+      'group plans and joint projects get extra lift this week',
+    ]) {
+      expect(isSeriesFixedFactSentence(s), s).toBe(false)
+    }
+  })
+
+  it('two week12 posts that reword the cut-off the same way are not a repeat (Dec 24 Goat, Dec 25 Monkey)', () => {
+    const goat = series(
+      's-1224',
+      '2026-12-24',
+      'Goat-year people: Sunday is your team-up day.',
+      'Born 1967, 1979, 1991 or 2003? Sun Dec 27 is your team-up day.',
+      "1967, 1979, 1991, 2003: goat years in korean astrology. january or early-february birthday? you count as the year before.\n\nsun dec 27 is three harmony (samhap) with your sign. group plans go further.\n\ntue dec 29 is a clash (chung) day. light schedule, big calls can wait.\n\nwhat's the plan you'd move to sunday?"
+    )
+    const monkey = series(
+      's-1225',
+      '2026-12-25',
+      'Monkey-year folks: Monday is made for teaming up.',
+      'Born 1968, 1980, 1992 or 2004? Mon Dec 28 is made for teaming up.',
+      '1968, 1980, 1992, 2004: monkey years in korean astrology. january or early-february birthday? you count as the year before.\n\nmon dec 28 is three harmony (samhap) with your sign. do the group thing.\n\nwed dec 30 is a clash (chung) day. simple plans, flexible ones.\n\nsolo grind or group project this week?'
+    )
+    expect(sharesSentence(asRecent(monkey, 'threads').body!, asRecent(goat, 'threads').body!)).toBe(
+      true
+    )
+    expect(repeatsRecent(monkey, [asRecent(goat, 'threads')], '2026-12-25', 'threads')).toBeNull()
+  })
+
+  it('y2027 → week12 hand-off: different animals sharing only the series frame and fixed facts pass', () => {
+    // 2/5 y2027 Snake 와 2/9 week12 Monkey — 다른 시리즈 이름이지만 한 가족.
+    const snake = series(
+      'y-0205',
+      '2027-02-05',
+      'Born in a Snake year? 2027 runs on your energy.',
+      'Born in a Snake year: 1965, 1977, 1989 or 2001? A January or early-February birthday counts as the year before.\nThe Goat year began at Ipchun, Wed Feb 3, 8:46pm ET.\nYour Fire feeds the year: pace yourself.',
+      'born in a snake year: 1965, 1977, 1989, 2001.\njanuary or early-february birthday? you count as the year before.\nthe goat year began at ipchun, wed feb 3, 8:46pm et.\nyour fire feeds the year. pace yourself.'
+    )
+    const monkey = series(
+      'w-0209',
+      '2027-02-09',
+      'Born in a Monkey year? Thursday is your ask day.',
+      'Born in a Monkey year: 1968, 1980, 1992 or 2004? A January or early-February birthday counts as the year before.\nThu Feb 11 is your easy-ask day.\nSat Feb 13 is a keep-it-simple day.',
+      'born in a monkey year: 1968, 1980, 1992, 2004.\njanuary or early-february birthday? you count as the year before.\nthu feb 11: make the ask.\nsat feb 13: keep it simple.'
+    )
+    expect(snake.series).toBe('y2027')
+    expect(monkey.series).toBe('week12')
+    for (const platform of ['threads', 'instagram'] as const) {
+      expect(repeatsRecent(monkey, [asRecent(snake, platform)], '2027-02-09', platform)).toBeNull()
+    }
+    // 같은 띠·같은 출생 연도를 다시 쓰는 본문은 여전히 반복이다 (Jaccard).
+    const sameAnimal = series(
+      'w-0209b',
+      '2027-02-09',
+      'Born in a Snake year? Thursday is your ask day.',
+      'Born in a Snake year: 1965, 1977, 1989 or 2001? Your Fire feeds the year: pace yourself.',
+      'born in a snake year: 1965, 1977, 1989, 2001.\nyour fire feeds the year. pace yourself.'
+    )
+    expect(repeatsRecent(sameAnimal, [asRecent(snake, 'threads')], '2027-02-09', 'threads')).toBe(
+      'similar_text'
+    )
   })
 })
