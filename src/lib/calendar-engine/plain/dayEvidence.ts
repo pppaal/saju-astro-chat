@@ -1189,12 +1189,25 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
     return at < 0 ? undefined : all.find((g) => g.ranks.includes(at + 1))
   }
 
-  // 점성 줄 — 그날 1위 신호가 점성이면 그것, 아니면 상위 8 안의 가장 높은 *내 차트와의* 접촉,
-  // 그것도 없으면 가장 높은 하늘의 일(밝은 별 · 빈 달 — 'Sky event for everyone'). 없으면 null.
-  // 그날 1위를 담은 점성 줄은 바꾸지 않는다.
+  // 점성 줄 — 그날 1위 신호가 점성이면 그것. 그날 문장이 'both'(사주와 점성이 같은 쪽)면 그
+  // 문장이 말한 점성 접촉(cross.sky — 상위 8 안이다): 카드와 'Do they agree?' 가 문장과 같은 접촉을
+  // 본다(cal6 P7). 아니면 상위 8 안의 가장 높은 *내 차트와의* 접촉, 그것도 없으면 가장 높은 하늘의
+  // 일(밝은 별 · 빈 달 — 'Sky event for everyone'). 없으면 null. 이 둘은 바꾸지 않는다.
+  const bothSky: Group | undefined =
+    cross?.case === 'both' && cross.sky
+      ? astroG.find(
+          (g) =>
+            g.key ===
+            `astro:${cross.sky!.contact.body} ${ASPECT_SYMBOL[cross.sky!.contact.aspect]} ${cross.sky!.contact.target}`
+        )
+      : undefined
   let astro: Group | null =
-    astroG.find((g) => g.ranks.includes(1)) ?? astroG.find((g) => !g.sky) ?? astroG[0] ?? null
-  const astroLocked = (): boolean => !!astro && astro.ranks.includes(1)
+    astroG.find((g) => g.ranks.includes(1)) ??
+    bothSky ??
+    astroG.find((g) => !g.sky) ??
+    astroG[0] ??
+    null
+  const astroLocked = (): boolean => !!astro && (astro.ranks.includes(1) || astro === bothSky)
 
   // 사주 줄 — 첫 줄은 그날 문장의 사주 사실(A).
   const lead: SajuSide | undefined = cross?.saju
@@ -1328,27 +1341,36 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
   if (sajuArea) {
     const sa = AGREE_AREA[sajuArea][L]
     const base = BASE[L]
-    if (astro) {
-      const aArea = astro.area ?? null
-      if (astro.sky)
+    // 그날 문장이 'both' 면 그 문장의 점성 접촉으로 견준다(카드 점성 줄이 그날 1위라 다를 때도).
+    const agreeAstro = bothSky ?? astro
+    if (agreeAstro) {
+      const aArea = agreeAstro.area ?? null
+      if (agreeAstro.sky)
         agree.push(
           L === 'ko'
             ? `사주는 ${sa} 쪽에 닿아요. ${SKY_EVENT.agree.ko}`
             : `Saju lands on ${sa}. ${SKY_EVENT.agree.en}`
         )
-      else if (aArea && aArea === sajuArea)
-        agree.push(L === 'ko' ? `둘 다 ${sa} 쪽에 닿아요. ${base}` : `Both land on ${sa}. ${base}`)
-      else if (aArea)
+      else if (aArea && aArea === sajuArea) {
+        // 카드 점성 줄이 아닌 접촉이면 어느 접촉인지 붙인다.
+        const via =
+          agreeAstro !== astro && agreeAstro.contact ? contactWords(agreeAstro.contact) : ''
+        agree.push(
+          L === 'ko'
+            ? `둘 다 ${sa} 쪽에 닿아요${via ? `(${via})` : ''}. ${base}`
+            : `Both land on ${sa}${via ? `, through ${via}` : ''}. ${base}`
+        )
+      } else if (aArea)
         agree.push(
           L === 'ko'
             ? `사주는 ${sa} 쪽, 점수에 든 점성은 ${AGREE_AREA[aArea].ko} 쪽에 닿아요. 둘은 자주 다른 쪽을 가리켜요.`
             : `Saju lands on ${sa}; the astrology that counted lands on ${AGREE_AREA[aArea].en}. The two often point at different parts of life.`
         )
       else {
-        const nm = astro.label.replace(/^The /, 'the ').replace(/^Moon/, 'the Moon')
+        const nm = agreeAstro.label.replace(/^The /, 'the ').replace(/^Moon/, 'the Moon')
         agree.push(
           L === 'ko'
-            ? `사주는 ${sa} 쪽에 닿아요. 점수에 든 점성(${astro.label})은 ${tu ? '출생시각이 없어 ' : ''}삶의 한 부분에 묶이지 않아요.`
+            ? `사주는 ${sa} 쪽에 닿아요. 점수에 든 점성(${agreeAstro.label})은 ${tu ? '출생시각이 없어 ' : ''}삶의 한 부분에 묶이지 않아요.`
             : `Saju lands on ${sa}. The astrology that counted (${nm}) isn’t tied to one part of life${tu ? ' without a birth time' : ''}.`
         )
       }

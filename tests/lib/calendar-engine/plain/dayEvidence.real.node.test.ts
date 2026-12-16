@@ -36,10 +36,12 @@ const { honestyViolations } = await import('@/lib/calendar-engine/plain/plainCal
 const { SAMPLE_BIRTH } = await import('@/app/calendar/preview/sample')
 const { cellLocationFor } = await import('@/lib/calendar-engine/cellLocation')
 const { roundedClock } = await import('@/lib/calendar-engine/plain/smootherHours')
+const { ASPECT_SYMBOL } = await import('@/lib/calendar-engine/plain/dayCross')
 
 type PlainMonth = ReturnType<typeof plainMonthFromAssembled>
 type Evidence = ReturnType<typeof buildDayEvidence>
 type Driver = { name: string; source: string; polarity: number; importance: number }
+type DayCrossT = import('@/lib/calendar-engine/plain/dayCross').DayCross
 
 const NOW = new Date('2026-12-11T03:00:00Z')
 const HANGUL = /[ㄱ-ㆎ가-힣]/
@@ -72,6 +74,17 @@ const CHI_1994_TU = {
   timeZone: 'America/Chicago',
 }
 
+/** 합성 — Chicago 1994-03-12, 시각 미상. 12/1 · 12/15 는 그날 문장이 'both' 인 날. */
+const CHI_0312_TU = {
+  birthDate: '1994-03-12',
+  birthTime: '12:00',
+  birthTimeUnknown: true,
+  gender: 'female' as const,
+  latitude: 41.8781,
+  longitude: -87.6298,
+  timeZone: 'America/Chicago',
+}
+
 /** 합성 — Miami 2003, 시각 앎. 2026-12-11 은 그날 내림 전부가 섞인 일간 묶음에 든 들쭉날쭉한 날. */
 const X2_MIAMI = {
   birthDate: '2003-04-17',
@@ -95,13 +108,23 @@ const X1_SEATTLE = {
 interface Built {
   plain: PlainMonth
   /** 날짜 → buildDayEvidence 결과 + 그날 상위 8 + 1위 신호 혼자 넣었을 때의 묶음 키 */
-  byIso: Map<string, { r: Evidence; drivers: Driver[]; mark: string; topKey: string | undefined }>
+  byIso: Map<
+    string,
+    {
+      r: Evidence
+      drivers: Driver[]
+      mark: string
+      topKey: string | undefined
+      cross: DayCrossT | null
+    }
+  >
 }
 
 type Birth =
   | typeof SAMPLE_BIRTH
   | typeof LA_1999_TU
   | typeof CHI_1994_TU
+  | typeof CHI_0312_TU
   | typeof X2_MIAMI
   | typeof X1_SEATTLE
 
@@ -170,7 +193,13 @@ async function build(birth: Birth, ym = '2026-12', viewZone?: string): Promise<B
     const topKey = drivers.length
       ? buildDayEvidence({ ...input, drivers: (c.drivers ?? []).slice(0, 1) }).ev.groups[0]?.key
       : undefined
-    byIso.set(iso, { r, drivers, mark: day.k, topKey })
+    byIso.set(iso, {
+      r,
+      drivers,
+      mark: day.k,
+      topKey,
+      cross: (c.cross ?? null) as DayCrossT | null,
+    })
   }
   return { plain, byIso }
 }
@@ -403,6 +432,7 @@ describeRealEphemeris("'Why this mark' across months and zones (synthetic people
         'sample Dec 2026 (Los Angeles)',
         await build(SAMPLE_BIRTH, '2026-12', 'America/Los_Angeles'),
       ],
+      ['Chicago (Mar 12) Dec 2026 (Chicago)', await build(CHI_0312_TU, '2026-12')],
     ]
   }, 300_000)
 
@@ -479,6 +509,31 @@ describeRealEphemeris("'Why this mark' across months and zones (synthetic people
     expect(a25.saju.some((r) => r.key === 'stem' && r.lift > 5)).toBe(true)
   })
 
+  it("a 'both' sentence, the card's astrology row and 'Do they agree?' name the same contact", () => {
+    let both = 0
+    for (const [name, b] of months) {
+      for (const [iso, { r, cross, topKey }] of b.byIso) {
+        if (cross?.case !== 'both' || !cross.sky) continue
+        both++
+        const ev = r.ev
+        const x = cross.sky.contact
+        const key = `astro:${x.body} ${ASPECT_SYMBOL[x.aspect]} ${x.target}`
+        expect(ev.agree[0], `${name} ${iso}`).toMatch(/^Both land on /)
+        // The card shows that contact unless the day's #1 signal holds the astrology row.
+        if (ev.astro!.key !== topKey) expect(ev.astro!.key, `${name} ${iso}`).toBe(key)
+        else if (ev.astro!.key !== key) expect(ev.agree[0], `${name} ${iso}`).toMatch(/, through /)
+      }
+    }
+    expect(both).toBeGreaterThan(0)
+    // Chicago (no birth time), Dec 1 2026: the sentence's Moon–Jupiter contact, not Antares.
+    const chi = months.find(([n]) => n.startsWith('Chicago (Mar 12)'))![1]
+    const d1 = day(chi, '2026-12-01')
+    expect(d1.line).toMatch(/^Your saju and astrology both bring up ideas and making/)
+    expect(d1.ev!.astro!.text).toBe('Moon in step with your birth Jupiter')
+    expect(d1.ev!.astroMore).toBe('A sky event that everyone shares also lifted the day.')
+    expect(d1.ev!.agree[0]).toMatch(/^Both land on ideas and making\. /)
+  })
+
   it('fixed stars and the void Moon read as sky events for everyone, never as a contact with your chart', () => {
     let skyRows = 0
     for (const [name, b] of months) {
@@ -498,7 +553,8 @@ describeRealEphemeris("'Why this mark' across months and zones (synthetic people
         // never blames the missing birth time for a sky event.
         expect(ev.astro.mean, `${name} ${d.iso}`).not.toMatch(/small|big|minor/i)
         expect(ev.agree.join(' '), `${name} ${d.iso}`).not.toMatch(/without a birth time/)
-        if (ev.agree.length)
+        // (A 'both' sentence compares its own contact instead — see the test above.)
+        if (ev.agree.length && !/^Both land on /.test(ev.agree[0]))
           expect(ev.agree[0], `${name} ${d.iso}`).toMatch(/is a sky event for everyone/)
       }
     }
@@ -557,7 +613,7 @@ describeRealEphemeris("'Why this mark' across months and zones (synthetic people
 
   it('no birth time: Moon contacts to the Sun, Mercury, Venus or Mars carry no minutes, even in Chart details', () => {
     for (const [name, b] of months) {
-      if (!/^(LA|Chicago) /.test(name)) continue // birth time unknown only
+      if (!/^(LA|Chicago)/.test(name)) continue // birth time unknown only
       for (const d of b.plain.days) {
         for (const row of d.why.details)
           expect(row.text, `${name} ${d.iso}`).not.toMatch(
