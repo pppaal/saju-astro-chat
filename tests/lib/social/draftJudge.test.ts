@@ -940,6 +940,61 @@ describe('validateCandidate — series-aware checks', () => {
     ).not.toContain('sheep_not_in_subject')
   })
 
+  it('Monday all-animal post: "today" is fine for the animals whose best day is that Monday, not next to another date', async () => {
+    // 2026-12 검증 리뷰: 모든 week12 월요일에 그 월요일이 좋은 날인 띠가 있는데, "today" 는 늘 거절됐다.
+    const { seriesTopic } = await import('@/lib/social/series')
+    const t = seriesTopic('2026-12-21')!
+    expect(t.slug).toBe('all')
+    const details = t.subject.keywordsEn.join(' | ')
+    expect(details).toContain('Mon Dec 21 (')
+    const cand = (caption: string): DraftCandidate => ({
+      ...good(),
+      hook: 'Your best day this week, by birth-year animal.',
+      instagram: { ...good().instagram, caption },
+      threads: { caption, hashtags: [] },
+    })
+    expect(
+      validateCandidate(
+        cand('Ox, Rooster: today, Mon Dec 21.\nRat: Thu Dec 24.'),
+        t.subject,
+        'zodiac'
+      ).problems
+    ).not.toContain('week_ahead_today')
+    expect(
+      validateCandidate(cand('Rat: today is Thu Dec 24 energy.'), t.subject, 'zodiac').problems
+    ).toContain('week_ahead_today')
+  })
+
+  it('a week12 post that starts on a holiday may greet it with "today"; other "today"s still fail', async () => {
+    const { seriesTopic } = await import('@/lib/social/series')
+    const eve = seriesTopic('2026-12-24')!
+    const cand = (threads: string): DraftCandidate => ({
+      ...good(),
+      hook: 'Goat-year people: Sunday is your people day.',
+      instagram: {
+        ...good().instagram,
+        caption: 'Goat-year people (born 1967, 1979, 1991 or 2003): Sun Dec 27 is your day.',
+      },
+      threads: { caption: threads, hashtags: [] },
+    })
+    const p = (threads: string, subject = eve.subject) =>
+      validateCandidate(cand(threads), subject, 'zodiac').problems
+    expect(
+      p('merry christmas eve, goat-year people: enjoy today.\nsun dec 27 is your day.')
+    ).not.toContain('week_ahead_today')
+    expect(
+      p('merry christmas eve.\ntoday is for the people you love.\nsun dec 27 is your day.')
+    ).not.toContain('week_ahead_today')
+    // 공휴일과 상관없는 "today" · 다른 날짜 옆 "today" 는 여전히 거절.
+    expect(p('goat-year people: today is your team-up day.\nsun dec 27 too.')).toContain(
+      'week_ahead_today'
+    )
+    expect(p('merry christmas eve: today is sun dec 27 energy.')).toContain('week_ahead_today')
+    // 공휴일이 아닌 날 시작하는 주에는 공휴일 인사 "today" 도 받지 않는다.
+    const dec22 = seriesTopic('2026-12-22')!
+    expect(p('merry christmas eve soon: enjoy today.', dec22.subject)).toContain('week_ahead_today')
+  })
+
   it('a week-ahead Goat post with the required /fortune/sheep CTA passes (the URL is not prose)', async () => {
     const { seriesTopic } = await import('@/lib/social/series')
     const { ctaUrlFor } = await import('@/lib/social/generateDrafts')

@@ -257,6 +257,18 @@ describe('series first post (series.ts) — /fortune/<animal> + y27_/wk_ campaig
     )
   })
 
+  it('the regular zodiac self-link (/fortune, KST date) never promises "today" either', () => {
+    // 2026-12 검증 리뷰: SOCIAL_SERIES=off 이거나 시리즈 초안이 반복 방지로 빠진 날 나가는 문장.
+    for (const t of SELF_LINK_TEMPLATES.zodiac) {
+      expect(t, t).not.toMatch(/\btoday/i)
+      expect(t, t).toMatch(/daily/i)
+    }
+    for (const day of ['2026-12-26', '2026-12-27']) {
+      const text = selfLinkText('zodiac', day)
+      expect(text, text).not.toMatch(/\btoday/i)
+    }
+  })
+
   it('posts the series link when the first Threads post of the day is the series draft', async () => {
     const series: SocialPostDraft = {
       ...draft('s1', 'zodiac', [

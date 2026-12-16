@@ -67,17 +67,19 @@ export const SELF_LINK_PATHS: Record<SocialCategory, string> = {
   zodiac: '/fortune',
 }
 
-/** 중립 한 문장(링크 앞). 질문·요청·미끼·예측 없음. 카테고리마다 2개. */
+/**
+ * 중립 한 문장(링크 앞). 질문·요청·미끼·예측 없음. 카테고리마다 2개.
+ * 띠운세(/fortune)는 "Today's" 를 쓰지 않는다 — /fortune 은 KST 날짜라 미 동부 오전 10시부터는
+ * 다음 날 운세를 보여 준다(시리즈 문장과 같은 이유. SOCIAL_SERIES=off 이거나 시리즈 초안이 반복
+ * 방지로 빠진 날 이 문장이 나간다).
+ */
 export const SELF_LINK_TEMPLATES: Record<SocialCategory, readonly [string, string]> = {
   tarot: ["Today's free tarot pull is here:", 'A free one-card tarot draw for today:'],
   saju: ['A free look at your own four pillars (Saju):', 'Free Saju (four pillars) basics here:'],
   astrology: ['A free look at your own chart:', 'Free chart basics are here:'],
   compatibility: ['A free compatibility check is here:', 'Free compatibility basics here:'],
   calendar: ['A free look at your own timing:', 'Free timing basics are here:'],
-  zodiac: [
-    "Today's Chinese zodiac fortune for every sign, free:",
-    'Free daily Chinese zodiac notes:',
-  ],
+  zodiac: ['Free daily Chinese zodiac fortune for every sign:', 'Free daily Chinese zodiac notes:'],
 }
 
 /**

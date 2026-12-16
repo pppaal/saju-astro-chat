@@ -295,6 +295,11 @@ const OTHER_DATE_RE =
 // 공휴일 바로 앞이 시간 기준 말이면 그 공휴일은 기준점("before / after / between … and").
 const HOLIDAY_ANCHOR_BEFORE_RE =
   /(?:\b(?:before|after|between|following|since|until|till|past|around|ahead of|leading up to)\s+(?:the\s+)?|\b(?:after|pre|post)[-‐–]\s*|\bbetween\b[^.;!?\n]{0,40}\band\s+(?:the\s+)?)$/i
+/** 공휴일 이름이 있는가 (holidayDowner 와 같은 이름표) — 다음 7일 글의 공휴일 인사 "today" 검사용. */
+export function mentionsHoliday(text: string): boolean {
+  return new RegExp(HOLIDAY_RE.source, 'i').test(text)
+}
+
 type Span = { start: number; end: number }
 function spans(re: RegExp, s: string): Span[] {
   return [...s.matchAll(re)].map((m) => {

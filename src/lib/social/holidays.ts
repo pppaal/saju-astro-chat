@@ -102,6 +102,13 @@ export function holidayNameEn(date: string): string | null {
   return null
 }
 
+/**
+ * 다음 7일 시리즈 소재의 디테일 한 줄 접두 — 글이 나가는 첫날이 공휴일이면 series.ts 가
+ * "The week starts on a holiday: Thu Dec 24 is Christmas Eve" 를 넣고, 심사(draftJudge)의 "today"
+ * 검사는 이 줄이 있을 때만 그 공휴일 인사 문장의 "today" 를 받아 준다.
+ */
+export const WEEK_HOLIDAY_START_PREFIX = 'The week starts on a holiday: '
+
 /** 공휴일 이름 + 어디의 날인가 — "Christmas Day in the US" / "Seollal (Korean Lunar New Year) in Korea". */
 function holidayWhereEn(date: string): string | null {
   const us = usHolidayName(date)

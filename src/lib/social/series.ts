@@ -41,7 +41,7 @@ import {
   type ZodiacDailyFortune,
 } from '@/lib/fortune/zodiacDaily'
 import type { Subject } from './generateDrafts'
-import { LUNAR_NEW_YEAR_US, holidayNameEn } from './holidays'
+import { LUNAR_NEW_YEAR_US, WEEK_HOLIDAY_START_PREFIX, holidayNameEn } from './holidays'
 import { SIMILAR_DAYS } from './repeatGuard'
 import type { SocialSeries } from './types'
 
@@ -341,7 +341,7 @@ export function yearRelations(): YearRelation[] {
 
 /** 월요일 12띠 한눈에 캐러셀 구조 — 상세 4장 × 띠 3개 (visuals.ts 가 쓴다). */
 export const SERIES_ALL_ANIMALS_CAROUSEL =
-  "exactly 4 detail slides, each covering 3 birth-year animals in wheel order (Rat, Ox, Tiger / Rabbit, Dragon, Snake / Horse, Goat, Monkey / Rooster, Dog, Pig) with each animal's best day from the details, one short line per animal; the cover says it is this week's best day for every animal."
+  'exactly 4 detail slides, each covering 3 birth-year animals in wheel order (Rat, Ox, Tiger / Rabbit, Dragon, Snake / Horse, Goat, Monkey / Rooster, Dog, Pig) with each animal\'s best day from the details, one short line per animal; the cover says it is this week\'s best day for every animal. Name each day by its weekday and date: never write "today", even for an animal whose best day is the first day.'
 
 /** y2027 동물 날의 면 — 같은 띠가 돌아올 때마다 다른 사실로 연다. */
 export type SeriesFacet = 'branch' | 'stem' | 'years'
@@ -391,10 +391,15 @@ const YEAR_FRAME_EN = [
   NO_PAIRS,
   LINK_TRUTH,
 ].join(' ')
+// 다음 7일 글의 "today" 규칙 — 디테일은 앞날이다. 첫날이 공휴일이면(디테일의 "The week starts on
+// a holiday" 줄) 그 공휴일 인사 문장에서만 "today" 를 쓸 수 있다(심사 weekAheadMisusesToday 와 같은 규칙).
+const WEEK_TODAY_RULE_EN =
+  'The details describe the days ahead: name each by its weekday and date and never write "today" about them. Only when the details say the week starts on a holiday may "today" appear, and only in the sentence that greets that holiday.'
 const WEEK_FRAME_EN = [
   'Series "Week ahead for your birth-year animal". Frame it as the coming 7 days for people born in this animal\'s years (name the birth years early).',
   'Name the best day and, only if the details give one, the careful day, each with its weekday, plus one plain everyday action for each.',
-  'The details describe future days: never write "today" about them. A careful day is a day to keep plans simple, never bad luck, and never about breakups, travel, driving or safety.',
+  WEEK_TODAY_RULE_EN,
+  'A careful day is a day to keep plans simple, never bad luck, and never about breakups, travel, driving or safety.',
   WEEK_OWN_WORDS,
   NO_PROMISES,
   NO_PAIRS,
@@ -402,6 +407,7 @@ const WEEK_FRAME_EN = [
 ].join(' ')
 const ALL_WEEK_FRAME_EN = [
   'Series "This week\'s best day for each of the 12 animals". A quick-scan list of all 12 birth-year animals with their best day from the details (weekday + date + the short reason) so every reader finds their own line.',
+  WEEK_TODAY_RULE_EN,
   NO_PROMISES,
   NO_PAIRS,
   LINK_TRUTH_ALL,
@@ -729,6 +735,12 @@ function dayElementEn(hanja: string): string | null {
   return `${/^[AEIOU]/.test(el) ? 'an' : 'a'} ${el} day`
 }
 
+/** 글이 나가는 첫날이 공휴일이면 'The week starts on a holiday: Thu Dec 24 is Christmas Eve', 아니면 null. */
+function holidayStartLine(date: string): string | null {
+  const name = holidayNameEn(date)
+  return name ? `${WEEK_HOLIDAY_START_PREFIX}${dayLabel(date)} is ${name}` : null
+}
+
 function week12AnimalTopic(date: string, animal: ZodiacAnimal): SeriesTopic {
   const week = weekFor(animal, date)
   const { best, careful } = bestAndCareful(week)
@@ -741,6 +753,8 @@ function week12AnimalTopic(date: string, animal: ZodiacAnimal): SeriesTopic {
   } else {
     keywordsEn.push('No careful day to flag this week')
   }
+  const holiday = holidayStartLine(date)
+  if (holiday) keywordsEn.push(holiday)
   return {
     series: 'week12',
     slug: animal.slug,
@@ -763,11 +777,13 @@ function week12AllTopic(date: string): SeriesTopic {
     animal,
     best: bestAndCareful(weekFor(animal, date)).best,
   }))
+  // 3띠씩 4줄 — 캐러셀 4장(장마다 3띠)과 같은 묶음. 브리프 디테일은 앞 6줄만 가므로 공휴일 줄
+  // 자리도 남는다.
   const lines: string[] = []
-  for (let i = 0; i < bests.length; i += 2) {
+  for (let i = 0; i < bests.length; i += 3) {
     lines.push(
       bests
-        .slice(i, i + 2)
+        .slice(i, i + 3)
         .map(
           (b) =>
             `${animalNameEn(b.animal)}: ${dayLabel(b.best.date)} (${SHORT_DAY_WORD[b.best.fortune.relation]})`
@@ -775,6 +791,8 @@ function week12AllTopic(date: string): SeriesTopic {
         .join(' · ')
     )
   }
+  const holiday = holidayStartLine(date)
+  if (holiday) lines.push(holiday)
   return {
     series: 'week12',
     slug: 'all',

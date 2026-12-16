@@ -208,7 +208,36 @@ describe('week12 topics', () => {
     expect(mon.subject.nameEn).toBe("This week's best day for each of the 12 animals (Feb 8-14)")
     const text = mon.subject.keywordsEn.join(' | ')
     for (const a of ZODIAC_ANIMALS) expect(text).toContain(`${animalNameEn(a)}: `)
-    expect(mon.subject.keywordsEn).toHaveLength(6)
+    // 3띠씩 4줄 — 캐러셀 4장과 같은 묶음(브리프는 앞 6줄만 보낸다).
+    expect(mon.subject.keywordsEn).toHaveLength(4)
+    expect(mon.subject.keywordsEn[0]).toMatch(
+      /^Rat: \w{3} \w{3} \d{1,2} \([^)]+\) · Ox: .+ · Tiger: /
+    )
+  })
+
+  it('Monday frames say never "today" (the all-animal post and its carousel); a holiday start adds one detail line', () => {
+    // 2026-12 검증 리뷰: 월요일 12띠 글은 "today" 를 쓰면 매번 거절됐는데 틀은 그걸 말하지 않았다.
+    const mon = seriesTopic('2026-12-21')!
+    expect(mon.slug).toBe('all')
+    expect(mon.angleEn).toContain('never write "today"')
+    expect(SERIES_ALL_ANIMALS_CAROUSEL).toContain('never write "today"')
+    expect(mon.subject.keywordsEn.some((k) => k.startsWith('The week starts on a holiday'))).toBe(
+      false
+    )
+    // 대통령의 날(월) — 12띠 글에도 공휴일 줄.
+    const presidents = seriesTopic('2027-02-15')!
+    expect(presidents.slug).toBe('all')
+    expect(presidents.subject.keywordsEn).toHaveLength(5)
+    expect(presidents.subject.keywordsEn[4]).toBe(
+      "The week starts on a holiday: Mon Feb 15 is Presidents' Day"
+    )
+    // 크리스마스 이브(목) 띠 글.
+    const eve = seriesTopic('2026-12-24')!
+    expect(eve.subject.keywordsEn).toContain(
+      'The week starts on a holiday: Thu Dec 24 is Christmas Eve'
+    )
+    expect(eve.angleEn).toContain('only in the sentence that greets that holiday')
+    expect(seriesTopic('2026-12-22')!.subject.keywordsEn.join('\n')).not.toContain('holiday')
   })
 
   it('other days: one animal by JDN (+ the post-y2027 offset), best and careful day inside the next 7 days', () => {

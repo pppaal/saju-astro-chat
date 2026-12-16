@@ -16,7 +16,9 @@ import {
   URL_OR_DOMAIN_RE,
   bannedHits,
   copySafetyHits,
+  mentionsHoliday,
 } from './publicTextRules'
+import { WEEK_HOLIDAY_START_PREFIX } from './holidays'
 import type { Subject } from './generateDrafts'
 import type { SocialCategory, SocialJudgeCriteria, SocialJudgeScores } from './types'
 
@@ -279,6 +281,8 @@ export function validateCandidate(
 
 /** 시리즈 "다음 7일" 소재 이름 (series.ts week12AnimalTopic · week12AllTopic). */
 const WEEK_AHEAD_SUBJECT_RE = /^(?:Week ahead for |This week's best day )/
+/** 월요일 12띠 한눈에 소재 이름 (week12AllTopic) — 디테일이 "Rat: Mon Dec 21 (six harmony) · …". */
+const WEEK_ALL_SUBJECT_RE = /^This week's best day /
 
 /**
  * 다음 7일 시리즈 소재인데 문구가 "today" 를 잘못 썼는가 — 초안(후크·캡션·유튜브)과 비주얼
@@ -295,25 +299,41 @@ const MONTH_DAY_RE = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\
 
 /**
  * 다음 7일 글의 "today" 가 틀렸는가. 첫날(= 글이 나가는 날, 이름의 "(Dec 23-29)" 첫 날짜)이
- * 좋은 날·조심할 날로 이름 붙었을 때만 "today" 를 쓸 수 있고, 그때도 "today" 가 든 문장에
- * 다른 날짜가 있으면 안 된다("wed dec 23 … today's energy" 를 dec 20 에 쓰는 실수).
+ * 좋은 날·조심할 날로 이름 붙었을 때(월요일 12띠 글은 어느 띠의 좋은 날이 첫날일 때)만 "today" 를
+ * 쓸 수 있고, 그때도 "today" 가 든 문장에 다른 날짜가 있으면 안 된다("wed dec 23 … today's
+ * energy" 를 dec 20 에 쓰는 실수). 첫날이 공휴일이면(디테일의 "The week starts on a holiday" 줄)
+ * 그 공휴일을 부르는 문장(또는 바로 앞 문장이 공휴일 인사)의 "today" 도 받는다 —
+ * "Merry Christmas Eve: enjoy today".
  */
 function weekAheadMisusesToday(
   subject: Pick<Subject, 'nameEn' | 'keywordsEn'>,
   captions: string
 ): boolean {
-  const segments = captions.split(/[.!?\n]+/).filter((x) => /\btoday\b/i.test(x))
-  if (segments.length === 0) return false
+  const all = captions.split(/[.!?\n]+/)
+  const todayAt = all.flatMap((x, i) => (/\btoday\b/i.test(x) ? [i] : []))
+  if (todayAt.length === 0) return false
   const m = /\(([A-Z][a-z]{2}) (\d{1,2})-/.exec(subject.nameEn)
   if (!m) return true
   const named = subject.keywordsEn.some(
-    (k) => /^(?:Best|Careful) day: /.test(k) && k.includes(` ${m[1]} ${m[2]},`)
+    (k) =>
+      (/^(?:Best|Careful) day: /.test(k) && k.includes(` ${m[1]} ${m[2]},`)) ||
+      (WEEK_ALL_SUBJECT_RE.test(subject.nameEn) && k.includes(` ${m[1]} ${m[2]} (`))
   )
-  if (!named) return true
+  const holidayStart = subject.keywordsEn.some(
+    (k) => k.startsWith(WEEK_HOLIDAY_START_PREFIX) && k.includes(` ${m[1]} ${m[2]} is `)
+  )
   const start = `${m[1].toLowerCase()} ${Number(m[2])}`
-  return segments.some((seg) =>
-    [...seg.matchAll(MONTH_DAY_RE)].some((d) => `${d[1].toLowerCase()} ${Number(d[2])}` !== start)
-  )
+  return todayAt.some((i) => {
+    const seg = all[i]
+    const otherDate = [...seg.matchAll(MONTH_DAY_RE)].some(
+      (d) => `${d[1].toLowerCase()} ${Number(d[2])}` !== start
+    )
+    if (otherDate) return true
+    if (named) return false
+    const greets =
+      holidayStart && (mentionsHoliday(seg) || (i > 0 && mentionsHoliday(all[i - 1] ?? '')))
+    return !greets
+  })
 }
 
 /* ===================== 심사(judge) ===================== */
