@@ -60,6 +60,26 @@ export function strictIanaZone(raw: unknown): string | null {
   return canonical
 }
 
+let aliasesByZone: Map<string, string[]> | null = null
+/**
+ * 정식 존의 옛 이름(tzdata 링크) — 'Asia/Kolkata' → ['Asia/Calcutta']. 브라우저가 옛 이름을 내도
+ * (Chrome 의 'Asia/Calcutta' · 'America/Indianapolis' · 'Europe/Kiev') 클라이언트가 서버의 정식
+ * 이름과 같은 곳으로 알아보게(쓸데없는 새로 받기 방지). 한 번만 만든다.
+ */
+export function zoneAliases(zone: string): string[] {
+  if (!aliasesByZone) {
+    aliasesByZone = new Map()
+    for (const [link, target] of Object.entries(ZONE_LINKS)) {
+      // 브라우저는 '지역/도시' 이름만 낸다 — 'ROK' · 'US/Pacific' 같은 옛 약칭은 뺀다.
+      if (!/^[A-Z][A-Za-z_-]+\/[A-Z]/.test(link) || link.startsWith('US/')) continue
+      const xs = aliasesByZone.get(target)
+      if (xs) xs.push(link)
+      else aliasesByZone.set(target, [link])
+    }
+  }
+  return aliasesByZone.get(zone) ?? []
+}
+
 /** 두 존이 같은 곳인가 — 링크를 정식 이름으로 바꿔 비교(검사에 걸리는 이름은 글자 그대로). */
 export function sameZone(a: string, b: string): boolean {
   return (strictIanaZone(a) ?? a) === (strictIanaZone(b) ?? b)

@@ -82,6 +82,7 @@ import {
   waysWords,
 } from './dayEvidenceWords'
 import { tagWords } from './plainWords'
+import { roundedClock, type SmootherHoursMode } from './smootherHours'
 import type { DayKind, PlainEvidence, PlainReason, PlainRow, ReasonTag } from './plainTypes'
 
 type PillarKind = 'year' | 'month' | 'day' | 'time'
@@ -109,6 +110,12 @@ export interface DayEvidenceInput {
   locale: AppLocale
   /** 날짜 · 시각 기준 존 — Chart details 의 'exact 1:20 pm Seoul time'. */
   timeZone: string
+  /**
+   * 시진 칸을 시각으로 말해도 되나(smootherHours 와 같은 모드). 'dependsOnHour' — 출생시각 미상이고
+   * 도움 되는 오행이 시각에 기대서, 어느 칸이 수월한지 모른다 → 카드 · 접힘 · Chart details 에서
+   * 시각을 빼고 'the hours depend on your birth time' 으로. 기본 'show'.
+   */
+  hoursMode?: SmootherHoursMode
 }
 
 export interface DayEvidenceResult {
@@ -274,13 +281,6 @@ const sameRel = (a: LuckRelation, b: LuckRelation) =>
   a.natalChar === b.natalChar &&
   a.natalPillar === b.natalPillar
 
-/** 'HH:MM' → 30분 반올림 'HH:MM'. */
-function round30(hhmm: string): string {
-  const [h, m] = hhmm.split(':').map(Number)
-  const t = (Math.round((h * 60 + m) / 30) * 30) % 1440
-  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
-}
-
 /** 'Moon △ Venus' · 'Moon ☌ True Node' → [body, symbol, target]. */
 function splitTransit(name: string): [string, string, string] | null {
   const m = /^(\S+) (\S) (.+)$/u.exec(name)
@@ -311,6 +311,19 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
           : 'is harder for your chart'
         : null
   const neutralRole = L === 'ko' ? '내 차트에 중립이에요' : 'is neutral for your chart'
+  /** ', but Wood is harder for your chart' · '. 물은 내 차트에 도움이 돼요' — 중립이면 붙이지 않는다. */
+  const roleClause = (e: FiveElement): string => {
+    const r = role(e)
+    if (!r) return ''
+    if (L === 'ko') return ` (${josa(el(e), '은', '는')} ${r})`
+    return `, ${hard.has(e) ? 'but' : 'and'} ${el(e)} ${r}`
+  }
+  /** 이름 뒤에 역할 — 이름에 이미 'but' 이 있으면 괄호로(‘… but also reins it in, but …’ 방지). */
+  const withRole = (label: string, e: FiveElement): string => {
+    const c = roleClause(e)
+    if (!c || L === 'ko' || !/ but /.test(label)) return `${label}${c}`
+    return `${label} (${el(e)} ${role(e)})`
+  }
 
   const pillar = facts?.pillar ?? { stem: '', branch: '' }
   const dayStemEl = STEM_ELEMENT[pillar.stem]
@@ -582,6 +595,9 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
       else if (combo && !flow.length)
         G.mean = `In saju your core ${DM} stands for you, so this pairing is about you.`
       else G.mean = `${E} ${r ?? neutralRole}, and it sets the day's theme: ${theme}.`
+      // 둘째 줄 · 접힘은 long 을 쓴다 — 'Wood day feeds your core Fire' 만으로는 좋은 말로 읽혀서
+      // (Wood 가 내 차트에 어려워 내림이어도) 그 오행의 역할을 붙인다.
+      if (e && !(combo && !flow.length)) G.long = withRole(G.label, e)
       G.area = cross?.saju?.kind === 'theme' ? cross.saju.area : null
       const tg = tenGod
         ? `${TEN_GOD_EN[tenGod] ?? tenGod} ${TEN_GOD_HANJA[tenGod] ?? ''} (${TEN_GOD_ROMAN[tenGod] ?? ''}), the day's ten god`
@@ -614,6 +630,7 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
         G.label = `The ${dayAnimal}'s ${E} ${v[rel]} your core ${DM}`
         G.mean = `${E} ${(e && role(e)) || neutralRole}.`
       }
+      if (e) G.long = withRole(G.label, e)
       G.details = `${pillar.branch} branch ${e ? ELEMENT_WORD[e].en : ''} → day master ${ELEMENT_WORD[DMel].en} · ${names.join(' + ')}`
       return
     }
@@ -741,7 +758,7 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
       G.label =
         L === 'ko'
           ? `${cap(of(first))}의 기운이 ‘${nm}’ 단계예요`
-          : `${cap(of(first))} is in a “${nm}” phase`
+          : `${cap(of(first))} is in its “${nm.replace(/^a /, '')}” phase`
       if (stage) {
         G.long = `${G.label} (${stage.gloss[L]})`
         G.mean =
@@ -756,17 +773,39 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
       const ws = G.members
         .map((m) => (sigById.get(m.d.id)?.evidence?.detail ?? {}) as HourDetail)
         .filter((x) => x.clockStart && x.clockEnd)
-      const starts = ws.map((w) => w.clockStart!).sort()
-      const ends = ws.map((w) => w.clockEnd!).sort()
-      const span =
-        starts.length && ends.length
-          ? `${clock(round30(starts[0]), L)} – ${clock(round30(ends[ends.length - 1]), L)}`
-          : ''
+        .sort((a, b) => a.clockStart!.localeCompare(b.clockStart!))
       const good = G.key === 'hours+'
-      G.label =
-        L === 'ko'
-          ? `${good ? '수월한' : '느린'} 두 시간 칸, ${span} 무렵`
-          : `${good ? 'Smoother' : 'Slower'} two-hour windows, around ${span}`
+      const one = ws.length <= 1
+      if (input.hoursMode === 'dependsOnHour') {
+        // 어느 칸이 수월한지가 출생 시각에 기댄다 — 시각을 말하지 않는다(시트의 'Depends on your birth hour').
+        G.label =
+          L === 'ko'
+            ? `${good ? '수월한' : '느린'} 두 시간 칸`
+            : `${good ? 'Smoother' : 'Slower'} two-hour ${one ? 'window' : 'windows'}`
+        G.when =
+          L === 'ko' ? '시각은 출생 시각에 따라 달라요' : 'the hours depend on your birth time'
+      } else {
+        // 맞닿은 칸만 잇는다(틈이 있으면 따로) — 'Smoother hours' 줄과 같은 반올림 · 같은 잇기.
+        const runs: Array<[string, string]> = []
+        for (const w of ws) {
+          const last = runs[runs.length - 1]
+          if (last && last[1] === w.clockStart) last[1] = w.clockEnd!
+          else runs.push([w.clockStart!, w.clockEnd!])
+        }
+        const fmt = ([a, b]: [string, string]) => `${roundedClock(a, L)} – ${roundedClock(b, L)}`
+        const shown = runs.slice(0, 2).map(fmt)
+        const more = runs.length - shown.length
+        const list =
+          L === 'ko'
+            ? `${shown.join(', ')}${more ? ` 외 ${more}곳` : ''}`
+            : more
+              ? `${shown.join(', ')} and ${more === 1 ? 'one more' : `${more} more`}`
+              : shown.join(' and ')
+        G.label =
+          L === 'ko'
+            ? `${good ? '수월한' : '느린'} 두 시간 칸, ${list} 무렵`
+            : `${good ? 'Smoother' : 'Slower'} two-hour ${one ? 'window' : 'windows'}, around ${list}`
+      }
       G.mean =
         L === 'ko'
           ? good
@@ -775,9 +814,16 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
           : good
             ? 'Hours whose saju sign suits your chart.'
             : 'Hours whose saju sign is harder for your chart.'
-      G.details = ws
-        .map((w) => `${w.hourStem ?? ''}${w.hourBranch ?? ''} ${w.clockStart}–${w.clockEnd}`)
-        .join(' · ')
+      G.details =
+        input.hoursMode === 'dependsOnHour'
+          ? `${ws.map((w) => `${w.hourStem ?? ''}${w.hourBranch ?? ''}`).join(' · ')} · ${
+              L === 'ko'
+                ? '어느 칸이 도움 되는지는 출생 시각(시주 · 용신)에 따라 달라서 시각을 적지 않아요'
+                : 'which windows help depends on the birth hour (it changes the helpful element), so no clock times'
+            }`
+          : ws
+              .map((w) => `${w.hourStem ?? ''}${w.hourBranch ?? ''} ${w.clockStart}–${w.clockEnd}`)
+              .join(' · ')
       return
     }
     if (G.key.startsWith('pattern:')) {
@@ -950,7 +996,13 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
                 : `${stands} Without a birth time, it isn't tied to one part of life.`
           else G.mean = stands
           const utc = x.at.slice(11, 16)
-          G.details = `${d.name} · exact ${clock(x.time, 'en')} ${zoneCity(input.timeZone, 'en')} time (${utc} UTC)${x.house ? ` · ${body} in house ${x.house} (whole sign)` : ''}`
+          const house = x.house ? ` · ${body} in house ${x.house} (whole sign)` : ''
+          // 시각 미상 + 달 → 개인 행성: 분이 15–70분쯤 흔들린다(cal4 plan §5) — 여기서도 하루의 때만.
+          G.details = approxContact(x, tu)
+            ? L === 'ko'
+              ? `${d.name} · ${partOfDay(x.time, L)}(${zoneCity(input.timeZone, L)} 시간) · 정확한 분은 출생 시각에 따라 달라요${house}`
+              : `${d.name} · ${partOfDay(x.time, L)}, ${zoneCity(input.timeZone, 'en')} time · the exact minute depends on the birth time${house}`
+            : `${d.name} · exact ${clock(x.time, 'en')} ${zoneCity(input.timeZone, 'en')} time (${utc} UTC)${house}`
         } else {
           const exactable =
             FAST.has(body) &&
@@ -1015,9 +1067,23 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
   let verdictSub: PlainEvidence['verdictSub']
   const even = Math.abs(lifts - pulls) <= 0.25 * Math.max(lifts, pulls)
   const lean: PlainEvidence['verdict'] = lifts >= pulls ? 'liftsMid' : 'pullsMid'
-  if (mark === 'best' || mark === 'good') verdict = 'lifts'
-  else if (mark === 'easy') verdict = 'pulls'
-  else if (mark === 'ordinary') {
+  // 표시는 그달 곡선(상위 8 의 올림 − 내림을 그달 안에 펼친 것)이라, 좋은 날에도 내림이 크거나
+  // 쉬어 가는 날에도 올림이 클 수 있다. 그때 'More lifted …' 를 그대로 쓰면 막대와 어긋난다 —
+  // 합에 맞는 문장 + 그달 다른 날과의 비교로 내려간다.
+  const markDir = mark === 'best' || mark === 'good' ? 1 : mark === 'easy' ? -1 : 0
+  if (markDir === 1) {
+    if (lifts > pulls) verdict = 'lifts'
+    else if (even) {
+      verdict = 'even'
+      verdictSub = 'curveHigh'
+    } else verdict = 'pullsHigh'
+  } else if (markDir === -1) {
+    if (pulls > lifts) verdict = 'pulls'
+    else if (even) {
+      verdict = 'even'
+      verdictSub = 'curveLow'
+    } else verdict = 'liftsLow'
+  } else if (mark === 'ordinary') {
     // 보통 날: 거의 같으면 'about even'. 아니면 한쪽이 컸지만 그달에 두드러질 만큼은 아니었다
     // — 표시(중간)는 그대로 두고 문장을 부호 합에 맞춘다(25% 안이 아닌 날이 꽤 있다).
     verdict = even ? 'even' : lean
@@ -1032,14 +1098,28 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
       else if (lifts > pulls * 1.2) verdictSub = 'liftsBigger'
     }
   }
-  const verdictOk =
+  const sumsOk =
     (verdict === 'lifts' && lifts > pulls) ||
     (verdict === 'pulls' && pulls > lifts) ||
     (verdict === 'even' && even) ||
     (verdict === 'swing' && maxLift >= 4 && maxPull >= 4) ||
     (verdict === 'swingSmall' && lifts > 0 && pulls > 0) ||
-    (verdict === 'liftsMid' && lifts >= pulls) ||
-    (verdict === 'pullsMid' && pulls > lifts)
+    ((verdict === 'liftsMid' || verdict === 'liftsLow') && lifts >= pulls) ||
+    ((verdict === 'pullsMid' || verdict === 'pullsHigh') && pulls > lifts)
+  // 표시와도 맞아야 한다 — 좋은 날은 lifts · pullsHigh · even+curveHigh, 쉬어 가는 날은 그 반대.
+  const markOk =
+    markDir === 1
+      ? verdict === 'lifts' ||
+        verdict === 'pullsHigh' ||
+        (verdict === 'even' && verdictSub === 'curveHigh')
+      : markDir === -1
+        ? verdict === 'pulls' ||
+          verdict === 'liftsLow' ||
+          (verdict === 'even' && verdictSub === 'curveLow')
+        : !['lifts', 'pulls', 'liftsLow', 'pullsHigh'].includes(verdict) &&
+          verdictSub !== 'curveHigh' &&
+          verdictSub !== 'curveLow'
+  const verdictOk = sumsOk && markOk
 
   // ── 4. 그날 문장의 사주 사실(A) ──
   const lead: SajuSide | undefined = cross?.saju
@@ -1064,9 +1144,25 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
         (A.sign !== winSign ? others.find((g) => g.sign === winSign) : undefined) ??
         others.find((g) => g.sign === winSign && g.imp >= 4) ??
         others.find((g) => g.sign === -winSign)
-    } else if (A.sign === 'mixed') second = others[0]
-    else second = others.find((g) => g.sign === -(A!.sign as number))
+    } else {
+      // 들쭉날쭉 · 보통 날도 그날 1위 신호는 카드에(1위가 사주이고 A 가 아니면 그것이 둘째 줄).
+      second =
+        others.find((g) => g.ranks.includes(1)) ??
+        (A.sign === 'mixed' ? others[0] : others.find((g) => g.sign === -(A!.sign as number)))
+    }
     if (second) lines.push(second)
+    // 판정이 양쪽을 말하는 날('about even' · 'can swing')인데 문장 사실과 1위가 같은 쪽이라 카드에
+    // 한쪽만 보이면, 빠진 쪽의 가장 큰 사주 묶음을 셋째 줄로(드물다 — 3달 × 4명에서 3% 남짓).
+    if (!winSign && (verdict === 'even' || verdict === 'swing' || verdict === 'swingSmall')) {
+      const shown = astroG[0] ? [...lines, astroG[0]] : lines
+      const hasLift = shown.some((g) => g.sign === 1 || g.sign === 'mixed')
+      const hasPull = shown.some((g) => g.sign === -1 || g.sign === 'mixed')
+      if (hasLift !== hasPull) {
+        const need: Sign = hasLift ? -1 : 1
+        const extra = others.find((g) => !lines.includes(g) && g.sign === need)
+        if (extra) lines.push(extra)
+      }
+    }
   }
   const leadPushPull =
     !!A && !!lead && A.sign === 'mixed' && sgn(A.net) !== lead.sign && lead.sign !== 0
@@ -1109,8 +1205,11 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
     if (sgn(signedBy.saju) !== sgn(total)) clause = total < 0 ? 'cancelPulls' : 'cancelLifts'
     else if (sgn(signedBy.astro) !== sgn(total))
       clause = signedBy.astro < 0 ? 'astroPulled' : 'astroLifted'
+    // '… so astrology's lifts set this mark' 가 표시와 반대 방향이면(쉬어 가는 날에 lifts) 뺀다.
+    if ((clause === 'cancelLifts' && markDir === -1) || (clause === 'cancelPulls' && markDir === 1))
+      clause = null
   }
-  const share = { sajuParts, text: shareWords(sajuParts, clause, L) }
+  const share = { sajuParts, text: shareWords(sajuParts, clause, L, markDir === 0) }
 
   // ── 7. Do they agree? ──
   const sajuSide = cross?.saju ?? (cross?.other?.side === 'saju' ? cross.other : cross?.theme)

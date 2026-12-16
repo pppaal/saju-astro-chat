@@ -3,9 +3,14 @@
  * 9일(예시 인물 12/20 · 10 · 21 · 08 · 09 · 30 · 22, 합성 LA 1999 시각 미상 12/15 · 21)과 두 사람의
  * 12월 31일 전부를 잠근다(cal4 plan §3 · §7).
  *
- *  - 판정은 표시에서 오고 상위 8 부호 합과 맞는다(모든 날 — 중간 표시는 합에 맞는 문장으로).
+ *  - 판정은 표시에서 오고 상위 8 부호 합과도 표시와도 맞는다(모든 날 — 중간 표시는 합에 맞는 문장,
+ *    곡선 때문에 합이 표시와 어긋난 날은 'even' + 그달 비교 · liftsLow · pullsHigh). 몇 달 · 다른 존도.
  *  - 같은 뜻은 한 묶음: 12/20 의 일간 묶음은 5가지로 셌다. LA 12/21 뱀–원숭이는 한 push-pull 묶음.
- *  - 시트의 사주 줄은 2개까지, 그날 1위 신호는 늘 시트에(12/10 · 12/22 의 Helper day).
+ *  - 시트의 사주 줄은 2개까지(판정이 양쪽을 말하는데 한쪽만 보일 때만 3), 그날 1위 신호는 늘 카드에
+ *    (12/10 · 12/22 의 Helper day).
+ *  - 시진 칸 묶음은 맞닿은 칸만 잇는다(틈을 덮는 'around 1:30 am – 11:30 pm' 금지). 출생시각 미상 +
+ *    도움 되는 오행이 시각에 기대면(Chicago 1994) 시각을 말하지 않는다. 달 → 개인 행성은 Chart
+ *    details 에서도 분 없이.
  *  - 점성 줄은 점수에 든 점성 1위 또는 없음(LA 12/21: 달 ☍ 본명 화성, Big pull, 분 없이 'late morning').
  *  - 크기 띠는 고정(≥4 Big, ≥2.5 Medium). Uneven · Ordinary 날엔 올림과 내림이 함께 보인다.
  *  - LA 12/21 의 몫 문장은 'nearly cancel'. 쉬운 말에는 한글 · 한자 · 엔진 신살 영어 이름이 없다.
@@ -29,6 +34,8 @@ const { buildDayEvidence } = await import('@/lib/calendar-engine/plain/dayEviden
 const { evidenceNatalOf } = await import('@/lib/calendar-engine/plain/dayCrossOfCell')
 const { honestyViolations } = await import('@/lib/calendar-engine/plain/plainCalendar')
 const { SAMPLE_BIRTH } = await import('@/app/calendar/preview/sample')
+const { cellLocationFor } = await import('@/lib/calendar-engine/cellLocation')
+const { roundedClock } = await import('@/lib/calendar-engine/plain/smootherHours')
 
 type PlainMonth = ReturnType<typeof plainMonthFromAssembled>
 type Evidence = ReturnType<typeof buildDayEvidence>
@@ -52,29 +59,45 @@ const LA_1999_TU = {
   timeZone: 'America/Los_Angeles',
 }
 
-interface Built {
-  plain: PlainMonth
-  /** 날짜 → buildDayEvidence 결과 + 그날 상위 8 */
-  byIso: Map<string, { r: Evidence; drivers: Driver[]; mark: string }>
+/** 합성 — 출생시각 미상이고 도움 되는 오행이 출생 시각에 따라 바뀐다(natalBalanceStability 불안정). */
+const CHI_1994_TU = {
+  birthDate: '1994-03-14',
+  birthTime: '12:00',
+  birthTimeUnknown: true,
+  gender: 'male' as const,
+  latitude: 41.8781,
+  longitude: -87.6298,
+  timeZone: 'America/Chicago',
 }
 
-async function build(birth: typeof SAMPLE_BIRTH | typeof LA_1999_TU): Promise<Built> {
+interface Built {
+  plain: PlainMonth
+  /** 날짜 → buildDayEvidence 결과 + 그날 상위 8 + 1위 신호 혼자 넣었을 때의 묶음 키 */
+  byIso: Map<string, { r: Evidence; drivers: Driver[]; mark: string; topKey: string | undefined }>
+}
+
+type Birth = typeof SAMPLE_BIRTH | typeof LA_1999_TU | typeof CHI_1994_TU
+
+async function build(birth: Birth, ym = '2026-12', viewZone?: string): Promise<Built> {
   const tu = 'birthTimeUnknown' in birth && birth.birthTimeUnknown
+  const [y, m] = ym.split('-').map(Number)
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate()
   const natal = await buildNatalContext({ ...birth, now: NOW })
+  const cellLocation = cellLocationFor(birth.timeZone, viewZone)
   const cells = await buildCalendar(
     natal,
-    { start: '2026-12-01T00:00:00.000Z', end: '2026-12-31T23:59:59.999Z', granularity: 'day' },
-    { includeEvidence: false }
+    { start: `${ym}-01T00:00:00.000Z`, end: `${ym}-${last}T23:59:59.999Z`, granularity: 'day' },
+    cellLocation ? { includeEvidence: false, cellLocation } : { includeEvidence: false }
   )
   const a = await assembleMonthTiers({
     natal,
     cells,
     lang: 'en',
     birthYear: Number(birth.birthDate.slice(0, 4)),
-    targetYear: 2026,
-    targetMonth: 12,
+    targetYear: y,
+    targetMonth: m,
     targetDay: 1,
-    targetDayIso: '2026-12-01',
+    targetDayIso: `${ym}-01`,
     sex: '남',
     birthDisplay: '',
     whoBirthLine: '',
@@ -82,35 +105,45 @@ async function build(birth: typeof SAMPLE_BIRTH | typeof LA_1999_TU): Promise<Bu
     focusDayCell: null,
     now: NOW,
     scope: 'month',
+    ...(cellLocation ? { dayTimeZone: cellLocation.timeZone } : {}),
   })
+  const timeZone = cellLocation?.timeZone ?? birth.timeZone
+  const stable = balanceStableFor(birth, tu)
   const plain = plainMonthFromAssembled({
     locale: 'en',
     month: a.month,
     cells,
     dayMasterStem: a.user.ilgan.hanja,
-    timeZone: birth.timeZone,
+    timeZone,
     timeUnknown: tu,
-    balanceStable: balanceStableFor(birth, tu),
+    balanceStable: stable,
     natal: plainNatalOf(natal, birth, tu),
   })
   const en = evidenceNatalOf(natal)
+  const hoursMode = tu && !stable ? ('dependsOnHour' as const) : ('show' as const)
   const byIso: Built['byIso'] = new Map()
   for (const c of a.month.calendar) {
-    const iso = `2026-12-${String(c.d).padStart(2, '0')}`
+    const iso = `${ym}-${String(c.d).padStart(2, '0')}`
     const day = plain.days[c.d - 1]
     const ec = cells.find((x) => x.datetime.slice(0, 10) === iso)
     const drivers = (c.drivers ?? []) as Driver[]
-    const r = buildDayEvidence({
+    const input = {
       drivers: c.drivers ?? [],
       signals: ec?.signals ?? [],
       facts: ec?.dayFacts ?? null,
       cross: c.cross ?? null,
       natal: en,
       mark: day.k,
-      locale: 'en',
-      timeZone: birth.timeZone,
-    })
-    byIso.set(iso, { r, drivers, mark: day.k })
+      locale: 'en' as const,
+      timeZone,
+      hoursMode,
+    }
+    const r = buildDayEvidence(input)
+    // 1위 신호가 어느 묶음 키로 가는지 — 그 신호 하나만 넣어 본다(묶는 규칙은 신호마다 정해진다).
+    const topKey = drivers.length
+      ? buildDayEvidence({ ...input, drivers: (c.drivers ?? []).slice(0, 1) }).ev.groups[0]?.key
+      : undefined
+    byIso.set(iso, { r, drivers, mark: day.k, topKey })
   }
   return { plain, byIso }
 }
@@ -181,13 +214,14 @@ describeRealEphemeris("'Why this mark' on the real engine (synthetic people, Dec
     expect(monkey[0].ways).toBe('Counted 2 ways: the pairing, the rub.')
   })
 
-  it('at most 2 saju rows; the day’s #1 signal is always on the sheet', () => {
+  it('at most 2 saju rows (3 only to show a missing side); the day’s #1 signal is always on the card', () => {
     for (const b of [sample, la]) {
-      for (const [iso, { drivers }] of b.byIso) {
+      for (const [iso, { topKey }] of b.byIso) {
         const ev = evOf(b, iso)
-        expect(ev.saju.length, iso).toBeLessThanOrEqual(2)
-        const top = drivers[0]
-        if (top?.source === 'astro') expect(ev.astro?.key, iso).toBe(`astro:${top.name}`)
+        const both = ev.verdict === 'even' || ev.verdict === 'swing' || ev.verdict === 'swingSmall'
+        expect(ev.saju.length, iso).toBeLessThanOrEqual(both ? 3 : 2)
+        const card = [...ev.saju.map((r) => r.key), ev.astro?.key]
+        expect(card, iso).toContain(topKey)
       }
     }
     expect(evOf(sample, '2026-12-10').saju.map((r) => r.text)).toContain('Helper day')
@@ -211,7 +245,7 @@ describeRealEphemeris("'Why this mark' on the real engine (synthetic people, Dec
     expect(a.when).not.toMatch(/\d/)
   })
 
-  it('size tags follow the fixed bands; Uneven and Ordinary days show both a lift and a pull', () => {
+  it('size tags follow the fixed bands; days whose verdict names both sides show a lift and a pull', () => {
     for (const b of [sample, la]) {
       for (const d of b.plain.days) {
         const ev = d.ev!
@@ -226,7 +260,8 @@ describeRealEphemeris("'Why this mark' on the real engine (synthetic people, Dec
           expect(r.tag.size, `${d.iso} ${r.key} ${m}`).toBe(want)
           expect(r.tag.dir, `${d.iso} ${r.key}`).toBe(r.lift > 0 ? 'lift' : 'pull')
         }
-        if (d.k === 'mixed' || d.k === 'ordinary') {
+        // 판정이 양쪽을 말하는 날('about even' · 'can swing')엔 카드에 올림과 내림이 함께 보인다.
+        if (ev.verdict === 'even' || ev.verdict === 'swing' || ev.verdict === 'swingSmall') {
           expect(
             rows.some((r) => r.tag.dir !== 'pull'),
             d.iso
@@ -286,6 +321,116 @@ describeRealEphemeris("'Why this mark' on the real engine (synthetic people, Dec
           .concat(ev.share.text)
           .join(' ')
         expect(card, d.iso).not.toMatch(/4 in 10/)
+      }
+    }
+  })
+})
+
+/** 'HH:MM–HH:MM' 칸들 → 맞닿은 칸끼리 이은 구간(30분 반올림 시계). */
+function hourRuns(details: string): string[] {
+  const ws = [...details.matchAll(/(\d\d:\d\d)–(\d\d:\d\d)/g)]
+    .map((m) => [m[1], m[2]] as [string, string])
+    .sort((a, b) => a[0].localeCompare(b[0]))
+  const runs: Array<[string, string]> = []
+  for (const [a, b] of ws) {
+    const last = runs[runs.length - 1]
+    if (last && last[1] === a) last[1] = b
+    else runs.push([a, b])
+  }
+  return runs.map(([a, b]) => `${roundedClock(a, 'en')} – ${roundedClock(b, 'en')}`)
+}
+
+describeRealEphemeris("'Why this mark' across months and zones (synthetic people)", () => {
+  let months: Array<[string, Built]> = []
+  beforeAll(async () => {
+    months = [
+      ['sample Dec 2026 (Seoul)', sample ?? (await build(SAMPLE_BIRTH))],
+      ['LA Feb 2027 (LA)', await build(LA_1999_TU, '2027-02')],
+      ['LA Feb 2027 (New York)', await build(LA_1999_TU, '2027-02', 'America/New_York')],
+      [
+        'sample Jan 2027 (Los Angeles)',
+        await build(SAMPLE_BIRTH, '2027-01', 'America/Los_Angeles'),
+      ],
+      ['Chicago Jan 2027 (Chicago)', await build(CHI_1994_TU, '2027-01')],
+    ]
+  }, 240_000)
+
+  it('the verdict agrees with the bars and with the mark on every day', () => {
+    let curve = 0
+    for (const [name, b] of months) {
+      for (const [iso, { r, mark }] of b.byIso) {
+        expect(r.verdictOk, `${name} ${iso} ${mark} ${r.ev.verdict}`).toBe(true)
+        const { lift, pull } = r.ev.balance
+        // 좋은 날은 'More pulled …' 로 끝나지 않고, 쉬어 가는 날은 'More lifted …' 로 끝나지 않는다.
+        if (mark === 'easy' && lift >= pull) {
+          expect(['even', 'liftsLow'], `${name} ${iso}`).toContain(r.ev.verdict)
+          curve++
+        }
+        if ((mark === 'good' || mark === 'best') && pull >= lift) {
+          expect(['even', 'pullsHigh'], `${name} ${iso}`).toContain(r.ev.verdict)
+          curve++
+        }
+        // 몫 문장의 방향은 표시와 반대가 아니다.
+        if (mark === 'easy') expect(r.ev.share.text, iso).not.toMatch(/astrology's lifts/)
+        if (mark === 'good' || mark === 'best')
+          expect(r.ev.share.text, iso).not.toMatch(/astrology's pulls/)
+      }
+    }
+    // LA Feb 2027 holds take-it-easy days whose top 8 lifted about as much as it pulled.
+    expect(curve).toBeGreaterThan(0)
+  })
+
+  it('hour windows: only touching windows are joined, and the card never names hours it withholds', () => {
+    for (const [name, b] of months) {
+      const depends = name.startsWith('Chicago')
+      for (const d of b.plain.days) {
+        for (const g of d.ev?.groups ?? []) {
+          if (!g.key.startsWith('hours')) continue
+          const det = d.why.details.find((x) => x.key === g.key)!.text
+          if (depends) {
+            expect(`${g.text} ${g.long} ${det}`, `${name} ${d.iso}`).not.toMatch(/\d:\d\d/)
+            expect(g.when, `${name} ${d.iso}`).toBe('the hours depend on your birth time')
+            continue
+          }
+          const ranges = [...g.text.matchAll(/(\d{1,2}:\d\d [ap]m) – (\d{1,2}:\d\d [ap]m)/g)].map(
+            (m) => `${m[1]} – ${m[2]}`
+          )
+          const runs = hourRuns(det)
+          expect(ranges.length, `${name} ${d.iso} ${g.text}`).toBeGreaterThan(0)
+          for (const r of ranges) expect(runs, `${name} ${d.iso} ${g.text}`).toContain(r)
+        }
+      }
+    }
+    // The preview sample on Dec 23 (Seoul): two runs, not one span over the gap.
+    const s23 = evOf(sample, '2026-12-23').groups.find((g) => g.key === 'hours+')!
+    expect(s23.text).toBe(
+      'Smoother two-hour windows, around 1:30 am – 3:30 am and 7:30 pm – 11:30 pm'
+    )
+  })
+
+  it('no birth time: Moon contacts to the Sun, Mercury, Venus or Mars carry no minutes, even in Chart details', () => {
+    for (const [name, b] of months) {
+      if (name.startsWith('sample')) continue
+      for (const d of b.plain.days) {
+        for (const row of d.why.details)
+          expect(row.text, `${name} ${d.iso}`).not.toMatch(
+            /^Moon \S (Sun|Mercury|Venus|Mars) · exact/
+          )
+      }
+    }
+    const la5 = day(la, '2026-12-05').why.details.find((r) => /^Moon \S Sun/.test(r.text))
+    if (la5) expect(la5.text).toMatch(/the exact minute depends on the birth time/)
+  })
+
+  it('second saju rows say whether the element helps or is harder for the chart', () => {
+    for (const [name, b] of months) {
+      for (const d of b.plain.days) {
+        for (const r of d.ev?.saju.slice(1) ?? []) {
+          if (r.key !== 'stem' && r.key !== 'branchFlow') continue
+          expect(r.text, `${name} ${d.iso}`).toMatch(
+            /helps your chart|harder for your chart|day pairs with/
+          )
+        }
       }
     }
   })

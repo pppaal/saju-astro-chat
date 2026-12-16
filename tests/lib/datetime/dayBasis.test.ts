@@ -13,6 +13,7 @@ import {
   requestedDayZone,
   sameZone,
   strictIanaZone,
+  zoneAliases,
 } from '@/lib/datetime/dayBasis'
 import {
   cellLocationFor,
@@ -78,6 +79,21 @@ describe('strictIanaZone', () => {
     expect(sameZone('US/Pacific', 'America/Los_Angeles')).toBe(true)
     expect(sameZone('Asia/Calcutta', 'Asia/Kolkata')).toBe(true)
     expect(sameZone('Asia/Seoul', 'Asia/Tokyo')).toBe(false)
+  })
+})
+
+describe('zoneAliases — old names a browser may still report', () => {
+  it('lists the area/city links to a canonical zone (Chrome reports Asia/Calcutta)', () => {
+    expect(zoneAliases('Asia/Kolkata')).toEqual(['Asia/Calcutta'])
+    expect(zoneAliases('Europe/Kyiv')).toContain('Europe/Kiev')
+    expect(zoneAliases('America/Indiana/Indianapolis')).toContain('America/Indianapolis')
+    for (const a of zoneAliases('Europe/Kyiv')) expect(strictIanaZone(a)).toBe('Europe/Kyiv')
+  })
+
+  it('leaves out short legacy names no browser reports, and is empty for most zones', () => {
+    expect(zoneAliases('Asia/Seoul')).toEqual([]) // 'ROK' is a link but not a browser name
+    expect(zoneAliases('America/Los_Angeles')).toEqual([]) // nor 'US/Pacific'
+    expect(zoneAliases('Not/AZone')).toEqual([])
   })
 })
 

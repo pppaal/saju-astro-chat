@@ -75,9 +75,22 @@ export interface PlainReason {
 }
 
 export interface PlainEvidence {
-  /** 표시(mark)에서 — 위 8 신호의 부호 합과 맞는지 테스트가 본다. */
-  verdict: 'lifts' | 'pulls' | 'even' | 'swing' | 'swingSmall' | 'liftsMid' | 'pullsMid'
-  verdictSub?: 'pullsBigger' | 'liftsBigger'
+  /**
+   * 표시(mark)에서 — 위 8 신호의 부호 합과도, 표시와도 맞아야 한다(verdictOk — 테스트가 본다).
+   * 좋은 날인데 합이 거의 같거나 내림이 크면(표시는 그달 곡선이라) 'even'+curveHigh · 'pullsHigh',
+   * 쉬어 가는 날인데 올림이 크면 'even'+curveLow · 'liftsLow' — 카드가 스스로와 어긋나지 않게.
+   */
+  verdict:
+    | 'lifts'
+    | 'pulls'
+    | 'even'
+    | 'swing'
+    | 'swingSmall'
+    | 'liftsMid'
+    | 'pullsMid'
+    | 'liftsLow'
+    | 'pullsHigh'
+  verdictSub?: 'pullsBigger' | 'liftsBigger' | 'curveHigh' | 'curveLow'
   /** 위 8 의 + 합 · − 합(절댓값) — 카드 막대(고정 척도 26). */
   balance: { lift: number; pull: number }
   /** 카드 '내 사주에서' — 많아야 둘. 첫 줄은 그날 문장의 사주 사실. */
@@ -194,6 +207,8 @@ export interface PlainDayBasis {
   hereCity: string
   /** 서버가 '지금 있는 곳'을 정한 날것 값(쿠키 · 헤더) — 브라우저가 자기 Intl 값과 비교한다. */
   hereInput: string | null
+  /** hereZone 의 옛 이름(tzdata 링크) — 브라우저가 옛 이름을 내도 같은 곳으로 본다. */
+  hereAliases?: string[]
   /** 지금 있는 곳이 태어난 곳과 다른가 — 'Change' 를 보인다. */
   canSwitch: boolean
 }

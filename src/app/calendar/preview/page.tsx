@@ -23,12 +23,15 @@ import {
 import { assembleTiers } from '../assembleTiers'
 import { calendarV2Enabled } from '@/lib/config/calendarV2'
 import FortuneCalendar from '@/components/calendar/fortune/FortuneCalendar'
+import { headers } from 'next/headers'
 import {
+  allowSampleZoneBuild,
   loadPlainMonth,
   memoizedSampleMonth,
   natalLoader,
   plainCalendarModel,
 } from '../plainMonthServer'
+import { getClientIp } from '@/lib/request-ip'
 import { deferToAfter } from '../deferWrite'
 import { pageDayZoneInput } from '../dayBasisRequest'
 import { plainLocale } from '@/lib/calendar-engine/plain/plainCalendar'
@@ -68,11 +71,23 @@ export default async function DestinypalPreview() {
   // 예시도 보는 사람의 시계로 센다(정식 화면과 같은 하루 기준) — LA 에서 보면 LA 날짜 · 시각.
   if (calendarV2Enabled()) {
     const locale = plainLocale(lang)
-    const dayZone = resolveDayZone({ ...(await pageDayZoneInput()), birthZone: BIRTH.timeZone })
-    const t = getNowInTimezone(dayZone.timeZone, now)
-    const todayIso = formatDateString(t.year, t.month, t.day)
+    const zoneInput = await pageDayZoneInput()
+    const at = (z: ReturnType<typeof resolveDayZone>) => {
+      const t = getNowInTimezone(z.timeZone, now)
+      const iso = formatDateString(t.year, t.month, t.day)
+      return { iso, key: `${iso.slice(0, 7)}|${locale}|${z.timeZone}` }
+    }
+    let dayZone = resolveDayZone({ ...zoneInput, birthZone: BIRTH.timeZone })
+    let day = at(dayZone)
+    // 태어난 곳이 아닌 존의 새 빌드는 IP 당 분당 한도 — 넘으면 태어난 곳 시계로(쿠키로 존을 바꿔 가며
+    // 빌드 · 캐시 행을 늘리는 남용 방지, 리뷰 CR5). 예시는 그대로 뜬다.
+    if (dayZone.differs && !(await allowSampleZoneBuild(day.key, getClientIp(await headers())))) {
+      dayZone = resolveDayZone({ ...zoneInput, basisCookie: 'birth', birthZone: BIRTH.timeZone })
+      day = at(dayZone)
+    }
+    const todayIso = day.iso
     const ym = todayIso.slice(0, 7)
-    const month = await memoizedSampleMonth(`${ym}|${locale}|${dayZone.timeZone}`, () =>
+    const month = await memoizedSampleMonth(day.key, () =>
       loadPlainMonth({
         birth: BIRTH,
         natal: natalLoader(BIRTH, now, deferToAfter),

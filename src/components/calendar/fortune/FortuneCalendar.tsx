@@ -243,6 +243,7 @@ export default function FortuneCalendar({
   const openedIso = useRef<string | null>(null)
   const rootRef = useRef<HTMLDivElement | null>(null)
   const sheetRef = useRef<HTMLElement | null>(null)
+  const panelRef = useRef<HTMLElement | null>(null)
   const sheetTimer = useRef<number | undefined>(undefined)
   const toastTimer = useRef<number | undefined>(undefined)
   // 시계 고르기 — 열림 · 고른 뒤 새로 받는 중 · 연 버튼(닫으면 그리로 포커스).
@@ -498,6 +499,13 @@ export default function FortuneCalendar({
     sh.querySelector<HTMLElement>('[data-close]')?.focus({ preventScroll: true })
   }, [sheetIso, sheetOn, setBackgroundInert])
 
+  // 데스크톱 패널(자기 스크롤)도 다른 날을 고르면 맨 위로 — 예전 스크롤 자리에 남으면 날짜 · 표시 ·
+  // 한 줄 · 근거 카드가 위로 숨어 첫 화면이 빈다(리뷰 P2). 칩이 Chart details 로 내린 뒤에도 같다.
+  useEffect(() => {
+    const p = panelRef.current
+    if (p) p.scrollTop = 0
+  }, [sel, ym])
+
   // 언마운트 · 데스크톱 전환 때 잠금을 푼다.
   useEffect(() => {
     if (!sheetIso) setBackgroundInert(false)
@@ -567,6 +575,8 @@ export default function FortuneCalendar({
     }
     if (dayBasis.basis === 'birth') return
     if (device === dayBasis.hereZone || device === dayBasis.hereInput) return
+    // 옛 이름('Asia/Calcutta')도 같은 곳 — 서버가 정식 이름으로 바꿔 같은 화면이 온다.
+    if (dayBasis.hereAliases?.includes(device)) return
     // 'UTC' · 'Etc/*' 는 서버가 받지 않는다(도시가 없다) — 새로 받아도 같은 화면이다.
     if (NO_PLACE_ZONE.test(device)) return
     try {
@@ -577,7 +587,7 @@ export default function FortuneCalendar({
       // 저장소가 막혀 있으면 이 화면 안의 가드(tzChecked)만 — 한 번은 새로 받는다.
     }
     startRefresh(() => router.refresh())
-  }, [dayBasis.basis, dayBasis.hereInput, dayBasis.hereZone, router])
+  }, [dayBasis.basis, dayBasis.hereAliases, dayBasis.hereInput, dayBasis.hereZone, router])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -778,7 +788,11 @@ export default function FortuneCalendar({
           </div>
         </div>
 
-        <aside className={`${styles.card} ${styles.panel}`} aria-label={ui('dayOpenTitle', L)}>
+        <aside
+          ref={panelRef}
+          className={`${styles.card} ${styles.panel}`}
+          aria-label={ui('dayOpenTitle', L)}
+        >
           <DayRead
             key={`panel-${selDay.iso}`}
             {...readProps}

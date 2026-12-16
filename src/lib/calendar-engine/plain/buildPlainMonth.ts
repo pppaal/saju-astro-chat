@@ -528,6 +528,7 @@ function buildDay(cell: DestinyCalendarCell, ctx: Ctx): PlainDay {
           mark: k,
           locale: L,
           timeZone: ctx.timeZone,
+          hoursMode: ctx.hoursMode,
         })
       : null
 

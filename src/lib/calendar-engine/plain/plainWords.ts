@@ -286,10 +286,27 @@ const VERDICT: Readonly<Record<PlainEvidence['verdict'], Pair>> = {
     en: 'More pulled the day down than lifted it, but not enough to stand out this month.',
     ko: '끌어올린 것보다 끌어내린 게 많았지만, 이달에 두드러질 만큼은 아니었어요.',
   },
+  // 표시는 그달 곡선이라, 쉬어 가는 날에도 올림이 더 클 수 있다(그달 다른 날이 더 높았다).
+  liftsLow: {
+    en: 'More lifted the day than pulled it down, but less than on most of your days this month.',
+    ko: '끌어내린 것보다 끌어올린 게 많았지만, 이달 대부분의 날보다는 적었어요.',
+  },
+  pullsHigh: {
+    en: 'More pulled the day down than lifted it, but less than on most of your days this month.',
+    ko: '끌어올린 것보다 끌어내린 게 많았지만, 이달 대부분의 날보다는 덜했어요.',
+  },
 }
 const VERDICT_SUB: Readonly<Record<NonNullable<PlainEvidence['verdictSub']>, Pair>> = {
   pullsBigger: { en: 'The pulls were a bit bigger.', ko: '내림이 조금 더 컸어요.' },
   liftsBigger: { en: 'The lifts were a bit bigger.', ko: '올림이 조금 더 컸어요.' },
+  curveHigh: {
+    en: "That's still better than most of your days this month.",
+    ko: '그래도 이달 대부분의 날보다는 나았어요.',
+  },
+  curveLow: {
+    en: 'Most of your other days this month came out better.',
+    ko: '이달 다른 날들은 대부분 이보다 나았어요.',
+  },
 }
 export function verdictWords(ev: Pick<PlainEvidence, 'verdict' | 'verdictSub'>, locale: AppLocale) {
   return {
@@ -326,8 +343,8 @@ export const HOW_DECIDES: {
         {
           lead: { en: 'Good (sun):', ko: '좋음(해):' },
           text: {
-            en: "more lifted the day than pulled it down. Best is the month's top day.",
-            ko: '끌어내린 것보다 끌어올린 게 많았어요. 최고는 그달의 가장 높은 날이에요.',
+            en: "the day came out better than most of your days that month; usually more lifted it than pulled it down. Best is the month's top day.",
+            ko: '그달 대부분의 날보다 나았어요. 보통은 끌어내린 것보다 끌어올린 게 많아요. 최고는 그달의 가장 높은 날이에요.',
           },
         },
         {
@@ -347,8 +364,8 @@ export const HOW_DECIDES: {
         {
           lead: { en: 'Take it easy (cloud):', ko: '쉬어 가기(구름):' },
           text: {
-            en: 'more pulled the day down than lifted it.',
-            ko: '끌어올린 것보다 끌어내린 게 많았어요.',
+            en: 'the day came out lower than most of your days that month; usually more pulled it down than lifted it.',
+            ko: '그달 대부분의 날보다 낮았어요. 보통은 끌어올린 것보다 끌어내린 게 많아요.',
           },
         },
       ],

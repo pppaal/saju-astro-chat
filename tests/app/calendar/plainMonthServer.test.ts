@@ -15,6 +15,12 @@ vi.mock('@/lib/calendar-engine/persistence', () => ({
   getOrBuildNatalContext: (...a: unknown[]) => natalBuild(...a),
 }))
 
+const rateLimit = vi.fn(async (_key: string, _opts: unknown) => ({ allowed: true }))
+vi.mock('@/lib/cache/redis-rate-limit', async (orig) => ({
+  ...(await orig<typeof import('@/lib/cache/redis-rate-limit')>()),
+  rateLimit: (key: string, opts: unknown) => rateLimit(key, opts),
+}))
+
 const resolveBirthGuard = vi.fn()
 vi.mock('@/app/calendar/loadTierData', async (orig) => ({
   ...(await orig<typeof import('@/app/calendar/loadTierData')>()),
@@ -32,6 +38,8 @@ import {
   balanceStableFor,
   plainCalendarModel,
   memoizedSampleMonth,
+  allowSampleZoneBuild,
+  SAMPLE_ZONE_BUILDS_PER_MINUTE,
   __resetSampleMemoForTests,
   validPlainYm,
 } from '@/app/calendar/plainMonthServer'
@@ -327,6 +335,19 @@ describe('memoizedSampleMonth (preview)', () => {
     // 최근 것은 남는다.
     await memoizedSampleMonth('2026-14|en|Asia/Seoul', build)
     expect(build).toHaveBeenCalledTimes(15)
+  })
+  it('a new zone build for the public sample is rate-limited per IP; a remembered one is free (review CR5)', async () => {
+    await memoizedSampleMonth('2026-12|en|America/Chicago', async () => fakeMonth('2026-12'))
+    expect(await allowSampleZoneBuild('2026-12|en|America/Chicago', '203.0.113.7')).toBe(true)
+    expect(rateLimit).not.toHaveBeenCalled()
+
+    rateLimit.mockResolvedValueOnce({ allowed: false })
+    expect(await allowSampleZoneBuild('2026-12|en|Asia/Tokyo', '203.0.113.7')).toBe(false)
+    expect(rateLimit).toHaveBeenCalledWith('calendar-sample-zone:203.0.113.7', {
+      limit: SAMPLE_ZONE_BUILDS_PER_MINUTE,
+      windowSeconds: 60,
+    })
+    expect(await allowSampleZoneBuild('2026-12|en|Europe/Paris', '203.0.113.7')).toBe(true)
   })
 })
 

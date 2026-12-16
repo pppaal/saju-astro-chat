@@ -206,6 +206,15 @@ export function DayRead(props: DayReadProps) {
       <div className={cx(styles.drTop, kindClass(day.k))}>
         <DayHero day={day} month={month} locale={L} as="h3" />
         <p className={styles.line}>{t(day.line)}</p>
+        {/* 첫 화면 5초 — 어떤 날인지(표시 · 한 줄) 다음에 무엇을 하면 좋은지 한 줄. 전체 목록은 아래. */}
+        {day.good[0] && (
+          <p className={styles.doLine}>
+            <Icon id="yes" className={styles.ic} />
+            <span>
+              <b>{ui('goodFor', L)}:</b> {day.good[0].t}
+            </span>
+          </p>
+        )}
       </div>
       {ev && <EvidenceCard ev={ev} locale={L} onDetail={showDetail} />}
 

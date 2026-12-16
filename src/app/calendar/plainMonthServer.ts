@@ -39,7 +39,8 @@ import { zoneCity } from '@/lib/calendar-engine/plain/dayCrossWords'
 import { plainLocale } from '@/lib/calendar-engine/plain/plainCalendar'
 import { detectServerLocale } from '@/i18n/server'
 import { getNowInTimezone, formatDateString } from '@/lib/datetime/timezone'
-import { resolveDayZone, type DayZoneInput } from '@/lib/datetime/dayBasis'
+import { resolveDayZone, zoneAliases, type DayZoneInput } from '@/lib/datetime/dayBasis'
+import { rateLimit } from '@/lib/cache/redis-rate-limit'
 import { cellLocationFor } from '@/lib/calendar-engine/cellLocation'
 import {
   resolveBirthGuard,
@@ -330,6 +331,7 @@ export function plainDayBasis(
   dayZone: ReturnType<typeof resolveDayZone>,
   locale: AppLocale
 ): PlainDayBasis {
+  const aliases = zoneAliases(dayZone.hereZone)
   return {
     basis: dayZone.basis,
     role: dayZone.differs ? 'here' : 'born',
@@ -338,6 +340,8 @@ export function plainDayBasis(
     hereZone: dayZone.hereZone,
     hereCity: zoneCity(dayZone.hereZone, locale),
     hereInput: dayZone.hereInput,
+    // 기기가 옛 이름을 내도 같은 곳으로 알아보게(쓸데없는 새로 받기 방지, 리뷰 CR6) — 있을 때만.
+    ...(aliases.length ? { hereAliases: aliases } : {}),
     canSwitch: dayZone.canSwitch,
   }
 }
@@ -477,6 +481,24 @@ export function memoizedSampleMonth(
     sampleMemo.delete(oldest)
   }
   return p
+}
+
+/** 예시 달력 존마다 새 빌드 — IP 당 분당 한도(이미 기억한 존은 세지 않는다). */
+export const SAMPLE_ZONE_BUILDS_PER_MINUTE = 6
+
+/**
+ * 예시 달력(/calendar/preview)을 태어난 곳이 아닌 존으로 새로 만들어도 되나. 익명 공개 페이지라
+ * dp_tz 쿠키를 바꿔 가며 존마다 엔진 한 달 빌드 + 캐시 행을 만들게 할 수 있다(리뷰 CR5) — 이미
+ * 기억한 (달, 로케일, 존)이면 그냥 되고, 아니면 IP 당 분당 SAMPLE_ZONE_BUILDS_PER_MINUTE 번까지.
+ * 넘으면 호출부가 태어난 곳 시계로 보인다(예시는 그대로 뜬다).
+ */
+export async function allowSampleZoneBuild(key: string, ip: string): Promise<boolean> {
+  if (sampleMemo.has(key)) return true
+  const rl = await rateLimit(`calendar-sample-zone:${ip}`, {
+    limit: SAMPLE_ZONE_BUILDS_PER_MINUTE,
+    windowSeconds: 60,
+  })
+  return rl.allowed
 }
 
 /** 테스트 전용 — 기억을 비운다. */

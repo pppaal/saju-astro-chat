@@ -147,7 +147,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-width: 0;
+  /* 'Fortune calendar' 가 줄지 않게 — 좁은 폰(320)에서는 오른쪽 '누구의 달력' 이 대신 줄바꿈한다. */
+  flex-shrink: 0;
   text-decoration: none;
 }
 .logo {
@@ -649,19 +650,25 @@
   font-size: 22px;
   margin: 2px 0;
 }
+/* 좁은 칸(390px 에서 43px, 320px 에서 33px)에서도 한 칸 안에 — 'Ordi-nary' · 'Un-even' 은 DayStrip 이
+   넣은 soft hyphen 에서만 줄을 바꾼다(다른 낱말은 칸을 넘지 않게 anywhere). */
 .sw {
   font-size: 11px;
   line-height: 1.15;
   color: var(--ink);
   text-align: center;
   padding: 0 2px;
+  max-width: 100%;
+  hyphens: manual;
+  overflow-wrap: anywhere;
 }
-.kGood .sw,
-.kBest .sw {
+/* 색은 그 칸 자신의 표시에서만 — 오늘 카드(.today.kGood)의 색이 띠 칸으로 새지 않게(리뷰 P3). */
+.sday.kGood .sw,
+.sday.kBest .sw {
   color: var(--sun-ink);
   font-weight: 600;
 }
-.kEasy .sw {
+.sday.kEasy .sw {
   color: var(--cloud);
   font-weight: 600;
 }
@@ -722,6 +729,11 @@
 }
 .brow .ic {
   font-size: 22px;
+}
+/* 화살표는 제 칸(16px) 안에 — 22px 아이콘 크기를 물려받아 카드 여백으로 6px 삐져나왔다. */
+.brow .ic.go {
+  font-size: 16px;
+  justify-self: end;
 }
 .what {
   font-size: 14.5px;
@@ -1011,6 +1023,25 @@
 }
 .drTop .big {
   font-size: 54px;
+}
+/* 첫 화면에서 '무엇을 하면 좋은지' — 한 줄 다음 한 줄(전체 Good for 목록은 근거 카드 아래). */
+.doLine {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 8px 0 0;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--ink-2);
+}
+.doLine b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.doLine .ic {
+  font-size: 18px;
+  flex: none;
+  margin-top: 1px;
 }
 .drTop .hero h3 {
   font-size: 28px;
@@ -1354,6 +1385,7 @@
     border-bottom: 1px solid var(--line-2);
     padding: 6px 8px;
     gap: 2px;
+    container-type: inline-size;
   }
   .isSel {
     box-shadow: inset 0 0 0 2px var(--sel);
@@ -1396,18 +1428,30 @@
     white-space: nowrap;
     text-align: left;
   }
+  /* 날짜 숫자(28px) 오른쪽에서만 — 'Season shift' 처럼 긴 말이 숫자를 덮지 않게, 좁으면 두 줄로. */
   .ev {
     top: 9px;
     right: 8px;
+    left: 36px;
+    justify-content: flex-end;
     font-size: 10px;
     gap: 4px;
     align-items: center;
   }
   .evw {
     display: inline;
+    min-width: 0;
     font-style: normal;
     font-size: 11px;
+    line-height: 1.15;
+    text-align: right;
     color: var(--ink-3);
+  }
+  /* 좁은 데스크톱 칸(1000px 언저리)은 말을 숨기고 표시만 — 범례와 칸의 읽기 이름이 말을 대신한다. */
+  @container (max-width: 80px) {
+    .evw {
+      display: none;
+    }
   }
   .cell:hover:not(.blank) {
     background: var(--surface-2);
@@ -1442,6 +1486,9 @@
   .brow {
     grid-template-columns: 84px 22px 1fr 14px;
     gap: 6px;
+  }
+  .brow .ic.go {
+    font-size: 14px;
   }
   .r,
   .facts .r,

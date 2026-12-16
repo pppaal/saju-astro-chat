@@ -582,30 +582,31 @@ export function astroMoreWords(
         ? '하루를 끌어내렸어요'
         : dir === 'lift'
           ? '하루를 끌어올렸어요'
-          : '양쪽으로 셌어요'
+          : '점수에 들었어요 — 올린 것도 내린 것도 있어요'
     return `${what} ${NUM_KO[n] ?? n}개가 더 ${how}.`
   }
   const what = `${moonAll ? 'Moon contact' : 'planet contact'}${n > 1 ? 's' : ''}`
-  const how =
-    dir === 'pull'
-      ? 'pulled the day down'
-      : dir === 'lift'
-        ? 'lifted the day'
-        : 'counted, both ways'
+  if (dir === 'both')
+    return `${NUM_EN[n] ?? String(n)} more ${what} also counted: ${n === 2 ? 'one lifted the day and one pulled it down' : 'some lifted the day and some pulled it down'}.`
+  const how = dir === 'pull' ? 'pulled the day down' : 'lifted the day'
   return `${NUM_EN[n] ?? String(n)} more ${what} also ${how}.`
 }
 
-/** 'About 9 of 10 parts saju, 1 part astrology.' (+ 방향 덧말). */
+/**
+ * 'About 9 of 10 parts saju, 1 part astrology.' (+ 방향 덧말). midMark — 들쭉날쭉 · 보통 날은 점성이
+ * 표시를 '정한' 게 아니라 기울였을 뿐이라 'tipped the balance'.
+ */
 export function shareWords(
   sajuParts: number,
   clause: 'cancelPulls' | 'cancelLifts' | 'astroPulled' | 'astroLifted' | null,
-  L: AppLocale
+  L: AppLocale,
+  midMark = false
 ): string {
   if (L === 'ko') {
     if (sajuParts >= 10) return '10 모두 사주에서 왔어요.'
     let t = `10 가운데 사주 ${sajuParts}, 점성 ${10 - sajuParts} 정도예요.`
     if (clause === 'cancelPulls' || clause === 'cancelLifts')
-      t += ` 사주의 올림과 내림이 거의 상쇄돼서, 점성의 ${clause === 'cancelPulls' ? '내림' : '올림'}이 이 표시를 정했어요.`
+      t += ` 사주의 올림과 내림이 거의 상쇄돼서, 점성의 ${clause === 'cancelPulls' ? '내림' : '올림'}이 ${midMark ? '균형을 기울였어요' : '이 표시를 정했어요'}.`
     else if (clause === 'astroPulled') t += ' 점성 쪽은 하루를 조금 끌어내렸어요.'
     else if (clause === 'astroLifted') t += ' 점성 쪽은 하루를 조금 끌어올렸어요.'
     return t
@@ -614,7 +615,7 @@ export function shareWords(
   const a = 10 - sajuParts
   let t = `About ${sajuParts} of 10 parts saju, ${a} ${a === 1 ? 'part' : 'parts'} astrology.`
   if (clause === 'cancelPulls' || clause === 'cancelLifts')
-    t += ` Saju's lifts and pulls nearly cancel, so astrology's ${clause === 'cancelPulls' ? 'pulls' : 'lifts'} set this mark.`
+    t += ` Saju's lifts and pulls nearly cancel, so astrology's ${clause === 'cancelPulls' ? 'pulls' : 'lifts'} ${midMark ? 'tipped the balance' : 'set this mark'}.`
   else if (clause === 'astroPulled') t += ' The astrology part pulled the day down a little.'
   else if (clause === 'astroLifted') t += ' The astrology part lifted the day a little.'
   return t

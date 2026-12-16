@@ -381,9 +381,12 @@ describe('day sheet (mobile)', () => {
     const text = dialog().textContent ?? ''
     const line = text.indexOf('both bring up work that day')
     const kick = text.indexOf('Why this mark')
+    // 한 줄 → 할 일 한 줄('Good for: …', 5초 첫 화면) → 카드 → 전체 Good for 목록.
+    const doAt = text.indexOf('Good for:')
     expect(line).toBeGreaterThan(-1)
-    expect(kick).toBeGreaterThan(line)
-    expect(kick).toBeLessThan(text.indexOf('Good for'))
+    expect(doAt).toBeGreaterThan(line)
+    expect(kick).toBeGreaterThan(doAt)
+    expect(kick).toBeLessThan(text.indexOf('Good for', doAt + 1))
     const c = within(card)
     expect(c.getByText('More lifted the day than pulled it down.')).toBeTruthy()
     expect(c.getByText('From your saju')).toBeTruthy()
@@ -1051,6 +1054,22 @@ describe('date basis (where you are now)', () => {
       hereZone: 'Asia/Kolkata',
       hereCity: 'Kolkata',
       hereInput: 'Asia/Calcutta',
+    }
+    render(<FortuneCalendar model={model} />)
+    await flushFrames()
+    expect(refresh).not.toHaveBeenCalled()
+  })
+
+  it('a legacy device name is the same place even when the server used the IP header', async () => {
+    // 헤더는 정식 이름('Asia/Kolkata')을 싣고, 기기는 옛 이름 — 서버가 보낸 옛 이름 목록으로 알아본다.
+    deviceTz = 'Asia/Calcutta'
+    const model = makeLaViewerModel({ timeZone: 'Asia/Kolkata', zone: 'Kolkata' })
+    model.dayBasis = {
+      ...model.dayBasis,
+      hereZone: 'Asia/Kolkata',
+      hereCity: 'Kolkata',
+      hereInput: 'Asia/Kolkata',
+      hereAliases: ['Asia/Calcutta'],
     }
     render(<FortuneCalendar model={model} />)
     await flushFrames()
