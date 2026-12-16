@@ -482,7 +482,10 @@ const REQUIRED_SCHEMA = [
 
 // 3) 테이블은 있는데 빠진 인덱스 — 돈 잠금이 걸린 부분 unique 인덱스는 schema.prisma 로 못 적어
 //    (Prisma 가 부분 인덱스를 모른다) `prisma db push` 로 만든 DB 나 손으로 만든 테이블에는 없다.
-//    테이블이 있어도 IF NOT EXISTS 로 매번 보장한다. 실패해도(예: 이미 중복 행) 빌드는 막지 않고 경고만.
+//    테이블이 있으면 매번 확인한다. 있으면 DDL 을 보내지 않는다 — IF NOT EXISTS 라도 CREATE INDEX 는
+//    확인 전에 테이블 ShareLock 을 기다려, 열린 트랜잭션 하나가 빌드와 앱의 YearReport 쓰기를 함께 세운다.
+//    없을 때만 lock_timeout · statement_timeout 을 건 한 트랜잭션으로 만든다. 실패해도(잠금 대기 초과 ·
+//    이미 중복 행) 빌드는 막지 않고 경고만.
 const REQUIRED_INDEXES = [
   {
     // 신년 리포트 입력 잠금 — 다른 탭·다른 멱등 키로 같은 출생 입력을 동시에 사도 한 번만 차감.
@@ -505,6 +508,26 @@ async function tableExists(client, table) {
     [table]
   )
   return res.rowCount > 0
+}
+
+async function indexExists(client, index) {
+  const res = await client.query(
+    `SELECT 1
+     FROM pg_indexes
+     WHERE schemaname = 'public'
+       AND indexname = $1
+     LIMIT 1`,
+    [index]
+  )
+  return res.rowCount > 0
+}
+
+/**
+ * 인덱스 DDL 한 번 — 한 쿼리 문자열 안의 한 트랜잭션(SET LOCAL 은 그 트랜잭션에만 걸린다). :6543
+ * transaction-mode pooler 로 붙었을 때 SET 과 DDL 이 다른 백엔드로 갈 수 없게 문장을 나누지 않는다.
+ */
+function guardedIndexSql(sql) {
+  return `BEGIN; SET LOCAL lock_timeout = '5s'; SET LOCAL statement_timeout = '60s'; ${sql}; COMMIT;`
 }
 
 async function columnExists(client, table, column) {
@@ -565,13 +588,18 @@ async function main() {
         totalFixed += 1
       }
     }
-    // 3) 필수 인덱스(테이블이 있을 때만) — CREATE ... IF NOT EXISTS 라 있으면 아무 일도 없다.
+    // 3) 필수 인덱스(테이블이 있을 때만) — 있으면 잠금 없이 넘어가고, 없을 때만 시간 제한을 걸어 만든다.
     for (const entry of REQUIRED_INDEXES) {
       if (!(await tableExists(client, entry.table))) continue
       try {
-        await client.query(entry.sql)
-        console.log(`[schema-verify] ${entry.table}: index ${entry.index} ensured`)
+        if (await indexExists(client, entry.index)) {
+          console.log(`[schema-verify] ${entry.table}: index ${entry.index} present`)
+          continue
+        }
+        await client.query(guardedIndexSql(entry.sql))
+        console.log(`[schema-verify] ${entry.table}: index ${entry.index} created`)
       } catch (e) {
+        await client.query('ROLLBACK').catch(() => {})
         console.warn(
           `[schema-verify] ${entry.table}: could not ensure index ${entry.index}: ${e.message}`
         )

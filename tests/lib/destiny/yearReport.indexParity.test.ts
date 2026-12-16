@@ -35,6 +35,26 @@ describe('YearReport_active_input_key parity', () => {
     // main() 이 REQUIRED_INDEXES 를 돈다 — 빠진 테이블 분기 안이 아니라 따로.
     const main = verify.slice(verify.indexOf('async function main()'))
     expect(main).toContain('for (const entry of REQUIRED_INDEXES)')
-    expect(main).toContain('await client.query(entry.sql)')
+    expect(main).toContain('await client.query(guardedIndexSql(entry.sql))')
+  })
+
+  it('schema-verify takes no table lock when the index is already there, and bounds the wait when it is not', () => {
+    const verify = read('scripts/prisma-schema-verify.js')
+    const main = verify.slice(verify.indexOf('async function main()'))
+    // 있으면 DDL 을 보내지 않는다(IF NOT EXISTS 라도 CREATE INDEX 는 ShareLock 을 먼저 기다린다).
+    const loop = main.slice(main.indexOf('for (const entry of REQUIRED_INDEXES)'))
+    expect(loop.indexOf('indexExists(client, entry.index)')).toBeGreaterThan(-1)
+    expect(loop.indexOf('indexExists(client, entry.index)')).toBeLessThan(
+      loop.indexOf('guardedIndexSql(entry.sql)')
+    )
+    expect(verify).toMatch(/FROM pg_indexes[\s\S]*indexname = \$1/)
+    // 없을 때는 한 쿼리 문자열 안의 한 트랜잭션 — pooler 가 SET 과 DDL 을 다른 백엔드로 보낼 수 없다.
+    const guarded = verify.slice(verify.indexOf('function guardedIndexSql'))
+    expect(guarded).toMatch(
+      /`BEGIN; SET LOCAL lock_timeout = '\d+s'; SET LOCAL statement_timeout = '\d+s'; \$\{sql\}; COMMIT;`/
+    )
+    // 실패하면 그 트랜잭션을 닫고 경고만(빌드는 계속).
+    expect(loop).toContain("await client.query('ROLLBACK').catch(() => {})")
+    expect(loop).toContain('console.warn(')
   })
 })

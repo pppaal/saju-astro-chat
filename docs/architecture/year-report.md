@@ -56,8 +56,10 @@ status: living
 - 다시 쓰기(rewrite)는 요청 예산(280초)에서 남은 시간만 쓴다. 30초도 안 남으면 다시 쓰지 않고 첫 글을
   필드별 템플릿으로 고쳐 저장한다(함수가 300초에 죽어 환불이 15분 밀리는 일을 막는다).
 - 두 탭 이중 과금 막이(부분 유니크 인덱스 `YearReport_active_input_key`)는 `schema.prisma` 에 없어
-  `prisma db push` 로 만든 DB 엔 빠진다. `scripts/prisma-schema-verify.js` 가 테이블이 있어도
-  `CREATE UNIQUE INDEX IF NOT EXISTS` 로 채운다(마이그레이션 · 스토어 · verify 의 DDL 은 테스트로 같게 묶음).
+  `prisma db push` 로 만든 DB 엔 빠진다. `scripts/prisma-schema-verify.js` 가 테이블이 있으면 `pg_indexes`
+  로 먼저 보고, 없을 때만 `lock_timeout` 5초 · `statement_timeout` 60초를 건 한 트랜잭션으로 만든다(있을 때
+  DDL 을 보내면 IF NOT EXISTS 라도 테이블 잠금을 기다려 빌드와 앱 쓰기가 함께 선다). 실패는 경고만.
+  마이그레이션 · 스토어 · verify 의 DDL 은 테스트로 같게 묶음.
 - 첫 글이 JSON 이 아니고 다시 쓰기도 JSON 이 아니면 엔진 달력 + 전부 템플릿 글로 저장하고 과금은
   유지한다(다시 쓰기 호출 자체가 실패하면 1회 환불). 템플릿만 남은 리포트도 환불할지는 오너 결정.
 
