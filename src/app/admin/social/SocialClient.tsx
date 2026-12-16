@@ -96,6 +96,23 @@ const SPEND_KIND_LABEL: Record<string, string> = {
   agent: '에이전트',
 }
 
+const GOVERNOR_REASON_LABEL: Record<string, string> = {
+  boost: '목표 페이스 아래 — 부스트',
+  forced_on: 'SOCIAL_BOOST=on',
+  setting_off: 'SOCIAL_BOOST=off',
+  mode_lean: 'lean 모드',
+  mode_off: 'off 모드',
+  over_line: '이번 달 지출이 목표 페이스 위',
+  busy_today:
+    '오늘 에이전트를 많이 썼거나, 오늘 지출 + 실행 한 번의 예약($6)이 하루 lean 선(2×페이스)에 닿음',
+  over_stage2_line: '절약 선 넘음 — 정규 슬롯 후보 2',
+}
+
+const SERIES_LABEL: Record<string, string> = {
+  y2027: '2027 불의 양(염소)해 카운트다운',
+  week12: '12띠 다음 주',
+}
+
 // 에이전트 예산 줄 — status.budget.agent 가 있을 때만(장부에 agent kind 가 생긴 뒤).
 interface AgentBudgetLine {
   todayUsd: number
@@ -634,6 +651,8 @@ function StatusPanel({ status }: { status: SocialStatus }) {
     b.mode === 'full' ? 'bg-emerald-500' : b.mode === 'lean' ? 'bg-amber-500' : 'bg-stone-400'
   const agentBudget = readAgentBudget(b)
   const byKind = (b.byKind ?? {}) as Record<string, number | undefined>
+  const kindCaps = (b.kindCaps ?? {}) as Record<string, number | undefined>
+  const gov = status.governor ?? null
   // 라벨 순서를 먼저, 그다음 라벨에 없는 kind — 장부에 실제로 있는 kind 만.
   const spendKinds = [
     ...Object.keys(SPEND_KIND_LABEL).filter((k) => k in byKind),
@@ -669,11 +688,28 @@ function StatusPanel({ status }: { status: SocialStatus }) {
         </p>
         <div className="mt-1.5 flex flex-wrap gap-1.5">
           {spendKinds.map((k) => (
-            <span key={k} className="rounded bg-stone-100 px-1.5 py-0.5 text-[11px] text-stone-600">
+            <span
+              key={k}
+              data-testid={`spend-kind-${k}`}
+              className="rounded bg-stone-100 px-1.5 py-0.5 text-[11px] text-stone-600"
+            >
               {SPEND_KIND_LABEL[k] ?? k} {usd(byKind[k] ?? 0)}
+              {typeof kindCaps[k] === 'number' ? ` / ${capUsd(kindCaps[k] as number)}` : ''}
             </span>
           ))}
         </div>
+        {gov ? (
+          <p className="mt-1.5 text-xs text-stone-600" data-testid="status-governor">
+            ⚡ 조절기{' '}
+            <b className={gov.boost ? 'text-emerald-700' : 'text-stone-700'}>
+              {gov.boost ? '부스트' : gov.stage === 2 ? '절약' : '보통'}
+            </b>{' '}
+            · 목표 {capUsd(gov.targetUsd)}/월 · 오늘 기준선 {usd(gov.lineUsd)}
+            <span className="ml-1 text-stone-500">
+              ({GOVERNOR_REASON_LABEL[gov.reason] ?? gov.reason})
+            </span>
+          </p>
+        ) : null}
         {agentBudget ? (
           <p className="mt-1.5 text-xs text-stone-600">
             🤖 에이전트 오늘 {usd(agentBudget.todayUsd)} / {capUsd(agentBudget.dailyCapUsd)} · 이번
@@ -708,6 +744,9 @@ function StatusPanel({ status }: { status: SocialStatus }) {
         <p className="mt-1.5 text-xs text-stone-600">
           초안 {status.drafts.total}건 · A {status.drafts.byAngle.A} · B {status.drafts.byAngle.B}
           {status.drafts.template > 0 ? ` · 템플릿 ${status.drafts.template}` : ''}
+          {status.seriesToday
+            ? ` · 시리즈: ${SERIES_LABEL[status.seriesToday] ?? status.seriesToday}`
+            : ''}
         </p>
         <p className="mt-0.5 text-xs text-stone-600">
           🎞️ 캐러셀 {v.carouselsToday}/{v.carouselsPerDay} · 키네틱 릴스 {v.kineticReelsToday}/

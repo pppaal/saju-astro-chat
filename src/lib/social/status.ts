@@ -26,12 +26,15 @@ import { readForfeit, readPauseState, toPauseStateView } from './pause'
 import { duePublishCount, platformDailyLimit, publishedPlatformCount } from './schedule'
 import {
   SOCIAL_SPEND_KINDS,
+  getSocialBoost,
   getSocialBudget,
   socialBudgetUsd,
   socialMonthKey,
+  type SocialBoost,
   type SocialBudget,
 } from './spend'
-import { draftAngle, type SocialPostDraft } from './types'
+import { activeSeries, socialSeriesEnabled } from './series'
+import { draftAngle, type SocialPostDraft, type SocialSeries } from './types'
 import { carouselsPerDay, kineticReelsPerDay } from './visuals'
 
 /** 상태 패널에 보여줄 플래그 댓글 수(최신순). */
@@ -76,7 +79,17 @@ export interface SocialStatus {
   pause: PauseStateView
   /** 이번 주 방향 (direction.ts). 없으면 null. */
   direction: DirectionView | null
+  /** 지출 조절기 (spend.ts getSocialBoost) — 읽지 못하면 null. */
+  governor?: SocialGovernorView | null
+  /** 오늘 시리즈 슬롯 (series.ts) — 없으면 null. */
+  seriesToday?: SocialSeries | null
 }
+
+/** 어드민에 보여줄 조절기 상태 — 목표·오늘 기준선·단계·사유. */
+export type SocialGovernorView = Pick<
+  SocialBoost,
+  'boost' | 'stage' | 'reason' | 'setting' | 'targetUsd' | 'lineUsd' | 'stage2LineUsd'
+>
 
 async function safe<T>(what: string, fn: () => Promise<T> | T, fallback: T): Promise<T> {
   try {
@@ -174,6 +187,29 @@ export async function buildSocialStatus(now: Date = new Date()): Promise<SocialS
     safe('direction', async () => toDirectionView(await getDirection(now)), null),
   ])
 
+  const governor = await safe(
+    'governor',
+    async (): Promise<SocialGovernorView | null> => {
+      if (budget.ledger === 'unavailable') return null
+      const g = await getSocialBoost(now, budget)
+      return {
+        boost: g.boost,
+        stage: g.stage,
+        reason: g.reason,
+        setting: g.setting,
+        targetUsd: g.targetUsd,
+        lineUsd: g.lineUsd,
+        stage2LineUsd: g.stage2LineUsd,
+      }
+    },
+    null
+  )
+  const seriesToday = await safe(
+    'series',
+    () => (socialSeriesEnabled() ? activeSeries(dayKey) : null),
+    null
+  )
+
   const counted = countDraftStatus(drafts)
   const threadsLimit = platformDailyLimit('threads')
   const igLimit = platformDailyLimit('instagram')
@@ -216,5 +252,7 @@ export async function buildSocialStatus(now: Date = new Date()): Promise<SocialS
     },
     pause,
     direction,
+    governor,
+    seriesToday,
   }
 }

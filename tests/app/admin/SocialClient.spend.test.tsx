@@ -1,0 +1,135 @@
+import React from 'react'
+import { describe, expect, it, vi, beforeEach } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
+import SocialClient from '@/app/admin/social/SocialClient'
+
+// 지출 확대(2026-12): 종류별 월 상한, 지출 조절기 줄, 오늘 시리즈가 상태 패널에 보인다.
+
+const mockFetch = global.fetch as ReturnType<typeof vi.fn>
+
+function status(extra: Record<string, unknown> = {}, budgetExtra: Record<string, unknown> = {}) {
+  return {
+    dayKey: '2026-12-26',
+    budget: {
+      month: '2026-12',
+      spentUsd: 98.4,
+      budgetUsd: 200,
+      mode: 'full',
+      todaySpentUsd: 3.9,
+      paceUsd: 6.45,
+      byKind: { draft: 60.25, judge: 22.1, visual: 4.2, reply: 9.5, learn: 1.3 },
+      ledger: 'redis',
+      reason: 'ok',
+      ...budgetExtra,
+    },
+    replies: {
+      enabled: true,
+      dailyLimit: 40,
+      replied: 3,
+      skipped: 1,
+      flaggedSensitive: 0,
+      llmCalls: 4,
+    },
+    flagged: [],
+    visuals: {
+      carouselsToday: 1,
+      kineticReelsToday: 1,
+      kenBurnsReelsToday: 0,
+      carouselsPerDay: 2,
+      kineticReelsPerDay: 1,
+    },
+    drafts: { total: 13, byAngle: { A: 7, B: 6 }, template: 0 },
+    playbook: { enabled: true, generatedAt: null, bullets: 0, basedOnPosts: 0, items: [] },
+    schedule: {
+      threadsLimit: 6,
+      igLimit: 3,
+      threadsDue: 2,
+      igDue: 1,
+      threadsPublished: 2,
+      igPublished: 1,
+    },
+    ...extra,
+  }
+}
+
+function serve(statusBody: unknown) {
+  mockFetch.mockImplementation(async (url: string) => {
+    const path = String(url).split('?')[0]
+    const body =
+      path === '/api/admin/social/status'
+        ? { data: { status: statusBody } }
+        : path === '/api/admin/social/drafts'
+          ? { data: { drafts: [], dates: [], publishConfigured: [], autoPublish: [] } }
+          : { data: {} }
+    return { ok: true, status: 200, json: async () => body }
+  })
+}
+
+describe('SocialClient — spend kinds, caps and governor', () => {
+  beforeEach(() => {
+    mockFetch.mockReset()
+  })
+
+  it('shows every spend kind with its monthly cap, the governor line and the series of the day', async () => {
+    serve(
+      status(
+        {
+          governor: {
+            boost: true,
+            stage: 0,
+            reason: 'boost',
+            setting: 'auto',
+            targetUsd: 155,
+            lineUsd: 125,
+            stage2LineUsd: 165,
+          },
+          seriesToday: 'y2027',
+        },
+        { kindCaps: { draft: 115, judge: 45, visual: 12, reply: 30, learn: 5, agent: 50 } }
+      )
+    )
+    render(<SocialClient />)
+    await waitFor(() => expect(screen.getByTestId('spend-kind-draft')).toBeInTheDocument())
+    expect(screen.getByTestId('spend-kind-draft')).toHaveTextContent('초안 $60.25 / $115')
+    expect(screen.getByTestId('spend-kind-judge')).toHaveTextContent('/ $45')
+    expect(screen.getByTestId('spend-kind-visual')).toHaveTextContent('/ $12')
+    expect(screen.getByTestId('spend-kind-reply')).toHaveTextContent('/ $30')
+    expect(screen.getByTestId('spend-kind-learn')).toHaveTextContent('/ $5')
+    const gov = screen.getByTestId('status-governor')
+    expect(gov).toHaveTextContent('부스트')
+    expect(gov).toHaveTextContent('목표 $155/월')
+    expect(gov).toHaveTextContent('오늘 기준선 $125.00')
+    expect(gov).toHaveTextContent('목표 페이스 아래')
+    expect(screen.getByText(/시리즈: 2027 불의 양\(염소\)해 카운트다운/)).toBeInTheDocument()
+  })
+
+  it('stage 2 shows 절약 with its reason; an older status (no caps, no governor) still renders', async () => {
+    serve(
+      status({
+        governor: {
+          boost: false,
+          stage: 2,
+          reason: 'over_stage2_line',
+          setting: 'auto',
+          targetUsd: 155,
+          lineUsd: 125,
+          stage2LineUsd: 165,
+        },
+      })
+    )
+    const { unmount } = render(<SocialClient />)
+    await waitFor(() => expect(screen.getByTestId('status-governor')).toBeInTheDocument())
+    expect(screen.getByTestId('status-governor')).toHaveTextContent('절약')
+    expect(screen.getByTestId('status-governor')).toHaveTextContent('정규 슬롯 후보 2')
+    unmount()
+
+    mockFetch.mockReset()
+    serve(status())
+    render(<SocialClient />)
+    await waitFor(() => expect(screen.getByTestId('spend-kind-draft')).toBeInTheDocument())
+    expect(screen.getByTestId('spend-kind-draft')).toHaveTextContent('초안 $60.25')
+    expect(screen.getByTestId('spend-kind-draft')).not.toHaveTextContent('/')
+    expect(screen.queryByTestId('status-governor')).not.toBeInTheDocument()
+    expect(screen.queryByText(/시리즈:/)).not.toBeInTheDocument()
+  })
+})

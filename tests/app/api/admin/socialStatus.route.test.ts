@@ -44,6 +44,7 @@ vi.mock('@/lib/cache/redis-cache', async (importOriginal) => ({
 vi.mock('@/lib/social/spend', () => ({
   SOCIAL_SPEND_KINDS: ['draft', 'judge', 'reply', 'learn', 'visual', 'agent'],
   getSocialBudget: vi.fn(),
+  getSocialBoost: vi.fn(),
   socialBudgetUsd: vi.fn(() => 200),
   socialMonthKey: vi.fn(() => '2026-12'),
 }))
@@ -66,7 +67,7 @@ import { GET } from '@/app/api/admin/social/status/route'
 import { getServerSession } from '@/lib/auth/session'
 import { isAdminUser } from '@/lib/auth/admin'
 import { getDrafts } from '@/lib/social/draftStore'
-import { getSocialBudget } from '@/lib/social/spend'
+import { getSocialBoost, getSocialBudget } from '@/lib/social/spend'
 import { getReplyStats, listFlaggedComments } from '@/lib/social/replies'
 import { getPlaybook } from '@/lib/social/learn'
 
@@ -155,6 +156,17 @@ describe('GET /api/admin/social/status', () => {
     vi.mocked(getServerSession).mockResolvedValue(adminSession as never)
     vi.mocked(isAdminUser).mockResolvedValue(true as never)
     vi.mocked(getSocialBudget).mockResolvedValue(BUDGET as never)
+    vi.mocked(getSocialBoost).mockResolvedValue({
+      boost: true,
+      stage: 1,
+      reason: 'boost',
+      setting: 'auto',
+      targetUsd: 155,
+      lineUsd: 40,
+      stage2LineUsd: 42,
+      monthBeforeTodayUsd: 30,
+      todayUsd: 1,
+    } as never)
     vi.mocked(getDrafts).mockResolvedValue(DRAFTS as never)
     vi.mocked(getReplyStats).mockResolvedValue({
       dayKey: '2026-12-09',
@@ -233,18 +245,30 @@ describe('GET /api/admin/social/status', () => {
         { kind: 'avoid', text: 'Long intros.' },
       ],
     })
-    // 18:30 UTC, 기본 상한 4·2: Threads 슬롯 12·13·15·17 지남(4/9) → ceil(4·4/9)=2,
-    // IG 15 지남(1/3) → ceil(2·1/3)=1
+    // 18:30 UTC, 기본 상한 6·3: Threads 슬롯 12·13·15·17 지남(4/9) → 누적표 1·2·2·3 → 3,
+    // IG 15 지남(1/3) → 1
     expect(status.schedule).toEqual({
-      threadsLimit: 4,
-      igLimit: 2,
-      threadsDue: 2,
+      threadsLimit: 6,
+      igLimit: 3,
+      threadsDue: 3,
       igDue: 1,
       threadsForfeited: 0,
       igForfeited: 0,
       threadsPublished: 1,
       igPublished: 1,
     })
+    // 조절기는 보여줄 필드만 (월 지출 숫자는 budget 쪽에 이미 있음)
+    expect(status.governor).toEqual({
+      boost: true,
+      stage: 1,
+      reason: 'boost',
+      setting: 'auto',
+      targetUsd: 155,
+      lineUsd: 40,
+      stage2LineUsd: 42,
+    })
+    // 12-09 는 시리즈 기간(12-17 부터) 전
+    expect(status.seriesToday).toBeNull()
   })
 
   it('isolates a failing section instead of failing the whole panel', async () => {
@@ -260,6 +284,8 @@ describe('GET /api/admin/social/status', () => {
       budgetUsd: 200,
     })
     expect(status.replies.dailyLimit).toBe(0) // 예산을 모르면 off 로 본다
+    expect(status.governor).toBeNull() // 장부를 못 읽으면 조절기도 보이지 않는다
+    expect(vi.mocked(getSocialBoost)).not.toHaveBeenCalled()
   })
 
   it('never echoes secrets or env values', async () => {
@@ -279,10 +305,10 @@ describe('GET /api/admin/social/status', () => {
   })
 
   it('the target subtracts slots forfeited by a pause (same as the cron effectiveDue)', async () => {
-    // 기본 상한 4 ⇒ 18:30 UTC 몫 2. 그중 1 을 포기 ⇒ 목표 1.
+    // 기본 상한 6 ⇒ 18:30 UTC 몫 3. 그중 1 을 포기 ⇒ 목표 2.
     redis.store.set('social:pause:forfeit:threads:2026-12-09', { units: [2] })
     const { status } = (await (await GET(get())).json()).data
-    expect(status.schedule).toMatchObject({ threadsDue: 1, threadsForfeited: 1, igForfeited: 0 })
+    expect(status.schedule).toMatchObject({ threadsDue: 2, threadsForfeited: 1, igForfeited: 0 })
   })
 
   it('reports pause flags and the effective state per target', async () => {
