@@ -80,6 +80,8 @@ export interface ViewCallSpan {
   from: string
   to: string
   rangeLabel: string
+  /** 이 구간의 두 당김(사주는 X, 별은 Y) — 쉬운 말 한 줄. */
+  pulls: string
   ics: IcsEvent
 }
 
@@ -165,6 +167,9 @@ export interface ViewSpan {
   title: string
   /** 이 구간에 할 한 가지(구간 카드 · your call 카드의 do 와 같은 글) — "지금" 카드에 바로 보인다. */
   do: string
+  /** your call 구간의 두 당김("사주는 X, 별은 Y") — 구간은 null. */
+  note: string | null
+  fromLabel: string
   toLabel: string
 }
 
@@ -248,6 +253,8 @@ export interface YearPreviewView extends ViewChrome {
   /** 첫 구간의 정점 날(시트로 연다). */
   days: Record<string, ViewDay>
   locked: ViewMonth[]
+  /** 사기 전에 보이는 정직한 한계 한 줄(출생 시각 미상 등) — 없으면 null. */
+  unknown: { title: string; line: string } | null
   counts: { more: number; calls: number; days: number }
   stamp: string
 }
@@ -269,6 +276,8 @@ export type NextUpRow =
       pill: string
       title: string
       sub: string
+      /** your call 의 두 당김 — "어느 쪽"이 무엇인지 첫 화면에서 보이게. */
+      note: string | null
       /** 지금 할 한 가지 — 5초 안에 "무슨 구간이고 뭘 하면 되나"가 보이게. 이유는 카드의 Why 에. */
       do: string
     }
@@ -280,11 +289,22 @@ const NOW_WORDS = {
     next: 'Next up',
     after: 'After that',
     until: (d: string) => `Now, until ${d}`,
+    starts: (d: string) => `Next stretch, starts ${d}`,
   },
-  ko: { today: '오늘', next: '다음', after: '그다음', until: (d: string) => `지금, ${d}까지` },
+  ko: {
+    today: '오늘',
+    next: '다음',
+    after: '그다음',
+    until: (d: string) => `지금, ${d}까지`,
+    starts: (d: string) => `다음 구간, ${d} 시작`,
+  },
 } as const
 
-/** 보는 사람의 오늘 → 지금 든 구간 한 줄 + 다가오는 날(구간 안이면 1개, 아니면 2개). */
+/**
+ * 보는 사람의 오늘 → 구간 한 줄 + 다가오는 날. 구간 안이면 "지금, X까지", 구간 사이(또는 해 시작
+ * 전)면 다음 구간 "X 시작" — 어느 쪽이든 그 구간의 할 일이 첫 화면에 보인다. 날은 구간 줄이 있으면
+ * 1개, 없으면(남은 구간이 없으면) 2개.
+ */
 export function nextUpRows(
   v: Pick<YearCalendarView, 'lang' | 'spans' | 'order' | 'days'>,
   today: string
@@ -292,17 +312,19 @@ export function nextUpRows(
   const w = NOW_WORDS[v.lang]
   const rows: NextUpRow[] = []
   const cur = v.spans.find((s) => s.from <= today && today <= s.to)
-  if (cur)
+  const span = cur ?? v.spans.find((s) => s.from > today)
+  if (span)
     rows.push({
       kind: 'span',
-      anchor: cur.anchor,
-      tone: cur.tone,
-      pill: cur.pill,
-      title: cur.title,
-      sub: w.until(cur.toLabel),
-      do: cur.do,
+      anchor: span.anchor,
+      tone: span.tone,
+      pill: span.pill,
+      title: span.title,
+      sub: cur ? w.until(span.toLabel) : w.starts(span.fromLabel),
+      note: span.note ?? null,
+      do: span.do,
     })
-  const up = v.order.filter((r) => v.days[r] && v.days[r].date >= today).slice(0, cur ? 1 : 2)
+  const up = v.order.filter((r) => v.days[r] && v.days[r].date >= today).slice(0, span ? 1 : 2)
   up.forEach((ref, i) => {
     const d = v.days[ref]
     rows.push({

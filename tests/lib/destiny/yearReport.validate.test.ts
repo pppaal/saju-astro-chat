@@ -83,6 +83,15 @@ describe('hand-written writer JSON for A (no live model)', () => {
     expect(main).toBeLessThanOrEqual(400)
   })
 
+  it('the stored signature name is always the engine’s (the writer’s own name is dropped, not counted as a failure)', () => {
+    const t = clone(A_WRITER)
+    t.signature.label = 'Iron and tide'
+    const { text, fallbacks } = applyYearCalendarFallbacks(t, CAL.A, 'en')
+    expect(text.signature.label).toBe(templateYearCalendarText(CAL.A, 'en').signature.label)
+    expect(text.signature.line).toBe(A_WRITER.signature.line)
+    expect(fallbacks).toEqual([])
+  })
+
   it('every date in it is an engine date for its ref', () => {
     const cards = [
       ...A_WRITER.stretches.map((s) => [`stretches.${s.ref}.line`, JSON.stringify(s)] as const),
@@ -300,7 +309,7 @@ describe('field rules', () => {
     ).toEqual(['hangul'])
     expect(
       kinds(
-        check((t) => (cv(t, 'cv1').whySky = 'See kd04.')),
+        check((t) => (cv(t, 'cv1').whySky = 'Saturn meets your rising sign. See kd04.')),
         'stretches.cv1.whySky'
       )
     ).toEqual(['marker'])
@@ -362,6 +371,93 @@ describe('field rules', () => {
     })
     expect(kinds(c, 'stretches.cv3.title')).toEqual(['missing'])
     expect(kinds(c, 'carry.chips')).toEqual(['chips'])
+  })
+})
+
+describe('ref identity (text attached to the wrong ref)', () => {
+  const FIELDS = ['title', 'line', 'whySaju', 'whySky'] as const
+  const failedRefs = (c: ReturnType<typeof checkYearCalendarText>) =>
+    [
+      ...new Set(c.problems.filter((p) => p.kind === 'mismatch').map((p) => p.path.split('.')[1])),
+    ].sort()
+
+  it('two day cards swapped (kd04 ↔ kd10) → both cards fail as a whole and fall back', () => {
+    const t = clone(A_WRITER)
+    const i = t.days.findIndex((d) => d.ref === 'kd04')
+    const j = t.days.findIndex((d) => d.ref === 'kd10')
+    const [a, b] = [t.days[i], t.days[j]]
+    t.days[i] = { ...b, ref: 'kd04' }
+    t.days[j] = { ...a, ref: 'kd10' }
+    const c = checkYearCalendarText(t, CAL.A, 'en')
+    expect(failedRefs(c)).toEqual(['kd04', 'kd10'])
+    for (const ref of ['kd04', 'kd10'])
+      for (const f of FIELDS) expect(c.failedPaths).toContain(`days.${ref}.${f}`)
+    const { text } = applyYearCalendarFallbacks(t, CAL.A, 'en', undefined, c)
+    const tpl = templateYearCalendarText(CAL.A, 'en')
+    // Feb 13 (top-3) no longer reads "Your work, in full view" over Saturn/rising-sign tags
+    const kd04 = text.days.find((d) => d.ref === 'kd04')!
+    expect(kd04).toEqual(tpl.days.find((d) => d.ref === 'kd04'))
+    expect(kd04.title).not.toMatch(/work/i)
+    expect(checkYearCalendarText(text, CAL.A, 'en').problems).toEqual([])
+  })
+
+  it('day texts shifted by one ref → the fixed-kind cards (new year, Lunar New Year) are caught', () => {
+    const t = clone(A_WRITER)
+    const texts = t.days.map(({ ref: _r, ...rest }) => rest)
+    // 각 ref 가 바로 앞 ref 의 글을 받는다(첫 카드는 마지막 카드 = 해 끝의 글).
+    t.days = t.days.map((d, i) => ({
+      ref: d.ref,
+      ...texts[(i - 1 + texts.length) % texts.length],
+    }))
+    const c = checkYearCalendarText(t, CAL.A, 'en')
+    const bad = failedRefs(c)
+    // Feb 3 "The Fire Goat year ends", Feb 6 "Your Korean new year", Feb 13 "Lunar New Year" …
+    for (const ref of ['kd01', 'kd02', 'kd04', 'kd05', 'kd06', 'end']) expect(bad).toContain(ref)
+    // 다시 쓰게 할 만큼 걸린다(RETRY_FAILED_FIELDS = 4).
+    expect(c.failedPaths.length).toBeGreaterThanOrEqual(4)
+    const { text } = applyYearCalendarFallbacks(t, CAL.A, 'en', undefined, c)
+    expect(text.days.find((d) => d.ref === 'kd01')!.title).toBe('Your Korean new year')
+    expect(text.days.find((d) => d.ref === 'kd02')!.title).toBe('Lunar New Year')
+    expect(text.days.find((d) => d.ref === 'kd04')!.title).not.toMatch(/lunar/i)
+  })
+
+  it('stretch texts swapped (cv4 ↔ cv5, both Jupiter) → caught by the touched point and the saju month', () => {
+    const t = clone(A_WRITER)
+    const i = t.stretches.findIndex((s) => s.ref === 'cv4')
+    const j = t.stretches.findIndex((s) => s.ref === 'cv5')
+    const [a, b] = [t.stretches[i], t.stretches[j]]
+    t.stretches[i] = { ...b, ref: 'cv4' }
+    t.stretches[j] = { ...a, ref: 'cv5' }
+    const c = checkYearCalendarText(t, CAL.A, 'en')
+    expect(failedRefs(c)).toEqual(['cv4', 'cv5'])
+    expect(c.failedPaths).toContain('stretches.cv4.do')
+  })
+
+  it('a birthday title on an eclipse card, a wrong month animal, a wrong planet', () => {
+    const t = clone(A_WRITER)
+    t.days.find((d) => d.ref === 'kd11')!.title = 'Your birthday'
+    t.days.find((d) => d.ref === 'kd07')!.whySaju = 'The Wood Rabbit month teams up with you.'
+    t.stretches.find((s) => s.ref === 'cv1')!.whySky = 'Uranus sits on your Jupiter.'
+    const c = checkYearCalendarText(t, CAL.A, 'en')
+    expect(failedRefs(c)).toEqual(['cv1', 'kd07', 'kd11'])
+  })
+
+  it('the hand-written A and every template pass (no false alarms)', () => {
+    expect(failedRefs(checkYearCalendarText(A_WRITER, CAL.A, 'en'))).toEqual([])
+    for (const p of ['A', 'B', 'C'] as const)
+      for (const lang of ['en', 'ko'] as const) {
+        const t = templateYearCalendarText(CAL[p], lang)
+        expect(failedRefs(checkYearCalendarText(t, CAL[p], lang))).toEqual([])
+      }
+  })
+
+  it('duplicate carry chip labels are rejected', () => {
+    const t = clone(A_WRITER)
+    t.carry.chips = [
+      { label: 'Push & pull', refs: ['cv3'] },
+      { label: 'Push & pull', refs: ['cv5'] },
+    ]
+    expect(kinds(checkYearCalendarText(t, CAL.A, 'en'), 'carry.chips')).toEqual(['chips'])
   })
 })
 

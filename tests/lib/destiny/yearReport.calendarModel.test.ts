@@ -8,6 +8,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   buildYearCalendar,
+  isMoonGuess,
+  skySpreadOf,
   calClock,
   calDate,
   calRange,
@@ -160,19 +162,31 @@ describe('buildYearCalendar — A (Chicago, born 2:20 PM)', () => {
 describe('buildYearCalendar — B (Los Angeles, birth time unknown)', () => {
   const c = cal('B')
 
-  it('stretches, tones, top3 May 7 / Jul 21 / Sep 26', () => {
+  it('stretches, tones, top3 Apr 9 / May 7 / Jul 21 (the Moon guess is never circled)', () => {
     expect(stretchLine(c)).toEqual([
       'cv1 mixed people 2027-04-04..2027-05-04 @2027-04-09',
       'cv2 clear people 2027-05-05..2027-06-04 @2027-05-07',
       'cv3 mixed work 2027-07-07..2027-08-04 @2027-07-21',
-      'cv4 clear home 2027-09-07..2027-10-07 @2027-09-26',
+      // Saturn × 정오 차트의 달 — 같은 결이어도 'clear' 로 부르지 않는다(달 자리를 대강만 안다).
+      'cv4 mixed home 2027-09-07..2027-10-07 @2027-09-26',
     ])
+    const cv4 = c.stretches.find((s) => s.ref === 'cv4')!
+    expect(cv4.sameTexture).toBe(true)
+    expect(cv4.sky).toMatchObject({ target: 'Moon', approx: true })
+    expect(isMoonGuess(cv4.sky)).toBe(true)
+    expect(cv4.whyTone.en).toMatch(/only know your Moon roughly/)
+    expect(skySpreadOf(cv4.sky)).toBe('moon')
+    expect(skySpreadOf(c.stretches.find((s) => s.ref === 'cv1')!.sky)).toBe('weeks')
+    const eclipse = c.days.find((d) => d.kind === 'eclipse' && d.sky.some((p) => p.approx))
+    if (eclipse) expect(skySpreadOf(eclipse.sky.find((p) => p.approx)!)).toBe('eclipseContact')
+    expect(c.unknown?.tail.en).toMatch(/weeks or months when they involve your Moon/)
+    expect(c.unknown?.tail.en).toMatch(/Eclipse dates themselves never move/)
     expect(callLine(c)).toEqual([
       'dv1 split 2027-06-05..2027-07-06',
       'dv2 split 2028-01-05..2028-02-02',
     ])
-    expect(c.top3).toEqual(['cv2', 'cv3', 'cv4'])
-    expect(top3Dates(c)).toEqual(['2027-05-07', '2027-07-21', '2027-09-26'])
+    expect(c.top3).toEqual(['cv1', 'cv2', 'cv3'])
+    expect(top3Dates(c)).toEqual(['2027-04-09', '2027-05-07', '2027-07-21'])
   })
 
   it('marked days, counts, Pacific clocks', () => {
@@ -191,8 +205,8 @@ describe('buildYearCalendar — B (Los Angeles, birth time unknown)', () => {
     ])
     expect(c.counts).toEqual({
       stretches: 4,
-      clear: 2,
-      mixed: 2,
+      clear: 1,
+      mixed: 3,
       calls: 2,
       days: 11,
       daysInFiles: 11,

@@ -169,6 +169,32 @@ describe('formatYearCalendarForWriter', () => {
     expect(formatYearCalendarForWriter(calOf('A'), 'en')).not.toContain('CANNOT SEE')
   })
 
+  it('each card tells only its own ref: month animal + planet in the whys, fixed-day names, the signature name copied', () => {
+    expect(EN).toContain('Each card tells only its own ref')
+    expect(EN).toMatch(/whySaju names that ref's saju month/)
+    expect(EN).toMatch(/no "birthday" on an eclipse card/)
+    expect(KO).toContain('카드마다 제 ref 의 이야기만')
+    for (const p of ['A', 'B', 'C'] as const) {
+      const en = formatYearCalendarForWriter(calOf(p), 'en')
+      expect(en).toMatch(/- label \(copy it exactly, the preview shows the same name\): \S/)
+    }
+  })
+
+  it('B (no birth time): how far each date can move is in the brief and in the rules', () => {
+    const en = formatYearCalendarForWriter(calOf('B'), 'en')
+    const cv4 = en.split('\n').find((l) => l.startsWith('- cv4 |'))!
+    expect(cv4).toMatch(/^- cv4 \| mixed/)
+    expect(cv4).toContain('Moon spot unknown: a maybe')
+    expect(cv4).not.toContain('top3')
+    expect(en.split('\n').find((l) => l.startsWith('- cv1 |'))).toContain('can move a week or more')
+    expect(EN).toMatch(/with the Moon, "weeks or months"/)
+    expect(KO).toMatch(/몇 주에서 몇 달/)
+    // 시각을 아는 A 에는 그런 표시가 없다
+    expect(formatYearCalendarForWriter(calOf('A'), 'en')).not.toMatch(
+      /can move a week|Moon spot unknown/
+    )
+  })
+
   it('the solar-return clock is offered only on the birthday card', () => {
     const en = formatYearCalendarForWriter(calOf('A'), 'en')
     const blocks = en.split('\n- ').filter((b) => b.includes('2:17 PM'))

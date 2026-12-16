@@ -19,7 +19,10 @@ export default function YourCallCard({ yc, lang }: { yc: ViewYourCall; lang: Vie
       </h3>
       <ul className={styles.stCalls}>
         {yc.spans.map((c) => (
-          <li key={c.ref}>{c.rangeLabel}</li>
+          <li key={c.ref}>
+            <b>{c.rangeLabel}</b>
+            <span className={styles.callPull}>{c.pulls}</span>
+          </li>
         ))}
       </ul>
       <p className={styles.stLine}>{yc.line}</p>

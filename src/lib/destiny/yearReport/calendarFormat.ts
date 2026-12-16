@@ -13,10 +13,13 @@ import {
   calClock,
   calDate,
   calRange,
+  skySpreadOf,
   type Bi,
   type CalLang,
+  type CalSkyPoint,
   type YearCalendar,
 } from './calendarModel'
+import { signatureLabel } from './calendarTemplates'
 import { yearCalendarAllowed } from './validate'
 
 const HANJA_RUN = /[㐀-䶿一-鿿豈-﫿]+\s*/g
@@ -44,6 +47,20 @@ export function formatYearCalendarForWriter(cal: YearCalendar, lang: CalLang): s
   const clocks = (xs: string[]) => xs.map((c) => calClock(c, lang)).join(', ')
   const allowed = (path: string) => yearCalendarAllowed(cal, path)
   const area = (a: Area) => `${a} (${AREA_PLAIN[a][lang]})`
+  /** 출생 시각 미상 점 — 날짜가 얼마나 움직이는지(글의 단서 문장이 이 폭을 따른다). */
+  const spread = (p: CalSkyPoint | null) => {
+    const w = skySpreadOf(p)
+    if (!w) return ''
+    if (w === 'eclipseContact')
+      return ko
+        ? ' | 식 날짜는 그대로, 내 점에 닿는지만 불확실'
+        : ' | eclipse date is fixed, only the contact is uncertain'
+    if (w === 'moon')
+      return ko
+        ? ' | 달 자리 미상: "아마도", 날짜가 몇 주~몇 달 움직일 수 있음, 동그라미 치라고 하지 않는다'
+        : ' | Moon spot unknown: a maybe, the date can move by weeks or months, never say to circle it'
+    return ko ? ' | 날짜가 한 주 이상 움직일 수 있음' : ' | the date can move a week or more'
+  }
   const k = cal.clocks
   const out: string[] = []
 
@@ -93,7 +110,7 @@ export function formatYearCalendarForWriter(cal: YearCalendar, lang: CalLang): s
   for (const s of cal.stretches) {
     const a = allowed(`stretches.${s.ref}.line`)
     out.push(
-      `- ${s.ref} | ${s.tone}${s.tone === 'mixed' ? (s.sameTexture === false ? (ko ? ' (반대 결)' : ' (opposite pulls)') : ko ? ' (비교 안 됨)' : ' (not comparable)') : ''} | ${area(s.area)} | ${calRange(s.from, s.to, lang, Y)} | ${ko ? '정점' : 'peak'} ${d(s.anchor)}${s.around ? (ko ? ' 무렵' : ' (around)') : ''}${s.peakRef ? ` (${s.peakRef})` : ''}${cal.top3.includes(s.ref) ? ' | top3' : ''}`,
+      `- ${s.ref} | ${s.tone}${s.tone === 'mixed' ? (s.sameTexture === false ? (ko ? ' (반대 결)' : ' (opposite pulls)') : ko ? ' (비교 안 됨)' : ' (not comparable)') : ''} | ${area(s.area)} | ${calRange(s.from, s.to, lang, Y)} | ${ko ? '정점' : 'peak'} ${d(s.anchor)}${s.around ? (ko ? ' 무렵' : ' (around)') : ''}${s.peakRef ? ` (${s.peakRef})` : ''}${cal.top3.includes(s.ref) ? ' | top3' : ''}${spread(s.sky)}`,
       `  saju: ${tags(s.tags.saju, lang)}`,
       `  sky: ${tags(s.tags.sky, lang)}`,
       `  ${ko ? '쓸 수 있는 날짜' : 'dates you may write'}: ${list(a.dates)}`
@@ -125,7 +142,7 @@ export function formatYearCalendarForWriter(cal: YearCalendar, lang: CalLang): s
     const birthdayClock =
       day.kind === 'birthday' && k.solarReturn ? calClock(k.solarReturn.time, lang) : null
     out.push(
-      `- ${day.ref} | ${day.kind} | ${d(day.date)}${time}${day.koreaDate ? (ko ? ` (한국 ${d(day.koreaDate)})` : ` (Korea: ${d(day.koreaDate)})`) : ''}${day.alsoDate && day.alsoDate !== day.date ? (ko ? ` | 한국 설날 ${d(day.alsoDate)}` : ` | Korea's Seollal ${d(day.alsoDate)}`) : ''}${day.stretchRef ? ` | in ${day.stretchRef} (${day.tone})` : ''}${day.around ? (ko ? ' | 무렵' : ' | around') : ''}${day.top3 ? ' | top3' : ''}`,
+      `- ${day.ref} | ${day.kind} | ${d(day.date)}${time}${day.koreaDate ? (ko ? ` (한국 ${d(day.koreaDate)})` : ` (Korea: ${d(day.koreaDate)})`) : ''}${day.alsoDate && day.alsoDate !== day.date ? (ko ? ` | 한국 설날 ${d(day.alsoDate)}` : ` | Korea's Seollal ${d(day.alsoDate)}`) : ''}${day.stretchRef ? ` | in ${day.stretchRef} (${day.tone})` : ''}${day.around ? (ko ? ' | 무렵' : ' | around') : ''}${day.top3 ? ' | top3' : ''}${spread(day.sky.find((p) => p.approx) ?? null)}`,
       `  saju: ${tags(day.tags.saju, lang) || '-'}`,
       `  sky: ${tags(day.tags.sky, lang) || '-'}`,
       `  ${ko ? '쓸 수 있는 날짜' : 'dates you may write'}: ${list(a.dates)}${birthdayClock ? (ko ? ` | 이 카드에서만 쓸 수 있는 시각: ${birthdayClock}` : ` | clock you may write on this card only: ${birthdayClock}`) : ''}`
@@ -151,6 +168,9 @@ export function formatYearCalendarForWriter(cal: YearCalendar, lang: CalLang): s
   const sg = cal.signature
   out.push('', ko ? '# 서명' : '# SIGNATURE')
   out.push(
+    ko
+      ? `- label(그대로 옮겨 쓴다 — 미리보기와 같은 이름): ${signatureLabel(cal, lang)}`
+      : `- label (copy it exactly, the preview shows the same name): ${signatureLabel(cal, lang)}`,
     `- ${ko ? '그림' : 'image'}: ${sg.saju.dayMaster.image ?? '-'} (${sg.saju.dayMaster.yinYang ?? '-'} ${sg.saju.dayMaster.element ?? '-'})`,
     `- saju: ${sg.saju.dominant ?? '-'}; ${tags(sg.tags, lang)}`,
     `- sky: ${sg.sky?.dominant ?? '-'}; shared: ${sg.shared ?? '-'}`,

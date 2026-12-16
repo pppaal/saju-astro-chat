@@ -14,6 +14,7 @@
 import type { Area } from './areas'
 import {
   AREA_LABEL,
+  AREA_PLAIN,
   calClock,
   calDate,
   type CalCall,
@@ -23,7 +24,7 @@ import {
   type CalStretch,
   type YearCalendar,
 } from './calendarModel'
-import { templateDay, templateYearCalendarText } from './calendarTemplates'
+import { signatureLabel, templateDay, templateYearCalendarText } from './calendarTemplates'
 import { icsDate, icsUtc, type IcsEvent } from './ics'
 import type { YearCalendarText } from './reportSchema'
 import { yearCalendarMainSize } from './validate'
@@ -117,6 +118,24 @@ const PILL_LONG = {
   mixed: { ko: '섞인 구간 · 천천히', en: 'Mixed stretch · go gently' },
 } as const
 const CALL_SPAN_TITLE = { ko: '내가 정하는 구간', en: 'Your-call stretch' } as const
+
+/** your call 한 구간의 두 당김 — "사주는 X, 별은 Y" 를 쉬운 말로(엔진 kind · 영역에서). */
+export function callPulls(c: Pick<CalCall, 'kind' | 'sajuArea' | 'skyArea'>, lang: L): string {
+  const a = (x: CalCall['sajuArea']) => (x ? AREA_PLAIN[x][lang] : null)
+  const saju = a(c.sajuArea)
+  const sky = a(c.skyArea)
+  if (c.kind === 'skyQuiet')
+    return lang === 'ko'
+      ? `사주는 ${saju ? `${saju} 쪽으로 ` : ''}바쁘고, 별은 조용해요.`
+      : `Saju is busy${saju ? ` with ${saju}` : ''}, and your stars are quiet.`
+  if (c.kind === 'sajuCalm')
+    return lang === 'ko'
+      ? `별은 ${sky ? `${sky} 쪽으로 ` : ''}바쁘고, 사주는 잔잔해요.`
+      : `Your stars are busy${sky ? ` with ${sky}` : ''}, and saju is calm.`
+  return lang === 'ko'
+    ? `사주는 ${saju ?? '한쪽'}, 별은 ${sky ?? '다른 쪽'}을 가리켜요.`
+    : `Saju points at ${saju ?? 'one part of life'}, your stars at ${sky ?? 'another'}.`
+}
 const WHY_TONE_LABEL = {
   clear: { ko: '왜 "또렷"인가요', en: 'Why “clear”' },
   mixed: { ko: '왜 "섞임"인가요', en: 'Why “mixed”' },
@@ -471,7 +490,7 @@ function shareOf(
   return {
     header: pick(lang, `DESTINYPAL · 나의 ${cal.targetYear}`, `DESTINYPAL · MY ${cal.targetYear}`),
     seal,
-    label: text.signature.label,
+    label: signatureLabel(cal, lang),
     sub: cal.share.sub[lang],
     count: cal.share.count[lang],
     line: text.shareLine,
@@ -550,6 +569,7 @@ export function buildYearCalendarView({
             from: c.from,
             to: c.to,
             rangeLabel: rangeLabel(c.from, c.to, lang, Y),
+            pulls: callPulls(c, lang),
             ics: callIcs(c, yc, ics),
           })),
         }
@@ -566,6 +586,8 @@ export function buildYearCalendarView({
       pill: s.pillShort,
       title: s.title,
       do: s.do,
+      note: null,
+      fromLabel: calDate(s.from, lang, Y),
       toLabel: calDate(s.to, lang, Y),
     })),
     ...cal.calls.map((c) => ({
@@ -578,6 +600,8 @@ export function buildYearCalendarView({
       pill: PILL.call[lang],
       title: CALL_SPAN_TITLE[lang],
       do: yourCall?.do ?? '',
+      note: callPulls(c, lang),
+      fromLabel: calDate(c.from, lang, Y),
       toLabel: calDate(c.to, lang, Y),
     })),
   ].sort((a, b) => a.from.localeCompare(b.from))
@@ -699,7 +723,7 @@ export function buildYearCalendarView({
         }
       : null,
     signature: {
-      label: text.signature.label,
+      label: signatureLabel(cal, lang),
       line: text.signature.line,
       extra: text.signature.extra ?? null,
       why: text.signature.why,
@@ -741,6 +765,42 @@ export function pickYearCalendarIcs(
 
 // ── 미리보기 ──
 
+/** 미리보기의 '볼 수 없는 것' 한 줄에 쓰는 짧은 이름(엔진 목록 키 → 쉬운 말). */
+const UNKNOWN_SHORT: Record<string, { ko: string; en: string }> = {
+  hourPillar: { ko: '태어난 시의 기둥', en: 'your hour column' },
+  ascendant: { ko: '상승궁', en: 'your rising sign' },
+  mc: { ko: '차트 꼭대기', en: 'the top of your chart' },
+  houses: { ko: '12 하우스', en: 'the 12 houses' },
+  profection: { ko: '"올해의 주제"', en: "astrology's year theme" },
+  solarReturnMoment: { ko: '생일의 정확한 순간', en: 'your exact birthday minute' },
+  moonExact: { ko: '달의 정확한 위치', en: "your Moon's exact spot" },
+  dayPillarCertain: { ko: '일주가 바뀌는지', en: 'whether your day column shifts' },
+  luckCycle: { ko: '10년 단위 대운', en: 'your 10-year luck cycle' },
+  sky: { ko: '출생 차트', en: 'your birth chart' },
+}
+
+/** 사기 전에 보이는 정직한 한계 한 줄 — 리포트의 '볼 수 없는 것'과 같은 엔진 목록. */
+function previewUnknown(cal: YearCalendar, lang: L): YearPreviewView['unknown'] {
+  const u = cal.unknown
+  if (!u) return null
+  const names = u.items.map((x) => UNKNOWN_SHORT[x.key]?.[lang]).filter((x): x is string => !!x)
+  if (!names.length) return null
+  const timeless = u.items.some((x) => x.key === 'hourPillar')
+  const list =
+    lang === 'ko'
+      ? names.join(', ')
+      : names.length === 1
+        ? names[0]
+        : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+  return {
+    title: u.title[lang],
+    line:
+      lang === 'ko'
+        ? `${list}.${timeless ? ' 그래서 몇몇 날짜는 "무렵"이고 몇 주까지 움직일 수 있어요. 달이 걸린 구간에는 동그라미를 치지 않아요.' : ''}`
+        : `${list}.${timeless ? ' So some dates say "around" and can move by weeks, and stretches that hang on your Moon are never circled.' : ''}`,
+  }
+}
+
 /** /2027 무료 미리보기 — 엔진 달력 + 템플릿 글(모델 호출 없음). */
 export function buildYearPreviewView(cal: YearCalendar, lang: L): YearPreviewView {
   const Y = cal.targetYear
@@ -768,19 +828,30 @@ export function buildYearPreviewView(cal: YearCalendar, lang: L): YearPreviewVie
     ticks.push(lang === 'ko' ? `${mo}월` : MON_EN[mo - 1])
   }
 
-  const freeTone = (date: string, tone: ViewTone | null): CellTone | null => {
-    if (!tone || tone === 'call') return null
-    const s = cal.stretches.find((x) => x.from <= date && date <= x.to)
-    if (!s) return null
-    return first && s.ref === first.ref ? s.tone : 'lockd'
-  }
-  const lockedMonth = (m: CalMonth, i: number): ViewMonth => ({
+  /**
+   * 첫 구간(무료)은 제 결로, 나머지는 회색('lockd'). 잠긴 벽(showFree false)에서는 첫 구간을 칠하지
+   * 않는다 — 벽의 회색이 "열면 볼 수 있는 구간"만 뜻하게(첫 구간은 위 카드 · 2월 달력에 있다).
+   */
+  const toneFor =
+    (showFree: boolean) =>
+    (date: string, tone: ViewTone | null): CellTone | null => {
+      if (!tone || tone === 'call') return null
+      const s = cal.stretches.find((x) => x.from <= date && date <= x.to)
+      if (!s) return null
+      if (first && s.ref === first.ref) return showFree ? s.tone : null
+      return 'lockd'
+    }
+  const lockedMonth = (m: CalMonth, i: number, showFree = true): ViewMonth => ({
     ...monthShell(
       cal,
       m,
       i,
       lang,
-      cellsOf(cal, m, lang, freeTone, { marks: 'turns', refs: false, titleOf: () => null })
+      cellsOf(cal, m, lang, toneFor(showFree), {
+        marks: 'turns',
+        refs: false,
+        titleOf: () => null,
+      })
     ),
     line: '',
     try: '',
@@ -819,10 +890,17 @@ export function buildYearPreviewView(cal: YearCalendar, lang: L): YearPreviewVie
     feb: febIdx >= 0 ? lockedMonth(cal.months[febIdx], febIdx) : null,
     first: firstView,
     days,
+    // 사주 해 열두 달 전부(2월 ~ 다음 1월) — 잠긴 구간이 어느 달에 있든 회색 칠이 보인다.
+    // 마지막 구간이 다음 2월(입춘 전)까지 가면 그 달도 넣는다.
     locked: cal.months
       .map((m, i) => ({ m, i }))
-      .filter(({ i }) => i >= Math.max(1, febIdx) && i < Math.max(1, febIdx) + 8)
-      .map(({ m, i }) => lockedMonth(m, i)),
+      .filter(
+        ({ m, i }) =>
+          i >= Math.max(1, febIdx) &&
+          (i < Math.max(1, febIdx) + 12 || cal.stretches.some((s) => s.to >= `${m.key}-01`))
+      )
+      .map(({ m, i }) => lockedMonth(m, i, false)),
+    unknown: previewUnknown(cal, lang),
     counts: {
       more: Math.max(0, cal.counts.stretches - 1),
       calls: cal.counts.calls,

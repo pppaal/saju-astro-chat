@@ -19,8 +19,8 @@ export default function CarryCard({
       <h2 id="yr-carry">{carry.line}</h2>
       {carry.chips.length ? (
         <ol>
-          {carry.chips.map((c) => (
-            <li key={c.label}>
+          {carry.chips.map((c, i) => (
+            <li key={`${i}-${c.label}`}>
               <b>{c.label}</b>
               <span className={styles[c.tone]}>{c.range}</span>
             </li>

@@ -8,8 +8,11 @@
  *
  * 규칙(설계 시안 tools/build.py 의 model() 을 옮김):
  *  - 구간(stretch) = 수렴 하나. sameTexture === true 일 때만 'clear', 나머지는 'mixed'.
+ *    출생 시각 미상이라 달 자리를 대강만 아는 접촉(달 '~')은 sameTexture 와 상관없이 'mixed' —
+ *    날짜가 몇 주~몇 달 움직이거나 해 안에 없을 수도 있어서 '같은 쪽'이라고 말하지 않는다.
  *  - your call = 분기(skyQuiet · sajuCalm · split). 쉬는 때라 부르지 않는다.
  *  - 동그라미 칠 날 셋 = sameTexture yes 먼저, 그다음 점수, 정점이 있는 구간 상위 3개, 날짜 순.
+ *    달 '~' 접촉 구간은 동그라미 후보에서 뺀다(셋보다 적을 수 있다).
  *  - 표시할 날 = 두 체계가 겹치는 날(수렴 정점) · 입춘 · 음력설 · 생일(솔라 리턴) · 식 · 해 끝.
  *    많아야 14개(식은 일식 → 월식, 개기 → 부분 → 반영 순으로 채운다), 10개보다 적으면 개인
  *    접촉의 정확한 날로 빈 달부터 채운다. 수성 역행은 표시하지 않는다.
@@ -444,6 +447,10 @@ const TONE_WHY = {
     '둘 다 같은 삶의 쪽에 닿지만, 같은 방향인지는 분명하지 않아요.',
     'Both land on the same part of life, but not clearly in the same direction.'
   ),
+  moonGuess: bi(
+    '출생 시각 없이는 달의 자리를 대강만 알아서, 이 구간은 "아마도"예요. 날짜가 몇 주에서 몇 달까지 움직일 수 있어요.',
+    'Without a birth time we only know your Moon roughly, so this stretch is a maybe. Its dates could move by weeks or months.'
+  ),
 }
 
 // ── 날짜 · 시각 ──
@@ -576,6 +583,24 @@ const skyPoint = (ev: SkyEvent): CalSkyPoint => ({
   approx: ev.approx,
 })
 
+/**
+ * 출생 시각 미상 점이 날짜를 얼마나 흔드는가(null = 정확한 점).
+ *  - 'eclipseContact': 식 날짜는 그대로, 내 점에 얼마나 가까이 닿는지만 불확실.
+ *  - 'moon': 달은 하루 ~13° — 느린 트랜짓과의 날짜가 몇 주~몇 달 움직이거나 해 밖으로 나간다.
+ *  - 'weeks': 해 · 수성 · 금성 · 화성(하루 ≥0.5°) — 느린 트랜짓 날짜가 한 주 이상 움직인다.
+ */
+export type SkySpread = 'eclipseContact' | 'moon' | 'weeks'
+export function skySpreadOf(
+  p: Pick<CalSkyPoint, 'kind' | 'target' | 'approx'> | null | undefined
+): SkySpread | null {
+  if (!p?.approx) return null
+  if (p.kind === 'eclipse') return 'eclipseContact'
+  return p.target === 'Moon' ? 'moon' : 'weeks'
+}
+/** 달 자리를 대강만 아는 접촉 — 'clear' 로 부르지도, 동그라미 치지도 않는다. */
+export const isMoonGuess = (p: Pick<CalSkyPoint, 'target' | 'approx'> | null | undefined) =>
+  !!p?.approx && p.target === 'Moon'
+
 const sajuTouch = (t: Touch): CalSajuTouch => ({ palace: t.pillar, texture: t.texture })
 
 function exactTag(date: Ymd, around: boolean, retro: boolean, baseYear: number): Bi {
@@ -671,6 +696,12 @@ function pickMarkedDays(c: CrossTimeline, events: Map<string, SkyEvent>): KeyDat
 
 // ── 시간 미상 목록 ──
 
+/** 마지막 한글 글자에 받침이 있나(조사 이/가). */
+const hasBatchim = (w: string) => {
+  const code = w.trim().slice(-1).charCodeAt(0) - 0xac00
+  return code >= 0 && code <= 11171 && code % 28 !== 0
+}
+
 function unknownOf(c: CrossTimeline, f: YearCalendarFacts): CalUnknown | null {
   const lost = c.lost
   if (!lost.length) return null
@@ -748,8 +779,8 @@ function unknownOf(c: CrossTimeline, f: YearCalendarFacts): CalUnknown | null {
         items.push({
           key: k,
           text: bi(
-            '달의 정확한 위치. 달이 걸린 날짜는 "무렵"으로 적었어요.',
-            'Your Moon\'s exact spot. Dates that involve your Moon say "around".'
+            '달의 정확한 위치. 달이 걸린 날짜는 "무렵"으로 적었어요. 몇 주에서 몇 달까지 움직일 수 있어서 동그라미를 치지 않았어요.',
+            'Your Moon\'s exact spot. Dates that involve your Moon say "around". They could move by weeks or months, so none of them is circled.'
           ),
           tags: [],
         })
@@ -778,7 +809,7 @@ function unknownOf(c: CrossTimeline, f: YearCalendarFacts): CalUnknown | null {
         items.push({
           key: k,
           text: bi(
-            `태어난 시각이 ${when.ko}이면 일주가 ${n.name.ko} 대신 ${a.name.ko}가 돼요.`,
+            `태어난 시각이 ${when.ko}이면 일주가 ${n.name.ko} 대신 ${a.name.ko}${hasBatchim(a.name.ko) ? '이' : '가'} 돼요.`,
             `Your day column, if you were born ${when.en}: it would be ${a.name.en} instead of ${n.name.en}.`
           ),
           tags: [alt.alt, alt.noon],
@@ -815,8 +846,8 @@ function unknownOf(c: CrossTimeline, f: YearCalendarFacts): CalUnknown | null {
     items,
     tail: timeless
       ? bi(
-          '이 페이지는 아는 것만으로 읽었어요. "무렵"이라고 적힌 날짜는 며칠 앞뒤일 수 있어요.',
-          'Everything on this page uses only what we know. Dates marked "around" can be a few days either way.'
+          '이 페이지는 아는 것만으로 읽었어요. "무렵"이라고 적힌 날짜는 며칠 어긋날 수 있고, 빠른 행성(해 · 수성 · 금성 · 화성)이 걸리면 한 주 이상, 달이 걸리면 몇 주에서 몇 달까지 움직일 수 있어요. 식 날짜 자체는 바뀌지 않아요.',
+          'Everything on this page uses only what we know. Dates marked "around" can be a few days off, a week or more when they involve your Sun, Mercury, Venus or Mars, and weeks or months when they involve your Moon. Eclipse dates themselves never move.'
         )
       : bi('그 밖의 내용은 그대로예요.', 'Everything else on this page is unaffected.'),
   }
@@ -892,7 +923,8 @@ export function buildYearCalendar(
     const ev = events.get(cv.sky.eventId)
     const ex = ev ? exactOn(ev, cv.anchorDate) : undefined
     const sm = sajuMonthOf(cv.saju.month)
-    const tone: StretchTone = cv.sameTexture === true ? 'clear' : 'mixed'
+    const moonGuess = isMoonGuess(ev)
+    const tone: StretchTone = cv.sameTexture === true && !moonGuess ? 'clear' : 'mixed'
     return {
       ref: cv.id,
       tone,
@@ -916,9 +948,11 @@ export function buildYearCalendar(
       whyTone:
         tone === 'clear'
           ? TONE_WHY.clear
-          : cv.sameTexture === false
-            ? TONE_WHY.mixedNo
-            : TONE_WHY.mixedNa,
+          : moonGuess
+            ? TONE_WHY.moonGuess
+            : cv.sameTexture === false
+              ? TONE_WHY.mixedNo
+              : TONE_WHY.mixedNa,
       sajuTouches: cv.saju.touches.map(sajuTouch),
       sky: ev ? skyPoint(ev) : null,
       dates: uniqDates([
@@ -981,10 +1015,10 @@ export function buildYearCalendar(
 
   // ── 동그라미 칠 날 셋 ──
   const ranked = [...stretches]
-    .filter((s) => s.peakRef)
+    .filter((s) => s.peakRef && !isMoonGuess(s.sky))
     .sort(
       (a, b) =>
-        Number(b.sameTexture === true) - Number(a.sameTexture === true) ||
+        Number(b.tone === 'clear') - Number(a.tone === 'clear') ||
         b.score - a.score ||
         a.from.localeCompare(b.from)
     )

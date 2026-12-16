@@ -33,7 +33,7 @@ status: living
 | `POST /api/year-report`               | 구매 + 생성(SSE). 돈 흐름은 아래.                                                            |
 | `/year-report/[id]`                   | 산 리포트. v3 면 `YearCalendarReport`, 예전 v2 · v1 저장본은 예전 화면.                      |
 | `GET /api/year-report/[id]/ics?ref=…` | 달력 파일. `ref` = 엔진 ref 하나(`kdNN` · `end` · `cvN` · `dvN`) 또는 `all`. 주인만.         |
-| `POST /api/year-report/[id]/share`    | 공유 링크(`SharedResult`) — 제목 + 엔진 사실 요약만, 모델 글 · 출생 값 없음.                 |
+| `POST /api/year-report/[id]/share`    | 공유 링크(`SharedResult`) — 제목 + 엔진 사실 요약만, 모델 글 · 출생 값 · 시각 없음.          |
 | `GET /api/cron/year-report-settle`    | 생성 도중 죽은 시도 정리(실패 + 1회 환불). 하루 네 번.                                       |
 | `GET /api/admin/year-report`          | 운영 지표(ET 날짜별 생성 · 완성 · 환불 건수). 어드민 전용.                                   |
 
@@ -45,6 +45,22 @@ status: living
 생성. 차감 뒤 어떤 실패든 `refundCreditsOnce`(키 = 행 id) 한 번 + 행 failed + claim release.
 리포트 하나에 과금은 한 번뿐이다. 원칙은 [`credits.md`](credits.md).
 
+차감이 실제로 됐는지 모르는 틈은 원장(`CreditTransaction` CONSUME, `metadata.activityRef` = 행 id)을
+읽어서 닫는다(읽기만 — 크레딧 코드는 그대로):
+
+- `consumeCredits` 가 던지면: 원장에 차감이 있으면 1회 환불 + 행 failed(`charge_error`), 없으면 행 삭제,
+  원장을 못 읽으면 행을 pending 으로 두고 정리 크론에 맡긴다. 어느 쪽이든 claim release + 503.
+- `markGenerating` 이 false 를 돌려주면 던진 것과 같이 다뤄 1회 환불한다.
+- 정리 크론(`settleStaleYearReports`)은 15분 넘은 pending 행도 원장을 보고, 차감이 있으면 1회 환불한다
+  (`stale_pending`). 원장을 못 읽으면 다음 정리로 미룬다.
+- 다시 쓰기(rewrite)는 요청 예산(280초)에서 남은 시간만 쓴다. 30초도 안 남으면 다시 쓰지 않고 첫 글을
+  필드별 템플릿으로 고쳐 저장한다(함수가 300초에 죽어 환불이 15분 밀리는 일을 막는다).
+- 두 탭 이중 과금 막이(부분 유니크 인덱스 `YearReport_active_input_key`)는 `schema.prisma` 에 없어
+  `prisma db push` 로 만든 DB 엔 빠진다. `scripts/prisma-schema-verify.js` 가 테이블이 있어도
+  `CREATE UNIQUE INDEX IF NOT EXISTS` 로 채운다(마이그레이션 · 스토어 · verify 의 DDL 은 테스트로 같게 묶음).
+- 첫 글이 JSON 이 아니고 다시 쓰기도 JSON 이 아니면 엔진 달력 + 전부 템플릿 글로 저장하고 과금은
+  유지한다(다시 쓰기 호출 자체가 실패하면 1회 환불). 템플릿만 남은 리포트도 환불할지는 오너 결정.
+
 ## 데이터
 
 - 엔진 달력: `buildYearCalendar(cross, facts, tz, now)` ([`calendarModel.ts`](../../src/lib/destiny/yearReport/calendarModel.ts)) —
@@ -55,6 +71,13 @@ status: living
   달력을 읽을 뿐 엔진 · 모델을 다시 돌리지 않는다.
 - 글 검사: [`validate.ts`](../../src/lib/destiny/yearReport/validate.ts) — 본문 필드는 쉬운 말(전문 용어는
   why 칸에만), 날짜는 그 ref 의 엔진 날짜만, 결 낱말 규칙, 길이 상한. 걸린 필드만 템플릿으로 바꾼다.
+  모양뿐 아니라 뜻도 본다(ref 정체성, `mismatch`): 고정된 날(새해 · 음력설 · 생일 · 식 · 해 끝)은 제
+  이름을 쓰고 다른 날 이름을 쓰지 않는다, whySky 는 그 ref 의 행성(또는 식)과 내 점을, whySaju 는 그 ref
+  의 사주 달 동물을 말한다. 글이 다른 ref 로 밀리거나 바뀌면 그 카드는 템플릿이 된다. 칩 이름 중복도 걸린다.
+- 서명 이름(그림 한 줄)은 엔진 것(`signatureLabel`) — 미리보기 · 리포트 · 공유 카드가 같은 이름이다.
+- 출생 시각을 모를 때: 달 자리를 대강만 아는 접촉(달 `~`)은 같은 결이어도 'mixed' 이고 동그라미 칠 날에서
+  빠진다. 날짜가 움직이는 폭을 점마다 적는다(`skySpreadOf`: 빠른 행성 한 주 이상, 달 몇 주~몇 달, 식은 날짜
+  그대로 · 닿는지만 불확실). `/2027` 미리보기도 사기 전에 '볼 수 없는 것'을 한 줄로 보여 준다.
 - 화면 모델: [`calendarView.ts`](../../src/lib/destiny/yearReport/calendarView.ts) — 컴포넌트
   (`src/components/yearReport/`)는 이 모델만 그린다.
 
@@ -76,4 +99,5 @@ status: living
 ## 남은 일
 
 - `/calendar` 에 산 사람의 리포트 날을 같은 한 줄로 표시(구현 계획 6단계 — 별도 브랜치).
+- 인덱스를 `schema.prisma` 에도 선언(Prisma `partialIndexes` 프리뷰) — `db push` DB 도 스스로 갖게.
 - 분석 이벤트(사용자 id 만: 읽은 섹션, Why 누름, ref 별 달력 추가, 공유 저장, 미리보기 → 구매).

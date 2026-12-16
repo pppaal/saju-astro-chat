@@ -174,8 +174,10 @@ describe('buildYearPreviewView (/2027 free preview)', () => {
       for (const m of pv.locked)
         for (const cell of m.cells) {
           if (!cell.tone) continue
+          // 벽의 회색은 잠긴 구간만 — 첫 구간(무료)은 위 카드 · 2월 달력에 있어 벽에선 칠하지 않는다.
           const inFirst = first && cell.date >= first.from && cell.date <= first.to
-          expect(cell.tone, `${p} ${cell.date}`).toBe(inFirst ? first.tone : 'lockd')
+          expect(inFirst, `${p} ${cell.date}`).toBeFalsy()
+          expect(cell.tone, `${p} ${cell.date}`).toBe('lockd')
           expect(cell.ref).toBeNull()
         }
       const s = JSON.stringify(pv)
@@ -184,19 +186,88 @@ describe('buildYearPreviewView (/2027 free preview)', () => {
       expect(s).not.toContain('"yourCall"')
     }
   })
+
+  it('the locked wall covers the whole saju year, so every locked stretch shows up as gray weeks', () => {
+    for (const p of ['A', 'B', 'C'] as const) {
+      const c = cal(p)
+      const pv = buildYearPreviewView(c, 'en')
+      expect(pv.locked.length, p).toBeGreaterThanOrEqual(12)
+      expect(pv.locked[0].key).toBe(c.clocks.ipchun.date.slice(0, 7))
+      const cells = pv.locked.flatMap((m) => m.cells)
+      for (const st of c.stretches.slice(1))
+        expect(
+          cells.some((x) => x.date >= st.from && x.date <= st.to && x.tone === 'lockd'),
+          `${p} ${st.ref}`
+        ).toBe(true)
+    }
+    // C 의 마지막 두 구간(10~12월)도 보인다.
+    const pc = buildYearPreviewView(cal('C'), 'en')
+    expect(pc.locked.map((m) => m.key)).toEqual(
+      expect.arrayContaining(['2027-10', '2027-11', '2027-12'])
+    )
+  })
+
+  it('tells an unknown-birth-time buyer the limits before they pay (and says nothing when nothing is missing)', () => {
+    const pb = buildYearPreviewView(cal('B'), 'en')
+    expect(pb.unknown?.title).toBe("What we can't see without your birth time")
+    expect(pb.unknown?.line).toMatch(/your hour column/)
+    expect(pb.unknown?.line).toMatch(/your Moon's exact spot/)
+    expect(pb.unknown?.line).toMatch(/can move by weeks/)
+    expect(buildYearPreviewView(cal('B'), 'ko').unknown?.line).toMatch(/무렵/)
+    const ca = cal('A')
+    expect(buildYearPreviewView(ca, 'en').unknown).toEqual(
+      ca.unknown ? expect.objectContaining({ title: ca.unknown.title.en }) : null
+    )
+  })
+
+  it('the signature name is the engine’s, the same on the preview and the paid report', () => {
+    for (const p of ['A', 'B', 'C'] as const) {
+      const c = cal(p)
+      const pv = buildYearPreviewView(c, 'en')
+      const written = {
+        ...buildYearCalendarView({ calendar: c, text: null, lang: 'en', uidBase: 'x' }),
+      }
+      expect(written.signature.label, p).toBe(pv.signature.label)
+      expect(written.share.label, p).toBe(pv.signature.label)
+    }
+    // 글쓴이가 다른 이름을 써도 화면 · 공유 카드는 엔진 이름.
+    const a = cal('A')
+    const odd = { ...TEXT_A, signature: { ...TEXT_A.signature, label: 'Iron and tide' } }
+    const va = buildYearCalendarView({ calendar: a, text: odd, lang: 'en', uidBase: 'x' })
+    expect(va.signature.label).toBe(buildYearPreviewView(a, 'en').signature.label)
+    expect(va.share.label).toBe(va.signature.label)
+  })
 })
 
 describe('now: nextUpRows · defaultMonthKey · todayInTz', () => {
   const v = view('A', TEXT_A)
 
-  it('before the year: the next two marked days; the month list opens on this month or the first marked one', () => {
+  it('before the year: the first stretch (“starts …” + what to do) and the next marked day; the month list opens on this month or the first marked one', () => {
     const rows = nextUpRows(v, '2027-01-20')
-    expect(rows.map((r) => r.kind)).toEqual(['day', 'day'])
-    expect(rows.map((r) => (r.kind === 'day' ? r.ref : ''))).toEqual(['kd01', 'kd02'])
-    expect(rows[0]).toMatchObject({ label: 'Next up' })
-    expect(rows[1]).toMatchObject({ label: 'After that' })
+    expect(rows.map((r) => r.kind)).toEqual(['span', 'day'])
+    const cv1 = v.stretches.find((s) => s.ref === 'cv1')!
+    expect(rows[0]).toMatchObject({
+      kind: 'span',
+      anchor: 'yr-cv1',
+      sub: 'Next stretch, starts Feb 3',
+      do: cv1.do,
+      note: null,
+    })
+    expect(rows[1]).toMatchObject({ kind: 'day', ref: 'kd01', label: 'Next up' })
     expect(defaultMonthKey(v, '2027-01-20')).toBe('2027-01')
     expect(defaultMonthKey(v, '2026-12-12')).toBe('2027-02')
+  })
+
+  it('between stretches: the next stretch with its start date and its one thing to do', () => {
+    const rows = nextUpRows(v, '2027-03-20')
+    const cv2 = v.stretches.find((s) => s.ref === 'cv2')!
+    expect(rows[0]).toMatchObject({
+      kind: 'span',
+      anchor: 'yr-cv2',
+      sub: 'Next stretch, starts Apr 4',
+      do: cv2.do,
+    })
+    expect(rows.filter((r) => r.kind === 'day')).toHaveLength(1)
   })
 
   it('after the year: nothing left (the card says the year is complete)', () => {
@@ -223,6 +294,19 @@ describe('now: nextUpRows · defaultMonthKey · todayInTz', () => {
     const rows = nextUpRows(v, span.from)
     expect(rows[0]).toMatchObject({ kind: 'span', anchor: 'yr-yourcall', do: v.yourCall!.do })
     expect(v.yourCall!.do).not.toBe('')
+    // 두 당김("사주는 X, 별은 Y")이 첫 화면에 — "어느 쪽"이 무엇인지 보인다.
+    const r0 = rows[0] as Extract<(typeof rows)[number], { kind: 'span' }>
+    expect(r0.note).toMatch(/^(Saju|Your stars)/)
+    expect(v.yourCall!.spans.find((s) => s.ref === span.ref)?.pulls).toBe(r0.note)
+  })
+
+  it('B: every your-call span says what the two pulls are, in plain words', () => {
+    const b = view('B')
+    expect(b.yourCall!.spans.map((s) => s.pulls)).toEqual([
+      'Saju points at your work, your stars at home and family.',
+      'Saju points at home and family, your stars at your ideas.',
+    ])
+    for (const s of b.yourCall!.spans) expect(s.pulls).not.toMatch(/split|skyQuiet|sajuCalm/)
   })
 
   it('a marked day today is labeled Today', () => {

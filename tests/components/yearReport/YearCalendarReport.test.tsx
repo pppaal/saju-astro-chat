@@ -95,11 +95,12 @@ describe('YearCalendarReport', () => {
     expect(card.textContent).toContain(VIEW.days.kd10.title)
   })
 
-  it('“now” card: before the year → next up + after that; after the year → complete', () => {
+  it('“now” card: before the year → the first stretch (starts …, what to do) + next up; after the year → complete', () => {
     renderReport(NOW)
     let card = screen.getByTestId('yr-nextup')
+    expect(card.textContent).toContain('Next stretch, starts Feb 3')
+    expect(card.textContent).toContain(VIEW.stretches[0].do)
     expect(card.textContent).toContain('Next up')
-    expect(card.textContent).toContain('After that')
     cleanup()
     renderReport(new Date('2028-03-01T17:00:00Z'))
     card = screen.getByTestId('yr-nextup')

@@ -112,11 +112,13 @@ const DATES = bi(
 - 날짜는 <calendar> 에서 그 ref 의 "쓸 수 있는 날짜"에 적힌 것만, 적힌 그대로("2월 13일", 해가 바뀌면 "2028년 1월 5일"). 달 필드는 그 달 키 아래 적힌 날짜만. headline · sentences · closing 은 맨 위 목록의 날짜만. 그 밖의 날짜(1월 1일 포함)는 쓰지 않는다. YYYY-MM-DD 그대로 쓰지 않는다.
 - 시각은 입춘 · 다음 입춘의 시각만(<calendar> 맨 아래). 생일 카드에만 그 카드에 적힌 솔라 리턴 시각을 쓸 수 있다.
 - "무렵"이 붙은 날짜는 "무렵"으로 쓴다.
+- 출생 시각을 몰라 <calendar> 가 날짜가 움직일 수 있다고 적은 ref 는 적힌 폭대로 말한다: "한 주 이상", 달이 걸리면 "몇 주에서 몇 달", 식이면 날짜는 그대로이고 닿는지만 불확실. 달 자리를 모르는 구간은 "아마도"로 쓰고 동그라미 치라고 하지 않는다.
 - shareLine 에는 날짜 · 시각 · 숫자 · 출생 정보 · 이름이 없다(대상 연도 숫자만 괜찮다).`,
   `★ Dates and clock times:
 - Write a date only if it is listed under that ref's "dates you may write" in <calendar>, exactly as printed there ("Feb 13"; "Jan 5, 2028" when the year changes). A month entry uses only the dates listed under its month key. headline, sentences and closing use only the list at the top. No other dates, Jan 1 included. Never print YYYY-MM-DD.
 - Clock times: only the Ipchun and next-Ipchun times (bottom of <calendar>). A birthday card may also give the solar-return time listed on that card.
 - If a date is marked "around", write "around".
+- When <calendar> says a ref's date can move (birth time unknown), say how far, as listed: "a week or more"; with the Moon, "weeks or months"; for an eclipse the date is fixed and only the contact is uncertain. Call a Moon-guess stretch a maybe, and never tell the reader to circle it.
 - "shareLine" has no date, clock time, number, birth data or name (the target year is the one number allowed).`
 )
 
@@ -133,6 +135,21 @@ const TONE = bi(
 - your call: only one side is busy, so the reader sets the pace. Never call it rest, a break, a good time or a bad time.
 - headline: exactly one *emphasis* word, an area word from the top of <calendar> (you, people, work, home, ideas). "agree" only when every stretch in that area is clear; otherwise "meet".
 - "do" and "try" start with a verb: one small thing the reader can actually do. Not a prediction, not waiting.`
+)
+
+const CARDS = bi(
+  `★ 카드마다 제 ref 의 이야기만:
+- 각 카드(구간 · 날 · your call)는 <calendar> 에서 그 ref 아래 적힌 재료로만 쓴다. 다른 ref 의 행성 · 사주 달 · 날 이름을 옮겨 쓰지 않는다.
+- whySaju 는 그 ref 의 사주 달 이름("물의 호랑이 달")을, whySky 는 그 ref 의 행성(또는 식)과 그것이 닿는 내 점("토성 … 내 상승궁")을 꼭 말한다.
+- 고정된 날(사주 새해 · 음력설 · 생일 · 식 · 해 끝)의 title 은 그 날이 무엇인지 말하고, 다른 날의 이름(식 카드에 "생일" 같은)을 쓰지 않는다.
+- signature.label 은 <calendar> SIGNATURE 의 이름을 그대로 옮긴다(미리보기와 같은 이름). line 은 그 그림에 맞춘다.
+- ref 와 맞지 않는 카드는 기본 문장으로 바뀐다.`,
+  `★ Each card tells only its own ref's story:
+- Write each card (stretch, day, your call) only from what <calendar> lists under that ref. Never move another ref's planet, saju month or day name onto it.
+- whySaju names that ref's saju month ("the Water Tiger month"); whySky names that ref's planet (or the eclipse) and the point of yours it touches ("Saturn ... your rising sign").
+- On a fixed day (saju new year, Lunar New Year, birthday, eclipse, end of the year) the title says what that day is and never uses another day's name (no "birthday" on an eclipse card).
+- "signature.label": copy the name under SIGNATURE in <calendar> exactly (the preview shows the same name). Fit the line to that picture.
+- A card that does not match its ref is swapped for a plain default.`
 )
 
 const SAFE = bi(
@@ -157,7 +174,7 @@ const HYGIENE = bi(
 )
 
 function blocks(v: YearReportPromptVars): Bilingual[] {
-  return [intro(v), output(v), PLAIN, DATES, TONE, SAFE, MASKS, HYGIENE]
+  return [intro(v), output(v), PLAIN, DATES, TONE, CARDS, SAFE, MASKS, HYGIENE]
 }
 
 // 한 블록이 한 언어만 가지면 이 모듈이 막으려는 드리프트다 — 개발·테스트에서 바로 터뜨린다.

@@ -15,6 +15,8 @@ import {
   AREA_PLAIN,
   calClock,
   calDate,
+  isMoonGuess,
+  skySpreadOf,
   type Bi,
   type CalCall,
   type CalDay,
@@ -67,16 +69,77 @@ const AREA_DO: Record<Area, Bi> = {
   ),
   making: bi('생각 하나를 거친 초안으로 시작해 보세요.', 'Start the rough version of one idea.'),
 }
-const AREA_TRY: Record<Area, Bi> = {
-  you: bi(
-    '정해 둔 한 문장을 누군가에게 소리 내어 말해 보세요.',
-    'Say your one sentence out loud to someone.'
-  ),
-  people: bi('미뤄 둔 메시지 하나를 보내 보세요.', "Send one message you've been putting off."),
-  work: bi('일 하나를 골라 이번 달 안에 끝내 보세요.', 'Pick one task and finish it this month.'),
-  home: bi('저녁 하루를 집을 위해 써 보세요.', 'Spend one evening on your home.'),
-  making: bi('생각 하나를 거칠게라도 만들어 보세요.', 'Make a rough version of one idea.'),
+/** 달마다 해 볼 것 — 같은 영역이 몇 달 이어지면 다음 줄로 돌려 쓴다(같은 말 반복 없음). */
+const AREA_TRY: Record<Area, Bi[]> = {
+  you: [
+    bi(
+      '정해 둔 한 문장을 누군가에게 소리 내어 말해 보세요.',
+      'Say your one sentence out loud to someone.'
+    ),
+    bi(
+      '나답다고 느낀 순간 하나를 적어 두세요.',
+      'Write down one moment you felt most like yourself.'
+    ),
+  ],
+  people: [
+    bi('미뤄 둔 메시지 하나를 보내 보세요.', "Send one message you've been putting off."),
+    bi(
+      '가까운 사람 한 명과 얼굴 보고 이야기할 시간을 잡아 보세요.',
+      'Set a time to talk face to face with someone close.'
+    ),
+    bi(
+      '고마운 사람 한 명에게 고맙다고 말해 보세요.',
+      'Tell one person why you are glad they are around.'
+    ),
+  ],
+  work: [
+    bi('일 하나를 골라 이번 달 안에 끝내 보세요.', 'Pick one task and finish it this month.'),
+    bi(
+      '이번 달 일에서 잘된 것 하나를 적어 두세요.',
+      'Write down one thing that went well at work this month.'
+    ),
+  ],
+  home: [
+    bi('저녁 하루를 집을 위해 써 보세요.', 'Spend one evening on your home.'),
+    bi(
+      '집에서 미뤄 둔 작은 일 하나를 끝내 보세요.',
+      'Finish one small job at home you keep putting off.'
+    ),
+  ],
+  making: [
+    bi('생각 하나를 거칠게라도 만들어 보세요.', 'Make a rough version of one idea.'),
+    bi('거친 생각 하나를 누군가에게 보여 주세요.', 'Show one rough idea to someone.'),
+  ],
 }
+const KEEP_TRY: Bi[] = [
+  bi('계속하고 싶은 일 하나를 적어 보세요.', 'Write down one thing you want to keep doing.'),
+  bi('계획 없는 저녁 하루를 나에게 줘 보세요.', 'Give yourself one evening with nothing planned.'),
+  bi(
+    '이번 달을 돌아보며 한 줄을 적어 보세요.',
+    'Look back at the month and write one line about it.'
+  ),
+]
+const CALL_TRY: Bi[] = [
+  bi('다음 해로 가져갈 생각 하나를 적어 보세요.', 'Write down one idea to carry forward.'),
+  bi(
+    '가져갈 일 하나를 골라 한 시간을 써 보세요.',
+    'Pick one thing to carry forward and give it an hour.'
+  ),
+]
+const QUIET_LINE: Bi[] = [
+  bi(
+    '이달은 두 읽기가 만나지 않아요. 내 속도로 가요.',
+    "The two readings don't meet this month. Keep your own pace."
+  ),
+  bi(
+    '이달은 함께 가리키는 주가 없어요. 내 속도가 곧 계획이에요.',
+    'No shared weeks this month. Your own pace is the plan.'
+  ),
+  bi(
+    '이달은 사주와 내 별이 각자의 길을 가요.',
+    'Saju and your stars go their own ways this month.'
+  ),
+]
 const AREA_THEME: Record<Area, Bi> = {
   you: bi('나 자신', 'personal'),
   people: bi('사람', 'people'),
@@ -275,6 +338,10 @@ function stretchTitle(cal: YearCalendar, s: CalStretch, lang: CalLang): string {
 
 function stretchLine(s: CalStretch, lang: CalLang): string {
   const p = AREA_PLAIN[s.area]
+  if (isMoonGuess(s.sky))
+    return lang === 'ko'
+      ? `둘 다 ${p.ko}에 닿을 수 있지만, 출생 시각이 없어서 "아마도"예요.`
+      : `Both may land on ${p.en}, but without a birth time this one is a maybe.`
   if (lang === 'ko') {
     if (s.tone === 'clear')
       return `두 읽기가 ${p.ko}${josa(p.ko, '을', '를')} 같은 쪽으로 가리켜요.`
@@ -290,6 +357,10 @@ function stretchLine(s: CalStretch, lang: CalLang): string {
 
 function stretchDo(cal: YearCalendar, s: CalStretch, lang: CalLang): string {
   const a = AREA_DO[s.area]
+  if (isMoonGuess(s.sky))
+    return lang === 'ko'
+      ? `${a.ko} ${dt(cal, s.anchor, 'ko')} 무렵을 연필로 적어 두세요.`
+      : `${a.en} Pencil in ${dt(cal, s.anchor, 'en')}.`
   return lang === 'ko'
     ? `${a.ko} ${dt(cal, s.anchor, 'ko')}에 동그라미를 쳐 두세요.`
     : `${a.en} Circle ${dt(cal, s.anchor, 'en')}.`
@@ -312,6 +383,23 @@ function sajuWhy(monthName: Bi, touches: CalSajuTouch[], lang: CalLang): string 
   return `The ${monthName.en} saju month ${verb.en} ${joinEn(ts.map((t) => PALACE_PLAIN[t.palace].en))}.`
 }
 
+/** 출생 시각 미상 점의 날짜가 얼마나 움직이는지 — 점마다 다르게(skySpreadOf). */
+function spreadNote(p: CalSkyPoint, tgt: Bi, lang: CalLang): string {
+  const spread = skySpreadOf(p)
+  if (!spread) return ''
+  if (spread === 'eclipseContact')
+    return lang === 'ko'
+      ? ` 식 날짜는 정해져 있지만, 내 ${tgt.ko}에 얼마나 가까이 닿는지는 출생 시각에 달려 있어요.`
+      : ` The eclipse date is fixed. How closely it touches your ${tgt.en} depends on your birth time.`
+  if (spread === 'moon')
+    return lang === 'ko'
+      ? ' 출생 시각 없이는 달의 자리를 대강만 알아서, 날짜가 몇 주에서 몇 달까지 움직일 수 있어요.'
+      : ' Without a birth time we only know your Moon roughly, so the date could move by weeks or months.'
+  return lang === 'ko'
+    ? ' 출생 시각이 없어서 날짜가 한 주 이상 앞뒤로 움직일 수 있어요.'
+    : ' Without a birth time the date can move a week or more either way.'
+}
+
 function skyWhy(p: CalSkyPoint | null, lang: CalLang): string {
   if (!p)
     return lang === 'ko'
@@ -319,11 +407,7 @@ function skyWhy(p: CalSkyPoint | null, lang: CalLang): string {
       : 'Your stars are busy with this part of life too.'
   const asp = ASPECT_PLAIN[p.aspect] ?? bi('닿아요', 'touches')
   const tgt = TARGET_PLAIN[p.target] ?? bi(BODY_KO[p.target] ?? p.target, p.target)
-  const approx = p.approx
-    ? lang === 'ko'
-      ? ' 날짜는 며칠 앞뒤일 수 있어요.'
-      : ' The date can be a few days either way.'
-    : ''
+  const approx = spreadNote(p, tgt, lang)
   if (p.kind === 'eclipse')
     return lang === 'ko'
       ? `식이 내 ${tgt.ko}에 ${asp.ko}.${approx}`
@@ -344,7 +428,7 @@ function skyWhy(p: CalSkyPoint | null, lang: CalLang): string {
 const CALL_KIND: Record<CalCall['kind'], Bi> = {
   skyQuiet: bi('사주는 바쁘고 별은 조용해요', 'saju is busy while your stars are quiet'),
   sajuCalm: bi('사주는 잔잔하고 별은 바빠요', 'saju is calm while your stars are busy'),
-  split: bi('두 읽기가 서로 다른 쪽을 가리켜요', 'the two point at different parts of life'),
+  split: bi('두 읽기가 서로 다른 쪽을 가리켜요', 'they point at different parts of life'),
 }
 
 // ── 필드 ──
@@ -397,13 +481,13 @@ export function templateSentences(cal: YearCalendar, lang: CalLang): string[] {
   return [s1, s2, s3]
 }
 
-export function templateSignature(cal: YearCalendar, lang: CalLang): YearCalendarText['signature'] {
+/** 서명 이름(그림 한 줄) — 엔진 것. 미리보기 · 리포트 · 공유 카드가 모두 이것을 쓴다. */
+export function signatureLabel(cal: YearCalendar, lang: CalLang): string {
   const sg = cal.signature
   const img = sg.saju.dayMaster.image ? IMAGE[sg.saju.dayMaster.image] : null
   const skyDom = sg.sky?.dominant ?? null
-  const sajuDom = sg.saju.dominant
   const ko = lang === 'ko'
-  const label = img
+  return img
     ? skyDom
       ? ko
         ? `${SKY_IMAGE[skyDom].ko} 위의 ${img.ko}`
@@ -414,6 +498,15 @@ export function templateSignature(cal: YearCalendar, lang: CalLang): YearCalenda
     : ko
       ? '두 개의 시계'
       : 'Two clocks'
+}
+
+export function templateSignature(cal: YearCalendar, lang: CalLang): YearCalendarText['signature'] {
+  const sg = cal.signature
+  const img = sg.saju.dayMaster.image ? IMAGE[sg.saju.dayMaster.image] : null
+  const skyDom = sg.sky?.dominant ?? null
+  const sajuDom = sg.saju.dominant
+  const ko = lang === 'ko'
+  const label = signatureLabel(cal, lang)
   const parts: string[] = []
   if (sg.shared)
     parts.push(
@@ -507,7 +600,7 @@ export function templateYourCall(
     title: ko ? '내가 정하는 때' : 'Your call',
     line: ko
       ? `이 ${calls.length}번의 시기에는 두 읽기가 만나지 않아요. ${phrase.join(', 또는 ')}. 양쪽에서 미는 힘이 없으니 속도는 내가 정해요.`
-      : `In ${calls.length === 1 ? 'this stretch' : `these ${countEn(calls.length)} stretches`} the two readings don't meet: ${phrase.join(', or ')}. Nothing pushes from both sides, so you set the pace.`,
+      : `In ${calls.length === 1 ? 'this stretch' : `these ${countEn(calls.length)} stretches`} saju and your stars don't meet: ${phrase.join(', or ')}. Nothing pushes from both sides, so you set the pace.`,
     do: ko
       ? '이어 갈 일 하나를 골라 내 속도로 해 보세요.'
       : 'Pick one thing to carry forward, and set your own pace.',
@@ -737,71 +830,106 @@ export function templateMonth(
   const first = `${key}-01`
   const last = m ? m.days[m.days.length - 1].date : `${key}-28`
   const inMonth = (d: string) => d >= first && d <= last
-  const parts: string[] = []
   const ip = cal.clocks.ipchun.date
   const nx = cal.clocks.nextIpchun.date
+  // [날짜, 글] — 달 안의 일을 날짜 순으로(끝나는 것과 시작하는 것이 뒤집혀 읽히지 않게).
+  const parts: Array<[string, string]> = []
   if (last < ip)
-    parts.push(
+    parts.push([
+      first,
       ko
-        ? `지난해의 ${cal.year.previous.name.ko}가 사주에서는 ${dt(cal, ip, 'ko')}까지 이어져요.`
-        : `Last year's ${cal.year.previous.name.en} still runs in saju until ${dt(cal, ip, 'en')}.`
-    )
+        ? `지난해의 ${cal.year.previous.name.ko}${josa(cal.year.previous.name.ko, '이', '가')} 사주에서는 ${dt(cal, ip, 'ko')}까지 이어져요.`
+        : `Last year's ${cal.year.previous.name.en} still runs in saju until ${dt(cal, ip, 'en')}.`,
+    ])
   if (inMonth(ip))
-    parts.push(
+    parts.push([
+      ip,
       ko
         ? `사주의 새해는 ${dt(cal, ip, 'ko')}이에요.`
-        : `Your saju new year is ${dt(cal, ip, 'en')}.`
-    )
+        : `Your saju new year is ${dt(cal, ip, 'en')}.`,
+    ])
   if (inMonth(nx))
-    parts.push(
+    parts.push([
+      nx,
       ko
         ? `다음 사주의 해는 ${dt(cal, nx, 'ko')}에 시작돼요.`
-        : `The next saju year starts ${dt(cal, nx, 'en')}.`
-    )
-  const starting = cal.stretches.filter((s) => inMonth(s.from))
-  const callStart = cal.calls.filter((s) => inMonth(s.from))
-  const running = cal.stretches.filter((s) => s.from < first && s.to >= first)
-  for (const s of running)
+        : `The next saju year starts ${dt(cal, nx, 'en')}.`,
+    ])
+  for (const s of cal.stretches.filter((x) => x.from < first && x.to >= first))
     parts.push(
       s.to <= last
-        ? ko
-          ? `${AREA_PLAIN[s.area].ko}의 구간은 ${dt(cal, s.to, 'ko')}에 끝나요.`
-          : `The stretch for ${AREA_PLAIN[s.area].en} ends ${dt(cal, s.to, 'en')}.`
-        : ko
-          ? `${AREA_PLAIN[s.area].ko}의 구간이 이달 내내 이어져요.`
-          : `The stretch for ${AREA_PLAIN[s.area].en} runs all month.`
+        ? [
+            s.to,
+            ko
+              ? `${AREA_PLAIN[s.area].ko}의 구간은 ${dt(cal, s.to, 'ko')}에 끝나요.`
+              : `The stretch for ${AREA_PLAIN[s.area].en} ends ${dt(cal, s.to, 'en')}.`,
+          ]
+        : [
+            first,
+            ko
+              ? `${AREA_PLAIN[s.area].ko}의 구간이 이달 내내 이어져요.`
+              : `The stretch for ${AREA_PLAIN[s.area].en} runs all month.`,
+          ]
     )
-  for (const s of starting)
-    parts.push(
+  for (const s of cal.stretches.filter((x) => inMonth(x.from)))
+    parts.push([
+      s.from,
       ko
         ? `${dt(cal, s.from, 'ko')}부터 ${AREA_PLAIN[s.area].ko}의 ${s.tone === 'clear' ? '또렷한' : '섞인'} 구간이에요.`
-        : `From ${dt(cal, s.from, 'en')}, a ${s.tone} stretch for ${AREA_PLAIN[s.area].en}.`
-    )
+        : `From ${dt(cal, s.from, 'en')}, a ${s.tone} stretch for ${AREA_PLAIN[s.area].en}.`,
+    ])
   for (const s of cal.calls.filter((x) => x.from < first && x.to >= first && x.to <= last))
-    parts.push(
+    parts.push([
+      s.to,
       ko
         ? `${dt(cal, s.to, 'ko')}까지는 속도를 내가 정해요.`
-        : `The pace stays your call until ${dt(cal, s.to, 'en')}.`
-    )
-  for (const s of callStart)
-    parts.push(
+        : `The pace stays your call until ${dt(cal, s.to, 'en')}.`,
+    ])
+  for (const s of cal.calls.filter((x) => inMonth(x.from)))
+    parts.push([
+      s.from,
       ko
         ? `${dt(cal, s.from, 'ko')}부터는 속도를 내가 정해요.`
-        : `From ${dt(cal, s.from, 'en')}, the pace is your call.`
-    )
-  if (!parts.length)
-    parts.push(
-      ko
-        ? '이달은 두 읽기가 만나지 않아요. 내 속도로 가요.'
-        : "The two readings don't meet this month. Keep your own pace."
-    )
+        : `From ${dt(cal, s.from, 'en')}, the pace is your call.`,
+    ])
+  const kind = monthTryKind(cal, key)
+  const repeat = monthRepeat(cal, key, kind)
+  if (!parts.length) parts.push([first, QUIET_LINE[repeat.quiet % QUIET_LINE.length][lang]])
+  parts.sort((a, b) => a[0].localeCompare(b[0]))
   let line = ''
-  for (const p of parts) {
+  for (const [, p] of parts) {
     const next = line ? `${line} ${p}` : p
     if (line && textSize(next, lang) > (ko ? 55 : 22)) break
     line = next
   }
-  // 이달의 영역 — 가장 오래 걸친 구간
+  const variants =
+    kind.kind === 'area'
+      ? AREA_TRY[kind.area]
+      : kind.kind === 'prev'
+        ? [
+            bi(
+              '지난해에 두고 갈 것 하나를 적어 보세요.',
+              'Write down one thing to leave with last year.'
+            ),
+          ]
+        : kind.kind === 'call'
+          ? CALL_TRY
+          : KEEP_TRY
+  const tryText = variants[repeat.same % variants.length][lang]
+  return { line, try: tryText }
+}
+
+type MonthTryKind =
+  | { kind: 'area'; area: Area }
+  | { kind: 'prev' }
+  | { kind: 'call' }
+  | { kind: 'keep' }
+
+/** 이달의 "해 볼 것" 종류 — 가장 오래 걸친 구간의 영역, 아니면 지난해 · your call · 그 밖. */
+function monthTryKind(cal: YearCalendar, key: string): MonthTryKind {
+  const m = cal.months.find((x) => x.key === key)
+  const first = `${key}-01`
+  const last = m ? m.days[m.days.length - 1].date : `${key}-28`
   const overlap = (s: { from: string; to: string }) =>
     Math.max(
       0,
@@ -810,21 +938,28 @@ export function templateMonth(
   const main = cal.stretches
     .filter((s) => s.from <= last && s.to >= first)
     .sort((a, b) => overlap(b) - overlap(a))[0]
-  const anyCall = cal.calls.some((s) => s.from <= last && s.to >= first)
-  const tryText = main
-    ? AREA_TRY[main.area][lang]
-    : last < ip
-      ? ko
-        ? '지난해에 두고 갈 것 하나를 적어 보세요.'
-        : 'Write down one thing to leave with last year.'
-      : anyCall
-        ? ko
-          ? '다음 해로 가져갈 생각 하나를 적어 보세요.'
-          : 'Write down one idea to carry forward.'
-        : ko
-          ? '계속하고 싶은 일 하나를 적어 보세요.'
-          : 'Write down one thing you want to keep doing.'
-  return { line, try: tryText }
+  if (main) return { kind: 'area', area: main.area }
+  if (last < cal.clocks.ipchun.date) return { kind: 'prev' }
+  if (cal.calls.some((s) => s.from <= last && s.to >= first)) return { kind: 'call' }
+  return { kind: 'keep' }
+}
+
+/** 앞선 달 중 같은 "해 볼 것" 종류 · 조용한 달의 수 — 돌려 쓸 줄을 고른다. */
+function monthRepeat(
+  cal: YearCalendar,
+  key: string,
+  kind: MonthTryKind
+): { same: number; quiet: number } {
+  let same = 0
+  let quiet = 0
+  for (const m of cal.months) {
+    if (m.key >= key) break
+    const k = monthTryKind(cal, m.key)
+    if (k.kind === kind.kind && (k.kind !== 'area' || kind.kind !== 'area' || k.area === kind.area))
+      same += 1
+    if (k.kind === 'keep') quiet += 1
+  }
+  return { same, quiet }
 }
 
 export function templateClosing(lang: CalLang): string {

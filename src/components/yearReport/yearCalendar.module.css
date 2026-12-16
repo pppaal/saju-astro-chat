@@ -254,6 +254,20 @@
   margin-top: 14px;
   text-wrap: pretty;
 }
+.limitNote {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--ink-3);
+  background: var(--surface);
+  border-radius: 6px;
+  font-size: 14.5px;
+  line-height: 1.45;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.limitNote b {
+  color: var(--ink);
+}
 .get {
   display: flex;
   flex-wrap: wrap;
@@ -338,6 +352,13 @@
   color: var(--ink-2);
 }
 /* 지금 든 구간에 할 한 가지 — 구간 카드의 굵은 do 와 같은 글. */
+.nowNote {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--ink-2);
+}
 .nowDo {
   display: block;
   margin-top: 6px;
@@ -661,7 +682,17 @@
 }
 .stCalls li {
   font-size: 16px;
+}
+.stCalls li b {
+  display: block;
   font-weight: 600;
+}
+.callPull {
+  display: block;
+  margin-top: 2px;
+  font-size: 14.5px;
+  line-height: 1.35;
+  color: var(--ink-2);
 }
 .peak {
   display: flex;

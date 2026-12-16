@@ -97,6 +97,11 @@ export default function YearPreview({
                   'Saju is Korea’s old way of reading a year from your birth date. Your stars are your Western birth chart. Each bar is a few weeks when both land on the same part of your life. The first one is free below.'
                 )}
               </p>
+              {view.unknown ? (
+                <p className={styles.limitNote} data-testid="year-preview-unknown">
+                  <b>{view.unknown.title}:</b> {view.unknown.line}
+                </p>
+              ) : null}
             </section>
 
             <section className={styles.card} aria-labelledby="yr-sig">
@@ -189,8 +194,8 @@ export default function YearPreview({
                   </b>
                   <span>
                     {L(
-                      '열면 날짜와 뜻, 그 이유를 볼 수 있어요.',
-                      'Unlock to see their dates, what they mean and why.'
+                      '회색으로 칠한 주가 그 구간들이에요. 열면 각 구간의 뜻, 동그라미 칠 날, 그 이유를 볼 수 있어요.',
+                      'The gray weeks are where they fall. Unlock to see what each one means, the days to circle, and why.'
                     )}
                   </span>
                 </div>
