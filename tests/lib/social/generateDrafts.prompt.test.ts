@@ -697,6 +697,12 @@ describe('spend-up: plain words, 4th deep candidate, series slot (2026-12)', () 
   it('tarot subjects drop health keywords (depression, anxiety …) but keep the rest', () => {
     expect(safeTarotKeywords(['Anxiety', 'Nightmares', 'Worry', 'Fear'])).toEqual(['Worry', 'Fear'])
     expect(safeTarotKeywords(['Depression'])).toEqual(['Depression'])
+    // 공개 글 금지어(doom)에 걸리는 키워드도 뺀다 — Tower 역방향 2027-08-04.
+    expect(
+      safeTarotKeywords(['Avoiding disaster', 'Fear of change', 'Delaying the inevitable'])
+    ).toEqual(['Fear of change', 'Delaying the inevitable'])
+    const tower = subjectFor('tarot', '2027-08-04')
+    expect(tower.keywordsEn.join(' ')).not.toMatch(/disaster/i)
     for (let i = 0; i < 400; i++) {
       const d = new Date(Date.UTC(2026, 0, 1) + i * 86_400_000).toISOString().slice(0, 10)
       const kw = subjectFor('tarot', d).keywordsEn.join(' ')

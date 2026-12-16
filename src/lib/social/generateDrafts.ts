@@ -35,6 +35,7 @@ import {
   type JudgeRecentLines,
 } from './draftJudge'
 import { IG_CATEGORY_TAGS_EN } from './publish/tags'
+import { bannedHits, copySafetyHits } from './publicTextRules'
 import { buildTemplateDraft, templateFallbackEnabled } from './draftTemplates'
 import {
   getSocialBoost,
@@ -120,12 +121,21 @@ const ELEMENT_HANJA: Record<string, string> = { 목: '木', 화: '火', 토: '�
 // 바뀌지 않도록 (소재 드리프트 방지).
 // 건강·정신건강 키워드는 소재에서 뺀다 — "the depression card" 같은 진단·조언 문장의 씨앗이
 // 된다(publicTextRules.copySafetyHits 가 그런 문장을 거절하므로 소재에 남기면 후보만 버린다).
+// 공개 글 금지어(bannedHits·copySafetyHits)에 걸리는 키워드도 뺀다 — Tower 역방향
+// "Avoiding disaster" 를 글이 그대로 인용하면 doom 금지에 걸려 그날 타로 슬롯 A·B 가 통째로
+// 빠졌다(2027-08-04). 키워드만 빼고 카드 추첨은 그대로다.
 const SENSITIVE_TAROT_KEYWORD_RE =
   /depress|anxiety|addiction|illness|disease|insomnia|nightmare|mental|panic/i
 
-/** 타로 키워드에서 건강 관련 단어를 뺀다(순수). 전부 빠지면 원래 목록 그대로. */
+function tarotKeywordRejected(k: string): boolean {
+  return (
+    SENSITIVE_TAROT_KEYWORD_RE.test(k) || bannedHits(k).length > 0 || copySafetyHits(k).length > 0
+  )
+}
+
+/** 타로 키워드에서 건강 관련 단어·공개 글 금지어를 뺀다(순수). 전부 빠지면 원래 목록 그대로. */
 export function safeTarotKeywords(keywords: string[]): string[] {
-  const kept = keywords.filter((k) => !SENSITIVE_TAROT_KEYWORD_RE.test(k))
+  const kept = keywords.filter((k) => !tarotKeywordRejected(k))
   return kept.length > 0 ? kept : keywords
 }
 
