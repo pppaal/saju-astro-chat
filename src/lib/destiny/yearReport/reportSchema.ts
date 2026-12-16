@@ -8,8 +8,9 @@
  * (calendarTemplates.ts)으로 바꾼다.
  *
  * 판정(judgeYearReportDraft):
- *  - 첫 초안: JSON 이 아니거나, 걸린 필드가 RETRY_FAILED_FIELDS 개 이상이거나, 본문 길이 상한의
- *    1.1배를 넘으면 한 번 다시 쓰게 한다(무엇이 걸렸는지 경로 · 종류만 짚어서).
+ *  - 첫 초안: JSON 이 아니거나, 걸린 것이 RETRY_FAILED_FIELDS 개 이상이거나(다른 ref 의 글로 걸린
+ *    카드 하나는 하나로 센다), 본문 길이 상한의 1.1배를 넘으면 한 번 다시 쓰게 한다
+ *    (무엇이 걸렸는지 경로 · 종류, 카드가 걸렸으면 그 이유까지 짚어서).
  *  - 그 밖(또는 다시 쓴 초안): 걸린 필드만 템플릿으로 바꿔 v3 봉투로 저장한다. 다시 쓴 초안도
  *    JSON 이 아니면 리포트 전체를 템플릿으로 저장한다(엔진 달력은 그대로 — 산 사람이 빈손이 되지
  *    않게). 모델 호출 자체의 실패(빈 응답 · 잘림 · 다시 쓰기 오류)는 라우트의 환불 길이다.
@@ -152,7 +153,10 @@ export function readYearCalendarDraft(raw: string): YearCalendarDraft | null {
 
 // ── 판정(라우트가 쓰는 한 곳) ──
 
-/** 첫 초안에서 이만큼 필드가 걸리면 템플릿으로 메우기보다 한 번 다시 쓰게 한다. */
+/**
+ * 첫 초안에서 이만큼 걸리면 템플릿으로 메우기보다 한 번 다시 쓰게 한다 — 필드 하나, 또는 다른 ref 의
+ * 글로 걸린 카드 하나(필드 4–5개)를 하나로 센다(check.failedUnits).
+ */
 export const RETRY_FAILED_FIELDS = 4
 
 export interface YearReportOutputContext {
@@ -186,12 +190,32 @@ function retryInstruction(
       ko ? '- 출력이 JSON 객체 하나가 아니었어요.' : '- The output was not one JSON object.'
     )
   else {
-    const byPath = new Map<string, string[]>()
-    for (const p of check.problems) byPath.set(p.path, [...(byPath.get(p.path) ?? []), p.kind])
-    for (const [path, kinds] of [...byPath].slice(0, 24))
-      lines.push(`- ${path}: ${[...new Set(kinds)].join(', ')}`)
-    if (byPath.size > 24)
-      lines.push(ko ? `- 외 ${byPath.size - 24}개` : `- and ${byPath.size - 24} more`)
+    // 다른 ref 의 글로 걸린 카드는 카드마다 한 줄(이유 포함) — 'mismatch' 만으로는 무엇을 고칠지 모른다.
+    const byKey = new Map<string, { kinds: Set<string>; notes: Set<string>; card: boolean }>()
+    for (const p of check.problems) {
+      const card = p.kind === 'mismatch'
+      const key = card
+        ? p.path
+            .split('.')
+            .slice(0, p.path.startsWith('yourCall') ? 1 : 2)
+            .join('.')
+        : p.path
+      const e = byKey.get(key) ?? { kinds: new Set<string>(), notes: new Set<string>(), card }
+      e.kinds.add(p.kind)
+      if (p.note) e.notes.add(p.note)
+      byKey.set(key, e)
+    }
+    for (const [key, e] of [...byKey].slice(0, 24)) {
+      const why = e.notes.size ? ` — ${[...e.notes].join('; ')}` : ''
+      const fix = e.card
+        ? ko
+          ? ' — 이 카드 전체를 이 ref 의 것으로 다시 쓰세요'
+          : ' — rewrite this whole card for its own ref'
+        : ''
+      lines.push(`- ${key}: ${[...e.kinds].join(', ')}${why}${fix}`)
+    }
+    if (byKey.size > 24)
+      lines.push(ko ? `- 외 ${byKey.size - 24}개` : `- and ${byKey.size - 24} more`)
   }
   if (mainSize !== null)
     lines.push(
@@ -234,7 +258,7 @@ export function judgeYearReportDraft(
   const main = yearCalendarMainSize(text, cal, lang)
   const over = main > Math.ceil(YEAR_CALENDAR_MAIN_CAP[lang] * 1.1)
   const summary = { ...summarizeYearCalendarCheck(check), ...(over ? { mainOver: 1 } : {}) }
-  if (!opts.final && (check.failedPaths.length >= RETRY_FAILED_FIELDS || over))
+  if (!opts.final && (check.failedUnits >= RETRY_FAILED_FIELDS || over))
     return {
       kind: 'retry',
       instruction: retryInstruction(check, lang, over ? main : null),

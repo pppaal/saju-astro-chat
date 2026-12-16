@@ -111,6 +111,44 @@ describe('judgeYearReportDraft', () => {
     if (last.kind === 'store') expect(last.fallbacks).toHaveLength(6)
   })
 
+  it('a true mention of a nearby day in a line does not send a good first draft back', () => {
+    const t = clone(A_WRITER)
+    t.days.find((d) => d.ref === 'kd14')!.line =
+      'Two days after the eclipse, your tightening stretch peaks. Keep what still fits.'
+    expect(judgeYearReportDraft(raw(t), CTX)).toMatchObject({
+      kind: 'store',
+      format: 'v3',
+      fallbacks: [],
+    })
+  })
+
+  it('one card with another ref’s text counts once: stored with that card from the template', () => {
+    const t = clone(A_WRITER)
+    const i = t.days.findIndex((d) => d.ref === 'kd04')
+    const j = t.days.findIndex((d) => d.ref === 'kd10')
+    const [a, b] = [t.days[i], t.days[j]]
+    t.days[i] = { ...b, ref: 'kd04' }
+    t.days[j] = { ...a, ref: 'kd10' }
+    const v = judgeYearReportDraft(raw(t), CTX)
+    expect(v).toMatchObject({ kind: 'store', format: 'v3' })
+    if (v.kind === 'store') expect(v.fallbacks).toHaveLength(8)
+  })
+
+  it('cards that fail as another ref’s text → one rewrite line per card, with the reason', () => {
+    const t = clone(A_WRITER)
+    const texts = t.days.map(({ ref: _r, ...rest }) => rest)
+    t.days = t.days.map((d, i) => ({ ref: d.ref, ...texts[(i - 1 + texts.length) % texts.length] }))
+    const v = judgeYearReportDraft(raw(t), CTX)
+    expect(v.kind).toBe('retry')
+    if (v.kind !== 'retry') return
+    expect(v.instruction).toContain(
+      '- days.kd02: mismatch — the title names another day (Ipchun, the saju new year); the title and line do not name this day (Lunar New Year) — rewrite this whole card for its own ref'
+    )
+    expect(v.instruction).not.toContain('days.kd02.title')
+    // 글쓴이의 글은 되풀이하지 않는다(엔진 이름만).
+    expect(v.instruction).not.toMatch(/Your Korean new year/)
+  })
+
   it('not JSON → rewrite; still not JSON on the rewrite → the whole text from templates', () => {
     const first = judgeYearReportDraft('# A year of steady hands', CTX)
     expect(first).toMatchObject({ kind: 'retry', summary: { not_json: 1 } })

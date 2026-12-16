@@ -392,6 +392,9 @@ describe('ref identity (text attached to the wrong ref)', () => {
     expect(failedRefs(c)).toEqual(['kd04', 'kd10'])
     for (const ref of ['kd04', 'kd10'])
       for (const f of FIELDS) expect(c.failedPaths).toContain(`days.${ref}.${f}`)
+    // 다시 쓰기 판정에서는 카드 하나가 하나 — 8개 필드가 아니라 2.
+    expect(c.failedPaths).toHaveLength(8)
+    expect(c.failedUnits).toBe(2)
     const { text } = applyYearCalendarFallbacks(t, CAL.A, 'en', undefined, c)
     const tpl = templateYearCalendarText(CAL.A, 'en')
     // Feb 13 (top-3) no longer reads "Your work, in full view" over Saturn/rising-sign tags
@@ -413,8 +416,8 @@ describe('ref identity (text attached to the wrong ref)', () => {
     const bad = failedRefs(c)
     // Feb 3 "The Fire Goat year ends", Feb 6 "Your Korean new year", Feb 13 "Lunar New Year" …
     for (const ref of ['kd01', 'kd02', 'kd04', 'kd05', 'kd06', 'end']) expect(bad).toContain(ref)
-    // 다시 쓰게 할 만큼 걸린다(RETRY_FAILED_FIELDS = 4).
-    expect(c.failedPaths.length).toBeGreaterThanOrEqual(4)
+    // 다시 쓰게 할 만큼 걸린다(RETRY_FAILED_FIELDS = 4, 카드 하나가 하나).
+    expect(c.failedUnits).toBeGreaterThanOrEqual(4)
     const { text } = applyYearCalendarFallbacks(t, CAL.A, 'en', undefined, c)
     expect(text.days.find((d) => d.ref === 'kd01')!.title).toBe('Your Korean new year')
     expect(text.days.find((d) => d.ref === 'kd02')!.title).toBe('Lunar New Year')
@@ -458,6 +461,40 @@ describe('ref identity (text attached to the wrong ref)', () => {
       { label: 'Push & pull', refs: ['cv5'] },
     ]
     expect(kinds(checkYearCalendarText(t, CAL.A, 'en'), 'carry.chips')).toEqual(['chips'])
+  })
+
+  it('true mentions of nearby days and plain names for points are not a mismatch', () => {
+    const t = clone(A_WRITER)
+    const day = (r: string) => t.days.find((d) => d.ref === r)!
+    // kd14 (Aug 19) is two days after the Aug 17 eclipse; kd04 is a week after Lunar New Year.
+    day('kd14').line =
+      'Two days after the eclipse, your tightening stretch peaks. Keep what still fits.'
+    day('kd04').line =
+      'A week after Lunar New Year, your first clear stretch peaks. Reread your one sentence.'
+    day('kd10').whySky = "Jupiter's easy angle to the top of your birth chart is closest today."
+    day('kd05').whySky =
+      "Tonight's full moon passes through Earth's shadow, right across from your Mars."
+    day('kd07').whySky = 'Neptune, the planet of dreams, sits on your planet of love around today.'
+    day('kd06').title = 'Another trip around the Sun'
+    day('end').title = 'The year turns'
+    day('end').line = 'Ipchun comes round again in the early hours.'
+    t.stretches.find((s) => s.ref === 'cv1')!.whySaju =
+      'The first month of the saju year bonds with the character that stands for you.'
+    t.yourCall!.whySaju = 'Saju is busy in all three, most often in your hour column.'
+    expect(checkYearCalendarText(t, CAL.A, 'en').problems).toEqual([])
+  })
+
+  it('another day named in a title, or another month animal, is a mismatch with a reason', () => {
+    const t = clone(A_WRITER)
+    t.days.find((d) => d.ref === 'kd14')!.title = 'Two days after the eclipse'
+    t.stretches.find((s) => s.ref === 'cv1')!.whySaju = 'The Wood Dragon month teams up with you.'
+    const c = checkYearCalendarText(t, CAL.A, 'en')
+    expect(failedRefs(c)).toEqual(['cv1', 'kd14'])
+    const note = (path: string) => c.problems.find((p) => p.path === path)?.note
+    expect(note('days.kd14.title')).toBe('the title names another day (eclipse)')
+    expect(note('stretches.cv1.do')).toMatch(
+      /whySaju names a saju month other than this stretch's \(Water Tiger\)/
+    )
   })
 })
 

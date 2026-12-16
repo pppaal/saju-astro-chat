@@ -14,9 +14,12 @@
  *  - 모든 필드: 한자 금지(한자는 엔진 태그만), 영어 글에 한글 금지, 겁주기 · 보장 · 돈/건강/법 조언 ·
  *    내부 표지(cv1 · kd04 · ISO 날짜 …) 금지.
  *  - ref 정체성(글이 다른 ref 에 붙지 않았나): 입춘 · 음력설 · 생일 · 식 · 해 끝 카드는 제목/한 줄에
- *    제 이름이 있어야 하고 다른 날의 이름이 없어야 한다. whySky 는 그 ref 의 하늘 접촉(천체와 닿는
- *    점)을, whySaju 는 그 ref 의 사주 달 동물을 말해야 한다. 걸리면 그 ref 의 필드 전부가 'mismatch'
- *    다 — 한 필드만 템플릿으로 바꾸면 남의 글 제목 · 한 줄이 엔진 날짜 · 태그 밑에 남는다.
+ *    제 이름이 있어야 하고, 제목에 다른 날의 이름이 없어야 한다(한 줄의 "식 이틀 뒤" 같은 참말은
+ *    괜찮다). whySky 는 그 ref 의 하늘 접촉(천체와 닿는 점, 쉬운 이름도)을, whySaju 는 그 ref 의
+ *    사주 달 동물을 말해야 한다(영어는 동물을 안 말해도 되고, 다른 달 동물만 말하면 걸린다). 걸리면
+ *    그 ref 의 필드 전부가 'mismatch' 다 — 한 필드만 템플릿으로 바꾸면 남의 글 제목 · 한 줄이 엔진
+ *    날짜 · 태그 밑에 남는다. 다시 쓰기 판정(failedUnits)에서는 ref 하나가 하나로 센다. 이유(note)는
+ *    다시 쓰기 지시에만 들어간다.
  *  - 가져갈 칩: 이름이 겹치면 안 된다.
  * 걸린 필드는 calendarTemplates 의 같은 경로 템플릿으로 바꾼다(applyYearCalendarFallbacks).
  * 로그에는 경로 · 종류만 남긴다(글 자체는 생일 근처 날짜일 수 있다).
@@ -58,6 +61,8 @@ export type FieldProblemKind =
 export interface FieldProblem {
   path: string
   kind: FieldProblemKind
+  /** 다시 쓰기 지시에 넣는 이유(로그에는 남기지 않는다). */
+  note?: string
 }
 
 export interface YearCalendarTextCheck {
@@ -66,6 +71,8 @@ export interface YearCalendarTextCheck {
   warnings: FieldProblem[]
   /** 대체할 필드 경로(중복 없음). */
   failedPaths: string[]
+  /** 다시 쓰기 판정에 세는 수 — 걸린 ref 카드 하나는 하나로 센다. */
+  failedUnits: number
 }
 
 // ── 상한 ──
@@ -520,7 +527,7 @@ const FIXED_KINDS: ReadonlySet<CalDay['kind']> = new Set<CalDay['kind']>([
 ])
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-/** 그 날 종류의 이름표(제목 · 한 줄에서 찾는다). 해 이름이 들어가 해마다 다르다. */
+/** 그 날 종류의 이름표(제목에서 다른 날을 찾고, 제목 · 한 줄에서 제 이름을 찾는다). 해 이름이 들어가 해마다 다르다. */
 function kindMarks(cal: YearCalendar, lang: CalLang): Record<FixedKind, RegExp> {
   const Y = cal.year.pillar.name[lang]
   const N = cal.year.next.name[lang]
@@ -544,20 +551,52 @@ function kindMarks(cal: YearCalendar, lang: CalLang): Record<FixedKind, RegExp> 
   }
 }
 
+/** 제 이름으로만 읽는 말(다른 날 찾기에는 쓰지 않는다 — "the year turns" 는 입춘 카드에도 맞다). */
+const OWN_EXTRA: Record<CalLang, Partial<Record<FixedKind, RegExp[]>>> = {
+  en: {
+    new: [/\bsaju year (turns|begins|starts)\b/i, /\bspring\b/i],
+    birthday: [/\b(trip around the sun|year of life|day you were born)\b/i],
+    end: [/\b(ipchun|saju year|year)\b[^.]*\b(again|comes? (round|around|back)|returns?)\b/i],
+  },
+  ko: {
+    new: [/사주의? 해가 (바뀌|시작)/, /봄이 (시작|와)/],
+    end: [/(입춘|사주의? 해)[^.]*(다시|돌아)/],
+  },
+}
+
 /** 제목 · 한 줄에 제 이름이 있나(고정 종류). 입춘은 그 해 이름, 해 끝은 다음 해 이름도 된다. */
 function ownMark(d: CalDay, cal: YearCalendar, lang: CalLang, marks: Record<FixedKind, RegExp>) {
   const k = d.kind as FixedKind
   const name = (p: CalPillar) => new RegExp(esc(p.name[lang]), 'i')
-  if (k === 'new') return [marks.new, name(cal.year.pillar), lang === 'ko' ? /새해/ : /new year/i]
-  if (k === 'end') return [marks.end, name(cal.year.next)]
-  return [marks[k]]
+  const extra = OWN_EXTRA[lang][k] ?? []
+  if (k === 'new')
+    return [marks.new, name(cal.year.pillar), lang === 'ko' ? /새해/ : /new year/i, ...extra]
+  if (k === 'end') return [marks.end, name(cal.year.next), ...extra]
+  return [marks[k], ...extra]
+}
+
+const DAY_LABEL: Record<FixedKind, { en: string; ko: string }> = {
+  new: { en: 'Ipchun, the saju new year', ko: '입춘' },
+  lunarNewYear: { en: 'Lunar New Year', ko: '음력설' },
+  birthday: { en: 'birthday', ko: '생일' },
+  eclipse: { en: 'eclipse', ko: '식' },
+  end: { en: 'the next Ipchun', ko: '다음 입춘' },
 }
 
 const TARGET_WORDS: Record<string, { en: RegExp; ko: RegExp }> = {
-  Ascendant: { en: /\b(ascendant|rising)\b/i, ko: /(상승|어센던트|첫인상)/ },
-  MC: { en: /(\bMC\b|midheaven|top of your chart|career point)/i, ko: /(꼭대기|천정|MC)/ },
-  IC: { en: /(\bIC\b|bottom of your chart)/i, ko: /(바닥|천저|IC)/ },
-  Descendant: { en: /\bdescendant\b/i, ko: /(하강|디센던트)/ },
+  Ascendant: {
+    en: /\b(ascendant|rising|first impressions?)\b/i,
+    ko: /(상승|어센던트|첫인상)/,
+  },
+  MC: {
+    en: /(\bMC\b|\bmid-?heaven\b|\btop of your (birth )?chart\b|\bhighest point (of|in) your (birth )?chart\b|\b(career|reputation)( and (career|reputation))? point\b)/i,
+    ko: /(꼭대기|천정|가장 높은 점|MC)/,
+  },
+  IC: {
+    en: /(\bIC\b|\bbottom of your (birth )?chart\b|\blowest point (of|in) your (birth )?chart\b)/i,
+    ko: /(바닥|천저|가장 낮은 점|IC)/,
+  },
+  Descendant: { en: /\b(descendant|partner(ship)? point)\b/i, ko: /(하강|디센던트)/ },
   'True Node': { en: /\bnode\b/i, ko: /노드/ },
 }
 const BODY_KO: Record<string, string> = {
@@ -572,70 +611,140 @@ const BODY_KO: Record<string, string> = {
   Neptune: '해왕성',
   Pluto: '명왕성',
 }
+/** 영어 쉬운 이름 — 템플릿 · 프롬프트의 "the planet of …"와 식 한 줄의 말("how you think"). */
+const BODY_GLOSS_EN: Record<string, string> = {
+  Sun: 'planet of (self|you)|sense of self|core self',
+  Moon: 'planet of feelings|your feelings',
+  Mercury: 'planet of (thinking|talking|thought|words|communication)|how you (think|talk)',
+  Venus: 'planet of (love|liking|beauty|pleasure)|love planet|what you (love|value)',
+  Mars: 'planet of (drive|action|energy)|your drive',
+  Jupiter: 'planet of (growth|luck|expansion)',
+  Saturn: 'planet of (structure|limits|discipline)',
+  Uranus: 'planet of (change|surprises?)',
+  Neptune: 'planet of (dreams|haze|fog)',
+  Pluto: 'planet of (deep change|power|transformation)',
+}
 
 function pointWord(name: string, lang: CalLang): RegExp | null {
   const t = TARGET_WORDS[name]
   if (t) return t[lang]
   if (lang === 'ko') return BODY_KO[name] ? new RegExp(esc(BODY_KO[name])) : null
-  return /^[A-Za-z ]+$/.test(name) ? new RegExp(`\\b${esc(name)}\\b`, 'i') : null
+  if (!/^[A-Za-z ]+$/.test(name)) return null
+  const gloss = BODY_GLOSS_EN[name]
+  return new RegExp(`\\b(${esc(name)}${gloss ? `|${gloss}` : ''})\\b`, 'i')
 }
 
-/** whySky 가 그 하늘 접촉(천체 · 식, 그리고 닿는 점)을 말하나. 모르는 이름은 묻지 않는다. */
-function namesSkyPoint(text: string, p: CalSkyPoint, lang: CalLang): boolean {
-  const body =
-    p.kind === 'eclipse' || p.body === 'eclipse'
-      ? lang === 'ko'
-        ? /식/
-        : /\beclipses?\b/i
-      : pointWord(p.body, lang)
+const ECLIPSE_EN = /\b(eclipses?|earth'?s shadow|moon (covers|blocks|hides) the sun)\b/i
+
+/**
+ * whySky 가 그 하늘 접촉(천체 · 식, 그리고 닿는 점)을 말하나. 모르는 이름은 묻지 않는다. 식이라는
+ * 말은 같은 카드의 제목 · 한 줄(bodyAlso)에 있어도 된다.
+ */
+function namesSkyPoint(text: string, p: CalSkyPoint, lang: CalLang, bodyAlso = ''): boolean {
+  const eclipse = p.kind === 'eclipse' || p.body === 'eclipse'
+  const body = eclipse ? (lang === 'ko' ? /식/ : ECLIPSE_EN) : pointWord(p.body, lang)
   const target = pointWord(p.target, lang)
-  return (!body || body.test(text)) && (!target || target.test(text))
+  const bodyText = eclipse ? `${text} ${bodyAlso}` : text
+  return (!body || body.test(bodyText)) && (!target || target.test(text))
 }
 
-/** whySaju 가 그 사주 달의 동물을 말하나('Water Tiger' → Tiger, '물의 호랑이' → 호랑이). */
-function namesMonth(text: string, m: CalPillar, lang: CalLang): boolean {
-  const animal = lang === 'ko' ? m.name.ko.split(/\s|의/).pop() : m.name.en.split(/\s+/).pop()
-  return !animal || new RegExp(esc(animal), 'i').test(text)
+const skyLabel = (p: CalSkyPoint) =>
+  p.kind === 'eclipse' || p.body === 'eclipse' ? `eclipse → ${p.target}` : `${p.body} → ${p.target}`
+
+const ANIMALS_EN =
+  /\b(rats?|ox(en)?|tigers?|rabbits?|dragons?|snakes?|horses?|goats?|monkeys?|roosters?|dogs?|pigs?)\b/i
+const animalOf = (m: CalPillar, lang: CalLang) =>
+  lang === 'ko' ? m.name.ko.split(/\s|의/).pop() : m.name.en.split(/\s+/).pop()
+
+/**
+ * whySaju 가 그 사주 달의 동물을 말하나('Water Tiger' → Tiger, '물의 호랑이' → 호랑이). 영어는 동물을
+ * 안 말해도 되고("the first month of the saju year"), 해 이름("the Fire Goat year")이 아닌 다른 동물만
+ * 말하면 다른 ref 의 글이다. 한국어는 한 글자 동물(말 · 소 · 개 …)이 흔한 낱말이라 제 동물을 찾는다.
+ */
+function namesMonth(text: string, m: CalPillar, lang: CalLang, cal: YearCalendar): boolean {
+  const animal = animalOf(m, lang)
+  if (!animal || new RegExp(`${lang === 'en' ? '\\b' : ''}${esc(animal)}`, 'i').test(text))
+    return true
+  if (lang === 'ko') return false
+  let rest = text
+  for (const p of [cal.year.pillar, cal.year.previous, cal.year.next]) {
+    const a = animalOf(p, 'en') ?? ''
+    rest = rest.replace(new RegExp(`\\b(${esc(p.name.en)}|${esc(a)})('s)? years?\\b`, 'gi'), ' ')
+  }
+  return !ANIMALS_EN.test(rest)
+}
+
+interface RefMismatch {
+  ref: string
+  paths: string[]
+  note: string
 }
 
 /**
- * ref 마다 글이 그 ref 의 것인가 — 아니면 그 ref 의 경로 전부. 템플릿은 언제나 통과한다(테스트).
+ * ref 마다 글이 그 ref 의 것인가 — 아니면 그 ref 의 경로 전부와 이유. 템플릿은 언제나 통과한다(테스트).
  */
-function identityProblems(
-  got: Flat,
-  cal: YearCalendar,
-  lang: CalLang
-): Array<{ ref: string; paths: string[] }> {
-  const out: Array<{ ref: string; paths: string[] }> = []
+function identityProblems(got: Flat, cal: YearCalendar, lang: CalLang): RefMismatch[] {
+  const out: RefMismatch[] = []
+  const ko = lang === 'ko'
   const marks = kindMarks(cal, lang)
   const has = (path: string) => !!got.get(path)
   for (const d of cal.days) {
     const base = `days.${d.ref}`
     if (!has(`${base}.title`)) continue
-    const head = `${got.get(`${base}.title`) ?? ''} ${got.get(`${base}.line`) ?? ''}`
+    const title = got.get(`${base}.title`) ?? ''
+    const head = `${title} ${got.get(`${base}.line`) ?? ''}`
     const whySky = got.get(`${base}.whySky`) ?? ''
     const whySaju = got.get(`${base}.whySaju`) ?? ''
-    let bad = false
-    // 다른 날의 이름이 제목 · 한 줄에.
+    const notes: string[] = []
+    // 다른 날의 이름이 제목에(한 줄의 "식 이틀 뒤" · "음력설은 며칠 뒤" 같은 참말은 괜찮다).
     for (const k of Object.keys(marks) as FixedKind[]) {
       if (k === d.kind) continue
       if (k === 'new' && d.kind === 'end') continue // 해 끝 = 입춘이 돌아온다
       if (k === 'eclipse' && d.eclipse) continue // 식과 겹친 날(음력설 일식 등)
       if (k === 'lunarNewYear' && cal.clocks.lunarNewYear === d.date) continue
-      if (marks[k].test(head)) bad = true
+      if (marks[k].test(title))
+        notes.push(
+          ko
+            ? `제목이 다른 날(${DAY_LABEL[k].ko})을 말해요`
+            : `the title names another day (${DAY_LABEL[k].en})`
+        )
     }
+    // 입춘 카드에 다음 해 이름이 오면 해 끝 카드의 글이다.
+    if (d.kind === 'new' && new RegExp(esc(cal.year.next.name[lang]), 'i').test(head))
+      notes.push(
+        ko
+          ? `다음 해(${cal.year.next.name.ko})를 말해요`
+          : `it names next year (${cal.year.next.name.en})`
+      )
     // 고정 종류는 제 이름이 있어야.
-    if (FIXED_KINDS.has(d.kind) && !ownMark(d, cal, lang, marks).some((re) => re.test(head)))
-      bad = true
+    if (FIXED_KINDS.has(d.kind) && !ownMark(d, cal, lang, marks).some((re) => re.test(head))) {
+      const l = DAY_LABEL[d.kind as FixedKind]
+      notes.push(
+        ko
+          ? `제목과 한 줄이 이 날(${l.ko})을 말하지 않아요`
+          : `the title and line do not name this day (${l.en})`
+      )
+    }
     // 정점 · 정확한 날 · 식: why 가 그 날의 하늘 · 사주 달을 말해야.
     if (d.kind === 'peak' || d.kind === 'exact' || d.kind === 'eclipse') {
-      if (d.sky.length && whySky && !d.sky.some((p) => namesSkyPoint(whySky, p, lang))) bad = true
-      if (d.sajuMonth && whySaju && !namesMonth(whySaju, d.sajuMonth, lang)) bad = true
+      if (d.sky.length && whySky && !d.sky.some((p) => namesSkyPoint(whySky, p, lang, head)))
+        notes.push(
+          ko
+            ? `whySky 가 이 날의 하늘 접촉(${d.sky.map(skyLabel).join(', ')})을 말하지 않아요`
+            : `whySky does not name this day's sky contact (${d.sky.map(skyLabel).join(', ')})`
+        )
+      if (d.sajuMonth && whySaju && !namesMonth(whySaju, d.sajuMonth, lang, cal))
+        notes.push(
+          ko
+            ? `whySaju 가 이 날의 사주 달(${d.sajuMonth.name.ko})이 아닌 달을 말해요`
+            : `whySaju names a saju month other than this day's (${d.sajuMonth.name.en})`
+        )
     }
-    if (bad)
+    if (notes.length)
       out.push({
-        ref: d.ref,
+        ref: base,
         paths: (['title', 'line', 'whySaju', 'whySky'] as const).map((f) => `${base}.${f}`),
+        note: notes.join('; '),
       })
   }
   for (const s of cal.stretches) {
@@ -643,19 +752,36 @@ function identityProblems(
     if (!has(`${base}.title`)) continue
     const whySky = got.get(`${base}.whySky`) ?? ''
     const whySaju = got.get(`${base}.whySaju`) ?? ''
-    let bad = false
-    if (s.sky && whySky && !namesSkyPoint(whySky, s.sky, lang)) bad = true
-    if (whySaju && !namesMonth(whySaju, s.sajuMonth, lang)) bad = true
-    if (bad)
+    const notes: string[] = []
+    if (s.sky && whySky && !namesSkyPoint(whySky, s.sky, lang))
+      notes.push(
+        ko
+          ? `whySky 가 이 구간의 하늘 접촉(${skyLabel(s.sky)})을 말하지 않아요`
+          : `whySky does not name this stretch's sky contact (${skyLabel(s.sky)})`
+      )
+    if (whySaju && !namesMonth(whySaju, s.sajuMonth, lang, cal))
+      notes.push(
+        ko
+          ? `whySaju 가 이 구간의 사주 달(${s.sajuMonth.name.ko})이 아닌 달을 말해요`
+          : `whySaju names a saju month other than this stretch's (${s.sajuMonth.name.en})`
+      )
+    if (notes.length)
       out.push({
-        ref: s.ref,
+        ref: base,
         paths: (['title', 'line', 'do', 'whySaju', 'whySky'] as const).map((f) => `${base}.${f}`),
+        note: notes.join('; '),
       })
   }
   if (cal.calls.length && has('yourCall.whySaju')) {
     const w = got.get('yourCall.whySaju') ?? ''
-    if (!cal.calls.some((c) => namesMonth(w, c.sajuMonth, lang)))
-      out.push({ ref: 'yourCall', paths: ['yourCall.whySaju'] })
+    if (!cal.calls.some((c) => namesMonth(w, c.sajuMonth, lang, cal)))
+      out.push({
+        ref: 'yourCall',
+        paths: ['yourCall.whySaju'],
+        note: ko
+          ? `whySaju 가 your call 의 사주 달(${cal.calls.map((c) => c.sajuMonth.name.ko).join(', ')})이 아닌 달을 말해요`
+          : `whySaju names a saju month that is not one of your call's (${cal.calls.map((c) => c.sajuMonth.name.en).join(', ')})`,
+      })
   }
   return out
 }
@@ -687,10 +813,18 @@ export function checkYearCalendarText(
   }
   for (const [path, text] of got)
     if (text && !want.get(path)) warnings.push({ path, kind: 'unknownRef' })
+  // 걸린 ref 카드 하나 = 다시 쓰기 판정의 하나.
+  const unitOf = new Map<string, string>()
   for (const m of identityProblems(got, cal, lang))
-    for (const path of m.paths) if (want.get(path)) problems.push({ path, kind: 'mismatch' })
+    for (const path of m.paths)
+      if (want.get(path)) {
+        problems.push({ path, kind: 'mismatch', note: m.note })
+        unitOf.set(path, m.ref)
+      }
   if (!chipsOk(draft.carry?.chips, cal, lang)) problems.push({ path: 'carry.chips', kind: 'chips' })
-  return { problems, warnings, failedPaths: [...new Set(problems.map((p) => p.path))] }
+  const failedPaths = [...new Set(problems.map((p) => p.path))]
+  const failedUnits = new Set(failedPaths.map((p) => unitOf.get(p) ?? p)).size
+  return { problems, warnings, failedPaths, failedUnits }
 }
 
 /** 걸린 필드만 템플릿으로 바꾼 최종 글 + 바꾼 경로. */
