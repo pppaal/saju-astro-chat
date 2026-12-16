@@ -20,9 +20,10 @@
  *   off  ← SOCIAL_LLM=off · 예산 0 · API 키 없음 · Redis 장부 불가 · 월 100% 도달 · 오늘 ≥ 3×pace
  *   lean ← 월 ≥ 85% · 오늘 ≥ 2×pace
  *   full ← 그 외
- * pace = 예산 / 그 달 일수 ($200, 31일 ⇒ $6.45/일). lean 은 draft·reply·agent 만 허용
- * (심사·비주얼·학습 없음). 남는 예산은 오너 결정(2026-12)으로 Threads·IG 성장에 더 쓴다 —
- * 다만 아래 부스트 조절기가 월 지출을 ~$155 (≤ $160) 근처에 묶어 lean 선 아래에 둔다.
+ * pace = 예산 / 그 달 일수 ($200, 31일 ⇒ $6.45/일). lean 은 draft·safety·reply·agent 만 허용
+ * (심사·비주얼·학습 없음 — safety 는 심사 없이 뽑힌 초안의 짧은 안전 검사, draftJudge).
+ * 남는 예산은 오너 결정(2026-12)으로 Threads·IG 성장에 더 쓴다 — 다만 아래 부스트 조절기가
+ * 월 지출을 ~$155 (≤ $160) 근처에 묶어 lean 선 아래에 둔다.
  *
  * 어드민 에이전트(kind agent)는 같은 월 예산 안에서 자체 상한이 더 있다:
  *   일 상한 (UTC 일) — full SOCIAL_AGENT_DAILY_USD (기본 $5) · lean SOCIAL_AGENT_LEAN_DAILY_USD
@@ -32,8 +33,8 @@
  * 에이전트 예약 순서: 월 합계 → 일 agent(일 상한 검사) → 월 agent(월 상한 검사) → 일 합계.
  * 상한을 넘으면 더한 것을 전부 되돌리고 거절한다. INCRBY 실패(null) = 장부 불가(fail closed).
  *
- * kind 별 월 상한 (agent 외): draft $115 · judge $45 · visual $12 · reply $30 · learn $5.
- * SOCIAL_KIND_CAP_{DRAFT,JUDGE,VISUAL,REPLY,LEARN}_USD 로 **낮출 수만** 있다. 예약 순서는
+ * kind 별 월 상한 (agent 외): draft $115 · judge $45 · safety $10 · visual $12 · reply $30 · learn $5.
+ * SOCIAL_KIND_CAP_{DRAFT,JUDGE,SAFETY,VISUAL,REPLY,LEARN}_USD 로 **낮출 수만** 있다. 예약 순서는
  * 월 합계(예산 검사) → 월 kind(상한 검사) → 일 합계. kind 상한을 넘으면 더한 것을 되돌리고
  * 'kind_cap' 으로 거절한다. 한 종류(예: 댓글 폭주)가 월 예산을 혼자 먹지 못하게 한다.
  *
@@ -72,12 +73,13 @@ import { cacheIncrBy, cacheMGetNumbersStrict, cacheSetNx } from '@/lib/cache/red
 import { isClaudeAvailable } from '@/lib/llm/claude'
 import { logger } from '@/lib/logger'
 
-export type SocialSpendKind = 'draft' | 'judge' | 'reply' | 'learn' | 'visual' | 'agent'
+export type SocialSpendKind = 'draft' | 'judge' | 'safety' | 'reply' | 'learn' | 'visual' | 'agent'
 export type SocialBudgetMode = 'full' | 'lean' | 'off'
 
 export const SOCIAL_SPEND_KINDS: readonly SocialSpendKind[] = [
   'draft',
   'judge',
+  'safety',
   'reply',
   'learn',
   'visual',
@@ -175,10 +177,16 @@ export function socialBudgetUsd(): number {
   return Math.min(SOCIAL_BUDGET_CAP_USD, Math.max(0, n))
 }
 
-/** full → 전부, lean → draft·reply·agent 만, off → 없음. */
+/**
+ * full → 전부, lean → draft·safety·reply·agent 만, off → 없음. safety(심사가 돌지 않은 초안의
+ * 안전 검사 1회)는 lean 에서도 허용한다 — lean 은 후보 1개·심사 없음이라 모든 초안이 이 검사를
+ * 지나야 게시되고, 막으면 lean 인 날엔 아무것도 나가지 않는다.
+ */
 export function kindAllowedInMode(mode: SocialBudgetMode, kind: SocialSpendKind): boolean {
   if (mode === 'full') return true
-  if (mode === 'lean') return kind === 'draft' || kind === 'reply' || kind === 'agent'
+  if (mode === 'lean') {
+    return kind === 'draft' || kind === 'safety' || kind === 'reply' || kind === 'agent'
+  }
   return false
 }
 
@@ -206,14 +214,21 @@ export function socialAgentMonthlyCapUsd(): number {
   return usdEnv('SOCIAL_AGENT_MONTHLY_USD', 50, SOCIAL_BUDGET_CAP_USD)
 }
 
-/** kind 별 월 상한 기본값 (USD). env 는 이 값보다 낮게만 설정된다. agent 는 별도 env. */
+/**
+ * kind 별 월 상한 기본값 (USD). env 는 이 값보다 낮게만 설정된다. agent 는 별도 env.
+ * safety $10 — 심사 없이 뽑힌 초안마다 짧은 검사 1회(low effort, 실제 ≈ $0.01~0.02). 한 달
+ * 내내 lean(하루 13 슬롯 + 에이전트 추가 6 = 19회)이어도 ≈ $6~11 — 상한은 "심사가 매일
+ * 실패한다" 같은 이상 상황의 바닥선이다. 상한에 닿으면 검사가 거절되고 초안은 게시되지 않는다
+ * (fail closed — 템플릿 폴백이 켜져 있으면 각도 A 슬롯은 템플릿, generateDrafts).
+ */
 export const SOCIAL_KIND_CAP_DEFAULTS_USD: Readonly<
   Record<Exclude<SocialSpendKind, 'agent'>, number>
-> = { draft: 115, judge: 45, visual: 12, reply: 30, learn: 5 }
+> = { draft: 115, judge: 45, safety: 10, visual: 12, reply: 30, learn: 5 }
 
 const KIND_CAP_ENV: Readonly<Record<Exclude<SocialSpendKind, 'agent'>, string>> = {
   draft: 'SOCIAL_KIND_CAP_DRAFT_USD',
   judge: 'SOCIAL_KIND_CAP_JUDGE_USD',
+  safety: 'SOCIAL_KIND_CAP_SAFETY_USD',
   visual: 'SOCIAL_KIND_CAP_VISUAL_USD',
   reply: 'SOCIAL_KIND_CAP_REPLY_USD',
   learn: 'SOCIAL_KIND_CAP_LEARN_USD',
@@ -438,7 +453,7 @@ function reservedMicro(estimateUsd: number): number {
 // ── per-instance state ─────────────────────────────────────────────────────
 
 function emptyByKind(): Record<SocialSpendKind, number> {
-  return { draft: 0, judge: 0, reply: 0, learn: 0, visual: 0, agent: 0 }
+  return { draft: 0, judge: 0, safety: 0, reply: 0, learn: 0, visual: 0, agent: 0 }
 }
 
 let redisDownUntilMs = 0

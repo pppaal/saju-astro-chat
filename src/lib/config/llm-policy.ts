@@ -175,6 +175,7 @@ export type LlmFeature =
   // 소셜 마케팅 (src/lib/social/llm.ts 만 사용 — 월 예산 가드 경유)
   | 'social.draft'
   | 'social.judge'
+  | 'social.safety'
   | 'social.reply'
   | 'social.learn'
   | 'social.visual'
@@ -319,6 +320,16 @@ export const LLM_POLICY: Record<Exclude<LlmFeature, 'default'>, LlmPolicy> = {
     maxTotalOutputChars: 12000,
     effort: 'medium',
     timeoutMs: 120000,
+  },
+  // 심사가 돌지 않은 초안(후보 1개 · 마감 직전 · 심사 실패)의 안전 검사 1회 — 플랫폼별 ok/사유만
+  // 돌려주는 짧은 분류라 얕은 생각이면 충분 (low effort → 최소 호출 창 20초). lean 에서도 허용.
+  'social.safety': {
+    model: SOCIAL_MODEL,
+    maxOutputTokens: 4000,
+    maxContinuations: 0,
+    maxTotalOutputChars: 4000,
+    effort: 'low',
+    timeoutMs: 60000,
   },
   // 댓글 자동 답글 — 짧은 답(≤ 220자), 얕은 생각이면 충분.
   'social.reply': {

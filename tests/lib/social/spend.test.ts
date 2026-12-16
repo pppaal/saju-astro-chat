@@ -111,10 +111,24 @@ describe('env parsing', () => {
 })
 
 describe('kindAllowedInMode', () => {
-  it('full → all; lean → draft + reply + agent only; off → none', () => {
-    const kinds: SocialSpendKind[] = ['draft', 'judge', 'reply', 'learn', 'visual', 'agent']
+  it('full → all; lean → draft + safety + reply + agent only; off → none', () => {
+    const kinds: SocialSpendKind[] = [
+      'draft',
+      'judge',
+      'safety',
+      'reply',
+      'learn',
+      'visual',
+      'agent',
+    ]
     expect(kinds.filter((k) => kindAllowedInMode('full', k))).toEqual(kinds)
-    expect(kinds.filter((k) => kindAllowedInMode('lean', k))).toEqual(['draft', 'reply', 'agent'])
+    // lean 은 후보 1개·심사 없음 → 그 글의 안전 검사는 lean 에서도 돌아야 한다.
+    expect(kinds.filter((k) => kindAllowedInMode('lean', k))).toEqual([
+      'draft',
+      'safety',
+      'reply',
+      'agent',
+    ])
     expect(kinds.filter((k) => kindAllowedInMode('off', k))).toEqual([])
   })
 })
@@ -138,6 +152,7 @@ describe('getSocialBudget — mode table (in order)', () => {
       'judge',
       'learn',
       'reply',
+      'safety',
       'visual',
     ])
   })
@@ -258,12 +273,13 @@ describe('reserveSocialSpend', () => {
     expect(await reserveSocialSpend(0.000001, 'draft', DEC)).toBeNull()
   })
 
-  it('mode gates kinds: lean denies judge/visual/learn, allows draft/reply', async () => {
+  it('mode gates kinds: lean denies judge/visual/learn, allows draft/safety/reply', async () => {
     setMicro(`${M}:total`, 180_000_000) // 90% → lean
     for (const k of ['judge', 'visual', 'learn'] as const) {
       expect(await reserveSocialSpend(0.01, k, DEC)).toBeNull()
     }
     expect(await reserveSocialSpend(0.01, 'draft', DEC)).not.toBeNull()
+    expect(await reserveSocialSpend(0.01, 'safety', DEC)).not.toBeNull()
     expect(await reserveSocialSpend(0.01, 'reply', DEC)).not.toBeNull()
   })
 
@@ -365,7 +381,7 @@ describe('settleSocialSpend', () => {
 describe('Redis unavailable → fail closed (no instance memory ledger)', () => {
   it('fresh instance with Redis down: every kind is denied', async () => {
     fake.up = false
-    for (const k of ['draft', 'reply', 'judge', 'visual', 'learn'] as SocialSpendKind[]) {
+    for (const k of ['draft', 'reply', 'judge', 'safety', 'visual', 'learn'] as SocialSpendKind[]) {
       expect(await reserveSocialSpend(0.13, k, DEC)).toBeNull()
     }
     expect(await getSocialBudget(DEC)).toMatchObject({ mode: 'off', ledger: 'unavailable' })

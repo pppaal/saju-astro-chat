@@ -29,8 +29,8 @@ import { socialDayKey } from './dayKey'
 import { appendDrafts, getDrafts, publishedDraftIds, replaceSlotDraft } from './draftStore'
 import {
   STEM_BRANCH_RELATION_PREFIX,
-  judgeV2Enabled,
   runBestOf,
+  type BestOfVeto,
   type DraftCandidate,
   type JudgeRecentLines,
 } from './draftJudge'
@@ -975,32 +975,53 @@ export function ctaUrlFor(category: SocialCategory, subject: Subject): string {
   return `${siteBaseUrl()}${subject.ctaPath ?? ctaPathFor(category)}`
 }
 
-function toVariants(ig: DraftCandidate, th: DraftCandidate): SocialVariant[] {
-  return [
-    {
+/**
+ * 승자 → variant. 승자가 null 인 플랫폼(심사 0점 · 안전 검사 보류)은 variant 를 만들지 않는다 —
+ * 발행(schedule.isEligibleFor)·비주얼(visuals.workable)이 그 플랫폼 캡션이 없는 초안을 건너뛴다.
+ * 유튜브(수동 숏폼 키트)는 IG 승자, 없으면 Threads 승자.
+ */
+function toVariants(ig: DraftCandidate | null, th: DraftCandidate | null): SocialVariant[] {
+  const out: SocialVariant[] = []
+  if (ig) {
+    out.push({
       platform: 'instagram',
       caption: ig.instagram.caption,
       hashtags: ig.instagram.hashtags.slice(0, 5),
-    },
-    { platform: 'threads', caption: th.threads.caption, hashtags: th.threads.hashtags.slice(0, 1) },
-    {
+    })
+  }
+  if (th) {
+    out.push({
+      platform: 'threads',
+      caption: th.threads.caption,
+      hashtags: th.threads.hashtags.slice(0, 1),
+    })
+  }
+  const yt = ig ?? th
+  if (yt) {
+    out.push({
       platform: 'youtube',
-      caption: ig.youtube.caption,
-      hashtags: ig.youtube.hashtags.slice(0, 8),
-      ...(ig.youtube.script ? { script: ig.youtube.script } : {}),
-    },
-  ]
+      caption: yt.youtube.caption,
+      hashtags: yt.youtube.hashtags.slice(0, 8),
+      ...(yt.youtube.script ? { script: yt.youtube.script } : {}),
+    })
+  }
+  return out
 }
 
-/** 승자 후보로 초안 조립 — 후크·IG·유튜브는 IG 승자, Threads 는 Threads 승자. */
+/**
+ * 승자 후보로 초안 조립 — 후크·IG·유튜브는 IG 승자, Threads 는 Threads 승자. 한 플랫폼이
+ * 보류(null)면 후크·유튜브는 남은 승자 것, 보류 사유는 vetoed 에. 둘 다 null 이면 호출하지 않는다.
+ */
 export function composeDraft(input: {
   date: string
   category: SocialCategory
   angle: SocialAngle
   format: SocialFormat
   subject: Subject
-  igWinner: DraftCandidate
-  threadsWinner: DraftCandidate
+  igWinner: DraftCandidate | null
+  threadsWinner: DraftCandidate | null
+  /** 보류된 플랫폼의 사유 코드 (runBestOf veto) — 승자가 있는 플랫폼 항목은 무시한다. */
+  veto?: BestOfVeto
   judge: SocialJudgeScores | null
   bg?: string
   now?: Date
@@ -1009,8 +1030,13 @@ export function composeDraft(input: {
   seriesSlug?: string
 }): SocialPostDraft {
   const { subject, category } = input
-  const hook = input.igWinner.hook
+  const lead = input.igWinner ?? input.threadsWinner
+  if (!lead) throw new Error('composeDraft: no winner on either platform')
+  const hook = lead.hook
   const at = (input.now ?? new Date()).toISOString()
+  const vetoed: NonNullable<SocialPostDraft['vetoed']> = {}
+  if (!input.igWinner) vetoed.instagram = input.veto?.instagram ?? 'judge_veto'
+  if (!input.threadsWinner) vetoed.threads = input.veto?.threads ?? 'judge_veto'
   return {
     id: randomUUID(),
     date: input.date,
@@ -1041,6 +1067,7 @@ export function composeDraft(input: {
     copySource: 'llm',
     ...(input.judge ? { judge: input.judge } : {}),
     ...(input.series ? { series: input.series, seriesSlug: input.seriesSlug ?? 'all' } : {}),
+    ...(vetoed.instagram || vetoed.threads ? { vetoed } : {}),
   }
 }
 
@@ -1058,6 +1085,11 @@ export interface FillReport {
   stage?: SocialBoostStage
   /** 창이 모자라 다음 실행으로 넘긴 부스트 슬롯 수 (allowDefer 일 때만). */
   deferred?: number
+  /**
+   * 한 플랫폼 이상이 보류된 슬롯 수 (심사 0점 judge_veto · 안전 검사 safety_veto/safety_failed).
+   * 두 플랫폼 다 보류된 슬롯은 초안이 없어 missingSlots 에도 들어간다. 0 이면 없음.
+   */
+  vetoedSlots?: number
 }
 
 // 동시에 도는 슬롯 상한 — 슬롯마다 후보 N 개 병렬이라 최대 4×4 = 16 요청.
@@ -1285,6 +1317,8 @@ export async function fillDailyDrafts(
   let usd = 0
   let created = 0
   let llmCalls = 0
+  /** 한 플랫폼 이상이 보류된 슬롯 수 (judge_veto · safety_veto · safety_failed). */
+  let vetoedSlots = 0
   const llmAllowed = mode !== 'off' && kindAllowedInMode(mode, 'draft')
   const templatesOn = templateFallbackEnabled()
 
@@ -1309,10 +1343,9 @@ export async function fillDailyDrafts(
     }
     const judgeAllowed = mode === 'full' && kindAllowedInMode(mode, 'judge') && !kindLow
     const plan = llmAllowed ? await loadTopicPlan() : null
-    const recent =
-      llmAllowed && judgeAllowed && fullN > 1 && judgeV2Enabled()
-        ? await loadRecentJudgeLines(date).catch(() => undefined)
-        : undefined
+    // <recent> 줄 — v2 심사와, 심사가 돌지 않은 글의 안전 검사(lean · 후보 1개)가 같은 줄로
+    // 거의 같은 글을 본다. Redis 읽기 7번뿐이라 LLM 을 쓰는 실행이면 늘 읽는다.
+    const recent = llmAllowed ? await loadRecentJudgeLines(date).catch(() => undefined) : undefined
     const jdn = jdnOf(date)
     const dayNote = holidayBriefLineEn(date)
     const judgeDayNote = holidayJudgeLineEn(date)
@@ -1335,6 +1368,8 @@ export async function fillDailyDrafts(
       const ctaUrl = ctaUrlFor(slot.category, subject)
       const bg = backgrounds[slot.category]
       let draft: SocialPostDraft | null = null
+      // 안전 검사가 예산·모드·키로 막혀 글을 버렸다 — LLM 을 못 쓸 때처럼 템플릿 폴백 대상.
+      let safetyStop = false
 
       if (!llmStopped) {
         const format: SocialFormat = topic
@@ -1393,7 +1428,9 @@ export async function fillDailyDrafts(
         usd += r.usd
         llmCalls += r.llmCalls
         if (r.budgetStop) llmStopped = true
-        if (r.igWinner && r.threadsWinner) {
+        safetyStop = r.safetyStop
+        // 플랫폼마다 따로 — 한쪽이 보류(심사 0점 · 안전 검사)여도 다른 쪽은 나간다.
+        if (r.igWinner || r.threadsWinner) {
           draft = composeDraft({
             date,
             category: slot.category,
@@ -1402,11 +1439,13 @@ export async function fillDailyDrafts(
             subject,
             igWinner: r.igWinner,
             threadsWinner: r.threadsWinner,
+            veto: r.veto,
             judge: r.judge,
             bg,
             ...(topic ? { series: topic.series, seriesSlug: topic.slug } : {}),
           })
         }
+        if (r.veto.instagram || r.veto.threads) vetoedSlots += 1
         logger.info('[social/generate] slot', {
           date,
           slot: slot.key,
@@ -1417,11 +1456,23 @@ export async function fillDailyDrafts(
           rejected: r.rejected,
           failures: r.failures,
           judged: r.judged,
+          ...(r.safetyChecked ? { safetyChecked: true } : {}),
+          // 사유 코드만 (judge_veto · safety_veto · safety_failed) — 본문은 남기지 않는다.
+          ...(r.veto.instagram || r.veto.threads ? { veto: r.veto } : {}),
           ok: Boolean(draft),
         })
       }
 
-      if (!draft && llmStopped && templatesOn && slot.angle === 'A' && !slot.series) {
+      // 템플릿 폴백 — LLM 이 멈췄거나(예산·모드·키) 안전 검사가 같은 이유로 막혔을 때만. 안전
+      // 검사가 오류·형식·마감으로 실패하면 슬롯은 비어 다음 크론 실행이 다시 채운다(초안 실패와
+      // 같은 규칙 — 하루 0건이면 크론이 no_drafts 경보를 낸다).
+      if (
+        !draft &&
+        (llmStopped || safetyStop) &&
+        templatesOn &&
+        slot.angle === 'A' &&
+        !slot.series
+      ) {
         draft = buildTemplateDraft({ date, category: slot.category, subject, ctaUrl, bg })
       }
       if (!draft) return
@@ -1472,6 +1523,7 @@ export async function fillDailyDrafts(
     ...(governor ? { boost: boostOn, stage: governor.stage } : {}),
     ...(kindLow ? { kindLow } : {}),
     ...(deferred ? { deferred } : {}),
+    ...(vetoedSlots ? { vetoedSlots } : {}),
   })
   return {
     date,
@@ -1483,6 +1535,7 @@ export async function fillDailyDrafts(
     ...(budgetReason ? { budgetReason } : {}),
     ...(governor ? { boost: boostOn, stage: governor.stage } : {}),
     ...(deferred ? { deferred } : {}),
+    ...(vetoedSlots ? { vetoedSlots } : {}),
   }
 }
 
@@ -1663,14 +1716,19 @@ export async function generateExtraDrafts(
       rejected: r.rejected,
       failures: r.failures,
       judged: r.judged,
-      ok: Boolean(r.igWinner && r.threadsWinner),
+      ...(r.safetyChecked ? { safetyChecked: true } : {}),
+      ...(r.veto.instagram || r.veto.threads ? { veto: r.veto } : {}),
+      ok: Boolean(r.igWinner || r.threadsWinner),
     })
-    if (!r.igWinner || !r.threadsWinner) {
+    // 플랫폼마다 따로 — 한쪽만 보류면 남은 쪽으로 초안을 만든다. 둘 다 없으면 사유 코드.
+    if (!r.igWinner && !r.threadsWinner) {
       const reason = r.budgetStop
         ? 'budget'
-        : r.validCount === 0 && r.rejected > 0
-          ? 'validation_failed'
-          : (r.failures[0] ?? 'no_valid_candidate')
+        : (r.veto.instagram ??
+          r.veto.threads ??
+          (r.validCount === 0 && r.rejected > 0
+            ? 'validation_failed'
+            : (r.failures[0] ?? 'no_valid_candidate')))
       failed.push({ category, reason })
       return
     }
@@ -1683,6 +1741,7 @@ export async function generateExtraDrafts(
         subject,
         igWinner: r.igWinner,
         threadsWinner: r.threadsWinner,
+        veto: r.veto,
         judge: r.judge,
         bg: backgrounds[category],
       }),

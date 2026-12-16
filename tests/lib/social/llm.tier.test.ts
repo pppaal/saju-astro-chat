@@ -104,6 +104,8 @@ describe('tier → policy feature', () => {
     expect(socialFeatureFor('draft', 'boost')).toBe('social.draft.deep')
     expect(socialFeatureFor('judge', 'boost')).toBe('social.judge.boost')
     expect(socialFeatureFor('reply', 'boost')).toBe('social.reply.boost')
+    // 안전 검사는 예/아니오 판정이라 boost 에도 깊은 정책을 쓰지 않는다.
+    expect(socialFeatureFor('safety', 'boost')).toBe('social.safety')
     expect(socialFeatureFor('learn', 'boost')).toBe('social.learn')
     expect(socialFeatureFor('visual', 'boost')).toBe('social.visual')
     expect(socialFeatureFor('agent', 'boost')).toBe('social.agent')

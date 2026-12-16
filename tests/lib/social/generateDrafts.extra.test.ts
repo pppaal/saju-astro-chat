@@ -20,6 +20,13 @@ const state = {
   // Date.now() 가짜 시계 — draft 호출마다 전진(마감 테스트용). null 이면 실제 시계.
   clock: null as null | number,
   clockStepMs: 0,
+  // 안전 검사(kind safety — 심사가 돌지 않은 글) 응답. safetyFail 이면 그 사유로 실패.
+  safetyOut: safeVerdict() as unknown,
+  safetyFail: null as null | string,
+}
+/** 안전 검사 통과 응답 (두 플랫폼 ok). */
+function safeVerdict() {
+  return { instagram: { ok: true, reason: '' }, threads: { ok: true, reason: '' } }
 }
 const llmCalls: Array<{ kind: string; systemPrompt: string; userPrompt: string }> = []
 let inFlight = 0
@@ -71,6 +78,13 @@ vi.mock('@/lib/social/llm', () => ({
         const data = parse(candidateFor(req.userPrompt))
         return { ok: true, data, usd: 0.04, model: 'claude-opus-5-5', mode: state.mode }
       }
+      if (req.kind === 'safety') {
+        if (state.safetyFail)
+          return { ok: false, reason: state.safetyFail, usd: 0, mode: state.mode }
+        const data = parse(state.safetyOut)
+        if (data === null) return { ok: false, reason: 'invalid_json', usd: 0.01, mode: state.mode }
+        return { ok: true, data, usd: 0.01, model: 'claude-opus-5-5', mode: state.mode }
+      }
       const data = parse(state.judgeOut)
       if (data === null) return { ok: false, reason: 'invalid_json', usd: 0.03, mode: state.mode }
       return { ok: true, data, usd: 0.05, model: 'claude-opus-5-5', mode: state.mode }
@@ -83,7 +97,7 @@ vi.mock('@/lib/social/spend', () => ({
     mode === 'full'
       ? true
       : mode === 'lean'
-        ? kind === 'draft' || kind === 'reply' || kind === 'agent'
+        ? kind === 'draft' || kind === 'safety' || kind === 'reply' || kind === 'agent'
         : false,
 }))
 vi.mock('@/lib/social/learn', () => ({
@@ -159,6 +173,8 @@ beforeEach(() => {
     playbook: '',
     clock: null,
     clockStepMs: 0,
+    safetyOut: safeVerdict(),
+    safetyFail: null,
   })
   delete process.env.SOCIAL_DRAFT_ANGLES
   delete process.env.SOCIAL_DRAFT_CANDIDATES
@@ -239,12 +255,58 @@ describe('generateExtraDrafts', () => {
     expect(llmCalls).toHaveLength(0)
   })
 
-  it('lean → one candidate, no judge', async () => {
+  it('lean → one candidate, no judge, one safety check', async () => {
     state.mode = 'lean'
     const r = await generateExtraDrafts(DATE, opts())
     expect(r.created).toHaveLength(1)
     expect(byKind('draft')).toHaveLength(1)
     expect(byKind('judge')).toHaveLength(0)
+    expect(byKind('safety')).toHaveLength(1)
+  })
+
+  it('lean: the safety check vetoes Instagram ⇒ a Threads-only extra draft (hook from the Threads winner)', async () => {
+    state.mode = 'lean'
+    state.safetyOut = {
+      instagram: { ok: false, reason: 'money promise' },
+      threads: { ok: true, reason: '' },
+    }
+    const r = await generateExtraDrafts(DATE, opts())
+    expect(r.created).toHaveLength(1)
+    const d = drafts()[0]
+    expect(d.variants.map((v) => v.platform)).toEqual(['threads', 'youtube'])
+    expect(d.vetoed).toEqual({ instagram: 'safety_veto' })
+    expect(d.hook).toMatch(/^Hook number \d for today\.$/)
+  })
+
+  it.each([
+    ['both platforms unsafe', { unsafe: true }, 'safety_veto'],
+    ['the safety call fails', { fail: 'error' }, 'safety_failed'],
+  ])('lean: %s ⇒ no extra draft, reason %s', async (_label, how, reason) => {
+    state.mode = 'lean'
+    if ('fail' in how) state.safetyFail = how.fail
+    else
+      state.safetyOut = {
+        instagram: { ok: false, reason: 'doom' },
+        threads: { ok: false, reason: 'doom' },
+      }
+    const r = await generateExtraDrafts(DATE, opts())
+    expect(r.created).toEqual([])
+    expect(r.failed).toEqual([{ category: 'compatibility', reason }])
+    expect(drafts()).toEqual([])
+  })
+
+  it('full: the judge zeroes every candidate on both platforms ⇒ no extra draft (judge_veto)', async () => {
+    process.env.SOCIAL_JUDGE_V2 = 'off'
+    state.judgeOut = { instagram: { winner: 1, score: 0 }, threads: { winner: 2, score: 0 } }
+    try {
+      const r = await generateExtraDrafts(DATE, opts())
+      expect(byKind('judge')).toHaveLength(1)
+      expect(byKind('safety')).toHaveLength(0)
+      expect(r.failed).toEqual([{ category: 'compatibility', reason: 'judge_veto' }])
+      expect(drafts()).toEqual([])
+    } finally {
+      delete process.env.SOCIAL_JUDGE_V2
+    }
   })
 
   it('no template fallback when every candidate fails', async () => {

@@ -123,6 +123,14 @@ export interface SocialJudgeScores {
 }
 
 /**
+ * 플랫폼 게시 보류 사유 코드 (본문 없음 — 로그·어드민 표시용):
+ * - judge_veto    심사가 그 플랫폼의 후보를 전부 0점(하드 제로)으로 매겼다
+ * - safety_veto   심사 없이 뽑힌 글(후보 1개 · 마감 직전 · 심사 실패)이 안전 검사에서 걸렸다
+ * - safety_failed 안전 검사 호출 자체가 실패하거나 예산에 막혔다 (fail closed)
+ */
+export type SocialVetoReason = 'judge_veto' | 'safety_veto' | 'safety_failed'
+
+/**
  * 심사 v2 기준 점수 (합 0-10). stop 0-2 · plain 0-2 · send 0-2 · save 0-1 · reply 0-1 ·
  * detail 0-1 · tone 0-1. 하드 제로(URL·낚시 등)면 전부 0.
  */
@@ -193,6 +201,11 @@ export interface SocialPostDraft {
    * `${category}:${angle}:x${n}` 이라 매일 12 슬롯 채우기·교체가 건드리지 않는다. Redis JSON 전용.
    */
   extraIndex?: number
+  /**
+   * 한 플랫폼만 보류된 초안 — 그 플랫폼 variant 가 없고(발행·비주얼 대상에서 빠진다) 사유 코드만
+   * 남긴다. 두 플랫폼이 다 보류되면 초안 자체를 만들지 않는다(로그에만 남는다).
+   */
+  vetoed?: Partial<Record<'instagram' | 'threads', SocialVetoReason>>
   /**
    * 시리즈 슬롯 초안(series.ts) — 있으면 슬롯 키가 `${category}:A:s-${series}` 라 매일 12 슬롯·
    * 추가 초안과 겹치지 않는다. seriesSlug = 동물 슬러그(engine slug, 양 = 'sheep') 또는 'all'.

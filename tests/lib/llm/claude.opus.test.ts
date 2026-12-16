@@ -121,15 +121,19 @@ describe('callClaude — always-thinking social model', () => {
     expect(JSON.parse(calls[2].init.body).max_tokens).toBe(6000)
   })
 
-  it('effort follows the policy row (reply low, learn high, visual medium)', async () => {
+  it('effort follows the policy row (reply low, learn high, visual medium, safety low)', async () => {
     const { calls } = installFetch(OK_BODY)
     const { callClaude } = await import('@/lib/llm/claude')
     await callClaude({ feature: 'social.reply', systemPrompt: 'S', userPrompt: 'U' })
     await callClaude({ feature: 'social.learn', systemPrompt: 'S', userPrompt: 'U' })
     await callClaude({ feature: 'social.visual', systemPrompt: 'S', userPrompt: 'U' })
+    await callClaude({ feature: 'social.safety', systemPrompt: 'S', userPrompt: 'U' })
     expect(JSON.parse(calls[0].init.body).output_config).toEqual({ effort: 'low' })
     expect(JSON.parse(calls[1].init.body).output_config).toEqual({ effort: 'high' })
     expect(JSON.parse(calls[2].init.body).output_config).toEqual({ effort: 'medium' })
+    expect(JSON.parse(calls[3].init.body).output_config).toEqual({ effort: 'low' })
+    // 안전 검사도 생각 여유 4000 을 그대로 둔다.
+    expect(JSON.parse(calls[3].init.body).max_tokens).toBe(4000)
   })
 
   it("explicit model without a policy effort still sends effort 'medium'", async () => {

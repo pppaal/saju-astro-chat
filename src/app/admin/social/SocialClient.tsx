@@ -90,6 +90,7 @@ const MODE_STYLE: Record<SocialStatus['budget']['mode'], string> = {
 const SPEND_KIND_LABEL: Record<string, string> = {
   draft: '초안',
   judge: '심사',
+  safety: '안전 검사',
   visual: '비주얼',
   reply: '답글',
   learn: '학습',
@@ -110,6 +111,13 @@ const GOVERNOR_REASON_LABEL: Record<string, string> = {
 }
 
 const HEADROOM_KIND_LABEL: Record<string, string> = { draft: '초안', judge: '심사', reply: '답글' }
+
+// 플랫폼 보류 사유 코드 (SocialVetoReason) → 라벨.
+const VETO_LABEL: Record<string, string> = {
+  judge_veto: '심사 0점',
+  safety_veto: '안전 검사',
+  safety_failed: '안전 검사 실패',
+}
 
 const SERIES_LABEL: Record<string, string> = {
   y2027: '2027 불의 양(염소)해 카운트다운',
@@ -763,6 +771,7 @@ function StatusPanel({ status }: { status: SocialStatus }) {
         <p className="mt-1.5 text-xs text-stone-600">
           초안 {status.drafts.total}건 · A {status.drafts.byAngle.A} · B {status.drafts.byAngle.B}
           {status.drafts.template > 0 ? ` · 템플릿 ${status.drafts.template}` : ''}
+          {(status.drafts.vetoed ?? 0) > 0 ? ` · 한 플랫폼 보류 ${status.drafts.vetoed}` : ''}
           {status.seriesToday
             ? ` · 시리즈: ${SERIES_LABEL[status.seriesToday] ?? status.seriesToday}`
             : ''}
@@ -922,6 +931,18 @@ function DraftChips({ draft }: { draft: SocialPostDraft }) {
       {draft.copySource === 'template' ? (
         <span className={`${chip} bg-amber-100 text-amber-800`}>템플릿 카피</span>
       ) : null}
+      {(['instagram', 'threads'] as const).map((p) =>
+        draft.vetoed?.[p] ? (
+          <span
+            key={`veto-${p}`}
+            className={`${chip} bg-rose-100 text-rose-800`}
+            title="이 플랫폼에는 게시하지 않습니다 (사유 코드만 기록)"
+          >
+            {p === 'instagram' ? 'IG' : 'Th'} 보류 ·{' '}
+            {VETO_LABEL[draft.vetoed[p]!] ?? draft.vetoed[p]}
+          </span>
+        ) : null
+      )}
       {draft.videoKind ? (
         <span className={`${chip} bg-violet-100 text-violet-700`}>
           {draft.videoKind === 'kinetic' ? '키네틱 릴스' : '켄번즈 릴스'}

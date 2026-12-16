@@ -57,6 +57,7 @@ export type { ClaudeContentBlock, ClaudeMessageParam, ClaudeToolDefinition } fro
 export const SOCIAL_FEATURE: Record<SocialSpendKind, LlmFeature> = {
   draft: 'social.draft',
   judge: 'social.judge',
+  safety: 'social.safety',
   reply: 'social.reply',
   learn: 'social.learn',
   visual: 'social.visual',
@@ -77,6 +78,7 @@ export const SOCIAL_FEATURE_BY_TIER: Record<
 > = {
   draft: { standard: 'social.draft', boost: 'social.draft.deep' },
   judge: { standard: 'social.judge', boost: 'social.judge.boost' },
+  safety: { standard: 'social.safety', boost: 'social.safety' },
   reply: { standard: 'social.reply', boost: 'social.reply.boost' },
   learn: { standard: 'social.learn', boost: 'social.learn' },
   visual: { standard: 'social.visual', boost: 'social.visual' },

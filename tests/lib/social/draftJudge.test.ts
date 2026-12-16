@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 // social/llm 만 mock — 예산·Claude 경로는 llm 패키지 몫. 이 mock 은 실제처럼
 // parse 결과가 null 이면 invalid_json 으로 돌려준다.
 type Outcome = { raw: unknown; usd?: number } | { fail: string; usd?: number }
-const queues: Record<string, Outcome[]> = { draft: [], judge: [] }
+const queues: Record<string, Outcome[]> = { draft: [], judge: [], safety: [] }
 const calls: Array<{ kind: string; systemPrompt: string; userPrompt: string }> = []
 
 vi.mock('@/lib/social/llm', () => ({
@@ -92,9 +92,13 @@ function withThreads(caption: string, hashtags?: string[]): DraftCandidate {
 }
 const problemsOf = (c: DraftCandidate) => validateCandidate(c, SUBJECT, 'saju').problems
 
+// 안전 검사(kind safety) 응답 — 두 플랫폼 통과.
+const SAFE = { instagram: { ok: true, reason: '' }, threads: { ok: true, reason: '' } }
+
 beforeEach(() => {
   queues.draft = []
   queues.judge = []
+  queues.safety = []
   calls.length = 0
   delete process.env.SOCIAL_JUDGE_V2
 })
@@ -486,19 +490,25 @@ describe('runBestOf', () => {
     expect(saju.rejected).toBe(1)
   })
 
-  it('deadline: candidates carry it; the judge is skipped when < JUDGE_MIN_REMAINING_MS is left', async () => {
+  it('deadline: candidates carry it; the judge is skipped when < JUDGE_MIN_REMAINING_MS is left (the first valid one goes through the safety check)', async () => {
     queues.draft = [{ raw: good() }, { raw: c2 }, { raw: c3 }]
     queues.judge = [
       { raw: { instagram: { winner: 2, score: 8 }, threads: { winner: 3, score: 7 } } },
     ]
+    queues.safety = [{ raw: SAFE }]
     const deadlineMs = Date.now() + JUDGE_MIN_REMAINING_MS - 5_000
     const r = await runBestOf({ ...input(3), deadlineMs })
     const draftCalls = calls.filter((c) => c.kind === 'draft') as Array<{ deadlineMs?: number }>
     expect(draftCalls).toHaveLength(3)
     expect(draftCalls.every((c) => c.deadlineMs === deadlineMs)).toBe(true)
     expect(calls.filter((c) => c.kind === 'judge')).toHaveLength(0)
+    const safetyCalls = calls.filter((c) => c.kind === 'safety') as Array<{ deadlineMs?: number }>
+    expect(safetyCalls).toHaveLength(1)
+    expect(safetyCalls[0].deadlineMs).toBe(deadlineMs)
     expect(r.judged).toBe(false)
+    expect(r.safetyChecked).toBe(true)
     expect(r.igWinner!.hook).toBe(good().hook)
+    expect(r.llmCalls).toBe(4)
   })
 
   it('N candidates in parallel + one judge call; IG/Threads winners can differ', async () => {
@@ -536,10 +546,11 @@ describe('runBestOf', () => {
     process.env.SOCIAL_JUDGE_V2 = 'off' // v1: 원래 번호·순서
     const bad = good({ hook: 'x'.repeat(80) })
     queues.draft = [{ raw: bad }, { raw: c2 }, { raw: c3 }]
-    // 심사가 무효 후보(1)를 고르면 검증기가 거부 → 첫 유효 후보 폴백.
+    // 심사가 무효 후보(1)를 고르면 검증기가 거부 → 첫 유효 후보가 안전 검사를 지난다.
     queues.judge = [
       { raw: { instagram: { winner: 1, score: 9 }, threads: { winner: 1, score: 9 } } },
     ]
+    queues.safety = [{ raw: SAFE }]
     const r = await runBestOf(input(3))
     const judgeCall = calls.find((c) => c.kind === 'judge')!
     expect(judgeCall.userPrompt).not.toContain('<candidate n="1">')
@@ -551,26 +562,34 @@ describe('runBestOf', () => {
     expect(r.judged).toBe(false)
   })
 
-  it('judge failure ⇒ first valid candidate wins with zero scores', async () => {
+  it('judge failure ⇒ the first valid candidate wins with zero scores after one safety check', async () => {
     queues.draft = [{ raw: good() }, { raw: c2 }]
     queues.judge = [{ fail: 'refusal', usd: 0.02 }]
+    queues.safety = [{ raw: SAFE, usd: 0.01 }]
     const r = await runBestOf(input(2))
     expect(r.igWinner!.hook).toBe(good().hook)
     expect(r.threadsWinner!.hook).toBe(good().hook)
     expect(r.judge).toEqual({ instagram: 0, threads: 0, candidates: 2 })
-    expect(r.usd).toBeCloseTo(0.04 * 2 + 0.02, 9)
+    expect(r.usd).toBeCloseTo(0.04 * 2 + 0.02 + 0.01, 9)
+    expect(r.llmCalls).toBe(4)
+    expect(r.veto).toEqual({})
   })
 
-  it('≤ 1 valid candidate or judge disabled ⇒ no judge call', async () => {
+  it('≤ 1 valid candidate or judge disabled ⇒ no judge call, one safety call', async () => {
     queues.draft = [{ raw: good() }, { raw: { hook: '' } }]
+    queues.safety = [{ raw: SAFE }]
     const r1 = await runBestOf(input(2))
     expect(calls.filter((c) => c.kind === 'judge')).toHaveLength(0)
+    expect(calls.filter((c) => c.kind === 'safety')).toHaveLength(1)
     expect(r1.judge).toEqual({ instagram: 0, threads: 0, candidates: 1 })
+    expect(r1.igWinner!.hook).toBe(good().hook)
 
     calls.length = 0
     queues.draft = [{ raw: good() }, { raw: c2 }]
+    queues.safety = [{ raw: SAFE }]
     const r2 = await runBestOf(input(2, false))
     expect(calls.filter((c) => c.kind === 'judge')).toHaveLength(0)
+    expect(calls.filter((c) => c.kind === 'safety')).toHaveLength(1)
     expect(r2.igWinner!.hook).toBe(good().hook)
   })
 

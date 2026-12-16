@@ -55,7 +55,16 @@ export interface SocialStatus {
     carouselsPerDay: number
     kineticReelsPerDay: number
   }
-  drafts: { total: number; byAngle: { A: number; B: number }; template: number }
+  /**
+   * vetoed — 한 플랫폼이 보류된 초안 수 (심사 0점 · 안전 검사, SocialPostDraft.vetoed). 0 이면 없음.
+   * 두 플랫폼 다 보류된 슬롯은 초안이 없어 여기엔 없다(초안 크론 로그·fill 보고의 vetoedSlots).
+   */
+  drafts: {
+    total: number
+    byAngle: { A: number; B: number }
+    template: number
+    vetoed?: number
+  }
   playbook: {
     enabled: boolean
     generatedAt: string | null
@@ -148,6 +157,7 @@ export function countDraftStatus(drafts: SocialPostDraft[]): {
   let kinetic = 0
   let kenBurns = 0
   let template = 0
+  let vetoed = 0
   const byAngle = { A: 0, B: 0 }
   for (const d of drafts) {
     const slides = d.slideImageUrls?.length ?? 0
@@ -157,6 +167,7 @@ export function countDraftStatus(drafts: SocialPostDraft[]): {
       else kenBurns += 1 // 'kenburns' 또는 구버전(종류 기록 없음) = 카드 줌 릴스
     }
     if (d.copySource === 'template') template += 1
+    if (d.vetoed?.instagram || d.vetoed?.threads) vetoed += 1
     byAngle[draftAngle(d)] += 1
   }
   return {
@@ -165,7 +176,7 @@ export function countDraftStatus(drafts: SocialPostDraft[]): {
       kineticReelsToday: kinetic,
       kenBurnsReelsToday: kenBurns,
     },
-    drafts: { total: drafts.length, byAngle, template },
+    drafts: { total: drafts.length, byAngle, template, ...(vetoed ? { vetoed } : {}) },
   }
 }
 

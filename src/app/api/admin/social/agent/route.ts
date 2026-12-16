@@ -45,7 +45,7 @@ function unknownBudget(): SocialBudget {
     mode: 'off',
     todaySpentUsd: 0,
     paceUsd: 0,
-    byKind: { draft: 0, judge: 0, reply: 0, learn: 0, visual: 0, agent: 0 },
+    byKind: { draft: 0, judge: 0, safety: 0, reply: 0, learn: 0, visual: 0, agent: 0 },
     ledger: 'unavailable',
     reason: 'status_unavailable',
     agent: {

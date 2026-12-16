@@ -95,10 +95,10 @@ export function bannedHits(text: string): string[] {
 
 /**
  * 안전 문구 — 두려움 조장·돈/건강/안전 약속이나 조언·띠 둘 짝짓기·참여 유도 미끼·"who's yours?"
- * 말버릇·공휴일을 나쁜 날로. 프롬프트·심사로도 막지만 코드가 마지막 그물이다 — 심사는 발행을
- * 막지 않고(runBestOf 는 늘 승자를 고른다) 린·후보 1개 날엔 심사가 없다. 좋은 문구를 막지 않는
- * 쪽을 우선하되 하드 룰(미끼·who's yours·띠 짝짓기)은 말을 바꿔 써도 잡는다
- * (골든: tests/lib/social/copySafety.golden.test.ts).
+ * 말버릇·공휴일을 나쁜 날로. 주된 관문은 LLM 이다 — 심사 0점은 그 플랫폼 게시 금지이고, 심사가
+ * 돌지 않은 글(린·후보 1개·심사 실패)은 안전 검사 1회를 거친다(draftJudge runBestOf). 이 코드
+ * 검사는 그 뒤의 마지막 그물이다. 좋은 문구를 막지 않는 쪽을 우선하되 하드 룰(미끼·who's
+ * yours·띠 짝짓기)은 말을 바꿔 써도 잡는다 (골든: tests/lib/social/copySafety.golden.test.ts).
  * 생성 초안 검증(draftJudge)·자동 발행 선택(schedule)·비주얼 문구(visuals)에만 건다 — 이번 주
  * 방향·오너 초안 메모는 "건강 얘기는 빼 줘" 같은 지시를 써야 하므로 bannedHits 와 따로 둔다.
  */

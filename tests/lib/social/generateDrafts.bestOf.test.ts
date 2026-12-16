@@ -21,8 +21,15 @@ const state = {
   },
   // 심사 응답을 user 프롬프트로 만드는 함수(v2 셔플 매핑 검증용). null 이면 judgeOut.
   judgeFn: null as null | ((userPrompt: string) => unknown),
+  // 안전 검사(kind safety — 심사가 돌지 않은 글) 응답. safetyFail 이면 그 사유로 실패.
+  safetyOut: safeVerdict() as unknown,
+  safetyFail: null as null | string,
 }
 const llmCalls: Array<{ kind: string; systemPrompt: string; userPrompt: string }> = []
+/** 안전 검사 통과 응답 (두 플랫폼 ok). */
+function safeVerdict() {
+  return { instagram: { ok: true, reason: '' }, threads: { ok: true, reason: '' } }
+}
 let inFlight = 0
 let maxInFlight = 0
 
@@ -73,6 +80,13 @@ vi.mock('@/lib/social/llm', () => ({
         const data = parse(candidateFor(req.userPrompt))
         return { ok: true, data, usd: 0.04, model: 'claude-opus-5-5', mode: state.mode }
       }
+      if (req.kind === 'safety') {
+        if (state.safetyFail)
+          return { ok: false, reason: state.safetyFail, usd: 0, mode: state.mode }
+        const data = parse(state.safetyOut)
+        if (data === null) return { ok: false, reason: 'invalid_json', usd: 0.01, mode: state.mode }
+        return { ok: true, data, usd: 0.01, model: 'claude-opus-5-5', mode: state.mode }
+      }
       const data = parse(state.judgeFn ? state.judgeFn(req.userPrompt) : state.judgeOut)
       if (data === null) return { ok: false, reason: 'invalid_json', usd: 0.03, mode: state.mode }
       return { ok: true, data, usd: 0.05, model: 'claude-opus-5-5', mode: state.mode }
@@ -83,7 +97,11 @@ vi.mock('@/lib/social/spend', () => ({
   getSocialBudget: vi.fn(async () => ({ mode: state.mode })),
   getSocialBoost: vi.fn(async () => ({ ...state.boost, reason: 'test' })),
   kindAllowedInMode: (mode: Mode, kind: string) =>
-    mode === 'full' ? true : mode === 'lean' ? kind === 'draft' || kind === 'reply' : false,
+    mode === 'full'
+      ? true
+      : mode === 'lean'
+        ? kind === 'draft' || kind === 'safety' || kind === 'reply'
+        : false,
 }))
 vi.mock('@/lib/social/learn', () => ({
   getPlaybook: vi.fn(async () => (state.playbook ? { bullets: [] } : null)),
@@ -153,6 +171,8 @@ beforeEach(() => {
     clockStepMs: 0,
     boost: { boost: false, stage: 1 },
     judgeFn: null,
+    safetyOut: safeVerdict(),
+    safetyFail: null,
   })
   // 기존 테스트는 v1 심사(원래 번호·순서)를 핀한다. v2(기본)는 아래 spend-up 블록에서.
   process.env.SOCIAL_JUDGE_V2 = 'off'
@@ -230,9 +250,12 @@ describe('fillDailyDrafts — full mode (best-of-3 + judge)', () => {
     expect(maxInFlight).toBeGreaterThan(3)
   })
 
-  it('judge failure ⇒ first valid candidate with zero scores', async () => {
+  it('judge failure ⇒ first valid candidate with zero scores, after one safety check per slot', async () => {
     state.judgeOut = { instagram: { winner: 9, score: 8 }, threads: { winner: 1, score: 7 } }
     await fillDailyDrafts(DATE, { deadlineMs: far() })
+    expect(byKind('judge')).toHaveLength(12)
+    expect(byKind('safety')).toHaveLength(12)
+    expect(drafts()).toHaveLength(12)
     for (const d of drafts()) {
       expect(d.hook).toBe('Hook number 1 for today.')
       expect(d.judge).toEqual({ instagram: 0, threads: 0, candidates: 3 })
@@ -271,6 +294,8 @@ describe('fillDailyDrafts — budget modes', () => {
     const report = await fillDailyDrafts(DATE, { deadlineMs: far() })
     expect(byKind('draft')).toHaveLength(12)
     expect(byKind('judge')).toHaveLength(0)
+    // 심사가 없으니 슬롯마다 안전 검사 1회 (lean 에서도 허용되는 kind).
+    expect(byKind('safety')).toHaveLength(12)
     expect(report).toMatchObject({ created: 12, mode: 'lean' })
     expect(drafts()[0].judge).toEqual({ instagram: 0, threads: 0, candidates: 1 })
   })
@@ -312,6 +337,88 @@ describe('fillDailyDrafts — budget modes', () => {
     expect(byKind('judge')).toHaveLength(0)
     expect(drafts().every((d) => d.copySource === 'template')).toBe(true)
     expect(report.created).toBe(6)
+  })
+})
+
+describe('fillDailyDrafts — judge veto and the safety check', () => {
+  const zero = { stop: 0, plain: 0, send: 0, save: 0, reply: 0, detail: 0, tone: 0, zero: 'bait' }
+  const ok = { stop: 2, plain: 1, send: 1, save: 1, reply: 1, detail: 1, tone: 1, zero: '' }
+  const nsOf = (u: string) => [...u.matchAll(/<candidate n="(\d+)">/g)].map((m) => Number(m[1]))
+
+  it('judge zeroes every candidate on Threads ⇒ IG-only drafts (no Threads variant, reason code kept)', async () => {
+    process.env.SOCIAL_JUDGE_V2 = 'on'
+    state.judgeFn = (u) => ({
+      candidates: nsOf(u).map((n) => ({ n, instagram: ok, threads: zero })),
+    })
+    const report = await fillDailyDrafts(DATE, { deadlineMs: far() })
+    expect(report.created).toBe(12)
+    expect(report.vetoedSlots).toBe(12)
+    expect(byKind('safety')).toHaveLength(0)
+    for (const d of drafts()) {
+      expect(d.variants.map((v) => v.platform)).toEqual(['instagram', 'youtube'])
+      expect(d.vetoed).toEqual({ threads: 'judge_veto' })
+      expect(d.judge?.threads).toBe(0)
+      // 보류 사유는 코드뿐 — 글 본문이 들어가지 않는다.
+      expect(JSON.stringify(d.vetoed)).not.toMatch(/Hook|threads take/)
+    }
+  })
+
+  it('judge zeroes every candidate on both platforms ⇒ no draft; the slot stays missing for the next run', async () => {
+    process.env.SOCIAL_JUDGE_V2 = 'on'
+    process.env.SOCIAL_TEMPLATE_FALLBACK = 'on'
+    state.judgeFn = (u) => ({
+      candidates: nsOf(u).map((n) => ({ n, instagram: zero, threads: zero })),
+      instagram: { winner: 1 },
+      threads: { winner: 1 },
+    })
+    const report = await fillDailyDrafts(DATE, { deadlineMs: far() })
+    expect(report.created).toBe(0)
+    expect(report.missingSlots).toHaveLength(12)
+    expect(report.vetoedSlots).toBe(12)
+    // 심사가 막은 글은 템플릿으로 바꾸지 않는다 (LLM 이 멈춘 게 아니다).
+    expect(drafts()).toHaveLength(0)
+  })
+
+  it('lean: the safety check vetoes Threads ⇒ IG-only drafts', async () => {
+    state.mode = 'lean'
+    state.safetyOut = {
+      instagram: { ok: true, reason: '' },
+      threads: { ok: false, reason: 'engagement bait' },
+    }
+    const report = await fillDailyDrafts(DATE, { deadlineMs: far() })
+    expect(byKind('safety')).toHaveLength(12)
+    expect(report.created).toBe(12)
+    for (const d of drafts()) {
+      expect(d.variants.some((v) => v.platform === 'threads')).toBe(false)
+      expect(d.vetoed).toEqual({ threads: 'safety_veto' })
+    }
+  })
+
+  it('lean: a failing safety call (error) fails closed — no drafts, no templates, retried next run', async () => {
+    state.mode = 'lean'
+    process.env.SOCIAL_TEMPLATE_FALLBACK = 'on'
+    state.safetyFail = 'error'
+    const report = await fillDailyDrafts(DATE, { deadlineMs: far() })
+    expect(byKind('draft')).toHaveLength(12)
+    expect(byKind('safety')).toHaveLength(12)
+    expect(report.created).toBe(0)
+    expect(report.missingSlots).toHaveLength(12)
+    expect(drafts()).toHaveLength(0)
+  })
+
+  it('lean: a safety call blocked by the budget fails closed, and angle-A slots fall back to templates when on', async () => {
+    state.mode = 'lean'
+    process.env.SOCIAL_TEMPLATE_FALLBACK = 'on'
+    state.safetyFail = 'budget'
+    const report = await fillDailyDrafts(DATE, { deadlineMs: far() })
+    expect(report.created).toBe(6)
+    expect(drafts().every((d) => d.copySource === 'template' && d.angle === 'A')).toBe(true)
+
+    // 템플릿 폴백이 꺼져 있으면 아무것도 저장하지 않는다(크론이 0건 경보를 낸다).
+    store.clear()
+    delete process.env.SOCIAL_TEMPLATE_FALLBACK
+    const off = await fillDailyDrafts(DATE, { deadlineMs: far() })
+    expect(off.created).toBe(0)
   })
 })
 

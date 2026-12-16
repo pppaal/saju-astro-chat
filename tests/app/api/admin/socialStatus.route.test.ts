@@ -42,7 +42,7 @@ vi.mock('@/lib/cache/redis-cache', async (importOriginal) => ({
   ),
 }))
 vi.mock('@/lib/social/spend', () => ({
-  SOCIAL_SPEND_KINDS: ['draft', 'judge', 'reply', 'learn', 'visual', 'agent'],
+  SOCIAL_SPEND_KINDS: ['draft', 'judge', 'safety', 'reply', 'learn', 'visual', 'agent'],
   getSocialBudget: vi.fn(),
   getSocialBoost: vi.fn(),
   socialBudgetUsd: vi.fn(() => 200),
@@ -199,6 +199,27 @@ describe('GET /api/admin/social/status', () => {
   afterEach(() => {
     vi.useRealTimers()
     process.env = originalEnv
+  })
+
+  it('drafts.vetoed counts drafts with one platform held back (no post text in the status)', async () => {
+    vi.mocked(getDrafts).mockResolvedValue([
+      ...DRAFTS,
+      d('v1', {
+        hook: 'Vetoed hook text',
+        vetoed: { threads: 'judge_veto' },
+        variants: [{ platform: 'instagram', caption: 'IG only', hashtags: [] }],
+      }),
+      d('v2', { vetoed: { instagram: 'safety_veto' } }),
+    ] as never)
+    const res = await GET(get())
+    const { status } = (await res.json()).data
+    expect(status.drafts).toEqual({
+      total: 7,
+      byAngle: { A: 5, B: 2 },
+      template: 1,
+      vetoed: 2,
+    })
+    expect(JSON.stringify(status)).not.toContain('Vetoed hook text')
   })
 
   it('rejects non-admins before reading anything', async () => {

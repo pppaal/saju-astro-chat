@@ -52,14 +52,14 @@ function status(extra: Record<string, unknown> = {}, budgetExtra: Record<string,
   }
 }
 
-function serve(statusBody: unknown) {
+function serve(statusBody: unknown, drafts: unknown[] = []) {
   mockFetch.mockImplementation(async (url: string) => {
     const path = String(url).split('?')[0]
     const body =
       path === '/api/admin/social/status'
         ? { data: { status: statusBody } }
         : path === '/api/admin/social/drafts'
-          ? { data: { drafts: [], dates: [], publishConfigured: [], autoPublish: [] } }
+          ? { data: { drafts, dates: [], publishConfigured: [], autoPublish: [] } }
           : { data: {} }
     return { ok: true, status: 200, json: async () => body }
   })
@@ -157,5 +157,29 @@ describe('SocialClient — spend kinds, caps and governor', () => {
     expect(screen.getByTestId('spend-kind-draft')).not.toHaveTextContent('/')
     expect(screen.queryByTestId('status-governor')).not.toBeInTheDocument()
     expect(screen.queryByText(/시리즈:/)).not.toBeInTheDocument()
+  })
+
+  it('a draft with one platform held back shows the reason chip; the status line counts it', async () => {
+    serve(status({ drafts: { total: 2, byAngle: { A: 2, B: 0 }, template: 0, vetoed: 1 } }), [
+      {
+        id: 'd_v',
+        date: '2026-12-26',
+        locale: 'en',
+        category: 'saju',
+        cardName: 'Fire Goat',
+        cardImage: '',
+        isReversed: false,
+        hook: 'A quiet start to the week.',
+        variants: [{ platform: 'instagram', caption: 'IG text', hashtags: [] }],
+        vetoed: { threads: 'judge_veto' },
+        status: 'pending',
+        createdAt: '2026-12-26T10:00:00.000Z',
+        updatedAt: '2026-12-26T10:00:00.000Z',
+      },
+    ])
+    render(<SocialClient />)
+    expect(await screen.findByText('Th 보류 · 심사 0점')).toBeInTheDocument()
+    expect(screen.queryByText(/IG 보류/)).not.toBeInTheDocument()
+    expect(screen.getByText(/한 플랫폼 보류 1/)).toBeInTheDocument()
   })
 })
