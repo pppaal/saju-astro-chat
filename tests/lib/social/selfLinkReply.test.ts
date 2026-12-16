@@ -241,7 +241,9 @@ describe('series first post (series.ts) — /fortune/<animal> + y27_/wk_ campaig
         for (const day of ['2026-12-26', '2026-12-27', '2027-02-09']) {
           const text = selfLinkText('zodiac', day, target)
           expect(text, text).not.toMatch(/2027|goat year|week[- ]ahead|week ahead/i)
-          expect(text, text).toMatch(/daily|today/i)
+          expect(text, text).toMatch(/daily/i)
+          // /fortune 은 KST 날짜 — 미 동부 오전 10시부터 다음 날을 보여 주므로 "today" 약속 없음.
+          expect(text, text).not.toMatch(/\btoday/i)
         }
       }
     }
@@ -251,7 +253,7 @@ describe('series first post (series.ts) — /fortune/<animal> + y27_/wk_ campaig
     )
     // 'all' ⇒ 열두 띠 목록 페이지.
     expect(selfLinkText('zodiac', '2026-12-26', selectLinkTargetFor('week12', 'all'))).toMatch(
-      /^Today's free readings for all 12 animals: https:\/\/destinypal\.com\/fortune\?/
+      /^Free daily readings for all 12 animals: https:\/\/destinypal\.com\/fortune\?/
     )
   })
 

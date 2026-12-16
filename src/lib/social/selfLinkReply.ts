@@ -82,8 +82,9 @@ export const SELF_LINK_TEMPLATES: Record<SocialCategory, readonly [string, strin
 
 /**
  * 시리즈 첫 글(series.ts)의 링크 앞 문장 — 질문·요청·예측 없음.
- * 링크 대상 /fortune/<slug> 는 *오늘의* 띠 운세 페이지다(2027 년·주간 페이지가 아니다) —
- * 그래서 문장은 페이지가 실제로 주는 것("free daily reading")만 약속한다.
+ * 링크 대상 /fortune/<slug> 는 *하루* 띠 운세 페이지다(2027 년·주간 페이지가 아니다) —
+ * 그래서 문장은 페이지가 실제로 주는 것("free daily reading")만 약속한다. "Today's" 도 쓰지
+ * 않는다 — /fortune 은 KST 날짜라 미 동부 오전 10시부터는 다음 날 운세를 보여 준다.
  */
 export const SERIES_SELF_LINK_TEMPLATES: Record<SocialSeries, readonly [string, string]> = {
   y2027: [
@@ -91,7 +92,7 @@ export const SERIES_SELF_LINK_TEMPLATES: Record<SocialSeries, readonly [string, 
     'Free daily notes for your Chinese zodiac animal:',
   ],
   week12: [
-    "Today's free reading for your birth-year animal:",
+    'Free daily reading for your birth-year animal:',
     'Free daily notes for your Chinese zodiac animal:',
   ],
 }
@@ -101,7 +102,7 @@ export const SERIES_SELF_LINK_TEMPLATES: Record<SocialSeries, readonly [string, 
  * Goat 와 이어 준다. 그 밖의 slug 는 시리즈 문장.
  */
 export const SERIES_SLUG_SELF_LINK_TEXT: Readonly<Record<string, string>> = {
-  all: "Today's free readings for all 12 animals:",
+  all: 'Free daily readings for all 12 animals:',
   sheep: 'A free daily reading for Goat-year people (also called Sheep):',
 }
 

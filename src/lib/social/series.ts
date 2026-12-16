@@ -374,6 +374,9 @@ const OWN_WORDS =
   'Use the facts in the details exactly (dates, birth years, relation names) but write the sentences yourself; do not paste the detail lines.'
 const LINK_TRUTH =
   'The YouTube link opens a free daily reading for this animal, not a 2027 forecast or a week view: never promise more than that at the link.'
+// 12띠 한눈에·입춘·설 — CTA 가 /fortune (오늘의 12띠 하루 운세 목록)이라 그만큼만 약속한다.
+const LINK_TRUTH_ALL =
+  'The YouTube link opens free daily readings for all 12 animals, not a week view or a 2027 forecast: never promise more than that at the link.'
 
 const YEAR_FRAME_EN = [
   'Series "2027 Fire Goat year, for your birth-year animal". Frame it ONLY as the 2027 year vs the reader\'s own birth-year animal: what the Goat year brings to people born in this animal\'s years.',
@@ -397,18 +400,21 @@ const ALL_WEEK_FRAME_EN = [
   'Series "This week\'s best day for each of the 12 animals". A quick-scan list of all 12 birth-year animals with their best day from the details (weekday + date + the short reason) so every reader finds their own line.',
   NO_PROMISES,
   NO_PAIRS,
+  LINK_TRUTH_ALL,
 ].join(' ')
 const IPCHUN_FRAME_EN = [
   'Series "2027 Fire Goat year". One clear, plain explainer of Ipchun for someone who has never heard of Saju: what it is, when it happens (give both Eastern and Pacific time), why a January or early-February birthday belongs to the year before, and which birth-year animals the year works with or asks for patience, from the details.',
   'On Instagram up to 5 short sentences is fine for this explainer.',
   NO_PROMISES,
   NO_PAIRS,
+  LINK_TRUTH_ALL,
 ].join(' ')
 const LNY_FRAME_EN = [
   'Series "2027 Fire Goat year". A warm, plain explainer of Lunar New Year 2027 for US readers: the date in the details, why Korea celebrates Seollal a day later this year (from the details), and that Korean astrology already started the Goat year at Ipchun.',
   'Celebratory, no predictions. On Instagram up to 5 short sentences is fine.',
   NO_PROMISES,
   NO_PAIRS,
+  LINK_TRUTH_ALL,
 ].join(' ')
 
 /** 카운트다운 한 줄 (입춘 + 미국 음력 설). */

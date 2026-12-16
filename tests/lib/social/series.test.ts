@@ -252,6 +252,23 @@ describe('week12 topics', () => {
     expect(seriesTopic('2027-02-19')!.slug).toBe('horse')
   })
 
+  it('every series frame says what the YouTube link really opens (a daily reading, never a week view or a 2027 forecast)', () => {
+    // 2026-12 리뷰: 12띠 한눈에·입춘·설 틀엔 링크 약속 줄이 없었다 (CTA = /fortune 하루 목록).
+    for (const date of ['2026-12-21', '2027-02-08', '2027-02-03', '2027-02-06']) {
+      const t = seriesTopic(date)!
+      expect(t.slug, date).toBe('all')
+      expect(t.subject.ctaPath).toBe('/fortune')
+      expect(t.angleEn, date).toContain(
+        'The YouTube link opens free daily readings for all 12 animals, not a week view or a 2027 forecast: never promise more than that at the link.'
+      )
+    }
+    for (const date of ['2026-12-26', '2027-02-09']) {
+      expect(seriesTopic(date)!.angleEn, date).toContain(
+        'The YouTube link opens a free daily reading for this animal'
+      )
+    }
+  })
+
   it('a month-crossing range is labelled across months', () => {
     expect(seriesTopic('2027-02-24')!.subject.nameEn).toMatch(/\(Feb 24-Mar 2\)$/)
   })
