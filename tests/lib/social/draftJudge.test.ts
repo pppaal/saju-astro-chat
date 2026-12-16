@@ -1038,6 +1038,40 @@ describe('validateCandidate — series-aware checks', () => {
       'sheep_not_in_subject'
     )
   })
+
+  it('a Goat series post may bridge to the Sheep page title once ("also called Sheep"); other subjects may not', async () => {
+    // 2026-12 검증 리뷰: CTA /fortune/sheep 의 페이지 제목은 "Sheep Daily Fortune" 인데, 대본이
+    // "Goat-year people (some calendars say Sheep)" 라고 이으면 sheep_not_in_subject 로 거절됐다.
+    const { seriesTopic } = await import('@/lib/social/series')
+    const goat = seriesTopic('2026-12-24')!
+    expect(goat.slug).toBe('sheep')
+    expect(goat.angleEn).toContain('"(also called Sheep)" once')
+    expect(seriesTopic('2026-12-22')!.angleEn).not.toContain('Sheep')
+    const script = (bridge: string): DraftCandidate => ({
+      ...good(),
+      hook: 'Goat-year people: Sunday is your people day.',
+      threads: {
+        caption: 'goat-year people (1967, 1979, 1991, 2003): sun dec 27 is your best day.',
+        hashtags: [],
+      },
+      youtube: {
+        caption: 'Goat-year people: your week',
+        script: `Born in a Goat year${bridge}? Sunday, December 27 is your best day this week. Free daily reading: https://destinypal.com/fortune/sheep (free, no sign-up)`,
+        hashtags: ['#Shorts'],
+      },
+    })
+    const problems = (bridge: string, subject = goat.subject) =>
+      validateCandidate(script(bridge), subject, 'zodiac').problems
+    expect(problems(' (also called Sheep)')).not.toContain('sheep_not_in_subject')
+    expect(problems(' (some calendars say Sheep)')).not.toContain('sheep_not_in_subject')
+    expect(problems(', the Sheep on some calendars,')).not.toContain('sheep_not_in_subject')
+    // 잇는 말이 아닌 Sheep, 양띠가 아닌 소재의 잇는 말은 여전히 거절.
+    expect(problems(' or a Sheep year')).toContain('sheep_not_in_subject')
+    expect(problems(' (also called Sheep)', seriesTopic('2026-12-22')!.subject)).toContain(
+      'sheep_not_in_subject'
+    )
+    expect(problems(' (also called Sheep)', SUBJECT)).toContain('sheep_not_in_subject')
+  })
 })
 
 describe('judge v2 prompt — brand safety and the year-vs-sign frame', () => {

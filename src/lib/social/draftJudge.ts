@@ -270,7 +270,10 @@ export function validateCandidate(
   // 링크는 빼고 본다 — 양띠 CTA 는 엔진 slug 그대로 /fortune/sheep 이라(브리프가 요구하는 URL)
   // URL 의 "sheep" 을 문구로 세면 Goat 주간 글이 매번 거절된다.
   const prose = allText.replace(/https?:\/\/\S+/gi, ' ')
-  if (/\bsheep\b/i.test(prose) && !/\bsheep\b/i.test(subjectText)) {
+  // 양띠 글(시리즈 Goat — CTA /fortune/sheep, 페이지 제목이 "Sheep Daily Fortune")은 이름을 잇는
+  // 한마디 "(also called Sheep)" / "some calendars say Sheep" 를 받는다. 그 밖의 Sheep 은 여전히 막는다.
+  const spoken = GOAT_SUBJECT_RE.test(subject.nameEn) ? prose.replace(SHEEP_BRIDGE_RE, ' ') : prose
+  if (/\bsheep\b/i.test(spoken) && !/\bsheep\b/i.test(subjectText)) {
     problems.push('sheep_not_in_subject')
   }
   // 행성 위치·하우스·트랜짓 — 엔진이 계산하지 않은 하늘 사실(지어낸 차트 사실).
@@ -278,6 +281,12 @@ export function validateCandidate(
 
   return { ok: problems.length === 0, problems }
 }
+
+/** 양띠 한 마리를 다루는 시리즈 소재 이름 (week12 · y2027 Goat 날) — CTA 가 /fortune/sheep. */
+const GOAT_SUBJECT_RE = /\bGoat-year people\b|\bBorn in a Goat year\b/
+/** Goat ↔ Sheep 이름 잇기 — "(also called Sheep)", "some calendars say Sheep", "the Sheep on some calendars". */
+const SHEEP_BRIDGE_RE =
+  /\b(?:also|sometimes) (?:called|known as) (?:the )?sheep\b|\bsome (?:calendars|charts|sites|traditions) (?:say|call it|call them|list it as) (?:the )?["'\u201c]?sheep\b|\b(?:called )?(?:the )?sheep on some (?:calendars|charts|sites)\b/gi
 
 /** 시리즈 "다음 7일" 소재 이름 (series.ts week12AnimalTopic · week12AllTopic). */
 const WEEK_AHEAD_SUBJECT_RE = /^(?:Week ahead for |This week's best day )/

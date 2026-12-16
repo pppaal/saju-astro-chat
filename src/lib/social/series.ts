@@ -423,6 +423,10 @@ const WEEK_FRAME_EN = [
   NO_PAIRS,
   LINK_TRUTH,
 ].join(' ')
+// 양띠 주간 글 — YouTube 링크(/fortune/sheep)의 페이지 제목이 "Sheep Daily Fortune" 이라 이름을 한 번
+// 이어 줄 수 있다(심사 sheep_not_in_subject 가 이 말만 받는다).
+const GOAT_SHEEP_BRIDGE_EN =
+  'The free daily reading page for this animal is titled Sheep: you may add "(also called Sheep)" once after "Goat"; otherwise say Goat only.'
 const ALL_WEEK_FRAME_EN = [
   'Series "This week\'s best day for each of the 12 animals". A quick-scan list of all 12 birth-year animals with their best day from the details (weekday + date + the short reason) so every reader finds their own line.',
   WEEK_TODAY_RULE_EN,
@@ -779,7 +783,7 @@ function week12AnimalTopic(date: string, animal: ZodiacAnimal): SeriesTopic {
   return {
     series: 'week12',
     slug: animal.slug,
-    angleEn: WEEK_FRAME_EN,
+    angleEn: animal.slug === 'sheep' ? `${WEEK_FRAME_EN} ${GOAT_SHEEP_BRIDGE_EN}` : WEEK_FRAME_EN,
     subject: {
       nameKo: `${animal.ko} 다음 7일`,
       nameEn: `Week ahead for ${name}-year people (${range})`,
