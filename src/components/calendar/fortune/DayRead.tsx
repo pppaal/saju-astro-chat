@@ -174,6 +174,8 @@ export function DayRead(props: DayReadProps) {
         </button>
         <span className={styles.when}>
           {longDate(day.iso, L)}
+          {/* 읽을 때 날짜와 배지가 붙지 않게('December 16TODAY', 리뷰 P13f) — 화면에는 그대로. */}
+          {isToday && <span className={styles.vh}>, </span>}
           {isToday && <span className={styles.badge}>{ui('todayBadge', L)}</span>}
         </span>
         {where === 'sheet' && props.onClose && (

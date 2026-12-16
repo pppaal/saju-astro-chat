@@ -334,6 +334,9 @@ describe('day sheet (mobile)', () => {
     await flushFrames()
     expect(within(dialog()).getByText(/both bring up work today/)).toBeTruthy()
     expect(dialog().textContent).toContain("come from today's saju theme")
+    // 날짜와 오늘 배지는 읽을 때 붙지 않는다('December 11TODAY' 가 아니다).
+    expect(dialog().textContent).toContain('Friday, December 11, TODAY')
+    expect(dialog().textContent).not.toMatch(/\dTODAY/)
   })
 
   it('lists Good for and Try not to, never "Go easy on"', async () => {
@@ -411,12 +414,10 @@ describe('day sheet (mobile)', () => {
     fireEvent.click(cell('2026-12-21'))
     await flushFrames()
     const card = within(within(dialog()).getByRole('region', { name: 'Why this mark' }))
-    expect(card.getByText('Nothing from astrology counted that day')).toBeTruthy()
+    expect(card.getByText('Nothing from astrology counted')).toBeTruthy()
     expect(card.getByText('Not in the mark')).toBeTruthy()
     expect(card.getByText('All 10 parts from saju.')).toBeTruthy()
-    expect(
-      within(dialog()).getByText('Nothing from astrology made the top 8 that day.')
-    ).toBeTruthy()
+    expect(within(dialog()).getByText('Nothing from astrology made the top 8.')).toBeTruthy()
   })
 
   it('uses one share string on the card and in the fold', async () => {

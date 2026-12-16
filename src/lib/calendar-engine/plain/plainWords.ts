@@ -116,9 +116,10 @@ const UI = {
   evPulls: { en: 'Pulls', ko: '내림' },
   evFromSaju: { en: 'From your saju', ko: '내 사주에서' },
   evFromAstro: { en: 'From astrology (the planets)', ko: '점성에서(행성)' },
+  // 오늘에도 다른 날에도 맞게 — 'that day' 를 붙이지 않는다(오늘 패널에서 'that day' 로 읽혔다, 리뷰 P13b).
   evNoAstro: {
-    en: 'Nothing from astrology counted that day',
-    ko: '그날 점성은 점수에 들지 않았어요',
+    en: 'Nothing from astrology counted',
+    ko: '점성은 점수에 들지 않았어요',
   },
   evNotInMark: { en: 'Not in the mark', ko: '표시에 안 들어감' },
   evNoAstroSmall: {
@@ -145,8 +146,8 @@ const UI = {
   scalePulls: { en: '← pulls', ko: '← 내림' },
   scaleLifts: { en: 'lifts →', ko: '올림 →' },
   whyNoAstroTop8: {
-    en: 'Nothing from astrology made the top 8 that day.',
-    ko: '그날 점성은 상위 8 안에 들지 않았어요.',
+    en: 'Nothing from astrology made the top 8.',
+    ko: '점성은 상위 8 안에 들지 않았어요.',
   },
   whyAlso: { en: 'Also in the planets (not counted)', ko: '행성에서 더(점수엔 안 듦)' },
   whyAlsoNote: {
