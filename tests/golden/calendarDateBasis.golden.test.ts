@@ -74,8 +74,24 @@ const DAY20 = {
   end: '2026-12-20T23:59:59.999Z',
   granularity: 'day' as const,
 }
+// Swiss Ephemeris is native C on the platform libm, so the last bits of a double can differ
+// between machines (CI runner vs a dev box). Round every number to 9 significant digits before
+// hashing so the golden checks the engine's output, not float noise (1e-9 of a degree or a score).
+const stable = (x: unknown): unknown =>
+  typeof x === 'number'
+    ? Number.isFinite(x)
+      ? Number(x.toPrecision(9))
+      : x
+    : Array.isArray(x)
+      ? x.map(stable)
+      : x && typeof x === 'object' && !(x instanceof Date)
+        ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, stable(v)]))
+        : x
 const hash = (x: unknown) =>
-  createHash('sha256').update(JSON.stringify(x)).digest('hex').slice(0, 16)
+  createHash('sha256')
+    .update(JSON.stringify(stable(x)))
+    .digest('hex')
+    .slice(0, 16)
 
 type Birth = typeof SAMPLE_BIRTH & { birthTimeUnknown?: boolean }
 const PEOPLE: Record<keyof typeof golden.people, Birth> = {
