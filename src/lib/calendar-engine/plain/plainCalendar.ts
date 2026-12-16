@@ -386,27 +386,34 @@ export const RUNG_WORDS = {
   month: { label: p('This month', '이달') },
 } as const
 
-/** 등급 줄 — '이달 다른 날과 비교'(W1). */
+/**
+ * 등급 줄 — '이달 다른 날과 비교'(W1). best — 그달 최고의 날(시트 머리 'Your top day' 와 같은 말).
+ */
 export function gradeLine(
   tone: 'positive' | 'mixed' | 'caution',
   monthName: string,
-  locale: AppLocale
+  locale: AppLocale,
+  best = false
 ): string {
   if (locale === 'ko') {
     const where =
-      tone === 'positive'
-        ? `${monthName}의 내 다른 날보다 좋은 편이에요.`
-        : tone === 'caution'
-          ? `${monthName}의 내 다른 날보다 느린 편이에요.`
-          : `${monthName}의 내 날들 가운데 중간쯤이에요.`
+      tone === 'positive' && best
+        ? `${monthName}의 내 날 가운데 가장 높은 날이에요.`
+        : tone === 'positive'
+          ? `${monthName}의 내 다른 날보다 좋은 편이에요.`
+          : tone === 'caution'
+            ? `${monthName}의 내 다른 날보다 느린 편이에요.`
+            : `${monthName}의 내 날들 가운데 중간쯤이에요.`
     return `이달 안에서 매긴 등급이에요: ${where} 하루하루를 그달의 다른 날과 비교해서, 어느 달이든 좋은 날과 느린 날이 있어요.`
   }
   const where =
-    tone === 'positive'
-      ? `one of your better days in ${monthName}.`
-      : tone === 'caution'
-        ? `one of your slower days in ${monthName}.`
-        : `an in-between day for you in ${monthName}.`
+    tone === 'positive' && best
+      ? `your top day in ${monthName}.`
+      : tone === 'positive'
+        ? `one of your better days in ${monthName}.`
+        : tone === 'caution'
+          ? `one of your slower days in ${monthName}.`
+          : `an in-between day for you in ${monthName}.`
   return `Graded on a curve: ${where} Every month has better and slower days, because each day is compared with your other days that month.`
 }
 

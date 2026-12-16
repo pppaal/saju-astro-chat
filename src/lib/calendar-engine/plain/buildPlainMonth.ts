@@ -583,7 +583,7 @@ function buildDay(cell: DestinyCalendarCell, ctx: Ctx): PlainDay {
   if (ecl) notes.push(ecl)
 
   // ── 등급 줄(곡선) — 사주 · 점성 몫은 ev.share.text 한 문자열(카드와 접힘이 같다) ──
-  const grade = [gradeLine(tone, ctx.name, L)]
+  const grade = [gradeLine(tone, ctx.name, L, k === 'best')]
 
   // ── 배경 ──
   const background: PlainRow[] = []

@@ -390,8 +390,14 @@ describe('plain wording is honest and paired', () => {
       gradeLine('positive', 'December', 'en'),
       gradeLine('mixed', 'December', 'en'),
       gradeLine('caution', 'December', 'en'),
+      gradeLine('positive', 'December', 'en', true),
     ]
     for (const l of lines) cleanEn('say', l)
+    // The Best day's fold says the same as its hero ('Your top day'), not 'one of your better days'.
+    expect(gradeLine('positive', 'December', 'en', true)).toMatch(
+      /^Graded on a curve: your top day in December\. /
+    )
+    expect(gradeLine('positive', 'December', 'ko', true)).toContain('가장 높은 날')
     expect(say.reportTitle(1, 'December', 'en')).toBe('1 good day in December')
     expect(say.monthSaved(1, 'en')).toBe('Saved 1 good day as a calendar file.')
     expect(say.askCaption(1, 'en')).toContain('Each question uses 1 credit.')
