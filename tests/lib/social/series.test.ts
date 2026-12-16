@@ -176,7 +176,11 @@ describe('y2027 topics', () => {
     expect(ipchun.subject.ctaPath).toBe('/fortune')
     const text = ipchun.subject.keywordsEn.join(' | ')
     expect(text).toContain('begins the Goat year tonight, Wed Feb 3, 8:46pm ET (5:46pm PT)')
-    expect(text).toContain('a birthday before this moment belongs to the previous animal')
+    // 2026-12 리뷰: "this moment"(2027년 2/3 8:46pm ET) 기준이 아니라 각자 태어난 해의 입춘 기준.
+    expect(text).toContain(
+      'a birthday before Ipchun in your own birth year (Feb 3-5, depending on the year) belongs to the previous animal'
+    )
+    expect(text).not.toContain('this moment')
     const groups = ipchun.subject.keywordsEn.filter((k) => /^The year (works|asks)/.test(k))
     expect(groups).toEqual([
       'The year works with: Rabbit (three harmony (samhap)), Horse (six harmony (yukhap)), Monkey (the year feeds your sign), Rooster (the year feeds your sign), Pig (three harmony (samhap))',
@@ -269,6 +273,42 @@ describe('week12 topics', () => {
     }
   })
 
+  it('week-ahead day lines keep the weekday, date and plain reason; no other animal, no hanja, the Saju term optional', () => {
+    // 2026-12 리뷰: 'Wood-Ox day (乙丑), six harmony (yukhap)' — 쥐 글에 소·말의 날이 이름 붙고
+    // (용 글엔 'Metal-Monkey day … three harmony' = 용·원숭이 궁합), 틀은 관계 이름을 그대로 쓰라 했다.
+    expect(seriesTopic('2026-12-17')!.subject.keywordsEn.slice(1)).toEqual([
+      'Best day: Thu Dec 17, a Wood day: asks, talks and teamwork land well (optional Saju term: six harmony, yukhap)',
+      'Careful day: Tue Dec 22, a Metal day: keep plans simple and flexible (optional Saju term: a direct clash, chung)',
+    ])
+    const animalRe =
+      /\b(Rat|Ox|Tiger|Rabbit|Dragon|Snake|Horse|Goat|Sheep|Monkey|Rooster|Dog|Pig)\b/g
+    let checked = 0
+    for (const date of everyDay('2026-12-17', '2027-03-31')) {
+      const t = seriesTopic(date)!
+      if (t.series !== 'week12' || t.slug === 'all') continue
+      const own = animalNameEn(getAnimalBySlug(t.slug)!)
+      for (const line of t.subject.keywordsEn.filter((k) => /^(Best|Careful) day: /.test(k))) {
+        checked += 1
+        expect(line, date).toMatch(
+          /^(Best|Careful) day: (Mon|Tue|Wed|Thu|Fri|Sat|Sun) [A-Z][a-z]{2} \d{1,2}, an? (Wood|Fire|Earth|Metal|Water) day: [a-z]/
+        )
+        expect(line, date).not.toMatch(/[\u4e00-\u9fff]/)
+        expect(line, date).not.toMatch(/\b(Wood|Fire|Earth|Metal|Water)-\w+ day\b/)
+        expect(line, date).not.toMatch(/with your sign/)
+        for (const m of line.matchAll(animalRe)) expect(m[1], `${date}: ${line}`).toBe(own)
+        // 로마자 용어(chung·samhap…)는 "optional Saju term:" 뒤에만.
+        const [main] = line.split(' (optional Saju term: ')
+        expect(main, date).not.toMatch(/\b(chung|hyeong|hae|pa|yukhap|samhap)\b/)
+      }
+    }
+    expect(checked).toBeGreaterThan(100)
+    const frame = seriesTopic('2027-02-09')!.angleEn
+    expect(frame).not.toContain('relation names')
+    expect(frame).toContain(
+      'An "optional Saju term" in the details may be named once in the whole post, or left out.'
+    )
+  })
+
   it('a month-crossing range is labelled across months', () => {
     expect(seriesTopic('2027-02-24')!.subject.nameEn).toMatch(/\(Feb 24-Mar 2\)$/)
   })
@@ -334,6 +374,7 @@ describe('every series subject Dec 2026 – Mar 2027 is safe to hand to the writ
         .replace(/\b\d{4}\b/g, 'Y')
         .replace(/\d+ days? away/g, 'N days away')
         .replace(/(Wood|Fire|Earth|Metal|Water)-X day/g, 'E-X day')
+        .replace(/\ban? (Wood|Fire|Earth|Metal|Water) day\b/g, 'an E day')
     const lines = days.map((d) =>
       seriesTopic(d)!
         .subject.keywordsEn.map(mask)

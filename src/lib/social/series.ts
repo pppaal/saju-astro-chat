@@ -372,6 +372,10 @@ const NO_PAIRS =
   'Never compare two animals with each other, never say which animals match, suit or clash with each other, never use the words compatible, soulmate, match, pair or duo.'
 const OWN_WORDS =
   'Use the facts in the details exactly (dates, birth years, relation names) but write the sentences yourself; do not paste the detail lines.'
+// 다음 7일 — 요일·날짜·쉬운 이유만 지킨다. 관계 용어(samhap 등)는 선택: 처음 보는 사람에게 너무
+// 빽빽하고, 그날의 띠와 묶으면 띠 궁합처럼 읽힌다.
+const WEEK_OWN_WORDS =
+  'Use the weekdays and dates in the details exactly and say each reason in your own plain words; do not paste the detail lines. An "optional Saju term" in the details may be named once in the whole post, or left out.'
 const LINK_TRUTH =
   'The YouTube link opens a free daily reading for this animal, not a 2027 forecast or a week view: never promise more than that at the link.'
 // 12띠 한눈에·입춘·설 — CTA 가 /fortune (오늘의 12띠 하루 운세 목록)이라 그만큼만 약속한다.
@@ -391,7 +395,7 @@ const WEEK_FRAME_EN = [
   'Series "Week ahead for your birth-year animal". Frame it as the coming 7 days for people born in this animal\'s years (name the birth years early).',
   'Name the best day and, only if the details give one, the careful day, each with its weekday, plus one plain everyday action for each.',
   'The details describe future days: never write "today" about them. A careful day is a day to keep plans simple, never bad luck, and never about breakups, travel, driving or safety.',
-  OWN_WORDS,
+  WEEK_OWN_WORDS,
   NO_PROMISES,
   NO_PAIRS,
   LINK_TRUTH,
@@ -526,7 +530,7 @@ function ipchunTopic(): SeriesTopic {
       keywordsEn: [
         yearPillarLine(true),
         countdownLine(facts.ipchunEtDate),
-        'Saju counts years from Ipchun, not Jan 1: a birthday before this moment belongs to the previous animal',
+        'Saju counts years from Ipchun, not Jan 1: a birthday before Ipchun in your own birth year (Feb 3-5, depending on the year) belongs to the previous animal',
         groupLine('The year works with', warm),
         groupLine('The year asks for patience from', patience),
       ],
@@ -598,20 +602,15 @@ export function bestAndCareful(week: WeekDay[]): { best: WeekDay; careful: WeekD
   return { best, careful }
 }
 
-// 미래의 그 *날* 기준 관계 이름 — "today" 없음.
-const DAY_RELATION_NAME_EN: Record<DailyRelation, string> = {
-  chung: 'a direct clash (chung) with your sign',
-  xing: 'friction (hyeong) with your sign',
-  hai: 'quiet friction (hae) with your sign',
-  pa: 'a breaking day (pa) for your sign',
-  yukhap: 'six harmony (yukhap) with your sign',
-  samhap: 'three harmony (samhap) with your sign',
-  same: 'the day doubles your own sign',
-  'seng-in': 'the day feeds your sign',
-  'seng-out': 'your sign feeds the day',
-  'geuk-in': 'the day presses on your sign',
-  'geuk-out': 'your sign has the upper hand',
-  bihwa: 'the same element as your sign',
+// 미래의 그 *날* 기준 관계 용어 — 이름이 붙은 6가지만, 브리프에서 "optional Saju term" 으로.
+// 나머지 관계(같은 기운·생·극)는 쉬운 뜻이 곧 설명이라 용어를 따로 주지 않는다.
+const DAY_RELATION_TERM_EN: Partial<Record<DailyRelation, string>> = {
+  chung: 'a direct clash, chung',
+  xing: 'friction, hyeong',
+  hai: 'quiet friction, hae',
+  pa: 'a breaking day, pa',
+  yukhap: 'six harmony, yukhap',
+  samhap: 'three harmony, samhap',
 }
 
 /**
@@ -694,9 +693,18 @@ const DAY_RELATION_PLAIN_EN: Record<DailyRelation, readonly [string, string, str
   ],
 }
 
-function dayRelationLine(relation: DailyRelation, variant: number): string {
+/**
+ * 다음 7일의 한 날 — 'Best day: Wed Feb 10, a Metal day: shared efforts go further (optional
+ * Saju term: three harmony, samhap)'. 그날의 띠 이름·한자는 넣지 않는다: 띠 글에 다른 띠의 날을
+ * 이름 붙이면 두 띠를 짝짓는 궁합처럼 읽힌다. 날짜 뒤의 쉼표는 심사의 "today" 검사가 읽는다.
+ */
+function weekDayLine(label: 'Best day' | 'Careful day', day: WeekDay, variant: number): string {
+  const { relation } = day.fortune
   const plain = DAY_RELATION_PLAIN_EN[relation]
-  return `${DAY_RELATION_NAME_EN[relation]}: ${plain[((variant % plain.length) + plain.length) % plain.length]}`
+  const reason = plain[((variant % plain.length) + plain.length) % plain.length]
+  const element = dayElementEn(day.fortune.dayGanzhi.hanja)
+  const term = DAY_RELATION_TERM_EN[relation]
+  return `${label}: ${dayLabel(day.date)}, ${element ? `${element}: ` : ''}${reason}${term ? ` (optional Saju term: ${term})` : ''}`
 }
 
 const SHORT_DAY_WORD: Record<DailyRelation, string> = {
@@ -714,12 +722,11 @@ const SHORT_DAY_WORD: Record<DailyRelation, string> = {
   bihwa: 'even',
 }
 
-/** '庚午' → 'Metal-Horse day (庚午)' */
-function dayPillarNameEn(hanja: string): string {
-  const stemEl = ELEMENT_NAME[STEM_TO_ELEMENT_EN[hanja.slice(0, 1)]] ?? ''
-  const animal = ZODIAC_ANIMALS.find((a) => a.branch === hanja.slice(1, 2))
-  const name = animal ? animalNameEn(animal) : ''
-  return stemEl && name ? `${stemEl}-${name} day (${hanja})` : `${hanja} day`
+/** '庚午' → 'a Metal day' (천간 오행만; 모르면 null). */
+function dayElementEn(hanja: string): string | null {
+  const el = ELEMENT_NAME[STEM_TO_ELEMENT_EN[hanja.slice(0, 1)]]
+  if (!el) return null
+  return `${/^[AEIOU]/.test(el) ? 'an' : 'a'} ${el} day`
 }
 
 function week12AnimalTopic(date: string, animal: ZodiacAnimal): SeriesTopic {
@@ -728,14 +735,9 @@ function week12AnimalTopic(date: string, animal: ZodiacAnimal): SeriesTopic {
   const name = animalNameEn(animal)
   const range = rangeLabel(date, addDays(date, 6))
   const index = daysBetween(WEEK12_WARMUP_START, date)
-  const keywordsEn = [
-    birthYearsLine(animal),
-    `Best day: ${dayLabel(best.date)}, ${dayPillarNameEn(best.fortune.dayGanzhi.hanja)}, ${dayRelationLine(best.fortune.relation, index % 3)}`,
-  ]
+  const keywordsEn = [birthYearsLine(animal), weekDayLine('Best day', best, index % 3)]
   if (careful) {
-    keywordsEn.push(
-      `Careful day: ${dayLabel(careful.date)}, ${dayPillarNameEn(careful.fortune.dayGanzhi.hanja)}, ${dayRelationLine(careful.fortune.relation, index % 4)}`
-    )
+    keywordsEn.push(weekDayLine('Careful day', careful, index % 4))
   } else {
     keywordsEn.push('No careful day to flag this week')
   }
