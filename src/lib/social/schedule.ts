@@ -14,14 +14,15 @@ import { computeDayPillarIndices } from '@/lib/saju/dayPillar'
 import { logger } from '@/lib/logger'
 import { socialDayHourOrdinal } from './dayKey'
 import { getDrafts } from './draftStore'
-import { bannedHits } from './publicTextRules'
+import { bannedHits, copySafetyHits } from './publicTextRules'
 import {
   DAY_PILLAR_FAMILY,
   SIMILAR_DAYS,
-  draftThreadsText,
+  draftCaption,
+  draftPlatformText,
   repeatGuardEnabled,
   repeatsRecent,
-  type RecentThreadsPost,
+  type RecentPost,
 } from './repeatGuard'
 import { instagramAdapter } from './publish/instagram'
 import { markerMapKey, readPublishMarkers, type PublishMarkerMap } from './publish/marker'
@@ -174,13 +175,15 @@ export function draftVisualKind(d: SocialPostDraft): 'reel' | 'carousel' | null 
 }
 
 /**
- * 공개 문구(후크 + 그 플랫폼 캡션)의 금지 패턴(참여 유도·말버릇 등, publicTextRules) — 저장된
+ * 공개 문구(후크 + 그 플랫폼 캡션)의 금지 패턴(참여 유도·말버릇 등, publicTextRules)과 안전
+ * 패턴(두려움·돈/건강/안전 약속·띠 짝짓기, 'unsafe:' 접두) — 저장된
  * 초안이 예전 규칙으로 만들어졌거나 어드민이 직접 고친 경우에도 자동 발행이 금지 문구를
  * 내보내지 않게. 없으면 빈 배열.
  */
 export function bannedCopyHits(draft: SocialPostDraft, platform: SocialPlatform): string[] {
   const caption = draft.variants.find((v) => v.platform === platform)?.caption ?? ''
-  return bannedHits([draft.hook ?? '', caption].join('\n'))
+  const text = [draft.hook ?? '', caption].join('\n')
+  return [...bannedHits(text), ...copySafetyHits(text).map((n) => `unsafe:${n}`)]
 }
 
 /**
@@ -254,24 +257,26 @@ function previousDays(date: string, n: number): string[] {
 }
 
 /**
- * 최근 7 소셜일(오늘 포함)의 Threads 글 — 반복 가드 입력. 지난 날은 그 날짜 키의 초안 중
- * Threads 로 나간 것(기록 기준), 오늘은 이미 읽은 drafts + 마커. 읽기 실패한 날은 빠진다.
+ * 최근 7 소셜일(오늘 포함)의 그 플랫폼 글 — 반복 가드 입력. 지난 날은 그 날짜 키의 초안 중
+ * 그 플랫폼으로 나간 것(기록 기준), 오늘은 이미 읽은 drafts + 마커. 읽기 실패한 날은 빠진다.
  */
-async function recentThreadsPosts(
+async function recentPlatformPosts(
   date: string,
   today: SocialPostDraft[],
-  markers: PublishMarkerMap
-): Promise<RecentThreadsPost[]> {
-  const out: RecentThreadsPost[] = []
+  markers: PublishMarkerMap,
+  platform: AutoPublishPlatform
+): Promise<RecentPost[]> {
+  const out: RecentPost[] = []
   const push = (d: SocialPostDraft, day: string) =>
     out.push({
       id: d.id,
       date: day,
       cardName: d.cardName || '',
-      text: draftThreadsText(d),
+      text: draftPlatformText(d, platform),
+      body: draftCaption(d, platform),
       ...(d.series ? { series: d.series } : {}),
     })
-  for (const d of today) if (isPublishedOn(d, 'threads', markers)) push(d, date)
+  for (const d of today) if (isPublishedOn(d, platform, markers)) push(d, date)
   const days = previousDays(date, SIMILAR_DAYS - 1)
   const lists = await Promise.all(
     days.map((day) =>
@@ -285,7 +290,7 @@ async function recentThreadsPosts(
     for (const d of lists[i] ?? []) {
       // 그 날짜 키의 초안만 — 다른 날 초안이 섞여 들어와도 날짜를 잘못 매기지 않게.
       if (d.date !== day) continue
-      if (variantPublished(d, 'threads')) push(d, day)
+      if (variantPublished(d, platform)) push(d, day)
     }
   })
   return out
@@ -296,7 +301,9 @@ async function recentThreadsPosts(
  *
  * 공통: 반려 제외 · 그 플랫폼 미발행(기록·마커) · 다른 플랫폼으로 60분 안에 나간
  * 초안 제외 · 허용 로케일만 · 결과 불명 실패(publishUncertain) 제외 · 이 플랫폼으로
- * 이미 실패한 초안은 맨 뒤.
+ * 이미 실패한 초안은 맨 뒤 · 반복 가드(repeatGuard.ts, SOCIAL_REPEAT_GUARD=off 로 끔): 최근 3
+ * 소셜일 안에 같은 소재(cardName)가 그 플랫폼으로 나갔거나, 최근 7 소셜일 그 플랫폼 글과
+ * 머리·본문이 너무 비슷한 초안은 *뺀다*(덜 올리는 게 반복보다 낫다 — id 만 로그).
  *
  * Instagram:
  *   1. 릴스(videoUrl)·캐러셀(slideImageUrls) 초안 먼저 — 오늘 덜 나간 종류 먼저
@@ -305,9 +312,7 @@ async function recentThreadsPosts(
  *   3. (동점) 오늘 아직 안 나간 카테고리 먼저
  *   4. 카테고리 로테이션(Threads 와 한 칸 어긋나게 — 같은 날 다른 주제)
  * Threads:
- *   0. 반복 가드(repeatGuard.ts, SOCIAL_REPEAT_GUARD=off 로 끔): 최근 3 소셜일 안에 같은 소재
- *      (cardName)가 Threads 로 나갔거나, 최근 7 소셜일 Threads 글과 너무 비슷한 초안은 *뺀다*
- *      (덜 올리는 게 반복보다 낫다 — id 만 로그).
+ *   0. (두 플랫폼 공통 — 아래 참조) 반복 가드.
  *   0. IG 몫(IG 설정됨 + 캐러셀/릴스가 있고 IG 미발행·미실패)은 빼둔다 — 다른 후보가
  *      없을 때만 허용. 시리즈 초안(series)은 IG 몫에서 제외 — 두 플랫폼 모두 나간다.
  *   1. 시리즈 초안 먼저 (12 UTC 첫 글 → 셀프 링크 대상)
@@ -380,23 +385,25 @@ export async function pickNextPlatformDraft(
     })
   }
 
+  // 반복 가드 — 두 플랫폼 모두, 그 플랫폼으로 나간 최근 글끼리만 비교한다.
+  if (repeatGuardEnabled() && eligible.length > 0) {
+    const recent = await recentPlatformPosts(date, drafts, markers, platform)
+    const skipped: Array<{ id: string; reason: string }> = []
+    eligible = eligible.filter((d) => {
+      const reason = repeatsRecent(d, recent, date, platform)
+      if (reason) skipped.push({ id: d.id, reason })
+      return !reason
+    })
+    if (skipped.length > 0) {
+      logger.info('[social/schedule] repeat guard skipped drafts', { date, platform, skipped })
+    }
+  }
+
   let familyToday = 0
   if (platform === 'threads') {
     for (const d of drafts) {
       if (isPublishedOn(d, 'threads', markers) && DAY_PILLAR_FAMILY.has(draftCategory(d))) {
         familyToday += 1
-      }
-    }
-    if (repeatGuardEnabled() && eligible.length > 0) {
-      const recent = await recentThreadsPosts(date, drafts, markers)
-      const skipped: Array<{ id: string; reason: string }> = []
-      eligible = eligible.filter((d) => {
-        const reason = repeatsRecent(d, recent, date)
-        if (reason) skipped.push({ id: d.id, reason })
-        return !reason
-      })
-      if (skipped.length > 0) {
-        logger.info('[social/schedule] repeat guard skipped drafts', { date, skipped })
       }
     }
     // IG 몫 — IG 가 실제로 가져갈 비주얼 초안은 Threads 가 먼저 쓰지 않는다.

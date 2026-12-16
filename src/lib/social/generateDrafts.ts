@@ -47,6 +47,7 @@ import {
 import type { SocialClaudeTier } from './llm'
 import { getPlaybook, renderPlaybookBlock } from './learn'
 import { getDirection, renderDirectionBlock, validateDirectionText } from './direction'
+import { holidayBriefLineEn } from './holidays'
 import { activeSeries, seriesTopic, socialSeriesEnabled } from './series'
 import {
   ANGLE_B_FORMATS,
@@ -111,6 +112,17 @@ const ELEMENT_HANJA: Record<string, string> = { 목: '木', 화: '火', 토: '�
 // 타로 — 기존 "오늘의 카드" 추첨 그대로 (데일리 타로와 같은 덱/역방향 확률).
 // 시드는 구버전과 동일한 'social:${date}' 를 유지 — 같은 날 재생성해도 카드가
 // 바뀌지 않도록 (소재 드리프트 방지).
+// 건강·정신건강 키워드는 소재에서 뺀다 — "the depression card" 같은 진단·조언 문장의 씨앗이
+// 된다(publicTextRules.copySafetyHits 가 그런 문장을 거절하므로 소재에 남기면 후보만 버린다).
+const SENSITIVE_TAROT_KEYWORD_RE =
+  /depress|anxiety|addiction|illness|disease|insomnia|nightmare|mental|panic/i
+
+/** 타로 키워드에서 건강 관련 단어를 뺀다(순수). 전부 빠지면 원래 목록 그대로. */
+export function safeTarotKeywords(keywords: string[]): string[] {
+  const kept = keywords.filter((k) => !SENSITIVE_TAROT_KEYWORD_RE.test(k))
+  return kept.length > 0 ? kept : keywords
+}
+
 function tarotSubject(date: string): Subject {
   const legacy = createHash('sha256').update(`social:${date}`).digest()
   const idx = legacy.readUInt32BE(0) % tarotDeck.length
@@ -121,7 +133,7 @@ function tarotSubject(date: string): Subject {
     nameKo: `${card.nameKo || card.name}${isReversed ? ' (역방향)' : ' (정방향)'}`,
     nameEn: `${card.name}${isReversed ? ' (reversed)' : ' (upright)'}`,
     keywordsKo: meaning.keywordsKo || meaning.keywords || [],
-    keywordsEn: meaning.keywords || [],
+    keywordsEn: safeTarotKeywords(meaning.keywords || []),
     image: card.image,
     isReversed,
     // 그날 카드의 의미 사전 페이지로 딥링크 — 포스트 주제와 착지 페이지가
@@ -575,11 +587,11 @@ export function dailySlots(date?: string): DraftSlot[] {
 
 // 포맷 지시(각도 B) — 출생정보를 묻는 질문은 어떤 포맷에서도 금지.
 const FOR_THE_FRIEND_INSTRUCTION =
-  'for_the_friend — describe one specific, recognizable kind of friend this detail fits, grounded in the detail, and close with "who\'s yours?". No asks to send, share or tag.'
+  'for_the_friend — describe one specific, recognizable kind of friend this detail fits, grounded in the detail, and end with one light question about that kind of person (vary it; never "who\'s yours?"). No asks to send, share or tag.'
 const FORMAT_INSTRUCTIONS_EN: Record<SocialFormat, string> = {
   classic: 'classic — the default skeleton described in the rules.',
   question:
-    'question — build the post around ONE poll-style question readers can answer in a word or an emoji (e.g. "fire or water?"), grounded in the detail. Never ask for birthdays, birth dates/times or any personal data.',
+    'question — build the post around ONE poll-style question readers can answer in a word or an emoji, grounded in the detail (an open "what\'s the one thing…?" or a one-word pick; not always "X or Y?"). Never ask for birthdays, birth dates/times or any personal data.',
   for_the_friend: FOR_THE_FRIEND_INSTRUCTION,
   // 옛 초안 호환 — 같은 지시(보내기 요청 없음).
   send_to: FOR_THE_FRIEND_INSTRUCTION,
@@ -657,6 +669,7 @@ export function buildDraftSystemPrompt(
     'The topic brief comes in the user message: the subject inside <subject>…</subject> (engine output — use its details verbatim and never invent other chart facts), then the content angle, the format, the tag anchors, the YouTube CTA and a candidate direction.',
     'Rules:',
     '- Warm and encouraging. No doom or fear-mongering (acknowledge both sides, leave hope). No mockery, no commands.',
+    '- No promises or advice about money, health or safety: never promise a raise, bonus, windfall or recovery; never give medical or mental-health advice or name a condition; never warn about driving, travel or accidents. A year, day or sign is never "unlucky" or "bad" — say what it asks of the reader instead. Never frame a holiday as a bad day.',
     '- The hook is one scroll-stopping line: one concrete detail + a slight two-sided twist. *A complete sentence within 60 characters* — it is printed verbatim on the card image, and anything longer gets chopped mid-thought (a card ending in "…" is a failed card).',
     '- Content angle and format: follow the "Content angle" and "Format" lines of the brief; the format sets the post skeleton on every platform. Open the way the "Candidate direction" says.',
     '- English-first naming: write the day pillar as its element-animal English name with the hanja in parentheses at most once — "Water-Snake day (癸巳)" — and NEVER open the post with raw hanja (western readers cannot read it). Zodiac animals: "Ox-year people" / "born in an Ox year" — never "ox people"/"pig people" (reads wrong in English).',
@@ -666,11 +679,11 @@ export function buildDraftSystemPrompt(
     '  - Break lines every 1-2 sentences for rhythm (no dense paragraphs).',
     '  - Use the concrete detail (day pillar, card name, element) so it reads "how did it know," not generic.',
     '  - Never put a URL/link in the Threads body — links suppress reach.',
-    '  - End with ONE genuine opinion question tied to the post (e.g. "fire or water?"). Never ask readers to like, share, send, save, tag or comment. Vary the post skeleton day to day.',
+    '  - End with ONE genuine opinion question tied to the post (e.g. "fire or water?"). Never ask readers to like, share, send, save, tag or comment. Vary the post skeleton and the question shape day to day (not always "X or Y?"; never "who\'s yours?").',
     '  - Ban the word "literally". At most ONE staccato fragment ("hold. that. order.") per post — stacking them reads like parody.',
     '  - Keep the Threads caption under 420 chars (excluding hashtags); short posts win.',
     '  - Frame it as "Korean astrology" (rides the K-wave; instantly graspable to western readers who don\'t know "Saju") crossed with their familiar zodiac — lean into "your western sign says X, your Korean chart says Y" when it fits.',
-    '- Plain words (important): write for someone who has never heard of Saju, tarot or astrology. Everyday words and short sentences. The first time a Korean-astrology term appears (day pillar, stem, branch, five elements, Ipchun), explain it in a few plain words — e.g. "day pillar (the day\'s energy in Korean astrology)". Never stack jargon.',
+    '- Plain words (important): write for someone who has never heard of Saju, tarot or astrology. Everyday words and short sentences. The first time a Korean-astrology term appears (day pillar, stem, branch, five elements, Ipchun), explain it in a few plain words — e.g. "day pillar (the day\'s energy in Korean astrology)". Never stack jargon. Gloss a term in passing, at most once, and never open a post with a definition ("tarot is 78 picture cards…").',
     '- YouTube: a Shorts script (15-25s, hook -> body -> CTA).',
     '- CTA: only the YouTube script may include the CTA URL given in the brief, written as "<that URL> (free, no sign-up)". NO URL in Instagram or Threads bodies — IG caption links aren\'t clickable and read as spam; no bare domains either. Mention the bio link only when the post promises a concrete free thing, and name it ("free compatibility check, no sign-up — link in bio"). Most posts need no CTA.',
     '- No engagement bait: never ask readers to like, share, send, save, tag or comment, on any platform.',
@@ -703,6 +716,8 @@ export interface DraftPromptOptions {
   note?: string
   /** 카테고리 각도 대신 쓸 각도 줄 (시리즈 슬롯). */
   angleOverride?: string
+  /** 그날 메모 한 줄(미국 공휴일 — holidayBriefLineEn). 없으면 줄 생략. */
+  dayNote?: string
 }
 
 /** 초안 노트 최대 길이 — validateDirectionText 로 검증. */
@@ -724,6 +739,7 @@ export function buildDraftUserPrompt(
     '</subject>',
     `Category: ${category}`,
     `Content angle: ${opts.angleOverride ?? CATEGORY_ANGLE_EN[category]}`,
+    opts.dayNote ?? '',
     `Format: ${FORMAT_INSTRUCTIONS_EN[format]}`,
     `Tag anchors (real tags for this category): ${tagAnchorsEn(category, subject)}`,
     `YouTube script CTA (the only place a URL may appear): ${ctaUrl} (free, no sign-up)`,
@@ -943,13 +959,35 @@ async function loadTopicPlan(): Promise<TopicPlan | null> {
 async function loadBoost(budget: SocialBudget | null): Promise<{
   boost: boolean
   stage: SocialBoostStage
+  /** draft 또는 judge 의 월 상한 여유가 'low' — 후보 1·심사 없음 (spend.ts socialKindHeadroom). */
+  kindLow: boolean
+  /** draft 또는 judge 가 상한 페이스 위('tight') — 정규 슬롯 후보 2 (stage 2 와 같은 절약). */
+  kindTight: boolean
 } | null> {
   try {
     const b = await getSocialBoost(new Date(), budget ?? undefined)
-    return { boost: b.boost, stage: b.stage }
+    const h = b.kindHeadroom
+    return {
+      boost: b.boost,
+      stage: b.stage,
+      kindLow: h?.draft === 'low' || h?.judge === 'low',
+      kindTight: h?.draft === 'tight' || h?.judge === 'tight',
+    }
   } catch (error) {
     logger.warn('[social/generate] governor unavailable — standard slots', { error })
     return null
+  }
+}
+
+/**
+ * 슬롯 시작 직전의 예산 모드 — 실행 도중 오늘 지출이 2×pace lean 선을 넘으면 남은 슬롯은 lean
+ * 규칙(후보 1·심사 없음·시리즈 없음)으로 내려간다. 읽지 못하면 off (실행 시작과 같은 규칙).
+ */
+async function currentBudgetMode(): Promise<SocialBudgetMode> {
+  try {
+    return (await getSocialBudget()).mode
+  } catch {
+    return 'off'
   }
 }
 
@@ -1076,9 +1114,13 @@ export async function fillDailyDrafts(
   const governor = mode === 'full' ? await loadBoost(budget) : null
   const boostOn = governor?.boost === true
   const stage: SocialBoostStage | undefined = governor?.stage
+  const kindLow = governor?.kindLow === true
+  // stage 2(월 합계 절약 선) 또는 draft·judge 가 상한 페이스 위 ⇒ 정규 슬롯 후보 2.
+  const saving = stage === 2 || governor?.kindTight === true
   let deferred = 0
 
-  const slots = dailySlots(date)
+  // 시리즈 슬롯은 full 모드의 추가 지출 — lean/off 에선 하루 슬롯에 넣지 않는다(빈 칸도 아니다).
+  const slots = dailySlots(date).filter((s) => !s.series || mode === 'full')
   const existing = await getDrafts(date)
   const published = force ? await publishedDraftIds(existing) : new Set<string>()
   const targets = slots.filter((slot) => {
@@ -1101,25 +1143,38 @@ export async function fillDailyDrafts(
     const systemPrompt = llmAllowed
       ? buildDraftSystemPrompt(await loadPlaybookBlock(), await loadDirectionBlock())
       : ''
-    // 정규 슬롯 후보 수 — full: 부스트 4 / 보통 3 (env 상한), stage 2 는 정규 슬롯 2.
-    // 시리즈 슬롯은 stage 2 에서도 줄이지 않는다. lean/off 는 1.
+    // 정규 슬롯 후보 수 — full: 부스트 4 / 보통 3 (env 상한), 절약(stage 2 또는 draft·judge 가
+    // 상한 페이스 위)은 정규 슬롯 2. 시리즈 슬롯은 절약에서도 줄이지 않는다. lean/off 는 1.
+    // draft·judge kind 상한 여유가 low 면 모든 슬롯 1 (심사 없음) — kind 상한이 월 합계 전에
+    // 게시를 멈추지 않게.
     const fullN = draftCandidates(boostOn)
-    const candidatesFor = (slot: DraftSlot): number => {
-      if (mode !== 'full') return 1
-      if (stage === 2 && !slot.series) return Math.min(STAGE2_REGULAR_CANDIDATES, fullN)
+    const candidatesFor = (slot: DraftSlot, slotMode: SocialBudgetMode): number => {
+      if (slotMode !== 'full') return 1
+      if (kindLow) return 1
+      if (saving && !slot.series) return Math.min(STAGE2_REGULAR_CANDIDATES, fullN)
       return fullN
     }
-    const judgeAllowed = mode === 'full' && kindAllowedInMode(mode, 'judge')
+    const judgeAllowed = mode === 'full' && kindAllowedInMode(mode, 'judge') && !kindLow
     const plan = llmAllowed ? await loadTopicPlan() : null
     const recent =
       llmAllowed && judgeAllowed && fullN > 1 && judgeV2Enabled()
         ? await loadRecentJudgeLines(date).catch(() => undefined)
         : undefined
     const jdn = jdnOf(date)
+    const dayNote = holidayBriefLineEn(date)
     let llmStopped = !llmAllowed
     const queue = [...work]
 
     const runSlot = async (slot: DraftSlot): Promise<void> => {
+      // 실행 도중 lean/off 로 바뀌었는가 — 슬롯마다 다시 읽는다 (full 로 시작한 실행만).
+      let slotMode: SocialBudgetMode = mode
+      if (!llmStopped && mode === 'full') {
+        slotMode = await currentBudgetMode()
+        if (slotMode === 'off') llmStopped = true
+        // 읽는 사이 마감 컷오프를 지났으면 시작하지 않는다(다음 실행이 빈 슬롯을 채운다).
+        if (Date.now() >= opts.deadlineMs - SLOT_START_CUTOFF_MS) return
+      }
+      if (slot.series && slotMode !== 'full') return
       const topic = slot.series ? seriesTopic(date) : null
       if (slot.series && !topic) return
       const subject = topic ? topic.subject : subjectFor(slot.category, date, plan)
@@ -1131,8 +1186,8 @@ export async function fillDailyDrafts(
         const format: SocialFormat = topic
           ? 'classic'
           : formatFor(slot.category, slot.angle, date, plan)
-        let n = candidatesFor(slot)
-        let slotBoost = boostOn && n > 1
+        let n = candidatesFor(slot, slotMode)
+        let slotBoost = boostOn && slotMode === 'full' && n > 1
         if (slotBoost && callDeadlineMs - Date.now() < BOOST_SLOT_MIN_WINDOW_MS) {
           if (opts.allowDefer) {
             deferred += 1
@@ -1156,6 +1211,7 @@ export async function fillDailyDrafts(
             candidate: p.candidate,
             ...(p.deep ? { deep: true } : {}),
             ...(topic ? { angleOverride: topic.angleEn } : {}),
+            ...(dayNote ? { dayNote } : {}),
           })
         )
         const r = await runBestOf({
@@ -1164,7 +1220,7 @@ export async function fillDailyDrafts(
           subject,
           systemPrompt,
           userPrompts,
-          judge: judgeAllowed && n > 1,
+          judge: judgeAllowed && slotMode === 'full' && n > 1,
           deadlineMs: callDeadlineMs,
           ...(slotBoost ? { candidateTiers: cand.tiers, judgeTier: cand.judgeTier } : {}),
           directions: cand.directions,
@@ -1191,7 +1247,7 @@ export async function fillDailyDrafts(
         logger.info('[social/generate] slot', {
           date,
           slot: slot.key,
-          mode,
+          mode: slotMode,
           candidates: n,
           ...(slotBoost ? { boost: true } : {}),
           valid: r.validCount,
@@ -1251,6 +1307,7 @@ export async function fillDailyDrafts(
     llmCalls,
     usd: Math.round(usd * 1e6) / 1e6,
     ...(governor ? { boost: boostOn, stage: governor.stage } : {}),
+    ...(kindLow ? { kindLow } : {}),
     ...(deferred ? { deferred } : {}),
   })
   return {
@@ -1377,11 +1434,16 @@ export async function generateExtraDrafts(
   const systemPrompt = buildDraftSystemPrompt(await loadPlaybookBlock(), await loadDirectionBlock())
   const governor = mode === 'full' ? await loadBoost(budget) : null
   const boostOn = governor?.boost === true
-  const fullN = mode === 'full' ? draftCandidates(boostOn) : 1
-  const candidates = governor?.stage === 2 ? Math.min(STAGE2_REGULAR_CANDIDATES, fullN) : fullN
+  // kind 상한 여유가 low 면 정규 슬롯과 같이 후보 1 (심사 없음).
+  const fullN = mode === 'full' && governor?.kindLow !== true ? draftCandidates(boostOn) : 1
+  const candidates =
+    governor?.stage === 2 || governor?.kindTight === true
+      ? Math.min(STAGE2_REGULAR_CANDIDATES, fullN)
+      : fullN
   const judge = mode === 'full' && candidates > 1 && kindAllowedInMode(mode, 'judge')
   const plan = await loadTopicPlan()
   const jdn = jdnOf(date)
+  const dayNote = holidayBriefLineEn(date)
 
   const runJob = async (job: { category: SocialCategory; n: number }): Promise<void> => {
     if (Date.now() >= opts.deadlineMs - SLOT_START_CUTOFF_MS) {
@@ -1407,6 +1469,7 @@ export async function generateExtraDrafts(
         candidate: p.candidate,
         ...(p.deep ? { deep: true } : {}),
         ...(note ? { note } : {}),
+        ...(dayNote ? { dayNote } : {}),
       })
     )
     const slotKey = `${category}:${angle}:x${n}`

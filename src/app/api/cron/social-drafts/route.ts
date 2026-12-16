@@ -13,6 +13,8 @@
 // 슬롯 12 UTC 전). 지출 조절기가 부스트인 날의 슬롯(deep 후보 high + high 심사)은 150초 창이
 // 필요해서, 마지막 실행 전까지는 창이 모자란 슬롯을 다음 실행에 남긴다(allowDefer). 마지막
 // 실행(10:30 UTC 이후)은 미루지 않고 보통 슬롯으로 내려서 만든다.
+// 비주얼(IG 캐러셀·릴스 대상 고르기)은 그날 슬롯이 다 찼거나 마지막 실행일 때만 — 앞 실행이
+// 먼저 만든 몇 개(시리즈·타로 A/B·사주 A)에서만 고르면 IG 가 같은 소재·카테고리로 쏠린다.
 
 import { NextResponse } from 'next/server'
 import { logger } from '@/lib/logger'
@@ -86,10 +88,11 @@ async function handle(request: Request): Promise<NextResponse> {
     }
     // 생성만 담당 — 실제 발행은 social-publish 크론이 하루 상한 내에서 시간
     // 분산으로 처리한다("한 번에 우르르" 방지).
+    const moreRuns = moreDraftRunsToday(start)
     const fill = await fillDailyDrafts(date, {
       deadlineMs: start + FILL_DEADLINE_MS,
       callDeadlineMs: start + FILL_CALL_DEADLINE_MS,
-      allowDefer: moreDraftRunsToday(start),
+      allowDefer: moreRuns,
     })
     // 그날 초안이 하나도 없다 = 오늘 게시 0 건. 200 성공으로 숨기지 않고 오류로 남긴다 —
     // 로그·크론 기록에 실패로 보인다(같은 창의 2·3차 실행은 원래대로 빈 슬롯을 다시 채운다).
@@ -102,12 +105,28 @@ async function handle(request: Request): Promise<NextResponse> {
       })
       return NextResponse.json({ success: true, date, skipped: 'llm_off', fill })
     }
+    // 부스트 슬롯을 다음 실행으로 미뤘고 실행이 남았다 — 아직 0 건이어도 "오늘 게시 0" 이 아니다.
+    if (fill.total === 0 && (fill.deferred ?? 0) > 0 && moreRuns) {
+      logger.warn('[Cron social-drafts] no drafts yet — slots deferred to the next run', {
+        date,
+        fill,
+      })
+      return NextResponse.json({ success: true, date, skipped: 'deferred', fill })
+    }
     if (fill.total === 0) {
       logger.error('[Cron social-drafts] no drafts saved for the day — nothing will post', {
         date,
         fill,
       })
       return NextResponse.json({ success: false, date, error: 'no_drafts', fill }, { status: 500 })
+    }
+    // 빈 슬롯이 남았고 뒤 실행이 있으면 비주얼은 다음 실행에 — IG 대상은 그날 초안 전체에서 고른다.
+    if (fill.missingSlots.length > 0 && moreRuns) {
+      logger.info('[Cron social-drafts] visuals wait for the remaining slots', {
+        date,
+        missing: fill.missingSlots.length,
+      })
+      return NextResponse.json({ success: true, date, fill, visuals: null, visualsDeferred: true })
     }
     let visuals: VisualRunReport | null = null
     try {

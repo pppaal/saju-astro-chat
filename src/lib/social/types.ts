@@ -99,7 +99,7 @@ export const SOCIAL_ANGLES: readonly SocialAngle[] = ['A', 'B']
 export type SocialFormat =
   | 'classic' // angle A (today's angle)
   | 'question' // poll-style question, never asks for birth data
-  | 'for_the_friend' // one recognizable kind of friend, closes with "who's yours?"
+  | 'for_the_friend' // one recognizable kind of friend, closes with one light question about that kind of person
   | 'send_to' // legacy (stored drafts only) — 새 초안은 for_the_friend. 공유 요청 문구 금지.
   | 'myth_fact' // myth vs fact
   | 'list3' // list of 3

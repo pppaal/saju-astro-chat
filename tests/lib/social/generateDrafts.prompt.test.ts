@@ -22,6 +22,7 @@ import {
   moreDraftRunsToday,
   planCandidates,
   formatFor,
+  safeTarotKeywords,
   stemBranchRelationEn,
   subjectFor,
   tagAnchorsEn,
@@ -31,7 +32,8 @@ import { computeDayPillarIndices } from '@/lib/saju/dayPillar'
 import { SOCIAL_CATEGORIES } from '@/lib/social/types'
 import { renderDirectionBlock } from '@/lib/social/direction'
 import { seriesTopic } from '@/lib/social/series'
-import { bannedHits } from '@/lib/social/publicTextRules'
+import { bannedHits, copySafetyHits } from '@/lib/social/publicTextRules'
+import { holidayBriefLineEn } from '@/lib/social/holidays'
 
 // 프롬트 조립 불변식 — 인스타 카피 품질 사고(광고 클리셰·지어낸 해시태그·
 // 무관 태그·카드 "…" 잘림)의 재발을 잠근다. LLM 호출 없이 조립만 검증.
@@ -250,9 +252,11 @@ describe('owner direction + per-draft note (agent)', () => {
   // 다시 잰 값 — 방향·노트는 여전히 이 바이트를 바꾸지 않아야 한다.
   // 2026-12-16: 시스템 프롬프트에 "Plain words" 규칙 한 줄을 일부러 더했다(오너: 처음 보는
   // 사람도 이해하게) — 핀 갱신. 방향·노트가 없으면 여전히 이 값과 바이트 단위로 같다.
-  const HEAD_SYSTEM_SHA = '298e79b73096a7c25bb1227a307369bcf3ad3d64de32f815cb6cf11bfe508204'
+  // 2026-12-16 리뷰 수정: 돈·건강·안전 약속/조언 금지 줄, 용어 풀이는 한 번·정의로 시작 금지,
+  // 질문 모양 바꾸기("who's yours?" 금지)를 일부러 더했다 — 핀 갱신.
+  const HEAD_SYSTEM_SHA = 'f07d6557c2f5333e1830ee7913752fb45f2e73c721ee4fdc71d0a35b9da0eb04'
   const HEAD_SYSTEM_WITH_PLAYBOOK_SHA =
-    'ca25ef478faf2cd805b0745eb42192b1054f6d845ca8c185e7fcadeac181ebcf'
+    '3f3b801083bac98e974ca72942c8f5b6157e7e97298e2a9c58dd2cfea9ea35a8'
   const HEAD_USER_SHA = '04eec9c17d3150a777bb63f1c3bff44e10df571c8e36ad04c233bb92e8f26726'
   const userOf = (opts: Record<string, unknown> = {}) =>
     buildPrompt('en', 'saju', subjectFor('saju', DATE), CTA, {
@@ -365,12 +369,13 @@ describe('tone + engagement-bait rules (2026-12-10 audit)', () => {
     expect(sp).not.toMatch(/Instagram 5-8|Always include #koreanastrology/)
   })
 
-  it('formats: for_the_friend closes with "who\'s yours?" and never asks to send; no save nudges', () => {
+  it('formats: for_the_friend closes with a varied light question (never "who\'s yours?") and never asks to send; no save nudges', () => {
     const subject = subjectFor('tarot', '2027-01-01')
     for (const format of ['for_the_friend', 'send_to'] as const) {
       const { userPrompt } = buildPrompt('en', 'tarot', subject, CTA, { angle: 'B', format })
       const line = userPrompt.split('\n').find((l) => l.startsWith('Format:'))!
-      expect(line).toContain("who's yours?")
+      expect(line).toContain('end with one light question about that kind of person')
+      expect(line).toContain('never "who\'s yours?"')
       expect(line).not.toMatch(/send this|share trigger/i)
     }
     const save = buildPrompt('en', 'saju', subjectFor('saju', DATE), CTA, {
@@ -575,7 +580,8 @@ describe('spend-up: plain words, 4th deep candidate, series slot (2026-12)', () 
   })
 
   it('series brief: year-vs-your-animal angle, engine details, CTA to /fortune/<animal>, no banned copy', () => {
-    const topic = seriesTopic('2026-12-27')!
+    // 2027-01-20 = Ox 의 세 번째 차례, 연지 대 띠(branch) 면.
+    const topic = seriesTopic('2027-01-20')!
     const cta = ctaUrlFor('zodiac', topic.subject)
     expect(cta).toMatch(/\/fortune\/ox$/)
     const user = buildPrompt('en', 'zodiac', topic.subject, cta, {
@@ -589,6 +595,48 @@ describe('spend-up: plain words, 4th deep candidate, series slot (2026-12)', () 
     expect(user).toContain('direct clash (chung)')
     expect(user).toContain('#yearoftheox')
     expect(bannedHits(topic.subject.keywordsEn.join('\n'))).toEqual([])
+    expect(copySafetyHits(topic.subject.keywordsEn.join('\n'))).toEqual([])
+    // 미국 공휴일이 아닌 날은 날짜 메모 줄이 없다.
+    expect(user).not.toContain('Date note:')
+  })
+
+  it('a US holiday adds one date-note line to the brief (never a bad day); other days are byte-identical', () => {
+    const subject = subjectFor('tarot', '2026-12-25')
+    const plain = buildPrompt('en', 'tarot', subject, CTA, { angle: 'A' }).userPrompt
+    const noted = buildPrompt('en', 'tarot', subject, CTA, {
+      angle: 'A',
+      dayNote: holidayBriefLineEn('2026-12-25')!,
+    }).userPrompt
+    expect(holidayBriefLineEn('2026-12-25')).toContain('Christmas Day')
+    expect(holidayBriefLineEn('2026-12-16')).toBeNull()
+    const added = noted.split('\n').filter((l) => !plain.split('\n').includes(l))
+    expect(added).toEqual([
+      'Date note: today is Christmas Day in the US. Keep the post kind to the day: never call it a bad, careful or unlucky day, and never suggest a breakup, a closure or a risk on it.',
+    ])
+  })
+
+  it('system prompt: no money/health/safety promises, gloss once, vary the question, no "who\'s yours?"', () => {
+    const sys = buildDraftSystemPrompt('')
+    expect(sys).toContain('No promises or advice about money, health or safety')
+    expect(sys).toContain('never open a post with a definition')
+    expect(sys).toContain('never "who\'s yours?"')
+    const friend = buildPrompt('en', 'tarot', subjectFor('tarot', DATE), CTA, {
+      angle: 'B',
+      format: 'for_the_friend',
+    }).userPrompt
+    expect(friend).toContain('never "who\'s yours?"')
+  })
+
+  it('tarot subjects drop health keywords (depression, anxiety …) but keep the rest', () => {
+    expect(safeTarotKeywords(['Anxiety', 'Nightmares', 'Worry', 'Fear'])).toEqual(['Worry', 'Fear'])
+    expect(safeTarotKeywords(['Depression'])).toEqual(['Depression'])
+    for (let i = 0; i < 400; i++) {
+      const d = new Date(Date.UTC(2026, 0, 1) + i * 86_400_000).toISOString().slice(0, 10)
+      const kw = subjectFor('tarot', d).keywordsEn.join(' ')
+      expect(kw, d).not.toMatch(
+        /depress|anxiety|addiction|illness|disease|insomnia|nightmare|mental|panic/i
+      )
+    }
   })
 
   it('moreDraftRunsToday: true before 10:30 UTC (runs 08:35–10:05), false for the last run', () => {

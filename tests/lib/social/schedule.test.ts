@@ -766,7 +766,7 @@ describe('platformDailyLimit — IG 하드 캡 3 (경고 1회)', () => {
   })
 })
 
-describe('pickNextPlatformDraft — Threads 반복 가드', () => {
+describe('pickNextPlatformDraft — 반복 가드 (Threads·IG)', () => {
   const TODAY = '2026-12-16'
   const NOW_G = new Date('2026-12-16T17:05:00Z')
   let byDate: Record<string, SocialPostDraft[]>
@@ -829,7 +829,11 @@ describe('pickNextPlatformDraft — Threads 반복 가드', () => {
     const log = vi
       .mocked(logger.info)
       .mock.calls.find(([m]) => String(m).includes('repeat guard skipped'))
-    expect(log?.[1]).toEqual({ date: TODAY, skipped: [{ id: 'dup', reason: 'similar_text' }] })
+    expect(log?.[1]).toEqual({
+      date: TODAY,
+      platform: 'threads',
+      skipped: [{ id: 'dup', reason: 'similar_text' }],
+    })
     expect(JSON.stringify(log)).not.toContain('winter')
   })
 
@@ -902,10 +906,75 @@ describe('pickNextPlatformDraft — Threads 반복 가드', () => {
     expect(getDraftsMock.mock.calls.map(([d]) => d)).toEqual([TODAY])
   })
 
-  it('IG 는 가드 대상이 아니다', async () => {
+  it('IG 도 가드한다 — 단 IG 로 나간 글끼리만 비교 (Threads 에만 나간 글은 IG 를 막지 않는다)', async () => {
+    // 어제 Threads 에만 나간 같은 문구 → IG 는 고른다.
     byDate['2026-12-15'] = [posted({ id: 'p', date: '2026-12-15', hook: 'Same words every day' })]
     byDate[TODAY] = [fresh({ id: 'a', date: TODAY, hook: 'Same words every day' })]
     expect((await pickNextPlatformDraft(TODAY, ['en'], 'instagram', NOW_G))?.id).toBe('a')
+    // 어제 IG 로 나간 같은 문구 → IG 도 건너뛴다.
+    byDate['2026-12-15'] = [
+      draft({
+        id: 'ig-p',
+        date: '2026-12-15',
+        locale: 'en',
+        status: 'published',
+        hook: 'Same words every day',
+        variants: [
+          variant('threads'),
+          variant('instagram', { publishedUrl: 'https://ig/x', caption: 'Same words every day' }),
+        ],
+      }),
+    ]
+    byDate[TODAY] = [
+      draft({
+        id: 'ig-a',
+        date: TODAY,
+        locale: 'en',
+        hook: 'Same words every day',
+        variants: [variant('threads'), variant('instagram', { caption: 'Same words every day' })],
+      }),
+    ]
+    expect(await pickNextPlatformDraft(TODAY, ['en'], 'instagram', NOW_G)).toBeNull()
+    const log = vi
+      .mocked(logger.info)
+      .mock.calls.find(
+        ([m, meta]) =>
+          String(m).includes('repeat guard skipped') &&
+          (meta as { platform?: string })?.platform === 'instagram'
+      )
+    expect(log?.[1]).toMatchObject({ platform: 'instagram', skipped: [{ id: 'ig-a' }] })
+  })
+
+  it('머리는 달라도 본문에 같은 긴 문장(6 단어 이상)이 있으면 건너뛴다', async () => {
+    const body =
+      'a new hook up top.\nteam efforts land well on a three harmony day with your sign.\nwhich one are you?'
+    byDate['2026-12-15'] = [
+      draft({
+        id: 'body-old',
+        date: '2026-12-15',
+        locale: 'en',
+        status: 'published',
+        cardName: 'Week ahead for Rabbit-year people',
+        hook: 'Rabbit-year people get a lift on Wednesday',
+        variants: [
+          variant('threads', {
+            publishedUrl: 'https://t/b',
+            caption: body.replace('a new hook up top.', 'rabbit years, wednesday is yours.'),
+          }),
+          variant('instagram'),
+        ],
+      }),
+    ]
+    byDate[TODAY] = [
+      fresh({
+        id: 'body-new',
+        date: TODAY,
+        cardName: 'Week ahead for Pig-year people',
+        hook: 'Pig-year people, Thursday is the easy one',
+        variants: [variant('threads', { caption: body }), variant('instagram')],
+      }),
+    ]
+    expect(await pickNextPlatformDraft(TODAY, ['en'], 'threads', NOW_G)).toBeNull()
   })
 
   it('같은 시리즈 글끼리는 시리즈 틀(2027 Fire Goat year … people)을 반복으로 보지 않는다', async () => {

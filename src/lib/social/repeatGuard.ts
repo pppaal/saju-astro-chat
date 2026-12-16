@@ -1,18 +1,21 @@
 // src/lib/social/repeatGuard.ts
 //
-// Threads 반복 방지 (순수). Threads 는 같은·비슷한 글을 반복하는 계정의 도달을 줄인다 —
-// 하루 6건으로 늘리면서, 최근 글과 겹치는 초안은 *건너뛴다*(덜 올리는 게 반복보다 낫다).
+// Threads·Instagram 반복 방지 (순수). 두 플랫폼 모두 같은·비슷한 글을 반복하는 계정의 도달을
+// 줄인다 — 하루 Threads 6 · IG 3 으로 늘리면서, 최근 글과 겹치는 초안은 *건너뛴다*(덜 올리는 게
+// 반복보다 낫다). 플랫폼마다 그 플랫폼으로 나간 글끼리만 비교한다.
 //
 //   tooSimilar(a, b)     후크 + 캡션 첫 줄의 내용어 Jaccard ≥ 0.5, 또는 첫 세 단어가 같음
-//   repeatsRecent(d, r)  (a) 같은 cardName(소재)이 최근 3 소셜일(오늘 포함) 안에 Threads 로 나감
-//                        (b) 최근 7 소셜일의 Threads 글 중 하나와 tooSimilar
+//   tooSimilarBody(a, b) 캡션 전체 — 6 단어 이상 같은 문장이 있거나 내용어 Jaccard ≥ 0.5
+//                        (엔진 문장을 그대로 옮긴 글이 머리만 바꿔 다시 나가는 것을 잡는다)
+//   repeatsRecent(d, r)  (a) 같은 cardName(소재)이 최근 3 소셜일(오늘 포함) 안에 그 플랫폼으로 나감
+//                        (b) 최근 7 소셜일의 그 플랫폼 글 중 하나와 tooSimilar 또는 tooSimilarBody
 //   같은 시리즈(series.ts)끼리는 시리즈 틀 단어(goat·year·2027·week·ahead …)를 빼고 Jaccard 만
 //   본다 — "2027 Fire Goat year for Ox-year people" 같은 시리즈 머리는 의도된 반복이고, 매일 다른
 //   띠·사실 부분이 겹치는지만 막는다.
 //
 // 시계·I/O 없음. 호출자(schedule.ts)가 최근 글을 모아 넘긴다. SOCIAL_REPEAT_GUARD=off 로 끈다.
 
-import type { SocialPostDraft, SocialSeries } from './types'
+import type { SocialPlatform, SocialPostDraft, SocialSeries } from './types'
 
 /** 같은 소재(cardName) 금지 창 — 오늘 포함 3 소셜일. */
 export const SAME_SUBJECT_DAYS = 3
@@ -163,28 +166,76 @@ const SERIES_FRAME_WORDS = new Set([
   'astrology',
 ])
 
+const stripFrame = (t: Set<string>) => new Set([...t].filter((w) => !SERIES_FRAME_WORDS.has(w)))
+
 /** 같은 시리즈 글끼리 — 틀 단어를 뺀 내용어 Jaccard ≥ 0.5 만 (첫 세 단어 규칙 없음). */
 export function tooSimilarInSeries(a: string, b: string): boolean {
-  const strip = (t: Set<string>) => new Set([...t].filter((w) => !SERIES_FRAME_WORDS.has(w)))
-  return jaccard(strip(contentTokens(a)), strip(contentTokens(b))) >= SIMILARITY_THRESHOLD
+  return jaccard(stripFrame(contentTokens(a)), stripFrame(contentTokens(b))) >= SIMILARITY_THRESHOLD
 }
 
-/** 최근 Threads 글 하나 (어느 날 나갔는지 포함). */
+/** 같은 문장으로 보는 최소 단어 수 — 짧은 맺음 질문("fire or water?")은 겹쳐도 된다. */
+export const SHARED_SENTENCE_MIN_WORDS = 6
+
+function longSentences(text: string): Set<string> {
+  const out = new Set<string>()
+  for (const part of (text || '').split(/[.!?…\n]+/)) {
+    const w = words(part)
+    if (w.length >= SHARED_SENTENCE_MIN_WORDS) out.add(w.join(' '))
+  }
+  return out
+}
+
+/** 두 글에 6 단어 이상의 같은 문장이 있는가 (대소문자·문장부호 무시). */
+export function sharesSentence(a: string, b: string): boolean {
+  const sb = longSentences(b)
+  if (sb.size === 0) return false
+  for (const x of longSentences(a)) if (sb.has(x)) return true
+  return false
+}
+
+/**
+ * 캡션 전체 비교 — 같은 긴 문장이 있거나 내용어 Jaccard ≥ 0.5. 같은 시리즈끼리는 틀 단어를 뺀다.
+ * (후크·첫 줄만 보면 머리만 바꾼 같은 본문이 지나간다 — 엔진 문장 반복을 잡는 두 번째 그물.)
+ */
+export function tooSimilarBody(a: string, b: string, sameSeries = false): boolean {
+  if (!a.trim() || !b.trim()) return false
+  if (sharesSentence(a, b)) return true
+  const ta = contentTokens(a)
+  const tb = contentTokens(b)
+  return (
+    (sameSeries ? jaccard(stripFrame(ta), stripFrame(tb)) : jaccard(ta, tb)) >= SIMILARITY_THRESHOLD
+  )
+}
+
+/** 최근 글 하나 (어느 날 나갔는지 포함). 플랫폼마다 따로 모은다. */
 export interface RecentThreadsPost {
   id: string
   /** 그 글이 나간 소셜 하루 (YYYY-MM-DD) */
   date: string
   cardName: string
-  /** repeatText(hook, threads caption) */
+  /** repeatText(hook, 그 플랫폼 caption) */
   text: string
+  /** 그 플랫폼 캡션 전체 (없으면 본문 비교 생략 — 예전 호출자 호환) */
+  body?: string
   /** 시리즈 글이면 그 시리즈 */
   series?: SocialSeries
+}
+/** 플랫폼 중립 이름. */
+export type RecentPost = RecentThreadsPost
+
+/** 초안의 그 플랫폼 캡션 전체. */
+export function draftCaption(d: SocialPostDraft, platform: SocialPlatform = 'threads'): string {
+  return d.variants.find((v) => v.platform === platform)?.caption ?? ''
+}
+
+/** 초안의 그 플랫폼 비교 문구 (후크 + 캡션 첫 줄). */
+export function draftPlatformText(d: SocialPostDraft, platform: SocialPlatform): string {
+  return repeatText(d.hook, draftCaption(d, platform))
 }
 
 /** 초안의 Threads 비교 문구. */
 export function draftThreadsText(d: SocialPostDraft): string {
-  const caption = d.variants.find((v) => v.platform === 'threads')?.caption ?? ''
-  return repeatText(d.hook, caption)
+  return draftPlatformText(d, 'threads')
 }
 
 function dayDiff(from: string, to: string): number {
@@ -198,16 +249,18 @@ function dayDiff(from: string, to: string): number {
 export type RepeatReason = 'same_subject' | 'similar_text'
 
 /**
- * 초안이 최근 Threads 글을 반복하는가. today = 오늘 소셜 하루. 자기 자신(id)은 비교하지 않는다.
- * 반환: 반복이면 사유, 아니면 null.
+ * 초안이 최근 그 플랫폼 글을 반복하는가. today = 오늘 소셜 하루. 자기 자신(id)은 비교하지 않는다.
+ * recent 는 같은 플랫폼 글만 (호출자가 모은다). 반환: 반복이면 사유, 아니면 null.
  */
 export function repeatsRecent(
   draft: SocialPostDraft,
   recent: readonly RecentThreadsPost[],
-  today: string
+  today: string,
+  platform: SocialPlatform = 'threads'
 ): RepeatReason | null {
   const name = (draft.cardName || '').trim().toLowerCase()
-  const text = draftThreadsText(draft)
+  const text = draftPlatformText(draft, platform)
+  const body = draftCaption(draft, platform)
   for (const r of recent) {
     if (r.id === draft.id) continue
     const age = dayDiff(r.date, today)
@@ -219,6 +272,7 @@ export function repeatsRecent(
     if (sameSeries ? tooSimilarInSeries(text, r.text) : tooSimilar(text, r.text)) {
       return 'similar_text'
     }
+    if (r.body && tooSimilarBody(body, r.body, sameSeries)) return 'similar_text'
   }
   return null
 }

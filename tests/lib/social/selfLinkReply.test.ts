@@ -197,6 +197,9 @@ describe('links and text', () => {
   })
 })
 
+const selectLinkTargetFor = (series: 'y2027' | 'week12', slug: string) =>
+  selfLinkTarget({ category: 'zodiac', series, seriesSlug: slug })
+
 describe('series first post (series.ts) — /fortune/<animal> + y27_/wk_ campaign, still once a day', () => {
   it('series drafts link to the animal page with a series campaign; slug all ⇒ /fortune', () => {
     const y = selfLinkTarget({ category: 'zodiac', series: 'y2027', seriesSlug: 'sheep' })
@@ -229,6 +232,27 @@ describe('series first post (series.ts) — /fortune/<animal> + y27_/wk_ campaig
         }
       }
     }
+  })
+
+  it('series text promises only what /fortune/<animal> gives (a free daily reading) — no 2027 or week-ahead page', () => {
+    for (const series of ['y2027', 'week12'] as const) {
+      for (const slug of ['all', ...ZODIAC_ANIMALS.map((a) => a.slug)]) {
+        const target = selectLinkTargetFor(series, slug)
+        for (const day of ['2026-12-26', '2026-12-27', '2027-02-09']) {
+          const text = selfLinkText('zodiac', day, target)
+          expect(text, text).not.toMatch(/2027|goat year|week[- ]ahead|week ahead/i)
+          expect(text, text).toMatch(/daily|today/i)
+        }
+      }
+    }
+    // /fortune/sheep 페이지는 Sheep 으로 쓴다 — 글의 Goat 와 이어 준다.
+    expect(selfLinkText('zodiac', '2026-12-26', selectLinkTargetFor('y2027', 'sheep'))).toMatch(
+      /^A free daily reading for Goat-year people \(also called Sheep\): https:\/\/destinypal\.com\/fortune\/sheep\?/
+    )
+    // 'all' ⇒ 열두 띠 목록 페이지.
+    expect(selfLinkText('zodiac', '2026-12-26', selectLinkTargetFor('week12', 'all'))).toMatch(
+      /^Today's free readings for all 12 animals: https:\/\/destinypal\.com\/fortune\?/
+    )
   })
 
   it('posts the series link when the first Threads post of the day is the series draft', async () => {

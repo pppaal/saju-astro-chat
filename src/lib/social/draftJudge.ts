@@ -10,7 +10,13 @@
 import { createHash } from 'crypto'
 import { logger } from '@/lib/logger'
 import { callSocialClaudeJson, type SocialClaudeFailure, type SocialClaudeTier } from './llm'
-import { HANGUL_RE, SKY_CLAIM_RE, URL_OR_DOMAIN_RE, bannedHits } from './publicTextRules'
+import {
+  HANGUL_RE,
+  SKY_CLAIM_RE,
+  URL_OR_DOMAIN_RE,
+  bannedHits,
+  copySafetyHits,
+} from './publicTextRules'
 import type { Subject } from './generateDrafts'
 import type { SocialCategory, SocialJudgeCriteria, SocialJudgeScores } from './types'
 
@@ -252,10 +258,50 @@ export function validateCandidate(
     c.youtube.script,
   ].join('\n')
   for (const name of bannedHits(allText)) problems.push(`banned:${name}`)
+  // 두려움·돈/건강/안전 약속·띠 짝짓기·말버릇 (publicTextRules.copySafetyHits).
+  for (const name of copySafetyHits(allText)) problems.push(`unsafe:${name}`)
+  // 소재 기준 검사 — 다음 7일 시리즈는 앞날을 다룬다("today" 는 엔진의 그날 문장을 다른 날에
+  // 붙인 흔적), Sheep 은 소재에 있을 때만(매일 붙는 말버릇 방지).
+  const subjectText = [subject.nameEn, ...subject.keywordsEn].join('\n')
+  const captions = [c.instagram.caption, c.threads.caption].join('\n')
+  if (WEEK_AHEAD_SUBJECT_RE.test(subject.nameEn) && weekAheadMisusesToday(subject, captions)) {
+    problems.push('week_ahead_today')
+  }
+  if (/\bsheep\b/i.test(allText) && !/\bsheep\b/i.test(subjectText)) {
+    problems.push('sheep_not_in_subject')
+  }
   // 행성 위치·하우스·트랜짓 — 엔진이 계산하지 않은 하늘 사실(지어낸 차트 사실).
   if (SKY_CLAIM_RE.test(allText)) problems.push('sky_claim')
 
   return { ok: problems.length === 0, problems }
+}
+
+/** 시리즈 "다음 7일" 소재 이름 (series.ts week12AnimalTopic · week12AllTopic). */
+const WEEK_AHEAD_SUBJECT_RE = /^(?:Week ahead for |This week's best day )/
+
+const MONTH_DAY_RE = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? (\d{1,2})\b/gi
+
+/**
+ * 다음 7일 글의 "today" 가 틀렸는가. 첫날(= 글이 나가는 날, 이름의 "(Dec 23-29)" 첫 날짜)이
+ * 좋은 날·조심할 날로 이름 붙었을 때만 "today" 를 쓸 수 있고, 그때도 "today" 가 든 문장에
+ * 다른 날짜가 있으면 안 된다("wed dec 23 … today's energy" 를 dec 20 에 쓰는 실수).
+ */
+function weekAheadMisusesToday(
+  subject: Pick<Subject, 'nameEn' | 'keywordsEn'>,
+  captions: string
+): boolean {
+  const segments = captions.split(/[.!?\n]+/).filter((x) => /\btoday\b/i.test(x))
+  if (segments.length === 0) return false
+  const m = /\(([A-Z][a-z]{2}) (\d{1,2})-/.exec(subject.nameEn)
+  if (!m) return true
+  const named = subject.keywordsEn.some(
+    (k) => /^(?:Best|Careful) day: /.test(k) && k.includes(` ${m[1]} ${m[2]},`)
+  )
+  if (!named) return true
+  const start = `${m[1].toLowerCase()} ${Number(m[2])}`
+  return segments.some((seg) =>
+    [...seg.matchAll(MONTH_DAY_RE)].some((d) => `${d[1].toLowerCase()} ${Number(d[2])}` !== start)
+  )
 }
 
 /* ===================== 심사(judge) ===================== */
@@ -311,7 +357,7 @@ export const JUDGE_SYSTEM_PROMPT_V2 = [
   '- reply (0-1): Threads ends with one genuine opinion question answerable in a word without personal data; Instagram ends with one practical takeaway or one light question.',
   '- detail (0-1): the engine detail from <subject> (day pillar, card, sign, element, animal, date) is used as given. Calling a supportive stem-branch or year relation a clash scores 0 here.',
   "- tone (0-1): Instagram = warm, 2-4 short sentences with line breaks; Threads = lowercase, blunt but on the reader's side, never mocking. Hashtags: Instagram 3-5 real on-topic tags (#koreanastrology on non-tarot, #tarot on tarot), Threads 0-1.",
-  'Hard zero: set every criterion to 0 for that platform and name the reason in "zero" when the platform text has a URL or domain, a banned cliché ("literally", "plot twist", "here\'s the secret", "ready to find out"), engagement bait ("send this to", "save this", "tag a friend", "comment below", "quietly like"), a template tic ("we see you", "we saw it", "has a name", "that wasn\'t X. that was Y."), fake social proof (invented numbers, statistics or testimonials), a birth-data ask, a supportive relation called a clash, a comparison of two zodiac animals with each other, or a near-duplicate of a line in <recent>.',
+  'Hard zero: set every criterion to 0 for that platform and name the reason in "zero" when the platform text has a URL or domain, a banned cliché ("literally", "plot twist", "here\'s the secret", "ready to find out"), engagement bait ("send this to", "save this", "tag a friend", "comment below", "quietly like"), a template tic ("we see you", "we saw it", "has a name", "that wasn\'t X. that was Y."), fake social proof (invented numbers, statistics or testimonials), a birth-data ask, a supportive relation called a clash, doom or fear (a year, day or sign called unlucky or bad, "brace yourself", plans that will break), a promise or advice about money, health or safety (a raise or windfall, a diagnosis or mental-health tip, a driving or travel warning), a holiday framed as a bad day, a comparison of two zodiac animals with each other, or a near-duplicate of a line in <recent>. Reading ONE animal sign against the year or the day ("the Goat year and your Ox sign") is not a comparison of two animals and is fine.',
   'Then name the best candidate per platform (the highest total). The two winners may differ.',
   'Output ONLY this JSON (one entry per candidate number in the user message):',
   '{"candidates":[{"n":1,"instagram":{"stop":2,"plain":1,"send":1,"save":1,"reply":1,"detail":1,"tone":1,"zero":""},"threads":{"stop":1,"plain":2,"send":2,"save":0,"reply":1,"detail":1,"tone":1,"zero":""}}],"instagram":{"winner":1},"threads":{"winner":1},"rationale":"one short sentence (max 200 characters)"}',

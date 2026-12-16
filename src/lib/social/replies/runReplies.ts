@@ -1089,13 +1089,15 @@ function newRunState(
 }
 
 /**
- * 답글 분류 tier — full 모드에서 지출 조절기가 부스트면 'boost'(medium effort: 위기·안전 분류와
- * 목소리가 더 낫다), 아니면 'standard'(low). 조절기를 읽지 못하면 standard.
+ * 답글 분류 tier — full 모드에서 지출 조절기가 부스트이고 답글 kind 가 월 상한 페이스 안('ok')이면
+ * 'boost'(medium effort: 위기·안전 분류와 목소리가 더 낫다), 아니면 'standard'(low). 조절기를
+ * 읽지 못하면 standard.
  */
 async function replyTier(now: Date, budget: SocialBudget): Promise<SocialClaudeTier> {
   if (budget.mode !== 'full') return 'standard'
   try {
-    return (await getSocialBoost(now, budget)).boost ? 'boost' : 'standard'
+    const g = await getSocialBoost(now, budget)
+    return g.boost && g.kindHeadroom?.reply === 'ok' ? 'boost' : 'standard'
   } catch {
     return 'standard'
   }

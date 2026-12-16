@@ -2,27 +2,36 @@
 //
 // 매일 시리즈 슬롯 (하루 13번째 초안) — 소재는 전부 엔진 계산, 문구만 Claude.
 //
-//   y2027  2026-12-26 ~ 2027-02-07 (설날 포함)  "2027 불 양띠 해 × 내 띠"
-//          하루 한 띠씩 12일 주기. 고정 소재 2개: 입춘(사주 새해, 2/3 저녁 8:46 ET)과
-//          설날(엔진 한국 음력 1/1 = 2027-02-07). 연지 未 와 띠 지지의 관계는 /fortune 과
-//          같은 표(relationForDay)·등급(relationGrade).
-//   week12 2027-02-08 부터 (+ 시작 전 2026-12-17 ~ 12-25 워밍업)  "띠별 다음 7일"
-//          하루 한 띠씩 JDN 12일 주기, 다음 7일 중 가장 좋은 날·조심할 날(computeZodiacDaily).
-//          월요일은 12띠 한눈에(seriesSlug 'all') — IG 캐러셀 "이번 주 띠별 최고의 날".
+//   y2027  2026-12-26 ~ 2027-02-06 (미국 음력 설 포함)  "2027 불 양띠 해 × 내 띠"
+//          하루 한 띠씩 12일 주기(띠 순서). 같은 띠가 ~3.5번 돌아오므로 회차마다 *면(facet)* 을
+//          바꾼다: branch(연지 未 × 띠 지지 관계) · stem(연간 丁 불 × 띠 오행) · years(출생 연도 +
+//          입춘 기준). 띠별 오프셋표로 연속한 날·같은 오행 띠가 7일 안에 같은 면을 받지 않는다.
+//          고정 소재 2개: 입춘(사주 새해, 2/3 저녁 8:46 ET · 5:46 PT)과 음력 설(미국·중국 달력
+//          2027-02-06 — 한국 설날은 하루 늦은 2/7: 합삭이 서울 자정 직후라서).
+//   week12 2027-02-07 부터 (+ 시작 전 2026-12-17 ~ 12-25 워밍업)  "띠별 다음 7일"
+//          하루 한 띠씩 JDN 12일 주기, 다음 7일 중 가장 좋은 날·조심할 날(computeZodiacDaily 의
+//          관계·등급). 디테일은 그 *날* 기준 문구(엔진의 "today" 문장은 넣지 않는다). 조심할 날은
+//          미국 공휴일을 고르지 않는다(holidays.ts). 월요일은 12띠 한눈에(seriesSlug 'all').
 //
 // 틀은 항상 "그 해/그 주 × 내 출생 띠" — 띠끼리의 궁합(어느 띠와 어느 띠가 맞나)은 브랜드 금지
-// 주제라 쓰지 않는다(publicTextRules 의 zodiac_animal_compat 가 걸러낸다).
+// 주제라 쓰지 않는다. 관계 문구도 두 동물을 짝짓지 않고 "올해(그날) vs 내 띠" 로만 쓴다.
+// 해 등급은 /fortune 의 하루 라벨(Excellent·Caution …)을 1년에 쓰지 않고 해 전용 말(YEAR_TONE_EN).
 // 순수 모듈: date(YYYY-MM-DD, 소셜 하루 America/New_York)만 받고 시계를 읽지 않는다.
 // SOCIAL_SERIES=off 면 슬롯 자체가 생기지 않는다(socialSeriesEnabled).
 
 import { computeDayPillarIndices } from '@/lib/saju/dayPillar'
-import { getSolarTermKST, BRANCH_TO_ELEMENT_EN } from '@/lib/saju/constants'
+import {
+  BRANCH_TO_ELEMENT_EN,
+  STEMS,
+  STEM_TO_ELEMENT_EN,
+  getSolarTermKST,
+} from '@/lib/saju/constants'
 import { yearPillarOfSajuYear } from '@/lib/saju/datePillars'
+import { CONTROLS, GENERATES } from '@/lib/saju/elementBridge'
 import { lunarToSolar } from '@/lib/saju/lunarDate'
 import {
   ZODIAC_ANIMALS,
   computeZodiacDaily,
-  gradeLabelOf,
   relationForDay,
   relationGrade,
   type DailyRelation,
@@ -30,6 +39,7 @@ import {
   type ZodiacDailyFortune,
 } from '@/lib/fortune/zodiacDaily'
 import type { Subject } from './generateDrafts'
+import { LUNAR_NEW_YEAR_US, usHolidayName } from './holidays'
 import type { SocialSeries } from './types'
 
 /** 2027 사주년 (입춘 2027-02-04 KST 부터). */
@@ -39,6 +49,7 @@ export const Y2027_START = '2026-12-26'
 export const WEEK12_WARMUP_START = '2026-12-17'
 
 const ET = 'America/New_York'
+const PT = 'America/Los_Angeles'
 
 /** SOCIAL_SERIES=off|false|0 ⇒ 시리즈 슬롯 없음. 그 외(기본) 켜짐. */
 export function socialSeriesEnabled(): boolean {
@@ -103,33 +114,44 @@ export interface SeriesYearFacts {
   ipchunUtc: string
   /** 입춘의 미 동부 날짜 (YYYY-MM-DD) */
   ipchunEtDate: string
-  /** 'Wed Feb 3, 8:46pm ET' */
+  /** 'Wed Feb 3, 8:46pm ET (5:46pm PT)' */
   ipchunEtLabel: string
-  /** 설날 (엔진 한국 음력 1/1 → 양력) */
+  /** 한국 설날 (엔진 한국 음력 1/1 → 양력, KASI) — 2027-02-07 */
   seollal: string
+  /**
+   * 음력 설 (미국·중국 달력) — 2027-02-06. 미국 독자가 아는 날짜. 한국 설날과 다르면 합삭이
+   * 베이징 자정 전·서울 자정 후(UTC 15~16시)에 든 해다 — 그 사실만 문구로 쓴다.
+   */
+  lunarNewYear: string
 }
 
 let cachedFacts: SeriesYearFacts | null = null
 
-/** 2027 해 사실 — 엔진 helper 만 쓴다 (사주년 세운 간지, 입춘 KASI 표, 한국 음력). */
-export function seriesYearFacts(): SeriesYearFacts {
-  if (cachedFacts) return cachedFacts
-  const pillar = yearPillarOfSajuYear(SERIES_YEAR)
-  const ipchun = getSolarTermKST(SERIES_YEAR, 2)
-  if (!ipchun) throw new Error('series: no Ipchun instant for 2027')
+function zoneParts(at: Date, timeZone: string) {
   const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: ET,
+    timeZone,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
     hour: 'numeric',
     minute: '2-digit',
     hour12: true,
-    weekday: 'short',
-  }).formatToParts(ipchun)
+  }).formatToParts(at)
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? ''
-  const ipchunEtDate = `${get('year')}-${get('month')}-${get('day')}`
-  const time = `${get('hour')}:${get('minute')}${get('dayPeriod').toLowerCase()}`
+  return {
+    date: `${get('year')}-${get('month')}-${get('day')}`,
+    time: `${get('hour')}:${get('minute')}${get('dayPeriod').toLowerCase()}`,
+  }
+}
+
+/** 2027 해 사실 — 엔진 helper 만 쓴다 (사주년 세운 간지, 입춘 KASI 표, 한국 음력) + 미국 설 날짜. */
+export function seriesYearFacts(): SeriesYearFacts {
+  if (cachedFacts) return cachedFacts
+  const pillar = yearPillarOfSajuYear(SERIES_YEAR)
+  const ipchun = getSolarTermKST(SERIES_YEAR, 2)
+  if (!ipchun) throw new Error('series: no Ipchun instant for 2027')
+  const et = zoneParts(ipchun, ET)
+  const pt = zoneParts(ipchun, PT)
   const lunar = lunarToSolar(SERIES_YEAR, 1, 1)
   if (!lunar.ok) throw new Error('series: no Seollal date for 2027')
   const seollal = `${lunar.solar.year}-${String(lunar.solar.month).padStart(2, '0')}-${String(
@@ -138,16 +160,17 @@ export function seriesYearFacts(): SeriesYearFacts {
   cachedFacts = {
     pillar,
     ipchunUtc: ipchun.toISOString(),
-    ipchunEtDate,
-    ipchunEtLabel: `${dayLabel(ipchunEtDate)}, ${time} ET`,
+    ipchunEtDate: et.date,
+    ipchunEtLabel: `${dayLabel(et.date)}, ${et.time} ET (${pt.time} PT)`,
     seollal,
+    lunarNewYear: LUNAR_NEW_YEAR_US[SERIES_YEAR] ?? seollal,
   }
   return cachedFacts
 }
 
-/** y2027 마지막 날 = 설날 (엔진). */
+/** y2027 마지막 날 = 미국 음력 설. */
 export function y2027End(): string {
-  return seriesYearFacts().seollal
+  return seriesYearFacts().lunarNewYear
 }
 
 /** 그 소셜 하루의 시리즈 (없으면 null). 순수 — env 는 보지 않는다. */
@@ -159,7 +182,7 @@ export function activeSeries(date: string): SocialSeries | null {
   return null
 }
 
-/* ===================== 관계 문구 (해 × 내 띠) ===================== */
+/* ===================== 띠 이름 · 출생 연도 ===================== */
 
 const ELEMENT_NAME: Record<string, string> = {
   wood: 'Wood',
@@ -179,22 +202,62 @@ export function animalTagEn(animal: ZodiacAnimal): string {
   return `#yearofthe${animalNameEn(animal).toLowerCase()}`
 }
 
+/** 출생 연도 범위 — 2026 기준 성인(약 19~66세). 띠마다 정확히 4개. */
+export const BIRTH_YEAR_FROM = 1960
+export const BIRTH_YEAR_TO = 2007
+
+/** 그 띠의 출생 연도 (BIRTH_YEAR_FROM..TO, 子 = 1960·1972·1984·1996). */
+export function birthYearsOf(animal: ZodiacAnimal): number[] {
+  const idx = ZODIAC_ANIMALS.findIndex((a) => a.slug === animal.slug)
+  const out: number[] = []
+  for (let y = BIRTH_YEAR_FROM; y <= BIRTH_YEAR_TO; y++) {
+    if ((((y - 4) % 12) + 12) % 12 === idx) out.push(y)
+  }
+  return out
+}
+
+function yearsList(animal: ZodiacAnimal): string {
+  const ys = birthYearsOf(animal)
+  return ys.length > 1 ? `${ys.slice(0, -1).join(', ')} or ${ys[ys.length - 1]}` : ys.join('')
+}
+
+/** "is this me?" 한 줄 — 출생 연도 + 입춘 경계 (1월·2월 초 생일은 전년 띠). */
+function birthYearsLine(animal: ZodiacAnimal): string {
+  return `${animalNameEn(animal)}-year people: born ${yearsList(animal)} (a January or early-February birthday counts as the year before)`
+}
+
+/* ===================== 관계 문구 (해 × 내 띠) ===================== */
+
+// "올해 vs 내 띠" 로만 — 두 동물을 짝(pair·pairing·duo)으로 묶는 말을 쓰지 않는다.
 const RELATION_SHORT_EN: Record<DailyRelation, string> = {
-  chung: 'direct clash (chung)',
-  xing: 'friction pairing (hyeong)',
-  hai: 'quiet-friction pairing (hae)',
-  pa: 'breaking pairing (pa)',
-  yukhap: 'six-harmony pairing (yukhap)',
-  samhap: 'three-harmony pairing (samhap)',
-  same: 'same sign: your own year',
+  chung: 'a direct clash (chung) with your sign',
+  xing: 'friction (hyeong) with your sign',
+  hai: 'quiet friction (hae) with your sign',
+  pa: 'a breaking relation (pa) with your sign',
+  yukhap: 'six harmony (yukhap) with your sign',
+  samhap: 'three harmony (samhap) with your sign',
+  same: 'the same branch as your sign: your own year',
   'seng-in': 'the year feeds your sign',
   'seng-out': 'your sign feeds the year',
   'geuk-in': 'the year presses on your sign',
   'geuk-out': 'your sign holds the year in check',
-  bihwa: 'same element as the year',
+  bihwa: 'the same element as your sign',
 }
 
-/** 연지 未 × 띠 — 쉬운 말 한 줄 (처음 보는 사람용). */
+/** 해 등급 → 1년짜리 말 (하루 라벨 Excellent·Caution 을 1년에 쓰지 않는다 — 약속·불운으로 읽힌다). */
+const YEAR_TONE_EN: Record<number, string> = {
+  5: 'a year that works with you',
+  4: 'a supportive year',
+  3: 'a steady year',
+  2: 'a year that asks for patience',
+  1: 'a year of change: plans get reshuffled, so leave room to adjust',
+}
+
+export function yearToneEn(grade: number): string {
+  return YEAR_TONE_EN[Math.min(5, Math.max(1, Math.round(grade)))]
+}
+
+/** 연지 未 × 띠 — 쉬운 말 한 줄 (처음 보는 사람용, 희망을 남긴다). */
 function relationPlainEn(
   relation: DailyRelation,
   animal: ZodiacAnimal,
@@ -202,40 +265,63 @@ function relationPlainEn(
 ): string {
   const yearEl = ELEMENT_NAME[BRANCH_TO_ELEMENT_EN[yearBranch]] ?? ''
   const el = ELEMENT_NAME[BRANCH_TO_ELEMENT_EN[animal.branch]] ?? ''
-  const name = animalNameEn(animal)
   switch (relation) {
     case 'chung':
-      return `the Goat sits directly opposite the ${name} on the zodiac wheel, so plans get tested and changes come faster`
+      return 'the 2027 branch sits opposite yours on the zodiac wheel: a year of movement, so finish old business first and keep plans flexible'
     case 'xing':
-      return `a friction pairing: small rule-bending situations ask for patience and clear agreements`
+      return 'small snags with rules and paperwork: clear agreements in writing keep the year smooth'
     case 'hai':
-      return `a quiet-friction pairing: misunderstandings creep in quietly, so say things plainly`
+      return 'misunderstandings can creep in quietly: say important things plainly and directly'
     case 'pa':
-      return `a breaking pairing: some plans crack and need repair`
+      return 'some plans crack and need repair: a good year to fix things properly instead of patching them'
     case 'yukhap':
-      return `a six-harmony pairing: the year and the ${name} pull in the same direction`
+      return 'the year pulls in the same direction you do: help and good timing come easier, especially through people'
     case 'samhap':
-      return `a three-harmony pairing: the ${name} is part of the Goat year's team`
+      return "you are part of the year's team: shared plans and group efforts go further"
     case 'same':
-      return `the Goat's own year: it doubles the Goat's nature, the good and the stubborn`
+      return 'your own animal year: your strengths and your stubborn streak both run louder, so get one outside opinion before big calls'
     case 'seng-in':
-      return `Goat (${yearEl}) feeds ${name} (${el}): support flows toward you`
+      return `the year's ${yearEl} feeds your ${el}: support and resources flow toward you, so accept help well`
     case 'seng-out':
-      return `${name} (${el}) feeds Goat (${yearEl}): you give more than you get, so pace yourself`
+      return `your ${el} feeds the year's ${yearEl}: you give more than you get, so pace yourself`
     case 'geuk-in':
-      return `Goat (${yearEl}) presses on ${name} (${el}): pressure to tighten routines`
+      return `the year's ${yearEl} presses on your ${el}: pressure to tighten routines, and a size you can carry`
     case 'geuk-out':
-      return `${name} (${el}) holds Goat (${yearEl}) in check: you set the terms`
+      return `your ${el} holds the year's ${yearEl} in check: you set the terms this year`
     case 'bihwa':
-      return `${name} and Goat are both ${el}: steady, familiar ground`
+      return `your ${el} matches the year's ${yearEl}: steady, familiar ground`
   }
+}
+
+/** 연간(丁, 음의 불) × 띠 오행 — stem 면의 한 줄. */
+function stemLineEn(yearStem: string, animal: ZodiacAnimal): string {
+  const stemEl = STEM_TO_ELEMENT_EN[yearStem] as keyof typeof GENERATES
+  const el = BRANCH_TO_ELEMENT_EN[animal.branch] as keyof typeof GENERATES
+  const yinYang = STEMS.find((s) => s.name === yearStem)?.yin_yang === '음' ? 'yin' : 'yang'
+  const stemName = ELEMENT_NAME[stemEl]
+  const elName = ELEMENT_NAME[el]
+  const head = `2027's heavenly stem is ${yearStem} (${yinYang} ${stemName}${stemEl === 'fire' && yinYang === 'yin' ? ', the steady flame of a candle rather than a wildfire' : ''})`
+  let rel: string
+  if (stemEl === el) {
+    rel = `${stemName} meets your ${elName}: more drive and more heat, so pace it`
+  } else if (GENERATES[stemEl] === el) {
+    rel = `${stemName} feeds your ${elName}: the year backs slow, steady building`
+  } else if (GENERATES[el] === stemEl) {
+    rel = `your ${elName} feeds the year's ${stemName}: your ideas fuel other people's plans, so keep some for yourself`
+  } else if (CONTROLS[stemEl] === el) {
+    rel = `the year's ${stemName} works on your ${elName}: pressure that sharpens your skills`
+  } else {
+    rel = `your ${elName} cools the year's ${stemName}: you stay level-headed while others rush`
+  }
+  return `${head}; ${rel}`
 }
 
 export interface YearRelation {
   animal: ZodiacAnimal
   relation: DailyRelation
   grade: number
-  gradeLabelEn: string
+  /** 해 전용 말 (YEAR_TONE_EN) */
+  toneEn: string
 }
 
 /** 2027 연지(未) × 12띠 — 엔진 관계·등급. */
@@ -244,7 +330,7 @@ export function yearRelations(): YearRelation[] {
   return ZODIAC_ANIMALS.map((animal) => {
     const relation = relationForDay(yearBranch, animal.branch)
     const grade = relationGrade(relation)
-    return { animal, relation, grade, gradeLabelEn: gradeLabelOf(grade).en }
+    return { animal, relation, grade, toneEn: yearToneEn(grade) }
   })
 }
 
@@ -253,6 +339,16 @@ export function yearRelations(): YearRelation[] {
 /** 월요일 12띠 한눈에 캐러셀 구조 — 상세 4장 × 띠 3개 (visuals.ts 가 쓴다). */
 export const SERIES_ALL_ANIMALS_CAROUSEL =
   "exactly 4 detail slides, each covering 3 birth-year animals in wheel order (Rat, Ox, Tiger / Rabbit, Dragon, Snake / Horse, Goat, Monkey / Rooster, Dog, Pig) with each animal's best day from the details, one short line per animal; the cover says it is this week's best day for every animal."
+
+/** y2027 동물 날의 면 — 같은 띠가 돌아올 때마다 다른 사실로 연다. */
+export type SeriesFacet = 'branch' | 'stem' | 'years'
+const FACETS: readonly SeriesFacet[] = ['branch', 'stem', 'years']
+/**
+ * 띠(子..亥)별 면 오프셋 — facet = (회차 + 오프셋) % 3. 연속한 날, 같은 오행 띠(丑辰未戌 ·
+ * 寅卯 · 巳午 · 申酉 · 亥子), 같은 관계 띠(卯亥 삼합 · 申酉 생)가 7일 안에 같은 면을 받지 않게
+ * 손으로 고른 표 (테스트가 지킨다).
+ */
+export const FACET_OFFSETS: readonly number[] = [0, 1, 2, 0, 2, 0, 1, 0, 1, 2, 1, 2]
 
 export interface SeriesTopic {
   series: SocialSeries
@@ -263,68 +359,137 @@ export interface SeriesTopic {
   angleEn: string
   /** 비주얼(캐러셀) 구조 힌트 — 12띠 한눈에일 때만. */
   carouselHint?: string
+  /** y2027 동물 날의 면. */
+  facet?: SeriesFacet
 }
 
-const YEAR_FRAME_EN =
-  'Series "2027 Fire Goat year, for your birth-year animal". Frame it ONLY as the year vs the reader\'s own birth-year animal: what the Goat year brings to people born in this animal\'s years, using the relation from the details verbatim and explaining it in plain everyday words. Say "Goat" and mention once that some charts call it Sheep. Never compare two animals with each other, never say which animals match, suit or clash with each other, never use the words compatible, soulmate or match.'
-const WEEK_FRAME_EN =
-  'Series "Week ahead for your birth-year animal". Frame it as the coming 7 days for people born in this animal\'s years: name the best day and the careful day from the details with their weekday, plus one plain action for each. Never compare two animals with each other or say which animals match or clash with each other.'
-const ALL_WEEK_FRAME_EN =
-  'Series "This week\'s best day for each of the 12 animals". A quick-scan list of all 12 birth-year animals with their best day from the details (weekday + date) so every reader finds their own line. Never compare animals with each other or say which animals match.'
+const NO_PROMISES =
+  'Keep it hopeful and practical: no promises about money, jobs, health, love or luck, no warnings about travel, driving or safety, and never call a date or a holiday unlucky.'
+const NO_PAIRS =
+  'Never compare two animals with each other, never say which animals match, suit or clash with each other, never use the words compatible, soulmate, match, pair or duo.'
+const OWN_WORDS =
+  'Use the facts in the details exactly (dates, birth years, relation names) but write the sentences yourself; do not paste the detail lines.'
+const LINK_TRUTH =
+  'The YouTube link opens a free daily reading for this animal, not a 2027 forecast or a week view: never promise more than that at the link.'
 
-const FIXED_FRAME_EN =
-  'Series "2027 Fire Goat year". One clear, plain explainer of the date in the details for someone who has never heard of Saju: what it is, when it happens in US Eastern time, and which birth-year animals the Goat year treats warmly or asks to take care, from the details. Never say which animals match or clash with each other.'
+const YEAR_FRAME_EN = [
+  'Series "2027 Fire Goat year, for your birth-year animal". Frame it ONLY as the 2027 year vs the reader\'s own birth-year animal: what the Goat year brings to people born in this animal\'s years.',
+  'Name the birth years early so a reader knows in one second whether this is about them.',
+  'Say "Goat"; mention that some calendars say Sheep only when the details do.',
+  OWN_WORDS,
+  NO_PROMISES,
+  NO_PAIRS,
+  LINK_TRUTH,
+].join(' ')
+const WEEK_FRAME_EN = [
+  'Series "Week ahead for your birth-year animal". Frame it as the coming 7 days for people born in this animal\'s years (name the birth years early).',
+  'Name the best day and, only if the details give one, the careful day, each with its weekday, plus one plain everyday action for each.',
+  'The details describe future days: never write "today" about them. A careful day is a day to keep plans simple, never bad luck, and never about breakups, travel, driving or safety.',
+  OWN_WORDS,
+  NO_PROMISES,
+  NO_PAIRS,
+  LINK_TRUTH,
+].join(' ')
+const ALL_WEEK_FRAME_EN = [
+  'Series "This week\'s best day for each of the 12 animals". A quick-scan list of all 12 birth-year animals with their best day from the details (weekday + date + the short reason) so every reader finds their own line.',
+  NO_PROMISES,
+  NO_PAIRS,
+].join(' ')
+const IPCHUN_FRAME_EN = [
+  'Series "2027 Fire Goat year". One clear, plain explainer of Ipchun for someone who has never heard of Saju: what it is, when it happens (give both Eastern and Pacific time), why a January or early-February birthday belongs to the year before, and which birth-year animals the year works with or asks for patience, from the details.',
+  'On Instagram up to 5 short sentences is fine for this explainer.',
+  NO_PROMISES,
+  NO_PAIRS,
+].join(' ')
+const LNY_FRAME_EN = [
+  'Series "2027 Fire Goat year". A warm, plain explainer of Lunar New Year 2027 for US readers: the date in the details, why Korea celebrates Seollal a day later this year (from the details), and that Korean astrology already started the Goat year at Ipchun.',
+  'Celebratory, no predictions. On Instagram up to 5 short sentences is fine.',
+  NO_PROMISES,
+  NO_PAIRS,
+].join(' ')
 
-function countdownLines(date: string): string[] {
+/** 카운트다운 한 줄 (입춘 + 미국 음력 설). */
+function countdownLine(date: string): string {
   const f = seriesYearFacts()
   const toIpchun = daysBetween(date, f.ipchunEtDate)
-  const toSeollal = daysBetween(date, f.seollal)
+  const lny = dayLabel(f.lunarNewYear)
   const ipchun =
     toIpchun > 1
-      ? `Ipchun (start of spring, the Saju new year) begins the Goat year ${f.ipchunEtLabel}: ${toIpchun} days away`
+      ? `Ipchun (start of spring, the Saju new year) begins the Goat year ${f.ipchunEtLabel}, ${toIpchun} days away`
       : toIpchun === 1
         ? `Ipchun (the Saju new year) begins the Goat year tomorrow, ${f.ipchunEtLabel}`
         : toIpchun === 0
           ? `Ipchun (the Saju new year) begins the Goat year tonight, ${f.ipchunEtLabel}`
           : `the Goat year began at Ipchun, ${f.ipchunEtLabel}`
-  const seollal =
-    toSeollal > 0
-      ? `Seollal (Korean Lunar New Year): ${dayLabel(f.seollal)}, ${toSeollal} day${toSeollal === 1 ? '' : 's'} away`
-      : `Seollal (Korean Lunar New Year) is today, ${dayLabel(f.seollal)}`
-  return [ipchun, seollal]
+  const toLny = daysBetween(date, f.lunarNewYear)
+  return `${ipchun}; Lunar New Year: ${lny}${toLny > 0 ? ` (${toLny} day${toLny === 1 ? '' : 's'} away)` : ''}`
 }
 
-function yearPillarLine(): string {
+function yearPillarLine(withSheep: boolean): string {
   const { stem, branch } = seriesYearFacts().pillar
-  return `2027 year pillar: Fire Goat (${stem}${branch}), called Sheep in some charts`
+  return `2027 year pillar: Fire Goat (${stem}${branch})${withSheep ? ', called the Sheep on some calendars' : ''}`
 }
 
-function y2027AnimalTopic(date: string, animal: ZodiacAnimal): SeriesTopic {
+/** y2027 동물 날 (Y2027_START 부터 날짜 순 index). */
+function y2027AnimalTopic(date: string, dayIndex: number): SeriesTopic {
+  const idx = ((dayIndex % 12) + 12) % 12
+  const animal = ZODIAC_ANIMALS[idx]
+  const round = Math.floor(dayIndex / 12)
+  const facet = FACETS[(round + FACET_OFFSETS[idx]) % FACETS.length]
   const facts = seriesYearFacts()
   const yearBranch = facts.pillar.branch
   const relation = relationForDay(yearBranch, animal.branch)
-  const grade = relationGrade(relation)
+  const tone = yearToneEn(relationGrade(relation))
   const name = animalNameEn(animal)
-  const [ipchunLine, seollalLine] = countdownLines(date)
+  const isGoat = animal.slug === 'sheep'
+  const relationLine = `The 2027 branch (${yearBranch}) vs the ${name} branch (${animal.branch}): ${RELATION_SHORT_EN[relation]}`
+  const plain = relationPlainEn(relation, animal, yearBranch)
+  const toneLine = `Year tone for ${name}-year people: ${tone}`
+  let nameEn: string
+  let lines: string[]
+  if (facet === 'stem') {
+    nameEn = `2027's Fire for ${name}-year people`
+    lines = [
+      stemLineEn(facts.pillar.stem, animal),
+      birthYearsLine(animal),
+      `${relationLine} (${plain})`,
+      toneLine,
+      countdownLine(date),
+      yearPillarLine(isGoat),
+    ]
+  } else if (facet === 'years') {
+    nameEn = `Born in a ${name} year? Your 2027 Goat year`
+    lines = [
+      birthYearsLine(animal),
+      'Korean astrology (Saju) starts each year at Ipchun, around Feb 4, not on Jan 1, so the animal for a January or early-February birthday is the one from the year before',
+      `${toneLine} (the 2027 branch ${yearBranch} vs your branch ${animal.branch}: ${RELATION_SHORT_EN[relation].replace(/ with your sign$/, '')})`,
+      countdownLine(date),
+      yearPillarLine(isGoat),
+    ]
+  } else {
+    nameEn = `2027 Fire Goat year for ${name}-year people`
+    lines = [
+      yearPillarLine(isGoat),
+      relationLine,
+      plain,
+      toneLine,
+      birthYearsLine(animal),
+      countdownLine(date),
+    ]
+  }
   return {
     series: 'y2027',
     slug: animal.slug,
     angleEn: YEAR_FRAME_EN,
+    facet,
     subject: {
       nameKo: `2027 정미년 × ${animal.ko}`,
-      nameEn: `2027 Fire Goat year for ${name}-year people`,
+      nameEn,
       keywordsKo: [
         `2027 세운 ${facts.pillar.stem}${facts.pillar.branch}`,
         `${animal.ko} ${animal.branch} × 연지 ${yearBranch}: ${RELATION_SHORT_EN[relation]}`,
       ],
-      keywordsEn: [
-        yearPillarLine(),
-        `${name} branch ${animal.branch} meets the year branch ${yearBranch}: ${RELATION_SHORT_EN[relation]}`,
-        relationPlainEn(relation, animal, yearBranch),
-        `Year mood for ${name}-year people: ${gradeLabelOf(grade).en}`,
-        ipchunLine,
-        seollalLine,
-      ],
+      keywordsEn: lines,
       glyph: animal.branch,
       ctaPath: `/fortune/${animal.slug}`,
       tagsEn: [animalTagEn(animal), '#lunarnewyear'],
@@ -333,36 +498,61 @@ function y2027AnimalTopic(date: string, animal: ZodiacAnimal): SeriesTopic {
 }
 
 function groupLine(label: string, rows: YearRelation[]): string {
-  return `${label}: ${rows.map((r) => `${animalNameEn(r.animal)} (${RELATION_SHORT_EN[r.relation]})`).join(', ')}`
+  return `${label}: ${rows.map((r) => `${animalNameEn(r.animal)} (${RELATION_SHORT_EN[r.relation].replace(/ with your sign$/, '')})`).join(', ')}`
 }
 
-function y2027FixedTopic(date: string, kind: 'ipchun' | 'seollal'): SeriesTopic {
+function ipchunTopic(): SeriesTopic {
   const facts = seriesYearFacts()
   const rel = yearRelations()
-  const warm = rel.filter((r) => r.grade >= 5)
-  const support = rel.filter((r) => r.grade === 4)
-  const care = rel.filter((r) => r.grade <= 2)
-  const [ipchunLine, seollalLine] = countdownLines(date)
-  const nameEn =
-    kind === 'ipchun'
-      ? `The Fire Goat year starts tonight, ${facts.ipchunEtLabel.split(', ')[1]}`
-      : `Seollal: Korean Lunar New Year of the Fire Goat`
+  const warm = rel.filter((r) => r.grade >= 4)
+  const patience = rel.filter((r) => r.grade <= 2)
   return {
     series: 'y2027',
     slug: 'all',
-    angleEn: FIXED_FRAME_EN,
+    angleEn: IPCHUN_FRAME_EN,
     subject: {
-      nameKo: kind === 'ipchun' ? '입춘 — 정미년 시작' : '설날 — 정미년',
-      nameEn,
+      nameKo: '입춘 — 정미년 시작',
+      nameEn: `The Fire Goat year starts tonight, ${facts.ipchunEtLabel.split(', ').slice(1).join(', ')}`,
       keywordsKo: [`2027 세운 ${facts.pillar.stem}${facts.pillar.branch}`],
       keywordsEn: [
-        yearPillarLine(),
-        kind === 'ipchun' ? ipchunLine : seollalLine,
-        kind === 'ipchun' ? seollalLine : ipchunLine,
-        groupLine('Warmest years', warm),
-        groupLine('Support comes in', support),
-        groupLine('Take-care years', care),
+        yearPillarLine(true),
+        countdownLine(facts.ipchunEtDate),
+        'Saju counts years from Ipchun, not Jan 1: a birthday before this moment belongs to the previous animal',
+        groupLine('The year works with', warm),
+        groupLine('The year asks for patience from', patience),
       ],
+      glyph: facts.pillar.branch,
+      ctaPath: '/fortune',
+      tagsEn: ['#yearofthegoat', '#lunarnewyear'],
+    },
+  }
+}
+
+function lunarNewYearTopic(): SeriesTopic {
+  const facts = seriesYearFacts()
+  const goat = ZODIAC_ANIMALS.find((a) => a.slug === 'sheep') as ZodiacAnimal
+  const lines = [
+    `Lunar New Year: ${dayLabel(facts.lunarNewYear)}, 2027, the start of the Year of the Goat (the Sheep on some calendars)`,
+  ]
+  if (facts.seollal !== facts.lunarNewYear) {
+    lines.push(
+      `In Korea, Seollal (Korean Lunar New Year) is ${dayLabel(facts.seollal)}, a day later: the new moon lands just before midnight in Beijing and just after midnight in Seoul`
+    )
+  }
+  lines.push(
+    `Korean astrology (Saju) already started the Goat year at Ipchun, ${facts.ipchunEtLabel}`,
+    `Goat-year people: born ${yearsList(goat)}, entering their own animal year`,
+    `2027 = ${facts.pillar.stem}${facts.pillar.branch}: yin Fire (${facts.pillar.stem}) over an Earth branch (${facts.pillar.branch})`
+  )
+  return {
+    series: 'y2027',
+    slug: 'all',
+    angleEn: LNY_FRAME_EN,
+    subject: {
+      nameKo: '음력 설 — 정미년',
+      nameEn: 'Lunar New Year 2027: the Year of the Goat',
+      keywordsKo: [`2027 세운 ${facts.pillar.stem}${facts.pillar.branch}`],
+      keywordsEn: lines,
       glyph: facts.pillar.branch,
       ctaPath: '/fortune',
       tagsEn: ['#yearofthegoat', '#lunarnewyear'],
@@ -383,14 +573,144 @@ function weekFor(animal: ZodiacAnimal, date: string): WeekDay[] {
   })
 }
 
-function bestAndCareful(week: WeekDay[]): { best: WeekDay; careful: WeekDay } {
+/**
+ * 가장 좋은 날 + 조심할 날. 조심할 날은 미국 공휴일이 아닌 날 중 가장 낮은 등급 — 그 등급이
+ * 좋은 날보다 낮을 때만 (아니면 null: "조심할 날" 을 만들어내지 않는다).
+ */
+export function bestAndCareful(week: WeekDay[]): { best: WeekDay; careful: WeekDay | null } {
   let best = week[0]
-  let careful = week[0]
+  for (const w of week) if (w.fortune.grade > best.fortune.grade) best = w
+  let careful: WeekDay | null = null
   for (const w of week) {
-    if (w.fortune.grade > best.fortune.grade) best = w
-    if (w.fortune.grade < careful.fortune.grade) careful = w
+    if (usHolidayName(w.date)) continue
+    if (!careful || w.fortune.grade < careful.fortune.grade) careful = w
   }
+  if (careful && careful.fortune.grade >= best.fortune.grade) careful = null
   return { best, careful }
+}
+
+// 미래의 그 *날* 기준 관계 이름 — "today" 없음.
+const DAY_RELATION_NAME_EN: Record<DailyRelation, string> = {
+  chung: 'a direct clash (chung) with your sign',
+  xing: 'friction (hyeong) with your sign',
+  hai: 'quiet friction (hae) with your sign',
+  pa: 'a breaking day (pa) for your sign',
+  yukhap: 'six harmony (yukhap) with your sign',
+  samhap: 'three harmony (samhap) with your sign',
+  same: 'the day doubles your own sign',
+  'seng-in': 'the day feeds your sign',
+  'seng-out': 'your sign feeds the day',
+  'geuk-in': 'the day presses on your sign',
+  'geuk-out': 'your sign has the upper hand',
+  bihwa: 'the same element as your sign',
+}
+
+/**
+ * 관계의 쉬운 뜻 — 4가지 표현. 좋은 날은 (index % 3), 조심할 날은 (index % 4) 로 골라서, 7일 안의
+ * 두 글이 같은 관계를 받아도 두 줄이 다 같아지지 않는다(12일에 한 번만 겹친다). "today"·이동·
+ * 운전·이별·돈 약속 없음.
+ */
+const DAY_RELATION_PLAIN_EN: Record<DailyRelation, readonly [string, string, string, string]> = {
+  yukhap: [
+    'asks, talks and teamwork land well',
+    'a good day for the favor or the talk you have been putting off',
+    'people are easy to work with, good for meetings and making up',
+    'cooperation comes easily, so line up the conversations that matter',
+  ],
+  samhap: [
+    'shared efforts go further',
+    'group plans and joint projects get extra lift',
+    'a day to team up instead of going solo',
+    'momentum builds when you work with others',
+  ],
+  'seng-in': [
+    'energy comes easy and help shows up',
+    'you are on the receiving end, so accept offers and support',
+    'learning and feedback sink in well',
+    'a lighter day where things roll without forcing',
+  ],
+  same: [
+    'your usual way works best',
+    'stick with what you know works',
+    'good for finishing, not for starting over',
+    'your strengths run loud, so check one decision with someone',
+  ],
+  'seng-out': [
+    'generous but tiring, so cap the favors',
+    'good for teaching and sharing, with an hour kept for yourself',
+    'your time drifts to other people, so set a limit early',
+    'giving feels good, but keep some energy back',
+  ],
+  'geuk-out': [
+    'a good day to decide and ask clearly',
+    'you have the upper hand, so name what you want',
+    'good for negotiating, with a gentle tone',
+    'clear decisions hold up well',
+  ],
+  bihwa: [
+    'an even, ordinary day',
+    'routine wins and small tasks add up',
+    'steady ground, good for catching up',
+    'nothing pushes or blocks, so keep the basics going',
+  ],
+  chung: [
+    'keep plans simple and flexible',
+    'finish old business rather than start big things',
+    'small disagreements can grow, so let one comeback go',
+    'leave room in the schedule and skip big decisions',
+  ],
+  xing: [
+    'double-check details and agreements',
+    'rules and paperwork are where snags show up',
+    'be precise with times, numbers and promises',
+    'put agreements in writing',
+  ],
+  hai: [
+    'say important things directly',
+    'skip the gossip and talk to people firsthand',
+    'good intentions can be misread, so ask before helping',
+    'let small irritations sleep a night',
+  ],
+  pa: [
+    'keep a plan B',
+    'schedules crack easily, so pad them',
+    'fix the root of a problem instead of patching it',
+    'expect small changes of plan and roll with them',
+  ],
+  'geuk-in': [
+    'do fewer things, well',
+    'pick the three things that truly must happen',
+    'demands pile up, but they are a size you can carry',
+    'pace yourself and judge the day later',
+  ],
+}
+
+function dayRelationLine(relation: DailyRelation, variant: number): string {
+  const plain = DAY_RELATION_PLAIN_EN[relation]
+  return `${DAY_RELATION_NAME_EN[relation]}: ${plain[((variant % plain.length) + plain.length) % plain.length]}`
+}
+
+const SHORT_DAY_WORD: Record<DailyRelation, string> = {
+  chung: 'clash',
+  xing: 'friction',
+  hai: 'quiet friction',
+  pa: 'breaking',
+  yukhap: 'six harmony',
+  samhap: 'three harmony',
+  same: 'your own sign',
+  'seng-in': 'feeds your sign',
+  'seng-out': 'you give',
+  'geuk-in': 'pressure',
+  'geuk-out': 'upper hand',
+  bihwa: 'even',
+}
+
+/** '庚午' → 'Metal-Horse day (庚午)' */
+function dayPillarNameEn(hanja: string): string {
+  const stemEl = ELEMENT_NAME[STEM_TO_ELEMENT_EN[hanja.slice(0, 1)]] ?? ''
+  const animal = ZODIAC_ANIMALS.find((a) => a.branch === hanja.slice(1, 2))
+  const name = animal ? animalNameEn(animal) : ''
+  return stemEl && name ? `${stemEl}-${name} day (${hanja})` : `${hanja} day`
 }
 
 function week12AnimalTopic(date: string, animal: ZodiacAnimal): SeriesTopic {
@@ -398,7 +718,18 @@ function week12AnimalTopic(date: string, animal: ZodiacAnimal): SeriesTopic {
   const { best, careful } = bestAndCareful(week)
   const name = animalNameEn(animal)
   const range = rangeLabel(date, addDays(date, 6))
-  const even = best.fortune.grade === careful.fortune.grade
+  const index = daysBetween(WEEK12_WARMUP_START, date)
+  const keywordsEn = [
+    birthYearsLine(animal),
+    `Best day: ${dayLabel(best.date)}, ${dayPillarNameEn(best.fortune.dayGanzhi.hanja)}, ${dayRelationLine(best.fortune.relation, index % 3)}`,
+  ]
+  if (careful) {
+    keywordsEn.push(
+      `Careful day: ${dayLabel(careful.date)}, ${dayPillarNameEn(careful.fortune.dayGanzhi.hanja)}, ${dayRelationLine(careful.fortune.relation, index % 4)}`
+    )
+  } else {
+    keywordsEn.push('No careful day to flag this week')
+  }
   return {
     series: 'week12',
     slug: animal.slug,
@@ -407,15 +738,7 @@ function week12AnimalTopic(date: string, animal: ZodiacAnimal): SeriesTopic {
       nameKo: `${animal.ko} 다음 7일`,
       nameEn: `Week ahead for ${name}-year people (${range})`,
       keywordsKo: [`${animal.ko} ${range}`],
-      keywordsEn: [
-        `${name}-year people, ${range}`,
-        `Best day: ${dayLabel(best.date)}, ${best.fortune.dayGanzhi.hanja} day (${best.fortune.gradeLabel.en}): ${best.fortune.message.en}`,
-        `Best-day tip: ${best.fortune.advice.en}`,
-        even
-          ? `No rough day this week: every day reads ${careful.fortune.gradeLabel.en}`
-          : `Careful day: ${dayLabel(careful.date)}, ${careful.fortune.dayGanzhi.hanja} day (${careful.fortune.gradeLabel.en}): ${careful.fortune.message.en}`,
-        even ? `Keep the routine steady` : `Careful-day tip: ${careful.fortune.advice.en}`,
-      ],
+      keywordsEn,
       glyph: animal.branch,
       ctaPath: `/fortune/${animal.slug}`,
       tagsEn: [animalTagEn(animal)],
@@ -434,7 +757,10 @@ function week12AllTopic(date: string): SeriesTopic {
     lines.push(
       bests
         .slice(i, i + 2)
-        .map((b) => `${animalNameEn(b.animal)}: ${dayLabel(b.best.date)}`)
+        .map(
+          (b) =>
+            `${animalNameEn(b.animal)}: ${dayLabel(b.best.date)} (${SHORT_DAY_WORD[b.best.fortune.relation]})`
+        )
         .join(' · ')
     )
   }
@@ -464,10 +790,9 @@ export function seriesTopic(date: string): SeriesTopic | null {
   if (!series) return null
   if (series === 'y2027') {
     const facts = seriesYearFacts()
-    if (date === facts.ipchunEtDate) return y2027FixedTopic(date, 'ipchun')
-    if (date === facts.seollal) return y2027FixedTopic(date, 'seollal')
-    const idx = (((daysBetween(Y2027_START, date) % 12) + 12) % 12) as number
-    return y2027AnimalTopic(date, ZODIAC_ANIMALS[idx])
+    if (date === facts.ipchunEtDate) return ipchunTopic()
+    if (date === facts.lunarNewYear) return lunarNewYearTopic()
+    return y2027AnimalTopic(date, daysBetween(Y2027_START, date))
   }
   if (isMonday(date)) return week12AllTopic(date)
   return week12AnimalTopic(date, ZODIAC_ANIMALS[jdnOf(date) % 12])

@@ -51,6 +51,15 @@
  * T = SOCIAL_BOOST_TARGET_USD (기본 155, ≤ 160, ≤ 0.8×예산). SOCIAL_BOOST = auto(기본)|off|on.
  * on 은 선·아침 조건을 무시하지만 모드·상한·stage 2 는 그대로 따른다. lean/off 모드는 부스트 없음.
  *
+ * kind 상한 여유 (socialKindHeadroom — draft·judge·reply, 조절기가 월 합계와 함께 본다):
+ *   ok     그 kind 지출 ≤ 상한 × d/D (상한까지 직선 페이스 아래)
+ *   tight  그 위 → 부스트 없음 ('kind_pace') + 정규 슬롯 후보 2 (stage 2 와 같은 절약; 답글은
+ *          그 kind 만 low effort 로)
+ *   low    남은 상한 < 바닥분 (draft = 남은 날 × $1.8 = 하루 후보 1개짜리 초안 + 에이전트 추가
+ *          초안 분량, judge = $2 = 하루치 심사) → 초안은 후보 1 · 심사 없음. 무거운 달에도 kind
+ *          상한이 월 합계 $200 전에 게시를 멈추지 않고, 심사 상한에 막힌 슬롯이 후보 3~4개를
+ *          헛쓰지 않게.
+ *
  * Redis 장부를 읽거나 쓸 수 없으면 **fail closed (off)**. 인스턴스 메모리 장부로 강등하면
  * 콜드 스타트마다 $0 에서 다시 시작해 월 상한이 사라지고, 장애 동안의 지출이 월 합계에
  * 영원히 빠진다 → "절대 $200 을 넘지 않는다" 가 깨진다. Upstash 미설정도 같은 이유로 off.
@@ -223,6 +232,60 @@ function kindCapsUsd(): Record<SocialSpendKind, number> {
   return caps
 }
 
+// ── kind headroom ──────────────────────────────────────────────────────────
+
+/** kind 월 상한까지의 여유 — 'ok' · 'tight'(직선 페이스 위: 부스트 없음) · 'low'(바닥분만 남음). */
+export type SocialKindHeadroom = 'ok' | 'tight' | 'low'
+/** 조절기가 여유를 보는 kind. */
+export type SocialHeadroomKind = 'draft' | 'judge' | 'reply'
+
+/**
+ * 'low' 바닥분 (USD) = flat + perDay × 남은 날(오늘 포함).
+ *   draft — 하루 13 슬롯 + 에이전트 추가 초안 6 × 후보 1개 (≈ $0.077 2x 생각 실제비용) ≈ $1.5
+ *           + 예약 여유 ⇒ $1.8/일: low 가 되면 후보 1·심사 없음으로 내려 남은 날에도 매일 초안이
+ *           나온다 (시뮬레이션: 예산 $300·무거운 달에도 매일 13 슬롯).
+ *   judge — 하루치 심사 (13 × high ≈ $1.8) 를 덮는 $2: low 면 심사를 멈춘다(후보도 1).
+ *   reply — $1: low 면 low effort 그대로 (상한에 닿으면 답글이 멈춘다 — 게시는 계속).
+ */
+export const SOCIAL_KIND_LOW_FLOOR: Readonly<
+  Record<SocialHeadroomKind, { flatUsd: number; perDayUsd: number }>
+> = {
+  draft: { flatUsd: 0, perDayUsd: 1.8 },
+  judge: { flatUsd: 2, perDayUsd: 0 },
+  reply: { flatUsd: 1, perDayUsd: 0 },
+}
+
+/**
+ * kind 하나의 상한 여유 (순수). spentUsd = 이번 달 그 kind 지출(열린 예약 포함), capUsd = 상한.
+ * low 를 먼저 본다 — 바닥분 아래면 페이스와 무관하게 low.
+ */
+export function socialKindHeadroom(
+  kind: SocialHeadroomKind,
+  spentUsd: number,
+  capUsd: number,
+  now: Date = new Date()
+): SocialKindHeadroom {
+  const D = daysInUtcMonth(now)
+  const d = now.getUTCDate()
+  const floor = SOCIAL_KIND_LOW_FLOOR[kind]
+  const remaining = capUsd - Math.max(0, spentUsd)
+  if (remaining < floor.flatUsd + floor.perDayUsd * (D - d + 1)) return 'low'
+  if (Math.max(0, spentUsd) > (capUsd * d) / D) return 'tight'
+  return 'ok'
+}
+
+/** 예산 스냅샷의 draft·judge·reply 여유. */
+export function socialKindHeadrooms(
+  budget: Pick<SocialBudget, 'byKind' | 'kindCaps'>,
+  now: Date = new Date()
+): Record<SocialHeadroomKind, SocialKindHeadroom> {
+  const caps = budget.kindCaps ?? kindCapsUsd()
+  const kinds: SocialHeadroomKind[] = ['draft', 'judge', 'reply']
+  const out = {} as Record<SocialHeadroomKind, SocialKindHeadroom>
+  for (const k of kinds) out[k] = socialKindHeadroom(k, budget.byKind?.[k] ?? 0, caps[k], now)
+  return out
+}
+
 // ── boost governor ─────────────────────────────────────────────────────────
 
 export type SocialBoostSetting = 'auto' | 'on' | 'off'
@@ -233,8 +296,10 @@ export interface SocialBoost {
   boost: boolean
   stage: SocialBoostStage
   /** 'boost' | 'forced_on' | 'setting_off' | 'mode_lean' | 'mode_off' | 'over_line' |
-   *  'busy_today' | 'over_stage2_line' */
+   *  'busy_today' | 'over_stage2_line' | 'kind_pace' */
   reason: string
+  /** draft·judge·reply 월 상한 여유 (socialKindHeadroom). */
+  kindHeadroom: Record<SocialHeadroomKind, SocialKindHeadroom>
   setting: SocialBoostSetting
   /** 월 목표 T (USD) */
   targetUsd: number
@@ -291,7 +356,16 @@ export function evaluateSocialBoost(budget: SocialBudget, now: Date = new Date()
   const stage2LineUsd = STAGE2_BUDGET_RATIO * budget.budgetUsd * elapsed
   const todayUsd = Math.max(0, budget.todaySpentUsd)
   const monthBeforeTodayUsd = Math.max(0, budget.spentUsd - todayUsd)
-  const base = { setting, targetUsd, lineUsd, stage2LineUsd, monthBeforeTodayUsd, todayUsd }
+  const kindHeadroom = socialKindHeadrooms(budget, now)
+  const base = {
+    setting,
+    targetUsd,
+    lineUsd,
+    stage2LineUsd,
+    monthBeforeTodayUsd,
+    todayUsd,
+    kindHeadroom,
+  }
   const standard = (reason: string, stage: SocialBoostStage = 1): SocialBoost => ({
     ...base,
     boost: false,
@@ -302,6 +376,9 @@ export function evaluateSocialBoost(budget: SocialBudget, now: Date = new Date()
   if (budget.mode === 'lean') return standard('mode_lean')
   if (monthBeforeTodayUsd > stage2LineUsd) return standard('over_stage2_line', 2)
   if (setting === 'off') return standard('setting_off')
+  // kind 상한 페이스 — 초안·심사가 상한까지의 직선 페이스 위면 부스트(더 많이·더 깊이)를 켜지
+  // 않는다. on 도 상한은 따른다.
+  if (kindHeadroom.draft !== 'ok' || kindHeadroom.judge !== 'ok') return standard('kind_pace')
   if (setting === 'on') return { ...base, boost: true, stage: 0, reason: 'forced_on' }
   if (monthBeforeTodayUsd > lineUsd) return standard('over_line')
   const agentTodayUsd = Math.max(0, budget.agent?.todayUsd ?? 0)

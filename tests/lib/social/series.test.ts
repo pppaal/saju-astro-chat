@@ -1,8 +1,9 @@
 /**
  * 시리즈 슬롯 (series.ts) — 2027 불 양띠 해 카운트다운 + 12띠 다음 7일.
- * 골든: 2027 세운 丁未, 입춘 2027-02-04T01:46Z (= 2/3 8:46pm ET), 설날(엔진 한국 음력 1/1) 2027-02-07.
- * (미국 달력의 Lunar New Year 는 중국 시간 기준 2/6 — 엔진은 한국 시간 기준이라 하루 늦다.)
- * 창 경계, 연지 未 × 12띠 관계, 소재의 영어 전용·금지 문구·하늘 주장 없음, 링크 대상 존재,
+ * 골든: 2027 세운 丁未, 입춘 2027-02-04T01:46Z (= 2/3 8:46pm ET = 5:46pm PT), 설날(엔진 한국 음력
+ * 1/1) 2027-02-07, 미국·중국 달력의 Lunar New Year 2027-02-06 (카운트다운 끝 = 2/6).
+ * 창 경계, 연지 未 × 12띠 관계, 소재의 영어 전용·금지/안전 문구·하늘 주장 없음, 링크 대상 존재,
+ * 다음 7일 상세에 "today" 없음, 조심할 날이 미국 공휴일이 아님, 7일 안 엔진 문장 반복 없음,
  * 순수성(시계를 읽지 않음).
  */
 import { describe, it, expect, vi, afterEach } from 'vitest'
@@ -25,7 +26,8 @@ import {
   yearRelations,
 } from '@/lib/social/series'
 import { ZODIAC_ANIMALS, getAnimalBySlug } from '@/lib/fortune/zodiacDaily'
-import { HANGUL_RE, SKY_CLAIM_RE, bannedHits } from '@/lib/social/publicTextRules'
+import { HANGUL_RE, SKY_CLAIM_RE, bannedHits, copySafetyHits } from '@/lib/social/publicTextRules'
+import { usHolidayName } from '@/lib/social/holidays'
 import { computeDayPillarIndices } from '@/lib/saju/dayPillar'
 
 afterEach(() => {
@@ -40,13 +42,16 @@ function everyDay(from: string, to: string): string[] {
 }
 
 describe('2027 facts from the engine (goldens)', () => {
-  it('year pillar 丁未, Ipchun 2027-02-04T01:46Z = Wed Feb 3 8:46pm ET, Seollal 2027-02-07', () => {
+  it('year pillar 丁未, Ipchun 2027-02-04T01:46Z = Wed Feb 3 8:46pm ET / 5:46pm PT, LNY Feb 6 (US), Seollal Feb 7', () => {
     const f = seriesYearFacts()
     expect(f.pillar).toEqual({ stem: '丁', branch: '未' })
     expect(f.ipchunUtc).toBe('2027-02-04T01:46:00.000Z')
     expect(f.ipchunEtDate).toBe('2027-02-03')
-    expect(f.ipchunEtLabel).toBe('Wed Feb 3, 8:46pm ET')
+    expect(f.ipchunEtLabel).toBe('Wed Feb 3, 8:46pm ET (5:46pm PT)')
     expect(f.seollal).toBe('2027-02-07')
+    // 미국 달력·#lunarnewyear 는 2/6 — 카운트다운 끝과 설명 글은 이 날.
+    expect(f.lunarNewYear).toBe('2027-02-06')
+    expect(usHolidayName(f.lunarNewYear)).toBe('Lunar New Year')
   })
 
   it('year branch 未 × each birth-year animal — same table as /fortune', () => {
@@ -87,7 +92,7 @@ describe('activeSeries — window edges (social day, America/New_York)', () => {
     [Y2027_START, 'y2027'],
     ['2027-02-03', 'y2027'],
     ['2027-02-06', 'y2027'],
-    ['2027-02-07', 'y2027'],
+    ['2027-02-07', 'week12'],
     ['2027-02-08', 'week12'],
     ['2027-06-30', 'week12'],
     ['not-a-date', null],
@@ -122,40 +127,69 @@ describe('y2027 topics', () => {
     expect(seriesTopic('2027-01-02')!.slug).toBe('sheep')
   })
 
-  it('details carry the engine relation and the countdown to Ipchun and Seollal', () => {
+  it('details carry the engine relation, the birth years and the countdown to Ipchun and Lunar New Year', () => {
     const t = seriesTopic('2026-12-26')!
+    expect(t.facet).toBe('branch')
     const kw = t.subject.keywordsEn
-    expect(kw[0]).toBe('2027 year pillar: Fire Goat (丁未), called Sheep in some charts')
-    expect(kw[1]).toBe('Rat branch 子 meets the year branch 未: quiet-friction pairing (hae)')
-    expect(kw.some((k) => k.includes('39 days away') && k.includes('Wed Feb 3, 8:46pm ET'))).toBe(
-      true
+    expect(kw[0]).toBe('2027 year pillar: Fire Goat (丁未)')
+    expect(kw[1]).toBe(
+      'The 2027 branch (未) vs the Rat branch (子): quiet friction (hae) with your sign'
     )
-    expect(
-      kw.some((k) => k.startsWith('Seollal (Korean Lunar New Year): Sun Feb 7, 43 days'))
-    ).toBe(true)
-    // Goat 의 날: Ox 는 정면 충(chung).
+    expect(kw).toContain('Year tone for Rat-year people: a year that asks for patience')
+    expect(kw).toContain(
+      'Rat-year people: born 1960, 1972, 1984 or 1996 (a January or early-February birthday counts as the year before)'
+    )
+    const countdown = kw.find((k) => k.startsWith('Ipchun'))!
+    expect(countdown).toContain('Wed Feb 3, 8:46pm ET (5:46pm PT), 39 days away')
+    expect(countdown).toContain('Lunar New Year: Sat Feb 6 (42 days away)')
+    // Ox 의 날(돌아가는 면 = 천간): 정면 충(chung)은 "변화의 해"로, 불운·경고 없이.
     const ox = seriesTopic('2026-12-27')!
-    expect(ox.subject.keywordsEn.join(' | ')).toContain('direct clash (chung)')
+    expect(ox.facet).toBe('stem')
+    expect(ox.subject.nameEn).toBe("2027's Fire for Ox-year people")
+    const oxText = ox.subject.keywordsEn.join(' | ')
+    expect(oxText).toContain('a direct clash (chung) with your sign')
+    expect(oxText).toContain('a year of change')
+    expect(oxText).not.toMatch(/caution|take care|unlucky|excellent/i)
   })
 
-  it('fixed subjects: Ipchun evening (Feb 3 ET) and Seollal (Feb 7) cover every animal', () => {
+  it('birth years cover 1960-2007, four per animal, and say that January birthdays count as the year before', () => {
+    const seen = new Set<number>()
+    for (let i = 0; i < 12; i++) {
+      const t = seriesTopic(addDays(Y2027_START, i))!
+      const line = t.subject.keywordsEn.find((k) => / born \d{4}/.test(k))!
+      const years = [...line.matchAll(/\b(19|20)\d{2}\b/g)].map((m) => Number(m[0]))
+      expect(years).toHaveLength(4)
+      for (const y of years) seen.add(y)
+      expect(line).toContain('a January or early-February birthday counts as the year before')
+    }
+    expect(seen.size).toBe(48)
+    expect(Math.min(...seen)).toBe(1960)
+    expect(Math.max(...seen)).toBe(2007)
+  })
+
+  it('fixed subjects: Ipchun evening (Feb 3 ET) and Lunar New Year (Sat Feb 6, US date) cover every animal', () => {
     const ipchun = seriesTopic('2027-02-03')!
     expect(ipchun.slug).toBe('all')
-    expect(ipchun.subject.nameEn).toBe('The Fire Goat year starts tonight, 8:46pm ET')
+    expect(ipchun.subject.nameEn).toBe('The Fire Goat year starts tonight, 8:46pm ET (5:46pm PT)')
     expect(ipchun.subject.ctaPath).toBe('/fortune')
-    expect(ipchun.subject.keywordsEn.join(' | ')).toContain('begins the Goat year tonight')
-    const groups = ipchun.subject.keywordsEn.filter((k) => /^(Warmest|Support|Take-care)/.test(k))
+    const text = ipchun.subject.keywordsEn.join(' | ')
+    expect(text).toContain('begins the Goat year tonight, Wed Feb 3, 8:46pm ET (5:46pm PT)')
+    expect(text).toContain('a birthday before this moment belongs to the previous animal')
+    const groups = ipchun.subject.keywordsEn.filter((k) => /^The year (works|asks)/.test(k))
     expect(groups).toEqual([
-      'Warmest years: Rabbit (three-harmony pairing (samhap)), Horse (six-harmony pairing (yukhap)), Pig (three-harmony pairing (samhap))',
-      'Support comes in: Monkey (the year feeds your sign), Rooster (the year feeds your sign)',
-      'Take-care years: Rat (quiet-friction pairing (hae)), Ox (direct clash (chung)), Dog (friction pairing (hyeong))',
+      'The year works with: Rabbit (three harmony (samhap)), Horse (six harmony (yukhap)), Monkey (the year feeds your sign), Rooster (the year feeds your sign), Pig (three harmony (samhap))',
+      'The year asks for patience from: Rat (quiet friction (hae)), Ox (a direct clash (chung)), Dog (friction (hyeong))',
     ])
-    const seollal = seriesTopic('2027-02-07')!
-    expect(seollal.slug).toBe('all')
-    expect(seollal.subject.keywordsEn.join(' | ')).toContain(
-      'Seollal (Korean Lunar New Year) is today, Sun Feb 7'
-    )
-    expect(seollal.subject.keywordsEn.join(' | ')).toContain('the Goat year began at Ipchun')
+    expect(text).not.toMatch(/pairing|take-care|warmest/i)
+    const lny = seriesTopic('2027-02-06')!
+    expect(lny.slug).toBe('all')
+    expect(lny.subject.nameEn).toBe('Lunar New Year 2027: the Year of the Goat')
+    const lnyText = lny.subject.keywordsEn.join(' | ')
+    expect(lnyText).toContain('Lunar New Year: Sat Feb 6, 2027')
+    expect(lnyText).toContain('Seollal (Korean Lunar New Year) is Sun Feb 7, a day later')
+    expect(lnyText).toContain('born 1967, 1979, 1991 or 2003')
+    // 2/7 은 이제 다음 7일 시리즈(설명 글이 하루 늦게 나가지 않는다).
+    expect(seriesTopic('2027-02-07')!.series).toBe('week12')
   })
 })
 
@@ -210,6 +244,62 @@ describe('every series subject Dec 2026 – Mar 2027 is safe to hand to the writ
     }
     expect(existsSync(path.join(process.cwd(), 'src/app/fortune/[animal]/page.tsx'))).toBe(true)
     expect(existsSync(path.join(process.cwd(), 'src/app/fortune/page.tsx'))).toBe(true)
+  })
+
+  it('week-ahead details never say "today", careful days skip US holidays, no fear/money/health/pair words', () => {
+    let careful = 0
+    for (const date of days) {
+      const t = seriesTopic(date)!
+      const kw = t.subject.keywordsEn
+      const text = kw.join('\n')
+      expect(copySafetyHits(text), date).toEqual([])
+      expect(text, date).not.toMatch(
+        /\b(pair|pairing|duo|match|soulmate|compatib\w*|excellent|caution|take-care)\b/i
+      )
+      if (t.series !== 'week12') continue
+      expect(text, date).not.toMatch(/\btoday\b|\btonight\b/i)
+      const c = kw.find((k) => k.startsWith('Careful day: '))
+      const m = c && /^Careful day: \w{3} (\w{3}) (\d+),/.exec(c)
+      if (!m) continue
+      careful += 1
+      const month = { Dec: '12', Jan: '01', Feb: '02', Mar: '03', Apr: '04' }[m[1]]!
+      const iso = `${m[1] === 'Dec' ? '2026' : '2027'}-${month}-${m[2].padStart(2, '0')}`
+      expect(usHolidayName(iso), `${date}: ${c}`).toBeNull()
+    }
+    expect(careful).toBeGreaterThan(20)
+  })
+
+  it('no two series days within 7 days share two engine sentences (names, dates and hanja masked)', () => {
+    const mask = (s: string) =>
+      s
+        .replace(
+          /\b(Rat|Ox|Tiger|Rabbit|Dragon|Snake|Horse|Goat|Monkey|Rooster|Dog|Pig|Sheep)\b/g,
+          'X'
+        )
+        .replace(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun) [A-Z][a-z]{2} \d+/g, 'D')
+        .replace(/[\u4e00-\u9fff]+/g, 'H')
+        .replace(/\b\d{4}\b/g, 'Y')
+        .replace(/\d+ days? away/g, 'N days away')
+        .replace(/(Wood|Fire|Earth|Metal|Water)-X day/g, 'E-X day')
+    const lines = days.map((d) =>
+      seriesTopic(d)!
+        .subject.keywordsEn.map(mask)
+        .filter((l) => !/year pillar|Ipchun|Lunar New Year|born Y/.test(l))
+    )
+    for (let i = 0; i < days.length; i++) {
+      for (let j = i + 1; j < Math.min(days.length, i + 7); j++) {
+        const shared = lines[i].filter((l) => lines[j].includes(l))
+        expect(shared.length, `${days[i]} ~ ${days[j]}: ${shared.join(' | ')}`).toBeLessThan(2)
+      }
+    }
+  })
+
+  it('"Sheep" appears only on the Goat\'s own days and the fixed posts', () => {
+    for (const date of days) {
+      const t = seriesTopic(date)!
+      if (!t.subject.keywordsEn.some((k) => /Sheep/.test(k))) continue
+      expect(t.slug === 'sheep' || t.slug === 'all', date).toBe(true)
+    }
   })
 
   it('each animal comes round once every 12 y2027 days (no repeat inside the 3-day subject window)', () => {

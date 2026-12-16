@@ -88,7 +88,14 @@ export interface SocialStatus {
 /** 어드민에 보여줄 조절기 상태 — 목표·오늘 기준선·단계·사유. */
 export type SocialGovernorView = Pick<
   SocialBoost,
-  'boost' | 'stage' | 'reason' | 'setting' | 'targetUsd' | 'lineUsd' | 'stage2LineUsd'
+  | 'boost'
+  | 'stage'
+  | 'reason'
+  | 'setting'
+  | 'targetUsd'
+  | 'lineUsd'
+  | 'stage2LineUsd'
+  | 'kindHeadroom'
 >
 
 async function safe<T>(what: string, fn: () => Promise<T> | T, fallback: T): Promise<T> {
@@ -200,6 +207,7 @@ export async function buildSocialStatus(now: Date = new Date()): Promise<SocialS
         targetUsd: g.targetUsd,
         lineUsd: g.lineUsd,
         stage2LineUsd: g.stage2LineUsd,
+        kindHeadroom: g.kindHeadroom,
       }
     },
     null

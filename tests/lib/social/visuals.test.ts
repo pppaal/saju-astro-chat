@@ -52,6 +52,7 @@ import {
   kineticReelsPerDay,
   renderDailyVisuals,
   selectVisualTargets,
+  textProblem,
   validateBeats,
   validateSlides,
   visualDetailTokens,
@@ -245,6 +246,17 @@ describe('carouselsPerDay / kineticReelsPerDay', () => {
 
 /* ===================== 대상 선정 ===================== */
 
+describe('textProblem — safety rules on slide and beat text', () => {
+  it('rejects fear, money/health/safety promises and the "who\'s yours?" tic; passes plain copy', () => {
+    expect(textProblem('Brace yourself for 2027')).toBe('unsafe:fear')
+    expect(textProblem('The raise you have been waiting for')).toBe('unsafe:money_promise')
+    expect(textProblem('The depression card, explained')).toBe('unsafe:health_claim')
+    expect(textProblem('Drive carefully on Sunday')).toBe('unsafe:safety_warning')
+    expect(textProblem("Who's yours?")).toBe('unsafe:whos_yours')
+    expect(textProblem('Wednesday is the easy day for Rabbit years')).toBeNull()
+  })
+})
+
 describe('selectVisualTargets', () => {
   const one = { carousels: 1, reels: 1 }
 
@@ -312,6 +324,41 @@ describe('selectVisualTargets', () => {
     const t = selectVisualTargets(drafts, { carousels: 0, reels: 1 })
     expect(t.reelIds).toEqual(['beats'])
     expect(selectVisualTargets(drafts, { carousels: 0, reels: 0 }).reelIds).toEqual([])
+  })
+
+  it('같은 소재(cardName)는 하루 한 비주얼 — 타로 A/B 가 같은 카드면 릴스는 다른 소재 (점수가 낮아도)', () => {
+    // 2026-12-16 리뷰: IG 3건이 같은 타로 카드 두 번이 되던 경우.
+    const drafts = [
+      draft('series', {
+        ig: 6,
+        category: 'zodiac',
+        series: 'y2027',
+        seriesSlug: 'rat',
+        cardName: '2027 Fire Goat year for Rat-year people',
+      }),
+      draft('tarotA', { ig: 9, category: 'tarot' }),
+      draft('tarotB', { ig: 7, category: 'tarot', angle: 'B', format: 'myth_fact' }),
+      draft('sajuA', { ig: 5, category: 'saju', cardName: 'Water-Snake day (癸巳)' }),
+    ]
+    const t = selectVisualTargets(drafts, { carousels: 2, reels: 1 })
+    expect(t.carouselIds).toEqual(['series', 'tarotB'])
+    expect(t.reelIds).toEqual(['sajuA'])
+    // 소재가 하나뿐이면(다른 선택지 없음) 같은 소재라도 고른다 — 비주얼이 비지 않게.
+    const only = selectVisualTargets([draft('x1', { ig: 9 }), draft('x2', { ig: 3 })], one)
+    expect(only).toEqual({ carouselIds: ['x1'], reelIds: ['x2'] })
+  })
+
+  it('지난 실행에서 이미 비주얼이 붙은 소재는 뒤로 미룬다', () => {
+    const drafts = [
+      draft('done', {
+        ig: 3,
+        slides: [{ kind: 'cover', heading: 'x' }],
+        slideImageUrls: ['/a', '/b'],
+      }),
+      draft('same', { ig: 9 }),
+      draft('other', { ig: 2, category: 'saju', cardName: 'Water-Snake day (癸巳)' }),
+    ]
+    expect(selectVisualTargets(drafts, { carousels: 2, reels: 0 }).carouselIds).toEqual(['other'])
   })
 
   it('점수 동점이면 릴스는 캐러셀과 다른 카테고리를 먼저', () => {

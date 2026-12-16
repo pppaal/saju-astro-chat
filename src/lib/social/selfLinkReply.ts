@@ -80,13 +80,29 @@ export const SELF_LINK_TEMPLATES: Record<SocialCategory, readonly [string, strin
   ],
 }
 
-/** 시리즈 첫 글(series.ts)의 링크 앞 문장 — 질문·요청·예측 없음. */
+/**
+ * 시리즈 첫 글(series.ts)의 링크 앞 문장 — 질문·요청·예측 없음.
+ * 링크 대상 /fortune/<slug> 는 *오늘의* 띠 운세 페이지다(2027 년·주간 페이지가 아니다) —
+ * 그래서 문장은 페이지가 실제로 주는 것("free daily reading")만 약속한다.
+ */
 export const SERIES_SELF_LINK_TEMPLATES: Record<SocialSeries, readonly [string, string]> = {
   y2027: [
-    'The 2027 Goat year for your own birth-year animal, free:',
-    'Free notes on the Goat year for your animal:',
+    'A free daily reading for your birth-year animal:',
+    'Free daily notes for your Chinese zodiac animal:',
   ],
-  week12: ["Your birth-year animal's week ahead, free:", 'Free week-ahead notes for your animal:'],
+  week12: [
+    "Today's free reading for your birth-year animal:",
+    'Free daily notes for your Chinese zodiac animal:',
+  ],
+}
+
+/**
+ * slug 별 문장 — 'all' 은 열두 띠 목록 페이지, 'sheep' 은 페이지가 Sheep 으로 쓰므로 글의
+ * Goat 와 이어 준다. 그 밖의 slug 는 시리즈 문장.
+ */
+export const SERIES_SLUG_SELF_LINK_TEXT: Readonly<Record<string, string>> = {
+  all: "Today's free readings for all 12 animals:",
+  sheep: 'A free daily reading for Goat-year people (also called Sheep):',
 }
 
 function siteBase(): string {
@@ -141,10 +157,16 @@ export function selfLinkText(
   dayKey: string,
   target?: SelfLinkTarget
 ): string {
+  const url = selfLinkUrl(category, target)
+  if (target?.series) {
+    const slug = target.path === '/fortune' ? 'all' : target.path.replace(/^\/fortune\//, '')
+    const fixed = SERIES_SLUG_SELF_LINK_TEXT[slug]
+    if (fixed) return `${fixed} ${url}`
+  }
   const pair = target?.series
     ? SERIES_SELF_LINK_TEMPLATES[target.series]
     : (SELF_LINK_TEMPLATES[category] ?? SELF_LINK_TEMPLATES.saju)
-  return `${pair[dayHash(dayKey) % pair.length]} ${selfLinkUrl(category, target)}`
+  return `${pair[dayHash(dayKey) % pair.length]} ${url}`
 }
 
 /**

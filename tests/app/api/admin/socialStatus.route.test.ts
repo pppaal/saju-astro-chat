@@ -166,6 +166,7 @@ describe('GET /api/admin/social/status', () => {
       stage2LineUsd: 42,
       monthBeforeTodayUsd: 30,
       todayUsd: 1,
+      kindHeadroom: { draft: 'ok', judge: 'tight', reply: 'ok' },
     } as never)
     vi.mocked(getDrafts).mockResolvedValue(DRAFTS as never)
     vi.mocked(getReplyStats).mockResolvedValue({
@@ -266,6 +267,7 @@ describe('GET /api/admin/social/status', () => {
       targetUsd: 155,
       lineUsd: 40,
       stage2LineUsd: 42,
+      kindHeadroom: { draft: 'ok', judge: 'tight', reply: 'ok' },
     })
     // 12-09 는 시리즈 기간(12-17 부터) 전
     expect(status.seriesToday).toBeNull()

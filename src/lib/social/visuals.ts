@@ -28,7 +28,12 @@ import { siteBaseUrl } from '@/lib/tarot/shareLink'
 import { socialBeatImageUrl, socialSlideImageUrl } from './cardImageUrl'
 import { getDrafts, updateDraft } from './draftStore'
 import { bannedHits, subjectDetailTokens } from './draftJudge'
-import { PERSONAL_PREDICTION_RE, SKY_CLAIM_RE, URL_OR_DOMAIN_RE } from './publicTextRules'
+import {
+  PERSONAL_PREDICTION_RE,
+  SKY_CLAIM_RE,
+  URL_OR_DOMAIN_RE,
+  copySafetyHits,
+} from './publicTextRules'
 import { callSocialClaudeJson } from './llm'
 import { instagramAdapter } from './publish/instagram'
 import { markerMapKey, readPublishMarkers } from './publish/marker'
@@ -128,6 +133,8 @@ function categoryRotation(drafts: SocialPostDraft[]): SocialCategory[] {
  * - 릴스: 남은 초안 중 judge.instagram 순(동점이면 캐러셀과 다른 카테고리 먼저).
  *   지난 실행에서 비트까지 만들고 렌더가 안 된 초안은 LLM 없이 이어서 렌더(맨 앞).
  * - 같은 초안은 둘 다 될 수 없고, IG 발행된/반려된/이미 slides·video 있는 초안은 제외.
+ * - 같은 소재(cardName — 예: 타로 A/B 는 같은 카드)는 하루 한 비주얼만: 이미 비주얼이 있거나
+ *   이번에 고른 소재는 다른 소재가 남아 있는 한 뒤로 미룬다 (IG 하루 3건이 같은 카드 두 번이 되지 않게).
  * 동점은 날짜별 카테고리 로테이션 → 원래 순서.
  */
 export function selectVisualTargets(
@@ -153,11 +160,24 @@ export function selectVisualTargets(
   const fresh = drafts.filter(
     (d) => workable(d, exclude) && !hasSlides(d) && !d.videoUrl && !hasBeats(d)
   )
+  const subjectOf = (d: SocialPostDraft) => (d.cardName || d.id).trim().toLowerCase()
+  // 이미 비주얼이 있는(지난 실행) 소재 + 이번에 고른 소재 — 하루 한 비주얼.
+  const usedSubjects = new Set(
+    drafts.filter((d) => hasSlides(d) || Boolean(d.videoUrl) || hasBeats(d)).map(subjectOf)
+  )
+  const subjectUsed = (d: SocialPostDraft) => (usedSubjects.has(subjectOf(d)) ? 1 : 0)
   const preferred = (d: SocialPostDraft) =>
     d.series ? 0 : d.format && CAROUSEL_FORMATS.includes(d.format) && d.angle === 'B' ? 1 : 2
-  const carousels = [...fresh]
-    .sort((a, b) => preferred(a) - preferred(b) || byScore(a, b))
-    .slice(0, carouselNeed)
+  const carousels: SocialPostDraft[] = []
+  const pool = [...fresh]
+  while (carousels.length < carouselNeed && pool.length > 0) {
+    pool.sort(
+      (a, b) => subjectUsed(a) - subjectUsed(b) || preferred(a) - preferred(b) || byScore(a, b)
+    )
+    const pick = pool.shift() as SocialPostDraft
+    carousels.push(pick)
+    usedSubjects.add(subjectOf(pick))
+  }
   const carouselIds = carousels.map((d) => d.id)
   const taken = new Set(carouselIds)
   const carouselCats = new Set(carousels.map(draftCategory))
@@ -169,7 +189,13 @@ export function selectVisualTargets(
   const sameCat = (d: SocialPostDraft) => (carouselCats.has(draftCategory(d)) ? 1 : 0)
   const reels = fresh
     .filter((d) => !taken.has(d.id))
-    .sort((a, b) => igScore(b) - igScore(a) || sameCat(a) - sameCat(b) || byScore(a, b))
+    .sort(
+      (a, b) =>
+        subjectUsed(a) - subjectUsed(b) ||
+        igScore(b) - igScore(a) ||
+        sameCat(a) - sameCat(b) ||
+        byScore(a, b)
+    )
     .slice(0, reelNeed)
   return { carouselIds, reelIds: [...resume.map((d) => d.id), ...reels.map((d) => d.id)] }
 }
@@ -236,6 +262,8 @@ export function textProblem(s: string): string | null {
   if (BRAND_OR_PERSON_RE.test(s)) return 'brand_or_person'
   const banned = bannedHits(s)
   if (banned.length > 0) return `banned:${banned[0]}`
+  const unsafe = copySafetyHits(s)
+  if (unsafe.length > 0) return `unsafe:${unsafe[0]}`
   if (SKY_CLAIM_RE.test(s)) return 'sky_claim'
   if (PERSONAL_PREDICTION_RE.test(s)) return 'prediction'
   return null

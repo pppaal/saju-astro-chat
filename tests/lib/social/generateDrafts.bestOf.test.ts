@@ -14,7 +14,11 @@ const state = {
   clock: null as null | number,
   clockStepMs: 0,
   // 지출 조절기(getSocialBoost) — 기본 보통(stage 1).
-  boost: { boost: false, stage: 1 } as { boost: boolean; stage: 0 | 1 | 2 },
+  boost: { boost: false, stage: 1 } as {
+    boost: boolean
+    stage: 0 | 1 | 2
+    kindHeadroom?: Record<'draft' | 'judge' | 'reply', 'ok' | 'tight' | 'low'>
+  },
   // 심사 응답을 user 프롬프트로 만드는 함수(v2 셔플 매핑 검증용). null 이면 judgeOut.
   judgeFn: null as null | ((userPrompt: string) => unknown),
 }
@@ -720,6 +724,78 @@ describe('spend-up — boost governor, judge v2, series slot', () => {
     expect((byKind('judge') as Array<{ tier?: string }>).every((c) => c.tier === 'boost')).toBe(
       true
     )
+  })
+
+  it('lean in the series window: the series slot is dropped (12 slots, 1 call each), never paid for', async () => {
+    state.mode = 'lean'
+    const report = await fillDailyDrafts('2026-12-26', { deadlineMs: far() })
+    expect(report).toMatchObject({ created: 12, mode: 'lean' })
+    expect(report.missingSlots).toEqual([])
+    expect(byKind('draft')).toHaveLength(12)
+    expect(byKind('draft').some((c) => c.userPrompt.includes('Content angle: Series'))).toBe(false)
+    const saved = (store.get('social:drafts:2026-12-26') as SocialPostDraft[]) ?? []
+    expect(saved.some((d) => d.series)).toBe(false)
+  })
+
+  it('the month flips to lean mid-run: later slots drop to 1 candidate with no judge, the series slot is skipped', async () => {
+    state.boost = { boost: true, stage: 0 }
+    state.judgeFn = v2JudgeFor(1, 1)
+    const { getSocialBudget } = await import('@/lib/social/spend')
+    let reads = 0
+    vi.mocked(getSocialBudget).mockImplementation(async () => {
+      reads += 1
+      // 첫 읽기(실행 시작) = full, 그 뒤 슬롯마다 다시 읽으면 lean.
+      return { mode: reads === 1 ? 'full' : 'lean' } as Awaited<ReturnType<typeof getSocialBudget>>
+    })
+    try {
+      const report = await fillDailyDrafts('2026-12-26', { deadlineMs: far() })
+      expect(report.created).toBe(12)
+      expect(byKind('draft')).toHaveLength(12)
+      expect(byKind('judge')).toHaveLength(0)
+      expect((byKind('draft') as Array<{ tier?: string }>).some((c) => c.tier)).toBe(false)
+      expect(byKind('draft').some((c) => c.userPrompt.includes('Content angle: Series'))).toBe(
+        false
+      )
+      expect(reads).toBeGreaterThan(1)
+    } finally {
+      vi.mocked(getSocialBudget).mockImplementation(async () => ({ mode: state.mode }) as never)
+    }
+  })
+
+  it('draft or judge above its cap pace (tight): regular slots 2 candidates like stage 2, the series slot keeps 3', async () => {
+    state.boost = {
+      boost: false,
+      stage: 1,
+      kindHeadroom: { draft: 'tight', judge: 'ok', reply: 'ok' },
+    }
+    state.judgeFn = v2JudgeFor(1, 2)
+    const report = await fillDailyDrafts('2026-12-26', { deadlineMs: far() })
+    expect(report.created).toBe(13)
+    expect(byKind('draft')).toHaveLength(12 * 2 + 3)
+    expect(byKind('judge')).toHaveLength(13)
+  })
+
+  it('draft or judge cap nearly used (kind headroom low): 1 candidate per slot, no judge, posting keeps going', async () => {
+    state.boost = {
+      boost: false,
+      stage: 1,
+      kindHeadroom: { draft: 'low', judge: 'ok', reply: 'ok' },
+    }
+    const report = await fillDailyDrafts('2026-12-26', { deadlineMs: far() })
+    expect(report.created).toBe(13)
+    expect(byKind('draft')).toHaveLength(13)
+    expect(byKind('judge')).toHaveLength(0)
+    store.clear()
+    llmCalls.length = 0
+    state.boost = {
+      boost: false,
+      stage: 1,
+      kindHeadroom: { draft: 'ok', judge: 'low', reply: 'ok' },
+    }
+    const judgeLow = await fillDailyDrafts(DATE, { deadlineMs: far() })
+    expect(judgeLow.created).toBe(12)
+    expect(byKind('draft')).toHaveLength(12)
+    expect(byKind('judge')).toHaveLength(0)
   })
 
   it('lean mode never reads the governor and never boosts', async () => {

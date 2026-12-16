@@ -52,6 +52,9 @@ import {
   socialBoostSetting,
   socialBoostTargetUsd,
   socialKindCapUsd,
+  socialKindHeadroom,
+  socialKindHeadrooms,
+  SOCIAL_KIND_LOW_FLOOR,
   type SocialBudget,
   type SocialSpendKind,
 } from '@/lib/social/spend'
@@ -339,5 +342,72 @@ describe('boost governor — stages at a pinned now', () => {
     const g = evaluateSocialBoost(budget, at('2026-12-05T08:35:00Z'))
     expect(g.boost).toBe(true)
     expect(g.monthBeforeTodayUsd).toBe(8)
+  })
+})
+
+describe('kind headroom — the governor watches draft/judge/reply against their caps', () => {
+  const snapshot = (
+    byKind: Partial<Record<SocialSpendKind, number>>,
+    spentUsd = 40
+  ): SocialBudget => ({
+    month: '2026-12',
+    spentUsd,
+    budgetUsd: 200,
+    mode: 'full',
+    todaySpentUsd: 0,
+    paceUsd: PACE,
+    byKind: { draft: 0, judge: 0, reply: 0, learn: 0, visual: 0, agent: 0, ...byKind },
+    ledger: 'redis',
+    reason: 'ok',
+  })
+
+  it('ok at or under cap × d/D; tight above it; low when what is left will not cover a 1-candidate month end', () => {
+    const now = at('2026-12-16T08:35:00Z') // d = 16, D = 31, 16 days left including today
+    const pace = (115 * 16) / 31 // ≈ 59.35
+    expect(socialKindHeadroom('draft', pace - 0.01, 115, now)).toBe('ok')
+    expect(socialKindHeadroom('draft', pace + 0.5, 115, now)).toBe('tight')
+    // draft 바닥 = 남은 날 16 × $1.8 = $28.8 → 남은 상한이 그보다 적으면 low.
+    expect(SOCIAL_KIND_LOW_FLOOR.draft.perDayUsd).toBe(1.8)
+    expect(socialKindHeadroom('draft', 115 - 28.7, 115, now)).toBe('low')
+    expect(socialKindHeadroom('draft', 115 - 28.9, 115, now)).toBe('tight')
+    // judge 바닥 = $2 (하루치 심사), reply 바닥 = $1.
+    expect(socialKindHeadroom('judge', 43.1, 45, now)).toBe('low')
+    expect(socialKindHeadroom('reply', 29.5, 30, now)).toBe('low')
+    expect(socialKindHeadroom('reply', 1, 30, now)).toBe('ok')
+    expect(socialKindHeadrooms(snapshot({ draft: 10, judge: 44, reply: 0 }), now)).toEqual({
+      draft: 'ok',
+      judge: 'low',
+      reply: 'ok',
+    })
+  })
+
+  it('draft or judge above its pace ⇒ standard (kind_pace) even when the month total is under the line', () => {
+    const now = at('2026-12-16T08:35:00Z')
+    let g = evaluateSocialBoost(snapshot({ draft: 61, judge: 10 }, 71), now)
+    expect(g).toMatchObject({ boost: false, stage: 1, reason: 'kind_pace' })
+    expect(g.kindHeadroom).toEqual({ draft: 'tight', judge: 'ok', reply: 'ok' })
+    g = evaluateSocialBoost(snapshot({ draft: 30, judge: 24 }, 54), now)
+    expect(g.reason).toBe('kind_pace')
+    // reply 만 페이스 위면 조절기는 그대로 부스트 (답글은 runReplies 가 그 kind 만 낮춘다).
+    g = evaluateSocialBoost(snapshot({ draft: 30, judge: 10, reply: 20 }, 60), now)
+    expect(g).toMatchObject({ boost: true, reason: 'boost' })
+    expect(g.kindHeadroom.reply).toBe('tight')
+  })
+
+  it('SOCIAL_BOOST=on still respects kind pace; stage 2 and lean still win first', () => {
+    const now = at('2026-12-16T08:35:00Z')
+    process.env.SOCIAL_BOOST = 'on'
+    expect(evaluateSocialBoost(snapshot({ draft: 61 }, 61), now).reason).toBe('kind_pace')
+    expect(evaluateSocialBoost({ ...snapshot({ draft: 61 }, 61), mode: 'lean' }, now).reason).toBe(
+      'mode_lean'
+    )
+  })
+
+  it('getSocialBoost reads the per-kind ledger (heavy draft month ⇒ kind_pace, headroom reported)', async () => {
+    seed({ day: '2026-12-20', monthUsd: 80, kinds: { draft: 75, judge: 5 } })
+    const g = await getSocialBoost(at('2026-12-20T08:35:00Z'))
+    // 12/20: draft pace = 115 × 20/31 ≈ 74.2 → 75 은 tight.
+    expect(g).toMatchObject({ boost: false, reason: 'kind_pace' })
+    expect(g.kindHeadroom.draft).toBe('tight')
   })
 })

@@ -92,3 +92,56 @@ export function bannedHits(text: string): string[] {
   for (const b of BANNED) if (b.re.test(text)) hits.add(b.name)
   return [...hits]
 }
+
+/**
+ * 안전 문구 — 두려움 조장·돈/건강/안전 약속이나 조언·띠 둘 짝짓기·"who's yours?" 말버릇.
+ * 프롬프트·심사로도 막지만 코드가 최종 판정한다. 생성 초안 검증(draftJudge)·자동 발행
+ * 선택(schedule)·비주얼 문구(visuals)에만 건다 — 이번 주 방향·오너 초안 메모는 "건강 얘기는
+ * 빼 줘" 같은 지시를 써야 하므로 bannedHits 와 따로 둔다.
+ */
+const ANIMAL_WORD =
+  '(?:rats?|ox|oxen|tigers?|rabbits?|dragons?|snakes?|horses?|goats?|sheep|monkeys?|roosters?|dogs?|pigs?)'
+const COPY_SAFETY: Array<{ name: string; re: RegExp }> = [
+  // 두려움 — "brace yourselves", "unlucky year", "plans break".
+  {
+    name: 'fear',
+    re: /\bbrace (?:yourself|yourselves|for)\b|\b(?:unlucky|cursed|worst|dangerous|bad[- ]luck) (?:year|day|week|month|sign)\b|\bplans? (?:will )?(?:break|breaks|fall apart|falls apart|collapse|collapses|crumble|crumbles)\b|\bnothing (?:will )?goes? right\b/i,
+  },
+  // 돈 약속 — 승진·보너스·횡재를 약속하는 문장. "ask for the raise" 같은 조언은 통과.
+  {
+    name: 'money_promise',
+    re: /\b(?:raise|promotion|bonus) (?:you['’]ve|you have) been waiting\b|\b(?:brings?|bringing|gets?|getting|lands?|landing|hands?) (?:you )?(?:a|the|that|your) (?:raise|promotion|bonus|windfall)\b|\bwindfall\b|\bjackpot\b|\blottery\b|\bget rich\b|\bmoney is coming\b|\b(?:buy|invest in) (?:crypto|stocks?|bitcoin)\b/i,
+  },
+  // 건강 — 진단·치료·정신건강 조언. 타로 키워드 'Depression'·'Anxiety' 는 소재에서도 뺀다.
+  {
+    name: 'health_claim',
+    re: /\bdepress(?:ion|ed|ive)\b|\banxiety\b|\bmental health\b|\bpanic attacks?\b|\binsomnia\b|\bdiagnos\w*|\bmedications?\b|\bsymptoms?\b|\billness(?:es)?\b|\bdiseases?\b|\bhelps? with (?:stress|sleep|worry|worries)\b/i,
+  },
+  // 안전 경고 — 운전·여행·사고. 날씨/교통 조언은 운세 글의 일이 아니다.
+  {
+    name: 'safety_warning',
+    re: /\bdrive (?:carefully|safely|safe)\b|\bon the road\b|\b(?:car )?accidents?\b|\binjur(?:y|ies|ed)\b|\b(?:avoid|skip|cancel|postpone) (?:travel(?:ing|ling)?|trips?|flights?|flying|driving)\b/i,
+  },
+  // 띠 둘 짝짓기 — "goat and horse are a six-harmony pair". 띠궁합은 주제 금지.
+  {
+    name: 'animal_pair',
+    re: new RegExp(
+      `\\b${ANIMAL_WORD}(?:[- ]year)?(?: people)? (?:and|&|\\+) ${ANIMAL_WORD}\\b[^.\\n]{0,40}\\b(?:pairs?|pairing|duo|couples?|soulmates?|get along|go together|click)\\b`,
+      'i'
+    ),
+  },
+  // 공휴일을 나쁜 날로 — "valentine's … careful day", "christmas … closures".
+  {
+    name: 'holiday_downer',
+    re: /\b(?:valentine['’]?s|christmas|thanksgiving|new year['’]?s|halloween|lunar new year|mother['’]?s day|father['’]?s day)\b[^\n]{0,60}\b(?:careful|closures?|break ?ups?|unlucky|bad day|clash(?:es)?)\b|\b(?:careful|closures?|break ?ups?|unlucky|bad day|clash(?:es)?)\b[^\n]{0,60}\b(?:valentine['’]?s|christmas|thanksgiving|new year['’]?s|halloween|lunar new year|mother['’]?s day|father['’]?s day)\b/i,
+  },
+  // 말버릇 — 같은 맺음말이 매일 반복된다.
+  { name: 'whos_yours', re: /\bwho['’]?s yours\b|\bwho is yours\b/i },
+]
+
+/** 안전 패턴 이름 목록(중복 제거). */
+export function copySafetyHits(text: string): string[] {
+  const hits = new Set<string>()
+  for (const s of COPY_SAFETY) if (s.re.test(text)) hits.add(s.name)
+  return [...hits]
+}

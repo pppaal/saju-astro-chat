@@ -123,6 +123,32 @@ describe('SocialClient — spend kinds, caps and governor', () => {
     expect(screen.getByTestId('status-governor')).toHaveTextContent('정규 슬롯 후보 2')
     unmount()
 
+    // kind 상한 페이스 — 사유 라벨 + 페이스 위인 kind 만 표시 (ok 는 숨김).
+    mockFetch.mockReset()
+    serve(
+      status({
+        governor: {
+          boost: false,
+          stage: 1,
+          reason: 'kind_pace',
+          setting: 'auto',
+          targetUsd: 155,
+          lineUsd: 125,
+          stage2LineUsd: 165,
+          kindHeadroom: { draft: 'tight', judge: 'low', reply: 'ok' },
+        },
+      })
+    )
+    const second = render(<SocialClient />)
+    await waitFor(() => expect(screen.getByTestId('status-governor')).toBeInTheDocument())
+    expect(screen.getByTestId('status-governor')).toHaveTextContent('종류별 월 상한 페이스 위')
+    expect(screen.getByTestId('governor-headroom-draft')).toHaveTextContent('초안 상한 페이스 위')
+    expect(screen.getByTestId('governor-headroom-judge')).toHaveTextContent(
+      '심사 상한 거의 다 씀 — 후보 1, 심사 없음'
+    )
+    expect(screen.queryByTestId('governor-headroom-reply')).not.toBeInTheDocument()
+    second.unmount()
+
     mockFetch.mockReset()
     serve(status())
     render(<SocialClient />)

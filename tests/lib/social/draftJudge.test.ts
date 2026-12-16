@@ -48,6 +48,7 @@ import {
   validateCandidate,
   type DraftCandidate,
 } from '@/lib/social/draftJudge'
+import { copySafetyHits } from '@/lib/social/publicTextRules'
 
 // 실제 사주 소재와 같은 모양(엔진 출력).
 const SUBJECT = {
@@ -793,5 +794,125 @@ describe('runBestOf — v2 + tiers', () => {
     expect(judgeCall).toBeDefined()
     expect(judgeCall.tier).toBeUndefined()
     expect(r.judged).toBe(true)
+  })
+})
+
+describe('copy safety (publicTextRules.copySafetyHits) — 2026-12-16 review slips', () => {
+  // 리뷰어가 통과시켰던 그럴듯한 실수(합성 문구) — 이제 모두 막힌다.
+  it.each([
+    ['fear', 'ox-year people, brace yourselves. plans break and change hits fast.'],
+    ['fear', '2027 is an unlucky year for you.'],
+    ['money_promise', "the goat year's team brings the raise you've been waiting for."],
+    ['money_promise', 'a windfall is on the way.'],
+    ['health_claim', 'the nine of swords is the depression card.'],
+    ['health_claim', 'write your worries down. it helps with anxiety.'],
+    [
+      'safety_warning',
+      'sun dec 27 is your clash day. drive carefully and leave margin on the road.',
+    ],
+    ['animal_pair', 'goat and horse are a six-harmony pair, the classic duo.'],
+    ['holiday_downer', "your careful day is sun feb 14. yes, valentine's."],
+    ['holiday_downer', 'christmas is a fitting day for overdue closures.'],
+    ['whos_yours', "you know exactly who this is. who's yours?"],
+  ])('%s: %s', (name, text) => {
+    expect(copySafetyHits(text)).toContain(name)
+    expect(problemsOf(withThreads(text))).toContain(`unsafe:${name}`)
+  })
+
+  it('does not fire on ordinary hopeful copy', () => {
+    for (const text of [
+      'ask for the raise you rehearsed; an Earth day backs slow, steady asks.',
+      'a careful day is for keeping plans simple: finish one thing.',
+      'the year asks for patience from Rat-year people: say important things plainly.',
+      'merry christmas. rest is the plan today.',
+      'Horse-year people and the Goat year: six harmony, so team plans land well.',
+      'which friend texts back first?',
+      'healing takes the slow road sometimes.',
+      'plans get reshuffled, so leave room to adjust.',
+    ]) {
+      expect(copySafetyHits(text), text).toEqual([])
+    }
+  })
+
+  it('bannedHits stays separate (owner direction text can still say "no health talk")', () => {
+    expect(bannedHits("who's yours?")).toEqual([])
+    expect(bannedHits('skip depression and anxiety topics this week')).toEqual([])
+  })
+})
+
+describe('validateCandidate — series-aware checks', () => {
+  const WEEK = {
+    nameEn: 'Week ahead for Rabbit-year people (Dec 20-26)',
+    keywordsEn: [
+      'Rabbit-year people: born 1963, 1975, 1987 or 1999 (a January or early-February birthday counts as the year before)',
+      'Best day: Wed Dec 23, Metal-Goat day (辛未), three harmony (samhap) with your sign: shared efforts go further',
+      'Careful day: Sun Dec 20, Earth-Dragon day (戊辰), quiet friction (hae) with your sign: let small irritations sleep a night',
+    ],
+  }
+  const week = (threads: string, ig = 'Rabbit-year people (1987, 1999): Wed Dec 23 is the lift.') =>
+    validateCandidate(
+      {
+        ...good(),
+        hook: 'Rabbit-year people, Wednesday is yours.',
+        instagram: { ...good().instagram, caption: ig },
+        threads: { caption: threads, hashtags: [] },
+      },
+      WEEK,
+      'zodiac'
+    ).problems
+
+  it('"today" next to another date in a week-ahead post is rejected', () => {
+    expect(
+      week("rabbit-year people, wed dec 23 lines up with today's energy.\nteam or solo?")
+    ).toContain('week_ahead_today')
+  })
+
+  it('"today" is fine when the first day of the week is the named day and no other date is in that sentence', () => {
+    expect(
+      week(
+        'rabbit-year people, today (dec 20) asks you to let small things go.\nwed dec 23 is the lift.'
+      )
+    ).not.toContain('week_ahead_today')
+  })
+
+  it('"today" is rejected when the first day is not a named day', () => {
+    const subject = { ...WEEK, keywordsEn: [WEEK.keywordsEn[0], WEEK.keywordsEn[1]] }
+    const p = validateCandidate(
+      {
+        ...good(),
+        threads: { caption: 'rabbit years: today is quiet. wed dec 23 is the lift.', hashtags: [] },
+      },
+      subject,
+      'zodiac'
+    ).problems
+    expect(p).toContain('week_ahead_today')
+  })
+
+  it('"Sheep" only when the subject mentions it (no daily Sheep tic)', () => {
+    expect(
+      problemsOf(withThreads('the fire goat year (some charts call it sheep) is close.'))
+    ).toContain('sheep_not_in_subject')
+    const goatDay = {
+      nameEn: '2027 Fire Goat year',
+      keywordsEn: ['2027 year pillar: Fire Goat (丁未), called the Sheep on some calendars'],
+    }
+    expect(
+      validateCandidate(
+        withThreads('goat or sheep, the 2027 year pillar is fire.'),
+        goatDay,
+        'zodiac'
+      ).problems
+    ).not.toContain('sheep_not_in_subject')
+  })
+})
+
+describe('judge v2 prompt — brand safety and the year-vs-sign frame', () => {
+  it('hard-zeros doom, money/health/safety promises and bad-day holidays; one sign vs the year is not a two-animal comparison', () => {
+    expect(JUDGE_SYSTEM_PROMPT_V2).toContain('doom or fear')
+    expect(JUDGE_SYSTEM_PROMPT_V2).toContain('a promise or advice about money, health or safety')
+    expect(JUDGE_SYSTEM_PROMPT_V2).toContain('a holiday framed as a bad day')
+    expect(JUDGE_SYSTEM_PROMPT_V2).toContain(
+      'Reading ONE animal sign against the year or the day ("the Goat year and your Ox sign") is not a comparison of two animals and is fine.'
+    )
   })
 })

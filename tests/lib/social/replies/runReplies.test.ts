@@ -1693,7 +1693,12 @@ describe('privacy', () => {
 
 describe('spend governor tier (social.reply.boost)', () => {
   it('governor boosting in full mode ⇒ classification asks for the boost tier; replies stay on our own posts', async () => {
-    h.getSocialBoost.mockResolvedValue({ boost: true, stage: 0, reason: 'boost' })
+    h.getSocialBoost.mockResolvedValue({
+      boost: true,
+      stage: 0,
+      reason: 'boost',
+      kindHeadroom: { draft: 'ok', judge: 'ok', reply: 'ok' },
+    })
     meta.threadsComments.T1 = [tc('c1', 'this one hit home')]
     const r = await run()
     expect(r.replied).toBe(1)
@@ -1725,11 +1730,32 @@ describe('spend governor tier (social.reply.boost)', () => {
 
     h.llm.mockClear()
     h.store.clear()
-    h.getSocialBoost.mockReset().mockResolvedValue({ boost: true, stage: 0, reason: 'boost' })
+    h.getSocialBoost.mockReset().mockResolvedValue({
+      boost: true,
+      stage: 0,
+      reason: 'boost',
+      kindHeadroom: { draft: 'ok', judge: 'ok', reply: 'ok' },
+    })
     h.getSocialBudget.mockResolvedValue(budget('lean'))
     meta.threadsComments.T1 = [tc('c3', 'so true')]
     await run()
     expect(h.llm.mock.calls[0][0].tier).toBeUndefined()
     expect(h.getSocialBoost).not.toHaveBeenCalled()
+  })
+
+  it('boosting overall but the reply kind is above its cap pace ⇒ standard tier (no tier field)', async () => {
+    for (const reply of ['tight', 'low'] as const) {
+      h.llm.mockClear()
+      h.store.clear()
+      h.getSocialBoost.mockReset().mockResolvedValue({
+        boost: true,
+        stage: 0,
+        reason: 'boost',
+        kindHeadroom: { draft: 'ok', judge: 'ok', reply },
+      })
+      meta.threadsComments.T1 = [tc(`c-${reply}`, 'this one hit home')]
+      await run()
+      expect(h.llm.mock.calls[0][0].tier).toBeUndefined()
+    }
   })
 })
