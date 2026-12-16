@@ -120,6 +120,8 @@ interface HourSignalDetail {
   centerUtc?: string
   /** 자정에서 나뉜 조각이면 그 조각 표식('early' | 'late'). */
   segment?: string
+  /** evidence 를 비운 월 셀의 시진 십성(엔진 stripEvidence) — evidence.sibsin 대신. */
+  hourSibsin?: string
 }
 
 /**
@@ -168,7 +170,8 @@ export function buildHourCrossings(
     // KO 라벨은 엔진이 만든 실제 창 라벨(windowLabel — '05:32–07:32 (묘시)', 자정에서 나뉜
     // 조각은 '00:00–01:32 (자시)').
     const when = det.windowLabel ?? `${startHour}시`
-    const sibsin = s.evidence?.sibsin ?? ''
+    // evidence 를 비운 월 셀은 십성을 detail.hourSibsin 에 싣는다(엔진 stripEvidence, v21).
+    const sibsin = s.evidence?.sibsin ?? det.hourSibsin ?? ''
 
     // en 시진 라벨 + en narrative — 한자 시지 → 한글 키로 HOUR_BRANCH_NARRATIVE 룩업.
     const branchHangul = det.hourBranch ? HANJA_TO_HANGUL[det.hourBranch] : undefined

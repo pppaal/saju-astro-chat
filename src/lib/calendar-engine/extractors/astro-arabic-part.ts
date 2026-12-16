@@ -5,6 +5,7 @@ import { inferAspectPolarity } from '../aspect-polarity'
 import { getCachedTransitChart } from '../ephe-cache'
 import { shortestAngle } from '@/lib/astrology/foundation/utils'
 import { pointKo } from '../data/astroFlow'
+import { cellLocationOf } from '../cellLocation'
 
 // 7대 Lot KO 라벨 + 영역. 트랜짓이 닿으면 그 영역이 자극됨. 교차 행 STARS 보조 줄(astroDetail)도
 // 같은 라벨을 쓴다.
@@ -54,6 +55,8 @@ const astroArabicPartExtractor: SignalExtractor = {
   kind: 'arabic-part',
   async extract(ctx: ExtractorContext): Promise<ActiveSignal[]> {
     const { natal, range, cache } = ctx
+    // 하루를 세는 곳(없으면 출생지) — 그 현지 정오 · 날짜 · 시각.
+    const cell = cellLocationOf(ctx)
     // 섹트 미상(OD-5) — lot 공식이 낮/밤으로 갈리므로 지어낸 섹트로 계산하지 않는다.
     if (natal.astro.sect === null) return []
     const isDayChart = natal.astro.sect === 'day'
@@ -69,9 +72,9 @@ const astroArabicPartExtractor: SignalExtractor = {
       try {
         transitChart = await getCachedTransitChart({
           iso: noonIso,
-          latitude: natal.astro.location.latitude,
-          longitude: natal.astro.location.longitude,
-          timeZone: natal.astro.location.timeZone,
+          latitude: cell.latitude,
+          longitude: cell.longitude,
+          timeZone: cell.timeZone,
           inMemoryCache: cache,
         })
       } catch {
@@ -96,7 +99,9 @@ const astroArabicPartExtractor: SignalExtractor = {
             korean: `${pointKo(planet.name)} 트랜짓이 ${LOT_KO[lot.name]?.label ?? `${lot.name} 로트`}에 닿는 시기 — ${LOT_KO[lot.name]?.domain ?? lot.name} 영역이 자극돼요`,
             english: `${planet.name} transit touches the ${LOT_EN[lot.name]?.label ?? `Lot of ${lot.name}`} — stirring its domain of ${LOT_EN[lot.name]?.domain ?? lot.name}`,
             polarity,
-            layer: 'daily',
+            // 층은 움직이는 천체의 속도 — 달만 하루 단위로 지나간다. 느린 행성은 같은 로트에
+            // 몇 달 머물러 매일 같은 신호가 나므로 하루 점수·톤에 넣지 않는다(v21).
+            layer: lotContactLayer(planet.name),
             active: {
               start: `${dayIso}T00:00:00.000Z`,
               peak: `${dayIso}T12:00:00.000Z`,
@@ -127,6 +132,13 @@ function clampPolarity(n: number): Polarity {
   if (n >= 3) return 3
   if (n <= -3) return -3
   return Math.round(n) as Polarity
+}
+
+/** 로트 접촉의 층 — 달 'daily', 태양~화성 'monthly', 목성 이후 'yearly'. */
+function lotContactLayer(planet: string): 'daily' | 'monthly' | 'yearly' {
+  if (planet === 'Moon') return 'daily'
+  if (['Sun', 'Mercury', 'Venus', 'Mars'].includes(planet)) return 'monthly'
+  return 'yearly'
 }
 
 export default astroArabicPartExtractor

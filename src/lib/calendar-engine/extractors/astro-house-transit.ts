@@ -4,6 +4,7 @@ import type { ActiveSignal, ExtractorContext, SignalExtractor, SignalLayer } fro
 import { PLANET_KO } from '../data/planetNames'
 import { ordinalEn } from '../ordinal'
 import { extendRun, maxDailyMotion, noonPlanetPosition, rangeDays } from './shared/noonRuns'
+import { cellLocationOf } from '../cellLocation'
 
 /**
  * 하우스 오버레이 + ASC/MC 컨택 추출기.
@@ -121,6 +122,8 @@ const astroHouseTransitExtractor: SignalExtractor = {
   kind: ['house-transit', 'angle-contact'],
   async extract(ctx: ExtractorContext): Promise<ActiveSignal[]> {
     const { natal, range, cache } = ctx
+    // 하루를 세는 곳(없으면 출생지) — 그 현지 정오 · 날짜 · 시각.
+    const cell = cellLocationOf(ctx)
     const natalChart = natal.astro.chart
     const houses = natalChart.houses
     if (!houses || houses.length < 12) return []
@@ -149,9 +152,9 @@ const astroHouseTransitExtractor: SignalExtractor = {
       try {
         chart = await getCachedTransitChart({
           iso: chartIso,
-          latitude: natal.astro.location.latitude,
-          longitude: natal.astro.location.longitude,
-          timeZone: natal.astro.location.timeZone,
+          latitude: cell.latitude,
+          longitude: cell.longitude,
+          timeZone: cell.timeZone,
           inMemoryCache: cache,
         })
       } catch {
@@ -199,7 +202,7 @@ const astroHouseTransitExtractor: SignalExtractor = {
     const days = rangeDays(range)
     const firstDay = days[0]
     const lastDay = days[days.length - 1]
-    const timeZone = natal.astro.location.timeZone
+    const timeZone = cell.timeZone
     const angleOf = (lon: number): 'ASC' | 'MC' | null =>
       typeof ascLon === 'number' && angleDist(lon, ascLon) <= ANGLE_ORB_DEG
         ? 'ASC'

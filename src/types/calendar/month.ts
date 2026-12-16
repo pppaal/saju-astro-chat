@@ -9,6 +9,8 @@
 import type { Ganji, TaggedNarrative, SibsinKind } from './shared'
 import type { MonthVerdict } from '@/lib/calendar-engine/derivers/reconcile'
 import type { EvidenceRung } from '@/lib/calendar-engine/derivers/evidenceLadder'
+import type { DayCross } from '@/lib/calendar-engine/plain/dayCross'
+import type { DayContributor } from '@/lib/calendar-engine/derivers/layeredScore'
 
 // ============================================================================
 // 응용 격국 패턴 — 한 달 동안 며칠 활성됐는가 (Phase B 보강).
@@ -137,6 +139,17 @@ export interface DestinyCalendarCell {
    * 과 같은 축(감사 ai-text-01).
    */
   flavor?: 'volatile' | 'flat'
+  /**
+   * 그날의 사주 × 점성 한 줄(day cross v2) — *그날 사실*만(그날 일주 × 본명 기둥, 그 현지
+   * 날짜 안에서 정확한 빠른 천체 접촉). 구조만 싣고 문구는 renderDayCross 가 읽을 때 만든다.
+   * 셀에 dayFacts 가 없으면(옛 캐시) 생략.
+   */
+  cross?: DayCross
+  /**
+   * 그날 점수 상위 8 신호(topDayContributors — cross 와 같은 호출). 쉬운 달력의 'Why this mark'
+   * 카드가 묶어 보인다. 어셈블 때만 싣고 저장하지 않는다.
+   */
+  drivers?: DayContributor[]
 }
 
 // ============================================================================
@@ -174,8 +187,11 @@ export interface DestinyMonthKeyDay {
   astro: string[]
   /** 사주측 무거운 신호 라벨들. */
   saju: string[]
-  /** 두 시스템 모두 무거웠나 (진짜 수렴). */
+  /** 두 시스템 모두 무거웠나 (진짜 수렴) — v21 부터 그날의 하늘 사건(skyToday)도 있어야 참. */
   bothSystems: boolean
+  /** 그날 하루 단위 하늘 사건(정확한 빠른 천체의 광명성·앵글 접촉, 그날 정점인 일식 등).
+   *  큰 날의 하늘 쪽은 느린 배경(astro) 대신 이것으로 말한다. */
+  skyToday?: string[]
   /** 활성 구간 — 빌드업→정점→소멸 (ISO). */
   window?: { start: string; peak: string; end: string }
   /** 사주↔점성 신뢰도 0~100. */
