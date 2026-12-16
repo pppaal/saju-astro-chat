@@ -28,6 +28,7 @@ import { siteBaseUrl } from '@/lib/tarot/shareLink'
 import { socialBeatImageUrl, socialSlideImageUrl } from './cardImageUrl'
 import { getDrafts, updateDraft } from './draftStore'
 import { bannedHits, subjectDetailTokens, weekAheadTodayMisused } from './draftJudge'
+import { holidayNameEn } from './holidays'
 import {
   PERSONAL_PREDICTION_RE,
   SKY_CLAIM_RE,
@@ -252,8 +253,16 @@ function mostlyEnglish(s: string): boolean {
   return ascii / letters.length >= 0.8
 }
 
-/** 공개 비주얼 문구 공통 규칙 — 위반 코드(없으면 null). 숏폼 키트의 결정론 비트도 같은 규칙. */
-export function textProblem(s: string): string | null {
+/** 비주얼 문구 검사 옵션 — onHoliday: 초안 날짜가 공휴일(holidayNameEn, 초안 검증과 같은 판정). */
+export interface VisualTextOpts {
+  onHoliday?: boolean
+}
+
+/**
+ * 공개 비주얼 문구 공통 규칙 — 위반 코드(없으면 null). 숏폼 키트의 결정론 비트도 같은 규칙.
+ * 공휴일 초안의 캐러셀 장·릴스 비트는 onHoliday 로 공휴일 당일 규칙도 건다.
+ */
+export function textProblem(s: string, opts: VisualTextOpts = {}): string | null {
   if (URL_OR_DOMAIN_RE.test(s)) return 'url'
   if (HANDLE_RE.test(s)) return 'handle'
   if (HASHTAG_RE.test(s)) return 'hashtag'
@@ -262,7 +271,7 @@ export function textProblem(s: string): string | null {
   if (BRAND_OR_PERSON_RE.test(s)) return 'brand_or_person'
   const banned = bannedHits(s)
   if (banned.length > 0) return `banned:${banned[0]}`
-  const unsafe = copySafetyHits(s)
+  const unsafe = copySafetyHits(s, { onHoliday: opts.onHoliday === true })
   if (unsafe.length > 0) return `unsafe:${unsafe[0]}`
   if (SKY_CLAIM_RE.test(s)) return 'sky_claim'
   if (PERSONAL_PREDICTION_RE.test(s)) return 'prediction'
@@ -306,7 +315,11 @@ function listOf(raw: unknown, key: string): unknown[] | null {
  * 한글·브랜드/인물·금지어(드래프트와 같은 목록) 하나라도 있으면 전체 거절.
  * Claude 가 CTA 장을 써 와도 버리고 고정 CTA 를 코드가 붙인다.
  */
-export function validateSlides(raw: unknown, subjectDetails: string[]): SocialSlide[] | null {
+export function validateSlides(
+  raw: unknown,
+  subjectDetails: string[],
+  opts: VisualTextOpts = {}
+): SocialSlide[] | null {
   const list = listOf(raw, 'slides')
   if (!list) return null
   const items: Array<{ kind: string; heading: string; body: string }> = []
@@ -333,7 +346,7 @@ export function validateSlides(raw: unknown, subjectDetails: string[]): SocialSl
     if (tokens.length > 0 && !mentionsAnyToken(`${d.heading} ${d.body}`, tokens)) return null
   }
   for (const it of items) {
-    if (textProblem(it.heading) || (it.body && textProblem(it.body))) return null
+    if (textProblem(it.heading, opts) || (it.body && textProblem(it.body, opts))) return null
   }
 
   return [
@@ -380,7 +393,7 @@ function fitBeatSeconds(secs: number[]): number[] | null {
  * seconds(1.2~3.0). 합이 8~12초 밖이면 비례 조정, 조정해도 범위 밖이면 거절.
  * 문구 규칙은 슬라이드와 같다(URL·핸들·해시태그·이모지·한글·브랜드·금지어).
  */
-export function validateBeats(raw: unknown): SocialReelBeat[] | null {
+export function validateBeats(raw: unknown, opts: VisualTextOpts = {}): SocialReelBeat[] | null {
   const list = listOf(raw, 'beats')
   if (!list || list.length < BEATS_MIN || list.length > BEATS_MAX) return null
   const texts: string[] = []
@@ -391,7 +404,7 @@ export function validateBeats(raw: unknown): SocialReelBeat[] | null {
     const text = cleanLine(o.text)
     if (!text || codepoints(text) > BEAT_MAX_CHARS) return null
     if (text.split(' ').filter(Boolean).length > BEAT_MAX_WORDS) return null
-    if (textProblem(text)) return null
+    if (textProblem(text, opts)) return null
     const s = typeof o.seconds === 'number' ? o.seconds : Number(o.seconds)
     if (!Number.isFinite(s) || s <= 0) return null
     texts.push(text)
@@ -605,8 +618,14 @@ function renderTimeLeft(ctx: RunCtx): boolean {
   return Date.now() < ctx.deadlineMs - FFMPEG_CUTOFF_MS
 }
 
+/** 초안 날짜가 공휴일인가 — 비주얼 문구에도 공휴일 당일 규칙을 건다(초안 검증과 같은 판정). */
+function visualOpts(d: SocialPostDraft): VisualTextOpts {
+  return { onHoliday: holidayNameEn(d.date) !== null }
+}
+
 async function makeCarousel(ctx: RunCtx, d: SocialPostDraft): Promise<void> {
   const details = draftDetails(d)
+  const opts = visualOpts(d)
   const r = await callSocialClaudeJson(
     {
       kind: 'visual',
@@ -616,7 +635,7 @@ async function makeCarousel(ctx: RunCtx, d: SocialPostDraft): Promise<void> {
       deadlineMs: ctx.deadlineMs,
     },
     (raw) => {
-      const slides = validateSlides(raw, details)
+      const slides = validateSlides(raw, details, opts)
       if (!slides) return null
       // 한 장 = 한 덩어리(제목 "Best day: Wed Dec 23" + 본문 "Today …" 는 같은 문장으로 본다).
       const lines = slides.map((s) => `${s.heading} ${s.body ?? ''}`)
@@ -664,7 +683,8 @@ async function kenBurnsFallback(ctx: RunCtx, d: SocialPostDraft): Promise<void> 
 
 async function makeReel(ctx: RunCtx, d: SocialPostDraft): Promise<void> {
   // 지난 실행에서 검증·저장까지 된 비트는 다시 사지 않는다.
-  let beats = hasBeats(d) ? validateBeats(d.beats) : null
+  const opts = visualOpts(d)
+  let beats = hasBeats(d) ? validateBeats(d.beats, opts) : null
   if (!beats) {
     if (!ctx.llmAllowed) {
       ctx.report.skipped.push(`reel_no_llm:${shortId(d.id)}`)
@@ -681,7 +701,7 @@ async function makeReel(ctx: RunCtx, d: SocialPostDraft): Promise<void> {
           deadlineMs: ctx.deadlineMs,
         },
         (raw) => {
-          const parsed = validateBeats(raw)
+          const parsed = validateBeats(raw, opts)
           if (!parsed) return null
           return visualMisusesToday(
             d,

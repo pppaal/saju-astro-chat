@@ -1042,3 +1042,48 @@ describe('기본 IG 3 — 릴스 1 + 캐러셀 2 (시리즈 캐러셀 먼저)', 
     expect(buildReelPrompt(all)).not.toContain(SERIES_ALL_ANIMALS_CAROUSEL)
   })
 })
+
+describe('2026-12-16 verify review 4 — holiday-day rule on slide and beat text', () => {
+  const careful = 'Today is a careful day for Monkey-year people'
+  const beatsWith = (first: string) => ({
+    beats: [
+      first,
+      'Upheaval you can see coming',
+      'Small repairs beat a big collapse',
+      'Let it land',
+    ].map((text) => ({ text, seconds: 2.2 })),
+  })
+
+  it('textProblem / validateBeats / validateSlides take onHoliday (same rule as the draft check)', () => {
+    expect(textProblem(careful)).toBeNull()
+    expect(textProblem(careful, { onHoliday: true })).toBe('unsafe:holiday_downer')
+    expect(
+      textProblem('Today, keep it low-key and skip the big talk', { onHoliday: true })
+    ).toBeNull()
+    expect(validateBeats(beatsWith(careful))).not.toBeNull()
+    expect(validateBeats(beatsWith(careful), { onHoliday: true })).toBeNull()
+    const s = clone(GOOD_SLIDES) as {
+      slides: Array<{ kind: string; heading: string; body?: string }>
+    }
+    s.slides[0].heading = careful
+    expect(validateSlides(s, TAROT_DETAILS)).not.toBeNull()
+    expect(validateSlides(s, TAROT_DETAILS, { onHoliday: true })).toBeNull()
+  })
+
+  it('a Christmas Day draft: reel beats that call today careful are rejected, the same beats pass on a plain day', async () => {
+    const far = () => Date.now() + 250_000
+    process.env.SOCIAL_IG_CAROUSELS = 'off'
+    llmOutputs.reel = beatsWith(careful)
+    const xmas = '2026-12-25'
+    useStore([draft('reel', { ig: 9, date: xmas })])
+    const r = await renderDailyVisuals(xmas, { deadlineMs: far() })
+    expect(h.renderKinetic).not.toHaveBeenCalled()
+    expect(r.skipped.some((x) => x.startsWith('reel_invalid_json'))).toBe(true)
+
+    vi.clearAllMocks()
+    h.renderKinetic.mockResolvedValue('https://blob.test/social/reel/x-kinetic.mp4')
+    useStore([draft('reel', { ig: 9 })])
+    const plain = await renderDailyVisuals(DATE, { deadlineMs: far() })
+    expect(plain.kineticReels).toBe(1)
+  })
+})

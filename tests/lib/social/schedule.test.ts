@@ -736,6 +736,24 @@ describe('pickNextPlatformDraft — 금지 문구(참여 유도·말버릇)는 �
       delete process.env.IG_ACCESS_TOKEN
     }
   })
+
+  it('the publish re-check knows the draft date is a holiday (same rule as the draft check)', () => {
+    const careful = (date: string) =>
+      draft({
+        id: `careful-${date}`,
+        date,
+        locale: 'en',
+        hook: 'Rat-year people, the Fourth is yours.',
+        variants: [
+          variant('threads', { caption: 'Today is a careful day for Rooster-year people.' }),
+          variant('instagram', { caption: 'Rat-year people: the day backs you.' }),
+        ],
+      })
+    // 공휴일(7/4) 초안 — 인사가 없어도 공휴일 당일 규칙. 평일 초안은 통과.
+    expect(bannedCopyHits(careful('2027-07-04'), 'threads')).toEqual(['unsafe:holiday_downer'])
+    expect(bannedCopyHits(careful('2027-07-04'), 'instagram')).toEqual([])
+    expect(bannedCopyHits(careful('2027-07-06'), 'threads')).toEqual([])
+  })
 })
 
 describe('platformDailyLimit — IG 하드 캡 3 (경고 1회)', () => {
