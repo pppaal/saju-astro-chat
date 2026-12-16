@@ -19,8 +19,15 @@
 //   Goat year for Ox-year people" 같은 시리즈 머리는 의도된 반복이고, 매일 다른 띠·사실 부분이
 //   겹치는지만 막는다.
 //   시리즈 고정 사실 문장(1월·2월 초 생일 경계 "you count as the year before", 입춘·설 시각·카운트
-//   다운 "it starts at ipchun, wed feb 3, 8:46pm et")은 같은 문장 규칙에서 언제나 뺀다 — 브리프가
-//   매번 그대로 쓰라고 주는 사실이라, 모델이 조금 바꿔 써도 반복이 아니다.
+//   다운 "it starts at ipchun, wed feb 3, 8:46pm et")은 시리즈 글끼리의 같은 문장 규칙에서 뺀다 —
+//   브리프가 매번 그대로 쓰라고 주는 사실이라, 모델이 조금 바꿔 써도 반복이 아니다. 시리즈가 아닌
+//   글끼리는 빼지 않는다(정규 글 둘이 "the version of you that counts is not the one from the year
+//   before" 같은 문장을 그대로 다시 쓰면 반복이다). 시리즈 가족 안에서도 후크가 그대로 같으면
+//   반복이다(첫 세 단어 규칙은 없지만 "Your Goat year starts with one small yes." 를 이틀 뒤 다시
+//   쓰는 것은 막는다).
+//   한쪽만 시리즈 글이면 첫 세 단어 규칙을 보지 않는다 — 시리즈는 브리프대로 "Horse-year people …"·
+//   "Born in a Horse year? …" 로 열고, 같은 띠의 정규 띠운세 카드("Horse rising")가 며칠 안에 같은
+//   말로 열 수 있다(그건 틀이 같은 것이지 글이 같은 게 아니다). 내용어 Jaccard·본문 비교는 그대로.
 //
 // 시계·I/O 없음. 호출자(schedule.ts)가 최근 글을 모아 넘긴다. SOCIAL_REPEAT_GUARD=off 로 끈다.
 
@@ -138,14 +145,27 @@ export function repeatText(hook: string, caption: string): string {
   return `${hook || ''}\n${first}`
 }
 
-/** Jaccard ≥ 0.5 (내용어) 또는 첫 세 단어 동일. */
-export function tooSimilar(a: string, b: string): boolean {
+/**
+ * Jaccard ≥ 0.5 (내용어) 또는 첫 세 단어 동일. firstWords=false 면 첫 세 단어 규칙을 건너뛴다
+ * (한쪽만 시리즈 글일 때 — repeatsRecent).
+ */
+export function tooSimilar(a: string, b: string, firstWords = true): boolean {
   const wa = words(a)
   const wb = words(b)
-  if (wa.length >= 3 && wb.length >= 3 && wa.slice(0, 3).join(' ') === wb.slice(0, 3).join(' ')) {
+  if (
+    firstWords &&
+    wa.length >= 3 &&
+    wb.length >= 3 &&
+    wa.slice(0, 3).join(' ') === wb.slice(0, 3).join(' ')
+  ) {
     return true
   }
   return jaccard(contentTokens(a), contentTokens(b)) >= SIMILARITY_THRESHOLD
+}
+
+/** 후크(비교 문구 첫 줄)를 정리한 말 — 대소문자·문장부호 무시. */
+function hookKey(text: string): string {
+  return words((text || '').split('\n')[0] ?? '').join(' ')
 }
 
 // 시리즈 틀 단어 — 같은 시리즈 글끼리 비교할 때만 뺀다 (띠 이름·사실 단어는 남는다).
@@ -268,7 +288,8 @@ function copiedOrFrame(
 }
 
 /**
- * 캡션 전체 비교 — 같은 긴 문장이 있거나 내용어 Jaccard ≥ 0.5. 같은 시리즈끼리는 틀 단어를 뺀다.
+ * 캡션 전체 비교 — 같은 긴 문장이 있거나 내용어 Jaccard ≥ 0.5. 같은 시리즈끼리는 틀 단어와 시리즈
+ * 고정 사실 문장을 뺀다.
  * (후크·첫 줄만 보면 머리만 바꾼 같은 본문이 지나간다 — 엔진 문장 반복을 잡는 두 번째 그물.)
  * subjectText = 초안 a 의 소재(cardName + subjectDetails) — 거기서 옮긴 문장은 같은 문장
  * 규칙에서 빠진다(Jaccard 에는 남는다).
@@ -281,8 +302,9 @@ export function tooSimilarBody(
 ): boolean {
   if (!a.trim() || !b.trim()) return false
   const subjectTokens = contentTokens(subjectText)
+  // 시리즈 고정 사실 문장은 시리즈 글끼리만 뺀다 — 정규 글끼리 같은 문장은 반복이다.
   const ignore = (x: string) =>
-    isSeriesFixedFactSentence(x) || copiedOrFrame(x, subjectTokens, sameSeries)
+    (sameSeries && isSeriesFixedFactSentence(x)) || copiedOrFrame(x, subjectTokens, sameSeries)
   if (sharesSentence(a, b, ignore)) return true
   const ta = contentTokens(a)
   const tb = contentTokens(b)
@@ -355,7 +377,13 @@ export function repeatsRecent(
     }
     // y2027 와 week12 는 한 시리즈 가족 — 2/6(y2027 끝) 다음 날 2/7(week12)로 이어진다.
     const sameSeries = Boolean(draft.series) && Boolean(r.series)
-    if (sameSeries ? tooSimilarInSeries(text, r.text) : tooSimilar(text, r.text)) {
+    // 한쪽만 시리즈 — 시리즈의 띠 머리("Horse-year people …")와 정규 띠운세가 같은 말로 연다.
+    const oneSeries = Boolean(draft.series) !== Boolean(r.series)
+    if (sameSeries) {
+      const hook = hookKey(text)
+      if (hook && hook === hookKey(r.text)) return 'similar_text'
+      if (tooSimilarInSeries(text, r.text)) return 'similar_text'
+    } else if (tooSimilar(text, r.text, !oneSeries)) {
       return 'similar_text'
     }
     if (r.body && tooSimilarBody(body, r.body, sameSeries, subjectText)) return 'similar_text'

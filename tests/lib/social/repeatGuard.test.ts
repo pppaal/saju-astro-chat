@@ -14,6 +14,7 @@ import {
   type RecentPost,
 } from '@/lib/social/repeatGuard'
 import { seriesTopic } from '@/lib/social/series'
+import { subjectFor } from '@/lib/social/generateDrafts'
 import type { SocialPostDraft } from '@/lib/social/types'
 
 const TODAY = '2026-12-22'
@@ -300,5 +301,122 @@ describe('repeatsRecent — one series family (y2027 + week12) and its fixed fac
     expect(repeatsRecent(sameAnimal, [asRecent(snake, 'threads')], '2027-02-09', 'threads')).toBe(
       'similar_text'
     )
+  })
+})
+
+describe('repeatsRecent — 2026-12 verify review: series vs regular openers, fixed facts only between series, same hook', () => {
+  const asRecent = (x: SocialPostDraft, platform: 'threads' | 'instagram'): RecentPost => ({
+    id: x.id,
+    date: x.date,
+    cardName: x.cardName,
+    text: `${x.hook}\n${x.variants.find((v) => v.platform === platform)!.caption.split('\n')[0]}`,
+    body: x.variants.find((v) => v.platform === platform)!.caption,
+    series: x.series,
+  })
+  const seriesDraft = (id: string, date: string, hook: string, body: string) => {
+    const t = seriesTopic(date)!
+    return d(id, {
+      date,
+      series: t.series,
+      seriesSlug: t.slug,
+      cardName: t.subject.nameEn,
+      subjectDetails: [...t.subject.keywordsEn],
+      hook,
+      ig: body,
+      th: body,
+    })
+  }
+  const regular = (
+    id: string,
+    date: string,
+    category: 'zodiac' | 'tarot' | 'saju',
+    hook: string,
+    body: string
+  ) => {
+    const s = subjectFor(category, date)
+    return d(id, {
+      date,
+      category,
+      cardName: s.nameEn,
+      subjectDetails: [...s.keywordsEn],
+      hook,
+      ig: body,
+      th: body,
+    })
+  }
+
+  it('a week12 Horse post is not blocked by a regular "Horse rising" card that opened the same way', () => {
+    // 2/4 정규 띠운세 'Horse rising' 와 2/7 week12 Horse — 둘 다 "Horse-year people" 로 연다.
+    const zodiac = regular(
+      'z-0204',
+      '2027-02-04',
+      'zodiac',
+      'Horse-year people: start the thing you keep postponing.',
+      "horse-year people: today's the day to start the thing you keep postponing.\nmonkey-year people: keep it simple.\nthe other ten animals are on the free daily page."
+    )
+    const week = seriesDraft(
+      's-0207',
+      '2027-02-07',
+      'Horse-year people: Tuesday is for the talk you put off.',
+      'horse-year people (1966, 1978, 1990, 2002): tue feb 9 is your easy day for the talk you put off.\nkeep sat feb 13 light: do fewer things, well.\nput the ask on tuesday.'
+    )
+    expect(week.series).toBe('week12')
+    for (const platform of ['threads', 'instagram'] as const) {
+      expect(repeatsRecent(week, [asRecent(zodiac, platform)], '2027-02-07', platform)).toBeNull()
+    }
+    // 정규 글끼리는 첫 세 단어 규칙이 그대로다.
+    const zodiac2 = regular(
+      'z-0207',
+      '2027-02-07',
+      'zodiac',
+      'Horse-year people: say the quiet part kindly.',
+      'horse-year people: a soft voice wins today.\nsay the thing kindly.'
+    )
+    expect(repeatsRecent(zodiac2, [asRecent(zodiac, 'threads')], '2027-02-07', 'threads')).toBe(
+      'similar_text'
+    )
+  })
+
+  it('two regular posts that open with the same "year before" sentence are a repeat (fixed facts only between series)', () => {
+    const line = 'the version of you that counts is not the one from the year before.'
+    const saju = regular(
+      'r-0110',
+      '2027-01-10',
+      'saju',
+      'Earth-Ox day: slow wins.',
+      `${line}\nearth over earth today: finish, do not start.\nclose one loop before dinner.`
+    )
+    const tarot = regular(
+      'r-0112',
+      '2027-01-12',
+      'tarot',
+      'Judgement: the card of the second look.',
+      `${line}\njudgement asks for one honest look back, then a step forward.\nwhich step is first?`
+    )
+    expect(repeatsRecent(tarot, [asRecent(saju, 'threads')], '2027-01-12', 'threads')).toBe(
+      'similar_text'
+    )
+  })
+
+  it('inside the series family the exact same hook two days later is a repeat', () => {
+    const hook = 'Your Goat year starts with one small yes.'
+    const y = seriesDraft(
+      's-0205',
+      '2027-02-05',
+      hook,
+      "snake-year people (1965, 1977, 1989, 2001): in 2027 your fire feeds the year's earth.\nyou give more than you get, so pace yourself.\nthe goat year began at ipchun, wed feb 3."
+    )
+    const w = seriesDraft(
+      's-0207b',
+      '2027-02-07',
+      hook,
+      'horse-year people (1966, 1978, 1990, 2002): tue feb 9 is your easy day for the favor you put off.\nkeep sat feb 13 light: do fewer things, well.\nput the ask on tuesday.'
+    )
+    expect(y.series).toBe('y2027')
+    expect(w.series).toBe('week12')
+    expect(repeatsRecent(w, [asRecent(y, 'threads')], '2027-02-07', 'threads')).toBe('similar_text')
+    // 후크만 다르면(틀 단어 Jaccard 도 낮으면) 통과.
+    const w2 = { ...w, hook: 'Horse-year people: Tuesday is for the favor.' }
+    expect(repeatsRecent(w2, [asRecent(y, 'threads')], '2027-02-07', 'threads')).toBeNull()
   })
 })
