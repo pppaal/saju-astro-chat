@@ -95,9 +95,9 @@ const RATE_LIMIT_PER_MIN = 6
 const RETRY_TIMEOUT_MS = 150_000
 /**
  * 요청 시작부터 쓸 수 있는 시간(ms) — maxDuration(300초)보다 조금 짧게 잡아 저장할 틈을 남긴다.
- * 다시 쓰기는 남은 시간 안에서만 하고, 남은 시간이 RETRY_MIN_MS 보다 짧으면 다시 쓰지 않고
- * 첫 초안을 걸린 필드만 템플릿으로 바꿔 저장한다(함수가 다시 쓰기 도중 죽어 15분 정리를
- * 기다리게 하지 않는다).
+ * 다시 쓰기는 남은 시간 안에서만 하고(그때 abort), 남은 시간이 RETRY_MIN_MS 보다 짧으면 다시 쓰지
+ * 않고 첫 초안을 걸린 필드만 템플릿으로 바꿔 저장한다(함수가 다시 쓰기 도중 죽어 15분 정리를
+ * 기다리게 하지 않는다). 그 첫 초안이 JSON 이 아니면 저장하지 않고 실패 + 환불한다.
  */
 const REQUEST_BUDGET_MS = 280_000
 const RETRY_MIN_MS = 30_000
@@ -298,12 +298,26 @@ async function handler(req: NextRequest, context: ApiContext): Promise<Response>
       if (left < RETRY_MIN_MS) {
         // 다시 쓸 시간이 없다 — 첫 초안을 그대로 판정해 걸린 필드만 템플릿으로 저장한다.
         const asIs = judgeYearReportDraft(draft, checkCtx, { final: true })
+        if (asIs.kind !== 'store' || asIs.format === 'template') {
+          // 첫 초안이 JSON 이 아니다 — 글 전체가 템플릿인 리포트를 새로 만들지 않는다. 다시 쓰기
+          // 호출이 실패한 것과 같게 실패 + 환불(이 시간 조건이 생기기 전과 같은 결과).
+          logger.warn('[year-report] no time left to rewrite a non-JSON draft — failing', {
+            reportId: rid,
+            leftMs: left,
+          })
+          return null
+        }
         logger.warn('[year-report] no time left to rewrite — storing the checked draft', {
           reportId: rid,
           leftMs: left,
         })
-        return asIs.kind === 'store' ? asIs : null
+        return asIs
       }
+      // 다시 쓰기는 남은 시간 안에서 끝나야 한다. timeoutMs 는 정책 바닥(year.report 90초)으로 올려지고
+      // 상태 코드 재시도는 새 타임아웃을 받으므로, 남은 시간에 abort 하는 신호로 직접 묶는다.
+      const budget = Math.min(RETRY_TIMEOUT_MS, left)
+      const deadline = new AbortController()
+      const timer = setTimeout(() => deadline.abort(), budget)
       try {
         const r = await callClaude({
           feature: 'year.report',
@@ -315,7 +329,8 @@ async function handler(req: NextRequest, context: ApiContext): Promise<Response>
           ],
           userPrompt: instruction,
           maxTokens: 8000,
-          timeoutMs: Math.min(RETRY_TIMEOUT_MS, left),
+          timeoutMs: budget,
+          abortSignal: deadline.signal,
           retryOnTransportError: false,
         })
         if (r.stopReason === 'max_tokens') return null
@@ -331,9 +346,12 @@ async function handler(req: NextRequest, context: ApiContext): Promise<Response>
       } catch (err) {
         logger.warn('[year-report] rewrite failed', {
           reportId: rid,
+          timedOut: deadline.signal.aborted,
           err: err instanceof Error ? err.message : String(err),
         })
         return null
+      } finally {
+        clearTimeout(timer)
       }
     }
 

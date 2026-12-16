@@ -972,6 +972,21 @@ describe('POST /api/year-report', () => {
     expect(wallet.refunds).toEqual([])
   })
 
+  it('no time left and the first draft is not JSON → no template-only report: failed and refunded once (no rewrite call)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-20T15:00:00Z'))
+    llm.text = 'Here is your 2027 in plain prose, not JSON.'
+    llm.advanceMs = 255_000
+    const res = await POST(req(body(), 'k-late-prose'))
+    const rec = rows.find((r) => r.id === res.headers.get('X-Year-Report-Id'))!
+    expect(retryLlm).not.toHaveBeenCalled()
+    expect(rec).toMatchObject({ status: 'failed', failReason: 'facts_check_failed' })
+    expect(wallet.consumes).toEqual([PRICE])
+    expect(wallet.refunds).toEqual([`year-report:${rec.id}`])
+    expect(wallet.balance).toBe(PRICE * 4)
+    expect(released.some((k) => k.includes('k-late-prose'))).toBe(true)
+  })
+
   it('a rewrite gets only the time that is left (never past the function budget)', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-20T15:00:00Z'))
@@ -979,8 +994,42 @@ describe('POST /api/year-report', () => {
     llm.advanceMs = 200_000
     await POST(req(body(), 'k-mid'))
     expect(retryLlm).toHaveBeenCalledTimes(1)
-    const opts = (retryLlm.mock.calls[0] as unknown[])[0] as { timeoutMs: number }
+    const opts = (retryLlm.mock.calls[0] as unknown[])[0] as {
+      timeoutMs: number
+      abortSignal?: AbortSignal
+    }
     expect(opts.timeoutMs).toBeLessThanOrEqual(80_000)
     expect(opts.timeoutMs).toBeGreaterThanOrEqual(30_000)
+    // timeoutMs 는 정책 바닥(90초)으로 올려질 수 있다 — 실제 마감은 이 신호다.
+    expect(opts.abortSignal).toBeInstanceOf(AbortSignal)
+  })
+
+  it('a rewrite still running when the time left runs out is cut off there (below the 90 s policy floor) → failed and refunded once', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    vi.setSystemTime(new Date('2026-12-20T15:00:00Z'))
+    llm.text = MANY_BAD
+    llm.advanceMs = 240_000 // 280초 예산 중 40초 남았다
+    const seen: { calledAt?: number; abortedAt?: number } = {}
+    retryLlm.mockImplementation(
+      ((o: { abortSignal?: AbortSignal }) =>
+        new Promise((_resolve, reject) => {
+          seen.calledAt = Date.now()
+          o.abortSignal?.addEventListener('abort', () => {
+            seen.abortedAt = Date.now()
+            reject(new Error('The operation was aborted'))
+          })
+        })) as any
+    )
+    const pending = POST(req(body(), 'k-cut'))
+    await vi.advanceTimersByTimeAsync(39_999)
+    expect(retryLlm).toHaveBeenCalledTimes(1)
+    expect(seen.abortedAt).toBeUndefined()
+    await vi.advanceTimersByTimeAsync(1)
+    const res = await pending
+    expect(seen.abortedAt! - seen.calledAt!).toBe(40_000)
+    const rec = rows.find((r) => r.id === res.headers.get('X-Year-Report-Id'))!
+    expect(rec).toMatchObject({ status: 'failed', failReason: 'facts_check_failed' })
+    expect(wallet.consumes).toEqual([PRICE])
+    expect(wallet.refunds).toEqual([`year-report:${rec.id}`])
   })
 })

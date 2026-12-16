@@ -53,8 +53,11 @@ status: living
 - `markGenerating` 이 false 를 돌려주면 던진 것과 같이 다뤄 1회 환불한다.
 - 정리 크론(`settleStaleYearReports`)은 15분 넘은 pending 행도 원장을 보고, 차감이 있으면 1회 환불한다
   (`stale_pending`). 원장을 못 읽으면 다음 정리로 미룬다.
-- 다시 쓰기(rewrite)는 요청 예산(280초)에서 남은 시간만 쓴다. 30초도 안 남으면 다시 쓰지 않고 첫 글을
-  필드별 템플릿으로 고쳐 저장한다(함수가 300초에 죽어 환불이 15분 밀리는 일을 막는다).
+- 다시 쓰기(rewrite)는 요청 예산(280초)에서 남은 시간만 쓴다 — 남은 시간에 abort 하는 신호로 묶는다
+  (`timeoutMs` 는 정책 바닥 90초로 올려지고 상태 코드 재시도는 새 타임아웃을 받기 때문). 끊기면 다시 쓰기
+  실패와 같다(1회 환불). 30초도 안 남으면 다시 쓰지 않고 첫 글을 필드별 템플릿으로 고쳐 저장한다(함수가
+  300초에 죽어 환불이 15분 밀리는 일을 막는다). 단 첫 글이 JSON 이 아니면 저장하지 않고 1회 환불한다
+  (시간 조건 때문에 전부 템플릿인 리포트가 새로 생기지 않게).
 - 두 탭 이중 과금 막이(부분 유니크 인덱스 `YearReport_active_input_key`)는 `schema.prisma` 에 없어
   `prisma db push` 로 만든 DB 엔 빠진다. `scripts/prisma-schema-verify.js` 가 테이블이 있으면 `pg_indexes`
   로 먼저 보고, 없을 때만 `lock_timeout` 5초 · `statement_timeout` 60초를 건 한 트랜잭션으로 만든다(있을 때
