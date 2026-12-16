@@ -3,8 +3,9 @@
 Owner decisions this runbook implements: social runs on **Claude API credit only, at most
 $200/month** (spent on quality, never burned, never exceeded); **no new paid image/video
 model** (visuals are rendered by our own code: the satori card route and ffmpeg; Claude
-only writes words and structure, never people, faces, real persons or brands); **Threads 4
-posts/day, Instagram 2 posts/day** by default (was 8 / 3; the env vars below still raise it);
+only writes words and structure, never people, faces, real persons or brands); **Threads 6
+posts/day, Instagram 3 posts/day** by default (owner decision 2026-12: spend more of the unused
+credit on Threads and Instagram — §15; Instagram never more than 3);
 **comment auto-replies on**; social is **English-only, US-first**. The content day is the
 America/New_York calendar day (`src/lib/social/dayKey.ts`).
 
@@ -17,35 +18,43 @@ Build contract and design notes live with the code:
 Unset variables fall back to the defaults below. Values already set in Vercel override
 them, so check the project's env first (the publish limits in particular may be pinned).
 
-| Variable                        | Default when unset           | Recommended for production | What it does / kill switch                                                                |
-| ------------------------------- | ---------------------------- | -------------------------- | ----------------------------------------------------------------------------------------- |
-| `SOCIAL_AUTO_PUBLISH`           | empty (manual only)          | `en`                       | Empty stops all automatic posting. `en` posts the English drafts.                         |
-| `SOCIAL_THREADS_DAILY_LIMIT`    | 4                            | 4 (or unset)               | Threads posts per ET day, 1–10.                                                           |
-| `SOCIAL_IG_DAILY_LIMIT`         | 2                            | 2 (or unset)               | Instagram posts per ET day, 1–10.                                                         |
-| `SOCIAL_LLM`                    | on                           | unset                      | **Master kill switch**: `off` ⇒ no social Claude call at all.                             |
-| `SOCIAL_LLM_MONTHLY_BUDGET_USD` | 200                          | 200                        | Monthly cap, clamped to 0–200. `0` = off. Lean at 85 %, off at 100 %.                     |
-| `SOCIAL_DRAFT_CANDIDATES`       | 3                            | unset                      | Best-of-N per slot, 1–3. `1` = no judge call.                                             |
-| `SOCIAL_DRAFT_ANGLES`           | 2                            | unset                      | `1` = back to 6 drafts/day (angle A only).                                                |
-| `SOCIAL_TEMPLATE_FALLBACK`      | off                          | unset                      | When the budget mode is off: `on` ⇒ deterministic template copy, otherwise skip the slot. |
-| `SOCIAL_AUTO_REPLY`             | off                          | `on`                       | Required for any comment reply. Unset = replies stop.                                     |
-| `SOCIAL_REPLY_DAILY_LIMIT`      | 40                           | 40                         | Replies per ET day, 0–100. Lean mode caps it at 10.                                       |
-| `SOCIAL_CRISIS_ALERT`           | on                           | unset                      | Crisis-comment push to the admins' devices (§10). `off` ⇒ no push, no crisis-only scan.   |
-| `SOCIAL_AUTO_HIDE`              | shadow (record only)         | `on` after ~2 weeks (§11)  | Scam/impersonation comments (§11). `shadow` lists them, `on` hides, `off` ⇒ no check.     |
-| `SOCIAL_AUTO_HIDE_DAILY_LIMIT`  | 50                           | unset                      | Hides (or shadow records) per ET day (both platforms), 0–100. `0` ⇒ none.                 |
-| `SOCIAL_SELF_LINK_REPLY`        | on                           | unset (2-week test, §12)   | One free-page link reply on our first Threads post of the ET day. `off` ⇒ none.           |
-| `SOCIAL_LEARNING`               | on                           | unset                      | `off` ⇒ no weekly learning call and no playbook in draft prompts.                         |
-| `SOCIAL_IG_CAROUSELS`           | on (1/day)                   | unset                      | `off`/`0` ⇒ no carousel slides; `n` ⇒ 0–3 per day.                                        |
-| `SOCIAL_KINETIC_REELS`          | on (1/day, needs Blob token) | unset                      | `off`/`0` ⇒ no kinetic reels; `n` ⇒ 0–2 per day.                                          |
-| `BLOB_READ_WRITE_TOKEN`         | —                            | set                        | Needed to store rendered reels. Without it no reel is rendered.                           |
-| `ANTHROPIC_API_KEY`             | —                            | set                        | Without it every social Claude call is skipped (mode off).                                |
-| `SOCIAL_AGENT`                  | on                           | unset                      | Admin chat agent at `/admin/agent`. `off` ⇒ chat disabled; pause/direction buttons work.  |
-| `SOCIAL_AGENT_DAILY_USD`        | 5                            | unset                      | Agent cap per UTC day in full mode, 0–20 (lean: `SOCIAL_AGENT_LEAN_DAILY_USD`, 2, 0–5).   |
-| `SOCIAL_AGENT_MONTHLY_USD`      | 50                           | unset                      | Agent cap per month, 0–200, inside the $200 social budget. See [AGENT.md](./AGENT.md).    |
-| `SOCIAL_AGENT_HELPERS`          | on                           | unset                      | Agent drafting helpers (comment options, creator DM). `off` ⇒ both refuse.                |
-| `SOCIAL_AGENT_HELPERS_PER_DAY`  | 20                           | unset                      | Drafting-helper calls per ET day, 0–50 (Redis counter; unreadable ⇒ refused).             |
-| `THREADS_USER_ID`               | —                            | set                        | Needed for the daily Threads account snapshot (followers, link clicks).                   |
-| `SOCIAL_IG_HANDLE`              | empty                        | the public IG handle       | Printed under the domain on 9:16 story share images (§14). Built into the page: redeploy. |
-| `CRON_SECRET`                   | —                            | set                        | Every cron route rejects requests without it.                                             |
+| Variable                        | Default when unset           | Recommended for production | What it does / kill switch                                                                     |
+| ------------------------------- | ---------------------------- | -------------------------- | ---------------------------------------------------------------------------------------------- |
+| `SOCIAL_AUTO_PUBLISH`           | empty (manual only)          | `en`                       | Empty stops all automatic posting. `en` posts the English drafts.                              |
+| `SOCIAL_THREADS_DAILY_LIMIT`    | 6                            | unset                      | Threads posts per ET day, 1–10. `4` = the old pace.                                            |
+| `SOCIAL_IG_DAILY_LIMIT`         | 3                            | unset                      | Instagram posts per ET day, 1–3 (owner rule; a larger value is clamped to 3 with a warning).   |
+| `SOCIAL_REPEAT_GUARD`           | on                           | unset                      | Threads no-repeat guard (§15). `off` ⇒ no guard.                                               |
+| `SOCIAL_LLM`                    | on                           | unset                      | **Master kill switch**: `off` ⇒ no social Claude call at all.                                  |
+| `SOCIAL_LLM_MONTHLY_BUDGET_USD` | 200                          | 200                        | Monthly cap, clamped to 0–200. `0` = off. Lean at 85 %, off at 100 %.                          |
+| `SOCIAL_DRAFT_CANDIDATES`       | 3 (4 on boost days)          | unset                      | A **ceiling** 1–4. `3` ⇒ never the 4th "deep" candidate, `1` = no judge call.                  |
+| `SOCIAL_BOOST`                  | auto                         | unset                      | Spend governor (§15). `off` ⇒ never boost (pre-2026-12 behavior), `on` ⇒ boost above the line. |
+| `SOCIAL_BOOST_TARGET_USD`       | 155                          | unset                      | Governor's monthly target, clamped to ≤ 160 and ≤ 80 % of the budget.                          |
+| `SOCIAL_KIND_CAP_DRAFT_USD` …   | 115 / 45 / 12 / 30 / 5       | unset                      | Monthly cap per kind (draft / judge / visual / reply / learn). Can only be lowered.            |
+| `SOCIAL_DEEP_CANDIDATE`         | on                           | unset                      | 4th "deep" plain-words candidate on boost days. `off` ⇒ never.                                 |
+| `SOCIAL_JUDGE_V2`               | on                           | unset                      | Judge rubric v2 (§15). `off` ⇒ the v1 judge prompt.                                            |
+| `SOCIAL_SERIES`                 | on                           | unset                      | Daily series slot (2027 Fire Goat countdown, then 12-animal week ahead). `off` ⇒ none.         |
+| `SOCIAL_TOPIC_PLAN`             | on                           | unset                      | Topic plan from learning, used on half of the days. `off` ⇒ ignored.                           |
+| `SOCIAL_DRAFT_ANGLES`           | 2                            | unset                      | `1` = back to 6 drafts/day (angle A only).                                                     |
+| `SOCIAL_TEMPLATE_FALLBACK`      | off                          | unset                      | When the budget mode is off: `on` ⇒ deterministic template copy, otherwise skip the slot.      |
+| `SOCIAL_AUTO_REPLY`             | off                          | `on`                       | Required for any comment reply. Unset = replies stop.                                          |
+| `SOCIAL_REPLY_DAILY_LIMIT`      | 40                           | 40                         | Replies per ET day, 0–100. Lean mode caps it at 10.                                            |
+| `SOCIAL_CRISIS_ALERT`           | on                           | unset                      | Crisis-comment push to the admins' devices (§10). `off` ⇒ no push, no crisis-only scan.        |
+| `SOCIAL_AUTO_HIDE`              | shadow (record only)         | `on` after ~2 weeks (§11)  | Scam/impersonation comments (§11). `shadow` lists them, `on` hides, `off` ⇒ no check.          |
+| `SOCIAL_AUTO_HIDE_DAILY_LIMIT`  | 50                           | unset                      | Hides (or shadow records) per ET day (both platforms), 0–100. `0` ⇒ none.                      |
+| `SOCIAL_SELF_LINK_REPLY`        | on                           | unset (2-week test, §12)   | One free-page link reply on our first Threads post of the ET day. `off` ⇒ none.                |
+| `SOCIAL_LEARNING`               | on                           | unset                      | `off` ⇒ no learning call (Monday, and Thursday while boosting) and no playbook in prompts.     |
+| `SOCIAL_IG_CAROUSELS`           | on (2/day)                   | unset                      | `off`/`0` ⇒ no carousel slides; `n` ⇒ 0–3 per day. `1` = the old pace.                         |
+| `SOCIAL_KINETIC_REELS`          | on (1/day, needs Blob token) | unset                      | `off`/`0` ⇒ no kinetic reels; `n` ⇒ 0–2 per day.                                               |
+| `BLOB_READ_WRITE_TOKEN`         | —                            | set                        | Needed to store rendered reels. Without it no reel is rendered.                                |
+| `ANTHROPIC_API_KEY`             | —                            | set                        | Without it every social Claude call is skipped (mode off).                                     |
+| `SOCIAL_AGENT`                  | on                           | unset                      | Admin chat agent at `/admin/agent`. `off` ⇒ chat disabled; pause/direction buttons work.       |
+| `SOCIAL_AGENT_DAILY_USD`        | 5                            | unset                      | Agent cap per UTC day in full mode, 0–20 (lean: `SOCIAL_AGENT_LEAN_DAILY_USD`, 2, 0–5).        |
+| `SOCIAL_AGENT_MONTHLY_USD`      | 50                           | unset                      | Agent cap per month, 0–200, inside the $200 social budget. See [AGENT.md](./AGENT.md).         |
+| `SOCIAL_AGENT_HELPERS`          | on                           | unset                      | Agent drafting helpers (comment options, creator DM). `off` ⇒ both refuse.                     |
+| `SOCIAL_AGENT_HELPERS_PER_DAY`  | 20                           | unset                      | Drafting-helper calls per ET day, 0–50 (Redis counter; unreadable ⇒ refused).                  |
+| `THREADS_USER_ID`               | —                            | set                        | Needed for the daily Threads account snapshot (followers, link clicks).                        |
+| `SOCIAL_IG_HANDLE`              | empty                        | the public IG handle       | Printed under the domain on 9:16 story share images (§14). Built into the page: redeploy.      |
+| `CRON_SECRET`                   | —                            | set                        | Every cron route rejects requests without it.                                                  |
 
 Unchanged meaning: `SOCIAL_VIDEO` (legacy Ken Burns reels, opt-in), `THREADS_*`, `IG_*`.
 
@@ -103,18 +112,24 @@ platform; nothing else breaks. Hiding scam comments (§11) uses the same two sco
 
 ## 3. How to stop things
 
-| To stop…                     | Do this                                                     |
-| ---------------------------- | ----------------------------------------------------------- |
-| All Claude spend for social  | `SOCIAL_LLM=off` (or `SOCIAL_LLM_MONTHLY_BUDGET_USD=0`)     |
-| All automatic posting        | `SOCIAL_AUTO_PUBLISH=` (empty)                              |
-| Comment replies              | unset `SOCIAL_AUTO_REPLY` (or `SOCIAL_REPLY_DAILY_LIMIT=0`) |
-| Crisis-comment admin push    | `SOCIAL_CRISIS_ALERT=off` (the flag list still shows them)  |
-| Scam-comment auto-hide       | unset `SOCIAL_AUTO_HIDE` (back to shadow) or set it `off`   |
-| Threads self-link reply      | `SOCIAL_SELF_LINK_REPLY=off` (or pause Threads)             |
-| Weekly learning + playbook   | `SOCIAL_LEARNING=off`                                       |
-| Carousels / kinetic reels    | `SOCIAL_IG_CAROUSELS=off` / `SOCIAL_KINETIC_REELS=off`      |
-| Best-of-N / the second angle | `SOCIAL_DRAFT_CANDIDATES=1` / `SOCIAL_DRAFT_ANGLES=1`       |
-| The admin chat agent         | `SOCIAL_AGENT=off`                                          |
+| To stop…                     | Do this                                                                                   |
+| ---------------------------- | ----------------------------------------------------------------------------------------- |
+| All Claude spend for social  | `SOCIAL_LLM=off` (or `SOCIAL_LLM_MONTHLY_BUDGET_USD=0`)                                   |
+| All automatic posting        | `SOCIAL_AUTO_PUBLISH=` (empty)                                                            |
+| Comment replies              | unset `SOCIAL_AUTO_REPLY` (or `SOCIAL_REPLY_DAILY_LIMIT=0`)                               |
+| Crisis-comment admin push    | `SOCIAL_CRISIS_ALERT=off` (the flag list still shows them)                                |
+| Scam-comment auto-hide       | unset `SOCIAL_AUTO_HIDE` (back to shadow) or set it `off`                                 |
+| Threads self-link reply      | `SOCIAL_SELF_LINK_REPLY=off` (or pause Threads)                                           |
+| Weekly learning + playbook   | `SOCIAL_LEARNING=off`                                                                     |
+| Carousels / kinetic reels    | `SOCIAL_IG_CAROUSELS=off` / `SOCIAL_KINETIC_REELS=off`                                    |
+| Best-of-N / the second angle | `SOCIAL_DRAFT_CANDIDATES=1` / `SOCIAL_DRAFT_ANGLES=1`                                     |
+| The admin chat agent         | `SOCIAL_AGENT=off`                                                                        |
+| All spend-up boosts (§15)    | `SOCIAL_BOOST=off` (deep candidate, high-effort judge, medium replies, Thursday learning) |
+| One spend kind               | `SOCIAL_KIND_CAP_<KIND>_USD=<lower value>`                                                |
+| Series slot / deep candidate | `SOCIAL_SERIES=off` / `SOCIAL_DEEP_CANDIDATE=off`                                         |
+| Judge v2 / repeat guard      | `SOCIAL_JUDGE_V2=off` / `SOCIAL_REPEAT_GUARD=off`                                         |
+| Topic plan from learning     | `SOCIAL_TOPIC_PLAN=off`                                                                   |
+| Back to the old post pace    | `SOCIAL_THREADS_DAILY_LIMIT=4`, `SOCIAL_IG_DAILY_LIMIT=2`, `SOCIAL_IG_CAROUSELS=1`        |
 
 Env changes apply on the next request after Vercel redeploys or picks up the new values.
 
@@ -154,14 +169,20 @@ its route's internal deadline, before `maxDuration`.
 When the Redis ledger cannot be read or written, the mode is `off`. There is no per-instance
 memory ledger: it would restart at $0 on every cold start and the month cap would not hold.
 
-The remaining headroom under $200 is slack, not a target. Expected spend is about
-$3–5/day; an admin "force regenerate" costs one more draft + judge round (about $2–3.5).
+Since 2026-12 the owner wants more of the unused credit spent on Threads and Instagram, so a
+**spend governor** (§15) uses part of the headroom while keeping the month near $155 and under
+the lean line ($170): about $140–160/month in full mode (about $4.6/day on a boost day). Every
+kind also has its own monthly cap (draft $115, judge $45, visual $12, reply $30, learn $5, agent
+$50); a reservation past a cap is refused with `kind_cap` and rolled back. An admin "force
+regenerate" costs one more draft + judge round (about $3.6 while boosting, ~$2.2 otherwise).
 
 ## 5. Reading the spend
 
 - **Admin → Social** (`/admin/social`): the status panel shows the month spend bar with the
-  mode badge, today's spend vs pace, spend per kind (drafts, judge, visuals, replies,
-  learning, agent), today's publish progress, replies, flagged comments and the current playbook.
+  mode badge, today's spend vs pace, spend per kind with each kind's monthly cap (drafts, judge,
+  visuals, replies, learning, agent), the governor line (⚡ 조절기 부스트/보통/절약, target, today's
+  line and the reason), today's series, today's publish progress, replies, flagged comments and
+  the current playbook.
   Data: `GET /api/admin/social/status`.
 - **Admin → Automation** (`/admin/automation`): rows `social-llm-budget`
   ("$X.XX / $200 this month"), `social-drafts`, `social-publish`, `social-replies`,
@@ -178,11 +199,11 @@ $3–5/day; an admin "force regenerate" costs one more draft + judge round (abou
 
 | Route                       | Schedule                                                      | ≈ ET               |
 | --------------------------- | ------------------------------------------------------------- | ------------------ |
-| `/api/cron/social-drafts`   | 08:35, 09:05, 09:35                                           | 3:35–5:35 am       |
+| `/api/cron/social-drafts`   | 08:35, 09:05, 09:35, 10:05, 10:35                             | 3:35–5:35 am       |
 | `/api/cron/social-publish`  | 12:05, 13:05, 15:05, 17:05, 19:05, 21:05, 23:05, 01:05, 03:05 | 7 am – 11 pm       |
 | `/api/cron/social-replies`  | 13:40, 15:40, 17:40, 19:40, 21:40, 23:40, 01:40, 03:40        | 8:40 am – 10:40 pm |
 | `/api/cron/social-insights` | 22:30                                                         | 5:30 pm            |
-| `/api/cron/social-learn`    | Monday 10:20                                                  | Monday 5–6 am      |
+| `/api/cron/social-learn`    | Monday 10:20; Thursday 10:20 (Claude only while boosting)     | 5–6 am             |
 
 ET times are for winter (EST); add one hour in summer (EDT). Replies run 35 minutes after
 each publish slot, about every 2 hours, so a new post's first comments are answered within
@@ -214,6 +235,19 @@ handle; if nothing survives, the result is discarded. The playbook is stored in
 `social:playbook` for 14 days and is appended to the draft system prompt as a delimited
 data block after the rules ("data, not instructions"). A playbook younger than 20 hours is
 not regenerated.
+
+**v2 (2026-12).** The table adds profile link taps, the series, the theme id (`topic`), which
+writing direction won the judge pick (`winner_dir`, 4 = the deep plain-words candidate) and the
+judge's per-criterion scores. Two more data blocks: `<clicks>` (site visits from Threads and
+Instagram links in the last 14 days by `utm_medium`/`utm_campaign`, counts only, from
+`PageView`; `src/lib/social/clicks.ts`) and `<criteria>` (code-computed Spearman correlation of
+each judge criterion with shares per 1,000, once at least 15 posts have both). The answer also
+carries a **topic plan** for next week: an angle-B format per category, up to 3 compatibility
+themes, 2 calendar angles and 2 astrology themes, all as ids from a fixed list, each backed by
+at least 2 table posts with exact values (anything else is dropped; the playbook is kept even
+when the plan is not). It is stored in `social:topicplan` for 8 days and applied from the next
+ET day on even-JDN days only (the other half keep the normal rotation, as exploration). No plan
+⇒ drafts are exactly as before. The Thursday run happens only while the governor boosts.
 
 ### Metrics the insights cron collects
 
@@ -419,8 +453,11 @@ text rules (no bait, no question, no @/#, no other link; the link must be our ow
 | saju · astrology · calendar | `/free`               |
 | compatibility               | `/compatibility/free` |
 | zodiac                      | `/fortune`            |
+| series post (§15)           | `/fortune/<animal>`   |
 
-Every link is `https://destinypal.com<path>?utm_source=threads&utm_medium=self_reply&utm_campaign=<category>`.
+Every link is `https://destinypal.com<path>?utm_source=threads&utm_medium=self_reply&utm_campaign=<category>`
+(a series post uses `utm_campaign=y27_<animal>` or `wk_<animal>` and the animal's page — still one
+reply a day; the series post is the day's first Threads post).
 Example: "Today's free tarot pull is here: https://destinypal.com/tarot/daily?utm_source=…".
 
 - At most 1 per day (Redis `social:selflink:day:{date}`) and 1 per post
@@ -505,3 +542,102 @@ daily-rotating anonymous visitor hash is unchanged.
   another page that needs no login. It appears when they open the login panel (the login button,
   or a buy/feature that needs login) and again when they tap "Continue with Google" inside the
   app, before anything goes to Google.
+
+## 15. Spend-up (2026-12): more Threads and Instagram reach
+
+Owner decision (2026-12): there is a lot of unused API credit, so spend more of it on Threads
+and Instagram. The extra spend goes only to things that can plausibly grow reach, saves, profile
+visits and link clicks, and stays inside the same guard: every new call goes through
+`callSocialClaude` (master kill switch `SOCIAL_LLM=off`), a per-kind monthly cap and the $200
+ledger. No new image or video model (visuals stay code-rendered), English only, US time zones,
+no money-code or price change.
+
+### What changed
+
+| Change                         | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Turn it off                                               |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| Threads 4 → 6 posts/day        | Uses drafts that were already paid for (13 a day, about half were never posted). A **no-repeat guard** (`repeatGuard.ts`) skips a draft whose hook + first line shares ≥ 50 % of its content words (or its first three words) with one of our Threads posts in the last 7 ET days, or whose subject (`cardName`) went out on Threads in the last 3 days; a third saju/calendar/zodiac post of the day goes behind every other draft. Skipped ids are logged, never text. Fewer posts beat repeated posts: when every candidate repeats, the slot posts nothing.                                                                                                                                             | `SOCIAL_THREADS_DAILY_LIMIT=4`, `SOCIAL_REPEAT_GUARD=off` |
+| Instagram 2 → 3 posts/day      | One reel + two carousels at 15/19/23 UTC (no catch-up slot any more). The code clamps `SOCIAL_IG_DAILY_LIMIT` to 3 and warns when asked for more.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `SOCIAL_IG_DAILY_LIMIT=2`, `SOCIAL_IG_CAROUSELS=1`        |
+| Daily series slot (13th draft) | **2027 Fire Goat countdown** Dec 26 – Feb 7: one birth-year animal a day, "the 2027 Goat year (丁未) for your animal" from the same relation table as `/fortune`, with two fixed days: Ipchun (Saju new year, Wed Feb 3 8:46 pm ET) and Seollal (Korean Lunar New Year, Feb 7 — the engine's Korean lunar date; China's is Feb 6). Outside it (and Dec 17–25 as a warm-up): **12-animal week ahead** from `computeZodiacDaily` over the next 7 days; Mondays cover all 12 animals as an Instagram carousel. It is the first Threads post of the day (12 UTC), so the daily self-link reply points to `/fortune/<animal>` with `utm_campaign=y27_<animal>` / `wk_<animal>`. Never animal-pair compatibility. | `SOCIAL_SERIES=off`                                       |
+| 4th "deep" candidate           | On boost days each slot gets a 4th candidate at high effort, written in plain everyday words for someone who has never heard of Saju or tarot, with one concrete takeaway — never asking to send, save, share or tag. The judge records which direction won (`winnerDirection`, 4 = deep).                                                                                                                                                                                                                                                                                                                                                                                                                  | `SOCIAL_DEEP_CANDIDATE=off` or `SOCIAL_BOOST=off`         |
+| Judge v2                       | Per-platform scores: stop power 0–2, plain words 0–2, send-worthy without asking 0–2, save-worthy without asking 0–1, reply pull 0–1, engine detail 0–1, tone + tags 0–1. The existing hard zeros plus "near-duplicate of a recent line" (a `<recent>` block with our last 7 days of hooks). Candidate order is shuffled with a seed (slot + date) and mapped back in code; the code checks the winner is the top score and falls back to the v1 answer shape. High effort on boost days.                                                                                                                                                                                                                   | `SOCIAL_JUDGE_V2=off`; `SOCIAL_BOOST=off` (medium)        |
+| Learning v2                    | §7: clicks, saves, profile taps, judge criteria, and a validated topic plan. Monday as before; Thursday only while boosting.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | `SOCIAL_TOPIC_PLAN=off`; `SOCIAL_LEARNING=off`            |
+| Replies on our own posts       | No new public behavior. When the owner sets `SOCIAL_AUTO_REPLY=on`, a boost day classifies at medium effort (better crisis/safety classification and voice) instead of low. Still only under our own posts; crisis comments are never hidden; no DMs, no keyword search, no comments elsewhere.                                                                                                                                                                                                                                                                                                                                                                                                             | `SOCIAL_AUTO_REPLY` unset; `SOCIAL_BOOST=off`             |
+| Spend governor + kind caps     | Below.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | `SOCIAL_BOOST=off`; `SOCIAL_KIND_CAP_*_USD`               |
+
+### Spend governor (`getSocialBoost`, `src/lib/social/spend.ts`)
+
+Read once per drafts run, per replies run and by the Thursday learning run (never per call).
+
+- **Boost (stage 0)** — full mode **and** this month's spend before today (UTC) ≤ target ×
+  (day − 1) / days in month + $3 **and** the admin agent spent ≤ 0.5 × pace today **and** today's
+  spend + $6 (the worst-case reservations one boosted drafts run holds at once) ≤ 2 × pace (the
+  daily lean line). Boost = the deep candidate, the high-effort judge, medium-effort replies and
+  the Thursday learning run. A normal boost day stays under the today rule through all five
+  drafts runs, so the crons do not switch it off by themselves.
+- **Normal (stage 1)** — otherwise: 3 candidates, judge v2 at medium, replies at low, learning
+  on Mondays.
+- **Saving (stage 2)** — month spend before today > 0.825 × budget × (day − 1) / days (the $165
+  line for $200): regular slots get 2 candidates (the series slot keeps 3; the judge still runs).
+- `SOCIAL_BOOST=on` boosts even above the target line (modes, caps and stage 2 still apply);
+  `off` never boosts. Lean and off modes never boost.
+- Target `SOCIAL_BOOST_TARGET_USD` (default 155, clamped to ≤ 160 and ≤ 80 % of the budget).
+
+### Projected spend
+
+From the simulation of the cron schedule (real limits, slots, candidate counts, governor and
+caps from the code; per-call costs from measured averages; "stress" = thinking doubled), for a
+31-day month in full mode with replies on at ~10 Claude calls a day and light agent use:
+
+| Scenario                                             | Before (main)      | After                                    |
+| ---------------------------------------------------- | ------------------ | ---------------------------------------- |
+| Central                                              | $84                | **$143** (boost every day; $4.6–4.8/day) |
+| Replies off (owner does not turn them on)            | $77                | $130                                     |
+| Replies ~20 calls/day                                | $90                | $156                                     |
+| Thinking doubled                                     | $133               | $160 (governor boosts ~1 day in 5)       |
+| Thinking doubled + agent at its $50 cap              | $173 (lean 2 days) | $165 (stage 2 most days)                 |
+| Thinking doubled + agent at its cap + replies 20/day | $178 (lean 3 days) | $172 (lean on the last day)              |
+
+By kind (central): draft $87, judge $31, visual $5, reply $13, learn $1.3, agent $6 — all well
+under the kind caps. Highest day $4.7; the highest the day ledger gets with open reservations
+is $9.5 (lean line $12.90). Posts: 6 Threads + 3 Instagram + 1 self-link reply a day, far
+under Meta's publishing limits (Threads 250 posts / 24 h, Instagram 25+ API posts / 24 h).
+
+### Timing
+
+A boosted slot needs about 110–160 s (deep candidate + high-effort judge), so it starts only with
+≥ 150 s left before the call deadline, and high-effort calls need a 90 s window. The drafts cron
+therefore runs five times (08:35 – 10:35 UTC, all before the first publish at 12:05); a boosted
+run fills about 4 slots and leaves the rest to the next run, and the last run (≥ 10:30 UTC) fills
+whatever is left at normal settings instead of waiting. Runs are locked and idempotent: an extra
+run with nothing missing costs $0. Cron entries: 34 (Pro limit 40).
+
+### Owner actions
+
+1. Set `SOCIAL_AUTO_REPLY=on` in Vercel if you want replies (the reply items above cost $0 without it).
+2. Check Vercel for old pinned values — `SOCIAL_THREADS_DAILY_LIMIT=4`, `SOCIAL_IG_DAILY_LIMIT=2`,
+   `SOCIAL_IG_CAROUSELS=1`, `SOCIAL_DRAFT_CANDIDATES=3` — and remove them; otherwise the new
+   defaults do nothing (`SOCIAL_DRAFT_CANDIDATES=3` also blocks the deep candidate).
+3. Instagram keys (`IG_USER_ID`, `IG_ACCESS_TOKEN`) and `BLOB_READ_WRITE_TOKEN` must be set for
+   the carousels and the reel.
+4. The paid counselor uses the same Anthropic API key. Make sure the Anthropic Console monthly
+   spend limit leaves room: social ~$160 at most plus paid answers (or give social its own key).
+5. Leave `SOCIAL_LLM_MONTHLY_BUDGET_USD` unset (200).
+
+### Checkpoints
+
+- **Day 7** — per-kind spend on `/admin/social` vs the table above. If deep or judge calls cost
+  more than 1.5× the estimate, lower `SOCIAL_BOOST_TARGET_USD` or set `SOCIAL_DEEP_CANDIDATE=off`.
+  Check slot time (`[social/generate] slot` logs) and how often the judge was skipped (< 10 %).
+- **Day 14** — Threads: go back to 4 a day if median views per post fell > 30 % and total
+  Threads views per day did not rise ≥ 15 %. Instagram: go back to 2 if followers fall over the
+  14 days, or reach per post fell > 35 % with no gain in total reach. Series: turn it off if the
+  validator rejects > 50 % of series candidates for 3 days, or on any brand-rule complaint.
+- **Day 21** — deep candidate: turn it off if it wins < 20 % of judgments and its winners' median
+  shares per 1,000 is not above the others'. The `<criteria>` line shows whether the judge's
+  "send-worthy" and "plain words" scores track real shares.
+- **After Feb 7** — series retrospective (`y27_*` clicks in `/admin/visitors`, shares per 1,000 vs
+  regular zodiac posts). Keep or stop the week-ahead rotation.
+
+All effect estimates are guesses (the named sources are correlations, vendor data or platform
+statements). Decide on cost, failure rates and how the posts read, not on claimed lift.

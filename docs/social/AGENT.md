@@ -7,7 +7,7 @@ instructions, usually in Korean ("오늘 상태 알려줘", "궁합 글 2개 더
 functions through typed tools and answers in the owner's language.
 
 Scheduled posting does not depend on the agent. The crons keep posting on their own
-(by default Threads 4 / Instagram 2 per US day, see [GROWTH_MONTH.md](./GROWTH_MONTH.md)). The agent only
+(by default Threads 6 / Instagram 3 per US day, see [GROWTH_MONTH.md](./GROWTH_MONTH.md)). The agent only
 inspects things and adjusts them. The **pause switch works without the LLM** (plain buttons and
 plain routes), so it still works when the agent is off, over budget, or Claude is down.
 
@@ -219,6 +219,15 @@ Rough per-turn cost, with the tools and system prompt cached for 1 hour:
 Expected use (about 14 turns/day) is about $32/month for the agent plus about $11/month of extra
 drafts under `draft`/`judge`. The caps bound the worst case. The estimates come from the spec;
 re-measure them from the `usage` the API returns once the agent is live.
+
+Since the 2026-12 spend-up ([GROWTH_MONTH.md §15](./GROWTH_MONTH.md#15-spend-up-2026-12-more-threads-and-instagram-reach)),
+an extra draft made on a **boost day** also gets the 4th "deep" plain-words candidate and the
+high-effort judge: about $0.29 per extra draft instead of ~$0.18 ("궁합 글 2개 더 써줘" ≈ $0.63).
+Heavy agent use counts toward the spend governor: the agent spending more than half a day's pace
+($3.2) in a UTC day turns the boosts off for the rest of that day, so the drafting crons cannot
+push the day toward the lean line. `draft` and `judge` spend also has its own monthly cap ($115 /
+$45). `get_spend` shows spend by kind; `/admin/social` also shows each kind's cap and the
+governor line.
 
 ## 7. Stop everything (runbook)
 
