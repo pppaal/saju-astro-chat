@@ -156,6 +156,22 @@
     {
       "path": "/api/cron/indexnow",
       "schedule": "30 22 * * *"
+    },
+    {
+      "path": "/api/cron/year-report-settle",
+      "schedule": "50 0 * * *"
+    },
+    {
+      "path": "/api/cron/year-report-settle",
+      "schedule": "50 6 * * *"
+    },
+    {
+      "path": "/api/cron/year-report-settle",
+      "schedule": "50 12 * * *"
+    },
+    {
+      "path": "/api/cron/year-report-settle",
+      "schedule": "50 18 * * *"
     }
   ],
   "headers": [

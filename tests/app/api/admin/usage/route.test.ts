@@ -86,6 +86,9 @@ function setupHappyPath() {
       { route: 'tarot/followup', type: 'CONSUME', amount: -41n },
       { route: '/api/tarot/interpret-stream', type: 'REFUND', amount: 3n },
       { route: null, type: 'CONSUME', amount: -2n },
+      // 신년 리포트 — 차감은 'year-report', 환급은 '/api/year-report' → 사주.
+      { route: 'year-report', type: 'CONSUME', amount: -50n },
+      { route: '/api/year-report', type: 'REFUND', amount: 25n },
     ] as any)
 }
 
@@ -220,7 +223,7 @@ describe('GET /api/admin/usage', () => {
     it('reports consumed credits per service from the ledger, net of service-failure refunds', async () => {
       const data = (await (await GET(createRequest())).json()).data
       expect(data.creditsByService).toEqual({
-        saju: { consumed: 1812, refunded: 7, net: 1805 },
+        saju: { consumed: 1862, refunded: 32, net: 1830 },
         compat: { consumed: 345, refunded: 3, net: 342 },
         tarot: { consumed: 176, refunded: 3, net: 173 },
         other: { consumed: 2, refunded: 0, net: 2 },

@@ -87,6 +87,8 @@ const ALLOWLIST = new Set([
   'src/app/api/cron/social-insights/route.ts',
   'src/app/api/cron/social-publish/route.ts',
   'src/app/api/cron/indexnow/route.ts',
+  // Year-report settle: refunds attempts whose function died mid-generation.
+  'src/app/api/cron/year-report-settle/route.ts',
 
   // Public share viewer: public by design (SECURITY_AUDIT_REPORT "public
   // share/[id]"), rate-limited manually.

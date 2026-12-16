@@ -1,0 +1,1586 @@
+{
+  "about": "Synthetic person A (not a real person). now = 2027-01-20T17:00:00Z. cross = buildCrossTimeline(buildYearReportFacts(...)) without waves; facts = the subset buildYearCalendar reads.",
+  "facts": {
+    "saju": {
+      "pillars": [
+        { "key": "year", "stem": "甲", "branch": "戌", "alt": null },
+        { "key": "month", "stem": "丁", "branch": "卯", "alt": null },
+        { "key": "day", "stem": "丁", "branch": "酉", "alt": null },
+        { "key": "time", "stem": "丁", "branch": "未", "alt": null }
+      ]
+    },
+    "year": { "next": { "stem": "戊", "branch": "申" } }
+  },
+  "cross": {
+    "version": 1,
+    "datesTz": "America/Chicago",
+    "targetYear": 2027,
+    "window": { "from": "2027-01-01", "toExclusive": "2028-02-05" },
+    "asOf": "2027-01-20",
+    "clocks": {
+      "ipchun": { "utc": "2027-02-04T01:46:00Z", "date": "2027-02-03", "time": "19:46" },
+      "nextIpchun": { "utc": "2028-02-04T07:31:00Z", "date": "2028-02-04", "time": "01:31" },
+      "lunarNewYearUs": "2027-02-06",
+      "seollal": "2027-02-07",
+      "birthday": "2027-03-12",
+      "solarReturn": { "utc": "2027-03-12T20:17:35Z", "date": "2027-03-12", "time": "14:17" },
+      "flags": {
+        "lnyNewMoonIsEclipse": true,
+        "eclipseInYearPillarMonth": ["2027-07-18", "2027-08-02"]
+      }
+    },
+    "seasons": [
+      {
+        "key": "threshold",
+        "from": "2027-01-01",
+        "to": "2027-02-02",
+        "months": [],
+        "sunFrom": null,
+        "sunTo": "15° Aquarius",
+        "skyIds": ["tr:Pluto|sextile|Venus"],
+        "background": null,
+        "meetingIds": []
+      },
+      {
+        "key": "spring",
+        "from": "2027-02-03",
+        "to": "2027-05-04",
+        "months": [1, 2, 3],
+        "sunFrom": "15° Aquarius",
+        "sunTo": "15° Taurus",
+        "skyIds": [
+          "tr:Saturn|trine|Ascendant",
+          "tr:Neptune|conjunction|Venus",
+          "tr:Uranus|square|Mars"
+        ],
+        "background": { "kind": "mercuryRx", "ref": "mercuryRx:2027-02-09" },
+        "meetingIds": ["cv1", "cv2"]
+      },
+      {
+        "key": "summer",
+        "from": "2027-05-05",
+        "to": "2027-08-06",
+        "months": [4, 5, 6],
+        "sunFrom": "15° Taurus",
+        "sunTo": "15° Leo",
+        "skyIds": [
+          "tr:Jupiter|trine|MC",
+          "tr:Jupiter|opposition|Mercury#2",
+          "ecl:2027-08-02:Ascendant"
+        ],
+        "background": { "kind": "mercuryRx", "ref": "mercuryRx:2027-06-10" },
+        "meetingIds": ["cv3", "cv4"]
+      },
+      {
+        "key": "autumn",
+        "from": "2027-08-07",
+        "to": "2027-11-06",
+        "months": [7, 8, 9],
+        "sunFrom": "15° Leo",
+        "sunTo": "15° Scorpio",
+        "skyIds": [
+          "tr:Jupiter|opposition|Saturn",
+          "tr:Jupiter|opposition|Mars",
+          "tr:Neptune|conjunction|Venus"
+        ],
+        "background": { "kind": "mercuryRx", "ref": "mercuryRx:2027-10-07" },
+        "meetingIds": ["cv5", "dv1"]
+      },
+      {
+        "key": "winter",
+        "from": "2027-11-07",
+        "to": "2028-02-03",
+        "months": [10, 11, 12],
+        "sunFrom": "15° Scorpio",
+        "sunTo": "15° Aquarius",
+        "skyIds": [
+          "tr:Jupiter|opposition|Sun",
+          "tr:Pluto|sextile|Venus",
+          "tr:True Node|sextile|Venus"
+        ],
+        "background": { "kind": "mercuryRx", "ref": "mercuryRx:2028-01-24" },
+        "meetingIds": ["dv2", "dv3"]
+      }
+    ],
+    "saju": {
+      "year": {
+        "stem": "丁",
+        "branch": "未",
+        "previous": { "stem": "丙", "branch": "午" },
+        "tenGods": { "outer": "companion", "inner": "eatingGod" },
+        "flavorAreas": { "outer": "you", "inner": "making" },
+        "touches": [
+          {
+            "area": "home",
+            "pillar": "year",
+            "kind": "지지형",
+            "texture": "rubs",
+            "luckChar": "未",
+            "natalChar": "戌"
+          },
+          {
+            "area": "home",
+            "pillar": "year",
+            "kind": "지지파",
+            "texture": "rubs",
+            "luckChar": "未",
+            "natalChar": "戌"
+          },
+          {
+            "area": "work",
+            "pillar": "month",
+            "kind": "반합",
+            "texture": "pullsTogether",
+            "luckChar": "未",
+            "natalChar": "卯",
+            "extra": { "element": "목", "missing": "亥", "trio": ["亥", "卯", "未"] }
+          }
+        ],
+        "elementRoles": { "stem": "rival", "branch": "helpful" }
+      },
+      "months": [
+        {
+          "n": 1,
+          "stem": "壬",
+          "branch": "寅",
+          "from": "2027-02-03",
+          "to": "2027-03-04",
+          "sunFrom": "15° Aquarius",
+          "sunTo": "15° Pisces",
+          "tenGods": { "outer": "directOfficer", "inner": "directResource" },
+          "touches": [
+            {
+              "area": "work",
+              "pillar": "month",
+              "kind": "천간합",
+              "texture": "pullsTogether",
+              "luckChar": "壬",
+              "natalChar": "丁",
+              "extra": { "element": "목" }
+            },
+            {
+              "area": "you",
+              "pillar": "dayStem",
+              "kind": "천간합",
+              "texture": "pullsTogether",
+              "luckChar": "壬",
+              "natalChar": "丁",
+              "extra": { "element": "목" }
+            },
+            {
+              "area": "people",
+              "pillar": "dayBranch",
+              "kind": "원진",
+              "texture": "rubs",
+              "luckChar": "寅",
+              "natalChar": "酉"
+            },
+            {
+              "area": "making",
+              "pillar": "hour",
+              "kind": "천간합",
+              "texture": "pullsTogether",
+              "luckChar": "壬",
+              "natalChar": "丁",
+              "extra": { "element": "목" }
+            }
+          ],
+          "friction": 1,
+          "cooperative": 3
+        },
+        {
+          "n": 2,
+          "stem": "癸",
+          "branch": "卯",
+          "from": "2027-03-05",
+          "to": "2027-04-03",
+          "sunFrom": "15° Pisces",
+          "sunTo": "15° Aries",
+          "tenGods": { "outer": "sevenKillings", "inner": "indirectResource" },
+          "touches": [
+            {
+              "area": "home",
+              "pillar": "year",
+              "kind": "지지육합",
+              "texture": "pullsTogether",
+              "luckChar": "卯",
+              "natalChar": "戌"
+            },
+            {
+              "area": "work",
+              "pillar": "month",
+              "kind": "천간충",
+              "texture": "rubs",
+              "luckChar": "癸",
+              "natalChar": "丁"
+            },
+            {
+              "area": "you",
+              "pillar": "dayStem",
+              "kind": "천간충",
+              "texture": "rubs",
+              "luckChar": "癸",
+              "natalChar": "丁"
+            },
+            {
+              "area": "people",
+              "pillar": "dayBranch",
+              "kind": "지지충",
+              "texture": "rubs",
+              "luckChar": "卯",
+              "natalChar": "酉"
+            },
+            {
+              "area": "making",
+              "pillar": "hour",
+              "kind": "천간충",
+              "texture": "rubs",
+              "luckChar": "癸",
+              "natalChar": "丁"
+            },
+            {
+              "area": "making",
+              "pillar": "hour",
+              "kind": "반합",
+              "texture": "pullsTogether",
+              "luckChar": "卯",
+              "natalChar": "未",
+              "extra": { "element": "목", "missing": "亥", "trio": ["亥", "卯", "未"] }
+            }
+          ],
+          "friction": 4,
+          "cooperative": 2
+        },
+        {
+          "n": 3,
+          "stem": "甲",
+          "branch": "辰",
+          "from": "2027-04-04",
+          "to": "2027-05-04",
+          "sunFrom": "15° Aries",
+          "sunTo": "15° Taurus",
+          "tenGods": { "outer": "directResource", "inner": "hurtingOfficer" },
+          "touches": [
+            {
+              "area": "home",
+              "pillar": "year",
+              "kind": "지지충",
+              "texture": "rubs",
+              "luckChar": "辰",
+              "natalChar": "戌"
+            },
+            {
+              "area": "work",
+              "pillar": "month",
+              "kind": "지지해",
+              "texture": "rubs",
+              "luckChar": "辰",
+              "natalChar": "卯"
+            },
+            {
+              "area": "people",
+              "pillar": "dayBranch",
+              "kind": "지지육합",
+              "texture": "pullsTogether",
+              "luckChar": "辰",
+              "natalChar": "酉"
+            },
+            {
+              "area": "people",
+              "pillar": "dayBranch",
+              "kind": "공망",
+              "texture": "lighter",
+              "luckChar": "辰",
+              "natalChar": "辰巳"
+            }
+          ],
+          "friction": 2,
+          "cooperative": 1
+        },
+        {
+          "n": 4,
+          "stem": "乙",
+          "branch": "巳",
+          "from": "2027-05-05",
+          "to": "2027-06-04",
+          "sunFrom": "15° Taurus",
+          "sunTo": "15° Gemini",
+          "tenGods": { "outer": "indirectResource", "inner": "robWealth" },
+          "touches": [
+            {
+              "area": "home",
+              "pillar": "year",
+              "kind": "원진",
+              "texture": "rubs",
+              "luckChar": "巳",
+              "natalChar": "戌"
+            },
+            {
+              "area": "people",
+              "pillar": "dayBranch",
+              "kind": "반합",
+              "texture": "pullsTogether",
+              "luckChar": "巳",
+              "natalChar": "酉",
+              "extra": { "element": "금", "missing": "丑", "trio": ["巳", "酉", "丑"] }
+            },
+            {
+              "area": "people",
+              "pillar": "dayBranch",
+              "kind": "공망",
+              "texture": "lighter",
+              "luckChar": "巳",
+              "natalChar": "辰巳"
+            }
+          ],
+          "friction": 1,
+          "cooperative": 1
+        },
+        {
+          "n": 5,
+          "stem": "丙",
+          "branch": "午",
+          "from": "2027-06-05",
+          "to": "2027-07-06",
+          "sunFrom": "15° Gemini",
+          "sunTo": "15° Cancer",
+          "tenGods": { "outer": "robWealth", "inner": "companion" },
+          "touches": [
+            {
+              "area": "home",
+              "pillar": "year",
+              "kind": "반합",
+              "texture": "pullsTogether",
+              "luckChar": "午",
+              "natalChar": "戌",
+              "extra": { "element": "화", "missing": "寅", "trio": ["寅", "午", "戌"] }
+            },
+            {
+              "area": "work",
+              "pillar": "month",
+              "kind": "지지파",
+              "texture": "rubs",
+              "luckChar": "午",
+              "natalChar": "卯"
+            },
+            {
+              "area": "making",
+              "pillar": "hour",
+              "kind": "지지육합",
+              "texture": "pullsTogether",
+              "luckChar": "午",
+              "natalChar": "未"
+            }
+          ],
+          "friction": 1,
+          "cooperative": 2
+        },
+        {
+          "n": 6,
+          "stem": "丁",
+          "branch": "未",
+          "from": "2027-07-07",
+          "to": "2027-08-06",
+          "sunFrom": "15° Cancer",
+          "sunTo": "15° Leo",
+          "tenGods": { "outer": "companion", "inner": "eatingGod" },
+          "touches": [
+            {
+              "area": "home",
+              "pillar": "year",
+              "kind": "지지형",
+              "texture": "rubs",
+              "luckChar": "未",
+              "natalChar": "戌"
+            },
+            {
+              "area": "home",
+              "pillar": "year",
+              "kind": "지지파",
+              "texture": "rubs",
+              "luckChar": "未",
+              "natalChar": "戌"
+            },
+            {
+              "area": "work",
+              "pillar": "month",
+              "kind": "반합",
+              "texture": "pullsTogether",
+              "luckChar": "未",
+              "natalChar": "卯",
+              "extra": { "element": "목", "missing": "亥", "trio": ["亥", "卯", "未"] }
+            }
+          ],
+          "friction": 2,
+          "cooperative": 1
+        },
+        {
+          "n": 7,
+          "stem": "戊",
+          "branch": "申",
+          "from": "2027-08-07",
+          "to": "2027-09-06",
+          "sunFrom": "15° Leo",
+          "sunTo": "15° Virgo",
+          "tenGods": { "outer": "hurtingOfficer", "inner": "directWealth" },
+          "touches": [
+            {
+              "area": "work",
+              "pillar": "month",
+              "kind": "원진",
+              "texture": "rubs",
+              "luckChar": "申",
+              "natalChar": "卯"
+            }
+          ],
+          "friction": 1,
+          "cooperative": 0
+        },
+        {
+          "n": 8,
+          "stem": "己",
+          "branch": "酉",
+          "from": "2027-09-07",
+          "to": "2027-10-07",
+          "sunFrom": "15° Virgo",
+          "sunTo": "15° Libra",
+          "tenGods": { "outer": "eatingGod", "inner": "indirectWealth" },
+          "touches": [
+            {
+              "area": "home",
+              "pillar": "year",
+              "kind": "천간합",
+              "texture": "pullsTogether",
+              "luckChar": "己",
+              "natalChar": "甲",
+              "extra": { "element": "토" }
+            },
+            {
+              "area": "home",
+              "pillar": "year",
+              "kind": "지지해",
+              "texture": "rubs",
+              "luckChar": "酉",
+              "natalChar": "戌"
+            },
+            {
+              "area": "work",
+              "pillar": "month",
+              "kind": "지지충",
+              "texture": "rubs",
+              "luckChar": "酉",
+              "natalChar": "卯"
+            },
+            {
+              "area": "people",
+              "pillar": "dayBranch",
+              "kind": "지지형",
+              "texture": "rubs",
+              "luckChar": "酉",
+              "natalChar": "酉"
+            }
+          ],
+          "friction": 3,
+          "cooperative": 1
+        },
+        {
+          "n": 9,
+          "stem": "庚",
+          "branch": "戌",
+          "from": "2027-10-08",
+          "to": "2027-11-06",
+          "sunFrom": "15° Libra",
+          "sunTo": "15° Scorpio",
+          "tenGods": { "outer": "directWealth", "inner": "hurtingOfficer" },
+          "touches": [
+            {
+              "area": "home",
+              "pillar": "year",
+              "kind": "천간충",
+              "texture": "rubs",
+              "luckChar": "庚",
+              "natalChar": "甲"
+            },
+            {
+              "area": "work",
+              "pillar": "month",
+              "kind": "지지육합",
+              "texture": "pullsTogether",
+              "luckChar": "戌",
+              "natalChar": "卯"
+            },
+            {
+              "area": "people",
+              "pillar": "dayBranch",
+              "kind": "지지해",
+              "texture": "rubs",
+              "luckChar": "戌",
+              "natalChar": "酉"
+            },
+            {
+              "area": "making",
+              "pillar": "hour",
+              "kind": "지지형",
+              "texture": "rubs",
+              "luckChar": "戌",
+              "natalChar": "未"
+            },
+            {
+              "area": "making",
+              "pillar": "hour",
+              "kind": "지지파",
+              "texture": "rubs",
+              "luckChar": "戌",
+              "natalChar": "未"
+            }
+          ],
+          "friction": 4,
+          "cooperative": 1
+        },
+        {
+          "n": 10,
+          "stem": "辛",
+          "branch": "亥",
+          "from": "2027-11-07",
+          "to": "2027-12-06",
+          "sunFrom": "15° Scorpio",
+          "sunTo": "15° Sagittarius",
+          "tenGods": { "outer": "indirectWealth", "inner": "directOfficer" },
+          "touches": [
+            {
+              "area": "work",
+              "pillar": "month",
+              "kind": "지지삼합",
+              "texture": "pullsTogether",
+              "luckChar": "亥",
+              "natalChar": "卯",
+              "extra": { "element": "목", "trio": ["亥", "卯", "未"] }
+            },
+            {
+              "area": "making",
+              "pillar": "hour",
+              "kind": "지지삼합",
+              "texture": "pullsTogether",
+              "luckChar": "亥",
+              "natalChar": "未",
+              "extra": { "element": "목", "trio": ["亥", "卯", "未"] }
+            }
+          ],
+          "friction": 0,
+          "cooperative": 2
+        },
+        {
+          "n": 11,
+          "stem": "壬",
+          "branch": "子",
+          "from": "2027-12-07",
+          "to": "2028-01-04",
+          "sunFrom": "15° Sagittarius",
+          "sunTo": "15° Capricorn",
+          "tenGods": { "outer": "directOfficer", "inner": "sevenKillings" },
+          "touches": [
+            {
+              "area": "work",
+              "pillar": "month",
+              "kind": "천간합",
+              "texture": "pullsTogether",
+              "luckChar": "壬",
+              "natalChar": "丁",
+              "extra": { "element": "목" }
+            },
+            {
+              "area": "work",
+              "pillar": "month",
+              "kind": "지지형",
+              "texture": "rubs",
+              "luckChar": "子",
+              "natalChar": "卯"
+            },
+            {
+              "area": "you",
+              "pillar": "dayStem",
+              "kind": "천간합",
+              "texture": "pullsTogether",
+              "luckChar": "壬",
+              "natalChar": "丁",
+              "extra": { "element": "목" }
+            },
+            {
+              "area": "people",
+              "pillar": "dayBranch",
+              "kind": "지지파",
+              "texture": "rubs",
+              "luckChar": "子",
+              "natalChar": "酉"
+            },
+            {
+              "area": "making",
+              "pillar": "hour",
+              "kind": "천간합",
+              "texture": "pullsTogether",
+              "luckChar": "壬",
+              "natalChar": "丁",
+              "extra": { "element": "목" }
+            },
+            {
+              "area": "making",
+              "pillar": "hour",
+              "kind": "지지해",
+              "texture": "rubs",
+              "luckChar": "子",
+              "natalChar": "未"
+            },
+            {
+              "area": "making",
+              "pillar": "hour",
+              "kind": "원진",
+              "texture": "rubs",
+              "luckChar": "子",
+              "natalChar": "未"
+            }
+          ],
+          "friction": 4,
+          "cooperative": 3
+        },
+        {
+          "n": 12,
+          "stem": "癸",
+          "branch": "丑",
+          "from": "2028-01-05",
+          "to": "2028-02-03",
+          "sunFrom": "15° Capricorn",
+          "sunTo": "15° Aquarius",
+          "tenGods": { "outer": "sevenKillings", "inner": "eatingGod" },
+          "touches": [
+            {
+              "area": "home",
+              "pillar": "year",
+              "kind": "지지형",
+              "texture": "rubs",
+              "luckChar": "丑",
+              "natalChar": "戌"
+            },
+            {
+              "area": "work",
+              "pillar": "month",
+              "kind": "천간충",
+              "texture": "rubs",
+              "luckChar": "癸",
+              "natalChar": "丁"
+            },
+            {
+              "area": "you",
+              "pillar": "dayStem",
+              "kind": "천간충",
+              "texture": "rubs",
+              "luckChar": "癸",
+              "natalChar": "丁"
+            },
+            {
+              "area": "people",
+              "pillar": "dayBranch",
+              "kind": "반합",
+              "texture": "pullsTogether",
+              "luckChar": "丑",
+              "natalChar": "酉",
+              "extra": { "element": "금", "missing": "巳", "trio": ["巳", "酉", "丑"] }
+            },
+            {
+              "area": "making",
+              "pillar": "hour",
+              "kind": "천간충",
+              "texture": "rubs",
+              "luckChar": "癸",
+              "natalChar": "丁"
+            },
+            {
+              "area": "making",
+              "pillar": "hour",
+              "kind": "지지충",
+              "texture": "rubs",
+              "luckChar": "丑",
+              "natalChar": "未"
+            }
+          ],
+          "friction": 5,
+          "cooperative": 1
+        }
+      ],
+      "decade": {
+        "ageFrom": 32,
+        "ageTo": 41,
+        "stem": "癸",
+        "branch": "亥",
+        "touches": [
+          {
+            "area": "work",
+            "pillar": "month",
+            "kind": "천간충",
+            "texture": "rubs",
+            "luckChar": "癸",
+            "natalChar": "丁"
+          },
+          {
+            "area": "you",
+            "pillar": "dayStem",
+            "kind": "천간충",
+            "texture": "rubs",
+            "luckChar": "癸",
+            "natalChar": "丁"
+          },
+          {
+            "area": "making",
+            "pillar": "hour",
+            "kind": "천간충",
+            "texture": "rubs",
+            "luckChar": "癸",
+            "natalChar": "丁"
+          },
+          {
+            "area": "work",
+            "pillar": "month",
+            "kind": "지지삼합",
+            "texture": "pullsTogether",
+            "luckChar": "亥",
+            "natalChar": "卯",
+            "extra": { "element": "목", "trio": ["亥", "卯", "未"] }
+          },
+          {
+            "area": "making",
+            "pillar": "hour",
+            "kind": "지지삼합",
+            "texture": "pullsTogether",
+            "luckChar": "亥",
+            "natalChar": "未",
+            "extra": { "element": "목", "trio": ["亥", "卯", "未"] }
+          }
+        ]
+      },
+      "decadeAlt": null
+    },
+    "sky": {
+      "profection": [
+        {
+          "from": "2027-01-01",
+          "to": "2027-03-11",
+          "age": 32,
+          "house": 9,
+          "sign": "Aries",
+          "lord": "Mars",
+          "area": "making"
+        },
+        {
+          "from": "2027-03-12",
+          "to": "2028-02-04",
+          "age": 33,
+          "house": 10,
+          "sign": "Taurus",
+          "lord": "Venus",
+          "area": "work"
+        }
+      ],
+      "slowHouses": [
+        {
+          "body": "Jupiter",
+          "from": "2027-01-01",
+          "to": "2027-07-24",
+          "sign": "Leo",
+          "house": 1,
+          "area": "you"
+        },
+        {
+          "body": "Jupiter",
+          "from": "2027-07-25",
+          "to": "2028-02-04",
+          "sign": "Virgo",
+          "house": 2,
+          "area": "work"
+        },
+        {
+          "body": "Saturn",
+          "from": "2027-01-01",
+          "to": "2028-02-04",
+          "sign": "Aries",
+          "house": 9,
+          "area": "making"
+        }
+      ],
+      "events": [
+        {
+          "id": "tr:Pluto|sextile|Venus",
+          "kind": "transit",
+          "body": "Pluto",
+          "aspect": "sextile",
+          "target": "Venus",
+          "area": "people",
+          "texture": "flowing",
+          "from": "2027-01-01",
+          "to": "2028-02-04",
+          "exacts": [
+            { "date": "2027-01-30", "around": true, "retro": false, "past": false },
+            { "date": "2027-08-28", "around": true, "retro": true, "past": false },
+            { "date": "2027-12-04", "around": true, "retro": false, "past": false }
+          ],
+          "top": false,
+          "lordOfYear": true,
+          "approx": false,
+          "weight": 6
+        },
+        {
+          "id": "tr:Saturn|trine|Ascendant",
+          "kind": "transit",
+          "body": "Saturn",
+          "aspect": "trine",
+          "target": "Ascendant",
+          "area": "you",
+          "texture": "flowing",
+          "from": "2027-01-03",
+          "to": "2027-03-12",
+          "exacts": [{ "date": "2027-02-13", "around": false, "retro": false, "past": false }],
+          "top": true,
+          "lordOfYear": false,
+          "approx": false,
+          "weight": 18
+        },
+        {
+          "id": "ecl:2027-02-20:Mars",
+          "kind": "eclipse",
+          "body": "penumbral lunar eclipse",
+          "aspect": "opposition",
+          "target": "Mars",
+          "area": "you",
+          "texture": "eclipse",
+          "from": "2027-02-20",
+          "to": "2027-02-20",
+          "exacts": [{ "date": "2027-02-20", "around": false, "retro": false, "past": false }],
+          "top": false,
+          "lordOfYear": true,
+          "approx": false,
+          "weight": 5
+        },
+        {
+          "id": "tr:Neptune|conjunction|Venus",
+          "kind": "transit",
+          "body": "Neptune",
+          "aspect": "conjunction",
+          "target": "Venus",
+          "area": "people",
+          "texture": "fusion",
+          "from": "2027-01-30",
+          "to": "2028-02-04",
+          "exacts": [
+            { "date": "2027-04-26", "around": true, "retro": false, "past": false },
+            { "date": "2027-09-26", "around": true, "retro": true, "past": false }
+          ],
+          "top": true,
+          "lordOfYear": true,
+          "approx": false,
+          "weight": 12
+        },
+        {
+          "id": "tr:Uranus|square|Mars",
+          "kind": "transit",
+          "body": "Uranus",
+          "aspect": "square",
+          "target": "Mars",
+          "area": "you",
+          "texture": "tense",
+          "from": "2027-01-01",
+          "to": "2027-06-21",
+          "exacts": [{ "date": "2027-04-30", "around": true, "retro": false, "past": false }],
+          "top": false,
+          "lordOfYear": false,
+          "approx": false,
+          "weight": 10
+        },
+        {
+          "id": "tr:Uranus|square|Saturn",
+          "kind": "transit",
+          "body": "Uranus",
+          "aspect": "square",
+          "target": "Saturn",
+          "area": "work",
+          "texture": "tense",
+          "from": "2027-03-12",
+          "to": "2027-07-09",
+          "exacts": [{ "date": "2027-05-16", "around": true, "retro": false, "past": false }],
+          "top": false,
+          "lordOfYear": false,
+          "approx": false,
+          "weight": 5
+        },
+        {
+          "id": "tr:Uranus|sextile|Venus",
+          "kind": "transit",
+          "body": "Uranus",
+          "aspect": "sextile",
+          "target": "Venus",
+          "area": "people",
+          "texture": "flowing",
+          "from": "2027-03-17",
+          "to": "2027-07-12",
+          "exacts": [{ "date": "2027-05-18", "around": true, "retro": false, "past": false }],
+          "top": false,
+          "lordOfYear": true,
+          "approx": false,
+          "weight": 6
+        },
+        {
+          "id": "tr:True Node|square|Jupiter",
+          "kind": "transit",
+          "body": "True Node",
+          "aspect": "square",
+          "target": "Jupiter",
+          "area": "making",
+          "texture": "tense",
+          "from": "2027-04-22",
+          "to": "2027-08-20",
+          "exacts": [{ "date": "2027-05-20", "around": false, "retro": false, "past": false }],
+          "top": false,
+          "lordOfYear": false,
+          "approx": false,
+          "weight": 3.75
+        },
+        {
+          "id": "tr:Saturn|sextile|Mercury",
+          "kind": "transit",
+          "body": "Saturn",
+          "aspect": "sextile",
+          "target": "Mercury",
+          "area": "making",
+          "texture": "flowing",
+          "from": "2027-05-15",
+          "to": "2027-11-14",
+          "exacts": [
+            { "date": "2027-06-14", "around": false, "retro": false, "past": false },
+            { "date": "2027-10-06", "around": false, "retro": true, "past": false }
+          ],
+          "top": false,
+          "lordOfYear": false,
+          "approx": false,
+          "weight": 6.75
+        },
+        {
+          "id": "tr:Jupiter|opposition|Mercury#2",
+          "kind": "transit",
+          "body": "Jupiter",
+          "aspect": "opposition",
+          "target": "Mercury",
+          "area": "making",
+          "texture": "tense",
+          "from": "2027-06-14",
+          "to": "2027-07-17",
+          "exacts": [{ "date": "2027-07-01", "around": false, "retro": false, "past": false }],
+          "top": false,
+          "lordOfYear": false,
+          "approx": false,
+          "weight": 9.375
+        },
+        {
+          "id": "tr:Jupiter|trine|MC",
+          "kind": "transit",
+          "body": "Jupiter",
+          "aspect": "trine",
+          "target": "MC",
+          "area": "work",
+          "texture": "flowing",
+          "from": "2027-07-09",
+          "to": "2027-08-07",
+          "exacts": [{ "date": "2027-07-24", "around": false, "retro": false, "past": false }],
+          "top": true,
+          "lordOfYear": false,
+          "approx": false,
+          "weight": 12.5
+        },
+        {
+          "id": "ecl:2027-08-02:Ascendant",
+          "kind": "eclipse",
+          "body": "total solar eclipse",
+          "aspect": "conjunction",
+          "target": "Ascendant",
+          "area": "you",
+          "texture": "eclipse",
+          "from": "2027-08-02",
+          "to": "2027-08-02",
+          "exacts": [{ "date": "2027-08-02", "around": false, "retro": false, "past": false }],
+          "top": false,
+          "lordOfYear": false,
+          "approx": false,
+          "weight": 7.5
+        },
+        {
+          "id": "tr:Jupiter|opposition|Mars",
+          "kind": "transit",
+          "body": "Jupiter",
+          "aspect": "opposition",
+          "target": "Mars",
+          "area": "you",
+          "texture": "tense",
+          "from": "2027-07-31",
+          "to": "2027-08-29",
+          "exacts": [{ "date": "2027-08-15", "around": false, "retro": false, "past": false }],
+          "top": true,
+          "lordOfYear": false,
+          "approx": false,
+          "weight": 12.5
+        },
+        {
+          "id": "ecl:2027-08-17:Mercury",
+          "kind": "eclipse",
+          "body": "penumbral lunar eclipse",
+          "aspect": "conjunction",
+          "target": "Mercury",
+          "area": "making",
+          "texture": "eclipse",
+          "from": "2027-08-17",
+          "to": "2027-08-17",
+          "exacts": [{ "date": "2027-08-17", "around": false, "retro": false, "past": false }],
+          "top": false,
+          "lordOfYear": false,
+          "approx": false,
+          "weight": 3.75
+        },
+        {
+          "id": "tr:Jupiter|opposition|Saturn",
+          "kind": "transit",
+          "body": "Jupiter",
+          "aspect": "opposition",
+          "target": "Saturn",
+          "area": "work",
+          "texture": "tense",
+          "from": "2027-08-05",
+          "to": "2027-09-02",
+          "exacts": [{ "date": "2027-08-19", "around": false, "retro": false, "past": false }],
+          "top": false,
+          "lordOfYear": false,
+          "approx": false,
+          "weight": 6.25
+        },
+        {
+          "id": "tr:True Node|opposition|Ascendant",
+          "kind": "transit",
+          "body": "True Node",
+          "aspect": "opposition",
+          "target": "Ascendant",
+          "area": "people",
+          "texture": "tense",
+          "from": "2027-05-20",
+          "to": "2027-10-16",
+          "exacts": [{ "date": "2027-08-20", "around": false, "retro": false, "past": false }],
+          "top": true,
+          "lordOfYear": false,
+          "approx": false,
+          "weight": 11.25
+        },
+        {
+          "id": "tr:Jupiter|sextile|Jupiter",
+          "kind": "transit",
+          "body": "Jupiter",
+          "aspect": "sextile",
+          "target": "Jupiter",
+          "area": "making",
+          "texture": "flowing",
+          "from": "2027-09-17",
+          "to": "2027-10-16",
+          "exacts": [{ "date": "2027-10-01", "around": false, "retro": false, "past": false }],
+          "top": false,
+          "lordOfYear": false,
+          "approx": false,
+          "weight": 3.75
+        },
+        {
+          "id": "tr:Jupiter|opposition|Sun",
+          "kind": "transit",
+          "body": "Jupiter",
+          "aspect": "opposition",
+          "target": "Sun",
+          "area": "you",
+          "texture": "tense",
+          "from": "2027-10-24",
+          "to": "2027-12-02",
+          "exacts": [{ "date": "2027-11-11", "around": false, "retro": false, "past": false }],
+          "top": true,
+          "lordOfYear": false,
+          "approx": false,
+          "weight": 18.75
+        },
+        {
+          "id": "tr:True Node|sextile|Venus",
+          "kind": "transit",
+          "body": "True Node",
+          "aspect": "sextile",
+          "target": "Venus",
+          "area": "people",
+          "texture": "flowing",
+          "from": "2027-10-16",
+          "to": "2028-02-01",
+          "exacts": [{ "date": "2027-11-14", "around": false, "retro": false, "past": false }],
+          "top": false,
+          "lordOfYear": true,
+          "approx": false,
+          "weight": 4.5
+        }
+      ],
+      "background": {
+        "mercuryRx": [
+          { "from": "2027-02-09", "to": "2027-03-03", "openEnd": false },
+          { "from": "2027-06-10", "to": "2027-07-04", "openEnd": false },
+          { "from": "2027-10-07", "to": "2027-10-28", "openEnd": false },
+          { "from": "2028-01-24", "to": "2028-02-04", "openEnd": true }
+        ],
+        "ingresses": [{ "body": "Jupiter", "sign": "Virgo", "date": "2027-07-25", "retro": false }],
+        "eclipses": [
+          {
+            "id": "ecl:2027-02-06",
+            "date": "2027-02-06",
+            "kind": "annular",
+            "type": "solar",
+            "sign": "Aquarius",
+            "degree": 17,
+            "wsHouse": 7,
+            "touchesNatal": false
+          },
+          {
+            "id": "ecl:2027-02-20",
+            "date": "2027-02-20",
+            "kind": "penumbral",
+            "type": "lunar",
+            "sign": "Virgo",
+            "degree": 1,
+            "wsHouse": 2,
+            "touchesNatal": true
+          },
+          {
+            "id": "ecl:2027-07-18",
+            "date": "2027-07-18",
+            "kind": "penumbral",
+            "type": "lunar",
+            "sign": "Capricorn",
+            "degree": 25,
+            "wsHouse": 6,
+            "touchesNatal": false
+          },
+          {
+            "id": "ecl:2027-08-02",
+            "date": "2027-08-02",
+            "kind": "total",
+            "type": "solar",
+            "sign": "Leo",
+            "degree": 9,
+            "wsHouse": 1,
+            "touchesNatal": true
+          },
+          {
+            "id": "ecl:2027-08-17",
+            "date": "2027-08-17",
+            "kind": "penumbral",
+            "type": "lunar",
+            "sign": "Aquarius",
+            "degree": 24,
+            "wsHouse": 7,
+            "touchesNatal": true
+          },
+          {
+            "id": "ecl:2028-01-11",
+            "date": "2028-01-11",
+            "kind": "partial",
+            "type": "lunar",
+            "sign": "Cancer",
+            "degree": 21,
+            "wsHouse": 12,
+            "touchesNatal": false
+          },
+          {
+            "id": "ecl:2028-01-26",
+            "date": "2028-01-26",
+            "kind": "annular",
+            "type": "solar",
+            "sign": "Aquarius",
+            "degree": 6,
+            "wsHouse": 7,
+            "touchesNatal": false
+          }
+        ]
+      }
+    },
+    "meetings": {
+      "convergences": [
+        {
+          "id": "cv1",
+          "area": "you",
+          "from": "2027-02-03",
+          "to": "2027-03-04",
+          "anchorDate": "2027-02-13",
+          "season": "spring",
+          "saju": {
+            "month": 1,
+            "touches": [
+              {
+                "area": "you",
+                "pillar": "dayStem",
+                "kind": "천간합",
+                "texture": "pullsTogether",
+                "luckChar": "壬",
+                "natalChar": "丁",
+                "extra": { "element": "목" }
+              }
+            ],
+            "texture": "pullsTogether"
+          },
+          "sky": { "eventId": "tr:Saturn|trine|Ascendant", "texture": "flowing" },
+          "sameTexture": true,
+          "score": 18
+        },
+        {
+          "id": "cv2",
+          "area": "people",
+          "from": "2027-04-04",
+          "to": "2027-05-04",
+          "anchorDate": "2027-04-26",
+          "season": "spring",
+          "saju": {
+            "month": 3,
+            "touches": [
+              {
+                "area": "people",
+                "pillar": "dayBranch",
+                "kind": "지지육합",
+                "texture": "pullsTogether",
+                "luckChar": "辰",
+                "natalChar": "酉"
+              }
+            ],
+            "texture": "pullsTogether"
+          },
+          "sky": { "eventId": "tr:Neptune|conjunction|Venus", "texture": "fusion" },
+          "sameTexture": null,
+          "score": 12
+        },
+        {
+          "id": "cv3",
+          "area": "making",
+          "from": "2027-06-14",
+          "to": "2027-07-06",
+          "anchorDate": "2027-07-01",
+          "season": "summer",
+          "saju": {
+            "month": 5,
+            "touches": [
+              {
+                "area": "making",
+                "pillar": "hour",
+                "kind": "지지육합",
+                "texture": "pullsTogether",
+                "luckChar": "午",
+                "natalChar": "未"
+              }
+            ],
+            "texture": "pullsTogether"
+          },
+          "sky": { "eventId": "tr:Jupiter|opposition|Mercury#2", "texture": "tense" },
+          "sameTexture": false,
+          "score": 9.375
+        },
+        {
+          "id": "cv4",
+          "area": "work",
+          "from": "2027-07-09",
+          "to": "2027-08-06",
+          "anchorDate": "2027-07-24",
+          "season": "summer",
+          "saju": {
+            "month": 6,
+            "touches": [
+              {
+                "area": "work",
+                "pillar": "month",
+                "kind": "반합",
+                "texture": "pullsTogether",
+                "luckChar": "未",
+                "natalChar": "卯",
+                "extra": { "element": "목", "missing": "亥", "trio": ["亥", "卯", "未"] }
+              }
+            ],
+            "texture": "pullsTogether"
+          },
+          "sky": { "eventId": "tr:Jupiter|trine|MC", "texture": "flowing" },
+          "sameTexture": true,
+          "score": 12.5
+        },
+        {
+          "id": "cv5",
+          "area": "work",
+          "from": "2027-08-07",
+          "to": "2027-09-02",
+          "anchorDate": "2027-08-19",
+          "season": "autumn",
+          "saju": {
+            "month": 7,
+            "touches": [
+              {
+                "area": "work",
+                "pillar": "month",
+                "kind": "원진",
+                "texture": "rubs",
+                "luckChar": "申",
+                "natalChar": "卯"
+              }
+            ],
+            "texture": "rubs"
+          },
+          "sky": { "eventId": "tr:Jupiter|opposition|Saturn", "texture": "tense" },
+          "sameTexture": true,
+          "score": 6.25
+        }
+      ],
+      "divergences": [
+        {
+          "id": "dv1",
+          "month": 9,
+          "from": "2027-10-08",
+          "to": "2027-11-06",
+          "season": "autumn",
+          "kind": "skyQuiet",
+          "sajuArea": "making",
+          "skyArea": null,
+          "skyEventId": null,
+          "strength": 5,
+          "rank": 3
+        },
+        {
+          "id": "dv2",
+          "month": 11,
+          "from": "2027-12-07",
+          "to": "2028-01-04",
+          "season": "winter",
+          "kind": "skyQuiet",
+          "sajuArea": "making",
+          "skyArea": null,
+          "skyEventId": null,
+          "strength": 7,
+          "rank": 1
+        },
+        {
+          "id": "dv3",
+          "month": 12,
+          "from": "2028-01-05",
+          "to": "2028-02-03",
+          "season": "winter",
+          "kind": "skyQuiet",
+          "sajuArea": "making",
+          "skyArea": null,
+          "skyEventId": null,
+          "strength": 6,
+          "rank": 2
+        }
+      ]
+    },
+    "yearMeet": {
+      "shared": ["people", "work", "making"],
+      "sajuOnly": ["home"],
+      "skyOnly": [],
+      "scores": {
+        "you": { "saju": 0.321, "sky": 0.802 },
+        "people": { "saju": 0.571, "sky": 1 },
+        "work": { "saju": 1, "sky": 0.552 },
+        "home": { "saju": 1, "sky": 0 },
+        "making": { "saju": 0.893, "sky": 0.513 }
+      }
+    },
+    "areas": {
+      "you": {
+        "coverage": "both",
+        "sajuAnchors": ["dayStem"],
+        "skyAnchors": ["Sun", "Ascendant", "Mars", "house:1"],
+        "yearScore": { "saju": 0.321, "sky": 0.802 }
+      },
+      "people": {
+        "coverage": "both",
+        "sajuAnchors": ["dayBranch"],
+        "skyAnchors": ["Venus", "Descendant", "house:7", "house:11"],
+        "yearScore": { "saju": 0.571, "sky": 1 }
+      },
+      "work": {
+        "coverage": "both",
+        "sajuAnchors": ["monthPillar"],
+        "skyAnchors": ["MC", "Saturn", "house:2", "house:6", "house:10"],
+        "yearScore": { "saju": 1, "sky": 0.552 }
+      },
+      "home": {
+        "coverage": "both",
+        "sajuAnchors": ["yearPillar"],
+        "skyAnchors": ["Moon", "IC", "house:4", "house:8", "house:12"],
+        "yearScore": { "saju": 1, "sky": 0 }
+      },
+      "making": {
+        "coverage": "both",
+        "sajuAnchors": ["hourPillar"],
+        "skyAnchors": ["Mercury", "Jupiter", "house:3", "house:5", "house:9"],
+        "yearScore": { "saju": 0.893, "sky": 0.513 }
+      }
+    },
+    "signature": {
+      "saju": {
+        "counts": { "wood": 2, "fire": 3, "earth": 2, "metal": 1, "water": 0 },
+        "total": 8,
+        "dayMaster": { "stem": "丁", "element": "fire", "yinYang": "yin", "strength5": "strong" },
+        "roles": { "helpful": "earth", "favorable": "metal", "demanding": "wood", "rival": "fire" }
+      },
+      "sky": {
+        "counts": { "fire": 2, "earth": 0, "air": 1, "water": 5 },
+        "counted": ["Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Ascendant"]
+      },
+      "shared": null,
+      "dominant": { "saju": "fire", "sky": "water" },
+      "yearAdds": [
+        { "char": "丁", "element": "fire", "role": "rival" },
+        { "char": "未", "element": "earth", "role": "helpful" }
+      ]
+    },
+    "keyDates": [
+      {
+        "id": "kd01",
+        "date": "2027-02-03",
+        "sajuMonth": 1,
+        "reasons": [{ "system": "saju", "what": "ipchun" }],
+        "time": "19:46"
+      },
+      {
+        "id": "kd02",
+        "date": "2027-02-06",
+        "sajuMonth": 1,
+        "reasons": [{ "system": "calendar", "what": "lunarNewYear" }],
+        "alsoDate": "2027-02-07"
+      },
+      {
+        "id": "kd03",
+        "date": "2027-02-09",
+        "sajuMonth": 1,
+        "reasons": [{ "system": "sky", "what": "mercuryRx", "ref": "mercuryRx:2027-02-09" }]
+      },
+      {
+        "id": "kd04",
+        "date": "2027-02-13",
+        "sajuMonth": 1,
+        "reasons": [
+          { "system": "sky", "what": "exact", "ref": "tr:Saturn|trine|Ascendant" },
+          { "system": "saju", "what": "convergence", "month": 1, "areas": ["you"] }
+        ],
+        "convergenceId": "cv1"
+      },
+      {
+        "id": "kd05",
+        "date": "2027-02-20",
+        "sajuMonth": 1,
+        "reasons": [{ "system": "sky", "what": "eclipse", "ref": "ecl:2027-02-20" }]
+      },
+      {
+        "id": "kd06",
+        "date": "2027-03-12",
+        "sajuMonth": 2,
+        "reasons": [
+          { "system": "sky", "what": "solarReturn" },
+          { "system": "sky", "what": "profection", "ref": "profection:33" }
+        ],
+        "time": "14:17"
+      },
+      {
+        "id": "kd07",
+        "date": "2027-04-26",
+        "sajuMonth": 3,
+        "reasons": [
+          { "system": "sky", "what": "exact", "ref": "tr:Neptune|conjunction|Venus" },
+          { "system": "saju", "what": "convergence", "month": 3, "areas": ["people"] }
+        ],
+        "convergenceId": "cv2"
+      },
+      {
+        "id": "kd08",
+        "date": "2027-06-10",
+        "sajuMonth": 5,
+        "reasons": [{ "system": "sky", "what": "mercuryRx", "ref": "mercuryRx:2027-06-10" }]
+      },
+      {
+        "id": "kd09",
+        "date": "2027-07-01",
+        "sajuMonth": 5,
+        "reasons": [
+          { "system": "sky", "what": "exact", "ref": "tr:Jupiter|opposition|Mercury#2" },
+          { "system": "saju", "what": "convergence", "month": 5, "areas": ["making"] }
+        ],
+        "convergenceId": "cv3"
+      },
+      {
+        "id": "kd10",
+        "date": "2027-07-24",
+        "sajuMonth": 6,
+        "reasons": [
+          { "system": "sky", "what": "exact", "ref": "tr:Jupiter|trine|MC" },
+          { "system": "saju", "what": "convergence", "month": 6, "areas": ["work"] }
+        ],
+        "convergenceId": "cv4"
+      },
+      {
+        "id": "kd11",
+        "date": "2027-08-02",
+        "sajuMonth": 6,
+        "reasons": [{ "system": "sky", "what": "eclipse", "ref": "ecl:2027-08-02" }]
+      },
+      {
+        "id": "kd12",
+        "date": "2027-08-15",
+        "sajuMonth": 7,
+        "reasons": [{ "system": "sky", "what": "exact", "ref": "tr:Jupiter|opposition|Mars" }]
+      },
+      {
+        "id": "kd13",
+        "date": "2027-08-17",
+        "sajuMonth": 7,
+        "reasons": [{ "system": "sky", "what": "eclipse", "ref": "ecl:2027-08-17" }]
+      },
+      {
+        "id": "kd14",
+        "date": "2027-08-19",
+        "sajuMonth": 7,
+        "reasons": [
+          { "system": "sky", "what": "exact", "ref": "tr:Jupiter|opposition|Saturn" },
+          { "system": "saju", "what": "convergence", "month": 7, "areas": ["work"] }
+        ],
+        "convergenceId": "cv5"
+      },
+      {
+        "id": "kd15",
+        "date": "2027-08-20",
+        "sajuMonth": 7,
+        "reasons": [
+          { "system": "sky", "what": "exact", "ref": "tr:True Node|opposition|Ascendant" }
+        ]
+      },
+      {
+        "id": "kd16",
+        "date": "2027-09-26",
+        "sajuMonth": 8,
+        "reasons": [{ "system": "sky", "what": "exact", "ref": "tr:Neptune|conjunction|Venus" }]
+      },
+      {
+        "id": "kd17",
+        "date": "2027-10-07",
+        "sajuMonth": 8,
+        "reasons": [{ "system": "sky", "what": "mercuryRx", "ref": "mercuryRx:2027-10-07" }]
+      },
+      {
+        "id": "kd18",
+        "date": "2027-11-11",
+        "sajuMonth": 10,
+        "reasons": [{ "system": "sky", "what": "exact", "ref": "tr:Jupiter|opposition|Sun" }]
+      },
+      {
+        "id": "kd19",
+        "date": "2028-01-24",
+        "sajuMonth": 12,
+        "reasons": [{ "system": "sky", "what": "mercuryRx", "ref": "mercuryRx:2028-01-24" }]
+      }
+    ],
+    "lost": []
+  }
+}
