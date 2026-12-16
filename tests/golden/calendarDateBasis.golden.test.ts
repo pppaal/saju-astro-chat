@@ -93,6 +93,29 @@ const hash = (x: unknown) =>
     .digest('hex')
     .slice(0, 16)
 
+// When a hash differs, say which part differs: one short hash per signal (by id) and per other key,
+// so a failure on another machine shows what moved without a debugger.
+const parts = (x: unknown, path = ''): Record<string, string> => {
+  const out: Record<string, string> = {}
+  const walk = (v: unknown, p: string, depth: number) => {
+    if (depth >= 3 || v === null || typeof v !== 'object') {
+      out[p] = hash(v).slice(0, 8)
+      return
+    }
+    const entries = Array.isArray(v)
+      ? v.map((e, i) => [String((e as { id?: unknown })?.id ?? i), e] as const)
+      : Object.entries(v)
+    for (const [k, e] of entries) walk(e, `${p}.${k}`, depth + 1)
+  }
+  walk(x, path, 0)
+  return out
+}
+const misses: string[] = []
+const check = (got: unknown, want: string, label: string) => {
+  const h = hash(got)
+  if (h !== want) misses.push(`${label}: ${h} != ${want} ${JSON.stringify(parts(got))}`)
+}
+
 type Birth = typeof SAMPLE_BIRTH & { birthTimeUnknown?: boolean }
 const PEOPLE: Record<keyof typeof golden.people, Birth> = {
   sample: { ...SAMPLE_BIRTH },
@@ -120,9 +143,9 @@ describeRealEphemeris('calendar date basis on the real engine', () => {
       // 태어난 곳을 하루 존으로 넘겨도 엔진 입력은 없다(출생지 그대로).
       expect(cellLocationFor(birth.timeZone, birth.timeZone)).toBeUndefined()
       const cells = await buildCalendar(natal, DEC, { includeEvidence: false })
-      expect(hash(cells), `${id}.cells`).toBe(want.cells)
+      check(cells, want.cells, `${id}.cells`)
       const day = await buildCalendar(natal, DAY20, { includeEvidence: true })
-      expect(hash(day), `${id}.day20ev`).toBe(want.day20ev)
+      check(day, want.day20ev, `${id}.day20ev`)
       const a = await assembleMonthTiers({
         natal,
         cells,
@@ -140,7 +163,7 @@ describeRealEphemeris('calendar date basis on the real engine', () => {
         now: NOW,
         scope: 'month',
       })
-      expect(hash(a.month), `${id}.month`).toBe(want.month)
+      check(a.month, want.month, `${id}.month`)
       const pm = srv.plainMonthFromAssembled({
         locale: 'en',
         month: a.month,
@@ -151,7 +174,7 @@ describeRealEphemeris('calendar date basis on the real engine', () => {
         balanceStable: srv.balanceStableFor(birth, tu),
         natal: srv.plainNatalOf(natal, birth, tu),
       })
-      expect(hash(pm), `${id}.plain`).toBe(want.plain)
+      check(pm, want.plain, `${id}.plain`)
       // 서버 길 — 하루 존 = 태어난 곳(또는 그 링크 이름)이면 같은 PlainMonth.
       for (const dayZone of [undefined, birth.timeZone]) {
         const viaServer = await srv.loadPlainMonth({
@@ -164,9 +187,10 @@ describeRealEphemeris('calendar date basis on the real engine', () => {
           cacheTag: null,
           dayZone,
         })
-        expect(hash(viaServer), `${id}.server.${dayZone}`).toBe(want.plain)
+        check(viaServer, want.plain, `${id}.server.${dayZone}`)
       }
     }
+    expect(misses, misses.join('\n')).toEqual([])
   }, 300_000)
 
   it('a Seoul-born viewer in Los Angeles gets Los Angeles dates and hours', async () => {
