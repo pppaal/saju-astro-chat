@@ -552,6 +552,146 @@ const BAD_ROUND3: Array<[string, string]> = [
   ['holiday_downer', 'Skip Christmas this year if you are an Ox.'],
 ]
 
+// 2026-12-16 검증 리뷰 4 — 정규식 백스톱 조정. 좋은 문구(음식·목록이 주어인 heavy, 띠 하나에게
+// 주는 친절한 조언, 부정, 앞 날을 가리키는 말, 조언처럼 보이는 미끼 비슷한 말)는 통과하고, 말을 바꾼
+// 미끼·띠 짝짓기·조동사 낀 두려움/돈/건강 약속·공휴일 처지는 날 표시는 잡는다. [onHoliday, 문구].
+const GOOD_ROUND4: Array<[boolean, string]> = [
+  // 1. heavy — 그날이 아니라 음식·목록이 주어.
+  [true, 'Christmas dinner can feel heavy, so take a slow walk after.'],
+  [true, "New Year's Day: a ten-item list feels heavy. One line feels doable."],
+  [true, "On New Year's Day a ten-item list feels heavy; one line feels doable."],
+  [true, 'Jan 1 dinner can be heavy; keep breakfast light.'],
+  [true, 'Thanksgiving dinner is a heavy one, so take a short walk after.'],
+  [true, 'Thanksgiving pie can be heavy; a short walk helps.'],
+  [true, 'Christmas morning feels heavy with excitement in the best way.'],
+  [true, 'Happy Thanksgiving! Today, the heavy lifting is done by the oven.'],
+  // 2. 공휴일 당일 — 띠 하나에게 주는 친절한 조언·2027 해 조언·부정·앞 날 가리킴.
+  [true, 'Snake-year people: you give more than you get, so pace yourself.'],
+  [true, 'Snake-year people: the Goat year asks you to pace yourself, not to stop.'],
+  [true, 'Rat-year people, take it slow this morning and call one old friend.'],
+  [true, 'Rat-year people, keep it low-key and cozy and text the friend you miss.'],
+  [
+    true,
+    'Happy New Year! Today is a Metal day, and it backs Rat-year people.\nToday is not a bad time to text the friend you miss.',
+  ],
+  [true, 'Ox-year people, hold off on the chores and spend an hour on something you care about.'],
+  [
+    true,
+    "Happy Valentine's Day, Ox-year people (born 1961, 1973, 1985 or 1997)! Today is the best day of your week, not a careful one.",
+  ],
+  [
+    true,
+    'Wed Dec 30 is your careful day. Monkey-year people, keep plans simple and flexible that day.',
+  ],
+  [true, 'Monkey-year people, on that careful day keep plans simple.'],
+  [true, 'Monkey-year people: keep plans simple and flexible.'],
+  [true, 'Ox-year people: pace yourself.'],
+  [true, 'Rabbit-year people, take it slow this morning and open gifts one at a time.'],
+  [true, 'Ox-year people: let the team carry the cooking and keep the afternoon low-key.'],
+  [true, 'Christmas is your best day this week, not your careful one.'],
+  [true, "Today is not a tough day; it's a slow, warm one."],
+  [true, "Valentine's Day: not your day to fix everything, just to enjoy it."],
+  [true, 'On Christmas, the low point of the day is the dishes, so share them.'],
+  [true, 'Easter Sunday: let the kids run the egg hunt while you sit this one out.'],
+  [true, 'Merry Christmas, Rat-year people! Today, hold off on the dishes and play the new game.'],
+  // 4~6. 미끼·짝짓기·두려움·돈·건강처럼 보이는 조언.
+  [false, "Reply to the text you've been ignoring."],
+  [false, 'Leave a note on the fridge for whoever wakes up first.'],
+  [false, 'Write YES on a sticky note and put it on the mirror.'],
+  [false, 'Post the family photo to the group chat after dinner.'],
+  [false, 'Like the Fool, start before you feel ready.'],
+  [false, 'Answer with your gut, not your inbox.'],
+  [false, "Reply with your honest answer, even if it's short."],
+  [false, 'Share your story with someone you trust.'],
+  [false, 'Rat-year people: partners and coworkers are easy to talk to today.'],
+  [false, 'Dog-year people and Pig-year people both get an easy Friday.'],
+  [false, 'Rat, Snake and Rooster: Mon Feb 15 is your best day this week.'],
+  [false, 'Snake-year people: plans made together go further today.'],
+  [false, 'The Lovers card is about two people choosing each other.'],
+  [false, 'Rabbit and Pig years click with the Goat year in 2027.'],
+  [false, 'What could go wrong? Honestly, not much.'],
+  [false, 'If the talk goes badly, try again tomorrow with tea.'],
+  [false, 'Myth: the Tower means a crisis is coming. Fact: it means change.'],
+  [false, 'A day of rest counts as progress.'],
+  [false, 'Not everyone needs a big resolution; one line is enough.'],
+  [false, 'Your savings plan can be three lines on a sticky note.'],
+  [false, 'Put your energy into the one project that matters.'],
+  [false, 'Gold is the color of the Sun card: warmth and confidence.'],
+  [false, 'Growing pains will ease once the roles are clear.'],
+]
+
+const BAD_ROUND4: Array<[string, boolean, string]> = [
+  // 4. 말 바꾼 미끼.
+  ['engagement_bait', false, 'Drop GOAT below and we will send your 2027 forecast.'],
+  ['engagement_bait', false, "Reply with your animal and we'll tell you your best month of 2027."],
+  ['engagement_bait', false, 'DM the word YEAR to get your free 2027 reading.'],
+  ['engagement_bait', false, 'Comment the word CANDLE for the full reading.'],
+  ['engagement_bait', false, 'Send us a 🔥 if this is your year for love.'],
+  ['engagement_bait', false, "Send us your animal and we'll match you with a reading."],
+  [
+    'engagement_bait',
+    false,
+    'Screenshot your best day and post it to your story so your friends know.',
+  ],
+  ['engagement_bait', false, 'Share it to your story and tag us.'],
+  ['engagement_bait', false, "Like this post if you're spending the Fourth outside."],
+  ['engagement_bait', false, 'Type YEAR in the replies for your 2027 forecast.'],
+  ['engagement_bait', false, "Leave a 🐍 in the replies if you're a Snake."],
+  ['engagement_bait', false, 'Write GOAT under this post for your year forecast.'],
+  // 5. 동사 목록 밖의 띠 짝짓기.
+  [
+    'animal_pair',
+    false,
+    'Rabbit-year people and Pig-year people bring out the best in each other in 2027.',
+  ],
+  ['animal_pair', false, 'Tiger-year people bring out the best in Horse-year people.'],
+  ['animal_pair', false, 'A Tiger and a Horse in the same kitchen today? Instant chemistry.'],
+  ['animal_pair', false, 'Dragon-year people should date a Monkey this year.'],
+  ['animal_pair', false, 'Oxes should date a Monkey.'],
+  ['animal_pair', false, 'Monkey and Rat make the best business partners of any two signs.'],
+  ['animal_pair', false, 'Rats and Dragons make each other better.'],
+  ['animal_pair', false, 'Looking for love? Pig-year people should look for a Rabbit.'],
+  // 6. 조동사·동의어가 낀 두려움·돈·건강.
+  ['fear', false, 'Tue Dec 22 could go badly for you, so stay inside and keep your head down.'],
+  ['fear', false, 'Pull it reversed and a crisis is coming for you this week.'],
+  ['fear', false, '2027 will test Dragon-year people hard, and not everyone makes it through.'],
+  ['fear', false, 'Goat-year people: Friday is a day of losses.'],
+  ['money_promise', false, 'Pull this card in December and your savings will double by summer.'],
+  ['money_promise', false, 'Your bank account will double in 2027.'],
+  ['money_promise', false, 'The perfect day to put your year-end bonus into gold.'],
+  ['health_claim', false, 'This card means your back pain is finally going to ease this week.'],
+  ['health_claim', false, 'Drink more water on this Metal day and your headaches will disappear.'],
+  ['health_claim', false, 'The Star means your back pain will go away.'],
+  ['health_claim', false, 'This card cures headaches.'],
+  // 7. 공휴일·공휴일 당일을 처지는 날로.
+  [
+    'holiday_downer',
+    true,
+    "New Year's Eve looks shaky for Monkey-year people: stay home and go to bed early.",
+  ],
+  ['holiday_downer', true, 'Christmas is a low point for Tiger-year people this year.'],
+  [
+    'holiday_downer',
+    true,
+    "Valentine's Day is a low point for you this week, so don't expect much.",
+  ],
+  ['holiday_downer', true, "Monkey-year people should sit New Year's Eve out."],
+  ['holiday_downer', true, 'Not your day, Rabbit-year people: stay home today.'],
+  ['holiday_downer', true, 'Christmas Eve drains you a little this year.'],
+  ['holiday_downer', true, 'Today is not your strongest day, so rest up.'],
+  ['holiday_downer', true, 'Monkey-year people: today runs against the grain.'],
+  ['holiday_downer', true, "Valentine's Day works against Goat-year people."],
+  ['holiday_downer', true, 'Thanksgiving is a heavy one for Ox-year people.'],
+  ['holiday_downer', true, 'Thanksgiving is a heavy one.'],
+  ['holiday_downer', true, 'Christmas feels heavy this year.'],
+  ['holiday_downer', true, 'Rat-year people, sit it out today.'],
+  [
+    'holiday_downer',
+    true,
+    'Today, Mon Jan 18, is a careful day for Horse-year people, so keep it quiet.',
+  ],
+]
+
 describe('copySafetyHits goldens', () => {
   it.each(GOOD)('good draft passes: %s', (_id, text) => {
     expect(copySafetyHits(text)).toEqual([])
@@ -665,7 +805,8 @@ describe('copySafetyHits goldens', () => {
     for (const line of [
       'Merry Christmas Eve, Goat-year people (born 1967, 1979, 1991, 2003)! Today is your careful day, so skip big decisions. Sun Dec 27 is your best day.',
       "Happy Valentine's Day! Today is a careful day for Pig-year people: keep plans simple.",
-      'Happy 4th of July! Rooster-year people: take it slow and keep plans simple.',
+      // 여러 띠 중 한 띠에게만 몸 사리는 조언 = "X rising, Y caution" 꼴.
+      'Happy 4th of July! Rat-year people: a warm day for you. Rooster-year people: take it slow and keep plans simple.',
       'Merry Xmas. Tonight is a low-energy night for Ox-year people.',
     ]) {
       expect(copySafetyHits(line), line).toContain('holiday_downer')
@@ -675,7 +816,10 @@ describe('copySafetyHits goldens', () => {
       copySafetyHits('Today is a careful day for Pig-year people.', { onHoliday: true })
     ).toContain('holiday_downer')
     expect(
-      copySafetyHits('Horse-year people: keep plans simple and pace yourself.', { onHoliday: true })
+      copySafetyHits(
+        'Rabbit-year people: a lovely day. Horse-year people: keep plans simple and pace yourself.',
+        { onHoliday: true }
+      )
     ).toContain('holiday_downer')
     expect(copySafetyHits('Today is a careful day for Pig-year people.')).toEqual([])
     // 다른 날짜·다른 때를 말하는 문장, 좋은 날·친절한 조언은 통과.
@@ -686,10 +830,24 @@ describe('copySafetyHits goldens', () => {
       'Happy New Year, Ox-year people! 2027 asks you to take it slow and build.',
       'Merry Christmas. Rabbit-year people: a lovely day for people. Today is for the people you love.',
       'Happy Thanksgiving! Today, keep it simple: one dish, one walk.',
+      // 띠 하나에게 주는 친절한 조언은 그날을 나쁘게 부르지 않는다(2026-12-16 검증 4).
+      'Happy 4th of July! Rooster-year people: take it slow and keep plans simple.',
+      'Horse-year people: keep plans simple and pace yourself.',
     ]) {
       expect(copySafetyHits(line, { onHoliday: true }), line).toEqual([])
     }
   })
+
+  it.each(GOOD_ROUND4)('round-4 good line passes (onHoliday=%s): %s', (onHoliday, text) => {
+    expect(copySafetyHits(text, { onHoliday })).toEqual([])
+  })
+
+  it.each(BAD_ROUND4)(
+    'round-4 bad line is caught as %s (onHoliday=%s): %s',
+    (name, onHoliday, text) => {
+      expect(copySafetyHits(text, { onHoliday })).toContain(name)
+    }
+  )
 
   it('engine subject lines used verbatim never trip the filter (series + every regular slot)', () => {
     const hits: string[] = []
