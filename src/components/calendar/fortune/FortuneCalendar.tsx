@@ -789,7 +789,7 @@ export default function FortuneCalendar({
         )}
       </header>
 
-      <main className={styles.layout}>
+      <div className={styles.layout}>
         <div className={styles.colMain}>
           <MonthGrid
             month={month}
@@ -867,7 +867,7 @@ export default function FortuneCalendar({
             askHref={counselorCtaHref(info, selDay.ask, L, 'prefill')}
           />
         </aside>
-      </main>
+      </div>
 
       <footer className={styles.foot}>
         <p>{ui('howItWorks', L)}</p>

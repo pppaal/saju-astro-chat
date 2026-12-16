@@ -191,6 +191,12 @@ describe('month grid', () => {
     expect(screen.getByText('For you, not the weather.')).toBeTruthy()
   })
 
+  it('leaves the one <main> landmark to the site layout', () => {
+    render(<FortuneCalendar model={makeModel()} />)
+    expect(document.querySelector('main')).toBeNull()
+    expect(document.querySelector(`.${styles.layout}`)).toBeTruthy()
+  })
+
   it('hides the Today button on the current month', () => {
     render(<FortuneCalendar model={makeModel()} />)
     expect(screen.queryByRole('button', { name: 'Today' })).toBeNull()
@@ -250,7 +256,7 @@ describe('day sheet (mobile)', () => {
     expect(document.activeElement).toBe(close)
     // 뒤 화면(달력 머리 · 본문 · 꼬리, 사이트의 건너뛰기 링크)은 inert, 시트 · 스크림은 아니다.
     expect(document.querySelector('header')!.inert).toBe(true)
-    expect(document.querySelector('main')!.inert).toBe(true)
+    expect(document.querySelector<HTMLElement>(`.${styles.layout}`)!.inert).toBe(true)
     expect(document.querySelector('footer')!.inert).toBe(true)
     expect(skip.inert).toBe(true)
     expect(dialog().inert).toBeFalsy()
@@ -278,7 +284,7 @@ describe('day sheet (mobile)', () => {
     expect(document.activeElement).toBe(first)
 
     fireEvent.keyDown(document, { key: 'Escape' })
-    expect(document.querySelector('main')!.inert).toBe(false)
+    expect(document.querySelector<HTMLElement>(`.${styles.layout}`)!.inert).toBe(false)
     expect(skip.inert).toBe(false)
     expect(document.body.style.overflow).toBe('')
   })

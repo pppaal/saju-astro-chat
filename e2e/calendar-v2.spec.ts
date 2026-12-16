@@ -159,10 +159,9 @@ test.describe('Fortune calendar v2', () => {
       expect(sb!.y, 'sheet does not start at the top edge').toBeGreaterThan(0)
       // The page behind is inert and does not scroll.
       expect(await page.evaluate(() => document.body.style.overflow)).toBe('hidden')
-      // The calendar's own <main> (inside the layout's main#main-content) is inert.
-      expect(await title(page).evaluate((el) => (el.closest('main') as HTMLElement).inert)).toBe(
-        true
-      )
+      // The calendar body behind the sheet is inert (the site layout owns the one <main>).
+      expect(await title(page).evaluate((el) => !!el.closest('[inert]'))).toBe(true)
+      expect(await page.locator('main').count(), 'one main landmark').toBe(1)
 
       await page.keyboard.press('Escape')
       await expect(sheet).toBeHidden()

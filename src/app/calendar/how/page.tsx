@@ -23,7 +23,7 @@ export default async function CalendarHowPage() {
   const H = HOW_DECIDES
   return (
     <div className={styles.root}>
-      <main className={styles.how}>
+      <div className={styles.how}>
         <article className={styles.card}>
           <h1>{H.title[L]}</h1>
           <p>{H.intro[L]}</p>
@@ -48,7 +48,7 @@ export default async function CalendarHowPage() {
             <a href="/calendar">{H.back[L]}</a>
           </p>
         </article>
-      </main>
+      </div>
     </div>
   )
 }
