@@ -247,6 +247,11 @@ const UI = {
 export type UiKey = keyof typeof UI
 
 // ── 'Why this mark' 카드 ─────────────────────────────────────────────
+/** 카드 막대 — 표본 달에서 한쪽 합이 가장 큰 날이 24.5 쯤이라 26 으로 고정(날마다 같은 척도). */
+export const BAL_SCALE = 26
+/** 막대 폭(%, 2–100 정수) — 카드와 접힘이 그리는 폭 그대로. 판정이 '같아 보이는 막대'를 알아본다. */
+export const barWidth = (x: number, scale: number): number =>
+  Math.max(2, Math.min(100, Math.round((x / scale) * 100)))
 const TAG_SIZE: Readonly<Record<'big' | 'medium' | 'small', Pair>> = {
   big: { en: 'Big', ko: '큰' },
   medium: { en: 'Medium', ko: '중간' },

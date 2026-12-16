@@ -9,17 +9,21 @@
  */
 import type { AppLocale } from '@/i18n/localeSwitch'
 import type { PlainEvidence, PlainReason } from '@/lib/calendar-engine/plain/plainTypes'
-import { say, tagWords, ui, verdictWords } from '@/lib/calendar-engine/plain/plainWords'
+import {
+  BAL_SCALE,
+  barWidth,
+  say,
+  tagWords,
+  ui,
+  verdictWords,
+} from '@/lib/calendar-engine/plain/plainWords'
 import { Icon } from './icons'
 import { cx } from './calendarView'
 import styles from './FortuneCalendar.module.css'
 
-/** 카드 막대 — 표본 달에서 한쪽 합이 가장 큰 날이 24.5 쯤이라 26 으로 고정(날마다 같은 척도). */
-export const BAL_SCALE = 26
-/** 접힘 막대 — 한쪽당 고정 18. */
+/** 접힘 막대 — 한쪽당 고정 18. 카드 막대 척도(BAL_SCALE 26)는 plainWords 에 — 판정도 읽는다. */
 export const BAR_SCALE = 18
-export const barPct = (x: number, scale: number) =>
-  `${Math.max(2, Math.min(100, Math.round((x / scale) * 100)))}%`
+export const barPct = (x: number, scale: number) => `${barWidth(x, scale)}%`
 
 const TAG_CLASS = { lift: styles.tLift, pull: styles.tPull, mix: styles.tMix } as const
 export const tagClass = (r: Pick<PlainReason, 'tag'>) => TAG_CLASS[r.tag.dir]

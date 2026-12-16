@@ -81,7 +81,7 @@ import {
   shareWords,
   waysWords,
 } from './dayEvidenceWords'
-import { tagWords } from './plainWords'
+import { BAL_SCALE, barWidth, tagWords } from './plainWords'
 import { roundedClock, type SmootherHoursMode } from './smootherHours'
 import type { DayKind, PlainEvidence, PlainReason, PlainRow, ReasonTag } from './plainTypes'
 
@@ -1093,14 +1093,21 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
   // 쉬어 가는 날에도 올림이 클 수 있다. 그때 'More lifted …' 를 그대로 쓰면 막대와 어긋난다 —
   // 합에 맞는 문장 + 그달 다른 날과의 비교로 내려간다.
   const markDir = mark === 'best' || mark === 'good' ? 1 : mark === 'easy' ? -1 : 0
+  // 두 막대가 같아 보이면(그려지는 폭이나 소수 첫째 자리 값이 같다) 'More lifted …' 같은 단정 대신
+  // 'about even' + 그달 비교 — 막대 · 읽기 프로그램 라벨과 문장이 어긋나지 않게(cal6 F3).
+  // 카드는 balance(소수 둘째 자리로 반올림한 합)로 그린다 — 같은 값으로 견준다.
+  const barsTie =
+    even &&
+    (barWidth(round2(lifts), BAL_SCALE) === barWidth(round2(pulls), BAL_SCALE) ||
+      round2(lifts).toFixed(1) === round2(pulls).toFixed(1))
   if (markDir === 1) {
-    if (lifts > pulls) verdict = 'lifts'
+    if (lifts > pulls && !barsTie) verdict = 'lifts'
     else if (even) {
       verdict = 'even'
       verdictSub = 'curveHigh'
     } else verdict = 'pullsHigh'
   } else if (markDir === -1) {
-    if (pulls > lifts) verdict = 'pulls'
+    if (pulls > lifts && !barsTie) verdict = 'pulls'
     else if (even) {
       verdict = 'even'
       verdictSub = 'curveLow'

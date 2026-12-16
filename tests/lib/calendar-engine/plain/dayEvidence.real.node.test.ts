@@ -70,13 +70,23 @@ const CHI_1994_TU = {
   timeZone: 'America/Chicago',
 }
 
+/** 합성 — Seattle 1972, 시각 앎. New York 에서 본 2027-05-24 는 올림 · 내림 합이 같은 쉬어 가는 날. */
+const X1_SEATTLE = {
+  birthDate: '1972-11-03',
+  birthTime: '23:40',
+  gender: 'male' as const,
+  latitude: 47.6062,
+  longitude: -122.3321,
+  timeZone: 'America/Los_Angeles',
+}
+
 interface Built {
   plain: PlainMonth
   /** 날짜 → buildDayEvidence 결과 + 그날 상위 8 + 1위 신호 혼자 넣었을 때의 묶음 키 */
   byIso: Map<string, { r: Evidence; drivers: Driver[]; mark: string; topKey: string | undefined }>
 }
 
-type Birth = typeof SAMPLE_BIRTH | typeof LA_1999_TU | typeof CHI_1994_TU
+type Birth = typeof SAMPLE_BIRTH | typeof LA_1999_TU | typeof CHI_1994_TU | typeof X1_SEATTLE
 
 async function build(birth: Birth, ym = '2026-12', viewZone?: string): Promise<Built> {
   const tu = 'birthTimeUnknown' in birth && birth.birthTimeUnknown
@@ -359,6 +369,7 @@ describeRealEphemeris("'Why this mark' across months and zones (synthetic people
       ['Chicago Jan 2027 (Chicago)', await build(CHI_1994_TU, '2027-01')],
       ['LA Jun 2027 (LA)', await build(LA_1999_TU, '2027-06')],
       ['LA Jun 2027 (New York)', await build(LA_1999_TU, '2027-06', 'America/New_York')],
+      ['Seattle May 2027 (New York)', await build(X1_SEATTLE, '2027-05', 'America/New_York')],
     ]
   }, 300_000)
 
@@ -385,6 +396,22 @@ describeRealEphemeris("'Why this mark' across months and zones (synthetic people
     }
     // LA Feb 2027 holds take-it-easy days whose top 8 lifted about as much as it pulled.
     expect(curve).toBeGreaterThan(0)
+  })
+
+  it('two bars that look the same never get a one-sided sentence', () => {
+    const w = (x: number) => Math.max(2, Math.min(100, Math.round((x / 26) * 100)))
+    for (const [name, b] of months) {
+      for (const [iso, { r }] of b.byIso) {
+        const { lift, pull } = r.ev.balance
+        if (w(lift) === w(pull) || lift.toFixed(1) === pull.toFixed(1))
+          expect(['lifts', 'pulls'], `${name} ${iso}`).not.toContain(r.ev.verdict)
+      }
+    }
+    // Seattle person seen from New York, May 24 2027 (take it easy): 11.24 / 11.24.
+    const seattle = months.find(([n]) => n.startsWith('Seattle'))![1]
+    const m24 = evOf(seattle, '2027-05-24')
+    expect(m24.balance.lift.toFixed(1)).toBe(m24.balance.pull.toFixed(1))
+    expect([m24.verdict, m24.verdictSub]).toEqual(['even', 'curveLow'])
   })
 
   it('hour windows: only touching windows are joined, and the card never names hours it withholds', () => {
@@ -433,7 +460,7 @@ describeRealEphemeris("'Why this mark' across months and zones (synthetic people
 
   it('no birth time: Moon contacts to the Sun, Mercury, Venus or Mars carry no minutes, even in Chart details', () => {
     for (const [name, b] of months) {
-      if (name.startsWith('sample')) continue
+      if (!/^(LA|Chicago) /.test(name)) continue // birth time unknown only
       for (const d of b.plain.days) {
         for (const row of d.why.details)
           expect(row.text, `${name} ${d.iso}`).not.toMatch(
