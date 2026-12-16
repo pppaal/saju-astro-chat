@@ -510,6 +510,45 @@ describe('ref identity (text attached to the wrong ref)', () => {
   })
 })
 
+describe('without a birth time (B): what the engine cannot see is not used as a reason', () => {
+  const masked = (c: ReturnType<typeof checkYearCalendarText>) =>
+    c.problems.filter((p) => p.kind === 'masked').map((p) => p.path)
+  const edit = (t: YearCalendarText, lang: 'en' | 'ko') => {
+    const ko = lang === 'ko'
+    t.stretches[0].whySky += ko ? ' 7하우스도 밝혀요.' : ' It also lights up your 7th house.'
+    t.stretches[1].whySaju += ko ? ' 시주에도 닿아요.' : ' It also touches your hour column.'
+    t.signature.why = ko ? '상승궁은 천칭자리예요.' : 'Your rising sign is in Libra.'
+    t.stretches[2].whySky += ko
+      ? ' 출생 시각이 없어 상승궁은 몰라요.'
+      : ' Without your birth time, your rising sign stays unknown.'
+    t.days[0].whySky = ko
+      ? '차트 꼭대기에 닿아요.'
+      : 'It crosses the top of your chart, your career point.'
+    return t
+  }
+
+  it('claims are masked in every field; a sentence that says it is unknown is fine', () => {
+    for (const lang of ['en', 'ko'] as const) {
+      const t = templateYearCalendarText(CAL.B, lang)
+      expect(checkYearCalendarText(t, CAL.B, lang).problems).toEqual([])
+      const c = checkYearCalendarText(edit(t, lang), CAL.B, lang)
+      expect(masked(c).sort()).toEqual(
+        [
+          `days.${t.days[0].ref}.whySky`,
+          'signature.why',
+          `stretches.${t.stretches[0].ref}.whySky`,
+          `stretches.${t.stretches[1].ref}.whySaju`,
+        ].sort()
+      )
+    }
+  })
+
+  it('the same words are fine when the birth time is known (A)', () => {
+    const t = edit(templateYearCalendarText(CAL.A, 'en'), 'en')
+    expect(masked(checkYearCalendarText(t, CAL.A, 'en'))).toEqual([])
+  })
+})
+
 describe('applyYearCalendarFallbacks', () => {
   it('replaces only the failing fields with the template, keeps the rest', () => {
     const t = clone(A_WRITER)

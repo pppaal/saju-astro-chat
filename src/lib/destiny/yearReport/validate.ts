@@ -21,6 +21,8 @@
  *    전부가 'mismatch' 다 — 한 필드만 템플릿으로 바꾸면 남의 글 제목 · 한 줄이 엔진 날짜 · 태그 밑에
  *    남는다. 다시 쓰기 판정(failedUnits)에서는 ref 하나가 하나로 센다. 이유(note)는 다시 쓰기
  *    지시에만 들어간다.
+ *  - 출생 시각을 몰라 엔진이 못 보는 것(cal.unknown: 상승궁 · 차트 꼭대기 · 하우스 · 시주 · 올해의
+ *    주제)을 근거로 말하면 그 필드가 'masked' 다(부정문 — "없어서 못 본다" — 은 괜찮다).
  *  - 가져갈 칩: 이름이 겹치면 안 된다.
  * 걸린 필드는 calendarTemplates 의 같은 경로 템플릿으로 바꾼다(applyYearCalendarFallbacks).
  * 로그에는 경로 · 종류만 남긴다(글 자체는 생일 근처 날짜일 수 있다).
@@ -36,6 +38,7 @@ import {
 } from './calendarModel'
 import { templateYearCalendarText, textSize } from './calendarTemplates'
 import { YEAR_REPORT_LENGTH } from './config'
+import type { Lost } from './crossTimeline'
 import type { YearCalendarDraft, YearCalendarText } from './reportSchema'
 
 export type FieldProblemKind =
@@ -58,6 +61,7 @@ export type FieldProblemKind =
   | 'chips'
   | 'unknownRef'
   | 'mismatch'
+  | 'masked'
 
 export interface FieldProblem {
   path: string
@@ -814,6 +818,51 @@ function identityProblems(got: Flat, cal: YearCalendar, lang: CalLang): RefMisma
   return out
 }
 
+// ── 출생 시각을 몰라 못 보는 것 ──
+
+const MASK_EN: Partial<Record<Lost, RegExp[]>> = {
+  hourPillar: [/\bhour (column|pillar)s?\b/i],
+  ascendant: [/\b(ascendant|rising sign)\b/i],
+  mc: [
+    /\bMC\b/,
+    /\b(mid-?heaven|top of (your|the) (birth )?chart|highest point (of|in) your (birth )?chart|career point)\b/i,
+  ],
+  houses: [
+    /\b(\d+(st|nd|rd|th)|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth) houses?\b/i,
+    /\b(12|twelve) houses\b/i,
+    /\bhouse of\b/i,
+  ],
+  profection: [
+    /\bprofections?\b/i,
+    /\b(year|life) theme\b/i,
+    /\bgives your (new )?year( of life)? an? [a-z&,' -]{2,30}theme\b/i,
+  ],
+}
+const MASK_KO: Partial<Record<Lost, RegExp[]>> = {
+  hourPillar: [/(시주|시의 기둥|시 기둥)/],
+  ascendant: [/(상승궁|상승점|어센던트)/],
+  mc: [/(차트 꼭대기|천정|MC)/],
+  houses: [/(하우스|\d+\s*궁)/],
+  profection: [/(프로펙션|올해의 주제|주제를 줘)/],
+}
+const MASK_NEG_EN = /(n't\b|\b(cannot|can not|without|unknown|not|no)\b)/i
+const MASK_NEG_KO = /(없|모르|몰라|못)/
+
+/** 이 리포트에서 쓰면 안 되는 말(출생 시각 미상). 상승궁을 모르면 차트 꼭대기도 모른다. */
+function maskedWords(cal: YearCalendar, lang: CalLang): RegExp[] {
+  const keys = new Set<Lost>((cal.unknown?.items ?? []).map((i) => i.key))
+  if (keys.has('ascendant')) keys.add('mc')
+  const table = lang === 'ko' ? MASK_KO : MASK_EN
+  return [...keys].flatMap((k) => table[k] ?? [])
+}
+
+/** 부정이 아닌 문장에서 못 보는 것을 말하나. */
+function claimsMasked(text: string, words: RegExp[], lang: CalLang): boolean {
+  if (!words.length) return false
+  const neg = lang === 'ko' ? MASK_NEG_KO : MASK_NEG_EN
+  return text.split(/(?<=[.!?。;:])\s+/).some((s) => !neg.test(s) && words.some((re) => re.test(s)))
+}
+
 // ── 전체 ──
 
 /** 템플릿이 만드는 경로가 곧 기대하는 경로다(엔진 ref 마다 한 벌). */
@@ -826,6 +875,7 @@ export function checkYearCalendarText(
   const want = flattenYearCalendarText(template)
   const got = flattenYearCalendarText(draft)
   const ctxOf = contexts(cal)
+  const masked = maskedWords(cal, lang)
   const problems: FieldProblem[] = []
   const warnings: FieldProblem[] = []
   for (const [path, expected] of want) {
@@ -838,6 +888,15 @@ export function checkYearCalendarText(
     const r = checkField(path, text, ctxOf(path), cal, lang)
     for (const kind of r.problems) problems.push({ path, kind })
     for (const kind of r.warnings) warnings.push({ path, kind })
+    if (claimsMasked(text, masked, lang))
+      problems.push({
+        path,
+        kind: 'masked',
+        note:
+          lang === 'ko'
+            ? '출생 시각이 없어 못 보는 것(상승궁 · 차트 꼭대기 · 하우스 · 시주 · 올해의 주제)을 근거로 말해요'
+            : 'it uses something that needs the birth time (rising sign, top of the chart, houses, hour column, year theme)',
+      })
   }
   for (const [path, text] of got)
     if (text && !want.get(path)) warnings.push({ path, kind: 'unknownRef' })
