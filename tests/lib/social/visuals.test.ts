@@ -982,6 +982,49 @@ describe('기본 IG 3 — 릴스 1 + 캐러셀 2 (시리즈 캐러셀 먼저)', 
     expect(r.skipped).toContain('repeat:series')
   })
 
+  it('다음 7일 시리즈 캐러셀 — 브리프는 "what it means today" 가 아니라 미래 날짜 뼈대, "today" + 다른 날짜 장은 거절', async () => {
+    const week = draft('series', {
+      ig: 1,
+      category: 'zodiac',
+      series: 'week12',
+      seriesSlug: 'tiger',
+      cardName: 'Week ahead for Tiger-year people (Dec 9-15)',
+      subjectDetails: [
+        'Tiger-year people: born 1962, 1974, 1986 or 1998',
+        'Best day: Fri Dec 11, Fire-Horse day (丙午), three harmony (samhap) with your sign: shared efforts go further',
+        'Careful day: Wed Dec 9, Earth-Monkey day (戊申), a direct clash (chung) with your sign: keep plans simple',
+      ],
+    })
+    const prompt = buildCarouselPrompt(week)
+    expect(prompt).not.toContain('what it means today')
+    expect(prompt).toContain('never write "today"')
+    expect(buildReelPrompt(week)).not.toContain('what it means today')
+    const year = draft('y', { category: 'zodiac', series: 'y2027', seriesSlug: 'ox' })
+    expect(buildCarouselPrompt(year)).toContain('what it means for 2027')
+
+    const slides = (body: string) => ({
+      slides: [
+        { kind: 'cover', heading: 'Tiger-year people: your week ahead' },
+        { kind: 'detail', heading: 'Best day: Fri Dec 11', body },
+        { kind: 'detail', heading: 'Tiger focus', body: 'Line up the big ask for the best day.' },
+        { kind: 'detail', heading: 'One Tiger step', body: 'Write the ask down tonight.' },
+      ],
+    })
+    delete process.env.SOCIAL_IG_CAROUSELS
+    process.env.SOCIAL_KINETIC_REELS = 'off'
+    useStore([week])
+    // 첫날(Dec 9)이 이름 붙은 날이라 "today" 자체는 되지만, "Best day: Fri Dec 11" 장의 "today" 는 틀렸다.
+    llmOutputs.carousel = slides('Today the Tiger energy pulls your way, so make the ask.')
+    const bad = await renderDailyVisuals(DATE, { deadlineMs: Date.now() + 250_000 })
+    expect(bad.carousels).toBe(0)
+    expect(store[0].slides).toBeUndefined()
+    useStore([week])
+    llmOutputs.carousel = slides('Shared efforts go further on Fri Dec 11.')
+    const ok = await renderDailyVisuals(DATE, { deadlineMs: Date.now() + 250_000 })
+    expect(ok.carousels).toBe(1)
+    expect(store[0].slides).toHaveLength(5)
+  })
+
   it('월요일 12띠 한눈에(week12 · all) 캐러셀은 4장 × 3띠 고정 구조를 브리프에 싣는다', () => {
     const all = draft('all', {
       category: 'zodiac',

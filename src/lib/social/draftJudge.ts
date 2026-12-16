@@ -263,10 +263,8 @@ export function validateCandidate(
   // 소재 기준 검사 — 다음 7일 시리즈는 앞날을 다룬다("today" 는 엔진의 그날 문장을 다른 날에
   // 붙인 흔적), Sheep 은 소재에 있을 때만(매일 붙는 말버릇 방지).
   const subjectText = [subject.nameEn, ...subject.keywordsEn].join('\n')
-  const captions = [c.instagram.caption, c.threads.caption].join('\n')
-  if (WEEK_AHEAD_SUBJECT_RE.test(subject.nameEn) && weekAheadMisusesToday(subject, captions)) {
-    problems.push('week_ahead_today')
-  }
+  // 후크·유튜브 대본도 본다 — 캡션만 보면 "today is Wednesday Dec 23 energy" 가 대본으로 나간다.
+  if (weekAheadTodayMisused(subject, allText)) problems.push('week_ahead_today')
   // 링크는 빼고 본다 — 양띠 CTA 는 엔진 slug 그대로 /fortune/sheep 이라(브리프가 요구하는 URL)
   // URL 의 "sheep" 을 문구로 세면 Goat 주간 글이 매번 거절된다.
   const prose = allText.replace(/https?:\/\/\S+/gi, ' ')
@@ -281,6 +279,17 @@ export function validateCandidate(
 
 /** 시리즈 "다음 7일" 소재 이름 (series.ts week12AnimalTopic · week12AllTopic). */
 const WEEK_AHEAD_SUBJECT_RE = /^(?:Week ahead for |This week's best day )/
+
+/**
+ * 다음 7일 시리즈 소재인데 문구가 "today" 를 잘못 썼는가 — 초안(후크·캡션·유튜브)과 비주얼
+ * (캐러셀 장·릴스 비트, visuals.ts) 공용. 다음 7일 소재가 아니면 false.
+ */
+export function weekAheadTodayMisused(
+  subject: Pick<Subject, 'nameEn' | 'keywordsEn'>,
+  text: string
+): boolean {
+  return WEEK_AHEAD_SUBJECT_RE.test(subject.nameEn) && weekAheadMisusesToday(subject, text)
+}
 
 const MONTH_DAY_RE = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? (\d{1,2})\b/gi
 

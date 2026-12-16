@@ -875,6 +875,33 @@ describe('validateCandidate — series-aware checks', () => {
     ).not.toContain('week_ahead_today')
   })
 
+  it('"today" next to another date in the hook or the YouTube script is rejected too', () => {
+    const base = {
+      ...good(),
+      hook: 'Rabbit-year people, Wednesday is yours.',
+      instagram: {
+        ...good().instagram,
+        caption: 'Rabbit-year people (1987, 1999): Wed Dec 23 is the lift.',
+      },
+      threads: { caption: 'rabbit years: wed dec 23 is the lift.\nteam or solo?', hashtags: [] },
+    }
+    const yt = (script: string) =>
+      validateCandidate({ ...base, youtube: { ...base.youtube, script } }, WEEK, 'zodiac').problems
+    expect(yt('Rabbit years, today is Wednesday Dec 23 energy: team up today.')).toContain(
+      'week_ahead_today'
+    )
+    expect(yt('Rabbit years: Wednesday Dec 23 is your team-up day.')).not.toContain(
+      'week_ahead_today'
+    )
+    expect(
+      validateCandidate(
+        { ...base, hook: 'Rabbit years: today is Wed Dec 23 energy.' },
+        WEEK,
+        'zodiac'
+      ).problems
+    ).toContain('week_ahead_today')
+  })
+
   it('"today" is rejected when the first day is not a named day', () => {
     const subject = { ...WEEK, keywordsEn: [WEEK.keywordsEn[0], WEEK.keywordsEn[1]] }
     const p = validateCandidate(

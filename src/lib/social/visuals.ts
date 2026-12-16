@@ -27,7 +27,7 @@ import { sanitizeForXmlTagBoundary } from '@/lib/llm/promptSafety'
 import { siteBaseUrl } from '@/lib/tarot/shareLink'
 import { socialBeatImageUrl, socialSlideImageUrl } from './cardImageUrl'
 import { getDrafts, updateDraft } from './draftStore'
-import { bannedHits, subjectDetailTokens } from './draftJudge'
+import { bannedHits, subjectDetailTokens, weekAheadTodayMisused } from './draftJudge'
 import {
   PERSONAL_PREDICTION_RE,
   SKY_CLAIM_RE,
@@ -485,6 +485,32 @@ const REEL_STRUCTURE: Record<SocialFormat, string> = {
   question: 'one light question, then what the answers say. Never ask for personal data.',
 }
 
+// 시리즈 뼈대 — "what it means today" 는 다음 7일(미래 날짜)·2027 해 소재와 맞지 않는다.
+const WEEK_AHEAD_CAROUSEL =
+  'cover = the hook; detail slides: the best day (weekday + date + what it favors), then the careful day if the details give one (keep plans simple, never bad luck), then one gentle practical step for the week. These are future days: never write "today".'
+const WEEK_AHEAD_REEL =
+  'hook, the best day (weekday + date), the careful day if the details give one, one gentle step for the week. Future days: never say "today".'
+const YEAR_CAROUSEL =
+  'cover = the hook; detail slides go from the year detail, to what it means for 2027, to one gentle practical suggestion.'
+const YEAR_REEL = 'hook, then the year detail, what it means for 2027, one gentle suggestion.'
+
+function structureFor(task: 'carousel' | 'reel', d: SocialPostDraft, format: SocialFormat): string {
+  if (task === 'carousel' && d.series === 'week12' && d.seriesSlug === 'all') {
+    return SERIES_ALL_ANIMALS_CAROUSEL // 월요일 12띠 한눈에 — 4장 × 3띠 고정 구조.
+  }
+  if (d.series === 'week12') return task === 'carousel' ? WEEK_AHEAD_CAROUSEL : WEEK_AHEAD_REEL
+  if (d.series === 'y2027') return task === 'carousel' ? YEAR_CAROUSEL : YEAR_REEL
+  return task === 'carousel' ? CAROUSEL_STRUCTURE[format] : REEL_STRUCTURE[format]
+}
+
+/** 다음 7일 시리즈 초안의 비주얼 문구가 "today" 를 잘못 썼는가 (초안 검증과 같은 규칙). */
+function visualMisusesToday(d: SocialPostDraft, lines: string[]): boolean {
+  return weekAheadTodayMisused(
+    { nameEn: d.cardName || '', keywordsEn: d.subjectDetails ?? [] },
+    lines.join('\n')
+  )
+}
+
 /** 한 줄 필드 — 태그 경계 무력화 + 한 줄 + 길이 제한. */
 function field(s: string | undefined, max: number): string {
   return sanitizeForXmlTagBoundary(Array.from(cleanLine(s)).slice(0, max).join(''))
@@ -501,13 +527,7 @@ function buildUserPrompt(task: 'carousel' | 'reel', d: SocialPostDraft): string 
   const format: SocialFormat = d.format ?? 'classic'
   const details = draftDetails(d)
   const tokens = visualDetailTokens(details).slice(0, 24)
-  // 월요일 12띠 한눈에(시리즈) — 4장 × 3띠 고정 구조.
-  const allAnimals = task === 'carousel' && d.series === 'week12' && d.seriesSlug === 'all'
-  const structure = allAnimals
-    ? SERIES_ALL_ANIMALS_CAROUSEL
-    : task === 'carousel'
-      ? CAROUSEL_STRUCTURE[format]
-      : REEL_STRUCTURE[format]
+  const structure = structureFor(task, d, format)
   return [
     `TASK: ${task}`,
     '<post>',
@@ -595,7 +615,13 @@ async function makeCarousel(ctx: RunCtx, d: SocialPostDraft): Promise<void> {
       label: 'social-visual',
       deadlineMs: ctx.deadlineMs,
     },
-    (raw) => validateSlides(raw, details)
+    (raw) => {
+      const slides = validateSlides(raw, details)
+      if (!slides) return null
+      // 한 장 = 한 덩어리(제목 "Best day: Wed Dec 23" + 본문 "Today …" 는 같은 문장으로 본다).
+      const lines = slides.map((s) => `${s.heading} ${s.body ?? ''}`)
+      return visualMisusesToday(d, lines) ? null : slides
+    }
   )
   ctx.report.usd += r.usd
   if (!r.ok) {
@@ -654,7 +680,16 @@ async function makeReel(ctx: RunCtx, d: SocialPostDraft): Promise<void> {
           label: 'social-visual',
           deadlineMs: ctx.deadlineMs,
         },
-        validateBeats
+        (raw) => {
+          const parsed = validateBeats(raw)
+          if (!parsed) return null
+          return visualMisusesToday(
+            d,
+            parsed.map((b) => b.text)
+          )
+            ? null
+            : parsed
+        }
       )
       ctx.report.usd += r.usd
       if (r.ok) {
