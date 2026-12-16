@@ -48,8 +48,9 @@ status: living
 차감이 실제로 됐는지 모르는 틈은 원장(`CreditTransaction` CONSUME, `metadata.activityRef` = 행 id)을
 읽어서 닫는다(읽기만 — 크레딧 코드는 그대로):
 
-- `consumeCredits` 가 던지면: 원장에 차감이 있으면 1회 환불 + 행 failed(`charge_error`), 없으면 행 삭제,
-  원장을 못 읽으면 행을 pending 으로 두고 정리 크론에 맡긴다. 어느 쪽이든 claim release + 503.
+- `consumeCredits` 가 던지면: 원장에 차감이 있으면 1회 환불 + 행 failed(`charge_error`). 0 으로 읽히거나
+  못 읽으면 행을 pending 으로 두고 정리 크론에 맡긴다(0 이어도 COMMIT 이 아직 닿는 중일 수 있어 지우지
+  않는다 — 지우면 늦게 닿은 차감을 아무도 못 찾는다). 어느 쪽이든 claim release + 503.
 - `markGenerating` 이 false 를 돌려주면 던진 것과 같이 다뤄 1회 환불한다.
 - 정리 크론(`settleStaleYearReports`)은 15분 넘은 pending 행도 원장을 보고, 차감이 있으면 1회 환불한다
   (`stale_pending`). 원장을 못 읽으면 다음 정리로 미룬다.

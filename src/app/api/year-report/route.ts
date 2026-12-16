@@ -27,7 +27,8 @@
  *      연결이 끊겨도 끝까지 생성해 저장한다(keepGeneratingOnDisconnect).
  *   5) 어느 단계든 차감 뒤 실패(빈 응답 · 잘린 응답 · 저장 실패 · 스트림 전 예외 · generating 전이
  *      실패) → refundCreditsOnce(키 = 행 id) 한 번 + 행 failed(키 해제) + claim release.
- *      consumeCredits 가 던지면 원장(CONSUME activityRef = 행 id)을 읽어 차감됐으면 한 번 환불한다.
+ *      consumeCredits 가 던지면 원장(CONSUME activityRef = 행 id)을 읽어 차감됐으면 한 번 환불하고,
+ *      아니면(또는 못 읽으면) 행을 pending 으로 남겨 정리가 15분 뒤 원장을 다시 보게 한다.
  *      서버 함수가 생성 도중 죽은 시도는 settleStaleYearReports(크론 · 보기 페이지 · 다음 요청)가
  *      같은 방식으로 정리한다(pending 으로 남은 시도도 원장에 차감이 있으면 환불).
  *
@@ -246,8 +247,9 @@ async function handler(req: NextRequest, context: ApiContext): Promise<Response>
       })
       // 차감이 커밋된 뒤 응답만 잃었을 수 있다 — 원장(CONSUME activityRef = 행 id)을 읽어 확인한다.
       //  - 차감됨 → 그만큼 한 번 환불(행 failed · 환불 잠금).
-      //  - 차감 없음 → 예전처럼 행을 지운다.
-      //  - 확인 못 함 → 행을 pending 으로 남긴다. 오래된 시도 정리가 원장을 다시 보고 처리한다.
+      //  - 차감 없음 · 확인 못 함 → 행을 pending 으로 남긴다. 0 으로 읽혀도 COMMIT 이 아직 닿는 중일
+      //    수 있어 지우지 않는다(지우면 늦게 닿은 차감을 아무도 못 찾는다). 오래된 시도 정리(15분)가
+      //    원장을 다시 보고 차감이 있으면 환불, 없으면 failed 로 닫는다.
       let ledgerCharged: number | null = null
       try {
         ledgerCharged = await findChargedCredits(userId, rid)
@@ -263,8 +265,6 @@ async function handler(req: NextRequest, context: ApiContext): Promise<Response>
           'charge_error',
           new Date()
         )
-      } else if (ledgerCharged === 0) {
-        await deletePending(rid).catch(() => {})
       }
       await idemStore.release(scopedKey)
       return json({ error: 'charge_failed' }, 503)

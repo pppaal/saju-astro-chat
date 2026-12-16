@@ -33,8 +33,15 @@ vi.mock('@/lib/rateLimit', () => ({
 const wallet = { balance: 100, consumes: [] as number[], refunds: [] as string[] }
 /** 원장 CONSUME 감사행(activityRef → 차감액) — findChargedCredits 가짜가 읽는다. */
 const ledger = new Map<string, number>()
-/** 차감 응답 실패: 'afterCommit' = 차감·감사행은 남고 던진다, 'beforeCommit' = 아무것도 안 남기고 던진다. */
-const chargeFault = { mode: null as null | 'afterCommit' | 'beforeCommit', ledgerThrows: false }
+/**
+ * 차감 응답 실패: 'afterCommit' = 차감·감사행은 남고 던진다, 'beforeCommit' = 아무것도 안 남기고 던진다,
+ * 'lateCommit' = 던진 뒤에 차감·감사행이 닿는다(COMMIT 이 아직 가는 중에 연결이 끊긴 경우 — lateCommits).
+ */
+const chargeFault = {
+  mode: null as null | 'afterCommit' | 'beforeCommit' | 'lateCommit',
+  ledgerThrows: false,
+}
+const lateCommits: Array<() => void> = []
 vi.mock('@/lib/credits/creditService', () => ({
   canUseCredits: vi.fn(async (_u: string, _t: string, amount: number) =>
     wallet.balance >= amount
@@ -44,6 +51,15 @@ vi.mock('@/lib/credits/creditService', () => ({
   consumeCredits: vi.fn(
     async (_u: string, _t: string, amount: number, act?: { activityRef?: string }) => {
       if (chargeFault.mode === 'beforeCommit') throw new Error('connection reset')
+      if (chargeFault.mode === 'lateCommit') {
+        lateCommits.push(() => {
+          wallet.balance -= amount
+          wallet.consumes.push(amount)
+          if (act?.activityRef)
+            ledger.set(act.activityRef, (ledger.get(act.activityRef) ?? 0) + amount)
+        })
+        throw new Error('socket closed during COMMIT')
+      }
       if (wallet.balance < amount) return { success: false, error: 'no' }
       wallet.balance -= amount
       wallet.consumes.push(amount)
@@ -373,6 +389,7 @@ beforeEach(() => {
   ledger.clear()
   chargeFault.mode = null
   chargeFault.ledgerThrows = false
+  lateCommits.length = 0
   vi.useRealTimers()
   retryLlm.mockClear()
   retryLlm.mockImplementation(async () => ({ text: FIXED_JSON, stopReason: 'end_turn' }))
@@ -929,13 +946,39 @@ describe('POST /api/year-report', () => {
     expect(wallet.consumes).toEqual([PRICE, PRICE])
   })
 
-  it('consumeCredits throws before anything committed → no ledger row, row deleted, no refund, 503', async () => {
+  it('consumeCredits throws before anything committed → no ledger row, row kept pending (not deleted), no refund; the settler closes it uncharged', async () => {
     chargeFault.mode = 'beforeCommit'
     const res = await POST(req(body(), 'k-cb'))
     expect(res.status).toBe(503)
-    expect(rows).toHaveLength(0)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ status: 'pending', chargedCredits: 0 })
+    expect(released.some((k) => k.includes('k-cb'))).toBe(true)
     expect(wallet.consumes).toEqual([])
+    chargeFault.mode = null
+    await settleStaleYearReports(new Date(Date.now() + 20 * 60 * 1000))
+    expect(rows[0]).toMatchObject({ status: 'failed', chargedCredits: 0 })
     expect(wallet.refunds).toEqual([])
+    expect(wallet.balance).toBe(PRICE * 4)
+  })
+
+  it('consumeCredits throws while its COMMIT is still landing (ledger reads 0, the charge lands a moment later) → row kept; the settler finds the charge and refunds once', async () => {
+    chargeFault.mode = 'lateCommit'
+    const res = await POST(req(body(), 'k-race'))
+    expect(res.status).toBe(503)
+    expect(rows).toHaveLength(1)
+    expect(rows[0].status).toBe('pending')
+    expect(wallet.refunds).toEqual([])
+    // 서버 쪽 COMMIT 이 응답 뒤에 닿았다.
+    lateCommits.splice(0).forEach((land) => land())
+    chargeFault.mode = null
+    expect(wallet.consumes).toEqual([PRICE])
+    await settleStaleYearReports(new Date(Date.now() + 20 * 60 * 1000))
+    expect(rows[0]).toMatchObject({ status: 'failed', chargedCredits: PRICE })
+    expect(wallet.refunds).toEqual(['year-report:yr_1'])
+    expect(wallet.balance).toBe(PRICE * 4)
+    // 다시 정리해도 두 번째 환불은 없다.
+    await settleStaleYearReports(new Date(Date.now() + 48 * 3600 * 1000))
+    expect(wallet.refunds).toEqual(['year-report:yr_1'])
   })
 
   it('consumeCredits throws and the ledger cannot be read → row kept pending; the settler refunds the charge later', async () => {
