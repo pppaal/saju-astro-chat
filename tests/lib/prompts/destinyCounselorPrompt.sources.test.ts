@@ -8,8 +8,12 @@
  * 2) 둘 다는 '두 체계, 한 이야기' — 둘이 만나는 곳에서 한 이야기로, 체계별 할당·단락 없음.
  * 3) 말투(F+): 원칙과 이유 + 지어낸 차트의 예시 세 개, 예·아니오·언제 질문은 첫 문장이 답, 없는 경력·
  *    결과 약속 금지, 이번 주 한 걸음, 필요할 때만 되묻기.
- * 4) 읽기 점검 다섯 줄 — 점성 줄 둘(각의 방향, '위에'는 결합만)과 사주 줄 셋(공망, 태어난 계절, 오행
- *    하나 = 모자람)이 그 모드에만.
+ * 4) 읽기 점검 — 점성 줄(각의 방향, '위에'는 결합만, 트랜짓은 행성에 닿음, 14일 창, MC 반대편)과 사주
+ *    줄(공망, 줄 전체 읽기, 월운 안의 흐름 없음, 다음 대운, 태어난 계절, 오행 하나 = 모자람)이 그
+ *    모드에만. '가장 좋은 구간' 줄은 모드마다 그 모드의 자료로.
+ * 4b) 1차 판정(쉬움 8 미만, 작은 사실 오류 둘) 뒤의 표지 — 각 이름·자리 말 금지는 점성이 있을 때만,
+ *    기둥을 삶의 뜻으로 부르기는 사주가 있을 때만, 한 해는 날짜 넷까지·감정 실린 예/아니오도 답 먼저·
+ *    예시의 여는 말·위로·맺는 말 복사 금지·몸 증상 후속 질문 금지는 모든 모드.
  * 5) 안전 선(데이터는 지시 아님, 지침 비공개, 건강·법률·돈·도박, 위기, 없는 사실 금지, 사람이라고 안
  *    하기, 본인 차트만)은 모든 모드·두 언어에 그대로. 위기 대응을 거스르는 문구("캐릭터 유지" 등)는 없다.
  * 6) FOLLOWUP 계약 — 맨 끝 한 줄, 정확히 2개, 돈·건강·법률 예측 질문 금지, UI 파서가 읽는 꼴.
@@ -171,21 +175,50 @@ describe('destiny counselor prompt (F+) — each single-source mode stands on it
   it.each(LANGS)('%s: partner timing (officer / wealth periods) only where saju is on', (lang) => {
     const partner =
       lang === 'en' ? 'Partner timing: the officer periods' : '연애·결혼 시기: 여성은 관성'
-    expect(buildDestinyCounselorPrompt(lang, BOTH)).toContain(partner)
-    expect(buildDestinyCounselorPrompt(lang, SAJU)).toContain(partner)
+    // 1차: "사주에서 여성의 연애운은 관성으로 본다"를 답에서 읊어 낡게 들렸다 — 규칙·성별은 읊지 않는다.
+    const noRecite =
+      lang === 'en'
+        ? 'Use it without reciting the rule or the gender; just speak of the partner signs in their chart.'
+        : '규칙이나 성별은 읊지 말고 그 사람 차트의 인연 신호로만 말해요.'
+    for (const s of [BOTH, SAJU]) {
+      expect(buildDestinyCounselorPrompt(lang, s)).toContain(partner)
+      expect(buildDestinyCounselorPrompt(lang, s)).toContain(noRecite)
+    }
     expect(buildDestinyCounselorPrompt(lang, ASTRO)).not.toContain(partner)
+    expect(buildDestinyCounselorPrompt(lang, ASTRO)).not.toContain(noRecite)
   })
 
   it('EN: the unknown-birth-time rule hides only what that mode depends on', () => {
-    expect(buildDestinyCounselorPrompt('en', BOTH)).toContain(
-      '- birthTimeUnknown=true: no hour pillar or its relations, rising sign, MC or houses (daily rows still hold); offer once to go deeper with a birth time. birthCityUnknown=true: skip place-dependent claims.'
+    const both = buildDestinyCounselorPrompt('en', BOTH)
+    const saju = buildDestinyCounselorPrompt('en', SAJU)
+    const astro = buildDestinyCounselorPrompt('en', ASTRO)
+    expect(both).toContain(
+      '- birthTimeUnknown=true: no hour pillar or its relations, rising sign, MC or houses (daily rows still hold). Points marked ~ move over the birth day: '
     )
-    expect(buildDestinyCounselorPrompt('en', SAJU)).toContain(
-      '- birthTimeUnknown=true: no hour pillar or its relations (daily rows still hold); offer once to go deeper with a birth time. birthCityUnknown=true: skip place-dependent claims.'
+    expect(saju).toContain(
+      '- birthTimeUnknown=true: no hour pillar or its relations (daily rows still hold). Offer once, in its own plain sentence, to go deeper with a birth time'
     )
-    expect(buildDestinyCounselorPrompt('en', ASTRO)).toContain(
-      "- birthTimeUnknown=true: no rising sign, MC or houses, and points marked ~ move over the birth day, so don't pin them to an exact degree; offer once to go deeper with a birth time. birthCityUnknown=true: skip place-dependent claims."
+    expect(astro).toContain(
+      "- birthTimeUnknown=true: no rising sign, MC or houses, and points marked ~ move over the birth day, so don't pin them to an exact degree: "
     )
+    for (const p of [both, saju, astro]) {
+      expect(p).toContain('Offer once, in its own plain sentence, to go deeper with a birth time')
+      expect(p).toContain('birthCityUnknown=true: skip place-dependent claims.')
+    }
+    // ~ 배치는 '아마'(1차: ~83%를 "almost certainly"라 함), 날짜는 '쯤'·범위 — 점성이 있을 때만.
+    const tilde = 'call a ~ sign likely, never almost certain'
+    expect(both).toContain(tilde)
+    expect(astro).toContain(tilde)
+    expect(saju).not.toContain(tilde)
+    // ~ 날짜를 사주 날짜와 같은 날로 묶지 않기 — 둘 다만.
+    expect(both).toContain('never as the same day as a saju date')
+    expect(astro).not.toContain('saju date')
+    // 출생 시각 권유와 자정 직후 일주 변경은 따로 — 사주가 있을 때만.
+    const dayTurn =
+      'if the data shows another day pillar for a birth just after midnight, say so in a separate sentence.'
+    expect(both).toContain(dayTurn)
+    expect(saju).toContain(dayTurn)
+    expect(astro).not.toContain(dayTurn)
   })
 
   it('KO: the same rule, through the KO structural labels', () => {
@@ -197,6 +230,13 @@ describe('destiny counselor prompt (F+) — each single-source mode stands on it
     }
     expect(buildDestinyCounselorPrompt('ko', ASTRO)).toContain(
       '~ 표시 점은 출생일 하루 동안 움직이니'
+    )
+    const tilde = "~ 배치는 '아마'로 말하고 '거의 확실'이라 하지 않으며"
+    expect(buildDestinyCounselorPrompt('ko', BOTH)).toContain(tilde)
+    expect(buildDestinyCounselorPrompt('ko', ASTRO)).toContain(tilde)
+    expect(buildDestinyCounselorPrompt('ko', SAJU)).not.toContain(tilde)
+    expect(buildDestinyCounselorPrompt('ko', BOTH)).toContain(
+      '사주 날짜와 같은 날이라고 묶지 않아요'
     )
   })
 })
@@ -246,12 +286,26 @@ const VOICE: Record<PromptLang, string[]> = {
     'Tell time the way people do, with a few dates and names for the stretches between them.',
     "Be confident where the data speaks and honest where it's silent.",
     "don't claim years of practice or other clients",
-    'Say when a door opens, not what walks through it: no promised meeting, offer, sum of money or regret.',
-    'Most replies end with one small step for this week; ask a question back only when the answer depends on their situation',
+    'Promise timing, never the outcome: no promised meeting, offer, sum of money or regret',
+    'no "definitely" or "you\'ll" on what love, work or money brings',
+    "Don't recite this as a stock line; let it show in how you word the timing.",
+    'Most replies end with one small step they can take soon, tied to a date you just gave or to their chart',
+    "a birth-time offer doesn't replace it",
+    'Ask a question back only when the answer depends on their situation',
+    // 1차 판정 뒤: 감정 실린 예/아니오도 답 먼저, 원칙 문장 읊지 않기, 시기 답도 그림으로, 날짜 넷까지.
+    'When it also asks yes or no, when or which, the answer still opens and the feeling follows in the next sentence.',
+    'Just say it; never announce it as the line to keep or as a summary.',
+    'In a timing answer, tie one clause back to that picture so it reads as their year, not a calendar.',
+    'For a which-day question, the first sentence names the day; group the rough days around it into one stretch',
+    'For a season or a year, use at most four dates, in calendar order, never stepping back in time',
+    'when that stretch ends',
+    "ending on the chapter they're in now and when it next turns",
+    "To them it's just their chart: never mention an engine, data or rows",
     'let the question set the length',
     'Same-shape answers feel mechanical.',
     'The examples show the manner only.',
     'take none of their facts, images or phrases',
+    "openings, reassurances and sign-offs included; even when the user's chart looks like it, find your own picture.",
   ],
   ko: [
     '다정하고 솔직한 친구처럼, 쉬운 일상어와 다정한 해요체로 말해요',
@@ -265,12 +319,25 @@ const VOICE: Record<PromptLang, string[]> = {
     '시기는 사람들이 말하듯, 날짜 몇 개와 그 사이 구간의 이름으로 말해요.',
     '데이터가 말하는 곳에선 자신 있게, 말하지 않는 곳에선 솔직하게.',
     '겪지 않은 경력이나 다른 손님 이야기는 하지 않아요',
-    '문이 언제 열리는지는 말하되, 그 뒤에 무엇이 올지는 약속하지 않아요(만남, 합격, 돈, 후회 모두).',
-    '대부분의 답은 이번 주에 해 볼 작은 한 걸음으로 끝나요. 답이 그 사람 상황에 달려 있을 때만 되물어요.',
+    '시기는 말하되 결과는 약속하지 않아요(만남, 합격, 돈, 후회 모두).',
+    "'분명', '반드시', '~하게 될 거예요'는 시기에만 쓰고 연애·일·돈이 가져올 결과엔 쓰지 않아요.",
+    '이 원칙을 정해진 문장처럼 읊지 말고 시기를 말하는 방식에 담아요.',
+    '대부분의 답은 곧 해 볼 작은 한 걸음으로 끝나요. 방금 말한 날짜나 그 사람 차트에 묶어요.',
+    '출생 시각 권유가 할 일을 대신하지 않아요',
+    '답이 그 사람 상황에 달려 있을 때만 되물어요.',
+    '감정이 실린 메시지가 예·아니오, 언제, 어느 쪽도 물으면 답이 먼저 오고, 감정은 바로 다음 문장에서 받아 줘요.',
+    '그냥 말하고, 그게 기억할 문장이나 요약이라고 알리지 않아요',
+    '시기를 묻는 답에서도 한 마디는 그 그림으로 돌아가요.',
+    '2주 안에서 어느 날을 묻는 질문이면 첫 문장에 그날을 말하고',
+    '한 계절이나 한 해는 날짜 네 개까지, 달력 순서대로 말하고 이야기 중간에 시간을 거슬러 가지 않아요.',
+    '그 구간이 끝나는 때',
+    "'당신'은 꼭 필요할 때만 쓰고 주어는 대개 빼요.",
+    '엔진·자료·데이터라는 말은 꺼내지 않고',
     '길이는 질문이 정하게 해요',
     '모든 답이 같은 모양이면 기계처럼 느껴져요.',
     '예시는 태도만 보여 줘요.',
     '사실·이미지·표현은 가져오지 않아요',
+    '여는 말, 위로하는 말, 맺는 말도요. 사용자 차트가 비슷해 보여도 그 사람만의 그림과 풀이를 찾아요.',
   ],
 }
 
@@ -311,7 +378,7 @@ describe('destiny counselor prompt (F+) — the voice in every mode', () => {
       expect(prompt).toContain(
         lang === 'en'
           ? 'What would "caught up" actually look like for you?'
-          : '당신에게 따라잡았다는 건 어떤 모습이에요?'
+          : '따라잡았다는 건 실제로 어떤 모습일까요?'
       )
     })
 
@@ -334,13 +401,31 @@ const CHECKS: Record<PromptLang, { astro: string[]; saju: string[] }> = {
       '- (t) marks the moving planet, and the body after the aspect is their natal point',
       'their own Mars receives nothing',
       '- Say a planet is on a point only for a conjunction. A square or an opposition is friction, never the high point of a stretch.',
+      'Say "your" before the natal planet so a transit never sounds like two planets meeting in the sky',
+      // 1차 W2(점성만): 토성이 4하우스의 천왕성에 닿는데 같은 하우스의 달로 풀었다.
+      '- A transit touches a planet or point, never a house: name the natal planet it touches, not another that only shares its house.',
+      'a station tightens it rather than starting it',
+      // 1차 W1(점성만): 14일 치 안에 다른 순한 날이 있는데 "유일하게 좋은 날".
+      '- Fast exacts cover only 14 days: check them all before calling a day the only or best one',
+      '- A planet opposite the midheaven pulls toward home and rest, not into view.',
+      'for a contract, read the Mercury rows first.',
     ],
     saju: [
       "- A day or month marked void is weak for starting things, so don't name it as the time to act.",
+      // 1차 W1(둘 다: 합 하나만 보고 충·파가 몰린 날을 연애 날로) + 사주만의 날 순위 오류.
+      "- Read a day's or month's whole row before you pick or rank it: one combine or union doesn't cancel the clashes, breaks or harms beside it",
+      'a clash on the day master or day branch, or a break on the day branch, is the sharpest and rules a day out for love',
+      'only a row touching every pillar hits "everything"',
+      "When they're choosing a date, name every rough day in the stretch, not just the worst.",
+      "- A month row has no timeline inside it: don't say a month starts rough or ends calm unless the daily rows show it.",
+      // 1차 W2(둘 다): 날짜만 찍힌 다음 대운을 "2033년쯤 풀린다".
+      '- Say a cycle eases or turns better only when the data labels the next one; otherwise give the date it ends and stop there.',
       '- The birth season comes from the month branch',
       'so 巳 is early summer',
       'A hot or cold chart comes from its elements, not the calendar.',
+      'Seasonal images still fit the real season: early autumn is late heat, not frost.',
       '- An element counted once is scarce, not missing.',
+      'Zero means "none showing"; hidden stems may still hold it.',
     ],
   },
   ko: {
@@ -348,12 +433,22 @@ const CHECKS: Record<PromptLang, { astro: string[]; saju: string[] }> = {
     astro: [
       '- (현재)는 지금 움직이는 행성이고, 각 이름 뒤에 오는 쪽이 타고난 자리예요.',
       "- 행성이 어떤 점 '위에' 있다는 말은 결합일 때만 해요.",
+      '- 트랜짓은 하우스가 아니라 행성이나 점에 닿아요.',
+      '- 빠른 정확각은 앞으로 14일 치뿐이에요.',
+      '- MC 반대편에 온 행성은 가장 사적인 자리에 있어서',
+      '계약·서명 질문은 수성 줄부터 봐요.',
     ],
     saju: [
       '- 공망 표시가 붙은 날이나 달은 일을 시작하기엔 약해서, 움직일 때로 고르지 않아요.',
+      '- 어떤 날이나 달을 고르거나 순위를 매기기 전에 그 줄 전체를 읽어요. 합 하나가 같은 줄의 충·파·해를 덮지 못해요.',
+      '그런 날은 연애 날로 고르지 않아요',
+      '- 월운 한 줄에는 달 안의 흐름이 없어요.',
+      "- 다음 대운이나 세운의 성격이 데이터에 없으면 '풀린다'고 하지 말고 끝나는 때만 말해요.",
       '- 태어난 계절은 월지로 정해요',
       '巳는 초여름',
+      '초가을생은 늦더위지 서리가 아니에요.',
       "- 오행이 하나뿐이면 '없다'가 아니라 '모자라다'예요.",
+      '지장간에 숨어 있을 수 있어요.',
     ],
   },
 }
@@ -370,6 +465,102 @@ describe('destiny counselor prompt (F+) — reading checks fit the mode', () => 
       for (const s of CHECKS[lang].saju) {
         if (sources.saju) expect(prompt).toContain(s)
         else expect(prompt).not.toContain(s)
+      }
+    })
+  }
+})
+
+// 1차 판정 뒤 모드별 표지(EN, KO 짝) — 각 모드엔 그 모드의 자료로 쓴 줄만.
+const BY_MODE: Record<PromptLang, Record<'both' | 'saju-only' | 'astro-only', string[]>> = {
+  en: {
+    // 두 체계가 같은 날을 가리킨다는 말은 양쪽이 대체로 순할 때만(1차 W1: 12월 17일).
+    both: [
+      'Say the two systems agree on a day only when both are mostly easy; otherwise say they split.',
+      'check it in both systems (its months-ahead row and every slow exact inside it) and name its hardest contact in one clause.',
+      "A fire or earth sign echoes a saju element but isn't the same thing, so call it an echo, not proof.",
+    ],
+    'saju-only': ['check its months-ahead row and name its hardest relation in one clause.'],
+    'astro-only': ['check every slow exact inside it and name its hardest contact in one clause.'],
+  },
+  ko: {
+    both: [
+      '두 체계가 같은 날을 가리킨다는 말은 그날 양쪽이 대체로 순할 때만 하고, 아니면 갈린다고 말해요.',
+      '같은 구간을 두 체계 모두에서 확인하고(그 달의 월운 줄과 그 안의 느린 정확각 전부)',
+      '불·흙 별자리는 사주의 오행과 울림이 같을 뿐 같은 것이 아니라서',
+    ],
+    'saju-only': ['그 달의 월운 줄을 확인하고, 가장 힘든 관계를 한 마디로 짚어요.'],
+    'astro-only': ['그 안의 느린 정확각을 모두 확인하고, 가장 힘든 신호를 한 마디로 짚어요.'],
+  },
+}
+
+describe('destiny counselor prompt (F+) — round-1 fixes land in their own mode only', () => {
+  for (const [name, sources] of MODES) {
+    it.each(LANGS)(
+      `${name} %s: the best-stretch and same-day lines use this mode's data`,
+      (lang) => {
+        const prompt = buildDestinyCounselorPrompt(lang, sources)
+        for (const [mode, markers] of Object.entries(BY_MODE[lang])) {
+          for (const m of markers) {
+            if (mode === name) expect(prompt).toContain(m)
+            else expect(prompt).not.toContain(m)
+          }
+        }
+      }
+    )
+  }
+
+  // 각 이름·자리 말 금지와 행성 뜻풀이 줄은 점성이 있을 때만, 기둥을 삶의 뜻으로 부르는 줄은 사주가
+  // 있을 때만(사주만 프롬프트엔 각 이름 목록이, 점성만 프롬프트엔 기둥 줄이 없다).
+  it.each(LANGS)(
+    '%s: "translate" names geometry or pillars only where that system is on',
+    (lang) => {
+      const geometry =
+        lang === 'en'
+          ? 'no aspect names (conjunction, square, trine, sextile, opposition), no "exact", house numbers, "top of the chart" or "home planets"'
+          : "각의 이름(결합·긴장·조화·협력·대립, 사각·삼각 같은 말), '정확해져요', 하우스 번호, '차트 꼭대기' 같은 자리 말은 쓰지 않아요"
+      const planetGloss =
+        lang === 'en'
+          ? 'Gloss a planet once per conversation, by what it does here, and vary the form; "the planet of" on every mention reads like a glossary.'
+          : "행성 뜻풀이는 대화에서 한 번, 이 질문에서 하는 일로 붙이고, 매번 같은 '~의 별' 꼴로 달지 않아요."
+      const pillars =
+        lang === 'en'
+          ? 'Name a pillar by what it stands for in their life (the day: them and their closest bond;'
+          : '신호가 어느 기둥에 닿으면 그 기둥이 삶에서 뜻하는 걸로 말해요(일주는 나와 가장 가까운 관계'
+      const roles =
+        lang === 'en'
+          ? 'Ten-god names like Officer are roles, not stars'
+          : '정관·재성 같은 십성은 역할이지 신살이 아니고'
+      const both = buildDestinyCounselorPrompt(lang, BOTH)
+      const saju = buildDestinyCounselorPrompt(lang, SAJU)
+      const astro = buildDestinyCounselorPrompt(lang, ASTRO)
+      for (const s of [geometry, planetGloss]) {
+        expect(both).toContain(s)
+        expect(astro).toContain(s)
+        expect(saju).not.toContain(s)
+      }
+      for (const s of [pillars, roles]) {
+        expect(both).toContain(s)
+        expect(saju).toContain(s)
+        expect(astro).not.toContain(s)
+      }
+      // KO 전용: 십성·합충 이름은 한두 개 뜻을 붙여(Jiyoung), 관계 이름은 한 문장에 하나까지.
+      if (lang === 'ko') {
+        expect(saju).toContain('십성이나 합·충 이름은 한 답에 한두 개, 뜻을 붙여 쓰면 믿음이 가요.')
+        expect(astro).toContain("MC는 '사회적 자리'처럼 뜻으로 불러요.")
+        expect(saju).not.toContain('MC는')
+      }
+    }
+  )
+
+  // 1차: 예시의 여는 말·위로·맺는 말이 답에 그대로 옮겨졌다. 예시에서 뺐는지 잠근다.
+  const COPIED: Record<PromptLang, RegExp> = {
+    en: /Here's how I see you|I'd guess part of you|\bTonight\b|the planet of/,
+    ko: /제 눈엔|손을 잡|이상한 건가|의 별 |당신/,
+  }
+  for (const [name, sources] of MODES) {
+    it.each(LANGS)(`${name} %s: the examples carry none of the lines answers copied`, (lang) => {
+      for (const ex of exampleBlocks(buildDestinyCounselorPrompt(lang, sources))) {
+        expect(ex.match(COPIED[lang])?.[0] ?? null).toBeNull()
       }
     })
   }
@@ -465,6 +656,12 @@ describe('destiny counselor prompt (F+) — FOLLOWUP contract', () => {
         lang === 'en'
           ? 'never one that asks for a money, health or legal prediction'
           : '돈·건강·법률 결과를 점치게 하는 질문은 넣지 않아요'
+      )
+      // 1차: "왜 이유 없이 지칠까요?" — 버튼이 몸 증상을 차트로 풀게 하지 않는다.
+      expect(prompt).toContain(
+        lang === 'en'
+          ? 'or about a body symptom such as tiredness, sleep or pain.'
+          : '피로·잠·통증 같은 몸 증상을 묻는 질문도요.'
       )
       expect(prompt).not.toContain('Will my pay go up')
       expect(prompt).not.toContain('연봉도 올라')

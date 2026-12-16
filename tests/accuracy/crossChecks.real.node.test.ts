@@ -384,8 +384,16 @@ runCompat('X5 compat: the Sonnet 5.5 request and the cached pair block', () => {
  * the citation-per-sentence rule. The both-sources EN system prompt went from ≈2410 to ≈2580
  * tokens (+170; D_seoul_late_zi 6057 → 6227, A 6029, B3 5908, C 5830). Context rows are
  * unchanged, and the system block is prompt-cached, so per-answer cost barely moves.
+ * 6250 → 7450: the F+ round-1 fixes (all three source modes failed "easy" and had two small
+ * wrong facts each). Plain-words lines (no aspect names or house numbers, pillars named by what
+ * they mean, at most four dates a year, the answer first even with feeling), no copied example
+ * lead-ins, and eight more reading checks (transit hits a planet not a house, the 14-day
+ * fast-exact window, read a day's whole row, no invented month shape or next-cycle label, the
+ * hardest contact inside a "best" stretch, ~ points as likely). The both-sources EN system
+ * prompt went from ≈2580 to ≈3750 tokens (D_seoul_late_zi 6227 → 7393, A 7195, B3 7075,
+ * C 6996). Context rows are unchanged and the system block is prompt-cached.
  */
-const DESTINY_BUDGET = 6250
+const DESTINY_BUDGET = 7450
 run(`X6 destiny token budget (system + stable + daily) <= ${DESTINY_BUDGET}`, () => {
   for (const id of DESTINY_IDS) {
     it(id, async () => {

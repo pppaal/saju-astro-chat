@@ -16,7 +16,7 @@ const TIMELINE_EN =
 const TIMELINE_KO =
   '날짜 줄은 사주든 점성이든 모두 그 줄에 적힌 출생 시간대 기준의 한 타임라인이에요.'
 const B4_EN =
-  '- birthTimeUnknown=true: no hour pillar or its relations, rising sign, MC or houses (daily rows still hold); offer once to go deeper with a birth time. birthCityUnknown=true: skip place-dependent claims.'
+  '- birthTimeUnknown=true: no hour pillar or its relations, rising sign, MC or houses (daily rows still hold).'
 // KO 프롬프트는 koStructuralLabels 를 거친다(birthTimeUnknown=true → 출생시간미상=참).
 const B4_KO = '출생시간미상=참이면 시주와 시주 관계, 상승궁, MC, 하우스는 빼고(일진은 유효)'
 
