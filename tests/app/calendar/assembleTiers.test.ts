@@ -13,7 +13,11 @@ import { describe, it, expect, beforeAll } from 'vitest'
 import { buildNatalContext } from '@/lib/calendar-engine/context/build'
 import { buildCalendar } from '@/lib/calendar-engine'
 import { getTwelveStagesForPillars } from '@/lib/saju/shinsal'
-import { assembleTiers, type AssembleTiersInput } from '@/app/calendar/assembleTiers'
+import {
+  assembleTiers,
+  assembleMonthTiers,
+  type AssembleTiersInput,
+} from '@/app/calendar/assembleTiers'
 import { pickNextBigDay } from '@/app/calendar/assembleDayTier'
 
 import type { NatalContext } from '@/lib/calendar-engine/context/types'
@@ -84,6 +88,19 @@ describe('assembleTiers — 월운 머리말 = 셀과 같은 절기월 (재감�
         .map((s) => s.name.slice(0, 2))
     expect(wolunOf('2024-06-04')).toEqual(['己巳'])
     expect(wolunOf('2024-06-05')).toEqual(['庚午'])
+  })
+})
+
+describe('assembleMonthTiers — 쉬운 달력용(일 티어 없음)', () => {
+  it('gives the same month, user and topbar as assembleTiers, with no day tier', async () => {
+    for (const lang of ['ko', 'en'] as const) {
+      const full = await assembleTiers(baseInput({ lang }))
+      const monthOnly = await assembleMonthTiers(baseInput({ lang }))
+      expect('day' in monthOnly).toBe(false)
+      expect(JSON.stringify(monthOnly.month)).toBe(JSON.stringify(full.month))
+      expect(JSON.stringify(monthOnly.user)).toBe(JSON.stringify(full.user))
+      expect(monthOnly.topbar).toEqual(full.topbar)
+    }
   })
 })
 

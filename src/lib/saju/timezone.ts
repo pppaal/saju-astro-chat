@@ -82,13 +82,9 @@ const dtfCache = new Map<string, Intl.DateTimeFormat>()
  * 유효하지 않은 timeZone 등 오류 시 0을 반환(UTC와 구분 필요하면 로직을 number | null로 바꿔도 됨)
  */
 export function getOffsetMinutes(instantUTC: Date, timeZone: string): number {
-  // timeZone 유효성 확인: 잘못되면 UTC로 처리(여기선 0 리턴)
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone })
-  } catch {
-    return 0
-  }
-
+  // 캐시 먼저 — 포매터를 새로 만들 때만 유효성을 본다(잘못된 timeZone 이면 생성이 던져 0 리턴,
+  // 캐시에는 들어가지 않는다). 예전엔 호출마다 검증용 포매터를 새로 만들어 월 빌드 한 번에
+  // ~900개를 버렸다(cal3 perf: getOffsetMinutes 가 self time 17%).
   let dtf = dtfCache.get(timeZone)
   if (!dtf) {
     try {

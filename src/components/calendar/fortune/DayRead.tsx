@@ -1,0 +1,506 @@
+'use client'
+
+/**
+ * 하루 읽기 — 모바일 바텀 시트와 데스크톱 고정 패널이 같은 내용을 쓴다.
+ * 순서(cal4 프로토타입 그대로): 날짜 머리 + 기준 줄 → 등급 · 한 줄(day cross v2) →
+ * 'Why this mark' 카드 → Good for / Try not to → Tip → 시간 · 달력 메모 · 다음 좋은 날 →
+ * 그다음 날들 → 내 캘린더에 넣기 · 이날 물어보기 → 'Why this day?'.
+ *
+ * 'Why this day?' 는 날마다 같은 순서: Your chart in plain words → What set the mark →
+ * Also in the planets → Do they agree? → How the mark was set → In the background →
+ * Calendar notes → How the marks work → Chart details(한자 · 한글은 여기에만). 카드의 이유 칩을
+ * 누르면 접힘과 Chart details 를 열고 그 줄로 스크롤해 강조한다.
+ */
+import { useRef, useState, type MouseEvent } from 'react'
+import type { AppLocale } from '@/i18n/localeSwitch'
+import type { PlainDay, PlainMonth, PlainReason } from '@/lib/calendar-engine/plain/plainTypes'
+import {
+  KIND_WORDS,
+  diffDays,
+  laterWord,
+  longDate,
+  relDay,
+  say,
+  shortDate,
+  tagWords,
+  ui,
+} from '@/lib/calendar-engine/plain/plainWords'
+import { googleCalendarLink } from '@/lib/calendar-engine/plain/ics'
+import { Icon } from './icons'
+import { DayStrip } from './DayStrip'
+import { BAR_SCALE, EvidenceCard, barPct, tagClass } from './EvidenceCard'
+import { cx, kindClass, nextDays, nextGoodIso, tense, type DayIndex } from './calendarView'
+import styles from './FortuneCalendar.module.css'
+
+/** 출생 시각을 넣는 곳(프로필). */
+export const ADD_BIRTH_TIME_HREF = '/profile'
+
+/** 접힘 'What set the mark' 한 줄 — 부호 · 쉬운 이름 · 크기 · 'Counted N ways' · 고정 척도 막대. */
+function MarkRow({ r, locale: L }: { r: PlainReason; locale: AppLocale }) {
+  const glyph = r.tag.dir === 'lift' ? '+' : r.tag.dir === 'pull' ? '−' : '±'
+  return (
+    <li className={cx(styles.mkRow, tagClass(r))}>
+      <span className={styles.mg} aria-hidden="true">
+        {glyph}
+      </span>
+      <span className={styles.mt}>
+        {r.long}
+        {r.when ? ` · ${r.when}` : ''}
+      </span>
+      <span className={styles.tag}>{tagWords(r.tag, L)}</span>
+      {r.ways && <span className={styles.mways}>{r.ways}</span>}
+      <span className={styles.dbar} aria-hidden="true">
+        <span className={styles.dbarL}>
+          {r.pull > 0 && <i style={{ width: barPct(r.pull, BAR_SCALE) }} />}
+        </span>
+        <span className={styles.dbarMid} />
+        <span className={styles.dbarR}>
+          {r.lift > 0 && <i style={{ width: barPct(r.lift, BAR_SCALE) }} />}
+        </span>
+      </span>
+    </li>
+  )
+}
+
+export interface DayReadProps {
+  day: PlainDay
+  month: PlainMonth
+  locale: AppLocale
+  todayIso: string
+  zone: string
+  /** 하루를 세는 곳 — 'here' 지금 있는 곳(태어난 곳과 다르다) · 'born' 태어난 곳. */
+  zoneRole: 'here' | 'born'
+  /** 시계 고르기 열기 — 지금 있는 곳이 태어난 곳과 다를 때만(없으면 기준 줄은 글자만). */
+  onClock?: (trigger: HTMLElement) => void
+  timeUnknown: boolean
+  /** 출생시각 미상일 때 도움 되는 오행이 시각과 무관한가 — 아니면 시간 줄이 'Depends on your birth hour'. */
+  balanceStable: boolean
+  idx: DayIndex
+  where: 'sheet' | 'panel'
+  onOpen: (iso: string, trigger?: HTMLElement | null) => void
+  onClose?: () => void
+  askHref: string
+  askCaption: string
+  onAsk: () => void
+  onAddGoogle: (day: PlainDay) => void
+  onAddIcs: (day: PlainDay) => void
+}
+
+export function DayHero({
+  day,
+  month,
+  locale,
+  as,
+}: {
+  day: PlainDay
+  month: PlainMonth
+  locale: AppLocale
+  as: 'h2' | 'h3'
+}) {
+  const H = as
+  return (
+    <div className={styles.hero}>
+      <Icon id={day.k} className={cx(styles.ic, styles.big)} />
+      <div>
+        <H>{KIND_WORDS[day.k].title[locale]}</H>
+        <p>{say.heroSub(day.k, month.name, locale)}</p>
+      </div>
+    </div>
+  )
+}
+
+export function DayRead(props: DayReadProps) {
+  const { day, month, locale: L, todayIso, zone, idx, where } = props
+  const [addOpen, setAddOpen] = useState(false)
+  const [hl, setHl] = useState<string | null>(null)
+  const foldRef = useRef<HTMLDetailsElement>(null)
+  const detRef = useRef<HTMLDetailsElement>(null)
+  const isToday = day.iso === todayIso
+  const t = (s: string) => tense(s, isToday, L)
+  const prevIso = idx.isos[idx.isos.indexOf(day.iso) - 1]
+  const nextIso = idx.isos[idx.isos.indexOf(day.iso) + 1]
+  const hasPrev = !!prevIso && diffDays(prevIso, day.iso) === 1
+  const hasNext = !!nextIso && diffDays(day.iso, nextIso) === 1
+  const ng = nextGoodIso(idx, day.iso, todayIso)
+  const evs = month.events.filter((e) => e.d === day.d)
+  const after = nextDays(idx, day.iso)
+  const ngWhen = !ng
+    ? ''
+    : day.iso <= todayIso
+      ? relDay(todayIso, ng, L)
+      : laterWord(diffDays(day.iso, ng), L)
+  const open = (iso: string) => (e: MouseEvent<HTMLElement>) => props.onOpen(iso, e.currentTarget)
+  const w = day.why
+  const ev = day.ev
+  const sajuGroups = ev?.groups.filter((g) => g.system === 'saju') ?? []
+  const astroGroups = ev?.groups.filter((g) => g.system === 'astrology') ?? []
+
+  /** 이유 칩 → 접힘 · Chart details 를 열고 그 줄로 스크롤해 강조(포커스도 옮긴다). */
+  const showDetail = (key: string) => {
+    setHl(key)
+    if (foldRef.current) foldRef.current.open = true
+    if (detRef.current) detRef.current.open = true
+    requestAnimationFrame(() => {
+      const row = Array.from(
+        detRef.current?.querySelectorAll<HTMLElement>('[data-dkey]') ?? []
+      ).find((el) => el.dataset.dkey === key)
+      if (!row) return
+      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      row.scrollIntoView?.({ block: 'center', behavior: reduce ? 'auto' : 'smooth' })
+      row.focus({ preventScroll: true })
+    })
+  }
+
+  return (
+    <>
+      <div className={styles.drHead}>
+        <button
+          type="button"
+          className={styles.iconbtn}
+          aria-label={ui('prevDay', L)}
+          disabled={!hasPrev}
+          onClick={() => hasPrev && props.onOpen(prevIso)}
+        >
+          <Icon id="left" className={styles.ic} />
+        </button>
+        <button
+          type="button"
+          className={styles.iconbtn}
+          aria-label={ui('nextDay', L)}
+          disabled={!hasNext}
+          onClick={() => hasNext && props.onOpen(nextIso)}
+        >
+          <Icon id="right" className={styles.ic} />
+        </button>
+        <span className={styles.when}>
+          {longDate(day.iso, L)}
+          {/* 읽을 때 날짜와 배지가 붙지 않게('December 16TODAY', 리뷰 P13f) — 화면에는 그대로. */}
+          {isToday && <span className={styles.vh}>, </span>}
+          {isToday && <span className={styles.badge}>{ui('todayBadge', L)}</span>}
+        </span>
+        {where === 'sheet' && props.onClose && (
+          <button
+            type="button"
+            className={styles.iconbtn}
+            aria-label={ui('close', L)}
+            data-close=""
+            onClick={props.onClose}
+          >
+            <Icon id="close" className={styles.ic} />
+          </button>
+        )}
+      </div>
+
+      {props.onClock ? (
+        <button
+          type="button"
+          className={cx(styles.basis, styles.basisBtn)}
+          aria-haspopup="dialog"
+          onClick={(e) => props.onClock?.(e.currentTarget)}
+        >
+          {say.basisLine(zone, props.zoneRole, L)}
+          <Icon id="right" className={styles.ic} />
+        </button>
+      ) : (
+        <p className={styles.basis}>{say.basisLine(zone, props.zoneRole, L)}</p>
+      )}
+
+      <div className={cx(styles.drTop, kindClass(day.k))}>
+        <DayHero day={day} month={month} locale={L} as="h3" />
+        <p className={styles.line}>{t(day.line)}</p>
+        {/* 첫 화면 5초 — 어떤 날인지(표시 · 한 줄) 다음에 무엇을 하면 좋은지 한 줄. 전체 목록은 아래. */}
+        {day.good[0] && (
+          <p className={styles.doLine}>
+            <Icon id="yes" className={styles.ic} />
+            <span>
+              <b>{ui('goodFor', L)}:</b> {day.good[0].t}
+            </span>
+          </p>
+        )}
+      </div>
+      {ev && <EvidenceCard ev={ev} locale={L} onDetail={showDetail} />}
+
+      <div className={styles.lists}>
+        {day.good.length > 0 && (
+          <div>
+            <h4>{ui('goodFor', L)}</h4>
+            <ul>
+              {day.good.map((g) => (
+                <li key={g.t}>
+                  <Icon id="yes" className={styles.ic} />
+                  <span>{g.t}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {day.tryNot.length > 0 && (
+          <div>
+            <h4>{ui('tryNot', L)}</h4>
+            <ul>
+              {day.tryNot.map((x) => (
+                <li key={x}>
+                  <Icon id="ease" className={styles.ic} />
+                  <span>{x}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+      {day.tip && (
+        <p className={styles.tip}>
+          <b>{ui('tip', L)}</b> {t(day.tip)}
+        </p>
+      )}
+
+      <div className={styles.facts}>
+        {day.hours ? (
+          <div className={styles.r}>
+            <span className={styles.ra}>{ui('smootherHours', L)}</span>
+            <span className={styles.rb}>
+              {say.hoursValue(day.hours, zone, props.zoneRole, L)}
+              {props.timeUnknown && <small>{ui('hoursStableNote', L)}</small>}
+            </span>
+          </div>
+        ) : (
+          props.timeUnknown &&
+          !props.balanceStable && (
+            <div className={styles.r}>
+              <span className={styles.ra}>{ui('smootherHours', L)}</span>
+              <span className={styles.rb}>
+                {ui('hoursDepends', L)} ·{' '}
+                <a className={styles.addtime} href={ADD_BIRTH_TIME_HREF}>
+                  {ui('addIt', L)}
+                </a>
+              </span>
+            </div>
+          )
+        )}
+        {evs.map((e) => (
+          <div className={styles.r} key={`${e.kind}-${e.d}`}>
+            <span className={styles.ra}>{ui('onCalendar', L)}</span>
+            <span className={styles.rb}>{e.text}</span>
+          </div>
+        ))}
+        {ng && (
+          <div className={styles.r}>
+            <span className={styles.ra}>
+              {day.iso < todayIso ? ui('nextGoodFromToday', L) : ui('nextGoodDay', L)}
+            </span>
+            <span className={styles.rb}>
+              <button type="button" className={styles.factLink} onClick={open(ng)}>
+                {shortDate(ng, L)}
+              </button>{' '}
+              · {ngWhen}
+            </span>
+          </div>
+        )}
+      </div>
+
+      {after.length > 0 && (
+        <>
+          <div className={styles.stripH}>
+            <h3>{ui('daysAfter', L)}</h3>
+          </div>
+          <DayStrip days={after} locale={L} onOpen={props.onOpen} />
+        </>
+      )}
+
+      <div className={styles.actions}>
+        <button
+          type="button"
+          className={styles.btn}
+          aria-expanded={addOpen}
+          onClick={() => setAddOpen((v) => !v)}
+        >
+          <Icon id="cal" className={styles.ic} />
+          {ui('addToCalendar', L)}
+        </button>
+        <a className={cx(styles.btn, styles.ghost)} href={props.askHref} onClick={props.onAsk}>
+          <Icon id="chat" className={styles.ic} />
+          {ui('askAbout', L)}
+        </a>
+      </div>
+      <p className={styles.askcap}>{props.askCaption}</p>
+      {addOpen && (
+        <div className={styles.addmenu}>
+          <div className={styles.two}>
+            <a
+              className={cx(styles.btn, styles.ghost)}
+              href={googleCalendarLink({ iso: day.iso, ...day.note })}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => props.onAddGoogle(day)}
+            >
+              {ui('googleCal', L)}
+            </a>
+            <button
+              type="button"
+              className={cx(styles.btn, styles.ghost)}
+              onClick={() => props.onAddIcs(day)}
+            >
+              {ui('appleOutlook', L)}
+            </button>
+          </div>
+          <p>{ui('addNote', L)}</p>
+        </div>
+      )}
+
+      <details className={styles.fold} ref={foldRef}>
+        <summary>
+          {ui('whyTitle', L)} <Icon id="right" className={styles.ic} />
+        </summary>
+        <div className={styles.whyb}>
+          {month.chart && (
+            <>
+              <h4>{ui('whyYou', L)}</h4>
+              <div className={styles.you}>
+                {month.chart.rows.map((r) => (
+                  <p key={r.label}>
+                    <b>{r.label}:</b> {r.text}
+                  </p>
+                ))}
+                <p className={styles.small}>{month.chart.note}</p>
+                {props.timeUnknown && <p className={styles.small}>{ui('tuFoldLine', L)}</p>}
+              </div>
+            </>
+          )}
+          {ev && (
+            <>
+              <h4>{ui('whySetMark', L)}</h4>
+              <p className={styles.small}>{ui('whySetMarkNote', L)}</p>
+              <div className={styles.scale} aria-hidden="true">
+                <span>{ui('scalePulls', L)}</span>
+                <span>{ui('scaleLifts', L)}</span>
+              </div>
+              <h5>
+                <Icon id="pillars" className={styles.ic} />
+                {ui('evFromSaju', L)}
+              </h5>
+              <ul className={styles.marks}>
+                {sajuGroups.map((g) => (
+                  <MarkRow key={g.key} r={g} locale={L} />
+                ))}
+              </ul>
+              <h5>
+                <Icon id="orbit" className={styles.ic} />
+                {ui('evFromAstro', L)}
+              </h5>
+              {astroGroups.length > 0 ? (
+                <ul className={styles.marks}>
+                  {astroGroups.map((g) => (
+                    <MarkRow key={g.key} r={g} locale={L} />
+                  ))}
+                </ul>
+              ) : (
+                <p className={styles.small}>{ui('whyNoAstroTop8', L)}</p>
+              )}
+              {ev.also.length > 0 && (
+                <>
+                  <h4>{ui('whyAlso', L)}</h4>
+                  <p className={styles.small}>{ui('whyAlsoNote', L)}</p>
+                  <ul className={styles.also}>
+                    {ev.also.map((a) => (
+                      <li key={a}>{a}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {ev.agree.length > 0 && (
+                <>
+                  <h4>{ui('whyAgree', L)}</h4>
+                  {ev.agree.map((s, i) => (
+                    <p key={i}>{s}</p>
+                  ))}
+                </>
+              )}
+            </>
+          )}
+          <h4>{ui('whyGrade', L)}</h4>
+          {w.grade.map((s, i) => (
+            <p key={i}>{s}</p>
+          ))}
+          {ev && (
+            <p>
+              <b>{ui('shareLabel', L)}</b> <span className={styles.share}>{ev.share.text}</span>
+            </p>
+          )}
+          {w.theme.map((s, i) => (
+            <p key={i}>{t(s)}</p>
+          ))}
+          {day.hours && <p className={styles.small}>{ui('hoursNote', L)}</p>}
+          <p className={styles.small}>
+            <a className={styles.foldLink} href="/calendar/how">
+              {ui('howDecides', L)}
+            </a>
+          </p>
+          {w.background.length > 0 && (
+            <>
+              <h4>{ui('whyBackground', L)}</h4>
+              <div className={styles.ladder}>
+                {w.background.map((r) => (
+                  <div className={styles.r} key={r.label}>
+                    <span className={styles.ra}>{r.label}</span>
+                    <span>{r.text}</span>
+                  </div>
+                ))}
+              </div>
+              <p className={styles.small}>{ui('backgroundNote', L)}</p>
+            </>
+          )}
+          {w.notes.length > 0 && (
+            <>
+              <h4>{ui('whyNotes', L)}</h4>
+              {w.notes.map((s, i) => (
+                <p key={i}>{s}</p>
+              ))}
+            </>
+          )}
+          <h4>{ui('howMarks', L)}</h4>
+          <p>{ui('howMarksText', L)}</p>
+          {w.details.length > 0 && (
+            <details className={styles.readers} ref={detRef}>
+              <summary>
+                {ui('chartDetails', L)} <Icon id="right" className={styles.ic} />
+              </summary>
+              <dl>
+                {w.details.map((r, i) => {
+                  const on = !!r.key && r.key === hl
+                  return (
+                    <div key={`${r.key ?? r.label}-${i}`} style={{ display: 'contents' }}>
+                      <dt
+                        data-dkey={r.key}
+                        tabIndex={r.key ? -1 : undefined}
+                        className={on ? styles.hl : undefined}
+                      >
+                        {r.label}
+                      </dt>
+                      <dd className={on ? styles.hl : undefined}>
+                        {r.head && (
+                          <>
+                            <b>{r.head}</b> ·{' '}
+                          </>
+                        )}
+                        {r.text}
+                        {r.link === 'addTime' && (
+                          <>
+                            {' '}
+                            <a className={styles.addtime} href={ADD_BIRTH_TIME_HREF}>
+                              {ui('addBirthTime', L)}
+                            </a>
+                          </>
+                        )}
+                      </dd>
+                    </div>
+                  )
+                })}
+              </dl>
+            </details>
+          )}
+        </div>
+      </details>
+      <p className={styles.promise}>{ui('promise', L)}</p>
+    </>
+  )
+}

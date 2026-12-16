@@ -1,0 +1,244 @@
+/**
+ * 쉬운 달력(Fortune calendar v2) 모델 — 서버가 만들고(buildPlainMonth) 클라이언트가 그린다.
+ *
+ * 문장은 서버가 해석한 로케일(enabledLocale)로 *이미 렌더된* 문자열이다. 오늘과의 거리('in 2
+ * days', 'was Dec 10')처럼 오늘에 따라 달라지는 말만 클라이언트가 todayIso(서버가 출생지 존으로
+ * 정한 날짜)로 붙인다 — 그래서 서버 렌더와 첫 하이드레이션이 같은 글을 낸다.
+ *
+ * 순수 타입 파일 — 서버 전용 임포트가 없다.
+ */
+import type { AppLocale } from '@/i18n/localeSwitch'
+
+/** 하루 한 표시 — 톤(+결)에서만 정한다(밴드 마크가 아니라). */
+export type DayKind = 'best' | 'good' | 'mixed' | 'ordinary' | 'easy'
+
+/** 'Find a good day for' 묶음 — 엔진 행동 풀의 자기 말에서. 돈·건강 묶음은 없다. */
+export type ActivityGroup = 'work' | 'people' | 'learn' | 'make'
+
+export interface PlainGood {
+  /** 시트에 보이는 말(Good for). */
+  t: string
+  /** 묶음 — 없으면 null(쉬기·속도 같은 항목). */
+  g: ActivityGroup | null
+  /** 그날 등급에서 온 줄(lead) — 목록의 '하루 한 활동'을 고를 때는 테마 줄을 먼저 쓴다. */
+  band: boolean
+}
+
+export type PlainEventKind = 'new' | 'full' | 'season' | 'holiday'
+
+export interface PlainEvent {
+  /** 그 달 날짜 1..31. */
+  d: number
+  kind: PlainEventKind
+  /** 짧은 이름 — 'New moon' · 'Christmas'. 칸·범례에 쓴다. */
+  label: string
+  /** 한 문장 — 'New moon at 9:52 am (Seoul time)' · 'Christmas Day · US public holiday'. */
+  text: string
+}
+
+export interface PlainRow {
+  label: string
+  text: string
+  /** Chart details — 'Why this mark' 칩이 스크롤해 강조하는 줄의 키(PlainReason.key). */
+  key?: string
+  /** 굵게 앞에 붙는 쉬운 이름(Chart details 의 이유 줄). */
+  head?: string
+  /** 줄 끝 링크 — 'Add your birth time'. */
+  link?: 'addTime'
+}
+
+/** 크기 띠(고정 — Big ≥ 4 · Medium ≥ 2.5 · Small) + 방향. 섞인 묶음(push-pull)은 size null. */
+export type ReasonTag = { size: 'big' | 'medium' | 'small' | null; dir: 'lift' | 'pull' | 'mix' }
+
+/**
+ * 그날 점수 상위 8 신호를 같은 뜻끼리 묶은 이유 하나(cal4 plan §3 · rules.mjs).
+ * 쉬운 말만 — 한자 · 한글 용어는 details 에만.
+ */
+export interface PlainReason {
+  /** 안정 키 — Chart details 줄의 키이기도 하다. */
+  key: string
+  system: 'saju' | 'astrology'
+  /** 카드 글(첫 줄 · 점성 줄은 짧은 이름, 둘째 줄은 이름 + 영역). */
+  text: string
+  /** 접힘(What set the mark) 글. */
+  long: string
+  /** 'around 1:20 pm' · 'late morning' · 'all day'. */
+  when?: string
+  /** 한 줄 뜻 — 카드 첫 사주 줄 · 점성 줄에만. */
+  mean?: string
+  /** 'Counted 5 ways: …' — 둘 이상 묶였을 때만(접힘). */
+  ways?: string
+  tag: ReasonTag
+  /** 접힘 막대 길이(같은 고정 척도) — 숫자로 쓰지 않는다. */
+  lift: number
+  pull: number
+}
+
+export interface PlainEvidence {
+  /**
+   * 표시(mark)에서 — 위 8 신호의 부호 합과도, 표시와도 맞아야 한다(verdictOk — 테스트가 본다).
+   * 좋은 날인데 합이 거의 같거나 내림이 크면(표시는 그달 곡선이라) 'even'+curveHigh · 'pullsHigh',
+   * 쉬어 가는 날인데 올림이 크면 'even'+curveLow · 'liftsLow' — 카드가 스스로와 어긋나지 않게.
+   */
+  verdict:
+    | 'lifts'
+    | 'pulls'
+    | 'even'
+    | 'swing'
+    | 'swingSmall'
+    | 'liftsMid'
+    | 'pullsMid'
+    | 'liftsLow'
+    | 'pullsHigh'
+  verdictSub?: 'pullsBigger' | 'liftsBigger' | 'curveHigh' | 'curveLow'
+  /** 위 8 의 + 합 · − 합(절댓값) — 카드 막대(고정 척도 26). */
+  balance: { lift: number; pull: number }
+  /** 카드 '내 사주에서' — 많아야 둘. 첫 줄은 그날 문장의 사주 사실. */
+  saju: PlainReason[]
+  /** 카드 '점성에서' — 위 8 안의 가장 높은 점성 항목. 없으면 null. */
+  astro: PlainReason | null
+  /** 'Two more Moon contacts also pulled the day down.' */
+  astroMore?: string
+  /** astro 가 null 일 때 — 그날 접촉이 작아서인지(small), 접촉이 아예 없어서인지(none). */
+  astroNone?: 'small' | 'none'
+  /** 'About 9 of 10 parts saju, 1 part astrology.' — 카드 바닥과 접힘이 같은 문자열을 쓴다. */
+  share: { sajuParts: number; text: string }
+  /** 위 8 의 모든 묶음 — 사주(큰 것부터) 다음 점성(순위대로). */
+  groups: PlainReason[]
+  /** 'Do they agree?' — 4-in-10 기준율은 여기에만. */
+  agree: string[]
+  /** 'Also in the planets (not counted)' — 점수에 들지 않은 그날 정확한 접촉. */
+  also: string[]
+}
+
+export interface PlainWhy {
+  /** 등급 — '이달 다른 날과 비교'(곡선). 사주 · 점성 몫은 ev.share 한 문자열에서. */
+  grade: string[]
+  /** 'Good for / Try not to 는 대부분 그날 사주 주제에서' 한 줄. */
+  theme: string[]
+  /** 배경(10년 · 올해 · 이달) — 날마다 같은 줄. */
+  background: PlainRow[]
+  /** 달 · 절기 · 식(蝕) 메모. */
+  notes: string[]
+  /** 'Chart details' — 한자 · 용어 · 기호(사주를 아는 독자용). */
+  details: PlainRow[]
+}
+
+export interface PlainDay {
+  d: number
+  iso: string
+  k: DayKind
+  /** 0..100 월 안 상대 점수 — 목록 정렬용(화면엔 숫자를 쓰지 않는다). */
+  score: number
+  /** 시트 한 줄(day cross v2). */
+  line: string
+  /** 'Why this mark' 카드 — 한 줄 바로 아래(캡션을 대신한다). 셀에 근거가 없으면 null. */
+  ev: PlainEvidence | null
+  good: PlainGood[]
+  /** 'Try not to …' 뒤에 붙는 동사구. */
+  tryNot: string[]
+  tip: string | null
+  /**
+   * 'around 7:30 am – 11:30 am' — 2칸 미만이면 null. 출생시각 미상이면 도움 되는 오행이 모든 출생
+   * 시각에서 같을 때만(natalBalanceStability) 보이고, 아니면 null(화면이 'Depends on your birth
+   * hour' 를 쓴다).
+   */
+  hours: string | null
+  why: PlainWhy
+  /** 달력에 넣을 종일 메모(.ics · Google) — 출생 정보는 들어가지 않는다. */
+  note: { title: string; lines: string[] }
+  /** 상담사 입력창에 미리 채울 질문(자동 전송하지 않는다). */
+  ask: string
+}
+
+export interface PlainSegment {
+  from: number
+  to: number
+  /** 'Dec 1–6' · 'From Dec 7' · 'All of Dec'. */
+  label: string
+  /** 'Learning and alone time'. */
+  theme: string
+}
+
+export interface PlainMonth {
+  ym: string
+  y: number
+  m: number
+  /** 그 달 날 수. */
+  len: number
+  /** 1일의 요일(0 = 일). */
+  firstDow: number
+  /** 'December'. */
+  name: string
+  counts: { good: number; mixed: number; ordinary: number; easy: number }
+  /** 최고의 날(좋은 톤인 날만). 없으면 null. */
+  best: number | null
+  segs: PlainSegment[]
+  /** 절기로 사주 달이 바뀌는 날 — 리포트 줄. */
+  shift: { d: number; text: string } | null
+  events: PlainEvent[]
+  days: PlainDay[]
+  /** 리포트 '왜' — 배경 줄(10년 · 올해 · 이달). */
+  background: PlainRow[]
+  /** 리포트 'Chart details'. */
+  details: PlainRow[]
+  /**
+   * 'Your chart in plain words' — 본명이라 날마다 같다(그래서 하루가 아니라 달에 한 번).
+   * 본명 입력이 없으면 null.
+   */
+  chart: { rows: PlainRow[]; note: string } | null
+}
+
+/**
+ * 하루 기준(date basis) — 화면 문구와 시계 고르기('Change')가 읽는다. 판단은 서버(resolveDayZone).
+ *  - 'born': 하루를 세는 존 = 태어난 곳(지금 있는 곳도 같거나, 보는 사람이 태어난 곳을 골랐다).
+ *  - 'here': 하루를 세는 존 = 지금 있는 곳(태어난 곳과 다르다).
+ */
+export interface PlainDayBasis {
+  /** 보는 사람이 고른 기준(쿠키). */
+  basis: 'here' | 'birth'
+  /** 하루를 세는 존이 어느 쪽인가 — 문구('where you are now' / 'where you were born')를 고른다. */
+  role: 'here' | 'born'
+  /** 태어난 곳 IANA · 도시('Seoul'). 출생 차트는 늘 여기. */
+  birthZone: string
+  birthCity: string
+  /** 지금 있는 곳(가장 나은 추정) IANA · 도시. 모르면 태어난 곳. */
+  hereZone: string
+  hereCity: string
+  /** 서버가 '지금 있는 곳'을 정한 날것 값(쿠키 · 헤더) — 브라우저가 자기 Intl 값과 비교한다. */
+  hereInput: string | null
+  /** hereZone 의 옛 이름(tzdata 링크) — 브라우저가 옛 이름을 내도 같은 곳으로 본다. */
+  hereAliases?: string[]
+  /** 지금 있는 곳이 태어난 곳과 다른가 — 'Change' 를 보인다. */
+  canSwitch: boolean
+}
+
+export interface PlainCalendarModel {
+  locale: AppLocale
+  /** 하루를 세는 존 기준 오늘 'YYYY-MM-DD' — 서버가 정한다(하이드레이션 일치). */
+  todayIso: string
+  /**
+   * 하루를 세는 IANA 존(기본 지금 있는 곳, 고르면 태어난 곳) — 탭을 자정 넘어 열어 두면 화면이 이
+   * 존으로 오늘을 다시 본다. 다른 달 fetch 는 이 존을 `vtz` 로 실어 같은 기준으로 받는다.
+   */
+  timeZone: string
+  /** 'Seoul' — '(Seoul time)' 에 쓰는 존 도시. */
+  zone: string
+  /** 하루 기준 — 문구 · 시계 고르기. */
+  dayBasis: PlainDayBasis
+  timeUnknown: boolean
+  /**
+   * 출생시각 미상일 때 도움 되는 오행이 모든 출생 시각에서 같은가(natalBalanceStability) —
+   * 같으면 수월한 시간을 보이고, 다르면 페이지 메모가 '대략적인 안내'라고 덧붙인다.
+   * 시각을 알면 true.
+   */
+  balanceStable: boolean
+  /** 예시 화면(/calendar/preview) — 만든 사람이라는 안내를 붙인다. */
+  sample: boolean
+  /** 상단 오른쪽 한 줄 — 'Sample · Feb 9, 1995 · 6:40 AM'. */
+  who: string
+  months: PlainMonth[]
+  /** 이동 가능한 달 범위(오늘 ±12달) 'YYYY-MM'. */
+  minYm: string
+  maxYm: string
+}

@@ -28,18 +28,91 @@ export interface LayeredScores {
   daily: Map<string, LayerCellScore>
   /** 월운 신호 → 월별. key: 1~12 */
   monthly: Map<number, LayerCellScore>
+  /** 점수에 쓴 희소도 표(같은 cells) — topDayContributors 가 같은 모집단으로 상위 기여를 고르게. */
+  rates: BaseRateTable
 }
 
 const DAY_LAYERS: ReadonlySet<SignalLayer> = new Set(['daily', 'hourly', 'instant'])
 
-/** 지배 top-k 신호의 부호 실은 희소×중요 합. (도메인 deriver 등 재사용) */
-function signedSurprise(signals: ActiveSignal[], rates: BaseRateTable, topK = 8): number {
-  const scored = signals
-    .map((s) => ({ imp: signalImportance(s, rates), pol: s.polarity }))
+/**
+ * 일 점수 top-k 안의 신살 상한(v21). 신살은 고정 부호의 상징이라, 하루에 넷이 겹치면
+ * 그것만으로 '최고의 날'이 됐다(cal3 correctness §5.7). 가장 센 하나만 세고 나머지 자리는
+ * 다음 신호에 준다.
+ */
+const DAY_SHINSAL_CAP = 1
+
+/** 지배 top-k 신호 — 희소×중요 내림차순(동점은 셀 안 순서). 점수와 '상위 기여' 노출이 같은 목록을 본다. */
+function rankTopK(
+  signals: ActiveSignal[],
+  rates: BaseRateTable,
+  topK: number,
+  shinsalCap = Infinity
+): Array<{ s: ActiveSignal; imp: number }> {
+  const ranked = signals
+    .map((s) => ({ s, imp: signalImportance(s, rates) }))
     .filter((x) => x.imp > 0)
     .sort((a, b) => b.imp - a.imp)
-    .slice(0, topK)
-  return scored.reduce((acc, x) => acc + Math.sign(x.pol) * x.imp, 0)
+  if (!Number.isFinite(shinsalCap)) return ranked.slice(0, topK)
+  const out: Array<{ s: ActiveSignal; imp: number }> = []
+  let stars = 0
+  for (const x of ranked) {
+    if (x.s.kind === 'shinsal') {
+      if (stars >= shinsalCap) continue
+      stars++
+    }
+    out.push(x)
+    if (out.length === topK) break
+  }
+  return out
+}
+
+/** 지배 top-k 신호의 부호 실은 희소×중요 합. (도메인 deriver 등 재사용) */
+function signedSurprise(
+  signals: ActiveSignal[],
+  rates: BaseRateTable,
+  topK = 8,
+  shinsalCap = Infinity
+): number {
+  return rankTopK(signals, rates, topK, shinsalCap).reduce(
+    (acc, x) => acc + Math.sign(x.s.polarity) * x.imp,
+    0
+  )
+}
+
+export interface DayContributor {
+  id: string
+  name: string
+  kind: ActiveSignal['kind']
+  source: ActiveSignal['source']
+  polarity: number
+  /** 희소×중요(−logP × |polarity| × weight) — 점수에 들어간 크기. */
+  importance: number
+}
+
+/**
+ * 그날 일 점수를 만든 상위 k 신호(점수 순서 그대로) — 순수 추가 노출, 점수는 바꾸지 않는다.
+ * deriveLayeredScores 의 일 점수와 같은 규칙: 일진·시진·정점 층 신호만, 같은 정렬·같은 상한
+ * (신살은 하나까지).
+ * rates 는 그 점수와 같은 모집단(보통 그 달 셀)의 computeBaseRates.
+ */
+export function topDayContributors(
+  signals: ActiveSignal[],
+  rates: BaseRateTable,
+  k = 8
+): DayContributor[] {
+  return rankTopK(
+    signals.filter((s) => DAY_LAYERS.has(s.layer)),
+    rates,
+    k,
+    DAY_SHINSAL_CAP
+  ).map(({ s, imp }) => ({
+    id: s.id,
+    name: s.name,
+    kind: s.kind,
+    source: s.source,
+    polarity: s.polarity,
+    importance: imp,
+  }))
 }
 
 /** signed 배열 → (v) => 0~100 점수. 평균 중심 + 표준편차 스케일(분포 강제 아님). */
@@ -100,7 +173,7 @@ export function deriveLayeredScores(cells: CalendarCell[]): LayeredScores {
     // 일 점수는 일진·시진(+정점) 층 — 시진 부모의 교차('hourly', 좁은 부모 층)도 시진처럼
     // 점수에 든다. 톤(TONE_LAYERS)과 달리 점수는 그날 12시진 합을 원래 포함한다.
     const sigs = c.signals.filter((s) => DAY_LAYERS.has(s.layer))
-    dailySigned.push({ date, signed: signedSurprise(sigs, rates) })
+    dailySigned.push({ date, signed: signedSurprise(sigs, rates, 8, DAY_SHINSAL_CAP) })
   }
   const dayMap = linearMapper(dailySigned.map((d) => d.signed))
   const daily = new Map<string, LayerCellScore>()
@@ -130,5 +203,6 @@ export function deriveLayeredScores(cells: CalendarCell[]): LayeredScores {
   return {
     daily,
     monthly,
+    rates,
   }
 }

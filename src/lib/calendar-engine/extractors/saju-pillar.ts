@@ -1,12 +1,12 @@
 import { STEMS, BRANCHES, JIJANGGAN } from '@/lib/saju/constants'
 import {
-  calendarTimeZone,
   daeunAnniversaryIso,
   daeunWindows,
   monthWindows,
   rangeDates,
   yearWindows,
 } from '../periodPillars'
+import { cellTimeZoneOf } from '../cellLocation'
 import { computeDayBranch, computeDayStem } from './saju-shinsal'
 import type {
   ActiveSignal,
@@ -46,7 +46,7 @@ const sajuPillarExtractor: SignalExtractor = {
     const end = new Date(range.end)
     // 세운·월운·대운 창은 periodPillars 하나(재감사 G2) — 셀 = 출생지 시간대의 민용 날짜,
     // 절입이 든 현지 날이 새 기둥을 받는다. 대운은 만 나이 생일 경계(daeunAge SSOT).
-    const tz = calendarTimeZone(natal)
+    const tz = cellTimeZoneOf(ctx)
     const { from, to } = rangeDates(range)
 
     // ─── 1) 대운 (decadal) — 정통 자평: 천간 5년 / 지지 5년 분리 ───

@@ -1,4 +1,5 @@
 import type { FiveElement, SibsinKind } from '@/lib/saju/types'
+import type { DayFacts } from './dayFacts'
 
 type SignalSource = 'saju' | 'astro'
 
@@ -144,6 +145,11 @@ export interface CalendarCell {
   cautions: string[] // 상위 3~5개 주의 사유 텍스트 (KO, topReasons mirror)
   topReasonsEn?: string[] // 우호 사유 (EN)
   cautionsEn?: string[] // 주의 사유 (EN)
+  /**
+   * 하루의 사실 — 그날 일주 × 본명 관계, 그날 십성, 그 현지 날짜 안에서 정확한 빠른 천체 접촉.
+   * 일 단위 빌드에만 붙는다(dayFacts.ts). day cross v2(plain/dayCross.ts)의 입력.
+   */
+  dayFacts?: DayFacts
 }
 
 export interface SignalPattern {
@@ -185,6 +191,12 @@ export interface CalendarBuildOptions {
   enablePatterns?: boolean
   /** 디버그용 — evidence를 응답에 포함 */
   includeEvidence?: boolean
+  /**
+   * 하루를 세는 곳(date basis) — 지금 있는 곳의 존 + 좌표. 없으면 출생지(예전 그대로).
+   * 일진 · 트랜짓 · 시진 · 달 위상 · 정확한 접촉의 현지 날짜와 시각이 이 존을 따른다.
+   * 본명(기둥 · 차트 · 회귀 · 진행 · 프로펙션 · ZR · 대운 생일)은 늘 출생지다(cellLocation.ts).
+   */
+  cellLocation?: CellLocation
 }
 
 // ============================================================================
@@ -192,12 +204,17 @@ export interface CalendarBuildOptions {
 // ============================================================================
 
 import type { NatalContext } from './context/types'
+import type { CellLocation } from './cellLocation'
 
 export interface ExtractorContext {
   natal: NatalContext
   range: CalendarRange
   /** Swiss Ephemeris 등 무거운 호출의 캐시 핸들 */
   cache: ExtractorCache
+  /**
+   * 하루를 세는 곳 — 없으면 출생지. 추출기는 cellLocationOf / cellTimeZoneOf 로만 읽는다.
+   */
+  cell?: CellLocation
 }
 
 export interface ExtractorCache {
