@@ -443,7 +443,7 @@ describe('subjects are unchanged (pinned snapshot from the pre-change code)', ()
         astrology: 'Sign spotlight: Libra',
         compatibility: 'Friends-to-lovers pairings',
         calendar: 'Wood-Goat day: a day to mend things?',
-        zodiac: 'Rabbit rising · Ox caution (乙未)',
+        zodiac: 'Rabbit rising · Ox caution (Wood day)',
       },
     },
     '2026-12-09': {
@@ -454,7 +454,7 @@ describe('subjects are unchanged (pinned snapshot from the pre-change code)', ()
         astrology: 'Sign spotlight: Leo',
         compatibility: 'Pairings that survive long distance',
         calendar: 'Fire-Snake day: spend or save today?',
-        zodiac: 'Ox rising · Pig caution (丁巳)',
+        zodiac: 'Ox rising · Pig caution (Fire day)',
       },
     },
     // New Year's Day — 예전 Queen of Wands 역방향(Jealousy) · 'Rat rising · Dog caution (庚辰)'.
@@ -467,7 +467,7 @@ describe('subjects are unchanged (pinned snapshot from the pre-change code)', ()
         astrology: 'Sign spotlight: Cancer',
         compatibility: 'Love languages, by five elements',
         calendar: 'Metal-Dragon day: a day to rest?',
-        zodiac: 'Rat rising (庚辰)',
+        zodiac: 'Rat rising (Metal day)',
       },
     },
   }
@@ -485,10 +485,22 @@ describe('subjects are unchanged (pinned snapshot from the pre-change code)', ()
       // 두 번째 의도된 변경(엔진 사실 영어화): 사주·캘린더에 천간·지지 관계 줄, 캘린더 영어
       // 타이밍 판정("Earth day: good for …" ← 예전 "Earth day energy"), 띠운세 tagsEn.
       // 세 번째: 캘린더 영어 각도를 질문형으로(카드 부제가 권유로 읽히지 않게).
+      // 다섯 번째(2026-12-16 검증 리뷰): 띠운세 날 이름을 한자 일진 대신 오행으로만
+      // ('(乙未)' → '(Wood day)', 'Day pillar 乙未' → 'Today is a Wood day in Korean astrology').
       // 이것들도 되돌리면 옛 스냅샷과 같아야 한다(다른 소재 드리프트 없음).
+      const hanja = /\(([^)]+)\)$/.exec(subs[SOCIAL_CATEGORIES.indexOf('saju')].nameEn)![1]
       const undoEngineFacts = (sub: (typeof subs)[number], category: string) => {
         const rest = { ...sub }
         delete rest.tagsEn
+        if (category === 'zodiac') {
+          rest.nameEn = sub.nameEn.replace(/\((?:Wood|Fire|Earth|Metal|Water) day\)$/, `(${hanja})`)
+          return {
+            ...rest,
+            keywordsEn: sub.keywordsEn.map((k) =>
+              /^Today is an? \w+ day in Korean astrology$/.test(k) ? `Day pillar ${hanja}` : k
+            ),
+          }
+        }
         if (category === 'calendar') {
           const [day, angle] = sub.nameEn.split(': ')
           rest.nameEn = `${day}: ${OLD_CALENDAR_ANGLE_EN[angle] ?? angle}`
@@ -827,7 +839,7 @@ describe('spend-up — boost governor, judge v2, series slot', () => {
     const zodiac = saved.filter((d) => d.category === 'zodiac' && !d.series)
     expect(zodiac).toHaveLength(2)
     for (const d of zodiac) {
-      expect(d.cardName).toBe('Ox rising (癸酉)')
+      expect(d.cardName).toBe('Ox rising (Water day)')
       expect(d.cardImage).not.toMatch(/caution/i)
     }
     // 공휴일이 아닌 날의 심사 프롬프트엔 날짜 메모가 없다(바이트 그대로).

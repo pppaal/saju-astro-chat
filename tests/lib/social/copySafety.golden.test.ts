@@ -457,6 +457,26 @@ describe('copySafetyHits goldens', () => {
     }
   })
 
+  it("a day named by its animal next to another animal's year reads as a pairing; element-only days pass", () => {
+    // 2026-12 검증 리뷰: 정규 띠운세가 그날을 "Wood-Ox day" 로 부르면 쥐띠 글이 소·쥐 궁합으로 읽혔다.
+    for (const line of [
+      'Rat-year people: the Wood-Ox day (乙丑) is a six harmony with your sign, so ask the favor.',
+      'Today is a Water-Rooster day, and born in an Ox year means three harmony is on your side.',
+      "Ox-year people, today's Rat day lines up with you: make the call.",
+    ]) {
+      expect(copySafetyHits(line), line).toContain('animal_pair')
+    }
+    for (const line of [
+      'Rat-year people: today is a Wood day, and asks land well.',
+      'Born in an Ox year? A Water day backs you: make the call.',
+      'Horse-year people: Tuesday is your Horse day, so start the thing.',
+      'The Water-Snake day (癸巳) runs on steady focus.',
+      'Dog-year people: Thu Dec 31 is your best day; Mon Dec 28 is the careful one.',
+    ]) {
+      expect(copySafetyHits(line), line).toEqual([])
+    }
+  })
+
   it('a holiday that is the BEST day, next to a careful day, is not a holiday downer', () => {
     for (const line of [
       'best day: fri dec 25, yes christmas. careful day: sun dec 27, keep plans simple.',

@@ -47,8 +47,8 @@ describe('US holidays: the regular zodiac slot names no caution animal', () => {
     }
     for (const d of days) {
       const z = subjectFor('zodiac', d)
-      // 카드 제목 = subject.nameEn — 'Ox rising (甲子)' 처럼 조심할 띠가 없다.
-      expect(z.nameEn, d).toMatch(/^[A-Z][a-z]+ rising \([一-鿿]{2}\)$/)
+      // 카드 제목 = subject.nameEn — 'Ox rising (Wood day)' 처럼 조심할 띠가 없다.
+      expect(z.nameEn, d).toMatch(/^[A-Z][a-z]+ rising \((?:Wood|Fire|Earth|Metal|Water) day\)$/)
       expect(z.nameEn, d).not.toMatch(/caution/i)
       const details = z.keywordsEn.join('\n')
       expect(details, d).not.toMatch(
@@ -62,7 +62,7 @@ describe('US holidays: the regular zodiac slot names no caution animal', () => {
 
   it('the brief carries the matching best-only angle line, not "the one that should take care"', () => {
     const z = subjectFor('zodiac', '2027-02-14')
-    expect(z.nameEn).toBe('Ox rising (甲子)')
+    expect(z.nameEn).toBe('Ox rising (Wood day)')
     const { userPrompt } = buildPrompt('en', 'zodiac', z, CTA, { angle: 'A', format: 'classic' })
     expect(userPrompt).toContain(`Content angle: ${ZODIAC_HOLIDAY_ANGLE_EN}`)
     expect(userPrompt).not.toContain('the one that should take care')
@@ -73,7 +73,7 @@ describe('US holidays: the regular zodiac slot names no caution animal', () => {
 
   it('ordinary days keep the best + caution pair and the category angle (no subject angle)', () => {
     const z = subjectFor('zodiac', '2026-12-09')
-    expect(z.nameEn).toBe('Ox rising · Pig caution (丁巳)')
+    expect(z.nameEn).toBe('Ox rising · Pig caution (Fire day)')
     expect(z.keywordsEn).toHaveLength(5)
     expect(z.angleEn).toBeUndefined()
     const { userPrompt } = buildPrompt('en', 'zodiac', z, CTA, { angle: 'A', format: 'classic' })
@@ -179,13 +179,50 @@ describe('the judge sees the date on a US holiday', () => {
   })
 })
 
+describe('the daily zodiac card names the day by its element only', () => {
+  it('no day animal and no hanja in the English subject; the angle and system prompt say element only', () => {
+    // 2026-12 검증 리뷰: 'Day pillar 乙丑' + "write the day pillar as Water-Snake day" 규칙이라 좋은
+    // 글이 'Wood-Ox day (乙丑) … six harmony' for Rat 처럼 두 띠 궁합으로 읽혔다.
+    const DAY_ANIMAL =
+      /\b(?:Wood|Fire|Earth|Metal|Water)-(?:Rat|Ox|Tiger|Rabbit|Dragon|Snake|Horse|Goat|Monkey|Rooster|Dog|Pig)\b/
+    for (let d = '2026-12-17'; d <= '2027-03-31'; d = addDays(d, 1)) {
+      const z = subjectFor('zodiac', d)
+      const text = [z.nameEn, ...z.keywordsEn].join('\n')
+      expect(text, d).not.toMatch(/[\u4e00-\u9fff]/)
+      expect(text, d).not.toMatch(DAY_ANIMAL)
+      expect(text, d).not.toMatch(/day pillar/i)
+      expect(z.keywordsEn[0], d).toMatch(
+        /^Today is an? (?:Wood|Fire|Earth|Metal|Water) day in Korean astrology$/
+      )
+      const angle = z.angleEn ?? ''
+      const { userPrompt, systemPrompt } = buildPrompt('en', 'zodiac', z, CTA, {
+        angle: 'A',
+        format: 'classic',
+      })
+      expect(userPrompt, d).toContain(
+        'Name the day by its element only (a Wood day), never by an animal'
+      )
+      if (angle) expect(angle).toContain('never by an animal')
+      expect(systemPrompt).toContain(
+        'Zodiac-category posts are the exception: name the day by its element only'
+      )
+    }
+    expect(subjectFor('zodiac', '2026-12-17').keywordsEn[0]).toBe(
+      'Today is a Wood day in Korean astrology'
+    )
+    expect(subjectFor('zodiac', '2026-12-25').keywordsEn[0]).toBe(
+      'Today is a Water day in Korean astrology'
+    )
+  })
+})
+
 describe('Goat, not Sheep, in the daily zodiac subject (the slug stays in URLs only)', () => {
   it('丑 / 卯 days name the Goat and tag #yearofthegoat', () => {
     // 2026-12-17 乙丑: Goat 가 조심할 띠, 2026-12-19 丁卯: Goat 가 가장 잘 풀리는 띠.
     const caution = subjectFor('zodiac', '2026-12-17')
-    expect(caution.nameEn).toBe('Rat rising · Goat caution (乙丑)')
+    expect(caution.nameEn).toBe('Rat rising · Goat caution (Wood day)')
     const rising = subjectFor('zodiac', '2026-12-19')
-    expect(rising.nameEn).toBe('Goat rising · Rooster caution (丁卯)')
+    expect(rising.nameEn).toBe('Goat rising · Rooster caution (Fire day)')
     expect(rising.tagsEn).toEqual(['#yearofthegoat'])
     for (let d = '2026-12-17'; d <= '2027-03-31'; d = addDays(d, 1)) {
       const z = subjectFor('zodiac', d)

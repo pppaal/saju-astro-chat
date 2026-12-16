@@ -257,9 +257,10 @@ describe('owner direction + per-draft note (agent)', () => {
   // 질문 모양 바꾸기("who's yours?" 금지)를 일부러 더했다 — 핀 갱신.
   // 2026-12-16 시리즈 리뷰: Threads 맺음을 "질문 또는 마무리 한 줄"(브리프의 Threads closing
   // 줄)로, 그대로 옮겨지던 예시("fire or water?"·용어 풀이 문장·오프닝 문장)는 말로 설명 — 핀 갱신.
-  const HEAD_SYSTEM_SHA = '95b0ad313999373845d6da40035d16f77fcbe05b08a8ec35848850e557963cfc'
+  // 2026-12-16 검증 리뷰: 띠운세 글은 그날을 오행으로만 부른다는 예외 한 문장 — 핀 갱신.
+  const HEAD_SYSTEM_SHA = 'e99418d376186ba6289a24da478971c2b1a6faeff6a0cb29d1af94b0787184ad'
   const HEAD_SYSTEM_WITH_PLAYBOOK_SHA =
-    'f45799f9140de8d491cca2ca840e60386d064deb08efc69b5e7b2b30ec81d34c'
+    '2c36f4f96022751b6cd2b6ccff3fe0036f49911addbb100baedecabf433291f7'
   const HEAD_USER_SHA = '04eec9c17d3150a777bb63f1c3bff44e10df571c8e36ad04c233bb92e8f26726'
   const userOf = (opts: Record<string, unknown> = {}) =>
     buildPrompt('en', 'saju', subjectFor('saju', DATE), CTA, {

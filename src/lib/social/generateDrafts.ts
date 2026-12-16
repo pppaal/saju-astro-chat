@@ -193,8 +193,21 @@ function tarotSubject(date: string): Subject {
 // 소재로 가던 것을 막는다. 브리프의 공휴일 메모와 각도가 서로 어긋나지 않게.)
 export const ZODIAC_HOLIDAY_ANGLE_KO =
   '오늘 가장 잘 풀리는 띠 하나만 콕 집어라 — 독자가 자기 띠부터 찾게. 행동 1개로 구체화. 오늘은 미국 공휴일이라 조심할 띠는 쓰지 않는다: 어떤 띠에게도 오늘을 조심할 날·나쁜 날로 쓰지 말 것. 나머지 띠는 링크에서 확인하게 궁금증만 남겨라.'
+// 띠운세 글의 날 이름 — 오행만. 그날의 띠를 쓰면 독자의 띠와 짝지은 궁합으로 읽힌다.
+const ZODIAC_DAY_NAMING_EN =
+  'Name the day by its element only (a Wood day), never by an animal and never with hanja; say how the day treats each sign in plain words (the day backs Rat-year people), not as one animal with another.'
 export const ZODIAC_HOLIDAY_ANGLE_EN =
-  "Call out today's luckiest zodiac animal only, so readers hunt for their own sign, and anchor it with ONE concrete, kind action for the day. Today is a US holiday: name no caution animal and never frame the day as careful or bad for any sign. Leave the other signs as a curiosity gap for the link."
+  "Call out today's luckiest zodiac animal only, so readers hunt for their own sign, and anchor it with ONE concrete, kind action for the day. Today is a US holiday: name no caution animal and never frame the day as careful or bad for any sign. Leave the other signs as a curiosity gap for the link. " +
+  ZODIAC_DAY_NAMING_EN
+
+/**
+ * 정규 띠운세 — 그날을 오행으로만 부른다("a Wood day"). 그날의 띠(乙丑 = Ox)를 이름 붙이면 "the
+ * Wood-Ox day is a six harmony for Rat-year people" 처럼 두 띠 궁합으로 읽힌다(week12 와 같은 이유).
+ */
+function zodiacDayElementEn(hanja: string): string | null {
+  const stem = STEMS.find((x) => x.name === hanja.slice(0, 1))
+  return stem ? (ELEMENT_EN[stem.element] ?? null) : null
+}
 
 function zodiacSubject(date: string): Subject {
   // KST 정오 — 날짜 경계 이슈 없이 해당 달력일의 일진을 가리킨다.
@@ -205,7 +218,11 @@ function zodiacSubject(date: string): Subject {
   const bestEn = animalNameEn(best.animal)
   const worstEn = animalNameEn(worst.animal)
   const dayKo = `오늘 일진 ${day.dayGanzhi.ko}(${day.dayGanzhi.hanja})`
-  const dayEn = `Day pillar ${day.dayGanzhi.hanja}`
+  const element = zodiacDayElementEn(day.dayGanzhi.hanja)
+  const dayTag = element ? `${element} day` : 'today'
+  const dayEn = element
+    ? `Today is ${/^[AEIOU]/.test(element) ? 'an' : 'a'} ${element} day in Korean astrology`
+    : 'Today in Korean astrology'
   const bestKo = [
     `${best.animal.ko} ${best.gradeLabel.ko}: ${best.message.ko}`,
     `${best.animal.ko} 조언: ${best.advice.ko}`,
@@ -223,7 +240,7 @@ function zodiacSubject(date: string): Subject {
   if (holidayNameEn(date)) {
     return {
       nameKo: `${best.animal.ko} 맑음 (${day.dayGanzhi.ko})`,
-      nameEn: `${bestEn} rising (${day.dayGanzhi.hanja})`,
+      nameEn: `${bestEn} rising (${dayTag})`,
       keywordsKo: [dayKo, ...bestKo],
       keywordsEn: [dayEn, ...bestLinesEn],
       angleKo: ZODIAC_HOLIDAY_ANGLE_KO,
@@ -233,7 +250,7 @@ function zodiacSubject(date: string): Subject {
   }
   return {
     nameKo: `${best.animal.ko} 맑음 · ${worst.animal.ko} 주의 (${day.dayGanzhi.ko})`,
-    nameEn: `${bestEn} rising · ${worstEn} caution (${day.dayGanzhi.hanja})`,
+    nameEn: `${bestEn} rising · ${worstEn} caution (${dayTag})`,
     keywordsKo: [
       dayKo,
       ...bestKo,
@@ -556,7 +573,8 @@ const CATEGORY_ANGLE_EN: Record<SocialCategory, string> = {
   calendar:
     'Pin one thing that is "a good day to do X / better to hold off on Y" so it is screenshot-worthy. One action for today or this week. A light timing-alert tone ("about to do this today? hold on —"), never scary. Answer the angle question with the engine\'s timing, even when the answer is "not a launch day — do the groundwork". Never call the stem-branch relation a clash unless it says controlling.',
   zodiac:
-    'Call out today\'s luckiest zodiac animal and the one that should take care — make readers hunt for their own sign. Anchor each with ONE concrete action ("born in a Horse year? today\'s the day to ask that favor"). Flow language, never doom; leave the other signs as a curiosity gap for the link.',
+    'Call out today\'s luckiest zodiac animal and the one that should take care — make readers hunt for their own sign. Anchor each with ONE concrete action ("born in a Horse year? today\'s the day to ask that favor"). Flow language, never doom; leave the other signs as a curiosity gap for the link. ' +
+    ZODIAC_DAY_NAMING_EN,
 }
 
 // 카테고리별 해시태그 힌트 — *실제로 검색량 있는 기존 태그*만 나열한다.
@@ -747,7 +765,7 @@ export function buildDraftSystemPrompt(
     '- No promises or advice about money, health or safety: never promise a raise, bonus, windfall or recovery; never give medical or mental-health advice or name a condition; never warn about driving, travel or accidents. A year, day or sign is never "unlucky" or "bad" — say what it asks of the reader instead. Never frame a holiday as a bad day.',
     '- The hook is one scroll-stopping line: one concrete detail + a slight two-sided twist. *A complete sentence within 60 characters* — it is printed verbatim on the card image, and anything longer gets chopped mid-thought (a card ending in "…" is a failed card).',
     '- Content angle and format: follow the "Content angle" and "Format" lines of the brief; the format sets the post skeleton on every platform. Open the way the "Candidate direction" says.',
-    '- English-first naming: write the day pillar as its element-animal English name with the hanja in parentheses at most once — "Water-Snake day (癸巳)" — and NEVER open the post with raw hanja (western readers cannot read it). Zodiac animals: "Ox-year people" / "born in an Ox year" — never "ox people"/"pig people" (reads wrong in English).',
+    '- English-first naming: write the day pillar as its element-animal English name with the hanja in parentheses at most once — "Water-Snake day (癸巳)" — and NEVER open the post with raw hanja (western readers cannot read it). Zodiac-category posts are the exception: name the day by its element only ("a Wood day"), never by an animal and never with hanja. Zodiac animals: "Ox-year people" / "born in an Ox year" — never "ox people"/"pig people" (reads wrong in English).',
     '- Instagram tone (important): NOT brand-ad copy — ban clichés ("The plot twist?", "Here\'s the secret", "Ready to find out?"). The first line is everything (the feed truncates after it): open with one concrete behavior/scene that makes people tap "more". 2-4 short sentences, line break every 1-2 sentences. Use the concrete detail (day pillar, card name, element, sign) verbatim so it reads "how did it know". End with one practical takeaway or one light question.',
     "- Threads tone (important): NOT brand-ad voice. Lowercase, blunt but on the reader's side. Specific, never mocking.",
     '  - Open with one specific, recognizable line that stops the scroll (one that makes the reader picture a specific person or moment). Never cruel — no mockery or doom.',

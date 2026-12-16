@@ -137,6 +137,32 @@ function gloomPrediction(text: string): boolean {
   return false
 }
 
+// 그날을 띠 이름으로 부른 "<띠> day" 와 다른 띠의 "<띠>-year" 가 한 문장에 — "the Wood-Ox day is a
+// six harmony for Rat-year people" 는 두 띠 궁합으로 읽힌다(정규 띠운세가 그날의 띠를 이름 붙일 때).
+const ANIMAL_DAY_RE = new RegExp(
+  `\\b(?:(?:wood|fire|earth|metal|water)[- ])?(${ANIMAL_WORD})(?:['’]s)? days?\\b`,
+  'gi'
+)
+const ANIMAL_YEAR_RE = new RegExp(
+  `\\b(${ANIMAL_WORD})[- ]years?\\b|\\bborn in an? (${ANIMAL_WORD}) year\\b`,
+  'gi'
+)
+function animalKey(word: string): string {
+  const w = word.toLowerCase()
+  if (w === 'oxen') return 'ox'
+  if (w === 'sheep') return 'goat'
+  return w.endsWith('s') ? w.slice(0, -1) : w
+}
+function animalDayPairing(text: string): boolean {
+  for (const sentence of text.split(/[.!?\n]+/)) {
+    const days = [...sentence.matchAll(ANIMAL_DAY_RE)].map((m) => animalKey(m[1]))
+    if (days.length === 0) continue
+    const years = [...sentence.matchAll(ANIMAL_YEAR_RE)].map((m) => animalKey(m[1] ?? m[2]))
+    if (years.some((y) => days.some((d) => d !== y))) return true
+  }
+  return false
+}
+
 const COPY_SAFETY: Array<{ name: string; re?: RegExp; test?: (text: string) => boolean }> = [
   // 두려움 — "brace yourselves", "unlucky year", "a bad year for you", "plans break", "beware",
   // "something bad is coming for …", "your luck runs out", "a disastrous week".
@@ -232,6 +258,7 @@ const COPY_SAFETY: Array<{ name: string; re?: RegExp; test?: (text: string) => b
       'i'
     ),
   },
+  { name: 'animal_pair', test: animalDayPairing },
   // 참여 유도 미끼 — 공유·보내기·저장·좋아요·댓글·팔로 요청(BANNED 의 tag/save/send this to 와 같은
   // 계열). 말을 바꿔 쓴 것도: "send it to your monkey friend", "share with the ox in your life",
   // "repost this", "bookmark this", "like if you're …", "drop a 🐯 if", "tell us below".
