@@ -12,8 +12,8 @@ import type { DestinySources } from '@/components/destiny-map/chat-types'
 interface HomeChatInputProps {
   birthInfo: StoredBirthInfo | null
   // 생일 없이 질문을 입력하고 엔터한 경우 호출 — 부모가 생일 모달을 띄우고,
-  // 저장되면 그 질문을 들고 운명상담사로 이동시킨다.
-  onRequireBirth: (question: string) => void
+  // 저장되면 그 질문과 여기서 고른 데이터 소스를 들고 운명상담사로 이동시킨다.
+  onRequireBirth: (question: string, sources: DestinySources) => void
   // 그냥 생일 모달만 열기 — 입력/수정용(자동 이동 없음). 초록 CTA 탭,
   // 또는 질문 없이 엔터쳤을 때.
   onOpenBirth: () => void
@@ -51,7 +51,7 @@ export default function HomeChatInput({
   const router = useRouter()
   const [text, setText] = useState('')
   // 메인에서 미리 고르는 데이터 소스(사주/점성) — 상담사로 그대로 전달된다.
-  // 기본 둘 다. 최소 하나는 항상 체크(DataSourceToggles 가 보장).
+  // 기본 둘 다. 사주+점성/사주만/점성만 중 하나(DataSourceToggles 가 보장).
   const [sources, setSources] = useState<DestinySources>({ saju: true, astro: true })
   // 운명상담사로 넘어가기 직전, 입력창에 "떠오르는" 모션을 살짝 주기 위한 상태.
   // 시각적 시작과 View Transition morph 가 겹치면서 morph 가 사용자에게 "툭
@@ -68,7 +68,7 @@ export default function HomeChatInput({
   const goCounselor = () => {
     const trimmed = text.trim()
     if (!birthInfo) {
-      if (trimmed) onRequireBirth(trimmed)
+      if (trimmed) onRequireBirth(trimmed, sources)
       else onOpenBirth()
       return
     }

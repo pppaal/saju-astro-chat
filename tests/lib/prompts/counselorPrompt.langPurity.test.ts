@@ -49,18 +49,20 @@ describe('counselor system prompt language purity', () => {
     }
   )
 
-  // 둘 다(both) 모드는 한쪽 시스템으로 쏠리지 않게 "각 시스템에서 최소 하나씩"
-  // 균형 지시를 가져야 한다. 예전엔 EN both 만 이 지시가 비어(balanceEn='') 있어
-  // EN 에서 "둘 다 선택 → 점성만 나옴" 이 났다. ko/en 둘 다 균형 지시 보장.
+  // 둘 다(both) 모드는 한쪽 시스템으로 쏠리지 않게 두 시스템을 함께 쓰라는 지시를 가져야 한다.
+  // 예전엔 EN both 만 이 지시가 비어(balanceEn='') 있어 EN 에서 "둘 다 선택 → 점성만 나옴" 이 났다.
+  // 지금(F+)은 할당("각 시스템 최소 하나씩") 대신 "두 증인, 한 이야기"로 둘을 엮는다 — ko/en 둘 다 보장.
   it.each(['ko', 'en'] as const)(
-    '%s destiny prompt (both sources) carries a both-systems balance instruction',
+    '%s destiny prompt (both sources) carries a both-systems, one-story instruction',
     (lang) => {
       const both = buildDestinyCounselorPrompt(lang, { saju: true, astro: true })
-      const balanceRe =
+      const oneStoryRe =
         lang === 'ko'
-          ? /사주에서 최소 하나.*점성에서 최소 하나|한 시스템만 쓰지 말/
-          : /at least one signal from saju.*at least one from astrology|never lean on just one system/i
-      expect(balanceRe.test(both), `missing both-systems balance rule in ${lang} prompt`).toBe(true)
+          ? /사주와 점성은 한 삶을 보는 두 증인이에요.*둘이 만나는 곳에서 한 이야기로 엮어요/
+          : /Saju and astrology are two witnesses to one life.*usually both, and tell one story where they meet/
+      expect(oneStoryRe.test(both), `missing both-systems one-story rule in ${lang} prompt`).toBe(
+        true
+      )
     }
   )
 })

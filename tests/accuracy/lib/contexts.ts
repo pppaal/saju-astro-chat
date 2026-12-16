@@ -183,7 +183,8 @@ export async function buildDestinyRequest(
   const lang = opts.lang ?? 'en'
   const ctx = await buildCaseContext(id, opts)
   const { buildDestinyCounselorPrompt } = await import('@/lib/prompts/destinyCounselorPrompt')
-  const { buildScopeLine, resolveUserTz } = await import('@/lib/destiny/counselorRequest')
+  const { buildAgeLine, buildScopeLine, resolveUserTz } =
+    await import('@/lib/destiny/counselorRequest')
   const { resolveBirthTimezone } = await import('@/lib/datetime/resolveTimezone')
   const { getNowInTimezone } = await import('@/lib/datetime/timezone')
   const { currentManAge } = await import('@/lib/datetime/currentAge')
@@ -207,10 +208,7 @@ export async function buildDestinyRequest(
     now: counselorDayAnchor(day, birthTz),
   })
   const daily = ctx.dailyContext.replace(/^<daily_context>\n?|\n?<\/daily_context>$/g, '').trim()
-  const ageLine =
-    lang === 'en'
-      ? `[Age today] ${age} (use as the 'current age' anchor; do not confuse with daeun start ages).`
-      : `[오늘 기준 만나이] ${age}세 (한국 ${age + 1}세) — 현재 나이 앵커로 사용, 대운 시작 나이와 혼동 금지.`
+  const ageLine = buildAgeLine(age, sources, lang)
   return {
     system: buildDestinyCounselorPrompt(lang, sources),
     stable: ctx.stableContext,

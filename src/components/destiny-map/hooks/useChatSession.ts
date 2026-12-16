@@ -21,7 +21,8 @@ interface UseChatSessionReturn {
   deleteConfirmId: string | null
   setDeleteConfirmId: React.Dispatch<React.SetStateAction<string | null>>
   loadSessionHistory: () => Promise<void>
-  loadSession: (sessionId: string) => Promise<void>
+  /** 불러온 메시지를 돌려준다(실패·빈 응답이면 null) — 호출부가 그 대화의 소스 범위를 복원한다. */
+  loadSession: (sessionId: string) => Promise<Message[] | null>
   deleteSession: (sessionId: string) => Promise<void>
   renameSession: (sessionId: string, title: string) => Promise<void>
   startNewChat: () => void
@@ -114,7 +115,7 @@ export function useChatSession(options: UseChatSessionOptions): UseChatSessionRe
   }, [])
 
   // Load a specific session
-  const loadSession = React.useCallback(async (sessionId: string) => {
+  const loadSession = React.useCallback(async (sessionId: string): Promise<Message[] | null> => {
     try {
       const res = await fetch(`/api/counselor/session/load?sessionId=${sessionId}`)
       if (res.ok) {
@@ -122,11 +123,13 @@ export function useChatSession(options: UseChatSessionOptions): UseChatSessionRe
         if (data.messages && Array.isArray(data.messages)) {
           setMessages(data.messages)
           sessionIdRef.current = data.sessionId || sessionId
+          return data.messages as Message[]
         }
       }
     } catch (e) {
       logger.warn('[Chat] Failed to load session:', e)
     }
+    return null
   }, [])
 
   // Delete a session

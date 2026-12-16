@@ -91,9 +91,19 @@ export const chatHistorySaveRequestSchema = z.object({
   locale: localeSchema.optional(),
 })
 
+/**
+ * 운명상담사 저장 메시지 — 공용 chatMessageSchema 에 턴별 데이터 소스 태그(sources)를 더한다.
+ * 예전엔 공용 스키마가 모르는 키를 떼어 내 저장본에서 sources 가 사라졌고, 재개한 대화의 모든 턴이
+ * '둘 다'로 읽혀 사주만/점성만 답변이 과거 대화를 통째로 잃었다. 다른 채팅(타로 등)은 그대로.
+ */
+export const counselorChatMessageSchema = chatMessageSchema.extend({
+  // 모양이 어긋난 태그(구버전·변조)는 저장 전체를 422 로 막지 않고 태그만 버린다(→ '둘 다'로 읽힘).
+  sources: z.object({ saju: z.boolean(), astro: z.boolean() }).optional().catch(undefined),
+})
+
 export const counselorSessionSaveRequestSchema = z.object({
   sessionId: z.string().min(1).max(100).trim(),
-  messages: z.array(chatMessageSchema).min(1).max(200),
+  messages: z.array(counselorChatMessageSchema).min(1).max(200),
   locale: localeSchema.optional(),
   // 이 세션이 "누구 사주"인지. 세션 생성 시 meta 로 저장해 사이드바 부제 +
   // (후속) 재개 시 대상자 복원에 쓴다. 없으면(구버전 클라) 저장 안 함.

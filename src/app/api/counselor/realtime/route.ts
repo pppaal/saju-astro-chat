@@ -49,6 +49,8 @@ import {
   resolveCounselorSources,
   buildScopeLine,
   buildDataNote,
+  buildAgeLine,
+  scopePriorTurns,
 } from '@/lib/destiny/counselorRequest'
 
 export const dynamic = 'force-dynamic'
@@ -60,6 +62,15 @@ interface ChatMessage {
   content: string
   /** 이 턴 생성 시 켜져 있던 소스. 스코프 전환 후 off-scope 과거 턴을 재생에서 빼는 데 쓴다. */
   sources?: { saju?: boolean; astro?: boolean }
+}
+
+/** 저장용 소스 태그 — 둘 다 boolean 인 태그만 남긴다(태그 없으면 undefined). */
+function persistedSources(
+  s: ChatMessage['sources']
+): { saju: boolean; astro: boolean } | undefined {
+  if (!s || typeof s !== 'object') return undefined
+  if (typeof s.saju !== 'boolean' || typeof s.astro !== 'boolean') return undefined
+  return { saju: s.saju, astro: s.astro }
 }
 
 interface RealtimeBody {
@@ -395,22 +406,12 @@ export async function POST(req: NextRequest) {
     // role: 'system' turn, caps each content at 8KB, and replaces `<`/`>`
     // with full-width chars so a replayed turn can't smuggle a tag-close
     // (e.g. fake </birth_data>) into the prompt window. See promptSafety.ts.
-    // 완벽 차단(hard): 단일 소스면, *지금 꺼진 소스를 쓰던* 과거 턴을 모델에 아예
-    // 재생하지 않는다(프롬프트로 "무시해"는 soft — 모델이 보면 새어나옴). 턴마다 박힌
-    // sources 태그로 호환 여부 판정. 시간순이라 스코프 전환점 이전(off-scope)은 prefix →
-    // 뒤에서부터 호환 턴만 이어 붙여(연속성 유지 + user 로 시작하도록 정렬).
-    const prior = dialogTurns.slice(0, -1)
-    const turnInScope = (m: ChatMessage): boolean => {
-      const s = m.sources
-      const usedSaju = s ? s.saju !== false : true // 태그 없으면 '둘 다'로 간주(보수적)
-      const usedAstro = s ? s.astro !== false : true
-      return (sources.saju || !usedSaju) && (sources.astro || !usedAstro)
-    }
-    let cut = prior.length
-    while (cut > 0 && turnInScope(prior[cut - 1])) cut--
-    let inScope = prior.slice(cut)
-    // Anthropic 은 첫 메시지가 user 여야 한다 — suffix 가 assistant 로 시작하면 한 칸 민다.
-    if (inScope.length > 0 && inScope[0].role === 'assistant') inScope = inScope.slice(1)
+    // 단일 소스면 *지금 꺼진 소스를 쓴* 과거 답변 본문은 모델에 재생하지 않는다(프롬프트로
+    // "무시해"는 soft — 모델이 보면 새어나옴). 대신 사용자 질문은 그대로 두고 그 답변 자리엔 짧은
+    // 자리표시만 넣는다(scopePriorTurns). 예전엔 전환 지점 이전 턴을 질문까지 통째로 버려, 둘 다→
+    // 점성만 전환이나 세션 재개(저장본에 소스 태그가 없던 시절) 뒤 모델이 대화를 전혀 못 봤다.
+    // 턴마다 박힌 sources 태그로 판정하고, 태그 없는 옛 턴은 '둘 다'로 본다(보수적).
+    const inScope = scopePriorTurns(dialogTurns.slice(0, -1), sources, lang === 'en' ? 'en' : 'ko')
     // 연락처·ID 번호는 모델에 보내기 전에 가린다(H9) — 질문·첨부·이전 턴 모두.
     const priorTurns = redactPersonalDataInTurns(sanitizePriorTurns(inScope))
     const rawUserPromptRaw = dialogTurns[dialogTurns.length - 1]?.content ?? ''
@@ -481,11 +482,8 @@ export async function POST(req: NextRequest) {
       )
     }
     if (typeof ageYearsFromBirth === 'number') {
-      metaParts.push(
-        lang === 'en'
-          ? `[Age today] ${ageYearsFromBirth} (use as the 'current age' anchor; do not confuse with daeun start ages).`
-          : `[오늘 기준 만나이] ${ageYearsFromBirth}세 (한국 ${ageYearsFromBirth + 1}세) — 현재 나이 앵커로 사용, 대운 시작 나이와 혼동 금지.`
-      )
+      // 대운 단서는 사주가 켜져 있을 때만 — 점성만 답변에 사주 낱말(대운)을 싣지 않는다.
+      metaParts.push(buildAgeLine(ageYearsFromBirth, sources, lang === 'en' ? 'en' : 'ko'))
     }
     const metaLine = metaParts.length ? `${metaParts.join('\n')}\n\n` : ''
     // 일별 회전 컨텐츠(타이밍/일진/today)는 cached prefix 밖에서 매 턴 새로
@@ -559,13 +557,18 @@ export async function POST(req: NextRequest) {
         // assistant 답변을 더해 이 턴까지의 기록으로 만든다. 행이 이미 있으면
         // (클라 저장 성공) 헬퍼가 건드리지 않는다.
         try {
+          // 턴마다의 소스 태그도 함께 남긴다 — 재개한 대화가 어느 답이 어떤 자료로 나왔는지 안다.
           const priorDialog = (Array.isArray(body.messages) ? body.messages : [])
             .filter((m) => m && (m.role === 'user' || m.role === 'assistant'))
-            .map((m) => ({ role: m.role, content: m.content }))
+            .map((m) => ({
+              role: m.role,
+              content: m.content,
+              sources: persistedSources(m.sources),
+            }))
           await ensureCounselorSessionRecord({
             sessionId: clientSessionId,
             userId,
-            messages: [...priorDialog, { role: 'assistant', content: persisted }],
+            messages: [...priorDialog, { role: 'assistant', content: persisted, sources }],
             locale: lang,
             type: 'destiny',
           })
@@ -580,8 +583,8 @@ export async function POST(req: NextRequest) {
       // 모델·effort·thinking 은 비용 정책(SSOT, llm-policy 의 counselor.realtime)이
       // 정한다 — 여기서 모델을 고르지 않는다. 사주+점성 통합 reasoning 과 자연스러운
       // 톤이 핵심. maxTokens 3500 이면 40~55s 안에 완료 — 기존 120s timeout 안에 여유.
-      // 실질 질문에 신호 2~3개를 구체적으로 풀도록 깊이를 올렸으므로 cap 도 상향
-      // (2500→3500, 정책 cap 도 3500) — 이어쓰기 round-trip 을 줄인다.
+      // cap 은 2500→3500(정책 cap 도 3500) — 이어쓰기 round-trip 을 줄인다. 쉬운 말 규칙으로
+      // 답 자체는 짧아졌지만(120~220단어), thinking 여유를 위해 cap 은 그대로 둔다.
       feature: 'counselor.realtime',
       maxTokens: 3500,
       // maxTokens 도달해도 자동 이어쓰기 — 답이 중간에 안 잘림.
