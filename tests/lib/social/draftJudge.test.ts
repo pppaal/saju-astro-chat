@@ -904,6 +904,50 @@ describe('validateCandidate — series-aware checks', () => {
       ).problems
     ).not.toContain('sheep_not_in_subject')
   })
+
+  it('a week-ahead Goat post with the required /fortune/sheep CTA passes (the URL is not prose)', async () => {
+    const { seriesTopic } = await import('@/lib/social/series')
+    const { ctaUrlFor } = await import('@/lib/social/generateDrafts')
+    const t = seriesTopic('2026-12-24')!
+    expect(t.slug).toBe('sheep')
+    expect(t.series).toBe('week12')
+    const subjectText = [t.subject.nameEn, ...t.subject.keywordsEn].join('\n')
+    expect(subjectText).not.toMatch(/\bsheep\b/i)
+    const url = ctaUrlFor('zodiac', t.subject)
+    expect(url).toMatch(/\/fortune\/sheep$/)
+    const cand: DraftCandidate = {
+      hook: 'Goat-year people: Sunday is your people day.',
+      instagram: {
+        caption:
+          'Goat-year people (born 1967, 1979, 1991 or 2003), your best day this week is Sunday, Dec 27.\nGroup plans and joint projects get extra lift.',
+        hashtags: ['#koreanastrology', '#yearofthegoat', '#chinesezodiac', '#saju'],
+      },
+      threads: {
+        caption:
+          'goat-year people (1967, 1979, 1991, 2003): sun dec 27 is your best day this week.\nplanner or improviser?',
+        hashtags: [],
+      },
+      youtube: {
+        caption: 'Goat-year people: your week',
+        script: `Born in a Goat year? Sunday, December 27 is your best day this week. Free daily reading for your animal: ${url} (free, no sign-up)`,
+        hashtags: ['#Shorts'],
+      },
+    }
+    expect(validateCandidate(cand, t.subject, 'zodiac').problems).not.toContain(
+      'sheep_not_in_subject'
+    )
+    // 문구에 쓴 Sheep 은 여전히 막는다.
+    const spoken = {
+      ...cand,
+      threads: {
+        caption: cand.threads.caption + '\n(sheep, if your calendar says so)',
+        hashtags: [],
+      },
+    }
+    expect(validateCandidate(spoken, t.subject, 'zodiac').problems).toContain(
+      'sheep_not_in_subject'
+    )
+  })
 })
 
 describe('judge v2 prompt — brand safety and the year-vs-sign frame', () => {

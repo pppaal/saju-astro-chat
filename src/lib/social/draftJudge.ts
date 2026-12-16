@@ -267,7 +267,10 @@ export function validateCandidate(
   if (WEEK_AHEAD_SUBJECT_RE.test(subject.nameEn) && weekAheadMisusesToday(subject, captions)) {
     problems.push('week_ahead_today')
   }
-  if (/\bsheep\b/i.test(allText) && !/\bsheep\b/i.test(subjectText)) {
+  // 링크는 빼고 본다 — 양띠 CTA 는 엔진 slug 그대로 /fortune/sheep 이라(브리프가 요구하는 URL)
+  // URL 의 "sheep" 을 문구로 세면 Goat 주간 글이 매번 거절된다.
+  const prose = allText.replace(/https?:\/\/\S+/gi, ' ')
+  if (/\bsheep\b/i.test(prose) && !/\bsheep\b/i.test(subjectText)) {
     problems.push('sheep_not_in_subject')
   }
   // 행성 위치·하우스·트랜짓 — 엔진이 계산하지 않은 하늘 사실(지어낸 차트 사실).
