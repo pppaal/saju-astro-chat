@@ -326,11 +326,16 @@ describeRealEphemeris("'Why this mark' on the real engine (synthetic people, Dec
   })
 })
 
-/** 'HH:MM–HH:MM' 칸들 → 맞닿은 칸끼리 이은 구간(30분 반올림 시계). */
+const hm = (x: string) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5))
+
+/**
+ * Chart details 의 'HH:MM–HH:MM' 칸들(그날 안 구간 — 자정에서 나뉜 조각은 '00:00–01:53' ·
+ * '23:53–24:00') → 맞닿은 칸끼리 이은 구간(30분 반올림 시계). 분으로 정렬한다.
+ */
 function hourRuns(details: string): string[] {
   const ws = [...details.matchAll(/(\d\d:\d\d)–(\d\d:\d\d)/g)]
     .map((m) => [m[1], m[2]] as [string, string])
-    .sort((a, b) => a[0].localeCompare(b[0]))
+    .sort((a, b) => hm(a[0]) - hm(b[0]))
   const runs: Array<[string, string]> = []
   for (const [a, b] of ws) {
     const last = runs[runs.length - 1]
@@ -352,8 +357,10 @@ describeRealEphemeris("'Why this mark' across months and zones (synthetic people
         await build(SAMPLE_BIRTH, '2027-01', 'America/Los_Angeles'),
       ],
       ['Chicago Jan 2027 (Chicago)', await build(CHI_1994_TU, '2027-01')],
+      ['LA Jun 2027 (LA)', await build(LA_1999_TU, '2027-06')],
+      ['LA Jun 2027 (New York)', await build(LA_1999_TU, '2027-06', 'America/New_York')],
     ]
-  }, 240_000)
+  }, 300_000)
 
   it('the verdict agrees with the bars and with the mark on every day', () => {
     let curve = 0
@@ -395,11 +402,27 @@ describeRealEphemeris("'Why this mark' across months and zones (synthetic people
           const ranges = [...g.text.matchAll(/(\d{1,2}:\d\d [ap]m) – (\d{1,2}:\d\d [ap]m)/g)].map(
             (m) => `${m[1]} – ${m[2]}`
           )
+          // Chart details 의 칸은 그날 안 구간이다 — 자정을 넘는 칸(끝 < 시작)이 없다.
+          for (const m of det.matchAll(/(\d\d:\d\d)–(\d\d:\d\d)/g))
+            expect(hm(m[2]), `${name} ${d.iso} ${det}`).toBeGreaterThan(hm(m[1]))
           const runs = hourRuns(det)
           expect(ranges.length, `${name} ${d.iso} ${g.text}`).toBeGreaterThan(0)
           for (const r of ranges) expect(runs, `${name} ${d.iso} ${g.text}`).toContain(r)
         }
       }
+    }
+    // A Rat-hour piece just after midnight started the night before; it is shown as
+    // 12:00 am – 2:00 am and never joins a window that ends at midnight (LA Jun 18 2027).
+    for (const name of ['LA Jun 2027 (LA)', 'LA Jun 2027 (New York)']) {
+      const b = months.find(([n]) => n === name)![1]
+      const j18 = day(b, '2027-06-18')
+      const g = j18.ev!.groups.find((x) => x.key === 'hours+')!
+      expect(g.text, name).toBe(
+        'Smoother two-hour windows, around 12:00 am – 4:00 am and 8:00 pm – 12:00 am'
+      )
+      expect(j18.hours, name).toBe('8:00 pm – 12:00 am')
+      const det = j18.why.details.find((x) => x.key === 'hours+')!.text
+      expect(det, name).toMatch(/^壬子 00:00–01:5\d · 癸丑 01:5\d–03:5\d · /)
     }
     // The preview sample on Dec 23 (Seoul): two runs, not one span over the gap.
     const s23 = evOf(sample, '2026-12-23').groups.find((g) => g.key === 'hours+')!

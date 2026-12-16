@@ -273,6 +273,23 @@ interface HourDetail {
   hourBranch?: string
   clockStart?: string
   clockEnd?: string
+  /** 자정에서 나뉜 조각의 그날 안 구간('00:00'–'01:53' · '23:53'–'24:00') — segment 가 있을 때만. */
+  pieceStart?: string
+  pieceEnd?: string
+  segment?: string
+}
+
+const hhmmMin = (hhmm: string): number => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5))
+
+/**
+ * 시진 칸의 *그날 안* 구간 — 자정에서 나뉜 조각은 pieceStart–pieceEnd, 아니면 시진 창 그대로
+ * (smootherHourBlocks 와 같은 규칙). clockStart–clockEnd 는 그 조각이 속한 시진 한 번이라 자정 직후
+ * 조각('early')은 전날 밤 23:53 에 시작해 문자열로 정렬하면 그날 밤 끝에 붙는다(cal6 F1).
+ */
+function inDayWindow(w: HourDetail): [string, string] | null {
+  const a = w.segment && w.pieceStart ? w.pieceStart : w.clockStart
+  const b = w.segment && w.pieceEnd ? w.pieceEnd : w.clockEnd
+  return a && b ? [a, b] : null
 }
 
 const sameRel = (a: LuckRelation, b: LuckRelation) =>
@@ -770,10 +787,13 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
       return
     }
     if (G.key === 'hours+' || G.key === 'hours-') {
+      // 그날 안 구간으로 정렬 · 잇기 — 자정 직후 조각은 '12:00 am – …' 이 되고, 23:53 에 끝나는 칸과
+      // 이어지지 않는다(그 조각의 시진 한 번은 전날 밤에 시작했다).
       const ws = G.members
         .map((m) => (sigById.get(m.d.id)?.evidence?.detail ?? {}) as HourDetail)
-        .filter((x) => x.clockStart && x.clockEnd)
-        .sort((a, b) => a.clockStart!.localeCompare(b.clockStart!))
+        .map((w) => ({ w, span: inDayWindow(w) }))
+        .filter((x): x is { w: HourDetail; span: [string, string] } => x.span !== null)
+        .sort((a, b) => hhmmMin(a.span[0]) - hhmmMin(b.span[0]))
       const good = G.key === 'hours+'
       const one = ws.length <= 1
       if (input.hoursMode === 'dependsOnHour') {
@@ -787,10 +807,10 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
       } else {
         // 맞닿은 칸만 잇는다(틈이 있으면 따로) — 'Smoother hours' 줄과 같은 반올림 · 같은 잇기.
         const runs: Array<[string, string]> = []
-        for (const w of ws) {
+        for (const { span } of ws) {
           const last = runs[runs.length - 1]
-          if (last && last[1] === w.clockStart) last[1] = w.clockEnd!
-          else runs.push([w.clockStart!, w.clockEnd!])
+          if (last && last[1] === span[0]) last[1] = span[1]
+          else runs.push([span[0], span[1]])
         }
         const fmt = ([a, b]: [string, string]) => `${roundedClock(a, L)} – ${roundedClock(b, L)}`
         const shown = runs.slice(0, 2).map(fmt)
@@ -816,13 +836,15 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
             : 'Hours whose saju sign is harder for your chart.'
       G.details =
         input.hoursMode === 'dependsOnHour'
-          ? `${ws.map((w) => `${w.hourStem ?? ''}${w.hourBranch ?? ''}`).join(' · ')} · ${
+          ? `${ws.map(({ w }) => `${w.hourStem ?? ''}${w.hourBranch ?? ''}`).join(' · ')} · ${
               L === 'ko'
                 ? '어느 칸이 도움 되는지는 출생 시각(시주 · 용신)에 따라 달라서 시각을 적지 않아요'
                 : 'which windows help depends on the birth hour (it changes the helpful element), so no clock times'
             }`
           : ws
-              .map((w) => `${w.hourStem ?? ''}${w.hourBranch ?? ''} ${w.clockStart}–${w.clockEnd}`)
+              .map(
+                ({ w, span }) => `${w.hourStem ?? ''}${w.hourBranch ?? ''} ${span[0]}–${span[1]}`
+              )
               .join(' · ')
       return
     }
