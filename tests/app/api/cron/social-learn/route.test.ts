@@ -144,4 +144,25 @@ describe('/api/cron/social-learn', () => {
     expect(await res.json()).toEqual({ success: false, error: 'learning_failed' })
     expect(cacheDel).toHaveBeenCalledWith('social:lock:learn')
   })
+
+  it('Monday (UTC) runs normally; the Thursday run asks for the spend governor (requireBoost)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date('2027-01-11T10:20:00Z')) // Monday
+      await GET(req(`Bearer ${SECRET}`))
+      expect(vi.mocked(runWeeklyLearning).mock.calls[0][1]).not.toHaveProperty('requireBoost')
+
+      vi.setSystemTime(new Date('2027-01-14T10:20:00Z')) // Thursday
+      vi.mocked(runWeeklyLearning).mockResolvedValueOnce({
+        status: 'skipped_governor',
+        posts: 0,
+        usd: 0,
+      })
+      const res = await GET(req(`Bearer ${SECRET}`))
+      expect(vi.mocked(runWeeklyLearning).mock.calls[1][1]).toMatchObject({ requireBoost: true })
+      expect(await res.json()).toMatchObject({ success: true, status: 'skipped_governor' })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

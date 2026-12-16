@@ -59,7 +59,7 @@ describe('vercel.json crons — Hobby-safe expressions', () => {
     }
   })
 
-  it('total entries ≤ 40 (older Pro limit; 31 after replies went to every ~2 hours)', () => {
+  it('total entries ≤ 40 (older Pro limit; 34 after 5 draft runs and the Thursday learn run)', () => {
     expect(crons.length).toBeLessThanOrEqual(40)
   })
 
@@ -72,10 +72,13 @@ describe('vercel.json crons — Hobby-safe expressions', () => {
 })
 
 describe('vercel.json crons — social schedules', () => {
-  it('social-drafts: 3 runs ≈ 3:35–5:35am ET', () => {
-    expect(schedulesFor('/api/cron/social-drafts')).toEqual(
-      ['35 8 * * *', '5 9 * * *', '35 9 * * *'].sort()
+  it('social-drafts: 5 runs ≈ 3:35–5:35am ET (EST), all before the first publish slot', () => {
+    const drafts = schedulesFor('/api/cron/social-drafts')
+    expect(drafts).toEqual(
+      ['35 8 * * *', '5 9 * * *', '35 9 * * *', '5 10 * * *', '35 10 * * *'].sort()
     )
+    const firstPublishHour = Math.min(...PUBLISH_SLOT_HOURS_UTC.filter((h) => h >= 8))
+    for (const d of drafts) expect(Number(d.split(' ')[1]), d).toBeLessThan(firstPublishHour)
   })
 
   it('social-publish: one run per publish slot, at minute 5', () => {
@@ -109,8 +112,8 @@ describe('vercel.json crons — social schedules', () => {
     }
   })
 
-  it('social-learn: weekly on Monday', () => {
-    expect(schedulesFor('/api/cron/social-learn')).toEqual(['20 10 * * 1'])
+  it('social-learn: Monday, plus Thursday (runs only while the spend governor boosts)', () => {
+    expect(schedulesFor('/api/cron/social-learn')).toEqual(['20 10 * * 1', '20 10 * * 4'])
   })
 
   it('unchanged entries stay exactly as they were', () => {

@@ -58,6 +58,14 @@
       "schedule": "35 9 * * *"
     },
     {
+      "path": "/api/cron/social-drafts",
+      "schedule": "5 10 * * *"
+    },
+    {
+      "path": "/api/cron/social-drafts",
+      "schedule": "35 10 * * *"
+    },
+    {
       "path": "/api/cron/keyday-push",
       "schedule": "10 13 * * *"
     },
@@ -152,6 +160,10 @@
     {
       "path": "/api/cron/social-learn",
       "schedule": "20 10 * * 1"
+    },
+    {
+      "path": "/api/cron/social-learn",
+      "schedule": "20 10 * * 4"
     },
     {
       "path": "/api/cron/indexnow",

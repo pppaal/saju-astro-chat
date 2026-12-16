@@ -176,3 +176,56 @@ describe('engine subjects feed English-only fields to prompts, templates and car
     expect(bad).toEqual([])
   })
 })
+
+describe('spend-up additions stay English-only (US readers)', () => {
+  it('static prompts: draft system, deep direction, judge v2, learning v2, plan options, series carousel', async () => {
+    const { buildDraftSystemPrompt, DEEP_DIRECTION_EN, candidateDirection } =
+      await import('@/lib/social/generateDrafts')
+    const { JUDGE_SYSTEM_PROMPT_V2 } = await import('@/lib/social/draftJudge')
+    const { LEARN_SYSTEM_PROMPT, planOptionLines } = await import('@/lib/social/learn')
+    const { SERIES_ALL_ANIMALS_CAROUSEL } = await import('@/lib/social/series')
+    const texts = [
+      buildDraftSystemPrompt(),
+      DEEP_DIRECTION_EN,
+      candidateDirection(1),
+      candidateDirection(4),
+      JUDGE_SYSTEM_PROMPT_V2,
+      LEARN_SYSTEM_PROMPT,
+      ...planOptionLines(),
+      SERIES_ALL_ANIMALS_CAROUSEL,
+    ]
+    for (const t of texts) expect(HANGUL_RE.test(t), t.slice(0, 80)).toBe(false)
+  })
+
+  it('series self-link lines and series subjects carry no Hangul (countdown + week-ahead days)', async () => {
+    const { SERIES_SELF_LINK_TEMPLATES, selfLinkTarget, selfLinkText } =
+      await import('@/lib/social/selfLinkReply')
+    const { seriesTopic } = await import('@/lib/social/series')
+    for (const pair of Object.values(SERIES_SELF_LINK_TEMPLATES)) {
+      for (const line of pair) expect(HANGUL_RE.test(line)).toBe(false)
+    }
+    for (const date of [
+      '2026-12-20',
+      '2026-12-26',
+      '2027-01-15',
+      '2027-02-03',
+      '2027-02-07',
+      '2027-02-08',
+      '2027-03-01',
+    ]) {
+      const topic = seriesTopic(date)
+      expect(topic, date).not.toBeNull()
+      const s = topic!.subject
+      for (const t of [s.nameEn, ...s.keywordsEn, topic!.angleEn]) {
+        expect(HANGUL_RE.test(t), `${date}: ${t}`).toBe(false)
+      }
+      const line = selfLinkText(
+        'zodiac',
+        date,
+        selfLinkTarget({ category: 'zodiac', series: topic!.series, seriesSlug: topic!.slug })
+      )
+      expect(line).toContain('/fortune')
+      expect(HANGUL_RE.test(line)).toBe(false)
+    }
+  })
+})
