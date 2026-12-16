@@ -330,7 +330,27 @@ describe('now: nextUpRows · defaultMonthKey · todayInTz', () => {
   it('a marked day today is labeled Today', () => {
     const rows = nextUpRows(v, '2027-02-13')
     const day = rows.find((r) => r.kind === 'day')
-    expect(day).toMatchObject({ ref: 'kd04', label: 'Today' })
+    expect(day).toMatchObject({ ref: 'kd04', label: 'Today', when: null })
+  })
+
+  it('a marked day ahead says how far off it is (its own "today/tonight" line is for the day itself); a day past the year carries its year', () => {
+    const before = nextUpRows(v, '2027-01-20').find((r) => r.kind === 'day')
+    expect(before).toMatchObject({ ref: 'kd01', label: 'Next up', when: 'In 2 weeks' })
+    expect(nextUpRows(v, '2027-02-02').find((r) => r.kind === 'day')).toMatchObject({
+      ref: 'kd01',
+      when: 'Tomorrow',
+    })
+    expect(nextUpRows(v, '2027-01-28').find((r) => r.kind === 'day')).toMatchObject({
+      when: 'In 6 days',
+    })
+    const late = nextUpRows(v, '2027-10-15').find((r) => r.kind === 'day')
+    expect(late).toMatchObject({ ref: 'end', label: 'After that' })
+    expect(v.days.end.date.startsWith('2028')).toBe(true)
+    expect((late as { when: string }).when).toBe(`In 4 months · ${v.days.end.dateShort}, 2028`)
+    const ko = view('A', null, 'ko')
+    expect(nextUpRows(ko, '2027-10-15').find((r) => r.kind === 'day')).toMatchObject({
+      when: `4달 뒤 · 2028년 ${ko.days.end.dateShort}`,
+    })
   })
 
   it('todayInTz uses the report time zone', () => {

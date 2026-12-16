@@ -17,7 +17,8 @@ export default function NextUpCard({
   tz,
   now,
 }: {
-  view: Pick<YearCalendarView, 'lang' | 'spans' | 'order' | 'days' | 'yearName'>
+  view: Pick<YearCalendarView, 'lang' | 'spans' | 'order' | 'days' | 'yearName'> &
+    Partial<Pick<YearCalendarView, 'year'>>
   tz: string
   now?: Date
 }) {
@@ -53,7 +54,7 @@ export default function NextUpCard({
               </span>
             </a>
           ) : (
-            <DayRow refKey={r.ref} label={r.label} view={view} />
+            <DayRow refKey={r.ref} label={r.label} when={r.when} view={view} />
           )}
         </div>
       ))}
@@ -64,10 +65,13 @@ export default function NextUpCard({
 function DayRow({
   refKey,
   label,
+  when,
   view,
 }: {
   refKey: string
   label: string
+  /** 오늘이 아닌 날 — 남은 때. 그 날의 한 줄('오늘 밤 …')은 그날만 보여 준다. */
+  when: string | null
   view: Pick<YearCalendarView, 'days'>
 }) {
   const { openDay } = useYearCalendar()
@@ -82,8 +86,10 @@ function DayRow({
         <span className={styles.t}>{d.title}</span>
         <br />
         <span className={styles.s}>
-          {d.timeLabel ? `${d.timeLabel} · ` : ''}
-          {d.line}
+          {when ?? ''}
+          {when && d.timeLabel ? ' · ' : ''}
+          {d.timeLabel ? (when ? d.timeLabel : `${d.timeLabel} · `) : ''}
+          {when ? '' : d.line}
         </span>
       </span>
       <span className={styles.go}>

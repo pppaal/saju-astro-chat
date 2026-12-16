@@ -281,7 +281,16 @@ export type NextUpRow =
       /** 지금 할 한 가지 — 5초 안에 "무슨 구간이고 뭘 하면 되나"가 보이게. 이유는 카드의 Why 에. */
       do: string
     }
-  | { kind: 'day'; ref: string; label: string }
+  | {
+      kind: 'day'
+      ref: string
+      label: string
+      /**
+       * 오늘이 아닌 날 — 그 날까지 얼마나 남았는지('In 3 weeks'), 해 밖의 날짜면 연도까지. 그 날의 한 줄
+       * ('오늘 밤 …')은 그날 읽는 글이라 미리 보이는 줄에는 쓰지 않는다. 오늘이면 null(한 줄을 쓴다).
+       */
+      when: string | null
+    }
 
 const NOW_WORDS = {
   en: {
@@ -290,6 +299,11 @@ const NOW_WORDS = {
     after: 'After that',
     until: (d: string) => `Now, until ${d}`,
     starts: (d: string) => `Next stretch, starts ${d}`,
+    tomorrow: 'Tomorrow',
+    inDays: (n: number) => `In ${n} days`,
+    inWeeks: (n: number) => (n === 1 ? 'In 1 week' : `In ${n} weeks`),
+    inMonths: (n: number) => (n === 1 ? 'In 1 month' : `In ${n} months`),
+    year: (short: string, y: number) => `${short}, ${y}`,
   },
   ko: {
     today: '오늘',
@@ -297,8 +311,35 @@ const NOW_WORDS = {
     after: '그다음',
     until: (d: string) => `지금, ${d}까지`,
     starts: (d: string) => `다음 구간, ${d} 시작`,
+    tomorrow: '내일',
+    inDays: (n: number) => `${n}일 뒤`,
+    inWeeks: (n: number) => `${n}주 뒤`,
+    inMonths: (n: number) => `${n}달 뒤`,
+    year: (short: string, y: number) => `${y}년 ${short}`,
   },
 } as const
+
+const dayNum = (ymd: string) => Date.parse(`${ymd}T00:00:00Z`) / 86_400_000
+
+/** 오늘 → 그 날까지 남은 때(쉬운 말). 해 밖의 날짜면 '…, 2028' 을 붙인다. */
+function whenFrom(
+  w: (typeof NOW_WORDS)[ViewLang],
+  today: string,
+  d: Pick<ViewDay, 'date' | 'dateShort'>,
+  year: number | undefined
+): string {
+  const n = Math.round(dayNum(d.date) - dayNum(today))
+  const rel =
+    n <= 1
+      ? w.tomorrow
+      : n < 14
+        ? w.inDays(n)
+        : n < 56
+          ? w.inWeeks(Math.round(n / 7))
+          : w.inMonths(Math.round(n / 30.4))
+  const y = Number(d.date.slice(0, 4))
+  return year !== undefined && y !== year ? `${rel} · ${w.year(d.dateShort, y)}` : rel
+}
 
 /**
  * 보는 사람의 오늘 → 구간 한 줄 + 다가오는 날. 구간 안이면 "지금, X까지", 구간 사이(또는 해 시작
@@ -306,7 +347,8 @@ const NOW_WORDS = {
  * 1개, 없으면(남은 구간이 없으면) 2개.
  */
 export function nextUpRows(
-  v: Pick<YearCalendarView, 'lang' | 'spans' | 'order' | 'days'>,
+  v: Pick<YearCalendarView, 'lang' | 'spans' | 'order' | 'days'> &
+    Partial<Pick<YearCalendarView, 'year'>>,
   today: string
 ): NextUpRow[] {
   const w = NOW_WORDS[v.lang]
@@ -327,10 +369,12 @@ export function nextUpRows(
   const up = v.order.filter((r) => v.days[r] && v.days[r].date >= today).slice(0, span ? 1 : 2)
   up.forEach((ref, i) => {
     const d = v.days[ref]
+    const isToday = d.date === today
     rows.push({
       kind: 'day',
       ref,
-      label: d.date === today ? w.today : i === 0 && !cur ? w.next : w.after,
+      label: isToday ? w.today : i === 0 && !cur ? w.next : w.after,
+      when: isToday ? null : whenFrom(w, today, d, v.year),
     })
   })
   return rows
