@@ -127,7 +127,8 @@ describe('POST /api/year-report/[id]/share', () => {
       resultType: 'year-report',
       title: 'Your 2027 Fire Goat Year',
     })
-    expect(String(row.description)).toContain('Your 2027 starts Feb 3 at 8:46 PM (local time)')
+    expect(String(row.description)).toContain('In Saju, 2027 starts in early February at Ipchun')
+    expect(String(row.description)).not.toMatch(/\d:\d\d (AM|PM)|local time/)
     expect(String(row.description)).toContain('丁未')
     expect(row).not.toHaveProperty('resultData')
     expect(JSON.stringify(row)).not.toMatch(

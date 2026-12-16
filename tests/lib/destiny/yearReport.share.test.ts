@@ -1,5 +1,6 @@
 /**
- * 신년 리포트 공유 — 제목 + 엔진 사실 요약만(입춘 시각 · 세운 · 일간 한 줄 · 눈여겨볼 달).
+ * 신년 리포트 공유 — 제목 + 엔진 사실 요약만(입춘에 시작 · 세운 · 일간 한 줄 · 눈여겨볼 달).
+ * 입춘 시각은 싣지 않는다(산 사람 tz 의 시각이라 사는 지역이 드러난다).
  * 모델이 쓴 본문은 싣지 않으므로 생일·출생 시각·나이·솔라 리턴이 어떤 표기로도 새지 않는다.
  *
  * @vitest-environment node
@@ -41,13 +42,15 @@ const LEAKS = [
   /\b3[23]\b/,
   /\bage\b|\bturned\b|\bturns \d|birthday|solar return/i,
   /Chicago|America\//,
+  // 산 사람 tz 의 시각(사는 지역이 드러난다)
+  /\b\d{1,2}:\d{2}\s*(?:AM|PM)\b|local time|현지 시각|오[전후]\s*\d+시/i,
 ]
 
 describe('buildYearReportShare (from engine facts only)', () => {
   it('en: title, Ipchun moment, year pillar, day-master line — no birth data', async () => {
     const p = buildYearReportShare(await factsFor(SNAP), 'en')
     expect(p.title).toBe('Your 2027 Fire Goat Year')
-    expect(p.description).toContain('Your 2027 starts Feb 3 at 8:46 PM (local time), at Ipchun')
+    expect(p.description).toContain('In Saju, 2027 starts in early February at Ipchun')
     expect(p.description).toContain('丁未')
     expect(p.description).toContain('Months to watch:')
     for (const re of LEAKS) expect(p.description).not.toMatch(re)
@@ -56,7 +59,7 @@ describe('buildYearReportShare (from engine facts only)', () => {
   it('ko: same shape in Korean, no birth data', async () => {
     const p = buildYearReportShare(await factsFor(SNAP), 'ko')
     expect(p.title).toContain('2027')
-    expect(p.description).toContain('2월 3일')
+    expect(p.description).toContain('2월 초')
     expect(p.description).toContain('입춘')
     for (const re of LEAKS) expect(p.description).not.toMatch(re)
   })

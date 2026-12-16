@@ -10,6 +10,8 @@ interface SharedData {
   title: string
   description?: string
   data?: Record<string, unknown>
+  /** 신년 리포트 공유만 — 판매가 열려 있나(꺼져 있으면 /2027 버튼을 숨긴다). */
+  ctaOpen?: boolean
 }
 
 export default function SharedResultPage() {
@@ -176,16 +178,19 @@ export default function SharedResultPage() {
             >
               {isKo ? '시작하기' : 'Get Started'}
             </Link>
-            <Link
-              href={
-                sharedData.type === 'year-report'
-                  ? '/2027'
-                  : `/${sharedData.type === 'persona' ? 'personality' : sharedData.type}`
-              }
-              className="px-6 py-3 bg-gray-700 text-white rounded-lg font-medium hover:bg-gray-600 transition"
-            >
-              {isKo ? `${typeInfo.title} 보러가기` : `Try ${typeInfo.title}`}
-            </Link>
+            {/* 신년 리포트 판매가 닫혀 있으면(/2027 이 404) 버튼을 숨긴다. */}
+            {(sharedData.type !== 'year-report' || sharedData.ctaOpen === true) && (
+              <Link
+                href={
+                  sharedData.type === 'year-report'
+                    ? '/2027'
+                    : `/${sharedData.type === 'persona' ? 'personality' : sharedData.type}`
+                }
+                className="px-6 py-3 bg-gray-700 text-white rounded-lg font-medium hover:bg-gray-600 transition"
+              >
+                {isKo ? `${typeInfo.title} 보러가기` : `Try ${typeInfo.title}`}
+              </Link>
+            )}
           </div>
         </div>
 

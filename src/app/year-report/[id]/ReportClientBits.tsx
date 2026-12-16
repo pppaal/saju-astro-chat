@@ -106,8 +106,8 @@ export function ReportActions({ lang, id }: { lang: Lang; id: string }) {
       <p className={styles.small}>
         {pick(
           lang,
-          '공유 링크에는 제목과 짧은 요약(나의 2027이 시작하는 시각, 일간과 올해 기운의 한 줄, 눈여겨볼 달)만 들어가요. 리포트 본문, 생년월일, 출생 시간은 들어가지 않아요.',
-          'A share link shows only the title and a short summary (when your 2027 starts, one line on the year and your day master, and months to watch) — never the report text, your birth date or your birth time.'
+          '공유 링크에는 제목과 짧은 요약(사주 2027년이 언제 시작하는지, 일간과 올해 기운의 한 줄, 눈여겨볼 달)만 들어가요. 리포트 본문, 생년월일, 출생 시간, 사는 곳은 들어가지 않아요.',
+          'A share link shows only the title and a short summary (when the 2027 Saju year starts, one line on the year and your day master, and months to watch) — never the report text, your birth date, your birth time or where you live.'
         )}
       </p>
       {share.k === 'done' && (
