@@ -73,11 +73,25 @@ describe('YearCalendarReport', () => {
     for (const t of big) expect(t, t).not.toMatch(/[가-힣]/)
   })
 
-  it('“now” card: inside a stretch → that stretch and the next marked day', () => {
+  it('the “now” card comes right under the headline, before the 3 sentences (first phone screen)', () => {
+    renderReport()
+    const card = screen.getByTestId('yr-nextup')
+    const h1 = screen.getByRole('heading', { level: 1 })
+    const three = screen.getByRole('heading', { name: /Your year in 3 sentences/ })
+    expect(h1.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(card.compareDocumentPosition(three) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('“now” card: inside a stretch → what kind, until when, and what to do; then the next marked day', () => {
     renderReport(new Date('2027-07-15T17:00:00Z'))
     const card = screen.getByTestId('yr-nextup')
+    const cv4 = VIEW.stretches.find((s) => s.ref === 'cv4')!
+    expect(card.textContent).toContain(cv4.pillShort)
     expect(card.textContent).toContain('Your work, in full view')
     expect(card.textContent).toContain('Now, until Aug 6')
+    // 첫 화면에서 바로 "뭘 하면 되나" — 구간 카드의 굵은 do 와 같은 글. 이유는 카드의 Why 에.
+    expect(cv4.do.length).toBeGreaterThan(0)
+    expect(card.textContent).toContain(cv4.do)
     expect(card.textContent).toContain(VIEW.days.kd10.title)
   })
 
@@ -100,12 +114,16 @@ describe('YearCalendarReport', () => {
     fireEvent.click(why)
     const dialog = screen.getByRole('dialog')
     expect(dialog.getAttribute('aria-modal')).toBe('true')
+    // 스크롤 잠금은 실제로 스크롤하는 <html> — body 를 잠그면(html · body height 100%) 뒤 페이지가 맨 위로 튄다.
+    expect(document.documentElement.style.overflow).toBe('hidden')
+    expect(document.body.style.overflow).toBe('')
     expect(within(dialog).getByRole('heading').textContent).toBe(VIEW.days.kd04.title)
     expect(dialog.textContent).toContain('Saturday, February 13')
     expect(dialog.textContent).toContain(VIEW.days.kd04.whySaju)
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(document.activeElement).toBe(why)
+    expect(document.documentElement.style.overflow).toBe('')
 
     fireEvent.click(why)
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }))
@@ -143,6 +161,45 @@ describe('YearCalendarReport', () => {
     if (birthday) expect(ics).not.toContain(birthday.date.replace(/-/g, ''))
     expect(ics).toContain('UID:ckrep0001-kd04-2027@destinypal.com')
   })
+
+  it('a stored report links every .ics button to the owner-only route (Google stays a template link)', () => {
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    render(
+      <YearCalendarReport
+        view={VIEW}
+        reportId="ckrep0001"
+        tz={TZ}
+        serverToday="2027-07-15"
+        now={new Date('2027-07-15T17:00:00Z')}
+      />
+    )
+    const base = '/api/year-report/ckrep0001/ics?ref='
+    const all = screen.getByRole('link', { name: /Download all dates/ })
+    expect(all.getAttribute('href')).toBe(`${base}all`)
+    expect(screen.queryByRole('button', { name: /Download all dates/ })).toBeNull()
+
+    const s = VIEW.stretches[0]
+    const card = document.getElementById(s.anchor)!
+    expect(within(card).getByRole('link', { name: 'Apple / Outlook' }).getAttribute('href')).toBe(
+      `${base}${s.ref}`
+    )
+    const google = within(card).getByRole('link', { name: 'Google' }).getAttribute('href')!
+    expect(google.startsWith('https://calendar.google.com/calendar/render?')).toBe(true)
+
+    const dates = document.getElementById('yr-dates')!
+    const hrefs = within(dates)
+      .getAllByRole('link', { name: 'Apple / Outlook' })
+      .map((a) => a.getAttribute('href'))
+    expect(hrefs).toEqual(VIEW.top3.map((t) => `${base}${t.ref}`))
+
+    fireEvent.click(within(dates).getAllByRole('button', { name: 'Why this day?' })[0])
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByRole('link', { name: 'Apple / Outlook' }).getAttribute('href')).toBe(
+      `${base}${VIEW.top3[0].ref}`
+    )
+    // 링크라서 기기에서 파일을 만들지 않는다.
+    expect(click).not.toHaveBeenCalled()
+  })
 })
 
 describe('YearPreview (/2027)', () => {
@@ -168,5 +225,8 @@ describe('YearPreview (/2027)', () => {
     expect(screen.getByTestId('pay-slot')).toBeTruthy()
     // 잠긴 구간의 글은 없다.
     for (const s of VIEW.stretches.slice(1)) expect(root.textContent).not.toContain(s.title)
+    // 미리보기엔 리포트가 없다 — 첫 구간의 .ics 는 기기에서 만든다(서버 라우트 링크 없음).
+    expect(within(root).getByRole('button', { name: 'Apple / Outlook' })).toBeTruthy()
+    expect(root.innerHTML).not.toContain('/api/year-report/')
   })
 })

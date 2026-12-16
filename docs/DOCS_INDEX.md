@@ -63,6 +63,7 @@ Last audited: 2026-06-15 (Asia/Hong_Kong)
 | `docs/TAROT_OVERVIEW.md`                | Tarot routes, shared prompt rules, result typography, card asset sizing | Product/backend/AI engineers | 2026-05-17   |
 | `docs/EVAL_TAROT_PROMPTS.jsonl`         | Routing/safety evaluation cases for tarot prompts                       | AI engineers                 | 2026-05-17   |
 | `docs/architecture/email-code-login.md` | Email 6-digit code sign-in (flag, limits, hashing, Google linking, UI)  | Backend/security engineers   | 2026-12-10   |
+| `docs/architecture/year-report.md`      | 2027 year report "Your 2027 Calendar" (flag, routes, money flow, .ics)  | Backend/product engineers    | 2026-12-16   |
 
 ## Library Docs
 

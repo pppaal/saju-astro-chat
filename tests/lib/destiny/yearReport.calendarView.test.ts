@@ -203,11 +203,26 @@ describe('now: nextUpRows · defaultMonthKey · todayInTz', () => {
     expect(nextUpRows(v, '2028-03-01')).toEqual([])
   })
 
-  it('inside a stretch: the stretch row (“Now, until …”) and the next marked day', () => {
+  it('inside a stretch: the stretch row (“Now, until …” + the one thing to do) and the next marked day', () => {
     const rows = nextUpRows(v, '2027-07-15')
-    expect(rows[0]).toMatchObject({ kind: 'span', anchor: 'yr-cv4', sub: 'Now, until Aug 6' })
+    const cv4 = v.stretches.find((s) => s.ref === 'cv4')!
+    expect(rows[0]).toMatchObject({
+      kind: 'span',
+      anchor: 'yr-cv4',
+      sub: 'Now, until Aug 6',
+      do: cv4.do,
+    })
+    expect(cv4.do).not.toBe('')
     expect(rows[1]).toMatchObject({ kind: 'day', ref: 'kd10' })
     expect(defaultMonthKey(v, '2027-07-15')).toBe('2027-07')
+  })
+
+  it('inside a your-call stretch: the row carries the your-call action (never empty)', () => {
+    const span = v.spans.find((s) => s.kind === 'call')!
+    expect(span).toBeTruthy()
+    const rows = nextUpRows(v, span.from)
+    expect(rows[0]).toMatchObject({ kind: 'span', anchor: 'yr-yourcall', do: v.yourCall!.do })
+    expect(v.yourCall!.do).not.toBe('')
   })
 
   it('a marked day today is labeled Today', () => {

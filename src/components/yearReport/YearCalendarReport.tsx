@@ -1,8 +1,10 @@
 'use client'
 
-/* 보관된 v3 리포트 "Your 2027 Calendar" — 시안 순서 그대로:
-   머리 → 세 문장 + 지금 → 한 장 달력 → 만나는 구간 · your call → 한 줄 → 동그라미 칠 날 →
-   달마다 → 정직한 한계 → 나의 그림 + 공유 카드 → 맺음 → 전부 달력에 → 만든 방법. */
+/* 보관된 v3 리포트 "Your 2027 Calendar" — 시안 순서, 단 "지금" 카드는 머리 바로 아래:
+   머리 → 지금 → 세 문장 → 한 장 달력 → 만나는 구간 · your call → 한 줄 → 동그라미 칠 날 →
+   달마다 → 정직한 한계 → 나의 그림 + 공유 카드 → 맺음 → 전부 달력에 → 만든 방법.
+   첫 화면(휴대폰 한 장)에서 5초 안에 "지금 무슨 구간이고 뭘 하면 되나"가 보이게(오너 지시) —
+   이유와 사주 · 별의 세부는 카드마다 "Why …?" 한 번 누르면 나온다. */
 
 import type { YearCalendarView } from '@/lib/destiny/yearReport/calendarViewTypes'
 import AddAll from './AddAll'
@@ -24,11 +26,14 @@ import styles from './yearCalendar.module.css'
 
 export default function YearCalendarReport({
   view,
+  reportId,
   tz,
   serverToday,
   now,
 }: {
   view: YearCalendarView
+  /** 보관된 리포트 id — .ics 버튼이 서버 라우트(주인만)에서 파일을 받는다. 없으면 기기에서 만든다. */
+  reportId?: string
   /** 리포트 날짜의 tz(구매 때 보는 사람 tz) — "오늘"을 이 tz 로 고른다. */
   tz: string
   serverToday: string
@@ -47,15 +52,15 @@ export default function YearCalendarReport({
           lang={lang}
           tz={tz}
           stamp={stamp}
+          reportId={reportId}
           days={view.days}
           serverToday={serverToday}
           now={now}
         >
           <main>
             <YearHero view={view} />
-            <ThreeSentences lang={lang} sentences={view.sentences}>
-              <NextUpCard view={view} tz={tz} now={now} />
-            </ThreeSentences>
+            <NextUpCard view={view} tz={tz} now={now} />
+            <ThreeSentences lang={lang} sentences={view.sentences} />
             <WallCalendar lang={lang} year={view.year} months={view.months} />
             <section id="yr-stretches" aria-labelledby="yr-stretches-h">
               <h2 id="yr-stretches-h" className={styles.h2}>

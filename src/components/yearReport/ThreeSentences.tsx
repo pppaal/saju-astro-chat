@@ -1,6 +1,5 @@
-/* 세 문장 — 한 해를 세 문장으로, 그 아래 "지금" 카드. */
+/* 세 문장 — 한 해를 세 문장으로("지금" 카드는 그 위, 머리 바로 아래). */
 
-import type { ReactNode } from 'react'
 import type { ViewLang } from '@/lib/destiny/yearReport/calendarViewTypes'
 import { pick } from './ui'
 import styles from './yearCalendar.module.css'
@@ -8,11 +7,9 @@ import styles from './yearCalendar.module.css'
 export default function ThreeSentences({
   lang,
   sentences,
-  children,
 }: {
   lang: ViewLang
   sentences: string[]
-  children?: ReactNode
 }) {
   return (
     <section className={styles.three} aria-labelledby="yr-three">
@@ -24,7 +21,6 @@ export default function ThreeSentences({
           <li key={i}>{s}</li>
         ))}
       </ol>
-      {children}
     </section>
   )
 }

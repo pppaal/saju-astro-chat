@@ -565,6 +565,7 @@ export function buildYearCalendarView({
       to: s.to,
       pill: s.pillShort,
       title: s.title,
+      do: s.do,
       toLabel: calDate(s.to, lang, Y),
     })),
     ...cal.calls.map((c) => ({
@@ -576,6 +577,7 @@ export function buildYearCalendarView({
       to: c.to,
       pill: PILL.call[lang],
       title: CALL_SPAN_TITLE[lang],
+      do: yourCall?.do ?? '',
       toLabel: calDate(c.to, lang, Y),
     })),
   ].sort((a, b) => a.from.localeCompare(b.from))
@@ -712,6 +714,29 @@ export function buildYearCalendarView({
       birthdayLeftOut: cal.days.some((d) => !d.inFiles),
     },
   }
+}
+
+// ── 달력 파일 고르기(GET /api/year-report/[id]/ics) ──
+
+/**
+ * 화면 모델에서 파일 하나에 넣을 일정을 고른다. ref 'all' → 전부(생일 뺀 표시한 날 + 구간 +
+ * your call 구간 — AddAll 과 같은 목록). 그 밖 → 그 날 · 구간 · your call 구간 하나.
+ * 파일에 없는 ref(생일 — ics 가 null — 이나 모르는 ref)는 null. 일정은 화면 모델이 이미 만든
+ * 그대로라 화면의 버튼과 파일이 같은 UID · 날짜 · 글을 갖는다.
+ */
+export function pickYearCalendarIcs(
+  view: Pick<YearCalendarView, 'days' | 'stretches' | 'yourCall' | 'files'>,
+  ref: string
+): { events: IcsEvent[]; name: string } | null {
+  if (ref === 'all')
+    return view.files.all.length ? { events: view.files.all, name: view.files.name } : null
+  const day = Object.prototype.hasOwnProperty.call(view.days, ref) ? view.days[ref] : undefined
+  const ev =
+    day?.ics ??
+    view.stretches.find((s) => s.ref === ref)?.ics ??
+    view.yourCall?.spans.find((s) => s.ref === ref)?.ics ??
+    null
+  return ev ? { events: [ev], name: ev.file } : null
 }
 
 // ── 미리보기 ──

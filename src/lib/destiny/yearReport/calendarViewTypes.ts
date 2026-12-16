@@ -163,6 +163,8 @@ export interface ViewSpan {
   to: string
   pill: string
   title: string
+  /** 이 구간에 할 한 가지(구간 카드 · your call 카드의 do 와 같은 글) — "지금" 카드에 바로 보인다. */
+  do: string
   toLabel: string
 }
 
@@ -250,6 +252,13 @@ export interface YearPreviewView extends ViewChrome {
   stamp: string
 }
 
+// ── 달력 파일 링크 ──
+
+/** 보관된 리포트의 .ics 링크(GET /api/year-report/[id]/ics) — ref 'all' 이면 파일 하나에 전부. */
+export function yearReportIcsHref(reportId: string, ref: string): string {
+  return `/api/year-report/${encodeURIComponent(reportId)}/ics?ref=${encodeURIComponent(ref)}`
+}
+
 // ── 지금 ──
 
 export type NextUpRow =
@@ -260,6 +269,8 @@ export type NextUpRow =
       pill: string
       title: string
       sub: string
+      /** 지금 할 한 가지 — 5초 안에 "무슨 구간이고 뭘 하면 되나"가 보이게. 이유는 카드의 Why 에. */
+      do: string
     }
   | { kind: 'day'; ref: string; label: string }
 
@@ -289,6 +300,7 @@ export function nextUpRows(
       pill: cur.pill,
       title: cur.title,
       sub: w.until(cur.toLabel),
+      do: cur.do,
     })
   const up = v.order.filter((r) => v.days[r] && v.days[r].date >= today).slice(0, cur ? 1 : 2)
   up.forEach((ref, i) => {

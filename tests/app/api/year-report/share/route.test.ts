@@ -130,6 +130,8 @@ describe('POST /api/year-report/[id]/share', () => {
     expect(String(row.description)).toContain('Your 2027 starts Feb 3 at 8:46 PM (local time)')
     expect(String(row.description)).toContain('丁未')
     expect(row).not.toHaveProperty('resultData')
-    expect(JSON.stringify(row)).not.toMatch(/1994|March 12|14:20|Chicago|Secret|steady year/)
+    expect(JSON.stringify(row)).not.toMatch(
+      /1994|March 12|14:20|41\.87|87\.62|Chicago|New_York|female|Secret|steady year/
+    )
   })
 })

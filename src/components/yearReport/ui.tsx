@@ -148,18 +148,35 @@ export function downloadIcs(events: IcsEvent[], stamp: string, fileName: string)
   }, 500)
 }
 
-/** "Apple / Outlook"(.ics 저장) + "Google"(템플릿 링크). */
-export function AddButtons({ ev, stamp }: { ev: IcsEvent; stamp: string }) {
+/** "Apple / Outlook"(.ics) + "Google"(템플릿 링크 — 클라이언트에서 만든다).
+ *  href 가 있으면(보관된 리포트) .ics 는 서버 라우트 링크 — 휴대폰에서 누르면 캘린더 "추가" 화면이
+ *  바로 뜬다. 없으면(미리보기) 기기에서 파일을 만들어 저장한다. */
+export function AddButtons({
+  ev,
+  stamp,
+  href,
+}: {
+  ev: IcsEvent
+  stamp: string
+  href?: string | null
+}) {
   return (
     <div className={styles.adds}>
-      <button
-        type="button"
-        className={styles.btn}
-        onClick={() => downloadIcs([ev], stamp, ev.file)}
-      >
-        <IconPlus />
-        Apple / Outlook
-      </button>
+      {href ? (
+        <a className={styles.btn} href={href}>
+          <IconPlus />
+          Apple / Outlook
+        </a>
+      ) : (
+        <button
+          type="button"
+          className={styles.btn}
+          onClick={() => downloadIcs([ev], stamp, ev.file)}
+        >
+          <IconPlus />
+          Apple / Outlook
+        </button>
+      )}
       <a
         className={styles.btn}
         target="_blank"

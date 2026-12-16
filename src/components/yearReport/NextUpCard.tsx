@@ -45,6 +45,7 @@ export default function NextUpCard({
                 <span className={styles.t}>{r.title}</span>
                 <br />
                 <span className={styles.s}>{r.sub}</span>
+                {r.do ? <span className={styles.nowDo}>{r.do}</span> : null}
               </span>
               <span className={styles.go}>
                 <IconChev />
