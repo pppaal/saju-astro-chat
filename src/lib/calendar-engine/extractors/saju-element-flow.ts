@@ -26,6 +26,12 @@ const RELATION_EN: Record<string, string> = {
  *
  * 매일 일진 천간·지지 오행 × 본명 4기둥 8개 오행 = 16 관계 검사.
  * 강도 큰 관계만 신호로 emit.
+ *
+ * 부호는 용신에서 온다(v21): 그날 오행이 용신·희신이면 +, 기신·구신이면 −, 둘 다
+ * 아니면 줄을 내지 않는다. 크기는 관계 표(elementRelation)의 |polarity|. 예전엔 관계마다
+ * 고정 부호(인성 +2, 관성 −2 …)라 신강한 차트에서 용신 십성과 정반대를 가리켰다(cal3
+ * correctness: 신강 124일 중 74일). 같은 날의 십성 줄(saju-pillar)이 이미 용신으로 부호를
+ * 매기므로 이 줄도 같은 기준을 따른다.
  */
 const sajuElementFlowExtractor: SignalExtractor = {
   source: 'saju',
@@ -35,6 +41,16 @@ const sajuElementFlowExtractor: SignalExtractor = {
     const pillars = natal.saju.pillars
     const dayMaster = pillars.day.heavenlyStem
     const dayMasterElement = pillars.day.heavenlyStem.element as FiveElement
+    const ys = natal.saju.yongsin
+    const useful = new Set<string>([ys?.primary, ys?.secondary].filter(Boolean) as string[])
+    const avoid = new Set<string>(ys?.avoid ?? [])
+    /** 용신 기준 부호 × 관계 크기. 중립 오행이면 null(줄 없음). */
+    const signed = (element: string, base: Polarity): Polarity | null => {
+      if (base === 0) return null
+      if (useful.has(element)) return Math.abs(base) as Polarity
+      if (avoid.has(element)) return -Math.abs(base) as Polarity
+      return null
+    }
 
     const signals: ActiveSignal[] = []
     const start = new Date(range.start)
@@ -57,7 +73,8 @@ const sajuElementFlowExtractor: SignalExtractor = {
 
       // 일진 천간 → 본명 일간 관계 (가장 직접적)
       const stemRelation = elementRelation(dayStem.element as FiveElement, dayMasterElement)
-      if (stemRelation && stemRelation.polarity !== 0) {
+      const stemPolarity = stemRelation ? signed(dayStem.element, stemRelation.polarity) : null
+      if (stemRelation && stemPolarity !== null) {
         signals.push({
           id: `saju.element-flow.stem.${dayIso}`,
           source: 'saju',
@@ -65,7 +82,7 @@ const sajuElementFlowExtractor: SignalExtractor = {
           name: `일진 ${dayStem.element} ${stemRelation.label}`,
           korean: `오늘 ${dayStem.element}(${dayStemName}) 기운이 본명 일간 ${dayMasterElement} 기운을 ${stemRelation.label}`,
           english: `today's ${ELEMENT_EN[dayStem.element] ?? dayStem.element} ${RELATION_EN[stemRelation.kind] ?? ''} your day master ${ELEMENT_EN[dayMasterElement] ?? dayMasterElement}`,
-          polarity: stemRelation.polarity,
+          polarity: stemPolarity,
           layer: 'daily',
           active: { start: startIso, peak: peakIso, end: endIso },
           weight: 0.7,
@@ -88,7 +105,10 @@ const sajuElementFlowExtractor: SignalExtractor = {
 
       // 일진 지지 → 본명 일간 관계
       const branchRelation = elementRelation(dayBranch.element as FiveElement, dayMasterElement)
-      if (branchRelation && branchRelation.polarity !== 0) {
+      const branchPolarity = branchRelation
+        ? signed(dayBranch.element, branchRelation.polarity)
+        : null
+      if (branchRelation && branchPolarity !== null) {
         signals.push({
           id: `saju.element-flow.branch.${dayIso}`,
           source: 'saju',
@@ -96,7 +116,7 @@ const sajuElementFlowExtractor: SignalExtractor = {
           name: `일진지 ${dayBranch.element} ${branchRelation.label}`,
           korean: `오늘 ${dayBranch.element}(${dayBranchName}) 기운이 본명 일간을 ${branchRelation.label}`,
           english: `today's branch ${ELEMENT_EN[dayBranch.element] ?? dayBranch.element} ${RELATION_EN[branchRelation.kind] ?? ''} your day master`,
-          polarity: branchRelation.polarity,
+          polarity: branchPolarity,
           layer: 'daily',
           active: { start: startIso, peak: peakIso, end: endIso },
           weight: 0.55,

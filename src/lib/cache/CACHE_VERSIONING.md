@@ -1,7 +1,7 @@
 # Cache Versioning Strategy
 
-Last synced with the code: 2026-12-09 (calendar fixes on top of the engine-only release:
-`SAJU_ENGINE_VERSION` 6, `CALENDAR_ENGINE_VERSION` `'v20'` — eclipse peaks on the birth-tz civil date).
+Last synced with the code: 2026-12-11 (calendar day facts and grade fix on top of the engine-only
+release: `SAJU_ENGINE_VERSION` 6, `CALENDAR_ENGINE_VERSION` `'v21'`).
 
 ## Overview
 
@@ -19,11 +19,11 @@ leaf [`src/lib/saju/engineVersion.ts`](../saju/engineVersion.ts), which `engineV
 | Constant                      | Key it versions                                                                       | Bump when                                                                                                   |
 | ----------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `SAJU_ENGINE_VERSION`         | `saju:v{N}:…` (`CacheKeys.saju`, `/api/saju`)                                         | `calculateSajuData` output changes (pillars, 대운, strength, …). Defined in `src/lib/saju/engineVersion.ts` |
-| `CALENDAR_ENGINE_VERSION`     | calendar `birthKey` → `NatalContextCache`, `CalendarBuildCache`, `day:` focus entries | any extractor or deriver output changes (`'v20'` today; history in the file)                                |
+| `CALENDAR_ENGINE_VERSION`     | calendar `birthKey` → `NatalContextCache`, `CalendarBuildCache`, `day:` focus entries | any extractor or deriver output changes (`'v21'` today; history in the file)                                |
 | `NATAL_CHART_CACHE_VERSION`   | `natal:v{N}:…` (`CacheKeys.natalChart`)                                               | the natal chart for the same input changes                                                                  |
 | `TRANSIT_CHART_CACHE_VERSION` | `ephe:transit:v{N}:…` (`calendar-engine/ephe-cache.ts`)                               | the transit chart behind an ISO key changes (e.g. `isoToJD` instant rules)                                  |
 | `HELLENISTIC_CACHE_VERSION`   | `hellenistic:v{N}:…` (`destiny/astroFacts.ts`)                                        | lots, ZR, sect, almuten or other hellenistic output changes                                                 |
-| `ENGINE_VERSION_TAG`          | `counselor:ctx:stable` / `counselor:ctx:daily` (`destiny/counselorContextCache.ts`)   | never by hand: it is built from the five values above, e.g. `s6.cv20.n3.t3.h2`                              |
+| `ENGINE_VERSION_TAG`          | `counselor:ctx:stable` / `counselor:ctx:daily` (`destiny/counselorContextCache.ts`)   | never by hand: it is built from the five values above, e.g. `s6.cv21.n3.t3.h2`                              |
 
 Rules:
 
@@ -80,11 +80,43 @@ The engine-only release ships `SAJU_ENGINE_VERSION` **6** and `CALENDAR_ENGINE_V
 (`s6.cv20.n3.t3.h2`): eclipse signals now peak on the birth-tz civil date, so cached cells change. PR #1704's engine used `s5`/`cv18` and still had the late-子
 day bug, and its preview deployments may have written entries under those keys, so this release
 takes the next numbers instead of reusing them. Any later engine change must take at least `s7` /
-`'v20'`; `tests/lib/cache/engineVersionFloor.test.ts` keeps the values from going backwards.
+`'v21'`; `tests/lib/cache/engineVersionFloor.test.ts` keeps the values from going backwards.
+
+**`'v21'`** (`s6.cv21.n3.t3.h2`) is the calendar redesign's engine step: day cells carry the day's
+own facts (`dayFacts`: day-pillar relations to the natal pillars, the day ten god, and fast-planet
+contacts exact inside the local day) for the day cross; the day grade gets the A+B+C fix (a
+combination that forms an avoided element scores negative, element-flow lines take their sign from
+yongsin, at most one symbolic star in the day top 8); transit layers follow the real window length
+(only the Moon is daily); time-unknown charts drop transits to the natal Moon; moon phases start on
+the local date of the exact boundary; and cached eclipse and cross-mapping text was reworded (no
+duration promise, no money, health, legal or safety calls). Month cells cached without evidence now
+keep the hour-window fields (label, clock span, centre instant, hour pillar, ten god), so a day sheet
+can be built from the month cells. Cached cells change shape, text and score, so the cells are rebuilt.
 
 The bump invalidates Redis `saju:`, `natal:` and `counselor:ctx`, and the DB `NatalContextCache` and
 `CalendarBuildCache`, all at once. The first requests after the deploy recompute (cold start), and
 a rollback is correct but also cold once `dataRetention` has swept the old `NatalContextCache` rows.
+
+### Plain month rows (`CALENDAR_V2`, `src/app/calendar/plainMonthServer.ts`)
+
+The easy calendar stores its finished view model (`PlainMonth`, about 79 KB) in `CalendarBuildCache`
+under the same calendar `birthKey`, with monthKey `plain:YYYY-MM:<locale>:p2:<deploy>`. A hit skips
+the natal read, the month cells and `assembleTiers`. `PlainMonth` also bakes in deriver output and the
+plain word tables, which `CALENDAR_ENGINE_VERSION` does not cover, so the key carries the deploy tag:
+the first 12 characters of `VERCEL_GIT_COMMIT_SHA` (a Vercel system variable). Each deploy starts with
+fresh plain rows. When a new deploy writes its row, the same deferred write deletes that person's rows
+with the same `plain:YYYY-MM:<locale>:` prefix and another tag, so rows do not pile up per deploy; any
+left behind age out through the `dataRetention` `builtAt` sweep. With no deploy tag
+(local, tests, scripts) plain rows are neither read nor written. Bump `PLAIN_MONTH_ROW_VERSION` only to
+change the row shape within one deploy. Writes run after the response (`after()`), like the natal and
+month-cell writes.
+
+Date basis (where the viewer counts days, `src/lib/datetime/dayBasis.ts`): when that zone differs from
+the birthplace, the row is `plain@<IANA zone>:YYYY-MM:<locale>:p2:<deploy>` and its stale-row prefix is
+`plain@<zone>:YYYY-MM:<locale>:`, which never overlaps the birthplace prefix. The month cells built for
+that zone fold the cell location into the options key (`makeOptionsKey` adds `cellLocation` only when
+passed). Birthplace keys and outputs are unchanged. Only zones that pass `strictIanaZone` (tzdata names
+or links, canonicalized) reach a key; raw cookie or header values never do.
 
 ### Client-side and persisted copies (no server key)
 

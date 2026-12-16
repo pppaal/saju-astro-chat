@@ -9,6 +9,8 @@ import type {
 import type { NatalContext } from './context/types'
 import { createCache } from './cache'
 import { STATIC_NATAL_KINDS } from './signalTaxonomy'
+import { attachDayFacts } from './dayFacts'
+import { cellLocationKey } from './cellLocation'
 
 // 등록된 extractor — 새 추출기 추가 시 여기 import + getRegisteredExtractors에 push
 import sajuShinsalExtractor from './extractors/saju-shinsal'
@@ -67,7 +69,10 @@ export async function buildCalendar(
   options: CalendarBuildOptions = {}
 ): Promise<CalendarCell[]> {
   const cache = createCache()
-  const ctx = { natal, range, cache }
+  // 하루를 세는 곳 — 옵션이 없으면 ctx.cell 도 없다(추출기가 출생지를 그대로 읽는다: 바이트 동일).
+  const ctx = options.cellLocation
+    ? { natal, range, cache, cell: options.cellLocation }
+    : { natal, range, cache }
 
   // 1) 활성 추출기 결정
   const extractors = getRegisteredExtractors().filter((ex) => {
@@ -81,9 +86,18 @@ export async function buildCalendar(
   // 출생시각/출생지 미상 — ASC·MC·하우스(와 그로부터 계산한 lot)에 기대는 점성 신호는
   // 정오 앵커·기본 좌표 폴백 차트의 날조라 뺀다(CALCULATION_SPEC §6). cross-activation 이 그
   // 신호를 재료로 쓰지 않도록 post-pass 전에 거른다.
-  const allSignals = natal.astro.placeUnreliable
-    ? signalArrays.flat().filter((s) => !isPlaceDependentSignal(s))
-    : signalArrays.flat()
+  // 출생시각 미상이면 본명 달 위치도 최대 ~6.5° 불확실하다 — 본명 달에 기대는 신호(본명 달로
+  // 가는 트랜짓 · 일식/월식, 본명 달 기준의 진행 · 솔라 아크 · 루나 리턴)는 믿을 수 없어 뺀다
+  // (v21, cal3 correctness: LA 사례에서 63건이 1월 6일의 점수를 움직였다; 일식이 본명 달에
+  // 닿으면 큰 날까지 만들었다). 움직이는 달(트랜짓 달)은 실제 하늘이라 그대로 둔다.
+  const timeUnknown = natal.saju.timeUnknown === true
+  const allSignals = signalArrays
+    .flat()
+    .filter(
+      (s) =>
+        !(natal.astro.placeUnreliable && isPlaceDependentSignal(s)) &&
+        !(timeUnknown && isNatalMoonDependentSignal(s))
+    )
 
   // 2b) Cross-activation post-pass — 사주 × 점성 동시 활성 페어 (A·B등급 매핑) 합성.
   //     표준 extractor 와 달리 *다른 추출기들의 결과* 를 입력으로 받기 때문에
@@ -93,7 +107,12 @@ export async function buildCalendar(
   allSignals.push(...extractCrossActivations(allSignals))
 
   // 3) 시점별 그룹핑 + derivers
-  return groupIntoCells(allSignals, range, options)
+  const cells = groupIntoCells(allSignals, range, options)
+
+  // 4) 하루의 사실(day cross v2 입력) — 일 단위 빌드만. 그날 일주 × 본명 관계와 그 현지 날짜 안의
+  //    정확한 빠른 천체 접촉. 천체력은 묶음 전체에 한 번(~수십 ms/월).
+  if (range.granularity === 'day') attachDayFacts(natal, cells, { cell: options.cellLocation })
+  return cells
 }
 
 /**
@@ -117,6 +136,39 @@ const ANGLE_POINTS: ReadonlySet<string> = new Set([
   'DSC',
   'IC',
 ])
+
+/** 본명 달로 가는 트랜짓인가(트랜짓 행성 → 본명 점 순서의 evidence.planets). */
+export function isTransitToNatalMoon(s: ActiveSignal): boolean {
+  return s.source === 'astro' && s.kind === 'transit' && s.evidence?.planets?.[1] === 'Moon'
+}
+
+/**
+ * 본명 달 위치에 기대는 점성 신호인가 — 출생시각 미상이면 뺀다(본명 달이 ~6.5° 불확실).
+ *  · transit(트랜짓 · 월교점): 본명 점 = planets[1]
+ *  · eclipse: 닿는 본명 점 = planets[0]
+ *  · progression: 진행 행성 → 본명 점 = planets[1]
+ *  · progressed-moon: 진행 달 자체가 본명 달에서 나온다(같은 만큼 불확실)
+ *  · solar-arc: 아크 행성 또는 본명 점이 달
+ *  · lunar-return: 본명 달 자리로 돌아오는 순간(시각이 최대 ~12시간 어긋난다)
+ */
+export function isNatalMoonDependentSignal(s: ActiveSignal): boolean {
+  if (s.source !== 'astro') return false
+  const pl = s.evidence?.planets ?? []
+  switch (s.kind) {
+    case 'transit':
+    case 'progression':
+      return pl[1] === 'Moon'
+    case 'eclipse':
+      return pl[0] === 'Moon'
+    case 'progressed-moon':
+    case 'lunar-return':
+      return true
+    case 'solar-arc':
+      return pl.includes('Moon')
+    default:
+      return false
+  }
+}
 
 /** placeUnreliable(출생시각/출생지 미상) 일 때 버릴 신호인가. */
 export function isPlaceDependentSignal(s: ActiveSignal): boolean {
@@ -218,10 +270,18 @@ function groupIntoCells(
   }
 
   // 신호를 활성 윈도우의 모든 셀에 push
+  // 걷는 구간을 빌드 범위로 자른다 — 긴 창(대운·외행성)은 몇 년짜리라 범위 밖 수만 칸을 걸으며
+  // cells.get 미스만 냈다(cal3 perf: 월 빌드 self time 11%, 10~16배 낭비). 같은 step 격자를
+  // 지키므로(clampBounds) 붙는 셀은 예전과 바이트 그대로다.
+  const cellKeys = Array.from(cells.keys())
+  const clampBounds =
+    cellKeys.length > 0
+      ? { min: toUtcMs(cellKeys[0]), max: toUtcMs(cellKeys[cellKeys.length - 1]) }
+      : undefined
   for (const signal of signals) {
     const startCell = isoForCell(signal.active.start)
     const endCell = isoForCell(signal.active.end)
-    for (const cellKey of cellsBetween(startCell, endCell, range.granularity)) {
+    for (const cellKey of cellsBetween(startCell, endCell, range.granularity, clampBounds)) {
       const cell = cells.get(cellKey)
       if (!cell) continue
       cell.signals.push(options.includeEvidence ? signal : stripEvidence(signal))
@@ -313,20 +373,51 @@ function* iterateRange(range: CalendarRange): Generator<string> {
 function* cellsBetween(
   startIso: string,
   endIso: string,
-  granularity: 'day' | 'hour'
+  granularity: 'day' | 'hour',
+  clamp?: { min: number; max: number }
 ): Generator<string> {
   // startIso/endIso 는 이미 isoForCell 로 `...Z` 정규화된 키지만, 방어적으로
   // toUtcMs 를 거쳐 어떤 입력이 와도 서버 TZ 에 흔들리지 않게 한다.
-  const start = toUtcMs(startIso)
-  const end = toUtcMs(endIso)
+  let start = toUtcMs(startIso)
+  let end = toUtcMs(endIso)
   const step = granularity === 'hour' ? 3600_000 : 86_400_000
+  if (clamp) {
+    // 시작을 clamp.min 이상인 첫 격자점(start + k·step)으로 — 격자를 지켜야 예전과 같은 키만 낸다.
+    if (start < clamp.min) start += Math.ceil((clamp.min - start) / step) * step
+    if (end > clamp.max) end = clamp.max
+  }
   for (let t = start; t <= end; t += step) {
     yield new Date(t).toISOString()
   }
 }
 
-function stripEvidence(signal: ActiveSignal): ActiveSignal {
-  return { ...signal, evidence: { module: signal.evidence.module, detail: {} } }
+/**
+ * evidence 를 비운 셀(월 셀)에도 남기는 시진 창 필드(v21) — 하루 시트의 시간대 줄(라벨·
+ * 상승궁 순간)을 월 셀만으로 만들 수 있게 한다. 예전엔 이 몇 글자 때문에 날마다 evidence 를
+ * 실은 1일 빌드를 다시 돌렸다(cal3 perf: 하루 72.8ms → 월 셀에서 7.4ms). 시진 십성은
+ * evidence.sibsin 이 아니라 detail.hourSibsin 으로 남긴다 — 패턴 deriver 가 evidence.sibsin 을
+ * 보므로 그 자리에 두면 월 셀 점수가 바뀐다.
+ */
+const HOUR_WINDOW_KEYS = [
+  'hourStem',
+  'hourBranch',
+  'windowLabel',
+  'clockStart',
+  'clockEnd',
+  'pieceStart',
+  'pieceEnd',
+  'centerUtc',
+  'segment',
+] as const
+
+export function stripEvidence(signal: ActiveSignal): ActiveSignal {
+  const detail: Record<string, unknown> = {}
+  if (signal.evidence.module === 'saju-hour' && signal.layer === 'hourly') {
+    const d = (signal.evidence.detail ?? {}) as Record<string, unknown>
+    for (const k of HOUR_WINDOW_KEYS) if (d[k] !== undefined) detail[k] = d[k]
+    if (signal.evidence.sibsin) detail.hourSibsin = signal.evidence.sibsin
+  }
+  return { ...signal, evidence: { module: signal.evidence.module, detail } }
 }
 
 /**
@@ -436,6 +527,9 @@ export function makeOptionsKey(options: CalendarBuildOptions = {}): string {
     canonical.enabledExtractors = sortStrings(options.enabledExtractors)
   if (options.enablePatterns !== undefined) canonical.enablePatterns = options.enablePatterns
   if (options.includeEvidence !== undefined) canonical.includeEvidence = options.includeEvidence
+  // 셀 위치는 넘겼을 때만 — 출생지 빌드(옵션 없음)의 키는 예전과 같다.
+  if (options.cellLocation !== undefined)
+    canonical.cellLocation = cellLocationKey(options.cellLocation)
   const keys = Object.keys(canonical).sort()
   const json = JSON.stringify(canonical, keys)
   return createHash('sha1').update(json).digest('hex').slice(0, 16)

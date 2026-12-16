@@ -4,6 +4,18 @@ import { pointKo } from '../data/astroFlow'
 import { getDateComponentsInTimezone, formatDateString } from '@/lib/datetime/timezone'
 import { shiftDay } from './shared/noonRuns'
 
+/** 일식·월식 × 본명 점 어스펙트의 말(ko 는 목적격 조사까지). */
+const ECLIPSE_ASPECT_KO: Record<'conjunction' | 'opposition' | 'square', string> = {
+  conjunction: '같은 자리(합)를',
+  opposition: '맞은편(충)을',
+  square: '90° 각(스퀘어)을',
+}
+const ECLIPSE_ASPECT_EN: Record<'conjunction' | 'opposition' | 'square', string> = {
+  conjunction: 'on',
+  opposition: 'opposite',
+  square: 'square to',
+}
+
 const pad2 = (n: number) => String(n).padStart(2, '0')
 
 /** 정점 민용 날짜 기준 ±창(일). */
@@ -83,7 +95,8 @@ const astroEclipseExtractor: SignalExtractor = {
     const impacts = findEclipseImpact(natal.astro.chart, eclipses, 3.0)
     const signals: ActiveSignal[] = []
 
-    const timeZone = natal.input?.timeZone
+    // 정점의 민용 날짜는 하루를 세는 곳의 존(없으면 출생지 — 예전 그대로).
+    const timeZone = ctx.cell?.timeZone ?? natal.input?.timeZone
     for (const impact of impacts) {
       // 정점·±14일 창 모두 출생 tz 민용 날짜 기준(셀 규약). 창 끝은 그날 하루 전체.
       const peak = localPeak(impact.eclipse, timeZone)
@@ -102,8 +115,9 @@ const astroEclipseExtractor: SignalExtractor = {
         source: 'astro',
         kind: 'eclipse',
         name: `${impact.eclipse.type === 'solar' ? '일식' : '월식'} ${impact.aspectType} ${impact.affectedPoint}`,
-        korean: `${localDescription(impact.eclipse, peak.day)} — 본명 ${pointKo(impact.affectedPoint)} 영역의 판이 ${impact.eclipse.type === 'solar' ? '새로 짜이는' : '매듭지어지는'} 강한 전환점이에요 (영향 ~6개월)`,
-        english: `${impact.eclipse.type === 'solar' ? 'Solar' : 'Lunar'} eclipse on natal ${impact.affectedPoint} — a strong turning point that ${impact.eclipse.type === 'solar' ? 'reshapes' : 'brings closure to'} that area (effect ~6 months)`,
+        // 어스펙트를 그대로 말한다(스퀘어는 'on' 이 아니다). 기간 약속('~6개월')은 하지 않는다(v21).
+        korean: `${localDescription(impact.eclipse, peak.day)} — 본명 ${pointKo(impact.affectedPoint)} 자리와 ${ECLIPSE_ASPECT_KO[impact.aspectType]} 이뤄요. 점성에서는 그 영역이 ${impact.eclipse.type === 'solar' ? '새로 짜이는' : '매듭지어지는'} 전환점으로 봐요`,
+        english: `${impact.eclipse.type === 'solar' ? 'Solar' : 'Lunar'} eclipse ${ECLIPSE_ASPECT_EN[impact.aspectType]} natal ${impact.affectedPoint} — in astrology, a turning point that tends to ${impact.eclipse.type === 'solar' ? 'reshape' : 'bring closure to'} that area`,
         polarity,
         layer: 'monthly', // 영향 2주~한 달
         active: { start: startIso, peak: peak.wall, end: endIso },

@@ -22,6 +22,9 @@ import { deriveMonthSummary } from '@/lib/calendar-engine/derivers/monthSummary'
 import { reconcileMonthTone } from '@/lib/calendar-engine/derivers/reconcile'
 import { personSeed } from '@/lib/calendar-engine/derivers/personSeed'
 import { deriveLayeredScores } from '@/lib/calendar-engine/derivers/layeredScore'
+import { dayCrossNatalOf, dayCrossWithDrivers } from '@/lib/calendar-engine/plain/dayCrossOfCell'
+import type { DayContributor } from '@/lib/calendar-engine/derivers/layeredScore'
+import type { DayCross } from '@/lib/calendar-engine/plain/dayCross'
 import { pickMonthActionDates } from '@/lib/calendar-engine/derivers/upcomingDays'
 import { pillarsForLocalDate } from '@/lib/calendar-engine/periodPillars'
 import { toGanji } from '@/components/calendar/adapters/shared'
@@ -83,6 +86,11 @@ export interface AssembleTiersInput {
    */
   scope?: 'month' | 'year'
   /**
+   * 하루를 세는 존(date basis) — 셀을 buildCalendar(..., { cellLocation }) 로 지은 그 존. 월운
+   * 전환일 · dateBasisTz 가 따른다. 없으면 출생지 존(예전 그대로). 본명 나이 · 대운은 늘 출생지.
+   */
+  dayTimeZone?: string
+  /**
    * 다음 달 cells(선택) — 월말에 "다가오는 7일"이 월 경계에서 잘리지 않게
    * assembleDayTier 로 그대로 전달(감사 #13). loadTierData 가 월말(±7일)일 때만
    * 캐시에서 얹어 준다.
@@ -111,7 +119,28 @@ function dedupeByBody<T extends { body: string }>(rows: T[]): T[] {
   return out
 }
 
+/** 월 티어까지만(일 티어 없음) — 쉬운 달력(CALENDAR_V2)은 하루 시트를 월 셀에서 만든다. */
+export type AssembledMonthTiers = Omit<AssembledTiers, 'day'>
+
 export async function assembleTiers(args: AssembleTiersInput): Promise<AssembledTiers> {
+  const out = await assembleCore(args, true)
+  return { ...out, day: out.day as DestinyDay }
+}
+
+/**
+ * 일 티어를 빼고 어셈블 — 쉬운 달력 서버(plainMonthServer)가 쓴다. 일 티어(시진 달 ephemeris
+ * 12회 + 하루 근거)는 쉬운 달력이 버리던 일이다(UI 단계 열린 이슈). 월 티어는 assembleTiers 와
+ * 바이트 그대로 같다(월 티어는 일 티어를 읽지 않는다 — tests/app/calendar/assembleTiers.test.ts).
+ */
+export async function assembleMonthTiers(args: AssembleTiersInput): Promise<AssembledMonthTiers> {
+  const { day: _day, ...rest } = await assembleCore(args, false)
+  return rest
+}
+
+async function assembleCore(
+  args: AssembleTiersInput,
+  withDay: boolean
+): Promise<AssembledMonthTiers & { day: DestinyDay | null }> {
   const {
     natal,
     cells,
@@ -138,16 +167,18 @@ export async function assembleTiers(args: AssembleTiersInput): Promise<Assembled
   // /api/calendar/day(월 그리드에서 고른 날짜)와 같은 코드 경로. 내부의
   // 시진 달 ephemeris(12회)가 아래 lifeCurve·어댑터 작업과 겹쳐 돌도록 여기서
   // 시작하고, 월 셀 근거·한 줄을 다 실은 뒤 await 한다.
-  const dayP = assembleDayTier({
-    natal,
-    cells,
-    lang,
-    targetDayIso,
-    focusDayCell,
-    now,
-    layered,
-    nextMonthCells: args.nextMonthCells,
-  })
+  const dayP: Promise<DestinyDay | null> = withDay
+    ? assembleDayTier({
+        natal,
+        cells,
+        lang,
+        targetDayIso,
+        focusDayCell,
+        now,
+        layered,
+        nextMonthCells: args.nextMonthCells,
+      })
+    : Promise.resolve(null)
 
   // ─── 인생 굴곡 곡선 (사주 다층 + 실 외행성 트랜짓) ────────────────────────
   // 외행성은 느려 step=3 샘플 + 보간이면 envelope 보존(ephemeris 호출 ~31회).
@@ -187,12 +218,12 @@ export async function assembleTiers(args: AssembleTiersInput): Promise<Assembled
   const monthPrefix = `${TARGET_YEAR}-${String(TARGET_MONTH).padStart(2, '0')}`
   const monthCells = cells.filter((c) => c.datetime.slice(0, 7) === monthPrefix)
 
-  // ─── woolun(월운) 60갑자 — 셀과 같은 절입일 규칙(pillarsForLocalDate, 출생 tz) ───
+  // ─── woolun(월운) 60갑자 — 셀과 같은 절입일 규칙(pillarsForLocalDate, 하루를 세는 존) ───
   // 예전엔 UTC 15일의 월주를 머리말로 써서, 절입일 전 날들(예: 12-01~06)엔 그날 셀·
   // 일 화면·상담사가 己亥인데 머리말만 다음 달 庚子였다(감사 consistency-04).
   // 이제 머리말 = 펼친 날(보통 오늘)에 걸린 월운, 그 달 안의 절입일(전환일)과 앞뒤
   // 월운을 함께 싣는다.
-  const calTz = natal.input?.timeZone
+  const calTz = args.dayTimeZone ?? natal.input?.timeZone
   const lastDom = new Date(Date.UTC(TARGET_YEAR, TARGET_MONTH, 0)).getUTCDate()
   const monthPillarByDay: Array<{ stem: string; branch: string }> = [{ stem: '', branch: '' }]
   for (let d = 1; d <= lastDom; d++) {
@@ -303,6 +334,7 @@ export async function assembleTiers(args: AssembleTiersInput): Promise<Assembled
     astro: k.astro,
     saju: k.saju,
     bothSystems: k.bothSystems,
+    ...(k.skyToday ? { skyToday: k.skyToday } : {}),
     window: k.window,
     confidence: k.confidence,
   }))
@@ -418,16 +450,24 @@ export async function assembleTiers(args: AssembleTiersInput): Promise<Assembled
       oneLineEn: string
       tone: 'positive' | 'mixed' | 'caution'
       flavor: 'volatile' | 'flat'
+      cross: DayCross | null
+      drivers: DayContributor[]
     }
   >()
+  // day cross v2 — 그날 사실(dayFacts) × 그날 판정(같은 톤·같은 점수·같은 상위 기여 신호).
+  const crossNatal = dayCrossNatalOf(natal)
   for (const c of monthCells) {
     const iso = c.datetime.slice(0, 10)
-    const u = reconcileCellOneLine(c, layered.daily.get(iso)?.score)
+    const score = layered.daily.get(iso)?.score
+    const u = reconcileCellOneLine(c, score)
+    const cd = dayCrossWithDrivers(c, crossNatal, layered.rates, u.dayTone.tone, score ?? 50)
     oneLineByDs.set(c.datetime.slice(5, 10), {
       oneLine: u.oneLine,
       oneLineEn: u.oneLineEn,
       tone: u.dayTone.tone,
       flavor: u.dayTone.flavor,
+      cross: cd.cross,
+      drivers: cd.drivers,
     })
   }
   for (const cell of month.calendar) {
@@ -437,6 +477,8 @@ export async function assembleTiers(args: AssembleTiersInput): Promise<Assembled
       cell.oneLineEn = u.oneLineEn
       cell.tone = u.tone
       cell.flavor = u.flavor
+      if (u.cross) cell.cross = u.cross
+      if (u.drivers.length) cell.drivers = u.drivers
     }
   }
 
