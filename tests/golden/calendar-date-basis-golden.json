@@ -1,5 +1,5 @@
 {
-  "_about": "Birth-zone goldens for the calendar date basis (owner option D). Hashes are sha256 (first 16 hex) of JSON.stringify of: Dec 2026 month cells (no evidence), the Dec 20 evidence cell, the assembled month tier, and the PlainMonth, for two synthetic people. They were captured on the branch before the date basis existed (commit acdf0c973, engine v21, plain rows p2) and must not change when the counting zone is the birthplace: the date basis adds an engine input only when the viewer counts days somewhere else. Regenerate only together with a deliberate engine or plain-row version change. The two plain hashes were re-captured once after the review fixes to the 'Why this mark' wording (before p2 rows ever shipped); cells, day20ev and month stayed byte-identical.",
+  "_about": "Birth-zone goldens for the calendar date basis (owner option D). Hashes are sha256 (first 16 hex) of JSON.stringify of: Dec 2026 month cells (no evidence), the Dec 20 evidence cell, the assembled month tier, and the PlainMonth, for two synthetic people. They were captured on the branch before the date basis existed (commit acdf0c973, engine v21, plain rows p2) and must not change when the counting zone is the birthplace: the date basis adds an engine input only when the viewer counts days somewhere else. Regenerate only together with a deliberate engine or plain-row version change. The two plain hashes were re-captured after the review fixes to the 'Why this mark' wording and again after the follow-up wording fixes (hour runs after midnight, both sides on swing cards, sky events for everyone, the Best day's fold line), all before p2 rows ever shipped; cells, day20ev and month stayed byte-identical each time.",
   "engineVersion": "v21",
   "plainRowVersion": "p2",
   "people": {
@@ -7,13 +7,13 @@
       "cells": "eb97dbc595393ed7",
       "day20ev": "10f2798e6ec345af",
       "month": "065c3368a24e53f3",
-      "plain": "92dfafd0519fba0a"
+      "plain": "a33de6822bb9dded"
     },
     "la1999tu": {
       "cells": "2896e085b1d26985",
       "day20ev": "1113a69d202219d1",
       "month": "8224801173734760",
-      "plain": "633cdde626b2d139"
+      "plain": "10d79bc3d846649e"
     }
   }
 }
