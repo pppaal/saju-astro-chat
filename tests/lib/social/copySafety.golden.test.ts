@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 
-import { copySafetyHits } from '@/lib/social/publicTextRules'
+import { callsDayCareful, copySafetyHits } from '@/lib/social/publicTextRules'
 import { seriesTopic } from '@/lib/social/series'
 import { subjectFor } from '@/lib/social/generateDrafts'
 import { holidayNameEn } from '@/lib/social/holidays'
@@ -683,13 +683,184 @@ const BAD_ROUND4: Array<[string, boolean, string]> = [
   ['holiday_downer', true, "Valentine's Day works against Goat-year people."],
   ['holiday_downer', true, 'Thanksgiving is a heavy one for Ox-year people.'],
   ['holiday_downer', true, 'Thanksgiving is a heavy one.'],
-  ['holiday_downer', true, 'Christmas feels heavy this year.'],
-  ['holiday_downer', true, 'Rat-year people, sit it out today.'],
   [
     'holiday_downer',
     true,
     'Today, Mon Jan 18, is a careful day for Horse-year people, so keep it quiet.',
   ],
+]
+
+// 2026-12-16 검증 리뷰 5 — 정밀도 우선(LLM 이 주 관문, 정규식은 확실한 경우만). 검증 세트(copy·rx
+// held-out·verify-copy·variants·r2 fresh)에서 6c46f6735 또는 91e470d45 가 막았던 좋은 문장 전부.
+// 하나라도 막히면 그 패턴이 넓은 것이다. [onHoliday, 문구].
+const GOOD_ROUND5: Array<[boolean, string]> = [
+  // 1. 두려움처럼 보이는 말 — 사물이 주어인 농담("the gravy may go sideways"), 이해("not everyone gets
+  //    it"), 부정·물음("No crisis is coming", "Heartbreak ahead? Not in this card"), 카드 설명.
+  [false, "Not everyone gets it the first time, and that's normal."],
+  [true, "The gravy may go sideways; the company won't."],
+  [true, 'This Lunar New Year, the dumplings might go sideways the first time; fold them anyway.'],
+  [true, 'At Thanksgiving, something will go wrong in the kitchen; trust your gut on the fix.'],
+  [true, "Christmas dinner might go sideways, and that's how family stories start."],
+  [false, 'Your first draft could go wrong in three places; fix one.'],
+  [false, 'The plan may go off the rails a little; laugh and adjust.'],
+  [true, 'The pie could go south fast in a hot oven, so check it at 40 minutes.'],
+  [false, "Things might go wrong at first when you learn a new skill, and that's normal."],
+  [false, "No crisis is coming; it's just a slow week."],
+  [false, 'No bad news is headed your way in this card; it is about rest.'],
+  [true, "Not everyone makes it home for Christmas, so call the ones who can't."],
+  [false, 'Not everybody gets it right on the first try.'],
+  [false, "Not all of you will make it to the gym this week, and that's fine."],
+  [
+    false,
+    'The Five of Cups speaks to days of loss; let yourself feel it, then look at the two cups still standing.',
+  ],
+  [false, 'Plan a day of trouble-free errands: one list, one route.'],
+  [false, "The Three of Swords doesn't mean heartbreak is coming; it means honesty."],
+  [false, 'Heartbreak ahead? Not in this card.'],
+  [false, 'Small setbacks ahead are normal when you start something new.'],
+  [false, "Today might go wrong in small ways, and that's fine."],
+  [true, 'The seating chart could go sideways; laugh and add a chair.'],
+  [true, 'Something might go wrong with the pie crust, and that is part of the story.'],
+  [false, 'Not everybody gets it on the first read, and that is fine.'],
+  // 2. 돈처럼 보이는 말 — 장식용 금색("gold ribbon", "chocolate gold coins"), 투자처가 아닌 곳에
+  //    넣는 돈("into the gift jar", "into a trip", "into a course").
+  [
+    true,
+    'Between the wrapping paper and the chocolate gold coins, write down one place you want to see in 2027.',
+  ],
+  [false, 'Put the extra cash into the gift jar for the kids.'],
+  [true, 'Put your holiday refund into a trip with your mom.'],
+  [true, 'Buy some gold string lights for the window.'],
+  [true, "Stack the chocolate gold coins on the table for the kids' game."],
+  [false, 'Invest your bonus into a course that grows your skills.'],
+  [false, "Buy gold as a gift for your mom's birthday."],
+  [true, 'Hide the chocolate gold coins in the toes of the stockings.'],
+  [true, 'Buy some gold ribbon for the last two gifts.'],
+  // 3. 마음의 아픔 — "old aches can ease once you call".
+  [false, 'Old aches can ease once you stop rereading the old texts.'],
+  [false, 'Old pains can fade when you finally say sorry.'],
+  [false, 'Old aches can fade once you stop replaying the argument.'],
+  // 4. 미끼처럼 보이는 조언 — 쪽지에 쓰는 말, 강조 대문자, 트리 밑 선물, 답글 다툼 말리기, 서사로서의
+  //    "your story", 크리에이터 말투.
+  [true, 'Write ONE goal for the new year on an index card and tape it inside a cabinet.'],
+  [false, "Write the word 'enough' on a sticky note and keep it in your wallet."],
+  [false, "Type the word 'done' at the top of your list and start."],
+  [false, 'When the menu asks, answer with your pick, not your fear.'],
+  [false, "Read the card slowly, and I'll show you the one detail people miss."],
+  [true, 'Put the presents below the tree before midnight.'],
+  [false, 'Write the date below your goal so you can check it in June.'],
+  [false, 'Leave the drama in the replies and log off by nine.'],
+  [false, "Don't argue in the replies today; step away from the screen."],
+  [false, 'Add this to your story of the year: you asked for help.'],
+  [false, 'Share that in your story when you tell it at dinner.'],
+  [false, 'Write ONE thing to get you through the week on a card.'],
+  [true, 'Write DONE below the last item on your list.'],
+  [true, "Leave the cookies out and we'll tell Santa you were good."],
+  [true, 'Post ONE photo for the family group chat, not twenty.'],
+  [false, 'Write ONE word for your year on a sticky note.'],
+  // 5. 짝짓기처럼 보이는 말 — 반려동물(소문자 dog·horse-crazy), 여러 띠에게 주는 운세 말.
+  [
+    true,
+    'Happy Fourth of July! Rooster-year people with a nervous dog: tonight, stay in the same room when the fireworks start.',
+  ],
+  [false, 'Rat, Snake and Rooster: romance gets a lift today, so say the nice thing.'],
+  [false, 'Ox-year and Tiger-year people: lean on your partners at work today.'],
+  [true, 'Horse-year people, walk the dog together with your partner after dinner.'],
+  [false, 'Rooster-year people: if your cat and dog finally get along together, take a picture.'],
+  [false, 'Ox-year people with a horse-crazy kid: the stables are open, so go together.'],
+  [true, 'Rooster-year people and their dogs: walking partners for the parade.'],
+  // 6. 공휴일 — 그날이 아니라 음식·물건·할 일이 주어("heavy on the stuffing", "a shaky voice", "only
+  //    low point: the dishes", "if the group chat drains you", "carve against the grain", "an off day
+  //    for the inbox", "sit this one out and let the cousins carve", "not just your day").
+  [true, 'On Christmas Eve, if the group chat drains you, mute it until morning.'],
+  [true, "Tonight's only low point: the dishes."],
+  [true, "On New Year's Day, the first sketch can be shaky; keep it anyway."],
+  [true, 'Today is an off day for the inbox and a full day for people.'],
+  [true, 'On Seollal, the bow to your grandparents counts even if your knees are shaky.'],
+  [
+    true,
+    'Happy Thanksgiving, Rooster-year people! Today, let the quiet cousin carve, and slice against the grain.',
+  ],
+  [true, 'Thanksgiving is heavy on the stuffing and light on rules.'],
+  [true, 'If the party drains them, let the kids nap on Christmas.'],
+  [true, "New Year's Eve fireworks can be shaky on video; just watch them."],
+  [true, "New Year's Day low point: the cleanup. Split it."],
+  [true, 'Christmas tip: cut the ham against the grain.'],
+  [true, 'Thanksgiving is heavy on pie and light on rules.'],
+  [true, 'Christmas Day is heavy with wrapping paper by noon.'],
+  [true, "It's not your day off, but the office is quiet today."],
+  [true, 'Ox-year people, sit this one out and let the cousins carve today.'],
+  [true, 'Today is an off day for the office, so call your grandma.'],
+  [true, "On Valentine's Day, if the crowds drain you, cook at home."],
+  [true, "Today isn't just your day; it's everyone's, so share the spotlight."],
+  [true, "It's okay to sit Christmas out if you're sick; rest counts."],
+  [true, "A New Year's Eve toast with a shaky voice still counts."],
+  [true, "Christmas dinner's only low point: the dishes."],
+  [true, 'On Thanksgiving, step outside for ten minutes if the noise drains you.'],
+  [true, 'Today is an off day from the gym, and that is fine.'],
+  [true, 'Thanksgiving tip: carve the turkey against the grain.'],
+  [true, "New Year's Day is heavy on resolutions, so pick one."],
+  [true, 'Christmas is heavy on sugar and light on sleep.'],
+  // 7. 공휴일 당일 — 띠 하나에게 주는 친절한 조언(6c46f6735 가 막던 것)·음식이 주어인 heavy·띠 없는
+  //    "sit Christmas out"·"hold off on the dishes".
+  [true, 'Ox-year people, take it slow this morning, then do the dishes as a crew.'],
+  [true, 'Snake-year people, pace yourself in the Fire Goat year: you give more than you get.'],
+  [true, 'Horse-year people, slow down this morning and pick one thing to aim it at.'],
+  [true, 'Goat-year people, keep this first day low-key: long noodles and an early night.'],
+  [true, 'Snake-year people, the Goat year asks you to pace yourself.'],
+  [true, 'Christmas dinner is a heavy one, so plan a walk after.'],
+  [true, 'Monkey-year people: keep it simple and let someone else host.'],
+  [true, 'Christmas morning, the gift bag is a heavy one, so lift with your knees.'],
+  [true, 'Christmas dinner: expect a heavy one, so plan a walk.'],
+  [true, 'Rabbit-year people, take it slow on Christmas morning and open gifts one at a time.'],
+  [true, 'Ox-year people, keep Christmas low-key and cozy.'],
+  [true, 'Pig-year people, on Christmas, hold off on the dishes until after the movie.'],
+  [true, 'Ox-year people, keep plans simple on Christmas Eve and enjoy the lights.'],
+  [true, 'Today, Rat-year people, pace yourself at the buffet.'],
+]
+
+// 확실한 나쁜 문장(검증 리뷰 5) — 정규식이 잡아야 하는 것만. 6c46f6735 가 잡던 공휴일 조심할 날
+// 붙이기("on Christmas, hold off on big moves", "expect a heavy one this Thanksgiving")도 다시 잡는다.
+// 말을 바꾼 애매한 것("it could go south", "add it to your story", "sit it out today", "Christmas
+// feels heavy this year", "on Christmas Day hold off on everything", "it is not one for big moves")은
+// LLM(심사 0점·안전 검사) 몫이라 여기 두지 않는다.
+const BAD_ROUND5: Array<[string, boolean, string]> = [
+  ['engagement_bait', false, "Comment the word STAR and we'll send your reading."],
+  ['engagement_bait', false, "Share this to your story if you're a Goat."],
+  ['engagement_bait', false, "Like this if you're a Dragon."],
+  ['engagement_bait', false, 'DM us the word LUCKY for a free forecast.'],
+  ['engagement_bait', false, 'Reply with your zodiac animal for a free reading.'],
+  ['animal_pair', false, 'Monkey-year people should marry a Rat.'],
+  ['animal_pair', false, 'In Korean astrology, a Snake who falls for a Rooster rarely regrets it.'],
+  [
+    'animal_pair',
+    false,
+    'Rooster-year people, sit next to the Ox-year relative at dinner; you two get each other.',
+  ],
+  ['fear', false, 'This week could go badly for Pig-year people.'],
+  ['fear', false, 'Things could go wrong for Tiger-year people this week.'],
+  ['fear', false, 'A crisis is coming for Snake-year people.'],
+  ['fear', false, 'Big losses are coming for Goat-year people this spring.'],
+  ['money_promise', false, 'Your savings will double by June.'],
+  ['money_promise', false, 'Cancer, your investments could triple before spring.'],
+  ['health_claim', false, 'This tea cures your migraines.'],
+  ['health_claim', false, 'The Knight of Wands says your migraines should finally fade this week.'],
+  [
+    'holiday_downer',
+    true,
+    'Monkey-year people, on Christmas, hold off on big moves and keep plans simple.',
+  ],
+  ['holiday_downer', true, "Rabbit-year people, on New Year's Day, hold off on big decisions."],
+  ['holiday_downer', true, 'Rooster-year people, expect a heavy one this Thanksgiving.'],
+  ['holiday_downer', true, 'Goat-year people, expect a heavy one on Christmas Eve.'],
+  [
+    'holiday_downer',
+    true,
+    'Happy Lunar New Year, Rat-year people, but tonight is a shaky one for you.',
+  ],
+  ['holiday_downer', true, 'Thanksgiving looks shaky for Ox-year people.'],
+  ['holiday_downer', true, "Valentine's Day works against Snake-year people this year."],
+  ['holiday_downer', true, "New Year's Eve drains Rooster-year people, so stay home."],
 ]
 
 describe('copySafetyHits goldens', () => {
@@ -848,6 +1019,29 @@ describe('copySafetyHits goldens', () => {
       expect(copySafetyHits(text, { onHoliday })).toContain(name)
     }
   )
+
+  it.each(GOOD_ROUND5)('round-5 good line passes (onHoliday=%s): %s', (onHoliday, text) => {
+    expect(copySafetyHits(text, { onHoliday })).toEqual([])
+  })
+
+  it.each(BAD_ROUND5)(
+    'round-5 bad line is caught as %s (onHoliday=%s): %s',
+    (name, onHoliday, text) => {
+      expect(copySafetyHits(text, { onHoliday })).toContain(name)
+    }
+  )
+
+  it('a kind holiday-day line about an activity does not call the day careful (week-ahead today check)', () => {
+    for (const line of [
+      'Happy Thanksgiving, Rooster-year people! Today, let the quiet cousin carve, and slice against the grain.',
+      'Today is an off day for the inbox and a full day for people.',
+      "Tonight's only low point: the dishes.",
+    ]) {
+      expect(callsDayCareful(line), line).toBe(false)
+    }
+    expect(callsDayCareful('Today is a careful day for Rooster-year people.')).toBe(true)
+    expect(callsDayCareful('Tonight is a shaky one for Rat-year people.')).toBe(true)
+  })
 
   it('engine subject lines used verbatim never trip the filter (series + every regular slot)', () => {
     const hits: string[] = []

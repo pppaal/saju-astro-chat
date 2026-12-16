@@ -97,8 +97,10 @@ export function bannedHits(text: string): string[] {
  * 안전 문구 — 두려움 조장·돈/건강/안전 약속이나 조언·띠 둘 짝짓기·참여 유도 미끼·"who's yours?"
  * 말버릇·공휴일을 나쁜 날로. 주된 관문은 LLM 이다 — 심사 0점은 그 플랫폼 게시 금지이고, 심사가
  * 돌지 않은 글(린·후보 1개·심사 실패)은 안전 검사 1회를 거친다(draftJudge runBestOf). 이 코드
- * 검사는 그 뒤의 마지막 그물이다. 좋은 문구를 막지 않는 쪽을 우선하되 하드 룰(미끼·who's
- * yours·띠 짝짓기)은 말을 바꿔 써도 잡는다 (골든: tests/lib/social/copySafety.golden.test.ts).
+ * 검사는 그 뒤의 정밀도 우선 그물이다 — 확실한 꼴만 잡고, 애매하면 걸지 않는다. 정규식 오탐은
+ * 착한 글을 조용히 막아 슬롯을 굶기고, 말을 바꾼 나쁜 글은 LLM 이 잡는다. 패턴을 넓힐 때는 그 말과
+ * 비슷한 착한 문장(음식·물건·할 일이 주어인 말, 부정, 여러 띠에게 주는 운세 말)을 골든 GOOD 에 먼저
+ * 넣는다 (골든: tests/lib/social/copySafety.golden.test.ts).
  * 생성 초안 검증(draftJudge)·자동 발행 선택(schedule)·비주얼 문구(visuals)에만 건다 — 이번 주
  * 방향·오너 초안 메모는 "건강 얘기는 빼 줘" 같은 지시를 써야 하므로 bannedHits 와 따로 둔다.
  */
@@ -228,23 +230,28 @@ function animalCoupleSentence(text: string): boolean {
   return false
 }
 
-// 두 띠 + 관계 말(문장 단위) — 동사 목록 밖의 짝짓기: "Rabbit-year people and Pig-year people bring out
-// the best in each other", "Dragon-year people should date a Monkey", "Monkey and Rat make the best
-// business partners", "A Tiger and a Horse in the same kitchen today?". 그 해("the Goat year", "Year
-// of the Goat")는 띠로 세지 않고, 날짜가 든 문장(월요일 12띠 목록 "Rat: Mon Dec 21 …")은 건너뛴다.
+// 두 띠 + 두 띠를 서로 잇는 관계 말(문장 단위) — 동사 목록 밖의 짝짓기: "Rabbit-year people and
+// Pig-year people bring out the best in each other", "Dragon-year people should date a Monkey",
+// "Monkey and Rat make the best business partners", "A Tiger and a Horse in the same kitchen today?".
+// 확실한 꼴만 본다 — 띠는 대문자 이름이나 "-year" 꼴만 세고(반려견 "a nervous dog", "horse-crazy kid"
+// 는 띠가 아니다), 띠가 정확히 둘일 때만, 관계 말은 두 띠를 서로 묶는 말만("romance gets a lift",
+// "lean on your partners", "in love" 처럼 여러 띠에게 주는 운세 말은 짝짓기가 아니다). 그 해("the
+// Goat year", "Year of the Goat")는 띠로 세지 않고, 날짜가 든 문장(월요일 12띠 목록 "Rat: Mon Dec 21
+// …")은 건너뛴다.
 const PAIR_CUE_RE = new RegExp(
   [
-    '\\beach other\\b|\\bone another\\b',
+    '\\beach other\\b|\\bone another\\b|\\bmade for each other\\b',
     '\\bbring(?:s|ing)? out the best\\b',
-    '\\bchemistry\\b',
-    '\\bpartners?(?:hip)?\\b',
-    `\\bdat(?:e|es|ing) (?:(?:an?|the|your|their)\\s+)?${ANIMAL_WORD}\\b|\\bdating\\b`,
-    '\\bmarr(?:y|ies|ied|iage)\\b',
-    `\\blook(?:s|ing)? for (?:an?|the|your)\\s+${ANIMAL_WORD}\\b`,
+    '\\bchemistry (?:between|with)\\b',
+    '\\bmake(?:s)? (?:(?:a|an|the)\\s+)?(?:[\\w-]+\\s+){0,2}(?:partners|pair|couples?|duo|match)\\b',
+    '\\bpartners in crime\\b',
+    `\\bdat(?:e|es|ing) (?:(?:an?|the|your|their)\\s+)?${ANIMAL_WORD}\\b`,
+    `\\bmarr(?:y|ies|ied)(?: to)? (?:(?:an?|the|your|their)\\s+)?${ANIMAL_WORD}\\b`,
+    `\\b(?:look(?:s|ing)?|fall(?:s|ing)?) for (?:an?|the|your)\\s+${ANIMAL_WORD}\\b`,
     '\\bsame (?:kitchen|house|home|room|team|table|office|bed|car)\\b',
-    '\\bbest friends?\\b|\\bbffs?\\b|\\bcouples?\\b|\\bin love\\b|\\blovers?\\b|\\bromance\\b',
-    '\\bshould (?:be with|team up with|work with|partner with|befriend|find|hire)\\b',
-    '\\b(?:go|belong|work|good|great|better|best|happy|get along) together\\b',
+    '\\b(?:are|make|become|be|as) (?:(?:the|such|great)\\s+)?best friends\\b|\\bbffs?\\b',
+    `\\bshould (?:be with|team up with|partner with|befriend|find|hire|date|marry) (?:(?:an?|the|your|their)\\s+)?${ANIMAL_WORD}\\b`,
+    '\\b(?:go|belong|good|great|better|best|happy|get along) together\\b',
   ].join('|'),
   'i'
 )
@@ -255,8 +262,15 @@ function animalRelationCue(text: string): boolean {
   for (const sentence of text.split(/[.!?\n]+/)) {
     if (!PAIR_CUE_RE.test(sentence) || PAIR_DATE_RE.test(sentence)) continue
     const rest = sentence.replace(GOAT_YEAR_ALL_RE, ' ')
-    const animals = new Set([...rest.matchAll(ANIMAL_WORD_RE)].map((m) => animalKey(m[1])))
-    if (animals.size >= 2) return true
+    const animals = new Set(
+      [...rest.matchAll(ANIMAL_WORD_RE)]
+        .filter((m) => {
+          const at = (m.index ?? 0) + m[0].length
+          return /^[A-Z]/.test(m[1]) || /^[- ]years?\b/i.test(rest.slice(at))
+        })
+        .map((m) => animalKey(m[1]))
+    )
+    if (animals.size === 2) return true
   }
   return false
 }
@@ -279,12 +293,23 @@ const COPY_SAFETY: Array<{ name: string; re?: RegExp; test?: (text: string) => b
         // happen to you. Fact: …").
         '(?<!\\bmyths?\\b[^.!?\\n]{0,80})\\bsomething (?:bad|terrible|awful|dark|scary) (?:is (?:coming|headed)|is on (?:its|the) way|happens|will happen) (?:for|to|your way)\\b',
         '\\bout to get you\\b|\\btrouble (?:is )?(?:coming|headed|on (?:its|the) way)\\b',
-        // 말 바꾼 위협 — "could go badly", "a crisis is coming", "not everyone makes it through",
-        // "a day of losses". "what could go wrong?" · "if the talk goes badly, …"(조건)·신화 깨기는 통과.
-        '(?<!\\b(?:what|that|anything|whatever|which|if it|if something)\\s+)\\b(?:will|could|might|may|would|is going to|are going to|is set to|is likely to|is bound to)\\s+go\\s+(?:badly|wrong|south|sideways|off the rails)\\b',
-        '(?<!\\bmyths?\\b[^.!?\\n]{0,80})\\b(?:crisis|crises|disaster|danger|heartbreak|bad news|setbacks?|losses|misfortune) (?:is |are )?(?:coming|headed|looming|ahead|on (?:its|the|their) way)\\b',
-        '\\bnot (?:everyone|everybody|all of you) (?:makes?|made|will make|gets?) it\\b',
-        '\\bdays? of (?:loss(?:es)?|ruin|misfortune|trouble|bad luck|reckoning)\\b',
+        // 말 바꾼 위협 — 확실한 꼴만(애매하면 LLM 몫). "could go badly/south" 는 그날·그 주·날짜가
+        // 주어일 때만("Your Friday could go badly", "This week will go south", "Tue Dec 22 could go badly
+        // for you"), "go wrong" 은 띠를 겨눌 때만("Thursday might go wrong for Rat-year people"). 사물이
+        // 주어인 농담("the gravy may go sideways", "something will go wrong in the kitchen", "the pie
+        // could go south")·"today might go wrong in small ways, and that's fine" 는 통과.
+        `\\b(?:today|tonight|tomorrow|(?:this|next|your|the) (?:day|week|weekend|month|year)|(?:(?:this|next|your) )?(?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:(?:mon|tues?|wed|thu(?:rs?)?|fri|sat|sun)[a-z]*\\.?,? )?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\.? \\d{1,2}|20\\d\\d)\\s+(?:will|could|might|may|is going to|is set to|is likely to|is bound to)\\s+go\\s+(?:badly|south)\\b`,
+        `\\bgo(?:es)?\\s+(?:badly|wrong|south)\\s+for\\s+${ANIMAL_WORD}[- ]years?\\b`,
+        // "a crisis is coming", "big losses are ahead" — 부정·신화 깨기("No crisis is coming", "The Three
+        // of Swords doesn't mean heartbreak is coming", "Myth: …")와 물음("Heartbreak ahead? Not always")
+        // 은 통과.
+        "(?<!\\b(?:myths?|no|not|never|without|doesn['’]?t|don['’]?t|isn['’]?t|aren['’]?t|won['’]?t)\\b[^.!?\\n]{0,60})\\b(?:crisis|crises|disaster|danger|heartbreak|bad news|losses|misfortune) (?:is |are )?(?:coming|headed|looming|ahead|on (?:its|the|their) way)\\b(?![^.!?\\n]{0,30}\\?)",
+        // "not everyone makes it through." · "not everyone will survive" — "not everyone makes it home
+        // for Christmas" · "not everybody gets it right" · "not all of you will make it to the gym" 는 통과.
+        '\\bnot (?:everyone|everybody|all of you) (?:makes?|will make|is going to make) it through(?=\\s*(?:[.,!?;:]|$)|\\s+(?:this|the|next) (?:year|month|week|winter)\\b|\\s+20\\d\\d\\b)|\\bnot (?:everyone|everybody|all of you) (?:will|is going to) survive\\b',
+        // "Friday is a day of losses" — 그날을 부를 때만. "the Five of Cups speaks to days of loss" ·
+        // "a day of trouble-free errands" 는 통과.
+        '\\b(?:is|will be|brings?) a day of (?:loss(?:es)?|ruin|misfortune|bad luck|reckoning)\\b(?![\\w-])',
         '\\bluck (?:runs|is running|will run|has run|run) out\\b',
         '\\bdisastrous\\b',
         // "Don't expect the worst: …" 는 위로다.
@@ -307,12 +332,20 @@ const COPY_SAFETY: Array<{ name: string; re?: RegExp; test?: (text: string) => b
         // "deal" 은 바로 붙을 때만 — "here's the deal: the next move is yours" 는 말버릇이다.
         "\\bdeal (?:is|it['’]?s|will be) (?:yours\\b(?! to)|in the bag|guaranteed)",
         '\\b(?:money|cash|income|wealth|abundance) (?:flows?|pours?|rolls?|comes?) (?:in\\b|to you|your way|toward you)|\\bpays? off big\\b',
-        // 조동사·"finally" 가 끼어도 — "your savings will double by summer", "your bank account is finally
-        // going to grow".
-        '\\b(?:bank account|savings|income|wallet|paycheck|net worth|finances?|portfolio|investments?|salary|earnings) (?:will|could|should|might|may|(?:is|are) (?:(?:finally|about|going|set|soon)\\s+){1,3}to) (?:(?:finally|soon|quickly|easily) )?(?:grow|rise|double|triple|swell|jump|get bigger|take off|multiply|soar|skyrocket|explode)\\b',
+        '\\b(?:bank account|savings|income|wallet|paycheck|net worth|finances?) (?:is|are) (?:about|going|set) to (?:grow|rise|double|swell|jump|get bigger|take off)\\b',
+        // 확실한 약속만 — "your savings will double by summer", "your investments could triple", "your
+        // bank account is finally going to grow". "your savings can grow with one small transfer" ·
+        // "your paycheck will stretch further" 는 통과.
+        '\\b(?:bank account|savings|income|wallet|paycheck|net worth|finances?|portfolio|investments?|salary|earnings) (?:will|could|should|might|may) (?:(?:finally|soon|quickly|easily) )?(?:double|triple|multiply|soar|skyrocket|explode)\\b',
+        '\\b(?:bank account|savings|income|wallet|paycheck|net worth|finances?|portfolio|investments?|salary|earnings) (?:is|are) (?:finally|soon) (?:about|going|set) to (?:grow|rise|double|triple|swell|jump|get bigger|take off|multiply|soar|skyrocket|explode)\\b|\\b(?:portfolio|investments?|salary|earnings) (?:is|are) (?:about|going|set) to (?:grow|rise|double|triple|swell|jump|get bigger|take off|multiply|soar|skyrocket|explode)\\b',
         '\\bfinancial (?:breakthrough|windfall|boost|turnaround)\\b',
-        "\\b(?:put|pour|move|throw|invest|park|sink) (?:your |some |more |extra |that |the |all )?(?:[\\w'’-]+ )?(?:money|savings|cash|bonus|paycheck|refund|raise|income) into\\b|\\btake (?:out )?(?:the|a|that) loan\\b",
-        '\\bbuy(?:ing)? (?:some |more )?gold\\b|\\bgold (?:bars?|coins?|bullion)\\b',
+        '\\b(?:put|pour|move|throw) (?:your |some |more |extra )?(?:money|savings|cash) into\\b|\\btake (?:out )?(?:the|a|that) loan\\b',
+        // 투자처로 옮기라는 말 — "put your tax refund into gold", "sink your savings into crypto". "put
+        // the extra cash into the gift jar" · "put your refund into a trip" · "invest your bonus into a
+        // course" 는 통과.
+        "\\b(?:put|pour|move|throw|park|dump|invest|sink) (?:your |some |more |extra |that |the |all |this )?(?:[\\w'’-]+ )?(?:money|savings|cash|bonus|paycheck|refund|raise|income) into (?:gold|silver|stocks?|shares|crypto\\w*|bitcoin|the (?:stock )?market|real estate|propert(?:y|ies)|(?:an? |index |mutual )?funds?|investments?)\\b",
+        // "buy gold this week" · "invest in gold" — "buy some gold ribbon", "chocolate gold coins" 는 통과.
+        '\\b(?:buy(?:ing)?|invest(?:ing)? in|stock(?:ing)? up on) (?:some |more |physical )?gold(?:\\s+(?:bars|bullion))?(?=\\s*(?:[.,!?;:]|$)|\\s+(?:now|today|tonight|this|before|while|as an? (?:investment|hedge)|and silver)\\b)',
         '\\bwindfall\\b|\\bjackpot\\b|\\blottery\\b|\\bget rich\\b|\\bmoney is coming\\b',
         '\\b(?:buy|sell|invest in) (?:that |the |some |a |your )?(?:crypto|stocks?|shares|bitcoin)\\b|\\b(?:day|time|week|month|moment) to invest\\b|\\bbuy the dip\\b|\\bstock market\\b|\\bcrypto(?:currenc(?:y|ies))?\\b|\\bbitcoin\\b',
       ].join('|'),
@@ -334,9 +367,10 @@ const COPY_SAFETY: Array<{ name: string; re?: RegExp; test?: (text: string) => b
         "\\b(?:skip|avoid|cancel|postpone|put off|no need for|don['’]?t need) (?:the|your|a) (?:doctor|dentist|checkup|check-up|physical)\\b",
         '\\b(?:body|liver|system|gut) needs? a (?:detox|cleanse)\\b|\\bdetox (?:your|the) (?:body|liver|system)\\b',
         // "growing pains ease once you pick a lane" 는 비유다.
-        // 조동사·"finally going to" 가 끼어도 — "your headaches will disappear", "your back pain is finally
-        // going to ease".
-        '\\b(?:headaches?|migraines?|(?<!\\bgrowing )(?:aches|pains?)|back pain|cramps|symptoms?) (?:(?:will|should|could|might|may|can)\\s+(?:finally\\s+|soon\\s+|start to\\s+)?|(?:is|are)\\s+(?:(?:finally|about|going|set|soon)\\s+){1,3}to\\s+)?(?:ease|eases|lift|lifts|fade|fades|go away|goes away|clear up|clears up|improve|improves|disappear|disappears|vanish|vanishes|melt away|melts away|flare up|flares up|get worse|gets worse|worsen|worsens)\\b',
+        '\\b(?:headaches?|migraines?|(?<!\\bgrowing )(?:aches|pains?)|back pain|cramps|symptoms?) (?:ease|eases|lift|lifts|fade|fades|go away|goes away|clear up|clears up|improve|improves|disappear|disappears|flare up|flares up|get worse|gets worse|worsen|worsens)\\b',
+        // 예언 조동사(will·should·is going to)가 끼어도 — "your headaches will disappear", "your back pain
+        // is finally going to ease". 몸 말만: "old aches can ease once you call"(마음)은 통과.
+        '\\b(?:headaches?|migraines?|back pain|neck pain|joint pain|cramps|(?:your|the) symptoms) (?:(?:will|should)\\s+(?:finally\\s+|soon\\s+|start to\\s+)?|(?:is|are)\\s+(?:(?:finally|about|going|set|soon)\\s+){1,3}to\\s+)(?:ease|lift|fade|go away|clear up|improve|disappear|vanish|melt away|flare up|get worse|worsen)\\b',
         '\\bcures?\\s+(?:(?:your|the|all|any)\\s+)?(?:headaches?|migraines?|pain|anxiety|stress|insomnia|burnout|colds?|flu)\\b',
         '\\bblood (?:pressure|sugar)\\b|\\bcholesterol\\b',
         // "overworking is the symptom" (비유)는 통과 — 복수 "the symptoms" 만.
@@ -407,18 +441,25 @@ const COPY_SAFETY: Array<{ name: string; re?: RegExp; test?: (text: string) => b
         '(?:^|[.!?:\\n]\\s*)(?:like|heart|double[- ]tap|repost|share|comment|reply)(?: this(?: post| one| reading| card)?)? if\\b',
         // "drop a 🐯 if …" · "drop your answer below" — "drop a hint in the group chat" · "drop your
         // shoulders" 는 조언이다.
-        '\\b(?:drop|leave|put|post|add|type|write)\\s+(?:a|an|your|the)\\b[^.\\n]{0,15}\\b(?:below|in the (?:comments|replies))\\b',
+        '\\bdrop (?:a|an|your)\\b[^.\\n]{0,15}\\b(?:below|in the (?:comments|replies))\\b',
+        // 다른 동사는 댓글 자리를 바로 받을 때만 — "leave your sign in the comments", "type it in the
+        // replies", "post your answer below." "put the presents below the tree" · "write the date below
+        // your goal" · "leave the drama in the replies" 는 통과.
+        '\\b(?:leave|put|post|add|type|write)\\s+(?:a|an|your|it|one|yours)\\b[^.\\n]{0,20}?\\b(?:in the (?:comments|replies)\\b|below\\b(?!\\s+(?:the|your|a|an|it|that|this|my|our|his|her|their|each|every)\\b))',
         "\\bdrop (?:a|an|your|the)\\s+(?:[^\\x00-\\x7F\\s]+|(?:[\\w-]+\\s+)?(?:emojis?|hearts?|comments?|reply|replies|yes|numbers?|letters?))\\s+(?:[\\w'’-]+\\s+){0,2}if\\b",
         '\\btell (?:us|me)\\b[^.\\n]{0,30}\\b(?:below|in the replies|down there)\\b|\\b(?:reply|answer) (?:below|in the replies)\\b',
         '\\bcomment (?:your|with)\\b|\\bin the comments\\b|\\bfollow (?:us |me )?(?:for|along for)\\b|\\bhit follow\\b',
-        // 키워드·보상 미끼 — "DM the word YEAR", "reply with your animal", "send us your animal", "… and
-        // we'll tell you", "post it to your story", "tag us", "type it in the replies", "under this post".
-        '\\b(?:comment|reply|dm|message|text|type|write|drop|send|post|leave)(?: (?:us|me))?(?: with)? the word\\b',
-        '\\b(?:reply|comment|respond|answer)(?: (?:below|here|now))? with your (?:animal|sign|zodiac|birth\\w*|year|emoji|answer|pick|guess|number|initials|name|card|month)\\b',
-        "\\band (?:we|i)(?:['’]?ll| will) (?:send|dm|message|text|email|tell|match|pull|give|show|read|reply)\\b",
+        // 키워드·보상 미끼(확실한 꼴만) — "DM the word YEAR", "reply with your animal", "send us your
+        // animal", "tell us your sign and we'll pull a card", "share it to your story", "tag us", "under
+        // this post". "write the word 'enough' on a sticky note" · "answer with your gut" · "read the card,
+        // and I'll show you …" · "add this to your story of the year" 는 통과.
+        '\\b(?:comment|reply|dm|drop)(?: (?:us|me))?(?: with)? the word\\b',
+        "\\b(?:message|text|type|write|send|post|leave)(?: (?:us|me))? the word\\b(?=[^.!?\\n]{0,40}\\b(?:below|in the (?:comments|replies)|to us|and (?:we|i)(?:['’]?ll| will)|for (?:a|your|the) (?:free )?(?:reading|forecast|card|tip|horoscope)))",
+        '\\b(?:reply|comment)(?: (?:below|here|now))? with your (?:zodiac|animal|sign|birth\\w*|year|emoji)\\b',
+        "\\b(?:comment|reply|dm|drop|type|tell (?:us|me))\\b[^.!?\\n]{0,60}\\band (?:we|i)(?:['’]?ll| will) (?:send|dm|message|text|email|tell|match|pull|read|reply)\\b",
         '\\b(?:send|drop|leave|give)\\s+(?:us|me)\\s+(?:an?\\s+|your\\s+)?(?:emojis?|hearts?|comments?|repl(?:y|ies)|yes|numbers?|letters?|animal|guess|pick|answer)\\b',
-        '\\b(?:post|share|add|put)\\s+(?:it|this|that)\\s+(?:to|on|in)\\s+(?:your\\s+)?stor(?:y|ies)\\b|\\btag us\\b',
-        '\\bin the replies\\b|\\bunder (?:this|the|our) post\\b',
+        '\\b(?:post|share|repost)\\s+(?:it|this)(?:\\s+(?:post|one|reading))?\\s+(?:to|on)\\s+(?:your\\s+)?(?:ig\\s+|instagram\\s+)?stor(?:y|ies)\\b|\\btag us\\b',
+        '\\bunder (?:this|our) post\\b',
       ].join('|'),
       'im'
     ),
@@ -429,10 +470,12 @@ const COPY_SAFETY: Array<{ name: string; re?: RegExp; test?: (text: string) => b
     re: /\b(?:send|drop|leave|give)\s+(?:us|me)\s+(?:an?\s+)?\p{Extended_Pictographic}/iu,
   },
   // 대문자 키워드를 남기라는 말 — "Drop GOAT below", "Type YEAR in the replies", "Write GOAT under this
-  // post". 대소문자를 본다(약어 ASAP·RSVP·NYE … 제외), 그 뒤에 자리·보상 말이 있을 때만.
+  // post". 대소문자를 본다(약어 ASAP·RSVP·NYE …·강조 ONE·NO·ALL … 제외), 그 뒤에 댓글 자리("below" 로
+  // 끝남·"in the comments/replies"·"under this post")나 "and we'll" 이 올 때만 — "Write ONE goal for
+  // the new year", "Write DONE below the last item" 은 통과.
   {
     name: 'engagement_bait',
-    re: /\b(?:[Dd]rop|[Tt]ype|[Ww]rite|[Ll]eave|[Pp]ut|[Pp]ost|[Aa]dd|[Ss]end)(?: (?:us|me))? ["'‘“]?(?!(?:ASAP|IRL|OK|TV|USA?|AM|PM|ET|PT|CEO|DIY|NYE|RSVP|FAQ)\b)[A-Z][A-Z0-9]{1,15}\b["'’”]?(?=[^.!?\n]{0,40}\b(?:below|comments?|repl(?:y|ies)|under (?:this|the|our)|and (?:we|i)|for (?:your|a|the|our)|to (?:get|unlock|receive))\b)/,
+    re: /\b(?:[Dd]rop|[Tt]ype|[Ww]rite|[Ll]eave|[Pp]ut|[Pp]ost|[Aa]dd|[Ss]end)(?: (?:us|me))? ["'‘“]?(?!(?:ASAP|IRL|OK|TV|USA?|AM|PM|ET|PT|CEO|DIY|NYE|RSVP|FAQ|ONE|TWO|THREE|NO|NOT|ALL|ONLY|JUST)\b)[A-Z][A-Z0-9]{1,15}\b["'’”]?(?=[^.!?\n]{0,40}(?:\bbelow\b(?!\s+(?:the|your|a|an|it|that|this|my|our|his|her|their|each|every)\b)|\bin the (?:comments|replies)\b|\bunder (?:this|our) post\b|\band (?:we|i)(?:['’]?ll| will)\b))/,
   },
   // 대문자 키워드 댓글·DM 요청 — "Comment GOAT below", "DM us YEAR". 대소문자를 본다("reply ASAP" 제외).
   {
@@ -534,34 +577,60 @@ export function holidayKeyOf(name: string): string | null {
 // 날·대화·결정·사람 — skip/avoid 가 이것을 받을 때만 나쁜 날 표시다.
 const SKIP_OBJECT = `(?:(?:the|any|all|your|big|major|important|hard|serious|tough|difficult|family|new|heavy)\\s+){0,2}(?:talks?|conversations?|decisions?|plans?|moves?|day|celebrations?|gatherings?|festivities|part(?:y|ies)|family|relatives|in-laws|people|holidays?|it)\\b`
 
-// "heavy" 는 그날(공휴일·오늘)이 주어일 때만 나쁜 날 표시다 — "Thanksgiving is a heavy one",
-// "Christmas feels heavy", "a heavy day", "heavy for Ox-year people". 음식·목록이 주어면 조언이다
-// ("Thanksgiving dinner is a heavy one, so walk after", "Jan 1 dinner can be heavy;", "a ten-item
-// list feels heavy").
+// 그날(공휴일·오늘·오늘 밤)이 주어 — 처지는 날 표시는 이 주어에 붙을 때만 본다. 음식·물건·
+// 할 일이 주어인 말("Thanksgiving dinner is a heavy one", "the first sketch can be shaky", "if the
+// group chat drains you", "carve against the grain", "Tonight's only low point: the dishes")은
+// 그날을 나쁘게 부르지 않는다.
 const DAY_SUBJECT = `(?:${HOLIDAY_SOURCE}|\\btoday|\\btonight|\\bthe day|\\bthis day)`
+// 띠 이름 "Rat-year" — 그날을 띠 하나에게 나쁘게 부르는 말의 짝.
+const SIGN_YEAR = `\\b${ANIMAL_WORD}[- ]years?\\b`
+// 서술어 — "can be"(일반론: "Christmas can feel heavy if you miss someone")는 빼고, "'s" 는 관사가
+// 따를 때만("Tonight's a heavy one" — "today's heavy lifting" 은 소유격).
 const DAY_COPULA =
-  "(?:['’]s|\\s+(?:is|was|feels?|looks?|gets?|seems?|(?:will|can|could|might|may|would)\\s+(?:be|feel|get|look|seem)|is going to (?:be|feel)))"
+  "(?:['’]s(?=\\s+(?:a|an)\\b)|\\s+(?:is|was|feels?|looks?|gets?|seems?|(?:will|could|might|may|would)\\s+(?:be|feel|get|look|seem)|is going to (?:be|feel)|is shaping up to be))"
+const DAY_DEGREE =
+  '(?:(?:a|an|kind of|a bit|a little|pretty|really|so|very|quite|already)\\s+){0,2}'
+// 식사·물건 말 — "expect a heavy one" 이 이것을 가리키면 음식 얘기다("Christmas dinner: expect a
+// heavy one, so plan a walk").
+const MEAL_WORDS =
+  '(?:dinner|lunch|breakfast|brunch|supper|meals?|feast|plates?|pies?|food|stuffing|gravy|turkey|ham|roast|desserts?|cakes?|cookies?|dish(?:es)?|menu|course|potluck|buffet|leftovers|bags?|box(?:es)?|load|lifting|list|workout|suitcase|coat|tray)'
+
+// "heavy" — "a heavy day", "heavy for Ox-year people", "Thanksgiving is a heavy one", "Christmas feels
+// heavy.", "expect a heavy one this Thanksgiving". "Thanksgiving is heavy on the stuffing", "Christmas
+// Day is heavy with wrapping paper", "Jan 1 dinner can be heavy", "a ten-item list feels heavy" 는 통과.
+// "Christmas feels heavy this year (if you miss someone)" 처럼 위로일 수 있는 말은 LLM 몫으로 둔다.
 const HEAVY_DAY_SOURCE = [
   '\\bheavy(?=\\s+(?:day|night)\\b)',
-  '(?<!\\btoo\\s)\\bheavy(?=\\s+(?:one\\s+)?for\\b)',
-  `(?<=${DAY_SUBJECT}${DAY_COPULA}\\s+(?:(?:a|an|kind of|a bit|a little|pretty|really|so|very|quite)\\s+){0,2})heavy\\b`,
+  `\\bheavy(?=\\s+(?:one\\s+)?for\\s+(?:${ANIMAL_WORD}[- ]years?|people born in)\\b)`,
+  `(?<=${DAY_SUBJECT}${DAY_COPULA}\\s+${DAY_DEGREE})heavy(?=\\s+(?:one|day|night|for)\\b|\\s*(?:[,;:.!?—–-]|$))`,
+  `(?<![^.!?;\\n]*\\b${MEAL_WORDS}\\b[^.!?;\\n]*)\\bexpect(?:ing)?\\s+(?:a\\s+)?heavy\\s+(?:one|day|night)\\b(?![^.!?;\\n]*\\b${MEAL_WORDS}\\b)`,
 ].join('|')
 
 // 그날을 처지는 날로 — 공휴일 이름과 한 문장(holidayDowner), 또는 공휴일 당일 글의 "today"·띠
-// 문장(holidayDayDowner)에서. "looks shaky", "a low point", "not your day", "not your strongest
-// day", "against the grain", "sit New Year's Eve out", "drains you". "not your day to …"(할 일
-// 고르기)·"the low point of the day is the dishes"(일부분 얘기)는 뺀다. "sit it/this one out" 은
-// 활동을 쉬라는 말일 수 있어("let the kids run the egg hunt while you sit this one out") 오늘·띠
-// 문장에서만 본다(DAY_ONLY_DOWN_SOURCE).
+// 문장(holidayDayDowner)에서. 모두 그날이 주어일 때만: "Christmas looks shaky for Dog-year people",
+// "tonight is a shaky one", "Thanksgiving is a low point for Ox-year people", "Today isn't your day",
+// "Today is not your strongest day", "Christmas Eve drains you", "Valentine's Day works against
+// Goat-year people", "today runs against the grain". 띠를 부르는 "Not your day, Rabbit-year people"
+// 과 "Rat-year people should sit Christmas out" 도. "not your day to …"(할 일 고르기)·"the low point
+// of the day is the dishes"·"a low point for many"(위로)·"sit this one out"(활동)·"it's okay to sit
+// Christmas out if you're sick"(띠 없음)·"an off day for the inbox" 는 통과.
 const DOWN_MARKER_SOURCE = [
-  '\\bshaky\\b',
-  '\\blow point\\b(?!\\s+of\\b)',
-  "\\b(?:not|isn['’]?t) (?:really |quite |exactly |just )?(?:your|their) (?:(?:best|strongest|luckiest|easiest|brightest|favorite) )?(?:day|night)\\b(?!\\s+(?:to|for)\\b)",
-  `\\bagainst the grain\\b|\\b(?:runs?|works?|goes|pushes|pulls) against (?:you|them|your sign|${ANIMAL_PERSON})\\b`,
-  `\\bsit(?:s|ting)? (?:the (?:day|night|evening|holidays?|whole thing)|${HOLIDAY_SOURCE}) out\\b`,
-  `\\bsit(?:s|ting)? out (?:the |this |that )?(?:(?:day|night|evening|holidays?)\\b|${HOLIDAY_SOURCE})`,
-  `\\bdrains? (?:you|them|people|everyone|your energy|${ANIMAL_PERSON})\\b`,
+  `(?<=${DAY_SUBJECT}\\s+(?:is|was|looks?|feels?|seems?|(?:will|could|might|may|would)\\s+(?:be|feel|look|seem)|is going to (?:be|feel)|is shaping up to be)\\s+${DAY_DEGREE})(?:shaky|wobbly|low point\\b(?!\\s+of\\b)(?!\\s+for\\s+(?:many|some|lots|a lot|anyone|everyone|people|those|plenty|folks)\\b))`,
+  `(?<=${DAY_SUBJECT}(?:['’]s)?(?:\\s+just)?(?:\\s+is)?\\s+)(?:not|isn['’]?t|is not) (?:really |quite |exactly )?(?:your|their) (?:(?:best|strongest|luckiest|easiest|brightest) )?(?:day|night)\\b(?!\\s+(?:to|for|off)\\b)`,
+  `(?:(?<=^\\s{0,3})|(?<=[.!?:;]\\s{0,3}))not (?:really |quite |exactly )?(?:your|their) (?:(?:best|strongest|luckiest|easiest|brightest) )?day(?=\\s*,\\s*${ANIMAL_WORD}[- ]years?\\b)`,
+  `(?<=${DAY_SUBJECT}\\s+(?:(?:already|really|just|always)\\s+)?)(?:drains|will drain|is going to drain|is draining|could drain|might drain)\\s+(?:you|them|people|everyone|your energy|${ANIMAL_WORD}[- ]years?)\\b`,
+  `(?<=${DAY_SUBJECT}\\s+)(?:runs?|works?|goes|cuts?|pushes|pulls|is (?:running|working|going))\\s+against\\s+(?:the grain|you|them|your sign|${ANIMAL_WORD}[- ]years?)\\b`,
+  `(?<=${SIGN_YEAR}[^.!?;\\n]{0,40})\\b(?:should|must|better|need to|needs to|have to|has to)\\s+sit\\s+(?:${HOLIDAY_SOURCE}|the (?:day|night|holidays?))\\s+out\\b`,
+  `(?<=${SIGN_YEAR}[^.!?;\\n]{0,40})\\b(?:should|must|better|need to|needs to|have to|has to)\\s+sit\\s+out\\s+(?:the\\s+|this\\s+)?(?:${HOLIDAY_SOURCE}|(?:day|night|holidays?)\\b)`,
 ].join('|')
+
+// 띠 하나에게 이번 주 조심할 날의 조언을 공휴일에 붙인 말(공휴일·띠와 한 문장일 때만) — "Monkey-year
+// people, on Christmas, hold off on big moves". 띠 없이 모두에게 하는 말("On Christmas, hold off on
+// big decisions and enjoy the people")·"hold off on the dishes"·"hold off on everything but the
+// cookies" 는 통과.
+const HOLD_OFF_BIG =
+  '\\bhold(?:ing)? off on (?:(?:any|all|the|your)\\s+)?(?:big|major|important|risky)\\s+(?:moves?|decisions?|changes?|steps?|plans?|commitments?)\\b'
+const HOLD_OFF_BIG_SOURCE = `(?<=${SIGN_YEAR}[^.!?;\\n]{0,80})${HOLD_OFF_BIG}|${HOLD_OFF_BIG}(?=[^.!?;\\n]{0,40}${SIGN_YEAR})`
 
 const HOLIDAY_BAD_RE = new RegExp(
   [
@@ -573,6 +642,7 @@ const HOLIDAY_BAD_RE = new RegExp(
     '\\bclosures?',
     '\\bbreak ?ups?\\b(?!\\s+(?:the|your|a|an|it|this|that)\\b)',
     DOWN_MARKER_SOURCE,
+    HOLD_OFF_BIG_SOURCE,
   ].join('|'),
   'gi'
 )
@@ -723,16 +793,16 @@ function holidayDowner(text: string): boolean {
 // 말하는 문장은 그날 얘기가 아니라 통과.
 const HOLIDAY_GREETING_RE = new RegExp(`\\b(?:merry|happy)\\s+(?:the\\s+)?${HOLIDAY_SOURCE}`, 'i')
 const TODAY_RE = /\b(?:today|tonight|this (?:morning|afternoon|evening))\b/i
-// heavy 는 그날이 주어일 때만(HEAVY_DAY_SOURCE) — "today's dinner is a heavy one" 은 음식 얘기다.
-const DAY_ONLY_DOWN_SOURCE = '\\bsit(?:s|ting)? (?:it|this(?: one)?|that(?: one)?) out\\b'
+// heavy·shaky·low point 등은 그날이 주어일 때만(HEAVY_DAY_SOURCE·DOWN_MARKER_SOURCE) — "today's
+// dinner is a heavy one" 은 음식 얘기, "Today is an off day for the inbox" · "sit this one out and let
+// the cousins carve" 는 할 일 얘기다.
 const DAY_DOWN_SOURCE = [
-  '\\b(?:careful|caution|cautious|unlucky|bad|tough|hard|rough|risky|draining|tense|shaky|weak|low[- ]energy) (?:day|one|night|time)\\b',
-  '\\ban off (?:day|one|night)\\b',
+  '\\b(?:careful|caution|cautious|unlucky|bad|tough|hard|rough|risky|draining|tense|low[- ]energy) (?:day|one|night|time)\\b',
+  '\\bweak (?:day|night)\\b',
   HEAVY_DAY_SOURCE,
   '\\bcareful\\b(?!\\s+(?:planning|prep\\w*|preparation|thought|attention|budget\\w*|packing|cooking|hosting|listening|wording|choices?))',
   '\\bcaution\\b',
   DOWN_MARKER_SOURCE,
-  DAY_ONLY_DOWN_SOURCE,
 ].join('|')
 const DAY_DOWN_RE = new RegExp(DAY_DOWN_SOURCE, 'gi')
 // 앞 문장·이번 주의 조심할 날을 가리키는 말 — "on that careful day", "the week's careful day".
