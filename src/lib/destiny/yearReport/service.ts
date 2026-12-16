@@ -19,6 +19,7 @@ import { refundCreditsOnce } from '@/lib/credits/refundOnce'
 import { logger } from '@/lib/logger'
 import {
   claimRefundRetry,
+  findChargedCredits,
   findStaleGenerating,
   findUnrefundedFailed,
   markFailed,
@@ -45,6 +46,7 @@ export const YEAR_REPORT_FAIL_REASONS = [
   'prestream_error',
   'stale_generating',
   'stale_pending',
+  'charge_error',
 ] as const
 export type YearReportFailReason = (typeof YEAR_REPORT_FAIL_REASONS)[number]
 
@@ -117,7 +119,7 @@ export async function failYearReportAttempt(
   const lockAt = attempt.charged > 0 ? now : undefined
   let won: boolean
   try {
-    won = await markFailed(attempt.id, reason, lockAt)
+    won = await markFailed(attempt.id, reason, lockAt, lockAt ? attempt.charged : undefined)
   } catch (err) {
     // 전이를 못 적었다 — 지금 환불하면 잠금 없이 환불하게 된다. 행은 pending|generating 으로
     // 남고, 오래된 생성 정리가 조건부 전이(=잠금)로 다시 끝낸다.
@@ -141,9 +143,10 @@ export async function failYearReportAttempt(
  * 사용자의 새 요청·어드민 화면이 이걸 불러 그런 시도를 실패 처리하고 환불한다. 판매 플래그와
  * 무관하게 돈다(판매를 닫아도 이미 받은 돈은 정리돼야 한다).
  *
- * generating 행만 환불한다(차감이 기록된 행). pending 으로 오래 남은 행은 차감 전에 죽었거나
- * 차감 직후 상태 기록 전에 죽은 경우라 구분할 수 없다 — 실패로만 표시하고 경고를 남긴다
- * (CONSUME 감사행의 activityRef 가 행 id 라 대사로 찾을 수 있다).
+ * generating 행은 기록된 차감액을 환불한다. pending 으로 오래 남은 행은 차감 전에 죽었거나 차감
+ * 직후 상태 기록 전에 죽은(또는 차감 응답을 잃은) 경우다 — 원장(CONSUME 감사행의 activityRef =
+ * 행 id)을 읽어 차감이 있었으면 그만큼 한 번 환불하고, 없으면 실패로만 표시한다. 원장을 못 읽으면
+ * 그 행은 건드리지 않고 다음 정리로 미룬다.
  * 환불이 던져 표지 없이 failed 로 남은 차감 시도도 여기서 다시 환불한다.
  *
  * @returns 이번에 끝낸(실패 처리 또는 환불 재시도한) 시도 수.
@@ -157,11 +160,23 @@ export async function settleStaleYearReports(
   try {
     const stale = await findStaleGenerating(olderThan, opts)
     for (const r of stale) {
-      const charged = r.status === 'generating' ? r.chargedCredits : 0
+      let charged = r.status === 'generating' ? r.chargedCredits : 0
       if (r.status === 'pending') {
-        logger.warn('[yearReport] stale pending attempt — marking failed without refund', {
-          reportId: r.id,
-        })
+        try {
+          charged = await findChargedCredits(r.userId, r.id)
+        } catch (err) {
+          logger.warn('[yearReport] stale pending attempt — ledger check failed, retrying later', {
+            reportId: r.id,
+            err: errMsg(err),
+          })
+          continue
+        }
+        logger.warn(
+          charged > 0
+            ? '[yearReport] stale pending attempt was charged — failing it with a refund'
+            : '[yearReport] stale pending attempt was never charged — marking failed',
+          { reportId: r.id, charged }
+        )
       }
       const res = await failYearReportAttempt(
         { id: r.id, userId: r.userId, charged },

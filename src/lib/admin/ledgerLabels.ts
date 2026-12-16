@@ -37,7 +37,8 @@ export const TX_REASON_LABEL: Record<string, string> = {
   year_report_empty_or_error: '신년 리포트 응답 없음·오류 → 환급',
   year_report_prestream_error: '신년 리포트 시작 전 오류 → 환급',
   year_report_stale_generating: '신년 리포트 생성 중단(정리) → 환급',
-  year_report_stale_pending: '신년 리포트 시작 전 중단(정리)',
+  year_report_stale_pending: '신년 리포트 시작 전 중단(정리) → 환급',
+  year_report_charge_error: '신년 리포트 차감 응답 오류 → 환급',
   year_report_refund_retry: '신년 리포트 환급 재시도',
   // 크레딧팩 환불(REVOKE)과 되돌림
   stripe_refund: PACK_REFUND_REASON_LABEL.stripe_refund,

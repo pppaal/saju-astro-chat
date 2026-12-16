@@ -480,6 +480,21 @@ const REQUIRED_SCHEMA = [
   },
 ]
 
+// 3) 테이블은 있는데 빠진 인덱스 — 돈 잠금이 걸린 부분 unique 인덱스는 schema.prisma 로 못 적어
+//    (Prisma 가 부분 인덱스를 모른다) `prisma db push` 로 만든 DB 나 손으로 만든 테이블에는 없다.
+//    테이블이 있어도 IF NOT EXISTS 로 매번 보장한다. 실패해도(예: 이미 중복 행) 빌드는 막지 않고 경고만.
+const REQUIRED_INDEXES = [
+  {
+    // 신년 리포트 입력 잠금 — 다른 탭·다른 멱등 키로 같은 출생 입력을 동시에 사도 한 번만 차감.
+    // src/lib/destiny/yearReport/store.ts 의 YEAR_REPORT_ACTIVE_INPUT_INDEX_DDL 과 같은 DDL.
+    table: 'YearReport',
+    index: 'YearReport_active_input_key',
+    sql: `CREATE UNIQUE INDEX IF NOT EXISTS "YearReport_active_input_key"
+      ON "YearReport"("userId", "year", "inputHash")
+      WHERE "status" IN ('pending', 'generating', 'completed')`,
+  },
+]
+
 async function tableExists(client, table) {
   const res = await client.query(
     `SELECT 1
@@ -550,6 +565,19 @@ async function main() {
         totalFixed += 1
       }
     }
+    // 3) 필수 인덱스(테이블이 있을 때만) — CREATE ... IF NOT EXISTS 라 있으면 아무 일도 없다.
+    for (const entry of REQUIRED_INDEXES) {
+      if (!(await tableExists(client, entry.table))) continue
+      try {
+        await client.query(entry.sql)
+        console.log(`[schema-verify] ${entry.table}: index ${entry.index} ensured`)
+      } catch (e) {
+        console.warn(
+          `[schema-verify] ${entry.table}: could not ensure index ${entry.index}: ${e.message}`
+        )
+      }
+    }
+
     if (totalFixed === 0) {
       console.log('[schema-verify] all critical columns present — no-op')
     } else {

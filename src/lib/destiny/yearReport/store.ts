@@ -283,7 +283,8 @@ export async function markCompleted(id: string, content: string, now: Date): Pro
 export async function markFailed(
   id: string,
   reason: string,
-  refundLockAt?: Date
+  refundLockAt?: Date,
+  chargedCredits?: number
 ): Promise<boolean> {
   const r = await withSelfHeal('markFailed', () =>
     prisma.yearReport.updateMany({
@@ -293,10 +294,27 @@ export async function markFailed(
         failReason: reason.slice(0, 120),
         idempotencyKey: null,
         ...(refundLockAt ? { refundedAt: refundLockAt } : {}),
+        // pending 인 채 차감된 시도(상태 기록 전에 끊김)도 차감액을 남긴다 — 환불이 던져 잠금을
+        // 되돌리면 findUnrefundedFailed(chargedCredits > 0)가 다시 집어 환불한다.
+        ...(chargedCredits && chargedCredits > 0 ? { chargedCredits } : {}),
       },
     })
   )
   return r.count === 1
+}
+
+/**
+ * 이 시도에서 실제로 차감된 크레딧 — 원장 CONSUME 감사행 중 metadata.activityRef 가 행 id 인 것의
+ * 합(읽기만, 크레딧 코드는 건드리지 않는다). consumeCredits 는 차감과 감사행을 한 트랜잭션에
+ * 쓰므로 감사행이 보이면 차감이 커밋된 것이다. 차감 응답을 잃었거나(던짐) 차감 직후 상태 기록
+ * 전에 끊긴 시도를 환불할지 정할 때만 쓴다.
+ */
+export async function findChargedCredits(userId: string, reportId: string): Promise<number> {
+  const rows = await prisma.creditTransaction.findMany({
+    where: { userId, type: 'CONSUME', metadata: { path: ['activityRef'], equals: reportId } },
+    select: { amount: true },
+  })
+  return rows.reduce((sum, r) => sum + Math.max(0, -r.amount), 0)
 }
 
 /**

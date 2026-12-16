@@ -31,18 +31,27 @@ vi.mock('@/lib/rateLimit', () => ({
 
 // ── 크레딧(차감·환불) ────────────────────────────────────────────────────────
 const wallet = { balance: 100, consumes: [] as number[], refunds: [] as string[] }
+/** 원장 CONSUME 감사행(activityRef → 차감액) — findChargedCredits 가짜가 읽는다. */
+const ledger = new Map<string, number>()
+/** 차감 응답 실패: 'afterCommit' = 차감·감사행은 남고 던진다, 'beforeCommit' = 아무것도 안 남기고 던진다. */
+const chargeFault = { mode: null as null | 'afterCommit' | 'beforeCommit', ledgerThrows: false }
 vi.mock('@/lib/credits/creditService', () => ({
   canUseCredits: vi.fn(async (_u: string, _t: string, amount: number) =>
     wallet.balance >= amount
       ? { allowed: true, remaining: wallet.balance - amount }
       : { allowed: false, reason: 'no_credits', remaining: wallet.balance }
   ),
-  consumeCredits: vi.fn(async (_u: string, _t: string, amount: number) => {
-    if (wallet.balance < amount) return { success: false, error: 'no' }
-    wallet.balance -= amount
-    wallet.consumes.push(amount)
-    return { success: true, chargedAs: 'reading' }
-  }),
+  consumeCredits: vi.fn(
+    async (_u: string, _t: string, amount: number, act?: { activityRef?: string }) => {
+      if (chargeFault.mode === 'beforeCommit') throw new Error('connection reset')
+      if (wallet.balance < amount) return { success: false, error: 'no' }
+      wallet.balance -= amount
+      wallet.consumes.push(amount)
+      if (act?.activityRef) ledger.set(act.activityRef, (ledger.get(act.activityRef) ?? 0) + amount)
+      if (chargeFault.mode === 'afterCommit') throw new Error('commit ack lost')
+      return { success: true, chargedAs: 'reading' }
+    }
+  ),
 }))
 const refundKeys = new Set<string>()
 const refundFault = { throwOnce: false }
@@ -101,7 +110,11 @@ type Rec = {
 }
 const rows: Rec[] = []
 let seq = 0
-const storeFault = { markFailedThrowsOnce: false }
+const storeFault = {
+  markFailedThrowsOnce: false,
+  markFailedThrows: false,
+  markGenerating: 'ok' as 'ok' | 'throw' | 'false',
+}
 const ACTIVE = new Set(['pending', 'generating', 'completed'])
 vi.mock('@/lib/destiny/yearReport/store', () => ({
   hashIdempotencyKey: (k: string) => `h(${k})`,
@@ -182,6 +195,8 @@ vi.mock('@/lib/destiny/yearReport/store', () => ({
     if (i >= 0) rows.splice(i, 1)
   },
   markGenerating: async (id: string, charged: number) => {
+    if (storeFault.markGenerating === 'throw') throw new Error('db blip')
+    if (storeFault.markGenerating === 'false') return false
     const r = rows.find((x) => x.id === id && x.status === 'pending')
     if (!r) return false
     r.status = 'generating'
@@ -196,7 +211,8 @@ vi.mock('@/lib/destiny/yearReport/store', () => ({
     r.completedAt = now
     return true
   },
-  markFailed: async (id: string, reason: string, refundLockAt?: Date) => {
+  markFailed: async (id: string, reason: string, refundLockAt?: Date, chargedCredits?: number) => {
+    if (storeFault.markFailedThrows) throw new Error('db down')
     if (storeFault.markFailedThrowsOnce) {
       storeFault.markFailedThrowsOnce = false
       throw new Error('db blip')
@@ -207,7 +223,12 @@ vi.mock('@/lib/destiny/yearReport/store', () => ({
     r.failReason = reason
     r.idempotencyKey = null
     if (refundLockAt) r.refundedAt = refundLockAt
+    if (chargedCredits && chargedCredits > 0) r.chargedCredits = chargedCredits
     return true
+  },
+  findChargedCredits: async (_userId: string, id: string) => {
+    if (chargeFault.ledgerThrows) throw new Error('ledger read failed')
+    return ledger.get(id) ?? 0
   },
   claimRefundRetry: async (id: string, now: Date) => {
     const r = rows.find(
@@ -276,10 +297,12 @@ type SSEOpts = {
 }
 type Behavior = 'complete' | 'empty' | 'incomplete' | 'hang' | 'throw'
 const REPORT = writerJson()
-const llm = { behavior: 'complete' as Behavior, calls: 0, text: REPORT }
+const llm = { behavior: 'complete' as Behavior, calls: 0, text: REPORT, advanceMs: 0 }
 vi.mock('@/lib/llm/claudeSSE', () => ({
   streamClaudeAsSSE: vi.fn(async (o: SSEOpts) => {
     llm.calls += 1
+    // 첫 스트림이 오래 걸린 경우(가짜 시계를 쓰는 테스트만).
+    if (llm.advanceMs) vi.setSystemTime(Date.now() + llm.advanceMs)
     if (llm.behavior === 'throw') throw new Error('upstream 500')
     if (llm.behavior === 'complete') await o.onComplete?.(llm.text)
     if (llm.behavior === 'incomplete') await o.onComplete?.('# partial', { incomplete: true })
@@ -298,6 +321,7 @@ import { POST } from '@/app/api/year-report/route'
 import { consumeCredits } from '@/lib/credits/creditService'
 import { streamClaudeAsSSE } from '@/lib/llm/claudeSSE'
 import { YEAR_REPORT_PRICE_CREDITS as PRICE } from '@/lib/destiny/yearReport/config'
+import { settleStaleYearReports } from '@/lib/destiny/yearReport/service'
 
 const BIRTH = {
   birthDate: '1994-03-12',
@@ -341,8 +365,15 @@ beforeEach(() => {
   llm.behavior = 'complete'
   llm.calls = 0
   llm.text = REPORT
+  llm.advanceMs = 0
   refundFault.throwOnce = false
   storeFault.markFailedThrowsOnce = false
+  storeFault.markFailedThrows = false
+  storeFault.markGenerating = 'ok'
+  ledger.clear()
+  chargeFault.mode = null
+  chargeFault.ledgerThrows = false
+  vi.useRealTimers()
   retryLlm.mockClear()
   retryLlm.mockImplementation(async () => ({ text: FIXED_JSON, stopReason: 'end_turn' }))
   buildCross.mockClear()
@@ -780,5 +811,176 @@ describe('POST /api/year-report', () => {
     expect(rec.content).not.toContain('Still not JSON')
     expect(wallet.consumes).toEqual([PRICE])
     expect(wallet.refunds).toEqual([])
+  })
+  // ── 차감 응답·상태 기록이 끊긴 시도(원장으로 확인) ──────────────────────────────
+  it('charge committed but markGenerating and markFailed both fail → row stays pending; the settler finds the charge in the ledger and refunds once', async () => {
+    storeFault.markGenerating = 'throw'
+    storeFault.markFailedThrows = true
+    const res = await POST(req(body(), 'k-p2'))
+    expect(res.status).toBe(500)
+    expect(rows[0].status).toBe('pending')
+    expect(wallet.consumes).toEqual([PRICE])
+    expect(wallet.refunds).toEqual([])
+    // DB 가 돌아오고 15분 뒤 정리가 돈다.
+    storeFault.markGenerating = 'ok'
+    storeFault.markFailedThrows = false
+    const later = new Date(Date.now() + 20 * 60 * 1000)
+    expect(await settleStaleYearReports(later)).toBe(1)
+    expect(rows[0]).toMatchObject({
+      status: 'failed',
+      failReason: 'stale_pending',
+      chargedCredits: PRICE,
+    })
+    expect(rows[0].refundedAt).toBeInstanceOf(Date)
+    expect(wallet.refunds).toEqual(['year-report:yr_1'])
+    expect(wallet.balance).toBe(PRICE * 4)
+    // 다시 돌아도(24h 마커가 지워져도) 두 번째 환불 없음.
+    refundKeys.clear()
+    await settleStaleYearReports(new Date(later.getTime() + 25 * 60 * 60 * 1000))
+    expect(wallet.refunds).toEqual(['year-report:yr_1'])
+  })
+
+  it('function died between the charge and markGenerating (pending row + ledger charge) → settler refunds once; an uncharged stale pending row is only marked failed', async () => {
+    const old = new Date(Date.now() - 60 * 60 * 1000)
+    const base = {
+      userId: 'user-A',
+      year: 2027,
+      locale: 'en',
+      birthSnapshot: {},
+      content: '',
+      status: 'pending' as const,
+      chargedCredits: 0,
+      failReason: null,
+      createdAt: old,
+      completedAt: null,
+      refundedAt: null,
+    }
+    rows.push({ ...base, id: 'yr_charged', inputHash: 'h1', idempotencyKey: 'x1' })
+    rows.push({ ...base, id: 'yr_free', inputHash: 'h2', idempotencyKey: 'x2' })
+    ledger.set('yr_charged', PRICE)
+    expect(await settleStaleYearReports(new Date())).toBe(2)
+    expect(rows.find((r) => r.id === 'yr_charged')).toMatchObject({
+      status: 'failed',
+      chargedCredits: PRICE,
+    })
+    expect(rows.find((r) => r.id === 'yr_free')).toMatchObject({
+      status: 'failed',
+      chargedCredits: 0,
+      refundedAt: null,
+    })
+    expect(wallet.refunds).toEqual(['year-report:yr_charged'])
+  })
+
+  it('stale pending row whose ledger cannot be read → left alone for the next settle (no blind fail, no refund)', async () => {
+    rows.push({
+      id: 'yr_x',
+      userId: 'user-A',
+      year: 2027,
+      inputHash: 'h1',
+      locale: 'en',
+      birthSnapshot: {},
+      content: '',
+      status: 'pending',
+      chargedCredits: 0,
+      failReason: null,
+      idempotencyKey: 'x1',
+      createdAt: new Date(Date.now() - 60 * 60 * 1000),
+      completedAt: null,
+      refundedAt: null,
+    })
+    ledger.set('yr_x', PRICE)
+    chargeFault.ledgerThrows = true
+    expect(await settleStaleYearReports(new Date())).toBe(0)
+    expect(rows[0].status).toBe('pending')
+    chargeFault.ledgerThrows = false
+    expect(await settleStaleYearReports(new Date())).toBe(1)
+    expect(wallet.refunds).toEqual(['year-report:yr_x'])
+  })
+
+  it('markGenerating returns false → no generation, refunded once, 500', async () => {
+    storeFault.markGenerating = 'false'
+    const res = await POST(req(body(), 'k-mg'))
+    expect(res.status).toBe(500)
+    expect(llm.calls).toBe(0)
+    expect(wallet.consumes).toEqual([PRICE])
+    expect(wallet.refunds).toEqual(['year-report:yr_1'])
+    expect(rows[0]).toMatchObject({ status: 'failed', chargedCredits: PRICE })
+    expect(released.some((k) => k.includes('k-mg'))).toBe(true)
+  })
+
+  it('consumeCredits throws after the charge committed → the ledger shows it, refunded once, 503', async () => {
+    chargeFault.mode = 'afterCommit'
+    const res = await POST(req(body(), 'k-ce'))
+    expect(res.status).toBe(503)
+    expect(llm.calls).toBe(0)
+    expect(wallet.consumes).toEqual([PRICE])
+    expect(wallet.refunds).toEqual(['year-report:yr_1'])
+    expect(wallet.balance).toBe(PRICE * 4)
+    expect(rows[0]).toMatchObject({
+      status: 'failed',
+      failReason: 'charge_error',
+      chargedCredits: PRICE,
+      idempotencyKey: null,
+    })
+    // 다시 사면 새 시도로 정상 과금(입력 잠금이 풀렸다).
+    chargeFault.mode = null
+    const again = await POST(req(body(), 'k-ce2'))
+    expect(again.headers.get('content-type')).toContain('text/event-stream')
+    expect(wallet.consumes).toEqual([PRICE, PRICE])
+  })
+
+  it('consumeCredits throws before anything committed → no ledger row, row deleted, no refund, 503', async () => {
+    chargeFault.mode = 'beforeCommit'
+    const res = await POST(req(body(), 'k-cb'))
+    expect(res.status).toBe(503)
+    expect(rows).toHaveLength(0)
+    expect(wallet.consumes).toEqual([])
+    expect(wallet.refunds).toEqual([])
+  })
+
+  it('consumeCredits throws and the ledger cannot be read → row kept pending; the settler refunds the charge later', async () => {
+    chargeFault.mode = 'afterCommit'
+    chargeFault.ledgerThrows = true
+    const res = await POST(req(body(), 'k-cl'))
+    expect(res.status).toBe(503)
+    expect(rows[0].status).toBe('pending')
+    expect(wallet.refunds).toEqual([])
+    chargeFault.ledgerThrows = false
+    await settleStaleYearReports(new Date(Date.now() + 20 * 60 * 1000))
+    expect(rows[0]).toMatchObject({ status: 'failed', chargedCredits: PRICE })
+    expect(wallet.refunds).toEqual(['year-report:yr_1'])
+    expect(wallet.balance).toBe(PRICE * 4)
+  })
+
+  it('no time left for a rewrite → the checked first draft is stored with template fields (no rewrite call, one charge)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-20T15:00:00Z'))
+    llm.text = MANY_BAD
+    llm.advanceMs = 270_000 // 첫 스트림이 4분 30초 걸렸다
+    const res = await POST(req(body(), 'k-late'))
+    const rec = rows.find((r) => r.id === res.headers.get('X-Year-Report-Id'))!
+    expect(retryLlm).not.toHaveBeenCalled()
+    expect(rec.status).toBe('completed')
+    const env = JSON.parse(rec.content)
+    expect(env.fallbacks).toEqual([
+      'stretches.cv1.line',
+      'stretches.cv2.line',
+      'stretches.cv3.line',
+      'stretches.cv4.line',
+    ])
+    expect(wallet.consumes).toEqual([PRICE])
+    expect(wallet.refunds).toEqual([])
+  })
+
+  it('a rewrite gets only the time that is left (never past the function budget)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-20T15:00:00Z'))
+    llm.text = MANY_BAD
+    llm.advanceMs = 200_000
+    await POST(req(body(), 'k-mid'))
+    expect(retryLlm).toHaveBeenCalledTimes(1)
+    const opts = (retryLlm.mock.calls[0] as unknown[])[0] as { timeoutMs: number }
+    expect(opts.timeoutMs).toBeLessThanOrEqual(80_000)
+    expect(opts.timeoutMs).toBeGreaterThanOrEqual(30_000)
   })
 })

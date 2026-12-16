@@ -25,10 +25,11 @@
  *      쓴 초안은 언제나 저장한다(그래도 JSON 이 아니면 글 전체가 템플릿 — 엔진 달력은 그대로).
  *      다시 쓰기 호출 자체가 실패하면(오류 · 시간 초과 · 잘림) 실패 + 환불.
  *      연결이 끊겨도 끝까지 생성해 저장한다(keepGeneratingOnDisconnect).
- *   5) 어느 단계든 차감 뒤 실패(빈 응답 · 잘린 응답 · 저장 실패 · 스트림 전 예외) →
- *      refundCreditsOnce(키 = 행 id) 한 번 + 행 failed(키 해제) + claim release.
+ *   5) 어느 단계든 차감 뒤 실패(빈 응답 · 잘린 응답 · 저장 실패 · 스트림 전 예외 · generating 전이
+ *      실패) → refundCreditsOnce(키 = 행 id) 한 번 + 행 failed(키 해제) + claim release.
+ *      consumeCredits 가 던지면 원장(CONSUME activityRef = 행 id)을 읽어 차감됐으면 한 번 환불한다.
  *      서버 함수가 생성 도중 죽은 시도는 settleStaleYearReports(크론 · 보기 페이지 · 다음 요청)가
- *      같은 방식으로 정리한다.
+ *      같은 방식으로 정리한다(pending 으로 남은 시도도 원장에 차감이 있으면 환불).
  *
  * 응답: 새로 생성하면 SSE(`data: {content, done}`) + 헤더 X-Year-Report-Id. 과금 없이 기존 리포트를
  * 돌려줄 땐 JSON { reportId, status, charged: false }.
@@ -61,6 +62,7 @@ import {
   createPending,
   deletePending,
   findByIdempotencyKey,
+  findChargedCredits,
   findCompletedForInput,
   findInFlightForInput,
   hashIdempotencyKey,
@@ -89,8 +91,16 @@ export const maxDuration = 300
 const idemStore = createIdempotencyStore('year-report')
 
 const RATE_LIMIT_PER_MIN = 6
-/** 검사에 걸린 초안을 다시 쓰는 비스트리밍 호출 한도(ms) — maxDuration 안에 끝나게. */
+/** 검사에 걸린 초안을 다시 쓰는 비스트리밍 호출 한도(ms). */
 const RETRY_TIMEOUT_MS = 150_000
+/**
+ * 요청 시작부터 쓸 수 있는 시간(ms) — maxDuration(300초)보다 조금 짧게 잡아 저장할 틈을 남긴다.
+ * 다시 쓰기는 남은 시간 안에서만 하고, 남은 시간이 RETRY_MIN_MS 보다 짧으면 다시 쓰지 않고
+ * 첫 초안을 걸린 필드만 템플릿으로 바꿔 저장한다(함수가 다시 쓰기 도중 죽어 15분 정리를
+ * 기다리게 하지 않는다).
+ */
+const REQUEST_BUDGET_MS = 280_000
+const RETRY_MIN_MS = 30_000
 
 type Json = Record<string, unknown>
 const json = (body: Json, status = 200) => NextResponse.json(body, { status })
@@ -222,7 +232,7 @@ async function handler(req: NextRequest, context: ApiContext): Promise<Response>
     const rid = created.record.id
     reportId = rid
 
-    // 3d) 차감 — 트랜잭션 원자 차감(기존 함수). 실패면 행을 지우고 해제.
+    // 3d) 차감 — 트랜잭션 원자 차감(기존 함수). 잔액 부족이면 행을 지우고 해제.
     let consumed: { success: boolean }
     try {
       consumed = await consumeCredits(userId, 'reading', YEAR_REPORT_PRICE_CREDITS, {
@@ -234,7 +244,28 @@ async function handler(req: NextRequest, context: ApiContext): Promise<Response>
         reportId: rid,
         err: err instanceof Error ? err.message : String(err),
       })
-      await deletePending(rid).catch(() => {})
+      // 차감이 커밋된 뒤 응답만 잃었을 수 있다 — 원장(CONSUME activityRef = 행 id)을 읽어 확인한다.
+      //  - 차감됨 → 그만큼 한 번 환불(행 failed · 환불 잠금).
+      //  - 차감 없음 → 예전처럼 행을 지운다.
+      //  - 확인 못 함 → 행을 pending 으로 남긴다. 오래된 시도 정리가 원장을 다시 보고 처리한다.
+      let ledgerCharged: number | null = null
+      try {
+        ledgerCharged = await findChargedCredits(userId, rid)
+      } catch (e) {
+        logger.warn('[year-report] ledger check after a deduction error failed', {
+          reportId: rid,
+          err: e instanceof Error ? e.message : String(e),
+        })
+      }
+      if (ledgerCharged && ledgerCharged > 0) {
+        await failYearReportAttempt(
+          { id: rid, userId, charged: ledgerCharged },
+          'charge_error',
+          new Date()
+        )
+      } else if (ledgerCharged === 0) {
+        await deletePending(rid).catch(() => {})
+      }
       await idemStore.release(scopedKey)
       return json({ error: 'charge_failed' }, 503)
     }
@@ -247,7 +278,8 @@ async function handler(req: NextRequest, context: ApiContext): Promise<Response>
       )
     }
     charged = YEAR_REPORT_PRICE_CREDITS
-    await markGenerating(rid, charged)
+    // 상태를 못 옮기면(행이 pending 이 아니다) 생성하지 않고 환불 길(아래 catch)로 간다.
+    if (!(await markGenerating(rid, charged))) throw new Error('mark_generating_failed')
 
     // 차감 뒤 실패의 단일 출구 — 환불 1회 + failed + claim 해제.
     const fail = async (reason: YearReportFailReason) => {
@@ -262,6 +294,16 @@ async function handler(req: NextRequest, context: ApiContext): Promise<Response>
 
     /** 검사에 걸린 초안 → 한 번 다시 쓰기(비스트리밍). 저장할 판정, 호출이 실패하면 null. */
     const rewrite = async (draft: string, instruction: string): Promise<StoreVerdict | null> => {
+      const left = now.getTime() + REQUEST_BUDGET_MS - Date.now()
+      if (left < RETRY_MIN_MS) {
+        // 다시 쓸 시간이 없다 — 첫 초안을 그대로 판정해 걸린 필드만 템플릿으로 저장한다.
+        const asIs = judgeYearReportDraft(draft, checkCtx, { final: true })
+        logger.warn('[year-report] no time left to rewrite — storing the checked draft', {
+          reportId: rid,
+          leftMs: left,
+        })
+        return asIs.kind === 'store' ? asIs : null
+      }
       try {
         const r = await callClaude({
           feature: 'year.report',
@@ -273,7 +315,7 @@ async function handler(req: NextRequest, context: ApiContext): Promise<Response>
           ],
           userPrompt: instruction,
           maxTokens: 8000,
-          timeoutMs: RETRY_TIMEOUT_MS,
+          timeoutMs: Math.min(RETRY_TIMEOUT_MS, left),
           retryOnTransportError: false,
         })
         if (r.stopReason === 'max_tokens') return null

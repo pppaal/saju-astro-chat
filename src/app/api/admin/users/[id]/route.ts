@@ -68,6 +68,7 @@ const CONSUME_ROUTE_LABEL: Record<string, string> = {
   'compatibility/counselor': '궁합 상담',
   'tarot/interpret-stream': '타로',
   'tarot/followup': '타로 후속 질문',
+  'year-report': '2027 신년 리포트',
 }
 
 /** 타임라인 소비 묶음을 위해 최근 CONSUME 을 최대 이만큼 본다. */
