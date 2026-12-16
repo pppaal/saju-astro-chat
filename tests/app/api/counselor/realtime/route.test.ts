@@ -327,9 +327,9 @@ describe('/api/counselor/realtime POST — 검증', () => {
     const res = await POST(makeReq({ ...realClientPayload, sources: { saju: true, astro: false } }))
     expect(res.status).toBe(200)
     const arg = mockStreamClaudeAsSSE.mock.calls[0][0]
-    expect(arg.systemPrompt).toContain('사주(four pillars)만')
-    expect(arg.systemPrompt).not.toContain('한 흐름 안에서 통합')
-    expect(arg.systemPrompt).not.toContain('서양 점성(astrology)만')
+    expect(arg.systemPrompt).toContain('사주만\n이번 상담은 사주만 써요.')
+    expect(arg.systemPrompt).not.toContain('두 체계, 한 이야기')
+    expect(arg.systemPrompt).not.toContain('점성만\n이번 상담은 서양 점성술만 써요.')
   })
 
   it('점성만 → systemPrompt 에 점성-범위 지시, 일진/융합 규칙 없음', async () => {
@@ -338,18 +338,20 @@ describe('/api/counselor/realtime POST — 검증', () => {
     expect(res.status).toBe(200)
     expect(mockEnsureCounselorContext.mock.calls[0][3]).toEqual({ saju: false, astro: true })
     const arg = mockStreamClaudeAsSSE.mock.calls[0][0]
-    expect(arg.systemPrompt).toContain('서양 점성(astrology)만')
-    expect(arg.systemPrompt).not.toContain('## 일진 블록(오늘부터 14일)')
-    expect(arg.systemPrompt).not.toContain('한 흐름 안에서 통합')
+    expect(arg.systemPrompt).toContain('점성만\n이번 상담은 서양 점성술만 써요.')
+    expect(arg.systemPrompt).not.toContain('14일 일진 목록')
+    expect(arg.systemPrompt).not.toContain('두 체계, 한 이야기')
   })
 
-  it('sources 누락(구버전 클라) → 둘 다로 폴백, 융합 규칙 유지', async () => {
+  it('sources 누락(구버전 클라) → 둘 다로 폴백, 한 이야기 지시 유지', async () => {
     const { POST } = await importRoute()
     const res = await POST(makeReq(realClientPayload))
     expect(res.status).toBe(200)
     expect(mockEnsureCounselorContext.mock.calls[0][3]).toEqual({ saju: true, astro: true })
     const arg = mockStreamClaudeAsSSE.mock.calls[0][0]
-    expect(arg.systemPrompt).toContain('한 흐름 안에서 통합')
+    expect(arg.systemPrompt).toContain('두 체계, 한 이야기')
+    expect(arg.userPrompt).toContain('[이번 답변 범위] 사주·점성 둘 다, 한 이야기로.')
+    expect(arg.userPrompt).not.toContain('최소 하나씩')
   })
 
   it('sources 둘 다 false(잘못된 요청) → 둘 다로 안전 폴백 (빈 컨텍스트 방지)', async () => {
@@ -580,5 +582,181 @@ describe('/api/counselor/realtime — topic words no longer refuse the turn; per
     expect(res.status).toBe(200)
     expect(mockStreamClaudeAsSSE).not.toHaveBeenCalled()
     expect(mockConsumeCredits).not.toHaveBeenCalled()
+  })
+})
+
+// ── 점성만(astro-only) 데이터 경로 + F+ 말투 ─────────────────────────────────────────
+// 점성만 요청은 점성 블록을 그대로 모델에 싣고(캐시된 출생 데이터·일별 타이밍), 시스템 프롬프트·
+// 범위 줄·[Age today] 줄 어디에도 사주 교차 지시나 사주 낱말이 없어야 한다. 전환·재개 뒤에도
+// 사용자 질문은 남고, 꺼진 소스를 쓴 답변 본문만 자리표시로 바뀐다.
+describe('/api/counselor/realtime — astro-only data path and the F+ voice', () => {
+  const ASTRO_STABLE =
+    '## ASTRO\nSun Leo H10 | Moon Pisces H5 | ASC Scorpio\n## LEGEND\n[trine] = harmony'
+  const ASTRO_DAILY =
+    '# Today 2026-12-12\ntransits (orb ≤ 3°): Saturn(t) [square] Venus\nfast exacts (14 days): 2026-12-15 Mars(t) [trine] Sun'
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockGetServerSession.mockResolvedValue({ user: { id: 'user-A' } })
+    mockRateLimit.mockResolvedValue({ allowed: true, headers: new Headers() })
+    mockCanUseCredits.mockResolvedValue({ allowed: true })
+    mockConsumeCredits.mockResolvedValue({ success: true })
+    mockKeyFor.mockReturnValue(null)
+    mockClaim.mockResolvedValue(true)
+    mockRelease.mockResolvedValue(undefined)
+    mockCacheGet.mockResolvedValue(null)
+    mockCacheSet.mockResolvedValue(undefined)
+    mockEnsureCounselorContext.mockResolvedValue({
+      stableContext: ASTRO_STABLE,
+      dailyContext: ASTRO_DAILY,
+    })
+    mockStreamClaudeAsSSE.mockResolvedValue(new NextResponse('stream-ok'))
+  })
+
+  const ASTRO_ONLY = { saju: false, astro: true }
+  const send = async (body: Record<string, unknown>) => {
+    const { POST } = await importRoute()
+    const res = await POST(makeReq({ ...realClientPayload, lang: 'en', ...body }))
+    expect(res.status).toBe(200)
+    return mockStreamClaudeAsSSE.mock.calls[0][0] as {
+      systemPrompt: string
+      userPrompt: string
+      cachedUserContext: string
+      priorTurns: Array<{ role: string; content: string }>
+    }
+  }
+
+  it('astro-only: the astrology blocks reach the model unchanged', async () => {
+    const arg = await send({ sources: ASTRO_ONLY })
+    expect(mockEnsureCounselorContext.mock.calls[0][3]).toEqual(ASTRO_ONLY)
+    expect(arg.cachedUserContext).toBe(ASTRO_STABLE)
+    expect(arg.userPrompt).toContain(`<daily_context>\n${ASTRO_DAILY}\n</daily_context>`)
+  })
+
+  it('astro-only EN: no saju-crossing instruction, astrology scope and date rule, F+ voice present', async () => {
+    const { systemPrompt, userPrompt } = await send({ sources: ASTRO_ONLY })
+    expect(systemPrompt).toContain('Astrology only\nThis consultation uses Western astrology alone')
+    expect(systemPrompt).toContain(
+      'You read Western astrology for people who have never seen a chart'
+    )
+    expect(systemPrompt).not.toContain('Two systems, one story')
+    expect(systemPrompt).not.toContain('saju and astrology alike, sits on one timeline')
+    expect(systemPrompt).not.toContain('14-day daily list')
+    expect(systemPrompt).toContain('if nothing exact lands on the asked day, say so')
+    expect(systemPrompt).toContain('Principles, each with its reason:')
+    expect(systemPrompt).toContain('Meet the person first.')
+    expect(systemPrompt).toContain('\nReading checks\n')
+    expect(systemPrompt).not.toContain('Plain words first')
+    expect(userPrompt).toContain('[Scope for THIS answer] Astrology only.')
+    expect(userPrompt).not.toContain('Use both saju and astrology')
+    // [Age today] 줄에 사주 낱말(daeun)이 없다. (범위 줄만 사주를 '쓰지 말 것' 목록으로 담는다.)
+    const ageLine = userPrompt.split('\n').find((l) => l.startsWith('[Age today]')) ?? ''
+    expect(ageLine).toMatch(/^\[Age today\] \d+ \(use as the 'current age' anchor\)\.$/)
+    expect(ageLine).not.toContain('daeun')
+  })
+
+  it('astro-only KO: same, in Korean', async () => {
+    const { systemPrompt, userPrompt } = await send({ sources: ASTRO_ONLY, lang: 'ko' })
+    expect(systemPrompt).toContain('점성만\n이번 상담은 서양 점성술만 써요.')
+    expect(systemPrompt).not.toContain('두 체계, 한 이야기')
+    expect(systemPrompt).not.toContain('14일 일진 목록')
+    expect(systemPrompt).toContain('그날 사건을 지어내지 않아요')
+    expect(systemPrompt).toContain('사람을 먼저 만나요.')
+    expect(userPrompt).toContain('[이번 답변 범위] 점성만 사용.')
+    expect(userPrompt).not.toContain('대운 시작 나이')
+  })
+
+  it('both and saju-only keep the daeun clause and carry the F+ voice', async () => {
+    for (const sources of [
+      { saju: true, astro: true },
+      { saju: true, astro: false },
+    ]) {
+      mockStreamClaudeAsSSE.mockClear()
+      const { systemPrompt, userPrompt } = await send({ sources })
+      expect(systemPrompt).toContain('Principles, each with its reason:')
+      expect(systemPrompt).toContain('\nReading checks\n')
+      expect(userPrompt).toContain('do not confuse with daeun start ages')
+    }
+  })
+
+  it('both EN: one story in the system prompt and in the scope line, no per-system quota', async () => {
+    const { systemPrompt, userPrompt } = await send({ sources: { saju: true, astro: true } })
+    expect(systemPrompt).toContain('Two systems, one story')
+    expect(userPrompt).toContain(
+      '[Scope for THIS answer] Use both saju and astrology, told as one story, even if an earlier turn used only one of them.'
+    )
+    expect(userPrompt).not.toContain('at least one signal from each')
+  })
+
+  it('switching both → astro keeps the earlier question and hides only the saju-using answer', async () => {
+    const { priorTurns, userPrompt } = await send({
+      sources: ASTRO_ONLY,
+      messages: [
+        { role: 'user', content: 'How is my year?', sources: { saju: true, astro: true } },
+        {
+          role: 'assistant',
+          content: 'Your day master is strong...',
+          sources: { saju: true, astro: true },
+        },
+        { role: 'user', content: 'And my love life?', sources: ASTRO_ONLY },
+      ],
+    })
+    expect(priorTurns.map((t) => t.role)).toEqual(['user', 'assistant'])
+    expect(priorTurns[0].content).toBe('How is my year?')
+    expect(priorTurns[1].content).toContain('[Earlier answer not shown: it may draw on data')
+    expect(JSON.stringify(priorTurns)).not.toContain('day master')
+    // 자리표시는 어느 시스템도 이름 대지 않는다 — 점성만 기록에 '사주' 낱말이 새지 않는다.
+    expect(JSON.stringify(priorTurns)).not.toMatch(/saju/i)
+    expect(userPrompt).toContain('And my love life?')
+  })
+
+  it('earlier astro-only answers stay in astro-only mode', async () => {
+    const { priorTurns } = await send({
+      sources: ASTRO_ONLY,
+      messages: [
+        { role: 'user', content: 'How is my year?', sources: ASTRO_ONLY },
+        { role: 'assistant', content: 'Saturn is testing your patience...', sources: ASTRO_ONLY },
+        { role: 'user', content: 'When does it ease?', sources: ASTRO_ONLY },
+      ],
+    })
+    expect(priorTurns[1].content).toBe('Saturn is testing your patience...')
+  })
+
+  it('a resumed session (untagged turns) keeps the user turns in astro-only mode and everything in both mode', async () => {
+    const untagged = [
+      { role: 'user', content: 'How is my year?' },
+      { role: 'assistant', content: 'Your day master and Saturn both say...' },
+      { role: 'user', content: 'And my love life?' },
+    ]
+    const astro = await send({ sources: ASTRO_ONLY, messages: untagged })
+    expect(astro.priorTurns).toHaveLength(2)
+    expect(astro.priorTurns[0].content).toBe('How is my year?')
+    expect(astro.priorTurns[1].content).toContain('[Earlier answer not shown')
+
+    mockStreamClaudeAsSSE.mockClear()
+    const both = await send({ sources: { saju: true, astro: true }, messages: untagged })
+    expect(both.priorTurns.map((t) => t.content)).toEqual([
+      'How is my year?',
+      'Your day master and Saturn both say...',
+    ])
+  })
+
+  it('astro-only keeps a tagged tarot summary and drops an empty failed bubble instead of stubbing it', async () => {
+    const tarot = 'Tarot reading — The Star (upright): hope returns.'
+    const { priorTurns } = await send({
+      sources: ASTRO_ONLY,
+      messages: [
+        { role: 'user', content: 'Love?', sources: ASTRO_ONLY },
+        { role: 'assistant', content: 'Venus in your 7th house...', sources: ASTRO_ONLY },
+        { role: 'assistant', content: tarot, sources: { saju: false, astro: false } },
+        { role: 'user', content: 'And work?', sources: ASTRO_ONLY },
+        { role: 'assistant', content: '', sources: ASTRO_ONLY },
+        { role: 'user', content: 'And work, again?', sources: ASTRO_ONLY },
+      ],
+    })
+    const all = JSON.stringify(priorTurns)
+    expect(all).toContain(tarot)
+    expect(all).not.toContain('Earlier answer not shown')
+    expect(priorTurns.map((t) => t.content)).toContain('And work?')
   })
 })

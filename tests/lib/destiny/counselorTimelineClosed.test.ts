@@ -85,7 +85,9 @@ describe('EN 프롬프트 천간 규칙 — 컨텍스트가 싣는 것만 요구
   it('EN 규칙은 로마자 음을 요구하지 않고, EN 컨텍스트의 day_master 꼴과 맞다', async () => {
     const en = buildDestinyCounselorPrompt('en')
     expect(en).not.toMatch(/\b(Geng|Jia|Bing|Ding|Xin|Ren|Gui)\b/)
-    expect(en).toContain('"day_master: 庚 (yang Metal)"')
+    // 프롬프트는 천간을 음양+오행으로 부르라 한다 — EN 컨텍스트가 싣는 '<한자> (<음양> <오행>)' 꼴 그대로.
+    expect(en).toContain('name a stem by polarity and element ("yin Wood")')
+    expect(en).toContain('keep 庚 (yang Metal) and 辛 (yin Metal) apart')
 
     const ctx = await buildDestinyContext(ORDINARY, ORDINARY_DAY, 'en', undefined, SAJU_ONLY)
     const all = `${ctx.stable}\n${ctx.daily}`
@@ -98,7 +100,9 @@ describe('EN 프롬프트 천간 규칙 — 컨텍스트가 싣는 것만 요구
 
   it('KO 규칙은 KO 컨텍스트가 싣는 한글 음 병기(예: 일간: 庚경)를 그대로 가리킨다', async () => {
     const ko = buildDestinyCounselorPrompt('ko')
-    expect(ko).toContain('일간: 庚경')
+    // 프롬프트의 간지 음 표가 KO 컨텍스트의 병기(庚경)와 같은 음을 쓴다.
+    expect(ko).toContain('庚경')
+    expect(ko).toContain('辛신')
     const ctx = await buildDestinyContext(ORDINARY, ORDINARY_DAY, 'ko', undefined, SAJU_ONLY)
     expect(`${ctx.stable}\n${ctx.daily}`).toMatch(/일간: [甲乙丙丁戊己庚辛壬癸][가-힣]\(/)
   })

@@ -14,7 +14,7 @@
  *      output_config, `thinking: {type: 'between_tools'}`, last message from the user, the
  *      cached stable block byte-identical across turns and across two days; thinking deltas
  *      never reach the user text.
- *  X6  token budget (ctx-raw/tok.py formula) of system + stable + daily (destiny <= 5900 per
+ *  X6  token budget (ctx-raw/tok.py formula) of system + stable + daily (destiny <= 6100 per
  *      case) and system + cached pair block + first turn (compat <= 7000 per pair).
  *  X7  masking: C (time unknown) prints no ASC/MC/house/hour tokens and no Moon degree
  *      without `~`; B3 (city unknown) prints no houses, angles, Profection or ZR.
@@ -374,8 +374,48 @@ runCompat('X5 compat: the Sonnet 5.5 request and the cached pair block', () => {
  * 5600 → 5900: DAILY grew from 8 to 14 day rows to match the 14-day fast-exact horizon
  * (grade fix F1, +6 rows ≈ +215 tokens, accepted by the blind-grade review), plus a few short
  * prompt rules. No row was dropped to fit.
+ * 5900 → 6100: the system prompt gained the plain-words answer rules (open in everyday words,
+ * one term per paragraph, spoken dates) and the source-aware rules (both-mode day rule pairs an
+ * astrology day signal, stem/code-name rules agree with the never-output list). After trimming
+ * duplicate wording the both-sources EN prompt is ≈ +170 tokens over 5900-era (D_seoul_late_zi
+ * 6057). Context rows are unchanged, and the system block is prompt-cached.
+ * 6100 → 6250: the F+ voice (eight principles with reasons, three made-up worked examples per
+ * source mode, five reading-check lines) replaced the fixed answer template, the word caps and
+ * the citation-per-sentence rule. The both-sources EN system prompt went from ≈2410 to ≈2580
+ * tokens (+170; D_seoul_late_zi 6057 → 6227, A 6029, B3 5908, C 5830). Context rows are
+ * unchanged, and the system block is prompt-cached, so per-answer cost barely moves.
+ * 6250 → 7450: the F+ round-1 fixes (all three source modes failed "easy" and had two small
+ * wrong facts each). Plain-words lines (no aspect names or house numbers, pillars named by what
+ * they mean, at most four dates a year, the answer first even with feeling), no copied example
+ * lead-ins, and eight more reading checks (transit hits a planet not a house, the 14-day
+ * fast-exact window, read a day's whole row, no invented month shape or next-cycle label, the
+ * hardest contact inside a "best" stretch, ~ points as likely). The both-sources EN system
+ * prompt went from ≈2580 to ≈3750 tokens (D_seoul_late_zi 6227 → 7393, A 7195, B3 7075,
+ * C 6996). Context rows are unchanged and the system block is prompt-cached.
+ * 7450 → 7950: the F+ round-2 fixes (saju-only had six small wrong facts and one breakup-sounding
+ * line, astro-only two small wrong facts). Reading checks only where the data needs them: a
+ * relation is a size of friction, not an event; a stretch is calm only when every daily row is
+ * clean, nothing past the last row; "the only day" needs a reason no other row shares; the
+ * sharpest days include every day-master clash; void months never "open widest"; partner
+ * months first; no "hottest time of year"; "your" on the natal planet only; two rows on one
+ * natal planet both named. Plus a signing/job-move timing line in the care block. The
+ * both-sources EN system prompt went from ≈3750 to ≈4250 tokens (D_seoul_late_zi 7393 → 7899,
+ * A 7701, B3 7581, C 7502). Context rows are unchanged and the system block is prompt-cached.
+ * 7950 → 8200: the F+ round-3 fixes (saju-only had five small wrong facts; both and astro-only
+ * passed with one each, and all three showed round-2 rules recited inside replies). Most lines
+ * replace the wording replies recited ("I can't promise", "the decision stays yours", "I'd guess",
+ * the bracketed hidden-stem hedge, the echo disclaimer, "the core element would change"). The rest
+ * are reading checks for the facts that slipped: a midnight day-pillar change flips yin/yang and
+ * changes the element only when the stems differ; a timing picture follows the period's element;
+ * every hardest day is named in any answer; "the only day" is checked against every row and
+ * pillar; the opening picture keeps its season; no comparison with unprinted periods; the decade's
+ * hardest natal tie; a stretch label must fit every daily row; an eclipse is "on" a point only for
+ * a conjunction; signing windows stay clear of every Mercury retrograde; "the quiet part of the
+ * year" is checked like "the best"; the examples' own pictures and phrases are marked as taken.
+ * The both-sources EN system prompt went from ≈4250 to ≈4520 tokens (D_seoul_late_zi 7899 → 8169,
+ * A 7971, B3 7851, C 7772). Context rows are unchanged and the system block is prompt-cached.
  */
-const DESTINY_BUDGET = 5900
+const DESTINY_BUDGET = 8200
 run(`X6 destiny token budget (system + stable + daily) <= ${DESTINY_BUDGET}`, () => {
   for (const id of DESTINY_IDS) {
     it(id, async () => {

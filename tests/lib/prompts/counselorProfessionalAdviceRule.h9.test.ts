@@ -19,11 +19,16 @@ const SOURCES = [
 const GAMBLING_EN =
   'No gambling, lottery or betting picks or encouragement — don\'t answer gambling as a luck forecast (no numbers, no "lucky night to win").'
 const GAMBLING_KO = "도박·복권·베팅은 운으로 점치거나 권하지 않는다(번호·종목·'따는 날' 예측 금지)."
+// The destiny prompt (F+ voice) words the same rule in its care block; EN keeps the sentence verbatim,
+// KO is in the prompt's 해요체.
+const DESTINY_GAMBLING_EN = GAMBLING_EN
+const DESTINY_GAMBLING_KO =
+  "도박·복권·베팅은 운으로 점치거나 권하지 않아요(번호, 종목, '따는 날' 없이)."
 
 describe('counselor system prompts — no gambling/lottery/betting picks (H9 follow-up)', () => {
   it.each(SOURCES)('destiny saju=$saju astro=$astro: EN + KO', (sources) => {
-    expect(buildDestinyCounselorPrompt('en', sources)).toContain(GAMBLING_EN)
-    expect(buildDestinyCounselorPrompt('ko', sources)).toContain(GAMBLING_KO)
+    expect(buildDestinyCounselorPrompt('en', sources)).toContain(DESTINY_GAMBLING_EN)
+    expect(buildDestinyCounselorPrompt('ko', sources)).toContain(DESTINY_GAMBLING_KO)
   })
 
   it.each(SOURCES)('compatibility saju=$saju astro=$astro: EN + KO', (sources) => {
@@ -37,10 +42,10 @@ describe('counselor system prompts — no specific medical/legal/investment advi
     const en = buildDestinyCounselorPrompt('en', sources)
     expect(en).toContain('no diagnoses, prescriptions or buy/sell picks')
     expect(en).toContain('suggest a qualified professional when relevant')
-    expect(en).toMatch(/medical · legal · investment/)
+    expect(en).toMatch(/Health, legal and money questions get the tendency and the timing only/)
     const ko = buildDestinyCounselorPrompt('ko', sources)
-    expect(ko).toContain('진단·처방·매수/매도 종목 같은 구체 조언은 하지 말고')
-    expect(ko).toContain('전문가 상담을 권한다')
+    expect(ko).toContain('진단·처방·매수/매도 종목 같은 구체 조언과 법적 판단은 하지 않아요')
+    expect(ko).toContain('전문가 상담을 권해요')
   })
 
   it.each(SOURCES)('compatibility saju=$saju astro=$astro: EN + KO', (sources) => {

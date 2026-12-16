@@ -82,6 +82,9 @@ vi.mock('@/app/(main)/components/HomeChatInput', () => ({
       data-has-birth={String(!!birthInfo)}
     >
       <button onClick={() => onRequireBirth('what is my fortune')}>require-birth</button>
+      <button onClick={() => onRequireBirth('love this year?', { saju: false, astro: true })}>
+        require-birth-astro
+      </button>
       <button onClick={() => onOpenBirth()}>chat-open-birth</button>
     </div>
   ),
@@ -308,6 +311,17 @@ describe('MainPageClient', () => {
     fireEvent.click(screen.getByText('modal-save'))
     await waitFor(() => expect(mockBuildCounselorHref).toHaveBeenCalled())
     expect(mockRouterPush).toHaveBeenCalledWith('/counselor?x=1')
+  })
+
+  // 예전엔 생일 모달 경로에서 메인에서 고른 소스를 버려, 점성만 골라도 상담사가 둘 다로 시작했다.
+  it('keeps the source choice made on the home page through the birth modal', async () => {
+    renderPage()
+    fireEvent.click(screen.getByText('require-birth-astro'))
+    fireEvent.click(screen.getByText('modal-save'))
+    await waitFor(() => expect(mockBuildCounselorHref).toHaveBeenCalled())
+    const args = mockBuildCounselorHref.mock.calls[0]
+    expect(args[1]).toBe('love this year?')
+    expect(args[3]).toEqual({ saju: false, astro: true })
   })
 
   it('saving birth info opened via edit (no pending question) stays on the page', async () => {
