@@ -24,8 +24,9 @@
 //   글끼리는 빼지 않는다(정규 글 둘이 "the version of you that counts is not the one from the year
 //   before" 같은 문장을 그대로 다시 쓰면 반복이다). 시리즈 가족 안에서도 후크가 그대로 같으면
 //   반복이다(첫 세 단어 규칙은 없지만 "Your Goat year starts with one small yes." 를 이틀 뒤 다시
-//   쓰는 것은 막는다 — 같은 후크는 한쪽만 시리즈여도 막는다). 틀을 빼고 내용어가 3개 미만인
-//   머리는 Jaccard 를 보지 않는다(입춘·음력 설 머리가 "starts" 하나로 막히던 것).
+//   쓰는 것은 막는다 — 같은 후크는 한쪽만 시리즈여도 막는다). 기능어(관사·소유격·전치사·"one")만
+//   다른 후크도 같은 후크다("… with one small yes" ≈ "… with a small yes" — hookCore). 틀을 빼고
+//   내용어가 3개 미만인 머리는 Jaccard 를 보지 않는다(입춘·음력 설 머리가 "starts" 하나로 막히던 것).
 //   한쪽만 시리즈 글이면 첫 세 단어 규칙을 보지 않는다 — 시리즈는 브리프대로 "Horse-year people …"·
 //   "Born in a Horse year? …" 로 열고, 같은 띠의 정규 띠운세 카드("Horse rising")가 며칠 안에 같은
 //   말로 열 수 있다(그건 틀이 같은 것이지 글이 같은 게 아니다). 내용어 Jaccard·본문 비교는 그대로.
@@ -169,6 +170,41 @@ export function tooSimilar(a: string, b: string, firstWords = true): boolean {
 /** 후크(비교 문구 첫 줄)를 정리한 말 — 대소문자·문장부호 무시. */
 function hookKey(text: string): string {
   return words((text || '').split('\n')[0] ?? '').join(' ')
+}
+
+// 후크 비교에서 빼는 기능어 — 관사·소유격·전치사·be 동사·"one" 한 단어만 바꾼 후크("Your Goat year
+// starts with one small yes." ↔ "… with a small yes.")는 같은 후크다.
+const HOOK_FILLER = new Set([
+  'a',
+  'an',
+  'the',
+  'one',
+  'your',
+  'my',
+  'our',
+  'their',
+  'its',
+  'with',
+  'to',
+  'of',
+  'in',
+  'on',
+  'at',
+  'for',
+  'and',
+  'or',
+  'is',
+  'are',
+  'be',
+  'so',
+  'just',
+  'this',
+  'that',
+])
+/** 후크 핵심어 — 소문자·문장부호·기능어 무시. 내용어가 3개 미만이면 '' (너무 짧아 비교 안 함). */
+export function hookCore(text: string): string {
+  const core = words((text || '').split('\n')[0] ?? '').filter((w) => !HOOK_FILLER.has(w))
+  return core.length >= 3 ? core.join(' ') : ''
 }
 
 // 시리즈 틀 단어 — 같은 시리즈 글끼리 비교할 때만 뺀다 (띠 이름·사실 단어는 남는다).
@@ -397,6 +433,9 @@ export function repeatsRecent(
     // 글이어도: 정규 "Horse-year people: ask for the favor." 를 이틀 뒤 시리즈가 그대로 쓰는 것).
     const hook = hookKey(text)
     if (hook && hook === hookKey(r.text)) return 'similar_text'
+    // 기능어만 다른 후크 — 짧은 시리즈 머리는 Jaccard 를 건너뛰므로 여기서 잡는다.
+    const core = hookCore(text)
+    if (core && core === hookCore(r.text)) return 'similar_text'
     if (sameSeries) {
       if (tooSimilarInSeries(text, r.text)) return 'similar_text'
     } else if (tooSimilar(text, r.text, !oneSeries)) {

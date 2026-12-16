@@ -6,6 +6,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   SHARED_SENTENCE_MIN_WORDS,
+  hookCore,
   isSeriesFixedFactSentence,
   repeatsRecent,
   sharesSentence,
@@ -494,5 +495,65 @@ describe('repeatsRecent — 2026-12 verify review: series vs regular openers, fi
         'Merry Christmas, Ox-year people: say the warm thing.'
       )
     ).toBe(true)
+  })
+})
+
+describe('repeatsRecent — 2026-12-16 verify review 4: short series hooks that differ only in filler words', () => {
+  const rec = (x: SocialPostDraft): RecentPost => ({
+    id: x.id,
+    date: x.date,
+    cardName: x.cardName,
+    text: `${x.hook}\n${x.variants.find((v) => v.platform === 'threads')!.caption.split('\n')[0]}`,
+    body: x.variants.find((v) => v.platform === 'threads')!.caption,
+    series: x.series,
+  })
+  const y = (id: string, date: string, card: string, hook: string, th: string) =>
+    d(id, { date, series: 'y2027', seriesSlug: 'x', cardName: card, hook, th, ig: th })
+
+  it('N1: "… with one small yes" two days after "… with a small yes" is a repeat', () => {
+    const prev = y(
+      'ipchun',
+      '2027-02-03',
+      'Ipchun 2027: the Goat year begins',
+      'Your Goat year starts with one small yes.',
+      'korean astrology starts the year at ipchun.\nwed feb 3, 8:46pm et.'
+    )
+    const next = y(
+      'snake',
+      '2027-02-05',
+      '2027 Fire Goat year for Snake-year people',
+      'Your Goat year starts with a small yes.',
+      'saju starts the goat year at ipchun.\nsnake-year people give more than they get in 2027.'
+    )
+    expect(hookCore(next.hook)).toBe('goat year starts small yes')
+    expect(repeatsRecent(next, [rec(prev)], '2027-02-05', 'threads')).toBe('similar_text')
+    // 내용어가 하나라도 다르면 짧은 머리끼리는 반복이 아니다.
+    const other = y(
+      'snake2',
+      '2027-02-05',
+      '2027 Fire Goat year for Snake-year people',
+      'Your Goat year starts with one big step.',
+      'saju starts the goat year at ipchun.\nsnake-year people give more than they get in 2027.'
+    )
+    expect(repeatsRecent(other, [rec(prev)], '2027-02-05', 'threads')).toBeNull()
+  })
+
+  it('I1: the Ipchun and Lunar New Year heads stay apart; too-short cores are not compared', () => {
+    const ipchun = y(
+      'ipchun',
+      '2027-02-03',
+      'Ipchun 2027: the Goat year begins',
+      'The Fire Goat year starts tonight.',
+      'korean astrology starts the year at ipchun, not jan 1.\nwed feb 3, 8:46pm et.'
+    )
+    const lny = y(
+      'lny',
+      '2027-02-06',
+      'Lunar New Year 2027: the Year of the Goat',
+      'Happy Lunar New Year: the Goat year starts today.',
+      'happy lunar new year.\nthe goat year is officially here on every calendar.'
+    )
+    expect(repeatsRecent(lny, [rec(ipchun)], '2027-02-06', 'threads')).toBeNull()
+    expect(hookCore('Your year, your call.')).toBe('')
   })
 })
