@@ -92,10 +92,17 @@ function socialRows(
                 'partial',
                 `lean (${reason}) — 후보 1개, 심사·비주얼 없음 · 오늘 초안 ${social.drafts.total}건`,
               ]
-            : [
-                'on',
-                `오늘 초안 ${social.drafts.total}건 (A ${social.drafts.byAngle.A} · B ${social.drafts.byAngle.B})`,
-              ]
+            : social.drafts.starved?.length
+              ? [
+                  'partial',
+                  `오늘 초안 ${social.drafts.total}건 — 나갈 초안 없는 플랫폼: ${social.drafts.starved
+                    .map((p) => (p === 'ig' ? 'IG' : 'Threads'))
+                    .join(', ')} (보류로 비었음)`,
+                ]
+              : [
+                  'on',
+                  `오늘 초안 ${social.drafts.total}건 (A ${social.drafts.byAngle.A} · B ${social.drafts.byAngle.B})`,
+                ]
 
   const publishOn = platforms.length > 0 && autoPublish.length > 0
   const sched = social?.schedule

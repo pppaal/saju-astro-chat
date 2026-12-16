@@ -36,6 +36,7 @@ import {
 } from './draftJudge'
 import { IG_CATEGORY_TAGS_EN } from './publish/tags'
 import { bannedHits, copySafetyHits } from './publicTextRules'
+import { platformDraftCounts } from './schedule'
 import { buildTemplateDraft, templateFallbackEnabled } from './draftTemplates'
 import {
   getSocialBoost,
@@ -1100,6 +1101,12 @@ export interface FillReport {
    * 두 플랫폼 다 보류된 슬롯은 초안이 없어 missingSlots 에도 들어간다. 0 이면 없음.
    */
   vetoedSlots?: number
+  /**
+   * 그날 초안 중 플랫폼별로 나갈 수 있는 초안 수(schedule.platformDraftCounts — 반려 아님 + 그
+   * 플랫폼 캡션 + 금지 문구 없음). 초안 크론의 마지막 실행이 한 플랫폼 0 건이면 경보를 낸다
+   * (platform_starved:ig|threads).
+   */
+  platformDrafts: { instagram: number; threads: number }
 }
 
 // 동시에 도는 슬롯 상한 — 슬롯마다 후보 N 개 병렬이라 최대 4×4 = 16 요청.
@@ -1531,6 +1538,7 @@ export async function fillDailyDrafts(
   const final = await getDrafts(date)
   const presentKeys = new Set(final.map(draftSlotKey))
   const missingSlots = slots.filter((s) => !presentKeys.has(s.key)).map((s) => s.key)
+  const platformDrafts = platformDraftCounts(final)
   logger.info('[social/generate] fill done', {
     date,
     mode,
@@ -1539,6 +1547,7 @@ export async function fillDailyDrafts(
     created,
     total: final.length,
     missing: missingSlots.length,
+    platformDrafts,
     llmCalls,
     usd: Math.round(usd * 1e6) / 1e6,
     ...(governor ? { boost: boostOn, stage: governor.stage } : {}),
@@ -1557,6 +1566,7 @@ export async function fillDailyDrafts(
     ...(governor ? { boost: boostOn, stage: governor.stage } : {}),
     ...(deferred ? { deferred } : {}),
     ...(vetoedSlots ? { vetoedSlots } : {}),
+    platformDrafts,
   }
 }
 

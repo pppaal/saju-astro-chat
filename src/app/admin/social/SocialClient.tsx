@@ -772,10 +772,21 @@ function StatusPanel({ status }: { status: SocialStatus }) {
           초안 {status.drafts.total}건 · A {status.drafts.byAngle.A} · B {status.drafts.byAngle.B}
           {status.drafts.template > 0 ? ` · 템플릿 ${status.drafts.template}` : ''}
           {(status.drafts.vetoed ?? 0) > 0 ? ` · 한 플랫폼 보류 ${status.drafts.vetoed}` : ''}
+          {status.drafts.byPlatform
+            ? ` · 나갈 초안 Threads ${status.drafts.byPlatform.threads} · IG ${status.drafts.byPlatform.instagram}`
+            : ''}
           {status.seriesToday
             ? ` · 시리즈: ${SERIES_LABEL[status.seriesToday] ?? status.seriesToday}`
             : ''}
         </p>
+        {status.drafts.starved?.length ? (
+          <p className="mt-0.5 text-xs font-semibold text-red-700" data-testid="status-starved">
+            ⚠️ 오늘 나갈 초안이 없는 플랫폼:{' '}
+            {status.drafts.starved.map((p) => (p === 'ig' ? 'Instagram' : 'Threads')).join(', ')} —
+            초안 크론이 다 돌았는데 보류(심사·안전 검사)로 비었다. 초안 생성을 다시 돌리거나 직접
+            수정하세요.
+          </p>
+        ) : null}
         <p className="mt-0.5 text-xs text-stone-600">
           🎞️ 캐러셀 {v.carouselsToday}/{v.carouselsPerDay} · 키네틱 릴스 {v.kineticReelsToday}/
           {v.kineticReelsPerDay} · 켄번즈 {v.kenBurnsReelsToday}

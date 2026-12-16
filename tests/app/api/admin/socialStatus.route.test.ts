@@ -218,8 +218,61 @@ describe('GET /api/admin/social/status', () => {
       byAngle: { A: 5, B: 2 },
       template: 1,
       vetoed: 2,
+      byPlatform: { instagram: 2, threads: 1 },
     })
     expect(JSON.stringify(status)).not.toContain('Vetoed hook text')
+  })
+
+  describe('drafts.starved — a platform with no postable drafts once the draft runs are done', () => {
+    const igVetoedAll = [
+      d('t1', {
+        vetoed: { instagram: 'judge_veto' },
+        variants: [{ platform: 'threads', caption: 'Threads only', hashtags: [] }],
+      }),
+      d('t2', {
+        vetoed: { instagram: 'safety_veto' },
+        variants: [{ platform: 'threads', caption: 'Threads only too', hashtags: [] }],
+      }),
+    ]
+
+    it('after the last draft run (10:45 UTC) Instagram at 0 shows starved: [ig]', async () => {
+      vi.setSystemTime(new Date('2026-12-09T10:50:00Z'))
+      vi.mocked(getDrafts).mockResolvedValue(igVetoedAll as never)
+      const { status } = (await (await GET(get())).json()).data
+      expect(status.drafts).toMatchObject({
+        total: 2,
+        vetoed: 2,
+        byPlatform: { instagram: 0, threads: 2 },
+        starved: ['ig'],
+      })
+    })
+
+    it('while draft runs can still refill (before 10:45 UTC) nothing is flagged', async () => {
+      vi.setSystemTime(new Date('2026-12-09T10:20:00Z'))
+      vi.mocked(getDrafts).mockResolvedValue(igVetoedAll as never)
+      const { status } = (await (await GET(get())).json()).data
+      expect(status.drafts.byPlatform).toEqual({ instagram: 0, threads: 2 })
+      expect(status.drafts.starved).toBeUndefined()
+    })
+
+    it('a rejected draft does not feed its platform', async () => {
+      vi.mocked(getDrafts).mockResolvedValue([
+        d('r1', {
+          status: 'rejected',
+          variants: [{ platform: 'threads', caption: 'fine', hashtags: [] }],
+        }),
+        d('i1', { variants: [{ platform: 'instagram', caption: 'fine', hashtags: [] }] }),
+      ] as never)
+      const { status } = (await (await GET(get())).json()).data
+      expect(status.drafts.byPlatform).toEqual({ instagram: 1, threads: 0 })
+      expect(status.drafts.starved).toEqual(['threads'])
+    })
+
+    it('no drafts at all is the no_drafts alarm, not starvation', async () => {
+      vi.mocked(getDrafts).mockResolvedValue([] as never)
+      const { status } = (await (await GET(get())).json()).data
+      expect(status.drafts.starved).toBeUndefined()
+    })
   })
 
   it('rejects non-admins before reading anything', async () => {
@@ -256,7 +309,12 @@ describe('GET /api/admin/social/status', () => {
       carouselsPerDay: 1,
       kineticReelsPerDay: 1,
     })
-    expect(status.drafts).toEqual({ total: 5, byAngle: { A: 3, B: 2 }, template: 1 })
+    expect(status.drafts).toEqual({
+      total: 5,
+      byAngle: { A: 3, B: 2 },
+      template: 1,
+      byPlatform: { instagram: 1, threads: 1 },
+    })
     expect(status.playbook).toEqual({
       enabled: true,
       generatedAt: '2026-12-07T10:20:00.000Z',

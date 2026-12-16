@@ -23,7 +23,15 @@ import {
   type ReplyStats,
 } from './replies'
 import { readForfeit, readPauseState, toPauseStateView } from './pause'
-import { duePublishCount, platformDailyLimit, publishedPlatformCount } from './schedule'
+import {
+  draftRunsDoneFor,
+  duePublishCount,
+  platformDailyLimit,
+  platformDraftCounts,
+  publishedPlatformCount,
+  starvedPlatforms,
+  type StarvedPlatformCode,
+} from './schedule'
 import {
   SOCIAL_SPEND_KINDS,
   getSocialBoost,
@@ -64,6 +72,13 @@ export interface SocialStatus {
     byAngle: { A: number; B: number }
     template: number
     vetoed?: number
+    /** 플랫폼별로 나갈 수 있는 초안 수 (schedule.platformDraftCounts). 옛 응답엔 없다. */
+    byPlatform?: { instagram: number; threads: number }
+    /**
+     * 그날 초안 크론이 다 돈 뒤(10:45 UTC~)에도 나갈 초안이 0 건인 플랫폼 — 초안 크론의
+     * platform_starved 경보와 같은 판단. 없거나 아직 크론이 남았으면 생략.
+     */
+    starved?: StarvedPlatformCode[]
   }
   playbook: {
     enabled: boolean
@@ -151,7 +166,7 @@ export function countDraftStatus(drafts: SocialPostDraft[]): {
     SocialStatus['visuals'],
     'carouselsToday' | 'kineticReelsToday' | 'kenBurnsReelsToday'
   >
-  drafts: SocialStatus['drafts']
+  drafts: SocialStatus['drafts'] & { byPlatform: { instagram: number; threads: number } }
 } {
   let carousels = 0
   let kinetic = 0
@@ -176,7 +191,13 @@ export function countDraftStatus(drafts: SocialPostDraft[]): {
       kineticReelsToday: kinetic,
       kenBurnsReelsToday: kenBurns,
     },
-    drafts: { total: drafts.length, byAngle, template, ...(vetoed ? { vetoed } : {}) },
+    drafts: {
+      total: drafts.length,
+      byAngle,
+      template,
+      ...(vetoed ? { vetoed } : {}),
+      byPlatform: platformDraftCounts(drafts),
+    },
   }
 }
 
@@ -230,6 +251,9 @@ export async function buildSocialStatus(now: Date = new Date()): Promise<SocialS
   )
 
   const counted = countDraftStatus(drafts)
+  const starved = draftRunsDoneFor(dayKey, now)
+    ? starvedPlatforms(counted.drafts.byPlatform, counted.drafts.total)
+    : []
   const threadsLimit = platformDailyLimit('threads')
   const igLimit = platformDailyLimit('instagram')
   const [threadsForfeited, igForfeited] = await Promise.all([
@@ -251,7 +275,7 @@ export async function buildSocialStatus(now: Date = new Date()): Promise<SocialS
       carouselsPerDay: await safe('visuals.carousels', () => carouselsPerDay(), 0),
       kineticReelsPerDay: await safe('visuals.reels', () => kineticReelsPerDay(), 0),
     },
-    drafts: counted.drafts,
+    drafts: { ...counted.drafts, ...(starved.length > 0 ? { starved } : {}) },
     playbook: {
       enabled: learningEnabled(),
       generatedAt: playbook?.generatedAt ?? null,

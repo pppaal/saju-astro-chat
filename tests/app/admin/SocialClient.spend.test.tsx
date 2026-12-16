@@ -181,5 +181,26 @@ describe('SocialClient — spend kinds, caps and governor', () => {
     expect(await screen.findByText('Th 보류 · 심사 0점')).toBeInTheDocument()
     expect(screen.queryByText(/IG 보류/)).not.toBeInTheDocument()
     expect(screen.getByText(/한 플랫폼 보류 1/)).toBeInTheDocument()
+    expect(screen.queryByTestId('status-starved')).not.toBeInTheDocument()
+  })
+
+  it('a platform with no postable drafts after the draft runs shows the starved warning', async () => {
+    serve(
+      status({
+        drafts: {
+          total: 9,
+          byAngle: { A: 5, B: 4 },
+          template: 0,
+          vetoed: 9,
+          byPlatform: { instagram: 0, threads: 9 },
+          starved: ['ig'],
+        },
+      }),
+      []
+    )
+    render(<SocialClient />)
+    const warn = await screen.findByTestId('status-starved')
+    expect(warn).toHaveTextContent('오늘 나갈 초안이 없는 플랫폼: Instagram')
+    expect(screen.getByText(/나갈 초안 Threads 9 · IG 0/)).toBeInTheDocument()
   })
 })

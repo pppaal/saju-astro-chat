@@ -182,6 +182,22 @@ describe('automation-status — social rows', () => {
     expect(r['social-visuals'].health).toBe('partial')
   })
 
+  it('a platform starved by vetoes after the draft runs ⇒ drafts row partial, naming it', async () => {
+    const s = status()
+    vi.mocked(buildSocialStatus).mockResolvedValue({
+      ...s,
+      drafts: {
+        ...s.drafts,
+        vetoed: 12,
+        byPlatform: { instagram: 0, threads: 12 },
+        starved: ['ig'],
+      },
+    } as never)
+    const r = await rows()
+    expect(r['social-drafts'].health).toBe('partial')
+    expect(r['social-drafts'].detail).toContain('나갈 초안 없는 플랫폼: IG')
+  })
+
   it('replies off by default and manual publishing without SOCIAL_AUTO_PUBLISH', async () => {
     const s = status()
     s.replies = { ...s.replies, enabled: false, dailyLimit: 0 }

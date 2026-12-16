@@ -46,6 +46,7 @@ const FILL = {
   missingSlots: [],
   mode: 'full',
   usd: 2.1,
+  platformDrafts: { instagram: 12, threads: 12 },
 }
 const VISUALS = { carousels: 1, kineticReels: 1, kenBurnsReels: 0, skipped: [], usd: 0.09 }
 
@@ -204,6 +205,77 @@ describe('/api/cron/social-drafts', () => {
     expect(res.status).toBe(200)
     expect((await res.json()).visuals).toEqual(VISUALS)
     expect(renderDailyVisuals).toHaveBeenCalledTimes(1)
+  })
+
+  describe('one platform with no postable drafts (veto starvation)', () => {
+    const igStarved = {
+      ...FILL,
+      created: 3,
+      total: 9,
+      vetoedSlots: 9,
+      platformDrafts: { instagram: 0, threads: 9 },
+    }
+
+    it('last run + Instagram at 0 while Threads has some ⇒ platform_starved:ig 500 after visuals', async () => {
+      vi.mocked(moreDraftRunsToday).mockReturnValueOnce(false)
+      vi.mocked(fillDailyDrafts).mockResolvedValueOnce(igStarved as never)
+      const res = await GET(req(`Bearer ${SECRET}`))
+      expect(res.status).toBe(500)
+      expect(await res.json()).toEqual({
+        success: false,
+        date: '2026-12-09',
+        error: 'platform_starved:ig',
+        fill: igStarved,
+        visuals: VISUALS,
+      })
+      expect(renderDailyVisuals).toHaveBeenCalledTimes(1)
+      expect(logger.error).toHaveBeenCalledWith(
+        expect.stringContaining('no postable drafts'),
+        expect.objectContaining({ error: 'platform_starved:ig', vetoedSlots: 9 })
+      )
+      expect(cacheDel).toHaveBeenCalledWith(LOCK)
+    })
+
+    it('last run + Threads at 0 ⇒ platform_starved:threads', async () => {
+      vi.mocked(moreDraftRunsToday).mockReturnValueOnce(false)
+      vi.mocked(fillDailyDrafts).mockResolvedValueOnce({
+        ...igStarved,
+        platformDrafts: { instagram: 9, threads: 0 },
+      } as never)
+      const res = await GET(req(`Bearer ${SECRET}`))
+      expect(res.status).toBe(500)
+      expect((await res.json()).error).toBe('platform_starved:threads')
+    })
+
+    it('drafts exist but none can post anywhere ⇒ both platforms named', async () => {
+      vi.mocked(moreDraftRunsToday).mockReturnValueOnce(false)
+      vi.mocked(fillDailyDrafts).mockResolvedValueOnce({
+        ...igStarved,
+        platformDrafts: { instagram: 0, threads: 0 },
+      } as never)
+      const res = await GET(req(`Bearer ${SECRET}`))
+      expect(res.status).toBe(500)
+      expect((await res.json()).error).toBe('platform_starved:ig,threads')
+    })
+
+    it('an earlier run does not alarm — a later run can still refill the platform', async () => {
+      vi.mocked(fillDailyDrafts).mockResolvedValueOnce({ ...igStarved, missingSlots: [] } as never)
+      const res = await GET(req(`Bearer ${SECRET}`))
+      expect(res.status).toBe(200)
+      expect((await res.json()).success).toBe(true)
+      expect(logger.error).not.toHaveBeenCalled()
+    })
+
+    it('last run with both platforms fed stays a success', async () => {
+      vi.mocked(moreDraftRunsToday).mockReturnValueOnce(false)
+      vi.mocked(fillDailyDrafts).mockResolvedValueOnce({
+        ...igStarved,
+        platformDrafts: { instagram: 1, threads: 9 },
+      } as never)
+      const res = await GET(req(`Bearer ${SECRET}`))
+      expect(res.status).toBe(200)
+      expect(logger.error).not.toHaveBeenCalled()
+    })
   })
 
   it('zero drafts because every boosted slot was deferred to a later run ⇒ warning, not the alarm', async () => {

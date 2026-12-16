@@ -17,6 +17,9 @@ import {
   localeOrderForDate,
   draftVisualKind,
   bannedCopyHits,
+  platformDraftCounts,
+  starvedPlatforms,
+  draftRunsDoneFor,
   repeatBlockedIds,
   IG_DAILY_HARD_CAP,
   resetScheduleWarningsForTests,
@@ -1171,5 +1174,58 @@ describe('pickNextPlatformDraft — 시리즈·일진 가족 순서', () => {
       }),
     ])
     expect((await pickNextPlatformDraft(TODAY, ['en'], 'threads', NOW_G))?.id).toBe('tarot-low')
+  })
+})
+
+describe('platform starvation — postable drafts per platform (drafts cron alarm + admin status)', () => {
+  it('counts drafts that can post on each platform: not rejected, caption present, no banned copy', () => {
+    const drafts = [
+      draft({ id: 'both' }),
+      draft({
+        id: 'ig-vetoed',
+        vetoed: { instagram: 'judge_veto' },
+        variants: [variant('threads')],
+      }),
+      draft({ id: 'rejected', status: 'rejected' }),
+      draft({
+        id: 'banned-threads',
+        locale: 'en',
+        variants: [
+          variant('threads', { caption: 'send this to the virgo who did.' }),
+          variant('instagram'),
+        ],
+      }),
+      draft({
+        id: 'empty-ig',
+        variants: [variant('threads'), variant('instagram', { caption: '' })],
+      }),
+    ]
+    expect(platformDraftCounts(drafts)).toEqual({ threads: 3, instagram: 2 })
+  })
+
+  it('a published draft still counts for its platform (it already posted there)', () => {
+    const posted = draft({
+      variants: [variant('threads', { externalId: 't1', publishedAt: '2026-07-09T12:00:00Z' })],
+    })
+    expect(platformDraftCounts([posted])).toEqual({ threads: 1, instagram: 0 })
+  })
+
+  it('names the platform at 0 only when the day has drafts', () => {
+    expect(starvedPlatforms({ instagram: 0, threads: 5 }, 5)).toEqual(['ig'])
+    expect(starvedPlatforms({ instagram: 3, threads: 0 }, 3)).toEqual(['threads'])
+    expect(starvedPlatforms({ instagram: 0, threads: 0 }, 2)).toEqual(['ig', 'threads'])
+    expect(starvedPlatforms({ instagram: 1, threads: 1 }, 2)).toEqual([])
+    // 초안 0 건은 no_drafts 경보 몫
+    expect(starvedPlatforms({ instagram: 0, threads: 0 }, 0)).toEqual([])
+  })
+
+  it('draft runs count as done from 10:45 UTC on the social day (last cron 10:35 + 300 s)', () => {
+    expect(draftRunsDoneFor('2026-12-09', new Date('2026-12-09T10:44:59Z'))).toBe(false)
+    expect(draftRunsDoneFor('2026-12-09', new Date('2026-12-09T10:45:00Z'))).toBe(true)
+    // 소셜 하루(ET)의 밤 — UTC 로는 다음 날 새벽
+    expect(draftRunsDoneFor('2026-12-09', new Date('2026-12-10T03:00:00Z'))).toBe(true)
+    // ET 자정 직후(04:00~05:00 UTC)는 그날 크론 전
+    expect(draftRunsDoneFor('2026-12-10', new Date('2026-12-10T05:30:00Z'))).toBe(false)
+    expect(draftRunsDoneFor('not-a-date', new Date('2026-12-10T12:00:00Z'))).toBe(false)
   })
 })

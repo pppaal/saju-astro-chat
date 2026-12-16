@@ -207,6 +207,57 @@ function isEligibleFor(
   return bannedCopyHits(draft, platform).length === 0
 }
 
+/**
+ * 그날 초안 중 플랫폼별로 나갈 수 있는 초안 수 — 반려 아님 + 그 플랫폼 캡션 있음 + 금지 문구
+ * 없음(isEligibleFor 에서 발행 여부만 뺀 것: 이미 나간 초안도 그 플랫폼 몫이다). 심사·안전 검사가
+ * 한 플랫폼만 보류한 초안은 그 플랫폼 캡션이 없어 여기서 빠진다.
+ */
+export function platformDraftCounts(drafts: readonly SocialPostDraft[]): {
+  threads: number
+  instagram: number
+} {
+  const count = (platform: AutoPublishPlatform): number =>
+    drafts.filter((d) => {
+      if (d.status === 'rejected') return false
+      const v = d.variants.find((x) => x.platform === platform)
+      return Boolean(v?.caption) && bannedCopyHits(d, platform).length === 0
+    }).length
+  return { threads: count('threads'), instagram: count('instagram') }
+}
+
+/** 경보 코드에 쓰는 플랫폼 이름 — platform_starved:ig / platform_starved:threads. */
+export type StarvedPlatformCode = 'ig' | 'threads'
+
+/**
+ * 초안은 있는데 한 플랫폼이 나갈 초안 0 건 — 그 플랫폼은 그날 게시 0 (심사·안전 검사 보류가 한
+ * 플랫폼에만 몰린 경우). 초안이 아예 없으면 빈 배열(그건 no_drafts 경보 몫). 두 플랫폼 다 0 이면
+ * 둘 다 돌려준다(초안은 있지만 전부 반려·금지 문구).
+ */
+export function starvedPlatforms(
+  counts: { threads: number; instagram: number },
+  totalDrafts: number
+): StarvedPlatformCode[] {
+  if (totalDrafts === 0) return []
+  const out: StarvedPlatformCode[] = []
+  if (counts.instagram === 0) out.push('ig')
+  if (counts.threads === 0) out.push('threads')
+  return out
+}
+
+/**
+ * 그날(socialDayKey) 초안 크론이 다 끝났다고 볼 시각 — 마지막 실행 10:35 UTC(vercel.json) + 함수
+ * 상한 300초 뒤. 어드민 상태는 그 뒤에만 "굶는 플랫폼"을 띄운다(뒤 실행이 아직 채울 수 있을 때
+ * 경보를 내지 않는다). 소셜 하루(America/New_York)의 UTC 날짜 = dayKey 인 아침에 돈다.
+ */
+export const DRAFT_RUNS_DONE_UTC_MINUTE = 10 * 60 + 45
+
+export function draftRunsDoneFor(dayKey: string, now: Date = new Date()): boolean {
+  const hh = String(Math.floor(DRAFT_RUNS_DONE_UTC_MINUTE / 60)).padStart(2, '0')
+  const mm = String(DRAFT_RUNS_DONE_UTC_MINUTE % 60).padStart(2, '0')
+  const doneAt = Date.parse(`${dayKey}T${hh}:${mm}:00Z`)
+  return Number.isFinite(doneAt) && now.getTime() >= doneAt
+}
+
 // 같은 초안이 두 플랫폼에 같은 시간대에 나가면 "복붙 계정"처럼 보인다 — 다른
 // 플랫폼으로 최근 60분 안에 나간 초안은 이번엔 고르지 않는다.
 const CROSS_PLATFORM_GAP_MS = 60 * 60 * 1000

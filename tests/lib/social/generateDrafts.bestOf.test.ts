@@ -198,6 +198,8 @@ describe('fillDailyDrafts — full mode (best-of-3 + judge)', () => {
       total: 12,
       missingSlots: [],
       mode: 'full',
+      // 플랫폼별로 나갈 수 있는 초안 수 — 초안 크론의 platform_starved 경보가 읽는다.
+      platformDrafts: { instagram: 12, threads: 12 },
     })
     expect(report.usd).toBeCloseTo(36 * 0.04 + 12 * 0.05, 9)
 
@@ -353,6 +355,8 @@ describe('fillDailyDrafts — judge veto and the safety check', () => {
     const report = await fillDailyDrafts(DATE, { deadlineMs: far() })
     expect(report.created).toBe(12)
     expect(report.vetoedSlots).toBe(12)
+    // Threads 는 나갈 초안 0 — 마지막 초안 크론이 platform_starved:threads 경보를 낸다.
+    expect(report.platformDrafts).toEqual({ instagram: 12, threads: 0 })
     expect(byKind('safety')).toHaveLength(0)
     for (const d of drafts()) {
       expect(d.variants.map((v) => v.platform)).toEqual(['instagram', 'youtube'])

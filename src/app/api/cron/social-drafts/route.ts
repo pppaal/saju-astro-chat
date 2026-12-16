@@ -15,6 +15,8 @@
 // 실행(10:30 UTC 이후)은 미루지 않고 보통 슬롯으로 내려서 만든다.
 // 비주얼(IG 캐러셀·릴스 대상 고르기)은 그날 슬롯이 다 찼거나 마지막 실행일 때만 — 앞 실행이
 // 먼저 만든 몇 개(시리즈·타로 A/B·사주 A)에서만 고르면 IG 가 같은 소재·카테고리로 쏠린다.
+// 경보: 그날 초안 0 건 → no_drafts(500). 마지막 실행에 한 플랫폼만 나갈 초안 0 건 →
+// platform_starved:ig|threads(500, 비주얼은 돈 뒤).
 
 import { NextResponse } from 'next/server'
 import { logger } from '@/lib/logger'
@@ -27,6 +29,7 @@ import { cacheDel, cacheSetNx } from '@/lib/cache/redis-cache'
 import { socialDayKey } from '@/lib/social/dayKey'
 import { fillDailyDrafts, moreDraftRunsToday } from '@/lib/social/generateDrafts'
 import { isPaused } from '@/lib/social/pause'
+import { starvedPlatforms } from '@/lib/social/schedule'
 import { renderDailyVisuals, type VisualRunReport } from '@/lib/social/visuals'
 
 export const dynamic = 'force-dynamic'
@@ -134,6 +137,24 @@ async function handle(request: Request): Promise<NextResponse> {
     } catch (error) {
       // 비주얼 실패는 초안에 영향 없음(이미지 발행 폴백) — 리포트만 null.
       logger.error('[Cron social-drafts] visuals failed', { date, error })
+    }
+    // 마지막 실행인데 한 플랫폼이 나갈 초안 0 건 — 그 플랫폼은 오늘 게시 0 (심사·안전 검사 보류가
+    // 한쪽에 몰림). no_drafts 와 같은 경보(오류 로그 + 500). 뒤 실행이 남았으면 아직 채울 수 있어
+    // 내지 않는다. 비주얼은 다른 플랫폼 초안으로 이미 돌았다.
+    const starved = moreRuns ? [] : starvedPlatforms(fill.platformDrafts, fill.total)
+    if (starved.length > 0) {
+      const error = `platform_starved:${starved.join(',')}`
+      logger.error(
+        '[Cron social-drafts] a platform has no postable drafts today — it will not post',
+        {
+          date,
+          error,
+          platformDrafts: fill.platformDrafts,
+          vetoedSlots: fill.vetoedSlots ?? 0,
+          missing: fill.missingSlots.length,
+        }
+      )
+      return NextResponse.json({ success: false, date, error, fill, visuals }, { status: 500 })
     }
     return NextResponse.json({ success: true, date, fill, visuals })
   } catch (error) {
