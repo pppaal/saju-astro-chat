@@ -621,12 +621,33 @@ The last row is the review case: before the per-kind pace rule the same month hi
 around day 25 and then made no drafts at all (142 refused reservations); now it slows down
 (2 candidates, then 1) and posts every day.
 
-By kind (central): draft $87, judge $31, visual $5, reply $13, learn $1.3, agent $6, safety $0
-(every slot is judged in full mode) — all well under the kind caps. The safety check costs
-about $0.02 a call; in the worst case above it runs ~125 times a month (~$3.4, lean days and
-near-cap slots). Highest day $4.7; the highest the day ledger gets with open reservations
+By kind (central): draft $87, judge $31, visual $5, reply $13, learn $1.3, agent $6 — all well
+under the kind caps. The safety check costs about $0.02 a call; centrally it runs only on visual
+sets and agent edits (~124 calls, ~$2.5 a month — every slot is judged in full mode), in the
+worst case ~360 times a month (lean days, near-cap slots, visuals and 6 edits a day), which
+reaches its $10 cap (see the veto table below). Highest day $4.7; the highest the day ledger gets with open reservations
 is $9.5 (lean line $12.90). Posts: 6 Threads + 3 Instagram + 1 self-link reply a day, far
 under Meta's publishing limits (Threads 250 posts / 24 h, Instagram 25+ API posts / 24 h).
+
+Veto rate (review 6). The model gate now also runs on each carousel and kinetic reel (one safety
+call per set) and on each admin-agent edit (light agent 1 edit a day, heavy 6). The simulation
+adds a veto rate per slot per platform; "correlated" means a vetoed pick loses both platforms, so
+every veto is a regeneration on a later drafts run (the cost upper bound). January 2027, current
+caps:
+
+| Scenario                          | 0 %                                        | 10 % correlated                       | 20 % correlated                          |
+| --------------------------------- | ------------------------------------------ | ------------------------------------- | ---------------------------------------- |
+| Central                           | $146 (safety $2.5)                         | $157, 43 regenerated slots, none lost | $158, 86 regenerated, 5 lost             |
+| Thinking doubled                  | $159                                       | $164                                  | $167, 2 lost                             |
+| Thinking doubled + agent at cap   | $177                                       | $184                                  | $191, safety cap hit day 30, 1 empty day |
+| Worst case (+ 6 extra drafts/day) | $199.7, safety cap hit day 30, 1 empty day | $199.9, 4 empty days                  | $199.9, 5 empty days                     |
+
+The month total never passes $200 (the budget refuses the reservation), but in the worst case the
+$10 safety cap (now shared by drafts, visuals and edits) and then the $200 wall stop the last days'
+drafts. Smallest change that keeps the worst case off the wall (simulated, the $200 cap
+unchanged): safety cap $10 → $15 (code default; the env can only lower it) together with
+`SOCIAL_AGENT_MONTHLY_USD=40` (0 % and 10 % correlated: no lost slots, $191–199) or `=30` (20 %
+correlated: no empty days, $197–199). Central months are unchanged by either.
 
 ### Timing
 

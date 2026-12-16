@@ -216,10 +216,12 @@ export function socialAgentMonthlyCapUsd(): number {
 
 /**
  * kind 별 월 상한 기본값 (USD). env 는 이 값보다 낮게만 설정된다. agent 는 별도 env.
- * safety $10 — 심사 없이 뽑힌 초안마다 짧은 검사 1회(low effort, 실제 ≈ $0.01~0.02). 한 달
- * 내내 lean(하루 13 슬롯 + 에이전트 추가 6 = 19회)이어도 ≈ $6~11 — 상한은 "심사가 매일
- * 실패한다" 같은 이상 상황의 바닥선이다. 상한에 닿으면 검사가 거절되고 초안은 게시되지 않는다
- * (fail closed — 템플릿 폴백이 켜져 있으면 각도 A 슬롯은 템플릿, generateDrafts).
+ * safety $10 — 짧은 검사 1회(low effort, 실제 ≈ $0.01~0.02): 심사 없이 뽑힌 초안마다, 캐러셀·
+ * 키네틱 릴스 한 세트마다, 에이전트 edit_draft 마다. 보통 달은 비주얼·수정만이라 ≈ $2.5. 한 달
+ * 내내 lean(하루 13 슬롯 + 에이전트 추가 6 = 19회)에 에이전트 수정이 많으면 ≈ $10 에 닿는다
+ * (시뮬레이션: GROWTH_MONTH "Veto rate"). 상한에 닿으면 검사가 거절되고 초안은 게시되지 않는다
+ * (fail closed — 그 실행은 후보 구매를 멈추고, 템플릿 폴백이 켜져 있으면 각도 A 슬롯은 템플릿,
+ * generateDrafts). 비주얼은 건너뛰고(이미지 발행), 에이전트 수정은 safety_unavailable 로 거절된다.
  */
 export const SOCIAL_KIND_CAP_DEFAULTS_USD: Readonly<
   Record<Exclude<SocialSpendKind, 'agent'>, number>
