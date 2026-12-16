@@ -209,11 +209,29 @@ describe('buildYearPreviewView (/2027 free preview)', () => {
 
   it('tells an unknown-birth-time buyer the limits before they pay (and says nothing when nothing is missing)', () => {
     const pb = buildYearPreviewView(cal('B'), 'en')
-    expect(pb.unknown?.title).toBe("What we can't see without your birth time")
-    expect(pb.unknown?.line).toMatch(/your hour column/)
-    expect(pb.unknown?.line).toMatch(/your Moon's exact spot/)
-    expect(pb.unknown?.line).toMatch(/can move by weeks/)
-    expect(buildYearPreviewView(cal('B'), 'ko').unknown?.line).toMatch(/무렵/)
+    expect(pb.unknown?.title).toBe('Without your birth time')
+    // 전문 용어 목록이 아니라, 이 사람에게 무엇이 흔들리는지(엔진 데이터에서) 쉬운 말로.
+    expect(pb.unknown?.line).toBe(
+      '2 of your 3 circled dates are rough and can move a week or more. ' +
+        'The Sep–Oct stretch for home and family hangs on your Moon, so it is only a maybe; it can move by weeks or months. ' +
+        "Saju can't read your ideas side (it sits in the hour you were born). " +
+        'Once you add a time, your one picture and how often saju and your stars meet may change.'
+    )
+    expect(pb.unknown?.line).not.toMatch(/rising sign|houses|hour column|day column|Moon's exact/)
+    // 범위 말은 리포트와 같다(빠른 점 = 한 주 이상, 달 = 몇 주에서 몇 달).
+    const b = view('B')
+    expect(b.unknown!.items.map((i) => i.text).join(' ')).toMatch(/weeks or months/)
+    // 대강인 정점(빠른 점)은 하루가 아니라 그 앞뒤 몇 주에 동그라미 — 미리보기와 리포트의 할 일이 같다.
+    const cv1 = b.stretches.find((s) => s.ref === 'cv1')!
+    expect(cv1.do).toMatch(/Circle the weeks around Apr 9\.$/)
+    expect(b.stretches.find((s) => s.ref === 'cv3')!.do).toMatch(/ Circle Jul \d+\.$/)
+    expect(view('B', null, 'ko').stretches.find((s) => s.ref === 'cv1')!.do).toMatch(
+      /앞뒤 몇 주에 동그라미/
+    )
+    const ko = buildYearPreviewView(cal('B'), 'ko').unknown!
+    expect(ko.title).toBe('태어난 시각이 없으면')
+    expect(ko.line).toMatch(/3개 중 2개는 대강이라 한 주 이상/)
+    expect(ko.line).toMatch(/9–10월 집과 가족 구간은 달에 걸려 있어 '아마'/)
     const ca = cal('A')
     expect(buildYearPreviewView(ca, 'en').unknown).toEqual(
       ca.unknown ? expect.objectContaining({ title: ca.unknown.title.en }) : null

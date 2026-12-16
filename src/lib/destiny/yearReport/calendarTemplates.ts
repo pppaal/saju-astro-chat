@@ -361,6 +361,11 @@ function stretchDo(cal: YearCalendar, s: CalStretch, lang: CalLang): string {
     return lang === 'ko'
       ? `${a.ko} ${dt(cal, s.anchor, 'ko')} 무렵을 연필로 적어 두세요.`
       : `${a.en} Pencil in ${dt(cal, s.anchor, 'en')}.`
+  // 출생 시각을 몰라 대강인 정점(빠른 점) — 하루가 아니라 그 앞뒤 몇 주를 적게 한다.
+  if (skySpreadOf(s.sky) === 'weeks')
+    return lang === 'ko'
+      ? `${a.ko} ${dt(cal, s.anchor, 'ko')} 앞뒤 몇 주에 동그라미를 쳐 두세요.`
+      : `${a.en} Circle the weeks around ${dt(cal, s.anchor, 'en')}.`
   return lang === 'ko'
     ? `${a.ko} ${dt(cal, s.anchor, 'ko')}에 동그라미를 쳐 두세요.`
     : `${a.en} Circle ${dt(cal, s.anchor, 'en')}.`

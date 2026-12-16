@@ -17,6 +17,8 @@ import {
   AREA_PLAIN,
   calClock,
   calDate,
+  isMoonGuess,
+  skySpreadOf,
   type CalCall,
   type CalDay,
   type CalLang,
@@ -779,25 +781,67 @@ const UNKNOWN_SHORT: Record<string, { ko: string; en: string }> = {
   sky: { ko: '출생 차트', en: 'your birth chart' },
 }
 
-/** 사기 전에 보이는 정직한 한계 한 줄 — 리포트의 '볼 수 없는 것'과 같은 엔진 목록. */
+/** 구간이 걸친 달 — "Sep–Oct" · "9–10월"(한 달이면 하나). */
+function monthSpan(from: string, to: string, lang: L): string {
+  const a = parts(from)[1]
+  const b = parts(to)[1]
+  if (lang === 'ko') return a === b ? `${a}월` : `${a}–${b}월`
+  return a === b ? MON_EN[a - 1] : `${MON_EN[a - 1]}–${MON_EN[b - 1]}`
+}
+
+/**
+ * 사기 전에 보이는 정직한 한계 한 줄 — 리포트의 '볼 수 없는 것'과 같은 엔진 목록. 출생 시각을 모르면
+ * 전문 용어 목록 대신 이 사람에게 무엇이 흔들리는지를 쉬운 말로(엔진 데이터에서): 동그라미 칠 날 중
+ * 대강인 것, 달에 걸린 '아마' 구간, 사주가 못 읽는 쪽, 시각을 넣으면 바뀔 수 있는 것. 날짜가 움직이는
+ * 폭은 리포트와 같은 말(빠른 점은 한 주 이상, 달은 몇 주에서 몇 달).
+ */
 function previewUnknown(cal: YearCalendar, lang: L): YearPreviewView['unknown'] {
   const u = cal.unknown
   if (!u) return null
-  const names = u.items.map((x) => UNKNOWN_SHORT[x.key]?.[lang]).filter((x): x is string => !!x)
-  if (!names.length) return null
+  const ko = lang === 'ko'
   const timeless = u.items.some((x) => x.key === 'hourPillar')
-  const list =
-    lang === 'ko'
+  if (!timeless) {
+    const names = u.items.map((x) => UNKNOWN_SHORT[x.key]?.[lang]).filter((x): x is string => !!x)
+    if (!names.length) return null
+    const list = ko
       ? names.join(', ')
       : names.length === 1
         ? names[0]
         : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+    return { title: u.title[lang], line: `${list}.` }
+  }
+  const lines: string[] = []
+  const top = cal.top3
+    .map((r) => cal.stretches.find((s) => s.ref === r))
+    .filter((s): s is CalStretch => !!s)
+  // 출생 시각을 몰라 대강인 점(빠른 점)에 걸린 날 — 번지는 느린 트랜짓의 '무렵'은 여기 들지 않는다.
+  const rough = top.filter((s) => skySpreadOf(s.sky) === 'weeks').length
+  if (rough)
+    lines.push(
+      ko
+        ? `동그라미 칠 날 ${top.length}개 중 ${rough}개는 대강이라 한 주 이상 움직일 수 있어요.`
+        : `${rough === top.length ? (rough === 1 ? 'Your' : `All ${rough} of your`) : `${rough} of your ${top.length}`} circled date${rough === 1 ? ' is' : 's are'} rough and can move a week or more.`
+    )
+  const maybes = cal.stretches.filter((s) => isMoonGuess(s.sky)).slice(0, 2)
+  for (const s of maybes)
+    lines.push(
+      ko
+        ? `${monthSpan(s.from, s.to, lang)} ${AREA_PLAIN[s.area].ko} 구간은 달에 걸려 있어 '아마'일 뿐이에요. 몇 주에서 몇 달까지 움직일 수 있어요.`
+        : `The ${monthSpan(s.from, s.to, lang)} stretch for ${AREA_PLAIN[s.area].en} hangs on your Moon, so it is only a maybe; it can move by weeks or months.`
+    )
+  lines.push(
+    ko
+      ? '사주는 생각과 만드는 일 쪽을 읽지 못해요(태어난 시에 있어요).'
+      : "Saju can't read your ideas side (it sits in the hour you were born)."
+  )
+  lines.push(
+    ko
+      ? '시각을 넣으면 나를 보여 주는 그림과 사주와 내 별이 만나는 횟수가 바뀔 수 있어요.'
+      : 'Once you add a time, your one picture and how often saju and your stars meet may change.'
+  )
   return {
-    title: u.title[lang],
-    line:
-      lang === 'ko'
-        ? `${list}.${timeless ? ' 그래서 몇몇 날짜는 "무렵"이고 몇 주까지 움직일 수 있어요. 달이 걸린 구간에는 동그라미를 치지 않아요.' : ''}`
-        : `${list}.${timeless ? ' So some dates say "around" and can move by weeks, and stretches that hang on your Moon are never circled.' : ''}`,
+    title: ko ? '태어난 시각이 없으면' : 'Without your birth time',
+    line: lines.join(' '),
   }
 }
 
