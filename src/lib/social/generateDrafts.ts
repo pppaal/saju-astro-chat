@@ -714,7 +714,7 @@ const FOR_THE_FRIEND_INSTRUCTION =
 const FORMAT_INSTRUCTIONS_EN: Record<SocialFormat, string> = {
   classic: 'classic — the default skeleton described in the rules.',
   question:
-    'question — build the post around ONE poll-style question readers can answer in a word or an emoji, grounded in the detail (an open "what\'s the one thing…?" or a one-word pick; not always "X or Y?"). Never ask for birthdays, birth dates/times or any personal data.',
+    'question — build the post around ONE poll-style question readers could answer in a word or an emoji, grounded in the detail (an open "what\'s the one thing…?" or a one-word pick; not always "X or Y?"). Ask it as a plain question ("which one are you?"); never tell readers to comment, reply, type or drop their answer. Never ask for birthdays, birth dates/times or any personal data.',
   for_the_friend: FOR_THE_FRIEND_INSTRUCTION,
   // 옛 초안 호환 — 같은 지시(보내기 요청 없음).
   send_to: FOR_THE_FRIEND_INSTRUCTION,
@@ -723,7 +723,7 @@ const FORMAT_INSTRUCTIONS_EN: Record<SocialFormat, string> = {
   list3:
     'list3 — exactly three short numbered points (1. 2. 3.), each tied to the detail; the hook promises the list.',
   this_or_that:
-    'this_or_that — offer two concrete options tied to the detail and ask readers to pick one; say in one line what each pick says.',
+    'this_or_that — offer two concrete options tied to the detail, say in one line what each pick says, and close with a plain question asking which one they would pick (never "comment" or "drop it below").',
   save_for_later:
     'save_for_later — a short "do / hold off" checklist for today (2-3 do, 1-2 hold off), practical and screenshot-worthy.',
 }
@@ -802,14 +802,14 @@ export function buildDraftSystemPrompt(
     '  - Break lines every 1-2 sentences for rhythm (no dense paragraphs).',
     '  - Use the concrete detail (day pillar, card name, element) so it reads "how did it know," not generic.',
     '  - Never put a URL/link in the Threads body — links suppress reach.',
-    '  - Close the way the brief\'s "Threads closing" line says: either ONE genuine opinion question tied to the post (answerable in a word), or a plain closing line with no question (a clean takeaway, or the date to remember). About half of our posts end without a question; a feed of questions reads like a poll. Never ask readers to like, share, send, save, tag or comment. Vary the post skeleton, and when you ask, vary the question shape day to day (not always two options; never "who\'s yours?").',
+    '  - Close the way the brief\'s "Threads closing" line says: either ONE genuine opinion question tied to the post (answerable in a word), or a plain closing line with no question (a clean takeaway, or the date to remember). About half of our posts end without a question; a feed of questions reads like a poll. A question stays a plain question ("which one are you?"): never tell readers to comment, reply, type or drop an answer, and never ask them to like, share, send, save or tag. Vary the post skeleton, and when you ask, vary the question shape day to day (not always two options; never "who\'s yours?").',
     '  - Ban the word "literally". At most ONE staccato fragment (a run of one-word sentences) per post — stacking them reads like parody.',
     '  - Keep the Threads caption under 420 chars (excluding hashtags); short posts win.',
     '  - Frame it as "Korean astrology" (rides the K-wave; instantly graspable to western readers who don\'t know "Saju") crossed with their familiar zodiac — lean into "your western sign says X, your Korean chart says Y" when it fits.',
     '- Plain words (important): write for someone who has never heard of Saju, tarot or astrology. Everyday words and short sentences. The first time a Korean-astrology term appears (day pillar, stem, branch, five elements, Ipchun), explain it in a few plain words of your own (a short gloss in parentheses, worded fresh for this post). Never stack jargon. Gloss a term in passing, at most once, and never open a post with a definition ("tarot is 78 picture cards…").',
     '- YouTube: a Shorts script (15-25s, hook -> body -> CTA).',
     '- CTA: only the YouTube script may include the CTA URL given in the brief, written as "<that URL> (free, no sign-up)". NO URL in Instagram or Threads bodies — IG caption links aren\'t clickable and read as spam; no bare domains either. Mention the bio link only when the post promises a concrete free thing, and name it ("free compatibility check, no sign-up — link in bio"). Most posts need no CTA.',
-    '- No engagement bait: never ask readers to like, share, send, save, tag or comment, on any platform.',
+    '- No engagement bait: never tell readers to comment, reply, type or drop a word or emoji, DM us, tag someone, or like, share, send, save or follow, on any platform. A plain question to readers is fine ("which one are you?"); just never say where or how to answer ("below", "in the comments", "in the replies").',
     '- Never write "we see you", "we saw it", "we\'ve all seen it", "has a name", or "that wasn\'t X. that was Y.".',
     '- Posts go out anytime from 7am to 11pm ET: no morning-only advice.',
     "- Hashtags (Instagram 3-5 total): #koreanastrology on every non-tarot post, #tarot on tarot posts + 1-2 subject tags (#threeofcups #virgo #yearofthetiger) + 1-2 category tags taken from the brief's tag anchors. Only real tags people actually search — NEVER invent compound tags (#moneylove) and NEVER add tags unrelated to this post's topic (#tarot on a compatibility post, #koreanastrology on tarot). Threads 0-1 only (tag-stuffing reads as spam), YouTube #Shorts.",
@@ -877,7 +877,7 @@ export function threadsClosingFor(input: {
 
 const THREADS_CLOSING_EN: Record<ThreadsClosing, string> = {
   question:
-    'Threads closing: end with ONE genuine opinion question tied to the post, answerable in a word.',
+    'Threads closing: end with ONE genuine opinion question tied to the post, answerable in a word, asked as a plain question (never "reply with…" or "drop it below").',
   statement:
     'Threads closing: end with a plain closing line, not a question (a clean takeaway, or the date to remember).',
 }

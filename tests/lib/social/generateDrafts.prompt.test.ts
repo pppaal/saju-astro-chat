@@ -258,9 +258,11 @@ describe('owner direction + per-draft note (agent)', () => {
   // 2026-12-16 시리즈 리뷰: Threads 맺음을 "질문 또는 마무리 한 줄"(브리프의 Threads closing
   // 줄)로, 그대로 옮겨지던 예시("fire or water?"·용어 풀이 문장·오프닝 문장)는 말로 설명 — 핀 갱신.
   // 2026-12-16 검증 리뷰: 띠운세 글은 그날을 오행으로만 부른다는 예외 한 문장 — 핀 갱신.
-  const HEAD_SYSTEM_SHA = 'e99418d376186ba6289a24da478971c2b1a6faeff6a0cb29d1af94b0787184ad'
+  // 2026-12-16 심사 0점 정리: 평범한 질문은 괜찮고 명령형 참여 요청(댓글·답글·단어 입력·DM·태그)만
+  // 미끼라는 줄로 바꿨다(심사 하드 제로와 같은 경계) — 핀 갱신.
+  const HEAD_SYSTEM_SHA = 'aea4bb88e6be054181447be3bf9a0fae7a7547275e6917dd74a2fc2375192103'
   const HEAD_SYSTEM_WITH_PLAYBOOK_SHA =
-    '2c36f4f96022751b6cd2b6ccff3fe0036f49911addbb100baedecabf433291f7'
+    'ee8fae6848d72aa02e95693a20d19ec009a12e0adbc491bacf143588292686c8'
   const HEAD_USER_SHA = '04eec9c17d3150a777bb63f1c3bff44e10df571c8e36ad04c233bb92e8f26726'
   const userOf = (opts: Record<string, unknown> = {}) =>
     buildPrompt('en', 'saju', subjectFor('saju', DATE), CTA, {
@@ -347,7 +349,12 @@ describe('tone + engagement-bait rules (2026-12-10 audit)', () => {
     ]) {
       expect(sp.toLowerCase()).not.toContain(bait.toLowerCase())
     }
-    expect(sp).toContain('Never ask readers to like, share, send, save, tag or comment.')
+    expect(sp).toContain(
+      '- No engagement bait: never tell readers to comment, reply, type or drop a word or emoji, DM us, tag someone, or like, share, send, save or follow, on any platform.'
+    )
+    // 평범한 질문은 괜찮다 — 심사 하드 제로의 미끼 경계와 같은 말.
+    expect(sp).toContain('A plain question to readers is fine ("which one are you?")')
+    expect(sp).not.toMatch(/ask readers to pick/i)
   })
 
   it('Threads may close with a question OR a plain line (about half without a question), set per slot in the brief', () => {
@@ -396,7 +403,7 @@ describe('tone + engagement-bait rules (2026-12-10 audit)', () => {
     const q = buildPrompt('en', 'saju', subject, CTA, { angle: 'A', closing: 'question' })
     const st = buildPrompt('en', 'saju', subject, CTA, { angle: 'A', closing: 'statement' })
     expect(q.userPrompt).toContain(
-      'Threads closing: end with ONE genuine opinion question tied to the post, answerable in a word.'
+      'Threads closing: end with ONE genuine opinion question tied to the post, answerable in a word, asked as a plain question (never "reply with…" or "drop it below").'
     )
     expect(st.userPrompt).toContain(
       'Threads closing: end with a plain closing line, not a question (a clean takeaway, or the date to remember).'

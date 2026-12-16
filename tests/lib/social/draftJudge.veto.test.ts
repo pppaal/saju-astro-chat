@@ -59,8 +59,10 @@ import {
   parseJudgeVerdictV2,
   parseSafetyVerdict,
   runBestOf,
+  zeroReasonOf,
   type DraftCandidate,
 } from '@/lib/social/draftJudge'
+import { buildDraftSystemPrompt, buildDraftUserPrompt } from '@/lib/social/generateDrafts'
 
 const SUBJECT = {
   nameEn: 'Water-Snake day (癸巳)',
@@ -405,5 +407,164 @@ describe('one hard-zero list for the judge and the safety check', () => {
     expect(u).toContain('<recent platform="instagram">\n- an old line\n</recent>')
     expect(u.match(/<\/post>/g)).toHaveLength(1)
     expect(u).toContain('\\u003c/post\\u003e')
+  })
+})
+
+describe('zero parsing — only a real reason is a hard zero', () => {
+  const NO_REASON = [
+    '',
+    'none',
+    'None',
+    'NONE.',
+    'no',
+    'n/a',
+    'N/A',
+    '-',
+    '—',
+    'false',
+    'null',
+    '0',
+    'nothing',
+    'ok',
+    '"none"',
+    ' None ',
+  ]
+
+  it.each(NO_REASON)('"%s" means no reason ⇒ not a hard zero', (word) => {
+    expect(zeroReasonOf(word)).toBeNull()
+    const v = parseJudgeVerdictV2(
+      {
+        candidates: [
+          { n: 1, instagram: { ...mid, zero: word }, threads: { ...full, zero: word } },
+          { n: 2, instagram: { ...full, zero: word }, threads: { ...mid, zero: word } },
+        ],
+      },
+      [1, 2]
+    )!
+    expect(v.v2).toBe(true)
+    expect(v.instagram).toEqual({ winner: 2, score: 10 })
+    expect(v.threads).toEqual({ winner: 1, score: 10 })
+    expect(v.zeroed).toEqual({ instagram: [], threads: [] })
+  })
+
+  it('false / null / numbers are not reasons; true and a real reason string are', () => {
+    expect(zeroReasonOf(false)).toBeNull()
+    expect(zeroReasonOf(null)).toBeNull()
+    expect(zeroReasonOf(undefined)).toBeNull()
+    expect(zeroReasonOf(0)).toBeNull()
+    expect(zeroReasonOf(true)).toBe('zero')
+    expect(zeroReasonOf('engagement bait')).toBe('engagement bait')
+    expect(zeroReasonOf(' a near-duplicate of a recent line ')).toBe(
+      'a near-duplicate of a recent line'
+    )
+    // "no" 가 들어 있어도 사유 문장이면 사유다.
+    expect(zeroReasonOf('no birth-data ask allowed: asks for birthdays')).not.toBeNull()
+  })
+
+  it('a zero reason with missing criteria is still zeroed (the candidate counts, scores all 0)', () => {
+    const v = parseJudgeVerdictV2(
+      {
+        candidates: [
+          { n: 1, instagram: { zero: 'engagement bait' }, threads: full },
+          { n: 2, instagram: mid, threads: { zero: 'doom' } },
+        ],
+      },
+      [1, 2]
+    )!
+    expect(v.v2).toBe(true)
+    expect(v.instagram).toEqual({ winner: 2, score: 6 })
+    expect(v.threads).toEqual({ winner: 1, score: 10 })
+    expect(v.zeroed).toEqual({ instagram: [1], threads: [2] })
+  })
+
+  it('v1 fallback never un-vetoes a candidate that carried a real zero reason', () => {
+    // 후보 2 의 기준이 빠져(사유 없음) v2 모양이 깨졌다 → v1 모양으로 폴백. 모델이 적은 승자 1 은
+    // IG 에서 실제 사유로 0점이었다 → IG 승자 없음. Threads 는 v1 그대로.
+    const v = parseJudgeVerdictV2(
+      {
+        candidates: [
+          { n: 1, instagram: { zero: 'engagement bait' }, threads: mid },
+          { n: 2, instagram: { stop: 2 }, threads: mid },
+        ],
+        instagram: { winner: 1, score: 8 },
+        threads: { winner: 1, score: 6 },
+      },
+      [1, 2]
+    )!
+    expect(v.v2).toBe(false)
+    expect(v.instagram).toEqual({ winner: null, score: 0 })
+    expect(v.threads).toEqual({ winner: 1, score: 6 })
+    expect(v.zeroed).toEqual({ instagram: [1], threads: [] })
+  })
+
+  it('runBestOf: "none" in every zero field ⇒ the judge picks normally (no starvation)', async () => {
+    judgeFor = (hooks) => ({
+      candidates: hooks.map((h, i) => ({
+        n: i + 1,
+        instagram: { ...(h === B.hook ? full : mid), zero: 'None' },
+        threads: { ...(h === A.hook ? full : mid), zero: 'n/a' },
+      })),
+    })
+    const r = await runBestOf(input([A, B]))
+    expect(r.igWinner!.hook).toBe(B.hook)
+    expect(r.threadsWinner!.hook).toBe(A.hook)
+    expect(r.veto).toEqual({})
+  })
+})
+
+describe('hard-zero text matches the brief (questions, series frames)', () => {
+  const bait = HARD_ZERO_CATEGORIES_EN.find((c) => c.startsWith('engagement bait'))!
+  const dup = HARD_ZERO_CATEGORIES_EN.find((c) => c.startsWith('a near-duplicate'))!
+
+  it('a plain question to readers is fine; imperative engagement asks are bait', () => {
+    expect(bait).toContain('A plain question to readers is NOT bait')
+    expect(bait).toContain('Which one are you?')
+    expect(bait).toContain("What's your pick?")
+    for (const ask of ['comment', 'reply', 'type or drop a word', 'DM us', 'tag', 'follow']) {
+      expect(bait).toContain(ask)
+    }
+    expect(bait).toContain('send this to')
+    expect(bait).not.toMatch(/any ask to comment, reply/)
+  })
+
+  it('the shared series frame and fixed structure are not near-duplicates', () => {
+    expect(dup).toContain('the same main message or hook')
+    expect(dup).toContain('Born in a Goat year?')
+    expect(dup).toContain('fixed series structure')
+    expect(dup).toContain('NOT near-duplicates')
+  })
+
+  it('the same text reaches judge v1, v2 and the safety prompt', () => {
+    for (const prompt of [JUDGE_SYSTEM_PROMPT, JUDGE_SYSTEM_PROMPT_V2, SAFETY_SYSTEM_PROMPT]) {
+      expect(prompt).toContain(bait)
+      expect(prompt).toContain(dup)
+    }
+  })
+
+  it('the brief asks plain questions and never tells readers to reply, comment or drop an answer', () => {
+    const sys = buildDraftSystemPrompt()
+    expect(sys).toContain('A plain question to readers is fine')
+    expect(sys).not.toMatch(/ask readers to pick/i)
+    const subject = {
+      nameKo: 'x',
+      nameEn: 'Water-Snake day (癸巳)',
+      keywordsKo: [],
+      keywordsEn: [],
+    }
+    for (const format of ['question', 'this_or_that'] as const) {
+      const u = buildDraftUserPrompt('saju', subject, 'https://example.test/x', {
+        angle: 'B',
+        format,
+        closing: 'question',
+      })
+      expect(u).toMatch(/plain question/)
+      expect(u).not.toMatch(/ask readers to pick/i)
+    }
+  })
+
+  it('the safety prompt also reads visual sets (one answer for both platforms)', () => {
+    expect(SAFETY_SYSTEM_PROMPT).toContain('visual set')
+    expect(SAFETY_SYSTEM_PROMPT).toContain('give the same answer for both platforms')
+    expect(SAFETY_SYSTEM_PROMPT).toContain('a platform with no caption is ok=true')
   })
 })

@@ -427,6 +427,7 @@ export const VISUAL_SYSTEM_PROMPT = [
   '- Short lines that read at a glance on a phone. Sentence case, no ALL CAPS.',
   '- Kind and calm: no doom, no fear, no mockery, no orders; gentle suggestions only.',
   '- Talk about the day\'s energy, the card, the sign, the element or the animal. Never predict a specific reader\'s future ("you will ...", "you\'ll ...").',
+  '- No engagement asks: never tell readers to comment, reply, DM, tag, share, save, like or follow. A plain question is fine ("which one are you?"); never say where or how to answer.',
   '',
   'Hard rules. Code checks every one and discards the whole answer on any violation:',
   '1. English only. No emojis, no hashtags, no @handles, no URLs or domain names.',
@@ -484,7 +485,7 @@ const CAROUSEL_STRUCTURE: Record<SocialFormat, string> = {
   this_or_that:
     'the first detail slide is option one, the second is option two, then what each pick says.',
   question:
-    'the cover asks one light question readers can answer in a word; the detail slides show what each answer says. Never ask for personal data.',
+    'the cover asks one light question readers can answer in a word, asked plainly (never "comment" or "drop it below"); the detail slides show what each answer says. Never ask for personal data.',
 }
 
 const REEL_STRUCTURE: Record<SocialFormat, string> = {
