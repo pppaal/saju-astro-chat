@@ -16,6 +16,19 @@ describe('buildScopeLine', () => {
     expect(en).toMatch(/BOTH|weave the two/i)
   })
 
+  it('both: one story, no per-system quota (the quota split answers into a saju half and an astrology half)', () => {
+    const ko = buildScopeLine({ saju: true, astro: true }, 'ko')
+    const en = buildScopeLine({ saju: true, astro: true }, 'en')
+    expect(en).toBe(
+      '[Scope for THIS answer] Use both saju and astrology, told as one story, even if an earlier turn used only one of them.\n\n'
+    )
+    expect(ko).toBe(
+      '[이번 답변 범위] 사주·점성 둘 다, 한 이야기로. 이전 턴에서 한쪽만 썼더라도 지금은 둘을 함께 엮어.\n\n'
+    )
+    expect(en).not.toMatch(/at least one/i)
+    expect(ko).not.toContain('최소 하나')
+  })
+
   it('saju-only: scopes to Saju, forbids astrology', () => {
     expect(buildScopeLine({ saju: true, astro: false }, 'ko')).toMatch(/사주만/)
     expect(buildScopeLine({ saju: true, astro: false }, 'en')).toMatch(/Saju only/i)

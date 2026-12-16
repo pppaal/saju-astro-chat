@@ -379,8 +379,13 @@ runCompat('X5 compat: the Sonnet 5.5 request and the cached pair block', () => {
  * astrology day signal, stem/code-name rules agree with the never-output list). After trimming
  * duplicate wording the both-sources EN prompt is ≈ +170 tokens over 5900-era (D_seoul_late_zi
  * 6057). Context rows are unchanged, and the system block is prompt-cached.
+ * 6100 → 6250: the F+ voice (eight principles with reasons, three made-up worked examples per
+ * source mode, five reading-check lines) replaced the fixed answer template, the word caps and
+ * the citation-per-sentence rule. The both-sources EN system prompt went from ≈2410 to ≈2580
+ * tokens (+170; D_seoul_late_zi 6057 → 6227, A 6029, B3 5908, C 5830). Context rows are
+ * unchanged, and the system block is prompt-cached, so per-answer cost barely moves.
  */
-const DESTINY_BUDGET = 6100
+const DESTINY_BUDGET = 6250
 run(`X6 destiny token budget (system + stable + daily) <= ${DESTINY_BUDGET}`, () => {
   for (const id of DESTINY_IDS) {
     it(id, async () => {

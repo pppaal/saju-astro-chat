@@ -116,32 +116,33 @@ describe('counselor source toggle — astro-only gets every astrology fact that 
 })
 
 describe('counselor source toggle — 시스템 프롬프트 지시', () => {
-  it('사주만: 사주-범위 지시 + 융합 규칙 제거 + 일진 규칙 유지, 점성-범위 지시 없음', () => {
+  it('사주만: 사주-범위 지시 + 한 이야기 지시 제거 + 일진 규칙 유지, 점성-범위 지시 없음', () => {
     const ko = buildDestinyCounselorPrompt('ko', { saju: true, astro: false })
-    expect(ko).toContain('사주(four pillars)만')
-    expect(ko).toContain('## 일진 블록(오늘부터 14일)') // 일진 규칙 유지(사주 데이터 존재)
-    expect(ko).toContain('배우자성') // 사주 전용 배우자성 규칙(O2)
-    expect(ko).toContain('이전 대화에서 점성을 언급했더라도') // 대화 누수 차단
-    expect(ko).not.toContain('한 흐름 안에서 통합') // 융합 규칙 제거
-    expect(ko).not.toContain('서양 점성(astrology)만')
+    expect(ko).toContain('사주만\n이번 상담은 사주만 써요.')
+    expect(ko).toContain('14일 일진 목록에서 그날 간지를 일간과 견줘 읽') // 일진 규칙 유지(사주 데이터 존재)
+    expect(ko).toContain('연애·결혼 시기: 여성은 관성') // 사주 전용 배우자성 규칙(O2)
+    expect(ko).toContain('앞에서 점성 얘기가 나왔더라도') // 대화 누수 차단
+    expect(ko).not.toContain('두 체계, 한 이야기') // 둘 다 전용 지시 제거
+    expect(ko).not.toContain('이번 상담은 서양 점성술만 써요')
   })
 
-  it('점성만: 점성-범위 지시 + 융합/일진 규칙 제거, 사주-범위 지시 없음', () => {
+  it('점성만: 점성-범위 지시 + 한 이야기/일진 규칙 제거, 사주-범위 지시 없음', () => {
     const ko = buildDestinyCounselorPrompt('ko', { saju: false, astro: true })
-    expect(ko).toContain('서양 점성(astrology)만')
-    expect(ko).toContain('이전 대화에서 사주를 언급했더라도')
-    expect(ko).not.toContain('## 일진 블록(오늘부터 14일)') // 일진 규칙 제거(일진 데이터 없음)
-    expect(ko).not.toContain('배우자성') // 사주 데이터 없음 → 배우자성 규칙도 제거
-    expect(ko).not.toContain('한 흐름 안에서 통합')
-    expect(ko).not.toContain('사주(four pillars)만')
+    expect(ko).toContain('점성만\n이번 상담은 서양 점성술만 써요.')
+    expect(ko).toContain('앞에서 사주 얘기가 나왔더라도')
+    expect(ko).not.toContain('14일 일진 목록') // 일진 규칙 제거(일진 데이터 없음)
+    expect(ko).not.toContain('연애·결혼 시기') // 사주 데이터 없음 → 배우자성 규칙도 제거
+    expect(ko).not.toContain('두 체계, 한 이야기')
+    expect(ko).not.toContain('이번 상담은 사주만 써요')
   })
 
-  it('둘 다(기본): 융합 규칙 유지, 단일-소스 범위 지시 없음', () => {
+  it('둘 다(기본): 한 이야기 지시 유지(할당 없음), 단일-소스 범위 지시 없음', () => {
     const ko = buildDestinyCounselorPrompt('ko')
-    expect(ko).toContain('한 흐름 안에서 통합')
-    expect(ko).toContain('사주에서 최소 하나') // 균형 규칙
-    expect(ko).not.toContain('사주(four pillars)만')
-    expect(ko).not.toContain('서양 점성(astrology)만')
+    expect(ko).toContain('두 체계, 한 이야기')
+    expect(ko).toContain('둘이 만나는 곳에서 한 이야기로 엮어요')
+    expect(ko).not.toContain('사주에서 최소 하나') // 옛 할당 규칙은 사라졌다
+    expect(ko).not.toContain('이번 상담은 사주만 써요')
+    expect(ko).not.toContain('이번 상담은 서양 점성술만 써요')
   })
 
   it('EN 단일 소스도 ko/en 모두 비지 않는다 (드리프트 가드)', () => {

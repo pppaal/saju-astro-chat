@@ -31,20 +31,26 @@ describe('운명상담사 (route.ts) — system prompt + cachedUserContext', () 
     read('lib/prompts/destinyCounselorPrompt.ts') +
     read('lib/destiny/counselorContextCache.ts')
 
-  it('system prompt 에 "다정한 멘토" 톤 한 줄 (#293)', () => {
-    expect(route).toMatch(/다정.*공감.*따뜻한 멘토/)
-    expect(route).toMatch(/warm.*empathetic mentor/i)
+  it('system prompt 에 다정한 말투 한 줄 (#293 → F+)', () => {
+    // #293 의 "다정한 멘토" 한 줄은 F+ 에서 "노련한 풀이가이면서 다정하고 솔직한 친구"로 바뀌었다.
+    expect(route).toMatch(/다정하고 솔직한 친구처럼/)
+    expect(route).toMatch(/warm, honest friend who happens to be a seasoned reader/i)
   })
 
-  it('system prompt 에 두 시스템 통합 디테일 (#293)', () => {
-    expect(route).toMatch(/하나의 비유\/스토리로 엮/)
-    expect(route).toMatch(/weave them into one metaphor\/story/i)
+  it('system prompt 에 두 시스템 통합 디테일 (#293 → F+)', () => {
+    // 같은 쪽을 가리키면 한 이야기로 한 번에 — F+ 의 '두 체계, 한 이야기'.
+    expect(route).toMatch(
+      /둘이 만나는 곳에서 한 이야기로 엮어요\. 같은 쪽을 가리키면 한 번에 말하고/
+    )
+    expect(route).toMatch(/tell one story where they meet.*when they agree, say it once/i)
   })
 
-  it('system prompt 에 [Meta] 룰 (#293)', () => {
-    // B4(v15): '[Meta] birthTimeUnknown=true 이면 … 인용 금지; 일진 행은 유효' (옛 문구 '[Meta] 의 …').
-    expect(route).toMatch(/\[Meta\] (의 )?birthTimeUnknown=true.*인용 금지/)
-    expect(route).toMatch(/\[Meta\] (has )?birthTimeUnknown=true/)
+  it('system prompt 에 출생시간 모름 룰 (#293, B4)', () => {
+    // [Meta] 줄의 birthTimeUnknown 플래그를 읽는 규칙 — 시주·관계(·앵글·하우스)만 빼고 일진은 유효.
+    expect(route).toMatch(/birthTimeUnknown=true이면 시주와 시주 관계.*\(일진은 유효\)/)
+    expect(route).toMatch(
+      /birthTimeUnknown=true: no hour pillar or its relations.*\(daily rows still hold\)/
+    )
   })
 
   it('system prompt 에 ||FOLLOWUP|| 마커 룰 (#306)', () => {
@@ -67,7 +73,7 @@ describe('운명상담사 (route.ts) — system prompt + cachedUserContext', () 
   it('birthCityUnknown 시 위치 의존 결론 금지 — prompt rule (#298)', () => {
     // formatAstroSelf/skipAngles 체인은 slim 리팩터(#426)로 제거됨. 이제
     // birthCityUnknown 가드는 시스템 프롬프트 룰로 enforce.
-    expect(route).toMatch(/birthCityUnknown=true면 위치 의존 결론 금지/)
+    expect(route).toMatch(/birthCityUnknown=true이면 장소에 따른 말은 빼요/)
     expect(route).toMatch(/birthCityUnknown=true: skip place-dependent claims/i)
   })
 

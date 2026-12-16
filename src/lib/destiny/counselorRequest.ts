@@ -92,13 +92,15 @@ export function resolveCounselorSources(
  * ★ 둘 다(both) 도 반드시 한 줄을 박는다. 예전엔 single-source 만 scopeLine 을
  * 가졌고 both 는 빈 값('')이라, "점성만 답한 직후 → 둘 다 전환" 시 현재 턴에 아무
  * 지시가 없어 직전 점성 답변의 recency 로 점성만 이어가는 버그가 있었다(ko/en 공통).
+ * 둘 다 줄은 "한 이야기로" 엮으라고만 한다 — 예전의 "각각 최소 하나씩" 할당은 가장 가까운
+ * 자리에서 매 턴 되풀이돼 답을 '사주 단락 + 점성 단락'으로 갈랐다(시스템 프롬프트의 F+ 말투와 같은 결).
  */
 export function buildScopeLine(sources: DestinySources, lang: CounselorLang): string {
   const both = sources.saju && sources.astro
   if (both) {
     return lang === 'en'
-      ? `[Scope for THIS answer] Use BOTH Saju and astrology — even if an earlier turn answered with only one of them, weave the two together now (at least one signal from each, said in plain words).\n\n`
-      : `[이번 답변 범위] 사주·점성 둘 다 사용. 이전 턴에서 한쪽만 답했더라도 지금은 두 시스템을 함께 엮어서 답해 — 각각 최소 하나씩, 쉬운 말로.\n\n`
+      ? `[Scope for THIS answer] Use both saju and astrology, told as one story, even if an earlier turn used only one of them.\n\n`
+      : `[이번 답변 범위] 사주·점성 둘 다, 한 이야기로. 이전 턴에서 한쪽만 썼더라도 지금은 둘을 함께 엮어.\n\n`
   }
   if (sources.astro) {
     return lang === 'en'
