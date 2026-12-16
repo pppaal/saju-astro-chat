@@ -401,8 +401,21 @@ runCompat('X5 compat: the Sonnet 5.5 request and the cached pair block', () => {
  * natal planet both named. Plus a signing/job-move timing line in the care block. The
  * both-sources EN system prompt went from ≈3750 to ≈4250 tokens (D_seoul_late_zi 7393 → 7899,
  * A 7701, B3 7581, C 7502). Context rows are unchanged and the system block is prompt-cached.
+ * 7950 → 8200: the F+ round-3 fixes (saju-only had five small wrong facts; both and astro-only
+ * passed with one each, and all three showed round-2 rules recited inside replies). Most lines
+ * replace the wording replies recited ("I can't promise", "the decision stays yours", "I'd guess",
+ * the bracketed hidden-stem hedge, the echo disclaimer, "the core element would change"). The rest
+ * are reading checks for the facts that slipped: a midnight day-pillar change flips yin/yang and
+ * changes the element only when the stems differ; a timing picture follows the period's element;
+ * every hardest day is named in any answer; "the only day" is checked against every row and
+ * pillar; the opening picture keeps its season; no comparison with unprinted periods; the decade's
+ * hardest natal tie; a stretch label must fit every daily row; an eclipse is "on" a point only for
+ * a conjunction; signing windows stay clear of every Mercury retrograde; "the quiet part of the
+ * year" is checked like "the best"; the examples' own pictures and phrases are marked as taken.
+ * The both-sources EN system prompt went from ≈4250 to ≈4520 tokens (D_seoul_late_zi 7899 → 8169,
+ * A 7971, B3 7851, C 7772). Context rows are unchanged and the system block is prompt-cached.
  */
-const DESTINY_BUDGET = 7950
+const DESTINY_BUDGET = 8200
 run(`X6 destiny token budget (system + stable + daily) <= ${DESTINY_BUDGET}`, () => {
   for (const id of DESTINY_IDS) {
     it(id, async () => {
