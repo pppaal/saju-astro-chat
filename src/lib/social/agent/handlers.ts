@@ -974,13 +974,19 @@ const editDraft: Handler<'edit_draft'> = async (input, ctx) => {
   if (copied) return copied
   const busy = await publishInProgressRefusal(input.draft_id)
   if (busy) return busy
-  const res = await applyDraftEdit(r.date, input.draft_id, {
-    hook: input.hook,
-    threads_caption: input.threads_caption,
-    threads_hashtags: input.threads_hashtags,
-    instagram_caption: input.instagram_caption,
-    instagram_hashtags: input.instagram_hashtags,
-  })
+  // 바뀐 글은 안전 검사(kind safety) 1회를 지난다 — 다음 단계 창을 남기고 그 앞에서 끊는다.
+  const res = await applyDraftEdit(
+    r.date,
+    input.draft_id,
+    {
+      hook: input.hook,
+      threads_caption: input.threads_caption,
+      threads_hashtags: input.threads_hashtags,
+      instagram_caption: input.instagram_caption,
+      instagram_hashtags: input.instagram_hashtags,
+    },
+    { deadlineMs: ctx.deadlineMs - AGENT_MIN_STEP_WINDOW_MS }
+  )
   if (!res.ok) return fail(res.code, res.message, res.details)
   const d = res.draft
   const th = d.variants.find((v) => v.platform === 'threads')

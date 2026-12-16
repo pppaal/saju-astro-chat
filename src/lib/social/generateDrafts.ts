@@ -1439,6 +1439,17 @@ export async function fillDailyDrafts(
         llmCalls += r.llmCalls
         if (r.budgetStop) llmStopped = true
         safetyStop = r.safetyStop
+        // 안전 검사가 예산·상한·모드·키로 막혔다 — 남은 슬롯의 후보를 더 사면 검사를 못 지나 버려질
+        // 뿐이다. 초안 예산 정지와 같은 깃발로 멈추고, 남은 각도 A 슬롯은 템플릿 폴백(켜져 있으면).
+        if (r.safetyStop) {
+          if (!llmStopped) {
+            logger.warn('[social/generate] safety check blocked — no more candidates this run', {
+              date,
+              slot: slot.key,
+            })
+          }
+          llmStopped = true
+        }
         // 플랫폼마다 따로 — 한쪽이 보류(심사 0점 · 안전 검사)여도 다른 쪽은 나간다.
         if (r.igWinner || r.threadsWinner) {
           draft = composeDraft({
@@ -1732,13 +1743,15 @@ export async function generateExtraDrafts(
     })
     // 플랫폼마다 따로 — 한쪽만 보류면 남은 쪽으로 초안을 만든다. 둘 다 없으면 사유 코드.
     if (!r.igWinner && !r.threadsWinner) {
-      const reason = r.budgetStop
-        ? 'budget'
-        : (r.veto.instagram ??
-          r.veto.threads ??
-          (r.validCount === 0 && r.rejected > 0
-            ? 'validation_failed'
-            : (r.failures[0] ?? 'no_valid_candidate')))
+      // 안전 검사가 예산·상한으로 막힌 것도 'budget' — safety_failed 는 검사 자체가 실패한 경우만.
+      const reason =
+        r.budgetStop || r.safetyStop
+          ? 'budget'
+          : (r.veto.instagram ??
+            r.veto.threads ??
+            (r.validCount === 0 && r.rejected > 0
+              ? 'validation_failed'
+              : (r.failures[0] ?? 'no_valid_candidate')))
       failed.push({ category, reason })
       return
     }

@@ -132,7 +132,7 @@ export const AGENT_TOOLS: readonly ClaudeToolDefinition[] = deepFreeze([
   ),
   tool(
     'edit_draft',
-    'Change the wording of one unpublished draft. Pass new text only for the fields to change and null for the rest. The edited draft must pass the same checks as generated drafts (hook one complete sentence within 60 characters; no links or domains; Instagram 3-5 real hashtags (#koreanastrology, or a #tarot tag on tarot); Threads under 420 characters with at most one hashtag; no fake social proof; no invented sky facts; never ask readers for personal data; still mentions the topic detail; no @handles, messaging apps or requests to DM; no asks to like, share, send, save, tag or comment). If a check fails nothing is saved and the result lists problem codes. Published drafts, and drafts being published right now, cannot be edited. A hook change is refused when the draft already has a carousel or reel (they show the old hook); captions can still change. Refused in a conversation that has read flagged comments. Write natural American English.',
+    'Change the wording of one unpublished draft. Pass new text only for the fields to change and null for the rest. The edited draft must pass the same checks as generated drafts (hook one complete sentence within 60 characters; no links or domains; Instagram 3-5 real hashtags (#koreanastrology, or a #tarot tag on tarot); Threads under 420 characters with at most one hashtag; no fake social proof; no invented sky facts; never ask readers for personal data; still mentions the topic detail; no @handles, messaging apps or requests to DM; no asks to like, share, send, save, tag or comment; a plain question to readers is fine). If a check fails nothing is saved and the result lists problem codes. Changed text then goes through the same safety check as generated drafts (one short Claude call from the social budget): if it flags the text (safety_veto) or cannot run (safety_unavailable) nothing is saved. A draft held back on one platform can still be edited on the other; writing text for the held-back platform (caption, plus 3-5 hashtags for Instagram) brings it back only if it passes both checks. Published drafts, and drafts being published right now, cannot be edited. A hook change is refused when the draft already has a carousel or reel (they show the old hook); captions can still change. Refused in a conversation that has read flagged comments. Write natural American English.',
     {
       type: 'object',
       properties: {
@@ -245,7 +245,7 @@ export const AGENT_TOOLS: readonly ClaudeToolDefinition[] = deepFreeze([
   ),
   tool(
     'get_spend',
-    "This month's social Claude budget: spent and cap, budget mode (full, lean, off) and why, today's spend and daily pace, spend by kind (draft, judge, reply, learn, visual, agent), and the agent's own daily and monthly caps.",
+    "This month's social Claude budget: spent and cap, budget mode (full, lean, off) and why, today's spend and daily pace, spend by kind (draft, judge, safety, reply, learn, visual, agent), and the agent's own daily and monthly caps.",
     EMPTY_SCHEMA()
   ),
   tool(

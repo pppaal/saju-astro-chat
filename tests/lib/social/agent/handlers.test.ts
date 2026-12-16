@@ -30,6 +30,11 @@ const h = vi.hoisted(() => ({
     permalink?: string
   }>,
   mode: 'full' as 'full' | 'lean' | 'off',
+  // 안전 검사(kind safety) 응답 — 편집 글이 지나는 모델 문. fail 이면 호출 실패.
+  safety: { instagram: true, threads: true } as
+    | { instagram: boolean; threads: boolean }
+    | { fail: string },
+  safetyCalls: [] as Array<{ kind: string; userPrompt: string; label?: string }>,
 }))
 
 vi.mock('@/lib/cache/redis-cache', async () => {
@@ -60,6 +65,27 @@ vi.mock('@/lib/social/generateDrafts', async (importOriginal) => ({
   generateExtraDrafts: vi.fn(),
 }))
 vi.mock('@/lib/social/aiImage', () => ({ ensureDailyBackgrounds: vi.fn(async () => ({})) }))
+vi.mock('@/lib/social/llm', async (importOriginal) => {
+  const orig = await importOriginal<typeof import('@/lib/social/llm')>()
+  return {
+    ...orig,
+    callSocialClaudeJson: vi.fn(
+      async (
+        req: { kind: string; userPrompt: string; label?: string },
+        parse: (raw: unknown) => unknown
+      ) => {
+        if (req.kind !== 'safety') return { ok: false, reason: 'error', usd: 0, mode: 'full' }
+        h.safetyCalls.push(req)
+        if ('fail' in h.safety) return { ok: false, reason: h.safety.fail, usd: 0, mode: 'full' }
+        const data = parse({
+          instagram: { ok: h.safety.instagram, reason: '' },
+          threads: { ok: h.safety.threads, reason: '' },
+        })
+        return { ok: true, data, usd: 0.01, model: 'm', mode: 'full' }
+      }
+    ),
+  }
+})
 vi.mock('@/lib/social/learn', () => ({
   collectLearningRows: vi.fn(async () => []),
   getPlaybook: vi.fn(async () => null),
@@ -166,6 +192,8 @@ beforeEach(async () => {
   vi.clearAllMocks()
   h.flagged = []
   h.mode = 'full'
+  h.safety = { instagram: true, threads: true }
+  h.safetyCalls = []
   delete process.env.SOCIAL_AGENT_EXTRA_DRAFTS_PER_DAY
   await saveDrafts(DATE, [draft('d1'), draft('d2', { angle: 'B' })])
 })
@@ -908,5 +936,130 @@ describe('review fixes: audit rows say what the agent wrote', () => {
     )
     row = vi.mocked(logAdminAction).mock.calls.at(-1)![0]
     expect(row.metadata).toMatchObject({ cancelledCards: [card.card.cardId] })
+  })
+})
+
+describe('edit_draft — LLM safety check + one-platform drafts', () => {
+  const postOf = (u: string) =>
+    JSON.parse(
+      /<post>(.*)<\/post>/s
+        .exec(u)![1]
+        .replace(/\\u003c/g, '<')
+        .replace(/\\u003e/g, '>')
+    ) as {
+      hook: string
+      instagram: { caption: string }
+      threads: { caption: string }
+    }
+  const TH_NEW = `${SUBJECT.nameEn}: what draws two people in.`
+  const IG_NEW = `${SUBJECT.nameEn}.\nTwo charts, one calm pull.`
+  const IG_TAGS = [BRAND, '#astrology', '#horoscope']
+
+  it('a passing edit makes ONE safety call with only the changed platform text', async () => {
+    const r = await run('edit_draft', editInput({ threads_caption: TH_NEW }))
+    expect(r.ok).toBe(true)
+    expect(h.safetyCalls).toHaveLength(1)
+    expect(h.safetyCalls[0].label).toBe('social-safety-edit')
+    const post = postOf(h.safetyCalls[0].userPrompt)
+    expect(post.threads.caption).toBe(TH_NEW)
+    expect(post.instagram.caption).toBe('') // 바뀌지 않은 IG 글은 보내지 않는다
+  })
+
+  it('a hook edit checks both platforms (the hook is part of both)', async () => {
+    const r = await run('edit_draft', editInput({ hook: 'Two charts, one quiet pull.' }))
+    expect(r.ok).toBe(true)
+    const post = postOf(h.safetyCalls[0].userPrompt)
+    expect(post.hook).toBe('Two charts, one quiet pull.')
+    expect(post.instagram.caption).not.toBe('')
+    expect(post.threads.caption).not.toBe('')
+  })
+
+  it('flagged by the safety check ⇒ safety_veto, nothing saved', async () => {
+    h.safety = { instagram: true, threads: false }
+    const r = await run('edit_draft', editInput({ threads_caption: TH_NEW }))
+    expect(r).toMatchObject({ ok: false, code: 'safety_veto', details: { platforms: ['threads'] } })
+    const d1 = (await getDrafts(DATE)).find((d) => d.id === 'd1')!
+    expect(d1.variants.find((v) => v.platform === 'threads')!.caption).not.toBe(TH_NEW)
+  })
+
+  it('an unchanged platform the model would flag does not block an edit of the other', async () => {
+    h.safety = { instagram: false, threads: true }
+    expect((await run('edit_draft', editInput({ threads_caption: TH_NEW }))).ok).toBe(true)
+  })
+
+  it.each(['error', 'budget', 'disabled', 'invalid_json'])(
+    'safety call fails (%s) ⇒ safety_unavailable (fail closed), nothing saved',
+    async (fail) => {
+      h.safety = { fail }
+      const r = await run('edit_draft', editInput({ threads_caption: TH_NEW }))
+      expect(r).toMatchObject({ ok: false, code: 'safety_unavailable', details: { reason: fail } })
+      const d1 = (await getDrafts(DATE)).find((d) => d.id === 'd1')!
+      expect(d1.variants.find((v) => v.platform === 'threads')!.caption).not.toBe(TH_NEW)
+    }
+  )
+
+  it('code checks run first — a failing edit makes no safety call', async () => {
+    await run('edit_draft', editInput({ threads_caption: 'see destinypal.com' }))
+    expect(h.safetyCalls).toHaveLength(0)
+  })
+
+  describe('a draft held back on Instagram (vetoed)', () => {
+    beforeEach(async () => {
+      const base = draft('d1')
+      await saveDrafts(DATE, [
+        {
+          ...base,
+          variants: base.variants.filter((v) => v.platform === 'threads'),
+          vetoed: { instagram: 'judge_veto' },
+        },
+      ])
+    })
+
+    it('the Threads caption can still be edited (no ig_caption_missing); IG stays held back', async () => {
+      const r = await run('edit_draft', editInput({ threads_caption: TH_NEW }))
+      expect(r.ok).toBe(true)
+      const d1 = (await getDrafts(DATE)).find((d) => d.id === 'd1')!
+      expect(d1.variants.map((v) => v.platform)).toEqual(['threads'])
+      expect(d1.vetoed).toEqual({ instagram: 'judge_veto' })
+    })
+
+    it('a hook edit validates and checks only Threads', async () => {
+      const r = await run('edit_draft', editInput({ hook: 'Two charts, one quiet pull.' }))
+      expect(r.ok).toBe(true)
+      expect(postOf(h.safetyCalls[0].userPrompt).instagram.caption).toBe('')
+      const d1 = (await getDrafts(DATE)).find((d) => d.id === 'd1')!
+      expect(d1.variants.map((v) => v.platform)).toEqual(['threads'])
+    })
+
+    it('writing IG text brings IG back only after the checks pass; vetoed.instagram is cleared', async () => {
+      const r = await run(
+        'edit_draft',
+        editInput({ instagram_caption: IG_NEW, instagram_hashtags: IG_TAGS })
+      )
+      expect(r.ok).toBe(true)
+      expect(postOf(h.safetyCalls[0].userPrompt).instagram.caption).toBe(IG_NEW)
+      const d1 = (await getDrafts(DATE)).find((d) => d.id === 'd1')!
+      expect(d1.variants.find((v) => v.platform === 'instagram')!.caption).toBe(IG_NEW)
+      expect(d1.vetoed).toBeUndefined()
+    })
+
+    it('IG text the safety check flags ⇒ not saved, IG stays held back', async () => {
+      h.safety = { instagram: false, threads: true }
+      const r = await run(
+        'edit_draft',
+        editInput({ instagram_caption: IG_NEW, instagram_hashtags: IG_TAGS })
+      )
+      expect(r).toMatchObject({ ok: false, code: 'safety_veto' })
+      const d1 = (await getDrafts(DATE)).find((d) => d.id === 'd1')!
+      expect(d1.variants.some((v) => v.platform === 'instagram')).toBe(false)
+      expect(d1.vetoed).toEqual({ instagram: 'judge_veto' })
+    })
+
+    it('IG tags without an IG caption ⇒ ig_caption_missing (no empty variant)', async () => {
+      const r = await run('edit_draft', editInput({ instagram_hashtags: IG_TAGS }))
+      expect(r).toMatchObject({ ok: false, code: 'validation_failed' })
+      if (!r.ok) expect(r.details?.problems).toContain('ig_caption_missing')
+      expect(h.safetyCalls).toHaveLength(0)
+    })
   })
 })

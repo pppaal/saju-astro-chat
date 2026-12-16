@@ -11,8 +11,12 @@
 //   2. 예산 full ⇒ 캐러셀: Claude 가 커버+디테일 3~5장 → 코드가 CTA 장을 붙임 →
 //      slides + slideImageUrls(JPEG) 저장. 릴스: Claude 가 비트 → 프레임 렌더 →
 //      ffmpeg → Blob → videoUrl(videoKind 'kinetic').
-//   3. 어떤 실패든(LLM·검증·프레임·ffmpeg·Blob) 릴스 대상은 Ken Burns 폴백
-//      (renderCardReel force) ⇒ videoKind 'kenburns'. 그것도 실패하면 이미지 발행.
+//      정규식 검증 뒤 묶음마다 안전 검사 1회(kind safety, 초안과 같은 하드 제로 목록 —
+//      정규식은 뒷받침, 문은 모델)를 지난 문구만 저장·렌더한다. 걸리면(safety_veto) 그 비주얼은
+//      없고 초안은 이미 검사를 지난 카드 이미지·캡션으로 나간다(캐러셀은 visualVetoed 로 그날
+//      대상에서 빠진다). 검사가 예산·모드·키로 막히면 그 실행의 비주얼 구매를 멈춘다.
+//   3. 어떤 실패든(LLM·검증·안전 검사·프레임·ffmpeg·Blob) 릴스 대상은 Ken Burns 폴백
+//      (renderCardReel force — 검사를 지난 카드 이미지) ⇒ videoKind 'kenburns'. 그것도 실패하면 이미지 발행.
 //   4. lean/off ⇒ Claude 호출 0(슬라이드·비트 없음). 레거시 SOCIAL_VIDEO=on Ken Burns
 //      는 IG 로 나갈 상위 초안(platformDailyLimit('instagram'))만.
 //   5. 마감 인지 — 마감 45초 전부터 새 Claude 호출 없음, 30초 전부터 새 ffmpeg 없음.
@@ -27,8 +31,14 @@ import { sanitizeForXmlTagBoundary } from '@/lib/llm/promptSafety'
 import { siteBaseUrl } from '@/lib/tarot/shareLink'
 import { socialBeatImageUrl, socialSlideImageUrl } from './cardImageUrl'
 import { getDrafts, updateDraft } from './draftStore'
-import { bannedHits, subjectDetailTokens, weekAheadTodayMisused } from './draftJudge'
-import { holidayNameEn } from './holidays'
+import {
+  bannedHits,
+  buildVisualSafetyUserPrompt,
+  runSafetyCheck,
+  subjectDetailTokens,
+  weekAheadTodayMisused,
+} from './draftJudge'
+import { holidayJudgeLineEn, holidayNameEn } from './holidays'
 import {
   PERSONAL_PREDICTION_RE,
   SKY_CLAIM_RE,
@@ -170,7 +180,8 @@ export function selectVisualTargets(
   const preferred = (d: SocialPostDraft) =>
     d.series ? 0 : d.format && CAROUSEL_FORMATS.includes(d.format) && d.angle === 'B' ? 1 : 2
   const carousels: SocialPostDraft[] = []
-  const pool = [...fresh]
+  // 안전 검사가 캐러셀 문구를 걸렀던 초안은 그날 캐러셀 대상에서 뺀다 (같은 초안에 다시 쓰지 않게).
+  const pool = fresh.filter((d) => !d.visualVetoed?.carousel)
   while (carousels.length < carouselNeed && pool.length > 0) {
     pool.sort(
       (a, b) => subjectUsed(a) - subjectUsed(b) || preferred(a) - preferred(b) || byScore(a, b)
@@ -609,6 +620,11 @@ interface RunCtx {
   deadlineMs: number
   llmAllowed: boolean
   report: VisualRunReport
+  /**
+   * 안전 검사가 예산(월 합계 · safety 상한)·모드·키로 막혔다 — 이 실행에선 비주얼 문구를 더 사지
+   * 않는다(사도 검사를 못 지나 버려진다). 릴스 대상은 Ken Burns 폴백.
+   */
+  safetyStopped: boolean
 }
 
 function llmTimeLeft(ctx: RunCtx): boolean {
@@ -622,6 +638,58 @@ function renderTimeLeft(ctx: RunCtx): boolean {
 /** 초안 날짜가 공휴일인가 — 비주얼 문구에도 공휴일 당일 규칙을 건다(초안 검증과 같은 판정). */
 function visualOpts(d: SocialPostDraft): VisualTextOpts {
   return { onHoliday: holidayNameEn(d.date) !== null }
+}
+
+/**
+ * 비주얼 묶음 안전 검사 — 캐러셀 장·릴스 비트를 한 번에, IG 로 나간다는 것과 함께 (kind safety,
+ * 초안과 같은 하드 제로 목록). 걸리면 'veto', 호출이 실패하면 'failed'(fail closed) — 어느 쪽이든
+ * 그 비주얼은 만들지 않고 초안은 이미 검사를 지난 카드 이미지·캡션으로 나간다. 사유 코드만 남긴다.
+ */
+async function visualSafety(
+  ctx: RunCtx,
+  d: SocialPostDraft,
+  kind: 'carousel' | 'reel',
+  lines: string[]
+): Promise<'ok' | 'veto' | 'failed'> {
+  const r = await runSafetyCheck({
+    userPrompt: buildVisualSafetyUserPrompt(
+      { nameEn: d.cardName || '', keywordsEn: d.subjectDetails ?? [] },
+      { platform: 'instagram', kind, lines },
+      holidayJudgeLineEn(d.date) ?? undefined
+    ),
+    label: 'social-safety-visual',
+    deadlineMs: ctx.deadlineMs,
+  })
+  ctx.report.usd += r.usd
+  if (!r.ok) {
+    if (r.stop) ctx.safetyStopped = true
+    ctx.report.skipped.push(`${kind}_safety_failed:${shortId(d.id)}`)
+    logger.warn('[social/visuals] safety check failed — visual skipped (fail closed)', {
+      date: ctx.date,
+      draft: shortId(d.id),
+      visual: kind,
+      reason: r.reason,
+    })
+    return 'failed'
+  }
+  if (!r.verdict.instagram.ok || !r.verdict.threads.ok) {
+    ctx.report.skipped.push(`${kind}_safety_veto:${shortId(d.id)}`)
+    logger.info('[social/visuals] safety check flagged the visual — skipped', {
+      date: ctx.date,
+      draft: shortId(d.id),
+      visual: kind,
+    })
+    return 'veto'
+  }
+  return 'ok'
+}
+
+/** 캐러셀 장의 공개 문구 — 코드가 붙이는 고정 CTA 장은 뺀다. */
+function slideLines(slides: SocialSlide[]): string[] {
+  return slides
+    .filter((s) => s.kind !== 'cta')
+    .flatMap((s) => [s.heading, s.body ?? ''])
+    .filter((t) => t.trim() !== '')
 }
 
 async function makeCarousel(ctx: RunCtx, d: SocialPostDraft): Promise<void> {
@@ -649,6 +717,15 @@ async function makeCarousel(ctx: RunCtx, d: SocialPostDraft): Promise<void> {
     return
   }
   const slides = r.data
+  const safety = await visualSafety(ctx, d, 'carousel', slideLines(slides))
+  if (safety === 'veto') {
+    // 걸린 초안은 그날 캐러셀 대상에서 빠진다 — 다음 실행은 다른 초안을 고른다.
+    await updateDraft(ctx.date, d.id, {
+      visualVetoed: { ...d.visualVetoed, carousel: 'safety_veto' },
+    })
+    return
+  }
+  if (safety === 'failed') return
   const look = cardLook(d)
   const category = draftCategory(d)
   const slideImageUrls = slides.map((slide, i) =>
@@ -683,12 +760,15 @@ async function kenBurnsFallback(ctx: RunCtx, d: SocialPostDraft): Promise<void> 
 }
 
 async function makeReel(ctx: RunCtx, d: SocialPostDraft): Promise<void> {
-  // 지난 실행에서 검증·저장까지 된 비트는 다시 사지 않는다.
+  // 지난 실행에서 검증·저장까지 된 비트는 다시 사지 않는다 (안전 검사는 렌더 전에 다시 — 싸다).
   const opts = visualOpts(d)
   let beats = hasBeats(d) ? validateBeats(d.beats, opts) : null
+  let checked = false
   if (!beats) {
     if (!ctx.llmAllowed) {
       ctx.report.skipped.push(`reel_no_llm:${shortId(d.id)}`)
+    } else if (ctx.safetyStopped) {
+      ctx.report.skipped.push(`reel_no_safety:${shortId(d.id)}`)
     } else if (!llmTimeLeft(ctx)) {
       ctx.report.skipped.push(`deadline_llm:${shortId(d.id)}`)
       return // 다음 실행이 이 초안을 다시 고른다(아직 아무것도 안 함).
@@ -714,12 +794,32 @@ async function makeReel(ctx: RunCtx, d: SocialPostDraft): Promise<void> {
       )
       ctx.report.usd += r.usd
       if (r.ok) {
-        beats = r.data
-        // 렌더 전에 저장 — 렌더가 둘 다 실패해도 다음 실행이 LLM 없이 다시 렌더한다.
-        await updateDraft(ctx.date, d.id, { beats })
+        // 안전 검사를 지난 비트만 저장·렌더 — 걸리거나 검사가 실패하면 Ken Burns(카드 이미지) 폴백.
+        const safety = await visualSafety(
+          ctx,
+          d,
+          'reel',
+          r.data.map((b) => b.text)
+        )
+        if (safety === 'ok') {
+          beats = r.data
+          checked = true
+          // 렌더 전에 저장 — 렌더가 둘 다 실패해도 다음 실행이 LLM 없이 다시 렌더한다.
+          await updateDraft(ctx.date, d.id, { beats })
+        }
       } else {
         ctx.report.skipped.push(`reel_${r.reason}:${shortId(d.id)}`)
       }
+    }
+  }
+  // 지난 실행에서 저장된 비트 — 렌더 전에 이 실행에서 안전 검사를 다시 지난다.
+  if (beats && !checked) {
+    if (ctx.safetyStopped) {
+      ctx.report.skipped.push(`reel_no_safety:${shortId(d.id)}`)
+      beats = null
+    } else {
+      const lines = beats.map((b) => b.text)
+      if ((await visualSafety(ctx, d, 'reel', lines)) !== 'ok') beats = null
     }
   }
 
@@ -847,6 +947,7 @@ export async function renderDailyVisuals(
     deadlineMs: opts.deadlineMs,
     llmAllowed: kindAllowedInMode(mode, 'visual'),
     report,
+    safetyStopped: false,
   }
   if (!ctx.llmAllowed) report.skipped.push(`llm_${mode}`)
 
@@ -872,6 +973,10 @@ export async function renderDailyVisuals(
           if (!d) continue
           if (!ctx.llmAllowed) {
             report.skipped.push(`carousel_no_llm:${shortId(id)}`)
+            continue
+          }
+          if (ctx.safetyStopped) {
+            report.skipped.push(`carousel_no_safety:${shortId(id)}`)
             continue
           }
           if (!llmTimeLeft(ctx)) {

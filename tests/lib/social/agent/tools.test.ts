@@ -48,7 +48,9 @@ const EXPECTED_NAMES = [
 // AGENT_TOOLS 를 의도적으로 바꿨다면 이 값도 바꾼다 (기존 대화는 prompt_changed 로 닫힌다).
 // 2026-12-10: 초안 도우미 3개(boost_pick·draft_creator_outreach·draft_human_comments)와
 // get_insights 지표(reach·saves·shares_per_1k·likes_per_1k)를 더해 다시 잰 값.
-const TOOLS_JSON_SHA256 = '449162aed3900a5af226e7d9662fc4aeb30cdd17ba06513ff49f616c1c178c05'
+// 2026-12-16: edit_draft 설명에 안전 검사(safety_veto · safety_unavailable)·한 플랫폼 초안 수정,
+// get_spend 의 kind 목록에 safety 를 더해 다시 잰 값.
+const TOOLS_JSON_SHA256 = 'b86a0ef3f598c1609ea8677464baed7f6d4816ac4394ced59ea4f917f884b4b2'
 
 type Schema = Record<string, unknown>
 
@@ -133,6 +135,15 @@ describe('AGENT_TOOLS', () => {
       const keys = allKeys(t.input_schema)
       for (const b of banned) expect(keys.has(b), `${t.name} uses ${b}`).toBe(false)
     }
+  })
+
+  it('get_spend lists every spend kind (safety included); edit_draft names the safety check', () => {
+    const byName = new Map(AGENT_TOOLS.map((t) => [t.name, t.description]))
+    expect(byName.get('get_spend')).toContain(
+      'spend by kind (draft, judge, safety, reply, learn, visual, agent)'
+    )
+    expect(byName.get('edit_draft')).toContain('safety_veto')
+    expect(byName.get('edit_draft')).toContain('safety_unavailable')
   })
 
   it('JSON is stable (pinned) and frozen', () => {

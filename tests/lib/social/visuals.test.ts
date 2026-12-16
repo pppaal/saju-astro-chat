@@ -59,6 +59,7 @@ import {
   validateSlides,
   visualDetailTokens,
 } from '@/lib/social/visuals'
+import { SAFETY_SYSTEM_PROMPT } from '@/lib/social/draftJudge'
 
 /* ===================== fixtures ===================== */
 
@@ -143,7 +144,16 @@ function clone<T>(v: T): T {
 }
 
 let store: SocialPostDraft[] = []
-let llmOutputs: { carousel: unknown; reel: unknown }
+// safety — 비주얼 묶음 안전 검사 응답 (kind safety). { fail } 이면 호출 실패.
+let llmOutputs: { carousel: unknown; reel: unknown; safety: unknown }
+const SAFE = { instagram: { ok: true, reason: '' }, threads: { ok: true, reason: '' } }
+const UNSAFE = {
+  instagram: { ok: false, reason: 'engagement bait' },
+  threads: { ok: false, reason: 'engagement bait' },
+}
+type CallReq = { kind: string; systemPrompt: string; userPrompt: string; label?: string }
+const callsOf = (kind: string): CallReq[] =>
+  h.callJson.mock.calls.map((c) => c[0] as CallReq).filter((r) => r.kind === kind)
 
 function useStore(drafts: SocialPostDraft[]) {
   store = clone(drafts)
@@ -157,7 +167,7 @@ beforeEach(() => {
   delete process.env.SOCIAL_KINETIC_REELS
   process.env.BLOB_READ_WRITE_TOKEN = 'tok'
   store = []
-  llmOutputs = { carousel: GOOD_SLIDES, reel: GOOD_BEATS }
+  llmOutputs = { carousel: GOOD_SLIDES, reel: GOOD_BEATS, safety: SAFE }
 
   h.getDrafts.mockImplementation(async () => clone(store))
   h.updateDraft.mockImplementation(
@@ -170,7 +180,15 @@ beforeEach(() => {
   )
   h.getBudget.mockResolvedValue({ mode: 'full' })
   h.callJson.mockImplementation(
-    async (req: { userPrompt: string }, parse: (raw: unknown) => unknown) => {
+    async (req: { kind: string; userPrompt: string }, parse: (raw: unknown) => unknown) => {
+      if (req.kind === 'safety') {
+        const out = llmOutputs.safety as { fail?: string }
+        if (out && typeof out.fail === 'string')
+          return { ok: false, reason: out.fail, usd: 0, mode: 'full' }
+        const verdict = parse(clone(llmOutputs.safety))
+        if (verdict === null) return { ok: false, reason: 'invalid_json', usd: 0.01, mode: 'full' }
+        return { ok: true, data: verdict, usd: 0.01, model: 'm', mode: 'full' }
+      }
       const raw = req.userPrompt.startsWith('TASK: carousel')
         ? llmOutputs.carousel
         : llmOutputs.reel
@@ -725,13 +743,26 @@ describe('renderDailyVisuals', () => {
     expect(r.carousels).toBe(1)
     expect(r.kineticReels).toBe(1)
     expect(r.kenBurnsReels).toBe(0)
-    expect(r.usd).toBeCloseTo(0.08, 6)
+    // visual 2 × 0.04 + 묶음 안전 검사 2 × 0.01.
+    expect(r.usd).toBeCloseTo(0.1, 6)
 
-    expect(h.callJson).toHaveBeenCalledTimes(2)
-    for (const [req] of h.callJson.mock.calls) {
-      expect(req.kind).toBe('visual')
-      expect(req.systemPrompt).toBe(VISUAL_SYSTEM_PROMPT)
+    expect(callsOf('visual')).toHaveLength(2)
+    for (const req of callsOf('visual')) expect(req.systemPrompt).toBe(VISUAL_SYSTEM_PROMPT)
+    // 묶음마다 안전 검사 1회 (같은 하드 제로 목록의 시스템 프롬프트, 장·비트 문구 전부 + 플랫폼).
+    const safety = callsOf('safety')
+    expect(safety).toHaveLength(2)
+    expect(h.callJson).toHaveBeenCalledTimes(4)
+    for (const req of safety) {
+      expect(req.systemPrompt).toBe(SAFETY_SYSTEM_PROMPT)
+      expect(req.label).toBe('social-safety-visual')
+      expect(req.userPrompt).toContain('"platform":"instagram"')
     }
+    const carSafety = safety.find((q) => q.userPrompt.includes('"visual":"carousel"'))!
+    expect(carSafety.userPrompt).toContain('Revelation without the drama')
+    expect(carSafety.userPrompt).toContain('Fix one crack today')
+    expect(carSafety.userPrompt).not.toContain(CAROUSEL_CTA_HEADING)
+    const reelSafety = safety.find((q) => q.userPrompt.includes('"visual":"reel"'))!
+    expect(reelSafety.userPrompt).toContain('Upheaval you can see coming')
 
     const car = store.find((d) => d.id === 'car')!
     expect(car.slides).toHaveLength(5)
@@ -810,8 +841,8 @@ describe('renderDailyVisuals', () => {
     expect(h.renderCard).toHaveBeenCalledWith(expect.objectContaining({ force: true }))
     expect(r.kenBurnsReels).toBe(1)
     expect(r.skipped.some((s) => s.startsWith('reel_invalid_json'))).toBe(true)
-    // 실패한 호출 비용도 리포트에 합산.
-    expect(r.usd).toBeCloseTo(0.07, 6)
+    // 실패한 호출 비용도 리포트에 합산 (캐러셀 0.04 + 캐러셀 안전 검사 0.01 + 실패한 릴스 0.03).
+    expect(r.usd).toBeCloseTo(0.08, 6)
   })
 
   it('Ken Burns 폴백까지 실패하면 초안은 이미지 발행 그대로(영상 없음)', async () => {
@@ -863,11 +894,12 @@ describe('renderDailyVisuals', () => {
     expect(r).toMatchObject({ carousels: 0, kineticReels: 0, kenBurnsReels: 0, usd: 0 })
   })
 
-  it('비트는 있고 영상만 없던 초안 ⇒ Claude 없이 키네틱 렌더만 다시', async () => {
+  it('비트는 있고 영상만 없던 초안 ⇒ 비트를 다시 사지 않고 렌더 — 렌더 전 안전 검사만 다시', async () => {
     useStore([draft('resume', { ig: 3, beats: GOOD_BEATS.beats })])
     process.env.SOCIAL_IG_CAROUSELS = 'off'
     const r = await renderDailyVisuals(DATE, { deadlineMs: far() })
-    expect(h.callJson).not.toHaveBeenCalled()
+    expect(callsOf('visual')).toHaveLength(0)
+    expect(callsOf('safety')).toHaveLength(1)
     expect(h.renderKinetic).toHaveBeenCalledTimes(1)
     expect(r.kineticReels).toBe(1)
   })
@@ -946,8 +978,10 @@ describe('기본 IG 3 — 릴스 1 + 캐러셀 2 (시리즈 캐러셀 먼저)', 
     const r = await renderDailyVisuals(DATE, { deadlineMs: Date.now() + 250_000 })
     expect(r.carousels).toBe(2)
     expect(r.kineticReels).toBe(1)
-    expect(h.callJson).toHaveBeenCalledTimes(3)
-    for (const [req] of h.callJson.mock.calls) expect(req.kind).toBe('visual')
+    // visual 3 + 묶음 안전 검사 3 (kind safety) — 이미지·영상 모델 호출 없음.
+    expect(callsOf('visual')).toHaveLength(3)
+    expect(callsOf('safety')).toHaveLength(3)
+    expect(h.callJson).toHaveBeenCalledTimes(6)
     expect(store.find((d) => d.id === 'series')!.slides).toHaveLength(5)
     expect(store.find((d) => d.id === 'car')!.slides).toHaveLength(5)
     expect(store.find((d) => d.id === 'reel')!.videoKind).toBe('kinetic')
@@ -1085,5 +1119,83 @@ describe('2026-12-16 verify review 4 — holiday-day rule on slide and beat text
     useStore([draft('reel', { ig: 9 })])
     const plain = await renderDailyVisuals(DATE, { deadlineMs: far() })
     expect(plain.kineticReels).toBe(1)
+  })
+})
+
+describe('LLM safety check on every visual set (the regex is only a backstop)', () => {
+  const far = () => Date.now() + 250_000
+  beforeEach(() => {
+    process.env.SOCIAL_IG_CAROUSELS = '1'
+  })
+
+  it('carousel flagged ⇒ no slides, draft marked visualVetoed.carousel, the next pick skips it', async () => {
+    process.env.SOCIAL_KINETIC_REELS = 'off'
+    llmOutputs.safety = UNSAFE
+    useStore(todayDrafts())
+    const r = await renderDailyVisuals(DATE, { deadlineMs: far() })
+    expect(r.carousels).toBe(0)
+    expect(r.skipped).toContain('carousel_safety_veto:car')
+    const car = store.find((d) => d.id === 'car')!
+    expect(car.slides).toBeUndefined()
+    expect(car.slideImageUrls).toBeUndefined()
+    expect(car.visualVetoed).toEqual({ carousel: 'safety_veto' })
+    // 다음 고르기는 다른 초안으로 — 같은 초안에 비주얼·검사 비용을 다시 쓰지 않는다.
+    expect(selectVisualTargets(store, { carousels: 1, reels: 0 }).carouselIds).toEqual(['reel'])
+  })
+
+  it('reel beats flagged ⇒ no beats saved, no kinetic render, Ken Burns of the checked card image', async () => {
+    process.env.SOCIAL_IG_CAROUSELS = 'off'
+    llmOutputs.safety = UNSAFE
+    useStore(todayDrafts())
+    const r = await renderDailyVisuals(DATE, { deadlineMs: far() })
+    expect(r.skipped).toContain('reel_safety_veto:reel')
+    expect(h.renderKinetic).not.toHaveBeenCalled()
+    expect(r.kenBurnsReels).toBe(1)
+    const reel = store.find((d) => d.id === 'reel')!
+    expect(reel.beats).toBeUndefined()
+    expect(reel.videoKind).toBe('kenburns')
+  })
+
+  it('safety call error ⇒ fail closed: no slides, not marked (the next run may retry)', async () => {
+    process.env.SOCIAL_KINETIC_REELS = 'off'
+    llmOutputs.safety = { fail: 'error' }
+    useStore(todayDrafts())
+    const r = await renderDailyVisuals(DATE, { deadlineMs: far() })
+    expect(r.carousels).toBe(0)
+    expect(r.skipped).toContain('carousel_safety_failed:car')
+    expect(store.find((d) => d.id === 'car')!.slides).toBeUndefined()
+    expect(store.find((d) => d.id === 'car')!.visualVetoed).toBeUndefined()
+  })
+
+  it('safety blocked by budget/cap ⇒ no more visual buying this run (Ken Burns for reels)', async () => {
+    process.env.SOCIAL_IG_CAROUSELS = 'off'
+    process.env.SOCIAL_KINETIC_REELS = '2'
+    llmOutputs.safety = { fail: 'budget' }
+    useStore(todayDrafts())
+    const r = await renderDailyVisuals(DATE, { deadlineMs: far() })
+    // 첫 릴스만 비트를 샀고 검사가 막힌 뒤 둘째 릴스는 비트를 사지 않는다.
+    expect(callsOf('visual')).toHaveLength(1)
+    expect(callsOf('safety')).toHaveLength(1)
+    expect(r.skipped).toContain('reel_safety_failed:reel')
+    expect(r.skipped).toContain('reel_no_safety:car')
+    expect(h.renderKinetic).not.toHaveBeenCalled()
+    expect(r.kenBurnsReels).toBe(2)
+  })
+
+  it('stored beats from an earlier run are re-checked before render; flagged ⇒ Ken Burns', async () => {
+    process.env.SOCIAL_IG_CAROUSELS = 'off'
+    llmOutputs.safety = UNSAFE
+    useStore([draft('resume', { ig: 3, beats: GOOD_BEATS.beats })])
+    const r = await renderDailyVisuals(DATE, { deadlineMs: far() })
+    expect(callsOf('visual')).toHaveLength(0)
+    expect(callsOf('safety')).toHaveLength(1)
+    expect(h.renderKinetic).not.toHaveBeenCalled()
+    expect(r.kenBurnsReels).toBe(1)
+  })
+
+  it('the visual prompt asks plain questions, never comment/reply asks', () => {
+    expect(VISUAL_SYSTEM_PROMPT).toContain(
+      'never tell readers to comment, reply, DM, tag, share, save, like or follow'
+    )
   })
 })

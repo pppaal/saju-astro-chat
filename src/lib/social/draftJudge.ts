@@ -867,6 +867,83 @@ export function parseSafetyVerdict(raw: unknown): SafetyVerdict | null {
 }
 
 /**
+ * 비주얼 묶음(캐러셀 장 · 릴스 비트)의 안전 검사 user 프롬프트 — 한 묶음의 모든 줄을 한 번에,
+ * 어느 플랫폼으로 나가는지와 함께. <recent> 는 넣지 않는다: 비주얼은 이미 검사한 초안 글을 장으로
+ * 나눈 것이라 같은 날 자기 후크와 겹치는 것이 정상이다.
+ */
+export function buildVisualSafetyUserPrompt(
+  subject: Pick<Subject, 'nameEn' | 'keywordsEn'>,
+  visual: { platform: 'instagram' | 'threads'; kind: 'carousel' | 'reel'; lines: string[] },
+  dayNote?: string
+): string {
+  const details = subject.keywordsEn.slice(0, 6).join(', ')
+  const post = JSON.stringify({
+    platform: visual.platform,
+    visual: visual.kind,
+    lines: visual.lines,
+  })
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+  return [
+    '<subject>',
+    `Topic of the day: ${subject.nameEn}`,
+    details ? `Details: ${details}` : '',
+    '</subject>',
+    dayNote ?? '',
+    `<post>${post}</post>`,
+    'Check this visual set and output the JSON.',
+  ]
+    .filter(Boolean)
+    .join('\n')
+}
+
+/** 예산(월 합계·kind 상한)·모드·키로 막힌 실패 — 이 실행에서 더 사도 막히거나 버려질 뿐이다. */
+const SAFETY_STOP_REASONS: ReadonlySet<SocialClaudeFailure> = new Set<SocialClaudeFailure>([
+  'disabled',
+  'budget',
+  'unavailable',
+])
+
+export function isStopReason(reason: SocialClaudeFailure): boolean {
+  return SAFETY_STOP_REASONS.has(reason)
+}
+
+export type SafetyCheckResult =
+  | { ok: true; verdict: SafetyVerdict; usd: number }
+  | {
+      ok: false
+      reason: SocialClaudeFailure
+      /** 예산(월 합계·kind 상한)·모드·키로 막힘 — 호출자는 이 실행의 남은 구매를 멈춘다. */
+      stop: boolean
+      usd: number
+    }
+
+/**
+ * 안전 검사 1회 (kind safety — 예산 가드·월 상한·비용 기록은 social/llm). 초안(심사 없이 뽑힌 글)·
+ * 에이전트 수정·비주얼 묶음이 같은 시스템 프롬프트(SAFETY_SYSTEM_PROMPT)로 지난다. 실패는 실패로
+ * 돌려준다 — fail closed 는 호출자가 한다. 모델의 reason 문장은 버린다(글을 인용할 수 있다).
+ */
+export async function runSafetyCheck(input: {
+  userPrompt: string
+  deadlineMs?: number
+  label?: string
+}): Promise<SafetyCheckResult> {
+  const r = await callSocialClaudeJson(
+    {
+      kind: 'safety',
+      systemPrompt: SAFETY_SYSTEM_PROMPT,
+      userPrompt: input.userPrompt,
+      ...(input.label ? { label: input.label } : {}),
+      ...(input.deadlineMs !== undefined ? { deadlineMs: input.deadlineMs } : {}),
+    },
+    parseSafetyVerdict
+  )
+  const usd = r.usd || 0
+  if (!r.ok) return { ok: false, reason: r.reason, stop: isStopReason(r.reason), usd }
+  return { ok: true, verdict: r.data, usd }
+}
+
+/**
  * 결정론 셔플 (slot + date 시드) — 심사의 위치 편향(첫 후보 선호)을 비용 없이 없앤다.
  * 반환: 표시 순서의 원래 인덱스 배열 (permutation). 같은 seed·길이 ⇒ 같은 순서.
  */
@@ -960,17 +1037,12 @@ export interface BestOfResult {
   /** 심사가 돌지 않아 안전 검사(kind safety)를 불렀는가. */
   safetyChecked: boolean
   /**
-   * 안전 검사가 예산·모드·키로 막혔다 (disabled/budget/unavailable) — 글은 fail closed 로 버렸다.
-   * 호출자는 LLM 을 못 쓸 때처럼 템플릿 폴백을 쓸 수 있다(초안 크론의 각도 A 슬롯).
+   * 안전 검사가 예산(월 합계 · safety kind 상한)·모드·키로 막혔다 (disabled/budget/unavailable) —
+   * 글은 fail closed 로 버렸다. 호출자는 이 실행에서 후보를 더 사지 않고(사도 검사를 못 지나 버려진다)
+   * LLM 을 못 쓸 때처럼 템플릿 폴백을 쓴다(초안 크론의 각도 A 슬롯).
    */
   safetyStop: boolean
 }
-
-const STOP_REASONS: ReadonlySet<SocialClaudeFailure> = new Set<SocialClaudeFailure>([
-  'disabled',
-  'budget',
-  'unavailable',
-])
 
 export async function runBestOf(input: BestOfInput): Promise<BestOfResult> {
   const results = await Promise.all(
@@ -1017,7 +1089,7 @@ export async function runBestOf(input: BestOfInput): Promise<BestOfResult> {
   const budgetStop =
     valid.length === 0 &&
     results.length > 0 &&
-    results.every((r) => !r.ok && STOP_REASONS.has(r.reason))
+    results.every((r) => !r.ok && isStopReason(r.reason))
 
   if (valid.length === 0) {
     return {
@@ -1046,17 +1118,12 @@ export async function runBestOf(input: BestOfInput): Promise<BestOfResult> {
   const unjudged = async (
     why: 'single' | 'judge_off' | 'deadline' | 'judge_failed'
   ): Promise<BestOfResult> => {
-    const safety = await callSocialClaudeJson(
-      {
-        kind: 'safety',
-        systemPrompt: SAFETY_SYSTEM_PROMPT,
-        userPrompt: buildSafetyUserPrompt(input.subject, first, input.recent, input.dayNote),
-        ...(input.deadlineMs !== undefined ? { deadlineMs: input.deadlineMs } : {}),
-      },
-      parseSafetyVerdict
-    )
+    const safety = await runSafetyCheck({
+      userPrompt: buildSafetyUserPrompt(input.subject, first, input.recent, input.dayNote),
+      ...(input.deadlineMs !== undefined ? { deadlineMs: input.deadlineMs } : {}),
+    })
     llmCalls += 1
-    usd += safety.usd || 0
+    usd += safety.usd
     const base = {
       judge: { instagram: 0, threads: 0, candidates: valid.length },
       usd,
@@ -1079,12 +1146,12 @@ export async function runBestOf(input: BestOfInput): Promise<BestOfResult> {
         igWinner: null,
         threadsWinner: null,
         veto: { instagram: 'safety_failed', threads: 'safety_failed' },
-        safetyStop: STOP_REASONS.has(safety.reason),
+        safetyStop: safety.stop,
       }
     }
     const veto: BestOfVeto = {}
-    if (!safety.data.instagram.ok) veto.instagram = 'safety_veto'
-    if (!safety.data.threads.ok) veto.threads = 'safety_veto'
+    if (!safety.verdict.instagram.ok) veto.instagram = 'safety_veto'
+    if (!safety.verdict.threads.ok) veto.threads = 'safety_veto'
     if (veto.instagram || veto.threads) {
       logger.info('[social/judge] safety check vetoed the unjudged winner', {
         slot: input.slot,

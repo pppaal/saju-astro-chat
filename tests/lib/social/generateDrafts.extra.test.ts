@@ -281,6 +281,8 @@ describe('generateExtraDrafts', () => {
   it.each([
     ['both platforms unsafe', { unsafe: true }, 'safety_veto'],
     ['the safety call fails', { fail: 'error' }, 'safety_failed'],
+    // 예산·kind 상한으로 막힌 검사는 검사 실패가 아니라 예산 — 에이전트가 원인을 바로 알게.
+    ['the safety call is blocked by the budget or cap', { fail: 'budget' }, 'budget'],
   ])('lean: %s ⇒ no extra draft, reason %s', async (_label, how, reason) => {
     state.mode = 'lean'
     if ('fail' in how) state.safetyFail = how.fail

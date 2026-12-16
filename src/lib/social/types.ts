@@ -207,6 +207,11 @@ export interface SocialPostDraft {
    */
   vetoed?: Partial<Record<'instagram' | 'threads', SocialVetoReason>>
   /**
+   * 안전 검사가 이 초안의 캐러셀 문구를 걸렀다 (safety_veto) — 그날 캐러셀 대상에서 뺀다(같은
+   * 초안에 비주얼·검사 비용을 다시 쓰지 않게). 초안 자체(카드 이미지·캡션)는 그대로 나간다.
+   */
+  visualVetoed?: { carousel?: SocialVetoReason }
+  /**
    * 시리즈 슬롯 초안(series.ts) — 있으면 슬롯 키가 `${category}:A:s-${series}` 라 매일 12 슬롯·
    * 추가 초안과 겹치지 않는다. seriesSlug = 동물 슬러그(engine slug, 양 = 'sheep') 또는 'all'.
    */

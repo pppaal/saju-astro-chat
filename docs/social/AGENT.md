@@ -73,7 +73,7 @@ Meta Ads Manager; ad money is separate from the Claude budget. There is no Ads A
 
 | Tool                  | In plain words                                                                                                             |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `edit_draft`          | Change an unpublished draft's hook/caption/hashtags (same content checks as the pipeline)                                  |
+| `edit_draft`          | Change an unpublished draft's hook/caption/hashtags (pipeline content checks, then a safety call on the changed text)      |
 | `skip_draft`          | Mark a draft skipped so the crons do not post it (cancels its pending publish cards)                                       |
 | `restore_draft`       | Undo a skip the **agent** made (a draft the admin skipped needs the admin)                                                 |
 | `generate_drafts`     | Write extra drafts for chosen categories through the normal pipeline (max 3 per call, `SOCIAL_AGENT_EXTRA_DRAFTS_PER_DAY`) |

@@ -406,6 +406,18 @@ describe('fillDailyDrafts — judge veto and the safety check', () => {
     expect(drafts()).toHaveLength(0)
   })
 
+  it.each(['disabled', 'unavailable'])(
+    'lean: a safety call stopped (%s) also stops buying candidates for the rest of the run',
+    async (reason) => {
+      state.mode = 'lean'
+      state.safetyFail = reason
+      const report = await fillDailyDrafts(DATE, { deadlineMs: far() })
+      expect(report.created).toBe(0)
+      expect(byKind('draft').length).toBeLessThanOrEqual(4)
+      expect(byKind('draft').length).toBeLessThan(12)
+    }
+  )
+
   it('lean: a safety call blocked by the budget fails closed, and angle-A slots fall back to templates when on', async () => {
     state.mode = 'lean'
     process.env.SOCIAL_TEMPLATE_FALLBACK = 'on'
@@ -413,6 +425,9 @@ describe('fillDailyDrafts — judge veto and the safety check', () => {
     const report = await fillDailyDrafts(DATE, { deadlineMs: far() })
     expect(report.created).toBe(6)
     expect(drafts().every((d) => d.copySource === 'template' && d.angle === 'A')).toBe(true)
+    // 검사가 막힌 뒤로는 후보를 더 사지 않는다 — 이미 돌던 슬롯(동시 최대 4)만 샀다.
+    expect(byKind('draft').length).toBeLessThanOrEqual(4)
+    expect(byKind('safety').length).toBeLessThanOrEqual(4)
 
     // 템플릿 폴백이 꺼져 있으면 아무것도 저장하지 않는다(크론이 0건 경보를 낸다).
     store.clear()
