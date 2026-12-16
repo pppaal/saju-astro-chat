@@ -95,35 +95,72 @@ export function bannedHits(text: string): string[] {
 
 /**
  * 안전 문구 — 두려움 조장·돈/건강/안전 약속이나 조언·띠 둘 짝짓기·참여 유도 미끼·"who's yours?"
- * 말버릇·공휴일을 나쁜 날로. 프롬프트·심사로도 막지만 코드가 마지막 그물이다(좁은 백스톱 —
- * 평범한 좋은 문구를 막지 않는 쪽을 우선, 골든: tests/lib/social/copySafety.golden.test.ts).
+ * 말버릇·공휴일을 나쁜 날로. 프롬프트·심사로도 막지만 코드가 마지막 그물이다 — 심사는 발행을
+ * 막지 않고(runBestOf 는 늘 승자를 고른다) 린·후보 1개 날엔 심사가 없다. 좋은 문구를 막지 않는
+ * 쪽을 우선하되 하드 룰(미끼·who's yours·띠 짝짓기)은 말을 바꿔 써도 잡는다
+ * (골든: tests/lib/social/copySafety.golden.test.ts).
  * 생성 초안 검증(draftJudge)·자동 발행 선택(schedule)·비주얼 문구(visuals)에만 건다 — 이번 주
  * 방향·오너 초안 메모는 "건강 얘기는 빼 줘" 같은 지시를 써야 하므로 bannedHits 와 따로 둔다.
  */
 const ANIMAL_WORD =
   '(?:rats?|ox|oxen|tigers?|rabbits?|dragons?|snakes?|horses?|goats?|sheep|monkeys?|roosters?|dogs?|pigs?)'
-// 나쁜 기간 형용사 — "a bad year", "a rough, draining year". "not a bad day to …"·"after a rough
-// day" 같은 위로/부정은 통과.
-const GLOOM_WORDS = 'bad|rough|terrible|awful|horrible|draining|dreadful|grim'
-const COPY_SAFETY: Array<{ name: string; re: RegExp }> = [
-  // 두려움 — "brace yourselves", "unlucky year", "a bad year for you", "plans break", "beware".
+// 띠 + 선택 "-year" + 선택 사람 말 — "Ox", "Ox-year people", "the Rat-year friend".
+const ANIMAL_PERSON = `${ANIMAL_WORD}(?:[- ]years?)?(?: (?:people|persons?|friends?|folks|bestie|crew|kids))?`
+
+// 나쁜 기간 형용사 — "a bad year", "a rough, draining year", "a hard, painful year".
+const GLOOM_WORDS =
+  'bad|rough|terrible|awful|horrible|draining|dreadful|grim|painful|brutal|miserable'
+const GLOOM_RE = new RegExp(
+  `\\b(?:${GLOOM_WORDS})(?:,? (?:and )?(?:${GLOOM_WORDS}|hard|heavy|exhausting))? (?:year|day|week|month)\\b|\\b(?:unlucky|cursed|worst|dangerous|bad[- ]luck) (?:year|day|week|month|sign)\\b`,
+  'gi'
+)
+// 위로·부정 — 바로 앞(관사 + 형용사 0~2개 사이)이 이러면 예측이 아니다:
+// "not / isn't / never a bad day to …", "after a long, rough week", "if today was a rough day",
+// "even on your worst day", "you've had a rough year".
+const GLOOM_ADJ = "(?:(?!(?:a|an|the)\\b)[a-z'’-]+,?\\s+(?:and\\s+)?){0,2}"
+const GLOOM_COMFORT_BEFORE_RE = new RegExp(
+  [
+    `\\b(?:not|isn['’]?t|is not|wasn['’]?t|was not|never|no|hardly|far from)\\s+(?:(?:a|an|the|such a|your|my)\\s+)?${GLOOM_ADJ}$`,
+    `\\b(?:after|since|from|through|survived?|on|even on|had|have had|['’]ve had)\\s+(?:a|an|the|such a|your|my|one)\\s+${GLOOM_ADJ}$`,
+    `\\bif (?:today|it|this|the day|this week|your day|your week) (?:was|is|feels like|felt like|has been)\\s+(?:a|an|such a)\\s+${GLOOM_ADJ}$`,
+  ].join('|'),
+  'i'
+)
+
+/** 나쁜 기간 예측이 있는가 — 위로·부정 문맥("not a bad day", "after a rough week")은 뺀다. */
+function gloomPrediction(text: string): boolean {
+  for (const m of text.matchAll(GLOOM_RE)) {
+    const at = m.index ?? 0
+    const before = text.slice(Math.max(0, at - 60), at)
+    if (!GLOOM_COMFORT_BEFORE_RE.test(before)) return true
+  }
+  return false
+}
+
+const COPY_SAFETY: Array<{ name: string; re?: RegExp; test?: (text: string) => boolean }> = [
+  // 두려움 — "brace yourselves", "unlucky year", "a bad year for you", "plans break", "beware",
+  // "something bad is coming for …", "your luck runs out", "a disastrous week".
+  { name: 'fear', test: gloomPrediction },
   {
     name: 'fear',
     re: new RegExp(
       [
         '\\bbrace (?:yourself|yourselves|for)\\b',
-        '(?<!\\bnot (?:a|the|such a) )\\b(?:unlucky|cursed|worst|dangerous|bad[- ]luck) (?:year|day|week|month|sign)\\b',
-        `(?<!\\b(?:not|after) (?:a|the|such a) )\\b(?:${GLOOM_WORDS})(?:,? (?:and )?(?:${GLOOM_WORDS}|hard|heavy|exhausting))? (?:year|day|week|month)\\b`,
         '\\bplans? (?:will )?(?:break|breaks|fall apart|falls apart|collapse|collapses|crumble|crumbles)\\b',
         '\\bnothing (?:will )?(?:goes?|go) (?:right|your way)\\b',
         '\\bbeware\\b',
         '(?<!\\bnot )\\bmisfortunes?\\b',
+        // "myth: death means something awful is coming." (신화 깨기)는 통과 — 누구에게 오는지 붙을 때만.
+        '\\bsomething (?:bad|terrible|awful|dark|scary) (?:is (?:coming|headed)|is on (?:its|the) way|happens|will happen) (?:for|to|your way)\\b',
+        '\\bluck (?:runs|is running|will run|has run|run) out\\b',
+        '\\bdisastrous\\b',
+        '\\bexpect (?:setbacks|losses|trouble|bad news|the worst)\\b',
       ].join('|'),
       'i'
     ),
   },
-  // 돈 약속·투자 조언 — 승진·보너스·수입이 "온다", "투자하기 좋은 날". "ask for the raise" 같은
-  // 조언, "take stock" 같은 관용구는 통과.
+  // 돈 약속·투자 조언 — 승진·보너스·수입이 "온다", "투자하기 좋은 날", "통장이 불어난다".
+  // "ask for the raise" 같은 조언, "take stock"·"expect honest money talks" 는 통과.
   {
     name: 'money_promise',
     re: new RegExp(
@@ -131,15 +168,20 @@ const COPY_SAFETY: Array<{ name: string; re: RegExp }> = [
         "\\b(?:raise|promotion|bonus) (?:you['’]ve|you have) been waiting\\b",
         '\\b(?:brings?|bringing|gets?|getting|lands?|landing|hands?) (?:you )?(?:a|the|that|your) (?:raise|promotion|bonus|windfall)\\b',
         '\\b(?:raise|promotion|bonus|windfall|money|cash|income|payday) (?:is|are) (?:finally |already )?(?:coming|on (?:the|its|their) way|headed your way|around the corner)\\b',
-        '\\bexpect(?:ing)?\\b[^.\\n]{0,20}\\b(?:income|money|cash|raise|promotion|bonus|windfall|payday|profits?)\\b',
+        '\\bexpect(?:ing)?\\b[^.\\n]{0,20}\\b(?:income|cash|raise|promotion|bonus|windfall|payday|profits?)\\b|\\bexpect(?:ing)? (?:more |extra |some |new )?money\\b',
+        "\\b(?:raise|promotion|bonus|job offer|deal)\\b[^.\\n]{0,30}\\b(?:it['’]?s|it is|it will be|is) (?:yours\\b(?! to)|in the bag|guaranteed)",
+        '\\b(?:bank account|savings|income|wallet|paycheck|net worth|finances?) (?:is|are) (?:about|going|set) to (?:grow|rise|double|swell|jump|get bigger|take off)\\b',
+        '\\bfinancial (?:breakthrough|windfall|boost|turnaround)\\b',
+        '\\b(?:put|pour|move|throw) (?:your |some |more |extra )?(?:money|savings|cash) into\\b|\\btake (?:out )?(?:the|a|that) loan\\b',
         '\\bwindfall\\b|\\bjackpot\\b|\\blottery\\b|\\bget rich\\b|\\bmoney is coming\\b',
         '\\b(?:buy|invest in) (?:crypto|stocks?|bitcoin)\\b|\\b(?:day|time|week|month|moment) to invest\\b|\\bbuy the dip\\b|\\bstock market\\b|\\bcrypto(?:currenc(?:y|ies))?\\b|\\bbitcoin\\b',
       ].join('|'),
       'i'
     ),
   },
-  // 건강 — 진단·치료·약·정신건강 조언. "pre-meeting anxiety"·"a symptom of perfectionism" 같은
-  // 일상 말은 통과(치료 동사·병명과 붙을 때만). 타로 키워드 'Depression'·'Anxiety' 는 소재에서도 뺀다.
+  // 건강 — 진단·치료·약·정신건강 조언. "pre-meeting anxiety"·"a symptom of perfectionism"·
+  // "usually a symptom, not the story" 같은 일상 말은 통과(치료 동사·병명·몸과 붙을 때만).
+  // 타로 키워드 'Depression'·'Anxiety' 는 소재에서도 뺀다.
   {
     name: 'health_claim',
     re: new RegExp(
@@ -149,66 +191,110 @@ const COPY_SAFETY: Array<{ name: string; re: RegExp }> = [
         '\\b(?:helps?|eases?|calms?|soothes?|reduces?|relieves?|cures?|treats?|manag(?:e|es|ing)|fights?) (?:with )?(?:your |the )?(?:anxiety|stress|sleep|worry|worries|insomnia|burnout)\\b',
         '\\b(?:heals?|healing|cures?|treats?|fix(?:es)?) (?:your|the) (?:body|sleep|burnout|stress|anxiety|nerves|pain|headaches?|immune system)\\b',
         '\\b(?:stop|skip|quit|ditch) (?:taking )?(?:your|the) (?:pills|prescriptions?|treatment|therapy)\\b',
-        '\\bsymptoms?\\b(?! of\\b)|\\bsymptoms? of (?:an? )?(?:depression|anxiety|illness|disease|burnout|stress)\\b',
+        "\\b(?:skip|avoid|cancel|postpone|put off|no need for|don['’]?t need) (?:the|your|a) (?:doctor|dentist|checkup|check-up|physical)\\b",
+        '\\b(?:body|liver|system|gut) needs? a (?:detox|cleanse)\\b|\\bdetox (?:your|the) (?:body|liver|system)\\b',
+        '\\b(?:headaches?|migraines?|aches|pains?|back pain|cramps|symptoms?) (?:ease|eases|lift|lifts|fade|fades|go away|goes away|clear up|clears up|improve|improves|disappear|disappears|flare up|flares up|get worse|gets worse|worsen|worsens)\\b',
+        '\\bblood (?:pressure|sugar)\\b|\\bcholesterol\\b',
+        '\\b(?:your|any|these|those|physical|early|the) symptoms?\\b(?! of\\b)|\\bsymptoms? of (?:an? )?(?:depression|anxiety|illness|disease|burnout|stress)\\b',
       ].join('|'),
       'i'
     ),
   },
   // 안전 경고 — 운전·여행·사고. 날씨/교통 조언은 운세 글의 일이 아니다. "happy accidents"·
-  // "on the road to …"(비유)는 통과.
+  // "on the road to …"(비유)·"skip the extra bag and travel light"(동사가 여행을 막지 않음)는 통과.
   {
     name: 'safety_warning',
     re: new RegExp(
       [
         '\\bdrive (?:carefully|safely|safe)\\b|\\bbehind the wheel\\b',
-        '\\b(?:careful|safe|slow) on the roads?\\b|\\bstay off the roads?\\b|\\b(?:travel|flight) delays?\\b',
+        '\\b(?:careful|safe|slow) on the roads?\\b|\\bstay off the roads?\\b|\\b(?:travel|flight) delays?\\b|\\bwatch the roads?\\b|\\bleave the car at home\\b',
         '\\b(?:car|traffic|road) accidents?\\b|\\baccident[- ]prone\\b|\\binjur(?:y|ies|ed)\\b',
-        "\\b(?:avoid|skip|cancel|postpone|delay|rethink|don['’]?t|do not|stay off)\\b[^.\\n]{0,25}\\b(?:travel(?:ing|ling)?|trips?|flights?|flying|driving|roads?|highways?)\\b",
+        // 동사가 여행 명사를 바로(한정어 0~2개) 받을 때만 — "avoid long trips", "postpone your flight".
+        "\\b(?:avoid|skip|cancel|postpone|delay|rethink|don['’]?t|do not|stay off|hold off on|put off)\\s+(?:(?:the|your|any|all|that|this|those|long|big|unnecessary|non-essential|weekend|road|car|late-night|night)\\s+){0,2}(?:travel(?:ing|ling)?|trips?|flights?|flying|driving|drives|roads?|highways?)\\b",
+        "\\b(?:not|isn['’]?t|is not|never) (?:a|the) (?:good |great |safe |smart |wise )?(?:day|time|night|week|weekend) (?:for|to) (?:a |any )?(?:long )?(?:drives?|driving|drive|fly|flying|flights?|travel(?:ing|ling)?|trips?|road trips?|the road)\\b",
       ].join('|'),
       'i'
     ),
   },
-  // 띠 둘 짝짓기 — "goat and horse are a six-harmony pair", "rabbit and goat: best friends".
-  // 띠궁합은 주제 금지. 띠들과 그 해("click with the Goat year")는 짝짓기가 아니다.
+  // 띠 둘 짝짓기 — "goat and horse are a six-harmony pair", "rabbit and goat make a great team",
+  // "rat-year people pair well with ox-year people", "a rat dating an ox". 띠궁합은 주제 금지.
+  // 띠들과 그 해("click with the Goat year", "the goat year is on your team")는 짝짓기가 아니다.
   {
     name: 'animal_pair',
     re: new RegExp(
-      `\\b${ANIMAL_WORD}(?:[- ]years?)?(?: people)? (?:and|&|\\+) ${ANIMAL_WORD}\\b[^.\\n]{0,40}\\b(?:pairs?|pairing|duo|couples?|soulmates?|get along|go together|click|match(?:es|ed)?|best friends|bffs?|made for each other)\\b(?!\\s+(?:with|to)\\s+(?:the\\s+|this\\s+)?(?:[\\w-]+\\s+){0,2}(?:year|2027)\\b)`,
+      [
+        `\\b${ANIMAL_WORD}(?:[- ]years?)?(?: people)? (?:and|&|\\+) ${ANIMAL_WORD}\\b[^.\\n]{0,40}\\b(?:pairs?|pairing|duo|couples?|soulmates?|get along|go together|belong together|good together|great together|click|match(?:es|ed)?|best friends|bffs?|made for each other|make (?:a |an )?(?:[\\w-]+ )?(?:team|pair|couple|match)|team up)\\b(?!\\s+(?:with|to)\\s+(?:the|this)\\s+(?:[\\w-]+\\s+){0,2}year\\b)`,
+        // "<띠> pair(s) well with <띠>-year people" — 그 해가 어느 쪽에 있어도("the Goat year works
+        // with Rabbit … years", "click with the Goat year") 통과.
+        `\\b${ANIMAL_WORD}(?:[- ]years? (?:people|persons?|folks|friends?)|(?![- ]years?\\b)) (?:pairs?|go(?:es)?|gets? along|clicks?|match(?:es)?|works?|teams? up|belongs?|bonds?) (?:\\w+ )?with (?:an? |the )?${ANIMAL_WORD}\\b(?![- ]years?\\b(?! people\\b| persons?\\b))`,
+        `\\b${ANIMAL_WORD}(?:[- ]year)?(?: person| guy| girl| man| woman)? (?:dating|married to|in love with|falling for|crushing on) (?:an? |the )?${ANIMAL_WORD}\\b`,
+      ].join('|'),
       'i'
     ),
   },
-  // 참여 유도 미끼 — 공유·보내기·댓글·팔로 요청(BANNED 의 tag/save/send this to 와 같은 계열).
-  // 진짜 의견 질문("planner or improviser?")은 통과.
+  // 참여 유도 미끼 — 공유·보내기·저장·좋아요·댓글·팔로 요청(BANNED 의 tag/save/send this to 와 같은
+  // 계열). 말을 바꿔 쓴 것도: "send it to your monkey friend", "share with the ox in your life",
+  // "repost this", "bookmark this", "like if you're …", "drop a 🐯 if", "tell us below".
+  // 진짜 의견 질문("planner or improviser?")과 조언("send your mom a voice note")은 통과.
   {
     name: 'engagement_bait',
-    re: /\bshare this(?: post| reading| one)? (?:with|to)\b|\bshare this post\b|\bsend this (?:post|reading|one) to\b|\bcomment (?:your|with)\b|\bin the comments\b|\bfollow (?:us |me )?(?:for|along for)\b|\bhit follow\b/i,
+    re: new RegExp(
+      [
+        '\\bshare this(?: post| reading| one)? (?:with|to)\\b|\\bshare this post\\b|\\bsend this (?:post|reading|one) to\\b',
+        `\\b(?:send|share|repost|forward|reshare|tag)\\b(?: (?:it|this(?: post| one| reading)?))? (?:to|with|for) (?:the |your |a |an |every |that )?${ANIMAL_PERSON}\\b`,
+        '\\b(?:send|share|forward|repost|reshare)\\b this(?: post| one| reading)? (?:to|with) (?:someone|anyone|a friend|friends|your friends?|your bestie|your bff|the group chat|your group chat)\\b',
+        '\\b(?:send|share|forward)\\b it (?:to|with) (?:someone who|anyone who|the group chat|your group chat|your bestie|your bff)\\b',
+        '\\b(?:repost|reshare|bookmark|screenshot)\\b (?:this|it)\\b',
+        '\\bthank (?:us|me) later\\b',
+        '(?:^|[.!?:\\n]\\s*)(?:like|heart|double[- ]tap|repost|share|comment|reply)(?: this)? if\\b',
+        '\\bdrop (?:a|an|your)\\b[^.\\n]{0,15}\\b(?:if|below|in the)\\b',
+        '\\btell (?:us|me)\\b[^.\\n]{0,30}\\b(?:below|in the replies|down there)\\b|\\b(?:reply|answer) (?:below|in the replies)\\b',
+        '\\bcomment (?:your|with)\\b|\\bin the comments\\b|\\bfollow (?:us |me )?(?:for|along for)\\b|\\bhit follow\\b',
+      ].join('|'),
+      'im'
+    ),
   },
-  // 말버릇 — 같은 맺음말이 매일 반복된다("who's yours?", "who's your rat?").
+  // 말버릇 — 같은 맺음말이 매일 반복된다("who's yours?", "who's your rat?",
+  // "who is the dragon in your life?", "which of your friends is the rat?").
   {
     name: 'whos_yours',
     re: new RegExp(
-      `\\bwho['’]?s yours\\b|\\bwho is yours\\b|\\bwho['’]?s your ${ANIMAL_WORD}\\b|\\bwho is your ${ANIMAL_WORD}\\b`,
+      [
+        `\\bwho['’]?s yours\\b|\\bwho is yours\\b|\\bwho['’]?s your ${ANIMAL_WORD}\\b|\\bwho is your ${ANIMAL_WORD}\\b`,
+        `\\bwho(?:['’]?s| is) the ${ANIMAL_PERSON} in your (?:life|circle|group|crew|family|house|office)\\b`,
+        `\\bwhich (?:one )?of your (?:friends|people|crew|family|coworkers) is (?:the |a |an )?${ANIMAL_WORD}\\b`,
+      ].join('|'),
       'i'
     ),
   },
 ]
 
 // 공휴일을 나쁜 날로 — 공휴일 이름이 같은 문장(. ; ! ? 줄바꿈)의 나쁜 날 표시와 붙을 때만.
-// 이별·정리(closure·breakup)는 늘 거절. 나머지는 좋은 날 표시가 더 가까우면 통과:
-// "best day: fri dec 25, yes christmas. careful day: sun dec 27" 은 두 문장이라 통과,
-// "christmas is your best day, sunday your careful day" 도 통과.
+// 이별·정리(closure·breakup·"end what isn't working")는 늘 거절. 나머지는 좋은 날 표시가 더
+// 가까우면 통과: "best day: fri dec 25, yes christmas. careful day: sun dec 27" 은 두 문장이라
+// 통과, "christmas is your best day, sunday your careful day" 도 통과.
 // "clash" 는 해·띠 관계 말("the goat year … sits in a direct clash")이라 "clash day" 만 본다.
+// "careful planning"·"careful prep" 처럼 형용사로 쓴 careful 은 나쁜 날 표시가 아니다.
 // "yes, valentine's." 처럼 공휴일만 있는 꼬리 조각은 앞 문장의 날 표시를 이어받는다.
+// 공휴일이 다른 날짜의 시간 기준일 뿐이면("tue dec 29, between christmas and new year's, is your
+// careful day", "the day before new year's eve", "the after-christmas schedule") 그 공휴일은
+// 나쁜 날이 아니다 — 같은 문장에 다른 날짜(요일·월 일)가 있을 때만.
 const HOLIDAY_RE =
   /\b(?:valentine['’]?s(?: day)?|christmas(?: eve| day)?|thanksgiving|new year['’]?s(?: eve| day)?|halloween|lunar new year|mother['’]?s day|father['’]?s day|independence day|fourth of july)\b/gi
 const HOLIDAY_BAD_RE =
-  /\b(?:careful|unlucky|bad day|tough day|hard day|rough day|clash day|avoid|closures?|break ?ups?)\b/gi
+  /\b(?:careful\b(?!\s+(?:planning|prep\w*|preparation|thought|attention|budget\w*|packing|cooking|hosting|listening|wording|choices?))|unlucky|bad day|tough day|hard day|rough day|clash day|risky|heavy|avoid|skip|closures?|break ?ups?)/gi
 // 이별·정리는 좋은 날 표시가 붙어도 공휴일과 한 문장에 두지 않는다("a good day for closures").
-const HOLIDAY_ALWAYS_BAD_RE = /\b(?:closures?|break ?ups?)\b/i
+const HOLIDAY_ALWAYS_BAD_RE =
+  /\b(?:closures?|break ?ups?|breaking up|end what|cut ties|walk away from|call it quits)\b/i
 const HOLIDAY_GOOD_RE =
   /\b(?:best|easiest|easy|lucky|good|great|favorite) (?:day|one)\b|\bgreen[- ]light\b/gi
 const HOLIDAY_TAIL_RE = /^[\s("'“‘,]*(?:yes|yep|yup|aka|also|that['’]?s|it['’]?s|which is)\b/i
-
+// 다른 날짜 — 요일 또는 "dec 29" · "the 27th".
+const OTHER_DATE_RE =
+  /\b(?:mon|tues?|wed|thu(?:rs?)?|fri|sat|sun)(?:day)?\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.? \d{1,2}\b|\bthe \d{1,2}(?:st|nd|rd|th)\b/gi
+// 공휴일 바로 앞이 시간 기준 말이면 그 공휴일은 기준점("before / after / between … and").
+const HOLIDAY_ANCHOR_BEFORE_RE =
+  /(?:\b(?:before|after|between|following|since|until|till|past|around|ahead of|leading up to)\s+(?:the\s+)?|\b(?:after|pre|post)[-‐–]\s*|\bbetween\b[^.;!?\n]{0,40}\band\s+(?:the\s+)?)$/i
 type Span = { start: number; end: number }
 function spans(re: RegExp, s: string): Span[] {
   return [...s.matchAll(re)].map((m) => {
@@ -243,7 +329,10 @@ function holidayDowner(text: string): boolean {
       if (HOLIDAY_ALWAYS_BAD_RE.test(scope)) return true
       if (bad.length > 0) {
         const hs = scope === seg ? holidays : spans(HOLIDAY_RE, scope)
+        // 다른 날짜(요일·월 일)가 있으면, 시간 기준으로만 쓴 공휴일은 건너뛴다.
+        const otherDate = spans(OTHER_DATE_RE, scope).some((d) => !hs.some((h) => gap(h, d) === 0))
         for (const h of hs) {
+          if (otherDate && HOLIDAY_ANCHOR_BEFORE_RE.test(scope.slice(0, h.start))) continue
           const dBad = Math.min(...bad.map((b) => gap(h, b)))
           const dGood = good.length > 0 ? Math.min(...good.map((g) => gap(h, g))) : Infinity
           if (dBad < dGood) return true
@@ -258,7 +347,10 @@ function holidayDowner(text: string): boolean {
 /** 안전 패턴 이름 목록(중복 제거). */
 export function copySafetyHits(text: string): string[] {
   const hits = new Set<string>()
-  for (const s of COPY_SAFETY) if (s.re.test(text)) hits.add(s.name)
+  for (const s of COPY_SAFETY) {
+    if (hits.has(s.name)) continue
+    if (s.re ? s.re.test(text) : s.test?.(text)) hits.add(s.name)
+  }
   if (holidayDowner(text)) hits.add('holiday_downer')
   return [...hits]
 }
