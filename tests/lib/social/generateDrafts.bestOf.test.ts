@@ -127,6 +127,7 @@ import {
 } from '@/lib/social/generateDrafts'
 import { buildTemplateCopy } from '@/lib/social/draftTemplates'
 import { validateCandidate } from '@/lib/social/draftJudge'
+import { holidayJudgeLineEn } from '@/lib/social/holidays'
 import { SOCIAL_CATEGORIES, draftSlotKey, type SocialPostDraft } from '@/lib/social/types'
 
 const DATE = '2026-12-09'
@@ -427,7 +428,13 @@ describe('subjects are unchanged (pinned snapshot from the pre-change code)', ()
     'book the meeting or the date?': 'scheduling meetings & dates',
     'plan the week ahead?': 'planning the week ahead',
   }
-  const PINNED: Record<string, { hash: string; names: Record<string, string> }> = {
+  // holidayHash — 미국 공휴일 날짜만: 타로(무거운 카드 다시 뽑기)·띠운세(조심할 띠 없음)는
+  // 공휴일에 의도적으로 바뀌므로(네 번째 의도된 변경, holidaySubjects.test) 나머지 4 카테고리만
+  // 옛 코드에서 잰 해시와 비교한다.
+  const PINNED: Record<
+    string,
+    { hash: string; holidayHash?: string; names: Record<string, string> }
+  > = {
     '2026-07-20': {
       hash: '2768000ea8705234acd3b43d17a9e7f60e92d939e8089846e81d3c033dc9f6f8',
       names: {
@@ -450,15 +457,17 @@ describe('subjects are unchanged (pinned snapshot from the pre-change code)', ()
         zodiac: 'Ox rising · Pig caution (丁巳)',
       },
     },
+    // New Year's Day — 예전 Queen of Wands 역방향(Jealousy) · 'Rat rising · Dog caution (庚辰)'.
     '2027-01-01': {
       hash: '8a52eb83d4ad9ecf90afbe19172f597e63a1de2ed48c1621a6b2804fd98bf3ec',
+      holidayHash: '056ba1349f3328ca1e3407035363648c56a5133308dd7b5faff9c7e44c9fa206',
       names: {
-        tarot: 'Queen of Wands (reversed)',
+        tarot: 'Knight of Wands (upright)',
         saju: 'Metal-Dragon day (庚辰)',
         astrology: 'Sign spotlight: Cancer',
         compatibility: 'Love languages, by five elements',
         calendar: 'Metal-Dragon day: a day to rest?',
-        zodiac: 'Rat rising · Dog caution (庚辰)',
+        zodiac: 'Rat rising (庚辰)',
       },
     },
   }
@@ -501,6 +510,13 @@ describe('subjects are unchanged (pinned snapshot from the pre-change code)', ()
             }
           : sub
       })
+      if (pin.holidayHash) {
+        const kept = restored.filter((_, i) => !['tarot', 'zodiac'].includes(SOCIAL_CATEGORIES[i]))
+        expect(createHash('sha256').update(JSON.stringify(kept)).digest('hex')).toBe(
+          pin.holidayHash
+        )
+        return
+      }
       expect(createHash('sha256').update(JSON.stringify(restored)).digest('hex')).toBe(pin.hash)
     })
   }
@@ -796,6 +812,29 @@ describe('spend-up — boost governor, judge v2, series slot', () => {
     expect(judgeLow.created).toBe(12)
     expect(byKind('draft')).toHaveLength(12)
     expect(byKind('judge')).toHaveLength(0)
+  })
+
+  it('US holiday: every judge call carries the date note; the zodiac card names no caution animal', async () => {
+    state.judgeFn = v2JudgeFor(1, 1)
+    const day = '2026-12-25'
+    const note = holidayJudgeLineEn(day)!
+    expect(note).toContain('Christmas Day')
+    await fillDailyDrafts(day, { deadlineMs: far() })
+    const judges = byKind('judge')
+    expect(judges.length).toBeGreaterThanOrEqual(12)
+    for (const j of judges) expect(j.userPrompt).toContain(note)
+    const saved = (store.get(`social:drafts:${day}`) as SocialPostDraft[]) ?? []
+    const zodiac = saved.filter((d) => d.category === 'zodiac' && !d.series)
+    expect(zodiac).toHaveLength(2)
+    for (const d of zodiac) {
+      expect(d.cardName).toBe('Ox rising (癸酉)')
+      expect(d.cardImage).not.toMatch(/caution/i)
+    }
+    // 공휴일이 아닌 날의 심사 프롬프트엔 날짜 메모가 없다(바이트 그대로).
+    store.clear()
+    llmCalls.length = 0
+    await fillDailyDrafts(DATE, { deadlineMs: far() })
+    expect(byKind('judge').some((j) => j.userPrompt.includes('Date note'))).toBe(false)
   })
 
   it('lean mode never reads the governor and never boosts', async () => {

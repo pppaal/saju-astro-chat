@@ -47,8 +47,8 @@ import {
 import type { SocialClaudeTier } from './llm'
 import { getPlaybook, renderPlaybookBlock } from './learn'
 import { getDirection, renderDirectionBlock, validateDirectionText } from './direction'
-import { holidayBriefLineEn } from './holidays'
-import { activeSeries, seriesTopic, socialSeriesEnabled } from './series'
+import { holidayBriefLineEn, holidayJudgeLineEn, usHolidayName } from './holidays'
+import { activeSeries, animalNameEn, animalTagEn, seriesTopic, socialSeriesEnabled } from './series'
 import {
   ANGLE_B_FORMATS,
   ASTRO_THEMES,
@@ -104,6 +104,12 @@ export interface Subject {
   ctaPath?: string
   /** 소재 전용 실제 태그(예: 띠운세 '#yearofthetiger') — 카테고리 태그 앵커 뒤에 붙는다. */
   tagsEn?: string[]
+  /**
+   * 이 소재 전용 콘텐츠 각도 — 있으면 카테고리 각도(CATEGORY_ANGLE_*) 대신 브리프에 들어간다.
+   * 예: 미국 공휴일의 띠운세는 조심할 띠 없이 가장 잘 풀리는 띠만(zodiacSubject).
+   */
+  angleKo?: string
+  angleEn?: string
 }
 
 // 오행(한글) → 한자. 카드 글리프·강조에 쓴다.
@@ -123,12 +129,44 @@ export function safeTarotKeywords(keywords: string[]): string[] {
   return kept.length > 0 ? kept : keywords
 }
 
+// 무거운 카드 — 미국 공휴일(크리스마스·음력 설·밸런타인 …)에 그대로 뽑히면 "크리스마스의
+// 상심·배신" 같은 글이 된다. 그날 뽑힌 방향의 키워드가 이 목록에 걸리면 공휴일에만 다시 뽑는다.
+const HEAVY_TAROT_KEYWORD_RE =
+  /\b(heartbreak|sorrow|grief|betrayal|manipulat\w*|jealous\w*|decepti\w*|cruel\w*|abuse|despair|depress\w*|anxiety|worry|nightmares?|rock bottom|painful\w*|break-up|broken family|poverty|financial (loss|failure)|hard times|bad luck|disaster|upheaval|chaos|destruction|imprisonment|feeling trapped|victim\w*|addiction|bondage|abandonment|tyrann\w*|ruthless\w*|defeat|loneliness|isolation|disputes|regret|sadness|failure|unhappiness|theft|conflict|aggression|volatility)\b|^(fear|loss)$/i
+
+/** 그 방향의 키워드가 무거운 카드인가(공휴일 다시 뽑기 기준, 순수). */
+export function isHeavyTarotDraw(keywords: readonly string[]): boolean {
+  return keywords.some((k) => HEAVY_TAROT_KEYWORD_RE.test(k.trim()))
+}
+
+/** 공휴일 다시 뽑기 최대 횟수 — 결정론 시드 social:<date>:holiday:<k>. */
+export const HOLIDAY_TAROT_REDRAWS = 24
+
+function drawTarot(seed: string): { card: Card; isReversed: boolean } {
+  const h = createHash('sha256').update(seed).digest()
+  return {
+    card: tarotDeck[h.readUInt32BE(0) % tarotDeck.length],
+    isReversed: h[4] < TAROT_REVERSED_BYTE_THRESHOLD,
+  }
+}
+
+const meaningOf = (d: { card: Card; isReversed: boolean }) =>
+  d.isReversed ? d.card.reversed : d.card.upright
+
 function tarotSubject(date: string): Subject {
-  const legacy = createHash('sha256').update(`social:${date}`).digest()
-  const idx = legacy.readUInt32BE(0) % tarotDeck.length
-  const isReversed = legacy[4] < TAROT_REVERSED_BYTE_THRESHOLD
-  const card: Card = tarotDeck[idx]
-  const meaning = isReversed ? card.reversed : card.upright
+  let draw = drawTarot(`social:${date}`)
+  // 미국 공휴일에 무거운 카드면 결정론으로 다시 뽑는다(공휴일이 아닌 날은 예전 카드 그대로).
+  if (usHolidayName(date) && isHeavyTarotDraw(meaningOf(draw).keywords || [])) {
+    for (let k = 1; k <= HOLIDAY_TAROT_REDRAWS; k++) {
+      const next = drawTarot(`social:${date}:holiday:${k}`)
+      if (!isHeavyTarotDraw(meaningOf(next).keywords || [])) {
+        draw = next
+        break
+      }
+    }
+  }
+  const { card, isReversed } = draw
+  const meaning = meaningOf(draw)
   return {
     nameKo: `${card.nameKo || card.name}${isReversed ? ' (역방향)' : ' (정방향)'}`,
     nameEn: `${card.name}${isReversed ? ' (reversed)' : ' (upright)'}`,
@@ -145,33 +183,67 @@ function tarotSubject(date: string): Subject {
 // 띠운세 — /fortune 데일리 엔진(일진 × 띠 합충)을 그대로 소재로 쓴다.
 // 오늘 가장 잘 풀리는 띠(합)와 조심할 띠(충)를 콕 집으면 독자가 자기/친구
 // 띠를 찾게 되고, 태그·공유로 번진다. 판정은 엔진(결정론), 카피만 Claude.
+// 띠 이름·태그는 시리즈(series.ts)와 같은 소셜 이름 — 엔진의 'Sheep' 은 'Goat'(#yearofthegoat).
+// slug 'sheep' 은 URL 에만 남는다(/fortune/sheep).
+// 미국 공휴일(holidays.ts)엔 조심할 띠를 빼고 가장 잘 풀리는 띠 하나만 — 제목·디테일·각도 모두.
+// (크리스마스·밸런타인 카드 제목에 "Horse caution" 이 박히고 "closures"·"moving around" 문장이
+// 소재로 가던 것을 막는다. 브리프의 공휴일 메모와 각도가 서로 어긋나지 않게.)
+export const ZODIAC_HOLIDAY_ANGLE_KO =
+  '오늘 가장 잘 풀리는 띠 하나만 콕 집어라 — 독자가 자기 띠부터 찾게. 행동 1개로 구체화. 오늘은 미국 공휴일이라 조심할 띠는 쓰지 않는다: 어떤 띠에게도 오늘을 조심할 날·나쁜 날로 쓰지 말 것. 나머지 띠는 링크에서 확인하게 궁금증만 남겨라.'
+export const ZODIAC_HOLIDAY_ANGLE_EN =
+  "Call out today's luckiest zodiac animal only, so readers hunt for their own sign, and anchor it with ONE concrete, kind action for the day. Today is a US holiday: name no caution animal and never frame the day as careful or bad for any sign. Leave the other signs as a curiosity gap for the link."
+
 function zodiacSubject(date: string): Subject {
   // KST 정오 — 날짜 경계 이슈 없이 해당 달력일의 일진을 가리킨다.
   const all = computeAllZodiacDaily(new Date(`${date}T12:00:00+09:00`))
   const best = [...all].sort((a, b) => b.grade - a.grade)[0]
   const worst = [...all].sort((a, b) => a.grade - b.grade)[0]
   const day = all[0]
+  const bestEn = animalNameEn(best.animal)
+  const worstEn = animalNameEn(worst.animal)
+  const dayKo = `오늘 일진 ${day.dayGanzhi.ko}(${day.dayGanzhi.hanja})`
+  const dayEn = `Day pillar ${day.dayGanzhi.hanja}`
+  const bestKo = [
+    `${best.animal.ko} ${best.gradeLabel.ko}: ${best.message.ko}`,
+    `${best.animal.ko} 조언: ${best.advice.ko}`,
+  ]
+  const bestLinesEn = [
+    `${bestEn} (${best.gradeLabel.en}): ${best.message.en}`,
+    `${bestEn} advice: ${best.advice.en}`,
+  ]
+  const common = {
+    glyph: day.dayGanzhi.hanja.slice(1), // 일진 지지 한자 — 띠 정체성 워터마크
+    ctaPath: '/fortune',
+    // 오늘 가장 잘 풀리는 띠의 실제 태그(#yearofthetiger · 양띠는 #yearofthegoat).
+    tagsEn: [animalTagEn(best.animal)],
+  }
+  if (usHolidayName(date)) {
+    return {
+      nameKo: `${best.animal.ko} 맑음 (${day.dayGanzhi.ko})`,
+      nameEn: `${bestEn} rising (${day.dayGanzhi.hanja})`,
+      keywordsKo: [dayKo, ...bestKo],
+      keywordsEn: [dayEn, ...bestLinesEn],
+      angleKo: ZODIAC_HOLIDAY_ANGLE_KO,
+      angleEn: ZODIAC_HOLIDAY_ANGLE_EN,
+      ...common,
+    }
+  }
   return {
     nameKo: `${best.animal.ko} 맑음 · ${worst.animal.ko} 주의 (${day.dayGanzhi.ko})`,
-    nameEn: `${best.animal.en} rising · ${worst.animal.en} caution (${day.dayGanzhi.hanja})`,
+    nameEn: `${bestEn} rising · ${worstEn} caution (${day.dayGanzhi.hanja})`,
     keywordsKo: [
-      `오늘 일진 ${day.dayGanzhi.ko}(${day.dayGanzhi.hanja})`,
-      `${best.animal.ko} ${best.gradeLabel.ko}: ${best.message.ko}`,
-      `${best.animal.ko} 조언: ${best.advice.ko}`,
+      dayKo,
+      ...bestKo,
       `${worst.animal.ko} ${worst.gradeLabel.ko}: ${worst.message.ko}`,
       `${worst.animal.ko} 조언: ${worst.advice.ko}`,
     ],
     keywordsEn: [
-      `Day pillar ${day.dayGanzhi.hanja}`,
-      `${best.animal.en} (${best.gradeLabel.en}): ${best.message.en}`,
-      `${best.animal.en} advice: ${best.advice.en}`,
-      `${worst.animal.en} (${worst.gradeLabel.en}): ${worst.message.en}`,
-      `${worst.animal.en} advice: ${worst.advice.en}`,
+      dayEn,
+      ...bestLinesEn,
+      `${worstEn} (${worst.gradeLabel.en}): ${worst.message.en}`,
+      `${worstEn} advice: ${worst.advice.en}`,
     ],
-    glyph: day.dayGanzhi.hanja.slice(1), // 일진 지지 한자 — 띠 정체성 워터마크
-    ctaPath: '/fortune',
-    // 오늘 가장 잘 풀리는 띠의 실제 태그(#yearofthetiger) — 동물을 모르면 생략.
-    ...(best.animal.en ? { tagsEn: [`#yearofthe${best.animal.en.toLowerCase()}`] } : {}),
+    ...common,
   }
 }
 
@@ -738,7 +810,7 @@ export function buildDraftUserPrompt(
     details ? `Details: ${details}` : '',
     '</subject>',
     `Category: ${category}`,
-    `Content angle: ${opts.angleOverride ?? CATEGORY_ANGLE_EN[category]}`,
+    `Content angle: ${opts.angleOverride ?? subject.angleEn ?? CATEGORY_ANGLE_EN[category]}`,
     opts.dayNote ?? '',
     `Format: ${FORMAT_INSTRUCTIONS_EN[format]}`,
     `Tag anchors (real tags for this category): ${tagAnchorsEn(category, subject)}`,
@@ -786,7 +858,7 @@ function buildPromptKo(
       '규칙:',
       '- 저주·공포 조장 금지(양면이 있되 희망을 남긴다). 놀림·명령·비난 금지.',
       '- 후크는 스크롤을 멈추게 하는 한 줄. 구체적 디테일 1개 + 살짝 양면의 여운. *공백 포함 50자 이내의 완결된 문장* — 카드 이미지에 그대로 박혀서 길면 중간에 잘린다("…"로 끝나는 카드는 실패작).',
-      `- 콘텐츠 각도: ${CATEGORY_ANGLE_KO[category]}`,
+      `- 콘텐츠 각도: ${subject.angleKo ?? CATEGORY_ANGLE_KO[category]}`,
       '- 인스타 톤(중요): 광고 카피 말투·클리셰("반전은요?", "~의 비밀", "지금 확인해보세요") 금지. 첫 문장이 전부다 — 피드에선 첫 줄까지만 보이니, 구체적 행동/상황 1개로 열어 "더보기"를 누르게 하라. 따뜻한 해요체 2~4문장, 1~2문장마다 줄바꿈. 소재의 간지/카드명/오행을 그대로 써서 "어떻게 알았지" 느낌을 준다. 마지막은 바로 써먹을 실용 한 줄 또는 가벼운 질문 1개.',
       '- 쓰레드 톤(중요): 브랜드 광고 말투 절대 금지. *반말 구어체*로, 친구한테 톡 보내듯 툭 던진다(ㅋㅋ·물음표·이모지 자연스럽게). 인스타(해요체)와 확실히 다르게.',
       '  · 구체적이고 "어 내 얘기" 싶은 한 줄로 시작해 스크롤을 멈춘다(예: "지금 딱 한 명 떠올랐지?"). 독자 편에 서서 — 조롱·저주·인신공격 금지.',
@@ -1162,6 +1234,7 @@ export async function fillDailyDrafts(
         : undefined
     const jdn = jdnOf(date)
     const dayNote = holidayBriefLineEn(date)
+    const judgeDayNote = holidayJudgeLineEn(date)
     let llmStopped = !llmAllowed
     const queue = [...work]
 
@@ -1226,6 +1299,7 @@ export async function fillDailyDrafts(
           directions: cand.directions,
           seed: `${slot.key}|${date}`,
           ...(recent ? { recent } : {}),
+          ...(judgeDayNote ? { dayNote: judgeDayNote } : {}),
         })
         usd += r.usd
         llmCalls += r.llmCalls
@@ -1444,6 +1518,7 @@ export async function generateExtraDrafts(
   const plan = await loadTopicPlan()
   const jdn = jdnOf(date)
   const dayNote = holidayBriefLineEn(date)
+  const judgeDayNote = holidayJudgeLineEn(date)
 
   const runJob = async (job: { category: SocialCategory; n: number }): Promise<void> => {
     if (Date.now() >= opts.deadlineMs - SLOT_START_CUTOFF_MS) {
@@ -1484,6 +1559,7 @@ export async function generateExtraDrafts(
       ...(slotBoost ? { candidateTiers: cand.tiers, judgeTier: cand.judgeTier } : {}),
       directions: cand.directions,
       seed: `${slotKey}|${date}`,
+      ...(judgeDayNote ? { dayNote: judgeDayNote } : {}),
     })
     usd += r.usd
     logger.info('[social/generate-extra] slot', {

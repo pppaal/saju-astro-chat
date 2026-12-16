@@ -401,7 +401,8 @@ function candidateJson(c: DraftCandidate): string {
 
 export function buildJudgeUserPrompt(
   subject: Pick<Subject, 'nameEn' | 'keywordsEn'>,
-  candidates: NumberedCandidate[]
+  candidates: NumberedCandidate[],
+  dayNote?: string
 ): string {
   const details = subject.keywordsEn.slice(0, 6).join(', ')
   return [
@@ -409,6 +410,7 @@ export function buildJudgeUserPrompt(
     `Topic of the day: ${subject.nameEn}`,
     details ? `Details: ${details}` : '',
     '</subject>',
+    dayNote ?? '',
     `Candidate numbers: ${candidates.map((c) => c.n).join(', ')}`,
     ...candidates.map((c) => `<candidate n="${c.n}">${candidateJson(c.candidate)}</candidate>`),
     'Judge each platform with the rubric and output the JSON.',
@@ -434,7 +436,8 @@ function recentBlock(recent: JudgeRecentLines | undefined): string[] {
 export function buildJudgeUserPromptV2(
   subject: Pick<Subject, 'nameEn' | 'keywordsEn'>,
   candidates: NumberedCandidate[],
-  recent?: JudgeRecentLines
+  recent?: JudgeRecentLines,
+  dayNote?: string
 ): string {
   const details = subject.keywordsEn.slice(0, 6).join(', ')
   return [
@@ -442,6 +445,7 @@ export function buildJudgeUserPromptV2(
     `Topic of the day: ${subject.nameEn}`,
     details ? `Details: ${details}` : '',
     '</subject>',
+    dayNote ?? '',
     ...recentBlock(recent),
     `Candidate numbers: ${candidates.map((c) => c.n).join(', ')}`,
     ...candidates.map((c) => `<candidate n="${c.n}">${candidateJson(c.candidate)}</candidate>`),
@@ -617,6 +621,11 @@ export interface BestOfInput {
   seed?: string
   /** v2 <recent> 줄. */
   recent?: JudgeRecentLines
+  /**
+   * 심사 프롬프트의 날짜 메모 (미국 공휴일 — holidays.holidayJudgeLineEn). 없으면 줄 생략 —
+   * 심사가 날짜를 몰라 "공휴일을 나쁜 날로" 0점을 매길 수 없던 것.
+   */
+  dayNote?: string
 }
 
 /** 심사 호출을 시작하려면 마감까지 최소 이만큼 남아 있어야 한다. */
@@ -754,8 +763,8 @@ export async function runBestOf(input: BestOfInput): Promise<BestOfResult> {
       kind: 'judge',
       systemPrompt: v2 ? JUDGE_SYSTEM_PROMPT_V2 : JUDGE_SYSTEM_PROMPT,
       userPrompt: v2
-        ? buildJudgeUserPromptV2(input.subject, shown, input.recent)
-        : buildJudgeUserPrompt(input.subject, shown),
+        ? buildJudgeUserPromptV2(input.subject, shown, input.recent, input.dayNote)
+        : buildJudgeUserPrompt(input.subject, shown, input.dayNote),
       ...(judgeTier === 'boost' ? { tier: 'boost' as const } : {}),
       ...(input.deadlineMs !== undefined ? { deadlineMs: input.deadlineMs } : {}),
     },
