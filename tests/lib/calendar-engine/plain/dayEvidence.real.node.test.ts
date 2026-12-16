@@ -70,6 +70,16 @@ const CHI_1994_TU = {
   timeZone: 'America/Chicago',
 }
 
+/** 합성 — Miami 2003, 시각 앎. 2026-12-11 은 그날 내림 전부가 섞인 일간 묶음에 든 들쭉날쭉한 날. */
+const X2_MIAMI = {
+  birthDate: '2003-04-17',
+  birthTime: '08:05',
+  gender: 'female' as const,
+  latitude: 25.7617,
+  longitude: -80.1918,
+  timeZone: 'America/New_York',
+}
+
 /** 합성 — Seattle 1972, 시각 앎. New York 에서 본 2027-05-24 는 올림 · 내림 합이 같은 쉬어 가는 날. */
 const X1_SEATTLE = {
   birthDate: '1972-11-03',
@@ -86,7 +96,12 @@ interface Built {
   byIso: Map<string, { r: Evidence; drivers: Driver[]; mark: string; topKey: string | undefined }>
 }
 
-type Birth = typeof SAMPLE_BIRTH | typeof LA_1999_TU | typeof CHI_1994_TU | typeof X1_SEATTLE
+type Birth =
+  | typeof SAMPLE_BIRTH
+  | typeof LA_1999_TU
+  | typeof CHI_1994_TU
+  | typeof X2_MIAMI
+  | typeof X1_SEATTLE
 
 async function build(birth: Birth, ym = '2026-12', viewZone?: string): Promise<Built> {
   const tu = 'birthTimeUnknown' in birth && birth.birthTimeUnknown
@@ -369,6 +384,8 @@ describeRealEphemeris("'Why this mark' across months and zones (synthetic people
       ['Chicago Jan 2027 (Chicago)', await build(CHI_1994_TU, '2027-01')],
       ['LA Jun 2027 (LA)', await build(LA_1999_TU, '2027-06')],
       ['LA Jun 2027 (New York)', await build(LA_1999_TU, '2027-06', 'America/New_York')],
+      ['Miami Dec 2026 (New York)', await build(X2_MIAMI, '2026-12')],
+      ['Miami Apr 2027 (New York)', await build(X2_MIAMI, '2027-04')],
       ['Seattle May 2027 (New York)', await build(X1_SEATTLE, '2027-05', 'America/New_York')],
     ]
   }, 300_000)
@@ -412,6 +429,38 @@ describeRealEphemeris("'Why this mark' across months and zones (synthetic people
     const m24 = evOf(seattle, '2027-05-24')
     expect(m24.balance.lift.toFixed(1)).toBe(m24.balance.pull.toFixed(1))
     expect([m24.verdict, m24.verdictSub]).toEqual(['even', 'curveLow'])
+  })
+
+  it('when the verdict names both sides, the card shows both (mixed groups count; big for a big swing)', () => {
+    for (const [name, b] of months) {
+      for (const d of b.plain.days) {
+        const ev = d.ev
+        if (!ev || !['even', 'swing', 'swingSmall'].includes(ev.verdict)) continue
+        const rows = [...ev.saju, ...(ev.astro ? [ev.astro] : [])]
+        expect(ev.saju.length, `${name} ${d.iso}`).toBeLessThanOrEqual(3)
+        const min = ev.verdict === 'swing' ? 4 : 0
+        expect(
+          rows.some((r) => r.lift > min),
+          `${name} ${d.iso} ${ev.verdict} lift`
+        ).toBe(true)
+        expect(
+          rows.some((r) => r.pull > min),
+          `${name} ${d.iso} ${ev.verdict} pull`
+        ).toBe(true)
+      }
+    }
+    // Miami Dec 11 2026: the whole 9.66 pull sits in the day-stem group, which is mixed.
+    const miami = months.find(([n]) => n.startsWith('Miami Dec'))![1]
+    const d11 = evOf(miami, '2026-12-11')
+    expect(d11.verdict).toBe('swingSmall')
+    const stem = d11.saju.find((r) => r.key === 'stem')!
+    expect(stem.tag.dir).toBe('mix')
+    expect(stem.pull).toBeGreaterThan(9)
+    // Miami Apr 25 2027 ('Big lifts and big pulls'): the one big lift is in the mixed stem group.
+    const apr = months.find(([n]) => n.startsWith('Miami Apr'))![1]
+    const a25 = evOf(apr, '2027-04-25')
+    expect(a25.verdict).toBe('swing')
+    expect(a25.saju.some((r) => r.key === 'stem' && r.lift > 5)).toBe(true)
   })
 
   it('hour windows: only touching windows are joined, and the card never names hours it withholds', () => {

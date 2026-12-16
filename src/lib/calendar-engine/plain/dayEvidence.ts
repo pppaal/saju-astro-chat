@@ -1150,7 +1150,38 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
           verdictSub !== 'curveLow'
   const verdictOk = sumsOk && markOk
 
-  // ── 4. 그날 문장의 사주 사실(A) ──
+  // ── 4. 카드 줄 고르기 ──
+  // 묶음의 한쪽 크기 — 올림(1) · 내림(−1) 쪽 중요도 합(섞인 push-pull 묶음은 두 쪽이 다 있다).
+  const sideOf = (g: Group, s: 1 | -1): number =>
+    g.members.reduce((a, m) => a + (sgn(m.signed) === s ? Math.abs(m.signed) : 0), 0)
+  /**
+   * 그 쪽을 가장 크게 보이는 묶음 — 섞인 묶음도 그 쪽 몫으로 견준다(cal6 F2: 그날 내림 전부가 섞인
+   * 일간 묶음에 들어 있으면 카드가 올림만 보였다). lean — 섞인 묶음은 그 쪽이 더 클 때만.
+   */
+  const biggestOn = (gs: readonly Group[], s: 1 | -1, lean = true): Group | undefined => {
+    let best: Group | undefined
+    for (const g of gs) {
+      const v = sideOf(g, s)
+      if (v <= 0) continue
+      if (lean && g.sign === 'mixed' && v < sideOf(g, s === 1 ? -1 : 1)) continue
+      if (!best || v > sideOf(best, s)) best = g
+    }
+    return best
+  }
+  /** 그 쪽에서 가장 큰 신호 하나가 든 묶음(들쭉날쭉 'Big lifts and big pulls' 의 그 큰 것). */
+  const topGroupOn = (s: 1 | -1): Group | undefined => {
+    let at = -1
+    drivers.forEach((d, i) => {
+      if (sgn(d.polarity) === s && (at < 0 || d.importance > drivers[at].importance)) at = i
+    })
+    return at < 0 ? undefined : all.find((g) => g.ranks.includes(at + 1))
+  }
+
+  // 점성 줄 — 상위 8 안의 가장 높은 점성 항목(없으면 null). 그날 1위 신호를 담았으면 바꾸지 않는다.
+  let astro: Group | null = astroG[0] ?? null
+  const astroLocked = (): boolean => !!astro && astro.ranks.includes(1)
+
+  // 사주 줄 — 첫 줄은 그날 문장의 사주 사실(A).
   const lead: SajuSide | undefined = cross?.saju
   let A: Group | undefined
   if (lead?.kind === 'theme') A = sajuG.find((g) => g.key === 'stem')
@@ -1162,45 +1193,67 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
   }
   if (!A) A = sajuG[0]
   const lines: Group[] = []
+  const winSign = verdict === 'lifts' ? 1 : verdict === 'pulls' ? -1 : null
   if (A) {
     lines.push(A)
-    const winSign = verdict === 'lifts' ? 1 : verdict === 'pulls' ? -1 : null
     const others = sajuG.filter((g) => g !== A)
     let second: Group | undefined
     if (winSign) {
       second =
         others.find((g) => g.ranks.includes(1)) ??
-        (A.sign !== winSign ? others.find((g) => g.sign === winSign) : undefined) ??
+        (A.sign !== winSign ? biggestOn(others, winSign) : undefined) ??
         others.find((g) => g.sign === winSign && g.imp >= 4) ??
-        others.find((g) => g.sign === -winSign)
+        biggestOn(others, winSign === 1 ? -1 : 1)
     } else {
       // 들쭉날쭉 · 보통 날도 그날 1위 신호는 카드에(1위가 사주이고 A 가 아니면 그것이 둘째 줄).
       second =
         others.find((g) => g.ranks.includes(1)) ??
-        (A.sign === 'mixed' ? others[0] : others.find((g) => g.sign === -(A!.sign as number)))
+        (A.sign === 'mixed' || A.sign === 0 ? others[0] : biggestOn(others, A.sign === 1 ? -1 : 1))
     }
     if (second) lines.push(second)
-    // 판정이 양쪽을 말하는 날('about even' · 'can swing')인데 문장 사실과 1위가 같은 쪽이라 카드에
-    // 한쪽만 보이면, 빠진 쪽의 가장 큰 사주 묶음을 셋째 줄로(드물다 — 3달 × 4명에서 3% 남짓).
-    if (!winSign && (verdict === 'even' || verdict === 'swing' || verdict === 'swingSmall')) {
-      const shown = astroG[0] ? [...lines, astroG[0]] : lines
-      const hasLift = shown.some((g) => g.sign === 1 || g.sign === 'mixed')
-      const hasPull = shown.some((g) => g.sign === -1 || g.sign === 'mixed')
-      if (hasLift !== hasPull) {
-        const need: Sign = hasLift ? -1 : 1
-        const extra = others.find((g) => !lines.includes(g) && g.sign === need)
-        if (extra) lines.push(extra)
+  }
+  // 판정이 양쪽을 말하는 날('about even' · 'can swing')엔 카드에 올림과 내림이 함께 보여야 한다.
+  // 'Big lifts and big pulls' 는 양쪽의 큰 것(그 쪽 가장 큰 신호가 든 묶음, 또는 Big 띠 묶음)이.
+  // 빠진 쪽은 사주 셋째 줄로(섞인 묶음도 그 쪽이 크면 된다). 사주에 없으면 그 쪽의 점성 묶음을
+  // 점성 줄로(그날 1위를 담은 점성 줄은 그대로).
+  if (!winSign && (verdict === 'even' || verdict === 'swing' || verdict === 'swingSmall')) {
+    const swing = verdict === 'swing'
+    const shown = (): Group[] => (astro ? [...lines, astro] : lines)
+    const has = (s: 1 | -1): boolean => {
+      if (!swing) return shown().some((g) => sideOf(g, s) > 0)
+      const top = topGroupOn(s)
+      return shown().some((g) => g === top || (g.sign === s && g.imp >= 4))
+    }
+    for (const s of [1, -1] as const) {
+      if (has(s)) continue
+      const rest = sajuG.filter((g) => !lines.includes(g))
+      const top = swing ? topGroupOn(s) : undefined
+      const pick = swing
+        ? top && top.system === 'saju' && !lines.includes(top)
+          ? top
+          : undefined
+        : (biggestOn(rest, s) ?? biggestOn(rest, s, false))
+      if (pick && lines.length < 3) {
+        lines.push(pick)
+        continue
       }
+      if (astroLocked()) continue
+      const sky = swing
+        ? top && top.system === 'astrology'
+          ? top
+          : undefined
+        : astroG.find((g) => sideOf(g, s) > 0)
+      if (sky) astro = sky
     }
   }
   const leadPushPull =
     !!A && !!lead && A.sign === 'mixed' && sgn(A.net) !== lead.sign && lead.sign !== 0
 
-  // ── 5. 점성 줄 ──
-  const astro = astroG[0] ?? null
+  // ── 5. 점성 줄의 나머지 ──
   let astroMore: string | undefined
-  if (astroG.length > 1) {
-    const rest = astroG.slice(1)
+  const astroRest = astroG.filter((g) => g !== astro)
+  if (astro && astroRest.length) {
+    const rest = astroRest
     const dir = rest.every((g) => g.sign === -1)
       ? 'pull'
       : rest.every((g) => g.sign === 1)
