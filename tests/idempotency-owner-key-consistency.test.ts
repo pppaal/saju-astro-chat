@@ -40,6 +40,11 @@ describe('멱등 owner-key 스코프 일관성', () => {
     expect(route).toMatch(/keyFor\(\s*req,\s*ownerKey/)
   })
 
+  it('year-report — keyFor 의 owner-key 가 user:${userId} (로그인 필수 과금 라우트)', () => {
+    const route = read('app/api/year-report/route.ts')
+    expect(route).toMatch(/keyFor\(\s*req,\s*`user:\$\{userId\}`/)
+  })
+
   it('tarot draw/interpret — 공용 drawNonceOwnerKey 로 통일', () => {
     const interpret = read('app/api/tarot/interpret-stream/route.ts')
     const draw = read('app/api/tarot/route.ts')

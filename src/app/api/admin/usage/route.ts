@@ -53,7 +53,8 @@ function serviceOfApiRoute(route: string | null): UsageServiceKey {
   const r = (route ?? '').replace(/^\/+/, '').replace(/^api\//, '')
   if (r.includes('compatibility')) return 'compat'
   if (r.includes('tarot')) return 'tarot'
-  if (r.includes('counselor') || r.includes('destiny')) return 'saju'
+  // 신년 리포트(차감 'year-report' · 환급 '/api/year-report')는 사주가 이끄는 유료 리딩이라 사주로 센다.
+  if (r.includes('counselor') || r.includes('destiny') || r.startsWith('year-report')) return 'saju'
   return 'other'
 }
 

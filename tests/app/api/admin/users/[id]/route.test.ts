@@ -328,6 +328,11 @@ describe('GET /api/admin/users/[id]', () => {
           amount: -3,
           metadata: { apiRoute: 'compatibility/counselor', activityRef: 'gone' },
         },
+        {
+          createdAt: new Date('2026-04-01T10:00:00Z'),
+          amount: -25,
+          metadata: { apiRoute: 'year-report', activityRef: 'yr1' },
+        },
       ]
     )
     const data = (await (await call('u1')).json()).data
@@ -348,6 +353,10 @@ describe('GET /api/admin/users/[id]', () => {
     expect(tl.find((e) => e.type === 'consume')).toMatchObject({
       label: '궁합 상담 소비',
       detail: '−3 크레딧 · 1회 차감',
+    })
+    // 신년 리포트 차감은 '기타'가 아니라 이름이 붙는다
+    expect(tl.find((e) => e.label === '2027 신년 리포트 소비')).toMatchObject({
+      detail: '−25 크레딧 · 1회 차감',
     })
     // 개별 −1 소비 행은 없다
     expect(tl.filter((e) => e.label === '크레딧 소비')).toHaveLength(0)
