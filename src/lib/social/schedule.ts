@@ -297,6 +297,32 @@ async function recentPlatformPosts(
 }
 
 /**
+ * 반복 가드가 지금 그 플랫폼에서 뺄 초안 id — 비주얼 대상 선정(visuals.ts)이 IG 가 올리지 못할
+ * 초안에 캐러셀·릴스를 만들지 않게(발행 선택과 같은 repeatsRecent·같은 최근 글).
+ * 가드 꺼짐 ⇒ 빈 집합. 최근 글을 못 읽으면 빈 집합(예전처럼 고른다) — 던지지 않는다.
+ */
+export async function repeatBlockedIds(
+  date: string,
+  drafts: SocialPostDraft[],
+  markers: PublishMarkerMap,
+  platform: AutoPublishPlatform
+): Promise<Set<string>> {
+  const out = new Set<string>()
+  if (!repeatGuardEnabled() || drafts.length === 0) return out
+  try {
+    const recent = await recentPlatformPosts(date, drafts, markers, platform)
+    for (const d of drafts) if (repeatsRecent(d, recent, date, platform)) out.add(d.id)
+  } catch (error) {
+    logger.warn('[social/schedule] repeat guard ids unavailable', {
+      date,
+      platform,
+      error: error instanceof Error ? error.message : String(error),
+    })
+  }
+  return out
+}
+
+/**
  * 다음에 발행할 초안 1개를 고른다(하루 상한·슬롯 체크는 호출부 크론이 한다).
  *
  * 공통: 반려 제외 · 그 플랫폼 미발행(기록·마커) · 다른 플랫폼으로 60분 안에 나간

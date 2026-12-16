@@ -17,6 +17,7 @@ import {
   localeOrderForDate,
   draftVisualKind,
   bannedCopyHits,
+  repeatBlockedIds,
   IG_DAILY_HARD_CAP,
   resetScheduleWarningsForTests,
 } from '@/lib/social/schedule'
@@ -1004,6 +1005,56 @@ describe('pickNextPlatformDraft — 반복 가드 (Threads·IG)', () => {
       new Date('2026-12-27T12:05:00Z')
     )
     expect(picked?.id).toBe('s-ox')
+  })
+})
+
+describe('repeatBlockedIds — 비주얼 대상 선정이 쓰는 같은 반복 가드', () => {
+  const TODAY = '2026-12-16'
+  let byDate: Record<string, SocialPostDraft[]>
+  const igHook = 'Quiet hope returns after a long winter of waiting'
+
+  beforeEach(() => {
+    delete process.env.SOCIAL_REPEAT_GUARD
+    byDate = {
+      '2026-12-15': [
+        draft({
+          id: 'y-ig',
+          date: '2026-12-15',
+          locale: 'en',
+          status: 'published',
+          cardName: 'The Star',
+          hook: igHook,
+          variants: [
+            variant('threads'),
+            variant('instagram', { externalId: 'ig-1', caption: 'the star.' }),
+          ],
+        }),
+      ],
+      [TODAY]: [
+        draft({ id: 'dup', date: TODAY, locale: 'en', cardName: 'The Sun', hook: igHook }),
+        draft({
+          id: 'ok',
+          date: TODAY,
+          locale: 'en',
+          cardName: 'Sign spotlight: Leo',
+          hook: 'Leo energy wants a stage, but the rehearsal matters more',
+        }),
+      ],
+    }
+    getDraftsMock.mockImplementation(async (day: string) => byDate[day] ?? [])
+  })
+
+  it('returns the drafts Instagram would skip as repeats of its own recent posts', async () => {
+    const ids = await repeatBlockedIds(TODAY, byDate[TODAY], new Map(), 'instagram')
+    expect([...ids]).toEqual(['dup'])
+  })
+
+  it('is empty with the guard off, and never throws when past days cannot be read', async () => {
+    process.env.SOCIAL_REPEAT_GUARD = 'off'
+    expect((await repeatBlockedIds(TODAY, byDate[TODAY], new Map(), 'instagram')).size).toBe(0)
+    delete process.env.SOCIAL_REPEAT_GUARD
+    getDraftsMock.mockRejectedValue(new Error('redis down'))
+    expect((await repeatBlockedIds(TODAY, byDate[TODAY], new Map(), 'instagram')).size).toBe(0)
   })
 })
 

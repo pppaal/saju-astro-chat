@@ -36,8 +36,8 @@ import {
 } from './publicTextRules'
 import { callSocialClaudeJson } from './llm'
 import { instagramAdapter } from './publish/instagram'
-import { markerMapKey, readPublishMarkers } from './publish/marker'
-import { categoryOrderForDate, platformDailyLimit } from './schedule'
+import { markerMapKey, readPublishMarkers, type PublishMarkerMap } from './publish/marker'
+import { categoryOrderForDate, platformDailyLimit, repeatBlockedIds } from './schedule'
 import { SERIES_ALL_ANIMALS_CAROUSEL } from './series'
 import { getSocialBudget, kindAllowedInMode, type SocialBudgetMode } from './spend'
 import {
@@ -769,8 +769,9 @@ export async function renderDailyVisuals(
 
   // 발행 마커 — 초안 기록이 늦어도 IG 로 이미 나간 초안엔 비주얼을 만들지 않는다.
   const excludeIds = new Set<string>()
+  let markers: PublishMarkerMap = new Map()
   try {
-    const markers = await readPublishMarkers(drafts, ['instagram'])
+    markers = await readPublishMarkers(drafts, ['instagram'])
     for (const d of drafts) if (markers.has(markerMapKey(d.id, 'instagram'))) excludeIds.add(d.id)
   } catch (error) {
     logger.warn('[social/visuals] publish markers unavailable', {
@@ -800,6 +801,12 @@ export async function renderDailyVisuals(
       // 캐러셀·키네틱 릴스는 IG 전용 — 실을 곳이 없으면 만들지 않는다(예산·CPU 절약).
       report.skipped.push('instagram_not_configured')
     } else {
+      // IG 반복 가드가 뺄 초안엔 만들지 않는다 — 시리즈 초안이 막히면 캐러셀 #1 이 다음 초안으로.
+      const repeatBlocked = await repeatBlockedIds(date, drafts, markers, 'instagram')
+      for (const id of repeatBlocked) {
+        excludeIds.add(id)
+        report.skipped.push(`repeat:${shortId(id)}`)
+      }
       const targets = selectVisualTargets(drafts, counts, { excludeIds })
       for (const id of [...targets.carouselIds, ...targets.reelIds]) handled.add(id)
       const byId = new Map(drafts.map((d) => [d.id, d]))

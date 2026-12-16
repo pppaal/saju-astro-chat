@@ -13,6 +13,7 @@ const h = vi.hoisted(() => ({
   readMarkers: vi.fn(),
   igConfigured: vi.fn(),
   dailyLimit: vi.fn(),
+  repeatBlocked: vi.fn(),
 }))
 
 vi.mock('@/lib/social/llm', () => ({ callSocialClaudeJson: h.callJson }))
@@ -39,6 +40,7 @@ vi.mock('@/lib/social/publish/instagram', () => ({
 }))
 vi.mock('@/lib/social/schedule', () => ({
   platformDailyLimit: h.dailyLimit,
+  repeatBlockedIds: h.repeatBlocked,
   categoryOrderForDate: () => ['tarot', 'saju', 'astrology', 'compatibility', 'calendar', 'zodiac'],
 }))
 
@@ -189,6 +191,7 @@ beforeEach(() => {
   h.readMarkers.mockResolvedValue(new Map())
   h.igConfigured.mockReturnValue(true)
   h.dailyLimit.mockReturnValue(3)
+  h.repeatBlocked.mockResolvedValue(new Set())
 })
 
 afterEach(() => {
@@ -952,6 +955,31 @@ describe('기본 IG 3 — 릴스 1 + 캐러셀 2 (시리즈 캐러셀 먼저)', 
     for (const u of store.find((d) => d.id === 'series')!.slideImageUrls ?? []) {
       expect(u.startsWith('/api/social/card?')).toBe(true)
     }
+  })
+
+  it('IG 반복 가드가 뺄 시리즈 초안엔 캐러셀을 만들지 않는다 — 캐러셀은 IG 가 올릴 수 있는 초안으로', async () => {
+    delete process.env.SOCIAL_IG_CAROUSELS
+    useStore([
+      ...todayDrafts(),
+      draft('series', {
+        ig: 1,
+        category: 'zodiac',
+        series: 'week12',
+        seriesSlug: 'tiger',
+      }),
+    ])
+    h.repeatBlocked.mockResolvedValue(new Set(['series']))
+    const r = await renderDailyVisuals(DATE, { deadlineMs: Date.now() + 250_000 })
+    expect(h.repeatBlocked).toHaveBeenCalledWith(
+      DATE,
+      expect.any(Array),
+      expect.any(Map),
+      'instagram'
+    )
+    expect(store.find((d) => d.id === 'series')!.slides).toBeUndefined()
+    expect(store.find((d) => d.id === 'series')!.videoUrl).toBeUndefined()
+    expect(store.find((d) => d.id === 'car')!.slides).toHaveLength(5)
+    expect(r.skipped).toContain('repeat:series')
   })
 
   it('월요일 12띠 한눈에(week12 · all) 캐러셀은 4장 × 3띠 고정 구조를 브리프에 싣는다', () => {

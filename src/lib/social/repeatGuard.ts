@@ -6,7 +6,12 @@
 //
 //   tooSimilar(a, b)     후크 + 캡션 첫 줄의 내용어 Jaccard ≥ 0.5, 또는 첫 세 단어가 같음
 //   tooSimilarBody(a, b) 캡션 전체 — 6 단어 이상 같은 문장이 있거나 내용어 Jaccard ≥ 0.5
-//                        (엔진 문장을 그대로 옮긴 글이 머리만 바꿔 다시 나가는 것을 잡는다)
+//                        (엔진 문장을 그대로 옮긴 글이 머리만 바꿔 다시 나가는 것을 잡는다).
+//                        같은 문장 규칙에서 초안 자신의 소재(cardName·subjectDetails)에서 옮긴
+//                        문장(내용어 80% 이상이 소재에 있음)과 시리즈 틀 단어만으로 된 문장은
+//                        빼고 본다 — 시리즈 필수 사실("a January or early-February birthday counts
+//                        as the year before")·엔진이 며칠마다 다시 쓰는 띠 문장 하나 때문에 다른
+//                        글이 막히지 않게. 그런 문장이 대부분인 본문은 Jaccard 가 여전히 잡는다.
 //   repeatsRecent(d, r)  (a) 같은 cardName(소재)이 최근 3 소셜일(오늘 포함) 안에 그 플랫폼으로 나감
 //                        (b) 최근 7 소셜일의 그 플랫폼 글 중 하나와 tooSimilar 또는 tooSimilarBody
 //   같은 시리즈(series.ts)끼리는 시리즈 틀 단어(goat·year·2027·week·ahead …)를 빼고 Jaccard 만
@@ -185,21 +190,57 @@ function longSentences(text: string): Set<string> {
   return out
 }
 
-/** 두 글에 6 단어 이상의 같은 문장이 있는가 (대소문자·문장부호 무시). */
-export function sharesSentence(a: string, b: string): boolean {
+/**
+ * 두 글에 6 단어 이상의 같은 문장이 있는가 (대소문자·문장부호 무시). ignore(문장) 이 true 인
+ * 문장은 세지 않는다.
+ */
+export function sharesSentence(
+  a: string,
+  b: string,
+  ignore?: (sentence: string) => boolean
+): boolean {
   const sb = longSentences(b)
   if (sb.size === 0) return false
-  for (const x of longSentences(a)) if (sb.has(x)) return true
+  for (const x of longSentences(a)) if (sb.has(x) && !ignore?.(x)) return true
   return false
+}
+
+/** 소재에서 옮긴 문장으로 보는 비율 — 문장 내용어 중 소재에 있는 몫. */
+export const COPIED_SENTENCE_COVERAGE = 0.8
+
+/**
+ * 같은 문장 규칙에서 뺄 문장인가 — 초안 자신의 소재에서 옮긴 문장(내용어 80% 이상이 소재에
+ * 있음), 또는 같은 시리즈끼리면 틀 단어만으로 된 문장. 소재가 없으면 시리즈 틀 문장만.
+ */
+function copiedOrFrame(
+  sentence: string,
+  subjectTokens: ReadonlySet<string>,
+  sameSeries: boolean
+): boolean {
+  const all = contentTokens(sentence)
+  const t = sameSeries ? stripFrame(all) : all
+  if (t.size === 0) return sameSeries && all.size > 0
+  if (subjectTokens.size === 0) return false
+  let hit = 0
+  for (const w of t) if (subjectTokens.has(w)) hit += 1
+  return hit / t.size >= COPIED_SENTENCE_COVERAGE
 }
 
 /**
  * 캡션 전체 비교 — 같은 긴 문장이 있거나 내용어 Jaccard ≥ 0.5. 같은 시리즈끼리는 틀 단어를 뺀다.
  * (후크·첫 줄만 보면 머리만 바꾼 같은 본문이 지나간다 — 엔진 문장 반복을 잡는 두 번째 그물.)
+ * subjectText = 초안 a 의 소재(cardName + subjectDetails) — 거기서 옮긴 문장은 같은 문장
+ * 규칙에서 빠진다(Jaccard 에는 남는다).
  */
-export function tooSimilarBody(a: string, b: string, sameSeries = false): boolean {
+export function tooSimilarBody(
+  a: string,
+  b: string,
+  sameSeries = false,
+  subjectText = ''
+): boolean {
   if (!a.trim() || !b.trim()) return false
-  if (sharesSentence(a, b)) return true
+  const subjectTokens = contentTokens(subjectText)
+  if (sharesSentence(a, b, (x) => copiedOrFrame(x, subjectTokens, sameSeries))) return true
   const ta = contentTokens(a)
   const tb = contentTokens(b)
   return (
@@ -261,6 +302,7 @@ export function repeatsRecent(
   const name = (draft.cardName || '').trim().toLowerCase()
   const text = draftPlatformText(draft, platform)
   const body = draftCaption(draft, platform)
+  const subjectText = [draft.cardName || '', ...(draft.subjectDetails ?? [])].join('\n')
   for (const r of recent) {
     if (r.id === draft.id) continue
     const age = dayDiff(r.date, today)
@@ -272,7 +314,7 @@ export function repeatsRecent(
     if (sameSeries ? tooSimilarInSeries(text, r.text) : tooSimilar(text, r.text)) {
       return 'similar_text'
     }
-    if (r.body && tooSimilarBody(body, r.body, sameSeries)) return 'similar_text'
+    if (r.body && tooSimilarBody(body, r.body, sameSeries, subjectText)) return 'similar_text'
   }
   return null
 }
