@@ -280,7 +280,7 @@ const COPY_SAFETY: Array<{ name: string; re?: RegExp; test?: (text: string) => b
 // careful day", "the day before new year's eve", "the after-christmas schedule") 그 공휴일은
 // 나쁜 날이 아니다 — 같은 문장에 다른 날짜(요일·월 일)가 있을 때만.
 const HOLIDAY_RE =
-  /\b(?:valentine['’]?s(?: day)?|christmas(?: eve| day)?|thanksgiving|new year['’]?s(?: eve| day)?|halloween|lunar new year|mother['’]?s day|father['’]?s day|independence day|fourth of july)\b/gi
+  /\b(?:valentine['’]?s(?: day)?|christmas(?: eve| day)?|thanksgiving|new year['’]?s(?: eve| day)?|halloween|lunar new year|seollal|mother['’]?s day|father['’]?s day|independence day|fourth of july|easter(?: sunday)?(?! eggs?\b)|memorial day|labor day|(?:martin luther king(?: jr\.?)?|mlk) day|presidents['’]? day)\b/gi
 const HOLIDAY_BAD_RE =
   /\b(?:careful\b(?!\s+(?:planning|prep\w*|preparation|thought|attention|budget\w*|packing|cooking|hosting|listening|wording|choices?))|unlucky|bad day|tough day|hard day|rough day|clash day|risky|heavy|avoid|skip|closures?|break ?ups?)/gi
 // 이별·정리는 좋은 날 표시가 붙어도 공휴일과 한 문장에 두지 않는다("a good day for closures").

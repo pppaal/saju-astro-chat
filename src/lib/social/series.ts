@@ -41,7 +41,7 @@ import {
   type ZodiacDailyFortune,
 } from '@/lib/fortune/zodiacDaily'
 import type { Subject } from './generateDrafts'
-import { LUNAR_NEW_YEAR_US, usHolidayName } from './holidays'
+import { LUNAR_NEW_YEAR_US, holidayNameEn } from './holidays'
 import { SIMILAR_DAYS } from './repeatGuard'
 import type { SocialSeries } from './types'
 
@@ -587,7 +587,7 @@ function weekFor(animal: ZodiacAnimal, date: string): WeekDay[] {
 }
 
 /**
- * 가장 좋은 날 + 조심할 날. 조심할 날은 미국 공휴일이 아닌 날 중 가장 낮은 등급 — 그 등급이
+ * 가장 좋은 날 + 조심할 날. 조심할 날은 공휴일(holidayNameEn — 미국 공휴일 + 한국 설날)이 아닌 날 중 가장 낮은 등급 — 그 등급이
  * 좋은 날보다 낮을 때만 (아니면 null: "조심할 날" 을 만들어내지 않는다).
  */
 export function bestAndCareful(week: WeekDay[]): { best: WeekDay; careful: WeekDay | null } {
@@ -595,7 +595,7 @@ export function bestAndCareful(week: WeekDay[]): { best: WeekDay; careful: WeekD
   for (const w of week) if (w.fortune.grade > best.fortune.grade) best = w
   let careful: WeekDay | null = null
   for (const w of week) {
-    if (usHolidayName(w.date)) continue
+    if (holidayNameEn(w.date)) continue
     if (!careful || w.fortune.grade < careful.fortune.grade) careful = w
   }
   if (careful && careful.fortune.grade >= best.fortune.grade) careful = null

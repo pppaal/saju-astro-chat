@@ -47,7 +47,7 @@ import {
 import type { SocialClaudeTier } from './llm'
 import { getPlaybook, renderPlaybookBlock } from './learn'
 import { getDirection, renderDirectionBlock, validateDirectionText } from './direction'
-import { holidayBriefLineEn, holidayJudgeLineEn, usHolidayName } from './holidays'
+import { holidayBriefLineEn, holidayJudgeLineEn, holidayNameEn } from './holidays'
 import { activeSeries, animalNameEn, animalTagEn, seriesTopic, socialSeriesEnabled } from './series'
 import {
   ANGLE_B_FORMATS,
@@ -129,10 +129,13 @@ export function safeTarotKeywords(keywords: string[]): string[] {
   return kept.length > 0 ? kept : keywords
 }
 
-// 무거운 카드 — 미국 공휴일(크리스마스·음력 설·밸런타인 …)에 그대로 뽑히면 "크리스마스의
-// 상심·배신" 같은 글이 된다. 그날 뽑힌 방향의 키워드가 이 목록에 걸리면 공휴일에만 다시 뽑는다.
+// 무거운 카드 — 공휴일(holidays.holidayNameEn: 크리스마스·음력 설·밸런타인·아버지의 날 …)에 그대로
+// 뽑히면 "크리스마스의 상심·배신" 같은 글이 된다. 그날 뽑힌 방향의 키워드가 이 목록에 걸리면
+// 공휴일에만 다시 뽑는다. "Fear of change"·"Staying in a bad situation"·"Martyrdom"·"Burnout" 도
+// 무겁다(2027 아버지의 날 Eight of Cups 역방향·독립기념일 Hanged Man 역방향). "Release of fear"·
+// "Sharing the burden" 은 가벼운 쪽이라 뺀다.
 const HEAVY_TAROT_KEYWORD_RE =
-  /\b(heartbreak|sorrow|grief|betrayal|manipulat\w*|jealous\w*|decepti\w*|cruel\w*|abuse|despair|depress\w*|anxiety|worry|nightmares?|rock bottom|painful\w*|break-up|broken family|poverty|financial (loss|failure)|hard times|bad luck|disaster|upheaval|chaos|destruction|imprisonment|feeling trapped|victim\w*|addiction|bondage|abandonment|tyrann\w*|ruthless\w*|defeat|loneliness|isolation|disputes|regret|sadness|failure|unhappiness|theft|conflict|aggression|volatility)\b|^(fear|loss)$/i
+  /\b(heartbreak|sorrow|grief|betrayal|manipulat\w*|jealous\w*|decepti\w*|cruel\w*|abuse|despair|depress\w*|anxiety|worry|nightmares?|rock bottom|painful\w*|break-up|broken family|poverty|financial (loss|failure|instability|insecurity)|hard times|bad luck|disaster|upheaval|chaos|destruction|imprisonment|feeling trapped|victim\w*|addiction|bondage|abandonment|tyrann\w*|ruthless\w*|defeat|loneliness|isolation|disputes|regret|sadness|failure|unhappiness|theft|conflict|aggression|volatility|bad situation|martyr\w*|stress|exhaust\w*|burnout|being attacked|turmoil|weakness|greed|poor investment|co-?dependen\w*|insecurity)\b|(?<!\brelease of )\bfear\b|(?<!\bsharing the )\bburden\b|^loss$/i
 
 /** 그 방향의 키워드가 무거운 카드인가(공휴일 다시 뽑기 기준, 순수). */
 export function isHeavyTarotDraw(keywords: readonly string[]): boolean {
@@ -156,7 +159,7 @@ const meaningOf = (d: { card: Card; isReversed: boolean }) =>
 function tarotSubject(date: string): Subject {
   let draw = drawTarot(`social:${date}`)
   // 미국 공휴일에 무거운 카드면 결정론으로 다시 뽑는다(공휴일이 아닌 날은 예전 카드 그대로).
-  if (usHolidayName(date) && isHeavyTarotDraw(meaningOf(draw).keywords || [])) {
+  if (holidayNameEn(date) && isHeavyTarotDraw(meaningOf(draw).keywords || [])) {
     for (let k = 1; k <= HOLIDAY_TAROT_REDRAWS; k++) {
       const next = drawTarot(`social:${date}:holiday:${k}`)
       if (!isHeavyTarotDraw(meaningOf(next).keywords || [])) {
@@ -217,7 +220,7 @@ function zodiacSubject(date: string): Subject {
     // 오늘 가장 잘 풀리는 띠의 실제 태그(#yearofthetiger · 양띠는 #yearofthegoat).
     tagsEn: [animalTagEn(best.animal)],
   }
-  if (usHolidayName(date)) {
+  if (holidayNameEn(date)) {
     return {
       nameKo: `${best.animal.ko} 맑음 (${day.dayGanzhi.ko})`,
       nameEn: `${bestEn} rising (${day.dayGanzhi.hanja})`,

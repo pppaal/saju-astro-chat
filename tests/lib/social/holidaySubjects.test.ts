@@ -14,7 +14,7 @@ import {
   subjectFor,
 } from '@/lib/social/generateDrafts'
 import { buildJudgeUserPrompt, buildJudgeUserPromptV2 } from '@/lib/social/draftJudge'
-import { holidayJudgeLineEn, usHolidayName } from '@/lib/social/holidays'
+import { holidayJudgeLineEn, holidayNameEn } from '@/lib/social/holidays'
 import { addDays } from '@/lib/social/series'
 import { cardSlug } from '@/lib/tarot/cardPages'
 
@@ -23,17 +23,28 @@ import { cardSlug } from '@/lib/tarot/cardPages'
 
 const CTA = 'https://destinypal.com/fortune'
 
-/** 2026-12-17 ~ 2027-12-31 의 미국 공휴일 (시리즈 창 전체). */
+/** 2026-12-17 ~ 2027-12-31 의 공휴일 (미국 공휴일 + 한국 설날, 시리즈 창 전체). */
 function holidays(): string[] {
   const out: string[] = []
-  for (let d = '2026-12-17'; d <= '2027-12-31'; d = addDays(d, 1)) if (usHolidayName(d)) out.push(d)
+  for (let d = '2026-12-17'; d <= '2027-12-31'; d = addDays(d, 1)) if (holidayNameEn(d)) out.push(d)
   return out
 }
 
 describe('US holidays: the regular zodiac slot names no caution animal', () => {
   it('every holiday subject is best-only: title, details, tag and angle', () => {
     const days = holidays()
-    expect(days.length).toBeGreaterThanOrEqual(14)
+    expect(days.length).toBeGreaterThanOrEqual(20)
+    // 2026-12 검증 리뷰: 움직이는 공휴일·부활절·한국 설날도 조심할 띠가 없다.
+    for (const d of [
+      '2027-01-18',
+      '2027-02-07',
+      '2027-02-15',
+      '2027-03-28',
+      '2027-05-31',
+      '2027-09-06',
+    ]) {
+      expect(days, d).toContain(d)
+    }
     for (const d of days) {
       const z = subjectFor('zodiac', d)
       // 카드 제목 = subject.nameEn — 'Ox rising (甲子)' 처럼 조심할 띠가 없다.
@@ -99,19 +110,49 @@ describe('US holidays: tarot re-draws heavy cards deterministically', () => {
     // 2026-12-25 와 같은 카드가 공휴일이 아닌 날에 나와도 그대로 (예전 카드 = 바이트 동일).
     let heavyOrdinary = 0
     for (let d = '2026-12-01'; d <= '2027-03-31'; d = addDays(d, 1)) {
-      if (usHolidayName(d)) continue
+      if (holidayNameEn(d)) continue
       if (isHeavyTarotDraw(subjectFor('tarot', d).keywordsEn)) heavyOrdinary += 1
     }
     expect(heavyOrdinary).toBeGreaterThan(0)
   })
 
-  it('isHeavyTarotDraw: heartbreak, grief, betrayal, manipulation, jealousy … but not "fear of change"', () => {
+  it('isHeavyTarotDraw: heartbreak, grief, betrayal, manipulation, jealousy, fear, martyrdom, burnout …', () => {
     expect(isHeavyTarotDraw(['Heartbreak', 'Sorrow'])).toBe(true)
     expect(isHeavyTarotDraw(['Emotional manipulation'])).toBe(true)
     expect(isHeavyTarotDraw(['Jealousy'])).toBe(true)
     expect(isHeavyTarotDraw(['Worry', 'Fear'])).toBe(true)
-    expect(isHeavyTarotDraw(['Fear of change', 'Stagnation', 'Indecision'])).toBe(false)
+    // 2026-12 검증 리뷰: 2027 아버지의 날 Eight of Cups 역방향 · 독립기념일 Hanged Man 역방향.
+    expect(isHeavyTarotDraw(['Fear of change', 'Staying in a bad situation', 'Stagnation'])).toBe(
+      true
+    )
+    expect(isHeavyTarotDraw(['Delays', 'Resistance', 'Stalling', 'Indecision', 'Martyrdom'])).toBe(
+      true
+    )
+    for (const k of [
+      'Exhaustion',
+      'Being attacked',
+      'Burden',
+      'Stress',
+      'Burnout',
+      'Inner turmoil',
+      'Weakness',
+      'Greed',
+      'Financial instability',
+      'Poor investment',
+      'Co-dependency',
+      'Emotional insecurity',
+    ]) {
+      expect(isHeavyTarotDraw([k]), k).toBe(true)
+    }
+    // 가벼운 쪽 — 두려움을 놓아 주는 것, 짐을 나누는 것.
+    expect(isHeavyTarotDraw(['Release of fear', 'Clarity'])).toBe(false)
+    expect(isHeavyTarotDraw(['Letting go', 'Delegating', 'Sharing the burden'])).toBe(false)
     expect(isHeavyTarotDraw(['Love', 'Harmony', 'Relationships'])).toBe(false)
+  })
+
+  it("2027 Father's Day and Independence Day no longer keep their heavy draws", () => {
+    expect(subjectFor('tarot', '2027-06-20').nameEn).not.toBe('Eight of Cups (reversed)')
+    expect(subjectFor('tarot', '2027-07-04').nameEn).not.toBe('The Hanged Man (reversed)')
   })
 })
 

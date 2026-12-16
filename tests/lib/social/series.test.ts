@@ -29,7 +29,7 @@ import {
 import { SIMILAR_DAYS } from '@/lib/social/repeatGuard'
 import { ZODIAC_ANIMALS, getAnimalBySlug } from '@/lib/fortune/zodiacDaily'
 import { HANGUL_RE, SKY_CLAIM_RE, bannedHits, copySafetyHits } from '@/lib/social/publicTextRules'
-import { usHolidayName } from '@/lib/social/holidays'
+import { holidayNameEn, usHolidayName } from '@/lib/social/holidays'
 import { computeDayPillarIndices } from '@/lib/saju/dayPillar'
 
 afterEach(() => {
@@ -339,7 +339,7 @@ describe('every series subject Dec 2026 – Mar 2027 is safe to hand to the writ
     expect(existsSync(path.join(process.cwd(), 'src/app/fortune/page.tsx'))).toBe(true)
   })
 
-  it('week-ahead details never say "today", careful days skip US holidays, no fear/money/health/pair words', () => {
+  it('week-ahead details never say "today", careful days skip holidays (US + Seollal), no fear/money/health/pair words', () => {
     let careful = 0
     for (const date of days) {
       const t = seriesTopic(date)!
@@ -357,7 +357,7 @@ describe('every series subject Dec 2026 – Mar 2027 is safe to hand to the writ
       careful += 1
       const month = { Dec: '12', Jan: '01', Feb: '02', Mar: '03', Apr: '04' }[m[1]]!
       const iso = `${m[1] === 'Dec' ? '2026' : '2027'}-${month}-${m[2].padStart(2, '0')}`
-      expect(usHolidayName(iso), `${date}: ${c}`).toBeNull()
+      expect(holidayNameEn(iso), `${date}: ${c}`).toBeNull()
     }
     expect(careful).toBeGreaterThan(20)
   })

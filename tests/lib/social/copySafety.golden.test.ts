@@ -451,6 +451,7 @@ describe('copySafetyHits goldens', () => {
       "You've had a rough year; 2027 asks for one small reset.",
       'Draft the reply, sleep on it, send it after lunch.',
       'If this is you, the Two of Wands says pick one door.',
+      'Hide one Easter egg in your plan: a small reward for finishing.',
     ]) {
       expect(copySafetyHits(line), line).toEqual([])
     }
@@ -491,6 +492,10 @@ describe('copySafetyHits goldens', () => {
       'avoid big talks the day after christmas.',
       'Your careful day is Christmas Eve, Thu Dec 24.',
       "Sat Feb 13 is easy; Valentine's Day is your careful day.",
+      // 움직이는 공휴일·부활절·한국 설날도 공휴일이다(holidays.holidayNameEn).
+      'Memorial Day is your careful day this week.',
+      'Seollal is a risky day for Pig-year people.',
+      'Easter Sunday: avoid big family talks.',
     ]) {
       expect(copySafetyHits(line), line).toContain('holiday_downer')
     }
