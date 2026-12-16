@@ -33,6 +33,7 @@ import { callSocialClaudeJson } from './llm'
 import { instagramAdapter } from './publish/instagram'
 import { markerMapKey, readPublishMarkers } from './publish/marker'
 import { categoryOrderForDate, platformDailyLimit } from './schedule'
+import { SERIES_ALL_ANIMALS_CAROUSEL } from './series'
 import { getSocialBudget, kindAllowedInMode, type SocialBudgetMode } from './spend'
 import {
   SOCIAL_CATEGORIES,
@@ -47,19 +48,22 @@ import { isVideoConfigured, renderCardReel, renderKineticReel } from './video'
 
 /* ===================== env ===================== */
 
-// unset/'on' ⇒ 1, 'off'|'0' ⇒ 0, 숫자 ⇒ 0..max 클램프, 알 수 없는 값 ⇒ 기본 1.
-function parsePerDay(raw: string | undefined, max: number): number {
+// unset/'on' ⇒ 기본값, 'off'|'0' ⇒ 0, 숫자 ⇒ 0..max 클램프, 알 수 없는 값 ⇒ 기본값.
+function parsePerDay(raw: string | undefined, max: number, fallback = 1): number {
   const v = (raw ?? '').trim().toLowerCase()
-  if (v === '' || v === 'on' || v === 'true' || v === 'yes') return 1
+  if (v === '' || v === 'on' || v === 'true' || v === 'yes') return fallback
   if (v === 'off' || v === 'false' || v === 'no') return 0
   const n = parseInt(v, 10)
-  if (!Number.isFinite(n)) return 1
+  if (!Number.isFinite(n)) return fallback
   return Math.min(max, Math.max(0, n))
 }
 
-/** 하루 캐러셀 수 — SOCIAL_IG_CAROUSELS: unset/'on' ⇒ 1, 'off'|'0' ⇒ 0, n ⇒ 0..3. */
+/** 기본 하루 캐러셀 수 — IG 3건/일 = 릴스 1 + 캐러셀 2 (시리즈 캐러셀 + 각도 B 캐러셀). */
+export const DEFAULT_CAROUSELS_PER_DAY = 2
+
+/** 하루 캐러셀 수 — SOCIAL_IG_CAROUSELS: unset/'on' ⇒ 2, 'off'|'0' ⇒ 0, n ⇒ 0..3. */
 export function carouselsPerDay(): number {
-  return parsePerDay(process.env.SOCIAL_IG_CAROUSELS, 3)
+  return parsePerDay(process.env.SOCIAL_IG_CAROUSELS, 3, DEFAULT_CAROUSELS_PER_DAY)
 }
 
 /** 하루 키네틱 릴스 수 — SOCIAL_KINETIC_REELS: unset/'on' ⇒ 1, 'off'|'0' ⇒ 0, n ⇒ 0..2. Blob 토큰 없으면 0. */
@@ -119,7 +123,8 @@ function categoryRotation(drafts: SocialPostDraft[]): SocialCategory[] {
  * 오늘의 캐러셀·릴스 대상 초안 id.
  * - 이미 만든 만큼은 뺀다: 캐러셀 = slides 있는 초안 수, 릴스 = videoUrl 또는 beats 있는
  *   초안 수(같은 날 재실행이 대상을 늘리지 않게 — Ken Burns 폴백도 그날 릴스로 친다).
- * - 캐러셀: 각도 B 포맷 list3|myth_fact|save_for_later 우선 → judge.instagram 높은 순.
+ * - 캐러셀: 시리즈 초안(series) 먼저 → 각도 B 포맷 list3|myth_fact|save_for_later →
+ *   judge.instagram 높은 순.
  * - 릴스: 남은 초안 중 judge.instagram 순(동점이면 캐러셀과 다른 카테고리 먼저).
  *   지난 실행에서 비트까지 만들고 렌더가 안 된 초안은 LLM 없이 이어서 렌더(맨 앞).
  * - 같은 초안은 둘 다 될 수 없고, IG 발행된/반려된/이미 slides·video 있는 초안은 제외.
@@ -149,7 +154,7 @@ export function selectVisualTargets(
     (d) => workable(d, exclude) && !hasSlides(d) && !d.videoUrl && !hasBeats(d)
   )
   const preferred = (d: SocialPostDraft) =>
-    d.format && CAROUSEL_FORMATS.includes(d.format) && d.angle === 'B' ? 0 : 1
+    d.series ? 0 : d.format && CAROUSEL_FORMATS.includes(d.format) && d.angle === 'B' ? 1 : 2
   const carousels = [...fresh]
     .sort((a, b) => preferred(a) - preferred(b) || byScore(a, b))
     .slice(0, carouselNeed)
@@ -468,7 +473,13 @@ function buildUserPrompt(task: 'carousel' | 'reel', d: SocialPostDraft): string 
   const format: SocialFormat = d.format ?? 'classic'
   const details = draftDetails(d)
   const tokens = visualDetailTokens(details).slice(0, 24)
-  const structure = task === 'carousel' ? CAROUSEL_STRUCTURE[format] : REEL_STRUCTURE[format]
+  // 월요일 12띠 한눈에(시리즈) — 4장 × 3띠 고정 구조.
+  const allAnimals = task === 'carousel' && d.series === 'week12' && d.seriesSlug === 'all'
+  const structure = allAnimals
+    ? SERIES_ALL_ANIMALS_CAROUSEL
+    : task === 'carousel'
+      ? CAROUSEL_STRUCTURE[format]
+      : REEL_STRUCTURE[format]
   return [
     `TASK: ${task}`,
     '<post>',

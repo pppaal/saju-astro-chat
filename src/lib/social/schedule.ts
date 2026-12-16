@@ -15,6 +15,14 @@ import { logger } from '@/lib/logger'
 import { socialDayHourOrdinal } from './dayKey'
 import { getDrafts } from './draftStore'
 import { bannedHits } from './publicTextRules'
+import {
+  DAY_PILLAR_FAMILY,
+  SIMILAR_DAYS,
+  draftThreadsText,
+  repeatGuardEnabled,
+  repeatsRecent,
+  type RecentThreadsPost,
+} from './repeatGuard'
 import { instagramAdapter } from './publish/instagram'
 import { markerMapKey, readPublishMarkers, type PublishMarkerMap } from './publish/marker'
 import {
@@ -32,20 +40,37 @@ export type AutoPublishPlatform = 'threads' | 'instagram'
 
 const AUTO_PLATFORMS: readonly AutoPublishPlatform[] = ['threads', 'instagram']
 
-// 플랫폼별 하루 상한 env·기본값 — Threads 4(12 초안 중 상위 4만: 새 계정은 양보다
-// 질), IG 2(피드 도배는 언팔로 직결). env 로 올릴 수 있고 최대 10.
-const LIMIT_CONFIG: Record<AutoPublishPlatform, { env: string; fallback: number }> = {
-  threads: { env: 'SOCIAL_THREADS_DAILY_LIMIT', fallback: 4 },
-  instagram: { env: 'SOCIAL_IG_DAILY_LIMIT', fallback: 2 },
+// 플랫폼별 하루 상한 env·기본값 — Threads 6(13 초안 중 반복 가드를 통과한 상위 6), IG 3
+// (릴스 1 + 캐러셀 2). Threads 는 env 로 1~10, IG 는 오너 규칙으로 **최대 3** (더 큰 값은 경고 후 3).
+const LIMIT_CONFIG: Record<AutoPublishPlatform, { env: string; fallback: number; cap: number }> = {
+  threads: { env: 'SOCIAL_THREADS_DAILY_LIMIT', fallback: 6, cap: 10 },
+  instagram: { env: 'SOCIAL_IG_DAILY_LIMIT', fallback: 3, cap: 3 },
 }
-const DAILY_LIMIT_CAP = 10
+/** IG 하루 게시 상한 — 오너 규칙 (피드 도배는 언팔로 직결). */
+export const IG_DAILY_HARD_CAP = 3
 
-/** 플랫폼별 하루 자동 발행 상한 (기본 Threads 4 · IG 2, env 로 1~10). */
+let igClampWarned = false
+
+/** 플랫폼별 하루 자동 발행 상한 (기본 Threads 6 · IG 3; env 로 Threads 1~10, IG 1~3). */
 export function platformDailyLimit(platform: AutoPublishPlatform): number {
-  const { env, fallback } = LIMIT_CONFIG[platform]
+  const { env, fallback, cap } = LIMIT_CONFIG[platform]
   const raw = parseInt((process.env[env] || '').trim(), 10)
-  if (Number.isFinite(raw) && raw > 0) return Math.min(raw, DAILY_LIMIT_CAP)
+  if (Number.isFinite(raw) && raw > 0) {
+    if (raw > cap && platform === 'instagram' && !igClampWarned) {
+      igClampWarned = true
+      logger.warn('[social/schedule] SOCIAL_IG_DAILY_LIMIT above the owner cap — clamped', {
+        requested: raw,
+        cap,
+      })
+    }
+    return Math.min(raw, cap)
+  }
   return fallback
+}
+
+/** 테스트 전용: IG 상한 경고를 다시 낼 수 있게. */
+export function resetScheduleWarningsForTests(): void {
+  igClampWarned = false
 }
 
 /**
@@ -57,7 +82,9 @@ export const PUBLISH_SLOT_HOURS_UTC: readonly number[] = [12, 13, 15, 17, 19, 21
 /**
  * 플랫폼별 발행 슬롯 — IG 는 하루 3번(오전·오후·저녁 퇴근길)만. 상한이 슬롯 수보다 적으면
  * 앞 슬롯부터 채우고(duePublishCount 의 올림) 뒤 슬롯은 놓친 게시를 채우는 따라잡기 몫이다
- * — 예: IG 상한 2 면 15·19 UTC 에 게시, 23 UTC 는 앞 슬롯이 실패했을 때만 쓰인다.
+ * — 예: IG 상한 2 면 15·19 UTC 에 게시, 23 UTC 는 앞 슬롯이 실패했을 때만 쓰인다. 기본 IG 3
+ * 이면 세 슬롯에 1건씩(따라잡기 슬롯 없음 — 실패한 게시는 그날 건너뛴다). Threads 6 은 9 슬롯에
+ * 1·2·2·3·4·4·5·6·6 (03 UTC 는 따라잡기).
  */
 export const PLATFORM_SLOT_HOURS_UTC: Record<AutoPublishPlatform, readonly number[]> = {
   threads: [12, 13, 15, 17, 19, 21, 23, 1, 3], // ≈ 7–8am … 10–11pm ET
@@ -217,6 +244,53 @@ function publishedMediaKind(d: SocialPostDraft, platform: SocialPlatform): strin
   return draftVisualKind(d) ?? 'image'
 }
 
+/** date 이전 n 소셜일 (date 제외, 최근 것부터). 달력 산술은 UTC 정오 기준. */
+function previousDays(date: string, n: number): string[] {
+  const [y, m, d] = date.split('-').map(Number)
+  const base = Date.UTC(y, m - 1, d, 12)
+  return Array.from({ length: Math.max(0, n) }, (_, i) =>
+    new Date(base - (i + 1) * 86_400_000).toISOString().slice(0, 10)
+  )
+}
+
+/**
+ * 최근 7 소셜일(오늘 포함)의 Threads 글 — 반복 가드 입력. 지난 날은 그 날짜 키의 초안 중
+ * Threads 로 나간 것(기록 기준), 오늘은 이미 읽은 drafts + 마커. 읽기 실패한 날은 빠진다.
+ */
+async function recentThreadsPosts(
+  date: string,
+  today: SocialPostDraft[],
+  markers: PublishMarkerMap
+): Promise<RecentThreadsPost[]> {
+  const out: RecentThreadsPost[] = []
+  const push = (d: SocialPostDraft, day: string) =>
+    out.push({
+      id: d.id,
+      date: day,
+      cardName: d.cardName || '',
+      text: draftThreadsText(d),
+      ...(d.series ? { series: d.series } : {}),
+    })
+  for (const d of today) if (isPublishedOn(d, 'threads', markers)) push(d, date)
+  const days = previousDays(date, SIMILAR_DAYS - 1)
+  const lists = await Promise.all(
+    days.map((day) =>
+      getDrafts(day).catch((error) => {
+        logger.warn('[social/schedule] repeat guard could not read a past day', { day, error })
+        return [] as SocialPostDraft[]
+      })
+    )
+  )
+  days.forEach((day, i) => {
+    for (const d of lists[i] ?? []) {
+      // 그 날짜 키의 초안만 — 다른 날 초안이 섞여 들어와도 날짜를 잘못 매기지 않게.
+      if (d.date !== day) continue
+      if (variantPublished(d, 'threads')) push(d, day)
+    }
+  })
+  return out
+}
+
 /**
  * 다음에 발행할 초안 1개를 고른다(하루 상한·슬롯 체크는 호출부 크론이 한다).
  *
@@ -231,8 +305,13 @@ function publishedMediaKind(d: SocialPostDraft, platform: SocialPlatform): strin
  *   3. (동점) 오늘 아직 안 나간 카테고리 먼저
  *   4. 카테고리 로테이션(Threads 와 한 칸 어긋나게 — 같은 날 다른 주제)
  * Threads:
+ *   0. 반복 가드(repeatGuard.ts, SOCIAL_REPEAT_GUARD=off 로 끔): 최근 3 소셜일 안에 같은 소재
+ *      (cardName)가 Threads 로 나갔거나, 최근 7 소셜일 Threads 글과 너무 비슷한 초안은 *뺀다*
+ *      (덜 올리는 게 반복보다 낫다 — id 만 로그).
  *   0. IG 몫(IG 설정됨 + 캐러셀/릴스가 있고 IG 미발행·미실패)은 빼둔다 — 다른 후보가
- *      없을 때만 허용
+ *      없을 때만 허용. 시리즈 초안(series)은 IG 몫에서 제외 — 두 플랫폼 모두 나간다.
+ *   1. 시리즈 초안 먼저 (12 UTC 첫 글 → 셀프 링크 대상)
+ *   1. 일진 가족(사주·캘린더·띠운세, 시리즈 포함)이 오늘 이미 2건이면 세 번째 가족은 맨 뒤
  *   1. 오늘 아직 안 나간 카테고리 먼저
  *   2. judge.threads 높은 순
  *   3. 각도 A/B 교대(오늘 덜 나간 각도 먼저)
@@ -301,12 +380,31 @@ export async function pickNextPlatformDraft(
     })
   }
 
+  let familyToday = 0
   if (platform === 'threads') {
+    for (const d of drafts) {
+      if (isPublishedOn(d, 'threads', markers) && DAY_PILLAR_FAMILY.has(draftCategory(d))) {
+        familyToday += 1
+      }
+    }
+    if (repeatGuardEnabled() && eligible.length > 0) {
+      const recent = await recentThreadsPosts(date, drafts, markers)
+      const skipped: Array<{ id: string; reason: string }> = []
+      eligible = eligible.filter((d) => {
+        const reason = repeatsRecent(d, recent, date)
+        if (reason) skipped.push({ id: d.id, reason })
+        return !reason
+      })
+      if (skipped.length > 0) {
+        logger.info('[social/schedule] repeat guard skipped drafts', { date, skipped })
+      }
+    }
     // IG 몫 — IG 가 실제로 가져갈 비주얼 초안은 Threads 가 먼저 쓰지 않는다.
-    // (IG 미설정 · IG 발행 실패/불명이면 IG 몫이 아니다.)
+    // (IG 미설정 · IG 발행 실패/불명이면 IG 몫이 아니다. 시리즈 초안은 양쪽 모두 나간다.)
     const igOn = instagramAdapter.isConfigured()
     const reservedForIg = (d: SocialPostDraft) =>
       igOn &&
+      !d.series &&
       draftVisualKind(d) !== null &&
       isEligibleFor(d, 'instagram', markers) &&
       !failedOn(d, 'instagram') &&
@@ -343,6 +441,12 @@ export async function pickNextPlatformDraft(
       if (byJudge !== 0) return byJudge
       if (seenCat !== 0) return seenCat
     } else {
+      const bySeries = Number(!a.series) - Number(!b.series)
+      if (bySeries !== 0) return bySeries
+      const thirdFamily = (d: SocialPostDraft) =>
+        Number(familyToday >= 2 && DAY_PILLAR_FAMILY.has(draftCategory(d)))
+      const byFamily = thirdFamily(a) - thirdFamily(b)
+      if (byFamily !== 0) return byFamily
       if (seenCat !== 0) return seenCat
       if (byFocus !== 0) return byFocus
       const byJudge = judgeScore(b) - judgeScore(a)

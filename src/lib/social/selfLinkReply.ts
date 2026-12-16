@@ -5,7 +5,8 @@
 // 결정론 템플릿(Claude 없음). 남의 글에는 절대 달지 않는다(대상은 우리 초안의 externalId 뿐).
 //
 //   대상   그날 초안 중 Threads 로 발행된 variant 의 publishedAt 이 가장 이른 글(6시간 이내만).
-//   문구   카테고리별 중립 한 문장 2개 중 날짜 해시로 하나 + 무료 페이지 URL(UTM).
+//   문구   카테고리별 중립 한 문장 2개 중 날짜 해시로 하나 + 무료 페이지 URL(UTM). 첫 글이 시리즈
+//          초안(series.ts)이면 /fortune/<동물> + utm_campaign=y27_<동물>|wk_<동물> (여전히 하루 1번).
 //          publicTextRules 검사(금지 표현·한글·하늘 주장·개인 예측·외부 연락) + URL 은 정확히 1개,
 //          우리 도메인만.
 //   게시   Threads 컨테이너(TEXT, reply_to_id) → threads_publish (threads_content_publish ·
@@ -30,11 +31,13 @@ import {
   bannedHits,
 } from './publicTextRules'
 import { postThreadsReply } from './replies/threadsReplies'
+import { seriesCampaign } from './series'
 import { getThreadsAccessToken } from './threadsToken'
 import {
   draftCategory,
   type SocialCategory,
   type SocialPostDraft,
+  type SocialSeries,
   type SocialVariant,
 } from './types'
 
@@ -77,17 +80,51 @@ export const SELF_LINK_TEMPLATES: Record<SocialCategory, readonly [string, strin
   ],
 }
 
+/** 시리즈 첫 글(series.ts)의 링크 앞 문장 — 질문·요청·예측 없음. */
+export const SERIES_SELF_LINK_TEMPLATES: Record<SocialSeries, readonly [string, string]> = {
+  y2027: [
+    'The 2027 Goat year for your own birth-year animal, free:',
+    'Free notes on the Goat year for your animal:',
+  ],
+  week12: ["Your birth-year animal's week ahead, free:", 'Free week-ahead notes for your animal:'],
+}
+
 function siteBase(): string {
   return (process.env.NEXT_PUBLIC_BASE_URL || 'https://destinypal.com').trim().replace(/\/+$/, '')
 }
 
-/** 무료 페이지 URL + UTM(utm_source=threads · utm_medium=self_reply · utm_campaign=카테고리). */
-export function selfLinkUrl(category: SocialCategory): string {
-  const path = SELF_LINK_PATHS[category] ?? '/free'
+/** 링크 대상 — 기본은 카테고리 무료 페이지, 시리즈 초안은 /fortune/<slug> + y27_/wk_ 캠페인. */
+export interface SelfLinkTarget {
+  path: string
+  campaign: string
+  series?: SocialSeries
+}
+
+const ANIMAL_SLUG_RE = /^[a-z]{2,10}$/
+
+/** 초안 → 링크 대상. 시리즈 slug 'all' 은 /fortune. */
+export function selfLinkTarget(
+  draft: Pick<SocialPostDraft, 'category' | 'series' | 'seriesSlug'>
+): SelfLinkTarget {
+  const category = draft.category ?? 'tarot'
+  if (draft.series === 'y2027' || draft.series === 'week12') {
+    const slug = (draft.seriesSlug ?? 'all').toLowerCase()
+    const path = slug !== 'all' && ANIMAL_SLUG_RE.test(slug) ? `/fortune/${slug}` : '/fortune'
+    return { path, campaign: seriesCampaign(draft.series, slug), series: draft.series }
+  }
+  return { path: SELF_LINK_PATHS[category] ?? '/free', campaign: category }
+}
+
+/**
+ * 무료 페이지 URL + UTM(utm_source=threads · utm_medium=self_reply · utm_campaign=카테고리 또는
+ * 시리즈 캠페인 y27_<slug> / wk_<slug>).
+ */
+export function selfLinkUrl(category: SocialCategory, target?: SelfLinkTarget): string {
+  const path = target?.path ?? SELF_LINK_PATHS[category] ?? '/free'
   const q = new URLSearchParams({
     utm_source: 'threads',
     utm_medium: 'self_reply',
-    utm_campaign: category,
+    utm_campaign: target?.campaign ?? category,
   })
   return `${siteBase()}${path}?${q.toString()}`
 }
@@ -98,10 +135,16 @@ function dayHash(dayKey: string): number {
   return h
 }
 
-/** 결정론 문구 — 같은 날·카테고리는 언제나 같은 문장. */
-export function selfLinkText(category: SocialCategory, dayKey: string): string {
-  const pair = SELF_LINK_TEMPLATES[category] ?? SELF_LINK_TEMPLATES.saju
-  return `${pair[dayHash(dayKey) % pair.length]} ${selfLinkUrl(category)}`
+/** 결정론 문구 — 같은 날·카테고리(·시리즈)는 언제나 같은 문장. */
+export function selfLinkText(
+  category: SocialCategory,
+  dayKey: string,
+  target?: SelfLinkTarget
+): string {
+  const pair = target?.series
+    ? SERIES_SELF_LINK_TEMPLATES[target.series]
+    : (SELF_LINK_TEMPLATES[category] ?? SELF_LINK_TEMPLATES.saju)
+  return `${pair[dayHash(dayKey) % pair.length]} ${selfLinkUrl(category, target)}`
 }
 
 /**
@@ -250,8 +293,9 @@ export async function runSelfLinkReply(input: {
     }
 
     const category = draftCategory(first.draft)
-    const url = selfLinkUrl(category)
-    const text = selfLinkText(category, input.date)
+    const target = selfLinkTarget(first.draft)
+    const url = selfLinkUrl(category, target)
+    const text = selfLinkText(category, input.date, target)
     const problems = selfLinkTextProblems(text, url)
     if (problems.length > 0) {
       logger.error('[social/self-link] template failed public text rules', { category, problems })

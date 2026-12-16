@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import type { SocialPostDraft } from '@/lib/social/types'
+import { SERIES_ALL_ANIMALS_CAROUSEL } from '@/lib/social/series'
 
 const h = vi.hoisted(() => ({
   callJson: vi.fn(),
@@ -46,6 +47,7 @@ import {
   VISUAL_SYSTEM_PROMPT,
   buildCarouselPrompt,
   buildReelPrompt,
+  DEFAULT_CAROUSELS_PER_DAY,
   carouselsPerDay,
   kineticReelsPerDay,
   renderDailyVisuals,
@@ -195,20 +197,22 @@ afterEach(() => {
 /* ===================== env ===================== */
 
 describe('carouselsPerDay / kineticReelsPerDay', () => {
-  it('SOCIAL_IG_CAROUSELS: unset/on ⇒ 1, off/0 ⇒ 0, n ⇒ 0..3, 알 수 없는 값 ⇒ 기본 1', () => {
+  it('SOCIAL_IG_CAROUSELS: unset/on ⇒ 2 (IG 3/day = reel + 2 carousels), off/0 ⇒ 0, n ⇒ 0..3, 알 수 없는 값 ⇒ 기본 2', () => {
+    expect(DEFAULT_CAROUSELS_PER_DAY).toBe(2)
     const cases: Array<[string | undefined, number]> = [
-      [undefined, 1],
-      ['', 1],
-      ['on', 1],
-      ['ON', 1],
+      [undefined, 2],
+      ['', 2],
+      ['on', 2],
+      ['ON', 2],
       ['off', 0],
       ['0', 0],
       ['false', 0],
+      ['1', 1],
       ['2', 2],
       ['3', 3],
       ['9', 3],
       ['-1', 0],
-      ['banana', 1],
+      ['banana', 2],
     ]
     for (const [v, want] of cases) {
       if (v === undefined) delete process.env.SOCIAL_IG_CAROUSELS
@@ -645,6 +649,10 @@ function todayDrafts(): SocialPostDraft[] {
 
 describe('renderDailyVisuals', () => {
   const far = () => Date.now() + 250_000
+  // 아래 시나리오는 캐러셀 1 + 릴스 1 기준(예전 기본). 기본 2 는 'renderDailyVisuals — 기본 IG 3' 에서.
+  beforeEach(() => {
+    process.env.SOCIAL_IG_CAROUSELS = '1'
+  })
 
   it('둘 다 off + 레거시 영상 off ⇒ 아무것도 안 함(초안 조회·Claude 0)', async () => {
     process.env.SOCIAL_IG_CAROUSELS = 'off'
@@ -851,5 +859,68 @@ describe('renderDailyVisuals', () => {
     const r = await renderDailyVisuals(DATE, { deadlineMs: far() })
     expect(r.skipped).toEqual(['no_drafts'])
     expect(h.callJson).not.toHaveBeenCalled()
+  })
+})
+
+describe('기본 IG 3 — 릴스 1 + 캐러셀 2 (시리즈 캐러셀 먼저)', () => {
+  const two = { carousels: 2, reels: 1 }
+
+  it('시리즈 초안이 점수와 무관하게 첫 캐러셀, 둘째는 각도 B list3/myth_fact/save_for_later, 릴스는 남은 최고점', () => {
+    const drafts = [
+      draft('top', { ig: 10, angle: 'A', format: 'classic' }),
+      draft('b-list', { ig: 5, angle: 'B', format: 'list3', category: 'saju' }),
+      draft('series', {
+        ig: 1,
+        category: 'zodiac',
+        series: 'week12',
+        seriesSlug: 'tiger',
+      }),
+      draft('low', { ig: 2, category: 'calendar' }),
+    ]
+    const t = selectVisualTargets(drafts, two)
+    expect(t.carouselIds).toEqual(['series', 'b-list'])
+    expect(t.reelIds).toEqual(['top'])
+  })
+
+  it('renderDailyVisuals (env 없음) ⇒ 캐러셀 2 + 키네틱 릴스 1 = visual 호출 3회, 이미지·영상 모델 호출 없음', async () => {
+    delete process.env.SOCIAL_IG_CAROUSELS
+    useStore([
+      ...todayDrafts(),
+      draft('series', {
+        ig: 1,
+        category: 'zodiac',
+        series: 'week12',
+        seriesSlug: 'tiger',
+      }),
+    ])
+    const r = await renderDailyVisuals(DATE, { deadlineMs: Date.now() + 250_000 })
+    expect(r.carousels).toBe(2)
+    expect(r.kineticReels).toBe(1)
+    expect(h.callJson).toHaveBeenCalledTimes(3)
+    for (const [req] of h.callJson.mock.calls) expect(req.kind).toBe('visual')
+    expect(store.find((d) => d.id === 'series')!.slides).toHaveLength(5)
+    expect(store.find((d) => d.id === 'car')!.slides).toHaveLength(5)
+    expect(store.find((d) => d.id === 'reel')!.videoKind).toBe('kinetic')
+    // 렌더는 코드(카드 라우트 + ffmpeg) — 슬라이드 URL 은 우리 카드 라우트.
+    for (const u of store.find((d) => d.id === 'series')!.slideImageUrls ?? []) {
+      expect(u.startsWith('/api/social/card?')).toBe(true)
+    }
+  })
+
+  it('월요일 12띠 한눈에(week12 · all) 캐러셀은 4장 × 3띠 고정 구조를 브리프에 싣는다', () => {
+    const all = draft('all', {
+      category: 'zodiac',
+      series: 'week12',
+      seriesSlug: 'all',
+      angle: 'B',
+      format: 'list3',
+    })
+    const p = buildCarouselPrompt(all)
+    expect(p).toContain(SERIES_ALL_ANIMALS_CAROUSEL)
+    // 다른 시리즈 글(띠 하나)은 일반 포맷 구조.
+    const one = buildCarouselPrompt({ ...all, seriesSlug: 'tiger' })
+    expect(one).not.toContain(SERIES_ALL_ANIMALS_CAROUSEL)
+    // 릴스는 언제나 릴스 구조.
+    expect(buildReelPrompt(all)).not.toContain(SERIES_ALL_ANIMALS_CAROUSEL)
   })
 })
