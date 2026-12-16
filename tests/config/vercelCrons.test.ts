@@ -59,7 +59,7 @@ describe('vercel.json crons — Hobby-safe expressions', () => {
     }
   })
 
-  it('total entries ≤ 40 (older Pro limit; 34 after 5 draft runs and the Thursday learn run)', () => {
+  it('total entries ≤ 40 (older Pro limit; 38 with 5 draft runs, the Thursday learn run and 4 year-report-settle runs)', () => {
     expect(crons.length).toBeLessThanOrEqual(40)
   })
 

@@ -309,7 +309,7 @@ for each item, but verify them when those hosts are reachable:
   returning `link_total_values[{link_url, value}]`, and `metric=followers_count` (no
   since/until). Docs: `developers.facebook.com/docs/threads/insights`.
 - Vercel cron: per-job frequency and timing precision on the current plan, jobs per
-  project (we use 31 entries), `maxDuration` 300 s. Docs: `vercel.com/docs/cron-jobs`.
+  project (we use 38 entries), `maxDuration` 300 s. Docs: `vercel.com/docs/cron-jobs`.
 
 ## 9. Safety rules the code enforces
 
