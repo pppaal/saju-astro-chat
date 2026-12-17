@@ -443,4 +443,26 @@ describe('MainPageClient scroll lock', () => {
     expect(block).toMatch(/\.homeChatBar\s*{[^}]*position:\s*sticky/)
     expect(block).toMatch(/\.homeServiceDropList\s*{[^}]*overflow:\s*visible/)
   })
+
+  // 첫 방문(쿠키 배너) · 재방문(앱 설치 안내) 폰 화면에서도 입력창이 첫 화면에 있어야 한다.
+  // 예전엔 하단 안내가 떠 있는 동안 입력창을 흐름대로 내려(position: relative) 페이지
+  // 맨 끝에 뒀고, 쿠키 배너가 뜨는 모든 첫 방문 폰 화면에 메인 CTA 가 없었다(e2e
+  // mobile-visibility 실패: textarea 바닥 950 > 667). 이제 늘 sticky 로 안내 바로 위에 선다.
+  it('keeps the composer sticky above bottom cards instead of dropping it into the flow', () => {
+    const css = fs.readFileSync(
+      path.join(process.cwd(), 'src/app/(main)/main-page.module.css'),
+      'utf8'
+    )
+    const block = css.split('@media (max-width: 767px), (pointer: coarse) {')[1] ?? ''
+    const bar = block.match(/\n {2}\.homeChatBar\s*{([^}]*)}/)?.[1] ?? ''
+    expect(bar).toMatch(/position:\s*sticky/)
+    // 키보드와 하단 안내 중 더 높은 쪽 바로 위.
+    expect(bar).toMatch(/bottom:\s*max\(var\(--kb-inset, 0px\), var\(--bottom-overlay-h, 0px\)\)/)
+    // 화면 맨 아래에 붙을 땐 홈 인디케이터 여백.
+    expect(bar).toContain('env(safe-area-inset-bottom')
+    // 안내가 떠 있을 때 입력창을 흐름대로 내리는 예전 규칙이 돌아오면 안 된다.
+    expect(css).not.toMatch(/data-bottom-overlay\]\)\s*\.homeChatBar/)
+    // 페이지 끝은 안내 높이만큼 띄워 맨 아래에서 마지막 카드 → 입력창 → 안내가 겹치지 않게.
+    expect(block).toMatch(/\.homeBody\s*{[^}]*padding-bottom:\s*var\(--bottom-overlay-h, 0px\)/)
+  })
 })

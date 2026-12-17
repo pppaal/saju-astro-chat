@@ -1546,12 +1546,17 @@
  * 페이지 스크롤을 막았다(스크롤할 게 없어도 체인을 끊음).
  *
  * 여기서는 문서 하나만 스크롤된다(이중 스크롤 없음): 모든 섹션이 흐름대로
- * 놓이고, 입력창(.homeChatBar)은 화면 아래에 sticky 로 붙어 항상 보이고
- * 쓸 수 있다. 키보드가 올라오면 --kb-inset(useKeyboardInset) 만큼 위로 비켜
- * 선다. 하단 안내(첫 방문 쿠키 배너 · 앱 설치 안내)가 떠 있는 동안엔
- * (useBottomOverlay 가 <html> 에 data-bottom-overlay + --bottom-overlay-h 를 단다)
- * 하단 겹침을 피하려고 입력창을 흐름대로 두고, 페이지 끝을 안내 높이만큼 띄워
- * 맨 아래에서 안내 위에 보이게 한다.
+ * 놓이고, 입력창(.homeChatBar)은 어느 상태에서든 화면 아래에 sticky 로 붙어
+ * 첫 화면에서 바로 보이고 쓸 수 있다(메인 CTA).
+ * - 하단 안내(첫 방문 쿠키 배너 · 앱 설치 안내)가 떠 있으면 그 바로 위에 선다 —
+ *   useBottomOverlay 가 <html> 에 --bottom-overlay-h(안내 높이 + 아래 여백)를 단다.
+ *   예전엔 안내가 떠 있는 동안 입력창을 흐름대로 내려 둬서, 쿠키 배너가 뜨는 첫
+ *   방문 폰 화면엔 입력창이 아예 없었다.
+ * - 키보드가 올라오면 --kb-inset(useKeyboardInset) 만큼 비켜 선다. 여기에 글을
+ *   쓰는 동안엔 하단 안내가 잠시 비켜 준다(globals.css [data-bottom-composer]).
+ * - 안내가 없으면 홈 인디케이터(safe-area) 만큼 입력창 안쪽 아래 여백을 둔다.
+ * - 페이지 끝은 안내 높이만큼 띄워, 맨 아래까지 내리면 마지막 카드 → 입력창 →
+ *   안내 순으로 겹치지 않고 보인다.
  * 조건은 MainPageClient 의 SCROLLING_HOME_QUERY 와 짝 — 데스크톱(넓고 마우스)은
  * 기존 한 화면 레이아웃 그대로.
  * ===================================================================== */
@@ -1569,6 +1574,9 @@
     overflow-x: clip;
     overscroll-behavior: auto;
     touch-action: auto;
+    /* 홈 인디케이터 여백은 맨 아래 입력창이 안쪽 여백으로 직접 덮는다(아래
+       .homeChatBar). 여기 두면 맨 끝에서 입력창 밑으로 빈 띠가 한 번 더 생긴다. */
+    padding-bottom: 0;
   }
 
   .homeBody {
@@ -1591,9 +1599,19 @@
 
   .homeChatBar {
     position: sticky;
-    bottom: var(--kb-inset, 0px);
+    /* 키보드와 하단 안내 중 더 높은 쪽 바로 위. 둘 다 없으면 화면 맨 아래. */
+    bottom: max(var(--kb-inset, 0px), var(--bottom-overlay-h, 0px));
     z-index: 5;
     padding-top: 0.6rem;
+    /* 화면 맨 아래에 붙을 때만 홈 인디케이터(safe-area) 만큼 안쪽 여백. 안내나
+       키보드 위에 설 땐 그쪽이 이미 그 여백을 넘으므로 0 이 된다. */
+    padding-bottom: calc(
+      0.3rem +
+        max(
+          0px,
+          env(safe-area-inset-bottom, 0px) - var(--bottom-overlay-h, 0px) - var(--kb-inset, 0px)
+        )
+    );
     /* 아래로 지나가는 카드가 라벨/입력창 뒤로 비치지 않게 페이지 배경색으로
        덮고, 위쪽 0.6rem 만 부드럽게 페이드. */
     background: linear-gradient(180deg, rgba(7, 9, 26, 0) 0, #07091a 0.6rem);
@@ -1601,14 +1619,6 @@
 
   .lightMode .homeChatBar {
     background: linear-gradient(180deg, rgba(250, 250, 249, 0) 0, #fafaf9 0.6rem);
-  }
-
-  /* 하단 안내가 떠 있는 동안 — 안내와 입력창이 둘 다 하단에 겹쳐 쌓이면 작은
-     화면(인앱 브라우저)에서 히어로가 거의 안 보였다. 그동안만 입력창을 흐름대로
-     둔다(맨 아래로 내리면 안내 바로 위). 안내를 닫으면 다시 하단 고정. */
-  :global(html[data-bottom-overlay]) .homeChatBar {
-    position: relative;
-    bottom: auto;
   }
 }
 

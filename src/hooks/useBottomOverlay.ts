@@ -8,9 +8,13 @@ import { useEffect, type RefObject } from 'react'
  * - `data-bottom-overlay` — 하나라도 떠 있으면 붙는다.
  * - `--bottom-overlay-h` — 떠 있는 것 중 가장 큰 높이(요소 높이 + 화면 아래 여백, px).
  *
- * 하단에 붙는 UI(메인 홈 입력창)가 이걸 보고 겹쳐 쌓이지 않게 비켜 선다
+ * 하단에 붙는 UI(메인 홈 입력창)가 이걸 보고 그 바로 위에 선다
  * (main-page.module.css). 여러 안내가 동시에 떠도 서로의 값을 지우지 않도록
  * 모듈 단위 레지스트리로 모아서 낸다.
+ *
+ * 마운트돼 있어도 화면에서 빠져 있으면(높이 0 — 예: 폰에서 홈 입력창에 글을 쓰는
+ * 동안 globals.css 의 [data-bottom-card] 규칙이 display:none 으로 비켜 줄 때) 없는
+ * 것으로 친다. ResizeObserver 가 그 전환(0 ↔ 실제 높이)마다 다시 잰다.
  */
 const active = new Map<symbol, number>()
 
@@ -32,9 +36,13 @@ export function useBottomOverlay(ref: RefObject<HTMLElement | null>, visible: bo
     if (!el) return
     const key = Symbol('bottom-overlay')
     const measure = () => {
-      // 화면 아래 가장자리부터 안내 위쪽 끝까지 = 요소 높이 + bottom 여백.
-      const bottomGap = parseFloat(window.getComputedStyle(el).bottom) || 0
-      active.set(key, Math.max(0, Math.round(el.offsetHeight + bottomGap)))
+      if (el.offsetHeight <= 0) {
+        active.delete(key)
+      } else {
+        // 화면 아래 가장자리부터 안내 위쪽 끝까지 = 요소 높이 + bottom 여백.
+        const bottomGap = parseFloat(window.getComputedStyle(el).bottom) || 0
+        active.set(key, Math.max(0, Math.round(el.offsetHeight + bottomGap)))
+      }
       publish()
     }
     measure()

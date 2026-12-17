@@ -90,6 +90,9 @@ export default function HomeChatInput({
   return (
     <motion.div
       className={styles.homeChatBar}
+      // 하단 고정 입력창 — 여기에 글을 쓰는 동안 폰에서 하단 안내 카드(쿠키 배너 · 앱 설치
+      // 안내)가 잠시 비켜 선다(globals.css [data-bottom-composer]).
+      data-bottom-composer=""
       animate={submitting ? { scale: 0.99 } : { scale: 1 }}
       transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
     >

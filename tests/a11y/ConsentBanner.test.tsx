@@ -63,6 +63,14 @@ describe('Accessibility: ConsentBanner', () => {
     expect(dialog).toBeInTheDocument()
   })
 
+  // 폰에서 글을 쓰는 동안 잠시 비켜 서는 하단 카드(globals.css [data-bottom-card]) —
+  // 안드로이드 키보드 위에서 홈 입력창을 가리지 않게.
+  it('is marked as a bottom card that steps aside while typing', () => {
+    render(<ConsentBanner />)
+
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-bottom-card')
+  })
+
   it('should have aria-live="polite"', () => {
     render(<ConsentBanner />)
 
