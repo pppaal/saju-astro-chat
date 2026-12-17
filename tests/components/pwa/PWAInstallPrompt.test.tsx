@@ -91,8 +91,9 @@ describe('PWAInstallPrompt', () => {
     const dialog = await screen.findByRole('dialog')
     expect(dialog.style.top).toBe('auto')
     expect(dialog.style.overflowY).toBe('visible')
-    // 폰에서 글을 쓰는 동안 비켜 서는 하단 카드(globals.css [data-bottom-card]).
-    expect(dialog).toHaveAttribute('data-bottom-card')
+    // 폰에서 글을 쓰는 동안 비켜 서고, 쿠키 동의 배너가 떠 있으면 그동안 기다리는 하단 카드
+    // (globals.css [data-bottom-card]).
+    expect(dialog).toHaveAttribute('data-bottom-card', 'install')
     // max()/env() 값은 테스트 DOM 이 버리므로 공용 스타일 상수로 확인한다.
     expect(BOTTOM_TOAST_STYLE.bottom).toContain('safe-area-inset-bottom')
     expect(BOTTOM_TOAST_STYLE.left).toBeTruthy()

@@ -48,7 +48,8 @@ export default function PWAInstallPrompt(_props: { locale: 'ko' | 'en' }) {
   const [showBanner, setShowBanner] = useState(false)
   const [variant, setVariant] = useState<'install' | 'ios'>('install')
   // 떠 있는 동안 높이를 <html> 에 알려 메인 하단 입력창이 이 카드 바로 위에 서게 한다.
-  // data-bottom-card: 폰에서 홈 입력창에 글을 쓰는 동안 잠시 비켜 준다(globals.css).
+  // data-bottom-card(globals.css): 폰에서 홈 입력창에 글을 쓰는 동안 잠시 비켜 주고,
+  // 쿠키 동의 배너가 떠 있으면 같은 자리에 겹치지 않게 배너가 닫힐 때까지 기다린다.
   const bannerRef = useRef<HTMLDivElement>(null)
   useBottomOverlay(bannerRef, showBanner)
 
@@ -97,7 +98,7 @@ export default function PWAInstallPrompt(_props: { locale: 'ko' | 'en' }) {
   return (
     <div
       ref={bannerRef}
-      data-bottom-card=""
+      data-bottom-card="install"
       role="dialog"
       aria-label={t('pwa.installAriaLabel', 'Install as app')}
       className="fixed z-[var(--z-notification)] mx-auto max-w-sm rounded-xl border border-[#e7e5e4] bg-white p-2.5 shadow-[0_16px_36px_rgba(28,25,23,0.14)]"

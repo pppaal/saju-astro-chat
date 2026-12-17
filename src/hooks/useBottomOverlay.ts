@@ -15,11 +15,18 @@ import { useEffect, type RefObject } from 'react'
  * 마운트돼 있어도 화면에서 빠져 있으면(높이 0 — 예: 폰에서 홈 입력창에 글을 쓰는
  * 동안 globals.css 의 [data-bottom-card] 규칙이 display:none 으로 비켜 줄 때) 없는
  * 것으로 친다. ResizeObserver 가 그 전환(0 ↔ 실제 높이)마다 다시 잰다.
+ *
+ * - `--bottom-overlay-reserve` — 마운트돼 있는 안내의 마지막 높이(잠시 비켜 서 있는
+ *   동안에도 유지, 닫히면 지움). 가로로 눕힌 낮은 폰 홈은 이걸 페이지 끝 여백으로 써서,
+ *   글을 쓰는 동안 여백이 줄었다 돌아오며 스크롤이 밀리지 않게 한다(main-page.module.css).
  */
 const active = new Map<symbol, number>()
+const reserved = new Map<symbol, number>()
 
 function publish() {
   const root = document.documentElement
+  if (reserved.size === 0) root.style.removeProperty('--bottom-overlay-reserve')
+  else root.style.setProperty('--bottom-overlay-reserve', `${Math.max(...reserved.values())}px`)
   if (active.size === 0) {
     root.removeAttribute('data-bottom-overlay')
     root.style.removeProperty('--bottom-overlay-h')
@@ -41,7 +48,9 @@ export function useBottomOverlay(ref: RefObject<HTMLElement | null>, visible: bo
       } else {
         // 화면 아래 가장자리부터 안내 위쪽 끝까지 = 요소 높이 + bottom 여백.
         const bottomGap = parseFloat(window.getComputedStyle(el).bottom) || 0
-        active.set(key, Math.max(0, Math.round(el.offsetHeight + bottomGap)))
+        const h = Math.max(0, Math.round(el.offsetHeight + bottomGap))
+        active.set(key, h)
+        reserved.set(key, h)
       }
       publish()
     }
@@ -53,6 +62,7 @@ export function useBottomOverlay(ref: RefObject<HTMLElement | null>, visible: bo
       ro?.disconnect()
       window.removeEventListener('resize', measure)
       active.delete(key)
+      reserved.delete(key)
       publish()
     }
   }, [ref, visible])

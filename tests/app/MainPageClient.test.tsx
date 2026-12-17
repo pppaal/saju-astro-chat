@@ -354,6 +354,11 @@ describe('MainPageClient', () => {
   })
 })
 
+// 가로로 눕힌 낮은 폰 화면 — main-page.module.css 의 해당 @media 머리.
+const LANDSCAPE_SHORT =
+  '@media (max-width: 767px) and (orientation: landscape) and (max-height: 500px),\n' +
+  '  (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {'
+
 // 홈 스크롤 잠금은 데스크톱에서만. 폰·터치 화면은 문서가 보통 페이지처럼 스크롤돼야 한다
 // (예전엔 폰에서도 html/body 를 잠가 서비스 목록이 몇 px 로 눌리고 아무것도 스크롤되지 않았다).
 describe('MainPageClient scroll lock', () => {
@@ -460,9 +465,35 @@ describe('MainPageClient scroll lock', () => {
     expect(bar).toMatch(/bottom:\s*max\(var\(--kb-inset, 0px\), var\(--bottom-overlay-h, 0px\)\)/)
     // 화면 맨 아래에 붙을 땐 홈 인디케이터 여백.
     expect(bar).toContain('env(safe-area-inset-bottom')
-    // 안내가 떠 있을 때 입력창을 흐름대로 내리는 예전 규칙이 돌아오면 안 된다.
-    expect(css).not.toMatch(/data-bottom-overlay\]\)\s*\.homeChatBar/)
+    // 안내가 떠 있을 때 입력창을 흐름대로 내리는 예전 규칙이 세로 폰에 돌아오면 안 된다
+    // (가로로 눕힌 낮은 화면 전용 블록에만 있다 — 아래 테스트).
+    const [portrait, landscape = ''] = css.split(LANDSCAPE_SHORT)
+    expect(portrait).not.toMatch(/data-bottom-overlay\]\)\s*\.homeChatBar/)
+    expect(landscape.slice(landscape.indexOf('\n}\n'))).not.toMatch(
+      /data-bottom-overlay\]\)\s*\.homeChatBar/
+    )
     // 페이지 끝은 안내 높이만큼 띄워 맨 아래에서 마지막 카드 → 입력창 → 안내가 겹치지 않게.
     expect(block).toMatch(/\.homeBody\s*{[^}]*padding-bottom:\s*var\(--bottom-overlay-h, 0px\)/)
+  })
+
+  // 가로로 눕힌 폰(높이 ≤ 500px)에선 입력창(약 200px)과 하단 안내를 둘 다 하단에 고정하면
+  // 화면이 거의 다 덮이고, 겹치거나 맨 아래 서비스 카드가 보이지 않았다. 안내가 떠 있는
+  // 동안만 입력창을 흐름대로 두고(맨 아래로 내리면 안내 위), 안내가 없으면 하단 고정.
+  it('drops the composer into the flow above a bottom card only on short landscape phones', () => {
+    const css = fs.readFileSync(
+      path.join(process.cwd(), 'src/app/(main)/main-page.module.css'),
+      'utf8'
+    )
+    const after = css.split(LANDSCAPE_SHORT)[1] ?? ''
+    expect(after).not.toBe('')
+    const block = after.slice(0, after.indexOf('\n}\n'))
+    expect(block).toMatch(
+      /:global\(html\[data-bottom-overlay\]\) \.homeChatBar\s*{[^}]*position:\s*relative;[^}]*bottom:\s*auto;/
+    )
+    // 글을 쓰는 동안 안내가 비켜 서도 페이지 끝 여백은 그대로(스크롤이 밀려 입력창이 안내
+    // 밑에 깔리지 않게).
+    expect(block).toMatch(
+      /\.homeBody\s*{[^}]*padding-bottom:\s*var\(--bottom-overlay-reserve, 0px\)/
+    )
   })
 })
