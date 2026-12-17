@@ -497,6 +497,7 @@ export function useChatApi({
             assistantContent: normalizedContent,
             lang,
             count: CHAT_LIMITS.FOLLOWUP_DISPLAY_COUNT,
+            earlierUserTexts: turn.earlierUserTexts,
           })
         )
 
@@ -566,7 +567,10 @@ export function useChatApi({
     },
     resultEndpoint: (turnId) =>
       `/api/counselor/realtime/result?turnId=${encodeURIComponent(turnId)}`,
-    applyRecovered: ({ userText, assistantMsgId, cleanContent, followUps }, recoverHelpers) => {
+    applyRecovered: (
+      { userText, assistantMsgId, cleanContent, followUps, earlierUserTexts },
+      recoverHelpers
+    ) => {
       const normalized = normalizeCounselorResponse(cleanContent, effectiveLang)
       setMessages((prev) => {
         const updated = [...prev]
@@ -600,6 +604,7 @@ export function useChatApi({
           assistantContent: normalized,
           lang,
           count: CHAT_LIMITS.FOLLOWUP_DISPLAY_COUNT,
+          earlierUserTexts,
         })
       )
       onSaveMessageRef.current?.(userText, normalized)

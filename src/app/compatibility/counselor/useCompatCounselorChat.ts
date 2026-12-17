@@ -267,6 +267,7 @@ export function useCompatCounselorChat(
           userText: turn.text,
           assistantContent: finalContent,
           lang,
+          earlierUserTexts: turn.earlierUserTexts,
         })
       )
 
@@ -360,7 +361,7 @@ export function useCompatCounselorChat(
     haltOnUnmount: true,
     resultEndpoint: (turnId) =>
       `/api/compatibility/counselor/result?turnId=${encodeURIComponent(turnId)}`,
-    applyRecovered: ({ userText, cleanContent, followUps }, recoverHelpers) => {
+    applyRecovered: ({ userText, cleanContent, followUps, earlierUserTexts }, recoverHelpers) => {
       if (!mountedRef.current) return false
       setMessages((prev) => {
         const updated = [...prev]
@@ -380,6 +381,7 @@ export function useCompatCounselorChat(
           userText,
           assistantContent: cleanContent,
           lang,
+          earlierUserTexts,
         })
       )
       // 복원 답안도 정상 경로와 동일하게 past-chats 사이드바에 저장. chatSessionId

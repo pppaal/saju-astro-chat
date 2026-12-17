@@ -6,8 +6,9 @@
  *  - 마지막 질문이 한글이면 KO 시스템 프롬프트 · KO 컨텍스트(캐시 키 lang 'ko') · KO 범위 줄
  *  - 영어·한국어 외 언어면 EN 프롬프트의 '영어로만' 줄이 '사용자 언어로' 로 바뀌고 현재 턴에 한 줄
  *  - 영어면 예전과 바이트 동일(EN 프롬프트 · EN 컨텍스트 · 추가 줄 없음)
- *  - 영어 차트 용어를 섞은 한국어 문장도 한국어, 판단 불가 메시지(ㅠㅠ · ??)는 앞 사용자 메시지 언어
- *  - 한국어 위기 안내에도 미국 988 이 남는다(영어 전용 사이트 = 미국 사용자)
+ *  - 영어 차트 용어를 섞은 한국어 문장("Mercury retrograde 언제 끝나?")도 한국어 — 대화 중간에도
+ *  - 판단 불가 메시지(ㅠㅠ · ??)와 한글 섞인 영어 문장은 앞 사용자 메시지 언어
+ *  - 한국어 위기 안내에도 미국 988 이 남는다(영어 전용 사이트 = 미국 사용자), 한국 번호는 109
  * 채널: 운명 상담(/api/counselor/realtime) · 궁합 상담(/api/compatibility/counselor) ·
  * 타로 후속 질문(/api/tarot/followup). warm 은 메시지가 없어 사이트 로케일(en)로만 워밍한다.
  * 과금 경로는 그대로 — 언어와 무관하게 한 턴 한 번 차감.
@@ -109,6 +110,8 @@ const JA_Q = '今年転職してもいいですか？'
 const HANGUL = /[가-힣]/
 const BOTH = { saju: true, astro: true }
 const MIRROR_LINE = '[Reply language] Write this answer in the same language as the question below.'
+// 영어 전용 화면의 용어를 그대로 쓴 한국어 질문 — 글자 비율로는 영어지만 문장 틀이 한국어다.
+const MIXED_Q = 'Mercury retrograde 언제 끝나?'
 
 function post(path: string, body: unknown): NextRequest {
   return new NextRequest(`http://localhost${path}`, {
@@ -241,7 +244,7 @@ describe('/api/counselor/realtime — reply language follows the latest message'
     expect(toKo.systemPrompt).toBe(buildDestinyCounselorPrompt('ko', BOTH))
   })
 
-  it('Korean distress gets the Korean crisis message as an SSE frame, with US 988 and KR 1393', async () => {
+  it('Korean distress gets the Korean crisis message as an SSE frame, with US 988 and KR 109', async () => {
     const res = await realtimePOST(
       post('/api/counselor/realtime', {
         ...base,
@@ -258,7 +261,8 @@ describe('/api/counselor/realtime — reply language follows the latest message'
     expect(HANGUL.test(sent)).toBe(true)
     // 영어 전용 사이트의 사용자는 미국에 있다 — 한국어 안내에도 988 이 남아야 한다.
     expect(sent).toContain('988')
-    expect(sent).toContain('1393')
+    expect(sent).toContain('109')
+    expect(sent).not.toContain('1393')
     expect(h.streamClaudeAsSSE).not.toHaveBeenCalled()
     expect(h.consumeCredits).not.toHaveBeenCalled()
   })
@@ -269,6 +273,50 @@ describe('/api/counselor/realtime — reply language follows the latest message'
     expect(h.ensureCounselorContext.mock.calls[0][2]).toBe('ko')
     expect(arg.systemPrompt).toBe(buildDestinyCounselorPrompt('ko', BOTH))
     expect(arg.cachedUserContext).toBe('<birth_data>ctx-ko</birth_data>')
+  })
+
+  it('mid-conversation: KO question → answer → "Mercury retrograde 언제 끝나?" keeps KO prompt and context', async () => {
+    const arg = await send([
+      { role: 'user', content: KO_Q },
+      { role: 'assistant', content: '올해는 흐름이 좋아요.' },
+      { role: 'user', content: MIXED_Q },
+    ])
+    expect(h.ensureCounselorContext.mock.calls[0][2]).toBe('ko')
+    expect(arg.systemPrompt).toBe(buildDestinyCounselorPrompt('ko', BOTH))
+    expect(arg.systemPrompt).not.toContain('English only')
+    expect(arg.cachedUserContext).toBe('<birth_data>ctx-ko</birth_data>')
+    expect(arg.userPrompt).toContain('[이번 답변 범위] 사주·점성 둘 다, 한 이야기로.')
+    expect(arg.userPrompt.endsWith(MIXED_Q)).toBe(true)
+  })
+
+  it.each(['Saturn return 언제야?', 'Moon sign 뭐야?', 'Day Master 뭐야?'])(
+    'a fresh chat opening with %j (English UI terms, Korean sentence) → KO prompt',
+    async (q) => {
+      const arg = await send([{ role: 'user', content: q }])
+      expect(h.ensureCounselorContext.mock.calls[0][2]).toBe('ko')
+      expect(arg.systemPrompt).toBe(buildDestinyCounselorPrompt('ko', BOTH))
+    }
+  )
+
+  it('an English sentence quoting Korean stays English in a fresh chat, Korean inside a Korean chat', async () => {
+    const q = 'Is 이직 good this year?'
+    const fresh = await send([{ role: 'user', content: q }])
+    expect(h.ensureCounselorContext.mock.calls[0][2]).toBe('en')
+    expect(fresh.systemPrompt).toBe(buildDestinyCounselorPrompt('en', BOTH))
+
+    vi.clearAllMocks()
+    h.getServerSession.mockResolvedValue({ user: { id: 'user-1' } })
+    h.rateLimit.mockResolvedValue({ allowed: true, headers: new Headers() })
+    h.canUseCredits.mockResolvedValue({ allowed: true })
+    h.consumeCredits.mockResolvedValue({ success: true })
+    h.streamClaudeAsSSE.mockResolvedValue(new NextResponse('stream-ok'))
+    const inKo = await send([
+      { role: 'user', content: KO_Q },
+      { role: 'assistant', content: '올해는 흐름이 좋아요.' },
+      { role: 'user', content: q },
+    ])
+    expect(h.ensureCounselorContext.mock.calls[0][2]).toBe('ko')
+    expect(inKo.systemPrompt).toBe(buildDestinyCounselorPrompt('ko', BOTH))
   })
 
   it('undecidable latest message (ㅠㅠ) keeps the language of the earlier user turn', async () => {
@@ -386,6 +434,29 @@ describe('/api/compatibility/counselor — reply language follows the latest mes
     expect(arg.systemPrompt.startsWith(buildCompatibilityCounselorPrompt('ko', BOTH))).toBe(true)
   })
 
+  it('mid-conversation: KO question → answer → "Mercury retrograde 언제 끝나?" keeps KO prompt and context', async () => {
+    const arg = await sendTurns([
+      { role: 'user', content: KO_COMPAT_Q },
+      { role: 'assistant', content: '두 분은 잘 맞는 편이에요.' },
+      { role: 'user', content: MIXED_Q },
+    ])
+    expect(h.buildCompatCounselorContext.mock.calls[0][0].lang).toBe('ko')
+    expect(arg.systemPrompt.startsWith(buildCompatibilityCounselorPrompt('ko', BOTH))).toBe(true)
+    expect(arg.systemPrompt).toContain('반드시 한국어로만 답한다')
+    expect(arg.cachedUserContext).toBe('compat-ctx-ko')
+    expect(arg.userPrompt).toBe(MIXED_Q)
+  })
+
+  it('"Venus retrograde 조심해야 돼?" after a Korean first question → KO', async () => {
+    const arg = await sendTurns([
+      { role: 'user', content: KO_COMPAT_Q },
+      { role: 'assistant', content: '두 분은 잘 맞는 편이에요.' },
+      { role: 'user', content: 'Venus retrograde 조심해야 돼?' },
+    ])
+    expect(h.buildCompatCounselorContext.mock.calls[0][0].lang).toBe('ko')
+    expect(arg.systemPrompt.startsWith(buildCompatibilityCounselorPrompt('ko', BOTH))).toBe(true)
+  })
+
   it('Korean distress → Korean crisis notice that still lists US 988 (nothing charged)', async () => {
     const res = await compatPOST(
       post('/api/compatibility/counselor', {
@@ -400,7 +471,8 @@ describe('/api/compatibility/counselor — reply language follows the latest mes
     const sent = h.createFallbackSSEStream.mock.calls[0][0].content as string
     expect(sent).toBe(crisisMessage('ko'))
     expect(sent).toContain('988')
-    expect(sent).toContain('1393')
+    expect(sent).toContain('109')
+    expect(sent).not.toContain('1393')
     expect(h.streamClaudeAsSSE).not.toHaveBeenCalled()
     expect(h.consumeCredits).not.toHaveBeenCalled()
   })
@@ -482,6 +554,26 @@ describe('/api/tarot/followup — reply language follows the follow-up question'
     expect(en.systemPrompt).toBe(pickTarotFollowupRules('en'))
   })
 
+  it('mid-conversation: KO reading question → answer → "Mercury retrograde 언제 끝나?" keeps KO rules and cards', async () => {
+    const arg = await send(MIXED_Q, {
+      originalQuestion: '그 사람이 다시 연락할까요?',
+      history: [
+        { role: 'user', content: '그 사람 마음은 어때요?' },
+        { role: 'assistant', content: '아직 망설이는 마음이 보여요.' },
+      ],
+    })
+    expect(arg.systemPrompt).toBe(pickTarotFollowupRules('ko'))
+    expect(arg.systemPrompt).not.toContain('English only')
+    expect(arg.cachedUserContext).toContain('1. [과거] 바보')
+    expect(arg.userPrompt).toBe(`# 후속 질문\n${MIXED_Q}\n\n# 답변`)
+    expect(h.checkAndConsumeCredits).toHaveBeenCalledTimes(1)
+  })
+
+  it('"Moon sign 뭐야?" right after a Korean first reading → KO rules', async () => {
+    const arg = await send('Moon sign 뭐야?', { originalQuestion: '그 사람이 다시 연락할까요?' })
+    expect(arg.systemPrompt).toBe(pickTarotFollowupRules('ko'))
+  })
+
   it('Korean distress → Korean crisis answer that still lists US 988 (nothing charged)', async () => {
     const res = await tarotFollowupPOST(
       post('/api/tarot/followup', { ...body, question: '요즘 너무 힘들어서 죽고 싶어요' })
@@ -489,7 +581,8 @@ describe('/api/tarot/followup — reply language follows the follow-up question'
     const { answer } = (await res.json()) as { answer: string }
     expect(answer).toBe(crisisMessage('ko'))
     expect(answer).toContain('988')
-    expect(answer).toContain('1393')
+    expect(answer).toContain('109')
+    expect(answer).not.toContain('1393')
     expect(h.callClaude).not.toHaveBeenCalled()
     expect(h.checkAndConsumeCredits).not.toHaveBeenCalled()
   })

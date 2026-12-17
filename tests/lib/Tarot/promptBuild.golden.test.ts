@@ -111,6 +111,36 @@ describe('renderCardList', () => {
     expect(out).not.toMatch(/바보.*\(역방향\)/)
   })
 
+  it('glossScreenCardNames (Korean reading on the English screen) adds the on-screen English name', () => {
+    const plain = renderCardList(SAMPLE_CARDS, 'ko')
+    // 옵션이 없거나 false 면 예전과 바이트 동일, 영어 모드에선 무시.
+    expect(renderCardList(SAMPLE_CARDS, 'ko', { glossScreenCardNames: false })).toBe(plain)
+    expect(renderCardList(SAMPLE_CARDS, 'en', { glossScreenCardNames: true })).toBe(
+      renderCardList(SAMPLE_CARDS, 'en')
+    )
+    const glossed = renderCardList(SAMPLE_CARDS, 'ko', { glossScreenCardNames: true })
+    expect(glossed).toMatch(/^1\. 바보 \(The Fool\)/)
+    expect(glossed).toMatch(/탑 \(The Tower, 역방향\)/)
+    expect(glossed.split('\n')).toHaveLength(SAMPLE_CARDS.length)
+  })
+
+  it('buildInterpretStreamPrompts: glossScreenCardNames only touches the KO user prompt', () => {
+    const base = { spreadTitle: 'S', cards: SAMPLE_CARDS, userQuestion: '연락 올까요?' }
+    const ko = buildInterpretStreamPrompts({ ...base, language: 'ko' })
+    const koGloss = buildInterpretStreamPrompts({
+      ...base,
+      language: 'ko',
+      glossScreenCardNames: true,
+    })
+    expect(koGloss.systemPrompt).toBe(ko.systemPrompt)
+    expect(koGloss.userPrompt).not.toBe(ko.userPrompt)
+    expect(koGloss.userPrompt).toContain("'연인(The Lovers)'처럼 영어 이름을 한 번 곁들이고")
+    const en = buildInterpretStreamPrompts({ ...base, language: 'en' })
+    expect(
+      buildInterpretStreamPrompts({ ...base, language: 'en', glossScreenCardNames: true })
+    ).toEqual(en)
+  })
+
   it('renders reversed markers in English mode', () => {
     const out = renderCardList(SAMPLE_CARDS, 'en')
     expect(out).toMatch(/Tower.*\(reversed\)/)
