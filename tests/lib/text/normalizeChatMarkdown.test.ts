@@ -2,6 +2,7 @@
  * normalizeChatMarkdown — react-markdown(CommonMark) 앞의 좁은 정리 둘.
  * 1) 굵은 구절 하나뿐인 줄(작은 제목) 뒤엔 빈 줄 — 한 줄 바꿈은 공백이라 다음 줄 본문과 한 문단으로 붙었다.
  * 2) 굵은 글씨를 통째로 감싼 따옴표는 바깥으로 — `**'…'**를`은 닫는 **가 따옴표 뒤·조사 앞이라 닫히지 않았다.
+ *    ** 는 줄에서 왼쪽부터 짝짓는다 — 한 줄의 바른 굵은 말 둘('**A**'를, '**B**'를)을 하나로 읽어 깨뜨렸다.
  * 낱말은 하나도 바꾸지 않고, 덜 흘러온 스트림·코드 블록은 건드리지 않는다.
  */
 import { describe, it, expect } from 'vitest'
@@ -78,6 +79,40 @@ describe('normalizeChatMarkdown — quotes wrapping a bold phrase', () => {
     }
   })
 
+  it('pairs ** left to right: two quoted bold phrases on one line stay as written', () => {
+    for (const text of [
+      "사주는 '**쉬어 갈 때**'를, 별은 '**새로 시작할 때**'를 가리켜요.",
+      "'**A**'를, '**B**'를",
+      '"**지금**"과 "**나중**"을 나눠요.',
+      '"**now**" and "**later**"',
+      "모두 '**쉬어 갈 때**' 쪽이에요. 그래서 '**지금은 닫아 둘 때**'예요.",
+    ]) {
+      expect(normalizeChatMarkdown(text)).toBe(text)
+    }
+  })
+
+  it('fixes only the phrase that needs it when right and wrong sit on one line', () => {
+    expect(normalizeChatMarkdown("'**A**'와 **'B'**를")).toBe("'**A**'와 '**B**'를")
+    expect(normalizeChatMarkdown("**'A'**와 '**B**'를")).toBe("'**A**'와 '**B**'를")
+    expect(normalizeChatMarkdown("**'지금'**과 **'나중'**은 달라요.")).toBe(
+      "'**지금**'과 '**나중**'은 달라요."
+    )
+  })
+
+  it('an odd number of ** on a line (bold not closed yet while streaming) is untouched', () => {
+    for (const text of [
+      "사주는 '**쉬어 갈 때**'를, 별은 **'새로",
+      "**'지금은 닫아 둘 때'**를, 별은 **'새로",
+      "**'반쪽만",
+    ]) {
+      expect(normalizeChatMarkdown(text)).toBe(text)
+    }
+  })
+
+  it('does not move quotes that leave a space just inside the bold', () => {
+    expect(normalizeChatMarkdown("**' 띄운 말 '**이에요.")).toBe("**' 띄운 말 '**이에요.")
+  })
+
   it('a quoted bold header line gets both fixes', () => {
     expect(normalizeChatMarkdown("**'언제가 좋을까'**\n3월이에요.")).toBe(
       "'**언제가 좋을까**'\n\n3월이에요."
@@ -91,5 +126,7 @@ describe('normalizeChatMarkdown — code blocks', () => {
     expect(normalizeChatMarkdown(text)).toBe(
       "```\n**'quoted'**\n**header**\nbody\n```\n\n**밖의 제목**\n\n본문."
     )
+    const twoOnALine = "```\n'**A**'와 **'B'**를\n```"
+    expect(normalizeChatMarkdown(twoOnALine)).toBe(twoOnALine)
   })
 })

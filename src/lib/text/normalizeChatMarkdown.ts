@@ -14,6 +14,9 @@
 //    particle) is not right-flanking, so the reader sees raw asterisks. When a
 //    bold phrase is wrapped whole in one matching pair of quotes, the quotes
 //    move outside the bold ("'**지금은 닫아 둘 때**'를"), which always closes.
+//    The ** marks on a line are paired left to right, the way the writer
+//    opened and closed them, so two bold phrases that are already right
+//    ("'**A**'를, '**B**'를") are never read as one bold run across the gap.
 //
 // Fenced code blocks are left alone. Partial text (a stream that has not
 // closed its bold yet) matches neither rule, so it is never touched.
@@ -24,28 +27,31 @@ const FENCE_RE = /^[ \t]{0,3}(?:```|~~~)/
 // wrapped in quotes once rule 2 has moved them outside the bold.
 const BOLD_ONLY_LINE_RE = /^[ \t]{0,3}['"‘“]?\*\*[^*\n]+\*\*['"’”]?[ \t]*$/
 
-// One matching pair of quotes wrapping the whole bold phrase, with no quote
-// of the same kind inside, so "**'A' and 'B'**" stays as it is.
-const QUOTED_BOLD_RES: readonly RegExp[] = [
-  /\*\*'([^*'\n]+)'\*\*/g,
-  /\*\*"([^*"\n]+)"\*\*/g,
-  /\*\*‘([^*‘’\n]+)’\*\*/g,
-  /\*\*“([^*“”\n]+)”\*\*/g,
-]
-const QUOTE_PAIRS: readonly (readonly [string, string])[] = [
-  ["'", "'"],
-  ['"', '"'],
-  ['‘', '’'],
-  ['“', '”'],
-]
+// Opening quote → the quote that closes it.
+const QUOTE_CLOSE: Readonly<Record<string, string>> = { "'": "'", '"': '"', '‘': '’', '“': '”' }
 
+// Split on ** and the odd parts are the bold phrases, paired left to right. A
+// line with an odd number of ** (a stream that has not closed its bold yet)
+// pairs ambiguously and is left alone. Quotes move out only for a phrase
+// wrapped whole in one matching pair, with no other quote of that kind (and
+// no *) inside and no space just inside the quotes, so "**'A' and 'B'**" and
+// "**'반쪽만**" stay as they are.
 function moveQuotesOutsideBold(line: string): string {
-  let out = line
-  QUOTED_BOLD_RES.forEach((re, i) => {
-    const [open, close] = QUOTE_PAIRS[i]
-    out = out.replace(re, (_m, inner: string) => `${open}**${inner}**${close}`)
-  })
-  return out
+  const parts = line.split('**')
+  if (parts.length < 3 || parts.length % 2 === 0) return line
+  for (let i = 1; i < parts.length; i += 2) {
+    const body = parts[i]
+    const open = body.charAt(0)
+    const close = QUOTE_CLOSE[open]
+    if (!close || body.length < 3 || !body.endsWith(close)) continue
+    const inner = body.slice(1, -1)
+    if (inner.includes(open) || inner.includes(close) || inner.includes('*')) continue
+    if (inner.trim() !== inner) continue
+    parts[i - 1] += open
+    parts[i] = inner
+    parts[i + 1] = close + parts[i + 1]
+  }
+  return parts.join('**')
 }
 
 function isBlank(line: string | undefined): boolean {
