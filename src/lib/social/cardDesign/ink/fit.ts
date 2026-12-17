@@ -14,6 +14,9 @@
 //  - both: no line ends on a weak word ("a", "the", "of" ...) when another split exists, a short stub line
 //    is avoided, a line never starts with a dash, and an "X of Y" name, a date ("Dec 23") or a “quoted
 //    phrase” stays whole;
+//  - a tarot card name ("Seven of Pentacles") stays on one line at every size that allows it; only when no
+//    size does is it split, and then at the cheapest place: "The Seven | of Pentacles", then "The | Seven
+//    of Pentacles". The name is never cut while any split exists;
 //  - headlines may step down a few sizes (LOOKAHEAD) when the largest size that fits only has poor breaks;
 //  - sizes shrink step by step; when even the smallest size needs more lines than allowed the result says
 //    `over: true` (the caller must shorten or swap the copy, never publish it clipped);
@@ -50,7 +53,7 @@ const LOOKALIKE: Record<string, string> = {
   '\u2033': '”',
   '\u2022': '·',
   '\u00ad': '',
-  '\u200b': '',
+  '\u200b': ' ', // a zero-width space separates words
   '\u200d': '',
   '\ufe0f': '',
 }
@@ -179,18 +182,27 @@ const capital = (w: string | undefined) => !!w && /^[“"(]?\p{Lu}/u.test(w)
 const insideOfName = (ts: Tok[], j: number) =>
   (ts[j]?.w === 'of' && capital(ts[j - 1]?.w) && capital(ts[j + 1]?.w)) ||
   (ts[j - 1]?.w === 'of' && capital(ts[j - 2]?.w) && capital(ts[j]?.w))
-/** "Two | of Cups", "Seven of | Pentacles": a Minor Arcana card name is one name and never splits (hard
- * rule, like a dash start: the size steps down until the name fits on one line). */
+/** "Two | of Cups", "Seven of | Pentacles": a Minor Arcana card name is one name. fit() first looks for a
+ * size where no card name splits (a hard rule, like a dash start); only when no size has one does it allow
+ * the splits below, each at a price (cardBreak). */
 const RANK_RE =
   /^[“"(]?(?:Ace|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|Page|Knight|Queen|King)$/
 const SUIT_RE = /^(?:Cups|Wands|Swords|Pentacles)(?![\p{L}])/u
 const cardAt = (ts: Tok[], k: number) =>
   RANK_RE.test(ts[k]?.w ?? '') && ts[k + 1]?.w === 'of' && SUIT_RE.test(ts[k + 2]?.w ?? '')
-const insideCardName = (ts: Tok[], j: number) =>
-  cardAt(ts, j - 1) ||
-  cardAt(ts, j - 2) ||
-  // "The | Three of Cups": the article goes with the card
-  (/^[“"(]?the$/i.test(ts[j - 1]?.w ?? '') && cardAt(ts, j))
+/** What a break before token j pays inside a card name (0 = not inside one). Cheapest first: before "of"
+ * ("The Seven | of Pentacles"), then after the article ("The | Seven of Pentacles"), then after "of". */
+const cardBreak = (ts: Tok[], j: number): number =>
+  cardAt(ts, j - 1)
+    ? COST.cardOf
+    : // "The | Three of Cups": the article goes with the card
+      /^[“"(]?the$/i.test(ts[j - 1]?.w ?? '') && cardAt(ts, j)
+      ? COST.cardArticle
+      : cardAt(ts, j - 2)
+        ? COST.cardAfterOf
+        : 0
+/** Does the text name a Minor Arcana card (so a second, card-splitting pass can help)? */
+const hasCardName = (ts: Tok[]) => ts.some((_, k) => cardAt(ts, k))
 /** "Wed Dec | 23": a month and its day number stay on one line. */
 const MONTH_RE =
   /^(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec|January|February|March|April|June|July|August|September|October|November|December)\.?$/
@@ -275,6 +287,10 @@ const COST = {
   oneWordMid: 30, // a lone word between two lines of a headline ("Your rising | sign | is the first ...")
   softLone: 15, // a lone word where the phrase breaks anyway: "Death: | a calm look", "Nine of Cups | (reversed)"
   stub: 18, // a very short line (not counted: sometimes the only even split)
+  // a tarot card name split because no size keeps it whole (on top of the weak-end and "X of Y" costs):
+  cardOf: 20, // "The Seven | of Pentacles" (the least bad: "of Pentacles" still reads as the name)
+  cardArticle: 130, // "The | Seven of Pentacles" (a lone article over the name)
+  cardAfterOf: 220, // "Seven of | Pentacles"
 }
 /** A lone word is fine where the phrase breaks anyway: after "Death:" / "We see you," or a "(reversed)". */
 const phraseEnd = (w: string) => /[.,;:!?—–]$/.test(w)
@@ -290,11 +306,19 @@ interface Split {
 /**
  * Best split of the tokens into exactly `n` lines no wider than maxW (dynamic programming over break
  * points). balance: lines as even as possible. para: full lines, any rag on the last. A line never starts
- * with a dash and a tarot card name never splits (hard rules: no split, rather than that one); weak line
- * ends, hyphen breaks, lone first or last words, a split "X of Y" name or date and a break inside quotes
- * are paid for (COST) and counted as flaws.
+ * with a dash (hard rule: no split, rather than that one), and neither does a tarot card name split unless
+ * `cardSplits` (then each card-name break is paid for: cardBreak); weak line ends, hyphen breaks, lone first
+ * or last words, a split "X of Y" name or date and a break inside quotes are paid for (COST) and counted as
+ * flaws.
  */
-function bestSplit(ts: Tok[], m: Metrics, n: number, mode: FitMode, maxW: number): Split | null {
+function bestSplit(
+  ts: Tok[],
+  m: Metrics,
+  n: number,
+  mode: FitMode,
+  maxW: number,
+  cardSplits = false
+): Split | null {
   const N = ts.length
   if (n > N) return null
   const total = span(m, 0, N)
@@ -313,6 +337,7 @@ function bestSplit(ts: Tok[], m: Metrics, n: number, mode: FitMode, maxW: number
       if (insideOfName(ts, j)) c += COST.ofName
       if (insideDate(ts, j)) c += COST.date
       if (inQuote[j]) c += COST.quote
+      c += cardBreak(ts, j)
       if (mode === 'balance' && words >= 3 && oneWord(i, j))
         c += i > 0 ? COST.oneWordMid : phraseEnd(end) ? COST.softLone : COST.oneWordFirst
     } else if (n > 1 && words >= 3 && oneWord(i, j)) {
@@ -328,7 +353,7 @@ function bestSplit(ts: Tok[], m: Metrics, n: number, mode: FitMode, maxW: number
     const w = span(m, i, j)
     if (w > maxW + 0.01) return Infinity
     if (i > 0 && dashStart(ts[i].w)) return Infinity
-    if (!last && insideCardName(ts, j)) return Infinity
+    if (!last && !cardSplits && cardBreak(ts, j) > 0) return Infinity
     let c = poor(i, j, last)
     if (mode === 'balance') c += ((target - w) / maxW) ** 2 * 100
     else if (!last) c += ((maxW - w) / maxW) ** 2 * 100
@@ -374,10 +399,11 @@ function splitFrom(
   from: number,
   to: number,
   mode: FitMode,
-  maxW: number
+  maxW: number,
+  cardSplits = false
 ): Split | null {
   for (let n = from; n <= to; n++) {
-    const s = bestSplit(ts, m, n, mode, maxW)
+    const s = bestSplit(ts, m, n, mode, maxW, cardSplits)
     if (s) return s
   }
   return null
@@ -465,28 +491,36 @@ export function fit(raw: string, o: FitOpts): Fit {
   // The largest size that fits wins, unless its best split has a poor break: then a headline ('balance')
   // may step down a few sizes (to LOOKAHEAD of that size) for a split that pays less for poor breaks, so
   // "The | World (upright)" becomes one line and "The Ox keeps a | patient pace" keeps "a" with its word.
-  let pick: { size: number; m: Metrics; s: Split } | null = null
-  /** the first (largest) size that fits: the look-ahead floor is a share of it, not of a later pick */
-  let first = 0
-  for (const size of o.sizes) {
-    if (pick && (mode !== 'balance' || size < first * LOOKAHEAD)) break
-    const m = metrics(ts, o.font, size, (o.trackingEm ?? 0) * size, optical)
-    if (m.tw.some((w) => w > o.maxW)) continue // one word wider than the box
-    const n = greedyCount(m, o.maxW)
-    const limit = linesAt(o, size)
-    if (n > limit) continue
-    const s = splitFrom(ts, m, n, limit, mode, o.maxW)
-    if (!s) continue
-    first ||= size
-    if (!pick || s.poor < pick.s.poor) pick = { size, m, s }
-    if (pick.s.poor === 0) break
+  // First pass: no tarot card name splits. Only when no size allows that does a second pass split a name
+  // (at its cheapest place), so "The Seven | of Pentacles asks for patience" fits instead of being cut.
+  const pickSize = (cardSplits: boolean) => {
+    let pick: { size: number; m: Metrics; s: Split } | null = null
+    /** the first (largest) size that fits: the look-ahead floor is a share of it, not of a later pick */
+    let first = 0
+    for (const size of o.sizes) {
+      if (pick && (mode !== 'balance' || size < first * LOOKAHEAD)) break
+      const m = metrics(ts, o.font, size, (o.trackingEm ?? 0) * size, optical)
+      if (m.tw.some((w) => w > o.maxW)) continue // one word wider than the box
+      const n = greedyCount(m, o.maxW)
+      const limit = linesAt(o, size)
+      if (n > limit) continue
+      const s = splitFrom(ts, m, n, limit, mode, o.maxW, cardSplits)
+      if (!s) continue
+      first ||= size
+      if (!pick || s.poor < pick.s.poor) pick = { size, m, s }
+      if (pick.s.poor === 0) break
+    }
+    return pick
   }
+  const pick = pickSize(false) ?? (hasCardName(ts) ? pickSize(true) : null)
   if (pick) return mk(pick.size, pick.m, pick.s.cuts, false)
   // cannot fit: report the smallest size and every line it would need (the caller decides; nothing is cut)
   const size = o.sizes[o.sizes.length - 1]
   const m = metrics(ts, o.font, size, (o.trackingEm ?? 0) * size, optical)
   const wide = Math.max(o.maxW, ...m.tw)
-  const cuts = splitFrom(ts, m, greedyCount(m, wide), ts.length, mode, wide)?.cuts ?? [ts.length]
+  const cuts = splitFrom(ts, m, greedyCount(m, wide), ts.length, mode, wide, true)?.cuts ?? [
+    ts.length,
+  ]
   return mk(size, m, cuts, true)
 }
 

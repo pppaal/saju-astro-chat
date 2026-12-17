@@ -8,9 +8,10 @@ vi.mock('@/lib/logger', () => ({
 }))
 
 import { logger } from '@/lib/logger'
-import { fit, measure, steps } from '@/lib/social/cardDesign/ink/fit'
+import { fit, fontSafe, measure, steps } from '@/lib/social/cardDesign/ink/fit'
 import { ringLabelSize } from '@/lib/social/cardDesign/ink/layouts'
 import { inkCardFromQuery, logInkFallback, requestText } from '@/lib/social/cardDesign/ink/request'
+import { CARD_NAME_INDEX } from '@/lib/tarot/cardNameIndex'
 
 beforeEach(() => {
   vi.mocked(logger.warn).mockClear()
@@ -158,6 +159,22 @@ describe('V3 — 폰트가 못 그리는 이모지·태그는 맞추기 전에 �
     expect(requestText('#MondayMotivation Rest today', 140)).toBe('Rest today')
   })
 
+  it('r6: 숫자 앞 마이너스는 남기고, 폭 없는 공백은 낱말 사이 공백이 된다', () => {
+    // 숫자 바로 앞의 하이픈·엔대시는 목록 표시가 아니라 마이너스다.
+    expect(requestText('-5° outside, so plan indoors', 140)).toBe('-5° outside, so plan indoors')
+    expect(requestText('–3 hours of sleep is not a plan', 140)).toBe(
+      '–3 hours of sleep is not a plan'
+    )
+    expect(requestText('- 5 small moves for today', 140)).toBe('5 small moves for today')
+    expect(requestText('— -5° outside', 140)).toBe('-5° outside')
+    // 폭 없는 공백(U+200B)은 낱말을 가른다 — 지우면 "Resttoday" 가 된다.
+    expect(requestText('Rest\u200btoday', 140)).toBe('Rest today')
+    expect(requestText('Rest today\u200b, then\u200b\u200bact', 140)).toBe('Rest today, then act')
+    expect(fontSafe('Prepping\u200bconversations', 'serif500')).toBe('Prepping conversations')
+    // 다른 보이지 않는 표시(소프트 하이픈·ZWJ·방향 표시)는 그대로 지운다.
+    expect(requestText('Re\u00adst to\u200dday', 140)).toBe('Rest today')
+  })
+
   it('렌더 문구: 이모지가 남긴 이중 공백·들여쓴 줄이 없다', () => {
     const c = inkCardFromQuery(
       q(`v=saju&t=x&h=${ENC('🌙 Rest today 😴 then plan the week ahead 🙌')}`)
@@ -248,6 +265,118 @@ describe('r5 — 타로 카드 이름("Two of Cups", "The Three of Cups")은 줄
       ).toBe(true)
       expect(f.lines.join(' | '), shape).not.toMatch(/\bThe \|/)
     }
+  })
+})
+
+// r6 — 이름을 절대 가르지 않는 규칙(28ccea712)은 릴스 비트처럼 가장 작은 크기에서도 "The Seven of
+// Pentacles" 가 한 줄에 안 들어가는 상자에서 쪼갤 곳이 없어 "The Seven of…" 로 잘랐다(624개 중 35개).
+// 이제 이름이 들어가는 크기가 하나라도 있으면 그대로 한 줄, 없을 때만 "The Seven | of Pentacles" 로 나눈다.
+describe('r6 — 타로 카드 이름: 들어가면 한 줄, 안 들어가면 "of" 앞에서만 나누고, 말줄임은 없다', () => {
+  const BEAT = (t: string) => `s=beat&v=tarot&i=2&n=5&a=tarot%3A70&t=${ENC(t)}`
+  const RANK =
+    /^(?:Ace|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|Page|Knight|Queen|King) of (?:Cups|Wands|Swords|Pentacles)$/
+  // 비트 헤드라인의 가장 작은 크기(84px, 폭 834)에서 한 줄로 들어가는가
+  const oneLineAtMin = (t: string) =>
+    !fit(t, {
+      font: 'serif500',
+      maxW: 834,
+      maxLines: 1,
+      sizes: [84],
+      trackingEm: -0.018,
+      mode: 'balance',
+    }).over
+  const headLines = (c: ReturnType<typeof inkCardFromQuery>) =>
+    (c.plan.fits.h ?? c.plan.fits.head ?? c.plan.fits.text).lines
+
+  it.each(CARD_NAME_INDEX.map((c) => [c.id, c.name] as const))(
+    '%i: 비트 "The %s asks for patience"',
+    (_, name) => {
+      const text = `${/^The /.test(name) ? '' : 'The '}${name} asks for patience`
+      const c = inkCardFromQuery(q(BEAT(text)))
+      const lines = headLines(c)
+      const where = lines.join(' | ')
+      expect(c.fallback, where).toBe('')
+      expect(c.plan.over).toBe(false)
+      expect(where).not.toContain('…')
+      expect(lines.join(' ')).toBe(text)
+      if (!RANK.test(name)) return
+      if (oneLineAtMin(`The ${name}`)) {
+        // 들어가면 갈라지지 않는다(관사까지 한 줄)
+        expect(
+          lines.some((l) => l.includes(`The ${name}`)),
+          where
+        ).toBe(true)
+      } else {
+        // 가장 긴 이름만: "The Seven | of Pentacles" — "of" 앞에서만
+        const [rank, suit] = name.split(' of ')
+        const i = lines.findIndex((l) => l.endsWith(`The ${rank}`))
+        expect(i, where).toBeGreaterThanOrEqual(0)
+        expect(lines[i + 1], where).toMatch(new RegExp(`^of ${suit}\\b`))
+      }
+    }
+  )
+
+  it('78장 × 8가지 문장 × 8가지 카드 모양: 말줄임 0, 이름이 들어가는 모양에서는 갈라짐 0', () => {
+    const phrasings = (n: string) => [
+      `The ${n} asks for patience`,
+      `${n} asks for patience`,
+      `The ${n}: slow down today`,
+      `Pulled the ${n}? Breathe first.`,
+      `${n} (reversed)`,
+      `${n}, reversed: wait`,
+      `Today's card: the ${n}`,
+      `The ${n} says rest`,
+    ]
+    const shapes: [string, (t: string, id: number) => string][] = [
+      ['beat', (t) => BEAT(t)],
+      ['reel', (t, id) => `s=cover&v=tarot&t=x&a=tarot%3A${id}&h=${ENC(t)}`],
+      ['story', (t, id) => `s=story&v=tarot&t=${ENC('The Star')}&a=tarot%3A${id}&h=${ENC(t)}`],
+      ['feed', (t, id) => `v=tarot&t=${ENC('Card of the day')}&a=tarot%3A${id}&h=${ENC(t)}`],
+      [
+        'fcover',
+        (t, id) => `v=tarot&l=cover&t=${ENC('Card of the day')}&a=tarot%3A${id}&h=${ENC(t)}`,
+      ],
+      [
+        'slide',
+        (t, id) =>
+          `s=slide&k=cover&i=1&n=5&v=tarot&a=tarot%3A${id}&t=${ENC(t)}&b=${ENC('Three small notes to keep.')}`,
+      ],
+      [
+        'slide2',
+        (t, id) =>
+          `s=slide&k=detail&i=2&n=5&v=tarot&a=tarot%3A${id}&t=${ENC(t)}&b=${ENC('Keep it small and practical today.')}`,
+      ],
+      [
+        'newpost',
+        (t, id) =>
+          `s=story&k=newpost&v=tarot&t=${ENC('Tarot · New reel')}&a=tarot%3A${id}&h=${ENC(t)}`,
+      ],
+    ]
+    const RANK_W = '(?:Ace|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|Page|Knight|Queen|King)'
+    const split = new RegExp(
+      `(?:\\b${RANK_W} \\| of (?:Cups|Wands|Swords|Pentacles)|\\b${RANK_W} of \\| (?:Cups|Wands|Swords|Pentacles)|\\bthe \\| ${RANK_W} of\\b)`,
+      'i'
+    )
+    const worse = new RegExp(
+      `(?:\\b${RANK_W} of \\| (?:Cups|Wands|Swords|Pentacles)|\\bthe \\| ${RANK_W} of\\b)`,
+      'i'
+    )
+    const splits: Record<string, number> = {}
+    for (const card of CARD_NAME_INDEX) {
+      for (const t of phrasings(card.name)) {
+        for (const [shape, make] of shapes) {
+          const c = inkCardFromQuery(q(make(t, card.id)))
+          const joined = headLines(c).join(' | ')
+          expect(joined, `${shape} ${t}`).not.toContain('…')
+          expect(c.fallback, `${shape} ${t}`).toBe('')
+          if (split.test(joined)) splits[shape] = (splits[shape] ?? 0) + 1
+          // 나눌 때도 "of" 앞에서만: "Seven of | Pentacles", "the | Seven of Pentacles" 는 없다
+          expect(joined, `${shape} ${t}`).not.toMatch(worse)
+        }
+      }
+    }
+    // 이름이 언제나 들어가는 모양은 한 번도 가르지 않는다. 비트만 가장 긴 이름을 "of" 앞에서 나눈다.
+    expect(Object.keys(splits).filter((k) => k !== 'beat')).toEqual([])
   })
 })
 

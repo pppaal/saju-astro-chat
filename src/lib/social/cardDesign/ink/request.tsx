@@ -102,18 +102,22 @@ const TAG_END_RE = new RegExp(`(^|\\s)${TAG}(?=\\s*(?:[.!?,;:)]|$))`, 'gu')
 // a lone tag inside a sentence is a word ("today: #saju says rest" -> "saju says rest"): keep the word
 const TAG_WORD_RE = /(^|\s)#(?=[\p{L}\p{N}_]*\p{L}[\p{L}\p{N}_]*\s+\p{Ll})/gu
 const TAG_RE = new RegExp(`(^|\\s)${TAG}`, 'gu')
-// a dash or bullet that opens the copy reads as a stray list mark
-const LEAD_MARK_RE = /^(?:[—–\-•·*>]+\s*)+/
+// a dash or bullet that opens the copy reads as a stray list mark; a hyphen or en dash right before a digit
+// is a minus sign and stays ("-5° outside")
+const LEAD_MARK_RE = /^(?:(?:[—•·*>]|[–-](?!\d))+\s*)+/
+// a zero-width space separates two words: it becomes a space, not nothing ("Rest\u200btoday" -> "Rest today")
+const ZWSP_RE = /\u200b/g
 
 /**
  * One line of request text: emoji, invisible marks and #tags out (a lone tag inside a sentence keeps its
- * word), control characters out, a leading dash or bullet out, whitespace folded, capped (the fitter
- * decides the rest).
+ * word; a zero-width space becomes a space), control characters out, a leading dash or bullet out (a minus
+ * sign before a digit stays), whitespace folded, capped (the fitter decides the rest).
  */
 export function requestText(raw: string | null, max: number): string {
   const s = (raw ?? '')
     .slice(0, max * 4)
     .replace(EMOJI_RE, ' ')
+    .replace(ZWSP_RE, ' ')
     .replace(EMOJI_LEFTOVER_RE, '')
     .replace(/[\u0000-\u001f\u007f]/g, ' ')
     .replace(TAG_RUN_RE, '$1')
