@@ -51,10 +51,14 @@ describe('year report config', () => {
     expect(cta).not.toMatch(/2,500|1,300|1,600/)
   })
 
-  it('the paid route ships the Swiss Ephemeris addon and ephe files (output tracing)', () => {
-    const cfg = readFileSync(join(process.cwd(), 'next.config.ts'), 'utf-8')
-    const entry = cfg.match(/'\/app\/api\/year-report':\s*\[([^\]]*)\]/)
-    expect(entry?.[1]).toContain('swisseph/build/Release')
-    expect(entry?.[1]).toContain('public/ephe')
+  it('the paid route ships the Swiss Ephemeris addon and ephe files (output tracing)', async () => {
+    // 키는 '/app' 없이 — '/app/api/year-report' 는 Turbopack 빌드에서 어떤 라우트에도 안 맞아
+    // swisseph.node 가 빠졌다(2026-12 장애). 전 라우트 커버리지는 tests/config/engineTraceIncludes.
+    const { default: cfg } = await import('../../../next.config')
+    const includes = (cfg as { outputFileTracingIncludes?: Record<string, string[]> })
+      .outputFileTracingIncludes
+    const files = includes?.['/year-report'] ?? []
+    expect(files.join(' ')).toContain('swisseph/build/Release')
+    expect(files.join(' ')).toContain('public/ephe')
   })
 })

@@ -48,3 +48,16 @@ npm run typecheck
 npm run build
 npm run test:e2e:smoke:public
 ```
+
+## Engine (Swiss Ephemeris) Health
+
+- Check: `GET /api/health/engine` — `200 {"ok":true,...}` when the native addon loads
+  and the ephemeris files in `public/ephe` are in use; `503` with
+  `reason: native-module-missing | ephemeris-files-missing` otherwise. Public, no
+  secrets or PII.
+- Symptom when it fails: `/calendar`, `/destiny`, `/integrated-report` show their
+  error screen and `/api/calendar/*` returns 500. Logs carry
+  `[ephe] Swiss Ephemeris native module failed to load` with the real cause.
+- Usual cause: the deploy's file traces left out
+  `node_modules/swisseph/build/Release/swisseph.node` — see `ENGINE_TRACE_ROUTES`
+  in `next.config.ts`; `scripts/verify-engine-traces.mjs` blocks such a build.
