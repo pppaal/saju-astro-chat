@@ -17,6 +17,9 @@
 //      대상에서 빠진다). 검사가 예산·모드·키로 막히면 그 실행의 비주얼 구매를 멈춘다.
 //   3. 어떤 실패든(LLM·검증·안전 검사·프레임·ffmpeg·Blob) 릴스 대상은 Ken Burns 폴백
 //      (renderCardReel force — 검사를 지난 카드 이미지) ⇒ videoKind 'kenburns'. 그것도 실패하면 이미지 발행.
+//      예외: 안전 검사 호출이 일시적으로 실패(오류·시간)하고 그날 실행이 남았으면 폴백하지 않고
+//      다음 실행에 맡긴다(videoUrl 이 생기면 키네틱 릴스는 그날 영영 없다). 걸림(veto)·멈춤(예산·
+//      상한·모드)만 폴백.
 //   4. lean/off ⇒ Claude 호출 0(슬라이드·비트 없음). 레거시 SOCIAL_VIDEO=on Ken Burns
 //      는 IG 로 나갈 상위 초안(platformDailyLimit('instagram'))만.
 //   5. 마감 인지 — 마감 45초 전부터 새 Claude 호출 없음, 30초 전부터 새 ffmpeg 없음.
@@ -682,6 +685,8 @@ interface RunCtx {
    * 않는다(사도 검사를 못 지나 버려진다). 릴스 대상은 Ken Burns 폴백.
    */
   safetyStopped: boolean
+  /** 그날 초안 크론 실행이 뒤에 더 있다 — 일시적 안전 검사 실패는 폴백 대신 다음 실행에 맡긴다. */
+  moreRunsToday: boolean
   /** 그날 종이 리듬(assignDayTones) — 초안 id → 종이. 슬라이드·비트 URL 에 싣는다. */
   tones: Map<string, SocialCardTone>
 }
@@ -699,17 +704,41 @@ function visualOpts(d: SocialPostDraft): VisualTextOpts {
   return { onHoliday: holidayNameEn(d.date) !== null }
 }
 
+/** 비교용 — 소문자, 대시·콜론은 ' - ' 하나로, 끝 문장부호·겹친 공백 정리. */
+function ctaKey(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/\s*[\u2014\u2013:-]+\s*/g, ' - ')
+    .replace(/[\s.!]+$/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+const CTA_BEAT_KEY = ctaKey(CAROUSEL_CTA_HEADING)
+
+/**
+ * 릴스 비트 중 안전 검사에 보낼 공개 문구 — 프롬프트가 허락한 고정 CTA 비트
+ * ("free reading — link in bio", 대소문자·대시·끝 마침표만 달라도 같은 것)는 뺀다
+ * (캐러셀 CTA 장을 빼는 slideLines 와 같다). 다른 말이 붙은 CTA 는 그대로 검사한다.
+ */
+function beatSafetyLines(beats: SocialReelBeat[]): string[] {
+  return beats.map((b) => b.text).filter((t) => ctaKey(t) !== CTA_BEAT_KEY)
+}
+
 /**
  * 비주얼 묶음 안전 검사 — 캐러셀 장·릴스 비트를 한 번에, IG 로 나간다는 것과 함께 (kind safety,
- * 초안과 같은 하드 제로 목록). 걸리면 'veto', 호출이 실패하면 'failed'(fail closed) — 어느 쪽이든
- * 그 비주얼은 만들지 않고 초안은 이미 검사를 지난 카드 이미지·캡션으로 나간다. 사유 코드만 남긴다.
+ * 초안과 같은 하드 제로 목록). 걸리면 'veto', 예산·상한·모드·키로 막히면 'stopped'(ctx.safetyStopped),
+ * 그 밖의 호출 실패(오류·시간)는 'failed' — 어느 쪽이든 fail closed: 그 비주얼은 이 실행에서
+ * 만들지 않고 초안은 이미 검사를 지난 카드 이미지·캡션으로 나간다. 사유 코드만 남긴다.
+ * 검사할 문구가 없으면(고정 CTA 뿐) 호출 없이 'ok'.
  */
 async function visualSafety(
   ctx: RunCtx,
   d: SocialPostDraft,
   kind: 'carousel' | 'reel',
   lines: string[]
-): Promise<'ok' | 'veto' | 'failed'> {
+): Promise<'ok' | 'veto' | 'failed' | 'stopped'> {
+  if (lines.length === 0) return 'ok'
   const r = await runSafetyCheck({
     userPrompt: buildVisualSafetyUserPrompt(
       { nameEn: d.cardName || '', keywordsEn: d.subjectDetails ?? [] },
@@ -728,8 +757,9 @@ async function visualSafety(
       draft: shortId(d.id),
       visual: kind,
       reason: r.reason,
+      ...(r.detail ? { detail: r.detail } : {}),
     })
-    return 'failed'
+    return r.stop ? 'stopped' : 'failed'
   }
   if (!r.verdict.instagram.ok || !r.verdict.threads.ok) {
     ctx.report.skipped.push(`${kind}_safety_veto:${shortId(d.id)}`)
@@ -784,7 +814,7 @@ async function makeCarousel(ctx: RunCtx, d: SocialPostDraft): Promise<void> {
     })
     return
   }
-  if (safety === 'failed') return
+  if (safety !== 'ok') return
   const look = cardLook(d, ctx.tones.get(d.id))
   const category = draftCategory(d)
   const slideImageUrls = slides.map((slide, i) =>
@@ -853,18 +883,17 @@ async function makeReel(ctx: RunCtx, d: SocialPostDraft): Promise<void> {
       )
       ctx.report.usd += r.usd
       if (r.ok) {
-        // 안전 검사를 지난 비트만 저장·렌더 — 걸리거나 검사가 실패하면 Ken Burns(카드 이미지) 폴백.
-        const safety = await visualSafety(
-          ctx,
-          d,
-          'reel',
-          r.data.map((b) => b.text)
-        )
+        // 안전 검사를 지난 비트만 저장·렌더 — 걸리거나 검사가 막히면 Ken Burns(카드 이미지) 폴백.
+        const safety = await visualSafety(ctx, d, 'reel', beatSafetyLines(r.data))
         if (safety === 'ok') {
           beats = r.data
           checked = true
           // 렌더 전에 저장 — 렌더가 둘 다 실패해도 다음 실행이 LLM 없이 다시 렌더한다.
           await updateDraft(ctx.date, d.id, { beats })
+        } else if (safety === 'failed' && ctx.moreRunsToday) {
+          // 일시적 실패 — 검사를 안 지난 비트는 저장하지 않고, 폴백도 하지 않는다(다음 실행이 다시).
+          ctx.report.skipped.push(`reel_safety_retry:${shortId(d.id)}`)
+          return
         }
       } else {
         ctx.report.skipped.push(`reel_${r.reason}:${shortId(d.id)}`)
@@ -872,13 +901,19 @@ async function makeReel(ctx: RunCtx, d: SocialPostDraft): Promise<void> {
     }
   }
   // 지난 실행에서 저장된 비트 — 렌더 전에 이 실행에서 안전 검사를 다시 지난다.
+  // 걸림·멈춤만 Ken Burns 폴백. 일시적 실패(오류·시간)는 그날 실행이 남았으면 비트를 그대로 두고
+  // 다음 실행이 다시 검사·렌더한다(폴백하면 videoUrl 이 생겨 키네틱 릴스를 영영 잃는다).
   if (beats && !checked) {
     if (ctx.safetyStopped) {
       ctx.report.skipped.push(`reel_no_safety:${shortId(d.id)}`)
       beats = null
     } else {
-      const lines = beats.map((b) => b.text)
-      if ((await visualSafety(ctx, d, 'reel', lines)) !== 'ok') beats = null
+      const safety = await visualSafety(ctx, d, 'reel', beatSafetyLines(beats))
+      if (safety === 'failed' && ctx.moreRunsToday) {
+        ctx.report.skipped.push(`reel_safety_retry:${shortId(d.id)}`)
+        return
+      }
+      if (safety !== 'ok') beats = null
     }
   }
 
@@ -961,7 +996,11 @@ async function guarded(ctx: RunCtx, label: string, fn: () => Promise<void>): Pro
  */
 export async function renderDailyVisuals(
   date: string,
-  opts: { deadlineMs: number }
+  opts: {
+    deadlineMs: number
+    /** 그날 초안 크론 실행이 뒤에 더 있는가(moreDraftRunsToday). 기본 false = 마지막 실행처럼. */
+    moreRunsToday?: boolean
+  }
 ): Promise<VisualRunReport> {
   const report: VisualRunReport = {
     carousels: 0,
@@ -1008,6 +1047,7 @@ export async function renderDailyVisuals(
     llmAllowed: kindAllowedInMode(mode, 'visual'),
     report,
     safetyStopped: false,
+    moreRunsToday: opts.moreRunsToday === true,
     tones: new Map(),
   }
   if (!ctx.llmAllowed) report.skipped.push(`llm_${mode}`)

@@ -101,6 +101,8 @@ describe('/api/cron/social-drafts', () => {
     const [vDate, vOpts] = vi.mocked(renderDailyVisuals).mock.calls[0]
     expect(vDate).toBe('2026-12-09')
     expect(vOpts.deadlineMs - opts.deadlineMs).toBe(75_000)
+    // 뒤 실행이 남았다 — 일시적 안전 검사 실패는 다음 실행이 다시 본다.
+    expect(vOpts.moreRunsToday).toBe(true)
     expect(cacheDel).toHaveBeenCalledWith(LOCK)
   })
 
@@ -205,6 +207,8 @@ describe('/api/cron/social-drafts', () => {
     expect(res.status).toBe(200)
     expect((await res.json()).visuals).toEqual(VISUALS)
     expect(renderDailyVisuals).toHaveBeenCalledTimes(1)
+    // 마지막 실행 — 다음이 없으니 비주얼은 폴백까지 끝낸다.
+    expect(vi.mocked(renderDailyVisuals).mock.calls[0][1].moreRunsToday).toBe(false)
   })
 
   describe('one platform with no postable drafts (veto starvation)', () => {

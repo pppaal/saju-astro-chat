@@ -1225,6 +1225,101 @@ describe('LLM safety check on every visual set (the regex is only a backstop)', 
   })
 })
 
+describe('reel safety re-check — a passing hiccup does not cost the kinetic reel', () => {
+  const far = () => Date.now() + 250_000
+  const resume = () => draft('resume', { ig: 3, beats: GOOD_BEATS.beats })
+  beforeEach(() => {
+    process.env.SOCIAL_IG_CAROUSELS = 'off'
+  })
+
+  it('stored beats + safety call error with more runs today ⇒ beats kept, no Ken Burns; the next run renders kinetic', async () => {
+    llmOutputs.safety = { fail: 'error' }
+    useStore([resume()])
+    const r = await renderDailyVisuals(DATE, { deadlineMs: far(), moreRunsToday: true })
+    expect(callsOf('visual')).toHaveLength(0)
+    expect(callsOf('safety')).toHaveLength(1)
+    expect(r.skipped).toContain('reel_safety_failed:resume')
+    expect(r.skipped).toContain('reel_safety_retry:resume')
+    expect(h.renderKinetic).not.toHaveBeenCalled()
+    expect(h.renderCard).not.toHaveBeenCalled()
+    expect(r.kenBurnsReels).toBe(0)
+    const kept = store.find((d) => d.id === 'resume')!
+    expect(kept.videoUrl).toBeUndefined()
+    expect(kept.beats).toEqual(GOOD_BEATS.beats)
+
+    // 다음 실행 — 검사가 돌아오면 같은 비트로 키네틱 릴스(비트를 다시 사지 않는다).
+    llmOutputs.safety = SAFE
+    const next = await renderDailyVisuals(DATE, { deadlineMs: far(), moreRunsToday: false })
+    expect(callsOf('visual')).toHaveLength(0)
+    expect(next.kineticReels).toBe(1)
+    expect(store.find((d) => d.id === 'resume')!.videoKind).toBe('kinetic')
+  })
+
+  it('stored beats + safety call error on the last run ⇒ Ken Burns (no later run to wait for)', async () => {
+    llmOutputs.safety = { fail: 'error' }
+    useStore([resume()])
+    const r = await renderDailyVisuals(DATE, { deadlineMs: far() })
+    expect(r.skipped).not.toContain('reel_safety_retry:resume')
+    expect(h.renderKinetic).not.toHaveBeenCalled()
+    expect(r.kenBurnsReels).toBe(1)
+    expect(store.find((d) => d.id === 'resume')!.videoKind).toBe('kenburns')
+  })
+
+  it('stored beats + a real veto ⇒ Ken Burns even with more runs today', async () => {
+    llmOutputs.safety = UNSAFE
+    useStore([resume()])
+    const r = await renderDailyVisuals(DATE, { deadlineMs: far(), moreRunsToday: true })
+    expect(r.skipped).toContain('reel_safety_veto:resume')
+    expect(r.kenBurnsReels).toBe(1)
+  })
+
+  it('stored beats + safety stopped by budget/cap ⇒ Ken Burns even with more runs today', async () => {
+    llmOutputs.safety = { fail: 'budget' }
+    useStore([resume()])
+    const r = await renderDailyVisuals(DATE, { deadlineMs: far(), moreRunsToday: true })
+    expect(r.skipped).toContain('reel_safety_failed:resume')
+    expect(r.skipped).not.toContain('reel_safety_retry:resume')
+    expect(r.kenBurnsReels).toBe(1)
+  })
+
+  it('fresh beats + safety call error with more runs today ⇒ nothing saved, no Ken Burns', async () => {
+    llmOutputs.safety = { fail: 'error' }
+    useStore([draft('reel', { ig: 9 })])
+    const r = await renderDailyVisuals(DATE, { deadlineMs: far(), moreRunsToday: true })
+    expect(callsOf('visual')).toHaveLength(1)
+    expect(r.skipped).toContain('reel_safety_retry:reel')
+    expect(h.renderCard).not.toHaveBeenCalled()
+    const d = store.find((x) => x.id === 'reel')!
+    expect(d.beats).toBeUndefined() // 검사를 안 지난 비트는 저장하지 않는다
+    expect(d.videoUrl).toBeUndefined()
+  })
+
+  it('the fixed CTA beat is not sent to the safety check; the other beats are', async () => {
+    const beats = [
+      ...GOOD_BEATS.beats.slice(0, 4),
+      { text: 'Free reading - link in bio.', seconds: 1.6 },
+    ]
+    useStore([draft('resume', { ig: 3, beats })])
+    const r = await renderDailyVisuals(DATE, { deadlineMs: far(), moreRunsToday: true })
+    expect(r.kineticReels).toBe(1)
+    const prompt = callsOf('safety')[0].userPrompt
+    expect(prompt).toContain('Upheaval you can see coming')
+    expect(prompt).toContain('Let the revelation land')
+    expect(prompt.toLowerCase()).not.toContain('link in bio')
+    expect(prompt.toLowerCase()).not.toContain('free reading')
+  })
+
+  it('a CTA beat with extra words is still checked', async () => {
+    const beats = [
+      ...GOOD_BEATS.beats.slice(0, 4),
+      { text: 'free reading for your sign, link in bio', seconds: 1.6 },
+    ]
+    useStore([draft('resume', { ig: 3, beats })])
+    await renderDailyVisuals(DATE, { deadlineMs: far(), moreRunsToday: true })
+    expect(callsOf('safety')[0].userPrompt).toContain('free reading for your sign, link in bio')
+  })
+})
+
 /* ===================== 그날 종이 리듬 (ink) ===================== */
 
 describe('planDayTones — 예상 발행 순서(릴스 → 캐러셀 → 단일)로 종이를 정한다', () => {
