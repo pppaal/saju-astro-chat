@@ -57,7 +57,8 @@ export interface CounselorBirthInput {
  * 하우스만, 사주만이면 시주·시주 관계만).
  * v22: 엔진 판정 꼬리([supportive/mixed/pressing/steady: 이유] — 세운·월운·다음 세운·향후 월운 줄),
  * '사주 해는 입춘 <날짜>에 바뀜(설날 아님)' 줄, 대운 전환 정밀 날짜, 점성 '오늘 하늘' 줄, 12월 하순
- * '올해' 꼬리, 범례의 예시 대운 삭제.
+ * '올해' 꼬리, 범례의 예시 대운 삭제. 같은 미출시 v22 에(한 출시 한 번 올림): ## AT A GLANCE / ## 한눈에
+ * (달마다 판정 구간 · 영역별 마찰/섞임/온기 달 · 배우자 별), 일진 줄의 엔진 판정 꼬리.
  */
 export const COUNSELOR_CTX_FORMAT_VERSION = 'v22'
 

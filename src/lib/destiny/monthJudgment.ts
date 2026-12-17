@@ -19,6 +19,8 @@
 import type { LuckRelation, LuckRelationKind } from '@/lib/saju/currentUnse'
 import { AREA_WORD } from '@/lib/calendar-engine/plain/dayCrossWords'
 import type { Area } from '@/lib/destiny/yearReport/areas'
+import { sibsinOf } from '@/lib/destiny/relationTokens'
+import { BRANCH_MAIN_QI } from '@/lib/saju/core/sibsin'
 
 type Locale = 'ko' | 'en'
 
@@ -218,4 +220,157 @@ export function formatLuckJudgment(j: LuckJudgment, locale: Locale): string {
   if (j.voidHit) parts.push(locale === 'ko' ? '새로 시작하기엔 약함' : 'weak for new starts')
   const tone = TONE_WORD[j.tone][locale]
   return parts.length ? `[${tone}: ${parts.join('; ')}]` : `[${tone}]`
+}
+
+// ─── 한눈에 — 판정을 삶의 영역별로 다시 묶기(상담 데이터 ## AT A GLANCE) ─────────────────────
+// 블라인드 판정(chat10): 모델이 달 판정을 스스로 묶다가 틀렸다 — '1~4월 내내 연애 자리를 누름'(2월은
+// 일), '2~4월 일이 거칠다'(3·4월은 사랑·집), '2월 말이면 풀린다'(3·4월도 버거움), 공망 달에 '새로
+// 시작하라'. 엔진이 같은 판정을 (1) 달마다 이어지는 구간 (2) 영역별 달 목록 (3) 배우자 별 달로 미리
+// 묶어 두면 모델은 옮기기만 한다(엔진이 판단, LLM 은 표현). 새 계산 없음 — 위 무게·영역 그대로.
+
+export type AreaMark = 'friction' | 'mixed' | 'warmth'
+export interface AreaTouch {
+  mark: AreaMark
+  /** 무게 1짜리 하나(원진·반합)뿐 — '가볍게'. */
+  light: boolean
+}
+
+/**
+ * 관계 목록 → 영역별 표시(전부 — 판정 이유 2개 제한 없음). 영역마다 마찰·끌림 무게를 더해, 한쪽이
+ * 2 이상 앞서면 그쪽, 둘 다 있고 비슷하면 섞임. 삼합은 닿는 영역마다 한 번씩(국은 세 기둥을 함께
+ * 끈다). 공망·반복 관계는 무게가 없어 빠진다.
+ */
+export function areaTouches(rels: readonly LuckRelation[]): Partial<Record<Area, AreaTouch>> {
+  const f = new Map<Area, number>()
+  const p = new Map<Area, number>()
+  const trineAreas = new Set<Area>()
+  for (const r of rels) {
+    const fw = FRICTION_W[r.kind]
+    const pw = PULL_W[r.kind]
+    if (fw == null && pw == null) continue
+    const a = areaOf(r)
+    if (r.kind === '지지삼합') {
+      if (trineAreas.has(a)) continue
+      trineAreas.add(a)
+    }
+    if (fw) f.set(a, (f.get(a) ?? 0) + fw)
+    if (pw) p.set(a, (p.get(a) ?? 0) + pw)
+  }
+  const out: Partial<Record<Area, AreaTouch>> = {}
+  for (const a of new Set([...f.keys(), ...p.keys()])) {
+    const fa = f.get(a) ?? 0
+    const pa = p.get(a) ?? 0
+    const mark: AreaMark =
+      fa >= pa + 2
+        ? 'friction'
+        : pa >= fa + 2
+          ? 'warmth'
+          : fa && pa
+            ? 'mixed'
+            : fa
+              ? 'friction'
+              : 'warmth'
+    out[a] = { mark, light: mark !== 'mixed' && Math.max(fa, pa) < 2 }
+  }
+  return out
+}
+
+/** 배우자 별 — 여자는 관성(정관·편관), 남자는 재성(정재·편재). 천간 또는 지지 정기 십성. */
+const PARTNER_GODS: Record<'male' | 'female', readonly string[]> = {
+  female: ['정관', '편관'],
+  male: ['정재', '편재'],
+}
+export function isPartnerSign(
+  dayStem: string,
+  stem: string,
+  branch: string,
+  gender: string | null | undefined
+): boolean {
+  const set = gender === 'male' || gender === 'female' ? PARTNER_GODS[gender] : null
+  if (!set) return false
+  return (
+    set.includes(sibsinOf(dayStem, stem)) ||
+    set.includes(sibsinOf(dayStem, BRANCH_MAIN_QI[branch] ?? ''))
+  )
+}
+
+/** 한눈에 블록의 한 줄 재료 — 운의 한 해 또는 한 달. */
+export type GlanceRow =
+  | {
+      kind: 'month'
+      start: string
+      current: boolean
+      rels: readonly LuckRelation[]
+      partner: boolean
+    }
+  | { kind: 'year'; year: number; rels: readonly LuckRelation[]; partner: boolean }
+
+const GLANCE_AREAS: readonly Area[] = ['people', 'work', 'home', 'you', 'making']
+const MARK_WORD: Record<AreaMark, { en: string; ko: string }> = {
+  friction: { en: 'friction', ko: '마찰' },
+  mixed: { en: 'mixed', ko: '섞임' },
+  warmth: { en: 'warmth', ko: '온기' },
+}
+
+/**
+ * ## AT A GLANCE / ## 한눈에 — 위 해·달 판정을 엔진이 다시 묶은 줄들(순수). 줄 순서:
+ *  1) 달마다: 같은 판정이 이어지는 구간의 첫 날(지금 구간엔 (now)) — '언제 풀리나'의 답이 다음 날짜.
+ *  2) 영역별(사랑과 사람 → 일 → 집과 가족 → 나 → 생각과 만들기): 마찰 · 섞임 · 온기 달(해는 맨 앞).
+ *     온기·섞임 칸의 공망 달·해엔 '새로 시작하기엔 약함'을 바로 붙인다(시작 달을 고를 때 놓치지 않게).
+ *  3) 배우자 별: 배우자 별이 든 해·달(공망이면 같은 꼬리).
+ * 달 행이 없으면 빈 배열.
+ */
+export function formatAtAGlance(rows: readonly GlanceRow[], locale: Locale): string[] {
+  const ko = locale === 'ko'
+  const months = rows.filter((r): r is Extract<GlanceRow, { kind: 'month' }> => r.kind === 'month')
+  if (!months.length) return []
+  const label = (r: GlanceRow) =>
+    r.kind === 'year' ? (ko ? `${r.year}년 전체` : `year ${r.year}`) : r.start
+  const isVoid = (r: GlanceRow) => r.rels.some((x) => x.kind === '공망')
+  const weakWord = ko ? '새로 시작하기엔 약함' : 'weak for new starts'
+  const lightWord = ko ? '약하게' : 'light'
+  const paren = (xs: string[]) => (xs.length ? ` (${xs.join('; ')})` : '')
+
+  // 1) 달마다 — 같은 판정이 이어지는 구간의 첫 날만(구간은 다음 항목 날짜 전날까지 — 그 날짜가 곧
+  // '풀리는 날').
+  const tones = months.map((m) => judgeLuckRelations(m.rels, locale).tone)
+  const runs: string[] = []
+  for (let i = 0; i < months.length; ) {
+    let j = i
+    while (j + 1 < months.length && tones[j + 1] === tones[i]) j++
+    const now = months.slice(i, j + 1).some((m) => m.current) ? (ko ? ' (지금)' : ' (now)') : ''
+    runs.push(`${TONE_WORD[tones[i]][locale]} ${months[i].start}${now}`)
+    i = j + 1
+  }
+  const out = [
+    `${ko ? '달마다 (각 날짜부터 다음 날짜 전까지)' : 'month by month (each from its date to the next)'}: ${runs.join(' · ')}`,
+  ]
+
+  // 2) 영역별 — 해(들) 먼저, 그다음 달 순서.
+  const ordered = [...rows.filter((r) => r.kind === 'year'), ...months]
+  const touches = ordered.map((r) => areaTouches(r.rels))
+  for (const area of GLANCE_AREAS) {
+    const parts: string[] = []
+    for (const mark of ['friction', 'mixed', 'warmth'] as const) {
+      const items = ordered.flatMap((r, i) => {
+        const t = touches[i][area]
+        if (!t || t.mark !== mark) return []
+        // 공망 꼬리는 온기·섞임 칸에만 — 시작 달을 고르는 칸이다(마찰 칸엔 이미 권하지 않는다).
+        const tail = [
+          ...(t.light ? [lightWord] : []),
+          ...(mark !== 'friction' && isVoid(r) ? [weakWord] : []),
+        ]
+        return [`${label(r)}${paren(tail)}`]
+      })
+      if (items.length) parts.push(`${MARK_WORD[mark][locale]} ${items.join(', ')}`)
+    }
+    if (parts.length) out.push(`${AREA_WORD[area][locale]}: ${parts.join(' · ')}`)
+  }
+
+  // 3) 배우자 별.
+  const partner = ordered
+    .filter((r) => r.partner)
+    .map((r) => `${label(r)}${paren(isVoid(r) ? [weakWord] : [])}`)
+  if (partner.length) out.push(`${ko ? '배우자 별' : 'partner signs'}: ${partner.join(', ')}`)
+  return out
 }

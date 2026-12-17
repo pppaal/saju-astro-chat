@@ -1,7 +1,8 @@
 /**
  * 상담사 컨텍스트 — 사주 raw 사실 + 한 타임라인 날짜. 좋다/나쁘다·점수·등급 어휘는 없다(소유자 결정).
  * V2 뒤: 해·달 줄엔 엔진 판정 꼬리 [supportive/mixed/pressing/steady: 가장 센 이유]가 붙는다
- * (엔진이 판단, LLM 은 표현 — 모델이 날것 한자 관계를 저울질하지 않게). 일진 줄엔 판정이 없다.
+ * (엔진이 판단, LLM 은 표현 — 모델이 날것 한자 관계를 저울질하지 않게). chat10 뒤 일진 줄에도 판정이
+ * 붙는다 — 이유는 오늘·내일 줄에만, 나머지 날은 판정과 공망 꼬리만.
  *
  * 시간 사실은 전부
  * 보는 사람 현지 날짜 한 타임라인(언제나 YYYY-MM-DD — LEAN+)에 실어 LLM 이 사주와 점성을
@@ -205,16 +206,16 @@ describe('S31 — DAILY rows carry relations to natal year/month/day/hour', () =
     const { daily } = await buildDestinyContext(A, DEC7, 'en', undefined, SAJU_ONLY)
     const block = section(daily, '## DAILY')
     expect(block.split('\n')[0]).toBe(
-      '## DAILY (14 days · day pillar (ten-gods rel. to day master 庚) · relations to natal year/month/day/hour)'
+      '## DAILY (14 days · day pillar (ten-gods rel. to day master 庚) [engine verdict] · relations to natal year/month/day/hour)'
     )
     expect(block).toContain(
-      '2026-12-07 Mon (today) 乙卯 (Direct Wealth/Direct Wealth) · 乙庚 combine year,day · 卯午 break year · 乙辛 clash month · 卯辰 harm day · 卯未 half-trine hour (亥 absent)'
+      '2026-12-07 Mon (today) 乙卯 (Direct Wealth/Direct Wealth) [mixed: quiet friction in love and people; warmth in home and family, and in your own pace] · 乙庚 combine year,day · 卯午 break year · 乙辛 clash month · 卯辰 harm day · 卯未 half-trine hour (亥 absent)'
     )
     expect(block).toContain(
-      '2026-12-12 Sat 庚申 (Companion/Companion) · 申巳 union,punishment,break month · void 申'
+      '2026-12-12 Sat 庚申 (Companion/Companion) [mixed: weak for new starts] · 申巳 union,punishment,break month · void 申'
     )
     expect(block).toContain(
-      '2026-12-08 Tue (tomorrow) 丙辰 (Seven Killings/Indirect Resource) · 丙辛 combine month · 辰辰 punishment day'
+      '2026-12-08 Tue (tomorrow) 丙辰 (Seven Killings/Indirect Resource) [mixed: pressure in love and people; warmth in work] · 丙辛 combine month · 辰辰 punishment day'
     )
   })
 
@@ -222,18 +223,18 @@ describe('S31 — DAILY rows carry relations to natal year/month/day/hour', () =
     const { daily } = await buildDestinyContext(C, DEC7, 'en', undefined, SAJU_ONLY)
     const block = section(daily, '## DAILY')
     expect(block.split('\n')[0]).toBe(
-      '## DAILY (14 days · day pillar (ten-gods rel. to day master 乙) · relations to natal year/month/day)'
+      '## DAILY (14 days · day pillar (ten-gods rel. to day master 乙) [engine verdict] · relations to natal year/month/day)'
     )
     expect(block).not.toMatch(/\bhour\b/)
     expect(block).toContain(
-      '2026-12-08 Tue (tomorrow) 丙辰 (Hurting Officer/Direct Wealth) · 辰辰 punishment year · void 辰'
+      '2026-12-08 Tue (tomorrow) 丙辰 (Hurting Officer/Direct Wealth) [mixed: pressure in home and family; weak for new starts] · 辰辰 punishment year · void 辰'
     )
     expect(block).toContain(
-      '2026-12-09 Wed 丁巳 (Eating God/Hurting Officer) · 巳申 union,punishment,break month · void 巳'
+      '2026-12-09 Wed 丁巳 (Eating God/Hurting Officer) [mixed: weak for new starts] · 巳申 union,punishment,break month · void 巳'
     )
     // 시주를 모르면 빠진 지지가 시지에 있을 수도 있다 — "absent" 대신 년/월/일에 없다고만(doctrine-F9).
     expect(block).toContain(
-      '2026-12-07 Mon (today) 乙卯 (Companion/Companion) · 卯辰 harm year · 乙庚 combine month · 卯申 resentment month · 卯未 half-trine day (亥 not in year/month/day)'
+      '2026-12-07 Mon (today) 乙卯 (Companion/Companion) [mixed: quiet friction in home and family, and in work; warmth in work] · 卯辰 harm year · 乙庚 combine month · 卯申 resentment month · 卯未 half-trine day (亥 not in year/month/day)'
     )
     expect(block).not.toContain('absent')
     const ko = section(
@@ -256,16 +257,20 @@ describe('S31 — DAILY rows carry relations to natal year/month/day/hour', () =
   it('B3: completed trine in a DAILY row names the trio, pillars and element', async () => {
     const { daily } = await buildDestinyContext(B3, DEC6, 'en', undefined, SAJU_ONLY)
     expect(daily).toContain(
-      '2026-12-11 Fri 己未 (Direct Resource/Direct Resource) · 未子 harm,resentment day · 未亥卯 trine year,month (Wood)'
+      '2026-12-11 Fri 己未 (Direct Resource/Direct Resource) [mixed] · 未子 harm,resentment day · 未亥卯 trine year,month (Wood)'
     )
   })
 
   it('KO rows keep the 일진 14일 header anchor and the 공망 tail', async () => {
     const { daily } = await buildDestinyContext(A, DEC7, 'ko', undefined, SAJU_ONLY)
-    expect(daily).toContain('## 일진 14일 (일주(십신: 본인 일간 庚 기준) · 원국 년/월/일/시 관계)')
-    expect(daily).toContain('2026-12-12 토 庚申 (비견/비견) · 申巳 육합,형,파 월 · 공망 申')
     expect(daily).toContain(
-      '2026-12-13 일 辛酉 (겁재/겁재) · 酉巳 반합 월 (丑 없음) · 酉辰 육합 일 · 공망 酉'
+      '## 일진 14일 (일주(십신: 본인 일간 庚 기준) [엔진 판정] · 원국 년/월/일/시 관계)'
+    )
+    expect(daily).toContain(
+      '2026-12-12 토 庚申 (비견/비견) [섞임: 새로 시작하기엔 약함] · 申巳 육합,형,파 월 · 공망 申'
+    )
+    expect(daily).toContain(
+      '2026-12-13 일 辛酉 (겁재/겁재) [순함: 새로 시작하기엔 약함] · 酉巳 반합 월 (丑 없음) · 酉辰 육합 일 · 공망 酉'
     )
   })
 })

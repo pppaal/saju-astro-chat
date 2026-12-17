@@ -26,7 +26,12 @@
  *   <verdict> = the engine's judgment tail `supportive|mixed|pressing|steady[: reasons]`
  *     (src/lib/destiny/monthJudgment.ts); `verdictOf` reads it, `stripVerdict` drops it so the
  *     relation tokens parse as before.
- *   ## DAILY (…)                  `<d> Mon (today) 乙卯 (…) · <relation tokens>`
+ *   ## AT A GLANCE (…)            the same verdicts regrouped by the engine:
+ *     `month by month (each from its date to the next): pressing <d> (now) · mixed <d> · …`,
+ *     one line per part of life `love and people: friction <d>, … · warmth year 2027 (weak for new
+ *     starts), <d> (light)` and `partner signs: year 2027, <d>, …` (`glance` parses it).
+ *   ## DAILY (…)                  `<d> Mon (today) 乙卯 (…) [<verdict>] · <relation tokens>`
+ *     (reasons only on the today/tomorrow rows; the other rows carry the tone and the void tail)
  *
  * Compat (cachedUserContext): `== Participants ==` … `== Natal core ==` (`A: 乙亥/己卯/庚子/hour unknown
  * · Sun Pisces · Moon~ … · ASC unknown`) … `== Timing (one clock: <tz>; today <d>) ==` with
@@ -477,11 +482,13 @@ export interface DailyRow {
   tenGods: string | null
   relations: string
   voids: string[]
+  /** The engine's day verdict (chat10), as on the month rows. */
+  verdict: { tone: string; reasons: string | null } | null
   raw: string
 }
 
 export function dailyRow(line: string): DailyRow | null {
-  const m = new RegExp(`^(${D})\\b(.*?)\\s(${P})(?=\\s|$)(.*)$`).exec(line.trim())
+  const m = new RegExp(`^(${D})\\b(.*?)\\s(${P})(?=\\s|$)(.*)$`).exec(stripVerdict(line).trim())
   if (!m) return null
   const wd = /(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/.exec(m[2])
   const rest = m[4]
@@ -497,8 +504,83 @@ export function dailyRow(line: string): DailyRow | null {
     tenGods: tg ? tg[1] : null,
     relations: rest.replace(/^\s*\([^)]*\)/, '').replace(/^\s*·\s*/, ''),
     voids: [...rest.matchAll(new RegExp(`\\bvoid ([${BRANCHES}])`, 'g'))].map((v) => v[1]),
+    verdict: verdictOf(line),
     raw: line.trim(),
   }
+}
+
+/** One `## AT A GLANCE` item: a month start date or a whole saju year, with its tails. */
+export interface GlanceItem {
+  /** `YYYY-MM-DD` (a month opening that day) or `year 2027` / `2027년 전체`. */
+  key: string
+  light: boolean
+  weak: boolean
+}
+export interface Glance {
+  /** `month by month` runs, in order: tone + the start date of the run. */
+  runs: Array<{ tone: string; start: string; now: boolean }>
+  /** Per part of life (`love and people`, `work`, … / KO labels): items by mark. */
+  areas: Map<string, Partial<Record<string, GlanceItem[]>>>
+  partner: GlanceItem[]
+  lines: string[]
+}
+
+const GLANCE_ITEM_RE = new RegExp(`^(${D}|year \\d{4}|\\d{4}년 전체)(?: \\(([^)]*)\\))?$`)
+const glanceItem = (s: string): GlanceItem | null => {
+  const m = GLANCE_ITEM_RE.exec(s.trim())
+  if (!m) return null
+  const tails = (m[2] ?? '').split(';').map((t) => t.trim())
+  return {
+    key: m[1],
+    light: tails.includes('light') || tails.includes('약하게'),
+    weak: tails.includes('weak for new starts') || tails.includes('새로 시작하기엔 약함'),
+  }
+}
+const GLANCE_MARKS = new Map([
+  ['friction', 'friction'],
+  ['mixed', 'mixed'],
+  ['warmth', 'warmth'],
+  ['마찰', 'friction'],
+  ['섞임', 'mixed'],
+  ['온기', 'warmth'],
+])
+
+/** `## AT A GLANCE` / `## 한눈에` (null when the block is absent). */
+export function glance(daily: string): Glance | null {
+  const lines = [...section(daily, 'AT A GLANCE'), ...section(daily, '한눈에')]
+  if (!lines.length) return null
+  const out: Glance = { runs: [], areas: new Map(), partner: [], lines }
+  for (const line of lines) {
+    const colon = line.indexOf(': ')
+    if (colon < 0) continue
+    const head = line.slice(0, colon).trim()
+    const body = line.slice(colon + 2)
+    if (/^(month by month|달마다)(?=\s|$)/.test(head)) {
+      for (const part of body.split(' · ')) {
+        const m = new RegExp(`^(\\S+) (${D})( \\((?:now|지금)\\))?$`).exec(part.trim())
+        if (m) out.runs.push({ tone: m[1], start: m[2], now: !!m[3] })
+      }
+    } else if (/^(partner signs|배우자 별)$/.test(head)) {
+      out.partner = body
+        .split(', ')
+        .map(glanceItem)
+        .filter((x): x is GlanceItem => !!x)
+    } else {
+      const byMark: Partial<Record<string, GlanceItem[]>> = {}
+      for (const part of body.split(' · ')) {
+        const sp = part.indexOf(' ')
+        const mark = GLANCE_MARKS.get(part.slice(0, sp))
+        if (!mark) continue
+        byMark[mark] = part
+          .slice(sp + 1)
+          .split(', ')
+          .map(glanceItem)
+          .filter((x): x is GlanceItem => !!x)
+      }
+      out.areas.set(head, byMark)
+    }
+  }
+  return out
 }
 
 /** `<alt> if born before HH:MM` / `<alt> if born HH:MM or later` (time-unknown pillar note). */

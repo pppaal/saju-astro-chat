@@ -33,7 +33,13 @@ import {
 } from '@/lib/destiny/natalMoonRange'
 import { DAEUN_SPAN_YEARS, DAEUN_TROPICAL_YEAR_DAYS } from '@/lib/saju/daeunAge'
 import { lunarToSolar } from '@/lib/saju/lunarDate'
-import { formatLuckJudgment, judgeLuckRelations } from '@/lib/destiny/monthJudgment'
+import {
+  formatAtAGlance,
+  formatLuckJudgment,
+  isPartnerSign,
+  judgeLuckRelations,
+  type GlanceRow,
+} from '@/lib/destiny/monthJudgment'
 import { resolveBirthInstant } from '@/lib/datetime/resolveBirthInstant'
 import { collectAstroFacts } from '@/lib/destiny/astroFacts'
 import { getShinsalHits, getTwelveStagesForPillars, toSajuPillarsLike } from '@/lib/saju/shinsal'
@@ -339,8 +345,13 @@ function buildIljinWindowBlock(
       voidBranches: natal.voidBranches,
     })
     const tail = formatRelationTokens(rels, locale, natal.includeHour)
+    // 그날의 엔진 판정(달 줄과 같은 monthJudgment) — '가장 좋은 날'을 모델이 관계를 저울질해 고르지
+    // 않게(chat10: 일주에 해가 두 개 걸린 날을 '가장 좋은 날'로 골랐다). 이유는 오늘·내일 줄에만
+    // ('오늘 어때?'의 구체적인 두세 가지) — 나머지 날은 판정과 공망 꼬리만(이유는 뒤 관계에 그대로).
+    const judged = judgeLuckRelations(rels, locale)
+    const verdict = formatLuckJudgment(tags.length ? judged : { ...judged, reasons: [] }, locale)
     lines.push(
-      `${dateLabel} ${wday}${tag} ${found.heavenlyStem}${found.earthlyBranch} (${sib(found.sibsin?.cheon)}/${sib(found.sibsin?.ji)})${tail.length ? ` · ${tail.join(' · ')}` : ''}`
+      `${dateLabel} ${wday}${tag} ${found.heavenlyStem}${found.earthlyBranch} (${sib(found.sibsin?.cheon)}/${sib(found.sibsin?.ji)}) ${verdict}${tail.length ? ` · ${tail.join(' · ')}` : ''}`
     )
   }
   if (!lines.length) return ''
@@ -351,8 +362,8 @@ function buildIljinWindowBlock(
   const pillarsKo = natal.includeHour ? '년/월/일/시' : '년/월/일'
   const pillarsEn = natal.includeHour ? 'year/month/day/hour' : 'year/month/day'
   const header = L(
-    `## 일진 ${lines.length}일 (일주(십신: 본인 일간 ${dmName} 기준) · 원국 ${pillarsKo} 관계)`,
-    `## DAILY (${lines.length} days · day pillar (ten-gods rel. to day master ${dmName}) · relations to natal ${pillarsEn})`
+    `## 일진 ${lines.length}일 (일주(십신: 본인 일간 ${dmName} 기준) [엔진 판정] · 원국 ${pillarsKo} 관계)`,
+    `## DAILY (${lines.length} days · day pillar (ten-gods rel. to day master ${dmName}) [engine verdict] · relations to natal ${pillarsEn})`
   )
   return `${header}\n${lines.join('\n')}`
 }
@@ -515,7 +526,7 @@ function buildInstructions(
     if (sources.saju) {
       lines.push(
         `- ten gods: each (X/Y) after a pillar in ## TIMING, ## MONTHS AHEAD and the daily rows is the stem/branch ten god relative to the day master ${dayMasterName ?? '?'}.`,
-        "- [supportive/mixed/pressing/steady: reasons] = the engine's verdict on that year or month from its relations to the birth chart (a clash or break on the day pillar makes it pressing); use it instead of re-weighing the raw relations after it."
+        "- [supportive/mixed/pressing/steady: reasons] = the engine's verdict on that year, month or day from its relations to the birth chart (a clash or break on the day pillar makes it pressing); use it instead of re-weighing the raw relations after it. ## AT A GLANCE regroups the same verdicts: runs of months, each part of life, partner signs."
       )
     }
     return lines.join('\n')
@@ -537,7 +548,7 @@ function buildInstructions(
   if (sources.saju) {
     lines.push(
       `- 십성: ## 타이밍·## 향후 월운·일진 줄에서 간지 뒤 (X/Y)는 일간 ${dayMasterName ?? '?'} 기준 천간/지지 십성.`,
-      '- [순함/섞임/버거움/잔잔함: 이유] = 그 해·달이 원국과 맺는 관계로 엔진이 내린 판정(일주에 충·파가 걸리면 버거움). 뒤의 날것 관계를 다시 저울질하지 말고 이 판정을 쓴다.'
+      '- [순함/섞임/버거움/잔잔함: 이유] = 그 해·달·날이 원국과 맺는 관계로 엔진이 내린 판정(일주에 충·파가 걸리면 버거움). 뒤의 날것 관계를 다시 저울질하지 말고 이 판정을 쓴다. ## 한눈에는 같은 판정을 달 구간·삶의 영역·배우자 별로 다시 묶은 것.'
     )
   }
   return lines.join('\n')
@@ -1558,12 +1569,22 @@ function buildSajuSection(
   // 다음 세운 줄이 본명 관계를 실은 간지 — ## MONTHS AHEAD 의 같은 간지 줄은 그 줄을 가리킨다(R8).
   let nextAnnualGz = ''
   let nextAnnualStart = ''
+  // ## AT A GLANCE 의 해 항목 — 지금 세운과 다음 세운(간지·사주 해).
+  const glanceYears: Array<{ year: number; stem: string; branch: string; start: string }> = []
   if (current?.seun) {
     const wp = windowPair(current.seun, (r) => yearWindows(r, tz))
     const n = wp?.next
+    if (wp)
+      glanceYears.push({
+        year: period.year.sajuYear,
+        stem: current.seun.stem,
+        branch: current.seun.branch,
+        start: wp.w.startDate,
+      })
     if (n) {
       nextAnnualGz = `${n.stem}${n.branch}`
       nextAnnualStart = n.startDate
+      glanceYears.push({ year: n.sajuYear, stem: n.stem, branch: n.branch, start: n.startDate })
     }
     const nextAnnual = n
       ? L(
@@ -1728,7 +1749,8 @@ function buildSajuSection(
   // ## 향후 월운(D8, 첫 줄 = 다음 월운 D5) — 다음 달부터 오늘+365일 안에 시작하는 월주마다 한 줄:
   // 시작일(節 순간의 출생 tz 날짜) · 십성 · 본명 관계 토큰(공망이면 void). 이번 달은 TIMING 의
   // 월운 줄과 cross 에만(R8).
-  const monthRows = monthTimelineWindows(todayIso, tz, 365)
+  const timelineWindows = monthTimelineWindows(todayIso, tz, 365)
+  const monthRows = timelineWindows
     .filter((w) => !w.isCurrent && w.startDate > todayIso)
     .map((w) => {
       const gz = `${w.stem}${w.branch}`
@@ -1751,6 +1773,37 @@ function buildSajuSection(
     })
   const pillarsEn = includeHour ? 'year/month/day/hour' : 'year/month/day'
   const pillarsKo = includeHour ? '년/월/일/시' : '년/월/일'
+  // ## AT A GLANCE — 위 판정을 엔진이 달 구간·영역·배우자 별로 다시 묶는다(monthJudgment). 지금 세운은
+  // 다음 세운까지 90일 넘게 남았을 때만(12월에 끝나 가는 해를 '올해'로 읽지 않게).
+  const relsOf = (stem: string, branch: string) =>
+    monthRelations(natalSB, { stem, branch }, { includeHour, voidBranches })
+  const daysUntil = (ymd: string) =>
+    (Date.parse(`${ymd}T00:00:00Z`) - Date.parse(`${todayIso}T00:00:00Z`)) / 86_400_000
+  const nextYearStart = glanceYears[1]?.start
+  const glanceRows: GlanceRow[] = [
+    ...glanceYears
+      .filter((_, i) => i > 0 || !nextYearStart || daysUntil(nextYearStart) > 90)
+      .map(
+        (y): GlanceRow => ({
+          kind: 'year',
+          year: y.year,
+          rels: relsOf(y.stem, y.branch),
+          partner: isPartnerSign(day, y.stem, y.branch, birth.gender),
+        })
+      ),
+    ...timelineWindows
+      .filter((w) => w.isCurrent || w.startDate > todayIso)
+      .map(
+        (w): GlanceRow => ({
+          kind: 'month',
+          start: w.startDate,
+          current: w.isCurrent,
+          rels: relsOf(w.stem, w.branch),
+          partner: isPartnerSign(day, w.stem, w.branch, birth.gender),
+        })
+      ),
+  ]
+  const glance = monthRows.length ? formatAtAGlance(glanceRows, locale) : []
   const monthsAhead = monthRows.length
     ? [
         L(
@@ -1758,6 +1811,16 @@ function buildSajuSection(
           `## MONTHS AHEAD (solar-term start date, month pillar (ten-gods rel. to day master ${day}): [engine verdict: strongest reasons] relations to natal ${pillarsEn})`
         ),
         ...monthRows,
+        ...(glance.length
+          ? [
+              '',
+              L(
+                '## 한눈에 (위 해·달 판정을 엔진이 다시 묶음; 날짜마다 그 달 전체)',
+                '## AT A GLANCE (the verdicts above, regrouped by the engine; each date opens a whole month)'
+              ),
+              ...glance,
+            ]
+          : []),
       ].join('\n')
     : ''
 

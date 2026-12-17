@@ -13,12 +13,15 @@
  *      the engine's own year/month judgment tails `[pressing: a jolt in …]` (V2: the engine
  *      grades the relations in code so the model does not have to). Those tails are checked
  *      instead: every MONTHS AHEAD row carries one, and a clash or break on the day pillar
- *      always reads `pressing`.
+ *      always reads `pressing`. `## AT A GLANCE` (chat10) is the same verdicts regrouped by the
+ *      engine, so it is checked against the month rows instead: each month falls in a run of its
+ *      own tone, `weak for new starts` sits on exactly the void months, and partner signs are the
+ *      months whose ten gods hold the partner star. DAILY rows carry a day verdict too.
  *  X5  the counselor request the routes send: model, no sampling params, effort inside
  *      output_config, `thinking: {type: 'between_tools'}`, last message from the user, the
  *      cached stable block byte-identical across turns and across two days; thinking deltas
  *      never reach the user text.
- *  X6  token budget (ctx-raw/tok.py formula) of system + stable + daily (destiny <= 6100 per
+ *  X6  token budget (ctx-raw/tok.py formula) of system + stable + daily (destiny <= 8500 per
  *      case) and system + cached pair block + first turn (compat <= 7000 per pair).
  *  X7  masking: C (time unknown) prints no ASC/MC/house/hour tokens and no Moon degree
  *      without `~`; B3 (city unknown) prints no houses, angles, Profection or ZR.
@@ -152,7 +155,10 @@ run('X2-X4 destiny: full dates, no duplicates, no verdict words', () => {
 
       it('X4: no verdict words in the data rows (the engine verdict tails aside)', async () => {
         const { ctx } = await destiny(id)
+        // AT A GLANCE is the engine's own regrouped verdicts (checked by the next test)
+        const glance = new Set(P.glance(ctx.dailyContext)?.lines.map((l) => l.trim()) ?? [])
         const hits = dataLines(`${ctx.stableContext}\n${ctx.dailyContext}`)
+          .filter((l) => !glance.has(l.trim()))
           .map((l) => [l, VERDICT_R7.exec(stripTechnical(P.stripVerdict(l)))?.[0]] as const)
           .filter(([, w]) => w)
           .map(([l, w]) => `${w}: ${l.trim()}`)
@@ -178,6 +184,61 @@ run('X2-X4 destiny: full dates, no duplicates, no verdict words', () => {
         const yin = d.monthsAhead.filter((r) => r.pillar[1] === '寅')
         expect(yin.map((r) => r.ipchun)).toEqual(yin.map(() => true))
         expect(d.monthsAhead.filter((r) => r.ipchun).length).toBe(yin.length)
+        // every DAILY row carries the day verdict; reasons only on the today/tomorrow rows
+        expect(d.daily.length).toBeGreaterThan(0)
+        for (const r of d.daily) {
+          expect(r.verdict, r.raw).not.toBeNull()
+          if (!r.today && !r.tomorrow)
+            expect(r.verdict!.reasons ?? 'weak for new starts', r.raw).toBe('weak for new starts')
+        }
+      })
+
+      it('X4: AT A GLANCE regroups the month verdicts (runs, void tails, partner signs)', async () => {
+        const { ctx, d, body } = await destiny(id)
+        const g = P.glance(ctx.dailyContext)
+        expect(g, 'AT A GLANCE block').not.toBeNull()
+        const months = [
+          {
+            ymd: d.monthly!.from,
+            tenGods: /\(([^)]*)\)/.exec(d.monthly!.raw)?.[1] ?? '',
+            v: P.verdictOf(d.monthly!.raw),
+          },
+          ...d.monthsAhead.map((r) => ({ ymd: r.ymd, tenGods: r.tenGods ?? '', v: r.verdict })),
+        ]
+        // runs: in order, alternating tones, each starting on a printed month, the first one now
+        const runs = g!.runs
+        expect(runs[0], g!.lines[0]).toMatchObject({ start: d.monthly!.from, now: true })
+        runs.slice(1).forEach((r, i) => expect(r.tone, g!.lines[0]).not.toBe(runs[i].tone))
+        for (const r of runs)
+          expect(
+            months.map((m) => m.ymd),
+            r.start
+          ).toContain(r.start)
+        for (const m of months) {
+          const run = runs.filter((r) => r.start <= m.ymd).pop()!
+          expect(run.tone, `${m.ymd} in ${g!.lines[0]}`).toBe(m.v!.tone)
+        }
+        // weak for new starts: exactly the void months, on the warmth/mixed columns and partner signs
+        const weak = new Set(
+          months.filter((m) => /weak for new starts/.test(m.v!.reasons ?? '')).map((m) => m.ymd)
+        )
+        const monthItems = (xs: P.GlanceItem[] = []) => xs.filter((x) => /^\d/.test(x.key))
+        for (const [area, byMark] of g!.areas) {
+          for (const it of monthItems(byMark.friction))
+            expect(it.weak, `${area} ${it.key}`).toBe(false)
+          for (const mark of ['mixed', 'warmth'])
+            for (const it of monthItems(byMark[mark]))
+              expect(it.weak, `${area} ${mark} ${it.key}`).toBe(weak.has(it.key))
+        }
+        for (const it of monthItems(g!.partner)) expect(it.weak, it.key).toBe(weak.has(it.key))
+        // partner signs: the months whose stem or branch ten god is the partner star
+        const star =
+          body.gender === 'female'
+            ? /\b(Direct Officer|Seven Killings)\b/
+            : /\b(Direct|Indirect) Wealth\b/
+        expect(monthItems(g!.partner).map((x) => x.key)).toEqual(
+          months.filter((m) => star.test(m.tenGods)).map((m) => m.ymd)
+        )
       })
     })
   }
@@ -439,8 +500,15 @@ runCompat('X5 compat: the Sonnet 5.5 request and the cached pair block', () => {
  * year" is checked like "the best"; the examples' own pictures and phrases are marked as taken.
  * The both-sources EN system prompt went from ≈4250 to ≈4520 tokens (D_seoul_late_zi 7899 → 8169,
  * A 7971, B3 7851, C 7772). Context rows are unchanged and the system block is prompt-cached.
+ * 8200 → 8500: the second blind round on the V2 prompt (chat10). The V2 prompt had brought the
+ * cases down to A 7770, B3 7649, C 7487, D 7944; the judges then found the model merging months
+ * with different verdicts, easing a hard stretch where one signal let up, picking void months to
+ * start something and a harm day as "the best day". The engine now does that grouping itself:
+ * `## AT A GLANCE` (runs of months by verdict, each part of life, partner signs, void tails,
+ * ≈250–370 tokens) and a verdict on every DAILY row (reasons on today/tomorrow only, ≈80), plus
+ * ≈110 tokens of prompt lines that point at them (A 8253, B3 8180, C 7943, D_seoul_late_zi 8441).
  */
-const DESTINY_BUDGET = 8200
+const DESTINY_BUDGET = 8500
 run(`X6 destiny token budget (system + stable + daily) <= ${DESTINY_BUDGET}`, () => {
   for (const id of DESTINY_IDS) {
     it(id, async () => {

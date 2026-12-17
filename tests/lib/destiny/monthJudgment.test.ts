@@ -4,7 +4,14 @@
  * A/B: 일주를 충하는 해에 '관계가 풀린다'고 답했다 → 일주 충·파는 다른 합이 있어도 버거움.
  */
 import { describe, it, expect } from 'vitest'
-import { formatLuckJudgment, judgeLuckRelations } from '@/lib/destiny/monthJudgment'
+import {
+  areaTouches,
+  formatAtAGlance,
+  formatLuckJudgment,
+  isPartnerSign,
+  judgeLuckRelations,
+  type GlanceRow,
+} from '@/lib/destiny/monthJudgment'
 import type { LuckRelation } from '@/lib/saju/currentUnse'
 
 type Kind = LuckRelation['kind']
@@ -127,5 +134,113 @@ describe('judgeLuckRelations — reasons', () => {
     ].map((r) => tail(r))
     for (const t of all)
       expect(t).not.toMatch(/\b(good|bad|lucky|unlucky|favou?rable|score|grade|auspicious)\b/i)
+  })
+})
+
+// chat10 2차 블라인드: 모델이 달 판정을 스스로 묶다 틀렸다(판정이 다른 달을 한 구간으로, 공망 달에 새
+// 출발, 배우자 별 달 누락). 엔진이 같은 판정을 구간·영역·배우자 별로 미리 묶는다(## AT A GLANCE).
+describe('areaTouches — each part of life, all relations (no two-reason cap)', () => {
+  it('weighs friction against pull per area; a trine counts once per area; light = one weight-1 tie', () => {
+    const t = areaTouches([
+      rel('지지충', 'day'),
+      rel('지지육합', 'day'),
+      rel('지지해', 'month'),
+      rel('지지삼합', 'month'),
+      rel('지지삼합', 'month'),
+      rel('반합', 'year'),
+      rel('원진', 'hour'),
+      rel('공망', 'day'),
+    ])
+    expect(t).toEqual({
+      people: { mark: 'mixed', light: false },
+      work: { mark: 'mixed', light: false },
+      home: { mark: 'warmth', light: true },
+      making: { mark: 'friction', light: true },
+    })
+    // 한쪽이 2 이상 앞서면 그쪽; 천간 관계의 일주는 '나'
+    expect(areaTouches([rel('지지충', 'month'), rel('반합', 'month')]).work).toEqual({
+      mark: 'friction',
+      light: false,
+    })
+    expect(areaTouches([rel('천간합', 'day')])).toEqual({ you: { mark: 'warmth', light: false } })
+    expect(areaTouches([rel('공망', 'day')])).toEqual({})
+  })
+})
+
+describe('isPartnerSign — officer stars for a woman, wealth stars for a man (stem or branch main qi)', () => {
+  it('reads the stem and the branch main qi; no gender, no sign', () => {
+    expect(isPartnerSign('庚', '丁', '未', 'female')).toBe(true) // 丁 = Direct Officer
+    expect(isPartnerSign('庚', '甲', '巳', 'female')).toBe(true) // 巳 main qi 丙 = Seven Killings
+    expect(isPartnerSign('庚', '甲', '寅', 'female')).toBe(false)
+    expect(isPartnerSign('癸', '甲', '巳', 'male')).toBe(true) // 巳 main qi 丙 = Direct Wealth
+    expect(isPartnerSign('癸', '戊', '申', 'male')).toBe(false) // 戊癸 combine is not a partner star
+    expect(isPartnerSign('庚', '丁', '未', null)).toBe(false)
+  })
+})
+
+describe('formatAtAGlance — runs of months, each part of life, partner signs', () => {
+  const rows: GlanceRow[] = [
+    { kind: 'year', year: 2027, rels: [rel('지지육합', 'day'), rel('공망', 'day')], partner: true },
+    {
+      kind: 'month',
+      start: '2026-12-07',
+      current: true,
+      rels: [rel('지지충', 'day'), rel('천간합', 'month')],
+      partner: false,
+    },
+    {
+      kind: 'month',
+      start: '2027-01-05',
+      current: false,
+      rels: [rel('지지파', 'day')],
+      partner: false,
+    },
+    {
+      kind: 'month',
+      start: '2027-02-04',
+      current: false,
+      rels: [rel('지지육합', 'month'), rel('원진', 'year')],
+      partner: true,
+    },
+    {
+      kind: 'month',
+      start: '2027-03-06',
+      current: false,
+      rels: [rel('반합', 'day'), rel('공망', 'day')],
+      partner: true,
+    },
+    { kind: 'month', start: '2027-04-05', current: false, rels: [], partner: false },
+  ]
+
+  it('EN: a run joins only months of one verdict; the void tail sits on warmth and partner items', () => {
+    expect(formatAtAGlance(rows, 'en')).toEqual([
+      'month by month (each from its date to the next): pressing 2026-12-07 (now) · mixed 2027-02-04 · supportive 2027-03-06 · steady 2027-04-05',
+      'love and people: friction 2026-12-07, 2027-01-05 · warmth year 2027 (weak for new starts), 2027-03-06 (light; weak for new starts)',
+      'work: warmth 2026-12-07, 2027-02-04',
+      'home and family: friction 2027-02-04 (light)',
+      'partner signs: year 2027 (weak for new starts), 2027-02-04, 2027-03-06 (weak for new starts)',
+    ])
+  })
+
+  it('KO: the same lines under the KO words', () => {
+    expect(formatAtAGlance(rows, 'ko')).toEqual([
+      '달마다 (각 날짜부터 다음 날짜 전까지): 버거움 2026-12-07 (지금) · 섞임 2027-02-04 · 순함 2027-03-06 · 잔잔함 2027-04-05',
+      '사랑과 사람: 마찰 2026-12-07, 2027-01-05 · 온기 2027년 전체 (새로 시작하기엔 약함), 2027-03-06 (약하게; 새로 시작하기엔 약함)',
+      '일: 온기 2026-12-07, 2027-02-04',
+      '집과 가족: 마찰 2027-02-04 (약하게)',
+      '배우자 별: 2027년 전체 (새로 시작하기엔 약함), 2027-02-04, 2027-03-06 (새로 시작하기엔 약함)',
+    ])
+  })
+
+  it('no months, no block; a friction item never carries the void tail', () => {
+    expect(formatAtAGlance(rows.slice(0, 1), 'en')).toEqual([])
+    const voidClash: GlanceRow = {
+      kind: 'month',
+      start: '2027-05-06',
+      current: false,
+      rels: [rel('지지충', 'day'), rel('공망', 'day')],
+      partner: false,
+    }
+    expect(formatAtAGlance([voidClash], 'en')).toContain('love and people: friction 2027-05-06')
   })
 })

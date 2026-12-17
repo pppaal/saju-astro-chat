@@ -49,10 +49,13 @@ describe('LEGEND names what the data carries, with no sample cycles', () => {
       '- ten gods: each (X/Y) after a pillar in ## TIMING, ## MONTHS AHEAD and the daily rows is the stem/branch ten god relative to the day master 庚.'
     )
     expect(legend).toContain(
-      "- [supportive/mixed/pressing/steady: reasons] = the engine's verdict on that year or month"
+      "- [supportive/mixed/pressing/steady: reasons] = the engine's verdict on that year, month or day"
+    )
+    expect(legend).toContain(
+      '## AT A GLANCE regroups the same verdicts: runs of months, each part of life, partner signs.'
     )
     // 범례가 부르는 라벨은 데이터에 그대로 있다.
-    for (const label of ['## TIMING', '\ndaeun: ', '## MONTHS AHEAD'])
+    for (const label of ['## TIMING', '\ndaeun: ', '## MONTHS AHEAD', '## AT A GLANCE'])
       expect(daily).toContain(label)
   })
 
@@ -65,9 +68,11 @@ describe('LEGEND names what the data carries, with no sample cycles', () => {
       '- 십성: ## 타이밍·## 향후 월운·일진 줄에서 간지 뒤 (X/Y)는 일간 庚 기준'
     )
     expect(legend).toContain(
-      '- [순함/섞임/버거움/잔잔함: 이유] = 그 해·달이 원국과 맺는 관계로 엔진이 내린 판정'
+      '- [순함/섞임/버거움/잔잔함: 이유] = 그 해·달·날이 원국과 맺는 관계로 엔진이 내린 판정'
     )
-    for (const label of ['## 타이밍', '\n대운: ', '## 향후 월운']) expect(daily).toContain(label)
+    expect(legend).toContain('## 한눈에는 같은 판정을 달 구간·삶의 영역·배우자 별로 다시 묶은 것.')
+    for (const label of ['## 타이밍', '\n대운: ', '## 향후 월운', '## 한눈에'])
+      expect(daily).toContain(label)
   })
 
   it('astro-only: no saju legend lines', async () => {

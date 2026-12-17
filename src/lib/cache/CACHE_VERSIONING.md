@@ -61,6 +61,10 @@ one computed at cache time.
 | v21     | Time-unknown flag line is source-aware: astrology-only says `ASC, MC and houses are masked; points marked ~ move over the birth day` (no hour pillar / iljin), saju-only drops `ASC, MC and houses`. Both-sources wording unchanged. `v20` skipped (see below).                                                                                                                                                                              |
 | v22     | V2 data: engine verdict tails `[supportive/mixed/pressing/steady: reasons]` on the year and month rows (a clash or break on the day pillar makes it pressing); a `saju year turns at Ipchun` line (not Lunar New Year); daeun turns dated from the unrounded start (`from around`); an astrology `today's sky` line; a late-December "this year" tail on `# Today`; no sample cycles in the LEGEND.                                          |
 
+`v22` also carries, in the same unreleased version (one bump per release), verdict tails on the
+DAILY rows (reasons on the viewer's today/tomorrow rows only) and a `## AT A GLANCE` block (runs of
+month verdicts, months by part of life, partner-sign months).
+
 The first deploy of a new `vN` is a one-time cold-cache spike (every stable entry rebuilds once).
 
 `v18` is skipped on purpose: the unmerged branch `claude/counselor-quality-3` uses `v18` for a
