@@ -10,6 +10,10 @@ coverage/
 
 # Generated files
 prisma/migrations/
+# ink card data tables (scripts/social/build-ink-tables.py · build-ink-font-data.mjs)
+src/lib/social/cardDesign/ink/widths.ts
+src/lib/social/cardDesign/ink/art/tarotGlyphs.ts
+src/lib/social/cardDesign/ink/fonts/fontData.ts
 package-lock.json
 pnpm-lock.yaml
 
