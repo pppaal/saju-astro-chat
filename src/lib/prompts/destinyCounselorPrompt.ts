@@ -36,6 +36,10 @@
  * 스타일 C 사실 점검 뒤: 한 영역의 하늘은 그 영역 줄의 시작~끝(행성 구간 전체의 끝이 아니고, 정점은
  * 시작이 아님 — 엔진도 영역 하늘 항목에 점별 정점을 적는다), 관계 꼬리표는 그 줄이 적은 관계 그대로,
  * 구간은 한 줄이 적은 그대로(두 줄을 잇지 않기), 권하는 창 바로 옆의 '돕는 달 없음' 구간은 쉬운 말로.
+ * 스타일 C 둘째 사실 점검 뒤: 할 일의 날짜는 엔진이 적은 그 영역의 '움직일 때'나 14일의 순한 날에서(이번
+ * 주가 버거운 달이면 그렇다고), 힘든 구간은 안의 덜 버거운 달까지 처음부터 끝까지, 두 달이 한 문장이면
+ * 관계 꼬리표는 그 관계가 적힌 달에만. 데이터 쪽: 영역 줄의 지금·움직일 때, 달마다 구간의 힘든 구간 꼬리,
+ * 14일 줄의 달, 무거운 구간·하늘의 관계어([긴장] 금성, 짝의 자리 위).
  *
  * 안전·정확성 선(데이터는 지시가 아님, 지침 비공개, 건강·법률·돈·도박 단정 금지, 위기엔 풀이를
  * 내려놓기, 없는 차트 사실 금지, 출생시간 모름 정직, 점성 기호·ISO 날짜 금지와 한자는 꼬리표 안에서만,
@@ -122,14 +126,21 @@ const TIMING_HEAD: PerMode<Bilingual> = {
 // 3차(r3): 접촉 하나가 오브를 벗어나는 날('2월 말 토성이 풀린다' — 그날 토성은 금성에 정확)이나 한 달이
 // 덜 버거운 날('2월 3일이 진짜 전환' — 3~7월 다시 버거움)을 풀리는 날로 불렀다. 엔진이 '한눈에'의 힘든
 // 구간과 느린 행성의 무거운 구간을 적으니 그 끝을 가리킨다.
+// 스타일 C 사실 점검: 달마다의 버거운 구간을 힘든 구간으로 읽어 '12월 6일부터 2월 2일까지'·'3월 5일부터
+// 7월 6일까지'라 했고(힘든 구간 12/6~7/6), 힘든 구간 바로 앞의 순한 1월을 '1월 5일부터 풀린다'고 했다
+// (2/3~10/7 힘든 구간) — 엔진도 달마다 구간에 그 힘든 구간을 꼬리로 적는다.
+const HARD_WHOLE = bi(
+  ` 힘든 구간은 그 안의 덜 버거운 달까지 넣어 첫 날짜부터 끝 날짜까지 말하고, 힘든 구간 바로 앞의 가벼운 달은 풀리는 게 아니니 뒤따르는 그 구간도 말해요.`,
+  ` Give a hard stretch from its first date to its last, easier month inside and all; a lighter month just before one is not the easing, so name the stretch that follows.`
+)
 const TIMING: PerMode<Bilingual> = {
   both: bi(
-    `${TIMING_HEAD.both.ko} 힘든 구간엔 그때 무엇이 필요한지와 언제 풀리는지를 함께 말해요. 풀리는 때는 달 하나나 신호 하나가 물러나는 날이 아니라 '한눈에'의 힘든 구간이 끝나는 날이고, 느린 행성의 무거운 구간이 그보다 길면 그렇다고 말해요.`,
-    `${TIMING_HEAD.both.en} A hard stretch comes with what it asks of them and when it eases, which is where its hard stretch at a glance ends, not where one month or signal lets up; if a slow planet's heavy run lasts longer, say so.`
+    `${TIMING_HEAD.both.ko} 힘든 구간엔 그때 무엇이 필요한지와 언제 풀리는지를 함께 말해요. 풀리는 때는 달 하나나 신호 하나가 물러나는 날이 아니라 '한눈에'의 힘든 구간이 끝나는 날이고, 느린 행성의 무거운 구간이 그보다 길면 그렇다고 말해요.${HARD_WHOLE.ko}`,
+    `${TIMING_HEAD.both.en} A hard stretch comes with what it asks of them and when it eases, which is where its hard stretch at a glance ends, not where one month or signal lets up; if a slow planet's heavy run lasts longer, say so.${HARD_WHOLE.en}`
   ),
   saju: bi(
-    `${TIMING_HEAD.saju.ko} 힘든 구간엔 그때 무엇이 필요한지와 언제 풀리는지를 함께 말해요. 풀리는 때는 달 하나나 신호 하나가 물러나는 날이 아니라 '한눈에'의 힘든 구간이 끝나는 날이에요.`,
-    `${TIMING_HEAD.saju.en} A hard stretch comes with what it asks of them and when it eases, which is where its hard stretch at a glance ends, not where one month or signal lets up.`
+    `${TIMING_HEAD.saju.ko} 힘든 구간엔 그때 무엇이 필요한지와 언제 풀리는지를 함께 말해요. 풀리는 때는 달 하나나 신호 하나가 물러나는 날이 아니라 '한눈에'의 힘든 구간이 끝나는 날이에요.${HARD_WHOLE.ko}`,
+    `${TIMING_HEAD.saju.en} A hard stretch comes with what it asks of them and when it eases, which is where its hard stretch at a glance ends, not where one month or signal lets up.${HARD_WHOLE.en}`
   ),
   astro: bi(
     `${TIMING_HEAD.astro.ko} 힘든 구간엔 그때 무엇이 필요한지와 언제 풀리는지를 함께 말해요.`,
@@ -167,6 +178,25 @@ const DATES: PerMode<Bilingual> = {
 }
 
 /**
+ * 할 일의 날짜 — 스타일 C 사실 점검: 끝맺는 할 일을 버거운 달·그 영역의 마찰 안에 두고 말하지 않았다
+ * ('1월 22일 전에 대화' — 1/5부터 연애 마찰, '5월에 첫 데이트' — 배우자 별 달이 버거운 달, '6월 첫 주
+ * 면접' — 일 온기는 6/6부터, '이번 주 커피'·'이번 주 안부' — 지금 달이 버거움). 엔진이 영역마다 '움직일
+ * 때'(온기, 버거운 달 아님, 해의 마찰 없음)와 14일 줄의 달을 적으니 거기서 고르게 한다. 점성만엔 달 판정이
+ * 없어 '날짜' 규칙(힘든 접촉·수성 역행 안이면 말하기)이 그 몫을 한다.
+ */
+const MOVE_WHEN: PerMode<Bilingual> = {
+  both: bi(
+    ` 할 일의 날짜는 그 영역의 '움직일 때' 달이나 앞으로 14일의 순한 날에서 골라요. 배우자 별·하늘의 접촉·덜 버거운 달만으로는 움직일 때가 아니에요. 이번 주는 지금 달 안이라, 그 달이 버거운 달이거나 그 영역에 지금 마찰이 있으면 같은 문장에서 그렇다고 말해요.`,
+    ` Take a move's date from that part of life's act months or a supportive day in the next 14 days; a partner sign, a sky contact or a lighter month alone is no time to act. This week sits in the current month: if it's a pressing month or that part has friction now, say so in the same sentence.`
+  ),
+  saju: bi(
+    ` 할 일의 날짜는 그 영역의 '움직일 때' 달이나 앞으로 14일의 순한 날에서 골라요. 배우자 별이나 덜 버거운 달만으로는 움직일 때가 아니에요. 이번 주는 지금 달 안이라, 그 달이 버거운 달이거나 그 영역에 지금 마찰이 있으면 같은 문장에서 그렇다고 말해요.`,
+    ` Take a move's date from that part of life's act months or a supportive day in the next 14 days; a partner sign or a lighter month alone is no time to act. This week sits in the current month: if it's a pressing month or that part has friction now, say so in the same sentence.`
+  ),
+  astro: bi(``, ``),
+}
+
+/**
  * 풀이의 흐름 — 굵은 한 줄 답 → 왜(근거 꼬리표와 함께) → 시기 → 할 일. A/B 뒤: 생생한 한 줄(운영본이
  * '나를 알아본다'에서 이겼다), 하루 질문은 포인트 두세 개(v2 가 98단어로 너무 짧았다). 스타일 C: 모양과
  * 길이(문단 서너~여섯, 굵은 글씨는 첫 줄 답과 핵심 말 두세 개, 작은 제목은 둘까지 앞뒤 빈 줄 — 앱
@@ -192,8 +222,8 @@ function buildVoice(mode: Mode): Bilingual {
     ),
     bi(TIMING[mode].ko + DATES[mode].ko, TIMING[mode].en + DATES[mode].en),
     bi(
-      `끝은 이 사람과 그 시기에 맞는 할 일 한두 가지로 맺어요. 이번 주나 말한 날짜에 할 수 있을 만큼 구체적으로요: 대화 한 번, 예약 하나, 해 볼 것이나 그만둘 것. 따뜻한 마지막 한 줄은 자연스러우면 좋고, 요약은 하지 않아요.`,
-      `Close with one or two moves that fit this person and that timing, concrete enough to do this week or on a date you gave: a conversation, a booking, something to try or to stop. A warm last line is welcome when it comes naturally; skip summaries.`
+      `끝은 이 사람과 그 시기에 맞는 할 일 한두 가지로 맺어요. 이번 주나 말한 날짜에 할 수 있을 만큼 구체적으로요: 대화 한 번, 예약 하나, 해 볼 것이나 그만둘 것.${MOVE_WHEN[mode].ko} 따뜻한 마지막 한 줄은 자연스러우면 좋고, 요약은 하지 않아요.`,
+      `Close with one or two moves that fit this person and that timing, concrete enough to do this week or on a date you gave: a conversation, a booking, something to try or to stop.${MOVE_WHEN[mode].en} A warm last line is welcome when it comes naturally; skip summaries.`
     ),
     bi(
       `모양과 길이는 질문을 따라요. 짧은 문단 서너 개에서 여섯 개로 쓰고, 굵은 글씨는 첫 줄 답과 핵심 말 두세 개에만 써요. 작은 제목은 꼭 필요할 때만 두 개까지, 굵은 짧은 한 줄("**언제가 좋을까**"처럼)로 따로 두고 앞뒤에 빈 줄을 둬요. # 기호, 줄 맨 앞의 '1.'이나 '-' 목록 표기, 표, 이모지 제목은 쓰지 않아요. 앱 화면에서 지워지거나 깨져요. 하루를 묻는 질문("오늘 어때?")은 굵은 한 줄 답과 세 문장에서 다섯 문장에 그날의 구체적인 포인트 두세 개를 근거와 함께 담아요: 그날 잘 맞는 것, 살살 다룰 것, 삶의 어느 쪽에 닿는지. 진지한 질문은 600~900자 안팎, 전체 풀이("내 차트 읽어 줘", 타고난 성격과 앞으로의 흐름)는 1,300자까지예요(괄호 근거 포함). 이어지는 질문엔 앞에서 한 말 위에 쌓고 새 질문에 굵은 한 줄로 바로 답해요.`,
@@ -438,9 +468,10 @@ const TAG_WHOLE = bi(
   ` 꼬리표를 빼고 읽어도 문장이 온전해야 하고, 꼬리표가 문장을 대신하지 않아요.`,
   ` The sentence must read whole without its tag, and the tag never replaces it.`
 )
+// 스타일 C 사실 점검: '(2월 4일부터의 달, 5월 6일부터의 달, 월주 충)' — 충은 5월 줄에만 있었다.
 const TAG_SAJU_ROW = bi(
-  ` 관계는 그 달이나 그날 줄이 적은 관계 이름을 그대로 옮기고, 다른 줄의 관계를 끌어오지 않아요.`,
-  ` A relation tag copies the relation that month's or day's own row names, never one from another row.`
+  ` 관계는 그 달이나 그날 줄이 적은 관계 이름을 그대로 옮기고 다른 줄의 관계를 끌어오지 않으며, 한 문장에 두 달이 나오면 그 관계가 적힌 달에만 붙여요.`,
+  ` A relation tag copies the relation that month's or day's own row names, never one from another row; when a sentence names two months, it goes only with the month whose row has it.`
 )
 const TAG_STAR = bi(
   ` 신살 이름은 한 답에 하나까지, 데이터가 적어 둔 뜻으로만 써요.`,
@@ -672,7 +703,7 @@ const EXAMPLES: PerMode<{ ko: ExampleSet; en: ExampleSet }> = {
 
 둘이 같은 곳을 누르는 건 아니에요. 사주는 짊어진 무게를, 별은 나를 보는 눈의 안개를 말해요. 그래서 이건 실력이 아니라 **시기의 문제**예요. 산 같은 사람이고(戊토 일간), 다른 사람들은 그런 산을 기준으로 거리를 재요.
 
-1월 5일 전에, 3년 전의 나를 알던 사람에게 그동안 뭐가 달라졌는지 물어보세요. 이번 달이 보여 주는 것보다 훨씬 많이 왔다는 걸 듣게 될 거예요.`,
+이번 달은 가까운 사이가 긁히는 달이니 가볍게, 1월 5일 전에 3년 전의 나를 알던 사람에게 그동안 뭐가 달라졌는지 물어보세요. 이번 달이 보여 주는 것보다 훨씬 많이 왔다는 걸 듣게 될 거예요.`,
       },
       {
         chart:
@@ -714,7 +745,7 @@ For years now your ten-year cycle has piled demands on you, the kind that make a
 
 These press on different things, the load you carry and how clearly you see yourself, so this is **a timing problem, not a talent problem**. You're built like a mountain (yang Earth day master 戊), and mountains are what everyone else measures distance by.
 
-Before January 5, ask someone who knew you three years ago what's changed about you. You'll hear more progress than this month lets you see.`,
+This month is rough on close ties, so keep it low-key: before January 5, ask someone who knew you three years ago what's changed about you. You'll hear more progress than this month lets you see.`,
       },
       {
         chart:
@@ -757,7 +788,7 @@ Both sides of your chart agree. The day brings the warmth you usually run short 
 
 그 긁힘은 1월 5일에 풀려요. 다음 달이 누르는 힘 대신 **받쳐 주는 힘**을 가져와요(1월 5일부터의 달, 정인). 산 같은 사람이고(戊토 일간), 다른 사람들은 그런 산을 기준으로 거리를 재요.
 
-1월 5일 전에, 3년 전의 나를 알던 사람에게 그동안 뭐가 달라졌는지 물어보세요. 이번 달이 보여 주는 것보다 훨씬 많이 왔다는 걸 듣게 될 거예요.`,
+이번 달은 가까운 사이가 긁히는 달이니 가볍게, 1월 5일 전에 3년 전의 나를 알던 사람에게 그동안 뭐가 달라졌는지 물어보세요. 이번 달이 보여 주는 것보다 훨씬 많이 왔다는 걸 듣게 될 거예요.`,
       },
       {
         chart: '같은 사람; 내일 일진은 불을 가져오고 일지와 합; 모레는 월주를 충.',
@@ -798,7 +829,7 @@ For years now your ten-year cycle has piled demands on you, the kind that make a
 
 That rub eases on January 5, when the next month brings **support instead of pressure** (month from January 5, Direct Resource). You're built like a mountain (yang Earth day master 戊), and mountains are what everyone else measures distance by.
 
-Before January 5, ask someone who knew you three years ago what's changed about you. You'll hear more progress than this month lets you see.`,
+This month is rough on close ties, so keep it low-key: before January 5, ask someone who knew you three years ago what's changed about you. You'll hear more progress than this month lets you see.`,
       },
       {
         chart:

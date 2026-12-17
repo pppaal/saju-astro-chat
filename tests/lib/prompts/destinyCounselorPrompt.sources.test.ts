@@ -114,9 +114,13 @@ function sections(prompt: string, heads: string[]): string[] {
 // 시작과 끝(정점은 시작이 아님)·권하는 창 옆의 도움 없음 구간·관계는 그 줄 그대로(표본 사실 점검 넷),
 // 전체 풀이의 흐름, 그리고 꼬리표와 제목을 보여 주는 더 긴 예시(둘 다 +4479, 사주만 +3194, 점성만 +2803).
 // 주인이 본 스타일 C 원문(둘 다, EN)은 약 19150자였고, 이 판은 사실 점검 규칙과 예시 제목만큼 700자 남짓 크다.
+// 19900/16090/14440 → 아래: 스타일 C 두 번째 사실 점검이 찾은 오독만 고친 줄 — 힘든 구간은 첫 날부터 끝
+// 날까지 사이의 덜 버거운 달까지, 그 앞의 가벼운 달은 풀림이 아님; 할 일의 날짜는 그 영역의 움직일 때나
+// 다음 14일의 좋은 날에서, '이번 주'가 버거운 달이면 같은 문장에 말하기; 한 문장의 두 달 중 관계가 적힌
+// 달에만 그 관계(둘 다 +594, 사주만 +579, 점성만 0).
 const V2_EN_CHARS: Record<ModeName, number> = {
-  both: 19900,
-  'saju-only': 16090,
+  both: 20500,
+  'saju-only': 16650,
   'astro-only': 14440,
 }
 
@@ -498,8 +502,8 @@ describe('destiny counselor prompt (V2) — the A/B fixes', () => {
     // 관계 꼬리표는 그 달·그날 줄이 적은 관계 그대로(4월 줄이 辰卯 해인데 '일지 파'라 쓴 표본).
     const relation =
       lang === 'en'
-        ? "A relation tag copies the relation that month's or day's own row names, never one from another row."
-        : '관계는 그 달이나 그날 줄이 적은 관계 이름을 그대로 옮기고, 다른 줄의 관계를 끌어오지 않아요.'
+        ? "A relation tag copies the relation that month's or day's own row names, never one from another row; when a sentence names two months, it goes only with the month whose row has it."
+        : '관계는 그 달이나 그날 줄이 적은 관계 이름을 그대로 옮기고 다른 줄의 관계를 끌어오지 않으며, 한 문장에 두 달이 나오면 그 관계가 적힌 달에만 붙여요.'
     expect(both).toContain(relation)
     expect(saju).toContain(relation)
     expect(astro).toContain(

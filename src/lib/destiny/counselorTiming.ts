@@ -127,8 +127,8 @@ export interface CounselorAstroTiming {
   slowExacts: string[]
   /** 머리말 + 무거운 느린 접촉 구간(토성~명왕성, 천체별 한 줄). 없으면 빈 배열. */
   heavyRuns: string[]
-  /** 무거운 창을 삶의 영역별로 묶은 항목(둘 다 모드의 '한눈에' 영역 줄 끝 — skyByArea). */
-  skyAreas: Partial<Record<SkyArea, string[]>>
+  /** 무거운 창을 삶의 영역별로 묶은 항목(둘 다 모드의 '한눈에' 영역 줄 끝 — skyRunsByArea). */
+  skyAreas: Partial<Record<SkyArea, SkyAreaRun[]>>
   /** 출생시각 미상 — 느린 천체 × ~달 범위 창(머리말 + 줄). 시각을 알면 빈 배열. */
   moonArc: string[]
   /** 12개월 정지 한 줄. */
@@ -189,13 +189,15 @@ export function oppositeAngleGloss(target: string, aspect: string, locale: Local
 }
 
 /**
- * 무거운 구간·하늘 줄의 대상 이름 — 맞은편 앵글은 쉬운 이름만('짝의 자리'; 위 트랜짓 줄이 '[대립]
- * 상승점 … 짝의 자리 위'로 어느 점인지 적는다), 나머지는 점 이름(시간 미상 변동 점은 '~').
+ * 무거운 구간·하늘 줄의 대상 이름 — 관계어를 붙인 점('[긴장] 금성' / '[square] Venus', 시간 미상 변동
+ * 점은 '~'), 맞은편 앵글은 그 자리 위('짝의 자리 위' / 'on the partnership point'). 스타일 C 사실
+ * 점검(KO): 관계어 없이 '토성 … (금성)'만 적으니 사각을 '토성이 금성 위에'로, '(짝의 자리)'를 '짝의
+ * 자리 맞은편'으로 읽었다 — 관계를 줄에 적어 모델이 옮기게 한다.
  */
 function hardTargetLabel(target: string, varies: boolean, aspect: string, locale: Locale): string {
-  return (
-    oppositeAngleGloss(target, aspect, locale) ?? `${varies ? '~' : ''}${point(target, locale)}`
-  )
+  const g = oppositeAngleGloss(target, aspect, locale)
+  if (g) return locale === 'ko' ? `${g} 위` : `on the ${g}`
+  return `${timingLabels.aspect(aspect, locale)} ${varies ? '~' : ''}${point(target, locale)}`
 }
 
 const HARD_ASPECT_SET = new Set(['conjunction', 'square', 'opposition'])
@@ -731,6 +733,33 @@ export function skyByArea(
   lastDay: string,
   peaks: readonly ExactHit[] = []
 ): Partial<Record<SkyArea, string[]>> {
+  const out: Partial<Record<SkyArea, string[]>> = {}
+  for (const [area, runs] of Object.entries(
+    skyRunsByArea(windows, locale, timeZone, lastDay, peaks)
+  ) as [SkyArea, SkyAreaRun[]][])
+    out[area] = runs.map((r) => r.text)
+  return out
+}
+
+/**
+ * 영역별 하늘 항목 하나 — 줄에 적는 글(text)과, '한눈에'의 움직일 때가 겹치는 하늘을 꼬리로 적도록
+ * 천체 이름과 시작·끝(출생 tz 민용 날짜; start null = 지금 이미 안, end null = 창 끝 넘어까지).
+ */
+export interface SkyAreaRun {
+  text: string
+  body: string
+  start: string | null
+  end: string | null
+}
+
+/** skyByArea 와 같은 묶음을 구조로(순수) — 글은 skyByArea 와 한 글자도 다르지 않다. */
+export function skyRunsByArea(
+  windows: readonly HardWindow[],
+  locale: Locale,
+  timeZone: string,
+  lastDay: string,
+  peaks: readonly ExactHit[] = []
+): Partial<Record<SkyArea, SkyAreaRun[]>> {
   const ko = locale === 'ko'
   type Run = {
     body: string
@@ -769,19 +798,18 @@ export function skyByArea(
       byArea.set(area, runs)
     }
   }
-  const out: Partial<Record<SkyArea, string[]>> = {}
+  const out: Partial<Record<SkyArea, SkyAreaRun[]>> = {}
   for (const [area, runs] of byArea) {
     out[area] = [...runs]
       .sort((a, b) => a.startMs - b.startMs)
       .map((r) => {
-        const from = r.startsIn ? (ko ? '지금' : 'now') : ymdInTz(r.startMs, timeZone)
-        const to = r.open
-          ? ko
-            ? `${lastDay} 이후까지`
-            : `past ${lastDay}`
-          : ymdInTz(r.endMs, timeZone)
+        const start = r.startsIn ? null : ymdInTz(r.startMs, timeZone)
+        const end = r.open ? null : ymdInTz(r.endMs, timeZone)
+        const from = start ?? (ko ? '지금' : 'now')
+        const to = end ?? (ko ? `${lastDay} 이후까지` : `past ${lastDay}`)
         const who = r.targets.map((t) => `${t}${firstPeakIn(peaks, r, t, locale)}`)
-        return `${point(r.body, locale)} ${from}~${to} (${who.join(', ')})`
+        const body = point(r.body, locale)
+        return { text: `${body} ${from}~${to} (${who.join(', ')})`, body, start, end }
       })
   }
   return out
@@ -1365,7 +1393,7 @@ export async function buildCounselorAstroTiming(
     )
     heavy = heavyRunsOf(windows, input.locale)
     out.heavyRuns = formatHeavyRunLines(heavy, input.locale, input.timeZone, lastDay, slowHits)
-    out.skyAreas = skyByArea(windows, input.locale, input.timeZone, lastDay, slowHits)
+    out.skyAreas = skyRunsByArea(windows, input.locale, input.timeZone, lastDay, slowHits)
   } catch (err) {
     logger.warn('[counselorTiming] heavy runs failed', {
       err: err instanceof Error ? err.message : String(err),

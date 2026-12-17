@@ -11,6 +11,7 @@ import {
   oppositeAngleGloss,
   skyAreaOf,
   skyByArea,
+  skyRunsByArea,
 } from '@/lib/destiny/counselorTiming'
 import type { ExactHit, HardWindow } from '@/lib/destiny/skyScan'
 
@@ -52,9 +53,13 @@ describe('heavyRunsOf', () => {
       endMs: ms('2027-04-05'),
       startsIn: true,
       open: false,
-      targets: ['Jupiter', 'Venus', 'Chiron'],
+      targets: ['[square] Jupiter', '[square] Venus', '[square] Chiron'],
     })
-    expect(runs[1]).toMatchObject({ startMs: ms('2027-05-03'), open: true, targets: ['Moon'] })
+    expect(runs[1]).toMatchObject({
+      startMs: ms('2027-05-03'),
+      open: true,
+      targets: ['[square] Moon'],
+    })
   })
 
   it('a gap of exactly three weeks still joins; one day more splits', () => {
@@ -86,7 +91,7 @@ describe('heavyRunsOf', () => {
       [win('Saturn', 'Venus', '2027-01-01', '2027-02-01', { varies: true })],
       'en'
     )
-    expect(r.targets).toEqual(['~Venus'])
+    expect(r.targets).toEqual(['[square] ~Venus'])
   })
 })
 
@@ -103,8 +108,8 @@ describe('formatHeavyRunLines', () => {
   it('EN: one line per body, now / past the last scanned day at the open ends', () => {
     expect(formatHeavyRunLines(runs, 'en', 'Asia/Seoul', '2027-12-16')).toEqual([
       'heavy runs (A~B = from A through B; Saturn, Uranus, Neptune or Pluto conjunct, square or opposite a natal planet, angle or Chiron within 3°; gaps under 3 weeks joined):',
-      '  Saturn(t): now~2027-04-05 (Jupiter) · 2027-05-03~past 2027-12-16 (Moon)',
-      '  Pluto(t): now~past 2027-12-16 (ASC)',
+      '  Saturn(t): now~2027-04-05 ([square] Jupiter) · 2027-05-03~past 2027-12-16 ([square] Moon)',
+      '  Pluto(t): now~past 2027-12-16 ([square] ASC)',
     ])
   })
 
@@ -115,7 +120,7 @@ describe('formatHeavyRunLines', () => {
     )
     const lines = formatHeavyRunLines(ko, 'ko', 'Asia/Seoul', '2027-12-16')
     expect(lines[0]).toMatch(/^무거운 구간 \(/)
-    expect(lines[1]).toMatch(/^ {2}토성\(t\): 지금~2027-04-05 \(목성\)$/)
+    expect(lines[1]).toMatch(/^ {2}토성\(t\): 지금~2027-04-05 \(\[긴장\] 목성\)$/)
     expect(
       formatHeavyRunLines(
         heavyRunsOf([win('Pluto', 'ASC', '2027-01-23', '2027-12-17', { open: true })], 'ko'),
@@ -158,7 +163,7 @@ describe('formatHeavyRunLines', () => {
         hit('Jupiter', '2027-06-01'), // after the run
         hit('Venus', '2027-02-01', 'trine'), // not a hard contact
       ])[1]
-    ).toBe('  Saturn(t): now~2027-04-05 (Jupiter 2027-01-22, Venus 2027-02-24)')
+    ).toBe('  Saturn(t): now~2027-04-05 ([square] Jupiter 2027-01-22, [square] Venus 2027-02-24)')
   })
 })
 
@@ -175,7 +180,7 @@ describe('opposite angles and the part of life a heavy contact touches', () => {
       [win('Pluto', 'ASC', '2027-01-01', '2027-03-01', { aspect: 'opposition' })],
       'ko'
     )
-    expect(r.targets).toEqual(['짝의 자리'])
+    expect(r.targets).toEqual(['짝의 자리 위'])
   })
 
   it('maps each point to love, work or home (opposite angles flip)', () => {
@@ -211,12 +216,12 @@ describe('opposite angles and the part of life a heavy contact touches', () => {
     )
     expect(sky).toEqual({
       people: [
-        'Pluto now~past 2027-12-16 (partnership point)',
-        'Saturn 2027-01-22~2027-03-21 (Venus)',
+        'Pluto now~past 2027-12-16 (on the partnership point)',
+        'Saturn 2027-01-22~2027-03-21 ([square] Venus)',
       ],
       work: [
-        'Saturn 2027-04-14~2027-07-01 (MC, Jupiter)',
-        'Saturn 2027-10-15~past 2027-12-16 (MC)',
+        'Saturn 2027-04-14~2027-07-01 ([conjunction] MC, [square] Jupiter)',
+        'Saturn 2027-10-15~past 2027-12-16 ([conjunction] MC)',
       ],
     })
   })
@@ -246,15 +251,51 @@ describe('opposite angles and the part of life a heavy contact touches', () => {
       hit('Venus', '2027-02-01', 'trine'), // not a hard contact
     ]
     expect(skyByArea(windows, 'en', 'Asia/Seoul', '2027-12-16', peaks)).toEqual({
-      people: ['Saturn 2027-01-22~2027-04-05 (Venus 2027-02-24)'],
-      work: ['Saturn now~2027-02-24 (Jupiter 2027-01-22)'],
+      people: ['Saturn 2027-01-22~2027-04-05 ([square] Venus 2027-02-24)'],
+      work: ['Saturn now~2027-02-24 ([square] Jupiter 2027-01-22)'],
     })
     expect(skyByArea(windows, 'ko', 'Asia/Seoul', '2027-12-16', peaks).work).toEqual([
-      '토성 지금~2027-02-24 (목성 2027-01-22)',
+      '토성 지금~2027-02-24 ([긴장] 목성 2027-01-22)',
     ])
     // without peaks the items stay as before
     expect(skyByArea(windows, 'en', 'Asia/Seoul', '2027-12-16').work).toEqual([
-      'Saturn now~2027-02-24 (Jupiter)',
+      'Saturn now~2027-02-24 ([square] Jupiter)',
     ])
+  })
+
+  // 스타일 C 사실 점검(KO): '(금성)'만 적힌 토성 사각을 '토성이 금성 위에'로, '(짝의 자리)'를 '짝의
+  // 자리 맞은편'으로 읽었다 — 줄에 관계어를 적고('[긴장] 금성', '짝의 자리 위'), 같은 묶음을 구조로도
+  // 내어 '한눈에'의 움직일 때가 겹치는 하늘을 꼬리로 적게 한다.
+  it('names the aspect on each point and gives the same runs as structure', () => {
+    const windows = [
+      win('Saturn', 'Venus', '2027-01-22', '2027-03-21'),
+      win('Pluto', 'ASC', '2026-12-17', '2027-12-17', {
+        aspect: 'opposition',
+        startsIn: true,
+        open: true,
+      }),
+    ]
+    expect(skyByArea(windows, 'ko', 'Asia/Seoul', '2027-12-16').people).toEqual([
+      '명왕성 지금~2027-12-16 이후까지 (짝의 자리 위)',
+      '토성 2027-01-22~2027-03-21 ([긴장] 금성)',
+    ])
+    const runs = skyRunsByArea(windows, 'en', 'Asia/Seoul', '2027-12-16')
+    expect(runs.people).toEqual([
+      {
+        text: 'Pluto now~past 2027-12-16 (on the partnership point)',
+        body: 'Pluto',
+        start: null,
+        end: null,
+      },
+      {
+        text: 'Saturn 2027-01-22~2027-03-21 ([square] Venus)',
+        body: 'Saturn',
+        start: '2027-01-22',
+        end: '2027-03-21',
+      },
+    ])
+    expect(runs.people?.map((r) => r.text)).toEqual(
+      skyByArea(windows, 'en', 'Asia/Seoul', '2027-12-16').people
+    )
   })
 })
