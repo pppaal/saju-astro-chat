@@ -24,6 +24,11 @@ import { fetchLatestSessionId } from '@/lib/counselor/latestSession'
 import { useChatActions } from '@/lib/counselor/useChatActions'
 import { useCounselorNewChat } from '@/lib/counselor/useCounselorNewChat'
 import { loadPendingChat } from '@/lib/chat/pendingChat'
+import {
+  COUNSELOR_DRAFT_PARAM,
+  counselorPathWithoutDraft,
+  readCounselorDraftParam,
+} from '@/lib/counselor/draftParam'
 import { AppHeader, AppHeaderIconButton } from '@/components/ui/AppHeader'
 import CounselorGuestIntro from '@/components/counselor/CounselorGuestIntro'
 import { useCompatCounselorChat } from './useCompatCounselorChat'
@@ -165,11 +170,37 @@ function CompatibilityCounselorContent() {
     },
   })
 
+  // ?draft= — 입력창에만 채우고 자동 전송하지 않는다(운명 상담사와 같은 규칙). 인스타 등 인앱
+  // 브라우저에서 Safari/Chrome 으로 옮겨 올 때 쓰던 질문이 이걸로 따라온다(FX-03, carryDraft.ts).
+  // 마운트 때 한 번 읽고, 새로고침·공유 때 다시 채워지지 않게 URL 에서는 draft 만 뺀다.
+  const [initialDraft] = useState(() =>
+    readCounselorDraftParam(searchParams?.get(COUNSELOR_DRAFT_PARAM) ?? null)
+  )
+  const draftAppliedRef = useRef(false)
+  useEffect(() => {
+    if (!initialDraft || draftAppliedRef.current) return
+    draftAppliedRef.current = true
+    setInput(initialDraft)
+    const next = counselorPathWithoutDraft('/compatibility/counselor', window.location.search)
+    if (next) router.replace(next, { scroll: false })
+  }, [initialDraft, setInput, router])
+  // draft 만 빠진 URL 교체로는 아래 초기화를 다시 돌리지 않는다(두 사람 데이터를 또 불러오지 않게).
+  const lastInitParamsRef = useRef<{ key: string; hadDraft: boolean } | null>(null)
+
   // 자동 "최근 채팅 이어보기"는 최초 진입 1회만 허용 — '새 채팅'으로 URL 이
   // bare 가 돼도 직전 채팅을 다시 끌어오지 않도록 가드(운명 상담사와 동일 패턴).
   const autoResumeAttemptedRef = useRef(false)
   useEffect(() => {
     if (!searchParams) {
+      return
+    }
+    const keyParams = new URLSearchParams(searchParams.toString())
+    const hadDraft = keyParams.has(COUNSELOR_DRAFT_PARAM)
+    keyParams.delete(COUNSELOR_DRAFT_PARAM)
+    const initKey = keyParams.toString()
+    const prevInit = lastInitParamsRef.current
+    lastInitParamsRef.current = { key: initKey, hadDraft }
+    if (prevInit && prevInit.hadDraft && !hadDraft && prevInit.key === initKey) {
       return
     }
 

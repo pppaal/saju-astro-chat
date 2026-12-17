@@ -218,4 +218,22 @@ describe('compatibility counselor — guests see the page before any form or sig
     await waitFor(() => expect(h.replace).toHaveBeenCalled())
     expect(h.sendMessage).not.toHaveBeenCalled()
   })
+
+  // FX-03 — 인앱 브라우저에서 옮겨 올 때 실어 온 질문(?draft=)은 입력창에만 채운다(자동 전송 없음).
+  it('?draft= fills the input once, is removed from the URL, and does not auto-send', async () => {
+    const q = 'Where do we fit, and where do we clash?'
+    stable.searchParams = new URLSearchParams(`draft=${encodeURIComponent(q)}`)
+    window.history.replaceState(null, '', `/compatibility/counselor?draft=${encodeURIComponent(q)}`)
+    try {
+      render(<CompatibilityCounselorPage />)
+      await screen.findByTestId('chat-area')
+      await waitFor(() => expect(h.setInput).toHaveBeenCalledWith(q))
+      expect(h.setInput).toHaveBeenCalledTimes(1)
+      expect(h.replace).toHaveBeenCalledWith('/compatibility/counselor', { scroll: false })
+      expect(h.sendMessage).not.toHaveBeenCalled()
+    } finally {
+      stable.searchParams = new URLSearchParams('')
+      window.history.replaceState(null, '', '/')
+    }
+  })
 })
