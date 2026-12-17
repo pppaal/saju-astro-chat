@@ -8,7 +8,7 @@ vi.mock('@/lib/logger', () => ({
 }))
 
 import { logger } from '@/lib/logger'
-import { fit, measure } from '@/lib/social/cardDesign/ink/fit'
+import { fit, measure, steps } from '@/lib/social/cardDesign/ink/fit'
 import { ringLabelSize } from '@/lib/social/cardDesign/ink/layouts'
 import { inkCardFromQuery, logInkFallback, requestText } from '@/lib/social/cardDesign/ink/request'
 
@@ -196,6 +196,68 @@ describe('V4 — 줄바꿈: 대시로 줄을 열지 않고, 이름·인용구를
         }
       }
     }
+  })
+})
+
+describe('V4 — 날짜("Dec 23")는 한 줄에', () => {
+  it.each([
+    'Rabbit: Wed Dec 23 (three harmony)',
+    'Horse: Wed Dec 23 (six harmony)',
+    'Rat: Thu Dec 24 (three harmony)',
+  ])('%s', (text) => {
+    const shapes = [
+      `s=slide&v=zodiac&i=3&n=5&k=detail&a=animal%3Arabbit%3Aearth&t=${ENC(text)}&b=${ENC(text)}`,
+      `v=zodiac&a=animal%3Arabbit%3Aearth&t=x&h=${ENC(text)}`,
+      `s=beat&i=2&n=4&t=${ENC(text)}`,
+    ]
+    for (const shape of shapes) {
+      for (const [, f] of Object.entries(inkCardFromQuery(q(shape)).plan.fits)) {
+        const joined = f.lines.join(' | ')
+        expect(joined, shape.slice(0, 20)).not.toMatch(/\bDec \| \d/)
+      }
+    }
+  })
+})
+
+describe('V4 — 관사("a", "the")로 줄을 끝내지 않는다', () => {
+  it.each(['Born in a Dragon year?', 'Born in a Rooster year?', 'Born in a Monkey year?'])(
+    '%s',
+    (text) => {
+      const shapes = [
+        `s=slide&v=zodiac&i=1&n=5&k=cover&a=animal%3Adragon%3Aearth&t=${ENC(text)}&b=${ENC('Three small notes to keep.')}`,
+        `s=story&k=newpost&v=zodiac&a=animal%3Adragon%3Aearth&h=${ENC(text)}&b=${ENC('Three small notes to keep.')}`,
+      ]
+      for (const shape of shapes) {
+        for (const [, f] of Object.entries(inkCardFromQuery(q(shape)).plan.fits)) {
+          for (const l of f.lines.slice(0, -1))
+            expect(l, f.lines.join(' | ')).not.toMatch(/\b(?:a|an|the)$/i)
+        }
+      }
+    }
+  )
+})
+
+describe('V4 — 더 나은 줄바꿈을 찾아 글자를 줄이는 폭은 처음 맞는 크기의 78%까지', () => {
+  const opts = {
+    font: 'serif500' as const,
+    maxW: 834,
+    maxLines: 5,
+    trackingEm: -0.018,
+    mode: 'balance' as const,
+    maxH: 572,
+    lh: 1.02,
+    sizes: steps(140, 64),
+  }
+  it.each([
+    'Today is an Earth day in Korean astrology',
+    'Charts of on-again off-again couples',
+    'How Metal partners show love',
+    'Dragon-year people: the day is yours.',
+  ])('%s', (text) => {
+    const first = opts.sizes.find((s) => !fit(text, { ...opts, sizes: [s] }).over)!
+    const f = fit(text, opts)
+    expect(f.over).toBe(false)
+    expect(f.size).toBeGreaterThanOrEqual(first * 0.78)
   })
 })
 

@@ -12,7 +12,8 @@
 //  - headlines ('balance'): the fewest lines that fit, split so the lines are as even as possible;
 //  - paragraphs ('para'): the fewest lines, a natural rag, never a one-word last line;
 //  - both: no line ends on a weak word ("a", "the", "of" ...) when another split exists, a short stub line
-//    is avoided, a line never starts with a dash, and an "X of Y" name or a “quoted phrase” stays whole;
+//    is avoided, a line never starts with a dash, and an "X of Y" name, a date ("Dec 23") or a “quoted
+//    phrase” stays whole;
 //  - headlines may step down a few sizes (LOOKAHEAD) when the largest size that fits only has poor breaks;
 //  - sizes shrink step by step; when even the smallest size needs more lines than allowed the result says
 //    `over: true` (the caller must shorten or swap the copy, never publish it clipped);
@@ -165,6 +166,9 @@ const weakEnd = (w: string) => {
   const bare = w.toLowerCase().replace(/[“”"'’‘(]/g, '')
   return WEAK.has(bare) && !/[.,;:!?]$/.test(w)
 }
+/** An article ("a", "an", "the") at a line end is the worst weak end: it always belongs with its noun
+ * ("Born in a | Dragon year?" reads worse than "Born in | a Dragon year?"). */
+const articleEnd = (w: string) => /^[“"(]?(?:a|an|the)$/i.test(w)
 /** A line may never start with a dash (em, en or hyphen): it reads as a stray bullet. */
 const dashStart = (w: string) => /^[—–-]/.test(w)
 const capital = (w: string | undefined) => !!w && /^[“"(]?\p{Lu}/u.test(w)
@@ -172,6 +176,11 @@ const capital = (w: string | undefined) => !!w && /^[“"(]?\p{Lu}/u.test(w)
 const insideOfName = (ts: Tok[], j: number) =>
   (ts[j]?.w === 'of' && capital(ts[j - 1]?.w) && capital(ts[j + 1]?.w)) ||
   (ts[j - 1]?.w === 'of' && capital(ts[j - 2]?.w) && capital(ts[j]?.w))
+/** "Wed Dec | 23": a month and its day number stay on one line. */
+const MONTH_RE =
+  /^(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec|January|February|March|April|June|July|August|September|October|November|December)\.?$/
+const insideDate = (ts: Tok[], j: number) =>
+  ts[j]?.sp === true && MONTH_RE.test(ts[j - 1]?.w ?? '') && /^\d/.test(ts[j]?.w ?? '')
 /** quoteOpen[j]: a break before token j would fall inside a “quoted phrase”. */
 function quoteDepths(ts: Tok[]): boolean[] {
   const open: boolean[] = []
@@ -241,11 +250,14 @@ function greedyCount(m: Metrics, maxW: number): number {
 /** What a split pays for a poor break. Every one of these is a "flaw" the size look-ahead tries to avoid. */
 const COST = {
   weakEnd: 40, // a line ends on "a", "the", "of" ...
-  hyphen: 55, // a compound split at its hyphen ("Water- | Snake day")
+  article: 30, // ... and on top of that when it is an article ("a", "an", "the")
+  hyphen: 120, // a compound split at its hyphen ("Dragon- | year crowd"): worse than an article end
   oneWordFirst: 30, // a lone first word over a longer headline ("Dragon-year | people: the ...")
   oneWordLast: 60, // a lone last word
   ofName: 40, // "Ace of | Swords"
-  quote: 100, // a break inside a “quoted phrase” (worse than a weak end: "It’s a | “slow yes” day")
+  date: 40, // "Wed Dec | 23"
+  quote: 140, // a break inside a “quoted phrase” (worse than any weak end: "It’s a | “slow yes” day")
+  oneWordMid: 30, // a lone word between two lines of a headline ("Your rising | sign | is the first ...")
   softLone: 15, // a lone word where the phrase breaks anyway: "Death: | a calm look", "Nine of Cups | (reversed)"
   stub: 18, // a very short line (not counted: sometimes the only even split)
 }
@@ -256,7 +268,7 @@ const parenthetical = (w: string) => /^\(.*\)[.,;:!?]?$/.test(w)
 interface Split {
   cuts: number[]
   cost: number
-  /** what the split pays for poor breaks alone (weak end, hyphen, lone word, split name or quote) */
+  /** what the split pays for poor breaks alone (weak end, hyphen, lone word, split name, date or quote) */
   poor: number
 }
 
@@ -264,7 +276,7 @@ interface Split {
  * Best split of the tokens into exactly `n` lines no wider than maxW (dynamic programming over break
  * points). balance: lines as even as possible. para: full lines, any rag on the last. A line never starts
  * with a dash (hard rule: no split, rather than that one); weak line ends, hyphen breaks, lone first or last
- * words, a split "X of Y" name and a break inside quotes are paid for (COST) and counted as flaws.
+ * words, a split "X of Y" name or date and a break inside quotes are paid for (COST) and counted as flaws.
  */
 function bestSplit(ts: Tok[], m: Metrics, n: number, mode: FitMode, maxW: number): Split | null {
   const N = ts.length
@@ -280,12 +292,13 @@ function bestSplit(ts: Tok[], m: Metrics, n: number, mode: FitMode, maxW: number
     let c = 0
     if (!last) {
       const end = ts[j - 1].w
-      if (weakEnd(end)) c += COST.weakEnd
+      if (weakEnd(end)) c += COST.weakEnd + (articleEnd(end) ? COST.article : 0)
       if (end.endsWith('-')) c += COST.hyphen
       if (insideOfName(ts, j)) c += COST.ofName
+      if (insideDate(ts, j)) c += COST.date
       if (inQuote[j]) c += COST.quote
-      if (mode === 'balance' && i === 0 && words >= 3 && oneWord(i, j))
-        c += phraseEnd(end) ? COST.softLone : COST.oneWordFirst
+      if (mode === 'balance' && words >= 3 && oneWord(i, j))
+        c += i > 0 ? COST.oneWordMid : phraseEnd(end) ? COST.softLone : COST.oneWordFirst
     } else if (n > 1 && words >= 3 && oneWord(i, j)) {
       const lone = ts
         .slice(i, j)
@@ -436,8 +449,10 @@ export function fit(raw: string, o: FitOpts): Fit {
   // may step down a few sizes (to LOOKAHEAD of that size) for a split that pays less for poor breaks, so
   // "The | World (upright)" becomes one line and "The Ox keeps a | patient pace" keeps "a" with its word.
   let pick: { size: number; m: Metrics; s: Split } | null = null
+  /** the first (largest) size that fits: the look-ahead floor is a share of it, not of a later pick */
+  let first = 0
   for (const size of o.sizes) {
-    if (pick && (mode !== 'balance' || size < pick.size * LOOKAHEAD)) break
+    if (pick && (mode !== 'balance' || size < first * LOOKAHEAD)) break
     const m = metrics(ts, o.font, size, (o.trackingEm ?? 0) * size, optical)
     if (m.tw.some((w) => w > o.maxW)) continue // one word wider than the box
     const n = greedyCount(m, o.maxW)
@@ -445,6 +460,7 @@ export function fit(raw: string, o: FitOpts): Fit {
     if (n > limit) continue
     const s = splitFrom(ts, m, n, limit, mode, o.maxW)
     if (!s) continue
+    first ||= size
     if (!pick || s.poor < pick.s.poor) pick = { size, m, s }
     if (pick.s.poor === 0) break
   }
