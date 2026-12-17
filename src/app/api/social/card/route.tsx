@@ -7,8 +7,15 @@
 //
 // 변형(s=…): 기본(없음) = 위 단일 카드(fmt=jpg 면 JPEG — 발행이 붙인다). s=slide = IG 캐러셀 한 장
 // (1080×1350, i/n 페이지 표시, fmt=jpg 면 JPEG — IG 캐러셀은 JPEG 만 받음),
-// s=beat = 키네틱 릴스 프레임(1080×1920, 큰 가운데 문구). 셋 다 같은 팔레트·폰트·
-// 강조색·글리프 워터마크·bg 허용목록. 사람·얼굴·로고·브랜드 마크는 어떤 변형에도 없다.
+// s=beat = 키네틱 릴스 프레임(1080×1920 PNG, 큰 가운데 문구 — video.ts 의 pngSize·kineticInputOk 계약),
+// s=story = IG 스토리 한 장(1080×1920 JPEG), s=cover = 릴스 커버(1080×1920 JPEG, publishReel cover_url).
+// 사람·얼굴·로고·브랜드 마크는 어떤 변형에도 없다.
+//
+// 디자인 스위치: 기본은 "ink"(종이와 먹 — cardDesign/ink: 번들 OFL 폰트, 코드로 그린 선화, 원격 fetch 0).
+// d=legacy 면 그 URL 만 예전 카드, env SOCIAL_CARD_DESIGN=legacy 면 모든 URL 이 예전 카드(즉시 롤백 —
+// 이미 저장된 초안 URL 도 같이 돌아간다). ink 렌더가 실패하면 로그를 남기고 같은 요청을 예전 카드로 그린다.
+// ink 전용 파라미터(a 그림 키 · tone 종이 · p 일주 · days 주간 띠 · l 레이아웃 · dl 날짜 · li 목록)는
+// 화이트리스트로만 읽는다(cardDesign/ink/params.ts). 레거시는 그 파라미터를 무시한다.
 
 import { ImageResponse } from 'next/og'
 import { enabledLocale } from '@/i18n/localeSwitch'
@@ -19,6 +26,9 @@ import { siteBaseUrl } from '@/lib/tarot/shareLink'
 import { rateLimit } from '@/lib/rateLimit'
 import { getClientIp } from '@/lib/request-ip'
 import { logger } from '@/lib/logger'
+import { inkFonts } from '@/lib/social/cardDesign/ink/fonts'
+import { cardDesign } from '@/lib/social/cardDesign/ink/params'
+import { inkCardFromQuery, logInkFallback } from '@/lib/social/cardDesign/ink/request'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -134,10 +144,90 @@ export async function GET(req: Request): Promise<Response> {
   }
 
   const url = new URL(req.url)
+  // 한국어 카드는 레거시만 — ink 폰트엔 한글이 없다(KO_ENABLED=false 동안엔 lang=ko 도 영어).
+  const ko = enabledLocale(url.searchParams.get('lang'), 'en') === 'ko'
+  if (!ko && cardDesign(url.searchParams.get('d'), process.env.SOCIAL_CARD_DESIGN) === 'ink') {
+    const ink = await renderInk(url)
+    if (ink) return ink
+  }
+  return renderLegacy(url)
+}
+
+/* ===================== ink (기본 디자인) ===================== */
+
+// 같은 URL 이 킬 스위치 뒤엔 레거시로 그려지므로 브라우저 캐시는 하루까지만(배포마다 CDN 캐시는 비워진다).
+const INK_CACHE = 'public, max-age=86400, s-maxage=86400'
+
+/** ink 카드 — 실패(렌더 예외·빈 출력)면 null(호출부가 레거시로 그린다). JPEG 변환 실패는 PNG 그대로. */
+async function renderInk(url: URL): Promise<Response | null> {
+  let png: Buffer
+  let card: ReturnType<typeof inkCardFromQuery>
+  try {
+    card = inkCardFromQuery(url.searchParams)
+    logInkFallback(card, url.searchParams)
+    const res = new ImageResponse(card.element, {
+      width: card.width,
+      height: card.height,
+      fonts: inkFonts(),
+    })
+    png = Buffer.from(await res.arrayBuffer())
+    // satori 오류는 ImageResponse 가 삼키고 빈 본문을 준다 — 빈 이미지를 내보내지 않는다.
+    if (png.length === 0) throw new Error('empty render')
+  } catch (error) {
+    logger.warn('[social/card] ink render failed — serving the legacy card', {
+      variant: url.searchParams.get('s') ?? 'card',
+      error: error instanceof Error ? error.message : String(error),
+    })
+    return null
+  }
+  if (card.format === 'png') {
+    return new Response(new Uint8Array(png), {
+      headers: { 'content-type': 'image/png', 'cache-control': INK_CACHE },
+    })
+  }
+  try {
+    const sharp = (await import('sharp')).default
+    const jpg = await sharp(png)
+      .flatten({ background: card.background })
+      .jpeg({ quality: 90 })
+      .toBuffer()
+    return new Response(new Uint8Array(jpg), {
+      headers: { 'content-type': 'image/jpeg', 'cache-control': INK_CACHE },
+    })
+  } catch (error) {
+    logger.warn('[social/card] ink jpeg conversion failed — serving png', {
+      error: error instanceof Error ? error.message : String(error),
+    })
+    return new Response(new Uint8Array(png), {
+      headers: { 'content-type': 'image/png', 'cache-control': INK_CACHE },
+    })
+  }
+}
+
+/* ===================== 레거시 (SOCIAL_CARD_DESIGN=legacy · d=legacy · ko) ===================== */
+
+async function renderLegacy(url: URL): Promise<Response> {
   // 캐러셀 슬라이드·키네틱 릴스 프레임 변형 — 기본 카드(아래) 경로는 그대로.
   const variant = url.searchParams.get('s')
   if (variant === 'slide') return renderSlide(url)
   if (variant === 'beat') return renderBeat(url)
+  if (variant === 'story' || variant === 'cover') return renderLegacyTall(url)
+  return renderCard(url)
+}
+
+/**
+ * s=story · s=cover 의 레거시 폴백 — 같은 1080×1920 에 비트 프레임 모양(후크를 가운데 문구로), JPEG
+ * (IG 스토리·릴스 커버는 JPEG). ink 가 꺼져도 스토리·커버 URL 이 404·빈 이미지가 되지 않게.
+ */
+function renderLegacyTall(url: URL): Promise<Response> {
+  const u = new URL(url.toString())
+  u.searchParams.set('t', url.searchParams.get('h') || url.searchParams.get('t') || '')
+  u.searchParams.set('fmt', 'jpg')
+  return renderBeat(u)
+}
+
+/** 레거시 기본 카드(1080×1350). */
+async function renderCard(url: URL): Promise<Response> {
   const vRaw = url.searchParams.get('v') || 'saju'
   const v: SocialCategory = (SOCIAL_CATEGORIES as readonly string[]).includes(vRaw)
     ? (vRaw as SocialCategory)
