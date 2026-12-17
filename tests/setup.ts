@@ -437,6 +437,15 @@ vi.mock('@/lib/astrology/foundation/ephe', () => {
 
   return {
     getSwisseph: vi.fn(() => mockSwisseph),
+    // 모의 객체는 늘 로드된다 — 로드 실패 원인 없음 · 상태 점검은 정상.
+    getSwissephLoadError: vi.fn(() => null),
+    swissEphemerisHealth: vi.fn(() => ({
+      ok: true,
+      nativeModule: true,
+      planetFiles: true,
+      asteroidFiles: true,
+      reason: null,
+    })),
   }
 })
 

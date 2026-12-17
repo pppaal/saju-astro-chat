@@ -163,6 +163,15 @@ catching one instance at a time:
 - `tests/llm-cost-policy-guard.test.ts` — routes may not pick a model directly;
   model/cap/continuation come from `src/lib/config/llm-policy.ts`.
 - `tests/paid-routes-money-guards.test.ts` — money-path charge/refund invariants.
+- `tests/config/engineTraceIncludes.test.ts` + `scripts/verify-engine-traces.mjs` —
+  every server route that reaches the Swiss Ephemeris engine must be covered by an
+  `outputFileTracingIncludes` key in `next.config.ts` (`ENGINE_TRACE_ROUTES`, written
+  without an `/app` prefix so it matches under Turbopack _and_ webpack). The test walks
+  the source import graph; the script runs right after `next build` (`build`,
+  `vercel-build`) and fails the build when a route's `.nft.json` trace uses swisseph
+  but lacks `swisseph.node` or `public/ephe/*.se1`. In 2026-12 the old `/app/...` keys
+  matched nothing under Turbopack, the native addon was left out of every function,
+  and the calendar, life-flow, integrated and year reports failed only on deploy.
 
 When a fix lands for a duplicated/opt-in class, prefer adding (or extending) a
 guard here so the _class_ closes, not just the instance.
