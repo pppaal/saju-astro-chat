@@ -3,6 +3,7 @@
 import React from 'react'
 import { useCitySearch } from '@/hooks/calendar/useCitySearch'
 import { formatCityForDropdown } from '@/lib/cities/formatter'
+import { splitCityDisplay, timeZoneLabel } from './cityPickLabel'
 
 /**
  * 공용 생년월일 입력 필드. 메인 홈의 BirthInfoModal 디자인을 표준으로 삼아
@@ -107,13 +108,23 @@ export function BirthInfoFields({
   // 자체 ref. 사용자: "도시 선택하면 키보드 없어져야하는데" — focus 가
   // input 에 남아 있어서 키보드가 계속 떠 있던 회귀.
   const cityInputRef = React.useRef<HTMLInputElement>(null)
+  // 방금 고른 도시(주 · 나라 · 시간대까지) — 입력란엔 "이름, 나라"만 남으니 어느 도시인지 한 줄로 보여 준다.
+  const [picked, setPicked] = React.useState<{ label: string; timeZone: string | null } | null>(
+    null
+  )
+
+  const cityLabel = (s: (typeof suggestions)[number]) =>
+    (locale === 'ko' ? s.displayKr : s.displayEn) ||
+    formatCityForDropdown(s.name, s.country, locale)
 
   const onCityInput = (val: string) => {
     onChange({ city: val, latitude: null, longitude: null, timeZone: null })
     handleCityInputChange(val)
+    setPicked(null)
   }
   const onCityPick = (hit: Parameters<typeof handleCitySelect>[0]) => {
     const enriched = handleCitySelect(hit)
+    setPicked({ label: cityLabel(hit), timeZone: enriched.timezone ?? null })
     onChange({
       city: formatCityForDropdown(enriched.name, enriched.country, locale),
       latitude: enriched.lat,
@@ -221,9 +232,26 @@ export function BirthInfoFields({
                   >
                     {/* API 가 region 까지 포함해서 만든 displayKr/displayEn 이 있으면
                         그대로 — Springfield, Illinois, United States 같은 disambiguation
-                        은 거기서만 들어 있다. 없을 때만 client formatter 로 fallback. */}
-                    {(locale === 'ko' ? s.displayKr : s.displayEn) ||
-                      formatCityForDropdown(s.name, s.country, locale)}
+                        은 거기서만 들어 있다. 없을 때만 client formatter 로 fallback.
+                        도시 이름은 굵게, 주 · 나라는 옅게 — 어느 나라 도시인지 한눈에. */}
+                    {(() => {
+                      const label = cityLabel(s)
+                      const { primary, secondary } = splitCityDisplay(
+                        label,
+                        locale === 'ko' ? (s.nameKr ?? s.name) : s.name
+                      )
+                      return (
+                        <>
+                          <span style={{ fontWeight: 600 }}>{primary}</span>
+                          {secondary && (
+                            <span style={{ opacity: 0.72 }} data-city-detail="">
+                              {', '}
+                              {secondary}
+                            </span>
+                          )}
+                        </>
+                      )
+                    })()}
                   </button>
                 </li>
               ))}
@@ -234,6 +262,18 @@ export function BirthInfoFields({
               default tz 로 fallback → 잘못된 시주/대운 계산. 시각적 경고로 골라
               야 함을 알린다. 부모 폼은 별도로 submit 차단해야 함 (BirthInfoModal
               은 missingNotice 패턴에 도시 선택 항목 추가). */}
+          {picked && city.trim() && latitude !== null && !openSug && (
+            <p
+              className="mt-1.5 text-[12px] leading-snug"
+              style={{ opacity: 0.82 }}
+              data-city-picked=""
+              aria-live="polite"
+            >
+              {isKo ? '출생지: ' : 'Birth place: '}
+              <strong style={{ fontWeight: 600 }}>{picked.label}</strong>
+              {picked.timeZone ? ` · ${timeZoneLabel(picked.timeZone, locale)}` : ''}
+            </p>
+          )}
           {city.trim() && latitude === null && !openSug && (
             <p className="mt-1.5 text-[12px] leading-snug text-amber-700">
               {isKo

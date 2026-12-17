@@ -17,9 +17,14 @@
 //     없음). 폴백 빈도는 낮다: 짧은 prefix 는 0번 버킷이 넘치고, 긴
 //     쿼리는 스캔해도 매치가 적다.
 //
-// 점수 사다리(0/5/10/11/12/13/14/15)와 동점 시 이름순 정렬은 예전 구현과
-// 동일 — 동등성은 tests/lib/cities/searchEngine.equivalence.test.ts 가
-// 실데이터 전수로 잠근다.
+// 점수 사다리(0/5/10/11/12/13/14/15)는 예전 구현과 같다. 같은 점수 안의 순서는
+// 이름순이 아니라 "큰 도시 · 보는 사람 나라 · 정확한 이름" 순이다(사이트 점검 FX-05 —
+// 이름순이라 'Los Angeles' 에 멕시코 마을, 'Houston' 에 캐나다가 먼저 떴다):
+//   무게 = 인구(pop, 없으면 0) × (보는 사람 나라면 HOME_COUNTRY_BOOST) × (이름이 정확히 같으면
+//   EXACT_NAME_BOOST). 무게가 같으면 정확한 이름 → 보는 사람 나라 → 이름 → 지역 순.
+// 그리고 "Paris, TX" · "Paris TX" · "Paris, Texas" · "Los Angeles, United States" 처럼 이름 뒤에
+// 주 · 나라를 붙이면, 그 이름과 정확히 같고 꼬리표가 맞는 도시가 맨 위(-1 점)에 온다.
+// 동등성은 tests/lib/cities/searchEngine.equivalence.test.ts 가 실데이터 전수로 잠근다.
 
 import {
   getCityNameInKorean,
@@ -36,6 +41,94 @@ export type City = {
   // dr5hn 의 state.name (영문). build-cities-min.py 가 region 없는 row 는
   // drop 하므로 항상 존재. KO 표시는 REGION_NAME_KR 로 변환.
   region: string
+  /** 인구(Natural Earth — scripts/augment-cities-population.py). 모르면 없음 = 0. */
+  pop?: number
+}
+
+/** 보는 사람 나라 도시의 무게 배수 — 'Paris' 는 프랑스가 먼저, 'Portland' 는 오리건이 먼저. */
+export const HOME_COUNTRY_BOOST = 10
+/** 이름이 검색어와 정확히 같은 도시의 무게 배수 — 'Houston' 이 'Houston Heights' 보다 먼저. */
+export const EXACT_NAME_BOOST = 5
+
+export interface CitySearchOptions {
+  /** 보는 사람 나라(ISO2, 예: 'US'). 그 나라 도시를 HOME_COUNTRY_BOOST 배 무겁게 본다. */
+  homeCountry?: string | null
+}
+
+/** 미국 주 약어 → 주 이름(norm) — "Paris, TX" · "Portland OR". */
+export const US_STATE_ABBR: Readonly<Record<string, string>> = {
+  al: 'alabama',
+  ak: 'alaska',
+  az: 'arizona',
+  ar: 'arkansas',
+  ca: 'california',
+  co: 'colorado',
+  ct: 'connecticut',
+  de: 'delaware',
+  dc: 'district of columbia',
+  fl: 'florida',
+  ga: 'georgia',
+  hi: 'hawaii',
+  id: 'idaho',
+  il: 'illinois',
+  in: 'indiana',
+  ia: 'iowa',
+  ks: 'kansas',
+  ky: 'kentucky',
+  la: 'louisiana',
+  me: 'maine',
+  md: 'maryland',
+  ma: 'massachusetts',
+  mi: 'michigan',
+  mn: 'minnesota',
+  ms: 'mississippi',
+  mo: 'missouri',
+  mt: 'montana',
+  ne: 'nebraska',
+  nv: 'nevada',
+  nh: 'new hampshire',
+  nj: 'new jersey',
+  nm: 'new mexico',
+  ny: 'new york',
+  nc: 'north carolina',
+  nd: 'north dakota',
+  oh: 'ohio',
+  ok: 'oklahoma',
+  or: 'oregon',
+  pa: 'pennsylvania',
+  pr: 'puerto rico',
+  ri: 'rhode island',
+  sc: 'south carolina',
+  sd: 'south dakota',
+  tn: 'tennessee',
+  tx: 'texas',
+  ut: 'utah',
+  vt: 'vermont',
+  va: 'virginia',
+  wa: 'washington',
+  wv: 'west virginia',
+  wi: 'wisconsin',
+  wy: 'wyoming',
+}
+
+/** 나라 꼬리표의 흔한 별칭(norm) → ISO2. */
+export const COUNTRY_ALIAS: Readonly<Record<string, string>> = {
+  usa: 'US',
+  'u.s.': 'US',
+  'u.s.a.': 'US',
+  'u.s': 'US',
+  america: 'US',
+  'united states of america': 'US',
+  uk: 'GB',
+  'u.k.': 'GB',
+  england: 'GB',
+  scotland: 'GB',
+  wales: 'GB',
+  britain: 'GB',
+  'great britain': 'GB',
+  korea: 'KR',
+  'south korea': 'KR',
+  'republic of korea': 'KR',
 }
 
 export type CityResult = City & {
@@ -49,6 +142,8 @@ type IndexedCity = {
   /** byName(스캔) 순서 — 동점 정렬 시 기준 구현(stable sort)과 일치시키는 타이브레이크. */
   ord: number
   city: City
+  /** 인구(없으면 0) — 같은 점수 안의 무게. */
+  pop: number
   nameNorm: string
   countryNorm: string
   pairNorm: string
@@ -143,6 +238,7 @@ function buildIndexedCity(c: City): IndexedCity {
   return {
     ord: 0, // 생성자에서 정렬 후 부여
     city: c,
+    pop: typeof c.pop === 'number' && Number.isFinite(c.pop) && c.pop > 0 ? c.pop : 0,
     nameNorm,
     countryNorm,
     pairNorm,
@@ -196,21 +292,24 @@ function prefixRange(
 }
 
 /**
- * 이름(localeCompare, 동점이면 ord) 기준 상위 k 개 — 1~2글자 prefix 처럼
- * 범위가 수천 개일 때 전체 정렬 대신 bounded 삽입으로 선택한다.
- * 결과는 전체 정렬 후 slice(0, k) 와 동일 (비교자가 전순서이므로).
+ * cmp 기준 상위 k 개 — 1~2글자 prefix 처럼 범위가 수천 개일 때 전체 정렬 대신 bounded
+ * 삽입으로 고른다. 결과는 전체 정렬 후 slice(0, k) 와 같다(cmp 가 전순서이므로).
  */
-function topKByName(items: IndexedCity[], k: number): IndexedCity[] {
-  if (items.length <= k) return [...items].sort(cmpNameOrd)
+function topK(
+  items: IndexedCity[],
+  k: number,
+  cmp: (a: IndexedCity, b: IndexedCity) => number
+): IndexedCity[] {
+  if (items.length <= k) return [...items].sort(cmp)
   const top: IndexedCity[] = []
   for (const it of items) {
-    if (top.length === k && cmpNameOrd(it, top[top.length - 1]) >= 0) continue
+    if (top.length === k && cmp(it, top[top.length - 1]) >= 0) continue
     // 이진 탐색 삽입 (k ≤ 50 이라 splice 비용 무시 가능)
     let lo = 0
     let hi = top.length
     while (lo < hi) {
       const mid = (lo + hi) >> 1
-      if (cmpNameOrd(top[mid], it) <= 0) lo = mid + 1
+      if (cmp(top[mid], it) <= 0) lo = mid + 1
       else hi = mid
     }
     top.splice(lo, 0, it)
@@ -219,9 +318,19 @@ function topKByName(items: IndexedCity[], k: number): IndexedCity[] {
   return top
 }
 
-/** 기준 구현의 stable sort 와 동일한 전순서: 이름 localeCompare → 스캔 순서. */
+/** 무게가 같을 때의 전순서: 이름 → 지역(localeCompare) → 스캔 순서. */
 function cmpNameOrd(a: IndexedCity, b: IndexedCity): number {
-  return a.city.name.localeCompare(b.city.name) || a.ord - b.ord
+  return (
+    a.city.name.localeCompare(b.city.name) ||
+    (a.city.region ?? '').localeCompare(b.city.region ?? '') ||
+    a.ord - b.ord
+  )
+}
+
+/** 검색어 → 이름 부분 + 꼬리표(주 · 나라). "paris, tx" → { paris, [tx] }. */
+interface ParsedQuery {
+  namePart: string
+  quals: string[]
 }
 
 export class CitySearchIndex {
@@ -287,31 +396,116 @@ export class CitySearchIndex {
     return codes
   }
 
+  /** 이 꼬리표(주 · 주 약어 · 나라 코드 · 나라 이름 · 별칭)가 이 도시에 맞는가. */
+  private qualMatches(it: IndexedCity, qual: string): boolean {
+    if (!qual) return true
+    if (
+      it.regionNorm &&
+      (it.regionNorm === qual || (qual.length >= 3 && it.regionNorm.startsWith(qual)))
+    )
+      return true
+    if (it.regionKrNorm && it.regionKrNorm.startsWith(qual)) return true
+    if (it.city.country === 'US' && US_STATE_ABBR[qual] && US_STATE_ABBR[qual] === it.regionNorm)
+      return true
+    if (qual.length === 2 && it.countryNorm === qual) return true
+    if (COUNTRY_ALIAS[qual] === it.city.country) return true
+    if (qual.length >= 3 && it.countryFullEnNorm.startsWith(qual)) return true
+    if (it.countryKrNorm && it.countryKrNorm.startsWith(qual)) return true
+    return false
+  }
+
+  private hasExactName(name: string): boolean {
+    return this.nameExact.has(name) || this.krNameExact.has(name)
+  }
+
+  private hasNamePrefix(query: string): boolean {
+    const [s, e] = prefixRange(this.byName, (it) => it.nameNorm, query)
+    if (e > s) return true
+    const [ks, ke] = prefixRange(this.byKrName, (it) => it.cityKrNorm!, query)
+    return ke > ks
+  }
+
   /**
-   * 검색 — 점수 사다리와 동점 이름순 정렬은 예전 선형 스캔 구현과 동일하되,
-   * 조기 중단이 없으므로 "낮은 점수가 캡을 선점해 높은 점수를 밀어내는"
-   * 일이 없다 (전수 평가와 동일한 결과).
+   * "paris, tx" · "paris, texas" · "los angeles, california, united states" → 이름 + 꼬리표들.
+   * 쉼표가 없으면 "paris tx" · "portland oregon" 처럼 끝 단어(들)를 꼬리표로 본다 — 단, 검색어
+   * 전체로 시작하는 도시 이름이 있으면("new york" 등) 그대로 이름으로 둔다.
+   */
+  private parseQuery(query: string): ParsedQuery {
+    if (query.includes(',')) {
+      const [namePart, ...rest] = query.split(',').map((x) => x.trim())
+      return { namePart, quals: rest.filter(Boolean) }
+    }
+    const words = query.split(/\s+/)
+    if (words.length > 1 && !this.hasNamePrefix(query)) {
+      for (let i = words.length - 1; i >= 1; i--) {
+        const namePart = words.slice(0, i).join(' ')
+        if (this.hasExactName(namePart)) return { namePart, quals: [words.slice(i).join(' ')] }
+      }
+    }
+    return { namePart: query, quals: [] }
+  }
+
+  /**
+   * 검색 — 점수 사다리는 예전 선형 스캔 구현과 같고, 같은 점수 안에선 무게(인구 × 보는 사람
+   * 나라 × 정확한 이름) 순. 이름 뒤에 주 · 나라를 붙인 검색어는 그 도시가 맨 위(-1 점).
+   * 조기 중단이 없으므로 "낮은 점수가 캡을 선점해 높은 점수를 밀어내는" 일이 없다.
    *
    * @param rawQuery 사용자가 입력한 원문 (norm 전)
    * @param koreanAlias getCityNameFromKorean(rawQuery) 결과 (라우트가 주입)
+   * @param opts.homeCountry 보는 사람 나라(ISO2) — 라우트가 IP 나라 · 로케일로 정한다
    */
-  search(rawQuery: string, limit: number, koreanAlias: string | null): CityResult[] {
+  search(
+    rawQuery: string,
+    limit: number,
+    koreanAlias: string | null,
+    opts: CitySearchOptions = {}
+  ): CityResult[] {
     const query = norm(rawQuery)
     if (query.length < 1) return []
     const queryCompact = compact(rawQuery)
+    const home = opts.homeCountry ? opts.homeCountry.toUpperCase() : null
+    const parsed = this.parseQuery(query)
+    const exactName = parsed.quals.length === 0 ? parsed.namePart : null
+
+    // 같은 점수 안의 순서 — 무게 내림차순, 같으면 정확한 이름 → 보는 사람 나라 → 이름 · 지역.
+    const isHome = (it: IndexedCity) => (home !== null && it.city.country === home ? 1 : 0)
+    const isExact = (it: IndexedCity) =>
+      exactName !== null && (it.nameNorm === exactName || it.cityKrNorm === exactName) ? 1 : 0
+    const weight = (it: IndexedCity) =>
+      it.pop * (isHome(it) ? HOME_COUNTRY_BOOST : 1) * (isExact(it) ? EXACT_NAME_BOOST : 1)
+    const cmpRank = (a: IndexedCity, b: IndexedCity) =>
+      weight(b) - weight(a) || isExact(b) - isExact(a) || isHome(b) - isHome(a) || cmpNameOrd(a, b)
 
     const seen = new Set<IndexedCity>()
     const buckets: Array<{ score: number; items: IndexedCity[] }> = []
+
+    // ── 점수 -1: 이름 + 꼬리표("paris, tx") — 이름이 정확히 같고 꼬리표가 모두 맞는 도시 ──
+    if (parsed.quals.length > 0 && parsed.namePart) {
+      const tagged: IndexedCity[] = []
+      const pool = [
+        ...(this.nameExact.get(parsed.namePart) ?? []),
+        ...(this.krNameExact.get(parsed.namePart) ?? []),
+      ]
+      for (const it of pool) {
+        if (seen.has(it)) continue
+        if (parsed.quals.every((q) => this.qualMatches(it, q))) {
+          tagged.push(it)
+          seen.add(it)
+        }
+      }
+      if (tagged.length) buckets.push({ score: -1, items: tagged })
+    }
 
     // ── 점수 0: 이름 prefix (en ∪ kr) — 이진 탐색 ──────────────────
     const score0: IndexedCity[] = []
     {
       const [s, e] = prefixRange(this.byName, (it) => it.nameNorm, query)
-      for (let i = s; i < e; i++) score0.push(this.byName[i])
+      for (let i = s; i < e; i++) if (!seen.has(this.byName[i])) score0.push(this.byName[i])
       const [ks, ke] = prefixRange(this.byKrName, (it) => it.cityKrNorm!, query)
       for (let i = ks; i < ke; i++) {
         const it = this.byKrName[i]
-        if (!it.nameNorm.startsWith(query)) score0.push(it) // en 범위와 중복 방지
+        // en 범위와 중복 방지
+        if (!it.nameNorm.startsWith(query) && !seen.has(it)) score0.push(it)
       }
       for (const it of score0) seen.add(it)
       if (score0.length) buckets.push({ score: 0, items: score0 })
@@ -390,7 +584,7 @@ export class CitySearchIndex {
 
         if (engMatch || korMatch || aliasMatch || countryExpansionMatch || regionMatch) {
           // 점수 사다리 — 예전 구현과 동일. 0/5 분기는 seen 제외로 이 지점에
-          // 도달하는 행에서 참일 수 없으므로 생략(증명: seen = 0·5 의 전체집합).
+          // 도달하는 행에서 참일 수 없으므로 생략(증명: seen ⊇ 0·5 의 전체집합).
           let score: number
           if (item.nameNorm.includes(query) || item.cityKrNorm?.includes(query)) {
             score = 10
@@ -415,7 +609,7 @@ export class CitySearchIndex {
         }
       }
 
-      rest.sort((a, b) => a.score - b.score || cmpNameOrd(a.item, b.item))
+      rest.sort((a, b) => a.score - b.score || cmpRank(a.item, b.item))
       // rest 를 점수별 버킷으로 이어 붙인다 (이미 정렬됨).
       let i = 0
       while (i < rest.length) {
@@ -426,11 +620,11 @@ export class CitySearchIndex {
       }
     }
 
-    // ── 버킷 순서대로 이름순 정렬해 limit 까지 수집 ───────────────────
+    // ── 버킷 순서대로 무게순 정렬해 limit 까지 수집 ───────────────────
     const out: CityResult[] = []
     for (const b of buckets) {
       if (out.length >= limit) break
-      for (const it of topKByName(b.items, limit - out.length)) {
+      for (const it of topK(b.items, limit - out.length, cmpRank)) {
         if (out.length >= limit) break
         out.push({
           ...it.city,
