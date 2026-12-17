@@ -20,6 +20,47 @@ const withBundleAnalyzer = bundleAnalyzer({
 const isVercelBuild = process.env.VERCEL === '1' || process.env.VERCEL === 'true'
 const resolvedDistDir = process.env.NEXT_DIST_DIR || (isVercelBuild ? '.next' : 'tmp/.next')
 
+// ── Swiss Ephemeris 를 서버리스 함수에 싣기 ─────────────────────────────────
+// swisseph 는 네이티브 애드온을 `require(__dirname + '/../build/Release/swisseph.node')` 로
+// 부른다. 빌드(Next 16 `next build` = Turbopack)의 파일 추적은 이 경로를 따라가지 못해
+// 라우트 추적(.nft.json)에 lib/swisseph.js 만 실리고 swisseph.node 는 빠진다 — 배포 함수에서
+// require 가 MODULE_NOT_FOUND 로 죽고, 캘린더 · 인생 흐름 · 통합 리포트 · 신년 리포트 ·
+// 상담사의 점성 계산이 통째로 실패한다(2026-12 장애). 그래서 아래 라우트에 직접 싣는다.
+//
+// 키 모양 주의: Turbopack 은 키를 엔트리 이름('app/calendar/page', 'app/api/calendar/month/route')
+// 에, webpack 은 '/app/calendar' 에 "포함" 매칭한다. 예전 키처럼 '/app/' 로 시작하면 webpack
+// 에서만 맞고 Turbopack 빌드에선 아무 라우트에도 안 맞아 조용히 무시된다 — 그게 장애 원인.
+// '/app' 없이 라우트 경로 조각으로 쓴다('/calendar' 는 /calendar/** 와 /api/calendar/** 를 덮는다).
+//
+// 빠진 라우트는 두 곳에서 잡는다: tests/config/engineTraceIncludes.test.ts(엔진을 import 하는
+// 라우트를 소스에서 찾아 키가 덮는지) · scripts/verify-engine-traces.mjs(빌드 직후 실제 추적
+// 파일에서 swisseph 를 쓰는 라우트마다 swisseph.node · 천체력 파일이 있는지 — 없으면 빌드 실패).
+export const SWISS_EPHEMERIS_TRACE_FILES = [
+  './node_modules/swisseph/build/Release/*.node',
+  './public/ephe/**/*',
+] as const
+
+export const ENGINE_TRACE_ROUTES = [
+  // 캘린더 페이지(본인 · 예시) + /api/calendar/**(다른 달 · 하루 · 공유)
+  '/calendar',
+  // 인생 흐름(/destiny)
+  '/destiny',
+  // 통합 리포트(/integrated-report — 라우트 그룹 (main) 은 키에 넣지 않는다)
+  '/integrated-report',
+  // 신년 리포트 — /2027 미리보기, /year-report/**, /api/year-report/**(유료 구매 · 공유)
+  '/2027',
+  '/year-report',
+  // 점성 API · 궁합 · 상담사 · 타로(교차 모드)
+  '/api/astrology',
+  '/api/compatibility',
+  '/api/counselor',
+  '/api/tarot',
+  // "오늘의 큰 날" 푸시 크론 — 사람마다 본명 · 월 셀을 만든다
+  '/api/cron/keyday-push',
+  // 엔진 상태 점검(Swiss Ephemeris 가 실제로 로드되는지)
+  '/api/health/engine',
+] as const
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   distDir: resolvedDistDir,
@@ -47,60 +88,11 @@ const nextConfig = {
   // This is required for Turbopack compatibility with native modules like swisseph
   serverExternalPackages: ['swisseph', '@ffmpeg-installer/ffmpeg'],
 
-  // Ensure native addon and ephemeris files are traced into serverless outputs.
-  // Without this, routes that depend on swisseph can fail at runtime on deploy.
-  outputFileTracingIncludes: {
-    '/app/api/astrology/**': [
-      './node_modules/swisseph/build/Release/**/*.node',
-      './public/ephe/**/*',
-    ],
-    '/app/api/calendar': ['./node_modules/swisseph/build/Release/**/*.node', './public/ephe/**/*'],
-    '/app/api/past-life': ['./node_modules/swisseph/build/Release/**/*.node', './public/ephe/**/*'],
-    '/app/api/precompute-chart': [
-      './node_modules/swisseph/build/Release/**/*.node',
-      './public/ephe/**/*',
-    ],
-    // Counselor routes pull astrology in too: compat through
-    // buildAutoAstroContext, destiny realtime through runFortuneWithRaw,
-    // tarot through cross-mode + couple-reading natal cross. These were
-    // missing so the production serverless bundle couldn't find swisseph
-    // at runtime and the LLM ended up with empty astro data — user
-    // noticed because answers stopped citing astrology terms.
-    '/app/api/compatibility/**': [
-      './node_modules/swisseph/build/Release/**/*.node',
-      './public/ephe/**/*',
-    ],
-    '/app/api/counselor/**': [
-      './node_modules/swisseph/build/Release/**/*.node',
-      './public/ephe/**/*',
-    ],
-    '/app/api/tarot/**': ['./node_modules/swisseph/build/Release/**/*.node', './public/ephe/**/*'],
-    // 신년 리포트 구매(유료) — buildYearReportFacts 가 Swiss Ephemeris 로 그 해 하늘을 계산한다.
-    // 빠지면 점성 계산이 실패해 facts.degraded → 모든 구매가 차감 전 503(판매 0). /2027 미리보기·
-    // 보기·공유는 사주만(astro:false)이라 필요 없다.
-    '/app/api/year-report': [
-      './node_modules/swisseph/build/Release/**/*.node',
-      './public/ephe/**/*',
-    ],
-    // PAGE routes (RSC, force-dynamic) that build Swiss Ephemeris *inline* at
-    // request time — not via an API route. On a cache miss (anonymous sample
-    // person, or any first-time/uncached birthKey) the server component calls
-    // buildNatalContext directly, so these serverless bundles need the native
-    // addon + ephe data too. Missing → the natal build throws and /calendar
-    // shows its error boundary ("운흐름을 불러오지 못했어요") — which looked like a
-    // "logged-out doesn't work" bug, because logged-in returning users read
-    // pre-built cells from the DB cache and never hit the ephemeris path.
-    '/app/calendar': ['./node_modules/swisseph/build/Release/**/*.node', './public/ephe/**/*'],
-    '/app/calendar/preview': [
-      './node_modules/swisseph/build/Release/**/*.node',
-      './public/ephe/**/*',
-    ],
-    '/app/destiny': ['./node_modules/swisseph/build/Release/**/*.node', './public/ephe/**/*'],
-    '/app/(main)/integrated-report': [
-      './node_modules/swisseph/build/Release/**/*.node',
-      './public/ephe/**/*',
-    ],
-  },
+  // Swiss Ephemeris(네이티브 애드온 + 천체력 파일)를 엔진을 부르는 모든 서버리스 함수에 싣는다.
+  // 키 · 파일 목록과 그 이유는 위 ENGINE_TRACE_ROUTES 주석 참고.
+  outputFileTracingIncludes: Object.fromEntries(
+    ENGINE_TRACE_ROUTES.map((route) => [route, [...SWISS_EPHEMERIS_TRACE_FILES]])
+  ),
   outputFileTracingExcludes: {
     '/app/api/**': [
       './public/images/**/*',
