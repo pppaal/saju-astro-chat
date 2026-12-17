@@ -55,9 +55,37 @@
 }
 
 .modalHeader {
+  position: relative;
   padding: 22px 24px 8px;
   text-align: center;
   flex-shrink: 0;
+}
+
+/* 닫기(X) — 비로그인 방문자에게만 렌더(onClose 있을 때). 44px 탭 영역. */
+.closeButton {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ds-light-text-muted);
+  font-size: 1.05rem;
+  cursor: pointer;
+}
+
+.closeButton:hover {
+  background: var(--ds-light-bg-soft);
+}
+
+.closeButton:focus-visible {
+  outline: 2px solid var(--ds-gold);
+  outline-offset: 2px;
 }
 
 .modalTitle {

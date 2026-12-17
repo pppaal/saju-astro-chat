@@ -42,7 +42,11 @@ vi.mock('@/i18n/I18nProvider', () => ({
 }))
 
 import GoogleLoginPanel from '@/components/auth/GoogleLoginPanel'
-import { LOGIN_INTENT_EVENT, readLoginIntent } from '@/lib/auth/loginIntent'
+import {
+  LOGIN_INTENT_EVENT,
+  LOGIN_PANEL_CLOSED_EVENT,
+  readLoginIntent,
+} from '@/lib/auth/loginIntent'
 
 const KAKAOTALK_UA =
   'Mozilla/5.0 (Linux; Android 13; SM-S908N) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120 Mobile Safari/537.36 KAKAOTALK 10.5.6'
@@ -251,5 +255,42 @@ describe('GoogleLoginPanel — login intent signal for the in-app notice', () =>
       { source: 'google', force: true },
     ])
     expect(signIn).not.toHaveBeenCalled()
+  })
+})
+
+// FX-03 — 패널이 닫히면 상단 배너도 내려가도록 '패널 닫힘' 신호를 낸다(인앱에서만).
+describe('GoogleLoginPanel — tells the in-app notice when it closes', () => {
+  beforeEach(() => {
+    cleanup()
+    i18nState.locale = 'en'
+  })
+
+  it('signals panel-closed on unmount inside an in-app browser', () => {
+    const onClosed = vi.fn()
+    window.addEventListener(LOGIN_PANEL_CLOSED_EVENT, onClosed)
+    let unmount = () => {}
+    withUserAgent(KAKAOTALK_UA, () => {
+      act(() => {
+        unmount = render(<GoogleLoginPanel locale="en" />).unmount
+      })
+    })
+    expect(onClosed).not.toHaveBeenCalled()
+    act(() => unmount())
+    expect(onClosed).toHaveBeenCalledTimes(1)
+    window.removeEventListener(LOGIN_PANEL_CLOSED_EVENT, onClosed)
+  })
+
+  it('stays quiet in a normal browser', () => {
+    const onClosed = vi.fn()
+    window.addEventListener(LOGIN_PANEL_CLOSED_EVENT, onClosed)
+    let unmount = () => {}
+    withUserAgent(PLAIN_CHROME_UA, () => {
+      act(() => {
+        unmount = render(<GoogleLoginPanel locale="en" />).unmount
+      })
+    })
+    act(() => unmount())
+    expect(onClosed).not.toHaveBeenCalled()
+    window.removeEventListener(LOGIN_PANEL_CLOSED_EVENT, onClosed)
   })
 })

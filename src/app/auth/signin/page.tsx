@@ -35,6 +35,8 @@ function SignInContent() {
   return (
     <main className="flex min-h-[100svh] items-start justify-center bg-[#03060d] px-4 pt-24 text-slate-100 sm:pt-32">
       <div className="w-full max-w-sm">
+        {/* 인앱 브라우저 안내 배너 높이만큼 비워 둔다(배너가 패널 머리를 가리지 않게, FX-03). */}
+        <div aria-hidden style={{ height: 'var(--inapp-notice-h, 0px)' }} />
         <GoogleLoginPanel
           locale={normalizedLocale}
           callbackUrl={callbackUrl}

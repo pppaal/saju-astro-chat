@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useRef, useCallback, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { useSession } from 'next-auth/react'
 import { useI18n } from '@/i18n/I18nProvider'
 import CreditBadge from '@/components/ui/CreditBadge'
 import CounselorLoadingScreen from '@/components/branding/CounselorLoading'
@@ -23,7 +24,13 @@ import { fetchLatestSessionId } from '@/lib/counselor/latestSession'
 import { useChatActions } from '@/lib/counselor/useChatActions'
 import { useCounselorNewChat } from '@/lib/counselor/useCounselorNewChat'
 import { loadPendingChat } from '@/lib/chat/pendingChat'
+import {
+  COUNSELOR_DRAFT_PARAM,
+  counselorPathWithoutDraft,
+  readCounselorDraftParam,
+} from '@/lib/counselor/draftParam'
 import { AppHeader, AppHeaderIconButton } from '@/components/ui/AppHeader'
+import CounselorGuestIntro from '@/components/counselor/CounselorGuestIntro'
 import { useCompatCounselorChat } from './useCompatCounselorChat'
 import { CompatChatArea } from './CompatChatArea'
 import { CompatCounselorModals } from './CompatCounselorModals'
@@ -48,6 +55,7 @@ function CompatibilityCounselorContent() {
   const { locale } = useI18n()
   const searchParams = useSearchParams()
   const router = useRouter()
+  const { status: authStatus } = useSession()
   // '새 채팅' 세션 정리를 운명 상담사와 완전히 동일하게 공유 — 드래프트 정리 +
   // URL ?session= 제거 + 상태 리셋. resume 효과에 자동복원 가드(autoResumeAttemptedRef)
   // 를 달아 bare URL 이 돼도 직전 채팅을 다시 끌어오지 않으므로 strip 을 켤 수 있다.
@@ -70,6 +78,12 @@ function CompatibilityCounselorContent() {
   /** persons 가 비어 있을 때 picker 모달 노출 여부 — URL 에 ?persons= /
    *  ?session= 둘 다 없는 신규 진입 + 새 채팅 직후에 true. */
   const [showPicker, setShowPicker] = useState(false)
+  // 맨몸 진입(두 사람 없음)에서 picker 를 띄울지 — 로그인 사용자만 자동으로 연다. 비로그인
+  // 방문자는 무엇을 하는 곳인지(안내·예시) 먼저 보고 질문을 쓴 뒤, 보낼 때 두 사람 정보 →
+  // 가입 순으로 묻는다(FX-02: 진입 즉시 picker + 로그인 모달이 겹쳐 떴다).
+  const [pairPromptPending, setPairPromptPending] = useState(false)
+  // 두 사람 정보가 없어 막힌 질문 — picker 제출 후 이어 보낸다.
+  const pendingPairQuestionRef = useRef('')
   const [error, setError] = useState<string | null>(null)
   // Persistent chat session id (returned by /api/counselor/chat-history
   // after the first save). Subsequent saves attach to the same row.
@@ -150,13 +164,43 @@ function CompatibilityCounselorContent() {
     isInitializing,
     mountedRef,
     setError,
+    onNeedPair: (text) => {
+      pendingPairQuestionRef.current = text
+      setShowPicker(true)
+    },
   })
+
+  // ?draft= — 입력창에만 채우고 자동 전송하지 않는다(운명 상담사와 같은 규칙). 인스타 등 인앱
+  // 브라우저에서 Safari/Chrome 으로 옮겨 올 때 쓰던 질문이 이걸로 따라온다(FX-03, carryDraft.ts).
+  // 마운트 때 한 번 읽고, 새로고침·공유 때 다시 채워지지 않게 URL 에서는 draft 만 뺀다.
+  const [initialDraft] = useState(() =>
+    readCounselorDraftParam(searchParams?.get(COUNSELOR_DRAFT_PARAM) ?? null)
+  )
+  const draftAppliedRef = useRef(false)
+  useEffect(() => {
+    if (!initialDraft || draftAppliedRef.current) return
+    draftAppliedRef.current = true
+    setInput(initialDraft)
+    const next = counselorPathWithoutDraft('/compatibility/counselor', window.location.search)
+    if (next) router.replace(next, { scroll: false })
+  }, [initialDraft, setInput, router])
+  // draft 만 빠진 URL 교체로는 아래 초기화를 다시 돌리지 않는다(두 사람 데이터를 또 불러오지 않게).
+  const lastInitParamsRef = useRef<{ key: string; hadDraft: boolean } | null>(null)
 
   // 자동 "최근 채팅 이어보기"는 최초 진입 1회만 허용 — '새 채팅'으로 URL 이
   // bare 가 돼도 직전 채팅을 다시 끌어오지 않도록 가드(운명 상담사와 동일 패턴).
   const autoResumeAttemptedRef = useRef(false)
   useEffect(() => {
     if (!searchParams) {
+      return
+    }
+    const keyParams = new URLSearchParams(searchParams.toString())
+    const hadDraft = keyParams.has(COUNSELOR_DRAFT_PARAM)
+    keyParams.delete(COUNSELOR_DRAFT_PARAM)
+    const initKey = keyParams.toString()
+    const prevInit = lastInitParamsRef.current
+    lastInitParamsRef.current = { key: initKey, hadDraft }
+    if (prevInit && prevInit.hadDraft && !hadDraft && prevInit.key === initKey) {
       return
     }
 
@@ -320,8 +364,9 @@ function CompatibilityCounselorContent() {
           //    오는 흐름이었는데 같은 화면 안에서 picker → chat 으로 흐름이
           //    끊기지 않게 모달로 통합. useCompatibilityForm 안에서 직전 페어
           //    (localStorage) 가 두 카드에 자동으로 채워지므로 사용자는 그냥
-          //    "분석 시작" 한 번만 누르면 끝.
-          setShowPicker(true)
+          //    "분석 시작" 한 번만 누르면 끝. 로그인 여부가 정해진 뒤 아래 effect 가
+          //    로그인 사용자에게만 자동으로 연다.
+          setPairPromptPending(true)
         }
       } catch (e) {
         logger.error('Failed to parse URL params:', { error: e })
@@ -456,6 +501,24 @@ function CompatibilityCounselorContent() {
       }
     }
   }
+
+  // 맨몸 진입 picker — 로그인 여부가 정해지면 로그인 사용자에게만 자동으로 연다.
+  useEffect(() => {
+    if (!pairPromptPending) return
+    if (authStatus === 'loading') return
+    setPairPromptPending(false)
+    if (authStatus === 'authenticated') setShowPicker(true)
+  }, [pairPromptPending, authStatus])
+
+  // 두 사람 정보가 없어 막혔던 질문 — picker 로 두 사람이 정해지면 이어 보낸다. 비로그인이면
+  // 그 전송이 beforeSend 에서 두 사람 + 질문 저장 → '질문은 저장해 뒀어요' 가입 안내로 이어진다.
+  useEffect(() => {
+    if (persons.length < 2) return
+    const text = pendingPairQuestionRef.current
+    if (!text) return
+    pendingPairQuestionRef.current = ''
+    void sendMessage(text)
+  }, [persons, sendMessage])
 
   // 차트 데이터 보강 — resume(?session=) 세션은 meta 스냅샷에만 의존한다.
   // 차트 저장 이전에 만들어진 세션이면 person*Saju/Astro 가 비어 차트 버튼이
@@ -810,6 +873,19 @@ ${result.overallMessage}${result.guidance ? `\n\n**${isKo ? '조언' : 'Guidance
             persons.length < 2 || (!person1Saju && !person1Astro && !person2Saju && !person2Astro)
           }
           focusToken={focusToken}
+          emptyExtra={
+            authStatus === 'unauthenticated' ? (
+              <CounselorGuestIntro
+                kind="compat"
+                lang={isKo ? 'ko' : 'en'}
+                onPickExample={(q) => {
+                  setInput(q)
+                  setFocusToken((n) => n + 1)
+                }}
+                onAction={persons.length < 2 ? () => setShowPicker(true) : undefined}
+              />
+            ) : undefined
+          }
         />
       </div>
 
@@ -823,6 +899,16 @@ ${result.overallMessage}${result.guidance ? `\n\n**${isKo ? '조언' : 'Guidance
         clarifierModalProps={clarifier.modalProps}
         showPicker={showPicker}
         onPickerSubmit={(picked) => void handlePickerSubmit(picked)}
+        onPickerClose={
+          authStatus === 'authenticated'
+            ? undefined
+            : () => {
+                // 정보 없이 닫으면 막혔던 질문은 입력창에 그대로 남는다 — 다음 제출에 엉뚱하게
+                // 실리지 않게 비운다.
+                pendingPairQuestionRef.current = ''
+                setShowPicker(false)
+              }
+        }
         showChartModal={showChartModal}
         onCloseChart={() => setShowChartModal(false)}
         person1Saju={person1Saju}

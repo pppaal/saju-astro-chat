@@ -12,9 +12,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { generateLocalizedMetadata, getServerLocale } from '@/components/seo/SEO'
-import BirthGate from '@/components/birth/BirthGate'
 import YearPreview from '@/components/yearReport/YearPreview'
-import { Topbar } from '@/components/yearReport/ui'
 import styles from '@/components/yearReport/yearCalendar.module.css'
 import BirthRequiredFallback from '../calendar/birth-required'
 import { hasBirthQuery } from '../calendar/birthPageMeta'
@@ -26,6 +24,7 @@ import {
 import { loadYearTeaser } from './loadYearTeaser'
 import ViewerTzBridge from './ViewerTzBridge'
 import UnlockYearReport from './UnlockYearReport'
+import YearLanding from './YearLanding'
 
 export const dynamic = 'force-dynamic'
 
@@ -66,16 +65,15 @@ export default async function YearTeaserPage({ searchParams }: { searchParams: P
   if (data.kind === 'off') notFound()
   const L = (ko: string, en: string) => (data.lang === 'ko' ? ko : en)
 
+  // 출생 입력이 없으면 생년 모달만 띄우던 게이트 대신, 무엇을 받는지 · 무료 미리보기 · 가격(표시만)을
+  // 먼저 보여 주고 버튼으로 폼을 연다. 닫으면 이 화면에 남는다(FX-07).
   if (data.kind === 'gate') {
     return (
-      <BirthGate
-        base="/2027"
-        locale={data.lang}
+      <YearLanding
+        lang={data.lang}
+        year={YEAR_REPORT_TARGET_YEAR}
+        price={YEAR_REPORT_PRICE_CREDITS}
         signedIn={data.signedIn}
-        title={L(
-          '생년월일을 넣으면 나의 2027 달력을 무료로 미리 보여 드려요',
-          'Enter your birth info to see a free preview of your 2027 calendar'
-        )}
       />
     )
   }
@@ -89,21 +87,16 @@ export default async function YearTeaserPage({ searchParams }: { searchParams: P
   if (data.kind === 'rate-limited') {
     return <BirthRequiredFallback reason="rate-limited" locale={data.lang} />
   }
+  // 계산 실패 — 같은 안내에 '다시 시도'와 '생년 정보 고치기'를 단다(예전엔 문장 하나뿐).
   if (data.kind === 'error') {
     return (
-      <div className={styles.root}>
-        <div className={styles.app}>
-          <Topbar lang={data.lang} year={YEAR_REPORT_TARGET_YEAR} />
-          <main>
-            <p className={styles.status}>
-              {L(
-                '지금은 2027 미리보기를 계산하지 못했어요. 잠시 뒤 다시 열어 주세요.',
-                'We couldn’t compute your 2027 preview just now. Please try again in a moment.'
-              )}
-            </p>
-          </main>
-        </div>
-      </div>
+      <YearLanding
+        lang={data.lang}
+        year={YEAR_REPORT_TARGET_YEAR}
+        price={YEAR_REPORT_PRICE_CREDITS}
+        signedIn={data.signedIn}
+        mode="error"
+      />
     )
   }
 

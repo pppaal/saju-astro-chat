@@ -32,6 +32,7 @@ import { fetchLatestSessionId } from '@/lib/counselor/latestSession'
 import { useCounselorNewChat } from '@/lib/counselor/useCounselorNewChat'
 import { loadPendingChat, savePendingChat } from '@/lib/chat/pendingChat'
 import { AppHeader, AppHeaderIconButton } from '@/components/ui/AppHeader'
+import CounselorGuestIntro from '@/components/counselor/CounselorGuestIntro'
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock'
 import {
   COUNSELOR_DRAFT_PARAM,
@@ -207,6 +208,10 @@ export default function CounselorPage() {
   // 재로그인을 요구하지 않는다(클라 내 SPA 네비게이션 — 세션 쿠키 유지).
   const [birthModalOpen, setBirthModalOpen] = useState(false)
   const [birthModalMode, setBirthModalMode] = useState<'edit' | 'other'>('edit')
+  // 보내려다 생년 정보가 없어 막힌 질문 — 정보를 저장하면 그 질문을 ?q= 로 실어 이어 보낸다
+  // (홈 흐름과 같은 순서: 질문 → 생년 정보 → (비로그인이면) '질문은 저장해 뒀어요 · 무료 가입').
+  // 예전엔 저장 직후 Chat 이 새로 마운트되며 입력창의 질문이 사라졌다.
+  const blockedQuestionRef = useRef('')
   const [subjectMenuOpen, setSubjectMenuOpen] = useState(false)
   const subjectMenuRef = useRef<HTMLDivElement | null>(null)
 
@@ -237,9 +242,13 @@ export default function CounselorPage() {
     (info: StoredBirthInfo) => {
       setBirthModalOpen(false)
       setChatResetKey((k) => k + 1) // 정보 바뀜 → 새 대화로 시작
+      // 보내려다 막힌 질문이 있으면 ?q= 로 실어 새 대화에서 바로 이어 보낸다 — 비로그인이면
+      // 그 전송이 onSendBlocked 에서 질문 저장 + '질문은 저장해 뒀어요' 로그인 안내로 이어진다.
+      const question = blockedQuestionRef.current
+      blockedQuestionRef.current = ''
       // SPA 네비게이션 — 세션 유지. '다른 사람으로 보기'(persist=false)면 모달이
       // 내 프로필을 저장하지 않았으므로 이 인물은 URL 에만 실려 임시 조회된다.
-      router.push(buildCounselorHref(info, '', lang, chosenSources))
+      router.push(buildCounselorHref(info, question, lang, chosenSources))
     },
     [router, lang, chosenSources]
   )
@@ -249,15 +258,18 @@ export default function CounselorPage() {
   // 즉시 보이되, 사주 계산에 꼭 필요한 정보가 없으면 폼을 먼저 연다.
   // 단, ?session= 으로 과거 채팅을 복원하는 경우엔 세션이 birth 컨텍스트를
   // 들고 있으므로 강제하지 않는다(profileLoading/resumeChecking 동안에도 대기).
+  // 로그인한 사용자에게만 — 비로그인 방문자는 무엇을 하는 곳인지(안내·예시) 먼저 보고
+  // 질문을 쓴 뒤, 보낼 때 생년 정보 → 가입 순으로 묻는다(FX-02: 진입 즉시 모달이 겹쳐 떴다).
   const autoBirthPromptedRef = useRef(false)
   useEffect(() => {
     if (profileLoading || resumeChecking) return
+    if (authStatus !== 'authenticated') return
     if (initialSessionId) return
     if (birthDate && birthTime) return
     if (autoBirthPromptedRef.current) return
     autoBirthPromptedRef.current = true
     setBirthModalOpen(true)
-  }, [profileLoading, resumeChecking, initialSessionId, birthDate, birthTime])
+  }, [profileLoading, resumeChecking, authStatus, initialSessionId, birthDate, birthTime])
 
   // Localized failure messages for rename/delete actions — used both by
   // the in-chat ⋮ menu and the sidebar's swipe actions. We prefer the
@@ -489,7 +501,23 @@ export default function CounselorPage() {
             // inputViewTransitionName 제거 — morph 비활성화. root 크로스페이드만
             // 으로 두 페이지를 잇는다(메인 ↔ 운명상담사 입력창 폭 차이로 인한
             // "툭 늘어나는" 인상 제거).
+            emptyStateExtra={
+              authStatus === 'unauthenticated'
+                ? ({ fillInput }) => (
+                    <CounselorGuestIntro kind="destiny" lang={lang} onPickExample={fillInput} />
+                  )
+                : undefined
+            }
             onSendBlocked={(text) => {
+              // 생년월일·출생시간이 없으면 전송 대신 입력 모달을 띄운다 — 로그인 여부와
+              // 무관하게 먼저(홈 흐름과 같은 순서: 질문 → 생년 정보 → 가입). 막힌 질문은
+              // 저장 후 ?q= 로 이어 보낸다(handleBirthSaved). 'loading' 중에도 같은 순서.
+              if (needsBirthInfo) {
+                blockedQuestionRef.current = (text ?? '').trim()
+                setBirthModalMode('edit')
+                setBirthModalOpen(true)
+                return true
+              }
               // 운명 상담은 유료 서비스 — 비로그인이면 전송 대신 로그인 모달.
               // (게스트 사용 제거: 로그인해야만 상담 가능.) 'loading' 중에는
               // 막지 않아 로그인 사용자의 자동 seed 전송이 끊기지 않게 한다.
@@ -505,14 +533,9 @@ export default function CounselorPage() {
                   })
                 }
                 // 맥락: 질문을 저장했고 로그인 후 Chat 이 복원·자동 재전송한다 → "질문은
-                // 저장해 뒀어요 · 로그인하면 저장한 질문을 바로 보내 드려요". 단, 생년월일이
-                // 없으면 재전송 직후 입력 모달이 먼저 떠 바로 보내지 않으므로 기본 안내로.
-                showLogin(undefined, needsBirthInfo ? 'generic' : 'counselor')
-                return true
-              }
-              // 생년월일·출생시간이 없으면 전송 대신 입력 모달을 띄운다.
-              if (needsBirthInfo) {
-                setBirthModalOpen(true)
+                // 저장해 뒀어요 · 로그인하면 저장한 질문을 바로 보내 드려요". (생년 정보는
+                // 위에서 먼저 받으므로 여기 오면 항상 있다.)
+                showLogin(undefined, 'counselor')
                 return true
               }
               return false
@@ -547,7 +570,12 @@ export default function CounselorPage() {
               : 'View this person'
             : undefined
         }
-        onClose={() => setBirthModalOpen(false)}
+        onClose={() => {
+          // 정보 없이 닫으면 질문은 입력창에 그대로 남는다(전송이 막혔을 뿐) — 다음 저장에
+          // 엉뚱하게 실리지 않게 비운다.
+          blockedQuestionRef.current = ''
+          setBirthModalOpen(false)
+        }}
         onSaved={handleBirthSaved}
         locale={lang}
       />

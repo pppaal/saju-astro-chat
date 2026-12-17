@@ -289,6 +289,13 @@ function SuccessContent() {
         : `Current balance: ${arrivedTotal} credits`
       : null
 
+  // 결제 세션 id 없이 주소를 직접 연 경우(북마크·뒤로 가기·다른 브라우저) — 확인할 결제가
+  // 없으니 "처리 중" 스피너·"결제됐어요"·영수증 안내를 띄우지 않는다(표시만 바꾼다 — polling 은
+  // 원래부터 session_id 가 있어야 돈다). 진짜 결제 직후엔 Stripe 가 항상 session_id 를 붙여 보낸다.
+  if (!sessionId) {
+    return <NoSessionView isKo={isKo} />
+  }
+
   // Timeout 안내 (보통 1분 안엔 들어오니, 사용자가 영원히 안 들어오는 줄 알지
   // 않도록 안심시키는 카피)
   const timeoutHint =
@@ -396,6 +403,50 @@ function SuccessContent() {
         </div>
 
         <p className={styles.note}>{t('success.emailNote')}</p>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * /success 를 결제 세션 없이 열었을 때의 중립 화면 — 결제 여부를 단정하지 않고, 크레딧은 결제가
+ * 끝나면 계정에 자동으로 들어간다는 사실과 갈 곳(요금제·홈·문의)만 보여 준다.
+ */
+function NoSessionView({ isKo }: { isKo: boolean }) {
+  return (
+    <div className={styles.page}>
+      <BackButton />
+      <div className={styles.container} data-testid="success-no-session">
+        <div className={styles.iconWrapper}>
+          <div className={`${styles.successIcon} ${styles.neutralIcon}`} aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <rect x="5" y="3" width="14" height="18" rx="2" />
+              <path d="M9 8h6M9 12h6M9 16h3" strokeLinecap="round" />
+            </svg>
+          </div>
+        </div>
+        <h1 className={styles.title}>
+          {isKo ? '여기서 확인할 결제가 없어요' : 'No payment to confirm here'}
+        </h1>
+        <p className={styles.message}>
+          {isKo
+            ? '이 화면은 결제를 마친 직후에 떠요. 방금 크레딧을 샀다면 계정에 자동으로 들어가요 — 로그인하면 메뉴에서 잔액을 볼 수 있어요.'
+            : 'This page shows right after checkout. If you just bought credits, they’re added to your account automatically — sign in and you’ll see your balance in the menu.'}
+        </p>
+        <div className={styles.actions}>
+          <Link href="/pricing" className={styles.primaryButton}>
+            {isKo ? '크레딧 팩 보기' : 'See credit packs'}
+          </Link>
+          <Link href="/" className={styles.secondaryButton}>
+            {isKo ? '홈으로' : 'Go home'}
+          </Link>
+        </div>
+        <p className={styles.note}>
+          {isKo ? '결제 관련 문의: ' : 'Questions about a payment? '}
+          <a href={`mailto:${SUPPORT_EMAIL}`} className={styles.noteLink}>
+            {SUPPORT_EMAIL}
+          </a>
+        </p>
       </div>
     </div>
   )

@@ -38,3 +38,18 @@ export function readLoginIntent(event: Event): LoginIntentDetail {
   const source: LoginIntentSource = detail?.source === 'google' ? 'google' : 'panel'
   return { source, force: detail?.force === true }
 }
+
+// ── 로그인 패널이 닫힘 ────────────────────────────────────────────────
+// 배너는 로그인 패널과 함께 뜨는 안내라서, 패널(로그인 모달·메뉴 속 패널·/auth/signin)이
+// 닫히면 같이 내려간다(FX-03: 모달을 닫은 뒤에도 배너가 남아 헤더의 ☰ 메뉴를 가렸다).
+// '닫기'로 숨긴 것과 달리 다음 로그인 의도 때 다시 뜬다.
+export const LOGIN_PANEL_CLOSED_EVENT = 'destinypal:login-panel-closed'
+
+export function signalLoginPanelClosed(): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.dispatchEvent(new Event(LOGIN_PANEL_CLOSED_EVENT))
+  } catch {
+    /* 구형 웹뷰 — 배너는 '닫기'로 숨길 수 있다 */
+  }
+}

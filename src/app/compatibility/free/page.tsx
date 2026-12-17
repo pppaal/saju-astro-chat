@@ -883,9 +883,17 @@ function ResultView({
         </p>
       ) : null}
 
-      {/* 끌림/마찰 밴드 — 가짜 정밀 점수(N/100) 대신 verdict 밴드 + 분해 바 */}
+      {/* 끌림/마찰 밴드 — 가짜 정밀 점수(N/100) 대신 verdict 밴드 + 분해 바.
+          verdict 는 위 헤드라인 총점과 같은 점수로 쓴다(FX-04: 카드가 막대 평균으로 따로 판정해
+          '70 · 잘 맞는 편' 바로 아래 '결이 많이 달라 — 조심'이 떴다). 막대는 엔진 값 그대로. */}
       <div className={s.bandWrap}>
-        <ScoreBreakdown breakdown={report.band} lang={locale} variant="band" theme="light" />
+        <ScoreBreakdown
+          total={view.overallScore ?? undefined}
+          breakdown={report.band}
+          lang={locale}
+          variant="band"
+          theme="light"
+        />
       </div>
 
       {/* 한눈에 — 동·서 교차 종합 + 초보자용 풀이 */}
