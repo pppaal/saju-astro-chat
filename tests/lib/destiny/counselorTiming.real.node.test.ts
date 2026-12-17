@@ -352,6 +352,30 @@ describeRealEphemeris('counselor astro timing — dated raw facts on one timelin
     expect(block(daily, 'transits (orb≤3°):').join('\n')).not.toMatch(/Moon/)
   }, 60_000)
 
+  it('A at 2026-12-17: heavy runs give each slow body its whole run, not one contact (EN/KO)', async () => {
+    const en = await ctx(A, '2026-12-17')
+    expect(en.daily).toContain(
+      'heavy runs (A~B = from A through B; Saturn, Uranus, Neptune or Pluto conjunct, square or opposite a natal planet, angle or Chiron within 3°; gaps under 3 weeks joined):'
+    )
+    const runs = block(
+      en.daily,
+      'heavy runs (A~B = from A through B; Saturn, Uranus, Neptune or Pluto conjunct, square or opposite a natal planet, angle or Chiron within 3°; gaps under 3 weeks joined):'
+    )
+    // 토성은 2/24(목성 square 이탈)에 풀리지 않는다 — 금성·카이런·해왕성을 지나 4월 초까지, 5월 초부터 다시.
+    // 4차(r5): 점마다 그 구간 안의 첫 정확 날짜 — 금성(사랑)의 정점은 1월이 아니라 2월 말.
+    expect(runs).toContainEqual(
+      expect.stringMatching(
+        /^ {2}Saturn\(t\): now~2027-04-0\d \(Jupiter 2027-01-2\d, Uranus 2027-01-1\d, Venus 2027-02-2\d, Chiron 2027-03-0\d, Neptune 2027-03-1\d\) · 2027-05-0\d~past 2027-12-1\d \(Moon 2027-05-\d\d, Saturn 2027-06-1\d\)$/
+      )
+    )
+    expect(runs.every((l) => /^ {2}(Saturn|Uranus|Neptune|Pluto)\(t\): /.test(l))).toBe(true)
+    expect(runs.join('\n')).not.toMatch(/Node|Lilith|Fortune|Vertex/)
+
+    const ko = await ctx(A, '2026-12-17', 'ko')
+    expect(ko.daily).toMatch(/^ {2}토성\(현재\): 지금~2027-04-0\d \(목성 2027-01-2\d, /m)
+    expect(ko.daily).toMatch(/2027-05-0\d~2027-12-1\d 이후까지 \(/)
+  }, 60_000)
+
   it('is deterministic for the same viewer date', async () => {
     const one = await ctx(A, '2026-12-07')
     const two = await ctx(A, '2026-12-07')

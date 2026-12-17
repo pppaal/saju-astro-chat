@@ -32,6 +32,7 @@ import {
   formatPillarAlt,
   natalPillarStability,
   type NatalStability,
+  type PillarAlt,
 } from './natalStability'
 
 export interface CounselorBirthInput {
@@ -55,8 +56,17 @@ export interface CounselorBirthInput {
  * v20 도 건너뛴다: 위 병합 해소값으로 CACHE_VERSIONING.md 가 v20 을 적어 두었다 — 다른 포맷이 같은
  * 값을 쓰면 조용히 섞이므로 v21 로 간다(v21: 시간 미상 플래그 줄이 소스별 — 점성만이면 ASC·MC·
  * 하우스만, 사주만이면 시주·시주 관계만).
+ * v22: 엔진 판정 꼬리([supportive/mixed/pressing/steady: 이유] — 세운·월운·다음 세운·향후 월운 줄),
+ * '사주 해는 입춘 <날짜>에 바뀜(설날 아님)' 줄, 대운 전환 정밀 날짜, 점성 '오늘 하늘' 줄, 12월 하순
+ * '올해' 꼬리, 범례의 예시 대운 삭제. 같은 미출시 v22 에(한 출시 한 번 올림): ## AT A GLANCE / ## 한눈에
+ * (달마다 판정 구간 · 영역별 마찰/섞임/온기 달 · 배우자 별), 일진 줄의 엔진 판정 꼬리. 3차 블라인드
+ * 뒤(같은 v22): 한눈에의 'A~B' 구간·해마다·힘든 구간·대운 배우자 별, '현재 대운' 줄의 대운 판정, 일간
+ * 줄의 태어난 계절, '오늘 하늘' 줄의 정확 날짜 전부·오브 이탈, 무거운 구간(heavy runs) 블록, KO 영역 말.
+ * 4차 블라인드 뒤(같은 v22): 해마다 항목의 이유, 영역·배우자 별의 '버거운 달/해' 꼬리, '도움 없음' 구간,
+ * 영역별 하늘(둘 다만), 앞으로 14일 줄, 무거운 구간의 점별 첫 정확 날짜, 상승점·중천점 맞은편의 쉬운
+ * 이름, '오늘 하늘'의 무거운 구간 끝, 시간 미상 일주 바뀜의 쉬운 말 줄.
  */
-export const COUNSELOR_CTX_FORMAT_VERSION = 'v21'
+export const COUNSELOR_CTX_FORMAT_VERSION = 'v22'
 
 export type CounselorDataSource = 'saju' | 'astro'
 
@@ -182,7 +192,11 @@ export function buildCounselorMetaLines(m: CounselorMetaInput): string[] {
   // 년/월/일주의 관계는 유효하다(CONVENTIONS §5 삼주 읽기, B4). 단 년·월·일주가 출생일 24시간
   // 안에서 바뀌면(critic gap 1 — 서울 1988-08-08: 00:32 전 출생이면 일주 甲午) 그 기둥은
   // '사용 가능'에서 빼고, 다른 값·바뀌는 시각·행이 쓰는 정오 값을 적는다.
-  if (m.birthTimeUnknown) parts.push(timeUnknownFlagLine(m))
+  if (m.birthTimeUnknown) {
+    parts.push(timeUnknownFlagLine(m))
+    const plain = plainDayTurnLine(m)
+    if (plain) parts.push(plain)
+  }
   if (m.birthCityUnknown)
     parts.push(
       L(
@@ -247,6 +261,65 @@ function timeUnknownFlagLine(m: CounselorMetaInput): string {
     )
   if (!stableKeys.length) return `${head}${alts.length ? `; ${alts.join('; ')}` : ''}.`
   return `${head}; ${fine}${alts.length ? `; ${alts.join('; ')}` : ''}.`
+}
+
+const ELEMENT_PLAIN: Record<string, { en: string; ko: string }> = {
+  목: { en: 'Wood', ko: '나무' },
+  화: { en: 'Fire', ko: '불' },
+  토: { en: 'Earth', ko: '흙' },
+  금: { en: 'Metal', ko: '쇠' },
+  수: { en: 'Water', ko: '물' },
+}
+
+/** 'HH:MM' → '10:56 p.m.' / '오후 10시 56분'. */
+function twelveHour(hm: string, en: boolean): string {
+  const [h, mm] = hm.split(':').map(Number)
+  const pm = h >= 12
+  const h12 = h % 12 === 0 ? 12 : h % 12
+  if (en) return `${h12}:${String(mm).padStart(2, '0')} ${pm ? 'p.m.' : 'a.m.'}`
+  return `${pm ? '오후' : '오전'} ${pm ? h12 : h}시${mm ? ` ${mm}분` : ''}`
+}
+
+/**
+ * 시간 미상 + 일주가 출생일 안에서 바뀔 때의 쉬운 말 한 줄 — 4차 블라인드(chat10 r5): 답이 'day pillar'
+ * 라는 낱말을 그대로 옮겼다. 금지어를 늘리는 대신 모델이 베낄 쉬운 문장을 데이터에 둔다: 바뀌는 시각
+ * (12시간제), 사주가 그 출생을 다음 날(또는 전날)로 보는 것, 나를 나타내는 기운이 어떻게 바뀌는지
+ * (원소가 다르면 원소, 같으면 부드러운 쪽↔강한 쪽), 풀이 전체가 달라질 수 있음. 일주가 안정적이거나
+ * 사주를 안 쓰면 ''.
+ */
+function plainDayTurnLine(m: CounselorMetaInput): string {
+  const a: PillarAlt | undefined = stabilityOf(m)?.pillars.find((x) => x.pillar === 'day')
+  if (!a) return ''
+  const en = m.lang === 'en'
+  const from = STEMS.find((s) => s.name === a.noon[0])
+  const to = STEMS.find((s) => s.name === a.alt[0])
+  if (!from || !to) return ''
+  const fi = STEMS.indexOf(from)
+  const next = (STEMS.indexOf(to) - fi + 10) % 10 === 1
+  const time = twelveHour(a.switchHm, en)
+  const when = en
+    ? a.altBefore
+      ? `if born before ${time}`
+      : `if born at ${time} or later`
+    : a.altBefore
+      ? `${time} 전에 태어났다면`
+      : `${time} 이후에 태어났다면`
+  const day = en ? (next ? 'the next day' : 'the day before') : next ? '다음 날' : '전날'
+  const fe = ELEMENT_PLAIN[from.element]
+  const te = ELEMENT_PLAIN[to.element]
+  if (!fe || !te) return ''
+  const toStrong = to.yin_yang === '양'
+  const change =
+    from.element !== to.element
+      ? en
+        ? `the element that stands for you turns from ${fe.en} to ${te.en}`
+        : `나를 나타내는 기운이 ${fe.ko}에서 ${te.ko}${te.ko === '흙' ? '으로' : '로'} 바뀌고`
+      : en
+        ? `the element that stands for you stays ${fe.en} but turns from its ${toStrong ? 'softer' : 'stronger'} kind to its ${toStrong ? 'stronger' : 'softer'} kind`
+        : `나를 나타내는 기운은 그대로 ${fe.ko}${['불', '흙', '물'].includes(fe.ko) ? '이' : ''}지만 ${toStrong ? '부드러운' : '강한'} 쪽에서 ${toStrong ? '강한' : '부드러운'} 쪽으로 바뀌고`
+  return en
+    ? `# In plain words: ${when}, saju counts the birth as ${day}, so ${change}, and the whole reading, timing included, could shift.`
+    : `# 쉬운 말: ${when} 사주는 ${day} 태어난 것으로 봐서, ${change} 시기까지 풀이 전체가 달라질 수 있음.`
 }
 
 function birthFingerprint(b: CounselorBirthInput): string {

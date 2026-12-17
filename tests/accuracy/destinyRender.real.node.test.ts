@@ -21,8 +21,9 @@
  *  A10 ZR Spirit: D next L2 Cancer from 2027-09-01, A next L2 Virgo from 2028-02-14.
  *  A11 C day pillar note `甲午 if born before 00:32`: the engine flips at that minute and
  *      23:00 local mean solar time falls there.
- * Plus the daeun line: from-dates on civil birthdays, next = the neighbour pillar in the
- * direction set by year-stem polarity and sex.
+ * Plus the daeun line: from-dates = the precise turn (F4: birth instant + the distance to the
+ * nearest 節 in the run direction at 3 days = 1 year, then + 10 tropical years per cycle), next
+ * = the neighbour pillar in the direction set by year-stem polarity and sex.
  *
  * @vitest-environment node
  */
@@ -212,23 +213,38 @@ run('destiny render: saju timing (A1, A2, daeun)', () => {
         expect(issues).toEqual([])
       })
 
-      it('daeun now: civil-birthday from-dates, next pillar in the polarity/sex direction', async () => {
+      it('daeun now: precise-turn from-dates (F4), next pillar in the polarity/sex direction', async () => {
         const { d, body, today } = await load(id)
         const dn = d.daeunNow!
         expect(dn, 'daeun now line').toBeTruthy()
-        expect(dn.from.slice(5)).toBe(
-          saju
-            .civilBirthday(
-              body.birthDate,
-              Number(dn.from.slice(0, 4)) - Number(body.birthDate.slice(0, 4))
-            )
-            .slice(5)
-        )
-        expect(dn.from <= today).toBe(true)
-        expect(dn.next!.from).toBe(`${Number(dn.from.slice(0, 4)) + 10}${dn.from.slice(4)}`)
-        expect(today < dn.next!.from).toBe(true)
         const yearStem = d.natalPillars.year![0]
         const forward = (STEMS.indexOf(yearStem) % 2 === 0) === (body.gender === 'male')
+        // time unknown: the noon anchor (SSOT TIME_UNKNOWN_ANCHOR), as the engine computes it
+        const birthMs = sky.wallToMs(body.birthDate, body.birthTime ?? '12:00', body.timezone)
+        const startMs = saju.daeunStartMs(birthMs, forward)
+        const cycleMs = 10 * saju.TROPICAL_YEAR_DAYS * sky.DAY_MS
+        const turns = Array.from({ length: 13 }, (_, k) =>
+          sky.ymdIn(startMs + k * cycleMs, body.timezone)
+        )
+        // ±1 day: the 節 instant here and in the engine may straddle a civil midnight
+        const nearTurn = (ymd: string) =>
+          turns.find((t) => Math.abs(Date.parse(t) - Date.parse(ymd)) <= sky.DAY_MS) ?? null
+        const turn = dn.exactTurn ?? dn.from
+        expect(nearTurn(turn), `${turn} vs ${turns.join(', ')}`).not.toBeNull()
+        if (dn.exactTurn) {
+          // the gap: the whole-age date passed, the precise turn not yet
+          expect(dn.around).toBe(false)
+          expect(dn.from <= today && today < dn.exactTurn).toBe(true)
+        } else {
+          expect(dn.around).toBe(true)
+          expect(dn.from <= today).toBe(true)
+        }
+        expect(nearTurn(dn.next!.from), `next ${dn.next!.from}`).not.toBeNull()
+        expect(
+          Math.abs(Date.parse(dn.next!.from) - Date.parse(turn) - cycleMs),
+          'next turn = 10 tropical years later'
+        ).toBeLessThanOrEqual(sky.DAY_MS)
+        expect(today < dn.next!.from).toBe(true)
         expect(dn.next!.pillar).toBe(
           sky.pillarOfIndex(sky.sexagenaryIndex(dn.pillar) + (forward ? 1 : -1))
         )

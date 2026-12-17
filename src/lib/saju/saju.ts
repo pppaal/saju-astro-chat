@@ -33,6 +33,7 @@ import {
   daeunListLength,
   daeunManAge,
   daysToDaeunAge,
+  DAEUN_TROPICAL_YEAR_DAYS,
   DAEUN_SPAN_YEARS,
   type CurrentDaeunResult,
 } from '@/lib/saju/daeunAge'
@@ -475,6 +476,10 @@ export function calculateSajuData(
       ? nextTermUTC.getTime() - birthMs
       : birthMs - prevTermUTC.getTime()
     const daeWoonStartAge = daysToDaeunAge(diffToTermMs / 86400000)
+    // 표시 전용 정밀 시작 순간(F4) — 3일 = 1년을 내림 없이 그대로(1일 = 약 4개월). 대운수·현재
+    // 대운 판정은 위의 내림 나이(daysToDaeunAge)가 그대로 정한다. 상담 데이터가 바뀌는 날을
+    // '생일 + 정수 나이' 대신 이 순간 + 10년 × k 로 적는 데만 쓴다.
+    const daeWoonStartAtMs = birthMs + (diffToTermMs * DAEUN_TROPICAL_YEAR_DAYS) / 3
 
     // 대운 목록·현재 대운 — resolveDaeunAt 하나가 정한다(/api/saju 도 같은 함수). 목록은
     // 최소 10칸, 만 나이가 시작 나이 + 100 을 넘으면 지금 걸린 대운까지 늘어난다
@@ -623,6 +628,7 @@ export function calculateSajuData(
       },
       daeWoon: {
         startAge: daeWoonStartAge,
+        startAtMs: daeWoonStartAtMs,
         isForward,
         current: currentLuckPillar,
         preDaeun,
