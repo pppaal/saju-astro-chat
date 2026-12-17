@@ -125,6 +125,38 @@ describe('TarotChatScreen', () => {
     expect(screen.getByRole('button', { name: 'Will my ex reach out again?' })).toBeInTheDocument()
   })
 
+  it('does not prefetch any card images on first view (FX-06: was 78 animated fronts, ~73MB)', async () => {
+    vi.useFakeTimers()
+    const requested: string[] = []
+    const RealImage = window.Image
+    class SpyImage {
+      set src(v: string) {
+        requested.push(v)
+      }
+    }
+    // @ts-expect-error — test double for the browser Image constructor
+    window.Image = SpyImage
+    const ric = (window as unknown as { requestIdleCallback?: unknown }).requestIdleCallback
+    ;(
+      window as unknown as { requestIdleCallback: (cb: () => void) => number }
+    ).requestIdleCallback = (cb) => {
+      cb()
+      return 1
+    }
+    try {
+      render(<TarotChatScreen />)
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(requested.filter((src) => src.includes('/images/tarot/'))).toEqual([])
+      // The only card art on screen is the selected deck's back (rendered by <Image>).
+      const imgs = Array.from(document.querySelectorAll('img')).map((i) => i.getAttribute('src'))
+      expect(imgs.every((src) => !src || src.includes('/images/tarot/backs/'))).toBe(true)
+    } finally {
+      window.Image = RealImage
+      ;(window as unknown as { requestIdleCallback?: unknown }).requestIdleCallback = ric
+      vi.useRealTimers()
+    }
+  })
+
   it('navigates to /tarot/daily when the daily-tarot chip is clicked', () => {
     render(<TarotChatScreen />)
     fireEvent.click(screen.getByRole('button', { name: /오늘의 타로/ }))

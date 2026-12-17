@@ -30,7 +30,13 @@ export const FUNNEL_EVENT_TYPES = [
 export type FunnelEventType = (typeof FUNNEL_EVENT_TYPES)[number]
 
 /** 로그인 안내 맥락 — loginPrompt.LoginPromptContext 와 같은 값. */
-export const FUNNEL_EVENT_CONTEXTS = ['counselor', 'compatibility', 'tarot', 'generic'] as const
+export const FUNNEL_EVENT_CONTEXTS = [
+  'counselor',
+  'compatibility',
+  'tarot',
+  'tarot_cards',
+  'generic',
+] as const
 export type FunnelEventContext = (typeof FUNNEL_EVENT_CONTEXTS)[number]
 
 /** source — 짧은 고정 라벨(어느 화면/버튼에서). 자유 텍스트 금지: 소문자·숫자·_·- 만. */

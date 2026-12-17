@@ -7,6 +7,8 @@ import { describe, it, expect } from 'vitest'
 import { tarotDeck } from '@/lib/tarot/data'
 import {
   ALL_CARD_SLUGS,
+  cardAltName,
+  cardDisplayName,
   cardSlug,
   cardsOfSuit,
   getCardBySlug,
@@ -61,5 +63,26 @@ describe('neighborCards', () => {
     expect(visited.size).toBe(78)
     // 한 바퀴 돌면 처음으로
     expect(card.id).toBe(tarotDeck[0].id)
+  })
+})
+
+describe('cardAltName / cardDisplayName (FX-12 — 영어 페이지에 한국어 이름 금지)', () => {
+  const fool = tarotDeck[0]
+
+  it('영어 페이지: 부제 없음, 표시 이름은 영어', () => {
+    expect(cardAltName(fool, 'en')).toBeNull()
+    expect(cardDisplayName(fool, 'en')).toBe('The Fool')
+  })
+
+  it('한국어 페이지: 한국어 이름 + 영어 원명 부제', () => {
+    expect(cardDisplayName(fool, 'ko')).toBe(fool.nameKo)
+    expect(cardAltName(fool, 'ko')).toBe('The Fool')
+  })
+
+  it('78장 모두 영어 표시 이름에 한글이 없다', () => {
+    for (const card of tarotDeck) {
+      expect(cardDisplayName(card, 'en')).not.toMatch(/[\uac00-\ud7a3]/)
+      expect(cardAltName(card, 'en')).toBeNull()
+    }
   })
 })

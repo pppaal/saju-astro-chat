@@ -36,6 +36,24 @@ export const SUIT_LABELS: Record<Suit, { ko: string; en: string }> = {
   pentacles: { ko: '펜타클(동전)', en: 'Suit of Pentacles' },
 }
 
+/**
+ * 카드 제목 옆 '다른 언어 이름' 부제. 한국어 페이지에선 영어 원명(The Fool)을
+ * 보조로 보여주지만, 영어 페이지에는 한국어 이름(바보)을 띄우지 않는다 — 영어 전용
+ * 서빙(KO_ENABLED=false) 중 미국 방문자에게 한글이 섞여 보이던 문제(FX-12).
+ * locale 은 호출부가 getServerLocale()(= enabledLocale) 로 받은 값을 넘긴다.
+ */
+export function cardAltName(
+  card: Pick<Card, 'name' | 'nameKo'>,
+  locale: 'ko' | 'en'
+): string | null {
+  return locale === 'ko' ? card.name : null
+}
+
+/** 화면에 보이는 카드 이름(로케일 기준) — 목록 · 이전/다음 링크 · 빵부스러기 공용. */
+export function cardDisplayName(card: Pick<Card, 'name' | 'nameKo'>, locale: 'ko' | 'en'): string {
+  return locale === 'ko' && card.nameKo ? card.nameKo : card.name
+}
+
 export function cardsOfSuit(suit: Suit): Card[] {
   return tarotDeck.filter((c) => c.suit === suit)
 }

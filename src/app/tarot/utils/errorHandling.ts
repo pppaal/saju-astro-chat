@@ -30,7 +30,10 @@ type TarotDrawErrorCode = 'credit_exhausted' | 'auth_failed' | 'server_error'
 export interface TarotDrawError {
   code: TarotDrawErrorCode
   status: number
+  /** 화면에 그대로 띄우는 문구 — 항상 우리 ko/en 문구다(서버 원문은 detail 로만). */
   message: string
+  /** 서버가 보낸 원문(로그·디버깅용). 언어·표현을 보장할 수 없어 화면엔 쓰지 않는다. */
+  detail?: string
 }
 
 function extractApiErrorMessage(errorData: unknown): string {
@@ -46,22 +49,26 @@ function extractApiErrorMessage(errorData: unknown): string {
   return ''
 }
 
+/**
+ * 카드 뽑기(/api/tarot) 실패를 화면용으로 분류한다. isKo 는 호출부가 로케일 스위치
+ * (enabledLocale)를 거쳐 정한다. 서버 원문(한국어일 수도, 'Invalid spread' 같은 개발자용
+ * 문구일 수도 있음)은 화면에 내보내지 않는다 — 영어 화면에 한국어 에러가 뜨던 FX-01.
+ */
 export function classifyTarotDrawError(
   status: number,
   errorData: unknown,
   isKo: boolean
 ): TarotDrawError {
-  const detail = extractApiErrorMessage(errorData)
+  const detail = extractApiErrorMessage(errorData) || undefined
 
   if (status === 402) {
     return {
       code: 'credit_exhausted',
       status,
-      message:
-        detail ||
-        (isKo
-          ? '리딩 크레딧이 부족합니다. 충전 후 다시 시도해 주세요.'
-          : 'Not enough reading credits. Please recharge and try again.'),
+      message: isKo
+        ? '이 리딩에 쓸 크레딧이 부족해요. 충전한 뒤 다시 시도해 주세요.'
+        : 'You need more credits for this reading. Top up and try again.',
+      detail,
     }
   }
 
@@ -69,21 +76,30 @@ export function classifyTarotDrawError(
     return {
       code: 'auth_failed',
       status,
-      message:
-        detail ||
-        (isKo
-          ? '인증이 만료되었거나 유효하지 않습니다. 다시 로그인해 주세요.'
-          : 'Authentication is invalid or expired. Please sign in again.'),
+      message: isKo
+        ? '로그인이 만료됐어요. 다시 로그인하면 리딩을 이어 갈 수 있어요.'
+        : 'Your sign-in has expired. Sign in again to continue your reading.',
+      detail,
+    }
+  }
+
+  if (status === 429) {
+    return {
+      code: 'server_error',
+      status,
+      message: isKo
+        ? '요청이 잠시 몰렸어요. 1분쯤 뒤에 다시 시도해 주세요.'
+        : 'Too many requests right now. Please wait a minute and try again.',
+      detail,
     }
   }
 
   return {
     code: 'server_error',
     status,
-    message:
-      detail ||
-      (isKo
-        ? '카드 드로우 중 서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.'
-        : 'A server error occurred while drawing cards. Please try again shortly.'),
+    message: isKo
+      ? '카드를 뽑는 중에 문제가 생겼어요. 잠시 후 다시 시도해 주세요.'
+      : 'Something went wrong while drawing your cards. Please try again in a moment.',
+    detail,
   }
 }
