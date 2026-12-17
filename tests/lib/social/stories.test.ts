@@ -97,6 +97,7 @@ import {
 import { socialDayKey } from '@/lib/social/dayKey'
 import { artFactsFor, artFor } from '@/lib/social/inkArt'
 import { artKeyString } from '@/lib/social/cardDesign/ink/params'
+import { tarotArtKey } from '@/lib/social/cardImageUrl'
 import { holidayNameEn } from '@/lib/social/holidays'
 import { textProblem } from '@/lib/social/visualText'
 import { getDrafts } from '@/lib/social/draftStore'
@@ -598,6 +599,73 @@ describe('frame content (engine facts + checked draft hooks only)', () => {
       kind: 'none',
       code: 'no_tarot_draft',
     })
+  })
+
+  // r6 — 타로 캐러셀·단일·릴스가 그날 피드에 나간 날, 저녁 타로 스토리가 같은 카드(새 글 스토리와 같은 그림)를
+  // 또 보였다(12/25 Two of Wands, 12/29 Two of Cups, 12/21·12/31).
+  it('타로: 그날 IG 피드에 나간 카드(정·역 무관)는 저녁 스토리에 다시 쓰지 않는다 — 다른 카드가 없으면 건너뜀', () => {
+    const angleB = (o: Parameters<typeof mk>[1] = {}) =>
+      mk('tarot-b', {
+        category: 'tarot',
+        angle: 'B',
+        cardName: 'The Star',
+        hook: 'The Star: one honest reset tonight.',
+        ...o,
+      })
+    for (const mediaKind of ['carousel', 'image', 'reel'] as const) {
+      const fed = mk('tarot1', {
+        category: 'tarot',
+        cardName: 'The Star',
+        hook: 'The Star asks for a slow, honest reset.',
+        igPublishedAt: `${DAY}T19:06:00.000Z`,
+        mediaKind,
+      })
+      const drafts = [fed, angleB()]
+      expect(buildStoryFrame('tarot', input({ drafts })), mediaKind).toEqual({
+        kind: 'none',
+        code: 'tarot_card_on_feed',
+      })
+      // 역방향 초안도 같은 그림이다.
+      expect(
+        buildStoryFrame('tarot', input({ drafts: [fed, angleB({ isReversed: true })] })).kind
+      ).toBe('none')
+    }
+    // 발행 마커만 있어도(기록 전) 나간 글이다.
+    const marked = buildStoryFrame(
+      'tarot',
+      input({
+        drafts: [tarotDraft(), angleB()],
+        markers: new Map([['tarot1:instagram', { at: `${DAY}T19:06:00Z` }]]),
+      })
+    )
+    expect(marked).toEqual({ kind: 'none', code: 'tarot_card_on_feed' })
+    // 피드에 아직 안 나갔으면 그대로(각도 A 먼저).
+    const notYet = buildStoryFrame('tarot', input({ drafts: [angleB(), tarotDraft()] }))
+    expect(notYet.kind === 'ready' && notYet.source).toBe('tarot1')
+  })
+
+  it('타로: 다른 카드의 타로 초안이 있으면 그 카드로 — 같은 입력이면 늘 같은 선택', () => {
+    const fed = mk('tarot1', {
+      category: 'tarot',
+      cardName: 'Two of Wands',
+      hook: 'Two of Wands: a calm look at future planning.',
+      igPublishedAt: `${DAY}T19:06:00.000Z`,
+      mediaKind: 'carousel',
+    })
+    const other = mk('tarot2', {
+      category: 'tarot',
+      angle: 'B',
+      cardName: 'The Star',
+      hook: 'The Star asks for a slow, honest reset.',
+    })
+    const a = buildStoryFrame('tarot', input({ drafts: [fed, other] }))
+    const b = buildStoryFrame('tarot', input({ drafts: [other, fed] }))
+    expect(a.kind).toBe('ready')
+    expect(b).toEqual(a)
+    if (a.kind !== 'ready') return
+    expect(a.source).toBe('tarot2')
+    expect(storyParams(a.url).get('t')).toBe('The Star')
+    expect(storyParams(a.url).get('a')).toBe(tarotArtKey('The Star'))
   })
 })
 

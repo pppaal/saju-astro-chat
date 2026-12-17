@@ -73,6 +73,7 @@ vi.mock('sharp', () => ({
 import { GET } from '@/app/api/social/card/route'
 import { socialBeatImageUrl, socialSlideImageUrl } from '@/lib/social/cardImageUrl'
 import { loadOgFonts, loadOgFontsWithHeavyHan } from '@/lib/share/ogFont'
+import { logger } from '@/lib/logger'
 
 /** JSX 트리의 모든 문자열 자식. */
 function texts(node: unknown): string[] {
@@ -515,6 +516,24 @@ describe('GET /api/social/card — 디자인 스위치(ink 기본 · d=legacy ·
     expect(res.status).toBe(200)
     expect(h.renders).toHaveLength(2)
     expect(texts(h.renders[1].el)).toContain('KOREAN ASTROLOGY (SAJU)')
+  })
+
+  it('ink 렌더 실패 로그에는 원본 s 대신 아는 변형 이름이나 앞 32자만 남긴다(공개 라우트)', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined)
+    try {
+      const junk = 'Z'.repeat(500) + '\n\u0007tail'
+      h.emptyOnce = true
+      await GET(req(`/api/social/card?s=${encodeURIComponent(junk)}&v=saju&t=x&h=Rest`))
+      h.emptyOnce = true
+      await GET(req('/api/social/card?s=beat&v=saju&t=Rest%20today&i=1&n=4'))
+      const failed = warn.mock.calls.filter(([msg]) => String(msg).includes('ink render failed'))
+      expect(failed.map(([, meta]) => (meta as { variant: string }).variant)).toEqual([
+        'Z'.repeat(32),
+        'beat',
+      ])
+    } finally {
+      warn.mockRestore()
+    }
   })
 
   it('한국어 카드(KO 켜짐 + lang=ko)는 레거시 — ink 폰트엔 한글이 없다', async () => {

@@ -162,6 +162,16 @@ export async function GET(req: Request): Promise<Response> {
 // 같은 URL 이 킬 스위치 뒤엔 레거시로 그려지므로 브라우저 캐시는 하루까지만(배포마다 CDN 캐시는 비워진다).
 const INK_CACHE = 'public, max-age=86400, s-maxage=86400'
 
+// 공개 라우트라 로그에 원본 s 를 그대로 쓰지 않는다 — 아는 변형 이름만, 모르는 값은 앞 32자(제어 문자 빼고).
+const INK_VARIANTS: ReadonlySet<string> = new Set(['slide', 'story', 'cover', 'beat'])
+function variantForLog(raw: string | null): string {
+  if (raw === null) return 'card'
+  if (INK_VARIANTS.has(raw)) return raw
+  return Array.from(raw.slice(0, 256).replace(/[\u0000-\u001f\u007f]/g, ''))
+    .slice(0, 32)
+    .join('')
+}
+
 /** ink 카드 — 실패(렌더 예외·빈 출력)면 null(호출부가 레거시로 그린다). JPEG 변환 실패는 PNG 그대로. */
 async function renderInk(url: URL): Promise<Response | null> {
   let png: Buffer
@@ -179,7 +189,7 @@ async function renderInk(url: URL): Promise<Response | null> {
     if (png.length === 0) throw new Error('empty render')
   } catch (error) {
     logger.warn('[social/card] ink render failed — serving the legacy card', {
-      variant: url.searchParams.get('s') ?? 'card',
+      variant: variantForLog(url.searchParams.get('s')),
       error: error instanceof Error ? error.message : String(error),
     })
     return null

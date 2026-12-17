@@ -12,7 +12,8 @@
 //            elementTiming.ts, 공휴일 표 포함). "조심할 것" 목록은 없다.
 //   newpost  ≈ 2pm ET — "New on the feed": 그날 IG 피드에 *실제로 나간* 글(캐러셀 먼저 — 아직이면 마지막
 //            슬롯까지 기다린다)의 커버 장 제목/후크 + 그 글의 그림·종이.
-//   tarot    ≈ 8pm ET, 타로 날만 — 그날 타로 초안의 카드 + 후크(공휴일엔 밤 종이 X).
+//   tarot    ≈ 8pm ET, 타로 날만 — 그날 타로 초안의 카드 + 후크(공휴일엔 밤 종이 X). 그 카드가 그날 IG
+//            피드에 이미 나갔으면(새 글 스토리와 같은 그림) 건너뛴다.
 // 문구는 전부 이미 검사를 지난 초안 문구(후크·캐러셀 커버 장) 또는 엔진 사실·고정 문구뿐 — 새 LLM 문구
 // 없음, 그래서 안전 검사 호출도 없다. 그래도 이미지에 찍힐 모든 문구는 한 번 더 visualText.textProblem
 // (금지 목록 + copySafetyHits, 그 날이 공휴일이면 공휴일 규칙까지)을 지나야 한다 — 걸리면 다음 후보, 없으면
@@ -402,16 +403,39 @@ function newPostFrame(input: StoryBuildInput): StoryBuild {
   return { kind: 'none', code: 'copy_blocked' }
 }
 
+/** 초안 그림의 타로 카드 번호(정·역 구분 없이 — 같은 그림이다). 타로 카드가 아니면 null. */
+function tarotCardOf(d: SocialPostDraft): string | null {
+  const art =
+    inkParamsOf(d.cardImage).art ??
+    (draftCategory(d) === 'tarot' ? tarotArtKey(d.cardName ?? '', d.isReversed) : undefined)
+  return /^tarot:(\d+)/.exec(art ?? '')?.[1] ?? null
+}
+
 function tarotFrame(input: StoryBuildInput): StoryBuild {
   const { date, drafts, markers } = input
   const holiday = artFactsFor(date).holiday
-  // 오늘 피드에 아직 안 나간 타로 초안 먼저(같은 그림을 두 번 보이지 않게), 그다음 각도 A.
-  const rank = (d: SocialPostDraft) =>
-    (igPublishedAt(d, markers) === null ? 0 : 2) + (draftAngle(d) === 'A' ? 0 : 1)
-  const cands = drafts
-    .filter((d) => draftCategory(d) === 'tarot' && !d.series && usableSource(d, date))
+  // 그날 IG 피드(릴스·캐러셀·단일)에 나간 카드는 저녁 스토리에 다시 쓰지 않는다 — 피드와 "새 글" 스토리에서
+  // 이미 본 그림이다. 저녁 슬롯(01–03 UTC)엔 그날 피드 슬롯(15·19·23 UTC)이 다 지나 있어 같은 날이면 같은
+  // 결과다. 그날 타로 초안은 모두 그날의 카드 하나라(subjectFor) 다른 카드가 없으면 건너뛴다.
+  const onFeed = new Set(
+    drafts
+      .filter((d) => d.date === date && igPublishedAt(d, markers) !== null)
+      .map(tarotCardOf)
+      .filter((c): c is string => c !== null)
+  )
+  // 각도 A 먼저.
+  const rank = (d: SocialPostDraft) => (draftAngle(d) === 'A' ? 0 : 1)
+  const all = drafts.filter(
+    (d) => draftCategory(d) === 'tarot' && !d.series && usableSource(d, date)
+  )
+  if (all.length === 0) return { kind: 'none', code: 'no_tarot_draft' }
+  const cands = all
+    .filter((d) => {
+      const card = tarotCardOf(d)
+      return card === null || !onFeed.has(card)
+    })
     .sort((a, b) => rank(a) - rank(b))
-  if (cands.length === 0) return { kind: 'none', code: 'no_tarot_draft' }
+  if (cands.length === 0) return { kind: 'none', code: 'tarot_card_on_feed' }
   for (const d of cands) {
     const art = tarotArtKey(d.cardName ?? '', d.isReversed)
     if (!art) continue

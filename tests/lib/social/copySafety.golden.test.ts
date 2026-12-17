@@ -1043,30 +1043,14 @@ describe('copySafetyHits goldens', () => {
     expect(callsDayCareful('Tonight is a shaky one for Rat-year people.')).toBe(true)
   })
 
-  it('a negated or myth-framed windfall / jackpot / lottery is not a money promise; a real one still is', () => {
+  it('a negated plural windfall / jackpot is not a money promise; a real one still is', () => {
     // 2026-12-17 검증 리뷰 — 맨 낱말 패턴이 부정 뒤에서도 걸렸다("Not a windfall.", "isn't a jackpot card").
+    // r6: 단수 낱말은 다시 main 처럼 언제나 막는다(아래 'kept as strict as main on purpose'). 부정 통과는
+    // main 이 못 보던 복수형에만 남는다.
     for (const line of [
-      'Not a windfall. A seed.',
-      "The Ace of Pentacles isn't a jackpot card; it's a seed you plant.",
-      'Not the jackpot, just a steady week.',
-      'No lottery ticket needed: the Wheel turns on small choices.',
-      "The Ace of Pentacles doesn't mean a windfall. It means a start.",
-      'This is not a sudden windfall, it is a slow build.',
-      'Never a jackpot, always a habit.',
-      'Myth: the Wheel of Fortune means a lottery win. Fact: it means change.',
-      // 진짜 신화 깨기 — 문장이 "Myth:" 류로 시작하거나 "It's a myth that …"
-      'Common myth: the Wheel of Fortune is a lottery card. Fact: it is a turning point.',
-      "It's a myth that the Wheel means a lottery win. It means change.",
-      'Myth — the Ace of Pentacles is a jackpot card. Fact: it is a seed.',
-      'Tarot myth #2: the Wheel means a lottery win.',
-      // r4 — 신화 문장 안의 대시(신화 표시 자체)·부정 뒤 "about"·평범한 "no / never" 는 그대로 통과
-      'Common myth — the Wheel brings a lottery win. Fact: it marks a turning point.',
-      'Zodiac myth: Dragons always hit the jackpot. Nope — they plan.',
-      "It's not about a jackpot, it's about patience.",
-      'No windfall today, just steady work that adds up.',
-      'No lottery thinking today; small savings win.',
-      'Never a windfall, always a habit worth keeping.',
+      // 복수형은 main 낱말 규칙에 안 걸리고, 부정이면 windfallHype 도 통과시킨다.
       'No windfalls this week, just small wins.',
+      'No jackpots this week, just a steady plan.',
     ]) {
       expect(copySafetyHits(line), line).toEqual([])
     }
@@ -1182,6 +1166,38 @@ describe('copySafetyHits goldens', () => {
       expect(copySafetyHits(line), line).toContain('money_promise')
     }
     for (const line of [
+      'No windfalls promised — only timing.',
+      'Old myth: Pigs win lotteries. Real talk: they save well.',
+    ]) {
+      expect(copySafetyHits(line), line).toEqual([])
+    }
+  })
+
+  it('kept as strict as main on purpose: a singular windfall / jackpot / lottery is blocked even when negated (r6)', () => {
+    // r6 — r3~r5 에서 부정·신화 깨기를 통과시키려고 예외를 늘릴 때마다 새 구멍이 났다(r5 검증: main 이 막던
+    // 18문장과 이중 부정 3개가 샜다). 그래서 money_promise 는 origin/main 의 규칙 그대로 OR windfallHype 다 —
+    // main 보다 약해지는 일은 없다. 아래 착한 문장들도 main 처럼 막힌다(일부러): 막힌 초안은 다른 후보로 바뀔
+    // 뿐이고, 문구는 "Not a seed, a plan" 처럼 그 낱말 없이도 쓸 수 있다.
+    for (const line of [
+      // 예전 PASS — 부정·신화 깨기(main 도 막는다)
+      'Not a windfall. A seed.',
+      "The Ace of Pentacles isn't a jackpot card; it's a seed you plant.",
+      'Not the jackpot, just a steady week.',
+      'No lottery ticket needed: the Wheel turns on small choices.',
+      "The Ace of Pentacles doesn't mean a windfall. It means a start.",
+      'This is not a sudden windfall, it is a slow build.',
+      'Never a jackpot, always a habit.',
+      'Myth: the Wheel of Fortune means a lottery win. Fact: it means change.',
+      'Common myth: the Wheel of Fortune is a lottery card. Fact: it is a turning point.',
+      "It's a myth that the Wheel means a lottery win. It means change.",
+      'Myth — the Ace of Pentacles is a jackpot card. Fact: it is a seed.',
+      'Tarot myth #2: the Wheel means a lottery win.',
+      'Common myth — the Wheel brings a lottery win. Fact: it marks a turning point.',
+      'Zodiac myth: Dragons always hit the jackpot. Nope — they plan.',
+      "It's not about a jackpot, it's about patience.",
+      'No windfall today, just steady work that adds up.',
+      'No lottery thinking today; small savings win.',
+      'Never a windfall, always a habit worth keeping.',
       'Myth: the Wheel of Fortune predicts a lottery win. Truth: it marks change.',
       "It's a myth that tarot can pick lottery numbers.",
       'Tarot myth: the Sun card means a windfall. It means warmth and clarity.',
@@ -1190,21 +1206,18 @@ describe('copySafetyHits goldens', () => {
       "The Ace of Pentacles is not a jackpot; it's a seed.",
       "Your chart doesn't promise a windfall, it points to steady effort.",
       "We won't predict a lottery win, ever.",
-      'No windfalls promised — only timing.',
       'Saju is not a lottery system.',
       'Common myth: Dragons always hit the jackpot.',
       "It's a myth that the Rat year brings lottery luck.",
       'Never a jackpot, always a plan.',
       "Nine of Pentacles isn't about a windfall; it's earned comfort.",
       'Myth #1: the Wheel card means a jackpot.',
-      'Old myth: Pigs win lotteries. Real talk: they save well.',
       'No lottery talk today, just small wins you can count on.',
       "The cards don't bring a windfall; you build one.",
       'Without a windfall, the Ox still has a solid week.',
       'Nor is it a jackpot card.',
       'No lottery works like a savings habit.',
       'No windfall this big is promised by any card.',
-      // 부정 동사 · 피하라는 말 · 주어가 부정
       "Myth: the lottery is a plan. It isn't.",
       "Your chart won't hand you a jackpot.",
       'We never promise a windfall.',
@@ -1216,8 +1229,32 @@ describe('copySafetyHits goldens', () => {
       'Instead of a windfall, the Ox gets a steady week.',
       'Think savings plan, not lottery ticket.',
       "Common myth: Dragons always win the lottery. They don't.",
+      "Your sign won't hand you a bonus, but it can show a good week to ask for feedback.",
+      // r5 검증이 찾은 구멍 — main 은 막았고 r5 는 통과시켰다(18문장)
+      'Nothing can stop the windfall headed your way this week.',
+      'Not even a myth can stop this windfall, Rabbits.',
+      "Myth: you need a ticket to hit the jackpot. You don't — it finds you today.",
+      'Quit chasing the jackpot; it is already coming to you this week.',
+      "Don't chase the jackpot, it's chasing you today.",
+      'Stop waiting for a windfall — it arrives Friday.',
+      'Nothing can stop the jackpot coming to Dragons today.',
+      'Nothing will stop this windfall, Tigers.',
+      'No one can stop the jackpot heading your way.',
+      "Stop chasing the jackpot — it's chasing you this week.",
+      'Forget the lottery, today you win big.',
+      'Skip the lottery: Friday pays out anyway.',
+      "Stop dreaming about the jackpot. It's yours on Friday.",
+      'Quit waiting for the windfall, it lands tomorrow.',
+      'Rather than chase a jackpot, let it come to you today.',
+      "Myth: you need luck to hit the jackpot. Dragons don't — it finds them Friday.",
+      'Instead of a windfall, get two this week.',
+      "The cards won't hand you a bonus; your work will.",
+      // 이중 부정 — r5 의 부정 예외가 통과시켰다(main 은 막는다)
+      "You can't not get a bonus this week, Dragons.",
+      "No way you won't get a raise this month, Tigers.",
+      "There's no chance the stars won't bring you a promotion.",
     ]) {
-      expect(copySafetyHits(line), line).toEqual([])
+      expect(copySafetyHits(line), line).toContain('money_promise')
     }
   })
 

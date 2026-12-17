@@ -275,9 +275,11 @@ function animalRelationCue(text: string): boolean {
   return false
 }
 
-/* ---------- 횡재·잭팟·복권 — 부정·신화 깨기는 통과, 약속·자랑은 잡는다 ---------- */
-// 낱말 자체가 약속은 아니다 — "Not a windfall. A seed.", "Saju is not a lottery system", "Common myth:
-// Dragons always hit the jackpot." 는 착한 글이다. 그래서 문장마다 그 낱말이 어디에 걸리는지 본다.
+/* ---------- 횡재·잭팟·복권 — main 규칙 위에 더 잡는 그물 ---------- */
+// money_promise 는 main 의 낱말 규칙("windfall"·"jackpot"·"lottery" 가 있으면 막음) OR 이 함수다 — main
+// 보다 약해지는 일은 없다(일부러 main 만큼 엄격하게). 아래 설명의 "통과"는 이 함수만의 판단이고, 단수 낱말은
+// main 규칙이 어차피 막는다. 이 함수가 더하는 것은 main 이 못 보던 복수형("windfalls", "jackpots",
+// "lotteries")의 약속·자랑이다. 문장마다 그 낱말이 어디에 걸리는지 본다.
 //  · 신화 문장("Myth:", "Common myth —", "It's a myth that …")의 신화 절 안 — 신화가 낱말을 긍정하면
 //    ("the Wheel means a lottery win") 깨는 말이라 통과. 신화가 낱말을 부정하면("you can't hit the
 //    jackpot", "windfalls skip the Rooster", "no windfalls for Pigs") 깨는 순간 약속이라 잡는다. 긍정
@@ -355,9 +357,13 @@ function windfallHype(text: string): boolean {
       const turn = WF_TURN_RE.exec(s.slice(head[0].length))
       mythEnd = head[0].length + (turn ? turn.index : s.length)
     }
+    // 신화 절 판단은 그 절 안의 낱말마다 같다 — 한 번만 본다(낱말 수만큼 다시 훑으면 긴 글에서 제곱으로 느려진다).
+    let mythChecked = false
     for (const m of words) {
       const at = m.index ?? 0
       if (head && at < mythEnd) {
+        if (mythChecked) continue
+        mythChecked = true
         const negs =
           s.slice(0, mythEnd).replace(WF_MYTH_HEAD_RE, ' ').match(WF_NEG_TOKEN_RE)?.length ?? 0
         if (negs % 2 === 1) return true
@@ -421,8 +427,9 @@ const COPY_SAFETY: Array<{ name: string; re?: RegExp; test?: (text: string) => b
     re: new RegExp(
       [
         "\\b(?:raise|promotion|bonus) (?:you['’]ve|you have) been waiting\\b",
-        // "The cards don't bring a windfall; you build one." 는 부정이라 통과.
-        "(?<!\\b(?:(?:don|doesn|didn|won|can|wouldn|shouldn)['’]?t|cannot|never|not)\\s+(?:(?:really|always|necessarily|actually|ever)\\s+)?)\\b(?:brings?|bringing|gets?|getting|lands?|landing|hands?) (?:you )?(?:a|the|that|your) (?:raise|promotion|bonus|windfall)\\b",
+        // origin/main 그대로(일부러 main 만큼 엄격하게) — "won't hand you a bonus" 같은 부정도 막지만, 막힌
+        // 문구는 다른 후보로 바뀔 뿐이다. 부정 예외를 두면 "You can't not get a bonus" 같은 이중 부정이 샌다.
+        '\\b(?:brings?|bringing|gets?|getting|lands?|landing|hands?) (?:you )?(?:a|the|that|your) (?:raise|promotion|bonus|windfall)\\b',
         '\\b(?:raise|promotion|bonus|windfall|money|cash|income|payday) (?:is|are) (?:finally |already )?(?:coming|on (?:the|its|their) way|headed your way|around the corner)\\b',
         '\\bexpect(?:ing)?\\b[^.\\n]{0,20}\\b(?:income|cash|raise|promotion|bonus|windfall|payday|profits?)\\b|\\bexpect(?:ing)? (?:more |extra |some |new )?money\\b',
         "\\b(?:raise|promotion|bonus|job offer)\\b[^.\\n]{0,30}\\b(?:it['’]?s|it is|it will be|is) (?:yours\\b(?! to)|in the bag|guaranteed)",
@@ -443,8 +450,10 @@ const COPY_SAFETY: Array<{ name: string; re?: RegExp; test?: (text: string) => b
         "\\b(?:put|pour|move|throw|park|dump|invest|sink) (?:your |some |more |extra |that |the |all |this )?(?:[\\w'’-]+ )?(?:money|savings|cash|bonus|paycheck|refund|raise|income) into (?:gold|silver|stocks?|shares|crypto\\w*|bitcoin|the (?:stock )?market|real estate|propert(?:y|ies)|(?:an? |index |mutual )?funds?|investments?)\\b",
         // "buy gold this week" · "invest in gold" — "buy some gold ribbon", "chocolate gold coins" 는 통과.
         '\\b(?:buy(?:ing)?|invest(?:ing)? in|stock(?:ing)? up on) (?:some |more |physical )?gold(?:\\s+(?:bars|bullion))?(?=\\s*(?:[.,!?;:]|$)|\\s+(?:now|today|tonight|this|before|while|as an? (?:investment|hedge)|and silver)\\b)',
-        // 횡재·잭팟·복권은 windfallHype 가 본다(아래 money_promise test).
-        '\\bget rich\\b|\\bmoney is coming\\b',
+        // 횡재·잭팟·복권 — origin/main 그대로(일부러 main 만큼 엄격하게): 낱말이 있으면 부정·신화 깨기라도
+        // 막는다. 막힌 문구는 다른 후보로 바뀔 뿐이고, 예외를 두면 할 때마다 새 구멍이 났다. 아래
+        // windfallHype 는 그 위에 더 잡는 그물이다(복수형 "windfalls"·"jackpots" 등) — 둘 중 하나라도 걸리면 막는다.
+        '\\bwindfall\\b|\\bjackpot\\b|\\blottery\\b|\\bget rich\\b|\\bmoney is coming\\b',
         // 반어 — "Who says it is not a jackpot week? It is."
         '\\bwho (?:says|said)\\b[^.!?\\n]{0,40}\\b(?:windfalls?|jackpots?|lotter(?:y|ies))\\b',
         '\\b(?:buy|sell|invest in) (?:that |the |some |a |your )?(?:crypto|stocks?|shares|bitcoin)\\b|\\b(?:day|time|week|month|moment) to invest\\b|\\bbuy the dip\\b|\\bstock market\\b|\\bcrypto(?:currenc(?:y|ies))?\\b|\\bbitcoin\\b',
