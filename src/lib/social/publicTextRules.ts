@@ -914,8 +914,11 @@ export function copySafetyHits(text: string, opts: { onHoliday?: boolean } = {})
 // "Year of the Goat")은 띠 사람이 아니라 해라서 세지 않는다.
 const MENTION_RE = new RegExp(`\\b(${ANIMAL_WORD})\\b`, 'gi')
 const YEAR_NOUN_AFTER_RE = /^[- ]year\b(?!s?[- ](?:people|persons?|folks|friends?|kids|babies))/i
+// 해 이름 앞 — 관사, 또는 연도 숫자("2027 Fire Goat year", "The 2027 Goat year", "Your 2027's Goat year").
 const YEAR_NOUN_BEFORE_RE =
-  /\b(?:a|an|the|this|next|last)\s+(?:(?:wood|fire|earth|metal|water)[- ])?$/i
+  /(?:\b(?:a|an|the|this|next|last)|\b(?:19|20)\d\d(?:['’]s)?)\s+(?:(?:wood|fire|earth|metal|water)[- ])?$/i
+// 연도 숫자가 뒤에 붙은 해 이름("Goat year 2027", "Goat Year (2027)").
+const YEAR_NUMBER_AFTER_RE = /^[- ]year\s+\(?(?:of\s+)?(?:19|20)\d\d\b/i
 const BORN_IN_BEFORE_RE =
   /\bborn (?:in|during) (?:a|an|the)\s+(?:(?:wood|fire|earth|metal|water)[- ])?$/i
 
@@ -927,6 +930,7 @@ function animalMentions(s: string): Array<{ key: string; at: number }> {
     const after = s.slice(at + m[0].length)
     if (!/^[A-Z]/.test(m[1]) && !/^[- ]years?\b/i.test(after)) continue
     if (/\byear of (?:the )?$/i.test(before)) continue
+    if (YEAR_NUMBER_AFTER_RE.test(after)) continue
     if (
       YEAR_NOUN_AFTER_RE.test(after) &&
       YEAR_NOUN_BEFORE_RE.test(before) &&

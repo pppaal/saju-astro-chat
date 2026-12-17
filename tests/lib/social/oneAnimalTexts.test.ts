@@ -69,6 +69,35 @@ describe('oneAnimalTexts — image text names one animal', () => {
     for (const t of keep) expect(oneAnimalTexts([t])).toEqual([t])
   })
 
+  // r4 — 연도 숫자가 붙은 해 이름(2027 입춘 시리즈 소재명)은 띠 사람이 아니라 해 — 세지 않는다.
+  // 전에는 "2027 Fire Goat year for Rat-year people" 가 다른 띠(양)로 시작한다고 통째로 빠졌다.
+  it('연도 숫자가 붙은 해 이름("2027 Fire Goat year", "The 2027 Goat year", "Goat year 2027")은 세지 않는다', () => {
+    const keep = [
+      '2027 Fire Goat year for Rat-year people',
+      "2027's Fire Goat year: what it means for Rats",
+      'Born in a Tiger year? Your 2027 Goat year',
+      'The 2027 Goat year vs your Snake sign: your sign feeds the year',
+      'Goat year 2027: Rats, start slow.',
+      'Goat Year (2027) for Dragon-year people',
+    ]
+    for (const t of keep) expect(oneAnimalTexts([t])).toEqual([t])
+    expect(oneAnimalTexts(['2027 Fire Goat year for Rat-year people'], 'rat')).toEqual([
+      '2027 Fire Goat year for Rat-year people',
+    ])
+    // 띠 사람은 여전히 센다 — 연도가 있어도 "Goat-year people" 은 양띠 사람.
+    expect(oneAnimalTexts(['Goat-year people in 2027 lead; Rats wait.'], 'rat')).toEqual([''])
+    expect(oneAnimalTexts(['Rats shine in 2027, Horses rest.'], 'rat')).toEqual([
+      'Rats shine in 2027',
+    ])
+    // 해 이름 뒤에 다른 띠가 사람으로 나오면 그 절은 자른다.
+    expect(
+      oneAnimalTexts(
+        ['The 2027 Goat year vs your Ox sign: a direct clash; the Goat sits opposite the Ox.'],
+        'ox'
+      )
+    ).toEqual(['The 2027 Goat year vs your Ox sign: a direct clash'])
+  })
+
   it('기준 띠는 여러 문구에 걸쳐 이어진다(제목 → 헤드라인 → 본문)', () => {
     expect(
       oneAnimalTexts(['Ox rising (Wood day)', 'Ox-years, send it.', 'Tigers: pause. Rest early.'])

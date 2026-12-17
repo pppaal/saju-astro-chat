@@ -759,8 +759,10 @@ to them). A test checks that the base64 matches the TTF bytes.
   never the caution animal (the card title drops "· Y caution" too): **one animal per image**. The
   image text follows the same rule (`publicTextRules.oneAnimalTexts`, when the URL is built and again
   at render): a hook, slide, beat or story line that names a second animal keeps only the clause
-  about the drawn animal; Threads copy and captions keep both. All-animal posts (the Monday 12-animal
-  week, Ipchun, Lunar New Year; `za=all`) list animals by design and keep their text.
+  about the drawn animal; Threads copy and captions keep both. A year's name is not a second animal
+  ("the Fire Goat year", "Year of the Goat", "2027 Fire Goat year", "Goat year 2027"), so the 2027
+  countdown titles stay whole. All-animal posts (the Monday 12-animal week, Ipchun, Lunar New Year;
+  `za=all`) list animals by design and keep their text.
 - Tarot: the drawn card, reversed when the draft's card is reversed.
 - Astrology: the spotlight sign's traditional ruler planet (moon / solstice when a caller supplies
   that sky fact; the social crons do not compute it yet).
