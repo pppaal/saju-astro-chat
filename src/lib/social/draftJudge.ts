@@ -1003,6 +1003,12 @@ export interface BestOfInput {
   dayNote?: string
   /** 발행일이 공휴일(holidays.holidayNameEn) — 결정론 검증이 "today is a careful day" 를 잡게. */
   onHoliday?: boolean
+  /**
+   * 이 실행에서 안전 검사가 이미 예산·상한·모드·키로 막혔다 (full 모드 초안 크론). 심사가 돌면
+   * 검사가 필요 없으니 그대로 진행하고, 심사 없이 뽑힐 글(유효 1개 · 심사 실패 · 마감)만 검사를
+   * 부르지 않고 바로 fail closed (safety_failed, safetyStop) — 거절될 호출을 또 시도하지 않는다.
+   */
+  safetyBlocked?: boolean
 }
 
 /** 심사 호출을 시작하려면 마감까지 최소 이만큼 남아 있어야 한다. */
@@ -1118,6 +1124,27 @@ export async function runBestOf(input: BestOfInput): Promise<BestOfResult> {
   const unjudged = async (
     why: 'single' | 'judge_off' | 'deadline' | 'judge_failed'
   ): Promise<BestOfResult> => {
+    if (input.safetyBlocked) {
+      logger.info('[social/judge] unjudged pick dropped — the safety check is blocked this run', {
+        slot: input.slot,
+        why,
+      })
+      return {
+        judge: { instagram: 0, threads: 0, candidates: valid.length },
+        usd,
+        llmCalls,
+        validCount: valid.length,
+        failures,
+        rejected,
+        judged: false,
+        budgetStop: false,
+        safetyChecked: false,
+        igWinner: null,
+        threadsWinner: null,
+        veto: { instagram: 'safety_failed', threads: 'safety_failed' },
+        safetyStop: true,
+      }
+    }
     const safety = await runSafetyCheck({
       userPrompt: buildSafetyUserPrompt(input.subject, first, input.recent, input.dayNote),
       ...(input.deadlineMs !== undefined ? { deadlineMs: input.deadlineMs } : {}),

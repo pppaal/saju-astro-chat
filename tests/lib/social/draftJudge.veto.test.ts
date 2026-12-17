@@ -332,6 +332,46 @@ describe('runBestOf — safety check when the judge did not run', () => {
     expect(r.veto).toEqual({ instagram: 'safety_failed', threads: 'safety_failed' })
   })
 
+  it('safetyBlocked (the check was refused earlier this run): an unjudged pick is dropped with no call; a judged pick goes on', async () => {
+    // 유효 1개 → 심사 없음 → 검사를 부르지 않고 fail closed.
+    const single = await runBestOf({ ...input([A]), safetyBlocked: true })
+    expect(kinds()).toEqual(['draft'])
+    expect(single.igWinner).toBeNull()
+    expect(single.threadsWinner).toBeNull()
+    expect(single.veto).toEqual({ instagram: 'safety_failed', threads: 'safety_failed' })
+    expect(single.safetyStop).toBe(true)
+    expect(single.safetyChecked).toBe(false)
+    expect(single.llmCalls).toBe(1)
+
+    // 심사 실패 → 심사 없는 길 → 역시 호출 없이 fail closed.
+    calls.length = 0
+    judgeFail = 'error'
+    const failed = await runBestOf({ ...input([A, B]), safetyBlocked: true })
+    expect(kinds()).toEqual(['draft', 'draft', 'judge'])
+    expect(failed.igWinner).toBeNull()
+    expect(failed.safetyStop).toBe(true)
+
+    // 심사가 승자를 고르면 안전 검사는 필요 없다 — 막혀 있어도 그대로 나간다.
+    calls.length = 0
+    judgeFail = null
+    judgeFor = (hooks) => ({
+      candidates: hooks.map((h, i) => ({
+        n: i + 1,
+        instagram: h === B.hook ? full : mid,
+        threads: h === B.hook ? full : mid,
+      })),
+      instagram: { winner: hooks.indexOf(B.hook) + 1 },
+      threads: { winner: hooks.indexOf(B.hook) + 1 },
+    })
+    const judged = await runBestOf({ ...input([A, B]), safetyBlocked: true })
+    expect(kinds()).toEqual(['draft', 'draft', 'judge'])
+    expect(judged.judged).toBe(true)
+    expect(judged.igWinner!.hook).toBe(B.hook)
+    expect(judged.threadsWinner!.hook).toBe(B.hook)
+    expect(judged.safetyStop).toBe(false)
+    expect(judged.veto).toEqual({})
+  })
+
   it('no valid candidate ⇒ no safety call', async () => {
     queues.draft = [{ fail: 'error' }]
     const r = await runBestOf({

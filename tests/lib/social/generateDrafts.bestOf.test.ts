@@ -24,6 +24,8 @@ const state = {
   // 안전 검사(kind safety — 심사가 돌지 않은 글) 응답. safetyFail 이면 그 사유로 실패.
   safetyOut: safeVerdict() as unknown,
   safetyFail: null as null | string,
+  // 안전 검사 호출마다 (응답 전에) 불린다 — 실행 도중 모드 전환 같은 상황 재현용.
+  onSafety: null as null | (() => void),
 }
 const llmCalls: Array<{ kind: string; systemPrompt: string; userPrompt: string }> = []
 /** 안전 검사 통과 응답 (두 플랫폼 ok). */
@@ -81,6 +83,7 @@ vi.mock('@/lib/social/llm', () => ({
         return { ok: true, data, usd: 0.04, model: 'claude-opus-5-5', mode: state.mode }
       }
       if (req.kind === 'safety') {
+        state.onSafety?.()
         if (state.safetyFail)
           return { ok: false, reason: state.safetyFail, usd: 0, mode: state.mode }
         const data = parse(state.safetyOut)
@@ -173,6 +176,7 @@ beforeEach(() => {
     judgeFn: null,
     safetyOut: safeVerdict(),
     safetyFail: null,
+    onSafety: null,
   })
   // 기존 테스트는 v1 심사(원래 번호·순서)를 핀한다. v2(기본)는 아래 spend-up 블록에서.
   process.env.SOCIAL_JUDGE_V2 = 'off'
@@ -438,6 +442,96 @@ describe('fillDailyDrafts — judge veto and the safety check', () => {
     delete process.env.SOCIAL_TEMPLATE_FALLBACK
     const off = await fillDailyDrafts(DATE, { deadlineMs: far() })
     expect(off.created).toBe(0)
+  })
+})
+
+describe('fillDailyDrafts — safety check blocked in full mode (judged slots go on)', () => {
+  // 2026-12-17 검증 S1/S2: full 모드에서 안전 검사 상한이 찼을 때 — 심사가 도는 슬롯은 검사가
+  // 필요 없으니 계속 채우고, 심사 없이 뽑힐 슬롯만 비운다(예전엔 한 슬롯의 거절이 실행 전체를 멈춰
+  // 12 중 2 만 채웠다).
+  const topicOf = (userPrompt: string) => /Topic of the day: (.*)/.exec(userPrompt)?.[1] ?? ''
+  /** 처음 도착한 프롬프트의 소재 슬롯만 후보 2·3 이 실패 → 유효 1개 → 심사 없이 안전 검사로. */
+  const singleValidForFirstTopic = () => {
+    let first: string | null = null
+    state.failDraftFor = (userPrompt) => {
+      const t = topicOf(userPrompt)
+      if (first === null) first = t
+      return t === first && directionN(userPrompt) !== 1 ? 'error' : null
+    }
+    return () => first
+  }
+
+  it('S1: safety cap reached, every slot judged ⇒ 12/12 and no safety call', async () => {
+    state.safetyFail = 'budget'
+    const report = await fillDailyDrafts(DATE, { deadlineMs: far() })
+    expect(report.created).toBe(12)
+    expect(report.missingSlots).toEqual([])
+    expect(byKind('draft')).toHaveLength(36)
+    expect(byKind('judge')).toHaveLength(12)
+    expect(byKind('safety')).toHaveLength(0)
+  })
+
+  it('S2: one unjudged slot hits the blocked safety check ⇒ only that topic is lost; judged slots still fill', async () => {
+    state.safetyFail = 'budget'
+    const firstTopic = singleValidForFirstTopic()
+    const report = await fillDailyDrafts(DATE, { deadlineMs: far() })
+    const t = firstTopic()!
+    const lostSlots = byKind('draft').filter((c) => topicOf(c.userPrompt) === t).length / 3
+    expect(lostSlots).toBeGreaterThanOrEqual(1)
+    expect(lostSlots).toBeLessThan(4)
+    // 모든 슬롯이 후보를 샀다 — 한 슬롯의 거절이 실행을 멈추지 않는다.
+    expect(byKind('draft')).toHaveLength(36)
+    expect(byKind('judge')).toHaveLength(12 - lostSlots)
+    expect(byKind('safety').length).toBeGreaterThanOrEqual(1)
+    expect(byKind('safety').length).toBeLessThanOrEqual(lostSlots)
+    expect(report.created).toBe(12 - lostSlots)
+    expect(report.missingSlots).toHaveLength(lostSlots)
+    expect(drafts().every((d) => d.copySource !== 'template')).toBe(true)
+  })
+
+  it('S2 with templates on: the lost angle-A slot falls back to a template; B slots stay empty', async () => {
+    process.env.SOCIAL_TEMPLATE_FALLBACK = 'on'
+    state.safetyFail = 'budget'
+    const firstTopic = singleValidForFirstTopic()
+    const report = await fillDailyDrafts(DATE, { deadlineMs: far() })
+    const t = firstTopic()!
+    const lostSlots = byKind('draft').filter((c) => topicOf(c.userPrompt) === t).length / 3
+    const templates = drafts().filter((d) => d.copySource === 'template')
+    expect(templates.every((d) => d.angle === 'A')).toBe(true)
+    expect(templates.length).toBeLessThanOrEqual(lostSlots)
+    // 심사가 돈 슬롯은 템플릿이 아니라 모델 글 그대로.
+    expect(drafts().filter((d) => d.copySource !== 'template')).toHaveLength(12 - lostSlots)
+    expect(report.created).toBe(12 - report.missingSlots.length)
+    expect(report.missingSlots.every((k) => k.endsWith(':B'))).toBe(true)
+  })
+
+  it('after the block, a slot that would go unjudged (the run turned lean) buys no candidates', async () => {
+    state.safetyFail = 'budget'
+    singleValidForFirstTopic()
+    // 첫 안전 검사 뒤 이 달이 lean 으로 넘어간다 — 그 뒤 시작하는 슬롯은 후보 1 · 심사 없음.
+    state.onSafety = () => {
+      state.mode = 'lean'
+    }
+    const report = await fillDailyDrafts(DATE, { deadlineMs: far() })
+    // 이미 돌던 슬롯(동시 최대 4)만 후보를 샀다. 나머지는 검사를 못 지날 글이라 사지 않는다.
+    expect(byKind('draft').length).toBeLessThanOrEqual(4 * 3)
+    expect(byKind('draft').every((c) => !c.userPrompt.includes('never heard of Saju'))).toBe(true)
+    expect(byKind('safety').length).toBeLessThanOrEqual(4)
+    expect(report.created).toBeLessThanOrEqual(4)
+    expect(report.created).toBe(byKind('judge').length)
+  })
+
+  it('kind headroom low (no judge in full mode) ⇒ a blocked safety check still stops the run', async () => {
+    state.boost = {
+      boost: false,
+      stage: 1,
+      kindHeadroom: { draft: 'ok', judge: 'low', reply: 'ok' },
+    }
+    state.safetyFail = 'budget'
+    const report = await fillDailyDrafts(DATE, { deadlineMs: far() })
+    expect(report.created).toBe(0)
+    expect(byKind('judge')).toHaveLength(0)
+    expect(byKind('draft').length).toBeLessThanOrEqual(4)
   })
 })
 

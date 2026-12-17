@@ -1366,6 +1366,13 @@ export async function fillDailyDrafts(
     const dayNote = holidayBriefLineEn(date)
     const judgeDayNote = holidayJudgeLineEn(date)
     let llmStopped = !llmAllowed
+    /**
+     * full 모드에서 안전 검사가 예산·상한·모드·키로 막혔다. 심사가 도는 슬롯은 안전 검사가 필요
+     * 없으니 계속 사고, 심사 없이 뽑힐 슬롯(후보 1 · 실행 중 lean)만 후보를 사지 않고 건너뛴다.
+     * lean · 심사 없음(kind low) · 후보 1 설정이면 모든 슬롯이 검사를 거쳐야 하니 llmStopped 로
+     * 멈춘다 (아래 r.safetyStop).
+     */
+    let safetyStopped = false
     const queue = [...work]
 
     const runSlot = async (slot: DraftSlot): Promise<void> => {
@@ -1386,8 +1393,20 @@ export async function fillDailyDrafts(
       let draft: SocialPostDraft | null = null
       // 안전 검사가 예산·모드·키로 막혀 글을 버렸다 — LLM 을 못 쓸 때처럼 템플릿 폴백 대상.
       let safetyStop = false
+      let n = candidatesFor(slot, slotMode)
+      // 심사가 도는 슬롯인가 — 아니면 첫 유효 후보가 안전 검사를 지나야 한다.
+      const judgeSlot = judgeAllowed && slotMode === 'full' && n > 1
+      if (!llmStopped && safetyStopped && !judgeSlot) {
+        // 그 검사가 이 실행에서 이미 막혔다 — 후보를 사도 버려질 뿐. 템플릿 폴백(켜져 있으면
+        // 각도 A)만 아래에서 시도하고, 빈 슬롯은 다음 실행이 채운다.
+        safetyStop = true
+        logger.info('[social/generate] unjudged slot skipped — safety check blocked this run', {
+          date,
+          slot: slot.key,
+        })
+      }
 
-      if (!llmStopped) {
+      if (!llmStopped && !safetyStop) {
         const format: SocialFormat = topic
           ? 'classic'
           : formatFor(slot.category, slot.angle, date, plan)
@@ -1397,7 +1416,6 @@ export async function fillDailyDrafts(
           category: slot.category,
           series: Boolean(slot.series),
         })
-        let n = candidatesFor(slot, slotMode)
         let slotBoost = boostOn && slotMode === 'full' && n > 1
         if (slotBoost && callDeadlineMs - Date.now() < BOOST_SLOT_MIN_WINDOW_MS) {
           if (opts.allowDefer) {
@@ -1432,7 +1450,7 @@ export async function fillDailyDrafts(
           subject,
           systemPrompt,
           userPrompts,
-          judge: judgeAllowed && slotMode === 'full' && n > 1,
+          judge: judgeSlot,
           deadlineMs: callDeadlineMs,
           ...(slotBoost ? { candidateTiers: cand.tiers, judgeTier: cand.judgeTier } : {}),
           directions: cand.directions,
@@ -1440,21 +1458,35 @@ export async function fillDailyDrafts(
           ...(recent ? { recent } : {}),
           ...(judgeDayNote ? { dayNote: judgeDayNote } : {}),
           ...(holidayNameEn(date) ? { onHoliday: true } : {}),
+          ...(safetyStopped ? { safetyBlocked: true } : {}),
         })
         usd += r.usd
         llmCalls += r.llmCalls
         if (r.budgetStop) llmStopped = true
         safetyStop = r.safetyStop
-        // 안전 검사가 예산·상한·모드·키로 막혔다 — 남은 슬롯의 후보를 더 사면 검사를 못 지나 버려질
-        // 뿐이다. 초안 예산 정지와 같은 깃발로 멈추고, 남은 각도 A 슬롯은 템플릿 폴백(켜져 있으면).
+        // 안전 검사가 예산·상한·모드·키로 막혔다. 남은 슬롯도 심사 없이 뽑힌다면(lean · 실행 중
+        // lean · kind low · 후보 1) 후보를 더 사도 검사를 못 지나 버려질 뿐 — 초안 예산 정지와 같은
+        // 깃발로 멈추고, 남은 각도 A 슬롯은 템플릿 폴백(켜져 있으면). full 모드에서 심사가 도는
+        // 슬롯은 검사가 필요 없으니 계속 사고, 심사 없이 뽑힐 슬롯만 건너뛴다(safetyStopped).
         if (r.safetyStop) {
-          if (!llmStopped) {
-            logger.warn('[social/generate] safety check blocked — no more candidates this run', {
-              date,
-              slot: slot.key,
-            })
+          const laterSlotsJudged = slotMode === 'full' && judgeAllowed && fullN > 1
+          if (laterSlotsJudged) {
+            if (!safetyStopped) {
+              logger.warn(
+                '[social/generate] safety check blocked — judged slots go on, unjudged picks are skipped this run',
+                { date, slot: slot.key }
+              )
+            }
+            safetyStopped = true
+          } else {
+            if (!llmStopped) {
+              logger.warn('[social/generate] safety check blocked — no more candidates this run', {
+                date,
+                slot: slot.key,
+              })
+            }
+            llmStopped = true
           }
-          llmStopped = true
         }
         // 플랫폼마다 따로 — 한쪽이 보류(심사 0점 · 안전 검사)여도 다른 쪽은 나간다.
         if (r.igWinner || r.threadsWinner) {
