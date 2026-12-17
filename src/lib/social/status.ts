@@ -42,6 +42,7 @@ import {
   type SocialBudget,
 } from './spend'
 import { activeSeries, socialSeriesEnabled } from './series'
+import { readStoryStatus, type IgStoryStatus } from './stories'
 import { draftAngle, type SocialPostDraft, type SocialSeries } from './types'
 import { carouselsPerDay, kineticReelsPerDay } from './visuals'
 
@@ -107,6 +108,11 @@ export interface SocialStatus {
   governor?: SocialGovernorView | null
   /** 오늘 시리즈 슬롯 (series.ts) — 없으면 null. */
   seriesToday?: SocialSeries | null
+  /**
+   * 오늘 IG 스토리 (stories.ts) — 계획·게시·실패 수, 마지막 오류 코드, 프레임별 상태. 피드 수(schedule)와
+   * 따로 센다(스토리는 피드 상한에 들어가지 않는다). 읽지 못하면 null. 옛 응답엔 없다.
+   */
+  stories?: IgStoryStatus | null
 }
 
 /** 어드민에 보여줄 조절기 상태 — 목표·오늘 기준선·단계·사유. */
@@ -249,6 +255,7 @@ export async function buildSocialStatus(now: Date = new Date()): Promise<SocialS
     () => (socialSeriesEnabled() ? activeSeries(dayKey) : null),
     null
   )
+  const stories = await safe('stories', () => readStoryStatus(dayKey, now), null)
 
   const counted = countDraftStatus(drafts)
   const starved = draftRunsDoneFor(dayKey, now)
@@ -297,5 +304,6 @@ export async function buildSocialStatus(now: Date = new Date()): Promise<SocialS
     direction,
     governor,
     seriesToday,
+    stories,
   }
 }

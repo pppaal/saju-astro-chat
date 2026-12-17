@@ -350,6 +350,46 @@ describe('GET /api/admin/social/status', () => {
     })
     // 12-09 는 시리즈 기간(12-17 부터) 전
     expect(status.seriesToday).toBeNull()
+    // 스토리 줄은 따로 온다(아래 테스트가 내용을 본다).
+    expect(status.stories).toMatchObject({ enabled: true, perDay: 2 })
+  })
+
+  it('IG stories: planned/published/failed for the ET day, separate from the feed counts', async () => {
+    process.env.IG_USER_ID = '1784'
+    process.env.IG_ACCESS_TOKEN = 'ig-token'
+    // 2026-12-09 는 타로 날(JDN 짝수) — 3장 계획. 18:30 UTC: 아침 슬롯 지남, 새 글·타로 아직.
+    redis.store.set('social:story:2026-12-09:morning', {
+      status: 'failed',
+      at: '2026-12-09T17:06:00.000Z',
+      attempts: 2,
+      code: 'container_400_m10',
+    })
+    const res = await GET(get())
+    const { status } = (await res.json()).data
+    expect(status.stories).toEqual({
+      enabled: true,
+      configured: true,
+      perDay: 2,
+      readable: true,
+      planned: 3,
+      published: 0,
+      failed: 1,
+      lastErrorCode: 'container_400_m10',
+      frames: [
+        {
+          frame: 'morning',
+          status: 'failed',
+          code: 'container_400_m10',
+          at: '2026-12-09T17:06:00.000Z',
+          attempts: 2,
+        },
+        { frame: 'newpost', status: 'planned' },
+        { frame: 'tarot', status: 'planned' },
+      ],
+    })
+    // 피드 쪽 숫자는 그대로.
+    expect(status.schedule.igPublished).toBe(1)
+    expect(status.schedule.igLimit).toBe(3)
   })
 
   it('isolates a failing section instead of failing the whole panel', async () => {

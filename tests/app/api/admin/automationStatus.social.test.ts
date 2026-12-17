@@ -238,6 +238,40 @@ describe('automation-status — social rows', () => {
     expect(r['social-publish'].detail).toContain('정지 상태를 읽지 못함')
   })
 
+  it('IG stories: a short note on the publish row, failures with the last code; health unchanged', async () => {
+    const base = status()
+    const stories = {
+      enabled: true,
+      configured: true,
+      perDay: 2,
+      readable: true,
+      planned: 3,
+      published: 1,
+      failed: 1,
+      lastErrorCode: 'container_400_m10',
+      frames: [],
+    }
+    vi.mocked(buildSocialStatus).mockResolvedValue({ ...base, stories } as never)
+    let r = await rows()
+    expect(r['social-publish'].health).toBe('on')
+    expect(r['social-publish'].detail).toContain('스토리 1/3 (실패 1, container_400_m10)')
+
+    vi.mocked(buildSocialStatus).mockResolvedValue({
+      ...base,
+      stories: { ...stories, failed: 0, lastErrorCode: null, published: 2 },
+    } as never)
+    r = await rows()
+    expect(r['social-publish'].detail).toContain('스토리 2/3')
+    expect(r['social-publish'].detail).not.toContain('실패')
+
+    vi.mocked(buildSocialStatus).mockResolvedValue({
+      ...base,
+      stories: { ...stories, enabled: false, planned: 0 },
+    } as never)
+    r = await rows()
+    expect(r['social-publish'].detail).not.toContain('스토리')
+  })
+
   it('a failing social snapshot still returns the table, social rows off', async () => {
     vi.mocked(buildSocialStatus).mockRejectedValue(new Error('redis down'))
     const r = await rows()
