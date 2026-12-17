@@ -1,10 +1,11 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useSession } from 'next-auth/react'
 import { useConsent } from '@/contexts/ConsentContext'
 import { useI18n } from '@/i18n/I18nProvider'
+import { useBottomOverlay } from '@/hooks/useBottomOverlay'
 import styles from './consentBanner.module.css'
 
 export function ConsentBanner() {
@@ -41,12 +42,19 @@ export function ConsentBanner() {
     setVisible(status === 'pending' && legalNeedsConsent === false)
   }, [status, legalNeedsConsent])
 
+  // 배너가 떠 있는 동안 그 높이를 <html> 에 알린다(useBottomOverlay) — 홈은 그동안
+  // 하단 고정 입력창을 흐름대로 두고 페이지 끝을 배너만큼 띄워, 배너와 입력창이
+  // 하단에 겹쳐 쌓이지 않게 한다(main-page.module.css).
+  const bannerRef = useRef<HTMLDivElement>(null)
+  useBottomOverlay(bannerRef, visible)
+
   if (!visible) {
     return null
   }
 
   return (
     <div
+      ref={bannerRef}
       className={styles.banner}
       role="dialog"
       aria-live="polite"

@@ -1,9 +1,11 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useI18n } from '@/i18n/I18nProvider'
 import { isStandalonePWA } from '@/lib/auth/detectPWA'
 import { getStoredBirthInfo } from '@/app/(main)/birthInfoStorage'
+import { BOTTOM_TOAST_STYLE } from '@/components/ui/bottomToastStyle'
+import { useBottomOverlay } from '@/hooks/useBottomOverlay'
 
 /**
  * "앱으로 설치하기" 안내 배너.
@@ -45,6 +47,9 @@ export default function PWAInstallPrompt(_props: { locale: 'ko' | 'en' }) {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null)
   const [showBanner, setShowBanner] = useState(false)
   const [variant, setVariant] = useState<'install' | 'ios'>('install')
+  // 떠 있는 동안 높이를 <html> 에 알려 메인 하단 입력창과 겹쳐 쌓이지 않게 한다.
+  const bannerRef = useRef<HTMLDivElement>(null)
+  useBottomOverlay(bannerRef, showBanner)
 
   useEffect(() => {
     if (isStandalonePWA()) return
@@ -90,9 +95,11 @@ export default function PWAInstallPrompt(_props: { locale: 'ko' | 'en' }) {
 
   return (
     <div
+      ref={bannerRef}
       role="dialog"
       aria-label={t('pwa.installAriaLabel', 'Install as app')}
-      className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom)+0.375rem)] left-[max(0.75rem,env(safe-area-inset-left))] right-[max(0.75rem,env(safe-area-inset-right))] z-[var(--z-notification)] mx-auto max-w-sm rounded-xl border border-[#e7e5e4] bg-white p-2.5 shadow-[0_16px_36px_rgba(28,25,23,0.14)]"
+      className="fixed z-[var(--z-notification)] mx-auto max-w-sm rounded-xl border border-[#e7e5e4] bg-white p-2.5 shadow-[0_16px_36px_rgba(28,25,23,0.14)]"
+      style={BOTTOM_TOAST_STYLE}
     >
       <div className="flex items-start gap-2">
         <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[rgba(212,181,114,0.15)] text-base">
