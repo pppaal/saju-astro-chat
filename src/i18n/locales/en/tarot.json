@@ -25,7 +25,13 @@
       "drawingDesc": "Reading the cards you chose...",
       "pleaseWait": "This may take 20-30 seconds",
       "redirecting": "Redirecting to Tarot...",
-      "redraw": "Redraw"
+      "redraw": "Redraw",
+      "creditExhaustedTitle": "Not enough credits",
+      "creditExhaustedDesc": "You need more credits for this reading. Top up and try again.",
+      "authFailedTitle": "Please sign in again",
+      "authFailedDesc": "Your sign-in has expired. Sign in again to continue your reading.",
+      "buyCredits": "Get credits",
+      "retry": "Try again"
     },
     "results": {
       "title": "Results",

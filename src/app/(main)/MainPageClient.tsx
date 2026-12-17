@@ -30,6 +30,12 @@ import { AppHeader, AppHeaderIconButton } from '@/components/ui/AppHeader'
 
 type Locale = 'en' | 'ko'
 
+// 홈을 "보통 스크롤 페이지"로 여는 조건 — 폰·태블릿(좁은 폭 또는 터치 위주 포인터)과
+// 아주 낮은/가로 뷰포트. 이 조건이면 html/body 를 잠그지 않고 문서가 스크롤된다.
+// main-page.module.css 의 같은 미디어쿼리(폰 스크롤 블록 + 낮은 뷰포트 블록)와 짝.
+export const SCROLLING_HOME_QUERY =
+  '(max-width: 767px), (pointer: coarse), (max-height: 620px), (orientation: landscape) and (max-height: 500px)'
+
 interface MainPageClientProps {
   initialLocale: Locale
   initialMessages: I18nMessages
@@ -171,31 +177,30 @@ export default function MainPageClient({ initialLocale }: MainPageClientProps) {
     if (sp.get('openBirth') === '1') setBirthModalOpen(true)
   }, [])
 
-  // Lock the page to the viewport — the home is a single-screen UI and
-  // any scroll on body/html (URL bar collapse, overscroll bounce, etc.)
-  // clips the bottom controls. On very short viewports (small phones,
-  // landscape, in-app browsers with large bottom UI) the CSS releases
-  // the lock and the body becomes scrollable; mirror that here so the
-  // JS overflow hint matches the layout and the user can reach the
-  // chat bar. Restore on unmount so other routes scroll normally.
+  // Desktop only: lock the page to the viewport — there the home is a
+  // single-screen UI and any scroll on body/html clips the bottom controls.
+  // Phones / touch screens (and very short or landscape viewports) get a
+  // normal scrolling page instead: the CSS releases the fixed container
+  // (main-page.module.css, SCROLLING_HOME_QUERY 와 같은 조건) and here we keep
+  // html/body scrollable. 폰에서 잠그면 서비스 목록이 몇 px 로 눌려 안 보이고
+  // 아무것도 스크롤되지 않았다(인앱 브라우저는 더 심함). Restore on unmount so
+  // other routes scroll normally.
   useEffect(() => {
     if (typeof document === 'undefined' || typeof window === 'undefined') return
     const prevBody = document.body.style.overflow
     const prevHtml = document.documentElement.style.overflow
 
-    const shortViewport = window.matchMedia(
-      '(max-height: 620px), (orientation: landscape) and (max-height: 500px)'
-    )
+    const scrollingHome = window.matchMedia(SCROLLING_HOME_QUERY)
     const apply = () => {
-      const next = shortViewport.matches ? '' : 'hidden'
+      const next = scrollingHome.matches ? '' : 'hidden'
       document.body.style.overflow = next
       document.documentElement.style.overflow = next
     }
     apply()
-    shortViewport.addEventListener('change', apply)
+    scrollingHome.addEventListener('change', apply)
 
     return () => {
-      shortViewport.removeEventListener('change', apply)
+      scrollingHome.removeEventListener('change', apply)
       document.body.style.overflow = prevBody
       document.documentElement.style.overflow = prevHtml
     }

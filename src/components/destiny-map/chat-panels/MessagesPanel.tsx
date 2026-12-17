@@ -31,6 +31,8 @@ interface MessagesPanelProps {
   /** 커스텀 empty state — compat 같이 다른 hero (💕 + 두 사람) 가 필요할 때.
    *  미지정 시 destiny 기본 (HexDPLogo + pickGreeting). */
   customEmptyState?: React.ReactNode
+  /** 기본 빈 상태(로고 + 인사말) 아래에 덧붙일 내용 — 비로그인 안내 등. */
+  emptyExtra?: React.ReactNode
   /** 입력창 도구 (파일/타로/차트) 안내 힌트 노출 여부. 호출자가 user 턴 수와
    *  localStorage dismiss 상태 기준으로 결정해 넘겨준다. */
   showToolHint?: boolean
@@ -53,6 +55,7 @@ export const MessagesPanel = React.memo(function MessagesPanel({
   onOpenClarifier,
   clarifierUsed,
   customEmptyState,
+  emptyExtra,
   showToolHint,
   onDismissToolHint,
 }: MessagesPanelProps) {
@@ -91,6 +94,7 @@ export const MessagesPanel = React.memo(function MessagesPanel({
               <HexDPLogo size={64} />
             </div>
             <p className={styles.emptyText}>{heroGreeting}</p>
+            {emptyExtra}
             {/* Suggestion chips removed per user request — "나는 어떤
                 사람이에요? ✨" / "올해 무슨 일이 생길까요?" / "행운의
                 숫자/색깔 알려줘" felt like a fortune-app catalog when

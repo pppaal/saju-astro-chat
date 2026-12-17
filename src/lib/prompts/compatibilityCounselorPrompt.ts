@@ -30,14 +30,27 @@ const bi = (ko: string, en: string): Bilingual => ({ ko, en })
 // INTRO 는 선택된 시너스트리 도메인(사주/점성/둘 다)에 맞춰 "무슨 데이터를
 // 근거로 답하는지" 문구가 바뀐다 — 점성을 끈 상담에서 "점성 데이터를 근거로"
 // 라고 박아 두면 모델이 없는 데이터를 지어내게 된다.
-function buildIntro(sources: DestinySources): Bilingual {
+function buildIntro(sources: DestinySources, opts: CompatPromptOptions = {}): Bilingual {
   const dataKo = sources.saju && sources.astro ? '사주·점성' : sources.saju ? '사주' : '점성'
   const dataEn =
     sources.saju && sources.astro ? 'saju and astrology' : sources.saju ? 'saju' : 'astrology'
+  // 영어·한국어가 아닌 언어로 물었을 때(chatReplyLang 의 mirrorUserLanguage) — 답은 그 언어로, 자료는
+  // EN 그대로. 아래 '한자·기호 금지'가 일본어·중국어 답의 평범한 글자를 막지 않게 짚는다.
+  if (opts.mirrorUserLanguage) {
+    return bi(
+      `사용자가 마지막 메시지를 쓴 언어로 답한다 (일본어로 물으면 일본어로, 스페인어로 물으면 스페인어로 — 아래 자료가 영어나 한국어여도). 아래의 한자·기호 금지는 차트 기호(천간·지지·행성 기호) 이야기지, 그 언어의 평범한 글자 이야기가 아니다. 아래 == 참여자 정보 == 블록의 ${dataKo} 시너스트리 데이터를 근거로 사용자의 질문에 직접 답변한다.`,
+      `Respond in the language the user wrote their latest message in (a question in Japanese gets a Japanese answer, one in Spanish a Spanish answer), even though the ${dataEn} context below is in English and may carry Korean labels. The no-CJK / no-glyph rules below mean chart glyphs (stems, branches, planet symbols), not the ordinary script of the user's language. Answer the user directly from the ${dataEn} synastry data in the == Participants == block.`
+    )
+  }
   return bi(
     `반드시 한국어로만 답한다 (사용자 질문이 영어여도 한국어로). 아래 == 참여자 정보 == 블록의 ${dataKo} 시너스트리 데이터를 근거로 사용자의 질문에 직접 답변한다.`,
     `Always respond in English only (even if the ${dataEn} context below is in Korean). Answer the user directly from the ${dataEn} synastry data in the == Participants == block.`
   )
+}
+
+/** 시스템 프롬프트 옵션 — mirrorUserLanguage: 영어·한국어 외 언어 질문이면 그 언어로 답하게 한다. */
+export interface CompatPromptOptions {
+  mirrorUserLanguage?: boolean
 }
 
 const TONE = bi(
@@ -288,7 +301,7 @@ const FOLLOWUP = bi(
  * - 단일 소스: 융합 규칙·반대 도메인 규칙을 빼고 SCOPE 지시(그 시스템만, 반대
  *   시스템 언급 금지)를 STRUCTURE 뒤에 끼운다.
  */
-function buildBlocks(sources: DestinySources): Bilingual[] {
+function buildBlocks(sources: DestinySources, opts: CompatPromptOptions = {}): Bilingual[] {
   const both = sources.saju && sources.astro
   // 도메인 규칙은 그 시스템의 시너스트리 블록이 컨텍스트에 있을 때만 의미 있다.
   const ruleBullets: Bilingual[] = [
@@ -301,7 +314,7 @@ function buildBlocks(sources: DestinySources): Bilingual[] {
     ...(sources.saju ? SAJU_RULES : []),
     ...(both ? FUSION_RULES : []),
   ]
-  const blocks: Bilingual[] = [buildIntro(sources), TONE, LENGTH, STRUCTURE]
+  const blocks: Bilingual[] = [buildIntro(sources, opts), TONE, LENGTH, STRUCTURE]
   if (!both) blocks.push(sources.saju ? SAJU_ONLY_SCOPE : ASTRO_ONLY_SCOPE)
   blocks.push(
     bi(
@@ -321,11 +334,13 @@ function buildBlocks(sources: DestinySources): Bilingual[] {
 // 세 가지 소스 조합(둘 다/사주만/점성만) 모두 검사 — 단일 소스 경로의 누락도 잡는다.
 if (process.env.NODE_ENV !== 'production') {
   for (const sources of [ALL_SOURCES, { saju: true, astro: false }, { saju: false, astro: true }]) {
-    for (const [i, b] of buildBlocks(sources).entries()) {
-      if (!b.ko?.trim() || !b.en?.trim()) {
-        throw new Error(
-          `[compatibilityCounselorPrompt] block #${i} is missing a ko/en translation — keep both sides in sync.`
-        )
+    for (const mirrorUserLanguage of [false, true]) {
+      for (const [i, b] of buildBlocks(sources, { mirrorUserLanguage }).entries()) {
+        if (!b.ko?.trim() || !b.en?.trim()) {
+          throw new Error(
+            `[compatibilityCounselorPrompt] block #${i} is missing a ko/en translation — keep both sides in sync.`
+          )
+        }
       }
     }
   }
@@ -333,13 +348,15 @@ if (process.env.NODE_ENV !== 'production') {
 
 /**
  * Build the compatibility counselor system prompt for the given language.
- * sources 로 사주만/점성만/둘 다 시너스트리를 정한다(기본: 둘 다).
+ * sources 로 사주만/점성만/둘 다 시너스트리를 정한다(기본: 둘 다). opts.mirrorUserLanguage 면 첫 줄의
+ * '영어로만'을 '사용자가 쓴 언어로'로 바꾼다(나머지 블록은 바이트 동일).
  */
 export function buildCompatibilityCounselorPrompt(
   lang: PromptLang,
-  sources: DestinySources = ALL_SOURCES
+  sources: DestinySources = ALL_SOURCES,
+  opts: CompatPromptOptions = {}
 ): string {
-  const out = buildBlocks(sources)
+  const out = buildBlocks(sources, opts)
     .map((b) => b[lang])
     .join('\n\n')
   // KO: 데이터 블록과 동일하게 구조 태그(cross/[CRITICAL]/Composite 등)를 한글로

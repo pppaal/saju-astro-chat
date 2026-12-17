@@ -7,8 +7,11 @@ import { RotateCcw, Sparkles } from 'lucide-react'
 import BackButton from '@/components/ui/BackButton'
 import type { Spread } from '@/lib/tarot/tarot.types'
 import type { CardColorOption } from '@/lib/tarot/tarotThemeConfig'
+import { PICK_DECK_SIZE } from '@/lib/tarot/pendingPicks'
 
-const TOTAL_CARDS = 40 // 부채꼴 펼침 — 시각적으로 더 풍성하고 카드 선택 변화 폭 확보
+// 부채꼴 펼침 — 시각적으로 더 풍성하고 카드 선택 변화 폭 확보. 비로그인 방문자가 고른 자리를
+// 로그인 왕복 동안 ?picks= 로 보존하므로(pendingPicks.ts) 장수는 그쪽 상수 하나로 맞춘다.
+const TOTAL_CARDS = PICK_DECK_SIZE
 
 interface CardPickingScreenProps {
   locale: string

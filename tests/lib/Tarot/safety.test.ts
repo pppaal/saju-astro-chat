@@ -30,10 +30,16 @@ describe('isDangerousQuestion (crisis 모듈 위임)', () => {
 })
 
 describe('buildCrisisPayload', () => {
-  it('ko: 1393 핫라인이 overall 과 advice 에 모두 들어간다', () => {
+  it('ko: 한국 109 · 미국 988 핫라인이 overall 과 advice 에 모두 들어간다', () => {
     const p = buildCrisisPayload({ language: 'ko', cardCount: 3 })
-    expect(p.overall).toContain('1393')
-    expect(p.advice).toContain('1393')
+    // 한국 자살예방상담전화는 2024-01-01 부터 109(옛 1393).
+    expect(p.overall).toContain('109')
+    expect(p.advice).toContain('109')
+    expect(p.overall).not.toContain('1393')
+    expect(p.advice).not.toContain('1393')
+    // 한국어로 묻는 미국 사용자(영어 전용 사이트)도 걸 수 있게 988 도 남는다.
+    expect(p.overall).toContain('988')
+    expect(p.advice).toContain('988')
     expect(p.cards).toHaveLength(3)
     for (const c of p.cards) {
       expect(c.position).toBe('쉼')
@@ -41,11 +47,13 @@ describe('buildCrisisPayload', () => {
     }
   })
 
-  it('en: 988(US)과 1393(KR) 핫라인 안내', () => {
+  it('en: 988(US)과 109(KR) 핫라인 안내', () => {
     const p = buildCrisisPayload({ language: 'en', cardCount: 1 })
     expect(p.overall).toContain('988')
-    expect(p.overall).toContain('1393')
+    expect(p.overall).toContain('109 (')
+    expect(p.overall).not.toContain('1393')
     expect(p.advice).toContain('988')
+    expect(p.advice).toContain('109 (KR)')
     expect(p.cards[0].position).toBe('Pause')
   })
 

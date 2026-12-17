@@ -4,11 +4,22 @@
 // 12띠 상세로 분기한다. 콘텐츠는 결정론 엔진(zodiacDaily.ts)이 오늘의
 // 일진 × 띠 관계로 계산 — LLM 0, 매일 자동 갱신. 무로그인 · 서버 컴포넌트.
 
+//
+// '오늘'은 보는 사람의 달력일(dp_tz 쿠키 → IP 존 → 뉴욕) — 예전엔 한국 날짜라 미국 오전 10시부터
+// 내일 운세가 나왔다(사이트 점검 FX-08). 맨 위 "내 띠 찾기"(FX-09)는 입춘 경계를 엔진과 같이 센다.
+
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { JsonLd } from '@/components/seo/JsonLd'
-import { generateJsonLd, generateLocalizedMetadata, getServerLocale } from '@/components/seo/SEO'
+import { generateJsonLd, generateLocalizedMetadata } from '@/components/seo/SEO'
 import { computeAllZodiacDaily } from '@/lib/fortune/zodiacDaily'
+import { plainDayName } from '@/lib/fortune/zodiacDayDetail'
+import { buildIpchunTable } from '@/lib/fortune/ipchunTable'
+import { zoneCityLabel } from '@/lib/fortune/viewerZone'
+import type { AnimalSlug } from '@/lib/fortune/findAnimal'
+import FindYourAnimal, { type FindAnimalCard } from '@/components/fortune/FindYourAnimal'
+import FortuneZoneSync from '@/components/fortune/FortuneZoneSync'
+import { fortuneToday } from './fortuneToday'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -16,13 +27,14 @@ export const runtime = 'nodejs'
 const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://destinypal.com'
 
 export async function generateMetadata(): Promise<Metadata> {
-  const locale = await getServerLocale()
-  const today = computeAllZodiacDaily()[0]
+  const { now, locale, zone, ymd } = await fortuneToday()
+  const today = computeAllZodiacDaily(now, zone.timeZone)[0]
+  const dayName = plainDayName(ymd).name
   return generateLocalizedMetadata(
     {
       en: {
         title: `Korean Zodiac Daily Fortune — ${today.dateLabel.en}`,
-        description: `Today's fortune for all 12 Korean zodiac animals, computed from today's day-pillar (${today.dayGanzhi.hanja}) using classical Saju relations — not AI guesswork.`,
+        description: `Today's fortune for all 12 Korean zodiac animals. Today is a ${dayName.en} day in Korean astrology — find your animal by birth year and see how your day looks. Rule-based, not AI guesswork.`,
         keywords: [
           'korean zodiac daily fortune',
           'chinese zodiac today',
@@ -58,11 +70,23 @@ const GRADE_TINT: Record<number, string> = {
   1: '#a94b3b',
 }
 
+/** "내 띠 찾기" 연도 범위의 시작 — 그 앞은 거의 쓰지 않는다(엔진 절기표는 1899년부터). */
+const FIND_MIN_YEAR = 1925
+
 export default async function FortuneIndexPage() {
-  const locale = await getServerLocale()
+  const { now, locale, zone, ymd } = await fortuneToday()
   const isKo = locale === 'ko'
-  const all = computeAllZodiacDaily()
+  const all = computeAllZodiacDaily(now, zone.timeZone)
   const today = all[0]
+  const dayName = plainDayName(ymd).name
+  const ipchunTable = buildIpchunTable(FIND_MIN_YEAR, ymd.y, zone.timeZone)
+  const cards: FindAnimalCard[] = all.map((f) => ({
+    slug: f.animal.slug as AnimalSlug,
+    name: isKo ? f.animal.ko : f.animal.en,
+    emoji: f.animal.emoji,
+    todayLabel: f.gradeLabel[locale],
+    tint: GRADE_TINT[f.grade],
+  }))
 
   const breadcrumbJsonLd = generateJsonLd({
     type: 'BreadcrumbList',
@@ -84,7 +108,15 @@ export default async function FortuneIndexPage() {
       }}
     >
       <JsonLd data={breadcrumbJsonLd} />
-      <div style={{ maxWidth: 720, margin: '0 auto', padding: '40px 20px 96px' }}>
+      <FortuneZoneSync serverDate={today.date} />
+      {/* 위 여백 = 떠 있는 글로벌 헤더(56px) 아래로 — 빵부스러기가 헤더 밑에 깔려 눌리지 않던 문제(FX-11). */}
+      <div
+        style={{
+          maxWidth: 720,
+          margin: '0 auto',
+          padding: 'calc(64px + env(safe-area-inset-top)) 20px 96px',
+        }}
+      >
         <nav style={{ fontSize: 13, color: '#6c665b', marginBottom: 24 }}>
           <Link href="/" style={{ color: '#6c665b' }}>
             {isKo ? '홈' : 'Home'}
@@ -100,23 +132,40 @@ export default async function FortuneIndexPage() {
         </h1>
         <p style={{ fontSize: 14, color: '#8a8474', margin: '0 0 6px' }}>
           {today.dateLabel[locale]} ·{' '}
-          {isKo
-            ? `오늘의 일진 ${today.dayGanzhi.ko}(${today.dayGanzhi.hanja})`
-            : `Day pillar ${today.dayGanzhi.hanja}`}
+          {isKo ? `오늘은 ${dayName.ko}의 날` : `Today is a ${dayName.en} day`}{' '}
+          <span title={isKo ? '오늘의 일진(한자)' : 'Today’s day sign in Chinese characters'}>
+            ({today.dayGanzhi.hanja})
+          </span>
         </p>
-        <p style={{ fontSize: 14.5, lineHeight: 1.75, color: '#55503f', margin: '0 0 30px' }}>
+        <p style={{ fontSize: 12.5, color: '#8a8474', margin: '0 0 10px' }}>
           {isKo
-            ? '오늘 일진의 지지와 각 띠의 합(合)·충(沖)·형(刑) 관계를 결정론 엔진이 계산합니다 — AI가 지어내는 글이 아니라, 같은 날짜엔 언제나 같은 판정이 나옵니다.'
-            : 'A deterministic engine reads today’s day-pillar against each zodiac branch using classical Saju relations — the same date always yields the same verdict, not AI guesswork.'}
+            ? `날짜는 ${zoneCityLabel(zone.timeZone)} 시간 기준이에요.`
+            : `Dates follow ${zoneCityLabel(zone.timeZone)} time.`}
+        </p>
+        <p style={{ fontSize: 14.5, lineHeight: 1.75, color: '#55503f', margin: '0 0 22px' }}>
+          {isKo
+            ? '한국 사주에서는 날마다 동물과 오행이 하나씩 붙어요. 오늘의 동물을 12띠 각각과 견주어 잘 맞는지, 부딪히는지를 옛 규칙대로 계산합니다 — AI가 지어내는 글이 아니라, 같은 날짜엔 언제나 같은 답이 나와요.'
+            : 'In Korean astrology every day has its own animal and element. We compare today’s with each of the 12 animals using the classic rules of harmony and clash — the same date always gives the same answer, not AI guesswork.'}
         </p>
 
+        <FindYourAnimal
+          locale={locale}
+          table={ipchunTable}
+          minYear={FIND_MIN_YEAR}
+          maxYear={ymd.y}
+          animals={cards}
+        />
+
+        <h2 style={{ fontSize: 17, fontWeight: 700, margin: '0 0 12px', color: '#3c372c' }}>
+          {isKo ? '12띠 오늘의 운세' : 'Today for all 12 animals'}
+        </h2>
         <ul
           style={{
             listStyle: 'none',
             margin: 0,
             padding: 0,
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
             gap: 10,
           }}
         >
@@ -156,7 +205,7 @@ export default async function FortuneIndexPage() {
                     color: '#6c665b',
                   }}
                 >
-                  {f.message[locale].slice(0, 46)}…
+                  {f.message[locale]}
                 </span>
               </Link>
             </li>

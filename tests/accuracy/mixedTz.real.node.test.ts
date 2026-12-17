@@ -12,7 +12,8 @@
  *    (today)/(tomorrow) tags follow the viewer's date (H4), so "today?" from LA finds 12-06.
  *    The other relative markers follow it too (H4 follow-up): the month that began on the Seoul
  *    date 12-07 (the LA viewer's tomorrow) prints no "(began today)", and the transit Moon row is
- *    labelled with the date it was measured on instead of "(today)".
+ *    labelled with the date it was measured on instead of "(today)". The today's-sky line (V2) is
+ *    the viewer's own today too: LA reads the 12-06 sky, Seoul the 12-07 sky.
  *
  * @vitest-environment node
  */
@@ -44,16 +45,32 @@ async function build(userTimezone: string, tag: string) {
 /**
  * The daily block without what legitimately follows the viewer: the header, the DAILY count, the
  * extra 12-06 row, the (today)/(tomorrow) tags (H4 — they mark the viewer's date), the monthly
- * "(began today)" marker and the transit Moon row's "(today)"/date label (H4 follow-up).
+ * "(began today)" marker, the transit Moon row's "(today)"/date label (H4 follow-up), the reasons
+ * on a DAILY verdict (chat10: printed on the viewer's today/tomorrow rows only) and the
+ * today's-sky line, which reads the viewer's own today.
  */
 const withoutViewer = (daily: string) =>
   daily
     .split('\n')
     .filter(
       (l) =>
-        !l.startsWith('# Today:') && !l.startsWith('## DAILY (') && !l.startsWith('2026-12-06 Sun ')
+        !l.startsWith('# Today:') &&
+        !l.startsWith('## DAILY (') &&
+        !l.startsWith('2026-12-06 Sun ') &&
+        !l.startsWith("today's sky (") &&
+        // the glance's next-days line follows the DAILY rows from the viewer's date
+        !l.startsWith('next ')
     )
     .map((l) => l.replace(/^(\d{4}-\d{2}-\d{2} \w{3}) \((?:today|tomorrow)\) /, '$1 '))
+    // a DAILY verdict's reasons ride on the viewer's today/tomorrow rows, like the tags (chat10)
+    .map((l) =>
+      /^\d{4}-\d{2}-\d{2} \w{3} /.test(l)
+        ? l.replace(
+            / \[(\w+)(?:: [^\]]*?)?(; weak for new starts|: weak for new starts)?\]/,
+            (_, tone, weak) => (weak ? ` [${tone}: weak for new starts]` : ` [${tone}]`)
+          )
+        : l
+    )
     .map((l) => (l.startsWith('Monthly ') ? l.replace(' (began today)', '') : l))
     .map((l) => l.replace(/^(  Moon\(t\) .*) \((?:today|\d{4}-\d{2}-\d{2})\)$/, '$1'))
     .join('\n')
@@ -91,6 +108,8 @@ run('one clock: Seoul birth seen from Los Angeles near 大雪', () => {
     const seoul = await build('Asia/Seoul', 'seoul')
     expect(seoul.dailyContext).toContain('# Today: 2026-12-07 (dates: Asia/Seoul)\n')
     expect(seoul.dailyContext).not.toContain("viewer's")
+    expect(la.dailyContext).toMatch(/^today's sky \(2026-12-06\): /m)
+    expect(seoul.dailyContext).toMatch(/^today's sky \(2026-12-07\): /m)
     expect(withoutViewer(la.dailyContext)).toBe(withoutViewer(seoul.dailyContext))
     expect(la.stableContext).toBe(seoul.stableContext)
   })

@@ -92,7 +92,7 @@ export const CHAT_I18N: Record<LangKey, Copy> = {
     crisisMessage:
       '지금 많이 힘드시죠. 혼자 버티지 않아도 됩니다. 전문 상담과 긴급 도움을 받을 수 있어요.',
     crisisHotline: '위기 상담 전화',
-    crisisHotlineNumber: '자살예방 1393 / 정신건강 1577-0199',
+    crisisHotlineNumber: '109 (자살예방) / 1577-0199 (정신건강)',
     crisisClose: '확인했어요',
     welcomeBack: '다시 오셨네요. 기다렸어요.',
     groundingTip: '잠시 숨을 고르고, 지금 눈에 보이는 것 다섯 가지를 천천히 짚어보세요.',

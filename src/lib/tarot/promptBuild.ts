@@ -42,6 +42,12 @@ export interface InterpretStreamPromptInput {
   spreadTitle: string
   cards: PromptCardInput[]
   userQuestion: string
+  /**
+   * 한국어 리딩인데 화면은 영어일 때(영어 전용 사이트에서 한국어로 물은 경우) true — 카드 목록에
+   * 화면에 보이는 영어 이름을 괄호로 곁들이고, 카드를 처음 부를 때 그 이름을 한 번 함께 쓰게 한다.
+   * language 'en' 이거나 false 면 예전과 바이트 동일.
+   */
+  glossScreenCardNames?: boolean
 }
 
 export interface InterpretStreamPrompts {
@@ -51,21 +57,33 @@ export interface InterpretStreamPrompts {
 
 /**
  * Card list rendered for the user prompt. One numbered line per card.
- * KO/EN switching mirrors what the LLM sees.
+ * KO/EN switching mirrors what the LLM sees. opts.glossScreenCardNames (KO only): the screen shows
+ * English card names, so each Korean name carries the English one — "연인 (The Lovers)".
  */
-export function renderCardList(cards: PromptCardInput[], language: 'ko' | 'en'): string {
+export function renderCardList(
+  cards: PromptCardInput[],
+  language: 'ko' | 'en',
+  opts: { glossScreenCardNames?: boolean } = {}
+): string {
   const isKorean = language === 'ko'
   return cards
     .map((c, i) => {
-      const name = isKorean && c.nameKo ? c.nameKo : c.name
       const keywords = (isKorean && c.keywordsKo ? c.keywordsKo : c.keywords) || []
       const kw = keywords.slice(0, 3).join(', ')
+      if (isKorean && opts.glossScreenCardNames && c.nameKo && c.nameKo !== c.name) {
+        return `${i + 1}. ${c.nameKo} (${c.name}${c.isReversed ? ', 역방향' : ''})${kw ? ` - ${kw}` : ''}`
+      }
+      const name = isKorean && c.nameKo ? c.nameKo : c.name
       return `${i + 1}. ${name}${c.isReversed ? (isKorean ? '(역방향)' : '(reversed)') : ''}${
         kw ? ` - ${kw}` : ''
       }`
     })
     .join('\n')
 }
+
+// 한국어 리딩 + 영어 화면 — 카드 이름 곁들이기 지시(userPrompt 작성 지시 끝에 한 줄).
+const SCREEN_CARD_NAME_LINE_KO =
+  "\n- 사용자 화면에는 카드 이름이 영어(목록의 괄호 안)로 보여요. 각 카드를 처음 부를 때 '연인(The Lovers)'처럼 영어 이름을 한 번 곁들이고, 그 뒤로는 자연스럽게 한국어 이름으로 부르세요."
 
 /**
  * The {system, user} pair sent to Claude for `/api/tarot/interpret-stream`.
@@ -79,7 +97,8 @@ export function buildInterpretStreamPrompts(
   const trimmed = (userQuestion || '').trim()
   const q = trimmed || (isKorean ? '일반 운세' : 'general reading')
   const hasQuestion = trimmed.length > 0
-  const cardListText = renderCardList(cards, language)
+  const glossScreenCardNames = isKorean && input.glossScreenCardNames === true
+  const cardListText = renderCardList(cards, language, { glossScreenCardNames })
 
   // hasQuestion 분기 텍스트는 systemPrompt 에서 빼고 userPrompt 로 옮김
   // (prompt-cache prefix 안정화 — 이전엔 systemPrompt 가 매 호출 다른
@@ -254,7 +273,7 @@ ${cardListText}
 - 각 카드의 position 은 그 순서상 역할 + 질문 맥락에 맞춰 *네가 직접* 한국어 짧은 라벨로 명명 (2-6자, 자리마다 초점이 다르게, 중복 금지).
 - 각 카드는 *그 자리만의 관점* 으로 해석하고, 앞 카드와 내용이 겹치거나 같은 질문을 반복해 답하지 마세요. 사전식 정의 금지.
 - overall 은 카드 전체를 하나로 묶은 종합, advice 는 카드 전체를 본 뒤의 결론으로 작성하세요.
-${openingInstructionKo}`
+${openingInstructionKo}${glossScreenCardNames ? SCREEN_CARD_NAME_LINE_KO : ''}`
     : `# User's Question
 "${q}"
 

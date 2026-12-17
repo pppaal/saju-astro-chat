@@ -15,6 +15,8 @@ import { addDaysYmd } from '@/lib/destiny/fullDate'
 export interface MonthTimelineWindow {
   /** 節 순간의 tz 민용 날짜 — 이 월주의 첫날. */
   startDate: string
+  /** 이 월주의 마지막 tz 민용 날짜(다음 節 전날). */
+  endDate: string
   stem: string
   branch: string
   /** 오늘이 든 월. */
@@ -42,7 +44,14 @@ export function monthTimelineWindows(
     if (isCurrent) seenCurrent = true
     const prev = ws[i - 1]
     const isNext = !isCurrent && seenCurrent && !!prev && prev.startDate <= today
-    return { startDate: w.startDate, stem: w.stem, branch: w.branch, isCurrent, isNext }
+    return {
+      startDate: w.startDate,
+      endDate: w.endDate,
+      stem: w.stem,
+      branch: w.branch,
+      isCurrent,
+      isNext,
+    }
   })
 }
 

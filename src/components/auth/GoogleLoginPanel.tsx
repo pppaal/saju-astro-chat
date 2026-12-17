@@ -4,8 +4,8 @@ import { getProviders, signIn } from 'next-auth/react'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { isInAppBrowser } from '@/lib/auth/detectInAppBrowser'
-import { openInExternalBrowser } from '@/lib/auth/openExternalBrowser'
-import { signalLoginIntent } from '@/lib/auth/loginIntent'
+import { externalCopyUrl, openInExternalBrowser } from '@/lib/auth/openExternalBrowser'
+import { signalLoginIntent, signalLoginPanelClosed } from '@/lib/auth/loginIntent'
 import { trackFunnelEvent } from '@/lib/metrics/trackFunnelEvent'
 import { isStandalonePWA } from '@/lib/auth/detectPWA'
 import { useI18n } from '@/i18n/I18nProvider'
@@ -111,6 +111,8 @@ export default function GoogleLoginPanel({
   const [pwa, setPwa] = useState(false)
   // iOS 인스타·페북 등 자동 점프 불가 케이스에서 "링크 복사됨" 피드백.
   const [copied, setCopied] = useState(false)
+  // 자동으로 못 열었을 때(iOS) — 복사한 주소를 어떻게 쓰는지 한 줄 안내.
+  const [openHint, setOpenHint] = useState<null | 'copied' | 'manual'>(null)
   // 카카오 버튼 노출 여부 — env 미설정 배포에서는 조용히 구글 단독으로 남는다.
   const [kakaoAvailable, setKakaoAvailable] = useState(false)
   // 이메일 6자리 코드 로그인 — 서버에 'email-code' provider 가 있을 때만(기본 꺼짐).
@@ -134,6 +136,8 @@ export default function GoogleLoginPanel({
     })
     return () => {
       mounted = false
+      // 패널이 닫히면 상단 배너도 내려간다 — 모달을 닫은 뒤 배너가 ☰ 메뉴를 가리지 않게(FX-03).
+      if (blockedWebview) signalLoginPanelClosed()
     }
   }, [])
 
@@ -150,12 +154,17 @@ export default function GoogleLoginPanel({
   // 인앱 브라우저면 외부 브라우저로 점프시킨다. 카톡/안드로이드는 자동
   // 리다이렉트('redirected'), iOS 인스타/페북은 자동 불가라 링크 복사 +
   // 토스트로 안내('manual').
+  // iOS 17+ 는 Safari 스킴을 시도하고('attempted' — 열렸는지 모름) 링크도 복사해 둔다.
+  // 복사하는 주소엔 상담사에서 막 보낸 질문이 ?draft= 로 붙는다(carryDraft.ts).
   const handleOpenExternal = () => {
     const result = openInExternalBrowser(callbackUrl)
     if (result === 'redirected') return result
-    void copyCurrentUrl()
-    setCopied(true)
-    window.setTimeout(() => setCopied(false), 1800)
+    void copyCurrentUrl().then((ok) => {
+      setOpenHint(ok ? 'copied' : 'manual')
+      if (!ok) return
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1800)
+    })
     return result
   }
 
@@ -174,7 +183,7 @@ export default function GoogleLoginPanel({
       signalLoginIntent({ source: 'google', force: true })
       const result = handleOpenExternal()
       // 결제 길목 계측 — 소셜 인앱에서 구글 로그인이 막혀 외부 브라우저로 넘긴 순간.
-      // source: 'redirected'(안드로이드·카톡 자동 이동) / 'manual'(iOS — 링크 복사 안내).
+      // source: 'redirected'(안드로이드·카톡 자동 이동) / 'attempted'(iOS 17+ Safari 스킴 시도) / 'manual'(그 밖 iOS — 링크 복사 안내).
       trackFunnelEvent('inapp_google_blocked', {
         source: result === 'not-in-app' ? 'not_in_app' : result,
       })
@@ -183,12 +192,12 @@ export default function GoogleLoginPanel({
     void signIn(provider, { callbackUrl })
   }
 
-  const copyCurrentUrl = async () => {
-    if (typeof window === 'undefined') return
+  const copyCurrentUrl = async (): Promise<boolean> => {
+    if (typeof window === 'undefined') return false
     // copyToClipboard handles HTTPS-only Clipboard API + execCommand fallback
     // for in-app webviews. Silent failure is fine — warning text already tells
     // users to long-press the address bar.
-    await copyToClipboard(window.location.href)
+    return copyToClipboard(externalCopyUrl() || window.location.href)
   }
 
   // 경고 박스(인앱 브라우저 / PWA) — light 에서도 읽히도록 색 반전.
@@ -225,6 +234,17 @@ export default function GoogleLoginPanel({
           {t('common.copied', 'Copied')}
         </span>
       )}
+      {openHint ? (
+        <p data-testid="inapp-open-hint" className={warnSubClass}>
+          {openHint === 'copied'
+            ? isKo
+              ? '주소를 복사해 뒀어요. 안 열렸다면 ⋯ 메뉴 → "외부 브라우저로 열기"를 누르거나, Safari·Chrome 주소창에 붙여 넣어 주세요.'
+              : 'Link copied. If nothing opened, tap ⋯ → "Open in external browser", or paste the link into Safari or Chrome.'
+            : isKo
+              ? '안 열렸다면 우측 상단 ⋯ 메뉴 → "외부 브라우저로 열기"를 눌러 주세요.'
+              : 'If nothing opened, tap ⋯ at the top-right, then "Open in external browser".'}
+        </p>
+      ) : null}
     </div>
   )
 

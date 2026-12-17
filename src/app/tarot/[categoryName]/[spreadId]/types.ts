@@ -51,6 +51,8 @@ export type GameState =
   | 'loading'
   | 'color-select'
   | 'picking'
+  /** 비로그인 방문자가 카드를 다 고름 — 고른 자리는 그대로 두고 가입·로그인을 권한다(FX-01). */
+  | 'signin-required'
   | 'revealing'
   | 'interpreting'
   | 'results'

@@ -8,7 +8,10 @@
  * 있으므로 푸시와 오프라인을 이 한 파일에 통합한다.
  *
  * 처리:
- *   - install: /offline 페이지를 프리캐시(오프라인 시 표시용) + 즉시 활성화.
+ *   - install: /offline 문서를 프리캐시(오프라인 시 표시용) + 즉시 활성화.
+ *              /offline 은 스타일·스크립트를 전부 인라인으로 담은 자체 완결 HTML 이라
+ *              (src/lib/pwa/offlinePage.ts) 이 한 장만 캐시하면 오프라인에서도 '다시 시도'와
+ *              재연결 시 자동 새로고침이 동작한다 — 추가 자산 프리캐시가 필요 없다.
  *   - activate: 이 버전(OFFLINE_CACHE) 외 오래된 캐시 삭제 + 클라이언트 접수.
  *   - fetch: *네비게이션(top-level 페이지 이동)* 만 network-first 로 가로채,
  *            네트워크 실패(오프라인) 시에만 캐시된 /offline 을 반환한다. 자산·
@@ -28,15 +31,20 @@
 const DEFAULT_NOTIFICATION_URL = '/calendar'
 const OFFLINE_URL = '/offline'
 // 버전 문자열을 올리면 activate 가 옛 캐시를 지우고 /offline 을 새로 받는다.
-const OFFLINE_CACHE = 'destinypal-offline-v1'
+// v2: 오프라인 화면을 영어(로케일 스위치) + 자체 완결 문서로 교체(FX-10) — 옛 한국어 캐시 폐기.
+const OFFLINE_CACHE = 'destinypal-offline-v2'
 
 // 새 SW 가 곧장 활성화되도록(설치 후 대기 없이) + /offline 프리캐시.
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(OFFLINE_CACHE)
-      // {cache:'reload'} 로 HTTP 캐시를 우회해 최신 /offline 을 담는다.
-      .then((cache) => cache.add(new Request(OFFLINE_URL, { cache: 'reload' })))
+      // {cache:'reload'} 로 HTTP 캐시를 우회해 최신 /offline 을 담는다. Accept: text/html 을
+      // 실어 proxy 가 페이지 이동과 똑같이(로케일 · CSP nonce) 처리하게 한다 — 캐시된 응답의
+      // CSP 헤더와 본문 인라인 스크립트 nonce 가 짝으로 저장된다.
+      .then((cache) =>
+        cache.add(new Request(OFFLINE_URL, { cache: 'reload', headers: { Accept: 'text/html' } }))
+      )
       .catch(() => undefined)
       .then(() => self.skipWaiting())
   )
@@ -65,7 +73,7 @@ self.addEventListener('fetch', (event) => {
     // 네트워크 실패(오프라인)일 때만 프리캐시한 /offline 을 폴백으로 준다.
     fetch(req).catch(() =>
       caches
-        .match(OFFLINE_URL, { ignoreSearch: true })
+        .match(OFFLINE_URL, { ignoreSearch: true, ignoreVary: true })
         .then((cached) => cached || new Response('', { status: 504, statusText: 'Offline' }))
     )
   )

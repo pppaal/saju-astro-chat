@@ -200,6 +200,14 @@ const VALID_REQUEST_BODY = {
   previousReadings: [],
 }
 
+// 영어 화면 + 영어 질문. 리딩 언어는 질문 언어를 따르므로(chatReplyLang — 한국어 질문이면 language 'en'
+// 이어도 한국어 리딩) 영어 경로 검증엔 영어 질문을 쓴다.
+const EN_REQUEST_BODY = {
+  ...VALID_REQUEST_BODY,
+  userQuestion: 'How does my love life look?',
+  language: 'en',
+}
+
 const MOCK_CONTEXT = {
   ip: '127.0.0.1',
   locale: 'ko',
@@ -534,10 +542,10 @@ describe('POST /api/tarot/interpret-stream', () => {
     it('should accept valid language "en"', async () => {
       mockTarotInterpretStreamSafeParse.mockReturnValue({
         success: true,
-        data: { ...VALID_REQUEST_BODY, language: 'en' },
+        data: EN_REQUEST_BODY,
       })
 
-      const response = await POST(makePostRequest({ ...VALID_REQUEST_BODY, language: 'en' }))
+      const response = await POST(makePostRequest(EN_REQUEST_BODY))
 
       expect(response.status).not.toBe(400)
     })
@@ -598,10 +606,10 @@ describe('POST /api/tarot/interpret-stream', () => {
     it('should return English fallback messages for en locale', async () => {
       mockTarotInterpretStreamSafeParse.mockReturnValue({
         success: true,
-        data: { ...VALID_REQUEST_BODY, language: 'en' },
+        data: EN_REQUEST_BODY,
       })
 
-      const response = await POST(makePostRequest({ ...VALID_REQUEST_BODY, language: 'en' }))
+      const response = await POST(makePostRequest(EN_REQUEST_BODY))
       const text = await response.text()
 
       // Should contain English text (the fallback uses "cards" and "upright")
@@ -727,10 +735,10 @@ describe('POST /api/tarot/interpret-stream', () => {
       })
       mockTarotInterpretStreamSafeParse.mockReturnValue({
         success: true,
-        data: { ...VALID_REQUEST_BODY, language: 'en' },
+        data: EN_REQUEST_BODY,
       })
 
-      await POST(makePostRequest({ ...VALID_REQUEST_BODY, language: 'en' }))
+      await POST(makePostRequest(EN_REQUEST_BODY))
 
       // English language flows into the prompt builder → English keywords
       const callArgs = mockCallClaudeStream.mock.calls[0][0]
@@ -744,13 +752,27 @@ describe('POST /api/tarot/interpret-stream', () => {
       })
       mockTarotInterpretStreamSafeParse.mockReturnValue({
         success: true,
-        data: { ...VALID_REQUEST_BODY, language: undefined },
+        data: { ...EN_REQUEST_BODY, language: undefined },
       })
 
-      await POST(makePostRequest({ ...VALID_REQUEST_BODY, language: undefined }))
+      await POST(makePostRequest({ ...EN_REQUEST_BODY, language: undefined }))
 
       // language 미지정 시 context.locale='ko' 로 fallback → Korean card name 등장
+      // (영어 질문은 질문 언어로 정하지 않고 사이트 로케일을 따른다 — chatReplyLang).
       const callArgs = mockCallClaudeStream.mock.calls[0][0]
+      expect(callArgs.userPrompt).toContain('바보')
+    })
+
+    it('a Korean question gets a Korean reading even when body language is en', async () => {
+      mockTarotInterpretStreamSafeParse.mockReturnValue({
+        success: true,
+        data: { ...VALID_REQUEST_BODY, language: 'en' },
+      })
+
+      await POST(makePostRequest({ ...VALID_REQUEST_BODY, language: 'en' }))
+
+      const callArgs = mockCallClaudeStream.mock.calls[0][0]
+      expect(callArgs.userPrompt).toContain('# 사용자의 질문')
       expect(callArgs.userPrompt).toContain('바보')
     })
   })
@@ -842,10 +864,10 @@ describe('POST /api/tarot/interpret-stream', () => {
     it('should use English card names when language is en', async () => {
       mockTarotInterpretStreamSafeParse.mockReturnValue({
         success: true,
-        data: { ...VALID_REQUEST_BODY, language: 'en' },
+        data: EN_REQUEST_BODY,
       })
 
-      await POST(makePostRequest({ ...VALID_REQUEST_BODY, language: 'en' }))
+      await POST(makePostRequest(EN_REQUEST_BODY))
 
       const callArgs = mockCallClaudeStream.mock.calls[0][0]
       expect(callArgs.userPrompt).toContain('The Fool') // English name

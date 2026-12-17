@@ -15,6 +15,8 @@ export interface PickingStageProps {
   handleCardClick: (index: number) => void
   handleRedraw: () => void
   userTopic?: string
+  /** 카드 화면 위에 겹쳐 띄울 것 — 비로그인 '고른 카드는 저장해 뒀어요' 패널(FX-01). */
+  overlay?: React.ReactNode
 }
 
 export function PickingStage({
@@ -28,19 +30,23 @@ export function PickingStage({
   handleCardClick,
   handleRedraw,
   userTopic,
+  overlay,
 }: PickingStageProps) {
   return (
-    <CardPickingScreen
-      locale={language}
-      spreadInfo={spreadInfo}
-      selectedColor={selectedColor}
-      selectedIndices={selectedIndices}
-      selectionOrderMap={selectionOrderMap}
-      gameState={gameState}
-      isSpreading={isSpreading}
-      onCardClick={handleCardClick}
-      onRedraw={handleRedraw}
-      userTopic={userTopic}
-    />
+    <>
+      <CardPickingScreen
+        locale={language}
+        spreadInfo={spreadInfo}
+        selectedColor={selectedColor}
+        selectedIndices={selectedIndices}
+        selectionOrderMap={selectionOrderMap}
+        gameState={gameState}
+        isSpreading={isSpreading}
+        onCardClick={handleCardClick}
+        onRedraw={handleRedraw}
+        userTopic={userTopic}
+      />
+      {overlay}
+    </>
   )
 }

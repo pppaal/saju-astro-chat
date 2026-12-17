@@ -59,6 +59,7 @@ const Chat = memo(function Chat({
   onSessionChange,
   onSendBlocked,
   inputViewTransitionName,
+  emptyStateExtra,
 }: ChatProps) {
   const effectiveLang = lang === 'ko' ? 'ko' : 'en'
   const tr = CHAT_I18N[effectiveLang]
@@ -661,6 +662,7 @@ ${result.overallMessage}${result.guidance ? `\n\n**\uC870\uC5B8:** ${result.guid
               userName={profile?.name}
               onOpenClarifier={clarifier.buttonProps.onClick}
               clarifierUsed={clarifier.isLocked}
+              emptyExtra={emptyStateExtra?.({ fillInput: setInput })}
             />
 
             <ChatInputArea

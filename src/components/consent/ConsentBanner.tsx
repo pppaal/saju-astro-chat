@@ -1,10 +1,11 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useSession } from 'next-auth/react'
 import { useConsent } from '@/contexts/ConsentContext'
 import { useI18n } from '@/i18n/I18nProvider'
+import { useBottomOverlay } from '@/hooks/useBottomOverlay'
 import styles from './consentBanner.module.css'
 
 export function ConsentBanner() {
@@ -41,12 +42,22 @@ export function ConsentBanner() {
     setVisible(status === 'pending' && legalNeedsConsent === false)
   }, [status, legalNeedsConsent])
 
+  // 배너가 떠 있는 동안 그 높이를 <html> 에 알린다(useBottomOverlay) — 홈은 하단
+  // 입력창을 배너 바로 위에 세우고 페이지 끝을 배너만큼 띄워, 둘이 겹치지 않으면서
+  // 첫 화면에 입력창이 보이게 한다(main-page.module.css). data-bottom-card(globals.css):
+  // 폰에서 홈 입력창에 글을 쓰는 동안 잠시 비켜 주고, 떠 있는 동안 앱 설치 안내는
+  // 같은 자리에 겹쳐 뜨지 않고 기다린다.
+  const bannerRef = useRef<HTMLDivElement>(null)
+  useBottomOverlay(bannerRef, visible)
+
   if (!visible) {
     return null
   }
 
   return (
     <div
+      ref={bannerRef}
+      data-bottom-card="consent"
       className={styles.banner}
       role="dialog"
       aria-live="polite"

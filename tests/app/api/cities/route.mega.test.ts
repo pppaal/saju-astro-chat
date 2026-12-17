@@ -290,6 +290,43 @@ describe('GET /api/cities', () => {
     expect(response.headers.get('Cache-Control')).toBe('public, max-age=86400')
   })
 
+  it('ranks the viewer country first and varies the cache on it (FX-05)', async () => {
+    const homonyms = [
+      { name: 'Portland', country: 'AU', lat: -38.34, lon: 141.6, region: 'Victoria' },
+      { name: 'Portland', country: 'US', lat: 45.52, lon: -122.68, region: 'Oregon', pop: 1207756 },
+      { name: 'Portland', country: 'GB', lat: 50.55, lon: -2.44, region: 'Dorset' },
+    ]
+    vi.mocked(fs.readFile).mockResolvedValue(JSON.stringify(homonyms))
+    const { GET } = await import('@/app/api/cities/route')
+
+    const us = await GET(new NextRequest('http://localhost:3000/api/cities?q=portland'))
+    expect(us.headers.get('Vary')).toBe('x-vercel-ip-country')
+    const usData = await us.json()
+    expect(usData.results[0].country).toBe('US')
+
+    // 영국 IP — 인구를 모르는 두 도시 중 영국이 먼저(미국은 인구로 여전히 1위).
+    const gb = await GET(
+      new NextRequest('http://localhost:3000/api/cities?q=portland', {
+        headers: { 'x-vercel-ip-country': 'GB' },
+      })
+    )
+    const gbData = await gb.json()
+    expect(gbData.results.map((r: { country: string }) => r.country)).toEqual(['US', 'GB', 'AU'])
+  })
+
+  it('accepts "name, state" queries (FX-05)', async () => {
+    const paris = [
+      { name: 'Paris', country: 'FR', lat: 48.85, lon: 2.35, region: 'Paris', pop: 4957588 },
+      { name: 'Paris', country: 'US', lat: 33.66, lon: -95.55, region: 'Texas' },
+      { name: 'Paris', country: 'US', lat: 35.29, lon: -93.73, region: 'Arkansas' },
+    ]
+    vi.mocked(fs.readFile).mockResolvedValue(JSON.stringify(paris))
+    const { GET } = await import('@/app/api/cities/route')
+    const res = await GET(new NextRequest('http://localhost:3000/api/cities?q=paris%2C%20tx'))
+    const data = await res.json()
+    expect(data.results[0]).toMatchObject({ name: 'Paris', region: 'Texas', country: 'US' })
+  })
+
   it('should handle file read errors', async () => {
     vi.mocked(fs.readFile).mockRejectedValue(new Error('File not found'))
 

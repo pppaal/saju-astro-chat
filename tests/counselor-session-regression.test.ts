@@ -32,17 +32,20 @@ describe('운명상담사 (route.ts) — system prompt + cachedUserContext', () 
     read('lib/destiny/counselorContextCache.ts')
 
   it('system prompt 에 다정한 말투 한 줄 (#293 → F+)', () => {
-    // #293 의 "다정한 멘토" 한 줄은 F+ 에서 "노련한 풀이가이면서 다정하고 솔직한 친구"로 바뀌었다.
-    expect(route).toMatch(/다정하고 솔직한 친구처럼/)
-    expect(route).toMatch(/warm, honest friend who happens to be a seasoned reader/i)
+    // #293 의 "다정한 멘토" 한 줄은 F+ 에서 "다정하고 솔직한 친구"로, V2 에서 "차트를 잘 읽는 따뜻하고
+    // 솔직한 친구"로 바뀌었다.
+    expect(route).toMatch(/차트를 잘 읽는 따뜻하고 솔직한 친구/)
+    expect(route).toMatch(/warm, honest friend who happens to read charts well/i)
   })
 
   it('system prompt 에 두 시스템 통합 디테일 (#293 → F+)', () => {
-    // 같은 쪽을 가리키면 한 이야기로 한 번에 — F+ 의 '두 체계, 한 이야기'.
+    // 같은 쪽을 가리키면 한 이야기로 한 번에 — F+ 의 '두 체계, 한 이야기'. 4차(r5): 같은 삶의 영역에서만.
     expect(route).toMatch(
-      /둘이 만나는 곳에서 한 이야기로 엮어요\. 같은 쪽을 가리키면 한 번에 말하고/
+      /둘이 만나는 곳에서 한 이야기로 엮어요\. 같은 영역에서 같은 쪽을 가리키면 한 번에 말하고/
     )
-    expect(route).toMatch(/tell one story where they meet.*when they agree, say it once/i)
+    expect(route).toMatch(
+      /tell one story where they meet.*when they agree on a part of life, say it once/i
+    )
   })
 
   it('system prompt 에 출생시간 모름 룰 (#293, B4)', () => {

@@ -5,6 +5,7 @@
 
 import React, { memo } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
+import { normalizeChatMarkdown } from '@/lib/text/normalizeChatMarkdown'
 import styles from './MarkdownMessage.module.css'
 
 interface MarkdownMessageProps {
@@ -41,12 +42,7 @@ const MARKDOWN_COMPONENTS: Components = {
   img: ({ src, alt }) =>
     src ? (
       // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={src}
-        alt={alt || ''}
-        loading="lazy"
-        className={styles.cardImage}
-      />
+      <img src={src} alt={alt || ''} loading="lazy" className={styles.cardImage} />
     ) : null,
 }
 
@@ -59,7 +55,10 @@ const MarkdownMessage = memo(function MarkdownMessage({
     <div
       className={`${styles.markdown} ${theme === 'light' ? styles.light : ''} ${className || ''}`}
     >
-      <ReactMarkdown components={MARKDOWN_COMPONENTS}>{content}</ReactMarkdown>
+      {/* CommonMark 앞의 좁은 정리: 굵은 제목 줄 뒤 빈 줄, 굵은 글씨를 감싼 따옴표는 바깥으로. */}
+      <ReactMarkdown components={MARKDOWN_COMPONENTS}>
+        {normalizeChatMarkdown(content)}
+      </ReactMarkdown>
     </div>
   )
 })

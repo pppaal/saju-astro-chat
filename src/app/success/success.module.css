@@ -132,6 +132,24 @@
   line-height: 1.5;
 }
 
+/* 결제 세션 없이 연 /success — 성공 초록 대신 차분한 중립 원(확인할 결제가 없다). */
+.neutralIcon {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  animation: none;
+}
+
+.neutralIcon svg {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.noteLink {
+  color: rgba(255, 255, 255, 0.75);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  word-break: break-all;
+}
+
 .loading {
   min-height: 100dvh;
   display: flex;

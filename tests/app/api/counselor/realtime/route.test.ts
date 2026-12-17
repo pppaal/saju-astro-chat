@@ -116,6 +116,14 @@ const realClientPayload = {
   turnId: 'turn-uuid-1',
 }
 
+// 영어 질문 대화 — 답 언어는 마지막 메시지 언어를 따른다(chatReplyLang). EN 경로를 보는 테스트는
+// body.lang 'en' 에 더해 질문도 영어여야 한다(한글 질문이면 lang 과 무관하게 KO 경로).
+const EN_MESSAGES = [
+  { role: 'user', content: 'How does my year look?' },
+  { role: 'assistant', content: 'A good flow.' },
+  { role: 'user', content: 'What about my career?' },
+]
+
 describe('/api/counselor/realtime POST — 검증', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -409,6 +417,7 @@ describe('/api/counselor/realtime — [Age today] 는 상담사 날짜 D 기준'
   it('LA 출생, 서울에서 봄 → D = LA 05-14(생일 전날) → 35 — en', async () => {
     const p = await agePrompt({
       lang: 'en',
+      messages: EN_MESSAGES,
       latitude: 34.0522,
       longitude: -118.2437,
       userTimezone: 'Asia/Seoul',
@@ -454,7 +463,8 @@ describe('/api/counselor/realtime — [Data note] when a data source failed to b
       ...(unavailable ? { unavailable } : {}),
     })
     const { POST } = await importRoute()
-    const res = await POST(makeReq({ ...realClientPayload, lang }))
+    const messages = lang === 'en' ? EN_MESSAGES : realClientPayload.messages
+    const res = await POST(makeReq({ ...realClientPayload, lang, messages }))
     expect(res.status).toBe(200)
     return mockStreamClaudeAsSSE.mock.calls[0][0].userPrompt as string
   }
@@ -466,7 +476,7 @@ describe('/api/counselor/realtime — [Data note] when a data source failed to b
     )
     // right after the scope line, before the question
     expect(p.indexOf('[Data note]')).toBeGreaterThan(p.indexOf('[Scope for THIS answer]'))
-    expect(p.indexOf('[Data note]')).toBeLessThan(p.indexOf('직장운은?'))
+    expect(p.indexOf('[Data note]')).toBeLessThan(p.indexOf('What about my career?'))
     expect(mockConsumeCredits).toHaveBeenCalledTimes(1)
   })
 
@@ -616,7 +626,8 @@ describe('/api/counselor/realtime — astro-only data path and the F+ voice', ()
   const ASTRO_ONLY = { saju: false, astro: true }
   const send = async (body: Record<string, unknown>) => {
     const { POST } = await importRoute()
-    const res = await POST(makeReq({ ...realClientPayload, lang: 'en', ...body }))
+    const messages = body.lang === 'ko' ? realClientPayload.messages : EN_MESSAGES
+    const res = await POST(makeReq({ ...realClientPayload, lang: 'en', messages, ...body }))
     expect(res.status).toBe(200)
     return mockStreamClaudeAsSSE.mock.calls[0][0] as {
       systemPrompt: string
@@ -633,6 +644,12 @@ describe('/api/counselor/realtime — astro-only data path and the F+ voice', ()
     expect(arg.userPrompt).toContain(`<daily_context>\n${ASTRO_DAILY}\n</daily_context>`)
   })
 
+  // 스타일 C('대화형+근거'): 흐름의 첫 줄은 근거를 보이는 문단, 그다음 굵은 한 줄 답.
+  const EN_FLOW =
+    "\nHow a reading goes\nWrite warm paragraphs the way you'd talk, and always show your reasons.\nYour first line is a bold one-line answer"
+  const KO_FLOW =
+    '\n풀이의 흐름\n말하듯 따뜻한 문단으로 쓰되, 근거는 늘 보여 줘요.\n첫 줄은 물은 것에 대한 굵은 한 줄 답이에요'
+
   it('astro-only EN: no saju-crossing instruction, astrology scope and date rule, F+ voice present', async () => {
     const { systemPrompt, userPrompt } = await send({ sources: ASTRO_ONLY })
     expect(systemPrompt).toContain('Astrology only\nThis consultation uses Western astrology alone')
@@ -642,10 +659,10 @@ describe('/api/counselor/realtime — astro-only data path and the F+ voice', ()
     expect(systemPrompt).not.toContain('Two systems, one story')
     expect(systemPrompt).not.toContain('saju and astrology alike, sits on one timeline')
     expect(systemPrompt).not.toContain('14-day daily list')
-    expect(systemPrompt).toContain('if nothing exact lands on the asked day, say so')
-    expect(systemPrompt).toContain('Principles, each with its reason:')
-    expect(systemPrompt).toContain('Meet the person first.')
-    expect(systemPrompt).toContain('\nReading checks\n')
+    expect(systemPrompt).toContain('when no row peaks on the asked day, draw the backdrop')
+    // V2: 한 사람이 읽어 주는 순서(굵은 한 줄 답 → 왜(근거 꼬리표) → 시기 → 할 일)와 질문별 고르기.
+    expect(systemPrompt).toContain(EN_FLOW)
+    expect(systemPrompt).toContain('\nChoosing what matters\n')
     expect(systemPrompt).not.toContain('Plain words first')
     expect(userPrompt).toContain('[Scope for THIS answer] Astrology only.')
     expect(userPrompt).not.toContain('Use both saju and astrology')
@@ -660,8 +677,8 @@ describe('/api/counselor/realtime — astro-only data path and the F+ voice', ()
     expect(systemPrompt).toContain('점성만\n이번 상담은 서양 점성술만 써요.')
     expect(systemPrompt).not.toContain('두 체계, 한 이야기')
     expect(systemPrompt).not.toContain('14일 일진 목록')
-    expect(systemPrompt).toContain('그날 사건을 지어내지 않아요')
-    expect(systemPrompt).toContain('사람을 먼저 만나요.')
+    expect(systemPrompt).toContain('하루짜리 사건을 지어내지 말고')
+    expect(systemPrompt).toContain(KO_FLOW)
     expect(userPrompt).toContain('[이번 답변 범위] 점성만 사용.')
     expect(userPrompt).not.toContain('대운 시작 나이')
   })
@@ -673,8 +690,8 @@ describe('/api/counselor/realtime — astro-only data path and the F+ voice', ()
     ]) {
       mockStreamClaudeAsSSE.mockClear()
       const { systemPrompt, userPrompt } = await send({ sources })
-      expect(systemPrompt).toContain('Principles, each with its reason:')
-      expect(systemPrompt).toContain('\nReading checks\n')
+      expect(systemPrompt).toContain(EN_FLOW)
+      expect(systemPrompt).toContain('\nChoosing what matters\n')
       expect(userPrompt).toContain('do not confuse with daeun start ages')
     }
   })

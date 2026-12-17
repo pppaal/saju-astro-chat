@@ -2,13 +2,22 @@
 
 import * as React from 'react'
 import { useI18n } from '@/i18n/I18nProvider'
-import { openInExternalBrowser as openExternal } from '@/lib/auth/openExternalBrowser'
+import {
+  canTrySafariScheme,
+  externalCopyUrl,
+  openInExternalBrowser as openExternal,
+} from '@/lib/auth/openExternalBrowser'
 import {
   detectSocialInApp,
   isInAppBrowserUA,
   type SocialInAppFlag,
 } from '@/lib/auth/detectInAppBrowser'
-import { LOGIN_INTENT_EVENT, readLoginIntent } from '@/lib/auth/loginIntent'
+import {
+  LOGIN_INTENT_EVENT,
+  LOGIN_PANEL_CLOSED_EVENT,
+  readLoginIntent,
+} from '@/lib/auth/loginIntent'
+import { copyToClipboard } from '@/lib/utils/clipboard'
 
 // 카카오톡·페이스북·인스타그램·스레드 등 in-app webview 에서 Google OAuth 가
 // "Error 403: disallowed_useragent" 로 차단된다 (Google "Use secure
@@ -30,6 +39,27 @@ import { LOGIN_INTENT_EVENT, readLoginIntent } from '@/lib/auth/loginIntent'
 // 버튼을 직접 누른 순간(force)만 예외.
 
 const STORAGE_KEY = 'destinypal:inapp-notice-dismissed'
+
+/**
+ * 배너 높이(px)를 이 CSS 변수로 :root 에 알린다(숨으면 지움). 로그인 모달·메뉴 드로어·
+ * /auth/signin 이 이만큼 내려앉아 배너가 닫기(X)·☰ 를 가리지 않는다(FX-03).
+ */
+export const INAPP_NOTICE_HEIGHT_VAR = '--inapp-notice-h'
+
+/** 복사·이동할 주소에 상담사 질문(?draft=)이 실리는가. */
+function copyUrlCarriesQuestion(): boolean {
+  try {
+    return new URL(externalCopyUrl()).searchParams.has('draft')
+  } catch {
+    return false
+  }
+}
+
+/** 배너가 아직 필요한가 — 인앱 경고를 담은 로그인 패널이 화면에 남아 있으면 true. */
+function loginPanelStillOpen(): boolean {
+  if (typeof document === 'undefined') return false
+  return document.querySelector('[data-testid="inapp-browser-warning"]') != null
+}
 
 // UA 판정은 공용 헬퍼(detectInAppBrowser) 한 곳에서 — 로그인 패널·방문 출처
 // 집계와 같은 표를 쓴다(Threads 'Barcelona'/'Threads' 토큰 포함).
@@ -61,6 +91,13 @@ export function InAppBrowserNotice() {
   const [platform, setPlatform] = React.useState<'android' | 'ios' | 'other'>('other')
   const [app, setApp] = React.useState<SocialInAppFlag>('none')
   const [copiedToast, setCopiedToast] = React.useState(false)
+  // iOS 17+ 인앱 — Safari 스킴을 시도할 수 있어 버튼이 'Safari로 열기'.
+  const [safariScheme, setSafariScheme] = React.useState(false)
+  // 자동으로 못 열었거나(열렸는지 모름) 복사로 대신했을 때 '안 열리면 이렇게' 한 줄.
+  const [fallbackHint, setFallbackHint] = React.useState<null | 'copied' | 'manual'>(null)
+  // 옮겨 갈 주소에 쓰던 질문(?draft=)이 실리는가 — 실릴 때만 '질문도 함께 넘어가요'라고 말한다.
+  const [carriesQuestion, setCarriesQuestion] = React.useState(false)
+  const boxRef = React.useRef<HTMLDivElement | null>(null)
 
   // 마운트 시에는 아무것도 띄우지 않는다 — 로그인 의도 신호를 기다린다.
   React.useEffect(() => {
@@ -72,31 +109,76 @@ export function InAppBrowserNotice() {
       if (!force && wasDismissed()) return
       setPlatform(getPlatform(ua))
       setApp(detectSocialInApp(ua))
+      setSafariScheme(canTrySafariScheme(ua))
+      setCarriesQuestion(copyUrlCarriesQuestion())
       setVisible(true)
     }
+    // 로그인 패널이 닫히면 배너도 내려간다(다음 로그인 의도 때 다시 뜬다). 패널 DOM 이
+    // 빠진 뒤에 확인하려고 한 틱 미룬다 — 다른 패널이 아직 열려 있으면 그대로 둔다.
+    let closeTimer: number | undefined
+    const onPanelClosed = () => {
+      window.clearTimeout(closeTimer)
+      closeTimer = window.setTimeout(() => {
+        if (!loginPanelStillOpen()) {
+          setVisible(false)
+          setFallbackHint(null)
+        }
+      }, 0)
+    }
     window.addEventListener(LOGIN_INTENT_EVENT, onIntent)
-    return () => window.removeEventListener(LOGIN_INTENT_EVENT, onIntent)
+    window.addEventListener(LOGIN_PANEL_CLOSED_EVENT, onPanelClosed)
+    return () => {
+      window.clearTimeout(closeTimer)
+      window.removeEventListener(LOGIN_INTENT_EVENT, onIntent)
+      window.removeEventListener(LOGIN_PANEL_CLOSED_EVENT, onPanelClosed)
+    }
   }, [])
+
+  // 보이는 동안 배너 높이를 :root 변수로 알린다 — 모달·드로어가 그만큼 아래에서 시작.
+  React.useEffect(() => {
+    if (!visible) return
+    const el = boxRef.current
+    const root = document.documentElement
+    if (!el) return
+    const publish = () => {
+      root.style.setProperty(
+        INAPP_NOTICE_HEIGHT_VAR,
+        `${Math.ceil(el.getBoundingClientRect().height)}px`
+      )
+    }
+    publish()
+    let observer: ResizeObserver | null = null
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(publish)
+      observer.observe(el)
+    } else {
+      window.addEventListener('resize', publish)
+    }
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', publish)
+      root.style.removeProperty(INAPP_NOTICE_HEIGHT_VAR)
+    }
+  }, [visible])
 
   const openInExternalBrowser = () => {
     // 공용 헬퍼로 위임: KakaoTalk 전용 스킴(kakaotalk://web/openExternal) →
-    // Android Chrome intent → iOS 폴백 순으로 처리. iOS 인스타/페북 등
-    // 자동 점프 불가('manual')일 때만 클립보드 복사 + 토스트로 안내.
+    // Android Chrome intent → iOS 17+ Safari 스킴(x-safari-https://) → 그 밖엔 복사.
+    // Safari 스킴은 열렸는지 알 수 없어('attempted') 복사도 같이 해 두고 안내를 보인다.
+    // 복사·이동하는 주소엔 상담사에서 막 보낸 질문이 ?draft= 로 붙는다(carryDraft.ts).
     const result = openExternal()
     if (result === 'redirected') return
-    void (async () => {
-      try {
-        await navigator.clipboard?.writeText(window.location.href)
-        setCopiedToast(true)
-        window.setTimeout(() => setCopiedToast(false), 1800)
-      } catch {
-        /* clipboard 차단 환경 — 무시. 사용자가 수동으로 주소 길게-누름 복사. */
-      }
-    })()
+    void copyToClipboard(externalCopyUrl()).then((ok) => {
+      setFallbackHint(ok ? 'copied' : 'manual')
+      if (!ok) return
+      setCopiedToast(true)
+      window.setTimeout(() => setCopiedToast(false), 1800)
+    })
   }
 
   const dismiss = () => {
     setVisible(false)
+    setFallbackHint(null)
     try {
       sessionStorage.setItem(STORAGE_KEY, '1')
     } catch {
@@ -119,24 +201,36 @@ export function InAppBrowserNotice() {
     ? platform === 'android'
       ? '아래 버튼을 누르면 Chrome 으로 열려요. (Google 정책상 카톡·SNS 인앱 브라우저는 로그인 차단)'
       : platform === 'ios'
-        ? '우측 상단 ⋯ 메뉴 → "외부 브라우저로 열기"(또는 "Safari로 열기")를 눌러주세요. (Google 정책상 인앱 브라우저는 로그인 차단)'
+        ? safariScheme
+          ? `아래 버튼으로 Safari 에서 열어 주세요. 안 열리면 우측 상단 ⋯ 메뉴 → "외부 브라우저로 열기".${carriesQuestion ? ' 쓰던 질문은 함께 넘어가요.' : ''}`
+          : `우측 상단 ⋯ 메뉴 → "외부 브라우저로 열기"(또는 "Safari로 열기")를 눌러주세요.${carriesQuestion ? ' 쓰던 질문은 복사한 주소에 담겨요.' : ' (Google 정책상 인앱 브라우저는 로그인 차단)'}`
         : '외부 브라우저로 열어주세요. (Google 정책상 인앱 브라우저는 로그인 차단)'
     : platform === 'android'
       ? 'Tap below to open in Chrome. (Google blocks sign-in inside in-app browsers like Instagram, Threads and Facebook.)'
       : platform === 'ios'
-        ? 'Tap the ⋯ menu at the top-right, then "Open in external browser" (or "Open in Safari"). (Google blocks sign-in inside in-app browsers.)'
+        ? safariScheme
+          ? `Tap below to open this page in Safari. If it doesn’t open, tap the ⋯ menu at the top-right, then "Open in external browser".${carriesQuestion ? ' Your question comes along.' : ''}`
+          : `Tap the ⋯ menu at the top-right, then "Open in external browser" (or "Open in Safari").${carriesQuestion ? ' Your question is kept in the copied link.' : ' (Google blocks sign-in inside in-app browsers.)'}`
         : 'Please open this in an external browser. (Google blocks sign-in inside in-app browsers.)'
   const cta = isKo
     ? platform === 'android'
       ? 'Chrome 으로 열기'
-      : platform === 'ios'
-        ? '주소 복사하기'
+      : platform === 'ios' && safariScheme
+        ? 'Safari 로 열기'
         : '주소 복사하기'
     : platform === 'android'
       ? 'Open in Chrome'
-      : platform === 'ios'
-        ? 'Copy link'
+      : platform === 'ios' && safariScheme
+        ? 'Open in Safari'
         : 'Copy link'
+  // 자동으로 못 열었을 때 — 복사해 둔 주소를 어떻게 쓰는지.
+  const hint = isKo
+    ? fallbackHint === 'copied'
+      ? '주소를 복사해 뒀어요. 안 열렸다면 ⋯ 메뉴 → "외부 브라우저로 열기"를 누르거나, Safari 주소창에 붙여 넣어 주세요.'
+      : '안 열렸다면 우측 상단 ⋯ 메뉴 → "외부 브라우저로 열기"를 눌러 주세요.'
+    : fallbackHint === 'copied'
+      ? 'Link copied. If nothing opened, tap ⋯ → "Open in external browser", or paste the link into Safari.'
+      : 'If nothing opened, tap ⋯ at the top-right, then "Open in external browser".'
 
   return (
     <div
@@ -154,6 +248,7 @@ export function InAppBrowserNotice() {
         zIndex: 'var(--z-alert, 920)',
       }}
       data-testid="inapp-browser-notice"
+      ref={boxRef}
       className="fixed top-0 inset-x-0 flex items-start gap-3 border-b border-amber-300/50 bg-amber-50 px-4 pb-3 text-[13px] leading-snug text-amber-900 shadow-sm"
     >
       <div className="mt-0.5 text-base" aria-hidden>
@@ -174,6 +269,11 @@ export function InAppBrowserNotice() {
             {isKo ? '복사됐어요' : 'Copied'}
           </span>
         )}
+        {fallbackHint && platform !== 'android' ? (
+          <p data-testid="inapp-notice-hint" className="mt-2 text-[12px] opacity-90">
+            {hint}
+          </p>
+        ) : null}
       </div>
       <button
         type="button"

@@ -6,9 +6,12 @@ const mockUseSession = vi.fn()
 
 vi.mock('next/navigation', () => ({
   useParams: () => ({ categoryName: 'general-insight', spreadId: 'quick-reading' }),
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   useSearchParams: () => new URLSearchParams('question=test-question'),
 }))
+
+const showLogin = vi.fn()
+let gameOverrides: Record<string, unknown> = {}
 
 vi.mock('next-auth/react', () => ({
   useSession: () => mockUseSession(),
@@ -26,6 +29,7 @@ vi.mock('@/contexts/CreditModalContext', () => ({
 // "useLoginModal must be used within LoginModalProvider" 로 렌더가 throw.
 vi.mock('@/contexts/LoginModalContext', () => ({
   useRequireLogin: () => vi.fn(),
+  useLoginModal: () => ({ showLogin, hideLogin: vi.fn() }),
 }))
 
 vi.mock('@/i18n/I18nProvider', () => ({
@@ -62,6 +66,7 @@ vi.mock('@/app/tarot/[categoryName]/[spreadId]/hooks', () => ({
     handleRedraw: vi.fn(),
     isCardRevealed: vi.fn().mockReturnValue(false),
     canRevealCard: vi.fn().mockReturnValue(false),
+    ...gameOverrides,
   }),
   useTarotInterpretation: () => ({
     isSaved: false,
@@ -82,6 +87,8 @@ vi.mock('@/app/tarot/[categoryName]/[spreadId]/utils', () => ({
 describe('tarot reading page access', () => {
   beforeEach(() => {
     mockUseSession.mockReset()
+    showLogin.mockReset()
+    gameOverrides = {}
   })
 
   it('renders the reading content for unauthenticated guest users', async () => {
@@ -98,5 +105,27 @@ describe('tarot reading page access', () => {
     render(<TarotReadingPageWrapper />)
 
     expect(await screen.findByTestId('tarot-page-content')).toBeInTheDocument()
+  })
+
+  // FX-01: 비로그인으로 카드를 다 고르면 '고른 카드는 저장해 뒀어요' 로그인 모달을 1회 자동으로
+  // 띄우고, 복귀 주소엔 고른 자리·덱·질문이 실린다.
+  it('opens the "cards saved" sign-in prompt once, with the picks in the return URL', async () => {
+    mockUseSession.mockReturnValue({ status: 'unauthenticated' })
+    gameOverrides = { gameState: 'signin-required', selectedIndices: [4, 17, 31] }
+
+    const { rerender } = render(<TarotReadingPageWrapper />)
+    await screen.findByTestId('tarot-page-content')
+
+    expect(showLogin).toHaveBeenCalledTimes(1)
+    const [returnUrl, context] = showLogin.mock.calls[0]
+    expect(context).toBe('tarot_cards')
+    const url = new URL(returnUrl, 'https://x.test')
+    expect(url.pathname).toBe('/tarot/general-insight/quick-reading')
+    expect(url.searchParams.get('picks')).toBe('4,17,31')
+    expect(url.searchParams.get('deck')).toBe('celestial')
+    expect(url.searchParams.get('question')).toBe('test-question')
+
+    rerender(<TarotReadingPageWrapper />)
+    expect(showLogin).toHaveBeenCalledTimes(1)
   })
 })

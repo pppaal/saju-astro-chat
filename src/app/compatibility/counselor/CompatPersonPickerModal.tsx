@@ -44,6 +44,8 @@ interface CompatPersonPickerModalProps {
   /** 모달 위에 띄우는 헤딩 — 신규 vs "다른 관계로 전환" 분기용 텍스트. */
   title?: string
   subtitle?: string
+  /** 닫기(X·Esc) — 비로그인 방문자가 폼을 닫고 페이지·안내를 먼저 볼 수 있게. 없으면 닫기 없음. */
+  onClose?: () => void
 }
 
 const KO_FALLBACKS: Record<string, string> = {
@@ -56,6 +58,7 @@ export function CompatPersonPickerModal({
   onSubmit,
   title,
   subtitle,
+  onClose,
 }: CompatPersonPickerModalProps) {
   const { t, locale } = useI18n()
   const normalizedLocale: 'ko' | 'en' = locale.toLowerCase().startsWith('ko') ? 'ko' : 'en'
@@ -213,6 +216,16 @@ export function CompatPersonPickerModal({
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
+  // Esc 로 닫기 — onClose 가 있을 때만.
+  useEffect(() => {
+    if (!onClose) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [onClose])
+
   const compatT = useCallback(
     (key: string, fallback: string) => {
       if (!isKo) return t(key, fallback)
@@ -286,6 +299,16 @@ export function CompatPersonPickerModal({
     <div className={styles.scrim}>
       <div ref={trapRef} className={styles.modal} role="dialog" aria-modal="true" tabIndex={-1}>
         <div className={styles.modalHeader}>
+          {onClose && (
+            <button
+              type="button"
+              className={styles.closeButton}
+              onClick={onClose}
+              aria-label={isKo ? '닫기' : 'Close'}
+            >
+              <span aria-hidden="true">{'\u2715'}</span>
+            </button>
+          )}
           <h2 className={styles.modalTitle}>
             {title ?? compatT('compatibilityPage.analysisTitle', 'Compatibility Analysis')}
           </h2>

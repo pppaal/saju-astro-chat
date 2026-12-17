@@ -78,7 +78,7 @@ interface LocalizedText {
 }
 
 export interface ZodiacDailyFortune {
-  /** KST 기준 날짜 (YYYY-MM-DD) */
+  /** 그 존(기본 KST, 페이지는 보는 사람의 존)의 달력 날짜 (YYYY-MM-DD) */
   date: string
   dateLabel: LocalizedText
   /** 오늘의 일진 — 예: { hanja: '甲子', ko: '갑자일' } */
@@ -172,7 +172,7 @@ const COPY: Record<DailyRelation, FortuneCopy[]> = {
     {
       message: {
         ko: '오늘의 일진이 띠와 정면으로 부딪히는 충(沖)의 날입니다. 계획이 틀어지거나 의견 충돌이 생기기 쉬워, 밀어붙이기보다 한 템포 늦추는 편이 유리합니다.',
-        en: 'Today’s day-energy clashes head-on with your sign (chung). Plans may wobble and opinions may collide — slowing down beats pushing through.',
+        en: 'Today’s energy clashes head-on with your sign. Plans may wobble and opinions may collide — slowing down beats pushing through.',
       },
       advice: {
         ko: '큰 결정과 계약은 하루 미루고, 이동·운전은 평소보다 여유 있게 잡으세요.',
@@ -204,7 +204,7 @@ const COPY: Record<DailyRelation, FortuneCopy[]> = {
     {
       message: {
         ko: '형(刑)이 걸리는 날 — 규칙, 서류, 약속처럼 “정해진 것들”에서 마찰이 나기 쉽습니다. 꼼꼼함이 방패가 됩니다.',
-        en: 'A day of xing (friction with rules). Paperwork, rules, and appointments are where snags appear — precision is your shield.',
+        en: 'A day of friction with rules and red tape. Paperwork, rules, and appointments are where snags appear — precision is your shield.',
       },
       advice: {
         ko: '서류·일정·금액은 두 번 확인하고, 구두 약속은 기록으로 남기세요.',
@@ -236,7 +236,7 @@ const COPY: Record<DailyRelation, FortuneCopy[]> = {
     {
       message: {
         ko: '해(害)의 날 — 겉으로는 조용한데 뒤에서 어긋나는 일이 생기기 쉽습니다. 소문과 뒷말에서 한 걸음 떨어져 계세요.',
-        en: 'A day of hai (quiet undermining). Things can slip out of place behind the scenes — keep a step away from gossip.',
+        en: 'A day of quiet undermining. Things can slip out of place behind the scenes — keep a step away from gossip.',
       },
       advice: {
         ko: '중요한 이야기는 제3자를 거치지 말고 당사자와 직접 하세요.',
@@ -268,7 +268,7 @@ const COPY: Record<DailyRelation, FortuneCopy[]> = {
     {
       message: {
         ko: '파(破)의 날 — 일정이 깨지거나 예정이 어긋나기 쉽습니다. 계획 B를 준비해두면 오히려 여유로운 하루가 됩니다.',
-        en: 'A day of pa (breakage). Schedules crack easily — having a plan B turns disruption into slack.',
+        en: 'A day when plans break easily. Schedules crack — having a plan B turns disruption into slack.',
       },
       advice: {
         ko: '약속은 여유 시간을 두고 잡고, 예비 일정을 하나 챙겨두세요.',
@@ -300,7 +300,7 @@ const COPY: Record<DailyRelation, FortuneCopy[]> = {
     {
       message: {
         ko: '오늘의 일진이 띠와 육합(六合)을 이루는 조화로운 날입니다. 사람과의 일 — 협업, 부탁, 화해 — 가 평소보다 부드럽게 풀립니다.',
-        en: 'Today’s energy forms a six-harmony (yukhap) with your sign. People-things — collaboration, requests, reconciliation — flow unusually smoothly.',
+        en: 'Today’s energy is in natural harmony with your sign. People-things — collaboration, requests, reconciliation — flow unusually smoothly.',
       },
       advice: {
         ko: '미뤄온 부탁이나 어려운 대화가 있다면 오늘 꺼내보세요.',
@@ -332,7 +332,7 @@ const COPY: Record<DailyRelation, FortuneCopy[]> = {
     {
       message: {
         ko: '일진과 띠가 삼합(三合)으로 묶이는 시너지의 날입니다. 팀으로 하는 일, 여럿이 힘을 모으는 일에서 성과가 커집니다.',
-        en: 'Your sign locks into a three-harmony (samhap) with today’s energy. Team efforts and joint pushes multiply today.',
+        en: 'Your sign and today’s energy pull in the same direction. Team efforts and joint pushes multiply today.',
       },
       advice: {
         ko: '혼자 할 일도 오늘은 같이 하세요 — 합이 곧 속도입니다.',
@@ -364,7 +364,7 @@ const COPY: Record<DailyRelation, FortuneCopy[]> = {
     {
       message: {
         ko: '오늘의 일진이 띠와 같은 기운으로 겹치는 복음(伏吟)의 날 — 내 기질이 평소보다 진하게 나옵니다. 장점도 단점도 증폭됩니다.',
-        en: 'Today’s branch doubles your own (bogeum) — your core traits run stronger than usual, strengths and flaws alike.',
+        en: 'Today is your own animal’s day — your core traits run stronger than usual, strengths and flaws alike.',
       },
       advice: {
         ko: '내가 잘하는 방식이 통하는 날이니, 검증된 루틴대로 가세요.',
@@ -524,7 +524,7 @@ const COPY: Record<DailyRelation, FortuneCopy[]> = {
     {
       message: {
         ko: '오늘의 기운이 띠와 같은 오행으로 나란히 서는 비화(比和)의 날 — 크게 밀어주지도 막지도 않는 담백한 흐름입니다.',
-        en: 'Today’s element stands level with yours (bihwa) — a plain current that neither pushes nor blocks.',
+        en: 'Today’s element matches your sign’s — a plain current that neither pushes nor blocks.',
       },
       advice: {
         ko: '운에 기대지 말고 루틴에 기대세요. 평소 실력이 그대로 결과가 됩니다.',
@@ -554,20 +554,48 @@ const COPY: Record<DailyRelation, FortuneCopy[]> = {
   ],
 }
 
-// ── 날짜(KST) 유틸 ──
+// ── 날짜 유틸 ──
+// '오늘'은 보는 사람의 달력일이다 — 미국 손님에게 한국 날짜(KST)를 '오늘'로 보여 주면 동부 오전
+// 10시부터 '내일' 운세가 나왔다(사이트 점검 FX-08). 존은 호출부(페이지)가 정해 넘긴다. 기본값
+// Asia/Seoul 은 소셜 글처럼 한국 달력일을 일부러 쓰는 곳을 위해 남겨 둔다.
 
-const KST_DATE_FMT = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Asia/Seoul',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-})
+/** 기본 존 — 존을 넘기지 않은 호출부(소셜 등)의 예전 동작(한국 날짜). */
+export const ZODIAC_DAILY_DEFAULT_ZONE = 'Asia/Seoul'
+
+const dateFmtCache = new Map<string, Intl.DateTimeFormat>()
+function dateFmt(timeZone: string): Intl.DateTimeFormat {
+  let f = dateFmtCache.get(timeZone)
+  if (!f) {
+    f = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    })
+    dateFmtCache.set(timeZone, f)
+  }
+  return f
+}
+
+/** now → 그 존의 달력 날짜 { y, m, d }. 서버가 어느 TZ 에 있어도 넘긴 존 기준. */
+export function zonedDateParts(now: Date, timeZone: string): { y: number; m: number; d: number } {
+  const s = dateFmt(timeZone).format(now) // YYYY-MM-DD
+  const [y, m, d] = s.split('-').map(Number)
+  return { y, m, d }
+}
 
 /** now → KST 달력 날짜 { y, m, d }. 서버가 어느 TZ 에 있어도 한국 날짜 기준. */
 export function kstDateParts(now: Date): { y: number; m: number; d: number } {
-  const s = KST_DATE_FMT.format(now) // YYYY-MM-DD
-  const [y, m, d] = s.split('-').map(Number)
-  return { y, m, d }
+  return zonedDateParts(now, 'Asia/Seoul')
+}
+
+/** 달력일 + n 일 — 존 · 서머타임과 무관한 순수 달력 산술. */
+export function addCalendarDays(
+  ymd: { y: number; m: number; d: number },
+  n: number
+): { y: number; m: number; d: number } {
+  const t = new Date(Date.UTC(ymd.y, ymd.m - 1, ymd.d + n))
+  return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() }
 }
 
 const MONTH_EN = [
@@ -587,11 +615,12 @@ const MONTH_EN = [
 
 // ── 메인 ──
 
-export function computeZodiacDaily(
+/** 달력일(y, m, d) × 띠 → 그날의 띠 운세. 시계를 읽지 않는 순수 함수. */
+export function computeZodiacDailyForDate(
   animal: ZodiacAnimal,
-  now: Date = new Date()
+  ymd: { y: number; m: number; d: number }
 ): ZodiacDailyFortune {
-  const { y, m, d } = kstDateParts(now)
+  const { y, m, d } = ymd
   const { jdn, stemIndex, branchIndex } = computeDayPillarIndices(y, m, d)
   const dayStem = STEM_NAMES[stemIndex]
   const dayBranch = BRANCH_NAMES[branchIndex]
@@ -623,7 +652,22 @@ export function computeZodiacDaily(
   }
 }
 
+/**
+ * 띠 하나의 '오늘' 운세. 오늘 = timeZone 의 달력일(기본 한국 — 페이지는 보는 사람의 존을 넘긴다).
+ * now 는 주입 가능(테스트 고정용).
+ */
+export function computeZodiacDaily(
+  animal: ZodiacAnimal,
+  now: Date = new Date(),
+  timeZone: string = ZODIAC_DAILY_DEFAULT_ZONE
+): ZodiacDailyFortune {
+  return computeZodiacDailyForDate(animal, zonedDateParts(now, timeZone))
+}
+
 /** 12띠 전체를 한 번에 — 인덱스 페이지용. */
-export function computeAllZodiacDaily(now: Date = new Date()): ZodiacDailyFortune[] {
-  return ZODIAC_ANIMALS.map((a) => computeZodiacDaily(a, now))
+export function computeAllZodiacDaily(
+  now: Date = new Date(),
+  timeZone: string = ZODIAC_DAILY_DEFAULT_ZONE
+): ZodiacDailyFortune[] {
+  return ZODIAC_ANIMALS.map((a) => computeZodiacDaily(a, now, timeZone))
 }

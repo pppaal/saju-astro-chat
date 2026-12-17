@@ -145,7 +145,9 @@ vi.mock('@/app/(main)/birthInfoStorage', () => ({
     info ? `date=${info.birthDate}&gender=${info.gender}&lang=${locale}` : `lang=${locale}`,
 }))
 
-import MainPageClient from '@/app/(main)/MainPageClient'
+import MainPageClient, { SCROLLING_HOME_QUERY } from '@/app/(main)/MainPageClient'
+import fs from 'fs'
+import path from 'path'
 
 const baseMessages = {} as any
 
@@ -348,6 +350,150 @@ describe('MainPageClient', () => {
     fireEvent.click(screen.getByText('modal-delete'))
     await waitFor(() =>
       expect(screen.getByText(/Start by entering your birth details/i)).toBeInTheDocument()
+    )
+  })
+})
+
+// 가로로 눕힌 낮은 폰 화면 — main-page.module.css 의 해당 @media 머리.
+const LANDSCAPE_SHORT =
+  '@media (max-width: 767px) and (orientation: landscape) and (max-height: 500px),\n' +
+  '  (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {'
+
+// 홈 스크롤 잠금은 데스크톱에서만. 폰·터치 화면은 문서가 보통 페이지처럼 스크롤돼야 한다
+// (예전엔 폰에서도 html/body 를 잠가 서비스 목록이 몇 px 로 눌리고 아무것도 스크롤되지 않았다).
+describe('MainPageClient scroll lock', () => {
+  type Listener = () => void
+
+  function stubScrollingQuery(initial: boolean) {
+    const listeners = new Set<Listener>()
+    const mql = {
+      matches: initial,
+      media: SCROLLING_HOME_QUERY,
+      addEventListener: vi.fn((_type: string, l: Listener) => listeners.add(l)),
+      removeEventListener: vi.fn((_type: string, l: Listener) => listeners.delete(l)),
+    }
+    const original = window.matchMedia.bind(window)
+    const spy = vi
+      .spyOn(window, 'matchMedia')
+      .mockImplementation((q: string) =>
+        q === SCROLLING_HOME_QUERY ? (mql as unknown as MediaQueryList) : original(q)
+      )
+    return {
+      spy,
+      listeners,
+      change(next: boolean) {
+        mql.matches = next
+        listeners.forEach((l) => l())
+      },
+    }
+  }
+
+  const overflow = () => ({
+    html: document.documentElement.style.overflow,
+    body: document.body.style.overflow,
+  })
+
+  let stub: ReturnType<typeof stubScrollingQuery> | null = null
+  afterEach(() => {
+    stub?.spy.mockRestore()
+    stub = null
+    document.documentElement.style.overflow = ''
+    document.body.style.overflow = ''
+  })
+
+  it('covers phones and touch screens, not only very short viewports', () => {
+    expect(SCROLLING_HOME_QUERY).toContain('(max-width: 767px)')
+    expect(SCROLLING_HOME_QUERY).toContain('(pointer: coarse)')
+    expect(SCROLLING_HOME_QUERY).toContain('(max-height: 620px)')
+  })
+
+  it('locks html/body on desktop and restores them on unmount', () => {
+    stub = stubScrollingQuery(false)
+    document.body.style.overflow = 'auto'
+    const { unmount } = renderPage()
+    expect(stub.spy).toHaveBeenCalledWith(SCROLLING_HOME_QUERY)
+    expect(overflow()).toEqual({ html: 'hidden', body: 'hidden' })
+    unmount()
+    expect(overflow()).toEqual({ html: '', body: 'auto' })
+    expect(stub.listeners.size).toBe(0)
+  })
+
+  it('leaves the document scrollable on phones / touch screens', () => {
+    stub = stubScrollingQuery(true)
+    renderPage()
+    expect(overflow()).toEqual({ html: '', body: '' })
+  })
+
+  it('follows the media query when it changes (rotate, resize, dock a keyboard)', () => {
+    stub = stubScrollingQuery(false)
+    renderPage()
+    expect(overflow().body).toBe('hidden')
+    stub.change(true)
+    expect(overflow()).toEqual({ html: '', body: '' })
+    stub.change(false)
+    expect(overflow()).toEqual({ html: 'hidden', body: 'hidden' })
+  })
+
+  // JS 쿼리와 CSS 의 폰 스크롤 블록이 어긋나면, 레이아웃은 풀렸는데 문서는 잠기는(또는 반대) 상태가 된다.
+  it('keeps the CSS phone-scroll block in step with the JS query', () => {
+    const css = fs.readFileSync(
+      path.join(process.cwd(), 'src/app/(main)/main-page.module.css'),
+      'utf8'
+    )
+    const block = css.split('@media (max-width: 767px), (pointer: coarse) {')[1] ?? ''
+    expect(block).not.toBe('')
+    const container = block.slice(block.indexOf('.homeContainer {'))
+    expect(container).toMatch(/position:\s*relative/)
+    expect(container).toMatch(/overflow:\s*visible/)
+    expect(block).toMatch(/\.homeChatBar\s*{[^}]*position:\s*sticky/)
+    expect(block).toMatch(/\.homeServiceDropList\s*{[^}]*overflow:\s*visible/)
+  })
+
+  // 첫 방문(쿠키 배너) · 재방문(앱 설치 안내) 폰 화면에서도 입력창이 첫 화면에 있어야 한다.
+  // 예전엔 하단 안내가 떠 있는 동안 입력창을 흐름대로 내려(position: relative) 페이지
+  // 맨 끝에 뒀고, 쿠키 배너가 뜨는 모든 첫 방문 폰 화면에 메인 CTA 가 없었다(e2e
+  // mobile-visibility 실패: textarea 바닥 950 > 667). 이제 늘 sticky 로 안내 바로 위에 선다.
+  it('keeps the composer sticky above bottom cards instead of dropping it into the flow', () => {
+    const css = fs.readFileSync(
+      path.join(process.cwd(), 'src/app/(main)/main-page.module.css'),
+      'utf8'
+    )
+    const block = css.split('@media (max-width: 767px), (pointer: coarse) {')[1] ?? ''
+    const bar = block.match(/\n {2}\.homeChatBar\s*{([^}]*)}/)?.[1] ?? ''
+    expect(bar).toMatch(/position:\s*sticky/)
+    // 키보드와 하단 안내 중 더 높은 쪽 바로 위.
+    expect(bar).toMatch(/bottom:\s*max\(var\(--kb-inset, 0px\), var\(--bottom-overlay-h, 0px\)\)/)
+    // 화면 맨 아래에 붙을 땐 홈 인디케이터 여백.
+    expect(bar).toContain('env(safe-area-inset-bottom')
+    // 안내가 떠 있을 때 입력창을 흐름대로 내리는 예전 규칙이 세로 폰에 돌아오면 안 된다
+    // (가로로 눕힌 낮은 화면 전용 블록에만 있다 — 아래 테스트).
+    const [portrait, landscape = ''] = css.split(LANDSCAPE_SHORT)
+    expect(portrait).not.toMatch(/data-bottom-overlay\]\)\s*\.homeChatBar/)
+    expect(landscape.slice(landscape.indexOf('\n}\n'))).not.toMatch(
+      /data-bottom-overlay\]\)\s*\.homeChatBar/
+    )
+    // 페이지 끝은 안내 높이만큼 띄워 맨 아래에서 마지막 카드 → 입력창 → 안내가 겹치지 않게.
+    expect(block).toMatch(/\.homeBody\s*{[^}]*padding-bottom:\s*var\(--bottom-overlay-h, 0px\)/)
+  })
+
+  // 가로로 눕힌 폰(높이 ≤ 500px)에선 입력창(약 200px)과 하단 안내를 둘 다 하단에 고정하면
+  // 화면이 거의 다 덮이고, 겹치거나 맨 아래 서비스 카드가 보이지 않았다. 안내가 떠 있는
+  // 동안만 입력창을 흐름대로 두고(맨 아래로 내리면 안내 위), 안내가 없으면 하단 고정.
+  it('drops the composer into the flow above a bottom card only on short landscape phones', () => {
+    const css = fs.readFileSync(
+      path.join(process.cwd(), 'src/app/(main)/main-page.module.css'),
+      'utf8'
+    )
+    const after = css.split(LANDSCAPE_SHORT)[1] ?? ''
+    expect(after).not.toBe('')
+    const block = after.slice(0, after.indexOf('\n}\n'))
+    expect(block).toMatch(
+      /:global\(html\[data-bottom-overlay\]\) \.homeChatBar\s*{[^}]*position:\s*relative;[^}]*bottom:\s*auto;/
+    )
+    // 글을 쓰는 동안 안내가 비켜 서도 페이지 끝 여백은 그대로(스크롤이 밀려 입력창이 안내
+    // 밑에 깔리지 않게).
+    expect(block).toMatch(
+      /\.homeBody\s*{[^}]*padding-bottom:\s*var\(--bottom-overlay-reserve, 0px\)/
     )
   })
 })

@@ -13,11 +13,32 @@ describe('stripReportMarkdown', () => {
   })
 
   describe('헤딩', () => {
-    it('# 헤딩 prefix 를 제거하되 헤딩 텍스트는 보존한다', () => {
+    // 제목 낱말은 그대로, 굵은 한 줄로 — 상담사가 작은 제목을 쓰는 모양과 같다. 평문으로 두면 다음 줄
+    // 본문과 한 문단으로 붙거나(한 줄 바꿈 = 공백) 아래 라벨 줄 규칙에 통째로 지워졌다.
+    it('# 헤딩 prefix 를 제거하고 헤딩 텍스트는 굵은 한 줄로 남긴다', () => {
       expect(stripReportMarkdown('## 구조적 정체성\n내용입니다.')).toBe(
-        '구조적 정체성\n내용입니다.'
+        '**구조적 정체성**\n내용입니다.'
       )
-      expect(stripReportMarkdown('###### 작은 제목\n본문.')).toBe('작은 제목\n본문.')
+      expect(stripReportMarkdown('###### 작은 제목\n본문.')).toBe('**작은 제목**\n본문.')
+      expect(stripReportMarkdown('# Why\n\nThe year helps.')).toBe('**Why**\n\nThe year helps.')
+    })
+
+    it('이미 굵은 제목·닫는 # 은 겹치지 않게, 빈 제목은 지운다', () => {
+      expect(stripReportMarkdown('## **Why**\nBody.')).toBe('**Why**\nBody.')
+      expect(stripReportMarkdown('## Why ##\nBody.')).toBe('**Why**\nBody.')
+      expect(stripReportMarkdown('## C#\nBody.')).toBe('**C#**\nBody.')
+      expect(stripReportMarkdown('## \nBody.')).toBe('Body.')
+    })
+
+    it('이모지로 여는 제목은 예전처럼 이모지 제목 줄 규칙이 지운다', () => {
+      expect(stripReportMarkdown('## 🎯 구조적 정체성\n사주 정인격 + 점성 MC/10궁 강조')).toBe(
+        '사주 정인격 + 점성 MC/10궁 강조'
+      )
+    })
+
+    it('# 가 줄 맨 앞이 아니거나 뒤에 칸이 없으면 제목이 아니다', () => {
+      expect(stripReportMarkdown('#해시태그 이야기예요.')).toBe('#해시태그 이야기예요.')
+      expect(stripReportMarkdown('3번 #2 자리예요.')).toBe('3번 #2 자리예요.')
     })
   })
 
@@ -160,8 +181,8 @@ describe('stripReportMarkdown', () => {
       '- `결론`: 지금은 기다릴 때입니다.',
     ].join('\n')
     const out = stripReportMarkdown(input)
-    // '## 종합 해석' 은 # 제거 후 빈 줄 앞 라벨 휴리스틱에 걸려 통째로 사라진다
-    // (헤딩 + 빈 줄 = 순수 구조 마커로 취급) — 현재 계약을 그대로 잠근다.
-    expect(out).toBe('영역 · 평가\n애정운 · 상승\n\n결론: 지금은 기다릴 때입니다.')
+    // '## 종합 해석' 은 굵은 한 줄로 남는다 — 예전엔 # 제거 뒤 빈 줄 앞 라벨 휴리스틱에 걸려 통째로
+    // 사라져, 같은 답이 '**종합 해석**'으로 왔을 때(남는다)와 달리 보였다.
+    expect(out).toBe('**종합 해석**\n\n영역 · 평가\n애정운 · 상승\n\n결론: 지금은 기다릴 때입니다.')
   })
 })

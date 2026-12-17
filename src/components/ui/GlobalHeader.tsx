@@ -1,11 +1,27 @@
 'use client'
 
-import { Suspense, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { useI18n } from '@/i18n/I18nProvider'
 import { KO_ENABLED } from '@/i18n/localeSwitch'
 import { AppHeader, AppHeaderIconButton } from './AppHeader'
 import { MenuDrawerPanel } from './MenuDrawerPanel'
+import { headerThemeForPath } from './headerTheme'
+
+/** 이만큼 내려가면 헤더에 바탕을 깐다 — 본문 글자가 워드마크 · ☰ 밑으로 지나가며 겹쳐 읽히지 않게. */
+const SCROLLED_AT_PX = 8
+
+/** 스크롤했는지 — 바탕 없는 헤더가 본문 위에 겹치는 순간만 바탕을 깐다(맨 위에선 투명 그대로). */
+function useScrolled(): boolean {
+  const [scrolled, setScrolled] = useState(false)
+  useEffect(() => {
+    const update = () => setScrolled(window.scrollY > SCROLLED_AT_PX)
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    return () => window.removeEventListener('scroll', update)
+  }, [])
+  return scrolled
+}
 
 // 비-메인/비-상담사/비-타로 페이지(블로그·정책·FAQ·요금제 등)의 상단 헤더.
 // 메인/타로/운명상담사/궁합과 동일한 공용 AppHeader 컴포넌트를 사용해서
@@ -17,6 +33,7 @@ function GlobalHeaderContent() {
   const { locale, setLocale } = useI18n()
   const pathname = usePathname()
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const scrolled = useScrolled()
 
   const isKo = locale === 'ko'
   const nextLocaleLabel = isKo ? 'EN' : 'KO'
@@ -44,23 +61,31 @@ function GlobalHeaderContent() {
     return null
   }
 
-  // 라이트 페이지 위에 떴을 땐 ink 톤(흰 배경) 으로, 다크 cosmic 페이지에선
-  // cosmic 변형(투명 배경). AppHeader 의 theme 토큰으로 직접 전달.
-  const LIGHT_PAGE_PREFIXES = ['/profile', '/compatibility', '/policy', '/contact']
-  const isLightPage = Boolean(
-    pathname && LIGHT_PAGE_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))
-  )
-  const theme: 'cosmic' | 'light' = isLightPage ? 'light' : 'cosmic'
+  // 밝은(크림 · 흰) 페이지 위에선 진한 글자(light), 어두운 cosmic 페이지에선 흰 글자(cosmic).
+  // 목록은 headerThemeForPath(헤더 대비 — 사이트 점검 FX-11).
+  const theme = headerThemeForPath(pathname)
+  const isLightPage = theme === 'light'
   const drawerVariant: 'dark' | 'light' = isLightPage ? 'light' : 'dark'
+
+  // 맨 위(스크롤 0)에선 헤더 막대가 투명이라, 막대의 빈 곳이 그 밑 링크(빵부스러기 'Home' 등)의
+  // 클릭을 가로채지 않게 통과시킨다 — 버튼만 받는다. 스크롤하면 바탕을 깔아 본문 글자와 겹치지 않게 하고,
+  // 그땐 가려진 본문이 눌리지 않도록 막대 전체가 받는다.
+  const barClass = scrolled
+    ? isLightPage
+      ? 'bg-[rgba(250,248,243,0.92)] shadow-[0_1px_0_rgba(28,25,23,0.08)] backdrop-blur-md'
+      : 'bg-[rgba(10,12,28,0.82)] shadow-[0_1px_0_rgba(212,181,114,0.14)] backdrop-blur-md'
+    : 'pointer-events-none [&_button]:pointer-events-auto [&_a]:pointer-events-auto'
 
   return (
     <>
       {/* fixed 컨테이너로 viewport 상단에 고정. AppHeader 자체는 layout:home 으로
           max-w 860 가운데 정렬 → 메인 페이지 햄버거와 정확히 같은 X 좌표. */}
       <div
-        className="fixed top-0 inset-x-0 z-[var(--z-sticky-header)]"
+        className={`fixed top-0 inset-x-0 z-[var(--z-sticky-header)] transition-[background-color,box-shadow] duration-200 ${barClass}`}
         style={{ paddingTop: 'env(safe-area-inset-top)' }}
         role="banner"
+        data-header-theme={theme}
+        data-scrolled={scrolled ? 'true' : 'false'}
       >
         <AppHeader
           layout="home"

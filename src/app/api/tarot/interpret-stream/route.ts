@@ -10,7 +10,7 @@
 // 실패 시 정적 fallback payload 를 단일 청크로 emit + 크레딧 환불.
 
 import { NextRequest, NextResponse } from 'next/server'
-import { enabledLocale } from '@/i18n/localeSwitch'
+import { enabledLocale, chatReplyLang } from '@/i18n/localeSwitch'
 import { initializeApiContext, createPublicStreamGuard, extractLocale } from '@/lib/api/middleware'
 import { createSSEEvent, createSSEDoneEvent } from '@/lib/streaming'
 import { enforceBodySize } from '@/lib/http'
@@ -276,8 +276,12 @@ export async function POST(req: NextRequest) {
     // 안전 가드 — 자살/자해 등 위험 질문이 들어오면 AI 호출 없이 위기 페이로드만
     // 즉시 응답하고 크레딧도 차감하지 않는다 (src/lib/tarot/safety.ts).
     const safetyQuestion = (body.userQuestion || '').trim()
-    // 로케일 스위치 — 영어 전용(KO_ENABLED=false) 중엔 language 가 'ko' 여도 'en'.
-    const safetyLanguage: 'ko' | 'en' = enabledLocale(body.language, 'ko')
+    // 로케일 스위치 — 영어 전용(KO_ENABLED=false) 중엔 language 가 'ko' 여도 'en'. 단 위기 안내도
+    // 리딩과 같이 질문 언어를 따른다(chatReplyLang) — 한국어로 물으면 한국어 안내(미국 988 · 한국 109).
+    const safetyLanguage: 'ko' | 'en' = chatReplyLang(
+      safetyQuestion,
+      enabledLocale(body.language, 'ko')
+    ).lang
     if (safetyQuestion && isDangerousQuestion(safetyQuestion)) {
       logger.info('Tarot stream blocked by safety guard', {
         route: 'interpret-stream',
@@ -422,7 +426,7 @@ export async function POST(req: NextRequest) {
     const categoryId = body.categoryId
     const spreadId = body.spreadId || ''
     const spreadTitle = body.spreadTitle || ''
-    const language: 'ko' | 'en' = enabledLocale(
+    const siteLanguage: 'ko' | 'en' = enabledLocale(
       body.language === 'en'
         ? 'en'
         : body.language === 'ko'
@@ -431,6 +435,12 @@ export async function POST(req: NextRequest) {
             ? 'en'
             : 'ko'
     )
+    // 리딩 언어 — 질문을 쓴 언어를 따른다(chatReplyLang, owner 2026-12-17: 한국말로 물으면 한국말로,
+    // 제한 없음). 한국어 질문 → KO 규칙·KO 프롬프트(카드 이름은 한국어 이름, 출력 JSON 키는 그대로라
+    // 클라이언트 파서·isUsableReading 은 언어와 무관) · KO 폴백 문구. 그 외(영어·질문 없음·다른 언어)는
+    // 사이트 로케일 그대로 — 예전과 바이트 동일. 저장 로케일은 ensureTarotReadingRecord 가 사이트 로케일로
+    // 정규화한다.
+    const language: 'ko' | 'en' = chatReplyLang(body.userQuestion, siteLanguage).lang
     // sanitizeForXmlTagBoundary strips `<`/`>` from attacker-controlled
     // question text so it can't fake server tags. The current tarot
     // prompt template uses markdown headers (no XML wrappers), but this
@@ -493,6 +503,8 @@ export async function POST(req: NextRequest) {
       spreadTitle,
       cards: rawCards,
       userQuestion,
+      // 한국어로 물었는데 화면은 영어 — 화면에 보이는 영어 카드 이름을 한 번 곁들이게.
+      glossScreenCardNames: language === 'ko' && siteLanguage === 'en',
     })
 
     // 로그인 사용자면 메인페이지 저장 이름으로 호명. context.userId 가

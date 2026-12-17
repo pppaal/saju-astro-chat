@@ -232,4 +232,21 @@ describe('ScoreBreakdown', () => {
       expect(container.querySelector('.my-custom')).toBeInTheDocument()
     })
   })
+
+  // FX-04: 무료 궁합 페이지는 헤드라인 총점을 total 로 넘긴다 — 막대가 모두 40 이어도
+  // 카드 판정은 헤드라인(67 · 무난)과 같은 점수로 나와야 한다(막대 평균 40 → '결이 많이 달라' 금지).
+  describe('headline total wins over the bar mean', () => {
+    const lowBars = { eastern_hap: 40, eastern_chung: 40, elements_match: 40 }
+
+    it('uses the headline total for the verdict when bars average lower', () => {
+      render(<ScoreBreakdown total={67} breakdown={lowBars} lang="en" variant="band" />)
+      expect(screen.getByText('Moderate — grows with mutual effort')).toBeInTheDocument()
+      expect(screen.queryByText('Very different rhythms — approach with care')).toBeNull()
+    })
+
+    it('still falls back to the bar mean with no total', () => {
+      render(<ScoreBreakdown breakdown={lowBars} lang="en" variant="band" />)
+      expect(screen.getByText('Very different rhythms — approach with care')).toBeInTheDocument()
+    })
+  })
 })

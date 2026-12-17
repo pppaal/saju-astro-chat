@@ -21,6 +21,7 @@ import {
 } from '@/lib/tarot/partialJsonParse'
 import type { InterpretationResult, ReadingResponse } from '../types'
 import type { TarotPersonalizationOptions } from './useTarotGame'
+import { enabledLocale } from '@/i18n/localeSwitch'
 
 interface UseTarotInterpretationParams {
   categoryName: string | undefined
@@ -536,7 +537,8 @@ export function useTarotInterpretation({
       result: ReadingResponse,
       options?: FetchInterpretationOptions
     ): Promise<InterpretationResult | null> => {
-      const isKorean = (language || 'ko') === 'ko'
+      // 로케일 스위치를 거친다 — 영어 전용 중엔 language 가 비어도 한국어 폴백 문구로 새지 않게.
+      const isKorean = enabledLocale(language, 'ko') === 'ko'
 
       const cardPayload = result.drawnCards.map((dc) => {
         const meaning = dc.isReversed ? dc.card.reversed : dc.card.upright
@@ -584,7 +586,7 @@ export function useTarotInterpretation({
         spreadTitle: result.spread.title,
         cards: cardPayload,
         userQuestion: userTopic,
-        language: language || 'ko',
+        language: enabledLocale(language, 'ko'),
         // 서버 발급 단일-사용 nonce — draw 응답에서 받은 그대로 전달.
         // 차감 면제(무료 재해석) 판정을 서버 토큰에 묶기 위함.
         drawNonce: result.drawNonce,
@@ -846,7 +848,7 @@ export function useTarotInterpretation({
             categoryName: categoryName || undefined,
             spreadId: resolvedSpreadId,
             selectedDeckStyle,
-            language: language || 'ko',
+            language: enabledLocale(language, 'ko'),
             questionAnalysis,
           })
 
