@@ -227,8 +227,12 @@ const nextConfig = {
         headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
       },
       {
-        // API routes with short cache
-        source: '/api/:path*',
+        // API routes are never cached — except the social card image (/api/social/card), which sets its
+        // own Cache-Control: a day on a rendered card (Instagram/Threads fetch the same URL again), no-store
+        // on 429/500. A matching rule here overrides the route's header, so the card route is left out
+        // (a later, narrower rule could not tell a rendered card from a 429). Every other /api path,
+        // /api itself included, keeps no-store.
+        source: '/api/:path((?!social/card/?$).*)?',
         headers: [{ key: 'Cache-Control', value: 'no-store, max-age=0' }],
       },
     ]

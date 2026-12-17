@@ -154,6 +154,8 @@ describe('GET /api/social/card — 기본(s 없음)', () => {
     h.rateAllowed = false
     const res = await GET(req('/api/social/card?s=slide&t=x'))
     expect(res.status).toBe(429)
+    // next.config 의 /api no-store 규칙이 이 라우트를 빼므로 429 는 스스로 no-store(CDN 이 하루 잡지 않게).
+    expect(res.headers.get('cache-control')).toBe('no-store, max-age=0')
     expect(h.renders).toHaveLength(0)
   })
 })

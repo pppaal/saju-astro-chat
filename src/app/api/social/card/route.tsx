@@ -132,6 +132,10 @@ const SOFT: Record<SocialCategory, string> = {
   calendar: 'rgba(232,162,77,',
   zodiac: 'rgba(255,157,107,',
 }
+// next.config.ts leaves this route out of the /api no-store rule (a rendered card caches for a day), so
+// every non-image answer says no-store itself — a CDN must not keep a 429 or a 500 for a day.
+const NO_STORE = { 'cache-control': 'no-store, max-age=0' }
+
 export async function GET(req: Request): Promise<Response> {
   // 비인증·미들웨어 미적용 라우트 — 요청마다 1080×1350 satori 렌더 + (텍스트별)
   // Google Fonts 서브셋 외부 fetch 가 돈다. 무제한이면 파라미터만 바꿔 반복 호출해
@@ -140,7 +144,7 @@ export async function GET(req: Request): Promise<Response> {
   const ip = getClientIp(req.headers)
   const rl = await rateLimit(`social:card:${ip}`, { limit: 60, windowSeconds: 60 })
   if (!rl.allowed) {
-    return new Response('Too Many Requests', { status: 429 })
+    return new Response('Too Many Requests', { status: 429, headers: NO_STORE })
   }
 
   const url = new URL(req.url)
@@ -528,7 +532,7 @@ async function toJpeg(res: Response): Promise<Response> {
     logger.warn('[social/card] render failed', {
       error: error instanceof Error ? error.message : String(error),
     })
-    return new Response('render failed', { status: 500 })
+    return new Response('render failed', { status: 500, headers: NO_STORE })
   }
   try {
     const sharp = (await import('sharp')).default
