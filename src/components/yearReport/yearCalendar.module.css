@@ -1630,6 +1630,13 @@ button.c.clear:hover .n {
   .root .mchips button:not(.btn-ghost):not(.btn-soft) {
     padding: 0 13px;
   }
+  /* /2027 첫 화면 · 계산 실패 화면의 큰 버튼(아래 .landingBtn) — 위 되돌림이 높이·패딩을 0 으로 만들어
+     폰에서 25px 띠가 되던 것을 다시 52px · 좌우 22px 로 준다. */
+  .root button.landingBtn:not(.btn-ghost):not(.btn-soft),
+  .root button.landingBtnGhost:not(.btn-ghost):not(.btn-soft) {
+    min-height: 52px;
+    padding: 0 22px;
+  }
 }
 
 /* /2027 첫 화면(YearLanding) — 무엇을 받는지 · 무료 미리보기 · 전체 달력과 가격을 폼보다 먼저 보여 준다.
