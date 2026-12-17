@@ -109,8 +109,13 @@ describe('S25 / S26 / S27 — dated period lines on one timeline', () => {
     expect(daily).toContain(
       'Monthly 庚子 (Companion/Hurting Officer) from 2026-12-07 (began today) [pressing: quiet friction in ideas and making; a jolt in home and family] · next 辛丑 from 2027-01-05'
     )
-    // 포함 끝(~)·연도 없는 MM-DD 는 어디에도 없다.
-    expect(daily).not.toMatch(/\d~\d{4}|\d~\d\d-|(^|[^\d-])\d\d-\d\d(?![\d-])/m)
+    // 연도 없는 MM-DD 는 어디에도 없고, 포함 끝(~)은 '## AT A GLANCE'(머리말이 'A~B = A부터 B까지'라고
+    // 적는 엔진 묶음 — 3차 블라인드 뒤)에만 있다. 기간 줄은 여전히 'from' · 'next … from'.
+    expect(daily).not.toMatch(/(^|[^\d-])\d\d-\d\d(?![\d-])/m)
+    const glanceAt = daily.indexOf('\n## AT A GLANCE')
+    expect(glanceAt).toBeGreaterThan(0)
+    const outsideGlance = daily.slice(0, glanceAt) + daily.slice(daily.indexOf('\n## DAILY'))
+    expect(outsideGlance).not.toMatch(/\d~\d{4}|\d~\d\d-/m)
   })
 
   it('A on 2026-12-06: the monthly window still 己亥, next 庚子 from 12-07 (no "began today")', async () => {
@@ -130,11 +135,11 @@ describe('S25 / S26 / S27 — dated period lines on one timeline', () => {
     const { daily } = await buildDestinyContext(A, DEC7, 'ko', undefined, SAJU_ONLY)
     expect(daily).toContain('현재 대운 丁丑 2023-07-09쯤부터 · 다음 丙子 2033-07-09쯤부터')
     expect(daily).toContain(
-      '세운 2026 丙午 (편관/정관 = 관살혼잡) 2026-02-04부터 [섞임: 집과 가족에 압박; 일·생각과 만들기에 온기] · 다음 2027 丁未 (정관/정인) 2027-02-04부터 · 丁未 원국 관계: [섞임: 생각과 만들기에 흔들림; 집과 가족에 온기] 未午 육합 년 · 丁癸 충 시'
+      '세운 2026 丙午 (편관/정관 = 관살혼잡) 2026-02-04부터 [섞임: 집과 가족에 압박; 일·계획과 창작에 온기] · 다음 2027 丁未 (정관/정인) 2027-02-04부터 · 丁未 원국 관계: [섞임: 계획과 창작에 흔들림; 집과 가족에 온기] 未午 육합 년 · 丁癸 충 시'
     )
     expect(daily).toContain('사주 해는 입춘 2027-02-04에 바뀜 (설날 2027-02-07이 아님)')
     expect(daily).toContain(
-      '월운 庚子 (비견/상관) 2026-12-07부터 (오늘 시작) [버거움: 생각과 만들기에 잔잔한 마찰; 집과 가족에 흔들림] · 다음 辛丑 2027-01-05부터'
+      '월운 庚子 (비견/상관) 2026-12-07부터 (오늘 시작) [버거움: 계획과 창작에 잔잔한 마찰; 집과 가족에 흔들림] · 다음 辛丑 2027-01-05부터'
     )
   })
 

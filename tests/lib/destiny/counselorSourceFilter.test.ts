@@ -120,7 +120,7 @@ describe('counselor source toggle — 시스템 프롬프트 지시', () => {
     const ko = buildDestinyCounselorPrompt('ko', { saju: true, astro: false })
     expect(ko).toContain('사주만\n이번 상담은 사주만 써요.')
     expect(ko).toContain('일진 목록은 14일까지') // 일진 규칙 유지(사주 데이터 존재)
-    expect(ko).toContain('배우자 시기: 여자는 관성') // 사주 전용 배우자성 규칙(O2)
+    expect(ko).toContain("배우자 시기: '한눈에'의 배우자 별 줄") // 사주 전용 배우자 별 줄 안내(O2)
     expect(ko).toContain('앞에서 점성 얘기가 나왔더라도') // 대화 누수 차단
     expect(ko).not.toContain('두 체계, 한 이야기') // 둘 다 전용 지시 제거
     expect(ko).not.toContain('이번 상담은 서양 점성술만 써요')

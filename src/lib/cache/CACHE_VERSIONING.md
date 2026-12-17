@@ -63,7 +63,12 @@ one computed at cache time.
 
 `v22` also carries, in the same unreleased version (one bump per release), verdict tails on the
 DAILY rows (reasons on the viewer's today/tomorrow rows only) and a `## AT A GLANCE` block (runs of
-month verdicts, months by part of life, partner-sign months).
+month verdicts, months by part of life, partner-sign months). After the third blind round it also
+carries: inclusive `A~B` ranges everywhere in that block, plus `year by year` and `hard stretches`
+lines and the current ten-year cycle among the partner signs; the decade's own verdict on the
+`daeun now` line; the birth season on the `day_master` line; every exact date and the leave-orb date
+on the `today's sky` line; a `heavy runs` block (Saturn to Pluto, conjunct/square/opposite a natal
+point within 3°, joined per body); and plain KO area words in the verdict tails.
 
 The first deploy of a new `vN` is a one-time cold-cache spike (every stable entry rebuilds once).
 

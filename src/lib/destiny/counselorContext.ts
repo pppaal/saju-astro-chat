@@ -508,7 +508,8 @@ function buildInstructions(
       // 어디에도 안 나온다. 위계는 판정어(강/약) 없이 용어 이름만(LEG).
       lines.push(
         `- astro symbols: R retrograde / (t) current transit / P-Sun, P-Moon = secondary progression / [domicile]/[exaltation]/[detriment]/[fall] = essential dignity${moonVaries ? ' / ~ = varies over the birth day (time unknown; its orbs and exact dates use the noon value)' : ''}`,
-        '- transits: "exact D" / "station D" / "leaves orb D" = the day it happens (orb 3°); fast/slow exacts = every other exact transit-to-natal aspect in the window.'
+        '- transits: "exact D" / "station D" / "leaves orb D" = the day it happens (orb 3°); fast/slow exacts = every other exact transit-to-natal aspect in the window.',
+        "- heavy runs: a slow planet's weight lifts where its run ends, not where one of its contacts leaves orb."
       )
     }
     // 날짜 규칙 — 기간은 포함 끝 없이 'from' · 'next … from'.
@@ -525,8 +526,8 @@ function buildInstructions(
     )
     if (sources.saju) {
       lines.push(
-        `- ten gods: each (X/Y) after a pillar in ## TIMING, ## MONTHS AHEAD and the daily rows is the stem/branch ten god relative to the day master ${dayMasterName ?? '?'}.`,
-        "- [supportive/mixed/pressing/steady: reasons] = the engine's verdict on that year, month or day from its relations to the birth chart (a clash or break on the day pillar makes it pressing); use it instead of re-weighing the raw relations after it. ## AT A GLANCE regroups the same verdicts: runs of months, each part of life, partner signs."
+        `- ten gods: each (X/Y) after a pillar in ## TIMING, ## MONTHS AHEAD and the daily rows is the stem/branch ten god relative to the day master ${dayMasterName ?? '?'}. They say what a period is about; its verdict says how it goes.`,
+        "- [supportive/mixed/pressing/steady: reasons] = the engine's verdict on that ten-year cycle, year, month or day from its relations to the birth chart (a clash or break on the day pillar makes it pressing); use it instead of re-weighing the raw relations after it. ## AT A GLANCE regroups the same verdicts: years, runs of months, hard stretches (a hard time eases where its stretch ends, not where one month or signal lets up), each part of life, partner signs."
       )
     }
     return lines.join('\n')
@@ -535,7 +536,8 @@ function buildInstructions(
   if (sources.astro) {
     lines.push(
       `- 점성 기호: 관계어는 [결합]/[협력]/[긴장]/[조화]/[대립] 그대로 / R 역행 / (t) 현재 트랜짓 / 진행 태양·진행 달 = 2차 진행 / [본궁]/[고양]/[손상]/[추락] = 본질적 위계${moonVaries ? ' / ~ = 출생일 중 변동(시간 미상; 그 점의 오브·정확 날짜는 정오 값 기준)' : ''}`,
-      '- 트랜짓: "정확 D" / "정지 D" / "D 오브 이탈" = 그 일이 일어나는 날(오브 3°); 빠른/느린 행성 정확각 = 창 안의 나머지 트랜짓-본명 정확각 전부.'
+      '- 트랜짓: "정확 D" / "정지 D" / "D 오브 이탈" = 그 일이 일어나는 날(오브 3°); 빠른/느린 행성 정확각 = 창 안의 나머지 트랜짓-본명 정확각 전부.',
+      '- 무거운 구간: 느린 행성의 무게는 그 구간이 끝날 때 걷힌다. 접촉 하나가 오브를 벗어나는 날이 아니다.'
     )
   }
   lines.push('- 날짜: 모두 YYYY-MM-DD; 기간은 "부터" 날짜에서 "다음 … 부터" 날짜 전까지.')
@@ -547,8 +549,8 @@ function buildInstructions(
   )
   if (sources.saju) {
     lines.push(
-      `- 십성: ## 타이밍·## 향후 월운·일진 줄에서 간지 뒤 (X/Y)는 일간 ${dayMasterName ?? '?'} 기준 천간/지지 십성.`,
-      '- [순함/섞임/버거움/잔잔함: 이유] = 그 해·달·날이 원국과 맺는 관계로 엔진이 내린 판정(일주에 충·파가 걸리면 버거움). 뒤의 날것 관계를 다시 저울질하지 말고 이 판정을 쓴다. ## 한눈에는 같은 판정을 달 구간·삶의 영역·배우자 별로 다시 묶은 것.'
+      `- 십성: ## 타이밍·## 향후 월운·일진 줄에서 간지 뒤 (X/Y)는 일간 ${dayMasterName ?? '?'} 기준 천간/지지 십성. 십성은 그 시기가 무엇에 관한지, 판정은 그 시기가 어떻게 흘러가는지를 말한다.`,
+      '- [순함/섞임/버거움/잔잔함: 이유] = 그 대운·해·달·날이 원국과 맺는 관계로 엔진이 내린 판정(일주에 충·파가 걸리면 버거움). 뒤의 날것 관계를 다시 저울질하지 말고 이 판정을 쓴다. ## 한눈에는 같은 판정을 해·달 구간·힘든 구간(힘든 때는 그 구간이 끝날 때 풀린다 — 한 달이나 신호 하나가 물러나는 날이 아니다)·삶의 영역·배우자 별로 다시 묶은 것.'
     )
   }
   return lines.join('\n')
@@ -888,6 +890,7 @@ export async function buildDestinyContext(
         ...astroDated.transits,
         ...astroDated.fastExacts,
         ...astroDated.slowExacts,
+        ...astroDated.heavyRuns,
         ...astroDated.moonArc,
         astroDated.stations ?? '',
         cur,
@@ -976,6 +979,22 @@ export async function buildDestinyContext(
     }
   }
   return { stable, daily, degraded: astroDegraded }
+}
+
+/** 월지 → 태어난 계절(각 계절은 첫 글자에서 열린다: 巳 = 초여름). */
+const BIRTH_SEASON: Readonly<Record<string, { en: string; ko: string }>> = {
+  寅: { en: 'early spring', ko: '초봄' },
+  卯: { en: 'mid-spring', ko: '한봄' },
+  辰: { en: 'late spring', ko: '늦봄' },
+  巳: { en: 'early summer', ko: '초여름' },
+  午: { en: 'midsummer', ko: '한여름' },
+  未: { en: 'late summer', ko: '늦여름' },
+  申: { en: 'early autumn', ko: '초가을' },
+  酉: { en: 'mid-autumn', ko: '한가을' },
+  戌: { en: 'late autumn', ko: '늦가을' },
+  亥: { en: 'early winter', ko: '초겨울' },
+  子: { en: 'midwinter', ko: '한겨울' },
+  丑: { en: 'late winter', ko: '늦겨울' },
 }
 
 function buildSajuSection(
@@ -1073,10 +1092,19 @@ function buildSajuSection(
       ? ` · 5-band: ${STRENGTH5_EN[lv5] ?? lv5}`
       : ` · 강약 5단계: ${lv5}`
     : ''
+  // 태어난 계절 — 월지에서(寅卯辰 봄 … 각 계절은 첫 글자에서 열림). 모델이 표를 스스로 읽다 계절을
+  // 틀렸다(프롬프트 표 → 데이터 한 마디, 3차 블라인드 뒤).
+  const mb = facts.pillars.month.branch
+  const season = BIRTH_SEASON[mb]
+  const seasonTag = season
+    ? locale === 'en'
+      ? ` · born ${season.en} (month ${mb})`
+      : ` · ${season.ko}생(월지 ${mb})`
+    : ''
   out.push(
     locale === 'en'
-      ? `day_master: ${dm.name} (${yinyang} ${dmElDisp}) ${strLab} ${rootLab}${lv5Tag}`
-      : `일간: ${dm.name}${stemKo}(${yinyang}${dmElDisp}) ${strLab} ${rootLab}${lv5Tag}`
+      ? `day_master: ${dm.name} (${yinyang} ${dmElDisp}) ${strLab} ${rootLab}${lv5Tag}${seasonTag}`
+      : `일간: ${dm.name}${stemKo}(${yinyang}${dmElDisp}) ${strLab} ${rootLab}${lv5Tag}${seasonTag}`
   )
   const fe = facts.fiveElements
   out.push(
@@ -1519,8 +1547,14 @@ function buildSajuSection(
                 ` · next ${next.stem}${next.branch} from around ${nextExact}`
               )
             : nextTag(next)
+        // 지금 대운 × 본명의 엔진 판정(다음 세운 줄과 같은 꼴) — 3차 블라인드(chat10 r3): 대운의 십성
+        // 이름(정관 = 윗사람·직함)만 보고 '대운이 밀어 준다'고 했는데, 그 대운은 일지를 파하고 있었다.
+        const gz = `${w.stem}${w.branch}`
         timing.push(
-          `${L('현재 대운', 'daeun now')} ${w.stem}${w.branch}${curFrom}${beganToday(w)}${nextPart}`
+          `${L('현재 대운', 'daeun now')} ${gz}${curFrom}${beganToday(w)}${nextPart}${L(
+            ` · ${gz} 원국 관계: ${judgeTail(w.stem, w.branch)}`,
+            ` · ${gz} to natal: ${judgeTail(w.stem, w.branch)}`
+          )}`
         )
       }
     }
@@ -1570,7 +1604,14 @@ function buildSajuSection(
   let nextAnnualGz = ''
   let nextAnnualStart = ''
   // ## AT A GLANCE 의 해 항목 — 지금 세운과 다음 세운(간지·사주 해).
-  const glanceYears: Array<{ year: number; stem: string; branch: string; start: string }> = []
+  const glanceYears: Array<{
+    year: number
+    stem: string
+    branch: string
+    start: string
+    end: string
+    current: boolean
+  }> = []
   if (current?.seun) {
     const wp = windowPair(current.seun, (r) => yearWindows(r, tz))
     const n = wp?.next
@@ -1580,11 +1621,20 @@ function buildSajuSection(
         stem: current.seun.stem,
         branch: current.seun.branch,
         start: wp.w.startDate,
+        end: wp.w.endDate,
+        current: true,
       })
     if (n) {
       nextAnnualGz = `${n.stem}${n.branch}`
       nextAnnualStart = n.startDate
-      glanceYears.push({ year: n.sajuYear, stem: n.stem, branch: n.branch, start: n.startDate })
+      glanceYears.push({
+        year: n.sajuYear,
+        stem: n.stem,
+        branch: n.branch,
+        start: n.startDate,
+        end: n.endDate,
+        current: false,
+      })
     }
     const nextAnnual = n
       ? L(
@@ -1787,6 +1837,9 @@ function buildSajuSection(
         (y): GlanceRow => ({
           kind: 'year',
           year: y.year,
+          start: y.start,
+          end: y.end,
+          current: y.current,
           rels: relsOf(y.stem, y.branch),
           partner: isPartnerSign(day, y.stem, y.branch, birth.gender),
         })
@@ -1797,13 +1850,19 @@ function buildSajuSection(
         (w): GlanceRow => ({
           kind: 'month',
           start: w.startDate,
+          end: w.endDate,
           current: w.isCurrent,
           rels: relsOf(w.stem, w.branch),
           partner: isPartnerSign(day, w.stem, w.branch, birth.gender),
         })
       ),
   ]
-  const glance = monthRows.length ? formatAtAGlance(glanceRows, locale) : []
+  // 지금 대운이 배우자 별이면 배우자 별 줄 맨 앞에(대운은 성별 규칙을 모델이 스스로 적용하다 빠뜨렸다).
+  const decadePartner =
+    cur && isPartnerSign(day, cur.heavenlyStem, cur.earthlyBranch, birth.gender)
+      ? `${cur.heavenlyStem}${cur.earthlyBranch}`
+      : null
+  const glance = monthRows.length ? formatAtAGlance(glanceRows, locale, { decadePartner }) : []
   const monthsAhead = monthRows.length
     ? [
         L(
@@ -1815,8 +1874,8 @@ function buildSajuSection(
           ? [
               '',
               L(
-                '## 한눈에 (위 해·달 판정을 엔진이 다시 묶음; 날짜마다 그 달 전체)',
-                '## AT A GLANCE (the verdicts above, regrouped by the engine; each date opens a whole month)'
+                '## 한눈에 (위 해·달 판정을 엔진이 다시 묶음; A~B = A부터 B까지)',
+                '## AT A GLANCE (the verdicts above, regrouped by the engine; A~B = from A through B)'
               ),
               ...glance,
             ]

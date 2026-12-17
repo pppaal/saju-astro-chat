@@ -13,8 +13,10 @@
  *    판정 쪽(버거움 → 마찰, 순함 → 끌림), 섞임이면 둘째 이유는 반대쪽 — 왜 섞였는지 보이게. 둘째
  *    이유가 첫 이유와 같은 영역만 말하면 빼요(같은 말 되풀이 X).
  *  - 공망(운 지지가 본명 일주 공망)은 '새로 시작하기엔 약함' 꼬리만 붙인다.
- * 영역 말은 캘린더 근거 카드와 같은 AREA_WORD(일간 = 나, 일지 = 사랑과 사람, 월 = 일, 년 = 집과
- * 가족, 시 = 생각과 만들기) — 제품 안에서 같은 신호를 같은 말로 부른다.
+ * 영역 말: EN 은 캘린더 근거 카드와 같은 AREA_WORD(일간 = your own pace, 일지 = love and people, 월 =
+ * work, 년 = home and family, 시 = ideas and making). KO 는 상담 답에 그대로 옮겨도 자연스러운 말
+ * (나 자신 · 연애와 인간관계 · 일 · 집과 가족 · 계획과 창작) — 3차 블라인드(chat10 r3)에서 '사랑과
+ * 사람 쪽'·'나와 집이 팽팽' 같은 캘린더 라벨이 한국어 답에 그대로 새어 어색했다.
  */
 import type { LuckRelation, LuckRelationKind } from '@/lib/saju/currentUnse'
 import { AREA_WORD } from '@/lib/calendar-engine/plain/dayCrossWords'
@@ -80,7 +82,17 @@ export const TONE_WORD: Record<LuckTone, { en: string; ko: string }> = {
 
 const isStemKind = (k: LuckRelationKind) => k === '천간합' || k === '천간충'
 
-/** 관계가 닿는 삶의 영역 — 일간(천간 관계의 일주)만 '나', 일지는 사랑과 사람. */
+/** 상담 데이터의 KO 영역 말(답에 옮겨도 자연스러운 말). EN 은 AREA_WORD 그대로. */
+const AREA_KO: Record<Area, string> = {
+  you: '나 자신',
+  people: '연애와 인간관계',
+  work: '일',
+  home: '집과 가족',
+  making: '계획과 창작',
+}
+const areaWord = (a: Area, locale: Locale) => (locale === 'ko' ? AREA_KO[a] : AREA_WORD[a].en)
+
+/** 관계가 닿는 삶의 영역 — 일간(천간 관계의 일주)만 '나 자신', 일지는 연애와 인간관계. */
 function areaOf(r: LuckRelation): Area {
   switch (r.natalPillar) {
     case 'day':
@@ -197,7 +209,7 @@ const andKo = (word: string) => {
 }
 
 function reasonText(kinds: ReasonKind[], areas: Area[], locale: Locale): string {
-  const words = areas.map((a) => AREA_WORD[a][locale])
+  const words = areas.map((a) => areaWord(a, locale))
   if (locale === 'ko') {
     const k = kinds.map((x) => REASON_WORD[x].ko)
     const what = k.length === 2 ? `${k[0]}${andKo(k[0])} ${k[1]}` : k[0]
@@ -213,7 +225,7 @@ function reasonText(kinds: ReasonKind[], areas: Area[], locale: Locale): string 
 
 /**
  * 한 줄 꼬리 — '[pressing: a jolt in love and people; quiet friction in work]' /
- * '[버거움: 사랑과 사람에 흔들림; 일에 잔잔한 마찰]'. 공망이면 '; weak for new starts'.
+ * '[버거움: 연애와 인간관계에 흔들림; 일에 잔잔한 마찰]'. 공망이면 '; weak for new starts'.
  */
 export function formatLuckJudgment(j: LuckJudgment, locale: Locale): string {
   const parts = [...j.reasons]
@@ -294,16 +306,28 @@ export function isPartnerSign(
   )
 }
 
-/** 한눈에 블록의 한 줄 재료 — 운의 한 해 또는 한 달. */
+/**
+ * 한눈에 블록의 한 줄 재료 — 운의 한 해 또는 한 달. 날짜는 출생 tz 민용 날짜, end 는 그 기간의
+ * 마지막 날(포함).
+ */
 export type GlanceRow =
   | {
       kind: 'month'
       start: string
+      end: string
       current: boolean
       rels: readonly LuckRelation[]
       partner: boolean
     }
-  | { kind: 'year'; year: number; rels: readonly LuckRelation[]; partner: boolean }
+  | {
+      kind: 'year'
+      year: number
+      start: string
+      end: string
+      current: boolean
+      rels: readonly LuckRelation[]
+      partner: boolean
+    }
 
 const GLANCE_AREAS: readonly Area[] = ['people', 'work', 'home', 'you', 'making']
 const MARK_WORD: Record<AreaMark, { en: string; ko: string }> = {
@@ -313,64 +337,153 @@ const MARK_WORD: Record<AreaMark, { en: string; ko: string }> = {
 }
 
 /**
- * ## AT A GLANCE / ## 한눈에 — 위 해·달 판정을 엔진이 다시 묶은 줄들(순수). 줄 순서:
- *  1) 달마다: 같은 판정이 이어지는 구간의 첫 날(지금 구간엔 (now)) — '언제 풀리나'의 답이 다음 날짜.
- *  2) 영역별(사랑과 사람 → 일 → 집과 가족 → 나 → 생각과 만들기): 마찰 · 섞임 · 온기 달(해는 맨 앞).
- *     온기·섞임 칸의 공망 달·해엔 '새로 시작하기엔 약함'을 바로 붙인다(시작 달을 고를 때 놓치지 않게).
- *  3) 배우자 별: 배우자 별이 든 해·달(공망이면 같은 꼬리).
+ * 'A~B'(둘 다 포함, 둘 다 YYYY-MM-DD) — 연도 없는 MM-DD 는 모델이 해를 잘못 읽어(LEAN+) 끝도 연도를
+ * 붙인다.
+ */
+export const glanceSpan = (start: string, end: string): string => `${start}~${end}`
+
+/**
+ * ## AT A GLANCE / ## 한눈에 — 위 해·달 판정을 엔진이 다시 묶은 줄들(순수). 날짜는 모두 'A~B'(A부터
+ * B까지, 둘 다 포함) — 3차 블라인드(chat10 r3): 시작 날짜만 적으니 모델이 끝을 스스로 정했다('2~4월
+ * 일이 눌림'인데 일 마찰은 2월뿐, '10월 첫 주'인데 그 주는 아직 앞 달, '2월 3일이 진짜 전환'인데 3~7월이
+ * 다시 버거움). 줄 순서:
+ *  0) 해마다: 이 블록에 든 해의 판정(지금 해엔 (now)).
+ *  1) 달마다: 같은 판정이 이어지는 구간(지금 구간엔 (now)).
+ *  2) 힘든 구간: 버거운 달이 이어지는 구간 — 사이에 낀 한 달(덜 버거운 달)은 이어 붙이고 그 달을 적는다.
+ *     버거운 달이 둘 이상인 구간만. '언제 풀리나'의 답이 그 구간의 끝이다.
+ *  3) 영역별(연애와 인간관계 → 일 → 집과 가족 → 나 자신 → 계획과 창작): 마찰 · 섞임 · 온기(해는 맨 앞,
+ *     이어지는 달은 꼬리가 같으면 한 구간으로). 온기·섞임 칸의 공망엔 '새로 시작하기엔 약함'.
+ *  4) 배우자 별: 지금 대운(decadePartner — 그 간지), 해, 달(이어지는 달은 한 구간, 공망이면 같은 꼬리).
  * 달 행이 없으면 빈 배열.
  */
-export function formatAtAGlance(rows: readonly GlanceRow[], locale: Locale): string[] {
+export function formatAtAGlance(
+  rows: readonly GlanceRow[],
+  locale: Locale,
+  opts: { decadePartner?: string | null } = {}
+): string[] {
   const ko = locale === 'ko'
-  const months = rows.filter((r): r is Extract<GlanceRow, { kind: 'month' }> => r.kind === 'month')
+  type Month = Extract<GlanceRow, { kind: 'month' }>
+  type Year = Extract<GlanceRow, { kind: 'year' }>
+  const months = rows.filter((r): r is Month => r.kind === 'month')
   if (!months.length) return []
-  const label = (r: GlanceRow) =>
-    r.kind === 'year' ? (ko ? `${r.year}년 전체` : `year ${r.year}`) : r.start
+  const years = rows.filter((r): r is Year => r.kind === 'year')
   const isVoid = (r: GlanceRow) => r.rels.some((x) => x.kind === '공망')
   const weakWord = ko ? '새로 시작하기엔 약함' : 'weak for new starts'
   const lightWord = ko ? '약하게' : 'light'
+  const nowWord = ko ? '지금' : 'now'
   const paren = (xs: string[]) => (xs.length ? ` (${xs.join('; ')})` : '')
+  const yearLabel = (r: Year) => (ko ? `${r.year}년 전체` : `year ${r.year}`)
+  const tone = (r: GlanceRow) => judgeLuckRelations(r.rels, locale).tone
+  const out: string[] = []
 
-  // 1) 달마다 — 같은 판정이 이어지는 구간의 첫 날만(구간은 다음 항목 날짜 전날까지 — 그 날짜가 곧
-  // '풀리는 날').
-  const tones = months.map((m) => judgeLuckRelations(m.rels, locale).tone)
+  // 0) 해마다.
+  if (years.length)
+    out.push(
+      `${ko ? '해마다' : 'year by year'}: ${years
+        .map(
+          (y) =>
+            `${y.year} ${TONE_WORD[tone(y)][locale]} ${y.start}~${y.end}${y.current ? ` (${nowWord})` : ''}`
+        )
+        .join(' · ')}`
+    )
+
+  // 1) 달마다 — 같은 판정이 이어지는 구간.
+  const tones = months.map(tone)
   const runs: string[] = []
   for (let i = 0; i < months.length; ) {
     let j = i
     while (j + 1 < months.length && tones[j + 1] === tones[i]) j++
-    const now = months.slice(i, j + 1).some((m) => m.current) ? (ko ? ' (지금)' : ' (now)') : ''
-    runs.push(`${TONE_WORD[tones[i]][locale]} ${months[i].start}${now}`)
+    const now = months.slice(i, j + 1).some((m) => m.current) ? ` (${nowWord})` : ''
+    runs.push(`${TONE_WORD[tones[i]][locale]} ${glanceSpan(months[i].start, months[j].end)}${now}`)
     i = j + 1
   }
-  const out = [
-    `${ko ? '달마다 (각 날짜부터 다음 날짜 전까지)' : 'month by month (each from its date to the next)'}: ${runs.join(' · ')}`,
-  ]
+  out.push(`${ko ? '달마다' : 'month by month'}: ${runs.join(' · ')}`)
 
-  // 2) 영역별 — 해(들) 먼저, 그다음 달 순서.
-  const ordered = [...rows.filter((r) => r.kind === 'year'), ...months]
-  const touches = ordered.map((r) => areaTouches(r.rels))
+  // 2) 힘든 구간 — 버거운 달 구간을, 사이에 낀 한 달(덜 버거운 달)을 건너 이어 붙인다.
+  const stretches: string[] = []
+  for (let i = 0; i < months.length; i++) {
+    if (tones[i] !== 'pressing') continue
+    let j = i
+    const between: number[] = []
+    for (;;) {
+      if (j + 1 < months.length && tones[j + 1] === 'pressing') j++
+      else if (
+        j + 2 < months.length &&
+        tones[j + 1] !== 'pressing' &&
+        tones[j + 2] === 'pressing'
+      ) {
+        between.push(j + 1)
+        j += 2
+      } else break
+    }
+    if (j + 1 - i - between.length >= 2) {
+      const tail = [
+        ...(months.slice(i, j + 1).some((m) => m.current) ? [nowWord] : []),
+        ...between.map(
+          (k) => `${glanceSpan(months[k].start, months[k].end)} ${TONE_WORD[tones[k]][locale]}`
+        ),
+      ]
+      stretches.push(`${glanceSpan(months[i].start, months[j].end)}${paren(tail)}`)
+    }
+    i = j
+  }
+  if (stretches.length)
+    out.push(
+      `${ko ? '힘든 구간 (버거운 달, 사이에 낀 한 달은 이어 붙임)' : 'hard stretches (pressing months, one easier month between joined)'}: ${stretches.join(' · ')}`
+    )
+
+  // 3) 영역별 — 해(들) 먼저, 그다음 달(이어지는 달은 꼬리가 같으면 한 구간).
+  const yearTouches = years.map((r) => areaTouches(r.rels))
+  const monthTouches = months.map((r) => areaTouches(r.rels))
   for (const area of GLANCE_AREAS) {
     const parts: string[] = []
     for (const mark of ['friction', 'mixed', 'warmth'] as const) {
-      const items = ordered.flatMap((r, i) => {
-        const t = touches[i][area]
-        if (!t || t.mark !== mark) return []
-        // 공망 꼬리는 온기·섞임 칸에만 — 시작 달을 고르는 칸이다(마찰 칸엔 이미 권하지 않는다).
-        const tail = [
-          ...(t.light ? [lightWord] : []),
-          ...(mark !== 'friction' && isVoid(r) ? [weakWord] : []),
-        ]
-        return [`${label(r)}${paren(tail)}`]
+      // 공망 꼬리는 온기·섞임 칸에만 — 시작 달을 고르는 칸이다(마찰 칸엔 이미 권하지 않는다).
+      const tailOf = (r: GlanceRow, t: AreaTouch) => [
+        ...(t.light ? [lightWord] : []),
+        ...(mark !== 'friction' && isVoid(r) ? [weakWord] : []),
+      ]
+      const items: string[] = []
+      years.forEach((r, i) => {
+        const t = yearTouches[i][area]
+        if (t?.mark === mark) items.push(`${yearLabel(r)}${paren(tailOf(r, t))}`)
       })
+      for (let i = 0; i < months.length; i++) {
+        const t = monthTouches[i][area]
+        if (t?.mark !== mark) continue
+        const tail = paren(tailOf(months[i], t))
+        let j = i
+        while (j + 1 < months.length) {
+          const u = monthTouches[j + 1][area]
+          if (u?.mark !== mark || paren(tailOf(months[j + 1], u)) !== tail) break
+          j++
+        }
+        items.push(`${glanceSpan(months[i].start, months[j].end)}${tail}`)
+        i = j
+      }
       if (items.length) parts.push(`${MARK_WORD[mark][locale]} ${items.join(', ')}`)
     }
-    if (parts.length) out.push(`${AREA_WORD[area][locale]}: ${parts.join(' · ')}`)
+    if (parts.length) out.push(`${areaWord(area, locale)}: ${parts.join(' · ')}`)
   }
 
-  // 3) 배우자 별.
-  const partner = ordered
-    .filter((r) => r.partner)
-    .map((r) => `${label(r)}${paren(isVoid(r) ? [weakWord] : [])}`)
+  // 4) 배우자 별 — 지금 대운, 해, 달(이어지는 달은 공망 꼬리가 같으면 한 구간).
+  const partner: string[] = []
+  if (opts.decadePartner)
+    partner.push(
+      ko
+        ? `대운 ${opts.decadePartner} (${nowWord})`
+        : `ten-year cycle ${opts.decadePartner} (${nowWord})`
+    )
+  for (const y of years)
+    if (y.partner) partner.push(`${yearLabel(y)}${paren(isVoid(y) ? [weakWord] : [])}`)
+  for (let i = 0; i < months.length; i++) {
+    if (!months[i].partner) continue
+    const weak = isVoid(months[i])
+    let j = i
+    while (j + 1 < months.length && months[j + 1].partner && isVoid(months[j + 1]) === weak) j++
+    partner.push(`${glanceSpan(months[i].start, months[j].end)}${paren(weak ? [weakWord] : [])}`)
+    i = j
+  }
   if (partner.length) out.push(`${ko ? '배우자 별' : 'partner signs'}: ${partner.join(', ')}`)
   return out
 }

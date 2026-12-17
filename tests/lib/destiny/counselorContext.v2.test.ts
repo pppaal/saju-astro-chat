@@ -48,11 +48,13 @@ describe('LEGEND names what the data carries, with no sample cycles', () => {
     expect(legend).toContain(
       '- ten gods: each (X/Y) after a pillar in ## TIMING, ## MONTHS AHEAD and the daily rows is the stem/branch ten god relative to the day master 庚.'
     )
+    // 3차(r3): 십성 이름만으로 넘겨짚었다 — 십성은 무엇에 관한지, 판정은 어떻게 흘러가는지.
+    expect(legend).toContain('They say what a period is about; its verdict says how it goes.')
     expect(legend).toContain(
-      "- [supportive/mixed/pressing/steady: reasons] = the engine's verdict on that year, month or day"
+      "- [supportive/mixed/pressing/steady: reasons] = the engine's verdict on that ten-year cycle, year, month or day"
     )
     expect(legend).toContain(
-      '## AT A GLANCE regroups the same verdicts: runs of months, each part of life, partner signs.'
+      '## AT A GLANCE regroups the same verdicts: years, runs of months, hard stretches (a hard time eases where its stretch ends, not where one month or signal lets up), each part of life, partner signs.'
     )
     // 범례가 부르는 라벨은 데이터에 그대로 있다.
     for (const label of ['## TIMING', '\ndaeun: ', '## MONTHS AHEAD', '## AT A GLANCE'])
@@ -68,9 +70,14 @@ describe('LEGEND names what the data carries, with no sample cycles', () => {
       '- 십성: ## 타이밍·## 향후 월운·일진 줄에서 간지 뒤 (X/Y)는 일간 庚 기준'
     )
     expect(legend).toContain(
-      '- [순함/섞임/버거움/잔잔함: 이유] = 그 해·달·날이 원국과 맺는 관계로 엔진이 내린 판정'
+      '십성은 그 시기가 무엇에 관한지, 판정은 그 시기가 어떻게 흘러가는지를 말한다.'
     )
-    expect(legend).toContain('## 한눈에는 같은 판정을 달 구간·삶의 영역·배우자 별로 다시 묶은 것.')
+    expect(legend).toContain(
+      '- [순함/섞임/버거움/잔잔함: 이유] = 그 대운·해·달·날이 원국과 맺는 관계로 엔진이 내린 판정'
+    )
+    expect(legend).toContain(
+      '## 한눈에는 같은 판정을 해·달 구간·힘든 구간(힘든 때는 그 구간이 끝날 때 풀린다 — 한 달이나 신호 하나가 물러나는 날이 아니다)·삶의 영역·배우자 별로 다시 묶은 것.'
+    )
     for (const label of ['## 타이밍', '\n대운: ', '## 향후 월운', '## 한눈에'])
       expect(daily).toContain(label)
   })
@@ -176,5 +183,37 @@ describe('F4 — the ten-year cycle turns at its precise date (display only)', (
     expect(en).toContain('daeun starts around 2033-06-05')
     const ko = (await buildDestinyContext(KID, DEC7, 'ko', undefined, SAJU_ONLY)).daily
     expect(ko).toContain('대운 시작 2033-06-05쯤')
+  })
+})
+
+// 3차 블라인드(chat10 r3) 뒤 — 모델이 끝을 스스로 정하거나(느린 행성·버거운 달), 십성 이름만으로
+// 넘겨짚지 않게 엔진이 적는 것들.
+describe('third blind round: the engine writes the ends and the decade verdict', () => {
+  it('the decade verdict sits on the daeun-now line; the season on the day-master line (en/ko)', async () => {
+    const en = await buildDestinyContext(A, DEC17, 'en', undefined, SAJU_ONLY)
+    expect(en.daily).toMatch(
+      /^daeun now 丁丑 from around 2023-07-09 · next 丙子 from around 2033-07-09 · 丁丑 to natal: \[pressing: [^\]]+\]$/m
+    )
+    expect(en.stable).toMatch(
+      /^day_master: 庚 \(yang Metal\) .* · born early summer \(month 巳\)$/m
+    )
+    const ko = await buildDestinyContext(A, DEC17, 'ko', undefined, SAJU_ONLY)
+    expect(ko.daily).toMatch(
+      /^현재 대운 丁丑 2023-07-09쯤부터 · 다음 丙子 2033-07-09쯤부터 · 丁丑 원국 관계: \[버거움: [^\]]+\]$/m
+    )
+    expect(ko.stable).toContain(' · 초여름생(월지 巳)')
+  })
+
+  it('at a glance: full-date ranges, year by year, hard stretches and the current decade as a partner sign', async () => {
+    const { daily } = await buildDestinyContext(A, DEC17, 'en', undefined, SAJU_ONLY)
+    expect(daily).toContain(
+      '## AT A GLANCE (the verdicts above, regrouped by the engine; A~B = from A through B)'
+    )
+    expect(daily).toMatch(/^year by year: 2027 mixed 2027-02-04~2028-02-03$/m)
+    expect(daily).toMatch(/^month by month: pressing 2026-12-07~2027-05-05 \(now\) · /m)
+    expect(daily).toMatch(
+      /^hard stretches \(pressing months, one easier month between joined\): 2026-12-07~2027-05-05 \(now\)/m
+    )
+    expect(daily).toMatch(/^partner signs: ten-year cycle 丁丑 \(now\), year 2027, /m)
   })
 })

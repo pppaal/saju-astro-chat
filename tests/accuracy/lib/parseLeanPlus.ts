@@ -26,10 +26,12 @@
  *   <verdict> = the engine's judgment tail `supportive|mixed|pressing|steady[: reasons]`
  *     (src/lib/destiny/monthJudgment.ts); `verdictOf` reads it, `stripVerdict` drops it so the
  *     relation tokens parse as before.
- *   ## AT A GLANCE (…)            the same verdicts regrouped by the engine:
- *     `month by month (each from its date to the next): pressing <d> (now) · mixed <d> · …`,
- *     one line per part of life `love and people: friction <d>, … · warmth year 2027 (weak for new
- *     starts), <d> (light)` and `partner signs: year 2027, <d>, …` (`glance` parses it).
+ *   ## AT A GLANCE (…)            the same verdicts regrouped by the engine, every date an inclusive
+ *     range `A~B` of full dates: `year by year: 2027 mixed <d>~<d>`,
+ *     `month by month: pressing <d>~<d> (now) · mixed <d>~<d> · …`, `hard stretches (…): <d>~<d>
+ *     (now; <d>~<d> mixed) · …`, one line per part of life `love and people: friction <d>~<d>, …
+ *     · warmth year 2027 (weak for new starts), <d>~<d> (light)` and `partner signs: ten-year cycle
+ *     丁丑 (now), year 2027, <d>~<d>, …` (`glance` parses it).
  *   ## DAILY (…)                  `<d> Mon (today) 乙卯 (…) [<verdict>] · <relation tokens>`
  *     (reasons only on the today/tomorrow rows; the other rows carry the tone and the void tail)
  *
@@ -173,6 +175,36 @@ export function inclusiveEnds(s: string): string[] {
   for (const m of s.matchAll(/(?:\d{4}-)?\d{2}-\d{2}\s*(?:~|\.\.)\s*(?:\d{4}-)?\d{2}-\d{2}/g))
     out.push(m[0])
   for (const m of s.matchAll(/\bin orb to\b|\bin force since\b/g)) out.push(m[0])
+  return out
+}
+
+/**
+ * The text without the two blocks whose header defines its own `A~B = from A through B` (chat10
+ * r3): the `## AT A GLANCE` / `## 한눈에` section and the heavy-runs lines (header + indented rows).
+ * R2 (no inclusive ends, no `~date`) still holds everywhere else.
+ */
+export function withoutRangeBlocks(s: string): string {
+  const out: string[] = []
+  let inGlance = false
+  let inHeavy = false
+  for (const line of s.split('\n')) {
+    if (/^##\s/.test(line)) inGlance = /^##\s+(AT A GLANCE|한눈에)/.test(line)
+    if (inHeavy && !/^\s/.test(line)) inHeavy = false
+    if (/^(heavy runs|무거운 구간) \(A~B = /.test(line)) inHeavy = true
+    if (inGlance || inHeavy) continue
+    out.push(line)
+  }
+  return out.join('\n')
+}
+
+/** The A~B ranges inside those blocks — each one a full date (or `now`/`지금`) to a full date. */
+export function rangeBlockSpans(s: string): string[] {
+  const kept = new Set(withoutRangeBlocks(s).split('\n'))
+  const out: string[] = []
+  for (const line of s.split('\n')) {
+    if (kept.has(line)) continue
+    for (const m of line.matchAll(/(?:now|지금|[^\s(]*\d)~(?:past )?[^\s),]+/g)) out.push(m[0])
+  }
   return out
 }
 
@@ -509,29 +541,49 @@ export function dailyRow(line: string): DailyRow | null {
   }
 }
 
-/** One `## AT A GLANCE` item: a month start date or a whole saju year, with its tails. */
+/**
+ * One `## AT A GLANCE` item: a range of months `A~B` or a whole saju year, with its tails. For a
+ * range, `key` is its first day and `start`/`end` its first and last day (both full dates).
+ */
 export interface GlanceItem {
-  /** `YYYY-MM-DD` (a month opening that day) or `year 2027` / `2027년 전체`. */
+  /** `YYYY-MM-DD` (a range opening that day) or `year 2027` / `2027년 전체`. */
   key: string
+  start?: string
+  end?: string
   light: boolean
   weak: boolean
 }
 export interface Glance {
-  /** `month by month` runs, in order: tone + the start date of the run. */
-  runs: Array<{ tone: string; start: string; now: boolean }>
+  /** `year by year`: tone and range of each saju year listed. */
+  years: Array<{ year: number; tone: string; start: string; end: string; now: boolean }>
+  /** `month by month` runs, in order: tone + the first and last day of the run. */
+  runs: Array<{ tone: string; start: string; end: string; now: boolean }>
+  /** `hard stretches`: first and last day, plus the easier months joined inside. */
+  stretches: Array<{ start: string; end: string; now: boolean; between: string[] }>
   /** Per part of life (`love and people`, `work`, … / KO labels): items by mark. */
   areas: Map<string, Partial<Record<string, GlanceItem[]>>>
   partner: GlanceItem[]
+  /** The current ten-year cycle's pillar when it is a partner sign. */
+  decadePartner: string | null
   lines: string[]
 }
 
-const GLANCE_ITEM_RE = new RegExp(`^(${D}|year \\d{4}|\\d{4}년 전체)(?: \\(([^)]*)\\))?$`)
+/** `A~B` → both ends as full dates (a year-less `MM-DD` end is read inside A's year). */
+const SPAN = `${D}~(?:${D}|\\d{2}-\\d{2})`
+export function glanceSpan(span: string): { start: string; end: string } | null {
+  const m = new RegExp(`^(${D})~(${D}|\\d{2}-\\d{2})$`).exec(span.trim())
+  if (!m) return null
+  return { start: m[1], end: m[2].length === 5 ? `${m[1].slice(0, 4)}-${m[2]}` : m[2] }
+}
+const GLANCE_ITEM_RE = new RegExp(`^(${SPAN}|year \\d{4}|\\d{4}년 전체)(?: \\(([^)]*)\\))?$`)
 const glanceItem = (s: string): GlanceItem | null => {
   const m = GLANCE_ITEM_RE.exec(s.trim())
   if (!m) return null
   const tails = (m[2] ?? '').split(';').map((t) => t.trim())
+  const span = glanceSpan(m[1])
   return {
-    key: m[1],
+    key: span ? span.start : m[1],
+    ...(span ?? {}),
     light: tails.includes('light') || tails.includes('약하게'),
     weak: tails.includes('weak for new starts') || tails.includes('새로 시작하기엔 약함'),
   }
@@ -549,20 +601,49 @@ const GLANCE_MARKS = new Map([
 export function glance(daily: string): Glance | null {
   const lines = [...section(daily, 'AT A GLANCE'), ...section(daily, '한눈에')]
   if (!lines.length) return null
-  const out: Glance = { runs: [], areas: new Map(), partner: [], lines }
+  const out: Glance = {
+    years: [],
+    runs: [],
+    stretches: [],
+    areas: new Map(),
+    partner: [],
+    decadePartner: null,
+    lines,
+  }
   for (const line of lines) {
     const colon = line.indexOf(': ')
     if (colon < 0) continue
     const head = line.slice(0, colon).trim()
     const body = line.slice(colon + 2)
-    if (/^(month by month|달마다)(?=\s|$)/.test(head)) {
+    if (/^(year by year|해마다)$/.test(head)) {
       for (const part of body.split(' · ')) {
-        const m = new RegExp(`^(\\S+) (${D})( \\((?:now|지금)\\))?$`).exec(part.trim())
-        if (m) out.runs.push({ tone: m[1], start: m[2], now: !!m[3] })
+        const m = new RegExp(`^(\\d{4}) (\\S+) (${SPAN})( \\((?:now|지금)\\))?$`).exec(part.trim())
+        if (m) out.years.push({ year: +m[1], tone: m[2], ...glanceSpan(m[3])!, now: !!m[4] })
+      }
+    } else if (/^(month by month|달마다)$/.test(head)) {
+      for (const part of body.split(' · ')) {
+        const m = new RegExp(`^(\\S+) (${SPAN})( \\((?:now|지금)\\))?$`).exec(part.trim())
+        if (m) out.runs.push({ tone: m[1], ...glanceSpan(m[2])!, now: !!m[3] })
+      }
+    } else if (/^(hard stretches|힘든 구간)(?=\s|$)/.test(head)) {
+      for (const part of body.split(' · ')) {
+        const m = new RegExp(`^(${SPAN})(?: \\(([^)]*)\\))?$`).exec(part.trim())
+        if (!m) continue
+        const tails = (m[2] ?? '').split('; ').map((t) => t.trim())
+        out.stretches.push({
+          ...glanceSpan(m[1])!,
+          now: tails.includes('now') || tails.includes('지금'),
+          between: tails
+            .map((t) => glanceSpan(t.split(' ')[0])?.start)
+            .filter((x): x is string => !!x),
+        })
       }
     } else if (/^(partner signs|배우자 별)$/.test(head)) {
-      out.partner = body
-        .split(', ')
+      const parts = body.split(', ')
+      const decade = /^(?:ten-year cycle|대운) (\S{2}) \((?:now|지금)\)$/.exec(parts[0] ?? '')
+      out.decadePartner = decade ? decade[1] : null
+      out.partner = parts
+        .slice(decade ? 1 : 0)
         .map(glanceItem)
         .filter((x): x is GlanceItem => !!x)
     } else {

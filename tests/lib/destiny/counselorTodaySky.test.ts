@@ -79,4 +79,27 @@ describe('formatTodaySkyLine', () => {
       /strongest contact to the birth chart: Saturn\(t\) \[square\] ~Sun 1\.2° separating$/
     )
   })
+
+  // 3차 블라인드(chat10 r3): 첫 정확만 적으니 '명왕성은 2월 초까지'라고 했다 — 정확 날짜 전부와 오브 이탈.
+  it('lists every exact date of the contact and the day it leaves orb', () => {
+    const pluto = row({
+      transit: 'Pluto',
+      natal: 'ASC',
+      type: 'opposition',
+      orb: 1.5,
+      events: [
+        { kind: 'exact', day: '2027-02-05' },
+        { kind: 'station', day: '2027-05-08' },
+        { kind: 'exact', day: '2027-08-19' },
+        { kind: 'exact', day: '2027-12-13' },
+      ],
+      inOrbTo: '2028-03-31',
+    })
+    expect(formatTodaySkyLine({ ...base, rows: [pluto], locale: 'en' })).toMatch(
+      /: Pluto\(t\) \[opposition\] ASC 1\.5° applying, exact 2027-02-05, 2027-08-19, 2027-12-13, leaves orb 2028-03-31$/
+    )
+    expect(formatTodaySkyLine({ ...base, rows: [pluto], locale: 'ko' })).toMatch(
+      /접근, 정확 2027-02-05, 2027-08-19, 2027-12-13, 2028-03-31 오브 이탈$/
+    )
+  })
 })

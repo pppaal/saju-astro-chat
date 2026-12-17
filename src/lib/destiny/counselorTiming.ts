@@ -52,11 +52,13 @@ import {
   FAST_BODIES,
   findArcWindows,
   findExacts,
+  findHardWindows,
   findStations,
   natalTargets,
   slowBodies,
   STATION_BODIES,
   type ExactHit,
+  type HardWindow,
   type RangeHit,
   type StationHit,
 } from '@/lib/destiny/skyScan'
@@ -123,6 +125,8 @@ export interface CounselorAstroTiming {
   fastExacts: string[]
   /** 머리말 + 느린 행성 12개월 정확각(천체·각·대상별 한 줄). */
   slowExacts: string[]
+  /** 머리말 + 무거운 느린 접촉 구간(토성~명왕성, 천체별 한 줄). 없으면 빈 배열. */
+  heavyRuns: string[]
   /** 출생시각 미상 — 느린 천체 × ~달 범위 창(머리말 + 줄). 시각을 알면 빈 배열. */
   moonArc: string[]
   /** 12개월 정지 한 줄. */
@@ -549,6 +553,87 @@ export function formatSlowExactLines(hits: ExactHit[], locale: Locale, _today?: 
   ]
 }
 
+/** 무거운 구간의 천체 — 토성·천왕성·해왕성·명왕성(목성은 키우는 쪽, 교점은 방향이라 뺀다). */
+export const HEAVY_BODIES = ['Saturn', 'Uranus', 'Neptune', 'Pluto'] as const
+/** 무거운 구간의 대상 — 본명 행성·앵글·카이런(교점·릴리스·행운점·버텍스는 뺀다). */
+const HEAVY_SKIP_TARGETS = new Set(['True Node', 'Mean Node', 'Lilith', 'PartOfFortune', 'Vertex'])
+/** 이 일수보다 짧은 틈은 한 구간으로 잇는다(3주). */
+export const HEAVY_GAP_DAYS = 21
+
+/** 한 천체의 무거운 구간 — 창들을 틈 HEAVY_GAP_DAYS 일 이하로 이은 것. 대상은 들어온 순. */
+export interface HeavyRun {
+  body: string
+  startMs: number
+  endMs: number
+  startsIn: boolean
+  open: boolean
+  targets: string[]
+}
+
+/** 창 → 천체별 구간(순수). 창은 아무 순서여도 된다. */
+export function heavyRunsOf(windows: readonly HardWindow[], locale: Locale): HeavyRun[] {
+  const out: HeavyRun[] = []
+  for (const body of HEAVY_BODIES) {
+    const ws = windows.filter((w) => w.body === body).sort((a, b) => a.enterMs - b.enterMs)
+    let cur: HeavyRun | null = null
+    for (const w of ws) {
+      const label = `${w.varies ? '~' : ''}${point(w.target, locale)}`
+      if (cur && w.enterMs <= cur.endMs + HEAVY_GAP_DAYS * DAY_MS) {
+        if (w.leaveMs >= cur.endMs) {
+          cur.endMs = w.leaveMs
+          cur.open = w.open
+        }
+        if (!cur.targets.includes(label)) cur.targets.push(label)
+        continue
+      }
+      cur = {
+        body,
+        startMs: w.enterMs,
+        endMs: w.leaveMs,
+        startsIn: w.startsIn,
+        open: w.open,
+        targets: [label],
+      }
+      out.push(cur)
+    }
+  }
+  return out
+}
+
+/**
+ * 무거운 구간 줄(순수) — 3차 블라인드(chat10 r3): 접촉 하나의 'leaves orb' 를 그 행성의 무게가 걷히는
+ * 날로 읽었다(토성 긴장 목성이 2/24 에 빠지는 날 토성은 금성에 정확, 이어 카이런·해왕성·달). 천체마다
+ * 본명 점과의 합·긴장·대립(3°)이 이어지는 구간을 엔진이 묶는다.
+ *   '  Saturn(t): now~past 2027-12-17 (Jupiter, Uranus, Venus, Chiron, Neptune, Moon, Saturn)'
+ */
+export function formatHeavyRunLines(
+  runs: readonly HeavyRun[],
+  locale: Locale,
+  timeZone: string,
+  lastDay: string
+): string[] {
+  if (!runs.length) return []
+  const ko = locale === 'ko'
+  const byBody = new Map<string, string[]>()
+  for (const r of runs) {
+    const from = r.startsIn ? (ko ? '지금' : 'now') : ymdInTz(r.startMs, timeZone)
+    const to = r.open
+      ? ko
+        ? `${lastDay} 이후까지`
+        : `past ${lastDay}`
+      : ymdInTz(r.endMs, timeZone)
+    const items = byBody.get(r.body) ?? []
+    items.push(`${from}~${to} (${r.targets.join(', ')})`)
+    byBody.set(r.body, items)
+  }
+  return [
+    ko
+      ? '무거운 구간 (A~B = A부터 B까지; 토성·천왕성·해왕성·명왕성이 본명 행성·앵글·카이런과 결합·긴장·대립 3° 안; 3주 안의 틈은 이음):'
+      : 'heavy runs (A~B = from A through B; Saturn, Uranus, Neptune or Pluto conjunct, square or opposite a natal planet, angle or Chiron within 3°; gaps under 3 weeks joined):',
+    ...[...byBody].map(([b, items]) => `  ${point(b, locale)}(t): ${items.join(' · ')}`),
+  ]
+}
+
 /**
  * 출생시각 미상 ~달 트랜짓 창(F2, 순수) — 달은 출생일 하루 12°+ 를 움직여 정확 날짜 목록(natalTargets)
  * 에서 빠진다. 대신 느린 천체가 그 범위의 *어느 점*과 각을 이루는 동안을 창으로 적는다: 창 시작에
@@ -966,9 +1051,15 @@ export function formatTodaySkyLine(a: {
     return `${head} · ${none}`
   }
   const natal = `${top.natalVaries ? '~' : ''}${point(top.natal, a.locale)}`
-  const exact = top.events?.find((e) => e.kind === 'exact')?.day
+  // 정확 날짜 전부와 오브 이탈 — 3차 블라인드(chat10 r3): 첫 정확만 적으니 '명왕성은 2월 초까지'라고
+  // 했다(정확 2/5·8/19·12/13, 이탈 2028-03-31). 그 접촉의 전체 창을 한 줄에.
+  const exacts = (top.events ?? []).filter((e) => e.kind === 'exact').map((e) => e.day)
   const state = ko ? (top.applying ? '접근' : '분리') : top.applying ? 'applying' : 'separating'
-  const tail = exact ? `${state}, ${ko ? '정확' : 'exact'} ${exact}` : state
+  const tail = [
+    state,
+    ...(exacts.length ? [`${ko ? '정확' : 'exact'} ${exacts.join(', ')}`] : []),
+    ...(top.inOrbTo ? [ko ? `${top.inOrbTo} 오브 이탈` : `leaves orb ${top.inOrbTo}`] : []),
+  ].join(', ')
   const contact = `${point(top.transit, a.locale)}(t) ${timingLabels.aspect(top.type, a.locale)} ${natal} ${top.orb.toFixed(1)}° ${tail}`
   return ko
     ? `${head} · 출생 차트에 가장 센 접촉: ${contact}`
@@ -983,6 +1074,7 @@ export async function buildCounselorAstroTiming(
     transits: [],
     fastExacts: [],
     slowExacts: [],
+    heavyRuns: [],
     moonArc: [],
     stations: null,
     zr: null,
@@ -1096,6 +1188,29 @@ export async function buildCounselorAstroTiming(
     out.stations = formatStationsLine(sky.stations, input.locale)
   } catch (err) {
     logger.warn('[counselorTiming] exact/station lists failed', {
+      err: err instanceof Error ? err.message : String(err),
+    })
+  }
+
+  // 무거운 구간 — 토성~명왕성 × 본명 행성·앵글·카이런의 합·긴장·대립 3° 창을 천체별로 잇는다.
+  try {
+    const targets = natalTargets(natal.astro.chart, extraPoints, {
+      placeUnreliable: input.placeUnreliable,
+      timeUnknown,
+    }).filter((t) => !HEAVY_SKIP_TARGETS.has(t.name))
+    const from = dayStartUtcMs(input.today, input.timeZone)
+    const to = dayStartUtcMs(addDaysYmd(input.today, SLOW_EXACT_DAYS), input.timeZone)
+    const windows = HEAVY_BODIES.flatMap((b) =>
+      findHardWindows(b, targets, from, to, TRANSIT_ORB_MAX)
+    )
+    out.heavyRuns = formatHeavyRunLines(
+      heavyRunsOf(windows, input.locale),
+      input.locale,
+      input.timeZone,
+      addDaysYmd(input.today, SLOW_EXACT_DAYS - 1)
+    )
+  } catch (err) {
+    logger.warn('[counselorTiming] heavy runs failed', {
       err: err instanceof Error ? err.message : String(err),
     })
   }

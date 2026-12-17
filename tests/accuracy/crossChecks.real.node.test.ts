@@ -122,8 +122,18 @@ run('X2-X4 destiny: full dates, no duplicates, no verdict words', () => {
         const { ctx } = await destiny(id)
         const all = `${ctx.stableContext}\n${ctx.dailyContext}`
         expect(P.bareShortDates(all)).toEqual([])
-        expect(P.inclusiveEnds(all)).toEqual([])
-        expect(all.match(/~\s?\d{4}-\d{2}-\d{2}/g) ?? [], 'approximate (~) dates').toEqual([])
+        // R2 everywhere but the two blocks whose header defines `A~B = from A through B` (chat10 r3:
+        // the judges' misreads came from year-less and open-ended dates, so those blocks carry full
+        // dates on both ends and say what the range means; the rest keep 'from' · 'next … from').
+        const rest = P.withoutRangeBlocks(all)
+        expect(P.inclusiveEnds(rest)).toEqual([])
+        expect(rest.match(/~\s?\d{4}-\d{2}-\d{2}/g) ?? [], 'approximate (~) dates').toEqual([])
+        const spans = P.rangeBlockSpans(all)
+        const spanRe = /^(?:now|지금|\d{4}-\d{2}-\d{2})~(?:past )?\d{4}-\d{2}-\d{2}$/
+        expect(
+          spans.filter((x) => !spanRe.test(x)),
+          'ranges in the A~B blocks are full dates'
+        ).toEqual([])
         expect(P.fullDates(ctx.dailyContext).length).toBeGreaterThan(40)
       })
 
@@ -193,7 +203,7 @@ run('X2-X4 destiny: full dates, no duplicates, no verdict words', () => {
         }
       })
 
-      it('X4: AT A GLANCE regroups the month verdicts (runs, void tails, partner signs)', async () => {
+      it('X4: AT A GLANCE regroups the month verdicts (years, runs, hard stretches, void tails, partner signs)', async () => {
         const { ctx, d, body } = await destiny(id)
         const g = P.glance(ctx.dailyContext)
         expect(g, 'AT A GLANCE block').not.toBeNull()
@@ -205,24 +215,62 @@ run('X2-X4 destiny: full dates, no duplicates, no verdict words', () => {
           },
           ...d.monthsAhead.map((r) => ({ ymd: r.ymd, tenGods: r.tenGods ?? '', v: r.verdict })),
         ]
-        // runs: in order, alternating tones, each starting on a printed month, the first one now
+        const starts = months.map((m) => m.ymd)
+        // runs: in order, alternating tones, back to back (A~B, then the day after B), each from a
+        // printed month to the day before the next one, the first one now
         const runs = g!.runs
-        expect(runs[0], g!.lines[0]).toMatchObject({ start: d.monthly!.from, now: true })
-        runs.slice(1).forEach((r, i) => expect(r.tone, g!.lines[0]).not.toBe(runs[i].tone))
-        for (const r of runs)
-          expect(
-            months.map((m) => m.ymd),
-            r.start
-          ).toContain(r.start)
-        for (const m of months) {
-          const run = runs.filter((r) => r.start <= m.ymd).pop()!
-          expect(run.tone, `${m.ymd} in ${g!.lines[0]}`).toBe(m.v!.tone)
+        const runLine = g!.lines.find((l) => /^(month by month|달마다):/.test(l.trim()))!
+        expect(runs[0], runLine).toMatchObject({ start: d.monthly!.from, now: true })
+        runs.slice(1).forEach((r, i) => {
+          expect(r.tone, runLine).not.toBe(runs[i].tone)
+          expect(r.start, runLine).toBe(sky.addDaysYmd(runs[i].end, 1))
+        })
+        for (const r of runs) expect(starts, r.start).toContain(r.start)
+        const lastEnd = runs.at(-1)!.end
+        // a range covers whole printed months: from a month start through the day before another
+        const inRange = (it: { start?: string; end?: string }) => {
+          expect(starts, `${it.start}~${it.end}`).toContain(it.start)
+          if (it.end !== lastEnd)
+            expect(starts, `${it.start}~${it.end}`).toContain(sky.addDaysYmd(it.end!, 1))
+          return months.filter((m) => m.ymd >= it.start! && m.ymd <= it.end!)
         }
+        for (const r of runs)
+          for (const m of inRange(r)) expect(m.v!.tone, `${m.ymd} in ${runLine}`).toBe(r.tone)
+        // years: the coming saju year from its Ipchun, with the verdict printed on the annual line
+        for (const y of g!.years) {
+          expect(y.start, `${y.year}`).toBe(d.monthsAhead.find((r) => r.ipchun)?.ymd ?? y.start)
+          expect(y.end > y.start, `${y.year}`).toBe(true)
+        }
+        // hard stretches: pressing months, an easier month joined only between two pressing ones,
+        // at least two pressing months; every pressing pair of neighbours sits inside one
+        const pressing = (ymd: string) => months.find((m) => m.ymd === ymd)!.v!.tone === 'pressing'
+        for (const st of g!.stretches) {
+          const ms = inRange(st)
+          expect(pressing(ms[0].ymd) && pressing(ms.at(-1)!.ymd), `${st.start}~${st.end}`).toBe(
+            true
+          )
+          expect(ms.filter((m) => pressing(m.ymd)).length).toBeGreaterThanOrEqual(2)
+          expect(
+            ms.filter((m) => !pressing(m.ymd)).map((m) => m.ymd),
+            `${st.start}~${st.end}`
+          ).toEqual(st.between)
+          ms.forEach((m, i) => {
+            if (i && !pressing(m.ymd)) expect(pressing(ms[i - 1].ymd), m.ymd).toBe(true)
+          })
+        }
+        months.forEach((m, i) => {
+          if (i && pressing(m.ymd) && pressing(months[i - 1].ymd))
+            expect(
+              g!.stretches.some((st) => st.start <= months[i - 1].ymd && m.ymd <= st.end),
+              m.ymd
+            ).toBe(true)
+        })
         // weak for new starts: exactly the void months, on the warmth/mixed columns and partner signs
         const weak = new Set(
           months.filter((m) => /weak for new starts/.test(m.v!.reasons ?? '')).map((m) => m.ymd)
         )
-        const monthItems = (xs: P.GlanceItem[] = []) => xs.filter((x) => /^\d/.test(x.key))
+        const monthItems = (xs: P.GlanceItem[] = []) =>
+          xs.filter((x) => x.start).flatMap((x) => inRange(x).map((m) => ({ ...x, key: m.ymd })))
         for (const [area, byMark] of g!.areas) {
           for (const it of monthItems(byMark.friction))
             expect(it.weak, `${area} ${it.key}`).toBe(false)
@@ -231,7 +279,8 @@ run('X2-X4 destiny: full dates, no duplicates, no verdict words', () => {
               expect(it.weak, `${area} ${mark} ${it.key}`).toBe(weak.has(it.key))
         }
         for (const it of monthItems(g!.partner)) expect(it.weak, it.key).toBe(weak.has(it.key))
-        // partner signs: the months whose stem or branch ten god is the partner star
+        // partner signs: the months whose stem or branch ten god is the partner star, and the
+        // current ten-year cycle when its pillar carries it
         const star =
           body.gender === 'female'
             ? /\b(Direct Officer|Seven Killings)\b/
@@ -239,6 +288,10 @@ run('X2-X4 destiny: full dates, no duplicates, no verdict words', () => {
         expect(monthItems(g!.partner).map((x) => x.key)).toEqual(
           months.filter((m) => star.test(m.tenGods)).map((m) => m.ymd)
         )
+        const daeunNow = /\(now ([^)]*)\)/.exec(
+          ctx.dailyContext.split('\n').find((l) => l.startsWith('daeun: ')) ?? ''
+        )?.[1]
+        if (daeunNow !== undefined) expect(!!g!.decadePartner, daeunNow).toBe(star.test(daeunNow))
       })
     })
   }
@@ -507,8 +560,17 @@ runCompat('X5 compat: the Sonnet 5.5 request and the cached pair block', () => {
  * `## AT A GLANCE` (runs of months by verdict, each part of life, partner signs, void tails,
  * ≈250–370 tokens) and a verdict on every DAILY row (reasons on today/tomorrow only, ≈80), plus
  * ≈110 tokens of prompt lines that point at them (A 8253, B3 8180, C 7943, D_seoul_late_zi 8441).
+ * 8500 → 8800: the third blind round on the V2 prompt (chat10 r3). The judges found a slow planet's
+ * weight "lifting" on the day one of its contacts left orb (Saturn on the day it reached Venus;
+ * Pluto "until early February" with two more exact hits), hard months eased where one month let
+ * up, and ten-god labels read as a verdict. The engine now carries the data instead of more prompt
+ * rules: a heavy-runs block (each slow body's whole run of hard contacts, ≈60–110 tokens), every
+ * exact date and the leave-orb day on today's strongest contact, full-date A~B ranges plus a
+ * year-by-year line and hard stretches at a glance (≈60–90), the ten-year cycle's own verdict, the
+ * birth season on the day-master line, and three LEGEND lines; the EN prompt stayed inside its char
+ * ceilings (A 8590, B3 8540, C 8256, D_seoul_late_zi 8741).
  */
-const DESTINY_BUDGET = 8500
+const DESTINY_BUDGET = 8800
 run(`X6 destiny token budget (system + stable + daily) <= ${DESTINY_BUDGET}`, () => {
   for (const id of DESTINY_IDS) {
     it(id, async () => {

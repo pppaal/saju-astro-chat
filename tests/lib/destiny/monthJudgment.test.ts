@@ -7,6 +7,7 @@ import { describe, it, expect } from 'vitest'
 import {
   areaTouches,
   formatAtAGlance,
+  glanceSpan,
   formatLuckJudgment,
   isPartnerSign,
   judgeLuckRelations,
@@ -35,7 +36,7 @@ describe('judgeLuckRelations — tone', () => {
 
   it('pull without friction is supportive', () => {
     expect(tail([rel('지지육합', 'day')])).toBe('[supportive: warmth in love and people]')
-    expect(tail([rel('지지육합', 'day')], 'ko')).toBe('[순함: 사랑과 사람에 온기]')
+    expect(tail([rel('지지육합', 'day')], 'ko')).toBe('[순함: 연애와 인간관계에 온기]')
   })
 
   it('a clash or break on the day pillar is pressing even with unions elsewhere', () => {
@@ -46,9 +47,9 @@ describe('judgeLuckRelations — tone', () => {
     expect(tail([rel('지지파', 'day'), rel('지지삼합', 'year')])).toMatch(
       /^\[pressing: strain in love and people/
     )
-    // 일간을 치는 천간충은 '나'에 닿는다.
+    // 일간을 치는 천간충은 '나 자신'에 닿는다(KO 는 답에 옮겨도 자연스러운 말 — 3차 r3).
     expect(tail([rel('천간충', 'day')])).toBe('[pressing: a jolt in your own pace]')
-    expect(tail([rel('천간충', 'day')], 'ko')).toBe('[버거움: 나에 흔들림]')
+    expect(tail([rel('천간충', 'day')], 'ko')).toBe('[버거움: 나 자신에 흔들림]')
   })
 
   it('friction well above pull is pressing; well below is supportive; close is mixed', () => {
@@ -105,7 +106,7 @@ describe('judgeLuckRelations — reasons', () => {
       '[pressing: a jolt in home and family, and in ideas and making]'
     )
     expect(tail([rel('지지충', 'year'), rel('지지충', 'hour')], 'ko')).toBe(
-      '[버거움: 집과 가족·생각과 만들기에 흔들림]'
+      '[버거움: 집과 가족·계획과 창작에 흔들림]'
     )
   })
 
@@ -178,12 +179,21 @@ describe('isPartnerSign — officer stars for a woman, wealth stars for a man (s
   })
 })
 
-describe('formatAtAGlance — runs of months, each part of life, partner signs', () => {
+describe('formatAtAGlance — years, runs of months, hard stretches, each part of life, partner signs', () => {
   const rows: GlanceRow[] = [
-    { kind: 'year', year: 2027, rels: [rel('지지육합', 'day'), rel('공망', 'day')], partner: true },
+    {
+      kind: 'year',
+      year: 2027,
+      start: '2027-02-04',
+      end: '2028-02-03',
+      current: false,
+      rels: [rel('지지육합', 'day'), rel('공망', 'day')],
+      partner: true,
+    },
     {
       kind: 'month',
       start: '2026-12-07',
+      end: '2027-01-04',
       current: true,
       rels: [rel('지지충', 'day'), rel('천간합', 'month')],
       partner: false,
@@ -191,6 +201,7 @@ describe('formatAtAGlance — runs of months, each part of life, partner signs',
     {
       kind: 'month',
       start: '2027-01-05',
+      end: '2027-02-03',
       current: false,
       rels: [rel('지지파', 'day')],
       partner: false,
@@ -198,6 +209,7 @@ describe('formatAtAGlance — runs of months, each part of life, partner signs',
     {
       kind: 'month',
       start: '2027-02-04',
+      end: '2027-03-05',
       current: false,
       rels: [rel('지지육합', 'month'), rel('원진', 'year')],
       partner: true,
@@ -205,31 +217,81 @@ describe('formatAtAGlance — runs of months, each part of life, partner signs',
     {
       kind: 'month',
       start: '2027-03-06',
+      end: '2027-04-04',
       current: false,
       rels: [rel('반합', 'day'), rel('공망', 'day')],
       partner: true,
     },
-    { kind: 'month', start: '2027-04-05', current: false, rels: [], partner: false },
+    {
+      kind: 'month',
+      start: '2027-04-05',
+      end: '2027-05-05',
+      current: false,
+      rels: [],
+      partner: false,
+    },
   ]
 
-  it('EN: a run joins only months of one verdict; the void tail sits on warmth and partner items', () => {
-    expect(formatAtAGlance(rows, 'en')).toEqual([
-      'month by month (each from its date to the next): pressing 2026-12-07 (now) · mixed 2027-02-04 · supportive 2027-03-06 · steady 2027-04-05',
-      'love and people: friction 2026-12-07, 2027-01-05 · warmth year 2027 (weak for new starts), 2027-03-06 (light; weak for new starts)',
-      'work: warmth 2026-12-07, 2027-02-04',
-      'home and family: friction 2027-02-04 (light)',
-      'partner signs: year 2027 (weak for new starts), 2027-02-04, 2027-03-06 (weak for new starts)',
+  it('EN: every date is an inclusive A~B range; like neighbours merge; void tails sit on warmth and partner items', () => {
+    expect(formatAtAGlance(rows, 'en', { decadePartner: '丁丑' })).toEqual([
+      'year by year: 2027 supportive 2027-02-04~2028-02-03',
+      'month by month: pressing 2026-12-07~2027-02-03 (now) · mixed 2027-02-04~2027-03-05 · supportive 2027-03-06~2027-04-04 · steady 2027-04-05~2027-05-05',
+      'hard stretches (pressing months, one easier month between joined): 2026-12-07~2027-02-03 (now)',
+      'love and people: friction 2026-12-07~2027-02-03 · warmth year 2027 (weak for new starts), 2027-03-06~2027-04-04 (light; weak for new starts)',
+      'work: warmth 2026-12-07~2027-01-04, 2027-02-04~2027-03-05',
+      'home and family: friction 2027-02-04~2027-03-05 (light)',
+      'partner signs: ten-year cycle 丁丑 (now), year 2027 (weak for new starts), 2027-02-04~2027-03-05, 2027-03-06~2027-04-04 (weak for new starts)',
     ])
   })
 
   it('KO: the same lines under the KO words', () => {
-    expect(formatAtAGlance(rows, 'ko')).toEqual([
-      '달마다 (각 날짜부터 다음 날짜 전까지): 버거움 2026-12-07 (지금) · 섞임 2027-02-04 · 순함 2027-03-06 · 잔잔함 2027-04-05',
-      '사랑과 사람: 마찰 2026-12-07, 2027-01-05 · 온기 2027년 전체 (새로 시작하기엔 약함), 2027-03-06 (약하게; 새로 시작하기엔 약함)',
-      '일: 온기 2026-12-07, 2027-02-04',
-      '집과 가족: 마찰 2027-02-04 (약하게)',
-      '배우자 별: 2027년 전체 (새로 시작하기엔 약함), 2027-02-04, 2027-03-06 (새로 시작하기엔 약함)',
+    expect(formatAtAGlance(rows, 'ko', { decadePartner: '丁丑' })).toEqual([
+      '해마다: 2027 순함 2027-02-04~2028-02-03',
+      '달마다: 버거움 2026-12-07~2027-02-03 (지금) · 섞임 2027-02-04~2027-03-05 · 순함 2027-03-06~2027-04-04 · 잔잔함 2027-04-05~2027-05-05',
+      '힘든 구간 (버거운 달, 사이에 낀 한 달은 이어 붙임): 2026-12-07~2027-02-03 (지금)',
+      '연애와 인간관계: 마찰 2026-12-07~2027-02-03 · 온기 2027년 전체 (새로 시작하기엔 약함), 2027-03-06~2027-04-04 (약하게; 새로 시작하기엔 약함)',
+      '일: 온기 2026-12-07~2027-01-04, 2027-02-04~2027-03-05',
+      '집과 가족: 마찰 2027-02-04~2027-03-05 (약하게)',
+      '배우자 별: 대운 丁丑 (지금), 2027년 전체 (새로 시작하기엔 약함), 2027-02-04~2027-03-05, 2027-03-06~2027-04-04 (새로 시작하기엔 약함)',
     ])
+  })
+
+  it('no decade partner, no decade item; the current year carries (now)', () => {
+    const [year, ...months] = rows
+    const lines = formatAtAGlance([{ ...year, current: true }, ...months], 'en')
+    expect(lines[0]).toBe('year by year: 2027 supportive 2027-02-04~2028-02-03 (now)')
+    expect(lines.at(-1)).toBe(
+      'partner signs: year 2027 (weak for new starts), 2027-02-04~2027-03-05, 2027-03-06~2027-04-04 (weak for new starts)'
+    )
+  })
+
+  // 3차(r3): '2월 3일이 진짜 전환'(그 뒤 3~7월 다시 버거움) — 사이에 낀 한 달은 힘든 구간을 끊지 않는다.
+  it('a hard stretch joins pressing months across one easier month and names it; a lone pressing month is no stretch', () => {
+    const m = (start: string, end: string, rels: ReturnType<typeof rel>[]): GlanceRow => ({
+      kind: 'month',
+      start,
+      end,
+      current: false,
+      rels,
+      partner: false,
+    })
+    const clash = [rel('지지충', 'day')]
+    const lines = formatAtAGlance(
+      [
+        m('2027-02-03', '2027-03-04', clash),
+        m('2027-03-05', '2027-04-03', []),
+        m('2027-04-04', '2027-05-04', clash),
+        m('2027-05-05', '2027-06-04', clash),
+        m('2027-06-05', '2027-07-06', []),
+        m('2027-07-07', '2027-08-06', []),
+        m('2027-08-07', '2027-09-06', clash),
+      ],
+      'en'
+    )
+    expect(lines).toContain(
+      'hard stretches (pressing months, one easier month between joined): 2027-02-03~2027-06-04 (2027-03-05~2027-04-03 steady)'
+    )
+    expect(lines.join('\n')).not.toContain('2027-08-07~2027-09-06 (')
   })
 
   it('no months, no block; a friction item never carries the void tail', () => {
@@ -237,10 +299,19 @@ describe('formatAtAGlance — runs of months, each part of life, partner signs',
     const voidClash: GlanceRow = {
       kind: 'month',
       start: '2027-05-06',
+      end: '2027-06-05',
       current: false,
       rels: [rel('지지충', 'day'), rel('공망', 'day')],
       partner: false,
     }
-    expect(formatAtAGlance([voidClash], 'en')).toContain('love and people: friction 2027-05-06')
+    expect(formatAtAGlance([voidClash], 'en')).toContain(
+      'love and people: friction 2027-05-06~2027-06-05'
+    )
+  })
+
+  // LEAN+: 연도 없는 MM-DD 는 모델이 해를 잘못 읽었다 — 같은 해 안의 끝도 연도를 붙인다.
+  it('a range always prints both ends as full dates', () => {
+    expect(glanceSpan('2026-12-07', '2027-01-04')).toBe('2026-12-07~2027-01-04')
+    expect(glanceSpan('2027-02-04', '2027-03-05')).toBe('2027-02-04~2027-03-05')
   })
 })

@@ -159,9 +159,11 @@ describe('destiny counselor prompt (V2) — each single-source mode stands on it
       expect(opener(SAJU)).toMatch(/^You read Korean saju for people/)
       expect(opener(ASTRO)).toMatch(/^You read Western astrology for people/)
     } else {
-      expect(opener(BOTH)).toMatch(/^당신은 차트를 처음 보는 사람들에게 사주와 서양 점성술을/)
-      expect(opener(SAJU)).toMatch(/^당신은 차트를 처음 보는 사람들에게 사주를/)
-      expect(opener(ASTRO)).toMatch(/^당신은 차트를 처음 보는 사람들에게 서양 점성술을/)
+      // 3차(r3): KO 답에 '당신'이 되풀이됐다 — 지침도 '당신'으로 열지 않는다.
+      expect(opener(BOTH)).toMatch(/^차트를 처음 보는 사람들에게 사주와 서양 점성술을/)
+      expect(opener(SAJU)).toMatch(/^차트를 처음 보는 사람들에게 사주를/)
+      expect(opener(ASTRO)).toMatch(/^차트를 처음 보는 사람들에게 서양 점성술을/)
+      expect(opener(BOTH)).toContain("'당신'이라 부르지 않고 주어는 대개 빼요")
     }
   })
 
@@ -210,20 +212,18 @@ describe('destiny counselor prompt (V2) — each single-source mode stands on it
   })
 
   it.each(LANGS)('%s: partner timing (officer / wealth periods) only where saju is on', (lang) => {
-    const partner =
-      lang === 'en'
-        ? '- Partner timing: officer roles (Direct Officer, Seven Killings) for a woman, wealth roles for a man'
-        : '- 배우자 시기: 여자는 관성, 남자는 재성 시기예요'
+    const partner = lang === 'en' ? '- Partner timing: ' : '- 배우자 시기: '
     // 1차: "사주에서 여성의 연애운은 관성으로 본다"를 답에서 읊어 낡게 들렸다 — 규칙·성별은 읊지 않는다.
+    // 3차(r3): 'partner energy'가 답 넷에 새었다 — 쉬운 뜻으로만.
     const noRecite =
       lang === 'en'
-        ? 'Speak of it only as partner energy, never the rule or the gender.'
-        : '규칙이나 성별은 읊지 말고 배우자 기운으로만 말해요.'
-    // chat10: 해·달의 배우자 별은 엔진이 '한눈에'에 골라 둔다(모델이 달마다 규칙을 적용하다 빠뜨렸다).
+        ? 'say it that plainly, never the rule or the gender.'
+        : '규칙이나 성별은 읊지 말고 그 뜻 그대로 쉽게 말해요.'
+    // chat10: 대운·해·달의 배우자 별은 엔진이 '한눈에'에 골라 둔다(모델이 달마다 규칙을 적용하다 빠뜨렸다).
     const glance =
       lang === 'en'
-        ? 'the partner-sign line at a glance already lists the years and months'
-        : "해와 달은 '한눈에'의 배우자 별 줄에 이미 골라 뒀어요"
+        ? 'the partner-sign line at a glance lists the ten-year cycle, years and months that bring a partner into view'
+        : "'한눈에'의 배우자 별 줄에 짝이 눈에 들어오는 대운·해·달을 골라 뒀어요"
     for (const s of [BOTH, SAJU]) {
       expect(buildDestinyCounselorPrompt(lang, s)).toContain(partner)
       expect(buildDestinyCounselorPrompt(lang, s)).toContain(noRecite)
@@ -241,14 +241,14 @@ describe('destiny counselor prompt (V2) — each single-source mode stands on it
       '- birthTimeUnknown=true: no hour pillar or its relations, rising sign, MC or houses (daily rows still hold). Points marked ~ move over the birth day: '
     )
     expect(saju).toContain(
-      '- birthTimeUnknown=true: no hour pillar or its relations (daily rows still hold). Offer once, in a short clause of fresh words before the step, to go deeper with a birth time'
+      '- birthTimeUnknown=true: no hour pillar or its relations (daily rows still hold). Offer once, in a short clause of fresh words before your closing move, to go deeper with a birth time'
     )
     expect(astro).toContain(
       '- birthTimeUnknown=true: no rising sign, MC or houses, and points marked ~ move over the birth day: '
     )
     for (const p of [both, saju, astro]) {
       expect(p).toContain(
-        'Offer once, in a short clause of fresh words before the step, to go deeper with a birth time'
+        'Offer once, in a short clause of fresh words before your closing move, to go deeper with a birth time'
       )
       expect(p).toContain('birthCityUnknown=true: skip place-dependent claims.')
     }
@@ -260,9 +260,10 @@ describe('destiny counselor prompt (V2) — each single-source mode stands on it
     // ~ 날짜를 사주 날짜와 같은 날로 묶지 않기 — 둘 다만.
     expect(both).toContain('never as the same day as a saju date')
     expect(astro).not.toContain('saju date')
-    // 자정 직후 일주 변경 — 사주가 있을 때만, 일간을 말한 바로 뒤에, 음양은 늘·오행은 다를 때만.
+    // 자정 직후 일주 변경 — 사주가 있을 때만, 사주 시기 앞(일간을 말했다면 바로 뒤), 쉬운 말과 12시간제
+    // (3차 r3: 빠뜨리거나 '22:56'·'day pillar'로 말했다), 음양은 늘·오행은 다를 때만.
     const dayTurn =
-      'if the data shows another day pillar for a birth near midnight, say so once in its own sentence, right after the day master if you name it:'
+      'if the data shows another day pillar for a birth near midnight, say so once in its own sentence, in plain words and 12-hour time, before any saju timing (right after the day master if you name it):'
     const whole =
       'that flips its yin or yang, and its element only if the two stems\' elements differ, so the whole reading, timing included, could shift; with no hour pillar, "nothing clashes" means only the three pillars you can see.'
     for (const p of [both, saju]) {
@@ -277,7 +278,7 @@ describe('destiny counselor prompt (V2) — each single-source mode stands on it
       const ko = buildDestinyCounselorPrompt('ko', s)
       expect(ko).toContain('- 출생시간미상=참이면 ')
       expect(ko).toContain(
-        '출생 시각이 있으면 더 깊이 볼 수 있다는 말은 할 일 앞에 새로운 짧은 말로 한 번만 해요.'
+        '출생 시각이 있으면 더 깊이 볼 수 있다는 말은 마지막 할 일 앞에 새로운 짧은 말로 한 번만 해요.'
       )
       expect(ko).toContain('출생도시미상=참이면 장소에 따른 말은 빼요')
     }
@@ -290,7 +291,9 @@ describe('destiny counselor prompt (V2) — each single-source mode stands on it
     )
     for (const s of [BOTH, SAJU]) {
       const ko = buildDestinyCounselorPrompt('ko', s)
-      expect(ko).toContain('따로 한 문장으로 한 번 알려요(일간을 말했다면 바로 그 뒤에)')
+      expect(ko).toContain(
+        '사주 시기를 말하기 전에 따로 한 문장으로 한 번, 쉬운 말과 오전·오후를 붙인 시각으로 알려요(일간을 말했다면 바로 그 뒤에)'
+      )
       expect(ko).toContain(
         "시기까지 풀이 전체가 달라질 수 있어요. 시주가 없으면 '충이 없다'는 보이는 세 기둥에서만이에요."
       )
