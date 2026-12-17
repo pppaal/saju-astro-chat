@@ -797,6 +797,18 @@
   line-height: 1.5;
 }
 
+/* 폼 위 안내 한 줄(BirthGate — 저장된 정보로 화면을 못 만들었을 때). 흰 카드 위 진한 골드 띠. */
+.modalNotice {
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  border-radius: 12px;
+  border: 1px solid rgba(160, 122, 60, 0.32);
+  background: rgba(160, 122, 60, 0.08);
+  color: #44403c;
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
 .modalField {
   display: flex;
   flex-direction: column;
