@@ -50,6 +50,12 @@ import {
 import type { SocialClaudeTier } from './llm'
 import { getPlaybook, renderPlaybookBlock } from './learn'
 import { getDirection, renderDirectionBlock, validateDirectionText } from './direction'
+import {
+  ELEMENT_TIMING_EN,
+  ELEMENT_TIMING_HOLIDAY_EN,
+  ELEMENT_TIMING_HOLIDAY_KO,
+  ELEMENT_TIMING_KO,
+} from './elementTiming'
 import { holidayBriefLineEn, holidayJudgeLineEn, holidayNameEn } from './holidays'
 import { activeSeries, animalNameEn, animalTagEn, seriesTopic, socialSeriesEnabled } from './series'
 import {
@@ -470,26 +476,8 @@ function compatibilitySubject(date: string, plan?: TopicPlan | null): Subject {
 // 캘린더 — 실제 일진 오행(엔진 계산)을 "오늘의 타이밍"으로 푼다. 사주
 // 카테고리와 같은 60갑자 소스지만, 각도가 다르다: 사주=기운 해설,
 // 캘린더=행동 타이밍("오늘 뭘 하기 좋은 날인가"). 앵글 12개 × 오행 5 = 매일 조합이 달라짐.
-const ELEMENT_TIMING_KO: Record<string, string> = {
-  목: '시작·기획·새 대화에 유리한',
-  화: '발표·홍보·밀어붙이기에 유리한',
-  토: '정리·계약 검토·기반 다지기에 유리한',
-  금: '결단·마무리·끊어내기에 유리한',
-  수: '조사·공부·소통 준비에 유리한',
-}
-// 같은 판정의 영어판(키도 같은 한글 오행) — 영어 브리프에 엔진 타이밍을 그대로 싣는다.
-// (예전엔 영어 브리프에 "Earth day energy" 뿐이라 모델이 토(土)일을 "새 일 시작하기 좋은 날"로 썼다.)
-export const ELEMENT_TIMING_EN: Record<string, string> = {
-  목: 'starting, planning, new conversations',
-  화: 'presenting, promoting, pushing forward',
-  토: 'organizing, reviewing contracts, laying groundwork',
-  금: 'deciding, wrapping up, cutting ties',
-  수: 'research, study, prepping conversations',
-}
-// 공휴일엔 금(金)일의 "끊어내기"를 뺀다 — 브리프의 공휴일 메모("이별·정리는 쓰지 말 것")와
-// 어긋나 "New Year's Day is for cutting ties" 같은 글이 나왔다.
-const ELEMENT_TIMING_HOLIDAY_KO: Record<string, string> = { 금: '결단·마무리에 유리한' }
-export const ELEMENT_TIMING_HOLIDAY_EN: Record<string, string> = { 금: 'deciding and finishing' }
+// 오행별 타이밍 표(ko/en 짝)는 elementTiming.ts — 스토리 아침 프레임(stories.ts)도 같은 판정을 쓴다.
+export { ELEMENT_TIMING_EN, ELEMENT_TIMING_HOLIDAY_EN }
 // 각도 = 오늘에게 던지는 *질문*(ko 제목은 끝에 '?' 를 붙이고, en 은 질문형으로 적는다).
 // 답은 엔진 타이밍(ELEMENT_TIMING_*)이 한다 — 카드 부제가 "Earth-Horse day: starting
 // something new" 처럼 권유로 읽혀 토(土)일 판정(정리·기반 다지기)과 어긋나던 것을 막는다.
