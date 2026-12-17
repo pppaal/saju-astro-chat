@@ -46,6 +46,8 @@ them, so check the project's env first (the publish limits in particular may be 
 | `SOCIAL_IG_CAROUSELS`           | on (1/day)                   | unset                      | `off`/`0` ⇒ no carousel slides; `n` ⇒ 0–3 per day. `2` = the pre-ink mix (no single card).     |
 | `SOCIAL_KINETIC_REELS`          | on (1/day, needs Blob token) | unset                      | `off`/`0` ⇒ no kinetic reels; `n` ⇒ 0–2 per day.                                               |
 | `SOCIAL_CARD_DESIGN`            | ink                          | unset                      | Card image design (§16). `legacy` ⇒ every card URL renders the old gradient card (rollback).   |
+| `SOCIAL_IG_STORIES`             | on                           | unset                      | Instagram Stories (§17). `off`/`false`/`0` ⇒ no story is posted (kill switch).                 |
+| `SOCIAL_IG_STORIES_PER_DAY`     | 2 (3 on tarot days)          | unset                      | Stories per ET day, 0–3. `1` = morning only, `3` = morning + new post + tarot every day.       |
 | `BLOB_READ_WRITE_TOKEN`         | —                            | set                        | Needed to store rendered reels. Without it no reel is rendered.                                |
 | `ANTHROPIC_API_KEY`             | —                            | set                        | Without it every social Claude call is skipped (mode off).                                     |
 | `SOCIAL_AGENT`                  | on                           | unset                      | Admin chat agent at `/admin/agent`. `off` ⇒ chat disabled; pause/direction buttons work.       |
@@ -124,6 +126,7 @@ platform; nothing else breaks. Hiding scam comments (§11) uses the same two sco
 | Weekly learning + playbook   | `SOCIAL_LEARNING=off`                                                                     |
 | Carousels / kinetic reels    | `SOCIAL_IG_CAROUSELS=off` / `SOCIAL_KINETIC_REELS=off`                                    |
 | The ink card design (§16)    | `SOCIAL_CARD_DESIGN=legacy` (stored card URLs roll back too)                              |
+| Instagram Stories (§17)      | `SOCIAL_IG_STORIES=off` (or `SOCIAL_IG_STORIES_PER_DAY=0`); pausing Instagram stops them  |
 | Best-of-N / the second angle | `SOCIAL_DRAFT_CANDIDATES=1` / `SOCIAL_DRAFT_ANGLES=1`                                     |
 | The admin chat agent         | `SOCIAL_AGENT=off`                                                                        |
 | All spend-up boosts (§15)    | `SOCIAL_BOOST=off` (deep candidate, high-effort judge, medium replies, Thursday learning) |
@@ -219,6 +222,9 @@ On the Vercel **Hobby** plan a daily cron fires at any minute inside its hour (f
 apart and a replies run can occasionally start before that hour's publish run; the run lock
 keeps runs from overlapping and nothing depends on the exact minute.
 
+The publish cron also posts the Instagram Stories (§17) at the end of the same runs: morning
+13–17 UTC, "new on the feed" 19–23 UTC, evening tarot 01–03 UTC. There is no separate cron entry.
+
 Every run is idempotent and guarded by a Redis run lock, so a duplicate or late delivery
 does not double-post or double-spend. Without Redis no run spends (mode `off`), and a publish
 whose result is unknown (5xx or network error at `media_publish`) is marked
@@ -305,6 +311,12 @@ for each item, but verify them when those hosts are reachable:
   `EXPIRED`; if the field is not returned the adapter falls back to publish retries). Docs:
   `developers.facebook.com/docs/instagram-platform/content-publishing` and the
   comment-moderation pages.
+- Instagram Stories: container `media_type=STORIES` + `image_url` (JPEG only, ≤ 8 MB, 9:16) →
+  `media_publish`. The docs say Stories need a **Business** account (a Creator account through
+  Instagram Login has been reported to fail). No stickers through the API (link, poll,
+  location), so the frames print "link in bio". Stories count toward the 100 API-published
+  posts per 24 h, not toward our feed cap. Docs:
+  `developers.facebook.com/docs/instagram-platform/content-publishing`.
 - Instagram insights (API v21.0, `graph.instagram.com`): metric names `views`, `reach`,
   `likes`, `comments`, `shares`, `saved` for image, carousel and reel media, and
   `profile_activity` with `breakdown=action_type` (value `BIO_LINK_CLICKED`) for feed posts
@@ -761,6 +773,64 @@ to them). A test checks that the base64 matches the TTF bytes.
 
 ### Not done yet
 
-- Instagram Stories (2–3 a day): the `s=story` route variant and `socialStoryImageUrl` exist; the
-  story publish step and its slots are not wired.
 - Sky facts (full / new moon, solstice) for astrology art are not computed in the social crons.
+
+## 17. Instagram Stories (2–3 a day, automatic)
+
+Owner decision: 2–3 Stories a day, posted automatically (the account is a Business account). The
+pictures are the ink design (§16, `s=story`, 1080×1920 JPEG), drawn by code. Stories are **not**
+feed posts: they do not count toward `IG_DAILY_HARD_CAP` (3) or the feed slots. They write no
+draft record and no publish marker, and the zero-draft and starved-platform alarms do not look at
+them. Code: `src/lib/social/stories.ts`, slots in `src/lib/social/schedule.ts`, the Graph call in
+`publishInstagramStory` (`src/lib/social/publish/instagram.ts`).
+
+**Owner note — first live story:** watch the first one in admin (`/admin/social`, "📅 오늘 발행",
+the 📸 IG 스토리 line). If Meta rejects STORIES for the account (for example a
+`container_400_…` code on every frame), set `SOCIAL_IG_STORIES=off` and redeploy. Feed posts are
+not affected either way.
+
+### Frames and times (the existing publish cron runs; no new cron entry)
+
+| Frame              | Runs at (UTC) | ≈ ET (winter) | Picture and text                                                                                                                                                                                                                                                  |
+| ------------------ | ------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Morning day pillar | 13:05 – 17:05 | 8 am – noon   | The 60-day ring ("Day N of 60"), the day-pillar seal, "Today is a Wood Ox day", the day's saju hook (else the calendar hook, else "A day for …") and a "Good for" list from the engine's element timing table (the holiday table on holidays). No "go easy" list. |
+| New on the feed    | 19:05 – 23:05 | 2 pm – 6 pm   | The day's Instagram post that actually went out: the carousel first (it waits for it until the last run), else the reel or the single card. Its cover-slide heading and body (or hook), its art and paper.                                                        |
+| Evening tarot      | 01:05 – 03:05 | 8 pm – 10 pm  | Every other day (even Julian day). The day's tarot draft: the card face, card name and hook, on night paper.                                                                                                                                                      |
+
+- `SOCIAL_IG_STORIES_PER_DAY` (default 2): 1 = morning only; 2 = morning + new post, plus tarot on
+  tarot days; 3 = all three every day. Never more than 3.
+- A frame posts on the first run in its window. If that run misses or fails, the next run in the
+  window tries again (at most 2 attempts a frame per day). The windows do not overlap, so a run
+  posts at most one story, and none after the run's 250 s mark.
+- Every word is either fixed copy, an engine fact, or a hook or cover slide of that day's English
+  draft that already passed the draft checks. Each text is checked again with the image-text rules
+  (`visualText.textProblem`: banned lines and `copySafetyHits`, with the holiday rules on
+  holidays). A text that fails is skipped for the next candidate. There is no new Claude call and
+  no safety call. On holidays nothing says "careful", and no frame uses night paper.
+- The frame itself says "link in bio" (the API cannot add link stickers). Add a real link sticker
+  by hand in the app when you want one.
+
+### Once only, even when runs overlap
+
+Each frame has a state record `social:story:{date}:{frame}` (8 days) and a claim
+`social:lock:story:{date}:{frame}` (36 h):
+
+1. A finished frame is skipped. Finished means published, uncertain, skipped, or failed twice.
+2. The claim is taken **before** publishing (SETNX). A run that does not get it skips the frame.
+   Without Redis nothing is posted.
+3. The state is read again inside the claim, then the story is published.
+   - Published: the state is written and the claim is kept.
+   - Definite failure: the code is written and the claim is released, so the next run can retry.
+   - Uncertain result (5xx or a network error at `media_publish`): the state is written and the
+     claim is kept. There is no automatic retry, because the story may already be up.
+
+Errors are stored and logged as short codes only (`container_400_m10_2207050`,
+`publish_not_ready`, `publish_network`, …), never a token or a response body. A story failure
+never blocks, delays or fails the feed posts: the story step runs after the feed batches and
+never throws. The admin status line shows planned / published / failed for today, the last error
+code, and each frame's state. The automation-status row adds `스토리 n/m`.
+
+### Stop
+
+`SOCIAL_IG_STORIES=off`, `SOCIAL_IG_STORIES_PER_DAY=0`, or pause Instagram (§3). The pause is
+checked again just before each story.
