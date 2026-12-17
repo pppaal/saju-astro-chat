@@ -1170,7 +1170,9 @@ export function oneAnimalTexts(texts: readonly string[], anchor?: string): strin
     const out = kept.join(' ').replace(/\s+/g, ' ').trim()
     // 자른 문구는 원문과 다른 글이다 — 원문이 지난 검사를 자른 문구도 다시 지나야 찍힌다. 뒤 절이
     // 풀어 주던 말이 절을 떼면 약속·겁주기로 남는다("Rats should buy gold and Horses should wait." →
-    // "Rats should buy gold"). 걸리면 빈 문구(호출자가 제목으로 채운다).
+    // "Rats should buy gold"). 걸리면 빈 문구(호출자가 제목으로 채운다). 공휴일 규칙도 공휴일로 보고
+    // 건다 — URL·렌더는 발행일을 모른다: "Rats: careful day today, Horses shine tomorrow." 는 지나도
+    // 자른 "Rats: careful day today" 는 공휴일에 그날을 나쁜 날로 부른다.
     if (out && out !== text.replace(/\s+/g, ' ').trim() && cutUnsafe(out)) return ''
     return out
   })
@@ -1178,6 +1180,7 @@ export function oneAnimalTexts(texts: readonly string[], anchor?: string): strin
 
 function cutUnsafe(text: string): boolean {
   return (
-    bannedHits(text, { field: true }).length > 0 || copySafetyHits(text, { field: true }).length > 0
+    bannedHits(text, { field: true }).length > 0 ||
+    copySafetyHits(text, { field: true, onHoliday: true }).length > 0
   )
 }

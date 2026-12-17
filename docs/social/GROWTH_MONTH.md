@@ -756,7 +756,11 @@ clean-up the route uses): emoji and zero-width spaces as spaces, invisible marks
 tags and a leading dash dropped, line breaks folded, characters the fonts lack dropped. So
 "Money\u200bis\u200bcoming", "jack\u2060pot" or "#Myth: the Tower means a crisis is coming" fail the
 same way the plain sentence does. A hook, slide line or beat is checked as one drawn line; captions
-line by line.
+line by line. A line past plain ASCII is also read exactly as each bundled font sets it (`fit.setText`:
+the font's own look-alike map and the glyphs it lacks — the sans has no "¤ ± ² ½", no font has "‚ „"
+or most CJK, so "jack¤pot" prints "jackpot"), and with every look-alike read as its plain twin
+("Double‐tap" with a U+2010 hyphen reads "Double-tap"). The #tag clean-up runs in linear time (a
+crafted "#aaa… #bbb….x" used to take seconds).
 
 ### What each draft draws (`src/lib/social/inkArt.ts`, engine facts only)
 
@@ -769,7 +773,9 @@ line by line.
   about the drawn animal; Threads copy and captions keep both. The kept clause is checked again
   (copy safety and banned phrases): dropping the other clause can leave a promise or a scare line
   ("Rats should buy gold and Horses should wait." ⇒ "Rats should buy gold"), and then the card
-  prints the title instead. A year's name is not a second animal
+  prints the title instead. The holiday rule is applied as if the day were a holiday (the URL and the
+  render do not know the post's day): "Rats: careful day today, Horses shine tomorrow." keeps the
+  title, not "Rats: careful day today". A year's name is not a second animal
   ("the Fire Goat year", "Year of the Goat", "2027 Fire Goat year", "Goat year 2027"), so the 2027
   countdown titles stay whole. All-animal posts (the Monday 12-animal week, Ipchun, Lunar New Year;
   `za=all`) list animals by design and keep their text.

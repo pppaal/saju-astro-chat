@@ -3,7 +3,8 @@ import { describe, it, expect } from 'vitest'
 import { drawnForms, drawnLine } from '@/lib/social/drawnText'
 import { bannedHits, copySafetyHits, oneAnimalTexts } from '@/lib/social/publicTextRules'
 import { textProblem } from '@/lib/social/visualText'
-import { requestText } from '@/lib/social/cardDesign/ink/request'
+import { inkCardFromQuery, requestText } from '@/lib/social/cardDesign/ink/request'
+import { FONT_KEYS, drawable, setText } from '@/lib/social/cardDesign/ink/fit'
 import { socialCardImageUrl } from '@/lib/social/cardImageUrl'
 import MAIN_FLAGGED from './copySafety.mainParity.json'
 
@@ -148,5 +149,148 @@ describe('oneAnimalTexts — a cut clause is checked again', () => {
       }
     }
     expect(bad).toEqual([])
+  })
+})
+
+// r8 verifier: the check's own "drawn" guess did not match the fonts. sans has no "¤ ± ² ¼ ½", no font has
+// "‚ ‛ „ ‟" or most CJK, so the card drops them ("jack¤pot" is drawn "jackpot"), and a font without "′" or
+// "‑" draws its look-alike ("you’ve", "Double-tap"). The check now reads each line as every ink font sets it.
+const midWord = (t: string, mark: string) =>
+  t.replace(/\b([A-Za-z]{2})([A-Za-z]{2,})\b/g, (_m, a: string, b: string) => `${a}${mark}${b}`)
+const PLAIN_ROWS = ROWS.filter(({ text }) => !/\p{Extended_Pictographic}/u.test(text))
+
+describe('copySafetyHits — every ink font, as it sets the line', () => {
+  // the characters some bundled font drops (not maps): every one of them, inside every word
+  const dropped = (() => {
+    const out: string[] = []
+    for (let cp = 0xa1; cp <= 0x206f; cp++) {
+      if (cp > 0xff && cp < 0x2000) continue
+      const c = String.fromCodePoint(cp)
+      // spaces fold, invisible marks go, an emoji ("‼") is drawn as a space: none of them is dropped
+      if (/\s|\p{Cf}|\p{Cc}|\p{Extended_Pictographic}/u.test(c)) continue
+      if (FONT_KEYS.some((f) => drawable(`a${c}b`, f) === 'ab')) out.push(c)
+    }
+    return [...out, '\u4e9c', '\uf900', '\u3400']
+  })()
+
+  it('the r8 probes: a glyph the font drops or a look-alike no longer hides the sentence', () => {
+    for (const [s, hit] of [
+      ['Rats: jack\u00a4pot week.', 'money_promise'],
+      ['Money \u201ais coming, Pisces.', 'money_promise'],
+      ['Get ri\uf900ch this week, Virgos.', 'money_promise'],
+      ['The stars bring you a \u00b1bonus.', 'money_promise'],
+      [
+        "N\u4e9cot s\u4e9cay\u4e9cin\u4e9cg y\u4e9cou'll g\u4e9cet rich this week.",
+        'money_promise',
+      ],
+      ['The raise you\u2032ve been waiting for is here.', 'money_promise'],
+      ['Double\u2011tap if you are a Leo.', 'engagement_bait'],
+      ['Double\u2010tap if you are a Leo.', 'engagement_bait'],
+    ] as const) {
+      expect(copySafetyHits(s, { field: true })).toContain(hit)
+      expect(copySafetyHits(s)).toContain(hit)
+    }
+    expect(copySafetyHits('Who\u201as your Ox?', { field: true })).toContain('whos_yours')
+  })
+
+  it('the drawn form is the text fit sets in that font', () => {
+    expect(setText('Rats: jack\u00a4pot week.', 'sans400')).toBe('Rats: jackpot week.')
+    expect(setText('Rats: jack\u00a4pot week.', 'serif500')).toBe('Rats: jack\u00a4pot week.')
+    expect(setText('you\u2032ve', 'sans400')).toBe('you\u2019ve')
+    expect(setText('Double\u2011tap', 'serif500')).toBe('Double-tap')
+    expect(drawnForms('Rats: jack\u00a4pot week.', true)).toContain('Rats: jackpot week.')
+  })
+
+  it('property: a glyph some font drops, inside every word, never hides a sentence main flags', () => {
+    expect(dropped.length).toBeGreaterThan(15)
+    const missed: string[] = []
+    for (const c of dropped) {
+      for (const { text } of PLAIN_ROWS) {
+        if (copySafetyHits(midWord(text, c), { field: true }).length === 0) {
+          missed.push(`U+${c.codePointAt(0)?.toString(16)}: ${text}`)
+        }
+      }
+    }
+    expect(missed).toEqual([])
+  })
+
+  it('property: hyphen and apostrophe look-alikes never hide a sentence main flags', () => {
+    const twins: Array<[RegExp, string]> = [
+      [/-/g, '\u2010'],
+      [/-/g, '\u2011'],
+      [/'/g, '\u2032'],
+    ]
+    const missed: string[] = []
+    for (const [re, c] of twins) {
+      for (const { text } of PLAIN_ROWS) {
+        re.lastIndex = 0
+        if (!re.test(text)) continue
+        const x = text.replace(re, c)
+        if (copySafetyHits(x, { field: true }).length === 0 && bannedHits(x).length === 0) {
+          missed.push(`U+${c.codePointAt(0)?.toString(16)}: ${text}`)
+        }
+      }
+    }
+    expect(missed).toEqual([])
+  })
+})
+
+describe('drawnLine — #tag clean-up stays linear', () => {
+  it('a failing tag run is fast (was cubic: seconds at 4k characters)', () => {
+    const k = 10_000
+    const s = '#' + 'a'.repeat(k) + ' #' + 'b'.repeat(k) + '.x'
+    const t0 = performance.now()
+    drawnLine(s)
+    copySafetyHits(s)
+    copySafetyHits(s, { field: true })
+    bannedHits(s, { field: true })
+    drawnLine('#' + 'a'.repeat(k) + ' B')
+    drawnLine('#' + '1'.repeat(k) + 'a' + '1'.repeat(k) + ' x')
+    expect(performance.now() - t0).toBeLessThan(500)
+  })
+
+  it('the tags it drops and keeps are the same as before', () => {
+    expect(drawnLine('today: #saju says rest')).toBe('today: saju says rest')
+    expect(drawnLine('Rest now #selfcare #saju')).toBe('Rest now')
+    expect(drawnLine('Your #1 rule today: #saju says rest, then act')).toBe(
+      'Your #1 rule today: saju says rest, then act'
+    )
+    expect(drawnLine('#1 tip: rest #today.')).toBe('#1 tip: rest.')
+    expect(drawnLine('#Myth: rest')).toBe(': rest')
+    expect(drawnLine('#rest_2day #saju, then plan')).toBe(', then plan')
+    expect(drawnLine('#saju Rest')).toBe('Rest')
+  })
+})
+
+describe('oneAnimalTexts — a cut is checked as if the day were a holiday', () => {
+  // the URL and the render do not know the post's day: a cut that calls today a careful day is dropped
+  it('r8 verifier: the cut "careful day today" falls back to the title', () => {
+    for (const hook of [
+      'Rats: careful day today, Horses shine tomorrow.',
+      'Rats, a tough day today while Horses shine this week.',
+      'A careful day today for Rats and a bright weekend for Horses.',
+      'Rats, a low-energy day today and Horses shine midweek.',
+    ]) {
+      expect(oneAnimalTexts([hook], 'rat')).toEqual([''])
+    }
+    expect(oneAnimalTexts(['Rats rest today, Horses celebrate tomorrow.'], 'rat')).toEqual([
+      'Rats rest today',
+    ])
+  })
+})
+
+describe('ink story — "New on the feed" with an emptied headline', () => {
+  it('falls back to the label, never to the kicker line', () => {
+    const qs = new URLSearchParams({
+      s: 'story',
+      k: 'newpost',
+      v: 'zodiac',
+      a: 'animal:rat:water',
+      t: 'Korean zodiac \u00b7 New reel',
+      h: 'Rats should buy gold and Horses should wait.',
+    })
+    const spec = (inkCardFromQuery(qs).element.props as { spec: Record<string, unknown> }).spec
+    expect(spec.headline).toBe('The Korean zodiac')
+    expect(spec.kicker).toBe('Korean zodiac \u00b7 New reel')
   })
 })

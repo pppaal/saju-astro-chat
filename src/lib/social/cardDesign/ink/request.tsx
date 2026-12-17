@@ -346,6 +346,9 @@ export function inkCardFromQuery(q: URLSearchParams): InkCard {
   if (s === 'story') {
     const newpost = q.get('k') === 'newpost'
     const lists = parseLists(q.get('li'))
+    // a "New on the feed" story's t is its kicker line ("Korean zodiac · New reel"), not a headline: an h
+    // the one-animal rule emptied (a URL stored before the rule) falls back to the label, never to that line
+    const headline = h || (newpost ? '' : t) || label.eyebrow
     const spec: StorySpec = {
       tone,
       masthead: {
@@ -355,8 +358,8 @@ export function inkCardFromQuery(q: URLSearchParams): InkCard {
       art,
       ...(seal ? { seal } : {}),
       ...(art.kind === 'ring' ? { center: { big: `Day ${art.today + 1}`, small: 'of 60' } } : {}),
-      kicker: kickerOver(h || t || label.eyebrow),
-      headline: h || t || label.eyebrow,
+      kicker: kickerOver(headline),
+      headline,
       ...(b ? { body: b } : {}),
       ...(lists.length ? { lists } : {}),
       cta: newpost

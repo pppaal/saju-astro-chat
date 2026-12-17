@@ -84,6 +84,23 @@ export function drawable(text: string, font: FontKey): string {
     .join('')
 }
 
+/** Every bundled ink font. */
+export const FONT_KEYS = Object.keys(WIDTHS) as FontKey[]
+
+/** One line exactly as `fit` sets it in `font` (look-alikes mapped, undrawable glyphs dropped, spaces
+ * folded): what the copy checks read as drawn (drawnText.drawnForms). */
+export function setText(line: string, font: FontKey): string {
+  return drawable(line, font).replace(/ {2,}/g, ' ').trim()
+}
+
+/** `text` with every look-alike read as its plain twin, whatever a font carries ("Double‐tap" with a
+ * U+2010 hyphen reads "Double-tap"; "you′ve" with a prime reads "you’ve"). For the copy checks only. */
+export function lookalikesRead(text: string): string {
+  let out = ''
+  for (const ch of text ?? '') out += LOOKALIKE[ch] ?? ch
+  return out
+}
+
 // ---------------------------------------------------------------- measuring
 
 /** Advance width in px of `text` as satori sets it: letter-spacing is added after EVERY glyph. */
