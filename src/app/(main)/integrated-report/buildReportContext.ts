@@ -25,7 +25,7 @@
 // 같은 shape 받음.
 
 import { collectSajuFacts } from '@/lib/destiny/sajuFacts'
-import { collectAstroFacts } from '@/lib/destiny/astroFacts'
+import { astroFactsUnavailableError, collectAstroFacts } from '@/lib/destiny/astroFacts'
 import { performAnalyses } from '@/app/api/saju/services/analyses'
 import { annotateShinsal, getTwelveStagesForPillars } from '@/lib/saju/shinsal'
 import { JIJANGGAN } from '@/lib/saju/constants'
@@ -88,7 +88,7 @@ export async function buildReportContext(input: ReportContextInput): Promise<Nat
     now
   )
   if (!astroFacts) {
-    throw new Error('buildReportContext: collectAstroFacts returned null')
+    throw astroFactsUnavailableError('buildReportContext')
   }
   const raw = sajuFacts._raw
   const timeUnknown = sajuFacts.timeUnknown

@@ -1,5 +1,5 @@
 import { collectSajuFacts } from '@/lib/destiny/sajuFacts'
-import { collectAstroFacts } from '@/lib/destiny/astroFacts'
+import { astroFactsUnavailableError, collectAstroFacts } from '@/lib/destiny/astroFacts'
 import { toChart } from '@/lib/astrology/foundation/astrologyService'
 import { determineYongsin } from '@/lib/saju/yongsin'
 import { determineGeokguk } from '@/lib/saju/geokguk'
@@ -219,7 +219,7 @@ export async function buildNatalContext(
     input.now
   )
   if (!astroFacts) {
-    throw new Error('buildNatalContext: collectAstroFacts returned null')
+    throw astroFactsUnavailableError('buildNatalContext')
   }
   void toChart // preComputed.astroChart 옛 caller 호환 import — 새 path 에선 미사용
   let chart: Chart = astroFacts._chart
