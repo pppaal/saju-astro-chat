@@ -13,6 +13,9 @@
 //      counselor/page.tsx 가 복원 후 자동 재전송.
 //    · tarot: 질문은 콜백 URL(?question=)이나 savePendingChat('tarot')에 남고, 로그인 후
 //      autostart 로 같은 리딩이 다시 시작된다(답이 아니라 '리딩으로 돌아감'만 약속).
+//    · tarot_cards: 비로그인으로 카드를 다 고른 뒤 — 고른 자리·덱·질문이 콜백 URL
+//      (?picks=&deck=&question=, lib/tarot/pendingPicks.ts)에 실려, 로그인 후 같은 자리로
+//      리딩이 이어진다(useTarotGame 이 picks 를 복원해 바로 뽑기를 다시 부른다).
 //  - 인앱 브라우저(인스타·스레드 등)에서는 구글 로그인이 외부 브라우저로 넘어가며
 //    localStorage·쿼리가 따라가지 않으므로 '저장됨/바로 이어짐'을 약속하지 않는다.
 //  - 보너스 액수·기한은 signupBonus.ts(creditService 거울), '질문 N개'는 1 크레딧 = 상담
@@ -25,7 +28,7 @@
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 import { SIGNUP_BONUS_CREDITS, SIGNUP_BONUS_VALID_DAYS } from '@/lib/config/signupBonus'
 
-export type LoginPromptContext = 'counselor' | 'tarot' | 'compatibility' | 'generic'
+export type LoginPromptContext = 'counselor' | 'tarot' | 'tarot_cards' | 'compatibility' | 'generic'
 
 // 401 을 낸 API 경로 → 맥락. 여기 없는 경로는 'generic'(저장·이어짐 약속 없음).
 // tarot 은 prefetch 만: TarotChatScreen 이 그 401 에서 질문을 저장하고 로그인 후 이어간다.
@@ -106,6 +109,15 @@ export function loginPromptCopy(
   }
   // tarot — 스프레드마다 1~2 크레딧이라 '질문'이 아니라 크레딧으로 말한다.
   const small = CREDIT_COSTS.tarotReading.small
+  if (context === 'tarot_cards') {
+    return {
+      title: ko ? '고른 카드는 저장해 뒀어요' : 'Your cards are saved',
+      body: ko
+        ? `무료로 가입하고 리딩을 확인하세요. 새 계정엔 ${n} 크레딧을 드려요(1~3장 리딩은 ${small} 크레딧). 로그인하면 고른 카드로 바로 돌아와요.`
+        : `Sign up free to see your reading. New accounts get ${n} free credits (a 1–3 card reading uses ${small}). We’ll bring you right back to your cards.`,
+      note,
+    }
+  }
   return {
     title: savedTitle,
     body: ko
@@ -113,4 +125,14 @@ export function loginPromptCopy(
       : `New here? Sign up free and get ${n} free credits (a 1–3 card reading uses ${small}). We’ll take you right back to your reading.`,
     note,
   }
+}
+
+/**
+ * 리딩 화면 안에서(해석 스트림·후속 질문) 401 을 받았을 때 띄우는 한 줄 안내. 보너스 액수는
+ * signupBonus.ts 를 따르고, 새 계정에만 주므로 '새로 가입하면'으로만 말한다.
+ */
+export function loginRequiredNotice(locale: 'ko' | 'en'): string {
+  return locale === 'ko'
+    ? `로그인이 필요해요. 새로 가입하면 ${SIGNUP_BONUS_CREDITS} 크레딧을 드려요.`
+    : `Please sign in to continue. New accounts get ${SIGNUP_BONUS_CREDITS} free credits.`
 }

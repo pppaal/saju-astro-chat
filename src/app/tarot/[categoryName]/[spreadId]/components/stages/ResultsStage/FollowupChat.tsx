@@ -13,6 +13,7 @@ import { useChatAutoScroll } from '@/hooks/useChatAutoScroll'
 import { useCreditModal } from '@/contexts/CreditModalContext'
 import { useRequireLogin } from '@/contexts/LoginModalContext'
 import type { ReadingResponse, InterpretationResult } from '../../../types'
+import { loginRequiredNotice } from '@/lib/auth/loginPrompt'
 
 const ClarifierCardModal = dynamic(() => import('@/components/tarot/ClarifierCardModal'), {
   ssr: false,
@@ -396,9 +397,7 @@ export function FollowupChat({
             ? '크레딧이 부족해요. 충전 후 다시 시도해 주세요.'
             : 'Out of credits. Please top up and try again.'
           : errMsg === 'login_required'
-            ? isKo
-              ? '로그인이 필요해요. 로그인하면 가입 보너스 5 크레딧으로 계속 이용할 수 있어요.'
-              : 'Login required. Sign in to claim your 5-credit signup bonus and continue.'
+            ? loginRequiredNotice(isKo ? 'ko' : 'en')
             : isKo
               ? '연결이 끊어졌어요. 잠시 후 다시 시도해 주세요.'
               : 'Connection failed. Please try again in a moment.'

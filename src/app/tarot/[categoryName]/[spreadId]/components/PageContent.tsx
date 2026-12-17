@@ -1,6 +1,7 @@
 import React from 'react'
 import LoadingState from './LoadingState'
 import ErrorState from './ErrorState'
+import { SavedCardsSignInPanel } from './SavedCardsSignInPanel'
 import { DeckSelectStage, PickingStage, ResultsStage } from './stages'
 import type { GameState, ReadingResponse, InterpretationResult } from '../types'
 import type { Spread, DeckStyle } from '@/lib/tarot/tarot.types'
@@ -35,6 +36,8 @@ export interface PageContentProps {
   signInUrl: string
   handleColorSelect: (color: CardColor) => void
   handleStartReading: () => void
+  /** 비로그인으로 카드를 다 골랐을 때 '가입하고 리딩 보기' — 고른 자리를 실은 로그인 모달을 연다. */
+  handleSignInForCards?: () => void
   handleCardClick: (index: number) => void
   handleCardReveal: (index: number) => void
   handleRedraw: () => void
@@ -68,21 +71,21 @@ export function PageContent(props: PageContentProps) {
   if (gameState === 'error' || !spreadInfo) {
     const errorTitle =
       drawError?.code === 'credit_exhausted'
-        ? translate('tarot.reading.creditExhaustedTitle', '크레딧이 부족합니다')
+        ? translate('tarot.reading.creditExhaustedTitle', 'Not enough credits')
         : drawError?.code === 'auth_failed'
-          ? translate('tarot.reading.authFailedTitle', '인증이 필요합니다')
+          ? translate('tarot.reading.authFailedTitle', 'Please sign in again')
           : translate('tarot.reading.invalidAccess', 'Invalid Access')
 
     const errorDescription =
       drawError?.code === 'credit_exhausted'
         ? translate(
             'tarot.reading.creditExhaustedDesc',
-            '카드 리딩 크레딧이 부족합니다. 충전 후 다시 시도해 주세요.'
+            'You need more credits for this reading. Top up and try again.'
           )
         : drawError?.code === 'auth_failed'
           ? translate(
               'tarot.reading.authFailedDesc',
-              '로그인 또는 인증 상태를 확인한 후 다시 시도해 주세요.'
+              'Your sign-in has expired. Sign in again to continue your reading.'
             )
           : drawError?.message || undefined
 
@@ -95,9 +98,9 @@ export function PageContent(props: PageContentProps) {
 
     const primaryActionText =
       drawError?.code === 'credit_exhausted'
-        ? translate('tarot.reading.buyCredits', '크레딧 충전')
+        ? translate('tarot.reading.buyCredits', 'Get credits')
         : drawError?.code === 'auth_failed'
-          ? translate('auth.signIn', '로그인')
+          ? translate('auth.signIn', 'Sign in')
           : undefined
 
     // 일시적(네트워크/서버) 드로우 실패에만 같은 화면 재시도 노출. 크레딧/
@@ -118,7 +121,7 @@ export function PageContent(props: PageContentProps) {
         primaryActionHref={primaryActionHref}
         primaryActionText={primaryActionText}
         onRetry={canRetryDraw ? props.handleRetryDraw : undefined}
-        retryText={translate('tarot.reading.retry', '다시 시도')}
+        retryText={translate('tarot.reading.retry', 'Try again')}
       />
     )
   }
@@ -143,8 +146,8 @@ export function PageContent(props: PageContentProps) {
   if (gameState === 'revealing') {
     return (
       <LoadingState
-        message={`🔮 ${translate('tarot.reading.drawing', '카드를 펼치는 중...')}`}
-        submessage={translate('tarot.reading.drawingDesc', '선택하신 카드를 읽고 있어요...')}
+        message={`🔮 ${translate('tarot.reading.drawing', 'Spreading the cards...')}`}
+        submessage={translate('tarot.reading.drawingDesc', 'Reading the cards you chose...')}
       />
     )
   }
@@ -201,6 +204,15 @@ export function PageContent(props: PageContentProps) {
       handleCardClick={props.handleCardClick}
       handleRedraw={props.handleRedraw}
       userTopic={props.userTopic}
+      overlay={
+        gameState === 'signin-required' && props.handleSignInForCards ? (
+          <SavedCardsSignInPanel
+            language={language}
+            onSignIn={props.handleSignInForCards}
+            onPickAgain={props.handleRedraw}
+          />
+        ) : undefined
+      }
     />
   )
 }

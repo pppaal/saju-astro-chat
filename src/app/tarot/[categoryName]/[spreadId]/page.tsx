@@ -11,8 +11,11 @@ import { PageContent } from './components/PageContent'
 import TarotLoading from '@/components/branding/TarotLoading'
 import { CosmicBackdrop } from '@/components/ui/CosmicBackdrop'
 import { useCreditModal } from '@/contexts/CreditModalContext'
-import { useRequireLogin } from '@/contexts/LoginModalContext'
+import { useLoginModal, useRequireLogin } from '@/contexts/LoginModalContext'
 import { triggerCreditUpdate } from '@/components/ui/CreditBadge'
+import { buildPicksReturnUrl } from '@/lib/tarot/pendingPicks'
+import { loginRequiredNotice } from '@/lib/auth/loginPrompt'
+import { enabledLocale } from '@/i18n/localeSwitch'
 
 export default function TarotReadingPageWrapper() {
   return (
@@ -33,6 +36,7 @@ function TarotReadingPage() {
   const { translate, language } = useI18n()
   const { showDepleted } = useCreditModal()
   const requireLogin = useRequireLogin()
+  const { showLogin } = useLoginModal()
   const [creditNotice, setCreditNotice] = useState<string | null>(null)
 
   const categoryName = params?.categoryName as string | undefined
@@ -64,7 +68,7 @@ function TarotReadingPage() {
   }, [])
 
   // Custom hooks
-  const gameHook = useTarotGame()
+  const gameHook = useTarotGame({ authStatus: status })
   const interpretationHook = useTarotInterpretation({
     categoryName,
     spreadId,
@@ -176,12 +180,7 @@ function TarotReadingPage() {
         if (kind === 'insufficient_credits') {
           showDepleted()
         } else {
-          const isKo = (language || 'ko') === 'ko'
-          setCreditNotice(
-            isKo
-              ? '로그인이 필요해요. 로그인하면 가입 보너스 5 크레딧으로 계속 이용할 수 있어요.'
-              : 'Login required. Sign in to claim your 5-credit signup bonus and continue.'
-          )
+          setCreditNotice(loginRequiredNotice(enabledLocale(language)))
         }
       },
     })
@@ -420,6 +419,29 @@ function TarotReadingPage() {
     void gameHook.handleStartReading()
   }, [searchParams, status, search, basePath, router, gameHook.handleStartReading]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // 비로그인으로 카드를 다 고름(FX-01) — 고른 자리·덱·질문을 실은 주소로 돌아오게 하고,
+  // 홈의 '질문은 저장해 뒀어요'처럼 '고른 카드는 저장해 뒀어요' 가입 안내를 1회 자동으로 띄운다.
+  // 닫아도 화면 아래 안내 패널의 버튼으로 다시 열 수 있다.
+  const picksReturnUrl = buildPicksReturnUrl(
+    basePath,
+    search || '',
+    gameHook.selectedIndices,
+    gameHook.selectedDeckStyle
+  )
+  const handleSignInForCards = useCallback(() => {
+    showLogin(picksReturnUrl, 'tarot_cards')
+  }, [showLogin, picksReturnUrl])
+  const signInPromptedRef = useRef(false)
+  useEffect(() => {
+    if (gameHook.gameState !== 'signin-required') {
+      signInPromptedRef.current = false
+      return
+    }
+    if (signInPromptedRef.current) return
+    signInPromptedRef.current = true
+    handleSignInForCards()
+  }, [gameHook.gameState, handleSignInForCards])
+
   // Session loading state — 단, 이미 뽑은 리딩이 화면에 있으면 절대 전체를
   // 로더로 갈아엎지 않는다. 세션 리페치 등으로 status 가 잠깐 'loading' 으로
   // 돌아가도 결과 페이지가 "starry sky" 로더로 사라지던 회귀 방지.
@@ -458,6 +480,7 @@ function TarotReadingPage() {
           isGuestUser={isGuestUser}
           signInUrl={signInUrl}
           handleStartReading={gatedStartReading}
+          handleSignInForCards={handleSignInForCards}
           handleCardReveal={handleCardReveal}
           handleSaveReading={handleSaveReading}
           handleReset={handleReset}
