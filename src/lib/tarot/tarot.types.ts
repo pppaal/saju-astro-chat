@@ -204,6 +204,19 @@ export function getCardImagePath(cardId: number, _style: DeckStyle = 'celestial'
   return `/images/tarot/${filename}.webp`
 }
 
+/**
+ * 카드 앞면의 '정지 포스터' — 애니메이션 원본(0.3~2.2MB)의 가운데 프레임 한 장(~20KB).
+ * 카드만 보여 주면 되는 화면(/tarot/cards 의미 페이지)은 이걸 먼저 띄우고, 움직이는
+ * 원본은 방문자가 원할 때만 받는다(FX-06). 생성: scripts/build-tarot-posters.mjs.
+ */
+export function getCardPosterPath(cardId: number): string {
+  const filename = CARD_FILENAMES[cardId]
+  if (!filename) {
+    return '/images/tarot/card-back.webp'
+  }
+  return `/images/tarot/posters/${filename}.webp`
+}
+
 export type Arcana = 'major' | 'minor'
 export type Suit = 'major' | 'wands' | 'cups' | 'swords' | 'pentacles'
 

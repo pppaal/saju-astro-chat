@@ -18,6 +18,8 @@ import {
   neighborCards,
   SUIT_LABELS,
 } from '@/lib/tarot/cardPages'
+import { getCardPosterPath } from '@/lib/tarot/tarot.types'
+import { CardArt } from './CardArt'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -230,21 +232,12 @@ export default async function TarotCardPage({ params }: Props) {
         {/* 영어 페이지엔 한국어 이름(바보·죽음…)을 띄우지 않는다(FX-12). KO 일 때만 영어 원명. */}
         {altName && <p style={{ fontSize: 14, color: '#8a8474', margin: '0 0 24px' }}>{altName}</p>}
 
-        {/* 카드 이미지 — 덱 SSOT 의 webp. 원본 비율 유지, LCP 후보라 eager. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={card.image}
+        {/* 카드 그림 — 정지 포스터 먼저(LCP), 움직이는 원본은 누를 때만(FX-06). */}
+        <CardArt
+          posterSrc={getCardPosterPath(card.id)}
+          animatedSrc={card.image}
           alt={isKo ? `${card.nameKo}(${card.name}) 타로 카드` : `${card.name} tarot card`}
-          width={220}
-          height={378}
-          style={{
-            display: 'block',
-            width: 220,
-            height: 'auto',
-            borderRadius: 12,
-            margin: '0 0 32px',
-            boxShadow: '0 10px 30px rgba(60,50,20,0.18)',
-          }}
+          hint={isKo ? '카드를 누르면 움직여요' : 'Tap the card to see it move'}
         />
 
         <section style={{ marginBottom: 34 }}>

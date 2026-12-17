@@ -55,6 +55,13 @@ describe('EN-only (KO_ENABLED=false) — 한국어 카드 이름 없음', () => 
     expect(text).not.toMatch(HANGUL)
   })
 
+  it('/tarot/cards/the-empress: 2MB 애니메이션 대신 정지 포스터를 먼저 띄운다(FX-06)', async () => {
+    const html = await renderCard('the-empress')
+    expect(html).toContain('src="/images/tarot/posters/03-empress.webp"')
+    expect(html).not.toContain('src="/images/tarot/03-empress.webp"')
+    expect(visibleText(html)).toContain('Tap the card to see it move')
+  })
+
   it.each(['the-fool', 'death', 'the-lovers', 'king-of-pentacles'])(
     '/tarot/cards/%s: 제목 아래 한국어 이름이 없다',
     async (slug) => {

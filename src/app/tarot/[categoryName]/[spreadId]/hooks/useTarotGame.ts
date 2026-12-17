@@ -21,6 +21,7 @@ import {
   type SavedTarotReading,
 } from '@/lib/tarot/tarot-storage'
 import { flattenTarotGuidance } from '@/lib/tarot/tarot-save-request'
+import { preloadDrawnCardImages } from '@/lib/tarot/cardImagePreload'
 import { apiFetch } from '@/lib/api'
 import { tarotLogger } from '@/lib/logger'
 import type { GameState, ReadingResponse, InterpretationResult } from '../types'
@@ -599,6 +600,9 @@ export function useTarotGame(): UseTarotGameReturn {
         const data = await response.json()
         if (!mountedRef.current) return
         setDrawError(null)
+        // 뽑힌 카드 앞면만 지금 받기 시작 — 아래 1초 연출 동안 받아 두어 결과 화면의
+        // 뒤집기 애니메이션이 빈 칸 없이 이어진다(78장 프리페치 대신, FX-06).
+        if (Array.isArray(data?.drawnCards)) preloadDrawnCardImages(data.drawnCards)
         setReadingResult(data)
 
         // Basic interpretation while waiting for AI
