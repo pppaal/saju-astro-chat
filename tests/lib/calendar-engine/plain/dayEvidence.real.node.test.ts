@@ -528,7 +528,7 @@ describeRealEphemeris("'Why this mark' across months and zones (synthetic people
     // Chicago (no birth time), Dec 1 2026: the sentence's Moon–Jupiter contact, not Antares.
     const chi = months.find(([n]) => n.startsWith('Chicago (Mar 12)'))![1]
     const d1 = day(chi, '2026-12-01')
-    expect(d1.line).toMatch(/^Your saju and astrology both bring up ideas and making/)
+    expect(d1.line).toMatch(/^Your saju and astrology both bring up ideas and creative work/)
     expect(d1.ev!.astro!.text).toBe('Moon in step with your birth Jupiter')
     expect(d1.ev!.astroMore).toBe('A sky event that everyone shares also lifted the day.')
     expect(d1.ev!.agree[0]).toMatch(/^Both land on ideas and making\. /)

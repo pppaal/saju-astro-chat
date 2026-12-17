@@ -21,6 +21,7 @@ import {
   type Texture,
 } from '@/lib/calendar-engine/plain/dayCross'
 import type { ExactContact } from '@/lib/calendar-engine/exactContacts'
+import { undateText } from '@/lib/calendar-engine/derivers/datedText'
 import type { LuckRelation } from '@/lib/saju/currentUnse'
 
 const BANNED_EN =
@@ -372,6 +373,56 @@ describe('renderDayCross', () => {
       if (locale !== 'en') continue
       expect(r.line, r.line).not.toMatch(/point(s)? at you\b|at you:|bring(s)? up you\b/)
     }
+  })
+
+  // 실사이트: 오늘이 아닌 날(undateText: today → that day)에 'Your saju brings up ideas and making that day'
+  // 가 'making that day' 로 읽혔다. 'brings up' 뒤 영역 말은 명사구로(ideas and creative work).
+  it("'brings up' reads as a noun phrase on today and on any other day (live: 'making that day')", () => {
+    const flagged = new Set<string>()
+    for (const { r, locale } of renders) {
+      if (locale !== 'en') continue
+      for (const s of [r.line, ...r.why]) {
+        for (const t of [s, undateText(s, false)]) {
+          // 'bring(s) up' 의 목적어(콜론 앞)만 본다 — 콜론 뒤 'making things …' 는 정상 문장.
+          if (/\bbrings? up\b[^:]*\bmaking\b/.test(t)) flagged.add(t)
+        }
+      }
+    }
+    expect([...flagged].slice(0, 5)).toEqual([])
+    const making: DayCross = {
+      case: 'sajuOnly',
+      area: 'making',
+      texture: '+',
+      want: '+',
+      saju: theme('식신', 3, 'making'),
+    }
+    const line = renderDayCross(making, 'en', { timeZone: 'America/New_York' }).line
+    expect(line).toMatch(/^Your saju brings up ideas and creative work today: /)
+    expect(undateText(line, false)).toMatch(
+      /^Your saju brings up ideas and creative work that day: /
+    )
+    for (const c of ['both', 'splitSky', 'skyOnly'] as const) {
+      const x: DayCross =
+        c === 'both'
+          ? { ...making, case: c, sky: sky({ kind: 'house', area: 'making' }, { house: 3 }) }
+          : c === 'splitSky'
+            ? {
+                case: c,
+                area: 'people',
+                texture: '+',
+                want: '+',
+                sky: sky(),
+                other: theme('식신', 3, 'making'),
+              }
+            : { case: c, area: 'making', texture: '+', want: '+', sky: sky({ area: 'making' }) }
+      const out = renderDayCross(x, 'en', { timeZone: 'America/New_York' })
+      for (const t of [out.line, ...out.why].map((v) => undateText(v, false)))
+        expect(t, t).not.toMatch(/ideas and making|making that day/)
+    }
+    // KO 는 그대로(생각과 만들기).
+    expect(renderDayCross(making, 'ko', { timeZone: 'Asia/Seoul' }).line).toContain('생각과 만들기')
+    // 괄호 라벨 · 상담 데이터가 쓰는 AREA_WORD 는 그대로.
+    expect(AREA_WORD.making.en).toBe('ideas and making')
   })
 
   it('names the point actually hit when the contact is opposite an angle (review M4)', () => {

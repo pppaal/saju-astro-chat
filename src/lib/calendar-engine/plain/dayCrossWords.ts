@@ -62,6 +62,16 @@ export const AREA_WORD: Readonly<Record<Area, Pair>> = {
   home: { ko: '집과 가족', en: 'home and family' },
   making: { ko: '생각과 만들기', en: 'ideas and making' },
 }
+/**
+ * 'brings up …' 문장의 목적어 — AREA_WORD 와 같되 making 만 다른 말. 'ideas and making' 은 동사 뒤에서
+ * 'making' 이 동사로 읽혀, 오늘이 아닌 날(undateText: today → that day)에 'Your saju brings up ideas and
+ * making that day' 가 'making that day' 로 읽혔다(실사이트). AREA_WORD 는 괄호 라벨 · 상담 데이터
+ * (monthJudgment)에도 쓰여 그대로 두고, 이 문장들만 명사구로 바꾼다. KO 는 그대로.
+ */
+const AREA_TOPIC: Readonly<Record<Area, Pair>> = {
+  ...AREA_WORD,
+  making: { ko: AREA_WORD.making.ko, en: 'ideas and creative work' },
+}
 /** details 의 짧은 라벨(같은 말, 첫 글자만 대문자). */
 const AREA_LABEL: Readonly<Record<Area, Pair>> = {
   you: { ko: '나', en: 'You' },
@@ -818,7 +828,7 @@ function sheetLine(cross: DayCross, locale: Locale, leadPushPull?: boolean): str
       ? `오늘은 두 차트 모두 조용한 날이에요. 오늘 사주의 주제: ${theme}.`
       : `A quiet day in both charts. Today's saju theme: ${theme}.`
   }
-  const area = AREA_WORD[cross.area][locale]
+  const area = AREA_TOPIC[cross.area][locale]
   const t = tendency(cross, locale, leadPushPull)
   if (locale === 'ko') {
     const tk = cap(t)
@@ -900,7 +910,7 @@ export function renderDayCross(
       `${locale === 'ko' ? '점성에서: ' : 'In astrology: '}${skyPlain(cross.sky, locale, tz, ctx.timeUnknown)}`
     )
   if (cross.case === 'both' && cross.area) {
-    const a = AREA_WORD[cross.area][locale]
+    const a = AREA_TOPIC[cross.area][locale]
     // 겹침의 기준율(열흘에 네 번쯤)은 시트가 아니라 접힘의 'Do they agree?' 에만(cal4 plan §3).
     why.push(locale === 'ko' ? `둘 다 ${a} 이야기를 꺼내요.` : `Both bring up ${a}.`)
   }
@@ -913,7 +923,7 @@ export function renderDayCross(
         : `An astrology contact touches the same area, but it was too small to count: ${skyPlain(o, locale, tz, ctx.timeUnknown)}`
     )
   } else if (o && cross.case === 'splitSaju' && o.side === 'sky') {
-    const a = AREA_WORD[o.area][locale]
+    const a = AREA_TOPIC[o.area][locale]
     why.push(
       locale === 'ko'
         ? `점성은 다른 쪽, ${a} 이야기를 꺼내요: ${skyPlain(o, locale, tz, ctx.timeUnknown)}`
@@ -921,7 +931,7 @@ export function renderDayCross(
     )
   }
   if (o && cross.case === 'splitSky' && o.side === 'saju') {
-    const a = AREA_WORD[o.area][locale]
+    const a = AREA_TOPIC[o.area][locale]
     why.push(
       locale === 'ko'
         ? `사주는 다른 쪽, ${a} 이야기를 꺼내요: ${sajuPlain(o, locale)}`
