@@ -33,7 +33,7 @@
  * 에이전트 예약 순서: 월 합계 → 일 agent(일 상한 검사) → 월 agent(월 상한 검사) → 일 합계.
  * 상한을 넘으면 더한 것을 전부 되돌리고 거절한다. INCRBY 실패(null) = 장부 불가(fail closed).
  *
- * kind 별 월 상한 (agent 외): draft $115 · judge $45 · safety $10 · visual $12 · reply $30 · learn $5.
+ * kind 별 월 상한 (agent 외): draft $115 · judge $45 · safety $15 · visual $12 · reply $30 · learn $5.
  * SOCIAL_KIND_CAP_{DRAFT,JUDGE,SAFETY,VISUAL,REPLY,LEARN}_USD 로 **낮출 수만** 있다. 예약 순서는
  * 월 합계(예산 검사) → 월 kind(상한 검사) → 일 합계. kind 상한을 넘으면 더한 것을 되돌리고
  * 'kind_cap' 으로 거절한다. 한 종류(예: 댓글 폭주)가 월 예산을 혼자 먹지 못하게 한다.
@@ -216,16 +216,17 @@ export function socialAgentMonthlyCapUsd(): number {
 
 /**
  * kind 별 월 상한 기본값 (USD). env 는 이 값보다 낮게만 설정된다. agent 는 별도 env.
- * safety $10 — 짧은 검사 1회(low effort, 실제 ≈ $0.01~0.02): 심사 없이 뽑힌 초안마다, 캐러셀·
+ * safety $15 — 짧은 검사 1회(low effort, 실제 ≈ $0.01~0.02): 심사 없이 뽑힌 초안마다, 캐러셀·
  * 키네틱 릴스 한 세트마다, 에이전트 edit_draft 마다. 보통 달은 비주얼·수정만이라 ≈ $2.5. 한 달
- * 내내 lean(하루 13 슬롯 + 에이전트 추가 6 = 19회)에 에이전트 수정이 많으면 ≈ $10 에 닿는다
- * (시뮬레이션: GROWTH_MONTH "Veto rate"). 상한에 닿으면 검사가 거절되고 초안은 게시되지 않는다
+ * 내내 lean(하루 13 슬롯 + 에이전트 추가 6 = 19회)에 에이전트 수정이 많으면 옛 상한 $10 에 닿아
+ * 월말 며칠이 비었다 → 2026-12-17 $15 로 올렸다 (시뮬레이션: GROWTH_MONTH "Veto rate". 월 $200
+ * 합계 상한은 그대로 — 합계 장부가 따로 지킨다). 상한에 닿으면 검사가 거절되고 초안은 게시되지 않는다
  * (fail closed — 그 실행은 후보 구매를 멈추고, 템플릿 폴백이 켜져 있으면 각도 A 슬롯은 템플릿,
  * generateDrafts). 비주얼은 건너뛰고(이미지 발행), 에이전트 수정은 safety_unavailable 로 거절된다.
  */
 export const SOCIAL_KIND_CAP_DEFAULTS_USD: Readonly<
   Record<Exclude<SocialSpendKind, 'agent'>, number>
-> = { draft: 115, judge: 45, safety: 10, visual: 12, reply: 30, learn: 5 }
+> = { draft: 115, judge: 45, safety: 15, visual: 12, reply: 30, learn: 5 }
 
 const KIND_CAP_ENV: Readonly<Record<Exclude<SocialSpendKind, 'agent'>, string>> = {
   draft: 'SOCIAL_KIND_CAP_DRAFT_USD',

@@ -10,6 +10,9 @@
 // 단일 이미지로 폴백한다(게시 안 된 컨테이너는 무해 — 24시간 뒤 만료). 게시 단계의
 // 5xx·네트워크 예외는 결과 불명(uncertain) — 폴백도 자동 재시도도 하지 않는다.
 //
+// 스토리(publishInstagramStory — stories.ts 전용): media_type=STORIES + image_url → media_publish.
+// 피드 어댑터(publish)와 별개 진입점이라 초안·발행 마커·피드 상한을 건드리지 않는다.
+//
 // 호스트는 graph.instagram.com — Instagram Login 으로 발급한 토큰은
 // graph.facebook.com 에서 동작하지 않는다. 실제 토큰은 발행 시점에
 // Redis(주간 자동 갱신본) 우선으로 읽는다 (igToken.ts).
@@ -204,11 +207,22 @@ type ReelOutcome =
   // fallbackSafe = 게시가 일어나지 않았음이 확실 → 단일 이미지로 다시 게시해도 중복 없음.
   | { ok: false; error: string; fallbackSafe: boolean }
 
-async function publishReel(c: Creds, videoUrl: string, caption: string): Promise<ReelOutcome> {
-  // share_to_feed 로 피드에도 같이 노출.
+async function publishReel(
+  c: Creds,
+  videoUrl: string,
+  caption: string,
+  coverUrl?: string
+): Promise<ReelOutcome> {
+  // share_to_feed 로 피드에도 같이 노출. cover_url = 그리드 타일(ink 커버 JPEG) — 없으면 IG 가 첫 프레임.
   const created = await createContainer(
     c,
-    { media_type: 'REELS', video_url: videoUrl, share_to_feed: 'true', caption },
+    {
+      media_type: 'REELS',
+      video_url: videoUrl,
+      share_to_feed: 'true',
+      caption,
+      ...(coverUrl ? { cover_url: coverUrl } : {}),
+    },
     'container'
   )
   if (!created.ok) return { ok: false, error: created.error, fallbackSafe: true }
@@ -277,6 +291,72 @@ async function publishCarousel(
   }
 }
 
+/**
+ * 스토리 발행 결과. code = 로그·어드민 표시용 짧은 코드(토큰·응답 본문 없음, [a-z0-9_] 만).
+ * uncertain = 게시 단계 5xx·네트워크 예외(실제로 올라갔을 수 있음 → 자동 재시도 금지).
+ */
+export type StoryPublishResult =
+  | { ok: true; id?: string }
+  | { ok: false; code: string; uncertain: boolean }
+
+/**
+ * 실패 문자열(createContainer/publishContainer 가 만든 `label: 400 {body}`)에서 코드만 —
+ * 단계 + HTTP 상태 + Meta 오류 code/subcode. 본문 원문·토큰은 담지 않는다.
+ * 예: container_400_m10_2207050 · publish_not_ready · container_no_id.
+ */
+export function storyErrorCode(phase: 'container' | 'publish', error: string): string {
+  if (/no creation id/.test(error)) return `${phase}_no_id`
+  if (isMediaNotReady(error)) return `${phase}_not_ready`
+  const status = /:\s(\d{3})\b/.exec(error)?.[1]
+  const meta = /"code"\s*:\s*(\d{1,6})/.exec(error)?.[1]
+  const sub = /"error_subcode"\s*:\s*(\d{1,9})/.exec(error)?.[1]
+  return [phase, status ?? 'error', meta ? `m${meta}` : '', sub ?? ''].filter(Boolean).join('_')
+}
+
+/**
+ * IG 스토리 1장 — 2단계: 컨테이너(media_type=STORIES + image_url; JPEG ≤ 8MB, 9:16) → media_publish.
+ * 캡션·스티커는 없다(API 가 스티커를 지원하지 않는다 — 그림에 "link in bio" 가 찍혀 있다). 미준비(9007)는
+ * 피드와 같은 백오프로 재시도. 컨테이너 단계 실패·예외는 게시 안 됨이 확실(재시도 가능), 게시 단계의
+ * 5xx·네트워크 예외는 결과 불명(uncertain).
+ */
+async function publishStory(c: Creds, imageUrl: string): Promise<StoryPublishResult> {
+  let created: ContainerResult
+  try {
+    created = await createContainer(c, { media_type: 'STORIES', image_url: imageUrl }, 'container')
+  } catch {
+    return { ok: false, code: 'container_network', uncertain: false }
+  }
+  if (!created.ok) {
+    return { ok: false, code: storyErrorCode('container', created.error), uncertain: false }
+  }
+  let pub: PublishOutcome
+  try {
+    pub = await publishContainer(c, created.id, PUBLISH_RETRY_DELAYS_MS)
+  } catch {
+    return { ok: false, code: 'publish_network', uncertain: true }
+  }
+  if (!pub.ok) {
+    return {
+      ok: false,
+      code: storyErrorCode('publish', pub.error),
+      uncertain: !pub.definitive,
+    }
+  }
+  logger.info('[publish/instagram] published', { id: pub.id, attempt: pub.attempt, kind: 'story' })
+  return { ok: true, id: pub.id }
+}
+
+/**
+ * 스토리 게시(자동 발행 크론의 스토리 단계 전용 — stories.ts). 피드 어댑터와 같은 토큰·호스트·
+ * 재시도 규칙. 피드 상한(IG_DAILY_HARD_CAP)과 무관하다 — 초안·발행 마커를 건드리지 않는다.
+ */
+export async function publishInstagramStory(imageUrl: string): Promise<StoryPublishResult> {
+  if (!/^https:\/\//.test(imageUrl)) return { ok: false, code: 'bad_image_url', uncertain: false }
+  const c = await creds()
+  if (!c) return { ok: false, code: 'not_configured', uncertain: false }
+  return publishStory(c, imageUrl)
+}
+
 function carouselUrls(input: PublishInput): string[] | null {
   const urls = (input.carouselImageUrls ?? []).filter(
     (u) => typeof u === 'string' && /^https?:\/\//.test(u)
@@ -304,7 +384,7 @@ export const instagramAdapter: PublishAdapter = {
       // 확정 실패(인코딩 ERROR·시간 초과·Meta 거절)면 같은 호출에서 카드 이미지로 폴백 —
       // 같은 릴스가 슬롯마다 다시 실패하며 IG 하루치를 막지 않게.
       if (input.videoUrl) {
-        const reel = await publishReel(c, input.videoUrl, caption)
+        const reel = await publishReel(c, input.videoUrl, caption, input.coverUrl)
         if (reel.ok) return reel.result
         if (!reel.fallbackSafe) return fail(reel.error, true)
         if (!input.imageUrl) return fail(reel.error)

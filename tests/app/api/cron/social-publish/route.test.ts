@@ -49,6 +49,9 @@ vi.mock('@/lib/social/direction', () => ({
 vi.mock('@/lib/social/selfLinkReply', () => ({
   runSelfLinkReply: vi.fn(async () => ({ status: 'disabled' })),
 }))
+vi.mock('@/lib/social/stories', () => ({
+  runIgStories: vi.fn(async () => ({ status: 'no_slot', published: 0, frames: [] })),
+}))
 vi.mock('@/lib/social/schedule', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/social/schedule')>()
   return { ...actual, pickNextPlatformDraft: vi.fn() }
@@ -62,6 +65,7 @@ import { pickNextPlatformDraft } from '@/lib/social/schedule'
 import { isPaused, readForfeit, recordForfeitUnits } from '@/lib/social/pause'
 import { getDirection } from '@/lib/social/direction'
 import { runSelfLinkReply } from '@/lib/social/selfLinkReply'
+import { runIgStories } from '@/lib/social/stories'
 import { getDrafts } from '@/lib/social/draftStore'
 
 const SECRET = 'cron-secret-for-test'
@@ -141,6 +145,7 @@ describe('/api/cron/social-publish', () => {
     vi.mocked(recordForfeitUnits).mockImplementation(async (_p, _d, units) => units.length)
     vi.mocked(getDirection).mockResolvedValue(null)
     vi.mocked(runSelfLinkReply).mockResolvedValue({ status: 'disabled' })
+    vi.mocked(runIgStories).mockResolvedValue({ status: 'no_slot', published: 0, frames: [] })
     wireDefaultPublishing()
   })
   afterEach(() => {
@@ -584,6 +589,86 @@ describe('/api/cron/social-publish', () => {
       const res = await GET(req(`Bearer ${SECRET}`))
       expect(res.status).toBe(500)
       expect(runSelfLinkReply).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('IG stories (own slots, after the feed batches)', () => {
+    it('runs after the feed batches with the ET date and a deadline; result in the body', async () => {
+      vi.setSystemTime(new Date('2026-12-09T13:05:00Z'))
+      vi.mocked(runIgStories).mockImplementation(async (opts) => {
+        // 피드 배치가 끝난 뒤에 불린다.
+        expect(h.order.length).toBeGreaterThan(0)
+        expect(opts.date).toBe('2026-12-09')
+        expect(opts.now.toISOString()).toBe('2026-12-09T13:05:00.000Z')
+        expect(opts.deadlineMs).toBeGreaterThan(Date.now())
+        return {
+          status: 'ran',
+          published: 1,
+          frames: [{ frame: 'morning', result: 'published', id: 'S1' }],
+        }
+      })
+      const res = await GET(req(`Bearer ${SECRET}`))
+      expect(res.status).toBe(200)
+      const body = await res.json()
+      expect(runIgStories).toHaveBeenCalledTimes(1)
+      expect(body.stories).toEqual({
+        status: 'ran',
+        published: 1,
+        frames: [{ frame: 'morning', result: 'published', id: 'S1' }],
+      })
+      // 스토리는 피드 게시 수에 들어가지 않는다.
+      expect(body.published).toBe(h.order.length)
+    })
+
+    it('03:05 UTC passes the previous ET date (evening tarot slot)', async () => {
+      vi.setSystemTime(new Date('2026-12-10T03:05:00Z'))
+      await GET(req(`Bearer ${SECRET}`))
+      expect(vi.mocked(runIgStories).mock.calls[0][0].date).toBe('2026-12-09')
+    })
+
+    it('Threads-only setup ⇒ never runs', async () => {
+      vi.setSystemTime(new Date('2026-12-09T13:05:00Z'))
+      vi.mocked(configuredPlatforms).mockReturnValue(['threads'])
+      const body = await (await GET(req(`Bearer ${SECRET}`))).json()
+      expect(runIgStories).not.toHaveBeenCalled()
+      expect(body.stories).toBeUndefined()
+    })
+
+    it('auto publish off or run locked ⇒ never runs', async () => {
+      vi.mocked(autoPublishLocales).mockReturnValue([])
+      await GET(req(`Bearer ${SECRET}`))
+      vi.mocked(autoPublishLocales).mockReturnValue(['en'])
+      vi.mocked(cacheSetNx).mockResolvedValueOnce(false)
+      await GET(req(`Bearer ${SECRET}`))
+      expect(runIgStories).not.toHaveBeenCalled()
+    })
+
+    it('a failed story does not change the feed result or status code', async () => {
+      vi.setSystemTime(new Date('2026-12-09T19:05:00Z'))
+      const baseline = await (await GET(req(`Bearer ${SECRET}`))).json()
+      h.drafts = Array.from({ length: 12 }, (_, i) => mk(`d${i + 1}`))
+      h.order = []
+      vi.mocked(runIgStories).mockResolvedValue({
+        status: 'ran',
+        published: 0,
+        frames: [{ frame: 'newpost', result: 'failed', code: 'container_400_m10' }],
+      })
+      const res = await GET(req(`Bearer ${SECRET}`))
+      expect(res.status).toBe(200)
+      const body = await res.json()
+      expect(body.success).toBe(true)
+      expect(body.published).toBe(baseline.published)
+      expect(body.outcomes).toEqual(baseline.outcomes)
+    })
+
+    it('feed all-throwing ⇒ still 500, stories still get their slot', async () => {
+      vi.setSystemTime(new Date('2026-12-09T19:05:00Z'))
+      vi.mocked(publishAndRecord).mockRejectedValue(new Error('boom'))
+      const res = await GET(req(`Bearer ${SECRET}`))
+      expect(res.status).toBe(500)
+      expect(runIgStories).toHaveBeenCalledTimes(1)
+      expect((await res.json()).stories).toEqual({ status: 'no_slot', published: 0, frames: [] })
+      expect(cacheDel).toHaveBeenCalledWith(RUN_LOCK)
     })
   })
 

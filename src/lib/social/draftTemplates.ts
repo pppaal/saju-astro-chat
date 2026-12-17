@@ -9,6 +9,8 @@
 
 import { randomUUID } from 'crypto'
 import { socialCardImageUrl } from './cardImageUrl'
+import { oneAnimalTitle } from './cardDesign/ink/params'
+import { draftCardFields } from './inkArt'
 import type { DraftCandidate } from './draftJudge'
 import type { Subject } from './generateDrafts'
 import type { SocialCategory, SocialPostDraft, SocialVariant } from './types'
@@ -74,7 +76,9 @@ export function buildTemplateCopy(
   subject: Pick<Subject, 'nameEn' | 'keywordsEn' | 'tagsEn'>,
   ctaUrl: string
 ): DraftCandidate {
-  const hook = templateHook(subject.nameEn)
+  // 후크는 카드·릴스 커버·스토리 이미지에 찍힌다 — 띠운세는 주의 띠를 뺀 한 마리만
+  // ("Snake rising · Goat caution" 이 한 장에 두 띠 = 궁합처럼 읽힌다, 카드 제목과 같은 규칙).
+  const hook = templateHook(oneAnimalTitle(subject.nameEn, category))
   const kws = subject.keywordsEn
     .slice(0, 2)
     .map((k) => k.trim())
@@ -132,6 +136,13 @@ export function buildTemplateDraft(input: {
       script: copy.youtube.script,
     },
   ]
+  // ink 카드 필드(그림·일주·날짜 라벨·첫 종이) — LLM 초안과 같은 규칙(inkArt.ts).
+  const card = draftCardFields({
+    category,
+    date,
+    cardName: subject.nameEn,
+    isReversed: subject.isReversed ?? false,
+  })
   return {
     id: randomUUID(),
     date,
@@ -142,13 +153,15 @@ export function buildTemplateDraft(input: {
       subject.image ||
       socialCardImageUrl({
         category,
-        title: subject.nameEn,
-        hook: copy.hook || subject.nameEn,
+        title: card.title,
+        hook: copy.hook || card.title,
         locale: 'en',
         glyph: subject.glyph,
         bg: input.bg,
+        ink: card.ink,
       }),
     isReversed: subject.isReversed ?? false,
+    tone: card.tone,
     hook: copy.hook,
     variants,
     status: 'pending',

@@ -28,6 +28,9 @@ const h = vi.hoisted(() => ({
   }>,
   realLlm: null as null | typeof import('@/lib/social/llm'),
   realSpend: null as null | typeof import('@/lib/social/spend'),
+  // edit_draft 의 안전 검사(kind safety) — 'deadline' 이면 남은 시간이 모자라 시작하지 않은 것.
+  safety: 'pass' as 'pass' | 'deadline',
+  safetyCalls: 0,
 }))
 
 vi.mock('@/lib/cache/redis-cache', async () => {
@@ -48,7 +51,22 @@ vi.mock('@/lib/social/replies', () => ({
 vi.mock('@/lib/social/llm', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/social/llm')>()
   h.realLlm = actual
-  return { ...actual, callSocialAgentModel: vi.fn() }
+  return {
+    ...actual,
+    callSocialAgentModel: vi.fn(),
+    callSocialClaudeJson: vi.fn(async (req: { kind: string }, parse: (raw: unknown) => unknown) => {
+      if (req.kind !== 'safety') return { ok: false, reason: 'error', usd: 0, mode: 'full' }
+      h.safetyCalls += 1
+      if (h.safety === 'deadline') {
+        return { ok: false, reason: 'error', usd: 0, mode: 'full', detail: 'deadline' }
+      }
+      const data = parse({
+        instagram: { ok: true, reason: '' },
+        threads: { ok: true, reason: '' },
+      })
+      return { ok: true, data, usd: 0.01, model: 'm', mode: 'full' }
+    }),
+  }
 })
 vi.mock('@/lib/social/spend', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/social/spend')>()
@@ -92,6 +110,7 @@ import { getDirection, DIRECTION_KEY } from '@/lib/social/direction'
 import { isPaused } from '@/lib/social/pause'
 import { draftHumanComments } from '@/lib/social/agent/ownerDrafts'
 import {
+  EDIT_MIN_WINDOW_MS,
   HELPER_MIN_WINDOW_MS,
   beginContinueTurn,
   beginMessageTurn,
@@ -252,6 +271,8 @@ beforeEach(async () => {
   resetFakeRedis(R())
   vi.clearAllMocks()
   h.flagged = []
+  h.safety = 'pass'
+  h.safetyCalls = 0
   requests = []
   queue = []
   process.env = { ...originalEnv, ANTHROPIC_API_KEY: 'test-key' }
@@ -668,6 +689,77 @@ describe('(h) deadline', () => {
     expect(draftHumanComments).not.toHaveBeenCalled()
     const saved = await reload(conv)
     expect(saved.toolRun).toMatchObject({ state: 'not_started', ids: ['tu_h'] })
+  })
+
+  const editTh = (id: string) =>
+    toolUse(id, 'edit_draft', {
+      date: null,
+      draft_id: 'd1',
+      hook: null,
+      threads_caption: `${SUBJECT.nameEn} and a calmer line for today.`,
+      threads_hashtags: null,
+      instagram_caption: null,
+      instagram_hashtags: null,
+      reason: 'asked',
+    })
+  const d1Threads = async () =>
+    (await import('@/lib/social/draftStore'))
+      .getDrafts(DATE)
+      .then((ds) => ds.find((d) => d.id === 'd1')!.variants.find((v) => v.platform === 'threads')!)
+
+  it('edit_draft with too little time left for its safety call is deferred before it runs', async () => {
+    queue.push(ok([thinking(1), editTh('tu_e')], 'tool_use'))
+    const conv = await newConv()
+    const first = await turn(conv, '쓰레드 문구 고쳐줘', {
+      deadlineMs: Date.now() + EDIT_MIN_WINDOW_MS - 10_000,
+    })
+    expect(first.status).toBe('deadline')
+    expect(h.safetyCalls).toBe(0)
+    const saved = await reload(conv)
+    expect(saved.toolRun).toMatchObject({ state: 'not_started', ids: ['tu_e'] })
+  })
+
+  it('a safety call refused mid-run for lack of time defers edit_draft (not safety_unavailable); continue replays it after the earlier results', async () => {
+    h.safety = 'deadline'
+    queue.push(ok([thinking(1), toolUse('tu_p', 'get_playbook', {}), editTh('tu_e')], 'tool_use'))
+    const conv = await newConv()
+    const first = await turn(conv, '플레이북 보고 쓰레드 문구 고쳐줘')
+    expect(first.status).toBe('deadline')
+    expect(first.events.find((e) => e.event === 'deadline')?.data).toMatchObject({
+      canContinue: true,
+      pendingTools: 1,
+    })
+    // edit_draft 결과는 남기지 않았다 — get_playbook 결과만 있다.
+    expect(
+      first.events.filter((e) => e.event === 'tool_result').map((e) => e.data.toolUseId)
+    ).toEqual(['tu_p'])
+    expect(h.safetyCalls).toBe(1)
+    expect((await d1Threads()).caption).toBe(`${SUBJECT.nameEn} pull.`)
+    const saved = await reload(conv)
+    expect(saved.toolRun).toMatchObject({ state: 'not_started', ids: ['tu_p', 'tu_e'] })
+    expect((saved.staged ?? []).map((b) => (b as { tool_use_id?: string }).tool_use_id)).toEqual([
+      'tu_p',
+    ])
+
+    h.safety = 'pass'
+    expect(await beginContinueTurn(saved, NOW)).toEqual({ ok: true })
+    queue.push(endTurn('고쳤어요.'))
+    const status = await runAgentTurn(
+      saved,
+      {
+        actor: ACTOR,
+        deadlineMs: Date.now() + 250_000,
+        emit: () => undefined,
+        now: () => NOW,
+      },
+      'continue'
+    )
+    expect(status).toBe('complete')
+    expect(h.safetyCalls).toBe(2)
+    expect((await d1Threads()).caption).toBe(`${SUBJECT.nameEn} and a calmer line for today.`)
+    const results = blocksOf(lastUser(requests[1]))
+    expect(results.map((b) => b.tool_use_id)).toEqual(['tu_p', 'tu_e'])
+    expect(results[1].is_error).toBeFalsy()
   })
 
   it('continue with nothing to continue → 409 nothing_to_continue', async () => {

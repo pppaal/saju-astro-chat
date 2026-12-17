@@ -96,6 +96,84 @@ export const PLATFORM_SLOT_HOURS_UTC: Record<AutoPublishPlatform, readonly numbe
 /** 한 번의 크론 실행에서 플랫폼당 최대 게시 수 — 따라잡기도 한 번에 몰리지 않게. */
 export const MAX_PUBLISH_PER_RUN = 3
 
+/* ===================== Instagram 스토리 (피드와 별개) ===================== */
+
+/**
+ * 스토리 프레임 — 아침 일진(morning) · 오늘 새 피드 글 알림(newpost) · 저녁 타로(tarot, 어떤 날만).
+ * 스토리는 피드 상한(IG_DAILY_HARD_CAP)에 **들어가지 않는다** — 초안·발행 마커를 쓰지 않고, 피드 몫
+ * (duePublishCount·publishedPlatformCount)도 스토리를 세지 않는다. 발행은 stories.ts.
+ */
+export type IgStoryFrame = 'morning' | 'newpost' | 'tarot'
+export const IG_STORY_FRAMES: readonly IgStoryFrame[] = ['morning', 'newpost', 'tarot']
+
+/**
+ * 스토리 슬롯 — 발행 크론 시각(PUBLISH_SLOT_HOURS_UTC) 중 [first, last]. first 에 올리고, 놓치거나
+ * 실패하면 last 까지의 크론이 따라잡는다. 크론 항목은 늘리지 않는다(vercel.json 그대로).
+ *   morning 13–17 UTC ≈ 8am–noon EST (9am–1pm EDT)
+ *   newpost 19–23 UTC ≈ 2–6pm EST — IG 피드 순서(릴스 15 → 캐러셀 19 → 단일 23)상 그날 캐러셀이 나간 뒤
+ *   tarot   01–03 UTC ≈ 8–10pm EST (같은 ET 하루의 저녁)
+ */
+export const IG_STORY_SLOT_HOURS_UTC: Record<IgStoryFrame, { first: number; last: number }> = {
+  morning: { first: 13, last: 17 },
+  newpost: { first: 19, last: 23 },
+  tarot: { first: 1, last: 3 },
+}
+
+/** 스토리 하루 상한 — 기본 2(아침·새 글), 타로 저녁이 있는 날 3. 이보다 큰 env 는 3. */
+export const IG_STORIES_HARD_CAP = 3
+export const DEFAULT_IG_STORIES_PER_DAY = 2
+
+/** SOCIAL_IG_STORIES=off|false|0 이면 스토리 단계 전체를 끈다(킬스위치). 기본 켜짐. */
+export function igStoriesEnabled(): boolean {
+  const v = (process.env.SOCIAL_IG_STORIES || '').trim().toLowerCase()
+  return !(v === 'off' || v === 'false' || v === '0')
+}
+
+/** SOCIAL_IG_STORIES_PER_DAY — 0~3 (기본 2). 0 = 스토리 없음. 숫자가 아니면 기본값. */
+export function igStoriesPerDay(): number {
+  const raw = parseInt((process.env.SOCIAL_IG_STORIES_PER_DAY || '').trim(), 10)
+  if (!Number.isFinite(raw) || raw < 0) return DEFAULT_IG_STORIES_PER_DAY
+  return Math.min(raw, IG_STORIES_HARD_CAP)
+}
+
+/** 저녁 타로 프레임이 있는 날 — JDN 짝수(이틀에 한 번, 결정론). */
+export function storyTarotDay(date: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false
+  const [y, m, d] = date.split('-').map(Number)
+  return computeDayPillarIndices(y, m, d).jdn % 2 === 0
+}
+
+/**
+ * 그날 계획된 스토리 프레임(순서대로). perDay 1 = 아침만, 2(기본) = 아침 + 새 글 + 타로 날엔 저녁 타로,
+ * 3 = 매일 세 장. 언제나 IG_STORIES_HARD_CAP(3) 이하.
+ */
+export function storyFramesForDate(
+  date: string,
+  perDay: number = igStoriesPerDay()
+): IgStoryFrame[] {
+  const n = Math.max(0, Math.min(IG_STORIES_HARD_CAP, Math.floor(perDay) || 0))
+  const base: IgStoryFrame[] = (['morning', 'newpost'] as const).slice(0, Math.min(n, 2))
+  const tarot = n >= 3 || (n === 2 && storyTarotDay(date))
+  return (tarot ? [...base, 'tarot' as const] : base).slice(0, IG_STORIES_HARD_CAP)
+}
+
+/**
+ * 지금이 그 프레임 슬롯의 어디인가 — 'before'(아직) · 'open'(올릴 수 있음) · 'last'(마지막 따라잡기
+ * 실행) · 'after'(지남). 소셜 하루(ET) 안의 시 순서로 비교한다(01·03 UTC 는 그 ET 하루의 저녁).
+ */
+export function storySlotPhase(
+  frame: IgStoryFrame,
+  now: Date
+): 'before' | 'open' | 'last' | 'after' {
+  const { first, last } = IG_STORY_SLOT_HOURS_UTC[frame]
+  const ord = socialDayHourOrdinal(now.getUTCHours())
+  const a = socialDayHourOrdinal(first)
+  const b = socialDayHourOrdinal(last)
+  if (ord < a) return 'before'
+  if (ord > b) return 'after'
+  return ord === b ? 'last' : 'open'
+}
+
 /**
  * `now` 시점까지 이 플랫폼에 나가 있어야 할 게시 수(따라잡기 포함).
  * slotsPassed = 소셜 하루 안에서 지금 시각 이하인 슬롯 수,
@@ -184,9 +262,16 @@ export function draftVisualKind(d: SocialPostDraft): 'reel' | 'carousel' | null 
  */
 export function bannedCopyHits(draft: SocialPostDraft, platform: SocialPlatform): string[] {
   const caption = draft.variants.find((v) => v.platform === platform)?.caption ?? ''
-  const text = [draft.hook ?? '', caption].join('\n')
+  const hook = draft.hook ?? ''
+  const text = [hook, caption].join('\n')
   const onHoliday = typeof draft.date === 'string' && holidayNameEn(draft.date) !== null
-  return [...bannedHits(text), ...copySafetyHits(text, { onHoliday }).map((n) => `unsafe:${n}`)]
+  // 후크는 이미지에 한 줄로 그려진다 — 그 꼴(field)도 본다.
+  const banned = new Set([...bannedHits(text), ...bannedHits(hook, { field: true })])
+  const unsafe = new Set([
+    ...copySafetyHits(text, { onHoliday }),
+    ...copySafetyHits(hook, { onHoliday, field: true }),
+  ])
+  return [...banned, ...[...unsafe].map((n) => `unsafe:${n}`)]
 }
 
 /**

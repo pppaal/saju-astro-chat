@@ -12,6 +12,8 @@ export interface PublishInput {
   imageUrl?: string
   /** 릴스 MP4 공개 URL — 있으면 IG 는 이미지 대신 REELS 로 발행. */
   videoUrl?: string
+  /** 릴스 커버 절대 JPEG URL(카드 라우트 s=cover, 1080x1920) — IG REELS 컨테이너의 cover_url. */
+  coverUrl?: string
   /** Shorts 대본(YouTube — 자동발행 미지원). */
   script?: string
   /**

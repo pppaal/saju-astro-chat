@@ -224,6 +224,7 @@ export type DraftPatch = Partial<
     | 'cardImage'
     | 'vetoed'
     | 'visualVetoed'
+    | 'tone'
   >
 >
 

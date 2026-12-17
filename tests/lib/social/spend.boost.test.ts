@@ -41,6 +41,7 @@ vi.mock('@/lib/logger', () => ({
 }))
 
 import {
+  SOCIAL_BUDGET_CAP_USD,
   SOCIAL_KIND_CAP_DEFAULTS_USD,
   SOCIAL_SPEND_KINDS,
   BOOST_RUN_RESERVATION_USD,
@@ -102,11 +103,11 @@ function seed(opts: {
 }
 
 describe('per-kind monthly sub-caps', () => {
-  it('every kind has a cap; defaults draft 115 · judge 45 · safety 10 · visual 12 · reply 30 · learn 5 · agent 50', () => {
+  it('every kind has a cap; defaults draft 115 · judge 45 · safety 15 · visual 12 · reply 30 · learn 5 · agent 50', () => {
     expect(SOCIAL_KIND_CAP_DEFAULTS_USD).toEqual({
       draft: 115,
       judge: 45,
-      safety: 10,
+      safety: 15,
       visual: 12,
       reply: 30,
       learn: 5,
@@ -114,9 +115,21 @@ describe('per-kind monthly sub-caps', () => {
     for (const k of SOCIAL_SPEND_KINDS) expect(socialKindCapUsd(k)).toBeGreaterThan(0)
     expect(socialKindCapUsd('agent')).toBe(50)
     // 합이 월 예산 $200 을 크게 넘지 않는다 — 한 종류가 예산을 혼자 먹지 못한다.
-    // (안전 검사 $10 을 더해 217. 월 $200 상한은 합계 장부가 따로 지킨다.)
+    // (안전 검사 $15 를 더해 222. 월 $200 상한은 합계 장부가 따로 지킨다 — 아래 테스트.)
     const nonAgent = Object.values(SOCIAL_KIND_CAP_DEFAULTS_USD).reduce((a, b) => a + b, 0)
-    expect(nonAgent).toBeLessThanOrEqual(217)
+    expect(nonAgent).toBe(222)
+    // 안전 검사 상한을 올려도 월 예산은 그대로 $200.
+    expect(SOCIAL_BUDGET_CAP_USD).toBe(200)
+  })
+
+  it('safety cap: default $15; the env can lower it but never raise it past $15', () => {
+    expect(socialKindCapUsd('safety')).toBe(15)
+    process.env.SOCIAL_KIND_CAP_SAFETY_USD = '20'
+    expect(socialKindCapUsd('safety')).toBe(15)
+    process.env.SOCIAL_KIND_CAP_SAFETY_USD = '10'
+    expect(socialKindCapUsd('safety')).toBe(10)
+    process.env.SOCIAL_KIND_CAP_SAFETY_USD = '0'
+    expect(socialKindCapUsd('safety')).toBe(0)
   })
 
   it('env can only lower a cap (higher values clamp to the default; junk = default)', () => {
@@ -193,7 +206,7 @@ describe('per-kind monthly sub-caps', () => {
     expect(b.kindCaps).toEqual({
       draft: 115,
       judge: 45,
-      safety: 10,
+      safety: 15,
       visual: 12,
       reply: 30,
       learn: 5,
@@ -330,7 +343,7 @@ describe('boost governor — stages at a pinned now', () => {
       mode: 'full',
       todaySpentUsd: 2,
       paceUsd: PACE,
-      byKind: { draft: 6, judge: 3, reply: 1, learn: 0, visual: 0, agent: 0 },
+      byKind: { draft: 6, judge: 3, safety: 0, reply: 1, learn: 0, visual: 0, agent: 0 },
       ledger: 'redis',
       reason: 'ok',
       agent: {
@@ -359,9 +372,17 @@ describe('kind headroom — the governor watches draft/judge/reply against their
     mode: 'full',
     todaySpentUsd: 0,
     paceUsd: PACE,
-    byKind: { draft: 0, judge: 0, reply: 0, learn: 0, visual: 0, agent: 0, ...byKind },
+    byKind: { draft: 0, judge: 0, safety: 0, reply: 0, learn: 0, visual: 0, agent: 0, ...byKind },
     ledger: 'redis',
     reason: 'ok',
+    agent: {
+      todayUsd: 0,
+      dailyCapUsd: 5,
+      monthUsd: 0,
+      monthlyCapUsd: 50,
+      allowed: true,
+      reason: 'ok',
+    },
   })
 
   it('ok at or under cap × d/D; tight above it; low when what is left will not cover a 1-candidate month end', () => {

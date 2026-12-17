@@ -23,6 +23,7 @@ import { STEMS, BRANCHES, FIVE_ELEMENT_RELATIONS } from '@/lib/saju/constants'
 import { computeAllZodiacDaily } from '@/lib/fortune/zodiacDaily'
 import { siteBaseUrl } from '@/lib/tarot/shareLink'
 import { socialCardImageUrl } from './cardImageUrl'
+import { draftCardFields } from './inkArt'
 import { ensureDailyBackgrounds } from './aiImage'
 import { logger } from '@/lib/logger'
 import { socialDayKey } from './dayKey'
@@ -49,6 +50,12 @@ import {
 import type { SocialClaudeTier } from './llm'
 import { getPlaybook, renderPlaybookBlock } from './learn'
 import { getDirection, renderDirectionBlock, validateDirectionText } from './direction'
+import {
+  ELEMENT_TIMING_EN,
+  ELEMENT_TIMING_HOLIDAY_EN,
+  ELEMENT_TIMING_HOLIDAY_KO,
+  ELEMENT_TIMING_KO,
+} from './elementTiming'
 import { holidayBriefLineEn, holidayJudgeLineEn, holidayNameEn } from './holidays'
 import { activeSeries, animalNameEn, animalTagEn, seriesTopic, socialSeriesEnabled } from './series'
 import {
@@ -469,26 +476,8 @@ function compatibilitySubject(date: string, plan?: TopicPlan | null): Subject {
 // 캘린더 — 실제 일진 오행(엔진 계산)을 "오늘의 타이밍"으로 푼다. 사주
 // 카테고리와 같은 60갑자 소스지만, 각도가 다르다: 사주=기운 해설,
 // 캘린더=행동 타이밍("오늘 뭘 하기 좋은 날인가"). 앵글 12개 × 오행 5 = 매일 조합이 달라짐.
-const ELEMENT_TIMING_KO: Record<string, string> = {
-  목: '시작·기획·새 대화에 유리한',
-  화: '발표·홍보·밀어붙이기에 유리한',
-  토: '정리·계약 검토·기반 다지기에 유리한',
-  금: '결단·마무리·끊어내기에 유리한',
-  수: '조사·공부·소통 준비에 유리한',
-}
-// 같은 판정의 영어판(키도 같은 한글 오행) — 영어 브리프에 엔진 타이밍을 그대로 싣는다.
-// (예전엔 영어 브리프에 "Earth day energy" 뿐이라 모델이 토(土)일을 "새 일 시작하기 좋은 날"로 썼다.)
-export const ELEMENT_TIMING_EN: Record<string, string> = {
-  목: 'starting, planning, new conversations',
-  화: 'presenting, promoting, pushing forward',
-  토: 'organizing, reviewing contracts, laying groundwork',
-  금: 'deciding, wrapping up, cutting ties',
-  수: 'research, study, prepping conversations',
-}
-// 공휴일엔 금(金)일의 "끊어내기"를 뺀다 — 브리프의 공휴일 메모("이별·정리는 쓰지 말 것")와
-// 어긋나 "New Year's Day is for cutting ties" 같은 글이 나왔다.
-const ELEMENT_TIMING_HOLIDAY_KO: Record<string, string> = { 금: '결단·마무리에 유리한' }
-export const ELEMENT_TIMING_HOLIDAY_EN: Record<string, string> = { 금: 'deciding and finishing' }
+// 오행별 타이밍 표(ko/en 짝)는 elementTiming.ts — 스토리 아침 프레임(stories.ts)도 같은 판정을 쓴다.
+export { ELEMENT_TIMING_EN, ELEMENT_TIMING_HOLIDAY_EN }
 // 각도 = 오늘에게 던지는 *질문*(ko 제목은 끝에 '?' 를 붙이고, en 은 질문형으로 적는다).
 // 답은 엔진 타이밍(ELEMENT_TIMING_*)이 한다 — 카드 부제가 "Earth-Horse day: starting
 // something new" 처럼 권유로 읽혀 토(土)일 판정(정리·기반 다지기)과 어긋나던 것을 막는다.
@@ -590,7 +579,7 @@ const CATEGORY_ANGLE_KO: Record<SocialCategory, string> = {
   calendar:
     '"오늘은 이걸 하기 좋은 날 / 이건 미루는 게 나은 날"을 딱 하나 짚어 스크린샷하고 싶게 만들어라. 오늘·이번 주 바로 쓸 행동 1개. "오늘 이거 하려던 사람 잠깐!" 같은 가벼운 타이밍 알림 톤(겁주지 말 것). 각도의 질문엔 엔진 타이밍으로 답하라 — 답이 "시작하는 날이 아니라 기반 다지는 날"이어도.',
   zodiac:
-    '오늘 가장 잘 풀리는 띠 하나와 조심할 띠 하나를 콕 집어라 — 독자가 자기 띠부터 찾게. "말띠 오늘 미뤄둔 부탁 꺼내기 좋은 날" 처럼 행동 1개로 구체화. 단정 대신 흐름 표현, 겁주지 말 것. 나머지 띠는 링크에서 확인하게 궁금증만 남겨라.',
+    '오늘 가장 잘 풀리는 띠 하나와 조심할 띠 하나를 콕 집어라 — 독자가 자기 띠부터 찾게. "말띠 오늘 미뤄둔 부탁 꺼내기 좋은 날" 처럼 행동 1개로 구체화. 후크는 이미지에 찍히므로 가장 잘 풀리는 띠 하나만 — 조심할 띠는 캡션에만. 단정 대신 흐름 표현, 겁주지 말 것. 나머지 띠는 링크에서 확인하게 궁금증만 남겨라.',
 }
 
 const CATEGORY_ANGLE_EN: Record<SocialCategory, string> = {
@@ -604,7 +593,7 @@ const CATEGORY_ANGLE_EN: Record<SocialCategory, string> = {
   calendar:
     'Pin one thing that is "a good day to do X / better to hold off on Y" so it is screenshot-worthy. One action for today or this week. A light timing-alert tone ("about to do this today? hold on —"), never scary. Answer the angle question with the engine\'s timing, even when the answer is "not a launch day — do the groundwork". Never call the stem-branch relation a clash unless it says controlling.',
   zodiac:
-    'Call out today\'s luckiest zodiac animal and the one that should take care — make readers hunt for their own sign. Anchor each with ONE concrete action ("born in a Horse year? today\'s the day to ask that favor"). Flow language, never doom; leave the other signs as a curiosity gap for the link. ' +
+    'Call out today\'s luckiest zodiac animal and the one that should take care — make readers hunt for their own sign. Anchor each with ONE concrete action ("born in a Horse year? today\'s the day to ask that favor"). The hook is printed on the image, so it names ONLY the luckiest animal; the take-care animal goes in the captions. Flow language, never doom; leave the other signs as a curiosity gap for the link. ' +
     ZODIAC_DAY_NAMING_EN,
 }
 
@@ -1048,25 +1037,35 @@ export function composeDraft(input: {
   const vetoed: NonNullable<SocialPostDraft['vetoed']> = {}
   if (!input.igWinner) vetoed.instagram = input.veto?.instagram ?? 'judge_veto'
   if (!input.threadsWinner) vetoed.threads = input.veto?.threads ?? 'judge_veto'
+  // ink 카드: 그림·일주·주간 띠·날짜 라벨·첫 종이 — 엔진 사실만(inkArt.ts). 띠운세 제목은 한 마리만.
+  const card = draftCardFields({
+    category,
+    date: input.date,
+    cardName: subject.nameEn,
+    isReversed: subject.isReversed ?? false,
+    ...(input.series ? { series: input.series, seriesSlug: input.seriesSlug ?? 'all' } : {}),
+  })
   return {
     id: randomUUID(),
     date: input.date,
     locale: 'en',
     category,
     cardName: subject.nameEn,
-    // 타로는 카드 아트를 그대로, 나머지 버티컬은 후크를 박은 브랜디드 카드를
-    // 서버사이드 생성해 싣는다 → 전 발행 비주얼화 + Instagram(이미지 필수) 오픈.
+    // 타로는 카드 아트를 그대로(발행 직전 ink 카드로 바뀐다 — publishableCardImage), 나머지 버티컬은
+    // 후크를 박은 브랜디드 카드를 서버사이드 생성해 싣는다 → 전 발행 비주얼화 + Instagram(이미지 필수) 오픈.
     cardImage:
       subject.image ||
       socialCardImageUrl({
         category,
-        title: subject.nameEn,
-        hook: hook || subject.nameEn,
+        title: card.title,
+        hook: hook || card.title,
         locale: 'en',
         glyph: subject.glyph,
         bg: input.bg,
+        ink: card.ink,
       }),
     isReversed: subject.isReversed ?? false,
+    tone: card.tone,
     hook,
     variants: toVariants(input.igWinner, input.threadsWinner),
     status: 'pending',
@@ -1367,6 +1366,13 @@ export async function fillDailyDrafts(
     const dayNote = holidayBriefLineEn(date)
     const judgeDayNote = holidayJudgeLineEn(date)
     let llmStopped = !llmAllowed
+    /**
+     * full 모드에서 안전 검사가 예산·상한·모드·키로 막혔다. 심사가 도는 슬롯은 안전 검사가 필요
+     * 없으니 계속 사고, 심사 없이 뽑힐 슬롯(후보 1 · 실행 중 lean)만 후보를 사지 않고 건너뛴다.
+     * lean · 심사 없음(kind low) · 후보 1 설정이면 모든 슬롯이 검사를 거쳐야 하니 llmStopped 로
+     * 멈춘다 (아래 r.safetyStop).
+     */
+    let safetyStopped = false
     const queue = [...work]
 
     const runSlot = async (slot: DraftSlot): Promise<void> => {
@@ -1387,8 +1393,20 @@ export async function fillDailyDrafts(
       let draft: SocialPostDraft | null = null
       // 안전 검사가 예산·모드·키로 막혀 글을 버렸다 — LLM 을 못 쓸 때처럼 템플릿 폴백 대상.
       let safetyStop = false
+      let n = candidatesFor(slot, slotMode)
+      // 심사가 도는 슬롯인가 — 아니면 첫 유효 후보가 안전 검사를 지나야 한다.
+      const judgeSlot = judgeAllowed && slotMode === 'full' && n > 1
+      if (!llmStopped && safetyStopped && !judgeSlot) {
+        // 그 검사가 이 실행에서 이미 막혔다 — 후보를 사도 버려질 뿐. 템플릿 폴백(켜져 있으면
+        // 각도 A)만 아래에서 시도하고, 빈 슬롯은 다음 실행이 채운다.
+        safetyStop = true
+        logger.info('[social/generate] unjudged slot skipped — safety check blocked this run', {
+          date,
+          slot: slot.key,
+        })
+      }
 
-      if (!llmStopped) {
+      if (!llmStopped && !safetyStop) {
         const format: SocialFormat = topic
           ? 'classic'
           : formatFor(slot.category, slot.angle, date, plan)
@@ -1398,7 +1416,6 @@ export async function fillDailyDrafts(
           category: slot.category,
           series: Boolean(slot.series),
         })
-        let n = candidatesFor(slot, slotMode)
         let slotBoost = boostOn && slotMode === 'full' && n > 1
         if (slotBoost && callDeadlineMs - Date.now() < BOOST_SLOT_MIN_WINDOW_MS) {
           if (opts.allowDefer) {
@@ -1433,7 +1450,7 @@ export async function fillDailyDrafts(
           subject,
           systemPrompt,
           userPrompts,
-          judge: judgeAllowed && slotMode === 'full' && n > 1,
+          judge: judgeSlot,
           deadlineMs: callDeadlineMs,
           ...(slotBoost ? { candidateTiers: cand.tiers, judgeTier: cand.judgeTier } : {}),
           directions: cand.directions,
@@ -1441,21 +1458,35 @@ export async function fillDailyDrafts(
           ...(recent ? { recent } : {}),
           ...(judgeDayNote ? { dayNote: judgeDayNote } : {}),
           ...(holidayNameEn(date) ? { onHoliday: true } : {}),
+          ...(safetyStopped ? { safetyBlocked: true } : {}),
         })
         usd += r.usd
         llmCalls += r.llmCalls
         if (r.budgetStop) llmStopped = true
         safetyStop = r.safetyStop
-        // 안전 검사가 예산·상한·모드·키로 막혔다 — 남은 슬롯의 후보를 더 사면 검사를 못 지나 버려질
-        // 뿐이다. 초안 예산 정지와 같은 깃발로 멈추고, 남은 각도 A 슬롯은 템플릿 폴백(켜져 있으면).
+        // 안전 검사가 예산·상한·모드·키로 막혔다. 남은 슬롯도 심사 없이 뽑힌다면(lean · 실행 중
+        // lean · kind low · 후보 1) 후보를 더 사도 검사를 못 지나 버려질 뿐 — 초안 예산 정지와 같은
+        // 깃발로 멈추고, 남은 각도 A 슬롯은 템플릿 폴백(켜져 있으면). full 모드에서 심사가 도는
+        // 슬롯은 검사가 필요 없으니 계속 사고, 심사 없이 뽑힐 슬롯만 건너뛴다(safetyStopped).
         if (r.safetyStop) {
-          if (!llmStopped) {
-            logger.warn('[social/generate] safety check blocked — no more candidates this run', {
-              date,
-              slot: slot.key,
-            })
+          const laterSlotsJudged = slotMode === 'full' && judgeAllowed && fullN > 1
+          if (laterSlotsJudged) {
+            if (!safetyStopped) {
+              logger.warn(
+                '[social/generate] safety check blocked — judged slots go on, unjudged picks are skipped this run',
+                { date, slot: slot.key }
+              )
+            }
+            safetyStopped = true
+          } else {
+            if (!llmStopped) {
+              logger.warn('[social/generate] safety check blocked — no more candidates this run', {
+                date,
+                slot: slot.key,
+              })
+            }
+            llmStopped = true
           }
-          llmStopped = true
         }
         // 플랫폼마다 따로 — 한쪽이 보류(심사 0점 · 안전 검사)여도 다른 쪽은 나간다.
         if (r.igWinner || r.threadsWinner) {

@@ -17,6 +17,9 @@
 //      대상에서 빠진다). 검사가 예산·모드·키로 막히면 그 실행의 비주얼 구매를 멈춘다.
 //   3. 어떤 실패든(LLM·검증·안전 검사·프레임·ffmpeg·Blob) 릴스 대상은 Ken Burns 폴백
 //      (renderCardReel force — 검사를 지난 카드 이미지) ⇒ videoKind 'kenburns'. 그것도 실패하면 이미지 발행.
+//      예외: 안전 검사 호출이 일시적으로 실패(오류·시간)하고 그날 실행이 남았으면 폴백하지 않고
+//      다음 실행에 맡긴다(videoUrl 이 생기면 키네틱 릴스는 그날 영영 없다). 걸림(veto)·멈춤(예산·
+//      상한·모드)만 폴백. 안전 검사 상한에 여유가 없으면 비주얼 호출을 아예 사지 않는다.
 //   4. lean/off ⇒ Claude 호출 0(슬라이드·비트 없음). 레거시 SOCIAL_VIDEO=on Ken Burns
 //      는 IG 로 나갈 상위 초안(platformDailyLimit('instagram'))만.
 //   5. 마감 인지 — 마감 45초 전부터 새 Claude 호출 없음, 30초 전부터 새 ffmpeg 없음.
@@ -25,35 +28,47 @@
 // 켜고 끄기(env): SOCIAL_IG_CAROUSELS (기본 1/일, off|0 ~ 3), SOCIAL_KINETIC_REELS
 // (기본 1/일, off|0 ~ 2, BLOB_READ_WRITE_TOKEN 없으면 0). IG 미설정이면 Claude 를
 // 부르지 않는다(실을 곳 없는 비주얼에 예산을 쓰지 않음). 서버 전용.
+//
+// 하루 IG 피드(상한 3 — IG_DAILY_HARD_CAP, 그대로): 캐러셀 1 + 키네틱 릴스 1(커버 = s=cover JPEG) +
+// 나머지는 단일 ink 카드. 그날 종이 리듬(크림·밤·오행 색지)은 assignDayTones 가 정한다(inkArt.toneFor).
 
 import { logger } from '@/lib/logger'
 import { sanitizeForXmlTagBoundary } from '@/lib/llm/promptSafety'
 import { siteBaseUrl } from '@/lib/tarot/shareLink'
-import { socialBeatImageUrl, socialSlideImageUrl } from './cardImageUrl'
+import {
+  allAnimalsPost,
+  inkParamsOf,
+  socialBeatImageUrl,
+  socialSlideImageUrl,
+  withTone,
+  type InkCardParams,
+} from './cardImageUrl'
+import { artKeyString } from './cardDesign/ink/params'
+import { artFactsFor, artFor, draftTone, toneFor } from './inkArt'
 import { getDrafts, updateDraft } from './draftStore'
 import {
-  bannedHits,
   buildVisualSafetyUserPrompt,
   runSafetyCheck,
   subjectDetailTokens,
   weekAheadTodayMisused,
 } from './draftJudge'
 import { holidayJudgeLineEn, holidayNameEn } from './holidays'
-import {
-  PERSONAL_PREDICTION_RE,
-  SKY_CLAIM_RE,
-  URL_OR_DOMAIN_RE,
-  copySafetyHits,
-} from './publicTextRules'
+import { textProblem, type VisualTextOpts } from './visualText'
 import { callSocialClaudeJson } from './llm'
 import { instagramAdapter } from './publish/instagram'
 import { markerMapKey, readPublishMarkers, type PublishMarkerMap } from './publish/marker'
 import { categoryOrderForDate, platformDailyLimit, repeatBlockedIds } from './schedule'
-import { SERIES_ALL_ANIMALS_CAROUSEL } from './series'
-import { getSocialBudget, kindAllowedInMode, type SocialBudgetMode } from './spend'
+import { SERIES_ALL_ANIMALS_CAROUSEL, addDays } from './series'
+import {
+  getSocialBudget,
+  kindAllowedInMode,
+  type SocialBudget,
+  type SocialBudgetMode,
+} from './spend'
 import {
   SOCIAL_CATEGORIES,
   draftCategory,
+  type SocialCardTone,
   type SocialCategory,
   type SocialFormat,
   type SocialPostDraft,
@@ -74,10 +89,10 @@ function parsePerDay(raw: string | undefined, max: number, fallback = 1): number
   return Math.min(max, Math.max(0, n))
 }
 
-/** 기본 하루 캐러셀 수 — IG 3건/일 = 릴스 1 + 캐러셀 2 (시리즈 캐러셀 + 각도 B 캐러셀). */
-export const DEFAULT_CAROUSELS_PER_DAY = 2
+/** 기본 하루 캐러셀 수 — IG 3건/일 = 캐러셀 1 + 릴스 1 + 단일 ink 카드 1. */
+export const DEFAULT_CAROUSELS_PER_DAY = 1
 
-/** 하루 캐러셀 수 — SOCIAL_IG_CAROUSELS: unset/'on' ⇒ 2, 'off'|'0' ⇒ 0, n ⇒ 0..3. */
+/** 하루 캐러셀 수 — SOCIAL_IG_CAROUSELS: unset/'on' ⇒ 1, 'off'|'0' ⇒ 0, n ⇒ 0..3. */
 export function carouselsPerDay(): number {
   return parsePerDay(process.env.SOCIAL_IG_CAROUSELS, 3, DEFAULT_CAROUSELS_PER_DAY)
 }
@@ -212,6 +227,90 @@ export function selectVisualTargets(
   return { carouselIds, reelIds: [...resume.map((d) => d.id), ...reels.map((d) => d.id)] }
 }
 
+/* ===================== ink 종이 리듬 ===================== */
+
+function igPublishedAtMs(d: SocialPostDraft): number {
+  const t = Date.parse(igVariant(d)?.publishedAt ?? '')
+  return Number.isFinite(t) ? t : 0
+}
+
+/**
+ * 오늘 IG 로 나갈 차례(예상) — 발행 순서(schedule.pickNextPlatformDraft)와 같게: 릴스 → 캐러셀 →
+ * 단일 카드(judge.instagram 순). 이미 IG 로 나간 초안은 빼고(그건 history), 단일 카드는 모두 같은
+ * 앞줄(릴스·캐러셀 뒤)에 맞춘다 — 그중 어느 것이 세 번째로 나가도 바로 앞 타일과 다르다.
+ * 단일 카드는 그날의 비주얼 종이를 모두 피하고(캐러셀이 실패·보류되거나 lean 이라 없으면 단일 카드가
+ * 릴스 바로 뒤에 선다), judge.instagram 순으로 바로 앞 단일 카드의 종이도 피한다(그날 단일 두 장이
+ * 연달아 나가는 경우).
+ */
+export function planDayTones(input: {
+  drafts: SocialPostDraft[]
+  /** 이미 피드에 나간 타일의 종이 — 최근이 앞. */
+  history: readonly SocialCardTone[]
+  reelIds: ReadonlySet<string>
+  carouselIds: ReadonlySet<string>
+  excludeIds?: ReadonlySet<string>
+}): Map<string, SocialCardTone> {
+  const exclude = input.excludeIds ?? new Set<string>()
+  const pending = input.drafts.filter((d) => workable(d, exclude))
+  const isReel = (d: SocialPostDraft) =>
+    Boolean(d.videoUrl) || hasBeats(d) || input.reelIds.has(d.id)
+  const isCarousel = (d: SocialPostDraft) =>
+    !isReel(d) && (hasSlides(d) || input.carouselIds.has(d.id))
+  const visualsInOrder = [...pending.filter(isReel), ...pending.filter(isCarousel)]
+  const singles = pending.filter((d) => !isReel(d) && !isCarousel(d))
+  const slot = (d: SocialPostDraft) => ({ art: artFor(d), holiday: artFactsFor(d.date).holiday })
+  const out = new Map<string, SocialCardTone>()
+  let recent: SocialCardTone[] = [...input.history]
+  const visualTones: SocialCardTone[] = []
+  for (const d of visualsInOrder) {
+    const t = toneFor(slot(d), recent)
+    out.set(d.id, t)
+    visualTones.push(t)
+    recent = [t, ...recent]
+  }
+  let prevSingle: SocialCardTone | null = null
+  for (const d of [...singles].sort((a, b) => igScore(b) - igScore(a))) {
+    const t = toneFor(slot(d), recent, prevSingle ? [...visualTones, prevSingle] : visualTones)
+    out.set(d.id, t)
+    prevSingle = t
+  }
+  return out
+}
+
+/**
+ * 그날 종이를 정해 초안에 기록(바뀐 것만) — 발행 입력이 카드·슬라이드·커버 URL 에 tone= 으로 얹는다.
+ * history = 어제·오늘 IG 로 나간 초안(최근이 앞). ink 이전 초안(tone 없음)은 어두운 레거시 카드 = night.
+ */
+async function assignDayTones(
+  date: string,
+  drafts: SocialPostDraft[],
+  targets: { carouselIds: string[]; reelIds: string[] },
+  excludeIds: ReadonlySet<string>
+): Promise<Map<string, SocialCardTone>> {
+  let yesterday: SocialPostDraft[] = []
+  try {
+    yesterday = await getDrafts(addDays(date, -1))
+  } catch {
+    yesterday = []
+  }
+  const history = [...yesterday, ...drafts]
+    .filter(igPublished)
+    .sort((a, b) => igPublishedAtMs(b) - igPublishedAtMs(a))
+    .map((d) => draftTone(d, !d.tone))
+  const tones = planDayTones({
+    drafts,
+    history,
+    reelIds: new Set(targets.reelIds),
+    carouselIds: new Set(targets.carouselIds),
+    excludeIds,
+  })
+  for (const d of drafts) {
+    const t = tones.get(d.id)
+    if (t && t !== d.tone) await updateDraft(date, d.id, { tone: t })
+  }
+  return tones
+}
+
 /* ===================== 검증 ===================== */
 
 /** 코드가 붙이는 캐러셀 마지막 장 — 문구 고정(본문 URL 금지라 "link in bio"). */
@@ -231,17 +330,19 @@ export const BEAT_SECONDS_MAX = 3.0
 export const REEL_SECONDS_MIN = 8
 export const REEL_SECONDS_MAX = 12
 
-// 실존 플랫폼·브랜드·인물 지칭 — 비주얼 문구엔 금지(그림 요청도 아님: 글만 쓴다).
-const BRAND_OR_PERSON_RE =
-  /\b(?:instagram|insta|tiktok|facebook|youtube|snapchat|twitter|netflix|spotify|starbucks|disney|nike|iphone|chatgpt|openai|co-star|costar|celebrit(?:y|ies)|influencers?|selfies?|(?:photo|picture|image)s? of)\b/i
-const HANGUL_RE = /[ᄀ-ᇿ㄰-㆏가-힯]/
-// 그림 이모지 + 이모지를 지워도 남는 보이지 않는 조각(ZWJ·변형 선택자·키캡·피부색·태그 문자) —
-// 남으면 공개 프레임에 빈칸/깨진 글자로 그려진다. 키캡 이모지는 숫자 + FE0F + 20E3 라 앞 규칙만으론 못 잡는다.
-const EMOJI_RE =
-  /[\p{Extended_Pictographic}\u200d\ufe0e\ufe0f\u20e3\u{1f3fb}-\u{1f3ff}\u{e0020}-\u{e007f}]/u
-const HANDLE_RE = /(^|[^\p{L}\p{N}_])@[\p{L}\p{N}_]/u
-const HASHTAG_RE = /#[\p{L}\p{N}_]/u
 const INCOMPLETE_END_RE = /(…|\.\.\.|[,;:—–-])\s*$/
+
+/**
+ * ALL CAPS(대소문자 있는 글자 4개 이상 중 70% 이상이 대문자) — 프롬프트가 금지한다("Sentence case, no ALL
+ * CAPS"). 대문자는 넓어 카드가 글자를 줄이다 못해 낱말 경계에서 자르고, 잘린 문장은 원문과 다른 글이다
+ * ("THE BONUS IS YOURS TO EARN" → "THE BONUS IS YOURS…"). 캐러셀 제목·커버·릴스 비트는 거절 = 다음 후보.
+ */
+export function allCaps(s: string): boolean {
+  const cased = s.match(/[\p{Lu}\p{Ll}]/gu) ?? []
+  if (cased.length < 4) return false
+  const upper = cased.filter((c) => c !== c.toLowerCase()).length
+  return upper / cased.length >= 0.7
+}
 
 function codepoints(s: string): number {
   return Array.from(s).length
@@ -256,38 +357,8 @@ function cleanLine(v: unknown): string {
     .trim()
 }
 
-/** 영어 위주인가 — 글자 중 라틴(ASCII) 비율 ≥ 80% (간지 한자 몇 자는 허용). */
-function mostlyEnglish(s: string): boolean {
-  const letters = s.match(/\p{L}/gu) ?? []
-  if (letters.length === 0) return true
-  const ascii = letters.filter((c) => /[A-Za-z]/.test(c)).length
-  return ascii / letters.length >= 0.8
-}
-
-/** 비주얼 문구 검사 옵션 — onHoliday: 초안 날짜가 공휴일(holidayNameEn, 초안 검증과 같은 판정). */
-export interface VisualTextOpts {
-  onHoliday?: boolean
-}
-
-/**
- * 공개 비주얼 문구 공통 규칙 — 위반 코드(없으면 null). 숏폼 키트의 결정론 비트도 같은 규칙.
- * 공휴일 초안의 캐러셀 장·릴스 비트는 onHoliday 로 공휴일 당일 규칙도 건다.
- */
-export function textProblem(s: string, opts: VisualTextOpts = {}): string | null {
-  if (URL_OR_DOMAIN_RE.test(s)) return 'url'
-  if (HANDLE_RE.test(s)) return 'handle'
-  if (HASHTAG_RE.test(s)) return 'hashtag'
-  if (EMOJI_RE.test(s)) return 'emoji'
-  if (HANGUL_RE.test(s) || !mostlyEnglish(s)) return 'not_english'
-  if (BRAND_OR_PERSON_RE.test(s)) return 'brand_or_person'
-  const banned = bannedHits(s)
-  if (banned.length > 0) return `banned:${banned[0]}`
-  const unsafe = copySafetyHits(s, { onHoliday: opts.onHoliday === true })
-  if (unsafe.length > 0) return `unsafe:${unsafe[0]}`
-  if (SKY_CLAIM_RE.test(s)) return 'sky_claim'
-  if (PERSONAL_PREDICTION_RE.test(s)) return 'prediction'
-  return null
-}
+// 공개 비주얼 문구 공통 규칙(textProblem)은 visualText.ts — IG 스토리(stories.ts)도 같은 검사를 쓴다.
+export { textProblem, type VisualTextOpts }
 
 /** 소재 디테일 토큰(드래프트 검증과 같은 규칙 — 4자 이상 단어 + 짧은 띠 이름, 일반어 제외). */
 export function visualDetailTokens(subjectDetails: string[]): string[] {
@@ -321,7 +392,7 @@ function listOf(raw: unknown, key: string): unknown[] | null {
 
 /**
  * Claude 캐러셀 JSON → 슬라이드(코드 CTA 포함 5~7장) 또는 null.
- * 커버 1장(제목 ≤ 60, 끝이 잘린 문장 X) + 디테일 3~5장(제목 ≤ 70, 본문 1~180) —
+ * 커버 1장(제목 ≤ 60, 끝이 잘린 문장 X) + 디테일 3~5장(제목 ≤ 70, 본문 1~180), 제목은 ALL CAPS X —
  * 디테일마다 소재 디테일 토큰 ≥ 1 그대로 포함. URL·도메인·핸들·해시태그·이모지·
  * 한글·브랜드/인물·금지어(드래프트와 같은 목록) 하나라도 있으면 전체 거절.
  * Claude 가 CTA 장을 써 와도 버리고 고정 CTA 를 코드가 붙인다.
@@ -346,13 +417,13 @@ export function validateSlides(
   const [cover, ...details] = items
   if (cover.kind !== 'cover' && cover.kind !== '') return null
   if (!cover.heading || codepoints(cover.heading) > SLIDE_COVER_MAX) return null
-  if (INCOMPLETE_END_RE.test(cover.heading)) return null
+  if (INCOMPLETE_END_RE.test(cover.heading) || allCaps(cover.heading)) return null
   if (codepoints(cover.body) > SLIDE_BODY_MAX) return null
 
   const tokens = visualDetailTokens(subjectDetails)
   for (const d of details) {
     if (d.kind !== 'detail' && d.kind !== '') return null
-    if (!d.heading || codepoints(d.heading) > SLIDE_HEADING_MAX) return null
+    if (!d.heading || codepoints(d.heading) > SLIDE_HEADING_MAX || allCaps(d.heading)) return null
     if (!d.body || codepoints(d.body) > SLIDE_BODY_MAX) return null
     if (tokens.length > 0 && !mentionsAnyToken(`${d.heading} ${d.body}`, tokens)) return null
   }
@@ -400,7 +471,7 @@ function fitBeatSeconds(secs: number[]): number[] | null {
 }
 
 /**
- * Claude 릴스 JSON → 비트 4~6개 또는 null. 비트 = 8단어·60자 이하 한 줄 +
+ * 모델이 쓴 릴스 JSON → 비트 4~6개 또는 null. 비트 = 8단어·60자 이하 한 줄(ALL CAPS X) +
  * seconds(1.2~3.0). 합이 8~12초 밖이면 비례 조정, 조정해도 범위 밖이면 거절.
  * 문구 규칙은 슬라이드와 같다(URL·핸들·해시태그·이모지·한글·브랜드·금지어).
  */
@@ -414,7 +485,7 @@ export function validateBeats(raw: unknown, opts: VisualTextOpts = {}): SocialRe
     const o = it as Record<string, unknown>
     const text = cleanLine(o.text)
     if (!text || codepoints(text) > BEAT_MAX_CHARS) return null
-    if (text.split(' ').filter(Boolean).length > BEAT_MAX_WORDS) return null
+    if (text.split(' ').filter(Boolean).length > BEAT_MAX_WORDS || allCaps(text)) return null
     if (textProblem(text, opts)) return null
     const s = typeof o.seconds === 'number' ? o.seconds : Number(o.seconds)
     if (!Number.isFinite(s) || s <= 0) return null
@@ -602,15 +673,35 @@ function absoluteUrl(path: string): string {
   return `${siteBaseUrl()}${path.startsWith('/') ? '' : '/'}${path}`
 }
 
-/** 초안 카드의 글리프·AI 배경을 슬라이드/프레임에도 — 카드 라우트 URL 에서 읽는다(새 생성 없음). */
-export function cardLook(d: SocialPostDraft): { glyph?: string; bg?: string } {
+/**
+ * 초안 카드의 글리프·AI 배경·ink 그림을 슬라이드/프레임에도 — 카드 라우트 URL 에서 읽는다(새 생성 없음).
+ * ink 그림 키(a)가 없는 초안(타로 아트·ink 이전 초안)은 엔진 사실로 다시 고른다(inkArt.artFor).
+ * tone 을 주면 그 종이로(그날 리듬), 아니면 초안의 종이. 모든 띠 글이면 animals = 'all'.
+ */
+export function cardLook(
+  d: SocialPostDraft,
+  tone?: SocialCardTone
+): { glyph?: string; bg?: string; ink: InkCardParams } {
+  const ink = inkParamsOf(d.cardImage)
+  const paper = tone ?? d.tone
+  const look: { glyph?: string; bg?: string; ink: InkCardParams } = {
+    ink: {
+      art: ink.art || artKeyString(artFor(d)),
+      ...(paper ? { tone: paper } : {}),
+      // 모든 띠 글(월요일 12띠·입춘·설)은 슬라이드·비트에 띠를 나열한다 — 초안에서 바로 읽는다(카드 URL 이
+      // 이 표시 전에 저장됐어도).
+      ...(allAnimalsPost(d) ? { animals: 'all' as const } : {}),
+    },
+  }
   const ci = d.cardImage || ''
   const q = ci.indexOf('?')
-  if (q < 0 || !ci.slice(0, q).endsWith('/api/social/card')) return {}
+  if (q < 0 || !ci.slice(0, q).endsWith('/api/social/card')) return look
   const p = new URLSearchParams(ci.slice(q + 1))
   const glyph = p.get('g') || ''
   const bg = p.get('bg') || ''
-  return { ...(glyph ? { glyph } : {}), ...(bg ? { bg } : {}) }
+  if (glyph) look.glyph = glyph
+  if (bg) look.bg = bg
+  return look
 }
 
 const shortId = (id: string) => id.slice(0, 8)
@@ -625,6 +716,10 @@ interface RunCtx {
    * 않는다(사도 검사를 못 지나 버려진다). 릴스 대상은 Ken Burns 폴백.
    */
   safetyStopped: boolean
+  /** 그날 초안 크론 실행이 뒤에 더 있다 — 일시적 안전 검사 실패는 폴백 대신 다음 실행에 맡긴다. */
+  moreRunsToday: boolean
+  /** 그날 종이 리듬(assignDayTones) — 초안 id → 종이. 슬라이드·비트 URL 에 싣는다. */
+  tones: Map<string, SocialCardTone>
 }
 
 function llmTimeLeft(ctx: RunCtx): boolean {
@@ -641,16 +736,82 @@ function visualOpts(d: SocialPostDraft): VisualTextOpts {
 }
 
 /**
+ * 비주얼 안전 검사 1회 예약 추정치(실측 ≈ $0.21)와 비주얼 호출 1회 추정치(≈ $0.31)에 여유를 둔 값.
+ * 비주얼 호출을 사기 전에 이만큼 남았는지 본다 — 사 놓고 안전 검사가 상한에 막히면 그 호출은 버려진다.
+ */
+const SAFETY_HEADROOM_USD = 0.25
+const VISUAL_HEADROOM_USD = 0.35
+
+/**
+ * 비주얼 호출을 사기 전에 — 이어지는 안전 검사가 예약될 여유(safety kind 상한 · 월 합계 · 모드)가
+ * 있는가. 없으면 ctx.safetyStopped 를 세우고 false(이 실행의 남은 비주얼 구매도 멈춘다).
+ * 예산을 읽지 못하면 true — 호출 자체의 예약 검사(fail closed)에 맡긴다.
+ */
+async function safetyHeadroom(ctx: RunCtx): Promise<boolean> {
+  let budget: SocialBudget
+  try {
+    budget = await getSocialBudget()
+  } catch {
+    return true
+  }
+  const capLeft =
+    budget.kindCaps && typeof budget.byKind?.safety === 'number'
+      ? budget.kindCaps.safety - budget.byKind.safety
+      : Infinity
+  const totalLeft =
+    typeof budget.budgetUsd === 'number' && typeof budget.spentUsd === 'number'
+      ? budget.budgetUsd - budget.spentUsd
+      : Infinity
+  const ok =
+    kindAllowedInMode(budget.mode, 'safety') &&
+    capLeft >= SAFETY_HEADROOM_USD &&
+    totalLeft >= SAFETY_HEADROOM_USD + VISUAL_HEADROOM_USD
+  if (!ok && !ctx.safetyStopped) {
+    ctx.safetyStopped = true
+    logger.info('[social/visuals] no room left for the safety check — no visual calls this run', {
+      date: ctx.date,
+      mode: budget.mode,
+      safetyLeftUsd: Number.isFinite(capLeft) ? Math.max(0, capLeft) : null,
+    })
+  }
+  return ok
+}
+
+/** 비교용 — 소문자, 대시·콜론은 ' - ' 하나로, 끝 문장부호·겹친 공백 정리. */
+function ctaKey(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/\s*[\u2014\u2013:-]+\s*/g, ' - ')
+    .replace(/[\s.!]+$/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+const CTA_BEAT_KEY = ctaKey(CAROUSEL_CTA_HEADING)
+
+/**
+ * 릴스 비트 중 안전 검사에 보낼 공개 문구 — 프롬프트가 허락한 고정 CTA 비트
+ * ("free reading — link in bio", 대소문자·대시·끝 마침표만 달라도 같은 것)는 뺀다
+ * (캐러셀 CTA 장을 빼는 slideLines 와 같다). 다른 말이 붙은 CTA 는 그대로 검사한다.
+ */
+function beatSafetyLines(beats: SocialReelBeat[]): string[] {
+  return beats.map((b) => b.text).filter((t) => ctaKey(t) !== CTA_BEAT_KEY)
+}
+
+/**
  * 비주얼 묶음 안전 검사 — 캐러셀 장·릴스 비트를 한 번에, IG 로 나간다는 것과 함께 (kind safety,
- * 초안과 같은 하드 제로 목록). 걸리면 'veto', 호출이 실패하면 'failed'(fail closed) — 어느 쪽이든
- * 그 비주얼은 만들지 않고 초안은 이미 검사를 지난 카드 이미지·캡션으로 나간다. 사유 코드만 남긴다.
+ * 초안과 같은 하드 제로 목록). 걸리면 'veto', 예산·상한·모드·키로 막히면 'stopped'(ctx.safetyStopped),
+ * 그 밖의 호출 실패(오류·시간)는 'failed' — 어느 쪽이든 fail closed: 그 비주얼은 이 실행에서
+ * 만들지 않고 초안은 이미 검사를 지난 카드 이미지·캡션으로 나간다. 사유 코드만 남긴다.
+ * 검사할 문구가 없으면(고정 CTA 뿐) 호출 없이 'ok'.
  */
 async function visualSafety(
   ctx: RunCtx,
   d: SocialPostDraft,
   kind: 'carousel' | 'reel',
   lines: string[]
-): Promise<'ok' | 'veto' | 'failed'> {
+): Promise<'ok' | 'veto' | 'failed' | 'stopped'> {
+  if (lines.length === 0) return 'ok'
   const r = await runSafetyCheck({
     userPrompt: buildVisualSafetyUserPrompt(
       { nameEn: d.cardName || '', keywordsEn: d.subjectDetails ?? [] },
@@ -669,8 +830,9 @@ async function visualSafety(
       draft: shortId(d.id),
       visual: kind,
       reason: r.reason,
+      ...(r.detail ? { detail: r.detail } : {}),
     })
-    return 'failed'
+    return r.stop ? 'stopped' : 'failed'
   }
   if (!r.verdict.instagram.ok || !r.verdict.threads.ok) {
     ctx.report.skipped.push(`${kind}_safety_veto:${shortId(d.id)}`)
@@ -693,6 +855,10 @@ function slideLines(slides: SocialSlide[]): string[] {
 }
 
 async function makeCarousel(ctx: RunCtx, d: SocialPostDraft): Promise<void> {
+  if (!(await safetyHeadroom(ctx))) {
+    ctx.report.skipped.push(`carousel_no_safety:${shortId(d.id)}`)
+    return
+  }
   const details = draftDetails(d)
   const opts = visualOpts(d)
   const r = await callSocialClaudeJson(
@@ -725,8 +891,8 @@ async function makeCarousel(ctx: RunCtx, d: SocialPostDraft): Promise<void> {
     })
     return
   }
-  if (safety === 'failed') return
-  const look = cardLook(d)
+  if (safety !== 'ok') return
+  const look = cardLook(d, ctx.tones.get(d.id))
   const category = draftCategory(d)
   const slideImageUrls = slides.map((slide, i) =>
     socialSlideImageUrl({ category, slide, index: i + 1, total: slides.length, ...look })
@@ -742,7 +908,7 @@ async function kenBurnsFallback(ctx: RunCtx, d: SocialPostDraft): Promise<void> 
     return
   }
   const url = await renderCardReel({
-    cardImageUrl: absoluteUrl(d.cardImage),
+    cardImageUrl: absoluteUrl(withTone(d.cardImage, ctx.tones.get(d.id) ?? d.tone)),
     date: ctx.date,
     category: draftCategory(d),
     locale: d.locale,
@@ -772,6 +938,8 @@ async function makeReel(ctx: RunCtx, d: SocialPostDraft): Promise<void> {
     } else if (!llmTimeLeft(ctx)) {
       ctx.report.skipped.push(`deadline_llm:${shortId(d.id)}`)
       return // 다음 실행이 이 초안을 다시 고른다(아직 아무것도 안 함).
+    } else if (!(await safetyHeadroom(ctx))) {
+      ctx.report.skipped.push(`reel_no_safety:${shortId(d.id)}`)
     } else {
       const r = await callSocialClaudeJson(
         {
@@ -794,18 +962,17 @@ async function makeReel(ctx: RunCtx, d: SocialPostDraft): Promise<void> {
       )
       ctx.report.usd += r.usd
       if (r.ok) {
-        // 안전 검사를 지난 비트만 저장·렌더 — 걸리거나 검사가 실패하면 Ken Burns(카드 이미지) 폴백.
-        const safety = await visualSafety(
-          ctx,
-          d,
-          'reel',
-          r.data.map((b) => b.text)
-        )
+        // 안전 검사를 지난 비트만 저장·렌더 — 걸리거나 검사가 막히면 Ken Burns(카드 이미지) 폴백.
+        const safety = await visualSafety(ctx, d, 'reel', beatSafetyLines(r.data))
         if (safety === 'ok') {
           beats = r.data
           checked = true
           // 렌더 전에 저장 — 렌더가 둘 다 실패해도 다음 실행이 LLM 없이 다시 렌더한다.
           await updateDraft(ctx.date, d.id, { beats })
+        } else if (safety === 'failed' && ctx.moreRunsToday) {
+          // 일시적 실패 — 검사를 안 지난 비트는 저장하지 않고, 폴백도 하지 않는다(다음 실행이 다시).
+          ctx.report.skipped.push(`reel_safety_retry:${shortId(d.id)}`)
+          return
         }
       } else {
         ctx.report.skipped.push(`reel_${r.reason}:${shortId(d.id)}`)
@@ -813,21 +980,28 @@ async function makeReel(ctx: RunCtx, d: SocialPostDraft): Promise<void> {
     }
   }
   // 지난 실행에서 저장된 비트 — 렌더 전에 이 실행에서 안전 검사를 다시 지난다.
+  // 걸림·멈춤만 Ken Burns 폴백. 일시적 실패(오류·시간)는 그날 실행이 남았으면 비트를 그대로 두고
+  // 다음 실행이 다시 검사·렌더한다(폴백하면 videoUrl 이 생겨 키네틱 릴스를 영영 잃는다).
   if (beats && !checked) {
     if (ctx.safetyStopped) {
       ctx.report.skipped.push(`reel_no_safety:${shortId(d.id)}`)
       beats = null
     } else {
-      const lines = beats.map((b) => b.text)
-      if ((await visualSafety(ctx, d, 'reel', lines)) !== 'ok') beats = null
+      const safety = await visualSafety(ctx, d, 'reel', beatSafetyLines(beats))
+      if (safety === 'failed' && ctx.moreRunsToday) {
+        ctx.report.skipped.push(`reel_safety_retry:${shortId(d.id)}`)
+        return
+      }
+      if (safety !== 'ok') beats = null
     }
   }
 
   if (beats && renderTimeLeft(ctx)) {
-    const look = cardLook(d)
+    const look = cardLook(d, ctx.tones.get(d.id))
     const category = draftCategory(d)
+    const total = beats.length
     const frameUrls = beats.map((b, i) =>
-      absoluteUrl(socialBeatImageUrl({ category, text: b.text, index: i + 1, ...look }))
+      absoluteUrl(socialBeatImageUrl({ category, text: b.text, index: i + 1, total, ...look }))
     )
     const url = await renderKineticReel({
       frameUrls,
@@ -901,7 +1075,11 @@ async function guarded(ctx: RunCtx, label: string, fn: () => Promise<void>): Pro
  */
 export async function renderDailyVisuals(
   date: string,
-  opts: { deadlineMs: number }
+  opts: {
+    deadlineMs: number
+    /** 그날 초안 크론 실행이 뒤에 더 있는가(moreDraftRunsToday). 기본 false = 마지막 실행처럼. */
+    moreRunsToday?: boolean
+  }
 ): Promise<VisualRunReport> {
   const report: VisualRunReport = {
     carousels: 0,
@@ -948,6 +1126,8 @@ export async function renderDailyVisuals(
     llmAllowed: kindAllowedInMode(mode, 'visual'),
     report,
     safetyStopped: false,
+    moreRunsToday: opts.moreRunsToday === true,
+    tones: new Map(),
   }
   if (!ctx.llmAllowed) report.skipped.push(`llm_${mode}`)
 
@@ -966,6 +1146,10 @@ export async function renderDailyVisuals(
       }
       const targets = selectVisualTargets(drafts, counts, { excludeIds })
       for (const id of [...targets.carouselIds, ...targets.reelIds]) handled.add(id)
+      // 비주얼보다 먼저 종이 리듬 — 슬라이드·비트 프레임이 그 종이로 그려진다.
+      await guarded(ctx, 'tones', async () => {
+        ctx.tones = await assignDayTones(date, drafts, targets, excludeIds)
+      })
       const byId = new Map(drafts.map((d) => [d.id, d]))
       const carouselLane = async () => {
         for (const id of targets.carouselIds) {

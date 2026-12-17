@@ -41,6 +41,29 @@ export function socialDayHourOrdinal(utcHour: number): number {
   return (((h - 4) % 24) + 24) % 24
 }
 
+let clockFormatter: Intl.DateTimeFormat | null = null
+
+/**
+ * Minutes since ET midnight of `now`'s social day (0..1439) and the day's UTC offset in hours (4 EDT /
+ * 5 EST). socialDayHourOrdinal assumes EDT; in EST 04 UTC is 23:xx of the ET day that is ending, not the
+ * start of the next one, so "is a run still ahead today" needs the real ET clock.
+ */
+export function socialDayClock(now: Date = new Date()): { minute: number; utcOffsetHours: number } {
+  if (!clockFormatter) {
+    clockFormatter = new Intl.DateTimeFormat('en-GB', {
+      timeZone: SOCIAL_DAY_TIMEZONE,
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })
+  }
+  const parts = clockFormatter.formatToParts(now)
+  const hour = Number(parts.find((p) => p.type === 'hour')?.value ?? 0) % 24
+  const minute = Number(parts.find((p) => p.type === 'minute')?.value ?? 0)
+  const utcOffsetHours = (((now.getUTCHours() - hour) % 24) + 24) % 24
+  return { minute: hour * 60 + minute, utcOffsetHours }
+}
+
 /** Previous N day keys incl. today, newest first (for replies/learn windows). */
 export function recentSocialDayKeys(n: number, now: Date = new Date()): string[] {
   const count = Math.max(0, Math.floor(n))

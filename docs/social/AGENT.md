@@ -125,7 +125,9 @@ nothing is posted twice).
 - The approved text is what gets posted. Each platform re-checks the draft right before it posts;
   if it changed (or was skipped) while the first platform was posting, that platform is skipped
   with `draft_changed` / `draft_skipped`. The agent's `edit_draft` and `skip_draft` refuse while a
-  publish of that draft is in flight (`publish_in_progress`).
+  publish of that draft is in flight (`publish_in_progress`). `edit_draft` reads the draft again
+  after its safety call: if a publish started or (for a hook change) a carousel or reel was saved
+  in the meantime, nothing is saved (`published` / `hook_locked_by_visual`).
 - A skipped or deleted draft is not posted.
 - Up to 5 pending cards per conversation.
 - A pause does **not** block a human click; the response carries a `pausedWarning`.
@@ -257,6 +259,11 @@ governor line.
 | Comment helper says `sensitive_post`            | The pasted post shows crisis or self-harm signals; no brand comment is drafted (by design).           |
 | Comment helper says `no_options` / `invalid_dm` | Every draft failed the code checks. Try again, or write it in your own words.                         |
 | `boost_pick` says no post qualifies             | No Instagram post this week has reach ≥ 500 and 3+ shares. Wait for more data.                        |
+
+Tools that call Claude wait for [이어서 진행] instead of starting late: `generate_drafts` needs
+200 s left, the comment/DM helpers 140 s and `edit_draft` 110 s (its safety call). An `edit_draft`
+whose safety call is still refused for lack of time saves nothing and runs again on continue,
+after the results of the tools before it (not `safety_unavailable`).
 
 ## 9. Where things live
 

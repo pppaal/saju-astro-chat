@@ -23,6 +23,7 @@ import { randomUUID } from 'node:crypto'
 import { logger } from '@/lib/logger'
 import {
   AGENT_MIN_STEP_WINDOW_MS,
+  MIN_CALL_WINDOW_MS,
   agentStepFit,
   callSocialAgentModel,
   estimateSocialAgentUsd,
@@ -96,6 +97,18 @@ export const GENERATE_MIN_WINDOW_MS = 200_000
  * 몫(AGENT_MIN_STEP_WINDOW_MS). 모자라면 continue 로 미룬다.
  */
 export const HELPER_MIN_WINDOW_MS = 140_000
+/**
+ * edit_draft 는 바뀐 글마다 안전 검사(low effort Claude 1회)를 부른다. 핸들러는 다음 모델 단계
+ * 몫(AGENT_MIN_STEP_WINDOW_MS)을 뺀 마감을 넘기고, llm.ts 는 그 마감까지 MIN_CALL_WINDOW_MS 가
+ * 안 남으면 호출을 시작하지 않는다 → 이만큼 남아야 시작하고, 모자라면 continue 로 미룬다.
+ * (+15초 = 초안·최근 줄 읽기 여유.)
+ */
+export const EDIT_MIN_WINDOW_MS = AGENT_MIN_STEP_WINDOW_MS + MIN_CALL_WINDOW_MS + 15_000
+/**
+ * 실행 도중 남은 시간이 모자라 'deadline' 으로 끝난 도구 — 결과를 남기지 않고 [이어서 진행] 때
+ * 그 자리부터 다시 실행한다(앞서 끝난 도구 결과는 그대로 둔다). 아무것도 저장하지 않은 경우만.
+ */
+const REPLAY_ON_DEADLINE_TOOLS: ReadonlySet<string> = new Set(['edit_draft'])
 /** facts 메시지 여유분 (토큰 추정용 텍스트) — 실제 facts 는 1~2K 자 */
 const FACTS_ALLOWANCE_TEXT = 'x'.repeat(3000)
 export const MAX_TOOLS_PER_STEP = 8
@@ -479,8 +492,14 @@ async function endTurn(s: RunState, status: AgentTurnStatus): Promise<void> {
 }
 
 async function endWithDeadline(s: RunState): Promise<void> {
+  // 아직 결과가 없는 도구만 — 실행 도중 미뤄졌으면 앞서 끝난 도구는 빼고 센다.
+  const staged = s.conv.staged ?? []
   const pending =
-    s.conv.toolRun && s.conv.toolRun.state === 'not_started' ? s.conv.toolRun.ids.length : 0
+    s.conv.toolRun && s.conv.toolRun.state === 'not_started'
+      ? s.conv.toolRun.ids.filter(
+          (id) => !staged.some((b) => isToolResult(b) && b.tool_use_id === id)
+        ).length
+      : 0
   safeEmit(s, {
     event: 'deadline',
     data: { turnId: turnId(s), canContinue: true, pendingTools: pending, messageKo: DEADLINE_KO },
@@ -532,10 +551,10 @@ function signatureFreeJson(v: unknown): string {
 }
 
 /** 도구 블록들을 순서대로 실행 — 결과는 전부 staged 에(한 user 메시지), 하나도 버리지 않는다. */
-async function runTools(s: RunState, step: number): Promise<void> {
+async function runTools(s: RunState, step: number): Promise<'done' | 'deadline'> {
   const conv = s.conv
   const run = conv.toolRun
-  if (!run) return
+  if (!run) return 'done'
   const assistant = conv.messages[run.assistantIndex]
   const blocks =
     assistant && Array.isArray(assistant.content) ? assistant.content.filter(isToolUse) : []
@@ -604,6 +623,12 @@ async function runTools(s: RunState, step: number): Promise<void> {
       } else {
         try {
           const r = await runToolHandler(toolName, parsed.data as never, handlerCtx)
+          if (!r.ok && r.code === 'deadline' && REPLAY_ON_DEADLINE_TOOLS.has(toolName)) {
+            // 남은 시간이 모자라 아무것도 하지 않았다 — 결과를 남기지 않고 이 도구부터 다시 대기.
+            conv.toolRun = { ...run, state: 'not_started' }
+            await persist(s)
+            return 'deadline'
+          }
           content = encodeToolResult(r)
           ok = r.ok
           summaryKo =
@@ -662,6 +687,7 @@ async function runTools(s: RunState, step: number): Promise<void> {
 
   conv.toolRun = null
   await persist(s)
+  return 'done'
 }
 
 function emitToolCalls(s: RunState, blocks: ToolUseBlock[], step: number): void {
@@ -680,7 +706,11 @@ function emitToolCalls(s: RunState, blocks: ToolUseBlock[], step: number): void 
   }
 }
 
-/** 대기 중(not_started)인 도구 — generate_drafts 가 있으면 170초가 남아야 실행한다. */
+/**
+ * 대기 중(not_started)인 도구 — generate_drafts 는 GENERATE_MIN_WINDOW_MS, 초안 도우미는
+ * HELPER_MIN_WINDOW_MS, edit_draft 는 EDIT_MIN_WINDOW_MS 가 남아야 실행한다(아니면 continue 로).
+ * 실행 도중 edit_draft 가 'deadline' 으로 끝나도 같은 결말이다.
+ */
 async function maybeRunPendingTools(
   s: RunState,
   step: number
@@ -699,8 +729,9 @@ async function maybeRunPendingTools(
   if (hasGenerate && s.ctx.deadlineMs - Date.now() < GENERATE_MIN_WINDOW_MS) return 'deadline'
   const hasHelper = blocks.some((b) => isAgentToolName(b.name) && HELPER_LLM_TOOLS.has(b.name))
   if (hasHelper && s.ctx.deadlineMs - Date.now() < HELPER_MIN_WINDOW_MS) return 'deadline'
-  await runTools(s, step)
-  return 'ran'
+  const hasEdit = blocks.some((b) => b.name === 'edit_draft')
+  if (hasEdit && s.ctx.deadlineMs - Date.now() < EDIT_MIN_WINDOW_MS) return 'deadline'
+  return (await runTools(s, step)) === 'deadline' ? 'deadline' : 'ran'
 }
 
 /**

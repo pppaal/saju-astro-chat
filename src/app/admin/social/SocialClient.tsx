@@ -124,6 +124,50 @@ const SERIES_LABEL: Record<string, string> = {
   week12: '12띠 다음 주',
 }
 
+// IG 스토리 프레임·상태 라벨 — ko/en 짝(어드민은 ko 를 그린다).
+const STORY_FRAME_LABEL: Record<string, { ko: string; en: string }> = {
+  morning: { ko: '아침 일진', en: 'Morning day pillar' },
+  newpost: { ko: '새 피드 글 알림', en: 'New on the feed' },
+  tarot: { ko: '저녁 타로', en: 'Evening tarot' },
+}
+const STORY_STATUS_LABEL: Record<string, { ko: string; en: string }> = {
+  planned: { ko: '예정', en: 'Planned' },
+  published: { ko: '게시됨', en: 'Published' },
+  failed: { ko: '실패', en: 'Failed' },
+  uncertain: { ko: '결과 불명(재시도 안 함)', en: 'Unknown result (no retry)' },
+  skipped: { ko: '건너뜀', en: 'Skipped' },
+  missed: { ko: '놓침', en: 'Missed' },
+}
+const STORY_STATUS_STYLE: Record<string, string> = {
+  planned: 'bg-stone-100 text-stone-600',
+  published: 'bg-emerald-100 text-emerald-800',
+  failed: 'bg-rose-100 text-rose-800',
+  uncertain: 'bg-amber-100 text-amber-800',
+  skipped: 'bg-stone-100 text-stone-500',
+  missed: 'bg-stone-100 text-stone-500',
+}
+const STORY_COPY = {
+  title: { ko: '📸 IG 스토리', en: '📸 IG Stories' },
+  off: {
+    ko: '꺼짐 — SOCIAL_IG_STORIES=off 또는 하루 0장',
+    en: 'Off — SOCIAL_IG_STORIES=off or 0 per day',
+  },
+  notConfigured: {
+    ko: 'IG 키 미설정 — 스토리 없음',
+    en: 'Instagram keys not set — no stories',
+  },
+  autoPublishOff: {
+    ko: '꺼짐 — SOCIAL_AUTO_PUBLISH 미설정(발행 크론이 스토리 전에 멈춤)',
+    en: 'Off — SOCIAL_AUTO_PUBLISH not set (the publish cron stops before stories)',
+  },
+  published: { ko: '게시', en: 'published' },
+  failed: { ko: '실패', en: 'failed' },
+  lastError: { ko: '마지막 오류', en: 'last error' },
+  unreadable: { ko: '상태 기록을 읽지 못함', en: 'Could not read the story records' },
+  retrying: { ko: '재시도 예정', en: 'will retry' },
+  notFeed: { ko: '피드 상한(3)과 별개', en: 'separate from the feed cap (3)' },
+} as const
+
 // 에이전트 예산 줄 — status.budget.agent 가 있을 때만(장부에 agent kind 가 생긴 뒤).
 interface AgentBudgetLine {
   todayUsd: number
@@ -654,6 +698,60 @@ function PanelBox({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
+// 오늘 IG 스토리 — 계획·게시·실패 수 + 프레임별 상태(실패 코드). 피드 수와 따로 센다.
+function StoriesLine({ stories }: { stories: NonNullable<SocialStatus['stories']> }) {
+  if (
+    !stories.enabled ||
+    stories.configured === false ||
+    stories.autoPublish === false ||
+    stories.planned === 0
+  ) {
+    const why = !stories.enabled
+      ? STORY_COPY.off.ko
+      : stories.configured === false
+        ? STORY_COPY.notConfigured.ko
+        : stories.autoPublish === false
+          ? STORY_COPY.autoPublishOff.ko
+          : STORY_COPY.off.ko
+    return (
+      <p className="mt-0.5 text-xs text-stone-500" data-testid="status-stories">
+        {STORY_COPY.title.ko} · {why}
+      </p>
+    )
+  }
+  return (
+    <div className="mt-0.5 text-xs text-stone-600" data-testid="status-stories">
+      <p>
+        {STORY_COPY.title.ko} {STORY_COPY.published.ko} <b>{stories.published}</b>/{stories.planned}
+        {stories.failed > 0 ? (
+          <span className="ml-1 text-rose-700">
+            · {STORY_COPY.failed.ko} {stories.failed}
+            {stories.lastErrorCode ? ` · ${STORY_COPY.lastError.ko} ${stories.lastErrorCode}` : ''}
+          </span>
+        ) : null}
+        <span className="ml-1 text-stone-400">({STORY_COPY.notFeed.ko})</span>
+        {!stories.readable ? (
+          <span className="ml-1 text-amber-700">· {STORY_COPY.unreadable.ko}</span>
+        ) : null}
+      </p>
+      <div className="mt-1 flex flex-wrap gap-1.5">
+        {stories.frames.map((f) => (
+          <span
+            key={f.frame}
+            data-testid={`story-frame-${f.frame}`}
+            className={`rounded px-1.5 py-0.5 text-[11px] ${STORY_STATUS_STYLE[f.status] ?? ''}`}
+          >
+            {STORY_FRAME_LABEL[f.frame]?.ko ?? f.frame} ·{' '}
+            {STORY_STATUS_LABEL[f.status]?.ko ?? f.status}
+            {f.retrying ? ` (${STORY_COPY.retrying.ko})` : ''}
+            {f.code ? ` · ${f.code}` : ''}
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 // 자동화 상태 패널 — /api/admin/social/status. 숫자는 전부 운영 장부·초안에서 센 값.
 function StatusPanel({ status }: { status: SocialStatus }) {
   const b = status.budget
@@ -791,6 +889,7 @@ function StatusPanel({ status }: { status: SocialStatus }) {
           🎞️ 캐러셀 {v.carouselsToday}/{v.carouselsPerDay} · 키네틱 릴스 {v.kineticReelsToday}/
           {v.kineticReelsPerDay} · 켄번즈 {v.kenBurnsReelsToday}
         </p>
+        {status.stories ? <StoriesLine stories={status.stories} /> : null}
       </PanelBox>
 
       <PanelBox title="💬 댓글 자동 답글 (오늘)">

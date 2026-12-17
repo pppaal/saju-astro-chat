@@ -276,6 +276,7 @@ export function toolErrorSummaryKo(code: string, details?: Record<string, unknow
     invalid_until: '기한이 범위를 벗어나요',
     write_failed: '저장 실패',
     hook_locked_by_visual: '캐러셀·릴스가 있어 후크는 못 바꿔요',
+    deadline: '시간이 모자라 [이어서 진행] 때 다시 실행해요',
     nothing_to_change: '바꿀 내용이 없어요',
     not_skipped: '건너뛴 초안이 아니에요',
     untrusted_text_copy: '댓글 문구를 옮겨 쓰려 해서 거절했어요',

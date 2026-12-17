@@ -2,10 +2,16 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import type { ReactElement } from 'react'
 
 const h = vi.hoisted(() => ({
-  renders: [] as Array<{ el: ReactElement; opts: { width: number; height: number } }>,
+  renders: [] as Array<{
+    el: ReactElement
+    opts: { width: number; height: number; fonts?: Array<{ name: string }> }
+  }>,
   sharpCalls: [] as Array<{ quality?: number }>,
+  flattens: [] as Array<{ background?: string }>,
   sharpFail: false,
   rateAllowed: true,
+  /** 다음 렌더 하나를 빈 본문으로(satori 오류를 ImageResponse 가 삼킨 경우). */
+  emptyOnce: false,
 }))
 
 // 로케일 스위치 — 기본은 실제 값(영어 전용). koOn 이면 KO 재활성화 정책으로 바꿔 본다.
@@ -24,7 +30,9 @@ vi.mock('next/og', () => ({
   ImageResponse: class {
     constructor(el: ReactElement, opts: { width: number; height: number }) {
       h.renders.push({ el, opts })
-      return new Response(new Uint8Array([0x89, 0x50, 0x4e, 0x47]), {
+      const empty = h.emptyOnce
+      h.emptyOnce = false
+      return new Response(new Uint8Array(empty ? [] : [0x89, 0x50, 0x4e, 0x47]), {
         headers: {
           'content-type': 'image/png',
           'cache-control': 'public, immutable, no-transform, max-age=31536000',
@@ -45,7 +53,10 @@ vi.mock('@/lib/request-ip', () => ({ getClientIp: () => '203.0.113.7' }))
 vi.mock('sharp', () => ({
   default: () => {
     const chain = {
-      flatten: () => chain,
+      flatten: (o: { background?: string }) => {
+        h.flattens.push(o)
+        return chain
+      },
       jpeg: (o: { quality?: number }) => {
         h.sharpCalls.push(o)
         return chain
@@ -62,6 +73,7 @@ vi.mock('sharp', () => ({
 import { GET } from '@/app/api/social/card/route'
 import { socialBeatImageUrl, socialSlideImageUrl } from '@/lib/social/cardImageUrl'
 import { loadOgFonts, loadOgFontsWithHeavyHan } from '@/lib/share/ogFont'
+import { logger } from '@/lib/logger'
 
 /** JSX 트리의 모든 문자열 자식. */
 function texts(node: unknown): string[] {
@@ -83,11 +95,31 @@ function imgSrcs(node: unknown): string[] {
 
 const req = (path: string) => new Request(`http://localhost${path}`)
 
+/** 요소·props·계획 객체 어디에 있든 모든 문자열(순환 가드). ink 트리는 컴포넌트라 children 만으론 안 보인다. */
+function deepStrings(node: unknown, seen = new Set<unknown>()): string[] {
+  if (typeof node === 'string') return [node]
+  if (!node || typeof node !== 'object' || seen.has(node)) return []
+  seen.add(node)
+  if (Array.isArray(node)) return node.flatMap((n) => deepStrings(n, seen))
+  return Object.values(node as Record<string, unknown>).flatMap((v) => deepStrings(v, seen))
+}
+
+const savedDesign = process.env.SOCIAL_CARD_DESIGN
+
 beforeEach(() => {
   h.renders.length = 0
   h.sharpCalls.length = 0
+  h.flattens.length = 0
   h.sharpFail = false
   h.rateAllowed = true
+  h.emptyOnce = false
+  // 아래 기존 묶음은 레거시 카드의 계약 — 킬 스위치로 고정한다(ink 는 맨 아래 묶음).
+  process.env.SOCIAL_CARD_DESIGN = 'legacy'
+})
+
+afterEach(() => {
+  if (savedDesign === undefined) delete process.env.SOCIAL_CARD_DESIGN
+  else process.env.SOCIAL_CARD_DESIGN = savedDesign
 })
 
 describe('GET /api/social/card — 기본(s 없음)', () => {
@@ -123,6 +155,8 @@ describe('GET /api/social/card — 기본(s 없음)', () => {
     h.rateAllowed = false
     const res = await GET(req('/api/social/card?s=slide&t=x'))
     expect(res.status).toBe(429)
+    // next.config 의 /api no-store 규칙이 이 라우트를 빼므로 429 는 스스로 no-store(CDN 이 하루 잡지 않게).
+    expect(res.headers.get('cache-control')).toBe('no-store, max-age=0')
     expect(h.renders).toHaveLength(0)
   })
 })
@@ -408,5 +442,128 @@ describe('GET /api/social/card — 영어 전용 기본값', () => {
     expect(texts(h.renders[1].el).join(' ')).toContain('사주 · 오늘의 일진')
     await GET(req('/api/social/card?s=slide&v=saju&i=1&n=3&k=detail&t=Fire&b=Hold&lang=ko'))
     expect(texts(h.renders[2].el).join(' ')).toContain('사주 · 오늘의 일진')
+  })
+})
+
+describe('GET /api/social/card — 디자인 스위치(ink 기본 · d=legacy · SOCIAL_CARD_DESIGN=legacy)', () => {
+  beforeEach(() => {
+    delete process.env.SOCIAL_CARD_DESIGN
+  })
+
+  const fontNames = (i = 0) => (h.renders[i].opts.fonts ?? []).map((f) => f.name)
+
+  it('기본(env 없음 · d 없음) = ink — 번들 폰트만, 레거시 폰트 로더는 안 부른다', async () => {
+    vi.mocked(loadOgFonts).mockClear()
+    const res = await GET(req('/api/social/card?v=saju&t=Fire%20Horse&h=Hold%20the%20line&lang=en'))
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-type')).toBe('image/png')
+    expect(res.headers.get('cache-control')).toContain('max-age=86400')
+    expect(h.renders).toHaveLength(1)
+    expect(h.renders[0].opts).toMatchObject({ width: 1080, height: 1350 })
+    expect(new Set(fontNames())).toEqual(new Set(['InkSerif', 'InkSans', 'InkHanja']))
+    expect(loadOgFonts).not.toHaveBeenCalled()
+    // ink 트리는 컴포넌트(계획된 줄) — 문자열은 props 깊숙이 있다. 실제 픽셀은 inkRender.test 가 satori 로 그린다.
+    const all = deepStrings(h.renders[0].el)
+    expect(all).toEqual(expect.arrayContaining(['Hold', 'the', 'line']))
+    expect(all).not.toContain('KOREAN ASTROLOGY (SAJU)')
+  })
+
+  it('d=legacy 면 그 URL 만 예전 카드', async () => {
+    await GET(req('/api/social/card?v=saju&t=Fire%20Horse&h=Hold%20the%20line&d=legacy'))
+    expect(texts(h.renders[0].el)).toContain('KOREAN ASTROLOGY (SAJU)')
+    expect(h.renders[0].opts.fonts).toBeUndefined()
+  })
+
+  it('SOCIAL_CARD_DESIGN=legacy 는 d=ink 보다 우선(킬 스위치 — 저장된 URL 도 롤백)', async () => {
+    process.env.SOCIAL_CARD_DESIGN = 'legacy'
+    await GET(req('/api/social/card?v=saju&t=Fire%20Horse&h=Hold%20the%20line&d=ink'))
+    expect(texts(h.renders[0].el)).toContain('KOREAN ASTROLOGY (SAJU)')
+  })
+
+  it('fmt=jpg ⇒ JPEG, 종이 색으로 flatten(밤 종이 = 남색)', async () => {
+    const res = await GET(
+      req('/api/social/card?v=tarot&t=The%20Star&h=Quiet%20hope&a=tarot%3A17&tone=night&fmt=jpg')
+    )
+    expect(res.headers.get('content-type')).toBe('image/jpeg')
+    expect(h.flattens).toEqual([{ background: '#1b2030' }])
+  })
+
+  it('s=story · s=cover = 1080×1920 JPEG, s=beat = 1080×1920 PNG(video.ts 계약)', async () => {
+    const story = await GET(
+      req('/api/social/card?s=story&v=saju&t=Wood%20Rat%20day&h=Start%20small')
+    )
+    const cover = await GET(req('/api/social/card?s=cover&v=saju&h=Start%20small&a=el%3Awood'))
+    const beat = await GET(req('/api/social/card?s=beat&v=saju&t=Start%20small&i=2&n=5'))
+    expect(story.headers.get('content-type')).toBe('image/jpeg')
+    expect(cover.headers.get('content-type')).toBe('image/jpeg')
+    expect(beat.headers.get('content-type')).toBe('image/png')
+    for (const r of h.renders) expect(r.opts).toMatchObject({ width: 1080, height: 1920 })
+    expect(h.sharpCalls).toHaveLength(2)
+  })
+
+  it('s=story · s=cover 도 킬 스위치 뒤엔 레거시 세로 프레임(JPEG) — 404·빈 이미지 없음', async () => {
+    process.env.SOCIAL_CARD_DESIGN = 'legacy'
+    const res = await GET(req('/api/social/card?s=story&v=saju&t=Wood%20Rat%20day&h=Start%20small'))
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-type')).toBe('image/jpeg')
+    expect(h.renders[0].opts).toMatchObject({ width: 1080, height: 1920 })
+    expect(texts(h.renders[0].el).join(' ')).toContain('Start small')
+  })
+
+  it('ink 렌더가 빈 본문이면(삼켜진 satori 오류) 같은 요청을 레거시로 그린다', async () => {
+    h.emptyOnce = true
+    const res = await GET(req('/api/social/card?v=saju&t=Fire%20Horse&h=Hold%20the%20line'))
+    expect(res.status).toBe(200)
+    expect(h.renders).toHaveLength(2)
+    expect(texts(h.renders[1].el)).toContain('KOREAN ASTROLOGY (SAJU)')
+  })
+
+  it('ink 렌더 실패 로그에는 원본 s 대신 아는 변형 이름이나 앞 32자만 남긴다(공개 라우트)', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined)
+    try {
+      const junk = 'Z'.repeat(500) + '\n\u0007tail'
+      h.emptyOnce = true
+      await GET(req(`/api/social/card?s=${encodeURIComponent(junk)}&v=saju&t=x&h=Rest`))
+      h.emptyOnce = true
+      await GET(req('/api/social/card?s=beat&v=saju&t=Rest%20today&i=1&n=4'))
+      const failed = warn.mock.calls.filter(([msg]) => String(msg).includes('ink render failed'))
+      expect(failed.map(([, meta]) => (meta as { variant: string }).variant)).toEqual([
+        'Z'.repeat(32),
+        'beat',
+      ])
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  it('한국어 카드(KO 켜짐 + lang=ko)는 레거시 — ink 폰트엔 한글이 없다', async () => {
+    loc.koOn = true
+    try {
+      await GET(req('/api/social/card?v=saju&t=x&h=%ED%95%9C%EA%B8%80&lang=ko'))
+      expect(h.renders[0].opts.fonts).toBeUndefined()
+    } finally {
+      loc.koOn = false
+    }
+  })
+
+  it('이상한 입력(이모지·한글·긴 글·틀린 a/tone/p/days)도 200 — 화이트리스트 밖은 버린다', async () => {
+    const long = 'word '.repeat(400)
+    const qs = [
+      `v=nope&h=${encodeURIComponent('🔥 불 Fire ÿ ' + long)}&t=${encodeURIComponent(long)}`,
+      'a=animal%3Acat%3Afire&tone=purple&p=%E7%94%B2&days=Mon1%E7%94%B2%E5%AD%90&g=%F0%9F%90%89%E7%94%B2',
+      's=slide&k=detail&i=99&n=0&t=' + encodeURIComponent(long) + '&b=' + encodeURIComponent(long),
+      's=story&li=' +
+        encodeURIComponent('Good:' + long + ';x') +
+        '&dl=' +
+        encodeURIComponent('<b>'),
+      's=cover&a=' + encodeURIComponent('tarot:99') + '&h=' + encodeURIComponent(long),
+      's=beat&t=&i=-3',
+    ]
+    for (const q of qs) {
+      const res = await GET(req(`/api/social/card?${q}`))
+      expect(res.status, q).toBe(200)
+    }
+    // 레거시로 떨어진 요청 없음 — 전부 ink 폰트
+    for (let i = 0; i < h.renders.length; i++) expect(fontNames(i)).toContain('InkSerif')
   })
 })

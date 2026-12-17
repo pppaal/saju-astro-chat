@@ -110,13 +110,19 @@ function socialRows(
     sched && sched.threadsForfeited + sched.igForfeited > 0
       ? ` · 정지로 건너뜀 ${sched.threadsForfeited}/${sched.igForfeited}`
       : ''
+  // IG 스토리 — 피드 상한과 별개로 센다(stories.ts). 계획이 없으면(꺼짐) 생략.
+  const st = social?.stories
+  const storyNote =
+    st && st.enabled && st.planned > 0
+      ? ` · 스토리 ${st.published}/${st.planned}${st.failed > 0 ? ` (실패 ${st.failed}${st.lastErrorCode ? `, ${st.lastErrorCode}` : ''})` : ''}`
+      : ''
   const publishDetail =
     platforms.length === 0
       ? 'THREADS_*/IG_* 키 미설정 — 복사→수동 게시만'
       : autoPublish.length === 0
         ? `SOCIAL_AUTO_PUBLISH 미설정 — 어드민 수동 발행만 (${platforms.join(', ')})`
         : sched
-          ? `오늘 Threads ${sched.threadsPublished}/${sched.threadsLimit} · IG ${sched.igPublished}/${sched.igLimit} (지금까지 목표 ${sched.threadsDue}/${sched.igDue})${forfeitNote}`
+          ? `오늘 Threads ${sched.threadsPublished}/${sched.threadsLimit} · IG ${sched.igPublished}/${sched.igLimit} (지금까지 목표 ${sched.threadsDue}/${sched.igDue})${forfeitNote}${storyNote}`
           : `자동 발행: ${platforms.join(', ')}`
   // 일시정지 — 정지 상태를 읽지 못하면 크론이 게시를 멈추므로(fail-closed) off 로 보인다.
   const pauseView = social?.pause

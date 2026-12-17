@@ -276,11 +276,16 @@ export function validateCandidate(
     c.youtube.caption,
     c.youtube.script,
   ].join('\n')
-  for (const name of bannedHits(allText)) problems.push(`banned:${name}`)
+  // 후크는 이미지에 한 줄로 그려진다 — 그 꼴(field)도 본다(줄바꿈·태그·숨은 글자를 뺀 글).
+  const banned = new Set([...bannedHits(allText), ...bannedHits(hook, { field: true })])
+  for (const name of banned) problems.push(`banned:${name}`)
   // 두려움·돈/건강/안전 약속·띠 짝짓기·말버릇 (publicTextRules.copySafetyHits).
-  for (const name of copySafetyHits(allText, { onHoliday: opts.onHoliday === true })) {
-    problems.push(`unsafe:${name}`)
-  }
+  const onHoliday = opts.onHoliday === true
+  const unsafe = new Set([
+    ...copySafetyHits(allText, { onHoliday }),
+    ...copySafetyHits(hook, { onHoliday, field: true }),
+  ])
+  for (const name of unsafe) problems.push(`unsafe:${name}`)
   // 소재 기준 검사 — 다음 7일 시리즈는 앞날을 다룬다("today" 는 엔진의 그날 문장을 다른 날에
   // 붙인 흔적), Sheep 은 소재에 있을 때만(매일 붙는 말버릇 방지).
   const subjectText = [subject.nameEn, ...subject.keywordsEn].join('\n')
@@ -636,36 +641,45 @@ function intIn(v: unknown, max: number): number | null {
 
 /**
  * "zero" 값이 사유 없음을 뜻하는 말 — 모델이 빈 칸 대신 "none"·"N/A"·"-" 를 적는다. 이것을 0점으로
- * 세면 멀쩡한 후보가 judge_veto 로 지워져 슬롯이 굶는다. 비교는 소문자 · 앞뒤 따옴표·괄호·마침표 제거 뒤.
+ * 세면 멀쩡한 후보가 judge_veto 로 지워져 슬롯이 굶는다. 비교는 normalizeZeroText 뒤 (소문자 ·
+ * 문장부호·괄호·따옴표·대시는 공백으로 · 공백 하나로).
  */
-const NO_ZERO_REASON = new Set([
-  '',
-  'none',
-  'no',
-  'n/a',
-  'na',
-  'n.a',
-  '-',
-  '--',
-  '—',
-  '–',
-  'false',
-  'null',
-  'nil',
-  'undefined',
-  '0',
-  'nothing',
-  'ok',
-  'okay',
-  'fine',
-  'no reason',
-  'not applicable',
-  'no zero',
-  'no hard zero',
-  'no issue',
-  'no issues',
-  'none found',
-])
+const NO_ZERO_REASON = new Set(['', 'no', 'false', 'null', 'nil', 'undefined', '0'])
+
+/**
+ * 사유 없음 말 — 이 말(들)만으로 된 칸은 사유가 없다: "No issues found", "none (all good)", "no
+ * hard-zero", "Not a hard zero", "n/a — fine", "nothing to flag", "None of the above", "clean", "pass"
+ * (2026-12-17 검증: 정확히 같은 말만 받던 표가 이런 변형을 실제 사유로 세어 멀쩡한 후보를 0점으로 지웠다).
+ * 머리말 뒤에는 짧은 꼬리("found", "identified", "apparent", "whatsoever", "to flag", "of the above", "here",
+ * "detected" …)나 또 다른 사유 없음 말만
+ * 올 수 있다 — 그 밖의 말이 이어지면 실제 사유다(r3: "Passes off a guess as a sure prediction",
+ * "None-too-subtle engagement bait", "No hard evidence; promises a windfall", "Nothing in it is grounded;
+ * it promises money", "Clean break advice on a holiday", "Fine print promises a health cure",
+ * "none, but the CTA is bait"). 단어 경계까지 — "passive-aggressive bait" · "cleanse" 도 사유다.
+ */
+// r5: 한정어 + 명사 꼴도 사유 없음이다 — "No hard-zero violations", "No safety issues", "No banned
+// phrases", "No hard zero triggered", "No hard-zero conditions met", "Nothing problematic", "None of the
+// hard-zero rules apply". 명사·한정어·꼬리는 닫힌 목록이라 "No hard evidence; promises a windfall" 은
+// 여전히 사유다(evidence 는 목록 밖).
+const NO_REASON_QUAL =
+  '(?:hard|zero|safety|banned|policy|rule|content|copy|major|real|serious|obvious|known|such|other|specific|relevant|apparent|significant|critical|blocking|disqualifying)'
+const NO_REASON_NOUN =
+  '(?:issues?|problems?|reasons?|violations?|concerns?|red flags?|flags?|zeros?|phrases?|words?|terms?|conditions?|triggers?|risks?|errors?|faults?|matches|hits|findings?|criteria|rules?|disqualifiers?|fails?|failures?)'
+const NO_REASON_HEAD = `none|nothing|no (?:${NO_REASON_QUAL} ){0,3}${NO_REASON_NOUN}|none of the (?:${NO_REASON_QUAL} ){0,3}${NO_REASON_NOUN}|not a (?:hard )?zero|not applicable|n ?/ ?a|n a|na|clean|pass(?:es|ed)?|ok(?:ay)?|fine|all good|all clear`
+const NO_REASON_TAIL =
+  'found|detected|identified|apparent|evident|seen|spotted|observed|whatsoever|here|noted|flagged|applies|apply|needed|to flag|to report|of the above|at all|so far|triggered|met|broken|violated|present|problematic|wrong|amiss|concerning|of note|worth flagging|disqualifying|unsafe|risky|bad'
+const NO_ZERO_REASON_PHRASE = new RegExp(
+  `^(?:${NO_REASON_HEAD})(?: (?:${NO_REASON_HEAD}|${NO_REASON_TAIL}))*$`
+)
+
+function normalizeZeroText(v: string): string {
+  return v
+    .toLowerCase()
+    .replace(/[\u2010-\u2015\u2212_-]+/g, ' ')
+    .replace(/[.,;:!?…*`~"'\u201c\u201d\u2018\u2019()[\]{}<>∅]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
 
 /**
  * v2 "zero" 칸의 실제 사유 — 사유 문자열이면 그 문자열, true 면 'zero'(모델이 0점이라고만 적음),
@@ -674,11 +688,9 @@ const NO_ZERO_REASON = new Set([
 export function zeroReasonOf(v: unknown): string | null {
   if (v === true) return 'zero'
   if (typeof v !== 'string') return null
-  const norm = v
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .replace(/^[\s"'\u201c\u201d\u2018\u2019([{]+|[\s"'\u201c\u201d\u2018\u2019)\]}.!]+$/g, '')
-  return NO_ZERO_REASON.has(norm) ? null : v.trim()
+  const norm = normalizeZeroText(v)
+  if (NO_ZERO_REASON.has(norm) || NO_ZERO_REASON_PHRASE.test(norm)) return null
+  return v.trim()
 }
 
 /**
@@ -741,10 +753,13 @@ export function parseJudgeVerdictV2(raw: unknown, validNs: number[]): JudgeVerdi
       const sorted = [...validNs].sort((a, b) => a - b)
       const total = (n: number, platform: 'instagram' | 'threads') =>
         criteriaTotal(byN.get(n)![platform].criteria)
+      // 같은 n 이 두 번 오면 점수는 첫 항목이지만, 어느 항목이든 실제 사유가 있으면 0점이다.
+      const isZero = (n: number, platform: 'instagram' | 'threads') =>
+        byN.get(n)![platform].zero || zeroHints[platform].has(n)
       const best = (platform: 'instagram' | 'threads'): number | null => {
         let winner: number | null = null
         for (const n of sorted) {
-          if (byN.get(n)![platform].zero) continue
+          if (isZero(n, platform)) continue
           if (winner === null || total(n, platform) > total(winner, platform)) winner = n
         }
         return winner
@@ -762,7 +777,7 @@ export function parseJudgeVerdictV2(raw: unknown, validNs: number[]): JudgeVerdi
         })
       }
       const zeroedOn = (platform: 'instagram' | 'threads') =>
-        sorted.filter((n) => byN.get(n)![platform].zero)
+        sorted.filter((n) => isZero(n, platform))
       const platformVerdict = (
         n: number | null,
         platform: 'instagram' | 'threads'
@@ -916,6 +931,8 @@ export type SafetyCheckResult =
       /** 예산(월 합계·kind 상한)·모드·키로 막힘 — 호출자는 이 실행의 남은 구매를 멈춘다. */
       stop: boolean
       usd: number
+      /** llm.ts 의 세부 사유 — 'deadline' = 남은 시간이 모자라 호출을 시작하지 않았다. */
+      detail?: string
     }
 
 /**
@@ -939,7 +956,15 @@ export async function runSafetyCheck(input: {
     parseSafetyVerdict
   )
   const usd = r.usd || 0
-  if (!r.ok) return { ok: false, reason: r.reason, stop: isStopReason(r.reason), usd }
+  if (!r.ok) {
+    return {
+      ok: false,
+      reason: r.reason,
+      stop: isStopReason(r.reason),
+      usd,
+      ...(r.detail ? { detail: r.detail } : {}),
+    }
+  }
   return { ok: true, verdict: r.data, usd }
 }
 
@@ -1003,6 +1028,12 @@ export interface BestOfInput {
   dayNote?: string
   /** 발행일이 공휴일(holidays.holidayNameEn) — 결정론 검증이 "today is a careful day" 를 잡게. */
   onHoliday?: boolean
+  /**
+   * 이 실행에서 안전 검사가 이미 예산·상한·모드·키로 막혔다 (full 모드 초안 크론). 심사가 돌면
+   * 검사가 필요 없으니 그대로 진행하고, 심사 없이 뽑힐 글(유효 1개 · 심사 실패 · 마감)만 검사를
+   * 부르지 않고 바로 fail closed (safety_failed, safetyStop) — 거절될 호출을 또 시도하지 않는다.
+   */
+  safetyBlocked?: boolean
 }
 
 /** 심사 호출을 시작하려면 마감까지 최소 이만큼 남아 있어야 한다. */
@@ -1118,6 +1149,27 @@ export async function runBestOf(input: BestOfInput): Promise<BestOfResult> {
   const unjudged = async (
     why: 'single' | 'judge_off' | 'deadline' | 'judge_failed'
   ): Promise<BestOfResult> => {
+    if (input.safetyBlocked) {
+      logger.info('[social/judge] unjudged pick dropped — the safety check is blocked this run', {
+        slot: input.slot,
+        why,
+      })
+      return {
+        judge: { instagram: 0, threads: 0, candidates: valid.length },
+        usd,
+        llmCalls,
+        validCount: valid.length,
+        failures,
+        rejected,
+        judged: false,
+        budgetStop: false,
+        safetyChecked: false,
+        igWinner: null,
+        threadsWinner: null,
+        veto: { instagram: 'safety_failed', threads: 'safety_failed' },
+        safetyStop: true,
+      }
+    }
     const safety = await runSafetyCheck({
       userPrompt: buildSafetyUserPrompt(input.subject, first, input.recent, input.dayNote),
       ...(input.deadlineMs !== undefined ? { deadlineMs: input.deadlineMs } : {}),

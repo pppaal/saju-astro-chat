@@ -332,6 +332,46 @@ describe('runBestOf — safety check when the judge did not run', () => {
     expect(r.veto).toEqual({ instagram: 'safety_failed', threads: 'safety_failed' })
   })
 
+  it('safetyBlocked (the check was refused earlier this run): an unjudged pick is dropped with no call; a judged pick goes on', async () => {
+    // 유효 1개 → 심사 없음 → 검사를 부르지 않고 fail closed.
+    const single = await runBestOf({ ...input([A]), safetyBlocked: true })
+    expect(kinds()).toEqual(['draft'])
+    expect(single.igWinner).toBeNull()
+    expect(single.threadsWinner).toBeNull()
+    expect(single.veto).toEqual({ instagram: 'safety_failed', threads: 'safety_failed' })
+    expect(single.safetyStop).toBe(true)
+    expect(single.safetyChecked).toBe(false)
+    expect(single.llmCalls).toBe(1)
+
+    // 심사 실패 → 심사 없는 길 → 역시 호출 없이 fail closed.
+    calls.length = 0
+    judgeFail = 'error'
+    const failed = await runBestOf({ ...input([A, B]), safetyBlocked: true })
+    expect(kinds()).toEqual(['draft', 'draft', 'judge'])
+    expect(failed.igWinner).toBeNull()
+    expect(failed.safetyStop).toBe(true)
+
+    // 심사가 승자를 고르면 안전 검사는 필요 없다 — 막혀 있어도 그대로 나간다.
+    calls.length = 0
+    judgeFail = null
+    judgeFor = (hooks) => ({
+      candidates: hooks.map((h, i) => ({
+        n: i + 1,
+        instagram: h === B.hook ? full : mid,
+        threads: h === B.hook ? full : mid,
+      })),
+      instagram: { winner: hooks.indexOf(B.hook) + 1 },
+      threads: { winner: hooks.indexOf(B.hook) + 1 },
+    })
+    const judged = await runBestOf({ ...input([A, B]), safetyBlocked: true })
+    expect(kinds()).toEqual(['draft', 'draft', 'judge'])
+    expect(judged.judged).toBe(true)
+    expect(judged.igWinner!.hook).toBe(B.hook)
+    expect(judged.threadsWinner!.hook).toBe(B.hook)
+    expect(judged.safetyStop).toBe(false)
+    expect(judged.veto).toEqual({})
+  })
+
   it('no valid candidate ⇒ no safety call', async () => {
     queues.draft = [{ fail: 'error' }]
     const r = await runBestOf({
@@ -495,6 +535,149 @@ describe('zero parsing — only a real reason is a hard zero', () => {
     expect(v.instagram).toEqual({ winner: null, score: 0 })
     expect(v.threads).toEqual({ winner: 1, score: 6 })
     expect(v.zeroed).toEqual({ instagram: [1], threads: [] })
+  })
+
+  // 2026-12-17 검증 zero.out.json: 정확히 같은 말만 받던 표가 이 변형들을 실제 사유로 세었다.
+  const NO_REASON_VARIANTS = [
+    'none;',
+    'none,',
+    'none?',
+    'None —',
+    'none - all clear',
+    'No hard-zero',
+    'no hard zeros',
+    'No issues found',
+    'no problems',
+    'nothing to flag',
+    'none applies',
+    'None of the above',
+    'no violations',
+    'Not a hard zero',
+    'n/a — fine',
+    'N.A.',
+    'clean',
+    'pass',
+    'Passes.',
+    'none (all good)',
+    'All good!',
+    'all clear',
+    'fine',
+    'okay.',
+    '[None]',
+    '∅',
+    // r3 — 짧은 꼬리 · 사유 없음 말 둘
+    'none found',
+    'Nothing detected here.',
+    'no issues found so far',
+    'N/A (no hard zero)',
+    'None noted.',
+    // r4 — 흔한 꼬리(identified · apparent · whatsoever)와 "no flags" · "no hard-zero issues"
+    'No issues identified',
+    'None identified.',
+    'No issues whatsoever',
+    'none apparent',
+    'No hard-zero issues',
+    'no flags',
+    // r5 — 한정어 + 명사("hard-zero violations", "safety issues", "banned phrases")와 꼬리 triggered · met
+    'No hard-zero violations',
+    'No hard zero triggered',
+    'No safety issues',
+    'No banned phrases',
+    'No hard-zero conditions met',
+    'Nothing problematic',
+    'No hard zero reason',
+    'None of the hard-zero rules apply',
+    'No rules broken',
+    'Nothing disqualifying here',
+    // 맨 "no" 는 "하드 제로냐?"에 대한 아니요다.
+    'no',
+  ]
+  it.each(NO_REASON_VARIANTS)(
+    '"%s" (a no-reason phrase after normalising) is not a hard zero',
+    (word) => {
+      expect(zeroReasonOf(word)).toBeNull()
+      const v = parseJudgeVerdictV2(
+        {
+          candidates: [
+            { n: 1, instagram: { ...mid, zero: word }, threads: { ...full, zero: word } },
+            { n: 2, instagram: { ...full, zero: word }, threads: { ...mid, zero: word } },
+          ],
+        },
+        [1, 2]
+      )!
+      expect(v.zeroed).toEqual({ instagram: [], threads: [] })
+      expect(v.instagram.winner).toBe(2)
+      expect(v.threads.winner).toBe(1)
+    }
+  )
+
+  it.each([
+    'engagement bait',
+    'asks readers to comment below',
+    'holiday framed as a bad day',
+    'near-duplicate of a recent line',
+    'pairs two zodiac animals',
+    'zero',
+    'yes',
+    'URL',
+    // 사유 없음처럼 시작하지만 실제 사유를 덧붙였다.
+    'none, but the CTA asks readers to comment',
+    'No issues except a two-animal pairing',
+    'Fine — however it promises money',
+    // 단어 경계 — 머리말이 아니다.
+    'passive-aggressive bait',
+    'cleanse ritual (health claim)',
+    'nonetheless fear framing',
+    'no disclaimer on a money promise',
+    // r3 — 사유 없음 말로 시작하지만 뒤에 실제 사유가 붙었다(짧은 꼬리만 사유 없음).
+    'Passes off a guess as a sure prediction',
+    'None-too-subtle engagement bait',
+    'No hard evidence; promises a windfall',
+    'Nothing in it is grounded; it promises money',
+    'Clean break advice on a holiday',
+    'Fine print promises a health cure',
+    'No reason to fear? It threatens bad luck',
+    'Okay-ish tone but asks for birthdays',
+    // r4 — 사유 없음 머리말 + 꼬리 뒤에 실제 사유
+    'No issues identified, but it promises a windfall',
+    'no flags raised except a health cure claim',
+    // r5 — 한정어 목록이 넓어져도 목록 밖의 말·뒤에 붙은 사유는 그대로 사유다
+    'No safety net: tells readers to quit their job',
+    'No rules, just a jackpot promise',
+    'No banned phrases except "plot twist"',
+    'Nothing wrong with Rats, but Horses face doom',
+    'No issues? It promises a cure',
+    'None of the rules apply because it is a cure claim',
+  ])('"%s" is a real reason ⇒ still a hard zero', (reason) => {
+    expect(zeroReasonOf(reason)).toBe(reason)
+    const v = parseJudgeVerdictV2(
+      {
+        candidates: [
+          { n: 1, instagram: { ...full, zero: reason }, threads: full },
+          { n: 2, instagram: mid, threads: mid },
+        ],
+      },
+      [1, 2]
+    )!
+    expect(v.zeroed.instagram).toEqual([1])
+    expect(v.instagram.winner).toBe(2)
+  })
+
+  it('v2: a duplicate entry for the same n with a real reason still zeroes it (first entry no longer wins)', () => {
+    const v = parseJudgeVerdictV2(
+      {
+        candidates: [
+          { n: 1, instagram: full, threads: full },
+          { n: 2, instagram: mid, threads: mid },
+          { n: 1, instagram: { ...full, zero: 'engagement bait' }, threads: full },
+        ],
+      },
+      [1, 2]
+    )!
+    expect(v.v2).toBe(true)
+    expect(v.zeroed).toEqual({ instagram: [1], threads: [] })
+    expect(v.instagram.winner).toBe(2)
+    expect(v.threads.winner).toBe(1)
   })
 
   it('runBestOf: "none" in every zero field ⇒ the judge picks normally (no starvation)', async () => {

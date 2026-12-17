@@ -22,6 +22,10 @@
 // 글에 무료 페이지 링크 답글 1개(하루 1번·글당 1번, SOCIAL_SELF_LINK_REPLY, 일시정지 존중).
 // 이미 단 날은 락만 보고 끝난다. 실패해도 발행 결과에는 영향이 없다.
 //
+// IG 스토리(stories.ts): 맨 끝에, IG 가 대상일 때만 — 아침 일진(13–17 UTC) · 새 피드 글 알림(19–23 UTC) ·
+// 타로 날 저녁 타로(01–03 UTC). 하루 2~3장(SOCIAL_IG_STORIES_PER_DAY, SOCIAL_IG_STORIES=off 로 끔).
+// 피드 상한(IG 3)에 들어가지 않고, 실패해도 피드·응답 코드에 영향이 없다. 크론 항목은 늘리지 않는다.
+//
 // Vercel cron: vercel.json — 매일 위 9개 시각의 5분. 보안은 다른 cron 과 동일.
 
 import { NextResponse } from 'next/server'
@@ -38,6 +42,7 @@ import { autoPublishLocales, configuredPlatforms, publishAndRecord } from '@/lib
 import { readPublishMarkers } from '@/lib/social/publish/marker'
 import { getDirection } from '@/lib/social/direction'
 import { runSelfLinkReply, type SelfLinkResult } from '@/lib/social/selfLinkReply'
+import { runIgStories, type StoryRunSummary } from '@/lib/social/stories'
 import {
   isPaused,
   readForfeit,
@@ -69,6 +74,8 @@ const RUN_LOCK_TTL_SECONDS = 280
 const START_DEADLINE_MS = 175_000
 // 셀프 링크 댓글(요청 2번)을 시작하지 않는 마감 — maxDuration(300초) 안에 여유 있게.
 const SELF_LINK_DEADLINE_MS = 240_000
+// 새 스토리 게시를 시작하지 않는 마감 — 스토리 1장(컨테이너 + 게시 재시도 ≈ 15~30초)이 300초 안에.
+const STORY_DEADLINE_MS = 250_000
 
 function validateCronSecret(request: Request): boolean {
   const authHeader = request.headers.get('authorization')
@@ -298,17 +305,34 @@ async function handle(request: Request): Promise<NextResponse> {
       }
     }
 
-    // 전 플랫폼이 예외로 죽었으면 5xx — 조용한 미발행보다 알람이 낫다.
-    if (anyThrew && outcomes.every((o) => o.published === 0)) {
-      return NextResponse.json({ success: false, date, outcomes }, { status: 500 })
-    }
+    // 전 플랫폼이 예외로 죽었으면 5xx — 조용한 미발행보다 알람이 낫다(스토리 결과는 상관없다).
+    const feedFailed = anyThrew && outcomes.every((o) => o.published === 0)
     // 그날 첫 Threads 글에 셀프 링크 답글(하루 1번). 절대 throw 하지 않는다.
     let selfLink: SelfLinkResult | undefined
-    if (targets.includes('threads') && Date.now() - start < SELF_LINK_DEADLINE_MS) {
+    if (!feedFailed && targets.includes('threads') && Date.now() - start < SELF_LINK_DEADLINE_MS) {
       selfLink = await runSelfLinkReply({ date, getDrafts })
       if (selfLink.status === 'posted' || selfLink.status === 'failed') {
         logger.info('[Cron social-publish] self-link reply', { date, ...selfLink })
       }
+    }
+    // IG 스토리 — 피드가 다 끝난 뒤, 자기 슬롯·클레임·상태로. 절대 throw 하지 않고, 피드 몫·응답 코드·
+    // 경보에 들어가지 않는다(stories.ts). 마감 뒤면 시작하지 않는다(다음 슬롯이 따라잡는다).
+    let stories: StoryRunSummary | undefined
+    if (targets.includes('instagram') && Date.now() - start < STORY_DEADLINE_MS) {
+      stories = await runIgStories({ date, now, deadlineMs: start + STORY_DEADLINE_MS })
+      if (stories.frames.length > 0) {
+        logger.info('[Cron social-publish] stories', {
+          date,
+          status: stories.status,
+          frames: stories.frames,
+        })
+      }
+    }
+    if (feedFailed) {
+      return NextResponse.json(
+        { success: false, date, outcomes, ...(stories ? { stories } : {}) },
+        { status: 500 }
+      )
     }
     return NextResponse.json({
       success: true,
@@ -316,6 +340,7 @@ async function handle(request: Request): Promise<NextResponse> {
       published: outcomes.reduce((n, o) => n + o.published, 0),
       outcomes,
       ...(selfLink ? { selfLink } : {}),
+      ...(stories ? { stories } : {}),
     })
   } finally {
     if (lock === true) await cacheDel(RUN_LOCK_KEY)

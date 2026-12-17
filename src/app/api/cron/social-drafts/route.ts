@@ -133,7 +133,11 @@ async function handle(request: Request): Promise<NextResponse> {
     }
     let visuals: VisualRunReport | null = null
     try {
-      visuals = await renderDailyVisuals(date, { deadlineMs: start + VISUALS_DEADLINE_MS })
+      // 뒤 실행이 남았으면 일시적인 안전 검사 실패는 Ken Burns 폴백 대신 다음 실행이 다시 본다.
+      visuals = await renderDailyVisuals(date, {
+        deadlineMs: start + VISUALS_DEADLINE_MS,
+        moreRunsToday: moreRuns,
+      })
     } catch (error) {
       // 비주얼 실패는 초안에 영향 없음(이미지 발행 폴백) — 리포트만 null.
       logger.error('[Cron social-drafts] visuals failed', { date, error })
