@@ -15,10 +15,10 @@ import { generateJsonLd, generateLocalizedMetadata } from '@/components/seo/SEO'
 import { computeAllZodiacDaily } from '@/lib/fortune/zodiacDaily'
 import { plainDayName } from '@/lib/fortune/zodiacDayDetail'
 import { buildIpchunTable } from '@/lib/fortune/ipchunTable'
-import { zoneCityLabel } from '@/lib/fortune/viewerZone'
 import type { AnimalSlug } from '@/lib/fortune/findAnimal'
 import FindYourAnimal, { type FindAnimalCard } from '@/components/fortune/FindYourAnimal'
 import FortuneZoneSync from '@/components/fortune/FortuneZoneSync'
+import FortuneZoneCity from '@/components/fortune/FortuneZoneCity'
 import { fortuneToday } from './fortuneToday'
 
 export const dynamic = 'force-dynamic'
@@ -138,9 +138,18 @@ export default async function FortuneIndexPage() {
           </span>
         </p>
         <p style={{ fontSize: 12.5, color: '#8a8474', margin: '0 0 10px' }}>
-          {isKo
-            ? `날짜는 ${zoneCityLabel(zone.timeZone)} 시간 기준이에요.`
-            : `Dates follow ${zoneCityLabel(zone.timeZone)} time.`}
+          {/* 도시 이름은 마운트 뒤 기기 존으로(날짜가 같을 때) — FortuneZoneCity. */}
+          {isKo ? (
+            <>
+              날짜는 <FortuneZoneCity serverZone={zone.timeZone} serverDate={today.date} /> 시간
+              기준이에요.
+            </>
+          ) : (
+            <>
+              Dates follow <FortuneZoneCity serverZone={zone.timeZone} serverDate={today.date} />{' '}
+              time.
+            </>
+          )}
         </p>
         <p style={{ fontSize: 14.5, lineHeight: 1.75, color: '#55503f', margin: '0 0 22px' }}>
           {isKo

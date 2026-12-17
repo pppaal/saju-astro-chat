@@ -92,6 +92,7 @@ vi.mock('@/components/destiny-map/chat-panels', () => ({
 }))
 
 import TarotChatScreen from '@/components/tarot/TarotChatScreen'
+import { DECK_STYLES, DECK_STYLE_INFO } from '@/lib/tarot/tarot.types'
 
 describe('TarotChatScreen', () => {
   beforeEach(() => {
@@ -164,6 +165,7 @@ describe('TarotChatScreen', () => {
   })
 
   it('pushes to the reading route after a successful prefetch (typed question)', async () => {
+    sessionState.status = 'authenticated'
     apiFetch.mockResolvedValue({ ok: true, status: 200 })
     render(<TarotChatScreen />)
 
@@ -182,6 +184,7 @@ describe('TarotChatScreen', () => {
   })
 
   it('starts a reading directly from a seed-question chip', async () => {
+    sessionState.status = 'authenticated'
     apiFetch.mockResolvedValue({ ok: true, status: 200 })
     render(<TarotChatScreen />)
 
@@ -199,7 +202,8 @@ describe('TarotChatScreen', () => {
     expect(push).not.toHaveBeenCalled()
   })
 
-  it('saves a pending chat (no navigation) when prefetch returns 401', async () => {
+  it('saves a pending chat (no navigation) when prefetch returns 401 (session expired)', async () => {
+    sessionState.status = 'authenticated'
     apiFetch.mockResolvedValue({ ok: false, status: 401 })
     render(<TarotChatScreen />)
 
@@ -215,6 +219,7 @@ describe('TarotChatScreen', () => {
   })
 
   it('still navigates when prefetch throws (network error is non-blocking)', async () => {
+    sessionState.status = 'authenticated'
     apiFetch.mockRejectedValue(new Error('offline'))
     render(<TarotChatScreen />)
 
@@ -225,12 +230,86 @@ describe('TarotChatScreen', () => {
   })
 
   it('submits on Enter (no shift) via keydown handler', async () => {
+    sessionState.status = 'authenticated'
     apiFetch.mockResolvedValue({ ok: true, status: 200 })
     render(<TarotChatScreen />)
     const ta = screen.getByTestId('chat-textarea')
     fireEvent.change(ta, { target: { value: '결혼운?' } })
     fireEvent.keyDown(ta, { key: 'Enter', shiftKey: false })
     await waitFor(() => expect(push).toHaveBeenCalled())
+  })
+
+  // 손님은 카드부터 고른다 — prefetch(401 → 전역 로그인 모달)를 건너뛰고 질문 · 덱을 실어 리딩 화면으로.
+  // 가입 안내는 카드를 다 고른 뒤 리딩 화면이 띄운다('Your cards are saved').
+  describe('guest (unauthenticated) goes straight to card picking', () => {
+    it('seed chip → reading page with question + deck, no prefetch, no login prompt draft', async () => {
+      i18nState.locale = 'en'
+      render(<TarotChatScreen />)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Will my ex reach out again?' }))
+
+      await waitFor(() => expect(push).toHaveBeenCalledTimes(1))
+      const dest = push.mock.calls[0][0] as string
+      expect(dest).toMatch(/^\/tarot\/[^/?]+\/past-present-future\?/)
+      const qs = new URLSearchParams(dest.split('?')[1])
+      expect(qs.get('question')).toBe('Will my ex reach out again?')
+      expect(qs.get('deck')).toBeTruthy()
+      // 자동 시작(크레딧 차감 경로)은 로그인 후 복귀에만 — 손님 이동엔 없다.
+      expect(qs.get('autostart')).toBeNull()
+      expect(apiFetch).not.toHaveBeenCalled()
+      expect(savePendingChat).not.toHaveBeenCalled()
+    })
+
+    it('typed question → same direct route, encoded question kept', async () => {
+      render(<TarotChatScreen />)
+      fireEvent.change(screen.getByTestId('chat-textarea'), {
+        target: { value: '  연애운 & 이직?  ' },
+      })
+      fireEvent.click(screen.getByTestId('chat-send'))
+
+      await waitFor(() => expect(push).toHaveBeenCalledTimes(1))
+      const dest = push.mock.calls[0][0] as string
+      expect(dest).toContain(`question=${encodeURIComponent('연애운 & 이직?')}`)
+      expect(apiFetch).not.toHaveBeenCalled()
+    })
+
+    it('keeps the chosen deck in the reading URL', async () => {
+      i18nState.locale = 'en'
+      render(<TarotChatScreen />)
+      fireEvent.click(screen.getByRole('button', { name: /Deck & Spread/ }))
+      fireEvent.click(await screen.findByRole('menuitem', { name: /Deck/ }))
+      const second = DECK_STYLE_INFO[DECK_STYLES[1]]
+      fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${second.name}`) }))
+      fireEvent.click(screen.getByRole('button', { name: 'Which way on this choice?' }))
+
+      await waitFor(() => expect(push).toHaveBeenCalledTimes(1))
+      const qs = new URLSearchParams((push.mock.calls[0][0] as string).split('?')[1])
+      expect(qs.get('deck')).toBe(second.id)
+      expect(apiFetch).not.toHaveBeenCalled()
+    })
+  })
+
+  it('while the session is still loading it takes the signed-in path (prefetch; 401 still saves the draft)', async () => {
+    sessionState.status = 'loading'
+    apiFetch.mockResolvedValue({ ok: false, status: 401 })
+    render(<TarotChatScreen />)
+    fireEvent.click(screen.getByRole('button', { name: '이번 달 금전운은 어떤가요?' }))
+
+    await waitFor(() => expect(savePendingChat).toHaveBeenCalled())
+    expect(apiFetch).toHaveBeenCalledWith(
+      '/api/tarot/prefetch',
+      expect.objectContaining({ method: 'POST' })
+    )
+    expect(push).not.toHaveBeenCalled()
+  })
+
+  it('while loading, a successful prefetch still navigates (no early sign-in)', async () => {
+    sessionState.status = 'loading'
+    apiFetch.mockResolvedValue({ ok: true, status: 200 })
+    render(<TarotChatScreen />)
+    fireEvent.click(screen.getByRole('button', { name: '이번 달 금전운은 어떤가요?' }))
+    await waitFor(() => expect(push).toHaveBeenCalledTimes(1))
+    expect(savePendingChat).not.toHaveBeenCalled()
   })
 
   it('does NOT submit on Shift+Enter', () => {

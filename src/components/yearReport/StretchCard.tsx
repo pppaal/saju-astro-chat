@@ -55,6 +55,7 @@ export default function StretchCard({
       <WhyFold
         summary={L('왜 이 구간인가요?', 'Why this stretch?')}
         open={whyOpen}
+        lang={lang}
         rows={[
           { label: L('사주 쪽', 'Saju side'), text: s.whySaju, tags: s.tagsSaju },
           { label: L('하늘 쪽', 'Sky side'), text: s.whySky, tags: s.tagsSky },

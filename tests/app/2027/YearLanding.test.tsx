@@ -45,6 +45,7 @@ vi.mock('@/app/(main)/components/BirthInfoModal', () => ({
 }))
 
 import YearLanding from '@/app/2027/YearLanding'
+import { packCoverLine } from '@/app/2027/packCover'
 
 beforeEach(() => {
   h.push.mockReset()
@@ -63,6 +64,9 @@ describe('/2027 landing', () => {
       screen.getByText('Your first stretch in full, with the reasons from both sides')
     ).toBeInTheDocument()
     expect(screen.getByText('25 credits, one time')).toBeInTheDocument()
+    // 크레딧이 실제로 얼마인지 — pricing.ts 의 그리드 팩 값(표시만).
+    expect(screen.getByTestId('year-price-cover')).toHaveTextContent(packCoverLine('en', 25)!)
+    expect(screen.getByTestId('year-price-cover').textContent).toMatch(/^Covered by the \$/)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 

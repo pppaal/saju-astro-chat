@@ -176,6 +176,11 @@ export default function YearLanding({
                 ))}
               </ul>
               <p className={styles.landingPrice}>{copy.price}</p>
+              {copy.priceCover ? (
+                <p className={styles.payCover} data-testid="year-price-cover">
+                  {copy.priceCover}
+                </p>
+              ) : null}
               <p className={styles.fine}>{copy.priceNote}</p>
             </section>
           </main>

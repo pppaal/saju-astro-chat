@@ -113,6 +113,19 @@ export default function TarotChatScreen() {
     const q0 = rawQuestion.trim()
     if (!q0 || isChecking) return
     setIsChecking(true)
+    const readingPath = `/tarot/${selectedSpread.categoryId}/${selectedSpread.spread.id}?question=${encodeURIComponent(q0)}&deck=${selectedDeck}`
+
+    // 비로그인 손님은 prefetch(로그인 사용자의 크레딧 사전 확인)를 건너뛰고 바로 리딩 화면으로 보낸다.
+    // 예전엔 prefetch 401 → 전역 로그인 모달이 카드 한 장 고르기도 전에 떴다. 리딩 화면은 손님도 카드를
+    // 고르게 하고, 다 고른 뒤에야 '고른 카드는 저장해 뒀어요' 가입 안내를 띄운다 — 로그인 왕복에도
+    // ?picks= 로 같은 카드로 돌아온다(useTarotGame · pendingPicks). 그래서 여기선 질문을 저장하지 않는다
+    // (저장하면 나중에 /tarot 에 로그인한 채 들를 때 같은 리딩이 저절로 다시 시작된다).
+    // 세션 확인 중('loading')은 로그인 사용자처럼 prefetch 를 탄다 — 401 이면 아래 경로가 그대로 처리.
+    if (authStatus === 'unauthenticated') {
+      router.push(readingPath)
+      return
+    }
+
     try {
       const res = await apiFetch('/api/tarot/prefetch', {
         method: 'POST',
@@ -142,9 +155,7 @@ export default function TarotChatScreen() {
       // prefetch 실패는 차단 사유 아님 — reading 단계에서 재게이팅.
     }
 
-    const q = encodeURIComponent(q0)
-    const path = `/tarot/${selectedSpread.categoryId}/${selectedSpread.spread.id}?question=${q}&deck=${selectedDeck}`
-    router.push(path)
+    router.push(readingPath)
     // isChecking 은 라우트 전환 후 페이지 언마운트되며 자연 해제.
   }
 

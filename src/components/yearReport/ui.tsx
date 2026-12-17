@@ -13,6 +13,83 @@ export const cx = (...xs: Array<string | false | null | undefined>) => xs.filter
 export const pick = (lang: ViewLang, ko: string, en: string) => (lang === 'ko' ? ko : en)
 export const hasCjk = (s: string) => /[㐀-鿿가-힯]/.test(s)
 
+// ── EN 화면엔 한글 · 한자를 보이지 않는다 ──
+// 엔진 태그(calendarModel)는 EN 에도 간지 한자를 앞에 붙인다('壬寅 Water Tiger month', '壬丁 combine · day
+// stem', 'day master 丁 yin Fire', '입춘 立春 Ipchun'). 영어 방문자에겐 읽을 수 없는 글자라, 화면에 그리기
+// 직전에 영어로 바꾼다 — 뒤에 이미 영어 이름이 있으면 한자만 빼고, 없으면 오행 · 띠 이름으로 옮기고, 그 밖의
+// 한글 · 한자(입춘 · 설날 · 立春)는 뺀다(바로 뒤에 영어 이름 Ipchun · Seollal 이 있다). KO 는 그대로 둔다.
+
+const CJK_RUN = /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]+/g
+
+const STEM_EN: Readonly<Record<string, string>> = {
+  甲: 'Wood',
+  乙: 'Wood',
+  丙: 'Fire',
+  丁: 'Fire',
+  戊: 'Earth',
+  己: 'Earth',
+  庚: 'Metal',
+  辛: 'Metal',
+  壬: 'Water',
+  癸: 'Water',
+}
+const BRANCH_EN: Readonly<Record<string, string>> = {
+  子: 'Rat',
+  丑: 'Ox',
+  寅: 'Tiger',
+  卯: 'Rabbit',
+  辰: 'Dragon',
+  巳: 'Snake',
+  午: 'Horse',
+  未: 'Goat',
+  申: 'Monkey',
+  酉: 'Rooster',
+  戌: 'Dog',
+  亥: 'Pig',
+}
+
+/** 간지 한자 묶음 → 영어('丙午' → 'Fire Horse', '壬丁' → 'Water–Fire', '辰酉' → 'Dragon–Rooster').
+ *  간지가 아닌 글자(한글 · 다른 한자)가 섞이면 ''. */
+function ganzhiWords(run: string): string {
+  const cs = [...run]
+  if (cs.length === 2 && STEM_EN[cs[0]] && BRANCH_EN[cs[1]])
+    return `${STEM_EN[cs[0]]} ${BRANCH_EN[cs[1]]}`
+  if (!cs.every((c) => STEM_EN[c] || BRANCH_EN[c])) return ''
+  return cs.map((c) => STEM_EN[c] ?? BRANCH_EN[c]).join('–')
+}
+
+/** EN 화면용 태그 — 한글 · 한자를 영어로 바꾸거나 뺀다. 남는 게 없으면 ''(호출부가 태그를 버린다). */
+export function enTagText(s: string): string {
+  if (!s.match(CJK_RUN)) return s
+  const out = s.replace(CJK_RUN, (run: string, at: number, whole: string) => {
+    const rest = whole.slice(at + run.length).trimStart()
+    const words = ganzhiWords(run)
+    if (!words) return ''
+    // 뒤에 이미 영어 이름이 있다('丙午 Fire Horse month') — 한자만 뺀다.
+    if (rest.toLowerCase().startsWith(words.toLowerCase())) return ''
+    // 'day master 丁 yin Fire' — 한 글자 천간 뒤에 음양 + 그 오행이 바로 온다.
+    if (STEM_EN[run] && new RegExp(`^(yin|yang)\\s+${STEM_EN[run]}\\b`, 'i').test(rest)) return ''
+    return words
+  })
+  return out
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^[\s·=,:;–-]+/, '')
+    .trim()
+}
+
+/** 화면 언어에 맞춘 태그 목록 — EN 은 enTagText 를 거쳐 빈 태그를 버린다. */
+export function tagsFor(lang: ViewLang, list: string[]): string[] {
+  if (lang !== 'en') return list
+  return list.map(enTagText).filter(Boolean)
+}
+
+/** 인장 두 글자 — KO 는 세운 간지(丁 未), EN 은 한자 대신 해 숫자 두 줄('20' '27'). */
+export function sealFor(lang: ViewLang, seal: [string, string], year: number): [string, string] {
+  if (lang !== 'en') return seal
+  const y = String(year)
+  return [y.slice(0, 2), y.slice(2)]
+}
+
 // ── 아이콘 ──
 
 const svg = {
@@ -90,11 +167,12 @@ export function DateTile({ tile }: { tile: ViewTile }) {
   )
 }
 
-export function Tags({ list }: { list: string[] }) {
-  if (!list.length) return null
+export function Tags({ list, lang }: { list: string[]; lang?: ViewLang }) {
+  const shown = lang ? tagsFor(lang, list) : list
+  if (!shown.length) return null
   return (
     <div className={styles.tags}>
-      {list.map((t, i) => (
+      {shown.map((t, i) => (
         <span key={`${i}-${t}`} className={hasCjk(t) ? styles.cjk : undefined}>
           {t}
         </span>
@@ -107,10 +185,13 @@ export function WhyFold({
   summary,
   rows,
   open,
+  lang,
 }: {
   summary: string
   rows: Array<{ label: string; text: string; tags?: string[] }>
   open?: boolean
+  /** 태그를 화면 언어에 맞춘다(EN 은 한글 · 한자 없이). */
+  lang?: ViewLang
 }) {
   return (
     <details className={styles.why} open={open}>
@@ -124,7 +205,7 @@ export function WhyFold({
             <b>{r.label}</b>
             <div>
               <p>{r.text}</p>
-              <Tags list={r.tags ?? []} />
+              <Tags list={r.tags ?? []} lang={lang} />
             </div>
           </div>
         ))}
@@ -288,7 +369,13 @@ export function Legend({ lang }: { lang: ViewLang }) {
       </span>
       <span>
         <i className={cx(styles.sw, styles.new)} />
-        {L('사주의 새해', 'Korean new year')} <span className={styles.cjk}>입춘</span>
+        {lang === 'ko' ? (
+          <>
+            사주의 새해 <span className={styles.cjk}>입춘</span>
+          </>
+        ) : (
+          'Korean new year (Ipchun)'
+        )}
       </span>
     </div>
   )

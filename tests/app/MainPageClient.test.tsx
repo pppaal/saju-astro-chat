@@ -6,7 +6,7 @@ vi.mock('@/i18n/localeSwitch', async (importOriginal) => {
   const m = await importOriginal<typeof import('@/i18n/localeSwitch')>()
   return { ...m, ...m.createLocalePolicy(true) }
 })
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
 
 // --- Mocks -----------------------------------------------------------------
 
@@ -185,6 +185,26 @@ describe('MainPageClient', () => {
     // Guest, no birth → cosmic (not light) surface and CTA prompt visible.
     expect(screen.getByText(/Start by entering your birth details/i)).toBeInTheDocument()
     expect(screen.getByTestId('home-chat-input')).toHaveAttribute('data-light', 'false')
+  })
+
+  // 데스크톱 한 화면 홈: 배너가 떠 있는 동안 줄인 히어로를 답한 뒤에도 그 화면에선 그대로 둔다
+  // (.homeBodyBannerSeen) — 답하는 순간 히어로가 다시 펴지며 'Explore readings' 가 밀리지 않게.
+  it('keeps the banner-time hero after the bottom card closes, until the page is left', async () => {
+    const html = document.documentElement
+    const { container, unmount } = renderPage()
+    const body = () => container.querySelector('.homeBody')
+    expect(body()).not.toBeNull()
+    expect(body()!.className).not.toContain('homeBodyBannerSeen')
+    act(() => html.setAttribute('data-bottom-overlay', 'open'))
+    await waitFor(() => expect(body()!.className).toContain('homeBodyBannerSeen'))
+    act(() => html.removeAttribute('data-bottom-overlay'))
+    await new Promise((r) => setTimeout(r, 0))
+    expect(body()!.className).toContain('homeBodyBannerSeen')
+    unmount()
+    // 다음에 연 홈(배너 없음)은 원래 히어로.
+    const next = renderPage()
+    await new Promise((r) => setTimeout(r, 0))
+    expect(next.container.querySelector('.homeBody')!.className).not.toContain('homeBodyBannerSeen')
   })
 
   it('renders Korean copy when locale is ko', () => {
@@ -467,10 +487,12 @@ describe('MainPageClient scroll lock', () => {
     expect(bar).toContain('env(safe-area-inset-bottom')
     // 안내가 떠 있을 때 입력창을 흐름대로 내리는 예전 규칙이 세로 폰에 돌아오면 안 된다
     // (가로로 눕힌 낮은 화면 전용 블록에만 있다 — 아래 테스트).
+    // .homeChatBar 자체만 본다 — 데스크톱 한 화면의 .homeChatBarInner 안쪽 여백 규칙은
+    // 입력창을 흐름대로 내리지 않으므로 걸리면 안 된다.
     const [portrait, landscape = ''] = css.split(LANDSCAPE_SHORT)
-    expect(portrait).not.toMatch(/data-bottom-overlay\]\)\s*\.homeChatBar/)
+    expect(portrait).not.toMatch(/data-bottom-overlay\]\)\s*\.homeChatBar(?![\w-])/)
     expect(landscape.slice(landscape.indexOf('\n}\n'))).not.toMatch(
-      /data-bottom-overlay\]\)\s*\.homeChatBar/
+      /data-bottom-overlay\]\)\s*\.homeChatBar(?![\w-])/
     )
     // 페이지 끝은 안내 높이만큼 띄워 맨 아래에서 마지막 카드 → 입력창 → 안내가 겹치지 않게.
     expect(block).toMatch(/\.homeBody\s*{[^}]*padding-bottom:\s*var\(--bottom-overlay-h, 0px\)/)

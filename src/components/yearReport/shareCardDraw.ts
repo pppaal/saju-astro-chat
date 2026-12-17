@@ -335,7 +335,8 @@ export function drawShareCard(ctx: Ctx, S: ShareCardData): void {
   rr(ctx, W - 180, 66, 100, 100, 16)
   ctx.fill()
   ctx.fillStyle = '#fff'
-  ctx.font = `700 40px ${CJK}`
+  // 인장 — KO 는 간지 한자(세리프 한글 글꼴), EN 은 해 숫자 두 줄(sealFor)이라 산세리프로.
+  ctx.font = `700 40px ${/[^ -~]/.test(S.seal.join('')) ? CJK : SANS}`
   ctx.textAlign = 'center'
   ctx.fillText(S.seal[0], W - 130, 112)
   ctx.fillText(S.seal[1], W - 130, 154)

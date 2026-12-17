@@ -22,7 +22,7 @@ export default function UnknownTimeCard({
           <li key={x.text}>
             <span>
               {x.text}
-              <Tags list={x.tags} />
+              <Tags list={x.tags} lang={lang} />
             </span>
           </li>
         ))}

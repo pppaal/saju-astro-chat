@@ -1,0 +1,263 @@
+import { test, expect, type Page } from '@playwright/test'
+
+/**
+ * 첫 방문 쿠키 배너가 각 페이지의 메인 동작을 덮지 않는다.
+ *
+ * 배너(z-index 1000, 화면 아래 고정)가 떠 있는 동안 — 실사이트 측정(iPhone 14, 390×664):
+ *  - 타로 · 운명 상담사 · 궁합 상담사의 질문 칸과 보내기 버튼이 배너 밑에 깔려, 탭이 배너로 갔다.
+ *  - 생년월일 모달(/calendar · /destiny · /2027)의 'See my reading' / Cancel 이 배너 밑이었다.
+ *  - 홈 'Explore readings' 가 sticky 입력창 밑에 37px 깔렸다.
+ *  - 데스크톱 홈 · 상담사 입력창 가운데를 누르면 배너가 눌렸다.
+ *  - 궁합 상담사에서 보내기를 누르면 뜨는 두 사람 정보 창의 'Analyze' 버튼이 배너 밑이었다.
+ * 이제 입력창은 배너 위로 서고(--bottom-overlay-h), 대화창(aria-modal)이 떠 있는 동안 배너는
+ * 비켜 섰다가 닫히면 돌아온다. 낮은 데스크톱 홈(1366×657 · 1280×640)은 배너가 떠 있는 동안
+ * 히어로를 더 줄여 'Explore readings' 가 입력창 밑에 깔리지 않는다. 여기서는 각 컨트롤의
+ * 가운데와 양 끝을 elementFromPoint 로 찍어 그 컨트롤이 잡히는지, 배너가 여전히 보이고 두
+ * 버튼이 눌리는지 본다.
+ */
+
+const BANNER = '[data-bottom-card="consent"]'
+const MODAL = '[role="dialog"][aria-modal="true"]'
+const SEND = 'button[class*="sendButton"]'
+
+/** 마지막으로 보이는 `selector` 요소의 왼끝 · 가운데 · 오른끝이 그 요소로 잡히면 'ok'. */
+function hitTest(page: Page, selector: string): Promise<string> {
+  return page.evaluate((sel) => {
+    const els = [...document.querySelectorAll(sel)].filter(
+      (e) => e.getBoundingClientRect().width > 0
+    )
+    const el = els[els.length - 1]
+    if (!el) return 'missing'
+    const b = el.getBoundingClientRect()
+    const y = b.top + b.height / 2
+    for (const x of [b.left + 3, b.left + b.width / 2, b.right - 3]) {
+      const hit = x < innerWidth && y < innerHeight ? document.elementFromPoint(x, y) : null
+      if (!hit || !(hit === el || el.contains(hit))) {
+        const who = hit?.closest('[data-bottom-card]') ? 'the cookie banner' : hit?.tagName
+        return `covered at (${Math.round(x)}, ${Math.round(y)}) by ${who ?? 'nothing (off screen)'}`
+      }
+    }
+    return 'ok'
+  }, selector)
+}
+
+async function expectTappable(page: Page, selector: string) {
+  // 배너가 뜬 뒤 높이를 재서(ResizeObserver) 입력창이 올라서기까지 한 박자 걸린다.
+  await expect.poll(() => hitTest(page, selector), { message: selector }).toBe('ok')
+}
+
+async function expectBannerWorks(page: Page) {
+  const banner = page.locator(BANNER)
+  await expect(banner).toBeVisible()
+  await expectTappable(page, `${BANNER} button:first-of-type`)
+  await expectTappable(page, `${BANNER} button:last-of-type`)
+}
+
+/** `upper` 의 아래 끝에서 `lower` 의 위 끝까지(px). 음수면 둘이 겹친다. */
+function gapBetween(page: Page, upper: string, lower: string): Promise<number> {
+  return page.evaluate(
+    ([u, l]) => {
+      const a = document.querySelector(u)?.getBoundingClientRect()
+      const b = document.querySelector(l)?.getBoundingClientRect()
+      return a && b && a.height > 0 && b.height > 0 ? Math.floor(b.top - a.bottom) : -9999
+    },
+    [upper, lower]
+  )
+}
+
+/**
+ * 궁합 상담사의 메인 동작 — 손님이 질문을 쓰고 보내면 두 사람 정보 창(CompatPersonPickerModal,
+ * aria-modal 대화창)이 뜬다. 창이 떠 있는 동안 배너는 비켜 서서 창의 'Analyze' 버튼을 덮지
+ * 않고, 창을 닫으면 돌아온다(globals.css — 열린 aria-modal 대화창이면 어떤 것이든).
+ */
+async function expectPickerClearOfBanner(page: Page) {
+  await page.goto('/compatibility/counselor', { waitUntil: 'domcontentloaded' })
+  await expect(page.locator(BANNER)).toBeVisible()
+  await page.locator('textarea').last().fill('Where do we fit?')
+  await page.locator(SEND).last().click()
+  await expect(page.locator(MODAL)).toBeVisible()
+  await expect(page.locator(BANNER)).toBeHidden()
+  const submit = page.locator(`${MODAL} form button[type="submit"]`)
+  await submit.scrollIntoViewIfNeeded()
+  await expectTappable(page, `${MODAL} form button[type="submit"]`)
+  await page.locator(`${MODAL} button[aria-label="Close"]`).click()
+  await expect(page.locator(MODAL)).toHaveCount(0)
+  await expectBannerWorks(page)
+  expect(await page.evaluate(() => localStorage.getItem('destinypal-consent'))).toBeNull()
+}
+
+test.describe('cookie banner never covers the main action — phone (iPhone 14 viewport)', () => {
+  test.use({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true })
+
+  test('home: composer and both hero buttons are tappable above the banner', async ({ page }) => {
+    await page.goto('/', { waitUntil: 'domcontentloaded' })
+    await expect(page.locator(BANNER)).toBeVisible()
+    await expectTappable(page, '[data-bottom-composer] textarea')
+    await expectTappable(page, `[data-bottom-composer] ${SEND}`)
+    await expectTappable(page, 'button[class*="homeBirthCta"]')
+    await expectTappable(page, 'button[class*="homeServiceMore"]')
+    await expectBannerWorks(page)
+  })
+
+  for (const path of ['/tarot', '/destiny-counselor', '/compatibility/counselor']) {
+    test(`${path}: question box and send button sit above the banner`, async ({ page }) => {
+      await page.goto(path, { waitUntil: 'domcontentloaded' })
+      await expect(page.locator(BANNER)).toBeVisible()
+      await expectTappable(page, 'textarea')
+      await expectTappable(page, SEND)
+      await expectBannerWorks(page)
+    })
+  }
+
+  test('/2027: the birth form is never covered and the banner returns after it closes', async ({
+    page,
+  }) => {
+    await page.goto('/2027', { waitUntil: 'domcontentloaded' })
+    await expect(page.locator(BANNER)).toBeVisible()
+    await page
+      .getByRole('button', { name: /free preview|birth/i })
+      .first()
+      .click()
+    await expect(page.locator(MODAL)).toBeVisible()
+    // 모달이 떠 있는 동안 배너는 비켜 선다(동의 상태는 그대로 — 답한 게 아니다).
+    await expect(page.locator(BANNER)).toBeHidden()
+    await expectTappable(page, `${MODAL} button[class*="modalSave"]`)
+    await expectTappable(page, `${MODAL} button[class*="modalCancel"]`)
+    await page.locator(`${MODAL} button[class*="modalCancel"]`).click()
+    await expect(page.locator(MODAL)).toHaveCount(0)
+    await expectBannerWorks(page)
+    expect(await page.evaluate(() => localStorage.getItem('destinypal-consent'))).toBeNull()
+  })
+
+  test('/compatibility/counselor: the person picker opened by Send is never covered', async ({
+    page,
+  }) => {
+    await expectPickerClearOfBanner(page)
+  })
+
+  // 규칙 자체(globals.css)를 실제 브라우저로 — 닫힌 채 DOM 에 남는 대화창(자신이 hidden:
+  // FortuneCalendar 날짜 시트, 조상이 hidden: ClockChoice)은 배너를 숨기지 않고, 열린 대화창만
+  // 숨긴다. 이게 어긋나면 /calendar 에서 배너가 영영 안 뜨거나, 대화창 버튼을 덮는다.
+  test('the banner steps aside only while a modal dialog is actually open', async ({ page }) => {
+    await page.goto('/policy/privacy', { waitUntil: 'domcontentloaded' })
+    await expect(page.locator(BANNER)).toBeVisible()
+    /** state: 'hidden-self' | 'hidden-parent' | 'open' — 그 상태의 aria-modal 대화창을 붙인다. */
+    const addDialog = (state: string) =>
+      page.evaluate((s) => {
+        const d = document.createElement('div')
+        d.setAttribute('role', 'dialog')
+        d.setAttribute('aria-modal', 'true')
+        d.id = `e2e-dialog-${s}`
+        if (s === 'hidden-self') d.hidden = true
+        if (s === 'hidden-parent') {
+          const wrap = document.createElement('div')
+          wrap.hidden = true
+          wrap.append(d)
+          document.body.append(wrap)
+        } else {
+          document.body.append(d)
+        }
+      }, state)
+    await addDialog('hidden-self')
+    await addDialog('hidden-parent')
+    await expect(page.locator(BANNER)).toBeVisible()
+    await addDialog('open')
+    await expect(page.locator(BANNER)).toBeHidden()
+    await page.evaluate(() => document.getElementById('e2e-dialog-open')?.remove())
+    await expectBannerWorks(page)
+  })
+})
+
+// 데스크톱 한 화면 홈은 배너(약 140px)만큼 입력창이 올라선다 — 화면이 낮으면 그만큼 히어로가
+// 줄어야 'Explore readings' 가 입력창 밑에 깔리지 않는다. 1366×657 은 1366×768 노트북의 크롬
+// 창, 1280×640 은 한 화면 홈의 거의 바닥(621px 아래는 스크롤 홈).
+const DESKTOPS = [
+  { width: 1440, height: 900 },
+  { width: 1280, height: 800 },
+  { width: 1280, height: 689 },
+  { width: 1366, height: 657 },
+  { width: 1280, height: 640 },
+]
+
+for (const viewport of DESKTOPS) {
+  test.describe(`cookie banner never covers the main action — desktop ${viewport.width}×${viewport.height}`, () => {
+    test.use({ viewport })
+
+    test('home: both hero buttons stay clear of the composer, which sits above the banner', async ({
+      page,
+    }) => {
+      await page.goto('/', { waitUntil: 'domcontentloaded' })
+      await expect(page.locator(BANNER)).toBeVisible()
+      await expectTappable(page, 'textarea')
+      await expectTappable(page, SEND)
+      await expectTappable(page, 'button[class*="homeBirthCta"]')
+      await expectTappable(page, 'button[class*="homeServiceMore"]')
+      // 가운데·양 끝 탭만이 아니라 겹침 자체가 0 — 라벨이 버튼 아래쪽 몇 px 만 덮어도 잡는다.
+      await expect
+        .poll(() => gapBetween(page, 'button[class*="homeServiceMore"]', '[data-bottom-composer]'))
+        .toBeGreaterThanOrEqual(0)
+      await expect
+        .poll(() => gapBetween(page, '[data-bottom-composer]', BANNER))
+        .toBeGreaterThanOrEqual(0)
+      await expectBannerWorks(page)
+    })
+
+    // 배너에 답하는 순간 히어로가 다시 펴지면 1280×800 에서 'Explore readings' 가 87px(y323→410)
+    // 밀리며 입력창과 함께 화면이 한꺼번에 움직였다. 이제 그 화면에선 줄인 히어로 그대로라 두 버튼은
+    // 제자리, 입력창만 배너가 비운 자리(화면 바닥)로 내려가고 늘어난 칸은 서비스 목록이 쓴다.
+    test('home: answering the banner moves only the composer, never the hero buttons', async ({
+      page,
+    }) => {
+      await page.goto('/', { waitUntil: 'domcontentloaded' })
+      await expect(page.locator(BANNER)).toBeVisible()
+      await expectTappable(page, 'button[class*="homeServiceMore"]')
+      const top = (sel: string) =>
+        page.evaluate((s) => {
+          const b = document.querySelector(s)?.getBoundingClientRect()
+          return b ? Math.round(b.top) : -9999
+        }, sel)
+      const listHeight = () =>
+        page.evaluate(() => {
+          const ul = document.querySelector('ul[class*="homeServiceDropList"]')
+          return ul ? Math.round(ul.getBoundingClientRect().height) : 0
+        })
+      const ctaBefore = await top('button[class*="homeBirthCta"]')
+      const exploreBefore = await top('button[class*="homeServiceMore"]')
+      const composerBefore = await top('[data-bottom-composer]')
+      const listBefore = await listHeight()
+      await page.locator(`${BANNER} button`).first().click()
+      await expect(page.locator(BANNER)).toHaveCount(0)
+      // 입력창은 화면 바닥으로(0.24초 전환).
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const b = document.querySelector('[data-bottom-composer]')!.getBoundingClientRect()
+            return Math.round(innerHeight - b.bottom)
+          })
+        )
+        .toBeLessThan(24)
+      expect(await top('[data-bottom-composer]')).toBeGreaterThan(composerBefore + 100)
+      expect(await top('button[class*="homeBirthCta"]')).toBe(ctaBefore)
+      expect(await top('button[class*="homeServiceMore"]')).toBe(exploreBefore)
+      expect(await listHeight()).toBeGreaterThan(listBefore + 100)
+      await expectTappable(page, 'textarea')
+      await expectTappable(page, SEND)
+    })
+
+    if (viewport.height === 800) {
+      test('/destiny-counselor: the whole composer sits above the banner', async ({ page }) => {
+        await page.goto('/destiny-counselor', { waitUntil: 'domcontentloaded' })
+        await expect(page.locator(BANNER)).toBeVisible()
+        await expectTappable(page, 'textarea')
+        await expectTappable(page, SEND)
+        await expectBannerWorks(page)
+      })
+
+      test('/compatibility/counselor: the person picker opened by Send is never covered', async ({
+        page,
+      }) => {
+        await expectPickerClearOfBanner(page)
+      })
+    }
+  })
+}

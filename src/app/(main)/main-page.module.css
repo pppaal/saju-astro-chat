@@ -766,6 +766,10 @@
   padding: 1rem;
 }
 
+/* 생년월일 모달(aria-modal 대화창)이 떠 있는 동안 화면 아래 안내 카드(첫 방문 쿠키 배너 ·
+   앱 설치 안내)는 잠시 비켜 섰다가 모달이 닫히면 돌아온다 — 모든 모달 대화창 공용 규칙
+   (globals.css "Bottom cards step aside while a modal dialog is open"). */
+
 .modalCard {
   width: 100%;
   max-width: 420px;
@@ -1664,5 +1668,140 @@
     width: calc(100% + 1.7rem);
     margin-left: -0.85rem;
     margin-right: -0.85rem;
+  }
+}
+
+/* =====================================================================
+ * 하단 안내가 떠 있는 동안 입력창은 그 위에 — 데스크톱 한 화면 홈 포함.
+ *
+ * 폰(위 스크롤 블록)은 sticky 입력창이 bottom 으로 안내 위에 서고, 여기 바닥 여백은
+ * 맨 아래까지 내렸을 때 마지막 카드 → 입력창 → 안내 순으로 보이게 한다(위 블록과 같은 값).
+ * 데스크톱(넓고 마우스, 100dvh 고정 컨테이너 안 한 화면)은 그동안 오프셋이 없어, 첫 방문엔
+ * 쿠키 배너(가운데 640px)가 입력창 가운데를 덮어 입력창 한가운데를 누르면 배너가 눌렸다.
+ * 한 화면 레이아웃은 그대로 두고 .homeBody 바닥만 안내 높이만큼 띄운다 — 서비스 목록
+ * (.homeMoreWrap, flex:1 · 목록 자체 스크롤)이 그만큼 줄고 입력창이 배너 바로 위에 선다.
+ * 안내가 닫히면 속성이 빠져 원래 자리. (가로로 눕힌 낮은 폰의 --bottom-overlay-reserve
+ * 규칙은 안내가 떠 있는 동안 이 값과 같고, 글을 쓰느라 비켜 선 동안엔 그쪽이 걸린다.)
+ * ===================================================================== */
+:global(html[data-bottom-overlay]) .homeBody {
+  padding-bottom: var(--bottom-overlay-h, 0px);
+}
+
+/* 데스크톱 한 화면은 배너(약 140px)만큼 서비스 목록 칸이 줄어, 1280×800 에선 목록이 몇 px
+   짜리 띠로 눌렸다. 배너가 떠 있는 동안 히어로 위 여백 · 로고 · 간격을 줄여 목록 칸을 돌려준다.
+   배너에 답한 뒤에도 그 화면이 떠 있는 동안은 줄인 히어로 그대로(.homeBodyBannerSeen —
+   MainPageClient 의 useBottomOverlaySeen): 예전엔 답하는 순간 히어로가 다시 펴져 'Explore
+   readings' 가 87px(1280×800: y323→410) 밀리며 입력창과 함께 화면이 한꺼번에 움직였다. 이제
+   입력창만 배너가 비운 자리로 내려가고, 늘어난 칸은 서비스 목록이 쓴다. 다음에 홈을 열면(배너
+   없음) 원래 히어로. 조건은 MainPageClient 의 SCROLLING_HOME_QUERY 의 반대(넓고 · 마우스 ·
+   620px 보다 높은 화면) — 스크롤 홈(폰 · 태블릿)은 배너 여부로 히어로를 바꾸지 않는다(아래 블록). */
+@media (min-width: 768px) and (pointer: fine) and (min-height: 621px) {
+  :global(html[data-bottom-overlay]) .homeBody,
+  .homeBody.homeBodyBannerSeen {
+    padding-top: 2.5rem;
+    gap: 1.1rem;
+  }
+
+  :global(html[data-bottom-overlay]) .homeHero,
+  .homeBodyBannerSeen .homeHero {
+    gap: 0.6rem;
+  }
+
+  :global(html[data-bottom-overlay]) .homeOrnament,
+  .homeBodyBannerSeen .homeOrnament {
+    width: 56px;
+    height: 63px;
+  }
+}
+
+/* 배너에 답하면 입력창이 배너가 비운 자리로 0.24초 동안 미끄러져 내려간다 — 뚝 떨어지지 않게.
+   배너가 뜰 때(속성이 붙을 때)는 전환 없이 바로 올라선다: 전환은 바뀐 뒤 스타일의 값을 따르므로
+   여기 data-bottom-overlay 쪽은 none. 움직임 줄이기를 켠 사람에겐 전환 없음. */
+@media (min-width: 768px) and (pointer: fine) and (min-height: 621px) and (prefers-reduced-motion: no-preference) {
+  .homeBody {
+    transition: padding-bottom 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  :global(html[data-bottom-overlay]) .homeBody {
+    transition: none;
+  }
+}
+
+/* 낮은 데스크톱 한 화면(621~760px — 1366×768 노트북의 크롬 창 657px, 1280×800 화면의 689px
+   등)은 위 단계로도 모자랐다. 배너(약 140px) 위로 올라선 입력창(라벨 포함 약 175~190px)이
+   'Explore readings' 를 덮어(1366×657: 버튼 y 323~367, 입력창 y 341~) 버튼을 누르면 입력창이
+   눌렸고, 1280×680~689 에선 입력창 라벨이 버튼 아래쪽을 덮었다. 배너가 떠 있는 동안 히어로
+   위 여백 · 로고 · 간격과 입력창 안쪽 위아래 여백을 한 번 더 줄여, 621px 에서도 두 버튼 →
+   입력창 → 배너가 겹치지 않고 목록 칸이 남게 한다(621px: 버튼 아래 약 19px, 657px: 첫 카드
+   윗부분이 보인다). 제목 · 부제 · 입력창 라벨은 그대로. 위 단계처럼 답한 뒤에도 그 화면에선
+   그대로라 입력창은 높이가 바뀌지 않고 자리만 내려간다. */
+@media (min-width: 768px) and (pointer: fine) and (min-height: 621px) and (max-height: 760px) {
+  :global(html[data-bottom-overlay]) .homeBody,
+  .homeBody.homeBodyBannerSeen {
+    padding-top: 0.75rem;
+    gap: 0.6rem;
+  }
+
+  :global(html[data-bottom-overlay]) .homeHero,
+  .homeBodyBannerSeen .homeHero {
+    margin-top: 0;
+    gap: 0.35rem;
+  }
+
+  :global(html[data-bottom-overlay]) .homeOrnament,
+  .homeBodyBannerSeen .homeOrnament {
+    width: 40px;
+    height: 45px;
+  }
+
+  :global(html[data-bottom-overlay]) .homeChatBarInner,
+  .homeBodyBannerSeen .homeChatBarInner {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+}
+
+/* =====================================================================
+ * 키가 낮은 폰 첫 화면 — 히어로의 두 버튼이 sticky 입력창 밑에 깔리지 않게.
+ *
+ * 폰 홈은 화면 아래에 입력창(약 160~180px)이, 첫 방문엔 그 아래 쿠키 배너(100~130px)가
+ * 붙는다. iPhone 14(390×664)에선 'Explore readings'(y 365~409)가 입력창(y 372~)
+ * 밑에 37px 깔려 첫 화면에서 눌리지 않았고, 360×640 안드로이드는 52px 깔렸다. 키가 낮은
+ * 폰에선 히어로(위 여백 · 로고 · 제목 줄 간격)를 줄이고 입력창 안쪽 위아래 여백을 빼서,
+ * 배너가 있든 없든 두 버튼이 첫 화면에 다 보이게 한다. 배너 여부가 아니라 화면 높이로만
+ * 거는 이유: 동의 버튼을 누르는 순간 히어로가 커지며 화면이 밀리지 않게.
+ * (위쪽 "Short viewports" 블록의 .homeHero/.homeOrnament/.homeHeadline 값은 뒤에 오는
+ * 기본 규칙에 덮여 적용되지 않는다 — 그래서 이 블록은 기본 규칙보다 뒤에 둔다.)
+ * 높이 800px 까지: 801px 이상 폰은 세로 배너(약 170px)가 떠도 두 버튼이 입력창 위에 남는다.
+ * 조건은 위 폰·터치 블록과 키 낮은 화면의 교집합.
+ * ===================================================================== */
+@media (max-width: 767px) and (max-height: 800px), (pointer: coarse) and (max-height: 800px) {
+  .homeBody {
+    padding-top: 1rem;
+    gap: 0.7rem;
+  }
+
+  .homeHero {
+    gap: 0.5rem;
+    margin-top: 0;
+  }
+
+  .homeOrnament {
+    width: 56px;
+    height: 63px;
+  }
+
+  .homeHeadline {
+    font-size: clamp(1.15rem, 4.8vw, 1.5rem);
+    line-height: 1.2;
+  }
+
+  .homeSubline {
+    font-size: 0.84rem;
+  }
+
+  .homeChatBarInner {
+    padding-top: 0;
+    padding-bottom: 0;
   }
 }

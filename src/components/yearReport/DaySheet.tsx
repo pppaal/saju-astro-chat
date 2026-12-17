@@ -116,6 +116,7 @@ export default function DaySheet({
         <WhyFold
           summary={L('왜 이 날인가요?', 'Why this day?')}
           open={whyOpen}
+          lang={lang}
           rows={[
             { label: L('사주 쪽', 'Saju side'), text: day.whySaju, tags: day.tagsSaju },
             { label: L('하늘 쪽', 'Sky side'), text: day.whySky, tags: day.tagsSky },

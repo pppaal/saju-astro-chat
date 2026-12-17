@@ -26,6 +26,23 @@
   backdrop-filter: blur(16px);
 }
 
+/* 화면 아래 안내(첫 방문 쿠키 배너 · 앱 설치 안내)가 떠 있으면 입력 박스를 그 바로 위로
+   올린다 — 타로 · 운명 상담사 · 궁합 상담사의 맨 아래 입력창이 배너 밑에 깔려, 첫 방문엔
+   질문 칸도 보내기 버튼도 눌리지 않았다(탭이 배너로 갔다). useBottomOverlay 가 <html> 에
+   다는 --bottom-overlay-h(안내 높이 + 화면 아래 여백)만큼 아래 여백을 둔다. 입력창은 화면
+   맨 아래(sticky bottom:0 · 100dvh 칸의 맨 끝)에 있으니 박스는 늘 안내 위에 선다. 안내가
+   닫히거나, 폰에서 글을 쓰는 동안 잠시 비켜 서면(globals.css [data-bottom-card]) 속성이
+   빠져 원래 여백으로 돌아간다. */
+:global(html[data-bottom-overlay]) .inputArea:not([data-embedded]) {
+  padding-bottom: calc(var(--bottom-overlay-h, 0px) + 8px);
+}
+
+/* 메인 홈은 입력창 바깥 래퍼(.homeChatBar = [data-bottom-composer])가 통째로 안내 위에
+   선다(main-page.module.css) — 여기서 또 올리면 두 번 뜬다. 원래 여백 그대로. */
+:global(html[data-bottom-overlay] [data-bottom-composer]) .inputArea:not([data-embedded]) {
+  padding-bottom: max(6px, env(safe-area-inset-bottom));
+}
+
 .inputBox {
   display: flex;
   flex-direction: column;
