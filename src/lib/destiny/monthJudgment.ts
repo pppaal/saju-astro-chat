@@ -353,10 +353,29 @@ export interface GlanceDay {
   weak: boolean
 }
 
-/** '아무것도 돕지 않는 달'을 따로 적는 영역 — 질문이 가장 많이 묻는 셋(나 자신·계획은 줄이 드물다). */
+/** '아무것도 돕지 않는 달'·'움직일 때'를 따로 적는 영역 — 질문이 가장 많이 묻는 셋(나 자신·계획은 줄이 드물다). */
 const NO_HELP_AREAS: ReadonlySet<Area> = new Set(['people', 'work', 'home'])
 /** 그 영역을 돕는 달이 이만큼 이어서 없을 때만 'no help' 구간으로 적는다. */
 const NO_HELP_MIN_MONTHS = 3
+
+/**
+ * '한눈에' 영역 줄 끝의 하늘 항목 하나(counselorTiming.SkyAreaRun 과 같은 모양) — 줄에 적는 글과, 움직일
+ * 때와 겹치는지 볼 천체 이름·시작·끝(출생 tz 민용 날짜; start null = 지금 이미 안, end null = 창 끝 넘어).
+ */
+export interface GlanceSky {
+  text: string
+  body: string
+  start: string | null
+  end: string | null
+}
+
+/** 14일 줄 머리의 '그 날들이 든 달' — 판정마다 달 이름(KO 는 형용사꼴). */
+const MONTH_OF_TONE: Record<LuckTone, { en: string; ko: string }> = {
+  supportive: { en: 'supportive month', ko: '순한 달' },
+  mixed: { en: 'mixed month', ko: '섞인 달' },
+  pressing: { en: 'pressing month', ko: '버거운 달' },
+  steady: { en: 'steady month', ko: '잔잔한 달' },
+}
 
 /**
  * ## AT A GLANCE / ## 한눈에 — 위 해·달 판정을 엔진이 다시 묶은 줄들(순수). 날짜는 모두 'A~B'(A부터
@@ -365,18 +384,27 @@ const NO_HELP_MIN_MONTHS = 3
  * 다시 버거움). 줄 순서:
  *  0) 해마다: 이 블록에 든 해의 판정과 그 이유(지금 해엔 now; 관계가 없는 해는 '돕는 것도 거스르는 것도
  *     없음' — 4차(r5): '잔잔한 해'를 빼고 '올해 이직 돼요'라고 답했다).
- *  1) 달마다: 같은 판정이 이어지는 구간(지금 구간엔 (now)).
- *  2) 힘든 구간: 버거운 달이 이어지는 구간 — 사이에 낀 한 달(덜 버거운 달)은 이어 붙이고 그 달을 적는다.
- *     버거운 달이 둘 이상인 구간만. '언제 풀리나'의 답이 그 구간의 끝이다.
+ *  1) 달마다: 같은 판정이 이어지는 구간(지금 구간엔 (now)). 힘든 구간 안의 구간이 그 힘든 구간과 다르면
+ *     '힘든 구간 A~B' 꼬리 — 스타일 C 사실 점검: 달마다의 버거운 구간(12/6~2/2, 3/5~7/6)을 힘든 구간으로
+ *     읽어 '힘든 구간은 12월 6일부터 2월 2일까지', '3월 5일부터 7월 6일까지'라고 했다(힘든 구간은
+ *     12/6~7/6, 사이의 섞인 달까지).
+ *  2) 힘든 구간: 버거운 달이 이어지는 구간 — 사이에 낀 한 달(덜 버거운 달)은 이어 붙이고 그 달이 구간
+ *     '안'이라고 적는다. 버거운 달이 둘 이상인 구간만. '언제 풀리나'의 답이 그 구간의 끝이다.
  *  3) 영역별(연애와 인간관계 → 일 → 집과 가족 → 나 자신 → 계획과 창작): 마찰 · 섞임 · 온기(해는 맨 앞,
- *     이어지는 달은 꼬리가 같으면 한 구간으로). 온기·섞임 칸의 공망엔 '새로 시작하기엔 약함', 그 달(해)
- *     전체가 버거우면 '버거운 달(해)' — 4차(r5): 버거운 달의 가벼운 사랑 온기를 '따뜻하고 쉬운 창'이라
- *     했다. 연애·일·집은 그 영역을 돕는 달이 석 달 이상 없으면 '도움 없음 A~B'(r5: 일을 돕는 달이 없는
- *     7~9월을 이직 창으로 권했다). sky(둘 다 모드)가 있으면 그 영역의 느린 행성 무거운 구간을 '하늘 …'로.
+ *     이어지는 달은 꼬리가 같으면 한 구간으로; 지금 달이 든 구간엔 now). 온기·섞임 칸의 공망엔 '새로
+ *     시작하기엔 약함', 그 달(해) 전체가 버거우면 '버거운 달(해)' — 4차(r5): 버거운 달의 가벼운 사랑
+ *     온기를 '따뜻하고 쉬운 창'이라 했다. 연애·일·집은 그 영역을 돕는 달이 석 달 이상 없으면 '도움 없음
+ *     A~B'(r5: 일을 돕는 달이 없는 7~9월을 이직 창으로 권했다), 그리고 '움직일 때' — 그 영역에 온기가
+ *     있고, 그 달이 버거운 달이 아니고, 그 달을 덮는 해가 그 영역에 마찰이 아닌 달(꼬리: now·약하게·공망,
+ *     겹치는 하늘의 천체; 없으면 '없음'). 스타일 C 사실 점검: 끝맺는 할 일을 버거운 달·그 영역 마찰
+ *     안에(1/22 전 대화 — 1/5부터 연애 마찰, 5월 첫 데이트 — 배우자 별 달이 버거운 달, 6월 첫 주 면접 —
+ *     일 온기는 6/6부터, '이번 주 커피' — 지금 달이 버거움) 두었다. 할 일 날짜를 고를 칸을 엔진이 준다.
+ *     sky(둘 다 모드)가 있으면 그 영역의 느린 행성 무거운 구간을 '하늘 …'로.
  *  4) 배우자 별: 지금 대운(decadePartner — 그 간지), 해, 달(이어지는 달은 한 구간, 공망·버거운 달이면
  *     같은 꼬리).
  *  5) 앞으로 14일(days 가 있으면): 순한 날과 버거운 날 — 4차(r5): '가장 까칠한 날'에서 일주 충 날을
- *     빠뜨리고 하나뿐인 순한 날을 말하지 않았다.
+ *     빠뜨리고 하나뿐인 순한 날을 말하지 않았다. 머리엔 그 날들이 든 달의 판정과 끝('이번 주' 할 일이
+ *     버거운 달 안이라는 걸 같은 줄에서 보게).
  * 달 행이 없으면 빈 배열.
  */
 export function formatAtAGlance(
@@ -384,7 +412,7 @@ export function formatAtAGlance(
   locale: Locale,
   opts: {
     decadePartner?: string | null
-    sky?: Partial<Record<Area, readonly string[]>>
+    sky?: Partial<Record<Area, readonly GlanceSky[]>>
     days?: readonly GlanceDay[]
   } = {}
 ): string[] {
@@ -398,11 +426,14 @@ export function formatAtAGlance(
   const weakWord = ko ? '새로 시작하기엔 약함' : 'weak for new starts'
   const lightWord = ko ? '약하게' : 'light'
   const nowWord = ko ? '지금' : 'now'
+  const hardWord = ko ? '힘든 구간' : 'hard stretch'
   const paren = (xs: string[]) => (xs.length ? ` (${xs.join('; ')})` : '')
   const yearLabel = (r: Year) => (ko ? `${r.year}년 전체` : `year ${r.year}`)
   const tone = (r: GlanceRow) => judgeLuckRelations(r.rels, locale).tone
   const pressingMonthWord = ko ? '버거운 달' : 'pressing month'
   const pressingYearWord = ko ? '버거운 해' : 'pressing year'
+  const nowIn = (i: number, j: number) =>
+    months.slice(i, j + 1).some((m) => m.current) ? [nowWord] : []
   const out: string[] = []
 
   // 0) 해마다 — 판정과 그 이유(관계가 없는 해는 그렇다고).
@@ -420,20 +451,9 @@ export function formatAtAGlance(
         .join(' · ')}`
     )
 
-  // 1) 달마다 — 같은 판정이 이어지는 구간.
+  // 2) 힘든 구간을 먼저 셈 — 버거운 달 구간을, 사이에 낀 한 달(덜 버거운 달)을 건너 이어 붙인다.
   const tones = months.map(tone)
-  const runs: string[] = []
-  for (let i = 0; i < months.length; ) {
-    let j = i
-    while (j + 1 < months.length && tones[j + 1] === tones[i]) j++
-    const now = months.slice(i, j + 1).some((m) => m.current) ? ` (${nowWord})` : ''
-    runs.push(`${TONE_WORD[tones[i]][locale]} ${glanceSpan(months[i].start, months[j].end)}${now}`)
-    i = j + 1
-  }
-  out.push(`${ko ? '달마다' : 'month by month'}: ${runs.join(' · ')}`)
-
-  // 2) 힘든 구간 — 버거운 달 구간을, 사이에 낀 한 달(덜 버거운 달)을 건너 이어 붙인다.
-  const stretches: string[] = []
+  const stretches: Array<{ i: number; j: number; between: number[] }> = []
   for (let i = 0; i < months.length; i++) {
     if (tones[i] !== 'pressing') continue
     let j = i
@@ -449,20 +469,40 @@ export function formatAtAGlance(
         j += 2
       } else break
     }
-    if (j + 1 - i - between.length >= 2) {
-      const tail = [
-        ...(months.slice(i, j + 1).some((m) => m.current) ? [nowWord] : []),
-        ...between.map(
-          (k) => `${glanceSpan(months[k].start, months[k].end)} ${TONE_WORD[tones[k]][locale]}`
-        ),
-      ]
-      stretches.push(`${glanceSpan(months[i].start, months[j].end)}${paren(tail)}`)
-    }
+    if (j + 1 - i - between.length >= 2) stretches.push({ i, j, between })
     i = j
   }
+  const stretchSpan = (st: { i: number; j: number }) =>
+    glanceSpan(months[st.i].start, months[st.j].end)
+
+  // 1) 달마다 — 같은 판정이 이어지는 구간(힘든 구간 안이면 그 힘든 구간 전체를 꼬리로).
+  const runs: string[] = []
+  for (let i = 0; i < months.length; ) {
+    let j = i
+    while (j + 1 < months.length && tones[j + 1] === tones[i]) j++
+    const st = stretches.find((s) => s.i <= i && j <= s.j)
+    const inside = st && !(st.i === i && st.j === j) ? [`${hardWord} ${stretchSpan(st)}`] : []
+    runs.push(
+      `${TONE_WORD[tones[i]][locale]} ${glanceSpan(months[i].start, months[j].end)}${paren([...nowIn(i, j), ...inside])}`
+    )
+    i = j + 1
+  }
+  out.push(`${ko ? '달마다' : 'month by month'}: ${runs.join(' · ')}`)
+
   if (stretches.length)
     out.push(
-      `${ko ? '힘든 구간 (버거운 달, 사이에 낀 한 달은 이어 붙임)' : 'hard stretches (pressing months, one easier month between joined)'}: ${stretches.join(' · ')}`
+      `${ko ? '힘든 구간 (버거운 달; 사이에 낀 한 달도 구간 안)' : 'hard stretches (pressing months; one easier month between them stays inside the stretch)'}: ${stretches
+        .map((st) => {
+          const tail = [
+            ...nowIn(st.i, st.j),
+            ...st.between.map((k) => {
+              const span = `${glanceSpan(months[k].start, months[k].end)} ${TONE_WORD[tones[k]][locale]}`
+              return ko ? `${span}도 그 안` : `${span} inside it`
+            }),
+          ]
+          return `${stretchSpan(st)}${paren(tail)}`
+        })
+        .join(' · ')}`
     )
 
   // 3) 영역별 — 해(들) 먼저, 그다음 달(이어지는 달은 꼬리가 같으면 한 구간).
@@ -483,7 +523,8 @@ export function formatAtAGlance(
       const items: string[] = []
       years.forEach((r, i) => {
         const t = yearTouches[i][area]
-        if (t?.mark === mark) items.push(`${yearLabel(r)}${paren(tailOf(r, t))}`)
+        if (t?.mark === mark)
+          items.push(`${yearLabel(r)}${paren([...(r.current ? [nowWord] : []), ...tailOf(r, t)])}`)
       })
       for (let i = 0; i < months.length; i++) {
         const t = monthTouches[i][area]
@@ -495,19 +536,20 @@ export function formatAtAGlance(
           if (u?.mark !== mark || paren(tailOf(months[j + 1], u)) !== tail) break
           j++
         }
-        items.push(`${glanceSpan(months[i].start, months[j].end)}${tail}`)
+        items.push(
+          `${glanceSpan(months[i].start, months[j].end)}${paren([...nowIn(i, j), ...tailOf(months[i], t)])}`
+        )
         i = j
       }
       if (items.length) parts.push(`${MARK_WORD[mark][locale]} ${items.join(', ')}`)
     }
-    // 그 영역을 돕는 것(온기·섞임 — 달이나 그 달을 덮는 해)이 석 달 이상 없는 구간.
+    const sky = opts.sky?.[area] ?? []
     if (NO_HELP_AREAS.has(area)) {
+      // 그 영역을 돕는 것(온기·섞임 — 달이나 그 달을 덮는 해)이 석 달 이상 없는 구간.
+      const coverYears = (m: Month) =>
+        years.flatMap((y, k) => (y.start <= m.start && m.start <= y.end ? [yearTouches[k]] : []))
       const helped = months.map(
-        (m, i) =>
-          helps(monthTouches[i][area]) ||
-          years.some(
-            (y, k) => helps(yearTouches[k][area]) && y.start <= m.start && m.start <= y.end
-          )
+        (m, i) => helps(monthTouches[i][area]) || coverYears(m).some((t) => helps(t[area]))
       )
       const gaps: string[] = []
       for (let i = 0; i < months.length; i++) {
@@ -518,9 +560,42 @@ export function formatAtAGlance(
         i = j
       }
       if (gaps.length) parts.push(`${ko ? '도움 없음' : 'no help'} ${gaps.join(', ')}`)
+      // 움직일 때 — 그 영역에 온기, 버거운 달이 아니고, 덮는 해가 그 영역에 마찰이 아닌 달.
+      const isAct = (k: number) =>
+        tones[k] !== 'pressing' &&
+        monthTouches[k][area]?.mark === 'warmth' &&
+        !coverYears(months[k]).some((t) => t[area]?.mark === 'friction')
+      const actTail = (k: number): string[] => {
+        const m = months[k]
+        const bodies = [
+          ...new Set(
+            sky
+              .filter((s) => (s.start ?? '') <= m.end && (s.end ?? '9999-12-31') >= m.start)
+              .map((s) => s.body)
+          ),
+        ]
+        return [
+          ...(monthTouches[k][area]?.light ? [lightWord] : []),
+          ...(isVoid(m) ? [weakWord] : []),
+          ...(bodies.length ? [`${ko ? '하늘' : 'sky'} ${bodies.join(ko ? '·' : ' and ')}`] : []),
+        ]
+      }
+      const acts: string[] = []
+      for (let i = 0; i < months.length; i++) {
+        if (!isAct(i)) continue
+        const tail = paren(actTail(i))
+        let j = i
+        while (j + 1 < months.length && isAct(j + 1) && paren(actTail(j + 1)) === tail) j++
+        acts.push(
+          `${glanceSpan(months[i].start, months[j].end)}${paren([...nowIn(i, j), ...actTail(i)])}`
+        )
+        i = j
+      }
+      parts.push(
+        `${ko ? '움직일 때' : 'act'} ${acts.length ? acts.join(', ') : ko ? '없음' : 'none'}`
+      )
     }
-    const sky = opts.sky?.[area]
-    if (sky?.length) parts.push(`${ko ? '하늘' : 'sky'} ${sky.join(', ')}`)
+    if (sky.length) parts.push(`${ko ? '하늘' : 'sky'} ${sky.map((s) => s.text).join(', ')}`)
     if (parts.length) out.push(`${areaWord(area, locale)}: ${parts.join(' · ')}`)
   }
 
@@ -548,12 +623,14 @@ export function formatAtAGlance(
       paren(partnerTail(months[j + 1])) === tail
     )
       j++
-    partner.push(`${glanceSpan(months[i].start, months[j].end)}${tail}`)
+    partner.push(
+      `${glanceSpan(months[i].start, months[j].end)}${paren([...nowIn(i, j), ...partnerTail(months[i])])}`
+    )
     i = j
   }
   if (partner.length) out.push(`${ko ? '배우자 별' : 'partner signs'}: ${partner.join(', ')}`)
 
-  // 5) 앞으로 14일 — 순한 날과 버거운 날(섞임·잔잔함은 뺀다; 각 날의 공망 꼬리).
+  // 5) 앞으로 14일 — 순한 날과 버거운 날(섞임·잔잔함은 뺀다; 각 날의 공망 꼬리). 머리엔 그 날들이 든 달.
   const days = opts.days ?? []
   if (days.length) {
     const list = (t: LuckTone) =>
@@ -564,9 +641,23 @@ export function formatAtAGlance(
     const dayParts = (['supportive', 'pressing'] as const)
       .map((t) => (list(t) ? `${TONE_WORD[t][locale]} ${list(t)}` : ''))
       .filter(Boolean)
+    const inMonths = [
+      ...new Set(
+        days
+          .map((d) => months.findIndex((m) => m.start <= d.ymd && d.ymd <= m.end))
+          .filter((k) => k >= 0)
+      ),
+    ]
+    const monthNote = inMonths
+      .map((k, n) => {
+        const word = MONTH_OF_TONE[tones[k]][locale]
+        if (n === inMonths.length - 1 && n > 0) return ko ? `그다음 ${word}` : `then ${word}`
+        return ko ? `${months[k].end}까지 ${word}` : `${word} through ${months[k].end}`
+      })
+      .join(', ')
     if (dayParts.length)
       out.push(
-        `${ko ? `앞으로 ${days.length}일` : `next ${days.length} days`}: ${dayParts.join(' · ')}`
+        `${ko ? `앞으로 ${days.length}일` : `next ${days.length} days`}${monthNote ? ` (${monthNote})` : ''}: ${dayParts.join(' · ')}`
       )
   }
   return out

@@ -236,10 +236,10 @@ describe('formatAtAGlance — years, runs of months, hard stretches, each part o
     expect(formatAtAGlance(rows, 'en', { decadePartner: '丁丑' })).toEqual([
       'year by year: 2027 supportive 2027-02-04~2028-02-03 (warmth in love and people; weak for new starts)',
       'month by month: pressing 2026-12-07~2027-02-03 (now) · mixed 2027-02-04~2027-03-05 · supportive 2027-03-06~2027-04-04 · steady 2027-04-05~2027-05-05',
-      'hard stretches (pressing months, one easier month between joined): 2026-12-07~2027-02-03 (now)',
-      'love and people: friction 2026-12-07~2027-02-03 · warmth year 2027 (weak for new starts), 2027-03-06~2027-04-04 (light; weak for new starts)',
-      'work: warmth 2026-12-07~2027-01-04 (pressing month), 2027-02-04~2027-03-05',
-      'home and family: friction 2027-02-04~2027-03-05 (light) · no help 2026-12-07~2027-05-05',
+      'hard stretches (pressing months; one easier month between them stays inside the stretch): 2026-12-07~2027-02-03 (now)',
+      'love and people: friction 2026-12-07~2027-02-03 (now) · warmth year 2027 (weak for new starts), 2027-03-06~2027-04-04 (light; weak for new starts) · act 2027-03-06~2027-04-04 (light; weak for new starts)',
+      'work: warmth 2026-12-07~2027-01-04 (now; pressing month), 2027-02-04~2027-03-05 · act 2027-02-04~2027-03-05',
+      'home and family: friction 2027-02-04~2027-03-05 (light) · no help 2026-12-07~2027-05-05 · act none',
       'partner signs: ten-year cycle 丁丑 (now), year 2027 (weak for new starts), 2027-02-04~2027-03-05, 2027-03-06~2027-04-04 (weak for new starts)',
     ])
   })
@@ -248,10 +248,10 @@ describe('formatAtAGlance — years, runs of months, hard stretches, each part o
     expect(formatAtAGlance(rows, 'ko', { decadePartner: '丁丑' })).toEqual([
       '해마다: 2027 순함 2027-02-04~2028-02-03 (연애와 인간관계에 온기; 새로 시작하기엔 약함)',
       '달마다: 버거움 2026-12-07~2027-02-03 (지금) · 섞임 2027-02-04~2027-03-05 · 순함 2027-03-06~2027-04-04 · 잔잔함 2027-04-05~2027-05-05',
-      '힘든 구간 (버거운 달, 사이에 낀 한 달은 이어 붙임): 2026-12-07~2027-02-03 (지금)',
-      '연애와 인간관계: 마찰 2026-12-07~2027-02-03 · 온기 2027년 전체 (새로 시작하기엔 약함), 2027-03-06~2027-04-04 (약하게; 새로 시작하기엔 약함)',
-      '일: 온기 2026-12-07~2027-01-04 (버거운 달), 2027-02-04~2027-03-05',
-      '집과 가족: 마찰 2027-02-04~2027-03-05 (약하게) · 도움 없음 2026-12-07~2027-05-05',
+      '힘든 구간 (버거운 달; 사이에 낀 한 달도 구간 안): 2026-12-07~2027-02-03 (지금)',
+      '연애와 인간관계: 마찰 2026-12-07~2027-02-03 (지금) · 온기 2027년 전체 (새로 시작하기엔 약함), 2027-03-06~2027-04-04 (약하게; 새로 시작하기엔 약함) · 움직일 때 2027-03-06~2027-04-04 (약하게; 새로 시작하기엔 약함)',
+      '일: 온기 2026-12-07~2027-01-04 (지금; 버거운 달), 2027-02-04~2027-03-05 · 움직일 때 2027-02-04~2027-03-05',
+      '집과 가족: 마찰 2027-02-04~2027-03-05 (약하게) · 도움 없음 2026-12-07~2027-05-05 · 움직일 때 없음',
       '배우자 별: 대운 丁丑 (지금), 2027년 전체 (새로 시작하기엔 약함), 2027-02-04~2027-03-05, 2027-03-06~2027-04-04 (새로 시작하기엔 약함)',
     ])
   })
@@ -273,7 +273,16 @@ describe('formatAtAGlance — years, runs of months, hard stretches, each part o
   it('a year with no relation says so; warm items and partner signs in a pressing month carry it; sky and the next days', () => {
     const [year, ...months] = rows
     const lines = formatAtAGlance([{ ...year, rels: [] }, ...months], 'en', {
-      sky: { people: ['Saturn now~2027-03-07 (~Venus)'] },
+      sky: {
+        people: [
+          {
+            text: 'Saturn now~2027-03-07 ([conjunction] ~Venus)',
+            body: 'Saturn',
+            start: null,
+            end: '2027-03-07',
+          },
+        ],
+      },
       days: [
         { ymd: '2026-12-17', tone: 'pressing', weak: false },
         { ymd: '2026-12-18', tone: 'steady', weak: false },
@@ -287,10 +296,11 @@ describe('formatAtAGlance — years, runs of months, hard stretches, each part o
     )
     // without the year's warmth, three months running give love no help (the lone 04-05 month is no span)
     expect(lines.find((l) => l.startsWith('love and people:'))).toBe(
-      'love and people: friction 2026-12-07~2027-02-03 · warmth 2027-03-06~2027-04-04 (light; weak for new starts) · no help 2026-12-07~2027-03-05 · sky Saturn now~2027-03-07 (~Venus)'
+      'love and people: friction 2026-12-07~2027-02-03 (now) · warmth 2027-03-06~2027-04-04 (light; weak for new starts) · no help 2026-12-07~2027-03-05 · act 2027-03-06~2027-04-04 (light; weak for new starts; sky Saturn) · sky Saturn now~2027-03-07 ([conjunction] ~Venus)'
     )
+    // the head names the month the days fall in (style C check: "this week" moves sat in a pressing month)
     expect(lines.at(-1)).toBe(
-      'next 5 days: supportive 2026-12-19 (weak for new starts) · pressing 2026-12-17, 2026-12-21 (weak for new starts)'
+      'next 5 days (pressing month through 2027-01-04): supportive 2026-12-19 (weak for new starts) · pressing 2026-12-17, 2026-12-21 (weak for new starts)'
     )
     // a pressing month on the partner line carries the tail; unlike tails never merge
     const pm = formatAtAGlance(
@@ -301,7 +311,9 @@ describe('formatAtAGlance — years, runs of months, hard stretches, each part o
       ],
       'ko'
     )
-    expect(pm.at(-1)).toBe('배우자 별: 2026-12-07~2027-02-03 (버거운 달), 2027-02-04~2027-03-05')
+    expect(pm.at(-1)).toBe(
+      '배우자 별: 2026-12-07~2027-02-03 (지금; 버거운 달), 2027-02-04~2027-03-05'
+    )
   })
 
   // 3차(r3): '2월 3일이 진짜 전환'(그 뒤 3~7월 다시 버거움) — 사이에 낀 한 달은 힘든 구간을 끊지 않는다.
@@ -328,7 +340,12 @@ describe('formatAtAGlance — years, runs of months, hard stretches, each part o
       'en'
     )
     expect(lines).toContain(
-      'hard stretches (pressing months, one easier month between joined): 2027-02-03~2027-06-04 (2027-03-05~2027-04-03 steady)'
+      'hard stretches (pressing months; one easier month between them stays inside the stretch): 2027-02-03~2027-06-04 (2027-03-05~2027-04-03 steady inside it)'
+    )
+    // style C check: a pressing run read as the hard stretch ("December 6 until February 2") — every
+    // run inside a longer stretch carries that whole stretch
+    expect(lines).toContain(
+      'month by month: pressing 2027-02-03~2027-03-04 (hard stretch 2027-02-03~2027-06-04) · steady 2027-03-05~2027-04-03 (hard stretch 2027-02-03~2027-06-04) · pressing 2027-04-04~2027-06-04 (hard stretch 2027-02-03~2027-06-04) · steady 2027-06-05~2027-08-06 · pressing 2027-08-07~2027-09-06'
     )
     expect(lines.join('\n')).not.toContain('2027-08-07~2027-09-06 (')
   })
@@ -344,7 +361,82 @@ describe('formatAtAGlance — years, runs of months, hard stretches, each part o
       partner: false,
     }
     expect(formatAtAGlance([voidClash], 'en')).toContain(
-      'love and people: friction 2027-05-06~2027-06-05'
+      'love and people: friction 2027-05-06~2027-06-05 · act none'
+    )
+  })
+
+  // 스타일 C 사실 점검: 끝맺는 할 일을 버거운 달·그 영역의 마찰 안에 두었다('5월에 첫 데이트' — 배우자 별
+  // 달이 버거운 달, '6월 첫 주 면접' — 일 온기는 6/6부터, '이번 주 커피' — 지금 달이 버거움).
+  it('act: warmth in a month that is not pressing, with no friction from the year; now, void and the sky over it', () => {
+    const m = (
+      start: string,
+      end: string,
+      rels: ReturnType<typeof rel>[],
+      current = false
+    ): GlanceRow => ({ kind: 'month', start, end, current, rels, partner: false })
+    const months = [
+      m('2026-12-07', '2027-01-04', [rel('지지육합', 'day')], true),
+      // love warmth, but friction 5 vs pull 2 makes the month pressing
+      m('2027-01-05', '2027-02-03', [
+        rel('지지육합', 'day'),
+        rel('지지충', 'year'),
+        rel('지지파', 'month'),
+      ]),
+      m('2027-02-04', '2027-03-05', [rel('지지육합', 'day'), rel('공망', 'day')]),
+    ]
+    const sky = {
+      people: [
+        {
+          text: 'Saturn now~2027-01-20 ([square] Venus 2027-01-02)',
+          body: 'Saturn',
+          start: null,
+          end: '2027-01-20',
+        },
+      ],
+    }
+    const lines = formatAtAGlance(months, 'en', { sky })
+    expect(lines.find((l) => l.startsWith('love and people:'))).toBe(
+      'love and people: warmth 2026-12-07~2027-01-04 (now), 2027-01-05~2027-02-03 (pressing month), 2027-02-04~2027-03-05 (weak for new starts) · act 2026-12-07~2027-01-04 (now; sky Saturn), 2027-02-04~2027-03-05 (weak for new starts) · sky Saturn now~2027-01-20 ([square] Venus 2027-01-02)'
+    )
+    expect(
+      formatAtAGlance(months, 'ko', { sky: { people: [{ ...sky.people[0], body: '토성' }] } })
+    ).toContain(
+      '연애와 인간관계: 온기 2026-12-07~2027-01-04 (지금), 2027-01-05~2027-02-03 (버거운 달), 2027-02-04~2027-03-05 (새로 시작하기엔 약함) · 움직일 때 2026-12-07~2027-01-04 (지금; 하늘 토성), 2027-02-04~2027-03-05 (새로 시작하기엔 약함) · 하늘 Saturn now~2027-01-20 ([square] Venus 2027-01-02)'
+    )
+    // a year with friction on that part of life takes its months out of act
+    const year: GlanceRow = {
+      kind: 'year',
+      year: 2027,
+      start: '2027-02-04',
+      end: '2028-02-03',
+      current: false,
+      rels: [rel('지지충', 'day')],
+      partner: false,
+    }
+    expect(
+      formatAtAGlance([year, months[2]], 'en').find((l) => l.startsWith('love and people:'))
+    ).toBe(
+      'love and people: friction year 2027 · warmth 2027-02-04~2027-03-05 (weak for new starts) · act none'
+    )
+    // next days across two months name both
+    const two = formatAtAGlance(months, 'en', {
+      days: [
+        { ymd: '2027-01-03', tone: 'supportive', weak: false },
+        { ymd: '2027-01-05', tone: 'pressing', weak: false },
+      ],
+    })
+    expect(two.at(-1)).toBe(
+      'next 2 days (supportive month through 2027-01-04, then pressing month): supportive 2027-01-03 · pressing 2027-01-05'
+    )
+    expect(
+      formatAtAGlance(months, 'ko', {
+        days: [
+          { ymd: '2027-01-03', tone: 'supportive', weak: false },
+          { ymd: '2027-01-05', tone: 'pressing', weak: false },
+        ],
+      }).at(-1)
+    ).toBe(
+      '앞으로 2일 (2027-01-04까지 순한 달, 그다음 버거운 달): 순함 2027-01-03 · 버거움 2027-01-05'
     )
   })
 

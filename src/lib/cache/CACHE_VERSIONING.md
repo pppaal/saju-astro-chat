@@ -75,7 +75,12 @@ it` when none), `pressing month`/`pressing year` tails on warm or mixed area ite
 (`sky …`, both sources only), a `next 14 days` line (supportive and pressing days), the first exact
 date after each point in `heavy runs`, plain names for a planet opposite the ASC or MC
 (`partnership point`/`home point`), the heavy run's end on `today's sky`, and an `In plain words`
-day-turn line under the time-unknown flag.
+day-turn line under the time-unknown flag. After the style-C fact checks (still `v22`): each point's
+peak date on the per-area sky items; then the aspect on every heavy-run and sky contact (`[square]
+Venus`, `on the partnership point`), `now` on the area items that hold the current month, an `act`
+part on the love, work and home lines (warm months that are not pressing and get no friction from
+the year, with the slow planets over them), the whole hard stretch on each month run inside one, and
+the month the next 14 days fall in on that line's head.
 
 The first deploy of a new `vN` is a one-time cold-cache spike (every stable entry rebuilds once).
 

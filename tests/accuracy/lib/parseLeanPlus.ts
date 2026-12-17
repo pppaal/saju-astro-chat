@@ -556,6 +556,10 @@ export interface GlanceItem {
   weak: boolean
   /** Tagged as sitting in a pressing month (or year) — on the warmth/mixed items and partner signs. */
   pressing: boolean
+  /** Tagged now (the range holds the current month). */
+  now: boolean
+  /** An act item's sky tail: the slow planets over it, as printed (`Saturn`, `Neptune`). */
+  sky: string[]
 }
 export interface Glance {
   /** `year by year`: tone and range of each saju year listed. */
@@ -568,15 +572,23 @@ export interface Glance {
     /** The year's reasons (or its 'nothing helps' note) and void tail, as printed. */
     reasons: string[]
   }>
-  /** `month by month` runs, in order: tone + the first and last day of the run. */
-  runs: Array<{ tone: string; start: string; end: string; now: boolean }>
+  /**
+   * `month by month` runs, in order: tone + the first and last day of the run, and the whole hard
+   * stretch (its first day) when the run sits inside a longer one.
+   */
+  runs: Array<{ tone: string; start: string; end: string; now: boolean; stretch: string | null }>
   /** `hard stretches`: first and last day, plus the easier months joined inside. */
   stretches: Array<{ start: string; end: string; now: boolean; between: string[] }>
-  /** Per part of life (`love and people`, `work`, … / KO labels): items by mark. */
+  /**
+   * Per part of life (`love and people`, `work`, … / KO labels): items by mark (`friction`, `mixed`,
+   * `warmth`, `none` = no help, `act` = the months to act in; `actNone` when it says none).
+   */
   areas: Map<string, Partial<Record<string, GlanceItem[]>>>
   partner: GlanceItem[]
   /** `next 14 days`: the supportive and pressing days, by tone word as printed. */
   days: Array<{ tone: string; ymd: string; weak: boolean }>
+  /** The month note on the `next 14 days` head (`pressing month through <d>`), as printed. */
+  daysMonth: string | null
   /** The current ten-year cycle's pillar when it is a partner sign. */
   decadePartner: string | null
   lines: string[]
@@ -601,6 +613,10 @@ const glanceItem = (s: string): GlanceItem | null => {
     light: tails.includes('light') || tails.includes('약하게'),
     weak: tails.includes('weak for new starts') || tails.includes('새로 시작하기엔 약함'),
     pressing: tails.some((t) => /^(pressing (month|year)|버거운 (달|해))$/.test(t)),
+    now: tails.includes('now') || tails.includes('지금'),
+    sky: tails
+      .filter((t) => /^(sky|하늘) /.test(t))
+      .flatMap((t) => t.replace(/^(sky|하늘) /, '').split(/ and |·/)),
   }
 }
 const GLANCE_MARKS = new Map([
@@ -612,6 +628,8 @@ const GLANCE_MARKS = new Map([
   ['온기', 'warmth'],
   ['no help', 'none'],
   ['도움 없음', 'none'],
+  ['act', 'act'],
+  ['움직일 때', 'act'],
 ])
 
 /** `## AT A GLANCE` / `## 한눈에` (null when the block is absent). */
@@ -625,6 +643,7 @@ export function glance(daily: string): Glance | null {
     areas: new Map(),
     partner: [],
     days: [],
+    daysMonth: null,
     decadePartner: null,
     lines,
   }
@@ -649,8 +668,19 @@ export function glance(daily: string): Glance | null {
       }
     } else if (/^(month by month|달마다)$/.test(head)) {
       for (const part of body.split(' · ')) {
-        const m = new RegExp(`^(\\S+) (${SPAN})( \\((?:now|지금)\\))?$`).exec(part.trim())
-        if (m) out.runs.push({ tone: m[1], ...glanceSpan(m[2])!, now: !!m[3] })
+        // `pressing <d>~<d> (now; hard stretch <d>~<d>)` — tails: now, the stretch it sits in
+        const m = new RegExp(`^(\\S+) (${SPAN})(?: \\(([^)]*)\\))?$`).exec(part.trim())
+        if (!m) continue
+        const tails = (m[3] ?? '').split('; ').map((t) => t.trim())
+        const st = tails.find((t) => /^(hard stretch|힘든 구간) /.test(t))
+        out.runs.push({
+          tone: m[1],
+          ...glanceSpan(m[2])!,
+          now: tails.includes('now') || tails.includes('지금'),
+          stretch: st
+            ? (glanceSpan(st.replace(/^(hard stretch|힘든 구간) /, ''))?.start ?? null)
+            : null,
+        })
       }
     } else if (/^(hard stretches|힘든 구간)(?=\s|$)/.test(head)) {
       for (const part of body.split(' · ')) {
@@ -660,12 +690,14 @@ export function glance(daily: string): Glance | null {
         out.stretches.push({
           ...glanceSpan(m[1])!,
           now: tails.includes('now') || tails.includes('지금'),
+          // `<d>~<d> mixed inside it` / `<d>~<d> 섞임도 그 안`
           between: tails
             .map((t) => glanceSpan(t.split(' ')[0])?.start)
             .filter((x): x is string => !!x),
         })
       }
-    } else if (/^(next \d+ days|앞으로 \d+일)$/.test(head)) {
+    } else if (/^(next \d+ days|앞으로 \d+일)(?: \(|$)/.test(head)) {
+      out.daysMonth = /\((.*)\)$/.exec(head)?.[1] ?? null
       for (const part of body.split(' · ')) {
         const sp = part.indexOf(' ')
         out.days.push(
@@ -686,12 +718,16 @@ export function glance(daily: string): Glance | null {
     } else {
       const byMark: Partial<Record<string, GlanceItem[]>> = {}
       for (const part of body.split(' · ')) {
-        const two = /^(no help|도움 없음) /.exec(part)
+        const two = /^(no help|도움 없음|움직일 때) /.exec(part)
         const sp = two ? two[0].length - 1 : part.indexOf(' ')
         const mark = GLANCE_MARKS.get(part.slice(0, sp))
         if (!mark) continue
-        byMark[mark] = part
-          .slice(sp + 1)
+        const rest = part.slice(sp + 1)
+        if (mark === 'act' && /^(none|없음)$/.test(rest)) {
+          byMark.actNone = []
+          continue
+        }
+        byMark[mark] = rest
           .split(', ')
           .map(glanceItem)
           .filter((x): x is GlanceItem => !!x)

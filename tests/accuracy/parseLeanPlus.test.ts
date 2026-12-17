@@ -22,6 +22,7 @@ import {
   exactKeys,
   extractTagged,
   fullDates,
+  glance,
   inclusiveEnds,
   monthRow,
   moonRange,
@@ -567,5 +568,64 @@ describe('parseCompat on the captured P2 context', () => {
     ])
     expect(duplicates(exactKeys(c.slow.A))).toEqual([])
     expect(duplicates(exactKeys(c.slow.B))).toEqual([])
+  })
+})
+
+// 스타일 C 두 번째 사실 점검: '한눈에'의 새 꼬리(지금·움직일 때·하늘·힘든 구간·14일의 달)를 읽는다.
+describe('AT A GLANCE parser — act, now, sky tails, stretch tails, next days head', () => {
+  const block = (lines: string[]) =>
+    [
+      '## AT A GLANCE (the verdicts above, regrouped by the engine; A~B = from A through B)',
+      ...lines,
+      '',
+      '## DAILY (x)',
+    ].join('\n')
+
+  it('EN', () => {
+    const g = glance(
+      block([
+        'month by month: pressing 2026-12-07~2027-02-03 (now) · supportive 2027-02-04~2027-03-05 (hard stretch 2027-01-05~2027-04-04)',
+        'hard stretches (pressing months; one easier month between them stays inside the stretch): 2026-12-07~2027-04-04 (now; 2027-02-04~2027-03-05 supportive inside it)',
+        'love and people: friction 2026-12-07~2027-01-04 (now) · warmth 2027-03-06~2027-04-04 (light; weak for new starts) · act 2027-03-06~2027-04-04 (light; weak for new starts; sky Saturn and Neptune) · sky Saturn now~2027-03-07 ([square] Venus 2027-02-24)',
+        'work: friction year 2027 · act none',
+        'next 14 days (pressing month through 2027-01-04, then supportive month): supportive 2026-12-20',
+      ])
+    )!
+    expect(g.runs[0]).toMatchObject({ tone: 'pressing', now: true, stretch: null })
+    expect(g.runs[1]).toMatchObject({ tone: 'supportive', stretch: '2027-01-05' })
+    expect(g.stretches[0]).toMatchObject({ now: true, between: ['2027-02-04'] })
+    const love = g.areas.get('love and people')!
+    expect(love.friction![0]).toMatchObject({ start: '2026-12-07', now: true })
+    expect(love.act).toEqual([
+      expect.objectContaining({
+        start: '2027-03-06',
+        end: '2027-04-04',
+        light: true,
+        weak: true,
+        now: false,
+        sky: ['Saturn', 'Neptune'],
+      }),
+    ])
+    expect(g.areas.get('work')!.actNone).toEqual([])
+    expect(g.daysMonth).toBe('pressing month through 2027-01-04, then supportive month')
+    expect(g.days).toEqual([{ tone: 'supportive', ymd: '2026-12-20', weak: false }])
+  })
+
+  it('KO', () => {
+    const g = glance(
+      block([
+        '연애와 인간관계: 온기 2026-12-07~2027-01-04 (지금) · 움직일 때 2026-12-07~2027-01-04 (지금; 하늘 토성·해왕성)',
+        '일: 마찰 2027년 전체 · 움직일 때 없음',
+        '앞으로 14일 (2027-01-04까지 버거운 달): 버거움 2026-12-09',
+      ]).replace(
+        '## AT A GLANCE (the verdicts above, regrouped by the engine; A~B = from A through B)',
+        '## 한눈에 (위 해·달 판정을 엔진이 다시 묶음; A~B = A부터 B까지)'
+      )
+    )!
+    expect(g.areas.get('연애와 인간관계')!.act).toEqual([
+      expect.objectContaining({ start: '2026-12-07', now: true, sky: ['토성', '해왕성'] }),
+    ])
+    expect(g.areas.get('일')!.actNone).toEqual([])
+    expect(g.daysMonth).toBe('2027-01-04까지 버거운 달')
   })
 })

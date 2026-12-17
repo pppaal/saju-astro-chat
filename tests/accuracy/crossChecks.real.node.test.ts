@@ -21,7 +21,7 @@
  *      output_config, `thinking: {type: 'between_tools'}`, last message from the user, the
  *      cached stable block byte-identical across turns and across two days; thinking deltas
  *      never reach the user text.
- *  X6  token budget (ctx-raw/tok.py formula) of system + stable + daily (destiny <= 8500 per
+ *  X6  token budget (ctx-raw/tok.py formula) of system + stable + daily (destiny <= 10800 per
  *      case) and system + cached pair block + first turn (compat <= 7000 per pair).
  *  X7  masking: C (time unknown) prints no ASC/MC/house/hour tokens and no Moon degree
  *      without `~`; B3 (city unknown) prints no houses, angles, Profection or ZR.
@@ -304,6 +304,38 @@ run('X2-X4 destiny: full dates, no duplicates, no verdict words', () => {
         }
         for (const it of monthItems(g!.partner))
           expect(it.pressing, `partner ${it.key}`).toBe(pressing(it.key))
+        // act (style C fact check: to-dos were dated in a month with friction for that part of life
+        // or in a pressing month): love, work and home each list exactly their warm months that are
+        // not pressing and get no friction from a year, weak on the void months, or say none
+        const cur = d.monthly!.from
+        const inYear = (key: string, ymd: string) =>
+          g!.years.some((y) => `year ${y.year}` === key && y.start <= ymd && ymd <= y.end)
+        for (const area of ['love and people', 'work', 'home and family']) {
+          const byMark = g!.areas.get(area)
+          expect(byMark, area).toBeDefined()
+          const warm = new Set(monthItems(byMark!.warmth).map((x) => x.key))
+          const yearFriction = (byMark!.friction ?? []).filter((x) => !x.start)
+          const want = months
+            .filter((m) => warm.has(m.ymd) && !pressing(m.ymd))
+            .filter((m) => !yearFriction.some((f) => inYear(f.key, m.ymd)))
+            .map((m) => m.ymd)
+          const acts = monthItems(byMark!.act)
+          expect(
+            acts.map((x) => x.key),
+            `${area} act`
+          ).toEqual(want)
+          expect(!!byMark!.actNone, `${area} act none`).toBe(want.length === 0)
+          for (const it of acts) expect(it.weak, `${area} act ${it.key}`).toBe(weak.has(it.key))
+        }
+        // now: an item is tagged now exactly when its range holds the current month
+        for (const [area, byMark] of g!.areas)
+          for (const mark of ['friction', 'mixed', 'warmth', 'act'])
+            for (const it of (byMark[mark] ?? []).filter((x) => x.start))
+              expect(it.now, `${area} ${mark} ${it.key}`).toBe(it.start! <= cur && cur <= it.end!)
+        // the next days' head names the month they start in
+        expect(g!.daysMonth ?? '', 'next days month').toMatch(
+          new RegExp(`^${months[0].v!.tone} month through ${sky.addDaysYmd(months[1].ymd, -1)}`)
+        )
         // year by year carries the year's reasons (or says nothing helps or pushes)
         for (const y of g!.years) expect(y.reasons.length, `${y.year}`).toBeGreaterThan(0)
         // next 14 days: exactly the supportive and pressing DAILY rows from the viewer's today
@@ -619,8 +651,30 @@ runCompat('X5 compat: the Sonnet 5.5 request and the cached pair block', () => {
  * runs, plain names for a planet opposite the ASC or MC, and two LEGEND lines (≈70). The EN prompt
  * got shorter (the day-turn rule now points at the data's plain line) and stays inside its char
  * ceilings (A 8844, B3 8732, C 8520, D_seoul_late_zi 9102).
+ * 9150 → 10400: answer style C ("chat with reasons"), which the owner picked from three styles on
+ * phone screenshots. Every chart claim now carries a short source tag in parentheses, so the
+ * prompt gained the tag rules per source mode (what a tag may hold, the sentence stands without
+ * it, no data-pointing words, degrees or ISO dates in it), the bold one-line answer, key phrases
+ * and tiny headings with their blank lines, the full-reading flow, and the four date checks from
+ * the style-C fact check (a range is one row's range, a part of life keeps its own sky start and
+ * end and a peak is not a start, a no-help span beside a recommended window, a relation tag copies
+ * its own row). The examples were rewritten with tags and a heading. The both-sources EN system
+ * prompt went from ≈4030 to ≈5240 tokens (+1209); the engine side adds only each point's peak
+ * date to the per-area sky items (≈+25). A 10083, B3 9959, C 9747, D_seoul_late_zi 10335. The
+ * system block is prompt-cached, so per-answer cost moves far less than the total.
+ * 10400 → 10800: the second style-C fact check. Most of its date errors were to-dos placed in a month
+ * the answer never flagged (a love talk inside love friction, "this week" inside a pressing month, a
+ * first date in a pressing partner-sign month) and hard stretches rebuilt from the month runs, plus
+ * two KO geometry slips on unlabelled sky contacts. The engine now writes the lines to copy: an act
+ * part per love/work/home (warm, not pressing, no friction from the year, with the slow planets over
+ * it, ≈+25–60), now on the item that holds the current month (≈+10), the whole stretch on each month
+ * run inside one (≈+0–70), the month the next 14 days fall in (≈+9), the aspect on every heavy-run
+ * and sky contact (≈+90–130) and the legend for them (≈+85). The prompt gained the matching rules (a
+ * stretch from first to last date, a to-do's date from act or a good day, this week's month said in
+ * the same sentence, a relation tag on the month whose row has it: ≈+155 tokens on both-sources EN).
+ * A 10501, B3 10419, D_seoul_late_zi 10746.
  */
-const DESTINY_BUDGET = 9150
+const DESTINY_BUDGET = 10800
 run(`X6 destiny token budget (system + stable + daily) <= ${DESTINY_BUDGET}`, () => {
   for (const id of DESTINY_IDS) {
     it(id, async () => {

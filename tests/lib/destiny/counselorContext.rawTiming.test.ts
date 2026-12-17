@@ -306,13 +306,13 @@ describe("one clock — the viewer's date labels the header, opens DAILY a day e
       /Monthly 庚子 \(Companion\/Hurting Officer\) from 2026-12-07 \[[^\]]+\] · next 辛丑/
     )
     // the glance's next-days line follows the DAILY rows from the viewer's date (15 days here)
-    expect(daily).toMatch(/^next 15 days: .*2026-12-06/m)
-    expect(plain).toMatch(/^next 14 days: /m)
+    expect(daily).toMatch(/^next 15 days \(pressing month through 2027-01-04\): .*2026-12-06/m)
+    expect(plain).toMatch(/^next 14 days \(pressing month through 2027-01-04\): /m)
     const cut = (t: string) =>
       t
         .slice(t.indexOf('\n'), t.indexOf('## DAILY'))
         .replace(' (began today)', '')
-        .replace(/^next \d+ days: .*$/m, '')
+        .replace(/^next \d+ days[ :].*$/m, '')
     expect(cut(daily)).toBe(cut(plain))
   })
 

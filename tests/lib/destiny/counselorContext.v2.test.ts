@@ -54,16 +54,17 @@ describe('LEGEND names what the data carries, with no sample cycles', () => {
       "- [supportive/mixed/pressing/steady: reasons] = the engine's verdict on that ten-year cycle, year, month or day"
     )
     expect(legend).toContain(
-      '## AT A GLANCE regroups the same verdicts: years, runs of months, hard stretches (a hard time eases where its stretch ends, not where one month or signal lets up), each part of life (warmth in a pressing month is still a pressing month; no help = no month helps it), partner signs, the next 14 days.'
+      '## AT A GLANCE regroups the same verdicts: years, runs of months, hard stretches (one stretch from its first date to its last, through the easier month inside it; a hard time eases where its stretch ends, not where one month or signal lets up), each part of life (now = the current month; warmth in a pressing month is still a pressing month; no help = no month helps it; act = the months to do something about it: warmth, not a pressing month, no friction from the year), partner signs (someone comes into view; not a time to act by itself), the next 14 days (with the month they fall in).'
     )
     // 'sky' (the slow planets per part of life) only when astrology is in the data
     expect(legend).not.toContain('sky =')
     const both = legendOf((await buildDestinyContext(A, DEC7, 'en')).stable, '## LEGEND')
     expect(both).toContain(
-      "no help = no month helps it; sky = the slow planets' heavy runs on it, to set beside the saju)"
+      "no friction from the year; sky = the slow planets' heavy runs on it (that part's own from~through, each contact's peak after it), to set beside the saju; an act month's sky tail names the ones over it)"
     )
+    // 스타일 C 사실 점검(KO): 관계어 없는 '(금성)'을 합으로, '(짝의 자리)'를 맞은편으로 읽었다.
     expect(both).toContain(
-      "- heavy runs: a slow planet's weight starts where its run starts and lifts where it ends, not where one contact peaks or leaves orb; the date after a point is when that contact is first exact (its peak)."
+      "- heavy runs: a slow planet's weight starts where its run starts and lifts where it ends, not where one contact peaks or leaves orb; each contact reads like a transit row ([square] Venus = pressing on their Venus; on the partnership point = on it, not across from it), and the date after it is when it is first exact (its peak)."
     )
     // 범례가 부르는 라벨은 데이터에 그대로 있다.
     for (const label of ['## TIMING', '\ndaeun: ', '## MONTHS AHEAD', '## AT A GLANCE'])
@@ -85,7 +86,7 @@ describe('LEGEND names what the data carries, with no sample cycles', () => {
       '- [순함/섞임/버거움/잔잔함: 이유] = 그 대운·해·달·날이 원국과 맺는 관계로 엔진이 내린 판정'
     )
     expect(legend).toContain(
-      '## 한눈에는 같은 판정을 해·달 구간·힘든 구간(힘든 때는 그 구간이 끝날 때 풀린다 — 한 달이나 신호 하나가 물러나는 날이 아니다)·삶의 영역(버거운 달의 온기도 버거운 달이다; 도움 없음 = 그 영역을 돕는 달이 없음)·배우자 별·앞으로 14일로 다시 묶은 것.'
+      '## 한눈에는 같은 판정을 해·달 구간·힘든 구간(사이에 낀 덜 버거운 달까지 첫 날짜부터 끝 날짜까지 한 구간; 힘든 때는 그 구간이 끝날 때 풀린다 — 한 달이나 신호 하나가 물러나는 날이 아니다)·삶의 영역(지금 = 지금 달; 버거운 달의 온기도 버거운 달이다; 도움 없음 = 그 영역을 돕는 달이 없음; 움직일 때 = 그 영역에 무언가 해 볼 달: 온기, 버거운 달 아님, 해의 마찰 없음)·배우자 별(짝이 눈에 들어옴; 그것만으로 움직일 때는 아님)·앞으로 14일(그 날들이 든 달과 함께)로 다시 묶은 것.'
     )
     for (const label of ['## 타이밍', '\n대운: ', '## 향후 월운', '## 한눈에'])
       expect(daily).toContain(label)
@@ -224,7 +225,7 @@ describe('third blind round: the engine writes the ends and the decade verdict',
     )
     expect(daily).toMatch(/^month by month: pressing 2026-12-07~2027-05-05 \(now\) · /m)
     expect(daily).toMatch(
-      /^hard stretches \(pressing months, one easier month between joined\): 2026-12-07~2027-05-05 \(now\)/m
+      /^hard stretches \(pressing months; one easier month between them stays inside the stretch\): 2026-12-07~2027-05-05 \(now\)/m
     )
     expect(daily).toMatch(/^partner signs: ten-year cycle 丁丑 \(now\), year 2027, /m)
   })
@@ -235,7 +236,7 @@ describe('third blind round: the engine writes the ends and the decade verdict',
     const saju = (await buildDestinyContext(A, DEC17, 'en', undefined, SAJU_ONLY)).daily
     const both = (await buildDestinyContext(A, DEC17, 'en')).daily
     const line = (t: string, head: string) =>
-      t.split('\n').find((l) => l.startsWith(`${head}: `)) ?? ''
+      t.split('\n').find((l) => l.startsWith(`${head}: `) || l.startsWith(`${head} (`)) ?? ''
     expect(line(saju, 'love and people')).toMatch(/ \(light; pressing month\)/)
     expect(line(saju, 'work')).toMatch(/ · no help 2026-12-07~2027-06-05, /)
     expect(saju).not.toMatch(/ · sky /)
@@ -246,7 +247,30 @@ describe('third blind round: the engine writes the ends and the decade verdict',
         / · sky (Saturn|Uranus|Neptune|Pluto) (now|\d{4}-\d{2}-\d{2})~(past )?\d{4}-\d{2}-\d{2} \([^)]+\)(, |$)/
       )
     expect(line(saju, 'next 14 days')).toMatch(
-      /^next 14 days: supportive 2026-12-\d{2}.* · pressing 2026-12-\d{2}/
+      /^next 14 days \(pressing month through 2027-01-04\): supportive 2026-12-\d{2}.* · pressing 2026-12-\d{2}/
     )
+  })
+
+  // 스타일 C 두 번째 사실 점검: 할 일을 그 영역이 마찰인 달·버거운 달에 두고('5월에 첫 커피', '이번 주에
+  // 커피 약속') 말하지 않았다 — 엔진이 영역마다 움직일 때와 지금 달을 적는다.
+  it('style C fact check: act months per part of life, the current month marked, the next days’ month', async () => {
+    const saju = (await buildDestinyContext(A, DEC17, 'en', undefined, SAJU_ONLY)).daily
+    const line = (head: string) => saju.split('\n').find((l) => l.startsWith(`${head}: `)) ?? ''
+    // love: the only warm month that is not pressing is the void 酉 month
+    expect(line('love and people')).toMatch(
+      / · warmth 2026-12-07~2027-01-04 \(now; light; pressing month\), .* · act 2027-09-08~2027-10-07 \(weak for new starts\)$/
+    )
+    expect(line('work')).toMatch(
+      / · act 2027-06-06~2027-07-06, 2027-09-08~2027-10-07 \(light; weak for new starts\)$/
+    )
+    expect(line('home and family')).toMatch(
+      /^home and family: friction 2026-12-07~2027-02-03 \(now\), /
+    )
+    expect(saju).not.toMatch(/ · sky /)
+    const ko = (await buildDestinyContext(A, DEC17, 'ko', undefined, SAJU_ONLY)).daily
+    expect(ko).toMatch(
+      /^연애와 인간관계: .* · 움직일 때 2027-09-08~2027-10-07 \(새로 시작하기엔 약함\)$/m
+    )
+    expect(ko).toMatch(/^앞으로 14일 \(2027-01-04까지 버거운 달\): /m)
   })
 })

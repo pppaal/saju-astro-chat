@@ -36,6 +36,7 @@ import { lunarToSolar } from '@/lib/saju/lunarDate'
 import {
   formatAtAGlance,
   type GlanceArea,
+  type GlanceSky,
   type GlanceDay,
   formatLuckJudgment,
   isPartnerSign,
@@ -514,7 +515,7 @@ function buildInstructions(
       lines.push(
         `- astro symbols: R retrograde / (t) current transit / P-Sun, P-Moon = secondary progression / [domicile]/[exaltation]/[detriment]/[fall] = essential dignity${moonVaries ? ' / ~ = varies over the birth day (time unknown; its orbs and exact dates use the noon value)' : ''}`,
         '- transits: "exact D" / "station D" / "leaves orb D" = the day it happens (orb 3°); fast/slow exacts = every other exact transit-to-natal aspect in the window.',
-        "- heavy runs: a slow planet's weight starts where its run starts and lifts where it ends, not where one contact peaks or leaves orb; the date after a point is when that contact is first exact (its peak)."
+        "- heavy runs: a slow planet's weight starts where its run starts and lifts where it ends, not where one contact peaks or leaves orb; each contact reads like a transit row ([square] Venus = pressing on their Venus; on the partnership point = on it, not across from it), and the date after it is when it is first exact (its peak)."
       )
     }
     // 날짜 규칙 — 기간은 포함 끝 없이 'from' · 'next … from'.
@@ -533,11 +534,11 @@ function buildInstructions(
       // 영역 줄의 꼬리(버거운 달·도움 없음·하늘) — 4차(r5): 버거운 달의 약한 온기를 '따뜻한 창'으로,
       // 사주 달만 보고 '두 체계가 같다'고 읽었다.
       const sky = sources.astro
-        ? "; sky = the slow planets' heavy runs on it, to set beside the saju"
+        ? "; sky = the slow planets' heavy runs on it (that part's own from~through, each contact's peak after it), to set beside the saju; an act month's sky tail names the ones over it"
         : ''
       lines.push(
         `- ten gods: each (X/Y) after a pillar in ## TIMING, ## MONTHS AHEAD and the daily rows is the stem/branch ten god relative to the day master ${dayMasterName ?? '?'}. They say what a period is about; its verdict says how it goes.`,
-        `- [supportive/mixed/pressing/steady: reasons] = the engine's verdict on that ten-year cycle, year, month or day from its relations to the birth chart (a clash or break on the day pillar makes it pressing); use it instead of re-weighing the raw relations after it. ## AT A GLANCE regroups the same verdicts: years, runs of months, hard stretches (a hard time eases where its stretch ends, not where one month or signal lets up), each part of life (warmth in a pressing month is still a pressing month; no help = no month helps it${sky}), partner signs, the next 14 days.`
+        `- [supportive/mixed/pressing/steady: reasons] = the engine's verdict on that ten-year cycle, year, month or day from its relations to the birth chart (a clash or break on the day pillar makes it pressing); use it instead of re-weighing the raw relations after it. ## AT A GLANCE regroups the same verdicts: years, runs of months, hard stretches (one stretch from its first date to its last, through the easier month inside it; a hard time eases where its stretch ends, not where one month or signal lets up), each part of life (now = the current month; warmth in a pressing month is still a pressing month; no help = no month helps it; act = the months to do something about it: warmth, not a pressing month, no friction from the year${sky}), partner signs (someone comes into view; not a time to act by itself), the next 14 days (with the month they fall in).`
       )
     }
     return lines.join('\n')
@@ -547,7 +548,7 @@ function buildInstructions(
     lines.push(
       `- 점성 기호: 관계어는 [결합]/[협력]/[긴장]/[조화]/[대립] 그대로 / R 역행 / (t) 현재 트랜짓 / 진행 태양·진행 달 = 2차 진행 / [본궁]/[고양]/[손상]/[추락] = 본질적 위계${moonVaries ? ' / ~ = 출생일 중 변동(시간 미상; 그 점의 오브·정확 날짜는 정오 값 기준)' : ''}`,
       '- 트랜짓: "정확 D" / "정지 D" / "D 오브 이탈" = 그 일이 일어나는 날(오브 3°); 빠른/느린 행성 정확각 = 창 안의 나머지 트랜짓-본명 정확각 전부.',
-      '- 무거운 구간: 느린 행성의 무게는 그 구간이 시작할 때 오고 끝날 때 걷힌다. 접촉 하나가 정점이거나 오브를 벗어나는 날이 아니다; 점 뒤 날짜는 그 접촉이 처음 정확해지는 날(정점).'
+      '- 무거운 구간: 느린 행성의 무게는 그 구간이 시작할 때 오고 끝날 때 걷힌다. 접촉 하나가 정점이거나 오브를 벗어나는 날이 아니다; 접촉은 트랜짓 줄처럼 읽는다([긴장] 금성 = 금성을 누름; 짝의 자리 위 = 그 자리 위, 맞은편이 아님), 그 뒤 날짜는 그 접촉이 처음 정확해지는 날(정점).'
     )
   }
   lines.push('- 날짜: 모두 YYYY-MM-DD; 기간은 "부터" 날짜에서 "다음 … 부터" 날짜 전까지.')
@@ -559,11 +560,11 @@ function buildInstructions(
   )
   if (sources.saju) {
     const sky = sources.astro
-      ? '; 하늘 = 그 영역에 걸린 느린 행성의 무거운 구간, 사주 옆에 나란히 본다'
+      ? '; 하늘 = 그 영역에 걸린 느린 행성의 무거운 구간(그 영역의 시작~끝, 접촉 뒤 날짜는 정점), 사주 옆에 나란히 본다; 움직일 때의 하늘 꼬리는 그 달 위에 걸린 행성'
       : ''
     lines.push(
       `- 십성: ## 타이밍·## 향후 월운·일진 줄에서 간지 뒤 (X/Y)는 일간 ${dayMasterName ?? '?'} 기준 천간/지지 십성. 십성은 그 시기가 무엇에 관한지, 판정은 그 시기가 어떻게 흘러가는지를 말한다.`,
-      `- [순함/섞임/버거움/잔잔함: 이유] = 그 대운·해·달·날이 원국과 맺는 관계로 엔진이 내린 판정(일주에 충·파가 걸리면 버거움). 뒤의 날것 관계를 다시 저울질하지 말고 이 판정을 쓴다. ## 한눈에는 같은 판정을 해·달 구간·힘든 구간(힘든 때는 그 구간이 끝날 때 풀린다 — 한 달이나 신호 하나가 물러나는 날이 아니다)·삶의 영역(버거운 달의 온기도 버거운 달이다; 도움 없음 = 그 영역을 돕는 달이 없음${sky})·배우자 별·앞으로 14일로 다시 묶은 것.`
+      `- [순함/섞임/버거움/잔잔함: 이유] = 그 대운·해·달·날이 원국과 맺는 관계로 엔진이 내린 판정(일주에 충·파가 걸리면 버거움). 뒤의 날것 관계를 다시 저울질하지 말고 이 판정을 쓴다. ## 한눈에는 같은 판정을 해·달 구간·힘든 구간(사이에 낀 덜 버거운 달까지 첫 날짜부터 끝 날짜까지 한 구간; 힘든 때는 그 구간이 끝날 때 풀린다 — 한 달이나 신호 하나가 물러나는 날이 아니다)·삶의 영역(지금 = 지금 달; 버거운 달의 온기도 버거운 달이다; 도움 없음 = 그 영역을 돕는 달이 없음; 움직일 때 = 그 영역에 무언가 해 볼 달: 온기, 버거운 달 아님, 해의 마찰 없음${sky})·배우자 별(짝이 눈에 들어옴; 그것만으로 움직일 때는 아님)·앞으로 14일(그 날들이 든 달과 함께)로 다시 묶은 것.`
     )
   }
   return lines.join('\n')
@@ -645,7 +646,7 @@ export async function buildDestinyContext(
   let astroNatal = '' // ## 점성 (static natal chart)
   // 영역별 느린 행성 무거운 구간 — 둘 다 모드에서 '한눈에' 영역 줄에 붙인다(4차 r5: 사주 달만 보고
   // '두 체계가 같다'고 했다; 같은 영역의 하늘을 같은 줄에 둔다).
-  let skyAreas: Partial<Record<GlanceArea, readonly string[]>> | undefined
+  let skyAreas: Partial<Record<GlanceArea, readonly GlanceSky[]>> | undefined
   let astroTiming = '' // moves under ## 타이밍 (transits/eclipses/SR/progression/profection)
   // astro 를 요청했는데 아래 계산이 throw 하면 degraded=true — 캐시 레이어가
   // 30일 대신 짧은 TTL 로만 저장하게 신호한다.
@@ -1029,8 +1030,8 @@ function buildSajuSection(
 ): {
   natal: string
   timing: string
-  /** sky = 영역별 느린 행성 무거운 구간(둘 다 모드에서만 — counselorTiming.skyByArea). */
-  monthsAhead: (sky?: Partial<Record<GlanceArea, readonly string[]>>) => string
+  /** sky = 영역별 느린 행성 무거운 구간(둘 다 모드에서만 — counselorTiming.skyRunsByArea). */
+  monthsAhead: (sky?: Partial<Record<GlanceArea, readonly GlanceSky[]>>) => string
   iljinWindow: string
   dayMasterName: string
 } {
@@ -1880,7 +1881,7 @@ function buildSajuSection(
     cur && isPartnerSign(day, cur.heavenlyStem, cur.earthlyBranch, birth.gender)
       ? `${cur.heavenlyStem}${cur.earthlyBranch}`
       : null
-  const monthsAhead = (sky?: Partial<Record<GlanceArea, readonly string[]>>) => {
+  const monthsAhead = (sky?: Partial<Record<GlanceArea, readonly GlanceSky[]>>) => {
     if (!monthRows.length) return ''
     const glance = formatAtAGlance(glanceRows, locale, { decadePartner, sky, days: iljin.days })
     return [
