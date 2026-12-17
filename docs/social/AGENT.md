@@ -125,7 +125,9 @@ nothing is posted twice).
 - The approved text is what gets posted. Each platform re-checks the draft right before it posts;
   if it changed (or was skipped) while the first platform was posting, that platform is skipped
   with `draft_changed` / `draft_skipped`. The agent's `edit_draft` and `skip_draft` refuse while a
-  publish of that draft is in flight (`publish_in_progress`).
+  publish of that draft is in flight (`publish_in_progress`). `edit_draft` reads the draft again
+  after its safety call: if a publish started or (for a hook change) a carousel or reel was saved
+  in the meantime, nothing is saved (`published` / `hook_locked_by_visual`).
 - A skipped or deleted draft is not posted.
 - Up to 5 pending cards per conversation.
 - A pause does **not** block a human click; the response carries a `pausedWarning`.

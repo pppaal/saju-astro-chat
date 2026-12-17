@@ -8,7 +8,8 @@
 //   - 한 플랫폼이 보류된 초안(vetoed)은 남은 플랫폼만 검증한다. 에이전트가 보류된 플랫폼 글을 새로
 //     쓰면 그 플랫폼도 검증·안전 검사를 지나야 하고, 통과하면 vetoed.<platform> 을 지운다.
 // 후크를 바꾸면 카드 이미지 URL 의 h 파라미터도 바꾼다. 캐러셀·릴스가 이미 있으면 (옛 후크가
-// 그림에 박혀 있어) 후크 변경은 거절한다 — 캡션은 바꿀 수 있다.
+// 그림에 박혀 있어) 후크 변경은 거절한다 — 캡션은 바꿀 수 있다. 안전 검사(몇 초) 사이에 캐러셀이
+// 생기거나 게시가 시작될 수 있어, 검사 뒤 초안을 다시 읽어 두 규칙을 다시 본다.
 
 import { logger } from '@/lib/logger'
 import {
@@ -237,6 +238,9 @@ export async function applyDraftEdit(
     }
   }
 
+  // 저장 기준 초안 — 안전 검사를 거치면 검사 뒤 다시 읽은 초안으로 바뀐다.
+  let current: SocialPostDraft = draft
+
   // 안전 검사 — 바뀐 플랫폼 글만 보낸다(검사하지 않는 플랫폼 칸은 비운다: "캡션 없음 = ok").
   if (recheck.length > 0) {
     const shown: DraftCandidate = {
@@ -287,7 +291,8 @@ export async function applyDraftEdit(
         details: { platforms: flagged },
       }
     }
-    // 검사하는 사이 게시가 시작됐을 수 있다 — 다시 본다.
+    // 검사하는 사이 게시가 시작됐거나 캐러셀·릴스가 생겼을 수 있다 — 다시 읽어 같은 규칙을 본다
+    // (예전엔 게시만 다시 봐서, 그 사이 저장된 캐러셀의 표지가 옛 후크인 채 캡션 후크만 바뀌었다).
     const fresh = (await getDrafts(date)).find((d) => d.id === id)
     if (!fresh) {
       return { ok: false, code: 'not_found', message: 'No draft with this id on this date.' }
@@ -295,28 +300,38 @@ export async function applyDraftEdit(
     if (hasPublishRecord(fresh) || (await publishedDraftIds([fresh])).has(fresh.id)) {
       return { ok: false, code: 'published', message: 'Published drafts cannot be edited.' }
     }
+    if (hookChanged && hasVisual(fresh)) {
+      return {
+        ok: false,
+        code: 'hook_locked_by_visual',
+        message:
+          'A carousel or reel showing the old hook was made while this edit was being checked. Nothing was saved. Captions can still change.',
+      }
+    }
+    current = fresh
   }
 
   // 전체 variants 를 넘긴다 (updateDraft 의 병합은 패치에 없는 미게시 플랫폼을 버린다).
-  // 글이 없는 플랫폼(보류됐고 이번에 쓰지 않음)은 만들지 않는다.
-  const variants: SocialVariant[] = draft.variants.map((v) => {
+  // 글이 없는 플랫폼(보류됐고 이번에 쓰지 않음)은 만들지 않는다. 글이 아닌 칸(카드 URL·보류
+  // 표시)은 다시 읽은 초안 기준 — 검사 사이에 바뀐 값을 옛 값으로 덮지 않게.
+  const variants: SocialVariant[] = current.variants.map((v) => {
     if (v.platform === 'threads' && on.threads)
       return { ...v, caption: threadsCaption, hashtags: threadsTags }
     if (v.platform === 'instagram' && on.instagram)
       return { ...v, caption: igCaption, hashtags: igTags }
     return { ...v }
   })
-  if (!th && on.threads)
+  if (!variant(current, 'threads') && on.threads)
     variants.push({ platform: 'threads', caption: threadsCaption, hashtags: threadsTags })
-  if (!ig && on.instagram)
+  if (!variant(current, 'instagram') && on.instagram)
     variants.push({ platform: 'instagram', caption: igCaption, hashtags: igTags })
 
   // 보류됐던 플랫폼 글을 새로 써서 검증·안전 검사를 지났으면 보류 표시를 지운다.
   let vetoedPatch: { vetoed?: SocialPostDraft['vetoed'] } = {}
-  if (draft.vetoed) {
-    const next = { ...draft.vetoed }
+  if (current.vetoed) {
+    const next = { ...current.vetoed }
     for (const p of SAFETY_PLATFORMS) if (on[p] && recheck.includes(p)) delete next[p]
-    if (Object.keys(next).length !== Object.keys(draft.vetoed).length) {
+    if (Object.keys(next).length !== Object.keys(current.vetoed).length) {
       vetoedPatch = { vetoed: Object.keys(next).length > 0 ? next : undefined }
     }
   }
@@ -324,8 +339,8 @@ export async function applyDraftEdit(
   const updated = await updateDraft(date, id, {
     hook,
     variants,
-    ...(hookChanged && draft.cardImage
-      ? { cardImage: rewriteCardHook(draft.cardImage, hook) }
+    ...(hookChanged && current.cardImage
+      ? { cardImage: rewriteCardHook(current.cardImage, hook) }
       : {}),
     ...vetoedPatch,
   })

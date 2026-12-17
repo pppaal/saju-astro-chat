@@ -33,8 +33,10 @@ const h = vi.hoisted(() => ({
   // 안전 검사(kind safety) 응답 — 편집 글이 지나는 모델 문. fail 이면 호출 실패.
   safety: { instagram: true, threads: true } as
     | { instagram: boolean; threads: boolean }
-    | { fail: string },
+    | { fail: string; detail?: string },
   safetyCalls: [] as Array<{ kind: string; userPrompt: string; label?: string }>,
+  // 안전 검사 응답 직전에 불린다 — 검사하는 사이 다른 작업(캐러셀 저장 등)이 끼어드는 경합 재현용.
+  onSafety: null as null | (() => Promise<void>),
 }))
 
 vi.mock('@/lib/cache/redis-cache', async () => {
@@ -76,7 +78,16 @@ vi.mock('@/lib/social/llm', async (importOriginal) => {
       ) => {
         if (req.kind !== 'safety') return { ok: false, reason: 'error', usd: 0, mode: 'full' }
         h.safetyCalls.push(req)
-        if ('fail' in h.safety) return { ok: false, reason: h.safety.fail, usd: 0, mode: 'full' }
+        await h.onSafety?.()
+        if ('fail' in h.safety) {
+          return {
+            ok: false,
+            reason: h.safety.fail,
+            usd: 0,
+            mode: 'full',
+            ...(h.safety.detail ? { detail: h.safety.detail } : {}),
+          }
+        }
         const data = parse({
           instagram: { ok: h.safety.instagram, reason: '' },
           threads: { ok: h.safety.threads, reason: '' },
@@ -194,6 +205,7 @@ beforeEach(async () => {
   h.mode = 'full'
   h.safety = { instagram: true, threads: true }
   h.safetyCalls = []
+  h.onSafety = null
   delete process.env.SOCIAL_AGENT_EXTRA_DRAFTS_PER_DAY
   await saveDrafts(DATE, [draft('d1'), draft('d2', { angle: 'B' })])
 })
@@ -997,6 +1009,69 @@ describe('edit_draft — LLM safety check + one-platform drafts', () => {
       expect(d1.variants.find((v) => v.platform === 'threads')!.caption).not.toBe(TH_NEW)
     }
   )
+
+  describe('a carousel saved while the safety call runs (race)', () => {
+    const addCarousel = async () => {
+      const cur = (await getDrafts(DATE)).map((d) =>
+        d.id === 'd1'
+          ? {
+              ...d,
+              slides: [{ kind: 'cover' as const, heading: 'Old hook here.' }],
+              slideImageUrls: ['/api/social/card?h=Old+hook+here.&s=c1'],
+              cardImage: `${d.cardImage}&tone=night`,
+            }
+          : d
+      )
+      await saveDrafts(DATE, cur)
+    }
+
+    it('a hook change is refused after the re-read (hook_locked_by_visual); nothing saved', async () => {
+      h.onSafety = addCarousel
+      const r = await run('edit_draft', editInput({ hook: 'Two charts, one quiet pull.' }))
+      expect(r).toMatchObject({ ok: false, code: 'hook_locked_by_visual' })
+      expect(h.safetyCalls).toHaveLength(1)
+      const d1 = (await getDrafts(DATE)).find((d) => d.id === 'd1')!
+      expect(d1.hook).toBe('Old hook here.')
+      expect(d1.cardImage).toContain('h=Old+hook+here.')
+      expect(d1.slides).toHaveLength(1)
+    })
+
+    it('a caption edit still saves, keeps the new carousel and the card URL written meanwhile', async () => {
+      h.onSafety = addCarousel
+      const r = await run('edit_draft', editInput({ threads_caption: TH_NEW }))
+      expect(r.ok).toBe(true)
+      const d1 = (await getDrafts(DATE)).find((d) => d.id === 'd1')!
+      expect(d1.variants.find((v) => v.platform === 'threads')!.caption).toBe(TH_NEW)
+      expect(d1.slides).toHaveLength(1)
+      expect(d1.cardImage).toContain('tone=night')
+    })
+
+    it('a hook change rewrites the card URL from the re-read draft (a tone written meanwhile is kept)', async () => {
+      h.onSafety = async () => {
+        const cur = (await getDrafts(DATE)).map((d) =>
+          d.id === 'd1' ? { ...d, cardImage: `${d.cardImage}&tone=night` } : d
+        )
+        await saveDrafts(DATE, cur)
+      }
+      const r = await run('edit_draft', editInput({ hook: 'Two charts, one quiet pull.' }))
+      expect(r.ok).toBe(true)
+      const d1 = (await getDrafts(DATE)).find((d) => d.id === 'd1')!
+      const params = new URLSearchParams(d1.cardImage.split('?')[1])
+      expect(params.get('h')).toBe('Two charts, one quiet pull.')
+      expect(params.get('tone')).toBe('night')
+    })
+
+    it('a publish started during the call ⇒ published, nothing saved', async () => {
+      h.onSafety = async () => {
+        const cur = (await getDrafts(DATE)).map((d) =>
+          d.id === 'd1' ? { ...d, status: 'published' as const } : d
+        )
+        await saveDrafts(DATE, cur)
+      }
+      const r = await run('edit_draft', editInput({ threads_caption: TH_NEW }))
+      expect(r).toMatchObject({ ok: false, code: 'published' })
+    })
+  })
 
   it('code checks run first — a failing edit makes no safety call', async () => {
     await run('edit_draft', editInput({ threads_caption: 'see destinypal.com' }))
