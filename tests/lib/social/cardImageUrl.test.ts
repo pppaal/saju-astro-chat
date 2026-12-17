@@ -305,6 +305,23 @@ describe('socialStoryImageUrl · socialReelCoverUrl', () => {
     expect(q(socialStoryImageUrl({ category: 'saju', hook: 'h', title: 't' })).has('k')).toBe(false)
   })
 
+  it('스토리 본문(b)·인장(g) — 있을 때만, 잘라서', () => {
+    const p = q(
+      socialStoryImageUrl({
+        category: 'saju',
+        hook: 'h',
+        title: 't',
+        body: 'x'.repeat(400),
+        glyph: '乙丑乙丑乙丑',
+      })
+    )
+    expect(p.get('b')!.length).toBeLessThanOrEqual(180)
+    expect(p.get('g')).toBe('乙丑乙丑')
+    const bare = q(socialStoryImageUrl({ category: 'saju', hook: 'h', title: 't', body: '  ' }))
+    expect(bare.has('b')).toBe(false)
+    expect(bare.has('g')).toBe(false)
+  })
+
   it('릴스 커버 = s=cover, 후크·제목은 잘라서', () => {
     const u = socialReelCoverUrl({
       category: 'tarot',

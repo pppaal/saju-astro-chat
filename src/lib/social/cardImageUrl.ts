@@ -225,6 +225,10 @@ export function socialStoryImageUrl(input: {
   kind?: 'day' | 'newpost'
   /** 스토리 목록(라벨:항목|항목;…) — 코드가 만든 짧은 문구만. */
   lists?: string
+  /** 본문 한 줄(검증을 지난 문구만 — 예: 캐러셀 커버 장의 본문). */
+  body?: string
+  /** 인장 글자(일주 간지 등) — 라우트가 번들 한자만, 최대 2자로 거른다. */
+  glyph?: string
   ink?: InkCardParams
 }): string {
   const p = new URLSearchParams({
@@ -235,6 +239,9 @@ export function socialStoryImageUrl(input: {
   })
   if (input.kind === 'newpost') p.set('k', 'newpost')
   if (input.lists) p.set('li', cut(input.lists, 240))
+  const body = cut(input.body ?? '', 180)
+  if (body) p.set('b', body)
+  if (input.glyph) p.set('g', cut(input.glyph, 4))
   setInk(p, input.ink)
   p.set('lang', 'en')
   return `/api/social/card?${p.toString()}`

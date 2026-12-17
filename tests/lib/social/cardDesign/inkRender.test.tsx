@@ -18,6 +18,8 @@ import { inkFonts } from '@/lib/social/cardDesign/ink/fonts'
 import { inkCardFromQuery } from '@/lib/social/cardDesign/ink/request'
 import { ANIMALS } from '@/lib/social/cardDesign/ink/art/zodiac'
 import { GET } from '@/app/api/social/card/route'
+import { buildStoryFrame } from '@/lib/social/stories'
+import type { SocialPostDraft } from '@/lib/social/types'
 
 const fetches: string[] = []
 const realFetch = globalThis.fetch
@@ -248,6 +250,80 @@ describe('라우트 끝단(실제 렌더 + sharp)', () => {
       expect([meta.width, meta.height], qs).toEqual([w, hh])
     }
     expect(fetches).toEqual([])
+    expect(logger.warn).not.toHaveBeenCalled()
+  })
+
+  it('IG 스토리 3 프레임(stories.buildStoryFrame) ⇒ 1080×1920 JPEG ≤ 8MB, 문구가 줄임 없이 들어간다', async () => {
+    const date = '2026-12-17'
+    const variants = (published?: 'carousel') => [
+      {
+        platform: 'instagram' as const,
+        caption: 'A calm read for the day.',
+        hashtags: [],
+        ...(published
+          ? { publishedAt: `${date}T19:06:00Z`, externalId: 'ig1', mediaKind: published }
+          : {}),
+      },
+    ]
+    const base = {
+      date,
+      locale: 'en' as const,
+      cardImage: '/api/social/card?v=saju',
+      isReversed: false,
+      status: 'pending' as const,
+      createdAt: '',
+      updatedAt: '',
+    }
+    const drafts: SocialPostDraft[] = [
+      {
+        ...base,
+        id: 's1',
+        category: 'saju',
+        cardName: 'Wood Ox day',
+        hook: 'Slow and steady wins the Wood Ox day.',
+        variants: variants(),
+      },
+      {
+        ...base,
+        id: 'c1',
+        category: 'zodiac',
+        cardName: 'Ox rising',
+        hook: 'The Ox keeps a patient pace today.',
+        slides: [
+          {
+            kind: 'cover',
+            heading: 'Three quiet signals for a Wood day',
+            body: 'Small moves, steady pace.',
+          },
+          { kind: 'detail', heading: 'Start small' },
+        ],
+        slideImageUrls: ['/a', '/b'],
+        tone: 'wood',
+        variants: variants('carousel'),
+      },
+      {
+        ...base,
+        id: 't1',
+        category: 'tarot',
+        cardName: 'The Star',
+        hook: 'The Star asks for a slow, honest reset.',
+        variants: variants(),
+      },
+    ]
+    for (const frame of ['morning', 'newpost', 'tarot'] as const) {
+      const b = buildStoryFrame(frame, { date, drafts, markers: new Map(), last: true })
+      expect(b.kind, frame).toBe('ready')
+      if (b.kind !== 'ready') continue
+      const res = await get(b.url.slice(b.url.indexOf('?') + 1))
+      expect(res.status, frame).toBe(200)
+      expect(res.headers.get('content-type'), frame).toBe('image/jpeg')
+      const buf = Buffer.from(await res.arrayBuffer())
+      expect(buf.length, frame).toBeLessThan(8 * 1024 * 1024)
+      const meta = await sharp(buf).metadata()
+      expect([meta.width, meta.height], frame).toEqual([1080, 1920])
+    }
+    expect(fetches).toEqual([])
+    // '[social/card] ink copy did not fit' 경고 없음 — 문구가 줄임 단계 없이 들어갔다.
     expect(logger.warn).not.toHaveBeenCalled()
   })
 })
