@@ -533,7 +533,7 @@ function buildInstructions(
       // 영역 줄의 꼬리(버거운 달·도움 없음·하늘) — 4차(r5): 버거운 달의 약한 온기를 '따뜻한 창'으로,
       // 사주 달만 보고 '두 체계가 같다'고 읽었다.
       const sky = sources.astro
-        ? "; sky = the slow planets' heavy runs on it, to set beside the saju"
+        ? "; sky = the slow planets' heavy runs on it (that part's own from~through, each point's peak after it), to set beside the saju"
         : ''
       lines.push(
         `- ten gods: each (X/Y) after a pillar in ## TIMING, ## MONTHS AHEAD and the daily rows is the stem/branch ten god relative to the day master ${dayMasterName ?? '?'}. They say what a period is about; its verdict says how it goes.`,
@@ -559,7 +559,7 @@ function buildInstructions(
   )
   if (sources.saju) {
     const sky = sources.astro
-      ? '; 하늘 = 그 영역에 걸린 느린 행성의 무거운 구간, 사주 옆에 나란히 본다'
+      ? '; 하늘 = 그 영역에 걸린 느린 행성의 무거운 구간(그 영역의 시작~끝, 점 뒤 날짜는 정점), 사주 옆에 나란히 본다'
       : ''
     lines.push(
       `- 십성: ## 타이밍·## 향후 월운·일진 줄에서 간지 뒤 (X/Y)는 일간 ${dayMasterName ?? '?'} 기준 천간/지지 십성. 십성은 그 시기가 무엇에 관한지, 판정은 그 시기가 어떻게 흘러가는지를 말한다.`,

@@ -630,6 +630,26 @@ export function heavyRunsOf(windows: readonly HardWindow[], locale: Locale): Hea
 }
 
 /**
+ * 한 구간 안에서 그 천체가 그 점(라벨)과 이루는 첫 무거운 정확 날짜 — ' 2027-01-22' 꼴(없으면 '').
+ * 무거운 구간 줄과 영역별 하늘 항목이 같은 규칙으로 점 뒤에 정점을 적는다.
+ */
+function firstPeakIn(
+  peaks: readonly ExactHit[],
+  run: { body: string; startMs: number; endMs: number },
+  label: string,
+  locale: Locale
+): string {
+  let best: ExactHit | null = null
+  for (const h of peaks) {
+    if (h.body !== run.body || !HARD_ASPECT_SET.has(String(h.aspect).toLowerCase())) continue
+    if (h.instantMs < run.startMs || h.instantMs > run.endMs) continue
+    if (hardTargetLabel(h.target, h.varies, h.aspect, locale) !== label) continue
+    if (!best || h.instantMs < best.instantMs) best = h
+  }
+  return best ? ` ${best.ymd}` : ''
+}
+
+/**
  * 무거운 구간 줄(순수) — 3차 블라인드(chat10 r3): 접촉 하나의 'leaves orb' 를 그 행성의 무게가 걷히는
  * 날로 읽었다(토성 긴장 목성이 2/24 에 빠지는 날 토성은 금성에 정확, 이어 카이런·해왕성·달). 천체마다
  * 본명 점과의 합·긴장·대립(3°)이 이어지는 구간을 엔진이 묶는다.
@@ -647,16 +667,7 @@ export function formatHeavyRunLines(
   if (!runs.length) return []
   const ko = locale === 'ko'
   const byBody = new Map<string, string[]>()
-  const peakOf = (r: HeavyRun, label: string): string => {
-    let best: ExactHit | null = null
-    for (const h of peaks) {
-      if (h.body !== r.body || !HARD_ASPECT_SET.has(String(h.aspect).toLowerCase())) continue
-      if (h.instantMs < r.startMs || h.instantMs > r.endMs) continue
-      if (hardTargetLabel(h.target, h.varies, h.aspect, locale) !== label) continue
-      if (!best || h.instantMs < best.instantMs) best = h
-    }
-    return best ? ` ${best.ymd}` : ''
-  }
+  const peakOf = (r: HeavyRun, label: string): string => firstPeakIn(peaks, r, label, locale)
   for (const r of runs) {
     const from = r.startsIn ? (ko ? '지금' : 'now') : ymdInTz(r.startMs, timeZone)
     const to = r.open
@@ -709,12 +720,16 @@ export function skyAreaOf(target: string, aspect: string): SkyArea | null {
 /**
  * 영역별 하늘 항목(순수) — 영역·천체마다 창을 3주 안의 틈으로 이어 'Saturn 2027-10-06~past 2027-12-16
  * (MC)' / '토성 2027-10-06~2027-12-16 이후까지 (중천점)'. 맞은편 앵글은 쉬운 이름만('짝의 자리').
+ * 스타일 C 사실 점검: 일의 하늘(토성-목성, 지금~2/24)을 말하며 토성 무거운 구간 전체의 끝(4/5)과
+ * 다른 줄의 정점을 끌어왔다 — peaks 를 주면 점마다 그 영역 구간 안의 첫 정확 날짜를 옆에 적어
+ * ('토성 지금~2027-02-24 (목성 2027-01-22)') 그 영역의 시작·끝·정점이 한 항목에 있게 한다.
  */
 export function skyByArea(
   windows: readonly HardWindow[],
   locale: Locale,
   timeZone: string,
-  lastDay: string
+  lastDay: string,
+  peaks: readonly ExactHit[] = []
 ): Partial<Record<SkyArea, string[]>> {
   const ko = locale === 'ko'
   type Run = {
@@ -732,9 +747,7 @@ export function skyByArea(
       if (w.body !== body) continue
       const area = skyAreaOf(w.target, w.aspect)
       if (!area) continue
-      const label =
-        oppositeAngleGloss(w.target, w.aspect, locale) ??
-        `${w.varies ? '~' : ''}${point(w.target, locale)}`
+      const label = hardTargetLabel(w.target, w.varies, w.aspect, locale)
       const runs = byArea.get(area) ?? []
       const cur = [...runs].reverse().find((r) => r.body === body)
       if (cur && w.enterMs <= cur.endMs + HEAVY_GAP_DAYS * DAY_MS) {
@@ -767,7 +780,8 @@ export function skyByArea(
             ? `${lastDay} 이후까지`
             : `past ${lastDay}`
           : ymdInTz(r.endMs, timeZone)
-        return `${point(r.body, locale)} ${from}~${to} (${r.targets.join(', ')})`
+        const who = r.targets.map((t) => `${t}${firstPeakIn(peaks, r, t, locale)}`)
+        return `${point(r.body, locale)} ${from}~${to} (${who.join(', ')})`
       })
   }
   return out
@@ -1351,7 +1365,7 @@ export async function buildCounselorAstroTiming(
     )
     heavy = heavyRunsOf(windows, input.locale)
     out.heavyRuns = formatHeavyRunLines(heavy, input.locale, input.timeZone, lastDay, slowHits)
-    out.skyAreas = skyByArea(windows, input.locale, input.timeZone, lastDay)
+    out.skyAreas = skyByArea(windows, input.locale, input.timeZone, lastDay, slowHits)
   } catch (err) {
     logger.warn('[counselorTiming] heavy runs failed', {
       err: err instanceof Error ? err.message : String(err),

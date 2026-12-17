@@ -60,7 +60,7 @@ describe('LEGEND names what the data carries, with no sample cycles', () => {
     expect(legend).not.toContain('sky =')
     const both = legendOf((await buildDestinyContext(A, DEC7, 'en')).stable, '## LEGEND')
     expect(both).toContain(
-      "no help = no month helps it; sky = the slow planets' heavy runs on it, to set beside the saju)"
+      "no help = no month helps it; sky = the slow planets' heavy runs on it (that part's own from~through, each point's peak after it), to set beside the saju)"
     )
     expect(both).toContain(
       "- heavy runs: a slow planet's weight starts where its run starts and lifts where it ends, not where one contact peaks or leaves orb; the date after a point is when that contact is first exact (its peak)."

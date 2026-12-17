@@ -220,4 +220,41 @@ describe('opposite angles and the part of life a heavy contact touches', () => {
       ],
     })
   })
+
+  // 스타일 C 사실 점검: 일의 하늘(토성-목성, 지금~2/24)을 말하며 토성 무거운 구간 전체의 끝(4/5)을
+  // 끌어왔다 — 그 영역 항목에 점마다 그 구간 안의 첫 정확 날짜(정점)를 붙여 시작·끝·정점을 한 곳에 둔다.
+  it('puts each point’s first exact date inside that part of life’s run after it', () => {
+    const hit = (target: string, ymd: string, aspect = 'square'): ExactHit =>
+      ({
+        body: 'Saturn',
+        aspect,
+        target,
+        varies: false,
+        instantMs: ms(ymd),
+        ymd,
+        retro: false,
+      }) as ExactHit
+    const windows = [
+      win('Saturn', 'Jupiter', '2026-12-17', '2027-02-24', { startsIn: true }),
+      win('Saturn', 'Venus', '2027-01-22', '2027-04-05'),
+    ]
+    const peaks = [
+      hit('Jupiter', '2027-01-22'),
+      hit('Venus', '2027-02-24'),
+      hit('Venus', '2027-03-20'),
+      hit('Jupiter', '2027-06-01'), // after the work run
+      hit('Venus', '2027-02-01', 'trine'), // not a hard contact
+    ]
+    expect(skyByArea(windows, 'en', 'Asia/Seoul', '2027-12-16', peaks)).toEqual({
+      people: ['Saturn 2027-01-22~2027-04-05 (Venus 2027-02-24)'],
+      work: ['Saturn now~2027-02-24 (Jupiter 2027-01-22)'],
+    })
+    expect(skyByArea(windows, 'ko', 'Asia/Seoul', '2027-12-16', peaks).work).toEqual([
+      '토성 지금~2027-02-24 (목성 2027-01-22)',
+    ])
+    // without peaks the items stay as before
+    expect(skyByArea(windows, 'en', 'Asia/Seoul', '2027-12-16').work).toEqual([
+      'Saturn now~2027-02-24 (Jupiter)',
+    ])
+  })
 })

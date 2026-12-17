@@ -21,7 +21,7 @@
  *      output_config, `thinking: {type: 'between_tools'}`, last message from the user, the
  *      cached stable block byte-identical across turns and across two days; thinking deltas
  *      never reach the user text.
- *  X6  token budget (ctx-raw/tok.py formula) of system + stable + daily (destiny <= 8500 per
+ *  X6  token budget (ctx-raw/tok.py formula) of system + stable + daily (destiny <= 10400 per
  *      case) and system + cached pair block + first turn (compat <= 7000 per pair).
  *  X7  masking: C (time unknown) prints no ASC/MC/house/hour tokens and no Moon degree
  *      without `~`; B3 (city unknown) prints no houses, angles, Profection or ZR.
@@ -619,8 +619,19 @@ runCompat('X5 compat: the Sonnet 5.5 request and the cached pair block', () => {
  * runs, plain names for a planet opposite the ASC or MC, and two LEGEND lines (≈70). The EN prompt
  * got shorter (the day-turn rule now points at the data's plain line) and stays inside its char
  * ceilings (A 8844, B3 8732, C 8520, D_seoul_late_zi 9102).
+ * 9150 → 10400: answer style C ("chat with reasons"), which the owner picked from three styles on
+ * phone screenshots. Every chart claim now carries a short source tag in parentheses, so the
+ * prompt gained the tag rules per source mode (what a tag may hold, the sentence stands without
+ * it, no data-pointing words, degrees or ISO dates in it), the bold one-line answer, key phrases
+ * and tiny headings with their blank lines, the full-reading flow, and the four date checks from
+ * the style-C fact check (a range is one row's range, a part of life keeps its own sky start and
+ * end and a peak is not a start, a no-help span beside a recommended window, a relation tag copies
+ * its own row). The examples were rewritten with tags and a heading. The both-sources EN system
+ * prompt went from ≈4030 to ≈5240 tokens (+1209); the engine side adds only each point's peak
+ * date to the per-area sky items (≈+25). A 10083, B3 9959, C 9747, D_seoul_late_zi 10335. The
+ * system block is prompt-cached, so per-answer cost moves far less than the total.
  */
-const DESTINY_BUDGET = 9150
+const DESTINY_BUDGET = 10400
 run(`X6 destiny token budget (system + stable + daily) <= ${DESTINY_BUDGET}`, () => {
   for (const id of DESTINY_IDS) {
     it(id, async () => {
