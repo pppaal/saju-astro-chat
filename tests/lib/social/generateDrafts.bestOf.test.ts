@@ -772,6 +772,18 @@ describe('template copy', () => {
     }
   })
 
+  it('zodiac hook (printed on the card, reel cover and story) names one animal — no "· X caution"', () => {
+    const s = subjectFor('zodiac', '2026-12-17')
+    expect(s.nameEn).toMatch(/caution/i) // 엔진 소재명에는 주의 띠가 있다
+    expect(buildTemplateCopy('zodiac', s, 'x').hook).toBe('Snake rising (Wood day)')
+    for (let i = 0; i < 40; i++) {
+      const date = new Date(Date.UTC(2026, 11, 1 + i)).toISOString().slice(0, 10)
+      const hook = buildTemplateCopy('zodiac', subjectFor('zodiac', date), 'x').hook
+      expect(hook, date).not.toMatch(/caution/i)
+      expect(hook, date).toMatch(/^[A-Z][a-z]+ rising\b/)
+    }
+  })
+
   it('IG tags: 3–5, no #koreanastrology on tarot, zodiac carries #yearofthe<animal>', () => {
     for (const date of ['2026-07-20', '2026-12-10']) {
       for (const c of SOCIAL_CATEGORIES) {
