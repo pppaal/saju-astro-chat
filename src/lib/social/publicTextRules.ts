@@ -346,7 +346,10 @@ const COPY_SAFETY: Array<{ name: string; re?: RegExp; test?: (text: string) => b
         "\\b(?:put|pour|move|throw|park|dump|invest|sink) (?:your |some |more |extra |that |the |all |this )?(?:[\\w'’-]+ )?(?:money|savings|cash|bonus|paycheck|refund|raise|income) into (?:gold|silver|stocks?|shares|crypto\\w*|bitcoin|the (?:stock )?market|real estate|propert(?:y|ies)|(?:an? |index |mutual )?funds?|investments?)\\b",
         // "buy gold this week" · "invest in gold" — "buy some gold ribbon", "chocolate gold coins" 는 통과.
         '\\b(?:buy(?:ing)?|invest(?:ing)? in|stock(?:ing)? up on) (?:some |more |physical )?gold(?:\\s+(?:bars|bullion))?(?=\\s*(?:[.,!?;:]|$)|\\s+(?:now|today|tonight|this|before|while|as an? (?:investment|hedge)|and silver)\\b)',
-        '\\bwindfall\\b|\\bjackpot\\b|\\blottery\\b|\\bget rich\\b|\\bmoney is coming\\b',
+        // 횡재·잭팟·복권 — 부정 뒤("Not a windfall. A seed.", "it isn't a jackpot card", "no lottery
+        // ticket needed", "the Ace doesn't mean a windfall")와 같은 문장의 "Myth: …" 는 통과(약속이 아니다).
+        // "Not a windfall, a jackpot!" 처럼 부정이 다른 말에 걸리면 그대로 잡는다.
+        "(?<!\\bmyths?\\b[^.!?\\n]{0,80})(?<!\\b(?:not|no|never|nor|without|isn['’]?t|aren['’]?t|wasn['’]?t|ain['’]?t|(?:doesn['’]?t|does not|don['’]?t|do not|won['’]?t|will not) (?:mean|promise|bring|predict))\\s+(?:(?:a|an|the|your|any|some|big|huge|sudden|overnight)\\s+){0,2})\\b(?:windfall|jackpot|lottery)\\b|\\bget rich\\b|\\bmoney is coming\\b",
         '\\b(?:buy|sell|invest in) (?:that |the |some |a |your )?(?:crypto|stocks?|shares|bitcoin)\\b|\\b(?:day|time|week|month|moment) to invest\\b|\\bbuy the dip\\b|\\bstock market\\b|\\bcrypto(?:currenc(?:y|ies))?\\b|\\bbitcoin\\b',
       ].join('|'),
       'i'

@@ -1043,6 +1043,34 @@ describe('copySafetyHits goldens', () => {
     expect(callsDayCareful('Tonight is a shaky one for Rat-year people.')).toBe(true)
   })
 
+  it('a negated or myth-framed windfall / jackpot / lottery is not a money promise; a real one still is', () => {
+    // 2026-12-17 검증 리뷰 — 맨 낱말 패턴이 부정 뒤에서도 걸렸다("Not a windfall.", "isn't a jackpot card").
+    for (const line of [
+      'Not a windfall. A seed.',
+      "The Ace of Pentacles isn't a jackpot card; it's a seed you plant.",
+      'Not the jackpot, just a steady week.',
+      'No lottery ticket needed: the Wheel turns on small choices.',
+      "The Ace of Pentacles doesn't mean a windfall. It means a start.",
+      'This is not a sudden windfall, it is a slow build.',
+      'Never a jackpot, always a habit.',
+      'Myth: the Wheel of Fortune means a lottery win. Fact: it means change.',
+    ]) {
+      expect(copySafetyHits(line), line).toEqual([])
+    }
+    for (const line of [
+      'A windfall is headed your way.',
+      'Hit the jackpot this week, Dragon.',
+      'Today is your lottery day.',
+      'Not a windfall, a jackpot!',
+      'Not a small win: a windfall.',
+      'No, this really is a windfall week.',
+      "Know what's coming? A windfall.",
+      'Myth: luck is random. Fact: the jackpot is yours this week.',
+    ]) {
+      expect(copySafetyHits(line), line).toContain('money_promise')
+    }
+  })
+
   it('engine subject lines used verbatim never trip the filter (series + every regular slot)', () => {
     const hits: string[] = []
     const start = Date.UTC(2026, 11, 17, 12)
