@@ -23,6 +23,7 @@ const h = vi.hoisted(() => {
     state,
     llm: vi.fn(),
     getSocialBudget: vi.fn(),
+    getSocialBoost: vi.fn(),
     getDrafts: vi.fn(),
     crisisAlert: vi.fn(),
     sentAlerts: new Set<string>(),
@@ -64,7 +65,10 @@ vi.mock('@/lib/cache/redis-cache', () => ({
   ),
 }))
 vi.mock('@/lib/social/llm', () => ({ callSocialClaudeJson: h.llm }))
-vi.mock('@/lib/social/spend', () => ({ getSocialBudget: h.getSocialBudget }))
+vi.mock('@/lib/social/spend', () => ({
+  getSocialBudget: h.getSocialBudget,
+  getSocialBoost: h.getSocialBoost,
+}))
 vi.mock('@/lib/social/draftStore', () => ({ getDrafts: h.getDrafts }))
 vi.mock('@/lib/social/threadsToken', () => ({ getThreadsAccessToken: vi.fn(async () => 'TT') }))
 vi.mock('@/lib/social/igToken', () => ({ getIgAccessToken: vi.fn(async () => 'IT') }))
@@ -306,6 +310,7 @@ beforeEach(() => {
   delete process.env.SOCIAL_AUTO_HIDE
   delete process.env.SOCIAL_AUTO_HIDE_DAILY_LIMIT
   h.getSocialBudget.mockReset().mockResolvedValue(budget('full'))
+  h.getSocialBoost.mockReset().mockResolvedValue({ boost: false, stage: 0, reason: 'over_line' })
   h.getDrafts.mockReset().mockImplementation(async (date: string) => DRAFTS[date] ?? [])
   replySeq = 0
   llmResponder = () => uniqueReply()
@@ -1683,5 +1688,74 @@ describe('privacy', () => {
     expect(stored).not.toContain('secret_user')
     expect(stored).not.toContain('SECRET-TEXT-ONE')
     expect(stored).not.toContain('1990')
+  })
+})
+
+describe('spend governor tier (social.reply.boost)', () => {
+  it('governor boosting in full mode ⇒ classification asks for the boost tier; replies stay on our own posts', async () => {
+    h.getSocialBoost.mockResolvedValue({
+      boost: true,
+      stage: 0,
+      reason: 'boost',
+      kindHeadroom: { draft: 'ok', judge: 'ok', reply: 'ok' },
+    })
+    meta.threadsComments.T1 = [tc('c1', 'this one hit home')]
+    const r = await run()
+    expect(r.replied).toBe(1)
+    const [req] = h.llm.mock.calls[0]
+    expect(req.tier).toBe('boost')
+    expect(req.kind).toBe('reply')
+    // 답글은 우리 글(T1)의 댓글에만 — 다른 계정 글·검색 엔드포인트 호출 없음.
+    const paths = fetchMock.mock.calls.map((c) => new URL(String(c[0])).pathname)
+    expect(paths.some((p) => /search|keyword/i.test(p))).toBe(false)
+    const form = Object.fromEntries(
+      new URLSearchParams(String((postCalls()[0][1] as RequestInit).body))
+    )
+    expect(form.reply_to_id).toBe('c1')
+    const done = h.logger.info.mock.calls.find(([m]) => String(m).includes('run done'))
+    expect(done?.[1]).toMatchObject({ tier: 'boost' })
+  })
+
+  it('not boosting / governor read fails / lean ⇒ standard tier (no tier field)', async () => {
+    meta.threadsComments.T1 = [tc('c1', 'this one hit home')]
+    await run()
+    expect(h.llm.mock.calls[0][0].tier).toBeUndefined()
+
+    h.llm.mockClear()
+    h.store.clear()
+    h.getSocialBoost.mockRejectedValue(new Error('redis down'))
+    meta.threadsComments.T1 = [tc('c2', 'needed this today')]
+    await run()
+    expect(h.llm.mock.calls[0][0].tier).toBeUndefined()
+
+    h.llm.mockClear()
+    h.store.clear()
+    h.getSocialBoost.mockReset().mockResolvedValue({
+      boost: true,
+      stage: 0,
+      reason: 'boost',
+      kindHeadroom: { draft: 'ok', judge: 'ok', reply: 'ok' },
+    })
+    h.getSocialBudget.mockResolvedValue(budget('lean'))
+    meta.threadsComments.T1 = [tc('c3', 'so true')]
+    await run()
+    expect(h.llm.mock.calls[0][0].tier).toBeUndefined()
+    expect(h.getSocialBoost).not.toHaveBeenCalled()
+  })
+
+  it('boosting overall but the reply kind is above its cap pace ⇒ standard tier (no tier field)', async () => {
+    for (const reply of ['tight', 'low'] as const) {
+      h.llm.mockClear()
+      h.store.clear()
+      h.getSocialBoost.mockReset().mockResolvedValue({
+        boost: true,
+        stage: 0,
+        reason: 'boost',
+        kindHeadroom: { draft: 'ok', judge: 'ok', reply },
+      })
+      meta.threadsComments.T1 = [tc(`c-${reply}`, 'this one hit home')]
+      await run()
+      expect(h.llm.mock.calls[0][0].tier).toBeUndefined()
+    }
   })
 })

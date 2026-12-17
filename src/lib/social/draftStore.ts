@@ -222,6 +222,8 @@ export type DraftPatch = Partial<
     | 'slideImageUrls'
     | 'beats'
     | 'cardImage'
+    | 'vetoed'
+    | 'visualVetoed'
   >
 >
 

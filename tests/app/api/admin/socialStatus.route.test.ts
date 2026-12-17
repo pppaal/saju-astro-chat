@@ -42,8 +42,9 @@ vi.mock('@/lib/cache/redis-cache', async (importOriginal) => ({
   ),
 }))
 vi.mock('@/lib/social/spend', () => ({
-  SOCIAL_SPEND_KINDS: ['draft', 'judge', 'reply', 'learn', 'visual', 'agent'],
+  SOCIAL_SPEND_KINDS: ['draft', 'judge', 'safety', 'reply', 'learn', 'visual', 'agent'],
   getSocialBudget: vi.fn(),
+  getSocialBoost: vi.fn(),
   socialBudgetUsd: vi.fn(() => 200),
   socialMonthKey: vi.fn(() => '2026-12'),
 }))
@@ -66,7 +67,7 @@ import { GET } from '@/app/api/admin/social/status/route'
 import { getServerSession } from '@/lib/auth/session'
 import { isAdminUser } from '@/lib/auth/admin'
 import { getDrafts } from '@/lib/social/draftStore'
-import { getSocialBudget } from '@/lib/social/spend'
+import { getSocialBoost, getSocialBudget } from '@/lib/social/spend'
 import { getReplyStats, listFlaggedComments } from '@/lib/social/replies'
 import { getPlaybook } from '@/lib/social/learn'
 
@@ -155,6 +156,18 @@ describe('GET /api/admin/social/status', () => {
     vi.mocked(getServerSession).mockResolvedValue(adminSession as never)
     vi.mocked(isAdminUser).mockResolvedValue(true as never)
     vi.mocked(getSocialBudget).mockResolvedValue(BUDGET as never)
+    vi.mocked(getSocialBoost).mockResolvedValue({
+      boost: true,
+      stage: 1,
+      reason: 'boost',
+      setting: 'auto',
+      targetUsd: 155,
+      lineUsd: 40,
+      stage2LineUsd: 42,
+      monthBeforeTodayUsd: 30,
+      todayUsd: 1,
+      kindHeadroom: { draft: 'ok', judge: 'tight', reply: 'ok' },
+    } as never)
     vi.mocked(getDrafts).mockResolvedValue(DRAFTS as never)
     vi.mocked(getReplyStats).mockResolvedValue({
       dayKey: '2026-12-09',
@@ -186,6 +199,80 @@ describe('GET /api/admin/social/status', () => {
   afterEach(() => {
     vi.useRealTimers()
     process.env = originalEnv
+  })
+
+  it('drafts.vetoed counts drafts with one platform held back (no post text in the status)', async () => {
+    vi.mocked(getDrafts).mockResolvedValue([
+      ...DRAFTS,
+      d('v1', {
+        hook: 'Vetoed hook text',
+        vetoed: { threads: 'judge_veto' },
+        variants: [{ platform: 'instagram', caption: 'IG only', hashtags: [] }],
+      }),
+      d('v2', { vetoed: { instagram: 'safety_veto' } }),
+    ] as never)
+    const res = await GET(get())
+    const { status } = (await res.json()).data
+    expect(status.drafts).toEqual({
+      total: 7,
+      byAngle: { A: 5, B: 2 },
+      template: 1,
+      vetoed: 2,
+      byPlatform: { instagram: 2, threads: 1 },
+    })
+    expect(JSON.stringify(status)).not.toContain('Vetoed hook text')
+  })
+
+  describe('drafts.starved — a platform with no postable drafts once the draft runs are done', () => {
+    const igVetoedAll = [
+      d('t1', {
+        vetoed: { instagram: 'judge_veto' },
+        variants: [{ platform: 'threads', caption: 'Threads only', hashtags: [] }],
+      }),
+      d('t2', {
+        vetoed: { instagram: 'safety_veto' },
+        variants: [{ platform: 'threads', caption: 'Threads only too', hashtags: [] }],
+      }),
+    ]
+
+    it('after the last draft run (10:45 UTC) Instagram at 0 shows starved: [ig]', async () => {
+      vi.setSystemTime(new Date('2026-12-09T10:50:00Z'))
+      vi.mocked(getDrafts).mockResolvedValue(igVetoedAll as never)
+      const { status } = (await (await GET(get())).json()).data
+      expect(status.drafts).toMatchObject({
+        total: 2,
+        vetoed: 2,
+        byPlatform: { instagram: 0, threads: 2 },
+        starved: ['ig'],
+      })
+    })
+
+    it('while draft runs can still refill (before 10:45 UTC) nothing is flagged', async () => {
+      vi.setSystemTime(new Date('2026-12-09T10:20:00Z'))
+      vi.mocked(getDrafts).mockResolvedValue(igVetoedAll as never)
+      const { status } = (await (await GET(get())).json()).data
+      expect(status.drafts.byPlatform).toEqual({ instagram: 0, threads: 2 })
+      expect(status.drafts.starved).toBeUndefined()
+    })
+
+    it('a rejected draft does not feed its platform', async () => {
+      vi.mocked(getDrafts).mockResolvedValue([
+        d('r1', {
+          status: 'rejected',
+          variants: [{ platform: 'threads', caption: 'fine', hashtags: [] }],
+        }),
+        d('i1', { variants: [{ platform: 'instagram', caption: 'fine', hashtags: [] }] }),
+      ] as never)
+      const { status } = (await (await GET(get())).json()).data
+      expect(status.drafts.byPlatform).toEqual({ instagram: 1, threads: 0 })
+      expect(status.drafts.starved).toEqual(['threads'])
+    })
+
+    it('no drafts at all is the no_drafts alarm, not starvation', async () => {
+      vi.mocked(getDrafts).mockResolvedValue([] as never)
+      const { status } = (await (await GET(get())).json()).data
+      expect(status.drafts.starved).toBeUndefined()
+    })
   })
 
   it('rejects non-admins before reading anything', async () => {
@@ -222,7 +309,12 @@ describe('GET /api/admin/social/status', () => {
       carouselsPerDay: 1,
       kineticReelsPerDay: 1,
     })
-    expect(status.drafts).toEqual({ total: 5, byAngle: { A: 3, B: 2 }, template: 1 })
+    expect(status.drafts).toEqual({
+      total: 5,
+      byAngle: { A: 3, B: 2 },
+      template: 1,
+      byPlatform: { instagram: 1, threads: 1 },
+    })
     expect(status.playbook).toEqual({
       enabled: true,
       generatedAt: '2026-12-07T10:20:00.000Z',
@@ -233,18 +325,31 @@ describe('GET /api/admin/social/status', () => {
         { kind: 'avoid', text: 'Long intros.' },
       ],
     })
-    // 18:30 UTC, 기본 상한 4·2: Threads 슬롯 12·13·15·17 지남(4/9) → ceil(4·4/9)=2,
-    // IG 15 지남(1/3) → ceil(2·1/3)=1
+    // 18:30 UTC, 기본 상한 6·3: Threads 슬롯 12·13·15·17 지남(4/9) → 누적표 1·2·2·3 → 3,
+    // IG 15 지남(1/3) → 1
     expect(status.schedule).toEqual({
-      threadsLimit: 4,
-      igLimit: 2,
-      threadsDue: 2,
+      threadsLimit: 6,
+      igLimit: 3,
+      threadsDue: 3,
       igDue: 1,
       threadsForfeited: 0,
       igForfeited: 0,
       threadsPublished: 1,
       igPublished: 1,
     })
+    // 조절기는 보여줄 필드만 (월 지출 숫자는 budget 쪽에 이미 있음)
+    expect(status.governor).toEqual({
+      boost: true,
+      stage: 1,
+      reason: 'boost',
+      setting: 'auto',
+      targetUsd: 155,
+      lineUsd: 40,
+      stage2LineUsd: 42,
+      kindHeadroom: { draft: 'ok', judge: 'tight', reply: 'ok' },
+    })
+    // 12-09 는 시리즈 기간(12-17 부터) 전
+    expect(status.seriesToday).toBeNull()
   })
 
   it('isolates a failing section instead of failing the whole panel', async () => {
@@ -260,6 +365,8 @@ describe('GET /api/admin/social/status', () => {
       budgetUsd: 200,
     })
     expect(status.replies.dailyLimit).toBe(0) // 예산을 모르면 off 로 본다
+    expect(status.governor).toBeNull() // 장부를 못 읽으면 조절기도 보이지 않는다
+    expect(vi.mocked(getSocialBoost)).not.toHaveBeenCalled()
   })
 
   it('never echoes secrets or env values', async () => {
@@ -279,10 +386,10 @@ describe('GET /api/admin/social/status', () => {
   })
 
   it('the target subtracts slots forfeited by a pause (same as the cron effectiveDue)', async () => {
-    // 기본 상한 4 ⇒ 18:30 UTC 몫 2. 그중 1 을 포기 ⇒ 목표 1.
+    // 기본 상한 6 ⇒ 18:30 UTC 몫 3. 그중 1 을 포기 ⇒ 목표 2.
     redis.store.set('social:pause:forfeit:threads:2026-12-09', { units: [2] })
     const { status } = (await (await GET(get())).json()).data
-    expect(status.schedule).toMatchObject({ threadsDue: 1, threadsForfeited: 1, igForfeited: 0 })
+    expect(status.schedule).toMatchObject({ threadsDue: 2, threadsForfeited: 1, igForfeited: 0 })
   })
 
   it('reports pause flags and the effective state per target', async () => {

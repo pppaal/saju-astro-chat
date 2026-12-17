@@ -37,6 +37,8 @@ import {
   selfLinkDayKey,
   selfLinkPostKey,
   selfLinkRecordKey,
+  selfLinkTarget,
+  SERIES_SELF_LINK_TEMPLATES,
   selfLinkReplyEnabled,
   selfLinkSummaryLines,
   selfLinkText,
@@ -45,6 +47,7 @@ import {
   type SelfLinkRecord,
 } from '@/lib/social/selfLinkReply'
 import { pauseKey } from '@/lib/social/pause'
+import { ZODIAC_ANIMALS } from '@/lib/fortune/zodiacDaily'
 import { getThreadsAccessToken } from '@/lib/social/threadsToken'
 import { SOCIAL_CATEGORIES, type SocialCategory } from '@/lib/social/types'
 
@@ -191,6 +194,101 @@ describe('links and text', () => {
       process.env.SOCIAL_SELF_LINK_REPLY = v
       expect(selfLinkReplyEnabled()).toBe(false)
     }
+  })
+})
+
+const selectLinkTargetFor = (series: 'y2027' | 'week12', slug: string) =>
+  selfLinkTarget({ category: 'zodiac', series, seriesSlug: slug })
+
+describe('series first post (series.ts) — /fortune/<animal> + y27_/wk_ campaign, still once a day', () => {
+  it('series drafts link to the animal page with a series campaign; slug all ⇒ /fortune', () => {
+    const y = selfLinkTarget({ category: 'zodiac', series: 'y2027', seriesSlug: 'sheep' })
+    expect(y).toEqual({ path: '/fortune/sheep', campaign: 'y27_sheep', series: 'y2027' })
+    expect(selfLinkUrl('zodiac', y)).toBe(
+      'https://destinypal.com/fortune/sheep?utm_source=threads&utm_medium=self_reply&utm_campaign=y27_sheep'
+    )
+    const w = selfLinkTarget({ category: 'zodiac', series: 'week12', seriesSlug: 'all' })
+    expect(w).toEqual({ path: '/fortune', campaign: 'wk_all', series: 'week12' })
+    // 이상한 slug 는 경로로 쓰지 않는다.
+    const odd = selfLinkTarget({ category: 'zodiac', series: 'week12', seriesSlug: '../admin' })
+    expect(odd.path).toBe('/fortune')
+    // 시리즈가 아니면 기존 카테고리 경로.
+    expect(selfLinkTarget({ category: 'tarot' })).toEqual({
+      path: SELF_LINK_PATHS.tarot,
+      campaign: 'tarot',
+    })
+  })
+
+  it('every series target page exists in the app and every series text passes the rules', () => {
+    expect(existsSync(path.join(process.cwd(), 'src/app/fortune/page.tsx'))).toBe(true)
+    expect(existsSync(path.join(process.cwd(), 'src/app/fortune/[animal]/page.tsx'))).toBe(true)
+    for (const series of ['y2027', 'week12'] as const) {
+      expect(SERIES_SELF_LINK_TEMPLATES[series]).toHaveLength(2)
+      for (const slug of ['all', ...ZODIAC_ANIMALS.map((a) => a.slug)]) {
+        const target = selfLinkTarget({ category: 'zodiac', series, seriesSlug: slug })
+        for (const day of ['2026-12-26', '2026-12-27', '2027-02-09']) {
+          const text = selfLinkText('zodiac', day, target)
+          expect(selfLinkTextProblems(text, selfLinkUrl('zodiac', target)), text).toEqual([])
+        }
+      }
+    }
+  })
+
+  it('series text promises only what /fortune/<animal> gives (a free daily reading) — no 2027 or week-ahead page', () => {
+    for (const series of ['y2027', 'week12'] as const) {
+      for (const slug of ['all', ...ZODIAC_ANIMALS.map((a) => a.slug)]) {
+        const target = selectLinkTargetFor(series, slug)
+        for (const day of ['2026-12-26', '2026-12-27', '2027-02-09']) {
+          const text = selfLinkText('zodiac', day, target)
+          expect(text, text).not.toMatch(/2027|goat year|week[- ]ahead|week ahead/i)
+          expect(text, text).toMatch(/daily/i)
+          // /fortune 은 KST 날짜 — 미 동부 오전 10시부터 다음 날을 보여 주므로 "today" 약속 없음.
+          expect(text, text).not.toMatch(/\btoday/i)
+        }
+      }
+    }
+    // /fortune/sheep 페이지는 Sheep 으로 쓴다 — 글의 Goat 와 이어 준다.
+    expect(selfLinkText('zodiac', '2026-12-26', selectLinkTargetFor('y2027', 'sheep'))).toMatch(
+      /^A free daily reading for Goat-year people \(also called Sheep\): https:\/\/destinypal\.com\/fortune\/sheep\?/
+    )
+    // 'all' ⇒ 열두 띠 목록 페이지.
+    expect(selfLinkText('zodiac', '2026-12-26', selectLinkTargetFor('week12', 'all'))).toMatch(
+      /^Free daily readings for all 12 animals: https:\/\/destinypal\.com\/fortune\?/
+    )
+  })
+
+  it('the regular zodiac self-link (/fortune, KST date) never promises "today" either', () => {
+    // 2026-12 검증 리뷰: SOCIAL_SERIES=off 이거나 시리즈 초안이 반복 방지로 빠진 날 나가는 문장.
+    for (const t of SELF_LINK_TEMPLATES.zodiac) {
+      expect(t, t).not.toMatch(/\btoday/i)
+      expect(t, t).toMatch(/daily/i)
+    }
+    for (const day of ['2026-12-26', '2026-12-27']) {
+      const text = selfLinkText('zodiac', day)
+      expect(text, text).not.toMatch(/\btoday/i)
+    }
+  })
+
+  it('posts the series link when the first Threads post of the day is the series draft', async () => {
+    const series: SocialPostDraft = {
+      ...draft('s1', 'zodiac', [
+        variant('threads', { externalId: 'T_SERIES', publishedAt: '2026-12-09T12:05:00Z' }),
+      ]),
+      series: 'y2027',
+      seriesSlug: 'rabbit',
+    }
+    const r = await run({ drafts: [...DRAFTS, series] })
+    expect(r).toMatchObject({ status: 'posted', postId: 'T_SERIES', category: 'zodiac' })
+    const calls = forms()
+    expect(calls[0].form.text).toContain(
+      'https://destinypal.com/fortune/rabbit?utm_source=threads&utm_medium=self_reply&utm_campaign=y27_rabbit'
+    )
+    expect(calls.filter((c) => c.url.endsWith('/threads_publish'))).toHaveLength(1)
+    // 같은 날 두 번째 실행은 아무것도 달지 않는다.
+    fetchMock.mockClear()
+    const again = await run({ drafts: [...DRAFTS, series] })
+    expect(again.status).not.toBe('posted')
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })
 

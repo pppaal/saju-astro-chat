@@ -24,13 +24,16 @@ vi.mock('@/lib/cache/redis-cache', () => ({
   cacheSetResult: vi.fn(async () => ({ ok: true })),
 }))
 vi.mock('@/lib/social/dayKey', () => ({ socialDayKey: vi.fn(() => '2026-12-09') }))
-vi.mock('@/lib/social/generateDrafts', () => ({ fillDailyDrafts: vi.fn() }))
+vi.mock('@/lib/social/generateDrafts', () => ({
+  fillDailyDrafts: vi.fn(),
+  moreDraftRunsToday: vi.fn(() => true),
+}))
 vi.mock('@/lib/social/visuals', () => ({ renderDailyVisuals: vi.fn() }))
 
 import { GET, POST } from '@/app/api/cron/social-drafts/route'
 import { rateLimit } from '@/lib/rateLimit'
 import { cacheDel, cacheGetManyResult, cacheSetNx } from '@/lib/cache/redis-cache'
-import { fillDailyDrafts } from '@/lib/social/generateDrafts'
+import { fillDailyDrafts, moreDraftRunsToday } from '@/lib/social/generateDrafts'
 import { renderDailyVisuals } from '@/lib/social/visuals'
 import { logger } from '@/lib/logger'
 
@@ -43,6 +46,7 @@ const FILL = {
   missingSlots: [],
   mode: 'full',
   usd: 2.1,
+  platformDrafts: { instagram: 12, threads: 12 },
 }
 const VISUALS = { carousels: 1, kineticReels: 1, kenBurnsReels: 0, skipped: [], usd: 0.09 }
 
@@ -92,6 +96,8 @@ describe('/api/cron/social-drafts', () => {
     expect(date).toBe('2026-12-09')
     expect(opts.deadlineMs - t0).toBeGreaterThanOrEqual(199_000)
     expect(opts.deadlineMs - t0).toBeLessThanOrEqual(201_000)
+    // 마지막 실행 전에는 창이 모자란 부스트 슬롯을 다음 실행에 남긴다.
+    expect(opts.allowDefer).toBe(true)
     const [vDate, vOpts] = vi.mocked(renderDailyVisuals).mock.calls[0]
     expect(vDate).toBe('2026-12-09')
     expect(vOpts.deadlineMs - opts.deadlineMs).toBe(75_000)
@@ -173,6 +179,142 @@ describe('/api/cron/social-drafts', () => {
     const res = await GET(req(`Bearer ${SECRET}`))
     expect(res.status).toBe(200)
     expect((await res.json()).success).toBe(true)
+  })
+
+  it('slots still missing and more runs today ⇒ visuals wait (IG picks from the whole day)', async () => {
+    const partial = { ...FILL, created: 4, total: 4, missingSlots: ['saju:B', 'astrology:A'] }
+    vi.mocked(fillDailyDrafts).mockResolvedValueOnce(partial as never)
+    const res = await GET(req(`Bearer ${SECRET}`))
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({
+      success: true,
+      date: '2026-12-09',
+      fill: partial,
+      visuals: null,
+      visualsDeferred: true,
+    })
+    expect(renderDailyVisuals).not.toHaveBeenCalled()
+    expect(cacheDel).toHaveBeenCalledWith(LOCK)
+  })
+
+  it('the last run renders visuals even with slots still missing', async () => {
+    vi.mocked(moreDraftRunsToday).mockReturnValueOnce(false)
+    const partial = { ...FILL, created: 1, total: 11, missingSlots: ['saju:B'] }
+    vi.mocked(fillDailyDrafts).mockResolvedValueOnce(partial as never)
+    const res = await GET(req(`Bearer ${SECRET}`))
+    expect(res.status).toBe(200)
+    expect((await res.json()).visuals).toEqual(VISUALS)
+    expect(renderDailyVisuals).toHaveBeenCalledTimes(1)
+  })
+
+  describe('one platform with no postable drafts (veto starvation)', () => {
+    const igStarved = {
+      ...FILL,
+      created: 3,
+      total: 9,
+      vetoedSlots: 9,
+      platformDrafts: { instagram: 0, threads: 9 },
+    }
+
+    it('last run + Instagram at 0 while Threads has some ⇒ platform_starved:ig 500 after visuals', async () => {
+      vi.mocked(moreDraftRunsToday).mockReturnValueOnce(false)
+      vi.mocked(fillDailyDrafts).mockResolvedValueOnce(igStarved as never)
+      const res = await GET(req(`Bearer ${SECRET}`))
+      expect(res.status).toBe(500)
+      expect(await res.json()).toEqual({
+        success: false,
+        date: '2026-12-09',
+        error: 'platform_starved:ig',
+        fill: igStarved,
+        visuals: VISUALS,
+      })
+      expect(renderDailyVisuals).toHaveBeenCalledTimes(1)
+      expect(logger.error).toHaveBeenCalledWith(
+        expect.stringContaining('no postable drafts'),
+        expect.objectContaining({ error: 'platform_starved:ig', vetoedSlots: 9 })
+      )
+      expect(cacheDel).toHaveBeenCalledWith(LOCK)
+    })
+
+    it('last run + Threads at 0 ⇒ platform_starved:threads', async () => {
+      vi.mocked(moreDraftRunsToday).mockReturnValueOnce(false)
+      vi.mocked(fillDailyDrafts).mockResolvedValueOnce({
+        ...igStarved,
+        platformDrafts: { instagram: 9, threads: 0 },
+      } as never)
+      const res = await GET(req(`Bearer ${SECRET}`))
+      expect(res.status).toBe(500)
+      expect((await res.json()).error).toBe('platform_starved:threads')
+    })
+
+    it('drafts exist but none can post anywhere ⇒ both platforms named', async () => {
+      vi.mocked(moreDraftRunsToday).mockReturnValueOnce(false)
+      vi.mocked(fillDailyDrafts).mockResolvedValueOnce({
+        ...igStarved,
+        platformDrafts: { instagram: 0, threads: 0 },
+      } as never)
+      const res = await GET(req(`Bearer ${SECRET}`))
+      expect(res.status).toBe(500)
+      expect((await res.json()).error).toBe('platform_starved:ig,threads')
+    })
+
+    it('an earlier run does not alarm — a later run can still refill the platform', async () => {
+      vi.mocked(fillDailyDrafts).mockResolvedValueOnce({ ...igStarved, missingSlots: [] } as never)
+      const res = await GET(req(`Bearer ${SECRET}`))
+      expect(res.status).toBe(200)
+      expect((await res.json()).success).toBe(true)
+      expect(logger.error).not.toHaveBeenCalled()
+    })
+
+    it('last run with both platforms fed stays a success', async () => {
+      vi.mocked(moreDraftRunsToday).mockReturnValueOnce(false)
+      vi.mocked(fillDailyDrafts).mockResolvedValueOnce({
+        ...igStarved,
+        platformDrafts: { instagram: 1, threads: 9 },
+      } as never)
+      const res = await GET(req(`Bearer ${SECRET}`))
+      expect(res.status).toBe(200)
+      expect(logger.error).not.toHaveBeenCalled()
+    })
+  })
+
+  it('zero drafts because every boosted slot was deferred to a later run ⇒ warning, not the alarm', async () => {
+    const deferred = {
+      ...FILL,
+      created: 0,
+      total: 0,
+      missingSlots: ['zodiac:A:s-y2027', 'tarot:A'],
+      usd: 0,
+      deferred: 9,
+    }
+    vi.mocked(fillDailyDrafts).mockResolvedValueOnce(deferred as never)
+    const res = await GET(req(`Bearer ${SECRET}`))
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({
+      success: true,
+      date: '2026-12-09',
+      skipped: 'deferred',
+      fill: deferred,
+    })
+    expect(logger.error).not.toHaveBeenCalled()
+    expect(logger.warn).toHaveBeenCalled()
+    expect(renderDailyVisuals).not.toHaveBeenCalled()
+  })
+
+  it('zero drafts with deferred slots on the last run is still the 500 alarm', async () => {
+    vi.mocked(moreDraftRunsToday).mockReturnValueOnce(false)
+    const deferred = {
+      ...FILL,
+      created: 0,
+      total: 0,
+      missingSlots: ['tarot:A'],
+      usd: 0,
+      deferred: 2,
+    }
+    vi.mocked(fillDailyDrafts).mockResolvedValueOnce(deferred as never)
+    const res = await GET(req(`Bearer ${SECRET}`))
+    expect(res.status).toBe(500)
+    expect(logger.error).toHaveBeenCalled()
   })
 
   it('a fill failure returns 500 and still releases the lock', async () => {

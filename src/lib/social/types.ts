@@ -99,7 +99,7 @@ export const SOCIAL_ANGLES: readonly SocialAngle[] = ['A', 'B']
 export type SocialFormat =
   | 'classic' // angle A (today's angle)
   | 'question' // poll-style question, never asks for birth data
-  | 'for_the_friend' // one recognizable kind of friend, closes with "who's yours?"
+  | 'for_the_friend' // one recognizable kind of friend, closes with one light question about that kind of person
   | 'send_to' // legacy (stored drafts only) — 새 초안은 for_the_friend. 공유 요청 문구 금지.
   | 'myth_fact' // myth vs fact
   | 'list3' // list of 3
@@ -116,7 +116,36 @@ export interface SocialJudgeScores {
   candidates: number
   /** ≤ 200 chars, admin-only. */
   rationale?: string
+  /** 심사 v2 — 플랫폼별 승자의 기준 점수 (stop/plain/send/save/reply/detail/tone). */
+  criteria?: Partial<Record<'instagram' | 'threads', SocialJudgeCriteria>>
+  /** 플랫폼별 승자 후보의 방향 번호 (1..3 기본 방향, 4 = deep 쉬운 말 후보). */
+  winnerDirection?: { instagram: number; threads: number }
 }
+
+/**
+ * 플랫폼 게시 보류 사유 코드 (본문 없음 — 로그·어드민 표시용):
+ * - judge_veto    심사가 그 플랫폼의 후보를 전부 0점(하드 제로)으로 매겼다
+ * - safety_veto   심사 없이 뽑힌 글(후보 1개 · 마감 직전 · 심사 실패)이 안전 검사에서 걸렸다
+ * - safety_failed 안전 검사 호출 자체가 실패하거나 예산에 막혔다 (fail closed)
+ */
+export type SocialVetoReason = 'judge_veto' | 'safety_veto' | 'safety_failed'
+
+/**
+ * 심사 v2 기준 점수 (합 0-10). stop 0-2 · plain 0-2 · send 0-2 · save 0-1 · reply 0-1 ·
+ * detail 0-1 · tone 0-1. 하드 제로(URL·낚시 등)면 전부 0.
+ */
+export interface SocialJudgeCriteria {
+  stop: number
+  plain: number
+  send: number
+  save: number
+  reply: number
+  detail: number
+  tone: number
+}
+
+/** 매일 시리즈 슬롯 — y2027: 2027 불 양띠 해 × 내 띠 (12/26-2/6) · week12: 띠별 다음 7일. */
+export type SocialSeries = 'y2027' | 'week12'
 
 /** IG 캐러셀 한 장 — 코드 렌더(카드 라우트), 문구만 Claude. */
 export interface SocialSlide {
@@ -172,6 +201,22 @@ export interface SocialPostDraft {
    * `${category}:${angle}:x${n}` 이라 매일 12 슬롯 채우기·교체가 건드리지 않는다. Redis JSON 전용.
    */
   extraIndex?: number
+  /**
+   * 한 플랫폼만 보류된 초안 — 그 플랫폼 variant 가 없고(발행·비주얼 대상에서 빠진다) 사유 코드만
+   * 남긴다. 두 플랫폼이 다 보류되면 초안 자체를 만들지 않는다(로그에만 남는다).
+   */
+  vetoed?: Partial<Record<'instagram' | 'threads', SocialVetoReason>>
+  /**
+   * 안전 검사가 이 초안의 캐러셀 문구를 걸렀다 (safety_veto) — 그날 캐러셀 대상에서 뺀다(같은
+   * 초안에 비주얼·검사 비용을 다시 쓰지 않게). 초안 자체(카드 이미지·캡션)는 그대로 나간다.
+   */
+  visualVetoed?: { carousel?: SocialVetoReason }
+  /**
+   * 시리즈 슬롯 초안(series.ts) — 있으면 슬롯 키가 `${category}:A:s-${series}` 라 매일 12 슬롯·
+   * 추가 초안과 겹치지 않는다. seriesSlug = 동물 슬러그(engine slug, 양 = 'sheep') 또는 'all'.
+   */
+  series?: SocialSeries
+  seriesSlug?: string
 }
 
 /** 구버전 초안(category 없음)을 타로로 간주하는 헬퍼. */
@@ -187,10 +232,18 @@ export function draftAngle(d: SocialPostDraft): SocialAngle {
 /**
  * 하루 안의 슬롯 키 — `${category}:${angle}`. 슬롯당 초안 1건이 원칙.
  * 에이전트 추가 초안(extraIndex)은 `${category}:${angle}:x${extraIndex}` — 기본 슬롯과 겹치지 않는다.
+ * 시리즈 초안(series)은 `${category}:A:s-${series}`.
  */
 export function draftSlotKey(d: SocialPostDraft): string {
+  if (d.series === 'y2027' || d.series === 'week12')
+    return seriesSlotKey(draftCategory(d), d.series)
   const base = `${draftCategory(d)}:${draftAngle(d)}`
   return typeof d.extraIndex === 'number' && Number.isFinite(d.extraIndex) && d.extraIndex > 0
     ? `${base}:x${d.extraIndex}`
     : base
+}
+
+/** 시리즈 슬롯 키 — `${category}:A:s-${series}`. */
+export function seriesSlotKey(category: SocialCategory, series: SocialSeries): string {
+  return `${category}:A:s-${series}`
 }

@@ -175,10 +175,15 @@ export type LlmFeature =
   // 소셜 마케팅 (src/lib/social/llm.ts 만 사용 — 월 예산 가드 경유)
   | 'social.draft'
   | 'social.judge'
+  | 'social.safety'
   | 'social.reply'
   | 'social.learn'
   | 'social.visual'
   | 'social.agent' // src/lib/social/llm.ts 만 사용
+  // 부스트 tier (spend.ts getSocialBoost 가 허용할 때만 — 장부 kind 는 그대로 draft/judge/reply)
+  | 'social.draft.deep'
+  | 'social.judge.boost'
+  | 'social.reply.boost'
   | 'default'
 
 export interface LlmPolicy {
@@ -298,7 +303,7 @@ export const LLM_POLICY: Record<Exclude<LlmFeature, 'default'>, LlmPolicy> = {
   // 품질 우선 모델. 출력 cap 은 생각 토큰 포함(생각은 output 으로 과금) — 최소 4000 은
   // claude.ts 가 보장한다. 이어쓰기 없음: 잘리면(max_tokens) 실패로 처리하고 재시도는
   // 다음 cron 이 한다. 비용을 조이고 싶으면 effort 를 한 단계 내리는 게 첫 레버.
-  // 초안 후보(최대 3개/슬롯) — JSON 카피 ~550 토큰 + 생각.
+  // 초안 후보(보통 3개/슬롯, 부스트 날은 + deep 1개) — JSON 카피 ~550 토큰 + 생각.
   'social.draft': {
     model: SOCIAL_MODEL,
     maxOutputTokens: 6000,
@@ -315,6 +320,16 @@ export const LLM_POLICY: Record<Exclude<LlmFeature, 'default'>, LlmPolicy> = {
     maxTotalOutputChars: 12000,
     effort: 'medium',
     timeoutMs: 120000,
+  },
+  // 심사가 돌지 않은 초안(후보 1개 · 마감 직전 · 심사 실패)의 안전 검사 1회 — 플랫폼별 ok/사유만
+  // 돌려주는 짧은 분류라 얕은 생각이면 충분 (low effort → 최소 호출 창 20초). lean 에서도 허용.
+  'social.safety': {
+    model: SOCIAL_MODEL,
+    maxOutputTokens: 4000,
+    maxContinuations: 0,
+    maxTotalOutputChars: 4000,
+    effort: 'low',
+    timeoutMs: 60000,
   },
   // 댓글 자동 답글 — 짧은 답(≤ 220자), 얕은 생각이면 충분.
   'social.reply': {
@@ -343,6 +358,35 @@ export const LLM_POLICY: Record<Exclude<LlmFeature, 'default'>, LlmPolicy> = {
     maxTotalOutputChars: 12000,
     effort: 'medium',
     timeoutMs: 120000,
+  },
+  // ── 부스트 tier: 남는 예산을 성장에 쓰는 날(spend.ts getSocialBoost stage 0)에만 ──
+  // 4번째 'deep' 초안 후보 — 처음 보는 사람용 쉬운 말. 생각이 길어서 cap 10000, 150초.
+  // (llm.ts 가 high effort 호출은 최소 90초 창이 남을 때만 시작한다.)
+  'social.draft.deep': {
+    model: SOCIAL_MODEL,
+    maxOutputTokens: 10000,
+    maxContinuations: 0,
+    maxTotalOutputChars: 12000,
+    effort: 'high',
+    timeoutMs: 150000,
+  },
+  // 심사 v2 를 high 로 (후보별 기준 점수 + <recent> 중복 검사).
+  'social.judge.boost': {
+    model: SOCIAL_MODEL,
+    maxOutputTokens: 10000,
+    maxContinuations: 0,
+    maxTotalOutputChars: 16000,
+    effort: 'high',
+    timeoutMs: 150000,
+  },
+  // 우리 글에 달린 댓글 답글 — 안전 분류(위기·미성년·건강)와 말투에 생각을 조금 더.
+  'social.reply.boost': {
+    model: SOCIAL_MODEL,
+    maxOutputTokens: 4000,
+    maxContinuations: 0,
+    maxTotalOutputChars: 4000,
+    effort: 'medium',
+    timeoutMs: 60000,
   },
   // 어드민 에이전트 — 도구 호출 루프 한 단계. 생각 포함 8000 (짧은 답 + 도구 호출).
   'social.agent': {

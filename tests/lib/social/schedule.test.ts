@@ -17,6 +17,12 @@ import {
   localeOrderForDate,
   draftVisualKind,
   bannedCopyHits,
+  platformDraftCounts,
+  starvedPlatforms,
+  draftRunsDoneFor,
+  repeatBlockedIds,
+  IG_DAILY_HARD_CAP,
+  resetScheduleWarningsForTests,
 } from '@/lib/social/schedule'
 import type { SocialPostDraft, SocialVariant } from '@/lib/social/types'
 
@@ -69,6 +75,12 @@ const minutesAgo = (m: number) => new Date(NOW.getTime() - m * 60_000).toISOStri
 beforeEach(() => {
   getDraftsMock.mockReset()
   markerStore.clear()
+  // 기존 정렬 테스트는 같은 합성 문구('hook', 'threads caption')를 쓰므로 반복 가드를 끈다.
+  // 가드 자체는 아래 'Threads 반복 가드' describe 에서 켜고 검증한다.
+  process.env.SOCIAL_REPEAT_GUARD = 'off'
+})
+afterEach(() => {
+  delete process.env.SOCIAL_REPEAT_GUARD
 })
 
 describe('platformDailyLimit', () => {
@@ -83,27 +95,29 @@ describe('platformDailyLimit', () => {
     else process.env.SOCIAL_IG_DAILY_LIMIT = saved.ig
   })
 
-  it('기본값 — threads 4, instagram 2', () => {
+  it('기본값 — threads 6, instagram 3', () => {
     delete process.env.SOCIAL_THREADS_DAILY_LIMIT
     delete process.env.SOCIAL_IG_DAILY_LIMIT
-    expect(platformDailyLimit('threads')).toBe(4)
-    expect(platformDailyLimit('instagram')).toBe(2)
+    expect(platformDailyLimit('threads')).toBe(6)
+    expect(platformDailyLimit('instagram')).toBe(3)
   })
 
-  it('env 로 오버라이드하되 10 에서 캡', () => {
+  it('env 로 오버라이드 — Threads 는 10, IG 는 3 에서 캡', () => {
     process.env.SOCIAL_THREADS_DAILY_LIMIT = '8'
-    process.env.SOCIAL_IG_DAILY_LIMIT = '99'
+    process.env.SOCIAL_IG_DAILY_LIMIT = '2'
     expect(platformDailyLimit('threads')).toBe(8)
-    expect(platformDailyLimit('instagram')).toBe(10)
+    expect(platformDailyLimit('instagram')).toBe(2)
+    process.env.SOCIAL_THREADS_DAILY_LIMIT = '99'
+    expect(platformDailyLimit('threads')).toBe(10)
   })
 
   it('잘못된 값(0·음수·문자)은 기본값', () => {
     process.env.SOCIAL_THREADS_DAILY_LIMIT = '0'
     process.env.SOCIAL_IG_DAILY_LIMIT = 'abc'
-    expect(platformDailyLimit('threads')).toBe(4)
-    expect(platformDailyLimit('instagram')).toBe(2)
+    expect(platformDailyLimit('threads')).toBe(6)
+    expect(platformDailyLimit('instagram')).toBe(3)
     process.env.SOCIAL_THREADS_DAILY_LIMIT = '-3'
-    expect(platformDailyLimit('threads')).toBe(4)
+    expect(platformDailyLimit('threads')).toBe(6)
   })
 })
 
@@ -724,5 +738,494 @@ describe('pickNextPlatformDraft — 금지 문구(참여 유도·말버릇)는 �
       delete process.env.IG_USER_ID
       delete process.env.IG_ACCESS_TOKEN
     }
+  })
+
+  it('the publish re-check knows the draft date is a holiday (same rule as the draft check)', () => {
+    const careful = (date: string) =>
+      draft({
+        id: `careful-${date}`,
+        date,
+        locale: 'en',
+        hook: 'Rat-year people, the Fourth is yours.',
+        variants: [
+          variant('threads', { caption: 'Today is a careful day for Rooster-year people.' }),
+          variant('instagram', { caption: 'Rat-year people: the day backs you.' }),
+        ],
+      })
+    // 공휴일(7/4) 초안 — 인사가 없어도 공휴일 당일 규칙. 평일 초안은 통과.
+    expect(bannedCopyHits(careful('2027-07-04'), 'threads')).toEqual(['unsafe:holiday_downer'])
+    expect(bannedCopyHits(careful('2027-07-04'), 'instagram')).toEqual([])
+    expect(bannedCopyHits(careful('2027-07-06'), 'threads')).toEqual([])
+  })
+})
+
+describe('platformDailyLimit — IG 하드 캡 3 (경고 1회)', () => {
+  afterEach(() => {
+    delete process.env.SOCIAL_IG_DAILY_LIMIT
+    resetScheduleWarningsForTests()
+  })
+
+  it('SOCIAL_IG_DAILY_LIMIT 가 3 보다 크면 3 으로 묶고 경고는 한 번만', () => {
+    resetScheduleWarningsForTests()
+    vi.mocked(logger.warn).mockClear()
+    process.env.SOCIAL_IG_DAILY_LIMIT = '5'
+    expect(IG_DAILY_HARD_CAP).toBe(3)
+    expect(platformDailyLimit('instagram')).toBe(3)
+    expect(platformDailyLimit('instagram')).toBe(3)
+    const warns = vi
+      .mocked(logger.warn)
+      .mock.calls.filter(([m]) => String(m).includes('SOCIAL_IG_DAILY_LIMIT'))
+    expect(warns).toHaveLength(1)
+    expect(warns[0][1]).toEqual({ requested: 5, cap: 3 })
+  })
+
+  it('3 이하는 경고 없음', () => {
+    resetScheduleWarningsForTests()
+    vi.mocked(logger.warn).mockClear()
+    process.env.SOCIAL_IG_DAILY_LIMIT = '3'
+    expect(platformDailyLimit('instagram')).toBe(3)
+    expect(vi.mocked(logger.warn)).not.toHaveBeenCalled()
+  })
+})
+
+describe('pickNextPlatformDraft — 반복 가드 (Threads·IG)', () => {
+  const TODAY = '2026-12-16'
+  const NOW_G = new Date('2026-12-16T17:05:00Z')
+  let byDate: Record<string, SocialPostDraft[]>
+
+  const posted = (over: Partial<SocialPostDraft>) =>
+    draft({
+      locale: 'en',
+      status: 'published',
+      variants: [
+        variant('threads', { publishedUrl: 'https://t/x', caption: over.hook ?? 'x' }),
+        variant('instagram'),
+      ],
+      ...over,
+    })
+  const fresh = (over: Partial<SocialPostDraft>) =>
+    draft({
+      locale: 'en',
+      variants: [variant('threads', { caption: over.hook ?? 'x' }), variant('instagram')],
+      ...over,
+    })
+
+  beforeEach(() => {
+    delete process.env.SOCIAL_REPEAT_GUARD
+    delete process.env.IG_USER_ID
+    byDate = {}
+    getDraftsMock.mockImplementation(async (day: string) => byDate[day] ?? [])
+    vi.mocked(logger.info).mockClear()
+  })
+
+  it('어제 Threads 로 나간 글과 내용어가 겹치는 초안은 건너뛴다 (id 만 로그)', async () => {
+    byDate['2026-12-15'] = [
+      posted({
+        id: 'y1',
+        date: '2026-12-15',
+        category: 'tarot',
+        cardName: 'The Star',
+        hook: 'Quiet hope returns after a long winter of waiting',
+      }),
+    ]
+    byDate[TODAY] = [
+      fresh({
+        id: 'dup',
+        date: TODAY,
+        category: 'tarot',
+        cardName: 'The Sun',
+        hook: 'After a long winter of waiting, quiet hope returns',
+        judge: { instagram: 9, threads: 10, candidates: 3 },
+      }),
+      fresh({
+        id: 'other',
+        date: TODAY,
+        category: 'astro',
+        cardName: 'Sign spotlight: Leo',
+        hook: 'Leo energy wants a stage, but the rehearsal matters more',
+        judge: { instagram: 1, threads: 1, candidates: 3 },
+      }),
+    ]
+    const picked = await pickNextPlatformDraft(TODAY, ['en'], 'threads', NOW_G)
+    expect(picked?.id).toBe('other')
+    const log = vi
+      .mocked(logger.info)
+      .mock.calls.find(([m]) => String(m).includes('repeat guard skipped'))
+    expect(log?.[1]).toEqual({
+      date: TODAY,
+      platform: 'threads',
+      skipped: [{ id: 'dup', reason: 'similar_text' }],
+    })
+    expect(JSON.stringify(log)).not.toContain('winter')
+  })
+
+  it('같은 소재(cardName)는 3 소셜일 안이면 건너뛰고, 3일 전이면 허용', async () => {
+    byDate['2026-12-14'] = [
+      posted({
+        id: 'old',
+        date: '2026-12-14',
+        cardName: 'The Tower',
+        hook: 'Sudden change clears space',
+      }),
+    ]
+    byDate[TODAY] = [
+      fresh({
+        id: 'tower',
+        date: TODAY,
+        cardName: 'The Tower',
+        hook: 'Brick by brick, a plan you outgrew falls',
+      }),
+    ]
+    expect(await pickNextPlatformDraft(TODAY, ['en'], 'threads', NOW_G)).toBeNull()
+
+    byDate = {
+      '2026-12-13': [
+        posted({
+          id: 'old',
+          date: '2026-12-13',
+          cardName: 'The Tower',
+          hook: 'Sudden change clears space',
+        }),
+      ],
+      [TODAY]: byDate[TODAY],
+    }
+    expect((await pickNextPlatformDraft(TODAY, ['en'], 'threads', NOW_G))?.id).toBe('tower')
+  })
+
+  it('7 소셜일보다 오래된 글, 오늘 이미 나간 자기 자신은 비교하지 않는다', async () => {
+    byDate['2026-12-09'] = [
+      posted({ id: 'week-ago', date: '2026-12-09', hook: 'Quiet hope returns after winter' }),
+    ]
+    byDate[TODAY] = [fresh({ id: 'again', date: TODAY, hook: 'Quiet hope returns after winter' })]
+    expect((await pickNextPlatformDraft(TODAY, ['en'], 'threads', NOW_G))?.id).toBe('again')
+    // 과거 6일만 읽는다(오늘은 이미 읽은 목록) — 7번째 전날은 읽지 않는다.
+    const days = getDraftsMock.mock.calls.map(([d]) => d)
+    expect(days).toContain('2026-12-10')
+    expect(days).not.toContain('2026-12-09')
+  })
+
+  it('오늘 먼저 나간 Threads 글과 비슷한 두 번째 초안도 건너뛴다 (마커만 있어도)', async () => {
+    const first = fresh({ id: 'first', date: TODAY, hook: 'Your rest is the real plan today' })
+    markerStore.set('social:published:first:threads', { at: NOW_G.toISOString() })
+    byDate[TODAY] = [
+      first,
+      fresh({ id: 'second', date: TODAY, hook: 'Your rest is the real plan this week' }),
+    ]
+    expect(await pickNextPlatformDraft(TODAY, ['en'], 'threads', NOW_G)).toBeNull()
+  })
+
+  it('모두 반복이면 null — 덜 올리는 게 반복보다 낫다', async () => {
+    byDate['2026-12-15'] = [posted({ id: 'p', date: '2026-12-15', hook: 'Same words every day' })]
+    byDate[TODAY] = [fresh({ id: 'a', date: TODAY, hook: 'Same words every day' })]
+    expect(await pickNextPlatformDraft(TODAY, ['en'], 'threads', NOW_G)).toBeNull()
+  })
+
+  it('SOCIAL_REPEAT_GUARD=off 면 가드 없이 예전 규칙대로, 과거 날짜는 읽지도 않는다', async () => {
+    process.env.SOCIAL_REPEAT_GUARD = 'off'
+    byDate['2026-12-15'] = [posted({ id: 'p', date: '2026-12-15', hook: 'Same words every day' })]
+    byDate[TODAY] = [fresh({ id: 'a', date: TODAY, hook: 'Same words every day' })]
+    expect((await pickNextPlatformDraft(TODAY, ['en'], 'threads', NOW_G))?.id).toBe('a')
+    expect(getDraftsMock.mock.calls.map(([d]) => d)).toEqual([TODAY])
+  })
+
+  it('IG 도 가드한다 — 단 IG 로 나간 글끼리만 비교 (Threads 에만 나간 글은 IG 를 막지 않는다)', async () => {
+    // 어제 Threads 에만 나간 같은 문구 → IG 는 고른다.
+    byDate['2026-12-15'] = [posted({ id: 'p', date: '2026-12-15', hook: 'Same words every day' })]
+    byDate[TODAY] = [fresh({ id: 'a', date: TODAY, hook: 'Same words every day' })]
+    expect((await pickNextPlatformDraft(TODAY, ['en'], 'instagram', NOW_G))?.id).toBe('a')
+    // 어제 IG 로 나간 같은 문구 → IG 도 건너뛴다.
+    byDate['2026-12-15'] = [
+      draft({
+        id: 'ig-p',
+        date: '2026-12-15',
+        locale: 'en',
+        status: 'published',
+        hook: 'Same words every day',
+        variants: [
+          variant('threads'),
+          variant('instagram', { publishedUrl: 'https://ig/x', caption: 'Same words every day' }),
+        ],
+      }),
+    ]
+    byDate[TODAY] = [
+      draft({
+        id: 'ig-a',
+        date: TODAY,
+        locale: 'en',
+        hook: 'Same words every day',
+        variants: [variant('threads'), variant('instagram', { caption: 'Same words every day' })],
+      }),
+    ]
+    expect(await pickNextPlatformDraft(TODAY, ['en'], 'instagram', NOW_G)).toBeNull()
+    const log = vi
+      .mocked(logger.info)
+      .mock.calls.find(
+        ([m, meta]) =>
+          String(m).includes('repeat guard skipped') &&
+          (meta as { platform?: string })?.platform === 'instagram'
+      )
+    expect(log?.[1]).toMatchObject({ platform: 'instagram', skipped: [{ id: 'ig-a' }] })
+  })
+
+  it('머리는 달라도 본문에 같은 긴 문장(6 단어 이상)이 있으면 건너뛴다', async () => {
+    const body =
+      'a new hook up top.\nteam efforts land well on a three harmony day with your sign.\nwhich one are you?'
+    byDate['2026-12-15'] = [
+      draft({
+        id: 'body-old',
+        date: '2026-12-15',
+        locale: 'en',
+        status: 'published',
+        cardName: 'Week ahead for Rabbit-year people',
+        hook: 'Rabbit-year people get a lift on Wednesday',
+        variants: [
+          variant('threads', {
+            publishedUrl: 'https://t/b',
+            caption: body.replace('a new hook up top.', 'rabbit years, wednesday is yours.'),
+          }),
+          variant('instagram'),
+        ],
+      }),
+    ]
+    byDate[TODAY] = [
+      fresh({
+        id: 'body-new',
+        date: TODAY,
+        cardName: 'Week ahead for Pig-year people',
+        hook: 'Pig-year people, Thursday is the easy one',
+        variants: [variant('threads', { caption: body }), variant('instagram')],
+      }),
+    ]
+    expect(await pickNextPlatformDraft(TODAY, ['en'], 'threads', NOW_G)).toBeNull()
+  })
+
+  it('같은 시리즈 글끼리는 시리즈 틀(2027 Fire Goat year … people)을 반복으로 보지 않는다', async () => {
+    byDate['2026-12-26'] = [
+      posted({
+        id: 's-rat',
+        date: '2026-12-26',
+        category: 'zodiac',
+        series: 'y2027',
+        cardName: '2027 Fire Goat year for Rat-year people',
+        hook: '2027 Fire Goat year for Rat-year people: a quiet ally shows up in spring',
+      }),
+    ]
+    const ox = fresh({
+      id: 's-ox',
+      date: '2026-12-27',
+      category: 'zodiac',
+      series: 'y2027',
+      cardName: '2027 Fire Goat year for Ox-year people',
+      hook: '2027 Fire Goat year for Ox-year people: friction pushes overdue repairs',
+    })
+    byDate['2026-12-27'] = [ox]
+    const picked = await pickNextPlatformDraft(
+      '2026-12-27',
+      ['en'],
+      'threads',
+      new Date('2026-12-27T12:05:00Z')
+    )
+    expect(picked?.id).toBe('s-ox')
+  })
+})
+
+describe('repeatBlockedIds — 비주얼 대상 선정이 쓰는 같은 반복 가드', () => {
+  const TODAY = '2026-12-16'
+  let byDate: Record<string, SocialPostDraft[]>
+  const igHook = 'Quiet hope returns after a long winter of waiting'
+
+  beforeEach(() => {
+    delete process.env.SOCIAL_REPEAT_GUARD
+    byDate = {
+      '2026-12-15': [
+        draft({
+          id: 'y-ig',
+          date: '2026-12-15',
+          locale: 'en',
+          status: 'published',
+          cardName: 'The Star',
+          hook: igHook,
+          variants: [
+            variant('threads'),
+            variant('instagram', { externalId: 'ig-1', caption: 'the star.' }),
+          ],
+        }),
+      ],
+      [TODAY]: [
+        draft({ id: 'dup', date: TODAY, locale: 'en', cardName: 'The Sun', hook: igHook }),
+        draft({
+          id: 'ok',
+          date: TODAY,
+          locale: 'en',
+          cardName: 'Sign spotlight: Leo',
+          hook: 'Leo energy wants a stage, but the rehearsal matters more',
+        }),
+      ],
+    }
+    getDraftsMock.mockImplementation(async (day: string) => byDate[day] ?? [])
+  })
+
+  it('returns the drafts Instagram would skip as repeats of its own recent posts', async () => {
+    const ids = await repeatBlockedIds(TODAY, byDate[TODAY], new Map(), 'instagram')
+    expect([...ids]).toEqual(['dup'])
+  })
+
+  it('is empty with the guard off, and never throws when past days cannot be read', async () => {
+    process.env.SOCIAL_REPEAT_GUARD = 'off'
+    expect((await repeatBlockedIds(TODAY, byDate[TODAY], new Map(), 'instagram')).size).toBe(0)
+    delete process.env.SOCIAL_REPEAT_GUARD
+    getDraftsMock.mockRejectedValue(new Error('redis down'))
+    expect((await repeatBlockedIds(TODAY, byDate[TODAY], new Map(), 'instagram')).size).toBe(0)
+  })
+})
+
+describe('pickNextPlatformDraft — 시리즈·일진 가족 순서', () => {
+  const TODAY = '2026-12-16'
+  const NOW_G = new Date('2026-12-16T12:05:00Z')
+  beforeEach(() => {
+    process.env.IG_USER_ID = '1784'
+    process.env.IG_ACCESS_TOKEN = 'tok'
+  })
+  afterEach(() => {
+    delete process.env.IG_USER_ID
+    delete process.env.IG_ACCESS_TOKEN
+  })
+
+  it('시리즈 초안이 judge 점수와 무관하게 Threads 첫 글', async () => {
+    getDraftsMock.mockResolvedValue([
+      draft({
+        id: 'top',
+        date: TODAY,
+        locale: 'en',
+        category: 'tarot',
+        judge: { instagram: 10, threads: 10, candidates: 3 },
+      }),
+      draft({
+        id: 'series',
+        date: TODAY,
+        locale: 'en',
+        category: 'zodiac',
+        series: 'week12',
+        seriesSlug: 'tiger',
+        judge: { instagram: 1, threads: 1, candidates: 3 },
+      }),
+    ])
+    expect((await pickNextPlatformDraft(TODAY, ['en'], 'threads', NOW_G))?.id).toBe('series')
+  })
+
+  it('시리즈 초안은 캐러셀이 있어도 IG 몫으로 묶이지 않는다 (두 플랫폼 모두 나간다)', async () => {
+    getDraftsMock.mockResolvedValue([
+      draft({
+        id: 'plain',
+        date: TODAY,
+        locale: 'en',
+        category: 'tarot',
+        judge: { instagram: 1, threads: 1, candidates: 3 },
+      }),
+      draft({
+        id: 'series-carousel',
+        date: TODAY,
+        locale: 'en',
+        category: 'zodiac',
+        series: 'week12',
+        seriesSlug: 'all',
+        slideImageUrls: ['/s1', '/s2', '/s3'],
+        judge: { instagram: 9, threads: 9, candidates: 3 },
+      }),
+    ])
+    expect((await pickNextPlatformDraft(TODAY, ['en'], 'threads', NOW_G))?.id).toBe(
+      'series-carousel'
+    )
+  })
+
+  it('일진 가족(사주·캘린더·띠운세)이 오늘 2건 나갔으면 세 번째 가족은 다른 초안 뒤로', async () => {
+    const out = (id: string, category: SocialPostDraft['category']) =>
+      draft({
+        id,
+        date: TODAY,
+        locale: 'en',
+        category,
+        status: 'published',
+        variants: [variant('threads', { publishedUrl: `https://t/${id}` }), variant('instagram')],
+      })
+    getDraftsMock.mockResolvedValue([
+      out('saju-out', 'saju'),
+      out('cal-out', 'calendar'),
+      draft({
+        id: 'zodiac-new',
+        date: TODAY,
+        locale: 'en',
+        category: 'zodiac',
+        judge: { instagram: 10, threads: 10, candidates: 3 },
+      }),
+      draft({
+        id: 'saju-b',
+        date: TODAY,
+        locale: 'en',
+        category: 'saju',
+        judge: { instagram: 10, threads: 10, candidates: 3 },
+      }),
+      draft({
+        id: 'tarot-low',
+        date: TODAY,
+        locale: 'en',
+        category: 'tarot',
+        judge: { instagram: 1, threads: 1, candidates: 3 },
+      }),
+    ])
+    expect((await pickNextPlatformDraft(TODAY, ['en'], 'threads', NOW_G))?.id).toBe('tarot-low')
+  })
+})
+
+describe('platform starvation — postable drafts per platform (drafts cron alarm + admin status)', () => {
+  it('counts drafts that can post on each platform: not rejected, caption present, no banned copy', () => {
+    const drafts = [
+      draft({ id: 'both' }),
+      draft({
+        id: 'ig-vetoed',
+        vetoed: { instagram: 'judge_veto' },
+        variants: [variant('threads')],
+      }),
+      draft({ id: 'rejected', status: 'rejected' }),
+      draft({
+        id: 'banned-threads',
+        locale: 'en',
+        variants: [
+          variant('threads', { caption: 'send this to the virgo who did.' }),
+          variant('instagram'),
+        ],
+      }),
+      draft({
+        id: 'empty-ig',
+        variants: [variant('threads'), variant('instagram', { caption: '' })],
+      }),
+    ]
+    expect(platformDraftCounts(drafts)).toEqual({ threads: 3, instagram: 2 })
+  })
+
+  it('a published draft still counts for its platform (it already posted there)', () => {
+    const posted = draft({
+      variants: [variant('threads', { externalId: 't1', publishedAt: '2026-07-09T12:00:00Z' })],
+    })
+    expect(platformDraftCounts([posted])).toEqual({ threads: 1, instagram: 0 })
+  })
+
+  it('names the platform at 0 only when the day has drafts', () => {
+    expect(starvedPlatforms({ instagram: 0, threads: 5 }, 5)).toEqual(['ig'])
+    expect(starvedPlatforms({ instagram: 3, threads: 0 }, 3)).toEqual(['threads'])
+    expect(starvedPlatforms({ instagram: 0, threads: 0 }, 2)).toEqual(['ig', 'threads'])
+    expect(starvedPlatforms({ instagram: 1, threads: 1 }, 2)).toEqual([])
+    // 초안 0 건은 no_drafts 경보 몫
+    expect(starvedPlatforms({ instagram: 0, threads: 0 }, 0)).toEqual([])
+  })
+
+  it('draft runs count as done from 10:45 UTC on the social day (last cron 10:35 + 300 s)', () => {
+    expect(draftRunsDoneFor('2026-12-09', new Date('2026-12-09T10:44:59Z'))).toBe(false)
+    expect(draftRunsDoneFor('2026-12-09', new Date('2026-12-09T10:45:00Z'))).toBe(true)
+    // 소셜 하루(ET)의 밤 — UTC 로는 다음 날 새벽
+    expect(draftRunsDoneFor('2026-12-09', new Date('2026-12-10T03:00:00Z'))).toBe(true)
+    // ET 자정 직후(04:00~05:00 UTC)는 그날 크론 전
+    expect(draftRunsDoneFor('2026-12-10', new Date('2026-12-10T05:30:00Z'))).toBe(false)
+    expect(draftRunsDoneFor('not-a-date', new Date('2026-12-10T12:00:00Z'))).toBe(false)
   })
 })

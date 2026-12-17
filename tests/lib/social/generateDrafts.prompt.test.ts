@@ -8,19 +8,33 @@ vi.mock('@/lib/social/learn', () => ({
 }))
 
 import {
+  DEEP_DIRECTION_EN,
   ELEMENT_TIMING_EN,
   PLAYBOOK_PREAMBLE,
   buildDraftSystemPrompt,
   buildPrompt,
+  candidateDirection,
+  candidateDirectionNumber,
+  ctaUrlFor,
+  dailySlots,
+  draftCandidateCeiling,
+  draftCandidates,
+  moreDraftRunsToday,
+  planCandidates,
   formatFor,
+  safeTarotKeywords,
   stemBranchRelationEn,
   subjectFor,
   tagAnchorsEn,
+  threadsClosingFor,
 } from '@/lib/social/generateDrafts'
 import { STEMS, BRANCHES } from '@/lib/saju/constants'
 import { computeDayPillarIndices } from '@/lib/saju/dayPillar'
 import { SOCIAL_CATEGORIES } from '@/lib/social/types'
 import { renderDirectionBlock } from '@/lib/social/direction'
+import { seriesTopic } from '@/lib/social/series'
+import { bannedHits, copySafetyHits } from '@/lib/social/publicTextRules'
+import { holidayBriefLineEn } from '@/lib/social/holidays'
 
 // 프롬트 조립 불변식 — 인스타 카피 품질 사고(광고 클리셰·지어낸 해시태그·
 // 무관 태그·카드 "…" 잘림)의 재발을 잠근다. LLM 호출 없이 조립만 검증.
@@ -237,9 +251,18 @@ describe('owner direction + per-draft note (agent)', () => {
   // 방향·노트가 없을 때의 기준 프롬프트 해시. 2026-12-10 카피 정리(참여 유도 금지·IG 3~5 태그·
   // 사주 천간·지지 관계 줄)와 그 리뷰 수정(IG 태그 줄: 비타로 #koreanastrology · 타로 #tarot)으로
   // 다시 잰 값 — 방향·노트는 여전히 이 바이트를 바꾸지 않아야 한다.
-  const HEAD_SYSTEM_SHA = '345528024add3f5ec8f3f78f48bbdc976d6d9a3208cdd2437a8e1150a10e12fb'
+  // 2026-12-16: 시스템 프롬프트에 "Plain words" 규칙 한 줄을 일부러 더했다(오너: 처음 보는
+  // 사람도 이해하게) — 핀 갱신. 방향·노트가 없으면 여전히 이 값과 바이트 단위로 같다.
+  // 2026-12-16 리뷰 수정: 돈·건강·안전 약속/조언 금지 줄, 용어 풀이는 한 번·정의로 시작 금지,
+  // 질문 모양 바꾸기("who's yours?" 금지)를 일부러 더했다 — 핀 갱신.
+  // 2026-12-16 시리즈 리뷰: Threads 맺음을 "질문 또는 마무리 한 줄"(브리프의 Threads closing
+  // 줄)로, 그대로 옮겨지던 예시("fire or water?"·용어 풀이 문장·오프닝 문장)는 말로 설명 — 핀 갱신.
+  // 2026-12-16 검증 리뷰: 띠운세 글은 그날을 오행으로만 부른다는 예외 한 문장 — 핀 갱신.
+  // 2026-12-16 심사 0점 정리: 평범한 질문은 괜찮고 명령형 참여 요청(댓글·답글·단어 입력·DM·태그)만
+  // 미끼라는 줄로 바꿨다(심사 하드 제로와 같은 경계) — 핀 갱신.
+  const HEAD_SYSTEM_SHA = 'aea4bb88e6be054181447be3bf9a0fae7a7547275e6917dd74a2fc2375192103'
   const HEAD_SYSTEM_WITH_PLAYBOOK_SHA =
-    '7788453a1c80c0d49417c889c65f2a6023f6461aa030cb25db64e72ab3708779'
+    'ee8fae6848d72aa02e95693a20d19ec009a12e0adbc491bacf143588292686c8'
   const HEAD_USER_SHA = '04eec9c17d3150a777bb63f1c3bff44e10df571c8e36ad04c233bb92e8f26726'
   const userOf = (opts: Record<string, unknown> = {}) =>
     buildPrompt('en', 'saju', subjectFor('saju', DATE), CTA, {
@@ -327,8 +350,75 @@ describe('tone + engagement-bait rules (2026-12-10 audit)', () => {
       expect(sp.toLowerCase()).not.toContain(bait.toLowerCase())
     }
     expect(sp).toContain(
-      'End with ONE genuine opinion question tied to the post (e.g. "fire or water?"). Never ask readers to like, share, send, save, tag or comment.'
+      '- No engagement bait: never tell readers to comment, reply, type or drop a word or emoji, DM us, tag someone, or like, share, send, save or follow, on any platform.'
     )
+    // 평범한 질문은 괜찮다 — 심사 하드 제로의 미끼 경계와 같은 말.
+    expect(sp).toContain('A plain question to readers is fine ("which one are you?")')
+    expect(sp).not.toMatch(/ask readers to pick/i)
+  })
+
+  it('Threads may close with a question OR a plain line (about half without a question), set per slot in the brief', () => {
+    expect(sp).toContain(
+      'Close the way the brief\'s "Threads closing" line says: either ONE genuine opinion question tied to the post (answerable in a word), or a plain closing line with no question'
+    )
+    expect(sp).toContain('About half of our posts end without a question')
+    expect(sp).not.toContain('End with ONE genuine opinion question')
+    expect(sp).toContain('1 opinion question or a plain closing line')
+    expect(sp).not.toContain('(ends with 1 opinion question)')
+    // 슬롯마다 결정론: 질문 포맷은 질문, 정리 포맷은 마무리, classic 은 번갈아.
+    expect(threadsClosingFor({ format: 'question', date: DATE, category: 'tarot' })).toBe(
+      'question'
+    )
+    expect(threadsClosingFor({ format: 'this_or_that', date: DATE, category: 'astrology' })).toBe(
+      'question'
+    )
+    expect(threadsClosingFor({ format: 'for_the_friend', date: DATE, category: 'zodiac' })).toBe(
+      'question'
+    )
+    for (const format of ['list3', 'myth_fact', 'save_for_later'] as const) {
+      expect(threadsClosingFor({ format, date: DATE, category: 'saju' })).toBe('statement')
+    }
+    // 하루 13 슬롯(시리즈 창) — 질문 없이 끝나는 슬롯이 5~8개.
+    for (const date of ['2026-12-17', '2026-12-26', '2027-02-09', '2027-02-10']) {
+      const closings = dailySlots(date).map((slot) =>
+        threadsClosingFor({
+          format: slot.series ? 'classic' : formatFor(slot.category, slot.angle, date),
+          date,
+          category: slot.category,
+          series: Boolean(slot.series),
+        })
+      )
+      expect(closings).toHaveLength(13)
+      const statements = closings.filter((c) => c === 'statement').length
+      expect(statements, date).toBeGreaterThanOrEqual(5)
+      expect(statements, date).toBeLessThanOrEqual(8)
+      // classic 6+1 슬롯 중 질문과 마무리가 섞인다.
+      const classic = dailySlots(date)
+        .map((slot, i) => ({ slot, c: closings[i] }))
+        .filter((x) => x.slot.angle === 'A')
+        .map((x) => x.c)
+      expect(new Set(classic), date).toEqual(new Set(['question', 'statement']))
+    }
+    const subject = subjectFor('saju', DATE)
+    const q = buildPrompt('en', 'saju', subject, CTA, { angle: 'A', closing: 'question' })
+    const st = buildPrompt('en', 'saju', subject, CTA, { angle: 'A', closing: 'statement' })
+    expect(q.userPrompt).toContain(
+      'Threads closing: end with ONE genuine opinion question tied to the post, answerable in a word, asked as a plain question (never "reply with…" or "drop it below").'
+    )
+    expect(st.userPrompt).toContain(
+      'Threads closing: end with a plain closing line, not a question (a clean takeaway, or the date to remember).'
+    )
+    expect(buildPrompt('en', 'saju', subject, CTA, { angle: 'A' }).userPrompt).not.toContain(
+      'Threads closing'
+    )
+  })
+
+  it('no verbatim examples the model copies: no "fire or water?", no quoted day-pillar gloss or opener', () => {
+    expect(sp).not.toContain('fire or water')
+    expect(sp).not.toContain("day pillar (the day's energy in Korean astrology)")
+    expect(sp).not.toContain('you already know who you just thought of')
+    expect(sp).not.toContain('hold. that. order.')
+    expect(sp).toContain('explain it in a few plain words of your own')
   })
 
   it('bio link only for a concrete free thing; most posts need no CTA', () => {
@@ -352,12 +442,13 @@ describe('tone + engagement-bait rules (2026-12-10 audit)', () => {
     expect(sp).not.toMatch(/Instagram 5-8|Always include #koreanastrology/)
   })
 
-  it('formats: for_the_friend closes with "who\'s yours?" and never asks to send; no save nudges', () => {
+  it('formats: for_the_friend closes with a varied light question (never "who\'s yours?") and never asks to send; no save nudges', () => {
     const subject = subjectFor('tarot', '2027-01-01')
     for (const format of ['for_the_friend', 'send_to'] as const) {
       const { userPrompt } = buildPrompt('en', 'tarot', subject, CTA, { angle: 'B', format })
       const line = userPrompt.split('\n').find((l) => l.startsWith('Format:'))!
-      expect(line).toContain("who's yours?")
+      expect(line).toContain('end with one light question about that kind of person')
+      expect(line).toContain('never "who\'s yours?"')
       expect(line).not.toMatch(/send this|share trigger/i)
     }
     const save = buildPrompt('en', 'saju', subjectFor('saju', DATE), CTA, {
@@ -477,5 +568,161 @@ describe('engine facts in the English brief', () => {
       expect(subjectFor('saju', date).keywordsEn).toContain(line)
       expect(subjectFor('calendar', date).keywordsEn).toContain(line)
     }
+  })
+})
+
+describe('spend-up: plain words, 4th deep candidate, series slot (2026-12)', () => {
+  it('the system prompt asks for plain words and a short gloss for every Korean-astrology term', () => {
+    const sp = buildDraftSystemPrompt('')
+    expect(sp).toContain('write for someone who has never heard of Saju, tarot or astrology')
+    expect(sp).toContain('explain it in a few plain words')
+  })
+
+  it('the deep direction is plain-language and never asks to send, save, share or tag', () => {
+    expect(DEEP_DIRECTION_EN).toMatch(/never heard of Saju/)
+    expect(DEEP_DIRECTION_EN).toMatch(/Never ask anyone to send, save, share or tag\./)
+    const user = buildPrompt('en', 'saju', subjectFor('saju', DATE), CTA, {
+      candidate: 1,
+      deep: true,
+    }).userPrompt
+    expect(user).toContain(`Candidate direction: ${DEEP_DIRECTION_EN}`)
+    expect(user).not.toContain(candidateDirection(1))
+  })
+
+  it('draftCandidates: 4 while boosting, 3 otherwise; env is a ceiling 1..4; SOCIAL_DEEP_CANDIDATE=off', () => {
+    const saved = { ...process.env }
+    try {
+      delete process.env.SOCIAL_DRAFT_CANDIDATES
+      delete process.env.SOCIAL_DEEP_CANDIDATE
+      expect(draftCandidateCeiling()).toBe(4)
+      expect(draftCandidates(true)).toBe(4)
+      expect(draftCandidates(false)).toBe(3)
+      process.env.SOCIAL_DRAFT_CANDIDATES = '3'
+      expect(draftCandidates(true)).toBe(3)
+      process.env.SOCIAL_DRAFT_CANDIDATES = '9'
+      expect(draftCandidateCeiling()).toBe(4)
+      expect(draftCandidates(true)).toBe(4)
+      process.env.SOCIAL_DRAFT_CANDIDATES = '1'
+      expect(draftCandidates(true)).toBe(1)
+      process.env.SOCIAL_DRAFT_CANDIDATES = 'x'
+      process.env.SOCIAL_DEEP_CANDIDATE = 'off'
+      expect(draftCandidates(true)).toBe(3)
+    } finally {
+      process.env = saved
+    }
+  })
+
+  it('planCandidates: the 4th of 4 is deep (tier boost, direction 4); others keep directions 1..3', () => {
+    const boost = planCandidates(4, { boost: true, startCandidate: 1 })
+    expect(boost.prompts).toEqual([
+      { candidate: 1, deep: false },
+      { candidate: 2, deep: false },
+      { candidate: 3, deep: false },
+      { candidate: 4, deep: true },
+    ])
+    expect(boost.tiers).toEqual(['standard', 'standard', 'standard', 'boost'])
+    expect(boost.directions).toEqual([1, 2, 3, 4])
+    expect(boost.judgeTier).toBe('boost')
+    const plain = planCandidates(3, { boost: false, startCandidate: 1 })
+    expect(plain.tiers).toEqual(['standard', 'standard', 'standard'])
+    expect(plain.judgeTier).toBe('standard')
+    // 에이전트 추가 초안(후보 번호 n+1..): 방향 번호는 같은 순환.
+    expect(planCandidates(2, { boost: false, startCandidate: 5 }).directions).toEqual([2, 3])
+    expect(candidateDirectionNumber(4)).toBe(1)
+  })
+
+  it('dailySlots: 13 in the series window (series first, own key), 12 outside or with SOCIAL_SERIES=off', () => {
+    const inWindow = dailySlots('2026-12-26')
+    expect(inWindow).toHaveLength(13)
+    expect(inWindow[0]).toEqual({
+      category: 'zodiac',
+      angle: 'A',
+      key: 'zodiac:A:s-y2027',
+      series: 'y2027',
+    })
+    const keys = inWindow.map((s) => s.key)
+    expect(new Set(keys).size).toBe(13)
+    expect(dailySlots('2026-12-10')).toHaveLength(12)
+    expect(dailySlots()).toHaveLength(12)
+    process.env.SOCIAL_SERIES = 'off'
+    try {
+      expect(dailySlots('2026-12-26')).toHaveLength(12)
+    } finally {
+      delete process.env.SOCIAL_SERIES
+    }
+  })
+
+  it('series brief: year-vs-your-animal angle, engine details, CTA to /fortune/<animal>, no banned copy', () => {
+    // 2027-01-20 = Ox 의 세 번째 차례, 연지 대 띠(branch) 면.
+    const topic = seriesTopic('2027-01-20')!
+    const cta = ctaUrlFor('zodiac', topic.subject)
+    expect(cta).toMatch(/\/fortune\/ox$/)
+    const user = buildPrompt('en', 'zodiac', topic.subject, cta, {
+      angle: 'A',
+      format: 'classic',
+      candidate: 1,
+      angleOverride: topic.angleEn,
+    }).userPrompt
+    expect(user).toContain(`Content angle: ${topic.angleEn}`)
+    expect(user).toContain('Topic of the day: 2027 Fire Goat year for Ox-year people')
+    expect(user).toContain('a direct clash with your sign (optional Saju term: chung)')
+    expect(user).not.toMatch(/[\u4e00-\u9fff]/)
+    expect(user).toContain('#yearoftheox')
+    expect(bannedHits(topic.subject.keywordsEn.join('\n'))).toEqual([])
+    expect(copySafetyHits(topic.subject.keywordsEn.join('\n'))).toEqual([])
+    // 미국 공휴일이 아닌 날은 날짜 메모 줄이 없다.
+    expect(user).not.toContain('Date note:')
+  })
+
+  it('a US holiday adds one date-note line to the brief (never a bad day); other days are byte-identical', () => {
+    const subject = subjectFor('tarot', '2026-12-25')
+    const plain = buildPrompt('en', 'tarot', subject, CTA, { angle: 'A' }).userPrompt
+    const noted = buildPrompt('en', 'tarot', subject, CTA, {
+      angle: 'A',
+      dayNote: holidayBriefLineEn('2026-12-25')!,
+    }).userPrompt
+    expect(holidayBriefLineEn('2026-12-25')).toContain('Christmas Day')
+    expect(holidayBriefLineEn('2026-12-16')).toBeNull()
+    const added = noted.split('\n').filter((l) => !plain.split('\n').includes(l))
+    expect(added).toEqual([
+      'Date note: today is Christmas Day in the US. Keep the post kind to the day: never call it a bad, careful or unlucky day, and never suggest a breakup, a closure or a risk on it.',
+    ])
+  })
+
+  it('system prompt: no money/health/safety promises, gloss once, vary the question, no "who\'s yours?"', () => {
+    const sys = buildDraftSystemPrompt('')
+    expect(sys).toContain('No promises or advice about money, health or safety')
+    expect(sys).toContain('never open a post with a definition')
+    expect(sys).toContain('never "who\'s yours?"')
+    const friend = buildPrompt('en', 'tarot', subjectFor('tarot', DATE), CTA, {
+      angle: 'B',
+      format: 'for_the_friend',
+    }).userPrompt
+    expect(friend).toContain('never "who\'s yours?"')
+  })
+
+  it('tarot subjects drop health keywords (depression, anxiety …) but keep the rest', () => {
+    expect(safeTarotKeywords(['Anxiety', 'Nightmares', 'Worry', 'Fear'])).toEqual(['Worry', 'Fear'])
+    expect(safeTarotKeywords(['Depression'])).toEqual(['Depression'])
+    // 공개 글 금지어(doom)에 걸리는 키워드도 뺀다 — Tower 역방향 2027-08-04.
+    expect(
+      safeTarotKeywords(['Avoiding disaster', 'Fear of change', 'Delaying the inevitable'])
+    ).toEqual(['Fear of change', 'Delaying the inevitable'])
+    const tower = subjectFor('tarot', '2027-08-04')
+    expect(tower.keywordsEn.join(' ')).not.toMatch(/disaster/i)
+    for (let i = 0; i < 400; i++) {
+      const d = new Date(Date.UTC(2026, 0, 1) + i * 86_400_000).toISOString().slice(0, 10)
+      const kw = subjectFor('tarot', d).keywordsEn.join(' ')
+      expect(kw, d).not.toMatch(
+        /depress|anxiety|addiction|illness|disease|insomnia|nightmare|mental|panic/i
+      )
+    }
+  })
+
+  it('moreDraftRunsToday: true before 10:30 UTC (runs 08:35–10:05), false for the last run', () => {
+    expect(moreDraftRunsToday(Date.parse('2026-12-16T08:35:00Z'))).toBe(true)
+    expect(moreDraftRunsToday(Date.parse('2026-12-16T10:05:00Z'))).toBe(true)
+    expect(moreDraftRunsToday(Date.parse('2026-12-16T10:35:00Z'))).toBe(false)
+    expect(moreDraftRunsToday(Date.parse('2026-12-16T18:00:00Z'))).toBe(false)
   })
 })

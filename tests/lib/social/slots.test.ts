@@ -142,16 +142,32 @@ describe('duePublishCount — bounds and day boundary', () => {
       else process.env.SOCIAL_IG_DAILY_LIMIT = saved.ig
     })
 
-    it('unset ⇒ threads 4 / instagram 2 by the end of the day', () => {
+    it('unset ⇒ threads 6 / instagram 3 by the end of the day', () => {
       delete process.env.SOCIAL_THREADS_DAILY_LIMIT
       delete process.env.SOCIAL_IG_DAILY_LIMIT
-      expect(duePublishCount('threads', at(3))).toBe(4)
-      expect(duePublishCount('instagram', at(3))).toBe(2)
+      expect(duePublishCount('threads', at(3))).toBe(6)
+      expect(duePublishCount('instagram', at(3))).toBe(3)
     })
 
-    it('unset ⇒ threads 4 spread over the day (1 · 2 · 3 · 4 at 12 · 15 · 19 · 23 UTC), IG 2 (1 at 15, 2 at 19)', () => {
+    it('unset ⇒ threads 6 over 9 slots (1·2·2·3·4·4·5·6·6, 03 UTC catch-up), IG 3 one per IG slot (15·19·23, no catch-up)', () => {
       delete process.env.SOCIAL_THREADS_DAILY_LIMIT
       delete process.env.SOCIAL_IG_DAILY_LIMIT
+      expect(
+        [12, 13, 15, 17, 19, 21, 23, 1, 3].map((h) => duePublishCount('threads', at(h)))
+      ).toEqual([1, 2, 2, 3, 4, 4, 5, 6, 6])
+      expect([12, 15, 17, 19, 23].map((h) => duePublishCount('instagram', at(h)))).toEqual([
+        0, 1, 1, 2, 3,
+      ])
+    })
+
+    it('IG env above the owner cap still ends the day at 3', () => {
+      process.env.SOCIAL_IG_DAILY_LIMIT = '9'
+      expect(duePublishCount('instagram', at(3))).toBe(3)
+    })
+
+    it('the old limits stay available by env (threads 4 / IG 2 = previous spread)', () => {
+      process.env.SOCIAL_THREADS_DAILY_LIMIT = '4'
+      process.env.SOCIAL_IG_DAILY_LIMIT = '2'
       expect(
         [12, 13, 15, 17, 19, 21, 23, 1, 3].map((h) => duePublishCount('threads', at(h)))
       ).toEqual([1, 1, 2, 2, 3, 3, 4, 4, 4])

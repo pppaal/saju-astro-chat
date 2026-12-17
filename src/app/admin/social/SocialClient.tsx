@@ -90,10 +90,38 @@ const MODE_STYLE: Record<SocialStatus['budget']['mode'], string> = {
 const SPEND_KIND_LABEL: Record<string, string> = {
   draft: '초안',
   judge: '심사',
+  safety: '안전 검사',
   visual: '비주얼',
   reply: '답글',
   learn: '학습',
   agent: '에이전트',
+}
+
+const GOVERNOR_REASON_LABEL: Record<string, string> = {
+  boost: '목표 페이스 아래 — 부스트',
+  forced_on: 'SOCIAL_BOOST=on',
+  setting_off: 'SOCIAL_BOOST=off',
+  mode_lean: 'lean 모드',
+  mode_off: 'off 모드',
+  over_line: '이번 달 지출이 목표 페이스 위',
+  busy_today:
+    '오늘 에이전트를 많이 썼거나, 오늘 지출 + 실행 한 번의 예약($6)이 하루 lean 선(2×페이스)에 닿음',
+  over_stage2_line: '절약 선 넘음 — 정규 슬롯 후보 2',
+  kind_pace: '초안·심사 지출이 종류별 월 상한 페이스 위 — 부스트 쉼, 정규 슬롯 후보 2',
+}
+
+const HEADROOM_KIND_LABEL: Record<string, string> = { draft: '초안', judge: '심사', reply: '답글' }
+
+// 플랫폼 보류 사유 코드 (SocialVetoReason) → 라벨.
+const VETO_LABEL: Record<string, string> = {
+  judge_veto: '심사 0점',
+  safety_veto: '안전 검사',
+  safety_failed: '안전 검사 실패',
+}
+
+const SERIES_LABEL: Record<string, string> = {
+  y2027: '2027 불의 양(염소)해 카운트다운',
+  week12: '12띠 다음 주',
 }
 
 // 에이전트 예산 줄 — status.budget.agent 가 있을 때만(장부에 agent kind 가 생긴 뒤).
@@ -634,6 +662,8 @@ function StatusPanel({ status }: { status: SocialStatus }) {
     b.mode === 'full' ? 'bg-emerald-500' : b.mode === 'lean' ? 'bg-amber-500' : 'bg-stone-400'
   const agentBudget = readAgentBudget(b)
   const byKind = (b.byKind ?? {}) as Record<string, number | undefined>
+  const kindCaps = (b.kindCaps ?? {}) as Record<string, number | undefined>
+  const gov = status.governor ?? null
   // 라벨 순서를 먼저, 그다음 라벨에 없는 kind — 장부에 실제로 있는 kind 만.
   const spendKinds = [
     ...Object.keys(SPEND_KIND_LABEL).filter((k) => k in byKind),
@@ -669,11 +699,44 @@ function StatusPanel({ status }: { status: SocialStatus }) {
         </p>
         <div className="mt-1.5 flex flex-wrap gap-1.5">
           {spendKinds.map((k) => (
-            <span key={k} className="rounded bg-stone-100 px-1.5 py-0.5 text-[11px] text-stone-600">
+            <span
+              key={k}
+              data-testid={`spend-kind-${k}`}
+              className="rounded bg-stone-100 px-1.5 py-0.5 text-[11px] text-stone-600"
+            >
               {SPEND_KIND_LABEL[k] ?? k} {usd(byKind[k] ?? 0)}
+              {typeof kindCaps[k] === 'number' ? ` / ${capUsd(kindCaps[k] as number)}` : ''}
             </span>
           ))}
         </div>
+        {gov ? (
+          <p className="mt-1.5 text-xs text-stone-600" data-testid="status-governor">
+            ⚡ 조절기{' '}
+            <b className={gov.boost ? 'text-emerald-700' : 'text-stone-700'}>
+              {gov.boost ? '부스트' : gov.stage === 2 ? '절약' : '보통'}
+            </b>{' '}
+            · 목표 {capUsd(gov.targetUsd)}/월 · 오늘 기준선 {usd(gov.lineUsd)}
+            <span className="ml-1 text-stone-500">
+              ({GOVERNOR_REASON_LABEL[gov.reason] ?? gov.reason})
+            </span>
+            {gov.kindHeadroom
+              ? Object.entries(gov.kindHeadroom)
+                  .filter(([, h]) => h !== 'ok')
+                  .map(([k, h]) => (
+                    <span
+                      key={k}
+                      data-testid={`governor-headroom-${k}`}
+                      className={h === 'low' ? 'ml-1 text-rose-700' : 'ml-1 text-amber-700'}
+                    >
+                      · {HEADROOM_KIND_LABEL[k] ?? k}{' '}
+                      {h === 'low'
+                        ? '상한 거의 다 씀 — 후보 1, 심사 없음'
+                        : '상한 페이스 위 — 후보 2'}
+                    </span>
+                  ))
+              : null}
+          </p>
+        ) : null}
         {agentBudget ? (
           <p className="mt-1.5 text-xs text-stone-600">
             🤖 에이전트 오늘 {usd(agentBudget.todayUsd)} / {capUsd(agentBudget.dailyCapUsd)} · 이번
@@ -708,7 +771,22 @@ function StatusPanel({ status }: { status: SocialStatus }) {
         <p className="mt-1.5 text-xs text-stone-600">
           초안 {status.drafts.total}건 · A {status.drafts.byAngle.A} · B {status.drafts.byAngle.B}
           {status.drafts.template > 0 ? ` · 템플릿 ${status.drafts.template}` : ''}
+          {(status.drafts.vetoed ?? 0) > 0 ? ` · 한 플랫폼 보류 ${status.drafts.vetoed}` : ''}
+          {status.drafts.byPlatform
+            ? ` · 나갈 초안 Threads ${status.drafts.byPlatform.threads} · IG ${status.drafts.byPlatform.instagram}`
+            : ''}
+          {status.seriesToday
+            ? ` · 시리즈: ${SERIES_LABEL[status.seriesToday] ?? status.seriesToday}`
+            : ''}
         </p>
+        {status.drafts.starved?.length ? (
+          <p className="mt-0.5 text-xs font-semibold text-red-700" data-testid="status-starved">
+            ⚠️ 오늘 나갈 초안이 없는 플랫폼:{' '}
+            {status.drafts.starved.map((p) => (p === 'ig' ? 'Instagram' : 'Threads')).join(', ')} —
+            초안 크론이 다 돌았는데 보류(심사·안전 검사)로 비었다. 초안 생성을 다시 돌리거나 직접
+            수정하세요.
+          </p>
+        ) : null}
         <p className="mt-0.5 text-xs text-stone-600">
           🎞️ 캐러셀 {v.carouselsToday}/{v.carouselsPerDay} · 키네틱 릴스 {v.kineticReelsToday}/
           {v.kineticReelsPerDay} · 켄번즈 {v.kenBurnsReelsToday}
@@ -864,6 +942,18 @@ function DraftChips({ draft }: { draft: SocialPostDraft }) {
       {draft.copySource === 'template' ? (
         <span className={`${chip} bg-amber-100 text-amber-800`}>템플릿 카피</span>
       ) : null}
+      {(['instagram', 'threads'] as const).map((p) =>
+        draft.vetoed?.[p] ? (
+          <span
+            key={`veto-${p}`}
+            className={`${chip} bg-rose-100 text-rose-800`}
+            title="이 플랫폼에는 게시하지 않습니다 (사유 코드만 기록)"
+          >
+            {p === 'instagram' ? 'IG' : 'Th'} 보류 ·{' '}
+            {VETO_LABEL[draft.vetoed[p]!] ?? draft.vetoed[p]}
+          </span>
+        ) : null
+      )}
       {draft.videoKind ? (
         <span className={`${chip} bg-violet-100 text-violet-700`}>
           {draft.videoKind === 'kinetic' ? '키네틱 릴스' : '켄번즈 릴스'}

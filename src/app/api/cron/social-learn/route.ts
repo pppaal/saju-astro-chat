@@ -10,7 +10,9 @@
 // 학습 뒤에 주간 오너 브리핑(weeklyBrief.ts — 베스트/아쉬운 글, 링크 클릭 추세, 광고 후보)을
 // 만들어 응답 brief 에 싣는다. 결정론·Claude 없음이라 학습이 꺼져 있거나 실패해도 만든다.
 //
-// Vercel cron: vercel.json — 매주 월 10:20 UTC (≈ 미국 동부 월요일 새벽, 그날 초안 전).
+// Vercel cron: vercel.json — 매주 월·목 10:20 UTC (≈ 미국 동부 새벽, 그날 초안 마지막 실행 전).
+// 월요일은 늘, 목요일은 지출 조절기(spend.ts getSocialBoost)가 부스트일 때만 Claude 를 부른다
+// (requireBoost — 아니면 skipped_governor). 주간 브리핑(결정론)은 두 실행 모두 만든다.
 
 import { NextResponse } from 'next/server'
 import { logger } from '@/lib/logger'
@@ -65,8 +67,11 @@ async function handle(request: Request): Promise<NextResponse> {
     return NextResponse.json({ success: true, skipped: 'locked' })
   }
   try {
+    // 월요일(UTC) 이 아닌 실행 = 목요일 추가 실행 → 조절기가 부스트일 때만.
+    const extraRun = new Date(start).getUTCDay() !== 1
     const result = await runWeeklyLearning(new Date(start), {
       deadlineMs: start + CALL_DEADLINE_MS,
+      ...(extraRun ? { requireBoost: true } : {}),
     })
     let brief: { linesKo: string[]; postsWithMetrics: number; boostPicked: boolean } | null = null
     try {

@@ -23,15 +23,26 @@ import {
   type ReplyStats,
 } from './replies'
 import { readForfeit, readPauseState, toPauseStateView } from './pause'
-import { duePublishCount, platformDailyLimit, publishedPlatformCount } from './schedule'
+import {
+  draftRunsDoneFor,
+  duePublishCount,
+  platformDailyLimit,
+  platformDraftCounts,
+  publishedPlatformCount,
+  starvedPlatforms,
+  type StarvedPlatformCode,
+} from './schedule'
 import {
   SOCIAL_SPEND_KINDS,
+  getSocialBoost,
   getSocialBudget,
   socialBudgetUsd,
   socialMonthKey,
+  type SocialBoost,
   type SocialBudget,
 } from './spend'
-import { draftAngle, type SocialPostDraft } from './types'
+import { activeSeries, socialSeriesEnabled } from './series'
+import { draftAngle, type SocialPostDraft, type SocialSeries } from './types'
 import { carouselsPerDay, kineticReelsPerDay } from './visuals'
 
 /** 상태 패널에 보여줄 플래그 댓글 수(최신순). */
@@ -52,7 +63,23 @@ export interface SocialStatus {
     carouselsPerDay: number
     kineticReelsPerDay: number
   }
-  drafts: { total: number; byAngle: { A: number; B: number }; template: number }
+  /**
+   * vetoed — 한 플랫폼이 보류된 초안 수 (심사 0점 · 안전 검사, SocialPostDraft.vetoed). 0 이면 없음.
+   * 두 플랫폼 다 보류된 슬롯은 초안이 없어 여기엔 없다(초안 크론 로그·fill 보고의 vetoedSlots).
+   */
+  drafts: {
+    total: number
+    byAngle: { A: number; B: number }
+    template: number
+    vetoed?: number
+    /** 플랫폼별로 나갈 수 있는 초안 수 (schedule.platformDraftCounts). 옛 응답엔 없다. */
+    byPlatform?: { instagram: number; threads: number }
+    /**
+     * 그날 초안 크론이 다 돈 뒤(10:45 UTC~)에도 나갈 초안이 0 건인 플랫폼 — 초안 크론의
+     * platform_starved 경보와 같은 판단. 없거나 아직 크론이 남았으면 생략.
+     */
+    starved?: StarvedPlatformCode[]
+  }
   playbook: {
     enabled: boolean
     generatedAt: string | null
@@ -76,7 +103,24 @@ export interface SocialStatus {
   pause: PauseStateView
   /** 이번 주 방향 (direction.ts). 없으면 null. */
   direction: DirectionView | null
+  /** 지출 조절기 (spend.ts getSocialBoost) — 읽지 못하면 null. */
+  governor?: SocialGovernorView | null
+  /** 오늘 시리즈 슬롯 (series.ts) — 없으면 null. */
+  seriesToday?: SocialSeries | null
 }
+
+/** 어드민에 보여줄 조절기 상태 — 목표·오늘 기준선·단계·사유. */
+export type SocialGovernorView = Pick<
+  SocialBoost,
+  | 'boost'
+  | 'stage'
+  | 'reason'
+  | 'setting'
+  | 'targetUsd'
+  | 'lineUsd'
+  | 'stage2LineUsd'
+  | 'kindHeadroom'
+>
 
 async function safe<T>(what: string, fn: () => Promise<T> | T, fallback: T): Promise<T> {
   try {
@@ -122,12 +166,13 @@ export function countDraftStatus(drafts: SocialPostDraft[]): {
     SocialStatus['visuals'],
     'carouselsToday' | 'kineticReelsToday' | 'kenBurnsReelsToday'
   >
-  drafts: SocialStatus['drafts']
+  drafts: SocialStatus['drafts'] & { byPlatform: { instagram: number; threads: number } }
 } {
   let carousels = 0
   let kinetic = 0
   let kenBurns = 0
   let template = 0
+  let vetoed = 0
   const byAngle = { A: 0, B: 0 }
   for (const d of drafts) {
     const slides = d.slideImageUrls?.length ?? 0
@@ -137,6 +182,7 @@ export function countDraftStatus(drafts: SocialPostDraft[]): {
       else kenBurns += 1 // 'kenburns' 또는 구버전(종류 기록 없음) = 카드 줌 릴스
     }
     if (d.copySource === 'template') template += 1
+    if (d.vetoed?.instagram || d.vetoed?.threads) vetoed += 1
     byAngle[draftAngle(d)] += 1
   }
   return {
@@ -145,7 +191,13 @@ export function countDraftStatus(drafts: SocialPostDraft[]): {
       kineticReelsToday: kinetic,
       kenBurnsReelsToday: kenBurns,
     },
-    drafts: { total: drafts.length, byAngle, template },
+    drafts: {
+      total: drafts.length,
+      byAngle,
+      template,
+      ...(vetoed ? { vetoed } : {}),
+      byPlatform: platformDraftCounts(drafts),
+    },
   }
 }
 
@@ -174,7 +226,34 @@ export async function buildSocialStatus(now: Date = new Date()): Promise<SocialS
     safe('direction', async () => toDirectionView(await getDirection(now)), null),
   ])
 
+  const governor = await safe(
+    'governor',
+    async (): Promise<SocialGovernorView | null> => {
+      if (budget.ledger === 'unavailable') return null
+      const g = await getSocialBoost(now, budget)
+      return {
+        boost: g.boost,
+        stage: g.stage,
+        reason: g.reason,
+        setting: g.setting,
+        targetUsd: g.targetUsd,
+        lineUsd: g.lineUsd,
+        stage2LineUsd: g.stage2LineUsd,
+        kindHeadroom: g.kindHeadroom,
+      }
+    },
+    null
+  )
+  const seriesToday = await safe(
+    'series',
+    () => (socialSeriesEnabled() ? activeSeries(dayKey) : null),
+    null
+  )
+
   const counted = countDraftStatus(drafts)
+  const starved = draftRunsDoneFor(dayKey, now)
+    ? starvedPlatforms(counted.drafts.byPlatform, counted.drafts.total)
+    : []
   const threadsLimit = platformDailyLimit('threads')
   const igLimit = platformDailyLimit('instagram')
   const [threadsForfeited, igForfeited] = await Promise.all([
@@ -196,7 +275,7 @@ export async function buildSocialStatus(now: Date = new Date()): Promise<SocialS
       carouselsPerDay: await safe('visuals.carousels', () => carouselsPerDay(), 0),
       kineticReelsPerDay: await safe('visuals.reels', () => kineticReelsPerDay(), 0),
     },
-    drafts: counted.drafts,
+    drafts: { ...counted.drafts, ...(starved.length > 0 ? { starved } : {}) },
     playbook: {
       enabled: learningEnabled(),
       generatedAt: playbook?.generatedAt ?? null,
@@ -216,5 +295,7 @@ export async function buildSocialStatus(now: Date = new Date()): Promise<SocialS
     },
     pause,
     direction,
+    governor,
+    seriesToday,
   }
 }

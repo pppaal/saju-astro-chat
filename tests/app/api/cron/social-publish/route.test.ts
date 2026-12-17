@@ -273,7 +273,17 @@ describe('/api/cron/social-publish', () => {
     process.env.IG_USER_ID = '1784'
     process.env.IG_ACCESS_TOKEN = 'tok'
     vi.mocked(configuredPlatforms).mockReturnValue(['instagram'])
-    h.drafts = [{ ...mk('reel'), videoUrl: 'https://blob/r.mp4' }, mk('plain1'), mk('plain2')]
+    // 서로 다른 카피 — 같은 캡션이면 반복 방지(repeatGuard)가 두 번째를 막는다.
+    const withCopy = (d: SocialPostDraft, hook: string, caption: string): SocialPostDraft => ({
+      ...d,
+      hook,
+      variants: d.variants.map((v) => ({ ...v, caption })),
+    })
+    h.drafts = [
+      { ...mk('reel'), videoUrl: 'https://blob/r.mp4' },
+      withCopy(mk('plain1'), 'Wood day energy', 'Quiet mornings suit planning and slow starts.'),
+      withCopy(mk('plain2'), 'The Star card', 'Hope returns after a long night of rain.'),
+    ]
     vi.mocked(publishAndRecord).mockImplementation(async (draft, platforms) => {
       const platform = platforms![0] as 'threads' | 'instagram'
       h.order.push(`${platform}:${draft.id}`)

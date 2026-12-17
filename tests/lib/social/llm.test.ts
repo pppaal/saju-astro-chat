@@ -124,6 +124,7 @@ describe('SOCIAL_FEATURE / estimate', () => {
     expect(SOCIAL_FEATURE).toEqual({
       draft: 'social.draft',
       judge: 'social.judge',
+      safety: 'social.safety',
       reply: 'social.reply',
       learn: 'social.learn',
       visual: 'social.visual',

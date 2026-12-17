@@ -20,9 +20,10 @@
  *   off  ← SOCIAL_LLM=off · 예산 0 · API 키 없음 · Redis 장부 불가 · 월 100% 도달 · 오늘 ≥ 3×pace
  *   lean ← 월 ≥ 85% · 오늘 ≥ 2×pace
  *   full ← 그 외
- * pace = 예산 / 그 달 일수 ($200, 31일 ⇒ $6.45/일). lean 은 draft·reply·agent 만 허용
- * (심사·비주얼·학습 없음). 남는 예산은 여유분이지 목표가 아니다 — 소진하려고 호출을
- * 늘리지 않는다.
+ * pace = 예산 / 그 달 일수 ($200, 31일 ⇒ $6.45/일). lean 은 draft·safety·reply·agent 만 허용
+ * (심사·비주얼·학습 없음 — safety 는 심사 없이 뽑힌 초안의 짧은 안전 검사, draftJudge).
+ * 남는 예산은 오너 결정(2026-12)으로 Threads·IG 성장에 더 쓴다 — 다만 아래 부스트 조절기가
+ * 월 지출을 ~$155 (≤ $160) 근처에 묶어 lean 선 아래에 둔다.
  *
  * 어드민 에이전트(kind agent)는 같은 월 예산 안에서 자체 상한이 더 있다:
  *   일 상한 (UTC 일) — full SOCIAL_AGENT_DAILY_USD (기본 $5) · lean SOCIAL_AGENT_LEAN_DAILY_USD
@@ -31,6 +32,34 @@
  * 때다. lean 일 상한 $2 가 남은 15% 를 에이전트가 먹지 못하게 묶는다.
  * 에이전트 예약 순서: 월 합계 → 일 agent(일 상한 검사) → 월 agent(월 상한 검사) → 일 합계.
  * 상한을 넘으면 더한 것을 전부 되돌리고 거절한다. INCRBY 실패(null) = 장부 불가(fail closed).
+ *
+ * kind 별 월 상한 (agent 외): draft $115 · judge $45 · safety $10 · visual $12 · reply $30 · learn $5.
+ * SOCIAL_KIND_CAP_{DRAFT,JUDGE,SAFETY,VISUAL,REPLY,LEARN}_USD 로 **낮출 수만** 있다. 예약 순서는
+ * 월 합계(예산 검사) → 월 kind(상한 검사) → 일 합계. kind 상한을 넘으면 더한 것을 되돌리고
+ * 'kind_cap' 으로 거절한다. 한 종류(예: 댓글 폭주)가 월 예산을 혼자 먹지 못하게 한다.
+ *
+ * 부스트 조절기 (getSocialBoost) — 남는 예산을 성장 쪽에 쓰되 lean 선($170)에 닿지 않게:
+ *   stage 0 (boost)  full 모드 && 오늘 전까지 월 지출 ≤ T×(d−1)/D + $3
+ *                    && 오늘 에이전트 지출 ≤ 0.5×pace && 오늘 합계 + $6 ≤ 2×pace
+ *                    → 4번째 'deep' 후보(high), 심사 high, 답글 medium, 목요일 학습.
+ *                    ($6 = 부스트 초안 실행 하나가 동시에 잡는 최악 예약(슬롯 4 × (후보 3 + deep))
+ *                    — 예약도 일 합계에 먼저 더해지므로, 오늘 합계가 2×pace lean 선에서 $6 이상
+ *                    떨어져 있을 때만 부스트한다. $200·31일 ⇒ 오늘 ≤ $6.90: 보통 부스트 하루는
+ *                    초안 실행 5번 내내 이 선 아래라 크론 자신의 지출로는 꺼지지 않고, 에이전트를
+ *                    많이 쓴 날·2x 생각 날의 늦은 실행만 보통으로 내려간다.)
+ *   stage 1 (보통)   그 외 → 후보 3, 심사 medium, 답글 low, 학습 주 1회.
+ *   stage 2 (절약)   오늘 전까지 월 지출 > 0.825×예산×(d−1)/D ($200 ⇒ $165 선) → 정규 슬롯 후보 2.
+ * T = SOCIAL_BOOST_TARGET_USD (기본 155, ≤ 160, ≤ 0.8×예산). SOCIAL_BOOST = auto(기본)|off|on.
+ * on 은 선·아침 조건을 무시하지만 모드·상한·stage 2 는 그대로 따른다. lean/off 모드는 부스트 없음.
+ *
+ * kind 상한 여유 (socialKindHeadroom — draft·judge·reply, 조절기가 월 합계와 함께 본다):
+ *   ok     그 kind 지출 ≤ 상한 × d/D (상한까지 직선 페이스 아래)
+ *   tight  그 위 → 부스트 없음 ('kind_pace') + 정규 슬롯 후보 2 (stage 2 와 같은 절약; 답글은
+ *          그 kind 만 low effort 로)
+ *   low    남은 상한 < 바닥분 (draft = 남은 날 × $1.8 = 하루 후보 1개짜리 초안 + 에이전트 추가
+ *          초안 분량, judge = $2 = 하루치 심사) → 초안은 후보 1 · 심사 없음. 무거운 달에도 kind
+ *          상한이 월 합계 $200 전에 게시를 멈추지 않고, 심사 상한에 막힌 슬롯이 후보 3~4개를
+ *          헛쓰지 않게.
  *
  * Redis 장부를 읽거나 쓸 수 없으면 **fail closed (off)**. 인스턴스 메모리 장부로 강등하면
  * 콜드 스타트마다 $0 에서 다시 시작해 월 상한이 사라지고, 장애 동안의 지출이 월 합계에
@@ -44,12 +73,13 @@ import { cacheIncrBy, cacheMGetNumbersStrict, cacheSetNx } from '@/lib/cache/red
 import { isClaudeAvailable } from '@/lib/llm/claude'
 import { logger } from '@/lib/logger'
 
-export type SocialSpendKind = 'draft' | 'judge' | 'reply' | 'learn' | 'visual' | 'agent'
+export type SocialSpendKind = 'draft' | 'judge' | 'safety' | 'reply' | 'learn' | 'visual' | 'agent'
 export type SocialBudgetMode = 'full' | 'lean' | 'off'
 
 export const SOCIAL_SPEND_KINDS: readonly SocialSpendKind[] = [
   'draft',
   'judge',
+  'safety',
   'reply',
   'learn',
   'visual',
@@ -78,6 +108,8 @@ export interface SocialBudget {
   reason: string
   /** 어드민 에이전트의 자체 상한 (같은 월 예산 안). */
   agent: SocialAgentBudget
+  /** kind 별 월 상한 (USD). agent = SOCIAL_AGENT_MONTHLY_USD. (getSocialBudget 은 항상 채운다.) */
+  kindCaps?: Record<SocialSpendKind, number>
 }
 
 export type SocialAgentBlockReason = 'ok' | 'mode_off' | 'daily_cap' | 'monthly_cap' | 'cap_zero'
@@ -99,6 +131,7 @@ export type SocialReserveDenial =
   | 'invalid'
   | 'mode'
   | 'budget'
+  | 'kind_cap'
   | 'agent_day_cap'
   | 'agent_month_cap'
   | 'ledger'
@@ -144,10 +177,16 @@ export function socialBudgetUsd(): number {
   return Math.min(SOCIAL_BUDGET_CAP_USD, Math.max(0, n))
 }
 
-/** full → 전부, lean → draft·reply·agent 만, off → 없음. */
+/**
+ * full → 전부, lean → draft·safety·reply·agent 만, off → 없음. safety(심사가 돌지 않은 초안의
+ * 안전 검사 1회)는 lean 에서도 허용한다 — lean 은 후보 1개·심사 없음이라 모든 초안이 이 검사를
+ * 지나야 게시되고, 막으면 lean 인 날엔 아무것도 나가지 않는다.
+ */
 export function kindAllowedInMode(mode: SocialBudgetMode, kind: SocialSpendKind): boolean {
   if (mode === 'full') return true
-  if (mode === 'lean') return kind === 'draft' || kind === 'reply' || kind === 'agent'
+  if (mode === 'lean') {
+    return kind === 'draft' || kind === 'safety' || kind === 'reply' || kind === 'agent'
+  }
   return false
 }
 
@@ -173,6 +212,208 @@ export function socialAgentDailyCapUsd(mode: SocialBudgetMode): number {
 /** 에이전트 월 상한 — SOCIAL_AGENT_MONTHLY_USD (기본 50, [0, 200]). 0 = 에이전트 꺼짐. */
 export function socialAgentMonthlyCapUsd(): number {
   return usdEnv('SOCIAL_AGENT_MONTHLY_USD', 50, SOCIAL_BUDGET_CAP_USD)
+}
+
+/**
+ * kind 별 월 상한 기본값 (USD). env 는 이 값보다 낮게만 설정된다. agent 는 별도 env.
+ * safety $10 — 짧은 검사 1회(low effort, 실제 ≈ $0.01~0.02): 심사 없이 뽑힌 초안마다, 캐러셀·
+ * 키네틱 릴스 한 세트마다, 에이전트 edit_draft 마다. 보통 달은 비주얼·수정만이라 ≈ $2.5. 한 달
+ * 내내 lean(하루 13 슬롯 + 에이전트 추가 6 = 19회)에 에이전트 수정이 많으면 ≈ $10 에 닿는다
+ * (시뮬레이션: GROWTH_MONTH "Veto rate"). 상한에 닿으면 검사가 거절되고 초안은 게시되지 않는다
+ * (fail closed — 그 실행은 후보 구매를 멈추고, 템플릿 폴백이 켜져 있으면 각도 A 슬롯은 템플릿,
+ * generateDrafts). 비주얼은 건너뛰고(이미지 발행), 에이전트 수정은 safety_unavailable 로 거절된다.
+ */
+export const SOCIAL_KIND_CAP_DEFAULTS_USD: Readonly<
+  Record<Exclude<SocialSpendKind, 'agent'>, number>
+> = { draft: 115, judge: 45, safety: 10, visual: 12, reply: 30, learn: 5 }
+
+const KIND_CAP_ENV: Readonly<Record<Exclude<SocialSpendKind, 'agent'>, string>> = {
+  draft: 'SOCIAL_KIND_CAP_DRAFT_USD',
+  judge: 'SOCIAL_KIND_CAP_JUDGE_USD',
+  safety: 'SOCIAL_KIND_CAP_SAFETY_USD',
+  visual: 'SOCIAL_KIND_CAP_VISUAL_USD',
+  reply: 'SOCIAL_KIND_CAP_REPLY_USD',
+  learn: 'SOCIAL_KIND_CAP_LEARN_USD',
+}
+
+/** kind 의 월 상한 (USD). SOCIAL_KIND_CAP_*_USD 는 [0, 기본값] 으로 clamp — 낮출 수만 있다. */
+export function socialKindCapUsd(kind: SocialSpendKind): number {
+  if (kind === 'agent') return socialAgentMonthlyCapUsd()
+  const fallback = SOCIAL_KIND_CAP_DEFAULTS_USD[kind]
+  return usdEnv(KIND_CAP_ENV[kind], fallback, fallback)
+}
+
+function kindCapsUsd(): Record<SocialSpendKind, number> {
+  const caps = emptyByKind()
+  for (const k of SOCIAL_SPEND_KINDS) caps[k] = socialKindCapUsd(k)
+  return caps
+}
+
+// ── kind headroom ──────────────────────────────────────────────────────────
+
+/** kind 월 상한까지의 여유 — 'ok' · 'tight'(직선 페이스 위: 부스트 없음) · 'low'(바닥분만 남음). */
+export type SocialKindHeadroom = 'ok' | 'tight' | 'low'
+/** 조절기가 여유를 보는 kind. */
+export type SocialHeadroomKind = 'draft' | 'judge' | 'reply'
+
+/**
+ * 'low' 바닥분 (USD) = flat + perDay × 남은 날(오늘 포함).
+ *   draft — 하루 13 슬롯 + 에이전트 추가 초안 6 × 후보 1개 (≈ $0.077 2x 생각 실제비용) ≈ $1.5
+ *           + 예약 여유 ⇒ $1.8/일: low 가 되면 후보 1·심사 없음으로 내려 남은 날에도 매일 초안이
+ *           나온다 (시뮬레이션: 예산 $300·무거운 달에도 매일 13 슬롯).
+ *   judge — 하루치 심사 (13 × high ≈ $1.8) 를 덮는 $2: low 면 심사를 멈춘다(후보도 1).
+ *   reply — $1: low 면 low effort 그대로 (상한에 닿으면 답글이 멈춘다 — 게시는 계속).
+ */
+export const SOCIAL_KIND_LOW_FLOOR: Readonly<
+  Record<SocialHeadroomKind, { flatUsd: number; perDayUsd: number }>
+> = {
+  draft: { flatUsd: 0, perDayUsd: 1.8 },
+  judge: { flatUsd: 2, perDayUsd: 0 },
+  reply: { flatUsd: 1, perDayUsd: 0 },
+}
+
+/**
+ * kind 하나의 상한 여유 (순수). spentUsd = 이번 달 그 kind 지출(열린 예약 포함), capUsd = 상한.
+ * low 를 먼저 본다 — 바닥분 아래면 페이스와 무관하게 low.
+ */
+export function socialKindHeadroom(
+  kind: SocialHeadroomKind,
+  spentUsd: number,
+  capUsd: number,
+  now: Date = new Date()
+): SocialKindHeadroom {
+  const D = daysInUtcMonth(now)
+  const d = now.getUTCDate()
+  const floor = SOCIAL_KIND_LOW_FLOOR[kind]
+  const remaining = capUsd - Math.max(0, spentUsd)
+  if (remaining < floor.flatUsd + floor.perDayUsd * (D - d + 1)) return 'low'
+  if (Math.max(0, spentUsd) > (capUsd * d) / D) return 'tight'
+  return 'ok'
+}
+
+/** 예산 스냅샷의 draft·judge·reply 여유. */
+export function socialKindHeadrooms(
+  budget: Pick<SocialBudget, 'byKind' | 'kindCaps'>,
+  now: Date = new Date()
+): Record<SocialHeadroomKind, SocialKindHeadroom> {
+  const caps = budget.kindCaps ?? kindCapsUsd()
+  const kinds: SocialHeadroomKind[] = ['draft', 'judge', 'reply']
+  const out = {} as Record<SocialHeadroomKind, SocialKindHeadroom>
+  for (const k of kinds) out[k] = socialKindHeadroom(k, budget.byKind?.[k] ?? 0, caps[k], now)
+  return out
+}
+
+// ── boost governor ─────────────────────────────────────────────────────────
+
+export type SocialBoostSetting = 'auto' | 'on' | 'off'
+/** 0 = boost · 1 = 보통 (오늘의 기존 설정) · 2 = 절약 (정규 슬롯 후보 2) */
+export type SocialBoostStage = 0 | 1 | 2
+
+export interface SocialBoost {
+  boost: boolean
+  stage: SocialBoostStage
+  /** 'boost' | 'forced_on' | 'setting_off' | 'mode_lean' | 'mode_off' | 'over_line' |
+   *  'busy_today' | 'over_stage2_line' | 'kind_pace' */
+  reason: string
+  /** draft·judge·reply 월 상한 여유 (socialKindHeadroom). */
+  kindHeadroom: Record<SocialHeadroomKind, SocialKindHeadroom>
+  setting: SocialBoostSetting
+  /** 월 목표 T (USD) */
+  targetUsd: number
+  /** 오늘 부스트 가능한 '오늘 전까지 월 지출' 상한 = T×(d−1)/D + $3 */
+  lineUsd: number
+  /** stage 2 선 = 0.825×예산×(d−1)/D */
+  stage2LineUsd: number
+  /** 오늘 전까지 (UTC) 월 지출 */
+  monthBeforeTodayUsd: number
+  todayUsd: number
+}
+
+const BOOST_TARGET_DEFAULT_USD = 155
+const BOOST_TARGET_MAX_USD = 160
+/** 목표는 예산의 80% 를 넘지 못한다 — lean (85%) 아래에 머문다. */
+const BOOST_TARGET_MAX_RATIO = 0.8
+const BOOST_LINE_SLACK_USD = 3
+/** 오늘 어드민 에이전트가 pace 의 이 비율을 넘게 썼으면 부스트 없음 (오너가 바쁜 날). */
+const BOOST_AGENT_TODAY_PACE_RATIO = 0.5
+/**
+ * 부스트 초안 실행 하나가 동시에 잡는 최악 예약 (USD): 슬롯 4 × (보통 후보 3 × ~$0.32 + deep
+ * ~$0.50). 오늘 합계 + 이 값이 일 lean 선(2×pace)을 넘으면 부스트 없음 — 예약 급증이 실행
+ * 도중에 lean 을 일으키지 않게.
+ */
+export const BOOST_RUN_RESERVATION_USD = 6
+/** $200 예산에서 $165 — 이 선을 넘으면 stage 2 (정규 슬롯 후보 3 → 2). */
+const STAGE2_BUDGET_RATIO = 0.825
+
+/** SOCIAL_BOOST — auto (기본) | on | off. 모르는 값 = auto. */
+export function socialBoostSetting(): SocialBoostSetting {
+  const v = (process.env.SOCIAL_BOOST ?? '').trim().toLowerCase()
+  if (v === 'off' || v === 'false' || v === '0') return 'off'
+  if (v === 'on' || v === 'true' || v === '1') return 'on'
+  return 'auto'
+}
+
+/** SOCIAL_BOOST_TARGET_USD — 기본 155, [0, min(160, 0.8×예산)] 으로 clamp. */
+export function socialBoostTargetUsd(budgetUsd: number = socialBudgetUsd()): number {
+  const max = Math.min(BOOST_TARGET_MAX_USD, BOOST_TARGET_MAX_RATIO * Math.max(0, budgetUsd))
+  return usdEnv('SOCIAL_BOOST_TARGET_USD', Math.min(BOOST_TARGET_DEFAULT_USD, max), max)
+}
+
+/**
+ * 부스트 판정 (순수 — 예산 스냅샷과 now 만 본다). 지출을 만들지 않는다.
+ * stage 2 는 SOCIAL_BOOST 설정과 무관하게 먼저 본다 (비용 안전 규칙).
+ */
+export function evaluateSocialBoost(budget: SocialBudget, now: Date = new Date()): SocialBoost {
+  const setting = socialBoostSetting()
+  const targetUsd = socialBoostTargetUsd(budget.budgetUsd)
+  const d = now.getUTCDate()
+  const D = daysInUtcMonth(now)
+  const elapsed = (d - 1) / D
+  const lineUsd = targetUsd * elapsed + BOOST_LINE_SLACK_USD
+  const stage2LineUsd = STAGE2_BUDGET_RATIO * budget.budgetUsd * elapsed
+  const todayUsd = Math.max(0, budget.todaySpentUsd)
+  const monthBeforeTodayUsd = Math.max(0, budget.spentUsd - todayUsd)
+  const kindHeadroom = socialKindHeadrooms(budget, now)
+  const base = {
+    setting,
+    targetUsd,
+    lineUsd,
+    stage2LineUsd,
+    monthBeforeTodayUsd,
+    todayUsd,
+    kindHeadroom,
+  }
+  const standard = (reason: string, stage: SocialBoostStage = 1): SocialBoost => ({
+    ...base,
+    boost: false,
+    stage,
+    reason,
+  })
+  if (budget.mode === 'off') return standard('mode_off')
+  if (budget.mode === 'lean') return standard('mode_lean')
+  if (monthBeforeTodayUsd > stage2LineUsd) return standard('over_stage2_line', 2)
+  if (setting === 'off') return standard('setting_off')
+  // kind 상한 페이스 — 초안·심사가 상한까지의 직선 페이스 위면 부스트(더 많이·더 깊이)를 켜지
+  // 않는다. on 도 상한은 따른다.
+  if (kindHeadroom.draft !== 'ok' || kindHeadroom.judge !== 'ok') return standard('kind_pace')
+  if (setting === 'on') return { ...base, boost: true, stage: 0, reason: 'forced_on' }
+  if (monthBeforeTodayUsd > lineUsd) return standard('over_line')
+  const agentTodayUsd = Math.max(0, budget.agent?.todayUsd ?? 0)
+  if (
+    agentTodayUsd > BOOST_AGENT_TODAY_PACE_RATIO * budget.paceUsd ||
+    todayUsd + BOOST_RUN_RESERVATION_USD > LEAN_DAY_PACE_MULTIPLE * budget.paceUsd
+  ) {
+    return standard('busy_today')
+  }
+  return { ...base, boost: true, stage: 0, reason: 'boost' }
+}
+
+/** 지금의 부스트 상태. budget 을 이미 읽었으면 넘겨서 Redis 읽기를 아낀다. */
+export async function getSocialBoost(
+  now: Date = new Date(),
+  budget?: SocialBudget
+): Promise<SocialBoost> {
+  return evaluateSocialBoost(budget ?? (await getSocialBudget(now)), now)
 }
 
 // ── keys (UTC) ─────────────────────────────────────────────────────────────
@@ -214,7 +455,7 @@ function reservedMicro(estimateUsd: number): number {
 // ── per-instance state ─────────────────────────────────────────────────────
 
 function emptyByKind(): Record<SocialSpendKind, number> {
-  return { draft: 0, judge: 0, reply: 0, learn: 0, visual: 0, agent: 0 }
+  return { draft: 0, judge: 0, safety: 0, reply: 0, learn: 0, visual: 0, agent: 0 }
 }
 
 let redisDownUntilMs = 0
@@ -369,6 +610,7 @@ export async function getSocialBudget(now: Date = new Date()): Promise<SocialBud
     ledger: snap.ledger,
     reason,
     agent: evaluateAgent(mode, snap),
+    kindCaps: kindCapsUsd(),
   }
 }
 
@@ -389,8 +631,8 @@ export async function reserveSocialSpend(
 }
 
 /**
- * reserveSocialSpend + 거절 사유. agent 가 아닌 kind 는 기존 순서 그대로
- * (월 합계 INCRBY → 예산 검사 → kind·일 합계). agent 는 월 합계 → 일 agent(일 상한) →
+ * reserveSocialSpend + 거절 사유. agent 가 아닌 kind 는
+ * 월 합계 INCRBY → 예산 검사 → 월 kind INCRBY → kind 상한 검사 → 일 합계. agent 는 월 합계 → 일 agent(일 상한) →
  * 월 agent(월 상한) → 일 합계 순서로, 상한을 넘으면 더한 것을 모두 되돌리고 거절한다.
  * INCRBY 가 null 이면 'ledger' (더한 것은 되돌리고, fail closed).
  */
@@ -450,12 +692,30 @@ export async function reserveSocialSpendDetailed(
     return reserveAgentRest(est, estimateUsd, month, day, agentCaps)
   }
 
-  const [k, d] = await Promise.all([
-    cacheIncrBy(kindKey(month, kind), est, MONTH_TTL_SECONDS),
-    cacheIncrBy(dayKey(day), est, DAY_TTL_SECONDS),
-  ])
-  if (k === null || d === null) {
-    logger.warn('[social/spend] partial ledger write (kind/day counters)', { kind })
+  // kind 월 상한: 더해 보고 넘으면 kind·합계를 되돌린다 (에이전트 월 상한과 같은 방식).
+  const kindCapMicro = Math.round(socialKindCapUsd(kind) * MICRO)
+  const k = await cacheIncrBy(kindKey(month, kind), est, MONTH_TTL_SECONDS)
+  if (k === null) {
+    // kind 장부를 모르면 상한을 지킬 수 없다 — 합계를 되돌리고 거절 (fail closed).
+    await cacheIncrBy(totalKey(month), -est, MONTH_TTL_SECONDS)
+    markRedisDown('reserve-kind')
+    return { ok: false, reason: 'ledger' }
+  }
+  if (k > kindCapMicro) {
+    await Promise.all([
+      cacheIncrBy(kindKey(month, kind), -est, MONTH_TTL_SECONDS),
+      cacheIncrBy(totalKey(month), -est, MONTH_TTL_SECONDS),
+    ])
+    logger.info('[social/spend] reservation denied: kind monthly cap', {
+      kind,
+      estimateUsd,
+      capUsd: kindCapMicro / MICRO,
+    })
+    return { ok: false, reason: 'kind_cap' }
+  }
+  const d = await cacheIncrBy(dayKey(day), est, DAY_TTL_SECONDS)
+  if (d === null) {
+    logger.warn('[social/spend] partial ledger write (day counter)', { kind })
   }
   return {
     ok: true,
