@@ -2,7 +2,10 @@
    - 무료: 만나는 횟수(view.count) · 사주의 새해(입춘)를 보는 사람 시간으로 · 첫 구간 전체(StretchCard).
    - 전체: 구간마다 두 쪽의 이유 · 달마다 표시한 날(한 문장) · 달력에 넣기(Apple/Outlook/Google) ·
      생년월일 없는 공유 카드(page.tsx 의 inside 목록과 같은 항목, 개수는 출생 정보가 있어야 알아서 뺀다).
-   - 가격: YEAR_REPORT_PRICE_CREDITS 그대로 표시 — 크레딧은 한 번 사는 팩(구독 없음). */
+   - 가격: YEAR_REPORT_PRICE_CREDITS 그대로 표시 — 크레딧은 한 번 사는 팩(구독 없음). 그 옆에 실제 돈 한 줄
+     (packCover — pricing.ts 의 그리드 팩 값, 표시만). */
+
+import { packCoverLine } from './packCover'
 
 type Lang = 'ko' | 'en'
 
@@ -17,6 +20,8 @@ export interface YearLandingCopy {
   fullTitle: string
   full: string[]
   price: string
+  /** 'Covered by the $9.99 pack (30 credits)' — pricing.ts 에서 고른 팩 값. 맞는 팩이 없으면 null. */
+  priceCover: string | null
   priceNote: string
   formTitle: string
   formSubmit: string
@@ -61,6 +66,7 @@ export function yearLandingCopy(lang: Lang, year: number, price: number): YearLa
           'A card to share, with no birth date on it',
         ],
     price: ko ? `${price}크레딧 · 한 번만` : `${price} credits, one time`,
+    priceCover: packCoverLine(lang, price),
     priceNote: ko
       ? '구독이 아니에요. 무료 미리보기를 먼저 보고 결정하세요.'
       : 'No subscription. See your free preview first, then decide.',

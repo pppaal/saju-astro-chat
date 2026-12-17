@@ -132,7 +132,8 @@ function MonthPanel({
           {L('사주 달:', 'Saju month:')}
           {m.saju.map((s) => (
             <span key={`${s.hanja}-${s.text}`}>
-              <b>{s.hanja}</b>
+              {/* 간지 한자는 KO 만 — EN 은 글(Water Tiger month)에 이미 이름이 있다. */}
+              {lang === 'ko' ? <b>{s.hanja}</b> : null}
               {s.text}
             </span>
           ))}

@@ -29,6 +29,7 @@ export default function YourCallCard({ yc, lang }: { yc: ViewYourCall; lang: Vie
       <p className={styles.stDo}>{yc.do}</p>
       <WhyFold
         summary={L('왜 "내가 정하는 때"인가요?', 'Why “your call”?')}
+        lang={lang}
         rows={[
           { label: L('사주 쪽', 'Saju side'), text: yc.whySaju, tags: yc.tagsSaju },
           { label: L('하늘 쪽', 'Sky side'), text: yc.whySky, tags: yc.tagsSky },

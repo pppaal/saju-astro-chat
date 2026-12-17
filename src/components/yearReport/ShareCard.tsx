@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ViewLang, YearCalendarView } from '@/lib/destiny/yearReport/calendarViewTypes'
 import { SHARE_H, SHARE_W, drawShareCard } from './shareCardDraw'
-import { WhyFold, cx, pick } from './ui'
+import { WhyFold, cx, pick, sealFor } from './ui'
 import styles from './yearCalendar.module.css'
 
 export function ShareCanvas({ share, lang }: { share: YearCalendarView['share']; lang: ViewLang }) {
@@ -89,9 +89,13 @@ export default function ShareCard({ view }: { view: YearCalendarView }) {
         <WhyFold
           summary={L('어디서 왔나요', 'Where this comes from')}
           rows={[{ label: L('두 쪽', 'Both sides'), text: sg.why, tags: sg.tags }]}
+          lang={lang}
         />
       </div>
-      <ShareCanvas share={view.share} lang={lang} />
+      <ShareCanvas
+        share={{ ...view.share, seal: sealFor(lang, view.share.seal, view.year) }}
+        lang={lang}
+      />
     </section>
   )
 }

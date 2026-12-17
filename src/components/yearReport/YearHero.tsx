@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react'
 import type { YearCalendarView } from '@/lib/destiny/yearReport/calendarViewTypes'
-import { pick } from './ui'
+import { pick, sealFor } from './ui'
 import styles from './yearCalendar.module.css'
 
 export function SealRow({
@@ -35,12 +35,18 @@ export default function YearHero({ view }: { view: YearCalendarView }) {
   return (
     <section className={styles.hero} aria-labelledby="yr-headline">
       <SealRow
-        seal={view.seal}
+        seal={sealFor(lang, view.seal, view.year)}
         title={L(`나의 ${view.year} 달력`, `Your ${view.year} calendar`)}
         sub={
           <>
             {L(`${view.yearName}의 해`, `${view.yearName} year`)}{' '}
-            <span className={styles.cjk}>{view.yearKo}</span> · {view.yearRangeLabel}
+            {/* 정미년 같은 한글 해 이름은 KO 만 — EN 은 'Fire Goat year' 로 충분하다. */}
+            {lang === 'ko' ? (
+              <>
+                <span className={styles.cjk}>{view.yearKo}</span>{' '}
+              </>
+            ) : null}
+            · {view.yearRangeLabel}
           </>
         }
       />

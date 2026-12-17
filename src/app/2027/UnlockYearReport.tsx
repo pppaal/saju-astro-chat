@@ -19,8 +19,9 @@ import { useLoginModal } from '@/contexts/LoginModalContext'
 import ReportMarkdown from '@/components/yearReport/ReportMarkdown'
 import { previewYearReportStream } from '@/lib/destiny/yearReport/streamPreview'
 import type { YearReportBirthBody } from '@/lib/destiny/yearReport/input'
-import { IconCheck } from '@/components/yearReport/ui'
+import { IconCheck, cx } from '@/components/yearReport/ui'
 import styles from '@/components/yearReport/yearCalendar.module.css'
+import { packCoverLine } from './packCover'
 
 type Lang = 'ko' | 'en'
 type Phase =
@@ -234,6 +235,7 @@ export default function UnlockYearReport({
   }
 
   const working = phase.k === 'working' || phase.k === 'writing'
+  const cover = packCoverLine(lang, price)
 
   return (
     <section className={styles.pay} aria-live="polite" aria-labelledby="yr-pay">
@@ -251,6 +253,12 @@ export default function UnlockYearReport({
           ? L('달력을 만드는 중…', 'Making your calendar…')
           : L(`${price}크레딧으로 열기`, `Unlock for ${price} credits`)}
       </button>
+      {/* 크레딧이 실제로 얼마인지 — pricing.ts 의 팩 값(표시만, 결제 흐름과 무관). */}
+      {cover ? (
+        <p className={cx(styles.payCover, styles.payCoverCenter)} data-testid="year-price-cover">
+          {cover}
+        </p>
+      ) : null}
       <p className={styles.fine}>
         {L(
           '한 번 결제, 구독 없음. 계정에 보관돼 언제든 다시 열 수 있어요. 끝까지 만들지 못하면 크레딧은 자동으로 돌려드려요.',

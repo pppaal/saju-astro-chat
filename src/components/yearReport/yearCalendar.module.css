@@ -1531,6 +1531,18 @@ button.c.clear:hover .n {
   margin-top: 10px;
   text-align: center;
 }
+/* 크레딧 가격 옆 실제 돈 한 줄(/2027 — 'Covered by the $9.99 pack (30 credits)'). */
+.payCover {
+  margin-top: 6px;
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 600;
+  color: var(--dark-ink);
+}
+.payCoverCenter {
+  margin-top: 12px;
+  text-align: center;
+}
 .payNote {
   margin-top: 12px;
   font-size: 15px;

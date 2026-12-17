@@ -10,7 +10,7 @@ import HowMade from './HowMade'
 import StretchCard from './StretchCard'
 import { YearCalendarProvider } from './YearCalendarContext'
 import { SealRow } from './YearHero'
-import { MiniMonth, Topbar, cx, pick } from './ui'
+import { MiniMonth, Topbar, cx, pick, sealFor } from './ui'
 import styles from './yearCalendar.module.css'
 
 export default function YearPreview({
@@ -46,15 +46,16 @@ export default function YearPreview({
           <main>
             <section className={styles.hero} aria-labelledby="yr-headline">
               <SealRow
-                seal={view.seal}
+                seal={sealFor(lang, view.seal, view.year)}
                 title={
-                  <>
-                    {L(
-                      `나의 ${view.year} · ${view.yearName}의 해`,
-                      `Your ${view.year} · ${view.yearName} year`
-                    )}{' '}
-                    <span className={styles.cjk}>{view.yearKo}</span>
-                  </>
+                  lang === 'ko' ? (
+                    <>
+                      {`나의 ${view.year} · ${view.yearName}의 해`}{' '}
+                      <span className={styles.cjk}>{view.yearKo}</span>
+                    </>
+                  ) : (
+                    `Your ${view.year} · ${view.yearName} year`
+                  )
                 }
                 sub={L('열기 전에 무료로 보기', 'A free look before you unlock')}
               />
@@ -148,9 +149,19 @@ export default function YearPreview({
                       )
                     : ''}
               </p>
+              {/* 입춘 · 설날 표기는 KO 만 한글 · 한자로 — EN 은 이 화면이 이미 쓰는 영어 이름(Ipchun · Seollal). */}
               <div className={styles.tags}>
-                <span className={styles.cjk}>입춘 立春</span>
-                {ny.seollal ? <span className={styles.cjk}>설날 {ny.seollal}</span> : null}
+                {lang === 'ko' ? (
+                  <>
+                    <span className={styles.cjk}>입춘 立春</span>
+                    {ny.seollal ? <span className={styles.cjk}>설날 {ny.seollal}</span> : null}
+                  </>
+                ) : (
+                  <>
+                    <span>Ipchun</span>
+                    {ny.seollal ? <span>Seollal {ny.seollal}</span> : null}
+                  </>
+                )}
               </div>
               {view.feb ? (
                 <div className={styles.minifeb}>
