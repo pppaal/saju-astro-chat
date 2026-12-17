@@ -260,12 +260,11 @@ describe('destiny counselor prompt (V2) — each single-source mode stands on it
     // ~ 날짜를 사주 날짜와 같은 날로 묶지 않기 — 둘 다만.
     expect(both).toContain('never as the same day as a saju date')
     expect(astro).not.toContain('saju date')
-    // 자정 직후 일주 변경 — 사주가 있을 때만, 사주 시기 앞(일간을 말했다면 바로 뒤), 쉬운 말과 12시간제
-    // (3차 r3: 빠뜨리거나 '22:56'·'day pillar'로 말했다), 음양은 늘·오행은 다를 때만.
+    // 자정 직후 일주 변경 — 사주가 있을 때만. 4차(r5): 첫 사주 시기 뒤·마지막 할 일 뒤에 두고 'day pillar'를
+    // 옮겼다 — 엔진의 쉬운 말 줄('In plain words')을 첫 답 바로 다음, 어떤 날짜보다 앞에, 제안과 함께.
     const dayTurn =
-      'if the data shows another day pillar for a birth near midnight, say so once in its own sentence, in plain words and 12-hour time, before any saju timing (right after the day master if you name it):'
-    const whole =
-      'that flips its yin or yang, and its element only if the two stems\' elements differ, so the whole reading, timing included, could shift; with no hour pillar, "nothing clashes" means only the three pillars you can see.'
+      'if the data has an "In plain words" day-turn note, put it in its own sentence right after your opening answer, before any date, in its plain words, and make that offer there instead;'
+    const whole = 'with no hour pillar, "nothing clashes" means only the three pillars you can see.'
     for (const p of [both, saju]) {
       expect(p).toContain(dayTurn)
       expect(p).toContain(whole)
@@ -292,13 +291,11 @@ describe('destiny counselor prompt (V2) — each single-source mode stands on it
     for (const s of [BOTH, SAJU]) {
       const ko = buildDestinyCounselorPrompt('ko', s)
       expect(ko).toContain(
-        '사주 시기를 말하기 전에 따로 한 문장으로 한 번, 쉬운 말과 오전·오후를 붙인 시각으로 알려요(일간을 말했다면 바로 그 뒤에)'
+        "데이터에 일주가 바뀌는 '쉬운 말' 줄이 있으면 첫 답 바로 다음, 어떤 날짜보다 앞에 따로 한 문장으로 그 말을 옮기고 출생 시각 제안도 거기서 해요."
       )
-      expect(ko).toContain(
-        "시기까지 풀이 전체가 달라질 수 있어요. 시주가 없으면 '충이 없다'는 보이는 세 기둥에서만이에요."
-      )
+      expect(ko).toContain("시주가 없으면 '충이 없다'는 보이는 세 기둥에서만이에요.")
     }
-    expect(buildDestinyCounselorPrompt('ko', ASTRO)).not.toContain('일간을 말했다면')
+    expect(buildDestinyCounselorPrompt('ko', ASTRO)).not.toContain('일주가 바뀌는')
   })
 })
 

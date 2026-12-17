@@ -57,7 +57,9 @@ const withoutViewer = (daily: string) =>
         !l.startsWith('# Today:') &&
         !l.startsWith('## DAILY (') &&
         !l.startsWith('2026-12-06 Sun ') &&
-        !l.startsWith("today's sky (")
+        !l.startsWith("today's sky (") &&
+        // the glance's next-days line follows the DAILY rows from the viewer's date
+        !l.startsWith('next ')
     )
     .map((l) => l.replace(/^(\d{4}-\d{2}-\d{2} \w{3}) \((?:today|tomorrow)\) /, '$1 '))
     // a DAILY verdict's reasons ride on the viewer's today/tomorrow rows, like the tags (chat10)

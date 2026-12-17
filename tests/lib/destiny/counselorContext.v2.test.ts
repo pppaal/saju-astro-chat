@@ -54,7 +54,16 @@ describe('LEGEND names what the data carries, with no sample cycles', () => {
       "- [supportive/mixed/pressing/steady: reasons] = the engine's verdict on that ten-year cycle, year, month or day"
     )
     expect(legend).toContain(
-      '## AT A GLANCE regroups the same verdicts: years, runs of months, hard stretches (a hard time eases where its stretch ends, not where one month or signal lets up), each part of life, partner signs.'
+      '## AT A GLANCE regroups the same verdicts: years, runs of months, hard stretches (a hard time eases where its stretch ends, not where one month or signal lets up), each part of life (warmth in a pressing month is still a pressing month; no help = no month helps it), partner signs, the next 14 days.'
+    )
+    // 'sky' (the slow planets per part of life) only when astrology is in the data
+    expect(legend).not.toContain('sky =')
+    const both = legendOf((await buildDestinyContext(A, DEC7, 'en')).stable, '## LEGEND')
+    expect(both).toContain(
+      "no help = no month helps it; sky = the slow planets' heavy runs on it, to set beside the saju)"
+    )
+    expect(both).toContain(
+      "- heavy runs: a slow planet's weight starts where its run starts and lifts where it ends, not where one contact peaks or leaves orb; the date after a point is when that contact is first exact (its peak)."
     )
     // 범례가 부르는 라벨은 데이터에 그대로 있다.
     for (const label of ['## TIMING', '\ndaeun: ', '## MONTHS AHEAD', '## AT A GLANCE'])
@@ -76,7 +85,7 @@ describe('LEGEND names what the data carries, with no sample cycles', () => {
       '- [순함/섞임/버거움/잔잔함: 이유] = 그 대운·해·달·날이 원국과 맺는 관계로 엔진이 내린 판정'
     )
     expect(legend).toContain(
-      '## 한눈에는 같은 판정을 해·달 구간·힘든 구간(힘든 때는 그 구간이 끝날 때 풀린다 — 한 달이나 신호 하나가 물러나는 날이 아니다)·삶의 영역·배우자 별로 다시 묶은 것.'
+      '## 한눈에는 같은 판정을 해·달 구간·힘든 구간(힘든 때는 그 구간이 끝날 때 풀린다 — 한 달이나 신호 하나가 물러나는 날이 아니다)·삶의 영역(버거운 달의 온기도 버거운 달이다; 도움 없음 = 그 영역을 돕는 달이 없음)·배우자 별·앞으로 14일로 다시 묶은 것.'
     )
     for (const label of ['## 타이밍', '\n대운: ', '## 향후 월운', '## 한눈에'])
       expect(daily).toContain(label)
@@ -209,11 +218,35 @@ describe('third blind round: the engine writes the ends and the decade verdict',
     expect(daily).toContain(
       '## AT A GLANCE (the verdicts above, regrouped by the engine; A~B = from A through B)'
     )
-    expect(daily).toMatch(/^year by year: 2027 mixed 2027-02-04~2028-02-03$/m)
+    // 4차(r5): the year's reasons ride on it ('steady year' was dropped for 'yes, this year')
+    expect(daily).toMatch(
+      /^year by year: 2027 mixed 2027-02-04~2028-02-03 \(a jolt in ideas and making; warmth in home and family\)$/m
+    )
     expect(daily).toMatch(/^month by month: pressing 2026-12-07~2027-05-05 \(now\) · /m)
     expect(daily).toMatch(
       /^hard stretches \(pressing months, one easier month between joined\): 2026-12-07~2027-05-05 \(now\)/m
     )
     expect(daily).toMatch(/^partner signs: ten-year cycle 丁丑 \(now\), year 2027, /m)
+  })
+
+  // 4차 블라인드(chat10 r5): 버거운 달의 온기를 '따뜻한 창'으로, 돕는 달이 없는 영역의 구간을 권하고, 사주
+  // 달과 하늘을 섞어 '두 체계가 같다', 까칠한 날 목록에서 일주 충 날 누락 — 엔진이 적는다.
+  it('fourth blind round: pressing-month tails, no-help spans, sky per part of life (both only), next 14 days', async () => {
+    const saju = (await buildDestinyContext(A, DEC17, 'en', undefined, SAJU_ONLY)).daily
+    const both = (await buildDestinyContext(A, DEC17, 'en')).daily
+    const line = (t: string, head: string) =>
+      t.split('\n').find((l) => l.startsWith(`${head}: `)) ?? ''
+    expect(line(saju, 'love and people')).toMatch(/ \(light; pressing month\)/)
+    expect(line(saju, 'work')).toMatch(/ · no help 2026-12-07~2027-06-05, /)
+    expect(saju).not.toMatch(/ · sky /)
+    // both: the slow planets' heavy runs on that part of life ride on the same line (this suite's
+    // ephemeris is the test stub, so only the shape is checked here; the real one is in the captures)
+    for (const head of ['love and people', 'work'])
+      expect(line(both, head)).toMatch(
+        / · sky (Saturn|Uranus|Neptune|Pluto) (now|\d{4}-\d{2}-\d{2})~(past )?\d{4}-\d{2}-\d{2} \([^)]+\)(, |$)/
+      )
+    expect(line(saju, 'next 14 days')).toMatch(
+      /^next 14 days: supportive 2026-12-\d{2}.* · pressing 2026-12-\d{2}/
+    )
   })
 })

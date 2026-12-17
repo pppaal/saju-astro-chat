@@ -95,11 +95,52 @@ describe('formatTodaySkyLine', () => {
       ],
       inOrbTo: '2028-03-31',
     })
+    // 4차(r5, KO): 상승점과 마주 선 행성은 짝의 자리 '위' — 쉬운 이름을 같은 줄에.
     expect(formatTodaySkyLine({ ...base, rows: [pluto], locale: 'en' })).toMatch(
-      /: Pluto\(t\) \[opposition\] ASC 1\.5° applying, exact 2027-02-05, 2027-08-19, 2027-12-13, leaves orb 2028-03-31$/
+      /: Pluto\(t\) \[opposition\] ASC 1\.5° applying, exact 2027-02-05, 2027-08-19, 2027-12-13, leaves orb 2028-03-31, on the partnership point$/
     )
     expect(formatTodaySkyLine({ ...base, rows: [pluto], locale: 'ko' })).toMatch(
-      /접근, 정확 2027-02-05, 2027-08-19, 2027-12-13, 2028-03-31 오브 이탈$/
+      /접근, 정확 2027-02-05, 2027-08-19, 2027-12-13, 2028-03-31 오브 이탈, 짝의 자리 위$/
+    )
+  })
+
+  // 4차 블라인드(chat10 r5): 해왕성-수성 오브 이탈(2/15)을 '안개가 걷히는 날'로 — 해왕성의 무거운 구간은
+  // 목성으로 이어져 창 끝까지 간다. 구간이 이 접촉보다 3주 넘게 길 때만 그 끝을 붙인다.
+  it('adds the body’s heavy run when it outlasts the contact', () => {
+    const nep = row({
+      transit: 'Neptune',
+      natal: 'Mercury',
+      type: 'conjunction',
+      orb: 1.9,
+      applying: false,
+      inOrbTo: '2027-02-15',
+    })
+    // targets come in the run's own locale (heavyRunsOf labels them)
+    const run = (endMs: number, open: boolean, targets = ['Mercury', 'Jupiter']) => ({
+      body: 'Neptune',
+      startMs: Date.parse('2026-12-17T00:00:00Z'),
+      endMs,
+      startsIn: true,
+      open,
+      targets,
+    })
+    const at = { timeZone: 'Asia/Seoul', lastDay: '2027-12-16' }
+    const open = [run(Date.parse('2027-12-17T00:00:00Z'), true)]
+    expect(formatTodaySkyLine({ ...base, rows: [nep], locale: 'en', runs: open, ...at })).toMatch(
+      /leaves orb 2027-02-15 · Neptune's heavy run \(Mercury, Jupiter\) lasts past 2027-12-16$/
+    )
+    const openKo = [run(Date.parse('2027-12-17T00:00:00Z'), true, ['수성', '목성'])]
+    expect(formatTodaySkyLine({ ...base, rows: [nep], locale: 'ko', runs: openKo, ...at })).toMatch(
+      /2027-02-15 오브 이탈 · 해왕성의 무거운 구간\(수성, 목성\)은 2027-12-16 이후까지 이어짐$/
+    )
+    const closed = [run(Date.parse('2027-04-05T00:00:00Z'), false)]
+    expect(formatTodaySkyLine({ ...base, rows: [nep], locale: 'en', runs: closed, ...at })).toMatch(
+      /lasts through 2027-04-05$/
+    )
+    // within three weeks of the contact's own end: nothing to add
+    const short = [run(Date.parse('2027-02-20T00:00:00Z'), false)]
+    expect(formatTodaySkyLine({ ...base, rows: [nep], locale: 'en', runs: short, ...at })).toMatch(
+      /leaves orb 2027-02-15$/
     )
   })
 })

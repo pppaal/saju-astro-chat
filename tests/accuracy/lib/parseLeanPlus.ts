@@ -27,11 +27,13 @@
  *     (src/lib/destiny/monthJudgment.ts); `verdictOf` reads it, `stripVerdict` drops it so the
  *     relation tokens parse as before.
  *   ## AT A GLANCE (…)            the same verdicts regrouped by the engine, every date an inclusive
- *     range `A~B` of full dates: `year by year: 2027 mixed <d>~<d>`,
+ *     range `A~B` of full dates: `year by year: 2027 mixed <d>~<d> (now; <reasons>)`,
  *     `month by month: pressing <d>~<d> (now) · mixed <d>~<d> · …`, `hard stretches (…): <d>~<d>
  *     (now; <d>~<d> mixed) · …`, one line per part of life `love and people: friction <d>~<d>, …
- *     · warmth year 2027 (weak for new starts), <d>~<d> (light)` and `partner signs: ten-year cycle
- *     丁丑 (now), year 2027, <d>~<d>, …` (`glance` parses it).
+ *     · warmth year 2027 (weak for new starts), <d>~<d> (light; pressing month) · no help <d>~<d>
+ *     · sky Saturn <d>~<d> (Venus)`, `partner signs: ten-year cycle 丁丑 (now), year 2027,
+ *     <d>~<d> (pressing month), …` and `next 14 days: supportive <d> · pressing <d>, <d> (weak
+ *     for new starts)` (`glance` parses it).
  *   ## DAILY (…)                  `<d> Mon (today) 乙卯 (…) [<verdict>] · <relation tokens>`
  *     (reasons only on the today/tomorrow rows; the other rows carry the tone and the void tail)
  *
@@ -552,10 +554,20 @@ export interface GlanceItem {
   end?: string
   light: boolean
   weak: boolean
+  /** Tagged as sitting in a pressing month (or year) — on the warmth/mixed items and partner signs. */
+  pressing: boolean
 }
 export interface Glance {
   /** `year by year`: tone and range of each saju year listed. */
-  years: Array<{ year: number; tone: string; start: string; end: string; now: boolean }>
+  years: Array<{
+    year: number
+    tone: string
+    start: string
+    end: string
+    now: boolean
+    /** The year's reasons (or its 'nothing helps' note) and void tail, as printed. */
+    reasons: string[]
+  }>
   /** `month by month` runs, in order: tone + the first and last day of the run. */
   runs: Array<{ tone: string; start: string; end: string; now: boolean }>
   /** `hard stretches`: first and last day, plus the easier months joined inside. */
@@ -563,6 +575,8 @@ export interface Glance {
   /** Per part of life (`love and people`, `work`, … / KO labels): items by mark. */
   areas: Map<string, Partial<Record<string, GlanceItem[]>>>
   partner: GlanceItem[]
+  /** `next 14 days`: the supportive and pressing days, by tone word as printed. */
+  days: Array<{ tone: string; ymd: string; weak: boolean }>
   /** The current ten-year cycle's pillar when it is a partner sign. */
   decadePartner: string | null
   lines: string[]
@@ -586,6 +600,7 @@ const glanceItem = (s: string): GlanceItem | null => {
     ...(span ?? {}),
     light: tails.includes('light') || tails.includes('약하게'),
     weak: tails.includes('weak for new starts') || tails.includes('새로 시작하기엔 약함'),
+    pressing: tails.some((t) => /^(pressing (month|year)|버거운 (달|해))$/.test(t)),
   }
 }
 const GLANCE_MARKS = new Map([
@@ -595,6 +610,8 @@ const GLANCE_MARKS = new Map([
   ['마찰', 'friction'],
   ['섞임', 'mixed'],
   ['온기', 'warmth'],
+  ['no help', 'none'],
+  ['도움 없음', 'none'],
 ])
 
 /** `## AT A GLANCE` / `## 한눈에` (null when the block is absent). */
@@ -607,6 +624,7 @@ export function glance(daily: string): Glance | null {
     stretches: [],
     areas: new Map(),
     partner: [],
+    days: [],
     decadePartner: null,
     lines,
   }
@@ -617,8 +635,17 @@ export function glance(daily: string): Glance | null {
     const body = line.slice(colon + 2)
     if (/^(year by year|해마다)$/.test(head)) {
       for (const part of body.split(' · ')) {
-        const m = new RegExp(`^(\\d{4}) (\\S+) (${SPAN})( \\((?:now|지금)\\))?$`).exec(part.trim())
-        if (m) out.years.push({ year: +m[1], tone: m[2], ...glanceSpan(m[3])!, now: !!m[4] })
+        // `2027 steady <d>~<d> (now; nothing helps or pushes against it)` — tails: now, reasons, void
+        const m = new RegExp(`^(\\d{4}) (\\S+) (${SPAN})(?: \\(([^)]*)\\))?$`).exec(part.trim())
+        if (!m) continue
+        const tails = (m[4] ?? '').split('; ').map((t) => t.trim())
+        out.years.push({
+          year: +m[1],
+          tone: m[2],
+          ...glanceSpan(m[3])!,
+          now: tails.includes('now') || tails.includes('지금'),
+          reasons: tails.filter((t) => t && t !== 'now' && t !== '지금'),
+        })
       }
     } else if (/^(month by month|달마다)$/.test(head)) {
       for (const part of body.split(' · ')) {
@@ -638,6 +665,16 @@ export function glance(daily: string): Glance | null {
             .filter((x): x is string => !!x),
         })
       }
+    } else if (/^(next \d+ days|앞으로 \d+일)$/.test(head)) {
+      for (const part of body.split(' · ')) {
+        const sp = part.indexOf(' ')
+        out.days.push(
+          ...part
+            .slice(sp + 1)
+            .split(', ')
+            .map((x) => ({ tone: part.slice(0, sp), ymd: x.slice(0, 10), weak: /\(/.test(x) }))
+        )
+      }
     } else if (/^(partner signs|배우자 별)$/.test(head)) {
       const parts = body.split(', ')
       const decade = /^(?:ten-year cycle|대운) (\S{2}) \((?:now|지금)\)$/.exec(parts[0] ?? '')
@@ -649,7 +686,8 @@ export function glance(daily: string): Glance | null {
     } else {
       const byMark: Partial<Record<string, GlanceItem[]>> = {}
       for (const part of body.split(' · ')) {
-        const sp = part.indexOf(' ')
+        const two = /^(no help|도움 없음) /.exec(part)
+        const sp = two ? two[0].length - 1 : part.indexOf(' ')
         const mark = GLANCE_MARKS.get(part.slice(0, sp))
         if (!mark) continue
         byMark[mark] = part

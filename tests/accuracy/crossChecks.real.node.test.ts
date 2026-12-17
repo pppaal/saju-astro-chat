@@ -279,6 +279,45 @@ run('X2-X4 destiny: full dates, no duplicates, no verdict words', () => {
               expect(it.weak, `${area} ${mark} ${it.key}`).toBe(weak.has(it.key))
         }
         for (const it of monthItems(g!.partner)) expect(it.weak, it.key).toBe(weak.has(it.key))
+        // pressing month: exactly the pressing months, on the warmth/mixed columns and partner signs
+        // (4th blind round: light warmth in a pressing month was read as a warm, easy window)
+        for (const [area, byMark] of g!.areas) {
+          for (const it of monthItems(byMark.friction))
+            expect(it.pressing, `${area} ${it.key}`).toBe(false)
+          for (const mark of ['mixed', 'warmth'])
+            for (const it of monthItems(byMark[mark]))
+              expect(it.pressing, `${area} ${mark} ${it.key}`).toBe(pressing(it.key))
+          // no help: three or more months in a row with no warmth or mixed item for that part of
+          // life (a year item counts for the months it covers), never overlapping one
+          const helpItems = [...(byMark.mixed ?? []), ...(byMark.warmth ?? [])]
+          const helped = (ymd: string) =>
+            helpItems.some((h) =>
+              h.start
+                ? h.start <= ymd && ymd <= h.end!
+                : g!.years.some((y) => `year ${y.year}` === h.key && y.start <= ymd && ymd <= y.end)
+            )
+          for (const gap of byMark.none ?? []) {
+            const ms = inRange(gap)
+            expect(ms.length, `${area} no help ${gap.key}`).toBeGreaterThanOrEqual(3)
+            for (const m of ms) expect(helped(m.ymd), `${area} no help ${m.ymd}`).toBe(false)
+          }
+        }
+        for (const it of monthItems(g!.partner))
+          expect(it.pressing, `partner ${it.key}`).toBe(pressing(it.key))
+        // year by year carries the year's reasons (or says nothing helps or pushes)
+        for (const y of g!.years) expect(y.reasons.length, `${y.year}`).toBeGreaterThan(0)
+        // next 14 days: exactly the supportive and pressing DAILY rows from the viewer's today
+        const fromToday = d.daily.slice(
+          Math.max(
+            0,
+            d.daily.findIndex((r) => r.today)
+          )
+        )
+        const dayTone = (t: string) =>
+          fromToday.filter((r) => r.verdict!.tone === t).map((r) => r.ymd)
+        const toneWord = (t: string) => g!.days.filter((x) => x.tone === t).map((x) => x.ymd)
+        expect(toneWord('supportive'), 'supportive days').toEqual(dayTone('supportive'))
+        expect(toneWord('pressing'), 'pressing days').toEqual(dayTone('pressing'))
         // partner signs: the months whose stem or branch ten god is the partner star, and the
         // current ten-year cycle when its pillar carries it
         const star =
@@ -569,8 +608,19 @@ runCompat('X5 compat: the Sonnet 5.5 request and the cached pair block', () => {
  * year-by-year line and hard stretches at a glance (≈60–90), the ten-year cycle's own verdict, the
  * birth season on the day-master line, and three LEGEND lines; the EN prompt stayed inside its char
  * ceilings (A 8590, B3 8540, C 8256, D_seoul_late_zi 8741).
+ * 8800 → 9150: the fourth blind round on the V2 prompt (chat10 r5). The judges found "your saju
+ * agrees" where the saju month split by part of life, a light-warm month inside a pressing stretch
+ * called "warm and easy", a job move recommended for months with no work help in a steady year,
+ * one contact's peak date given for another, and a list of the prickliest days that skipped a
+ * day-pillar clash. Again the engine carries it rather than more prompt rules: the year's reasons
+ * (or "nothing helps or pushes against it"), pressing-month tails and no-help spans on each part of
+ * life, the slow planets' heavy runs on love, work and home beside the saju months (both sources
+ * only, ≈40–110 tokens), a next-14-days line (≈40–80), each point's first exact date in the heavy
+ * runs, plain names for a planet opposite the ASC or MC, and two LEGEND lines (≈70). The EN prompt
+ * got shorter (the day-turn rule now points at the data's plain line) and stays inside its char
+ * ceilings (A 8844, B3 8732, C 8520, D_seoul_late_zi 9102).
  */
-const DESTINY_BUDGET = 8800
+const DESTINY_BUDGET = 9150
 run(`X6 destiny token budget (system + stable + daily) <= ${DESTINY_BUDGET}`, () => {
   for (const id of DESTINY_IDS) {
     it(id, async () => {

@@ -39,11 +39,13 @@ describe('운명상담사 (route.ts) — system prompt + cachedUserContext', () 
   })
 
   it('system prompt 에 두 시스템 통합 디테일 (#293 → F+)', () => {
-    // 같은 쪽을 가리키면 한 이야기로 한 번에 — F+ 의 '두 체계, 한 이야기'.
+    // 같은 쪽을 가리키면 한 이야기로 한 번에 — F+ 의 '두 체계, 한 이야기'. 4차(r5): 같은 삶의 영역에서만.
     expect(route).toMatch(
-      /둘이 만나는 곳에서 한 이야기로 엮어요\. 같은 쪽을 가리키면 한 번에 말하고/
+      /둘이 만나는 곳에서 한 이야기로 엮어요\. 같은 영역에서 같은 쪽을 가리키면 한 번에 말하고/
     )
-    expect(route).toMatch(/tell one story where they meet.*when they agree, say it once/i)
+    expect(route).toMatch(
+      /tell one story where they meet.*when they agree on a part of life, say it once/i
+    )
   })
 
   it('system prompt 에 출생시간 모름 룰 (#293, B4)', () => {

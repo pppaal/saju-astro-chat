@@ -35,6 +35,8 @@ import { DAEUN_SPAN_YEARS, DAEUN_TROPICAL_YEAR_DAYS } from '@/lib/saju/daeunAge'
 import { lunarToSolar } from '@/lib/saju/lunarDate'
 import {
   formatAtAGlance,
+  type GlanceArea,
+  type GlanceDay,
   formatLuckJudgment,
   isPartnerSign,
   judgeLuckRelations,
@@ -299,12 +301,14 @@ function buildIljinWindowBlock(
   locale: Locale,
   natal: { pillars: NatalStemBranchPillars; includeHour: boolean; voidBranches: string[] },
   viewerDay?: { year: number; month: number; day: number }
-): string {
+): { text: string; days: GlanceDay[] } {
   const L = (ko: string, en: string) => (locale === 'ko' ? ko : en)
   const sib = (s?: string) => (locale === 'en' ? sibEN(s) : s || '-')
   const pad = (n: number) => String(n).padStart(2, '0')
   const wdNames = locale === 'en' ? WEEKDAY_EN : WEEKDAY_KO
   const lines: string[] = []
+  // 보는 사람의 오늘부터의 판정 — '한눈에'의 14일 줄(순한 날·버거운 날)이 같은 값을 다시 묶는다.
+  const days: GlanceDay[] = []
   const DAY_MS = 86400000
   const todayMs = Date.UTC(localToday.year, localToday.month - 1, localToday.day)
   const viewerMs = viewerDay
@@ -349,12 +353,13 @@ function buildIljinWindowBlock(
     // 않게(chat10: 일주에 해가 두 개 걸린 날을 '가장 좋은 날'로 골랐다). 이유는 오늘·내일 줄에만
     // ('오늘 어때?'의 구체적인 두세 가지) — 나머지 날은 판정과 공망 꼬리만(이유는 뒤 관계에 그대로).
     const judged = judgeLuckRelations(rels, locale)
+    if (ms >= viewerMs) days.push({ ymd: dateLabel, tone: judged.tone, weak: judged.voidHit })
     const verdict = formatLuckJudgment(tags.length ? judged : { ...judged, reasons: [] }, locale)
     lines.push(
       `${dateLabel} ${wday}${tag} ${found.heavenlyStem}${found.earthlyBranch} (${sib(found.sibsin?.cheon)}/${sib(found.sibsin?.ji)}) ${verdict}${tail.length ? ` · ${tail.join(' · ')}` : ''}`
     )
   }
-  if (!lines.length) return ''
+  if (!lines.length) return { text: '', days: [] }
   // 헤더에 십성 anchor 명시 — 각 줄의 (상관/정재) 가 *본인 일간 기준* 임을
   // 분명히. 없으면 LLM 이 "그 날의 stem 의 자체 십성" 으로 오인 가능.
   // DayMaster 는 StemBranchInfo (객체) 이므로 .name 으로 한자 추출.
@@ -365,7 +370,7 @@ function buildIljinWindowBlock(
     `## 일진 ${lines.length}일 (일주(십신: 본인 일간 ${dmName} 기준) [엔진 판정] · 원국 ${pillarsKo} 관계)`,
     `## DAILY (${lines.length} days · day pillar (ten-gods rel. to day master ${dmName}) [engine verdict] · relations to natal ${pillarsEn})`
   )
-  return `${header}\n${lines.join('\n')}`
+  return { text: `${header}\n${lines.join('\n')}`, days }
 }
 // branch romanization (pinyin) for English 刑/punishment labels
 const BRANCH_PY: Record<string, string> = {
@@ -509,7 +514,7 @@ function buildInstructions(
       lines.push(
         `- astro symbols: R retrograde / (t) current transit / P-Sun, P-Moon = secondary progression / [domicile]/[exaltation]/[detriment]/[fall] = essential dignity${moonVaries ? ' / ~ = varies over the birth day (time unknown; its orbs and exact dates use the noon value)' : ''}`,
         '- transits: "exact D" / "station D" / "leaves orb D" = the day it happens (orb 3°); fast/slow exacts = every other exact transit-to-natal aspect in the window.',
-        "- heavy runs: a slow planet's weight lifts where its run ends, not where one of its contacts leaves orb."
+        "- heavy runs: a slow planet's weight starts where its run starts and lifts where it ends, not where one contact peaks or leaves orb; the date after a point is when that contact is first exact (its peak)."
       )
     }
     // 날짜 규칙 — 기간은 포함 끝 없이 'from' · 'next … from'.
@@ -525,9 +530,14 @@ function buildInstructions(
         : '- age: [Age today] is the current age; profection age is international age.'
     )
     if (sources.saju) {
+      // 영역 줄의 꼬리(버거운 달·도움 없음·하늘) — 4차(r5): 버거운 달의 약한 온기를 '따뜻한 창'으로,
+      // 사주 달만 보고 '두 체계가 같다'고 읽었다.
+      const sky = sources.astro
+        ? "; sky = the slow planets' heavy runs on it, to set beside the saju"
+        : ''
       lines.push(
         `- ten gods: each (X/Y) after a pillar in ## TIMING, ## MONTHS AHEAD and the daily rows is the stem/branch ten god relative to the day master ${dayMasterName ?? '?'}. They say what a period is about; its verdict says how it goes.`,
-        "- [supportive/mixed/pressing/steady: reasons] = the engine's verdict on that ten-year cycle, year, month or day from its relations to the birth chart (a clash or break on the day pillar makes it pressing); use it instead of re-weighing the raw relations after it. ## AT A GLANCE regroups the same verdicts: years, runs of months, hard stretches (a hard time eases where its stretch ends, not where one month or signal lets up), each part of life, partner signs."
+        `- [supportive/mixed/pressing/steady: reasons] = the engine's verdict on that ten-year cycle, year, month or day from its relations to the birth chart (a clash or break on the day pillar makes it pressing); use it instead of re-weighing the raw relations after it. ## AT A GLANCE regroups the same verdicts: years, runs of months, hard stretches (a hard time eases where its stretch ends, not where one month or signal lets up), each part of life (warmth in a pressing month is still a pressing month; no help = no month helps it${sky}), partner signs, the next 14 days.`
       )
     }
     return lines.join('\n')
@@ -537,7 +547,7 @@ function buildInstructions(
     lines.push(
       `- 점성 기호: 관계어는 [결합]/[협력]/[긴장]/[조화]/[대립] 그대로 / R 역행 / (t) 현재 트랜짓 / 진행 태양·진행 달 = 2차 진행 / [본궁]/[고양]/[손상]/[추락] = 본질적 위계${moonVaries ? ' / ~ = 출생일 중 변동(시간 미상; 그 점의 오브·정확 날짜는 정오 값 기준)' : ''}`,
       '- 트랜짓: "정확 D" / "정지 D" / "D 오브 이탈" = 그 일이 일어나는 날(오브 3°); 빠른/느린 행성 정확각 = 창 안의 나머지 트랜짓-본명 정확각 전부.',
-      '- 무거운 구간: 느린 행성의 무게는 그 구간이 끝날 때 걷힌다. 접촉 하나가 오브를 벗어나는 날이 아니다.'
+      '- 무거운 구간: 느린 행성의 무게는 그 구간이 시작할 때 오고 끝날 때 걷힌다. 접촉 하나가 정점이거나 오브를 벗어나는 날이 아니다; 점 뒤 날짜는 그 접촉이 처음 정확해지는 날(정점).'
     )
   }
   lines.push('- 날짜: 모두 YYYY-MM-DD; 기간은 "부터" 날짜에서 "다음 … 부터" 날짜 전까지.')
@@ -548,9 +558,12 @@ function buildInstructions(
       : '- 나이: [오늘 기준 만나이]가 현재 나이. 프로펙션 나이도 만 나이.'
   )
   if (sources.saju) {
+    const sky = sources.astro
+      ? '; 하늘 = 그 영역에 걸린 느린 행성의 무거운 구간, 사주 옆에 나란히 본다'
+      : ''
     lines.push(
       `- 십성: ## 타이밍·## 향후 월운·일진 줄에서 간지 뒤 (X/Y)는 일간 ${dayMasterName ?? '?'} 기준 천간/지지 십성. 십성은 그 시기가 무엇에 관한지, 판정은 그 시기가 어떻게 흘러가는지를 말한다.`,
-      '- [순함/섞임/버거움/잔잔함: 이유] = 그 대운·해·달·날이 원국과 맺는 관계로 엔진이 내린 판정(일주에 충·파가 걸리면 버거움). 뒤의 날것 관계를 다시 저울질하지 말고 이 판정을 쓴다. ## 한눈에는 같은 판정을 해·달 구간·힘든 구간(힘든 때는 그 구간이 끝날 때 풀린다 — 한 달이나 신호 하나가 물러나는 날이 아니다)·삶의 영역·배우자 별로 다시 묶은 것.'
+      `- [순함/섞임/버거움/잔잔함: 이유] = 그 대운·해·달·날이 원국과 맺는 관계로 엔진이 내린 판정(일주에 충·파가 걸리면 버거움). 뒤의 날것 관계를 다시 저울질하지 말고 이 판정을 쓴다. ## 한눈에는 같은 판정을 해·달 구간·힘든 구간(힘든 때는 그 구간이 끝날 때 풀린다 — 한 달이나 신호 하나가 물러나는 날이 아니다)·삶의 영역(버거운 달의 온기도 버거운 달이다; 도움 없음 = 그 영역을 돕는 달이 없음${sky})·배우자 별·앞으로 14일로 다시 묶은 것.`
     )
   }
   return lines.join('\n')
@@ -630,6 +643,9 @@ export async function buildDestinyContext(
   const today = `${localNow.year}-${pad(localNow.month)}-${pad(localNow.day)}`
 
   let astroNatal = '' // ## 점성 (static natal chart)
+  // 영역별 느린 행성 무거운 구간 — 둘 다 모드에서 '한눈에' 영역 줄에 붙인다(4차 r5: 사주 달만 보고
+  // '두 체계가 같다'고 했다; 같은 영역의 하늘을 같은 줄에 둔다).
+  let skyAreas: Partial<Record<GlanceArea, readonly string[]>> | undefined
   let astroTiming = '' // moves under ## 타이밍 (transits/eclipses/SR/progression/profection)
   // astro 를 요청했는데 아래 계산이 throw 하면 degraded=true — 캐시 레이어가
   // 30일 대신 짧은 TTL 로만 저장하게 신호한다.
@@ -842,6 +858,7 @@ export async function buildDestinyContext(
       })
       const cur = slimAstroSelf(block, { locale }).trim()
       const astroDated = await timingPromise
+      if (sources.saju) skyAreas = astroDated.skyAreas
 
       // Profection — facts.profection 에서 raw 값 받아 포매팅만. whole-sign 이라 ASC 사인에서
       // 세므로 placeUnreliable 이면 astroFacts 가 활성 하우스·연주를 null 로 비운다(OD-5) —
@@ -964,7 +981,7 @@ export async function buildDestinyContext(
     `# Today: ${today} (dates: ${tz})${viewerClause}${yearAheadClause}`
   )
   const daily =
-    [dailyAnchor, timing, saju?.monthsAhead, saju?.iljinWindow]
+    [dailyAnchor, timing, saju?.monthsAhead(skyAreas), saju?.iljinWindow]
       .filter(Boolean)
       .join('\n\n')
       .trim() + '\n'
@@ -1012,7 +1029,8 @@ function buildSajuSection(
 ): {
   natal: string
   timing: string
-  monthsAhead: string
+  /** sky = 영역별 느린 행성 무거운 구간(둘 다 모드에서만 — counselorTiming.skyByArea). */
+  monthsAhead: (sky?: Partial<Record<GlanceArea, readonly string[]>>) => string
   iljinWindow: string
   dayMasterName: string
 } {
@@ -1786,7 +1804,7 @@ function buildSajuSection(
   // 이라 getSibseong 이 읽는 yin_yang 이 없어 같은 음양 십신(비견·식신·편재·편관·편인)을
   // 늘 반대쪽으로 냈다(TP-1). 천간 SSOT(STEMS)에서 일간 객체를 그대로 가져온다.
   const dayMasterStem = STEMS.find((st) => st.name === facts.dayMaster.name)
-  const iljinWindow = dayMasterStem
+  const iljin = dayMasterStem
     ? buildIljinWindowBlock(
         dayMasterStem,
         localNow,
@@ -1794,7 +1812,7 @@ function buildSajuSection(
         { pillars: natalSB, includeHour, voidBranches },
         viewerDay
       )
-    : ''
+    : { text: '', days: [] }
 
   // ## 향후 월운(D8, 첫 줄 = 다음 월운 D5) — 다음 달부터 오늘+365일 안에 시작하는 월주마다 한 줄:
   // 시작일(節 순간의 출생 tz 날짜) · 십성 · 본명 관계 토큰(공망이면 void). 이번 달은 TIMING 의
@@ -1862,26 +1880,27 @@ function buildSajuSection(
     cur && isPartnerSign(day, cur.heavenlyStem, cur.earthlyBranch, birth.gender)
       ? `${cur.heavenlyStem}${cur.earthlyBranch}`
       : null
-  const glance = monthRows.length ? formatAtAGlance(glanceRows, locale, { decadePartner }) : []
-  const monthsAhead = monthRows.length
-    ? [
-        L(
-          `## 향후 월운 (절입일 월주 (십성, 일간 ${day} 기준): [엔진 판정: 가장 센 이유] 원국 ${pillarsKo} 관계)`,
-          `## MONTHS AHEAD (solar-term start date, month pillar (ten-gods rel. to day master ${day}): [engine verdict: strongest reasons] relations to natal ${pillarsEn})`
-        ),
-        ...monthRows,
-        ...(glance.length
-          ? [
-              '',
-              L(
-                '## 한눈에 (위 해·달 판정을 엔진이 다시 묶음; A~B = A부터 B까지)',
-                '## AT A GLANCE (the verdicts above, regrouped by the engine; A~B = from A through B)'
-              ),
-              ...glance,
-            ]
-          : []),
-      ].join('\n')
-    : ''
+  const monthsAhead = (sky?: Partial<Record<GlanceArea, readonly string[]>>) => {
+    if (!monthRows.length) return ''
+    const glance = formatAtAGlance(glanceRows, locale, { decadePartner, sky, days: iljin.days })
+    return [
+      L(
+        `## 향후 월운 (절입일 월주 (십성, 일간 ${day} 기준): [엔진 판정: 가장 센 이유] 원국 ${pillarsKo} 관계)`,
+        `## MONTHS AHEAD (solar-term start date, month pillar (ten-gods rel. to day master ${day}): [engine verdict: strongest reasons] relations to natal ${pillarsEn})`
+      ),
+      ...monthRows,
+      ...(glance.length
+        ? [
+            '',
+            L(
+              '## 한눈에 (위 해·달 판정을 엔진이 다시 묶음; A~B = A부터 B까지)',
+              '## AT A GLANCE (the verdicts above, regrouped by the engine; A~B = from A through B)'
+            ),
+            ...glance,
+          ]
+        : []),
+    ].join('\n')
+  }
 
   return {
     natal:
@@ -1894,7 +1913,7 @@ function buildSajuSection(
       .replace(/\n{3,}/g, '\n\n')
       .trim(),
     monthsAhead,
-    iljinWindow,
+    iljinWindow: iljin.text,
     dayMasterName: facts.dayMaster.name,
   }
 }

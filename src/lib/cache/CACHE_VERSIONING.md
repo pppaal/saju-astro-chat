@@ -68,7 +68,14 @@ carries: inclusive `A~B` ranges everywhere in that block, plus `year by year` an
 lines and the current ten-year cycle among the partner signs; the decade's own verdict on the
 `daeun now` line; the birth season on the `day_master` line; every exact date and the leave-orb date
 on the `today's sky` line; a `heavy runs` block (Saturn to Pluto, conjunct/square/opposite a natal
-point within 3°, joined per body); and plain KO area words in the verdict tails.
+point within 3°, joined per body); and plain KO area words in the verdict tails. After the fourth
+blind round (still `v22`): the reasons on each `year by year` item (`nothing helps or pushes against
+it` when none), `pressing month`/`pressing year` tails on warm or mixed area items and partner signs,
+`no help A~B` spans on the love, work and home lines, the slow planets' heavy runs per part of life
+(`sky …`, both sources only), a `next 14 days` line (supportive and pressing days), the first exact
+date after each point in `heavy runs`, plain names for a planet opposite the ASC or MC
+(`partnership point`/`home point`), the heavy run's end on `today's sky`, and an `In plain words`
+day-turn line under the time-unknown flag.
 
 The first deploy of a new `vN` is a one-time cold-cache spike (every stable entry rebuilds once).
 
