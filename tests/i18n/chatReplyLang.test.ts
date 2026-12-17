@@ -155,6 +155,112 @@ describe('chatReplyLang — Korean questions get Korean replies while the site s
     expect(chatReplyLang(text, 'en')).toEqual(EN)
   })
 
+  // 영어 전용 화면의 문장을 붙여 넣고 한국어로 묻거나, 한국어로 답해 달라고 하거나, 한국어로 말을 꺼낸 뒤
+  // 영어로 물은 메시지 — 사용자는 한국어로 묻고 있다. 처음 메시지든 영어 대화 중이든 한국어.
+  const ENGLISH_LINE_THEN_KOREAN = [
+    'Explain this in Korean please. 한국어로 답해줘',
+    'Can you explain that again? 한국어로 설명해줘',
+    'what does "Seven Killings" mean? 한국말로 설명해줘',
+    'Your chart says you should avoid big decisions this month 이게 무슨 뜻이에요?',
+    'It says my Day Master is Yang Fire. 이게 좋은 거예요?',
+    '영어 잘 못해요. what is my day master?',
+    '영어 잘 못해요 ㅠㅠ what is my day master?',
+    'Hi, 저는 한국 사람이에요, what is my day master?',
+    'The Lovers card says I need to choose. 이게 무슨 뜻이에요?',
+    'this month is a good time to sign 이 말이 무슨 뜻이야?',
+    'I am Korean, 한국어로 해주세요',
+    'Why did you answer in English? 한국말로 해줘',
+    // 영어로 한국어 답을 부탁해도 한국어.
+    'Explain this in Korean please.',
+    'Can you answer in Korean?',
+    'Korean please',
+  ]
+
+  it.each(ENGLISH_LINE_THEN_KOREAN)(
+    'English line + Korean question or a request for Korean %j → ko, fresh or after English turns',
+    (text) => {
+      expect(chatReplyLang(text, 'en')).toEqual(KO)
+      expect(chatReplyLang(text, 'en', ['Should I change jobs this year?'])).toEqual(KO)
+    }
+  )
+
+  // 영어 전치사 + 한글 이름·낱말인 짧은 영어 질문 — 영어 대화에선 영어, 한국어 대화에선 한국어(앞 메시지가
+  // 동점을 가른다), 첫 메시지면 fallback.
+  const ENGLISH_PREPOSITION_NAME = [
+    'Future with 지훈?',
+    'Career with 삼성?',
+    'Love life with 민지?',
+    'Saturn return for 민준?',
+    'Thoughts on 지훈?',
+    'Any luck with 하은?',
+    'Marriage to 수진 in 2027?',
+    'Compatibility with 서연?',
+  ]
+
+  it.each(ENGLISH_PREPOSITION_NAME)(
+    'English question with a preposition before a Korean name %j → follows the chat',
+    (text) => {
+      expect(chatReplyLang(text, 'en')).toEqual(EN)
+      expect(chatReplyLang(text, 'en', ['Should I change jobs this year?'])).toEqual(EN)
+      expect(chatReplyLang(text, 'en', ['올해 이직해도 될까요?'])).toEqual(KO)
+    }
+  )
+
+  it.each(['Compatibility with 남친 어때?', 'Career with 삼성 어때요?'])(
+    'a Korean question that happens to have a preposition %j → ko',
+    (text) => {
+      expect(chatReplyLang(text, 'en', ['Should I change jobs this year?'])).toEqual(KO)
+    }
+  )
+
+  it.each([
+    // 한글 낱말이 이어져도 영어 문장 가운데 있거나 어미로 끝나지 않으면 한국어 절이 아니다.
+    'What does 보고 싶어요 mean?',
+    'Is 김 민준 the one for me?',
+    'What about 김 민지?',
+    'Tell me about 대운 세운',
+    'What is Day Master in Korean?',
+    'Can you speak Korean?',
+  ])('an English sentence with Korean words %j → fallback', (text) => {
+    expect(chatReplyLang(text, 'en')).toEqual(EN)
+  })
+
+  describe('an explicit request for English wins, even inside a Korean chat', () => {
+    const KO_Q = '올해 이직해도 될까요?'
+
+    it.each([
+      'Can you answer in English please? What is my 대운?',
+      'Please reply in English. Is 2027 good for 결혼?',
+      "I'm not good at Korean, please answer in English",
+      '영어로 답해줘',
+      '영어로 대답해 주세요',
+      '영어로 부탁해요',
+      '한국어로 하지 말고 영어로 해줘',
+    ])('%j → en', (text) => {
+      expect(chatReplyLang(text, 'en', [KO_Q])).toEqual(EN)
+      // 직접 요청은 fallback 이 아니라 영어다.
+      expect(chatReplyLang(text, 'ko', [KO_Q])).toEqual(EN)
+      // 뒤따르는 맞장구도 그 요청을 따른다.
+      expect(chatReplyLang('ㅠㅠ', 'en', [KO_Q, text])).toEqual(EN)
+    })
+
+    it.each([
+      '왜 영어로 답해?',
+      '왜 영어로 대답해요? 한국어로 해주세요',
+      'Day Master 영어로 뭐야?',
+    ])('a Korean complaint or question about English %j is not a request → ko', (text) => {
+      expect(chatReplyLang(text, 'en')).toEqual(KO)
+    })
+
+    it('an English complaint is not a request — it is just an English message', () => {
+      expect(chatReplyLang('Why do you answer in English?', 'ko')).toEqual({
+        lang: 'ko',
+        mirrorUserLanguage: false,
+      })
+      expect(chatReplyLang("Don't reply in Korean", 'en')).toEqual(EN)
+    })
+  })
+
   it('a Spanish sentence quoting a Korean term still mirrors the user language', () => {
     expect(chatReplyLang('¿Qué significa 사주?', 'en')).toEqual(MIRROR)
   })

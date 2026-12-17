@@ -8,6 +8,8 @@
  *  - 영어면 예전과 바이트 동일(EN 프롬프트 · EN 컨텍스트 · 추가 줄 없음)
  *  - 영어 차트 용어를 섞은 한국어 문장("Mercury retrograde 언제 끝나?")도 한국어 — 대화 중간에도
  *  - 판단 불가 메시지(ㅠㅠ · ??)와 한글 섞인 영어 문장은 앞 사용자 메시지 언어
+ *  - 영어 문장을 붙여 넣고 한국어로 묻거나 "한국어로 설명해줘" 하면 한국어 — 첫 메시지든 영어 대화 중이든
+ *  - 영어 대화 속 "Future with 지훈?"(전치사 + 한글 이름)은 영어 그대로
  *  - 한국어 위기 안내에도 미국 988 이 남는다(영어 전용 사이트 = 미국 사용자), 한국 번호는 109
  * 채널: 운명 상담(/api/counselor/realtime) · 궁합 상담(/api/compatibility/counselor) ·
  * 타로 후속 질문(/api/tarot/followup). warm 은 메시지가 없어 사이트 로케일(en)로만 워밍한다.
@@ -112,6 +114,15 @@ const BOTH = { saju: true, astro: true }
 const MIRROR_LINE = '[Reply language] Write this answer in the same language as the question below.'
 // 영어 전용 화면의 용어를 그대로 쓴 한국어 질문 — 글자 비율로는 영어지만 문장 틀이 한국어다.
 const MIXED_Q = 'Mercury retrograde 언제 끝나?'
+// 영어 문장을 붙여 넣거나 영어로 말을 꺼낸 뒤 한국어로 묻거나 한국어 답을 부탁한 메시지 — 한국어.
+const EN_THEN_KO = [
+  'Can you explain that again? 한국어로 설명해줘',
+  'Your chart says you should avoid big decisions this month 이게 무슨 뜻이에요?',
+  'It says my Day Master is Yang Fire. 이게 좋은 거예요?',
+  '영어 잘 못해요. what is my day master?',
+]
+// 영어 대화 속 짧은 영어 질문 + 한글 이름 — 영어(전치사가 한글 이름을 부린다).
+const EN_WITH_NAME = ['Future with 지훈?', 'Career with 삼성?', 'Compatibility with 서연?']
 
 function post(path: string, body: unknown): NextRequest {
   return new NextRequest(`http://localhost${path}`, {
@@ -298,6 +309,52 @@ describe('/api/counselor/realtime — reply language follows the latest message'
     }
   )
 
+  it.each(EN_THEN_KO)(
+    'English line + Korean question or request %j → KO prompt, fresh chat and after an English turn',
+    async (q) => {
+      const fresh = await send([{ role: 'user', content: q }])
+      expect(h.ensureCounselorContext.mock.calls[0][2]).toBe('ko')
+      expect(fresh.systemPrompt).toBe(buildDestinyCounselorPrompt('ko', BOTH))
+      expect(fresh.systemPrompt).not.toContain('English only')
+
+      vi.clearAllMocks()
+      h.streamClaudeAsSSE.mockResolvedValue(new NextResponse('stream-ok'))
+      const afterEn = await send([
+        { role: 'user', content: EN_Q },
+        { role: 'assistant', content: 'This year looks good.' },
+        { role: 'user', content: q },
+      ])
+      expect(h.ensureCounselorContext.mock.calls[0][2]).toBe('ko')
+      expect(afterEn.systemPrompt).toBe(buildDestinyCounselorPrompt('ko', BOTH))
+      expect(afterEn.cachedUserContext).toBe('<birth_data>ctx-ko</birth_data>')
+    }
+  )
+
+  it.each(EN_WITH_NAME)(
+    'English chat: %j (English preposition + Korean name) keeps the EN prompt, byte-identical',
+    async (q) => {
+      const arg = await send([
+        { role: 'user', content: EN_Q },
+        { role: 'assistant', content: 'This year looks good.' },
+        { role: 'user', content: q },
+      ])
+      expect(h.ensureCounselorContext.mock.calls[0][2]).toBe('en')
+      expect(arg.systemPrompt).toBe(buildDestinyCounselorPrompt('en', BOTH))
+      expect(arg.cachedUserContext).toBe('<birth_data>ctx-en</birth_data>')
+      expect(arg.userPrompt).not.toContain('[Reply language]')
+    }
+  )
+
+  it('Korean chat: an explicit request for English ("Please reply in English. …") → EN prompt', async () => {
+    const arg = await send([
+      { role: 'user', content: KO_Q },
+      { role: 'assistant', content: '올해는 흐름이 좋아요.' },
+      { role: 'user', content: 'Please reply in English. Is 2027 good for 결혼?' },
+    ])
+    expect(h.ensureCounselorContext.mock.calls[0][2]).toBe('en')
+    expect(arg.systemPrompt).toBe(buildDestinyCounselorPrompt('en', BOTH))
+  })
+
   it('an English sentence quoting Korean stays English in a fresh chat, Korean inside a Korean chat', async () => {
     const q = 'Is 이직 good this year?'
     const fresh = await send([{ role: 'user', content: q }])
@@ -457,6 +514,32 @@ describe('/api/compatibility/counselor — reply language follows the latest mes
     expect(arg.systemPrompt.startsWith(buildCompatibilityCounselorPrompt('ko', BOTH))).toBe(true)
   })
 
+  it.each(EN_THEN_KO)(
+    'English line + Korean question or request %j after an English turn → KO',
+    async (q) => {
+      const arg = await sendTurns([
+        { role: 'user', content: 'How compatible are we?' },
+        { role: 'assistant', content: 'You two balance each other well.' },
+        { role: 'user', content: q },
+      ])
+      expect(h.buildCompatCounselorContext.mock.calls[0][0].lang).toBe('ko')
+      expect(arg.systemPrompt.startsWith(buildCompatibilityCounselorPrompt('ko', BOTH))).toBe(true)
+      expect(arg.cachedUserContext).toBe('compat-ctx-ko')
+    }
+  )
+
+  it.each(EN_WITH_NAME)('English chat: %j keeps the EN prompt and context', async (q) => {
+    const arg = await sendTurns([
+      { role: 'user', content: 'How compatible are we?' },
+      { role: 'assistant', content: 'You two balance each other well.' },
+      { role: 'user', content: q },
+    ])
+    expect(h.buildCompatCounselorContext.mock.calls[0][0].lang).toBe('en')
+    expect(arg.systemPrompt.startsWith(buildCompatibilityCounselorPrompt('en', BOTH))).toBe(true)
+    expect(arg.cachedUserContext).toBe('compat-ctx-en')
+    expect(arg.userPrompt).toBe(q)
+  })
+
   it('Korean distress → Korean crisis notice that still lists US 988 (nothing charged)', async () => {
     const res = await compatPOST(
       post('/api/compatibility/counselor', {
@@ -572,6 +655,33 @@ describe('/api/tarot/followup — reply language follows the follow-up question'
   it('"Moon sign 뭐야?" right after a Korean first reading → KO rules', async () => {
     const arg = await send('Moon sign 뭐야?', { originalQuestion: '그 사람이 다시 연락할까요?' })
     expect(arg.systemPrompt).toBe(pickTarotFollowupRules('ko'))
+  })
+
+  it.each(EN_THEN_KO)(
+    'English reading and follow-up, then %j → KO rules and KO cards',
+    async (q) => {
+      const arg = await send(q, {
+        history: [
+          { role: 'user', content: 'How does the other person feel?' },
+          { role: 'assistant', content: 'They still seem unsure.' },
+        ],
+      })
+      expect(arg.systemPrompt).toBe(pickTarotFollowupRules('ko'))
+      expect(arg.cachedUserContext).toContain('1. [과거] 바보')
+      expect(arg.userPrompt).toBe(`# 후속 질문\n${q}\n\n# 답변`)
+    }
+  )
+
+  it.each(EN_WITH_NAME)('English reading: follow-up %j keeps the EN rules', async (q) => {
+    const arg = await send(q, {
+      history: [
+        { role: 'user', content: 'How does the other person feel?' },
+        { role: 'assistant', content: 'They still seem unsure.' },
+      ],
+    })
+    expect(arg.systemPrompt).toBe(pickTarotFollowupRules('en'))
+    expect(arg.cachedUserContext).toContain('1. [Past] The Fool')
+    expect(arg.userPrompt).toBe(`# Follow-up question\n${q}\n\n# Answer`)
   })
 
   it('Korean distress → Korean crisis answer that still lists US 988 (nothing charged)', async () => {

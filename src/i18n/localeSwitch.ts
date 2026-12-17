@@ -82,7 +82,9 @@ export const enabledLocale: LocalePolicy['enabledLocale'] = policy.enabledLocale
 //  - 영어                  → lang = fallback(호출부가 enabledLocale 로 정한 값 — 예전과 바이트 동일)
 // 영어 화면의 용어를 그대로 섞은 한국어 문장("Saturn return 언제야?", "Moon sign 뭐야?")도 한국어다 —
 // 문장의 *틀*(조사·어미·의문사 vs 영어 대명사·조동사·의문사)로 본다. 영어 문장에 한글 낱말 몇 개
-// ("What does 사주 mean?", "Is 민준 the one for me?")나 따옴표로 인용한 한국어는 영어다.
+// ("What does 사주 mean?", "Is 민준 the one for me?", "Future with 지훈?")나 따옴표로 인용한 한국어는
+// 영어다. 영어 문장을 붙여 넣고 한국어로 물은 메시지("… 이게 무슨 뜻이에요?")는 한국어 절이 있어
+// 한국어다. 답 언어를 직접 고르면("한국어로 설명해줘", "Please answer in English") 그 요청을 따른다.
 // 판단은 마지막 메시지가 정한다 — 대화 중 언어를 바꾸면 다음 답부터 바뀐다. 마지막 메시지로 판단할 수
 // 없으면(ㅠㅠ · ?? · 1 · 이모지 · "ok" 같은 짧은 맞장구) 그 앞 사용자 메시지를 최근 것부터 본다 —
 // 한국어로 오가던 대화가 "ㅠㅠ" 한 줄에 영어로 바뀌지 않게. 한글이 섞였는데도 영어로 판정된 메시지도
@@ -167,6 +169,30 @@ const FOREIGN_WORDS = new Set(
 // 이름·명사로 흔히 끝나는 음절(아 · 어 · 나 · 지 · 다 · 해)은 뺐다 — "I love 지아" 가 한국어가 되지 않게.
 const KO_QUESTION_END_RE =
   /(?:요|까|니|냐|줘|죠|야|돼|래|언제|뭐|왜|어디|누구|얼마|몇|무슨|어때|어떻게|어떤)$/u
+// 한국어 절의 끝 — 묻는 어미에 끝맺는 어미(다 · 네)를 더한다. 한글 낱말이 둘 이상 이어진 구간의 끝에만
+// 쓴다(hasKoreanClause) — 한 낱말 이름("지아" · "하은")은 여기 걸리지 않는다.
+const KO_CLAUSE_END_RE =
+  /(?:요|까|니|냐|줘|죠|야|돼|래|다|네|언제|뭐|왜|어디|누구|얼마|몇|무슨|어때|어떻게|어떤)$/u
+// 절을 끝맺는 문장 부호(낱말 끝).
+const CLAUSE_PUNCT_END_RE = /[.?!,~…。？！，]$/u
+// 한글 낱말 바로 앞의 영어 전치사 — 영어 문장이 한글 이름·낱말을 부린다("Future with 지훈?").
+// in 은 뺐다 — 화면 용어("Venus in 전갈자리")에 그대로 따라온다.
+const EN_PREP_BEFORE_KO = new Set('with for to on about from of at by'.split(' '))
+// 답 언어를 직접 고른 요청 — 문장 틀보다 앞선다. 메시지 안에 둘 다 있으면 나중 것이 이긴다.
+//  - 한국어: "한국어로 · 한국말로 · 한글로 · 우리말로"(어디든), "(answer|reply|…) in Korean", "Korean please"
+//  - 영어: "영어로 (답|대답|말|설명)해 줘 · 해 주세요 · 부탁", "(answer|reply|…) in English", "English please"
+// 영어로 쓴 요청은 절 첫머리이거나 부탁하는 말 뒤여야 하고, 바로 앞(같은 절의 세 낱말)에
+// 부정·불평(don't · stop · never · not · why)이 있으면 요청이 아니다 —
+// "Why do you answer in English?" · "Don't reply in Korean". 한국어 불평("왜 영어로 답해?")은 부탁 어미가
+// 없어 애초에 걸리지 않는다.
+const KO_REPLY_REQUEST_RE =
+  /(?:한국어|한국말|한글|우리말)\s*로|\b(?:answer|reply|respond|write|speak|talk|explain|continue|chat|tell)\b(?:\s+[a-z']+){0,3}\s+in\s+korean\b|\b(?:in\s+)?korean\s+(?:please|pls|plz)\b/giu
+const EN_REPLY_REQUEST_RE =
+  /영어로\s*(?:만\s*)?(?:답|대답|말|설명|얘기|이야기)?\s*해\s*(?:줘|주세요|주실|줄래|줄|달라)|영어로\s*(?:만\s*)?부탁|\b(?:answer|reply|respond|write|speak|talk|explain|continue|chat|tell)\b(?:\s+[a-z']+){0,3}\s+in\s+english\b|\b(?:in\s+)?english\s+(?:please|pls|plz|only)\b/giu
+const REQUEST_NEGATION_RE = /\b(?:don'?t|do\s+not|doesn'?t|stop|never|not|why)\b/iu
+// 영어로 쓴 요청은 절 첫머리이거나 부탁하는 말(please · can · could …) 뒤여야 한다 — "Should I write my
+// resume in English?" 같은 질문은 요청이 아니다.
+const REQUEST_LEAD_RE = /\b(?:please|pls|plz|can|could|would|will|kindly|just)\b/iu
 // 따옴표로 인용한 한국어(한글이 든 따옴표 구간). 단어 안의 아포스트로피(What's · I'm)는 따옴표로 보지 않는다.
 const QUOTED_HANGUL_RE =
   /(?<![A-Za-z])["'“‘「『][^"'“”‘’「」『』\n]*[\u3131-\u318e\uac00-\ud7a3][^"'“”‘’「」『』\n]*["'”’」』](?![A-Za-z])/gu
@@ -177,15 +203,89 @@ function isHangulSyllable(ch: string): boolean {
 }
 
 /**
+ * 메시지 안에 한국어 절이 있는가 — 한글 낱말(라틴 등 다른 글자 없이)이 둘 이상 이어지고, 마지막 낱말이
+ * 묻거나 끝맺는 어미(KO_CLAUSE_END_RE)로 끝나며, 그 절이 메시지 끝에 있거나 문장 부호 · 이모지 · 자모
+ * (ㅠㅠ)로 끊긴다. 영어 문장을 붙여 넣고 한국어로 묻거나("Your chart says … 이게 무슨 뜻이에요?"),
+ * 한국어로 말을 꺼낸 뒤 영어로 물은 메시지("영어 잘 못해요. what is my day master?")를 잡는다.
+ * 영어 문장 가운데 그냥 끼운 한글 낱말("Explain 대운 and 세운", "Is 김 민준 the one?")은 걸리지 않는다.
+ */
+function hasKoreanClause(text: string): boolean {
+  let run = 0
+  let lastLetters = ''
+  let sealed = false
+  const closes = (): boolean => run >= 2 && KO_CLAUSE_END_RE.test(lastLetters)
+  for (const tok of text.split(/\s+/u)) {
+    let syllables = ''
+    let otherLetter = false
+    for (const ch of tok) {
+      if (!LETTER_RE.test(ch)) continue
+      if (isHangulSyllable(ch)) syllables += ch
+      else if (!HANGUL_SCRIPT_RE.test(ch)) otherLetter = true
+    }
+    if (!syllables && !otherLetter) {
+      // 숫자 · 이모지 · 자모 · 부호뿐인 낱말 — 절을 끊는 자리로 본다.
+      if (run > 0) sealed = true
+      continue
+    }
+    if (!otherLetter) {
+      if (sealed && closes()) return true
+      run++
+      lastLetters = syllables
+      sealed = CLAUSE_PUNCT_END_RE.test(tok)
+      continue
+    }
+    if (sealed && closes()) return true
+    run = 0
+    sealed = false
+  }
+  return closes()
+}
+
+/**
+ * 메시지 안의 마지막 답 언어 요청 위치(-1 = 없음). 영어로 쓴 요청은 바로 앞(같은 절의 세 낱말)이 비었거나
+ * 부탁하는 말이고 부정·불평이 없어야 한다 — "Why do you answer in English?" · "Should I write my resume
+ * in English?" 는 요청이 아니고, "I'm not good at Korean, please answer in English" 는 요청이다.
+ */
+function lastRequestIndex(re: RegExp, text: string): number {
+  let last = -1
+  for (const m of text.matchAll(re)) {
+    const at = m.index ?? 0
+    if (ASCII_LETTER_RE.test(m[0].charAt(0))) {
+      const clause =
+        text
+          .slice(Math.max(0, at - 80), at)
+          .split(/[.?!,;\n]/u)
+          .pop() ?? ''
+      const before = clause.trim().split(/\s+/u).slice(-3).join(' ')
+      if (REQUEST_NEGATION_RE.test(before)) continue
+      if (before && !REQUEST_LEAD_RE.test(before)) continue
+    }
+    last = at
+  }
+  return last
+}
+
+/** 답 언어를 직접 고른 요청("한국어로 답해줘", "Please answer in English") — 둘 다 있으면 나중 것. */
+function requestedReplyLang(text: string): 'ko' | 'en' | null {
+  const ko = lastRequestIndex(KO_REPLY_REQUEST_RE, text)
+  const en = lastRequestIndex(EN_REPLY_REQUEST_RE, text)
+  if (ko < 0 && en < 0) return null
+  return ko > en ? 'ko' : 'en'
+}
+
+/**
  * 한글이 섞인 메시지가 한국어 문장인가 — 문장의 틀로 본다. 한국어 쪽 점수는 한글 음절이 든 낱말 수
  * (+ 마지막 낱말이 의문사·묻는 어미면 1), 영어 쪽 점수는 영어 문장 틀 낱말(EN_FRAME_WORDS) · 다른 라틴
- * 언어 낱말(FOREIGN_WORDS) · 악센트 낱말 수(+ 첫 낱말이 EN_LEAD_WORDS 면 1). 한국어 쪽이 크면 한국어.
+ * 언어 낱말(FOREIGN_WORDS) · 악센트 낱말 · 한글 낱말 바로 앞의 영어 전치사 수(+ 첫 낱말이 EN_LEAD_WORDS
+ * 면 1). 한국어 쪽이 크면 한국어.
  *  - "Saturn return 언제야?" · "Moon sign 뭐야?" · "Google 이직?" → 영어 틀 낱말 0 → 한국어
  *  - "Venus in Scorpio 연애 스타일?" → in 은 틀 낱말이 아님 → 한국어
  *  - "What does 사주 mean?" (what · does · mean) · "I love 김치" (i) · "Thank you 선생님" → 영어
+ *  - "Future with 지훈?" · "Career with 삼성?" (with + 한글) → 동점 → 영어(앞 메시지가 동점을 가른다)
  */
 function isKoreanFramed(text: string): boolean {
   let koTokens = 0
+  let prepBeforeKo = 0
   let firstLetters = ''
   let lastLetters = ''
   for (const tok of text.split(/\s+/u)) {
@@ -194,9 +294,13 @@ function isKoreanFramed(text: string): boolean {
       if (LETTER_RE.test(ch) && (isHangulSyllable(ch) || !HANGUL_SCRIPT_RE.test(ch))) letters += ch
     }
     if (!letters) continue
+    if (HANGUL_SYLLABLE_RE.test(letters)) {
+      koTokens++
+      // 영어 전치사 바로 뒤의 한글 낱말 — "Career with 삼성?", "Thoughts on 지훈?" 은 영어 문장이다.
+      if (EN_PREP_BEFORE_KO.has(lastLetters.toLowerCase())) prepBeforeKo++
+    }
     if (!firstLetters) firstLetters = letters
     lastLetters = letters
-    if (HANGUL_SYLLABLE_RE.test(letters)) koTokens++
   }
   if (koTokens === 0) return false
   const koScore =
@@ -214,7 +318,7 @@ function isKoreanFramed(text: string): boolean {
       frameHits++
     }
   }
-  const enScore = frameHits + (EN_LEAD_WORDS.has(firstLetters.toLowerCase()) ? 1 : 0)
+  const enScore = frameHits + prepBeforeKo + (EN_LEAD_WORDS.has(firstLetters.toLowerCase()) ? 1 : 0)
   return koScore > enScore
 }
 
@@ -262,6 +366,8 @@ function classifyMessage(text: string): 'ko' | 'other' | 'en' | null {
     }
     if (hangul >= 2 && koTokens * 2 > wordTokens) return 'ko'
     // 영어 화면 용어 + 한국어 틀 — "Saturn return 언제야?", "Mercury retrograde 언제 끝나?".
+    // 붙여 넣은 영어 문장 + 한국어 질문, 한국어로 꺼낸 말 + 영어 질문 — 한국어 절이 있으면 한국어.
+    if (hangul >= 2 && hasKoreanClause(text)) return 'ko'
     if (isKoreanFramed(text)) return 'ko'
   }
   // 한자·가나·키릴·아랍·태국 문자 등 라틴 밖 문자가 글자의 30% 이상(2자 이상).
@@ -287,9 +393,13 @@ function classifyMessage(text: string): 'ko' | 'other' | 'en' | null {
 /**
  * classifyMessage + 인용 처리: 따옴표로 인용한 한국어("My bf texted me '오늘 바빠서 연락 못해' …")는
  * 빼고 본다 — 인용 밖이 판단 가능하면 그 결과, 아니면(인용뿐 · 맞장구뿐) 원문 그대로.
+ * 답 언어를 직접 고른 요청(인용 밖)이 있으면 그게 먼저다 — 'en-request' 는 앞 메시지로 뒤집지 않는 영어.
  */
-function classifyChatText(text: string): 'ko' | 'other' | 'en' | null {
+function classifyChatText(text: string): 'ko' | 'other' | 'en' | 'en-request' | null {
   const unquoted = text.replace(QUOTED_HANGUL_RE, ' ')
+  const requested = requestedReplyLang(unquoted)
+  if (requested === 'ko') return 'ko'
+  if (requested === 'en') return 'en-request'
   if (unquoted !== text) {
     const kind = classifyMessage(unquoted)
     if (kind !== null) return kind
@@ -304,7 +414,9 @@ const CHAT_LOOKBACK_MAX = 12
  * 채팅 답 언어 — 사용자의 마지막 메시지(latestUserText)로 정한다. earlierUserTexts 는 그 앞 사용자
  * 메시지들(오래된 것 → 최근 순)이다. 마지막 메시지로 판단할 수 없거나, 한글이 섞였는데 영어로 판정되면
  * 앞 메시지를 최근 것부터 본다 — 그중 판단 가능한 가장 최근 메시지가 한국어면 'ko'. 영어거나 끝까지
- * 판단할 수 없으면 fallback(호출부의 enabledLocale 결과)을 그대로 쓴다. 사이트 로케일 결정에는 쓰지 않는다.
+ * 판단할 수 없으면 fallback(호출부의 enabledLocale 결과)을 그대로 쓴다. 영어로 답해 달라는 직접 요청
+ * ("Please answer in English", "영어로 답해 줘")만은 fallback 이 아니라 'en' 이다. 사이트 로케일
+ * 결정에는 쓰지 않는다.
  */
 export function chatReplyLang(
   latestUserText: unknown,
@@ -319,6 +431,7 @@ export function chatReplyLang(
     const kind = text ? classifyChatText(text) : null
     if (kind === null) continue
     if (kind === 'ko') return { lang: 'ko', mirrorUserLanguage: false }
+    if (kind === 'en-request') return { lang: 'en', mirrorUserLanguage: false }
     if (kind === 'other') {
       if (mixedEnglish) break
       return { lang: 'en', mirrorUserLanguage: true }

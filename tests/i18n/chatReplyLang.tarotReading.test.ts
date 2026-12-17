@@ -178,6 +178,28 @@ describe('/api/tarot/interpret-stream — the first reading follows the question
     }
   )
 
+  it.each([
+    'Will my ex contact me again? 한국어로 설명해줘',
+    'Will he come back? 이게 무슨 뜻이에요?',
+    '영어 잘 못해요. will he come back?',
+  ])('English line + Korean question or request %j → KO prompt', async (q) => {
+    await send(q)
+    const arg = h.stream.mock.calls[0][0] as { systemPrompt: string; userPrompt: string }
+    expect(arg.systemPrompt.startsWith(TAROT_RULES_KO)).toBe(true)
+    expect(arg.systemPrompt).not.toContain('English only')
+    expect(arg.userPrompt).toContain('# 사용자의 질문')
+  })
+
+  it.each(['Will 지훈 come back?', 'Future with 지훈?', 'Is 민준 the one for me?'])(
+    'English question with a Korean name %j → EN prompt',
+    async (q) => {
+      await send(q)
+      const arg = h.stream.mock.calls[0][0] as { systemPrompt: string; userPrompt: string }
+      expect(arg.systemPrompt.startsWith(TAROT_RULES_EN)).toBe(true)
+      expect(arg.userPrompt).toContain('1. The Lovers - union, choice')
+    }
+  )
+
   it('English question → EN prompt, byte-identical to before', async () => {
     await send(EN_Q)
     const arg = h.stream.mock.calls[0][0] as { systemPrompt: string; userPrompt: string }
