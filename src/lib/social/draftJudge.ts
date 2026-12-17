@@ -636,36 +636,31 @@ function intIn(v: unknown, max: number): number | null {
 
 /**
  * "zero" 값이 사유 없음을 뜻하는 말 — 모델이 빈 칸 대신 "none"·"N/A"·"-" 를 적는다. 이것을 0점으로
- * 세면 멀쩡한 후보가 judge_veto 로 지워져 슬롯이 굶는다. 비교는 소문자 · 앞뒤 따옴표·괄호·마침표 제거 뒤.
+ * 세면 멀쩡한 후보가 judge_veto 로 지워져 슬롯이 굶는다. 비교는 normalizeZeroText 뒤 (소문자 ·
+ * 문장부호·괄호·따옴표·대시는 공백으로 · 공백 하나로).
  */
-const NO_ZERO_REASON = new Set([
-  '',
-  'none',
-  'no',
-  'n/a',
-  'na',
-  'n.a',
-  '-',
-  '--',
-  '—',
-  '–',
-  'false',
-  'null',
-  'nil',
-  'undefined',
-  '0',
-  'nothing',
-  'ok',
-  'okay',
-  'fine',
-  'no reason',
-  'not applicable',
-  'no zero',
-  'no hard zero',
-  'no issue',
-  'no issues',
-  'none found',
-])
+const NO_ZERO_REASON = new Set(['', 'no', 'false', 'null', 'nil', 'undefined', '0'])
+
+/**
+ * 이렇게 *시작하면* 사유 없음 — "No issues found", "none (all good)", "no hard-zero", "Not a hard
+ * zero", "n/a — fine", "nothing to flag", "None of the above", "clean", "pass" (2026-12-17 검증:
+ * 정확히 같은 말만 받던 표가 이런 변형을 실제 사유로 세어 멀쩡한 후보를 0점으로 지웠다).
+ * 단어 경계까지 — "passive-aggressive bait" · "cleanse" 는 사유다.
+ */
+const NO_ZERO_REASON_PREFIX =
+  /^(?:none|no (?:issues?|problems?|hard|zeros?|reason|violations?|concerns?|red flags?)|nothing|not a (?:hard )?zero|not applicable|n ?\/ ?a|n a|na|clean|pass(?:es|ed)?|ok(?:ay)?|fine|all good|all clear)(?:\b|$)/
+
+/** 사유 없음 머리말 뒤에 "but / except / however" 가 오면 실제 사유다 ("none, but the CTA is bait"). */
+const ZERO_CONTRAST = /\b(?:but|except|however|although|though|yet)\b/
+
+function normalizeZeroText(v: string): string {
+  return v
+    .toLowerCase()
+    .replace(/[\u2010-\u2015\u2212_-]+/g, ' ')
+    .replace(/[.,;:!?…*`~"'\u201c\u201d\u2018\u2019()[\]{}<>∅]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
 
 /**
  * v2 "zero" 칸의 실제 사유 — 사유 문자열이면 그 문자열, true 면 'zero'(모델이 0점이라고만 적음),
@@ -674,11 +669,11 @@ const NO_ZERO_REASON = new Set([
 export function zeroReasonOf(v: unknown): string | null {
   if (v === true) return 'zero'
   if (typeof v !== 'string') return null
-  const norm = v
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .replace(/^[\s"'\u201c\u201d\u2018\u2019([{]+|[\s"'\u201c\u201d\u2018\u2019)\]}.!]+$/g, '')
-  return NO_ZERO_REASON.has(norm) ? null : v.trim()
+  const norm = normalizeZeroText(v)
+  if (NO_ZERO_REASON.has(norm)) return null
+  const head = NO_ZERO_REASON_PREFIX.exec(norm)
+  if (head && !ZERO_CONTRAST.test(norm.slice(head[0].length))) return null
+  return v.trim()
 }
 
 /**
@@ -741,10 +736,13 @@ export function parseJudgeVerdictV2(raw: unknown, validNs: number[]): JudgeVerdi
       const sorted = [...validNs].sort((a, b) => a - b)
       const total = (n: number, platform: 'instagram' | 'threads') =>
         criteriaTotal(byN.get(n)![platform].criteria)
+      // 같은 n 이 두 번 오면 점수는 첫 항목이지만, 어느 항목이든 실제 사유가 있으면 0점이다.
+      const isZero = (n: number, platform: 'instagram' | 'threads') =>
+        byN.get(n)![platform].zero || zeroHints[platform].has(n)
       const best = (platform: 'instagram' | 'threads'): number | null => {
         let winner: number | null = null
         for (const n of sorted) {
-          if (byN.get(n)![platform].zero) continue
+          if (isZero(n, platform)) continue
           if (winner === null || total(n, platform) > total(winner, platform)) winner = n
         }
         return winner
@@ -762,7 +760,7 @@ export function parseJudgeVerdictV2(raw: unknown, validNs: number[]): JudgeVerdi
         })
       }
       const zeroedOn = (platform: 'instagram' | 'threads') =>
-        sorted.filter((n) => byN.get(n)![platform].zero)
+        sorted.filter((n) => isZero(n, platform))
       const platformVerdict = (
         n: number | null,
         platform: 'instagram' | 'threads'

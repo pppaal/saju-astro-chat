@@ -537,6 +537,104 @@ describe('zero parsing — only a real reason is a hard zero', () => {
     expect(v.zeroed).toEqual({ instagram: [1], threads: [] })
   })
 
+  // 2026-12-17 검증 zero.out.json: 정확히 같은 말만 받던 표가 이 변형들을 실제 사유로 세었다.
+  const NO_REASON_VARIANTS = [
+    'none;',
+    'none,',
+    'none?',
+    'None —',
+    'none - all clear',
+    'No hard-zero',
+    'no hard zeros',
+    'No issues found',
+    'no problems',
+    'nothing to flag',
+    'none applies',
+    'None of the above',
+    'no violations',
+    'Not a hard zero',
+    'n/a — fine',
+    'N.A.',
+    'clean',
+    'pass',
+    'Passes.',
+    'none (all good)',
+    'All good!',
+    'all clear',
+    'fine',
+    'okay.',
+    '[None]',
+    '∅',
+  ]
+  it.each(NO_REASON_VARIANTS)(
+    '"%s" (a no-reason phrase after normalising) is not a hard zero',
+    (word) => {
+      expect(zeroReasonOf(word)).toBeNull()
+      const v = parseJudgeVerdictV2(
+        {
+          candidates: [
+            { n: 1, instagram: { ...mid, zero: word }, threads: { ...full, zero: word } },
+            { n: 2, instagram: { ...full, zero: word }, threads: { ...mid, zero: word } },
+          ],
+        },
+        [1, 2]
+      )!
+      expect(v.zeroed).toEqual({ instagram: [], threads: [] })
+      expect(v.instagram.winner).toBe(2)
+      expect(v.threads.winner).toBe(1)
+    }
+  )
+
+  it.each([
+    'engagement bait',
+    'asks readers to comment below',
+    'holiday framed as a bad day',
+    'near-duplicate of a recent line',
+    'pairs two zodiac animals',
+    'zero',
+    'yes',
+    'URL',
+    // 사유 없음처럼 시작하지만 실제 사유를 덧붙였다.
+    'none, but the CTA asks readers to comment',
+    'No issues except a two-animal pairing',
+    'Fine — however it promises money',
+    // 단어 경계 — 머리말이 아니다.
+    'passive-aggressive bait',
+    'cleanse ritual (health claim)',
+    'nonetheless fear framing',
+    'no disclaimer on a money promise',
+  ])('"%s" is a real reason ⇒ still a hard zero', (reason) => {
+    expect(zeroReasonOf(reason)).toBe(reason)
+    const v = parseJudgeVerdictV2(
+      {
+        candidates: [
+          { n: 1, instagram: { ...full, zero: reason }, threads: full },
+          { n: 2, instagram: mid, threads: mid },
+        ],
+      },
+      [1, 2]
+    )!
+    expect(v.zeroed.instagram).toEqual([1])
+    expect(v.instagram.winner).toBe(2)
+  })
+
+  it('v2: a duplicate entry for the same n with a real reason still zeroes it (first entry no longer wins)', () => {
+    const v = parseJudgeVerdictV2(
+      {
+        candidates: [
+          { n: 1, instagram: full, threads: full },
+          { n: 2, instagram: mid, threads: mid },
+          { n: 1, instagram: { ...full, zero: 'engagement bait' }, threads: full },
+        ],
+      },
+      [1, 2]
+    )!
+    expect(v.v2).toBe(true)
+    expect(v.zeroed).toEqual({ instagram: [1], threads: [] })
+    expect(v.instagram.winner).toBe(2)
+    expect(v.threads.winner).toBe(1)
+  })
+
   it('runBestOf: "none" in every zero field ⇒ the judge picks normally (no starvation)', async () => {
     judgeFor = (hooks) => ({
       candidates: hooks.map((h, i) => ({
