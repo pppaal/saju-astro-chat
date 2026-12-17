@@ -276,11 +276,16 @@ export function validateCandidate(
     c.youtube.caption,
     c.youtube.script,
   ].join('\n')
-  for (const name of bannedHits(allText)) problems.push(`banned:${name}`)
+  // 후크는 이미지에 한 줄로 그려진다 — 그 꼴(field)도 본다(줄바꿈·태그·숨은 글자를 뺀 글).
+  const banned = new Set([...bannedHits(allText), ...bannedHits(hook, { field: true })])
+  for (const name of banned) problems.push(`banned:${name}`)
   // 두려움·돈/건강/안전 약속·띠 짝짓기·말버릇 (publicTextRules.copySafetyHits).
-  for (const name of copySafetyHits(allText, { onHoliday: opts.onHoliday === true })) {
-    problems.push(`unsafe:${name}`)
-  }
+  const onHoliday = opts.onHoliday === true
+  const unsafe = new Set([
+    ...copySafetyHits(allText, { onHoliday }),
+    ...copySafetyHits(hook, { onHoliday, field: true }),
+  ])
+  for (const name of unsafe) problems.push(`unsafe:${name}`)
   // 소재 기준 검사 — 다음 7일 시리즈는 앞날을 다룬다("today" 는 엔진의 그날 문장을 다른 날에
   // 붙인 흔적), Sheep 은 소재에 있을 때만(매일 붙는 말버릇 방지).
   const subjectText = [subject.nameEn, ...subject.keywordsEn].join('\n')

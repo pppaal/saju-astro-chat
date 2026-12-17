@@ -48,9 +48,10 @@ export function textProblem(s: string, opts: VisualTextOpts = {}): string | null
   if (EMOJI_RE.test(s)) return 'emoji'
   if (HANGUL_RE.test(s) || !mostlyEnglish(s)) return 'not_english'
   if (BRAND_OR_PERSON_RE.test(s)) return 'brand_or_person'
-  const banned = bannedHits(s)
+  // 한 칸의 글 — 이미지에선 한 줄로 접혀 그려진다(field: 그 꼴도 본다).
+  const banned = bannedHits(s, { field: true })
   if (banned.length > 0) return `banned:${banned[0]}`
-  const unsafe = copySafetyHits(s, { onHoliday: opts.onHoliday === true })
+  const unsafe = copySafetyHits(s, { onHoliday: opts.onHoliday === true, field: true })
   if (unsafe.length > 0) return `unsafe:${unsafe[0]}`
   if (SKY_CLAIM_RE.test(s)) return 'sky_claim'
   if (PERSONAL_PREDICTION_RE.test(s)) return 'prediction'

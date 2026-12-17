@@ -262,9 +262,16 @@ export function draftVisualKind(d: SocialPostDraft): 'reel' | 'carousel' | null 
  */
 export function bannedCopyHits(draft: SocialPostDraft, platform: SocialPlatform): string[] {
   const caption = draft.variants.find((v) => v.platform === platform)?.caption ?? ''
-  const text = [draft.hook ?? '', caption].join('\n')
+  const hook = draft.hook ?? ''
+  const text = [hook, caption].join('\n')
   const onHoliday = typeof draft.date === 'string' && holidayNameEn(draft.date) !== null
-  return [...bannedHits(text), ...copySafetyHits(text, { onHoliday }).map((n) => `unsafe:${n}`)]
+  // 후크는 이미지에 한 줄로 그려진다 — 그 꼴(field)도 본다.
+  const banned = new Set([...bannedHits(text), ...bannedHits(hook, { field: true })])
+  const unsafe = new Set([
+    ...copySafetyHits(text, { onHoliday }),
+    ...copySafetyHits(hook, { onHoliday, field: true }),
+  ])
+  return [...banned, ...[...unsafe].map((n) => `unsafe:${n}`)]
 }
 
 /**

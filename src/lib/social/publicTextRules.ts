@@ -2,6 +2,8 @@
  * 소셜 공개 문구 결정론 규칙 (초안 본문·비주얼 문구·자동 답글·댓글 사전 필터 공용). 순수 모듈.
  */
 
+import { drawnForms } from './drawnText'
+
 /**
  * 한글(자모·호환 자모·확장 자모·음절). 소셜 공개 문구는 미국 독자용 영어 전용이라 한글이
  * 한 글자라도 있으면 거절한다. 한자는 허용 — 초안 규칙이 간지를 "Water-Snake day (癸巳)"
@@ -86,10 +88,20 @@ const BANNED: Array<{ name: string; re: RegExp }> = [
   },
 ]
 
-/** 금지 패턴 이름 목록(중복 제거). */
-export function bannedHits(text: string): string[] {
+/** 글 검사 옵션 — field: 한 칸의 글(후크·장 제목·비트)이라 이미지에서 한 줄로 접혀 그려진다. */
+export interface DrawnCheckOpts {
+  field?: boolean
+}
+
+/**
+ * 금지 패턴 이름 목록(중복 제거). 쓴 그대로 + 이미지에 그려지는 꼴(drawnText.drawnForms — 태그·첫머리
+ * 대시·숨은 글자를 뺀 글)을 함께 본다: "- Like this if you're a Dragon" 은 그려지면 미끼 문장이다.
+ */
+export function bannedHits(text: string, opts: DrawnCheckOpts = {}): string[] {
   const hits = new Set<string>()
-  for (const b of BANNED) if (b.re.test(text)) hits.add(b.name)
+  for (const form of [text, ...drawnForms(text, opts.field === true)]) {
+    for (const b of BANNED) if (!hits.has(b.name) && b.re.test(form)) hits.add(b.name)
+  }
   return [...hits]
 }
 
@@ -991,14 +1003,25 @@ function holidayDayDowner(text: string, onHoliday: boolean): boolean {
  * 안전 패턴 이름 목록(중복 제거). onHoliday — 발행일이 공휴일(holidays.holidayNameEn)이라는 것을
  * 호출자가 알 때(초안 검증). 모르면 글의 공휴일 인사로 판단한다.
  */
-export function copySafetyHits(text: string, opts: { onHoliday?: boolean } = {}): string[] {
+export function copySafetyHits(
+  text: string,
+  opts: { onHoliday?: boolean } & DrawnCheckOpts = {}
+): string[] {
   const hits = new Set<string>()
-  for (const s of COPY_SAFETY) {
-    if (hits.has(s.name)) continue
-    if (s.re ? s.re.test(text) : s.test?.(text)) hits.add(s.name)
-  }
-  if (holidayDowner(text) || holidayDayDowner(text, opts.onHoliday === true)) {
-    hits.add('holiday_downer')
+  // 쓴 그대로 + 이미지에 그려지는 꼴(drawnText.drawnForms — 이모지·제로폭 공백은 띄어 쓰고, 숨은 글자·
+  // 태그·첫머리 대시는 빼고, 공백을 접은 글). 원문은 지나도 그려진 글이 "Money is coming" 이면 걸린다.
+  // 그려진 꼴이 원문과 같으면(보통의 한 줄 문구) 한 번만 본다.
+  for (const form of [text, ...drawnForms(text, opts.field === true)]) {
+    for (const s of COPY_SAFETY) {
+      if (hits.has(s.name)) continue
+      if (s.re ? s.re.test(form) : s.test?.(form)) hits.add(s.name)
+    }
+    if (
+      !hits.has('holiday_downer') &&
+      (holidayDowner(form) || holidayDayDowner(form, opts.onHoliday === true))
+    ) {
+      hits.add('holiday_downer')
+    }
   }
   return [...hits]
 }
@@ -1144,6 +1167,17 @@ export function oneAnimalTexts(texts: readonly string[], anchor?: string): strin
       const cut = own ? cutBefore(sentence, own.at, other.at) : null
       if (cut) kept.push(cut)
     }
-    return kept.join(' ').replace(/\s+/g, ' ').trim()
+    const out = kept.join(' ').replace(/\s+/g, ' ').trim()
+    // 자른 문구는 원문과 다른 글이다 — 원문이 지난 검사를 자른 문구도 다시 지나야 찍힌다. 뒤 절이
+    // 풀어 주던 말이 절을 떼면 약속·겁주기로 남는다("Rats should buy gold and Horses should wait." →
+    // "Rats should buy gold"). 걸리면 빈 문구(호출자가 제목으로 채운다).
+    if (out && out !== text.replace(/\s+/g, ' ').trim() && cutUnsafe(out)) return ''
+    return out
   })
+}
+
+function cutUnsafe(text: string): boolean {
+  return (
+    bannedHits(text, { field: true }).length > 0 || copySafetyHits(text, { field: true }).length > 0
+  )
 }
