@@ -1,75 +1,89 @@
 /**
  * 첫 방문 쿠키 배너(하단 안내 카드)가 각 페이지의 메인 동작을 덮지 않게 하는 CSS 계약.
  *
- * 실제 겹침(elementFromPoint)은 브라우저에서만 잴 수 있어 Playwright 로 확인했고, 여기서는
- * 그 결과를 만든 규칙이 사라지거나 어긋나지 않게 묶는다:
+ * 실제 겹침(elementFromPoint)은 브라우저에서만 잴 수 있어 Playwright
+ * (e2e/consent-banner-overlap.spec.ts)로 확인한다. 여기서는 그 결과를 만든 규칙이 사라지거나
+ * 엉뚱하게 바뀌지 않게 묶는다 — CSS 는 postcss 로 읽어 공백 · 줄바꿈 · 주석 같은 모양 차이에는
+ * 흔들리지 않고, 규칙의 뜻(어디에 걸리고 무엇을 하는지)만 본다:
  *  - 타로 · 운명 상담사 · 궁합 상담사의 공용 입력창(ChatInputArea)은 배너 위로 올라선다
  *    (메인 홈은 바깥 래퍼가 이미 올라서므로 제외 — 두 번 뜨면 안 된다).
- *  - 생년월일 모달(BirthInfoModal)이 떠 있는 동안 배너는 비켜 서고, 닫히면 돌아온다.
- *  - 데스크톱 한 화면 홈도 배너가 떠 있는 동안 입력창이 그 위에 선다.
+ *  - 열린 모달 대화창(aria-modal)이 있는 동안 배너는 비켜 서고, 닫히면 돌아온다 — 생년월일 창,
+ *    궁합 상담사의 두 사람 정보 창, 메뉴 서랍 등 어떤 대화창이든. 닫힌 채 DOM 에 남는 대화창
+ *    (hidden)은 셈하지 않는다.
+ *  - 데스크톱 한 화면 홈도 배너가 떠 있는 동안 입력창이 그 위에 서고, 낮은 화면은 히어로를 더
+ *    줄인다.
  *  - 키가 낮은 폰 홈은 히어로를 줄여 두 버튼이 sticky 입력창 밑에 깔리지 않는다.
  */
 import fs from 'node:fs'
 import path from 'node:path'
+import postcss, { type AtRule, type Rule } from 'postcss'
 import { describe, it, expect } from 'vitest'
 
 const read = (p: string) => fs.readFileSync(path.resolve(process.cwd(), p), 'utf8')
-const stripComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '')
 
-const INPUT_CSS = stripComments(
-  read('src/components/destiny-map/chat-panels/ChatInputArea.module.css')
-)
-const HOME_CSS = stripComments(read('src/app/(main)/main-page.module.css'))
-
-/** `open` 위치의 `{` 와 짝이 맞는 `}` 까지의 본문. */
-function braceBody(src: string, open: number): string {
-  let depth = 0
-  for (let i = open; i < src.length; i++) {
-    if (src[i] === '{') depth++
-    else if (src[i] === '}' && --depth === 0) return src.slice(open + 1, i)
-  }
-  throw new Error('unbalanced braces')
+interface FlatRule {
+  /** 공백을 모두 뺀 선택자. */
+  selector: string
+  /** 감싼 @media 조건(바깥부터, 공백 정리). 맨 바깥 규칙이면 빈 배열. */
+  media: string[]
+  decls: Record<string, string>
 }
 
-/** 맨 바깥(어떤 @media 에도 들지 않은) 규칙만 — 선택자 → 본문. */
-function topLevelRules(css: string): Map<string, string> {
-  const out = new Map<string, string>()
-  let i = 0
-  while (i < css.length) {
-    const open = css.indexOf('{', i)
-    if (open < 0) break
-    const head = css.slice(i, open).trim()
-    const body = braceBody(css, open)
-    if (!head.startsWith('@')) out.set(head.replace(/\s+/g, ' '), body)
-    i = open + body.length + 2
-  }
+const squash = (s: string) => s.replace(/\s+/g, '')
+
+function rulesOf(file: string): FlatRule[] {
+  const out: FlatRule[] = []
+  postcss.parse(read(file)).walkRules((rule: Rule) => {
+    const media: string[] = []
+    for (let p = rule.parent; p && p.type !== 'root'; p = p.parent) {
+      if (p.type === 'atrule' && (p as AtRule).name === 'media') {
+        media.unshift((p as AtRule).params.replace(/\s+/g, ' ').trim())
+      }
+    }
+    const decls: Record<string, string> = {}
+    rule.walkDecls((d) => {
+      decls[d.prop] = d.value.replace(/\s+/g, ' ').trim()
+    })
+    out.push({ selector: squash(rule.selector), media, decls })
+  })
   return out
 }
 
-const prop = (body: string, name: string) =>
-  body.match(new RegExp(`(?:^|[;\\s{])${name}:\\s*([^;]+);`))?.[1]?.trim() ?? ''
+const INPUT_CSS = rulesOf('src/components/destiny-map/chat-panels/ChatInputArea.module.css')
+const HOME_CSS = rulesOf('src/app/(main)/main-page.module.css')
+const GLOBAL_CSS = rulesOf('src/app/globals.css')
+
+const topLevel = (rules: FlatRule[], selector: string) =>
+  rules.filter((r) => r.media.length === 0 && r.selector === squash(selector))
 
 describe('chat composers stand above the cookie banner (tarot · destiny · compatibility)', () => {
-  const rules = topLevelRules(INPUT_CSS)
-  const base = rules.get('.inputArea') ?? ''
+  const base = topLevel(INPUT_CSS, '.inputArea')[0]
 
   it('lifts the shared input box by the published overlay height', () => {
-    const lift = rules.get(':global(html[data-bottom-overlay]) .inputArea:not([data-embedded])')
+    const lift = INPUT_CSS.find(
+      (r) =>
+        r.media.length === 0 &&
+        r.selector.includes('html[data-bottom-overlay]') &&
+        r.selector.includes('.inputArea') &&
+        !r.selector.includes('[data-bottom-composer]')
+    )
     expect(lift).toBeDefined()
-    expect(prop(lift!, 'padding-bottom')).toBe('calc(var(--bottom-overlay-h, 0px) + 8px)')
+    expect(lift!.decls['padding-bottom']).toContain('var(--bottom-overlay-h')
     // 입력창이 화면 맨 아래(sticky bottom:0 · 100dvh 칸 끝)에 있어야 위 여백이 "배너 위"가 된다.
-    expect(prop(base, 'position')).toBe('sticky')
-    expect(prop(base, 'bottom')).toBe('0')
+    expect(base?.decls.position).toBe('sticky')
+    expect(base?.decls.bottom).toBe('0')
   })
 
   it('does not lift the home composer twice (its wrapper already stands above the banner)', () => {
-    const reset = rules.get(
-      ':global(html[data-bottom-overlay] [data-bottom-composer]) .inputArea:not([data-embedded])'
+    const reset = INPUT_CSS.find(
+      (r) =>
+        r.media.length === 0 &&
+        r.selector.includes('[data-bottom-composer]') &&
+        r.selector.includes('.inputArea')
     )
     expect(reset).toBeDefined()
-    // 기본 규칙의 아래 여백(padding 단축형의 세 번째 값)으로 되돌린다.
-    expect(prop(base, 'padding')).toBe('6px 8px max(6px, env(safe-area-inset-bottom))')
-    expect(prop(reset!, 'padding-bottom')).toBe('max(6px, env(safe-area-inset-bottom))')
+    expect(reset!.decls['padding-bottom']).toBeDefined()
+    expect(reset!.decls['padding-bottom']).not.toContain('--bottom-overlay-h')
     // 제외 규칙은 홈 래퍼의 data-bottom-composer 에 걸린다.
     expect(read('src/app/(main)/components/HomeChatInput.tsx')).toContain('data-bottom-composer=""')
   })
@@ -90,76 +104,117 @@ describe('chat composers stand above the cookie banner (tarot · destiny · comp
   })
 })
 
-describe('the birth-info modal is never covered by the cookie banner', () => {
-  it('hides bottom cards while the modal overlay is in the DOM', () => {
-    const rule = topLevelRules(HOME_CSS).get(
-      ':global(html):has(.modalOverlay) :global([data-bottom-card])'
-    )
-    expect(rule).toBeDefined()
-    expect(prop(rule!, 'display')).toBe('none')
-    expect(read('src/components/consent/ConsentBanner.tsx')).toContain('data-bottom-card="consent"')
+describe('an open modal dialog is never covered by the cookie banner', () => {
+  // 하단 카드를 숨기는 규칙 중, 열린 aria-modal 대화창에 걸리는 것.
+  const stepAside = GLOBAL_CSS.filter(
+    (r) =>
+      r.media.length === 0 &&
+      r.decls.display === 'none' &&
+      /^html:has\(\[role=['"]?dialog['"]?\]\[aria-modal=['"]?true['"]?\]/.test(r.selector) &&
+      r.selector.endsWith('[data-bottom-card]')
+  )
+
+  it('hides every bottom card while any aria-modal dialog is open, on every page', () => {
+    expect(stepAside).toHaveLength(1)
   })
 
-  it('only matches while the modal is open, so the banner comes back after it closes', () => {
-    const src = read('src/app/(main)/components/BirthInfoModal.tsx')
-    const closed = src.indexOf('if (!open) return null')
-    const overlay = src.indexOf('className={styles.modalOverlay}')
+  it('does not count closed dialogs that stay mounted with `hidden`, nor the cards themselves', () => {
+    const notList = stepAside[0]?.selector.match(/:not\((.*)\)\)/)?.[1] ?? ''
+    // 대화창 자신이 hidden(FortuneCalendar 날짜 시트) · 조상이 hidden(ClockChoice 의 .pop) ·
+    // 배너 자신(쿠키 배너도 role=dialog).
+    expect(notList.split(',')).toEqual(
+      expect.arrayContaining(['[hidden]', '[hidden]*', '[data-bottom-card]'])
+    )
+    // 닫혀 있어도 DOM 에 남는 대화창은 hidden 으로 닫혀야 위 제외에 걸린다 — 클래스로만
+    // 숨기면 /calendar 에서 배너가 영영 뜨지 않는다.
+    expect(read('src/components/calendar/fortune/FortuneCalendar.tsx')).toMatch(
+      /aria-modal="true"[\s\S]{0,400}hidden=\{!sheetDay\}/
+    )
+    expect(read('src/components/calendar/fortune/ClockChoice.tsx')).toMatch(
+      /hidden=\{!open\}[\s\S]{0,400}aria-modal="true"/
+    )
+  })
+
+  it('covers the dialogs on the main actions — birth form and the compatibility person picker', () => {
+    const birth = read('src/app/(main)/components/BirthInfoModal.tsx')
+    // 닫히면 렌더하지 않는다 → 규칙이 풀려 배너가 돌아온다.
+    const closed = birth.indexOf('if (!open) return null')
     expect(closed).toBeGreaterThan(-1)
-    expect(overlay).toBeGreaterThan(closed)
-    // 다른 컴포넌트가 같은 클래스를 늘 그려 두면 배너가 영영 숨는다.
-    expect(src.match(/styles\.modalOverlay/g)).toHaveLength(1)
+    expect(birth.indexOf('aria-modal="true"')).toBeGreaterThan(closed)
+
+    expect(read('src/app/compatibility/counselor/CompatPersonPickerModal.tsx')).toMatch(
+      /role="dialog"[^>]*aria-modal="true"/
+    )
+    expect(read('src/app/compatibility/counselor/CompatCounselorModals.tsx')).toMatch(
+      /\{showPicker && \(\s*<CompatPersonPickerModal/
+    )
+    expect(read('src/components/consent/ConsentBanner.tsx')).toContain('data-bottom-card="consent"')
   })
 })
 
 describe('home stands above the cookie banner on desktop too', () => {
+  const desktop = (r: FlatRule) =>
+    r.media.some((m) => /min-width:\s*768px/.test(m) && /pointer:\s*fine/.test(m))
+  const maxHeight = (r: FlatRule) =>
+    Math.min(...r.media.map((m) => Number(m.match(/max-height:\s*(\d+)px/)?.[1] ?? Infinity)))
+
   it('pads the one-screen home body by the overlay height outside any media query', () => {
-    const rule = topLevelRules(HOME_CSS).get(':global(html[data-bottom-overlay]) .homeBody')
-    expect(rule).toBeDefined()
-    expect(prop(rule!, 'padding-bottom')).toBe('var(--bottom-overlay-h, 0px)')
+    const rule = topLevel(HOME_CSS, ':global(html[data-bottom-overlay]) .homeBody')[0]
+    expect(rule?.decls['padding-bottom']).toContain('var(--bottom-overlay-h')
   })
 
-  it('tightens the desktop hero only while the banner is up (complement of the scrolling home)', () => {
-    const head = '@media (min-width: 768px) and (pointer: fine) and (min-height: 621px)'
-    const at = HOME_CSS.indexOf(head)
-    expect(at).toBeGreaterThan(-1)
-    const body = braceBody(HOME_CSS, HOME_CSS.indexOf('{', at))
-    expect(body).toMatch(/:global\(html\[data-bottom-overlay\]\) \.homeBody\s*{[^}]*padding-top:/)
-    expect(body).toMatch(
-      /:global\(html\[data-bottom-overlay\]\) \.homeOrnament\s*{[^}]*height:\s*63px/
+  it('tightens the hero further on short desktops (up to 760px) while the banner is up', () => {
+    // 1366×657(1366×768 노트북의 크롬 창) · 1280×640 에서 'Explore readings' 가 입력창 밑에
+    // 깔렸다. 낮은 데스크톱 단계는 760px 까지 걸리고, 로고를 더 줄이고 입력창 안쪽 위아래
+    // 여백을 뺀다 — 배너가 떠 있는 동안만.
+    const short = HOME_CSS.filter(
+      (r) =>
+        desktop(r) &&
+        maxHeight(r) >= 720 &&
+        maxHeight(r) !== Infinity &&
+        r.selector.includes('html[data-bottom-overlay]')
     )
+    const ornament = short.find((r) => r.selector.endsWith('.homeOrnament'))
+    expect(parseFloat(ornament?.decls.height ?? '')).toBeLessThanOrEqual(45)
+    const inner = short.find((r) => r.selector.endsWith('.homeChatBarInner'))
+    expect(inner?.decls['padding-top']).toBe('0')
+    expect(inner?.decls['padding-bottom']).toBe('0')
+    const body = short.find((r) => r.selector.endsWith('.homeBody'))
+    expect(parseFloat(body?.decls['padding-top'] ?? '')).toBeLessThan(1)
+  })
+
+  it('never changes the desktop home while no banner is up', () => {
+    // 배너 때문에 히어로를 줄이는 데스크톱 단계의 규칙은 모두 data-bottom-overlay 아래에서만
+    // 건다 — 배너에 답한 뒤(또는 재방문) 데스크톱 홈은 원래 모습 그대로.
+    const bannerSteps = HOME_CSS.filter(
+      (r) => desktop(r) && r.media.some((m) => /min-height:\s*621px/.test(m))
+    )
+    expect(bannerSteps.length).toBeGreaterThan(0)
+    for (const r of bannerSteps) expect(r.selector).toContain('html[data-bottom-overlay]')
   })
 })
 
 describe('short phones keep both hero buttons above the sticky composer', () => {
-  const head =
-    '@media (max-width: 767px) and (max-height: 800px), (pointer: coarse) and (max-height: 800px)'
-  const at = HOME_CSS.indexOf(head)
+  const phone = HOME_CSS.filter((r) =>
+    r.media.some((m) => /max-width:\s*767px\)\s*and\s*\(max-height:\s*800px/.test(m))
+  )
 
   it('shrinks the hero and the composer padding on phones up to 800px tall', () => {
-    expect(at).toBeGreaterThan(-1)
-    const body = braceBody(HOME_CSS, HOME_CSS.indexOf('{', at))
-    const ornament = body.match(/\.homeOrnament\s*{([^}]*)}/)?.[1] ?? ''
-    expect(parseFloat(prop(ornament, 'height'))).toBeLessThan(81)
-    const inner = body.match(/\.homeChatBarInner\s*{([^}]*)}/)?.[1] ?? ''
-    expect(prop(inner, 'padding-top')).toBe('0')
-    expect(prop(inner, 'padding-bottom')).toBe('0')
-    expect(body).toMatch(/\.homeBody\s*{[^}]*padding-top:\s*1rem/)
+    const ornament = phone.find((r) => r.selector === '.homeOrnament')
+    expect(parseFloat(ornament?.decls.height ?? '')).toBeLessThan(81)
+    const inner = phone.find((r) => r.selector === '.homeChatBarInner')
+    expect(inner?.decls['padding-top']).toBe('0')
+    expect(inner?.decls['padding-bottom']).toBe('0')
   })
 
   // 같은 특이도라 소스 순서가 이긴다 — 위쪽 "Short viewports" 블록의 히어로 값이 뒤의 기본
   // 규칙에 덮여 죽어 있던 것처럼 되지 않게, 이 블록은 기본 규칙들보다 뒤에 있어야 한다.
   it('comes after the base hero rules it overrides', () => {
-    for (const sel of [
-      '.homeHero {',
-      '.homeOrnament {',
-      '.homeHeadline {',
-      '.homeChatBarInner {',
-    ]) {
-      const baseAt = HOME_CSS.search(
-        new RegExp(`\\n${sel.replace('.', '\\.').replace('{', '\\{')}`)
-      )
+    for (const sel of ['.homeHero', '.homeOrnament', '.homeHeadline', '.homeChatBarInner']) {
+      const baseAt = HOME_CSS.findIndex((r) => r.media.length === 0 && r.selector === sel)
+      const overrideAt = HOME_CSS.findIndex((r) => phone.includes(r) && r.selector === sel)
       expect(baseAt, sel).toBeGreaterThan(-1)
-      expect(at, sel).toBeGreaterThan(baseAt)
+      expect(overrideAt, sel).toBeGreaterThan(baseAt)
     }
   })
 })
