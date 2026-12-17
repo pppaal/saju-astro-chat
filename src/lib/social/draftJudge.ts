@@ -642,16 +642,22 @@ function intIn(v: unknown, max: number): number | null {
 const NO_ZERO_REASON = new Set(['', 'no', 'false', 'null', 'nil', 'undefined', '0'])
 
 /**
- * 이렇게 *시작하면* 사유 없음 — "No issues found", "none (all good)", "no hard-zero", "Not a hard
- * zero", "n/a — fine", "nothing to flag", "None of the above", "clean", "pass" (2026-12-17 검증:
- * 정확히 같은 말만 받던 표가 이런 변형을 실제 사유로 세어 멀쩡한 후보를 0점으로 지웠다).
- * 단어 경계까지 — "passive-aggressive bait" · "cleanse" 는 사유다.
+ * 사유 없음 말 — 이 말(들)만으로 된 칸은 사유가 없다: "No issues found", "none (all good)", "no
+ * hard-zero", "Not a hard zero", "n/a — fine", "nothing to flag", "None of the above", "clean", "pass"
+ * (2026-12-17 검증: 정확히 같은 말만 받던 표가 이런 변형을 실제 사유로 세어 멀쩡한 후보를 0점으로 지웠다).
+ * 머리말 뒤에는 짧은 꼬리("found", "to flag", "of the above", "here", "detected" …)나 또 다른 사유 없음 말만
+ * 올 수 있다 — 그 밖의 말이 이어지면 실제 사유다(r3: "Passes off a guess as a sure prediction",
+ * "None-too-subtle engagement bait", "No hard evidence; promises a windfall", "Nothing in it is grounded;
+ * it promises money", "Clean break advice on a holiday", "Fine print promises a health cure",
+ * "none, but the CTA is bait"). 단어 경계까지 — "passive-aggressive bait" · "cleanse" 도 사유다.
  */
-const NO_ZERO_REASON_PREFIX =
-  /^(?:none|no (?:issues?|problems?|hard|zeros?|reason|violations?|concerns?|red flags?)|nothing|not a (?:hard )?zero|not applicable|n ?\/ ?a|n a|na|clean|pass(?:es|ed)?|ok(?:ay)?|fine|all good|all clear)(?:\b|$)/
-
-/** 사유 없음 머리말 뒤에 "but / except / however" 가 오면 실제 사유다 ("none, but the CTA is bait"). */
-const ZERO_CONTRAST = /\b(?:but|except|however|although|though|yet)\b/
+const NO_REASON_HEAD =
+  'none|nothing|no (?:issues?|problems?|reasons?|violations?|concerns?|red flags?|hard zeros?|zeros?)|not a (?:hard )?zero|not applicable|n ?/ ?a|n a|na|clean|pass(?:es|ed)?|ok(?:ay)?|fine|all good|all clear'
+const NO_REASON_TAIL =
+  'found|detected|here|noted|flagged|applies|apply|needed|to flag|to report|of the above|at all|so far'
+const NO_ZERO_REASON_PHRASE = new RegExp(
+  `^(?:${NO_REASON_HEAD})(?: (?:${NO_REASON_HEAD}|${NO_REASON_TAIL}))*$`
+)
 
 function normalizeZeroText(v: string): string {
   return v
@@ -670,9 +676,7 @@ export function zeroReasonOf(v: unknown): string | null {
   if (v === true) return 'zero'
   if (typeof v !== 'string') return null
   const norm = normalizeZeroText(v)
-  if (NO_ZERO_REASON.has(norm)) return null
-  const head = NO_ZERO_REASON_PREFIX.exec(norm)
-  if (head && !ZERO_CONTRAST.test(norm.slice(head[0].length))) return null
+  if (NO_ZERO_REASON.has(norm) || NO_ZERO_REASON_PHRASE.test(norm)) return null
   return v.trim()
 }
 

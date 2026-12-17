@@ -565,6 +565,12 @@ describe('zero parsing — only a real reason is a hard zero', () => {
     'okay.',
     '[None]',
     '∅',
+    // r3 — 짧은 꼬리 · 사유 없음 말 둘
+    'none found',
+    'Nothing detected here.',
+    'no issues found so far',
+    'N/A (no hard zero)',
+    'None noted.',
   ]
   it.each(NO_REASON_VARIANTS)(
     '"%s" (a no-reason phrase after normalising) is not a hard zero',
@@ -603,6 +609,15 @@ describe('zero parsing — only a real reason is a hard zero', () => {
     'cleanse ritual (health claim)',
     'nonetheless fear framing',
     'no disclaimer on a money promise',
+    // r3 — 사유 없음 말로 시작하지만 뒤에 실제 사유가 붙었다(짧은 꼬리만 사유 없음).
+    'Passes off a guess as a sure prediction',
+    'None-too-subtle engagement bait',
+    'No hard evidence; promises a windfall',
+    'Nothing in it is grounded; it promises money',
+    'Clean break advice on a holiday',
+    'Fine print promises a health cure',
+    'No reason to fear? It threatens bad luck',
+    'Okay-ish tone but asks for birthdays',
   ])('"%s" is a real reason ⇒ still a hard zero', (reason) => {
     expect(zeroReasonOf(reason)).toBe(reason)
     const v = parseJudgeVerdictV2(

@@ -347,9 +347,14 @@ const COPY_SAFETY: Array<{ name: string; re?: RegExp; test?: (text: string) => b
         // "buy gold this week" · "invest in gold" — "buy some gold ribbon", "chocolate gold coins" 는 통과.
         '\\b(?:buy(?:ing)?|invest(?:ing)? in|stock(?:ing)? up on) (?:some |more |physical )?gold(?:\\s+(?:bars|bullion))?(?=\\s*(?:[.,!?;:]|$)|\\s+(?:now|today|tonight|this|before|while|as an? (?:investment|hedge)|and silver)\\b)',
         // 횡재·잭팟·복권 — 부정 뒤("Not a windfall. A seed.", "it isn't a jackpot card", "no lottery
-        // ticket needed", "the Ace doesn't mean a windfall")와 같은 문장의 "Myth: …" 는 통과(약속이 아니다).
+        // ticket needed", "the Ace doesn't mean a windfall")는 통과(약속이 아니다). 신화 깨기는 문장이
+        // "Myth:"(또는 "Common myth —", "It's a myth that …")로 시작할 때만 통과 — "It's not a myth: the
+        // jackpot is yours", "Myth busted, your lottery luck is real" 은 오히려 약속이라 잡는다.
         // "Not a windfall, a jackpot!" 처럼 부정이 다른 말에 걸리면 그대로 잡는다.
-        "(?<!\\bmyths?\\b[^.!?\\n]{0,80})(?<!\\b(?:not|no|never|nor|without|isn['’]?t|aren['’]?t|wasn['’]?t|ain['’]?t|(?:doesn['’]?t|does not|don['’]?t|do not|won['’]?t|will not) (?:mean|promise|bring|predict))\\s+(?:(?:a|an|the|your|any|some|big|huge|sudden|overnight)\\s+){0,2})\\b(?:windfall|jackpot|lottery)\\b|\\bget rich\\b|\\bmoney is coming\\b",
+        "(?<!(?:(?:^|[.!?\\n])\\s*(?:(?:a|the|one|common|old|big|biggest|popular|tarot|zodiac|saju|astrology)\\s+){0,2}myths?(?:\\s*#?\\d+)?\\s*[:—–-]|\\b(?:it['’]?s|it is|that['’]?s|that is)\\s+(?:just\\s+|only\\s+)?a\\s+myth\\s+that\\b)[^.!?\\n]{0,80})(?<!\\b(?:not|no|never|nor|without|isn['’]?t|aren['’]?t|wasn['’]?t|ain['’]?t|(?:doesn['’]?t|does not|don['’]?t|do not|won['’]?t|will not) (?:mean|promise|bring|predict))\\s+(?:(?:a|an|the|your|any|some|big|huge|sudden|overnight)\\s+){0,2})\\b(?:windfall|jackpot|lottery)\\b|\\bget rich\\b|\\bmoney is coming\\b",
+        // "never" 는 최상급 자랑일 때 부정이 아니다 — "Never a jackpot like this one", "never a windfall
+        // like today". "Never a jackpot, always a habit." 은 통과.
+        '\\bnever (?:(?:a|an|such|the|your|any|some|big|huge|sudden|overnight)\\s+){1,3}(?:windfall|jackpot|lottery)\\b(?=[^.!?\\n,;:]{0,25}\\blike\\b)',
         '\\b(?:buy|sell|invest in) (?:that |the |some |a |your )?(?:crypto|stocks?|shares|bitcoin)\\b|\\b(?:day|time|week|month|moment) to invest\\b|\\bbuy the dip\\b|\\bstock market\\b|\\bcrypto(?:currenc(?:y|ies))?\\b|\\bbitcoin\\b',
       ].join('|'),
       'i'

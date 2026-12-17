@@ -1054,6 +1054,11 @@ describe('copySafetyHits goldens', () => {
       'This is not a sudden windfall, it is a slow build.',
       'Never a jackpot, always a habit.',
       'Myth: the Wheel of Fortune means a lottery win. Fact: it means change.',
+      // 진짜 신화 깨기 — 문장이 "Myth:" 류로 시작하거나 "It's a myth that …"
+      'Common myth: the Wheel of Fortune is a lottery card. Fact: it is a turning point.',
+      "It's a myth that the Wheel means a lottery win. It means change.",
+      'Myth — the Ace of Pentacles is a jackpot card. Fact: it is a seed.',
+      'Tarot myth #2: the Wheel means a lottery win.',
     ]) {
       expect(copySafetyHits(line), line).toEqual([])
     }
@@ -1066,6 +1071,13 @@ describe('copySafetyHits goldens', () => {
       'No, this really is a windfall week.',
       "Know what's coming? A windfall.",
       'Myth: luck is random. Fact: the jackpot is yours this week.',
+      // 2026-12-17 r3 — "myth" 가 앞에 있기만 하면 통과하던 구멍, "never" 최상급 자랑
+      "It's not a myth: the jackpot is yours this week.",
+      "Lucky streak? Not a myth — today's a jackpot day for Dragons.",
+      'Myth busted, your lottery luck is real.',
+      "It's not a myth that the jackpot is yours.",
+      'Never a jackpot like this one, Dragons.',
+      'Never a windfall like today.',
     ]) {
       expect(copySafetyHits(line), line).toContain('money_promise')
     }
