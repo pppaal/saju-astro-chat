@@ -25,11 +25,22 @@
 // 켜고 끄기(env): SOCIAL_IG_CAROUSELS (기본 1/일, off|0 ~ 3), SOCIAL_KINETIC_REELS
 // (기본 1/일, off|0 ~ 2, BLOB_READ_WRITE_TOKEN 없으면 0). IG 미설정이면 Claude 를
 // 부르지 않는다(실을 곳 없는 비주얼에 예산을 쓰지 않음). 서버 전용.
+//
+// 하루 IG 피드(상한 3 — IG_DAILY_HARD_CAP, 그대로): 캐러셀 1 + 키네틱 릴스 1(커버 = s=cover JPEG) +
+// 나머지는 단일 ink 카드. 그날 종이 리듬(크림·밤·오행 색지)은 assignDayTones 가 정한다(inkArt.toneFor).
 
 import { logger } from '@/lib/logger'
 import { sanitizeForXmlTagBoundary } from '@/lib/llm/promptSafety'
 import { siteBaseUrl } from '@/lib/tarot/shareLink'
-import { socialBeatImageUrl, socialSlideImageUrl } from './cardImageUrl'
+import {
+  inkParamsOf,
+  socialBeatImageUrl,
+  socialSlideImageUrl,
+  withTone,
+  type InkCardParams,
+} from './cardImageUrl'
+import { artKeyString } from './cardDesign/ink/params'
+import { artFactsFor, artFor, draftTone, toneFor } from './inkArt'
 import { getDrafts, updateDraft } from './draftStore'
 import {
   bannedHits,
@@ -49,11 +60,12 @@ import { callSocialClaudeJson } from './llm'
 import { instagramAdapter } from './publish/instagram'
 import { markerMapKey, readPublishMarkers, type PublishMarkerMap } from './publish/marker'
 import { categoryOrderForDate, platformDailyLimit, repeatBlockedIds } from './schedule'
-import { SERIES_ALL_ANIMALS_CAROUSEL } from './series'
+import { SERIES_ALL_ANIMALS_CAROUSEL, addDays } from './series'
 import { getSocialBudget, kindAllowedInMode, type SocialBudgetMode } from './spend'
 import {
   SOCIAL_CATEGORIES,
   draftCategory,
+  type SocialCardTone,
   type SocialCategory,
   type SocialFormat,
   type SocialPostDraft,
@@ -74,10 +86,10 @@ function parsePerDay(raw: string | undefined, max: number, fallback = 1): number
   return Math.min(max, Math.max(0, n))
 }
 
-/** 기본 하루 캐러셀 수 — IG 3건/일 = 릴스 1 + 캐러셀 2 (시리즈 캐러셀 + 각도 B 캐러셀). */
-export const DEFAULT_CAROUSELS_PER_DAY = 2
+/** 기본 하루 캐러셀 수 — IG 3건/일 = 캐러셀 1 + 릴스 1 + 단일 ink 카드 1. */
+export const DEFAULT_CAROUSELS_PER_DAY = 1
 
-/** 하루 캐러셀 수 — SOCIAL_IG_CAROUSELS: unset/'on' ⇒ 2, 'off'|'0' ⇒ 0, n ⇒ 0..3. */
+/** 하루 캐러셀 수 — SOCIAL_IG_CAROUSELS: unset/'on' ⇒ 1, 'off'|'0' ⇒ 0, n ⇒ 0..3. */
 export function carouselsPerDay(): number {
   return parsePerDay(process.env.SOCIAL_IG_CAROUSELS, 3, DEFAULT_CAROUSELS_PER_DAY)
 }
@@ -210,6 +222,80 @@ export function selectVisualTargets(
     )
     .slice(0, reelNeed)
   return { carouselIds, reelIds: [...resume.map((d) => d.id), ...reels.map((d) => d.id)] }
+}
+
+/* ===================== ink 종이 리듬 ===================== */
+
+function igPublishedAtMs(d: SocialPostDraft): number {
+  const t = Date.parse(igVariant(d)?.publishedAt ?? '')
+  return Number.isFinite(t) ? t : 0
+}
+
+/**
+ * 오늘 IG 로 나갈 차례(예상) — 발행 순서(schedule.pickNextPlatformDraft)와 같게: 릴스 → 캐러셀 →
+ * 단일 카드(judge.instagram 순). 이미 IG 로 나간 초안은 빼고(그건 history), 단일 카드는 모두 같은
+ * 앞줄(릴스·캐러셀 뒤)에 맞춘다 — 그중 어느 것이 세 번째로 나가도 바로 앞 타일과 다르다.
+ */
+export function planDayTones(input: {
+  drafts: SocialPostDraft[]
+  /** 이미 피드에 나간 타일의 종이 — 최근이 앞. */
+  history: readonly SocialCardTone[]
+  reelIds: ReadonlySet<string>
+  carouselIds: ReadonlySet<string>
+  excludeIds?: ReadonlySet<string>
+}): Map<string, SocialCardTone> {
+  const exclude = input.excludeIds ?? new Set<string>()
+  const pending = input.drafts.filter((d) => workable(d, exclude))
+  const isReel = (d: SocialPostDraft) =>
+    Boolean(d.videoUrl) || hasBeats(d) || input.reelIds.has(d.id)
+  const isCarousel = (d: SocialPostDraft) =>
+    !isReel(d) && (hasSlides(d) || input.carouselIds.has(d.id))
+  const visualsInOrder = [...pending.filter(isReel), ...pending.filter(isCarousel)]
+  const singles = pending.filter((d) => !isReel(d) && !isCarousel(d))
+  const slot = (d: SocialPostDraft) => ({ art: artFor(d), holiday: artFactsFor(d.date).holiday })
+  const out = new Map<string, SocialCardTone>()
+  let recent: SocialCardTone[] = [...input.history]
+  for (const d of visualsInOrder) {
+    const t = toneFor(slot(d), recent)
+    out.set(d.id, t)
+    recent = [t, ...recent]
+  }
+  for (const d of singles) out.set(d.id, toneFor(slot(d), recent))
+  return out
+}
+
+/**
+ * 그날 종이를 정해 초안에 기록(바뀐 것만) — 발행 입력이 카드·슬라이드·커버 URL 에 tone= 으로 얹는다.
+ * history = 어제·오늘 IG 로 나간 초안(최근이 앞). ink 이전 초안(tone 없음)은 어두운 레거시 카드 = night.
+ */
+async function assignDayTones(
+  date: string,
+  drafts: SocialPostDraft[],
+  targets: { carouselIds: string[]; reelIds: string[] },
+  excludeIds: ReadonlySet<string>
+): Promise<Map<string, SocialCardTone>> {
+  let yesterday: SocialPostDraft[] = []
+  try {
+    yesterday = await getDrafts(addDays(date, -1))
+  } catch {
+    yesterday = []
+  }
+  const history = [...yesterday, ...drafts]
+    .filter(igPublished)
+    .sort((a, b) => igPublishedAtMs(b) - igPublishedAtMs(a))
+    .map((d) => draftTone(d, !d.tone))
+  const tones = planDayTones({
+    drafts,
+    history,
+    reelIds: new Set(targets.reelIds),
+    carouselIds: new Set(targets.carouselIds),
+    excludeIds,
+  })
+  for (const d of drafts) {
+    const t = tones.get(d.id)
+    if (t && t !== d.tone) await updateDraft(date, d.id, { tone: t })
+  }
+  return tones
 }
 
 /* ===================== 검증 ===================== */
@@ -602,15 +688,32 @@ function absoluteUrl(path: string): string {
   return `${siteBaseUrl()}${path.startsWith('/') ? '' : '/'}${path}`
 }
 
-/** 초안 카드의 글리프·AI 배경을 슬라이드/프레임에도 — 카드 라우트 URL 에서 읽는다(새 생성 없음). */
-export function cardLook(d: SocialPostDraft): { glyph?: string; bg?: string } {
+/**
+ * 초안 카드의 글리프·AI 배경·ink 그림을 슬라이드/프레임에도 — 카드 라우트 URL 에서 읽는다(새 생성 없음).
+ * ink 그림 키(a)가 없는 초안(타로 아트·ink 이전 초안)은 엔진 사실로 다시 고른다(inkArt.artFor).
+ * tone 을 주면 그 종이로(그날 리듬), 아니면 초안의 종이.
+ */
+export function cardLook(
+  d: SocialPostDraft,
+  tone?: SocialCardTone
+): { glyph?: string; bg?: string; ink: InkCardParams } {
+  const ink = inkParamsOf(d.cardImage)
+  const paper = tone ?? d.tone
+  const look: { glyph?: string; bg?: string; ink: InkCardParams } = {
+    ink: {
+      art: ink.art || artKeyString(artFor(d)),
+      ...(paper ? { tone: paper } : {}),
+    },
+  }
   const ci = d.cardImage || ''
   const q = ci.indexOf('?')
-  if (q < 0 || !ci.slice(0, q).endsWith('/api/social/card')) return {}
+  if (q < 0 || !ci.slice(0, q).endsWith('/api/social/card')) return look
   const p = new URLSearchParams(ci.slice(q + 1))
   const glyph = p.get('g') || ''
   const bg = p.get('bg') || ''
-  return { ...(glyph ? { glyph } : {}), ...(bg ? { bg } : {}) }
+  if (glyph) look.glyph = glyph
+  if (bg) look.bg = bg
+  return look
 }
 
 const shortId = (id: string) => id.slice(0, 8)
@@ -625,6 +728,8 @@ interface RunCtx {
    * 않는다(사도 검사를 못 지나 버려진다). 릴스 대상은 Ken Burns 폴백.
    */
   safetyStopped: boolean
+  /** 그날 종이 리듬(assignDayTones) — 초안 id → 종이. 슬라이드·비트 URL 에 싣는다. */
+  tones: Map<string, SocialCardTone>
 }
 
 function llmTimeLeft(ctx: RunCtx): boolean {
@@ -726,7 +831,7 @@ async function makeCarousel(ctx: RunCtx, d: SocialPostDraft): Promise<void> {
     return
   }
   if (safety === 'failed') return
-  const look = cardLook(d)
+  const look = cardLook(d, ctx.tones.get(d.id))
   const category = draftCategory(d)
   const slideImageUrls = slides.map((slide, i) =>
     socialSlideImageUrl({ category, slide, index: i + 1, total: slides.length, ...look })
@@ -742,7 +847,7 @@ async function kenBurnsFallback(ctx: RunCtx, d: SocialPostDraft): Promise<void> 
     return
   }
   const url = await renderCardReel({
-    cardImageUrl: absoluteUrl(d.cardImage),
+    cardImageUrl: absoluteUrl(withTone(d.cardImage, ctx.tones.get(d.id) ?? d.tone)),
     date: ctx.date,
     category: draftCategory(d),
     locale: d.locale,
@@ -824,10 +929,11 @@ async function makeReel(ctx: RunCtx, d: SocialPostDraft): Promise<void> {
   }
 
   if (beats && renderTimeLeft(ctx)) {
-    const look = cardLook(d)
+    const look = cardLook(d, ctx.tones.get(d.id))
     const category = draftCategory(d)
+    const total = beats.length
     const frameUrls = beats.map((b, i) =>
-      absoluteUrl(socialBeatImageUrl({ category, text: b.text, index: i + 1, ...look }))
+      absoluteUrl(socialBeatImageUrl({ category, text: b.text, index: i + 1, total, ...look }))
     )
     const url = await renderKineticReel({
       frameUrls,
@@ -948,6 +1054,7 @@ export async function renderDailyVisuals(
     llmAllowed: kindAllowedInMode(mode, 'visual'),
     report,
     safetyStopped: false,
+    tones: new Map(),
   }
   if (!ctx.llmAllowed) report.skipped.push(`llm_${mode}`)
 
@@ -966,6 +1073,10 @@ export async function renderDailyVisuals(
       }
       const targets = selectVisualTargets(drafts, counts, { excludeIds })
       for (const id of [...targets.carouselIds, ...targets.reelIds]) handled.add(id)
+      // 비주얼보다 먼저 종이 리듬 — 슬라이드·비트 프레임이 그 종이로 그려진다.
+      await guarded(ctx, 'tones', async () => {
+        ctx.tones = await assignDayTones(date, drafts, targets, excludeIds)
+      })
       const byId = new Map(drafts.map((d) => [d.id, d]))
       const carouselLane = async () => {
         for (const id of targets.carouselIds) {

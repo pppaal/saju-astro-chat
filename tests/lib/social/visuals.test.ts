@@ -52,6 +52,7 @@ import {
   DEFAULT_CAROUSELS_PER_DAY,
   carouselsPerDay,
   kineticReelsPerDay,
+  planDayTones,
   renderDailyVisuals,
   selectVisualTargets,
   textProblem,
@@ -219,13 +220,13 @@ afterEach(() => {
 /* ===================== env ===================== */
 
 describe('carouselsPerDay / kineticReelsPerDay', () => {
-  it('SOCIAL_IG_CAROUSELS: unset/on ⇒ 2 (IG 3/day = reel + 2 carousels), off/0 ⇒ 0, n ⇒ 0..3, 알 수 없는 값 ⇒ 기본 2', () => {
-    expect(DEFAULT_CAROUSELS_PER_DAY).toBe(2)
+  it('SOCIAL_IG_CAROUSELS: unset/on ⇒ 1 (IG 3/day = 캐러셀 1 + 릴스 1 + ink 단일 1), off/0 ⇒ 0, n ⇒ 0..3, 알 수 없는 값 ⇒ 기본 1', () => {
+    expect(DEFAULT_CAROUSELS_PER_DAY).toBe(1)
     const cases: Array<[string | undefined, number]> = [
-      [undefined, 2],
-      ['', 2],
-      ['on', 2],
-      ['ON', 2],
+      [undefined, 1],
+      ['', 1],
+      ['on', 1],
+      ['ON', 1],
       ['off', 0],
       ['0', 0],
       ['false', 0],
@@ -234,7 +235,7 @@ describe('carouselsPerDay / kineticReelsPerDay', () => {
       ['3', 3],
       ['9', 3],
       ['-1', 0],
-      ['banana', 2],
+      ['banana', 1],
     ]
     for (const [v, want] of cases) {
       if (v === undefined) delete process.env.SOCIAL_IG_CAROUSELS
@@ -717,7 +718,7 @@ function todayDrafts(): SocialPostDraft[] {
 
 describe('renderDailyVisuals', () => {
   const far = () => Date.now() + 250_000
-  // 아래 시나리오는 캐러셀 1 + 릴스 1 기준(예전 기본). 기본 2 는 'renderDailyVisuals — 기본 IG 3' 에서.
+  // 아래 시나리오는 캐러셀 1 + 릴스 1(기본과 같다 — env 로 고정). 캐러셀 2 는 'IG 3 — 릴스 1 + 캐러셀 2' 에서.
   beforeEach(() => {
     process.env.SOCIAL_IG_CAROUSELS = '1'
   })
@@ -944,7 +945,7 @@ describe('renderDailyVisuals', () => {
   })
 })
 
-describe('기본 IG 3 — 릴스 1 + 캐러셀 2 (시리즈 캐러셀 먼저)', () => {
+describe('IG 3 — 릴스 1 + 캐러셀 2 (SOCIAL_IG_CAROUSELS=2 · 시리즈 캐러셀 먼저)', () => {
   const two = { carousels: 2, reels: 1 }
 
   it('시리즈 초안이 점수와 무관하게 첫 캐러셀, 둘째는 각도 B list3/myth_fact/save_for_later, 릴스는 남은 최고점', () => {
@@ -964,8 +965,32 @@ describe('기본 IG 3 — 릴스 1 + 캐러셀 2 (시리즈 캐러셀 먼저)', 
     expect(t.reelIds).toEqual(['top'])
   })
 
-  it('renderDailyVisuals (env 없음) ⇒ 캐러셀 2 + 키네틱 릴스 1 = visual 호출 3회, 이미지·영상 모델 호출 없음', async () => {
+  it('renderDailyVisuals (env 없음) ⇒ 기본 캐러셀 1(시리즈) + 키네틱 릴스 1 = visual 호출 2회 — 나머지 한 칸은 ink 단일 이미지', async () => {
     delete process.env.SOCIAL_IG_CAROUSELS
+    useStore([
+      ...todayDrafts(),
+      draft('series', {
+        ig: 1,
+        category: 'zodiac',
+        series: 'week12',
+        seriesSlug: 'tiger',
+      }),
+    ])
+    const r = await renderDailyVisuals(DATE, { deadlineMs: Date.now() + 250_000 })
+    expect(r.carousels).toBe(1)
+    expect(r.kineticReels).toBe(1)
+    expect(callsOf('visual')).toHaveLength(2)
+    expect(callsOf('safety')).toHaveLength(2)
+    expect(store.find((d) => d.id === 'series')!.slides).toHaveLength(5)
+    expect(store.filter((d) => d.slides?.length)).toHaveLength(1)
+    // 릴스는 캐러셀이 아닌 초안 하나 — 한 초안에 두 비주얼은 없다.
+    const kinetic = store.filter((d) => d.videoKind === 'kinetic')
+    expect(kinetic).toHaveLength(1)
+    expect(kinetic[0].id).not.toBe('series')
+  })
+
+  it('renderDailyVisuals (SOCIAL_IG_CAROUSELS=2) ⇒ 캐러셀 2 + 키네틱 릴스 1 = visual 호출 3회, 이미지·영상 모델 호출 없음', async () => {
+    process.env.SOCIAL_IG_CAROUSELS = '2'
     useStore([
       ...todayDrafts(),
       draft('series', {
@@ -1197,5 +1222,70 @@ describe('LLM safety check on every visual set (the regex is only a backstop)', 
     expect(VISUAL_SYSTEM_PROMPT).toContain(
       'never tell readers to comment, reply, DM, tag, share, save, like or follow'
     )
+  })
+})
+
+/* ===================== 그날 종이 리듬 (ink) ===================== */
+
+describe('planDayTones — 예상 발행 순서(릴스 → 캐러셀 → 단일)로 종이를 정한다', () => {
+  const tarot = (id: string, o: Parameters<typeof draft>[1] = {}) => draft(id, o)
+  const saju = (id: string, o: Partial<SocialPostDraft> = {}) =>
+    draft(id, { category: 'saju', cardName: 'Wood-Rat day', isReversed: false, ...o })
+
+  it('바로 앞 타일과 다르게 — 어제 마지막(밤) 다음 릴스는 밤 X, 캐러셀은 릴스와 다르게, 단일은 캐러셀과 다르게', () => {
+    const drafts = [tarot('reel'), saju('car'), tarot('s1'), saju('s2', { category: 'calendar' })]
+    const t = planDayTones({
+      drafts,
+      history: ['night'],
+      reelIds: new Set(['reel']),
+      carouselIds: new Set(['car']),
+    })
+    expect(t.get('reel')).not.toBe('night')
+    expect(t.get('car')).not.toBe(t.get('reel'))
+    // 단일 카드는 모두 같은 앞줄(캐러셀 뒤)에 맞춘다 — 어느 것이 세 번째로 나가도 이웃과 다르다.
+    expect(t.get('s1')).not.toBe(t.get('car'))
+    expect(t.get('s2')).not.toBe(t.get('car'))
+    expect(t.size).toBe(4)
+  })
+
+  it('이미 IG 로 나간 초안·제외 초안은 정하지 않는다(그건 history)', () => {
+    const t = planDayTones({
+      drafts: [tarot('done', { igPublished: true }), tarot('x'), tarot('y')],
+      history: [],
+      reelIds: new Set(),
+      carouselIds: new Set(),
+      excludeIds: new Set(['y']),
+    })
+    expect([...t.keys()]).toEqual(['x'])
+  })
+
+  it('공휴일(12/25)엔 밤 종이 없음 — 타로도', () => {
+    const t = planDayTones({
+      drafts: [tarot('a', { date: '2026-12-25' }), tarot('b', { date: '2026-12-25' })],
+      history: ['day'],
+      reelIds: new Set(['a']),
+      carouselIds: new Set(),
+    })
+    expect([...t.values()]).not.toContain('night')
+    expect(t.get('a')).not.toBe('day')
+  })
+
+  it('renderDailyVisuals 가 그날 종이를 초안에 기록한다(바뀐 것만) — 발행 입력이 URL 에 얹는다', async () => {
+    process.env.SOCIAL_IG_CAROUSELS = '1'
+    useStore(todayDrafts())
+    await renderDailyVisuals(DATE, { deadlineMs: Date.now() + 250_000 })
+    const toneWrites = h.updateDraft.mock.calls.filter(
+      (c: unknown[]) => (c[2] as Partial<SocialPostDraft>).tone !== undefined
+    )
+    expect(toneWrites.length).toBeGreaterThan(0)
+    for (const d of store) expect(d.tone, d.id).toBeDefined()
+    // 다시 돌려도 같은 종이면 쓰지 않는다
+    h.updateDraft.mockClear()
+    await renderDailyVisuals(DATE, { deadlineMs: Date.now() + 250_000 })
+    expect(
+      h.updateDraft.mock.calls.filter(
+        (c: unknown[]) => (c[2] as Partial<SocialPostDraft>).tone !== undefined
+      )
+    ).toHaveLength(0)
   })
 })

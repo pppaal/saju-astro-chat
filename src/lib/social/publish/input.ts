@@ -5,7 +5,7 @@
 // 나가는 것과 같아야 하기 때문이다. 어댑터·락·Redis 기록은 여기 없다.
 
 import { siteBaseUrl } from '@/lib/tarot/shareLink'
-import { publishableCardImage } from '../cardImageUrl'
+import { inkParamsOf, publishableCardImage, socialReelCoverUrl, withTone } from '../cardImageUrl'
 import {
   draftCategory,
   type SocialPlatform,
@@ -22,12 +22,36 @@ function absoluteImageUrl(cardImage: string | undefined): string | undefined {
   return `${siteBaseUrl()}${cardImage.startsWith('/') ? '' : '/'}${cardImage}`
 }
 
-/** 캐러셀 슬라이드 URL(2~10장) → 절대 URL. 범위 밖이면 캐러셀 아님. */
+/** 캐러셀 슬라이드 URL(2~10장) → 절대 URL(그날 종이 tone 을 얹어). 범위 밖이면 캐러셀 아님. */
 function carouselImageUrls(draft: SocialPostDraft): string[] | undefined {
   const raw = draft.slideImageUrls
   if (!Array.isArray(raw) || raw.length < 2 || raw.length > 10) return undefined
-  const urls = raw.map((u) => absoluteImageUrl(u)).filter((u): u is string => Boolean(u))
+  const urls = raw
+    .map((u) => absoluteImageUrl(withTone(u, draft.tone)))
+    .filter((u): u is string => Boolean(u))
   return urls.length === raw.length ? urls : undefined
+}
+
+/**
+ * 릴스 커버(s=cover JPEG) — 프로필 그리드에 보이는 타일. 후크 + 단일 카드와 같은 그림·종이.
+ * 카드 URL 이 우리 라우트가 아니면(외부 이미지) 그림 키 없이 카테고리 기본 그림.
+ */
+function reelCoverUrl(draft: SocialPostDraft, card: string | undefined): string | undefined {
+  const hook = (draft.hook ?? '').trim()
+  if (!hook) return undefined
+  const ink = inkParamsOf(card)
+  return absoluteImageUrl(
+    socialReelCoverUrl({
+      category: draftCategory(draft),
+      hook,
+      title: draft.cardName ?? '',
+      ink: {
+        ...(ink.art ? { art: ink.art } : {}),
+        ...(draft.tone ? { tone: draft.tone } : {}),
+        ...(ink.dateLabel ? { dateLabel: ink.dateLabel } : {}),
+      },
+    })
+  )
 }
 
 /**
@@ -39,6 +63,8 @@ export function publishCardImage(draft: SocialPostDraft): string | undefined {
     cardImage: draft.cardImage,
     cardName: draft.cardName ?? '',
     hook: draft.hook ?? '',
+    isReversed: draft.isReversed,
+    tone: draft.tone,
   })
 }
 
@@ -59,10 +85,11 @@ export function buildPublishInput(
       : platform === 'threads'
         ? []
         : variant.hashtags
+  const card = publishCardImage(draft)
   const input: PublishInput = {
     caption: variant.caption,
     hashtags,
-    imageUrl: absoluteImageUrl(publishCardImage(draft)),
+    imageUrl: absoluteImageUrl(card),
     videoUrl: draft.videoUrl,
     script: variant.script,
   }
@@ -71,6 +98,11 @@ export function buildPublishInput(
   if (platform === 'instagram') {
     const slides = carouselImageUrls(draft)
     if (slides) input.carouselImageUrls = slides
+    // 릴스 커버 — 그리드 타일이 영상 첫 프레임이 아니라 ink 카드가 되게(cover_url).
+    if (draft.videoUrl) {
+      const cover = reelCoverUrl(draft, card)
+      if (cover) input.coverUrl = cover
+    }
   }
   return input
 }

@@ -204,11 +204,22 @@ type ReelOutcome =
   // fallbackSafe = 게시가 일어나지 않았음이 확실 → 단일 이미지로 다시 게시해도 중복 없음.
   | { ok: false; error: string; fallbackSafe: boolean }
 
-async function publishReel(c: Creds, videoUrl: string, caption: string): Promise<ReelOutcome> {
-  // share_to_feed 로 피드에도 같이 노출.
+async function publishReel(
+  c: Creds,
+  videoUrl: string,
+  caption: string,
+  coverUrl?: string
+): Promise<ReelOutcome> {
+  // share_to_feed 로 피드에도 같이 노출. cover_url = 그리드 타일(ink 커버 JPEG) — 없으면 IG 가 첫 프레임.
   const created = await createContainer(
     c,
-    { media_type: 'REELS', video_url: videoUrl, share_to_feed: 'true', caption },
+    {
+      media_type: 'REELS',
+      video_url: videoUrl,
+      share_to_feed: 'true',
+      caption,
+      ...(coverUrl ? { cover_url: coverUrl } : {}),
+    },
     'container'
   )
   if (!created.ok) return { ok: false, error: created.error, fallbackSafe: true }
@@ -304,7 +315,7 @@ export const instagramAdapter: PublishAdapter = {
       // 확정 실패(인코딩 ERROR·시간 초과·Meta 거절)면 같은 호출에서 카드 이미지로 폴백 —
       // 같은 릴스가 슬롯마다 다시 실패하며 IG 하루치를 막지 않게.
       if (input.videoUrl) {
-        const reel = await publishReel(c, input.videoUrl, caption)
+        const reel = await publishReel(c, input.videoUrl, caption, input.coverUrl)
         if (reel.ok) return reel.result
         if (!reel.fallbackSafe) return fail(reel.error, true)
         if (!input.imageUrl) return fail(reel.error)

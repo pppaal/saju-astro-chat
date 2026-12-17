@@ -270,6 +270,23 @@ describe('Instagram — 미디어 우선순위', () => {
       share_to_feed: 'true',
     })
     expect(calls.some((c) => c.params.is_carousel_item)).toBe(false)
+    // 커버 URL 이 없으면 cover_url 도 없다(IG 가 첫 프레임을 쓴다).
+    expect(calls[0].params.cover_url).toBeUndefined()
+  })
+
+  it('릴스 커버(coverUrl) ⇒ REELS 컨테이너의 cover_url (그리드 타일 = ink 커버 JPEG)', async () => {
+    const cover = 'https://destinypal.com/api/social/card?s=cover&v=saju&h=x&a=el%3Awood&tone=wood'
+    const res = await instagramAdapter.publish({
+      caption: 'cap',
+      hashtags: [],
+      imageUrl: CARD,
+      videoUrl: 'https://blob.example/reel.mp4',
+      coverUrl: cover,
+    })
+    expect(res).toMatchObject({ ok: true, mediaKind: 'reel' })
+    expect(calls[0].params).toMatchObject({ media_type: 'REELS', cover_url: cover })
+    // 커버는 릴스에만 — 다른 호출엔 없다.
+    expect(calls.slice(1).some((c) => c.params.cover_url)).toBe(false)
   })
 
   it('슬라이드가 2장 미만·10장 초과·상대경로면 캐러셀이 아니라 단일 이미지', async () => {
