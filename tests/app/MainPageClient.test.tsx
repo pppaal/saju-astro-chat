@@ -145,7 +145,9 @@ vi.mock('@/app/(main)/birthInfoStorage', () => ({
     info ? `date=${info.birthDate}&gender=${info.gender}&lang=${locale}` : `lang=${locale}`,
 }))
 
-import MainPageClient from '@/app/(main)/MainPageClient'
+import MainPageClient, { SCROLLING_HOME_QUERY } from '@/app/(main)/MainPageClient'
+import fs from 'fs'
+import path from 'path'
 
 const baseMessages = {} as any
 
@@ -349,5 +351,96 @@ describe('MainPageClient', () => {
     await waitFor(() =>
       expect(screen.getByText(/Start by entering your birth details/i)).toBeInTheDocument()
     )
+  })
+})
+
+// 홈 스크롤 잠금은 데스크톱에서만. 폰·터치 화면은 문서가 보통 페이지처럼 스크롤돼야 한다
+// (예전엔 폰에서도 html/body 를 잠가 서비스 목록이 몇 px 로 눌리고 아무것도 스크롤되지 않았다).
+describe('MainPageClient scroll lock', () => {
+  type Listener = () => void
+
+  function stubScrollingQuery(initial: boolean) {
+    const listeners = new Set<Listener>()
+    const mql = {
+      matches: initial,
+      media: SCROLLING_HOME_QUERY,
+      addEventListener: vi.fn((_type: string, l: Listener) => listeners.add(l)),
+      removeEventListener: vi.fn((_type: string, l: Listener) => listeners.delete(l)),
+    }
+    const original = window.matchMedia.bind(window)
+    const spy = vi
+      .spyOn(window, 'matchMedia')
+      .mockImplementation((q: string) =>
+        q === SCROLLING_HOME_QUERY ? (mql as unknown as MediaQueryList) : original(q)
+      )
+    return {
+      spy,
+      listeners,
+      change(next: boolean) {
+        mql.matches = next
+        listeners.forEach((l) => l())
+      },
+    }
+  }
+
+  const overflow = () => ({
+    html: document.documentElement.style.overflow,
+    body: document.body.style.overflow,
+  })
+
+  let stub: ReturnType<typeof stubScrollingQuery> | null = null
+  afterEach(() => {
+    stub?.spy.mockRestore()
+    stub = null
+    document.documentElement.style.overflow = ''
+    document.body.style.overflow = ''
+  })
+
+  it('covers phones and touch screens, not only very short viewports', () => {
+    expect(SCROLLING_HOME_QUERY).toContain('(max-width: 767px)')
+    expect(SCROLLING_HOME_QUERY).toContain('(pointer: coarse)')
+    expect(SCROLLING_HOME_QUERY).toContain('(max-height: 620px)')
+  })
+
+  it('locks html/body on desktop and restores them on unmount', () => {
+    stub = stubScrollingQuery(false)
+    document.body.style.overflow = 'auto'
+    const { unmount } = renderPage()
+    expect(stub.spy).toHaveBeenCalledWith(SCROLLING_HOME_QUERY)
+    expect(overflow()).toEqual({ html: 'hidden', body: 'hidden' })
+    unmount()
+    expect(overflow()).toEqual({ html: '', body: 'auto' })
+    expect(stub.listeners.size).toBe(0)
+  })
+
+  it('leaves the document scrollable on phones / touch screens', () => {
+    stub = stubScrollingQuery(true)
+    renderPage()
+    expect(overflow()).toEqual({ html: '', body: '' })
+  })
+
+  it('follows the media query when it changes (rotate, resize, dock a keyboard)', () => {
+    stub = stubScrollingQuery(false)
+    renderPage()
+    expect(overflow().body).toBe('hidden')
+    stub.change(true)
+    expect(overflow()).toEqual({ html: '', body: '' })
+    stub.change(false)
+    expect(overflow()).toEqual({ html: 'hidden', body: 'hidden' })
+  })
+
+  // JS 쿼리와 CSS 의 폰 스크롤 블록이 어긋나면, 레이아웃은 풀렸는데 문서는 잠기는(또는 반대) 상태가 된다.
+  it('keeps the CSS phone-scroll block in step with the JS query', () => {
+    const css = fs.readFileSync(
+      path.join(process.cwd(), 'src/app/(main)/main-page.module.css'),
+      'utf8'
+    )
+    const block = css.split('@media (max-width: 767px), (pointer: coarse) {')[1] ?? ''
+    expect(block).not.toBe('')
+    const container = block.slice(block.indexOf('.homeContainer {'))
+    expect(container).toMatch(/position:\s*relative/)
+    expect(container).toMatch(/overflow:\s*visible/)
+    expect(block).toMatch(/\.homeChatBar\s*{[^}]*position:\s*sticky/)
+    expect(block).toMatch(/\.homeServiceDropList\s*{[^}]*overflow:\s*visible/)
   })
 })

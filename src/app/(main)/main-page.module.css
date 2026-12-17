@@ -1534,3 +1534,91 @@
  * design tokens "라이트 = 개인 데이터" 정책에 맞춰 base 룰을 직접 라이트
  * 톤으로 통일. compat PersonCard / ProfileEditModal 과 동일한 항상-흰색
  * 패턴. */
+
+/* =====================================================================
+ * 폰·터치 화면 — 홈을 "보통 스크롤 페이지"로 (2026-12 핫픽스).
+ *
+ * 한 화면 고정(fixed 100dvh 컨테이너 + 잘리는 .homeBody + 안에서만 스크롤되는
+ * 서비스 목록)은 폰에서 서비스 목록을 몇 px 로 눌러 버렸다(iPhone 13 4px,
+ * Pixel 7 166px). 문서는 잠겨 있어 아래 카드에 닿을 방법이 없었고, 인앱
+ * 브라우저(인스타·쓰레드·카톡)는 툴바 때문에 더 심했다. 게다가 목록의
+ * overflow-y:auto + overscroll-behavior:contain 이 손가락으로 목록을 밀 때
+ * 페이지 스크롤을 막았다(스크롤할 게 없어도 체인을 끊음).
+ *
+ * 여기서는 문서 하나만 스크롤된다(이중 스크롤 없음): 모든 섹션이 흐름대로
+ * 놓이고, 입력창(.homeChatBar)은 화면 아래에 sticky 로 붙어 항상 보이고
+ * 쓸 수 있다. 키보드가 올라오면 --kb-inset(useKeyboardInset) 만큼 위로 비켜
+ * 선다. 하단 안내(첫 방문 쿠키 배너 · 앱 설치 안내)가 떠 있는 동안엔
+ * (useBottomOverlay 가 <html> 에 data-bottom-overlay + --bottom-overlay-h 를 단다)
+ * 하단 겹침을 피하려고 입력창을 흐름대로 두고, 페이지 끝을 안내 높이만큼 띄워
+ * 맨 아래에서 안내 위에 보이게 한다.
+ * 조건은 MainPageClient 의 SCROLLING_HOME_QUERY 와 짝 — 데스크톱(넓고 마우스)은
+ * 기존 한 화면 레이아웃 그대로.
+ * ===================================================================== */
+@media (max-width: 767px), (pointer: coarse) {
+  .homeContainer {
+    position: relative;
+    inset: auto;
+    height: auto;
+    min-height: 100vh;
+    min-height: 100svh;
+    max-height: none;
+    /* clip 은 스크롤 컨테이너를 만들지 않아 sticky 입력창이 뷰포트 기준으로
+       붙는다(hidden/auto 면 컨테이너 기준이 돼 sticky 가 죽는다). */
+    overflow: visible;
+    overflow-x: clip;
+    overscroll-behavior: auto;
+    touch-action: auto;
+  }
+
+  .homeBody {
+    overflow: visible;
+    /* 하단 안내가 떠 있을 때 맨 아래까지 내리면 입력창이 안내 바로 위에 오도록
+       그만큼 바닥 여백(안내 없으면 0). */
+    padding-bottom: var(--bottom-overlay-h, 0px);
+  }
+
+  .homeMoreWrap {
+    flex: 1 0 auto;
+  }
+
+  /* 목록은 더 이상 자체 스크롤 영역이 아니다 — 페이지와 함께 스크롤. */
+  .homeServiceDropList {
+    flex: 0 0 auto;
+    overflow: visible;
+    overscroll-behavior: auto;
+  }
+
+  .homeChatBar {
+    position: sticky;
+    bottom: var(--kb-inset, 0px);
+    z-index: 5;
+    padding-top: 0.6rem;
+    /* 아래로 지나가는 카드가 라벨/입력창 뒤로 비치지 않게 페이지 배경색으로
+       덮고, 위쪽 0.6rem 만 부드럽게 페이드. */
+    background: linear-gradient(180deg, rgba(7, 9, 26, 0) 0, #07091a 0.6rem);
+  }
+
+  .lightMode .homeChatBar {
+    background: linear-gradient(180deg, rgba(250, 250, 249, 0) 0, #fafaf9 0.6rem);
+  }
+
+  /* 하단 안내가 떠 있는 동안 — 안내와 입력창이 둘 다 하단에 겹쳐 쌓이면 작은
+     화면(인앱 브라우저)에서 히어로가 거의 안 보였다. 그동안만 입력창을 흐름대로
+     둔다(맨 아래로 내리면 안내 바로 위). 안내를 닫으면 다시 하단 고정. */
+  :global(html[data-bottom-overlay]) .homeChatBar {
+    position: relative;
+    bottom: auto;
+  }
+}
+
+/* 좁은 폰(≤360px)은 .homeBody 좌우 패딩이 0.85rem 인데 입력창은 20px 기준
+   음수 마진이라 양옆으로 6px 씩 넘쳐 가로 스크롤이 생겼다(iPhone SE 가
+   326px 로 벌어짐). 입력창 마진을 실제 패딩에 맞춘다. */
+@media (max-width: 360px) {
+  .homeChatBar {
+    width: calc(100% + 1.7rem);
+    margin-left: -0.85rem;
+    margin-right: -0.85rem;
+  }
+}
