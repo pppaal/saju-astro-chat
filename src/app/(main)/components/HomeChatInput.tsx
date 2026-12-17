@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion, useReducedMotion } from 'framer-motion'
 import styles from '../main-page.module.css'
@@ -8,6 +8,7 @@ import type { StoredBirthInfo } from '../birthInfoStorage'
 import { buildCounselorHref } from '../birthInfoStorage'
 import { ChatInputArea, DataSourceToggles } from '@/components/destiny-map/chat-panels'
 import type { DestinySources } from '@/components/destiny-map/chat-types'
+import { useBottomCardsStepAside } from '@/hooks/useBottomCardsStepAside'
 
 interface HomeChatInputProps {
   birthInfo: StoredBirthInfo | null
@@ -60,6 +61,10 @@ export default function HomeChatInput({
   const [submitting, setSubmitting] = useState(false)
   const reduceMotion = useReducedMotion()
   const isKo = locale === 'ko'
+  // 여기 textarea 에 글을 쓰는 동안 폰에서 하단 안내 카드(쿠키 배너 · 앱 설치 안내)가
+  // 잠시 비켜 선다 — 되돌아오는 건 탭이 다 끝난 뒤라 보내기 첫 탭이 카드에 먹히지 않는다.
+  const barRef = useRef<HTMLDivElement>(null)
+  useBottomCardsStepAside(barRef)
 
   // 메인 페이지 = 운명상담사 한 흐름.
   // - 생일 있음 → 바로 운명 상담사로 (질문 전달 → 자동 답변)
@@ -89,7 +94,10 @@ export default function HomeChatInput({
 
   return (
     <motion.div
+      ref={barRef}
       className={styles.homeChatBar}
+      // 하단 고정 입력창 — 글을 쓰는 동안 하단 안내 카드가 비켜 선다(useBottomCardsStepAside).
+      data-bottom-composer=""
       animate={submitting ? { scale: 0.99 } : { scale: 1 }}
       transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
     >

@@ -1534,3 +1534,123 @@
  * design tokens "라이트 = 개인 데이터" 정책에 맞춰 base 룰을 직접 라이트
  * 톤으로 통일. compat PersonCard / ProfileEditModal 과 동일한 항상-흰색
  * 패턴. */
+
+/* =====================================================================
+ * 폰·터치 화면 — 홈을 "보통 스크롤 페이지"로 (2026-12 핫픽스).
+ *
+ * 한 화면 고정(fixed 100dvh 컨테이너 + 잘리는 .homeBody + 안에서만 스크롤되는
+ * 서비스 목록)은 폰에서 서비스 목록을 몇 px 로 눌러 버렸다(iPhone 13 4px,
+ * Pixel 7 166px). 문서는 잠겨 있어 아래 카드에 닿을 방법이 없었고, 인앱
+ * 브라우저(인스타·쓰레드·카톡)는 툴바 때문에 더 심했다. 게다가 목록의
+ * overflow-y:auto + overscroll-behavior:contain 이 손가락으로 목록을 밀 때
+ * 페이지 스크롤을 막았다(스크롤할 게 없어도 체인을 끊음).
+ *
+ * 여기서는 문서 하나만 스크롤된다(이중 스크롤 없음): 모든 섹션이 흐름대로
+ * 놓이고, 입력창(.homeChatBar)은 어느 상태에서든 화면 아래에 sticky 로 붙어
+ * 첫 화면에서 바로 보이고 쓸 수 있다(메인 CTA).
+ * - 하단 안내(첫 방문 쿠키 배너 · 앱 설치 안내)가 떠 있으면 그 바로 위에 선다 —
+ *   useBottomOverlay 가 <html> 에 --bottom-overlay-h(안내 높이 + 아래 여백)를 단다.
+ *   예전엔 안내가 떠 있는 동안 입력창을 흐름대로 내려 둬서, 쿠키 배너가 뜨는 첫
+ *   방문 폰 화면엔 입력창이 아예 없었다. (가로로 눕힌 낮은 화면만 예외 — 아래.)
+ * - 키보드가 올라오면 --kb-inset(useKeyboardInset) 만큼 비켜 선다. 여기에 글을
+ *   쓰는 동안엔 하단 안내가 잠시 비켜 준다(useBottomCardsStepAside · globals.css).
+ * - 안내가 없으면 홈 인디케이터(safe-area) 만큼 입력창 안쪽 아래 여백을 둔다.
+ * - 페이지 끝은 안내 높이만큼 띄워, 맨 아래까지 내리면 마지막 카드 → 입력창 →
+ *   안내 순으로 겹치지 않고 보인다.
+ * 조건은 MainPageClient 의 SCROLLING_HOME_QUERY 와 짝 — 데스크톱(넓고 마우스)은
+ * 기존 한 화면 레이아웃 그대로.
+ * ===================================================================== */
+@media (max-width: 767px), (pointer: coarse) {
+  .homeContainer {
+    position: relative;
+    inset: auto;
+    height: auto;
+    min-height: 100vh;
+    min-height: 100svh;
+    max-height: none;
+    /* clip 은 스크롤 컨테이너를 만들지 않아 sticky 입력창이 뷰포트 기준으로
+       붙는다(hidden/auto 면 컨테이너 기준이 돼 sticky 가 죽는다). */
+    overflow: visible;
+    overflow-x: clip;
+    overscroll-behavior: auto;
+    touch-action: auto;
+    /* 홈 인디케이터 여백은 맨 아래 입력창이 안쪽 여백으로 직접 덮는다(아래
+       .homeChatBar). 여기 두면 맨 끝에서 입력창 밑으로 빈 띠가 한 번 더 생긴다. */
+    padding-bottom: 0;
+  }
+
+  .homeBody {
+    overflow: visible;
+    /* 하단 안내가 떠 있을 때 맨 아래까지 내리면 입력창이 안내 바로 위에 오도록
+       그만큼 바닥 여백(안내 없으면 0). */
+    padding-bottom: var(--bottom-overlay-h, 0px);
+  }
+
+  .homeMoreWrap {
+    flex: 1 0 auto;
+  }
+
+  /* 목록은 더 이상 자체 스크롤 영역이 아니다 — 페이지와 함께 스크롤. */
+  .homeServiceDropList {
+    flex: 0 0 auto;
+    overflow: visible;
+    overscroll-behavior: auto;
+  }
+
+  .homeChatBar {
+    position: sticky;
+    /* 키보드와 하단 안내 중 더 높은 쪽 바로 위. 둘 다 없으면 화면 맨 아래. */
+    bottom: max(var(--kb-inset, 0px), var(--bottom-overlay-h, 0px));
+    z-index: 5;
+    padding-top: 0.6rem;
+    /* 화면 맨 아래에 붙을 때만 홈 인디케이터(safe-area) 만큼 안쪽 여백. 안내나
+       키보드 위에 설 땐 그쪽이 이미 그 여백을 넘으므로 0 이 된다. */
+    padding-bottom: calc(
+      0.3rem +
+        max(
+          0px,
+          env(safe-area-inset-bottom, 0px) - var(--bottom-overlay-h, 0px) - var(--kb-inset, 0px)
+        )
+    );
+    /* 아래로 지나가는 카드가 라벨/입력창 뒤로 비치지 않게 페이지 배경색으로
+       덮고, 위쪽 0.6rem 만 부드럽게 페이드. */
+    background: linear-gradient(180deg, rgba(7, 9, 26, 0) 0, #07091a 0.6rem);
+  }
+
+  .lightMode .homeChatBar {
+    background: linear-gradient(180deg, rgba(250, 250, 249, 0) 0, #fafaf9 0.6rem);
+  }
+}
+
+/* 가로로 눕힌 폰(높이 ≤ 500px) — 입력창(약 200px)을 하단 안내(쿠키 배너 · 앱 설치
+   안내, 100~140px) 위에 함께 고정하면 340~412px 높이에서 화면이 거의 다 덮이고, 둘이
+   겹치거나 맨 아래 서비스 카드가 어느 위치에서도 보이지 않았다. 안내가 떠 있는 동안만
+   입력창을 흐름대로 둔다 — 페이지 끝의 안내 높이만큼 여백 덕에 맨 아래로 내리면 마지막
+   카드 → 입력창 → 안내 순으로 보인다. 안내가 없으면 위 규칙대로 하단 고정.
+   (세로 폰은 그대로 — 첫 화면에서 안내 바로 위에 입력창.) 조건은 위 폰·터치 블록과
+   가로·낮은 화면의 교집합. */
+@media (max-width: 767px) and (orientation: landscape) and (max-height: 500px),
+  (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  :global(html[data-bottom-overlay]) .homeChatBar {
+    position: relative;
+    bottom: auto;
+  }
+
+  /* 글을 쓰는 동안 안내가 잠시 비켜 서도(높이 0) 페이지 끝 여백은 그대로 — 여백이
+     줄었다 돌아오면 그만큼 스크롤이 밀려, 흐름대로 놓인 입력창이 다시 뜬 안내 밑에
+     깔렸다. --bottom-overlay-reserve 는 안내가 닫힐 때만 지워진다(useBottomOverlay). */
+  .homeBody {
+    padding-bottom: var(--bottom-overlay-reserve, 0px);
+  }
+}
+
+/* 좁은 폰(≤360px)은 .homeBody 좌우 패딩이 0.85rem 인데 입력창은 20px 기준
+   음수 마진이라 양옆으로 6px 씩 넘쳐 가로 스크롤이 생겼다(iPhone SE 가
+   326px 로 벌어짐). 입력창 마진을 실제 패딩에 맞춘다. */
+@media (max-width: 360px) {
+  .homeChatBar {
+    width: calc(100% + 1.7rem);
+    margin-left: -0.85rem;
+    margin-right: -0.85rem;
+  }
+}
