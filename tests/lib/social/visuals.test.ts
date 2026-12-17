@@ -1479,3 +1479,83 @@ describe('planDayTones — 예상 발행 순서(릴스 → 캐러셀 → 단일)
     ).toHaveLength(0)
   })
 })
+
+// r4 — 실제 파이프라인(renderDailyVisuals → cardLook → socialSlideImageUrl)으로 월요일 12띠 캐러셀을 본다.
+// 카드 URL 은 za 이전에 저장된 것(표시 없음)이어도 초안의 series 로 모든 띠 글을 알아본다.
+describe('월요일 12띠 한눈에 — 슬라이드 URL 이 상세 장의 세 띠를 지우지 않는다', () => {
+  const MONDAY_SLIDES = {
+    slides: [
+      { kind: 'cover', heading: "This week's best day for every animal", body: 'Find your sign.' },
+      {
+        kind: 'detail',
+        heading: 'Rat, Ox, Tiger',
+        body: 'Rat: Thu Dec 24. Ox: Sat Dec 26. Tiger: Tue Dec 22.',
+      },
+      {
+        kind: 'detail',
+        heading: 'Rabbit, Dragon, Snake',
+        body: 'Rabbit: Wed Dec 23. Dragon: Fri Dec 25. Snake: Sun Dec 27.',
+      },
+      {
+        kind: 'detail',
+        heading: 'Horse, Goat, Monkey',
+        body: 'Horse: Wed Dec 23. Goat: Thu Dec 24. Monkey: Mon Dec 21.',
+      },
+      {
+        kind: 'detail',
+        heading: 'Rooster, Dog, Pig',
+        body: 'Rooster: Tue Dec 22. Dog: Sat Dec 26. Pig: Thu Dec 24.',
+      },
+    ],
+  }
+  const params = (u: string) => new URLSearchParams(u.split('?')[1])
+
+  beforeEach(() => {
+    process.env.SOCIAL_IG_CAROUSELS = '1'
+    process.env.SOCIAL_KINETIC_REELS = 'off'
+    llmOutputs.carousel = MONDAY_SLIDES
+  })
+
+  function zodiacDraft(seriesSlug: string): SocialPostDraft {
+    return draft('series', {
+      ig: 1,
+      category: 'zodiac',
+      series: 'week12',
+      seriesSlug,
+      cardName: "This week's best day for each of the 12 animals (Dec 21-27)",
+      cardImage: '/api/social/card?v=zodiac&t=x&h=y&lang=en&a=el%3Aearth',
+      isReversed: false,
+      subjectDetails: [
+        'Rat: Thu Dec 24 (support) · Ox: Sat Dec 26 (ally) · Tiger: Tue Dec 22 (ally)',
+        'Rabbit: Wed Dec 23 (ally) · Dragon: Fri Dec 25 (support) · Snake: Sun Dec 27 (ally)',
+        'Horse: Wed Dec 23 (ally) · Goat: Thu Dec 24 (ally) · Monkey: Mon Dec 21 (support)',
+        'Rooster: Tue Dec 22 (ally) · Dog: Sat Dec 26 (ally) · Pig: Thu Dec 24 (support)',
+      ],
+    })
+  }
+
+  it('week12 · all: 상세 장 4개의 제목·본문 그대로 + za=all', async () => {
+    useStore([zodiacDraft('all')])
+    const r = await renderDailyVisuals(DATE, { deadlineMs: Date.now() + 250_000 })
+    expect(r.skipped).toEqual([])
+    expect(r.carousels).toBe(1)
+    const saved = store.find((d) => d.id === 'series')!
+    const urls = saved.slideImageUrls ?? []
+    expect(urls).toHaveLength(6)
+    MONDAY_SLIDES.slides.slice(1).forEach((s, i) => {
+      const p = params(urls[i + 1])
+      expect(p.get('t')).toBe(s.heading)
+      expect(p.get('b')).toBe(s.body)
+      expect(p.get('za')).toBe('all')
+    })
+  })
+
+  it('한 띠 글(week12 · tiger)은 여전히 한 마리 — 다른 띠로 시작하는 상세 장 문구는 이미지에서 빠진다', async () => {
+    useStore([zodiacDraft('tiger')])
+    await renderDailyVisuals(DATE, { deadlineMs: Date.now() + 250_000 })
+    const urls = store.find((d) => d.id === 'series')!.slideImageUrls ?? []
+    expect(urls.length).toBeGreaterThan(0)
+    for (const u of urls) expect(params(u).get('za')).toBeNull()
+    expect(params(urls[1]).get('t')).not.toBe('Rat, Ox, Tiger')
+  })
+})
