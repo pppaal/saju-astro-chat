@@ -50,6 +50,12 @@ describe('normalizeChatMarkdown — bold header line', () => {
       '굵은 글씨 없는 답이에요.\n다음 줄.'
     )
   })
+  it('treats a header line that ends in \\r (CRLF text) as a header too', () => {
+    expect(normalizeChatMarkdown('**Why**\r\nBody text.')).toBe('**Why**\r\n\nBody text.')
+    expect(normalizeChatMarkdown('Above.\r\n**언제가 좋을까**\r\n본문')).toBe(
+      'Above.\r\n\n**언제가 좋을까**\r\n\n본문'
+    )
+  })
 })
 
 describe('normalizeChatMarkdown — quotes wrapping a bold phrase', () => {

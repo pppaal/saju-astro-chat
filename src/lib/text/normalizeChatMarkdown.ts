@@ -24,8 +24,10 @@
 const FENCE_RE = /^[ \t]{0,3}(?:```|~~~)/
 
 // A line that is only one bold phrase: "**…**" with no other ** inside, maybe
-// wrapped in quotes once rule 2 has moved them outside the bold.
-const BOLD_ONLY_LINE_RE = /^[ \t]{0,3}['"‘“]?\*\*[^*\n]+\*\*['"’”]?[ \t]*$/
+// wrapped in quotes once rule 2 has moved them outside the bold. A trailing \r
+// (CRLF text) still counts, so the streaming view matches the finished view,
+// which has its line endings normalised first.
+const BOLD_ONLY_LINE_RE = /^[ \t]{0,3}['"‘“]?\*\*[^*\r\n]+\*\*['"’”]?[ \t\r]*$/
 
 // Opening quote → the quote that closes it.
 const QUOTE_CLOSE: Readonly<Record<string, string>> = { "'": "'", '"': '"', '‘': '’', '“': '”' }
