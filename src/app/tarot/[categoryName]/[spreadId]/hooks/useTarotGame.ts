@@ -25,7 +25,10 @@ import { preloadDrawnCardImages } from '@/lib/tarot/cardImagePreload'
 import {
   PICKS_PARAM,
   buildPicksReturnUrl,
+  clearPendingPicksMarker,
+  hasPendingPicksMarker,
   parsePicksParam,
+  rememberPendingPicks,
   serializePicks,
   stripPicksFromUrl,
 } from '@/lib/tarot/pendingPicks'
@@ -308,26 +311,61 @@ export function useTarotGame(options: UseTarotGameOptions = {}): UseTarotGameRet
 
   // 로그인 왕복에서 돌아옴 — ?picks= 로 실어 둔 자리를 그대로 다시 고른 상태로 만든다(FX-01).
   // 그러면 아래 뽑기 effect 가 (로그인됐으면) 곧바로 리딩을 부르고, 아직 게스트면 다시
-  // 가입 안내로 간다. 저장된 리딩 복원(restoreKey)이 있으면 그쪽이 우선. 마운트당 1회.
+  // 가입 안내로 간다. 저장된 리딩 복원(restoreKey)이 있으면 그쪽이 우선.
+  //
+  // 마운트당 *처음 카드 화면이 열릴 때 한 번만* 판단한다 — 복원할 게 없어도 잠근다. 직전엔
+  // 실제로 복원했을 때만 잠가서, 이 훅이 가입 안내 중에 직접 써 넣은 ?picks= 를 '다른 카드
+  // 고르기' 직후(router.replace 가 아직 반영 안 된 렌더)에 다시 집어 들어 같은 카드·가입 창이
+  // 끝없이 되살아났다.
+  //
+  // 로그인 사용자는 이 탭에 남긴 표시(hasPendingPicksMarker)가 있을 때만 이어 뽑는다 — 남이
+  // 보낸 ?picks= 링크 하나로 카드를 누르지도 않았는데 리딩(→ 크레딧 차감)이 시작되면 안 된다.
+  // 비로그인 방문자는 복원해도 뽑기가 없고(가입 안내만) 가입은 본인이 누르므로 그대로 복원한다.
   const picksRestoredRef = useRef(false)
   useEffect(() => {
     if (picksRestoredRef.current) return
-    if (!spreadInfo || restoreKeyFromUrl || !picksFromUrl) return
+    if (!spreadInfo) return
+    if (restoreKeyFromUrl) {
+      picksRestoredRef.current = true
+      return
+    }
     if (gameState !== 'picking') return
+    if (!picksFromUrl) {
+      picksRestoredRef.current = true
+      return
+    }
+    // 세션 확인이 끝나야 '게스트 복원'인지 '로그인 후 이어 뽑기'인지 가를 수 있다.
+    if (authStatus === 'loading') return
     picksRestoredRef.current = true
     const picks = parsePicksParam(picksFromUrl, spreadInfo.cardCount)
-    if (!picks) return
+    const alreadyPicking = selectionOrderRef.current.size > 0
+    const trusted =
+      picks !== null &&
+      !alreadyPicking &&
+      (authStatus === 'unauthenticated' || hasPendingPicksMarker(pathname, picks))
+    if (!picks || !trusted) {
+      // 못 믿을(또는 망가진) 자리 표시는 주소에서 지운다 — 방문자가 처음부터 직접 고른다.
+      const latest = latestUrlRef.current
+      latest.router.replace(
+        stripPicksFromUrl(latest.pathname, latest.searchParams?.toString() || ''),
+        { scroll: false }
+      )
+      return
+    }
     const restoredMap = new Map(picks.map((cardIndex, order) => [cardIndex, order + 1]))
     selectionOrderRef.current = restoredMap
     setSelectionOrderMap(restoredMap)
     setSelectedIndices(picks)
     setIsSpreading(false)
-  }, [spreadInfo, restoreKeyFromUrl, picksFromUrl, gameState])
+  }, [spreadInfo, restoreKeyFromUrl, picksFromUrl, gameState, authStatus, pathname])
 
   // 가입 안내 상태 — 고른 자리·덱을 URL 에 심어, 새로고침이나 로그인 왕복(콜백 URL)에도
-  // 남게 한다. 이미 같은 값이면 건드리지 않는다.
+  // 남게 한다. 이미 같은 값이면 건드리지 않는다. 이 탭에 '내가 고른 자리' 표시도 남겨, 로그인
+  // 하고 돌아왔을 때만 자동으로 이어 뽑게 한다.
   useEffect(() => {
     if (gameState !== 'signin-required' || selectedIndices.length === 0) return
+    picksRestoredRef.current = true
+    rememberPendingPicks(pathname, selectedIndices)
     const current = searchParams?.toString() || ''
     const params = new URLSearchParams(current)
     if (
@@ -575,6 +613,10 @@ export function useTarotGame(options: UseTarotGameOptions = {}): UseTarotGameRet
 
   const handleRedraw = useCallback(() => {
     // 가입 안내에서 '다른 카드 고르기' — 카드 화면으로 돌아가고 URL 의 자리 표시도 지운다.
+    // router.replace 는 다음 렌더 뒤에야 주소에 반영되므로, 옛 ?picks= 가 남은 렌더에서도
+    // 복원 effect 가 다시 집어 들지 않게 먼저 잠근다. 이 탭의 '고른 자리' 표시도 지운다.
+    picksRestoredRef.current = true
+    clearPendingPicksMarker()
     setGameState((prev) => (prev === 'signin-required' ? 'picking' : prev))
     if (searchParams?.get(PICKS_PARAM)) {
       router.replace(stripPicksFromUrl(pathname, searchParams.toString()), { scroll: false })
@@ -708,7 +750,8 @@ export function useTarotGame(options: UseTarotGameOptions = {}): UseTarotGameRet
         // 뽑힌 카드 앞면만 지금 받기 시작 — 아래 1초 연출 동안 받아 두어 결과 화면의
         // 뒤집기 애니메이션이 빈 칸 없이 이어진다(78장 프리페치 대신, FX-06).
         if (Array.isArray(data?.drawnCards)) preloadDrawnCardImages(data.drawnCards)
-        // 로그인 왕복으로 이어 뽑은 경우 — 자리 표시(?picks=)는 이제 필요 없다.
+        // 로그인 왕복으로 이어 뽑은 경우 — 자리 표시(?picks= 와 이 탭의 표시)는 이제 필요 없다.
+        clearPendingPicksMarker()
         const latest = latestUrlRef.current
         if (latest.searchParams?.get(PICKS_PARAM)) {
           latest.router.replace(

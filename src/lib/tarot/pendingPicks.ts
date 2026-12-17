@@ -64,3 +64,77 @@ export function stripPicksFromUrl(basePath: string, search: string): string {
   const query = params.toString()
   return query ? `${basePath}?${query}` : basePath
 }
+
+// ── 이 탭에서 고른 자리라는 표시 ────────────────────────────────────────────────
+// ?picks= 만 보고 로그인 사용자의 리딩(→ 해석 = 크레딧 차감)을 자동으로 시작하면, 누가 보낸
+// 링크 하나로 본인이 카드를 누르지 않았는데도 차감이 일어난다. 그래서 비로그인으로 가입 안내
+// 단계까지 온 *이 탭*에 표시를 남기고(sessionStorage — 탭 단위, 구글 로그인 왕복에도 남는다),
+// 로그인하고 돌아왔을 때 주소의 자리와 표시가 같을 때만 이어 뽑는다. 표시가 없으면 ?picks= 는
+// 버린다(로그인 사용자는 직접 다시 고른다).
+
+/** sessionStorage 키. 값: { v: '<경로>|<자리>', at: 저장 시각(ms) } */
+export const PENDING_PICKS_MARKER_KEY = 'tarot:pendingPicks'
+/** 가입·로그인 왕복에 넉넉한 시간. 지나면 표시는 무효. */
+export const PENDING_PICKS_MARKER_TTL_MS = 2 * 60 * 60 * 1000
+
+function markerValue(path: string, picks: readonly number[]): string {
+  return `${path}|${serializePicks(picks)}`
+}
+
+function sessionStore(): Storage | null {
+  try {
+    return typeof window !== 'undefined' ? window.sessionStorage : null
+  } catch {
+    // 사파리 개인 정보 보호 모드·차단된 저장소 — 표시 없이 동작(자동 이어 뽑기만 빠진다).
+    return null
+  }
+}
+
+/** 비로그인으로 이 자리까지 골라 가입 안내에 왔다 — 이 탭에 표시를 남긴다. */
+export function rememberPendingPicks(
+  path: string,
+  picks: readonly number[],
+  now: number = Date.now()
+): void {
+  const store = sessionStore()
+  if (!store || picks.length === 0) return
+  try {
+    store.setItem(
+      PENDING_PICKS_MARKER_KEY,
+      JSON.stringify({ v: markerValue(path, picks), at: now })
+    )
+  } catch {
+    // 용량 초과 등 — 무시
+  }
+}
+
+/** 이 탭이 직접 이 경로에서 이 자리를 골라 둔 것인지(유효 시간 안). */
+export function hasPendingPicksMarker(
+  path: string,
+  picks: readonly number[],
+  now: number = Date.now()
+): boolean {
+  const store = sessionStore()
+  if (!store) return false
+  try {
+    const raw = store.getItem(PENDING_PICKS_MARKER_KEY)
+    if (!raw) return false
+    const parsed = JSON.parse(raw) as { v?: unknown; at?: unknown }
+    if (typeof parsed?.v !== 'string' || typeof parsed?.at !== 'number') return false
+    if (now - parsed.at > PENDING_PICKS_MARKER_TTL_MS || parsed.at - now > 60_000) return false
+    return parsed.v === markerValue(path, picks)
+  } catch {
+    return false
+  }
+}
+
+/** 리딩이 시작됐거나 다시 고르기로 했으면 표시를 지운다(한 번만 쓰인다). */
+export function clearPendingPicksMarker(): void {
+  const store = sessionStore()
+  if (!store) return
+  try {
+    store.removeItem(PENDING_PICKS_MARKER_KEY)
+  } catch {
+    // ignore
+  }
+}
