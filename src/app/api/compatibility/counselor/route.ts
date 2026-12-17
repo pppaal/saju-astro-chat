@@ -197,7 +197,9 @@ export async function POST(req: NextRequest) {
     // 채팅 답 언어 — 사용자의 *마지막 질문* 언어를 따른다(chatReplyLang, owner 2026-12-17). 한글 →
     // 'ko'(KO 프롬프트·KO 컨텍스트·KO 타이밍 캐시 키), 영어·한국어 외 → 'en' + "그 언어로 답하라",
     // 영어 → 위 사이트 로케일 그대로. 이 lang 이 컨텍스트·관계 톤·캐시 키·프롬프트를 모두 정한다.
-    const reply = chatReplyLang(lastUser?.content, siteLang)
+    // 마지막 질문으로 판단할 수 없으면(ㅠㅠ · ?? · 이모지) 앞 사용자 메시지를 최근 것부터 본다.
+    const userTurnTexts = trimmedHistory.filter((m) => m.role === 'user').map((m) => m.content)
+    const reply = chatReplyLang(lastUser?.content, siteLang, userTurnTexts.slice(0, -1))
     const lang: 'ko' | 'en' = reply.lang
     // Self-harm / suicidal intent → crisis hotline, before the dry "restricted
     // topic" refusal and before any credit charge. containsForbidden is

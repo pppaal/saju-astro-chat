@@ -79,8 +79,10 @@ export const enabledLocale: LocalePolicy['enabledLocale'] = policy.enabledLocale
 // 정한다: 사용자의 *마지막 메시지* 언어를 따른다. 횟수·경고·크레딧 차이 없음.
 //  - 한글 질문            → lang 'ko' (KO 시스템 프롬프트 · KO 컨텍스트 · KO 캐시 키)
 //  - 영어·한국어 외 언어   → lang 'en' + mirrorUserLanguage (EN 프롬프트·컨텍스트 + "그 언어로 답하라")
-//  - 영어(또는 판단 불가)  → lang = fallback(호출부가 enabledLocale 로 정한 값 — 예전과 바이트 동일)
-// 판단은 마지막 메시지 한 개만 본다 — 대화 중 언어를 바꾸면 다음 답부터 바뀐다.
+//  - 영어                  → lang = fallback(호출부가 enabledLocale 로 정한 값 — 예전과 바이트 동일)
+// 판단은 마지막 메시지가 정한다 — 대화 중 언어를 바꾸면 다음 답부터 바뀐다. 마지막 메시지로 판단할 수
+// 없으면(ㅠㅠ · ?? · 1 · 이모지 · "ok" 같은 짧은 맞장구) 그 앞 사용자 메시지를 최근 것부터 본다 —
+// 한국어로 오가던 대화가 "ㅠㅠ" 한 줄에 영어로 바뀌지 않게. 끝까지 없으면 fallback.
 
 /** 채팅 답 언어 결정 — lang 은 프롬프트·컨텍스트·캐시 키 언어, mirror 는 "사용자 언어로 답하라" 지시 여부. */
 export interface ChatReplyLanguage {
@@ -136,8 +138,11 @@ const FOREIGN_WORDS = new Set(
   ).split(' ')
 )
 
-/** 한 메시지의 언어 — 'ko' | 'other'(영어·한국어 외) | null(영어 또는 판단 불가). 순수 함수. */
-function classifyChatText(text: string): 'ko' | 'other' | null {
+/**
+ * 한 메시지의 언어 — 'ko' | 'other'(영어·한국어 외) | 'en' | null(판단 불가: 글자 없음 · 자모만 ·
+ * 라틴 한 낱말 4자 이하 맞장구). 순수 함수.
+ */
+function classifyChatText(text: string): 'ko' | 'other' | 'en' | null {
   let letters = 0
   let hangul = 0
   let otherScript = 0
@@ -160,32 +165,66 @@ function classifyChatText(text: string): 'ko' | 'other' | null {
   if ((hangul >= 2 && hangul / letters >= 0.3) || (hangul >= 1 && hangul / letters >= 0.5)) {
     return 'ko'
   }
+  // 영어 용어를 섞은 한국어 문장("내 sun sign이 Taurus고 moon이 Scorpio인데 연애는?") — 라틴 글자가 많아
+  // 글자 비율은 30% 밑이지만, 낱말(띄어쓰기 단위)로 보면 한글 음절이 든 낱말이 절반을 넘는다(조사가 붙은
+  // "sign이" 도 한국어 낱말). 영어 문장에 한글 용어 한두 개("Is 이직 good this year?")는 절반 밑이다.
+  if (hangul >= 2) {
+    let wordTokens = 0
+    let koTokens = 0
+    for (const tok of text.split(/\s+/u)) {
+      let hasLetter = false
+      let hasSyllable = false
+      for (const ch of tok) {
+        const cp = ch.codePointAt(0) ?? 0
+        if (cp >= HANGUL_SYLLABLE_MIN && cp <= HANGUL_SYLLABLE_MAX) hasSyllable = true
+        else if (LETTER_RE.test(ch) && !HANGUL_SCRIPT_RE.test(ch)) hasLetter = true
+      }
+      if (hasSyllable) koTokens++
+      if (hasSyllable || hasLetter) wordTokens++
+    }
+    if (koTokens * 2 > wordTokens) return 'ko'
+  }
   // 한자·가나·키릴·아랍·태국 문자 등 라틴 밖 문자가 글자의 30% 이상(2자 이상).
   if (otherScript >= 2 && otherScript / letters >= 0.3) return 'other'
   // 라틴 문자 언어(스페인어·프랑스어·독일어…) — 흔한 낱말 · 영어에 없는 악센트 글자 · ¿¡ 로 점수.
   let enHits = 0
+  let latinWords = 0
   let foreignScore = /[¿¡]/u.test(text) ? 2 : 0
   for (const raw of text.toLowerCase().split(WORD_SPLIT_RE)) {
     if (!raw) continue
+    latinWords++
     if (EN_WORDS.has(raw)) enHits++
     else if (FOREIGN_WORDS.has(raw)) foreignScore++
     if ([...raw].some((c) => LATIN_SCRIPT_RE.test(c) && !ASCII_LETTER_RE.test(c))) foreignScore++
   }
   if (foreignScore >= 2 && foreignScore > enHits) return 'other'
-  return null
+  // 라틴 한 낱말 4자 이하(ok · yes · lol · yeah · sure)는 어느 언어 사용자든 쓰는 맞장구 — 판단 불가로
+  // 두고 앞 메시지를 보게 한다. 한글·다른 문자가 섞였으면(위에서 못 걸렀어도) 여기 오지 않는다.
+  if (hangul === 0 && otherScript === 0 && latinWords <= 1 && letters <= 4) return null
+  return 'en'
 }
 
+/** 앞 메시지 되짚기 상한 — 대화 전체를 훑지 않는다(라우트가 이미 턴 수를 자르지만 한 번 더). */
+const CHAT_LOOKBACK_MAX = 12
+
 /**
- * 채팅 답 언어 — 사용자의 마지막 메시지(latestUserText)로 정한다. 영어거나 판단할 수 없으면
- * fallback(호출부의 enabledLocale 결과)을 그대로 쓴다. 사이트 로케일 결정에는 쓰지 않는다.
+ * 채팅 답 언어 — 사용자의 마지막 메시지(latestUserText)로 정한다. 마지막 메시지로 판단할 수 없으면
+ * earlierUserTexts(그 앞 사용자 메시지들, 오래된 것 → 최근 순)를 최근 것부터 본다. 영어거나 끝까지
+ * 판단할 수 없으면 fallback(호출부의 enabledLocale 결과)을 그대로 쓴다. 사이트 로케일 결정에는 쓰지 않는다.
  */
 export function chatReplyLang(
   latestUserText: unknown,
-  fallback: AppLocale = DEFAULT_LOCALE
+  fallback: AppLocale = DEFAULT_LOCALE,
+  earlierUserTexts: readonly unknown[] = []
 ): ChatReplyLanguage {
-  const text = typeof latestUserText === 'string' ? latestUserText : ''
-  const kind = text ? classifyChatText(text) : null
-  if (kind === 'ko') return { lang: 'ko', mirrorUserLanguage: false }
-  if (kind === 'other') return { lang: 'en', mirrorUserLanguage: true }
+  const candidates = [latestUserText, ...earlierUserTexts.slice(-CHAT_LOOKBACK_MAX).reverse()]
+  for (const raw of candidates) {
+    const text = typeof raw === 'string' ? raw : ''
+    const kind = text ? classifyChatText(text) : null
+    if (kind === null) continue
+    if (kind === 'ko') return { lang: 'ko', mirrorUserLanguage: false }
+    if (kind === 'other') return { lang: 'en', mirrorUserLanguage: true }
+    break // 'en'
+  }
   return { lang: fallback, mirrorUserLanguage: false }
 }

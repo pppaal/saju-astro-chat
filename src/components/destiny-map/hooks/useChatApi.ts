@@ -464,7 +464,11 @@ export function useChatApi({
     onStreamError: () => {
       setNotice(tr.error)
     },
-    completeTurn: ({ result, turn, assistantMsgId }, helpers) => {
+    completeTurn: ({ result, response, turn, assistantMsgId }, helpers) => {
+      // 서버가 X-Counselor-Fallback: 1 로 보낸 위기·안전 안내는 ||FOLLOWUP|| 마커만 없는 *완결된*
+      // 메시지다 — 잘린 답으로 보고 "다시 시도"·복원 폴링을 걸면 안 된다(궁합 상담과 같은 규칙).
+      const isServerFallback = response?.headers?.get('x-counselor-fallback') === '1'
+      const truncated = !isServerFallback && (!result.success || result.truncated)
       // Flush final content immediately (bypass throttle)
       if (!result.content) {
         flushFinalMessage(tr.noResponse)
@@ -474,7 +478,7 @@ export function useChatApi({
         // 스트림이 ||FOLLOWUP|| 마커 전에 끊겼다면(모바일 LTE drop / 서버 idle
         // abort) 이 메시지에 incomplete 마킹 — MessageRow 가 "다시 시도" 칩을
         // 노출. truncated 는 finalMessage flush 직후 같은 lastAssistant 에 덧씌움.
-        if (!result.success || result.truncated) {
+        if (truncated) {
           setMessages((prev) => {
             const updated = [...prev]
             const lastIdx = updated.length - 1
@@ -505,7 +509,7 @@ export function useChatApi({
       // ||FOLLOWUP|| 마커 전 truncated) 서버는 keepGeneratingOnDisconnect 로
       // 끝까지 생성해 turnId 캐시에 저장한다. 완성 전이면 복원 대상에 등록하고
       // 즉시(이미 돌아와 있으면) 폴링 시작 — 아니면 visibility 시 재개.
-      const completedOk = !!result.content && result.success && !result.truncated
+      const completedOk = !!result.content && !truncated
       if (!completedOk) {
         helpers.markRecoverable(assistantMsgId)
         setMessages((prev) => {

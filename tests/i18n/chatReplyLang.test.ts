@@ -73,6 +73,57 @@ describe('chatReplyLang — Korean questions get Korean replies while the site s
     expect(chatReplyLang(text, 'ko')).toEqual(MIRROR)
   })
 
+  it.each([
+    // 영어 차트 용어를 섞은 한국어 문장 — 글자 비율은 30% 밑이지만 낱말 절반 넘게 한글(조사 포함).
+    '내 sun sign이 Taurus고 moon이 Scorpio인데 연애는?',
+    'Saturn return이 언제야?',
+    'MBTI랑 사주 중에 뭐가 더 맞아?',
+    'Venus retrograde 때 고백해도 돼?',
+  ])('Korean sentence with English chart terms %j → ko', (text) => {
+    expect(chatReplyLang(text, 'en')).toEqual(KO)
+  })
+
+  it.each([
+    // 영어 문장에 한글 용어 몇 개 — 낱말 절반 밑이라 영어 그대로.
+    'What does 사주 mean?',
+    'Explain 대운 and 세운 please',
+    'My 일간 is 갑목, what does 갑목 mean?',
+    'How is my 2026 운세?',
+  ])('English sentence quoting Korean terms %j → fallback', (text) => {
+    expect(chatReplyLang(text, 'en')).toEqual(EN)
+  })
+
+  describe('undecidable latest message → look back at earlier user messages', () => {
+    const KO_Q = '올해 이직해도 될까요?'
+    const EN_Q = 'Should I change jobs this year?'
+    const JA_Q = '今年転職してもいいですか？'
+
+    it.each(['ㅠㅠ', 'ㅇㅇ', '??', '1', '🙏', 'ok', 'yes', 'lol', 'hola'])(
+      '%j in a Korean chat stays Korean',
+      (text) => {
+        expect(chatReplyLang(text, 'en', [KO_Q])).toEqual(KO)
+        // 가장 최근의 판단 가능한 메시지가 정한다.
+        expect(chatReplyLang(text, 'en', [KO_Q, EN_Q])).toEqual(EN)
+        expect(chatReplyLang(text, 'en', [EN_Q, KO_Q])).toEqual(KO)
+        expect(chatReplyLang(text, 'en', [KO_Q, JA_Q])).toEqual(MIRROR)
+        // 판단 불가 메시지는 건너뛴다.
+        expect(chatReplyLang(text, 'en', [KO_Q, 'ㅋㅋㅋ', '??'])).toEqual(KO)
+      }
+    )
+
+    it('a decidable latest message always wins over history', () => {
+      expect(chatReplyLang(EN_Q, 'en', [KO_Q, KO_Q])).toEqual(EN)
+      expect(chatReplyLang(KO_Q, 'en', [EN_Q, EN_Q])).toEqual(KO)
+      expect(chatReplyLang('thanks!', 'en', [KO_Q])).toEqual(EN)
+    })
+
+    it('nothing decidable anywhere → fallback; non-strings in history are skipped', () => {
+      expect(chatReplyLang('ㅠㅠ', 'en', [])).toEqual(EN)
+      expect(chatReplyLang('??', 'en', ['ㅋㅋ', undefined, null, 42])).toEqual(EN)
+      expect(chatReplyLang('??', 'en', [KO_Q, undefined])).toEqual(KO)
+    })
+  })
+
   it('non-string input falls back', () => {
     for (const raw of [undefined, null, 42, { content: '안녕하세요' }]) {
       expect(chatReplyLang(raw, 'en')).toEqual(EN)

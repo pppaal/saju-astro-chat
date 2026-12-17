@@ -56,9 +56,11 @@ describe('safety/crisis', () => {
   })
 
   describe('crisisMessage', () => {
-    it('returns Korean message with the 1393 hotline for ko locale', () => {
+    it('returns Korean message with both the US 988 and KR 1393 hotlines for ko locale', () => {
       const msg = crisisMessage('ko')
       expect(msg).toContain('1393')
+      // 사이트는 영어 전용(미국 사용자) — 한국어로 물은 미국 사용자도 걸 수 있는 988 이 빠지면 안 된다.
+      expect(msg).toContain('988')
       expect(msg.length).toBeGreaterThan(20)
     })
 

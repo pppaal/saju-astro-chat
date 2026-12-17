@@ -13,6 +13,7 @@ import { getServerSession } from '@/lib/auth/session'
 import { ensureCounselorContext } from '@/lib/destiny/counselorContextCache'
 import { resolveBirthTimezone } from '@/lib/datetime/resolveTimezone'
 import { streamClaudeAsSSE } from '@/lib/llm/claudeSSE'
+import { createFallbackSSEStream } from '@/lib/streaming'
 import { sanitizeForXmlTagBoundary, sanitizePriorTurns } from '@/lib/llm/promptSafety'
 import { redactPersonalData, redactPersonalDataInTurns } from '@/lib/llm/redactPersonalData'
 import { logger } from '@/lib/logger'
@@ -234,8 +235,13 @@ export async function POST(req: NextRequest) {
   // → ko, 스위치 경유라 지금은 'en') 그대로. 이 lang 하나가 컨텍스트 빌드·캐시 키(stable/daily 키에
   // :${lang}:)·시스템 프롬프트·범위 줄을 모두 정하므로, 한글 질문이 EN 캐시 컨텍스트를 받거나 그 반대가
   // 될 수 없다. warm 은 메시지 없이 사이트 로케일로만 워밍한다 — 한글 첫 질문은 KO 키로 새로 빌드한다
-  // (워밍 미스일 뿐, 섞이지 않음).
-  const reply = chatReplyLang(userMessage, resolveCounselorLang(body, req))
+  // (워밍 미스일 뿐, 섞이지 않음). 마지막 메시지로 판단할 수 없으면(ㅠㅠ · ?? · 이모지) 앞 사용자
+  // 메시지를 최근 것부터 본다 — 한국어 대화가 맞장구 한 줄에 영어로 바뀌지 않게.
+  const earlierUserTexts = body.messages
+    .slice(0, -1)
+    .filter((m) => m.role === 'user')
+    .map((m) => m.content)
+  const reply = chatReplyLang(userMessage, resolveCounselorLang(body, req), earlierUserTexts)
   const lang: 'ko' | 'en' = reply.lang
   // 데이터 소스(사주만/점성만/둘 다) — 컨텍스트 빌드·캐시 키·시스템 프롬프트가
   // 모두 같은 값을 공유해야 한쪽만 선택한 답변이 일관된다.
@@ -258,11 +264,20 @@ export async function POST(req: NextRequest) {
   const anyUserSelfHarm =
     body.messages.some((m) => m.role === 'user' && isSelfHarm(m.content ?? '')) ||
     isSelfHarm(cvTextForScreen)
+  // 위기·안전 안내는 궁합 상담과 같은 SSE 한 프레임으로 보낸다. 예전엔 JSON {message} 였는데 상담
+  // 클라이언트(StreamProcessor)는 `data:` 줄만 읽어 본문이 빈 답이 됐고, 사용자는 핫라인 대신 "응답
+  // 없음" 안내를 봤다. X-Counselor-Fallback: 1 — 완결된 안내라 "다시 시도"·복원 대상이 아니다.
   if (anyUserSelfHarm) {
-    return NextResponse.json({ message: crisisMessage(lang) }, { status: 200 })
+    return createFallbackSSEStream(
+      { content: crisisMessage(lang), done: true },
+      { 'X-Counselor-Fallback': '1' }
+    )
   }
   if (containsForbidden(userMessage) || containsForbidden(cvTextForScreen)) {
-    return NextResponse.json({ message: safetyMessage(lang) }, { status: 200 })
+    return createFallbackSSEStream(
+      { content: safetyMessage(lang), done: true },
+      { 'X-Counselor-Fallback': '1' }
+    )
   }
 
   // 4+5) 크레딧 프리체크(DB 읽기)·닉네임 조회(DB 읽기)·컨텍스트 빌드(CPU/캐시)는
