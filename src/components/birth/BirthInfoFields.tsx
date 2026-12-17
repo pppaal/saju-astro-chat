@@ -35,6 +35,8 @@ export interface BirthFieldsClasses {
   checkbox?: string
   suggestionList?: string
   suggestionItem?: string
+  /** 고른 출생지 한 줄(작은 안내문) 색 — light 카드에선 먹색을 넘긴다(흰 모달 위 대비). */
+  hint?: string
 }
 
 export interface BirthFieldsPatch {
@@ -82,6 +84,7 @@ const birthFieldClasses: Required<BirthFieldsClasses> = {
     'absolute left-0 right-0 top-[calc(100%+4px)] z-20 max-h-56 overflow-auto rounded-xl border border-[rgba(212,181,114,0.3)] bg-[#0c1024] p-1 shadow-[0_16px_40px_rgba(0,0,0,0.5)]',
   suggestionItem:
     'block w-full rounded-lg px-2.5 py-2 text-left text-[13px] text-slate-200 transition hover:bg-[rgba(212,181,114,0.15)]',
+  hint: 'text-[rgba(245,247,251,0.85)]',
 }
 
 export function BirthInfoFields({
@@ -264,8 +267,7 @@ export function BirthInfoFields({
               은 missingNotice 패턴에 도시 선택 항목 추가). */}
           {picked && city.trim() && latitude !== null && !openSug && (
             <p
-              className="mt-1.5 text-[12px] leading-snug"
-              style={{ opacity: 0.82 }}
+              className={`mt-1.5 text-[12.5px] leading-snug ${c.hint}`}
               data-city-picked=""
               aria-live="polite"
             >

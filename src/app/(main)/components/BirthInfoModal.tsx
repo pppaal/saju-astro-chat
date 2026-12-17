@@ -488,6 +488,8 @@ export default function BirthInfoModal({
             // 1.05:1 로 안 보였다(감사 ui-run-12). 프로필·궁합 모달과 같은 먹색.
             checkboxLabel:
               'mt-1.5 flex cursor-pointer items-center gap-1.5 text-[12px] text-[#57534e]',
+            // 고른 출생지 한 줄 — 흰 모달 카드 위 먹색(기본값은 다크 카드용 연한 글씨).
+            hint: 'text-[#44403c]',
           }}
         />
 

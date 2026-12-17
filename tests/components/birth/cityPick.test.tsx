@@ -68,7 +68,7 @@ describe('cityPickLabel', () => {
 })
 
 describe('BirthInfoFields 도시 목록', () => {
-  function Harness() {
+  function Harness({ hint }: { hint?: string }) {
     const [state, setState] = React.useState({
       city: 'los angeles',
       latitude: null as number | null,
@@ -88,6 +88,7 @@ describe('BirthInfoFields 도시 목록', () => {
             latitude: p.latitude === undefined ? s.latitude : p.latitude,
           }))
         }
+        classes={hint ? { hint } : undefined}
       />
     )
   }
@@ -106,5 +107,20 @@ describe('BirthInfoFields 도시 목록', () => {
     const line = document.querySelector('[data-city-picked]')
     // 멕시코 몬테레이 존 — 'Central Standard Time'(서머타임 없음). 캘리포니아였다면 'Pacific Time'.
     expect(line?.textContent).toMatch(/^Birth place: Los Angeles, Durango, Mexico · Central/)
+  })
+
+  it('고른 출생지 줄은 호스트가 준 글씨색을 쓴다 — 흰 모달에서 연한 글씨로 안 보이던 문제', () => {
+    render(<Harness hint="text-[#44403c]" />)
+    fireEvent.click(screen.getAllByRole('button', { name: /Los Angeles/ })[0])
+    const line = document.querySelector('[data-city-picked]') as HTMLElement
+    expect(line.className).toContain('text-[#44403c]')
+    expect(line.style.opacity).toBe('')
+  })
+
+  it('호스트가 색을 안 주면 다크 카드용 기본 글씨색', () => {
+    render(<Harness />)
+    fireEvent.click(screen.getAllByRole('button', { name: /Los Angeles/ })[0])
+    const line = document.querySelector('[data-city-picked]') as HTMLElement
+    expect(line.className).toContain('text-[rgba(245,247,251,0.85)]')
   })
 })
