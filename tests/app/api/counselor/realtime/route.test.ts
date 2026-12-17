@@ -642,7 +642,7 @@ describe('/api/counselor/realtime — astro-only data path and the F+ voice', ()
     expect(systemPrompt).not.toContain('Two systems, one story')
     expect(systemPrompt).not.toContain('saju and astrology alike, sits on one timeline')
     expect(systemPrompt).not.toContain('14-day daily list')
-    expect(systemPrompt).toContain('if nothing is exact on the asked day, say so')
+    expect(systemPrompt).toContain('when no row peaks on the asked day, draw the backdrop')
     // V2: 한 사람이 읽어 주는 순서(답 먼저 → 왜 → 시기 → 할 일)와 질문별 고르기.
     expect(systemPrompt).toContain('\nHow a reading goes\nAnswer first.')
     expect(systemPrompt).toContain('\nChoosing what matters\n')

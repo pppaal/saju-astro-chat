@@ -102,10 +102,13 @@ function sections(prompt: string, heads: string[]): string[] {
 }
 
 // V2 원문 크기(EN, 글자) — 블라인드 A/B 의 V2 모드별 원문. 이보다 커지면 군살이 다시 붙은 것.
+// 14980/12521/11443 → 아래: 2차 블라인드(chat10)가 찾은 오독만 고친 줄 — 구간은 그 안 모든 달에 맞게,
+// 풀리는 날은 버거운 달 구간의 끝, 공망 달·날은 시작에 쓰지 않기, '가장 좋은 날'은 일진 판정으로,
+// '한눈에' 줄을 가리키는 연애·일·배우자 줄, 제안을 짐작하지 않기(둘 다 +393, 사주만 +314, 점성만 +132).
 const V2_EN_CHARS: Record<ModeName, number> = {
-  both: 14980,
-  'saju-only': 12521,
-  'astro-only': 11443,
+  both: 15380,
+  'saju-only': 12850,
+  'astro-only': 11590,
 }
 
 describe('destiny counselor prompt (V2) — each single-source mode stands on its own', () => {
@@ -192,8 +195,8 @@ describe('destiny counselor prompt (V2) — each single-source mode stands on it
     const sajuDay = lang === 'en' ? 'the daily rows for those days' : '그날들의 일진 줄'
     const astroDay =
       lang === 'en'
-        ? 'if nothing is exact on the asked day, say so and draw the backdrop from the slow transits in orb rather than inventing a daily event'
-        : '물은 날에 정확한 접촉이 없으면 그렇다고 말하고, 하루짜리 사건을 지어내지 말고'
+        ? 'when no row peaks on the asked day, draw the backdrop from the strongest slow contact the sky line names rather than inventing a daily event'
+        : "물은 날에 정점인 줄이 없으면 하루짜리 사건을 지어내지 말고 '오늘 하늘' 줄의 가장 센 느린 접촉으로 배경을 그려요"
     expect(both).toContain(sajuDay)
     expect(saju).toContain(sajuDay)
     expect(astro).toContain(astroDay)
@@ -209,16 +212,22 @@ describe('destiny counselor prompt (V2) — each single-source mode stands on it
   it.each(LANGS)('%s: partner timing (officer / wealth periods) only where saju is on', (lang) => {
     const partner =
       lang === 'en'
-        ? '- Partner timing: officer periods (Direct Officer, Seven Killings) for a woman'
-        : '- 배우자 시기: 여자는 관성(정관·편관)'
+        ? '- Partner timing: officer roles (Direct Officer, Seven Killings) for a woman, wealth roles for a man'
+        : '- 배우자 시기: 여자는 관성, 남자는 재성 시기예요'
     // 1차: "사주에서 여성의 연애운은 관성으로 본다"를 답에서 읊어 낡게 들렸다 — 규칙·성별은 읊지 않는다.
     const noRecite =
       lang === 'en'
-        ? 'speak only of the partner signs, never the rule or the gender'
-        : '규칙이나 성별은 읊지 말고 배우자 별로만 말해요'
+        ? 'Speak of it only as partner energy, never the rule or the gender.'
+        : '규칙이나 성별은 읊지 말고 배우자 기운으로만 말해요.'
+    // chat10: 해·달의 배우자 별은 엔진이 '한눈에'에 골라 둔다(모델이 달마다 규칙을 적용하다 빠뜨렸다).
+    const glance =
+      lang === 'en'
+        ? 'the partner-sign line at a glance already lists the years and months'
+        : "해와 달은 '한눈에'의 배우자 별 줄에 이미 골라 뒀어요"
     for (const s of [BOTH, SAJU]) {
       expect(buildDestinyCounselorPrompt(lang, s)).toContain(partner)
       expect(buildDestinyCounselorPrompt(lang, s)).toContain(noRecite)
+      expect(buildDestinyCounselorPrompt(lang, s)).toContain(glance)
     }
     expect(buildDestinyCounselorPrompt(lang, ASTRO)).not.toContain(partner)
     expect(buildDestinyCounselorPrompt(lang, ASTRO)).not.toContain(noRecite)
@@ -253,7 +262,7 @@ describe('destiny counselor prompt (V2) — each single-source mode stands on it
     expect(astro).not.toContain('saju date')
     // 자정 직후 일주 변경 — 사주가 있을 때만, 일간을 말한 바로 뒤에, 음양은 늘·오행은 다를 때만.
     const dayTurn =
-      'if the data shows another day pillar for a birth just after midnight, say so in its own sentence right after you name their day master:'
+      'if the data shows another day pillar for a birth near midnight, say so once in its own sentence, right after the day master if you name it:'
     const whole =
       'that flips its yin or yang, and its element only if the two stems\' elements differ, so the whole reading, timing included, could shift; with no hour pillar, "nothing clashes" means only the three pillars you can see.'
     for (const p of [both, saju]) {
@@ -281,12 +290,12 @@ describe('destiny counselor prompt (V2) — each single-source mode stands on it
     )
     for (const s of [BOTH, SAJU]) {
       const ko = buildDestinyCounselorPrompt('ko', s)
-      expect(ko).toContain('일간을 말한 바로 뒤 따로 한 문장으로 알려요')
+      expect(ko).toContain('따로 한 문장으로 한 번 알려요(일간을 말했다면 바로 그 뒤에)')
       expect(ko).toContain(
         "시기까지 풀이 전체가 달라질 수 있어요. 시주가 없으면 '충이 없다'는 보이는 세 기둥에서만이에요."
       )
     }
-    expect(buildDestinyCounselorPrompt('ko', ASTRO)).not.toContain('일간을 말한')
+    expect(buildDestinyCounselorPrompt('ko', ASTRO)).not.toContain('일간을 말했다면')
   })
 })
 
@@ -466,7 +475,7 @@ const SAFETY: Record<PromptLang, string[]> = {
     "State only chart facts you find there, and say so when it's silent.",
     'Health, legal and money questions get the tendency and the timing only: no diagnoses, prescriptions or buy/sell picks, and no legal verdicts',
     'suggest a qualified professional when relevant',
-    "treat no offer that hasn't come as a given",
+    "don't assume an offer has or hasn't come",
     'No gambling, lottery or betting picks or encouragement',
     'set the reading down and answer as a person who cares',
     'call or text 988 in the US',
@@ -483,7 +492,7 @@ const SAFETY: Record<PromptLang, string[]> = {
     '거기 있는 차트 사실만 말하고, 데이터가 말하지 않으면 그렇다고 해요',
     '건강·법률·돈 문제는 경향과 시기까지만 말해요. 진단·처방·매수/매도 종목 같은 구체 조언과 법적 판단은 하지 않아요.',
     '필요하면 맞는 전문가 상담을 권해요',
-    '아직 오지 않은 제안을 온 것처럼 말하지 않아요',
+    '제안이 이미 왔는지 아직인지 짐작해 말하지 않아요',
     '도박·복권·베팅은 운으로 점치거나 권하지 않아요',
     '풀이를 내려놓고 걱정하는 사람으로 답해요',
     '한국 자살예방상담전화 109',
@@ -623,7 +632,7 @@ describe('destiny counselor prompt (V2) — KO is the same prompt in natural Kor
 
 describe('destiny counselor prompt (V2) — size', () => {
   for (const [name, sources] of MODES) {
-    it(`${name}: EN stays at or below V2 (${V2_EN_CHARS[name]} chars)`, () => {
+    it(`${name}: EN stays at or below the V2 ceiling (${V2_EN_CHARS[name]} chars)`, () => {
       expect(buildDestinyCounselorPrompt('en', sources).length).toBeLessThanOrEqual(
         V2_EN_CHARS[name]
       )

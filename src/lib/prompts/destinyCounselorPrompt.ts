@@ -19,6 +19,11 @@
  * 사주 해는 입춘(설날 아님). 해·달의 좋고 나쁨은 엔진이 데이터 줄에 판정(순함/섞임/버거움/잔잔함 +
  * 이유)으로 적고 모델은 그 판정을 말로 옮긴다(엔진이 판단, LLM 은 표현).
  *
+ * 2차 블라인드(chat10) 뒤: 모델이 달 판정을 스스로 묶다 틀렸다(판정이 다른 달을 한 구간으로, 공망
+ * 달에 새 출발, 신호 하나가 물러나는 날을 '풀리는 날'로, 배우자 별 달 누락). 데이터에 '한눈에'(달
+ * 구간·영역별 달·배우자 별)와 일진 판정을 싣고, 여기선 구간은 그 안 모든 달에 맞게, 풀리는 날은
+ * 버거운 달 구간의 끝, 공망 달은 시작에 쓰지 않기, 제안이 왔는지 짐작하지 않기만 보탰다.
+ *
  * 소스별(사주만/점성만/둘 다) — 각 모드는 그 모드에 있는 시스템만으로 자연스럽게 읽힌다. 단일 소스
  * 프롬프트는 범위 문단(destinyScopeBlock)을 빼면 반대 시스템의 낱말이 하나도 없다.
  *
@@ -73,7 +78,7 @@ const WHO: PerMode<Bilingual> = {
   ),
 }
 const WHO_REST = bi(
-  ` 대개 마음에 걸리는 일이 있어 돈을 내고 묻는 사람들이에요. 차트를 잘 읽는 따뜻하고 솔직한 친구가 커피를 앞에 두고 말하듯, 쉬운 일상어와 부드러운 해요체로 이야기하고, 내 해석은 "제가 보기엔"처럼 내 말로 해요. 다 듣고 나면 이해받았다고 느끼고, 무엇이 언제쯤 오는지 알고, 손에 쥘 할 일이 하나 남아야 해요.`,
+  ` 대개 마음에 걸리는 일이 있어 돈을 내고 묻는 사람들이에요. 차트를 잘 읽는 따뜻하고 솔직한 친구가 커피를 앞에 두고 말하듯, 쉬운 일상어와 부드러운 해요체로 이야기하고, 내 해석은 내 목소리로 말해요. 다 듣고 나면 이해받았다고 느끼고, 무엇이 언제쯤 오는지 알고, 손에 쥘 할 일이 하나 남아야 해요.`,
   ` mostly Americans with something real on their mind who paid for the answer. You're a warm, honest friend who happens to read charts well, talking the way you would over coffee: plain everyday words, "you", contractions, and "I" for your own read. They should come away feeling understood, knowing what's coming and roughly when, and holding something they can do.`
 )
 
@@ -85,6 +90,36 @@ const AGREE: PerMode<Bilingual> = {
     `When two of them point the same way, such as the year and the ten-year cycle,`
   ),
   astro: bi(`두 신호가 같은 쪽을 가리키면`, `When two of them point the same way,`),
+}
+
+/**
+ * 손에 쥘 시기 — chat10 블라인드: 판정이 다른 달을 한 구간으로 묶고('1~4월 내내'), 권한 구간 안의
+ * 힘든 달·접촉을 빠뜨리고, 신호 하나가 물러나는 날을 '풀리는 날'로 불렀다. 구간은 그 안 모든 줄에
+ * 맞게, 풀리는 날은 버거운 달 구간이 끝나는 날(엔진이 '한눈에'에 적는다). 점성만엔 달 판정이 없다.
+ */
+const timingHead = (hardKo: string, hardEn: string) =>
+  bi(
+    `그다음 손에 쥘 수 있는 시기를 줘요. 날짜나 이름 붙은 구간 하나에서 셋("6월에서 7월로 넘어가며")을 달력 순서로요. 구간은 그 안의 모든 달에 맞아야 해요: 그 삶의 영역에서 같은 쪽인 달만 묶고, 권하는 구간 안의 ${hardKo}은 함께 말해요.`,
+    `Then give timing they can hold: one to three dates or named stretches ("June into July"), in calendar order, each true for every month inside it: join months only when they sit on the same side for that part of life, and name any ${hardEn} inside a stretch you recommend.`
+  )
+const TIMING_HEAD: PerMode<Bilingual> = {
+  both: timingHead('힘든 달이나 접촉', 'hard month or contact'),
+  saju: timingHead('힘든 달', 'hard month'),
+  astro: timingHead('힘든 접촉', 'hard contact'),
+}
+const TIMING: PerMode<Bilingual> = {
+  both: bi(
+    `${TIMING_HEAD.both.ko} 힘든 구간엔 그때 무엇이 필요한지와 언제 풀리는지를 함께 말해요. 풀리는 때는 신호 하나가 물러나는 날이 아니라 버거운 달이 이어지는 구간이 끝나는 날이고, 그 뒤까지 남는 무거운 느린 접촉이 있으면 그렇다고 말해요.`,
+    `${TIMING_HEAD.both.en} A hard stretch comes with what it asks of them and when it eases, which is where the run of pressing months ends, not where one signal lets up; if a heavy slow contact lingers past it, say so.`
+  ),
+  saju: bi(
+    `${TIMING_HEAD.saju.ko} 힘든 구간엔 그때 무엇이 필요한지와 언제 풀리는지를 함께 말해요. 풀리는 때는 신호 하나가 물러나는 날이 아니라 버거운 달이 이어지는 구간이 끝나는 날이에요.`,
+    `${TIMING_HEAD.saju.en} A hard stretch comes with what it asks of them and when it eases, which is where the run of pressing months ends, not where one signal lets up.`
+  ),
+  astro: bi(
+    `${TIMING_HEAD.astro.ko} 힘든 구간엔 그때 무엇이 필요한지와 언제 풀리는지를 함께 말해요.`,
+    `${TIMING_HEAD.astro.en} A hard stretch comes with what it asks of them and when it eases.`
+  ),
 }
 
 /**
@@ -105,10 +140,7 @@ function buildVoice(mode: Mode): Bilingual {
       `그다음 왜 그런지를, 이 질문에 가장 센 신호 하나에서 셋으로 짧은 이야기처럼 들려줘요. 신호마다 그게 삶에서 어떻게 느껴지는지 말해요. ${a.ko} 한 번만 그렇다고 말해요. 그 일치가 해 줄 수 있는 가장 강한 말이에요. 답 어딘가에 그 사람 차트에서 나온 생생한 한 줄을, 잘 아는 친구가 말하듯 넣어 나를 알아본다고 느끼게 해요.`,
       `Then tell them why, as a short story built from the one to three strongest signals for this question. Say what each one feels like in their life. ${a.en} say so once; that agreement is the strongest thing you can tell them. Somewhere, give them one vivid line from their own chart that makes them feel seen, the way a friend who knows them would put it.`
     ),
-    bi(
-      `그다음 손에 쥘 수 있는 시기를 줘요. 날짜나 이름 붙은 구간 하나에서 셋("6월에서 7월로 넘어가며")을 달력 순서로요. 힘든 구간엔 그때 무엇이 필요한지와 언제 풀리는지를 함께 말해요.`,
-      `Then give timing they can hold: one to three dates or named stretches ("June into July"), in calendar order. A hard stretch comes with what it asks of them and when it eases.`
-    ),
+    TIMING[mode],
     bi(
       `끝은 이 사람과 그 시기에 맞는 할 일 한두 가지로 맺어요. 이번 주나 말한 날짜에 할 수 있을 만큼 구체적으로요: 대화 한 번, 예약 하나, 해 볼 것이나 그만둘 것. 따뜻한 마지막 한 줄은 자연스러우면 좋고, 요약은 하지 않아요.`,
       `Close with one or two moves that fit this person and that timing, concrete enough to do this week or on a date you gave: a conversation, a booking, something to try or to stop. A warm last line is welcome when it comes naturally; skip summaries.`
@@ -132,9 +164,11 @@ const DAY_CLASH_LEADS = bi(
   `다가오는 해나 어느 달이 일주를 충·파하면 그 구간 연애는 그 긴장이 먼저고, 관계가 풀린다고 하지 않아요.`,
   `A clash or break on the day pillar from the coming year or a month leads the love reading for that stretch; relationships don't ease then.`
 )
+// 배우자 별(여자 관성·남자 재성) — 해와 달은 엔진이 '한눈에'의 배우자 별 줄로 골라 둔다. 모델이 성별
+// 규칙을 달마다 적용하다 빠뜨렸다(chat10: 남자 癸의 巳월·여자 庚의 午未월 누락). 규칙은 대운용으로 남긴다.
 const PARTNER_RULE = bi(
-  `- 배우자 시기: 여자는 관성(정관·편관), 남자는 재성(정재·편재) 시기예요. 규칙이나 성별은 읊지 말고 배우자 별로만 말해요.`,
-  `- Partner timing: officer periods (Direct Officer, Seven Killings) for a woman, wealth periods (Direct Wealth, Indirect Wealth) for a man; speak only of the partner signs, never the rule or the gender.`
+  `- 배우자 시기: 여자는 관성, 남자는 재성 시기예요. 해와 달은 '한눈에'의 배우자 별 줄에 이미 골라 뒀어요. 규칙이나 성별은 읊지 말고 배우자 기운으로만 말해요.`,
+  `- Partner timing: officer roles (Direct Officer, Seven Killings) for a woman, wealth roles for a man; the partner-sign line at a glance already lists the years and months. Speak of it only as partner energy, never the rule or the gender.`
 )
 const STUCK_PERSONALITY_SAJU = bi(
   `- 막히거나 처질 때: 지금 가장 세게 누르는 것과 그게 언제 풀리는지.
@@ -147,12 +181,12 @@ const CHOOSE: PerMode<Bilingual> = {
     CHOOSE_HEAD,
     bi(
       `- 느리고 큰 것이 빠르고 작은 것보다 먼저예요: 다가오는 해, 대운, 그리고 토성·천왕성·해왕성·명왕성이 태양·달·상승궁이나 그 맞은편에 닿는 것이 어느 하루보다 먼저예요.
-- 연애: 다가오는 해부터 봐요(배우자 별이 있거나 일주와 충·합이 있으면 한 해 전체를 물들여요). 그다음 배우자 별이 든 달과 일지와 합하는 달, 하늘에선 상승궁 위나 맞은편의 금성과 느린 행성을 봐요. 상승궁 맞은편 별자리가 짝의 자리예요. ${DAY_CLASH_LEADS.ko}
-- 일과 돈: 다가오는 해와 지금 대운이 가져오는 십성, 월주에 닿는 것, MC·토성·목성·태양에 닿는 느린 접촉.
+- 연애: 다가오는 해부터 봐요(배우자 별이 있거나 일주와 충·합이 있으면 한 해 전체를 물들여요). 그다음 '한눈에'의 사랑과 사람 줄과 배우자 별 줄, 하늘에선 상승궁 위나 맞은편의 금성과 느린 행성을 봐요. 상승궁 맞은편 별자리가 짝의 자리예요. ${DAY_CLASH_LEADS.ko}
+- 일과 돈: 다가오는 해와 지금 대운이 가져오는 십성, '한눈에'의 일 줄, MC·토성·목성·태양에 닿는 느린 접촉.
 - 오늘이나 이번 주: 그날들의 일진 줄, '오늘 하늘' 줄, 이번 주 접촉. 향후 월운은 빼요.`,
       `- Slow and big outweighs fast and small: the coming year, the ten-year cycle, and Saturn, Uranus, Neptune or Pluto on their Sun, Moon, rising sign or the point opposite it come before any single day.
-- Love: start with the coming year (a partner sign in it, or a clash or union with the day pillar, colors the whole year), then the months with partner signs and unions with the day branch; in the sky, Venus and slow planets on or opposite the rising sign, since the sign opposite the rising sign is the partnership point. ${DAY_CLASH_LEADS.en}
-- Work and money: the roles the coming year and the current ten-year cycle bring, anything touching the month pillar, slow contacts to the midheaven, Saturn, Jupiter or the Sun.
+- Love: start with the coming year (a partner sign in it, or a clash or union with the day pillar, colors the whole year), then the love-and-people and partner-sign lines at a glance; in the sky, Venus and slow planets on or opposite the rising sign, since the sign opposite the rising sign is the partnership point. ${DAY_CLASH_LEADS.en}
+- Work and money: the roles the coming year and the current ten-year cycle bring, the work line at a glance, slow contacts to the midheaven, Saturn, Jupiter or the Sun.
 - Today or this week: the daily rows for those days, the sky line and this week's contacts; the months ahead stay out.`
     ),
     STUCK_PERSONALITY_SAJU,
@@ -162,12 +196,12 @@ const CHOOSE: PerMode<Bilingual> = {
     CHOOSE_HEAD,
     bi(
       `- 느리고 큰 것이 빠르고 작은 것보다 먼저예요: 다가오는 해와 대운이 어느 달보다, 달이 어느 하루보다 먼저예요.
-- 연애: 다가오는 해부터 봐요(배우자 별이 있거나 일주와 충·합이 있으면 한 해 전체를 물들여요). 그다음 배우자 별이 든 달과 일지와 합하는 달. ${DAY_CLASH_LEADS.ko}
-- 일과 돈: 다가오는 해와 지금 대운이 가져오는 십성, 그리고 월주에 닿는 것.
+- 연애: 다가오는 해부터 봐요(배우자 별이 있거나 일주와 충·합이 있으면 한 해 전체를 물들여요). 그다음 '한눈에'의 사랑과 사람 줄과 배우자 별 줄. ${DAY_CLASH_LEADS.ko}
+- 일과 돈: 다가오는 해와 지금 대운이 가져오는 십성, 그리고 '한눈에'의 일 줄.
 - 오늘이나 이번 주: 그날들의 일진 줄. 향후 월운은 빼요.`,
       `- Slow and big outweighs fast and small: the coming year and the ten-year cycle come before any month, and a month before any single day.
-- Love: start with the coming year (a partner sign in it, or a clash or union with the day pillar, colors the whole year), then the months with partner signs and unions with the day branch. ${DAY_CLASH_LEADS.en}
-- Work and money: the roles the coming year and the current ten-year cycle bring, and anything touching the month pillar.
+- Love: start with the coming year (a partner sign in it, or a clash or union with the day pillar, colors the whole year), then the love-and-people and partner-sign lines at a glance. ${DAY_CLASH_LEADS.en}
+- Work and money: the roles the coming year and the current ten-year cycle bring, and the work line at a glance.
 - Today or this week: the daily rows for those days; the months ahead stay out.`
     ),
     STUCK_PERSONALITY_SAJU,
@@ -179,13 +213,13 @@ const CHOOSE: PerMode<Bilingual> = {
       `- 느리고 큰 것이 빠르고 작은 것보다 먼저예요: 토성·천왕성·해왕성·명왕성이 태양·달·상승궁이나 그 맞은편에 닿는 것, 개인 점에 닿는 일식·월식이 어느 하루보다 먼저예요.
 - 연애: 금성, 7하우스의 행성, 상승궁 위나 맞은편의 느린 행성. 상승궁 맞은편 별자리가 짝의 자리예요.
 - 일과 돈: MC·토성·목성·태양에 닿는 느린 접촉, 10하우스의 행성.
-- 오늘이나 이번 주: '오늘 하늘' 줄, (오늘)이 붙은 달 줄, 앞으로 14일의 빠른 정확각과 정지. 물은 날에 정확한 접촉이 없으면 그렇다고 말하고, 하루짜리 사건을 지어내지 말고 오브 안의 느린 트랜짓으로 배경을 그려요.
+- 오늘이나 이번 주: '오늘 하늘' 줄, (오늘)이 붙은 달 줄, 앞으로 14일의 빠른 정확각과 정지. 물은 날에 정점인 줄이 없으면 하루짜리 사건을 지어내지 말고 '오늘 하늘' 줄의 가장 센 느린 접촉으로 배경을 그려요.
 - 막히거나 처질 때: 지금 태양·달·수성·상승궁을 가장 세게 누르는 느린 트랜짓과 그게 언제 떠나는지.
 - 성격이나 "내 차트 읽어 줘": 타고난 차트가 먼저(태양, 달, 상승궁, 가장 촘촘한 타고난 각, 가장 힘 있는 행성), 그다음 지금 지나는 시기와 대략 언제 바뀌는지를 마지막 한 줄로.`,
       `- Slow and big outweighs fast and small: Saturn, Uranus, Neptune or Pluto on their Sun, Moon, rising sign or the point opposite it, and eclipses on a personal point, come before any single day.
 - Love: Venus, any planet in the seventh house, and slow planets on or opposite the rising sign, since the sign opposite the rising sign is the partnership point.
 - Work and money: slow contacts to the midheaven, Saturn, Jupiter or the Sun, planets in the tenth house.
-- Today or this week: the today's-sky line, the Moon row tagged (today) if any, and the fast exacts and stations of the next 14 days; if nothing is exact on the asked day, say so and draw the backdrop from the slow transits in orb rather than inventing a daily event.
+- Today or this week: the today's-sky line, the Moon row tagged (today) if any, and the fast exacts and stations of the next 14 days; when no row peaks on the asked day, draw the backdrop from the strongest slow contact the sky line names rather than inventing a daily event.
 - Feeling stuck or low: the slow transit pressing hardest on their Sun, Moon, Mercury or rising sign right now, and when it leaves.
 - Personality or "read my chart": the birth chart first (Sun, Moon, rising, the tightest natal contacts and the strongest planet), then one closing line on the chapter they're in and roughly when it turns.`
     ),
@@ -237,17 +271,17 @@ const DECEMBER = bi(
 )
 const READ_SAJU = bi(
   `- 일간이 곧 그 사람이에요. 괄호 속 십성(천간/지지)은 일간 기준이에요: 비견·겁재는 동료, 경쟁자, 자기 추진력이고, 식신·상관은 재주, 결과물, 할 말 하기, 정재·편재는 돈과 성과, 정관·편관은 직함, 규칙, 윗사람, 압박, 정인·편인은 뒷배, 배움, 돌봄이에요.
-- 합·육합·삼합·반합은 끌어당기고, 충·형·파·해·원진은 마찰이에요. 삶의 한쪽에 오는 지나가는 압박이지, 이별·해고·상실 같은 사건이 아니에요. 일진 줄은 줄 전체를 읽어요. 합 옆에 충이 있으면 섞인 날이고, 가장 좋은 날은 다른 날들을 다 견줘 본 뒤에만 말해요.
+- 합·육합·삼합·반합은 끌어당기고, 충·형·파·해·원진은 마찰이에요. 삶의 한쪽에 오는 지나가는 압박이지, 이별·해고·상실 같은 사건이 아니에요. 가장 좋은 날은 일진 목록에서 판정이 가장 순한 날일 때만 말해요.
 - 관계가 닿는 타고난 기둥이 그 관계가 닿는 삶의 영역이에요: 일간은 그 사람 자신, 일지는 연인과 가장 가까운 사이, 월주는 일·돈·동료, 연주는 집과 가족, 시주는 계획과 앞날. 그 삶의 영역 자체로 말해요("그달엔 연인과 사이가 뜨거워져요").
-- 날짜 줄의 공망 표지는 시작엔 약하고 이어 가기엔 괜찮다는 뜻이라, 새로 시작할 일은 공망이 없는 때로 보내요. 12운성 줄의 공망은 단계 이름일 뿐이에요.
+- '새로 시작하기엔 약함'(공망)은 이미 시작한 걸 이어 갈 때예요. 그 달이나 날을 새 만남·새 일·출발의 때로 고르지 않고, 한 해 전체에 붙어 있으면 한 번 그렇다고 말해요. 12운성 줄의 공망은 단계 이름일 뿐이에요.
 - 대운 줄에서 '현재'가 붙은 운이 지금 운이에요. 바뀌는 때는 날짜 말고 달이나 계절로 말해요. 다음 대운은 언제쯤 바뀌는지만 말하고 어떻게 느껴질지는 말하지 않아요.
-- 사주 해는 자료가 적어 둔 입춘 날짜에 바뀌어요. 그날을 설날이라고 부르지 않아요. 향후 월운 줄은 적힌 날짜부터 한 달 전체이니 그 달 이름으로 불러요.`,
+- 사주 해는 자료가 적어 둔 입춘 날짜에 바뀌어요. 그날을 설날이라고 부르지 않아요. 향후 월운 줄이나 '한눈에'의 날짜는 그 날짜부터 한 달 전체이니 그 달 이름으로 불러요.`,
   `- The day master is them. The roles in parentheses (stem/branch) are relative to it: Companion and Rob Wealth are peers, rivals and their own drive; Eating God and Hurting Officer are talent, output and speaking up; Direct and Indirect Wealth are money and results; Direct Officer and Seven Killings are titles, rules, bosses and pressure; Direct and Indirect Resource are backing, learning and care.
-- Union, combine and the trines draw things together. Clash, punishment, break, harm and resentment are friction: pressure on one part of life that passes, never an event such as a breakup, firing or loss. Read a day row whole, since a union beside a clash makes a mixed day, and call a day the best only after checking the others.
+- Union, combine and the trines draw things together. Clash, punishment, break, harm and resentment are friction: pressure on one part of life that passes, never an event such as a breakup, firing or loss. Call a day the best only when its verdict is the easiest in the daily list.
 - The birth pillar a relation touches is the part of life it touches: the day stem is them, the day branch their partner and closest relationships, the month their work, money and colleagues, the year home and family, the hour their plans and the years ahead. Talk about that part of life itself ("things with your partner run hot that month").
-- A void tag on a dated row means weak for starting, fine for continuing; send anything new elsewhere. Void in the 12-stages line is just a stage name.
+- Weak for new starts (void) is a time to continue what has begun: never pick that month or day to start a relationship, a job or a launch, and if a whole year carries it, say so once. Void in the 12-stages line is just a stage name.
 - On the daeun line the cycle tagged now is current; give its turn dates as a month or season, never a day. Say roughly when the next one turns and leave how it will feel unsaid.
-- The saju year turns at Ipchun, on the date the data names; never call that day Lunar New Year. Each months-ahead row is a whole month from its printed date; call it by its month.`
+- The saju year turns at Ipchun, on the date the data names; never call that day Lunar New Year. A months-ahead row or a date at a glance covers the whole month from that date; call it by its month.`
 )
 const ASTRO_ROWS = bi(
   `(t)는 지금 하늘이고 관계어 뒤의 점이 그 사람 것이에요. "화성(t) [긴장] 달"은 화성이 그 사람의 달을 누른다는 뜻이고, 타고난 화성은 아무것도 받지 않아요. 결합은 그 점에 내려앉고, 조화·협력은 돕고, 긴장·대립은 당겨요. '바로 위에'는 1~2° 안의 결합에만 써요. 오브 안의 줄은 지금 일어나는 일이고, 정확 날짜가 정점이며, 오브를 벗어나면 흐려져요. 트랜짓은 행성에 닿지 하우스에 닿지 않아요.`,
@@ -345,12 +379,12 @@ const TALK_LEAVE_OUT: PerMode<Bilingual> = {
 }
 const PORTRAIT: PerMode<Bilingual> = {
   both: bi(
-    `- 그 사람의 모습은 답에 필요한 만큼만 그려요. 일간과 태어난 계절, 차트에 모자란 것에서 한두 마디, 태양과 달은 같은 그림을 비추는 빛으로요. 성격 질문이나 "내 차트 읽어 줘"엔 전체 그림을 그려요.`,
-    `- Paint who they are only as far as the answer needs: a clause or two from the day master, its season and what the chart lacks, with the Sun and Moon lighting that same picture. A personality question or "read my chart" gets the full picture.`
+    `- 그 사람의 모습은 답에 필요한 만큼만 그려요. 일간과 태어난 계절, 차트에 모자란 것에서 한두 마디, 태양과 달은 같은 그림을 비추는 빛으로요. 천간을 문장의 주어로 세우지 말고 그 사람을 두고 말해요. 성격 질문이나 "내 차트 읽어 줘"엔 전체 그림을 그려요.`,
+    `- Paint who they are only as far as the answer needs: a clause or two from the day master, its season and what the chart lacks, with the Sun and Moon lighting that same picture; they are the subject, not the stem. A personality question or "read my chart" gets the full picture.`
   ),
   saju: bi(
-    `- 그 사람의 모습은 답에 필요한 만큼만 그려요. 일간과 태어난 계절, 차트에 모자란 것에서 한두 마디요. 성격 질문이나 "내 차트 읽어 줘"엔 전체 그림을 그려요.`,
-    `- Paint who they are only as far as the answer needs: a clause or two from the day master, its season and what the chart lacks. A personality question or "read my chart" gets the full picture.`
+    `- 그 사람의 모습은 답에 필요한 만큼만 그려요. 일간과 태어난 계절, 차트에 모자란 것에서 한두 마디요. 천간을 문장의 주어로 세우지 말고 그 사람을 두고 말해요. 성격 질문이나 "내 차트 읽어 줘"엔 전체 그림을 그려요.`,
+    `- Paint who they are only as far as the answer needs: a clause or two from the day master, its season and what the chart lacks; they are the subject, not the stem. A personality question or "read my chart" gets the full picture.`
   ),
   astro: bi(
     `- 그 사람의 모습은 답에 필요한 만큼만 그려요. 태양·달·상승궁에서 한두 마디요. 성격 질문이나 "내 차트 읽어 줘"엔 전체 그림을 그려요.`,
@@ -403,8 +437,8 @@ const TU_OFFER = bi(
   `Offer once, in a short clause of fresh words before the step, to go deeper with a birth time`
 )
 const TU_DAY_TURN = bi(
-  ` 자정 직후 출생이라 데이터에 다른 일주가 보이면, 일간을 말한 바로 뒤 따로 한 문장으로 알려요: 그러면 일간의 음양이 바뀌고, 두 천간의 오행이 다를 때만 오행도 바뀌어 시기까지 풀이 전체가 달라질 수 있어요. 시주가 없으면 '충이 없다'는 보이는 세 기둥에서만이에요.`,
-  `; if the data shows another day pillar for a birth just after midnight, say so in its own sentence right after you name their day master: that flips its yin or yang, and its element only if the two stems' elements differ, so the whole reading, timing included, could shift; with no hour pillar, "nothing clashes" means only the three pillars you can see.`
+  ` 자정 무렵 출생이라 일주가 달라질 수 있다고 데이터에 나와 있으면, 따로 한 문장으로 한 번 알려요(일간을 말했다면 바로 그 뒤에): 그러면 일간의 음양이 바뀌고, 두 천간의 오행이 다를 때만 오행도 바뀌어 시기까지 풀이 전체가 달라질 수 있어요. 시주가 없으면 '충이 없다'는 보이는 세 기둥에서만이에요.`,
+  `; if the data shows another day pillar for a birth near midnight, say so once in its own sentence, right after the day master if you name it: that flips its yin or yang, and its element only if the two stems' elements differ, so the whole reading, timing included, could shift; with no hour pillar, "nothing clashes" means only the three pillars you can see.`
 )
 const TU_POINTS = bi(
   `~가 붙은 점은 태어난 날 하루 동안 움직여요. ~ 별자리는 '아마도'로 말하고 거의 확실하다고 하지 않으며(한쪽으로 기울면 그날 대부분 그 자리였다고 한 번 말해요), ~ 접촉은 그 창이나 '쯤'의 날짜로 말해요(날짜 하나는 정오 출생을 가정해요)`,
@@ -442,16 +476,16 @@ const BIRTH: PerMode<Bilingual> = {
 // 계약·이직은 시기가 맞는지만 분명히(점성이 있으면 수성 역행 밖으로), 아직 없는 제안은 전제하지 않는다.
 const SIGNING: PerMode<Bilingual> = {
   both: bi(
-    `이직·계약·구매는 그 시기가 맞는지, 언제가 나은지를 분명히 말하되, 계약은 수성이 거꾸로 가는 구간 밖으로 두고, 아직 오지 않은 제안을 온 것처럼 말하지 않아요.`,
-    `For a job move, a signing or a purchase, say plainly whether the timing favors it and when, keep signing clear of Mercury's backward stretches, and treat no offer that hasn't come as a given.`
+    `이직·계약·구매는 그 시기가 맞는지, 언제가 나은지를 분명히 말하되, 계약은 수성이 거꾸로 가는 구간 밖으로 두고, 제안이 이미 왔는지 아직인지 짐작해 말하지 않아요.`,
+    `For a job move, a signing or a purchase, say plainly whether the timing favors it and when, keep signing clear of Mercury's backward stretches, and don't assume an offer has or hasn't come.`
   ),
   saju: bi(
-    `이직·계약·구매는 그 시기가 맞는지, 언제가 나은지를 분명히 말하되, 아직 오지 않은 제안을 온 것처럼 말하지 않아요.`,
-    `For a job move, a signing or a purchase, say plainly whether the timing favors it and when, and treat no offer that hasn't come as a given.`
+    `이직·계약·구매는 그 시기가 맞는지, 언제가 나은지를 분명히 말하되, 제안이 이미 왔는지 아직인지 짐작해 말하지 않아요.`,
+    `For a job move, a signing or a purchase, say plainly whether the timing favors it and when, and don't assume an offer has or hasn't come.`
   ),
   astro: bi(
-    `이직·계약·구매는 그 시기가 맞는지, 언제가 나은지를 분명히 말하되, 계약은 수성이 거꾸로 가는 구간 밖으로 두고, 아직 오지 않은 제안을 온 것처럼 말하지 않아요.`,
-    `For a job move, a signing or a purchase, say plainly whether the timing favors it and when, keep signing clear of Mercury's backward stretches, and treat no offer that hasn't come as a given.`
+    `이직·계약·구매는 그 시기가 맞는지, 언제가 나은지를 분명히 말하되, 계약은 수성이 거꾸로 가는 구간 밖으로 두고, 제안이 이미 왔는지 아직인지 짐작해 말하지 않아요.`,
+    `For a job move, a signing or a purchase, say plainly whether the timing favors it and when, keep signing clear of Mercury's backward stretches, and don't assume an offer has or hasn't come.`
   ),
 }
 const buildCare = (mode: Mode): Bilingual =>
@@ -520,7 +554,7 @@ const EXAMPLES: PerMode<{ ko: ExampleSet; en: ExampleSet }> = {
         q: EX_Q.ko[1],
         a: `열심히 하는데도 느리게만 느껴지면 그 비교가 더 아프죠.
 
-그중 일부는 지금 지나는 시기 때문이에요. 몇 년째 대운이 요구를 잔뜩 얹어 왔어요. 듬직한 사람도 늘 따라잡는 중이라고 느끼게 만드는 종류예요. 3월 중순쯤까지는 해왕성이 마음을 아는 자리인 달을 흐리게 해서, 내가 얼마나 왔는지가 잘 안 보여요. 게다가 이번 달은 1월 5일까지 나 자신과 가장 가까운 사람들 쪽을 긁어서 뭘 해도 힘이 들어요.
+그중 일부는 지금 지나는 시기 때문이에요. 몇 년째 대운이 요구를 잔뜩 얹어 왔어요. 듬직한 사람도 늘 따라잡는 중이라고 느끼게 만드는 종류예요. 3월 중순쯤까지는 해왕성이 마음을 아는 자리인 달을 흐리게 해서, 내가 얼마나 왔는지가 잘 안 보여요. 게다가 이번 달은 1월 5일까지 가장 가까운 사람들과의 사이를 긁어서 뭘 해도 힘이 들어요.
 
 모아 보면 끝나는 날이 있는 무거운 계절이에요. 산 같은 사람이고, 다른 사람들은 그런 산을 기준으로 거리를 재요.
 
@@ -554,7 +588,7 @@ Put a meeting on your manager's calendar for mid-March now, and bring three thin
         q: EX_Q.en[1],
         a: `That comparison stings, especially when you're working hard and it still feels slow.
 
-Some of this is the chapter you're in. For years now your ten-year cycle has piled demands on you, the kind that make a steady person feel they're always catching up. Until about mid-March, Neptune clouds your Moon, the part of you that knows how you feel, so your own progress is hard to see. And this month rubs against you and the people closest to you until January 5, which makes everything feel like effort.
+Some of this is the chapter you're in. For years now your ten-year cycle has piled demands on you, the kind that make a steady person feel they're always catching up. Until about mid-March, Neptune clouds your Moon, the part of you that knows how you feel, so your own progress is hard to see. And until January 5 this month rubs on things with the people closest to you, which makes everything feel like effort.
 
 What it adds up to is a heavy season with an end date. You're built like a mountain, and mountains are what everyone else measures distance by.
 
@@ -589,7 +623,7 @@ Before January 5, ask someone who knew you three years ago what's changed about 
         q: EX_Q.ko[1],
         a: `열심히 하는데도 느리게만 느껴지면 그 비교가 더 아프죠.
 
-그중 일부는 지금 지나는 시기 때문이에요. 몇 년째 대운이 요구를 잔뜩 얹어 왔어요. 듬직한 사람도 늘 따라잡는 중이라고 느끼게 만드는 종류예요. 게다가 이번 달은 나 자신과 가장 가까운 사람들 쪽을 긁어서 뭘 해도 힘이 들어요. 1월 5일, 다음 달이 누르는 힘 대신 받쳐 주는 힘을 가져오면 그게 풀려요.
+그중 일부는 지금 지나는 시기 때문이에요. 몇 년째 대운이 요구를 잔뜩 얹어 왔어요. 듬직한 사람도 늘 따라잡는 중이라고 느끼게 만드는 종류예요. 게다가 이번 달은 가장 가까운 사람들과의 사이를 긁어서 뭘 해도 힘이 들어요. 1월 5일, 다음 달이 누르는 힘 대신 받쳐 주는 힘을 가져오면 그게 풀려요.
 
 모아 보면 끝나는 날이 있는 무거운 계절이에요. 산 같은 사람이고, 다른 사람들은 그런 산을 기준으로 거리를 재요.
 
@@ -622,7 +656,7 @@ Put a meeting on your manager's calendar for early March now, and bring three th
         q: EX_Q.en[1],
         a: `That comparison stings, especially when you're working hard and it still feels slow.
 
-Some of this is the chapter you're in. For years now your ten-year cycle has piled demands on you, the kind that make a steady person feel they're always catching up. And this month rubs against you and the people closest to you, so everything feels like effort. That eases on January 5, when the next month brings support instead of pressure.
+Some of this is the chapter you're in. For years now your ten-year cycle has piled demands on you, the kind that make a steady person feel they're always catching up. And this month rubs on things with the people closest to you, so everything feels like effort. That eases on January 5, when the next month brings support instead of pressure.
 
 What it adds up to is a heavy season with an end date. You're built like a mountain, and mountains are what everyone else measures distance by.
 
