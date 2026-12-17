@@ -149,6 +149,31 @@ describe('SocialClient — IG stories line', () => {
     expect(screen.getByTestId('status-stories')).toHaveTextContent('IG 키 미설정')
     second.unmount()
 
+    // r3 — 자동 발행이 꺼져 있으면 스토리도 꺼짐(예정·놓침 칩 없음)
+    serve(
+      status({
+        stories: {
+          enabled: true,
+          configured: true,
+          autoPublish: false,
+          perDay: 2,
+          readable: true,
+          planned: 0,
+          published: 0,
+          failed: 0,
+          lastErrorCode: null,
+          frames: [],
+        },
+      })
+    )
+    const third = render(<SocialClient />)
+    await waitFor(() => expect(screen.getByTestId('status-stories')).toBeInTheDocument())
+    expect(screen.getByTestId('status-stories')).toHaveTextContent(
+      '꺼짐 — SOCIAL_AUTO_PUBLISH 미설정'
+    )
+    expect(screen.queryByTestId('story-frame-morning')).toBeNull()
+    third.unmount()
+
     serve(status())
     render(<SocialClient />)
     await waitFor(() => expect(screen.getByText(/캐러셀 1\/1/)).toBeInTheDocument())

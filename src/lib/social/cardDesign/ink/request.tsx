@@ -14,6 +14,7 @@
 // logs the step. A post never ships clipped text.
 import type { ReactElement } from 'react'
 import { logger } from '@/lib/logger'
+import { oneAnimalTexts } from '@/lib/social/publicTextRules'
 import { SOCIAL_CATEGORIES, type SocialCategory } from '@/lib/social/types'
 import { SIZE, type Element } from './tokens'
 import {
@@ -87,12 +88,28 @@ function category(raw: string | null): SocialCategory {
     : 'saju'
 }
 
-/** One line of request text: control characters out, whitespace folded, capped (the fitter decides the rest). */
-function text(raw: string | null, max: number): string {
+// Emoji, the invisible pieces an emoji leaves behind (ZWJ, variation selectors, keycap, skin tones, tag
+// characters), flag letters, and stray #tags: the ink fonts draw none of them, and a hook that carried them
+// printed double spaces and indented lines (the same clean-up as the short-video kit's beats). A tag needs
+// a letter, so "#1" stays.
+const EMOJI_RE = /\p{Extended_Pictographic}/gu
+const EMOJI_LEFTOVER_RE =
+  /[\u200d\ufe0e\ufe0f\u20e3\u{1f1e6}-\u{1f1ff}\u{1f3fb}-\u{1f3ff}\u{e0020}-\u{e007f}]/gu
+const HASHTAG_RE = /(^|\s)#[\p{L}\p{N}_]*\p{L}[\p{L}\p{N}_]*/gu
+
+/**
+ * One line of request text: emoji and #tags out, control characters out, whitespace folded, capped (the
+ * fitter decides the rest).
+ */
+export function requestText(raw: string | null, max: number): string {
   const s = (raw ?? '')
     .slice(0, max * 4)
+    .replace(HASHTAG_RE, '$1')
+    .replace(EMOJI_RE, ' ')
+    .replace(EMOJI_LEFTOVER_RE, '')
     .replace(/[\u0000-\u001f\u007f]/g, ' ')
     .replace(/\s+/g, ' ')
+    .replace(/\s+([,.;:!?])/g, '$1')
     .trim()
   const chars = Array.from(s)
   return chars.length > max ? chars.slice(0, max).join('').trim() : s
@@ -243,20 +260,35 @@ function card(
   }
 }
 
+/**
+ * Zodiac image text names one animal (owner rule: two animals side by side read as a pairing). The regular
+ * zodiac hook names the luckiest and the take-care animal; the card keeps the art's animal
+ * (publicTextRules.oneAnimalTexts). An emptied headline falls back to the title at the call sites.
+ */
+function zodiacImageTexts(v: SocialCategory, art: ArtKey, ...texts: string[]): string[] {
+  if (v !== 'zodiac') return texts
+  return oneAnimalTexts(texts, art.kind === 'animal' ? art.animal : undefined)
+}
+
 /** Card route query -> ink card. Never throws for any query string (the route still guards the render). */
 export function inkCardFromQuery(q: URLSearchParams): InkCard {
   const v = category(q.get('v'))
   const label = INK_LABEL[v]
   const s = q.get('s')
   const jpg = q.get('fmt') === 'jpg'
-  const g = text(q.get('g'), 4)
+  const g = requestText(q.get('g'), 4)
   const parsed = parseArtKey(q.get('a'))
   const art: ArtKey = parsed && parsed !== 'pillars' ? parsed : artFromGlyph(g, v)
   const tone: Tone = parseTone(q.get('tone')) ?? defaultTone(parsed ?? art)
   const dl = parseDateLabel(q.get('dl'))
-  const h = text(q.get('h'), 140)
-  const t = oneAnimalTitle(text(q.get('t'), 90), v)
-  const b = text(q.get('b'), 240)
+  // 띠운세는 이미지 한 장에 띠 한 마리 — 이미 저장된 URL(예전 후크)도 렌더에서 고친다.
+  const [t, h, b] = zodiacImageTexts(
+    v,
+    art,
+    oneAnimalTitle(requestText(q.get('t'), 90), v),
+    requestText(q.get('h'), 140),
+    requestText(q.get('b'), 240)
+  )
   const kicker = tarotKicker(art) ?? t
   // seal: only the bundled hanja (max 2); never on zodiac posts (their glyph is the day's branch) and
   // never on a tarot card (the card face is the whole figure)
@@ -423,8 +455,12 @@ function slideCard(
   const i = intParam(q.get('i'), 1, n, 1)
   const kRaw = q.get('k')
   const k: 'cover' | 'detail' | 'cta' = kRaw === 'cover' || kRaw === 'cta' ? kRaw : 'detail'
-  const heading = text(q.get('t'), 90)
-  const body = text(q.get('b'), 240)
+  const [heading, body] = zodiacImageTexts(
+    v,
+    art,
+    requestText(q.get('t'), 90),
+    requestText(q.get('b'), 240)
+  )
   let spec: SlideSpec
   let fields: Fields
   if (k === 'cover') {
@@ -471,12 +507,15 @@ function slideCard(
   return card('slide', <Slide spec={fin} plan={r.plan} />, SIZE.feed, jpg ? 'jpeg' : 'png', tone, r)
 }
 
-/** Log a card that needed a copy fallback (or still does not fit). */
+/**
+ * Log a card that needed a copy fallback (or still does not fit). Only validated values reach the log: the
+ * route is public, so a raw query param would let anyone write arbitrary-length text into it.
+ */
 export function logInkFallback(c: InkCard, q: URLSearchParams): void {
   if (!c.fallback && !c.plan.over) return
   logger.warn('[social/card] ink copy did not fit — fallback', {
     variant: c.variant,
-    v: q.get('v') ?? '',
+    v: category(q.get('v')),
     steps: c.fallback,
     stillOver: c.plan.over,
     overflow: c.plan.overflow.slice(0, 3),

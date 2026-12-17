@@ -40,7 +40,7 @@ import { moonPhasesSvg, planetSvg, solsticeSvg, wavesSvg, type Planet } from './
 import { elementSvg } from './art/elements'
 import { sixtyRingSvg } from './art/ring'
 import { tarotInfo, tarotSvg, TAROT_SUIT_ELEMENT } from './art/tarot'
-import { blockH, drawable, fit, steps, type Fit, type FontKey } from './fit'
+import { blockH, drawable, fit, measure, steps, type Fit, type FontKey } from './fit'
 import { HANJA_SET } from './hanjaSet'
 
 // ---------------------------------------------------------------- theme
@@ -818,7 +818,9 @@ function FeedBody({ spec, t, p }: { spec: FeedSpec; t: Theme; p: Plan }) {
             {spec.art === 'pillars' ? (
               <PillarStamps t={t} size={Math.max(110, Math.min(188, artH - 110))} />
             ) : (
-              <img src={svgUri(artSrc(spec.art, t))} width={artH} height={artH} />
+              // ArtFigure keeps each drawing's own shape: a tarot card stays 5:8 (and turns when reversed),
+              // the moon stays a wide strip. A raw square <img> squashed both.
+              <ArtFigure art={spec.art} t={t} h={artH} />
             )}
           </div>
         </div>
@@ -1510,6 +1512,28 @@ const STORY_BODY_BOX = 260 // 4 lines at 40, 5 lines from 38 down
 const STORY_AVAIL = SIZE.story.height - SAFE.story.top - SAFE.story.bottom - MAST_H - 44 - 60 // 1148
 const LIST_ITEM = [44, 40, 36]
 
+// The 60-day ring's centre label ("Day 48" over "OF 60"). The ring (art/ring.ts, a 600 drawing) puts its
+// dots on radius 250 and today's marker is r 19 + a 3 stroke, so everything inside radius 228 is clear;
+// the label keeps a 14-unit margin inside that. Sized once for the widest "Day N" of the cycle so every
+// morning story sets the same size, and never wider than the clear disc at the label box's top edge
+// (a two-digit day at 22% of the art covered today's marker at 3 or 9 o'clock).
+const RING_CLEAR = (250 - 19 - 3 - 14) / 600
+const RING_BIG_LH = 0.9
+const RING_BIG_TRACK = -2
+const RING_DAYS = Array.from({ length: 60 }, (_, k) => `Day ${k + 1}`)
+const ringSmallSize = (artH: number) => Math.max(26, Math.round(artH * 0.055))
+const ringBigW = (label: string, size: number) => measure(label, 'serif500', size, RING_BIG_TRACK)
+export function ringLabelSize(artH: number, label: string): number {
+  const r = artH * RING_CLEAR
+  const smallH = ringSmallSize(artH) * 1.1
+  for (let size = Math.round(artH * 0.22); size > 24; size -= 2) {
+    const w = Math.max(ringBigW(label, size), ...RING_DAYS.map((d) => ringBigW(d, size)))
+    const halfH = (size * RING_BIG_LH + smallH) / 2
+    if ((w / 2) ** 2 + halfH ** 2 <= r * r) return size
+  }
+  return 24
+}
+
 export function planStory(spec: StorySpec): Plan {
   const mast = mastFit(spec.masthead, STORY_W)
   const k = kickFit(spec.kicker, STORY_W, steps(54, 38, 4))
@@ -1586,42 +1610,40 @@ export function Story({ spec, plan }: { spec: StorySpec; plan?: Plan }) {
               style={{ border: `3px solid ${t.ink}` }}
             />
           </div>
-        ) : spec.art?.kind === 'tarot' ? (
-          <TiltCard id={spec.art.id} reversed={spec.art.reversed} t={t} h={artH} tilt={-4} />
-        ) : spec.art ? (
+        ) : spec.art && spec.center ? (
           <div style={{ display: 'flex', position: 'relative', width: artH, height: artH }}>
             <img src={svgUri(artSrc(spec.art, t))} width={artH} height={artH} />
-            {spec.center ? (
+            <div
+              style={col({
+                position: 'absolute',
+                left: 0,
+                top: 0,
+                width: artH,
+                height: artH,
+                alignItems: 'center',
+                justifyContent: 'center',
+              })}
+            >
               <div
-                style={col({
-                  position: 'absolute',
-                  left: 0,
-                  top: 0,
-                  width: artH,
-                  height: artH,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                })}
+                style={{
+                  display: 'flex',
+                  fontFamily: FONT.serif,
+                  fontWeight: 500,
+                  fontSize: ringLabelSize(artH, spec.center.big),
+                  lineHeight: RING_BIG_LH,
+                  color: t.ink,
+                  letterSpacing: RING_BIG_TRACK,
+                }}
               >
-                <div
-                  style={{
-                    display: 'flex',
-                    fontFamily: FONT.serif,
-                    fontWeight: 500,
-                    fontSize: Math.round(artH * 0.22),
-                    lineHeight: 0.9,
-                    color: t.ink,
-                    letterSpacing: -2,
-                  }}
-                >
-                  {drawable(spec.center.big, 'serif500')}
-                </div>
-                <Caps color={t.ink2} size={Math.max(26, Math.round(artH * 0.055))} spacing={5}>
-                  {spec.center.small}
-                </Caps>
+                {drawable(spec.center.big, 'serif500')}
               </div>
-            ) : null}
+              <Caps color={t.ink2} size={ringSmallSize(artH)} spacing={5}>
+                {spec.center.small}
+              </Caps>
+            </div>
           </div>
+        ) : spec.art ? (
+          <ArtFigure art={spec.art} t={t} h={artH} tilt={-4} />
         ) : null}
         {spec.seal ? (
           <div style={{ display: 'flex', position: 'absolute', right: 0, bottom: 20 }}>
@@ -1735,11 +1757,7 @@ export function ReelCover({ spec, plan }: { spec: ReelCoverSpec; plan?: Plan }) 
       <div style={{ display: 'flex', height: 40 }} />
       <Lines f={F.h} color={t.ink} lh={1.0} />
       <div style={row({ flexGrow: 1, alignItems: 'center', justifyContent: 'center' })}>
-        {spec.art.kind === 'tarot' ? (
-          <TiltCard id={spec.art.id} reversed={spec.art.reversed} t={t} h={artH} tilt={-3} />
-        ) : (
-          <img src={svgUri(artSrc(spec.art, t))} width={artH} height={artH} />
-        )}
+        <ArtFigure art={spec.art} t={t} h={artH} tilt={-3} />
       </div>
       <div
         style={row({ justifyContent: 'space-between', alignItems: 'center', paddingBottom: 20 })}

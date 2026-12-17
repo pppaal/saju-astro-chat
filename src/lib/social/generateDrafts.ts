@@ -579,7 +579,7 @@ const CATEGORY_ANGLE_KO: Record<SocialCategory, string> = {
   calendar:
     '"오늘은 이걸 하기 좋은 날 / 이건 미루는 게 나은 날"을 딱 하나 짚어 스크린샷하고 싶게 만들어라. 오늘·이번 주 바로 쓸 행동 1개. "오늘 이거 하려던 사람 잠깐!" 같은 가벼운 타이밍 알림 톤(겁주지 말 것). 각도의 질문엔 엔진 타이밍으로 답하라 — 답이 "시작하는 날이 아니라 기반 다지는 날"이어도.',
   zodiac:
-    '오늘 가장 잘 풀리는 띠 하나와 조심할 띠 하나를 콕 집어라 — 독자가 자기 띠부터 찾게. "말띠 오늘 미뤄둔 부탁 꺼내기 좋은 날" 처럼 행동 1개로 구체화. 단정 대신 흐름 표현, 겁주지 말 것. 나머지 띠는 링크에서 확인하게 궁금증만 남겨라.',
+    '오늘 가장 잘 풀리는 띠 하나와 조심할 띠 하나를 콕 집어라 — 독자가 자기 띠부터 찾게. "말띠 오늘 미뤄둔 부탁 꺼내기 좋은 날" 처럼 행동 1개로 구체화. 후크는 이미지에 찍히므로 가장 잘 풀리는 띠 하나만 — 조심할 띠는 캡션에만. 단정 대신 흐름 표현, 겁주지 말 것. 나머지 띠는 링크에서 확인하게 궁금증만 남겨라.',
 }
 
 const CATEGORY_ANGLE_EN: Record<SocialCategory, string> = {
@@ -593,7 +593,7 @@ const CATEGORY_ANGLE_EN: Record<SocialCategory, string> = {
   calendar:
     'Pin one thing that is "a good day to do X / better to hold off on Y" so it is screenshot-worthy. One action for today or this week. A light timing-alert tone ("about to do this today? hold on —"), never scary. Answer the angle question with the engine\'s timing, even when the answer is "not a launch day — do the groundwork". Never call the stem-branch relation a clash unless it says controlling.',
   zodiac:
-    'Call out today\'s luckiest zodiac animal and the one that should take care — make readers hunt for their own sign. Anchor each with ONE concrete action ("born in a Horse year? today\'s the day to ask that favor"). Flow language, never doom; leave the other signs as a curiosity gap for the link. ' +
+    'Call out today\'s luckiest zodiac animal and the one that should take care — make readers hunt for their own sign. Anchor each with ONE concrete action ("born in a Horse year? today\'s the day to ask that favor"). The hook is printed on the image, so it names ONLY the luckiest animal; the take-care animal goes in the captions. Flow language, never doom; leave the other signs as a curiosity gap for the link. ' +
     ZODIAC_DAY_NAMING_EN,
 }
 

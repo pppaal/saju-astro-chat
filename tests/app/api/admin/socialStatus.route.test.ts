@@ -357,6 +357,7 @@ describe('GET /api/admin/social/status', () => {
   it('IG stories: planned/published/failed for the ET day, separate from the feed counts', async () => {
     process.env.IG_USER_ID = '1784'
     process.env.IG_ACCESS_TOKEN = 'ig-token'
+    process.env.SOCIAL_AUTO_PUBLISH = 'en'
     // 2026-12-09 는 타로 날(JDN 짝수) — 3장 계획. 18:30 UTC: 아침 슬롯 지남, 새 글·타로 아직.
     redis.store.set('social:story:2026-12-09:morning', {
       status: 'failed',
@@ -369,6 +370,7 @@ describe('GET /api/admin/social/status', () => {
     expect(status.stories).toEqual({
       enabled: true,
       configured: true,
+      autoPublish: true,
       perDay: 2,
       readable: true,
       planned: 3,

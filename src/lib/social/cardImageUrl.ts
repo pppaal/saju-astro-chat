@@ -1,5 +1,22 @@
 import { CARD_NAME_INDEX } from '@/lib/tarot/cardNameIndex'
+import { oneAnimalTexts } from './publicTextRules'
 import type { SocialCategory, SocialSlide } from './types'
+
+/**
+ * 이미지에 찍히는 문구(찍히는 순서) — 띠운세는 띠 한 마리만(publicTextRules.oneAnimalTexts). 정규
+ * 띠운세 후크는 잘 풀리는 띠와 조심할 띠를 함께 부르지만(Threads 본문은 그대로), 이미지는 그림의 띠
+ * (ink.art = animal:<a>:<el>) 하나만 남긴다. 다른 카테고리는 그대로.
+ */
+function imageTexts(category: SocialCategory, texts: string[], ink?: InkCardParams): string[] {
+  if (category !== 'zodiac') return texts
+  const anchor = /^animal:([a-z]+):/.exec(ink?.art ?? '')?.[1]
+  return oneAnimalTexts(texts, anchor)
+}
+
+/** 한 마리만 남기다 후크가 다 빠졌으면 제목(그림의 띠)으로 — 원래 후크가 비어 있던 URL 은 그대로. */
+function orTitle(hook: string, original: string, title: string): string {
+  return hook || (original.trim() ? title : '')
+}
 
 /**
  * ink 디자인(기본) 전용 파라미터 — 레거시 카드는 무시한다. 값은 이미 직렬화된 키(cardDesign/ink/params.ts
@@ -54,10 +71,11 @@ export function socialCardImageUrl(input: {
   /** ink 디자인 파라미터(그림·종이·일주·주간 띠 …). */
   ink?: InkCardParams
 }): string {
+  const [title, hook] = imageTexts(input.category, [input.title, input.hook], input.ink)
   const p = new URLSearchParams({
     v: input.category,
-    t: input.title.slice(0, 90),
-    h: input.hook.slice(0, 140),
+    t: title.slice(0, 90),
+    h: orTitle(hook, input.hook, title).slice(0, 140),
     lang: input.locale,
   })
   if (input.glyph) p.set('g', input.glyph.slice(0, 4))
@@ -165,15 +183,20 @@ export function socialSlideImageUrl(input: {
 }): string {
   const total = Math.max(1, Math.floor(input.total) || 1)
   const index = Math.min(total, Math.max(1, Math.floor(input.index) || 1))
+  const [heading, rawBody] = imageTexts(
+    input.category,
+    [input.slide.heading, input.slide.body ?? ''],
+    input.ink
+  )
   const p = new URLSearchParams({
     s: 'slide',
     v: input.category,
     i: String(index),
     n: String(total),
     k: input.slide.kind,
-    t: cut(input.slide.heading, 70),
+    t: cut(heading, 70),
   })
-  const body = cut(input.slide.body ?? '', 180)
+  const body = cut(rawBody, 180)
   if (body) p.set('b', body)
   if (input.glyph) p.set('g', cut(input.glyph, 4))
   if (input.bg) p.set('bg', input.bg)
@@ -202,7 +225,7 @@ export function socialBeatImageUrl(input: {
     s: 'beat',
     v: input.category,
     i: String(Math.max(1, Math.floor(input.index) || 1)),
-    t: cut(input.text, 60),
+    t: cut(imageTexts(input.category, [input.text])[0], 60),
   })
   if (input.total !== undefined) {
     p.set('n', String(Math.min(99, Math.max(1, Math.floor(input.total) || 1))))
@@ -231,15 +254,20 @@ export function socialStoryImageUrl(input: {
   glyph?: string
   ink?: InkCardParams
 }): string {
+  const [title, hook, rawBody] = imageTexts(
+    input.category,
+    [input.title, input.hook, input.body ?? ''],
+    input.ink
+  )
   const p = new URLSearchParams({
     s: 'story',
     v: input.category,
-    t: cut(input.title, 90),
-    h: cut(input.hook, 140),
+    t: cut(title, 90),
+    h: cut(orTitle(hook, input.hook, title), 140),
   })
   if (input.kind === 'newpost') p.set('k', 'newpost')
   if (input.lists) p.set('li', cut(input.lists, 240))
-  const body = cut(input.body ?? '', 180)
+  const body = cut(rawBody, 180)
   if (body) p.set('b', body)
   if (input.glyph) p.set('g', cut(input.glyph, 4))
   setInk(p, input.ink)
@@ -257,8 +285,13 @@ export function socialReelCoverUrl(input: {
   title?: string
   ink?: InkCardParams
 }): string {
-  const p = new URLSearchParams({ s: 'cover', v: input.category, h: cut(input.hook, 140) })
-  if (input.title) p.set('t', cut(input.title, 90))
+  const [title, hook] = imageTexts(input.category, [input.title ?? '', input.hook], input.ink)
+  const p = new URLSearchParams({
+    s: 'cover',
+    v: input.category,
+    h: cut(orTitle(hook, input.hook, title), 140),
+  })
+  if (title) p.set('t', cut(title, 90))
   setInk(p, input.ink)
   p.set('lang', 'en')
   return `/api/social/card?${p.toString()}`

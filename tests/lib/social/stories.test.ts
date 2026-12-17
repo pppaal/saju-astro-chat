@@ -80,6 +80,7 @@ import {
   readStoryStatus,
   runIgStories,
   sexagenaryIndex,
+  storyRunAhead,
   storyClaimKey,
   storyStateKey,
 } from '@/lib/social/stories'
@@ -236,6 +237,7 @@ beforeEach(() => {
     IG_USER_ID: '1784',
     IG_ACCESS_TOKEN: 'env-token',
     NEXT_PUBLIC_BASE_URL: 'https://destinypal.com',
+    SOCIAL_AUTO_PUBLISH: 'en',
   }
   delete process.env.SOCIAL_IG_STORIES
   delete process.env.SOCIAL_IG_STORIES_PER_DAY
@@ -498,6 +500,54 @@ describe('frame content (engine facts + checked draft hooks only)', () => {
     expect(b.kind === 'ready' && b.source).toBe('reel1')
     if (b.kind !== 'ready') return
     expect(storyParams(b.url).get('t')).toBe('Saju calendar · New reel')
+  })
+
+  // r3 L4 — 정규 띠운세 후크(잘 풀리는 띠 + 조심할 띠)도 스토리 이미지엔 그 글의 그림 띠 하나만.
+  it('새 글: 띠운세 후크의 두 번째 띠는 이미지에서 빠진다(기록 texts 도 찍히는 그대로)', () => {
+    const base = mk('zod1', {
+      category: 'zodiac',
+      cardName: 'Ox rising · Tiger caution (Wood day)',
+    })
+    const art = artFor(base)
+    expect(art.kind).toBe('animal')
+    if (art.kind !== 'animal') return
+    const Main = art.animal[0].toUpperCase() + art.animal.slice(1)
+    const Other = art.animal === 'tiger' ? 'Horse' : 'Tiger'
+    h.drafts = [
+      {
+        ...base,
+        hook: `${Other}s, pause before you sign. ${Main}-years, today is for asking that favor; ${Other}s rest.`,
+        videoUrl: 'https://blob/v.mp4',
+        variants: mk('zod1', { igPublishedAt: `${DAY}T15:06:00Z`, mediaKind: 'reel' }).variants,
+      },
+    ]
+    const b = buildStoryFrame('newpost', input({ last: true }))
+    expect(b.kind).toBe('ready')
+    if (b.kind !== 'ready') return
+    const p = storyParams(b.url)
+    expect(p.get('h')).toBe(`${Main}-years, today is for asking that favor`)
+    expect(b.texts).toContain(`${Main}-years, today is for asking that favor`)
+    expect(b.texts.join(' ')).not.toContain(Other)
+    // 커버 장 제목이 두 띠면 커버 본문도 그림의 띠 기준으로.
+    h.drafts = [
+      {
+        ...carouselDraft(true),
+        slides: [
+          {
+            kind: 'cover',
+            heading: `${Main}-years lead today, ${Other}s wait`,
+            body: `${Other}s: rest.`,
+          },
+          ...SLIDES.slice(1),
+        ],
+      },
+    ]
+    const c = buildStoryFrame('newpost', input())
+    expect(c.kind).toBe('ready')
+    if (c.kind !== 'ready') return
+    const cp = storyParams(c.url)
+    expect(cp.get('h')).toBe(`${Main}-years lead today`)
+    expect(cp.has('b')).toBe(false)
   })
 
   it('새 글: 발행 마커만 있어도(기록 전) 나간 글로 본다', () => {
@@ -846,5 +896,74 @@ describe('readStoryStatus', () => {
     delete process.env.IG_ACCESS_TOKEN
     const t = await readStoryStatus(DAY, at('2026-12-17T13:00:00Z'))
     expect(t).toMatchObject({ enabled: true, configured: false, planned: 0, frames: [] })
+  })
+
+  // r3 — SOCIAL_AUTO_PUBLISH 가 꺼지면 발행 크론이 auto_publish_off 로 스토리 전에 끝난다.
+  it('SOCIAL_AUTO_PUBLISH 가 꺼져 있으면 스토리도 꺼짐(예정·놓침 아님)', async () => {
+    h.store.set(storyStateKey(DAY, 'morning'), {
+      status: 'failed',
+      at: `${DAY}T13:06:00.000Z`,
+      attempts: 1,
+      code: 'container_400_m10',
+    })
+    for (const v of [undefined, '', 'ko', 'off']) {
+      if (v === undefined) delete process.env.SOCIAL_AUTO_PUBLISH
+      else process.env.SOCIAL_AUTO_PUBLISH = v
+      for (const when of ['2026-12-17T14:00:00Z', '2026-12-18T03:30:00Z']) {
+        const s = await readStoryStatus(DAY, at(when))
+        expect(s, `${v} @ ${when}`).toMatchObject({
+          enabled: true,
+          configured: true,
+          autoPublish: false,
+          planned: 0,
+          published: 0,
+          failed: 0,
+          frames: [],
+        })
+      }
+    }
+    process.env.SOCIAL_AUTO_PUBLISH = 'en'
+    expect((await readStoryStatus(DAY, at('2026-12-17T14:00:00Z'))).autoPublish).toBe(true)
+  })
+
+  it('재시도 예정은 슬롯 창에 아직 돌 크론이 남았을 때만', async () => {
+    // 아침 창 13·15·17 UTC. 15:06 실패 → 17:05 크론이 다시 시도한다.
+    h.store.set(storyStateKey(DAY, 'morning'), {
+      status: 'failed',
+      at: `${DAY}T15:06:00.000Z`,
+      attempts: 1,
+      code: 'container_400_m10',
+    })
+    const before17 = await readStoryStatus(DAY, at('2026-12-17T16:30:00Z'))
+    expect(before17.frames[0]).toMatchObject({ frame: 'morning', status: 'failed', retrying: true })
+    // 17:30 — 마지막 크론(17:05)이 이미 지났다: 실패로 끝.
+    const after17 = await readStoryStatus(DAY, at('2026-12-17T17:30:00Z'))
+    expect(after17.frames[0]).toMatchObject({ frame: 'morning', status: 'failed' })
+    expect(after17.frames[0].retrying).toBeUndefined()
+    // 마지막 크론(17:06)에서 실패했으면 17:08 에 봐도 남은 크론이 없다.
+    h.store.set(storyStateKey(DAY, 'morning'), {
+      status: 'failed',
+      at: `${DAY}T17:06:00.000Z`,
+      attempts: 1,
+      code: 'container_400_m10',
+    })
+    const at1708 = await readStoryStatus(DAY, at('2026-12-17T17:08:00Z'))
+    expect(at1708.frames[0].retrying).toBeUndefined()
+    // 기록 없는 프레임: 창의 마지막 크론이 지나면 놓침(18:00 을 기다리지 않는다).
+    h.store.clear()
+    const noRecord = await readStoryStatus(DAY, at('2026-12-17T17:30:00Z'))
+    expect(noRecord.frames.map((f) => f.status)).toEqual(['missed', 'planned', 'planned'])
+  })
+
+  it('storyRunAhead — 창 안의 남은 크론 실행(:05 + 10분 여유)과 마지막 시도 시각', () => {
+    expect(storyRunAhead('morning', at('2026-12-17T12:00:00Z'))).toBe(true)
+    expect(storyRunAhead('morning', at('2026-12-17T17:14:00Z'))).toBe(true)
+    expect(storyRunAhead('morning', at('2026-12-17T17:16:00Z'))).toBe(false)
+    expect(storyRunAhead('morning', at('2026-12-17T16:00:00Z'), '2026-12-17T17:06:00Z')).toBe(false)
+    expect(storyRunAhead('newpost', at('2026-12-17T20:00:00Z'), '2026-12-17T19:06:00Z')).toBe(true)
+    // 타로 창 01·03 UTC 는 같은 ET 하루의 저녁(다음 UTC 날짜).
+    expect(storyRunAhead('tarot', at('2026-12-17T23:30:00Z'))).toBe(true)
+    expect(storyRunAhead('tarot', at('2026-12-18T02:00:00Z'), '2026-12-18T01:06:00Z')).toBe(true)
+    expect(storyRunAhead('tarot', at('2026-12-18T03:30:00Z'))).toBe(false)
   })
 })

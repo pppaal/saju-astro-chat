@@ -11,8 +11,9 @@
 //
 //  - headlines ('balance'): the fewest lines that fit, split so the lines are as even as possible;
 //  - paragraphs ('para'): the fewest lines, a natural rag, never a one-word last line;
-//  - both: no line ends on a weak word ("a", "the", "of" ...) when another split exists, and a short stub
-//    line is avoided;
+//  - both: no line ends on a weak word ("a", "the", "of" ...) when another split exists, a short stub line
+//    is avoided, a line never starts with a dash, and an "X of Y" name or a “quoted phrase” stays whole;
+//  - headlines may step down a few sizes (LOOKAHEAD) when the largest size that fits only has poor breaks;
 //  - sizes shrink step by step; when even the smallest size needs more lines than allowed the result says
 //    `over: true` (the caller must shorten or swap the copy, never publish it clipped);
 //  - optical word spacing: the gap between two words is set from the INK of their edge letters (right side
@@ -153,15 +154,38 @@ function tokens(text: string): Tok[] {
   return out
 }
 
-/** Words a line should not end on (they belong with what follows). */
+/** Words a line should not end on (they belong with what follows). A spaced dash is NOT one: the dash
+ * ends its line ("free reading —" / "link in bio"), never starts the next. */
 const WEAK = new Set(
-  'a an the of to in on at by for from with and or but nor as is are was be your my our their its his her this that these those no not so if into onto than then when who whom whose which while per via & —'.split(
+  'a an the of to in on at by for from with and or but nor as is are was be your my our their its his her this that these those no not so if into onto than then when who whom whose which while per via &'.split(
     ' '
   )
 )
 const weakEnd = (w: string) => {
   const bare = w.toLowerCase().replace(/[“”"'’‘(]/g, '')
   return WEAK.has(bare) && !/[.,;:!?]$/.test(w)
+}
+/** A line may never start with a dash (em, en or hyphen): it reads as a stray bullet. */
+const dashStart = (w: string) => /^[—–-]/.test(w)
+const capital = (w: string | undefined) => !!w && /^[“"(]?\p{Lu}/u.test(w)
+/** "Ace of | Swords", "Two | of Cups": a capitalised "X of Y" name (tarot cards) stays on one line. */
+const insideOfName = (ts: Tok[], j: number) =>
+  (ts[j]?.w === 'of' && capital(ts[j - 1]?.w) && capital(ts[j + 1]?.w)) ||
+  (ts[j - 1]?.w === 'of' && capital(ts[j - 2]?.w) && capital(ts[j]?.w))
+/** quoteOpen[j]: a break before token j would fall inside a “quoted phrase”. */
+function quoteDepths(ts: Tok[]): boolean[] {
+  const open: boolean[] = []
+  let curly = 0
+  let straight = false
+  ts.forEach((t, j) => {
+    open[j] = curly > 0 || straight
+    for (const ch of t.w) {
+      if (ch === '“') curly++
+      else if (ch === '”') curly = Math.max(0, curly - 1)
+      else if (ch === '"') straight = !straight
+    }
+  })
+  return open
 }
 
 // ---------------------------------------------------------------- line breaking
@@ -214,26 +238,71 @@ function greedyCount(m: Metrics, maxW: number): number {
   return n
 }
 
+/** What a split pays for a poor break. Every one of these is a "flaw" the size look-ahead tries to avoid. */
+const COST = {
+  weakEnd: 40, // a line ends on "a", "the", "of" ...
+  hyphen: 55, // a compound split at its hyphen ("Water- | Snake day")
+  oneWordFirst: 30, // a lone first word over a longer headline ("Dragon-year | people: the ...")
+  oneWordLast: 60, // a lone last word
+  ofName: 40, // "Ace of | Swords"
+  quote: 100, // a break inside a “quoted phrase” (worse than a weak end: "It’s a | “slow yes” day")
+  softLone: 15, // a lone word where the phrase breaks anyway: "Death: | a calm look", "Nine of Cups | (reversed)"
+  stub: 18, // a very short line (not counted: sometimes the only even split)
+}
+/** A lone word is fine where the phrase breaks anyway: after "Death:" / "We see you," or a "(reversed)". */
+const phraseEnd = (w: string) => /[.,;:!?—–]$/.test(w)
+const parenthetical = (w: string) => /^\(.*\)[.,;:!?]?$/.test(w)
+
+interface Split {
+  cuts: number[]
+  cost: number
+  /** what the split pays for poor breaks alone (weak end, hyphen, lone word, split name or quote) */
+  poor: number
+}
+
 /**
  * Best split of the tokens into exactly `n` lines no wider than maxW (dynamic programming over break
- * points). balance: lines as even as possible. para: full lines, any rag on the last. Both pay for a weak
- * line end, a one-word last line and a stub line.
+ * points). balance: lines as even as possible. para: full lines, any rag on the last. A line never starts
+ * with a dash (hard rule: no split, rather than that one); weak line ends, hyphen breaks, lone first or last
+ * words, a split "X of Y" name and a break inside quotes are paid for (COST) and counted as flaws.
  */
-function bestSplit(ts: Tok[], m: Metrics, n: number, mode: FitMode, maxW: number): number[] | null {
+function bestSplit(ts: Tok[], m: Metrics, n: number, mode: FitMode, maxW: number): Split | null {
   const N = ts.length
   if (n > N) return null
   const total = span(m, 0, N)
   const target = mode === 'balance' ? Math.min(maxW, total / n) : maxW
+  const inQuote = quoteDepths(ts)
+  const words = ts.filter((t, k) => k === 0 || t.sp).length
+  /** tokens i..j-1 are one word ("Dragon-year" is two tokens, one word) */
+  const oneWord = (i: number, j: number) => ts.slice(i + 1, j).every((t) => !t.sp)
+  /** poor-break penalty of the line i..j-1 and of the break after it */
+  const poor = (i: number, j: number, last: boolean): number => {
+    let c = 0
+    if (!last) {
+      const end = ts[j - 1].w
+      if (weakEnd(end)) c += COST.weakEnd
+      if (end.endsWith('-')) c += COST.hyphen
+      if (insideOfName(ts, j)) c += COST.ofName
+      if (inQuote[j]) c += COST.quote
+      if (mode === 'balance' && i === 0 && words >= 3 && oneWord(i, j))
+        c += phraseEnd(end) ? COST.softLone : COST.oneWordFirst
+    } else if (n > 1 && words >= 3 && oneWord(i, j)) {
+      const lone = ts
+        .slice(i, j)
+        .map((t) => t.w)
+        .join('')
+      c += parenthetical(lone) || phraseEnd(ts[i - 1]?.w ?? '') ? COST.softLone : COST.oneWordLast
+    }
+    return c
+  }
   const lineCost = (i: number, j: number, last: boolean): number => {
     const w = span(m, i, j)
     if (w > maxW + 0.01) return Infinity
-    let c = 0
+    if (i > 0 && dashStart(ts[i].w)) return Infinity
+    let c = poor(i, j, last)
     if (mode === 'balance') c += ((target - w) / maxW) ** 2 * 100
     else if (!last) c += ((maxW - w) / maxW) ** 2 * 100
-    if (!last && weakEnd(ts[j - 1].w)) c += 14
-    if (!last && ts[j - 1].w.endsWith('-')) c += 10 // hyphen break: only when it helps
-    if (last && n > 1 && j - i === 1 && N >= 3) c += 60 // one-word last line
-    if (n > 1 && w < maxW * (mode === 'balance' ? 0.42 : 0.22)) c += 18 // stub line
+    if (n > 1 && w < maxW * (mode === 'balance' ? 0.42 : 0.22)) c += COST.stub
     return c
   }
   const memo = new Map<number, { cost: number; cut: number }>()
@@ -254,14 +323,34 @@ function bestSplit(ts: Tok[], m: Metrics, n: number, mode: FitMode, maxW: number
     memo.set(key, best)
     return best
   }
-  if (solve(n, 0).cost === Infinity) return null
+  const cost = solve(n, 0).cost
+  if (cost === Infinity) return null
   const cuts: number[] = []
   let i = 0
+  let poorSum = 0
   for (let k = n; k >= 1; k--) {
-    i = solve(k, i).cut
-    cuts.push(i)
+    const j = solve(k, i).cut
+    poorSum += poor(i, j, k === 1)
+    cuts.push(j)
+    i = j
   }
-  return cuts
+  return { cuts, cost, poor: poorSum }
+}
+
+/** The best split in `from`..`to` lines (more lines only when fewer have no legal split, e.g. a dash). */
+function splitFrom(
+  ts: Tok[],
+  m: Metrics,
+  from: number,
+  to: number,
+  mode: FitMode,
+  maxW: number
+): Split | null {
+  for (let n = from; n <= to; n++) {
+    const s = bestSplit(ts, m, n, mode, maxW)
+    if (s) return s
+  }
+  return null
 }
 
 // ---------------------------------------------------------------- fit
@@ -278,7 +367,7 @@ export interface Fit {
   over: boolean
   /** characters the font cannot draw (after fontSafe) */
   missing: string[]
-  /** the text actually set (fontSafe applied) */
+  /** the text actually set (fontSafe applied, undrawable characters dropped) */
   text: string
   font: FontKey
   /** letter-spacing in px at the chosen size */
@@ -309,8 +398,11 @@ const linesAt = (o: FitOpts, size: number) =>
     : o.maxLines
 
 export function fit(raw: string, o: FitOpts): Fit {
-  const text = fontSafe(o.upper ? (raw ?? '').toUpperCase() : (raw ?? ''), o.font)
-  const missing = missingGlyphs(text, o.font)
+  const safe = fontSafe(o.upper ? (raw ?? '').toUpperCase() : (raw ?? ''), o.font)
+  const missing = missingGlyphs(safe, o.font)
+  // Break and measure what will be DRAWN: a glyph no bundled font has is dropped at render, so keeping it
+  // here (or the word gap around it) set a double space or an indented line where it was.
+  const text = missing.length ? drawable(safe, o.font).replace(/ {2,}/g, ' ').trim() : safe
   const ts = tokens(text)
   const mode = o.mode ?? 'balance'
   const optical = o.optical ?? true
@@ -340,21 +432,33 @@ export function fit(raw: string, o: FitOpts): Fit {
     }
   }
   if (!ts.length) return mk(o.sizes[0], { tw: [], gap: [] }, [], false)
+  // The largest size that fits wins, unless its best split has a poor break: then a headline ('balance')
+  // may step down a few sizes (to LOOKAHEAD of that size) for a split that pays less for poor breaks, so
+  // "The | World (upright)" becomes one line and "The Ox keeps a | patient pace" keeps "a" with its word.
+  let pick: { size: number; m: Metrics; s: Split } | null = null
   for (const size of o.sizes) {
+    if (pick && (mode !== 'balance' || size < pick.size * LOOKAHEAD)) break
     const m = metrics(ts, o.font, size, (o.trackingEm ?? 0) * size, optical)
     if (m.tw.some((w) => w > o.maxW)) continue // one word wider than the box
     const n = greedyCount(m, o.maxW)
-    if (n > linesAt(o, size)) continue
-    const cuts = bestSplit(ts, m, n, mode, o.maxW)
-    if (cuts) return mk(size, m, cuts, false)
+    const limit = linesAt(o, size)
+    if (n > limit) continue
+    const s = splitFrom(ts, m, n, limit, mode, o.maxW)
+    if (!s) continue
+    if (!pick || s.poor < pick.s.poor) pick = { size, m, s }
+    if (pick.s.poor === 0) break
   }
+  if (pick) return mk(pick.size, pick.m, pick.s.cuts, false)
   // cannot fit: report the smallest size and every line it would need (the caller decides; nothing is cut)
   const size = o.sizes[o.sizes.length - 1]
   const m = metrics(ts, o.font, size, (o.trackingEm ?? 0) * size, optical)
   const wide = Math.max(o.maxW, ...m.tw)
-  const cuts = bestSplit(ts, m, greedyCount(m, wide), mode, wide) ?? [ts.length]
+  const cuts = splitFrom(ts, m, greedyCount(m, wide), ts.length, mode, wide)?.cuts ?? [ts.length]
   return mk(size, m, cuts, true)
 }
+
+/** How far a headline may shrink (as a share of the first size that fits) to avoid a poor break. */
+const LOOKAHEAD = 0.78
 
 /** Height of a fitted block in px. */
 export const blockH = (f: Fit, lh: number) => Math.ceil(f.set.length * f.size * lh)

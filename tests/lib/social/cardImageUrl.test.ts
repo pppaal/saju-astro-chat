@@ -339,6 +339,86 @@ describe('socialStoryImageUrl · socialReelCoverUrl', () => {
   })
 })
 
+// r3 L4 — 정규 띠운세 후크는 잘 풀리는 띠와 조심할 띠를 함께 부른다. 이미지엔 그림의 띠 하나만.
+describe('띠운세 이미지 문구 — 띠 한 마리', () => {
+  const q = (u: string) => new URLSearchParams(u.split('?')[1])
+  const ink = { art: 'animal:ox:wood' }
+  const hook =
+    'Tigers, pause before you sign. Ox-years, today is for asking that favor; Tigers rest.'
+
+  it('피드 카드·릴스 커버·스토리·슬라이드·비트 모두 그림의 띠(소)만', () => {
+    const feed = q(
+      socialCardImageUrl({
+        category: 'zodiac',
+        title: 'Ox rising (Wood day)',
+        hook,
+        locale: 'en',
+        ink,
+      })
+    )
+    expect(feed.get('h')).toBe('Ox-years, today is for asking that favor')
+    const cover = q(
+      socialReelCoverUrl({
+        category: 'zodiac',
+        hook,
+        title: 'Ox rising · Tiger caution (Wood day)',
+        ink,
+      })
+    )
+    expect(cover.get('h')).toBe('Ox-years, today is for asking that favor')
+    expect(cover.get('t')).toBe('Ox rising (Wood day)')
+    const story = q(
+      socialStoryImageUrl({
+        category: 'zodiac',
+        kind: 'newpost',
+        title: 'Korean zodiac · New reel',
+        hook,
+        body: 'Tigers: slow down.',
+        ink,
+      })
+    )
+    expect(story.get('h')).toBe('Ox-years, today is for asking that favor')
+    expect(story.has('b')).toBe(false)
+    const slide = q(
+      socialSlideImageUrl({
+        category: 'zodiac',
+        slide: { kind: 'cover', heading: 'Ox-years lead today, Tigers wait', body: 'Ask early.' },
+        index: 1,
+        total: 3,
+        ink,
+      })
+    )
+    expect(slide.get('t')).toBe('Ox-years lead today')
+    expect(slide.get('b')).toBe('Ask early.')
+    const beat = q(
+      socialBeatImageUrl({ category: 'zodiac', text: 'Rats shine today, Horses go slow', index: 1 })
+    )
+    expect(beat.get('t')).toBe('Rats shine today')
+  })
+
+  it('후크가 다른 띠 얘기뿐이면 제목(그림의 띠)으로, 원래 비어 있던 후크는 그대로', () => {
+    const p = q(
+      socialCardImageUrl({
+        category: 'zodiac',
+        title: 'Ox rising (Wood day)',
+        hook: 'Tigers, take it slow today.',
+        locale: 'en',
+        ink,
+      })
+    )
+    expect(p.get('h')).toBe('Ox rising (Wood day)')
+    expect(q(socialReelCoverUrl({ category: 'zodiac', hook: '', ink })).get('h')).toBe('')
+  })
+
+  it('다른 카테고리·Threads 본문은 건드리지 않는다(두 띠도 그대로)', () => {
+    const two = 'Rats shine today, Horses go slow.'
+    expect(
+      q(socialCardImageUrl({ category: 'saju', title: 't', hook: two, locale: 'en' })).get('h')
+    ).toBe(two)
+    expect(q(socialReelCoverUrl({ category: 'calendar', hook: two })).get('h')).toBe(two)
+  })
+})
+
 describe('tarotArtKey · withTone · inkParamsOf', () => {
   const q = (u: string) => new URLSearchParams(u.split('?')[1])
 

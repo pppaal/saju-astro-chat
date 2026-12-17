@@ -900,3 +900,95 @@ export function copySafetyHits(text: string, opts: { onHoliday?: boolean } = {})
   }
   return [...hits]
 }
+
+/* ===================== 이미지 한 장 = 띠 한 마리 ===================== */
+
+// 이미지 문구 속 띠 — 대문자 이름("Rats", "Ox")이나 "-year" 꼴("rat-year people", "born in a Horse
+// year")만 센다(소문자 "walk the dog" 은 띠가 아니다). 그 해를 가리키는 말("the Fire Horse year",
+// "Year of the Goat")은 띠 사람이 아니라 해라서 세지 않는다.
+const MENTION_RE = new RegExp(`\\b(${ANIMAL_WORD})\\b`, 'gi')
+const YEAR_NOUN_AFTER_RE = /^[- ]year\b(?!s?[- ](?:people|persons?|folks|friends?|kids|babies))/i
+const YEAR_NOUN_BEFORE_RE =
+  /\b(?:a|an|the|this|next|last)\s+(?:(?:wood|fire|earth|metal|water)[- ])?$/i
+const BORN_IN_BEFORE_RE =
+  /\bborn (?:in|during) (?:a|an|the)\s+(?:(?:wood|fire|earth|metal|water)[- ])?$/i
+
+function animalMentions(s: string): Array<{ key: string; at: number }> {
+  const out: Array<{ key: string; at: number }> = []
+  for (const m of s.matchAll(MENTION_RE)) {
+    const at = m.index ?? 0
+    const before = s.slice(0, at)
+    const after = s.slice(at + m[0].length)
+    if (!/^[A-Z]/.test(m[1]) && !/^[- ]years?\b/i.test(after)) continue
+    if (/\byear of (?:the )?$/i.test(before)) continue
+    if (
+      YEAR_NOUN_AFTER_RE.test(after) &&
+      YEAR_NOUN_BEFORE_RE.test(before) &&
+      !BORN_IN_BEFORE_RE.test(before)
+    ) {
+      continue
+    }
+    out.push({ key: animalKey(m[1]), at })
+  }
+  return out
+}
+
+// 절 경계 — 다른 띠가 나오기 전 마지막 경계에서 자른다.
+const CLAUSE_BREAK_RE = /\s*(?:[,;:·—–]|\s-\s|\s(?:and|but|while|whereas|yet|so|or)\b)/g
+const SENTENCE_RE = /[^.!?\n]*[.!?]*["'’”)\]]*[^\S\n]*\n*/g
+
+function cutBefore(sentence: string, from: number, other: number): string | null {
+  let cut = -1
+  for (const m of sentence.matchAll(CLAUSE_BREAK_RE)) {
+    const at = m.index ?? 0
+    if (at > from && at < other) cut = at
+  }
+  if (cut < 0) return null
+  const kept = sentence
+    .slice(0, cut)
+    .replace(/[\s,;:·—–-]+$/, '')
+    .trim()
+  // 띠 이름만 남는 조각("Rats", "Rat luck")은 문구가 아니다 — 세 단어 이상만.
+  return kept.split(/\s+/).length >= 3 ? kept : null
+}
+
+/**
+ * 이미지 한 장의 문구들(제목·헤드라인·본문 …, 찍히는 순서) — 띠를 한 마리만 남긴다(오너 규칙: 두 띠가
+ * 나란히 서면 짝짓기로 읽힌다). 정규 띠운세 후크는 "가장 잘 풀리는 띠 + 조심할 띠" 둘을 부르는데
+ * (Threads 본문은 둘 다 괜찮다), 같은 후크가 피드 카드·릴스 커버·"New on the feed" 스토리에 찍힌다.
+ *  · 기준 띠 = anchor(그림의 띠) 또는 문구에 처음 나오는 띠.
+ *  · 기준 띠 뒤에 다른 띠가 나오는 문장은 그 앞 절 경계에서 자른다("Rats shine today, Horses rest" →
+ *    "Rats shine today"). 경계가 없거나, 남는 조각이 세 단어 미만이거나, 다른 띠로 시작하는 문장은 뺀다.
+ *  · 띠 없는 문장은 앞 문장의 띠를 따른다 — 다른 띠 얘기 뒤의 "Not a day for big moves." 는 그 띠의
+ *    말이라 함께 뺀다(일반 조언으로 남기면 뜻이 바뀐다).
+ *  · 제목의 "· Tiger caution" 꼬리(소재명)는 먼저 지운다.
+ * 다 빠진 문구는 '' — 호출자가 다른 문구(제목)로 채운다. 띠가 하나 이하면 그대로(공백만 정리).
+ */
+export function oneAnimalTexts(texts: readonly string[], anchor?: string): string[] {
+  let main = anchor ? animalKey(anchor) : null
+  return texts.map((raw) => {
+    const text = (raw ?? '').replace(/\s*·\s*[A-Za-z]+ caution\b/i, '')
+    if (animalMentions(text).length === 0) return text.trim()
+    let current: string | null = null
+    const kept: string[] = []
+    for (const sentence of text.match(SENTENCE_RE) ?? []) {
+      if (!sentence.trim()) continue
+      const ms = animalMentions(sentence)
+      if (ms.length === 0) {
+        if (current === null || current === main) kept.push(sentence)
+        continue
+      }
+      main ??= ms[0].key
+      const other = ms.find((m) => m.key !== main)
+      current = ms[ms.length - 1].key
+      if (!other) {
+        kept.push(sentence)
+        continue
+      }
+      const own = ms.find((m) => m.key === main && m.at < other.at)
+      const cut = own ? cutBefore(sentence, own.at, other.at) : null
+      if (cut) kept.push(cut)
+    }
+    return kept.join(' ').replace(/\s+/g, ' ').trim()
+  })
+}

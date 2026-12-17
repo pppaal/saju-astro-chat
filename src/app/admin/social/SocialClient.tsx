@@ -156,6 +156,10 @@ const STORY_COPY = {
     ko: 'IG 키 미설정 — 스토리 없음',
     en: 'Instagram keys not set — no stories',
   },
+  autoPublishOff: {
+    ko: '꺼짐 — SOCIAL_AUTO_PUBLISH 미설정(발행 크론이 스토리 전에 멈춤)',
+    en: 'Off — SOCIAL_AUTO_PUBLISH not set (the publish cron stops before stories)',
+  },
   published: { ko: '게시', en: 'published' },
   failed: { ko: '실패', en: 'failed' },
   lastError: { ko: '마지막 오류', en: 'last error' },
@@ -696,11 +700,19 @@ function PanelBox({ title, children }: { title: string; children: ReactNode }) {
 
 // 오늘 IG 스토리 — 계획·게시·실패 수 + 프레임별 상태(실패 코드). 피드 수와 따로 센다.
 function StoriesLine({ stories }: { stories: NonNullable<SocialStatus['stories']> }) {
-  if (!stories.enabled || stories.configured === false || stories.planned === 0) {
-    const why =
-      stories.enabled && stories.configured === false
+  if (
+    !stories.enabled ||
+    stories.configured === false ||
+    stories.autoPublish === false ||
+    stories.planned === 0
+  ) {
+    const why = !stories.enabled
+      ? STORY_COPY.off.ko
+      : stories.configured === false
         ? STORY_COPY.notConfigured.ko
-        : STORY_COPY.off.ko
+        : stories.autoPublish === false
+          ? STORY_COPY.autoPublishOff.ko
+          : STORY_COPY.off.ko
     return (
       <p className="mt-0.5 text-xs text-stone-500" data-testid="status-stories">
         {STORY_COPY.title.ko} · {why}

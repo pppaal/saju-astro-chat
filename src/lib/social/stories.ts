@@ -38,8 +38,10 @@ import type { Element } from './cardDesign/ink/tokens'
 import { inkParamsOf, socialStoryImageUrl, tarotArtKey } from './cardImageUrl'
 import { getDrafts } from './draftStore'
 import { ELEMENT_TIMING_EN, ELEMENT_TIMING_HOLIDAY_EN } from './elementTiming'
+import { socialDayHourOrdinal } from './dayKey'
 import { artFactsFor, artFor, dateLabelOf } from './inkArt'
 import { isPaused } from './pause'
+import { autoPublishLocales } from './publish'
 import {
   instagramAdapter,
   publishInstagramStory,
@@ -47,6 +49,8 @@ import {
 } from './publish/instagram'
 import { markerMapKey, readPublishMarkers, type PublishMarkerMap } from './publish/marker'
 import {
+  IG_STORY_SLOT_HOURS_UTC,
+  PUBLISH_SLOT_HOURS_UTC,
   bannedCopyHits,
   draftVisualKind,
   igStoriesEnabled,
@@ -56,6 +60,7 @@ import {
   type IgStoryFrame,
 } from './schedule'
 import { draftAngle, draftCategory, type SocialCategory, type SocialPostDraft } from './types'
+import { oneAnimalTexts } from './publicTextRules'
 import { textProblem } from './visualText'
 
 /* ===================== 키·상태 ===================== */
@@ -344,11 +349,24 @@ function newPostFrame(input: StoryBuildInput): StoryBuild {
   for (const d of ordered) {
     const kind = igMediaKind(d)
     const cover = kind === 'carousel' && d.slides?.[0]?.kind === 'cover' ? d.slides[0] : null
-    const headline = firstOk([cover?.heading, d.hook], holiday)
+    const cat = draftCategory(d)
+    const ink = inkParamsOf(d.cardImage)
+    const art = ink.art ?? artKeyString(artFor(d))
+    // 띠운세 — 이미지엔 그 글의 그림 띠 한 마리만(조심할 띠는 Threads 본문에만). 문구 기록(texts)도
+    // 찍히는 그대로.
+    const zodiac = cat === 'zodiac'
+    const anchor = zodiac ? /^animal:([a-z]+):/.exec(art)?.[1] : undefined
+    const [coverHeading, coverBody] =
+      cover && zodiac
+        ? oneAnimalTexts([cover.heading, cover.body ?? ''], anchor)
+        : [cover?.heading, cover?.body]
+    const hook = zodiac ? oneAnimalTexts([d.hook ?? ''], anchor)[0] : d.hook
+    const headline = firstOk([coverHeading, hook], holiday)
     if (!headline) continue
     const body =
-      cover?.body && headline === cover.heading.trim() ? firstOk([cover.body], holiday) : null
-    const cat = draftCategory(d)
+      coverBody && headline === coverHeading?.replace(/\s+/g, ' ').trim()
+        ? firstOk([coverBody], holiday)
+        : null
     const n = d.slides?.length ?? d.slideImageUrls?.length ?? 0
     const kicker =
       kind === 'carousel' && n >= 2
@@ -356,8 +374,6 @@ function newPostFrame(input: StoryBuildInput): StoryBuild {
         : kind === 'reel'
           ? `${CATEGORY_WORD[cat]} · New reel`
           : CATEGORY_WORD[cat]
-    const ink = inkParamsOf(d.cardImage)
-    const art = ink.art ?? artKeyString(artFor(d))
     const dl = dateLabelOf(date)
     // 그 글의 종이(그리드에서 본 그대로). 공휴일엔 밤 종이를 쓰지 않는다(inkArt.toneFor 규칙).
     const tone = holiday ? (d.tone && d.tone !== 'night' ? d.tone : 'day') : d.tone
@@ -630,6 +646,11 @@ export interface IgStoryStatus {
   enabled: boolean
   /** IG 키(IG_USER_ID·IG_ACCESS_TOKEN)가 있는가 — 없으면 스토리 단계가 돌지 않는다(계획 0). */
   configured: boolean
+  /**
+   * SOCIAL_AUTO_PUBLISH 가 켜져 있는가 — 꺼져 있으면 발행 크론이 스토리 단계 전에 auto_publish_off 로
+   * 끝난다(계획 0, 예정·놓침으로 보이지 않게).
+   */
+  autoPublish: boolean
   perDay: number
   /** 상태 기록을 읽었는가(Redis) — false 면 frames 는 계획만 */
   readable: boolean
@@ -642,6 +663,30 @@ export interface IgStoryStatus {
   frames: IgStoryFrameView[]
 }
 
+/** 발행 크론은 매 슬롯 시각 :05 에 돈다(vercel.json). 늦게 도는 경우를 봐 10분 더 기다린다. */
+const PUBLISH_RUN_MINUTE = 5
+const PUBLISH_RUN_GRACE_MINUTES = 10
+
+/**
+ * 이 프레임을 (다시) 올릴 발행 크론이 그날 아직 남았는가 — 그 프레임 슬롯 창([first, last]) 안의 크론
+ * 실행 중 (1) 지금보다 뒤이고 (2) 마지막 시도가 있던 시(時)보다 뒤인 것. 창의 마지막 크론이 이미 돌았거나
+ * 마지막 시도가 바로 그 크론이었으면 없다 — 실패는 그날 실패로, 기록 없는 프레임은 놓침으로 끝난다.
+ */
+export function storyRunAhead(frame: IgStoryFrame, now: Date, lastTryAt?: string): boolean {
+  const { first, last } = IG_STORY_SLOT_HOURS_UTC[frame]
+  const lo = socialDayHourOrdinal(first)
+  const hi = socialDayHourOrdinal(last)
+  const nowMin = socialDayHourOrdinal(now.getUTCHours()) * 60 + now.getUTCMinutes()
+  const tried = lastTryAt ? new Date(lastTryAt) : null
+  const triedOrd =
+    tried && Number.isFinite(tried.getTime()) ? socialDayHourOrdinal(tried.getUTCHours()) : -1
+  return PUBLISH_SLOT_HOURS_UTC.some((h) => {
+    const o = socialDayHourOrdinal(h)
+    const runEnd = o * 60 + PUBLISH_RUN_MINUTE + PUBLISH_RUN_GRACE_MINUTES
+    return o >= lo && o <= hi && o > triedOrd && runEnd > nowMin
+  })
+}
+
 /** 오늘(그 날짜) 스토리 상태 — 계획·게시·실패. 읽기 전용, Meta 호출 없음. */
 export async function readStoryStatus(
   date: string,
@@ -649,9 +694,10 @@ export async function readStoryStatus(
 ): Promise<IgStoryStatus> {
   const enabled = igStoriesEnabled()
   const configured = instagramAdapter.isConfigured()
+  const autoPublish = autoPublishLocales().length > 0
   const perDay = igStoriesPerDay()
-  const frames = enabled && configured ? storyFramesForDate(date, perDay) : []
-  const base = { enabled, configured, perDay, planned: frames.length }
+  const frames = enabled && configured && autoPublish ? storyFramesForDate(date, perDay) : []
+  const base = { enabled, configured, autoPublish, perDay, planned: frames.length }
   if (frames.length === 0) {
     return {
       ...base,
@@ -668,12 +714,12 @@ export async function readStoryStatus(
   const views: IgStoryFrameView[] = frames.map((frame, i) => {
     const s = toState(values[i])
     if (!s) {
-      return { frame, status: storySlotPhase(frame, now) === 'after' ? 'missed' : 'planned' }
+      return { frame, status: storyRunAhead(frame, now) ? 'planned' : 'missed' }
     }
     const retrying =
       s.status === 'failed' &&
       s.attempts < MAX_STORY_ATTEMPTS &&
-      storySlotPhase(frame, now) !== 'after'
+      storyRunAhead(frame, now, s.at || undefined)
     return {
       frame,
       status: s.status,
