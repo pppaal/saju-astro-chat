@@ -36,3 +36,38 @@ export function zoneCityLabel(timeZone: string): string {
   const last = timeZone.split('/').pop() ?? timeZone
   return last.replace(/_/g, ' ')
 }
+
+/** 그 존의 달력일 'YYYY-MM-DD' — 모르는 존이면 null. now 는 주입한다(시계를 직접 읽지 않는다). */
+export function zoneDate(timeZone: string, now: Date): string | null {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(now)
+  } catch {
+    return null
+  }
+}
+
+// 'Europe/London' · 'America/Argentina/Buenos_Aires' 처럼 도시 이름이 있는 존만 — 'UTC' · 'Etc/GMT+5' 는
+// 도시가 아니라 라벨로 쓰지 않는다(서버의 strictIanaZone 도 버린다).
+const CITY_ZONE = /^[A-Za-z]+\/[A-Za-z0-9_+/-]+$/
+
+/**
+ * "Dates follow ___ time" 라벨의 존. 서버는 dp_tz 쿠키 → IP 존 → 기본 존으로 날짜를 세서, 첫 방문자는
+ * IP 로 짐작한 도시(예: Chicago)가 붙는다. 화면이 보여 주는 날짜가 기기의 오늘과 같으면 그 날짜는 기기
+ * 시간으로도 맞으니 기기 존의 도시로 부른다(런던 방문자 → 'London'). 날짜가 다르면 서버 존 그대로 —
+ * 그때는 FortuneZoneSync 가 한 번 새로 받아 날짜와 라벨을 함께 바꾼다.
+ */
+export function labelZone(
+  serverZone: string,
+  serverDate: string,
+  deviceZone: string | null,
+  now: Date
+): string {
+  if (!deviceZone || deviceZone === serverZone) return serverZone
+  if (!CITY_ZONE.test(deviceZone) || deviceZone.startsWith('Etc/')) return serverZone
+  return zoneDate(deviceZone, now) === serverDate ? deviceZone : serverZone
+}

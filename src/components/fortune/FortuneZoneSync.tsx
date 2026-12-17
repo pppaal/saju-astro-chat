@@ -7,6 +7,7 @@
  * 기기 존(Intl)을 dp_tz 에 적어 둔다(달력과 같은 쿠키). 서버가 그린 날짜가 기기의 오늘과 다를 때만
  * 한 번 새로 받는다(router.refresh) — 같으면 아무것도 하지 않는다. 같은 날짜로 두 번 새로 받지
  * 않도록 sessionStorage 로 막는다(쿠키가 막힌 브라우저에서 무한 새로고침 방지).
+ * 날짜가 같을 때 "Dates follow ___ time" 의 도시를 기기 존으로 바꾸는 건 FortuneZoneCity 가 한다.
  */
 
 import { useEffect } from 'react'
@@ -17,21 +18,9 @@ import {
   readBrowserCookie,
   writeBrowserCookie,
 } from '@/lib/datetime/dayBasisShared'
+import { zoneDate } from '@/lib/fortune/viewerZone'
 
 const REFRESH_GUARD_PREFIX = 'dp_fortune_day_refreshed:'
-
-function deviceDate(timeZone: string): string | null {
-  try {
-    return new Intl.DateTimeFormat('en-CA', {
-      timeZone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).format(new Date())
-  } catch {
-    return null
-  }
-}
 
 export default function FortuneZoneSync({ serverDate }: { serverDate: string }) {
   const router = useRouter()
@@ -41,7 +30,7 @@ export default function FortuneZoneSync({ serverDate }: { serverDate: string }) 
     if (readBrowserCookie(VIEWER_TZ_COOKIE) !== device) {
       if (!writeBrowserCookie(VIEWER_TZ_COOKIE, device)) return
     }
-    const today = deviceDate(device)
+    const today = zoneDate(device, new Date())
     if (!today || today === serverDate) return
     const guard = `${REFRESH_GUARD_PREFIX}${today}`
     try {

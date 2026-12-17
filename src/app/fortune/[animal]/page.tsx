@@ -18,8 +18,8 @@ import { generateJsonLd, generateLocalizedMetadata } from '@/components/seo/SEO'
 import { computeZodiacDaily, getAnimalBySlug, ZODIAC_ANIMALS } from '@/lib/fortune/zodiacDaily'
 import { computeZodiacDayDetail } from '@/lib/fortune/zodiacDayDetail'
 import { articleFor } from '@/lib/fortune/findAnimal'
-import { zoneCityLabel } from '@/lib/fortune/viewerZone'
 import FortuneZoneSync from '@/components/fortune/FortuneZoneSync'
+import FortuneZoneCity from '@/components/fortune/FortuneZoneCity'
 import { fortuneToday } from '../fortuneToday'
 
 export const dynamic = 'force-dynamic'
@@ -150,9 +150,18 @@ export default async function ZodiacFortunePage({ params }: Props) {
           </span>
         </p>
         <p style={{ fontSize: 12.5, color: '#8a8474', margin: '0 0 22px' }}>
-          {isKo
-            ? `날짜는 ${zoneCityLabel(zone.timeZone)} 시간 기준 · `
-            : `Dates follow ${zoneCityLabel(zone.timeZone)} time · `}
+          {/* 도시 이름은 마운트 뒤 기기 존으로(날짜가 같을 때) — FortuneZoneCity. */}
+          {isKo ? (
+            <>
+              날짜는 <FortuneZoneCity serverZone={zone.timeZone} serverDate={f.date} /> 시간 기준
+              ·{' '}
+            </>
+          ) : (
+            <>
+              Dates follow <FortuneZoneCity serverZone={zone.timeZone} serverDate={f.date} /> time
+              ·{' '}
+            </>
+          )}
           <Link href="/fortune#find" style={{ color: '#7a6127' }}>
             {isKo ? '내 띠가 맞는지 확인하기' : 'Not sure this is your animal?'}
           </Link>
