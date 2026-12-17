@@ -30,11 +30,11 @@ export interface CrisisPayload {
 export function buildCrisisPayload(input: CrisisPayloadInput): CrisisPayload {
   const isKo = input.language === 'ko'
   const overall = isKo
-    ? '먼저 지금 마음을 알아챈 것 자체가 중요한 신호예요. 많이 힘드시다면 카드보다 먼저 1393(자살예방상담전화, 24시간 무료)으로 연락해 주세요. 지금 한 통이 카드 어떤 풀이보다 도움이 됩니다.'
-    : 'Noticing this feeling already matters. If it is heavy right now, please reach out before pulling cards — US 988, KR 1393 (24/7, free). One call right now matters more than any reading.'
+    ? '먼저 지금 마음을 알아챈 것 자체가 중요한 신호예요. 많이 힘드시다면 카드보다 먼저 연락해 주세요 — 미국은 988(전화·문자), 한국은 109(자살예방상담전화), 둘 다 24시간 무료예요. 지금 한 통이 카드 어떤 풀이보다 도움이 됩니다.'
+    : 'Noticing this feeling already matters. If it is heavy right now, please reach out before pulling cards — US 988, KR 109 (24/7, free). One call right now matters more than any reading.'
   const advice = isKo
-    ? '오늘은 카드 대신 전화 한 통을 권할게요. 1393에 짧게라도 연결해 보세요.'
-    : 'Today, please call instead of drawing. Even a short call to 988 (US) or 1393 (KR) matters.'
+    ? '오늘은 카드 대신 전화 한 통을 권할게요. 미국은 988, 한국은 109에 짧게라도 연결해 보세요.'
+    : 'Today, please call instead of drawing. Even a short call to 988 (US) or 109 (KR) matters.'
   const cardInterp = isKo
     ? '오늘 카드는 잠시 멈추라는 신호로 봅니다. 지금 도와줄 수 있는 사람에게 먼저 연결해 보세요.'
     : 'This card reads as a pause signal. Reach out to someone who can help right now.'

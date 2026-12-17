@@ -94,6 +94,18 @@ const INTRO = bi(
   `Always respond in English only, even if the user or the chart data below uses Korean.`
 )
 
+// 영어·한국어가 아닌 언어로 물었을 때(chatReplyLang 의 mirrorUserLanguage) INTRO 대신 쓴다 — 답은 그
+// 언어로, 자료는 EN 그대로. 화면 문단의 '한자·기호 금지'가 일본어·중국어 답의 평범한 글자를 막지 않게 짚는다.
+const INTRO_MIRROR = bi(
+  `사용자가 마지막 메시지를 쓴 언어로 답해요(일본어로 물으면 일본어로, 스페인어로 물으면 스페인어로). 아래 자료가 영어나 한국어여도요. 아래 화면 문단의 한자·기호 이야기는 차트 기호(천간·지지·행성 기호)를 말하는 것이지, 그 언어의 평범한 글자를 말하는 게 아니에요.`,
+  `Respond in the language the user wrote their latest message in (a question in Japanese gets a Japanese answer, one in Spanish a Spanish answer), even though the chart data below is in English and may carry Korean labels. The on-screen notes below about Chinese characters and symbols mean chart glyphs (stems, branches, planet symbols), not the ordinary script of the user's language.`
+)
+
+/** 시스템 프롬프트 옵션 — mirrorUserLanguage: 영어·한국어 외 언어 질문이면 그 언어로 답하게 한다. */
+export interface DestinyPromptOptions {
+  mirrorUserLanguage?: boolean
+}
+
 // ─── 2. 말투: 누가, 누구에게, 무엇을 위해 + 원칙과 이유 ──────────────────────────
 const WHO: PerMode<Bilingual> = {
   both: bi(
@@ -858,10 +870,10 @@ const ALL_SOURCES: DestinySources = { saju: true, astro: true }
  * 언어 고정 → 말투(원칙) → 예시 → 범위 → 읽는 자료 → 읽기 점검 → 화면 → 돌봄과 선 → 제품 약속.
  * 모든 모드가 같은 골격이고, 모드별 차이는 각 블록 안의 그 모드 시스템 낱말뿐이다.
  */
-function buildBlocks(sources: DestinySources): Bilingual[] {
+function buildBlocks(sources: DestinySources, opts: DestinyPromptOptions = {}): Bilingual[] {
   const mode = modeOf(sources)
   return [
-    INTRO,
+    opts.mirrorUserLanguage ? INTRO_MIRROR : INTRO,
     buildVoice(mode),
     buildExamples(mode),
     SCOPE[mode],
@@ -878,11 +890,13 @@ function buildBlocks(sources: DestinySources): Bilingual[] {
 // 세 가지 소스 조합(둘 다/사주만/점성만) 모두 검사 — 단일 소스 경로의 누락도 잡는다.
 if (process.env.NODE_ENV !== 'production') {
   for (const sources of [ALL_SOURCES, { saju: true, astro: false }, { saju: false, astro: true }]) {
-    for (const [i, b] of buildBlocks(sources).entries()) {
-      if (!b.ko?.trim() || !b.en?.trim()) {
-        throw new Error(
-          `[destinyCounselorPrompt] block #${i} is missing a ko/en translation — keep both sides in sync.`
-        )
+    for (const mirrorUserLanguage of [false, true]) {
+      for (const [i, b] of buildBlocks(sources, { mirrorUserLanguage }).entries()) {
+        if (!b.ko?.trim() || !b.en?.trim()) {
+          throw new Error(
+            `[destinyCounselorPrompt] block #${i} is missing a ko/en translation — keep both sides in sync.`
+          )
+        }
       }
     }
   }
@@ -890,13 +904,15 @@ if (process.env.NODE_ENV !== 'production') {
 
 /**
  * Build the destiny counselor system prompt for the given language.
- * sources 로 사주만/점성만/둘 다를 정한다(기본: 둘 다).
+ * sources 로 사주만/점성만/둘 다를 정한다(기본: 둘 다). opts.mirrorUserLanguage 면 '영어로만' 줄을
+ * '사용자가 쓴 언어로' 줄로 바꾼다(나머지 블록은 바이트 동일).
  */
 export function buildDestinyCounselorPrompt(
   lang: PromptLang,
-  sources: DestinySources = ALL_SOURCES
+  sources: DestinySources = ALL_SOURCES,
+  opts: DestinyPromptOptions = {}
 ): string {
-  const out = buildBlocks(sources)
+  const out = buildBlocks(sources, opts)
     .map((b) => b[lang])
     .join('\n\n')
   // KO: 데이터 블록과 동일 매핑으로 구조 태그를 한글로 (프롬프트↔데이터 라벨 sync).

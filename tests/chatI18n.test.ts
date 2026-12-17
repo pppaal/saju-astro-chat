@@ -77,8 +77,12 @@ describe('CHAT_I18N', () => {
   })
 
   it('keeps expected hotline numbers', () => {
-    expect(CHAT_I18N.ko.crisisHotlineNumber).toContain('1393')
+    // 한국 자살예방상담전화는 2024-01-01 부터 109(옛 1393). CrisisModal 은 첫 낱말로 tel: 링크를 만든다.
+    expect(CHAT_I18N.ko.crisisHotlineNumber).toContain('109')
+    expect(CHAT_I18N.ko.crisisHotlineNumber).not.toContain('1393')
+    expect(CHAT_I18N.ko.crisisHotlineNumber.split(' ')[0]).toBe('109')
     expect(CHAT_I18N.en.crisisHotlineNumber).toContain('988')
+    expect(CHAT_I18N.en.crisisHotlineNumber.split(' ')[0]).toBe('988')
   })
 })
 

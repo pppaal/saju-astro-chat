@@ -521,6 +521,32 @@ describe('useChatApi', () => {
       expect(helpers.markRecoverable).toHaveBeenCalled()
       expect(helpers.finishTurnClean).not.toHaveBeenCalled()
     })
+
+    it('server crisis/safety notice (X-Counselor-Fallback: 1) is a complete answer, not a cut-off one', () => {
+      // 위기 안내는 ||FOLLOWUP|| 마커가 없다(StreamProcessor 는 truncated 로 본다) — 헤더가 있으면
+      // "다시 시도"·복원 폴링 없이 완결로 처리하고 저장한다.
+      const onSaveMessage = vi.fn()
+      const setMessages = vi.fn()
+      renderHook(() => useChatApi(makeOptions({ onSaveMessage, setMessages })))
+      const helpers = makeHelpers()
+
+      act(() => {
+        capturedConfig.completeTurn(
+          {
+            result: { content: 'Crisis notice 988', success: true, truncated: true, followUps: [] },
+            response: { headers: new Headers({ 'X-Counselor-Fallback': '1' }) } as Response,
+            turn: { text: 'q' },
+            assistantMsgId: 'a1',
+          },
+          helpers
+        )
+      })
+
+      expect(onSaveMessage).toHaveBeenCalledWith('q', 'norm:Crisis notice 988')
+      expect(helpers.finishTurnClean).toHaveBeenCalled()
+      expect(helpers.markRecoverable).not.toHaveBeenCalled()
+      expect(helpers.kickRecover).not.toHaveBeenCalled()
+    })
   })
 
   describe('onSendFailure', () => {

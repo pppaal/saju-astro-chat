@@ -116,6 +116,14 @@ const realClientPayload = {
   turnId: 'turn-uuid-1',
 }
 
+// 영어 질문 대화 — 답 언어는 마지막 메시지 언어를 따른다(chatReplyLang). EN 경로를 보는 테스트는
+// body.lang 'en' 에 더해 질문도 영어여야 한다(한글 질문이면 lang 과 무관하게 KO 경로).
+const EN_MESSAGES = [
+  { role: 'user', content: 'How does my year look?' },
+  { role: 'assistant', content: 'A good flow.' },
+  { role: 'user', content: 'What about my career?' },
+]
+
 describe('/api/counselor/realtime POST — 검증', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -409,6 +417,7 @@ describe('/api/counselor/realtime — [Age today] 는 상담사 날짜 D 기준'
   it('LA 출생, 서울에서 봄 → D = LA 05-14(생일 전날) → 35 — en', async () => {
     const p = await agePrompt({
       lang: 'en',
+      messages: EN_MESSAGES,
       latitude: 34.0522,
       longitude: -118.2437,
       userTimezone: 'Asia/Seoul',
@@ -454,7 +463,8 @@ describe('/api/counselor/realtime — [Data note] when a data source failed to b
       ...(unavailable ? { unavailable } : {}),
     })
     const { POST } = await importRoute()
-    const res = await POST(makeReq({ ...realClientPayload, lang }))
+    const messages = lang === 'en' ? EN_MESSAGES : realClientPayload.messages
+    const res = await POST(makeReq({ ...realClientPayload, lang, messages }))
     expect(res.status).toBe(200)
     return mockStreamClaudeAsSSE.mock.calls[0][0].userPrompt as string
   }
@@ -466,7 +476,7 @@ describe('/api/counselor/realtime — [Data note] when a data source failed to b
     )
     // right after the scope line, before the question
     expect(p.indexOf('[Data note]')).toBeGreaterThan(p.indexOf('[Scope for THIS answer]'))
-    expect(p.indexOf('[Data note]')).toBeLessThan(p.indexOf('직장운은?'))
+    expect(p.indexOf('[Data note]')).toBeLessThan(p.indexOf('What about my career?'))
     expect(mockConsumeCredits).toHaveBeenCalledTimes(1)
   })
 
@@ -616,7 +626,8 @@ describe('/api/counselor/realtime — astro-only data path and the F+ voice', ()
   const ASTRO_ONLY = { saju: false, astro: true }
   const send = async (body: Record<string, unknown>) => {
     const { POST } = await importRoute()
-    const res = await POST(makeReq({ ...realClientPayload, lang: 'en', ...body }))
+    const messages = body.lang === 'ko' ? realClientPayload.messages : EN_MESSAGES
+    const res = await POST(makeReq({ ...realClientPayload, lang: 'en', messages, ...body }))
     expect(res.status).toBe(200)
     return mockStreamClaudeAsSSE.mock.calls[0][0] as {
       systemPrompt: string

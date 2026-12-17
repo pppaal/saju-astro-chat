@@ -56,16 +56,21 @@ describe('safety/crisis', () => {
   })
 
   describe('crisisMessage', () => {
-    it('returns Korean message with the 1393 hotline for ko locale', () => {
+    it('returns Korean message with both the US 988 and KR 109 hotlines for ko locale', () => {
       const msg = crisisMessage('ko')
-      expect(msg).toContain('1393')
+      // 한국 자살예방상담전화는 2024-01-01 부터 109 하나로 통합(옛 1393).
+      expect(msg).toContain('한국은 109(자살예방상담전화)')
+      expect(msg).not.toContain('1393')
+      // 사이트는 영어 전용(미국 사용자) — 한국어로 물은 미국 사용자도 걸 수 있는 988 이 빠지면 안 된다.
+      expect(msg).toContain('988')
       expect(msg.length).toBeGreaterThan(20)
     })
 
-    it('returns English message with 988/1393 hotlines for non-ko locale', () => {
+    it('returns English message with 988/109 hotlines for non-ko locale', () => {
       const msg = crisisMessage('en')
-      expect(msg).toContain('988')
-      expect(msg).toContain('1393')
+      expect(msg).toContain('988 (US)')
+      expect(msg).toContain('109 (KR)')
+      expect(msg).not.toContain('1393')
     })
 
     it('defaults to English for unknown/empty locale', () => {
