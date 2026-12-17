@@ -1,9 +1,14 @@
 import { describe, it, expect } from 'vitest'
 import {
+  inkParamsOf,
   publishableCardImage,
   socialBeatImageUrl,
   socialCardImageUrl,
+  socialReelCoverUrl,
   socialSlideImageUrl,
+  socialStoryImageUrl,
+  tarotArtKey,
+  withTone,
 } from '@/lib/social/cardImageUrl'
 
 describe('socialCardImageUrl', () => {
@@ -199,5 +204,177 @@ describe('publishableCardImage — 발행 직전 JPEG 정리', () => {
     )
     expect(publishableCardImage({ ...base, cardImage: '' })).toBeUndefined()
     expect(publishableCardImage({ ...base, cardImage: undefined })).toBeUndefined()
+  })
+})
+
+describe('ink 파라미터 — a·tone·d·p·days·l·dl', () => {
+  const q = (u: string) => new URLSearchParams(u.split('?')[1])
+  const ink = {
+    art: 'animal:rat:wood',
+    tone: 'wood',
+    design: 'legacy' as const,
+    pillar: '甲子',
+    days: 'Mon21己巳,Tue22庚午,Wed23辛未,Thu24壬申,Fri25癸酉,Sat26甲戌,Sun27乙亥',
+    layout: 'week',
+    dateLabel: 'Wed · Dec 16',
+  }
+
+  it('단일 카드 · 슬라이드 · 비트 빌더가 같은 키로 싣는다', () => {
+    const urls = [
+      socialCardImageUrl({ category: 'saju', title: 'T', hook: 'H', locale: 'en', ink }),
+      socialSlideImageUrl({
+        category: 'saju',
+        slide: { kind: 'detail', heading: 'x' },
+        index: 2,
+        total: 5,
+        ink,
+      }),
+      socialBeatImageUrl({ category: 'saju', text: 'x', index: 1, total: 4, ink }),
+    ]
+    for (const u of urls) {
+      const p = q(u)
+      expect(p.get('a')).toBe('animal:rat:wood')
+      expect(p.get('tone')).toBe('wood')
+      expect(p.get('d')).toBe('legacy')
+      expect(p.get('p')).toBe('甲子')
+      expect(p.get('days')).toBe(ink.days)
+      expect(p.get('l')).toBe('week')
+      expect(p.get('dl')).toBe('Wed · Dec 16')
+      expect(inkParamsOf(u)).toEqual({
+        art: ink.art,
+        tone: ink.tone,
+        pillar: ink.pillar,
+        days: ink.days,
+        layout: ink.layout,
+        dateLabel: ink.dateLabel,
+      })
+    }
+  })
+
+  it('ink 없으면 레거시 URL 그대로(새 키 없음)', () => {
+    const u = socialCardImageUrl({ category: 'saju', title: 'T', hook: 'H', locale: 'en' })
+    for (const k of ['a', 'tone', 'd', 'p', 'days', 'l', 'dl']) expect(q(u).has(k)).toBe(false)
+  })
+
+  it('비트 total ⇒ n(1..99), 없으면 n 없음(레거시 계약)', () => {
+    expect(
+      q(socialBeatImageUrl({ category: 'tarot', text: 'x', index: 2, total: 5 })).get('n')
+    ).toBe('5')
+    expect(
+      q(socialBeatImageUrl({ category: 'tarot', text: 'x', index: 2, total: 500 })).get('n')
+    ).toBe('99')
+    expect(q(socialBeatImageUrl({ category: 'tarot', text: 'x', index: 2 })).has('n')).toBe(false)
+  })
+
+  it('긴 값은 문법 길이로 잘린다(라우트가 다시 화이트리스트로 읽는다)', () => {
+    const u = socialCardImageUrl({
+      category: 'saju',
+      title: 'T',
+      hook: 'H',
+      locale: 'en',
+      ink: { art: 'x'.repeat(100), tone: 'y'.repeat(20), dateLabel: 'z'.repeat(50) },
+    })
+    expect(q(u).get('a')).toHaveLength(32)
+    expect(q(u).get('tone')).toHaveLength(8)
+    expect(q(u).get('dl')).toHaveLength(28)
+  })
+})
+
+describe('socialStoryImageUrl · socialReelCoverUrl', () => {
+  const q = (u: string) => new URLSearchParams(u.split('?')[1])
+
+  it('스토리 = s=story(1080×1920 JPEG 은 라우트가), newpost·목록·그림', () => {
+    const u = socialStoryImageUrl({
+      category: 'zodiac',
+      hook: 'Slow is fine today.',
+      title: 'Ox rising (Wood day)',
+      kind: 'newpost',
+      lists: 'Good for:Calls|Walks',
+      ink: { art: 'animal:ox:wood', tone: 'wood' },
+    })
+    expect(u.startsWith('/api/social/card?')).toBe(true)
+    const p = q(u)
+    expect(p.get('s')).toBe('story')
+    expect(p.get('v')).toBe('zodiac')
+    expect(p.get('h')).toBe('Slow is fine today.')
+    expect(p.get('t')).toBe('Ox rising (Wood day)')
+    expect(p.get('k')).toBe('newpost')
+    expect(p.get('li')).toBe('Good for:Calls|Walks')
+    expect(p.get('a')).toBe('animal:ox:wood')
+    expect(p.get('lang')).toBe('en')
+    expect(q(socialStoryImageUrl({ category: 'saju', hook: 'h', title: 't' })).has('k')).toBe(false)
+  })
+
+  it('릴스 커버 = s=cover, 후크·제목은 잘라서', () => {
+    const u = socialReelCoverUrl({
+      category: 'tarot',
+      hook: 'h'.repeat(300),
+      title: 't'.repeat(300),
+      ink: { art: 'tarot:17r', tone: 'night' },
+    })
+    const p = q(u)
+    expect(p.get('s')).toBe('cover')
+    expect(p.get('h')).toHaveLength(140)
+    expect(p.get('t')).toHaveLength(90)
+    expect(p.get('a')).toBe('tarot:17r')
+    expect(p.get('tone')).toBe('night')
+    expect(q(socialReelCoverUrl({ category: 'saju', hook: 'h' })).has('t')).toBe(false)
+  })
+})
+
+describe('tarotArtKey · withTone · inkParamsOf', () => {
+  const q = (u: string) => new URLSearchParams(u.split('?')[1])
+
+  it('타로 소재명 → tarot:<id>[r] (덱 이름 색인), 모르는 이름은 undefined', () => {
+    expect(tarotArtKey('The Star (upright)')).toBe('tarot:17')
+    expect(tarotArtKey('The Star (reversed)')).toBe('tarot:17r')
+    expect(tarotArtKey('the fool', true)).toBe('tarot:0r')
+    expect(tarotArtKey('Three of Cups (upright)')).toMatch(/^tarot:\d+$/)
+    expect(tarotArtKey('Nope')).toBeUndefined()
+  })
+
+  it('withTone — 우리 카드 라우트에만, 있으면 바꾼다, 이상한 값은 무시', () => {
+    const rel = '/api/social/card?v=saju&t=x&tone=day'
+    expect(new URLSearchParams(withTone(rel, 'night').split('?')[1]).get('tone')).toBe('night')
+    const abs = 'https://destinypal.com/api/social/card?v=saju'
+    expect(withTone(abs, 'fire')).toBe(`${abs}&tone=fire`)
+    expect(withTone('https://blob.example/a.jpg?x=1', 'fire')).toBe(
+      'https://blob.example/a.jpg?x=1'
+    )
+    expect(withTone(rel, undefined)).toBe(rel)
+    expect(withTone(rel, 'NIGHT; drop')).toBe(rel)
+  })
+
+  it('inkParamsOf — 다른 URL·빈 값은 {}', () => {
+    expect(inkParamsOf(undefined)).toEqual({})
+    expect(inkParamsOf('https://blob.example/a.jpg?a=moon')).toEqual({})
+    expect(inkParamsOf('/api/social/card?v=saju&a=moon')).toEqual({ art: 'moon' })
+  })
+
+  it('publishableCardImage — tone 을 얹고, 타로 아트 교체 시 그 카드(역방향) 그림 키', () => {
+    const rel = socialCardImageUrl({ category: 'saju', title: 'T', hook: 'H', locale: 'en' })
+    const out = publishableCardImage({ cardImage: rel, cardName: 'T', hook: 'H', tone: 'earth' })!
+    expect(q(out).get('tone')).toBe('earth')
+    expect(q(out).get('fmt')).toBe('jpg')
+    // s= 변형도 tone 은 얹는다(fmt 는 그대로)
+    const slide = socialSlideImageUrl({
+      category: 'saju',
+      slide: { kind: 'cover', heading: 'x' },
+      index: 1,
+      total: 3,
+    })
+    expect(
+      q(publishableCardImage({ cardImage: slide, cardName: 'T', hook: 'H', tone: 'fire' })!).get(
+        'tone'
+      )
+    ).toBe('fire')
+    const tarot = publishableCardImage({
+      cardImage: '/images/tarot/17-star.webp',
+      cardName: 'The Star',
+      hook: 'Rest.',
+      isReversed: true,
+    })!
+    expect(q(tarot).get('a')).toBe('tarot:17r')
+    expect(q(tarot).has('tone')).toBe(false)
   })
 })

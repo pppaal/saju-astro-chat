@@ -154,6 +154,12 @@ export interface SocialSlide {
   body?: string
 }
 
+/**
+ * ink 카드의 종이 — 크림(day) · 밤(night) · 오행 색지(wood/fire/earth/water). cardDesign/ink 의 Tone 과
+ * 같은 값이다(이 파일은 디자인 모듈을 import 하지 않는다 — 테스트가 둘을 맞춰 본다).
+ */
+export type SocialCardTone = 'day' | 'night' | 'wood' | 'fire' | 'earth' | 'water'
+
 /** 키네틱 릴스 한 비트(한 화면 문구 + 노출 초). */
 export interface SocialReelBeat {
   text: string
@@ -217,6 +223,11 @@ export interface SocialPostDraft {
    */
   series?: SocialSeries
   seriesSlug?: string
+  /**
+   * ink 카드 종이 — 비주얼 크론이 그날 그리드 리듬(inkArt.toneFor)으로 정한다. 발행 입력이 카드·슬라이드·
+   * 커버 URL 에 tone= 으로 얹는다(카드 URL 자체엔 없다). 없으면 그림의 기본 종이.
+   */
+  tone?: SocialCardTone
 }
 
 /** 구버전 초안(category 없음)을 타로로 간주하는 헬퍼. */

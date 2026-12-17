@@ -9,6 +9,7 @@
 
 import { randomUUID } from 'crypto'
 import { socialCardImageUrl } from './cardImageUrl'
+import { draftCardFields } from './inkArt'
 import type { DraftCandidate } from './draftJudge'
 import type { Subject } from './generateDrafts'
 import type { SocialCategory, SocialPostDraft, SocialVariant } from './types'
@@ -132,6 +133,13 @@ export function buildTemplateDraft(input: {
       script: copy.youtube.script,
     },
   ]
+  // ink 카드 필드(그림·일주·날짜 라벨·첫 종이) — LLM 초안과 같은 규칙(inkArt.ts).
+  const card = draftCardFields({
+    category,
+    date,
+    cardName: subject.nameEn,
+    isReversed: subject.isReversed ?? false,
+  })
   return {
     id: randomUUID(),
     date,
@@ -142,13 +150,15 @@ export function buildTemplateDraft(input: {
       subject.image ||
       socialCardImageUrl({
         category,
-        title: subject.nameEn,
-        hook: copy.hook || subject.nameEn,
+        title: card.title,
+        hook: copy.hook || card.title,
         locale: 'en',
         glyph: subject.glyph,
         bg: input.bg,
+        ink: card.ink,
       }),
     isReversed: subject.isReversed ?? false,
+    tone: card.tone,
     hook: copy.hook,
     variants,
     status: 'pending',

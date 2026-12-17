@@ -23,6 +23,7 @@ import { STEMS, BRANCHES, FIVE_ELEMENT_RELATIONS } from '@/lib/saju/constants'
 import { computeAllZodiacDaily } from '@/lib/fortune/zodiacDaily'
 import { siteBaseUrl } from '@/lib/tarot/shareLink'
 import { socialCardImageUrl } from './cardImageUrl'
+import { draftCardFields } from './inkArt'
 import { ensureDailyBackgrounds } from './aiImage'
 import { logger } from '@/lib/logger'
 import { socialDayKey } from './dayKey'
@@ -1048,25 +1049,35 @@ export function composeDraft(input: {
   const vetoed: NonNullable<SocialPostDraft['vetoed']> = {}
   if (!input.igWinner) vetoed.instagram = input.veto?.instagram ?? 'judge_veto'
   if (!input.threadsWinner) vetoed.threads = input.veto?.threads ?? 'judge_veto'
+  // ink 카드: 그림·일주·주간 띠·날짜 라벨·첫 종이 — 엔진 사실만(inkArt.ts). 띠운세 제목은 한 마리만.
+  const card = draftCardFields({
+    category,
+    date: input.date,
+    cardName: subject.nameEn,
+    isReversed: subject.isReversed ?? false,
+    ...(input.series ? { series: input.series, seriesSlug: input.seriesSlug ?? 'all' } : {}),
+  })
   return {
     id: randomUUID(),
     date: input.date,
     locale: 'en',
     category,
     cardName: subject.nameEn,
-    // 타로는 카드 아트를 그대로, 나머지 버티컬은 후크를 박은 브랜디드 카드를
-    // 서버사이드 생성해 싣는다 → 전 발행 비주얼화 + Instagram(이미지 필수) 오픈.
+    // 타로는 카드 아트를 그대로(발행 직전 ink 카드로 바뀐다 — publishableCardImage), 나머지 버티컬은
+    // 후크를 박은 브랜디드 카드를 서버사이드 생성해 싣는다 → 전 발행 비주얼화 + Instagram(이미지 필수) 오픈.
     cardImage:
       subject.image ||
       socialCardImageUrl({
         category,
-        title: subject.nameEn,
-        hook: hook || subject.nameEn,
+        title: card.title,
+        hook: hook || card.title,
         locale: 'en',
         glyph: subject.glyph,
         bg: input.bg,
+        ink: card.ink,
       }),
     isReversed: subject.isReversed ?? false,
+    tone: card.tone,
     hook,
     variants: toVariants(input.igWinner, input.threadsWinner),
     status: 'pending',
