@@ -35,7 +35,7 @@ import { siteBaseUrl } from '@/lib/tarot/shareLink'
 import type { Animal } from './cardDesign/ink/art/zodiac'
 import { BRANCH_TABLE, STEM_TABLE, artKeyString } from './cardDesign/ink/params'
 import type { Element } from './cardDesign/ink/tokens'
-import { inkParamsOf, socialStoryImageUrl, tarotArtKey } from './cardImageUrl'
+import { allAnimalsPost, inkParamsOf, socialStoryImageUrl, tarotArtKey } from './cardImageUrl'
 import { getDrafts } from './draftStore'
 import { ELEMENT_TIMING_EN, ELEMENT_TIMING_HOLIDAY_EN } from './elementTiming'
 import { socialDayHourOrdinal } from './dayKey'
@@ -353,8 +353,9 @@ function newPostFrame(input: StoryBuildInput): StoryBuild {
     const ink = inkParamsOf(d.cardImage)
     const art = ink.art ?? artKeyString(artFor(d))
     // 띠운세 — 이미지엔 그 글의 그림 띠 한 마리만(조심할 띠는 Threads 본문에만). 문구 기록(texts)도
-    // 찍히는 그대로.
-    const zodiac = cat === 'zodiac'
+    // 찍히는 그대로. 모든 띠 글(월요일 12띠·입춘·설)은 띠를 나열하는 것이 내용이라 그대로.
+    const allAnimals = cat === 'zodiac' && allAnimalsPost(d)
+    const zodiac = cat === 'zodiac' && !allAnimals
     const anchor = zodiac ? /^animal:([a-z]+):/.exec(art)?.[1] : undefined
     const [coverHeading, coverBody] =
       cover && zodiac
@@ -383,7 +384,12 @@ function newPostFrame(input: StoryBuildInput): StoryBuild {
       title: kicker,
       hook: headline,
       ...(body ? { body } : {}),
-      ink: { art, ...(tone ? { tone } : {}), ...(dl ? { dateLabel: dl } : {}) },
+      ink: {
+        art,
+        ...(tone ? { tone } : {}),
+        ...(dl ? { dateLabel: dl } : {}),
+        ...(allAnimals ? { animals: 'all' as const } : {}),
+      },
     })
     return {
       kind: 'ready',

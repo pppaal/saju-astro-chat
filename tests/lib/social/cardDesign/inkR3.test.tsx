@@ -1,5 +1,5 @@
 // ink 카드 r3 수정 회귀 — 타로 표지 카드 비율·역방향(V1), 60일 고리 라벨(V2), 이모지·태그 제거(V3),
-// 줄바꿈 품질(V4), 띠운세 이미지 한 마리(L4), 폴백 로그의 v 값(S1).
+// 줄바꿈 품질(V4), 띠운세 이미지 한 마리(L4, 모든 띠 글은 예외), 폴백 로그의 v 값(S1).
 import type { ReactElement } from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
@@ -219,6 +219,43 @@ describe('V4 — 날짜("Dec 23")는 한 줄에', () => {
   })
 })
 
+describe('V4 — 숫자 범위("9–5", "21–27")는 대시 뒤에서 끊지 않는다', () => {
+  it.each([400, 520, 640, 760])('폭 %i', (maxW) => {
+    for (const text of ['Office hours run 9–5 this week', 'Your best days: Dec 21–27 for Rats']) {
+      const f = fit(text, { font: 'serif500', maxW, maxLines: 4, sizes: [96, 80, 64] })
+      expect(f.lines.join(' | '), text).not.toMatch(/\d– \| \d/)
+    }
+    // 글자 사이 대시("nine—five", "Wood–Fire")는 여전히 끊을 수 있다
+    const w = fit('Wood–Fire–Earth–Metal–Water', {
+      font: 'serif500',
+      maxW: 400,
+      maxLines: 4,
+      sizes: [96],
+    })
+    expect(w.lines.length).toBeGreaterThan(1)
+  })
+})
+
+describe('키커가 헤드라인과 같으면(후크가 제목으로 돌아감) 분류 라벨로', () => {
+  it('피드·스토리', () => {
+    const t = 'Ox rising (Fire day)'
+    const feed = specOf(
+      inkCardFromQuery(q(`v=zodiac&a=animal%3Aox%3Afire&t=${ENC(t)}&h=${ENC(t)}`))
+    )
+    expect(feed.headline).toBe(t)
+    expect(feed.kicker).not.toBe(t)
+    const story = specOf(
+      inkCardFromQuery(q(`s=story&v=zodiac&a=animal%3Aox%3Afire&t=${ENC(t)}&h=${ENC(t)}`))
+    )
+    expect(story.kicker).not.toBe(story.headline)
+    // 다르면 그대로
+    const other = specOf(
+      inkCardFromQuery(q(`v=zodiac&a=animal%3Aox%3Afire&t=${ENC(t)}&h=${ENC('Oxen, ask today.')}`))
+    )
+    expect(other.kicker).toBe(t)
+  })
+})
+
 describe('V4 — 관사("a", "the")로 줄을 끝내지 않는다', () => {
   it.each(['Born in a Dragon year?', 'Born in a Rooster year?', 'Born in a Monkey year?'])(
     '%s',
@@ -289,6 +326,58 @@ describe('L4 — 띠운세 이미지(렌더)는 그림의 띠 한 마리만', ()
       inkCardFromQuery(q(`v=saju&t=x&h=${ENC('Rats shine today, Horses rest.')}`))
     )
     expect(saju.headline).toBe('Rats shine today, Horses rest.')
+  })
+})
+
+// r4 — 모든 띠 글(월요일 12띠 한눈에·입춘·설)은 띠를 나열하는 것이 내용이다. 한 마리 규칙이 상세 장의
+// 제목("Rat, Ox, Tiger")을 지우고 본문을 첫 띠만 남기던 회귀.
+describe('L4 — 모든 띠 글(za=all · 주간 띠)은 이미지 문구를 그대로 둔다', () => {
+  const detail = (extra: string) =>
+    specOf(
+      inkCardFromQuery(
+        q(
+          `s=slide&k=detail&i=2&n=6&v=zodiac&a=${extra}&t=${ENC('Rat, Ox, Tiger')}&b=${ENC('Rat: Thu Dec 24. Ox: Sat Dec 26. Tiger: Tue Dec 22.')}`
+        )
+      )
+    )
+  it('월요일 상세 장(za=all) — 세 띠 제목과 본문 그대로', () => {
+    const s = detail('el%3Aearth&za=all')
+    expect(s.headline).toBe('Rat, Ox, Tiger')
+    expect(s.body).toBe('Rat: Thu Dec 24. Ox: Sat Dec 26. Tiger: Tue Dec 22.')
+  })
+  it('za 가 없으면(한 마리 글) 여전히 한 마리 — 표시가 규칙을 끄는 유일한 길', () => {
+    const s = detail('el%3Aearth')
+    expect(s.headline).not.toBe('Rat, Ox, Tiger')
+    expect(String(s.body)).not.toContain('Ox')
+  })
+  it('입춘(양 그림 + za=all) — 함께 가는 띠 목록 그대로', () => {
+    const s = specOf(
+      inkCardFromQuery(
+        q(
+          `s=slide&k=detail&i=2&n=4&v=zodiac&a=animal%3Agoat%3Afire&za=all&t=${ENC('The year works with')}&b=${ENC('Rabbit, Horse and Pig: a year that works with you.')}`
+        )
+      )
+    )
+    expect(s.body).toBe('Rabbit, Horse and Pig: a year that works with you.')
+  })
+  it('주간 띠(days=)가 있는 피드 카드는 za 이전에 저장된 URL 이어도 그대로', () => {
+    const days = ENC('Mon21己巳,Tue22庚午,Wed23辛未,Thu24壬申,Fri25癸酉,Sat26甲戌,Sun27乙亥')
+    const hook = 'Rats, Oxen, Tigers: your best day this week is here.'
+    const s = specOf(
+      inkCardFromQuery(q(`v=zodiac&a=el%3Aearth&days=${days}&t=${ENC('Week')}&h=${ENC(hook)}`))
+    )
+    expect(s.headline).toBe(hook)
+  })
+  it('비트·릴스 커버·스토리도 za=all 이면 그대로', () => {
+    const two = 'Rat: Thursday. Ox: Saturday.'
+    for (const query of [
+      `s=beat&v=zodiac&a=el%3Aearth&za=all&t=${ENC(two)}`,
+      `s=cover&v=zodiac&a=animal%3Agoat%3Afire&za=all&h=${ENC(two)}`,
+      `s=story&k=newpost&v=zodiac&a=el%3Aearth&za=all&h=${ENC(two)}`,
+    ]) {
+      const s = specOf(inkCardFromQuery(q(query)))
+      expect(s.text ?? s.headline).toBe(two)
+    }
   })
 })
 

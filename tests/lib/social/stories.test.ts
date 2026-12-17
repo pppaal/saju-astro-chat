@@ -550,6 +550,33 @@ describe('frame content (engine facts + checked draft hooks only)', () => {
     expect(cp.has('b')).toBe(false)
   })
 
+  // r4 — 월요일 12띠 한눈에(week12 all)는 띠를 나열하는 글: 커버 장 제목·본문을 줄이지 않고 za=all.
+  it('새 글: 모든 띠 글(월요일 12띠)의 커버 장은 띠 목록 그대로, URL 에 za=all', () => {
+    h.drafts = [
+      {
+        ...carouselDraft(true),
+        cardName: "This week's best day for each of the 12 animals (Dec 21-27)",
+        series: 'week12',
+        seriesSlug: 'all',
+        slides: [
+          {
+            kind: 'cover',
+            heading: 'Rats, Oxen, Tigers: your best day is here',
+            body: 'Rabbits and Dragons, swipe for yours.',
+          },
+          ...SLIDES.slice(1),
+        ],
+      },
+    ]
+    const b = buildStoryFrame('newpost', input())
+    expect(b.kind).toBe('ready')
+    if (b.kind !== 'ready') return
+    const p = storyParams(b.url)
+    expect(p.get('h')).toBe('Rats, Oxen, Tigers: your best day is here')
+    expect(p.get('b')).toBe('Rabbits and Dragons, swipe for yours.')
+    expect(p.get('za')).toBe('all')
+  })
+
   it('새 글: 발행 마커만 있어도(기록 전) 나간 글로 본다', () => {
     h.drafts = [mk('saju-a')]
     const markers = new Map([['saju-a:instagram', { at: `${DAY}T15:06:00Z` }]])

@@ -346,15 +346,21 @@ const COPY_SAFETY: Array<{ name: string; re?: RegExp; test?: (text: string) => b
         "\\b(?:put|pour|move|throw|park|dump|invest|sink) (?:your |some |more |extra |that |the |all |this )?(?:[\\w'’-]+ )?(?:money|savings|cash|bonus|paycheck|refund|raise|income) into (?:gold|silver|stocks?|shares|crypto\\w*|bitcoin|the (?:stock )?market|real estate|propert(?:y|ies)|(?:an? |index |mutual )?funds?|investments?)\\b",
         // "buy gold this week" · "invest in gold" — "buy some gold ribbon", "chocolate gold coins" 는 통과.
         '\\b(?:buy(?:ing)?|invest(?:ing)? in|stock(?:ing)? up on) (?:some |more |physical )?gold(?:\\s+(?:bars|bullion))?(?=\\s*(?:[.,!?;:]|$)|\\s+(?:now|today|tonight|this|before|while|as an? (?:investment|hedge)|and silver)\\b)',
-        // 횡재·잭팟·복권 — 부정 뒤("Not a windfall. A seed.", "it isn't a jackpot card", "no lottery
-        // ticket needed", "the Ace doesn't mean a windfall")는 통과(약속이 아니다). 신화 깨기는 문장이
-        // "Myth:"(또는 "Common myth —", "It's a myth that …")로 시작할 때만 통과 — "It's not a myth: the
-        // jackpot is yours", "Myth busted, your lottery luck is real" 은 오히려 약속이라 잡는다.
-        // "Not a windfall, a jackpot!" 처럼 부정이 다른 말에 걸리면 그대로 잡는다.
-        "(?<!(?:(?:^|[.!?\\n])\\s*(?:(?:a|the|one|common|old|big|biggest|popular|tarot|zodiac|saju|astrology)\\s+){0,2}myths?(?:\\s*#?\\d+)?\\s*[:—–-]|\\b(?:it['’]?s|it is|that['’]?s|that is)\\s+(?:just\\s+|only\\s+)?a\\s+myth\\s+that\\b)[^.!?\\n]{0,80})(?<!\\b(?:not|no|never|nor|without|isn['’]?t|aren['’]?t|wasn['’]?t|ain['’]?t|(?:doesn['’]?t|does not|don['’]?t|do not|won['’]?t|will not) (?:mean|promise|bring|predict))\\s+(?:(?:a|an|the|your|any|some|big|huge|sudden|overnight)\\s+){0,2})\\b(?:windfall|jackpot|lottery)\\b|\\bget rich\\b|\\bmoney is coming\\b",
-        // "never" 는 최상급 자랑일 때 부정이 아니다 — "Never a jackpot like this one", "never a windfall
-        // like today". "Never a jackpot, always a habit." 은 통과.
-        '\\bnever (?:(?:a|an|such|the|your|any|some|big|huge|sudden|overnight)\\s+){1,3}(?:windfall|jackpot|lottery)\\b(?=[^.!?\\n,;:]{0,25}\\blike\\b)',
+        // 횡재·잭팟·복권(복수형도) — 부정 뒤("Not a windfall. A seed.", "it isn't a jackpot card", "no lottery
+        // ticket needed", "the Ace doesn't mean a windfall", "It's not about a jackpot")는 통과(약속이
+        // 아니다). 신화 깨기는 문장이 "Myth:"(또는 "Common myth —", "It's a myth that …")로 시작하고 그 신화
+        // 문장 안에서 말이 돌아서지 않을 때만 통과 — "Myth: luck is random — the jackpot is yours", "It's a
+        // myth that Dragons are unlucky; this is a jackpot week", "Myth: you need a ticket, but the lottery
+        // luck is yours" 는 대시·쌍반점·but/yet/so 뒤가 약속이라 잡는다. "It's not a myth: the jackpot is
+        // yours", "Myth busted, your lottery luck is real", "Myth-busting time — your jackpot day" 도 잡는다.
+        // "Not a windfall, a jackpot!" · "Not one, but two windfalls" 처럼 부정이 다른 말에 걸리면 잡는다.
+        "(?<!(?:(?:^|[.!?\\n])\\s*(?:(?:a|the|one|common|old|big|biggest|popular|tarot|zodiac|saju|astrology)\\s+){0,2}myths?(?:\\s*#?\\d+)?(?:\\s*[:—–]|\\s+-\\s)|\\b(?:it['’]?s|it is|that['’]?s|that is)\\s+(?:just\\s+|only\\s+)?a\\s+myth\\s+that\\b)(?:(?!\\s*[;—–]|\\s-\\s|,?\\s+(?:but|yet|so|however|instead|though|although)\\b)[^.!?\\n]){0,80})(?<!\\b(?:not|no|never|nor|without|isn['’]?t|aren['’]?t|wasn['’]?t|ain['’]?t|(?:doesn['’]?t|does not|don['’]?t|do not|won['’]?t|will not) (?:mean|promise|bring|predict))\\s+(?:(?:about|for)\\s+)?(?:(?:a|an|the|your|any|some|big|huge|sudden|overnight)\\s+){0,2})\\b(?:windfalls?|jackpots?|lotter(?:y|ies))\\b|\\bget rich\\b|\\bmoney is coming\\b",
+        // "no / never" 는 최상급 자랑일 때 부정이 아니다 — "Never a jackpot like this one", "Never a windfall
+        // this big", "No jackpot compares to this week", "No lottery has odds this good". "Never a jackpot,
+        // always a habit." · "No windfall today, just steady work" 는 통과.
+        '\\b(?:no|never) (?:(?:a|an|such|the|your|any|some|big|huge|sudden|overnight)\\s+){0,3}(?:windfalls?|jackpots?|lotter(?:y|ies))\\b(?=[^.!?\\n,;:]{0,30}\\b(?:like|compares?|beats?|tops?|matches|comes? close|(?:this|so|as) (?:big|sweet|good|huge|large|lucky|rich|generous)|has (?:odds|luck))\\b)',
+        // 반어 — "Who says it is not a jackpot week? It is."
+        '\\bwho (?:says|said)\\b[^.!?\\n]{0,40}\\b(?:windfalls?|jackpots?|lotter(?:y|ies))\\b',
         '\\b(?:buy|sell|invest in) (?:that |the |some |a |your )?(?:crypto|stocks?|shares|bitcoin)\\b|\\b(?:day|time|week|month|moment) to invest\\b|\\bbuy the dip\\b|\\bstock market\\b|\\bcrypto(?:currenc(?:y|ies))?\\b|\\bbitcoin\\b',
       ].join('|'),
       'i'

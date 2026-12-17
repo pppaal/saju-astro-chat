@@ -1,14 +1,24 @@
 import { CARD_NAME_INDEX } from '@/lib/tarot/cardNameIndex'
 import { oneAnimalTexts } from './publicTextRules'
-import type { SocialCategory, SocialSlide } from './types'
+import type { SocialCategory, SocialPostDraft, SocialSlide } from './types'
+
+/**
+ * 모든 띠를 다루는 글 — 월요일 12띠 한눈에(week12 'all')와 입춘·설(y2027 'all'). 띠를 나열하는 것이
+ * 그 글의 내용이라(3띠씩 네 장, "The year works with: Rabbit, Horse, Pig") 이미지 문구의 띠 한 마리
+ * 규칙에서 빠진다. 그림도 한 마리 띠의 짝이 아니다(주간 오행 / 그해의 양).
+ */
+export function allAnimalsPost(d: Pick<SocialPostDraft, 'series' | 'seriesSlug'>): boolean {
+  return (d.series === 'week12' || d.series === 'y2027') && (d.seriesSlug ?? 'all') === 'all'
+}
 
 /**
  * 이미지에 찍히는 문구(찍히는 순서) — 띠운세는 띠 한 마리만(publicTextRules.oneAnimalTexts). 정규
  * 띠운세 후크는 잘 풀리는 띠와 조심할 띠를 함께 부르지만(Threads 본문은 그대로), 이미지는 그림의 띠
- * (ink.art = animal:<a>:<el>) 하나만 남긴다. 다른 카테고리는 그대로.
+ * (ink.art = animal:<a>:<el>) 하나만 남긴다. 모든 띠를 다루는 글(ink.animals = 'all')과 다른
+ * 카테고리는 그대로.
  */
 function imageTexts(category: SocialCategory, texts: string[], ink?: InkCardParams): string[] {
-  if (category !== 'zodiac') return texts
+  if (category !== 'zodiac' || ink?.animals === 'all') return texts
   const anchor = /^animal:([a-z]+):/.exec(ink?.art ?? '')?.[1]
   return oneAnimalTexts(texts, anchor)
 }
@@ -37,6 +47,11 @@ export interface InkCardParams {
   layout?: string
   /** 마스트헤드 날짜 라벨(라틴 문자, ≤ 28자) — 예: "Wed · Dec 16". */
   dateLabel?: string
+  /**
+   * 'all' = 모든 띠를 다루는 글(allAnimalsPost) — 이미지 문구를 띠 한 마리로 줄이지 않는다(URL za=all,
+   * 렌더도 같은 규칙).
+   */
+  animals?: 'all'
 }
 
 function setInk(p: URLSearchParams, ink: InkCardParams | undefined): void {
@@ -48,6 +63,7 @@ function setInk(p: URLSearchParams, ink: InkCardParams | undefined): void {
   if (ink.days) p.set('days', ink.days.slice(0, 84))
   if (ink.layout) p.set('l', ink.layout.slice(0, 8))
   if (ink.dateLabel) p.set('dl', ink.dateLabel.slice(0, 28))
+  if (ink.animals === 'all') p.set('za', 'all')
 }
 
 /**
@@ -225,7 +241,7 @@ export function socialBeatImageUrl(input: {
     s: 'beat',
     v: input.category,
     i: String(Math.max(1, Math.floor(input.index) || 1)),
-    t: cut(imageTexts(input.category, [input.text])[0], 60),
+    t: cut(imageTexts(input.category, [input.text], input.ink)[0], 60),
   })
   if (input.total !== undefined) {
     p.set('n', String(Math.min(99, Math.max(1, Math.floor(input.total) || 1))))
@@ -297,7 +313,7 @@ export function socialReelCoverUrl(input: {
   return `/api/social/card?${p.toString()}`
 }
 
-/** 우리 카드 라우트 URL 의 ink 파라미터(a·p·l·dl·days) — 슬라이드·비트·커버가 같은 그림을 쓰게. */
+/** 우리 카드 라우트 URL 의 ink 파라미터(a·tone·p·days·l·dl·za) — 슬라이드·비트·커버가 같은 그림을 쓰게. */
 export function inkParamsOf(url: string | undefined): InkCardParams {
   const raw = url || ''
   const q = raw.indexOf('?')
@@ -316,5 +332,6 @@ export function inkParamsOf(url: string | undefined): InkCardParams {
   if (layout) out.layout = layout
   const dl = p.get('dl')
   if (dl) out.dateLabel = dl
+  if (p.get('za') === 'all') out.animals = 'all'
   return out
 }

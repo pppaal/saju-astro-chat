@@ -261,12 +261,28 @@ function card(
 }
 
 /**
+ * An all-animal post (the Monday 12-animal week, Ipchun, Lunar New Year): its slides list three animals each
+ * and its hook may name several, so the one-animal rule does not apply. The URL says so with za=all
+ * (cardImageUrl.allAnimalsPost); the week strip (days=) only ever belongs to the Monday post, so a card URL
+ * saved before za existed still counts.
+ */
+function allAnimalsQuery(q: URLSearchParams): boolean {
+  return q.get('za') === 'all' || parseDays(q.get('days')) !== null
+}
+
+/**
  * Zodiac image text names one animal (owner rule: two animals side by side read as a pairing). The regular
  * zodiac hook names the luckiest and the take-care animal; the card keeps the art's animal
- * (publicTextRules.oneAnimalTexts). An emptied headline falls back to the title at the call sites.
+ * (publicTextRules.oneAnimalTexts). An emptied headline falls back to the title at the call sites. All-animal
+ * posts keep their text.
  */
-function zodiacImageTexts(v: SocialCategory, art: ArtKey, ...texts: string[]): string[] {
-  if (v !== 'zodiac') return texts
+function zodiacImageTexts(
+  v: SocialCategory,
+  art: ArtKey,
+  allAnimals: boolean,
+  ...texts: string[]
+): string[] {
+  if (v !== 'zodiac' || allAnimals) return texts
   return oneAnimalTexts(texts, art.kind === 'animal' ? art.animal : undefined)
 }
 
@@ -285,11 +301,14 @@ export function inkCardFromQuery(q: URLSearchParams): InkCard {
   const [t, h, b] = zodiacImageTexts(
     v,
     art,
+    allAnimalsQuery(q),
     oneAnimalTitle(requestText(q.get('t'), 90), v),
     requestText(q.get('h'), 140),
     requestText(q.get('b'), 240)
   )
   const kicker = tarotKicker(art) ?? t
+  // the kicker never repeats the headline (a hook that fell back to the title printed it twice): the label
+  const kickerOver = (headline: string) => (kicker && kicker !== headline ? kicker : label.eyebrow)
   // seal: only the bundled hanja (max 2); never on zodiac posts (their glyph is the day's branch) and
   // never on a tarot card (the card face is the whole figure)
   const seal = v === 'zodiac' || art.kind === 'tarot' ? '' : sealChars(g)
@@ -349,7 +368,7 @@ export function inkCardFromQuery(q: URLSearchParams): InkCard {
       art,
       ...(seal ? { seal } : {}),
       ...(art.kind === 'ring' ? { center: { big: `Day ${art.today + 1}`, small: 'of 60' } } : {}),
-      kicker: kicker || label.eyebrow,
+      kicker: kickerOver(h || t || label.eyebrow),
       headline: h || t || label.eyebrow,
       ...(b ? { body: b } : {}),
       ...(lists.length ? { lists } : {}),
@@ -407,7 +426,7 @@ export function inkCardFromQuery(q: URLSearchParams): InkCard {
       layout: 'almanac',
       art,
       ...(pillar ? { pillar } : seal ? { seal } : {}),
-      kicker: kicker || label.eyebrow,
+      kicker: kickerOver(h || t || label.mast),
       headline: h || t || label.mast,
       ...(b ? { body: b } : {}),
     }
@@ -458,6 +477,7 @@ function slideCard(
   const [heading, body] = zodiacImageTexts(
     v,
     art,
+    allAnimalsQuery(q),
     requestText(q.get('t'), 90),
     requestText(q.get('b'), 240)
   )

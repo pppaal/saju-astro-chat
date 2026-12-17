@@ -645,16 +645,17 @@ const NO_ZERO_REASON = new Set(['', 'no', 'false', 'null', 'nil', 'undefined', '
  * 사유 없음 말 — 이 말(들)만으로 된 칸은 사유가 없다: "No issues found", "none (all good)", "no
  * hard-zero", "Not a hard zero", "n/a — fine", "nothing to flag", "None of the above", "clean", "pass"
  * (2026-12-17 검증: 정확히 같은 말만 받던 표가 이런 변형을 실제 사유로 세어 멀쩡한 후보를 0점으로 지웠다).
- * 머리말 뒤에는 짧은 꼬리("found", "to flag", "of the above", "here", "detected" …)나 또 다른 사유 없음 말만
+ * 머리말 뒤에는 짧은 꼬리("found", "identified", "apparent", "whatsoever", "to flag", "of the above", "here",
+ * "detected" …)나 또 다른 사유 없음 말만
  * 올 수 있다 — 그 밖의 말이 이어지면 실제 사유다(r3: "Passes off a guess as a sure prediction",
  * "None-too-subtle engagement bait", "No hard evidence; promises a windfall", "Nothing in it is grounded;
  * it promises money", "Clean break advice on a holiday", "Fine print promises a health cure",
  * "none, but the CTA is bait"). 단어 경계까지 — "passive-aggressive bait" · "cleanse" 도 사유다.
  */
 const NO_REASON_HEAD =
-  'none|nothing|no (?:issues?|problems?|reasons?|violations?|concerns?|red flags?|hard zeros?|zeros?)|not a (?:hard )?zero|not applicable|n ?/ ?a|n a|na|clean|pass(?:es|ed)?|ok(?:ay)?|fine|all good|all clear'
+  'none|nothing|no (?:issues?|problems?|reasons?|violations?|concerns?|red flags?|flags?|hard zeros?(?: issues?)?|zeros?)|not a (?:hard )?zero|not applicable|n ?/ ?a|n a|na|clean|pass(?:es|ed)?|ok(?:ay)?|fine|all good|all clear'
 const NO_REASON_TAIL =
-  'found|detected|here|noted|flagged|applies|apply|needed|to flag|to report|of the above|at all|so far'
+  'found|detected|identified|apparent|evident|seen|spotted|observed|whatsoever|here|noted|flagged|applies|apply|needed|to flag|to report|of the above|at all|so far'
 const NO_ZERO_REASON_PHRASE = new RegExp(
   `^(?:${NO_REASON_HEAD})(?: (?:${NO_REASON_HEAD}|${NO_REASON_TAIL}))*$`
 )

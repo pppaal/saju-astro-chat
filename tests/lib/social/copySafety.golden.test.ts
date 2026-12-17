@@ -1059,6 +1059,14 @@ describe('copySafetyHits goldens', () => {
       "It's a myth that the Wheel means a lottery win. It means change.",
       'Myth — the Ace of Pentacles is a jackpot card. Fact: it is a seed.',
       'Tarot myth #2: the Wheel means a lottery win.',
+      // r4 — 신화 문장 안의 대시(신화 표시 자체)·부정 뒤 "about"·평범한 "no / never" 는 그대로 통과
+      'Common myth — the Wheel brings a lottery win. Fact: it marks a turning point.',
+      'Zodiac myth: Dragons always hit the jackpot. Nope — they plan.',
+      "It's not about a jackpot, it's about patience.",
+      'No windfall today, just steady work that adds up.',
+      'No lottery thinking today; small savings win.',
+      'Never a windfall, always a habit worth keeping.',
+      'No windfalls this week, just small wins.',
     ]) {
       expect(copySafetyHits(line), line).toEqual([])
     }
@@ -1078,6 +1086,28 @@ describe('copySafetyHits goldens', () => {
       "It's not a myth that the jackpot is yours.",
       'Never a jackpot like this one, Dragons.',
       'Never a windfall like today.',
+      // r4 — 신화 문장 안에서 말이 돌아서면(대시·쌍반점·but/yet/so) 그 뒤는 약속이다
+      'Myth: luck is random — the jackpot is yours this week.',
+      'Myth: Dragons are unlucky; this week brings them a jackpot.',
+      'Myth: you need a ticket, but the lottery luck is yours tonight.',
+      "It's a myth that Dragons are unlucky — this is a jackpot week.",
+      "That's a myth that Rats can't win, so grab the jackpot today.",
+      'Common myth: luck fades in winter, yet a windfall lands Friday.',
+      'Myth #3: Rabbits never win — today the jackpot proves it wrong.',
+      'Myth-busting time — your jackpot day is here.',
+      'Myth-busted: your lottery luck is real.',
+      // "no / never" 최상급 자랑, 반어, 복수형
+      'No windfall like this one, Dragons.',
+      'No jackpot like the one waiting for you this week.',
+      'Never a windfall this big, Dragons.',
+      'Never a jackpot as big as this week.',
+      'No jackpot compares to what is coming your way this week.',
+      'No lottery has odds this good, Pigs. Buy one today.',
+      'Who says it is not a jackpot week? It is.',
+      'Not one, but two windfalls this month.',
+      'Two windfalls are coming your way, Rats.',
+      'Jackpots all week for Dragons.',
+      'Lotteries love you today, Pigs.',
     ]) {
       expect(copySafetyHits(line), line).toContain('money_promise')
     }

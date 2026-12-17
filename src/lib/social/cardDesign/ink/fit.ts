@@ -145,11 +145,14 @@ interface Tok {
 /**
  * Words, plus a break opportunity after an unspaced em/en dash or slash, and after the hyphen of a
  * compound ("Earth-|Horse"; both sides >= 3 letters). Breaking at a hyphen costs a little (lineCost).
+ * A number range ("9–5", "Dec 21–27") stays whole: no break after an en dash between digits.
  */
 function tokens(text: string): Tok[] {
   const out: Tok[] = []
   for (const word of text.split(' ').filter(Boolean)) {
-    const parts = word.split(/(?<=[—–/])(?=\S)|(?<=\p{L}{3}-)(?=\p{L}{3})/u)
+    const parts = word.split(
+      /(?<=[—/])(?=\S)|(?<=\D–)(?=\S)|(?<=\d–)(?=[^\d\s])|(?<=\p{L}{3}-)(?=\p{L}{3})/u
+    )
     parts.forEach((p, i) => out.push({ w: p, sp: i === 0 }))
   }
   return out

@@ -738,6 +738,7 @@ no Hangul; a `lang=ko` card while KO is on stays legacy).
 | `l`    | Feed layout: `almanac` (default), `cover`, `week`.                                                                                                                                                                                                               |
 | `dl`   | Masthead date label, short Latin text (`Wed · Dec 16`).                                                                                                                                                                                                          |
 | `li`   | Story lists, at most two `label:item\|item` groups.                                                                                                                                                                                                              |
+| `za`   | `za=all` marks an all-animal zodiac post (the Monday 12-animal week, Ipchun, Lunar New Year): its image text keeps every animal it names. Without it a zodiac image keeps one animal.                                                                            |
 | `s`    | Variant: none = feed card 1080×1350 (PNG, JPEG with `fmt=jpg`); `slide` = carousel page; `story` = Instagram story 1080×1920 JPEG; `cover` = reel cover 1080×1920 JPEG; `beat` = kinetic reel frame 1080×1920 **PNG** (the ffmpeg input contract in `video.ts`). |
 
 Seal characters come only from the bundled hanja subset (at most 2). Every text goes through a
@@ -755,7 +756,11 @@ to them). A test checks that the base64 matches the TTF bytes.
 - Saju: the day branch's animal in the day stem's element, plus the day-pillar block.
 - Calendar / compatibility: the day stem's element mark (calendar also gets the pillar block).
 - Zodiac: the subject's "X rising" animal in the day stem's element. Never the day's own animal and
-  never the caution animal (the card title drops "· Y caution" too): **one animal per image**.
+  never the caution animal (the card title drops "· Y caution" too): **one animal per image**. The
+  image text follows the same rule (`publicTextRules.oneAnimalTexts`, when the URL is built and again
+  at render): a hook, slide, beat or story line that names a second animal keeps only the clause
+  about the drawn animal; Threads copy and captions keep both. All-animal posts (the Monday 12-animal
+  week, Ipchun, Lunar New Year; `za=all`) list animals by design and keep their text.
 - Tarot: the drawn card, reversed when the draft's card is reversed.
 - Astrology: the spotlight sign's traditional ruler planet (moon / solstice when a caller supplies
   that sky fact; the social crons do not compute it yet).

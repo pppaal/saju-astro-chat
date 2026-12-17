@@ -36,6 +36,7 @@ import { logger } from '@/lib/logger'
 import { sanitizeForXmlTagBoundary } from '@/lib/llm/promptSafety'
 import { siteBaseUrl } from '@/lib/tarot/shareLink'
 import {
+  allAnimalsPost,
   inkParamsOf,
   socialBeatImageUrl,
   socialSlideImageUrl,
@@ -663,7 +664,7 @@ function absoluteUrl(path: string): string {
 /**
  * 초안 카드의 글리프·AI 배경·ink 그림을 슬라이드/프레임에도 — 카드 라우트 URL 에서 읽는다(새 생성 없음).
  * ink 그림 키(a)가 없는 초안(타로 아트·ink 이전 초안)은 엔진 사실로 다시 고른다(inkArt.artFor).
- * tone 을 주면 그 종이로(그날 리듬), 아니면 초안의 종이.
+ * tone 을 주면 그 종이로(그날 리듬), 아니면 초안의 종이. 모든 띠 글이면 animals = 'all'.
  */
 export function cardLook(
   d: SocialPostDraft,
@@ -675,6 +676,9 @@ export function cardLook(
     ink: {
       art: ink.art || artKeyString(artFor(d)),
       ...(paper ? { tone: paper } : {}),
+      // 모든 띠 글(월요일 12띠·입춘·설)은 슬라이드·비트에 띠를 나열한다 — 초안에서 바로 읽는다(카드 URL 이
+      // 이 표시 전에 저장됐어도).
+      ...(allAnimalsPost(d) ? { animals: 'all' as const } : {}),
     },
   }
   const ci = d.cardImage || ''

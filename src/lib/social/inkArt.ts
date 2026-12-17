@@ -26,7 +26,7 @@ import {
 } from './cardDesign/ink/params'
 import type { Element, FieldKey } from './cardDesign/ink/tokens'
 import type { InkCardParams } from './cardImageUrl'
-import { tarotArtKey } from './cardImageUrl'
+import { allAnimalsPost, tarotArtKey } from './cardImageUrl'
 import { holidayNameEn } from './holidays'
 import { draftCategory, type SocialPostDraft } from './types'
 
@@ -167,7 +167,8 @@ export function weekDaysParam(date: string): string | undefined {
 }
 
 /**
- * 초안 카드 URL 의 ink 파라미터 — 그림 + (사주·캘린더) 일주 블록 + (week12 한눈에) 주간 띠 + 날짜 라벨.
+ * 초안 카드 URL 의 ink 파라미터 — 그림 + (사주·캘린더) 일주 블록 + (week12 한눈에) 주간 띠 + 날짜 라벨
+ * + (모든 띠 글) za=all.
  * 종이(tone)는 싣지 않는다: 발행 직전 그날의 리듬으로 정해진 draft.tone 을 발행 입력이 얹는다.
  */
 export function inkParamsForDraft(
@@ -186,6 +187,7 @@ export function inkParamsForDraft(
   }
   const dl = dateLabelOf(d.date)
   if (dl) out.dateLabel = dl
+  if (allAnimalsPost(d)) out.animals = 'all'
   return out
 }
 

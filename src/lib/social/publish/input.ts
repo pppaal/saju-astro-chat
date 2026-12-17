@@ -5,7 +5,13 @@
 // 나가는 것과 같아야 하기 때문이다. 어댑터·락·Redis 기록은 여기 없다.
 
 import { siteBaseUrl } from '@/lib/tarot/shareLink'
-import { inkParamsOf, publishableCardImage, socialReelCoverUrl, withTone } from '../cardImageUrl'
+import {
+  allAnimalsPost,
+  inkParamsOf,
+  publishableCardImage,
+  socialReelCoverUrl,
+  withTone,
+} from '../cardImageUrl'
 import {
   draftCategory,
   type SocialPlatform,
@@ -49,6 +55,7 @@ function reelCoverUrl(draft: SocialPostDraft, card: string | undefined): string 
         ...(ink.art ? { art: ink.art } : {}),
         ...(draft.tone ? { tone: draft.tone } : {}),
         ...(ink.dateLabel ? { dateLabel: ink.dateLabel } : {}),
+        ...(allAnimalsPost(draft) ? { animals: 'all' as const } : {}),
       },
     })
   )

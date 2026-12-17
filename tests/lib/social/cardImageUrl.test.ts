@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  allAnimalsPost,
   inkParamsOf,
   publishableCardImage,
   socialBeatImageUrl,
@@ -416,6 +417,83 @@ describe('띠운세 이미지 문구 — 띠 한 마리', () => {
       q(socialCardImageUrl({ category: 'saju', title: 't', hook: two, locale: 'en' })).get('h')
     ).toBe(two)
     expect(q(socialReelCoverUrl({ category: 'calendar', hook: two })).get('h')).toBe(two)
+  })
+})
+
+// r4 — 모든 띠 글(월요일 12띠 한눈에·입춘·설)은 띠를 나열하는 것이 내용. 한 마리 규칙이 월요일 캐러셀의
+// 상세 장마다 제목을 지우고 첫 띠만 남기던 회귀.
+describe('모든 띠 글 — 이미지 문구를 한 마리로 줄이지 않는다', () => {
+  const q = (u: string) => new URLSearchParams(u.split('?')[1])
+  const monday = { art: 'el:earth', animals: 'all' as const }
+  const ipchun = { art: 'animal:goat:fire', animals: 'all' as const }
+
+  it('allAnimalsPost — week12·y2027 의 all(또는 slug 없음)만', () => {
+    expect(allAnimalsPost({ series: 'week12', seriesSlug: 'all' })).toBe(true)
+    expect(allAnimalsPost({ series: 'y2027', seriesSlug: 'all' })).toBe(true)
+    expect(allAnimalsPost({ series: 'week12' })).toBe(true)
+    expect(allAnimalsPost({ series: 'week12', seriesSlug: 'ox' })).toBe(false)
+    expect(allAnimalsPost({ series: 'y2027', seriesSlug: 'sheep' })).toBe(false)
+    expect(allAnimalsPost({})).toBe(false)
+  })
+
+  it('월요일 상세 장 4개 — 세 띠 제목·본문 그대로, URL 에 za=all', () => {
+    const slides = [
+      ['Rat, Ox, Tiger', 'Rat: Thu Dec 24. Ox: Sat Dec 26. Tiger: Tue Dec 22.'],
+      ['Rabbit, Dragon, Snake', 'Rabbit: Wed Dec 23 · Dragon: Fri Dec 25 · Snake: Sun Dec 27'],
+      ['Horse · Goat · Monkey', 'Horse — Wed Dec 23\nGoat — Thu Dec 24\nMonkey — Mon Dec 21'],
+      ['Rooster, Dog and Pig', 'Roosters shine Tue Dec 22, Dogs on Sat Dec 26, and Pigs on Thu.'],
+    ]
+    slides.forEach(([heading, body], i) => {
+      const p = q(
+        socialSlideImageUrl({
+          category: 'zodiac',
+          slide: { kind: 'detail', heading, body },
+          index: i + 2,
+          total: 6,
+          ink: monday,
+        })
+      )
+      expect(p.get('t')).toBe(heading)
+      expect(p.get('b')).toBe(body)
+      expect(p.get('za')).toBe('all')
+    })
+  })
+
+  it('입춘·설(양 그림) — 후크·비트·스토리·릴스 커버도 띠 목록 그대로', () => {
+    const hook = 'Rabbits, Horses and Pigs: the Fire Goat year works with you.'
+    expect(
+      q(
+        socialCardImageUrl({ category: 'zodiac', title: 'T', hook, locale: 'en', ink: ipchun })
+      ).get('h')
+    ).toBe(hook)
+    expect(q(socialReelCoverUrl({ category: 'zodiac', hook, ink: ipchun })).get('h')).toBe(hook)
+    expect(
+      q(socialStoryImageUrl({ category: 'zodiac', hook, title: 'T', ink: ipchun })).get('h')
+    ).toBe(hook)
+    const beat = 'Rat: Thursday. Ox: Saturday.'
+    expect(
+      q(socialBeatImageUrl({ category: 'zodiac', text: beat, index: 2, ink: monday })).get('t')
+    ).toBe(beat)
+  })
+
+  it('za 는 inkParamsOf 로 되읽힌다(슬라이드·비트·커버가 카드 URL 에서 이어받게)', () => {
+    const u = socialCardImageUrl({
+      category: 'zodiac',
+      title: 'T',
+      hook: 'H',
+      locale: 'en',
+      ink: monday,
+    })
+    expect(inkParamsOf(u)).toEqual({ art: 'el:earth', animals: 'all' })
+    expect(inkParamsOf('/api/social/card?v=zodiac&za=yes').animals).toBeUndefined()
+  })
+
+  it('한 마리 글의 비트는 그림의 띠가 기준 — 다른 띠로 시작하는 비트는 비운다', () => {
+    const ink = { art: 'animal:tiger:metal' }
+    const t = (text: string) =>
+      q(socialBeatImageUrl({ category: 'zodiac', text, index: 1, ink })).get('t')
+    expect(t('Tigers, say yes today. Rats, sleep on it.')).toBe('Tigers, say yes today.')
+    expect(t('Rats: rest today.')).toBe('')
   })
 })
 
