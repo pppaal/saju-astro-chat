@@ -8,6 +8,14 @@ import {
   buildReportBirthQuery,
   type StoredBirthInfo,
 } from '@/app/(main)/birthInfoStorage'
+import {
+  birthRouteFailedRecently,
+  clearBirthRouteFailure,
+  sameBirthQuery,
+} from './birthRouteFailure'
+
+/** 자동 이동 대신 폼을 보여 주는 이유 — 폼 위에 한 줄로 알린다. */
+type GateNotice = 'failed' | 'link' | null
 
 /**
  * 로그인 없이 열람 가능한 생일 기반 페이지(통합 리포트·운흐름 캘린더·운명)가
@@ -20,6 +28,12 @@ import {
  *  2) 없으면 → 생년월일 입력 폼(BirthInfoModal)을 바로 띄우고, 저장하는 즉시
  *     그 파라미터로 페이지를 연다. 저장본은 localStorage 에 남아 다음부터는
  *     자동 경로(1)를 탄다.
+ *
+ * 자동 이동(1)을 하지 않고 (저장된 값으로 채운) 폼을 보여 주는 경우 — 오류 화면에 갇히지 않게
+ * (사이트 점검 FX-15):
+ *  - 같은 페이지를 같은 출생 정보로 열다가 최근에 실패했다(birthRouteFailure).
+ *  - 지금 주소가 이미 그 출생 정보인데도 게이트가 떴다(주소를 읽지 못함) — 같은 주소로 또 보내면
+ *    "불러오는 중…"에서 멈춘다.
  */
 export default function BirthGate({
   base,
@@ -39,6 +53,7 @@ export default function BirthGate({
   const isKo = locale === 'ko'
   // 'checking' = localStorage 확인·리다이렉트 중, 'form' = 입력 폼 노출.
   const [phase, setPhase] = useState<'checking' | 'form'>('checking')
+  const [notice, setNotice] = useState<GateNotice>(null)
   const redirected = useRef(false)
 
   const go = (info: StoredBirthInfo) => {
@@ -47,13 +62,40 @@ export default function BirthGate({
     router.replace(`${base}?${buildReportBirthQuery(info, locale)}`)
   }
 
+  // 폼에서 직접 보낸 값 — 예전 실패 기록을 지우고 연다(또 실패하면 오류 화면이 다시 적는다).
+  const submit = (info: StoredBirthInfo) => {
+    clearBirthRouteFailure()
+    redirected.current = false
+    go(info)
+  }
+
   useEffect(() => {
     const info = getStoredBirthInfo()
-    if (info?.birthDate) go(info)
-    else setPhase('form')
+    const search = window.location.search
+    if (info?.birthDate) {
+      const target = buildReportBirthQuery(info, locale)
+      if (birthRouteFailedRecently(base, target)) setNotice('failed')
+      else if (sameBirthQuery(search, target)) setNotice('link')
+      else {
+        go(info)
+        return
+      }
+    }
+    setPhase('form')
     // 마운트 시 1회만 — go/router 는 안정적이므로 의존성 생략.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  const noticeText =
+    notice === 'failed'
+      ? isKo
+        ? '지난번엔 저장된 정보로 이 화면을 만들지 못했어요. 저희 쪽 문제였어요 — 정보를 확인하고 다시 보내 주세요.'
+        : 'Last time we couldn’t build this page with your saved details — that was a problem on our side. Check them and try again.'
+      : notice === 'link'
+        ? isKo
+          ? '이 링크의 생년월일 정보를 읽지 못했어요. 아래에서 확인해 주세요.'
+          : 'We couldn’t read the birth details in this link. Please check them below.'
+        : null
 
   if (phase === 'checking') {
     return (
@@ -82,7 +124,8 @@ export default function BirthGate({
         initial={null}
         locale={locale}
         onClose={() => router.push('/')}
-        onSaved={go}
+        onSaved={submit}
+        notice={noticeText ?? undefined}
         title={isKo ? '생년월일 입력' : 'Enter birth info'}
         submitLabel={isKo ? '입력하고 보기' : 'See my reading'}
         signedIn={signedIn}

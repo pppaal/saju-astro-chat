@@ -233,6 +233,70 @@
   }
 }
 
+/* Short phone screens (iPhone SE / 13 / mini, in-app browsers) — the home keeps
+   its chat box on screen directly above this banner, so keep the banner short
+   instead of letting it push the main CTA off the first screen. The full
+   consent text stays visible (title becomes a bold lead-in on the same line);
+   the two buttons stay equal (stacked on the right). The doubled selectors
+   outrank the global mobile touch rule `button:not(...)` (min-height 44px). */
+@media (max-width: 640px) and (max-height: 760px) {
+  .banner.banner {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.625rem 0.75rem;
+  }
+
+  /* The title and text now share line boxes, so the line height comes from
+     this wrapper (it would otherwise inherit the page's 16px / 1.5 strut). */
+  .text {
+    font-size: 0.72rem;
+    line-height: 1.4;
+  }
+
+  .title {
+    display: inline;
+    margin: 0 0.35em 0 0;
+    font-size: 0.76rem;
+  }
+
+  .description {
+    display: inline;
+    font-size: inherit;
+    line-height: inherit;
+  }
+
+  .banner.banner .actions.actions {
+    display: flex;
+    flex-direction: column;
+    width: auto;
+    gap: 0.4rem;
+  }
+
+  .banner.banner .actions.actions button {
+    width: 100%;
+    min-width: 5.5rem;
+    min-height: 36px;
+    padding: 0.375rem 0.75rem;
+  }
+}
+
+/* Very narrow + short (Galaxy Fold outer, 320px phones): a side column would
+   squeeze the text into a sliver, so the buttons go back under the text. */
+@media (max-width: 360px) and (max-height: 760px) {
+  .banner.banner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+  }
+
+  .banner.banner .actions.actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+}
+
 /* High-contrast mode — keep CTAs perceivable when system overrides colors */
 @media (prefers-contrast: more) {
   .banner.banner {

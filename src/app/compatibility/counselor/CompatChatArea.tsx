@@ -42,6 +42,8 @@ interface CompatChatAreaProps {
   tarotDisabled: boolean
   chartDisabled: boolean
   focusToken: number
+  /** 빈 채팅 인사 아래 덧붙일 안내 — 비로그인 방문자용 CounselorGuestIntro. */
+  emptyExtra?: React.ReactNode
 }
 
 export function CompatChatArea({
@@ -69,6 +71,7 @@ export function CompatChatArea({
   tarotDisabled,
   chartDisabled,
   focusToken,
+  emptyExtra,
 }: CompatChatAreaProps) {
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -86,9 +89,11 @@ export function CompatChatArea({
         {messages.length === 0 && (
           <div className={styles.emptyState}>
             <div className={styles.emptyIcon}>{'❤️'}</div>
-            <p className={styles.emptyText}>
-              {isKo ? '두 사람에 대해서 물어보세요' : 'Ask about the two of you'}
-            </p>
+            {emptyExtra ?? (
+              <p className={styles.emptyText}>
+                {isKo ? '두 사람에 대해서 물어보세요' : 'Ask about the two of you'}
+              </p>
+            )}
           </div>
         )}
 

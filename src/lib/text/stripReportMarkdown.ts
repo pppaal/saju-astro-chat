@@ -6,19 +6,35 @@
 // that flip the reading from "chat" to "report" mid-message. Strip those
 // structural cues so the message reads as a single flow regardless of the
 // LLM's formatting choices. Keeps the *content*; removes only the
-// syntactic envelope. Bold/italic are intentionally preserved.
+// syntactic envelope (a `## heading` keeps its words as a bold line).
+// Bold/italic are intentionally preserved.
 
 // Unicode emoji used as pseudo-headings. The LLM bypassed the markdown
 // ban by using "🎯 구조적 정체성", "💫 현재 상태" etc. so we have to catch
 // the *shape* (line that opens with one+ emoji codepoints + a Korean/
 // English heading-like phrase) regardless of which emoji it picks.
 const EMOJI_PATTERN = '[\\u2600-\\u27BF\\u{1F300}-\\u{1F9FF}\\u{1FA70}-\\u{1FAFF}]'
+const EMOJI_LEAD_RE = new RegExp(`^${EMOJI_PATTERN}`, 'u')
 
 export function stripReportMarkdown(input: string): string {
   let text = input
 
-  // Headings — keep heading text, drop the `#` prefix.
-  text = text.replace(/^[ \t]{0,3}#{1,6}[ \t]+/gm, '')
+  // Headings — drop the `#` prefix and keep the heading's own words as a
+  // short bold line ("## Why" → "**Why**"), the shape the counselor uses for
+  // a tiny heading. MarkdownMessage (normalizeChatMarkdown) then sets that
+  // line apart with blank lines, so it shows as its own line instead of the
+  // report-style <h2> box, and is not run into the paragraph below it or
+  // taken for a bare label line further down. An emoji-led heading
+  // ("## 🎯 구조적 정체성") stays plain so the emoji rule below drops it.
+  text = text.replace(/^[ \t]{0,3}#{1,6}[ \t]+([^\n]*)$/gm, (_m, rest: string) => {
+    let words = rest.trim()
+    // Optional closing run of # ("## Why ##"), but not a word's own # ("C#").
+    const unclosed = words.replace(/#+$/, '')
+    if (unclosed === '' || /[ \t]$/.test(unclosed)) words = unclosed
+    words = words.replace(/\*\*/g, '').trim()
+    if (!words) return ''
+    return EMOJI_LEAD_RE.test(words) ? words : `**${words}**`
+  })
 
   // Markdown table separator row (`|---|---|`). Match an *entire line*
   // and replace with empty. Important: use `[ \t]` not `\s` so the

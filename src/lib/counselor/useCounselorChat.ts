@@ -35,6 +35,7 @@ import {
   type PendingTurnKind,
 } from '@/lib/chat/pendingTurn'
 import { savePendingChat, clearPendingChat } from '@/lib/chat/pendingChat'
+import { chatReplyLang } from '@/i18n/localeSwitch'
 import { useRecoverOnResume } from '@/hooks/useRecoverOnResume'
 import {
   generateFollowUpQuestions,
@@ -68,6 +69,11 @@ export interface CounselorTurn {
   /** 서버 result 캐시 키 — idempotencyKey 와 동일 값 (재시도도 같은 키로 모임) */
   turnId: string
   isRetry: boolean
+  /**
+   * 이번 턴 앞의 사용자 메시지들(오래된 것 → 최근) — 칩 언어를 답 언어와 같은 규칙(chatReplyLang 의
+   * 되짚기)으로 정하는 재료. 없으면 이번 질문만으로 정한다.
+   */
+  earlierUserTexts?: readonly string[]
 }
 
 export interface CounselorStreamOutcome {
@@ -99,6 +105,8 @@ export interface CounselorRecoveredTurn {
   /** ||FOLLOWUP|| 마커를 제거한 완성 본문 */
   cleanContent: string
   followUps: string[]
+  /** 복원 시점 화면의 이번 턴 앞 사용자 메시지들 — CounselorTurn.earlierUserTexts 와 같은 용도. */
+  earlierUserTexts?: readonly string[]
 }
 
 export interface UseCounselorChatConfig<TMsg extends CounselorChatMessageBase> {
@@ -252,6 +260,19 @@ export function dropFailedTurn<TMsg extends CounselorChatMessageBase>(
 }
 
 /**
+ * 이번 턴(userText) 앞의 사용자 메시지들(오래된 것 → 최근). history 끝의 사용자 메시지가 이번 질문이면
+ * (복원·재시도 시점의 화면) 그건 뺀다. 칩 언어 되짚기(mergeCounselorFollowUps)의 재료.
+ */
+export function userTextsBefore(
+  history: readonly CounselorChatMessageBase[],
+  userText: string
+): string[] {
+  const texts = history.filter((m) => m.role === 'user').map((m) => m.content)
+  if (texts.length > 0 && texts[texts.length - 1] === userText) texts.pop()
+  return texts
+}
+
+/**
  * LLM followUp 의 generic 질문("더 알려줘" 류)을 결정적으로 필터링하고,
  * 부족분만 theme 기반 폴백으로 보충 — 두 상담사 동일 패턴의 단일 출처.
  */
@@ -261,14 +282,20 @@ export function mergeCounselorFollowUps(args: {
   assistantContent: string
   lang: 'ko' | 'en'
   count?: number
+  /** 이번 질문 앞의 사용자 메시지들(오래된 것 → 최근) — 서버와 같은 되짚기로 칩 언어를 정한다. */
+  earlierUserTexts?: readonly unknown[]
 }): string[] {
   const count = args.count ?? 2
-  const goodAiFollowUps = args.aiFollowUps.filter((q) => !isGenericFollowUp(q, args.lang))
+  // 칩 언어는 답 언어와 같게 — 서버가 마지막 질문 언어로 답하므로(chatReplyLang) 한국어 질문 뒤엔 한국어
+  // 칩을 채운다. 판단할 수 없는 질문(ㅠㅠ)이나 한글 섞인 영어 문장은 서버처럼 앞 질문이 정한다.
+  // 영어 질문이면 args.lang(화면 로케일) 그대로.
+  const lang = chatReplyLang(args.userText, args.lang, args.earlierUserTexts ?? []).lang
+  const goodAiFollowUps = args.aiFollowUps.filter((q) => !isGenericFollowUp(q, lang))
   const needed = count - goodAiFollowUps.length
   return needed > 0
     ? [
         ...goodAiFollowUps,
-        ...generateFollowUpQuestions(args.userText, args.lang, count, args.assistantContent).filter(
+        ...generateFollowUpQuestions(args.userText, lang, count, args.assistantContent).filter(
           (q) => !goodAiFollowUps.includes(q)
         ),
       ].slice(0, count)
@@ -471,6 +498,7 @@ export function useCounselorChat<TMsg extends CounselorChatMessageBase>(
                   assistantMsgId: info.assistantMsgId,
                   cleanContent,
                   followUps,
+                  earlierUserTexts: userTextsBefore(messagesRef.current, info.userText),
                 },
                 { setFollowUpQuestions }
               )
@@ -575,6 +603,7 @@ export function useCounselorChat<TMsg extends CounselorChatMessageBase>(
         idempotencyKey,
         turnId: idempotencyKey,
         isRetry: !!options?.isRetry,
+        earlierUserTexts: userTextsBefore(baseHistory, text),
       }
 
       // 전송 시점에 곧바로 pendingTurn 영속화 — 어떤 식으로 끊겨도(백그라운드

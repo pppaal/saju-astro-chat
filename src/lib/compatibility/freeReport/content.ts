@@ -27,6 +27,22 @@ const CLOSING_BASE: Bi = {
 }
 
 export const INTRO: Bi = GENERATED.META?.intro ?? INTRO_BASE
+
+// 별자리(점성) 계산이 빠진 리포트 — 별자리를 나란히 놓았다고 말하지 않는다(FX-04: 점성 API 가
+// 실패했는데 도입부가 '별자리를 나란히'라고 약속하고 그 내용은 끝내 나오지 않았다).
+export const INTRO_SAJU_ONLY: Bi = {
+  ko: '이번 리포트는 두 사람의 사주(태어난 날에 담긴 네 기둥)만 나란히 놓고 읽었어요. 별자리 쪽은 이번에 계산하지 못해 빠졌어요 — 잠시 뒤 다시 보면 함께 나와요. 낯선 단어엔 옆에 쉬운 뜻을 붙여 뒀고, 맨 아래 용어 풀이에서도 다시 볼 수 있어요.',
+  en: 'This time the report reads only your two Saju (the four pillars held in each birthday) side by side. The star-chart half couldn’t be calculated this time, so it’s left out. Check again in a bit and it will be included. Unfamiliar words come with a plain meaning right beside them, and the glossary at the bottom gathers them.',
+}
+
+// 밴드 섹션 제목·도입 — 시너스트리 막대가 없을 때(사주 세 갈래만).
+export const BANDS_SAJU_ONLY: { title: Bi; lead: Bi } = {
+  title: { ko: '끌림과 마찰, 세 갈래로', en: 'Pull and friction, in three strands' },
+  lead: {
+    ko: '사주로 본 궁합을 세 갈래 막대로 보여줘요(끌림·부딪힘·기운 보완). 점수가 아니라 어느 자리가 더 센지를 보는 거예요.',
+    en: "We split your Saju match into three strands and show them as bars (pull, clash, element complement). It's not a grade. It's a read on which one runs stronger between you.",
+  },
+}
 export const CLOSING: Bi = GENERATED.META?.closing ?? CLOSING_BASE
 
 // ── 섹션 메타 (제목·아이콘·도입) ────────────────────────────────────

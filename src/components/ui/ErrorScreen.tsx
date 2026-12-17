@@ -8,13 +8,17 @@ interface ErrorScreenProps {
   variant?: 'dark' | 'light'
   title: string
   message: string
-  /** primary CTA (보통 '다시 시도') — 없으면 home 만 노출. */
+  /** primary CTA (보통 '다시 시도') — 없으면 home 만 노출. busy 면 누를 수 없고 busyLabel 을 보인다. */
   primaryAction?: {
     label: string
     onClick: () => void
+    busy?: boolean
+    busyLabel?: string
   }
-  /** secondary CTA. 기본은 홈으로 가는 Link. 다른 곳으로 보내고 싶으면 override. */
-  secondaryAction?: {
+  /** secondary CTA. 기본은 홈으로 가는 Link. href 대신 onClick 을 주면 버튼(예: 폼 열기). */
+  secondaryAction?: { label: string; href: string } | { label: string; onClick: () => void }
+  /** 작은 글자 링크 한 줄(예: 홈으로) — 버튼 줄 아래. */
+  tertiaryAction?: {
     label: string
     href: string
   }
@@ -35,14 +39,13 @@ export function ErrorScreen({
   message,
   primaryAction,
   secondaryAction = { label: 'Home', href: '/' },
+  tertiaryAction,
   diagnosticId,
   icon,
 }: ErrorScreenProps) {
   const isLight = variant === 'light'
 
-  const containerClass = isLight
-    ? 'bg-[#fafaf9] text-[#1c1917]'
-    : 'bg-[#07091a] text-[#f5f7fb]'
+  const containerClass = isLight ? 'bg-[#fafaf9] text-[#1c1917]' : 'bg-[#07091a] text-[#f5f7fb]'
 
   const haloClass = isLight
     ? 'bg-[radial-gradient(800px_500px_at_50%_-10%,rgba(160,122,60,0.10),transparent)]'
@@ -63,6 +66,10 @@ export function ErrorScreen({
     : 'border border-[rgba(255,255,255,0.14)] bg-[rgba(255,255,255,0.04)] text-[rgba(245,247,251,0.85)] hover:bg-[rgba(255,255,255,0.08)] hover:text-white'
 
   const diagnosticClass = isLight ? 'text-[#a8a29e]' : 'text-[rgba(245,247,251,0.35)]'
+
+  const tertiaryClass = isLight
+    ? 'text-[#57534e] hover:text-[#1c1917]'
+    : 'text-[rgba(245,247,251,0.7)] hover:text-white'
 
   const defaultIcon = (
     <svg
@@ -105,18 +112,42 @@ export function ErrorScreen({
             <button
               type="button"
               onClick={primaryAction.onClick}
-              className={`px-6 py-2.5 rounded-full font-medium text-[14px] transition-colors cursor-pointer ${primaryBtnClass}`}
+              disabled={primaryAction.busy}
+              aria-busy={primaryAction.busy || undefined}
+              className={`px-6 py-2.5 rounded-full font-medium text-[14px] transition-colors cursor-pointer disabled:cursor-wait disabled:opacity-70 ${primaryBtnClass}`}
             >
-              {primaryAction.label}
+              {primaryAction.busy && primaryAction.busyLabel
+                ? primaryAction.busyLabel
+                : primaryAction.label}
             </button>
           )}
-          <Link
-            href={secondaryAction.href}
-            className={`px-6 py-2.5 rounded-full font-medium text-[14px] transition-colors no-underline ${secondaryBtnClass}`}
-          >
-            {secondaryAction.label}
-          </Link>
+          {'href' in secondaryAction ? (
+            <Link
+              href={secondaryAction.href}
+              className={`px-6 py-2.5 rounded-full font-medium text-[14px] transition-colors no-underline ${secondaryBtnClass}`}
+            >
+              {secondaryAction.label}
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={secondaryAction.onClick}
+              className={`px-6 py-2.5 rounded-full font-medium text-[14px] transition-colors cursor-pointer ${secondaryBtnClass}`}
+            >
+              {secondaryAction.label}
+            </button>
+          )}
         </div>
+        {tertiaryAction && (
+          <p className="mt-5 text-[14px]">
+            <Link
+              href={tertiaryAction.href}
+              className={`underline underline-offset-4 ${tertiaryClass}`}
+            >
+              {tertiaryAction.label}
+            </Link>
+          </p>
+        )}
         {diagnosticId && (
           <p className={`mt-6 text-[11px] tracking-wide ${diagnosticClass}`}>
             Error ID: {diagnosticId}

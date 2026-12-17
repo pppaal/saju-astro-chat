@@ -21,6 +21,18 @@ import {
   type SavedTarotReading,
 } from '@/lib/tarot/tarot-storage'
 import { flattenTarotGuidance } from '@/lib/tarot/tarot-save-request'
+import { preloadDrawnCardImages } from '@/lib/tarot/cardImagePreload'
+import {
+  PICKS_PARAM,
+  buildPicksReturnUrl,
+  clearPendingPicksMarker,
+  hasPendingPicksMarker,
+  parsePicksParam,
+  rememberPendingPicks,
+  serializePicks,
+  stripPicksFromUrl,
+} from '@/lib/tarot/pendingPicks'
+import { enabledLocale } from '@/i18n/localeSwitch'
 import { apiFetch } from '@/lib/api'
 import { tarotLogger } from '@/lib/logger'
 import type { GameState, ReadingResponse, InterpretationResult } from '../types'
@@ -30,6 +42,23 @@ import { useCreditModal } from '@/contexts/CreditModalContext'
 
 const TAROT_PERSONALIZATION_KEY = 'tarot_personalization_options'
 const TAROT_DECK_PREF_KEY = 'tarot_preferred_deck'
+
+/** next-auth useSession().status 와 같은 값. 생략(테스트·임베드)하면 세션을 묻지 않고 바로 뽑는다. */
+export type TarotAuthStatus = 'authenticated' | 'unauthenticated' | 'loading'
+
+export interface UseTarotGameOptions {
+  authStatus?: TarotAuthStatus
+}
+
+// 뽑기 에러 문구 언어 — 화면 언어(<html lang>)를 로케일 스위치에 통과시킨다. 영어 전용
+// (KO_ENABLED=false) 중엔 무엇이 오든 영어. (직전엔 document 가 없으면 한국어가 기본이었다.)
+function drawErrorIsKo(): boolean {
+  const lang =
+    typeof document !== 'undefined'
+      ? (document.documentElement.lang || '').toLowerCase().slice(0, 2)
+      : ''
+  return enabledLocale(lang) === 'ko'
+}
 
 export interface TarotPersonalizationOptions {
   includeSaju: boolean
@@ -122,7 +151,8 @@ function buildRestoredInterpretation(reading: SavedTarotReading): Interpretation
   }
 }
 
-export function useTarotGame(): UseTarotGameReturn {
+export function useTarotGame(options: UseTarotGameOptions = {}): UseTarotGameReturn {
+  const { authStatus } = options
   const params = useParams()
   const searchParams = useSearchParams()
   const router = useRouter()
@@ -134,6 +164,12 @@ export function useTarotGame(): UseTarotGameReturn {
   const analysisKeyFromUrl = searchParams?.get('analysisKey') || ''
   const restoreKeyFromUrl = searchParams?.get('restoreKey') || ''
   const deckFromUrl = searchParams?.get('deck') || ''
+  // 비로그인으로 고른 카드 자리 — 로그인하고 돌아오면 같은 자리로 리딩을 이어 간다(FX-01).
+  const picksFromUrl = searchParams?.get(PICKS_PARAM) || ''
+  // 뽑기 effect 안에서 URL 을 고칠 때 쓰는 최신 값 — effect 의존성에 넣으면 URL 이 바뀔 때마다
+  // 예약된 뽑기 타이머가 취소·재예약되므로 ref 로 읽는다.
+  const latestUrlRef = useRef({ searchParams, router, pathname })
+  latestUrlRef.current = { searchParams, router, pathname }
   const sajuFromUrl = searchParams?.get('saju')
   const astroFromUrl = searchParams?.get('astro')
 
@@ -273,6 +309,93 @@ export function useTarotGame(): UseTarotGameReturn {
     }
   }, [gameState, isSpreading])
 
+  // 로그인 왕복에서 돌아옴 — ?picks= 로 실어 둔 자리를 그대로 다시 고른 상태로 만든다(FX-01).
+  // 그러면 아래 뽑기 effect 가 (로그인됐으면) 곧바로 리딩을 부르고, 아직 게스트면 다시
+  // 가입 안내로 간다. 저장된 리딩 복원(restoreKey)이 있으면 그쪽이 우선.
+  //
+  // 마운트당 *처음 카드 화면이 열릴 때 한 번만* 판단한다 — 복원할 게 없어도 잠근다. 직전엔
+  // 실제로 복원했을 때만 잠가서, 이 훅이 가입 안내 중에 직접 써 넣은 ?picks= 를 '다른 카드
+  // 고르기' 직후(router.replace 가 아직 반영 안 된 렌더)에 다시 집어 들어 같은 카드·가입 창이
+  // 끝없이 되살아났다.
+  //
+  // 로그인 사용자는 이 탭에 남긴 표시(hasPendingPicksMarker)가 있을 때만 이어 뽑는다 — 남이
+  // 보낸 ?picks= 링크 하나로 카드를 누르지도 않았는데 리딩(→ 크레딧 차감)이 시작되면 안 된다.
+  // 비로그인 방문자는 복원해도 뽑기가 없고(가입 안내만) 가입은 본인이 누르므로 그대로 복원한다.
+  const picksRestoredRef = useRef(false)
+  useEffect(() => {
+    if (picksRestoredRef.current) return
+    if (!spreadInfo) return
+    if (restoreKeyFromUrl) {
+      picksRestoredRef.current = true
+      return
+    }
+    if (gameState !== 'picking') return
+    if (!picksFromUrl) {
+      picksRestoredRef.current = true
+      return
+    }
+    // 세션 확인이 끝나야 '게스트 복원'인지 '로그인 후 이어 뽑기'인지 가를 수 있다.
+    if (authStatus === 'loading') return
+    picksRestoredRef.current = true
+    const picks = parsePicksParam(picksFromUrl, spreadInfo.cardCount)
+    const alreadyPicking = selectionOrderRef.current.size > 0
+    const trusted =
+      picks !== null &&
+      !alreadyPicking &&
+      (authStatus === 'unauthenticated' || hasPendingPicksMarker(pathname, picks))
+    if (!picks || !trusted) {
+      // 못 믿을(또는 망가진) 자리 표시는 주소에서 지운다 — 방문자가 처음부터 직접 고른다.
+      const latest = latestUrlRef.current
+      latest.router.replace(
+        stripPicksFromUrl(latest.pathname, latest.searchParams?.toString() || ''),
+        { scroll: false }
+      )
+      return
+    }
+    const restoredMap = new Map(picks.map((cardIndex, order) => [cardIndex, order + 1]))
+    selectionOrderRef.current = restoredMap
+    setSelectionOrderMap(restoredMap)
+    setSelectedIndices(picks)
+    setIsSpreading(false)
+  }, [spreadInfo, restoreKeyFromUrl, picksFromUrl, gameState, authStatus, pathname])
+
+  // 가입 안내 상태 — 고른 자리·덱을 URL 에 심어, 새로고침이나 로그인 왕복(콜백 URL)에도
+  // 남게 한다. 이미 같은 값이면 건드리지 않는다. 이 탭에 '내가 고른 자리' 표시도 남겨, 로그인
+  // 하고 돌아왔을 때만 자동으로 이어 뽑게 한다.
+  useEffect(() => {
+    if (gameState !== 'signin-required' || selectedIndices.length === 0) return
+    picksRestoredRef.current = true
+    rememberPendingPicks(pathname, selectedIndices)
+    const current = searchParams?.toString() || ''
+    const params = new URLSearchParams(current)
+    if (
+      params.get(PICKS_PARAM) === serializePicks(selectedIndices) &&
+      params.get('deck') === selectedDeckStyle
+    ) {
+      return
+    }
+    router.replace(buildPicksReturnUrl(pathname, current, selectedIndices, selectedDeckStyle), {
+      scroll: false,
+    })
+  }, [gameState, selectedIndices, selectedDeckStyle, searchParams, router, pathname])
+
+  // 같은 화면에서 로그인이 끝나면(페이지 이동 없는 로그인) 고른 카드 그대로 뽑기를 이어 간다.
+  // 세션 상태가 '로그인 아님 → 로그인'으로 *바뀐* 때만 — 로그인 상태에서 401(세션 만료)로
+  // 여기 온 경우까지 다시 뽑으면 401 → 재시도가 끝없이 돈다.
+  const prevAuthStatusRef = useRef(authStatus)
+  useEffect(() => {
+    const prevAuthStatus = prevAuthStatusRef.current
+    prevAuthStatusRef.current = authStatus
+    if (
+      gameState === 'signin-required' &&
+      authStatus === 'authenticated' &&
+      prevAuthStatus !== 'authenticated'
+    ) {
+      fetchTriggeredRef.current = false
+      setGameState('picking')
+    }
+  }, [gameState, authStatus])
+
   useEffect(() => {
     if (typeof window === 'undefined') {
       return
@@ -397,6 +520,9 @@ export function useTarotGame(): UseTarotGameReturn {
       restoredReadingKeyRef.current = key
       const nextParams = new URLSearchParams(searchParams?.toString() || '')
       nextParams.set('restoreKey', key)
+      // 리딩이 시작됐으니 로그인 왕복용 자리 표시는 지운다 — 남겨 두면 restoreKey 가 없는
+      // 주소로 다시 왔을 때 같은 자리로 또 뽑는다.
+      nextParams.delete(PICKS_PARAM)
       router.replace(`${pathname}?${nextParams.toString()}`, { scroll: false })
     }
     if (isComplete) restorePersistCompleteRef.current = true
@@ -486,6 +612,15 @@ export function useTarotGame(): UseTarotGameReturn {
   )
 
   const handleRedraw = useCallback(() => {
+    // 가입 안내에서 '다른 카드 고르기' — 카드 화면으로 돌아가고 URL 의 자리 표시도 지운다.
+    // router.replace 는 다음 렌더 뒤에야 주소에 반영되므로, 옛 ?picks= 가 남은 렌더에서도
+    // 복원 effect 가 다시 집어 들지 않게 먼저 잠근다. 이 탭의 '고른 자리' 표시도 지운다.
+    picksRestoredRef.current = true
+    clearPendingPicksMarker()
+    setGameState((prev) => (prev === 'signin-required' ? 'picking' : prev))
+    if (searchParams?.get(PICKS_PARAM)) {
+      router.replace(stripPicksFromUrl(pathname, searchParams.toString()), { scroll: false })
+    }
     // 이전 리딩의 잔존 상태를 모두 지운다 — 안 지우면 새 카드 위에 옛 해석
     // (overall_message, card_insights) 이 그대로 떠있어 "왜 카드는 비었는데
     // 해석은 나와있냐" 회귀가 발생. fetchTriggeredRef 도 reset (다음 셀렉션
@@ -499,7 +634,7 @@ export function useTarotGame(): UseTarotGameReturn {
     setDrawError(null)
     fetchTriggeredRef.current = false
     setIsSpreading(true)
-  }, [])
+  }, [searchParams, router, pathname])
 
   // 일시적(네트워크/서버) 드로우 실패에서 *같은 선택 카드 그대로* 재시도.
   // selectedIndices 는 에러 시에도 그대로 차 있으므로, drawError 를 지우고
@@ -545,6 +680,16 @@ export function useTarotGame(): UseTarotGameReturn {
     if (fetchTriggeredRef.current) {
       return
     }
+    // 세션 확인 중이면 기다린다(확인이 끝나면 이 effect 가 다시 돈다).
+    if (authStatus === 'loading') {
+      return
+    }
+    // 비로그인 — 뽑기 API 를 부르지 않는다(401 → '인증이 필요합니다' 에러 화면이던 FX-01).
+    // 고른 자리는 그대로 두고 가입 안내로 넘긴다. 로그인하면 같은 자리로 이어 뽑는다.
+    if (authStatus === 'unauthenticated') {
+      setGameState('signin-required')
+      return
+    }
     fetchTriggeredRef.current = true
 
     const fetchReading = async () => {
@@ -564,8 +709,12 @@ export function useTarotGame(): UseTarotGameReturn {
       if (mountedRef.current) setGameState('revealing')
       let handledApiError = false
       let creditExhausted = false
+      let signInNeeded = false
       try {
         const response = await apiFetch('/api/tarot', {
+          // 401 은 여기서 직접 '고른 카드 저장됨' 안내로 받는다 — 전역 일반 로그인 모달(복귀
+          // 주소에 고른 자리가 없음)을 겹쳐 띄우지 않는다. 402 는 아래에서 showDepleted() 로.
+          suppressAuthModal: true,
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -580,18 +729,17 @@ export function useTarotGame(): UseTarotGameReturn {
 
         if (!response.ok) {
           const errorData = await response.json().catch(() => ({ error: 'Unknown error' }))
-          const isKoLocale =
-            typeof document !== 'undefined'
-              ? document.documentElement.lang.toLowerCase().startsWith('ko')
-              : true
           handledApiError = true
           tarotLogger.error('Tarot API error', { status: response.status, errorData })
           // 크레딧 소진(402) → 인라인 에러 화면 대신 전역 크레딧 안내 모달.
           if (response.status === 402) {
             if (mountedRef.current) showDepleted()
             creditExhausted = true
+          } else if (response.status === 401) {
+            // 세션이 끝났거나 아직 확인 전에 뽑음 — 에러 화면 대신 가입·로그인 안내(고른 자리 유지).
+            signInNeeded = true
           } else if (mountedRef.current) {
-            setDrawError(classifyTarotDrawError(response.status, errorData, isKoLocale))
+            setDrawError(classifyTarotDrawError(response.status, errorData, drawErrorIsKo()))
           }
           throw new Error(`Failed to fetch reading: ${errorData.error || response.statusText}`)
         }
@@ -599,6 +747,18 @@ export function useTarotGame(): UseTarotGameReturn {
         const data = await response.json()
         if (!mountedRef.current) return
         setDrawError(null)
+        // 뽑힌 카드 앞면만 지금 받기 시작 — 아래 1초 연출 동안 받아 두어 결과 화면의
+        // 뒤집기 애니메이션이 빈 칸 없이 이어진다(78장 프리페치 대신, FX-06).
+        if (Array.isArray(data?.drawnCards)) preloadDrawnCardImages(data.drawnCards)
+        // 로그인 왕복으로 이어 뽑은 경우 — 자리 표시(?picks= 와 이 탭의 표시)는 이제 필요 없다.
+        clearPendingPicksMarker()
+        const latest = latestUrlRef.current
+        if (latest.searchParams?.get(PICKS_PARAM)) {
+          latest.router.replace(
+            stripPicksFromUrl(latest.pathname, latest.searchParams.toString()),
+            { scroll: false }
+          )
+        }
         setReadingResult(data)
 
         // Basic interpretation while waiting for AI
@@ -646,12 +806,13 @@ export function useTarotGame(): UseTarotGameReturn {
           setGameState('picking')
           return
         }
+        if (signInNeeded) {
+          setDrawError(null)
+          setGameState('signin-required')
+          return
+        }
         if (!handledApiError) {
-          const isKoLocale =
-            typeof document !== 'undefined'
-              ? document.documentElement.lang.toLowerCase().startsWith('ko')
-              : true
-          setDrawError(classifyTarotDrawError(500, { error: 'Network error' }, isKoLocale))
+          setDrawError(classifyTarotDrawError(500, { error: 'Network error' }, drawErrorIsKo()))
         }
         tarotLogger.error('Failed to fetch reading', error instanceof Error ? error : undefined)
         setGameState('error')
@@ -662,8 +823,17 @@ export function useTarotGame(): UseTarotGameReturn {
       }
     }
 
-    const timeoutId = setTimeout(fetchReading, 500)
-    return () => clearTimeout(timeoutId)
+    let fired = false
+    const timeoutId = setTimeout(() => {
+      fired = true
+      void fetchReading()
+    }, 500)
+    return () => {
+      clearTimeout(timeoutId)
+      // 예약만 하고 아직 안 뽑았는데 의존값(세션 상태 등)이 바뀌어 취소된 경우 — 다음 실행이
+      // 다시 예약하도록 잠금을 푼다. 안 풀면 카드를 다 골라 놓고 영영 안 뽑히는 화면이 된다.
+      if (!fired) fetchTriggeredRef.current = false
+    }
   }, [
     selectedIndices,
     spreadInfo,
@@ -673,6 +843,7 @@ export function useTarotGame(): UseTarotGameReturn {
     userTopic,
     questionAnalysis,
     showDepleted,
+    authStatus,
   ])
 
   return {

@@ -1,6 +1,7 @@
 // src/components/destiny-map/chat-types.ts
 // Type definitions for Chat component - replacing 'any' types
 
+import type { ReactNode } from 'react'
 import type { LangKey } from './chat-i18n'
 import type { Message, UserContext } from './chat-constants'
 
@@ -226,6 +227,9 @@ export interface ChatProps {
   // 주면 라우트 전환 시 입력창이 하나로 이어져(morph) 보인다. 운명 상담사
   // 페이지에서만 넘기고, 타로/궁합 인라인처럼 입력창이 여러 개인 곳엔 넘기지 말 것.
   inputViewTransitionName?: string
+  // 빈 채팅(메시지 0개) 인사말 아래에 덧붙일 안내 — 비로그인 방문자용 '무엇을 해 주는지 ·
+  // 진행 순서 · 예시 질문'(CounselorGuestIntro). fillInput 은 입력창에만 채운다(자동 전송 없음).
+  emptyStateExtra?: (api: { fillInput: (text: string) => void }) => ReactNode
 }
 
 // Chat API request payload

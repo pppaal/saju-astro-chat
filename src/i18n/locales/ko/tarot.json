@@ -25,7 +25,13 @@
       "drawingDesc": "선택하신 카드를 읽고 있어요...",
       "pleaseWait": "20-30초 정도 소요됩니다",
       "redirecting": "타로로 이동 중...",
-      "redraw": "다시 뽑기"
+      "redraw": "다시 뽑기",
+      "creditExhaustedTitle": "크레딧이 부족해요",
+      "creditExhaustedDesc": "이 리딩에 쓸 크레딧이 부족해요. 충전한 뒤 다시 시도해 주세요.",
+      "authFailedTitle": "다시 로그인해 주세요",
+      "authFailedDesc": "로그인이 만료됐어요. 다시 로그인하면 리딩을 이어 갈 수 있어요.",
+      "buyCredits": "크레딧 충전",
+      "retry": "다시 시도"
     },
     "results": {
       "title": "결과",

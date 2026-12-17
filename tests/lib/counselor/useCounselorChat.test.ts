@@ -55,6 +55,7 @@ import {
   useCounselorChat,
   requestCounselorStream,
   mergeCounselorFollowUps,
+  userTextsBefore,
   dropFailedTurn,
   type UseCounselorChatConfig,
   type CounselorChatMessageBase,
@@ -246,6 +247,72 @@ describe('mergeCounselorFollowUps', () => {
       lang: 'ko',
     })
     expect(out.length).toBeLessThanOrEqual(2)
+  })
+
+  // 칩 언어 = 답 언어(chatReplyLang). 화면은 영어(lang 'en')여도 한국어 대화면 한국어 칩.
+  const HANGUL = /[가-힣]/
+  const chips = (userText: string, earlierUserTexts?: string[]) =>
+    mergeCounselorFollowUps({
+      aiFollowUps: [],
+      userText,
+      assistantContent: 'x',
+      lang: 'en',
+      earlierUserTexts,
+    })
+
+  it('Korean question → Korean fallback chips on an EN screen', () => {
+    const out = chips('올해 이직해도 될까요?')
+    expect(out.length).toBeGreaterThan(0)
+    expect(out.every((q) => HANGUL.test(q))).toBe(true)
+  })
+
+  it('ㅠㅠ in a Korean chat → Korean chips (same look-back as the answer)', () => {
+    const out = chips('ㅠㅠ', ['올해 이직해도 될까요?'])
+    expect(out.length).toBeGreaterThan(0)
+    expect(out.every((q) => HANGUL.test(q))).toBe(true)
+    // 앞 질문이 없으면 화면 로케일(영어) 칩.
+    expect(chips('ㅠㅠ').some((q) => HANGUL.test(q))).toBe(false)
+  })
+
+  it('the clarifier auto-message in a Korean chat → Korean chips; in an English chat → English', () => {
+    const clarifier =
+      '🃏 One more clarifier card drawn: **The Moon (reversed)**\n\n![The Moon](/cards/major/18-moon.webp)'
+    expect(chips(clarifier, ['올해 이직해도 될까요?']).every((q) => HANGUL.test(q))).toBe(true)
+    expect(chips(clarifier, ['Should I change jobs this year?']).some((q) => HANGUL.test(q))).toBe(
+      false
+    )
+  })
+
+  it('Korean question with a Day Master label ("Yang Fire 성격?") → Korean chips', () => {
+    expect(chips('Yang Fire 성격?').every((q) => HANGUL.test(q))).toBe(true)
+  })
+
+  it('mixed Korean question with UI terms → Korean chips; English question → English chips', () => {
+    expect(chips('Saturn return 언제야?').every((q) => HANGUL.test(q))).toBe(true)
+    expect(
+      chips('Should I change jobs this year?', ['올해 이직해도 될까요?']).some((q) =>
+        HANGUL.test(q)
+      )
+    ).toBe(false)
+  })
+})
+
+describe('userTextsBefore', () => {
+  const m = (role: 'user' | 'assistant', content: string) => ({ role, content })
+
+  it('lists earlier user messages, oldest first, without this turn’s question', () => {
+    expect(userTextsBefore([m('user', 'a'), m('assistant', 'x'), m('user', 'b')], 'c')).toEqual([
+      'a',
+      'b',
+    ])
+    // 복원·재시도 시점 화면 — 끝의 사용자 메시지가 이번 질문이면 뺀다.
+    expect(
+      userTextsBefore(
+        [m('user', 'a'), m('assistant', 'x'), m('user', 'b'), m('assistant', '')],
+        'b'
+      )
+    ).toEqual(['a'])
+    expect(userTextsBefore([], 'q')).toEqual([])
   })
 })
 

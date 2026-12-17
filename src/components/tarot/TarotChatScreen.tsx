@@ -14,12 +14,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { useI18n } from '@/i18n/I18nProvider'
 import { apiFetch } from '@/lib/api'
 import { savePendingChat, loadPendingChat, clearPendingChat } from '@/lib/chat/pendingChat'
-import {
-  DECK_STYLES,
-  DECK_STYLE_INFO,
-  getCardImagePath,
-  type DeckStyle,
-} from '@/lib/tarot/tarot.types'
+import { DECK_STYLES, DECK_STYLE_INFO, type DeckStyle } from '@/lib/tarot/tarot.types'
 import { tarotThemes, tarotCreditCostFor } from '@/lib/tarot/tarot-spreads-data'
 import type { Spread } from '@/lib/tarot/tarot.types'
 import { AppShell } from '@/components/ui/AppShell'
@@ -104,31 +99,10 @@ export default function TarotChatScreen() {
     }
   }, [optionsOpen])
 
-  // 덱 뒷면 8장 — 마운트 즉시 프리로드.
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    DECK_STYLES.forEach((id) => {
-      const img = new window.Image()
-      img.src = DECK_STYLE_INFO[id].backImage
-    })
-  }, [])
-
-  // 78장 카드 앞면 — idle 시 백그라운드 프리페치.
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const prefetch = () => {
-      for (let cardId = 0; cardId < 78; cardId++) {
-        const img = new window.Image()
-        img.src = getCardImagePath(cardId, selectedDeck)
-      }
-    }
-    if (typeof window.requestIdleCallback === 'function') {
-      const handle = window.requestIdleCallback(prefetch, { timeout: 2000 })
-      return () => window.cancelIdleCallback?.(handle)
-    }
-    const t = window.setTimeout(prefetch, 400)
-    return () => window.clearTimeout(t)
-  }, [selectedDeck])
+  // 카드 이미지는 여기서 미리 받지 않는다(FX-06). 예전엔 마운트 즉시 덱 뒷면 8장 원본 +
+  // idle 때 78장 앞면 전부를 받아, 카드 한 장 안 뽑은 첫 방문이 ~73MB(애니메이션 webp)를
+  // 내려받았다. 뒷면은 화면의 next/image 가 필요한 크기로 받고, 앞면은 리딩 화면에서
+  // 뽑힌 카드만 받는다(useTarotGame 의 preloadDrawnCardImages).
 
   // 실제 리딩 시작 로직 — 질문을 *명시 인자* 로 받는다. 입력창 전송과 추천
   // 칩이 같은 경로를 타되, handleSend 는 인자 없이(이벤트 무시) 호출되고 칩은

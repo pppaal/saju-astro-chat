@@ -2,128 +2,27 @@ import { repairMojibakeText } from '@/lib/text/mojibake'
 
 type CounselorLang = 'ko' | 'en'
 
-interface SectionDefinition {
-  heading: string
-  aliases: string[]
-}
-
-const KO_SECTIONS: readonly SectionDefinition[] = [
-  { heading: '한 줄 결론', aliases: ['한 줄 결론', '한줄결론', '핵심 결론', '직접 답', '직접답'] },
-  { heading: '근거', aliases: ['근거', '근거/상세', '구조와 상황', '구조 상황', '타이밍과 충돌', '타이밍 충돌'] },
-  { heading: '실행 계획', aliases: ['실행 계획', '실행계획', '행동 계획', '실행', '실행 방안'] },
-  {
-    heading: '주의/재확인',
-    aliases: [
-      '주의/재확인',
-      '주의 / 재확인',
-      '주의·재확인',
-      '주의사항',
-      '리스크와 재확인',
-      '리스크 재확인',
-      '리스크와 주의',
-    ],
-  },
-] as const
-
-const EN_SECTIONS: readonly SectionDefinition[] = [
-  { heading: 'Direct Answer', aliases: ['Direct Answer', 'Answer', 'Direct'] },
-  {
-    heading: 'Evidence',
-    aliases: [
-      'Evidence',
-      'Reasoning',
-      'Why',
-      'Structure and Situation',
-      'Structure & Situation',
-      'Timing and Tension',
-      'Timing & Tension',
-    ],
-  },
-  { heading: 'Action Plan', aliases: ['Action Plan', 'Plan', 'Action'] },
-  {
-    heading: 'Avoid / Recheck',
-    aliases: ['Avoid / Recheck', 'Avoid/Recheck', 'Caution', 'Risk and Recheck', 'Risk & Recheck'],
-  },
-] as const
-
 const CONTROL_CHAR_REGEX = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g
 
-function getSections(lang: CounselorLang): readonly SectionDefinition[] {
-  return lang === 'ko' ? KO_SECTIONS : EN_SECTIONS
-}
-
-function normalizeText(input: string): string {
-  return repairMojibakeText(input || '')
+// The finished answer the chat shows and saves. It must render exactly as the
+// stream did: the bubble draws the streamed text through the same chain
+// (ChatBubbleContent → MarkdownMessage), so this only does safety cleanup —
+// mojibake repair, line endings, control characters, outer whitespace — and
+// never reshapes the text.
+//
+// It used to canonicalize headings onto an old four-section template
+// ("**Why**" → "## Evidence", "**근거**" → "## 근거"). Nothing reads those
+// sections (the follow-up chips match topic words, saved messages are shown
+// through the same bubble), and the rewrite renamed the model's own heading
+// and, once the bubble dropped the "## ", ran it into the paragraph below the
+// moment the answer finished. A heading the model writes, bold line or "## X",
+// keeps its own words and is shown by the bubble (stripReportMarkdown keeps a
+// "## X" line as a bold line, normalizeChatMarkdown sets it apart).
+//
+// `lang` stays in the signature so callers keep passing the answer language.
+export function normalizeCounselorResponse(raw: string, _lang: CounselorLang): string {
+  return repairMojibakeText(raw || '')
     .replace(/\r\n?/g, '\n')
     .replace(CONTROL_CHAR_REGEX, '')
     .trim()
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
-function aliasPattern(alias: string): string {
-  return escapeRegExp(alias)
-    .replace(/\\ /g, '\\s*')
-    .replace(/\\\//g, '\\s*[\\/·]\\s*')
-}
-
-function normalizeHeadingSpacing(text: string): string {
-  return text
-    .replace(/([^\n])\s*(##\s*[^\n#]+)/g, '$1\n$2')
-    .replace(/^##(?!\s)/gm, '## ')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim()
-}
-
-function mergeRepeatedHeadings(text: string, sections: readonly SectionDefinition[]): string {
-  // After alias rewriting, two distinct source headings can collapse onto the
-  // same canonical heading (e.g. both "구조와 상황" and "타이밍과 충돌" map to
-  // "근거"). Merge consecutive duplicate H2s so the bodies join into one
-  // section instead of the second one truncating the first.
-  for (const section of sections) {
-    const heading = escapeRegExp(section.heading)
-    const re = new RegExp(
-      `(^|\\n)##\\s*${heading}\\s*\\n([\\s\\S]*?)(?=\\n##\\s|$)\\n##\\s*${heading}\\s*\\n`,
-      'gu'
-    )
-    let prev: string
-    do {
-      prev = text
-      text = text.replace(re, '$1## ' + section.heading + '\n$2\n')
-    } while (text !== prev)
-  }
-  return text
-}
-
-function canonicalizeHeadings(raw: string, sections: readonly SectionDefinition[]): string {
-  let text = normalizeHeadingSpacing(raw)
-
-  for (const section of sections) {
-    for (const alias of section.aliases) {
-      const pattern = aliasPattern(alias)
-      text = text.replace(new RegExp(`(^|\\n)\\s*##\\s*${pattern}\\s*[:：\\-]?\\s*`, 'giu'), `$1## ${section.heading}\n`)
-      text = text.replace(new RegExp(`(^|\\n)\\s*#\\s*${pattern}\\s*[:：\\-]?\\s*`, 'giu'), `$1## ${section.heading}\n`)
-      text = text.replace(new RegExp(`(^|\\n)\\s*\\*\\*\\s*${pattern}\\s*\\*\\*\\s*`, 'giu'), `$1## ${section.heading}\n`)
-    }
-  }
-
-  text = mergeRepeatedHeadings(text, sections)
-  return text.replace(/\n{3,}/g, '\n\n').trim()
-}
-
-// The system prompt explicitly tells the model "format is guidance, not rigid"
-// and gives different lengths for different question types (short check-in,
-// yes/no, vague-question ask-back, full decision, etc.). The previous strict
-// 4-section template clobbered every conversational reply with a generic
-// "입력 요약 / 실행 계획 / 주의" wrapper, which is what users were seeing
-// as awkward / robotic answers. We now pass the model's reply through after
-// safety cleanup and only canonicalize headings when the model wrote them.
-export function normalizeCounselorResponse(raw: string, lang: CounselorLang): string {
-  const normalized = normalizeText(raw)
-  if (!normalized) return ''
-
-  const sections = getSections(lang)
-  return canonicalizeHeadings(normalized, sections)
 }

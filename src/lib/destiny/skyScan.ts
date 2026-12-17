@@ -362,3 +362,89 @@ export function findArcWindows(
   }
   return out
 }
+
+/** 무거운 접촉 — 합·긴장·대립. */
+const HARD_ASPECTS: ReadonlyArray<readonly [AspectType, number]> = MAJOR_ASPECTS.filter(
+  ([a]) => a === 'conjunction' || a === 'square' || a === 'opposition'
+)
+
+/** 한 대상과의 무거운 각 오브 창 — [enterMs, leaveMs). 창 시작에 이미 안이면 startsIn. */
+export interface HardWindow {
+  body: string
+  aspect: AspectType
+  target: string
+  varies: boolean
+  enterMs: number
+  leaveMs: number
+  /** fromMs 순간에 이미 오브 안. */
+  startsIn: boolean
+  /** toMs 까지 오브를 벗어나지 않음. */
+  open: boolean
+}
+
+/**
+ * [fromMs, toMs) 동안 body 가 대상 점들과 합·긴장·대립을 orb° 안에서 이루는 창 전부(대상·각별,
+ * 시작 순). 경계 순간은 이분으로 1분까지. 판정 없음 — 오브 안에 있는 동안만 적는다.
+ */
+export function findHardWindows(
+  body: string,
+  targets: NatalTarget[],
+  fromMs: number,
+  toMs: number,
+  orb: number
+): HardWindow[] {
+  const series = skySeries(body, fromMs)
+  if (!series) return []
+  const [i0, i1] = sampleRange(series, fromMs, toMs)
+  const start = bodyAt(body, msToJd(fromMs))
+  if (!start) return []
+  const out: HardWindow[] = []
+  for (const t of targets) {
+    for (const [aspect, angle] of HARD_ASPECTS) {
+      const points =
+        angle === 0 || angle === 180
+          ? [(t.lon + angle) % 360]
+          : [(t.lon + angle) % 360, (t.lon - angle + 360) % 360]
+      for (const p of points) {
+        const margin = (s: SkySample) => orb - Math.abs(signedArc(s.lon, p))
+        let inside = margin(start) >= 0
+        let enterMs = fromMs
+        let startsIn = inside
+        for (let i = i0; i < i1; i++) {
+          const was = margin(series[i]) >= 0
+          const now = margin(series[i + 1]) >= 0
+          if (was === now) continue
+          const ms = jdToMs(bisect(body, series[i].jd, series[i + 1].jd, margin))
+          if (ms <= fromMs || ms >= toMs || now === inside) continue
+          if (now) enterMs = ms
+          else {
+            out.push({
+              body,
+              aspect,
+              target: t.name,
+              varies: t.varies,
+              enterMs,
+              leaveMs: ms,
+              startsIn,
+              open: false,
+            })
+            startsIn = false
+          }
+          inside = now
+        }
+        if (inside)
+          out.push({
+            body,
+            aspect,
+            target: t.name,
+            varies: t.varies,
+            enterMs,
+            leaveMs: toMs,
+            startsIn,
+            open: true,
+          })
+      }
+    }
+  }
+  return out.sort((a, b) => a.enterMs - b.enterMs)
+}

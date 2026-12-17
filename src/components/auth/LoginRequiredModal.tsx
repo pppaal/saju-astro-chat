@@ -102,7 +102,13 @@ export default function LoginRequiredModal({
       onClick={onClose}
       data-testid="login-required-overlay"
       className="fixed inset-0 flex overflow-y-auto overscroll-contain px-4 py-6 backdrop-blur-md"
-      style={{ zIndex: 'var(--z-modal-backdrop)', backgroundColor: 'rgba(7, 9, 26, 0.55)' }}
+      // 인앱 브라우저 안내 배너(InAppBrowserNotice)가 위에 떠 있으면 그 높이만큼 아래에서
+      // 시작한다 — 배너가 카드의 닫기(X)·제목을 가리던 문제(FX-03). 배너가 없으면 0.
+      style={{
+        zIndex: 'var(--z-modal-backdrop)',
+        backgroundColor: 'rgba(7, 9, 26, 0.55)',
+        paddingTop: 'calc(var(--inapp-notice-h, 0px) + 1.5rem)',
+      }}
     >
       {/* 카드 내부 클릭이 backdrop(onClose)로 버블링되지 않도록 차단 */}
       <div

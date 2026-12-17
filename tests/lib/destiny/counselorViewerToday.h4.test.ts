@@ -99,7 +99,7 @@ describe('every today marker in the daily block follows the viewer date (H4 foll
       .slice(1)
       .filter((l) => re.test(l))
 
-  it('EN: exactly one line says today — the viewer-date DAILY row; month and Moon rows carry dates', async () => {
+  it('EN: only viewer-date lines say today — the DAILY row and the sky line; month and Moon rows carry dates', async () => {
     const { dailyContext } = await ensureCounselorContext(
       { ...SEOUL_BORN, userTimezone: 'America/Los_Angeles' },
       'user-h4-both-en',
@@ -108,17 +108,19 @@ describe('every today marker in the daily block follows the viewer date (H4 foll
       NOW
     )
     const lines = todayLines(dailyContext, /\btoday\b/i)
-    expect(lines).toHaveLength(1)
-    expect(lines[0]).toMatch(/^2026-12-06 Sun \(today\) /)
+    // V2: the today's-sky line is measured on the viewer's date, so it may say today too.
+    expect(lines.filter((l) => /^2026-12-06 Sun \(today\) /.test(l))).toHaveLength(1)
+    expect(lines.filter((l) => /^today's sky \(2026-12-06\): Moon in /.test(l))).toHaveLength(1)
+    expect(lines).toHaveLength(2)
     // The month that began on the Seoul date 12-07 keeps its date, without a relative word.
-    expect(dailyContext).toMatch(/^Monthly 庚子 .* from 2026-12-07 · next /m)
+    expect(dailyContext).toMatch(/^Monthly 庚子 .* from 2026-12-07 \[[^\]]+\] · next /m)
     // The Moon row (if the sky puts the Moon within 3°) is labelled by the date it was measured on.
     for (const moon of dailyContext.split('\n').filter((l) => l.startsWith('  Moon(t) '))) {
       expect(moon).toMatch(/ \(2026-12-07\)$/)
     }
   })
 
-  it('KO: exactly one line says 오늘 — the 12-06 DAILY row', async () => {
+  it("KO: only 12-06 lines say 오늘 — the DAILY row and the '오늘 하늘' line", async () => {
     const { dailyContext } = await ensureCounselorContext(
       { ...SEOUL_BORN, userTimezone: 'America/Los_Angeles' },
       'user-h4-both-ko',
@@ -127,9 +129,10 @@ describe('every today marker in the daily block follows the viewer date (H4 foll
       NOW
     )
     const lines = todayLines(dailyContext, /오늘/)
-    expect(lines).toHaveLength(1)
-    expect(lines[0]).toMatch(/^2026-12-06 일 \(오늘\) /)
-    expect(dailyContext).toMatch(/^월운 庚子 .* 2026-12-07부터 · 다음 /m)
+    expect(lines.filter((l) => /^2026-12-06 일 \(오늘\) /.test(l))).toHaveLength(1)
+    expect(lines.filter((l) => /^오늘 하늘 \(2026-12-06\): 달 /.test(l))).toHaveLength(1)
+    expect(lines).toHaveLength(2)
+    expect(dailyContext).toMatch(/^월운 庚子 .* 2026-12-07부터 \[[^\]]+\] · 다음 /m)
   })
 
   it('viewer in the birth zone: unchanged — the month still began today, the Moon row says today', async () => {
@@ -140,7 +143,10 @@ describe('every today marker in the daily block follows the viewer date (H4 foll
       BOTH,
       NOW
     )
-    expect(dailyContext).toMatch(/^Monthly 庚子 .* from 2026-12-07 \(began today\) · next /m)
+    expect(dailyContext).toMatch(
+      /^Monthly 庚子 .* from 2026-12-07 \(began today\) \[[^\]]+\] · next /m
+    )
+    expect(dailyContext).toMatch(/^today's sky \(2026-12-07\): Moon in /m)
     for (const moon of dailyContext.split('\n').filter((l) => l.startsWith('  Moon(t) '))) {
       expect(moon).toMatch(/ \(today\)$/)
     }

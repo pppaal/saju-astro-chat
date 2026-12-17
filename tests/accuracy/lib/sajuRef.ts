@@ -60,6 +60,24 @@ export function civilBirthday(birthDate: string, age: number): string {
   return new Date(Date.UTC(y + age, m - 1, d)).toISOString().slice(0, 10)
 }
 
+/** Days in a tropical year — the 3 days = 1 year daeun conversion (independent of the engine constant). */
+export const TROPICAL_YEAR_DAYS = 365.2422
+
+/**
+ * The precise first daeun turn (F4): the birth instant plus the distance to the nearest 節
+ * in the run direction (forward: the next 節 after birth; backward: the last one before it),
+ * at 3 days = 1 year with no rounding. 節 = Sun at 15° + 30°k (立春 315°, 驚蟄 345°, …).
+ */
+export function daeunStartMs(birthMs: number, forward: boolean): number {
+  const lon0 = sky.lonAt('Sun', birthMs)
+  const k = (lon0 - 15) / 30
+  const target = (((15 + 30 * (forward ? Math.ceil(k) : Math.floor(k))) % 360) + 360) % 360
+  const approxDays = ((((target - lon0) % 360) + 540) % 360) - 180 // signed, |…| ≤ 30°
+  const term = sky.crossingMs('Sun', target, birthMs + (approxDays / 0.9856) * DAY_MS, 4)
+  const diff = forward ? term - birthMs : birthMs - term
+  return birthMs + (diff * TROPICAL_YEAR_DAYS) / 3
+}
+
 /** Completed years on a civil date. */
 export function ageOn(birthDate: string, todayYmd: string): number {
   let age = Number(todayYmd.slice(0, 4)) - Number(birthDate.slice(0, 4))

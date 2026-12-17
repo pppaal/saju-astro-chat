@@ -35,6 +35,8 @@ interface CompatCounselorModalsProps {
   // 인물 피커
   showPicker: boolean
   onPickerSubmit: (picked: PickedPersonData[]) => void
+  /** 피커 닫기 — 비로그인 방문자에게만 넘긴다(로그인 사용자는 기존처럼 닫기 없음). */
+  onPickerClose?: () => void
   // 궁합 차트
   showChartModal: boolean
   onCloseChart: () => void
@@ -57,6 +59,7 @@ export function CompatCounselorModals({
   clarifierModalProps,
   showPicker,
   onPickerSubmit,
+  onPickerClose,
   showChartModal,
   onCloseChart,
   person1Saju,
@@ -95,6 +98,7 @@ export function CompatCounselorModals({
       {showPicker && (
         <CompatPersonPickerModal
           onSubmit={onPickerSubmit}
+          onClose={onPickerClose}
           subtitle={
             isKo ? '두 사람의 정보로 채팅을 시작해요.' : 'Enter two profiles to start chatting.'
           }

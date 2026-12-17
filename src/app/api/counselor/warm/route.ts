@@ -62,7 +62,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: 'validation_failed' }, { status: 422 })
   }
 
-  // lang 도출은 realtime 과 *반드시* 같은 단일 출처를 거쳐야 캐시 키가 일치한다.
+  // lang 도출은 realtime 의 기본값과 같은 단일 출처(사이트 로케일). realtime 은 그 위에 마지막
+  // 메시지 언어(chatReplyLang)를 얹는다 — 워밍 시점엔 메시지가 없으니 영어 질문(대다수)만 hit 하고,
+  // 한글 질문은 KO 키로 새로 빌드한다. 키에 lang 이 들어가 언어가 섞이지는 않는다.
   const lang: 'ko' | 'en' = resolveCounselorLang(body, req)
   // 워밍도 realtime 과 같은 소스로 빌드해야 같은 캐시 키를 채운다 — 안 그러면
   // 워밍은 "둘 다"로 채우고 실제 답변은 "사주만"으로 miss 한다.

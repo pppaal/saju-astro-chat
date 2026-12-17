@@ -7,6 +7,7 @@ import { getCityNameFromKorean } from '@/lib/cities/formatter'
 import { citiesSearchQuerySchema } from '@/lib/api/zodValidation'
 import { HTTP_STATUS } from '@/lib/constants/http'
 import { CitySearchIndex, hasHangul, norm, type City } from '@/lib/cities/searchEngine'
+import { IP_COUNTRY_HEADER, resolveHomeCountry } from '@/lib/cities/homeCountry'
 
 export const runtime = 'nodejs'
 
@@ -65,6 +66,12 @@ export const GET = withApiMiddleware(
     const query = norm(rawQuery)
     const limit = queryValidation.data.limit
     const koreanAlias = hasHangul(query) ? getCityNameFromKorean(rawQuery) : null
+    // 보는 사람 나라 도시를 먼저(사이트 점검 FX-05 — 'Los Angeles' 에 멕시코 마을이 1위였다).
+    const homeCountry = resolveHomeCountry({
+      param: searchParams.get('country'),
+      ipCountry: request.headers.get(IP_COUNTRY_HEADER),
+      lang: searchParams.get('lang'),
+    })
 
     logger.info('[cities API] Query:', { query, limit })
 
@@ -73,11 +80,13 @@ export const GET = withApiMiddleware(
     }
 
     const engine = await loadEngine()
-    const results = engine.search(rawQuery, limit, koreanAlias)
+    const results = engine.search(rawQuery, limit, koreanAlias, { homeCountry })
 
     logger.info('[cities API] Found results:', { count: results.length })
     const response = NextResponse.json({ results })
     response.headers.set('Cache-Control', 'public, max-age=86400')
+    // 순위가 IP 나라에 따라 달라진다 — 캐시가 다른 나라 방문자에게 섞여 나가지 않게.
+    response.headers.set('Vary', IP_COUNTRY_HEADER)
     return response
   },
   createSimpleGuard({

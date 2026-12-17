@@ -47,6 +47,12 @@ export interface CurrentDaeunResult<T> {
 export const DAEUN_SPAN_YEARS = 10
 
 /**
+ * 대운 정밀 시작 순간(표시 전용)의 1년 길이(일) — 회귀년. 3일 = 1년 환산을 내림 없이 날짜로
+ * 옮길 때만 쓴다(대운수·현재 대운 판정은 daysToDaeunAge 의 정수 나이).
+ */
+export const DAEUN_TROPICAL_YEAR_DAYS = 365.2422
+
+/**
  * 대운 목록 최소 길이 — 10칸(100년). 만 나이가 그 너머(시작 나이 + 100 이상)면
  * daeunListLength 가 지금 걸린 대운까지 늘린다.
  */

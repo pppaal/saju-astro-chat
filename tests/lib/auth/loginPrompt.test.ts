@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest'
-import { loginContextForApiPath, loginPromptCopy } from '@/lib/auth/loginPrompt'
+import {
+  loginContextForApiPath,
+  loginPromptCopy,
+  loginRequiredNotice,
+} from '@/lib/auth/loginPrompt'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 import { SIGNUP_BONUS_CREDITS, SIGNUP_BONUS_VALID_DAYS } from '@/lib/config/signupBonus'
 import { tarotThemes } from '@/lib/tarot/tarot-spreads-data'
@@ -82,8 +86,32 @@ describe('loginPromptCopy', () => {
     }
   })
 
+  // FX-01: 비로그인으로 카드를 다 고른 뒤 — '고른 카드는 저장해 뒀어요' + 가입하면 리딩.
+  it('tarot_cards: cards saved, sign up free to see the reading, back to the same cards', () => {
+    const en = loginPromptCopy('tarot_cards', 'en')
+    expect(en.title).toBe('Your cards are saved')
+    expect(en.body).toBe(
+      `Sign up free to see your reading. New accounts get ${SIGNUP_BONUS_CREDITS} free credits (a 1–3 card reading uses ${CREDIT_COSTS.tarotReading.small}). We’ll bring you right back to your cards.`
+    )
+    expect(`${en.title} ${en.body} ${en.note}`).not.toMatch(/[\uac00-\ud7a3]/)
+    const ko = loginPromptCopy('tarot_cards', 'ko')
+    expect(ko.title).toBe('고른 카드는 저장해 뒀어요')
+    expect(ko.body).toContain(`${SIGNUP_BONUS_CREDITS} 크레딧`)
+    // 보너스는 새 계정 1회 — 기존 사용자에게 약속하지 않는다.
+    expect(en.body).toMatch(/New accounts get/)
+    expect(ko.body).toMatch(/새 계정엔/)
+  })
+
+  it('loginRequiredNotice follows the signup bonus constant (no hard-coded 5)', () => {
+    expect(loginRequiredNotice('en')).toBe(
+      `Please sign in to continue. New accounts get ${SIGNUP_BONUS_CREDITS} free credits.`
+    )
+    expect(loginRequiredNotice('ko')).toContain(`${SIGNUP_BONUS_CREDITS} 크레딧`)
+    expect(loginRequiredNotice('en')).not.toMatch(/[\uac00-\ud7a3]/)
+  })
+
   it('in-app browsers never promise the saved question (sign-in moves to another browser)', () => {
-    for (const ctx of ['counselor', 'compatibility', 'tarot'] as const) {
+    for (const ctx of ['counselor', 'compatibility', 'tarot', 'tarot_cards'] as const) {
       expect(loginPromptCopy(ctx, 'en', { inApp: true })).toEqual(loginPromptCopy('generic', 'en'))
       expect(loginPromptCopy(ctx, 'ko', { inApp: true })).toEqual(loginPromptCopy('generic', 'ko'))
     }

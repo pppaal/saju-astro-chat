@@ -57,6 +57,54 @@ test.describe('Main page — controls reachable on small phones', () => {
     expect(sendBox!.x + sendBox!.width).toBeLessThanOrEqual(viewport.width + 1)
   })
 
+  // A first-time visitor (cookie banner up) types a question and taps the send arrow.
+  // On touch screens the bottom cards step aside while the user types. They used to come
+  // back the moment the tap blurred the textarea (mousedown), land on top of the send
+  // button, and take the first tap's click (on Android the first tap did nothing).
+  test('one tap on send works while typing above the cookie banner', async ({ page }) => {
+    await page.addInitScript(() => {
+      try {
+        window.localStorage.setItem(
+          'destinypal:birthInfo:v1',
+          JSON.stringify({
+            birthDate: '1990-05-15',
+            birthTime: '14:30',
+            gender: 'female',
+            city: 'New York',
+            latitude: 40.7128,
+            longitude: -74.006,
+            timeZone: 'America/New_York',
+            savedAt: '2026-12-01T00:00:00.000Z',
+          })
+        )
+      } catch {
+        /* storage blocked — the test below then fails loudly on the URL */
+      }
+    })
+    await page.goto('/', { waitUntil: 'domcontentloaded' })
+
+    const banner = page.locator('[data-bottom-card="consent"]')
+    await expect(banner).toBeVisible()
+    const textarea = page.locator('[data-bottom-composer] textarea')
+    await textarea.tap()
+    await page.keyboard.type('Will I change jobs next year?')
+    // While typing on a touch screen the banner steps aside.
+    await expect(banner).toBeHidden()
+
+    // Android keyboard: the layout viewport shrinks to the space above it.
+    const viewport = page.viewportSize()!
+    await page.setViewportSize({
+      width: viewport.width,
+      height: Math.round(viewport.height * 0.55),
+    })
+
+    const send = page.getByRole('button', { name: /질문하기|counselor/i })
+    await expect(send).toBeInViewport()
+    const box = (await send.boundingBox())!
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+    await expect(page).toHaveURL(/destiny-counselor/)
+  })
+
   test('no horizontal overflow at iPhone SE width', async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' })
     const bodyWidth = await page.evaluate(() => document.body.scrollWidth)

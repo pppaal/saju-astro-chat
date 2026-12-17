@@ -30,7 +30,7 @@ Rules:
 - **One constant per cached computation.** A cache that bundles several engine results (the
   counselor context bakes saju, calendar, natal, transit and hellenistic facts) folds in
   `ENGINE_VERSION_TAG`, so a bump in any engine invalidates it too. The counselor key's own `vN`
-  (`COUNSELOR_CTX_FORMAT_VERSION`, `v21` today) only versions the context _format_ — see the table
+  (`COUNSELOR_CTX_FORMAT_VERSION`, `v22` today) only versions the context _format_ — see the table
   below.
 - **One bump per release.** Several unreleased engine changes can ride the same bump; the comment
   next to the constant records each one (see `CALENDAR_ENGINE_VERSION` v8).
@@ -59,6 +59,28 @@ one computed at cache time.
 | v17     | One clock: 'today' = the birth-tz civil date of the request `now` (the viewer's date is printed beside it when different; DAILY starts at the earlier of the two); DAILY 14 days; a month row equal to the next annual pillar points at the annual row; time-unknown `~Moon` range transit windows; Moon range majority-sign share. Compat Timing cache `COMPAT_TIMING_FORMAT_VERSION` v1→v2 for the same row changes.                       |
 | v19     | Live hotfix H4: the DAILY `(today)`/`(tomorrow)` tags, the period rows' `(began today)` and the transit Moon row's `(today)` follow the viewer's local date when it differs from the birth-tz date (the Moon row then shows its own date; the `viewer's today` tag is gone). Rows, dates and `# Today` are unchanged; byte-identical when the two dates agree.                                                                               |
 | v21     | Time-unknown flag line is source-aware: astrology-only says `ASC, MC and houses are masked; points marked ~ move over the birth day` (no hour pillar / iljin), saju-only drops `ASC, MC and houses`. Both-sources wording unchanged. `v20` skipped (see below).                                                                                                                                                                              |
+| v22     | V2 data: engine verdict tails `[supportive/mixed/pressing/steady: reasons]` on the year and month rows (a clash or break on the day pillar makes it pressing); a `saju year turns at Ipchun` line (not Lunar New Year); daeun turns dated from the unrounded start (`from around`); an astrology `today's sky` line; a late-December "this year" tail on `# Today`; no sample cycles in the LEGEND.                                          |
+
+`v22` also carries, in the same unreleased version (one bump per release), verdict tails on the
+DAILY rows (reasons on the viewer's today/tomorrow rows only) and a `## AT A GLANCE` block (runs of
+month verdicts, months by part of life, partner-sign months). After the third blind round it also
+carries: inclusive `A~B` ranges everywhere in that block, plus `year by year` and `hard stretches`
+lines and the current ten-year cycle among the partner signs; the decade's own verdict on the
+`daeun now` line; the birth season on the `day_master` line; every exact date and the leave-orb date
+on the `today's sky` line; a `heavy runs` block (Saturn to Pluto, conjunct/square/opposite a natal
+point within 3°, joined per body); and plain KO area words in the verdict tails. After the fourth
+blind round (still `v22`): the reasons on each `year by year` item (`nothing helps or pushes against
+it` when none), `pressing month`/`pressing year` tails on warm or mixed area items and partner signs,
+`no help A~B` spans on the love, work and home lines, the slow planets' heavy runs per part of life
+(`sky …`, both sources only), a `next 14 days` line (supportive and pressing days), the first exact
+date after each point in `heavy runs`, plain names for a planet opposite the ASC or MC
+(`partnership point`/`home point`), the heavy run's end on `today's sky`, and an `In plain words`
+day-turn line under the time-unknown flag. After the style-C fact checks (still `v22`): each point's
+peak date on the per-area sky items; then the aspect on every heavy-run and sky contact (`[square]
+Venus`, `on the partnership point`), `now` on the area items that hold the current month, an `act`
+part on the love, work and home lines (warm months that are not pressing and get no friction from
+the year, with the slow planets over them), the whole hard stretch on each month run inside one, and
+the month the next 14 days fall in on that line's head.
 
 The first deploy of a new `vN` is a one-time cold-cache spike (every stable entry rebuilds once).
 

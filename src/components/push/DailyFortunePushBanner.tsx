@@ -9,6 +9,7 @@ import {
   subscribeToDailyFortunePush,
   unsubscribeFromDailyFortunePush,
 } from '@/lib/push/subscribe'
+import { BOTTOM_TOAST_STYLE } from '@/components/ui/bottomToastStyle'
 
 /**
  * "매일 아침 오늘의 운세 알림 받기" 옵트인 배너 — 캘린더 페이지 하단.
@@ -89,7 +90,9 @@ export default function DailyFortunePushBanner({ locale }: { locale: 'ko' | 'en'
     <div
       role="dialog"
       aria-label={t('push.dailyFortuneAriaLabel', 'Daily fortune notifications')}
-      className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom)+0.375rem)] left-[max(0.75rem,env(safe-area-inset-left))] right-[max(0.75rem,env(safe-area-inset-right))] z-[var(--z-notification)] mx-auto max-w-sm rounded-xl border border-[#e7e5e4] bg-white p-2.5 shadow-[0_16px_36px_rgba(28,25,23,0.14)]"
+      className="fixed z-[var(--z-notification)] mx-auto max-w-sm rounded-xl border border-[#e7e5e4] bg-white p-2.5 shadow-[0_16px_36px_rgba(28,25,23,0.14)]"
+      // 폰에서 전역 [role='dialog'] 규칙이 화면 전체로 늘리지 않게 위치는 인라인으로.
+      style={BOTTOM_TOAST_STYLE}
     >
       <div className="flex items-start gap-2">
         <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[rgba(212,181,114,0.15)] text-base">

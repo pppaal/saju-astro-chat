@@ -8,7 +8,14 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { generateJsonLd, generateLocalizedMetadata, getServerLocale } from '@/components/seo/SEO'
-import { cardSlug, cardsOfSuit, SUIT_LABELS, SUIT_ORDER } from '@/lib/tarot/cardPages'
+import {
+  cardAltName,
+  cardDisplayName,
+  cardSlug,
+  cardsOfSuit,
+  SUIT_LABELS,
+  SUIT_ORDER,
+} from '@/lib/tarot/cardPages'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -134,29 +141,35 @@ export default async function TarotCardsIndexPage() {
                   gap: 10,
                 }}
               >
-                {cards.map((card) => (
-                  <li key={card.id}>
-                    <Link
-                      href={`/tarot/cards/${cardSlug(card.name)}`}
-                      style={{
-                        display: 'block',
-                        padding: '10px 14px',
-                        borderRadius: 10,
-                        background: 'rgba(255,255,255,0.65)',
-                        border: '1px solid rgba(169,131,59,0.18)',
-                        color: '#2a2722',
-                        textDecoration: 'none',
-                        fontSize: 14,
-                        lineHeight: 1.5,
-                      }}
-                    >
-                      <span style={{ fontWeight: 600 }}>{isKo ? card.nameKo : card.name}</span>
-                      <span style={{ color: '#8a8474', fontSize: 12, display: 'block' }}>
-                        {isKo ? card.name : card.nameKo}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
+                {cards.map((card) => {
+                  // 영어 페이지엔 한국어 이름을 부제로 띄우지 않는다(FX-12) — KO 일 때만 영어 원명.
+                  const altName = cardAltName(card, locale)
+                  return (
+                    <li key={card.id}>
+                      <Link
+                        href={`/tarot/cards/${cardSlug(card.name)}`}
+                        style={{
+                          display: 'block',
+                          padding: '10px 14px',
+                          borderRadius: 10,
+                          background: 'rgba(255,255,255,0.65)',
+                          border: '1px solid rgba(169,131,59,0.18)',
+                          color: '#2a2722',
+                          textDecoration: 'none',
+                          fontSize: 14,
+                          lineHeight: 1.5,
+                        }}
+                      >
+                        <span style={{ fontWeight: 600 }}>{cardDisplayName(card, locale)}</span>
+                        {altName && (
+                          <span style={{ color: '#8a8474', fontSize: 12, display: 'block' }}>
+                            {altName}
+                          </span>
+                        )}
+                      </Link>
+                    </li>
+                  )
+                })}
               </ul>
             </section>
           )

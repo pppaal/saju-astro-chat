@@ -554,6 +554,31 @@ describe('subjects are unchanged (pinned snapshot from the pre-change code)', ()
     'book the meeting or the date?': 'scheduling meetings & dates',
     'plan the week ahead?': 'planning the week ahead',
   }
+  // 띠운세 영어 본문 — 쉬운 말(현재, 사이트 점검 FX-09) → 예전 용어 문장. 각 관계의 첫 번째 문구만 바뀌었다.
+  const OLD_ZODIAC_COPY_EN: Array<[string, string]> = [
+    [
+      'Today’s energy clashes head-on with your sign.',
+      'Today’s day-energy clashes head-on with your sign (chung).',
+    ],
+    ['A day of friction with rules and red tape.', 'A day of xing (friction with rules).'],
+    ['A day of quiet undermining.', 'A day of hai (quiet undermining).'],
+    [
+      'A day when plans break easily. Schedules crack —',
+      'A day of pa (breakage). Schedules crack easily —',
+    ],
+    [
+      'Today’s energy is in natural harmony with your sign.',
+      'Today’s energy forms a six-harmony (yukhap) with your sign.',
+    ],
+    [
+      'Your sign and today’s energy pull in the same direction.',
+      'Your sign locks into a three-harmony (samhap) with today’s energy.',
+    ],
+    ['Today is your own animal’s day —', 'Today’s branch doubles your own (bogeum) —'],
+    ['Today’s element matches your sign’s —', 'Today’s element stands level with yours (bihwa) —'],
+  ]
+  const oldZodiacCopy = (k: string) =>
+    OLD_ZODIAC_COPY_EN.reduce((acc, [now, before]) => acc.replace(now, before), k)
   // holidayHash — 미국 공휴일 날짜만: 타로(무거운 카드 다시 뽑기)·띠운세(조심할 띠 없음)는
   // 공휴일에 의도적으로 바뀌므로(네 번째 의도된 변경, holidaySubjects.test) 나머지 4 카테고리만
   // 옛 코드에서 잰 해시와 비교한다.
@@ -614,6 +639,8 @@ describe('subjects are unchanged (pinned snapshot from the pre-change code)', ()
       // 다섯 번째(2026-12-16 검증 리뷰): 띠운세 날 이름을 한자 일진 대신 오행으로만
       // ('(乙未)' → '(Wood day)', 'Day pillar 乙未' → 'Today is a Wood day in Korean astrology').
       // 여섯 번째(검증 리뷰 3): 공휴일의 금(金)일 캘린더 타이밍에서 "끊어내기(cutting ties)"를 뺀다.
+      // 일곱 번째(사이트 점검 FX-09): 띠운세 영어 본문에서 로마자 용어((yukhap)·(hai) 등)를 뺀
+      // 쉬운 말 — 운세 페이지와 같은 문장이 소재 키워드로 간다(OLD_ZODIAC_COPY_EN 으로 되돌린다).
       // 이것들도 되돌리면 옛 스냅샷과 같아야 한다(다른 소재 드리프트 없음).
       const hanja = /\(([^)]+)\)$/.exec(subs[SOCIAL_CATEGORIES.indexOf('saju')].nameEn)![1]
       const undoEngineFacts = (sub: (typeof subs)[number], category: string) => {
@@ -624,7 +651,9 @@ describe('subjects are unchanged (pinned snapshot from the pre-change code)', ()
           return {
             ...rest,
             keywordsEn: sub.keywordsEn.map((k) =>
-              /^Today is an? \w+ day in Korean astrology$/.test(k) ? `Day pillar ${hanja}` : k
+              /^Today is an? \w+ day in Korean astrology$/.test(k)
+                ? `Day pillar ${hanja}`
+                : oldZodiacCopy(k)
             ),
           }
         }

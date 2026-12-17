@@ -16,10 +16,12 @@ import { enabledLocale } from '@/i18n/localeSwitch'
 export type CounselorLang = 'ko' | 'en'
 
 /**
- * 답변 언어 확정. 우선순위: body.lang(명시) → locale 쿠키 폴백 → ko.
- * realtime · warm 양쪽이 *반드시* 이 함수를 거쳐야 캐시 키가 일치한다.
+ * 사이트 로케일 기준 답변 언어. 우선순위: body.lang(명시) → locale 쿠키 폴백 → ko.
  * 결과는 로케일 스위치(enabledLocale)를 거친다 — 영어 전용(KO_ENABLED=false) 중엔 클라이언트가
  * lang 을 'ko' 로 보내도 'en'(EN 프롬프트 · EN 캐시 키).
+ * realtime 은 이 값을 chatReplyLang(마지막 메시지, 이 값)의 기본값으로 쓴다 — 한글 질문이면 'ko'.
+ * warm 은 메시지가 없어 이 값으로 워밍한다. 캐시 키에 lang 이 들어가므로(counselorContextCache)
+ * 둘이 다르면 워밍이 빗나갈 뿐 컨텍스트가 섞이지는 않는다.
  */
 export function resolveCounselorLang(
   body: { lang?: unknown } | null | undefined,
@@ -94,6 +96,8 @@ export function resolveCounselorSources(
  * 지시가 없어 직전 점성 답변의 recency 로 점성만 이어가는 버그가 있었다(ko/en 공통).
  * 둘 다 줄은 "한 이야기로" 엮으라고만 한다 — 예전의 "각각 최소 하나씩" 할당은 가장 가까운
  * 자리에서 매 턴 되풀이돼 답을 '사주 단락 + 점성 단락'으로 갈랐다(시스템 프롬프트의 F+ 말투와 같은 결).
+ * 한쪽만 줄엔 용어 목록(일간·오행·십성·행성·하우스…)을 싣지 않는다 — 매 턴 가장 가까운 자리에서
+ * 용어를 늘어놓으면 답이 그 낱말을 그대로 옮겼다(감사 Phase 0 #5).
  */
 export function buildScopeLine(sources: DestinySources, lang: CounselorLang): string {
   const both = sources.saju && sources.astro
@@ -104,12 +108,12 @@ export function buildScopeLine(sources: DestinySources, lang: CounselorLang): st
   }
   if (sources.astro) {
     return lang === 'en'
-      ? `[Scope for THIS answer] Astrology only. Even if Saju (day master, five elements, ten gods, daeun) appeared earlier in this chat, do NOT continue it — answer using astrology (planets, signs, houses, aspects, transits) only, and don't use Saju terms.\n\n`
-      : `[이번 답변 범위] 점성만 사용. 이전 대화에 사주(일간·오행·십성·대운)가 나왔더라도 지금은 이어가지 말고, 점성(행성·별자리·하우스·각·트랜짓)만으로 답해. 사주 용어를 꺼내지 마.\n\n`
+      ? `[Scope for THIS answer] Astrology only. Even if saju came up earlier in this chat, don't continue it; answer from the astrology data alone.\n\n`
+      : `[이번 답변 범위] 점성만 사용. 이전 대화에 사주가 나왔더라도 이어 가지 말고, 점성 자료만으로 답해.\n\n`
   }
   return lang === 'en'
-    ? `[Scope for THIS answer] Saju only. Even if astrology (planets, signs, houses) appeared earlier in this chat, do NOT continue it — answer using Saju (day master, five elements, ten gods, daeun, sewoon, iljin) only, and don't use astrology terms.\n\n`
-    : `[이번 답변 범위] 사주만 사용. 이전 대화에 점성(행성·별자리·하우스)이 나왔더라도 지금은 이어가지 말고, 사주(일간·오행·십성·대운·세운·일진)만으로 답해. 점성 용어를 꺼내지 마.\n\n`
+    ? `[Scope for THIS answer] Saju only. Even if astrology came up earlier in this chat, don't continue it; answer from the saju data alone.\n\n`
+    : `[이번 답변 범위] 사주만 사용. 이전 대화에 점성이 나왔더라도 이어 가지 말고, 사주 자료만으로 답해.\n\n`
 }
 
 /**

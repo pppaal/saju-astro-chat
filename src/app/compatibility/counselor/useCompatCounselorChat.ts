@@ -69,6 +69,12 @@ export interface UseCompatCounselorChatArgs {
   /** 페이지 마운트 라이프사이클 — 언마운트 후 setState/저장 bail-out 용. */
   mountedRef: React.MutableRefObject<boolean>
   setError: React.Dispatch<React.SetStateAction<string | null>>
+  /**
+   * 두 사람 정보가 아직 없을 때 보내려 한 경우 — 전송 대신 이 콜백으로 넘긴다(페이지가 질문을
+   * 기억하고 두 사람 입력 폼을 연 뒤, 입력이 끝나면 이어 보낸다). 홈 흐름과 같은 순서:
+   * 질문 → 정보 → (비로그인이면) '질문은 저장해 뒀어요 · 무료 가입'.
+   */
+  onNeedPair?: (text: string) => void
 }
 
 export function useCompatCounselorChat(
@@ -90,6 +96,7 @@ export function useCompatCounselorChat(
     isInitializing,
     mountedRef,
     setError,
+    onNeedPair,
   } = args
   const { showDepleted } = useCreditModal()
   const requireLogin = useRequireLogin()
@@ -113,6 +120,11 @@ export function useCompatCounselorChat(
     // 궁합 상담은 유료 서비스 — 비로그인이면 전송 대신 로그인 모달.
     // (게스트 무료 체험 제거: 로그인해야만 사용 가능.)
     beforeSend: (text) => {
+      // 두 사람 정보가 먼저 — 없으면 로그인보다 앞서 입력 폼을 연다(질문은 페이지가 기억).
+      if (persons.length < 2 && onNeedPair) {
+        onNeedPair(text)
+        return false
+      }
       // 두 사람이 다 있어야 아래에서 질문을 저장하므로, 그때만 '질문 저장됨' 맥락.
       if (!requireLogin(undefined, persons.length >= 2 ? 'compatibility' : 'generic')) {
         // 막힌 질문을 인물 스냅샷과 함께 draft 에 저장 → 로그인(풀 리로드) 후
@@ -267,6 +279,7 @@ export function useCompatCounselorChat(
           userText: turn.text,
           assistantContent: finalContent,
           lang,
+          earlierUserTexts: turn.earlierUserTexts,
         })
       )
 
@@ -360,7 +373,7 @@ export function useCompatCounselorChat(
     haltOnUnmount: true,
     resultEndpoint: (turnId) =>
       `/api/compatibility/counselor/result?turnId=${encodeURIComponent(turnId)}`,
-    applyRecovered: ({ userText, cleanContent, followUps }, recoverHelpers) => {
+    applyRecovered: ({ userText, cleanContent, followUps, earlierUserTexts }, recoverHelpers) => {
       if (!mountedRef.current) return false
       setMessages((prev) => {
         const updated = [...prev]
@@ -380,6 +393,7 @@ export function useCompatCounselorChat(
           userText,
           assistantContent: cleanContent,
           lang,
+          earlierUserTexts,
         })
       )
       // 복원 답안도 정상 경로와 동일하게 past-chats 사이드바에 저장. chatSessionId
