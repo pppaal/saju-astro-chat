@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { act, cleanup, render } from '@testing-library/react'
+import { act, cleanup, render, renderHook, waitFor } from '@testing-library/react'
 import { useRef } from 'react'
 import fs from 'fs'
 import path from 'path'
-import { useBottomOverlay } from '@/hooks/useBottomOverlay'
+import { useBottomOverlay, useBottomOverlaySeen } from '@/hooks/useBottomOverlay'
 
 // 화면 아래 안내(쿠키 배너 · 앱 설치 안내)가 떠 있는 동안 <html> 에 높이를 알려,
 // 홈 입력창이 그 위로 겹쳐 쌓이지 않고 비켜 서게 한다.
@@ -121,6 +121,55 @@ describe('useBottomOverlay', () => {
     expect(height()).toBe('80px')
     a.unmount()
     expect(flag()).toBeNull()
+  })
+})
+
+// 데스크톱 한 화면 홈은 배너가 떠 있는 동안 줄인 히어로를 답한 뒤에도 그 화면에선 그대로 둔다 —
+// 답하는 순간 히어로가 다시 펴지며 'Explore readings' 까지 밀리지 않게(main-page.module.css).
+describe('useBottomOverlaySeen', () => {
+  afterEach(() => {
+    root().removeAttribute('data-bottom-overlay')
+  })
+
+  it('is false until a bottom card shows, then stays true after it closes', async () => {
+    const { result } = renderHook(() => useBottomOverlaySeen())
+    expect(result.current).toBe(false)
+    const banner = render(<Overlay visible height={119} bottom={20} />)
+    await waitFor(() => expect(result.current).toBe(true))
+    banner.unmount()
+    expect(flag()).toBeNull()
+    await new Promise((r) => setTimeout(r, 0))
+    expect(result.current).toBe(true)
+  })
+
+  it('is true right away when the card is already up on mount (client navigation back home)', async () => {
+    const banner = render(<Overlay visible height={119} bottom={20} />)
+    const { result } = renderHook(() => useBottomOverlaySeen())
+    await waitFor(() => expect(result.current).toBe(true))
+    banner.unmount()
+  })
+
+  it('starts over on the next mount — a home opened after the answer keeps its full hero', async () => {
+    const banner = render(<Overlay visible height={119} bottom={20} />)
+    const first = renderHook(() => useBottomOverlaySeen())
+    await waitFor(() => expect(first.result.current).toBe(true))
+    banner.unmount()
+    first.unmount()
+    const next = renderHook(() => useBottomOverlaySeen())
+    await new Promise((r) => setTimeout(r, 0))
+    expect(next.result.current).toBe(false)
+  })
+
+  it('ignores other attribute changes on <html>', async () => {
+    const { result } = renderHook(() => useBottomOverlaySeen())
+    act(() => {
+      root().setAttribute('data-composer-typing', '')
+      root().style.setProperty('--bottom-overlay-reserve', '120px')
+    })
+    await new Promise((r) => setTimeout(r, 0))
+    expect(result.current).toBe(false)
+    root().removeAttribute('data-composer-typing')
+    root().style.removeProperty('--bottom-overlay-reserve')
   })
 })
 

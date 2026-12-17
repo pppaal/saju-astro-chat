@@ -11,7 +11,8 @@
  *    궁합 상담사의 두 사람 정보 창, 메뉴 서랍 등 어떤 대화창이든. 닫힌 채 DOM 에 남는 대화창
  *    (hidden)은 셈하지 않는다.
  *  - 데스크톱 한 화면 홈도 배너가 떠 있는 동안 입력창이 그 위에 서고, 낮은 화면은 히어로를 더
- *    줄인다.
+ *    줄인다. 배너에 답한 뒤에도 그 화면에선 줄인 히어로 그대로라(.homeBodyBannerSeen) 입력창만
+ *    배너가 비운 자리로 내려간다.
  *  - 키가 낮은 폰 홈은 히어로를 줄여 두 버튼이 sticky 입력창 밑에 깔리지 않는다.
  */
 import fs from 'node:fs'
@@ -24,6 +25,8 @@ const read = (p: string) => fs.readFileSync(path.resolve(process.cwd(), p), 'utf
 interface FlatRule {
   /** 공백을 모두 뺀 선택자. */
   selector: string
+  /** 쉼표로 나뉜 선택자 하나하나(앞뒤 공백 정리, 안쪽 공백은 하나로). */
+  selectors: string[]
   /** 감싼 @media 조건(바깥부터, 공백 정리). 맨 바깥 규칙이면 빈 배열. */
   media: string[]
   decls: Record<string, string>
@@ -44,7 +47,12 @@ function rulesOf(file: string): FlatRule[] {
     rule.walkDecls((d) => {
       decls[d.prop] = d.value.replace(/\s+/g, ' ').trim()
     })
-    out.push({ selector: squash(rule.selector), media, decls })
+    out.push({
+      selector: squash(rule.selector),
+      selectors: rule.selectors.map((sel) => sel.replace(/\s+/g, ' ').trim()),
+      media,
+      decls,
+    })
   })
   return out
 }
@@ -157,6 +165,18 @@ describe('home stands above the cookie banner on desktop too', () => {
     r.media.some((m) => /min-width:\s*768px/.test(m) && /pointer:\s*fine/.test(m))
   const maxHeight = (r: FlatRule) =>
     Math.min(...r.media.map((m) => Number(m.match(/max-height:\s*(\d+)px/)?.[1] ?? Infinity)))
+  const ON_BANNER = ':global(html[data-bottom-overlay])'
+  const SEEN = '.homeBodyBannerSeen'
+  /** 히어로를 줄이는 데스크톱 단계 — 한 화면 홈(621px 이상)에서 배너 또는 "배너를 봤음" 에 걸린 규칙. */
+  const heroSteps = HOME_CSS.filter(
+    (r) =>
+      desktop(r) &&
+      r.media.some((m) => /min-height:\s*621px/.test(m)) &&
+      !r.media.some((m) => /prefers-reduced-motion/.test(m))
+  )
+  /** `part`(예: '.homeOrnament')로 끝나는 선택자를 가진 단계 규칙. */
+  const stepFor = (rules: FlatRule[], part: string) =>
+    rules.find((r) => r.selectors.some((sel) => sel.endsWith(part)))
 
   it('pads the one-screen home body by the overlay height outside any media query', () => {
     const rule = topLevel(HOME_CSS, ':global(html[data-bottom-overlay]) .homeBody')[0]
@@ -166,31 +186,69 @@ describe('home stands above the cookie banner on desktop too', () => {
   it('tightens the hero further on short desktops (up to 760px) while the banner is up', () => {
     // 1366×657(1366×768 노트북의 크롬 창) · 1280×640 에서 'Explore readings' 가 입력창 밑에
     // 깔렸다. 낮은 데스크톱 단계는 760px 까지 걸리고, 로고를 더 줄이고 입력창 안쪽 위아래
-    // 여백을 뺀다 — 배너가 떠 있는 동안만.
-    const short = HOME_CSS.filter(
+    // 여백을 뺀다 — 배너가 떠 있는 동안(과 그 뒤 같은 화면).
+    const short = heroSteps.filter(
       (r) =>
-        desktop(r) &&
         maxHeight(r) >= 720 &&
         maxHeight(r) !== Infinity &&
         r.selector.includes('html[data-bottom-overlay]')
     )
-    const ornament = short.find((r) => r.selector.endsWith('.homeOrnament'))
+    const ornament = stepFor(short, '.homeOrnament')
     expect(parseFloat(ornament?.decls.height ?? '')).toBeLessThanOrEqual(45)
-    const inner = short.find((r) => r.selector.endsWith('.homeChatBarInner'))
+    const inner = stepFor(short, '.homeChatBarInner')
     expect(inner?.decls['padding-top']).toBe('0')
     expect(inner?.decls['padding-bottom']).toBe('0')
-    const body = short.find((r) => r.selector.endsWith('.homeBody'))
+    const body = stepFor(short, '.homeBody')
     expect(parseFloat(body?.decls['padding-top'] ?? '')).toBeLessThan(1)
   })
 
-  it('never changes the desktop home while no banner is up', () => {
-    // 배너 때문에 히어로를 줄이는 데스크톱 단계의 규칙은 모두 data-bottom-overlay 아래에서만
-    // 건다 — 배너에 답한 뒤(또는 재방문) 데스크톱 홈은 원래 모습 그대로.
-    const bannerSteps = HOME_CSS.filter(
-      (r) => desktop(r) && r.media.some((m) => /min-height:\s*621px/.test(m))
+  it('never changes the desktop home on a visit where no banner has shown', () => {
+    // 히어로를 줄이는 데스크톱 단계의 선택자는 모두 배너(data-bottom-overlay)나 "이 화면에서 배너를
+    // 봤음"(.homeBodyBannerSeen) 아래에서만 건다 — 재방문(배너 없음) 데스크톱 홈은 원래 모습 그대로.
+    expect(heroSteps.length).toBeGreaterThan(0)
+    for (const r of heroSteps) {
+      for (const sel of r.selectors) {
+        expect(sel.startsWith(ON_BANNER) || sel.includes(SEEN), sel).toBe(true)
+      }
+    }
+  })
+
+  it('keeps the tightened hero after the banner is answered, so only the composer moves', () => {
+    // 배너에 답하는 순간 히어로가 다시 펴지면 1280×800 에서 'Explore readings' 가 y323→410,
+    // 입력창이 y488→627 로 한꺼번에 밀렸다. 배너에 거는 선택자마다 같은 규칙 안에 "봤음" 짝이 있어야
+    // 답한 뒤에도 같은 값이 남는다(높이 · 여백 · 간격 하나라도 빠지면 그만큼 다시 밀린다).
+    const onBanner = heroSteps.filter((r) => r.selectors.some((sel) => sel.startsWith(ON_BANNER)))
+    expect(onBanner.length).toBeGreaterThanOrEqual(7)
+    for (const r of onBanner) {
+      for (const sel of r.selectors.filter((x) => x.startsWith(ON_BANNER))) {
+        const target = sel.slice(ON_BANNER.length).trim()
+        const twin = target === '.homeBody' ? `.homeBody${SEEN}` : `${SEEN} ${target}`
+        expect(r.selectors, `${r.media.join(' / ')} ${target}`).toContain(twin)
+      }
+    }
+    // 클래스는 홈이 "이 화면에서 하단 안내가 한 번이라도 떴는지"로 단다.
+    const page = read('src/app/(main)/MainPageClient.tsx')
+    expect(page).toContain('useBottomOverlaySeen()')
+    expect(page).toMatch(/styles\.homeBody\}[^`]*\?\s*styles\.homeBodyBannerSeen/)
+  })
+
+  it('slides the composer down into the place the banner leaves, and lifts it at once', () => {
+    const motion = HOME_CSS.filter(
+      (r) => desktop(r) && r.media.some((m) => /prefers-reduced-motion:\s*no-preference/.test(m))
     )
-    expect(bannerSteps.length).toBeGreaterThan(0)
-    for (const r of bannerSteps) expect(r.selector).toContain('html[data-bottom-overlay]')
+    const settle = motion.find((r) => r.selector === '.homeBody')
+    expect(settle?.decls.transition).toMatch(/^padding-bottom\s/)
+    // 전환은 바뀐 뒤 스타일을 따른다 — 배너가 뜰 때(속성이 붙은 쪽)는 전환 없음.
+    const lift = motion.find((r) => r.selector === squash(`${ON_BANNER} .homeBody`))
+    expect(lift?.decls.transition).toBe('none')
+    // 움직임 줄이기를 켠 사람에게는 어디서도 전환을 걸지 않는다.
+    const anyMotion = HOME_CSS.filter(
+      (r) =>
+        r.selector.includes('.homeBody') &&
+        /padding-bottom/.test(r.decls.transition ?? '') &&
+        !r.media.some((m) => /prefers-reduced-motion:\s*no-preference/.test(m))
+    )
+    expect(anyMotion).toEqual([])
   })
 })
 

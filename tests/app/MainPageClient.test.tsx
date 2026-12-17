@@ -6,7 +6,7 @@ vi.mock('@/i18n/localeSwitch', async (importOriginal) => {
   const m = await importOriginal<typeof import('@/i18n/localeSwitch')>()
   return { ...m, ...m.createLocalePolicy(true) }
 })
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
 
 // --- Mocks -----------------------------------------------------------------
 
@@ -185,6 +185,26 @@ describe('MainPageClient', () => {
     // Guest, no birth → cosmic (not light) surface and CTA prompt visible.
     expect(screen.getByText(/Start by entering your birth details/i)).toBeInTheDocument()
     expect(screen.getByTestId('home-chat-input')).toHaveAttribute('data-light', 'false')
+  })
+
+  // 데스크톱 한 화면 홈: 배너가 떠 있는 동안 줄인 히어로를 답한 뒤에도 그 화면에선 그대로 둔다
+  // (.homeBodyBannerSeen) — 답하는 순간 히어로가 다시 펴지며 'Explore readings' 가 밀리지 않게.
+  it('keeps the banner-time hero after the bottom card closes, until the page is left', async () => {
+    const html = document.documentElement
+    const { container, unmount } = renderPage()
+    const body = () => container.querySelector('.homeBody')
+    expect(body()).not.toBeNull()
+    expect(body()!.className).not.toContain('homeBodyBannerSeen')
+    act(() => html.setAttribute('data-bottom-overlay', 'open'))
+    await waitFor(() => expect(body()!.className).toContain('homeBodyBannerSeen'))
+    act(() => html.removeAttribute('data-bottom-overlay'))
+    await new Promise((r) => setTimeout(r, 0))
+    expect(body()!.className).toContain('homeBodyBannerSeen')
+    unmount()
+    // 다음에 연 홈(배너 없음)은 원래 히어로.
+    const next = renderPage()
+    await new Promise((r) => setTimeout(r, 0))
+    expect(next.container.querySelector('.homeBody')!.className).not.toContain('homeBodyBannerSeen')
   })
 
   it('renders Korean copy when locale is ko', () => {

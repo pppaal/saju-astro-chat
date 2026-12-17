@@ -27,6 +27,7 @@ import { parseHourMinute } from '@/lib/saju/timeParse'
 import { isBirthTimeUnknown } from '@/lib/saju/birthTimeAnchor'
 import HexDPLogo from '@/components/branding/HexDPLogo'
 import { AppHeader, AppHeaderIconButton } from '@/components/ui/AppHeader'
+import { useBottomOverlaySeen } from '@/hooks/useBottomOverlay'
 
 type Locale = 'en' | 'ko'
 
@@ -339,6 +340,12 @@ export default function MainPageClient({ initialLocale }: MainPageClientProps) {
   // (Earlier session-only logic was buggy on logout — see history.)
   const isPremiumWhite = isAuthed || !!birthInfo
 
+  // 데스크톱 한 화면 홈: 하단 안내(첫 방문 쿠키 배너)가 이 화면에서 한 번이라도 떴으면, 배너가
+  // 떠 있는 동안 줄여 둔 히어로를 답한 뒤에도 그대로 둔다 — 답하는 순간 히어로가 다시 펴지며
+  // 'Explore readings' 까지 밀리지 않고, 입력창만 배너가 비운 자리로 내려간다(main-page.module.css
+  // .homeBodyBannerSeen). 폰 · 태블릿(스크롤 홈)은 이 클래스로 바뀌는 게 없다.
+  const bottomOverlaySeen = useBottomOverlaySeen()
+
   return (
     <motion.main
       className={`${styles.container} ${styles.homeContainer} ${
@@ -408,7 +415,7 @@ export default function MainPageClient({ initialLocale }: MainPageClientProps) {
         viewTransitionName="app-topbar"
       />
 
-      <div className={styles.homeBody}>
+      <div className={`${styles.homeBody} ${bottomOverlaySeen ? styles.homeBodyBannerSeen : ''}`}>
         <section className={styles.homeHero} aria-labelledby="home-headline">
           <div className={styles.homeOrnament} aria-hidden="true">
             <HexDPLogo size={72} />

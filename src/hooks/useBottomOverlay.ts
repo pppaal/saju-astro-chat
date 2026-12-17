@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, type RefObject } from 'react'
+import { useEffect, useState, type RefObject } from 'react'
 
 /**
  * 화면 아래에 떠 있는 안내(쿠키 배너 · 앱 설치 안내 등)가 차지하는 높이를 <html> 에 알린다.
@@ -67,4 +67,34 @@ export function useBottomOverlay(ref: RefObject<HTMLElement | null>, visible: bo
       publish()
     }
   }, [ref, visible])
+}
+
+/**
+ * 이 화면이 마운트된 뒤 하단 안내가 한 번이라도 떴는지(`data-bottom-overlay`). 안내가 닫혀도 true 로
+ * 남고, 화면이 언마운트되면 다음 마운트는 다시 false 부터 센다.
+ *
+ * 데스크톱 한 화면 홈은 배너가 떠 있는 동안 히어로를 줄여 서비스 목록 칸을 지킨다. 그 줄임을 배너에만
+ * 묶으면 배너에 답하는 순간 히어로가 다시 펴져 'Explore readings' 와 입력창이 한꺼번에 밀렸다
+ * (1280×800: 버튼 y323→410, 입력창 y488→627). 이 값으로 줄인 히어로를 그 화면이 떠 있는 동안
+ * 그대로 두면, 답한 뒤엔 입력창만 배너가 비운 자리로 내려간다(main-page.module.css).
+ */
+export function useBottomOverlaySeen(): boolean {
+  const [seen, setSeen] = useState(false)
+  useEffect(() => {
+    if (typeof document === 'undefined') return
+    const root = document.documentElement
+    if (root.hasAttribute('data-bottom-overlay')) {
+      setSeen(true)
+      return
+    }
+    if (typeof MutationObserver === 'undefined') return
+    const mo = new MutationObserver(() => {
+      if (!root.hasAttribute('data-bottom-overlay')) return
+      setSeen(true)
+      mo.disconnect()
+    })
+    mo.observe(root, { attributes: true, attributeFilter: ['data-bottom-overlay'] })
+    return () => mo.disconnect()
+  }, [])
+  return seen
 }

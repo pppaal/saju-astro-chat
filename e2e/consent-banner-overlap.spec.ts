@@ -202,6 +202,48 @@ for (const viewport of DESKTOPS) {
       await expectBannerWorks(page)
     })
 
+    // 배너에 답하는 순간 히어로가 다시 펴지면 1280×800 에서 'Explore readings' 가 87px(y323→410)
+    // 밀리며 입력창과 함께 화면이 한꺼번에 움직였다. 이제 그 화면에선 줄인 히어로 그대로라 두 버튼은
+    // 제자리, 입력창만 배너가 비운 자리(화면 바닥)로 내려가고 늘어난 칸은 서비스 목록이 쓴다.
+    test('home: answering the banner moves only the composer, never the hero buttons', async ({
+      page,
+    }) => {
+      await page.goto('/', { waitUntil: 'domcontentloaded' })
+      await expect(page.locator(BANNER)).toBeVisible()
+      await expectTappable(page, 'button[class*="homeServiceMore"]')
+      const top = (sel: string) =>
+        page.evaluate((s) => {
+          const b = document.querySelector(s)?.getBoundingClientRect()
+          return b ? Math.round(b.top) : -9999
+        }, sel)
+      const listHeight = () =>
+        page.evaluate(() => {
+          const ul = document.querySelector('ul[class*="homeServiceDropList"]')
+          return ul ? Math.round(ul.getBoundingClientRect().height) : 0
+        })
+      const ctaBefore = await top('button[class*="homeBirthCta"]')
+      const exploreBefore = await top('button[class*="homeServiceMore"]')
+      const composerBefore = await top('[data-bottom-composer]')
+      const listBefore = await listHeight()
+      await page.locator(`${BANNER} button`).first().click()
+      await expect(page.locator(BANNER)).toHaveCount(0)
+      // 입력창은 화면 바닥으로(0.24초 전환).
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const b = document.querySelector('[data-bottom-composer]')!.getBoundingClientRect()
+            return Math.round(innerHeight - b.bottom)
+          })
+        )
+        .toBeLessThan(24)
+      expect(await top('[data-bottom-composer]')).toBeGreaterThan(composerBefore + 100)
+      expect(await top('button[class*="homeBirthCta"]')).toBe(ctaBefore)
+      expect(await top('button[class*="homeServiceMore"]')).toBe(exploreBefore)
+      expect(await listHeight()).toBeGreaterThan(listBefore + 100)
+      await expectTappable(page, 'textarea')
+      await expectTappable(page, SEND)
+    })
+
     if (viewport.height === 800) {
       test('/destiny-counselor: the whole composer sits above the banner', async ({ page }) => {
         await page.goto('/destiny-counselor', { waitUntil: 'domcontentloaded' })
