@@ -9,13 +9,29 @@ test.describe('Offline & PWA Features', () => {
       const bodyText = await page.locator('body').textContent()
       expect(bodyText!.length).toBeGreaterThan(50)
 
-      // Offline page should have offline-related content
-      const hasOfflineContent =
-        bodyText!.includes('오프라인') ||
-        bodyText!.includes('Offline') ||
-        bodyText!.includes('연결') ||
-        bodyText!.includes('네트워크')
-      expect(hasOfflineContent).toBe(true)
+      // Offline page should have offline-related content — English while the site is EN-only
+      // (KO_ENABLED=false): no Hangul at all (FX-10).
+      expect(bodyText!).toMatch(/offline/i)
+      expect(bodyText!).not.toMatch(/[\uac00-\ud7a3]/)
+      await expect(page).toHaveTitle(/Offline/)
+    })
+
+    test('retry checks the connection and the page reloads when it is back', async ({
+      page,
+      context,
+    }) => {
+      await page.goto('/offline', { waitUntil: 'domcontentloaded' })
+      const retry = page.getByRole('button', { name: 'Try again' })
+      await expect(retry).toBeVisible()
+
+      // Still offline: retry must say so instead of silently doing nothing.
+      await context.setOffline(true)
+      await retry.click()
+      await expect(page.getByRole('status')).toContainText(/still offline/i)
+
+      // Back online: the page reloads by itself (opened directly at /offline -> home).
+      await context.setOffline(false)
+      await page.waitForURL((url) => url.pathname === '/', { timeout: 20000 })
     })
 
     test('should have action button or link', async ({ page }) => {
