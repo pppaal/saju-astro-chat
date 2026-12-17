@@ -43,8 +43,9 @@ export type YearTeaserLoad =
   /** 출생 입력은 있는데 보는 사람 tz 를 아직 모른다 — 기기 tz 를 붙여 다시 연다. */
   | { kind: 'need-tz'; lang: Lang }
   | { kind: 'rate-limited'; lang: Lang }
-  /** 엔진 계산 실패 — 지어낸 미리보기 대신 정직한 안내. */
-  | { kind: 'error'; lang: Lang }
+  /** 엔진 계산 실패 — 지어낸 미리보기 대신 정직한 안내(다시 시도 · 생년 정보 고치기). signedIn 은
+   *  저장된 본명으로 계산했을 때만 true(쿼리 입력이면 모른다 — 폼이 알아서 확인한다). */
+  | { kind: 'error'; lang: Lang; signedIn?: boolean }
   | {
       kind: 'ok'
       lang: Lang
@@ -88,6 +89,7 @@ export async function loadYearTeaser(sp: SP, now: Date = new Date()): Promise<Ye
   const lang = await detectServerLocale()
 
   let birth: BirthInput | null = null
+  let fromSession = false
   const override = parseBirthOverride(sp)
   if (override) {
     const ip = getClientIp(await headers())
@@ -108,6 +110,7 @@ export async function loadYearTeaser(sp: SP, now: Date = new Date()): Promise<Ye
     if (session.kind === 'anonymous') return { kind: 'gate', lang, signedIn: false }
     if (session.kind === 'no-birth') return { kind: 'gate', lang, signedIn: true }
     birth = session.birth
+    fromSession = true
   }
 
   // ?vtz 가 아예 없으면 기기 tz 를 받아 온다. 값이 있는데 모르는 tz 면 출생 tz 로(다시 묻지 않는다).
@@ -124,8 +127,9 @@ export async function loadYearTeaser(sp: SP, now: Date = new Date()): Promise<Ye
       targetYear: YEAR_REPORT_TARGET_YEAR,
     })
     if (facts.degraded) {
-      logger.warn('[year-teaser] astro facts unavailable — preview not shown')
-      return { kind: 'error', lang }
+      // 방문자에겐 실패 화면이 보이므로 오류로 남긴다(예전엔 warn 이라 모니터링에 안 잡혔다).
+      logger.error('[year-teaser] astro facts unavailable — preview not shown')
+      return { kind: 'error', lang, ...(fromSession ? { signedIn: true } : {}) }
     }
     const cross = buildCrossTimeline(facts)
     const calendar = buildYearCalendar(cross, facts, cross.datesTz, now)
@@ -142,10 +146,10 @@ export async function loadYearTeaser(sp: SP, now: Date = new Date()): Promise<Ye
     }
   } catch (err) {
     // 출생 값은 남기지 않는다 — 오류 메시지만.
-    logger.warn('[year-teaser] engine failed', {
+    logger.error('[year-teaser] engine failed', {
       err: err instanceof Error ? err.message : String(err),
     })
-    return { kind: 'error', lang }
+    return { kind: 'error', lang, ...(fromSession ? { signedIn: true } : {}) }
   }
 }
 
