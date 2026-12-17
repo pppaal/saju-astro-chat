@@ -19,7 +19,11 @@ import { useSession } from 'next-auth/react'
 import Link from 'next/link'
 import { Heart, Loader2, Sparkles, Download, ChevronDown } from 'lucide-react'
 import { useI18n } from '@/i18n/I18nProvider'
-import { BirthInfoFields, type BirthFieldsPatch } from '@/components/birth/BirthInfoFields'
+import {
+  BirthInfoFields,
+  type BirthFieldsClasses,
+  type BirthFieldsPatch,
+} from '@/components/birth/BirthInfoFields'
 import { getStoredBirthInfo, normGender, timeToState } from '@/app/(main)/birthInfoStorage'
 import { resolveBirthTimeAnchor } from '@/lib/saju/birthTimeAnchor'
 import { ScoreBreakdown } from '@/components/report/atoms/ScoreBreakdown'
@@ -60,7 +64,8 @@ const birthTzOf = (p: {
   )
 
 // BirthInfoFields 에 넘기는 라이트(종이) 테마 클래스 — 흰 입력 박스 + 골드 포커스.
-const lightFieldClasses = {
+// Required<> — 키 하나라도 빠지면 타입 오류(특히 hint: 빠지면 고른 출생지 줄이 크림 카드 위 흰 글씨).
+const lightFieldClasses: Required<BirthFieldsClasses> = {
   field: 'flex flex-col gap-1.5',
   label: 'text-[12.5px] font-semibold tracking-[0.02em] text-[#6c665b]',
   input:
@@ -72,6 +77,8 @@ const lightFieldClasses = {
     'absolute left-0 right-0 top-[calc(100%+4px)] z-20 max-h-56 overflow-auto rounded-xl border border-[#e2dccf] bg-white p-1 shadow-[0_16px_40px_rgba(60,48,40,0.18)]',
   suggestionItem:
     'block w-full rounded-lg px-2.5 py-2 text-left text-[13px] text-[#211f1b] transition hover:bg-[rgba(169,131,59,0.12)]',
+  // 고른 출생지 한 줄(점검 FX-05) — 크림 카드(#fcfbf7) 위 먹색, 대비 약 10:1.
+  hint: 'text-[#44403c]',
 }
 
 interface Person {

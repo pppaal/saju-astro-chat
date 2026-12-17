@@ -294,6 +294,8 @@ const lightFieldClasses: Required<BirthFieldsClasses> = {
     'absolute left-0 right-0 top-[calc(100%+4px)] z-20 max-h-56 overflow-auto rounded-xl border border-[#e7e5e4] bg-white p-1 shadow-[0_16px_40px_rgba(28,25,23,0.12)]',
   suggestionItem:
     'block w-full rounded-lg px-2.5 py-2 text-left text-[13px] text-[#44403c] transition hover:bg-[#f5f4f1]',
+  // 고른 출생지 한 줄 — 흰 카드 위 먹색.
+  hint: 'text-[#44403c]',
 }
 
 function Field({

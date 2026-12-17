@@ -38,6 +38,8 @@ interface BirthInfoModalProps {
   // API(/api/me/profile·/api/me/circle)를 부르지 않는다 — 매번 401 콘솔 오류
   // 4~5개가 찍히던 문제(감사 ui-run-21). 생략하면 모름 → 기존처럼 부른다.
   signedIn?: boolean
+  // 폼 위 안내 한 줄 — 예: 저장된 정보로 화면을 만들지 못해 자동 이동 대신 폼을 보여 줄 때(BirthGate).
+  notice?: string
 }
 
 interface LoadOption {
@@ -69,6 +71,7 @@ export default function BirthInfoModal({
   submitLabel,
   startBlank = false,
   signedIn,
+  notice,
 }: BirthInfoModalProps) {
   const isKo = locale === 'ko'
   const accountApis = signedIn !== false
@@ -407,6 +410,11 @@ export default function BirthInfoModal({
             ? '한 번 입력하면 모든 서비스에서 자동으로 사용돼요. 시간을 모르면 정오(12시) 기준으로 계산해요.'
             : "Saved once, reused across every service. If you don't know the time, we read the chart at noon."}
         </p>
+        {notice && (
+          <p role="status" className={styles.modalNotice}>
+            {notice}
+          </p>
+        )}
 
         {options.length > 0 && (
           <div style={{ position: 'relative' }}>
@@ -480,6 +488,8 @@ export default function BirthInfoModal({
             // 1.05:1 로 안 보였다(감사 ui-run-12). 프로필·궁합 모달과 같은 먹색.
             checkboxLabel:
               'mt-1.5 flex cursor-pointer items-center gap-1.5 text-[12px] text-[#57534e]',
+            // 고른 출생지 한 줄 — 흰 모달 카드 위 먹색(기본값은 다크 카드용 연한 글씨).
+            hint: 'text-[#44403c]',
           }}
         />
 
