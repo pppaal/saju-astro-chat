@@ -332,6 +332,18 @@ export const REEL_SECONDS_MAX = 12
 
 const INCOMPLETE_END_RE = /(…|\.\.\.|[,;:—–-])\s*$/
 
+/**
+ * ALL CAPS(대소문자 있는 글자 4개 이상 중 70% 이상이 대문자) — 프롬프트가 금지한다("Sentence case, no ALL
+ * CAPS"). 대문자는 넓어 카드가 글자를 줄이다 못해 낱말 경계에서 자르고, 잘린 문장은 원문과 다른 글이다
+ * ("THE BONUS IS YOURS TO EARN" → "THE BONUS IS YOURS…"). 캐러셀 제목·커버·릴스 비트는 거절 = 다음 후보.
+ */
+export function allCaps(s: string): boolean {
+  const cased = s.match(/[\p{Lu}\p{Ll}]/gu) ?? []
+  if (cased.length < 4) return false
+  const upper = cased.filter((c) => c !== c.toLowerCase()).length
+  return upper / cased.length >= 0.7
+}
+
 function codepoints(s: string): number {
   return Array.from(s).length
 }
@@ -380,7 +392,7 @@ function listOf(raw: unknown, key: string): unknown[] | null {
 
 /**
  * Claude 캐러셀 JSON → 슬라이드(코드 CTA 포함 5~7장) 또는 null.
- * 커버 1장(제목 ≤ 60, 끝이 잘린 문장 X) + 디테일 3~5장(제목 ≤ 70, 본문 1~180) —
+ * 커버 1장(제목 ≤ 60, 끝이 잘린 문장 X) + 디테일 3~5장(제목 ≤ 70, 본문 1~180), 제목은 ALL CAPS X —
  * 디테일마다 소재 디테일 토큰 ≥ 1 그대로 포함. URL·도메인·핸들·해시태그·이모지·
  * 한글·브랜드/인물·금지어(드래프트와 같은 목록) 하나라도 있으면 전체 거절.
  * Claude 가 CTA 장을 써 와도 버리고 고정 CTA 를 코드가 붙인다.
@@ -405,13 +417,13 @@ export function validateSlides(
   const [cover, ...details] = items
   if (cover.kind !== 'cover' && cover.kind !== '') return null
   if (!cover.heading || codepoints(cover.heading) > SLIDE_COVER_MAX) return null
-  if (INCOMPLETE_END_RE.test(cover.heading)) return null
+  if (INCOMPLETE_END_RE.test(cover.heading) || allCaps(cover.heading)) return null
   if (codepoints(cover.body) > SLIDE_BODY_MAX) return null
 
   const tokens = visualDetailTokens(subjectDetails)
   for (const d of details) {
     if (d.kind !== 'detail' && d.kind !== '') return null
-    if (!d.heading || codepoints(d.heading) > SLIDE_HEADING_MAX) return null
+    if (!d.heading || codepoints(d.heading) > SLIDE_HEADING_MAX || allCaps(d.heading)) return null
     if (!d.body || codepoints(d.body) > SLIDE_BODY_MAX) return null
     if (tokens.length > 0 && !mentionsAnyToken(`${d.heading} ${d.body}`, tokens)) return null
   }
@@ -459,7 +471,7 @@ function fitBeatSeconds(secs: number[]): number[] | null {
 }
 
 /**
- * Claude 릴스 JSON → 비트 4~6개 또는 null. 비트 = 8단어·60자 이하 한 줄 +
+ * 모델이 쓴 릴스 JSON → 비트 4~6개 또는 null. 비트 = 8단어·60자 이하 한 줄(ALL CAPS X) +
  * seconds(1.2~3.0). 합이 8~12초 밖이면 비례 조정, 조정해도 범위 밖이면 거절.
  * 문구 규칙은 슬라이드와 같다(URL·핸들·해시태그·이모지·한글·브랜드·금지어).
  */
@@ -473,7 +485,7 @@ export function validateBeats(raw: unknown, opts: VisualTextOpts = {}): SocialRe
     const o = it as Record<string, unknown>
     const text = cleanLine(o.text)
     if (!text || codepoints(text) > BEAT_MAX_CHARS) return null
-    if (text.split(' ').filter(Boolean).length > BEAT_MAX_WORDS) return null
+    if (text.split(' ').filter(Boolean).length > BEAT_MAX_WORDS || allCaps(text)) return null
     if (textProblem(text, opts)) return null
     const s = typeof o.seconds === 'number' ? o.seconds : Number(o.seconds)
     if (!Number.isFinite(s) || s <= 0) return null

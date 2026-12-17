@@ -762,6 +762,17 @@ or most CJK, so "jack¤pot" prints "jackpot"), and with every look-alike read as
 ("Double‐tap" with a U+2010 hyphen reads "Double-tap"). The #tag clean-up runs in linear time (a
 crafted "#aaa… #bbb….x" used to take seconds).
 
+Since 2026-12-17 the card route also checks the finished card itself, as the last step before the
+renderer (`cardDesign/ink/drawnCopy.ts`, called from `inkCardFromQuery`): every text the card will
+draw — labels, kicker, headline, body, list items, the date label, beat and slide lines — is read
+from the card's element tree after every clean-up, cut and fallback, and checked with the same
+rules (`bannedHits` + `copySafetyHits`, as one drawn field, holiday rules on). A hit rebuilds the card
+with the title in place of the hook (no body, no lists; on a slide or a beat the category label),
+then with the category labels only, and logs `reason: 'unsafe_drawn'` (rule names only, never the
+text). So a cut such as a long ALL-CAPS slide heading shortened at a word boundary to "THE BONUS IS
+YOURS…" is never drawn, whatever step made it. ALL-CAPS slide headings, covers and beats are also
+rejected when visuals are validated (the next candidate is used).
+
 ### What each draft draws (`src/lib/social/inkArt.ts`, engine facts only)
 
 - Saju: the day branch's animal in the day stem's element, plus the day-pillar block.

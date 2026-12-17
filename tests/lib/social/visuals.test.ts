@@ -47,6 +47,7 @@ vi.mock('@/lib/social/schedule', () => ({
 import {
   CAROUSEL_CTA_HEADING,
   VISUAL_SYSTEM_PROMPT,
+  allCaps,
   buildCarouselPrompt,
   buildReelPrompt,
   DEFAULT_CAROUSELS_PER_DAY,
@@ -480,6 +481,28 @@ describe('validateSlides', () => {
     expect(validateSlides(s, TAROT_DETAILS)).toBeNull()
   })
 
+  it('r9: ALL CAPS 제목(커버·디테일)은 거절 — 카드가 줄이다 낱말 경계에서 자르면 다른 문장이 된다', () => {
+    const mk = (i: number, heading: string) => {
+      const s = clone(GOOD_SLIDES)
+      s.slides[i].heading = heading
+      return s
+    }
+    // r8 검증의 공격 문장: 검사는 지나지만 카드가 'THE BONUS IS YOURS…' 로 자른다
+    expect(
+      validateSlides(
+        mk(1, 'UPHEAVAL MOMENTUM MAMMOTH, THE BONUS IS YOURS TO EARN WOW'),
+        TAROT_DETAILS
+      )
+    ).toBeNull()
+    expect(validateSlides(mk(1, 'THE TOWER CRACKS SLOWLY'), TAROT_DETAILS)).toBeNull()
+    expect(validateSlides(mk(0, 'THE TOWER, REVERSED: THE SHAKE-UP'), TAROT_DETAILS)).toBeNull()
+    // 대문자가 대부분이면(70% 이상) ALL CAPS 로 본다
+    expect(validateSlides(mk(1, 'THE TOWER CRACKS slowly'), TAROT_DETAILS)).toBeNull()
+    // 약어·로마 숫자 몇 자는 괜찮다
+    expect(validateSlides(mk(1, 'The tower (XVI) cracks slowly'), TAROT_DETAILS)).not.toBeNull()
+    expect(validateSlides(mk(0, 'The Tower, reversed: OK to steer'), TAROT_DETAILS)).not.toBeNull()
+  })
+
   it('객체/배열이 아니면 null', () => {
     expect(validateSlides(null, TAROT_DETAILS)).toBeNull()
     expect(validateSlides('slides', TAROT_DETAILS)).toBeNull()
@@ -652,6 +675,28 @@ describe('validateBeats', () => {
     expect(validateBeats(b(['#tarot today', 'b', 'c', 'd']))).toBeNull()
     expect(validateBeats(b(['you are doomed', 'b', 'c', 'd']))).toBeNull()
     expect(validateBeats(null)).toBeNull()
+  })
+
+  it('r9: ALL CAPS 비트는 거절(다음 후보)', () => {
+    const b = (first: string) => ({
+      beats: [first, 'b', 'c', 'd'].map((text) => ({ text, seconds: 2.5 })),
+    })
+    expect(validateBeats(b('NOTE YOUR SYMPTOMS OF OVERWORK'))).toBeNull()
+    expect(validateBeats(b('LEAVE A NOTE BELOW today'))).toBeNull()
+    expect(validateBeats(b('Rest. Then DO IT.'))).not.toBeNull()
+    expect(validateBeats(b('OK'))).not.toBeNull()
+  })
+
+  it('allCaps — 대소문자 있는 글자 4개 이상 중 70% 이상이 대문자', () => {
+    expect(allCaps('THE BONUS IS YOURS TO EARN')).toBe(true)
+    expect(allCaps('MAMMOTH MOMENTUM, THE BONUS IS YOURS TO EARN wow')).toBe(true)
+    expect(allCaps('WOW, RATS!')).toBe(true)
+    expect(allCaps('Rest. Then DO IT.')).toBe(false)
+    expect(allCaps('The Tower (XVI)')).toBe(false)
+    expect(allCaps('OK')).toBe(false)
+    expect(allCaps('Ox')).toBe(false)
+    expect(allCaps('2027')).toBe(false)
+    expect(allCaps('')).toBe(false)
   })
 
   it('이모지를 지워도 남는 보이지 않는 조각(변형 선택자·ZWJ·키캡·피부색)도 이모지로 거절', () => {
@@ -1382,7 +1427,7 @@ describe('safety-cap headroom is checked before a visual call is bought', () => 
 
 describe('planDayTones — 예상 발행 순서(릴스 → 캐러셀 → 단일)로 종이를 정한다', () => {
   const tarot = (id: string, o: Parameters<typeof draft>[1] = {}) => draft(id, o)
-  const saju = (id: string, o: Partial<SocialPostDraft> = {}) =>
+  const saju = (id: string, o: Parameters<typeof draft>[1] = {}) =>
     draft(id, { category: 'saju', cardName: 'Wood-Rat day', isReversed: false, ...o })
 
   it('바로 앞 타일과 다르게 — 어제 마지막(밤) 다음 릴스는 밤 X, 캐러셀은 릴스와 다르게, 단일은 캐러셀과 다르게', () => {

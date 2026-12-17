@@ -12,12 +12,18 @@
 // When the fitter says the copy cannot fit (plan.over), the card falls back step by step to a shorter field
 // (kicker -> the category label, body dropped, headline -> the shorter title, then a word-boundary cut) and
 // logs the step. A post never ships clipped text.
+//
+// The last step before the renderer (inkCardFromQuery): every text the finished card will draw is read from
+// its element tree and checked with the copy pipeline's rules (drawnCopy.ts). Any hit and the card is built
+// again with the title in place of the hook, then with the category labels only — the drawn text, not the
+// sent text, is what must pass, whatever happened to it on the way (clean-up, cuts, fonts, fallbacks).
 import type { ReactElement } from 'react'
 import { logger } from '@/lib/logger'
 import { drawnLine } from '@/lib/social/drawnText'
 import { oneAnimalTexts } from '@/lib/social/publicTextRules'
 import { SOCIAL_CATEGORIES, type SocialCategory } from '@/lib/social/types'
 import { SIZE, type Element } from './tokens'
+import { drawnCopy, unsafeDrawnCopy } from './drawnCopy'
 import {
   Beat,
   FeedPost,
@@ -69,7 +75,15 @@ export interface InkCard {
   plan: Plan
   /** '' = the copy fitted as sent; otherwise the fallback steps that made it fit */
   fallback: string
+  /** which copy the card draws: 'sent', or the safe fallback the drawn-copy check chose */
+  copy: InkCopy
 }
+
+/**
+ * Which copy a card draws: as sent; the title in place of the hook (no body, no lists — on a slide or a
+ * beat, whose t is the copy itself, the category label); or the category labels only (no request text).
+ */
+export type InkCopy = 'sent' | 'title' | 'label'
 
 /** Words on the image per category (EN only: the ink fonts carry no Hangul; KO requests stay legacy). */
 export const INK_LABEL: Record<SocialCategory, { mast: string; folio: string; eyebrow: string }> = {
@@ -244,6 +258,7 @@ function card(
     background: theme(tone).bg,
     plan: r.plan,
     fallback: r.steps.join('>'),
+    copy: 'sent',
   }
 }
 
@@ -273,8 +288,40 @@ function zodiacImageTexts(
   return oneAnimalTexts(texts, art.kind === 'animal' ? art.animal : undefined)
 }
 
-/** Card route query -> ink card. Never throws for any query string (the route still guards the render). */
+/**
+ * Card route query -> ink card. Never throws for any query string (the route still guards the render).
+ *
+ * The choke point: the finished card's drawn texts (drawnCopy — after the clean-up, the one-animal cut,
+ * settle()'s cuts and fallbacks, each font's glyph set) must pass the copy rules (bannedHits +
+ * copySafetyHits, as one drawn field, holiday rules on). A card that fails is built again with the title in
+ * place of the hook, then with the labels only, each checked the same way; the labels-only card is drawn
+ * even if it still fails (only fixed words remain), and the log says so.
+ */
 export function inkCardFromQuery(q: URLSearchParams): InkCard {
+  const sent = buildInk(q, 'sent')
+  const hits = unsafeDrawnCopy(drawnCopy(sent.element))
+  if (hits.length === 0) return sent
+  let c = sent
+  let still: string[] = hits
+  for (const copy of ['title', 'label'] as const) {
+    c = { ...buildInk(q, copy), copy }
+    still = unsafeDrawnCopy(drawnCopy(c.element))
+    if (still.length === 0) break
+  }
+  // only validated values: rule names (a fixed set), never the request text (the route is public)
+  logger.warn('[social/card] ink copy unsafe as drawn — fallback', {
+    reason: 'unsafe_drawn',
+    variant: c.variant,
+    v: category(q.get('v')),
+    copy: c.copy,
+    hits: hits.slice(0, 4),
+    stillUnsafe: still.slice(0, 4),
+  })
+  return c
+}
+
+/** One build of the card at one copy level (inkCardFromQuery picks the level). */
+function buildInk(q: URLSearchParams, copy: InkCopy): InkCard {
   const v = category(q.get('v'))
   const label = INK_LABEL[v]
   const s = q.get('s')
@@ -283,29 +330,37 @@ export function inkCardFromQuery(q: URLSearchParams): InkCard {
   const parsed = parseArtKey(q.get('a'))
   const art: ArtKey = parsed && parsed !== 'pillars' ? parsed : artFromGlyph(g, v)
   const tone: Tone = parseTone(q.get('tone')) ?? defaultTone(parsed ?? art)
-  const dl = parseDateLabel(q.get('dl'))
+  const dl = copy === 'label' ? null : parseDateLabel(q.get('dl'))
+  // a fallback level drops request text: 'title' keeps only t (the subject name; on a slide or a beat t is
+  // the copy itself, so it goes too), 'label' keeps none
+  const keep = (key: 't' | 'h' | 'b') =>
+    copy === 'sent' || (copy === 'title' && key === 't' && s !== 'slide' && s !== 'beat')
+  const text = (key: 't' | 'h' | 'b', max: number) =>
+    keep(key) ? requestText(q.get(key), max) : ''
+  if (s === 'slide') return slideCard(q, v, art, parsed, tone, jpg, text)
   // 띠운세는 이미지 한 장에 띠 한 마리 — 이미 저장된 URL(예전 후크)도 렌더에서 고친다.
   const [t, h, b] = zodiacImageTexts(
     v,
     art,
     allAnimalsQuery(q),
-    oneAnimalTitle(requestText(q.get('t'), 90), v),
-    requestText(q.get('h'), 140),
-    requestText(q.get('b'), 240)
+    oneAnimalTitle(text('t', 90), v),
+    text('h', 140),
+    text('b', 240)
   )
-  const kicker = tarotKicker(art) ?? t
-  // the kicker never repeats the headline (a hook that fell back to the title printed it twice): the label
-  const kickerOver = (headline: string) => (kicker && kicker !== headline ? kicker : label.eyebrow)
+  const kicker = (copy === 'label' ? null : tarotKicker(art)) ?? t
+  // the kicker never repeats the headline (a hook that fell back to the title printed it twice): the label,
+  // or no kicker when the headline is the label
+  const kickerOver = (headline: string) =>
+    kicker && kicker !== headline ? kicker : label.eyebrow !== headline ? label.eyebrow : ''
   // seal: only the bundled hanja (max 2); never on zodiac posts (their glyph is the day's branch) and
   // never on a tarot card (the card face is the whole figure)
   const seal = v === 'zodiac' || art.kind === 'tarot' ? '' : sealChars(g)
-
-  if (s === 'slide') return slideCard(q, v, art, parsed, tone, jpg)
   if (s === 'beat') {
     const spec: BeatSpec = {
       tone,
       label: label.eyebrow,
-      text: t || h || label.eyebrow,
+      // no copy (a fallback card): the masthead words, not the label printed above it a second time
+      text: t || h || label.mast,
       mark: artElement(art),
       i: intParam(q.get('i'), 1, 99, 1),
       n: intParam(q.get('n'), 0, 99, 0),
@@ -330,7 +385,7 @@ export function inkCardFromQuery(q: URLSearchParams): InkCard {
     const spec: ReelCoverSpec = {
       tone,
       eyebrow: label.eyebrow,
-      headline: h || t || label.eyebrow,
+      headline: h || t || label.mast,
       art,
       note: dl ?? label.folio,
     }
@@ -345,7 +400,7 @@ export function inkCardFromQuery(q: URLSearchParams): InkCard {
   }
   if (s === 'story') {
     const newpost = q.get('k') === 'newpost'
-    const lists = parseLists(q.get('li'))
+    const lists = copy === 'sent' ? parseLists(q.get('li')) : []
     // a "New on the feed" story's t is its kicker line ("Korean zodiac · New reel"), not a headline: an h
     // the one-animal rule emptied (a URL stored before the rule) falls back to the label, never to that line
     const headline = h || (newpost ? '' : t) || label.eyebrow
@@ -372,7 +427,9 @@ export function inkCardFromQuery(q: URLSearchParams): InkCard {
       spec as unknown as Rec,
       (x) => planStory(x as unknown as StorySpec),
       { head: 'headline', kick: 'kicker', body: 'body', lists: 'lists' },
-      { kick: label.eyebrow, head: t }
+      // a newpost story's t is its kicker line: the headline's shorter fallback is the label, or the
+      // kicker printed twice ("Saju · 5 slides" over "Saju · 5 slides")
+      { kick: label.eyebrow, head: newpost ? label.eyebrow : t }
     )
     const fin = r.spec as unknown as StorySpec
     return card('story', <Story spec={fin} plan={r.plan} />, SIZE.story, 'jpeg', tone, r)
@@ -416,8 +473,9 @@ export function inkCardFromQuery(q: URLSearchParams): InkCard {
       layout: 'almanac',
       art,
       ...(pillar ? { pillar } : seal ? { seal } : {}),
-      kicker: kickerOver(h || t || label.mast),
-      headline: h || t || label.mast,
+      // no copy (a fallback card): the label under the masthead, not the masthead words again
+      kicker: kickerOver(h || t || label.eyebrow),
+      headline: h || t || label.eyebrow,
       ...(b ? { body: b } : {}),
     }
     fields = { head: 'headline', kick: 'kicker', body: 'body' }
@@ -457,7 +515,8 @@ function slideCard(
   art: ArtKey,
   parsed: ArtKey | 'pillars' | null,
   tone: Tone,
-  jpg: boolean
+  jpg: boolean,
+  text: (key: 't' | 'b', max: number) => string
 ): InkCard {
   const label = INK_LABEL[v]
   const n = intParam(q.get('n'), 1, MAX_SLIDES, 1)
@@ -468,8 +527,8 @@ function slideCard(
     v,
     art,
     allAnimalsQuery(q),
-    requestText(q.get('t'), 90),
-    requestText(q.get('b'), 240)
+    text('t', 90),
+    text('b', 240)
   )
   let spec: SlideSpec
   let fields: Fields
@@ -479,7 +538,8 @@ function slideCard(
       i,
       n,
       eyebrow: label.eyebrow,
-      headline: heading || label.eyebrow,
+      // no copy (a fallback card): the masthead words, not the eyebrow printed a second time
+      headline: heading || label.mast,
       ...(body ? { body } : {}),
       art: parsed === 'pillars' ? 'pillars' : art,
       tone,
@@ -504,7 +564,7 @@ function slideCard(
       i,
       n,
       section: label.eyebrow,
-      headline: heading || label.eyebrow,
+      headline: heading || label.mast,
       body: body || ' ',
       figure: { kind: 'art', art },
       tone,

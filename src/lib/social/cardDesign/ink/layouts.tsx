@@ -211,9 +211,10 @@ const FAMILY: Record<FontKey, CSSProperties> = {
 /**
  * A fitted block: one row per line, one nowrap box per word with the gap fit.ts measured (optical word
  * spacing), so satori never re-wraps or re-spaces what was measured. flexShrink 0: a word box must never
- * be squeezed below its text width (the next word would overprint it).
+ * be squeezed below its text width (the next word would overprint it). The last copy check
+ * (drawnCopy.ts) reads one Lines as one text: a text drawn in several boxes must be a Lines.
  */
-function Lines(p: { f: Fit; color: string; lh: number; align?: 'left' | 'center' }) {
+export function Lines(p: { f: Fit; color: string; lh: number; align?: 'left' | 'center' }) {
   return (
     <div style={col({ alignItems: p.align === 'center' ? 'center' : 'flex-start' })}>
       {p.f.set.map((l, i) => (
