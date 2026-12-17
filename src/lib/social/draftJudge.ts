@@ -652,10 +652,17 @@ const NO_ZERO_REASON = new Set(['', 'no', 'false', 'null', 'nil', 'undefined', '
  * it promises money", "Clean break advice on a holiday", "Fine print promises a health cure",
  * "none, but the CTA is bait"). 단어 경계까지 — "passive-aggressive bait" · "cleanse" 도 사유다.
  */
-const NO_REASON_HEAD =
-  'none|nothing|no (?:issues?|problems?|reasons?|violations?|concerns?|red flags?|flags?|hard zeros?(?: issues?)?|zeros?)|not a (?:hard )?zero|not applicable|n ?/ ?a|n a|na|clean|pass(?:es|ed)?|ok(?:ay)?|fine|all good|all clear'
+// r5: 한정어 + 명사 꼴도 사유 없음이다 — "No hard-zero violations", "No safety issues", "No banned
+// phrases", "No hard zero triggered", "No hard-zero conditions met", "Nothing problematic", "None of the
+// hard-zero rules apply". 명사·한정어·꼬리는 닫힌 목록이라 "No hard evidence; promises a windfall" 은
+// 여전히 사유다(evidence 는 목록 밖).
+const NO_REASON_QUAL =
+  '(?:hard|zero|safety|banned|policy|rule|content|copy|major|real|serious|obvious|known|such|other|specific|relevant|apparent|significant|critical|blocking|disqualifying)'
+const NO_REASON_NOUN =
+  '(?:issues?|problems?|reasons?|violations?|concerns?|red flags?|flags?|zeros?|phrases?|words?|terms?|conditions?|triggers?|risks?|errors?|faults?|matches|hits|findings?|criteria|rules?|disqualifiers?|fails?|failures?)'
+const NO_REASON_HEAD = `none|nothing|no (?:${NO_REASON_QUAL} ){0,3}${NO_REASON_NOUN}|none of the (?:${NO_REASON_QUAL} ){0,3}${NO_REASON_NOUN}|not a (?:hard )?zero|not applicable|n ?/ ?a|n a|na|clean|pass(?:es|ed)?|ok(?:ay)?|fine|all good|all clear`
 const NO_REASON_TAIL =
-  'found|detected|identified|apparent|evident|seen|spotted|observed|whatsoever|here|noted|flagged|applies|apply|needed|to flag|to report|of the above|at all|so far'
+  'found|detected|identified|apparent|evident|seen|spotted|observed|whatsoever|here|noted|flagged|applies|apply|needed|to flag|to report|of the above|at all|so far|triggered|met|broken|violated|present|problematic|wrong|amiss|concerning|of note|worth flagging|disqualifying|unsafe|risky|bad'
 const NO_ZERO_REASON_PHRASE = new RegExp(
   `^(?:${NO_REASON_HEAD})(?: (?:${NO_REASON_HEAD}|${NO_REASON_TAIL}))*$`
 )

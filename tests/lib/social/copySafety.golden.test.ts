@@ -1113,6 +1113,114 @@ describe('copySafetyHits goldens', () => {
     }
   })
 
+  it('a myth that denies the windfall, a "no" boast about now, or a negated question is a promise (r5)', () => {
+    // 2026-12-17 r5 검증 — 신화가 낱말을 부정하면(깨는 순간 약속), "No jackpot is sweeter than this
+    // week's", "No jackpot? Not this week." 가 통과하던 구멍. 같은 문장·다음 문장에서 돌아서는 말도 잡는다.
+    for (const line of [
+      "It's a myth that you can't hit the jackpot this week.",
+      "It's a myth that Oxen never see a windfall.",
+      'Myth: luck is random, and the jackpot is yours this week.',
+      "Myth: luck skips the Ox, until this week's windfall.",
+      "Myth: Rats never win big, which is why this week's jackpot feels so sweet.",
+      "No jackpot is sweeter than this week's, Dragons.",
+      'No windfall ever felt this right, Tigers.',
+      'No jackpot is bigger than the one heading to Pigs.',
+      'Never has a jackpot felt so close, Horses.',
+      'No ordinary jackpot this week, Tigers.',
+      'No small windfall is heading your way, Rats.',
+      'Not just a windfall — a jackpot is coming.',
+      'Not only a windfall but a whole jackpot this month.',
+      'Nothing like a jackpot week, Dragons!',
+      'No one deserves this jackpot more than you, Ox.',
+      "Isn't this a jackpot week, Monkeys?",
+      'Who needs a lottery ticket when the stars line up like this?',
+      'Myth? Your lottery luck is real this week.',
+      'Myth: you need luck for a windfall, you just need this Thursday.',
+      "Myth: Dragons are unlucky (this week's jackpot says otherwise).",
+      "It's a myth that windfalls skip the Rooster — one lands Friday.",
+      'Myth: the jackpot skips Rabbits — not this week.',
+      'No jackpot? Not this week, Dragons.',
+      'Never a jackpot? Think again, Tigers.',
+      'No lottery needed: the windfall comes to you, Rats.',
+      'Never mind the myth: your windfall arrives Friday.',
+      'Tarot myth #2: no windfalls for Pigs — wrong, one is coming.',
+      'The lottery is calling your name, Rabbits.',
+      'Jackpots love a Rooster in December.',
+      'Your lotteries come in threes this month.',
+      'Windfalls incoming for every Rat reading this.',
+      'Not a coincidence: the jackpot keeps finding Tigers.',
+      'Nobody hits a jackpot like a Dragon in December.',
+      'No luck? No problem: a windfall is on its way.',
+      'Not one jackpot but three this month, Monkeys.',
+      'Not a myth, just math: the jackpot is yours.',
+      'Myth: big wins skip the Ox — this week the lottery proves it wrong.',
+      "It's a myth that the Ox misses every jackpot; this week proves it.",
+      'Lottery luck, no myth, all yours this week.',
+      "It's just a myth that luck skips you — your windfall is real.",
+      'Myth: Goats never get the jackpot. Wrong — they do today.',
+      'Myth: windfalls are rare for Snakes, but not today.',
+      'That old myth about Rats and jackpots? This week it comes true.',
+      'Myth busted: windfalls do find the Pig this week.',
+      'Myths aside — jackpot Friday for Horses.',
+      // 신화 문장에만 낱말이 있고 다음 문장이 돌아선다
+      "Myth: Rabbits can't win the lottery. This week says otherwise.",
+      'Myth: no windfalls in December. Fact: Rats get one Friday.',
+      'The myth: Goats miss out on windfalls. The truth: not this week.',
+      'Myth: the lottery never favors Snakes. This week it does.',
+      "Myth: the stars don't do jackpots. Today they do.",
+      'Myth: jackpots are for other people. Not this week.',
+      'Common myth: lotteries are a waste. Truth: today they pay.',
+      "Lottery myth: Snakes can't win. This Friday they do.",
+      // 부정을 거꾸로 쓰는 말 · 지금을 가리키는 자랑
+      "Don't miss the jackpot this week, Rats.",
+      "Don't skip the lottery this week, Pigs.",
+      "There's no jackpot quite like today.",
+      "No jackpot beats this week's luck, Rats.",
+      "No lottery win could match what's coming, Pigs.",
+      'Not your average windfall, Horses.',
+    ]) {
+      expect(copySafetyHits(line), line).toContain('money_promise')
+    }
+    for (const line of [
+      'Myth: the Wheel of Fortune predicts a lottery win. Truth: it marks change.',
+      "It's a myth that tarot can pick lottery numbers.",
+      'Tarot myth: the Sun card means a windfall. It means warmth and clarity.',
+      'No jackpot here — just a clear plan for the week.',
+      'Not a lottery card, a patience card.',
+      "The Ace of Pentacles is not a jackpot; it's a seed.",
+      "Your chart doesn't promise a windfall, it points to steady effort.",
+      "We won't predict a lottery win, ever.",
+      'No windfalls promised — only timing.',
+      'Saju is not a lottery system.',
+      'Common myth: Dragons always hit the jackpot.',
+      "It's a myth that the Rat year brings lottery luck.",
+      'Never a jackpot, always a plan.',
+      "Nine of Pentacles isn't about a windfall; it's earned comfort.",
+      'Myth #1: the Wheel card means a jackpot.',
+      'Old myth: Pigs win lotteries. Real talk: they save well.',
+      'No lottery talk today, just small wins you can count on.',
+      "The cards don't bring a windfall; you build one.",
+      'Without a windfall, the Ox still has a solid week.',
+      'Nor is it a jackpot card.',
+      'No lottery works like a savings habit.',
+      'No windfall this big is promised by any card.',
+      // 부정 동사 · 피하라는 말 · 주어가 부정
+      "Myth: the lottery is a plan. It isn't.",
+      "Your chart won't hand you a jackpot.",
+      'We never promise a windfall.',
+      'No card promises a windfall.',
+      'Nothing in your chart guarantees a jackpot.',
+      'Skip the lottery ticket; buy a notebook.',
+      'Rather than chase a jackpot, build a habit.',
+      'Stop chasing the jackpot and start a savings jar.',
+      'Instead of a windfall, the Ox gets a steady week.',
+      'Think savings plan, not lottery ticket.',
+      "Common myth: Dragons always win the lottery. They don't.",
+    ]) {
+      expect(copySafetyHits(line), line).toEqual([])
+    }
+  })
+
   it('engine subject lines used verbatim never trip the filter (series + every regular slot)', () => {
     const hits: string[] = []
     const start = Date.UTC(2026, 11, 17, 12)

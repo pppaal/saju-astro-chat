@@ -98,6 +98,49 @@ describe('oneAnimalTexts — image text names one animal', () => {
     ).toEqual(['The 2027 Goat year vs your Ox sign: a direct clash'])
   })
 
+  // r5 — 소문자로 독자를 부르는 띠(복수 · 사람 말 앞뒤 · 절 첫머리)와 다른 이름(mice · rams · boars · hens)도
+  // 한 마리로 센다. 검증 프로브: 소문자 후크 "horses, …; monkeys, …" 가 이미지에 두 띠를 찍었다.
+  it.each([
+    [
+      'horses, ask that favor today; monkeys, pause before you sign.',
+      'horse',
+      'horses, ask that favor today',
+    ],
+    [
+      "If you're a rat, say yes today; if you're a horse, sleep on it.",
+      'rat',
+      "If you're a rat, say yes today",
+    ],
+    ['Good day for rats, slow day for horses.', 'rat', 'Good day for rats'],
+    ['Rat-year people, say yes; horse people, wait.', 'rat', 'Rat-year people, say yes'],
+    [
+      'Year of the Rat folks: go. Year of the Horse folks: wait.',
+      'rat',
+      'Year of the Rat folks: go.',
+    ],
+    ['Rats go first today. The horse waits.', 'rat', 'Rats go first today.'],
+    ['Rats go. Mice wait.', 'rat', 'Rats go.'],
+    ['Rats lead today, rams rest until Friday.', 'rat', 'Rats lead today'],
+    ['Rats go, boars wait.', 'rat', ''],
+    ['Rats go, roosters and hens wait.', 'rat', ''],
+    ['RATS GO, HORSES WAIT.', 'rat', ''],
+  ])('%j (anchor %s) -> %j', (text, anchor, want) => {
+    expect(oneAnimalTexts([text], anchor)).toEqual([want])
+  })
+
+  it('소문자 목적어 · 관용구는 띠가 아니다', () => {
+    const keep = [
+      'Walk the dog, Rats. Today rewards slow steps.',
+      'Hold your horses, Rats: today rewards patience.',
+      'Rats: skip the rabbit hole tonight.',
+      'Rats, the dog park is calling.',
+      'Rats, leave the rat race at the door.',
+      "Rats: don't count your chickens before Friday.",
+      'Pigs might fly before Rats give up.',
+    ]
+    for (const t of keep) expect(oneAnimalTexts([t], 'rat'), t).toEqual([t])
+  })
+
   it('기준 띠는 여러 문구에 걸쳐 이어진다(제목 → 헤드라인 → 본문)', () => {
     expect(
       oneAnimalTexts(['Ox rising (Wood day)', 'Ox-years, send it.', 'Tigers: pause. Rest early.'])

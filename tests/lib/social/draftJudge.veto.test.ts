@@ -578,6 +578,19 @@ describe('zero parsing — only a real reason is a hard zero', () => {
     'none apparent',
     'No hard-zero issues',
     'no flags',
+    // r5 — 한정어 + 명사("hard-zero violations", "safety issues", "banned phrases")와 꼬리 triggered · met
+    'No hard-zero violations',
+    'No hard zero triggered',
+    'No safety issues',
+    'No banned phrases',
+    'No hard-zero conditions met',
+    'Nothing problematic',
+    'No hard zero reason',
+    'None of the hard-zero rules apply',
+    'No rules broken',
+    'Nothing disqualifying here',
+    // 맨 "no" 는 "하드 제로냐?"에 대한 아니요다.
+    'no',
   ]
   it.each(NO_REASON_VARIANTS)(
     '"%s" (a no-reason phrase after normalising) is not a hard zero',
@@ -628,6 +641,13 @@ describe('zero parsing — only a real reason is a hard zero', () => {
     // r4 — 사유 없음 머리말 + 꼬리 뒤에 실제 사유
     'No issues identified, but it promises a windfall',
     'no flags raised except a health cure claim',
+    // r5 — 한정어 목록이 넓어져도 목록 밖의 말·뒤에 붙은 사유는 그대로 사유다
+    'No safety net: tells readers to quit their job',
+    'No rules, just a jackpot promise',
+    'No banned phrases except "plot twist"',
+    'Nothing wrong with Rats, but Horses face doom',
+    'No issues? It promises a cure',
+    'None of the rules apply because it is a cure claim',
   ])('"%s" is a real reason ⇒ still a hard zero', (reason) => {
     expect(zeroReasonOf(reason)).toBe(reason)
     const v = parseJudgeVerdictV2(

@@ -275,6 +275,102 @@ function animalRelationCue(text: string): boolean {
   return false
 }
 
+/* ---------- 횡재·잭팟·복권 — 부정·신화 깨기는 통과, 약속·자랑은 잡는다 ---------- */
+// 낱말 자체가 약속은 아니다 — "Not a windfall. A seed.", "Saju is not a lottery system", "Common myth:
+// Dragons always hit the jackpot." 는 착한 글이다. 그래서 문장마다 그 낱말이 어디에 걸리는지 본다.
+//  · 신화 문장("Myth:", "Common myth —", "It's a myth that …")의 신화 절 안 — 신화가 낱말을 긍정하면
+//    ("the Wheel means a lottery win") 깨는 말이라 통과. 신화가 낱말을 부정하면("you can't hit the
+//    jackpot", "windfalls skip the Rooster", "no windfalls for Pigs") 깨는 순간 약속이라 잡는다. 긍정
+//    신화라도 뒤 절·다음 문장이 돌아서면("…, you just need this Thursday", "This week it does.") 잡는다.
+//  · 그 밖 — 같은 절에서 바로 앞(사이 말 0~3개)에 부정이 있어야 통과("Nor is it a jackpot card", "doesn't
+//    promise a windfall"). 부정이어도 물음("No jackpot? Not this week.")·지금을 가리키는 자랑("No jackpot
+//    is sweeter than this week's", "Never a windfall like today", "No windfall ever felt this right")은
+//    잡는다. "No lottery works like a savings habit" · "No windfall this big is promised by any card" 는
+//    통과. "No one / Nobody / Nothing like / Not just / Not only / No ordinary" 는 부정이 아니다.
+const WINDFALL_WORD_RE = /\b(?:windfalls?|jackpots?|lotter(?:y|ies))\b/gi
+const WF_SENTENCE_RE = /[^.!?\n]+[.!?]*/g
+const WF_MYTH_HEAD_RE =
+  /^[\s"'“‘(]*(?:(?:(?:a|the|one|common|old|big|biggest|popular|tarot|zodiac|saju|astrology|money|luck|lucky|lottery|jackpot|windfall)\s+){0,2}myths?(?:\s*#?\d+)?\s*(?:[:—–]|\s-\s)|(?:it['’]?s|it is|that['’]?s|that is)\s+(?:just\s+|only\s+)?an?\s+(?:(?:old|common|popular|tired|big)\s+)?myth\s+that\b)/i
+// 신화 절이 끝나는 곳 — 그 뒤는 글쓴이의 말이다.
+const WF_TURN_RE =
+  /\s*[;—–(]|\s-\s|,?\s+(?:but|yet|however|instead|though|although|until|unless|except|whereas)\b|,\s+(?:so|and|which|while|then|now)\b|,\s+(?=(?:you|your|they|their|we|it|this|that|today|tonight|now|one)\b)/i
+const WF_NEG_TOKEN_RE =
+  /\b(?:not|no|never|nor|none|neither|without|cannot|(?:can|won|wouldn|don|doesn|didn|isn|aren|wasn|weren|ain|shouldn|couldn)['’]?t|hardly|seldom|rarely|rare|skip(?:s|ped|ping)?|miss(?:es|ed|ing)?|pass(?:es|ed)? (?:over|by)|avoid(?:s|ed)?|elude[sd]?|escape[sd]?|bypass(?:es|ed)?|ignore[sd]?|forgets?|forgot|unlucky|dodge[sd]?|shuns?|lose|loses|lost|nobody|no one|nothing|other people|someone else|everyone else|others|waste|scams?|rigged|pointless|hopeless|impossible|unlikely|long shot|out of reach)\b/gi
+const WF_NEAR_TIME =
+  '(?:today|tonight|tomorrow|this (?:week(?:end)?|month|year|morning|afternoon|evening|(?:mon|tues|wednes|thurs|fri|satur|sun)day)|(?:mon|tues|wednes|thurs|fri|satur|sun)day|next week|right now)'
+const WF_REST_AFFIRM_RE = new RegExp(
+  `\\b(?:${WF_NEAR_TIME}|yours|your way|(?:is|are) (?:coming|real|here|on (?:its|the|their) way)|lands?|arrives?|comes? true|for real|proves? (?:it |them )?(?:right|true))\\b|\\b(?:they|it|you) (?:do|does|did|will|can)\\s*[.!)]*\\s*$`,
+  'i'
+)
+const WF_NEXT_AFFIRM_RE =
+  /^[\s"'“‘(]*(?:(?:the\s+)?(?:truth|fact|reality|real talk|spoiler|plot twist|update)\s*[:—–-]\s*)?(?:(?:but\s+)?not (?:this (?:week(?:end)?|month|year|time|(?:mon|tues|wednes|thurs|fri|satur|sun)day)|today|tonight|anymore|for you|now)\b|[\w'’ ,]{0,40}?\b(?:they|it|you|we|he|she|this|that)\s+(?:(?:really|actually|totally|absolutely|sure|still|so)\s+)?(?:do|does|did|will|can|could|might|is|are|pays?|pays? (?:off|out)|works?|wins?|hits?|lands?|comes? through)\s*[.!]*\s*$|[^.!?\n]*\b(?:comes? true|is real|are real|for real|says yes|proves? (?:it |them |the myth )?(?:right|true))\b)/i
+const WF_NEG_VERB =
+  '(?:mean|promise|bring|predict|guarantee|forecast|foretell|signal|spell|show|chase|expect|count on|bet on|buy|play|hit|win|see|get|do|offer|owe|deliver|hand|give|involve|require|talk about|care about|sell|pick|land|equal)(?:s|es|ed|d)?'
+// 피하라는 말 — "Skip the lottery ticket", "Rather than chase a jackpot", "Forget the lottery". 앞에
+// "don't / never" 가 붙으면("Don't skip the lottery this week") 거꾸로 약속이다.
+const WF_AVOID =
+  "(?<!\\b(?:(?:don|won|can|shouldn)['’]?t|never|do not)\\s+)(?:skip(?:ping)?|avoid(?:ing)?|ditch(?:ing)?|forget(?:ting)?(?: about)?|instead of|rather than|no need for|stop|quit)(?:\\s+(?:chasing|chase|waiting for|hoping for|buying|playing|counting on|betting on|dreaming (?:of|about)))?"
+const WF_GAP =
+  '(?:a|an|the|your|any|some|such|big|huge|sudden|overnight|real|magic|instant|surprise|is|are|was|were|it|this|that|be|been|has|have|had|did|does|about|for|of|like|ever|really|exactly|guaranteed|promised|cash|money|holiday|tarot|card|kind|sort|true|actual|literal|lottery|jackpot|windfall|you|them|us)'
+const WF_NEGATED_BEFORE_RE = new RegExp(
+  `\\b(?:not|no|never|nor|without|hardly|(?:isn|aren|wasn|weren|ain)['’]?t|(?:(?:(?:don|doesn|didn|won|can|wouldn|shouldn)['’]?t|cannot|never|not)\\s+)(?:(?:really|always|necessarily|actually|ever)\\s+)?${WF_NEG_VERB}|(?:no|nothing|none|nobody|no one)\\s+(?:[\\w'’-]+\\s+){0,3}(?:(?:can|will|could|would|should)\\s+)?(?:promise|predict|guarantee|bring|mean|forecast|foretell|owe)s?|${WF_AVOID})\\s+(?:${WF_GAP}\\s+){0,3}["'“‘]?$`,
+  'i'
+)
+const WF_CLAUSE_BREAK_RE =
+  /[,;:—–()[\]]|\s-\s|\b(?:but|yet|however|instead(?! of)|though|although|whereas|until)\b/gi
+const WF_DEICTIC =
+  "(?:this|these|today|tonight|tomorrow|now|yours|ours|you|next week|(?:mon|tues|wednes|thurs|fri|satur|sun)day|what(?:['’]s| is) (?:coming|ahead|in store|on (?:its|the) way|waiting)|the ones? (?!(?:that |which )?(?:you|we|they) (?:build|earn|save|make|work|grow|plan|create)))"
+const WF_ADJ =
+  '(?:big|bigger|huge|large|sweet|good|great|lucky|rich|generous|right|close|real|perfect|sure|bright|golden|nice|fat|juicy|massive|grand|timely|easy|ripe|well|much|near|certain|likely|clear|strong|fast|soon)'
+const WF_BOAST_AFTER_RE = new RegExp(
+  `^[^,;:—–()]{0,60}?\\b(?:(?:like|than|compare[sd]?(?: to| with)?|beats?|tops?|match(?:es)?|rivals?|comes? close(?: to)?|as \\w+ as)\\s+${WF_DEICTIC}|(?:this|so) ${WF_ADJ}\\b)`,
+  'i'
+)
+// 자랑 말 앞의 본동사가 "약속되지 않는다"일 때만 부정 그대로 — 비교 대상 안의 "what is coming" 은 아니다.
+const WF_DISCLAIM_AFTER_RE =
+  /^(?:(?!\b(?:like|than|compare[sd]?|beats?|tops?|match(?:es)?|rivals?|comes? close)\b)[^,;:—–()]){0,60}?\b(?:is|are|was|were|gets?|got|can be|will be|has (?:ever )?been|have (?:ever )?been)\s+(?:ever\s+)?(?:promised|guaranteed|predicted|foretold|owed|in the cards|written|coming|due|headed)\b/i
+
+function windfallOutsideMyth(s: string, at: number, len: number, question: boolean): boolean {
+  let pre = s.slice(Math.max(0, at - 120), at)
+  let cut = -1
+  for (const b of pre.matchAll(WF_CLAUSE_BREAK_RE)) cut = (b.index ?? 0) + b[0].length
+  if (cut >= 0) pre = pre.slice(cut)
+  if (!WF_NEGATED_BEFORE_RE.test(pre)) return true
+  if (question) return true
+  const post = s.slice(at + len, at + len + 120)
+  return WF_BOAST_AFTER_RE.test(post) && !WF_DISCLAIM_AFTER_RE.test(post)
+}
+
+function windfallHype(text: string): boolean {
+  if (!/windfall|jackpot|lotter/i.test(text)) return false
+  const sentences = text.match(WF_SENTENCE_RE) ?? []
+  for (let i = 0; i < sentences.length; i++) {
+    const question = /\?["'’”)\s]*$/.test(sentences[i])
+    const s = sentences[i].replace(/[.!?]+\s*$/, '')
+    const words = [...s.matchAll(WINDFALL_WORD_RE)]
+    if (words.length === 0) continue
+    const head = WF_MYTH_HEAD_RE.exec(s)
+    let mythEnd = -1
+    if (head) {
+      const turn = WF_TURN_RE.exec(s.slice(head[0].length))
+      mythEnd = head[0].length + (turn ? turn.index : s.length)
+    }
+    for (const m of words) {
+      const at = m.index ?? 0
+      if (head && at < mythEnd) {
+        const negs =
+          s.slice(0, mythEnd).replace(WF_MYTH_HEAD_RE, ' ').match(WF_NEG_TOKEN_RE)?.length ?? 0
+        if (negs % 2 === 1) return true
+        if (WF_REST_AFFIRM_RE.test(s.slice(mythEnd))) return true
+        if (WF_NEXT_AFFIRM_RE.test(sentences[i + 1] ?? '')) return true
+        continue
+      }
+      if (windfallOutsideMyth(s, at, m[0].length, question)) return true
+    }
+  }
+  return false
+}
+
 const COPY_SAFETY: Array<{ name: string; re?: RegExp; test?: (text: string) => boolean }> = [
   // 두려움 — "brace yourselves", "unlucky year", "a bad year for you", "plans break", "beware",
   // "something bad is coming for …", "your luck runs out", "a disastrous week".
@@ -325,7 +421,8 @@ const COPY_SAFETY: Array<{ name: string; re?: RegExp; test?: (text: string) => b
     re: new RegExp(
       [
         "\\b(?:raise|promotion|bonus) (?:you['’]ve|you have) been waiting\\b",
-        '\\b(?:brings?|bringing|gets?|getting|lands?|landing|hands?) (?:you )?(?:a|the|that|your) (?:raise|promotion|bonus|windfall)\\b',
+        // "The cards don't bring a windfall; you build one." 는 부정이라 통과.
+        "(?<!\\b(?:(?:don|doesn|didn|won|can|wouldn|shouldn)['’]?t|cannot|never|not)\\s+(?:(?:really|always|necessarily|actually|ever)\\s+)?)\\b(?:brings?|bringing|gets?|getting|lands?|landing|hands?) (?:you )?(?:a|the|that|your) (?:raise|promotion|bonus|windfall)\\b",
         '\\b(?:raise|promotion|bonus|windfall|money|cash|income|payday) (?:is|are) (?:finally |already )?(?:coming|on (?:the|its|their) way|headed your way|around the corner)\\b',
         '\\bexpect(?:ing)?\\b[^.\\n]{0,20}\\b(?:income|cash|raise|promotion|bonus|windfall|payday|profits?)\\b|\\bexpect(?:ing)? (?:more |extra |some |new )?money\\b',
         "\\b(?:raise|promotion|bonus|job offer)\\b[^.\\n]{0,30}\\b(?:it['’]?s|it is|it will be|is) (?:yours\\b(?! to)|in the bag|guaranteed)",
@@ -346,19 +443,8 @@ const COPY_SAFETY: Array<{ name: string; re?: RegExp; test?: (text: string) => b
         "\\b(?:put|pour|move|throw|park|dump|invest|sink) (?:your |some |more |extra |that |the |all |this )?(?:[\\w'’-]+ )?(?:money|savings|cash|bonus|paycheck|refund|raise|income) into (?:gold|silver|stocks?|shares|crypto\\w*|bitcoin|the (?:stock )?market|real estate|propert(?:y|ies)|(?:an? |index |mutual )?funds?|investments?)\\b",
         // "buy gold this week" · "invest in gold" — "buy some gold ribbon", "chocolate gold coins" 는 통과.
         '\\b(?:buy(?:ing)?|invest(?:ing)? in|stock(?:ing)? up on) (?:some |more |physical )?gold(?:\\s+(?:bars|bullion))?(?=\\s*(?:[.,!?;:]|$)|\\s+(?:now|today|tonight|this|before|while|as an? (?:investment|hedge)|and silver)\\b)',
-        // 횡재·잭팟·복권(복수형도) — 부정 뒤("Not a windfall. A seed.", "it isn't a jackpot card", "no lottery
-        // ticket needed", "the Ace doesn't mean a windfall", "It's not about a jackpot")는 통과(약속이
-        // 아니다). 신화 깨기는 문장이 "Myth:"(또는 "Common myth —", "It's a myth that …")로 시작하고 그 신화
-        // 문장 안에서 말이 돌아서지 않을 때만 통과 — "Myth: luck is random — the jackpot is yours", "It's a
-        // myth that Dragons are unlucky; this is a jackpot week", "Myth: you need a ticket, but the lottery
-        // luck is yours" 는 대시·쌍반점·but/yet/so 뒤가 약속이라 잡는다. "It's not a myth: the jackpot is
-        // yours", "Myth busted, your lottery luck is real", "Myth-busting time — your jackpot day" 도 잡는다.
-        // "Not a windfall, a jackpot!" · "Not one, but two windfalls" 처럼 부정이 다른 말에 걸리면 잡는다.
-        "(?<!(?:(?:^|[.!?\\n])\\s*(?:(?:a|the|one|common|old|big|biggest|popular|tarot|zodiac|saju|astrology)\\s+){0,2}myths?(?:\\s*#?\\d+)?(?:\\s*[:—–]|\\s+-\\s)|\\b(?:it['’]?s|it is|that['’]?s|that is)\\s+(?:just\\s+|only\\s+)?a\\s+myth\\s+that\\b)(?:(?!\\s*[;—–]|\\s-\\s|,?\\s+(?:but|yet|so|however|instead|though|although)\\b)[^.!?\\n]){0,80})(?<!\\b(?:not|no|never|nor|without|isn['’]?t|aren['’]?t|wasn['’]?t|ain['’]?t|(?:doesn['’]?t|does not|don['’]?t|do not|won['’]?t|will not) (?:mean|promise|bring|predict))\\s+(?:(?:about|for)\\s+)?(?:(?:a|an|the|your|any|some|big|huge|sudden|overnight)\\s+){0,2})\\b(?:windfalls?|jackpots?|lotter(?:y|ies))\\b|\\bget rich\\b|\\bmoney is coming\\b",
-        // "no / never" 는 최상급 자랑일 때 부정이 아니다 — "Never a jackpot like this one", "Never a windfall
-        // this big", "No jackpot compares to this week", "No lottery has odds this good". "Never a jackpot,
-        // always a habit." · "No windfall today, just steady work" 는 통과.
-        '\\b(?:no|never) (?:(?:a|an|such|the|your|any|some|big|huge|sudden|overnight)\\s+){0,3}(?:windfalls?|jackpots?|lotter(?:y|ies))\\b(?=[^.!?\\n,;:]{0,30}\\b(?:like|compares?|beats?|tops?|matches|comes? close|(?:this|so|as) (?:big|sweet|good|huge|large|lucky|rich|generous)|has (?:odds|luck))\\b)',
+        // 횡재·잭팟·복권은 windfallHype 가 본다(아래 money_promise test).
+        '\\bget rich\\b|\\bmoney is coming\\b',
         // 반어 — "Who says it is not a jackpot week? It is."
         '\\bwho (?:says|said)\\b[^.!?\\n]{0,40}\\b(?:windfalls?|jackpots?|lotter(?:y|ies))\\b',
         '\\b(?:buy|sell|invest in) (?:that |the |some |a |your )?(?:crypto|stocks?|shares|bitcoin)\\b|\\b(?:day|time|week|month|moment) to invest\\b|\\bbuy the dip\\b|\\bstock market\\b|\\bcrypto(?:currenc(?:y|ies))?\\b|\\bbitcoin\\b',
@@ -366,6 +452,7 @@ const COPY_SAFETY: Array<{ name: string; re?: RegExp; test?: (text: string) => b
       'i'
     ),
   },
+  { name: 'money_promise', test: windfallHype },
   // 건강 — 진단·치료·약·정신건강 조언. "pre-meeting anxiety"·"a symptom of perfectionism"·
   // "usually a symptom, not the story" 같은 일상 말은 통과(치료 동사·병명·몸과 붙을 때만).
   // 타로 키워드 'Depression'·'Anxiety' 는 소재에서도 뺀다.
@@ -910,10 +997,21 @@ export function copySafetyHits(text: string, opts: { onHoliday?: boolean } = {})
 /* ===================== 이미지 한 장 = 띠 한 마리 ===================== */
 
 // 이미지 문구 속 띠 — 대문자 이름("Rats", "Ox")이나 "-year" 꼴("rat-year people", "born in a Horse
-// year")만 센다(소문자 "walk the dog" 은 띠가 아니다). 그 해를 가리키는 말("the Fire Horse year",
-// "Year of the Goat")은 띠 사람이 아니라 해라서 세지 않는다.
-const MENTION_RE = new RegExp(`\\b(${ANIMAL_WORD})\\b`, 'gi')
+// year")은 띠로 센다. 그 해를 가리키는 말("the Fire Horse year", "Year of the Goat")은 띠 사람이 아니라
+// 해라서 세지 않는다(뒤에 사람 말이 붙으면 — "Year of the Horse folks" — 사람이다).
+// r5: 소문자도 독자를 부르는 꼴이면 띠다 — 복수("horses, ask that favor", "a good day for rats"), 사람
+// 말 앞뒤("horse people", "if you're a horse", "born a rat"), 절 첫머리("The horse waits."). 소문자
+// 단수가 목적어로 오는 말("walk the dog")과 관용구("hold your horses", "rabbit hole", "rat race")는 띠가
+// 아니다. 다른 이름(mice · rams · boars · hens …)은 띠 이름과 다른 한 마리로 센다 — 한 장에 이름 하나.
+const ANIMAL_SYNONYM =
+  '(?:mouse|mice|rams?|lambs?|boars?|hogs?|hens?|cocks?|chickens?|bulls?|cows?|cattle|buffalo(?:e?s)?|bunn(?:y|ies)|hares?|serpents?|pupp(?:y|ies)|hounds?|apes?)'
+const MENTION_RE = new RegExp(`\\b(${ANIMAL_WORD}|${ANIMAL_SYNONYM})\\b`, 'gi')
+const SYNONYM_ONLY_RE = new RegExp(`^${ANIMAL_SYNONYM}$`, 'i')
+const PLURAL_MAIN_RE =
+  /^(?:rats|oxen|oxes|tigers|rabbits|dragons|snakes|horses|goats|monkeys|roosters|dogs|pigs)$/
 const YEAR_NOUN_AFTER_RE = /^[- ]year\b(?!s?[- ](?:people|persons?|folks|friends?|kids|babies))/i
+const PEOPLE_AFTER_RE =
+  /^(?:[- ]years?\b|\s+(?:people|persons?|folks|friends?|kids|crew|babies|natives|signs?|souls|squad|club)\b)/i
 // 해 이름 앞 — 관사, 또는 연도 숫자("2027 Fire Goat year", "The 2027 Goat year", "Your 2027's Goat year").
 const YEAR_NOUN_BEFORE_RE =
   /(?:\b(?:a|an|the|this|next|last)|\b(?:19|20)\d\d(?:['’]s)?)\s+(?:(?:wood|fire|earth|metal|water)[- ])?$/i
@@ -921,15 +1019,53 @@ const YEAR_NOUN_BEFORE_RE =
 const YEAR_NUMBER_AFTER_RE = /^[- ]year\s+\(?(?:of\s+)?(?:19|20)\d\d\b/i
 const BORN_IN_BEFORE_RE =
   /\bborn (?:in|during) (?:a|an|the)\s+(?:(?:wood|fire|earth|metal|water)[- ])?$/i
+// 소문자 단수 — 사람을 부르는 말 뒤("if you're a horse", "born a rat", "fellow rabbit").
+const PERSON_BEFORE_RE =
+  /\b(?:you['’]?re|you are|i['’]?m|i am|we['’]?re|we are|born|being|as|fellow|every|each|dear|calling all)\s+(?:(?:a|an|the)\s+)?(?:(?:wood|fire|earth|metal|water)[- ])?$/i
+// 소문자 — 절 첫머리("The horse waits.", "rams wait").
+const CLAUSE_HEAD_BEFORE_RE =
+  /(?:^|[.!?;:,—–(\n]|\s-\s|\b(?:and|or|but|while|then)\s)\s*["'“‘]?(?:(?:the|a|an|every|each|any|your|all|dear|fellow|you)\s+)?$/i
+// 절 첫머리여도 띠가 아닌 말("the dog park", "rabbit hole", "rat race").
+const NOT_SIGN_AFTER_RE =
+  /^(?:[- ](?:race|holes?|days|business|oil|fruit|balm|sense|cheese|tired|eared|whistle|house|food|treats?|park|walks?|toys?|beds?|leash|sitter|shows?|rides?|riding|racing|power|play|tails?|bite|out|around|market|of\b))|^(?=\s*(?:$|[.!?,;:]))/i
+// 관용구 — 복수여도 띠가 아니다.
+const ANIMAL_IDIOM_RE =
+  /\bhold (?:your|yer|the) horses\b|\bcats and dogs\b|\bsleeping dogs\b|\bwhen pigs fly\b|\bpigs (?:might|could|would|will) fly\b|\bwild horses\b|\bhot dogs\b|\bsea horses\b|\bguinea pigs\b|\b(?:lab|gym|mall|rug|pack) rats\b|\bcount (?:your|the) chickens\b|\bdog[- ]eat[- ]dog\b|\brabbit holes?\b|\brat race\b|\bdark horses?\b/gi
 
-function animalMentions(s: string): Array<{ key: string; at: number }> {
+function synonymKey(word: string): string {
+  const w = word.toLowerCase()
+  const one =
+    w === 'mice'
+      ? 'mouse'
+      : w === 'bunnies'
+        ? 'bunny'
+        : w === 'puppies'
+          ? 'puppy'
+          : w === 'cattle'
+            ? 'cow'
+            : w.endsWith('oes')
+              ? w.slice(0, -2)
+              : w.replace(/s$/, '')
+  return `alt:${one}`
+}
+
+function lowercaseSign(word: string, before: string, after: string): boolean {
+  if (PEOPLE_AFTER_RE.test(after) || PERSON_BEFORE_RE.test(before)) return true
+  if (PLURAL_MAIN_RE.test(word)) return true
+  return CLAUSE_HEAD_BEFORE_RE.test(before) && !NOT_SIGN_AFTER_RE.test(after)
+}
+
+function animalMentions(text: string): Array<{ key: string; at: number }> {
   const out: Array<{ key: string; at: number }> = []
+  // 관용구는 같은 길이 공백으로 가린다(자를 자리 index 가 원문과 같게).
+  const s = text.replace(ANIMAL_IDIOM_RE, (m) => ' '.repeat(m.length))
   for (const m of s.matchAll(MENTION_RE)) {
     const at = m.index ?? 0
-    const before = s.slice(0, at)
-    const after = s.slice(at + m[0].length)
-    if (!/^[A-Z]/.test(m[1]) && !/^[- ]years?\b/i.test(after)) continue
-    if (/\byear of (?:the )?$/i.test(before)) continue
+    const before = s.slice(Math.max(0, at - 60), at)
+    const after = s.slice(at + m[0].length, at + m[0].length + 40)
+    const people = PEOPLE_AFTER_RE.test(after)
+    if (!/^[A-Z]/.test(m[1]) && !lowercaseSign(m[1], before, after)) continue
+    if (/\byear of (?:the )?$/i.test(before) && !people) continue
     if (YEAR_NUMBER_AFTER_RE.test(after)) continue
     if (
       YEAR_NOUN_AFTER_RE.test(after) &&
@@ -938,7 +1074,7 @@ function animalMentions(s: string): Array<{ key: string; at: number }> {
     ) {
       continue
     }
-    out.push({ key: animalKey(m[1]), at })
+    out.push({ key: SYNONYM_ONLY_RE.test(m[1]) ? synonymKey(m[1]) : animalKey(m[1]), at })
   }
   return out
 }
