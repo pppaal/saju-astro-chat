@@ -210,13 +210,15 @@
   flex-shrink: 0;
 }
 
-/* 첫 방문자 안내 풍선 — ⋮ 버튼 위쪽에 떠 있는 말풍선. "클릭해서 써보세요"
+/* 첫 방문자 안내 풍선 — ⋮ 버튼 오른쪽 옆에 떠 있는 말풍선. "클릭해서 써보세요"
    를 보여주고 메뉴를 한 번 열면 영구 dismiss(localStorage). 메뉴가 열려 있을
-   동안에는 숨겨 풍선과 팝오버가 겹치지 않게 한다(렌더 단에서 조건부). */
+   동안에는 숨겨 풍선과 팝오버가 겹치지 않게 한다(렌더 단에서 조건부).
+   예전엔 버튼 위쪽(= textarea 위)에 떠서 입력창 안내 문구(placeholder)를 가렸다 —
+   이제 버튼과 같은 줄(도구 줄의 빈 칸)에 둔다. */
 .toolHintBubble {
   position: absolute;
-  bottom: calc(100% + 8px);
-  left: 0;
+  top: 50%;
+  left: calc(100% + 8px);
   z-index: 19;
   display: inline-flex;
   align-items: center;
@@ -231,33 +233,42 @@
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
   cursor: pointer;
   pointer-events: auto;
+  transform: translateY(-50%);
   animation: toolHintFloat 1.6s ease-in-out infinite;
 }
 
-/* 풍선 꼬리 — 버튼 쪽으로 내려가는 작은 삼각형. background 와 같은 색. */
+/* 풍선 꼬리 — 왼쪽 ⋮ 버튼을 가리키는 작은 삼각형. background 와 같은 색. */
 .toolHintBubble::after {
   content: '';
   position: absolute;
-  top: 100%;
-  left: 14px;
+  top: 50%;
+  right: 100%;
   width: 0;
   height: 0;
+  margin-top: -5px;
   border: 5px solid transparent;
-  border-top-color: rgba(212, 181, 114, 0.96);
-  border-bottom: 0;
+  border-right-color: rgba(212, 181, 114, 0.96);
+  border-left: 0;
 }
 
 .toolHintText {
   display: inline-block;
 }
 
+/* 버튼 쪽으로 살짝 다가갔다 돌아오는 움직임(세로 가운데 정렬 유지). */
 @keyframes toolHintFloat {
   0%,
   100% {
-    transform: translateY(0);
+    transform: translate(0, -50%);
   }
   50% {
-    transform: translateY(-2px);
+    transform: translate(-2px, -50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toolHintBubble {
+    animation: none;
   }
 }
 
