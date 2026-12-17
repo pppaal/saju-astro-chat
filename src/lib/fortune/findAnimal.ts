@@ -115,3 +115,25 @@ export function monthDayLabel(ymd: string, locale: 'ko' | 'en'): string {
   ]
   return `${MONTHS[m - 1]} ${d}`
 }
+
+/**
+ * 입춘이 든 날 이름표 — 보는 사람 존과 한국 날짜가 같으면 'Feb 4', 다르면 둘을 이은 'Feb 3–4'
+ * ('2월 3~4일'). 경계(boundary) 안내에서 고른 날(예: 2월 4일)과 다른 날 하나만 보여 헷갈리지 않게.
+ */
+export function ipchunSpanLabel(ipchun: IpchunDay, locale: 'ko' | 'en'): string {
+  if (ipchun.local === ipchun.kst) return monthDayLabel(ipchun.local, locale)
+  const [first, last] =
+    ipchun.local < ipchun.kst ? [ipchun.local, ipchun.kst] : [ipchun.kst, ipchun.local]
+  const lastDay = Number(last.split('-')[2])
+  if (first.slice(0, 7) !== last.slice(0, 7)) {
+    return `${monthDayLabel(first, locale)}${locale === 'ko' ? '~' : '–'}${monthDayLabel(last, locale)}`
+  }
+  return locale === 'ko'
+    ? `${monthDayLabel(first, locale).replace(/일$/, '')}~${lastDay}일`
+    : `${monthDayLabel(first, locale)}–${lastDay}`
+}
+
+/** 영어 관사 — 'a Horse' · 'an Ox'. */
+export function articleFor(word: string): 'a' | 'an' {
+  return /^[aeiou]/i.test(word) ? 'an' : 'a'
+}

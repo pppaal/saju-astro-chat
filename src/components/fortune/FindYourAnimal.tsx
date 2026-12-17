@@ -9,7 +9,9 @@
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import {
+  articleFor,
   findAnimal,
+  ipchunSpanLabel,
   monthDayLabel,
   type AnimalSlug,
   type FindAnimalResult,
@@ -248,7 +250,7 @@ function ResultBody({
     return (
       <>
         <p style={headline}>
-          {a.emoji} {isKo ? `${a.name}예요` : `You’re a ${a.name}`}
+          {a.emoji} {isKo ? `${a.name}예요` : `You’re ${articleFor(a.name)} ${a.name}`}
         </p>
         {result.beforeIpchun && (
           <p style={body}>
@@ -273,12 +275,12 @@ function ResultBody({
     return (
       <>
         <p style={headline}>
-          {a.emoji} {isKo ? `대부분 ${a.name}예요` : `Most likely a ${a.name}`}
+          {a.emoji} {isKo ? `대부분 ${a.name}예요` : `Most likely ${articleFor(a.name)} ${a.name}`}
         </p>
         <p style={body}>
           {isKo
             ? `${year}년 ${ipchunDay} 입춘 전에 태어났다면 ${prev.emoji} ${prev.name}예요. 월을 고르면 확실해져요.`
-            : `Born before ${ipchunDay}, ${year} (that year’s Ipchun)? Then you’re a ${prev.emoji} ${prev.name}. Pick your month to be sure.`}
+            : `Born before ${ipchunDay}, ${year} (that year’s Ipchun)? Then you’re ${articleFor(prev.name)} ${prev.emoji} ${prev.name}. Pick your month to be sure.`}
         </p>
         <p style={{ ...body, display: 'flex', gap: 14, flexWrap: 'wrap' }}>
           <AnimalLink a={a} locale={locale} />
@@ -288,7 +290,9 @@ function ResultBody({
     )
   }
 
-  // boundary — 입춘이 든 날에 태어났다.
+  // boundary — 입춘이 든 날에 태어났다. 보는 사람 존과 한국 날짜가 갈리면 두 날을 함께 보인다.
+  const ipchunSpan = ipchunSpanLabel(result.ipchun, locale)
+  const splitDay = result.ipchun.local !== result.ipchun.kst
   return (
     <>
       <p style={headline}>
@@ -298,8 +302,10 @@ function ResultBody({
       </p>
       <p style={body}>
         {isKo
-          ? `${year}년 입춘(${ipchunDay})에 태어났어요 — 띠가 바뀌는 바로 그날이라, 태어난 시각과 곳에 따라 갈려요. 입춘 시각 전이면 ${prev.name}, 후면 ${a.name}예요. 태어난 시간까지 넣은 전체 사주에서 확실히 나와요.`
-          : `You were born on Ipchun day (${ipchunDay}, ${year}), the day the animal year turned. It depends on your birth time and place: before that moment you’re a ${prev.name}, after it a ${a.name}. Your full chart, with your birth time, settles it.`}
+          ? `${year}년 입춘(${ipchunSpan}${splitDay ? ', 시간대에 따라 다름' : ''}) 무렵에 태어났어요 — 띠가 바뀌는 바로 그때라, 태어난 시각과 곳에 따라 갈려요. 입춘 시각 전이면 ${prev.name}, 후면 ${a.name}예요. 태어난 시간까지 넣은 전체 사주에서 확실히 나와요.`
+          : splitDay
+            ? `You were born right at Ipchun (${ipchunSpan}, ${year}, depending on time zone), when the animal year turned. It depends on your birth time and place: before that moment you’re ${articleFor(prev.name)} ${prev.name}, after it ${articleFor(a.name)} ${a.name}. Your full chart, with your birth time, settles it.`
+            : `You were born on Ipchun day (${ipchunSpan}, ${year}), the day the animal year turned. It depends on your birth time and place: before that moment you’re ${articleFor(prev.name)} ${prev.name}, after it ${articleFor(a.name)} ${a.name}. Your full chart, with your birth time, settles it.`}
       </p>
       <p style={{ ...body, display: 'flex', gap: 14, flexWrap: 'wrap' }}>
         <AnimalLink a={prev} locale={locale} />

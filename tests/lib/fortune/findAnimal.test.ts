@@ -9,6 +9,7 @@ import {
   ANIMAL_SLUG_ORDER,
   animalSlugForSajuYear,
   findAnimal,
+  ipchunSpanLabel,
   monthDayLabel,
 } from '@/lib/fortune/findAnimal'
 import { buildIpchunTable } from '@/lib/fortune/ipchunTable'
@@ -118,5 +119,14 @@ describe('findAnimal', () => {
   it('월 · 일 이름표', () => {
     expect(monthDayLabel('1990-02-04', 'en')).toBe('Feb 4')
     expect(monthDayLabel('1990-02-04', 'ko')).toBe('2월 4일')
+  })
+
+  it('입춘 날 이름표 — 존마다 날짜가 갈리면 두 날을 잇는다', () => {
+    // 1990 입춘 = 2/4 05:14 KST = 2/3 15:14 EST
+    expect(NY[1990]).toEqual({ local: '1990-02-03', kst: '1990-02-04' })
+    expect(ipchunSpanLabel(NY[1990], 'en')).toBe('Feb 3–4')
+    expect(ipchunSpanLabel(NY[1990], 'ko')).toBe('2월 3~4일')
+    expect(ipchunSpanLabel({ local: '2001-02-04', kst: '2001-02-04' }, 'en')).toBe('Feb 4')
+    expect(ipchunSpanLabel({ local: '2001-02-04', kst: '2001-02-04' }, 'ko')).toBe('2월 4일')
   })
 })
