@@ -9,6 +9,8 @@
 
 import { describe, it, expect } from 'vitest'
 import { chatReplyLang, enabledLocale, KO_ENABLED } from '@/i18n/localeSwitch'
+import tarotDeck from '@/lib/tarot/data'
+import { buildClarifierUserMessage } from '@/lib/tarot/drawClarifierCard'
 
 const KO = { lang: 'ko', mirrorUserLanguage: false }
 const MIRROR = { lang: 'en', mirrorUserLanguage: true }
@@ -131,6 +133,64 @@ describe('chatReplyLang — Korean questions get Korean replies while the site s
     expect(chatReplyLang(text, 'en')).toEqual(KO)
   })
 
+  // 영어 화면의 이름표 — 사주 일간("Yang Fire" · "Yang Earth Day Master"), 지지·로마자 이름("Ja-O" ·
+  // "Yang Mi-ra"), 노드 계산 방식("Mean Node"), 달 이름("May"), 화면 이름("Your 2027 Calendar" ·
+  // "My Day Master") — 에 든 낱말은 영어(·다른 언어) 문장 틀이 아니다. 묻는 낱말("의미?" · "운세?")로
+  // 끝나는 짧은 질문도 한국어다.
+  const KOREAN_WITH_CHART_LABELS = [
+    'Yang Fire 성격?',
+    'Yang Earth Day Master 의미?',
+    'Day Master Yang Wood 뜻?',
+    'Yang Metal 장점?',
+    'Yang Water 직업?',
+    'Yang Fire Day Master 연애?',
+    'Yang Fire Yang Wood 궁합?',
+    'Yin Fire 성격?',
+    'Yin Water Day Master 의미?',
+    'Byeong · Yang Fire 성격?',
+    'Ja-O clash 뭐야?',
+    'Ja Mi 의미?',
+    'Yang Mi-ra 궁합?',
+    'Sim Eun-ji 궁합?',
+    'Ma Dong-seok 궁합?',
+    'Mean Node 의미?',
+    'Mean Lilith 뜻?',
+    'May 운세?',
+    'May 2027 운세?',
+    'next May 운세?',
+    'Your 2027 Calendar 의미?',
+    'My Day Master 의미?',
+    'This Week 운세?',
+    'my chart 의미?',
+    'this week 운세?',
+    'my chart 는?',
+  ]
+
+  it.each(KOREAN_WITH_CHART_LABELS)(
+    'Korean question with an English chart label %j → ko, fresh, after English and in a Korean chat',
+    (text) => {
+      expect(chatReplyLang(text, 'en')).toEqual(KO)
+      expect(chatReplyLang(text, 'en', ['Should I change jobs this year?'])).toEqual(KO)
+      expect(chatReplyLang(text, 'en', ['올해 이직해도 될까요?'])).toEqual(KO)
+    }
+  )
+
+  it.each([
+    'May I ask about 사주?',
+    'What does Yang Fire mean for 이직?',
+    'Is Yang Fire good for 이직?',
+    'My crush 민준?',
+    'Tell me about my 운세',
+    'What is my 운세?',
+    'Is Mean Node better than True Node for 사주?',
+  ])('an English sentence with a chart label or a Korean word %j → fallback', (text) => {
+    expect(chatReplyLang(text, 'en')).toEqual(EN)
+  })
+
+  it('a Spanish sentence with a Korean term still mirrors (two Spanish words, not a romanization)', () => {
+    expect(chatReplyLang('Que significa 사주 para mi?', 'en')).toEqual(MIRROR)
+  })
+
   const ENGLISH_QUOTING_KOREAN = [
     'What does 사주 mean?',
     'Is 이직 good this year?',
@@ -236,6 +296,11 @@ describe('chatReplyLang — Korean questions get Korean replies while the site s
       '영어로 대답해 주세요',
       '영어로 부탁해요',
       '한국어로 하지 말고 영어로 해줘',
+      '영어로 답변해줘',
+      '영어로 알려줘',
+      '영어로 써줘',
+      '영어로 번역해줘',
+      '영어로 대답해',
     ])('%j → en', (text) => {
       expect(chatReplyLang(text, 'en', [KO_Q])).toEqual(EN)
       // 직접 요청은 fallback 이 아니라 영어다.
@@ -248,6 +313,8 @@ describe('chatReplyLang — Korean questions get Korean replies while the site s
       '왜 영어로 답해?',
       '왜 영어로 대답해요? 한국어로 해주세요',
       'Day Master 영어로 뭐야?',
+      '왜 영어로 대답해',
+      '왜 자꾸 영어로 대답해?',
     ])('a Korean complaint or question about English %j is not a request → ko', (text) => {
       expect(chatReplyLang(text, 'en')).toEqual(KO)
     })
@@ -323,6 +390,67 @@ describe('chatReplyLang — Korean questions get Korean replies while the site s
       expect(chatReplyLang('??', 'en', ['ㅋㅋ', undefined, null, 42])).toEqual(EN)
       expect(chatReplyLang('??', 'en', [KO_Q, undefined])).toEqual(KO)
     })
+  })
+
+  describe('the clarifier ("draw one more card") auto-message is not written by the user', () => {
+    const KO_Q = '올해 이직해도 될까요?'
+    const EN_Q = 'Should I change jobs this year?'
+
+    it('every card, upright and reversed, either header → the earlier user message decides', () => {
+      for (const card of tarotDeck) {
+        for (const isReversed of [false, true]) {
+          for (const header of ['en', 'ko'] as const) {
+            const msg = buildClarifierUserMessage(
+              { name: card.name, nameKo: card.nameKo, image: card.image, isReversed },
+              header
+            )
+            expect(chatReplyLang(msg, 'en', [KO_Q])).toEqual(KO)
+            expect(chatReplyLang(msg, 'en', [EN_Q])).toEqual(EN)
+            expect(chatReplyLang(msg, 'en', [])).toEqual(EN)
+            expect(chatReplyLang(msg, 'ko', [])).toEqual({ lang: 'ko', mirrorUserLanguage: false })
+            // 보충 카드 뒤의 맞장구도 그 앞 질문을 따른다.
+            expect(chatReplyLang('ㅠㅠ', 'en', [KO_Q, msg])).toEqual(KO)
+          }
+        }
+      }
+    })
+
+    it('a Korean "한 장 더 뽑아줘" (turned into the English auto-message) after a Korean reading → ko', () => {
+      const msg = buildClarifierUserMessage(
+        { name: 'The Moon', nameKo: '달', image: '/cards/major/18-moon.webp', isReversed: true },
+        'en'
+      )
+      expect(
+        chatReplyLang(msg, 'en', ['그 사람이 다시 연락할까요?', '언제쯤 연락 올까요?'])
+      ).toEqual(KO)
+    })
+  })
+
+  it('long adversarial messages stay cheap (quote + 20k Hangul, 13-message look-back)', () => {
+    const N = 20_000
+    const fill = (unit: string) => unit.repeat(Math.ceil(N / unit.length)).slice(0, N)
+    const msgs = [
+      '"' + fill('가'),
+      '“' + fill('가나 '),
+      '"' + fill('is is 가 '),
+      "'" + fill('ab가 '),
+      '영어로' + ' '.repeat(N),
+    ]
+    const t0 = performance.now()
+    for (const m of msgs) {
+      chatReplyLang(m, 'en', [])
+      chatReplyLang('ㅠㅠ', 'en', Array(12).fill(m))
+    }
+    // 고치기 전엔 이 묶음이 수 초(한 메시지 ≈ 0.8초, 되짚기 ≈ 1.9초)였다. 지금은 수 ms.
+    expect(performance.now() - t0).toBeLessThan(500)
+  })
+
+  it('a long pasted English text ending in a Korean question is still Korean', () => {
+    const pasted = 'Your chart says you should avoid big decisions this month. '.repeat(200)
+    expect(chatReplyLang(`${pasted}이게 무슨 뜻이에요?`, 'en')).toEqual(KO)
+    expect(chatReplyLang(`${pasted}What does this mean?`, 'en', ['올해 이직해도 될까요?'])).toEqual(
+      EN
+    )
   })
 
   it('non-string input falls back', () => {

@@ -10,6 +10,8 @@
  *  - 판단 불가 메시지(ㅠㅠ · ??)와 한글 섞인 영어 문장은 앞 사용자 메시지 언어
  *  - 영어 문장을 붙여 넣고 한국어로 묻거나 "한국어로 설명해줘" 하면 한국어 — 첫 메시지든 영어 대화 중이든
  *  - 영어 대화 속 "Future with 지훈?"(전치사 + 한글 이름)은 영어 그대로
+ *  - 영어 화면 이름표("Yang Fire 성격?" · "Mean Node 의미?")를 쓴 한국어 질문은 한국어
+ *  - "한 장 더 뽑기" 자동 메시지(영어)는 앞 사용자 메시지 언어를 따른다
  *  - 한국어 위기 안내에도 미국 988 이 남는다(영어 전용 사이트 = 미국 사용자), 한국 번호는 109
  * 채널: 운명 상담(/api/counselor/realtime) · 궁합 상담(/api/compatibility/counselor) ·
  * 타로 후속 질문(/api/tarot/followup). warm 은 메시지가 없어 사이트 로케일(en)로만 워밍한다.
@@ -105,6 +107,7 @@ import { buildDestinyCounselorPrompt } from '@/lib/prompts/destinyCounselorPromp
 import { buildCompatibilityCounselorPrompt } from '@/lib/prompts/compatibilityCounselorPrompt'
 import { pickTarotFollowupRules } from '@/lib/tarot/promptShared'
 import { crisisMessage } from '@/lib/safety/crisis'
+import { buildClarifierUserMessage } from '@/lib/tarot/drawClarifierCard'
 
 const KO_Q = '올해 이직해도 될까요?'
 const EN_Q = 'Should I change jobs this year?'
@@ -123,6 +126,14 @@ const EN_THEN_KO = [
 ]
 // 영어 대화 속 짧은 영어 질문 + 한글 이름 — 영어(전치사가 한글 이름을 부린다).
 const EN_WITH_NAME = ['Future with 지훈?', 'Career with 삼성?', 'Compatibility with 서연?']
+// 영어 화면의 이름표(일간 "Yang Fire", 노드 "Mean Node")를 쓴 짧은 한국어 질문 — 한국어.
+const KO_WITH_LABEL = ['Yang Fire 성격?', 'Yang Earth Day Master 의미?', 'Mean Node 의미?']
+// "한 장 더 뽑기" 버튼(또는 타로 후속 입력의 "한 장 더 뽑아줘")이 보내는 자동 메시지 — 사이트 로케일(영어)로
+// 만들어진다. 사용자가 쓴 언어가 아니므로 앞 사용자 메시지가 답 언어를 정한다.
+const CLARIFIER_MSG = buildClarifierUserMessage(
+  { name: 'The Moon', nameKo: '달', image: '/cards/major/18-moon.webp', isReversed: true },
+  'en'
+)
 
 function post(path: string, body: unknown): NextRequest {
   return new NextRequest(`http://localhost${path}`, {
@@ -400,6 +411,41 @@ describe('/api/counselor/realtime — reply language follows the latest message'
     expect(en.systemPrompt).toBe(buildDestinyCounselorPrompt('en', BOTH))
   })
 
+  it.each(KO_WITH_LABEL)(
+    'a fresh chat opening with %j (Day Master / node label, Korean question) → KO prompt and context',
+    async (q) => {
+      const arg = await send([{ role: 'user', content: q }])
+      expect(h.ensureCounselorContext.mock.calls[0][2]).toBe('ko')
+      expect(arg.systemPrompt).toBe(buildDestinyCounselorPrompt('ko', BOTH))
+      expect(arg.systemPrompt).not.toContain('English only')
+      expect(arg.cachedUserContext).toBe('<birth_data>ctx-ko</birth_data>')
+    }
+  )
+
+  it('the clarifier button in a Korean chat keeps the KO prompt and context', async () => {
+    const arg = await send([
+      { role: 'user', content: KO_Q },
+      { role: 'assistant', content: '올해는 흐름이 좋아요.' },
+      { role: 'user', content: CLARIFIER_MSG },
+    ])
+    expect(h.ensureCounselorContext.mock.calls[0][2]).toBe('ko')
+    expect(arg.systemPrompt).toBe(buildDestinyCounselorPrompt('ko', BOTH))
+    expect(arg.systemPrompt).not.toContain('English only')
+    expect(arg.cachedUserContext).toBe('<birth_data>ctx-ko</birth_data>')
+  })
+
+  it('the clarifier button in an English chat keeps the EN prompt, byte-identical', async () => {
+    const arg = await send([
+      { role: 'user', content: EN_Q },
+      { role: 'assistant', content: 'This year looks good.' },
+      { role: 'user', content: CLARIFIER_MSG },
+    ])
+    expect(h.ensureCounselorContext.mock.calls[0][2]).toBe('en')
+    expect(arg.systemPrompt).toBe(buildDestinyCounselorPrompt('en', BOTH))
+    expect(arg.cachedUserContext).toBe('<birth_data>ctx-en</birth_data>')
+    expect(arg.userPrompt).not.toContain('[Reply language]')
+  })
+
   it('warm has no message yet → warms with the site locale (en)', async () => {
     const res = await warmPOST(post('/api/counselor/warm', { ...base, lang: 'ko' }))
     expect(res.status).toBe(200)
@@ -538,6 +584,39 @@ describe('/api/compatibility/counselor — reply language follows the latest mes
     expect(arg.systemPrompt.startsWith(buildCompatibilityCounselorPrompt('en', BOTH))).toBe(true)
     expect(arg.cachedUserContext).toBe('compat-ctx-en')
     expect(arg.userPrompt).toBe(q)
+  })
+
+  it.each(KO_WITH_LABEL)('a fresh chat opening with %j → KO prompt and context', async (q) => {
+    const arg = await send(q)
+    expect(h.buildCompatCounselorContext.mock.calls[0][0].lang).toBe('ko')
+    expect(arg.systemPrompt.startsWith(buildCompatibilityCounselorPrompt('ko', BOTH))).toBe(true)
+    expect(arg.cachedUserContext).toBe('compat-ctx-ko')
+  })
+
+  it('the clarifier button in a Korean chat keeps KO; in an English chat keeps EN', async () => {
+    const ko = await sendTurns([
+      { role: 'user', content: KO_COMPAT_Q },
+      { role: 'assistant', content: '두 분은 잘 맞는 편이에요.' },
+      { role: 'user', content: CLARIFIER_MSG },
+    ])
+    expect(h.buildCompatCounselorContext.mock.calls[0][0].lang).toBe('ko')
+    expect(ko.systemPrompt.startsWith(buildCompatibilityCounselorPrompt('ko', BOTH))).toBe(true)
+    expect(ko.systemPrompt).toContain('반드시 한국어로만 답한다')
+    expect(ko.cachedUserContext).toBe('compat-ctx-ko')
+
+    vi.clearAllMocks()
+    h.streamClaudeAsSSE.mockResolvedValue(new NextResponse('stream-ok'))
+    const en = await sendTurns([
+      { role: 'user', content: 'How compatible are we?' },
+      { role: 'assistant', content: 'You two balance each other well.' },
+      { role: 'user', content: CLARIFIER_MSG },
+    ])
+    expect(h.buildCompatCounselorContext.mock.calls[0][0].lang).toBe('en')
+    expect(en.systemPrompt.startsWith(buildCompatibilityCounselorPrompt('en', BOTH))).toBe(true)
+    expect(en.cachedUserContext).toBe('compat-ctx-en')
+    // 궁합 라우트는 턴의 줄바꿈을 한 칸으로 접는다 — 머리말과 카드 이름은 그대로.
+    expect(en.userPrompt).toContain('🃏 One more clarifier card drawn: **The Moon (reversed)**')
+    expect(en.userPrompt).not.toContain('[Reply language]')
   })
 
   it('Korean distress → Korean crisis notice that still lists US 988 (nothing charged)', async () => {
@@ -682,6 +761,45 @@ describe('/api/tarot/followup — reply language follows the follow-up question'
     expect(arg.systemPrompt).toBe(pickTarotFollowupRules('en'))
     expect(arg.cachedUserContext).toContain('1. [Past] The Fool')
     expect(arg.userPrompt).toBe(`# Follow-up question\n${q}\n\n# Answer`)
+  })
+
+  it('"Yang Fire 성격?" as the first follow-up of an English reading → KO rules', async () => {
+    const arg = await send('Yang Fire 성격?')
+    expect(arg.systemPrompt).toBe(pickTarotFollowupRules('ko'))
+    expect(arg.cachedUserContext).toContain('1. [과거] 바보')
+  })
+
+  it('the clarifier draw after a Korean reading keeps KO rules and KO cards', async () => {
+    const arg = await send(CLARIFIER_MSG, {
+      originalQuestion: '그 사람이 다시 연락할까요?',
+      history: [
+        { role: 'user', content: '언제쯤 연락 올까요?' },
+        { role: 'assistant', content: '2-3주 안에 올 것 같아요.' },
+      ],
+    })
+    expect(arg.systemPrompt).toBe(pickTarotFollowupRules('ko'))
+    expect(arg.systemPrompt).not.toContain('English only')
+    expect(arg.cachedUserContext).toContain('1. [과거] 바보')
+    expect(arg.userPrompt).toBe(`# 후속 질문\n${CLARIFIER_MSG}\n\n# 답변`)
+    // 과금은 그대로 — 한 번.
+    expect(h.checkAndConsumeCredits).toHaveBeenCalledTimes(1)
+  })
+
+  it('the clarifier draw as the first follow-up of a Korean question (no history) → KO rules', async () => {
+    const arg = await send(CLARIFIER_MSG, { originalQuestion: '그 사람이 다시 연락할까요?' })
+    expect(arg.systemPrompt).toBe(pickTarotFollowupRules('ko'))
+  })
+
+  it('the clarifier draw after an English reading keeps the EN rules, byte-identical', async () => {
+    const arg = await send(CLARIFIER_MSG, {
+      history: [
+        { role: 'user', content: 'How does the other person feel?' },
+        { role: 'assistant', content: 'They still seem unsure.' },
+      ],
+    })
+    expect(arg.systemPrompt).toBe(pickTarotFollowupRules('en'))
+    expect(arg.cachedUserContext).toContain('1. [Past] The Fool')
+    expect(arg.userPrompt).toBe(`# Follow-up question\n${CLARIFIER_MSG}\n\n# Answer`)
   })
 
   it('Korean distress → Korean crisis answer that still lists US 988 (nothing charged)', async () => {

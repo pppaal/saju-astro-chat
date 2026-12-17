@@ -274,6 +274,19 @@ describe('mergeCounselorFollowUps', () => {
     expect(chips('ㅠㅠ').some((q) => HANGUL.test(q))).toBe(false)
   })
 
+  it('the clarifier auto-message in a Korean chat → Korean chips; in an English chat → English', () => {
+    const clarifier =
+      '🃏 One more clarifier card drawn: **The Moon (reversed)**\n\n![The Moon](/cards/major/18-moon.webp)'
+    expect(chips(clarifier, ['올해 이직해도 될까요?']).every((q) => HANGUL.test(q))).toBe(true)
+    expect(chips(clarifier, ['Should I change jobs this year?']).some((q) => HANGUL.test(q))).toBe(
+      false
+    )
+  })
+
+  it('Korean question with a Day Master label ("Yang Fire 성격?") → Korean chips', () => {
+    expect(chips('Yang Fire 성격?').every((q) => HANGUL.test(q))).toBe(true)
+  })
+
   it('mixed Korean question with UI terms → Korean chips; English question → English chips', () => {
     expect(chips('Saturn return 언제야?').every((q) => HANGUL.test(q))).toBe(true)
     expect(

@@ -165,10 +165,29 @@ const FOREIGN_WORDS = new Set(
     'ben ve bir bu için ile değil yıl iş nasıl'
   ).split(' ')
 )
+// FOREIGN 낱말 가운데 한국어 이름·사주 용어의 로마자 표기와 철자가 같은 것 — 문장 틀 점수(isKoreanFramed)
+// 에서 뺀다. 영어 화면의 일간 이름("Yang Fire" · "Yang Wood Day Master"), 지지("Ja" · "Mi"), 로마자
+// 이름("Yang Mi-ra" · "Sim Eun-ji" · "Ma Dong-seok")이 한국어 질문에 그대로 따라온다.
+const KO_ROMANIZATION_WORDS = new Set(
+  'yang mi ja ma da um sim il se yo bu de un eu du di che ke dan bin ne'.split(' ')
+)
+// 영어 한정사(소유격·지시어) — 뒤에 대문자 낱말(또는 숫자 + 대문자 낱말)이 오면 화면 이름의 일부다
+// ("My Day Master", "Your 2027 Calendar", "This Week").
+const EN_DETERMINER_WORDS = new Set(
+  'my your his her its our their this that these those'.split(' ')
+)
+// "mean" 이 화면 용어의 일부인 경우("Mean Node", "Mean Lilith") — 뒤 낱말.
+const MEAN_LABEL_NEXT_WORDS = new Set('node nodes lilith apogee'.split(' '))
 // 한국어 문장 끝 — 의문사 · 묻거나 부탁하는 어미로 끝나는 마지막 낱말("언제야", "뭐", "끝나요", "알려줘").
 // 이름·명사로 흔히 끝나는 음절(아 · 어 · 나 · 지 · 다 · 해)은 뺐다 — "I love 지아" 가 한국어가 되지 않게.
 const KO_QUESTION_END_RE =
   /(?:요|까|니|냐|줘|죠|야|돼|래|언제|뭐|왜|어디|누구|얼마|몇|무슨|어때|어떻게|어떤)$/u
+// 한국어 질문을 끝맺는 낱말 — 묻는 명사("의미?" · "운세는?" · "궁합?")와 반말 형용사("좋아?" ·
+// "괜찮아?"). 이름이 아니라 묻는 말이라 마지막 낱말이 이것이면 묻는 어미와 같이 본다
+// ("my chart 의미?" · "this week 운세?"). 조사(은 · 는 · 이 · 가 · 도 · 만 · 요)가 붙어도 되고, 띄어 쓴
+// 조사 하나("my chart 는?")도 묻는 말이다.
+const KO_QUESTION_WORD_RE =
+  /^(?:의미|뜻|해석|설명|성격|특징|장점|단점|장단점|궁합|운세|운|연애운|애정운|재물운|금전운|직업운|사업운|건강운|결혼운|학업운|시험운|이직운|조언|전망|흐름|좋아|괜찮아|맞아|나빠|위험해|조심)(?:은|는|이|가|을|를|도|만|요)?$|^(?:은|는)$/u
 // 한국어 절의 끝 — 묻는 어미에 끝맺는 어미(다 · 네)를 더한다. 한글 낱말이 둘 이상 이어진 구간의 끝에만
 // 쓴다(hasKoreanClause) — 한 낱말 이름("지아" · "하은")은 여기 걸리지 않는다.
 const KO_CLAUSE_END_RE =
@@ -180,22 +199,36 @@ const CLAUSE_PUNCT_END_RE = /[.?!,~…。？！，]$/u
 const EN_PREP_BEFORE_KO = new Set('with for to on about from of at by'.split(' '))
 // 답 언어를 직접 고른 요청 — 문장 틀보다 앞선다. 메시지 안에 둘 다 있으면 나중 것이 이긴다.
 //  - 한국어: "한국어로 · 한국말로 · 한글로 · 우리말로"(어디든), "(answer|reply|…) in Korean", "Korean please"
-//  - 영어: "영어로 (답|대답|말|설명)해 줘 · 해 주세요 · 부탁", "(answer|reply|…) in English", "English please"
+//  - 영어: "영어로 (답|대답|답변|말|설명|번역)해 줘 · 해 주세요 · 부탁", "영어로 알려 줘 · 써 줘", 메시지 끝의
+//    "영어로 대답해", "(answer|reply|…) in English", "English please"
 // 영어로 쓴 요청은 절 첫머리이거나 부탁하는 말 뒤여야 하고, 바로 앞(같은 절의 세 낱말)에
 // 부정·불평(don't · stop · never · not · why)이 있으면 요청이 아니다 —
-// "Why do you answer in English?" · "Don't reply in Korean". 한국어 불평("왜 영어로 답해?")은 부탁 어미가
-// 없어 애초에 걸리지 않는다.
+// "Why do you answer in English?" · "Don't reply in Korean". 한국어로 쓴 요청도 같은 절 앞에 "왜" 가 있으면
+// 불평이다("왜 영어로 대답해"). 물음표로 끝나는 "영어로 답해?" 는 부탁 어미가 없어 애초에 걸리지 않는다.
 const KO_REPLY_REQUEST_RE =
   /(?:한국어|한국말|한글|우리말)\s*로|\b(?:answer|reply|respond|write|speak|talk|explain|continue|chat|tell)\b(?:\s+[a-z']+){0,3}\s+in\s+korean\b|\b(?:in\s+)?korean\s+(?:please|pls|plz)\b/giu
 const EN_REPLY_REQUEST_RE =
-  /영어로\s*(?:만\s*)?(?:답|대답|말|설명|얘기|이야기)?\s*해\s*(?:줘|주세요|주실|줄래|줄|달라)|영어로\s*(?:만\s*)?부탁|\b(?:answer|reply|respond|write|speak|talk|explain|continue|chat|tell)\b(?:\s+[a-z']+){0,3}\s+in\s+english\b|\b(?:in\s+)?english\s+(?:please|pls|plz|only)\b/giu
+  /영어로\s{0,3}(?:만\s{0,3})?(?:답|대답|답변|말|설명|얘기|이야기|번역|정리)?\s{0,3}해\s{0,3}(?:줘|주세요|주실|줄래|줄|달라)|영어로\s{0,3}(?:만\s{0,3})?(?:알려|써|적어|보여)\s{0,3}(?:줘|주세요|주실|줄래|줄|달라)|영어로\s{0,3}(?:만\s{0,3})?부탁|영어로\s{0,3}(?:만\s{0,3})?(?:답|대답|답변|말|설명|얘기|번역)\s{0,3}해(?=[\s.!~]*$)|\b(?:answer|reply|respond|write|speak|talk|explain|continue|chat|tell)\b(?:\s+[a-z']+){0,3}\s+in\s+english\b|\b(?:in\s+)?english\s+(?:please|pls|plz|only)\b/giu
 const REQUEST_NEGATION_RE = /\b(?:don'?t|do\s+not|doesn'?t|stop|never|not|why)\b/iu
+// 한국어로 쓴 요청 앞(같은 절)의 불평 — "왜 영어로 대답해" 는 요청이 아니다.
+const KO_REQUEST_COMPLAINT_RE = /왜/u
 // 영어로 쓴 요청은 절 첫머리이거나 부탁하는 말(please · can · could …) 뒤여야 한다 — "Should I write my
 // resume in English?" 같은 질문은 요청이 아니다.
 const REQUEST_LEAD_RE = /\b(?:please|pls|plz|can|could|would|will|kindly|just)\b/iu
-// 따옴표로 인용한 한국어(한글이 든 따옴표 구간). 단어 안의 아포스트로피(What's · I'm)는 따옴표로 보지 않는다.
-const QUOTED_HANGUL_RE =
-  /(?<![A-Za-z])["'“‘「『][^"'“”‘’「」『』\n]*[\u3131-\u318e\uac00-\ud7a3][^"'“”‘’「」『』\n]*["'”’」』](?![A-Za-z])/gu
+// 따옴표 구간(한 줄 안). 단어 안의 아포스트로피(What's · I'm)는 따옴표로 보지 않는다. 한글이 들었는지는
+// replace 콜백(classifyChatText)이 본다 — 정규식 안에서 한글을 요구하면 닫는 따옴표 없는 긴 한글 줄에서
+// 되짚기가 길이의 제곱으로 는다(2만 자 한 줄 ≈ 0.8초). 이 꼴은 따옴표마다 다음 따옴표까지만 훑어 선형이다.
+const QUOTED_SPAN_RE = /(?<![A-Za-z])["'“‘「『][^"'“”‘’「」『』\n]*["'”’」』](?![A-Za-z])/gu
+const HANGUL_ANY_RE = /[\u3131-\u318e\uac00-\ud7a3]/u
+// 보충 카드(클래리파이어) 버튼이 보내는 자동 메시지의 머리말 — buildClarifierUserMessage
+// (@/lib/tarot/drawClarifierCard). 사이트 로케일(지금은 영어)로 만들어져 사용자가 쓴 언어가 아니다.
+// 판단 불가로 두고 앞 메시지가 정한다(한국어 대화 중 "한 장 더 뽑아줘" → 이 영어 메시지 → 한국어 답).
+const CLARIFIER_AUTO_MESSAGE_RE =
+  /^\s*🃏\s*(?:One more clarifier card drawn|보충 카드 한 장을 더 뽑았어요)\s*:/u
+// 판단에 쓰는 길이 — 긴 메시지는 앞 2,000자 + 뒤 2,000자만 본다. 언어는 앞뒤로 충분히 드러나고(붙여 넣은
+// 영어 + 끝의 한국어 질문도 뒤쪽에 남는다), 2만 자 메시지 13개를 되짚어도 판단 비용이 일정하다.
+const CLASSIFY_HEAD_CHARS = 2000
+const CLASSIFY_TAIL_CHARS = 2000
 
 function isHangulSyllable(ch: string): boolean {
   const cp = ch.codePointAt(0) ?? 0
@@ -250,15 +283,17 @@ function lastRequestIndex(re: RegExp, text: string): number {
   let last = -1
   for (const m of text.matchAll(re)) {
     const at = m.index ?? 0
+    const clause =
+      text
+        .slice(Math.max(0, at - 80), at)
+        .split(/[.?!,;\n]/u)
+        .pop() ?? ''
     if (ASCII_LETTER_RE.test(m[0].charAt(0))) {
-      const clause =
-        text
-          .slice(Math.max(0, at - 80), at)
-          .split(/[.?!,;\n]/u)
-          .pop() ?? ''
       const before = clause.trim().split(/\s+/u).slice(-3).join(' ')
       if (REQUEST_NEGATION_RE.test(before)) continue
       if (before && !REQUEST_LEAD_RE.test(before)) continue
+    } else if (KO_REQUEST_COMPLAINT_RE.test(clause)) {
+      continue
     }
     last = at
   }
@@ -275,18 +310,19 @@ function requestedReplyLang(text: string): 'ko' | 'en' | null {
 
 /**
  * 한글이 섞인 메시지가 한국어 문장인가 — 문장의 틀로 본다. 한국어 쪽 점수는 한글 음절이 든 낱말 수
- * (+ 마지막 낱말이 의문사·묻는 어미면 1), 영어 쪽 점수는 영어 문장 틀 낱말(EN_FRAME_WORDS) · 다른 라틴
- * 언어 낱말(FOREIGN_WORDS) · 악센트 낱말 · 한글 낱말 바로 앞의 영어 전치사 수(+ 첫 낱말이 EN_LEAD_WORDS
- * 면 1). 한국어 쪽이 크면 한국어.
+ * (+ 마지막 낱말이 의문사·묻는 어미·묻는 낱말이면 1), 영어 쪽 점수는 영어 문장 틀 낱말(EN_FRAME_WORDS) · 악센트
+ * 낱말 · 다른 라틴 언어 낱말(FOREIGN_WORDS, 서로 다른 낱말 둘 이상일 때) · 한글 낱말 바로 앞의 영어
+ * 전치사 수(+ 첫 낱말이 EN_LEAD_WORDS 면 1). 한국어 쪽이 크면 한국어. 화면 용어·이름의 일부인 낱말
+ * ("Mean Node" · "May 2027" · "Your 2027 Calendar" · "Yang Fire" · "Ja-O")은 틀로 세지 않는다.
  *  - "Saturn return 언제야?" · "Moon sign 뭐야?" · "Google 이직?" → 영어 틀 낱말 0 → 한국어
  *  - "Venus in Scorpio 연애 스타일?" → in 은 틀 낱말이 아님 → 한국어
+ *  - "Yang Fire 성격?" · "Mean Node 의미?" · "May 운세?" → 화면 용어 → 한국어
  *  - "What does 사주 mean?" (what · does · mean) · "I love 김치" (i) · "Thank you 선생님" → 영어
  *  - "Future with 지훈?" · "Career with 삼성?" (with + 한글) → 동점 → 영어(앞 메시지가 동점을 가른다)
  */
 function isKoreanFramed(text: string): boolean {
   let koTokens = 0
   let prepBeforeKo = 0
-  let firstLetters = ''
   let lastLetters = ''
   for (const tok of text.split(/\s+/u)) {
     let letters = ''
@@ -299,26 +335,65 @@ function isKoreanFramed(text: string): boolean {
       // 영어 전치사 바로 뒤의 한글 낱말 — "Career with 삼성?", "Thoughts on 지훈?" 은 영어 문장이다.
       if (EN_PREP_BEFORE_KO.has(lastLetters.toLowerCase())) prepBeforeKo++
     }
-    if (!firstLetters) firstLetters = letters
     lastLetters = letters
   }
   if (koTokens === 0) return false
   const koScore =
     koTokens +
-    (HANGUL_SYLLABLE_RE.test(lastLetters) && KO_QUESTION_END_RE.test(lastLetters) ? 1 : 0)
+    (HANGUL_SYLLABLE_RE.test(lastLetters) &&
+    (KO_QUESTION_END_RE.test(lastLetters) || KO_QUESTION_WORD_RE.test(lastLetters))
+      ? 1
+      : 0)
+  // 낱말(글자 덩어리) · 숫자 덩어리 순서열 — 다음 낱말을 보고 화면 용어("Mean Node" · "May 2027" ·
+  // "Your 2027 Calendar")를 문장 틀에서 가른다.
+  const words = text.match(/\p{L}+|\p{N}+/gu) ?? []
+  const isLatinWord = (w: string | undefined): w is string =>
+    !!w && [...w].every((c) => LATIN_SCRIPT_RE.test(c))
+  const isNumber = (w: string | undefined): boolean => !!w && /^\p{N}+$/u.test(w)
+  // 대문자로 시작하는, 문장 틀 낱말이 아닌 라틴 낱말 — 화면 이름·고유명사의 첫 글자.
+  const isLabelWord = (w: string | undefined): boolean =>
+    isLatinWord(w) && /^\p{Lu}/u.test(w) && !EN_FRAME_WORDS.has(w.toLowerCase())
+  /** 이 라틴 낱말이 문장 틀이 아니라 화면 용어·이름의 일부인가. */
+  const isLabelPart = (i: number): boolean => {
+    const word = words[i]
+    const lower = word.toLowerCase()
+    const next = words[i + 1]
+    // "Mean Node" · "Mean Lilith" — 노드·릴리스 계산 방식 이름.
+    if (lower === 'mean') return !!next && MEAN_LABEL_NEXT_WORDS.has(next.toLowerCase())
+    // 달 이름 "May" — 뒤가 라틴 낱말이 아니면("May 운세?" · "May 2027 어때?") 조동사가 아니다.
+    if (lower === 'may') return !isLatinWord(next)
+    // 대문자 한정사 + 대문자 낱말(또는 숫자 + 대문자 낱말) — "My Day Master" · "Your 2027 Calendar".
+    if (EN_DETERMINER_WORDS.has(lower) && /^\p{Lu}/u.test(word)) {
+      return isLabelWord(next) || (isNumber(next) && isLabelWord(words[i + 2]))
+    }
+    return false
+  }
   let frameHits = 0
-  for (const word of text.toLowerCase().split(WORD_SPLIT_RE)) {
-    if (!word || HANGUL_SCRIPT_RE.test(word)) continue
-    if (![...word].every((c) => LATIN_SCRIPT_RE.test(c))) continue
-    if (
-      EN_FRAME_WORDS.has(word) ||
-      FOREIGN_WORDS.has(word) ||
-      [...word].some((c) => !ASCII_LETTER_RE.test(c))
-    ) {
+  let leadHit = false
+  let firstWordSeen = false
+  // 다른 라틴 언어 낱말 — 서로 다른 낱말 둘 이상일 때만 그 언어 문장의 틀로 친다. 한 낱말은 이름·용어와
+  // 철자가 겹치기 쉽다("Ben" · "Ella"). 로마자 표기와 같은 낱말(KO_ROMANIZATION_WORDS)은 아예 세지 않는다.
+  const foreignHits = new Set<string>()
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i]
+    if (isNumber(word)) continue
+    const isFirstWord = !firstWordSeen
+    firstWordSeen = true
+    if (!isLatinWord(word)) continue
+    const lower = word.toLowerCase()
+    if (EN_FRAME_WORDS.has(lower)) {
+      if (isLabelPart(i)) continue
       frameHits++
+      if (isFirstWord && EN_LEAD_WORDS.has(lower)) leadHit = true
+    } else if ([...word].some((c) => !ASCII_LETTER_RE.test(c))) {
+      // 영어에 없는 악센트 글자(qué · für · você)는 늘 영어 아닌 라틴 언어 문장의 틀이다.
+      frameHits++
+    } else if (FOREIGN_WORDS.has(lower) && !KO_ROMANIZATION_WORDS.has(lower)) {
+      foreignHits.add(lower)
     }
   }
-  const enScore = frameHits + prepBeforeKo + (EN_LEAD_WORDS.has(firstLetters.toLowerCase()) ? 1 : 0)
+  if (foreignHits.size >= 2) frameHits += foreignHits.size
+  const enScore = frameHits + prepBeforeKo + (leadHit ? 1 : 0)
   return koScore > enScore
 }
 
@@ -394,9 +469,15 @@ function classifyMessage(text: string): 'ko' | 'other' | 'en' | null {
  * classifyMessage + 인용 처리: 따옴표로 인용한 한국어("My bf texted me '오늘 바빠서 연락 못해' …")는
  * 빼고 본다 — 인용 밖이 판단 가능하면 그 결과, 아니면(인용뿐 · 맞장구뿐) 원문 그대로.
  * 답 언어를 직접 고른 요청(인용 밖)이 있으면 그게 먼저다 — 'en-request' 는 앞 메시지로 뒤집지 않는 영어.
+ * 보충 카드 자동 메시지는 판단 불가(null)다. 긴 메시지는 앞뒤 일부만 본다(CLASSIFY_HEAD/TAIL_CHARS).
  */
-function classifyChatText(text: string): 'ko' | 'other' | 'en' | 'en-request' | null {
-  const unquoted = text.replace(QUOTED_HANGUL_RE, ' ')
+function classifyChatText(raw: string): 'ko' | 'other' | 'en' | 'en-request' | null {
+  if (CLARIFIER_AUTO_MESSAGE_RE.test(raw)) return null
+  const text =
+    raw.length > CLASSIFY_HEAD_CHARS + CLASSIFY_TAIL_CHARS
+      ? `${raw.slice(0, CLASSIFY_HEAD_CHARS)}\n${raw.slice(-CLASSIFY_TAIL_CHARS)}`
+      : raw
+  const unquoted = text.replace(QUOTED_SPAN_RE, (span) => (HANGUL_ANY_RE.test(span) ? ' ' : span))
   const requested = requestedReplyLang(unquoted)
   if (requested === 'ko') return 'ko'
   if (requested === 'en') return 'en-request'
