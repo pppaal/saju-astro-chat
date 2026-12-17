@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import BirthInfoModal from '@/app/(main)/components/BirthInfoModal'
 import {
   getStoredBirthInfo,
@@ -50,6 +50,10 @@ export default function BirthGate({
   signedIn?: boolean
 }) {
   const router = useRouter()
+  // 주소(쿼리)가 바뀌면 확인을 다시 한다. 저장본으로 router.replace 했는데 서버가 그 주소를 못 읽어
+  // 다시 게이트를 보내면, 같은 자리의 같은 컴포넌트라 상태가 이어져 '불러오는 중…'에서 멈췄다
+  // (실사이트 점검 R1b). 새 주소에선 sameBirthQuery 가 참이 되어 'link' 안내와 함께 폼이 뜬다.
+  const searchKey = useSearchParams()?.toString() ?? ''
   const isKo = locale === 'ko'
   // 'checking' = localStorage 확인·리다이렉트 중, 'form' = 입력 폼 노출.
   const [phase, setPhase] = useState<'checking' | 'form'>('checking')
@@ -77,14 +81,15 @@ export default function BirthGate({
       if (birthRouteFailedRecently(base, target)) setNotice('failed')
       else if (sameBirthQuery(search, target)) setNotice('link')
       else {
+        // 이미 보냈는데 주소가 아직 그대로면(이동 중) 기다린다 — 같은 주소로 두 번 보내지 않는다.
         go(info)
         return
       }
     }
     setPhase('form')
-    // 마운트 시 1회만 — go/router 는 안정적이므로 의존성 생략.
+    // 마운트 때와 주소(쿼리)가 바뀔 때만 — go/router 는 안정적이므로 의존성 생략.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [searchKey])
 
   const noticeText =
     notice === 'failed'

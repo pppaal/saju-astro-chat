@@ -22,6 +22,8 @@ vi.mock('next-auth/react', () => ({
     update: vi.fn(async () => null),
   }),
 }))
+const funnel = vi.hoisted(() => ({ track: vi.fn() }))
+vi.mock('@/lib/metrics/trackFunnelEvent', () => ({ trackFunnelEvent: funnel.track }))
 vi.mock('@/i18n/I18nProvider', () => ({
   useI18n: () => ({ t: (k: string) => k, locale: 'en' }),
 }))
@@ -33,7 +35,9 @@ let fetchMock: ReturnType<typeof vi.fn>
 beforeEach(() => {
   search = ''
   authStatus = 'unauthenticated'
+  funnel.track.mockClear()
   window.localStorage.clear()
+  window.sessionStorage.clear()
   fetchMock = vi.fn(async () => new Response('{}'))
   vi.stubGlobal('fetch', fetchMock)
 })
@@ -68,11 +72,30 @@ describe('/success without a checkout session', () => {
     expect(urls.some((u) => u.includes('/api/me/credits'))).toBe(false)
   })
 
-  it('keeps the existing processing view when a session id is present', () => {
+  it('keeps the existing processing view when a signed-in buyer returns with a session id', () => {
+    authStatus = 'authenticated'
     search = 'session_id=cs_test_a1B2c3D4e5F6&pack=mini'
     render(<SuccessPage />)
     expect(screen.queryByTestId('success-no-session')).not.toBeInTheDocument()
     expect(screen.getByText('Processing your payment…')).toBeInTheDocument()
     expect(screen.getByText('success.message')).toBeInTheDocument()
+    expect(funnel.track).toHaveBeenCalledWith(
+      'checkout_returned_success',
+      expect.objectContaining({ source: 'success_page', pack: 'mini' })
+    )
+  })
+
+  // 실사이트 점검: 로그인 없이 /success?session_id=<아무 문자열> 을 열면 "결제됐어요 · 영수증 메일을
+  // 보냈어요"가 뜨고 결제 도착 이벤트까지 쌓였다.
+  it('signed out with any session id: neutral view, no payment claim, no funnel event', () => {
+    search = 'session_id=anything-at-all&pack=mini'
+    render(<SuccessPage />)
+    expect(screen.getByTestId('success-no-session')).toBeInTheDocument()
+    expect(screen.queryByText('Processing your payment…')).not.toBeInTheDocument()
+    expect(screen.queryByText('success.message')).not.toBeInTheDocument()
+    expect(screen.queryByText('success.emailNote')).not.toBeInTheDocument()
+    expect(funnel.track).not.toHaveBeenCalled()
+    const urls = fetchMock.mock.calls.map((c) => String(c[0]))
+    expect(urls.some((u) => u.includes('/api/me/credits'))).toBe(false)
   })
 })
