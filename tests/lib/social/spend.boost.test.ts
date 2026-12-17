@@ -343,7 +343,7 @@ describe('boost governor — stages at a pinned now', () => {
       mode: 'full',
       todaySpentUsd: 2,
       paceUsd: PACE,
-      byKind: { draft: 6, judge: 3, reply: 1, learn: 0, visual: 0, agent: 0 },
+      byKind: { draft: 6, judge: 3, safety: 0, reply: 1, learn: 0, visual: 0, agent: 0 },
       ledger: 'redis',
       reason: 'ok',
       agent: {
@@ -372,9 +372,17 @@ describe('kind headroom — the governor watches draft/judge/reply against their
     mode: 'full',
     todaySpentUsd: 0,
     paceUsd: PACE,
-    byKind: { draft: 0, judge: 0, reply: 0, learn: 0, visual: 0, agent: 0, ...byKind },
+    byKind: { draft: 0, judge: 0, safety: 0, reply: 0, learn: 0, visual: 0, agent: 0, ...byKind },
     ledger: 'redis',
     reason: 'ok',
+    agent: {
+      todayUsd: 0,
+      dailyCapUsd: 5,
+      monthUsd: 0,
+      monthlyCapUsd: 50,
+      allowed: true,
+      reason: 'ok',
+    },
   })
 
   it('ok at or under cap × d/D; tight above it; low when what is left will not cover a 1-candidate month end', () => {
