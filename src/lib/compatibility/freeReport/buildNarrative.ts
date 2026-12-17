@@ -29,6 +29,8 @@ import {
   DAY_MASTER_REL,
   ELEMENT_BALANCE,
   INTRO,
+  INTRO_SAJU_ONLY,
+  BANDS_SAJU_ONLY,
   OVERLAY_HOUSE,
   PLANET_HOUSE,
   HOUSE_SHORT,
@@ -1541,7 +1543,13 @@ export function buildFreeCompatNarrative(
     }
     if (paras.length) {
       const m = meta('bands')
-      sections.push({ id: 'bands', icon: m.icon, title: m.title, lead: m.lead, paragraphs: paras })
+      // 시너스트리 막대가 없으면(점성 빠짐) '다섯 갈래 · 별자리' 라고 말하지 않는다.
+      const sajuOnlyBands =
+        typeof report.band.synastry_harmonic !== 'number' &&
+        typeof report.band.synastry_tension !== 'number'
+      const title = sajuOnlyBands ? t(BANDS_SAJU_ONLY.title) : m.title
+      const lead = sajuOnlyBands ? t(BANDS_SAJU_ONLY.lead) : m.lead
+      sections.push({ id: 'bands', icon: m.icon, title, lead, paragraphs: paras })
     }
   }
 
@@ -2180,7 +2188,8 @@ export function buildFreeCompatNarrative(
     overallScore,
     overallGrade: overallScore != null ? t(overallGrade(overallScore)) : null,
     scoreDrivers,
-    intro: t(pickFor([INTRO, ...INTRO_ALT], seed, 'intro')),
+    // 점성(별자리) 계산이 빠졌으면 별자리를 나란히 봤다고 약속하지 않는다(FX-04).
+    intro: report.synView ? t(pickFor([INTRO, ...INTRO_ALT], seed, 'intro')) : t(INTRO_SAJU_ONLY),
     verdict,
     sections,
     themes,
