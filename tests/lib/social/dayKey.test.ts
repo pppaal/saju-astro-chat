@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   SOCIAL_DAY_TIMEZONE,
   recentSocialDayKeys,
+  socialDayClock,
   socialDayHourOrdinal,
   socialDayKey,
 } from '@/lib/social/dayKey'
@@ -49,6 +50,23 @@ describe('socialDayKey', () => {
   it('returns a zero-padded YYYY-MM-DD', () => {
     expect(socialDayKey(new Date('2026-02-03T15:00:00Z'))).toMatch(/^\d{4}-\d{2}-\d{2}$/)
     expect(socialDayKey(new Date('2026-02-03T15:00:00Z'))).toBe('2026-02-03')
+  })
+})
+
+describe('socialDayClock', () => {
+  it('reads the ET wall clock and the UTC offset (EST 5, EDT 4)', () => {
+    expect(socialDayClock(new Date('2026-12-18T04:30:00Z'))).toEqual({
+      minute: 23 * 60 + 30,
+      utcOffsetHours: 5,
+    })
+    expect(socialDayClock(new Date('2026-07-17T04:30:00Z'))).toEqual({
+      minute: 30,
+      utcOffsetHours: 4,
+    })
+    expect(socialDayClock(new Date('2026-12-17T12:05:00Z'))).toEqual({
+      minute: 7 * 60 + 5,
+      utcOffsetHours: 5,
+    })
   })
 })
 

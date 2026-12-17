@@ -38,7 +38,7 @@ import type { Element } from './cardDesign/ink/tokens'
 import { allAnimalsPost, inkParamsOf, socialStoryImageUrl, tarotArtKey } from './cardImageUrl'
 import { getDrafts } from './draftStore'
 import { ELEMENT_TIMING_EN, ELEMENT_TIMING_HOLIDAY_EN } from './elementTiming'
-import { socialDayHourOrdinal } from './dayKey'
+import { socialDayClock, socialDayKey } from './dayKey'
 import { artFactsFor, artFor, dateLabelOf } from './inkArt'
 import { isPaused } from './pause'
 import { autoPublishLocales } from './publish'
@@ -677,17 +677,29 @@ const PUBLISH_RUN_GRACE_MINUTES = 10
  * 이 프레임을 (다시) 올릴 발행 크론이 그날 아직 남았는가 — 그 프레임 슬롯 창([first, last]) 안의 크론
  * 실행 중 (1) 지금보다 뒤이고 (2) 마지막 시도가 있던 시(時)보다 뒤인 것. 창의 마지막 크론이 이미 돌았거나
  * 마지막 시도가 바로 그 크론이었으면 없다 — 실패는 그날 실패로, 기록 없는 프레임은 놓침으로 끝난다.
+ * 시각은 ET 하루 시계로 잰다(socialDayClock) — EST 에선 04 UTC 가 그날의 마지막 시간이다(r5: 23:30 ET 에
+ * 그날 프레임이 전부 '예정'으로 보였다). date 를 주면 그날이 이미 지났는지·아직인지도 본다.
  */
-export function storyRunAhead(frame: IgStoryFrame, now: Date, lastTryAt?: string): boolean {
+export function storyRunAhead(
+  frame: IgStoryFrame,
+  now: Date,
+  lastTryAt?: string,
+  date?: string
+): boolean {
+  if (date) {
+    const today = socialDayKey(now)
+    if (date < today) return false
+    if (date > today) return true
+  }
   const { first, last } = IG_STORY_SLOT_HOURS_UTC[frame]
-  const lo = socialDayHourOrdinal(first)
-  const hi = socialDayHourOrdinal(last)
-  const nowMin = socialDayHourOrdinal(now.getUTCHours()) * 60 + now.getUTCMinutes()
+  const { minute: nowMin, utcOffsetHours } = socialDayClock(now)
+  const ord = (utcHour: number) => (((utcHour - utcOffsetHours) % 24) + 24) % 24
+  const lo = ord(first)
+  const hi = ord(last)
   const tried = lastTryAt ? new Date(lastTryAt) : null
-  const triedOrd =
-    tried && Number.isFinite(tried.getTime()) ? socialDayHourOrdinal(tried.getUTCHours()) : -1
+  const triedOrd = tried && Number.isFinite(tried.getTime()) ? ord(tried.getUTCHours()) : -1
   return PUBLISH_SLOT_HOURS_UTC.some((h) => {
-    const o = socialDayHourOrdinal(h)
+    const o = ord(h)
     const runEnd = o * 60 + PUBLISH_RUN_MINUTE + PUBLISH_RUN_GRACE_MINUTES
     return o >= lo && o <= hi && o > triedOrd && runEnd > nowMin
   })
@@ -720,12 +732,12 @@ export async function readStoryStatus(
   const views: IgStoryFrameView[] = frames.map((frame, i) => {
     const s = toState(values[i])
     if (!s) {
-      return { frame, status: storyRunAhead(frame, now) ? 'planned' : 'missed' }
+      return { frame, status: storyRunAhead(frame, now, undefined, date) ? 'planned' : 'missed' }
     }
     const retrying =
       s.status === 'failed' &&
       s.attempts < MAX_STORY_ATTEMPTS &&
-      storyRunAhead(frame, now, s.at || undefined)
+      storyRunAhead(frame, now, s.at || undefined, date)
     return {
       frame,
       status: s.status,

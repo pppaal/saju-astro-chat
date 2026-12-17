@@ -993,4 +993,29 @@ describe('readStoryStatus', () => {
     expect(storyRunAhead('tarot', at('2026-12-18T02:00:00Z'), '2026-12-18T01:06:00Z')).toBe(true)
     expect(storyRunAhead('tarot', at('2026-12-18T03:30:00Z'))).toBe(false)
   })
+
+  it('r5: 04 UTC in winter (EST) is 23:xx of the ending ET day — every frame is over, not planned', async () => {
+    // 2026-12-18 04:30Z = 2026-12-17 23:30 ET. 전에는 04 UTC 를 하루 첫 시간으로 읽어 전부 '예정'이었다.
+    expect(storyRunAhead('morning', at('2026-12-18T04:30:00Z'))).toBe(false)
+    expect(storyRunAhead('newpost', at('2026-12-18T04:30:00Z'))).toBe(false)
+    expect(storyRunAhead('tarot', at('2026-12-18T04:30:00Z'))).toBe(false)
+    const s = await readStoryStatus(DAY, at('2026-12-18T04:30:00Z'))
+    expect(s.frames.map((f) => f.status)).toEqual(['missed', 'missed', 'missed'])
+    h.store.set(storyStateKey(DAY, 'newpost'), {
+      status: 'failed',
+      at: '2026-12-17T23:05:00Z',
+      attempts: 1,
+      code: 'container_400_m10',
+    })
+    const failed = await readStoryStatus(DAY, at('2026-12-18T04:30:00Z'))
+    expect(failed.frames[1]).toMatchObject({ frame: 'newpost', status: 'failed' })
+    expect(failed.frames[1].retrying).toBeUndefined()
+    // 여름(EDT)엔 04 UTC 가 다음 ET 하루의 자정 — 그 날은 전부 앞에 있다.
+    expect(storyRunAhead('morning', at('2026-07-17T04:30:00Z'))).toBe(true)
+    // 날짜를 주면 지난 날·다음 날도 바로 안다.
+    expect(storyRunAhead('morning', at('2026-12-17T14:00:00Z'), undefined, '2026-12-16')).toBe(
+      false
+    )
+    expect(storyRunAhead('tarot', at('2026-12-17T14:00:00Z'), undefined, '2026-12-18')).toBe(true)
+  })
 })
