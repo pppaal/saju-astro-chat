@@ -17,6 +17,7 @@ import { JsonLd } from '@/components/seo/JsonLd'
 import { generateJsonLd, generateLocalizedMetadata } from '@/components/seo/SEO'
 import { computeZodiacDaily, getAnimalBySlug, ZODIAC_ANIMALS } from '@/lib/fortune/zodiacDaily'
 import { computeZodiacDayDetail } from '@/lib/fortune/zodiacDayDetail'
+import { articleFor } from '@/lib/fortune/findAnimal'
 import { zoneCityLabel } from '@/lib/fortune/viewerZone'
 import FortuneZoneSync from '@/components/fortune/FortuneZoneSync'
 import { fortuneToday } from '../fortuneToday'
@@ -207,6 +208,14 @@ export default async function ZodiacFortunePage({ params }: Props) {
           <p style={{ fontSize: 15, lineHeight: 1.8, margin: '0 0 10px', color: '#3c372c' }}>
             {detail.elements[locale]}
           </p>
+          {detail.layersNote && (
+            <p
+              data-day-layers-note=""
+              style={{ fontSize: 13.5, lineHeight: 1.7, margin: '0 0 10px', color: '#6c665b' }}
+            >
+              {detail.layersNote[locale]}
+            </p>
+          )}
           {detail.inSync.length > 0 && (
             <p style={{ fontSize: 15, lineHeight: 1.8, margin: 0, color: '#3c372c' }}>
               {isKo
@@ -218,7 +227,7 @@ export default async function ZodiacFortunePage({ params }: Props) {
 
         <section style={{ margin: '0 0 30px' }}>
           <h2 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 8px', color: '#3c372c' }}>
-            {isKo ? `${animal.ko}의 이번 주` : `Your week as a ${animal.en}`}
+            {isKo ? `${animal.ko}의 이번 주` : `Your week as ${articleFor(animal.en)} ${animal.en}`}
           </h2>
           <p style={{ fontSize: 15, lineHeight: 1.8, margin: '0 0 10px', color: '#3c372c' }}>
             {detail.nextStrong

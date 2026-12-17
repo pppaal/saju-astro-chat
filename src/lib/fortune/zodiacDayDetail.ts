@@ -10,6 +10,8 @@
 // 순수 함수 — 날짜는 호출부가 넘긴다(결정론 컨벤션).
 
 import { computeDayPillarIndices } from '@/lib/saju/dayPillar'
+import { CONTROLS, GENERATES } from '@/lib/saju/elementBridge'
+import { articleFor } from './findAnimal'
 import {
   BRANCH_NAMES,
   BRANCH_TO_ELEMENT_EN,
@@ -53,36 +55,29 @@ const eunNeun = (w: string) => `${w}${hasBatchim(w) ? '은' : '는'}`
 const iGa = (w: string) => `${w}${hasBatchim(w) ? '이' : '가'}`
 const eulReul = (w: string) => `${w}${hasBatchim(w) ? '을' : '를'}`
 const waGwa = (w: string) => `${w}${hasBatchim(w) ? '과' : '와'}`
-/** 영어 관사 — 'an Ox day', 'an Earth sign'. */
-const aAn = (w: string) => (/^[aeiou]/i.test(w) ? `an ${w}` : `a ${w}`)
+/** 영어 관사 — 'an Ox day', 'an Earth sign'(findAnimal.articleFor 와 같은 규칙). */
+const aAn = (w: string) => `${articleFor(w)} ${w}`
 /** '쥐띠' → '쥐'. */
 const bare = (a: ZodiacAnimal) => a.ko.replace(/띠$/, '')
 
-/** 생(生) — A 가 B 를 먹여 살린다. 비유는 쉬운 말 한 토막. */
-const FEEDS: Record<Element, { to: Element; image: LocalizedText }> = {
-  wood: { to: 'fire', image: { ko: '나무가 불을 지피듯', en: 'the way wood fuels a fire' } },
-  fire: { to: 'earth', image: { ko: '재가 흙이 되듯', en: 'the way ash turns into soil' } },
-  earth: {
-    to: 'metal',
-    image: { ko: '땅속에서 광석이 자라듯', en: 'the way ore forms in the ground' },
-  },
-  metal: {
-    to: 'water',
-    image: { ko: '차가운 쇠에 이슬이 맺히듯', en: 'the way dew gathers on cold metal' },
-  },
-  water: { to: 'wood', image: { ko: '물이 나무를 키우듯', en: 'the way water feeds a tree' } },
+// 생(生) · 극(剋)의 방향은 엔진(elementBridge 의 GENERATES / CONTROLS, relationForDay 폴백과
+// 같은 표)에서 가져오고, 여기는 쉬운 비유 한 토막만 둔다 — 키는 "먹여 살리는/누르는 쪽" 오행.
+/** 생 — A 가 GENERATES[A] 를 먹여 살린다. */
+const FEED_IMAGE: Record<Element, LocalizedText> = {
+  wood: { ko: '나무가 불을 지피듯', en: 'the way wood fuels a fire' },
+  fire: { ko: '재가 흙이 되듯', en: 'the way ash turns into soil' },
+  earth: { ko: '땅속에서 광석이 자라듯', en: 'the way ore forms in the ground' },
+  metal: { ko: '차가운 쇠에 이슬이 맺히듯', en: 'the way dew gathers on cold metal' },
+  water: { ko: '물이 나무를 키우듯', en: 'the way water feeds a tree' },
 }
 
-/** 극(剋) — A 가 B 를 누른다. */
-const CHECKS: Record<Element, { to: Element; image: LocalizedText }> = {
-  wood: { to: 'earth', image: { ko: '뿌리가 흙을 움켜쥐듯', en: 'the way roots grip the soil' } },
-  earth: {
-    to: 'water',
-    image: { ko: '둑이 물길을 막듯', en: 'the way a bank holds back a river' },
-  },
-  water: { to: 'fire', image: { ko: '물이 불을 끄듯', en: 'the way water puts out a fire' } },
-  fire: { to: 'metal', image: { ko: '불이 쇠를 녹이듯', en: 'the way fire melts metal' } },
-  metal: { to: 'wood', image: { ko: '도끼가 나무를 베듯', en: 'the way an axe cuts wood' } },
+/** 극 — A 가 CONTROLS[A] 를 누른다. */
+const CHECK_IMAGE: Record<Element, LocalizedText> = {
+  wood: { ko: '뿌리가 흙을 움켜쥐듯', en: 'the way roots grip the soil' },
+  earth: { ko: '둑이 물길을 막듯', en: 'the way a bank holds back a river' },
+  water: { ko: '물이 불을 끄듯', en: 'the way water puts out a fire' },
+  fire: { ko: '불이 쇠를 녹이듯', en: 'the way fire melts metal' },
+  metal: { ko: '도끼가 나무를 베듯', en: 'the way an axe cuts wood' },
 }
 
 const WEEKDAY_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -158,37 +153,61 @@ function elementLine(dayAnimal: ZodiacAnimal, animal: ZodiacAnimal): LocalizedTe
   const a = elementOfBranch(animal.branch)
   const dn = ELEMENT_NAME[d]
   const an = ELEMENT_NAME[a]
+  if (dayAnimal.slug === animal.slug) {
+    // 같은 띠의 날 — "The Ox is an Earth sign and the Ox is an Earth sign." 처럼 겹치지 않게 한 문장.
+    return {
+      en: `Today’s animal is your own, ${aAn(dn.en)} sign, so the elements match too — no push, no block.`,
+      ko: `오늘의 동물이 내 띠와 같은 ${dn.ko}의 동물이라, 오행도 같아요 — 밀어주지도 막지도 않습니다.`,
+    }
+  }
+  if (d === a) {
+    return {
+      en: `The ${dayAnimal.en} and the ${animal.en} are both ${dn.en} signs. Same element, so today’s energy stands level with yours — no push, no block.`,
+      ko: `${waGwa(bare(dayAnimal))} ${bare(animal)} 모두 ${dn.ko}의 동물이에요. 같은 기운이라 오늘은 밀어주지도 막지도 않고 나란히 섭니다.`,
+    }
+  }
   const head = {
     en: `The ${dayAnimal.en} is ${aAn(dn.en)} sign and the ${animal.en} is ${aAn(an.en)} sign.`,
     ko: `${eunNeun(bare(dayAnimal))} ${dn.ko}, ${eunNeun(bare(animal))} ${an.ko}의 동물이에요.`,
   }
-  if (d === a) {
+  if (GENERATES[d] === a) {
     return {
-      en: `${head.en} Same element, so today’s energy stands level with yours — no push, no block.`,
-      ko: `${head.ko} 같은 기운이라 오늘은 밀어주지도 막지도 않고 나란히 섭니다.`,
+      en: `${head.en} ${dn.en} feeds ${an.en}, ${FEED_IMAGE[d].en}, so today’s energy flows toward you.`,
+      ko: `${head.ko} ${FEED_IMAGE[d].ko} ${iGa(dn.ko)} ${eulReul(an.ko)} 살려 주니, 오늘은 기운이 나에게로 흘러듭니다.`,
     }
   }
-  if (FEEDS[d].to === a) {
+  if (GENERATES[a] === d) {
     return {
-      en: `${head.en} ${dn.en} feeds ${an.en}, ${FEEDS[d].image.en}, so today’s energy flows toward you.`,
-      ko: `${head.ko} ${FEEDS[d].image.ko} ${iGa(dn.ko)} ${eulReul(an.ko)} 살려 주니, 오늘은 기운이 나에게로 흘러듭니다.`,
+      en: `${head.en} ${an.en} feeds ${dn.en}, ${FEED_IMAGE[a].en}, so today you’re the one giving energy out.`,
+      ko: `${head.ko} ${FEED_IMAGE[a].ko} ${iGa(an.ko)} ${eulReul(dn.ko)} 살려 주니, 오늘은 내가 기운을 내어 주는 쪽입니다.`,
     }
   }
-  if (FEEDS[a].to === d) {
+  if (CONTROLS[d] === a) {
     return {
-      en: `${head.en} ${an.en} feeds ${dn.en}, ${FEEDS[a].image.en}, so today you’re the one giving energy out.`,
-      ko: `${head.ko} ${FEEDS[a].image.ko} ${iGa(an.ko)} ${eulReul(dn.ko)} 살려 주니, 오늘은 내가 기운을 내어 주는 쪽입니다.`,
-    }
-  }
-  if (CHECKS[d].to === a) {
-    return {
-      en: `${head.en} ${dn.en} keeps ${an.en} in check, ${CHECKS[d].image.en}, so today leans on you a little.`,
-      ko: `${head.ko} ${CHECKS[d].image.ko} ${iGa(dn.ko)} ${eulReul(an.ko)} 누르니, 오늘은 나에게 압박이 조금 실립니다.`,
+      en: `${head.en} ${dn.en} keeps ${an.en} in check, ${CHECK_IMAGE[d].en}, so today leans on you a little.`,
+      ko: `${head.ko} ${CHECK_IMAGE[d].ko} ${iGa(dn.ko)} ${eulReul(an.ko)} 누르니, 오늘은 나에게 압박이 조금 실립니다.`,
     }
   }
   return {
-    en: `${head.en} ${an.en} keeps ${dn.en} in check, ${CHECKS[a].image.en}, so today you hold the upper hand.`,
-    ko: `${head.ko} ${CHECKS[a].image.ko} ${iGa(an.ko)} ${eulReul(dn.ko)} 누르니, 오늘은 주도권이 내 쪽에 있습니다.`,
+    en: `${head.en} ${an.en} keeps ${dn.en} in check, ${CHECK_IMAGE[a].en}, so today you hold the upper hand.`,
+    ko: `${head.ko} ${CHECK_IMAGE[a].ko} ${iGa(an.ko)} ${eulReul(dn.ko)} 누르니, 오늘은 주도권이 내 쪽에 있습니다.`,
+  }
+}
+
+/**
+ * 'Yin Wood Ox' 옆에 'Ox is an Earth sign' 이 나오면 나무인지 흙인지 헷갈린다 — 하루는 천간 오행
+ * (나무)과 동물(소, 흙) 두 겹이고, 띠와 맞춰 볼 땐 동물 쪽 오행을 본다는 걸 한 줄로. 두 오행이 같으면 null.
+ */
+function dayLayersNote(ymd: Ymd, dayAnimal: ZodiacAnimal): LocalizedText | null {
+  const { stemIndex } = computeDayPillarIndices(ymd.y, ymd.m, ymd.d)
+  const stemEl = STEM_TO_ELEMENT_EN[STEM_NAMES[stemIndex]] as Element
+  const animalEl = elementOfBranch(dayAnimal.branch)
+  if (stemEl === animalEl) return null
+  const s = ELEMENT_NAME[stemEl]
+  const b = ELEMENT_NAME[animalEl]
+  return {
+    en: `Why “${s.en}” in today’s name? Each day pairs an element with an animal. For your sign, what counts is the animal’s own element (${b.en}).`,
+    ko: `오늘 이름의 ‘${s.ko}’는? 하루는 오행 하나와 동물 하나가 짝을 이뤄요. 내 띠와 맞춰 볼 땐 동물 쪽 오행(${b.ko})을 봐요.`,
   }
 }
 
@@ -271,6 +290,8 @@ export interface ZodiacDayDetail {
   why: LocalizedText
   /** 오행 한 줄 — 내 띠와 오늘 동물의 오행. */
   elements: LocalizedText
+  /** 이름의 오행(천간)과 동물의 오행이 다를 때 한 줄 풀이. 같으면 null. */
+  layersNote: LocalizedText | null
   /** 오늘부터 7일(오늘 포함). */
   week: WeekDayGrade[]
   /** 내일~6일 뒤 중 처음으로 좋은(4등급 이상) 날. 없으면 null. */
@@ -299,6 +320,7 @@ export function computeZodiacDayDetail(animal: ZodiacAnimal, today: Ymd): Zodiac
     dayHanja: hanja,
     why: relationWhy(todayFortune.relation, dayAnimal, animal),
     elements: elementLine(dayAnimal, animal),
+    layersNote: dayLayersNote(today, dayAnimal),
     week,
     nextStrong,
     inSync,
