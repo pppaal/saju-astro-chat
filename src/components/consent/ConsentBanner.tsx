@@ -44,9 +44,11 @@ export function ConsentBanner() {
 
   // 배너가 떠 있는 동안 그 높이를 <html> 에 알린다(useBottomOverlay) — 홈은 하단
   // 입력창을 배너 바로 위에 세우고 페이지 끝을 배너만큼 띄워, 둘이 겹치지 않으면서
-  // 첫 화면에 입력창이 보이게 한다(main-page.module.css). data-bottom-card(globals.css):
+  // 첫 화면에 입력창이 보이게 한다(main-page.module.css). 타로 · 상담사 입력창도 같은
+  // 값으로 배너 위에 선다(ChatInputArea.module.css). data-bottom-card(globals.css):
   // 폰에서 홈 입력창에 글을 쓰는 동안 잠시 비켜 주고, 떠 있는 동안 앱 설치 안내는
-  // 같은 자리에 겹쳐 뜨지 않고 기다린다.
+  // 같은 자리에 겹쳐 뜨지 않고 기다린다. 생년월일 모달이 떠 있는 동안에도 비켜 섰다가
+  // 모달이 닫히면 다시 뜬다(main-page.module.css) — 동의 상태는 그대로다.
   const bannerRef = useRef<HTMLDivElement>(null)
   useBottomOverlay(bannerRef, visible)
 
