@@ -81,14 +81,16 @@ function SuccessContent() {
 
   // 결제 길목 계측 — 결제 성공 페이지 도착(Stripe 세션 id 당 1회). 세션 id 는 이 기기의
   // 중복 방지 표시에만 쓰고 이벤트에는 싣지 않는다(팩 id 만).
+  // 로그인한 사람만 센다 — 아무 session_id 나 붙인 주소를 로그인 없이 열면 결제가 없는데도 이벤트가
+  // 쌓였다(실사이트 점검). 진짜 결제는 로그인 상태에서만 시작되고, 돌아와도 같은 브라우저 세션이다.
   useEffect(() => {
-    if (!sessionId) return
+    if (!sessionId || status !== 'authenticated') return
     if (!claimOnce(`dp:success-event:${sessionId}`)) return
     trackFunnelEvent('checkout_returned_success', {
       source: 'success_page',
       pack: pack && pack in CREDIT_PACKS ? (pack as CreditPackType) : undefined,
     })
-  }, [sessionId, pack])
+  }, [sessionId, pack, status])
 
   // GA4 'purchase' — 크레딧 도착 표시(아래 polling 의 'arrived') 뒤, 실결제 행이 확인될 때만
   // 1회(실결제 행 id 당 + Stripe 세션 id 당). 값은 ?pack= 의 pricing.ts 정가(USD).
@@ -292,7 +294,10 @@ function SuccessContent() {
   // 결제 세션 id 없이 주소를 직접 연 경우(북마크·뒤로 가기·다른 브라우저) — 확인할 결제가
   // 없으니 "처리 중" 스피너·"결제됐어요"·영수증 안내를 띄우지 않는다(표시만 바꾼다 — polling 은
   // 원래부터 session_id 가 있어야 돈다). 진짜 결제 직후엔 Stripe 가 항상 session_id 를 붙여 보낸다.
-  if (!sessionId) {
+  // 로그인하지 않은 채 session_id 붙은 주소를 연 경우도 같다 — 잔액을 볼 수 없으니 "결제됐어요"·영수증
+  // 안내 대신 중립 화면(실사이트 점검: 아무 문자열이나 붙이면 결제 완료로 보였다). 진짜 구매자가 다른
+  // 브라우저로 돌아온 드문 경우에도 이 화면의 안내(크레딧은 자동으로 들어가요 · 로그인하면 잔액)가 맞다.
+  if (!sessionId || status === 'unauthenticated') {
     return <NoSessionView isKo={isKo} />
   }
 

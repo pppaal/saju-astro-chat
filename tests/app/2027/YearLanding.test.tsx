@@ -76,6 +76,15 @@ describe('/2027 landing', () => {
     expect(screen.getByTestId('year-landing')).toBeInTheDocument()
   })
 
+  // 실사이트 점검 Y1: 창이 화면 스타일(.root) 안에 있으면 .root 의 버튼 초기화가 창의 버튼과 도시 목록을
+  // 23px 맨 글씨로 만들었다. 창은 화면 스타일 바깥에 그린다.
+  it('renders the birth form outside the page style scope', () => {
+    render(<YearLanding lang="en" year={2027} price={25} signedIn={false} />)
+    fireEvent.click(screen.getByRole('button', { name: 'See my free preview' }))
+    const page = screen.getByTestId('year-landing')
+    expect(page.contains(screen.getByRole('dialog'))).toBe(false)
+  })
+
   it('saving the form opens the preview for that birth info', () => {
     render(<YearLanding lang="en" year={2027} price={25} signedIn={false} />)
     fireEvent.click(screen.getByRole('button', { name: 'See my free preview' }))

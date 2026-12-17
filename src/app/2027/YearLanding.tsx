@@ -67,112 +67,119 @@ export default function YearLanding({
       : L(`${stored.birthDate} 생일로 보기`, `Continue with ${stored.birthDate}`)
     : null
 
+  // 생년월일 창은 .root 밖에 둔다 — .root 의 버튼 초기화(:where(button) · 768px 이하 button:not(.btn-*))가
+  // 창의 취소·보내기 버튼과 도시 목록 줄까지 덮어 폰에서 23px 짜리 맨 글씨 버튼 · 안 보이는 목록이 됐다
+  // (실사이트 점검 Y1). /calendar 와 같은 창 그대로 보이게 화면 스타일과 떼어 놓는다.
   return (
-    <div className={styles.root} data-testid={mode === 'error' ? 'year-error' : 'year-landing'}>
-      <div className={styles.app}>
-        <Topbar lang={lang} year={year} />
-        <main>
-          {mode === 'error' && (
-            <section aria-labelledby="yr-error" role="alert">
-              <h1 id="yr-error" className={styles.status}>
-                {L(
-                  `지금은 ${year} 미리보기를 계산하지 못했어요.`,
-                  `We couldn’t compute your ${year} preview just now.`
-                )}
-              </h1>
-              <p className={styles.what}>
-                {L(
-                  '잠시 뒤 다시 해 보거나, 생년 정보를 확인해 주세요. 크레딧은 쓰이지 않았어요.',
-                  'Try again in a moment, or check your birth details. No credits were used.'
-                )}
-              </p>
-              <div className={styles.statusLinks}>
-                <button
-                  type="button"
-                  className={styles.landingBtn}
-                  onClick={() => startRetry(() => router.refresh())}
-                  disabled={retrying}
-                >
-                  {retrying ? L('다시 계산하는 중…', 'Trying again…') : L('다시 시도', 'Try again')}
-                </button>
-                <button
-                  type="button"
-                  className={styles.landingBtnGhost}
-                  onClick={() => setFormOpen(true)}
-                >
-                  {L('생년 정보 고치기', 'Edit birth info')}
-                </button>
-              </div>
-            </section>
-          )}
-
-          {mode === 'landing' && (
-            <section className={styles.hero} aria-labelledby="yr-landing">
-              <p className={styles.kicker}>{copy.kicker}</p>
-              <h1 id="yr-landing">{copy.headline}</h1>
-              <p className={styles.what}>{copy.what}</p>
-              <div className={styles.landingCta}>
-                {stored && storedLabel ? (
-                  <>
-                    <button
-                      type="button"
-                      className={styles.landingBtn}
-                      onClick={() => openPreview(stored)}
-                      disabled={going}
-                    >
-                      {going ? L('여는 중…', 'Opening…') : storedLabel}
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.landingBtnGhost}
-                      onClick={() => setFormOpen(true)}
-                    >
-                      {L('다른 생년 정보로 보기', 'Use different birth info')}
-                    </button>
-                  </>
-                ) : (
+    <>
+      <div className={styles.root} data-testid={mode === 'error' ? 'year-error' : 'year-landing'}>
+        <div className={styles.app}>
+          <Topbar lang={lang} year={year} />
+          <main>
+            {mode === 'error' && (
+              <section aria-labelledby="yr-error" role="alert">
+                <h1 id="yr-error" className={styles.status}>
+                  {L(
+                    `지금은 ${year} 미리보기를 계산하지 못했어요.`,
+                    `We couldn’t compute your ${year} preview just now.`
+                  )}
+                </h1>
+                <p className={styles.what}>
+                  {L(
+                    '잠시 뒤 다시 해 보거나, 생년 정보를 확인해 주세요. 크레딧은 쓰이지 않았어요.',
+                    'Try again in a moment, or check your birth details. No credits were used.'
+                  )}
+                </p>
+                <div className={styles.statusLinks}>
                   <button
                     type="button"
                     className={styles.landingBtn}
-                    onClick={() => setFormOpen(true)}
-                    disabled={going}
+                    onClick={() => startRetry(() => router.refresh())}
+                    disabled={retrying}
                   >
-                    {going ? L('여는 중…', 'Opening…') : copy.cta}
+                    {retrying
+                      ? L('다시 계산하는 중…', 'Trying again…')
+                      : L('다시 시도', 'Try again')}
                   </button>
-                )}
-                <p className={styles.fine}>{copy.ctaNote}</p>
-              </div>
+                  <button
+                    type="button"
+                    className={styles.landingBtnGhost}
+                    onClick={() => setFormOpen(true)}
+                  >
+                    {L('생년 정보 고치기', 'Edit birth info')}
+                  </button>
+                </div>
+              </section>
+            )}
+
+            {mode === 'landing' && (
+              <section className={styles.hero} aria-labelledby="yr-landing">
+                <p className={styles.kicker}>{copy.kicker}</p>
+                <h1 id="yr-landing">{copy.headline}</h1>
+                <p className={styles.what}>{copy.what}</p>
+                <div className={styles.landingCta}>
+                  {stored && storedLabel ? (
+                    <>
+                      <button
+                        type="button"
+                        className={styles.landingBtn}
+                        onClick={() => openPreview(stored)}
+                        disabled={going}
+                      >
+                        {going ? L('여는 중…', 'Opening…') : storedLabel}
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.landingBtnGhost}
+                        onClick={() => setFormOpen(true)}
+                      >
+                        {L('다른 생년 정보로 보기', 'Use different birth info')}
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      className={styles.landingBtn}
+                      onClick={() => setFormOpen(true)}
+                      disabled={going}
+                    >
+                      {going ? L('여는 중…', 'Opening…') : copy.cta}
+                    </button>
+                  )}
+                  <p className={styles.fine}>{copy.ctaNote}</p>
+                </div>
+              </section>
+            )}
+
+            <section className={`${styles.card} ${styles.landingGap}`} aria-labelledby="yr-free">
+              <p className={styles.kicker} id="yr-free">
+                {copy.freeTitle}
+              </p>
+              <ul className={styles.landingList}>
+                {copy.free.map((t) => (
+                  <li key={t}>
+                    <IconCheck />
+                    <span>{t}</span>
+                  </li>
+                ))}
+              </ul>
             </section>
-          )}
 
-          <section className={`${styles.card} ${styles.landingGap}`} aria-labelledby="yr-free">
-            <p className={styles.kicker} id="yr-free">
-              {copy.freeTitle}
-            </p>
-            <ul className={styles.landingList}>
-              {copy.free.map((t) => (
-                <li key={t}>
-                  <IconCheck />
-                  <span>{t}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <section className={`${styles.pay} ${styles.landingGap}`} aria-labelledby="yr-full">
-            <h2 id="yr-full">{copy.fullTitle}</h2>
-            <ul>
-              {copy.full.map((t) => (
-                <li key={t}>
-                  <IconCheck />
-                  <span>{t}</span>
-                </li>
-              ))}
-            </ul>
-            <p className={styles.landingPrice}>{copy.price}</p>
-            <p className={styles.fine}>{copy.priceNote}</p>
-          </section>
-        </main>
+            <section className={`${styles.pay} ${styles.landingGap}`} aria-labelledby="yr-full">
+              <h2 id="yr-full">{copy.fullTitle}</h2>
+              <ul>
+                {copy.full.map((t) => (
+                  <li key={t}>
+                    <IconCheck />
+                    <span>{t}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className={styles.landingPrice}>{copy.price}</p>
+              <p className={styles.fine}>{copy.priceNote}</p>
+            </section>
+          </main>
+        </div>
       </div>
 
       <BirthInfoModal
@@ -185,6 +192,6 @@ export default function YearLanding({
         submitLabel={copy.formSubmit}
         signedIn={signedIn}
       />
-    </div>
+    </>
   )
 }
