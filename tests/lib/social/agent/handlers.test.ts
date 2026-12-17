@@ -1010,6 +1010,20 @@ describe('edit_draft — LLM safety check + one-platform drafts', () => {
     }
   )
 
+  it('a safety call refused for lack of time ⇒ code deadline (the loop replays it on continue), nothing saved', async () => {
+    h.safety = { fail: 'error', detail: 'deadline' }
+    const r = await run('edit_draft', editInput({ threads_caption: TH_NEW }))
+    expect(r).toMatchObject({ ok: false, code: 'deadline' })
+    const d1 = (await getDrafts(DATE)).find((d) => d.id === 'd1')!
+    expect(d1.variants.find((v) => v.platform === 'threads')!.caption).not.toBe(TH_NEW)
+    // 다른 오류 세부는 여전히 safety_unavailable.
+    h.safety = { fail: 'error', detail: 'transport' }
+    expect(await run('edit_draft', editInput({ threads_caption: TH_NEW }))).toMatchObject({
+      ok: false,
+      code: 'safety_unavailable',
+    })
+  })
+
   describe('a carousel saved while the safety call runs (race)', () => {
     const addCarousel = async () => {
       const cur = (await getDrafts(DATE)).map((d) =>

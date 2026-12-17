@@ -260,6 +260,11 @@ governor line.
 | Comment helper says `no_options` / `invalid_dm` | Every draft failed the code checks. Try again, or write it in your own words.                         |
 | `boost_pick` says no post qualifies             | No Instagram post this week has reach ≥ 500 and 3+ shares. Wait for more data.                        |
 
+Tools that call Claude wait for [이어서 진행] instead of starting late: `generate_drafts` needs
+200 s left, the comment/DM helpers 140 s and `edit_draft` 110 s (its safety call). An `edit_draft`
+whose safety call is still refused for lack of time saves nothing and runs again on continue,
+after the results of the tools before it (not `safety_unavailable`).
+
 ## 9. Where things live
 
 - Loop, tools, prompt, store: `src/lib/social/agent/` (drafting helpers: `agent/ownerDrafts.ts`;

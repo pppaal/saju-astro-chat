@@ -914,6 +914,8 @@ export type SafetyCheckResult =
       /** 예산(월 합계·kind 상한)·모드·키로 막힘 — 호출자는 이 실행의 남은 구매를 멈춘다. */
       stop: boolean
       usd: number
+      /** llm.ts 의 세부 사유 — 'deadline' = 남은 시간이 모자라 호출을 시작하지 않았다. */
+      detail?: string
     }
 
 /**
@@ -937,7 +939,15 @@ export async function runSafetyCheck(input: {
     parseSafetyVerdict
   )
   const usd = r.usd || 0
-  if (!r.ok) return { ok: false, reason: r.reason, stop: isStopReason(r.reason), usd }
+  if (!r.ok) {
+    return {
+      ok: false,
+      reason: r.reason,
+      stop: isStopReason(r.reason),
+      usd,
+      ...(r.detail ? { detail: r.detail } : {}),
+    }
+  }
   return { ok: true, verdict: r.data, usd }
 }
 

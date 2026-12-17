@@ -10,6 +10,8 @@
 // 후크를 바꾸면 카드 이미지 URL 의 h 파라미터도 바꾼다. 캐러셀·릴스가 이미 있으면 (옛 후크가
 // 그림에 박혀 있어) 후크 변경은 거절한다 — 캡션은 바꿀 수 있다. 안전 검사(몇 초) 사이에 캐러셀이
 // 생기거나 게시가 시작될 수 있어, 검사 뒤 초안을 다시 읽어 두 규칙을 다시 본다.
+//   - 남은 시간이 모자라 안전 검사가 시작조차 못 했으면 'deadline' — 에이전트 루프가 이 도구를
+//     [이어서 진행] 때 다시 실행한다 (generate_drafts 와 같은 결말).
 
 import { logger } from '@/lib/logger'
 import {
@@ -261,6 +263,17 @@ export async function applyDraftEdit(
       label: 'social-safety-edit',
       ...(opts.deadlineMs !== undefined ? { deadlineMs: opts.deadlineMs } : {}),
     })
+    if (!safety.ok && safety.reason === 'error' && safety.detail === 'deadline') {
+      logger.info('[social/agent] edit safety check deferred — too close to the turn deadline', {
+        draft: id.slice(0, 8),
+      })
+      return {
+        ok: false,
+        code: 'deadline',
+        message:
+          'Not enough time was left in this turn for the safety check, so nothing was saved. The edit runs again when the turn continues.',
+      }
+    }
     if (!safety.ok) {
       logger.warn('[social/agent] edit safety check failed — edit not saved (fail closed)', {
         draft: id.slice(0, 8),
