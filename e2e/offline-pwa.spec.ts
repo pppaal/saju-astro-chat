@@ -51,7 +51,9 @@ test.describe('Offline & PWA Features', () => {
       const count = await manifestLink.count()
       expect(count).toBeGreaterThan(0)
 
-      const href = await manifestLink.getAttribute('href')
+      // The root layout emits the manifest link twice (metadata.manifest + a hand-written
+      // <link>), so read the first one instead of tripping strict mode.
+      const href = await manifestLink.first().getAttribute('href')
       expect(href).toBeTruthy()
     })
 
