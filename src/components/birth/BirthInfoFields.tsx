@@ -39,6 +39,13 @@ export interface BirthFieldsClasses {
   hint?: string
 }
 
+/**
+ * 호스트가 폼을 다시 칠할 때 넘기는 클래스. 기본 hint 는 다크 카드용 연한 글씨라,
+ * 밝은 카드(크림·흰 모달)에서 빠뜨리면 "Birth place: …" 줄이 안 보인다(점검 FX-05,
+ * /compatibility/free 에서 실제로 빠졌던 회귀). 그래서 classes 를 넘기면 hint 는 필수.
+ */
+export type BirthFieldsClassOverrides = BirthFieldsClasses & { hint: string }
+
 export interface BirthFieldsPatch {
   birthDate?: string
   birthTime?: string
@@ -63,7 +70,7 @@ interface BirthInfoFieldsProps {
   // Modal 등) 에 영향 안 가도록.
   latitude?: number | null
   onChange: (patch: BirthFieldsPatch) => void
-  classes?: BirthFieldsClasses
+  classes?: BirthFieldsClassOverrides
   idPrefix?: string
   showCity?: boolean
 }
