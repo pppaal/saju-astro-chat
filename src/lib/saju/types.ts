@@ -125,6 +125,13 @@ export interface CalculateSajuDataResult {
 
   daeWoon: {
     startAge: number
+    /**
+     * 첫 대운의 정밀 시작 순간(UTC ms, 표시 전용 — F4). 3일 = 1년을 내림 없이 출생 순간에
+     * 더한 값이라 정수 startAge 의 생일 날짜와 몇 달 어긋날 수 있다. k 번째 대운은
+     * + k × 10 × DAEUN_TROPICAL_YEAR_DAYS 일. 현재 대운 판정엔 쓰지 않는다. 예전 캐시
+     * 결과엔 없을 수 있다.
+     */
+    startAtMs?: number
     isForward: boolean
     /**
      * 지금 걸린 대운 — calculateSajuData 의 now 기준(daeunAge.currentDaeun). 첫 대운 전

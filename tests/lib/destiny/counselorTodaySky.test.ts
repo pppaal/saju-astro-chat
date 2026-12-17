@@ -1,0 +1,82 @@
+/**
+ * '오늘 하늘' 줄(V2) — 점성 모드엔 달 접촉이 오브 밖이어도 늘 오늘 줄이 있다: 달 사인·위상 + 출생 차트에
+ * 가장 센 지금 접촉(느리고 큰 천체 > 빠른 천체, 해·달·앵글 > 나머지, 오브가 좁을수록). 사주엔 14일
+ * 일진이 있으니, 점성만 모드의 "오늘 어때?"도 구체적인 포인트를 잡을 재료가 생긴다.
+ */
+import { describe, it, expect } from 'vitest'
+import {
+  formatTodaySkyLine,
+  strongestTransitRow,
+  type TransitRow,
+} from '@/lib/destiny/counselorTiming'
+
+const row = (r: Partial<TransitRow> & Pick<TransitRow, 'transit' | 'natal' | 'orb'>): TransitRow =>
+  ({ type: 'square', applying: true, ...r }) as TransitRow
+
+const MOON_ON_SUN = row({ transit: 'Moon', natal: 'Sun', type: 'conjunction', orb: 0.1 })
+const VENUS_JUP = row({ transit: 'Venus', natal: 'Jupiter', type: 'trine', orb: 0.1 })
+const SATURN_SUN = row({
+  transit: 'Saturn',
+  natal: 'Sun',
+  type: 'square',
+  orb: 1.2,
+  events: [{ kind: 'exact', day: '2027-01-22' }],
+})
+
+describe('strongestTransitRow', () => {
+  it('skips the Moon and prefers a slow planet on a personal point over a tight fast one', () => {
+    expect(strongestTransitRow([MOON_ON_SUN, VENUS_JUP, SATURN_SUN])).toBe(SATURN_SUN)
+  })
+
+  it('is null when only the Moon (or nothing) is in orb', () => {
+    expect(strongestTransitRow([MOON_ON_SUN])).toBeNull()
+    expect(strongestTransitRow([])).toBeNull()
+  })
+
+  it('a tighter orb wins between otherwise equal contacts', () => {
+    const wide = row({ transit: 'Pluto', natal: 'Moon', orb: 2.5 })
+    const tight = row({ transit: 'Neptune', natal: 'Moon', orb: 0.4 })
+    expect(strongestTransitRow([wide, tight])).toBe(tight)
+  })
+})
+
+describe('formatTodaySkyLine', () => {
+  const base = { day: '2026-12-17', moonLongitude: 335, sunLongitude: 265 }
+
+  it('EN: Moon sign and phase, then the strongest contact with its state and exact date', () => {
+    expect(
+      formatTodaySkyLine({ ...base, rows: [MOON_ON_SUN, VENUS_JUP, SATURN_SUN], locale: 'en' })
+    ).toBe(
+      "today's sky (2026-12-17): Moon in Pisces, waxing crescent · strongest contact to the birth chart: Saturn(t) [square] Sun 1.2° applying, exact 2027-01-22"
+    )
+  })
+
+  it('KO: the same line in Korean', () => {
+    expect(formatTodaySkyLine({ ...base, rows: [SATURN_SUN], locale: 'ko' })).toBe(
+      '오늘 하늘 (2026-12-17): 달 물고기자리, 초승달 · 출생 차트에 가장 센 접촉: 토성(t) [긴장] 태양 1.2° 접근, 정확 2027-01-22'
+    )
+  })
+
+  it('always gives a line, even with nothing in orb — and says so instead of inventing one', () => {
+    const far = { day: '2026-12-17', moonLongitude: 85, sunLongitude: 265 }
+    expect(formatTodaySkyLine({ ...far, rows: [], locale: 'en' })).toBe(
+      "today's sky (2026-12-17): Moon in Gemini, full moon · no transit within 3° of the birth chart"
+    )
+    expect(formatTodaySkyLine({ ...far, rows: [], locale: 'ko' })).toBe(
+      '오늘 하늘 (2026-12-17): 달 쌍둥이자리, 보름달 · 출생 차트에 3° 안 접촉 없음'
+    )
+    expect(formatTodaySkyLine({ ...far, rows: [MOON_ON_SUN], locale: 'en' })).toMatch(
+      / · only the Moon is within 3° of the birth chart$/
+    )
+    expect(formatTodaySkyLine({ ...far, rows: [MOON_ON_SUN], locale: 'ko' })).toMatch(
+      / · 출생 차트에 3° 안 접촉은 달뿐$/
+    )
+  })
+
+  it('a birth-day-varying natal point keeps its ~ mark; no exact date means no date', () => {
+    const varying = { ...SATURN_SUN, natalVaries: true, events: undefined, applying: false }
+    expect(formatTodaySkyLine({ ...base, rows: [varying], locale: 'en' })).toMatch(
+      /strongest contact to the birth chart: Saturn\(t\) \[square\] ~Sun 1\.2° separating$/
+    )
+  })
+})

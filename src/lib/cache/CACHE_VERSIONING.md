@@ -30,7 +30,7 @@ Rules:
 - **One constant per cached computation.** A cache that bundles several engine results (the
   counselor context bakes saju, calendar, natal, transit and hellenistic facts) folds in
   `ENGINE_VERSION_TAG`, so a bump in any engine invalidates it too. The counselor key's own `vN`
-  (`COUNSELOR_CTX_FORMAT_VERSION`, `v21` today) only versions the context _format_ — see the table
+  (`COUNSELOR_CTX_FORMAT_VERSION`, `v22` today) only versions the context _format_ — see the table
   below.
 - **One bump per release.** Several unreleased engine changes can ride the same bump; the comment
   next to the constant records each one (see `CALENDAR_ENGINE_VERSION` v8).
@@ -59,6 +59,7 @@ one computed at cache time.
 | v17     | One clock: 'today' = the birth-tz civil date of the request `now` (the viewer's date is printed beside it when different; DAILY starts at the earlier of the two); DAILY 14 days; a month row equal to the next annual pillar points at the annual row; time-unknown `~Moon` range transit windows; Moon range majority-sign share. Compat Timing cache `COMPAT_TIMING_FORMAT_VERSION` v1→v2 for the same row changes.                       |
 | v19     | Live hotfix H4: the DAILY `(today)`/`(tomorrow)` tags, the period rows' `(began today)` and the transit Moon row's `(today)` follow the viewer's local date when it differs from the birth-tz date (the Moon row then shows its own date; the `viewer's today` tag is gone). Rows, dates and `# Today` are unchanged; byte-identical when the two dates agree.                                                                               |
 | v21     | Time-unknown flag line is source-aware: astrology-only says `ASC, MC and houses are masked; points marked ~ move over the birth day` (no hour pillar / iljin), saju-only drops `ASC, MC and houses`. Both-sources wording unchanged. `v20` skipped (see below).                                                                                                                                                                              |
+| v22     | V2 data: engine verdict tails `[supportive/mixed/pressing/steady: reasons]` on the year and month rows (a clash or break on the day pillar makes it pressing); a `saju year turns at Ipchun` line (not Lunar New Year); daeun turns dated from the unrounded start (`from around`); an astrology `today's sky` line; a late-December "this year" tail on `# Today`; no sample cycles in the LEGEND.                                          |
 
 The first deploy of a new `vN` is a one-time cold-cache spike (every stable entry rebuilds once).
 

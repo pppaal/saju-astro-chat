@@ -55,8 +55,11 @@ export interface CounselorBirthInput {
  * v20 도 건너뛴다: 위 병합 해소값으로 CACHE_VERSIONING.md 가 v20 을 적어 두었다 — 다른 포맷이 같은
  * 값을 쓰면 조용히 섞이므로 v21 로 간다(v21: 시간 미상 플래그 줄이 소스별 — 점성만이면 ASC·MC·
  * 하우스만, 사주만이면 시주·시주 관계만).
+ * v22: 엔진 판정 꼬리([supportive/mixed/pressing/steady: 이유] — 세운·월운·다음 세운·향후 월운 줄),
+ * '사주 해는 입춘 <날짜>에 바뀜(설날 아님)' 줄, 대운 전환 정밀 날짜, 점성 '오늘 하늘' 줄, 12월 하순
+ * '올해' 꼬리, 범례의 예시 대운 삭제.
  */
-export const COUNSELOR_CTX_FORMAT_VERSION = 'v21'
+export const COUNSELOR_CTX_FORMAT_VERSION = 'v22'
 
 export type CounselorDataSource = 'saju' | 'astro'
 

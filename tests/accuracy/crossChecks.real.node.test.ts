@@ -9,7 +9,11 @@
  *  X2  no year-less dates, no inclusive ends (`a~b`, `a..b`, "in orb to", "in force since").
  *  X3  no duplicates: exact keys within and across the in-orb / fast / slow lists, eclipse
  *      rows, MONTHS AHEAD vs the current month, repeated data lines.
- *  X4  no verdict words in data rows (R7 list; compat adds the critic gap-16 words).
+ *  X4  no verdict words in data rows (R7 list; compat adds the critic gap-16 words), outside
+ *      the engine's own year/month judgment tails `[pressing: a jolt in …]` (V2: the engine
+ *      grades the relations in code so the model does not have to). Those tails are checked
+ *      instead: every MONTHS AHEAD row carries one, and a clash or break on the day pillar
+ *      always reads `pressing`.
  *  X5  the counselor request the routes send: model, no sampling params, effort inside
  *      output_config, `thinking: {type: 'between_tools'}`, last message from the user, the
  *      cached stable block byte-identical across turns and across two days; thinking deltas
@@ -146,13 +150,34 @@ run('X2-X4 destiny: full dates, no duplicates, no verdict words', () => {
         expect(P.duplicates(lines.filter((l) => l.length > 12)), 'repeated data lines').toEqual([])
       })
 
-      it('X4: no verdict words in the data rows', async () => {
+      it('X4: no verdict words in the data rows (the engine verdict tails aside)', async () => {
         const { ctx } = await destiny(id)
         const hits = dataLines(`${ctx.stableContext}\n${ctx.dailyContext}`)
-          .map((l) => [l, VERDICT_R7.exec(stripTechnical(l))?.[0]] as const)
+          .map((l) => [l, VERDICT_R7.exec(stripTechnical(P.stripVerdict(l)))?.[0]] as const)
           .filter(([, w]) => w)
           .map(([l, w]) => `${w}: ${l.trim()}`)
         expect(hits).toEqual([])
+      })
+
+      it('X4: every MONTHS AHEAD row carries the engine verdict; a day-pillar clash/break is pressing', async () => {
+        const { d } = await destiny(id)
+        expect(d.monthsAhead.length).toBeGreaterThan(0)
+        for (const r of d.monthsAhead) {
+          expect(r.verdict, r.raw).not.toBeNull()
+          if (r.sameAsAnnual) continue
+          const dayHit = [...r.relations.matchAll(/(\S+) ([a-z,-]+) ([a-z,]+)/g)].some(
+            ([, , kinds, pillars]) =>
+              /\b(clash|break)\b/.test(kinds) && pillars.split(',').includes('day')
+          )
+          if (dayHit) expect(r.verdict!.tone, r.raw).toBe('pressing')
+          // steady = no relation to weigh; only the void note may follow
+          if (r.verdict!.tone === 'steady')
+            expect(r.verdict!.reasons ?? 'weak for new starts', r.raw).toBe('weak for new starts')
+        }
+        // the 寅 row (the saju year turn) is tagged as Ipchun, never as Lunar New Year
+        const yin = d.monthsAhead.filter((r) => r.pillar[1] === '寅')
+        expect(yin.map((r) => r.ipchun)).toEqual(yin.map(() => true))
+        expect(d.monthsAhead.filter((r) => r.ipchun).length).toBe(yin.length)
       })
     })
   }
@@ -460,10 +485,14 @@ run('X7 masking', () => {
     expect(d.profection, 'Profection needs the ASC').toBeNull()
     expect(d.zr, 'ZR needs the ASC').toBeNull()
     // natal Moon: only the Moon~ range (with its noon value) and ~Moon targets
+    // (the today's-sky line names the sky's own Moon sign and phase — not the natal Moon)
+    const skyMoon = /^today's sky \(\d{4}-\d{2}-\d{2}\): Moon in \w+/
     for (const l of lines.filter(
-      (x) => /\bMoon\b/.test(x) && !/Moon\(t\)/.test(x.replace(/~Moon|Moon~|P-Moon~?/g, ''))
+      (x) =>
+        /\bMoon\b/.test(x.replace(skyMoon, '')) &&
+        !/Moon\(t\)/.test(x.replace(/~Moon|Moon~|P-Moon~?/g, ''))
     )) {
-      const rest = l.replace(/~Moon|Moon~|P-Moon~?|Moon\(t\)/g, '')
+      const rest = l.replace(skyMoon, '').replace(/~Moon|Moon~|P-Moon~?|Moon\(t\)/g, '')
       expect(rest, l).not.toMatch(/\bMoon\b/)
     }
     for (const t of [...d.transits, ...d.fastExacts, ...d.slowExacts].filter(

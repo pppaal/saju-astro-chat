@@ -31,7 +31,9 @@ import {
   moonRangeOverBirthDay,
   variesOverBirthDay,
 } from '@/lib/destiny/natalMoonRange'
-import { DAEUN_SPAN_YEARS } from '@/lib/saju/daeunAge'
+import { DAEUN_SPAN_YEARS, DAEUN_TROPICAL_YEAR_DAYS } from '@/lib/saju/daeunAge'
+import { lunarToSolar } from '@/lib/saju/lunarDate'
+import { formatLuckJudgment, judgeLuckRelations } from '@/lib/destiny/monthJudgment'
 import { resolveBirthInstant } from '@/lib/datetime/resolveBirthInstant'
 import { collectAstroFacts } from '@/lib/destiny/astroFacts'
 import { getShinsalHits, getTwelveStagesForPillars, toSajuPillarsLike } from '@/lib/saju/shinsal'
@@ -49,7 +51,7 @@ import {
 } from '@/lib/destiny/relationTokens'
 import { monthRelations, monthTimelineWindows } from '@/lib/destiny/monthTimeline'
 import { formatPillarAlt, natalPillarStability } from '@/lib/destiny/natalStability'
-import { lastAndNextCivilBirthday } from '@/lib/destiny/fullDate'
+import { lastAndNextCivilBirthday, ymdInTz } from '@/lib/destiny/fullDate'
 import { calculateProfection } from '@/lib/astrology/foundation/profections'
 import { toChart } from '@/lib/astrology/foundation/astrologyService'
 import { extendChartWithExtraPoints } from '@/lib/astrology/foundation/extraPoints'
@@ -503,23 +505,17 @@ function buildInstructions(
       '- dates: all YYYY-MM-DD; a period runs from its "from" date until the "next … from" date.'
     )
 
-    // 나이 anchor — 선택된 시스템의 나이 개념만 언급(없는 시스템 참조 방지).
-    if (sources.saju && sources.astro) {
-      lines.push(
-        "- ★ Age anchor: use the [Age today] X line as the *current age*. The [daeun] entries like '31~40 甲戌' are the *start~end range* of that 10-yr cycle, NOT the current age. All ages (daeun, profection, current) are *international age* — the saju/astro stack uses one convention everywhere."
-      )
-    } else if (sources.saju) {
-      lines.push(
-        "- ★ Age anchor: use the [Age today] X line as the *current age*. The [daeun] entries like '31~40 甲戌' are the *start~end range* of that 10-yr cycle, NOT the current age. All ages are *international age*."
-      )
-    } else {
-      lines.push(
-        '- ★ Age anchor: use the [Age today] X line as the *current age*. Profection age is reckoned in *international age*.'
-      )
-    }
+    // 나이·십성·판정 범례 — 데이터의 실제 라벨(## TIMING 의 daeun: 줄)을 가리킨다. 예전의 예시 대운
+    // ('31~40 甲戌' 같은)은 실제 차트와 부딪혀 지웠다(대운 줄을 직접 읽는다).
+    lines.push(
+      sources.saju
+        ? "- age: [Age today] is the current age; the start~end ages on the daeun: line are each ten-year cycle's range, not the current age. All ages are international age."
+        : '- age: [Age today] is the current age; profection age is international age.'
+    )
     if (sources.saju) {
       lines.push(
-        `- ★ Ten-gods anchor: every (X/Y) parens in [Timing] (daeun \`32~41 甲戌(now Direct Wealth/Direct Resource)\`, year/month-luck & iljin trailing (X/Y), each row of the daily block) are *ten-gods relative to user's day master ${dayMasterName ?? '?'}* (stem/branch).`
+        `- ten gods: each (X/Y) after a pillar in ## TIMING, ## MONTHS AHEAD and the daily rows is the stem/branch ten god relative to the day master ${dayMasterName ?? '?'}.`,
+        "- [supportive/mixed/pressing/steady: reasons] = the engine's verdict on that year or month from its relations to the birth chart (a clash or break on the day pillar makes it pressing); use it instead of re-weighing the raw relations after it."
       )
     }
     return lines.join('\n')
@@ -533,23 +529,15 @@ function buildInstructions(
   }
   lines.push('- 날짜: 모두 YYYY-MM-DD; 기간은 "부터" 날짜에서 "다음 … 부터" 날짜 전까지.')
 
-  // 나이 anchor — 선택된 시스템의 나이 개념만 언급(없는 시스템 참조 방지).
-  if (sources.saju && sources.astro) {
-    lines.push(
-      '- ★ 나이 anchor: [오늘 기준 만나이] 만 X세 를 현재 나이로 사용. [대운] 의 "31~40세 갑술" 은 그 cycle 의 시작~끝 나이지 현재 나이가 아니다. 사주·점성 화면의 모든 나이(대운·프로펙션·현재)는 만 나이로 통일.'
-    )
-  } else if (sources.saju) {
-    lines.push(
-      '- ★ 나이 anchor: [오늘 기준 만나이] 만 X세 를 현재 나이로 사용. [대운] 의 "31~40세 갑술" 은 그 cycle 의 시작~끝 나이지 현재 나이가 아니다. 모든 나이(대운·현재)는 만 나이로 통일.'
-    )
-  } else {
-    lines.push(
-      '- ★ 나이 anchor: [오늘 기준 만나이] 만 X세 를 현재 나이로 사용. 프로펙션 나이도 만 나이 기준이다.'
-    )
-  }
+  lines.push(
+    sources.saju
+      ? '- 나이: [오늘 기준 만나이]가 현재 나이. 대운: 줄의 시작~끝 나이는 그 10년 운의 범위지 현재 나이가 아니다. 모든 나이는 만 나이.'
+      : '- 나이: [오늘 기준 만나이]가 현재 나이. 프로펙션 나이도 만 나이.'
+  )
   if (sources.saju) {
     lines.push(
-      `- ★ 십성 anchor: [타이밍] 의 모든 (X/Y) 괄호 (대운의 \`32~41세 甲戌(현재 정재/정인)\`, 세운/월운 끝 (X/Y), 일진 블록 각 줄 (X/Y)) 는 *본인 일간 ${dayMasterName ?? '?'} 기준 천간/지지 십성*.`
+      `- 십성: ## 타이밍·## 향후 월운·일진 줄에서 간지 뒤 (X/Y)는 일간 ${dayMasterName ?? '?'} 기준 천간/지지 십성.`,
+      '- [순함/섞임/버거움/잔잔함: 이유] = 그 해·달이 원국과 맺는 관계로 엔진이 내린 판정(일주에 충·파가 걸리면 버거움). 뒤의 날것 관계를 다시 저울질하지 말고 이 판정을 쓴다.'
     )
   }
   return lines.join('\n')
@@ -885,6 +873,7 @@ export async function buildDestinyContext(
         ...(mid.length ? [L('본명 넓은각 (2-5°):', 'natal wide (2-5°):'), ...mid] : []),
       ].join('\n')
       astroTiming = [
+        astroDated.today ?? '',
         ...astroDated.transits,
         ...astroDated.fastExacts,
         ...astroDated.slowExacts,
@@ -945,9 +934,20 @@ export async function buildDestinyContext(
           ` · viewer's local date: ${viewerYmd} (${viewer!.tz})`
         )
       : ''
+  // 12월 하순엔 질문의 '올해'가 대개 다가오는 해다(A/B: 12월 질문을 끝나 가는 해로 읽었다) —
+  // 날짜만으로 정해지는 사실이라 엔진이 적어 둔다.
+  const anchorDay = viewerYmd || today
+  const lateDecember = anchorDay.slice(5, 7) === '12' && Number(anchorDay.slice(8, 10)) >= 15
+  const aheadYear = Number(anchorDay.slice(0, 4)) + 1
+  const yearAheadClause = lateDecember
+    ? L(
+        ` · 12월 하순 — 질문의 '올해'는 대개 ${aheadYear}년`,
+        ` · late December: "this year" in a question usually means ${aheadYear}`
+      )
+    : ''
   const dailyAnchor = L(
-    `# 오늘: ${today} (날짜 기준: ${tz})${viewerClause}`,
-    `# Today: ${today} (dates: ${tz})${viewerClause}`
+    `# 오늘: ${today} (날짜 기준: ${tz})${viewerClause}${yearAheadClause}`,
+    `# Today: ${today} (dates: ${tz})${viewerClause}${yearAheadClause}`
   )
   const daily =
     [dailyAnchor, timing, saju?.monthsAhead, saju?.iljinWindow]
@@ -1422,6 +1422,15 @@ function buildSajuSection(
     )
     return toks.length ? toks.join(' · ') : none
   }
+  /** 운 간지 × 본명 관계의 엔진 판정 — '[pressing: a jolt in love and people]'(monthJudgment). */
+  const judgeTail = (stem: string, branch: string) =>
+    formatLuckJudgment(
+      judgeLuckRelations(
+        monthRelations(natalSB, { stem, branch }, { includeHour, voidBranches }),
+        locale
+      ),
+      locale
+    )
   // 대운 창 — 출생 민용 생일 + 시작 나이(daeunAge SSOT, 캘린더 대운 셀과 같은 함수). 시계 없음.
   const [bY, bM, bD] = birth.birthDate.split('-').map(Number)
   const daeunSrc = {
@@ -1429,6 +1438,23 @@ function buildSajuSection(
     saju: {
       daeun: dlist.map((d) => ({ startAge: d.age, stem: d.heavenlyStem, branch: d.earthlyBranch })),
     },
+  }
+  // 대운 정밀 전환 날짜(표시 전용, F4) — 엔진의 첫 대운 정밀 순간(startAtMs) + 10년 × k 를 출생
+  // tz 민용 날짜로. 정밀 순간이 없는 결과(예전 캐시)면 null → 정수 나이 날짜를 그대로 쓴다.
+  const rawDw = facts._raw?.daeWoon
+  const startAtMs =
+    typeof rawDw?.startAtMs === 'number' && Number.isFinite(rawDw.startAtMs)
+      ? rawDw.startAtMs
+      : null
+  const preciseDaeunDate = (age: number | undefined | null): string | null => {
+    if (startAtMs === null || typeof age !== 'number' || typeof rawDw?.startAge !== 'number')
+      return null
+    const k = (age - rawDw.startAge) / DAEUN_SPAN_YEARS
+    if (!Number.isInteger(k) || k < 0) return null
+    return ymdInTz(
+      new Date(startAtMs + k * DAEUN_SPAN_YEARS * DAEUN_TROPICAL_YEAR_DAYS * 86_400_000),
+      tz
+    )
   }
   // 대운 흐름 (full timeline, current marked with its 십성) — prevents the LLM
   // from inventing past/future 대운 ages it can't see.
@@ -1461,8 +1487,29 @@ function buildSajuSection(
       if (w && w.stem === cur.heavenlyStem && w.branch === cur.earthlyBranch) {
         const after = addDateDays(w.endDate, 1)
         const next = daeunWindows(daeunSrc, oneDay(after)).find((x) => x.startDate === after)
+        // F4 — 바뀌는 날은 정밀 순간(3일 = 1년, 내림 없음)의 날짜로. 현재 대운 판정은 엔진(정수
+        // 나이) 그대로라, 정밀 날짜가 그 판정과 어긋나는 틈(정수 나이로는 이미 바뀌었는데 정밀
+        // 순간은 아직)에는 엔진 날짜를 두고 정밀 날짜를 덧붙인다.
+        const curExact = preciseDaeunDate(cur.age)
+        const nextExact = next ? preciseDaeunDate(cur.age + DAEUN_SPAN_YEARS) : null
+        const curFrom =
+          curExact && curExact <= todayIso
+            ? L(` ${curExact}쯤부터`, ` from around ${curExact}`)
+            : curExact
+              ? `${fromDate(w.startDate)}${L(
+                  ` (정밀 전환은 ${curExact}쯤 — 그때까지 앞 대운 기운이 남음)`,
+                  ` (exact turn around ${curExact}; the previous cycle lingers until then)`
+                )}`
+              : fromDate(w.startDate)
+        const nextPart =
+          next && nextExact && nextExact > todayIso
+            ? L(
+                ` · 다음 ${next.stem}${next.branch} ${nextExact}쯤부터`,
+                ` · next ${next.stem}${next.branch} from around ${nextExact}`
+              )
+            : nextTag(next)
         timing.push(
-          `${L('현재 대운', 'daeun now')} ${w.stem}${w.branch}${fromDate(w.startDate)}${beganToday(w)}${nextTag(next)}`
+          `${L('현재 대운', 'daeun now')} ${w.stem}${w.branch}${curFrom}${beganToday(w)}${nextPart}`
         )
       }
     }
@@ -1480,7 +1527,11 @@ function buildSajuSection(
         start: todayIso,
         end: addDateDays(todayIso, (pre.startsAtAge + 1) * 366),
       }).find((x) => x.startDate > todayIso)
-      if (first) timing.push(L(`대운 시작 ${first.startDate}`, `daeun starts ${first.startDate}`))
+      if (first) {
+        const firstExact = preciseDaeunDate(pre.startsAtAge)
+        const d = firstExact && firstExact > todayIso ? firstExact : first.startDate
+        timing.push(L(`대운 시작 ${d}쯤`, `daeun starts around ${d}`))
+      }
     }
   } else if (cur) {
     const endAge =
@@ -1506,20 +1557,45 @@ function buildSajuSection(
   // 다음 세운은 십성과 본명 관계까지(D4) — 다음 월운의 관계는 ## 향후 월운 첫 줄(D5).
   // 다음 세운 줄이 본명 관계를 실은 간지 — ## MONTHS AHEAD 의 같은 간지 줄은 그 줄을 가리킨다(R8).
   let nextAnnualGz = ''
+  let nextAnnualStart = ''
   if (current?.seun) {
     const wp = windowPair(current.seun, (r) => yearWindows(r, tz))
     const n = wp?.next
-    if (n) nextAnnualGz = `${n.stem}${n.branch}`
+    if (n) {
+      nextAnnualGz = `${n.stem}${n.branch}`
+      nextAnnualStart = n.startDate
+    }
     const nextAnnual = n
       ? L(
-          ` · 다음 ${n.sajuYear} ${n.stem}${n.branch} (${tenGodsPair(day, n.stem, n.branch, locale, { honjap: true })}) ${n.startDate}부터 · ${n.stem}${n.branch} 원국 관계: ${relTail(n.stem, n.branch, '없음')}`,
-          ` · next ${n.sajuYear} ${n.stem}${n.branch} (${tenGodsPair(day, n.stem, n.branch, locale, { honjap: true })}) from ${n.startDate} · ${n.stem}${n.branch} to natal: ${relTail(n.stem, n.branch, 'none')}`
+          ` · 다음 ${n.sajuYear} ${n.stem}${n.branch} (${tenGodsPair(day, n.stem, n.branch, locale, { honjap: true })}) ${n.startDate}부터 · ${n.stem}${n.branch} 원국 관계: ${judgeTail(n.stem, n.branch)} ${relTail(n.stem, n.branch, '없음')}`,
+          ` · next ${n.sajuYear} ${n.stem}${n.branch} (${tenGodsPair(day, n.stem, n.branch, locale, { honjap: true })}) from ${n.startDate} · ${n.stem}${n.branch} to natal: ${judgeTail(n.stem, n.branch)} ${relTail(n.stem, n.branch, 'none')}`
         )
       : ''
     timing.push(
       periodLine(L('세운', 'Annual'), current.seun, period.year.sajuYear) +
-        (wp ? `${fromDate(wp.w.startDate)}${beganToday(wp.w)}${nextAnnual}` : '')
+        (wp
+          ? `${fromDate(wp.w.startDate)}${beganToday(wp.w)} ${judgeTail(current.seun.stem, current.seun.branch)}${nextAnnual}`
+          : '')
     )
+    // 사주 해가 바뀌는 날은 입춘(태양 황경 315°) — 설날(음력 1/1)과 다른 날이라 이름을 붙여 둔다
+    // (운영 답이 2/4 를 'Lunar New Year turn'이라 불렀다). 설날은 엔진 음력 변환(한국 달력).
+    if (n) {
+      const lny = lunarToSolar(n.sajuYear, 1, 1)
+      const lnyDate = lny.ok
+        ? `${lny.solar.year}-${pad2(lny.solar.month)}-${pad2(lny.solar.day)}`
+        : null
+      timing.push(
+        lnyDate
+          ? L(
+              `사주 해는 입춘 ${n.startDate}에 바뀜 (설날 ${lnyDate}이 아님)`,
+              `saju year turns at Ipchun ${n.startDate} (not Lunar New Year, which is ${lnyDate} on the Korean calendar)`
+            )
+          : L(
+              `사주 해는 입춘 ${n.startDate}에 바뀜 (설날이 아님)`,
+              `saju year turns at Ipchun ${n.startDate} (not Lunar New Year)`
+            )
+      )
+    }
   }
   if (current?.wolun) {
     const wp = windowPair(current.wolun, (r) => monthWindows(r, tz))
@@ -1528,7 +1604,9 @@ function buildSajuSection(
     const nextMonthly = n ? nextTag(n) : ''
     timing.push(
       periodLine(L('월운', 'Monthly'), current.wolun) +
-        (wp ? `${fromDate(wp.w.startDate)}${beganToday(wp.w)}${nextMonthly}` : '')
+        (wp
+          ? `${fromDate(wp.w.startDate)}${beganToday(wp.w)} ${judgeTail(current.wolun.stem, current.wolun.branch)}${nextMonthly}`
+          : '')
     )
   }
   // 교차 — 대운·세운·월운 × 본명 기둥, 관계 전부(S32: 천간 합·충, 지지 충·육합·형·파·해·
@@ -1661,15 +1739,23 @@ function buildSajuSection(
               `same natal relations as next annual ${gz} above`
             )
           : relTail(w.stem, w.branch)
-      return `${w.startDate} ${gz} (${tenGodsPair(day, w.stem, w.branch, locale)}): ${rel}`
+      // 입춘 달(寅월)은 사주 해가 바뀌는 날에 연다 — 설날과 헷갈리지 않게 그 줄에도 붙인다.
+      const ipchun =
+        w.startDate === nextAnnualStart
+          ? L(
+              ' (입춘 — 사주 해 바뀜, 설날 아님)',
+              ' (Ipchun: the saju year turns; not Lunar New Year)'
+            )
+          : ''
+      return `${w.startDate} ${gz} (${tenGodsPair(day, w.stem, w.branch, locale)})${ipchun}: ${judgeTail(w.stem, w.branch)} ${rel}`
     })
   const pillarsEn = includeHour ? 'year/month/day/hour' : 'year/month/day'
   const pillarsKo = includeHour ? '년/월/일/시' : '년/월/일'
   const monthsAhead = monthRows.length
     ? [
         L(
-          `## 향후 월운 (절입일 월주 (십성, 일간 ${day} 기준): 원국 ${pillarsKo} 관계)`,
-          `## MONTHS AHEAD (solar-term start date, month pillar (ten-gods rel. to day master ${day}): relations to natal ${pillarsEn})`
+          `## 향후 월운 (절입일 월주 (십성, 일간 ${day} 기준): [엔진 판정: 가장 센 이유] 원국 ${pillarsKo} 관계)`,
+          `## MONTHS AHEAD (solar-term start date, month pillar (ten-gods rel. to day master ${day}): [engine verdict: strongest reasons] relations to natal ${pillarsEn})`
         ),
         ...monthRows,
       ].join('\n')

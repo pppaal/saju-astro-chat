@@ -1,14 +1,16 @@
 /**
- * 상담사 컨텍스트 — 사주 raw 사실 + 한 타임라인 날짜(소유자 결정: 판정은 엔진이 안 한다).
+ * 상담사 컨텍스트 — 사주 raw 사실 + 한 타임라인 날짜. 좋다/나쁘다·점수·등급 어휘는 없다(소유자 결정).
+ * V2 뒤: 해·달 줄엔 엔진 판정 꼬리 [supportive/mixed/pressing/steady: 가장 센 이유]가 붙는다
+ * (엔진이 판단, LLM 은 표현 — 모델이 날것 한자 관계를 저울질하지 않게). 일진 줄엔 판정이 없다.
  *
- * 엔진은 판정(좋다/나쁘다·점수·등급) 없이 완전하고 읽기 쉬운 사실만 보낸다. 시간 사실은 전부
+ * 시간 사실은 전부
  * 보는 사람 현지 날짜 한 타임라인(언제나 YYYY-MM-DD — LEAN+)에 실어 LLM 이 사주와 점성을
  * 날짜로 직접 맞춘다. 여기서 잠그는 것:
  *   S11  일간 줄의 5단계 강약 라벨, 격국 확신도/폴백 사유
  *   JOHU 조후는 보조 참고(최종은 용신 줄)
  *   VOID 일주 기준 공망 두 지지
  *   B5   본명 반합 + 빠진 세 번째 지지
- *   S25  현재 대운 시작일 + 다음 대운 시작일(포함 끝 없음)
+ *   S25  현재 대운 시작일 + 다음 대운 시작일(포함 끝 없음) — F4: 엔진 정밀 시각 기준 'from around'
  *   S26/S27 세운·월운 시작일 + 다음 + (오늘 시작); D4 다음 세운 × 원국 관계
  *   D5/D8 ## MONTHS AHEAD — 다음 달부터 11개 월주 + 원국 관계 + 공망
  *   S32/S34 운 교차 줄 = 관계 전부(형·파·해·원진·반합·삼합·공망)
@@ -93,12 +95,18 @@ describe('S11 / JOHU / VOID / B5 — natal raw labels (EN)', () => {
 describe('S25 / S26 / S27 — dated period lines on one timeline', () => {
   it('A on 2026-12-07: daeun, annual and monthly windows with the next pillar start', async () => {
     const { daily } = await buildDestinyContext(A, DEC7, 'en', undefined, SAJU_ONLY)
-    expect(daily).toContain('daeun now 丁丑 from 2023-05-15 · next 丙子 from 2033-05-15')
+    // F4: 대운 경계는 3일=1년의 정밀 시각(바닥 나이 날짜 2023-05-15 가 아님).
     expect(daily).toContain(
-      'Annual 2026 丙午 (Seven Killings/Direct Officer = Officer-Killings Mix) from 2026-02-04 · next 2027 丁未 (Direct Officer/Direct Resource) from 2027-02-04 · 丁未 to natal: 未午 union year · 丁癸 clash hour'
+      'daeun now 丁丑 from around 2023-07-09 · next 丙子 from around 2033-07-09'
     )
     expect(daily).toContain(
-      'Monthly 庚子 (Companion/Hurting Officer) from 2026-12-07 (began today) · next 辛丑 from 2027-01-05'
+      'Annual 2026 丙午 (Seven Killings/Direct Officer = Officer-Killings Mix) from 2026-02-04 [mixed: pressure in home and family; warmth in work, and in ideas and making] · next 2027 丁未 (Direct Officer/Direct Resource) from 2027-02-04 · 丁未 to natal: [mixed: a jolt in ideas and making; warmth in home and family] 未午 union year · 丁癸 clash hour'
+    )
+    expect(daily).toContain(
+      'saju year turns at Ipchun 2027-02-04 (not Lunar New Year, which is 2027-02-07 on the Korean calendar)'
+    )
+    expect(daily).toContain(
+      'Monthly 庚子 (Companion/Hurting Officer) from 2026-12-07 (began today) [pressing: quiet friction in ideas and making; a jolt in home and family] · next 辛丑 from 2027-01-05'
     )
     // 포함 끝(~)·연도 없는 MM-DD 는 어디에도 없다.
     expect(daily).not.toMatch(/\d~\d{4}|\d~\d\d-|(^|[^\d-])\d\d-\d\d(?![\d-])/m)
@@ -107,33 +115,41 @@ describe('S25 / S26 / S27 — dated period lines on one timeline', () => {
   it('A on 2026-12-06: the monthly window still 己亥, next 庚子 from 12-07 (no "began today")', async () => {
     const { daily } = await buildDestinyContext(A, DEC6, 'en', undefined, SAJU_ONLY)
     const line = daily.split('\n').find((l) => l.startsWith('Monthly ')) ?? ''
-    expect(line).toMatch(/^Monthly 己亥 \([^)]*\) from 2026-11-07 · next 庚子 from 2026-12-07$/)
+    expect(line).toMatch(
+      /^Monthly 己亥 \([^)]*\) from 2026-11-07 \[pressing: [^\]]+\] · next 庚子 from 2026-12-07$/
+    )
     expect(line).not.toContain('began today')
     // 다음 월주가 ## MONTHS AHEAD 첫 줄.
     expect(section(daily, '## MONTHS AHEAD').split('\n')[1]).toBe(
-      '2026-12-07 庚子 (Companion/Hurting Officer): 子午 clash year · 子辰 half-trine day (申 absent) · 子未 harm,resentment hour'
+      '2026-12-07 庚子 (Companion/Hurting Officer): [pressing: quiet friction in ideas and making; a jolt in home and family] 子午 clash year · 子辰 half-trine day (申 absent) · 子未 harm,resentment hour'
     )
   })
 
   it('KO: 현재 대운 · 세운 · 월운 날짜와 (오늘 시작)', async () => {
     const { daily } = await buildDestinyContext(A, DEC7, 'ko', undefined, SAJU_ONLY)
-    expect(daily).toContain('현재 대운 丁丑 2023-05-15부터 · 다음 丙子 2033-05-15부터')
+    expect(daily).toContain('현재 대운 丁丑 2023-07-09쯤부터 · 다음 丙子 2033-07-09쯤부터')
     expect(daily).toContain(
-      '세운 2026 丙午 (편관/정관 = 관살혼잡) 2026-02-04부터 · 다음 2027 丁未 (정관/정인) 2027-02-04부터 · 丁未 원국 관계: 未午 육합 년 · 丁癸 충 시'
+      '세운 2026 丙午 (편관/정관 = 관살혼잡) 2026-02-04부터 [섞임: 집과 가족에 압박; 일·생각과 만들기에 온기] · 다음 2027 丁未 (정관/정인) 2027-02-04부터 · 丁未 원국 관계: [섞임: 생각과 만들기에 흔들림; 집과 가족에 온기] 未午 육합 년 · 丁癸 충 시'
     )
+    expect(daily).toContain('사주 해는 입춘 2027-02-04에 바뀜 (설날 2027-02-07이 아님)')
     expect(daily).toContain(
-      '월운 庚子 (비견/상관) 2026-12-07부터 (오늘 시작) · 다음 辛丑 2027-01-05부터'
+      '월운 庚子 (비견/상관) 2026-12-07부터 (오늘 시작) [버거움: 생각과 만들기에 잔잔한 마찰; 집과 가족에 흔들림] · 다음 辛丑 2027-01-05부터'
     )
   })
 
   it('B3 (Los Angeles, city unknown): windows are in the birth zone, dated', async () => {
     const { daily } = await buildDestinyContext(B3, DEC6, 'en', undefined, SAJU_ONLY)
-    expect(daily).toContain('daeun now 乙亥 from 2026-03-10 · next 甲戌 from 2036-03-10')
-    expect(daily).toContain('from 2026-12-06 (began today) · next 辛丑 from 2027-01-05')
+    expect(daily).toContain(
+      'daeun now 乙亥 from around 2026-09-28 · next 甲戌 from around 2036-09-28'
+    )
+    expect(daily).toContain(
+      'from 2026-12-06 (began today) [mixed: pressure in work; warmth in home and family] · next 辛丑 from 2027-01-05'
+    )
     // 2027 입춘은 LA 날짜로 02-03.
     expect(daily).toContain(
-      'from 2026-02-03 · next 2027 丁未 (Direct Officer/Direct Resource) from 2027-02-03'
+      'from 2026-02-03 [pressing: a jolt in love and people; strain in work] · next 2027 丁未 (Direct Officer/Direct Resource) from 2027-02-03'
     )
+    expect(daily).toContain('saju year turns at Ipchun 2027-02-03 (not Lunar New Year')
   })
 })
 
@@ -162,7 +178,9 @@ describe('S32 / S34 — luck × natal cross lines carry every relation', () => {
 
   it('C: daeun in natal void, completed trine (not a half-trine), no hour relation', async () => {
     const { daily } = await buildDestinyContext(C, DEC7, 'en', undefined, SAJU_ONLY)
-    expect(daily).toContain('daeun now 丙辰 from 2019-08-08 · next 乙卯 from 2029-08-08')
+    expect(daily).toContain(
+      'daeun now 丙辰 from around 2018-11-11 · next 乙卯 from around 2028-11-10'
+    )
     expect(daily).toContain('  Decade 辰 in natal void (辰巳)')
     expect(daily).toContain('  Monthly 子 ↔ year 辰·month 申 Branch trine → Water (申子辰)')
     expect(daily).not.toMatch(/Monthly 子 ↔ (year 辰|month 申) Branch half-trine/)
@@ -273,8 +291,10 @@ describe("one clock — the viewer's date labels the header, opens DAILY a day e
     // reading — same as without a viewer. The month began on the Seoul date 12-07, the viewer's
     // tomorrow, so the viewer's context keeps the date and drops the marker (H4 follow-up).
     const plain = (await buildDestinyContext(A, DEC7, 'en', undefined, SAJU_ONLY)).daily
-    expect(plain).toContain('from 2026-12-07 (began today) · next 辛丑')
-    expect(daily).toContain('Monthly 庚子 (Companion/Hurting Officer) from 2026-12-07 · next 辛丑')
+    expect(plain).toMatch(/from 2026-12-07 \(began today\) \[[^\]]+\] · next 辛丑/)
+    expect(daily).toMatch(
+      /Monthly 庚子 \(Companion\/Hurting Officer\) from 2026-12-07 \[[^\]]+\] · next 辛丑/
+    )
     const cut = (t: string) =>
       t.slice(t.indexOf('\n'), t.indexOf('## DAILY')).replace(' (began today)', '')
     expect(cut(daily)).toBe(cut(plain))
@@ -313,17 +333,22 @@ describe('D4 / D5 / D8 — next annual relations and ## MONTHS AHEAD', () => {
   it('D: next annual 丁未 relations; MONTHS AHEAD = 11 month pillars from 2027-01-05 with relations and void', async () => {
     const { daily } = await buildDestinyContext(D, DEC7, 'en', undefined, SAJU_ONLY)
     expect(daily).toContain(
-      '· next 2027 丁未 (Seven Killings/Indirect Resource) from 2027-02-04 · 丁未 to natal: 未午 union year · 未子 harm,resentment month,hour'
+      '· next 2027 丁未 (Seven Killings/Indirect Resource) from 2027-02-04 · 丁未 to natal: [pressing: quiet friction in work, and in ideas and making; warmth in home and family] 未午 union year · 未子 harm,resentment month,hour'
     )
     const block = section(daily, '## MONTHS AHEAD').trim().split('\n')
     expect(block[0]).toBe(
-      '## MONTHS AHEAD (solar-term start date, month pillar (ten-gods rel. to day master 辛): relations to natal year/month/day/hour)'
+      '## MONTHS AHEAD (solar-term start date, month pillar (ten-gods rel. to day master 辛): [engine verdict: strongest reasons] relations to natal year/month/day/hour)'
     )
     const rows = block.slice(1)
     expect(rows).toHaveLength(11)
     expect(rows[0]).toBe(
-      '2027-01-05 辛丑 (Companion/Indirect Resource): 丑午 harm,resentment year · 丑子 union month,hour · 丑未 clash day'
+      '2027-01-05 辛丑 (Companion/Indirect Resource): [pressing: a jolt in love and people; quiet friction in home and family] 丑午 harm,resentment year · 丑子 union month,hour · 丑未 clash day'
     )
+    // 다음 세운이 시작되는 달 = 입춘 — 설날이 아니라고 그 줄에 적는다.
+    expect(rows[1]).toBe(
+      '2027-02-04 壬寅 (Hurting Officer/Direct Wealth) (Ipchun: the saju year turns; not Lunar New Year): [supportive: help in home and family] 寅午 half-trine year (戌 absent)'
+    )
+    expect(rows.filter((r) => r.includes('Ipchun'))).toHaveLength(1)
     expect(rows.map((r) => r.slice(0, 13))).toEqual([
       '2027-01-05 辛丑',
       '2027-02-04 壬寅',
@@ -338,7 +363,9 @@ describe('D4 / D5 / D8 — next annual relations and ## MONTHS AHEAD', () => {
       '2027-11-08 辛亥',
     ])
     expect(rows[9]).toContain('· void 戌')
-    expect(rows[10]).toBe('2027-11-08 辛亥 (Companion/Hurting Officer): void 亥')
+    expect(rows[10]).toBe(
+      '2027-11-08 辛亥 (Companion/Hurting Officer): [steady: weak for new starts] void 亥'
+    )
     expect(block.join('\n')).not.toMatch(VERDICT)
   })
 
@@ -349,21 +376,25 @@ describe('D4 / D5 / D8 — next annual relations and ## MONTHS AHEAD', () => {
     )
     expect(en.split('\n')[0]).toContain('relations to natal year/month/day)')
     expect(en).not.toMatch(/\bhour\b/)
-    expect(en).toContain('2027-08-08 戊申 (Direct Wealth/Direct Officer): no natal relation')
+    expect(en).toContain(
+      '2027-08-08 戊申 (Direct Wealth/Direct Officer): [steady] no natal relation'
+    )
     // 다음 세운(丁未)과 같은 월주는 관계를 되풀이하지 않고 세운 줄을 가리킨다.
     expect(en).toContain(
-      '2027-07-07 丁未 (Eating God/Indirect Wealth): same natal relations as next annual 丁未 above'
+      '2027-07-07 丁未 (Eating God/Indirect Wealth): [steady] same natal relations as next annual 丁未 above'
     )
     const ko = section(
       (await buildDestinyContext(C, DEC7, 'ko', undefined, SAJU_ONLY)).daily,
       '## 향후 월운'
     )
     expect(ko.split('\n')[0]).toBe(
-      '## 향후 월운 (절입일 월주 (십성, 일간 乙 기준): 원국 년/월/일 관계)'
+      '## 향후 월운 (절입일 월주 (십성, 일간 乙 기준): [엔진 판정: 가장 센 이유] 원국 년/월/일 관계)'
     )
-    expect(ko).toContain('2027-08-08 戊申 (정재/정관): 원국 관계 없음')
-    expect(ko).toContain('2027-07-07 丁未 (식신/편재): 위 다음 세운 丁未 원국 관계와 같음')
-    expect(ko).toContain('2027-04-05 甲辰 (겁재/정재): 辰辰 형 년 · 甲庚 충 월 · 공망 辰')
+    expect(ko).toContain('2027-08-08 戊申 (정재/정관): [잔잔함] 원국 관계 없음')
+    expect(ko).toContain('2027-07-07 丁未 (식신/편재): [잔잔함] 위 다음 세운 丁未 원국 관계와 같음')
+    expect(ko).toContain(
+      '2027-04-05 甲辰 (겁재/정재): [버거움: 일에 흔들림; 집과 가족에 압박; 새로 시작하기엔 약함] 辰辰 형 년 · 甲庚 충 월 · 공망 辰'
+    )
   })
 
   it('C: natal day pillar carries the time-unknown alternative (critic gap 1)', async () => {
@@ -377,6 +408,7 @@ describe('D4 / D5 / D8 — next annual relations and ## MONTHS AHEAD', () => {
   })
 })
 
+// 해·달 줄의 판정 꼬리는 supportive/mixed/pressing/steady 낱말만 — good/bad·점수·등급 어휘는 여전히 없다.
 describe('no verdict vocabulary in the engine fact lines (owner decision)', () => {
   for (const [id, b, now] of [
     ['A', A, DEC7],

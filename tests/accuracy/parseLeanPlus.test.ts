@@ -32,7 +32,9 @@ import {
   slowByBodyItems,
   splitTop,
   stationItems,
+  stripVerdict,
   transitItems,
+  verdictOf,
 } from './lib/parseLeanPlus'
 import { parseRelationTokens, relationIssues, pairKinds, isPunishment } from './lib/relationRef'
 import { REPO_ROOT } from './lib/gates'
@@ -212,6 +214,27 @@ describe('row parsers', () => {
       B: '辰戌 clash day · void 辰',
     })
     expect(cm.voidSides).toEqual({ A: true, B: true })
+    // V2: the engine verdict tail and the Ipchun tag are read apart from the relation tokens
+    const v = monthRow(
+      '2027-02-04 壬寅 (Hurting Officer/Direct Wealth) (Ipchun: the saju year turns; not Lunar New Year): [supportive: help in home and family] 寅午 half-trine year (戌 absent)'
+    )!
+    expect(v).toMatchObject({
+      ymd: '2027-02-04',
+      pillar: '壬寅',
+      tenGods: 'Hurting Officer/Direct Wealth',
+      relations: '寅午 half-trine year (戌 absent)',
+      verdict: { tone: 'supportive', reasons: 'help in home and family' },
+      ipchun: true,
+    })
+    expect(
+      monthRow('2027-11-08 辛亥 (Companion/Hurting Officer): [steady: weak for new starts] void 亥')
+    ).toMatchObject({ relations: 'void 亥', voids: ['亥'], verdict: { tone: 'steady' } })
+    expect(
+      stripVerdict(
+        'Monthly 庚子 (…) from 2026-12-07 [mixed: pressure in work; warmth in home and family] · next 辛丑 from 2027-01-05'
+      )
+    ).toBe('Monthly 庚子 (…) from 2026-12-07 · next 辛丑 from 2027-01-05')
+    expect(verdictOf('丁未 to natal: [steady] none')).toEqual({ tone: 'steady', reasons: null })
     const r = dailyRow(
       '2026-12-08 Tue (tomorrow) 丙辰 (Hurting Officer/Direct Wealth) · 辰辰 punishment year · void 辰'
     )!
@@ -295,6 +318,8 @@ describe('parseDestiny on the captured v16 contexts', () => {
     expect(d.daeunNow).toEqual({
       pillar: '丁丑',
       from: '2023-05-15',
+      around: false,
+      exactTurn: null,
       next: { pillar: '丙子', from: '2033-05-15' },
     })
     expect(d.annual).toMatchObject({ year: 2026, pillar: '丙午', from: '2026-02-04' })

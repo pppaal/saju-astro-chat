@@ -36,7 +36,8 @@ import type { NatalContext } from '@/lib/calendar-engine/context/types'
 import { findTransitAspects } from '@/lib/astrology/foundation/transit'
 import { isoToJD } from '@/lib/astrology/foundation/shared'
 import { isPlaceDependentPoint } from '@/lib/astrology/foundation/placeMask'
-import { angleDiff } from '@/lib/astrology/foundation/utils'
+import { angleDiff, ZODIAC_SIGNS } from '@/lib/astrology/foundation/utils'
+import { getMoonPhase, type MoonPhase } from '@/lib/astrology/foundation/electional'
 import {
   ASPECT_ANGLES,
   type AspectType,
@@ -111,6 +112,11 @@ export interface CounselorAstroTimingInput {
 }
 
 export interface CounselorAstroTiming {
+  /**
+   * 그날 하늘 한 줄 — 달 사인·위상 + 본명에 가장 센 트랜짓 접촉(엔진이 고른다). 달 접촉이 오브
+   * 안에 없어도 늘 싣는다(점성만 '오늘 어때?' 답의 재료 — 사주는 DAILY 14일 줄이 있다).
+   */
+  today: string | null
   /** 머리말 + 트랜짓 줄(없으면 빈 배열). */
   transits: string[]
   /** 머리말 + 빠른 행성 14일 정확각(날짜별 한 줄). */
@@ -864,10 +870,116 @@ async function lifecycleEntries(
  * 상담사 점성 타이밍 줄(A13 트랜짓 · D6/D7 정확각·정지 · A08 ZR · A21 생애주기). 부분 실패는
  * 그 줄만 빠진다(warn 로그) — 본명·다른 타이밍 줄은 그대로 나간다.
  */
+// ─── 그날 하늘 한 줄(순수) ─────────────────────────────────────────────────────
+const MOON_PHASE_WORD: Record<MoonPhase, { en: string; ko: string }> = {
+  new_moon: { en: 'new moon', ko: '삭(새달)' },
+  waxing_crescent: { en: 'waxing crescent', ko: '초승달' },
+  first_quarter: { en: 'first quarter', ko: '상현달' },
+  waxing_gibbous: { en: 'waxing gibbous', ko: '차오르는 달' },
+  full_moon: { en: 'full moon', ko: '보름달' },
+  waning_gibbous: { en: 'waning gibbous', ko: '기우는 달' },
+  last_quarter: { en: 'last quarter', ko: '하현달' },
+  waning_crescent: { en: 'waning crescent', ko: '그믐달' },
+}
+// 가장 센 접촉의 무게 — 느리고 큰 천체 > 빠른 천체, 해·달·앵글 > 개인 행성 > 사회 행성 > 나머지,
+// 결합 > 대립·긴장 > 조화 > 협력, 오브가 좁을수록. 달 트랜짓은 위상 줄이 맡으므로 고르지 않는다.
+const SKY_BODY_W: Record<string, number> = {
+  Pluto: 5,
+  Neptune: 5,
+  Uranus: 5,
+  Saturn: 5,
+  Jupiter: 4,
+  Mars: 3,
+  'True Node': 2,
+  'Mean Node': 2,
+  Sun: 2,
+  Venus: 2,
+  Mercury: 2,
+}
+const NATAL_TARGET_W: Record<string, number> = {
+  Sun: 3,
+  Moon: 3,
+  Ascendant: 3,
+  MC: 3,
+  Venus: 2,
+  Mars: 2,
+  Mercury: 2,
+  Jupiter: 1,
+  Saturn: 1,
+}
+const ASPECT_W: Record<string, number> = {
+  conjunction: 2,
+  opposition: 1.5,
+  square: 1.5,
+  trine: 1,
+  sextile: 0.5,
+}
+
+/** 오브 안 트랜짓 줄 중 본명에 가장 센 접촉(달 트랜짓 제외) — 같은 무게면 오브가 좁은 쪽. */
+export function strongestTransitRow(rows: readonly TransitRow[]): TransitRow | null {
+  let best: TransitRow | null = null
+  let bestScore = -Infinity
+  for (const r of rows) {
+    if (r.transit === 'Moon') continue
+    const score =
+      (SKY_BODY_W[r.transit] ?? 1) +
+      (NATAL_TARGET_W[r.natal] ?? 0.5) +
+      (ASPECT_W[String(r.type).toLowerCase()] ?? 0.5) -
+      r.orb
+    if (score > bestScore || (score === bestScore && best && r.orb < best.orb)) {
+      best = r
+      bestScore = score
+    }
+  }
+  return best
+}
+
+/**
+ * '오늘 하늘' 한 줄(순수) — 정오 하늘의 달 사인·위상 + 가장 센 접촉(접근/분리, 다음 정확 날짜).
+ * 3° 안 접촉이 없으면 그렇다고 적는다(지어내지 않게).
+ */
+export function formatTodaySkyLine(a: {
+  day: string
+  moonLongitude: number
+  sunLongitude: number
+  rows: readonly TransitRow[]
+  locale: Locale
+}): string {
+  const ko = a.locale === 'ko'
+  const norm = ((a.moonLongitude % 360) + 360) % 360
+  const sign = timingLabels.sign(ZODIAC_SIGNS[Math.floor(norm / 30)], a.locale)
+  const phase = MOON_PHASE_WORD[getMoonPhase(a.sunLongitude, a.moonLongitude)][a.locale]
+  const head = ko
+    ? `오늘 하늘 (${a.day}): 달 ${sign}자리, ${phase}`
+    : `today's sky (${a.day}): Moon in ${sign}, ${phase}`
+  const top = strongestTransitRow(a.rows)
+  if (!top) {
+    // 달 접촉만 있으면 달뿐이라고(그 줄은 트랜짓 목록에 (오늘)로 있다) — '없음'이라 하지 않는다.
+    const moonOnly = a.rows.some((r) => r.transit === 'Moon')
+    const none = ko
+      ? moonOnly
+        ? '출생 차트에 3° 안 접촉은 달뿐'
+        : '출생 차트에 3° 안 접촉 없음'
+      : moonOnly
+        ? 'only the Moon is within 3° of the birth chart'
+        : 'no transit within 3° of the birth chart'
+    return `${head} · ${none}`
+  }
+  const natal = `${top.natalVaries ? '~' : ''}${point(top.natal, a.locale)}`
+  const exact = top.events?.find((e) => e.kind === 'exact')?.day
+  const state = ko ? (top.applying ? '접근' : '분리') : top.applying ? 'applying' : 'separating'
+  const tail = exact ? `${state}, ${ko ? '정확' : 'exact'} ${exact}` : state
+  const contact = `${point(top.transit, a.locale)}(t) ${timingLabels.aspect(top.type, a.locale)} ${natal} ${top.orb.toFixed(1)}° ${tail}`
+  return ko
+    ? `${head} · 출생 차트에 가장 센 접촉: ${contact}`
+    : `${head} · strongest contact to the birth chart: ${contact}`
+}
+
 export async function buildCounselorAstroTiming(
   input: CounselorAstroTimingInput
 ): Promise<CounselorAstroTiming> {
   const empty: CounselorAstroTiming = {
+    today: null,
     transits: [],
     fastExacts: [],
     slowExacts: [],
@@ -928,6 +1040,34 @@ export async function buildCounselorAstroTiming(
     out.transits = formatTransitRows(rows, input.locale, input.today, input.viewerToday)
   } catch (err) {
     logger.warn('[counselorTiming] transit rows failed', {
+      err: err instanceof Error ? err.message : String(err),
+    })
+  }
+
+  // 그날 하늘 — 보는 사람의 오늘(없으면 today) 정오 하늘. '오늘 하늘'은 묻는 사람의 오늘이어야 한다
+  // (H4: 모든 '오늘' 표지는 보는 사람 날짜). 같은 날이면 트랜짓 줄과 같은 캐시 키라 다시 계산하지 않는다.
+  const skyDay = input.viewerToday ?? input.today
+  try {
+    const sky = await getCachedTransitChart({
+      iso: `${skyDay}T12:00:00`,
+      latitude: natal.astro.location.latitude,
+      longitude: natal.astro.location.longitude,
+      timeZone: input.timeZone,
+      inMemoryCache: cache,
+    })
+    const sun = sky.planets.find((p) => p.name === 'Sun')
+    const moon = sky.planets.find((p) => p.name === 'Moon')
+    if (sun && moon) {
+      out.today = formatTodaySkyLine({
+        day: skyDay,
+        moonLongitude: moon.longitude,
+        sunLongitude: sun.longitude,
+        rows,
+        locale: input.locale,
+      })
+    }
+  } catch (err) {
+    logger.warn('[counselorTiming] today sky line failed', {
       err: err instanceof Error ? err.message : String(err),
     })
   }

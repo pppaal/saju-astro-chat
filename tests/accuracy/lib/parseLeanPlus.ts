@@ -7,9 +7,11 @@
  * Destiny: `<birth_data>` (stable) + `<daily_context>` (daily):
  *   # Today: 2026-12-07 (…, Asia/Seoul)
  *   ## TIMING
- *   daeun now 壬辰 from 2021-12-31 · next 癸巳 from 2031-12-31
- *   Annual 2026 丙午 (…) from 2026-02-04 · next 2027 丁未 (…) from 2027-02-04 · 丁未 to natal: <relation tokens | none>
- *   Monthly 庚子 (…) from 2026-12-07 (began today) · next 辛丑 from 2027-01-05 …
+ *   daeun now 壬辰 from around 2022-09-28 · next 癸巳 from around 2032-09-28   (F4 precise turn;
+ *     between the whole-age date and the precise turn: `from <d> (exact turn around <d>; …)`)
+ *   Annual 2026 丙午 (…) from 2026-02-04 [<verdict>] · next 2027 丁未 (…) from 2027-02-04 · 丁未 to natal: [<verdict>] <relation tokens | none>
+ *   Monthly 庚子 (…) from 2026-12-07 (began today) [<verdict>] · next 辛丑 from 2027-01-05 …
+ *   today's sky (<d>): Moon in Pisces, waxing crescent · strongest contact to the birth chart: …
  *   transits (orb≤3°):            `  Saturn(t) [square] Moon 0.4° applying · station <d> (0.4°) → separating · exact <d> · leaves orb <d>`
  *   fast exacts (14 days …):      `  <d> Mercury(t) [sextile] ASC · Venus(t) [trine] Moon R`
  *   slow exacts (12 months, by body; …): `  Jupiter(t): [opposition] Venus <d> R, <d> · [trine] Sun/Uranus <d>`
@@ -19,7 +21,11 @@
  *   progression: P-Sun Aquarius 16° / P-Moon~ Scorpio 2°–15°
  *   Profection: age 35 H12 Virgo (…), lord Mercury (Sagittarius H3) from <d> · next age 36 H1 Libra, lord Venus (Capricorn H4) from <d>
  *   ZR Spirit: L1 Gemini from <d> (peak) · next L1 Cancer from <d> · L2 … · next L2 Cancer from <d>
- *   ## MONTHS AHEAD (…)           `<d> 辛丑 (Companion/Indirect Resource): <relation tokens>[ · void 戌]`
+ *   ## MONTHS AHEAD (…)           `<d> 辛丑 (Companion/Indirect Resource): [<verdict>] <relation tokens>[ · void 戌]`
+ *     (the 寅 row adds ` (Ipchun: the saju year turns; not Lunar New Year)` after the ten gods)
+ *   <verdict> = the engine's judgment tail `supportive|mixed|pressing|steady[: reasons]`
+ *     (src/lib/destiny/monthJudgment.ts); `verdictOf` reads it, `stripVerdict` drops it so the
+ *     relation tokens parse as before.
  *   ## DAILY (…)                  `<d> Mon (today) 乙卯 (…) · <relation tokens>`
  *
  * Compat (cachedUserContext): `== Participants ==` … `== Natal core ==` (`A: 乙亥/己卯/庚子/hour unknown
@@ -38,6 +44,25 @@
 export const STEMS = '甲乙丙丁戊己庚辛壬癸'
 export const BRANCHES = '子丑寅卯辰巳午未申酉戌亥'
 const P = `[${STEMS}][${BRANCHES}]`
+
+/** The engine's year/month judgment tail (`[mixed: pressure in work; …]`, KO `[섞임: …]`). */
+const VERDICT_TAIL_RE =
+  / ?\[(supportive|mixed|pressing|steady|순함|섞임|버거움|잔잔함)(?::[^\]]*)?\]/
+/** The 寅-month row's saju-year-turn tag. */
+const IPCHUN_TAG_RE =
+  / \((?:Ipchun: the saju year turns; not Lunar New Year|입춘 — 사주 해 바뀜, 설날 아님)\)/
+
+/** A row without its verdict tail(s) and Ipchun tag — the relation grammar parses as before. */
+export const stripVerdict = (line: string): string =>
+  line.replace(new RegExp(VERDICT_TAIL_RE.source, 'g'), '').replace(IPCHUN_TAG_RE, '')
+
+/** The first verdict tail on a row: its tone and reasons (null when the row has none). */
+export function verdictOf(line: string): { tone: string; reasons: string | null } | null {
+  const m = /\[(supportive|mixed|pressing|steady|순함|섞임|버거움|잔잔함)(?:: ([^\]]*))?\]/.exec(
+    line
+  )
+  return m ? { tone: m[1], reasons: m[2] ?? null } : null
+}
 const D = `\\d{4}-\\d{2}-\\d{2}`
 const SIGN =
   '(?:Aries|Taurus|Gemini|Cancer|Leo|Virgo|Libra|Scorpio|Sagittarius|Capricorn|Aquarius|Pisces)'
@@ -403,6 +428,10 @@ export interface MonthRow {
    * above` (destiny) / `A, B: same natal relations as the annual 丙午 row above` (compat).
    */
   sameAsAnnual?: string
+  /** The engine's verdict tail on the row (destiny rows; null on compat rows). */
+  verdict: { tone: string; reasons: string | null } | null
+  /** The 寅 row's `(Ipchun: the saju year turns; not Lunar New Year)` tag. */
+  ipchun: boolean
   raw: string
 }
 
@@ -411,7 +440,7 @@ const SAME_AS_ANNUAL = new RegExp(
 )
 
 export function monthRow(line: string): MonthRow | null {
-  const m = new RegExp(`^\\s*(${D}) (${P})(?: \\(([^)]*)\\))?:? ?(.*)$`).exec(line)
+  const m = new RegExp(`^\\s*(${D}) (${P})(?: \\(([^)]*)\\))?:? ?(.*)$`).exec(stripVerdict(line))
   if (!m) return null
   const rest = m[4]
   const row: MonthRow = {
@@ -420,6 +449,8 @@ export function monthRow(line: string): MonthRow | null {
     tenGods: m[3] ?? null,
     relations: rest,
     voids: [...rest.matchAll(new RegExp(`\\bvoid ([${BRANCHES}])`, 'g'))].map((v) => v[1]),
+    verdict: verdictOf(line),
+    ipchun: IPCHUN_TAG_RE.test(line),
     raw: line.trim(),
   }
   const same = SAME_AS_ANNUAL.exec(rest)
@@ -575,7 +606,16 @@ export interface DestinyParsed {
   natalPillars: { year?: string; month?: string; day?: string; hour?: string | null; raw: string[] }
   dayAlt: PillarAltNote[]
   natalMoon: ReturnType<typeof moonRange>
-  daeunNow: { pillar: string; from: string; next: { pillar: string; from: string } | null } | null
+  daeunNow: {
+    pillar: string
+    /** The printed from-date (F4: the precise turn, or the whole-age date in the gap). */
+    from: string
+    /** `from around <d>` — the precise turn. */
+    around: boolean
+    /** The gap note's `exact turn around <d>` (the whole-age date passed, the precise turn not). */
+    exactTurn: string | null
+    next: { pillar: string; from: string } | null
+  } | null
   annual: {
     year: number
     pillar: string
@@ -655,13 +695,22 @@ export function parseDestiny(stableContext: string, dailyContext: string): Desti
 
   const dn = line(/^daeun now /)
   const dnm = dn
-    ? new RegExp(`^daeun now (${P}).*? from (${D})(?: · next (${P}) from (${D}))?`).exec(dn)
+    ? new RegExp(
+        `^daeun now (${P}).*? from (around )?(${D})(?: \\(exact turn around (${D})[^)]*\\))?(?: \\(began today\\))?(?: · next (${P}) from (?:around )?(${D}))?`
+      ).exec(dn)
     : null
   const daeunNow = dnm
-    ? { pillar: dnm[1], from: dnm[2], next: dnm[3] ? { pillar: dnm[3], from: dnm[4] } : null }
+    ? {
+        pillar: dnm[1],
+        from: dnm[3],
+        around: !!dnm[2],
+        exactTurn: dnm[4] ?? null,
+        next: dnm[5] ? { pillar: dnm[5], from: dnm[6] } : null,
+      }
     : null
 
-  const an = line(/^Annual /)
+  const anRaw = line(/^Annual /)
+  const an = anRaw ? stripVerdict(anRaw) : null
   const anm = an
     ? new RegExp(
         `^Annual (\\d{4}) (${P})(?: \\([^)]*\\))? from (${D})(?: · next (\\d{4}) (${P})(?: \\([^)]*\\))? from (${D})(?:(?::| · (?:${P}) to natal:)\\s*(.*))?)?`
@@ -675,11 +724,12 @@ export function parseDestiny(stableContext: string, dailyContext: string): Desti
         next: anm[4]
           ? { year: Number(anm[4]), pillar: anm[5], from: anm[6], relations: anm[7] ?? null }
           : null,
-        raw: an!,
+        raw: anRaw!,
       }
     : null
 
-  const mo = line(/^Monthly /)
+  const moRaw = line(/^Monthly /)
+  const mo = moRaw ? stripVerdict(moRaw) : null
   const mom = mo
     ? new RegExp(
         `^Monthly (${P})(?: \\([^)]*\\))? from (${D})( \\(began today\\))?(?: · next (${P}) from (${D}))?`
@@ -691,7 +741,7 @@ export function parseDestiny(stableContext: string, dailyContext: string): Desti
         from: mom[2],
         beganToday: !!mom[3],
         next: mom[4] ? { pillar: mom[4], from: mom[5] } : null,
-        raw: mo!,
+        raw: moRaw!,
       }
     : null
 
