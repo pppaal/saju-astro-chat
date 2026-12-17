@@ -193,6 +193,26 @@ describe('beforeSend (login gate)', () => {
     // 저장하지 않으니 '질문 저장됨'을 약속하지 않는 기본 안내.
     expect(mockRequireLogin).toHaveBeenLastCalledWith(undefined, 'generic')
   })
+
+  it('asks for the two people first (before sign-in) when onNeedPair is given and <2 persons', () => {
+    mockRequireLogin.mockReturnValue(false)
+    const onNeedPair = vi.fn()
+    const { config } = setup({ persons: makePersons(0), onNeedPair })
+    expect(config.beforeSend('Where do we clash?')).toBe(false)
+    expect(onNeedPair).toHaveBeenCalledWith('Where do we clash?')
+    // 로그인 모달·드래프트는 두 사람이 정해진 뒤 이어 보낼 때.
+    expect(mockRequireLogin).not.toHaveBeenCalled()
+    expect(mockSavePendingChat).not.toHaveBeenCalled()
+  })
+
+  it('ignores onNeedPair once both people are set (login gate as before)', () => {
+    mockRequireLogin.mockReturnValue(false)
+    const onNeedPair = vi.fn()
+    const { config } = setup({ onNeedPair })
+    expect(config.beforeSend('q')).toBe(false)
+    expect(onNeedPair).not.toHaveBeenCalled()
+    expect(mockRequireLogin).toHaveBeenLastCalledWith(undefined, 'compatibility')
+  })
 })
 
 describe('performRequest', () => {

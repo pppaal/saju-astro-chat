@@ -134,6 +134,22 @@ describe('CompatPersonPickerModal', () => {
     vi.restoreAllMocks()
   })
 
+  describe('close (guests only)', () => {
+    it('has no close button when onClose is not given (signed-in flow unchanged)', () => {
+      render(<CompatPersonPickerModal onSubmit={vi.fn()} />)
+      expect(screen.queryByRole('button', { name: '닫기' })).not.toBeInTheDocument()
+    })
+
+    it('closes with the X button and with Escape when onClose is given', () => {
+      const onClose = vi.fn()
+      render(<CompatPersonPickerModal onSubmit={vi.fn()} onClose={onClose} />)
+      fireEvent.click(screen.getByRole('button', { name: '닫기' }))
+      expect(onClose).toHaveBeenCalledTimes(1)
+      fireEvent.keyDown(document, { key: 'Escape' })
+      expect(onClose).toHaveBeenCalledTimes(2)
+    })
+  })
+
   describe('rendering', () => {
     it('renders a dialog with the default ko title (KO_FALLBACKS)', () => {
       render(<CompatPersonPickerModal onSubmit={vi.fn()} />)
