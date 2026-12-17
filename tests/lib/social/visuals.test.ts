@@ -1320,6 +1320,64 @@ describe('reel safety re-check — a passing hiccup does not cost the kinetic re
   })
 })
 
+describe('safety-cap headroom is checked before a visual call is bought', () => {
+  const far = () => Date.now() + 250_000
+  const budget = (o: Record<string, unknown>) => ({
+    mode: 'full',
+    budgetUsd: 200,
+    spentUsd: 120,
+    byKind: { safety: 2 },
+    kindCaps: { safety: 15 },
+    ...o,
+  })
+  beforeEach(() => {
+    process.env.SOCIAL_IG_CAROUSELS = '1'
+  })
+
+  it('safety cap already spent ⇒ no visual or safety call at all; the reel goes to Ken Burns', async () => {
+    h.getBudget.mockResolvedValue(budget({ byKind: { safety: 15 } }))
+    useStore(todayDrafts())
+    const r = await renderDailyVisuals(DATE, { deadlineMs: far(), moreRunsToday: true })
+    expect(h.callJson).not.toHaveBeenCalled()
+    expect(r.skipped).toContain('carousel_no_safety:car')
+    expect(r.skipped).toContain('reel_no_safety:reel')
+    expect(r.carousels).toBe(0)
+    expect(r.kenBurnsReels).toBe(1)
+  })
+
+  it('less than one safety check left under the cap ⇒ no visual call', async () => {
+    h.getBudget.mockResolvedValue(budget({ byKind: { safety: 14.9 } }))
+    useStore(todayDrafts())
+    await renderDailyVisuals(DATE, { deadlineMs: far() })
+    expect(callsOf('visual')).toHaveLength(0)
+  })
+
+  it('monthly total too close to the budget for a visual call plus its check ⇒ no visual call', async () => {
+    h.getBudget.mockResolvedValue(budget({ spentUsd: 199.5 }))
+    useStore(todayDrafts())
+    await renderDailyVisuals(DATE, { deadlineMs: far() })
+    expect(callsOf('visual')).toHaveLength(0)
+  })
+
+  it('room left ⇒ buys as usual (carousel + reel, each with its check)', async () => {
+    h.getBudget.mockResolvedValue(budget({ byKind: { safety: 14 } }))
+    useStore(todayDrafts())
+    const r = await renderDailyVisuals(DATE, { deadlineMs: far() })
+    expect(callsOf('visual')).toHaveLength(2)
+    expect(callsOf('safety')).toHaveLength(2)
+    expect(r.carousels).toBe(1)
+    expect(r.kineticReels).toBe(1)
+  })
+
+  it('the budget cannot be re-read ⇒ the call itself decides (still buys)', async () => {
+    h.getBudget.mockResolvedValueOnce({ mode: 'full' }).mockRejectedValue(new Error('redis'))
+    useStore(todayDrafts())
+    const r = await renderDailyVisuals(DATE, { deadlineMs: far() })
+    expect(callsOf('visual')).toHaveLength(2)
+    expect(r.carousels).toBe(1)
+  })
+})
+
 /* ===================== 그날 종이 리듬 (ink) ===================== */
 
 describe('planDayTones — 예상 발행 순서(릴스 → 캐러셀 → 단일)로 종이를 정한다', () => {

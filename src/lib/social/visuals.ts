@@ -19,7 +19,7 @@
 //      (renderCardReel force — 검사를 지난 카드 이미지) ⇒ videoKind 'kenburns'. 그것도 실패하면 이미지 발행.
 //      예외: 안전 검사 호출이 일시적으로 실패(오류·시간)하고 그날 실행이 남았으면 폴백하지 않고
 //      다음 실행에 맡긴다(videoUrl 이 생기면 키네틱 릴스는 그날 영영 없다). 걸림(veto)·멈춤(예산·
-//      상한·모드)만 폴백.
+//      상한·모드)만 폴백. 안전 검사 상한에 여유가 없으면 비주얼 호출을 아예 사지 않는다.
 //   4. lean/off ⇒ Claude 호출 0(슬라이드·비트 없음). 레거시 SOCIAL_VIDEO=on Ken Burns
 //      는 IG 로 나갈 상위 초안(platformDailyLimit('instagram'))만.
 //   5. 마감 인지 — 마감 45초 전부터 새 Claude 호출 없음, 30초 전부터 새 ffmpeg 없음.
@@ -58,7 +58,12 @@ import { instagramAdapter } from './publish/instagram'
 import { markerMapKey, readPublishMarkers, type PublishMarkerMap } from './publish/marker'
 import { categoryOrderForDate, platformDailyLimit, repeatBlockedIds } from './schedule'
 import { SERIES_ALL_ANIMALS_CAROUSEL, addDays } from './series'
-import { getSocialBudget, kindAllowedInMode, type SocialBudgetMode } from './spend'
+import {
+  getSocialBudget,
+  kindAllowedInMode,
+  type SocialBudget,
+  type SocialBudgetMode,
+} from './spend'
 import {
   SOCIAL_CATEGORIES,
   draftCategory,
@@ -704,6 +709,48 @@ function visualOpts(d: SocialPostDraft): VisualTextOpts {
   return { onHoliday: holidayNameEn(d.date) !== null }
 }
 
+/**
+ * 비주얼 안전 검사 1회 예약 추정치(실측 ≈ $0.21)와 비주얼 호출 1회 추정치(≈ $0.31)에 여유를 둔 값.
+ * 비주얼 호출을 사기 전에 이만큼 남았는지 본다 — 사 놓고 안전 검사가 상한에 막히면 그 호출은 버려진다.
+ */
+const SAFETY_HEADROOM_USD = 0.25
+const VISUAL_HEADROOM_USD = 0.35
+
+/**
+ * 비주얼 호출을 사기 전에 — 이어지는 안전 검사가 예약될 여유(safety kind 상한 · 월 합계 · 모드)가
+ * 있는가. 없으면 ctx.safetyStopped 를 세우고 false(이 실행의 남은 비주얼 구매도 멈춘다).
+ * 예산을 읽지 못하면 true — 호출 자체의 예약 검사(fail closed)에 맡긴다.
+ */
+async function safetyHeadroom(ctx: RunCtx): Promise<boolean> {
+  let budget: SocialBudget
+  try {
+    budget = await getSocialBudget()
+  } catch {
+    return true
+  }
+  const capLeft =
+    budget.kindCaps && typeof budget.byKind?.safety === 'number'
+      ? budget.kindCaps.safety - budget.byKind.safety
+      : Infinity
+  const totalLeft =
+    typeof budget.budgetUsd === 'number' && typeof budget.spentUsd === 'number'
+      ? budget.budgetUsd - budget.spentUsd
+      : Infinity
+  const ok =
+    kindAllowedInMode(budget.mode, 'safety') &&
+    capLeft >= SAFETY_HEADROOM_USD &&
+    totalLeft >= SAFETY_HEADROOM_USD + VISUAL_HEADROOM_USD
+  if (!ok && !ctx.safetyStopped) {
+    ctx.safetyStopped = true
+    logger.info('[social/visuals] no room left for the safety check — no visual calls this run', {
+      date: ctx.date,
+      mode: budget.mode,
+      safetyLeftUsd: Number.isFinite(capLeft) ? Math.max(0, capLeft) : null,
+    })
+  }
+  return ok
+}
+
 /** 비교용 — 소문자, 대시·콜론은 ' - ' 하나로, 끝 문장부호·겹친 공백 정리. */
 function ctaKey(text: string): string {
   return text
@@ -782,6 +829,10 @@ function slideLines(slides: SocialSlide[]): string[] {
 }
 
 async function makeCarousel(ctx: RunCtx, d: SocialPostDraft): Promise<void> {
+  if (!(await safetyHeadroom(ctx))) {
+    ctx.report.skipped.push(`carousel_no_safety:${shortId(d.id)}`)
+    return
+  }
   const details = draftDetails(d)
   const opts = visualOpts(d)
   const r = await callSocialClaudeJson(
@@ -861,6 +912,8 @@ async function makeReel(ctx: RunCtx, d: SocialPostDraft): Promise<void> {
     } else if (!llmTimeLeft(ctx)) {
       ctx.report.skipped.push(`deadline_llm:${shortId(d.id)}`)
       return // 다음 실행이 이 초안을 다시 고른다(아직 아무것도 안 함).
+    } else if (!(await safetyHeadroom(ctx))) {
+      ctx.report.skipped.push(`reel_no_safety:${shortId(d.id)}`)
     } else {
       const r = await callSocialClaudeJson(
         {
