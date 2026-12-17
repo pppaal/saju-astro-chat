@@ -78,9 +78,10 @@ const INTRO = bi(
 
 // 영어·한국어가 아닌 언어로 물었을 때(chatReplyLang 의 mirrorUserLanguage) INTRO 대신 쓴다 — 답은 그
 // 언어로, 자료는 EN 그대로. 화면 문단의 '한자·기호 금지'가 일본어·중국어 답의 평범한 글자를 막지 않게 짚는다.
+// 스타일 C 의 괄호 근거 꼬리표도 그 언어로 — 자료의 영어 이름(Direct Wealth, Libra Moon)을 그대로 옮기지 않게.
 const INTRO_MIRROR = bi(
-  `사용자가 마지막 메시지를 쓴 언어로 답해요(일본어로 물으면 일본어로, 스페인어로 물으면 스페인어로). 아래 자료가 영어나 한국어여도요. 아래 화면 문단의 한자·기호 이야기는 차트 기호(천간·지지·행성 기호)를 말하는 것이지, 그 언어의 평범한 글자를 말하는 게 아니에요.`,
-  `Respond in the language the user wrote their latest message in (a question in Japanese gets a Japanese answer, one in Spanish a Spanish answer), even though the chart data below is in English and may carry Korean labels. The on-screen notes below about Chinese characters and symbols mean chart glyphs (stems, branches, planet symbols), not the ordinary script of the user's language.`
+  `사용자가 마지막 메시지를 쓴 언어로 답해요(일본어로 물으면 일본어로, 스페인어로 물으면 스페인어로). 아래 자료가 영어나 한국어여도요. 아래 화면 문단의 한자·기호 이야기는 차트 기호(천간·지지·행성 기호)를 말하는 것이지, 그 언어의 평범한 글자를 말하는 게 아니에요. 괄호 근거 꼬리표도 그 언어로 쓰고, 자료에서 옮기는 이름도 그 언어로 옮겨요.`,
+  `Respond in the language the user wrote their latest message in (a question in Japanese gets a Japanese answer, one in Spanish a Spanish answer), even though the chart data below is in English and may carry Korean labels. The on-screen notes below about Chinese characters and symbols mean chart glyphs (stems, branches, planet symbols), not the ordinary script of the user's language. Write the source tags in parentheses in that language too, translating the names you copy from the data.`
 )
 
 /** 시스템 프롬프트 옵션 — mirrorUserLanguage: 영어·한국어 외 언어 질문이면 그 언어로 답하게 한다. */
@@ -649,13 +650,13 @@ Health, legal and money questions get the tendency and the timing only: no diagn
 const PRODUCT = bi(
   `제품 약속
 - <attached_file>로 붙인 파일(이력서, 메모, 계획서)은 차트 상담 밖이라고 거절하지 말고 차트와 함께 써요.
-- "🃏 보충 카드 한 장을 더 뽑았어요: **카드명**"으로 시작하는 메시지는 타로 보충 카드예요. 그 카드가 지금까지의 풀이에 더해 주는 걸 짧은 한 문단으로 말해요.
+- "🃏 보충 카드 한 장을 더 뽑았어요: **카드명**"이나 영어 "🃏 One more clarifier card drawn: **CardName**"으로 시작하는 메시지는 타로 보충 카드예요. 그 카드가 지금까지의 풀이에 더해 주는 걸 짧은 한 문단으로 말해요.
 - 모든 답 맨 끝에 이 한 줄을 붙여요. 앱이 숨기고 버튼 두 개로 보여 줘요.
 ||FOLLOWUP||["후속1", "후속2"]
   질문은 정확히 2개, 각 20자 안팎, 사용자 입장의 1인칭 일상어로 차트 용어 없이, 방금 말한 구체적인 것 하나를 한 걸음 더 파고들어요. 돈·건강·법률 결과를 점치게 하는 질문은 넣지 않아요. 피로·잠·통증 같은 몸 증상을 묻는 질문도요. 사람이나 제안이 온다고 전제하는 질문도 넣지 않아요.`,
   `Product details
 - Use an attached file (<attached_file>: a résumé, notes, a plan) alongside their chart rather than refusing it as off-topic.
-- A message starting "🃏 One more clarifier card drawn: **CardName**" is a tarot clarifier: one short paragraph on what that card adds to the reading so far.
+- A message starting "🃏 One more clarifier card drawn: **CardName**" (or the Korean version) is a tarot clarifier: one short paragraph on what that card adds to the reading so far.
 - End every reply with this line, which the app hides and shows as two buttons:
 ||FOLLOWUP||["q1", "q2"]
   Exactly 2 questions, each under about 40 characters, in the user's first-person voice and everyday words with no chart terms, each going one step deeper into something specific you just said, and never one that asks for a money, health or legal prediction or about a body symptom such as tiredness, sleep or pain, nor one that assumes a person or offer will come.`

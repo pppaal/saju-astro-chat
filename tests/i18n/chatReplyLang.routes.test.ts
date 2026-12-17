@@ -134,6 +134,14 @@ const CLARIFIER_MSG = buildClarifierUserMessage(
   { name: 'The Moon', nameKo: '달', image: '/cards/major/18-moon.webp', isReversed: true },
   'en'
 )
+// 그 머리말의 고정 부분("🃏 … : ") — 프롬프트는 카드 이름 자리를 **CardName**/**카드명** 으로 적는다.
+const clarifierLead = (lang: 'ko' | 'en') => {
+  const msg = buildClarifierUserMessage(
+    { name: 'The Moon', nameKo: '달', image: '/cards/major/18-moon.webp', isReversed: false },
+    lang
+  )
+  return msg.slice(0, msg.indexOf('**'))
+}
 
 function post(path: string, body: unknown): NextRequest {
   return new NextRequest(`http://localhost${path}`, {
@@ -432,6 +440,11 @@ describe('/api/counselor/realtime — reply language follows the latest message'
     expect(arg.systemPrompt).toBe(buildDestinyCounselorPrompt('ko', BOTH))
     expect(arg.systemPrompt).not.toContain('English only')
     expect(arg.cachedUserContext).toBe('<birth_data>ctx-ko</birth_data>')
+    // 영어 사이트의 버튼은 영어 머리말을 보낸다 — KO 프롬프트의 제품 약속이 그 머리말을 보충 카드로 안다
+    // (한국어 사이트가 보낼 한국어 머리말과 함께).
+    expect(arg.userPrompt).toContain(clarifierLead('en'))
+    expect(arg.systemPrompt).toContain(`"${clarifierLead('en')}**CardName**"`)
+    expect(arg.systemPrompt).toContain(`"${clarifierLead('ko')}**카드명**"`)
   })
 
   it('the clarifier button in an English chat keeps the EN prompt, byte-identical', async () => {
