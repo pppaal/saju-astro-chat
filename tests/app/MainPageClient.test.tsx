@@ -467,10 +467,12 @@ describe('MainPageClient scroll lock', () => {
     expect(bar).toContain('env(safe-area-inset-bottom')
     // 안내가 떠 있을 때 입력창을 흐름대로 내리는 예전 규칙이 세로 폰에 돌아오면 안 된다
     // (가로로 눕힌 낮은 화면 전용 블록에만 있다 — 아래 테스트).
+    // .homeChatBar 자체만 본다 — 데스크톱 한 화면의 .homeChatBarInner 안쪽 여백 규칙은
+    // 입력창을 흐름대로 내리지 않으므로 걸리면 안 된다.
     const [portrait, landscape = ''] = css.split(LANDSCAPE_SHORT)
-    expect(portrait).not.toMatch(/data-bottom-overlay\]\)\s*\.homeChatBar/)
+    expect(portrait).not.toMatch(/data-bottom-overlay\]\)\s*\.homeChatBar(?![\w-])/)
     expect(landscape.slice(landscape.indexOf('\n}\n'))).not.toMatch(
-      /data-bottom-overlay\]\)\s*\.homeChatBar/
+      /data-bottom-overlay\]\)\s*\.homeChatBar(?![\w-])/
     )
     // 페이지 끝은 안내 높이만큼 띄워 맨 아래에서 마지막 카드 → 입력창 → 안내가 겹치지 않게.
     expect(block).toMatch(/\.homeBody\s*{[^}]*padding-bottom:\s*var\(--bottom-overlay-h, 0px\)/)
