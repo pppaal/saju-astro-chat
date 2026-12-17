@@ -8,6 +8,8 @@ import { logger } from '@/lib/logger'
 let sw: typeof SwissEph | null = null
 let ephePathSet = false
 let swissephLoadError: Error | null = null
+/** 첫 로드 때 한 천체력 출처 점검 결과 — swissEphemerisHealth 가 읽는다. */
+let lastSourceCheck: EphemerisSourceCheck | null = null
 
 type SwissephMock = typeof SwissEph
 type JoinFn = (...parts: string[]) => string
@@ -149,6 +151,11 @@ export function getSwisseph(): typeof SwissEph {
       sw = getInjectedSwisseph() || (require('swisseph') as typeof SwissEph)
     } catch (error) {
       swissephLoadError = toSwissephLoadError(error)
+      // 프로세스마다 한 번 — 이 실패는 호출부(collectAstroFacts 등)가 null 로 삼키면 로그에
+      // "collectAstroFacts returned null" 만 남았다(2026-12 장애). 진짜 원인을 여기서 남긴다.
+      logger.error('[ephe] Swiss Ephemeris native module failed to load', {
+        error: swissephLoadError.message,
+      })
       throw swissephLoadError
     }
   }
@@ -160,8 +167,61 @@ export function getSwisseph(): typeof SwissEph {
     sw.swe_set_ephe_path(ephePath)
     ephePathSet = true
     // 첫 호출에서 한 번 — 파일을 못 찾으면 Moshier 로 조용히 대체되는 것을 알린다.
-    checkEphemerisSource(sw, ephePath)
+    lastSourceCheck = checkEphemerisSource(sw, ephePath)
   }
 
   return sw
+}
+
+/** 이 프로세스에서 swisseph 로드가 실패했으면 그 오류(원인 포함), 아니면 null. */
+export function getSwissephLoadError(): Error | null {
+  return swissephLoadError
+}
+
+/** 엔진 상태 — 공개 점검용이라 참/거짓과 짧은 사유만 싣는다(경로 · 오류 원문 없음). */
+export interface SwissEphemerisHealth {
+  ok: boolean
+  /** 네이티브 애드온(swisseph.node)이 로드됐다. */
+  nativeModule: boolean
+  /** 행성 천체력 파일(sepl_18.se1)을 실제로 쓴다(Moshier 대체 아님). */
+  planetFiles: boolean
+  /** 소행성 천체력 파일(seas_18.se1) — Chiron 이 계산된다. */
+  asteroidFiles: boolean
+  reason: 'native-module-missing' | 'ephemeris-files-missing' | 'check-skipped' | null
+}
+
+/**
+ * Swiss Ephemeris 가 이 서버(함수)에서 실제로 도는가 — /api/health/engine 이 쓴다.
+ * 로드를 한 번 시도하고(이미 했으면 그 결과), 첫 로드 때 한 천체력 출처 점검 결과를 읽는다.
+ */
+export function swissEphemerisHealth(): SwissEphemerisHealth {
+  try {
+    getSwisseph()
+  } catch {
+    return {
+      ok: false,
+      nativeModule: false,
+      planetFiles: false,
+      asteroidFiles: false,
+      reason: 'native-module-missing',
+    }
+  }
+  const check = lastSourceCheck
+  if (!check || check.unchecked) {
+    return {
+      ok: false,
+      nativeModule: true,
+      planetFiles: false,
+      asteroidFiles: false,
+      reason: 'check-skipped',
+    }
+  }
+  const ok = check.planets && check.asteroids
+  return {
+    ok,
+    nativeModule: true,
+    planetFiles: check.planets,
+    asteroidFiles: check.asteroids,
+    reason: ok ? null : 'ephemeris-files-missing',
+  }
 }

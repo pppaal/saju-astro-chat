@@ -12,6 +12,7 @@
 
 import { toChart, type NatalChartData } from '@/lib/astrology/foundation/astrologyService'
 import { cachedCalculateNatalChart } from '@/lib/astrology/cached'
+import { getSwissephLoadError } from '@/lib/astrology/foundation/ephe'
 import { cacheOrCalculate, CACHE_TTL } from '@/lib/cache/redis-cache'
 import { HELLENISTIC_CACHE_VERSION } from '@/lib/cache/engineVersions'
 import { findNatalAspects } from '@/lib/astrology/foundation/aspects'
@@ -181,6 +182,25 @@ const ANG_DEGREES: Array<{ deg: number; t: string }> = [
   { deg: 180, t: 'opposition' },
 ]
 
+/** 로그용 — 오류 문구의 숫자(출생 일시 · 좌표가 섞일 수 있다)를 가리고 길이를 자른다. */
+function maskDigits(message: string): string {
+  return message.replace(/\d/g, '#').slice(0, 400)
+}
+
+/**
+ * collectAstroFacts 가 null 일 때 호출부(본명 컨텍스트 · 통합 리포트)가 던질 오류. Swiss Ephemeris
+ * 네이티브 모듈 로드 실패가 원인이면 그 내용을 메시지에 붙여, 서버 로그 · 오류 수집기에서
+ * "collectAstroFacts returned null" 대신 진짜 원인이 보이게 한다(출생 정보는 싣지 않는다).
+ */
+export function astroFactsUnavailableError(where: string): Error {
+  const cause = getSwissephLoadError()
+  const err = new Error(
+    `${where}: collectAstroFacts returned null${cause ? ` — ${cause.message}` : ''}`
+  )
+  if (cause) (err as Error & { cause?: unknown }).cause = cause
+  return err
+}
+
 /**
  * birth 정보로 점성 본명 + profection 한 번에 채워 반환.
  * 운명 LLM context, 통합 리포트 등 어디서나 이 facts 받아 자기 포매팅만 하면 됨.
@@ -224,7 +244,13 @@ export async function collectAstroFacts(
       longitude: input.longitude,
       timeZone: safeTz,
     })
-  } catch {
+  } catch (err) {
+    // 호출부는 null 만 받는다 — 원인을 여기서 남긴다(예전엔 조용히 삼켜 배포에서 swisseph.node 가
+    // 빠졌을 때 로그에 아무것도 없었다, 2026-12 장애). 숫자는 가린다 — 출생 일시가 오류 문구에
+    // 섞여 로그 수집기로 나가지 않게.
+    logger.error('[astroFacts] natal chart calculation failed', {
+      error: maskDigits(err instanceof Error ? err.message : String(err)),
+    })
     return null
   }
   const chart = toChart(natal)
