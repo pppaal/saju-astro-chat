@@ -16,10 +16,12 @@ import { enabledLocale } from '@/i18n/localeSwitch'
 export type CounselorLang = 'ko' | 'en'
 
 /**
- * 답변 언어 확정. 우선순위: body.lang(명시) → locale 쿠키 폴백 → ko.
- * realtime · warm 양쪽이 *반드시* 이 함수를 거쳐야 캐시 키가 일치한다.
+ * 사이트 로케일 기준 답변 언어. 우선순위: body.lang(명시) → locale 쿠키 폴백 → ko.
  * 결과는 로케일 스위치(enabledLocale)를 거친다 — 영어 전용(KO_ENABLED=false) 중엔 클라이언트가
  * lang 을 'ko' 로 보내도 'en'(EN 프롬프트 · EN 캐시 키).
+ * realtime 은 이 값을 chatReplyLang(마지막 메시지, 이 값)의 기본값으로 쓴다 — 한글 질문이면 'ko'.
+ * warm 은 메시지가 없어 이 값으로 워밍한다. 캐시 키에 lang 이 들어가므로(counselorContextCache)
+ * 둘이 다르면 워밍이 빗나갈 뿐 컨텍스트가 섞이지는 않는다.
  */
 export function resolveCounselorLang(
   body: { lang?: unknown } | null | undefined,

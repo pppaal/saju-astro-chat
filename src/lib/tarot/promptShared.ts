@@ -163,16 +163,34 @@ const FOLLOWUP_RULES: Bilingual[] = [
   ),
 ]
 
-const FOLLOWUP_PARTS: Array<Bilingual | ''> = [
-  FOLLOWUP_INTRO,
-  '',
-  RULES_HEADER,
-  ...FOLLOWUP_RULES,
-]
+const FOLLOWUP_PARTS: Array<Bilingual | ''> = [FOLLOWUP_INTRO, '', RULES_HEADER, ...FOLLOWUP_RULES]
 
 const TAROT_FOLLOWUP_RULES_KO = block('ko', FOLLOWUP_PARTS)
 const TAROT_FOLLOWUP_RULES_EN = block('en', FOLLOWUP_PARTS)
 
-export function pickTarotFollowupRules(lang: 'ko' | 'en'): string {
+// 영어·한국어가 아닌 언어로 물었을 때(chatReplyLang 의 mirrorUserLanguage) FOLLOWUP_INTRO 대신 쓴다 —
+// 답은 후속 질문을 쓴 그 언어로. 나머지 규칙은 그대로.
+const FOLLOWUP_INTRO_MIRROR = bi(
+  `이미 펼친 카드 안에서 후속 질문에 답한다. 새 카드 X. 사용자가 후속 질문을 쓴 언어로 답한다 — 앞선 대화나 원래 리딩이 영어나 한국어여도.`,
+  `Answer the follow-up using only the cards already on the table. No new cards. Respond in the language the user wrote the follow-up question in — even if the earlier turns or the original reading are in English or Korean.`
+)
+const FOLLOWUP_PARTS_MIRROR: Array<Bilingual | ''> = [
+  FOLLOWUP_INTRO_MIRROR,
+  ...FOLLOWUP_PARTS.slice(1),
+]
+const TAROT_FOLLOWUP_RULES_MIRROR_KO = block('ko', FOLLOWUP_PARTS_MIRROR)
+const TAROT_FOLLOWUP_RULES_MIRROR_EN = block('en', FOLLOWUP_PARTS_MIRROR)
+
+/**
+ * 후속 질문 규칙. opts.mirrorUserLanguage(영어·한국어 외 언어 질문)면 첫 줄의 '영어로만'을
+ * '사용자가 쓴 언어로'로 바꾼 변형을 돌려준다.
+ */
+export function pickTarotFollowupRules(
+  lang: 'ko' | 'en',
+  opts: { mirrorUserLanguage?: boolean } = {}
+): string {
+  if (opts.mirrorUserLanguage) {
+    return lang === 'ko' ? TAROT_FOLLOWUP_RULES_MIRROR_KO : TAROT_FOLLOWUP_RULES_MIRROR_EN
+  }
   return lang === 'ko' ? TAROT_FOLLOWUP_RULES_KO : TAROT_FOLLOWUP_RULES_EN
 }

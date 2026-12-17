@@ -31,6 +31,8 @@ import {
 } from '@/lib/api/counselorReplayCache'
 import { counselorRealtimeRequestSchema } from '@/lib/api/zodValidation'
 import { buildDestinyCounselorPrompt } from '@/lib/prompts/destinyCounselorPrompt'
+import { replyLanguageTurnLine } from '@/lib/prompts/replyLanguage'
+import { chatReplyLang } from '@/i18n/localeSwitch'
 
 // 새로고침/뒤로가기/다른 탭 등으로 같은 user turn 이 재진입할 때 크레딧
 // 중복 차감 방지. 클라이언트가 매 user 메시지에 UUID 를 x-idempotency-key
@@ -226,9 +228,15 @@ export async function POST(req: NextRequest) {
   }
 
   const userMessage = body.messages[body.messages.length - 1]?.content ?? ''
-  // 답변 언어 — 단일 출처(resolveCounselorLang)로 도출. realtime · warm 이 같은
-  // 규칙(body.lang → locale 쿠키 → ko)을 공유해야 캐시 키가 일치한다.
-  const lang: 'ko' | 'en' = resolveCounselorLang(body, req)
+  // 답변 언어 — 사용자의 *마지막 메시지* 언어를 따른다(chatReplyLang, owner 2026-12-17: 한국말로
+  // 물으면 한국말로, 제한 없음). 한글 → 'ko'(KO 프롬프트·KO 컨텍스트), 영어·한국어 외 → 'en' + "그
+  // 언어로 답하라", 영어(또는 판단 불가) → 사이트 로케일(resolveCounselorLang — body.lang → locale 쿠키
+  // → ko, 스위치 경유라 지금은 'en') 그대로. 이 lang 하나가 컨텍스트 빌드·캐시 키(stable/daily 키에
+  // :${lang}:)·시스템 프롬프트·범위 줄을 모두 정하므로, 한글 질문이 EN 캐시 컨텍스트를 받거나 그 반대가
+  // 될 수 없다. warm 은 메시지 없이 사이트 로케일로만 워밍한다 — 한글 첫 질문은 KO 키로 새로 빌드한다
+  // (워밍 미스일 뿐, 섞이지 않음).
+  const reply = chatReplyLang(userMessage, resolveCounselorLang(body, req))
+  const lang: 'ko' | 'en' = reply.lang
   // 데이터 소스(사주만/점성만/둘 다) — 컨텍스트 빌드·캐시 키·시스템 프롬프트가
   // 모두 같은 값을 공유해야 한쪽만 선택한 답변이 일관된다.
   const sources = resolveCounselorSources(body)
@@ -397,7 +405,9 @@ export async function POST(req: NextRequest) {
     // string으로 박아서 직전 답 톤이 다음 답에 묻어 나왔음.
     // role 필터: Anthropic Messages API는 user/assistant만 받음. 클라가
     // 'system'을 messages 배열에 넣어 보내면 400 invalid_request_error.
-    const systemPrompt = buildDestinyCounselorPrompt(lang === 'en' ? 'en' : 'ko', sources)
+    const systemPrompt = buildDestinyCounselorPrompt(lang === 'en' ? 'en' : 'ko', sources, {
+      mirrorUserLanguage: reply.mirrorUserLanguage,
+    })
     const cachedUserContext = stableContext
     const dialogTurns = body.messages.filter(
       (m): m is ChatMessage => m.role === 'user' || m.role === 'assistant'
@@ -503,7 +513,9 @@ export async function POST(req: NextRequest) {
     // 점성/사주 절이 빌드에 실패했으면 범위 줄 바로 뒤에 한 줄로 알린다 — 범위 줄은 여전히
     // "둘 다"라 이게 없으면 모델이 빠진 쪽을 지어낼 수 있었다(H6). 정상이면 ''.
     const dataNote = buildDataNote(sources, unavailableSources, lang === 'en' ? 'en' : 'ko')
-    const userPrompt = `${dailyBlock}${metaLine}${scopeLine}${dataNote}${userPromptBody}`
+    // 영어·한국어 외 언어 질문이면 질문 바로 앞에 "이 언어로 답하라" 한 줄(그 외엔 '').
+    const replyLangLine = replyLanguageTurnLine(reply)
+    const userPrompt = `${dailyBlock}${metaLine}${scopeLine}${dataNote}${replyLangLine}${userPromptBody}`
 
     // If we charged for a new session but the stream delivers nothing (backend
     // error or empty completion), refund the credit so the user isn't billed for

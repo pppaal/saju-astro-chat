@@ -35,6 +35,7 @@ import {
   type PendingTurnKind,
 } from '@/lib/chat/pendingTurn'
 import { savePendingChat, clearPendingChat } from '@/lib/chat/pendingChat'
+import { chatReplyLang } from '@/i18n/localeSwitch'
 import { useRecoverOnResume } from '@/hooks/useRecoverOnResume'
 import {
   generateFollowUpQuestions,
@@ -263,12 +264,15 @@ export function mergeCounselorFollowUps(args: {
   count?: number
 }): string[] {
   const count = args.count ?? 2
-  const goodAiFollowUps = args.aiFollowUps.filter((q) => !isGenericFollowUp(q, args.lang))
+  // 칩 언어는 답 언어와 같게 — 서버가 마지막 질문 언어로 답하므로(chatReplyLang) 한글 질문 뒤엔 한국어
+  // 칩을 채운다. 영어 질문이면 args.lang(화면 로케일) 그대로.
+  const lang = chatReplyLang(args.userText, args.lang).lang
+  const goodAiFollowUps = args.aiFollowUps.filter((q) => !isGenericFollowUp(q, lang))
   const needed = count - goodAiFollowUps.length
   return needed > 0
     ? [
         ...goodAiFollowUps,
-        ...generateFollowUpQuestions(args.userText, args.lang, count, args.assistantContent).filter(
+        ...generateFollowUpQuestions(args.userText, lang, count, args.assistantContent).filter(
           (q) => !goodAiFollowUps.includes(q)
         ),
       ].slice(0, count)

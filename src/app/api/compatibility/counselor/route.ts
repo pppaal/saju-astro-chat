@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { enabledLocale } from '@/i18n/localeSwitch'
+import { enabledLocale, chatReplyLang } from '@/i18n/localeSwitch'
 import { initializeApiContext, createAuthenticatedGuard } from '@/lib/api/middleware'
 import { createFallbackSSEStream } from '@/lib/streaming'
 import { streamClaudeAsSSE } from '@/lib/llm/claudeSSE'
@@ -10,6 +10,7 @@ import { logger } from '@/lib/logger'
 import { HTTP_STATUS } from '@/lib/constants/http'
 import { compatibilityCounselorRequestSchema } from '@/lib/api/zodValidation'
 import { buildCompatibilityCounselorPrompt } from '@/lib/prompts/compatibilityCounselorPrompt'
+import { replyLanguageTurnLine } from '@/lib/prompts/replyLanguage'
 import { sanitizeForXmlTagBoundary, sanitizePriorTurns } from '@/lib/llm/promptSafety'
 import { redactPersonalData, redactPersonalDataInTurns } from '@/lib/llm/redactPersonalData'
 import { consumeCredits } from '@/lib/credits/creditService'
@@ -184,7 +185,7 @@ export async function POST(req: NextRequest) {
     // (auto-sent), so the toggle is honored. Accept-Language is last resort.
     // 결과는 로케일 스위치를 거친다 — 영어 전용(KO_ENABLED=false) 중엔 body.lang 'ko' 도 'en'.
     const cookieLocale = req.cookies.get('locale')?.value
-    const lang: 'ko' | 'en' = enabledLocale(
+    const siteLang: 'ko' | 'en' = enabledLocale(
       bodyLang === 'en' || bodyLang === 'ko'
         ? bodyLang
         : cookieLocale === 'en' || cookieLocale === 'ko'
@@ -193,6 +194,11 @@ export async function POST(req: NextRequest) {
             ? 'ko'
             : 'en'
     )
+    // 채팅 답 언어 — 사용자의 *마지막 질문* 언어를 따른다(chatReplyLang, owner 2026-12-17). 한글 →
+    // 'ko'(KO 프롬프트·KO 컨텍스트·KO 타이밍 캐시 키), 영어·한국어 외 → 'en' + "그 언어로 답하라",
+    // 영어 → 위 사이트 로케일 그대로. 이 lang 이 컨텍스트·관계 톤·캐시 키·프롬프트를 모두 정한다.
+    const reply = chatReplyLang(lastUser?.content, siteLang)
+    const lang: 'ko' | 'en' = reply.lang
     // Self-harm / suicidal intent → crisis hotline, before the dry "restricted
     // topic" refusal and before any credit charge. containsForbidden is
     // English-only for self-harm, so this also covers Korean distress.
@@ -422,7 +428,9 @@ export async function POST(req: NextRequest) {
       counterpart?.relationNote
     )
     const systemPrompt =
-      buildCompatibilityCounselorPrompt(counselorLang, sources) + relationToneBlock
+      buildCompatibilityCounselorPrompt(counselorLang, sources, {
+        mirrorUserLanguage: reply.mirrorUserLanguage,
+      }) + relationToneBlock
 
     // User prompt를 두 블록으로 분할 — multi-turn caching:
     //  - cachedUserContext: 두 사람의 차트와 분석 (테마·세션 무관, 진짜 안정)
@@ -467,7 +475,8 @@ export async function POST(req: NextRequest) {
     // 사주/점성 블록이 빌드 실패로 빠졌으면 질문 앞에 한 줄로 알린다 — 시스템 프롬프트는 여전히
     // 두 시스템을 쓰라고 해 모델이 빠진 쪽을 지어낼 수 있었다(H6). 정상이면 ''. 과금은 그대로.
     const dataNote = buildDataNote(sources, unavailable, lang)
-    const userPrompt = `${callerLine}${dataNote}${userQuestion}`
+    // 영어·한국어 외 언어 질문이면 질문 바로 앞에 "이 언어로 답하라" 한 줄(그 외엔 '').
+    const userPrompt = `${callerLine}${dataNote}${replyLanguageTurnLine(reply)}${userQuestion}`
 
     try {
       return await streamClaudeAsSSE({
