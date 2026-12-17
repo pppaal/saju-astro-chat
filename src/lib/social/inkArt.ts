@@ -10,7 +10,7 @@
 //           별자리의 전통 지배 행성(호출부가 하늘 사실을 주면 보름·그믐 = 달, 지·하지 = 동지 해) ·
 //           시리즈 = 그 띠 하나(y2027 고정일 = 양, week12 한눈에 = 일간 오행 + 주간 띠).
 //  toneFor: 그리드 리듬 — 바로 앞 타일과 같은 종이 X, 크림(day)은 연속 3칸 중 최대 2칸, 가능하면 3칸 위
-//           (3열 그리드의 바로 윗칸)와도 다르게. 공휴일엔 밤 종이를 쓰지 않는다.
+//           (3열 그리드의 바로 윗칸)와도 다르게(avoid 로 더 피할 종이를 줄 수 있다). 공휴일엔 밤 종이 X.
 
 import { computeDayPillarIndices } from '@/lib/saju/dayPillar'
 import { ANIMAL_ELEMENT, ANIMALS, type Animal } from './cardDesign/ink/art/zodiac'
@@ -226,12 +226,14 @@ export function preferredTones(art: ArtKey | 'pillars'): Tone[] {
 
 /**
  * 다음 그리드 타일의 종이. recent = 이미 피드에 나간 타일의 종이(최근이 앞).
- * 규칙(순서대로 완화): ① 바로 앞 타일과 다르게 ② 크림은 연속 3칸 중 최대 2 ③ 3칸 위 타일과도 다르게,
- * 먼저 그림이 좋아하는 종이에서, 없으면 모든 종이에서. 공휴일엔 밤 종이 제외.
+ * 규칙(순서대로 완화): ① 바로 앞 타일과 다르게 ② 크림은 연속 3칸 중 최대 2 ③ (avoid 를 주면) 그 종이도
+ * 피하기 ④ 3칸 위 타일과도 다르게, 먼저 그림이 좋아하는 종이에서, 없으면 모든 종이에서. 공휴일엔 밤 종이 제외.
+ * avoid 는 "앞 타일이 바뀔 수도 있는" 경우용 — 예: 캐러셀이 실패하면 단일 카드가 릴스 바로 뒤에 선다.
  */
 export function toneFor(
   slot: { art: ArtKey | 'pillars'; holiday?: boolean },
-  recent: readonly Tone[]
+  recent: readonly Tone[],
+  avoid: readonly Tone[] = []
 ): Tone {
   const noNight = (t: Tone) => !(slot.holiday && t === 'night')
   const pref = preferredTones(slot.art).filter(noNight)
@@ -243,7 +245,16 @@ export function toneFor(
   const notPrev = (t: Tone) => t !== recent[0]
   const creamOk = (t: Tone) => !(t === 'day' && recent[0] === 'day' && recent[1] === 'day')
   const notAbove = (t: Tone) => t !== recent[2]
+  const free = (t: Tone) => !avoid.includes(t)
   const passes: Array<[readonly Tone[], (t: Tone) => boolean]> = [
+    ...(avoid.length > 0
+      ? ([
+          [pref, (t) => notPrev(t) && creamOk(t) && free(t) && notAbove(t)],
+          [pref, (t) => notPrev(t) && creamOk(t) && free(t)],
+          [all, (t) => notPrev(t) && creamOk(t) && free(t) && notAbove(t)],
+          [all, (t) => notPrev(t) && creamOk(t) && free(t)],
+        ] as Array<[readonly Tone[], (t: Tone) => boolean]>)
+      : []),
     [pref, (t) => notPrev(t) && creamOk(t) && notAbove(t)],
     [pref, (t) => notPrev(t) && creamOk(t)],
     [all, (t) => notPrev(t) && creamOk(t) && notAbove(t)],

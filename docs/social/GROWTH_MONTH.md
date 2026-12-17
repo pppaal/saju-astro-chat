@@ -771,8 +771,11 @@ to them). A test checks that the base64 matches the TTF bytes.
 - The visuals cron picks each draft's paper (`draft.tone`) in the expected posting order (reel,
   carousel, singles) against what Instagram already showed yesterday and today: never the same
   paper as the tile before, cream at most 2 of every 3, and when possible not the same as the tile
-  three back (the row above in the grid). Holidays never get night paper. Publishing adds
-  `tone=` to the card, slide and cover URLs.
+  three back (the row above in the grid). Holidays never get night paper. Single cards also stay
+  off the reel's and carousel's paper (a day whose carousel fails, or a lean day with none, puts
+  a single straight after the reel) and off the paper of the single ranked just above them
+  (`judge.instagram`), so two singles in a row differ too. Publishing adds `tone=` to the card,
+  slide and cover URLs.
 
 ### Not done yet
 

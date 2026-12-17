@@ -237,6 +237,9 @@ function igPublishedAtMs(d: SocialPostDraft): number {
  * 오늘 IG 로 나갈 차례(예상) — 발행 순서(schedule.pickNextPlatformDraft)와 같게: 릴스 → 캐러셀 →
  * 단일 카드(judge.instagram 순). 이미 IG 로 나간 초안은 빼고(그건 history), 단일 카드는 모두 같은
  * 앞줄(릴스·캐러셀 뒤)에 맞춘다 — 그중 어느 것이 세 번째로 나가도 바로 앞 타일과 다르다.
+ * 단일 카드는 그날의 비주얼 종이를 모두 피하고(캐러셀이 실패·보류되거나 lean 이라 없으면 단일 카드가
+ * 릴스 바로 뒤에 선다), judge.instagram 순으로 바로 앞 단일 카드의 종이도 피한다(그날 단일 두 장이
+ * 연달아 나가는 경우).
  */
 export function planDayTones(input: {
   drafts: SocialPostDraft[]
@@ -257,12 +260,19 @@ export function planDayTones(input: {
   const slot = (d: SocialPostDraft) => ({ art: artFor(d), holiday: artFactsFor(d.date).holiday })
   const out = new Map<string, SocialCardTone>()
   let recent: SocialCardTone[] = [...input.history]
+  const visualTones: SocialCardTone[] = []
   for (const d of visualsInOrder) {
     const t = toneFor(slot(d), recent)
     out.set(d.id, t)
+    visualTones.push(t)
     recent = [t, ...recent]
   }
-  for (const d of singles) out.set(d.id, toneFor(slot(d), recent))
+  let prevSingle: SocialCardTone | null = null
+  for (const d of [...singles].sort((a, b) => igScore(b) - igScore(a))) {
+    const t = toneFor(slot(d), recent, prevSingle ? [...visualTones, prevSingle] : visualTones)
+    out.set(d.id, t)
+    prevSingle = t
+  }
   return out
 }
 

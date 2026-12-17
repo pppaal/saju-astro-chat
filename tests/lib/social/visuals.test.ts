@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import type { SocialPostDraft } from '@/lib/social/types'
+import type { SocialCardTone, SocialPostDraft } from '@/lib/social/types'
 import { SERIES_ALL_ANIMALS_CAROUSEL } from '@/lib/social/series'
 
 const h = vi.hoisted(() => ({
@@ -1399,6 +1399,43 @@ describe('planDayTones — 예상 발행 순서(릴스 → 캐러셀 → 단일)
     expect(t.get('s1')).not.toBe(t.get('car'))
     expect(t.get('s2')).not.toBe(t.get('car'))
     expect(t.size).toBe(4)
+  })
+
+  it('단일 카드는 릴스 종이도 피한다 — 캐러셀이 실패해 단일이 릴스 바로 뒤에 서도 이웃과 다르다', () => {
+    const drafts = [
+      tarot('reel'),
+      saju('car'),
+      tarot('s1', { ig: 9 }),
+      tarot('s2', { ig: 8 }),
+      saju('s3', { category: 'calendar', ig: 7 }),
+    ]
+    for (const history of [[], ['day'], ['night'], ['wood', 'day']] as SocialCardTone[][]) {
+      const t = planDayTones({
+        drafts,
+        history,
+        reelIds: new Set(['reel']),
+        carouselIds: new Set(['car']),
+      })
+      for (const id of ['s1', 's2', 's3']) {
+        expect(t.get(id), `${id} vs car`).not.toBe(t.get('car'))
+        expect(t.get(id), `${id} vs reel`).not.toBe(t.get('reel'))
+      }
+      // judge.instagram 순으로 앞 단일과도 다르게 — 캐러셀 없이 단일 두 장이 연달아 나가는 날
+      expect(t.get('s2')).not.toBe(t.get('s1'))
+      expect(t.get('s3')).not.toBe(t.get('s2'))
+    }
+  })
+
+  it('캐러셀 대상이 없는 날(lean) — 릴스 → 단일 → 단일이 모두 이웃과 다르다', () => {
+    const t = planDayTones({
+      drafts: [tarot('reel'), tarot('a', { ig: 9 }), tarot('b', { ig: 8 })],
+      history: ['day'],
+      reelIds: new Set(['reel']),
+      carouselIds: new Set(),
+    })
+    expect(t.get('reel')).not.toBe('day')
+    expect(t.get('a')).not.toBe(t.get('reel'))
+    expect(t.get('b')).not.toBe(t.get('a'))
   })
 
   it('이미 IG 로 나간 초안·제외 초안은 정하지 않는다(그건 history)', () => {

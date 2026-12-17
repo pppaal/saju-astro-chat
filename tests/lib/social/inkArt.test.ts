@@ -306,6 +306,18 @@ describe('toneFor — 그리드 리듬', () => {
     expect(toneFor({ art: rat }, ['day', 'fire', 'wood'])).toBe('night')
   })
 
+  it('avoid — 그 종이도 피한다(앞 타일·크림 규칙이 먼저), 다른 길이 없으면 풀어 준다', () => {
+    // 쥐: day 는 앞 칸, wood 는 avoid ⇒ night
+    expect(toneFor({ art: rat }, ['day'], ['wood'])).toBe('night')
+    // 타로: night(avoid)·day(앞 칸) 다음은 색지
+    expect(['wood', 'fire', 'water', 'earth']).toContain(toneFor({ art: star }, ['day'], ['night']))
+    // avoid 가 없으면 예전 그대로
+    expect(toneFor({ art: rat }, ['day'], [])).toBe(toneFor({ art: rat }, ['day']))
+    // 모든 종이를 피하라고 해도 앞 타일과는 다르게(풀어 준다)
+    const all: Tone[] = ['day', 'night', 'wood', 'fire', 'water', 'earth']
+    expect(toneFor({ art: rat }, ['day'], all)).not.toBe('day')
+  })
+
   it('공휴일엔 밤 종이 없음(타로·하늘도) — 다른 규칙은 그대로', () => {
     expect(toneFor({ art: star, holiday: true }, [])).toBe('day')
     expect(toneFor({ art: star, holiday: true }, ['day'])).not.toBe('night')
