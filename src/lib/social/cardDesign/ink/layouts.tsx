@@ -1391,7 +1391,8 @@ export function Slide({ spec, plan }: { spec: SlideSpec; plan?: Plan }) {
                 display: 'flex',
                 width: Math.min(560, Math.max(360, Math.round(F.c.width))),
                 height: 4,
-                background: SEAL,
+                // seal red vanishes on the fire plate (#9f3721); plates take the page ink instead
+                background: t.paper === 'field' ? t.ink : SEAL,
               }}
             />
           </div>
@@ -1826,8 +1827,14 @@ export function Beat({ spec, plan }: { spec: BeatSpec; plan?: Plan }) {
         <div style={{ display: 'flex', height: 40 }} />
         <Lines f={F.h} color={t.ink} lh={1.02} />
       </div>
+      {/* the folio stays left of the Reels button column (x > 930), like the text above */}
       <div
-        style={row({ justifyContent: 'space-between', alignItems: 'center', paddingBottom: 20 })}
+        style={row({
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          paddingBottom: 20,
+          paddingRight: R.right - R.x,
+        })}
       >
         <div
           style={{

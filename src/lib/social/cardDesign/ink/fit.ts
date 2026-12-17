@@ -179,6 +179,18 @@ const capital = (w: string | undefined) => !!w && /^[“"(]?\p{Lu}/u.test(w)
 const insideOfName = (ts: Tok[], j: number) =>
   (ts[j]?.w === 'of' && capital(ts[j - 1]?.w) && capital(ts[j + 1]?.w)) ||
   (ts[j - 1]?.w === 'of' && capital(ts[j - 2]?.w) && capital(ts[j]?.w))
+/** "Two | of Cups", "Seven of | Pentacles": a Minor Arcana card name is one name and never splits (hard
+ * rule, like a dash start: the size steps down until the name fits on one line). */
+const RANK_RE =
+  /^[“"(]?(?:Ace|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|Page|Knight|Queen|King)$/
+const SUIT_RE = /^(?:Cups|Wands|Swords|Pentacles)(?![\p{L}])/u
+const cardAt = (ts: Tok[], k: number) =>
+  RANK_RE.test(ts[k]?.w ?? '') && ts[k + 1]?.w === 'of' && SUIT_RE.test(ts[k + 2]?.w ?? '')
+const insideCardName = (ts: Tok[], j: number) =>
+  cardAt(ts, j - 1) ||
+  cardAt(ts, j - 2) ||
+  // "The | Three of Cups": the article goes with the card
+  (/^[“"(]?the$/i.test(ts[j - 1]?.w ?? '') && cardAt(ts, j))
 /** "Wed Dec | 23": a month and its day number stay on one line. */
 const MONTH_RE =
   /^(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec|January|February|March|April|June|July|August|September|October|November|December)\.?$/
@@ -278,8 +290,9 @@ interface Split {
 /**
  * Best split of the tokens into exactly `n` lines no wider than maxW (dynamic programming over break
  * points). balance: lines as even as possible. para: full lines, any rag on the last. A line never starts
- * with a dash (hard rule: no split, rather than that one); weak line ends, hyphen breaks, lone first or last
- * words, a split "X of Y" name or date and a break inside quotes are paid for (COST) and counted as flaws.
+ * with a dash and a tarot card name never splits (hard rules: no split, rather than that one); weak line
+ * ends, hyphen breaks, lone first or last words, a split "X of Y" name or date and a break inside quotes
+ * are paid for (COST) and counted as flaws.
  */
 function bestSplit(ts: Tok[], m: Metrics, n: number, mode: FitMode, maxW: number): Split | null {
   const N = ts.length
@@ -315,6 +328,7 @@ function bestSplit(ts: Tok[], m: Metrics, n: number, mode: FitMode, maxW: number
     const w = span(m, i, j)
     if (w > maxW + 0.01) return Infinity
     if (i > 0 && dashStart(ts[i].w)) return Infinity
+    if (!last && insideCardName(ts, j)) return Infinity
     let c = poor(i, j, last)
     if (mode === 'balance') c += ((target - w) / maxW) ** 2 * 100
     else if (!last) c += ((maxW - w) / maxW) ** 2 * 100

@@ -135,6 +135,29 @@ describe('V3 — 폰트가 못 그리는 이모지·태그는 맞추기 전에 �
     expect(requestText('  ', 140)).toBe('')
   })
 
+  it('r5: 보이지 않는 서식 문자(소프트 하이픈·방향 표시·폭 없는 공백)·첫머리 대시·문장 속 #태그', () => {
+    // 소프트 하이픈이 줄 중간에 "and-" 로 찍혔다.
+    expect(requestText('Rest today and\u00ad plan the week', 140)).toBe(
+      'Rest today and plan the week'
+    )
+    expect(requestText('\u202eRest\u202c today\u200b, then\u2066 act\u2069', 140)).toBe(
+      'Rest today, then act'
+    )
+    // 첫머리 대시·글머리표는 목록 표시로 읽힌다.
+    expect(requestText('— Hold the big talk', 140)).toBe('Hold the big talk')
+    expect(requestText('• - Rest today', 140)).toBe('Rest today')
+    expect(requestText('Rest now — the push comes later', 140)).toBe(
+      'Rest now — the push comes later'
+    )
+    // 문장 속 태그 하나는 낱말로 남기고, 끝·묶음 태그는 뺀다.
+    expect(requestText('Your #1 rule today: #saju says rest, then act', 140)).toBe(
+      'Your #1 rule today: saju says rest, then act'
+    )
+    expect(requestText('Rest today #selfcare #sunday then act', 140)).toBe('Rest today then act')
+    expect(requestText('Rest today, then act #blessed.', 140)).toBe('Rest today, then act.')
+    expect(requestText('#MondayMotivation Rest today', 140)).toBe('Rest today')
+  })
+
   it('렌더 문구: 이모지가 남긴 이중 공백·들여쓴 줄이 없다', () => {
     const c = inkCardFromQuery(
       q(`v=saju&t=x&h=${ENC('🌙 Rest today 😴 then plan the week ahead 🙌')}`)
@@ -195,6 +218,35 @@ describe('V4 — 줄바꿈: 대시로 줄을 열지 않고, 이름·인용구를
           ).toBe(true)
         }
       }
+    }
+  })
+})
+
+describe('r5 — 타로 카드 이름("Two of Cups", "The Three of Cups")은 줄이 갈라지지 않는다', () => {
+  const NAME =
+    /\b(?:Ace|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|Page|Knight|Queen|King) of (?:Cups|Wands|Swords|Pentacles)\b/
+  it.each([
+    'Pulled the Two of Cups?',
+    'Seven of Pentacles: patience pays',
+    'Knight of Swords: say it once, kindly',
+    'Queen of Pentacles (reversed)',
+    'The Three of Cups toasts everyone.',
+    'Why the Five of Swords is not a loss',
+  ])('%s', (text) => {
+    for (const shape of [
+      `s=beat&i=1&n=4&t=${ENC(text)}`,
+      `s=cover&v=tarot&a=tarot%3A1&h=${ENC(text)}`,
+      `v=tarot&t=x&h=${ENC(text)}`,
+      `s=story&v=tarot&h=${ENC(text)}`,
+    ]) {
+      const c = inkCardFromQuery(q(shape))
+      const f = c.plan.fits.h ?? c.plan.fits.head ?? c.plan.fits.text
+      const name = NAME.exec(text)![0]
+      expect(
+        f.lines.some((l) => l.includes(name)),
+        `${shape.slice(0, 10)} ${f.lines.join(' | ')}`
+      ).toBe(true)
+      expect(f.lines.join(' | '), shape).not.toMatch(/\bThe \|/)
     }
   })
 })

@@ -91,26 +91,39 @@ function category(raw: string | null): SocialCategory {
 // Emoji, the invisible pieces an emoji leaves behind (ZWJ, variation selectors, keycap, skin tones, tag
 // characters), flag letters, and stray #tags: the ink fonts draw none of them, and a hook that carried them
 // printed double spaces and indented lines (the same clean-up as the short-video kit's beats). A tag needs
-// a letter, so "#1" stays.
+// a letter, so "#1" stays. Every other invisible format character (soft hyphen, bidi marks, zero-width
+// space: Unicode Cf) goes too: a soft hyphen printed as a visible "and-" mid-line.
 const EMOJI_RE = /\p{Extended_Pictographic}/gu
-const EMOJI_LEFTOVER_RE =
-  /[\u200d\ufe0e\ufe0f\u20e3\u{1f1e6}-\u{1f1ff}\u{1f3fb}-\u{1f3ff}\u{e0020}-\u{e007f}]/gu
-const HASHTAG_RE = /(^|\s)#[\p{L}\p{N}_]*\p{L}[\p{L}\p{N}_]*/gu
+const EMOJI_LEFTOVER_RE = /[\u20e3\ufe0e\ufe0f\u{1f1e6}-\u{1f1ff}\u{1f3fb}-\u{1f3ff}]|\p{Cf}/gu
+const TAG = '#[\\p{L}\\p{N}_]*\\p{L}[\\p{L}\\p{N}_]*'
+// a run of two or more tags, or a tag that ends its sentence, is a tag block: out
+const TAG_RUN_RE = new RegExp(`(^|\\s)${TAG}(?:\\s+${TAG})+(?=\\s|$)`, 'gu')
+const TAG_END_RE = new RegExp(`(^|\\s)${TAG}(?=\\s*(?:[.!?,;:)]|$))`, 'gu')
+// a lone tag inside a sentence is a word ("today: #saju says rest" -> "saju says rest"): keep the word
+const TAG_WORD_RE = /(^|\s)#(?=[\p{L}\p{N}_]*\p{L}[\p{L}\p{N}_]*\s+\p{Ll})/gu
+const TAG_RE = new RegExp(`(^|\\s)${TAG}`, 'gu')
+// a dash or bullet that opens the copy reads as a stray list mark
+const LEAD_MARK_RE = /^(?:[—–\-•·*>]+\s*)+/
 
 /**
- * One line of request text: emoji and #tags out, control characters out, whitespace folded, capped (the
- * fitter decides the rest).
+ * One line of request text: emoji, invisible marks and #tags out (a lone tag inside a sentence keeps its
+ * word), control characters out, a leading dash or bullet out, whitespace folded, capped (the fitter
+ * decides the rest).
  */
 export function requestText(raw: string | null, max: number): string {
   const s = (raw ?? '')
     .slice(0, max * 4)
-    .replace(HASHTAG_RE, '$1')
     .replace(EMOJI_RE, ' ')
     .replace(EMOJI_LEFTOVER_RE, '')
     .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(TAG_RUN_RE, '$1')
+    .replace(TAG_END_RE, '$1')
+    .replace(TAG_WORD_RE, '$1')
+    .replace(TAG_RE, '$1')
     .replace(/\s+/g, ' ')
     .replace(/\s+([,.;:!?])/g, '$1')
     .trim()
+    .replace(LEAD_MARK_RE, '')
   const chars = Array.from(s)
   return chars.length > max ? chars.slice(0, max).join('').trim() : s
 }
