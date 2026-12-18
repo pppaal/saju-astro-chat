@@ -69,8 +69,10 @@ describe('/2027 funnel events', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Unlock for 25 credits' }))
     expect(h.trackFunnel).toHaveBeenCalledTimes(1)
     expect(h.trackFunnel.mock.calls[0]).toEqual(['year.unlock_click'])
-    // 비로그인 → 로그인 창(예전 그대로), 구매 API 는 부르지 않는다.
+    // 비로그인 → 로그인 창(예전 그대로), 구매 API 는 부르지 않는다. 맥락 'year_report'(성장 계획 #1) —
+    // 모달 글이 이 리포트의 가격 · 덮는 팩 · '무료 미리보기는 그대로'.
     expect(h.showLogin).toHaveBeenCalledTimes(1)
+    expect(h.showLogin.mock.calls[0][1]).toBe('year_report')
     expect(h.apiFetch).not.toHaveBeenCalled()
   })
 

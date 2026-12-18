@@ -24,11 +24,24 @@
 //    모달은 세션이 만료된 기존 사용자에게도 뜨므로 '가입하면'으로만 말하고, '로그인하면 바로
 //    답'도 약속하지 않는다(크레딧 0 인 기존 사용자는 답 대신 크레딧 안내를 본다) — 로그인하면
 //    저장한 질문을 대신 보내 준다는 것까지만.
+//  - year_report(/2027 '열기' 버튼, 성장 계획 #1): 상담 크레딧 이야기('1 credit = 1 counselor
+//    question') 대신 그 리포트 이야기 — 가격(크레딧)은 CREDIT_COSTS.yearReport(yearReport/config),
+//    덮는 팩 값은 packCover.ts(pricing.ts)에서만 읽는다(숫자를 여기 쓰지 않는다). '무료 미리보기는
+//    그대로' — 미리보기는 출생 정보가 주소에 있어 로그인(구글·이메일 코드) 뒤에도 같은 주소로 돌아오고,
+//    로그인·구매가 미리보기를 없애지 않는다. 가입 보너스는 리포트 가격에 못 미쳐 말하지 않는다.
 
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 import { SIGNUP_BONUS_CREDITS, SIGNUP_BONUS_VALID_DAYS } from '@/lib/config/signupBonus'
+import { YEAR_REPORT_PRICE_CREDITS, YEAR_REPORT_TARGET_YEAR } from '@/lib/destiny/yearReport/config'
+import { smallestGridPackCovering } from '@/app/2027/packCover'
 
-export type LoginPromptContext = 'counselor' | 'tarot' | 'tarot_cards' | 'compatibility' | 'generic'
+export type LoginPromptContext =
+  | 'counselor'
+  | 'tarot'
+  | 'tarot_cards'
+  | 'compatibility'
+  | 'year_report'
+  | 'generic'
 
 // 401 을 낸 API 경로 → 맥락. 여기 없는 경로는 'generic'(저장·이어짐 약속 없음).
 // tarot 은 prefetch 만: TarotChatScreen 이 그 401 에서 질문을 저장하고 로그인 후 이어간다.
@@ -37,6 +50,8 @@ const API_CONTEXTS: ReadonlyArray<readonly [string, LoginPromptContext]> = [
   ['/api/counselor/realtime', 'counselor'],
   ['/api/compatibility/counselor', 'compatibility'],
   ['/api/tarot/prefetch', 'tarot'],
+  // /2027 '열기' — 버튼을 누른 사이 세션이 끝났으면 같은 리포트 안내(저장·이어짐 약속 없음).
+  ['/api/year-report', 'year_report'],
 ]
 
 export function loginContextForApiPath(url: string): LoginPromptContext {
@@ -83,6 +98,8 @@ export function loginPromptCopy(
       : `New accounts get ${n} free credits.${counselorQuestionIsOneCredit ? ' 1 credit = 1 counselor question.' : ''}`,
     note,
   }
+  // /2027 — 리포트 가격과 그걸 덮는 팩. 저장·이어짐 약속이 없어 인앱에서도 같은 글.
+  if (context === 'year_report') return yearReportPromptCopy(locale)
   // 인앱 브라우저 — 로그인이 다른 브라우저로 넘어가 저장된 질문이 따라가지 않는다.
   if (opts.inApp || context === 'generic') return generic
 
@@ -124,6 +141,32 @@ export function loginPromptCopy(
       ? `처음이면 무료로 가입하고 ${n} 크레딧을 받아요(1~3장 리딩은 ${small} 크레딧). 로그인하면 바로 리딩으로 돌아가요.`
       : `New here? Sign up free and get ${n} free credits (a 1–3 card reading uses ${small}). We’ll take you right back to your reading.`,
     note,
+  }
+}
+
+/**
+ * /2027 로그인 안내 — 'Sign in to unlock your full 2027' + '25 credits, covered by the $9.99 pack.
+ * Your free preview stays.' 숫자는 전부 설정에서: 연도 · 가격(CREDIT_COSTS.yearReport) · 팩(packCover 의
+ * smallestGridPackCovering → pricing.ts). 덮는 팩이 없으면(가격이 가장 큰 팩보다 크면) 팩 구절만 뺀다.
+ */
+export function yearReportPromptCopy(
+  locale: 'ko' | 'en',
+  price: number = YEAR_REPORT_PRICE_CREDITS,
+  year: number = YEAR_REPORT_TARGET_YEAR
+): LoginPromptCopy {
+  // /2027 가격 줄(packCoverLine)과 같은 팩 · 같은 표기 — 그 팩 값만(괄호 속 크레딧 수는 뺀다).
+  const pack = smallestGridPackCovering(price)
+  if (locale === 'ko') {
+    return {
+      title: `로그인하고 ${year} 전체 열기`,
+      body: `${price}크레딧이에요${pack ? ` — ₩${pack.pricing.krw.toLocaleString('ko-KR')} 팩이면 충분해요` : ''}. 무료 미리보기는 그대로 남아요.`,
+      note: '한 번 결제, 구독 없음.',
+    }
+  }
+  return {
+    title: `Sign in to unlock your full ${year}`,
+    body: `${price} credits${pack ? `, covered by the $${pack.pricing.usd.toFixed(2)} pack` : ''}. Your free preview stays.`,
+    note: 'One time. No subscription.',
   }
 }
 
