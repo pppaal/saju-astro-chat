@@ -67,6 +67,7 @@ import styles from './FortuneCalendar.module.css'
 const DESKTOP_QUERY = '(min-width: 1000px)'
 const SHEET_MS = 260
 const TOAST_MS = 2600
+const LINK_TOAST_MS = 20_000
 /** 한가할 때 다음 달 미리 받기 — requestIdleCallback 최대 대기 / 없을 때의 지연. */
 const IDLE_TIMEOUT_MS = 5000
 const IDLE_FALLBACK_MS = 3000
@@ -283,7 +284,8 @@ export default function FortuneCalendar({
   const [group, setGroup] = useState<ActivityGroup | null>(null)
   const [sheetIso, setSheetIso] = useState<string | null>(null)
   const [sheetOn, setSheetOn] = useState(false)
-  const [toast, setToast] = useState<string | null>(null)
+  /** 아래 알림 — link 가 있으면 링크와 'Copy link' 버튼(공유 · 복사가 막혔을 때, 새로 누르면 복사된다). */
+  const [toast, setToast] = useState<{ msg: string; link?: string } | null>(null)
   const [status, setStatus] = useState<MonthStatus>(null)
 
   const idx = useMemo(() => indexMonths(months), [months])
@@ -338,10 +340,15 @@ export default function FortuneCalendar({
     }
   }, [model.timeZone])
 
-  const showToast = useCallback((msg: string) => {
-    setToast(msg)
+  const showToast = useCallback((msg: string, link?: string) => {
+    setToast(link ? { msg, link } : { msg })
     window.clearTimeout(toastTimer.current)
-    toastTimer.current = window.setTimeout(() => setToast(null), TOAST_MS)
+    // 링크 알림은 버튼을 누를 시간을 넉넉히(닫기 버튼도 있다).
+    toastTimer.current = window.setTimeout(() => setToast(null), link ? LINK_TOAST_MS : TOAST_MS)
+  }, [])
+  const closeToast = useCallback(() => {
+    window.clearTimeout(toastTimer.current)
+    setToast(null)
   }, [])
 
   // ── 달 받기 ───────────────────────────────────────────────────────
@@ -767,6 +774,20 @@ export default function FortuneCalendar({
     shareCounted.current.add(url)
     trackFunnel('calendar.share')
   }, [])
+  // 링크 알림의 'Copy link' — 새로 누른 탭이라 iOS 에서도 복사가 된다. 그래도 막히면 링크는 화면에 남는다.
+  const copyShownLink = useCallback(
+    async (url: string) => {
+      try {
+        if (!navigator.clipboard) return
+        await navigator.clipboard.writeText(url)
+        countShare(url)
+        showToast(ui('shareCopied', L))
+      } catch {
+        /* 링크 글은 알림에 남아 있어 길게 눌러 복사할 수 있다 */
+      }
+    },
+    [L, countShare, showToast]
+  )
   const runShare = useCallback(
     async (key: string, endpoint: string, body: object, text: string) => {
       if (shareBusy.current) return
@@ -786,7 +807,9 @@ export default function FortuneCalendar({
         const out = await handOff(url, 'DestinyPal', text)
         if (out === 'shared' || out === 'copied') countShare(url)
         if (out === 'copied') showToast(ui('shareCopied', L))
-        else if (out === 'failed') showToast(ui('shareFailed', L))
+        // 링크는 있는데 공유 · 복사가 막혔다(iOS Safari 는 링크를 기다린 뒤의 공유 · 복사를 사용자 동작이
+        // 끝났다며 거절한다) — 실패라고 하지 않고 링크와 'Copy link' 버튼을 보여 준다.
+        else if (out === 'failed') showToast(ui('shareLinkReady', L), url)
       } finally {
         shareBusy.current = false
         setSharingKey(null)
@@ -1057,12 +1080,38 @@ export default function FortuneCalendar({
       )}
 
       <div
-        className={`${styles.toast} ${toast ? styles.toastOn : ''}`}
+        className={`${styles.toast} ${toast ? styles.toastOn : ''} ${toast?.link ? styles.toastLink : ''}`}
         role="status"
         aria-live="polite"
         data-inert-keep="1"
       >
-        {toast}
+        {toast?.msg}
+        {toast?.link ? (
+          <>
+            {' '}
+            <span className={styles.toastUrl} data-testid="share-link-url">
+              {toast.link}
+            </span>
+            <span className={styles.toastActs}>
+              <button
+                type="button"
+                className={styles.toastBtn}
+                data-testid="share-copy-link"
+                onClick={() => void copyShownLink(toast.link!)}
+              >
+                {ui('shareCopyLink', L)}
+              </button>
+              <button
+                type="button"
+                className={styles.toastClose}
+                aria-label={ui('close', L)}
+                onClick={closeToast}
+              >
+                ×
+              </button>
+            </span>
+          </>
+        ) : null}
       </div>
     </div>
   )

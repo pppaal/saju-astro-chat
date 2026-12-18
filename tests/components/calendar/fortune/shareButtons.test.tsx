@@ -6,6 +6,8 @@
  *  - calendar.share 는 공유 시트로 보냈거나 링크를 복사했을 때, 만든 링크(토큰) 하나에 이 화면에서 한 번 —
  *    두 번 눌러도 링크 · 이벤트는 하나, 시트를 닫으면 0 번, 같은 달을 다시 공유하면 만든 링크를 다시 쓰고
  *    (행 하나) 이벤트도 다시 세지 않는다(리뷰 F6).
+ *  - 링크는 만들었는데 공유 · 복사가 막히면(iOS Safari: 기다린 뒤라 사용자 동작이 끝남 → NotAllowedError)
+ *    'Couldn't make a link' 대신 링크와 'Copy link' 버튼을 보여 준다 — 새로 누르면 복사(리뷰 F5).
  *  - 예시 달(sample)에는 공유 버튼이 없다(남의 달을 내 것처럼 공유하지 않게).
  */
 import React from 'react'
@@ -173,6 +175,69 @@ describe('Share my month', () => {
     expect(trackFunnel.mock.calls.filter((c) => c[0] === 'calendar.share')).toHaveLength(1)
   })
 
+  it('iOS: share and copy refused after the link fetch → the link and a Copy link button, not a failure', async () => {
+    const notAllowed = () => Object.assign(new Error('not allowed'), { name: 'NotAllowedError' })
+    share.mockImplementation(async () => {
+      throw notAllowed()
+    })
+    writeText.mockImplementationOnce(async () => {
+      throw notAllowed()
+    })
+    render(<FortuneCalendar model={makeModel()} />)
+    await act(async () => {
+      fireEvent.click(btn('month'))
+    })
+    await waitFor(() =>
+      expect(document.querySelector('[data-testid="share-copy-link"]')).not.toBeNull()
+    )
+    const status = document.querySelector<HTMLElement>('[role="status"]')!
+    expect(status.textContent).toContain('Your link is ready:')
+    expect(status.textContent).not.toContain("Couldn't make a link")
+    expect(document.querySelector('[data-testid="share-link-url"]')!.textContent).toBe(
+      'https://destinypal.com/r/tok1'
+    )
+    expect(trackFunnel.mock.calls.filter((c) => c[0] === 'calendar.share')).toHaveLength(0)
+    // 새로 누른 탭 — 이번엔 복사가 된다.
+    await act(async () => {
+      fireEvent.click(document.querySelector<HTMLButtonElement>('[data-testid="share-copy-link"]')!)
+    })
+    await waitFor(() => expect(status.textContent).toBe('Link copied.'))
+    expect(writeText).toHaveBeenLastCalledWith('https://destinypal.com/r/tok1')
+    expect(trackFunnel.mock.calls.filter((c) => c[0] === 'calendar.share')).toHaveLength(1)
+    expect(calls).toHaveLength(1)
+  })
+
+  it('if the fresh tap is refused too, the link stays on screen and nothing is counted', async () => {
+    const notAllowed = () => Object.assign(new Error('not allowed'), { name: 'NotAllowedError' })
+    share.mockImplementation(async () => {
+      throw notAllowed()
+    })
+    writeText.mockImplementation(async () => {
+      throw notAllowed()
+    })
+    render(<FortuneCalendar model={makeModel()} />)
+    await act(async () => {
+      fireEvent.click(btn('day'))
+    })
+    await waitFor(() =>
+      expect(document.querySelector('[data-testid="share-copy-link"]')).not.toBeNull()
+    )
+    await act(async () => {
+      fireEvent.click(document.querySelector<HTMLButtonElement>('[data-testid="share-copy-link"]')!)
+    })
+    expect(document.querySelector('[data-testid="share-link-url"]')!.textContent).toBe(
+      'https://destinypal.com/r/tok1'
+    )
+    expect(trackFunnel.mock.calls.filter((c) => c[0] === 'calendar.share')).toHaveLength(0)
+    // 닫기
+    await act(async () => {
+      fireEvent.click(
+        document.querySelector<HTMLButtonElement>('[role="status"] button[aria-label="Close"]')!
+      )
+    })
+    expect(document.querySelector('[data-testid="share-copy-link"]')).toBeNull()
+  })
+
   it('a failed link makes no event', async () => {
     vi.stubGlobal(
       'fetch',
@@ -185,6 +250,11 @@ describe('Share my month', () => {
     await waitFor(() => expect(btn('month').disabled).toBe(false))
     expect(share).not.toHaveBeenCalled()
     expect(trackFunnel.mock.calls.filter((c) => c[0] === 'calendar.share')).toHaveLength(0)
+    // 링크가 없을 때만 실패라고 한다.
+    expect(document.querySelector('[role="status"]')!.textContent).toBe(
+      "Couldn't make a link. Try again."
+    )
+    expect(document.querySelector('[data-testid="share-copy-link"]')).toBeNull()
   })
 })
 

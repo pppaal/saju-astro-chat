@@ -125,6 +125,10 @@ const UI = {
     en: "Couldn't make a link. Try again.",
     ko: '링크를 만들지 못했어요. 다시 시도해 주세요.',
   },
+  // 링크는 만들었는데 공유 시트 · 복사가 막혔을 때(iOS Safari 는 기다린 뒤의 공유를 막는다) — 링크를 보여 주고
+  // 새로 누르면 복사한다.
+  shareLinkReady: { en: 'Your link is ready:', ko: '링크가 준비됐어요:' },
+  shareCopyLink: { en: 'Copy link', ko: '링크 복사' },
   // ── 한 줄 아래: 'Why:' 한 문장 + 'What set today' 10점 막대, 근거 카드는 'See every reason' 접힘 ──
   whyLine: { en: 'Why:', ko: '이유:' },
   whatSetToday: { en: 'What set today', ko: '오늘을 정한 것' },

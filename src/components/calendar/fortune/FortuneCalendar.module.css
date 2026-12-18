@@ -1447,6 +1447,50 @@
   opacity: 1;
   transform: translate(-50%, 0);
 }
+/* 링크 알림(공유 · 복사가 막혔을 때) — 링크 글 + 'Copy link'. 누를 수 있어야 해서 이때만 클릭을 받는다. */
+.toastOn.toastLink {
+  pointer-events: auto;
+  width: min(420px, calc(100% - 32px));
+  line-height: 1.4;
+}
+.toastUrl {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  user-select: all;
+  -webkit-user-select: all;
+  opacity: 0.85;
+}
+.toastActs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+.toastBtn {
+  min-height: 40px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.toastClose {
+  min-width: 40px;
+  min-height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--surface);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
 
 /* ---------- desktop ---------- */
 @media (min-width: 1000px) {
