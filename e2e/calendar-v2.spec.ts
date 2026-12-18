@@ -291,7 +291,10 @@ test.describe('Fortune calendar v2', () => {
     expect(href.startsWith('https://calendar.google.com/calendar/render?')).toBe(true)
     const q = new URL(href).searchParams
     expect(q.get('dates')).toMatch(/^\d{8}\/\d{8}$/)
-    expect((q.get('details') ?? '').split('\n').at(-1)).toBe(DISCLAIMER)
+    const details = (q.get('details') ?? '').split('\n')
+    expect(details).toContain(DISCLAIMER)
+    // The last line links back to the whole month, with no birth values (.ics backlinks).
+    expect(details.at(-1)).toBe('Your full month: destinypal.com/calendar?utm_source=ics')
     expect(decodeURIComponent(href)).not.toMatch(BIRTH_BITS)
 
     const [download] = await Promise.all([
