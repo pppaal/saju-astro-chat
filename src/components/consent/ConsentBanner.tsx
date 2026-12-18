@@ -69,12 +69,12 @@ export function ConsentBanner() {
     >
       <div className={styles.text}>
         <strong id="consent-banner-title" className={styles.title}>
-          {t('consent.title', 'Cookie preferences')}
+          {t('consent.title', 'Help us improve')}
         </strong>
         <p id="consent-banner-desc" className={styles.description}>
           {t(
             'consent.description',
-            'We use cookies to analyze traffic and improve your experience. You can change this anytime.'
+            'We anonymously track which features help you, to keep improving the app. Rejecting still lets you use every feature.'
           )}{' '}
           <Link
             href="/policy/privacy"
@@ -95,7 +95,7 @@ export function ConsentBanner() {
             setVisible(false)
           }}
         >
-          {t('consent.reject', 'Reject')}
+          {t('consent.reject', 'No thanks')}
         </button>
         <button
           type="button"
@@ -105,7 +105,7 @@ export function ConsentBanner() {
             setVisible(false)
           }}
         >
-          {t('consent.accept', 'Accept')}
+          {t('consent.accept', 'OK')}
         </button>
       </div>
     </div>
