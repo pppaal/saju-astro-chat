@@ -1,6 +1,15 @@
 'use client'
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  createContext,
+  startTransition,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { allExtensions } from '@/lib/i18n/extensions'
 import { repairMojibakeText } from '@/lib/text/mojibake'
 import { KO_ENABLED, enabledLocale, isLocaleEnabled } from './localeSwitch'
@@ -327,13 +336,17 @@ export function I18nProvider({
     localeRef.current = locale
   }, [locale])
 
+  // 마운트 직후 갱신(hydrated · dictVersion)은 transition 으로 건다 — 일반 업데이트는 아직
+  // dehydrated 인 페이지 Suspense 경계의 서버 HTML 을 버리고 loading.tsx 폴백을 띄우지만
+  // (홈 첫 로드의 빈 화면 깜빡임), transition 업데이트는 그 경계의 하이드레이션이 끝난 뒤 적용된다.
+
   // Initialize English (default/fallback) on mount
   useEffect(() => {
-    initializeDicts().then(() => setDictVersion((v) => v + 1))
+    initializeDicts().then(() => startTransition(() => setDictVersion((v) => v + 1)))
   }, [])
 
   useEffect(() => {
-    setHydrated(true)
+    startTransition(() => setHydrated(true))
   }, [])
 
   // Load dict for current locale; bump version when ready so consumers re-render
@@ -348,7 +361,7 @@ export function I18nProvider({
       if (locale !== 'en' && dictsCache.en) {
         fillMissing(dictsCache.en, dict)
       }
-      setDictVersion((v) => v + 1)
+      startTransition(() => setDictVersion((v) => v + 1))
     })
     return () => {
       cancelled = true
