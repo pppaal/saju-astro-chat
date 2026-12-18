@@ -88,6 +88,14 @@ vi.mock('@/components/pricing/EmailCollectionModal', () => ({
 
 import PricingPageClient from '@/app/pricing/PricingPageClient'
 
+// Put back the real storage after a test swapped in a throwing getter. When the
+// environment keeps the getter on the prototype there is no own descriptor —
+// deleting the override then restores it.
+function restoreStorage(key: 'localStorage' | 'sessionStorage', original?: PropertyDescriptor) {
+  if (original) Object.defineProperty(window, key, original)
+  else delete (window as unknown as Record<string, unknown>)[key]
+}
+
 // initialCopy aligned to SSR_PRICING_KEYS ordering (values unused since hydrated).
 const initialCopy = SSR_PRICING_KEYS.map((k) => `ssr-${k}`)
 
@@ -287,5 +295,21 @@ describe('PricingPageClient', () => {
     fireEvent.click(screen.getByText('refund-close'))
     expect(screen.queryByTestId('refund-modal')).toBeNull()
     expect(mockFetchWithRetry).not.toHaveBeenCalled()
+  })
+
+  it('still renders when reading localStorage throws (blocked site data)', () => {
+    const original = Object.getOwnPropertyDescriptor(window, 'localStorage')
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new DOMException('The operation is insecure.', 'SecurityError')
+      },
+    })
+    try {
+      expect(() => renderPage('en')).not.toThrow()
+      expect(screen.getAllByRole('button', { name: 'Buy now' })).toHaveLength(5)
+    } finally {
+      restoreStorage('localStorage', original)
+    }
   })
 })

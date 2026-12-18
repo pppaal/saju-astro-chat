@@ -488,14 +488,17 @@ describe('engine facts in the English brief', () => {
 
   it('calendar: every English angle is a question, like the ko title (never a bare recommendation)', () => {
     const angles = new Set<string>()
-    for (let i = 0; i < 12; i++) {
+    // 은퇴 각도(돈·계약)를 뺀 10개가 20일 안에 모두 돈다(10일마다 한 칸 밀리는 순환).
+    for (let i = 0; i < 20; i++) {
       const date = new Date(Date.UTC(2026, 11, 1 + i)).toISOString().slice(0, 10)
       const s = subjectFor('calendar', date)
       expect(s.nameEn).toMatch(/\?$/)
       expect(s.nameKo).toContain('?')
       angles.add(s.nameEn.split(': ')[1])
     }
-    expect(angles.size).toBe(12)
+    expect(angles.size).toBe(10)
+    expect(angles.has('a day to sign?')).toBe(false)
+    expect(angles.has('spend or save today?')).toBe(false)
   })
 
   it('calendar: an Earth (土) day brief says groundwork, not "start something new"', () => {

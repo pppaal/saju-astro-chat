@@ -99,7 +99,7 @@ describe('chat composers stand above the cookie banner (tarot · destiny · comp
     expect(read('src/app/(main)/components/HomeChatInput.tsx')).toContain('data-bottom-composer=""')
   })
 
-  it('applies to the three counselor composers (own styles, not embedded)', () => {
+  it('applies to the three counselor composers (shared styles kept, not embedded)', () => {
     for (const file of [
       'src/components/tarot/TarotChatScreen.tsx',
       'src/components/destiny-map/Chat.tsx',
@@ -110,7 +110,21 @@ describe('chat composers stand above the cookie banner (tarot · destiny · comp
       expect(at, file).toBeGreaterThan(-1)
       const props = src.slice(at, src.indexOf('/>', src.indexOf('onSend', at)))
       expect(props, file).not.toMatch(/\bembedded\b/)
-      expect(props, file).not.toMatch(/\bstyles=/)
+      // styles 를 넘기면 공용 클래스를 통째로 펼친 위에 덧붙이기만 한다(타로 — 낮은 화면 고리). 배너 위로
+      // 올라서는 규칙이 걸린 .inputArea 는 공용 그대로여야 한다.
+      const styled = /\bstyles=\{(\w+)\}/.exec(props)
+      if (!styled) {
+        expect(props, file).not.toMatch(/\bstyles=/)
+        continue
+      }
+      const decl = new RegExp(`const ${styled[1]}\\b[^=]*=\\s*\\{([\\s\\S]*?)\\n\\}`).exec(src)
+      expect(decl, file).not.toBeNull()
+      const spread = /^\s*\.\.\.(\w+),/.exec(decl![1])
+      expect(spread, file).not.toBeNull()
+      expect(src, file).toContain(
+        `import ${spread![1]} from '@/components/destiny-map/chat-panels/ChatInputArea.module.css'`
+      )
+      expect(decl![1], file).not.toMatch(/\binputArea\s*:/)
     }
   })
 })

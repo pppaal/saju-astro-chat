@@ -58,7 +58,7 @@ import { callSocialClaudeJson } from './llm'
 import { instagramAdapter } from './publish/instagram'
 import { markerMapKey, readPublishMarkers, type PublishMarkerMap } from './publish/marker'
 import { categoryOrderForDate, platformDailyLimit, repeatBlockedIds } from './schedule'
-import { SERIES_ALL_ANIMALS_CAROUSEL, addDays } from './series'
+import { SERIES_ALL_ANIMALS_CAROUSEL, addDays, igSeriesRank } from './series'
 import {
   getSocialBudget,
   kindAllowedInMode,
@@ -154,10 +154,13 @@ function categoryRotation(drafts: SocialPostDraft[]): SocialCategory[] {
  * 오늘의 캐러셀·릴스 대상 초안 id.
  * - 이미 만든 만큼은 뺀다: 캐러셀 = slides 있는 초안 수, 릴스 = videoUrl 또는 beats 있는
  *   초안 수(같은 날 재실행이 대상을 늘리지 않게 — Ken Burns 폴백도 그날 릴스로 친다).
- * - 캐러셀: 시리즈 초안(series) 먼저 → 각도 B 포맷 list3|myth_fact|save_for_later →
- *   judge.instagram 높은 순.
+ * - 캐러셀: 시리즈 초안(series) 먼저 — 그중 12띠 목록(week12 'all')이 다른 시리즈보다 먼저(igSeriesRank) →
+ *   각도 B 포맷 list3|myth_fact|save_for_later → judge.instagram 높은 순.
  * - 릴스: 남은 초안 중 judge.instagram 순(동점이면 캐러셀과 다른 카테고리 먼저).
  *   지난 실행에서 비트까지 만들고 렌더가 안 된 초안은 LLM 없이 이어서 렌더(맨 앞).
+ * - y2027 창 월요일처럼 시리즈 초안이 둘이면(y2027 + 12띠 목록) 시리즈 초안은 릴스가 되지 않는다 — 목록이
+ *   캐러셀, y2027 은 단일 카드 자리(schedule.pickNextPlatformDraft 가 IG 단일 중 시리즈를 먼저 낸다).
+ *   judge 점수로 갈리지 않는 결정론(성장 계획 §7: 월요일 IG = 12띠 캐러셀 + "THIS WEEK" 스토리).
  * - 같은 초안은 둘 다 될 수 없고, IG 발행된/반려된/이미 slides·video 있는 초안은 제외.
  * - 같은 소재(cardName — 예: 타로 A/B 는 같은 카드)는 하루 한 비주얼만: 이미 비주얼이 있거나
  *   이번에 고른 소재는 다른 소재가 남아 있는 한 뒤로 미룬다 (IG 하루 3건이 같은 카드 두 번이 되지 않게).
@@ -193,7 +196,11 @@ export function selectVisualTargets(
   )
   const subjectUsed = (d: SocialPostDraft) => (usedSubjects.has(subjectOf(d)) ? 1 : 0)
   const preferred = (d: SocialPostDraft) =>
-    d.series ? 0 : d.format && CAROUSEL_FORMATS.includes(d.format) && d.angle === 'B' ? 1 : 2
+    d.series
+      ? igSeriesRank(d)
+      : d.format && CAROUSEL_FORMATS.includes(d.format) && d.angle === 'B'
+        ? 2
+        : 3
   const carousels: SocialPostDraft[] = []
   // 안전 검사가 캐러셀 문구를 걸렀던 초안은 그날 캐러셀 대상에서 뺀다 (같은 초안에 다시 쓰지 않게).
   const pool = fresh.filter((d) => !d.visualVetoed?.carousel)
@@ -214,8 +221,13 @@ export function selectVisualTargets(
       ? drafts.filter((d) => workable(d, exclude) && hasBeats(d) && !d.videoUrl && !hasSlides(d))
       : []
   const sameCat = (d: SocialPostDraft) => (carouselCats.has(draftCategory(d)) ? 1 : 0)
+  // 시리즈 초안이 둘인 날(y2027 창 월요일) — 시리즈는 캐러셀 또는 단일 카드, 릴스는 다른 주제.
+  const seriesKinds = new Set(
+    drafts.filter((d) => d.series && workable(d, exclude)).map((d) => d.series)
+  )
+  const seriesPair = seriesKinds.size >= 2
   const reels = fresh
-    .filter((d) => !taken.has(d.id))
+    .filter((d) => !taken.has(d.id) && !(seriesPair && d.series))
     .sort(
       (a, b) =>
         subjectUsed(a) - subjectUsed(b) ||
@@ -236,7 +248,7 @@ function igPublishedAtMs(d: SocialPostDraft): number {
 
 /**
  * 오늘 IG 로 나갈 차례(예상) — 발행 순서(schedule.pickNextPlatformDraft)와 같게: 릴스 → 캐러셀 →
- * 단일 카드(judge.instagram 순). 이미 IG 로 나간 초안은 빼고(그건 history), 단일 카드는 모두 같은
+ * 단일 카드(시리즈 초안 먼저, 그다음 judge.instagram 순). 이미 IG 로 나간 초안은 빼고(그건 history), 단일 카드는 모두 같은
  * 앞줄(릴스·캐러셀 뒤)에 맞춘다 — 그중 어느 것이 세 번째로 나가도 바로 앞 타일과 다르다.
  * 단일 카드는 그날의 비주얼 종이를 모두 피하고(캐러셀이 실패·보류되거나 lean 이라 없으면 단일 카드가
  * 릴스 바로 뒤에 선다), judge.instagram 순으로 바로 앞 단일 카드의 종이도 피한다(그날 단일 두 장이
@@ -269,7 +281,10 @@ export function planDayTones(input: {
     recent = [t, ...recent]
   }
   let prevSingle: SocialCardTone | null = null
-  for (const d of [...singles].sort((a, b) => igScore(b) - igScore(a))) {
+  // 발행 순서와 같게 — IG 단일 중 시리즈 초안 먼저(y2027 창 월요일의 y2027), 그다음 judge.instagram.
+  const singleOrder = (a: SocialPostDraft, b: SocialPostDraft) =>
+    igSeriesRank(a) - igSeriesRank(b) || igScore(b) - igScore(a)
+  for (const d of [...singles].sort(singleOrder)) {
     const t = toneFor(slot(d), recent, prevSingle ? [...visualTones, prevSingle] : visualTones)
     out.set(d.id, t)
     prevSingle = t

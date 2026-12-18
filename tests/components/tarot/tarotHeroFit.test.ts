@@ -11,11 +11,19 @@
  *    양보한다. 마지막엔 히어로 안쪽만 스크롤된다 — 어떤 높이에서도 칩 줄로 넘치지 않는다.
  *  - 덱 그림은 칸에 맞춰 줄고(카드도 덱 칸 높이를 따라), 줄어들 수 있는 건 덱 그림뿐이다.
  *  - 칩 줄 오른쪽 끝은 흐려져 옆으로 더 있다는 게 보이고, 끝 여백으로 마지막 칩도 다 보인다.
- *  - 가로로 눕힌 폰(높이 320-380)처럼 아주 낮은 화면: 히어로는 0 까지 접히지 않고 제목 + 오늘의 타로
+ *  - 칩 줄 + 입력창 묶음(.dock)이 입력창(sticky)의 붙는 범위라, 보통 화면에선 긴 질문을 써도 입력창이
+ *    칩 줄 위끝에서 멈춰 히어로를 덮지 않는다.
+ *  - 가로로 눕힌 폰(높이 290-440)처럼 아주 낮은 화면: 히어로는 0 까지 접히지 않고 제목 + 오늘의 타로
  *    한 줄을 바닥으로 지킨다. 그게 없으면(f64fd0c1f) 배너가 떠 있을 때 히어로 안쪽 높이가 0 이 되어
  *    제목 · 오늘의 타로를 누를 수도 스크롤할 수도 없었고, 입력창이 헤더 바로 밑까지 올라서 위로 여는
- *    덱 · 스프레드 메뉴의 'Deck' 이 화면 위(y-31..21)로 잘렸다. 이제 칩 줄 + 입력창 묶음(.dock)이
- *    입력창(sticky)의 붙는 범위라 입력창은 히어로를 덮지 않고, 그 높이에선 메뉴를 버튼 옆으로 연다.
+ *    덱 · 스프레드 메뉴의 'Deck' 이 화면 위(y-31..21)로 잘렸다. 그 높이에선 메뉴를 버튼 옆으로 연다.
+ *  - 같은 높이에서 묶음에 갇힌 입력창(#1737)은 칩 줄 위끝(y108)에서 멈춰 보내기 버튼이 배너 밑에
+ *    깔렸다(iPhone SE 568×320 · Galaxy S9+ 658×320 · iPhone 12 Mini · iPhone 14 가로, Pixel 5 802×293 은
+ *    질문 칸까지). 묶음은 그대로 두고(풀면 입력창이 히어로를 덮는다 — 867×332 · 800×330 · Pixel 5 가로)
+ *    입력 박스를 낮춘다: 높이 440px 이하에선 덱 · 스프레드 버튼이 보내기 줄로 내려가 한 줄 낮아지고,
+ *    345px 이하(폭 480px 이상)에선 버튼 · 질문 칸 · 보내기가 한 줄이 된다(공용 ChatInputArea 클래스에
+ *    타로 전용 고리를 덧붙여서). 폭 480px 아래이면서 345px 이하(접는 폰 바깥 화면)는 원래 배치 그대로다.
+ *    덧붙인 고리 규칙은 그 높이 안에만 있다 — 데스크톱 · 세로 폰 모양은 그대로.
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -89,6 +97,38 @@ const toPx = (v: string | undefined) => {
   if (!m) return Number.NaN
   return Number(m[1]) * (m[2] === 'rem' ? 16 : 1)
 }
+
+/**
+ * `@media` 조건(쉼표 = 또는, and = 그리고 · (min|max)-(width|height): Npx 만)이 w×h 화면에 맞는지.
+ * 다른 꼴의 조건이 섞이면 던진다 — 테스트가 모르는 조건을 조용히 통과시키지 않게.
+ */
+function mediaMatches(at: string, w: number, h: number): boolean {
+  const m = /^@media (.+)$/.exec(at)
+  if (!m) throw new Error(`not a media rule: ${at}`)
+  return m[1].split(',').some((alt) =>
+    alt
+      .trim()
+      .split(/\s+and\s+/)
+      .every((cond) => {
+        const c = /^\((min|max)-(width|height): (\d+)px\)$/.exec(cond.trim())
+        if (!c) throw new Error(`unknown media condition: ${cond}`)
+        const v = c[2] === 'width' ? w : h
+        return c[1] === 'min' ? v >= Number(c[3]) : v <= Number(c[3])
+      })
+  )
+}
+/** 그 selector 의 @media 규칙들(하나로만 감싼 것) 중 w×h 에 맞는 것의 선언을 차례로 합친 것. */
+const declsAt = (selector: string, w: number, h: number) =>
+  Object.assign(
+    {},
+    ...RULES.filter(
+      (r) =>
+        r.selector === squash(selector) &&
+        r.at.length === 1 &&
+        r.at[0].startsWith('@media') &&
+        mediaMatches(r.at[0], w, h)
+    ).map((r) => r.decls)
+  ) as Record<string, string>
 
 /** 그 selector 를 display:none 으로 숨기는 컨테이너 단계의 높이(px). */
 const hiddenBelow = (selector: string) => {
@@ -181,12 +221,135 @@ describe('the /tarot hero folds into the height it is given', () => {
     expect(toPx(top?.decls['min-height'])).toBeLessThan(toPx(declOf('.heroTop', 'min-height')))
   })
 
-  it('keeps the chips and the composer in one dock, so the sticky composer stops at the chips', () => {
+  it('keeps the chips and the composer in one dock at every height, so the composer never covers the hero', () => {
     expect(declOf('.dock', 'display')).toBe('flex')
     expect(declOf('.dock', 'flex-direction')).toBe('column')
     expect(declOf('.dock', 'flex-shrink')).toBe('0')
-    // 보통 화면에선 묶음이 상자를 하나 더 만들 뿐 — 아주 낮은 화면 규칙에서 꺼지지 않는다.
+    // 묶음을 바꾸는 규칙은 어디에도 없다 — 아주 낮은 화면(@media)에서도, 히어로 접기 단계(@container)에서도.
+    // 높이 440px 이하에서 묶음을 풀었더니(display: contents) 입력창이 히어로까지 올라서 제목 · 오늘의
+    // 타로를 덮었다(867×332 · 800×330 · Pixel 5 가로 802×293).
     expect(shortDecl('.dock', 'display')).toBeUndefined()
+    const dockRules = RULES.filter((r) => r.selector === squash('.dock'))
+    expect(dockRules).toHaveLength(1)
+    expect(dockRules[0].at).toEqual([])
+    expect(RULES.some((r) => /\.dock\b/.test(r.selector) && r.selector !== squash('.dock'))).toBe(
+      false
+    )
+  })
+
+  it('on a very short screen moves Deck & Spread down beside send, one row lower input box', () => {
+    // 높이 346-440 은 폭과 상관없이, 345 이하는 폭 480px 이상에서 — 두 줄 격자의 바탕.
+    for (const [w, h] of [
+      [863, 360],
+      [932, 430],
+      [568, 400],
+      [360, 400],
+      [472, 422],
+      [1280, 440],
+      [568, 320],
+      [802, 293],
+    ]) {
+      const box = declsAt('.composerBox.composerBox', w, h)
+      expect(box.display, `${w}x${h}`).toBe('grid')
+      expect(box['column-gap'], `${w}x${h}`).toBe('0.5rem')
+      expect(declsAt('.composerText', w, h)['grid-area'], `${w}x${h}`).toBe('text')
+      expect(declsAt('.composerTop', w, h)['grid-area'], `${w}x${h}`).toBe('menu')
+      expect(declsAt('.composerActions', w, h)['grid-area'], `${w}x${h}`).toBe('actions')
+      // 배너 높이 반올림(최대 1px) 몫 — 배너가 떠 있는 동안만 박스를 1px 더 띄워 8px 틈을 지킨다.
+      expect(
+        declsAt(':global(html[data-bottom-overlay]) .composerBox.composerBox', w, h)[
+          'margin-bottom'
+        ],
+        `${w}x${h}`
+      ).toBe('1px')
+    }
+    // 두 줄: 위 줄 = 질문 칸(두 칸 모두), 아래 줄 = 덱 · 스프레드(왼쪽, 제 너비) + 보내기 줄(나머지).
+    for (const [w, h] of [
+      [863, 360],
+      [568, 400],
+      [360, 400],
+      [800, 346],
+    ]) {
+      const box = declsAt('.composerBox.composerBox', w, h)
+      expect(box['grid-template-areas'], `${w}x${h}`).toBe("'text text' 'menu actions'")
+      expect(box['grid-template-columns'], `${w}x${h}`).toBe('auto minmax(0, 1fr)')
+      expect(box['align-items'], `${w}x${h}`).toBe('center')
+    }
+  })
+
+  it('on an even shorter screen puts Deck & Spread, the question box and send on one row', () => {
+    // 폭 770px 이상 화면의 배너(가운데 카드 · 아래 여백 포함 약 139px) 위에 두 줄 박스(약 82px)가 히어로
+    // 밑(y108)에서 들려면 높이 344 이상 — 그 아래(폭 480px 이상)는 모두 한 줄이어야 한다. 배너가 높이
+    // 345 이하에서 납작해진 뒤(약 108px, consentBanner.module.css)로도 두 줄은 높이 약 313 아래에서 걸린다.
+    for (const [w, h] of [
+      [568, 320],
+      [658, 320],
+      [712, 325],
+      [750, 340],
+      [802, 293],
+      [800, 300],
+      [828, 308],
+      [800, 330],
+      [867, 332],
+      [1280, 332],
+      [480, 345],
+      [940, 344],
+    ]) {
+      const box = declsAt('.composerBox.composerBox', w, h)
+      expect(box['grid-template-areas'], `${w}x${h}`).toBe("'menu text actions'")
+      expect(box['grid-template-columns'], `${w}x${h}`).toBe('auto minmax(0, 1fr) auto')
+      // 버튼은 줄 아래끝 — 질문이 길어져도 보내기는 마지막 줄 옆. 질문 칸은 한 줄일 때 가운데.
+      expect(box['align-items'], `${w}x${h}`).toBe('end')
+      expect(declsAt('.composerText.composerText', w, h)['align-self'], `${w}x${h}`).toBe('center')
+      // 보내기 줄 위 틈(공용 0.1rem)은 한 줄에선 뺀다.
+      expect(declsAt('.composerActions.composerActions', w, h)['margin-top'], `${w}x${h}`).toBe('0')
+    }
+  })
+
+  it('leaves narrow short screens (fold-phone cover screens) on the original composer', () => {
+    // 폭 480px 아래 · 높이 345 이하: 한 줄은 질문 칸이 좁아 안내 문구가 두세 줄로 접히고(360px: 3줄),
+    // 두 줄은 덱 · 스프레드 버튼이 배너 밑으로 내려간다 — 원래 배치(버튼이 질문 칸 위 줄)면 버튼이 눌린다.
+    const hooks = /\.composer(Box|Text|Top|Actions)\b/
+    for (const [w, h] of [
+      [322, 308],
+      [360, 298],
+      [400, 320],
+      [479, 345],
+      [320, 290],
+    ]) {
+      const hit = RULES.filter(
+        (r) =>
+          hooks.test(r.selector) &&
+          r.at.length === 1 &&
+          r.at[0].startsWith('@media') &&
+          mediaMatches(r.at[0], w, h)
+      )
+      expect(
+        hit.map((r) => r.selector),
+        `${w}x${h}`
+      ).toEqual([])
+    }
+  })
+
+  it('adds no input-box rules outside the very short screen (desktop and portrait phones unchanged)', () => {
+    const hooks = /\.composer(Box|Text|Top|Actions)\b/
+    const hooked = RULES.filter((r) => hooks.test(r.selector))
+    expect(hooked.length).toBeGreaterThan(0)
+    const heroAt = shortScreen.find((r) => r.selector === squash('.hero'))!.maxHeight
+    for (const r of hooked) {
+      expect(r.at, r.selector).toHaveLength(1)
+      // 히어로 바닥이 걸리는 높이(440px)보다 높은 화면 — 데스크톱 · 세로 폰 · 태블릿 — 에선 하나도 안 걸린다.
+      for (const [w, h] of [
+        [1280, heroAt + 1],
+        [1440, 900],
+        [390, 844],
+        [375, 667],
+        [1024, 768],
+        [568, heroAt + 1],
+      ]) {
+        expect(mediaMatches(r.at[0], w, h), `${r.selector} ${r.at[0]} at ${w}x${h}`).toBe(false)
+      }
+    }
   })
 
   it('on a very short screen keeps a one-line floor for the heading and daily tarot (landscape phones)', () => {
@@ -260,11 +423,35 @@ describe('TarotChatScreen wires the folding hero', () => {
       'styles.chipScroller',
       'styles.dock',
       'styles.optionsMenu',
+      'styles.composerBox',
+      'styles.composerTop',
+      'styles.composerText',
+      'styles.composerActions',
     ]) {
       expect(tsx).toContain(cls)
     }
     // 예전 고정 크기(Tailwind) 는 모듈 규칙과 겨루지 않게 빠졌다.
     expect(tsx).not.toMatch(/h-24 md:h-28/)
     expect(tsx).not.toMatch(/w-14 h-20 md:w-16 md:h-24/)
+  })
+
+  it('passes the shared input classes through unchanged, only appending the tarot hooks', () => {
+    // 공용 ChatInputArea 클래스를 통째로 펼친 뒤 네 칸에만 타로 고리를 덧붙인다(공용 CSS 는 안 건드림).
+    expect(tsx).toMatch(
+      /import inputAreaStyles from '@\/components\/destiny-map\/chat-panels\/ChatInputArea\.module\.css'/
+    )
+    const obj = /const TAROT_INPUT_STYLES[^=]*=\s*\{([\s\S]*?)\n\}/.exec(tsx)
+    expect(obj, 'no TAROT_INPUT_STYLES').not.toBeNull()
+    const body = obj![1]
+    expect(body).toMatch(/^\s*\.\.\.inputAreaStyles,/)
+    for (const [key, hook] of [
+      ['inputBox', 'composerBox'],
+      ['inputBoxTop', 'composerTop'],
+      ['textarea', 'composerText'],
+      ['inputBoxActions', 'composerActions'],
+    ]) {
+      expect(body).toContain(`${key}: \`\${inputAreaStyles.${key}} \${styles.${hook}}\``)
+    }
+    expect(tsx).toMatch(/<ChatInputArea[\s\S]*?styles=\{TAROT_INPUT_STYLES\}/)
   })
 })

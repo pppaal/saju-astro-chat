@@ -150,6 +150,8 @@ import { buildTemplateCopy } from '@/lib/social/draftTemplates'
 import { validateCandidate } from '@/lib/social/draftJudge'
 import { holidayJudgeLineEn } from '@/lib/social/holidays'
 import { SOCIAL_CATEGORIES, draftSlotKey, type SocialPostDraft } from '@/lib/social/types'
+import { CALENDAR_ANGLES } from '@/lib/social/topicPlan'
+import { computeDayPillarIndices } from '@/lib/saju/dayPillar'
 
 const DATE = '2026-12-09'
 const KEY = `social:drafts:${DATE}`
@@ -687,7 +689,8 @@ describe('subjects are unchanged (pinned snapshot from the pre-change code)', ()
         saju: 'Wood-Goat day (乙未)',
         astrology: 'Sign spotlight: Libra',
         compatibility: 'Friends-to-lovers pairings',
-        calendar: 'Wood-Goat day: a day to mend things?',
+        // 옛 순환: 'a day to mend things?' (여덟 번째 의도된 변경 — 아래 undoAngleRotation)
+        calendar: 'Wood-Goat day: push or pace yourself?',
         zodiac: 'Rabbit rising · Ox caution (Wood day)',
       },
     },
@@ -698,7 +701,8 @@ describe('subjects are unchanged (pinned snapshot from the pre-change code)', ()
         saju: 'Fire-Snake day (丁巳)',
         astrology: 'Sign spotlight: Leo',
         compatibility: 'Pairings that survive long distance',
-        calendar: 'Fire-Snake day: spend or save today?',
+        // 옛 순환: 'spend or save today?' — 은퇴한 돈 각도(k4)
+        calendar: 'Fire-Snake day: a day to rest?',
         zodiac: 'Ox rising · Pig caution (Fire day)',
       },
     },
@@ -711,7 +715,8 @@ describe('subjects are unchanged (pinned snapshot from the pre-change code)', ()
         saju: 'Metal-Dragon day (庚辰)',
         astrology: 'Sign spotlight: Cancer',
         compatibility: 'Love languages, by five elements',
-        calendar: 'Metal-Dragon day: a day to rest?',
+        // 옛 순환: 'a day to rest?'
+        calendar: 'Metal-Dragon day: clear the backlog?',
         zodiac: 'Rat rising (Metal day)',
       },
     },
@@ -735,7 +740,20 @@ describe('subjects are unchanged (pinned snapshot from the pre-change code)', ()
       // 여섯 번째(검증 리뷰 3): 공휴일의 금(金)일 캘린더 타이밍에서 "끊어내기(cutting ties)"를 뺀다.
       // 일곱 번째(사이트 점검 FX-09): 띠운세 영어 본문에서 로마자 용어((yukhap)·(hai) 등)를 뺀
       // 쉬운 말 — 운세 페이지와 같은 문장이 소재 키워드로 간다(OLD_ZODIAC_COPY_EN 으로 되돌린다).
+      // 여덟 번째(소셜 S1): 돈·계약 캘린더 각도(k1 "a day to sign?" · k4 "spend or save today?")를
+      // 은퇴시키고 기본 순환을 은퇴하지 않은 10개 각도의 (JDN + ⌊JDN/10⌋) % 10 으로 — 각도만 바뀐다.
+      // 옛 순환 각도(JDN % 12)로 이름(en·ko)을 되돌린다.
       // 이것들도 되돌리면 옛 스냅샷과 같아야 한다(다른 소재 드리프트 없음).
+      const [py, pm, pd] = date.split('-').map(Number)
+      const oldAngle = CALENDAR_ANGLES[computeDayPillarIndices(py, pm, pd).jdn % 12]
+      const undoAngleRotation = (sub: (typeof subs)[number]) => {
+        const now = CALENDAR_ANGLES.find((a) => sub.nameEn.endsWith(`: ${a.en}`))!
+        return {
+          ...sub,
+          nameEn: sub.nameEn.replace(`: ${now.en}`, `: ${oldAngle.en}`),
+          nameKo: sub.nameKo.replace(`은 ${now.ko}?`, `은 ${oldAngle.ko}?`),
+        }
+      }
       const hanja = /\(([^)]+)\)$/.exec(subs[SOCIAL_CATEGORIES.indexOf('saju')].nameEn)![1]
       const undoEngineFacts = (sub: (typeof subs)[number], category: string) => {
         const rest = { ...sub }
@@ -766,7 +784,10 @@ describe('subjects are unchanged (pinned snapshot from the pre-change code)', ()
         return { ...rest, keywordsEn }
       }
       const restored = subs.map((raw, i) => {
-        const sub = undoEngineFacts(raw, SOCIAL_CATEGORIES[i])
+        const sub = undoEngineFacts(
+          SOCIAL_CATEGORIES[i] === 'calendar' ? undoAngleRotation(raw) : raw,
+          SOCIAL_CATEGORIES[i]
+        )
         return SOCIAL_CATEGORIES[i] === 'astrology'
           ? {
               ...sub,

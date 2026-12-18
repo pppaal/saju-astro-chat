@@ -80,7 +80,7 @@ describe('sanitizeTopicPlan — enum/인덱스만', () => {
         calendar: 'question',
       },
       compatThemes: [1, 1, 99, -1, 'x', 2, 3, 4],
-      calendarAngles: [0, 1, 2],
+      calendarAngles: [0, 2, 3],
       astroThemes: [4, 5],
       effectiveFrom: FROM,
       createdAt: 'x',
@@ -89,13 +89,27 @@ describe('sanitizeTopicPlan — enum/인덱스만', () => {
     expect(p).toEqual({
       formats: { tarot: 'list3', calendar: 'question' },
       compatThemes: [1, 2, 3],
-      calendarAngles: [0, 1],
+      calendarAngles: [0, 2],
       astroThemes: [4],
       effectiveFrom: FROM,
       createdAt: 'x',
     })
     expect(JSON.stringify(p)).not.toContain('free text')
     expect(PLAN_FORMATS).not.toContain('classic')
+  })
+
+  it('은퇴한 캘린더 각도(k1 계약 · k4 돈)는 저장된 계획에서도 버린다 — 나머지 인덱스는 그대로', () => {
+    expect(CALENDAR_ANGLES[1]).toMatchObject({ en: 'a day to sign?', retired: true })
+    expect(CALENDAR_ANGLES[4]).toMatchObject({ en: 'spend or save today?', retired: true })
+    const p = sanitizeTopicPlan({ calendarAngles: [1, 4, 3, 7], effectiveFrom: FROM })
+    expect(p?.calendarAngles).toEqual([3, 7])
+    // 은퇴 각도만 고른 예전 계획은 빈 계획 — null(기본 순환).
+    expect(sanitizeTopicPlan({ calendarAngles: [1, 4], effectiveFrom: FROM })).toBeNull()
+    expect(
+      sanitizeTopicPlan({ calendarAngles: ['1', '4', '2'], effectiveFrom: FROM })
+    ).toMatchObject({
+      calendarAngles: [2],
+    })
   })
 
   it('빈 계획·날짜 없음·모양이 틀리면 null', () => {
