@@ -69,7 +69,7 @@ type NatalPillarKey = 'year' | 'month' | 'day' | 'time'
 
 /**
  * 본명 — 'Why this mark' 카드(EvidenceNatal), 'Your chart in plain words'(달에 한 번),
- * Chart details 의 출생 줄. 서버 glue(plainMonthServer)가 NatalContext 에서 만든다.
+ * almanac 접힘 의 출생 줄. 서버 glue(plainMonthServer)가 NatalContext 에서 만든다.
  */
 export interface PlainNatal {
   evidence: EvidenceNatal
@@ -449,7 +449,7 @@ const SIGNS = [
   'Pisces',
 ]
 
-/** 시각 미상 — 정오 달 자리와 하루 동안 움직일 수 있는 범위(Chart details 'Birth Moon'). */
+/** 시각 미상 — 정오 달 자리와 하루 동안 움직일 수 있는 범위(almanac 접힘 'Birth Moon'). */
 function birthMoonRow(n: PlainNatal, L: AppLocale): PlainRow | null {
   const si = SIGNS.indexOf(n.moon.sign)
   if (si < 0) return null
@@ -489,7 +489,7 @@ function birthMoonRow(n: PlainNatal, L: AppLocale): PlainRow | null {
   }
 }
 
-/** Chart details 의 출생 줄들 — 기둥 · (시각 미상) 다른 기둥 · 달 범위 · 빠진 것. */
+/** almanac 접힘 의 출생 줄들 — 기둥 · (시각 미상) 다른 기둥 · 달 범위 · 빠진 것. */
 function birthRows(n: PlainNatal, L: AppLocale): PlainRow[] {
   const p = n.pillars
   const rows: PlainRow[] = []
@@ -553,7 +553,7 @@ function buildDay(cell: DestinyCalendarCell, ctx: Ctx): PlainDay {
   const tenGod = getSibsinKo(ctx.dayMasterStem, dp.stem)
   const theme = themeOf(tenGod, L)
 
-  // ── 'Why this mark' — 점수 상위 8 을 묶은 근거(카드 · 접힘 · Chart details) ──
+  // ── 'Why this mark' — 점수 상위 8 을 묶은 근거(카드 · 접힘 · almanac 접힘) ──
   const evr =
     ctx.natal && cell.drivers?.length
       ? buildDayEvidence({
@@ -817,7 +817,7 @@ export function buildPlainMonth(input: PlainMonthInput): PlainMonth {
       }
     const after = segs[segs.length - 1]
     if (term) {
-      // 로마자 읽기(Daeseol)는 Chart details 쪽 독자용 — 쉬운 문장엔 영어 이름만(review M2).
+      // 로마자 읽기(Daeseol)는 almanac 접힘 쪽 독자용 — 쉬운 문장엔 영어 이름만(review M2).
       const named = L === 'ko' ? `${term.ko}` : term.en
       events.push({
         d: sw.day,
@@ -884,7 +884,7 @@ export function buildPlainMonth(input: PlainMonthInput): PlainMonth {
     else counts[dd.k]++
   }
 
-  // 리포트 '왜' — 배경 줄(10년 · 올해 · 이달 구간들)과 Chart details.
+  // 리포트 '왜' — 배경 줄(10년 · 올해 · 이달 구간들)과 almanac 접힘.
   const background: PlainRow[] = []
   if (ctx.decade) background.push(rungRow('decade', ctx.decade, L))
   if (ctx.year) background.push(rungRow('year', ctx.year, L))

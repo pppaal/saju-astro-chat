@@ -115,11 +115,11 @@ export interface DayEvidenceInput {
   natal: EvidenceNatal
   mark: DayKind
   locale: AppLocale
-  /** 날짜 · 시각 기준 존 — Chart details 의 'exact 1:20 pm Seoul time'. */
+  /** 날짜 · 시각 기준 존 — almanac 접힘 의 'exact 1:20 pm Seoul time'. */
   timeZone: string
   /**
    * 시진 칸을 시각으로 말해도 되나(smootherHours 와 같은 모드). 'dependsOnHour' — 출생시각 미상이고
-   * 도움 되는 오행이 시각에 기대서, 어느 칸이 수월한지 모른다 → 카드 · 접힘 · Chart details 에서
+   * 도움 되는 오행이 시각에 기대서, 어느 칸이 수월한지 모른다 → 카드 · 접힘 · almanac 접힘 에서
    * 시각을 빼고 'the hours depend on your birth time' 으로. 기본 'show'.
    */
   hoursMode?: SmootherHoursMode
@@ -129,7 +129,7 @@ export interface DayEvidenceResult {
   ev: PlainEvidence
   /** 그날 문장의 사주 사실이 push-pull 이고 그 합이 리드 부호와 반대 — 문장 경향을 'mix' 로. */
   leadPushPull: boolean
-  /** Chart details — 묶음마다 한 줄(키 = 묶음 키). 한자 · 한글 용어는 여기에만. */
+  /** almanac 접힘 — 묶음마다 한 줄(키 = 묶음 키). KO 는 한자 · 한글 용어, EN 은 쉬운 말만. */
   details: PlainRow[]
   /** 판정이 부호 합과 맞나(테스트용). */
   verdictOk: boolean
@@ -484,7 +484,7 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
     }
   })
 
-  // ── 2. 묶음마다 이름 · 뜻 · Chart details ──
+  // ── 2. 묶음마다 이름 · 뜻 · almanac 접힘 ──
   const contactOf = (name: string): ExactContact | null => {
     const t = splitTransit(name)
     if (!t) return null
@@ -817,7 +817,7 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
         G.card = w.label[L]
         G.long = `${w.label[L]} (${w.gloss[L]})`
         G.mean = L === 'ko' ? `사주 표시예요: ${w.tend.ko}` : `In saju, a marker that ${w.tend.en}.`
-        // 머리(쉬운 이름)는 Chart details 줄이 따로 굵게 붙인다 — 여기엔 원래 이름만.
+        // 머리(쉬운 이름)는 almanac 접힘 줄이 따로 굵게 붙인다 — 여기엔 원래 이름만.
         G.details =
           L === 'en' ? `${cap(w.gloss.en)}` : `${k} ${w.hanja} (${w.roman}) · ${names.join(' + ')}`
       } else {

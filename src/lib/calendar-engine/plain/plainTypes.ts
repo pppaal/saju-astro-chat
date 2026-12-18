@@ -39,9 +39,9 @@ export interface PlainEvent {
 export interface PlainRow {
   label: string
   text: string
-  /** Chart details — 'Why this mark' 칩이 스크롤해 강조하는 줄의 키(PlainReason.key). */
+  /** almanac 접힘 — 'Why this mark' 칩이 스크롤해 강조하는 줄의 키(PlainReason.key). */
   key?: string
-  /** 굵게 앞에 붙는 쉬운 이름(Chart details 의 이유 줄). */
+  /** 굵게 앞에 붙는 쉬운 이름(almanac 접힘의 이유 줄). */
   head?: string
   /** 줄 끝 링크 — 'Add your birth time'. */
   link?: 'addTime'
@@ -55,7 +55,7 @@ export type ReasonTag = { size: 'big' | 'medium' | 'small' | null; dir: 'lift' |
  * 쉬운 말만 — 한자 · 한글 용어는 details 에만.
  */
 export interface PlainReason {
-  /** 안정 키 — Chart details 줄의 키이기도 하다. */
+  /** 안정 키 — almanac 접힘 줄의 키이기도 하다. */
   key: string
   system: 'saju' | 'astrology'
   /** 카드 글(첫 줄 · 점성 줄은 짧은 이름, 둘째 줄은 이름 + 영역). */
@@ -120,7 +120,7 @@ export interface PlainWhy {
   background: PlainRow[]
   /** 달 · 절기 · 식(蝕) 메모. */
   notes: string[]
-  /** 'Chart details' — 한자 · 용어 · 기호(사주를 아는 독자용). */
+  /** 'For checking against an almanac' 접힘 — 만세력과 맞춰 볼 줄. EN 은 쉬운 말(한자 · 로마자 · 점수 없음), KO 는 한자 · 용어 그대로. */
   details: PlainRow[]
 }
 
@@ -180,7 +180,7 @@ export interface PlainMonth {
   days: PlainDay[]
   /** 리포트 '왜' — 배경 줄(10년 · 올해 · 이달). */
   background: PlainRow[]
-  /** 리포트 'Chart details'. */
+  /** 리포트의 'For checking against an almanac' 줄. */
   details: PlainRow[]
   /**
    * 'Your chart in plain words' — 본명이라 날마다 같다(그래서 하루가 아니라 달에 한 번).

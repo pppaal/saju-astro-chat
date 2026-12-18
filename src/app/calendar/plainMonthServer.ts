@@ -150,7 +150,7 @@ export function balanceStableFor(birth: BirthInput, timeUnknown: boolean): boole
   }
 }
 
-/** 본명 컨텍스트 → 쉬운 달력의 본명 입력(근거 카드 · 'Your chart in plain words' · Chart details). */
+/** 본명 컨텍스트 → 쉬운 달력의 본명 입력(근거 카드 · 'Your chart in plain words' · almanac 접힘). */
 export function plainNatalOf(
   natal: NatalContext,
   birth: BirthInput,

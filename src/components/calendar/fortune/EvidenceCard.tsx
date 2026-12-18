@@ -5,7 +5,7 @@
  *
  * 판정 한 줄 → 올림 · 내림 막대(고정 척도 26, 숫자 없음) → 내 사주에서(많아야 둘) → 점성에서
  * (점수에 든 가장 높은 항목, 없으면 'Not in the mark') → 몫(10칸 + 문장). 이유 칩은 <button> —
- * 누르면 'Why this day?' 와 Chart details 를 열고 그 줄로 스크롤해 강조한다(onDetail).
+ * 누르면 'Why this day?' 와 'For checking against an almanac' 접힘을 열고 그 줄로 스크롤해 강조한다(onDetail).
  */
 import type { AppLocale } from '@/i18n/localeSwitch'
 import type { PlainEvidence, PlainReason } from '@/lib/calendar-engine/plain/plainTypes'

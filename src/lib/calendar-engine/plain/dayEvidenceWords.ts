@@ -3,7 +3,7 @@
  *
  * 원칙(dayCrossWords 와 같다):
  *  - 쉬운 말만. 사주 신살은 쉬운 이름('Helper day')으로 — 엔진 영어 이름(건강 · 사고 · 계약 같은
- *    말이 섞인다)은 쓰지 않는다. 원래 이름 · 한자 · 로마자는 Chart details 에만.
+ *    말이 섞인다)은 쓰지 않는다. 원래 이름 · 한자는 KO 접힘('만세력과 맞춰 보기')에만 — EN 접힘도 쉬운 말.
  *  - 12운성은 죽음 · 병 · 무덤 같은 글자 그대로의 이름을 쓰지 않는다('winding down').
  *  - 돈 · 건강 · 법 · 안전 · 여행을 말하지 않는다.
  *  - 4-in-10 기준율(BASE)은 'Do they agree?' 에만.
@@ -641,7 +641,7 @@ export function astroSkyMoreWords(n: number, dir: 'pull' | 'lift' | 'both', L: A
   return `${what} also ${dir === 'pull' ? 'pulled the day down' : 'lifted the day'}.`
 }
 
-/** 누구에게나 같은 하늘의 일 — 카드 · 접힘 · Chart details 머리의 앞말과 뜻 한 줄. */
+/** 누구에게나 같은 하늘의 일 — 카드 · 접힘 · almanac 접힘 머리의 앞말과 뜻 한 줄. */
 export const SKY_EVENT = {
   // 'the sky' 는 날씨로 읽혀 내용 문장에 쓰지 않는다(HONESTY_BANNED_EN).
   prefix: p('Sky event for everyone: ', '모두의 하늘: '),
