@@ -2,20 +2,23 @@
 
 import type { ReactNode } from 'react'
 import type { YearCalendarView } from '@/lib/destiny/yearReport/calendarViewTypes'
-import { pick, sealFor } from './ui'
+import { cx, pick, sealFor } from './ui'
 import styles from './yearCalendar.module.css'
 
 export function SealRow({
   seal,
   title,
   sub,
+  compact = false,
 }: {
   seal: [string, string]
   title: ReactNode
   sub: ReactNode
+  /** /2027 미리보기 첫 화면 — 작은 도장 + 한 줄('해 이름 · 한 줄'), 좁으면 글처럼 이어 접힌다. */
+  compact?: boolean
 }) {
   return (
-    <div className={styles.yearrow}>
+    <div className={cx(styles.yearrow, compact && styles.yearrowCompact)}>
       <span className={styles.seal} aria-hidden="true">
         {seal[0]}
         <br />
@@ -23,6 +26,7 @@ export function SealRow({
       </span>
       <div>
         <b>{title}</b>
+        {compact ? '\u00a0· ' : null}
         <span>{sub}</span>
       </div>
     </div>

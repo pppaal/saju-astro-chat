@@ -1,9 +1,9 @@
 'use client'
 
 /* /2027 무료 미리보기 — 엔진만(모델 호출 · 과금 없음). 성장 계획 #6 순서(개인적이고 확인할 수 있는 것부터):
-   머리(내 시간의 사주 새해 · 입춘을 한 번 쉬운 말로 + 해 막대, 만나는 횟수는 막대 밑 작은 글) →
-   첫 중요한 몇 주(무료, 세 줄이 열린 채로) → 무료 'My 2027' 카드 저장(#5) → 2월 작은 달력 → 잠긴 한 장 달력 → 구매(pay 슬롯 — 기존
-   UnlockYearReport) → 나의 그림(첫 화면 밖) → 만드는 방법. */
+   머리(한 줄 해 표시 · 내 시간의 사주 새해 · 입춘을 한 번 쉬운 말로 + 해 막대, 만나는 횟수는 막대 밑 작은 글) →
+   첫 중요한 몇 주(무료, 세 줄이 열린 채로) → 출생 시각이 없을 때의 한계 → 무료 'My 2027' 카드 저장(#5) →
+   2월 작은 달력 → 잠긴 한 장 달력 → 구매(pay 슬롯 — 기존 UnlockYearReport) → 나의 그림(첫 화면 밖) → 만드는 방법. */
 
 import { useEffect, type ReactNode } from 'react'
 import Link from 'next/link'
@@ -55,16 +55,18 @@ export default function YearPreview({
         >
           <main>
             <section className={styles.hero} aria-labelledby="yr-headline">
+              {/* 한 줄(목업 2): 작은 도장 + 'Fire Goat year · A free look before you unlock'. 위 막대가 이미
+                  'Your 2027' 이라 여기서는 해 이름만 — 첫 화면에 첫 몇 주가 더 올라오게. */}
               <SealRow
+                compact
                 seal={sealFor(lang, view.seal, view.year)}
                 title={
                   lang === 'ko' ? (
                     <>
-                      {`나의 ${view.year} · ${view.yearName}의 해`}{' '}
-                      <span className={styles.cjk}>{view.yearKo}</span>
+                      {`${view.yearName}의 해`} <span className={styles.cjk}>{view.yearKo}</span>
                     </>
                   ) : (
-                    `Your ${view.year} · ${view.yearName} year`
+                    `${view.yearName} year`
                   )
                 }
                 sub={L('열기 전에 무료로 보기', 'A free look before you unlock')}
@@ -99,11 +101,6 @@ export default function YearPreview({
               <p className={styles.stripNote} data-testid="year-preview-count">
                 {lead.stripNote}
               </p>
-              {view.unknown ? (
-                <p className={styles.limitNote} data-testid="year-preview-unknown">
-                  <b>{view.unknown.title}:</b> {view.unknown.line}
-                </p>
-              ) : null}
             </section>
 
             {view.first && view.cross ? (
@@ -114,6 +111,14 @@ export default function YearPreview({
                 lang={lang}
                 stamp={view.stamp}
               />
+            ) : null}
+
+            {/* 출생 시각이 없을 때의 정직한 한계 — 사기 전에, 그러나 첫 몇 주 밑에(폰 첫 화면에서 첫 몇 주를
+                밀어내지 않게). 막대는 위, '한 장의 그림'은 아래라고 글이 가리킨다. */}
+            {view.unknown ? (
+              <p className={styles.limitNote} data-testid="year-preview-unknown">
+                <b>{view.unknown.title}:</b> {view.unknown.line}
+              </p>
             ) : null}
 
             {/* 성장 계획 #5 — 무료 'My 2027' 카드(이름 · 출생 정보 · 가격 없음). */}

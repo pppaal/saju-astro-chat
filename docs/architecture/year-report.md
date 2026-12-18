@@ -106,6 +106,10 @@ status: living
 - 그다음 첫 중요한 몇 주(무료): 날짜 + 삶의 쪽, 열린 세 줄("Korean saju → work" · "Your birth chart →
   work" · "Same part of life: Work, Apr 6 – May 4"). 두 줄의 영역은 수렴의 정의상 늘 같다.
 - 만나는 횟수(상한 5)는 해 막대 밑 작은 글로만. 서명 이름(그림 한 줄)은 구매 칸 뒤로.
+- 해 표시는 한 줄(작은 도장 + 'Fire Goat year · A free look before you unlock' — 위 막대가 이미 'Your
+  2027'). 출생 시각이 없을 때의 한계 안내('Without your birth time')는 사기 전에 보이되 첫 중요한 몇 주
+  카드 밑에 둔다 — 머리에 두면 폰(390×664)에서 첫 몇 주가 첫 화면 밖으로 밀렸다. 안내의 끝 문장은 바뀔 수
+  있는 것을 화면의 이름으로 가리킨다("the bars above and “You, in one picture” further down").
 - 영어 무료 미리보기 · `/2027` 첫 화면은 'stretch' 대신 'key weeks'(산 리포트의 글은 그대로).
 - 새 칸에는 첫 구간 · 입춘 · 개수만 있다 — 잠긴 구간의 날짜 · 영역 · 글은 없다(테스트
   `yearReport.previewFirstScreen.test.ts` 가 칸마다 본다).

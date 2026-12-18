@@ -883,10 +883,12 @@ function previewUnknown(cal: YearCalendar, lang: L): YearPreviewView['unknown'] 
       ? '사주는 생각과 만드는 일 쪽을 읽지 못해요(태어난 시에 있어요).'
       : "Saju can't read your ideas side (it sits in the hour you were born)."
   )
+  // 이 안내는 첫 몇 주 카드 밑에 놓인다 — 해 막대는 위, '한 장의 그림으로 보는 나'는 아래(구매 상자 뒤).
+  // 무엇이 바뀔 수 있는지를 화면에 있는 이름으로 가리킨다('나의 그림' · '만나는 횟수' 같은 말 없이).
   lines.push(
     ko
-      ? '시각을 넣으면 나를 보여 주는 그림과 사주와 내 별이 만나는 횟수가 바뀔 수 있어요.'
-      : 'Once you add a time, your one picture and how often saju and your stars meet may change.'
+      ? "태어난 시각을 넣으면 위의 막대와 아래의 '한 장의 그림으로 보는 나'가 바뀔 수 있어요."
+      : 'Adding your birth time may change the bars above and “You, in one picture” further down.'
   )
   return {
     title: ko ? '태어난 시각이 없으면' : 'Without your birth time',
