@@ -47,7 +47,7 @@ them, so check the project's env first (the publish limits in particular may be 
 | `SOCIAL_KINETIC_REELS`          | on (1/day, needs Blob token) | unset                      | `off`/`0` ⇒ no kinetic reels; `n` ⇒ 0–2 per day.                                               |
 | `SOCIAL_CARD_DESIGN`            | ink                          | unset                      | Card image design (§16). `legacy` ⇒ every card URL renders the old gradient card (rollback).   |
 | `SOCIAL_IG_STORIES`             | on                           | unset                      | Instagram Stories (§17). `off`/`false`/`0` ⇒ no story is posted (kill switch).                 |
-| `SOCIAL_IG_STORIES_PER_DAY`     | 2 (+1 evening on some days)  | unset                      | Stories per ET day, 0–3 (§17). `1` = morning only, `3` = morning + new post + evening daily.   |
+| `SOCIAL_IG_STORIES_PER_DAY`     | 2 (+1 evening, see §17)      | unset                      | Stories per ET day, 0–3 (§17). `2` = 3 a day Dec 26 – Feb 3 (countdown), else 2–3 (tarot).     |
 | `BLOB_READ_WRITE_TOKEN`         | —                            | set                        | Needed to store rendered reels. Without it no reel is rendered.                                |
 | `ANTHROPIC_API_KEY`             | —                            | set                        | Without it every social Claude call is skipped (mode off).                                     |
 | `SOCIAL_AGENT`                  | on                           | unset                      | Admin chat agent at `/admin/agent`. `off` ⇒ chat disabled; pause/direction buttons work.       |
@@ -856,20 +856,23 @@ not affected either way.
 
 ### Frames and times (the existing publish cron runs; no new cron entry)
 
-| Frame              | Runs at (UTC) | ≈ ET (winter) | Picture and text                                                                                                                                                                                                                                                                                                                     |
-| ------------------ | ------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Morning day pillar | 13:05 – 17:05 | 8 am – noon   | The 60-day ring ("Day N of 60"), the day-pillar seal, "Today is a Wood Ox day", the day's saju hook (else the calendar hook, else "A day for …") and a "Good for" list from the engine's element timing table (the holiday table on holidays). No "go easy" list.                                                                    |
-| New on the feed    | 19:05 – 23:05 | 2 pm – 6 pm   | The day's Instagram post that actually went out: the carousel first (it waits for it until the last run), else the reel or the single card. Its cover-slide heading and body (or hook), its art and paper.                                                                                                                           |
-| Evening tarot      | 01:05 – 03:05 | 8 pm – 10 pm  | Every other day (even Julian day). The day's tarot draft: the card face, card name and hook, on night paper. Skipped (`tarot_card_on_feed`) when that card already went out on the day's Instagram feed (reel, carousel or single card), so no card is shown twice.                                                                  |
-| Ipchun countdown   | 23:05 – 01:05 | 6 pm – 8 pm   | Every day Dec 26 – Feb 3 (§18), in place of the evening tarot. "Days until your Korean new year: N", one fixed line ("In saju, 2027 starts at Ipchun, not on Jan 1.") and the engine's Ipchun minute as two labeled lists, Eastern time and Pacific time. On Feb 3 itself: "Your Korean new year starts tonight". Never after Feb 3. |
+| Frame              | Runs at (UTC) | ≈ ET (winter) | Picture and text                                                                                                                                                                                                                                                                                                                                        |
+| ------------------ | ------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Morning day pillar | 13:05 – 17:05 | 8 am – noon   | The 60-day ring ("Day N of 60"), the day-pillar seal, "Today is a Wood Ox day", the day's saju hook (else the calendar hook, else "A day for …") and a "Good for" list from the engine's element timing table (the holiday table on holidays). No "go easy" list.                                                                                       |
+| New on the feed    | 19:05 – 23:05 | 2 pm – 6 pm   | The day's Instagram post that actually went out: the carousel first (it waits for it until the last run), else the reel or the single card. Its cover-slide heading and body (or hook), its art and paper.                                                                                                                                              |
+| Evening tarot      | 01:05 – 03:05 | 8 pm – 10 pm  | Every other day (even Julian day). The day's tarot draft: the card face, card name and hook, on night paper. Skipped (`tarot_card_on_feed`) when that card already went out on the day's Instagram feed (reel, carousel or single card), so no card is shown twice.                                                                                     |
+| Ipchun countdown   | 23:05 – 01:05 | 6 pm – 8 pm   | Every day Dec 26 – Feb 3 (§18), in place of the evening tarot. "Days until your Korean new year: N", one fixed line ("In Korean astrology (Saju), 2027 starts at Ipchun, not on Jan 1.") and the engine's Ipchun minute as two labeled lists, Eastern time and Pacific time. On Feb 3 itself: "Your Korean new year starts tonight". Never after Feb 3. |
 
 - `SOCIAL_IG_STORIES_PER_DAY` (default 2): 1 = morning only; 2 = morning + new post, plus one
   evening frame (the countdown every day Dec 26 – Feb 3, else tarot on tarot days); 3 = morning +
   new post + an evening frame every day. There is only one evening frame, so tarot Stories pause
-  while the countdown runs. Never more than 3.
+  while the countdown runs. Never more than 3. With the owner's 2, the countdown window is 3
+  Stories every day for 40 days (before S1 about every other day had 3): the top of the 2–3 range.
+  There is no separate countdown switch; `SOCIAL_SERIES=off` stops it together with the series slot.
 - When the day's Instagram post is a 12-animal week series post (`week12`), the "new on the feed"
   frame carries the kicker **THIS WEEK** (ko pair 이번 주), and on Mondays it shows the all-animal
-  list first when that went out on the feed.
+  list first when that went out on the feed. Outside the 2027 window week12 runs every day, so the
+  kicker shows on every week12 day there, not only on Mondays.
 - A frame posts on the first run in its window. If that run misses or fails, the next run in the
   window tries again (at most 2 attempts a frame per day). The windows overlap only at 23 UTC (the
   new-post frame's last run and the countdown's first), and a run posts at most 2 stories
@@ -922,7 +925,18 @@ together. `SOCIAL_CARD_DESIGN=legacy` still works for every frame.
    and keeps the one self-link reply (`/2027`); the list comes second. The list counts toward the
    day-pillar family cap (saju, calendar, zodiac: at most 2 a day before the other categories): if
    two family posts are already out, the list waits behind the non-family posts like any third
-   family post. The repeat guard applies as usual. Cost (spend simulation, central case): about
+   family post. The repeat guard applies as usual. If the y2027 draft is missing that Monday
+   (failed or rejected), the list is the first Threads post and its self-link reply goes to
+   `/fortune` (`wk_all`), as the list's own link always does.
+   **Instagram on those Mondays is fixed, not decided by judge scores:** the list gets the day's
+   carousel (plan §7, "Mon: 12-animal best-day carousel"; `igSeriesRank` in `series.ts`, used by
+   `selectVisualTargets` in `visuals.ts`), neither series draft becomes the reel, and the y2027
+   post goes out as the day's single ink card, ahead of the other single cards
+   (`pickNextPlatformDraft` ranks series drafts first among Instagram singles). So y2027 stays on
+   Instagram every window day, the Monday feed is reel + list carousel + y2027 card, and the
+   Monday "new on the feed" Story is the list with the THIS WEEK kicker. If the list's carousel
+   copy is vetoed, y2027 takes the carousel and the list the single card (the Story still shows
+   the list). Outside the window there is one series draft a day and nothing changes. Cost (spend simulation, central case): about
    $0.29 per window Monday, +$1.76 for the whole window Dec 21 – Feb 7 and +$1.17 in January (4 of
    the 6 Mondays), the largest month; central months stay at $139–145, under the $170 lean line
    and the $200 cap.
@@ -935,9 +949,15 @@ together. `SOCIAL_CARD_DESIGN=legacy` still works for every frame.
    labeled lists: "Eastern time: Wed Feb 3 | 8:46 PM" and "Pacific time: Wed Feb 3 | 5:46 PM". On
    Feb 3 it says "Ipchun is tonight / Your Korean new year starts tonight"; its last run (01:05 UTC)
    is before the Ipchun minute (01:46 UTC), so "tonight" is true on both coasts. After Feb 3 the
-   frame is never planned. Every text goes through the image-text checks (`textProblem`) and the
-   ink route's drawn-text choke point; no hook text, no link, no "you will", no money or health
-   words. The legacy design draws the headline and the two time lines.
+   frame is never planned. The fixed body line explains the term once: "In Korean astrology
+   (Saju), 2027 starts at Ipchun, not on Jan 1." Every text goes through the image-text checks
+   (`textProblem`) and the ink route's drawn-text choke point; no hook text, no link, no "you
+   will", no money or health words. The call to action is "Your 2027 — link in bio" while the
+   free 2027 preview is open, and "Free reading — link in bio" when `YEAR_REPORT_2027` is off
+   (`/2027` is then a 404; the same switch moves the y2027 self-links to `/fortune`). The owner
+   moves the bio to `/2027` by hand on Dec 26 (plan §7). The legacy design draws the headline
+   and the two time lines; it parses the `li` lines from the URL and draws only lines that pass
+   the same drawn-text rules (`drawnTextHits`).
 4. **Retired calendar angles.** "a day to sign?" (`k1`) and "spend or save today?" (`k4`) are
    retired: no draft is written with them, the daily rotation now turns over the 10 active angles
    (`activeCalendarAngleIndex`, shifted once per 10 days so an angle does not stay tied to one day

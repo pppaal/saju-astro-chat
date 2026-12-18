@@ -42,7 +42,7 @@ import type { Animal } from './cardDesign/ink/art/zodiac'
 import { BRANCH_TABLE, STEM_TABLE, artKeyString } from './cardDesign/ink/params'
 import type { Element } from './cardDesign/ink/tokens'
 import { allAnimalsPost, inkParamsOf, socialStoryImageUrl, tarotArtKey } from './cardImageUrl'
-import { ipchunCountdownDays, ipchunZoneTimes } from './series'
+import { ipchunCountdownDays, ipchunZoneTimes, isAllAnimalListDraft } from './series'
 import { getDrafts } from './draftStore'
 import { ELEMENT_TIMING_EN, ELEMENT_TIMING_HOLIDAY_EN } from './elementTiming'
 import { socialDayClock, socialDayKey } from './dayKey'
@@ -198,17 +198,18 @@ export const WEEK_STORY_KICKER = { ko: '이번 주', en: 'THIS WEEK' } as const
 
 /**
  * 입춘 카운트다운 스토리 문구 — ko/en 짝(이미지는 EN). N 은 엔진 입춘 ET 날짜까지 남은 날 수, 시각은 엔진
- * 입춘 순간을 ET·PT 로 바꾼 분. 운세·결과를 말하지 않는다(날짜 사실만).
+ * 입춘 순간을 ET·PT 로 바꾼 분. 운세·결과를 말하지 않는다(날짜 사실만). EN 본문은 'Saju' 를 한 번
+ * "Korean astrology (Saju)" 로 풀어 쓴다(성장 계획의 공개 문구 · y2027 디테일 줄과 같은 말 — KO 는 사주 그대로).
  */
 export const COUNTDOWN_STORY_COPY = {
-  kicker: { ko: '입춘, 사주의 새해', en: 'Ipchun, the saju new year' },
+  kicker: { ko: '입춘, 사주의 새해', en: 'Ipchun, the Saju new year' },
   headline: {
     ko: (n: number) => `한국식 새해까지: ${n}일`,
     en: (n: number) => `Days until your Korean new year: ${n}`,
   },
   body: {
     ko: '사주에서 2027년은 1월 1일이 아니라 입춘에 시작한다.',
-    en: 'In saju, 2027 starts at Ipchun, not on Jan 1.',
+    en: 'In Korean astrology (Saju), 2027 starts at Ipchun, not on Jan 1.',
   },
   tonightKicker: { ko: '입춘은 오늘 밤', en: 'Ipchun is tonight' },
   tonightHeadline: {
@@ -217,7 +218,7 @@ export const COUNTDOWN_STORY_COPY = {
   },
   tonightBody: {
     ko: '사주의 해가 아래 시각에 2027년으로 바뀐다.',
-    en: 'The saju year turns to 2027 at the minute below.',
+    en: 'The Saju year turns to 2027 at the minute below.',
   },
   eastern: { ko: '동부 시간', en: 'Eastern time' },
   pacific: { ko: '서부 시간', en: 'Pacific time' },
@@ -386,8 +387,7 @@ function newPostFrame(input: StoryBuildInput): StoryBuild {
     return Number.isFinite(t) ? t : 0
   }
   // 월요일 12띠 목록(week12 'all') — "THIS WEEK" 스토리가 그 글을 먼저 알린다(나갔으면 미디어 종류와 무관).
-  const weekListRank = (d: SocialPostDraft) =>
-    d.series === 'week12' && (d.seriesSlug ?? 'all') === 'all' ? 0 : 1
+  const weekListRank = (d: SocialPostDraft) => (isAllAnimalListDraft(d) ? 0 : 1)
   const ordered = [...published].sort(
     (a, b) => weekListRank(a) - weekListRank(b) || kindRank(a) - kindRank(b) || atMs(b) - atMs(a)
   )

@@ -28,6 +28,7 @@ import { getClientIp } from '@/lib/request-ip'
 import { logger } from '@/lib/logger'
 import { inkFonts } from '@/lib/social/cardDesign/ink/fonts'
 import { cardDesign, parseLists } from '@/lib/social/cardDesign/ink/params'
+import { drawnTextHits } from '@/lib/social/cardDesign/ink/drawnCopy'
 import { inkCardFromQuery, logInkFallback } from '@/lib/social/cardDesign/ink/request'
 
 export const runtime = 'nodejs'
@@ -238,10 +239,14 @@ function renderLegacyTall(url: URL): Promise<Response> {
   u.searchParams.set('t', url.searchParams.get('h') || url.searchParams.get('t') || '')
   u.searchParams.set('fmt', 'jpg')
   // 입춘 카운트다운 스토리는 시각(ET·PT, 라벨 붙임)이 내용이다 — 레거시에서도 가운데 문구 아래 작은 줄로.
-  // 목록은 ink 와 같은 파서(라벨 ≤ 16자·항목 ≤ 24자·최대 2묶음)로 거른다. 다른 스토리·비트는 그대로.
+  // 목록은 ink 와 같은 파서(라벨 ≤ 16자·항목 ≤ 24자·최대 2묶음)로 거르고, 공개 쿼리(k=countdown&li=…)로
+  // 들어오므로 ink 와 같은 그림 문구 규칙(drawnTextHits — 금지 목록 + copySafetyHits, 공휴일 규칙까지)에
+  // 걸리는 줄은 그리지 않는다. 다른 스토리·비트는 그대로.
   const sub =
     url.searchParams.get('k') === 'countdown'
-      ? parseLists(url.searchParams.get('li')).map((l) => `${l.label}: ${l.items.join(', ')}`)
+      ? parseLists(url.searchParams.get('li'))
+          .map((l) => `${l.label}: ${l.items.join(', ')}`)
+          .filter((line) => drawnTextHits(line).length === 0)
       : []
   return renderBeat(u, sub)
 }
@@ -699,7 +704,10 @@ async function renderSlide(url: URL): Promise<Response> {
 }
 
 /** s=beat — 키네틱 릴스 프레임(1080×1920 PNG). 큰 가운데 문구, 릴스 UI 안전 여백. */
-/** sub = 가운데 문구 아래 작은 줄(레거시 카운트다운 스토리만 — renderLegacyTall). 공개 쿼리로는 못 넣는다. */
+/**
+ * sub = 가운데 문구 아래 작은 줄(레거시 카운트다운 스토리만 — renderLegacyTall 이 li 를 파싱해 그림 문구
+ * 규칙을 지난 줄만 넘긴다). s=beat 요청 자체로는 sub 를 넣을 수 없다.
+ */
 async function renderBeat(url: URL, sub: readonly string[] = []): Promise<Response> {
   const look = variantLook(url)
   const text = clampWords(url.searchParams.get('t') || '', 60)

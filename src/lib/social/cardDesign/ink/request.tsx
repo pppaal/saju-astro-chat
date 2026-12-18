@@ -23,6 +23,7 @@ import { drawnLine } from '@/lib/social/drawnText'
 import { oneAnimalTexts } from '@/lib/social/publicTextRules'
 import { SOCIAL_CATEGORIES, type SocialCategory } from '@/lib/social/types'
 import { SIZE, type Element } from './tokens'
+import { isYearReportEnabled } from '@/lib/destiny/yearReport/config'
 import { drawnCopy, unsafeDrawnCopy } from './drawnCopy'
 import {
   Beat,
@@ -231,6 +232,22 @@ export const STORY_COUNTDOWN_CTA = {
   ko: '나의 2027 — 프로필 링크',
   en: 'Your 2027 — link in bio',
 } as const
+/**
+ * The countdown's call to action while the free 2027 preview is closed (YEAR_REPORT_2027 off: /2027 is a
+ * 404 and the bio does not point there) — the free reading, like the y2027 posts' own links then
+ * (series.y2027PreviewLinkOn, same switch).
+ */
+export const STORY_COUNTDOWN_CTA_NO_2027 = {
+  ko: '무료 운세 — 프로필 링크',
+  en: 'Free reading — link in bio',
+} as const
+
+/** The countdown CTA for the current /2027 switch. */
+export function storyCountdownCta(
+  env: Record<string, string | undefined> = process.env
+): (typeof STORY_COUNTDOWN_CTA)['en'] | (typeof STORY_COUNTDOWN_CTA_NO_2027)['en'] {
+  return isYearReportEnabled(env) ? STORY_COUNTDOWN_CTA.en : STORY_COUNTDOWN_CTA_NO_2027.en
+}
 
 /** spec field -> the plan's fit key */
 function keyFit(field: string): string {
@@ -436,7 +453,7 @@ function buildInk(q: URLSearchParams, copy: InkCopy): InkCard {
       cta: newpost
         ? 'See it on our profile'
         : countdown
-          ? STORY_COUNTDOWN_CTA.en
+          ? storyCountdownCta()
           : art.kind === 'tarot'
             ? 'Pull a card — link in bio'
             : 'Your day — link in bio',

@@ -982,6 +982,25 @@ export function seriesForDay(date: string): SocialSeries[] {
 }
 
 /**
+ * 12띠 한눈에 목록 초안인가 — week12 'all' (월요일 글). seriesSlug 가 없는 week12 초안도 목록으로 본다
+ * (stories.ts "THIS WEEK" 스토리와 같은 규칙).
+ */
+export function isAllAnimalListDraft(d: { series?: SocialSeries; seriesSlug?: string }): boolean {
+  return d.series === 'week12' && (d.seriesSlug ?? 'all') === 'all'
+}
+
+/**
+ * IG 피드에서 시리즈 초안의 자리 — 0 = 12띠 목록(월요일 캐러셀, 성장 계획 §7), 1 = 다른 시리즈(y2027 ·
+ * 띠별 week12), 2 = 시리즈 아님. y2027 창 월요일엔 시리즈 초안이 둘이라(extraSeriesFor) judge 점수와
+ * 무관하게 목록이 캐러셀(visuals.selectVisualTargets), y2027 은 단일 카드 자리(schedule.pickNextPlatformDraft
+ * 의 IG 단일 순서)를 받는다 — 그날 "THIS WEEK" 스토리가 목록을 알린다.
+ */
+export function igSeriesRank(d: { series?: SocialSeries; seriesSlug?: string }): 0 | 1 | 2 {
+  if (!d.series) return 2
+  return isAllAnimalListDraft(d) ? 0 : 1
+}
+
+/**
  * 그 날 그 시리즈 슬롯의 소재 (그 날 열리지 않는 시리즈면 null). 원래 시리즈는 seriesTopic 그대로,
  * y2027 창 월요일의 week12 슬롯은 12띠 한눈에 목록.
  */

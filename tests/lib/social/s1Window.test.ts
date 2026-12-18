@@ -7,6 +7,8 @@
 //   · 입춘 카운트다운 스토리는 12/26 ~ 2/3 매일 한 장(2/3 은 "Tonight", 입춘 순간 전), 2/3 뒤엔 없다.
 //     하루 스토리는 언제나 상한(3) 이하.
 //   · 주간 스토리는 "THIS WEEK" 머리말.
+//   · y2027 창 월요일 IG — judge 점수와 무관하게 12띠 목록이 캐러셀, y2027 은 단일 카드, 그날 새 글 스토리는
+//     목록("THIS WEEK"). y2027 초안이 없는 월요일엔 목록이 첫 Threads 글(셀프 링크 /fortune).
 //   · 은퇴한 캘린더 각도(k1 계약 · k4 돈)는 어느 날에도, 배포 전에 저장된 계획으로도 나오지 않는다.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
@@ -65,6 +67,7 @@ import { dailySlots, subjectFor } from '@/lib/social/generateDrafts'
 import {
   IG_STORIES_HARD_CAP,
   IG_STORY_SLOT_HOURS_UTC,
+  PLATFORM_SLOT_HOURS_UTC,
   PUBLISH_SLOT_HOURS_UTC,
   pickNextPlatformDraft,
   platformDailyLimit,
@@ -97,6 +100,12 @@ import {
 import { DAY_PILLAR_FAMILY } from '@/lib/social/repeatGuard'
 import { draftCategory } from '@/lib/social/types'
 import { textProblem } from '@/lib/social/visualText'
+import { planDayTones, selectVisualTargets } from '@/lib/social/visuals'
+import {
+  STORY_COUNTDOWN_CTA,
+  STORY_COUNTDOWN_CTA_NO_2027,
+  inkCardFromQuery,
+} from '@/lib/social/cardDesign/ink/request'
 import { computeDayPillarIndices } from '@/lib/saju/dayPillar'
 
 const FIRST = '2026-12-18'
@@ -533,6 +542,43 @@ describe('Stories over the window — countdown Dec 26 - Feb 3, never over the c
     expect(none).toEqual({ kind: 'none', code: 'outside_countdown' })
   })
 
+  it('countdown copy explains Saju once ("Korean astrology (Saju)") and capitalises it', () => {
+    const b = buildStoryFrame('countdown', {
+      date: '2026-12-26',
+      drafts: [],
+      markers: new Map(),
+      last: true,
+    })
+    expect(b.kind === 'ready' && b.texts.slice(0, 3)).toEqual([
+      'Ipchun, the Saju new year',
+      'Days until your Korean new year: 39',
+      'In Korean astrology (Saju), 2027 starts at Ipchun, not on Jan 1.',
+    ])
+    expect(COUNTDOWN_STORY_COPY.tonightBody.en).toBe(
+      'The Saju year turns to 2027 at the minute below.'
+    )
+  })
+
+  it('countdown CTA follows the /2027 preview switch (YEAR_REPORT_2027), like the y2027 links', () => {
+    const b = buildStoryFrame('countdown', {
+      date: '2027-01-20',
+      drafts: [],
+      markers: new Map(),
+      last: true,
+    })
+    expect(b.kind).toBe('ready')
+    if (b.kind !== 'ready') return
+    const q = new URL(`https://x${b.url}`).searchParams
+    const card = () => {
+      const c = inkCardFromQuery(q)
+      return { copy: c.copy, cta: (c.element.props as { spec: { cta?: string } }).spec.cta }
+    }
+    expect(card()).toEqual({ copy: 'sent', cta: STORY_COUNTDOWN_CTA.en })
+    process.env.YEAR_REPORT_2027 = 'off'
+    expect(card()).toEqual({ copy: 'sent', cta: STORY_COUNTDOWN_CTA_NO_2027.en })
+    expect(STORY_COUNTDOWN_CTA_NO_2027.en).toBe('Free reading — link in bio')
+  })
+
   it('Monday "THIS WEEK" story: the list post is picked first and gets the THIS WEEK kicker', () => {
     expect(WEEK_STORY_KICKER).toEqual({ ko: '이번 주', en: 'THIS WEEK' })
     const date = '2027-01-04'
@@ -564,6 +610,200 @@ describe('Stories over the window — countdown Dec 26 - Feb 3, never over the c
     expect(new URL(`https://x${b.url}`).searchParams.get('t')).toBe('THIS WEEK')
     expect(b.texts[0]).toBe('THIS WEEK')
     expect(textProblem('THIS WEEK')).toBeNull()
+  })
+})
+
+/* ===================== 3b. IG 창 월요일 — 목록 캐러셀 · y2027 단일 · THIS WEEK ===================== */
+
+// 서로 겹치는 낱말이 없는 후크 — 반복 방지는 켜 둔 채(같은 날 IG 글끼리도 본다).
+const IG_HOOKS = [
+  'Lanterns flicker over quiet copper kettles',
+  'Velvet curtains hide a patient owl',
+  'Riverbank stones warm slowly',
+  'Orchard ladders lean against autumn walls',
+  'Telescopes squint toward distant harbors',
+  'Compass needles wobble near magnets',
+  'Duets need two different tempos',
+  'Bridges carry traffic both directions',
+  'Almanac margins collect pencil notes',
+  'Ledger columns balance neatly',
+  'Meadow grass bends under morning dew',
+  'Summit trails reward careful boots',
+  'Rat-year people meet a pivot year',
+  'Twelve animals, each with its kindest weekday',
+]
+
+/** 그날의 실제 슬롯(dailySlots · subjectFor · seriesTopicFor)으로 만든 초안 — judge.instagram 은 인자로. */
+function igDay(date: string, scores: { y2027: number; list: number; other: number }) {
+  return dailySlots(date).map((slot, i) => {
+    const topic = slot.series ? seriesTopicFor(date, slot.series) : null
+    const subject = topic ? topic.subject : subjectFor(slot.category, date)
+    const ig =
+      topic?.series === 'y2027' ? scores.y2027 : topic?.slug === 'all' ? scores.list : scores.other
+    return mk(date, slot.key, slot.category, slot.angle, IG_HOOKS[i % IG_HOOKS.length], {
+      cardName: subject.nameEn,
+      judge: { threads: 5, instagram: ig, candidates: 3 },
+      ...(topic ? { series: topic.series, seriesSlug: topic.slug } : {}),
+    })
+  })
+}
+
+/** 비주얼 대상 선정 → 슬라이드·영상 붙이기 → IG 하루 한도까지 실제 고르기(pickNextPlatformDraft). */
+async function runIgDay(date: string, drafts: SocialPostDraft[]) {
+  const targets = selectVisualTargets(drafts, { carousels: 1, reels: 1 })
+  h.byDate[date] = drafts.map((d) =>
+    targets.carouselIds.includes(d.id)
+      ? {
+          ...d,
+          slideImageUrls: ['https://x/1.jpg', 'https://x/2.jpg', 'https://x/3.jpg'],
+          slides: [
+            { kind: 'cover', heading: 'One easy day for each animal', body: 'Find your animal.' },
+            { kind: 'detail', heading: 'Rat, Ox, Tiger', body: 'Best days this week.' },
+            { kind: 'cta', heading: 'More on our profile' },
+          ],
+        }
+      : targets.reelIds.includes(d.id)
+        ? { ...d, videoUrl: 'https://x/reel.mp4' }
+        : d
+  ) as SocialPostDraft[]
+  const tones = planDayTones({
+    drafts: h.byDate[date] as SocialPostDraft[],
+    history: [],
+    reelIds: new Set(targets.reelIds),
+    carouselIds: new Set(targets.carouselIds),
+  })
+  const published: Array<{ id: string; kind: string }> = []
+  for (const hour of PLATFORM_SLOT_HOURS_UTC.instagram) {
+    const now = new Date(`${date}T${String(hour).padStart(2, '0')}:05:00Z`)
+    const d = await pickNextPlatformDraft(date, ['en'], 'instagram', now)
+    if (!d) break
+    const kind = d.videoUrl ? 'reel' : (d.slideImageUrls?.length ?? 0) >= 2 ? 'carousel' : 'image'
+    published.push({ id: d.id, kind })
+    h.byDate[date] = (h.byDate[date] as SocialPostDraft[]).map((x) =>
+      x.id === d.id
+        ? {
+            ...x,
+            variants: x.variants.map((v) =>
+              v.platform === 'instagram'
+                ? {
+                    ...v,
+                    externalId: `ig-${x.id}`,
+                    publishedAt: now.toISOString(),
+                    mediaKind: kind,
+                  }
+                : v
+            ),
+          }
+        : x
+    )
+  }
+  return { targets, tones, published }
+}
+
+const LIST_KEY = 'zodiac:A:s-week12'
+const Y27_KEY = 'zodiac:A:s-y2027'
+
+describe('Instagram on window Mondays — the list gets the carousel whatever the judge says', () => {
+  it('every window Monday, y2027 judged higher: list carousel, y2027 single card, THIS WEEK story', async () => {
+    const mondays = windowDates().filter((d) => extraSeriesFor(d))
+    expect(mondays).toHaveLength(6)
+    for (const date of mondays) {
+      h.byDate = {}
+      const { targets, tones, published } = await runIgDay(
+        date,
+        igDay(date, { y2027: 10, list: 1, other: 6 })
+      )
+      // 캐러셀은 목록(점수 1 < y2027 10), 시리즈 초안은 릴스가 아니다.
+      expect(targets.carouselIds).toEqual([LIST_KEY])
+      expect(targets.reelIds).toHaveLength(1)
+      expect(targets.reelIds).not.toContain(Y27_KEY)
+      // IG 하루 3건: 릴스 · 목록 캐러셀 · y2027 단일 카드(다른 단일보다 먼저).
+      expect(published).toHaveLength(3)
+      expect(published).toContainEqual({ id: LIST_KEY, kind: 'carousel' })
+      expect(published).toContainEqual({ id: Y27_KEY, kind: 'image' })
+      expect(published.map((p) => p.kind).sort()).toEqual(['carousel', 'image', 'reel'])
+      // 종이 계획도 발행 순서대로 y2027 을 단일 맨 앞으로 본다.
+      expect(tones.has(Y27_KEY)).toBe(true)
+      // 그날 "New on the feed" 스토리 = 목록, 머리말 THIS WEEK.
+      const b = buildStoryFrame('newpost', {
+        date,
+        drafts: h.byDate[date] as SocialPostDraft[],
+        markers: new Map(),
+        last: true,
+      })
+      expect(b.kind).toBe('ready')
+      if (b.kind !== 'ready') continue
+      expect(b.source).toBe(LIST_KEY)
+      expect(b.texts[0]).toBe(WEEK_STORY_KICKER.en)
+      expect(new URL(`https://x${b.url}`).searchParams.get('t')).toBe('THIS WEEK')
+    }
+  })
+
+  it('the same outcome when the list is judged higher, and for any y2027 score', async () => {
+    const date = '2026-12-28'
+    for (const scores of [
+      { y2027: 0, list: 10, other: 6 },
+      { y2027: 7, list: 7, other: 9 },
+      { y2027: 9, list: 0, other: 10 },
+    ]) {
+      h.byDate = {}
+      const { targets, published } = await runIgDay(date, igDay(date, scores))
+      expect(targets.carouselIds).toEqual([LIST_KEY])
+      expect(targets.reelIds).not.toContain(Y27_KEY)
+      expect(published).toContainEqual({ id: LIST_KEY, kind: 'carousel' })
+      expect(published).toContainEqual({ id: Y27_KEY, kind: 'image' })
+    }
+  })
+
+  it('a list the carousel check vetoed: y2027 takes the carousel, the list the single card', async () => {
+    const date = '2027-01-04'
+    h.byDate = {}
+    const drafts = igDay(date, { y2027: 3, list: 9, other: 6 }).map((d) =>
+      d.id === LIST_KEY ? { ...d, visualVetoed: { carousel: true } } : d
+    ) as SocialPostDraft[]
+    const { targets, published } = await runIgDay(date, drafts)
+    expect(targets.carouselIds).toEqual([Y27_KEY])
+    expect(targets.reelIds).not.toContain(LIST_KEY)
+    expect(published).toContainEqual({ id: Y27_KEY, kind: 'carousel' })
+    expect(published).toContainEqual({ id: LIST_KEY, kind: 'image' })
+    // 목록이 나갔으니 스토리는 여전히 THIS WEEK.
+    const b = buildStoryFrame('newpost', {
+      date,
+      drafts: h.byDate[date] as SocialPostDraft[],
+      markers: new Map(),
+      last: true,
+    })
+    expect(b.kind === 'ready' && b.source).toBe(LIST_KEY)
+  })
+
+  it('outside the window (one series draft a day) nothing changes: the series post is the carousel', () => {
+    for (const date of ['2026-12-21', '2026-12-29', '2027-02-08']) {
+      const drafts = igDay(date, { y2027: 0, list: 0, other: 10 })
+      const series = drafts.filter((d) => d.series)
+      expect(series).toHaveLength(1)
+      const t = selectVisualTargets(drafts, { carousels: 1, reels: 1 })
+      expect(t.carouselIds).toEqual([series[0].id])
+      expect(t.reelIds).toHaveLength(1)
+    }
+  })
+})
+
+describe('degraded window Monday — no y2027 draft (failed or rejected)', () => {
+  it('the list becomes the first Threads post and its self-link goes to /fortune (wk_all)', async () => {
+    const date = '2027-01-18'
+    h.byDate[date] = threadsDay(date).map((d) =>
+      d.id === 'y27' ? { ...d, status: 'rejected' as const } : d
+    )
+    const first = await pickNextPlatformDraft(
+      date,
+      ['en'],
+      'threads',
+      new Date(`${date}T12:05:00Z`)
+    )
+    expect(first?.id).toBe('wk-all')
+    const target = selfLinkTarget(first!)
+    expect(target.path).toBe('/fortune')
+    expect(target.campaign).toBe('wk_all')
   })
 })
 

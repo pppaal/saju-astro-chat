@@ -26,7 +26,7 @@ import {
   type RecentPost,
 } from './repeatGuard'
 import { instagramAdapter } from './publish/instagram'
-import { extraSeriesFor, ipchunCountdownDays, socialSeriesEnabled } from './series'
+import { extraSeriesFor, igSeriesRank, ipchunCountdownDays, socialSeriesEnabled } from './series'
 import { markerMapKey, readPublishMarkers, type PublishMarkerMap } from './publish/marker'
 import {
   SOCIAL_CATEGORIES,
@@ -497,6 +497,8 @@ export async function repeatBlockedIds(
  * Instagram:
  *   1. 릴스(videoUrl)·캐러셀(slideImageUrls) 초안 먼저 — 오늘 덜 나간 종류 먼저
  *      (릴스/캐러셀 교대로 둘 다 쓰이게)
+ *   1. 시리즈 초안 먼저(12띠 목록 → 다른 시리즈, series.igSeriesRank) — y2027 창 월요일엔 목록이 캐러셀이고
+ *      y2027 은 단일 카드라, 단일 자리에서 y2027 이 judge 점수와 무관하게 먼저 나간다
  *   2. judge.instagram 높은 순
  *   3. (동점) 오늘 아직 안 나간 카테고리 먼저
  *   4. 카테고리 로테이션(Threads 와 한 칸 어긋나게 — 같은 날 다른 주제)
@@ -644,6 +646,8 @@ export async function pickNextPlatformDraft(
     if (platform === 'instagram') {
       const byVisual = visualRank(a) - visualRank(b)
       if (byVisual !== 0) return byVisual
+      const bySeries = igSeriesRank(a) - igSeriesRank(b)
+      if (bySeries !== 0) return bySeries
       if (byFocus !== 0) return byFocus
       const byJudge = judgeScore(b) - judgeScore(a)
       if (byJudge !== 0) return byJudge
