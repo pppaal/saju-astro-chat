@@ -44,6 +44,20 @@ export type FunnelEvent =
   | 'calendar.day_open'
   | 'calendar.add_to_calendar'
   | 'calendar.counselor_day'
+  // 성장 계획 #3 — 무료 달력 · 무료 2027 미리보기 단계(이벤트 이름만 — 출생 정보 · 날짜 · 경로 없음).
+  // 모으는 규칙은 위 이벤트와 같다(같은 비콘 · 같은 라우트 · 같은 저장).
+  | 'calendar.form_view' // 처음 온 사람에게 생일 폼이 보임(/calendar BirthGate)
+  | 'calendar.shown' // 내 달력이 그려짐(예시 달 제외, 한 화면에 한 번)
+  | 'calendar.why_open' // 하루 시트의 'Why this day?' 접힘을 엶
+  | 'calendar.share' // 달력 공유(공유 버튼은 다음 팩 — 지금은 등록만)
+  | 'calendar.month_switch' // 다른 달로 넘김
+  | 'year.form_view' // /2027 생일 폼이 열림
+  | 'year.preview_view' // /2027 무료 미리보기가 보임(한 화면에 한 번)
+  | 'year.unlock_click' // 미리보기의 '열기'(구매) 버튼을 누름
+  | 'year.card_saved' // 무료 2027 카드 저장(카드는 다음 팩 — 지금은 등록만)
+  // 두 무료 도구 사이 건너가기 — '/calendar 에서 온 2027 미리보기' 비율을 재려고(링크엔 꼬리표 없음).
+  | 'calendar.year_click' // 내 달력 → 'When does your 2027 start? Free'
+  | 'year.calendar_click' // 2027 미리보기 → "See this month's days, free"
 
 export function trackFunnel(event: FunnelEvent): void {
   try {

@@ -1,0 +1,183 @@
+/* BirthGate 의 '예시 먼저' 화면(sample 을 넘긴 경우, 성장 계획 #4) — 약속 한 줄 · 예시 · 폼 카드.
+   쉬운 달력과 같은 따뜻한 종이 톤(라이트/다크는 OS 설정). 폼 카드는 늘 흰 카드(BirthInfoModal 정책).
+   폼 카드가 떠 있는 동안 쿠키 배너 · 앱 설치 안내는 대화창일 때처럼 비켜 선다(globals.css
+   data-bottom-cards-aside) — 아래 여백의 --bottom-overlay-h 는 그래서 보통 0 이고, 확인 중('Loading…')에
+   잠깐 뜬 안내만 센다. */
+
+.page {
+  color-scheme: light;
+  --gate-bg: #f4f1ea;
+  --gate-ink: #1d1b18;
+  --gate-ink-2: #4a463f;
+  --gate-ink-3: #6b655b;
+  min-height: 100vh;
+  min-height: 100dvh;
+  box-sizing: border-box;
+  background: var(--gate-bg);
+  color: var(--gate-ink);
+  padding: 20px 16px calc(32px + var(--bottom-overlay-h, 0px) + env(safe-area-inset-bottom, 0px));
+  font:
+    400 15px/1.5 Figtree,
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (prefers-color-scheme: dark) {
+  .page {
+    color-scheme: dark;
+    --gate-bg: #121110;
+    --gate-ink: #eeeae3;
+    --gate-ink-2: #c3bdb2;
+    --gate-ink-3: #9a9488;
+  }
+}
+
+/* 브랜드 한 줄(홈 링크) — 쉬운 달력 윗줄(FortuneCalendar .brand · .logo)과 같은 모양. */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 420px;
+  margin: 0 auto 12px;
+  min-height: 32px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--gate-ink);
+  text-decoration: none;
+}
+
+.page > .brand {
+  margin-left: max(0px, calc((100% - 420px) / 2));
+}
+
+.logo {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--gate-ink);
+  color: var(--gate-bg);
+  flex: none;
+}
+
+.logo svg {
+  width: 16px;
+  height: 16px;
+}
+
+.brand:focus-visible {
+  outline: 3px solid var(--gate-ink-3);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.head {
+  max-width: 420px;
+  margin: 0 auto 14px;
+}
+
+.title {
+  margin: 0;
+  font-family: Fraunces, Georgia, 'Times New Roman', serif;
+  font-optical-sizing: auto;
+  font-size: 23px;
+  line-height: 1.22;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--gate-ink);
+  text-wrap: balance;
+}
+
+.sub {
+  margin: 6px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--gate-ink-2);
+}
+
+/* 폰 첫 화면의 할 일 — 예시 달 아래에 있는 폼으로 내려간다(넓은 화면은 폼이 옆이라 숨김). */
+.jump {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35em;
+  box-sizing: border-box;
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: var(--gate-ink);
+  color: var(--gate-bg);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.jump:focus-visible {
+  outline: 3px solid var(--gate-ink-3);
+  outline-offset: 2px;
+}
+
+.layout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.sample,
+.form {
+  width: 100%;
+  max-width: 420px;
+}
+
+.form {
+  scroll-margin-top: 12px;
+}
+
+.loading {
+  margin: 0;
+  padding: 24px 0;
+  text-align: center;
+  font-size: 14px;
+  color: var(--gate-ink-3);
+}
+
+@media (min-width: 900px) {
+  .page {
+    padding-top: 48px;
+  }
+  .head {
+    max-width: 960px;
+    margin-bottom: 24px;
+  }
+  .page > .brand {
+    max-width: 960px;
+    margin-left: max(0px, calc((100% - 960px) / 2));
+  }
+  .title {
+    font-size: 32px;
+    max-width: 680px;
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 420px;
+    align-items: start;
+    gap: 32px;
+    max-width: 960px;
+    margin: 0 auto;
+  }
+  .sample {
+    max-width: none;
+  }
+  .jump {
+    display: none;
+  }
+}

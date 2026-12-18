@@ -84,6 +84,12 @@ export interface DayReadProps {
   onAsk: () => void
   onAddGoogle: (day: PlainDay) => void
   onAddIcs: (day: PlainDay) => void
+  /** 무료 2027 미리보기 링크(성장 계획 #2) — 판매 플래그가 켜졌을 때만 서버가 넘긴다. */
+  yearHref?: string
+  /** 'Why this day?' 접힘이 열림(퍼널 calendar.why_open — 이름만). */
+  onWhyOpen?: () => void
+  /** 2027 미리보기 링크를 누름(퍼널 calendar.year_click — 이름만). */
+  onYearClick?: () => void
 }
 
 export function DayHero({
@@ -328,7 +334,7 @@ export function DayRead(props: DayReadProps) {
           <div className={styles.two}>
             <a
               className={cx(styles.btn, styles.ghost)}
-              href={googleCalendarLink({ iso: day.iso, ...day.note })}
+              href={googleCalendarLink({ iso: day.iso, ...day.note }, L)}
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => props.onAddGoogle(day)}
@@ -347,7 +353,13 @@ export function DayRead(props: DayReadProps) {
         </div>
       )}
 
-      <details className={styles.fold} ref={foldRef}>
+      <details
+        className={styles.fold}
+        ref={foldRef}
+        onToggle={(e) => {
+          if (e.currentTarget.open) props.onWhyOpen?.()
+        }}
+      >
         <summary>
           {ui('whyTitle', L)} <Icon id="right" className={styles.ic} />
         </summary>
@@ -500,6 +512,19 @@ export function DayRead(props: DayReadProps) {
           )}
         </div>
       </details>
+      {props.yearHref && (
+        <p className={styles.small}>
+          <a
+            className={styles.foldLink}
+            href={props.yearHref}
+            data-cross="year"
+            referrerPolicy="origin"
+            onClick={props.onYearClick}
+          >
+            {ui('yearLink', L)}
+          </a>
+        </p>
+      )}
       <p className={styles.promise}>{ui('promise', L)}</p>
     </>
   )

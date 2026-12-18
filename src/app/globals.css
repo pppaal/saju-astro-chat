@@ -1042,6 +1042,18 @@ html:has(
   display: none;
 }
 
+/* ============ ...and while an in-page birth form stands where that dialog stood ============
+   처음 온 /calendar 는 생년월일 대화창 대신 예시 달 옆(폰에선 아래)에 같은 카드를 페이지 안에 둔다
+   (BirthInfoModal inline — data-bottom-cards-aside, 성장 계획 #4). 대화창이 아니어도 대화창일 때처럼
+   하단 카드는 비켜 선다. 안 그러면 첫 방문 쿠키 배너가 폼 아래쪽을 덮었다 — 1440×900 에서 배너
+   y761–880 이 Cancel · 'See my calendar'(y739–793)를, 1366×657 에선 시간 모름 · 성별 설명 · 도시 칸을.
+   배너가 뜨는 때도 대화창 시절과 같다: 폼을 보는 동안은 비켜 있고, 폼을 보내 결과 화면으로 가거나
+   취소 · 'See an example first' 로 예시 달력으로 가면 뜬다. 동의 상태는 그대로다(답한 것도 거절한 것도
+   아님). 숨은 동안 useBottomOverlay 는 높이 0 을 "안내 없음"으로 본다. */
+html:has([data-bottom-cards-aside]:not([hidden], [hidden] *)) [data-bottom-card] {
+  display: none;
+}
+
 /* ============ Landscape Mode Optimizations ============ */
 @media (max-height: 600px) and (orientation: landscape) {
   /* Reduce padding in landscape mode for more content visibility */

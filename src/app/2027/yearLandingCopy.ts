@@ -3,7 +3,10 @@
    - 전체: 구간마다 두 쪽의 이유 · 달마다 표시한 날(한 문장) · 달력에 넣기(Apple/Outlook/Google) ·
      생년월일 없는 공유 카드(page.tsx 의 inside 목록과 같은 항목, 개수는 출생 정보가 있어야 알아서 뺀다).
    - 가격: YEAR_REPORT_PRICE_CREDITS 그대로 표시 — 크레딧은 한 번 사는 팩(구독 없음). 그 옆에 실제 돈 한 줄
-     (packCover — pricing.ts 의 그리드 팩 값, 표시만). */
+     (packCover — pricing.ts 의 그리드 팩 값, 표시만).
+   - 삶의 쪽 이름은 엔진 영역 다섯(areas.ts AREA_TABLE: You · Love & people · Work & money · Home & roots ·
+     Ideas & creative work)에서 돈 · 건강 말을 뺀 것(광고 안전 문구 — 건강 영역은 엔진에 없다). 구간이
+     'you' 에 닿기도 하니 다섯 모두 적는다. */
 
 import { packCoverLine } from './packCover'
 
@@ -33,8 +36,8 @@ export function yearLandingCopy(lang: Lang, year: number, price: number): YearLa
     kicker: ko ? `나의 ${year} 달력` : `Your ${year} calendar`,
     headline: ko ? `나의 ${year}을 한 달력에` : `Your ${year}, on one calendar`,
     what: ko
-      ? '한국 사주와 내 출생 차트가 삶의 같은 쪽(사랑·일·돈·건강)에 닿는 몇 주를, 진짜 달력 위에 쉬운 말로 보여 드려요.'
-      : 'The weeks when Korean saju and your birth chart land on the same part of your life — love, work, money, health — on a real calendar, in plain words.',
+      ? '한국 사주와 내 출생 차트가 삶의 같은 쪽(나·사랑과 사람·일·집·내 생각)에 닿는 몇 주를, 진짜 달력 위에 쉬운 말로 보여 드려요.'
+      : 'The weeks when Korean saju and your birth chart land on the same part of your life — you, love and people, work, home, your ideas — on a real calendar, in plain words.',
     cta: ko ? '무료 미리보기 보기' : 'See my free preview',
     ctaNote: ko
       ? '생년월일·시간·도시만 있으면 돼요. 로그인은 필요 없어요.'

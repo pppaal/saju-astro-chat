@@ -6,6 +6,7 @@ import { ALL_CARD_SLUGS } from '@/lib/tarot/cardPages'
 import { ZODIAC_ANIMALS } from '@/lib/fortune/zodiacDaily'
 import { allPairSlugs } from '@/lib/compatibility/zodiacCompat'
 import { KO_ENABLED } from '@/i18n/localeSwitch'
+import { isYearReportEnabled } from '@/lib/destiny/yearReport/config'
 
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || 'https://destinypal.com'
 
@@ -85,6 +86,26 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: 'weekly',
       priority: 0.8,
     }),
+    // 성장 계획 #2 — 무료 달력(SNS 유입의 첫 착지점)과 그 예시 달(고정 샘플 인물, 로그인·생일 입력
+    // 없음). /calendar 는 ENABLED_SERVICES 의 공개 서비스 목록에 없어서 여기서 직접 싣는다.
+    ...localizedEntries('/calendar', {
+      lastModified: currentDate,
+      changeFrequency: 'weekly',
+      priority: 0.9,
+    }),
+    ...localizedEntries('/calendar/preview', {
+      lastModified: currentDate,
+      changeFrequency: 'weekly',
+      priority: 0.7,
+    }),
+    // 무료 2027 미리보기 랜딩 — 판매 킬 스위치(YEAR_REPORT_2027)가 꺼지면 404 라 싣지 않는다.
+    ...(isYearReportEnabled()
+      ? localizedEntries('/2027', {
+          lastModified: currentDate,
+          changeFrequency: 'weekly',
+          priority: 0.9,
+        })
+      : []),
   ]
 
   const servicePages: MetadataRoute.Sitemap = ENABLED_SERVICES.flatMap((service) =>

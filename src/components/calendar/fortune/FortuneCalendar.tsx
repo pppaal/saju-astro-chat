@@ -43,6 +43,7 @@ import type { StoredBirthInfo } from '@/app/(main)/birthInfoStorage'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 import { firstQuestionsFreeLine } from '@/lib/funnel/counselorSuggestions'
 import { trackFunnel } from '@/lib/metrics/trackFunnel'
+import { currentViewKey, trackFunnelOnce } from '@/lib/metrics/funnelOnce'
 import {
   DAY_BASIS_COOKIE,
   VIEWER_TZ_COOKIE,
@@ -221,6 +222,11 @@ export interface FortuneCalendarProps {
    * date · time · tu · lat · lng · tz · gender; 세션 본명이면 없음). 예시 화면 = 예시 인물.
    */
   fetchParams?: Record<string, string>
+  /**
+   * 무료 2027 미리보기 링크(성장 계획 #2) — 서버 페이지가 판매 플래그(isYearReportEnabled)를 읽어
+   * 켜졌을 때만 '/2027' 을 넘긴다. 없으면 달력 아래 · 하루 시트의 "When does your 2027 start?" 를 그리지 않는다.
+   */
+  yearHref?: string
 }
 
 type MonthStatus = { ym: string; kind: 'loading' | 'failed' | 'range' } | null
@@ -252,6 +258,7 @@ export default function FortuneCalendar({
   model,
   counselorBirth,
   fetchParams,
+  yearHref,
 }: FortuneCalendarProps) {
   const L = model.locale
   const dayBasis = model.dayBasis
@@ -409,6 +416,8 @@ export default function FortuneCalendar({
         setStatus({ ym: target, kind: 'range' })
         return
       }
+      // 다른 달로 넘기려는 순간(받기 전) — 이름만. 예시 달은 세지 않는다.
+      if (target !== (wantedYm.current || ym) && !model.sample) trackFunnel('calendar.month_switch')
       wantedYm.current = target
       const show = (m: PlainMonth) => {
         wantedYm.current = m.ym
@@ -436,7 +445,7 @@ export default function FortuneCalendar({
         }
       )
     },
-    [fetchMonth, model.maxYm, model.minYm, months, todayIso, ym]
+    [fetchMonth, model.maxYm, model.minYm, model.sample, months, todayIso, ym]
   )
   /** 이전 · 다음 — 읽는 중인 달이 있으면 그 달에서 센다(연타가 사라지지 않게 — review L1). */
   const stepMonth = useCallback(
@@ -709,11 +718,23 @@ export default function FortuneCalendar({
     []
   )
 
+  // ── 퍼널: 내 달력이 보임(예시 달 제외) — 시계 바꾸기 · 새로 받기로 다시 그려져도 한 화면에 한 번.
+  useEffect(() => {
+    if (!model.sample) trackFunnelOnce('calendar.shown', currentViewKey())
+  }, [model.sample])
+  const onWhyOpen = useCallback(() => {
+    if (!model.sample) trackFunnel('calendar.why_open')
+  }, [model.sample])
+  // 2027 미리보기로 건너감(예시 달 제외) — 링크엔 꼬리표가 없어 여기서만 센다.
+  const onYearClick = useCallback(() => {
+    if (!model.sample) trackFunnel('calendar.year_click')
+  }, [model.sample])
+
   // ── 캘린더에 넣기 · 묻기 ──────────────────────────────────────────
   const onAddGoogle = useCallback(() => trackFunnel('calendar.add_to_calendar'), [])
   const onAddIcs = useCallback(
     (d: PlainDay) => {
-      downloadIcs(buildIcs([noteOf(d)], todayIso), `destinypal-${d.iso}.ics`)
+      downloadIcs(buildIcs([noteOf(d)], todayIso, L), `destinypal-${d.iso}.ics`)
       trackFunnel('calendar.add_to_calendar')
       showToast(ui('icsSaved', L))
     },
@@ -723,7 +744,7 @@ export default function FortuneCalendar({
     (isos: string[]) => {
       const days = isos.map((iso) => idx.byIso.get(iso)).filter((d): d is PlainDay => !!d)
       if (!days.length) return
-      downloadIcs(buildIcs(days.map(noteOf), todayIso), `destinypal-good-days-${ym}.ics`)
+      downloadIcs(buildIcs(days.map(noteOf), todayIso, L), `destinypal-good-days-${ym}.ics`)
       trackFunnel('calendar.add_to_calendar')
       showToast(say.monthSaved(days.length, L))
     },
@@ -763,6 +784,9 @@ export default function FortuneCalendar({
     onAsk,
     onAddGoogle,
     onAddIcs,
+    onWhyOpen,
+    yearHref,
+    onYearClick,
   }
 
   return (
@@ -896,6 +920,13 @@ export default function FortuneCalendar({
         ) : (
           <p>
             <a href="/destiny">{ui('biggerPicture', L)}</a>
+          </p>
+        )}
+        {yearHref && (
+          <p>
+            <a href={yearHref} data-cross="year" referrerPolicy="origin" onClick={onYearClick}>
+              {ui('yearLink', L)}
+            </a>
           </p>
         )}
       </footer>

@@ -35,6 +35,7 @@ export const FUNNEL_EVENT_CONTEXTS = [
   'compatibility',
   'tarot',
   'tarot_cards',
+  'year_report',
   'generic',
 ] as const
 export type FunnelEventContext = (typeof FUNNEL_EVENT_CONTEXTS)[number]

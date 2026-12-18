@@ -73,6 +73,15 @@ interface BirthInfoFieldsProps {
   classes?: BirthFieldsClassOverrides
   idPrefix?: string
   showCity?: boolean
+  /**
+   * 출생 도시 예시(placeholder) — 생략하면 예전 그대로('e.g. Seoul' / '예: 서울'). 미국 방문자가 오는
+   * 화면(/calendar 첫 폼, 성장 계획 #4)만 미국 도시 예시를 넘긴다.
+   */
+  cityPlaceholder?: string
+  /**
+   * 성별 칸 아래 한 줄 — 왜 묻는지(쉬운 말). 생략하면 아무것도 그리지 않는다(다른 폼은 예전 그대로).
+   */
+  genderNote?: string
 }
 
 const birthFieldClasses: Required<BirthFieldsClasses> = {
@@ -106,6 +115,8 @@ export function BirthInfoFields({
   classes,
   idPrefix = 'birth',
   showCity = true,
+  cityPlaceholder,
+  genderNote,
 }: BirthInfoFieldsProps) {
   const isKo = locale === 'ko'
   const c = { ...birthFieldClasses, ...classes }
@@ -201,11 +212,17 @@ export function BirthInfoFields({
             className={c.input}
             value={gender}
             onChange={(e) => onChange({ gender: e.target.value as BirthGender })}
+            aria-describedby={genderNote ? id('gender-note') : undefined}
           >
             <option value="">{isKo ? '선택' : 'Select'}</option>
             <option value="male">{isKo ? '남성' : 'Male'}</option>
             <option value="female">{isKo ? '여성' : 'Female'}</option>
           </select>
+          {genderNote ? (
+            <p id={id('gender-note')} className={`mt-1 text-[12px] leading-snug ${c.hint}`}>
+              {genderNote}
+            </p>
+          ) : null}
         </div>
       </div>
 
@@ -223,7 +240,7 @@ export function BirthInfoFields({
             onChange={(e) => onCityInput(e.target.value)}
             onFocus={() => suggestions.length > 0 && setOpenSug(true)}
             onBlur={() => setTimeout(() => setOpenSug(false), 150)}
-            placeholder={isKo ? '예: 서울' : 'e.g. Seoul'}
+            placeholder={cityPlaceholder ?? (isKo ? '예: 서울' : 'e.g. Seoul')}
             autoComplete="off"
           />
           {openSug && suggestions.length > 0 && (

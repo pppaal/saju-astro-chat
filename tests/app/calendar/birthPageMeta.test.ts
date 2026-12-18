@@ -38,6 +38,20 @@ describe('calendar/destiny metadata (ui-run-22)', () => {
     expect(hasBirthQuery({ name: ['x'] })).toBe(true)
   })
 
+  it('growth plan #2: the calendar description says take-it-easy days, no "together", no money/health promise', () => {
+    const d = String(birthPageMetadata('calendar', {}, 'en').description ?? '')
+    expect(d).toMatch(/take-it-easy days/)
+    expect(d).not.toMatch(/together|money|health|wealth/i)
+    // ko 짝은 EN-only 스위치로 지금은 나가지 않지만 같이 맞춰 둔다 — 소스에서 확인.
+    const src = readFileSync(
+      path.resolve(process.cwd(), 'src/app/calendar/birthPageMeta.ts'),
+      'utf8'
+    )
+    const ko = src.slice(src.indexOf('calendar: {'), src.indexOf('destiny: {'))
+    expect(ko).toMatch(/쉬어 갈 날/)
+    expect(ko).not.toMatch(/함께|돈|건강/)
+  })
+
   it('both pages export generateMetadata through the helper', () => {
     for (const p of ['src/app/calendar/page.tsx', 'src/app/destiny/page.tsx']) {
       const src = readFileSync(path.resolve(process.cwd(), p), 'utf8')
