@@ -93,7 +93,10 @@ export interface PlainEvidence {
   verdictSub?: 'pullsBigger' | 'liftsBigger' | 'curveHigh' | 'curveLow'
   /** 위 8 의 + 합 · − 합(절댓값) — 카드 막대(고정 척도 26). */
   balance: { lift: number; pull: number }
-  /** 카드 '내 사주에서' — 많아야 둘. 첫 줄은 그날 문장의 사주 사실. */
+  /**
+   * 카드 '내 사주에서' — 많아야 셋(판정이 양쪽을 말하는 날, 빠진 쪽이 셋째 줄로). 첫 줄은 그날
+   * 문장의 사주 사실.
+   */
   saju: PlainReason[]
   /** 카드 '점성에서' — 위 8 안의 가장 높은 점성 항목. 없으면 null. */
   astro: PlainReason | null

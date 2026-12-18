@@ -88,6 +88,7 @@ import {
   shareWords,
   waysWords,
   becauseWords,
+  wordCount,
   type BecausePhrase,
 } from './dayEvidenceWords'
 import { BAL_SCALE, barWidth, tagWords } from './plainWords'
@@ -193,16 +194,22 @@ const VERB: Readonly<Record<Family, { en: string; ko: string }>> = {
   pair: { en: 'pairs with', ko: '짝을 이뤄요' },
   team: { en: 'teams up with', ko: '손을 잡아요' },
 }
-/** 'Why:' 문장 속 꼴 — 'the Ox day pulling against …' · '… 부딪히는 소의 날'. */
+/**
+ * 'Why:' 문장 속 꼴 — 'the Ox day set against …' · '… 부딪히는 소의 날'. 'pulling against … is a
+ * big pull' 처럼 pull 을 두 번 말하지 않게 'set against'.
+ */
 const VERB_ADN: Readonly<Record<Family, { en: string; ko: string }>> = {
-  clash: { en: 'pulling against', ko: '부딪히는' },
+  clash: { en: 'set against', ko: '부딪히는' },
   rub: { en: 'rubbing against', ko: '어긋나는' },
   pair: { en: 'pairing with', ko: '짝을 이루는' },
   team: { en: 'teaming up with', ko: '손을 잡는' },
 }
-/** 짧은 이름 — 'a clash with your birth-day Goat'. */
+/**
+ * 짧은 이름 — 'a standoff with your birth-day Goat'. 첫 화면 문장이라 'clash' 를 쓰지 않는다(카드
+ * 캡션처럼 — 리뷰 M6).
+ */
 const VERB_NOUN: Readonly<Record<Family, string>> = {
-  clash: 'a clash',
+  clash: 'a standoff',
   rub: 'friction',
   pair: 'a pairing',
   team: 'a team-up',
@@ -1346,6 +1353,17 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
       }
       const A = animal(r0.luckChar)
       const B = animal(r0.natalChar)
+      // 짝 · 손잡기인데 내림 — 둘이 모여 만드는 오행이 내 차트가 다루기 어려운 오행이다(카드 줄의
+      // 긴 이름 '… build Fire, which is harder for your chart' 에 이미 있는 말). 'a pairing … is a
+      // pull' 이 앞뒤가 안 맞게 들리지 않게 그 오행을 주어로('the Fire built with your birth-hour
+      // Rabbit'). 역할('which your chart finds hard')까지 넣으면 22 낱말에 들지 않아 이름만.
+      const fe = COOPERATIVE_KINDS.has(r0.kind) ? formedElementOf(r0) : undefined
+      if (G.sign !== 'mixed' && (f === 'pair' || f === 'team') && fe && roleOf(fe) === 'hard') {
+        const F = el(fe)
+        return ko
+          ? P(`내 ${pw.ko} ${josa(B, '과', '와')} 함께 만드는 ${F} 기운`)
+          : P(`the ${F} built with your ${pw.en} ${B}`)
+      }
       if (G.sign === 'mixed')
         return ko
           ? P(`내 ${pw.ko} ${josa(B, '과', '와')} 만나는 ${A}의 날`)
@@ -1424,7 +1442,7 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
       if (/충$/u.test(nm))
         return ko
           ? P(`내 원국과 부딪히는 ${A} 속 숨은 ${E} 기운`)
-          : P(`a hidden ${E} in the ${A} pulling against your chart`, `a hidden ${E} in the ${A}`)
+          : P(`a hidden ${E} in the ${A} set against your chart`, `a hidden ${E} in the ${A}`)
       if (/암합$/u.test(nm))
         return ko
           ? P(`내 원국과 조용히 짝을 이루는 ${A} 속 숨은 ${E} 기운`)
@@ -1475,14 +1493,22 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
             ? P(`내 차트의 바닥에 온 ${B}`, contactShort)
             : P(`${B} on the base of your chart`, contactShort)
         const nm = pointName(target, aspect)
-        if (ko)
-          return P(`${nm}${josaWith(nm)} ${ASPECT_VERB[sym]?.ko ?? '닿는'} ${B}`, contactShort)
+        if (ko) {
+          const full = `${nm}${josaWith(nm)} ${ASPECT_VERB[sym]?.ko ?? '닿는'} ${B}`
+          const mid = `${nm}에 닿는 ${B}`
+          return wordCount(mid) < wordCount(full)
+            ? { ...P(full, contactShort), mid }
+            : P(full, contactShort)
+        }
         const opp = aspect === 'opposition' && !!OPPOSITE_POINT[target]
         const tgt = target === 'Moon' ? nm : nm.replace('your birth ', 'your ')
-        return P(
-          `${B} ${opp ? 'opposite' : (ASPECT_VERB[sym]?.en ?? 'meeting')} ${tgt}`,
-          contactShort
-        )
+        const full = `${B} ${opp ? 'opposite' : (ASPECT_VERB[sym]?.en ?? 'meeting')} ${tgt}`
+        // 가운데 이름 — 각의 말('in harmony with' · 'at odds with')만 빼고 누가 누구에게 닿는지는
+        // 남긴다. 'a Moon contact' 보다 먼저 쓴다(그 짧은 이름은 누구에게 닿는지 말하지 않는다).
+        const mid = `${B} touching ${tgt}`
+        return wordCount(mid) < wordCount(full)
+          ? { ...P(full, contactShort), mid }
+          : P(full, contactShort)
       }
       return P(ko ? '다른 행성 접촉' : 'another planet contact')
     }
@@ -1866,15 +1892,20 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
     return r
   }
   const sajuRows = lines.map((g, i) => reason(g, i === 0 ? 'lead' : 'row'))
-  // 'Why:' 한 문장 — 카드가 이미 고른 줄에서(새 판단 없음). 사주: 카드 사주 줄 가운데 표시 방향
-  // (좋은 날 올림 · 쉬어 가는 날 내림) 쪽이 가장 큰 줄, 같으면 앞 줄. 그 쪽이 아무 줄에도 없거나
-  // 보통 날이면 첫 줄(그날 문장의 사주 사실). 점성: 카드 점성 줄 그대로(없으면 'too little to count').
+  // 'Why:' 한 문장 — 카드가 이미 고른 줄에서(새 판단 없음). 사주: 표시가 있는 날(좋은 날 올림 ·
+  // 쉬어 가는 날 내림)은 먼저 띠 방향이 표시와 같은 줄('Medium lift' · 'Small pull') 가운데 그 쪽이
+  // 가장 큰 줄, 같으면 앞 줄. 섞인 줄('push and pull')은 올림 · 내림이 둘 다 커서 그 쪽 크기만으로
+  // 고르면 같은 방향 줄을 이기고, 문장이 표시를 설명하지 못한다(리뷰: 좋은 날에 'push and pull' +
+  // 'small pull'). 같은 방향 줄이 없을 때만 그 쪽이 가장 큰 줄(섞인 줄 포함), 보통 날이면 첫 줄
+  // (그날 문장의 사주 사실). 점성: 카드 점성 줄 그대로(없으면 'too little to count').
   let top = 0
   if (markDir !== 0) {
     const side = (r: PlainReason) => (markDir > 0 ? r.lift : r.pull)
-    sajuRows.forEach((r, i) => {
-      if (side(r) > side(sajuRows[top])) top = i
-    })
+    const want: ReasonTag['dir'] = markDir > 0 ? 'lift' : 'pull'
+    const same = sajuRows.flatMap((r, i) => (r.tag.dir === want ? [i] : []))
+    const pool = same.length ? same : sajuRows.map((_, i) => i)
+    top = pool[0] ?? 0
+    for (const i of pool) if (side(sajuRows[i]) > side(sajuRows[top])) top = i
   }
   const topG = lines[top]
   const because = {

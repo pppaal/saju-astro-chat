@@ -8,8 +8,9 @@
  *  - EN 화면 말 표(UI)와 카드 막대의 스크린 리더 말(evBalance)도 같은 검사.
  *  - KO 는 같은 날 같은 판정(표시 · 점수 · 최고의 날 · 고른 이유 · 크기)을 낸다 — 말만 다르다.
  *  - 낱말 목록(tests/helpers/plainEnWords)이 소스의 로마자 표를 다 덮는다.
- *  - 하루 한 문장 'Why:'(step 2): 22 낱말 이하(EN · KO), 카드가 이미 고른 사주 줄(표시 방향 쪽이
- *    가장 큰 줄) · 점성 줄만 말하고 그 줄의 크기 · 방향 띠를 그대로 쓴다. 문장의 오행 · 띠 · 행성 ·
+ *  - 하루 한 문장 'Why:'(step 2): 22 낱말 이하(EN · KO), 카드가 이미 고른 사주 줄(표시가 있는
+ *    날은 띠 방향이 표시와 같은 줄 가운데 가장 큰 줄) · 점성 줄만 말하고 그 줄의 크기 · 방향 띠를
+ *    그대로 쓴다. 문장의 오행 · 띠 · 행성 ·
  *    별 이름은 그 줄의 글에 있는 것뿐. 'agree' · 'today' · 'because' 같은 말은 없다.
  *  - 10점 막대의 수(sajuParts)는 몫 문장의 수와 같다(같은 반올림).
  *
@@ -297,14 +298,19 @@ describeRealEphemeris('EN calendar in plain words (4 synthetic births x 12 month
           const ev = d.ev!
           const b = ev.because
           const where = `${id} ${d.iso} :: ${b.text}`
-          // 사주 줄: 카드 사주 줄 가운데 표시 방향 쪽이 가장 큰 줄(같으면 앞), 보통 날은 첫 줄.
+          // 사주 줄: 표시가 있는 날은 띠 방향이 표시와 같은 줄 가운데 그 쪽이 가장 큰 줄(같으면 앞),
+          // 그런 줄이 없으면 카드 사주 줄 가운데 그 쪽이 가장 큰 줄. 보통 날은 첫 줄.
           const dir = d.k === 'best' || d.k === 'good' ? 1 : d.k === 'easy' ? -1 : 0
           let want = 0
-          if (dir !== 0)
-            ev.saju.forEach((r, i) => {
-              const side = (x: typeof r) => (dir > 0 ? x.lift : x.pull)
-              if (side(r) > side(ev.saju[want])) want = i
-            })
+          if (dir !== 0) {
+            const side = (x: (typeof ev.saju)[number]) => (dir > 0 ? x.lift : x.pull)
+            const same = ev.saju.flatMap((r, i) =>
+              r.tag.dir === (dir > 0 ? 'lift' : 'pull') ? [i] : []
+            )
+            const pool = same.length ? same : ev.saju.map((_, i) => i)
+            want = pool[0] ?? 0
+            for (const i of pool) if (side(ev.saju[i]) > side(ev.saju[want])) want = i
+          }
           if (b.saju !== want) bad.push(`pick ${b.saju} != ${want}: ${where}`)
           if (b.astro !== (ev.astro !== null)) bad.push(`astro flag: ${where}`)
           const m = WHY_EN.exec(b.text)
@@ -337,6 +343,44 @@ describeRealEphemeris('EN calendar in plain words (4 synthetic births x 12 month
     expect(bad.slice(0, 10), `${bad.length} bad`).toEqual([])
     // Most days with a counted planet row name it (not just 'the planets').
     expect(named).toBeGreaterThan(1000)
+  })
+
+  it('Why sentence on a marked day names a reason that points the way of the mark when the card has one', () => {
+    // 좋은 날 · 최고의 날은 올림, 쉬어 가는 날은 내림. 카드에 그 방향 줄(사주 줄이나 점성 줄)이
+    // 하나라도 있으면 문장의 두 마디 가운데 하나는 그 방향을 말한다 — 'push and pull' + 'small
+    // pull' 로 좋은 날을 설명하지 않는다(EN · KO 둘 다, 같은 줄을 고른다).
+    const bad: string[] = []
+    let marked = 0
+    let withSame = 0
+    for (const { id } of BIRTHS)
+      for (const locale of LOCALES)
+        for (const ym of MONTHS)
+          for (const d of built.get(`${id}|${locale}|${ym}`)!.days) {
+            const dir = d.k === 'best' || d.k === 'good' ? 'lift' : d.k === 'easy' ? 'pull' : null
+            if (!dir) continue
+            marked++
+            const ev = d.ev!
+            const b = ev.because
+            const cardHas = ev.saju.some((r) => r.tag.dir === dir) || ev.astro?.tag.dir === dir
+            if (!cardHas) continue
+            withSame++
+            const sajuOk = b.saju >= 0 && ev.saju[b.saju].tag.dir === dir
+            const astroOk = b.astro && ev.astro?.tag.dir === dir
+            if (!sajuOk && !astroOk) bad.push(`${id} ${locale} ${d.iso} ${d.k}: ${b.text}`)
+            // A same-direction saju row on the card is always the one the sentence names.
+            if (ev.saju.some((r) => r.tag.dir === dir) && !sajuOk)
+              bad.push(`${id} ${locale} ${d.iso} ${d.k} saju row: ${b.text}`)
+            if (locale === 'en') {
+              // The words say it too: one clause carries the mark's direction.
+              const m = WHY_EN.exec(b.text)
+              const said = [m?.[2], m?.[4], m?.[5]].filter(Boolean).join(' ')
+              if (!new RegExp(`\\b${dir}\\b`).test(said))
+                bad.push(`${id} ${d.iso} ${d.k} words: ${b.text}`)
+            }
+          }
+    expect(marked).toBeGreaterThan(1500)
+    expect(withSame).toBeGreaterThan(1500)
+    expect(bad.slice(0, 10), `${bad.length} bad`).toEqual([])
   })
 
   it('the What set dots use the same share as the sentence, rounded the same way', () => {

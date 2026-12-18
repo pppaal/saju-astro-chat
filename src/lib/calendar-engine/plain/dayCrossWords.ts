@@ -945,7 +945,7 @@ export function renderDayCross(
     )
   if (cross.case === 'both' && cross.area) {
     const a = AREA_WORD[cross.area][locale]
-    // 겹침의 기준율(열흘에 네 번쯤)은 시트가 아니라 접힘의 'Do they agree?' 에만(cal4 plan §3).
+    // 겹침의 기준율(열흘에 네 번쯤)은 시트가 아니라 접힘의 'Where each one lands' 에만(cal4 plan §3).
     why.push(locale === 'ko' ? `둘 다 ${a} 이야기를 꺼내요.` : `Both bring up ${a}.`)
   }
   const o = cross.other

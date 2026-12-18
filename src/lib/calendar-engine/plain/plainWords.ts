@@ -640,10 +640,6 @@ export const say = {
       ? `시계는 '오늘', 날짜, 수월한 시간, 달의 날짜를 바꿔요. 그곳 날짜로 하루를 읽기 때문에 표시도 바뀔 수 있어요. 출생 차트는 늘 태어난 곳(${birthCity}) 기준이에요. 옮기거나 여행하면 날짜와 시각은 새 곳을 따르고, 출생 차트는 그대로예요.`
       : `The clock sets 'today', the dates, the smoother hours and the Moon dates. The marks can change too, because each day is read for that place's date. Your birth chart always uses ${birthCity}, where you were born. If you move or travel, days and hours follow your new place; your birth chart stays the same.`,
   /**
-   * 카드 막대의 읽기(스크린 리더) — 엔진 숫자 없이 막대 길이를 말로. 화면 막대와 같은 폭
-   * (barWidth · BAL_SCALE)에서 길이 띠를 고른다.
-   */
-  /**
    * 'What set today' 10점 막대의 읽기 이름 — 몫 문장과 같은 수(sajuParts). 10 은 점성이 점수에
    * 하나도 들지 않은 날(반올림이 아니다).
    */
@@ -657,6 +653,10 @@ export const say = {
       ? `${label}: all Korean saju, none from the planets`
       : `${label}: about ${sajuParts} of 10 parts Korean saju, ${rest} from the planets`
   },
+  /**
+   * 카드 막대의 읽기(스크린 리더) — 엔진 숫자 없이 막대 길이를 말로. 화면 막대와 같은 폭
+   * (barWidth · BAL_SCALE)에서 길이 띠를 고른다.
+   */
   evBalance: (lift: number, pull: number, locale: AppLocale) => {
     const band = (x: number) => {
       const w = barWidth(x, BAL_SCALE)

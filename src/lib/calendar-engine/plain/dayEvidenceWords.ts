@@ -723,9 +723,14 @@ export function hoursWaysWords(n: number, L: AppLocale): string {
  */
 export const BECAUSE_MAX_WORDS = 22
 
-/** 문장 속 이름 — full(그 줄 그대로) · short(같은 줄의 짧은 이름). 로케일 말로 이미 렌더된 것. */
+/**
+ * 문장 속 이름 — full(그 줄 그대로) · mid(점성 접촉: 각의 말만 뺀 'the Moon touching your Venus') ·
+ * short(같은 줄의 짧은 이름). 로케일 말로 이미 렌더된 것.
+ */
 export interface BecausePhrase {
   full: string
+  /** 점성 줄만 — full 보다 짧고 short 보다 많이 말하는 이름(없으면 건너뛴다). */
+  mid?: string
   short: string
   tag: ReasonTag
   /** 주어가 여럿('slower two-hour windows') — EN 동사 'are'. */
@@ -779,17 +784,22 @@ function frameKo(
   aName: AstroName,
   quiet: 'small' | 'none'
 ): string {
-  const head = `사주에서는 ${josa(sName, '이', '가')} ${tagWords(s.tag, 'ko')}이고`
+  // 섞인 줄은 '올림과 내림이고' 대신 '올림과 내림을 함께 주고'(같은 뜻, 덜 어색하게).
+  const mixed = (t: ReasonTag) => t.dir === 'mix' || !t.size
+  const head = mixed(s.tag)
+    ? `사주에서는 ${josa(sName, '이', '가')} 올림과 내림을 함께 주고`
+    : `사주에서는 ${josa(sName, '이', '가')} ${tagWords(s.tag, 'ko')}이고`
   if (!a) return `${head}, ${BECAUSE_QUIET[quiet].ko}.`
+  const tail = mixed(a.tag) ? '올림과 내림을 함께 줘요.' : `${tagWords(a.tag, 'ko')}이에요.`
   return aName === null
-    ? `${head}, 점성은 ${tagWords(a.tag, 'ko')}이에요.`
-    : `${head}, 점성에서는 ${josa(aName, '이', '가')} ${tagWords(a.tag, 'ko')}이에요.`
+    ? `${head}, 점성은 ${tail}`
+    : `${head}, 점성에서는 ${josa(aName, '이', '가')} ${tail}`
 }
 
 /**
- * 'In saju, the Ox day pulling against your birth-day Goat is a big pull; the Moon at odds with your
- * Mars adds a small pull.' — 22 낱말이 넘으면 차례로 줄인다. 마지막 후보(사주 짧은 이름 +
- * 'the planets')는 늘 짧다.
+ * 'In saju, the Ox day set against your birth-day Goat is a big pull; the Moon at odds with your
+ * Mars adds a small pull.' — 22 낱말이 넘으면 차례로 줄인다(점성: 'the Moon touching your Mars' →
+ * 'a Moon contact'). 마지막 후보(사주 짧은 이름 + 'the planets')는 늘 짧다.
  */
 export function becauseWords(
   saju: BecausePhrase | null,
@@ -808,19 +818,22 @@ export function becauseWords(
     return wordCount(full) <= BECAUSE_MAX_WORDS ? full : one(astro.short)
   }
   const frame = L === 'ko' ? frameKo : frameEn
+  // 점성 이름은 full → mid → short 차례로 줄인다. 사주가 이유를 담은 이름(keep)이면 사주 full 을
+  // 먼저 지키고, 아니면 사주를 먼저 줄인다.
+  const aNames = [astro?.full, astro?.mid, astro?.short].filter((x): x is string => !!x)
   const tries: Array<[string, AstroName]> = astro
     ? [
-        [saju.full, astro.full],
-        ...((saju.keep
+        ...(saju.keep
           ? [
-              [saju.full, astro.short],
-              [saju.short, astro.full],
+              ...aNames.map((a): [string, AstroName] => [saju.full, a]),
+              ...aNames.map((a): [string, AstroName] => [saju.short, a]),
             ]
-          : [
-              [saju.short, astro.full],
-              [saju.full, astro.short],
-            ]) as Array<[string, AstroName]>),
-        [saju.short, astro.short],
+          : aNames.flatMap(
+              (a): Array<[string, AstroName]> => [
+                [saju.full, a],
+                [saju.short, a],
+              ]
+            )),
         [saju.full, null],
         [saju.short, null],
       ]
