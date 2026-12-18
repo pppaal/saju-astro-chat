@@ -79,7 +79,9 @@ export default function FunnelEventsSection({ days }: { days: number }) {
   const beacons = (data?.types ?? []).filter(
     (t) => !isPaywall(t.type) && !GROWTH_FUNNEL_EVENTS.has(t.type)
   )
-  const totalOf = (e: string) => byType.get(e)?.total ?? 0
+  // 단계 비율은 사람 수(그날 익명 해시 · 로그인 id 의 COUNT DISTINCT)로 — 건수로 나누면 같은 사람이
+  // 예시 달을 보고 돌아오거나 새로고침한 만큼 분모 · 분자가 부풀어 전환율이 틀어진다.
+  const peopleOf = (e: string) => byType.get(e)?.people ?? 0
   const recent = (data?.days ?? []).slice(0, 7)
 
   return (
@@ -187,19 +189,26 @@ export default function FunnelEventsSection({ days }: { days: number }) {
                 })}
               </tbody>
             </table>
-            <p className="border-t border-stone-100 px-3 py-2 text-xs text-stone-500">
-              내 달력 ÷ 달력 폼{' '}
+            <p
+              className="border-t border-stone-100 px-3 py-2 text-xs text-stone-500"
+              data-testid="growth-ratios"
+            >
+              사람 기준 — 내 달력 ÷ 달력 폼{' '}
               <b className="font-mono">
-                {pctOf(totalOf('calendar.shown'), totalOf('calendar.form_view'))}
+                {pctOf(peopleOf('calendar.shown'), peopleOf('calendar.form_view'))}
               </b>{' '}
               · 2027 미리보기 ÷ 2027 폼{' '}
               <b className="font-mono">
-                {pctOf(totalOf('year.preview_view'), totalOf('year.form_view'))}
+                {pctOf(peopleOf('year.preview_view'), peopleOf('year.form_view'))}
               </b>{' '}
               · 열기 ÷ 미리보기{' '}
               <b className="font-mono">
-                {pctOf(totalOf('year.unlock_click'), totalOf('year.preview_view'))}
+                {pctOf(peopleOf('year.unlock_click'), peopleOf('year.preview_view'))}
               </b>
+              <span className="block text-stone-400">
+                보임 · 폼은 한 탭에 한 번만 셉니다. 저장된 생일로 바로 온 사람은 폼 없이 내 달력에만
+                잡혀요.
+              </span>
             </p>
           </div>
 

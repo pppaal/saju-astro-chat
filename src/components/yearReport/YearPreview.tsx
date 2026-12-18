@@ -7,6 +7,7 @@
 import { useEffect, type ReactNode } from 'react'
 import Link from 'next/link'
 import { currentViewKey, trackFunnelOnce } from '@/lib/metrics/funnelOnce'
+import { trackFunnel } from '@/lib/metrics/trackFunnel'
 import type { YearPreviewView } from '@/lib/destiny/yearReport/calendarViewTypes'
 import HowMade from './HowMade'
 import StretchCard from './StretchCard'
@@ -223,7 +224,13 @@ export default function YearPreview({
             {pay}
             {/* 성장 계획 #2 — 2027 미리보기 → 무료 달력(이달의 날). 로그인 · 크레딧 없음. */}
             <p className={styles.fine} style={{ marginTop: 28, textAlign: 'center' }}>
-              <Link href="/calendar" data-cross="calendar" prefetch={false}>
+              <Link
+                href="/calendar"
+                data-cross="calendar"
+                prefetch={false}
+                referrerPolicy="origin"
+                onClick={() => trackFunnel('year.calendar_click')}
+              >
                 {L('이달의 날도 무료로 보기', "See this month's days, free")}
               </Link>
             </p>

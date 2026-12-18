@@ -69,6 +69,8 @@ const FUNNEL_EVENTS = [
   'year.preview_view',
   'year.unlock_click',
   'year.card_saved',
+  'calendar.year_click',
+  'year.calendar_click',
 ] as const
 
 const funnelSchema = z.object({ event: z.enum(FUNNEL_EVENTS) })

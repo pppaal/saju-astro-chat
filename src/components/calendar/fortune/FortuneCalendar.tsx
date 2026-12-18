@@ -725,6 +725,10 @@ export default function FortuneCalendar({
   const onWhyOpen = useCallback(() => {
     if (!model.sample) trackFunnel('calendar.why_open')
   }, [model.sample])
+  // 2027 미리보기로 건너감(예시 달 제외) — 링크엔 꼬리표가 없어 여기서만 센다.
+  const onYearClick = useCallback(() => {
+    if (!model.sample) trackFunnel('calendar.year_click')
+  }, [model.sample])
 
   // ── 캘린더에 넣기 · 묻기 ──────────────────────────────────────────
   const onAddGoogle = useCallback(() => trackFunnel('calendar.add_to_calendar'), [])
@@ -782,6 +786,7 @@ export default function FortuneCalendar({
     onAddIcs,
     onWhyOpen,
     yearHref,
+    onYearClick,
   }
 
   return (
@@ -919,7 +924,7 @@ export default function FortuneCalendar({
         )}
         {yearHref && (
           <p>
-            <a href={yearHref} data-cross="year">
+            <a href={yearHref} data-cross="year" referrerPolicy="origin" onClick={onYearClick}>
               {ui('yearLink', L)}
             </a>
           </p>

@@ -258,7 +258,8 @@ export default function UnlockYearReport({
         className={styles.payBtn}
         onClick={() => {
           // 퍼널(성장 계획 #3) — '열기'를 누름(로그인 전 클릭 포함). 이름만 — 구매 흐름은 그대로.
-          trackFunnel('year.unlock_click')
+          // unlock() 이 아무것도 안 하는 누름(진행 중 · 세션 확인 중)은 세지 않는다.
+          if (!busy.current && status !== 'loading') trackFunnel('year.unlock_click')
           void unlock()
         }}
         disabled={working}

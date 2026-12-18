@@ -1,5 +1,6 @@
 /**
- * /2027 퍼널 이벤트(성장 계획 #3) — 생일 폼 열림(year.form_view), '열기' 누름(year.unlock_click).
+ * /2027 퍼널 이벤트(성장 계획 #3) — 생일 폼 보임(year.form_view, 한 화면에 한 번), '열기' 누름
+ * (year.unlock_click).
  * 이름만 보낸다(출생 정보 없음). 구매 흐름은 그대로 — 비로그인이면 로그인 창, API 호출 없음.
  */
 import React from 'react'
@@ -38,8 +39,10 @@ vi.mock('@/app/(main)/components/BirthInfoModal', () => ({
 
 import UnlockYearReport from '@/app/2027/UnlockYearReport'
 import YearLanding from '@/app/2027/YearLanding'
+import { resetFunnelOnceForTests } from '@/lib/metrics/funnelOnce'
 
 beforeEach(() => {
+  resetFunnelOnceForTests()
   h.apiFetch.mockReset()
   h.showLogin.mockReset()
   h.trackFunnel.mockReset()
@@ -76,13 +79,13 @@ describe('/2027 funnel events', () => {
     expect(h.apiFetch).not.toHaveBeenCalled()
   })
 
-  it("opening the birth form → 'year.form_view' each time it opens (name only)", () => {
+  it("opening the birth form → 'year.form_view' once per view (name only; cancel + reopen is the same view)", () => {
     render(<YearLanding lang="en" year={2027} price={25} signedIn={false} />)
     expect(h.trackFunnel).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'See my free preview' }))
     expect(h.trackFunnel.mock.calls).toEqual([['year.form_view']])
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     fireEvent.click(screen.getByRole('button', { name: 'See my free preview' }))
-    expect(h.trackFunnel.mock.calls).toEqual([['year.form_view'], ['year.form_view']])
+    expect(h.trackFunnel.mock.calls).toEqual([['year.form_view']])
   })
 })

@@ -88,6 +88,8 @@ export interface DayReadProps {
   yearHref?: string
   /** 'Why this day?' 접힘이 열림(퍼널 calendar.why_open — 이름만). */
   onWhyOpen?: () => void
+  /** 2027 미리보기 링크를 누름(퍼널 calendar.year_click — 이름만). */
+  onYearClick?: () => void
 }
 
 export function DayHero({
@@ -512,7 +514,13 @@ export function DayRead(props: DayReadProps) {
       </details>
       {props.yearHref && (
         <p className={styles.small}>
-          <a className={styles.foldLink} href={props.yearHref} data-cross="year">
+          <a
+            className={styles.foldLink}
+            href={props.yearHref}
+            data-cross="year"
+            referrerPolicy="origin"
+            onClick={props.onYearClick}
+          >
             {ui('yearLink', L)}
           </a>
         </p>

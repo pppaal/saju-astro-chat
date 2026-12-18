@@ -1216,6 +1216,36 @@ describe('growth: 2027 cross-link and funnel events', () => {
     expect(screen.queryByRole('link', { name: /When does your 2027 start/ })).toBeNull()
   })
 
+  it('counts a click on the 2027 cross-link (name only, origin-only referrer), not on the sample month', async () => {
+    const stop = (e: Event) => e.preventDefault()
+    document.addEventListener('click', stop, true)
+    try {
+      const { unmount } = render(<FortuneCalendar model={makeModel()} yearHref="/2027" />)
+      const footerLink = document.querySelector('footer a[data-cross="year"]') as HTMLElement
+      // 출생 쿼리가 담긴 이 주소가 다음 페이지의 referrer 로 가지 않게.
+      expect(footerLink.getAttribute('referrerpolicy')).toBe('origin')
+      fireEvent.click(footerLink)
+      expect(trackFunnel.mock.calls.filter((c) => c[0] === 'calendar.year_click')).toEqual([
+        ['calendar.year_click'],
+      ])
+      fireEvent.click(cell('2026-12-20'))
+      await flushFrames()
+      const sheetLink = within(dialog()).getByRole('link', {
+        name: 'When does your 2027 start? Free',
+      })
+      expect(sheetLink.getAttribute('referrerpolicy')).toBe('origin')
+      fireEvent.click(sheetLink)
+      expect(trackFunnel.mock.calls.filter((c) => c[0] === 'calendar.year_click')).toHaveLength(2)
+      unmount()
+      trackFunnel.mockClear()
+      render(<FortuneCalendar model={makeModel({ sample: true })} yearHref="/2027" />)
+      fireEvent.click(document.querySelector('footer a[data-cross="year"]') as HTMLElement)
+      expect(trackFunnel).not.toHaveBeenCalledWith('calendar.year_click')
+    } finally {
+      document.removeEventListener('click', stop, true)
+    }
+  })
+
   it('counts "calendar shown" once per view, with the event name only', () => {
     const { rerender, unmount } = render(<FortuneCalendar model={makeModel()} />)
     expect(shownCalls()).toBe(1)

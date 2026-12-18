@@ -23,7 +23,7 @@ import {
 import { IconCheck, Topbar, pick } from '@/components/yearReport/ui'
 import styles from '@/components/yearReport/yearCalendar.module.css'
 import { yearLandingCopy } from './yearLandingCopy'
-import { trackFunnel } from '@/lib/metrics/trackFunnel'
+import { currentViewKey, trackFunnelOnce } from '@/lib/metrics/funnelOnce'
 
 type Lang = 'ko' | 'en'
 
@@ -56,9 +56,10 @@ export default function YearLanding({
     if (info?.birthDate) setStored(info)
   }, [])
 
-  // 퍼널(성장 계획 #3) — 생일 폼이 열릴 때마다(이름만, 출생 정보 없음).
+  // 퍼널(성장 계획 #3) — 생일 폼이 보임(이름만, 출생 정보 없음). 달력 폼(calendar.form_view)과 같이
+  // 한 화면에 한 번 — 닫았다 다시 열거나 같은 탭에서 다시 와도 또 세지 않는다(funnelOnce).
   useEffect(() => {
-    if (formOpen) trackFunnel('year.form_view')
+    if (formOpen) trackFunnelOnce('year.form_view', currentViewKey())
   }, [formOpen])
 
   const openPreview = (info: StoredBirthInfo) => {

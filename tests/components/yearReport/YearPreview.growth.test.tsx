@@ -5,7 +5,7 @@ import React from 'react'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 
 vi.mock('next/link', () => ({
   default: ({
@@ -55,6 +55,21 @@ describe('YearPreview growth bits', () => {
     const a = screen.getByRole('link', { name: "See this month's days, free" })
     expect(a.getAttribute('href')).toBe('/calendar')
     expect(a.getAttribute('data-cross')).toBe('calendar')
+  })
+
+  it("a click on the calendar cross-link sends 'year.calendar_click' (name only), origin-only referrer", () => {
+    const stop = (e: Event) => e.preventDefault()
+    document.addEventListener('click', stop, true)
+    try {
+      render(show())
+      trackFunnel.mockReset()
+      const a = screen.getByRole('link', { name: "See this month's days, free" })
+      expect(a.getAttribute('referrerpolicy')).toBe('origin')
+      fireEvent.click(a)
+      expect(trackFunnel.mock.calls).toEqual([['year.calendar_click']])
+    } finally {
+      document.removeEventListener('click', stop, true)
+    }
   })
 
   it("sends 'year.preview_view' once per view, with the event name only", () => {

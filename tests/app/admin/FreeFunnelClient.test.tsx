@@ -125,17 +125,21 @@ describe('FreeFunnelClient', () => {
       "달력 · '왜' 펼침",
       '달력 · 다른 달로',
       '달력 · 공유 (다음 팩)',
-      '2027 · 생일 폼 열림',
+      '2027 · 생일 폼 보임',
       '2027 · 무료 미리보기 보임',
       "2027 · '열기' 누름",
       '2027 · 카드 저장 (다음 팩)',
     ]) {
       expect(table.textContent).toContain(label)
     }
-    // 비율: 내 달력 ÷ 달력 폼 = 75%, 2027 미리보기 ÷ 폼 = 50%, 열기 ÷ 미리보기 = 20%.
-    expect(table.textContent).toContain('75%')
-    expect(table.textContent).toContain('50%')
-    expect(table.textContent).toContain('20%')
+    // 비율은 사람 수로: 내 달력 ÷ 달력 폼 = 29 ÷ 38 = 76.3%(건수 30 ÷ 40 = 75% 가 아님),
+    // 2027 미리보기 ÷ 폼 = 50%, 열기 ÷ 미리보기 = 20%.
+    const ratios = screen.getByTestId('growth-ratios').textContent ?? ''
+    expect(ratios).toContain('사람 기준')
+    expect(ratios).toContain('76.3%')
+    expect(ratios).not.toContain('75%')
+    expect(ratios).toContain('50%')
+    expect(ratios).toContain('20%')
     // 일반 비콘 표에는 같은 이벤트를 다시 싣지 않는다(한 줄만).
     expect(screen.getAllByText('달력 · 내 달력 보임')).toHaveLength(1)
   })

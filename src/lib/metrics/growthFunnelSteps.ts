@@ -18,10 +18,12 @@ export const GROWTH_FUNNEL_STEPS: readonly GrowthFunnelStep[] = [
   { event: 'calendar.month_switch', label: '달력 · 다른 달로' },
   { event: 'calendar.add_to_calendar', label: '달력 · 내 캘린더에 넣기' },
   { event: 'calendar.share', label: '달력 · 공유 (다음 팩)' },
-  { event: 'year.form_view', label: '2027 · 생일 폼 열림' },
+  { event: 'calendar.year_click', label: '달력 → 2027 링크' },
+  { event: 'year.form_view', label: '2027 · 생일 폼 보임' },
   { event: 'year.preview_view', label: '2027 · 무료 미리보기 보임' },
   { event: 'year.unlock_click', label: "2027 · '열기' 누름" },
   { event: 'year.card_saved', label: '2027 · 카드 저장 (다음 팩)' },
+  { event: 'year.calendar_click', label: '2027 → 달력 링크' },
 ]
 
 export const GROWTH_FUNNEL_EVENTS: ReadonlySet<string> = new Set(

@@ -3,6 +3,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import {
+  resultViewKey,
   resultViewPath,
   RESULT_VIEW_PATHS,
   RESULT_VIEW_VIRTUAL_PATHS,
@@ -24,6 +25,29 @@ describe('resultViewPath', () => {
     expect(resultViewPath('/calendar', 'utm_source=threads')).toBeNull()
     expect(resultViewPath('/2027', 'date=')).toBeNull()
     expect(resultViewPath('/2027', 'date=%20')).toBeNull()
+  })
+
+  it('/2027 without vtz is the tz bridge (Loading…), not the preview', () => {
+    expect(resultViewPath('/2027', 'date=1988-11-02&tu=1&tz=America%2FChicago&lang=en')).toBeNull()
+    // 기기 tz 를 못 읽은 다리는 'unknown' 을 싣는다 — 그래도 미리보기 화면이다.
+    expect(resultViewPath('/2027', 'date=1988-11-02&tu=1&vtz=unknown')).toBe('/2027/result')
+    // /calendar 엔 다리가 없다.
+    expect(resultViewPath('/calendar', 'date=1988-11-02&tu=1')).toBe('/calendar/result')
+  })
+
+  it('the compare key keeps only the birth fields (vtz, lang, name, place and utm do not count)', () => {
+    const base =
+      'date=1992-03-14&time=08%3A30&tu=0&lat=30.2672&lng=-97.7431&tz=America%2FChicago&gender=female'
+    const k = resultViewKey('/2027', `${base}&lang=en&vtz=America%2FChicago`)
+    expect(k).not.toBeNull()
+    expect(resultViewKey('/2027', `${base}&vtz=America%2FNew_York&name=Ann&place=Austin`)).toBe(k)
+    expect(resultViewKey('/2027', `${base}&vtz=x&utm_source=threads`)).toBe(k)
+    expect(k).not.toContain('Ann')
+    // 다른 출생 값이면 다른 결과.
+    expect(resultViewKey('/2027', base.replace('female', 'male') + '&vtz=x')).not.toBe(k)
+    // 결과 화면이 아니면 키도 없다.
+    expect(resultViewKey('/2027', base)).toBeNull()
+    expect(resultViewKey('/calendar/preview', base)).toBeNull()
   })
 
   it('other pages never get a virtual path', () => {
