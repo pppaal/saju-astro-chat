@@ -53,7 +53,7 @@ describe('year report areas — the documented mapping', () => {
       },
       making: {
         ko: '생각과 만들기',
-        en: 'Ideas & making',
+        en: 'Ideas & creative work',
         palace: 'hour',
         tenGods: ['eatingGod', 'hurtingOfficer'],
         skyPoints: ['Mercury', 'Jupiter'],

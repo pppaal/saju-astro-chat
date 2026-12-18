@@ -531,7 +531,7 @@ describeRealEphemeris("'Why this mark' across months and zones (synthetic people
     expect(d1.line).toMatch(/^Your saju and astrology both bring up ideas and creative work/)
     expect(d1.ev!.astro!.text).toBe('Moon in step with your birth Jupiter')
     expect(d1.ev!.astroMore).toBe('A sky event that everyone shares also lifted the day.')
-    expect(d1.ev!.agree[0]).toMatch(/^Both land on ideas and making\. /)
+    expect(d1.ev!.agree[0]).toMatch(/^Both land on ideas and creative work\. /)
   })
 
   it('fixed stars and the void Moon read as sky events for everyone, never as a contact with your chart', () => {

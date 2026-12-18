@@ -132,10 +132,14 @@ export default async function FortuneIndexPage() {
         </h1>
         <p style={{ fontSize: 14, color: '#8a8474', margin: '0 0 6px' }}>
           {today.dateLabel[locale]} ·{' '}
-          {isKo ? `오늘은 ${dayName.ko}의 날` : `Today is a ${dayName.en} day`}{' '}
-          <span title={isKo ? '오늘의 일진(한자)' : 'Today’s day sign in Chinese characters'}>
-            ({today.dayGanzhi.hanja})
-          </span>
+          {isKo ? `오늘은 ${dayName.ko}의 날` : `Today is a ${dayName.en} day`}
+          {/* 일진 한자(乙丑)는 KO 에서만 — EN 방문자에겐 숨긴다(오너 결정, [animal]/page.tsx 머리 주석). */}
+          {isKo && (
+            <>
+              {' '}
+              <span title="오늘의 일진(한자)">({today.dayGanzhi.hanja})</span>
+            </>
+          )}
         </p>
         <p style={{ fontSize: 12.5, color: '#8a8474', margin: '0 0 10px' }}>
           {/* 도시 이름은 마운트 뒤 기기 존으로(날짜가 같을 때) — FortuneZoneCity. */}

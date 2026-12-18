@@ -103,7 +103,7 @@ describe('judgeLuckRelations — reasons', () => {
 
   it('several areas of one kind read cleanly even though area words contain "and"', () => {
     expect(tail([rel('지지충', 'year'), rel('지지충', 'hour')])).toBe(
-      '[pressing: a jolt in home and family, and in ideas and making]'
+      '[pressing: a jolt in home and family, and in ideas and creative work]'
     )
     expect(tail([rel('지지충', 'year'), rel('지지충', 'hour')], 'ko')).toBe(
       '[버거움: 집과 가족·계획과 창작에 흔들림]'

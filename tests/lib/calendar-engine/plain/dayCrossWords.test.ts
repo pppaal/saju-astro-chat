@@ -421,8 +421,9 @@ describe('renderDayCross', () => {
     }
     // KO 는 그대로(생각과 만들기).
     expect(renderDayCross(making, 'ko', { timeZone: 'Asia/Seoul' }).line).toContain('생각과 만들기')
-    // 괄호 라벨 · 상담 데이터가 쓰는 AREA_WORD 는 그대로.
-    expect(AREA_WORD.making.en).toBe('ideas and making')
+    // 괄호 라벨 · 근거 카드 · 상담 데이터도 같은 이름(한 영역 = 한 이름).
+    expect(AREA_WORD.making.en).toBe('ideas and creative work')
+    expect(AREA_WORD.making.ko).toBe('생각과 만들기')
   })
 
   it('names the point actually hit when the contact is opposite an angle (review M4)', () => {

@@ -84,7 +84,8 @@ export const AREA_TABLE: Readonly<Record<Area, AreaRow>> = {
   },
   making: {
     ko: '생각과 만들기',
-    en: 'Ideas & making',
+    // 캘린더(dayCrossWords AREA_WORD)와 같은 이름 — 'making' 은 동사로도 읽혀 캘린더에서 바꿨다.
+    en: 'Ideas & creative work',
     palace: 'hour',
     tenGods: ['eatingGod', 'hurtingOfficer'],
     skyPoints: ['Mercury', 'Jupiter'],
