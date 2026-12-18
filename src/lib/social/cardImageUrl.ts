@@ -261,7 +261,8 @@ export function socialStoryImageUrl(input: {
   category: SocialCategory
   hook: string
   title: string
-  kind?: 'day' | 'newpost'
+  /** newpost = "New on the feed" · countdown = 입춘 카운트다운(마스트헤드·CTA 가 바뀐다). */
+  kind?: 'day' | 'newpost' | 'countdown'
   /** 스토리 목록(라벨:항목|항목;…) — 코드가 만든 짧은 문구만. */
   lists?: string
   /** 본문 한 줄(검증을 지난 문구만 — 예: 캐러셀 커버 장의 본문). */
@@ -281,7 +282,7 @@ export function socialStoryImageUrl(input: {
     t: cut(title, 90),
     h: cut(orTitle(hook, input.hook, title), 140),
   })
-  if (input.kind === 'newpost') p.set('k', 'newpost')
+  if (input.kind === 'newpost' || input.kind === 'countdown') p.set('k', input.kind)
   if (input.lists) p.set('li', cut(input.lists, 240))
   const body = cut(rawBody, 180)
   if (body) p.set('b', body)

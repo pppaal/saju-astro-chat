@@ -38,10 +38,12 @@ import { callSocialClaudeJson } from './llm'
 import { HANGUL_RE } from './publicTextRules'
 import { compareSelfLinkDays, readSelfLinkRecords, selfLinkSummaryLines } from './selfLinkReply'
 import {
+  ACTIVE_CALENDAR_ANGLES,
   ANGLE_B_FORMATS,
   ASTRO_THEMES,
   CALENDAR_ANGLES,
   COMPAT_THEMES,
+  calendarAngleActive,
   PLAN_FORMATS,
   PLAN_LIMITS,
   saveTopicPlan,
@@ -553,13 +555,22 @@ function criteriaCell(c: SocialJudgeCriteria | undefined): string {
 
 // ── 주제 계획 선택지 (enum/인덱스) ─────────────────────────────────────────────
 
+/** 은퇴한 캘린더 각도 id 들 — 'k1, k4'. */
+function retiredCalendarIds(): string {
+  return CALENDAR_ANGLES.map((_, i) => i)
+    .filter((i) => !calendarAngleActive(i))
+    .map((i) => `k${i}`)
+    .join(', ')
+}
+
 /** <plan_options> 블록 — 계획이 고를 수 있는 값과 그 id. 표의 topic 열과 같은 id. */
 export function planOptionLines(): string[] {
   return [
     `formats (angle B, one per category): ${SOCIAL_CATEGORIES.map((c) => `${c}=${ANGLE_B_FORMATS[c].join('|')}`).join('; ')}; any of ${PLAN_FORMATS.join(', ')} is allowed.`,
     `astroThemes (pick <= ${PLAN_LIMITS.astroThemes}): ${ASTRO_THEMES.map((t, i) => `a${i}=${t.en}`).join('; ')}`,
     `compatThemes (pick <= ${PLAN_LIMITS.compatThemes}): ${COMPAT_THEMES.map((t, i) => `c${i}=${cell(t.en)}`).join('; ')}`,
-    `calendarAngles (pick <= ${PLAN_LIMITS.calendarAngles}): ${CALENDAR_ANGLES.map((t, i) => `k${i}=${cell(t.en)}`).join('; ')}`,
+    // 은퇴 각도(돈·계약 — topicPlan.ts)는 선택지에 없다. id 는 원래 인덱스 그대로(표의 topic 열과 같다).
+    `calendarAngles (pick <= ${PLAN_LIMITS.calendarAngles}): ${ACTIVE_CALENDAR_ANGLES.map((i) => `k${i}=${cell(CALENDAR_ANGLES[i].en)}`).join('; ')}; ${retiredCalendarIds()} retired: past posts only, never pick`,
   ]
 }
 
@@ -593,7 +604,7 @@ export const LEARN_SYSTEM_PROMPT = [
   '',
   'Output ONLY this JSON:',
   '{"bullets":[{"kind":"do","text":"one sentence of advice","evidence":[{"postId":"123","metric":"replies","value":12}]}],',
-  '"plan":{"formats":[{"category":"tarot","format":"list3","evidence":[{"postId":"123","metric":"shares_per_1k","value":4.2},{"postId":"456","metric":"shares_per_1k","value":3.9}]}],"compatThemes":[{"id":"c3","evidence":[]}],"calendarAngles":[{"id":"k1","evidence":[]}],"astroThemes":[{"id":"a2","evidence":[]}]}}',
+  '"plan":{"formats":[{"category":"tarot","format":"list3","evidence":[{"postId":"123","metric":"shares_per_1k","value":4.2},{"postId":"456","metric":"shares_per_1k","value":3.9}]}],"compatThemes":[{"id":"c3","evidence":[]}],"calendarAngles":[{"id":"k3","evidence":[]}],"astroThemes":[{"id":"a2","evidence":[]}]}}',
 ].join('\n')
 
 /**
@@ -788,6 +799,8 @@ function themeChoices(
     if (!m || m[1] !== prefix) continue
     const idx = Number(m[2])
     if (!Number.isInteger(idx) || idx < 0 || idx >= size || out.includes(idx)) continue
+    // 은퇴한 캘린더 각도(k1·k4)는 근거가 맞아도 고르지 않는다.
+    if (prefix === 'k' && !calendarAngleActive(idx)) continue
     const id = `${prefix}${idx}`
     if (!planEvidenceOk(o.evidence, byId, (r) => r.topic === id)) continue
     out.push(idx)

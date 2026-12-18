@@ -13,7 +13,9 @@
 //          나온 띠가 7일 안에 다시 나오지 않게: 2/4 Dragon 다음 2/7 Dragon 이던 것 → 2/7 Horse),
 //          다음 7일 중 가장 좋은 날·조심할 날(computeZodiacDaily 의
 //          관계·등급). 디테일은 그 *날* 기준 문구(엔진의 "today" 문장은 넣지 않는다). 조심할 날은
-//          미국 공휴일을 고르지 않는다(holidays.ts). 월요일은 12띠 한눈에(seriesSlug 'all').
+//          미국 공휴일을 고르지 않는다(holidays.ts). 월요일은 12띠 한눈에(seriesSlug 'all') —
+//          y2027 창 안의 월요일에도 두 번째 시리즈 슬롯으로 계속 나간다(extraSeriesFor; y2027 글이
+//          그날 첫 글·셀프 링크를 지킨다).
 //
 // 틀은 항상 "그 해/그 주 × 내 출생 띠" — 띠끼리의 궁합(어느 띠와 어느 띠가 맞나)은 브랜드 금지
 // 주제라 쓰지 않는다. 관계 문구도 두 동물을 짝짓지 않고 "올해(그날) vs 내 띠" 로만 쓴다.
@@ -183,6 +185,35 @@ export function seriesYearFacts(): SeriesYearFacts {
     lunarNewYear: LUNAR_NEW_YEAR_US[SERIES_YEAR] ?? seollal,
   }
   return cachedFacts
+}
+
+/**
+ * 입춘 카운트다운 스토리(stories.ts) — 그 소셜 하루에서 입춘 ET 날짜까지 남은 날 수. 12/26(Y2027_START)
+ * 부터 입춘 ET 날짜(엔진 KASI 표 → 2027-02-03)까지만, 당일은 0("Tonight"), 그 밖(입춘 뒤 포함)은 null.
+ * 순수 — env 는 보지 않는다.
+ */
+export function ipchunCountdownDays(date: string): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null
+  const { ipchunEtDate } = seriesYearFacts()
+  if (date < Y2027_START || date > ipchunEtDate) return null
+  return daysBetween(date, ipchunEtDate)
+}
+
+export interface ZoneDayTime {
+  /** 'Wed Feb 3' */
+  day: string
+  /** '8:46 PM' */
+  time: string
+}
+
+/** 입춘 순간의 미 동부·서부 날짜·시각 — 엔진 입춘 순간(seriesYearFacts.ipchunUtc)에서 분 단위로. */
+export function ipchunZoneTimes(): { et: ZoneDayTime; pt: ZoneDayTime } {
+  const at = new Date(seriesYearFacts().ipchunUtc)
+  const of = (zone: string): ZoneDayTime => {
+    const p = zoneParts(at, zone)
+    return { day: dayLabel(p.date), time: p.time.replace(/(am|pm)$/, ' $1').toUpperCase() }
+  }
+  return { et: of(ET), pt: of(PT) }
 }
 
 /** y2027 마지막 날 = 미국 음력 설. */
@@ -931,6 +962,54 @@ export function seriesTopic(date: string): SeriesTopic | null {
   }
   if (isMonday(date)) return week12AllTopic(date)
   return week12AnimalTopic(date, week12AnimalFor(date))
+}
+
+/**
+ * 그 날의 두 번째 시리즈 (없으면 null). y2027 창(12/26~2/6) 안의 월요일엔 week12 "12띠 한눈에"
+ * 목록이 y2027 글과 함께 계속 나간다 — 창 밖 월요일(12/21 · 2/8 …)은 week12 가 원래 시리즈라
+ * 두 번째가 없다. 창 안 월요일 6번: 12/28 · 1/4 · 1/11 · 1/18 · 1/25 · 2/1. 순수 — env 는 보지 않는다.
+ */
+export function extraSeriesFor(date: string): SocialSeries | null {
+  return activeSeries(date) === 'y2027' && isMonday(date) ? 'week12' : null
+}
+
+/** 그 날 열리는 시리즈들 — 원래 시리즈가 먼저, 두 번째(extraSeriesFor)가 뒤. */
+export function seriesForDay(date: string): SocialSeries[] {
+  const main = activeSeries(date)
+  if (!main) return []
+  const extra = extraSeriesFor(date)
+  return extra ? [main, extra] : [main]
+}
+
+/**
+ * 12띠 한눈에 목록 초안인가 — week12 'all' (월요일 글). seriesSlug 가 없는 week12 초안도 목록으로 본다
+ * (stories.ts "THIS WEEK" 스토리와 같은 규칙).
+ */
+export function isAllAnimalListDraft(d: { series?: SocialSeries; seriesSlug?: string }): boolean {
+  return d.series === 'week12' && (d.seriesSlug ?? 'all') === 'all'
+}
+
+/**
+ * IG 피드에서 시리즈 초안의 자리 — 0 = 12띠 목록(월요일 캐러셀, 성장 계획 §7), 1 = 다른 시리즈(y2027 ·
+ * 띠별 week12), 2 = 시리즈 아님. y2027 창 월요일엔 시리즈 초안이 둘이라(extraSeriesFor) judge 점수와
+ * 무관하게 목록이 캐러셀(visuals.selectVisualTargets), y2027 은 단일 카드 자리(schedule.pickNextPlatformDraft
+ * 의 IG 단일 순서)를 받는다 — 그날 "THIS WEEK" 스토리가 목록을 알린다.
+ */
+export function igSeriesRank(d: { series?: SocialSeries; seriesSlug?: string }): 0 | 1 | 2 {
+  if (!d.series) return 2
+  return isAllAnimalListDraft(d) ? 0 : 1
+}
+
+/**
+ * 그 날 그 시리즈 슬롯의 소재 (그 날 열리지 않는 시리즈면 null). 원래 시리즈는 seriesTopic 그대로,
+ * y2027 창 월요일의 week12 슬롯은 12띠 한눈에 목록.
+ */
+export function seriesTopicFor(date: string, series: SocialSeries): SeriesTopic | null {
+  const main = activeSeries(date)
+  if (!main) return null
+  if (series === main) return seriesTopic(date)
+  if (series === extraSeriesFor(date)) return week12AllTopic(date)
+  return null
 }
 
 /** 설계 문서 이름 — seriesTopic(date)?.subject. */

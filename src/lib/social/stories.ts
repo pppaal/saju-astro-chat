@@ -12,8 +12,13 @@
 //            elementTiming.ts, 공휴일 표 포함). "조심할 것" 목록은 없다.
 //   newpost  ≈ 2pm ET — "New on the feed": 그날 IG 피드에 *실제로 나간* 글(캐러셀 먼저 — 아직이면 마지막
 //            슬롯까지 기다린다)의 커버 장 제목/후크 + 그 글의 그림·종이.
+//            주간 글(week12 — 월요일 12띠 목록·띠별 다음 7일)이면 머리말은 "THIS WEEK", 월요일엔 12띠
+//            목록 글을 먼저 고른다.
 //   tarot    ≈ 8pm ET, 타로 날만 — 그날 타로 초안의 카드 + 후크(공휴일엔 밤 종이 X). 그 카드가 그날 IG
 //            피드에 이미 나갔으면(새 글 스토리와 같은 그림) 건너뛴다.
+//   countdown ≈ 6pm ET, 12/26 ~ 입춘 ET 날짜(2/3)만, 그 창에선 저녁 타로 대신 — "Days until your Korean
+//            new year: N" + 입춘 분(ET·PT, 라벨 붙임 — 엔진 KASI 표). 입춘 당일은 "Tonight" 문구, 그 뒤엔 없다.
+//            문구는 전부 코드 고정 문구 + 엔진 숫자(초안 없음).
 // 문구는 전부 이미 검사를 지난 초안 문구(후크·캐러셀 커버 장) 또는 엔진 사실·고정 문구뿐 — 새 LLM 문구
 // 없음, 그래서 안전 검사 호출도 없다. 그래도 이미지에 찍힐 모든 문구는 한 번 더 visualText.textProblem
 // (금지 목록 + copySafetyHits, 그 날이 공휴일이면 공휴일 규칙까지)을 지나야 한다 — 걸리면 다음 후보, 없으면
@@ -37,6 +42,7 @@ import type { Animal } from './cardDesign/ink/art/zodiac'
 import { BRANCH_TABLE, STEM_TABLE, artKeyString } from './cardDesign/ink/params'
 import type { Element } from './cardDesign/ink/tokens'
 import { allAnimalsPost, inkParamsOf, socialStoryImageUrl, tarotArtKey } from './cardImageUrl'
+import { ipchunCountdownDays, ipchunZoneTimes, isAllAnimalListDraft } from './series'
 import { getDrafts } from './draftStore'
 import { ELEMENT_TIMING_EN, ELEMENT_TIMING_HOLIDAY_EN } from './elementTiming'
 import { socialDayClock, socialDayKey } from './dayKey'
@@ -183,6 +189,40 @@ const CATEGORY_WORD: Record<SocialCategory, string> = {
 export function sexagenaryIndex(stemIndex: number, branchIndex: number): number {
   return (((6 * stemIndex - 5 * branchIndex) % 60) + 60) % 60
 }
+
+/**
+ * 주간 글(week12 — 월요일 12띠 목록·띠별 다음 7일)의 "New on the feed" 스토리 머리말 — ko/en 짝(이미지는 EN).
+ * 고정 문구라 대문자 그대로 그린다(초안 문구의 ALL CAPS 금지는 모델 문구용).
+ */
+export const WEEK_STORY_KICKER = { ko: '이번 주', en: 'THIS WEEK' } as const
+
+/**
+ * 입춘 카운트다운 스토리 문구 — ko/en 짝(이미지는 EN). N 은 엔진 입춘 ET 날짜까지 남은 날 수, 시각은 엔진
+ * 입춘 순간을 ET·PT 로 바꾼 분. 운세·결과를 말하지 않는다(날짜 사실만). EN 본문은 'Saju' 를 한 번
+ * "Korean astrology (Saju)" 로 풀어 쓴다(성장 계획의 공개 문구 · y2027 디테일 줄과 같은 말 — KO 는 사주 그대로).
+ */
+export const COUNTDOWN_STORY_COPY = {
+  kicker: { ko: '입춘, 사주의 새해', en: 'Ipchun, the Saju new year' },
+  headline: {
+    ko: (n: number) => `한국식 새해까지: ${n}일`,
+    en: (n: number) => `Days until your Korean new year: ${n}`,
+  },
+  body: {
+    ko: '사주에서 2027년은 1월 1일이 아니라 입춘에 시작한다.',
+    en: 'In Korean astrology (Saju), 2027 starts at Ipchun, not on Jan 1.',
+  },
+  tonightKicker: { ko: '입춘은 오늘 밤', en: 'Ipchun is tonight' },
+  tonightHeadline: {
+    ko: '한국식 새해가 오늘 밤 시작된다',
+    en: 'Your Korean new year starts tonight',
+  },
+  tonightBody: {
+    ko: '사주의 해가 아래 시각에 2027년으로 바뀐다.',
+    en: 'The Saju year turns to 2027 at the minute below.',
+  },
+  eastern: { ko: '동부 시간', en: 'Eastern time' },
+  pacific: { ko: '서부 시간', en: 'Pacific time' },
+} as const
 
 const cap = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s)
 
@@ -346,7 +386,11 @@ function newPostFrame(input: StoryBuildInput): StoryBuild {
     const t = Date.parse(igPublishedAt(d, markers) ?? '')
     return Number.isFinite(t) ? t : 0
   }
-  const ordered = [...published].sort((a, b) => kindRank(a) - kindRank(b) || atMs(b) - atMs(a))
+  // 월요일 12띠 목록(week12 'all') — "THIS WEEK" 스토리가 그 글을 먼저 알린다(나갔으면 미디어 종류와 무관).
+  const weekListRank = (d: SocialPostDraft) => (isAllAnimalListDraft(d) ? 0 : 1)
+  const ordered = [...published].sort(
+    (a, b) => weekListRank(a) - weekListRank(b) || kindRank(a) - kindRank(b) || atMs(b) - atMs(a)
+  )
   for (const d of ordered) {
     const kind = igMediaKind(d)
     const cover = kind === 'carousel' && d.slides?.[0]?.kind === 'cover' ? d.slides[0] : null
@@ -371,11 +415,13 @@ function newPostFrame(input: StoryBuildInput): StoryBuild {
         : null
     const n = d.slides?.length ?? d.slideImageUrls?.length ?? 0
     const kicker =
-      kind === 'carousel' && n >= 2
-        ? `${CATEGORY_WORD[cat]} · ${n} slides`
-        : kind === 'reel'
-          ? `${CATEGORY_WORD[cat]} · New reel`
-          : CATEGORY_WORD[cat]
+      d.series === 'week12'
+        ? WEEK_STORY_KICKER.en
+        : kind === 'carousel' && n >= 2
+          ? `${CATEGORY_WORD[cat]} · ${n} slides`
+          : kind === 'reel'
+            ? `${CATEGORY_WORD[cat]} · New reel`
+            : CATEGORY_WORD[cat]
     const dl = dateLabelOf(date)
     // 그 글의 종이(그리드에서 본 그대로). 공휴일엔 밤 종이를 쓰지 않는다(inkArt.toneFor 규칙).
     const tone = holiday ? (d.tone && d.tone !== 'night' ? d.tone : 'day') : d.tone
@@ -455,6 +501,44 @@ function tarotFrame(input: StoryBuildInput): StoryBuild {
   return { kind: 'none', code: 'copy_blocked' }
 }
 
+/**
+ * 입춘 카운트다운 — 초안을 보지 않는다(고정 문구 + 엔진 숫자). 창 밖(12/26 전·입춘 뒤)이면 none. 그림은
+ * 2027 丁未 = 불의 양 한 마리(y2027 고정 소재 날과 같은 그림), 종이는 불(공휴일에도 밤 종이가 아니다).
+ */
+function countdownFrame(input: StoryBuildInput): StoryBuild {
+  const { date } = input
+  const n = ipchunCountdownDays(date)
+  if (n === null) return { kind: 'none', code: 'outside_countdown' }
+  const holiday = artFactsFor(date).holiday
+  const c = COUNTDOWN_STORY_COPY
+  const tonight = n === 0
+  const kicker = (tonight ? c.tonightKicker : c.kicker).en
+  const headline = tonight ? c.tonightHeadline.en : c.headline.en(n)
+  const body = (tonight ? c.tonightBody : c.body).en
+  const { et, pt } = ipchunZoneTimes()
+  const groups: Array<[string, string[]]> = [
+    [c.eastern.en, [et.day, et.time]],
+    [c.pacific.en, [pt.day, pt.time]],
+  ]
+  const texts = [kicker, headline, body, ...groups.flatMap(([label, items]) => [label, ...items])]
+  // 고정 문구 + 숫자뿐이지만 이미지에 찍히는 모든 문구는 같은 검사를 지난다(공휴일이면 공휴일 규칙까지).
+  if (texts.some((x) => textProblem(x, { onHoliday: holiday }) !== null)) {
+    return { kind: 'none', code: 'copy_blocked' }
+  }
+  const dl = dateLabelOf(date)
+  const url = socialStoryImageUrl({
+    category: 'saju',
+    kind: 'countdown',
+    title: kicker,
+    hook: headline,
+    body,
+    lists: groups.map(([label, items]) => `${label}:${items.join('|')}`).join(';'),
+    glyph: '丁未',
+    ink: { art: 'animal:goat:fire', tone: 'fire', ...(dl ? { dateLabel: dl } : {}) },
+  })
+  return { kind: 'ready', frame: 'countdown', url, texts }
+}
+
 /** 한 프레임의 이미지 URL + 문구 — 순수(시계·네트워크 없음). */
 export function buildStoryFrame(frame: IgStoryFrame, input: StoryBuildInput): StoryBuild {
   switch (frame) {
@@ -464,6 +548,8 @@ export function buildStoryFrame(frame: IgStoryFrame, input: StoryBuildInput): St
       return newPostFrame(input)
     case 'tarot':
       return tarotFrame(input)
+    case 'countdown':
+      return countdownFrame(input)
   }
 }
 

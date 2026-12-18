@@ -23,6 +23,7 @@ import { drawnLine } from '@/lib/social/drawnText'
 import { oneAnimalTexts } from '@/lib/social/publicTextRules'
 import { SOCIAL_CATEGORIES, type SocialCategory } from '@/lib/social/types'
 import { SIZE, type Element } from './tokens'
+import { isYearReportEnabled } from '@/lib/destiny/yearReport/config'
 import { drawnCopy, unsafeDrawnCopy } from './drawnCopy'
 import {
   Beat,
@@ -225,6 +226,29 @@ function settle<S extends Rec>(
   return { spec, plan, steps }
 }
 
+/** The Ipchun countdown story's fixed words (ko/en pair; the card draws en). */
+export const STORY_COUNTDOWN_MAST = { ko: '입춘 카운트다운', en: 'Ipchun countdown' } as const
+export const STORY_COUNTDOWN_CTA = {
+  ko: '나의 2027 — 프로필 링크',
+  en: 'Your 2027 — link in bio',
+} as const
+/**
+ * The countdown's call to action while the free 2027 preview is closed (YEAR_REPORT_2027 off: /2027 is a
+ * 404 and the bio does not point there) — the free reading, like the y2027 posts' own links then
+ * (series.y2027PreviewLinkOn, same switch).
+ */
+export const STORY_COUNTDOWN_CTA_NO_2027 = {
+  ko: '무료 운세 — 프로필 링크',
+  en: 'Free reading — link in bio',
+} as const
+
+/** The countdown CTA for the current /2027 switch. */
+export function storyCountdownCta(
+  env: Record<string, string | undefined> = process.env
+): (typeof STORY_COUNTDOWN_CTA)['en'] | (typeof STORY_COUNTDOWN_CTA_NO_2027)['en'] {
+  return isYearReportEnabled(env) ? STORY_COUNTDOWN_CTA.en : STORY_COUNTDOWN_CTA_NO_2027.en
+}
+
 /** spec field -> the plan's fit key */
 function keyFit(field: string): string {
   switch (field) {
@@ -400,6 +424,9 @@ function buildInk(q: URLSearchParams, copy: InkCopy): InkCard {
   }
   if (s === 'story') {
     const newpost = q.get('k') === 'newpost'
+    // the Ipchun countdown (stories.ts countdownFrame): fixed masthead and call to action; its kicker, headline,
+    // body and the ET/PT lists come in the request like any story and pass the same drawn-copy check
+    const countdown = q.get('k') === 'countdown'
     const lists = copy === 'sent' ? parseLists(q.get('li')) : []
     // a "New on the feed" story's t is its kicker line ("Korean zodiac · New reel"), not a headline: an h
     // the one-animal rule emptied (a URL stored before the rule) falls back to the label, never to that line
@@ -407,7 +434,13 @@ function buildInk(q: URLSearchParams, copy: InkCopy): InkCard {
     const spec: StorySpec = {
       tone,
       masthead: {
-        left: newpost ? 'New on the feed' : art.kind === 'tarot' ? 'Card of the day' : 'Today',
+        left: newpost
+          ? 'New on the feed'
+          : countdown
+            ? STORY_COUNTDOWN_MAST.en
+            : art.kind === 'tarot'
+              ? 'Card of the day'
+              : 'Today',
         ...(dl ? { right: dl } : {}),
       },
       art,
@@ -419,9 +452,11 @@ function buildInk(q: URLSearchParams, copy: InkCopy): InkCard {
       ...(lists.length ? { lists } : {}),
       cta: newpost
         ? 'See it on our profile'
-        : art.kind === 'tarot'
-          ? 'Pull a card — link in bio'
-          : 'Your day — link in bio',
+        : countdown
+          ? storyCountdownCta()
+          : art.kind === 'tarot'
+            ? 'Pull a card — link in bio'
+            : 'Your day — link in bio',
     }
     const r = settle(
       spec as unknown as Rec,

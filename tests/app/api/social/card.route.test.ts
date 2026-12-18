@@ -445,6 +445,28 @@ describe('GET /api/social/card — 영어 전용 기본값', () => {
   })
 })
 
+describe('GET /api/social/card — legacy Ipchun countdown story (s=story · k=countdown)', () => {
+  const headline = encodeURIComponent('Days until your Korean new year: 39')
+
+  it('draws the labeled ET/PT lines under the headline and drops a line the drawn-text rules reject', async () => {
+    const li = encodeURIComponent('Eastern time:Wed Feb 3|8:46 PM;Money:a windfall is coming')
+    const res = await GET(
+      req(`/api/social/card?s=story&k=countdown&v=saju&t=Ipchun&h=${headline}&li=${li}`)
+    )
+    expect(res.status).toBe(200)
+    const t = texts(h.renders[0].el)
+    expect(t).toContain('Days until your Korean new year: 39')
+    expect(t).toContain('Eastern time: Wed Feb 3, 8:46 PM')
+    expect(t.join(' ')).not.toMatch(/windfall|Money/)
+  })
+
+  it('other stories never draw the li lines in the legacy frame', async () => {
+    const li = encodeURIComponent('Eastern time:Wed Feb 3|8:46 PM')
+    await GET(req(`/api/social/card?s=story&k=newpost&v=saju&t=Ipchun&h=${headline}&li=${li}`))
+    expect(texts(h.renders[0].el).join(' ')).not.toContain('Eastern time')
+  })
+})
+
 describe('GET /api/social/card — 디자인 스위치(ink 기본 · d=legacy · SOCIAL_CARD_DESIGN=legacy)', () => {
   beforeEach(() => {
     delete process.env.SOCIAL_CARD_DESIGN
