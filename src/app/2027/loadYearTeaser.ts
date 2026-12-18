@@ -12,6 +12,8 @@
    2월 3일 저녁이다. vtz 가 없으면 페이지가 기기 tz 를 붙여 다시 연다(need-tz).
    로그인한 사람이 같은 출생 입력의 2027 리포트를 이미 샀으면 값 버튼 대신 "내 리포트 열기"를
    보여 준다(owned) — 산 리포트로 돌아오는 길.
+   같은 (출생 입력, 보는 사람 tz, 그날) 미리보기는 캐시한다(yearTeaserCache — 불투명 HMAC 키, owned 제외).
+   IP 한도는 예전 그대로 캐시보다 먼저 건다.
    이 파일은 모델 호출·크레딧 함수를 import 하지 않는다(테스트가 지킨다).
    ============================================================ */
 
@@ -28,9 +30,10 @@ import { isYearReportEnabled, YEAR_REPORT_TARGET_YEAR } from '@/lib/destiny/year
 import { buildYearReportFacts } from '@/lib/destiny/yearReport/facts'
 import { normalizeYearReportInput, type YearReportBirthBody } from '@/lib/destiny/yearReport/input'
 import { buildCrossTimeline } from '@/lib/destiny/yearReport/crossTimeline'
-import { buildYearCalendar } from '@/lib/destiny/yearReport/calendarModel'
+import { buildYearCalendar, todayIn } from '@/lib/destiny/yearReport/calendarModel'
 import { buildYearPreviewView } from '@/lib/destiny/yearReport/calendarView'
 import type { YearPreviewView } from '@/lib/destiny/yearReport/calendarViewTypes'
+import { cachedYearTeaser, yearTeaserCacheKey } from './yearTeaserCache'
 
 type SP = Record<string, string | string[] | undefined>
 type Lang = 'ko' | 'en'
@@ -121,25 +124,40 @@ export async function loadYearTeaser(sp: SP, now: Date = new Date()): Promise<Ye
   const body = birthInputToBody(birth)
   try {
     const n = normalizeYearReportInput(body, viewerTz ?? undefined, YEAR_REPORT_TARGET_YEAR)
-    // 사주 + 점성 — 만나는 구간은 두 체계가 다 있어야 나온다. 점성이 빠지면 미리보기를 열지 않는다.
-    const facts = await buildYearReportFacts(n.factsInput, {
-      now,
+    const key = yearTeaserCacheKey({
+      snapshot: n.snapshot,
       targetYear: YEAR_REPORT_TARGET_YEAR,
+      lang,
+      asOf: todayIn(now, n.snapshot.datesTz),
     })
-    if (facts.degraded) {
+    const { value: built } = await cachedYearTeaser(key, async () => {
+      // 사주 + 점성 — 만나는 구간은 두 체계가 다 있어야 나온다. 점성이 빠지면 미리보기를 열지 않는다.
+      const facts = await buildYearReportFacts(n.factsInput, {
+        now,
+        targetYear: YEAR_REPORT_TARGET_YEAR,
+      })
+      if (facts.degraded) return null
+      const cross = buildCrossTimeline(facts)
+      const calendar = buildYearCalendar(cross, facts, cross.datesTz, now)
+      return {
+        preview: buildYearPreviewView(calendar, lang),
+        tz: calendar.tz,
+        serverToday: calendar.asOf,
+      }
+    })
+    if (!built) {
       // 방문자에겐 실패 화면이 보이므로 오류로 남긴다(예전엔 warn 이라 모니터링에 안 잡혔다).
       logger.error('[year-teaser] astro facts unavailable — preview not shown')
       return { kind: 'error', lang, ...(fromSession ? { signedIn: true } : {}) }
     }
-    const cross = buildCrossTimeline(facts)
-    const calendar = buildYearCalendar(cross, facts, cross.datesTz, now)
+    // owned 는 사람마다 다르다 — 캐시 밖에서 매번 본다.
     const owned = await ownedReports(n.inputHash)
     return {
       kind: 'ok',
       lang,
-      preview: buildYearPreviewView(calendar, lang),
-      tz: calendar.tz,
-      serverToday: calendar.asOf,
+      preview: built.preview,
+      tz: built.tz,
+      serverToday: built.serverToday,
       birth: body,
       viewerTz,
       owned,
