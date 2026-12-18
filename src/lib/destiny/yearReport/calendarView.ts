@@ -153,7 +153,7 @@ const CARD_FIRST_LINE = {
   },
   maybe: {
     ko: '"아마도"예요. 출생 시각이 없어 달의 자리가 대강이라 날짜가 움직일 수 있어요.',
-    en: 'Only a maybe: without my birth time, my Moon is rough, so these dates could move.',
+    en: 'Only a maybe: with no birth time, my Moon is a rough guess, so dates could move.',
   },
 } as const
 const pillOf = (tone: 'clear' | 'mixed', lang: L, weeks?: boolean) =>

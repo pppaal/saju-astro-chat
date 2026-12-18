@@ -202,9 +202,12 @@ describe('My 2027 card: first key weeks that rest on a rough Moon (no birth time
     }
     const line = pvD.card.first!.line
     expect(line).toBe(
-      'Only a maybe: without my birth time, my Moon is rough, so these dates could move.'
+      'Only a maybe: with no birth time, my Moon is a rough guess, so dates could move.'
     )
     expect(line).not.toMatch(/point at the same part/)
+    // 공개 이미지에서 'rough Moon' 은 "힘든 배치"라는 판정으로 읽힌다 — 대강인 것은 달의 자리(추정)다.
+    expect(line).not.toMatch(/\bMoon is rough\b|\brough Moon\b/i)
+    expect(line).toContain('rough guess')
     // 두 줄 상자 — 단정하는 줄보다 길지 않다(스토리 · 게시물 같은 자리).
     expect(line.length).toBeLessThanOrEqual(FIRM.length)
     for (const re of BANNED) expect(JSON.stringify(pvD.card), `matched ${re}`).not.toMatch(re)
@@ -218,7 +221,7 @@ describe('My 2027 card: first key weeks that rest on a rough Moon (no birth time
       drawYear2027Card(ctx, pvD.card, sealFor('en', pvD.seal, pvD.year), format)
       const all = texts.join(' ')
       expect(all).toContain('Only a maybe:')
-      expect(all).toContain('these dates could move.')
+      expect(all).toContain('dates could move.')
       // 막대 설명(caption)은 그대로 — 첫 몇 주 줄만 단정하지 않는다.
       expect(all).not.toContain('In these weeks')
     })
