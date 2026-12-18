@@ -6,7 +6,8 @@
 //
 //   대상   그날 초안 중 Threads 로 발행된 variant 의 publishedAt 이 가장 이른 글(6시간 이내만).
 //   문구   카테고리별 중립 한 문장 2개 중 날짜 해시로 하나 + 무료 페이지 URL(UTM). 첫 글이 시리즈
-//          초안(series.ts)이면 /fortune/<동물> + utm_campaign=y27_<동물>|wk_<동물> (여전히 하루 1번).
+//          초안(series.ts)이면 y2027 은 /2027(무료 미리보기) + utm_campaign=y27_<동물>, week12 는
+//          /fortune/<동물> + utm_campaign=wk_<동물> (여전히 하루 1번).
 //          publicTextRules 검사(금지 표현·한글·하늘 주장·개인 예측·외부 연락) + URL 은 정확히 1개,
 //          우리 도메인만.
 //   게시   Threads 컨테이너(TEXT, reply_to_id) → threads_publish (threads_content_publish ·
@@ -31,7 +32,7 @@ import {
   bannedHits,
 } from './publicTextRules'
 import { postThreadsReply } from './replies/threadsReplies'
-import { seriesCampaign } from './series'
+import { Y2027_CTA_PATH, seriesCampaign, y2027PreviewLinkOn } from './series'
 import { getThreadsAccessToken } from './threadsToken'
 import {
   draftCategory,
@@ -55,15 +56,16 @@ export function selfLinkReplyEnabled(): boolean {
 }
 
 /**
- * 카테고리 → 로그인 없이 열리는 무료 페이지. /calendar 는 로그인이 필요해 /free 로 보낸다.
- * (src/app/tarot/daily · free · compatibility/free · fortune)
+ * 카테고리 → 로그인 없이 열리는 무료 페이지. /calendar 는 생년월일만 넣으면 로그인 없이 그 달 달력이
+ * 나온다(무료 · 성장 계획 #2 — 예전 주석의 "로그인 필요"는 낡은 말이었다).
+ * (src/app/tarot/daily · free · compatibility/free · calendar · fortune)
  */
 export const SELF_LINK_PATHS: Record<SocialCategory, string> = {
   tarot: '/tarot/daily',
   saju: '/free',
   astrology: '/free',
   compatibility: '/compatibility/free',
-  calendar: '/free',
+  calendar: '/calendar',
   zodiac: '/fortune',
 }
 
@@ -78,20 +80,26 @@ export const SELF_LINK_TEMPLATES: Record<SocialCategory, readonly [string, strin
   saju: ['A free look at your own four pillars (Saju):', 'Free Saju (four pillars) basics here:'],
   astrology: ['A free look at your own chart:', 'Free chart basics are here:'],
   compatibility: ['A free compatibility check is here:', 'Free compatibility basics here:'],
-  calendar: ['A free look at your own timing:', 'Free timing basics are here:'],
+  // /calendar 가 실제로 주는 것 — 이달의 좋은 날 · 쉬어 갈 날과 그 이유(무료, 로그인 없이).
+  calendar: [
+    'Your good and take-it-easy days this month, free:',
+    'A free calendar of your good and take-it-easy days, each with its reason:',
+  ],
   zodiac: ['Free daily Chinese zodiac fortune for every sign:', 'Free daily Chinese zodiac notes:'],
 }
 
 /**
  * 시리즈 첫 글(series.ts)의 링크 앞 문장 — 질문·요청·예측 없음.
- * 링크 대상 /fortune/<slug> 는 *하루* 띠 운세 페이지다(2027 년·주간 페이지가 아니다) —
- * 그래서 문장은 페이지가 실제로 주는 것("free daily reading")만 약속한다. "Today's" 도 쓰지
- * 않는다 — /fortune 은 KST 날짜라 미 동부 오전 10시부터는 다음 날 운세를 보여 준다.
+ * - y2027 → /2027 무료 미리보기: 생년월일로 내 사주 새해(입춘)가 내 시간대로 언제인지와 첫 구간.
+ *   그래서 문장은 그것만 약속한다(돈 · 건강 · "you will" 없음, 가격 없음).
+ * - week12 → /fortune/<slug> 는 *하루* 띠 운세 페이지다(주간 페이지가 아니다) — 문장은 페이지가 실제로
+ *   주는 것("free daily reading")만 약속한다. "Today's" 도 쓰지 않는다 — /fortune 은 KST 날짜라 미 동부
+ *   오전 10시부터는 다음 날 운세를 보여 준다.
  */
 export const SERIES_SELF_LINK_TEMPLATES: Record<SocialSeries, readonly [string, string]> = {
   y2027: [
-    'A free daily reading for your birth-year animal:',
-    'Free daily notes for your Chinese zodiac animal:',
+    'When your own 2027 starts, from your birth date, free:',
+    'A free preview of your 2027, from your birth date:',
   ],
   week12: [
     'Free daily reading for your birth-year animal:',
@@ -99,9 +107,15 @@ export const SERIES_SELF_LINK_TEMPLATES: Record<SocialSeries, readonly [string, 
   ],
 }
 
+/** y2027 글인데 판매 플래그가 꺼져 링크가 /fortune 일 때 — 예전 y2027 문장(띠 하루 운세만 약속). */
+export const Y2027_FORTUNE_SELF_LINK_TEMPLATES: readonly [string, string] = [
+  'A free daily reading for your birth-year animal:',
+  'Free daily notes for your Chinese zodiac animal:',
+]
+
 /**
- * slug 별 문장 — 'all' 은 열두 띠 목록 페이지, 'sheep' 은 페이지가 Sheep 으로 쓰므로 글의
- * Goat 와 이어 준다. 그 밖의 slug 는 시리즈 문장.
+ * /fortune 링크(week12)의 slug 별 문장 — 'all' 은 열두 띠 목록 페이지, 'sheep' 은 페이지가 Sheep 으로
+ * 쓰므로 글의 Goat 와 이어 준다. 그 밖의 slug 는 시리즈 문장. y2027(/2027)에는 쓰지 않는다.
  */
 export const SERIES_SLUG_SELF_LINK_TEXT: Readonly<Record<string, string>> = {
   all: 'Free daily readings for all 12 animals:',
@@ -112,7 +126,10 @@ function siteBase(): string {
   return (process.env.NEXT_PUBLIC_BASE_URL || 'https://destinypal.com').trim().replace(/\/+$/, '')
 }
 
-/** 링크 대상 — 기본은 카테고리 무료 페이지, 시리즈 초안은 /fortune/<slug> + y27_/wk_ 캠페인. */
+/**
+ * 링크 대상 — 기본은 카테고리 무료 페이지. 시리즈 초안: y2027 은 /2027(무료 미리보기, 띠와 무관 —
+ * 생년월일로 연다) + y27_<slug>, week12 는 /fortune/<slug> + wk_<slug>.
+ */
 export interface SelfLinkTarget {
   path: string
   campaign: string
@@ -121,12 +138,26 @@ export interface SelfLinkTarget {
 
 const ANIMAL_SLUG_RE = /^[a-z]{2,10}$/
 
-/** 초안 → 링크 대상. 시리즈 slug 'all' 은 /fortune. */
+/** y2027 시리즈 링크 — 무료 2027 미리보기(series.ts Y2027_CTA_PATH 와 같은 곳). */
+export const Y2027_SELF_LINK_PATH = Y2027_CTA_PATH
+
+/**
+ * 초안 → 링크 대상. week12 slug 'all' 은 /fortune. y2027 은 판매 플래그(YEAR_REPORT_2027)가 꺼져 /2027 이
+ * 404 면 예전처럼 /fortune/<동물>(y27_ 캠페인은 그대로).
+ */
 export function selfLinkTarget(
   draft: Pick<SocialPostDraft, 'category' | 'series' | 'seriesSlug'>
 ): SelfLinkTarget {
   const category = draft.category ?? 'tarot'
-  if (draft.series === 'y2027' || draft.series === 'week12') {
+  if (draft.series === 'y2027' && y2027PreviewLinkOn()) {
+    const slug = (draft.seriesSlug ?? 'all').toLowerCase()
+    return {
+      path: Y2027_SELF_LINK_PATH,
+      campaign: seriesCampaign('y2027', ANIMAL_SLUG_RE.test(slug) ? slug : 'all'),
+      series: 'y2027',
+    }
+  }
+  if (draft.series === 'week12' || draft.series === 'y2027') {
     const slug = (draft.seriesSlug ?? 'all').toLowerCase()
     const path = slug !== 'all' && ANIMAL_SLUG_RE.test(slug) ? `/fortune/${slug}` : '/fortune'
     return { path, campaign: seriesCampaign(draft.series, slug), series: draft.series }
@@ -161,13 +192,15 @@ export function selfLinkText(
   target?: SelfLinkTarget
 ): string {
   const url = selfLinkUrl(category, target)
-  if (target?.series) {
+  if (target?.series && /^\/fortune(?:\/|$)/.test(target.path)) {
     const slug = target.path === '/fortune' ? 'all' : target.path.replace(/^\/fortune\//, '')
     const fixed = SERIES_SLUG_SELF_LINK_TEXT[slug]
     if (fixed) return `${fixed} ${url}`
   }
   const pair = target?.series
-    ? SERIES_SELF_LINK_TEMPLATES[target.series]
+    ? target.series === 'y2027' && target.path !== Y2027_SELF_LINK_PATH
+      ? Y2027_FORTUNE_SELF_LINK_TEMPLATES
+      : SERIES_SELF_LINK_TEMPLATES[target.series]
     : (SELF_LINK_TEMPLATES[category] ?? SELF_LINK_TEMPLATES.saju)
   return `${pair[dayHash(dayKey) % pair.length]} ${url}`
 }

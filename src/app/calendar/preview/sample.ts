@@ -67,6 +67,16 @@ export function sampleBirthProseEn(): string {
   return `${formatDateEn(SAMPLE_BIRTH.birthDate)}${time ? `, ${time}` : ''}`
 }
 
+/**
+ * 처음 온 /calendar 의 'Example' 달 이름표 옆 한 줄 — 남의(만든) 사람이라는 것과 출생 · 장소.
+ * EN 'A made-up person, born Feb 9, 1995, 6:40 AM, Seoul'.
+ */
+export function sampleBornLine(lang: 'ko' | 'en'): string {
+  return lang === 'ko'
+    ? '만든 예시 인물 · 1995년 2월 9일 06:40, 서울생'
+    : `A made-up person, born ${sampleBirthProseEn()}, ${samplePlace('en')}`
+}
+
 /** 월·일 티어 끝 안내 — 이 화면이 예시라는 것과 내 달력으로 가는 길. */
 export function sampleNote(lang: 'ko' | 'en'): string {
   return lang === 'ko'

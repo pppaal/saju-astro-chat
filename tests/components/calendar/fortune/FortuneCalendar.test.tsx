@@ -24,6 +24,7 @@ import FortuneCalendar from '@/components/calendar/fortune/FortuneCalendar'
 import styles from '@/components/calendar/fortune/FortuneCalendar.module.css'
 import { dkeyAttr } from '@/components/calendar/fortune/DayRead'
 import { makeLaViewerModel, makeModel, makeMonth } from './fixture'
+import { resetFunnelOnceForTests } from '@/lib/metrics/funnelOnce'
 
 const trackFunnel = vi.fn()
 vi.mock('@/lib/metrics/trackFunnel', () => ({ trackFunnel: (e: string) => trackFunnel(e) }))
@@ -626,7 +627,11 @@ describe('ask and add to calendar', () => {
     expect(gHref).not.toMatch(/1995|06%3A40|Seoul/)
     // 고정 안내 줄 — 읽기는 경향이지 약속이 아니다(Google 메모 · .ics 둘 다).
     const details = new URL(gHref).searchParams.get('details') ?? ''
-    expect(details.split('\n').at(-1)).toBe('A reading is a tendency, not a promise.')
+    expect(details.split('\n')).toContain('A reading is a tendency, not a promise.')
+    // 성장 계획 #2 — 마지막 줄은 내 달 전체로 돌아오는 링크(출생 값 없음).
+    expect(details.split('\n').at(-1)).toBe(
+      'Your full month: destinypal.com/calendar?utm_source=ics'
+    )
     fireEvent.click(within(dialog()).getByRole('button', { name: /Apple or Outlook/ }))
     expect(createObjectURL).toHaveBeenCalledTimes(1)
     const blob = (createObjectURL.mock.calls[0] as unknown as [Blob])[0]
@@ -635,6 +640,9 @@ describe('ask and add to calendar', () => {
     expect(ics).toContain('DTSTART;VALUE=DATE:20261220')
     expect(ics).toContain('DTEND;VALUE=DATE:20261221')
     expect(ics.replace(/\r\n /g, '')).toContain('A reading is a tendency\\, not a promise.')
+    expect(ics.replace(/\r\n /g, '')).toContain(
+      'URL:https://destinypal.com/calendar?utm_source=ics&utm_medium=cal_file'
+    )
     expect(ics).not.toMatch(/1995|06:40|Seoul/)
     expect(trackFunnel).toHaveBeenCalledWith('calendar.add_to_calendar')
     expect(screen.getByRole('status').textContent).toContain('Calendar file saved')
@@ -1322,5 +1330,116 @@ describe('date basis (where you are now)', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
     const url = new URL(fetchMock.mock.calls[0][0], 'http://x')
     expect(url.searchParams.get('vtz')).toBe('America/Los_Angeles')
+  })
+})
+
+// 성장 계획 #2 · #3 — 무료 2027 미리보기 교차 링크와 퍼널 이벤트(이름만, 예시 달은 세지 않음).
+describe('growth: 2027 cross-link and funnel events', () => {
+  beforeEach(() => resetFunnelOnceForTests())
+  const shownCalls = () => trackFunnel.mock.calls.filter((c) => c[0] === 'calendar.shown').length
+  const monthFetch = () =>
+    vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () => ({
+        data: { month: makeMonth(new URL(url, 'http://x').searchParams.get('ym')!) },
+      }),
+    }))
+
+  it('footer and day sheet link to the free 2027 preview only when the server passes yearHref', async () => {
+    const { unmount } = render(<FortuneCalendar model={makeModel()} yearHref="/2027" />)
+    const footerLink = document.querySelector('footer a[data-cross="year"]')
+    expect(footerLink?.getAttribute('href')).toBe('/2027')
+    expect(footerLink?.textContent).toBe('When does your 2027 start? Free')
+    fireEvent.click(cell('2026-12-20'))
+    await flushFrames()
+    const sheetLink = within(dialog()).getByRole('link', {
+      name: 'When does your 2027 start? Free',
+    })
+    expect(sheetLink.getAttribute('href')).toBe('/2027')
+    unmount()
+    render(<FortuneCalendar model={makeModel()} />)
+    expect(document.querySelector('a[data-cross="year"]')).toBeNull()
+    expect(screen.queryByRole('link', { name: /When does your 2027 start/ })).toBeNull()
+  })
+
+  it('counts a click on the 2027 cross-link (name only, origin-only referrer), not on the sample month', async () => {
+    const stop = (e: Event) => e.preventDefault()
+    document.addEventListener('click', stop, true)
+    try {
+      const { unmount } = render(<FortuneCalendar model={makeModel()} yearHref="/2027" />)
+      const footerLink = document.querySelector('footer a[data-cross="year"]') as HTMLElement
+      // 출생 쿼리가 담긴 이 주소가 다음 페이지의 referrer 로 가지 않게.
+      expect(footerLink.getAttribute('referrerpolicy')).toBe('origin')
+      fireEvent.click(footerLink)
+      expect(trackFunnel.mock.calls.filter((c) => c[0] === 'calendar.year_click')).toEqual([
+        ['calendar.year_click'],
+      ])
+      fireEvent.click(cell('2026-12-20'))
+      await flushFrames()
+      const sheetLink = within(dialog()).getByRole('link', {
+        name: 'When does your 2027 start? Free',
+      })
+      expect(sheetLink.getAttribute('referrerpolicy')).toBe('origin')
+      fireEvent.click(sheetLink)
+      expect(trackFunnel.mock.calls.filter((c) => c[0] === 'calendar.year_click')).toHaveLength(2)
+      unmount()
+      trackFunnel.mockClear()
+      render(<FortuneCalendar model={makeModel({ sample: true })} yearHref="/2027" />)
+      fireEvent.click(document.querySelector('footer a[data-cross="year"]') as HTMLElement)
+      expect(trackFunnel).not.toHaveBeenCalledWith('calendar.year_click')
+    } finally {
+      document.removeEventListener('click', stop, true)
+    }
+  })
+
+  it('counts "calendar shown" once per view, with the event name only', () => {
+    const { rerender, unmount } = render(<FortuneCalendar model={makeModel()} />)
+    expect(shownCalls()).toBe(1)
+    rerender(<FortuneCalendar model={makeModel()} />)
+    unmount()
+    render(<FortuneCalendar model={makeModel()} />)
+    expect(shownCalls()).toBe(1)
+    for (const call of trackFunnel.mock.calls) expect(call).toHaveLength(1)
+  })
+
+  it('never counts the sample month as a shown calendar', () => {
+    render(<FortuneCalendar model={makeModel({ sample: true })} />)
+    expect(shownCalls()).toBe(0)
+  })
+
+  it('counts a month switch (name only), not on the sample month', async () => {
+    vi.stubGlobal('fetch', monthFetch())
+    const { unmount } = render(<FortuneCalendar model={makeModel()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Next month' }))
+    expect(trackFunnel).toHaveBeenCalledWith('calendar.month_switch')
+    unmount()
+    trackFunnel.mockClear()
+    render(<FortuneCalendar model={makeModel({ sample: true })} />)
+    const next = screen.getByRole('button', { name: 'Next month' })
+    if (!(next as HTMLButtonElement).disabled) fireEvent.click(next)
+    expect(trackFunnel).not.toHaveBeenCalledWith('calendar.month_switch')
+  })
+
+  it("counts opening 'Why this day?' (name only), not on the sample month", async () => {
+    const { unmount } = render(<FortuneCalendar model={makeModel()} />)
+    fireEvent.click(cell('2026-12-20'))
+    await flushFrames()
+    const why = within(dialog()).getByText('Why this day?').closest('details')!
+    why.open = true
+    fireEvent(why, new Event('toggle'))
+    expect(trackFunnel).toHaveBeenCalledWith('calendar.why_open')
+    // 닫을 때는 세지 않는다.
+    trackFunnel.mockClear()
+    why.open = false
+    fireEvent(why, new Event('toggle'))
+    expect(trackFunnel).not.toHaveBeenCalledWith('calendar.why_open')
+    unmount()
+    render(<FortuneCalendar model={makeModel({ sample: true })} />)
+    fireEvent.click(cell('2026-12-20'))
+    await flushFrames()
+    const sampleWhy = within(dialog()).getByText('Why this day?').closest('details')!
+    sampleWhy.open = true
+    fireEvent(sampleWhy, new Event('toggle'))
+    expect(trackFunnel).not.toHaveBeenCalledWith('calendar.why_open')
   })
 })

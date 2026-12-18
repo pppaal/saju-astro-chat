@@ -164,7 +164,10 @@ describe('calendar file (.ics)', () => {
     expect(url.searchParams.get('action')).toBe('TEMPLATE')
     expect(url.searchParams.get('dates')).toBe('20261220/20261221')
     expect(url.searchParams.get('text')).toBe(note.title)
-    expect(url.searchParams.get('details')).toBe(note.lines.join('\n'))
+    // 성장 계획 #2 — 설명 끝에 되돌아오는 링크 한 줄(share/icsBacklink).
+    expect(url.searchParams.get('details')).toBe(
+      `${note.lines.join('\n')}\n\nYour full month: destinypal.com/calendar?utm_source=ics`
+    )
   })
 })
 

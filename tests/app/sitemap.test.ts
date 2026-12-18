@@ -59,6 +59,28 @@ describe('sitemap — 언어별 URL 쌍', () => {
     expect(cardEntries).toHaveLength(156)
   })
 
+  // 성장 계획 #2 — 무료 2027 미리보기와 달력 예시 달이 진입점으로 실린다.
+  it('includes the free /calendar, its /calendar/preview sample month and the free /2027 preview (en/ko)', () => {
+    for (const p of ['/2027', '/calendar', '/calendar/preview']) {
+      expect(urls.has(`${BASE}${p}`), p).toBe(true)
+      expect(urls.has(`${BASE}/ko${p}`), p).toBe(true)
+    }
+  })
+
+  it('drops /2027 when the year sales kill switch is off', () => {
+    const prev = process.env.YEAR_REPORT_2027
+    process.env.YEAR_REPORT_2027 = 'off'
+    try {
+      const off = new Set(sitemap().map((e) => e.url))
+      expect(off.has(`${BASE}/2027`)).toBe(false)
+      expect(off.has(`${BASE}/calendar`)).toBe(true)
+      expect(off.has(`${BASE}/calendar/preview`)).toBe(true)
+    } finally {
+      if (prev === undefined) delete process.env.YEAR_REPORT_2027
+      else process.env.YEAR_REPORT_2027 = prev
+    }
+  })
+
   it('중복 URL 이 없다', () => {
     expect(urls.size).toBe(entries.length)
   })

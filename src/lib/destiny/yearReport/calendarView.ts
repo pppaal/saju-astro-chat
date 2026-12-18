@@ -28,6 +28,7 @@ import {
 } from './calendarModel'
 import { signatureLabel, templateDay, templateYearCalendarText } from './calendarTemplates'
 import { icsDate, icsUtc, type IcsEvent } from './ics'
+import { icsBacklinkLine, icsBacklinkUrl } from '@/lib/share/icsBacklink'
 import type { YearCalendarText } from './reportSchema'
 import { yearCalendarMainSize } from './validate'
 import type {
@@ -197,6 +198,20 @@ interface IcsCtx {
   uidBase: string
   year: number
   lang: L
+  /**
+   * 되돌아오는 링크(성장 계획 #2) — 무료 /2027 미리보기 파일만 켠다: 설명 끝 "Your full month: …" 한 줄
+   * + URL: 속성(맨 /calendar, 출생 정보 없음). 산 리포트의 파일 · 공유 화면은 그대로.
+   */
+  backlink?: boolean
+}
+
+/** 설명 줄들 끝에 되돌아오는 링크를 붙이고(켜졌을 때) URL 을 고른다. */
+function withBacklink(lines: string[], c: IcsCtx): { desc: string; url?: string } {
+  if (!c.backlink) return { desc: lines.join('\n') }
+  return {
+    desc: [...lines, '', icsBacklinkLine(c.lang)].join('\n'),
+    url: icsBacklinkUrl('y27_file'),
+  }
 }
 
 const uidOf = (c: IcsCtx, ref: string) => `${c.uidBase}-${ref}-${c.year}@destinypal.com`
@@ -218,14 +233,17 @@ function dayIcs(
   return {
     uid: uidOf(c, d.ref),
     title: `${t.title} (DestinyPal ${c.year})`,
-    desc: [
-      t.line,
-      '',
-      `${pick(lang, '사주', 'Saju')}: ${t.whySaju}`,
-      `${pick(lang, '하늘', 'Sky')}: ${t.whySky}`,
-      '',
-      DISCLAIMER[lang],
-    ].join('\n'),
+    ...withBacklink(
+      [
+        t.line,
+        '',
+        `${pick(lang, '사주', 'Saju')}: ${t.whySaju}`,
+        `${pick(lang, '하늘', 'Sky')}: ${t.whySky}`,
+        '',
+        DISCLAIMER[lang],
+      ],
+      c
+    ),
     allDay: !utc,
     start: utc ? icsUtc(utc) : icsDate(d.date),
     end: utc ? icsUtc(utc, 60) : icsDate(addDays(d.date, 1)),
@@ -242,15 +260,18 @@ function stretchIcs(
   return {
     uid: uidOf(c, s.ref),
     title: `${PILL[s.tone][lang]}: ${t.title} (DestinyPal ${c.year})`,
-    desc: [
-      t.line,
-      t.do,
-      '',
-      `${pick(lang, '사주', 'Saju')}: ${t.whySaju}`,
-      `${pick(lang, '하늘', 'Sky')}: ${t.whySky}`,
-      '',
-      DISCLAIMER[lang],
-    ].join('\n'),
+    ...withBacklink(
+      [
+        t.line,
+        t.do,
+        '',
+        `${pick(lang, '사주', 'Saju')}: ${t.whySaju}`,
+        `${pick(lang, '하늘', 'Sky')}: ${t.whySky}`,
+        '',
+        DISCLAIMER[lang],
+      ],
+      c
+    ),
     allDay: true,
     start: icsDate(s.from),
     end: icsDate(addDays(s.to, 1)),
@@ -263,7 +284,7 @@ function callIcs(s: CalCall, yc: { line: string; do: string } | null, c: IcsCtx)
   return {
     uid: uidOf(c, s.ref),
     title: `${CALL_SPAN_TITLE[lang]} (DestinyPal ${c.year})`,
-    desc: [...(yc ? [yc.line, yc.do, ''] : []), DISCLAIMER[lang]].join('\n'),
+    ...withBacklink([...(yc ? [yc.line, yc.do, ''] : []), DISCLAIMER[lang]], c),
     allDay: true,
     start: icsDate(s.from),
     end: icsDate(addDays(s.to, 1)),
@@ -850,7 +871,7 @@ export function buildYearPreviewView(cal: YearCalendar, lang: L): YearPreviewVie
   const Y = cal.targetYear
   const chrome = chromeOf(cal, lang)
   const tpl = templateYearCalendarText(cal, lang)
-  const ics: IcsCtx = { uidBase: 'preview', year: Y, lang }
+  const ics: IcsCtx = { uidBase: 'preview', year: Y, lang, backlink: true }
   const first = cal.stretches[0] ?? null
   const ip = cal.clocks.ipchun
   const nx = cal.clocks.nextIpchun

@@ -1,0 +1,277 @@
+/* 처음 온 /calendar 의 'Example' 달(SamplePeek) — 쉬운 달력과 같은 아이콘 색 토큰을 이 카드에 둔다
+   (IconSprite 심볼이 --sun · --cloud · --plain · --cutout 을 상속). 칸은 누를 수 없는 작은 격자. */
+
+.peek {
+  color-scheme: light;
+  --sun: #c26a00;
+  --sun-ink: #9a5200;
+  --cloud: #557089;
+  --plain: #8a857c;
+  --cutout: #ffffff;
+  --pk-surface: #ffffff;
+  --pk-ink: #1d1b18;
+  --pk-ink-2: #4a463f;
+  --pk-ink-3: #6b655b;
+  --pk-line: #e6e1d6;
+  --pk-today: #1d1b18;
+  --pk-on-today: #ffffff;
+  --pk-wash-good: #fff6e3;
+  --pk-badge-bg: #1d1b18;
+  --pk-badge-ink: #ffffff;
+
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  border-radius: 20px;
+  border: 1px solid var(--pk-line);
+  background: var(--pk-surface);
+  color: var(--pk-ink);
+  padding: 14px 14px 12px;
+  box-shadow:
+    0 1px 2px rgba(30, 25, 15, 0.05),
+    0 6px 22px rgba(30, 25, 15, 0.05);
+}
+
+@media (prefers-color-scheme: dark) {
+  .peek {
+    color-scheme: dark;
+    --sun: #f2ae45;
+    --sun-ink: #f2ae45;
+    --cloud: #97aec6;
+    --plain: #8e897f;
+    --cutout: #1b1a18;
+    --pk-surface: #1b1a18;
+    --pk-ink: #eeeae3;
+    --pk-ink-2: #c3bdb2;
+    --pk-ink-3: #9a9488;
+    --pk-line: #2f2d29;
+    --pk-today: #eeeae3;
+    --pk-on-today: #141312;
+    --pk-wash-good: #2a2316;
+    --pk-badge-bg: #eeeae3;
+    --pk-badge-ink: #141312;
+  }
+}
+
+.peek *,
+.peek *::before,
+.peek *::after {
+  box-sizing: border-box;
+}
+
+.ic {
+  width: 1em;
+  height: 1em;
+  display: inline-block;
+  vertical-align: middle;
+  flex: none;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--pk-badge-bg);
+  color: var(--pk-badge-ink);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.who {
+  font-size: 12.5px;
+  color: var(--pk-ink-3);
+  line-height: 1.35;
+}
+
+.month {
+  margin: 8px 0 6px;
+  font-family: Fraunces, Georgia, 'Times New Roman', serif;
+  font-optical-sizing: auto;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.yr {
+  font-weight: 400;
+  color: var(--pk-ink-2);
+}
+
+.zone {
+  font-family:
+    Figtree,
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--pk-ink-3);
+}
+
+.dow,
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.dow span {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--pk-ink-3);
+  padding-bottom: 2px;
+}
+
+.cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  padding: 2px 0 3px;
+  border-radius: 10px;
+  border: 2px solid transparent;
+}
+
+.num {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cell .ic {
+  font-size: 16px;
+}
+
+.today .num {
+  background: var(--pk-today);
+  color: var(--pk-on-today);
+}
+
+.past .num {
+  color: var(--pk-ink-3);
+  font-weight: 500;
+}
+
+.past .ic {
+  opacity: 0.5;
+}
+
+.picked {
+  border-color: var(--sun);
+  background: var(--pk-wash-good);
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 6px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--pk-line);
+  font-size: 12.5px;
+  color: var(--pk-ink-2);
+}
+
+.key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.key .ic {
+  font-size: 15px;
+}
+
+.why {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--pk-wash-good);
+}
+
+.whyHead {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--pk-ink-2);
+}
+
+.whyHead .ic {
+  font-size: 16px;
+}
+
+.whyHead b {
+  color: var(--pk-ink);
+}
+
+.whyText {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--pk-ink);
+}
+
+.forWho {
+  font-weight: 600;
+  color: var(--pk-ink-2);
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 4px;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--sun-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.link:focus-visible {
+  outline: 3px solid var(--sun);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.skeleton {
+  height: 252px;
+  margin-top: 10px;
+  border-radius: 14px;
+  background: linear-gradient(90deg, var(--pk-line), var(--pk-surface), var(--pk-line));
+  opacity: 0.5;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton {
+    background-size: 200% 100%;
+    animation: shimmer 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}

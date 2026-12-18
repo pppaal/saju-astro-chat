@@ -1,7 +1,9 @@
 'use client'
 
 /* /2027 — 구매 카드("Unlock for N credits", 산 뒤 받는 것 목록)와 구매 직후 스트리밍 미리보기.
-   - 비로그인 → 기존 로그인 모달(돌아올 곳 = 지금 이 미리보기 URL).
+   - 비로그인 → 기존 로그인 모달(돌아올 곳 = 지금 이 미리보기 URL) — 맥락 'year_report' 라 모달 글이
+     이 리포트 이야기다(가격 · 덮는 팩 · 무료 미리보기는 그대로). 이메일 코드 로그인이 켜져 있으면
+     (AUTH_EMAIL_CODE) 같은 패널에 'Continue with email' 이 뜬다 — 인앱 브라우저에선 그게 먼저.
    - 잔액 부족(402) → apiFetch 가 기존 크레딧 모달을 띄운다(여기선 한 줄 안내만).
    - 멱등 키는 같은 출생 입력이면 탭 세션 동안 같은 값 — 두 번 눌러도, 새로고침 뒤 다시 눌러도
      서버가 같은 리포트를 돌려주고 다시 과금하지 않는다. 다른 탭(다른 키)이 같은 입력으로 동시에
@@ -22,6 +24,7 @@ import type { YearReportBirthBody } from '@/lib/destiny/yearReport/input'
 import { IconCheck, cx } from '@/components/yearReport/ui'
 import styles from '@/components/yearReport/yearCalendar.module.css'
 import { packCoverLine } from './packCover'
+import { trackFunnel } from '@/lib/metrics/trackFunnel'
 
 type Lang = 'ko' | 'en'
 type Phase =
@@ -94,7 +97,9 @@ export default function UnlockYearReport({
     if (busy.current) return
     if (status === 'loading') return
     if (status !== 'authenticated') {
-      showLogin(`${window.location.pathname}${window.location.search}`)
+      // 'year_report' — 상담 크레딧 이야기 대신 이 리포트 가격 · 덮는 팩 · '무료 미리보기는 그대로'
+      // (loginPrompt.yearReportPromptCopy, 성장 계획 #1). 돌아올 곳은 그대로 이 미리보기 주소.
+      showLogin(`${window.location.pathname}${window.location.search}`, 'year_report')
       return
     }
     busy.current = true
@@ -248,7 +253,17 @@ export default function UnlockYearReport({
           </li>
         ))}
       </ul>
-      <button type="button" className={styles.payBtn} onClick={unlock} disabled={working}>
+      <button
+        type="button"
+        className={styles.payBtn}
+        onClick={() => {
+          // 퍼널(성장 계획 #3) — '열기'를 누름(로그인 전 클릭 포함). 이름만 — 구매 흐름은 그대로.
+          // unlock() 이 아무것도 안 하는 누름(진행 중 · 세션 확인 중)은 세지 않는다.
+          if (!busy.current && status !== 'loading') trackFunnel('year.unlock_click')
+          void unlock()
+        }}
+        disabled={working}
+      >
         {working
           ? L('달력을 만드는 중…', 'Making your calendar…')
           : L(`${price}크레딧으로 열기`, `Unlock for ${price} credits`)}

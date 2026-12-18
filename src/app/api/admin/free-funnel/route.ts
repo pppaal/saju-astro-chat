@@ -31,7 +31,7 @@ import { Prisma } from '@prisma/client'
 import { logger } from '@/lib/logger'
 import { adminDaysQuerySchema, formatZodErrors } from '@/lib/api/zodValidation'
 import { getShareCreatedCounts } from '@/lib/metrics/shareCounts'
-import { FREE_TOOL_PATHS } from '@/lib/free/freeToolPaths'
+import { FREE_TOOL_DETAIL_PATHS, FREE_TOOL_PATHS } from '@/lib/free/freeToolPaths'
 import { kstWindowStart } from '@/lib/admin/businessDay'
 import { HUB_DIRECT_LABEL, hubSourcesSql } from '@/lib/admin/visitSource'
 import { isMissingColumnError } from '@/lib/admin/visitSourceBreakdown'
@@ -160,10 +160,12 @@ export const GET = withApiMiddleware(
           `),
           // 경로별 순방문자 / 총조회 (퍼널 경유 무관 — 전체 도달). 무료 도구의 하위
           // 경로(띠 궁합 조합, 타로 카드별 등)는 도구 경로 하나로 묶는다. 공유 링크
-          // 도착(/r/{token})도 '/r' 하나로 묶어 공유→유입 루프를 볼 수 있게 한다.
+          // 도착(/r/{token})도 '/r' 하나로 묶어 공유→유입 루프를 볼 수 있게 한다. 달력 예시 달 ·
+          // 출생 쿼리 결과(비콘 가상 경로)는 묶지 않고 따로 — 랜딩 대비 결과 비율을 보려고.
           prisma.$queryRaw<Row[]>(Prisma.sql`
             SELECT
-              CASE WHEN "path" LIKE ${`${SHARE_LANDING}/%`} THEN ${SHARE_LANDING}::text
+              CASE WHEN "path" IN (${Prisma.join([...FREE_TOOL_DETAIL_PATHS])}) THEN "path"
+              WHEN "path" LIKE ${`${SHARE_LANDING}/%`} THEN ${SHARE_LANDING}::text
               ${Prisma.join(
                 FREE_TOOL_PATHS.map(
                   (p) => Prisma.sql`WHEN "path" LIKE ${`${p}/%`} THEN ${p}::text`

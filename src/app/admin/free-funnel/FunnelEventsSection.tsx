@@ -11,6 +11,7 @@ import {
   FUNNEL_EVENT_TYPES,
   type FunnelEventType,
 } from '@/lib/metrics/funnelEventTypes'
+import { GROWTH_FUNNEL_EVENTS, GROWTH_FUNNEL_STEPS } from '@/lib/metrics/growthFunnelSteps'
 
 interface TypeStats {
   type: string
@@ -41,7 +42,13 @@ const BEACON_LABEL: Record<string, string> = {
   'destiny.counselor_question': '인생 흐름 → 추천 질문',
   'calendar.counselor_cta': '캘린더 → 상담사 버튼',
   'calendar.counselor_question': '캘린더 → 추천 질문',
+  'calendar.counselor_day': '캘린더 → 그날 상담',
+  ...Object.fromEntries(GROWTH_FUNNEL_STEPS.map((s) => [s.event, s.label])),
 }
+
+/** a ÷ b 를 % 로(분모 0 이면 '—'). */
+const pctOf = (a: number, b: number): string =>
+  b > 0 ? `${Math.round((a / b) * 1000) / 10}%` : '—'
 
 const isPaywall = (t: string): t is FunnelEventType =>
   (FUNNEL_EVENT_TYPES as readonly string[]).includes(t)
@@ -68,7 +75,13 @@ export default function FunnelEventsSection({ days }: { days: number }) {
   }, [days])
 
   const byType = new Map((data?.types ?? []).map((t) => [t.type, t]))
-  const beacons = (data?.types ?? []).filter((t) => !isPaywall(t.type))
+  // 달력 · 2027 단계는 아래 고정 표에서 — 일반 비콘 표엔 나머지만.
+  const beacons = (data?.types ?? []).filter(
+    (t) => !isPaywall(t.type) && !GROWTH_FUNNEL_EVENTS.has(t.type)
+  )
+  // 단계 비율은 사람 수(그날 익명 해시 · 로그인 id 의 COUNT DISTINCT)로 — 건수로 나누면 같은 사람이
+  // 예시 달을 보고 돌아오거나 새로고침한 만큼 분모 · 분자가 부풀어 전환율이 틀어진다.
+  const peopleOf = (e: string) => byType.get(e)?.people ?? 0
   const recent = (data?.days ?? []).slice(0, 7)
 
   return (
@@ -133,6 +146,70 @@ export default function FunnelEventsSection({ days }: { days: number }) {
                 </tr>
               </tfoot>
             </table>
+          </div>
+
+          <div
+            className="overflow-x-auto rounded-2xl border border-stone-200 bg-white shadow-sm"
+            data-testid="growth-steps"
+          >
+            <table className="w-full min-w-[640px] text-sm">
+              <thead>
+                <tr className="border-b border-stone-100 text-left text-xs text-stone-500">
+                  <th className="px-3 py-2 font-medium">무료 달력 · 2027 단계</th>
+                  <th className="px-3 py-2 text-right font-medium">합계</th>
+                  <th className="px-3 py-2 text-right font-medium">사람</th>
+                  {recent.map((d) => (
+                    <th key={d} className="px-3 py-2 text-right font-medium">
+                      {shortDay(d)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {GROWTH_FUNNEL_STEPS.map((s) => {
+                  const t = byType.get(s.event)
+                  return (
+                    <tr key={s.event} className="border-b border-stone-50 last:border-0">
+                      <td className="truncate px-3 py-1.5 text-stone-700" title={s.event}>
+                        {s.label}
+                      </td>
+                      <td className="px-3 py-1.5 text-right font-mono tabular-nums">
+                        {num(t?.total ?? 0)}
+                      </td>
+                      <td className="px-3 py-1.5 text-right font-mono tabular-nums text-stone-500">
+                        {num(t?.people ?? 0)}
+                      </td>
+                      {recent.map((d) => (
+                        <td key={d} className="px-3 py-1.5 text-right font-mono tabular-nums">
+                          {num(t?.byDay[d] ?? 0)}
+                        </td>
+                      ))}
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+            <p
+              className="border-t border-stone-100 px-3 py-2 text-xs text-stone-500"
+              data-testid="growth-ratios"
+            >
+              사람 기준 — 내 달력 ÷ 달력 폼{' '}
+              <b className="font-mono">
+                {pctOf(peopleOf('calendar.shown'), peopleOf('calendar.form_view'))}
+              </b>{' '}
+              · 2027 미리보기 ÷ 2027 폼{' '}
+              <b className="font-mono">
+                {pctOf(peopleOf('year.preview_view'), peopleOf('year.form_view'))}
+              </b>{' '}
+              · 열기 ÷ 미리보기{' '}
+              <b className="font-mono">
+                {pctOf(peopleOf('year.unlock_click'), peopleOf('year.preview_view'))}
+              </b>
+              <span className="block text-stone-400">
+                보임 · 폼은 한 탭에 한 번만 셉니다. 저장된 생일로 바로 온 사람은 폼 없이 내 달력에만
+                잡혀요.
+              </span>
+            </p>
           </div>
 
           <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white shadow-sm">

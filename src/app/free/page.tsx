@@ -17,6 +17,7 @@ import Link from 'next/link'
 import { headers } from 'next/headers'
 import { recordCounter } from '@/lib/metrics/index'
 import { enabledLocale } from '@/i18n/localeSwitch'
+import { isYearReportEnabled } from '@/lib/destiny/yearReport/config'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -123,8 +124,22 @@ const FREE_TOOLS: readonly FreeTool[] = [
     svg: '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 9h16M8 3v4M16 3v4"/>',
     title: { ko: '이번 달, 좋은 날은 언제', en: 'Which days are good this month' },
     desc: {
-      ko: '사주 운흐름과 별의 타이밍이 겹치는 날을 캘린더로.',
-      en: "Where your Saju flow and the stars' timing overlap — on a calendar.",
+      ko: '이달의 좋은 날과 쉬어 갈 날을 달력으로, 날마다 그 이유까지.',
+      en: 'Your good and take-it-easy days this month on a calendar, with the reason for each.',
+    },
+  },
+  // 성장 계획 #2 — 무료 2027 미리보기(생년월일만, 로그인 없음). 판매 킬 스위치(YEAR_REPORT_2027)가
+  // 꺼지면 /2027 이 404 라 렌더에서 뺀다(아래 visibleTools). 돈 · 건강 약속 없음.
+  {
+    href: '/2027',
+    tint: '#d9774a',
+    bg: 'rgba(217,119,74,.1)',
+    bd: 'rgba(217,119,74,.26)',
+    svg: '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 9h16M8 3v4M16 3v4"/><path d="M12 12.5l1 2 2.2.3-1.6 1.5.4 2.2-2-1-2 1 .4-2.2-1.6-1.5 2.2-.3z"/>',
+    title: { ko: '나의 2027은 언제 시작할까', en: 'When does your 2027 start' },
+    desc: {
+      ko: '생년월일로 보는 무료 미리보기 — 내 시간대의 사주 새해와 첫 중요한 몇 주.',
+      en: 'A free preview from your birth date: your Korean new year in your time zone, and your first key weeks.',
     },
   },
   {
@@ -241,8 +256,14 @@ const CSS = `
 .fh-mainlink a{display:inline-block;padding:13px 28px;border-radius:999px;background:var(--gold);color:#fff;font-weight:800;font-size:15px;text-decoration:none;box-shadow:0 12px 30px -16px rgba(120,90,30,.6)}
 `
 
+/** 렌더할 카드 — /2027 은 판매 플래그가 켜졌을 때만(꺼지면 그 페이지가 404). */
+function visibleFreeTools(yearOpen: boolean = isYearReportEnabled()): readonly FreeTool[] {
+  return yearOpen ? FREE_TOOLS : FREE_TOOLS.filter((t) => t.href !== '/2027')
+}
+
 export default async function FreeFunnelHub() {
   const isKo = (await resolveLocale()) === 'ko'
+  const tools = visibleFreeTools()
 
   // 퍼널 측정 — 허브 도달(소셜 유입의 1차 지표). /r 페이지 패턴과 동일.
   recordCounter('funnel.free_hub.viewed', 1)
@@ -348,7 +369,7 @@ export default async function FreeFunnelHub() {
 
         {/* 무료 도구 카드 */}
         <div className="fh-cards">
-          {FREE_TOOLS.map((tool) => (
+          {tools.map((tool) => (
             <Link
               key={tool.href}
               href={tool.href}
