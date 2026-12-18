@@ -123,7 +123,8 @@ describe('/2027 landing: the Korean new year in your time zone, above the form',
     const html = renderToString(
       <YearLanding lang="en" year={2027} price={25} signedIn={false} newYear={NY} />
     )
-    expect(html).toContain('Wed, Feb 3, 8:46 PM')
+    // 시각은 한 덩어리(줄바꿈 없는 빈칸) — '8:46' / 'PM' 으로 갈리지 않는다.
+    expect(html).toContain('Wed, Feb 3, 8:46\u00a0PM')
     expect(html).toContain('Eastern time')
   })
 

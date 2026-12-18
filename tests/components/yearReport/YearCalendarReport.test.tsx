@@ -221,7 +221,7 @@ describe('YearPreview (/2027)', () => {
     const root = screen.getByTestId('year-preview')
     // 첫 화면(성장 계획 #6): 큰 글은 내 시간의 사주 새해, 막대 밑 작은 글은 막대의 뜻만.
     const h1 = within(root).getByRole('heading', { level: 1 }).textContent
-    expect(h1).toBe('Wed, Feb 3, 7:46 PM your time')
+    expect(h1).toBe('Wed, Feb 3, 7:46\u00a0PM your time')
     expect(h1).not.toContain('times')
     // 막대 설명은 뜻만 — 개수 없이(리뷰 F3).
     expect(screen.getByTestId('year-preview-count').textContent).toBe(PV.lead.stripNote)
@@ -236,7 +236,7 @@ describe('YearPreview (/2027)', () => {
     )
     expect(screen.getByRole('article', { name: PV.lead.firstWeeks! })).toBeTruthy()
     expect(root.textContent).toContain('Wednesday, Feb 3')
-    expect(root.textContent).toContain('7:46 PM')
+    expect(root.textContent).toContain('7:46\u00a0PM')
     expect(screen.getAllByText(PV.first!.title).length).toBeGreaterThan(0)
     expect(screen.getByRole('region', { name: 'Locked calendar' })).toBeTruthy()
     expect(screen.getByTestId('pay-slot')).toBeTruthy()

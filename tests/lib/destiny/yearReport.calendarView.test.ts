@@ -154,7 +154,7 @@ describe('buildYearPreviewView (/2027 free preview)', () => {
     expect(pv.count).toBe(c.stretches.length)
     expect(pv.newYear).toMatchObject({
       dateLong: 'Wednesday, Feb 3',
-      time: '7:46 PM',
+      time: '7:46\u00a0PM',
       koreaDate: 'Feb 4',
     })
     expect(pv.first?.ref).toBe('cv1')

@@ -14,13 +14,20 @@ import { tzLabelOf } from './tzLabel'
 export interface NewYearClock {
   /** 'Wed, Feb 3' / '2월 3일 (수)'. */
   date: string
-  /** '8:46 PM' / '오후 8시 46분'. */
+  /** '8:46 PM' / '오후 8시 46분' — 빈칸은 줄바꿈 없는 빈칸(keepTogether). */
   time: string
   /** 'Eastern time' / '미국 동부 시간'. */
   zone: string
   /** 'ET'. */
   abbr: string
 }
+
+/**
+ * 줄바꿈 없는 빈칸으로 한 덩어리 — '5:46 PM' 이 줄 끝에서 '5:46' / 'PM' 으로 갈리지 않게(랜딩 · 미리보기 ·
+ * 링크 미리보기 그림 · 'My 2027' 카드). 화면 글자는 같고 줄바꿈 자리만 없앤다.
+ */
+export const NBSP = '\u00a0'
+export const keepTogether = (s: string): string => s.replace(/ /g, NBSP)
 
 const MON_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const DOW_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -50,13 +57,13 @@ export function newYearClockIn(utc: string, tz: string, lang: 'ko' | 'en'): NewY
   if (lang === 'ko')
     return {
       date: `${p.month}월 ${p.day}일 (${DOW_KO[w]})`,
-      time: `${pm ? '오후' : '오전'} ${h12}시${p.minute ? ` ${p.minute}분` : ''}`,
+      time: keepTogether(`${pm ? '오후' : '오전'} ${h12}시${p.minute ? ` ${p.minute}분` : ''}`),
       zone: label.name.ko,
       abbr: label.abbr,
     }
   return {
     date: `${DOW_EN[w]}, ${MON_EN[p.month - 1]} ${p.day}`,
-    time: `${h12}:${pad2(p.minute)} ${pm ? 'PM' : 'AM'}`,
+    time: keepTogether(`${h12}:${pad2(p.minute)} ${pm ? 'PM' : 'AM'}`),
     zone: label.name.en,
     abbr: label.abbr,
   }

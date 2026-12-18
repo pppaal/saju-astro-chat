@@ -91,7 +91,7 @@ describe('My 2027 card data', () => {
       expect(card.time).toBe(`${clock.time} ${cal.tzLabel.abbr}`)
       expect(card.date).toBe(`${clock.date.replace(', ', ' ')},`)
       expect(`${card.date} ${card.time}`).toMatch(
-        /^[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2} [AP]M [A-Z]+$/
+        /^[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2}\u00a0[AP]M [A-Z]+$/
       )
       const ny = card.week.filter((d) => d.kind === 'ny')
       expect(ny).toHaveLength(1)
@@ -141,6 +141,22 @@ describe('My 2027 card data', () => {
       })
     }
   }
+
+  it('the time and "Not Jan 1." never split across lines (non-breaking spaces, review F4)', () => {
+    const x = fx('A.json')
+    const card = buildYearPreviewView(
+      buildYearCalendar(x.cross, x.facts, x.cross.datesTz, NOW),
+      'en'
+    ).card
+    expect(card.time).toMatch(/^\d{1,2}:\d{2}\u00a0[AP]M [A-Z]+$/)
+    expect(card.ipchun.endsWith(' Not\u00a0Jan\u00a01.')).toBe(true)
+    for (const format of ['story', 'feed'] as const) {
+      const { ctx, texts } = fakeCtx()
+      drawYear2027Card(ctx, card, ['丁', '未'], format)
+      expect(texts.some((t) => /\bNot$/.test(t))).toBe(false)
+      expect(texts.some((t) => t.includes('Not\u00a0Jan\u00a01.'))).toBe(true)
+    }
+  })
 
   it('sizes: story 1080x1920, feed 1080x1350', () => {
     expect(Y27_CARD_SIZE).toEqual({ story: { w: 1080, h: 1920 }, feed: { w: 1080, h: 1350 } })

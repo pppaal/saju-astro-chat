@@ -31,9 +31,9 @@ const cal = (p: 'A' | 'B' | 'C'): YearCalendar =>
 
 /** 보는 사람 존 셋 — 픽스처의 datesTz 와 그 존에서 본 입춘(2027-02-04T01:46Z). */
 const ZONES = {
-  A: { tz: 'America/Chicago', time: '7:46 PM', zone: 'Central time', abbr: 'CT' },
-  B: { tz: 'America/Los_Angeles', time: '5:46 PM', zone: 'Pacific time', abbr: 'PT' },
-  C: { tz: 'America/New_York', time: '8:46 PM', zone: 'Eastern time', abbr: 'ET' },
+  A: { tz: 'America/Chicago', time: '7:46\u00a0PM', zone: 'Central time', abbr: 'CT' },
+  B: { tz: 'America/Los_Angeles', time: '5:46\u00a0PM', zone: 'Pacific time', abbr: 'PT' },
+  C: { tz: 'America/New_York', time: '8:46\u00a0PM', zone: 'Eastern time', abbr: 'ET' },
 } as const
 
 function strings(x: unknown, out: string[] = []): string[] {
@@ -65,7 +65,8 @@ describe('first screen: the Korean new year in the viewer’s time, from the eng
       expect(pv.lead.timeNote).toBe('your time')
       // 엔진 달력 값 그대로(calendarModel 의 날짜 · 시각 꼴).
       expect(pv.lead.date).toBe(calDateLong(c.clocks.ipchun.date, 'en', 2027))
-      expect(pv.lead.time).toBe(calClock(c.clocks.ipchun.time, 'en'))
+      // 엔진 시각 글에서 빈칸만 줄바꿈 없는 빈칸으로(keepTogether).
+      expect(pv.lead.time).toBe(calClock(c.clocks.ipchun.time, 'en').replace(' ', '\u00a0'))
       expect(pv.newYear.dateShort).toBe(pv.lead.date)
       // 출생 정보 없는 첫 화면(newYearClockIn)이 같은 날짜 · 시각 · 존 이름을 쓴다.
       expect(newYearClockIn(utc!, z.tz, 'en')).toEqual({
@@ -151,18 +152,23 @@ describe('first screen: the Korean new year in the viewer’s time, from the eng
     const utc = ipchunUtcOf(2027)!
     expect(newYearClockIn(utc, 'Asia/Seoul', 'en')).toEqual({
       date: 'Thu, Feb 4',
-      time: '10:46 AM',
+      time: '10:46\u00a0AM',
       zone: 'Korea time',
       abbr: 'KST',
     })
     expect(newYearClockIn(utc, 'Asia/Seoul', 'ko')).toMatchObject({
       date: '2월 4일 (목)',
-      time: '오전 10시 46분',
+      time: '오전\u00a010시\u00a046분',
     })
     expect(newYearClockIn(utc, 'Europe/London', 'en')).toMatchObject({
       date: 'Thu, Feb 4',
-      time: '1:46 AM',
+      time: '1:46\u00a0AM',
     })
+    // 시각은 줄바꿈 없는 빈칸으로 한 덩어리(리뷰 F4) — 랜딩 · 미리보기 · 링크 그림 · 카드에서 '5:46' / 'PM' 으로 갈리지 않게.
+    for (const tz of ['America/Los_Angeles', 'America/New_York', 'Asia/Seoul'])
+      for (const lang of ['en', 'ko'] as const)
+        expect(newYearClockIn(utc, tz, lang)!.time, `${tz} ${lang}`).not.toMatch(/ /)
+    expect(newYearClockIn(utc, 'America/Los_Angeles', 'en')!.time).toBe('5:46\u00a0PM')
     expect(newYearClockIn(utc, 'Etc/Bogus', 'en')).toBeNull()
     expect(newYearClockIn('not-a-date', 'America/New_York', 'en')).toBeNull()
     expect(cityZoneOrNull('America/Chicago')).toBe('America/Chicago')
@@ -295,7 +301,7 @@ describe('"stretch" is gone from the English free preview and landing copy', () 
     ])
     expect(ipchunLine('en', clock)).toEqual({
       before: 'The Korean new year starts ',
-      when: 'Wed, Feb 3, 8:46 PM',
+      when: 'Wed, Feb 3, 8:46\u00a0PM',
       after: ' your time (Eastern time).',
       note: 'Not Jan 1. Korean saju turns the year at Ipchun, the first day of spring.',
     })

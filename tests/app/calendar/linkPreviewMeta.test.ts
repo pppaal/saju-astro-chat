@@ -85,11 +85,12 @@ describe('calendar link previews', () => {
 describe('/2027 link preview text', () => {
   it('names the moment in Eastern time, from the engine, never "your time"', () => {
     const t = year2027OgText('en')
-    expect(t.headline).toBe('Your 2027 starts Wed, Feb 3, 8:46 PM ET')
+    // 날짜 · 시각 · 존은 한 덩어리 — 그림에서 'Wed, Feb' / '3, 8:46 PM ET' 로 갈리지 않게.
+    expect(t.headline).toBe('Your 2027 starts Wed,\u00a0Feb\u00a03,\u00a08:46\u00a0PM\u00a0ET')
     expect(t.sub).toMatch(
       /Ipchun, the first day of spring\. Not Jan 1\. Times shown in Eastern time\./
     )
-    expect(t.same).toBe('Same moment: Wed, Feb 3, 5:46 PM PT · Thu, Feb 4, 10:46 AM KST')
+    expect(t.same).toBe('Same moment: Wed, Feb 3, 5:46\u00a0PM PT · Thu, Feb 4, 10:46\u00a0AM KST')
     expect(t.cta).toBe('See your first key weeks free · destinypal.com/2027')
     const all = Object.values(t).join(' ')
     expect(all).not.toMatch(/your time|agree|proof|accurate|confirmed|\$|credit/i)

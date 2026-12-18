@@ -33,6 +33,7 @@ import { icsDate, icsUtc, type IcsEvent } from './ics'
 import { icsBacklinkLine, icsBacklinkUrl } from '@/lib/share/icsBacklink'
 import type { YearCalendarText } from './reportSchema'
 import { yearCalendarMainSize } from './validate'
+import { keepTogether } from './newYearClock'
 import type {
   CellTone,
   ShareCardData,
@@ -1062,9 +1063,10 @@ function previewCard(
     kicker: ko ? '나의 사주 새해' : 'My Korean new year',
     date: ko ? `${ny.dateShort},` : `${ny.dateShort.replace(', ', ' ')},`,
     time: `${ny.time} ${chrome.tzAbbr}`,
+    // 'Not Jan 1.' 은 한 덩어리 — 게시물 카드에서 'Not' / 'Jan 1.' 로 갈리지 않게.
     ipchun: ko
-      ? '사주는 봄이 시작되는 입춘에 해를 바꿔요. 1월 1일이 아니에요.'
-      : 'Korean saju starts the year at Ipchun, the first day of spring. Not Jan 1.',
+      ? `사주는 봄이 시작되는 입춘에 해를 바꿔요. ${keepTogether('1월 1일이 아니에요.')}`
+      : `Korean saju starts the year at Ipchun, the first day of spring. ${keepTogether('Not Jan 1.')}`,
     week,
     first:
       first && area
@@ -1167,7 +1169,8 @@ export function buildYearPreviewView(cal: YearCalendar, lang: L): YearPreviewVie
   const newYear: YearPreviewView['newYear'] = {
     dateLong: dowShort(ip.date, lang, Y),
     dateShort: calDateLong(ip.date, lang, Y),
-    time: calClock(ip.time, lang),
+    // newYearClockIn 과 같은 글 — 시각은 한 덩어리('7:46 PM' 이 줄에서 갈리지 않게).
+    time: keepTogether(calClock(ip.time, lang)),
     koreaDate,
     lunarNewYear,
     seollal,

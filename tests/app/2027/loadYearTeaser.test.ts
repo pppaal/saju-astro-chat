@@ -98,7 +98,7 @@ describe('loadYearTeaser', () => {
   it('query birth + New York viewer → dates in ET, purchase body without name/place, no model, no charge', async () => {
     const r = await loadYearTeaser({ ...Q, vtz: 'America/New_York' }, NOW)
     if (r.kind !== 'ok') throw new Error(`expected ok, got ${r.kind}`)
-    expect(r.preview.newYear).toMatchObject({ dateLong: 'Wednesday, Feb 3', time: '8:46 PM' })
+    expect(r.preview.newYear).toMatchObject({ dateLong: 'Wednesday, Feb 3', time: '8:46\u00a0PM' })
     expect(r.tz).toBe('America/New_York')
     expect(r.preview.tzName).toBe('Eastern time')
     expect(r.serverToday).toBe('2027-01-20')
@@ -127,7 +127,7 @@ describe('loadYearTeaser', () => {
     if (r.kind !== 'ok') throw new Error(`expected ok, got ${r.kind}`)
     expect(r.viewerTz).toBeNull()
     expect(r.tz).toBe('America/Chicago')
-    expect(r.preview.newYear).toMatchObject({ dateLong: 'Wednesday, Feb 3', time: '7:46 PM' })
+    expect(r.preview.newYear).toMatchObject({ dateLong: 'Wednesday, Feb 3', time: '7:46\u00a0PM' })
   })
 
   it('signed-in profile birth (time unknown, city unknown) → ok; body keeps the unknown flags', async () => {
@@ -156,7 +156,7 @@ describe('loadYearTeaser', () => {
       timezone: 'America/New_York',
       birthCityUnknown: true,
     })
-    expect(r.preview.newYear).toMatchObject({ dateLong: 'Wednesday, Feb 3', time: '5:46 PM' })
+    expect(r.preview.newYear).toMatchObject({ dateLong: 'Wednesday, Feb 3', time: '5:46\u00a0PM' })
     expect(llm).not.toHaveBeenCalled()
     expect(charge).not.toHaveBeenCalled()
   })

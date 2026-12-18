@@ -7,7 +7,7 @@
 
 import { YEAR_REPORT_TARGET_YEAR } from '@/lib/destiny/yearReport/config'
 import { ipchunUtcOf } from '@/lib/destiny/yearReport/newYearInstant'
-import { newYearClockIn } from '@/lib/destiny/yearReport/newYearClock'
+import { keepTogether, newYearClockIn } from '@/lib/destiny/yearReport/newYearClock'
 
 const Y = YEAR_REPORT_TARGET_YEAR
 
@@ -39,8 +39,9 @@ export function year2027OgText(lang: 'ko' | 'en') {
   }
   return {
     eyebrow: `DESTINYPAL · YOUR ${Y} CALENDAR`,
+    // 날짜 · 시각 · 존은 한 덩어리 — 1200px 그림에서 'Wed, Feb' / '3, 8:46 PM ET' 로 갈리지 않고 둘째 줄에 통째로.
     headline: main
-      ? `Your ${Y} starts ${main.date}, ${main.time} ${main.abbr}`
+      ? `Your ${Y} starts ${keepTogether(`${main.date}, ${main.time} ${main.abbr}`)}`
       : `Your ${Y} starts at Ipchun, not Jan 1`,
     sub: `Korean saju starts the year at Ipchun, the first day of spring. Not Jan 1.${main ? ` Times shown in ${main.zone}.` : ''}`,
     same: others.length
