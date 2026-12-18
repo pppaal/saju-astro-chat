@@ -520,7 +520,7 @@ function pickDayCross(input: DayCrossInput): DayCross {
   // 사주 리드의 영역에 닿는 하늘 접촉 — 결이 원하는 쪽에 가까운 것 → 점 행 → 엔진 기여 → 가중치.
   // 'both' 는 그 접촉이 그날 점수의 상위 8 안에 들 때만(cal4 plan §3): 점수에 안 든 접촉으로
   // '둘 다'라고 말하면 카드('점성에서: 아무것도 안 셌다')와 어긋난다. 들지 않으면 사주 쪽 문장으로
-  // 내려가고, 그 접촉은 other 로 남아 '왜' 패널의 'Do they agree?' 가 쓴다.
+  // 내려가고, 그 접촉은 other 로 남아 '왜' 패널의 'Where each one lands' 가 쓴다.
   let overlap: SkySide | null = null
   if (ls) {
     let best: { k: Cand; tex: Texture; key: number[] } | null = null

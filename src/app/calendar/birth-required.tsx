@@ -59,7 +59,8 @@ const COPY = {
       '본명은 진태양시(진경도) 보정에 사용되며, 캘린더·상담사 전체에서 동일하게 재사용됩니다.',
   },
   en: {
-    seal: '命 · Birth chart',
+    // EN 은 한자 없이(EN 운세 페이지가 일진 한자를 숨기는 것과 같은 규칙).
+    seal: 'Birth chart',
     tooManyTitle: 'Too many requests',
     tooManyBody:
       'This chart view is being requested too quickly. Please wait a moment and try again.',

@@ -7,11 +7,12 @@
  *    둘이 같은 영역에 닿는 날도 'bring up'(꺼낸다)으로만 — 'agree' · 'confirm' 처럼 두 체계가
  *    서로 확인해 주는 말로 읽히지 않게. 겹침은 열흘에 네 번쯤이라 '왜' 패널이 그 점을 말한다.
  *  - 캡션의 사주 쪽은 동사 문장('today's Ox pulls against your birth-day Goat')으로 — 'clash'
- *    같은 명사 꼬리표는 Chart details 에만.
+ *    같은 명사 꼬리표는 almanac 접힘 에만.
  *  - 돈·건강·법·안전·여행·'피하라'·'the sky'·'because/why'·'will happen' 같은 말은 쓰지 않는다
  *    (tests/lib/calendar-engine/plain/dayCrossWords.test.ts 가 모든 조합을 검사).
  *  - 캡션과 '왜' 패널은 띠 동물·오행·쉬운 행성 말로. 한자·한국어 용어·기호·하우스 번호는
- *    'Chart details'(details) 에만 — 사주를 아는 독자를 위해 로마자 읽기를 붙인다.
+ *    KO 'almanac' 접힘(details) 에만. EN 접힘('For checking against an almanac')은 쉬운 말로
+ *    다시 쓴다(dayEvidence · buildPlainMonth) — 한자 · 로마자 · 점수 없음.
  *  - 모든 시각에는 존을 붙인다(날짜·시각이 출생지 존을 따른다).
  *  - 일 영역은 'work' 로만 — 'Work & money' 의 돈 쪽은 말하지 않는다(제품은 돈 판단을 하지 않는다).
  */
@@ -32,7 +33,7 @@ export interface RenderedDayCross {
   caption: string
   /** '왜 이런 날?' 패널 문장들. */
   why: string[]
-  /** 'Chart details' 접힘 — 기술 이름(한자·용어·기호·하우스). */
+  /** almanac 접힘 — 기술 이름(한자·용어·기호·하우스). KO 용; EN 접힘은 쉬운 말 줄을 쓴다. */
   details: string[]
 }
 
@@ -333,6 +334,38 @@ export const REL_HANJA: Partial<Record<LuckRelationKind, string>> = {
   반합: '半合',
   지지삼합: '三合',
 }
+/**
+ * 'For checking against an almanac' 접힘의 영어 관계 이름 — 영어 만세력이 쓰는 이름을 쉬운 말로
+ * (로마자 · 한자 없이). 한국어 쪽은 원래 이름(지지충 · 沖)을 그대로 쓴다.
+ */
+export const REL_EN: Partial<Record<LuckRelationKind, string>> = {
+  지지충: 'a clash',
+  천간충: 'a stem clash',
+  지지형: 'a penalty pair',
+  지지파: 'a break pair',
+  지지해: 'a harm pair',
+  원진: 'a resentment pair',
+  지지육합: 'a six-harmony pair',
+  천간합: 'a stem pair',
+  반합: 'a half trio',
+  지지삼합: 'a three-harmony trio',
+}
+const YANG_STEM = new Set(['甲', '丙', '戊', '庚', '壬'])
+/** 천간 → 'Yin Metal' · '음의 쇠'(만세력 확인용 — 로마자 없이). 모르는 글자면 ''. */
+export function stemWords(stem: string, locale: Locale): string {
+  const e = STEM_ELEMENT[stem]
+  if (!e) return ''
+  const yang = YANG_STEM.has(stem)
+  return locale === 'ko'
+    ? `${yang ? '양' : '음'}의 ${ELEMENT_WORD[e].ko}`
+    : `${yang ? 'Yang' : 'Yin'} ${ELEMENT_WORD[e].en}`
+}
+/** 간지 '乙丑' → 'Yin Wood Ox' · '음의 나무 소'. 모르는 글자면 ''. */
+export function pillarWords(ganji: string, locale: Locale): string {
+  const s = stemWords(ganji[0] ?? '', locale)
+  const a = ANIMAL[ganji[1] ?? '']?.[locale]
+  return s && a ? `${s} ${a}` : ''
+}
 export const REL_ROMAN: Partial<Record<LuckRelationKind, string>> = {
   지지충: 'jiji-chung',
   천간충: 'cheongan-chung',
@@ -612,7 +645,7 @@ function trioOthers(c: SajuSide, locale: Locale): string[] {
 /**
  * 캡션의 사주 사실 — 동사 한 문장: "today's Ox pulls against your birth-day Goat" ·
  * "today's Metal pairs with your core Wood" · "today's Pig joins your Rabbit and Goat".
- * 'clash' 같은 명사 꼬리표는 Chart details 에만(review M6 — 미국 독자에게 뜻이 없고 겁을 준다).
+ * 'clash' 같은 명사 꼬리표는 almanac 접힘 에만(review M6 — 미국 독자에게 뜻이 없고 겁을 준다).
  */
 function sajuHint(c: SajuSide, locale: Locale): string {
   if (c.kind === 'theme') return themeMechanism(c, locale, false)
@@ -781,7 +814,7 @@ function skyPlain(c: SkySide, locale: Locale, timeZone: string, timeUnknown?: bo
         ? { en: 'your partner point', ko: '내 파트너 포인트', of: POINT_WORD.Ascendant }
         : null
   // 하우스 번호는 쉬운 문장에 쓰지 않는다 — 이 제품의 다섯 영역 표(8하우스 = 집 등)는 점성의
-  // 관례와 다르게 보인다. 번호는 Chart details 에만.
+  // 관례와 다르게 보인다. 번호는 almanac 접힘 에만.
   if (locale === 'ko') {
     const body = BODY_WORD[e.body]?.ko ?? e.body
     const tgt = POINT_WORD[e.target]?.ko ?? `본명 ${BODY_WORD[e.target]?.ko ?? e.target}`
@@ -886,7 +919,7 @@ function gradeLines(grade: NonNullable<RenderContext['grade']>, locale: Locale):
   return [`Graded on a curve: ${where}`, ...(grade.share ? [grade.share] : [])]
 }
 
-/** DayCross → 시트 한 줄 · 캡션 · '왜' 패널 · 'Chart details'. */
+/** DayCross → 시트 한 줄 · 캡션 · '왜' 패널 · almanac 접힘. */
 export function renderDayCross(
   cross: DayCross,
   locale: Locale,
@@ -912,7 +945,7 @@ export function renderDayCross(
     )
   if (cross.case === 'both' && cross.area) {
     const a = AREA_WORD[cross.area][locale]
-    // 겹침의 기준율(열흘에 네 번쯤)은 시트가 아니라 접힘의 'Do they agree?' 에만(cal4 plan §3).
+    // 겹침의 기준율(열흘에 네 번쯤)은 시트가 아니라 접힘의 'Where each one lands' 에만(cal4 plan §3).
     why.push(locale === 'ko' ? `둘 다 ${a} 이야기를 꺼내요.` : `Both bring up ${a}.`)
   }
   const o = cross.other

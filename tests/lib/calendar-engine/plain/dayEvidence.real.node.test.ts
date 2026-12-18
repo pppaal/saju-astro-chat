@@ -351,7 +351,7 @@ describeRealEphemeris("'Why this mark' on the real engine (synthetic people, Dec
     )
   })
 
-  it('plain words only: no Hangul, Hanja, engine star names or off-limits topics outside Chart details', () => {
+  it('plain words only: no Hangul, Hanja, engine star names or off-limits topics, almanac fold included', () => {
     for (const b of [sample, la]) {
       for (const d of b.plain.days) {
         const ev = d.ev!
@@ -373,9 +373,20 @@ describeRealEphemeris("'Why this mark' on the real engine (synthetic people, Dec
         }
       }
     }
-    // The original names live in Chart details only.
+    // The almanac fold (EN) is plain words too: no Hanja, Hangul or romanized names.
+    for (const b of [sample, la])
+      for (const d of b.plain.days)
+        for (const r of d.why.details) {
+          const t = `${r.label} ${r.head ?? ''} ${r.text}`
+          expect(HANGUL.test(t), `${d.iso}: ${t}`).toBe(false)
+          expect(HANJA.test(t), `${d.iso}: ${t}`).toBe(false)
+          expect(t, `${d.iso}: ${t}`).not.toMatch(/gwiin|cheoneul|pyeongwan|jiji-|banhap|lift \d/i)
+        }
     const d10 = day(sample, '2026-12-10')
-    expect(d10.why.details.some((r) => /天乙貴人/.test(r.text))).toBe(true)
+    expect(
+      d10.why.details.find((r) => r.key === 'marker:천을귀인')?.text,
+      'Helper day keeps a plain almanac row'
+    ).toBe('A saju marker for help from others')
   })
 
   it('the 4-in-10 base rate stays in the fold (Do they agree?), never on the card', () => {
@@ -395,7 +406,7 @@ describeRealEphemeris("'Why this mark' on the real engine (synthetic people, Dec
 const hm = (x: string) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5))
 
 /**
- * Chart details 의 'HH:MM–HH:MM' 칸들(그날 안 구간 — 자정에서 나뉜 조각은 '00:00–01:53' ·
+ * 'For checking against an almanac' 줄의 'HH:MM–HH:MM' 칸들(그날 안 구간 — 자정에서 나뉜 조각은 '00:00–01:53' ·
  * '23:53–24:00') → 맞닿은 칸끼리 이은 구간(30분 반올림 시계). 분으로 정렬한다.
  */
 function hourRuns(details: string): string[] {
@@ -582,7 +593,7 @@ describeRealEphemeris("'Why this mark' across months and zones (synthetic people
           const ranges = [...g.text.matchAll(/(\d{1,2}:\d\d [ap]m) – (\d{1,2}:\d\d [ap]m)/g)].map(
             (m) => `${m[1]} – ${m[2]}`
           )
-          // Chart details 의 칸은 그날 안 구간이다 — 자정을 넘는 칸(끝 < 시작)이 없다.
+          // 접힘 줄의 칸은 그날 안 구간이다 — 자정을 넘는 칸(끝 < 시작)이 없다.
           for (const m of det.matchAll(/(\d\d:\d\d)–(\d\d:\d\d)/g))
             expect(hm(m[2]), `${name} ${d.iso} ${det}`).toBeGreaterThan(hm(m[1]))
           const runs = hourRuns(det)
@@ -602,7 +613,7 @@ describeRealEphemeris("'Why this mark' across months and zones (synthetic people
       )
       expect(j18.hours, name).toBe('8:00 pm – 12:00 am')
       const det = j18.why.details.find((x) => x.key === 'hours+')!.text
-      expect(det, name).toMatch(/^壬子 00:00–01:5\d · 癸丑 01:5\d–03:5\d · /)
+      expect(det, name).toMatch(/^Rat hour 00:00–01:5\d · Ox hour 01:5\d–03:5\d · /)
     }
     // The preview sample on Dec 23 (Seoul): two runs, not one span over the gap.
     const s23 = evOf(sample, '2026-12-23').groups.find((g) => g.key === 'hours+')!
@@ -611,18 +622,20 @@ describeRealEphemeris("'Why this mark' across months and zones (synthetic people
     )
   })
 
-  it('no birth time: Moon contacts to the Sun, Mercury, Venus or Mars carry no minutes, even in Chart details', () => {
+  it('no birth time: Moon contacts to the Sun, Mercury, Venus or Mars carry no minutes, even in the almanac fold', () => {
     for (const [name, b] of months) {
       if (!/^(LA|Chicago)/.test(name)) continue // birth time unknown only
       for (const d of b.plain.days) {
         for (const row of d.why.details)
           expect(row.text, `${name} ${d.iso}`).not.toMatch(
-            /^Moon \S (Sun|Mercury|Venus|Mars) · exact/
+            /^Moon \w+ your birth (Sun|Mercury|Venus|Mars) · exact/
           )
       }
     }
-    const la5 = day(la, '2026-12-05').why.details.find((r) => /^Moon \S Sun/.test(r.text))
-    if (la5) expect(la5.text).toMatch(/the exact minute depends on the birth time/)
+    const la5 = day(la, '2026-12-05').why.details.find((r) =>
+      /^Moon \w+ your birth Sun/.test(r.text)
+    )
+    if (la5) expect(la5.text).toMatch(/the exact minute depends on your birth time/)
   })
 
   it('second saju rows say whether the element helps or is harder for the chart', () => {

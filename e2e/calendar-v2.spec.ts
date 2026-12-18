@@ -6,7 +6,8 @@
  *   npm run test:e2e:calendar
  * With CALENDAR_V2=off these tests skip and e2e/calendar-flow.spec.ts covers the old screen.
  *
- * Checks the owner asked for: the month grid sits above the fold on a 390x844 phone, a day opens
+ * Checks the owner asked for: on a 390x844 phone the Today card comes first and the month grid still
+ * sits above the fold, a day opens
  * as a sheet, month navigation goes through GET /api/calendar/month (built on tap, next month
  * prefetched when the page is idle), and the calendar files are all-day notes in plain words with
  * no birth details and the fixed "tendency, not a promise" line.
@@ -101,19 +102,29 @@ test.describe('Fortune calendar v2', () => {
   test.describe('on a 390x844 phone', () => {
     test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 
-    test('the whole month grid sits above the fold, with the month title in full', async ({
+    test('Today card first, then the whole month grid above the fold, with the month title in full', async ({
       page,
     }) => {
       await openPreview(page)
       const t = todayIn('Asia/Seoul')
       await expect(title(page)).toHaveText(new RegExp(`^${t.name}\\s+\\d{4}$`))
 
+      // Phones: the Today card comes first (audit F6), above the month card.
+      const todayCard = page.locator('section[aria-label="Today"]:visible')
+      await expect(todayCard).toBeVisible()
+      const today = await todayCard.boundingBox()
       const box = await grid(page).boundingBox()
+      expect(today, 'Today card is laid out').not.toBeNull()
       expect(box, 'month grid card is laid out').not.toBeNull()
-      expect(box!.y).toBeGreaterThanOrEqual(0)
-      expect(box!.y + box!.height, 'grid bottom edge within the first screen').toBeLessThanOrEqual(
-        844
-      )
+      expect(today!.y).toBeGreaterThanOrEqual(0)
+      expect(today!.y + today!.height).toBeLessThanOrEqual(box!.y)
+
+      // Every day of the month (the grid of days) is on the first screen; the key below may not be.
+      const days = await grid(page).getByRole('group').boundingBox()
+      expect(
+        days!.y + days!.height,
+        'day grid bottom edge within the first screen'
+      ).toBeLessThanOrEqual(844)
 
       // The last day of the month (the lowest row) is on the first screen too.
       const lastCell = grid(page).locator('[data-iso]').last()
@@ -143,8 +154,16 @@ test.describe('Fortune calendar v2', () => {
       await expect(sheet).toBeVisible()
       await expect(sheet.getByRole('button', { name: 'Close' })).toBeFocused()
       await expect(sheet).toContainText('Why this day?')
-      // The 'Why this mark' card sits right under the day sentence.
-      await expect(sheet.getByRole('region', { name: 'Why this mark' })).toBeVisible()
+      // Right under the day sentence: one plain 'Why:' sentence and the 'What set' dots. The
+      // evidence card waits in a closed 'See every reason' fold that the keyboard opens.
+      await expect(sheet).toContainText(/Why: In saju, /)
+      await expect(sheet.getByRole('img', { name: /^What set today: / })).toBeVisible()
+      await expect(sheet.getByRole('region', { name: 'See every reason' })).toBeHidden()
+      const every = sheet.locator('summary', { hasText: 'See every reason' })
+      await every.focus()
+      await page.keyboard.press('Enter')
+      await expect(sheet.getByRole('region', { name: 'See every reason' })).toBeVisible()
+      await expect(sheet).not.toContainText(/\bagree/i)
       await expect(sheet).toContainText(/Good for/)
       await expect(sheet).toContainText(/Try not to/)
       await expect(sheet).not.toContainText(/Go easy on/)
@@ -272,7 +291,10 @@ test.describe('Fortune calendar v2', () => {
     expect(href.startsWith('https://calendar.google.com/calendar/render?')).toBe(true)
     const q = new URL(href).searchParams
     expect(q.get('dates')).toMatch(/^\d{8}\/\d{8}$/)
-    expect((q.get('details') ?? '').split('\n').at(-1)).toBe(DISCLAIMER)
+    const details = (q.get('details') ?? '').split('\n')
+    expect(details).toContain(DISCLAIMER)
+    // The last line links back to the whole month, with no birth values (.ics backlinks).
+    expect(details.at(-1)).toBe('Your full month: destinypal.com/calendar?utm_source=ics')
     expect(decodeURIComponent(href)).not.toMatch(BIRTH_BITS)
 
     const [download] = await Promise.all([

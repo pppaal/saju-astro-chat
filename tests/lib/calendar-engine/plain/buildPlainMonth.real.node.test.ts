@@ -126,7 +126,7 @@ describeRealEphemeris('buildPlainMonth on the real engine (sample person, Dec 20
     }
   })
 
-  it('keeps English text free of Hangul and honest (Chinese characters only in Chart details)', () => {
+  it('keeps English text free of Hangul and Hanja and honest, almanac fold included', () => {
     const texts: Array<[string, string]> = []
     for (const d of plain.days) {
       const w = d.why
@@ -165,8 +165,17 @@ describeRealEphemeris('buildPlainMonth on the real engine (sample person, Dec 20
       expect(HANJA.test(t), `${label}: ${t}`).toBe(false)
       expect(honestyViolations(t), `${label}: ${t}`).toEqual([])
     }
-    // Chart details 는 한자 · 용어를 싣는다(사주를 아는 독자용).
-    expect(plain.days.some((d) => d.why.details.some((r) => HANJA.test(r.text)))).toBe(true)
+    // 'For checking against an almanac' 도 쉬운 말 — 한자 · 한글 · 로마자 · 엔진 점수 없이.
+    const fold = [
+      ...plain.days.flatMap((d) => d.why.details.map((r) => [d.iso, r] as const)),
+      ...plain.details.map((r) => ['month', r] as const),
+    ]
+    for (const [at, r] of fold) {
+      const t = `${r.label} ${r.head ?? ''} ${r.text}`
+      expect(HANGUL.test(t), `${at}: ${t}`).toBe(false)
+      expect(HANJA.test(t), `${at}: ${t}`).toBe(false)
+      expect(t, `${at}: ${t}`).not.toMatch(/\b(lift|pull) \d|\d+ of 100|ten god|day master/i)
+    }
   })
 
   it("gives all 31 days a 'Why this mark' card, no caption, and engine-free details", () => {
@@ -201,7 +210,7 @@ describeRealEphemeris('buildPlainMonth on the real engine (sample person, Dec 20
     expect(plain.chart!.rows.find((r) => r.label === 'Saju')!.text).toContain('core element Metal')
     const d = plain.days[19]
     expect(d.why.details.find((r) => r.label === 'Birth pillars')?.text).toBe(
-      '乙亥 · 戊寅 · 辛未 · 辛卯'
+      'Year Yin Wood Pig · month Yang Earth Tiger · day Yin Metal Goat · hour Yin Metal Rabbit'
     )
   })
 

@@ -31,7 +31,7 @@
   --wash-good: #fff6e3;
   --wash-easy: #eef2f6;
   /* 'Why this mark' — 올림 · 내림 막대(CVD ΔE ≥ 20.8 · 채도 ≥ 0.1 검증), 몫 칸(점성 칸은 빗금 —
-     색만이 아니라 글이 늘 뜻을 싣는다), Chart details 강조. */
+     색만이 아니라 글이 늘 뜻을 싣는다), almanac 접힘 줄 강조. */
   --lift-bar: #c26a00;
   --pull-bar: #3a6fa8;
   --saju-block: #4a463f;
@@ -195,6 +195,12 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* 휴대폰: 나라 이름(', United States')은 숨긴다 — 머리글이 두 줄을 넘지 않게. */
+@media (max-width: 559px) {
+  .whoCountry {
+    display: none;
+  }
 }
 
 /* ---------- layout ---------- */
@@ -519,7 +525,50 @@
 
 /* ---------- today card ---------- */
 .today {
-  padding: 16px 16px 14px;
+  padding: 10px 16px 12px;
+}
+/* 오늘 카드는 달 격자 위에 온다 — 390x844 첫 화면에 6줄 달(공휴일 줄 포함)의 마지막 줄까지
+   들어가게 줄인다. 'Read today in full' 은 44px 누르는 높이를 지키되 위아래 여백과 겹치게 둔다. */
+.today .todayH {
+  margin: -10px 0 -10px;
+}
+.today .hero {
+  margin-top: 4px;
+}
+.today .big {
+  font-size: 30px;
+}
+.today .hero h2 {
+  font-size: 22px;
+}
+/* 'Why:' 한 문장(세 줄까지)과 10점 막대가 더해져도 6줄 달이 첫 화면에 들도록 글자를 한 단계 줄이고,
+   막대는 390px 폭에서 한 줄('What set today: Korean saju 9 ●●●●●●●●●○ 1 planets')에 든다. */
+.today .line {
+  margin-top: 4px;
+  font-size: 15px;
+  line-height: 1.32;
+}
+.today .whyLine {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.32;
+}
+/* 두 수('10 · 0')가 더해져도 대체 글꼴(웹 글꼴이 늦거나 막힐 때)로 390px 한 줄에 9px 남게 —
+   점 6px · 사이 3px. */
+.today .whatSet {
+  margin-top: 4px;
+  font-size: 12px;
+  gap: 3px 4px;
+}
+.today .wsBar {
+  gap: 3px;
+}
+.today .dots {
+  gap: 2px;
+}
+.today .dots i {
+  width: 6px;
+  height: 6px;
 }
 .kGood.today,
 .kBest.today {
@@ -601,13 +650,78 @@
   margin: 0;
 }
 
+/* 오늘 카드 — 다음 좋은 날 줄(누르면 그날이 열린다). 첫 화면에 격자와 같이 보이게 한 줄로. */
+.todayNext {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  margin: 6px 0 -8px;
+  padding: 2px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line-2);
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.todayNextLab {
+  flex: none;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.todayNextVal {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.todayNextVal small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--ink-3);
+}
+/* 이번 달에 남은 좋은 날이 없을 때 다음 달로 — 머리줄 안의 글자 버튼. */
+.mlineBtn {
+  border: 0;
+  background: none;
+  padding: 6px 2px;
+  margin: -6px 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
 /* ---------- 7-day strip ---------- */
+/* 앞으로 7일(모바일 · 태블릿) — 달 격자 아래 카드. */
+.week {
+  padding: 4px 12px 12px;
+}
 .stripH {
   margin: 14px 0 6px;
   display: flex;
   justify-content: space-between;
   align-items: baseline;
 }
+.week .stripH {
+  margin-top: 10px;
+}
+.stripH h2,
 .stripH h3 {
   margin: 0;
   font-size: 13px;
@@ -1023,25 +1137,6 @@
 }
 .drTop .big {
   font-size: 54px;
-}
-/* 첫 화면에서 '무엇을 하면 좋은지' — 한 줄 다음 한 줄(전체 Good for 목록은 근거 카드 아래). */
-.doLine {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-  margin: 8px 0 0;
-  font-size: 15px;
-  line-height: 1.35;
-  color: var(--ink-2);
-}
-.doLine b {
-  color: var(--ink);
-  font-weight: 600;
-}
-.doLine .ic {
-  font-size: 18px;
-  flex: none;
-  margin-top: 1px;
 }
 .drTop .hero h3 {
   font-size: 28px;
@@ -1543,14 +1638,6 @@
   border-radius: 16px;
   padding: 9px 12px 8px;
 }
-.evKick {
-  margin: 0;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
 .verdict {
   margin: 2px 0 0;
   font-size: 15px;
@@ -1704,32 +1791,97 @@ span.factStatic {
   line-height: 1.42;
   color: var(--ink-2);
 }
-.evFoot {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 6px 0 0;
-  padding-top: 6px;
-  border-top: 1px dashed var(--line);
-  font-size: 12.5px;
-  line-height: 1.38;
+.whyLine {
+  margin: 8px 0 0;
+  font-size: 14.5px;
+  line-height: 1.4;
   color: var(--ink-2);
 }
-.blocks {
-  flex: none;
-  display: inline-grid;
-  grid-template-columns: repeat(10, 6px);
-  gap: 2px;
+.whyLine b {
+  color: var(--ink);
+  font-weight: 600;
 }
-.blocks i {
-  width: 6px;
-  height: 12px;
-  border-radius: 2px;
+/* 'What set today: Korean saju ●●●●●●●●●○ planets' — 사주는 찬 점, 행성은 빈 점(몫 문장과 같은 수). */
+.whatSet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 7px;
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  line-height: 1.3;
+  color: var(--ink-3);
+}
+.wsLab {
+  font-weight: 600;
+  color: var(--ink-2);
+}
+/* 'Korean saju 9 ●●●●●●●●●○ 1 planets' — 한 덩어리(줄이 바뀌면 이름표 다음에서만). */
+.wsBar {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.wsN {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+.dots {
+  display: inline-flex;
+  gap: 3px;
+}
+.dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
   background: var(--saju-block);
 }
-.blocks i.astroBlock {
-  background: repeating-linear-gradient(135deg, var(--astro-block) 0 2px, transparent 2px 4px);
-  box-shadow: inset 0 0 0 1px var(--astro-block);
+.dots i.dotAstro {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--astro-block);
+}
+/* 'See every reason' — 근거 카드를 감싼 접힘(처음엔 닫힘). */
+.every {
+  margin: 10px 0 0;
+  border: 1px solid var(--line-2);
+  border-radius: 16px;
+  background: var(--surface-2);
+}
+.every > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 16px;
+  font-weight: 600;
+  font-size: 14.5px;
+}
+.every > summary::-webkit-details-marker {
+  display: none;
+}
+.every > summary .ic {
+  transition: transform 0.2s;
+  color: var(--ink-3);
+  font-size: 18px;
+}
+.every[open] > summary .ic {
+  transform: rotate(90deg);
+}
+.every > summary:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.every .evCard {
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--line-2);
+  border-radius: 0 0 16px 16px;
+  background: transparent;
 }
 .rb small {
   display: block;
@@ -1945,11 +2097,6 @@ span.factStatic {
 }
 
 @media (max-width: 359px) {
-  .evFoot {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 5px;
-  }
   .basis {
     margin-left: 0;
   }
@@ -1957,7 +2104,7 @@ span.factStatic {
 @media (forced-colors: active) {
   .track i,
   .dbar i,
-  .blocks i {
+  .dots i {
     forced-color-adjust: none;
   }
 }
@@ -1999,6 +2146,16 @@ span.factStatic {
     padding: 10px 0 10px 8px;
     min-width: 0;
     min-height: 44px;
+  }
+  .root.root.root .todayNext {
+    padding: 2px 0 0;
+    min-width: 0;
+    min-height: 44px;
+  }
+  .root.root.root .mlineBtn {
+    padding: 6px 2px;
+    min-width: 0;
+    min-height: 0;
   }
   .root.root.root .fact {
     padding: 0;
@@ -2044,5 +2201,34 @@ span.factStatic {
     padding: 10px 0;
     min-width: 0;
     min-height: 24px;
+  }
+}
+
+/* 폰(699px 이하) — 오늘 카드에 'Why:' 문장과 10점 막대가 들어간 뒤에도 6줄 달(공휴일 줄 포함)의 마지막
+   칸이 390x844 첫 화면에 든다(e2e calendar-plain-words). 웹 글꼴이 늦거나 막혀 대체 글꼴로 그려져도
+   머리줄('Best day left: … · Chicago time')이 한 줄에 남게 한 단계 줄이고, 날짜 원은 26px, 칸은 56px
+   (누르는 높이 44px 이상은 그대로)로 둔다. 위 768px 되돌리기 블록과 같은 특이도라 뒤에 둔다. */
+@media (max-width: 699px) {
+  .mline {
+    font-size: 13.5px;
+  }
+  .keyline {
+    font-size: 12.5px;
+    gap: 2px 6px;
+  }
+  .num {
+    width: 26px;
+    height: 26px;
+  }
+  .root.root.root .cell {
+    min-height: 56px;
+  }
+  /* 6줄 달: 칸 위 여백 2px · 사이 0 으로 18px 을 되찾는다 — 머리줄이 긴 시간대 이름('… · Los Angeles
+     time')이나 'No good days left …' 로 두 줄이 되어도 마지막 줄이 첫 화면에 든다(칸 높이 54px —
+     누르는 높이 44px 이상). */
+  .root.root.root .grid[data-rows='6'] .cell {
+    padding-top: 2px;
+    gap: 0;
+    min-height: 52px;
   }
 }

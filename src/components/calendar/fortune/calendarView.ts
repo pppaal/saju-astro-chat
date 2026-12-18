@@ -33,6 +33,33 @@ export function nextGoodIso(idx: DayIndex, afterIso: string, todayIso: string): 
   return idx.isos.find((iso) => iso >= from && isGood(idx.byIso.get(iso))) ?? null
 }
 
+/**
+ * 이 달이 오늘 기준 지난 달 · 이번 달 · 앞 달 중 어디인지(달 머리줄 문구를 고른다).
+ * 'YYYY-MM' 문자열 비교 — todayIso 는 서버가 정한 보는 사람 기준 날짜.
+ */
+export function monthPhase(ym: string, todayIso: string): 'past' | 'now' | 'future' {
+  const todayYm = todayIso.slice(0, 7)
+  return ym < todayYm ? 'past' : ym > todayYm ? 'future' : 'now'
+}
+
+/**
+ * 이번 달 머리줄의 '남은 최고의 날' — 지난 날은 절대 부르지 않는다(audit F6). 엔진의 최고의 날이
+ * 아직 안 지났으면 그날, 지났으면 남은 좋은 날 중 점수가 가장 높은 날(같으면 이른 날 — BestDays 와
+ * 같은 순서). 남은 좋은 날이 없으면 null. 판정 · 점수는 그대로 쓰고 고르기만 한다.
+ */
+export function bestDayLeft(m: PlainMonth, todayIso: string): string | null {
+  if (m.best) {
+    const iso = `${m.ym}-${String(m.best).padStart(2, '0')}`
+    if (iso >= todayIso) return iso
+  }
+  let top: PlainDay | null = null
+  for (const d of m.days) {
+    if (!isGood(d) || d.iso < todayIso) continue
+    if (!top || d.score > top.score || (d.score === top.score && d.d < top.d)) top = d
+  }
+  return top?.iso ?? null
+}
+
 /** 그날 뒤 7일(받아 둔 날만). */
 export function nextDays(idx: DayIndex, fromIso: string, n = 7): PlainDay[] {
   const out: PlainDay[] = []
