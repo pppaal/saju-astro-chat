@@ -186,9 +186,10 @@ describe('TarotChatScreen', () => {
     expect(String(appShellProps.current?.bodyClassName)).toMatch(/(^|\s)pt-0(\s|$)/)
   })
 
-  // 입력창(sticky bottom:0)은 화면 바닥에 붙으려 올라선다. 칩 줄과 입력창을 한 묶음(.dock)에 넣어 보통
-  // 화면에선 긴 질문을 써도 입력창이 그 묶음 위끝(칩 줄 위)보다 위로 못 가게 한다 — 히어로는 묶음 밖,
-  // 묶음보다 앞. (높이 440px 이하에선 CSS 가 묶음을 풀어 입력창이 배너 바로 위에 선다 — tarotHeroFit.)
+  // 가로로 눕힌 폰(Pixel 7 가로 863×360 · 배너): 입력창(sticky bottom:0)이 화면 바닥에 붙으려 헤더
+  // 바로 밑까지 올라서 제목 · 오늘의 타로를 덮었다. 칩 줄과 입력창을 한 묶음(.dock)에 넣어 입력창이
+  // 그 묶음 위끝(칩 줄 위)보다 위로 못 가게 한다 — 히어로는 묶음 밖, 묶음보다 앞. 높이와 상관없이 그대로다
+  // (묶음을 푸는 규칙이 없는지는 tarotHeroFit).
   it('docks the chips and the composer together, after (never over) the hero', () => {
     i18nState.locale = 'en'
     render(<TarotChatScreen />)
@@ -216,8 +217,8 @@ describe('TarotChatScreen', () => {
     expect(menu.className).toMatch(/optionsMenu/)
   })
 
-  // 가로로 눕힌 폰(높이 440px 이하)에서 덱 · 스프레드 버튼을 보내기 줄로 내리는 고리 — 공용 입력창
-  // 클래스는 그대로 두고 네 칸에만 타로 클래스를 덧붙인다.
+  // 가로로 눕힌 폰(높이 440px 이하)에서 덱 · 스프레드 버튼을 보내기 줄로(345px 이하면 질문 칸과 한 줄로)
+  // 내리는 고리 — 공용 입력창 클래스는 그대로 두고 네 칸에만 타로 클래스를 덧붙인다.
   it('hands the shared composer its own classes plus the tarot short-screen hooks', async () => {
     const shared = (await import('@/components/destiny-map/chat-panels/ChatInputArea.module.css'))
       .default as Record<string, string>
