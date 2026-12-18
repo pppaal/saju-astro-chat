@@ -141,6 +141,20 @@ const MOON_GUESS_WEEKS = {
   ko: '출생 시각 없이는 달의 자리를 대강만 알아서, 이 몇 주는 "아마도"예요. 날짜가 몇 주에서 몇 달까지 움직일 수 있어요.',
   en: 'Without a birth time we only know your Moon roughly, so these weeks are only a maybe. Their dates could move by weeks or months.',
 } as const
+/**
+ * 무료 'My 2027' 카드의 첫 몇 주 한 줄 — 페이지가 '아마도'(MOON_GUESS_WEEKS)를 쓰는 바로 그때(ViewStretch
+ * .moonGuess) 카드도 단정하지 않는다. 카드 상자는 두 줄 자리라 짧게(스토리 · 게시물 둘 다 두 줄).
+ */
+const CARD_FIRST_LINE = {
+  firm: {
+    ko: '이 몇 주 동안 사주와 내 출생 차트가 내 삶의 같은 쪽을 가리켜요.',
+    en: 'In these weeks, Korean saju and my birth chart point at the same part of my life.',
+  },
+  maybe: {
+    ko: '"아마도"예요. 출생 시각이 없어 달의 자리가 대강이라 날짜가 움직일 수 있어요.',
+    en: 'Only a maybe: without my birth time, my Moon is rough, so these dates could move.',
+  },
+} as const
 const pillOf = (tone: 'clear' | 'mixed', lang: L, weeks?: boolean) =>
   (weeks ? PILL_WEEKS : PILL)[tone][lang]
 
@@ -448,6 +462,7 @@ function stretchView(
   const toYear = parts(s.to)[0]
   const peakDay = s.peakRef ? cal.days.find((d) => d.ref === s.peakRef) : undefined
   const peakTitle = s.peakRef ? days.get(s.peakRef)?.title : undefined
+  const moonGuess = isMoonGuess(s.sky)
   return {
     ref: s.ref,
     anchor: `yr-${s.ref}`,
@@ -472,7 +487,8 @@ function stretchView(
     tagsSaju: tagsOf(s.tags.saju, lang),
     tagsSky: tagsOf(s.tags.sky, lang),
     whyToneLabel: WHY_TONE_LABEL[s.tone][lang],
-    whyTone: ics.weeks && isMoonGuess(s.sky) ? MOON_GUESS_WEEKS[lang] : s.whyTone[lang],
+    whyTone: ics.weeks && moonGuess ? MOON_GUESS_WEEKS[lang] : s.whyTone[lang],
+    moonGuess,
     peak:
       peakDay && peakTitle
         ? {
@@ -1041,9 +1057,8 @@ function previewCard(
             range: first.rangeLabel,
             area: area.name,
             // 영역은 칩(area)이 말한다 — 줄은 영역 단어를 다시 넣지 않는다('…here: you.' 처럼 어색해지지 않게).
-            line: ko
-              ? '이 몇 주 동안 사주와 내 출생 차트가 내 삶의 같은 쪽을 가리켜요.'
-              : 'In these weeks, Korean saju and my birth chart point at the same part of my life.',
+            // 출생 시각 없이 달에 걸린 첫 몇 주면 페이지(whyTone)와 같은 값으로 '아마도'라고 쓴다.
+            line: CARD_FIRST_LINE[first.moonGuess ? 'maybe' : 'firm'][lang],
           }
         : null,
     bars: cal.share.bars.map((b, i) => ({ a: b.a, b: b.b, lit: !!firstStretch && i === 0 })),

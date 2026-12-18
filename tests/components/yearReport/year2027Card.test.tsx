@@ -154,6 +154,60 @@ describe('My 2027 card data', () => {
   })
 })
 
+// ── 출생 시각 없이 달에 걸린 첫 몇 주(리뷰 F1) ──
+// 합성 D(실존 인물 아님): 1970-07-10, 출생 시각 모름, LA, 여 — 출생 시각 미상 합성 출생을 차례로 찾아
+// 첫 2027 구간이 대강인 달(Pluto → Moon~, Mar 5 – Apr 3, home)에 걸린 첫 사람(tests/fixtures/yearReport/D.json).
+describe('My 2027 card: first key weeks that rest on a rough Moon (no birth time)', () => {
+  const FIRM = 'In these weeks, Korean saju and my birth chart point at the same part of my life.'
+  const MAYBE_PAGE = /only a maybe/
+  const d = fx('D.json')
+  const calD = buildYearCalendar(d.cross, d.facts, d.cross.datesTz, NOW)
+  const pvD = buildYearPreviewView(calD, 'en')
+
+  it('D is an unknown-time chart whose first window rests on the Moon', () => {
+    expect(calD.unknown).not.toBeNull()
+    expect(calD.stretches[0]).toMatchObject({ from: '2027-03-05', to: '2027-04-03', area: 'home' })
+    expect(calD.stretches[0].sky).toMatchObject({ target: 'Moon', approx: true })
+    expect(pvD.first!.moonGuess).toBe(true)
+  })
+
+  it('the card says "only a maybe" exactly when the page does (same flag), never firm dates', () => {
+    for (const p of ['A', 'B', 'C', 'D']) {
+      const x = fx(`${p}.json`)
+      const v = buildYearPreviewView(
+        buildYearCalendar(x.cross, x.facts, x.cross.datesTz, NOW),
+        'en'
+      )
+      if (!v.first || !v.card.first) continue
+      const pageMaybe = MAYBE_PAGE.test(v.first.whyTone)
+      expect(v.first.moonGuess, p).toBe(pageMaybe)
+      expect(/only a maybe/i.test(v.card.first.line), p).toBe(pageMaybe)
+      if (!pageMaybe) expect(v.card.first.line, p).toBe(FIRM)
+    }
+    const line = pvD.card.first!.line
+    expect(line).toBe(
+      'Only a maybe: without my birth time, my Moon is rough, so these dates could move.'
+    )
+    expect(line).not.toMatch(/point at the same part/)
+    // 두 줄 상자 — 단정하는 줄보다 길지 않다(스토리 · 게시물 같은 자리).
+    expect(line.length).toBeLessThanOrEqual(FIRM.length)
+    for (const re of BANNED) expect(JSON.stringify(pvD.card), `matched ${re}`).not.toMatch(re)
+    const ko = buildYearPreviewView(calD, 'ko')
+    expect(ko.card.first!.line).toContain('아마도')
+  })
+
+  for (const format of ['story', 'feed'] as const)
+    it(`draws the maybe line on the ${format} card`, () => {
+      const { ctx, texts } = fakeCtx()
+      drawYear2027Card(ctx, pvD.card, sealFor('en', pvD.seal, pvD.year), format)
+      const all = texts.join(' ')
+      expect(all).toContain('Only a maybe:')
+      expect(all).toContain('these dates could move.')
+      // 막대 설명(caption)은 그대로 — 첫 몇 주 줄만 단정하지 않는다.
+      expect(all).not.toContain('In these weeks')
+    })
+})
+
 // ── 저장 버튼 ──
 const f = fx('A.json')
 const cal = buildYearCalendar(f.cross, f.facts, f.cross.datesTz, NOW)

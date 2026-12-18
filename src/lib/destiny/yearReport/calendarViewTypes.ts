@@ -71,6 +71,11 @@ export interface ViewStretch {
   tagsSky: string[]
   whyToneLabel: string
   whyTone: string
+  /**
+   * 출생 시각 없이 대강인 달(Moon)에 걸린 몇 주(엔진 isMoonGuess) — 미리보기는 이때 whyTone 을 '아마도'
+   * 문장으로 바꾸고, 무료 'My 2027' 카드도 같은 값으로 단정하지 않는 한 줄을 쓴다(한 출처).
+   */
+  moonGuess: boolean
   peak: { ref: string; tile: ViewTile; label: string; title: string } | null
   ics: IcsEvent
 }
