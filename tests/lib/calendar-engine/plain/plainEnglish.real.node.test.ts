@@ -8,6 +8,10 @@
  *  - EN 화면 말 표(UI)와 카드 막대의 스크린 리더 말(evBalance)도 같은 검사.
  *  - KO 는 같은 날 같은 판정(표시 · 점수 · 최고의 날 · 고른 이유 · 크기)을 낸다 — 말만 다르다.
  *  - 낱말 목록(tests/helpers/plainEnWords)이 소스의 로마자 표를 다 덮는다.
+ *  - 하루 한 문장 'Why:'(step 2): 22 낱말 이하(EN · KO), 카드가 이미 고른 사주 줄(표시 방향 쪽이
+ *    가장 큰 줄) · 점성 줄만 말하고 그 줄의 크기 · 방향 띠를 그대로 쓴다. 문장의 오행 · 띠 · 행성 ·
+ *    별 이름은 그 줄의 글에 있는 것뿐. 'agree' · 'today' · 'because' 같은 말은 없다.
+ *  - 10점 막대의 수(sajuParts)는 몫 문장의 수와 같다(같은 반올림).
  *
  * 합성 출생만 쓴다: 1992-03-14 08:30 Austin · 1988-11-02 시각 미상 Chicago ·
  * 1975-07-30 19:10 Los Angeles · 2001-12-05 06:00 New York.
@@ -48,8 +52,10 @@ const { loadPlainMonth, natalLoader } = await import('@/app/calendar/plainMonthS
 const { buildIcs } = await import('@/lib/calendar-engine/plain/ics')
 const { UI_KEYS, ui, say } = await import('@/lib/calendar-engine/plain/plainWords')
 const { REL_ROMAN, TEN_GOD_ROMAN } = await import('@/lib/calendar-engine/plain/dayCrossWords')
-const { MARKER } = await import('@/lib/calendar-engine/plain/dayEvidenceWords')
-const { TERM_BY_BRANCH } = await import('@/lib/calendar-engine/plain/plainCalendar')
+const { MARKER, BECAUSE_MAX_WORDS, wordCount } =
+  await import('@/lib/calendar-engine/plain/dayEvidenceWords')
+const { TERM_BY_BRANCH, HONESTY_BANNED_EN } =
+  await import('@/lib/calendar-engine/plain/plainCalendar')
 const { toGanji } = await import('@/components/calendar/adapters/shared')
 
 type Plain = Awaited<ReturnType<typeof loadPlainMonth>>
@@ -233,6 +239,127 @@ describeRealEphemeris('EN calendar in plain words (4 synthetic births x 12 month
       'Lift bar medium, pull bar short, on the same scale every day'
     )
     expect(say.evBalance(9.4, 2.1, 'en')).not.toMatch(/\d/)
+  })
+
+  /** 'a big lift' · 'a push and pull' — 카드 줄의 띠(tag)를 문장 말로. */
+  const tagNoun = (t: { size: string | null; dir: string }) =>
+    t.dir === 'mix' || !t.size ? 'a push and pull' : `a ${t.size} ${t.dir}`
+  const ELEMENTS = /\b(Wood|Fire|Earth|Metal|Water)\b/g
+  const ANIMALS = /\b(Rat|Ox|Tiger|Rabbit|Dragon|Snake|Horse|Goat|Monkey|Rooster|Dog|Pig)\b/g
+  const BODIES =
+    /\b(Sun|Moon|Mercury|Venus|Mars|Jupiter|Saturn|Uranus|Neptune|Pluto|Chiron|North Node|Lilith|rising sign|base of your chart|top of your chart|Lot of \w+)\b/g
+  const STAR = /\bstar (\w+)/g
+  /** 문장 조각의 이름 낱말이 모두 그 줄의 글(text · long · mean)에 있는가. */
+  const namesOutside = (part: string, rowText: string): string[] => {
+    const words = [
+      ...[...part.matchAll(ELEMENTS)].map((m) => m[1]),
+      ...[...part.matchAll(ANIMALS)].map((m) => m[1]),
+      ...[...part.matchAll(BODIES)].map((m) => m[1]),
+      ...[...part.matchAll(STAR)].map((m) => m[1]),
+      ...[...part.matchAll(/“([^”]+)”/g)].map((m) => m[1]),
+    ]
+    return words.filter((w) => !rowText.includes(w))
+  }
+  const WHY_EN =
+    /^In saju, (.+) (?:is|are) (a (?:big|medium|small) (?:lift|pull)|a push and pull); (?:(.+) adds (a (?:big|medium|small) (?:lift|pull)|a push and pull)|the planets add (a (?:big|medium|small) (?:lift|pull)|a push and pull)|the planets add too little to count|no planet touches your chart closely)\.$/
+
+  it("Why sentence: 22 words or fewer every day, EN and KO, and never claims the two 'agree'", () => {
+    let n = 0
+    const bad: string[] = []
+    for (const { id } of BIRTHS)
+      for (const locale of LOCALES)
+        for (const ym of MONTHS)
+          for (const d of built.get(`${id}|${locale}|${ym}`)!.days) {
+            if (!d.ev) continue
+            n++
+            const t = d.ev.because.text
+            if (wordCount(t) > BECAUSE_MAX_WORDS) bad.push(`${id} ${d.iso} ${locale} long: ${t}`)
+            if (locale === 'en') {
+              for (const h of jargonHits(t)) bad.push(`${id} ${d.iso} jargon ${h}: ${t}`)
+              for (const re of HONESTY_BANNED_EN)
+                if (re.test(t)) bad.push(`${id} ${d.iso} banned ${re.source}: ${t}`)
+              if (/\b(agree\w*|confirm\w*|today|because|why|both)\b/i.test(t))
+                bad.push(`${id} ${d.iso} claim: ${t}`)
+            } else if (/맞아|같은 쪽|확인/.test(t)) bad.push(`${id} ${d.iso} claim: ${t}`)
+            // The calendar note carries the same sentence.
+            if (!d.note.lines.some((l) => l.endsWith(t))) bad.push(`${id} ${d.iso} note`)
+          }
+    expect(n).toBe(BIRTHS.length * LOCALES.length * 365)
+    expect(bad.slice(0, 10), `${bad.length} bad`).toEqual([])
+  })
+
+  it("Why sentence names only the reasons the card already picked, with the card's own size words", () => {
+    const bad: string[] = []
+    let named = 0
+    for (const { id } of BIRTHS)
+      for (const ym of MONTHS)
+        for (const d of built.get(`${id}|en|${ym}`)!.days) {
+          const ev = d.ev!
+          const b = ev.because
+          const where = `${id} ${d.iso} :: ${b.text}`
+          // 사주 줄: 카드 사주 줄 가운데 표시 방향 쪽이 가장 큰 줄(같으면 앞), 보통 날은 첫 줄.
+          const dir = d.k === 'best' || d.k === 'good' ? 1 : d.k === 'easy' ? -1 : 0
+          let want = 0
+          if (dir !== 0)
+            ev.saju.forEach((r, i) => {
+              const side = (x: typeof r) => (dir > 0 ? x.lift : x.pull)
+              if (side(r) > side(ev.saju[want])) want = i
+            })
+          if (b.saju !== want) bad.push(`pick ${b.saju} != ${want}: ${where}`)
+          if (b.astro !== (ev.astro !== null)) bad.push(`astro flag: ${where}`)
+          const m = WHY_EN.exec(b.text)
+          if (!m) {
+            bad.push(`shape: ${where}`)
+            continue
+          }
+          const row = ev.saju[b.saju]
+          if (m[2] !== tagNoun(row.tag))
+            bad.push(`saju size ${m[2]} vs ${tagNoun(row.tag)}: ${where}`)
+          const rowText = [row.text, row.long, row.mean ?? ''].join(' ')
+          for (const w of namesOutside(m[1], rowText)) bad.push(`saju name ${w}: ${where}`)
+          if (ev.astro) {
+            const size = m[4] ?? m[5]
+            if (size !== tagNoun(ev.astro.tag))
+              bad.push(`astro size ${size} vs ${tagNoun(ev.astro.tag)}: ${where}`)
+            if (m[3]) {
+              named++
+              const aText = [ev.astro.text, ev.astro.long, ev.astro.mean ?? ''].join(' ')
+              for (const w of namesOutside(m[3], aText)) bad.push(`astro name ${w}: ${where}`)
+            }
+          } else {
+            const quiet =
+              ev.astroNone === 'none'
+                ? 'no planet touches your chart closely'
+                : 'the planets add too little to count'
+            if (!b.text.includes(quiet)) bad.push(`quiet clause: ${where}`)
+          }
+        }
+    expect(bad.slice(0, 10), `${bad.length} bad`).toEqual([])
+    // Most days with a counted planet row name it (not just 'the planets').
+    expect(named).toBeGreaterThan(1000)
+  })
+
+  it('the What set dots use the same share as the sentence, rounded the same way', () => {
+    for (const { id } of BIRTHS)
+      for (const ym of MONTHS)
+        for (const d of built.get(`${id}|en|${ym}`)!.days) {
+          const sh = d.ev!.share
+          const hasAstro = d.ev!.groups.some((g) => g.system === 'astrology')
+          const m = /^About (\d) of 10 parts saju, (\d) parts? astrology/.exec(sh.text)
+          if (hasAstro) {
+            expect(m, `${id} ${d.iso} ${sh.text}`).not.toBeNull()
+            expect(Number(m![1]), `${id} ${d.iso}`).toBe(sh.sajuParts)
+            expect(Number(m![2]), `${id} ${d.iso}`).toBe(10 - sh.sajuParts)
+          } else {
+            expect(sh.sajuParts, `${id} ${d.iso}`).toBe(10)
+            expect(sh.text, `${id} ${d.iso}`).toMatch(/^All 10 parts from saju/)
+          }
+          expect(say.whatSetAria('What set today', sh.sajuParts, 'en')).toBe(
+            sh.sajuParts === 10
+              ? 'What set today: all Korean saju, none from the planets'
+              : `What set today: about ${sh.sajuParts} of 10 parts Korean saju, ${10 - sh.sajuParts} from the planets`
+          )
+        }
   })
 
   it('KO reaches the same verdicts as EN on every day (only the words differ)', () => {

@@ -80,6 +80,17 @@ function evidence(d: number, k: DayKind): PlainEvidence {
     share: sky
       ? { sajuParts: 9, text: 'About 9 of 10 parts saju, 1 part astrology.' }
       : { sajuParts: 10, text: 'All 10 parts from saju.' },
+    because: sky
+      ? {
+          text: "In saju, the day's Earth feeding your core Metal is a big lift; the Moon in harmony with your Venus adds a small lift.",
+          saju: 0,
+          astro: true,
+        }
+      : {
+          text: "In saju, the day's Earth feeding your core Metal is a big lift; the planets add too little to count.",
+          saju: 0,
+          astro: false,
+        },
     groups: [
       { ...STEM, ways: "Counted 3 ways: the day's theme, the day's Earth, a support pattern." },
       RUB,

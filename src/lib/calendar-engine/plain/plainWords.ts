@@ -112,7 +112,13 @@ const UI = {
     en: 'Calendar file saved. Open it to add the note.',
     ko: '캘린더 파일을 저장했어요. 열면 메모가 들어가요.',
   },
-  // ── 'Why this mark' 카드(한 줄 바로 아래) ──
+  // ── 한 줄 아래: 'Why:' 한 문장 + 'What set today' 10점 막대, 근거 카드는 'See every reason' 접힘 ──
+  whyLine: { en: 'Why:', ko: '이유:' },
+  whatSetToday: { en: 'What set today', ko: '오늘을 정한 것' },
+  whatSetDay: { en: 'What set this day', ko: '이날을 정한 것' },
+  dotSaju: { en: 'Korean saju', ko: '사주' },
+  dotPlanets: { en: 'planets', ko: '행성' },
+  seeEvery: { en: 'See every reason', ko: '이유 모두 보기' },
   evKick: { en: 'Why this mark', ko: '이 표시의 이유' },
   evLifts: { en: 'Lifts', ko: '올림' },
   evPulls: { en: 'Pulls', ko: '내림' },
@@ -156,7 +162,8 @@ const UI = {
     en: 'Exact contacts that day that were too small to change the mark.',
     ko: '그날 정확히 맞았지만 표시를 바꾸기엔 작았던 접촉이에요.',
   },
-  whyAgree: { en: 'Do they agree?', ko: '둘이 같은 쪽을 가리키나요?' },
+  // 'agree' 배지 · 물음 없음 — 두 체계가 '맞는다'고 하지 않고, 각각 어디에 닿는지만.
+  whyAgree: { en: 'Where each one lands', ko: '각각 어디에 닿나요' },
   whyGrade: { en: 'How the mark was set', ko: '표시를 매긴 방식' },
   shareLabel: { en: 'Saju and astrology:', ko: '사주와 점성:' },
   howDecides: { en: 'How the calendar decides', ko: '달력이 정하는 방식' },
@@ -402,8 +409,8 @@ export const HOW_DECIDES: {
       title: { en: 'Saju and astrology', ko: '사주와 점성' },
       paras: [
         {
-          en: "About 9 of 10 parts of a typical mark come from saju; astrology adds the rest. Each day's card shows that day's real share. Saju and astrology land on the same part of life on about 4 in 10 days, about as often as chance, so when they agree it describes the day; it isn't proof.",
-          ko: '보통 표시의 열에 아홉쯤은 사주에서 오고, 나머지를 점성이 더해요. 날마다 카드가 그날의 실제 몫을 보여 줘요. 사주와 점성이 삶의 같은 부분에 닿는 날은 열흘에 네 번쯤으로, 우연과 비슷해요. 그래서 둘이 맞으면 그날을 설명할 뿐, 증거는 아니에요.',
+          en: "About 9 of 10 parts of a typical mark come from saju; astrology adds the rest. Each day's “What set” dots show that day's real share. Saju and astrology land on the same part of life on about 4 in 10 days, about as often as chance, so when they land together it describes the day; it isn't proof.",
+          ko: '보통 표시의 열에 아홉쯤은 사주에서 오고, 나머지를 점성이 더해요. 날마다 ‘정한 것’ 점 열 개가 그날의 실제 몫을 보여 줘요. 사주와 점성이 삶의 같은 부분에 닿는 날은 열흘에 네 번쯤으로, 우연과 비슷해요. 그래서 같은 쪽에 닿아도 그날을 설명할 뿐, 증거는 아니에요.',
         },
       ],
     },
@@ -636,6 +643,20 @@ export const say = {
    * 카드 막대의 읽기(스크린 리더) — 엔진 숫자 없이 막대 길이를 말로. 화면 막대와 같은 폭
    * (barWidth · BAL_SCALE)에서 길이 띠를 고른다.
    */
+  /**
+   * 'What set today' 10점 막대의 읽기 이름 — 몫 문장과 같은 수(sajuParts). 10 은 점성이 점수에
+   * 하나도 들지 않은 날(반올림이 아니다).
+   */
+  whatSetAria: (label: string, sajuParts: number, locale: AppLocale) => {
+    const rest = 10 - sajuParts
+    if (locale === 'ko')
+      return sajuParts >= 10
+        ? `${label}: 모두 사주, 행성은 없음`
+        : `${label}: 열에 ${sajuParts}쯤 사주, ${rest}쯤 행성`
+    return sajuParts >= 10
+      ? `${label}: all Korean saju, none from the planets`
+      : `${label}: about ${sajuParts} of 10 parts Korean saju, ${rest} from the planets`
+  },
   evBalance: (lift: number, pull: number, locale: AppLocale) => {
     const band = (x: number) => {
       const w = barWidth(x, BAL_SCALE)

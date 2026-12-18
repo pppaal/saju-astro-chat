@@ -101,11 +101,22 @@ export interface PlainEvidence {
   astroMore?: string
   /** astro 가 null 일 때 — 그날 접촉이 작아서인지(small), 접촉이 아예 없어서인지(none). */
   astroNone?: 'small' | 'none'
-  /** 'About 9 of 10 parts saju, 1 part astrology.' — 카드 바닥과 접힘이 같은 문자열을 쓴다. */
+  /**
+   * 사주 몫(1–10, 점성이 셌으면 1–9)과 그 문장 'About 9 of 10 parts saju, 1 part astrology.'.
+   * 화면 위쪽은 sajuParts 로 10점 막대('What set today: Korean saju ●●●●●●●●●○ planets')를 그리고,
+   * 문장(방향 덧말 포함)은 접힘 'How the mark was set' 에만 둔다.
+   */
   share: { sajuParts: number; text: string }
+  /**
+   * 하루 한 문장 'Why:' — 이 카드가 이미 고른 사주 줄 하나(saju = this.saju 의 자리, 사주 줄이
+   * 없으면 -1)와 점성 줄(astro = this.astro 를 썼나)을 말 표(dayEvidenceWords becauseWords)로
+   * 옮긴 것(22 낱말 이하). 새 판단이 아니다 — 고른 줄의 크기 · 방향 띠(tag)를 그대로 말한다.
+   * 두 체계가 '맞는다'고 하지 않는다.
+   */
+  because: { text: string; saju: number; astro: boolean }
   /** 위 8 의 모든 묶음 — 사주(큰 것부터) 다음 점성(순위대로). */
   groups: PlainReason[]
-  /** 'Do they agree?' — 4-in-10 기준율은 여기에만. */
+  /** 'Where each one lands' — 4-in-10 기준율은 여기에만. */
   agree: string[]
   /** 'Also in the planets (not counted)' — 점수에 들지 않은 그날 정확한 접촉. */
   also: string[]

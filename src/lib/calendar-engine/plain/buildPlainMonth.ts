@@ -716,6 +716,8 @@ function buildDay(cell: DestinyCalendarCell, ctx: Ctx): PlainDay {
       : `${title}, compared with your other days in ${ctx.name}.`,
     line,
   ]
+  // 'Why:' 한 문장 — 시트와 같은 말(엔진이 고른 사주 줄 · 점성 줄). 'today' 가 없어 메모에도 그대로.
+  if (evr?.ev) noteLines.push(`${ui('whyLine', L)} ${evr.ev.because.text}`)
   if (good.length)
     noteLines.push(
       `${ui('goodFor', L)}: ${good.map((x) => (L === 'ko' ? x.t : x.t.toLowerCase())).join('; ')}.`
