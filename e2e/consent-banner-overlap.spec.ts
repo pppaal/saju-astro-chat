@@ -433,43 +433,24 @@ for (const viewport of TAROT_DESKTOPS) {
 // 'Today's Tarot' 아래끝이 입력창 윗테두리에 잘렸고, 1280×332 창도 같았다. 메뉴는 버튼 옆으로 열려 두 항목이
 // 첫 화면에서 눌린다. 칩 줄은 입력창 뒤 — 화면을 끝까지 내리면 입력창 위로 나와 눌린다. 배너에 답한 뒤엔
 // 칩 줄까지 한 화면에 다 보인다.
-// boxClearOfBanner: 첫 화면에서 입력 박스 아래끝이 배너보다 8px 이상 위인지. Pixel 5 가로(293px)는 히어로
-// 한 줄 + 입력창이 헤더와 배너 사이(98px)에 다 들지 않아, 박스 아래끝이 가운데 배너 카드 뒤로 조금 들어간다 —
-// 그래도 질문 칸 · 보내기(카드 오른쪽 바깥)는 다섯 점 모두, 덱 · 스프레드 버튼은 가운데 줄이 눌린다.
+// 첫 화면에서 입력 박스 아래끝은 모든 크기에서 배너보다 8px 이상 위다. Pixel 5 가로(293px)는 예전 가운데
+// 배너 카드(글 세 줄 · 119px)로는 히어로 한 줄 + 입력창이 헤더와 배너 사이(98px)에 다 들지 않아 박스 아래끝이
+// 카드 뒤로 11px 들어갔다. 이제 폭 769px 이상 · 높이 345px 이하에선 배너가 넓고 납작해(글 두 줄 · 약 88px)
+// 히어로를 덮지 않고도 박스가 배너 위에 선다.
 // touch: 터치 폰(isMobile · hasTouch)인지, 마우스 창인지.
 const TAROT_SHORT_SCREENS = [
-  { name: 'iPhone SE landscape', viewport: { width: 568, height: 320 }, boxClearOfBanner: true },
-  { name: 'Galaxy S9+ landscape', viewport: { width: 658, height: 320 }, boxClearOfBanner: true },
-  {
-    name: 'iPhone 12 Mini landscape',
-    viewport: { width: 712, height: 325 },
-    boxClearOfBanner: true,
-  },
-  { name: 'Pixel 5 landscape', viewport: { width: 802, height: 293 }, boxClearOfBanner: false },
-  { name: 'iPhone 14 landscape', viewport: { width: 750, height: 340 }, boxClearOfBanner: true },
-  {
-    name: 'Android Chrome landscape',
-    viewport: { width: 800, height: 330 },
-    boxClearOfBanner: true,
-  },
-  {
-    name: 'Android Chrome landscape (412×915-class phone)',
-    viewport: { width: 867, height: 332 },
-    boxClearOfBanner: true,
-  },
-  { name: 'Pixel 7 landscape', viewport: { width: 863, height: 360 }, boxClearOfBanner: true },
-  { name: 'Galaxy S24 landscape', viewport: { width: 780, height: 360 }, boxClearOfBanner: true },
-  {
-    name: 'iPhone 14 Pro Max landscape',
-    viewport: { width: 932, height: 430 },
-    boxClearOfBanner: true,
-  },
-  {
-    name: 'short desktop window',
-    viewport: { width: 1280, height: 332 },
-    boxClearOfBanner: true,
-    touch: false,
-  },
+  { name: 'iPhone SE landscape', viewport: { width: 568, height: 320 } },
+  { name: 'Galaxy S9+ landscape', viewport: { width: 658, height: 320 } },
+  { name: 'iPhone 12 Mini landscape', viewport: { width: 712, height: 325 } },
+  { name: 'Pixel 5 landscape', viewport: { width: 802, height: 293 } },
+  { name: 'Galaxy Z Flip 6 landscape', viewport: { width: 828, height: 308 } },
+  { name: 'iPhone 14 landscape', viewport: { width: 750, height: 340 } },
+  { name: 'Android Chrome landscape', viewport: { width: 800, height: 330 } },
+  { name: 'Android Chrome landscape (412×915-class phone)', viewport: { width: 867, height: 332 } },
+  { name: 'Pixel 7 landscape', viewport: { width: 863, height: 360 } },
+  { name: 'Galaxy S24 landscape', viewport: { width: 780, height: 360 } },
+  { name: 'iPhone 14 Pro Max landscape', viewport: { width: 932, height: 430 } },
+  { name: 'short desktop window', viewport: { width: 1280, height: 332 }, touch: false },
 ]
 
 /** 마지막으로 보이는 `selector` 요소가 위아래로 화면 안에 통째로 들어가면 'ok'. */
@@ -512,7 +493,7 @@ function inputBoxGapToBanner(page: Page): Promise<number> {
   }, BANNER)
 }
 
-for (const { name, viewport, boxClearOfBanner, touch = true } of TAROT_SHORT_SCREENS) {
+for (const { name, viewport, touch = true } of TAROT_SHORT_SCREENS) {
   test.describe(`/tarot on a very short screen — ${name} ${viewport.width}×${viewport.height}`, () => {
     test.use({ viewport, isMobile: touch, hasTouch: touch })
 
@@ -524,9 +505,7 @@ for (const { name, viewport, boxClearOfBanner, touch = true } of TAROT_SHORT_SCR
       // 첫 화면(페이지 칸 맨 위) — 질문 칸과 보내기 버튼이 배너 위에서 눌린다.
       await expectTappable(page, 'textarea', true)
       await expectTappable(page, SEND, true)
-      if (boxClearOfBanner) {
-        await expect.poll(() => inputBoxGapToBanner(page)).toBeGreaterThanOrEqual(8)
-      }
+      await expect.poll(() => inputBoxGapToBanner(page)).toBeGreaterThanOrEqual(8)
       // 입력창은 히어로 밑에서 멈춘다 — 제목 · 오늘의 타로가 첫 화면에서 다섯 점 모두 눌린다.
       await expectTappable(page, '[data-tarot-hero] h1', true)
       await expectTappable(page, '[data-tarot-hero] button', true)
