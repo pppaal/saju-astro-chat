@@ -1,6 +1,8 @@
 /* BirthGate 의 '예시 먼저' 화면(sample 을 넘긴 경우, 성장 계획 #4) — 약속 한 줄 · 예시 · 폼 카드.
    쉬운 달력과 같은 따뜻한 종이 톤(라이트/다크는 OS 설정). 폼 카드는 늘 흰 카드(BirthInfoModal 정책).
-   아래 여백은 쿠키 배너 · 앱 설치 안내 높이(--bottom-overlay-h)만큼 더 둬서 버튼이 가리지 않게. */
+   폼 카드가 떠 있는 동안 쿠키 배너 · 앱 설치 안내는 대화창일 때처럼 비켜 선다(globals.css
+   data-bottom-cards-aside) — 아래 여백의 --bottom-overlay-h 는 그래서 보통 0 이고, 확인 중('Loading…')에
+   잠깐 뜬 안내만 센다. */
 
 .page {
   color-scheme: light;

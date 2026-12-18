@@ -102,6 +102,8 @@ describe('BirthGate defaults (pages that pass none of the new props)', () => {
     // 예시 먼저 화면만의 것(폼으로 내려가기 · 브랜드 줄)은 없다.
     expect(screen.queryByTestId('gate-jump')).toBeNull()
     expect(screen.queryByTestId('gate-brand')).toBeNull()
+    // 하단 카드를 비키게 하는 건 대화창 자신(aria-modal) — 페이지 안 카드 표시는 없다.
+    expect(document.querySelector('[data-bottom-cards-aside]')).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(nav.push).toHaveBeenCalledWith(DEFAULT_GATE_CANCEL_HREF)
@@ -132,6 +134,21 @@ describe('BirthGate cold /calendar (sample + form copy)', () => {
     expect(before(peek, formTitle)).toBe(true)
     expect(screen.getByText('Kept on this device, not in an account.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'See my calendar' })).toBeTruthy()
+  })
+
+  it('the in-page form card steps the cookie banner aside, as the modal did', async () => {
+    // 첫 방문 쿠키 배너가 폼 아래쪽(Cancel · 'See my calendar')을 덮었다(1440×900). 대화창 자리에 선 카드라
+    // 대화창처럼 하단 카드를 비키게 한다(globals.css 의 data-bottom-cards-aside 규칙).
+    render(<ColdGate />)
+    const formTitle = await screen.findByRole('heading', { level: 2, name: 'Your birth details' })
+    const aside = document.querySelectorAll('[data-bottom-cards-aside]')
+    expect(aside).toHaveLength(1)
+    // 표시는 폼 카드에만 — 약속 · 예시 달 · 브랜드 줄은 그 밖이다.
+    expect(aside[0].contains(formTitle)).toBe(true)
+    expect(aside[0].contains(screen.getByRole('button', { name: 'See my calendar' }))).toBe(true)
+    expect(aside[0].contains(screen.getByRole('button', { name: 'Cancel' }))).toBe(true)
+    expect(aside[0].contains(screen.getByTestId('sample-peek'))).toBe(false)
+    expect(aside[0].closest('[hidden]')).toBeNull()
   })
 
   it("phone first screen: brand line and a 'See my calendar ↓' jump to the form under the promise", async () => {
@@ -183,6 +200,8 @@ describe('BirthGate cold /calendar (sample + form copy)', () => {
     expect(String(nav.replace.mock.calls[0][0])).toMatch(/^\/calendar\?/)
     expect(screen.queryByRole('button', { name: 'See my calendar' })).toBeNull()
     expect(screen.getByRole('status').textContent).toBe('Loading…')
+    // 폼을 안 보이는 동안(바로 내 달력으로 가는 중)은 하단 카드를 비키게 하지 않는다 — 대화창 시절과 같다.
+    expect(document.querySelector('[data-bottom-cards-aside]')).toBeNull()
   })
 
   it('Korean pair: same shape, Korean copy', async () => {

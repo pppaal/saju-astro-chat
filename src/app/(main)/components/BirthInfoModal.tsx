@@ -42,7 +42,8 @@ interface BirthInfoModalProps {
   notice?: string
   // ── 아래는 모두 선택(opt-in) — 넘기지 않으면 예전 그대로. 처음 온 /calendar(성장 계획 #4)가 쓴다. ──
   // true = 화면을 덮는 대화창이 아니라 페이지 안의 카드(위에 예시 달력을 보여 줄 수 있게).
-  // 포커스 가두기 · 바깥 클릭 닫기 · aria-modal 이 없다.
+  // 포커스 가두기 · 바깥 클릭 닫기 · aria-modal 이 없다. 화면 아래 안내 카드(첫 방문 쿠키 배너 ·
+  // 앱 설치 안내)는 대화창일 때처럼 이 카드가 떠 있는 동안 비켜 선다(data-bottom-cards-aside, globals.css).
   inline?: boolean
   // 제목 아래 한 줄을 바꾼다(기본: '한 번 입력하면 모든 서비스에서…').
   subtitle?: string
@@ -538,8 +539,15 @@ export default function BirthInfoModal({
   )
 
   if (inline) {
+    // 대화창 자리에 선 카드 — 하단 안내 카드가 대화창일 때처럼 비켜 선다(globals.css). 배너가
+    // 폼 아래쪽(시간 모름 · 도시 칸 · Cancel · 'See my calendar')을 덮지 않고, 배너가 뜨는 때도
+    // 대화창 시절과 같다(폼을 보는 동안은 안 뜨고, 결과 화면이나 예시 달력으로 가면 뜬다).
     return (
-      <section className={styles.modalInline} aria-labelledby="birth-info-title">
+      <section
+        className={styles.modalInline}
+        aria-labelledby="birth-info-title"
+        data-bottom-cards-aside=""
+      >
         {card}
       </section>
     )
