@@ -19,6 +19,7 @@ import { tarotThemes, tarotCreditCostFor } from '@/lib/tarot/tarot-spreads-data'
 import type { Spread } from '@/lib/tarot/tarot.types'
 import { AppShell } from '@/components/ui/AppShell'
 import { ChatInputArea } from '@/components/destiny-map/chat-panels'
+import styles from './TarotChatScreen.module.css'
 
 // 카테고리(테마) 안의 모든 spread 를 flat 하게 펼침 — chip 1개로 선택
 const ALL_SPREADS: Array<{ spread: Spread; categoryKo: string; categoryId: string }> = []
@@ -200,15 +201,23 @@ export default function TarotChatScreen() {
 
   return (
     <>
-      <AppShell accentLayer={<TarotGoldHalo />}>
-        <div className="flex-1 flex flex-col items-center justify-center min-h-0">
+      {/* 본문 위 여백(AppShell 기본 pt-14 / md:pt-20)은 히어로 안의 .heroTop 으로 옮겼다 — 키가 낮은
+          화면에서 그 여백부터 줄어들도록(TarotChatScreen.module.css). 나머지는 AppShell 기본값 그대로. */}
+      <AppShell
+        accentLayer={<TarotGoldHalo />}
+        bodyClassName="relative z-10 flex-1 flex flex-col w-full mx-auto px-5 pt-0 pb-0 min-h-0 box-border"
+      >
+        {/* 히어로는 남는 높이에 맞춰 접힌다(아이콘 → 간격 → 덱 그림 크기 → 덱 그림 → 안내 문장 순) —
+            칩 줄 · 입력창을 덮지 않는다. */}
+        <div className={styles.hero} data-tarot-hero>
+          <div className={styles.heroTop} aria-hidden />
           <motion.div
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-            className="text-center space-y-3 w-full max-w-xl"
+            className={styles.heroInner}
           >
-            <div className="flex justify-center mb-2">
+            <div className={styles.icon}>
               <div className="p-3 bg-[rgba(212,181,114,0.1)] rounded-full border border-[rgba(212,181,114,0.2)] shadow-[0_0_30px_rgba(212,181,114,0.2)]">
                 <MoonStar className="w-9 h-9 text-[#d4b572]" />
               </div>
@@ -216,7 +225,7 @@ export default function TarotChatScreen() {
             <h1 className="text-2xl md:text-3xl font-semibold tracking-tight text-slate-100">
               {isKo ? '타로 마스터가 기다리고 있습니다' : 'The Tarot Master Awaits'}
             </h1>
-            <p className="text-sm text-slate-400">
+            <p className={`${styles.sub} text-sm text-slate-400`}>
               {isKo
                 ? '아래에서 덱과 스프레드를 골라 질문을 입력하세요'
                 : 'Pick a deck and spread below, then type your question'}
@@ -234,11 +243,11 @@ export default function TarotChatScreen() {
               </button>
             </div>
 
-            <div className="pt-2 flex flex-col items-center gap-2">
-              {/* z-0: 카드 인라인 zIndex(8~10)를 이 컨테이너 stacking context 안에
-                  가둬, 위로 열리는 덱·스프레드 메뉴(입력창 z-index:6 안)가 카드에
-                  가려지지 않게 한다. */}
-              <div className="relative z-0 h-24 md:h-28 w-full max-w-xs mx-auto" aria-hidden>
+            <div className={styles.deckArea}>
+              {/* .deck 은 z-index 0 — 카드 인라인 zIndex(8~10)를 이 안에 가둬, 위로 열리는
+                  덱·스프레드 메뉴(입력창 z-index:6 안)가 카드에 가려지지 않게 한다. 높이는
+                  히어로 칸에 맞춰 줄고, 아주 낮은 칸에선 숨는다(TarotChatScreen.module.css). */}
+              <div className={styles.deck} data-tarot-deck aria-hidden>
                 {Array.from({ length: Math.min(selectedSpread.spread.cardCount, 5) }).map(
                   (_, i, arr) => {
                     const n = arr.length
@@ -249,7 +258,7 @@ export default function TarotChatScreen() {
                     return (
                       <div
                         key={i}
-                        className="absolute left-1/2 top-2 w-14 h-20 md:w-16 md:h-24 rounded-lg overflow-hidden ring-1 ring-white/15 shadow-xl shadow-black/40"
+                        className={`${styles.card} rounded-lg overflow-hidden ring-1 ring-white/15 shadow-xl shadow-black/40`}
                         style={{
                           transform: `translateX(calc(-50% + ${tx}px)) translateY(${ty}px) rotate(${rot}deg)`,
                           zIndex: 10 - Math.abs(i - mid),
@@ -276,10 +285,13 @@ export default function TarotChatScreen() {
           </motion.div>
         </div>
 
-        {/* 유도 질문 칩 — 입력창 바로 위. 한 줄 가로 스크롤이라 카드 일러스트와
-            겹치지 않고, 클릭 = 그 질문으로 바로 리딩 시작(startReading). */}
+        {/* 유도 질문 칩 — 입력창 바로 위. 한 줄 가로 스크롤(오른쪽 끝이 흐려 옆에 더 있다는 걸
+            보인다), 클릭 = 그 질문으로 바로 리딩 시작(startReading). */}
         <div className="w-full max-w-xl mx-auto px-3 mb-2">
-          <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div
+            className={`${styles.chipScroller} flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
+            data-tarot-chips
+          >
             {SEED_QUESTIONS.map((seed) => (
               <button
                 key={seed.en}

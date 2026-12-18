@@ -38,11 +38,13 @@ vi.mock('@/lib/chat/pendingChat', () => ({
   clearPendingChat: (...a: unknown[]) => clearPendingChat(...a),
 }))
 
-// AppShell — render accentLayer + children plainly.
+// AppShell — render children plainly; keep the props so layout wiring can be checked.
+const appShellProps = vi.hoisted(() => ({ current: null as Record<string, unknown> | null }))
 vi.mock('@/components/ui/AppShell', () => ({
-  AppShell: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="app-shell">{children}</div>
-  ),
+  AppShell: (props: { children: React.ReactNode } & Record<string, unknown>) => {
+    appShellProps.current = props
+    return <div data-testid="app-shell">{props.children}</div>
+  },
 }))
 
 // next/image → plain img.
@@ -156,6 +158,32 @@ describe('TarotChatScreen', () => {
       ;(window as unknown as { requestIdleCallback?: unknown }).requestIdleCallback = ric
       vi.useRealTimers()
     }
+  })
+
+  // 짧은 데스크톱(1366×657 · 배너)에서 덱 그림이 칩 줄을 덮었다 — 히어로는 남는 높이에 맞춰 접히는
+  // 칸(TarotChatScreen.module.css)이고, 칩 줄 · 입력창은 그 칸 밖(뒤)에 있어 덮일 수 없다.
+  it('keeps the question chips and composer outside the folding hero', () => {
+    i18nState.locale = 'en'
+    render(<TarotChatScreen />)
+    const hero = document.querySelector('[data-tarot-hero]')
+    const chips = document.querySelector('[data-tarot-chips]')
+    const deck = document.querySelector('[data-tarot-deck]')
+    const composer = screen.getByTestId('chat-input-area')
+    expect(hero).not.toBeNull()
+    expect(chips).not.toBeNull()
+    expect(deck).not.toBeNull()
+    expect(hero!.contains(screen.getByRole('heading', { level: 1 }))).toBe(true)
+    expect(hero!.contains(deck)).toBe(true)
+    expect(hero!.contains(chips)).toBe(false)
+    expect(hero!.contains(composer)).toBe(false)
+    // 위에서 아래로: 히어로 → 칩 줄 → 입력창.
+    expect(hero!.compareDocumentPosition(chips!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(chips!.compareDocumentPosition(composer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(chips!.querySelectorAll('button')).toHaveLength(8)
+    // 덱 그림은 장식 — 접혀 숨어도 읽기 도구에서 잃는 게 없다.
+    expect(deck!.getAttribute('aria-hidden')).toBe('true')
+    // 본문 위 여백은 히어로 안으로 옮겨(먼저 줄어들도록) 본문 자체는 pt-0.
+    expect(String(appShellProps.current?.bodyClassName)).toMatch(/(^|\s)pt-0(\s|$)/)
   })
 
   it('navigates to /tarot/daily when the daily-tarot chip is clicked', () => {

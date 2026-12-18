@@ -109,6 +109,10 @@ test.describe('cookie banner never covers the main action — phone (iPhone 14 v
     })
   }
 
+  test('/tarot: deck, heading, question chips and composer never overlap', async ({ page }) => {
+    await expectTarotClearBeforeAndAfterBanner(page, 1)
+  })
+
   test('/2027: the birth form is never covered and the banner returns after it closes', async ({
     page,
   }) => {
@@ -167,6 +171,103 @@ test.describe('cookie banner never covers the main action — phone (iPhone 14 v
     await expectBannerWorks(page)
   })
 })
+
+/**
+ * /tarot — 히어로(제목 · 오늘의 타로 · 덱 그림)와 추천 질문 칩 줄, 입력창이 서로 겹치지 않는다.
+ *
+ * 배너가 떠 있으면 입력창이 배너 높이(데스크톱 약 147px)만큼 올라서고 그만큼 히어로 칸이 준다.
+ * 실사이트 1366×657(1366×768 노트북의 크롬 창)에선 덱 그림(y268-380)이 칩 줄(y319-363)을 덮어,
+ * 'Will my ex reach out again?' 의 오른끝과 'Will it work out with this person?' 의 왼끝 · 가운데 ·
+ * 오른끝이 덱으로 눌렸다. 이제 히어로가 남는 높이에 맞춰 접힌다(TarotChatScreen.module.css).
+ * 칩 줄은 가로 스크롤이라, 스크롤 칸 안에 통째로 보이는 칩만 세 점(왼끝 · 가운데 · 오른끝)을 찍는다.
+ */
+function tarotLayout(page: Page, minWholeChips: number): Promise<string> {
+  return page.evaluate((minWhole) => {
+    const box = (el: Element | null) => {
+      const b = el?.getBoundingClientRect()
+      return b && b.width > 0 && b.height > 0 ? b : null
+    }
+    const deck = box(document.querySelector('[data-tarot-deck]'))
+    const h1 = box(document.querySelector('[data-tarot-hero] h1'))
+    const scroller = document.querySelector('[data-tarot-chips]')
+    const chips = box(scroller)
+    const textarea = document.querySelector('textarea')
+    const composer = box(textarea?.closest('[class*="inputBox"]') ?? null)
+    if (!deck || !h1 || !chips || !composer) return 'missing deck, heading, chips or composer'
+    // 위에서 아래로 제목 → 덱 → 칩 줄 → 입력 박스, 서로 겹치지 않게(0.5px 반올림 여유).
+    const order: Array<[string, DOMRect]> = [
+      ['heading', h1],
+      ['deck', deck],
+      ['chips', chips],
+      ['composer', composer],
+    ]
+    for (let i = 1; i < order.length; i++) {
+      const [upper, a] = order[i - 1]
+      const [lower, b] = order[i]
+      if (b.top < a.bottom - 0.5)
+        return `${upper} overlaps ${lower} by ${Math.round(a.bottom - b.top)}px`
+    }
+    // 덱 카드(절대 배치 · 살짝 기울임)도 칩 줄 위에서 끝난다.
+    for (const card of document.querySelectorAll('[data-tarot-deck] > *')) {
+      const c = card.getBoundingClientRect()
+      if (c.bottom > chips.top + 0.5)
+        return `a deck card reaches ${Math.round(c.bottom - chips.top)}px into the chips`
+    }
+    const hit = (el: Element, label: string) => {
+      const b = el.getBoundingClientRect()
+      const y = b.top + b.height / 2
+      for (const x of [b.left + 3, b.left + b.width / 2, b.right - 3]) {
+        const h = x < innerWidth && y < innerHeight ? document.elementFromPoint(x, y) : null
+        if (!h || !(h === el || el.contains(h))) {
+          const who = h?.closest('[data-bottom-card]')
+            ? 'the cookie banner'
+            : (h?.tagName ?? 'nothing')
+          return `${label} covered at (${Math.round(x)}, ${Math.round(y)}) by ${who}`
+        }
+      }
+      return null
+    }
+    const targets: Array<[Element, string]> = [
+      [document.querySelector('[data-tarot-hero] h1')!, 'heading'],
+      [document.querySelector('[data-tarot-deck]')!, 'deck'],
+      [textarea!, 'textarea'],
+    ]
+    const daily = [...document.querySelectorAll('[data-tarot-hero] button')][0]
+    if (daily) targets.push([daily, 'daily tarot button'])
+    const send = [...document.querySelectorAll('button[class*="sendButton"]')].pop()
+    if (send) targets.push([send, 'send'])
+    let whole = 0
+    for (const chip of scroller!.querySelectorAll('button')) {
+      const c = chip.getBoundingClientRect()
+      if (c.left < chips.left - 0.5 || c.right > chips.right + 0.5) continue
+      whole++
+      targets.push([chip, `chip "${(chip as HTMLElement).innerText.trim()}"`])
+    }
+    if (whole < minWhole) return `only ${whole} question chip(s) fully inside the chip row`
+    for (const [el, label] of targets) {
+      const miss = hit(el, label)
+      if (miss) return miss
+    }
+    return 'ok'
+  }, minWholeChips)
+}
+
+async function expectTarotClear(page: Page, minWholeChips: number) {
+  // 히어로 등장 애니메이션(0.7초)과 배너 높이 반영(ResizeObserver)이 끝날 때까지 기다린다.
+  await expect.poll(() => tarotLayout(page, minWholeChips), { message: '/tarot layout' }).toBe('ok')
+}
+
+/** 배너가 떠 있을 때 한 번, 답한 뒤(입력창이 바닥으로 내려가고 히어로가 다시 펴진 뒤) 한 번. */
+async function expectTarotClearBeforeAndAfterBanner(page: Page, minWholeChips: number) {
+  await page.goto('/tarot', { waitUntil: 'domcontentloaded' })
+  await expect(page.locator(BANNER)).toBeVisible()
+  await expectTarotClear(page, minWholeChips)
+  await expect.poll(() => gapBetween(page, 'textarea', BANNER)).toBeGreaterThanOrEqual(0)
+  await expectBannerWorks(page)
+  await page.locator(`${BANNER} button`).first().click()
+  await expect(page.locator(BANNER)).toHaveCount(0)
+  await expectTarotClear(page, minWholeChips)
+}
 
 // 데스크톱 한 화면 홈은 배너(약 140px)만큼 입력창이 올라선다 — 화면이 낮으면 그만큼 히어로가
 // 줄어야 'Explore readings' 가 입력창 밑에 깔리지 않는다. 1366×657 은 1366×768 노트북의 크롬
@@ -259,5 +360,29 @@ for (const viewport of DESKTOPS) {
         await expectPickerClearOfBanner(page)
       })
     }
+  })
+}
+
+// /tarot 데스크톱 — 낮은 노트북 창(1366×657 · 1280×640 · 1280×689 · 1280×720 · 1536×730)부터 넉넉한
+// 화면(1280×800 · 1440×900)까지, 배너가 떠 있을 때와 답한 뒤 모두 겹침 0, 통째로 보이는 칩 두 개 이상.
+const TAROT_DESKTOPS = [
+  { width: 1366, height: 657 },
+  { width: 1280, height: 640 },
+  { width: 1280, height: 689 },
+  { width: 1280, height: 720 },
+  { width: 1536, height: 730 },
+  { width: 1280, height: 800 },
+  { width: 1440, height: 900 },
+]
+
+for (const viewport of TAROT_DESKTOPS) {
+  test.describe(`/tarot hero never covers the question chips — desktop ${viewport.width}×${viewport.height}`, () => {
+    test.use({ viewport })
+
+    test('deck, heading, question chips and composer never overlap, banner up or answered', async ({
+      page,
+    }) => {
+      await expectTarotClearBeforeAndAfterBanner(page, 2)
+    })
   })
 }
