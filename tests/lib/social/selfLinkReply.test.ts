@@ -140,8 +140,12 @@ describe('links and text', () => {
         'page.tsx'
       )
       expect(existsSync(file), `${c} → ${file}`).toBe(true)
-      expect(p).not.toMatch(/^\/calendar/) // 로그인 필요
     }
+    // 성장 계획 #2 — 달력 글은 무료 달력(/calendar, 생년월일만 · 로그인 없음)으로 바로 보낸다.
+    expect(SELF_LINK_PATHS.calendar).toBe('/calendar')
+    expect(selfLinkUrl('calendar')).toBe(
+      'https://destinypal.com/calendar?utm_source=threads&utm_medium=self_reply&utm_campaign=calendar'
+    )
     expect(selfLinkUrl('compatibility')).toBe(
       'https://destinypal.com/compatibility/free?utm_source=threads&utm_medium=self_reply&utm_campaign=compatibility'
     )
@@ -200,13 +204,20 @@ describe('links and text', () => {
 const selectLinkTargetFor = (series: 'y2027' | 'week12', slug: string) =>
   selfLinkTarget({ category: 'zodiac', series, seriesSlug: slug })
 
-describe('series first post (series.ts) — /fortune/<animal> + y27_/wk_ campaign, still once a day', () => {
-  it('series drafts link to the animal page with a series campaign; slug all ⇒ /fortune', () => {
+describe('series first post (series.ts) — y2027 ⇒ /2027, week12 ⇒ /fortune/<animal>, still once a day', () => {
+  it('y2027 drafts link to the free 2027 preview; week12 to the animal page; slug all ⇒ /fortune', () => {
     const y = selfLinkTarget({ category: 'zodiac', series: 'y2027', seriesSlug: 'sheep' })
-    expect(y).toEqual({ path: '/fortune/sheep', campaign: 'y27_sheep', series: 'y2027' })
+    expect(y).toEqual({ path: '/2027', campaign: 'y27_sheep', series: 'y2027' })
     expect(selfLinkUrl('zodiac', y)).toBe(
-      'https://destinypal.com/fortune/sheep?utm_source=threads&utm_medium=self_reply&utm_campaign=y27_sheep'
+      'https://destinypal.com/2027?utm_source=threads&utm_medium=self_reply&utm_campaign=y27_sheep'
     )
+    // 입춘 · 설(slug all) 도 /2027, 이상한 slug 는 캠페인에 쓰지 않는다.
+    expect(selectLinkTargetFor('y2027', 'all')).toEqual({
+      path: '/2027',
+      campaign: 'y27_all',
+      series: 'y2027',
+    })
+    expect(selectLinkTargetFor('y2027', '../admin').campaign).toBe('y27_all')
     const w = selfLinkTarget({ category: 'zodiac', series: 'week12', seriesSlug: 'all' })
     expect(w).toEqual({ path: '/fortune', campaign: 'wk_all', series: 'week12' })
     // 이상한 slug 는 경로로 쓰지 않는다.
@@ -220,6 +231,7 @@ describe('series first post (series.ts) — /fortune/<animal> + y27_/wk_ campaig
   })
 
   it('every series target page exists in the app and every series text passes the rules', () => {
+    expect(existsSync(path.join(process.cwd(), 'src/app/2027/page.tsx'))).toBe(true)
     expect(existsSync(path.join(process.cwd(), 'src/app/fortune/page.tsx'))).toBe(true)
     expect(existsSync(path.join(process.cwd(), 'src/app/fortune/[animal]/page.tsx'))).toBe(true)
     for (const series of ['y2027', 'week12'] as const) {
@@ -234,8 +246,24 @@ describe('series first post (series.ts) — /fortune/<animal> + y27_/wk_ campaig
     }
   })
 
-  it('series text promises only what /fortune/<animal> gives (a free daily reading) — no 2027 or week-ahead page', () => {
-    for (const series of ['y2027', 'week12'] as const) {
+  it('y2027 text promises only the free 2027 preview (birth date) — no daily reading, price or "today"', () => {
+    for (const slug of ['all', ...ZODIAC_ANIMALS.map((a) => a.slug)]) {
+      const target = selectLinkTargetFor('y2027', slug)
+      for (const day of ['2026-12-26', '2026-12-27', '2027-02-03']) {
+        const text = selfLinkText('zodiac', day, target)
+        expect(text, text).toMatch(/2027/)
+        expect(text, text).toMatch(/free/i)
+        expect(text, text).toMatch(/birth date/i)
+        expect(text, text).not.toMatch(/daily|\btoday|\$|credit|money|health|you will|you'll/i)
+        expect(text, text).toMatch(
+          /: https:\/\/destinypal\.com\/2027\?utm_source=threads&utm_medium=self_reply&utm_campaign=y27_/
+        )
+      }
+    }
+  })
+
+  it('week12 text promises only what /fortune/<animal> gives (a free daily reading) — no 2027 or week-ahead page', () => {
+    for (const series of ['week12'] as const) {
       for (const slug of ['all', ...ZODIAC_ANIMALS.map((a) => a.slug)]) {
         const target = selectLinkTargetFor(series, slug)
         for (const day of ['2026-12-26', '2026-12-27', '2027-02-09']) {
@@ -248,7 +276,7 @@ describe('series first post (series.ts) — /fortune/<animal> + y27_/wk_ campaig
       }
     }
     // /fortune/sheep 페이지는 Sheep 으로 쓴다 — 글의 Goat 와 이어 준다.
-    expect(selfLinkText('zodiac', '2026-12-26', selectLinkTargetFor('y2027', 'sheep'))).toMatch(
+    expect(selfLinkText('zodiac', '2026-12-26', selectLinkTargetFor('week12', 'sheep'))).toMatch(
       /^A free daily reading for Goat-year people \(also called Sheep\): https:\/\/destinypal\.com\/fortune\/sheep\?/
     )
     // 'all' ⇒ 열두 띠 목록 페이지.
@@ -281,7 +309,7 @@ describe('series first post (series.ts) — /fortune/<animal> + y27_/wk_ campaig
     expect(r).toMatchObject({ status: 'posted', postId: 'T_SERIES', category: 'zodiac' })
     const calls = forms()
     expect(calls[0].form.text).toContain(
-      'https://destinypal.com/fortune/rabbit?utm_source=threads&utm_medium=self_reply&utm_campaign=y27_rabbit'
+      'https://destinypal.com/2027?utm_source=threads&utm_medium=self_reply&utm_campaign=y27_rabbit'
     )
     expect(calls.filter((c) => c.url.endsWith('/threads_publish'))).toHaveLength(1)
     // 같은 날 두 번째 실행은 아무것도 달지 않는다.

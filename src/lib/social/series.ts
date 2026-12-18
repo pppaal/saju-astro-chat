@@ -47,6 +47,11 @@ import type { SocialSeries } from './types'
 
 /** 2027 사주년 (입춘 2027-02-04 KST 부터). */
 export const SERIES_YEAR = 2027
+/**
+ * y2027 글의 링크(유튜브 대본 CTA · Threads 셀프 링크) — 무료 2027 미리보기. 생년월일만 넣으면 사주 새해
+ * (입춘)가 내 시간대로 언제인지와 첫 구간이 나온다(로그인 · 크레딧 없음). week12 는 /fortune 그대로.
+ */
+export const Y2027_CTA_PATH = '/2027'
 export const Y2027_START = '2026-12-26'
 /** 워밍업 week12 (배포 직후 ~ y2027 전날). */
 export const WEEK12_WARMUP_START = '2026-12-17'
@@ -396,6 +401,9 @@ const WEEK_OWN_WORDS =
   'Use the weekdays and dates in the details exactly and say each reason in your own plain words; do not paste the detail lines. An "optional Saju term" in the details may be named once in the whole post, or left out: use at most one romanized term in the whole post (Ipchun counts as one) and say what it means in plain words.'
 const LINK_TRUTH =
   'The YouTube link opens a free daily reading for this animal, not a 2027 forecast or a week view: never promise more than that at the link.'
+// y2027 (띠 날 · 입춘 · 설) — CTA 가 /2027 무료 미리보기라 그만큼만 약속한다(띠 운세 페이지가 아니다).
+const LINK_TRUTH_Y2027 =
+  "The YouTube link opens a free 2027 preview made from the reader's own birth date (when their Korean new year starts in their time zone, and their first key weeks), not a forecast for this animal: never promise more than that at the link, and never mention a price."
 // 12띠 한눈에·입춘·설 — CTA 가 /fortune (오늘의 12띠 하루 운세 목록)이라 그만큼만 약속한다.
 const LINK_TRUTH_ALL =
   'The YouTube link opens free daily readings for all 12 animals, not a week view or a 2027 forecast: never promise more than that at the link.'
@@ -407,7 +415,7 @@ const YEAR_FRAME_EN = [
   OWN_WORDS,
   NO_PROMISES,
   NO_PAIRS,
-  LINK_TRUTH,
+  LINK_TRUTH_Y2027,
 ].join(' ')
 // 다음 7일 글의 "today" 규칙 — 디테일은 앞날이다. 첫날이 공휴일이면(디테일의 "The week starts on
 // a holiday" 줄) 그 공휴일 인사 문장에서만 "today" 를 쓸 수 있다(심사 weekAheadMisusesToday 와 같은 규칙).
@@ -439,14 +447,14 @@ const IPCHUN_FRAME_EN = [
   'On Instagram up to 5 short sentences is fine for this explainer.',
   NO_PROMISES,
   NO_PAIRS,
-  LINK_TRUTH_ALL,
+  LINK_TRUTH_Y2027,
 ].join(' ')
 const LNY_FRAME_EN = [
   'Series "2027 Fire Goat year". A warm, plain explainer of Lunar New Year 2027 for US readers: the date in the details, why Korea celebrates Seollal a day later this year (from the details), and that Korean astrology already started the Goat year at Ipchun.',
   'Celebratory, no predictions. On Instagram up to 5 short sentences is fine.',
   NO_PROMISES,
   NO_PAIRS,
-  LINK_TRUTH_ALL,
+  LINK_TRUTH_Y2027,
 ].join(' ')
 
 /** 카운트다운 한 줄 (입춘 + 미국 음력 설). */
@@ -534,7 +542,7 @@ function y2027AnimalTopic(date: string, dayIndex: number): SeriesTopic {
       ],
       keywordsEn: lines,
       glyph: animal.branch,
-      ctaPath: `/fortune/${animal.slug}`,
+      ctaPath: Y2027_CTA_PATH,
       tagsEn: [animalTagEn(animal), '#lunarnewyear'],
     },
   }
@@ -566,7 +574,7 @@ function ipchunTopic(): SeriesTopic {
         groupLine('The year asks for patience from', patience),
       ],
       glyph: facts.pillar.branch,
-      ctaPath: '/fortune',
+      ctaPath: Y2027_CTA_PATH,
       tagsEn: ['#yearofthegoat', '#lunarnewyear'],
     },
   }
@@ -598,7 +606,7 @@ function lunarNewYearTopic(): SeriesTopic {
       keywordsKo: [`2027 세운 ${facts.pillar.stem}${facts.pillar.branch}`],
       keywordsEn: lines,
       glyph: facts.pillar.branch,
-      ctaPath: '/fortune',
+      ctaPath: Y2027_CTA_PATH,
       tagsEn: ['#yearofthegoat', '#lunarnewyear'],
     },
   }
