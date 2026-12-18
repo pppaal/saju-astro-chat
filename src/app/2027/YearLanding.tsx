@@ -22,7 +22,9 @@ import {
 } from '@/app/(main)/birthInfoStorage'
 import { IconCheck, Topbar, pick } from '@/components/yearReport/ui'
 import styles from '@/components/yearReport/yearCalendar.module.css'
-import { yearLandingCopy } from './yearLandingCopy'
+import { deviceTimeZone } from '@/lib/datetime/dayBasisShared'
+import { cityZoneOrNull, newYearClockIn } from '@/lib/destiny/yearReport/newYearClock'
+import { ipchunLine, yearLandingCopy } from './yearLandingCopy'
 import { currentViewKey, trackFunnelOnce } from '@/lib/metrics/funnelOnce'
 
 type Lang = 'ko' | 'en'
@@ -32,6 +34,7 @@ export default function YearLanding({
   year,
   price,
   signedIn,
+  newYear,
   mode = 'landing',
 }: {
   lang: Lang
@@ -40,6 +43,11 @@ export default function YearLanding({
   price: number
   /** 서버가 비로그인으로 판정했으면 false — 폼이 로그인 전용 목록 fetch(401)를 건너뛴다. 모르면 생략. */
   signedIn?: boolean
+  /**
+   * 사주 새해(입춘) 순간(UTC, 엔진 — 출생 정보 없음)과 서버가 짐작한 보는 사람 존(dp_tz 쿠키 → IP 존 →
+   * 기본 존). 서버 존으로 먼저 그리고(하이드레이션이 어긋나지 않게), 마운트 뒤 기기 존으로 바꾼다.
+   */
+  newYear?: { utc: string; serverZone: string } | null
   mode?: 'landing' | 'error'
 }) {
   const router = useRouter()
@@ -50,11 +58,25 @@ export default function YearLanding({
   const [stored, setStored] = useState<StoredBirthInfo | null>(null)
   const [going, setGoing] = useState(false)
   const [retrying, startRetry] = useTransition()
+  // 입춘 한 줄의 존 — 서버 존으로 시작해 마운트 뒤 기기 존(Intl)으로. 기기 존을 못 읽거나 모르는 존이면 서버 존.
+  const [zone, setZone] = useState(newYear?.serverZone ?? null)
+  const clock =
+    newYear && zone
+      ? (newYearClockIn(newYear.utc, zone, lang) ??
+        newYearClockIn(newYear.utc, newYear.serverZone, lang))
+      : null
+  const ny = clock ? ipchunLine(lang, clock) : null
 
   useEffect(() => {
     const info = getStoredBirthInfo()
     if (info?.birthDate) setStored(info)
   }, [])
+
+  useEffect(() => {
+    if (!newYear) return
+    const device = cityZoneOrNull(deviceTimeZone())
+    if (device && device !== newYear.serverZone) setZone(device)
+  }, [newYear, lang])
 
   // 퍼널(성장 계획 #3) — 생일 폼이 보임(이름만, 출생 정보 없음). 달력 폼(calendar.form_view)과 같이
   // 한 화면에 한 번 — 닫았다 다시 열거나 같은 탭에서 다시 와도 또 세지 않는다(funnelOnce).
@@ -124,6 +146,13 @@ export default function YearLanding({
                 <p className={styles.kicker}>{copy.kicker}</p>
                 <h1 id="yr-landing">{copy.headline}</h1>
                 <p className={styles.what}>{copy.what}</p>
+                {ny ? (
+                  <p className={styles.landingIpchun} data-testid="year-landing-ipchun">
+                    {ny.before}
+                    <b>{ny.when}</b>
+                    {ny.after} <span>{ny.note}</span>
+                  </p>
+                ) : null}
                 <div className={styles.landingCta}>
                   {stored && storedLabel ? (
                     <>

@@ -666,8 +666,14 @@ function dayTitle(cal: YearCalendar, d: CalDay, lang: CalLang): string {
   }
 }
 
-function dayLine(cal: YearCalendar, d: CalDay, lang: CalLang): string {
+/** 날 글 옵션 — weeks: /2027 무료 미리보기의 영어는 'stretch' 대신 'key weeks'(성장 계획 #6). */
+export interface DayTextOpts {
+  weeks?: boolean
+}
+
+function dayLine(cal: YearCalendar, d: CalDay, lang: CalLang, opts: DayTextOpts = {}): string {
   const ko = lang === 'ko'
+  const wk = !!opts.weeks
   const y = cal.year
   switch (d.kind) {
     case 'new': {
@@ -700,16 +706,29 @@ function dayLine(cal: YearCalendar, d: CalDay, lang: CalLang): string {
           : 'Your new year in astrology starts today.'
     case 'peak': {
       const p = d.area ? AREA_PLAIN[d.area] : null
-      if (!p) return ko ? '구간의 정점이에요.' : 'The peak of a stretch.'
+      if (!p)
+        return ko
+          ? '구간의 정점이에요.'
+          : wk
+            ? 'The peak of these key weeks.'
+            : 'The peak of a stretch.'
       if (d.around)
         return ko
           ? `이맘때 ${p.ko}의 구간이 가장 진해요.`
-          : `Around today, the stretch for ${p.en} peaks.`
+          : wk
+            ? `Around today, your key weeks for ${p.en} peak.`
+            : `Around today, the stretch for ${p.en} peaks.`
       if (d.tone === 'clear')
         return ko
           ? `${p.ko}에 대해 두 읽기가 같은 쪽을 가리키는 구간의 정점이에요.`
-          : `The peak of a clear stretch for ${p.en}.`
-      return ko ? `${p.ko}의 섞인 구간의 정점이에요.` : `The peak of a mixed stretch for ${p.en}.`
+          : wk
+            ? `The peak of your clear weeks for ${p.en}.`
+            : `The peak of a clear stretch for ${p.en}.`
+      return ko
+        ? `${p.ko}의 섞인 구간의 정점이에요.`
+        : wk
+          ? `The peak of your mixed weeks for ${p.en}.`
+          : `The peak of a mixed stretch for ${p.en}.`
     }
     case 'eclipse': {
       const solar = d.eclipse?.type === 'solar'
@@ -726,10 +745,14 @@ function dayLine(cal: YearCalendar, d: CalDay, lang: CalLang): string {
       return p
         ? ko
           ? `${p.ko}의 구간 안에 있는 하늘의 한 순간이에요.`
-          : `A sky moment inside the stretch for ${p.en}.`
+          : wk
+            ? `A sky moment inside your key weeks for ${p.en}.`
+            : `A sky moment inside the stretch for ${p.en}.`
         : ko
           ? '구간 사이에 있는 나만의 하늘의 순간이에요.'
-          : 'A sky moment of your own, between the stretches.'
+          : wk
+            ? 'A sky moment of your own, between your key weeks.'
+            : 'A sky moment of your own, between the stretches.'
     }
   }
 }
@@ -809,12 +832,13 @@ function dayWhy(cal: YearCalendar, d: CalDay, lang: CalLang): { whySaju: string;
 export function templateDay(
   cal: YearCalendar,
   d: CalDay,
-  lang: CalLang
+  lang: CalLang,
+  opts: DayTextOpts = {}
 ): YearCalendarText['days'][number] {
   return {
     ref: d.ref,
     title: dayTitle(cal, d, lang),
-    line: dayLine(cal, d, lang),
+    line: dayLine(cal, d, lang, opts),
     ...dayWhy(cal, d, lang),
   }
 }

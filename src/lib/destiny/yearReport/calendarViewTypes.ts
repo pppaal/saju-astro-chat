@@ -243,11 +243,45 @@ export interface YearPreviewView extends ViewChrome {
   newYear: {
     /** 'Wednesday, Feb 3'. */
     dateLong: string
+    /** 'Wed, Feb 3' — 첫 화면 큰 글. */
+    dateShort: string
     time: string
     koreaDate: string | null
     lunarNewYear: string | null
     seollal: string | null
   }
+  /**
+   * 첫 화면(성장 계획 #6) — 내 시간의 사주 새해(입춘) → 첫 중요한 몇 주. 만나는 횟수는 막대 밑 작은 글.
+   * 모두 엔진 값에서 만든 글이고, 잠긴 구간의 날짜 · 영역 · 글은 없다.
+   */
+  lead: {
+    kicker: string
+    /** 'Wed, Feb 3'(보는 사람 시간대). */
+    date: string
+    /** '8:46 PM'. */
+    time: string
+    /** 'your time'. */
+    timeNote: string
+    /** 입춘을 한 번, 쉬운 말로. */
+    ipchun: string
+    /** 'Your first key weeks: Apr 6 – May 4, work' — 구간이 없으면 null. */
+    firstWeeks: string | null
+    /** 해 막대 밑 작은 글 — 만나는 횟수. */
+    stripNote: string
+  }
+  /**
+   * 무료 첫 몇 주의 열린 세 줄 — 'Korean saju → work' · 'Your birth chart → work' ·
+   * 'Same part of life: Work, Apr 6 – May 4'. 구간이 없으면 null.
+   */
+  cross: {
+    kicker: string
+    /** 칩 — 'Work'. */
+    area: string
+    rows: Array<{ side: 'saju' | 'sky'; who: string; area: string }>
+    same: string
+    /** 이유 접기 제목 — 'Why each side says work'. */
+    why: string
+  } | null
   feb: ViewMonth | null
   first: ViewStretch | null
   /** 첫 구간의 정점 날(시트로 연다). */

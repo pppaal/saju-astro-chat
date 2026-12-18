@@ -213,7 +213,7 @@ describe('buildYearPreviewView (/2027 free preview)', () => {
     // 전문 용어 목록이 아니라, 이 사람에게 무엇이 흔들리는지(엔진 데이터에서) 쉬운 말로.
     expect(pb.unknown?.line).toBe(
       '2 of your 3 circled dates are rough and can move a week or more. ' +
-        'The Sep–Oct stretch for home and family hangs on your Moon, so it is only a maybe; it can move by weeks or months. ' +
+        'The Sep–Oct key weeks for home and family hang on your Moon, so they are only a maybe; they can move by weeks or months. ' +
         "Saju can't read your ideas side (it sits in the hour you were born). " +
         'Once you add a time, your one picture and how often saju and your stars meet may change.'
     )

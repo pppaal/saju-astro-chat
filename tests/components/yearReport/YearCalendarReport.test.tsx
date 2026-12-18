@@ -209,7 +209,7 @@ describe('YearCalendarReport', () => {
 describe('YearPreview (/2027)', () => {
   const PV = buildYearPreviewView(CAL, 'en')
 
-  it('count, new year in the viewer’s time, the first stretch, a locked calendar and the pay slot', () => {
+  it('new year in the viewer’s time first, then the first key weeks, the count in small text, a locked calendar and the pay slot', () => {
     render(
       <YearPreview
         view={PV}
@@ -219,9 +219,13 @@ describe('YearPreview (/2027)', () => {
       />
     )
     const root = screen.getByTestId('year-preview')
-    expect(within(root).getByRole('heading', { level: 1 }).textContent).toContain(
-      `${PV.count} times`
-    )
+    // 첫 화면(성장 계획 #6): 큰 글은 내 시간의 사주 새해, 만나는 횟수는 막대 밑 작은 글.
+    const h1 = within(root).getByRole('heading', { level: 1 }).textContent
+    expect(h1).toBe('Wed, Feb 3, 7:46 PM your time')
+    expect(h1).not.toContain('times')
+    expect(screen.getByTestId('year-preview-count').textContent).toContain(`(${PV.count} in 2027)`)
+    expect(screen.getByTestId('year-preview-ipchun').textContent).toMatch(/^Not Jan 1\. /)
+    expect(screen.getByRole('article', { name: PV.lead.firstWeeks! })).toBeTruthy()
     expect(root.textContent).toContain('Wednesday, Feb 3')
     expect(root.textContent).toContain('7:46 PM')
     expect(screen.getAllByText(PV.first!.title).length).toBeGreaterThan(0)
@@ -232,5 +236,18 @@ describe('YearPreview (/2027)', () => {
     // 미리보기엔 리포트가 없다 — 첫 구간의 .ics 는 기기에서 만든다(서버 라우트 링크 없음).
     expect(within(root).getByRole('button', { name: 'Apple / Outlook' })).toBeTruthy()
     expect(root.innerHTML).not.toContain('/api/year-report/')
+    // 무료 첫 몇 주의 세 줄은 열린 채로(접기 없이) 보인다.
+    const cross = screen.getByTestId('year-preview-cross')
+    expect(cross.closest('details')).toBeNull()
+    expect(cross.textContent).toContain(
+      `Same part of life: ${PV.cross!.area}, ${PV.first!.rangeLabel}`
+    )
+    // 나의 그림(이름표)은 첫 화면 밖 — 구매 칸 뒤에.
+    const sig = screen.getByText(PV.signature.label)
+    expect(
+      screen.getByTestId('pay-slot').compareDocumentPosition(sig) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+    // 영어 무료 미리보기에는 'stretch' 가 없다(성장 계획 #6).
+    expect(root.textContent).not.toMatch(/stretch/i)
   })
 })

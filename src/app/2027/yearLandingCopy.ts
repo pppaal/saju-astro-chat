@@ -1,5 +1,7 @@
 /* /2027 첫 화면 문구(ko/en 짝) — 순수 함수. 주장은 미리보기·구매 화면이 실제로 주는 것만:
-   - 무료: 만나는 횟수(view.count) · 사주의 새해(입춘)를 보는 사람 시간으로 · 첫 구간 전체(StretchCard).
+   - 무료: 사주의 새해(입춘)를 보는 사람 시간으로 · 첫 중요한 몇 주 전체(FirstWeeksCard) · 해 막대의 자리와
+     개수(view.strip · view.count). 영어는 'stretch' 대신 'key weeks'(성장 계획 #6).
+   - 폼 위 한 줄(ipchunLine): 입춘 순간(엔진 · 출생 정보 없음)을 기기 존의 시계로.
    - 전체: 구간마다 두 쪽의 이유 · 달마다 표시한 날(한 문장) · 달력에 넣기(Apple/Outlook/Google) ·
      생년월일 없는 공유 카드(page.tsx 의 inside 목록과 같은 항목, 개수는 출생 정보가 있어야 알아서 뺀다).
    - 가격: YEAR_REPORT_PRICE_CREDITS 그대로 표시 — 크레딧은 한 번 사는 팩(구독 없음). 그 옆에 실제 돈 한 줄
@@ -8,6 +10,7 @@
      Ideas & creative work)에서 돈 · 건강 말을 뺀 것(광고 안전 문구 — 건강 영역은 엔진에 없다). 구간이
      'you' 에 닿기도 하니 다섯 모두 적는다. */
 
+import type { NewYearClock } from '@/lib/destiny/yearReport/newYearClock'
 import { packCoverLine } from './packCover'
 
 type Lang = 'ko' | 'en'
@@ -45,25 +48,25 @@ export function yearLandingCopy(lang: Lang, year: number, price: number): YearLa
     freeTitle: ko ? '무료로 보는 것' : 'Free preview',
     free: ko
       ? [
-          `${year}에 사주와 내 별이 몇 번 만나는지`,
           '사주의 새해(입춘)가 내 시간대로 언제 시작하는지',
-          '첫 구간 전체 — 사주 쪽과 내 별 쪽의 이유까지',
+          '첫 중요한 몇 주 전체 — 사주 쪽과 내 별 쪽의 이유까지',
+          `${year}에 중요한 몇 주가 어디에, 몇 번 있는지`,
         ]
       : [
-          `How many times saju and your stars meet in ${year}`,
           'When the Korean new year (Ipchun) starts, in your time zone',
-          'Your first stretch in full, with the reasons from both sides',
+          'Your first key weeks in full, with the reasons from both sides',
+          `Where your key weeks fall in ${year}, and how many there are`,
         ],
     fullTitle: ko ? `${year} 달력 전체` : `The whole ${year} calendar`,
     full: ko
       ? [
-          '두 읽기가 만나는 모든 구간 — 구간마다 이유',
+          '두 읽기가 만나는 모든 중요한 몇 주 — 각각의 이유',
           '달마다 표시한 날, 날마다 쉬운 한 문장',
           '모든 날짜를 달력에 넣기(Apple, Outlook, Google)',
           '생년월일이 없는 공유 카드',
         ]
       : [
-          'Every stretch where the two readings meet, each with its reason',
+          'All your key weeks, each with the reason from both sides',
           'Marked days month by month, each in one plain sentence',
           'Add-to-calendar for every date (Apple, Outlook, Google)',
           'A card to share, with no birth date on it',
@@ -76,4 +79,71 @@ export function yearLandingCopy(lang: Lang, year: number, price: number): YearLa
     formTitle: ko ? `나의 ${year} 미리보기 — 생년 정보` : `Your ${year} preview — birth info`,
     formSubmit: ko ? '무료 미리보기 보기' : 'See my free preview',
   }
+}
+
+/** 폼 위 입춘 한 줄의 조각 — when 은 굵게. 'The Korean new year starts **Wed, Feb 3, 8:46 PM** your time (Eastern time).' */
+export interface IpchunLine {
+  before: string
+  when: string
+  after: string
+  /** 입춘을 한 번, 쉬운 말로. */
+  note: string
+}
+
+/**
+ * /2027 첫 화면의 입춘 한 줄(성장 계획 #6) — 엔진의 입춘 순간을 보는 사람의 시계로 읽은 값(newYearClockIn)만
+ * 쓴다. 출생 정보는 없다: 누구에게나 같은 순간, 시계만 다르다.
+ */
+export function ipchunLine(lang: Lang, clock: NewYearClock): IpchunLine {
+  if (lang === 'ko')
+    return {
+      before: '한국 사주의 새해는 내 시간으로 ',
+      when: `${clock.date} ${clock.time}`,
+      after: `에 시작돼요(${clock.zone}).`,
+      note: '1월 1일이 아니에요. 한국 사주는 봄이 시작되는 날, 입춘에 해를 바꿔요.',
+    }
+  return {
+    before: 'The Korean new year starts ',
+    when: `${clock.date}, ${clock.time}`,
+    after: ` your time (${clock.zone}).`,
+    note: 'Not Jan 1. Korean saju turns the year at Ipchun, the first day of spring.',
+  }
+}
+
+/**
+ * 구매 카드(UnlockYearReport)의 '열면 받는 것' 목록 — 개수는 이 사람의 엔진 달력(preview.counts)에서.
+ * 산 리포트가 담는 것은 바꾸지 않는다: 말만(영어는 'stretch' 대신 'key weeks' — 성장 계획 #6).
+ */
+export function yearInsideList(
+  lang: Lang,
+  c: { more: number; calls: number; days: number }
+): string[] {
+  const L = (ko: string, en: string) => (lang === 'ko' ? ko : en)
+  return [
+    ...(c.more > 0
+      ? [
+          L(
+            `중요한 몇 주 ${c.more}번 더 — 각각 사주 쪽과 내 별 쪽의 이유`,
+            `${c.more} more ${c.more === 1 ? 'set of key weeks' : 'sets of key weeks'}, each with the reason from saju and from your stars`
+          ),
+        ]
+      : []),
+    ...(c.calls > 0
+      ? [
+          L(
+            `내가 정하는 구간 ${c.calls}개 — 한 읽기만 바쁜 때`,
+            `${c.calls} ${c.calls === 1 ? 'set' : 'sets'} of “your call” weeks, where only one reading is busy`
+          ),
+        ]
+      : []),
+    L(
+      `표시한 날 ${c.days}개 — 달마다, 날마다 쉬운 한 문장`,
+      `${c.days} marked days, month by month, each in one plain sentence`
+    ),
+    L(
+      '모든 날짜를 달력에 넣기(Apple, Outlook, Google)',
+      'Add-to-calendar for every date (Apple, Outlook, Google)'
+    ),
+    L('생년월일이 없는 공유 카드', 'A card to share, with no birth date on it'),
+  ]
 }
