@@ -297,6 +297,22 @@
   }
 }
 
+/* Short wide screens: landscape phones 769px+ wide (Pixel 5 802×293, Galaxy Z Flip 6
+   828×308, Android Chrome 867×332) and desktop windows 345px tall or less. The centred
+   640px card wrapped the text onto three lines and stood 119px tall (139px with the gap
+   under it), close to half of a 293px screen, so the tarot composer that stands just
+   above the banner could not fit under the page heading (Pixel 5: the question box
+   bottom 11px behind the card). A wider card with tighter padding keeps the same full
+   text and both equal buttons in about 88px (two lines). Narrower screens already get
+   the full-width rules above; taller screens keep the 640px card. */
+@media (min-width: 769px) and (max-height: 345px) {
+  .banner.banner {
+    max-width: 760px;
+    gap: 1rem;
+    padding: 0.625rem 1rem;
+  }
+}
+
 /* High-contrast mode — keep CTAs perceivable when system overrides colors */
 @media (prefers-contrast: more) {
   .banner.banner {

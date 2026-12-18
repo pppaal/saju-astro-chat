@@ -141,12 +141,13 @@ export default function PricingPageClient({ initialLocale, initialCopy }: Pricin
       return
     }
 
-    const existingReturnUrl = localStorage.getItem('checkout_return_url')
-    if (existingReturnUrl) {
-      return
-    }
-
     try {
+      // 저장소가 막힌 브라우저에선 getter 자체가 throw — 같은 try 안에서 읽어 페이지가 죽지 않게.
+      const existingReturnUrl = localStorage.getItem('checkout_return_url')
+      if (existingReturnUrl) {
+        return
+      }
+
       const referrer = document.referrer
       if (referrer) {
         const referrerUrl = new URL(referrer)
@@ -161,7 +162,7 @@ export default function PricingPageClient({ initialLocale, initialCopy }: Pricin
         }
       }
     } catch {
-      // URL 파싱 실패 시 무시
+      // URL 파싱 실패 · 저장소 차단 시 무시 (복귀 주소 없이 결제 후 기본 화면으로)
     }
   }, [])
 

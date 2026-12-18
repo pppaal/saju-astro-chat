@@ -143,6 +143,28 @@ describe('PWAInstallPrompt', () => {
     expect(localStorage.getItem('destinypal:pwa:dismissed')).toBe('1')
   })
 
+  // 사이트 데이터를 막은 브라우저 — localStorage 를 건드리기만 해도 SecurityError. 예전엔 effect 에서
+  // 던져 홈 전체가 오류 화면이 됐다. 이제 조용히 안내를 띄우지 않는다(닫기를 저장할 수 없으니).
+  it('renders nothing and does not throw when localStorage access throws', async () => {
+    setUA(IOS_SAFARI_UA)
+    const original = Object.getOwnPropertyDescriptor(window, 'localStorage')
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new DOMException('The operation is insecure.', 'SecurityError')
+      },
+    })
+    try {
+      const { container } = render(<PWAInstallPrompt locale="en" />)
+      await act(async () => {})
+      expect(container.firstChild).toBeNull()
+    } finally {
+      if (original) Object.defineProperty(window, 'localStorage', original)
+      else delete (window as { localStorage?: Storage }).localStorage
+    }
+    expect(() => window.localStorage.getItem('x')).not.toThrow()
+  })
+
   it('dismisses via the close (✕) button', async () => {
     render(<PWAInstallPrompt locale="en" />)
     fireBeforeInstallPrompt()

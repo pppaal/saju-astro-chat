@@ -19,7 +19,22 @@ import { tarotThemes, tarotCreditCostFor } from '@/lib/tarot/tarot-spreads-data'
 import type { Spread } from '@/lib/tarot/tarot.types'
 import { AppShell } from '@/components/ui/AppShell'
 import { ChatInputArea } from '@/components/destiny-map/chat-panels'
+import inputAreaStyles from '@/components/destiny-map/chat-panels/ChatInputArea.module.css'
 import styles from './TarotChatScreen.module.css'
+
+// 공용 입력창(ChatInputArea)의 클래스는 하나도 바꾸지 않고 그대로 쓰되, 타로 전용 고리(class)만 덧붙인다.
+// 아주 낮은 화면(가로로 눕힌 폰 · 높이 440px 이하)에서 덱 · 스프레드 버튼을 질문 칸 위 줄에서 보내기 버튼
+// 줄 왼쪽으로 내려 입력 박스를 한 줄(약 46px) 낮추고, 높이 345px 이하에선 버튼 · 질문 칸 · 보내기를 한 줄에
+// 놓는다 — 입력창이 히어로 밑에서 멈춰도 쿠키 배너 위에 질문 칸과 보내기 버튼이 든다
+// (TarotChatScreen.module.css .composerBox). 그보다 높은 화면에선 덧붙인 고리에 규칙이 없어 모양이 예전과
+// 똑같다. 모듈 상수라 memo 된 입력창이 다시 그려지지 않는다.
+const TAROT_INPUT_STYLES: Record<string, string> = {
+  ...inputAreaStyles,
+  inputBox: `${inputAreaStyles.inputBox} ${styles.composerBox}`,
+  inputBoxTop: `${inputAreaStyles.inputBoxTop} ${styles.composerTop}`,
+  textarea: `${inputAreaStyles.textarea} ${styles.composerText}`,
+  inputBoxActions: `${inputAreaStyles.inputBoxActions} ${styles.composerActions}`,
+}
 
 // 카테고리(테마) 안의 모든 spread 를 flat 하게 펼침 — chip 1개로 선택
 const ALL_SPREADS: Array<{ spread: Spread; categoryKo: string; categoryId: string }> = []
@@ -286,8 +301,8 @@ export default function TarotChatScreen() {
         </div>
 
         {/* 칩 줄 + 입력창 묶음 — 입력창(sticky bottom:0)이 화면 바닥에 붙으려고 올라서도 이 묶음
-            위끝(칩 줄 위)보다 위로는 못 간다. 가로로 눕힌 폰처럼 낮은 화면에서 배너가 떠 있어도
-            히어로(제목 · 오늘의 타로)를 덮지 않는다(TarotChatScreen.module.css .dock). */}
+            위끝(칩 줄 위)보다 위로는 못 간다. 가로로 눕힌 폰처럼 낮은 화면에서 배너가 떠 있어도, 긴
+            질문을 써도 히어로(제목 · 오늘의 타로)를 덮지 않는다(TarotChatScreen.module.css .dock). */}
         <div className={styles.dock} data-tarot-dock>
           {/* 유도 질문 칩 — 입력창 바로 위. 한 줄 가로 스크롤(오른쪽 끝이 흐려 옆에 더 있다는 걸
             보인다), 클릭 = 그 질문으로 바로 리딩 시작(startReading). */}
@@ -330,6 +345,7 @@ export default function TarotChatScreen() {
             onKeyDown={handleKeyDown}
             onSend={handleSend}
             theme="dark"
+            styles={TAROT_INPUT_STYLES}
             topSlot={
               <div className="relative" ref={optionsRef}>
                 <button

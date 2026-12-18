@@ -30,6 +30,20 @@ interface BeforeInstallPromptEvent extends Event {
 
 const PWA_DISMISSED_KEY = 'destinypal:pwa:dismissed'
 
+/**
+ * 영구 dismiss 했는지. 사이트 데이터를 막은 브라우저(사파리 · 크롬 "쿠키 차단" 등)에선 localStorage
+ * 를 읽기만 해도 SecurityError 가 난다 — 그대로 두면 effect 에서 던져 홈(/) 전체가 "Something went
+ * wrong" 화면으로 바뀌었다. 못 읽으면 닫기도 저장되지 않아 매번 다시 뜰 테니, 닫은 것으로 보고 띄우지
+ * 않는다.
+ */
+function isDismissed(): boolean {
+  try {
+    return localStorage.getItem(PWA_DISMISSED_KEY) === '1'
+  } catch {
+    return true
+  }
+}
+
 function isIOSSafari(): boolean {
   if (typeof navigator === 'undefined') return false
   const ua = navigator.userAgent
@@ -55,7 +69,7 @@ export default function PWAInstallPrompt(_props: { locale: 'ko' | 'en' }) {
 
   useEffect(() => {
     if (isStandalonePWA()) return
-    if (typeof window !== 'undefined' && localStorage.getItem(PWA_DISMISSED_KEY) === '1') return
+    if (isDismissed()) return
     if (!getStoredBirthInfo()?.birthDate) return
 
     const handler = (e: Event) => {
