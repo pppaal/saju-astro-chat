@@ -4,6 +4,14 @@ import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { useSession } from 'next-auth/react'
 import SessionSync from '@/components/auth/SessionSync'
 
+// Put back the real storage after a test swapped in a throwing getter. When the
+// environment keeps the getter on the prototype there is no own descriptor —
+// deleting the override then restores it.
+function restoreStorage(key: 'localStorage' | 'sessionStorage', original?: PropertyDescriptor) {
+  if (original) Object.defineProperty(window, key, original)
+  else delete (window as unknown as Record<string, unknown>)[key]
+}
+
 const mockUseSession = useSession as ReturnType<typeof vi.fn>
 
 const STORAGE_KEY = 'auth:refresh'
@@ -181,6 +189,75 @@ describe('SessionSync', () => {
         vi.advanceTimersByTime(900)
       })
     ).not.toThrow()
+  })
+
+  describe('when sessionStorage is blocked', () => {
+    let original: PropertyDescriptor | undefined
+
+    beforeEach(() => {
+      original = Object.getOwnPropertyDescriptor(window, 'sessionStorage')
+      Object.defineProperty(window, 'sessionStorage', {
+        configurable: true,
+        get() {
+          throw new DOMException('The operation is insecure.', 'SecurityError')
+        },
+      })
+    })
+
+    afterEach(() => {
+      restoreStorage('sessionStorage', original)
+    })
+
+    it('mounts without throwing and still broadcasts with an in-memory tab id', () => {
+      const update = setSession('unauthenticated')
+      update.mockResolvedValue(undefined)
+      let view: ReturnType<typeof render> | undefined
+      expect(() => {
+        view = render(<SessionSync />)
+      }).not.toThrow()
+
+      setSession('authenticated', update)
+      view!.rerender(<SessionSync />)
+
+      const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) as string)
+      expect(parsed.status).toBe('authenticated')
+      expect(parsed.tabId).toBeTruthy()
+
+      // Its own broadcast (same in-memory id) must not trigger a refresh.
+      update.mockClear()
+      act(() => {
+        window.dispatchEvent(
+          new StorageEvent('storage', {
+            key: STORAGE_KEY,
+            newValue: JSON.stringify({
+              tabId: parsed.tabId,
+              ts: Date.now(),
+              status: 'authenticated',
+            }),
+          })
+        )
+        vi.advanceTimersByTime(900)
+      })
+      expect(update).not.toHaveBeenCalled()
+    })
+  })
+
+  it('mounts without throwing when sessionStorage.setItem throws (quota)', () => {
+    // Old private-mode Safari: reads work, every write throws.
+    const original = Object.getOwnPropertyDescriptor(window, 'sessionStorage')
+    const quotaStorage = {
+      getItem: () => null,
+      setItem: () => {
+        throw new DOMException('full', 'QuotaExceededError')
+      },
+    }
+    Object.defineProperty(window, 'sessionStorage', { configurable: true, get: () => quotaStorage })
+    try {
+      setSession('unauthenticated')
+      expect(() => render(<SessionSync />)).not.toThrow()
+    } finally {
+      restoreStorage('sessionStorage', original)
+    }
   })
 
   it('removes the storage listener on unmount', () => {

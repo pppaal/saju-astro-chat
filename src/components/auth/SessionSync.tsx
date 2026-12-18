@@ -15,18 +15,32 @@ function isTerminalStatus(status: string | null): status is Exclude<SessionStatu
   return status === 'authenticated' || status === 'unauthenticated'
 }
 
+// sessionStorage 가 막힌 브라우저(차단된 사이트 데이터 · 일부 시크릿 모드)에서 쓰는 이 페이지만의 id.
+let memoryTabId: string | null = null
+
+function newTabId() {
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`
+}
+
 function getTabId() {
   if (typeof window === 'undefined') {
     return 'server'
   }
   const key = '__dp_tab_id__'
-  const existing = window.sessionStorage.getItem(key)
-  if (existing) {
-    return existing
+  try {
+    const existing = window.sessionStorage.getItem(key)
+    if (existing) {
+      return existing
+    }
+    const created = newTabId()
+    window.sessionStorage.setItem(key, created)
+    return created
+  } catch {
+    // 저장소 접근이 throw 하면(SecurityError · QuotaExceededError) 앱 전체가 오류 화면으로
+    // 떨어지지 않게 메모리 id 로 — 다른 탭과 구별만 되면 된다.
+    memoryTabId ??= newTabId()
+    return memoryTabId
   }
-  const created = `${Date.now()}-${Math.random().toString(36).slice(2)}`
-  window.sessionStorage.setItem(key, created)
-  return created
 }
 
 export default function SessionSync() {
