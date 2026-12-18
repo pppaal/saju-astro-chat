@@ -4,6 +4,7 @@ import { getServerI18n } from '@/i18n/server'
 import { generateJsonLd, generateLocalizedMetadata, getServerLocale } from '@/components/seo/SEO'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { SIGNUP_BONUS_CREDITS } from '@/lib/config/signupBonus'
+import { isYearReportEnabled } from '@/lib/destiny/yearReport/config'
 
 const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://destinypal.com'
 
@@ -154,7 +155,11 @@ export default async function MainPage() {
     <>
       <JsonLd data={pageJsonLd} />
       <JsonLd data={faqJsonLd} />
-      <MainPageClient initialLocale={locale} initialMessages={messages} />
+      <MainPageClient
+        initialLocale={locale}
+        initialMessages={messages}
+        yearOpen={isYearReportEnabled()}
+      />
     </>
   )
 }

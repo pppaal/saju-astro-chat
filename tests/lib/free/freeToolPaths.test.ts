@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { FREE_TOOL_PATHS } from '@/lib/free/freeToolPaths'
+import { FREE_TOOL_DETAIL_PATHS, FREE_TOOL_PATHS } from '@/lib/free/freeToolPaths'
 
 const FREE_PAGE = path.resolve(__dirname, '../../../src/app/free/page.tsx')
 
@@ -27,5 +27,25 @@ describe('FREE_TOOL_PATHS', () => {
     expect(href).toBe('/integrated-report')
     expect(FREE_TOOL_PATHS as readonly string[]).toContain(href)
     expect(src).toContain('<Link href={HERO_CTA_HREF} className="fh-btn">')
+  })
+
+  // 성장 계획 #2 — 무료 2027 미리보기는 달력 바로 뒤의 무료 도구(어드민 '무료 도구 사용'에 잡힌다).
+  it('counts the free 2027 preview as a free tool, right after the calendar', () => {
+    const paths = [...FREE_TOOL_PATHS] as string[]
+    expect(paths).toContain('/2027')
+    expect(paths.indexOf('/2027')).toBe(paths.indexOf('/calendar') + 1)
+  })
+
+  // 성장 계획 #3 — 예시 달과 출생 쿼리 결과(가상 경로)는 도구 랜딩과 따로 보이되, 도구 안의 하위 경로다.
+  it('detail paths sit under a free tool and are not tools themselves', () => {
+    expect([...FREE_TOOL_DETAIL_PATHS]).toEqual([
+      '/calendar/preview',
+      '/calendar/result',
+      '/2027/result',
+    ])
+    for (const d of FREE_TOOL_DETAIL_PATHS) {
+      expect(FREE_TOOL_PATHS as readonly string[]).not.toContain(d)
+      expect(FREE_TOOL_PATHS.some((p) => d.startsWith(`${p}/`))).toBe(true)
+    }
   })
 })

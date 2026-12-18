@@ -40,6 +40,9 @@ export const SCROLLING_HOME_QUERY =
 interface MainPageClientProps {
   initialLocale: Locale
   initialMessages: I18nMessages
+  /** /2027 무료 미리보기 항목 노출 — 서버(page.tsx)가 판매 플래그(isYearReportEnabled)를 읽어 넘긴다.
+   *  꺼지면 그 페이지가 404 라 항목도 뺀다. 기본 false(플래그를 모르면 숨김). */
+  yearOpen?: boolean
 }
 
 // 생년월일 칩 표기 — "1995년 2월 9일 6:40am (남)". 시는 앞 0 없이(4am), 분만
@@ -132,6 +135,16 @@ const MORE_SERVICES: readonly MoreService[] = [
     title: { ko: '운흐름 캘린더', en: 'Fortune Calendar' },
     desc: { ko: '하루·한 달 운세 타이밍', en: 'Daily · monthly timing' },
   },
+  // 성장 계획 #2 — 무료 2027 미리보기(생년월일만, 로그인·크레딧 없음). 저장된 생일은 /2027
+  // 랜딩이 스스로 읽으므로 birthLink 없이 맨 경로. yearOpen 이 false 면 렌더에서 뺀다.
+  {
+    href: '/2027',
+    free: true,
+    icon: '🌅',
+    tint: '#f59e6b',
+    title: { ko: '나의 2027', en: 'Your 2027' },
+    desc: { ko: '2027 무료 미리보기', en: 'Free 2027 preview' },
+  },
   {
     href: '/destiny',
     free: true,
@@ -143,7 +156,7 @@ const MORE_SERVICES: readonly MoreService[] = [
   },
 ]
 
-export default function MainPageClient({ initialLocale }: MainPageClientProps) {
+export default function MainPageClient({ initialLocale, yearOpen = false }: MainPageClientProps) {
   const { locale: activeLocale, setLocale } = useI18n()
   const locale = (activeLocale || initialLocale) as Locale
   const { status } = useSession()
@@ -489,7 +502,7 @@ export default function MainPageClient({ initialLocale }: MainPageClientProps) {
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.18 }}
               >
-                {MORE_SERVICES.map((s, i) => {
+                {MORE_SERVICES.filter((s) => yearOpen || s.href !== '/2027').map((s, i) => {
                   const href = s.birthLink ? buildBirthHref(s.href, birthInfo, locale) : s.href
                   return (
                     <motion.li

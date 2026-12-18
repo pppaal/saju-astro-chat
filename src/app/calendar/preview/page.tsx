@@ -11,7 +11,9 @@
    destinypal tier props 까지 100% 책임.
    ============================================================ */
 
+import type { Metadata } from 'next'
 import { detectServerLocale } from '@/i18n/server'
+import { generateLocalizedMetadata } from '@/components/seo/SEO'
 import PreviewClient from './PreviewClient'
 import { SAMPLE_BIRTH, previewTarget, samplePlace, sampleWhoLine, sampleNote } from './sample'
 
@@ -45,6 +47,31 @@ export const dynamic = 'force-dynamic'
 // 고정이라 'today, June 15' 로 남의 6월을 보여 줬다(감사 ui-run-18) — 이제 오늘의 달.
 const BIRTH = SAMPLE_BIRTH
 const BIRTH_YEAR = 1995
+
+// 성장 계획 #2 — sitemap 에 싣는 예시 달. 메타데이터가 없으면 루트 canonical('/')과 홈 제목을
+// 물려받아 "이 페이지는 홈"이라고 말하게 된다 — 제 경로 canonical 과 예시라는 제목을 단다.
+// (링크 미리보기 이미지 등 나머지는 다음 팩 #5.)
+export async function generateMetadata(): Promise<Metadata> {
+  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://destinypal.com'
+  return generateLocalizedMetadata(
+    {
+      en: {
+        title: 'Example fortune calendar',
+        description:
+          'An example month for a sample person: good days, take-it-easy days and the reason for each. Make your own calendar free, no sign-in.',
+        keywords: ['fortune calendar', 'example', 'saju calendar', 'good days', 'DestinyPal'],
+      },
+      ko: {
+        title: '운세 달력 예시',
+        description:
+          '예시 인물의 한 달 — 좋은 날 · 쉬어 갈 날과 그 이유. 내 달력은 무료, 로그인 없이 만들어요.',
+        keywords: ['운세 달력', '예시', '좋은 날', '사주', 'DestinyPal'],
+      },
+      canonicalUrl: `${baseUrl}/calendar/preview`,
+    },
+    await detectServerLocale()
+  )
+}
 
 export default async function DestinypalPreview() {
   // 서버 로케일 — 헤더 → 쿠키 → Accept-Language 정식 해석(클라이언트 로케일과 일치).

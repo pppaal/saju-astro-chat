@@ -593,7 +593,7 @@ export default async function SharedReadingPage({ params }: PageProps) {
 
           <div style={{ marginTop: 44 }}>
             <Link
-              href={withShareUtm('/free', 'calendar')}
+              href={withShareUtm('/calendar', 'calendar')}
               style={{
                 display: 'inline-block',
                 padding: '15px 30px',
@@ -606,12 +606,12 @@ export default async function SharedReadingPage({ params }: PageProps) {
                 boxShadow: CTA_SHADOW,
               }}
             >
-              {isKo ? '내 운흐름도 무료로 보기 →' : 'See your own timing free →'}
+              {isKo ? '내 달력도 무료로 보기 →' : 'See your own calendar free →'}
             </Link>
             <p style={{ marginTop: 14, fontSize: 12, color: MUTE }}>
               {isKo
-                ? '생년월일로 이달의 큰 날과 흐름을 무료로 확인할 수 있어요.'
-                : 'Find your key days and flow this month, free.'}
+                ? '생년월일만 넣으면 이달의 좋은 날 · 쉬어 갈 날과 그 이유를 무료로 볼 수 있어요.'
+                : 'Just your birth date: your good and take-it-easy days this month, with the reason for each, free.'}
             </p>
           </div>
         </div>
@@ -951,7 +951,7 @@ export default async function SharedReadingPage({ params }: PageProps) {
 
           <div style={{ marginTop: 40 }}>
             <Link
-              href={withShareUtm('/free', 'day')}
+              href={withShareUtm('/calendar', 'day')}
               style={{
                 display: 'inline-block',
                 padding: '15px 30px',
@@ -964,12 +964,12 @@ export default async function SharedReadingPage({ params }: PageProps) {
                 boxShadow: CTA_SHADOW,
               }}
             >
-              {isKo ? '내 점수도 무료로 보기 →' : 'Get your score free →'}
+              {isKo ? '내 날들도 무료로 보기 →' : 'See your own days free →'}
             </Link>
             <p style={{ marginTop: 14, fontSize: 12, color: MUTE }}>
               {isKo
-                ? '생년월일만 넣으면 오늘의 점수와 이달 흐름을 무료로 볼 수 있어요.'
-                : 'Just your birth date — see today’s score and this month’s flow, free.'}
+                ? '생년월일만 넣으면 이달의 좋은 날 · 쉬어 갈 날을 달력으로 무료로 볼 수 있어요.'
+                : 'Just your birth date: your good and take-it-easy days this month on a calendar, free.'}
             </p>
           </div>
         </div>
