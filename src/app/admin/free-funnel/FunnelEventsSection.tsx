@@ -11,6 +11,7 @@ import {
   FUNNEL_EVENT_TYPES,
   type FunnelEventType,
 } from '@/lib/metrics/funnelEventTypes'
+import { GROWTH_FUNNEL_EVENTS, GROWTH_FUNNEL_STEPS } from '@/lib/metrics/growthFunnelSteps'
 
 interface TypeStats {
   type: string
@@ -41,7 +42,13 @@ const BEACON_LABEL: Record<string, string> = {
   'destiny.counselor_question': '인생 흐름 → 추천 질문',
   'calendar.counselor_cta': '캘린더 → 상담사 버튼',
   'calendar.counselor_question': '캘린더 → 추천 질문',
+  'calendar.counselor_day': '캘린더 → 그날 상담',
+  ...Object.fromEntries(GROWTH_FUNNEL_STEPS.map((s) => [s.event, s.label])),
 }
+
+/** a ÷ b 를 % 로(분모 0 이면 '—'). */
+const pctOf = (a: number, b: number): string =>
+  b > 0 ? `${Math.round((a / b) * 1000) / 10}%` : '—'
 
 const isPaywall = (t: string): t is FunnelEventType =>
   (FUNNEL_EVENT_TYPES as readonly string[]).includes(t)
@@ -68,7 +75,11 @@ export default function FunnelEventsSection({ days }: { days: number }) {
   }, [days])
 
   const byType = new Map((data?.types ?? []).map((t) => [t.type, t]))
-  const beacons = (data?.types ?? []).filter((t) => !isPaywall(t.type))
+  // 달력 · 2027 단계는 아래 고정 표에서 — 일반 비콘 표엔 나머지만.
+  const beacons = (data?.types ?? []).filter(
+    (t) => !isPaywall(t.type) && !GROWTH_FUNNEL_EVENTS.has(t.type)
+  )
+  const totalOf = (e: string) => byType.get(e)?.total ?? 0
   const recent = (data?.days ?? []).slice(0, 7)
 
   return (
@@ -133,6 +144,63 @@ export default function FunnelEventsSection({ days }: { days: number }) {
                 </tr>
               </tfoot>
             </table>
+          </div>
+
+          <div
+            className="overflow-x-auto rounded-2xl border border-stone-200 bg-white shadow-sm"
+            data-testid="growth-steps"
+          >
+            <table className="w-full min-w-[640px] text-sm">
+              <thead>
+                <tr className="border-b border-stone-100 text-left text-xs text-stone-500">
+                  <th className="px-3 py-2 font-medium">무료 달력 · 2027 단계</th>
+                  <th className="px-3 py-2 text-right font-medium">합계</th>
+                  <th className="px-3 py-2 text-right font-medium">사람</th>
+                  {recent.map((d) => (
+                    <th key={d} className="px-3 py-2 text-right font-medium">
+                      {shortDay(d)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {GROWTH_FUNNEL_STEPS.map((s) => {
+                  const t = byType.get(s.event)
+                  return (
+                    <tr key={s.event} className="border-b border-stone-50 last:border-0">
+                      <td className="truncate px-3 py-1.5 text-stone-700" title={s.event}>
+                        {s.label}
+                      </td>
+                      <td className="px-3 py-1.5 text-right font-mono tabular-nums">
+                        {num(t?.total ?? 0)}
+                      </td>
+                      <td className="px-3 py-1.5 text-right font-mono tabular-nums text-stone-500">
+                        {num(t?.people ?? 0)}
+                      </td>
+                      {recent.map((d) => (
+                        <td key={d} className="px-3 py-1.5 text-right font-mono tabular-nums">
+                          {num(t?.byDay[d] ?? 0)}
+                        </td>
+                      ))}
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+            <p className="border-t border-stone-100 px-3 py-2 text-xs text-stone-500">
+              내 달력 ÷ 달력 폼{' '}
+              <b className="font-mono">
+                {pctOf(totalOf('calendar.shown'), totalOf('calendar.form_view'))}
+              </b>{' '}
+              · 2027 미리보기 ÷ 2027 폼{' '}
+              <b className="font-mono">
+                {pctOf(totalOf('year.preview_view'), totalOf('year.form_view'))}
+              </b>{' '}
+              · 열기 ÷ 미리보기{' '}
+              <b className="font-mono">
+                {pctOf(totalOf('year.unlock_click'), totalOf('year.preview_view'))}
+              </b>
+            </p>
           </div>
 
           <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white shadow-sm">

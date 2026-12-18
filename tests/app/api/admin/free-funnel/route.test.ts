@@ -45,7 +45,7 @@ import { GET } from '@/app/api/admin/free-funnel/route'
 import { getServerSession } from '@/lib/auth/session'
 import { prisma } from '@/lib/db/prisma'
 import { isAdminUser } from '@/lib/auth/admin'
-import { FREE_TOOL_PATHS } from '@/lib/free/freeToolPaths'
+import { FREE_TOOL_DETAIL_PATHS, FREE_TOOL_PATHS } from '@/lib/free/freeToolPaths'
 
 const adminSession = { user: { id: 'admin-1', email: 'admin@example.com' }, expires: '2099-12-31' }
 
@@ -175,6 +175,17 @@ describe('GET /api/admin/free-funnel', () => {
     const { values } = sqlText(1)
     expect(values).toContain('/r/%')
     expect(values).toContain('/r')
+  })
+
+  // 성장 계획 #3 — 달력 예시 달과 출생 쿼리 결과(비콘 가상 경로)는 도구 경로로 묶지 않고 따로 센다.
+  it('keeps the sample month and the result-view paths as their own rows', async () => {
+    setupAdmin()
+    await GET(req('30'))
+    const { text, values } = sqlText(1)
+    expect(text).toMatch(/CASE WHEN "path" IN \(/)
+    for (const d of FREE_TOOL_DETAIL_PATHS) expect(values).toContain(d)
+    // 따로 세는 조건이 도구 묶음(LIKE '/calendar/%')보다 먼저다.
+    expect(text.indexOf('"path" IN (')).toBeLessThan(text.indexOf('LIKE'))
   })
 
   it('passes the share-count availability through to the page', async () => {

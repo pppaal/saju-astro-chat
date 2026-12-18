@@ -59,6 +59,16 @@ const FUNNEL_EVENTS = [
   'calendar.day_open',
   'calendar.add_to_calendar',
   'calendar.counselor_day',
+  // 성장 계획 #3 — 무료 달력 · 무료 2027 미리보기 단계. trackFunnel.ts 의 FunnelEvent 와 동일하게 유지.
+  'calendar.form_view',
+  'calendar.shown',
+  'calendar.why_open',
+  'calendar.share',
+  'calendar.month_switch',
+  'year.form_view',
+  'year.preview_view',
+  'year.unlock_click',
+  'year.card_saved',
 ] as const
 
 const funnelSchema = z.object({ event: z.enum(FUNNEL_EVENTS) })

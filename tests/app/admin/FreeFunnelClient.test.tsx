@@ -103,4 +103,59 @@ describe('FreeFunnelClient', () => {
     expect(await screen.findByText(/이 기간 추천 가입자 중 33.3%/)).toBeInTheDocument()
     expect(screen.getByText('이 기간 추천 가입자 중 아직 미결제')).toBeInTheDocument()
   })
+
+  // 성장 계획 #2 · #3 — 무료 달력 · 2027 단계 표(기록 0 이어도 줄), 새 경로 라벨, 일반 비콘 표와 분리.
+  it('shows the free calendar and 2027 steps with labels, totals and ratios', async () => {
+    const day = '2026-12-09'
+    fetchOnce({ data: BASE }, 200, {
+      ...EMPTY_EVENTS,
+      types: [
+        { type: 'calendar.form_view', total: 40, people: 38, byDay: { [day]: 40 } },
+        { type: 'calendar.shown', total: 30, people: 29, byDay: { [day]: 30 } },
+        { type: 'year.form_view', total: 20, people: 20, byDay: { [day]: 20 } },
+        { type: 'year.preview_view', total: 10, people: 10, byDay: { [day]: 10 } },
+        { type: 'year.unlock_click', total: 2, people: 2, byDay: { [day]: 2 } },
+      ],
+    })
+    render(<FreeFunnelClient />)
+    const table = await screen.findByTestId('growth-steps')
+    for (const label of [
+      '달력 · 생일 폼 보임',
+      '달력 · 내 달력 보임',
+      "달력 · '왜' 펼침",
+      '달력 · 다른 달로',
+      '달력 · 공유 (다음 팩)',
+      '2027 · 생일 폼 열림',
+      '2027 · 무료 미리보기 보임',
+      "2027 · '열기' 누름",
+      '2027 · 카드 저장 (다음 팩)',
+    ]) {
+      expect(table.textContent).toContain(label)
+    }
+    // 비율: 내 달력 ÷ 달력 폼 = 75%, 2027 미리보기 ÷ 폼 = 50%, 열기 ÷ 미리보기 = 20%.
+    expect(table.textContent).toContain('75%')
+    expect(table.textContent).toContain('50%')
+    expect(table.textContent).toContain('20%')
+    // 일반 비콘 표에는 같은 이벤트를 다시 싣지 않는다(한 줄만).
+    expect(screen.getAllByText('달력 · 내 달력 보임')).toHaveLength(1)
+  })
+
+  it('labels the 2027 preview, the sample month and the result-view paths', async () => {
+    fetchOnce({
+      data: {
+        ...BASE,
+        paths: [
+          { path: '/2027', visitors: 9, views: 10 },
+          { path: '/2027/result', visitors: 5, views: 6 },
+          { path: '/calendar/preview', visitors: 7, views: 8 },
+          { path: '/calendar/result', visitors: 4, views: 4 },
+        ],
+      },
+    })
+    render(<FreeFunnelClient />)
+    expect(await screen.findByText('나의 2027 (무료 미리보기)')).toBeInTheDocument()
+    expect(screen.getByText('나의 2027 · 미리보기 결과')).toBeInTheDocument()
+    expect(screen.getByText('운흐름 캘린더 · 예시 달')).toBeInTheDocument()
+    expect(screen.getByText('운흐름 캘린더 · 내 결과')).toBeInTheDocument()
+  })
 })
