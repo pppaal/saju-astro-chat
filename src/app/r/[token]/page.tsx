@@ -69,8 +69,20 @@ const LIGHT_CURVE = {
   dotStroke: '#FBF6EC',
 }
 
+// 각 분기 제목은 이미 '— DestinyPal' 을 달고 있다 — absolute 로 루트 템플릿('%s | DestinyPal')이
+// 브랜드를 한 번 더 붙이지 않게 하고(' — DestinyPal | DestinyPal'), canonical 은 홈('/', 루트 기본값)이
+// 아니라 이 공유 주소 자신을 가리킨다(noindex 는 그대로).
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { token } = await params
+  const meta = await shareMetadata(token)
+  return {
+    ...meta,
+    title: typeof meta.title === 'string' ? { absolute: meta.title } : meta.title,
+    alternates: { canonical: `/r/${encodeURIComponent(token)}` },
+  }
+}
+
+async function shareMetadata(token: string): Promise<Metadata> {
   const reading = await getShareLink(token)
   if (!reading) {
     return { title: 'DestinyPal Tarot', robots: { index: false, follow: false } }

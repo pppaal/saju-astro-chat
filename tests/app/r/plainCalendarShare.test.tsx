@@ -126,8 +126,18 @@ describe('/r/{token} — a shared plain month', () => {
 
   it('metadata: noindex, title from the headline', async () => {
     const meta = await generateMetadata({ params: Promise.resolve({ token: 'm1' }) })
-    expect(meta.title).toBe(`${mb.headline} — DestinyPal`)
+    // absolute — the root template ('%s | DestinyPal') must not add the brand a second time.
+    expect(meta.title).toEqual({ absolute: `${mb.headline} — DestinyPal` })
     expect(meta.robots).toEqual({ index: false, follow: false })
+  })
+
+  it('metadata: the canonical is this /r link, not the home page', async () => {
+    const meta = await generateMetadata({ params: Promise.resolve({ token: 'm1' }) })
+    expect(meta.alternates).toEqual({ canonical: '/r/m1' })
+    const day = await generateMetadata({ params: Promise.resolve({ token: 'd1' }) })
+    expect(day.alternates).toEqual({ canonical: '/r/d1' })
+    expect(day.title).toEqual({ absolute: `${db.headline} — DestinyPal` })
+    expect(JSON.stringify(day.title)).not.toContain('| DestinyPal')
   })
 })
 
