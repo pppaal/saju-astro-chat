@@ -235,6 +235,44 @@ export interface ShareCardData {
   icon: { saju: string | null; chart: string | null }
 }
 
+/**
+ * 무료 'My 2027' 카드(성장 계획 #5 · 주인 결정: 무료 미리보기에서 무료) — 1080×1920 스토리 · 1080×1350 피드.
+ * 미리보기에 이미 보이는 것만 싣는다: 내 시간의 사주 새해(입춘) · 그 주 · 첫 중요한 몇 주(날짜 · 삶의 쪽) ·
+ * 해 막대(구간 자리만 — 잠긴 구간의 결 · 날짜 · 글은 없다) · 템플릿 공유 한 줄. 모델 호출 없음.
+ * 이름 · 생년월일 · 출생 시각 · 출생지 · 가격 · 만나는 횟수는 없다.
+ */
+export interface Year2027CardData {
+  /** 'MY 2027 · FIRE GOAT YEAR'. */
+  header: string
+  /** 'KOREAN SAJU + MY WESTERN BIRTH CHART'. */
+  sub: string
+  /** 'My Korean new year'. */
+  kicker: string
+  /** 'Wed Feb 3,'. */
+  date: string
+  /** '8:46 PM ET' — 보는 사람의 존 약칭. */
+  time: string
+  /** 입춘을 한 번, 쉬운 말로. */
+  ipchun: string
+  /** 입춘이 든 한 주(일요일부터 7칸). */
+  week: Array<{ dow: string; day: number; kind: 'ny' | 'lny' | null; note: string | null }>
+  /** 첫 중요한 몇 주(무료) — 구간이 없으면 null. */
+  first: { kicker: string; range: string; area: string; line: string } | null
+  /** 해 막대 — 입춘에서 다음 입춘까지의 자리(0..1). lit = 첫 구간(무료). */
+  bars: Array<{ a: number; b: number; lit: boolean }>
+  ticks: Array<{ label: string; x: number }>
+  /** 막대 밑 한 줄. */
+  caption: string
+  /** 템플릿 공유 한 줄(calendarTemplates templateShareLine). */
+  line: string
+  footer: { left: string; right: string }
+  /** 'my-2027-card'. */
+  fileBase: string
+}
+
+/** 카드 공유 링크 — 맨 /2027 + 공유 꼬리표(출생 정보 없음). */
+export const Y27_CARD_PATH = '/2027?utm_source=share&utm_medium=y27_card'
+
 /** /2027 무료 미리보기 — 엔진 + 템플릿 글. 잠긴 구간의 글·날짜는 싣지 않는다(칸의 회색만). */
 export interface YearPreviewView extends ViewChrome {
   count: number
@@ -291,6 +329,8 @@ export interface YearPreviewView extends ViewChrome {
   unknown: { title: string; line: string } | null
   counts: { more: number; calls: number; days: number }
   stamp: string
+  /** 무료 'My 2027' 카드(성장 계획 #5). */
+  card: Year2027CardData
 }
 
 // ── 달력 파일 링크 ──

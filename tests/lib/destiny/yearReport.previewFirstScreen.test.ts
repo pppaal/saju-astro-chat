@@ -182,6 +182,7 @@ describe('free preview: nothing locked leaks into the new first-screen fields', 
     'unknown',
     'counts',
     'stamp',
+    'card', // 무료 My 2027 카드(성장 계획 #5) — 아래에서 같은 잣대로 본다
   ]
 
   it('field by field: the payload has only the known keys, and the new ones hold only free values', () => {
@@ -200,7 +201,12 @@ describe('free preview: nothing locked leaks into the new first-screen fields', 
 
         const first = c.stretches[0]
         const full = buildYearCalendarView({ calendar: c, text: null, lang, uidBase: 'x' })
-        const fresh = JSON.stringify({ lead: pv.lead, cross: pv.cross, d: pv.newYear.dateShort })
+        const fresh = JSON.stringify({
+          lead: pv.lead,
+          cross: pv.cross,
+          d: pv.newYear.dateShort,
+          card: pv.card,
+        })
         // 잠긴 구간의 날짜 · 제목 · 한 줄 · 할 일은 새 칸에 없다.
         for (const st of full.stretches.slice(1)) {
           if (st.rangeLabel !== pv.first!.rangeLabel)
@@ -224,7 +230,9 @@ describe('free preview: nothing locked leaks into the new first-screen fields', 
               'Jan 1', // "Not Jan 1." — 고정 설명
             ].flatMap(datesIn)
           )
-          for (const d of strings({ lead: pv.lead, cross: pv.cross }).flatMap(datesIn))
+          for (const d of strings({ lead: pv.lead, cross: pv.cross, card: pv.card }).flatMap(
+            datesIn
+          ))
             expect(allowed.has(d), `${p} ${d}`).toBe(true)
         }
         // 무료 첫 구간 칸은 보관된 리포트의 첫 구간과 같은 값이다(영어 이름표 'weeks' 만 다르다).

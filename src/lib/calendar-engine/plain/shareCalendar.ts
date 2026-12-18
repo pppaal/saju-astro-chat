@@ -1,0 +1,151 @@
+/**
+ * 쉬운 달력 공유 본문(성장 계획 #5) — 'Share my month' · 'Share this day' 가 기존 공유 라우트
+ * (POST /api/calendar/share · /api/calendar/day/share)에 보내는 본문을 PlainMonth 에서 만든다.
+ * 받은 사람은 /r/{token} 에서 본다.
+ *
+ * 싣는 것: 기간 · 날짜 라벨, 표시(최고 · 좋음 · 들쭉날쭉 · 보통 · 쉬어 가기), 날짜 목록, 그날의 짧은
+ * 경향 한 구절 · 'Good for' 몇 가지. 싣지 않는 것: 이름 · 생년월일 · 출생 시각 · 출생지 · 좌표 · 존,
+ * 근거 카드(ev — '출생 해의 원숭이' 같은 원국 말이 들어 있다), 상세(details), 배경(대운 · 세운), 점수 화면.
+ * 점수(score)는 하루 라우트가 필수로 받아 저장만 한다(공개 페이지 · 미리보기는 표시 이름을 그린다).
+ *
+ * 순수 · 결정론(시계 없음) · 서버/클라 공용. 문장은 ko/en 쌍.
+ */
+import type { AppLocale } from '@/i18n/localeSwitch'
+import { undateText } from '@/lib/calendar-engine/derivers/datedText'
+import { encodeMarks } from '@/lib/share/dayMarks'
+import type { DayKind, PlainDay, PlainMonth } from './plainTypes'
+import { monthDay, shortDate, ui } from './plainWords'
+
+/** POST /api/calendar/share 본문(라우트 zod 와 같은 꼴 · 길이). */
+export interface MonthShareBody {
+  isKo: boolean
+  periodLabel: string
+  headline: string
+  highlights: string[]
+  /** 이달 칸마다 표시 한 글자(dayMarks.encodeMarks). */
+  marks: string
+  /** 1일의 요일(0=일). */
+  firstDow: number
+}
+
+export type DayShareTone = 'positive' | 'mixed' | 'caution'
+
+/** POST /api/calendar/day/share 본문. */
+export interface DayShareBody {
+  isKo: boolean
+  dateLabel: string
+  /** 라우트 필수값이라 보낸다 — 공개 페이지는 mark 가 있으면 숫자를 그리지 않는다. */
+  score: number
+  tone: DayShareTone
+  mark: DayKind
+  headline: string
+  subline?: string
+}
+
+export const TONE_OF_MARK: Readonly<Record<DayKind, DayShareTone>> = {
+  best: 'positive',
+  good: 'positive',
+  mixed: 'mixed',
+  ordinary: 'mixed',
+  easy: 'caution',
+}
+
+/** 길이 상한 — 낱말 경계에서 자르고 '…'. */
+export function clip(s: string, max: number): string {
+  const t = s.replace(/\s+/g, ' ').trim()
+  if (t.length <= max) return t
+  const cut = t.slice(0, max - 1)
+  const sp = cut.lastIndexOf(' ')
+  return `${(sp > max * 0.6 ? cut.slice(0, sp) : cut).replace(/[\s,;:·]+$/, '')}…`
+}
+
+const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s)
+const lower = (s: string) => (s ? s[0].toLowerCase() + s.slice(1) : s)
+
+// 시트 한 줄(dayCrossWords sheetLine)의 앞머리 — '내 사주가 … 이야기를 꺼내요'는 공유를 받은 사람에게는
+// 남의 차트라, 공유에는 뒤의 경향 구절만 싣는다('speaking up tends to land well.').
+const EN_LEAD =
+  /^(?:Your saju and astrology both bring up|Your saju brings up|Astrology brings up) .+? today: (.+)$/
+const EN_QUIET = /^A quiet day in both charts\./
+const KO_LEAD = /^오늘(?:은 사주와 점성 모두| 사주는| 점성은) .+? 이야기를 꺼내요\. (.+)$/
+const KO_QUIET = /^오늘은 두 차트 모두 조용한 날이에요\./
+
+/**
+ * 그날 한 줄 → 공유용 한 구절. 날짜 중립('today' → 'that day')이고 '내/your' 차트 말이 없다.
+ * 모르는 꼴이면 날짜만 중립으로 바꾼 원문.
+ */
+export function shareClause(line: string, L: AppLocale): string {
+  const ko = L === 'ko'
+  const m = (ko ? KO_LEAD : EN_LEAD).exec(line)
+  if (m) return cap(undateText(m[1], ko))
+  if ((ko ? KO_QUIET : EN_QUIET).test(line))
+    return ko ? '두 차트 모두 조용한 날이에요.' : 'A quiet day in both charts.'
+  return undateText(line, ko)
+}
+
+const isoOf = (m: PlainMonth, d: number) => `${m.ym}-${String(d).padStart(2, '0')}`
+
+/** 'Dec 1, 2, 8' · '12월 1, 2, 8일'. */
+function dayList(m: PlainMonth, days: PlainDay[], L: AppLocale): string {
+  const ds = days.map((d) => d.d).join(', ')
+  return L === 'ko' ? `${m.m}월 ${ds}일` : `${monthDay(isoOf(m, days[0].d), L).split(' ')[0]} ${ds}`
+}
+
+export const shareWords = {
+  period: (m: PlainMonth, L: AppLocale) => (L === 'ko' ? `${m.y}년 ${m.m}월` : `${m.name} ${m.y}`),
+  monthHeadline: (m: PlainMonth, L: AppLocale) => {
+    const n = m.counts.good
+    return L === 'ko'
+      ? `나의 ${m.name}: 좋은 날 ${n}일`
+      : `My ${m.name}: ${n} good day${n === 1 ? '' : 's'}`
+  },
+  best: (iso: string, clause: string, L: AppLocale) =>
+    L === 'ko'
+      ? `최고의 날: ${shortDate(iso, L)}. ${clause}`
+      : `Best day: ${shortDate(iso, L)}. ${clause}`,
+  goodDays: (list: string, L: AppLocale) =>
+    L === 'ko' ? `좋은 날: ${list}` : `Good days: ${list}`,
+  easyDays: (list: string, L: AppLocale) =>
+    L === 'ko' ? `쉬어 갈 날: ${list}` : `Take it easy: ${list}`,
+  dateLabel: (iso: string, L: AppLocale) => {
+    const y = iso.slice(0, 4)
+    return L === 'ko' ? `${y}년 ${shortDate(iso, L)}` : `${shortDate(iso, L)}, ${y}`
+  },
+  goodFor: (items: string[], L: AppLocale) =>
+    L === 'ko'
+      ? `${ui('goodFor', L)}: ${items.join(' · ')}`
+      : `${ui('goodFor', L)}: ${items.map(lower).join(', ')}`,
+}
+
+/** 'Share my month' 본문. */
+export function monthShareBody(m: PlainMonth, L: AppLocale): MonthShareBody {
+  const good = m.days.filter((d) => d.k === 'good' || d.k === 'best')
+  const easy = m.days.filter((d) => d.k === 'easy')
+  const best = m.best ? m.days.find((d) => d.d === m.best) : undefined
+  const highlights: string[] = []
+  if (best) highlights.push(clip(shareWords.best(best.iso, shareClause(best.line, L), L), 160))
+  if (good.length) highlights.push(clip(shareWords.goodDays(dayList(m, good, L), L), 160))
+  if (easy.length) highlights.push(clip(shareWords.easyDays(dayList(m, easy, L), L), 160))
+  return {
+    isKo: L === 'ko',
+    periodLabel: clip(shareWords.period(m, L), 60),
+    headline: clip(shareWords.monthHeadline(m, L), 280),
+    highlights,
+    marks: encodeMarks(m.days.map((d) => d.k)),
+    firstDow: m.firstDow,
+  }
+}
+
+/** 'Share this day' 본문. */
+export function dayShareBody(day: PlainDay, L: AppLocale): DayShareBody {
+  const items = day.good.slice(0, 3).map((g) => g.t)
+  return {
+    isKo: L === 'ko',
+    dateLabel: clip(shareWords.dateLabel(day.iso, L), 40),
+    score: Math.max(0, Math.min(100, Math.round(day.score))),
+    tone: TONE_OF_MARK[day.k],
+    mark: day.k,
+    headline: clip(shareClause(day.line, L), 160),
+    subline: items.length ? clip(shareWords.goodFor(items, L), 160) : undefined,
+  }
+}

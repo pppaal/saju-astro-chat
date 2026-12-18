@@ -1,9 +1,11 @@
 /* /2027 첫 화면 문구(ko/en 짝) — 순수 함수. 주장은 미리보기·구매 화면이 실제로 주는 것만:
    - 무료: 사주의 새해(입춘)를 보는 사람 시간으로 · 첫 중요한 몇 주 전체(FirstWeeksCard) · 해 막대의 자리와
-     개수(view.strip · view.count). 영어는 'stretch' 대신 'key weeks'(성장 계획 #6).
+     개수(view.strip · view.count) · 새해와 첫 몇 주를 담은 카드(Year2027Card — 성장 계획 #5, 주인 결정으로
+     무료). 영어는 'stretch' 대신 'key weeks'(성장 계획 #6).
    - 폼 위 한 줄(ipchunLine): 입춘 순간(엔진 · 출생 정보 없음)을 기기 존의 시계로.
-   - 전체: 구간마다 두 쪽의 이유 · 달마다 표시한 날(한 문장) · 달력에 넣기(Apple/Outlook/Google) ·
-     생년월일 없는 공유 카드(page.tsx 의 inside 목록과 같은 항목, 개수는 출생 정보가 있어야 알아서 뺀다).
+   - 전체: 구간마다 두 쪽의 이유 · 달마다 표시한 날(한 문장) · 달력에 넣기(Apple/Outlook/Google)
+     (page.tsx 의 inside 목록과 같은 항목, 개수는 출생 정보가 있어야 알아서 뺀다). 공유 카드는 이제 무료
+     쪽이라 이 목록에서 뺐다(글만 — 산 리포트가 담는 것은 그대로).
    - 가격: YEAR_REPORT_PRICE_CREDITS 그대로 표시 — 크레딧은 한 번 사는 팩(구독 없음). 그 옆에 실제 돈 한 줄
      (packCover — pricing.ts 의 그리드 팩 값, 표시만).
    - 삶의 쪽 이름은 엔진 영역 다섯(areas.ts AREA_TABLE: You · Love & people · Work & money · Home & roots ·
@@ -51,11 +53,13 @@ export function yearLandingCopy(lang: Lang, year: number, price: number): YearLa
           '사주의 새해(입춘)가 내 시간대로 언제 시작하는지',
           '첫 중요한 몇 주 전체 — 사주 쪽과 내 별 쪽의 이유까지',
           `${year}에 중요한 몇 주가 어디에, 몇 번 있는지`,
+          '새해와 첫 중요한 몇 주를 담은 카드 — 이름 · 생년월일 없이',
         ]
       : [
           'When the Korean new year (Ipchun) starts, in your time zone',
           'Your first key weeks in full, with the reasons from both sides',
           `Where your key weeks fall in ${year}, and how many there are`,
+          'A card with your new year and first key weeks, with no name or birth date on it',
         ],
     fullTitle: ko ? `${year} 달력 전체` : `The whole ${year} calendar`,
     full: ko
@@ -63,13 +67,11 @@ export function yearLandingCopy(lang: Lang, year: number, price: number): YearLa
           '두 읽기가 만나는 모든 중요한 몇 주 — 각각의 이유',
           '달마다 표시한 날, 날마다 쉬운 한 문장',
           '모든 날짜를 달력에 넣기(Apple, Outlook, Google)',
-          '생년월일이 없는 공유 카드',
         ]
       : [
           'All your key weeks, each with the reason from both sides',
           'Marked days month by month, each in one plain sentence',
           'Add-to-calendar for every date (Apple, Outlook, Google)',
-          'A card to share, with no birth date on it',
         ],
     price: ko ? `${price}크레딧 · 한 번만` : `${price} credits, one time`,
     priceCover: packCoverLine(lang, price),
@@ -144,6 +146,5 @@ export function yearInsideList(
       '모든 날짜를 달력에 넣기(Apple, Outlook, Google)',
       'Add-to-calendar for every date (Apple, Outlook, Google)'
     ),
-    L('생년월일이 없는 공유 카드', 'A card to share, with no birth date on it'),
   ]
 }

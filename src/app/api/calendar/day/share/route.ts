@@ -5,6 +5,8 @@
 // 캘린더 공유와 동일 저장소(shareLink)·공개 페이지(/r)를 kind='day' 로 분기.
 //
 // 개인 생년월일/원국은 저장하지 않는다 — 점수·요약 텍스트·곡선 숫자만.
+// 쉬운 달력의 'Share this day'(성장 계획 #5)는 표시(mark)를 같이 보내고, 공개 페이지는 숫자 대신
+// 표시 이름을 그린다.
 
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
@@ -33,6 +35,7 @@ const bodySchema = z.object({
   subline: z.string().trim().min(1).max(160).optional(),
   curve: z.array(z.number().min(0).max(100)).min(2).max(31).optional(),
   markerIndex: z.number().int().min(0).max(30).optional(),
+  mark: z.enum(['best', 'good', 'mixed', 'ordinary', 'easy']).optional(),
 })
 
 export const POST = withApiMiddleware(
@@ -61,6 +64,7 @@ export const POST = withApiMiddleware(
       subline: d.subline,
       curve: d.curve?.length ? d.curve.map((n) => Math.round(n)) : undefined,
       markerIndex: d.markerIndex,
+      mark: d.mark,
     }
 
     const token = await createShareLink(payload)

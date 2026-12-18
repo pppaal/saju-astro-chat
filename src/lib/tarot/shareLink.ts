@@ -98,6 +98,13 @@ export interface CalendarShareLinkPayload {
   curve?: number[]
   /** 곡선 위 오늘/포커스 위치 인덱스. */
   markerIndex?: number
+  /**
+   * 쉬운 달력의 날 표시(성장 계획 #5) — 칸마다 b · g · m · o · e 한 글자(lib/share/dayMarks). 있으면
+   * 공개 페이지 · 미리보기가 곡선 대신 달력 칸을 그린다. 표시만 — 점수 · 근거 · 출생 정보 없음.
+   */
+  marks?: string
+  /** marks 의 1일 요일(0=일). */
+  firstDow?: number
 }
 
 export type DayShareTone = 'positive' | 'mixed' | 'caution'
@@ -123,6 +130,11 @@ export interface DayShareLinkPayload {
   curve?: number[]
   /** 곡선 위 오늘 위치 인덱스(curve 기준). */
   markerIndex?: number
+  /**
+   * 쉬운 달력의 표시(성장 계획 #5) — 있으면 공개 페이지 · 미리보기가 점수 숫자 대신 표시 이름
+   * ('Good day')과 아이콘을 그린다(달력 화면은 숫자를 보여 주지 않는다).
+   */
+  mark?: 'best' | 'good' | 'mixed' | 'ordinary' | 'easy'
 }
 
 /**

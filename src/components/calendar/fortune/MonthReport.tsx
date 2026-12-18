@@ -2,7 +2,8 @@
 
 /**
  * 달 리포트 카드 — 제목은 개수(판정 단어 없음, clarity G4), 이달의 주제(월운 구간), 쉬어 갈 날,
- * 달력 메모, 좋은 날 한꺼번에 내 캘린더에 넣기, 'Why does {month} read this way?' 접힘
+ * 달력 메모, 좋은 날 한꺼번에 내 캘린더에 넣기, 'Share my month'(/r 링크 — 표시 · 짧은 글만),
+ * 'Why does {month} read this way?' 접힘
  * (배경 줄 → 'For checking against an almanac').
  */
 import type { AppLocale } from '@/i18n/localeSwitch'
@@ -18,12 +19,18 @@ export function MonthReport({
   todayIso,
   onOpen,
   onAddMonth,
+  onShare,
+  sharing = false,
 }: {
   month: PlainMonth
   locale: AppLocale
   todayIso: string
   onOpen: (iso: string, trigger?: HTMLElement | null) => void
   onAddMonth: (isos: string[]) => void
+  /** 'Share my month'(성장 계획 #5) — 내 달력에서만(예시 달은 넘기지 않는다). */
+  onShare?: (month: PlainMonth) => void
+  /** 링크를 만드는 중(버튼 잠금). */
+  sharing?: boolean
 }) {
   const c = m.counts
   // 이번 달은 남은 최고의 날만 부른다(지난 날 X, audit F6). 지난 달 · 앞 달은 엔진의 최고의 날.
@@ -106,6 +113,22 @@ export function MonthReport({
         {say.addMonth(m.name, L)}
       </button>
       <p className={styles.small}>{say.addMonthNote(goodsLeft.length, fromToday, m.name, L)}</p>
+      {onShare && (
+        <>
+          <button
+            type="button"
+            className={cx(styles.btn, styles.ghost, styles.wide)}
+            data-share="month"
+            disabled={sharing}
+            aria-busy={sharing || undefined}
+            onClick={() => onShare(m)}
+          >
+            <Icon id="share" className={styles.ic} />
+            {sharing ? ui('shareMaking', L) : ui('shareMonth', L)}
+          </button>
+          <p className={styles.small}>{ui('shareNote', L)}</p>
+        </>
+      )}
 
       <details className={styles.fold}>
         <summary>

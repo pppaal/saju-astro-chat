@@ -8,14 +8,36 @@
 
 import type { Metadata } from 'next'
 import { detectServerLocale } from '@/i18n/server'
+import { generateLocalizedMetadata } from '@/components/seo/SEO'
+import { CALENDAR_OG_IMAGE } from '../birthPageMeta'
 import { plainLocale } from '@/lib/calendar-engine/plain/plainCalendar'
 import { HOW_DECIDES } from '@/lib/calendar-engine/plain/plainWords'
 import styles from '@/components/calendar/fortune/FortuneCalendar.module.css'
 
-export const metadata: Metadata = {
-  title: 'How the calendar decides · DestinyPal',
-  description:
-    'How the DestinyPal fortune calendar sets each mark: the 8 strongest signals, fixed size bands, and the saju and astrology share.',
+// 성장 계획 #5 — 예전엔 정적 metadata 에 canonical 이 없어 루트 canonical('/')을 물려받았고, 제목도
+// '· DestinyPal' 을 손으로 붙여 루트 템플릿('%s | DestinyPal')과 모양이 달랐다. 이제 제 경로 canonical,
+// 템플릿 제목('How the calendar decides | DestinyPal'), /calendar 의 예시 달 미리보기 그림.
+export async function generateMetadata(): Promise<Metadata> {
+  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://destinypal.com'
+  return generateLocalizedMetadata(
+    {
+      en: {
+        title: HOW_DECIDES.title.en,
+        description:
+          'How the DestinyPal fortune calendar sets each mark: the 8 strongest signals, fixed size bands, and the saju and astrology share.',
+        keywords: ['fortune calendar', 'how it works', 'saju', 'astrology', 'DestinyPal'],
+      },
+      ko: {
+        title: HOW_DECIDES.title.ko,
+        description:
+          'DestinyPal 운세 달력이 날마다 표시를 정하는 방식 — 가장 센 신호 8개, 고정된 크기 띠, 사주와 점성의 몫.',
+        keywords: ['운세 달력', '작동 방식', '사주', '점성', 'DestinyPal'],
+      },
+      canonicalUrl: `${baseUrl}/calendar/how`,
+      ogImage: CALENDAR_OG_IMAGE,
+    },
+    await detectServerLocale()
+  )
 }
 
 export default async function CalendarHowPage() {

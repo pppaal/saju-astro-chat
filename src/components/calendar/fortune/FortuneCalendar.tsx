@@ -38,6 +38,7 @@ import type {
 } from '@/lib/calendar-engine/plain/plainTypes'
 import { addDays, addMonths, longDate, say, ui } from '@/lib/calendar-engine/plain/plainWords'
 import { buildIcs, type CalendarNote } from '@/lib/calendar-engine/plain/ics'
+import { dayShareBody, monthShareBody } from '@/lib/calendar-engine/plain/shareCalendar'
 import { counselorCtaHref } from '@/components/report/CounselorCTA'
 import type { StoredBirthInfo } from '@/app/(main)/birthInfoStorage'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
@@ -59,6 +60,7 @@ import { BestDays } from './BestDays'
 import { MonthReport } from './MonthReport'
 import { ADD_BIRTH_TIME_HREF, DayRead } from './DayRead'
 import { ClockChoice } from './ClockChoice'
+import { DAY_SHARE_API, MONTH_SHARE_API, createShareUrl, handOff } from './shareLink'
 import { indexMonths, shouldIdlePrefetch } from './calendarView'
 import styles from './FortuneCalendar.module.css'
 
@@ -752,6 +754,54 @@ export default function FortuneCalendar({
   )
   const onAsk = useCallback(() => trackFunnel('calendar.counselor_day'), [])
 
+  // ── 공유(성장 계획 #5) — 기존 공유 라우트로 /r/{token} 링크. 본문은 PlainMonth 의 표시 · 짧은 글만
+  // (shareCalendar.ts), 주소창의 출생 쿼리는 쓰지 않는다. 같은 본문이면 만든 링크를 다시 쓴다(행 하나).
+  // 퍼널 calendar.share 는 공유 시트로 보냈거나 링크를 복사했을 때 한 번(닫거나 실패하면 세지 않는다).
+  const [sharingKey, setSharingKey] = useState<string | null>(null)
+  const shareBusy = useRef(false)
+  const shareUrls = useRef(new Map<string, string>())
+  const runShare = useCallback(
+    async (key: string, endpoint: string, body: object, text: string) => {
+      if (shareBusy.current) return
+      shareBusy.current = true
+      setSharingKey(key)
+      try {
+        const cacheKey = `${endpoint} ${JSON.stringify(body)}`
+        let url = shareUrls.current.get(cacheKey) ?? null
+        if (!url) {
+          url = await createShareUrl(endpoint, body)
+          if (url) shareUrls.current.set(cacheKey, url)
+        }
+        if (!url) {
+          showToast(ui('shareFailed', L))
+          return
+        }
+        const out = await handOff(url, 'DestinyPal', text)
+        if (out === 'shared' || out === 'copied') trackFunnel('calendar.share')
+        if (out === 'copied') showToast(ui('shareCopied', L))
+        else if (out === 'failed') showToast(ui('shareFailed', L))
+      } finally {
+        shareBusy.current = false
+        setSharingKey(null)
+      }
+    },
+    [L, showToast]
+  )
+  const onShareMonth = useCallback(
+    (m: PlainMonth) => {
+      const body = monthShareBody(m, L)
+      void runShare(`month:${m.ym}`, MONTH_SHARE_API, body, body.headline)
+    },
+    [L, runShare]
+  )
+  const onShareDay = useCallback(
+    (d: PlainDay) => {
+      const body = dayShareBody(d, L)
+      void runShare(d.iso, DAY_SHARE_API, body, `${body.dateLabel}: ${body.headline}`)
+    },
+    [L, runShare]
+  )
+
   if (!month) return null
 
   const loadingNext = status?.kind === 'loading'
@@ -791,6 +841,9 @@ export default function FortuneCalendar({
     onWhyOpen,
     yearHref,
     onYearClick,
+    // 예시 달(모두에게 같은 견본)은 '내' 것이 아니라 공유 버튼을 두지 않는다.
+    onShare: model.sample ? undefined : onShareDay,
+    sharingIso: sharingKey,
   }
 
   return (
@@ -892,6 +945,8 @@ export default function FortuneCalendar({
               todayIso={todayIso}
               onOpen={openDay}
               onAddMonth={onAddMonth}
+              onShare={model.sample ? undefined : onShareMonth}
+              sharing={sharingKey === `month:${month.ym}`}
             />
           </div>
         </div>

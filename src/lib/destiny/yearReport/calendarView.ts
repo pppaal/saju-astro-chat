@@ -46,6 +46,7 @@ import type {
   ViewTile,
   ViewTone,
   ViewYourCall,
+  Year2027CardData,
   YearCalendarView,
   YearPreviewView,
 } from './calendarViewTypes'
@@ -980,6 +981,80 @@ function previewCross(s: ViewStretch, area: Area, lang: L): NonNullable<YearPrev
   }
 }
 
+/**
+ * 무료 'My 2027' 카드(성장 계획 #5) — 미리보기 첫 화면과 같은 엔진 값만: 입춘 순간(보는 사람 존) · 그 주 ·
+ * 첫 구간(날짜 · 삶의 쪽) · 해 막대 자리(cal.share — 결 없이, 첫 구간만 밝게) · 템플릿 공유 한 줄.
+ * 만나는 횟수 · 잠긴 구간의 날짜 · 영역 · 글 · 이름 · 출생 정보 · 가격은 싣지 않는다.
+ */
+function previewCard(
+  cal: YearCalendar,
+  chrome: ViewChrome,
+  ny: YearPreviewView['newYear'],
+  first: ViewStretch | null,
+  firstStretch: CalStretch | null,
+  shareLine: string,
+  lang: L
+): Year2027CardData {
+  const ko = lang === 'ko'
+  const Y = cal.targetYear
+  const ip = cal.clocks.ipchun.date
+  const lny = cal.clocks.lunarNewYear
+  const sun = addDays(ip, -weekday(ip))
+  const week: Year2027CardData['week'] = Array.from({ length: 7 }, (_, i) => {
+    const d = addDays(sun, i)
+    const kind = d === ip ? 'ny' : lny && d === lny ? 'lny' : null
+    return {
+      dow: ko ? DOW_KO[i] : DOW_EN[i].slice(0, 1),
+      day: parts(d)[2],
+      kind,
+      note:
+        kind === 'ny'
+          ? ko
+            ? `새해 ${ny.time}`
+            : `new year ${ny.time}`
+          : kind === 'lny'
+            ? ko
+              ? '음력설'
+              : 'Lunar New Year'
+            : null,
+    }
+  })
+  const area = firstStretch ? areaShort(firstStretch.area, lang) : null
+  return {
+    header: ko
+      ? `나의 ${Y} · ${chrome.yearName}의 해`
+      : `MY ${Y} · ${chrome.yearName.toUpperCase()} YEAR`,
+    sub: ko ? '사주 + 나의 서양 출생 차트' : 'KOREAN SAJU + MY WESTERN BIRTH CHART',
+    kicker: ko ? '나의 사주 새해' : 'My Korean new year',
+    date: ko ? `${ny.dateShort},` : `${ny.dateShort.replace(', ', ' ')},`,
+    time: `${ny.time} ${chrome.tzAbbr}`,
+    ipchun: ko
+      ? '사주는 봄이 시작되는 입춘에 해를 바꿔요. 1월 1일이 아니에요.'
+      : 'Korean saju starts the year at Ipchun, the first day of spring. Not Jan 1.',
+    week,
+    first:
+      first && area
+        ? {
+            kicker: ko ? '나의 첫 중요한 몇 주' : 'MY FIRST KEY WEEKS',
+            range: first.rangeLabel,
+            area: area.name,
+            // 영역은 칩(area)이 말한다 — 줄은 영역 단어를 다시 넣지 않는다('…here: you.' 처럼 어색해지지 않게).
+            line: ko
+              ? '이 몇 주 동안 사주와 내 출생 차트가 내 삶의 같은 쪽을 가리켜요.'
+              : 'In these weeks, Korean saju and my birth chart point at the same part of my life.',
+          }
+        : null,
+    bars: cal.share.bars.map((b, i) => ({ a: b.a, b: b.b, lit: !!firstStretch && i === 0 })),
+    ticks: cal.share.ticks.map((t) => ({ label: t.label[lang], x: t.x })),
+    caption: ko
+      ? '막대 하나: 두 쪽이 내 삶의 같은 쪽을 가리키는 몇 주.'
+      : 'Each bar: weeks when the two point at the same part of my life.',
+    line: shareLine,
+    footer: { left: ko ? '내 것도 무료로' : 'Find yours free', right: `destinypal.com/${Y}` },
+    fileBase: `my-${Y}-card`,
+  }
+}
+
 /** /2027 무료 미리보기 — 엔진 달력 + 템플릿 글(모델 호출 없음). */
 export function buildYearPreviewView(cal: YearCalendar, lang: L): YearPreviewView {
   const Y = cal.targetYear
@@ -1090,5 +1165,6 @@ export function buildYearPreviewView(cal: YearCalendar, lang: L): YearPreviewVie
       days: cal.counts.days,
     },
     stamp: `${cal.asOf.replace(/-/g, '')}T000000Z`,
+    card: previewCard(cal, chrome, newYear, firstView, first, tpl.shareLine, lang),
   }
 }

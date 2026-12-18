@@ -50,6 +50,15 @@ afterEach(() => {
 })
 
 describe('YearPreview growth bits', () => {
+  it('offers the free My 2027 card under the first key weeks (growth plan #5)', () => {
+    render(show())
+    const btn = screen.getByTestId('y27-card-save')
+    expect(btn.textContent).toContain('Save my 2027 card')
+    expect(screen.getByTestId('y27-card-note').textContent).toBe(
+      'Free. No name or birth date on the card.'
+    )
+  })
+
   it('links to the free calendar: "See this month\'s days, free" → /calendar', () => {
     render(show())
     const a = screen.getByRole('link', { name: "See this month's days, free" })

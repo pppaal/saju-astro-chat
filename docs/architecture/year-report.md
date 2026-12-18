@@ -113,6 +113,18 @@ status: living
   `newYearClockIn`(브라우저): 서버가 짐작한 존(dp_tz 쿠키 → IP 존 → 기본 존)으로 그리고, 마운트 뒤 기기
   존(도시 존만 — UTC · Etc/\* 는 버림)으로 바꾼다.
 
+### 무료 '나의 2027' 카드 (성장 계획 #5)
+
+미리보기의 `card`(`Year2027CardData`) → `Year2027Card` 의 'Save my 2027 card'(무료, 오너 승인). 그림은
+브라우저 캔버스(`shareCardDraw.ts` 의 `drawYear2027Card`, 1080×1920 스토리 · 1080×1350 게시물)이고 모델
+호출 · 서버 저장은 없다. 글은 엔진 값과 고정 문장뿐: 내 시간의 사주 새해(`newYearClockIn` + 보는 사람
+존 약자), 첫 중요한 몇 주(날짜 + 영역 — 무료 미리보기에 이미 보이는 것), 해 막대(잠긴 구간은 날짜 ·
+영역 없이 회색 막대만), 바닥글 'Find yours free · destinypal.com/2027'(링크는
+`/2027?utm_source=share&utm_medium=y27_card` — UTM 에 출생 값 없음). 이름 · 생년월일 · 출생지 · 가격은
+없다(테스트 `year2027Card.test.tsx`). 휴대폰 공유 시트(파일)가 되면 시트, 아니면 PNG 다운로드 —
+`year.card_saved` 는 보냈거나 저장했을 때 한 번(시트를 닫으면 세지 않음). 유료 목록의 'A card to share'
+줄은 지웠다(카드가 무료라서 — 산 리포트의 내용 · 가격은 그대로).
+
 ## 우연 검사 (chance test)
 
 [`scripts/year-chance-test.mts`](../../scripts/year-chance-test.mts) — 엔진은 그대로 돌리고, 비교군에서만

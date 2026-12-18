@@ -1,0 +1,144 @@
+/**
+ * 쉬운 달력 공유 본문(성장 계획 #5) — 'Share my month' · 'Share this day' 가 공유 라우트로 보내는 본문.
+ *
+ *  - 본문 키는 정해진 것뿐(이름 · 생년월일 · 출생 시각 · 출생지 · 좌표 · 존 · 근거 카드 · 상세 없음).
+ *  - 합성 달(fixture)의 근거 · 차트 줄에 있는 출생 말('birth-year Pig', 'Feb 9, 1995, 6:40 AM, Seoul',
+ *    'birth Venus')이 본문 어디에도 없다.
+ *  - 시트 한 줄의 'Your saju … today:' 머리는 떼고 경향 구절만, 날짜 중립('today' 없음).
+ *  - 표시 문자열(marks)은 그 달의 표시와 같은 순서 · 같은 길이, firstDow 는 그 달의 1일 요일.
+ *  - 길이는 라우트 zod 상한 안(기간 60 · 헤드라인 280/160 · 하이라이트 160 · 날짜 라벨 40).
+ */
+import { describe, it, expect } from 'vitest'
+import {
+  dayShareBody,
+  monthShareBody,
+  shareClause,
+  TONE_OF_MARK,
+} from '@/lib/calendar-engine/plain/shareCalendar'
+import { MARKS_RE, decodeMarks } from '@/lib/share/dayMarks'
+import { makeMonth } from '../../../components/calendar/fortune/fixture'
+
+const BIRTH_BITS = [
+  /birth/i,
+  /\b1995\b/,
+  /6:40/,
+  /Seoul/,
+  /\bPig\b/,
+  /Venus/,
+  /Uranus/,
+  /UTC/,
+  /latitude|longitude/i,
+  /\$|credit/i,
+]
+
+function expectNoBirthData(obj: unknown) {
+  const s = JSON.stringify(obj)
+  for (const re of BIRTH_BITS) expect(s, `matched ${re}`).not.toMatch(re)
+}
+
+describe('monthShareBody', () => {
+  const m = makeMonth('2026-12')
+
+  it('carries only the period, headline, highlights and marks', () => {
+    const b = monthShareBody(m, 'en')
+    expect(Object.keys(b).sort()).toEqual(
+      ['firstDow', 'headline', 'highlights', 'isKo', 'marks', 'periodLabel'].sort()
+    )
+    expect(b.isKo).toBe(false)
+    expect(b.periodLabel).toBe('December 2026')
+    expect(b.headline).toBe(`My December: ${m.counts.good} good days`)
+    expect(b.highlights[0]).toMatch(/^Best day: Sun, Dec 20\. /)
+    expect(b.highlights[1]).toMatch(/^Good days: Dec 1, /)
+    expect(b.highlights[2]).toMatch(/^Take it easy: Dec 4, /)
+  })
+
+  it('marks follow the engine marks, in day order, and firstDow is the 1st of the month', () => {
+    const b = monthShareBody(m, 'en')
+    expect(b.marks).toMatch(MARKS_RE)
+    expect(decodeMarks(b.marks)).toEqual(m.days.map((d) => d.k))
+    expect(b.firstDow).toBe(m.firstDow)
+  })
+
+  it('never carries birth data, evidence words or the chart note', () => {
+    expectNoBirthData(monthShareBody(m, 'en'))
+    expectNoBirthData(monthShareBody(m, 'ko'))
+  })
+
+  it('stays inside the route limits', () => {
+    for (const L of ['en', 'ko'] as const) {
+      const b = monthShareBody(m, L)
+      expect(b.periodLabel.length).toBeLessThanOrEqual(60)
+      expect(b.headline.length).toBeLessThanOrEqual(280)
+      expect(b.highlights.length).toBeLessThanOrEqual(5)
+      for (const h of b.highlights) expect(h.length).toBeLessThanOrEqual(160)
+    }
+  })
+
+  it('a month with no best day leaves the best line out', () => {
+    const b = monthShareBody(makeMonth('2027-02', { allEasy: true }), 'en')
+    expect(b.highlights.join(' ')).not.toMatch(/Best day/)
+    expect(b.headline).toBe('My February: 0 good days')
+  })
+})
+
+describe('dayShareBody', () => {
+  const m = makeMonth('2026-12')
+  const best = m.days.find((d) => d.k === 'best')!
+
+  it('the headline is the tendency clause, without "your saju" or "today"', () => {
+    const b = dayShareBody(best, 'en')
+    expect(b.headline).toBe('Tasks tend to move (day 20).')
+    expect(b.headline).not.toMatch(/\byour\b|\btoday\b/i)
+    expect(b.dateLabel).toBe('Sun, Dec 20, 2026')
+    expect(b.mark).toBe('best')
+    expect(b.tone).toBe(TONE_OF_MARK.best)
+    expect(b.subline).toMatch(/^Good for: /)
+  })
+
+  it('never carries birth data or evidence words', () => {
+    for (const d of m.days) {
+      expectNoBirthData(dayShareBody(d, 'en'))
+      expectNoBirthData(dayShareBody(d, 'ko'))
+    }
+  })
+
+  it('carries only the route fields', () => {
+    expect(Object.keys(dayShareBody(best, 'en')).sort()).toEqual(
+      ['dateLabel', 'headline', 'isKo', 'mark', 'score', 'subline', 'tone'].sort()
+    )
+  })
+
+  it('stays inside the route limits', () => {
+    for (const d of m.days) {
+      const b = dayShareBody(d, 'en')
+      expect(b.dateLabel.length).toBeLessThanOrEqual(40)
+      expect(b.headline.length).toBeLessThanOrEqual(160)
+      expect((b.subline ?? '').length).toBeLessThanOrEqual(160)
+      expect(Number.isInteger(b.score) && b.score >= 0 && b.score <= 100).toBe(true)
+    }
+  })
+})
+
+describe('shareClause', () => {
+  it('keeps only the clause after the lead, capitalized', () => {
+    expect(shareClause('Your saju brings up money today: spending tends to run high.', 'en')).toBe(
+      'Spending tends to run high.'
+    )
+    expect(shareClause('Astrology brings up love today: plans tend to shift.', 'en')).toBe(
+      'Plans tend to shift.'
+    )
+  })
+  it('the quiet line drops the saju theme', () => {
+    expect(
+      shareClause('A quiet day in both charts. Today\u2019s saju theme: rest and learning.', 'en')
+    ).toBe('A quiet day in both charts.')
+    expect(shareClause('오늘은 두 차트 모두 조용한 날이에요. 오늘 사주의 주제: 배움.', 'ko')).toBe(
+      '두 차트 모두 조용한 날이에요.'
+    )
+  })
+  it('KO lead is cut the same way', () => {
+    expect(shareClause('오늘 사주는 일 이야기를 꺼내요. 일이 잘 풀리는 편이에요.', 'ko')).toBe(
+      '일이 잘 풀리는 편이에요.'
+    )
+  })
+})

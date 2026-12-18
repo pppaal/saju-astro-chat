@@ -96,6 +96,10 @@ export interface DayReadProps {
   onWhyOpen?: () => void
   /** 2027 미리보기 링크를 누름(퍼널 calendar.year_click — 이름만). */
   onYearClick?: () => void
+  /** 'Share this day'(성장 계획 #5) — 내 달력에서만(예시 달은 넘기지 않는다). */
+  onShare?: (day: PlainDay) => void
+  /** 링크를 만드는 중인 날(버튼 잠금). */
+  sharingIso?: string | null
 }
 
 export function DayHero({
@@ -365,6 +369,19 @@ export function DayRead(props: DayReadProps) {
           </div>
           <p>{ui('addNote', L)}</p>
         </div>
+      )}
+      {props.onShare && (
+        <button
+          type="button"
+          className={cx(styles.btn, styles.ghost, styles.wide, styles.shareBtn)}
+          data-share="day"
+          disabled={props.sharingIso === day.iso}
+          aria-busy={props.sharingIso === day.iso || undefined}
+          onClick={() => props.onShare?.(day)}
+        >
+          <Icon id="share" className={styles.ic} />
+          {props.sharingIso === day.iso ? ui('shareMaking', L) : ui('shareDay', L)}
+        </button>
       )}
 
       <details

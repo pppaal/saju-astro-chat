@@ -2,7 +2,7 @@
 
 /* /2027 무료 미리보기 — 엔진만(모델 호출 · 과금 없음). 성장 계획 #6 순서(개인적이고 확인할 수 있는 것부터):
    머리(내 시간의 사주 새해 · 입춘을 한 번 쉬운 말로 + 해 막대, 만나는 횟수는 막대 밑 작은 글) →
-   첫 중요한 몇 주(무료, 세 줄이 열린 채로) → 2월 작은 달력 → 잠긴 한 장 달력 → 구매(pay 슬롯 — 기존
+   첫 중요한 몇 주(무료, 세 줄이 열린 채로) → 무료 'My 2027' 카드 저장(#5) → 2월 작은 달력 → 잠긴 한 장 달력 → 구매(pay 슬롯 — 기존
    UnlockYearReport) → 나의 그림(첫 화면 밖) → 만드는 방법. */
 
 import { useEffect, type ReactNode } from 'react'
@@ -11,6 +11,7 @@ import { currentViewKey, trackFunnelOnce } from '@/lib/metrics/funnelOnce'
 import { trackFunnel } from '@/lib/metrics/trackFunnel'
 import type { YearPreviewView } from '@/lib/destiny/yearReport/calendarViewTypes'
 import FirstWeeksCard from './FirstWeeksCard'
+import Year2027Card from './Year2027Card'
 import HowMade from './HowMade'
 import { YearCalendarProvider } from './YearCalendarContext'
 import { SealRow } from './YearHero'
@@ -114,6 +115,9 @@ export default function YearPreview({
                 stamp={view.stamp}
               />
             ) : null}
+
+            {/* 성장 계획 #5 — 무료 'My 2027' 카드(이름 · 출생 정보 · 가격 없음). */}
+            <Year2027Card card={view.card} seal={sealFor(lang, view.seal, view.year)} lang={lang} />
 
             <section className={styles.card} aria-labelledby="yr-newyear">
               <p className={styles.kicker}>{L('나의 해가 시작될 때', 'When your year starts')}</p>

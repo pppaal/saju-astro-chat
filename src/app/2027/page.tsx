@@ -57,6 +57,9 @@ export async function generateMetadata({
         keywords: ['2027 운세', '정미년', '2027 사주', '입춘', 'DestinyPal'],
       },
       canonicalUrl: `${baseUrl}/2027`,
+      // 링크 미리보기 — 입춘 순간을 이름 붙은 존으로(opengraph-image.tsx, 출생 정보 없음). 파일 OG 는 이 단계
+      // 메타가 images 를 주면 안 붙으므로 경로를 직접 넘긴다.
+      ogImage: `/${YEAR_REPORT_TARGET_YEAR}/opengraph-image`,
     },
     await getServerLocale()
   )

@@ -35,9 +35,13 @@ export function hasBirthQuery(sp: SP): boolean {
   })
 }
 
+/** /calendar 링크 미리보기 — 예시 달 칸(src/app/calendar/opengraph-image.tsx, 개인 데이터 없음). */
+export const CALENDAR_OG_IMAGE = '/calendar/opengraph-image'
+
 const COPY = {
   calendar: {
     path: '/calendar',
+    og: CALENDAR_OG_IMAGE,
     en: {
       title: 'Fortune Calendar',
       description:
@@ -75,6 +79,9 @@ export function birthPageMetadata(page: keyof typeof COPY, sp: SP, locale: 'ko' 
       en: { ...c.en, keywords: [...c.en.keywords] },
       ko: { ...c.ko, keywords: [...c.ko.keywords] },
       canonicalUrl: `${baseUrl}${c.path}`,
+      // 파일 OG(opengraph-image)는 이 단계 메타가 images 를 안 줄 때만 붙는데, generateLocalizedMetadata 는
+      // 늘 기본 이미지를 준다 — 그래서 경로를 직접 넘긴다. 출생 쿼리 URL 도 같은 예시 그림이다.
+      ...('og' in c ? { ogImage: c.og } : {}),
     },
     locale
   )
