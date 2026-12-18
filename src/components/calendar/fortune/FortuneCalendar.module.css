@@ -1427,10 +1427,13 @@
   text-underline-offset: 3px;
   cursor: pointer;
 }
+/* 알림은 화면 아래 떠 있는 안내(쿠키 배너 등, useBottomOverlay 의 --bottom-overlay-h) 위에 선다 —
+   배너에 아직 답하지 않은 첫 방문에서 링크 알림의 주소 · 'Copy link' 가 배너 밑에 깔리지 않게.
+   배너가 비켜 서거나(날짜 시트) 닫히면 변수가 지워져 원래 자리(24px)로 돌아온다. */
 .toast {
   position: fixed;
   left: 50%;
-  bottom: 24px;
+  bottom: calc(24px + var(--bottom-overlay-h, 0px));
   transform: translate(-50%, 20px);
   background: var(--ink);
   color: var(--surface);
