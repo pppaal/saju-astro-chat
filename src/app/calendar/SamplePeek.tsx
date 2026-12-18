@@ -7,7 +7,8 @@
    - 상태 없는 표시 컴포넌트(서버에서 그린다). 칸은 누를 수 없고, 'See an example first' 링크가
      예시 달력 전체(/calendar/preview)로 간다.
    - 아이콘은 쉬운 달력과 같은 심볼(IconSprite) · 같은 색 토큰(--sun · --cloud · --plain · --cutout).
-   - 이유 한 줄 = 오늘부터 다음 좋은 날의 엔진 문장(PlainDay.line). 없으면 그 달 최고의 날.
+   - 이유 한 줄 = 오늘부터 다음 좋은 날의 엔진 문장(PlainDay.line). 없으면 그 달 최고의 날. 앞에
+     'For this person:' — 엔진 문장은 2인칭('Your saju…')이라 내 이야기로 읽히지 않게.
    - 예시 달을 못 만들면(model null) 이름표와 링크만 — 폼은 늘 뜬다.
    ============================================================ */
 
@@ -149,6 +150,7 @@ export default function SamplePeek({
             <b>{shortDate(why.iso, L)}</b> · {KIND_WORDS[why.k].title[L]}
           </p>
           <p className={styles.whyText}>
+            <span className={styles.forWho}>{samplePeekCopy(L).forWho}</span>{' '}
             {whyIsToday ? why.line : undateText(why.line, L === 'ko')}
           </p>
         </div>

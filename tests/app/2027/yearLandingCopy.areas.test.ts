@@ -7,20 +7,22 @@ import { yearLandingCopy } from '@/app/2027/yearLandingCopy'
 import { AREAS, areaLabel } from '@/lib/destiny/yearReport/areas'
 
 describe('/2027 landing copy — ad-safe area names (growth plan #2)', () => {
-  it('names love and people, work, home and your ideas — never money or health', () => {
+  it('names you, love and people, work, home and your ideas — never money or health', () => {
     const en = yearLandingCopy('en', 2027, 25).what
-    expect(en).toContain('love and people, work, home, your ideas')
+    expect(en).toContain('you, love and people, work, home, your ideas')
     expect(en).not.toMatch(/money|health|wealth/i)
     const ko = yearLandingCopy('ko', 2027, 25).what
-    expect(ko).toContain('사랑과 사람·일·집·내 생각')
+    expect(ko).toContain('나·사랑과 사람·일·집·내 생각')
     expect(ko).not.toMatch(/돈|건강|재물/)
   })
 
-  it('each named part is a real engine area (label minus its money/roots/creative tail)', () => {
+  it('each named part is a real engine area (label minus its money/roots/creative tail), all five', () => {
+    expect(AREAS).toHaveLength(5)
     const en = AREAS.map((a) => areaLabel(a, 'en').toLowerCase())
-    // Love & people · Work & money · Home & roots · Ideas & creative work
+    // You · Love & people · Work & money · Home & roots · Ideas & creative work
     expect(en).toEqual(
       expect.arrayContaining([
+        'you',
         'love & people',
         'work & money',
         'home & roots',

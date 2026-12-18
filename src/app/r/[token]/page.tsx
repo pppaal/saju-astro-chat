@@ -610,8 +610,8 @@ export default async function SharedReadingPage({ params }: PageProps) {
             </Link>
             <p style={{ marginTop: 14, fontSize: 12, color: MUTE }}>
               {isKo
-                ? '생년월일만 넣으면 이달의 좋은 날 · 쉬어 갈 날과 그 이유를 무료로 볼 수 있어요.'
-                : 'Just your birth date: your good and take-it-easy days this month, with the reason for each, free.'}
+                ? '출생 정보만 넣으면 이달의 좋은 날 · 쉬어 갈 날과 그 이유를 무료로 볼 수 있어요.'
+                : 'Just your birth details: your good and take-it-easy days this month, with the reason for each, free.'}
             </p>
           </div>
         </div>
@@ -968,8 +968,8 @@ export default async function SharedReadingPage({ params }: PageProps) {
             </Link>
             <p style={{ marginTop: 14, fontSize: 12, color: MUTE }}>
               {isKo
-                ? '생년월일만 넣으면 이달의 좋은 날 · 쉬어 갈 날을 달력으로 무료로 볼 수 있어요.'
-                : 'Just your birth date: your good and take-it-easy days this month on a calendar, free.'}
+                ? '출생 정보만 넣으면 이달의 좋은 날 · 쉬어 갈 날을 달력으로 무료로 볼 수 있어요.'
+                : 'Just your birth details: your good and take-it-easy days this month on a calendar, free.'}
             </p>
           </div>
         </div>

@@ -99,6 +99,9 @@ describe('BirthGate defaults (pages that pass none of the new props)', () => {
     expect(screen.queryByText(/Why we ask/)).toBeNull()
     expect(screen.getByLabelText('Gender').getAttribute('aria-describedby')).toBeNull()
     expect(screen.queryByTestId('sample-peek')).toBeNull()
+    // 예시 먼저 화면만의 것(폼으로 내려가기 · 브랜드 줄)은 없다.
+    expect(screen.queryByTestId('gate-jump')).toBeNull()
+    expect(screen.queryByTestId('gate-brand')).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(nav.push).toHaveBeenCalledWith(DEFAULT_GATE_CANCEL_HREF)
@@ -129,6 +132,24 @@ describe('BirthGate cold /calendar (sample + form copy)', () => {
     expect(before(peek, formTitle)).toBe(true)
     expect(screen.getByText('Kept on this device, not in an account.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'See my calendar' })).toBeTruthy()
+  })
+
+  it("phone first screen: brand line and a 'See my calendar ↓' jump to the form under the promise", async () => {
+    render(<ColdGate />)
+    const brand = screen.getByTestId('gate-brand')
+    expect(brand.getAttribute('href')).toBe('/')
+    expect(brand.textContent).toBe('DestinyPal')
+    const jump = screen.getByTestId('gate-jump')
+    expect(jump.textContent).toBe('See my calendar↓')
+    expect(jump.getAttribute('href')).toBe('#birth-gate-form')
+    const h1 = screen.getByRole('heading', { level: 1 })
+    expect(before(brand, h1)).toBe(true)
+    expect(before(h1, jump)).toBe(true)
+    // 내려가는 곳 = 폼 카드(예시 달 아래).
+    const formTitle = await screen.findByRole('heading', { level: 2, name: 'Your birth details' })
+    const target = document.getElementById('birth-gate-form')!
+    expect(target.contains(formTitle)).toBe(true)
+    expect(before(screen.getByTestId('sample-peek'), target)).toBe(true)
   })
 
   it('date first, name optional and last, US city example, why gender is asked', async () => {
@@ -182,6 +203,7 @@ describe('BirthGate cold /calendar (sample + form copy)', () => {
     expect(await screen.findByRole('button', { name: '내 달력 보기' })).toBeTruthy()
     expect(screen.getByLabelText('이름 (선택)')).toBeTruthy()
     expect(screen.getByText(ko.form.genderNote)).toBeTruthy()
+    expect(screen.getByTestId('gate-jump').textContent).toBe('내 달력 보기↓')
   })
 })
 

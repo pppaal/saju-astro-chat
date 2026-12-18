@@ -34,6 +34,48 @@
   }
 }
 
+/* 브랜드 한 줄(홈 링크) — 쉬운 달력 윗줄(FortuneCalendar .brand · .logo)과 같은 모양. */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 420px;
+  margin: 0 auto 12px;
+  min-height: 32px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--gate-ink);
+  text-decoration: none;
+}
+
+.page > .brand {
+  margin-left: max(0px, calc((100% - 420px) / 2));
+}
+
+.logo {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--gate-ink);
+  color: var(--gate-bg);
+  flex: none;
+}
+
+.logo svg {
+  width: 16px;
+  height: 16px;
+}
+
+.brand:focus-visible {
+  outline: 3px solid var(--gate-ink-3);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
 .head {
   max-width: 420px;
   margin: 0 auto 14px;
@@ -58,6 +100,29 @@
   color: var(--gate-ink-2);
 }
 
+/* 폰 첫 화면의 할 일 — 예시 달 아래에 있는 폼으로 내려간다(넓은 화면은 폼이 옆이라 숨김). */
+.jump {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35em;
+  box-sizing: border-box;
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: var(--gate-ink);
+  color: var(--gate-bg);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.jump:focus-visible {
+  outline: 3px solid var(--gate-ink-3);
+  outline-offset: 2px;
+}
+
 .layout {
   display: flex;
   flex-direction: column;
@@ -69,6 +134,10 @@
 .form {
   width: 100%;
   max-width: 420px;
+}
+
+.form {
+  scroll-margin-top: 12px;
 }
 
 .loading {
@@ -87,6 +156,10 @@
     max-width: 960px;
     margin-bottom: 24px;
   }
+  .page > .brand {
+    max-width: 960px;
+    margin-left: max(0px, calc((100% - 960px) / 2));
+  }
   .title {
     font-size: 32px;
     max-width: 680px;
@@ -101,5 +174,8 @@
   }
   .sample {
     max-width: none;
+  }
+  .jump {
+    display: none;
   }
 }

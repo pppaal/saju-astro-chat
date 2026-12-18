@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import BirthInfoModal from '@/app/(main)/components/BirthInfoModal'
 import {
@@ -40,7 +41,15 @@ export interface BirthGateFormCopy {
   cityPlaceholder?: string
   /** 성별 칸 아래 '왜 묻는지' 한 줄. */
   genderNote?: string
+  /**
+   * 예시 먼저 화면(sample)에서만 — 제목 아래 '폼으로 내려가기' 버튼 글(예: 'See my calendar'). 폰에선
+   * 예시 달 때문에 폼이 첫 화면 아래라 첫 화면에 할 일이 보이게 한다(넓은 화면은 폼이 옆이라 숨김).
+   */
+  jumpLabel?: string
 }
+
+/** 예시 먼저 화면의 폼 카드 id — 'See my calendar ↓' 가 여기로 내려간다. */
+export const BIRTH_GATE_FORM_ID = 'birth-gate-form'
 
 /**
  * 로그인 없이 열람 가능한 생일 기반 페이지(통합 리포트·운흐름 캘린더·운명)가
@@ -179,6 +188,21 @@ export default function BirthGate({
   if (showcase) {
     return (
       <main className={styles.page} data-gate="showcase">
+        {/* 이 화면은 전역 헤더가 숨는 /calendar 의 첫 화면(소셜 랜딩) — 누가 만든 페이지인지 한 줄(홈 링크). */}
+        <Link className={styles.brand} href="/" prefetch={false} data-testid="gate-brand">
+          <span className={styles.logo} aria-hidden="true">
+            <svg viewBox="0 0 24 24" focusable="false">
+              <circle cx="12" cy="12" r="4" fill="currentColor" />
+              <path
+                d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+            </svg>
+          </span>
+          DestinyPal
+        </Link>
         <header className={styles.head}>
           <h1 className={styles.title}>
             {title ??
@@ -187,10 +211,16 @@ export default function BirthGate({
                 : 'Enter your birth info to see your reading')}
           </h1>
           {subtitle ? <p className={styles.sub}>{subtitle}</p> : null}
+          {form?.jumpLabel ? (
+            <a className={styles.jump} href={`#${BIRTH_GATE_FORM_ID}`} data-testid="gate-jump">
+              {form.jumpLabel}
+              <span aria-hidden="true">↓</span>
+            </a>
+          ) : null}
         </header>
         <div className={styles.layout}>
           <div className={styles.sample}>{sample}</div>
-          <div className={styles.form}>
+          <div className={styles.form} id={BIRTH_GATE_FORM_ID}>
             {phase === 'checking' ? (
               <p className={styles.loading} role="status">
                 {isKo ? '불러오는 중…' : 'Loading…'}

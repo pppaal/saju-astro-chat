@@ -229,6 +229,11 @@
   color: var(--pk-ink);
 }
 
+.forWho {
+  font-weight: 600;
+  color: var(--pk-ink-2);
+}
+
 .link {
   display: inline-flex;
   align-items: center;

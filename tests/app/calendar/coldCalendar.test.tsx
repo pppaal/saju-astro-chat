@@ -83,8 +83,10 @@ describe('SamplePeek', () => {
     expect(screen.getByRole('img').getAttribute('aria-label')).toBe(
       `December 2026: ${model.months[0].counts.good} good days, ${model.months[0].counts.easy} take-it-easy days`
     )
-    // 이유 = 다음 좋은 날(16일)의 엔진 문장.
-    expect(screen.getByText('reason 16')).toBeTruthy()
+    // 이유 = 다음 좋은 날(16일)의 엔진 문장. 앞에 'For this person:' — 2인칭 엔진 문장이 내 이야기로
+    // 읽히지 않게.
+    const why = screen.getByText('reason 16')
+    expect(why.textContent).toBe('For this person: reason 16')
     const link = screen.getByTestId('see-example')
     expect(link.getAttribute('href')).toBe('/calendar/preview')
     expect(link.textContent).toContain('See an example first')
