@@ -6,8 +6,9 @@
  *  - 모바일: 날짜 → 바텀 시트(dialog), 닫기 버튼에 포커스, Escape · 배경으로 닫고 누른 칸으로 포커스.
  *  - 데스크톱: 시트 없이 오른쪽 패널이 그 날을 보인다.
  *  - 오늘이 아닌 날의 'today' → 'that day'.
- *  - 'Why this mark' 카드는 한 줄 바로 아래. 칩은 접힘 · almanac 접힘을 열고 그 줄을 강조한다.
- *    점성에서 센 게 없으면 'Not in the mark'. 몫 문장은 카드와 접힘이 같은 문자열.
+ *  - 한 줄 바로 아래 'Why:' 한 문장 · 'What set …' 10점 막대(몫 문장과 같은 수), 근거 카드는 닫힌
+ *    'See every reason' 접힘 안. 칩은 접힘 · almanac 접힘을 열고 그 줄을 강조한다. 점성에서 센 게
+ *    없으면 'Not in the mark'. 몫 문장은 접힘 'How the mark was set' 에만. 'agree' 라는 말은 없다.
  *  - 접힘 순서는 날마다 같다: Your chart in plain words → … → For checking against an almanac(마지막).
  *  - 휴대폰: 오늘 카드가 달 격자 위, 머리줄은 'Best day left' — 지난 날을 부르지 않는다(audit F6).
  *  - 출생시각 미상: 페이지 안내 + 도움 되는 오행이 시각에 기대면 'Depends on your birth hour'.
@@ -363,7 +364,7 @@ describe('day sheet (mobile)', () => {
         'Your chart in plain words',
         'What set the mark',
         'Also in the planets (not counted)',
-        'Do they agree?',
+        'Where each one lands',
         'How the mark was set',
         'In the background',
         'How the marks work',
@@ -376,7 +377,7 @@ describe('day sheet (mobile)', () => {
       expect([...order].sort((a, b) => a - b)).toEqual(order)
       const nested = why.querySelectorAll('details')
       expect(nested[nested.length - 1].textContent).toContain('For checking against an almanac')
-      // The 4-in-10 base rate lives only in 'Do they agree?'; the old caption is gone.
+      // The 4-in-10 base rate lives only in 'Where each one lands'; the old caption is gone.
       expect(dialog().textContent).not.toMatch(/Saju: today's Snake/)
       expect(
         within(why).getByRole('link', { name: 'How the calendar decides' }).getAttribute('href')
@@ -384,20 +385,50 @@ describe('day sheet (mobile)', () => {
     }
   })
 
-  it("puts the 'Why this mark' card right under the day sentence", async () => {
+  /** 'See every reason' 접힘(처음엔 닫힘)과 그 안의 근거 카드. */
+  const every = () => within(dialog()).getByText('See every reason').closest('details')!
+  const openEvery = () => {
+    every().open = true
+  }
+
+  it('puts a plain Why sentence and the What set dots right under the day sentence', async () => {
     render(<FortuneCalendar model={makeModel()} />)
     fireEvent.click(cell('2026-12-20'))
     await flushFrames()
-    const card = within(dialog()).getByRole('region', { name: 'Why this mark' })
     const text = dialog().textContent ?? ''
     const line = text.indexOf('both bring up work that day')
-    const kick = text.indexOf('Why this mark')
-    // 한 줄 → 할 일 한 줄('Good for: …', 5초 첫 화면) → 카드 → 전체 Good for 목록.
+    const why = text.indexOf('Why: In saju,')
+    const dots = within(dialog()).getByRole('img', {
+      name: 'What set this day: about 9 of 10 parts Korean saju, 1 from the planets',
+    })
     const doAt = text.indexOf('Good for:')
+    const seeAll = text.indexOf('See every reason')
+    // 한 줄 → 'Why:' → 10점 막대 → 할 일 한 줄 → 'See every reason' → 전체 Good for 목록.
     expect(line).toBeGreaterThan(-1)
-    expect(doAt).toBeGreaterThan(line)
-    expect(kick).toBeGreaterThan(doAt)
-    expect(kick).toBeLessThan(text.indexOf('Good for', doAt + 1))
+    expect(why).toBeGreaterThan(line)
+    expect(text.indexOf('What set this day:')).toBeGreaterThan(why)
+    expect(doAt).toBeGreaterThan(text.indexOf('What set this day:'))
+    expect(seeAll).toBeGreaterThan(doAt)
+    expect(seeAll).toBeLessThan(text.indexOf('Good for', doAt + 1))
+    // 같은 몫(sajuParts 9): 찬 점 9 · 빈 점 1.
+    expect(dots.querySelectorAll(`.${styles.dotSaju}`)).toHaveLength(9)
+    expect(dots.querySelectorAll(`.${styles.dotAstro}`)).toHaveLength(1)
+    expect(dots.textContent).toContain('Korean saju')
+    expect(dots.textContent).toContain('planets')
+    // 'agree' 배지 · 물음 없음.
+    expect(text).not.toMatch(/\bagree/i)
+  })
+
+  it("keeps every reason in a closed 'See every reason' fold", async () => {
+    render(<FortuneCalendar model={makeModel()} />)
+    fireEvent.click(cell('2026-12-20'))
+    await flushFrames()
+    const fold = every()
+    expect(fold.open).toBe(false)
+    // <details>/<summary>: 키보드로 여는 기본 요소.
+    expect(fold.querySelector(':scope > summary')!.textContent).toContain('See every reason')
+    openEvery()
+    const card = within(fold).getByRole('region', { name: 'Why this mark' })
     const c = within(card)
     expect(c.getByText('More lifted the day than pulled it down.')).toBeTruthy()
     expect(c.getByText('From your saju')).toBeTruthy()
@@ -407,6 +438,8 @@ describe('day sheet (mobile)', () => {
     // Astrology counted on the 20th (fixture: even days).
     expect(c.getByText('Moon in harmony with your birth Venus')).toBeTruthy()
     expect(c.queryByText('Not in the mark')).toBeNull()
+    // The share sentence is no longer on the card; the dots replace it.
+    expect(card.textContent).not.toMatch(/parts saju/)
     // No Hangul or Hanja on the card.
     expect(card.textContent).not.toMatch(/[\u3131-\u318e\uac00-\ud7a3\u4e00-\u9fff]/)
   })
@@ -415,19 +448,27 @@ describe('day sheet (mobile)', () => {
     render(<FortuneCalendar model={makeModel()} />)
     fireEvent.click(cell('2026-12-21'))
     await flushFrames()
+    openEvery()
     const card = within(within(dialog()).getByRole('region', { name: 'Why this mark' }))
     expect(card.getByText('Nothing from astrology counted')).toBeTruthy()
     expect(card.getByText('Not in the mark')).toBeTruthy()
-    expect(card.getByText('All 10 parts from saju.')).toBeTruthy()
     expect(within(dialog()).getByText('Nothing from astrology made the top 8.')).toBeTruthy()
+    const dots = within(dialog()).getByRole('img', {
+      name: 'What set this day: all Korean saju, none from the planets',
+    })
+    expect(dots.querySelectorAll(`.${styles.dotSaju}`)).toHaveLength(10)
+    expect(within(dialog()).getByText(/the planets add too little to count/)).toBeTruthy()
   })
 
-  it('uses one share string on the card and in the fold', async () => {
+  it('keeps the share sentence in the fold only, with the same number as the dots', async () => {
     render(<FortuneCalendar model={makeModel()} />)
     fireEvent.click(cell('2026-12-20'))
     await flushFrames()
     const hits = within(dialog()).getAllByText('About 9 of 10 parts saju, 1 part astrology.')
-    expect(hits).toHaveLength(2)
+    expect(hits).toHaveLength(1)
+    expect(hits[0].closest('details')!.textContent).toContain('How the mark was set')
+    const filled = dialog().querySelectorAll(`[role="img"] .${styles.dotSaju}`)
+    expect(filled).toHaveLength(9)
   })
 
   it('a reason chip opens the fold and the almanac fold, and highlights its row', async () => {
@@ -436,6 +477,7 @@ describe('day sheet (mobile)', () => {
     await flushFrames()
     const why = within(dialog()).getByText('Why this day?').closest('details')!
     expect(why.open).toBe(false)
+    openEvery()
     const chip = within(dialog()).getByRole('button', {
       name: /^Dragon day rubs against your birth-year Pig .*Medium pull\. Show where this comes from$/,
     })
@@ -910,8 +952,15 @@ describe('today first and best day left (phones)', () => {
     expect(
       monthCard().compareDocumentPosition(week) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy()
-    // 짧은 오늘 카드: 등급 · 한 줄 · 다음 좋은 날. Good for · Try not to 는 시트에.
+    // 짧은 오늘 카드: 등급 · 한 줄 · 'Why:' · 10점 막대 · 다음 좋은 날. Good for · Try not to 는 시트에.
     expect(within(card).queryByText('Good for')).toBeNull()
+    expect(card.textContent).toMatch(/Why: In saju, /)
+    expect(
+      within(card)
+        .getByRole('img', { name: /^What set today: / })
+        .querySelectorAll('i')
+    ).toHaveLength(10)
+    expect(card.textContent).not.toMatch(/See every reason|Why this mark/)
     expect(within(card).queryByText('Next 7 days')).toBeNull()
     // 위 · 아래 래퍼는 넓은 화면에서 숨는 todayWrap.
     expect(card.parentElement!.className).toBe(styles.todayWrap)

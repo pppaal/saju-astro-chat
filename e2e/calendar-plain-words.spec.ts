@@ -8,8 +8,9 @@
  * every fold opened (the almanac fold included). The model-level check over many births and months
  * is tests/lib/calendar-engine/plain/plainEnglish.real.node.test.ts.
  *
- * Phones: the Today card sits above the month grid, the whole grid is still on the first screen,
- * and the header names the best day left (never a day that has passed).
+ * Phones: the Today card sits above the month grid with a plain 'Why:' sentence and the ten
+ * 'What set today' dots, the whole grid is still on the first screen, and the header names the best
+ * day left (never a day that has passed).
  *
  * Synthetic people only (1992-03-14 08:30 Austin; the preview's sample person). No database needed.
  */
@@ -107,6 +108,10 @@ async function checkCalendarPhone(page: Page, where: string) {
 
   // Today first: the Today card is above the grid, and every day of the month is still on screen.
   await expect(todayCard(page)).toBeVisible()
+  // Why, in one plain sentence, and what set the mark, as ten dots (Korean saju vs planets).
+  await expect(todayCard(page)).toContainText(/Why: In saju, /)
+  await expect(todayCard(page).getByRole('img', { name: /^What set today: / })).toBeVisible()
+  await expect(todayCard(page)).not.toContainText(/\bagree/i)
   const card = await todayCard(page).boundingBox()
   const g = await grid(page).boundingBox()
   expect(card, 'Today card is laid out').not.toBeNull()

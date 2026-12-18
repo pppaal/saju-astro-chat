@@ -2,12 +2,13 @@
 
 /**
  * 하루 읽기 — 모바일 바텀 시트와 데스크톱 고정 패널이 같은 내용을 쓴다.
- * 순서(cal4 프로토타입 그대로): 날짜 머리 + 기준 줄 → 등급 · 한 줄(day cross v2) →
- * 'Why this mark' 카드 → Good for / Try not to → Tip → 시간 · 달력 메모 · 다음 좋은 날 →
- * 그다음 날들 → 내 캘린더에 넣기 · 이날 물어보기 → 'Why this day?'.
+ * 순서: 날짜 머리 + 기준 줄 → 등급 · 한 줄(day cross v2) → 'Why:' 한 문장 → 'What set today'
+ * 10점 막대 → Good for 한 줄 → 접힘 'See every reason'(근거 카드, 처음엔 닫힘) → Good for /
+ * Try not to → Tip → 시간 · 달력 메모 · 다음 좋은 날 → 그다음 날들 → 내 캘린더에 넣기 · 이날
+ * 물어보기 → 'Why this day?'.
  *
  * 'Why this day?' 는 날마다 같은 순서: Your chart in plain words → What set the mark →
- * Also in the planets → Do they agree? → How the mark was set → In the background →
+ * Also in the planets → Where each one lands → How the mark was set → In the background →
  * Calendar notes → How the marks work → For checking against an almanac(EN 은 쉬운 말만 — 한자 ·
  * 한글 · 로마자 · 점수 없이). 카드의 이유 칩을 누르면 접힘과 그 마지막 접힘을 열고 그 줄로 스크롤해
  * 강조한다.
@@ -29,7 +30,7 @@ import {
 import { googleCalendarLink } from '@/lib/calendar-engine/plain/ics'
 import { Icon } from './icons'
 import { DayStrip } from './DayStrip'
-import { BAR_SCALE, EvidenceCard, barPct, tagClass } from './EvidenceCard'
+import { BAR_SCALE, EvidenceCard, WhatSet, WhyLine, barPct, tagClass } from './EvidenceCard'
 import { cx, kindClass, nextDays, nextGoodIso, tense, type DayIndex } from './calendarView'
 import styles from './FortuneCalendar.module.css'
 
@@ -218,6 +219,9 @@ export function DayRead(props: DayReadProps) {
       <div className={cx(styles.drTop, kindClass(day.k))}>
         <DayHero day={day} month={month} locale={L} as="h3" />
         <p className={styles.line}>{t(day.line)}</p>
+        {/* 왜 그런 날인지 — 엔진이 고른 사주 줄 · 점성 줄을 한 문장으로, 그리고 둘의 몫(10점). */}
+        {ev && <WhyLine ev={ev} locale={L} />}
+        {ev && <WhatSet sajuParts={ev.share.sajuParts} isToday={isToday} locale={L} />}
         {/* 첫 화면 5초 — 어떤 날인지(표시 · 한 줄) 다음에 무엇을 하면 좋은지 한 줄. 전체 목록은 아래. */}
         {day.good[0] && (
           <p className={styles.doLine}>
@@ -228,7 +232,15 @@ export function DayRead(props: DayReadProps) {
           </p>
         )}
       </div>
-      {ev && <EvidenceCard ev={ev} locale={L} onDetail={showDetail} />}
+      {/* 근거 줄은 접힘 안에(처음엔 닫힘) — <details>/<summary> 라 키보드(Enter · Space)로 연다. */}
+      {ev && (
+        <details className={styles.every}>
+          <summary>
+            {ui('seeEvery', L)} <Icon id="right" className={styles.ic} />
+          </summary>
+          <EvidenceCard ev={ev} locale={L} onDetail={showDetail} />
+        </details>
+      )}
 
       <div className={styles.lists}>
         {day.good.length > 0 && (

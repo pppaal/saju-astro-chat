@@ -154,8 +154,16 @@ test.describe('Fortune calendar v2', () => {
       await expect(sheet).toBeVisible()
       await expect(sheet.getByRole('button', { name: 'Close' })).toBeFocused()
       await expect(sheet).toContainText('Why this day?')
-      // The 'Why this mark' card sits right under the day sentence.
+      // Right under the day sentence: one plain 'Why:' sentence and the 'What set' dots. The
+      // evidence card waits in a closed 'See every reason' fold that the keyboard opens.
+      await expect(sheet).toContainText(/Why: In saju, /)
+      await expect(sheet.getByRole('img', { name: /^What set today: / })).toBeVisible()
+      await expect(sheet.getByRole('region', { name: 'Why this mark' })).toBeHidden()
+      const every = sheet.locator('summary', { hasText: 'See every reason' })
+      await every.focus()
+      await page.keyboard.press('Enter')
       await expect(sheet.getByRole('region', { name: 'Why this mark' })).toBeVisible()
+      await expect(sheet).not.toContainText(/\bagree/i)
       await expect(sheet).toContainText(/Good for/)
       await expect(sheet).toContainText(/Try not to/)
       await expect(sheet).not.toContainText(/Go easy on/)

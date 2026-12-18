@@ -530,15 +530,34 @@
   margin-top: 4px;
 }
 .today .big {
-  font-size: 34px;
+  font-size: 30px;
 }
 .today .hero h2 {
   font-size: 22px;
 }
+/* 'Why:' 한 문장(세 줄까지)과 10점 막대가 더해져도 6줄 달이 첫 화면에 들도록 글자를 한 단계 줄이고,
+   막대는 390px 폭에서 한 줄('What set today: Korean saju ●●●●●●●●●○ planets')에 든다. */
 .today .line {
   margin-top: 4px;
-  font-size: 15.5px;
-  line-height: 1.36;
+  font-size: 15px;
+  line-height: 1.32;
+}
+.today .whyLine {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.32;
+}
+.today .whatSet {
+  margin-top: 4px;
+  font-size: 12px;
+  gap: 3px 6px;
+}
+.today .dots {
+  gap: 2px;
+}
+.today .dots i {
+  width: 8px;
+  height: 8px;
 }
 .kGood.today,
 .kBest.today {
@@ -1627,14 +1646,6 @@
   border-radius: 16px;
   padding: 9px 12px 8px;
 }
-.evKick {
-  margin: 0;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
 .verdict {
   margin: 2px 0 0;
   font-size: 15px;
@@ -1788,32 +1799,85 @@ span.factStatic {
   line-height: 1.42;
   color: var(--ink-2);
 }
-.evFoot {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 6px 0 0;
-  padding-top: 6px;
-  border-top: 1px dashed var(--line);
-  font-size: 12.5px;
-  line-height: 1.38;
+.whyLine {
+  margin: 8px 0 0;
+  font-size: 14.5px;
+  line-height: 1.4;
   color: var(--ink-2);
 }
-.blocks {
-  flex: none;
-  display: inline-grid;
-  grid-template-columns: repeat(10, 6px);
-  gap: 2px;
+.whyLine b {
+  color: var(--ink);
+  font-weight: 600;
 }
-.blocks i {
-  width: 6px;
-  height: 12px;
-  border-radius: 2px;
+/* 'What set today: Korean saju ●●●●●●●●●○ planets' — 사주는 찬 점, 행성은 빈 점(몫 문장과 같은 수). */
+.whatSet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 7px;
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  line-height: 1.3;
+  color: var(--ink-3);
+}
+.wsLab {
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.dots {
+  display: inline-flex;
+  gap: 3px;
+}
+.dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
   background: var(--saju-block);
 }
-.blocks i.astroBlock {
-  background: repeating-linear-gradient(135deg, var(--astro-block) 0 2px, transparent 2px 4px);
-  box-shadow: inset 0 0 0 1px var(--astro-block);
+.dots i.dotAstro {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--astro-block);
+}
+/* 'See every reason' — 근거 카드를 감싼 접힘(처음엔 닫힘). */
+.every {
+  margin: 10px 0 0;
+  border: 1px solid var(--line-2);
+  border-radius: 16px;
+  background: var(--surface-2);
+}
+.every > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 16px;
+  font-weight: 600;
+  font-size: 14.5px;
+}
+.every > summary::-webkit-details-marker {
+  display: none;
+}
+.every > summary .ic {
+  transition: transform 0.2s;
+  color: var(--ink-3);
+  font-size: 18px;
+}
+.every[open] > summary .ic {
+  transform: rotate(90deg);
+}
+.every > summary:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.every .evCard {
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--line-2);
+  border-radius: 0 0 16px 16px;
+  background: transparent;
 }
 .rb small {
   display: block;
@@ -2029,11 +2093,6 @@ span.factStatic {
 }
 
 @media (max-width: 359px) {
-  .evFoot {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 5px;
-  }
   .basis {
     margin-left: 0;
   }
@@ -2041,7 +2100,7 @@ span.factStatic {
 @media (forced-colors: active) {
   .track i,
   .dbar i,
-  .blocks i {
+  .dots i {
     forced-color-adjust: none;
   }
 }
@@ -2138,5 +2197,26 @@ span.factStatic {
     padding: 10px 0;
     min-width: 0;
     min-height: 24px;
+  }
+}
+
+/* 폰(699px 이하) — 오늘 카드에 'Why:' 문장과 10점 막대가 들어간 뒤에도 6줄 달(공휴일 줄 포함)의 마지막
+   칸이 390x844 첫 화면에 든다(e2e calendar-plain-words). 웹 글꼴이 늦거나 막혀 대체 글꼴로 그려져도
+   머리줄('Best day left: … · Chicago time')이 한 줄에 남게 한 단계 줄이고, 날짜 원은 26px, 칸은 56px
+   (누르는 높이 44px 이상은 그대로)로 둔다. 위 768px 되돌리기 블록과 같은 특이도라 뒤에 둔다. */
+@media (max-width: 699px) {
+  .mline {
+    font-size: 13.5px;
+  }
+  .keyline {
+    font-size: 12.5px;
+    gap: 2px 6px;
+  }
+  .num {
+    width: 26px;
+    height: 26px;
+  }
+  .root.root.root .cell {
+    min-height: 56px;
   }
 }
