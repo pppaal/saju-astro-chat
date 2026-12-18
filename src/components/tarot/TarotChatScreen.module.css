@@ -11,8 +11,17 @@
      3) 그래도 모자라면 덱 그림이 112px(폰 96px)에서 칸에 맞게 작아진다(카드도 비율대로).
      4) 212px 아래면 덱 그림을 숨기고(덱 · 스프레드 한 줄 설명은 남김), 166px 아래면 안내 문장도
         숨긴다. 그보다 낮으면 히어로 안쪽만 스크롤된다 — 어떤 경우에도 칩 줄을 덮지 않는다.
+     5) 132px 아래면 제목과 오늘의 타로 버튼을 한 줄에 나란히 놓는다(덱 · 스프레드 한 줄 설명도 숨김).
    칸이 넉넉하면(1440×900 · 배너에 답한 뒤 대부분의 화면) 모양은 예전과 같고, 칩 줄 위 틈(0.5rem)
-   만큼 4px 위에 선다. */
+   만큼 4px 위에 선다.
+
+   가로로 눕힌 폰(높이 320-380)처럼 아주 낮은 화면에선 배너가 떠 있으면 입력창(배너 위 · 약 270px)만
+   으로 화면이 거의 찬다. 그땐 히어로를 0 까지 접지 않는다 — 높이 440px 이하 화면에선 히어로가 제목 +
+   오늘의 타로 한 줄(3.25rem)을 바닥으로 지키고, 칩 줄 + 입력창 묶음(.dock)은 그 아래에서 시작한다.
+   입력창은 sticky 라 화면 바닥에 붙으려 올라서지만 묶음 위끝(칩 줄 위)에서 멈춰 히어로를 덮지 않는다.
+   그래서 첫 화면엔 제목 · 오늘의 타로 · 입력창이 보이고(입력창 아래 여백만 배너 뒤), 칩 줄은 화면을
+   내리면 입력창 위로 나온다(실사이트와 같은 순서). 덱 · 스프레드 메뉴도 그 높이에선 위에 칸이 없어
+   버튼 오른쪽으로 연다(.optionsMenu). */
 
 .hero {
   flex: 1 1 0%;
@@ -132,6 +141,62 @@
 @container tarot-hero (max-height: 166px) {
   .heroInner > .sub {
     display: none;
+  }
+}
+
+/* 세로로 쌓으면(제목 · 오늘의 타로 · 한 줄 설명 약 113-117px + 위아래 틈) 넘치는 칸 — 제목과 오늘의
+   타로 버튼을 한 줄에 나란히(좁으면 두 줄로 감김 → 그땐 위 단계의 히어로 안 스크롤). 제목 글씨를
+   한 단계 줄여 가장 좁은 가로 폰(568px 너비)에서도 한 줄에 든다. */
+@container tarot-hero (max-height: 132px) {
+  .heroTop {
+    min-height: 0.25rem;
+  }
+
+  .heroInner {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    column-gap: 1rem;
+    row-gap: 0.25rem;
+  }
+
+  .heroInner > h1 {
+    font-size: 1.25rem;
+    line-height: 1.75rem;
+  }
+
+  .heroInner > .deckArea {
+    display: none;
+  }
+}
+
+/* 칩 줄 + 입력창 묶음. 입력창(ChatInputArea .inputArea — sticky bottom:0)의 붙는 범위가 이 묶음이라,
+   내용이 화면보다 길어져도 입력창은 칩 줄 위끝보다 위로 올라서지 못한다(히어로를 덮지 않음). 내용이
+   화면에 들어가는 보통 화면에선 예전과 똑같이 놓인다. */
+.dock {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+/* 아주 낮은 화면(가로로 눕힌 폰 · 높이 440px 이하 창) — 히어로가 제목 + 오늘의 타로 한 줄을 바닥으로
+   지킨다. 3.25rem = 위 틈 0.25rem + 한 줄(터치 버튼 44px) + 아래 틈 0.25rem. 그만큼 입력창이 내려가도
+   질문 칸은 배너 위에 남는다(Pixel 7 가로 863×360: 질문 칸 아래끝 191 < 배너 221). */
+@media (max-height: 440px) {
+  .hero {
+    min-height: 3.25rem;
+    padding-bottom: 0.25rem;
+  }
+
+  /* 덱 · 스프레드 메뉴(두 줄 약 118-126px)는 위로 열면 화면 위로 잘린다 — 버튼 오른쪽에, 버튼 아래끝에
+     맞춰 연다. 선택자를 두 번 써 Tailwind bottom-full · left-0 · mb-2 보다 앞선다. */
+  .optionsMenu.optionsMenu {
+    top: auto;
+    bottom: 0;
+    left: 100%;
+    margin-bottom: 0;
+    margin-left: 0.5rem;
   }
 }
 

@@ -180,81 +180,100 @@ test.describe('cookie banner never covers the main action — phone (iPhone 14 v
  * 'Will my ex reach out again?' 의 오른끝과 'Will it work out with this person?' 의 왼끝 · 가운데 ·
  * 오른끝이 덱으로 눌렸다. 이제 히어로가 남는 높이에 맞춰 접힌다(TarotChatScreen.module.css).
  * 칩 줄은 가로 스크롤이라, 스크롤 칸 안에 통째로 보이는 칩만 세 점(왼끝 · 가운데 · 오른끝)을 찍는다.
+ * `deck: 'folded-ok'` — 아주 낮은 칸(가로로 눕힌 폰)에선 덱 그림이 접혀 숨는 게 맞다. 그땐 덱만 빼고
+ * 본다(숨은 걸 '없음' 으로 치지 않는다). 데스크톱 목표 크기는 덱이 보여야 한다('required').
  */
-function tarotLayout(page: Page, minWholeChips: number): Promise<string> {
-  return page.evaluate((minWhole) => {
-    const box = (el: Element | null) => {
-      const b = el?.getBoundingClientRect()
-      return b && b.width > 0 && b.height > 0 ? b : null
-    }
-    const deck = box(document.querySelector('[data-tarot-deck]'))
-    const h1 = box(document.querySelector('[data-tarot-hero] h1'))
-    const scroller = document.querySelector('[data-tarot-chips]')
-    const chips = box(scroller)
-    const textarea = document.querySelector('textarea')
-    const composer = box(textarea?.closest('[class*="inputBox"]') ?? null)
-    if (!deck || !h1 || !chips || !composer) return 'missing deck, heading, chips or composer'
-    // 위에서 아래로 제목 → 덱 → 칩 줄 → 입력 박스, 서로 겹치지 않게(0.5px 반올림 여유).
-    const order: Array<[string, DOMRect]> = [
-      ['heading', h1],
-      ['deck', deck],
-      ['chips', chips],
-      ['composer', composer],
-    ]
-    for (let i = 1; i < order.length; i++) {
-      const [upper, a] = order[i - 1]
-      const [lower, b] = order[i]
-      if (b.top < a.bottom - 0.5)
-        return `${upper} overlaps ${lower} by ${Math.round(a.bottom - b.top)}px`
-    }
-    // 덱 카드(절대 배치 · 살짝 기울임)도 칩 줄 위에서 끝난다.
-    for (const card of document.querySelectorAll('[data-tarot-deck] > *')) {
-      const c = card.getBoundingClientRect()
-      if (c.bottom > chips.top + 0.5)
-        return `a deck card reaches ${Math.round(c.bottom - chips.top)}px into the chips`
-    }
-    const hit = (el: Element, label: string) => {
-      const b = el.getBoundingClientRect()
-      const y = b.top + b.height / 2
-      for (const x of [b.left + 3, b.left + b.width / 2, b.right - 3]) {
-        const h = x < innerWidth && y < innerHeight ? document.elementFromPoint(x, y) : null
-        if (!h || !(h === el || el.contains(h))) {
-          const who = h?.closest('[data-bottom-card]')
-            ? 'the cookie banner'
-            : (h?.tagName ?? 'nothing')
-          return `${label} covered at (${Math.round(x)}, ${Math.round(y)}) by ${who}`
-        }
+function tarotLayout(
+  page: Page,
+  minWholeChips: number,
+  deckRule: 'required' | 'folded-ok' = 'required'
+): Promise<string> {
+  return page.evaluate(
+    ([minWhole, rule]) => {
+      const box = (el: Element | null) => {
+        const b = el?.getBoundingClientRect()
+        return b && b.width > 0 && b.height > 0 ? b : null
       }
-      return null
-    }
-    const targets: Array<[Element, string]> = [
-      [document.querySelector('[data-tarot-hero] h1')!, 'heading'],
-      [document.querySelector('[data-tarot-deck]')!, 'deck'],
-      [textarea!, 'textarea'],
-    ]
-    const daily = [...document.querySelectorAll('[data-tarot-hero] button')][0]
-    if (daily) targets.push([daily, 'daily tarot button'])
-    const send = [...document.querySelectorAll('button[class*="sendButton"]')].pop()
-    if (send) targets.push([send, 'send'])
-    let whole = 0
-    for (const chip of scroller!.querySelectorAll('button')) {
-      const c = chip.getBoundingClientRect()
-      if (c.left < chips.left - 0.5 || c.right > chips.right + 0.5) continue
-      whole++
-      targets.push([chip, `chip "${(chip as HTMLElement).innerText.trim()}"`])
-    }
-    if (whole < minWhole) return `only ${whole} question chip(s) fully inside the chip row`
-    for (const [el, label] of targets) {
-      const miss = hit(el, label)
-      if (miss) return miss
-    }
-    return 'ok'
-  }, minWholeChips)
+      const deckEl = document.querySelector('[data-tarot-deck]')
+      const deck = box(deckEl)
+      const h1 = box(document.querySelector('[data-tarot-hero] h1'))
+      const scroller = document.querySelector('[data-tarot-chips]')
+      const chips = box(scroller)
+      const textarea = document.querySelector('textarea')
+      const composer = box(textarea?.closest('[class*="inputBox"]') ?? null)
+      if (!h1 || !chips || !composer) return 'missing heading, chips or composer'
+      // 접혀 숨은 덱(display:none)만 봐준다 — 자리는 있는데 크기가 0 인 덱은 여전히 실패.
+      const deckFolded = !!deckEl && getComputedStyle(deckEl).display === 'none'
+      if (!deck && !(rule === 'folded-ok' && deckFolded)) return 'missing deck'
+      // 위에서 아래로 제목 → 덱 → 칩 줄 → 입력 박스, 서로 겹치지 않게(0.5px 반올림 여유).
+      const order: Array<[string, DOMRect]> = [
+        ['heading', h1],
+        ...(deck ? [['deck', deck] as [string, DOMRect]] : []),
+        ['chips', chips],
+        ['composer', composer],
+      ]
+      for (let i = 1; i < order.length; i++) {
+        const [upper, a] = order[i - 1]
+        const [lower, b] = order[i]
+        if (b.top < a.bottom - 0.5)
+          return `${upper} overlaps ${lower} by ${Math.round(a.bottom - b.top)}px`
+      }
+      // 덱 카드(절대 배치 · 살짝 기울임)도 칩 줄 위에서 끝난다.
+      for (const card of document.querySelectorAll('[data-tarot-deck] > *')) {
+        const c = card.getBoundingClientRect()
+        if (c.bottom > chips.top + 0.5)
+          return `a deck card reaches ${Math.round(c.bottom - chips.top)}px into the chips`
+      }
+      const hit = (el: Element, label: string) => {
+        const b = el.getBoundingClientRect()
+        const y = b.top + b.height / 2
+        for (const x of [b.left + 3, b.left + b.width / 2, b.right - 3]) {
+          const h = x < innerWidth && y < innerHeight ? document.elementFromPoint(x, y) : null
+          if (!h || !(h === el || el.contains(h))) {
+            const who = h?.closest('[data-bottom-card]')
+              ? 'the cookie banner'
+              : (h?.tagName ?? 'nothing')
+            return `${label} covered at (${Math.round(x)}, ${Math.round(y)}) by ${who}`
+          }
+        }
+        return null
+      }
+      const targets: Array<[Element, string]> = [
+        [document.querySelector('[data-tarot-hero] h1')!, 'heading'],
+        [textarea!, 'textarea'],
+      ]
+      if (deck) targets.push([deckEl!, 'deck'])
+      const daily = [...document.querySelectorAll('[data-tarot-hero] button')][0]
+      if (daily) targets.push([daily, 'daily tarot button'])
+      const send = [...document.querySelectorAll('button[class*="sendButton"]')].pop()
+      if (send) targets.push([send, 'send'])
+      let whole = 0
+      for (const chip of scroller!.querySelectorAll('button')) {
+        const c = chip.getBoundingClientRect()
+        if (c.left < chips.left - 0.5 || c.right > chips.right + 0.5) continue
+        whole++
+        targets.push([chip, `chip "${(chip as HTMLElement).innerText.trim()}"`])
+      }
+      if (whole < minWhole) return `only ${whole} question chip(s) fully inside the chip row`
+      for (const [el, label] of targets) {
+        const miss = hit(el, label)
+        if (miss) return miss
+      }
+      return 'ok'
+    },
+    [minWholeChips, deckRule] as const
+  )
 }
 
-async function expectTarotClear(page: Page, minWholeChips: number) {
+async function expectTarotClear(
+  page: Page,
+  minWholeChips: number,
+  deckRule: 'required' | 'folded-ok' = 'required'
+) {
   // 히어로 등장 애니메이션(0.7초)과 배너 높이 반영(ResizeObserver)이 끝날 때까지 기다린다.
-  await expect.poll(() => tarotLayout(page, minWholeChips), { message: '/tarot layout' }).toBe('ok')
+  await expect
+    .poll(() => tarotLayout(page, minWholeChips, deckRule), { message: '/tarot layout' })
+    .toBe('ok')
 }
 
 /** 배너가 떠 있을 때 한 번, 답한 뒤(입력창이 바닥으로 내려가고 히어로가 다시 펴진 뒤) 한 번. */
@@ -383,6 +402,81 @@ for (const viewport of TAROT_DESKTOPS) {
       page,
     }) => {
       await expectTarotClearBeforeAndAfterBanner(page, 2)
+    })
+  })
+}
+
+// /tarot 가로로 눕힌 폰(높이 340-360) — 배너가 떠 있으면 배너 위 입력창(약 270px)만으로 화면이 거의 찬다.
+// f64fd0c1f 에선 히어로가 0 까지 접혀(안쪽 높이 0 · 스크롤도 안 됨) 제목과 'Today's Tarot' 을 누를 수
+// 없었고, 입력창이 헤더 바로 밑까지 올라서 위로 여는 덱 · 스프레드 메뉴의 'Deck' 이 화면 위로 잘렸다
+// (Pixel 7 가로: y-31..21). 이제 히어로가 제목 + 오늘의 타로 한 줄을 지키고, 입력창은 그 아래(칩 줄
+// 위끝)에서 멈추며, 메뉴는 버튼 옆으로 열린다. 칩 줄은 첫 화면에선 입력창 뒤(실사이트와 같음) — 화면을
+// 끝까지 내리면 입력창 위로 나와 눌린다. 배너에 답한 뒤엔 칩 줄까지 한 화면에 다 보인다.
+const TAROT_LANDSCAPE_PHONES = [
+  { name: 'Pixel 7 landscape', viewport: { width: 863, height: 360 } },
+  { name: 'iPhone 14 landscape', viewport: { width: 750, height: 340 } },
+]
+
+/** 마지막으로 보이는 `selector` 요소가 위아래로 화면 안에 통째로 들어가면 'ok'. */
+function inViewport(page: Page, selector: string): Promise<string> {
+  return page.evaluate((sel) => {
+    const els = [...document.querySelectorAll(sel)].filter(
+      (e) => e.getBoundingClientRect().height > 0
+    )
+    const b = els[els.length - 1]?.getBoundingClientRect()
+    if (!b) return 'missing'
+    return b.top >= -0.5 && b.bottom <= innerHeight + 0.5
+      ? 'ok'
+      : `y${Math.round(b.top)}..${Math.round(b.bottom)} of ${innerHeight}`
+  }, selector)
+}
+
+for (const { name, viewport } of TAROT_LANDSCAPE_PHONES) {
+  test.describe(`/tarot on a phone held sideways — ${name} ${viewport.width}×${viewport.height}`, () => {
+    test.use({ viewport, isMobile: true, hasTouch: true })
+
+    test('heading, daily tarot, Deck & Spread menu and the composer stay reachable with the banner up', async ({
+      page,
+    }) => {
+      await page.goto('/tarot', { waitUntil: 'domcontentloaded' })
+      await expect(page.locator(BANNER)).toBeVisible()
+      await expectTappable(page, '[data-tarot-hero] h1')
+      await expectTappable(page, '[data-tarot-hero] button')
+      await expectTappable(page, 'textarea')
+      await expectTappable(page, SEND)
+      // 덱 · 스프레드 메뉴 — 두 항목 모두 화면 안에서 눌린다.
+      const menu = page.locator('[data-tarot-dock] [role="menu"]')
+      await page.locator('[data-tarot-dock] button[aria-haspopup="menu"]').click()
+      await expect(menu).toBeVisible()
+      for (const item of [
+        '[data-tarot-dock] [role="menu"] button:first-of-type',
+        '[data-tarot-dock] [role="menu"] button:last-of-type',
+      ]) {
+        await expect.poll(() => inViewport(page, item), { message: item }).toBe('ok')
+        await expectTappable(page, item)
+      }
+      await page.keyboard.press('Escape')
+      await expect(menu).toHaveCount(0)
+      // 칩 줄은 화면을 끝까지 내리면 입력창 위로 나온다 — 입력창은 그대로 배너 위.
+      await page.evaluate(() => {
+        const shell = document.querySelector('[data-tarot-hero]')?.closest('.fixed')
+        if (shell) shell.scrollTop = shell.scrollHeight
+      })
+      await expectTappable(page, '[data-tarot-chips] button:first-of-type')
+      await expectTappable(page, 'textarea')
+      await expectTappable(page, SEND)
+      await expectBannerWorks(page)
+    })
+
+    test('after the banner is answered the hero, chips and composer all fit without overlap', async ({
+      page,
+    }) => {
+      await page.goto('/tarot', { waitUntil: 'domcontentloaded' })
+      await expect(page.locator(BANNER)).toBeVisible()
+      await page.locator(`${BANNER} button`).first().click()
+      await expect(page.locator(BANNER)).toHaveCount(0)
+      await expectTarotClear(page, 1, 'folded-ok')
+      await expectTappable(page, '[data-tarot-hero] button')
     })
   })
 }

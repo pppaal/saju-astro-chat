@@ -11,6 +11,11 @@
  *    양보한다. 마지막엔 히어로 안쪽만 스크롤된다 — 어떤 높이에서도 칩 줄로 넘치지 않는다.
  *  - 덱 그림은 칸에 맞춰 줄고(카드도 덱 칸 높이를 따라), 줄어들 수 있는 건 덱 그림뿐이다.
  *  - 칩 줄 오른쪽 끝은 흐려져 옆으로 더 있다는 게 보이고, 끝 여백으로 마지막 칩도 다 보인다.
+ *  - 가로로 눕힌 폰(높이 320-380)처럼 아주 낮은 화면: 히어로는 0 까지 접히지 않고 제목 + 오늘의 타로
+ *    한 줄을 바닥으로 지킨다. 그게 없으면(f64fd0c1f) 배너가 떠 있을 때 히어로 안쪽 높이가 0 이 되어
+ *    제목 · 오늘의 타로를 누를 수도 스크롤할 수도 없었고, 입력창이 헤더 바로 밑까지 올라서 위로 여는
+ *    덱 · 스프레드 메뉴의 'Deck' 이 화면 위(y-31..21)로 잘렸다. 이제 칩 줄 + 입력창 묶음(.dock)이
+ *    입력창(sticky)의 붙는 범위라 입력창은 히어로를 덮지 않고, 그 높이에선 메뉴를 버튼 옆으로 연다.
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -65,6 +70,25 @@ const containerTiers = RULES.flatMap((r) => {
   const m = /^@container tarot-hero \(max-height: (\d+)px\)$/.exec(c)
   return [{ ...r, condition: c, maxHeight: m ? Number(m[1]) : Number.NaN }]
 })
+
+/** `@media (max-height: Npx)` 하나로만 감싼 규칙들 — 아주 낮은 화면용. */
+const shortScreen = RULES.flatMap((r) => {
+  if (r.at.length !== 1) return []
+  const m = /^@media \(max-height: (\d+)px\)$/.exec(r.at[0])
+  return m ? [{ ...r, maxHeight: Number(m[1]) }] : []
+})
+const shortDecl = (selector: string, prop: string) =>
+  shortScreen
+    .filter((r) => r.selector === squash(selector))
+    .map((r) => r.decls[prop])
+    .filter(Boolean)
+    .pop()
+/** '3.25rem' · '52px' → px(1rem = 16px). */
+const toPx = (v: string | undefined) => {
+  const m = /^([\d.]+)(rem|px)$/.exec(v ?? '')
+  if (!m) return Number.NaN
+  return Number(m[1]) * (m[2] === 'rem' ? 16 : 1)
+}
 
 /** 그 selector 를 display:none 으로 숨기는 컨테이너 단계의 높이(px). */
 const hiddenBelow = (selector: string) => {
@@ -138,6 +162,66 @@ describe('the /tarot hero folds into the height it is given', () => {
     expect(scroll!.maxHeight).toBe(hiddenBelow('.deckArea>.deck'))
   })
 
+  it('below the stacked height, puts the heading and the daily tarot button side by side', () => {
+    const row = containerTiers.find(
+      (r) => r.selector === squash('.heroInner') && r.decls['flex-direction'] === 'row'
+    )
+    expect(row, 'no one-line tier').toBeDefined()
+    expect(row!.decls['flex-wrap']).toBe('wrap')
+    expect(row!.decls['align-items']).toBe('center')
+    // 한 줄 설명도 그 단계에서 숨는다 — 남는 건 제목과 오늘의 타로뿐.
+    expect(hiddenBelow('.heroInner>.deckArea')).toBe(row!.maxHeight)
+    // 안내 문장이 숨은 뒤(세로로 쌓은 제목 · 오늘의 타로 · 한 줄 설명이 안 들어갈 때) 들어간다.
+    expect(row!.maxHeight).toBeLessThan(hiddenBelow('.heroInner>.sub'))
+    expect(row!.maxHeight).toBeGreaterThanOrEqual(120)
+    // 그 단계에선 헤더 아래 틈도 더 준다 — 한 줄(터치 버튼 44px)이 바닥 높이 안에 든다.
+    const top = containerTiers.find(
+      (r) => r.maxHeight === row!.maxHeight && r.selector === squash('.heroTop')
+    )
+    expect(toPx(top?.decls['min-height'])).toBeLessThan(toPx(declOf('.heroTop', 'min-height')))
+  })
+
+  it('keeps the chips and the composer in one dock, so the sticky composer stops at the chips', () => {
+    expect(declOf('.dock', 'display')).toBe('flex')
+    expect(declOf('.dock', 'flex-direction')).toBe('column')
+    expect(declOf('.dock', 'flex-shrink')).toBe('0')
+    // 보통 화면에선 묶음이 상자를 하나 더 만들 뿐 — 아주 낮은 화면 규칙에서 꺼지지 않는다.
+    expect(shortDecl('.dock', 'display')).toBeUndefined()
+  })
+
+  it('on a very short screen keeps a one-line floor for the heading and daily tarot (landscape phones)', () => {
+    const q = shortScreen.find((r) => r.selector === squash('.hero'))
+    expect(q, 'no short-screen floor for .hero').toBeDefined()
+    // 가로로 눕힌 폰(높이 320-380)이 들어가고, 1366×657 · 1280×640 같은 노트북 창은 안 들어간다.
+    expect(q!.maxHeight).toBeGreaterThanOrEqual(380)
+    expect(q!.maxHeight).toBeLessThan(460)
+    const floor = toPx(q!.decls['min-height'])
+    const pad = toPx(q!.decls['padding-bottom'])
+    const top = toPx(
+      containerTiers.find((r) => r.selector === squash('.heroTop') && r.decls['min-height'])?.decls[
+        'min-height'
+      ]
+    )
+    // 바닥 = 위 틈 + 한 줄(터치 버튼 44px) + 아래 틈, 그리고 그 높이는 한 줄 단계 안이다.
+    expect(floor).toBeGreaterThanOrEqual(top + 44 + pad)
+    const row = containerTiers.find(
+      (r) => r.selector === squash('.heroInner') && r.decls['flex-direction'] === 'row'
+    )!
+    expect(floor).toBeLessThanOrEqual(row.maxHeight)
+    // 바닥이 너무 높으면 입력창이 배너 뒤로 밀린다(Pixel 7 가로 863×360: 질문 칸 아래끝 191 < 배너 221).
+    expect(floor).toBeLessThanOrEqual(56)
+  })
+
+  it('on a very short screen opens the Deck & Spread menu beside its button, not above it', () => {
+    const menu = shortScreen.find((r) => r.selector === squash('.optionsMenu.optionsMenu'))
+    expect(menu, 'no short-screen rule for the options menu').toBeDefined()
+    expect(menu!.maxHeight).toBe(shortScreen.find((r) => r.selector === squash('.hero'))!.maxHeight)
+    expect(menu!.decls.top).toBe('auto')
+    expect(menu!.decls.bottom).toBe('0')
+    expect(menu!.decls.left).toBe('100%')
+    expect(menu!.decls['margin-bottom']).toBe('0')
+  })
+
   it('fades the right end of the question chip row and pads it so the last chip clears the fade', () => {
     const mask = declOf('.chipScroller', 'mask-image')!
     expect(mask).toMatch(
@@ -174,6 +258,8 @@ describe('TarotChatScreen wires the folding hero', () => {
       'styles.deck',
       'styles.card',
       'styles.chipScroller',
+      'styles.dock',
+      'styles.optionsMenu',
     ]) {
       expect(tsx).toContain(cls)
     }
