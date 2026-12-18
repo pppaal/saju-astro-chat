@@ -52,7 +52,8 @@ export function ConsentBanner() {
   // 값으로 배너 위에 선다(ChatInputArea.module.css). data-bottom-card(globals.css):
   // 폰에서 홈 입력창에 글을 쓰는 동안 잠시 비켜 주고, 떠 있는 동안 앱 설치 안내는
   // 같은 자리에 겹쳐 뜨지 않고 기다린다. 모달 대화창(aria-modal — 생년월일 창, 궁합 상담사의
-  // 두 사람 정보 창, 메뉴 서랍 등)이 떠 있는 동안에도 비켜 섰다가 닫히면 다시 뜬다
+  // 두 사람 정보 창, 메뉴 서랍 등)과 그 자리에 선 페이지 안 생년월일 카드(처음 온 /calendar —
+  // data-bottom-cards-aside)가 떠 있는 동안에도 비켜 섰다가 사라지면 다시 뜬다
   // (globals.css) — 동의 상태는 그대로다.
   const bannerRef = useRef<HTMLDivElement>(null)
   useBottomOverlay(bannerRef, visible)

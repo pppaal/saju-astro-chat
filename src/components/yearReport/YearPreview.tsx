@@ -4,7 +4,10 @@
    머리(만나는 횟수 + 해 막대) → 나의 그림 → 사주의 새해(내 시간) + 2월 작은 달력 → 첫 구간(무료) →
    잠긴 한 장 달력 → 구매(pay 슬롯 — 기존 UnlockYearReport) → 만드는 방법. */
 
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
+import Link from 'next/link'
+import { currentViewKey, trackFunnelOnce } from '@/lib/metrics/funnelOnce'
+import { trackFunnel } from '@/lib/metrics/trackFunnel'
 import type { YearPreviewView } from '@/lib/destiny/yearReport/calendarViewTypes'
 import HowMade from './HowMade'
 import StretchCard from './StretchCard'
@@ -32,6 +35,10 @@ export default function YearPreview({
   const L = (ko: string, en: string) => pick(lang, ko, en)
   const n = view.count
   const ny = view.newYear
+  // 퍼널(성장 계획 #3) — 무료 미리보기가 보임. 같은 주소에서 다시 그려져도 한 번(이름만).
+  useEffect(() => {
+    trackFunnelOnce('year.preview_view', currentViewKey())
+  }, [])
   return (
     <div className={styles.root} data-testid="year-preview">
       <div className={styles.app}>
@@ -215,6 +222,18 @@ export default function YearPreview({
 
             {ownedNote}
             {pay}
+            {/* 성장 계획 #2 — 2027 미리보기 → 무료 달력(이달의 날). 로그인 · 크레딧 없음. */}
+            <p className={styles.fine} style={{ marginTop: 28, textAlign: 'center' }}>
+              <Link
+                href="/calendar"
+                data-cross="calendar"
+                prefetch={false}
+                referrerPolicy="origin"
+                onClick={() => trackFunnel('year.calendar_click')}
+              >
+                {L('이달의 날도 무료로 보기', "See this month's days, free")}
+              </Link>
+            </p>
             <HowMade lang={lang} tzName={view.tzName} year={view.year} preview />
           </main>
         </YearCalendarProvider>

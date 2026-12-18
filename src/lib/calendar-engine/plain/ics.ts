@@ -6,7 +6,12 @@
  * 한 줄의 해시라 사람을 식별하지 않는다.
  *
  * 순수 함수(클라이언트에서도 쓴다 — 서버 전용 임포트 없음). DTSTAMP 는 호출부가 준 오늘.
+ *
+ * 성장 계획 #2 — 일정마다 되돌아오는 링크(URL: 속성 + 설명 끝 "Your full month: …" 한 줄,
+ * share/icsBacklink). 링크는 맨 /calendar 라 출생 정보가 없다. UID 해시는 메모 본문만 쓰므로
+ * 링크 줄을 더해도 같은 날의 UID 는 그대로다(다시 넣어도 겹치지 않는다).
  */
+import { icsBacklinkLine, icsBacklinkUrl } from '@/lib/share/icsBacklink'
 
 export interface CalendarNote {
   /** 'YYYY-MM-DD'. */
@@ -59,7 +64,16 @@ function hash(s: string): string {
   return (h >>> 0).toString(36)
 }
 
-export function buildIcs(notes: readonly CalendarNote[], todayIso: string): string {
+/** 메모 본문 + 빈 줄 + 되돌아오는 링크 한 줄. */
+function describe(n: CalendarNote, lang: 'ko' | 'en'): string {
+  return [...n.lines, '', icsBacklinkLine(lang)].join('\n')
+}
+
+export function buildIcs(
+  notes: readonly CalendarNote[],
+  todayIso: string,
+  lang: 'ko' | 'en' = 'en'
+): string {
   const L = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -75,7 +89,8 @@ export function buildIcs(notes: readonly CalendarNote[], todayIso: string): stri
       `DTSTART;VALUE=DATE:${ymd(n.iso)}`,
       `DTEND;VALUE=DATE:${ymd(nextIso(n.iso))}`,
       icsFold(`SUMMARY:${icsEscape(n.title)}`),
-      icsFold(`DESCRIPTION:${icsEscape(n.lines.join('\n'))}`),
+      icsFold(`DESCRIPTION:${icsEscape(describe(n, lang))}`),
+      icsFold(`URL:${icsBacklinkUrl('cal_file')}`),
       'TRANSP:TRANSPARENT',
       'END:VEVENT'
     )
@@ -84,13 +99,13 @@ export function buildIcs(notes: readonly CalendarNote[], todayIso: string): stri
   return `${L.join('\r\n')}\r\n`
 }
 
-/** Google 캘린더 '이벤트 만들기' 링크(종일). */
-export function googleCalendarLink(n: CalendarNote): string {
+/** Google 캘린더 '이벤트 만들기' 링크(종일) — 설명 끝에 같은 되돌아오는 줄. */
+export function googleCalendarLink(n: CalendarNote, lang: 'ko' | 'en' = 'en'): string {
   const q = new URLSearchParams({
     action: 'TEMPLATE',
     text: n.title,
     dates: `${ymd(n.iso)}/${ymd(nextIso(n.iso))}`,
-    details: n.lines.join('\n'),
+    details: describe(n, lang),
   })
   return `https://calendar.google.com/calendar/render?${q.toString()}`
 }

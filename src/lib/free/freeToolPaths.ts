@@ -12,7 +12,19 @@ export const FREE_TOOL_PATHS = [
   '/compatibility/free',
   '/integrated-report',
   '/calendar',
+  '/2027',
   '/fortune',
   '/compatibility/zodiac',
   '/tarot/cards',
+] as const
+
+/**
+ * 도구 경로에 묶지 않고 따로 보여 주는 하위 경로(성장 계획 #3) — 어드민 '경로별 방문'에서
+ * 달력 예시 달과 출생 쿼리 결과 화면(방문 비콘의 가상 경로, analytics/resultView)을 랜딩과 나눠 본다.
+ * '무료 도구 사용' 집계(하위 경로 포함)에는 그대로 들어간다.
+ */
+export const FREE_TOOL_DETAIL_PATHS = [
+  '/calendar/preview',
+  '/calendar/result',
+  '/2027/result',
 ] as const

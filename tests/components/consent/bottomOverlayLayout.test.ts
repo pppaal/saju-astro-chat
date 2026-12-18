@@ -174,6 +174,52 @@ describe('an open modal dialog is never covered by the cookie banner', () => {
   })
 })
 
+describe('the in-page birth form (cold /calendar) is never covered by the cookie banner', () => {
+  // 처음 온 /calendar 는 생년월일 대화창 대신 예시 달 옆에 같은 카드를 페이지 안에 둔다(BirthInfoModal
+  // inline). 1440×900 에서 배너(y761–880)가 그 카드의 Cancel · 'See my calendar'(y739–793)를 덮었다 —
+  // 대화창일 땐 배너가 비켜 섰다. 같은 자리에 선 카드도 대화창처럼 하단 카드를 비키게 한다.
+  const aside = GLOBAL_CSS.filter(
+    (r) =>
+      r.media.length === 0 &&
+      r.decls.display === 'none' &&
+      r.selector.startsWith('html:has([data-bottom-cards-aside]') &&
+      r.selector.endsWith('[data-bottom-card]')
+  )
+
+  it('hides every bottom card while an in-page birth card is on the page, on every screen size', () => {
+    expect(aside).toHaveLength(1)
+    // 터치 화면 전용 · 넓은 화면 전용이 아니다(대화창 규칙과 같이 @media 밖).
+    expect(aside[0].media).toEqual([])
+  })
+
+  it('does not count a card kept in the DOM with `hidden`', () => {
+    const notList = aside[0]?.selector.match(/:not\((.*)\)\)/)?.[1] ?? ''
+    expect(notList.split(',')).toEqual(expect.arrayContaining(['[hidden]', '[hidden]*']))
+  })
+
+  it('is set only by the inline birth card, never by the modal or the cards themselves', () => {
+    const birth = read('src/app/(main)/components/BirthInfoModal.tsx')
+    const inline = birth.indexOf('if (inline) {')
+    const modal = birth.indexOf('aria-modal="true"')
+    const marker = birth.indexOf('data-bottom-cards-aside=""')
+    expect(inline).toBeGreaterThan(-1)
+    // 표시는 inline 분기 안(대화창 분기보다 앞)에 한 번 — 대화창은 aria-modal 규칙이 맡는다.
+    expect(marker).toBeGreaterThan(inline)
+    expect(marker).toBeLessThan(modal)
+    expect(birth.split('data-bottom-cards-aside=""')).toHaveLength(2)
+    // 닫히면 렌더하지 않는다(if (!open) return null 이 inline 분기보다 앞) → 규칙이 풀려 배너가 돌아온다.
+    const closed = birth.indexOf('if (!open) return null')
+    expect(closed).toBeGreaterThan(-1)
+    expect(closed).toBeLessThan(inline)
+    for (const file of [
+      'src/components/consent/ConsentBanner.tsx',
+      'src/components/pwa/PWAInstallPrompt.tsx',
+    ]) {
+      expect(read(file), file).not.toContain('data-bottom-cards-aside=')
+    }
+  })
+})
+
 describe('home stands above the cookie banner on desktop too', () => {
   const desktop = (r: FlatRule) =>
     r.media.some((m) => /min-width:\s*768px/.test(m) && /pointer:\s*fine/.test(m))

@@ -9,8 +9,10 @@ import { test, expect, type Page } from '@playwright/test'
  *  - 홈 'Explore readings' 가 sticky 입력창 밑에 37px 깔렸다.
  *  - 데스크톱 홈 · 상담사 입력창 가운데를 누르면 배너가 눌렸다.
  *  - 궁합 상담사에서 보내기를 누르면 뜨는 두 사람 정보 창의 'Analyze' 버튼이 배너 밑이었다.
- * 이제 입력창은 배너 위로 서고(--bottom-overlay-h), 대화창(aria-modal)이 떠 있는 동안 배너는
- * 비켜 섰다가 닫히면 돌아온다. 낮은 데스크톱 홈(1366×657 · 1280×640)은 배너가 떠 있는 동안
+ *  - 처음 온 /calendar 의 페이지 안 생년월일 카드(예시 달 옆) — 1440×900 에서 Cancel · 'See my calendar'
+ *    가 배너 밑이었다(대화창이던 때는 배너가 비켜 섰다).
+ * 이제 입력창은 배너 위로 서고(--bottom-overlay-h), 대화창(aria-modal)과 그 자리에 선 페이지 안
+ * 생년월일 카드(data-bottom-cards-aside)가 떠 있는 동안 배너는 비켜 섰다가 사라지면 돌아온다. 낮은 데스크톱 홈(1366×657 · 1280×640)은 배너가 떠 있는 동안
  * 히어로를 더 줄여 'Explore readings' 가 입력창 밑에 깔리지 않는다. 여기서는 각 컨트롤의
  * 가운데와 양 끝을 elementFromPoint 로 찍어 그 컨트롤이 잡히는지, 배너가 여전히 보이고 두
  * 버튼이 눌리는지 본다.
@@ -100,6 +102,30 @@ async function expectPickerClearOfBanner(page: Page) {
   expect(await page.evaluate(() => localStorage.getItem('destinypal-consent'))).toBeNull()
 }
 
+/**
+ * 처음 온 /calendar — 생년월일 대화창 대신 예시 달 옆(폰에선 아래)에 페이지 안 카드가 선다. 대화창일 때처럼
+ * 그 카드가 떠 있는 동안 배너는 (DOM 에 있지만) 비켜 서고, 취소로 예시 달력(/calendar/preview)에 가면
+ * 다시 뜬다. 동의 상태는 그대로(답한 게 아니다).
+ */
+async function expectColdCalendarFormClear(page: Page) {
+  const CARD = '[data-bottom-cards-aside]'
+  await page.goto('/calendar', { waitUntil: 'domcontentloaded' })
+  await expect(page.locator(`${CARD} button[class*="modalSave"]`)).toBeVisible({ timeout: 60_000 })
+  await expect(page.locator(BANNER)).toHaveCount(1)
+  await expect(page.locator(BANNER)).toBeHidden()
+  for (const sel of [
+    `${CARD} button[class*="modalCancel"]`,
+    `${CARD} button[class*="modalSave"]`,
+  ]) {
+    await page.locator(sel).scrollIntoViewIfNeeded()
+    await expectTappable(page, sel)
+  }
+  await page.locator(`${CARD} button[class*="modalCancel"]`).click()
+  await page.waitForURL(/\/calendar\/preview/)
+  await expectBannerWorks(page)
+  expect(await page.evaluate(() => localStorage.getItem('destinypal-consent'))).toBeNull()
+}
+
 test.describe('cookie banner never covers the main action — phone (iPhone 14 viewport)', () => {
   test.use({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true })
 
@@ -151,6 +177,12 @@ test.describe('cookie banner never covers the main action — phone (iPhone 14 v
     page,
   }) => {
     await expectPickerClearOfBanner(page)
+  })
+
+  test('/calendar first visit: the in-page birth form is never covered, the banner returns after', async ({
+    page,
+  }) => {
+    await expectColdCalendarFormClear(page)
   })
 
   // 규칙 자체(globals.css)를 실제 브라우저로 — 닫힌 채 DOM 에 남는 대화창(자신이 hidden:
@@ -376,6 +408,12 @@ for (const viewport of DESKTOPS) {
       expect(await listHeight()).toBeGreaterThan(listBefore + 100)
       await expectTappable(page, 'textarea')
       await expectTappable(page, SEND)
+    })
+
+    test('/calendar first visit: the in-page birth form is never covered, the banner returns after', async ({
+      page,
+    }) => {
+      await expectColdCalendarFormClear(page)
     })
 
     if (viewport.height === 800) {

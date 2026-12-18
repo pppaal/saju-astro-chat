@@ -41,13 +41,13 @@ const COPY = {
     en: {
       title: 'Fortune Calendar',
       description:
-        'Good days, caution days and key days this month, computed from your saju and birth chart together — with the reason behind each day.',
+        'Good days, take-it-easy days and key days this month, computed from your saju and birth chart — with the reason behind each day.',
       keywords: ['fortune calendar', 'saju calendar', 'good days', 'astrology', 'DestinyPal'],
     },
     ko: {
       title: '운세 달력',
       description:
-        '사주와 출생 차트를 함께 계산해 이달의 좋은 날 · 조심할 날 · 큰 날을 짚어요. 날마다 왜 그런지도 보여 줘요.',
+        '사주와 출생 차트로 이달의 좋은 날 · 쉬어 갈 날 · 큰 날을 짚어요. 날마다 왜 그런지도 보여 줘요.',
       keywords: ['운세 달력', '운세 캘린더', '좋은 날', '사주', 'DestinyPal'],
     },
   },

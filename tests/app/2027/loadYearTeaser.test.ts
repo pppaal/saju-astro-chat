@@ -192,6 +192,7 @@ describe('/2027 page files never reach the model or the credit ledger', () => {
   const files = [
     'src/app/2027/page.tsx',
     'src/app/2027/loadYearTeaser.ts',
+    'src/app/2027/yearTeaserCache.ts',
     'src/app/2027/ViewerTzBridge.tsx',
     'src/app/2027/UnlockYearReport.tsx',
     'src/lib/destiny/yearReport/teaser.ts',

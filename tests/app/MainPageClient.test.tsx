@@ -285,6 +285,25 @@ describe('MainPageClient', () => {
     }
   })
 
+  // 성장 계획 #2 — /2027 무료 미리보기 진입점. 서버가 판매 플래그를 넘길 때만 보인다.
+  it('shows the free /2027 preview entry only when the year sales flag is open', () => {
+    const { unmount } = render(
+      <MainPageClient initialLocale="en" initialMessages={baseMessages} yearOpen />
+    )
+    const link = screen.getByText('Your 2027').closest('a')!
+    expect(link.getAttribute('href')).toBe('/2027')
+    expect(link.querySelector('.homeServiceFreeBadge')?.textContent).toBe('FREE')
+    expect(screen.getByText('Free 2027 preview')).toBeInTheDocument()
+    unmount()
+    renderPage()
+    expect(screen.queryByText('Your 2027')).toBeNull()
+  })
+
+  it('page.tsx passes the year sales flag to the client', () => {
+    const src = fs.readFileSync(path.resolve(process.cwd(), 'src/app/(main)/page.tsx'), 'utf8')
+    expect(src).toMatch(/yearOpen=\{isYearReportEnabled\(\)\}/)
+  })
+
   it('clicking a service link collapses the list', () => {
     renderPage()
     // 기본 펼침 상태 → 서비스 링크를 누르면 목록이 접힌다.

@@ -243,6 +243,8 @@ const UI = {
   },
   seeMine: { en: 'See my calendar', ko: '내 달력 보기' },
   whoLabel: { en: 'Whose calendar', ko: '누구의 달력' },
+  // 성장 계획 #2 — 달력 → 무료 2027 미리보기(달력 아래 · 하루 시트). 판매 플래그가 켜졌을 때만.
+  yearLink: { en: 'When does your 2027 start? Free', ko: '나의 2027은 언제 시작할까? 무료' },
 } as const satisfies Record<string, Pair>
 
 export type UiKey = keyof typeof UI

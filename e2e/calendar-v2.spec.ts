@@ -330,13 +330,26 @@ test.describe('Fortune calendar v2', () => {
     })
   })
 
-  test('/calendar without a birth asks for one (no sample reading)', async ({ page }) => {
+  // 성장 계획 #4 — 처음 온 사람: 약속 한 줄 · 'Example' 표가 붙은 예시 달 · 폼. 예시는 내 풀이처럼
+  // 보이지 않는다(정식 달력 제목 없음, 'Example' 이름표, 예시 달력 전체로 가는 링크).
+  test('/calendar without a birth shows a labeled example, then asks (no sample reading)', async ({
+    page,
+  }) => {
     await prepare(page)
     await page.goto('/calendar', { waitUntil: 'domcontentloaded' })
     await expect(
-      page.getByRole('heading', { name: 'Enter your birth info to see your reading' })
+      page.getByRole('heading', {
+        name: 'Your good and take-it-easy days this month, with the reason for each.',
+      })
     ).toBeVisible({ timeout: 60_000 })
+    await expect(page.getByText('Free, no sign-in.')).toBeVisible()
+    const peek = page.getByTestId('sample-peek')
+    await expect(peek.getByText('Example', { exact: true })).toBeVisible({ timeout: 60_000 })
+    await expect(peek.getByTestId('see-example')).toHaveAttribute('href', '/calendar/preview')
+    await expect(page.getByRole('button', { name: 'See my calendar' })).toBeVisible()
     await expect(title(page)).toHaveCount(0)
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    await expect(page).toHaveURL(/\/calendar\/preview$/)
   })
 
   test('GET /api/calendar/month validates before building', async ({ request }) => {
