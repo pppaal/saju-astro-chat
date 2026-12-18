@@ -33,12 +33,18 @@ import {
   collectLearningRows,
   criteriaCorrelationLines,
   planChoiceCount,
+  planOptionLines,
   runWeeklyLearning,
   spearman,
   validateTopicPlanChoice,
   type LearningRow,
 } from '@/lib/social/learn'
-import { TOPIC_PLAN_KEY, TOPIC_PLAN_TTL_SECONDS, COMPAT_THEMES } from '@/lib/social/topicPlan'
+import {
+  TOPIC_PLAN_KEY,
+  TOPIC_PLAN_TTL_SECONDS,
+  CALENDAR_ANGLES,
+  COMPAT_THEMES,
+} from '@/lib/social/topicPlan'
 import { cacheSet } from '@/lib/cache/redis-cache'
 import { getDrafts } from '@/lib/social/draftStore'
 import { callSocialClaudeJson } from '@/lib/social/llm'
@@ -221,7 +227,7 @@ describe('validateTopicPlanChoice — enum/인덱스, 선택마다 근거 ≥ 2'
             { id: 'c3x', evidence: [ev(rows, 'p1'), ev(rows, 'p5')] },
           ],
           calendarAngles: [
-            { id: 'k1', evidence: [{ postId: 'p1', metric: 'views', value: 1 }, ev(rows, 'p3')] },
+            { id: 'k2', evidence: [{ postId: 'p1', metric: 'views', value: 1 }, ev(rows, 'p3')] },
           ],
           astroThemes: [{ id: 'a9', evidence: [] }],
           note: 'free text ignored',
@@ -345,5 +351,70 @@ describe('runWeeklyLearning v2', () => {
     m.getSocialBoost.mockClear()
     await runWeeklyLearning(NOW)
     expect(m.getSocialBoost).not.toHaveBeenCalled()
+  })
+})
+
+describe('retired calendar angles (k1 sign · k4 spend/save) — learning rows intact, never planned', () => {
+  /** 지난 캘린더 글 4개: 은퇴 각도 k1·k4 와 살아 있는 k3·k7 — 소재 이름 끝 문구로 topic id 를 되찾는다. */
+  function calendarDrafts(): SocialPostDraft[] {
+    const angles = [1, 4, 3, 7, 1, 4, 3, 7]
+    return angles.map((k, i) => ({
+      ...drafts(1)[0],
+      id: `cal${i + 1}`,
+      category: 'calendar',
+      cardName: `Fire-Snake day: ${CALENDAR_ANGLES[k].en}`,
+      series: undefined,
+      seriesSlug: undefined,
+      angle: 'A',
+      format: 'classic',
+      variants: [variant('threads', `c${i + 1}`, 300 + 50 * i)],
+    })) as SocialPostDraft[]
+  }
+
+  it('past posts keep their k1/k4 topic ids (indices never shift), and the table still shows them', () => {
+    const rows = rowsOf(calendarDrafts())
+    expect(rows.map((r) => r.topic)).toEqual(['k1', 'k4', 'k3', 'k7', 'k1', 'k4', 'k3', 'k7'])
+    expect(CALENDAR_ANGLES).toHaveLength(12)
+    const user = buildLearnUserPrompt(rows)
+    expect(user).toContain('| k1 |')
+    expect(user).toContain('| k4 |')
+  })
+
+  it('the plan options list only active angles, with their original ids, and name k1/k4 as retired', () => {
+    const line = planOptionLines().find((l) => l.startsWith('calendarAngles'))!
+    expect(line).toContain('k0=a day for big decisions?')
+    expect(line).toContain('k3=a day to rest?')
+    expect(line).toContain('k11=plan the week ahead?')
+    expect(line).not.toContain('k1=')
+    expect(line).not.toContain('k4=')
+    expect(line).not.toContain('a day to sign?')
+    expect(line).not.toContain('spend or save today?')
+    expect(line).toContain('k1, k4 retired')
+    expect(LEARN_SYSTEM_PROMPT).not.toContain('"id":"k1"')
+    expect(LEARN_SYSTEM_PROMPT).not.toContain('"id":"k4"')
+  })
+
+  it('a plan choosing k1/k4 is dropped even with valid evidence; active angles pass', () => {
+    const rows = rowsOf(calendarDrafts())
+    const pick = (id: string, a: string, b: string) => ({
+      id,
+      evidence: [ev(rows, a), ev(rows, b)],
+    })
+    const plan = validateTopicPlanChoice(
+      {
+        plan: {
+          calendarAngles: [pick('k1', 'c1', 'c5'), pick('k4', 'c2', 'c6'), pick('k3', 'c3', 'c7')],
+        },
+      },
+      rows,
+      META
+    )
+    expect(plan?.calendarAngles).toEqual([3])
+    const onlyRetired = validateTopicPlanChoice(
+      { plan: { calendarAngles: [pick('k1', 'c1', 'c5'), pick('k4', 'c2', 'c6')] } },
+      rows,
+      META
+    )
+    expect(onlyRetired).toBeNull()
   })
 })

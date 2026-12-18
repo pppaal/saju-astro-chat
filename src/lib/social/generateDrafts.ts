@@ -62,6 +62,8 @@ import {
   ANGLE_B_FORMATS,
   ASTRO_THEMES,
   CALENDAR_ANGLES,
+  activeCalendarAngleIndex,
+  calendarAngleActive,
   COMPAT_THEMES,
   getTopicPlan,
   planFormat,
@@ -487,9 +489,11 @@ function calendarSubject(date: string, plan?: TopicPlan | null): Subject {
   const { jdn, stemIndex, branchIndex } = computeDayPillarIndices(y, m, d)
   const stem = STEMS[stemIndex]
   const ganzhiKo = `${STEM_HANGUL[stemIndex]}${BRANCH_HANGUL[branchIndex]}`
+  // 계획 각도(은퇴 각도는 계획에 남지 않는다 — sanitizeTopicPlan) → 없으면 은퇴하지 않은 각도 순환.
+  const planned = planPick(plan, plan?.calendarAngles ?? [], date)
   const angle =
     CALENDAR_ANGLES[
-      planPick(plan, plan?.calendarAngles ?? [], date) ?? jdn % CALENDAR_ANGLES.length
+      planned !== null && calendarAngleActive(planned) ? planned : activeCalendarAngleIndex(jdn)
     ]
   const holiday = holidayNameEn(date) !== null
   const timing =

@@ -77,12 +77,21 @@ export const COMPAT_THEMES: ReadonlyArray<{ ko: string; en: string }> = [
 ]
 
 // 캘린더 — 각도 = 오늘에게 던지는 질문(답은 엔진 타이밍).
-export const CALENDAR_ANGLES: ReadonlyArray<{ ko: string; en: string }> = [
+//
+// 은퇴(retired) — 돈·계약 각도("a day to sign?" k1 · "spend or save today?" k4)는 2026-12 오너 결정으로
+// 더 쓰지 않는다(돈·계약 결과처럼 읽힌다). 자리는 지운 게 아니라 그대로 둔다: 각도 id k<i> 는 배열
+// 인덱스라 지우면 뒤 각도들의 id 가 한 칸씩 밀려 저장된 주제 계획(social:topicplan 의 인덱스)과 지난 글의
+// 학습 표 topic 열(topicIdOf — 소재 이름 끝 문구로 다시 찾는다)이 다른 각도를 가리키게 된다. 그래서:
+//   · 문구는 남겨 지난 글이 계속 k1·k4 로 잡힌다(학습 표 그대로) — 새 글에는 나오지 않는다.
+//   · 매일 순환은 은퇴하지 않은 각도만 돈다(activeCalendarAngleIndex) — 같은 각도는 10일에 한 번.
+//   · 계획은 은퇴 각도를 고를 수 없다: 학습 선택지에서 빠지고(planOptionLines), 학습 출력·저장된 계획에서
+//     걸러진다(themeChoices · sanitizeTopicPlan — 배포 전에 저장된 계획의 k1·k4 도).
+export const CALENDAR_ANGLES: ReadonlyArray<{ ko: string; en: string; retired?: true }> = [
   { ko: '중요한 결정을 내리기 좋은가', en: 'a day for big decisions?' },
-  { ko: '계약·서명 타이밍', en: 'a day to sign?' },
+  { ko: '계약·서명 타이밍', en: 'a day to sign?', retired: true },
   { ko: '고백·솔직한 대화 타이밍', en: 'time for the honest talk?' },
   { ko: '쉬어가야 하는 신호', en: 'a day to rest?' },
-  { ko: '돈 쓰기 vs 아끼기', en: 'spend or save today?' },
+  { ko: '돈 쓰기 vs 아끼기', en: 'spend or save today?', retired: true },
   { ko: '새 일 시작하기', en: 'start something new?' },
   { ko: '관계 회복의 타이밍', en: 'a day to mend things?' },
   { ko: '이직·면접 같은 승부수', en: 'make the bold career move?' },
@@ -91,6 +100,29 @@ export const CALENDAR_ANGLES: ReadonlyArray<{ ko: string; en: string }> = [
   { ko: '만남과 약속 잡기', en: 'book the meeting or the date?' },
   { ko: '한 주 계획 세우기', en: 'plan the week ahead?' },
 ]
+
+/** 새 글에 쓸 수 있는 캘린더 각도인가 (범위 밖·은퇴면 false). */
+export function calendarAngleActive(i: number): boolean {
+  return Number.isInteger(i) && i >= 0 && i < CALENDAR_ANGLES.length && !CALENDAR_ANGLES[i].retired
+}
+
+/** 은퇴하지 않은 캘린더 각도의 인덱스(원래 id 순서) — 매일 순환표. */
+export const ACTIVE_CALENDAR_ANGLES: readonly number[] = CALENDAR_ANGLES.map((_, i) => i).filter(
+  calendarAngleActive
+)
+
+/**
+ * 그 날(JDN)의 기본 순환 캘린더 각도 인덱스 — 은퇴하지 않은 각도(10개)만 돈다. 그냥 JDN % 10 이면 천간
+ * 주기(10일)와 같아 각도가 늘 같은 일간(오행)에 묶인다(예: "a day to rest?" 는 늘 乙 날). 그래서 10일마다
+ * 한 칸씩 민다: (JDN + ⌊JDN/10⌋) % 10 — 각도·일간 짝이 100일에 걸쳐 모두 돌고, 같은 각도는 9~10일에 한
+ * 번이라 반복 방지 창(7일) 안에 다시 나오지 않는다.
+ */
+export function activeCalendarAngleIndex(jdn: number): number {
+  const n = ACTIVE_CALENDAR_ANGLES.length
+  const j = Math.floor(jdn)
+  const k = j + Math.floor(j / n)
+  return ACTIVE_CALENDAR_ANGLES[((k % n) + n) % n]
+}
 
 // 각도 B 포맷표 — JDN 홀짝으로 교대(같은 카테고리라도 매일 다른 뼈대).
 // (예전 send_to 자리는 for_the_friend — 보내기·태그 요청 없이 "그 친구" 유형만.)
@@ -127,7 +159,7 @@ export interface TopicPlan {
   formats: Partial<Record<SocialCategory, SocialFormat>>
   /** COMPAT_THEMES 인덱스 (≤ 3) */
   compatThemes: number[]
-  /** CALENDAR_ANGLES 인덱스 (≤ 2) */
+  /** CALENDAR_ANGLES 인덱스 (≤ 2, 은퇴 각도 없음) */
   calendarAngles: number[]
   /** ASTRO_THEMES 인덱스 (≤ 2) */
   astroThemes: number[]
@@ -181,7 +213,14 @@ export function sanitizeTopicPlan(raw: unknown): TopicPlan | null {
   const plan: TopicPlan = {
     formats,
     compatThemes: indexList(r.compatThemes, COMPAT_THEMES.length, PLAN_LIMITS.compatThemes),
-    calendarAngles: indexList(r.calendarAngles, CALENDAR_ANGLES.length, PLAN_LIMITS.calendarAngles),
+    // 은퇴 각도(k1·k4)는 버린다 — 배포 전에 저장된 계획(최대 8일)이 그 각도를 고르지 않게.
+    calendarAngles: indexList(
+      Array.isArray(r.calendarAngles)
+        ? r.calendarAngles.filter((x) => calendarAngleActive(Number(x)))
+        : r.calendarAngles,
+      CALENDAR_ANGLES.length,
+      PLAN_LIMITS.calendarAngles
+    ),
     astroThemes: indexList(r.astroThemes, ASTRO_THEMES.length, PLAN_LIMITS.astroThemes),
     effectiveFrom:
       typeof r.effectiveFrom === 'string' && DATE_RE.test(r.effectiveFrom) ? r.effectiveFrom : '',
@@ -235,6 +274,7 @@ export function planFormat(
 /**
  * 초안의 주제 id — 학습 표의 topic 열과 계획 근거 검증용. 점성 테마 `a<i>`, 궁합 테마 `c<i>`,
  * 캘린더 각도 `k<i>`. 다른 카테고리·알 수 없으면 null. (소재 이름·디테일 스냅샷으로만 판단.)
+ * 은퇴한 캘린더 각도도 그대로 k1·k4 — 지난 글의 학습 행이 바뀌지 않는다.
  */
 export function topicIdOf(draft: {
   category?: SocialCategory
