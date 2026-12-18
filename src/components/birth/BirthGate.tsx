@@ -13,6 +13,8 @@ import {
   clearBirthRouteFailure,
   sameBirthQuery,
 } from './birthRouteFailure'
+import type { FunnelEvent } from '@/lib/metrics/trackFunnel'
+import { currentViewKey, trackFunnelOnce } from '@/lib/metrics/funnelOnce'
 
 /** 자동 이동 대신 폼을 보여 주는 이유 — 폼 위에 한 줄로 알린다. */
 type GateNotice = 'failed' | 'link' | null
@@ -41,6 +43,7 @@ export default function BirthGate({
   title,
   subtitle,
   signedIn,
+  formViewEvent,
 }: {
   base: string
   locale: 'ko' | 'en'
@@ -48,6 +51,11 @@ export default function BirthGate({
   subtitle?: string
   /** 서버가 비로그인으로 판정했으면 false — 로그인 전용 목록 fetch(401)를 건너뛴다. */
   signedIn?: boolean
+  /**
+   * 폼이 실제로 보일 때 한 번 보내는 퍼널 이벤트(예: /calendar 의 'calendar.form_view'). 저장된 생일로
+   * 바로 넘어가는 경우(폼을 안 봄)는 세지 않는다. 이름만 보낸다 — 출생 정보 없음.
+   */
+  formViewEvent?: FunnelEvent
 }) {
   const router = useRouter()
   // 주소(쿼리)가 바뀌면 확인을 다시 한다. 저장본으로 router.replace 했는데 서버가 그 주소를 못 읽어
@@ -90,6 +98,11 @@ export default function BirthGate({
     // 마운트 때와 주소(쿼리)가 바뀔 때만 — go/router 는 안정적이므로 의존성 생략.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchKey])
+
+  // 폼이 보였을 때만(자동 이동 중엔 아님) — 같은 화면에서 다시 그려져도 한 번.
+  useEffect(() => {
+    if (phase === 'form' && formViewEvent) trackFunnelOnce(formViewEvent, currentViewKey())
+  }, [phase, formViewEvent])
 
   const noticeText =
     notice === 'failed'

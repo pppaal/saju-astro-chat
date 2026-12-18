@@ -28,6 +28,7 @@ import FortuneCalendar from '@/components/calendar/fortune/FortuneCalendar'
 import { loadPlainCalendar } from './plainMonthServer'
 import { deferToAfter } from './deferWrite'
 import { pageDayZoneInput } from './dayBasisRequest'
+import { isYearReportEnabled } from '@/lib/destiny/yearReport/config'
 
 // 서버 컴포넌트 — Swiss Ephemeris 비용 서버에서 한 번에 치름.
 // 세션/쿼리 기반이므로 force-dynamic 필수 (정적 캐시 금지).
@@ -61,7 +62,14 @@ export default async function DestinypalPage({ searchParams }: { searchParams: P
     if (plain.kind === 'rate-limited')
       return <BirthRequiredFallback reason="rate-limited" locale={plain.lang} />
     if (plain.kind === 'guest')
-      return <BirthGate base="/calendar" locale={plain.lang} signedIn={false} />
+      return (
+        <BirthGate
+          base="/calendar"
+          locale={plain.lang}
+          signedIn={false}
+          formViewEvent="calendar.form_view"
+        />
+      )
     return (
       <>
         {/* key = 하루를 세는 존 — 시계를 바꾸거나 기기 존을 맞춰 새로 그리면 처음부터 다시 그린다. */}
@@ -70,6 +78,8 @@ export default async function DestinypalPage({ searchParams }: { searchParams: P
           model={plain.model}
           counselorBirth={plain.counselorBirth}
           fetchParams={plain.fetchParams}
+          // 성장 계획 #2 — 무료 2027 미리보기로 가는 길(판매 플래그가 꺼지면 /2027 이 404 라 숨긴다).
+          yearHref={isYearReportEnabled() ? '/2027' : undefined}
         />
         <DailyFortunePushBanner locale={plain.lang} />
       </>
@@ -83,7 +93,14 @@ export default async function DestinypalPage({ searchParams }: { searchParams: P
   if (data.kind === 'rate-limited')
     return <BirthRequiredFallback reason="rate-limited" locale={data.lang} />
   if (data.kind === 'guest')
-    return <BirthGate base="/calendar" locale={data.lang} signedIn={false} />
+    return (
+      <BirthGate
+        base="/calendar"
+        locale={data.lang}
+        signedIn={false}
+        formViewEvent="calendar.form_view"
+      />
+    )
 
   const { topbar, user, lifetime, month, day, lang, counselorBirth } = data
 

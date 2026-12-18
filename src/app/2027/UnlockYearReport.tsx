@@ -22,6 +22,7 @@ import type { YearReportBirthBody } from '@/lib/destiny/yearReport/input'
 import { IconCheck, cx } from '@/components/yearReport/ui'
 import styles from '@/components/yearReport/yearCalendar.module.css'
 import { packCoverLine } from './packCover'
+import { trackFunnel } from '@/lib/metrics/trackFunnel'
 
 type Lang = 'ko' | 'en'
 type Phase =
@@ -248,7 +249,16 @@ export default function UnlockYearReport({
           </li>
         ))}
       </ul>
-      <button type="button" className={styles.payBtn} onClick={unlock} disabled={working}>
+      <button
+        type="button"
+        className={styles.payBtn}
+        onClick={() => {
+          // 퍼널(성장 계획 #3) — '열기'를 누름(로그인 전 클릭 포함). 이름만 — 구매 흐름은 그대로.
+          trackFunnel('year.unlock_click')
+          void unlock()
+        }}
+        disabled={working}
+      >
         {working
           ? L('달력을 만드는 중…', 'Making your calendar…')
           : L(`${price}크레딧으로 열기`, `Unlock for ${price} credits`)}

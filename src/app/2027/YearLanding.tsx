@@ -23,6 +23,7 @@ import {
 import { IconCheck, Topbar, pick } from '@/components/yearReport/ui'
 import styles from '@/components/yearReport/yearCalendar.module.css'
 import { yearLandingCopy } from './yearLandingCopy'
+import { trackFunnel } from '@/lib/metrics/trackFunnel'
 
 type Lang = 'ko' | 'en'
 
@@ -54,6 +55,11 @@ export default function YearLanding({
     const info = getStoredBirthInfo()
     if (info?.birthDate) setStored(info)
   }, [])
+
+  // 퍼널(성장 계획 #3) — 생일 폼이 열릴 때마다(이름만, 출생 정보 없음).
+  useEffect(() => {
+    if (formOpen) trackFunnel('year.form_view')
+  }, [formOpen])
 
   const openPreview = (info: StoredBirthInfo) => {
     setFormOpen(false)
