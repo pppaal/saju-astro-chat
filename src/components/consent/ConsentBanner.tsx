@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useSession } from 'next-auth/react'
 import { useConsent } from '@/contexts/ConsentContext'
+import { readStoredConsent } from '@/contexts/consentStorage'
 import { useI18n } from '@/i18n/I18nProvider'
 import { useBottomOverlay } from '@/hooks/useBottomOverlay'
 import styles from './consentBanner.module.css'
@@ -38,8 +39,11 @@ export function ConsentBanner() {
     }
   }, [authStatus])
 
+  // 배너는 선택이 저장돼 있지 않은 방문자에게만 뜬다. 재방문자의 저장된 선택은 ConsentProvider
+  // 가 transition 으로 복원하므로 페이지가 하이드레이션되는 동안 status 가 잠시 'pending' 으로
+  // 남는다 — 그 사이에도 배너가 한 프레임도 뜨지 않게 저장값을 직접 확인한다(같은 키 · 같은 값).
   useEffect(() => {
-    setVisible(status === 'pending' && legalNeedsConsent === false)
+    setVisible(status === 'pending' && legalNeedsConsent === false && readStoredConsent() === null)
   }, [status, legalNeedsConsent])
 
   // 배너가 떠 있는 동안 그 높이를 <html> 에 알린다(useBottomOverlay) — 홈은 하단
