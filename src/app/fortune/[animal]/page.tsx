@@ -8,7 +8,10 @@
 //
 // '오늘'은 보는 사람의 달력일(dp_tz 쿠키 → IP 존 → 뉴욕, 사이트 점검 FX-08). 본문은 두 문장에서
 // 엔진 사실을 쉬운 말로 푼 몇 줄로 늘렸다 — 오늘의 동물 · 왜 이런 판정인지 · 오행 · 이번 주 흐름 ·
-// 오늘 잘 맞는 띠(FX-09, zodiacDayDetail.ts). 용어(yukhap · 乙丑)는 풀어 쓰거나 괄호 주석으로만.
+// 오늘 잘 맞는 띠(FX-09, zodiacDayDetail.ts). 용어(yukhap 등)는 풀어 쓴다.
+// 일진 한자(乙丑): 예전엔 EN 에도 날짜 줄 끝에 괄호 주석으로 두었으나(FX-09), 오너가 EN 에선 숨기기로
+// 바꿨다 — EN 방문자는 /fortune · /fortune/<띠> 어디서도 한글 · 한자를 보지 않는다(보이는 글 · title ·
+// aria 모두). KO 는 그대로 '(乙丑)' + title '오늘의 일진(한자)'.
 
 import type { Metadata } from 'next'
 import Link from 'next/link'
@@ -144,10 +147,14 @@ export default async function ZodiacFortunePage({ params }: Props) {
         </h1>
         <p style={{ fontSize: 14, color: '#8a8474', margin: '0 0 4px' }}>
           {f.dateLabel[locale]} ·{' '}
-          {isKo ? `오늘은 ${detail.dayName.ko}의 날` : `Today is a ${detail.dayName.en} day`}{' '}
-          <span title={isKo ? '오늘의 일진(한자)' : 'Today’s day sign in Chinese characters'}>
-            ({f.dayGanzhi.hanja})
-          </span>
+          {isKo ? `오늘은 ${detail.dayName.ko}의 날` : `Today is a ${detail.dayName.en} day`}
+          {/* 일진 한자는 KO 에서만(머리 주석). */}
+          {isKo && (
+            <>
+              {' '}
+              <span title="오늘의 일진(한자)">({f.dayGanzhi.hanja})</span>
+            </>
+          )}
         </p>
         <p style={{ fontSize: 12.5, color: '#8a8474', margin: '0 0 22px' }}>
           {/* 도시 이름은 마운트 뒤 기기 존으로(날짜가 같을 때) — FortuneZoneCity. */}

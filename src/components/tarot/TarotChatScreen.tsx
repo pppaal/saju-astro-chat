@@ -19,6 +19,7 @@ import { tarotThemes, tarotCreditCostFor } from '@/lib/tarot/tarot-spreads-data'
 import type { Spread } from '@/lib/tarot/tarot.types'
 import { AppShell } from '@/components/ui/AppShell'
 import { ChatInputArea } from '@/components/destiny-map/chat-panels'
+import styles from './TarotChatScreen.module.css'
 
 // 카테고리(테마) 안의 모든 spread 를 flat 하게 펼침 — chip 1개로 선택
 const ALL_SPREADS: Array<{ spread: Spread; categoryKo: string; categoryId: string }> = []
@@ -200,15 +201,23 @@ export default function TarotChatScreen() {
 
   return (
     <>
-      <AppShell accentLayer={<TarotGoldHalo />}>
-        <div className="flex-1 flex flex-col items-center justify-center min-h-0">
+      {/* 본문 위 여백(AppShell 기본 pt-14 / md:pt-20)은 히어로 안의 .heroTop 으로 옮겼다 — 키가 낮은
+          화면에서 그 여백부터 줄어들도록(TarotChatScreen.module.css). 나머지는 AppShell 기본값 그대로. */}
+      <AppShell
+        accentLayer={<TarotGoldHalo />}
+        bodyClassName="relative z-10 flex-1 flex flex-col w-full mx-auto px-5 pt-0 pb-0 min-h-0 box-border"
+      >
+        {/* 히어로는 남는 높이에 맞춰 접힌다(아이콘 → 간격 → 덱 그림 크기 → 덱 그림 → 안내 문장 순) —
+            칩 줄 · 입력창을 덮지 않는다. */}
+        <div className={styles.hero} data-tarot-hero>
+          <div className={styles.heroTop} aria-hidden />
           <motion.div
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-            className="text-center space-y-3 w-full max-w-xl"
+            className={styles.heroInner}
           >
-            <div className="flex justify-center mb-2">
+            <div className={styles.icon}>
               <div className="p-3 bg-[rgba(212,181,114,0.1)] rounded-full border border-[rgba(212,181,114,0.2)] shadow-[0_0_30px_rgba(212,181,114,0.2)]">
                 <MoonStar className="w-9 h-9 text-[#d4b572]" />
               </div>
@@ -216,7 +225,7 @@ export default function TarotChatScreen() {
             <h1 className="text-2xl md:text-3xl font-semibold tracking-tight text-slate-100">
               {isKo ? '타로 마스터가 기다리고 있습니다' : 'The Tarot Master Awaits'}
             </h1>
-            <p className="text-sm text-slate-400">
+            <p className={`${styles.sub} text-sm text-slate-400`}>
               {isKo
                 ? '아래에서 덱과 스프레드를 골라 질문을 입력하세요'
                 : 'Pick a deck and spread below, then type your question'}
@@ -234,11 +243,11 @@ export default function TarotChatScreen() {
               </button>
             </div>
 
-            <div className="pt-2 flex flex-col items-center gap-2">
-              {/* z-0: 카드 인라인 zIndex(8~10)를 이 컨테이너 stacking context 안에
-                  가둬, 위로 열리는 덱·스프레드 메뉴(입력창 z-index:6 안)가 카드에
-                  가려지지 않게 한다. */}
-              <div className="relative z-0 h-24 md:h-28 w-full max-w-xs mx-auto" aria-hidden>
+            <div className={styles.deckArea}>
+              {/* .deck 은 z-index 0 — 카드 인라인 zIndex(8~10)를 이 안에 가둬, 위로 열리는
+                  덱·스프레드 메뉴(입력창 z-index:6 안)가 카드에 가려지지 않게 한다. 높이는
+                  히어로 칸에 맞춰 줄고, 아주 낮은 칸에선 숨는다(TarotChatScreen.module.css). */}
+              <div className={styles.deck} data-tarot-deck aria-hidden>
                 {Array.from({ length: Math.min(selectedSpread.spread.cardCount, 5) }).map(
                   (_, i, arr) => {
                     const n = arr.length
@@ -249,7 +258,7 @@ export default function TarotChatScreen() {
                     return (
                       <div
                         key={i}
-                        className="absolute left-1/2 top-2 w-14 h-20 md:w-16 md:h-24 rounded-lg overflow-hidden ring-1 ring-white/15 shadow-xl shadow-black/40"
+                        className={`${styles.card} rounded-lg overflow-hidden ring-1 ring-white/15 shadow-xl shadow-black/40`}
                         style={{
                           transform: `translateX(calc(-50% + ${tx}px)) translateY(${ty}px) rotate(${rot}deg)`,
                           zIndex: 10 - Math.abs(i - mid),
@@ -276,118 +285,128 @@ export default function TarotChatScreen() {
           </motion.div>
         </div>
 
-        {/* 유도 질문 칩 — 입력창 바로 위. 한 줄 가로 스크롤이라 카드 일러스트와
-            겹치지 않고, 클릭 = 그 질문으로 바로 리딩 시작(startReading). */}
-        <div className="w-full max-w-xl mx-auto px-3 mb-2">
-          <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {SEED_QUESTIONS.map((seed) => (
-              <button
-                key={seed.en}
-                type="button"
-                disabled={isChecking}
-                onClick={() => void startReading(isKo ? seed.ko : seed.en)}
-                className="shrink-0 whitespace-nowrap text-xs px-3.5 py-2 rounded-full text-[#e8cc8a] bg-[rgba(212,181,114,0.1)] border border-[rgba(212,181,114,0.28)] hover:bg-[rgba(212,181,114,0.2)] active:scale-95 transition disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isKo ? seed.ko : seed.en}
-              </button>
-            ))}
+        {/* 칩 줄 + 입력창 묶음 — 입력창(sticky bottom:0)이 화면 바닥에 붙으려고 올라서도 이 묶음
+            위끝(칩 줄 위)보다 위로는 못 간다. 가로로 눕힌 폰처럼 낮은 화면에서 배너가 떠 있어도
+            히어로(제목 · 오늘의 타로)를 덮지 않는다(TarotChatScreen.module.css .dock). */}
+        <div className={styles.dock} data-tarot-dock>
+          {/* 유도 질문 칩 — 입력창 바로 위. 한 줄 가로 스크롤(오른쪽 끝이 흐려 옆에 더 있다는 걸
+            보인다), 클릭 = 그 질문으로 바로 리딩 시작(startReading). */}
+          <div className="w-full max-w-xl mx-auto px-3 mb-2">
+            <div
+              className={`${styles.chipScroller} flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
+              data-tarot-chips
+            >
+              {SEED_QUESTIONS.map((seed) => (
+                <button
+                  key={seed.en}
+                  type="button"
+                  disabled={isChecking}
+                  onClick={() => void startReading(isKo ? seed.ko : seed.en)}
+                  className="shrink-0 whitespace-nowrap text-xs px-3.5 py-2 rounded-full text-[#e8cc8a] bg-[rgba(212,181,114,0.1)] border border-[rgba(212,181,114,0.28)] hover:bg-[rgba(212,181,114,0.2)] active:scale-95 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isKo ? seed.ko : seed.en}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
 
-        {/* 공용 ChatInputArea — 메인/운명/궁합과 동일한 컴포넌트. 덱·스프레드
+          {/* 공용 ChatInputArea — 메인/운명/궁합과 동일한 컴포넌트. 덱·스프레드
             칩은 topSlot 으로 입력박스 안쪽 상단에 끼움. ⋮ 도구 메뉴는 핸들러
             미지정 → 자동 숨김. */}
-        <ChatInputArea
-          input={question}
-          loading={isChecking}
-          cvName=""
-          parsingPdf={false}
-          usedFallback={false}
-          labels={{
-            placeholder: isKo ? '어떤 고민이 있으신가요?' : 'What is on your mind?',
-            send: isKo ? '리딩 시작' : 'Start reading',
-            uploadCv: '',
-            parsingPdf: '',
-          }}
-          lang={isKo ? 'ko' : 'en'}
-          onInputChange={setQuestion}
-          onKeyDown={handleKeyDown}
-          onSend={handleSend}
-          theme="dark"
-          topSlot={
-            <div className="relative" ref={optionsRef}>
-              <button
-                type="button"
-                onClick={() => setOptionsOpen((o) => !o)}
-                aria-haspopup="menu"
-                aria-expanded={optionsOpen}
-                className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-800/60 hover:bg-slate-700/70 border border-slate-700 rounded-full text-[11px] text-slate-300 transition-colors whitespace-nowrap"
-              >
-                <Layers className="w-3 h-3" style={{ color: deckInfo.accent }} />
-                <span>{isKo ? '덱·스프레드 선택' : 'Deck & Spread'}</span>
-                <ChevronDown
-                  className={`w-3 h-3 opacity-50 transition-transform ${optionsOpen ? 'rotate-180' : ''}`}
-                />
-              </button>
+          <ChatInputArea
+            input={question}
+            loading={isChecking}
+            cvName=""
+            parsingPdf={false}
+            usedFallback={false}
+            labels={{
+              placeholder: isKo ? '어떤 고민이 있으신가요?' : 'What is on your mind?',
+              send: isKo ? '리딩 시작' : 'Start reading',
+              uploadCv: '',
+              parsingPdf: '',
+            }}
+            lang={isKo ? 'ko' : 'en'}
+            onInputChange={setQuestion}
+            onKeyDown={handleKeyDown}
+            onSend={handleSend}
+            theme="dark"
+            topSlot={
+              <div className="relative" ref={optionsRef}>
+                <button
+                  type="button"
+                  onClick={() => setOptionsOpen((o) => !o)}
+                  aria-haspopup="menu"
+                  aria-expanded={optionsOpen}
+                  className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-800/60 hover:bg-slate-700/70 border border-slate-700 rounded-full text-[11px] text-slate-300 transition-colors whitespace-nowrap"
+                >
+                  <Layers className="w-3 h-3" style={{ color: deckInfo.accent }} />
+                  <span>{isKo ? '덱·스프레드 선택' : 'Deck & Spread'}</span>
+                  <ChevronDown
+                    className={`w-3 h-3 opacity-50 transition-transform ${optionsOpen ? 'rotate-180' : ''}`}
+                  />
+                </button>
 
-              <AnimatePresence>
-                {optionsOpen && (
-                  <motion.div
-                    role="menu"
-                    initial={{ opacity: 0, scale: 0.96, y: 6 }}
-                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.96, y: 6 }}
-                    transition={{ duration: 0.15, ease: 'easeOut' }}
-                    style={{ transformOrigin: 'bottom left' }}
-                    className="absolute bottom-full left-0 mb-2 w-64 rounded-xl border border-slate-700 bg-slate-900 p-1.5 shadow-xl shadow-black/50 z-30"
-                  >
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setOptionsOpen(false)
-                        setIsDeckModalOpen(true)
-                      }}
-                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-slate-800 transition-colors text-left"
+                <AnimatePresence>
+                  {optionsOpen && (
+                    <motion.div
+                      role="menu"
+                      initial={{ opacity: 0, scale: 0.96, y: 6 }}
+                      animate={{ opacity: 1, scale: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.96, y: 6 }}
+                      transition={{ duration: 0.15, ease: 'easeOut' }}
+                      style={{ transformOrigin: 'bottom left' }}
+                      // 위로 열린다. 키가 낮은 화면(가로로 눕힌 폰)에선 위에 메뉴 높이만큼 칸이 없어
+                      // 버튼 오른쪽으로, 버튼 아래끝에 맞춰 연다(.optionsMenu).
+                      className={`${styles.optionsMenu} absolute bottom-full left-0 mb-2 w-64 rounded-xl border border-slate-700 bg-slate-900 p-1.5 shadow-xl shadow-black/50 z-30`}
                     >
-                      <Layers className="w-4 h-4 shrink-0" style={{ color: deckInfo.accent }} />
-                      <span className="flex-1 min-w-0">
-                        <span className="block text-sm text-slate-100">
-                          {isKo ? '덱 선택' : 'Deck'}
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setOptionsOpen(false)
+                          setIsDeckModalOpen(true)
+                        }}
+                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-slate-800 transition-colors text-left"
+                      >
+                        <Layers className="w-4 h-4 shrink-0" style={{ color: deckInfo.accent }} />
+                        <span className="flex-1 min-w-0">
+                          <span className="block text-sm text-slate-100">
+                            {isKo ? '덱 선택' : 'Deck'}
+                          </span>
+                          <span className="block text-xs text-slate-400 truncate">
+                            {isKo ? deckInfo.nameKo : deckInfo.name}
+                          </span>
                         </span>
-                        <span className="block text-xs text-slate-400 truncate">
-                          {isKo ? deckInfo.nameKo : deckInfo.name}
-                        </span>
-                      </span>
-                      <ChevronRight className="w-3.5 h-3.5 opacity-50 shrink-0" />
-                    </button>
+                        <ChevronRight className="w-3.5 h-3.5 opacity-50 shrink-0" />
+                      </button>
 
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setOptionsOpen(false)
-                        setIsSpreadModalOpen(true)
-                      }}
-                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-slate-800 transition-colors text-left"
-                    >
-                      <Sparkles className="w-4 h-4 shrink-0 text-amber-400" />
-                      <span className="flex-1 min-w-0">
-                        <span className="block text-sm text-slate-100">
-                          {isKo ? '스프레드 선택' : 'Spread'}
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setOptionsOpen(false)
+                          setIsSpreadModalOpen(true)
+                        }}
+                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-slate-800 transition-colors text-left"
+                      >
+                        <Sparkles className="w-4 h-4 shrink-0 text-amber-400" />
+                        <span className="flex-1 min-w-0">
+                          <span className="block text-sm text-slate-100">
+                            {isKo ? '스프레드 선택' : 'Spread'}
+                          </span>
+                          <span className="block text-xs text-slate-400 truncate">
+                            {spreadTitle} ({selectedSpread.spread.cardCount})
+                          </span>
                         </span>
-                        <span className="block text-xs text-slate-400 truncate">
-                          {spreadTitle} ({selectedSpread.spread.cardCount})
-                        </span>
-                      </span>
-                      <ChevronRight className="w-3.5 h-3.5 opacity-50 shrink-0" />
-                    </button>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-          }
-        />
+                        <ChevronRight className="w-3.5 h-3.5 opacity-50 shrink-0" />
+                      </button>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            }
+          />
+        </div>
       </AppShell>
 
       {/* 덱 선택 모달 — AppShell 형제로 렌더(fixed inset-0 자체 포지셔닝) */}

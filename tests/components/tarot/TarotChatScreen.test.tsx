@@ -38,11 +38,13 @@ vi.mock('@/lib/chat/pendingChat', () => ({
   clearPendingChat: (...a: unknown[]) => clearPendingChat(...a),
 }))
 
-// AppShell — render accentLayer + children plainly.
+// AppShell — render children plainly; keep the props so layout wiring can be checked.
+const appShellProps = vi.hoisted(() => ({ current: null as Record<string, unknown> | null }))
 vi.mock('@/components/ui/AppShell', () => ({
-  AppShell: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="app-shell">{children}</div>
-  ),
+  AppShell: (props: { children: React.ReactNode } & Record<string, unknown>) => {
+    appShellProps.current = props
+    return <div data-testid="app-shell">{props.children}</div>
+  },
 }))
 
 // next/image → plain img.
@@ -156,6 +158,62 @@ describe('TarotChatScreen', () => {
       ;(window as unknown as { requestIdleCallback?: unknown }).requestIdleCallback = ric
       vi.useRealTimers()
     }
+  })
+
+  // 짧은 데스크톱(1366×657 · 배너)에서 덱 그림이 칩 줄을 덮었다 — 히어로는 남는 높이에 맞춰 접히는
+  // 칸(TarotChatScreen.module.css)이고, 칩 줄 · 입력창은 그 칸 밖(뒤)에 있어 덮일 수 없다.
+  it('keeps the question chips and composer outside the folding hero', () => {
+    i18nState.locale = 'en'
+    render(<TarotChatScreen />)
+    const hero = document.querySelector('[data-tarot-hero]')
+    const chips = document.querySelector('[data-tarot-chips]')
+    const deck = document.querySelector('[data-tarot-deck]')
+    const composer = screen.getByTestId('chat-input-area')
+    expect(hero).not.toBeNull()
+    expect(chips).not.toBeNull()
+    expect(deck).not.toBeNull()
+    expect(hero!.contains(screen.getByRole('heading', { level: 1 }))).toBe(true)
+    expect(hero!.contains(deck)).toBe(true)
+    expect(hero!.contains(chips)).toBe(false)
+    expect(hero!.contains(composer)).toBe(false)
+    // 위에서 아래로: 히어로 → 칩 줄 → 입력창.
+    expect(hero!.compareDocumentPosition(chips!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(chips!.compareDocumentPosition(composer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(chips!.querySelectorAll('button')).toHaveLength(8)
+    // 덱 그림은 장식 — 접혀 숨어도 읽기 도구에서 잃는 게 없다.
+    expect(deck!.getAttribute('aria-hidden')).toBe('true')
+    // 본문 위 여백은 히어로 안으로 옮겨(먼저 줄어들도록) 본문 자체는 pt-0.
+    expect(String(appShellProps.current?.bodyClassName)).toMatch(/(^|\s)pt-0(\s|$)/)
+  })
+
+  // 가로로 눕힌 폰(Pixel 7 가로 863×360 · 배너): 입력창(sticky bottom:0)이 화면 바닥에 붙으려 헤더
+  // 바로 밑까지 올라서 제목 · 오늘의 타로를 덮었다. 칩 줄과 입력창을 한 묶음(.dock)에 넣어 입력창이
+  // 그 묶음 위끝(칩 줄 위)보다 위로 못 가게 한다 — 히어로는 묶음 밖, 묶음보다 앞.
+  it('docks the chips and the composer together, after (never over) the hero', () => {
+    i18nState.locale = 'en'
+    render(<TarotChatScreen />)
+    const hero = document.querySelector('[data-tarot-hero]')
+    const dock = document.querySelector('[data-tarot-dock]')
+    const chips = document.querySelector('[data-tarot-chips]')
+    const composer = screen.getByTestId('chat-input-area')
+    expect(dock).not.toBeNull()
+    expect(dock!.contains(chips)).toBe(true)
+    expect(dock!.contains(composer)).toBe(true)
+    expect(dock!.contains(hero)).toBe(false)
+    expect(hero!.contains(dock)).toBe(false)
+    expect(hero!.compareDocumentPosition(dock!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // 묶음은 본문 안 히어로의 형제 — 같은 세로 줄(flex column)에서 히어로 바로 다음.
+    expect(dock!.parentElement).toBe(hero!.parentElement)
+  })
+
+  it('opens the Deck & Spread menu with the short-screen placement class', async () => {
+    i18nState.locale = 'en'
+    render(<TarotChatScreen />)
+    fireEvent.click(screen.getByRole('button', { name: /Deck & Spread/ }))
+    const menu = await screen.findByRole('menu')
+    // 위로 여는 기본 배치(Tailwind) + 아주 낮은 화면에서 옆으로 여는 모듈 클래스.
+    expect(menu.className).toMatch(/(^|\s)bottom-full(\s|$)/)
+    expect(menu.className).toMatch(/optionsMenu/)
   })
 
   it('navigates to /tarot/daily when the daily-tarot chip is clicked', () => {

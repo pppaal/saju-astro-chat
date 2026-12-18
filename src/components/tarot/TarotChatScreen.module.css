@@ -1,0 +1,209 @@
+/* 타로 메인 히어로(달 아이콘 · 제목 · 안내 · 오늘의 타로 · 덱 그림)는 남는 높이에 맞춰 접힌다.
+
+   히어로 아래 추천 질문 칩 줄과 입력창은 화면 바닥에 붙어 있고, 첫 방문 쿠키 배너가 떠 있으면
+   입력창이 배너 높이만큼 올라선다(ChatInputArea.module.css · --bottom-overlay-h, 데스크톱 약
+   147px). 히어로는 그 남은 칸 안에서 가운데 정렬이라, 키가 낮은 노트북(1366×657 = 1366×768
+   의 크롬 창, 1280×640)에서는 칸보다 내용이 길어 덱 그림이 칩 줄을 덮었다 — 칩을 누르면 덱이
+   눌렸다. 이제 히어로 칸 자신을 높이 컨테이너(container-type: size)로 두고, 칸이 모자랄수록
+   덜 중요한 것부터 양보한다:
+     1) 헤더 아래 여백(예전 본문 pt-14 / md:pt-20)이 0.5rem 까지 먼저 줄어든다.
+     2) 칸이 370px 아래면 장식용 달 아이콘을 숨기고 사이 간격을 줄인다.
+     3) 그래도 모자라면 덱 그림이 112px(폰 96px)에서 칸에 맞게 작아진다(카드도 비율대로).
+     4) 212px 아래면 덱 그림을 숨기고(덱 · 스프레드 한 줄 설명은 남김), 166px 아래면 안내 문장도
+        숨긴다. 그보다 낮으면 히어로 안쪽만 스크롤된다 — 어떤 경우에도 칩 줄을 덮지 않는다.
+     5) 132px 아래면 제목과 오늘의 타로 버튼을 한 줄에 나란히 놓는다(덱 · 스프레드 한 줄 설명도 숨김).
+   칸이 넉넉하면(1440×900 · 배너에 답한 뒤 대부분의 화면) 모양은 예전과 같고, 칩 줄 위 틈(0.5rem)
+   만큼 4px 위에 선다.
+
+   가로로 눕힌 폰(높이 320-380)처럼 아주 낮은 화면에선 배너가 떠 있으면 입력창(배너 위 · 약 270px)만
+   으로 화면이 거의 찬다. 그땐 히어로를 0 까지 접지 않는다 — 높이 440px 이하 화면에선 히어로가 제목 +
+   오늘의 타로 한 줄(3.25rem)을 바닥으로 지키고, 칩 줄 + 입력창 묶음(.dock)은 그 아래에서 시작한다.
+   입력창은 sticky 라 화면 바닥에 붙으려 올라서지만 묶음 위끝(칩 줄 위)에서 멈춰 히어로를 덮지 않는다.
+   그래서 첫 화면엔 제목 · 오늘의 타로 · 입력창이 보이고(입력창 아래 여백만 배너 뒤), 칩 줄은 화면을
+   내리면 입력창 위로 나온다(실사이트와 같은 순서). 덱 · 스프레드 메뉴도 그 높이에선 위에 칸이 없어
+   버튼 오른쪽으로 연다(.optionsMenu). */
+
+.hero {
+  flex: 1 1 0%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* 칩 줄과 붙지 않게 아래 숨 쉴 틈. */
+  padding-bottom: 0.5rem;
+  container-type: size;
+  container-name: tarot-hero;
+}
+
+/* 헤더 아래 여백 — 칸이 모자라면 무엇보다 먼저(flex-shrink 1000) 0.5rem 까지 줄어든다. */
+.heroTop {
+  flex: 0 1000 3.5rem;
+  min-height: 0.5rem;
+}
+
+/* 남는 칸에서 위아래 가운데(auto 여백) — 내용이 칸보다 길면 여백은 0 이 되고 위에서부터 놓인다. */
+.heroInner {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin-block: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 100%;
+  max-width: 36rem;
+  text-align: center;
+}
+
+.heroInner > * {
+  flex-shrink: 0;
+}
+
+.icon {
+  display: flex;
+  justify-content: center;
+}
+
+/* 덱 그림 + 한 줄 설명. 히어로에서 줄어들 수 있는 건 덱 그림뿐이다. */
+.heroInner > .deckArea {
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding-top: 0.5rem;
+}
+
+.deckArea > * {
+  flex-shrink: 0;
+}
+
+/* z-index 0: 카드 인라인 zIndex(8~10)를 이 안에 가둬, 위로 열리는 덱 · 스프레드 메뉴(입력창
+   z-index 6 안)가 카드에 가려지지 않게 한다. */
+.deckArea > .deck {
+  position: relative;
+  z-index: 0;
+  width: 100%;
+  max-width: 20rem;
+  flex: 0 1 6rem;
+  min-height: 0;
+}
+
+/* 카드 높이 = 덱 칸 - 1rem(위 0.5rem + 부채꼴 아래로 처지는 몫), 폭은 비율로. 덱 칸이 줄면 같이 준다. */
+.card {
+  position: absolute;
+  left: 50%;
+  top: 0.5rem;
+  height: calc(100% - 1rem);
+  aspect-ratio: 7 / 10;
+}
+
+@media (min-width: 768px) {
+  .heroTop {
+    flex-basis: 5rem;
+  }
+
+  .deckArea > .deck {
+    flex-basis: 7rem;
+  }
+
+  .card {
+    aspect-ratio: 2 / 3;
+  }
+}
+
+@container tarot-hero (max-height: 370px) {
+  .heroInner {
+    gap: 0.5rem;
+  }
+
+  .heroInner > .icon {
+    display: none;
+  }
+
+  .heroInner > .deckArea {
+    gap: 0.375rem;
+    padding-top: 0.25rem;
+  }
+}
+
+@container tarot-hero (max-height: 212px) {
+  .deckArea > .deck {
+    display: none;
+  }
+
+  /* 마지막 안전망 — 이보다 낮은 칸(가로로 눕힌 폰 등)에선 히어로 안쪽만 스크롤된다. */
+  .heroInner {
+    overflow-y: auto;
+  }
+}
+
+@container tarot-hero (max-height: 166px) {
+  .heroInner > .sub {
+    display: none;
+  }
+}
+
+/* 세로로 쌓으면(제목 · 오늘의 타로 · 한 줄 설명 약 113-117px + 위아래 틈) 넘치는 칸 — 제목과 오늘의
+   타로 버튼을 한 줄에 나란히(좁으면 두 줄로 감김 → 그땐 위 단계의 히어로 안 스크롤). 제목 글씨를
+   한 단계 줄여 가장 좁은 가로 폰(568px 너비)에서도 한 줄에 든다. */
+@container tarot-hero (max-height: 132px) {
+  .heroTop {
+    min-height: 0.25rem;
+  }
+
+  .heroInner {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    column-gap: 1rem;
+    row-gap: 0.25rem;
+  }
+
+  .heroInner > h1 {
+    font-size: 1.25rem;
+    line-height: 1.75rem;
+  }
+
+  .heroInner > .deckArea {
+    display: none;
+  }
+}
+
+/* 칩 줄 + 입력창 묶음. 입력창(ChatInputArea .inputArea — sticky bottom:0)의 붙는 범위가 이 묶음이라,
+   내용이 화면보다 길어져도 입력창은 칩 줄 위끝보다 위로 올라서지 못한다(히어로를 덮지 않음). 내용이
+   화면에 들어가는 보통 화면에선 예전과 똑같이 놓인다. */
+.dock {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+/* 아주 낮은 화면(가로로 눕힌 폰 · 높이 440px 이하 창) — 히어로가 제목 + 오늘의 타로 한 줄을 바닥으로
+   지킨다. 3.25rem = 위 틈 0.25rem + 한 줄(터치 버튼 44px) + 아래 틈 0.25rem. 그만큼 입력창이 내려가도
+   질문 칸은 배너 위에 남는다(Pixel 7 가로 863×360: 질문 칸 아래끝 191 < 배너 221). */
+@media (max-height: 440px) {
+  .hero {
+    min-height: 3.25rem;
+    padding-bottom: 0.25rem;
+  }
+
+  /* 덱 · 스프레드 메뉴(두 줄 약 118-126px)는 위로 열면 화면 위로 잘린다 — 버튼 오른쪽에, 버튼 아래끝에
+     맞춰 연다. 선택자를 두 번 써 Tailwind bottom-full · left-0 · mb-2 보다 앞선다. */
+  .optionsMenu.optionsMenu {
+    top: auto;
+    bottom: 0;
+    left: 100%;
+    margin-bottom: 0;
+    margin-left: 0.5rem;
+  }
+}
+
+/* 추천 질문 칩 줄 — 가로 스크롤. 오른쪽 끝을 흐리게 해 옆으로 더 있다는 걸 보이고, 끝 여백으로
+   마지막 칩도 흐린 자리 밖까지 밀어 볼 수 있게 한다. */
+.chipScroller {
+  padding-right: 2.5rem;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+}

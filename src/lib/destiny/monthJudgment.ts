@@ -14,7 +14,7 @@
  *    이유가 첫 이유와 같은 영역만 말하면 빼요(같은 말 되풀이 X).
  *  - 공망(운 지지가 본명 일주 공망)은 '새로 시작하기엔 약함' 꼬리만 붙인다.
  * 영역 말: EN 은 캘린더 근거 카드와 같은 AREA_WORD(일간 = your own pace, 일지 = love and people, 월 =
- * work, 년 = home and family, 시 = ideas and making). KO 는 상담 답에 그대로 옮겨도 자연스러운 말
+ * work, 년 = home and family, 시 = ideas and creative work). KO 는 상담 답에 그대로 옮겨도 자연스러운 말
  * (나 자신 · 연애와 인간관계 · 일 · 집과 가족 · 계획과 창작) — 3차 블라인드(chat10 r3)에서 '사랑과
  * 사람 쪽'·'나와 집이 팽팽' 같은 캘린더 라벨이 한국어 답에 그대로 새어 어색했다.
  */

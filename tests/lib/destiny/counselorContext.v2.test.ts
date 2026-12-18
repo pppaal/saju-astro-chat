@@ -221,7 +221,7 @@ describe('third blind round: the engine writes the ends and the decade verdict',
     )
     // 4차(r5): the year's reasons ride on it ('steady year' was dropped for 'yes, this year')
     expect(daily).toMatch(
-      /^year by year: 2027 mixed 2027-02-04~2028-02-03 \(a jolt in ideas and making; warmth in home and family\)$/m
+      /^year by year: 2027 mixed 2027-02-04~2028-02-03 \(a jolt in ideas and creative work; warmth in home and family\)$/m
     )
     expect(daily).toMatch(/^month by month: pressing 2026-12-07~2027-05-05 \(now\) · /m)
     expect(daily).toMatch(

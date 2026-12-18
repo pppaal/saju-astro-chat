@@ -101,13 +101,13 @@ describe('S25 / S26 / S27 — dated period lines on one timeline', () => {
       'daeun now 丁丑 from around 2023-07-09 · next 丙子 from around 2033-07-09'
     )
     expect(daily).toContain(
-      'Annual 2026 丙午 (Seven Killings/Direct Officer = Officer-Killings Mix) from 2026-02-04 [mixed: pressure in home and family; warmth in work, and in ideas and making] · next 2027 丁未 (Direct Officer/Direct Resource) from 2027-02-04 · 丁未 to natal: [mixed: a jolt in ideas and making; warmth in home and family] 未午 union year · 丁癸 clash hour'
+      'Annual 2026 丙午 (Seven Killings/Direct Officer = Officer-Killings Mix) from 2026-02-04 [mixed: pressure in home and family; warmth in work, and in ideas and creative work] · next 2027 丁未 (Direct Officer/Direct Resource) from 2027-02-04 · 丁未 to natal: [mixed: a jolt in ideas and creative work; warmth in home and family] 未午 union year · 丁癸 clash hour'
     )
     expect(daily).toContain(
       'saju year turns at Ipchun 2027-02-04 (not Lunar New Year, which is 2027-02-07 on the Korean calendar)'
     )
     expect(daily).toContain(
-      'Monthly 庚子 (Companion/Hurting Officer) from 2026-12-07 (began today) [pressing: quiet friction in ideas and making; a jolt in home and family] · next 辛丑 from 2027-01-05'
+      'Monthly 庚子 (Companion/Hurting Officer) from 2026-12-07 (began today) [pressing: quiet friction in ideas and creative work; a jolt in home and family] · next 辛丑 from 2027-01-05'
     )
     // 연도 없는 MM-DD 는 어디에도 없고, 포함 끝(~)은 '## AT A GLANCE'(머리말이 'A~B = A부터 B까지'라고
     // 적는 엔진 묶음 — 3차 블라인드 뒤)에만 있다. 기간 줄은 여전히 'from' · 'next … from'.
@@ -127,7 +127,7 @@ describe('S25 / S26 / S27 — dated period lines on one timeline', () => {
     expect(line).not.toContain('began today')
     // 다음 월주가 ## MONTHS AHEAD 첫 줄.
     expect(section(daily, '## MONTHS AHEAD').split('\n')[1]).toBe(
-      '2026-12-07 庚子 (Companion/Hurting Officer): [pressing: quiet friction in ideas and making; a jolt in home and family] 子午 clash year · 子辰 half-trine day (申 absent) · 子未 harm,resentment hour'
+      '2026-12-07 庚子 (Companion/Hurting Officer): [pressing: quiet friction in ideas and creative work; a jolt in home and family] 子午 clash year · 子辰 half-trine day (申 absent) · 子未 harm,resentment hour'
     )
   })
 
@@ -349,7 +349,7 @@ describe('D4 / D5 / D8 — next annual relations and ## MONTHS AHEAD', () => {
   it('D: next annual 丁未 relations; MONTHS AHEAD = 11 month pillars from 2027-01-05 with relations and void', async () => {
     const { daily } = await buildDestinyContext(D, DEC7, 'en', undefined, SAJU_ONLY)
     expect(daily).toContain(
-      '· next 2027 丁未 (Seven Killings/Indirect Resource) from 2027-02-04 · 丁未 to natal: [pressing: quiet friction in work, and in ideas and making; warmth in home and family] 未午 union year · 未子 harm,resentment month,hour'
+      '· next 2027 丁未 (Seven Killings/Indirect Resource) from 2027-02-04 · 丁未 to natal: [pressing: quiet friction in work, and in ideas and creative work; warmth in home and family] 未午 union year · 未子 harm,resentment month,hour'
     )
     const block = section(daily, '## MONTHS AHEAD').trim().split('\n')
     expect(block[0]).toBe(

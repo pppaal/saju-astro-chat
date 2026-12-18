@@ -714,7 +714,7 @@ function unknownOf(c: CrossTimeline, f: YearCalendarFacts): CalUnknown | null {
           key: k,
           text: bi(
             '사주의 네 번째 기둥인 태어난 시의 기둥. 그래서 사주로는 생각과 만드는 일 쪽을 읽지 못해요.',
-            "Your hour column, the fourth column of saju. So saju can't read your ideas-and-making side."
+            "Your hour column, the fourth column of saju. So saju can't read the ideas and creative work side of your life."
           ),
           tags: [],
         })

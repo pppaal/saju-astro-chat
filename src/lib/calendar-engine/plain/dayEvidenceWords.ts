@@ -531,13 +531,16 @@ export const LOT_KO: Readonly<Record<string, string>> = {
   Courage: '용기의 로트',
 }
 
-/** 그날 사주 영역 → 'Do they agree?' 의 말. */
+/**
+ * 그날 사주 영역 → 'Do they agree?' 의 말. making 의 EN 은 그날 문장 · 괄호 라벨과 같은 이름
+ * 'ideas and creative work'(dayCrossWords AREA_WORD 머리 주석) — 'Both land on ideas and creative work.'
+ */
 export const AGREE_AREA: Readonly<Record<Area, Pair>> = {
   you: p('you and your own plans', '나와 내 계획'),
   people: p('love and people', '사랑과 사람'),
   work: p('work', '일'),
   home: p('home and family', '집과 가족'),
-  making: p('ideas and making', '생각과 만들기'),
+  making: p('ideas and creative work', '생각과 만들기'),
 }
 /** 하우스로 영역을 얻은 점성 줄 — 'The Moon is passing the part of your chart for …'. */
 export const ZONE_WORD: Readonly<Record<Area, Pair>> = {
@@ -545,15 +548,18 @@ export const ZONE_WORD: Readonly<Record<Area, Pair>> = {
   people: p('love and people', '사랑과 사람'),
   work: p('work', '일'),
   home: p('home and family', '집과 가족'),
-  making: p('ideas and making', '생각과 만들기'),
+  making: p('ideas and creative work', '생각과 만들기'),
 }
-/** 본명 기둥이 서는 영역의 말(이유 줄의 '…stands for'). */
+/**
+ * 본명 기둥이 서는 영역의 말(이유 줄의 '…stands for'). making 은 같은 이름으로 —
+ * 'ideas and what you make' 는 괄호 라벨 '(ideas and creative work)' 바로 아래에서 세 번째 이름처럼 읽혔다.
+ */
 export const STANDS_FOR: Readonly<Record<Area, Pair>> = {
   you: p('you yourself', '나 자신'),
   home: p('home and family', '집과 가족'),
   work: p('work and the world around you', '일과 바깥 세상'),
   people: p('love and the people closest to you', '사랑과 가장 가까운 사람'),
-  making: p('ideas and what you make', '생각과 내가 만드는 것'),
+  making: p('ideas and creative work', '생각과 내가 만드는 것'),
 }
 
 /**
