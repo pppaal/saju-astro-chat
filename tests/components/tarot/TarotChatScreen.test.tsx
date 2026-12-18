@@ -186,9 +186,9 @@ describe('TarotChatScreen', () => {
     expect(String(appShellProps.current?.bodyClassName)).toMatch(/(^|\s)pt-0(\s|$)/)
   })
 
-  // 가로로 눕힌 폰(Pixel 7 가로 863×360 · 배너): 입력창(sticky bottom:0)이 화면 바닥에 붙으려 헤더
-  // 바로 밑까지 올라서 제목 · 오늘의 타로를 덮었다. 칩 줄과 입력창을 한 묶음(.dock)에 넣어 입력창이
-  // 그 묶음 위끝(칩 줄 위)보다 위로 못 가게 한다 — 히어로는 묶음 밖, 묶음보다 앞.
+  // 입력창(sticky bottom:0)은 화면 바닥에 붙으려 올라선다. 칩 줄과 입력창을 한 묶음(.dock)에 넣어 보통
+  // 화면에선 긴 질문을 써도 입력창이 그 묶음 위끝(칩 줄 위)보다 위로 못 가게 한다 — 히어로는 묶음 밖,
+  // 묶음보다 앞. (높이 440px 이하에선 CSS 가 묶음을 풀어 입력창이 배너 바로 위에 선다 — tarotHeroFit.)
   it('docks the chips and the composer together, after (never over) the hero', () => {
     i18nState.locale = 'en'
     render(<TarotChatScreen />)
@@ -214,6 +214,33 @@ describe('TarotChatScreen', () => {
     // 위로 여는 기본 배치(Tailwind) + 아주 낮은 화면에서 옆으로 여는 모듈 클래스.
     expect(menu.className).toMatch(/(^|\s)bottom-full(\s|$)/)
     expect(menu.className).toMatch(/optionsMenu/)
+  })
+
+  // 가로로 눕힌 폰(높이 440px 이하)에서 덱 · 스프레드 버튼을 보내기 줄로 내리는 고리 — 공용 입력창
+  // 클래스는 그대로 두고 네 칸에만 타로 클래스를 덧붙인다.
+  it('hands the shared composer its own classes plus the tarot short-screen hooks', async () => {
+    const shared = (await import('@/components/destiny-map/chat-panels/ChatInputArea.module.css'))
+      .default as Record<string, string>
+    render(<TarotChatScreen />)
+    const passed = chatInputProps.current?.styles as Record<string, string> | undefined
+    expect(passed).toBeDefined()
+    const hooked: Record<string, RegExp> = {
+      inputBox: /composerBox/,
+      inputBoxTop: /composerTop/,
+      textarea: /composerText/,
+      inputBoxActions: /composerActions/,
+    }
+    for (const [key, cls] of Object.entries(shared)) {
+      const tokens = passed![key]?.split(/\s+/) ?? []
+      expect(tokens[0], key).toBe(cls)
+      if (hooked[key]) {
+        expect(tokens, key).toHaveLength(2)
+        expect(tokens[1], key).toMatch(hooked[key])
+      } else {
+        expect(tokens, key).toHaveLength(1)
+      }
+    }
+    for (const key of Object.keys(hooked)) expect(shared[key], key).toBeTruthy()
   })
 
   it('navigates to /tarot/daily when the daily-tarot chip is clicked', () => {

@@ -406,15 +406,34 @@ for (const viewport of TAROT_DESKTOPS) {
   })
 }
 
-// /tarot 가로로 눕힌 폰(높이 340-360) — 배너가 떠 있으면 배너 위 입력창(약 270px)만으로 화면이 거의 찬다.
+// /tarot 가로로 눕힌 폰(높이 290-440) — 배너(100-127px)와 그 위 입력창만으로 화면이 거의 찬다.
 // f64fd0c1f 에선 히어로가 0 까지 접혀(안쪽 높이 0 · 스크롤도 안 됨) 제목과 'Today's Tarot' 을 누를 수
 // 없었고, 입력창이 헤더 바로 밑까지 올라서 위로 여는 덱 · 스프레드 메뉴의 'Deck' 이 화면 위로 잘렸다
-// (Pixel 7 가로: y-31..21). 이제 히어로가 제목 + 오늘의 타로 한 줄을 지키고, 입력창은 그 아래(칩 줄
-// 위끝)에서 멈추며, 메뉴는 버튼 옆으로 열린다. 칩 줄은 첫 화면에선 입력창 뒤(실사이트와 같음) — 화면을
-// 끝까지 내리면 입력창 위로 나와 눌린다. 배너에 답한 뒤엔 칩 줄까지 한 화면에 다 보인다.
+// (Pixel 7 가로: y-31..21). #1737 은 히어로에 바닥 높이를 주고 입력창을 칩 줄 위끝에서 멈추게 했는데,
+// 그러자 낮은 폰에선 보내기 버튼(Pixel 5 는 질문 칸까지)이 첫 화면에서 배너 밑에 깔렸다(iPhone SE 568×320 ·
+// Galaxy S9+ 658×320: 버튼 y196-240, 배너 y207~). 이제 그 높이에선 덱 · 스프레드 버튼이 보내기 줄로 내려가
+// 입력 박스가 한 줄 낮아지고, 입력창은 늘 배너 8px 위에 선다. 히어로는 바닥 높이를 지켜 — 입력창이 히어로를
+// 덮는 가장 낮은 화면(Pixel 5 가로 293px)에서도 — 화면(페이지 칸)을 내리면 제목 · 오늘의 타로가 입력창
+// 위로 나온다. 메뉴는 버튼 옆으로 열려 두 항목이 첫 화면에서 눌린다. 칩 줄은 입력창 뒤 — 화면을 끝까지
+// 내리면 입력창 위로 나와 눌린다. 배너에 답한 뒤엔 칩 줄까지 한 화면에 다 보인다.
+// heroAtFirstView: 첫 화면에서 제목 · 오늘의 타로가 바로 눌리는지(아니면 페이지 칸을 내려서).
 const TAROT_LANDSCAPE_PHONES = [
-  { name: 'Pixel 7 landscape', viewport: { width: 863, height: 360 } },
-  { name: 'iPhone 14 landscape', viewport: { width: 750, height: 340 } },
+  { name: 'iPhone SE landscape', viewport: { width: 568, height: 320 }, heroAtFirstView: true },
+  { name: 'Galaxy S9+ landscape', viewport: { width: 658, height: 320 }, heroAtFirstView: true },
+  {
+    name: 'iPhone 12 Mini landscape',
+    viewport: { width: 712, height: 325 },
+    heroAtFirstView: true,
+  },
+  { name: 'Pixel 5 landscape', viewport: { width: 802, height: 293 }, heroAtFirstView: false },
+  { name: 'iPhone 14 landscape', viewport: { width: 750, height: 340 }, heroAtFirstView: true },
+  { name: 'Pixel 7 landscape', viewport: { width: 863, height: 360 }, heroAtFirstView: true },
+  { name: 'Galaxy S24 landscape', viewport: { width: 780, height: 360 }, heroAtFirstView: true },
+  {
+    name: 'iPhone 14 Pro Max landscape',
+    viewport: { width: 932, height: 430 },
+    heroAtFirstView: true,
+  },
 ]
 
 /** 마지막으로 보이는 `selector` 요소가 위아래로 화면 안에 통째로 들어가면 'ok'. */
@@ -431,22 +450,78 @@ function inViewport(page: Page, selector: string): Promise<string> {
   }, selector)
 }
 
-for (const { name, viewport } of TAROT_LANDSCAPE_PHONES) {
+// 스트리밍 중엔 페이지 사본이 숨은(display: none) 칸에 잠깐 하나 더 있을 수 있다 — 헬퍼는 보이는
+// 마지막 요소를 쓴다(hitTest 와 같게).
+
+/** /tarot 페이지 칸(AppShell 의 스크롤 칸)을 `y` 로 내린다(음수 = 끝까지). */
+function scrollTarotPage(page: Page, y: number): Promise<void> {
+  return page.evaluate((top) => {
+    const heroes = [...document.querySelectorAll('[data-tarot-hero]')].filter(
+      (e) => e.getBoundingClientRect().height > 0
+    )
+    const shell = heroes[heroes.length - 1]?.closest('.fixed')
+    if (shell) shell.scrollTop = top < 0 ? shell.scrollHeight : top
+  }, y)
+}
+
+/** 입력 박스(질문 칸 + 보내기 줄) 아래끝에서 배너 위끝까지(px). */
+function inputBoxGapToBanner(page: Page): Promise<number> {
+  return page.evaluate((banner) => {
+    const boxes = [...document.querySelectorAll('[data-tarot-dock] textarea')]
+      .map((t) => t.parentElement)
+      .filter((e) => e && e.getBoundingClientRect().height > 0)
+    const box = boxes[boxes.length - 1]
+    const b = document.querySelector(banner)?.getBoundingClientRect()
+    return box && b && b.height > 0 ? b.top - box.getBoundingClientRect().bottom : -9999
+  }, BANNER)
+}
+
+/** 페이지 칸을 위에서부터 조금씩 내리며 `selector` 들이 모두 눌리는 첫 위치를 찾는다(없으면 -1). */
+async function scrollUntilTappable(page: Page, selectors: string[]): Promise<number> {
+  const max = await page.evaluate(() => {
+    const heroes = [...document.querySelectorAll('[data-tarot-hero]')].filter(
+      (e) => e.getBoundingClientRect().height > 0
+    )
+    const shell = heroes[heroes.length - 1]?.closest('.fixed')
+    return shell ? shell.scrollHeight - shell.clientHeight : 0
+  })
+  for (let y = 0; y <= max + 3; y += 4) {
+    await scrollTarotPage(page, Math.min(y, max))
+    const hits = await Promise.all(selectors.map((sel) => hitTest(page, sel)))
+    if (hits.every((h) => h === 'ok')) return Math.min(y, max)
+  }
+  return -1
+}
+
+for (const { name, viewport, heroAtFirstView } of TAROT_LANDSCAPE_PHONES) {
   test.describe(`/tarot on a phone held sideways — ${name} ${viewport.width}×${viewport.height}`, () => {
     test.use({ viewport, isMobile: true, hasTouch: true })
 
-    test('heading, daily tarot, Deck & Spread menu and the composer stay reachable with the banner up', async ({
+    test('question box and send sit above the banner at first view; heading, daily tarot, Deck & Spread menu and chips stay reachable', async ({
       page,
     }) => {
       await page.goto('/tarot', { waitUntil: 'domcontentloaded' })
       await expect(page.locator(BANNER)).toBeVisible()
-      await expectTappable(page, '[data-tarot-hero] h1')
-      await expectTappable(page, '[data-tarot-hero] button')
+      // 첫 화면(페이지 칸 맨 위) — 질문 칸과 보내기 버튼이 배너 8px 위에서 눌린다.
       await expectTappable(page, 'textarea')
       await expectTappable(page, SEND)
-      // 덱 · 스프레드 메뉴 — 두 항목 모두 화면 안에서 눌린다.
-      const menu = page.locator('[data-tarot-dock] [role="menu"]')
-      await page.locator('[data-tarot-dock] button[aria-haspopup="menu"]').click()
+      await expect.poll(() => inputBoxGapToBanner(page)).toBeGreaterThanOrEqual(8)
+      const hero = ['[data-tarot-hero] h1', '[data-tarot-hero] button']
+      if (heroAtFirstView) {
+        for (const sel of hero) await expectTappable(page, sel)
+      } else {
+        // 입력창이 히어로를 덮는 가장 낮은 화면 — 페이지 칸을 내리면 제목 · 오늘의 타로가 입력창 위로 나온다.
+        expect(await scrollUntilTappable(page, hero)).toBeGreaterThan(0)
+        await expectTappable(page, 'textarea')
+        await expectTappable(page, SEND)
+        await scrollTarotPage(page, 0)
+      }
+      // 덱 · 스프레드 메뉴 — 첫 화면에서 열어 두 항목 모두 화면 안에서 눌린다.
+      const menu = page.locator('[data-tarot-dock] [role="menu"]').filter({ visible: true })
+      await page
+        .locator('[data-tarot-dock] button[aria-haspopup="menu"]')
+        .filter({ visible: true })
+        .click()
       await expect(menu).toBeVisible()
       for (const item of [
         '[data-tarot-dock] [role="menu"] button:first-of-type',
@@ -458,14 +533,13 @@ for (const { name, viewport } of TAROT_LANDSCAPE_PHONES) {
       await page.keyboard.press('Escape')
       await expect(menu).toHaveCount(0)
       // 칩 줄은 화면을 끝까지 내리면 입력창 위로 나온다 — 입력창은 그대로 배너 위.
-      await page.evaluate(() => {
-        const shell = document.querySelector('[data-tarot-hero]')?.closest('.fixed')
-        if (shell) shell.scrollTop = shell.scrollHeight
-      })
+      await scrollTarotPage(page, -1)
       await expectTappable(page, '[data-tarot-chips] button:first-of-type')
       await expectTappable(page, 'textarea')
       await expectTappable(page, SEND)
+      expect(await inputBoxGapToBanner(page)).toBeGreaterThanOrEqual(8)
       await expectBannerWorks(page)
+      expect(await page.evaluate(() => localStorage.getItem('destinypal-consent'))).toBeNull()
     })
 
     test('after the banner is answered the hero, chips and composer all fit without overlap', async ({
@@ -477,6 +551,7 @@ for (const { name, viewport } of TAROT_LANDSCAPE_PHONES) {
       await expect(page.locator(BANNER)).toHaveCount(0)
       await expectTarotClear(page, 1, 'folded-ok')
       await expectTappable(page, '[data-tarot-hero] button')
+      await expectTappable(page, '[data-tarot-dock] button[aria-haspopup="menu"]')
     })
   })
 }
