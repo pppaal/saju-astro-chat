@@ -230,6 +230,27 @@ describe('series first post (series.ts) — y2027 ⇒ /2027, week12 ⇒ /fortune
     })
   })
 
+  it('year report flag off (/2027 is a 404): y2027 falls back to /fortune/<animal> and the old daily wording', () => {
+    process.env.YEAR_REPORT_2027 = 'off'
+    try {
+      const y = selectLinkTargetFor('y2027', 'rat')
+      expect(y).toEqual({ path: '/fortune/rat', campaign: 'y27_rat', series: 'y2027' })
+      expect(selectLinkTargetFor('y2027', 'all').path).toBe('/fortune')
+      for (const slug of ['all', ...ZODIAC_ANIMALS.map((a) => a.slug)]) {
+        const target = selectLinkTargetFor('y2027', slug)
+        for (const day of ['2026-12-26', '2026-12-27']) {
+          const text = selfLinkText('zodiac', day, target)
+          expect(text, text).not.toMatch(/2027|birth date/i)
+          expect(text, text).toMatch(/https:\/\/destinypal\.com\/fortune/)
+          expect(selfLinkTextProblems(text, selfLinkUrl('zodiac', target)), text).toEqual([])
+        }
+      }
+    } finally {
+      delete process.env.YEAR_REPORT_2027
+    }
+    expect(selectLinkTargetFor('y2027', 'rat').path).toBe('/2027')
+  })
+
   it('every series target page exists in the app and every series text passes the rules', () => {
     expect(existsSync(path.join(process.cwd(), 'src/app/2027/page.tsx'))).toBe(true)
     expect(existsSync(path.join(process.cwd(), 'src/app/fortune/page.tsx'))).toBe(true)

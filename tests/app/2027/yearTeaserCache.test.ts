@@ -6,6 +6,7 @@
  * @vitest-environment node
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { createHmac } from 'node:crypto'
 
 vi.mock('next/headers', () => ({ headers: vi.fn(async () => new Headers()) }))
 vi.mock('@/i18n/server', () => ({ detectServerLocale: vi.fn(async () => 'en') }))
@@ -142,6 +143,30 @@ describe('yearTeaserCacheKey (pure)', () => {
       expect(o).not.toBe(ref)
     }
     expect(new Set(others).size).toBe(others.length)
+  })
+
+  it('the server secret is not used as the HMAC key itself (a purpose key is derived from it)', () => {
+    const p = { ...base, snapshot: snap('America/New_York') }
+    const key = yearTeaserCacheKey(p, OPTS)!
+    const s = p.snapshot
+    const material = JSON.stringify([
+      1,
+      OPTS.tag,
+      p.targetYear,
+      p.lang,
+      p.asOf,
+      s.birthDate,
+      s.birthTime,
+      s.timeUnknown,
+      s.gender,
+      s.latitude,
+      s.longitude,
+      s.birthTz,
+      s.cityUnknown,
+      s.datesTz,
+    ])
+    const direct = createHmac('sha256', OPTS.secret).update(material).digest('hex').slice(0, 40)
+    expect(key.endsWith(direct)).toBe(false)
   })
 
   it('no deploy tag or no secret → null (no caching)', () => {

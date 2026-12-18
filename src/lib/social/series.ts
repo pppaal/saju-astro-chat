@@ -44,6 +44,7 @@ import type { Subject } from './generateDrafts'
 import { LUNAR_NEW_YEAR_US, WEEK_HOLIDAY_START_PREFIX, holidayNameEn } from './holidays'
 import { SIMILAR_DAYS } from './repeatGuard'
 import type { SocialSeries } from './types'
+import { isYearReportEnabled } from '@/lib/destiny/yearReport/config'
 
 /** 2027 사주년 (입춘 2027-02-04 KST 부터). */
 export const SERIES_YEAR = 2027
@@ -52,6 +53,14 @@ export const SERIES_YEAR = 2027
  * (입춘)가 내 시간대로 언제인지와 첫 구간이 나온다(로그인 · 크레딧 없음). week12 는 /fortune 그대로.
  */
 export const Y2027_CTA_PATH = '/2027'
+/**
+ * y2027 글이 /2027 로 링크해도 되나 — 판매 플래그(YEAR_REPORT_2027)를 끄면 /2027 은 404 라, 그동안은 예전
+ * 띠 운세(/fortune/<동물> · /fortune)와 그 LINK_TRUTH 로 돌아간다(홈 · /free · 사이트맵 · 달력 링크와
+ * 같은 스위치).
+ */
+export function y2027PreviewLinkOn(env: Record<string, string | undefined> = process.env): boolean {
+  return isYearReportEnabled(env)
+}
 export const Y2027_START = '2026-12-26'
 /** 워밍업 week12 (배포 직후 ~ y2027 전날). */
 export const WEEK12_WARMUP_START = '2026-12-17'
@@ -408,15 +417,19 @@ const LINK_TRUTH_Y2027 =
 const LINK_TRUTH_ALL =
   'The YouTube link opens free daily readings for all 12 animals, not a week view or a 2027 forecast: never promise more than that at the link.'
 
-const YEAR_FRAME_EN = [
-  'Series "2027 Fire Goat year, for your birth-year animal". Frame it ONLY as the 2027 year vs the reader\'s own birth-year animal: what the Goat year brings to people born in this animal\'s years.',
-  'Name the birth years early so a reader knows in one second whether this is about them.',
-  'Say "Goat"; mention that some calendars say Sheep only when the details do.',
-  OWN_WORDS,
-  NO_PROMISES,
-  NO_PAIRS,
-  LINK_TRUTH_Y2027,
-].join(' ')
+const yearFrameEn = (linkTruth: string): string =>
+  [
+    'Series "2027 Fire Goat year, for your birth-year animal". Frame it ONLY as the 2027 year vs the reader\'s own birth-year animal: what the Goat year brings to people born in this animal\'s years.',
+    'Name the birth years early so a reader knows in one second whether this is about them.',
+    'Say "Goat"; mention that some calendars say Sheep only when the details do.',
+    OWN_WORDS,
+    NO_PROMISES,
+    NO_PAIRS,
+    linkTruth,
+  ].join(' ')
+const YEAR_FRAME_EN = yearFrameEn(LINK_TRUTH_Y2027)
+/** 판매 플래그가 꺼져 링크가 /fortune/<동물> 일 때(예전 글 틀). */
+const YEAR_FRAME_EN_FORTUNE = yearFrameEn(LINK_TRUTH)
 // 다음 7일 글의 "today" 규칙 — 디테일은 앞날이다. 첫날이 공휴일이면(디테일의 "The week starts on
 // a holiday" 줄) 그 공휴일 인사 문장에서만 "today" 를 쓸 수 있다(심사 weekAheadMisusesToday 와 같은 규칙).
 const WEEK_TODAY_RULE_EN =
@@ -442,20 +455,27 @@ const ALL_WEEK_FRAME_EN = [
   NO_PAIRS,
   LINK_TRUTH_ALL,
 ].join(' ')
-const IPCHUN_FRAME_EN = [
-  'Series "2027 Fire Goat year". One clear, plain explainer of Ipchun for someone who has never heard of Saju: what it is, when it happens (give both Eastern and Pacific time), why a January or early-February birthday belongs to the year before, and which birth-year animals the year works with or asks for patience, from the details.',
-  'On Instagram up to 5 short sentences is fine for this explainer.',
-  NO_PROMISES,
-  NO_PAIRS,
-  LINK_TRUTH_Y2027,
-].join(' ')
-const LNY_FRAME_EN = [
-  'Series "2027 Fire Goat year". A warm, plain explainer of Lunar New Year 2027 for US readers: the date in the details, why Korea celebrates Seollal a day later this year (from the details), and that Korean astrology already started the Goat year at Ipchun.',
-  'Celebratory, no predictions. On Instagram up to 5 short sentences is fine.',
-  NO_PROMISES,
-  NO_PAIRS,
-  LINK_TRUTH_Y2027,
-].join(' ')
+const ipchunFrameEn = (linkTruth: string): string =>
+  [
+    'Series "2027 Fire Goat year". One clear, plain explainer of Ipchun for someone who has never heard of Saju: what it is, when it happens (give both Eastern and Pacific time), why a January or early-February birthday belongs to the year before, and which birth-year animals the year works with or asks for patience, from the details.',
+    'On Instagram up to 5 short sentences is fine for this explainer.',
+    NO_PROMISES,
+    NO_PAIRS,
+    linkTruth,
+  ].join(' ')
+const lnyFrameEn = (linkTruth: string): string =>
+  [
+    'Series "2027 Fire Goat year". A warm, plain explainer of Lunar New Year 2027 for US readers: the date in the details, why Korea celebrates Seollal a day later this year (from the details), and that Korean astrology already started the Goat year at Ipchun.',
+    'Celebratory, no predictions. On Instagram up to 5 short sentences is fine.',
+    NO_PROMISES,
+    NO_PAIRS,
+    linkTruth,
+  ].join(' ')
+const IPCHUN_FRAME_EN = ipchunFrameEn(LINK_TRUTH_Y2027)
+const LNY_FRAME_EN = lnyFrameEn(LINK_TRUTH_Y2027)
+// 판매 플래그가 꺼져 링크가 /fortune(12띠 목록)일 때(예전 글 틀).
+const IPCHUN_FRAME_EN_FORTUNE = ipchunFrameEn(LINK_TRUTH_ALL)
+const LNY_FRAME_EN_FORTUNE = lnyFrameEn(LINK_TRUTH_ALL)
 
 /** 카운트다운 한 줄 (입춘 + 미국 음력 설). */
 function countdownLine(date: string): string {
@@ -528,10 +548,11 @@ function y2027AnimalTopic(date: string, dayIndex: number): SeriesTopic {
       countdownLine(date),
     ]
   }
+  const preview = y2027PreviewLinkOn()
   return {
     series: 'y2027',
     slug: animal.slug,
-    angleEn: YEAR_FRAME_EN,
+    angleEn: preview ? YEAR_FRAME_EN : YEAR_FRAME_EN_FORTUNE,
     facet,
     subject: {
       nameKo: `2027 정미년 × ${animal.ko}`,
@@ -542,7 +563,7 @@ function y2027AnimalTopic(date: string, dayIndex: number): SeriesTopic {
       ],
       keywordsEn: lines,
       glyph: animal.branch,
-      ctaPath: Y2027_CTA_PATH,
+      ctaPath: preview ? Y2027_CTA_PATH : `/fortune/${animal.slug}`,
       tagsEn: [animalTagEn(animal), '#lunarnewyear'],
     },
   }
@@ -558,10 +579,11 @@ function ipchunTopic(): SeriesTopic {
   const rel = yearRelations()
   const warm = rel.filter((r) => r.grade >= 4)
   const patience = rel.filter((r) => r.grade <= 2)
+  const preview = y2027PreviewLinkOn()
   return {
     series: 'y2027',
     slug: 'all',
-    angleEn: IPCHUN_FRAME_EN,
+    angleEn: preview ? IPCHUN_FRAME_EN : IPCHUN_FRAME_EN_FORTUNE,
     subject: {
       nameKo: '입춘 — 정미년 시작',
       nameEn: `The Fire Goat year starts tonight, ${facts.ipchunEtLabel.split(', ').slice(1).join(', ')}`,
@@ -574,7 +596,7 @@ function ipchunTopic(): SeriesTopic {
         groupLine('The year asks for patience from', patience),
       ],
       glyph: facts.pillar.branch,
-      ctaPath: Y2027_CTA_PATH,
+      ctaPath: preview ? Y2027_CTA_PATH : '/fortune',
       tagsEn: ['#yearofthegoat', '#lunarnewyear'],
     },
   }
@@ -596,17 +618,18 @@ function lunarNewYearTopic(): SeriesTopic {
     `Goat-year people: born ${yearsList(goat)}, entering their own animal year`,
     '2027 in Korean astrology: yin Fire over Earth, the Fire Goat'
   )
+  const preview = y2027PreviewLinkOn()
   return {
     series: 'y2027',
     slug: 'all',
-    angleEn: LNY_FRAME_EN,
+    angleEn: preview ? LNY_FRAME_EN : LNY_FRAME_EN_FORTUNE,
     subject: {
       nameKo: '음력 설 — 정미년',
       nameEn: 'Lunar New Year 2027: the Year of the Goat',
       keywordsKo: [`2027 세운 ${facts.pillar.stem}${facts.pillar.branch}`],
       keywordsEn: lines,
       glyph: facts.pillar.branch,
-      ctaPath: Y2027_CTA_PATH,
+      ctaPath: preview ? Y2027_CTA_PATH : '/fortune',
       tagsEn: ['#yearofthegoat', '#lunarnewyear'],
     },
   }

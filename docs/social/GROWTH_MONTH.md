@@ -479,7 +479,10 @@ Every link is `https://destinypal.com<path>?utm_source=threads&utm_medium=self_r
 post is the day's first Threads post). Since the growth plan (2026-12-18, pack 1) calendar posts link
 to `/calendar` (free, no sign-in: a birth date shows the month) instead of `/free`, and y2027 posts
 link to the free 2027 preview `/2027` (`/2027?utm_source=threads&utm_medium=self_reply&utm_campaign=y27_<animal>`)
-instead of the daily `/fortune/<animal>` page. No birth data is ever put in a link or a tag.
+instead of the daily `/fortune/<animal>` page. If the year-report flag is off (`YEAR_REPORT_2027=off`,
+`/2027` is a 404), y2027 self-replies and the y2027 YouTube CTA fall back to the old `/fortune/<animal>`
+(animal days) or `/fortune` (Ipchun, Lunar New Year) with the old daily-reading wording, the same switch
+that hides `/2027` on home, `/free`, the sitemap and the calendar. No birth data is ever put in a link or a tag.
 Example: "Today's free tarot pull is here: https://destinypal.com/tarot/daily?utm_source=…".
 The calendar sentences promise only what `/calendar` gives ("Your good and take-it-easy days this
 month, free:"); the y2027 sentences only what `/2027` gives ("A free preview of your 2027, from your

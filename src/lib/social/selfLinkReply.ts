@@ -32,7 +32,7 @@ import {
   bannedHits,
 } from './publicTextRules'
 import { postThreadsReply } from './replies/threadsReplies'
-import { Y2027_CTA_PATH, seriesCampaign } from './series'
+import { Y2027_CTA_PATH, seriesCampaign, y2027PreviewLinkOn } from './series'
 import { getThreadsAccessToken } from './threadsToken'
 import {
   draftCategory,
@@ -107,6 +107,12 @@ export const SERIES_SELF_LINK_TEMPLATES: Record<SocialSeries, readonly [string, 
   ],
 }
 
+/** y2027 글인데 판매 플래그가 꺼져 링크가 /fortune 일 때 — 예전 y2027 문장(띠 하루 운세만 약속). */
+export const Y2027_FORTUNE_SELF_LINK_TEMPLATES: readonly [string, string] = [
+  'A free daily reading for your birth-year animal:',
+  'Free daily notes for your Chinese zodiac animal:',
+]
+
 /**
  * /fortune 링크(week12)의 slug 별 문장 — 'all' 은 열두 띠 목록 페이지, 'sheep' 은 페이지가 Sheep 으로
  * 쓰므로 글의 Goat 와 이어 준다. 그 밖의 slug 는 시리즈 문장. y2027(/2027)에는 쓰지 않는다.
@@ -135,12 +141,15 @@ const ANIMAL_SLUG_RE = /^[a-z]{2,10}$/
 /** y2027 시리즈 링크 — 무료 2027 미리보기(series.ts Y2027_CTA_PATH 와 같은 곳). */
 export const Y2027_SELF_LINK_PATH = Y2027_CTA_PATH
 
-/** 초안 → 링크 대상. week12 slug 'all' 은 /fortune. */
+/**
+ * 초안 → 링크 대상. week12 slug 'all' 은 /fortune. y2027 은 판매 플래그(YEAR_REPORT_2027)가 꺼져 /2027 이
+ * 404 면 예전처럼 /fortune/<동물>(y27_ 캠페인은 그대로).
+ */
 export function selfLinkTarget(
   draft: Pick<SocialPostDraft, 'category' | 'series' | 'seriesSlug'>
 ): SelfLinkTarget {
   const category = draft.category ?? 'tarot'
-  if (draft.series === 'y2027') {
+  if (draft.series === 'y2027' && y2027PreviewLinkOn()) {
     const slug = (draft.seriesSlug ?? 'all').toLowerCase()
     return {
       path: Y2027_SELF_LINK_PATH,
@@ -148,7 +157,7 @@ export function selfLinkTarget(
       series: 'y2027',
     }
   }
-  if (draft.series === 'week12') {
+  if (draft.series === 'week12' || draft.series === 'y2027') {
     const slug = (draft.seriesSlug ?? 'all').toLowerCase()
     const path = slug !== 'all' && ANIMAL_SLUG_RE.test(slug) ? `/fortune/${slug}` : '/fortune'
     return { path, campaign: seriesCampaign(draft.series, slug), series: draft.series }
@@ -189,7 +198,9 @@ export function selfLinkText(
     if (fixed) return `${fixed} ${url}`
   }
   const pair = target?.series
-    ? SERIES_SELF_LINK_TEMPLATES[target.series]
+    ? target.series === 'y2027' && target.path !== Y2027_SELF_LINK_PATH
+      ? Y2027_FORTUNE_SELF_LINK_TEMPLATES
+      : SERIES_SELF_LINK_TEMPLATES[target.series]
     : (SELF_LINK_TEMPLATES[category] ?? SELF_LINK_TEMPLATES.saju)
   return `${pair[dayHash(dayKey) % pair.length]} ${url}`
 }

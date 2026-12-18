@@ -4,9 +4,11 @@
    미리보기는 엔진 결과(사실 → 두 시계 → 달력 → 미리보기 화면)라 같은 입력 · 같은 날이면 같다.
    SNS 로 같은 링크를 여러 번 여는 경우(새로고침 · tz 리다이렉트 · 돌아오기)에 풀빌드를 다시 하지 않는다.
 
-   키 = 'year-preview:v1:' + HMAC-SHA256(서버 비밀값, 정규화 스냅샷 · 대상 연도 · 언어 · 그 tz 의 오늘 ·
+   키 = 'year-preview:v1:' + HMAC-SHA256(이 용도 전용 키, 정규화 스냅샷 · 대상 연도 · 언어 · 그 tz 의 오늘 ·
    배포 태그). 출생 값(날짜 · 시각 · 좌표 · tz)은 키에도, 키를 남기는 캐시 실패 로그에도 그대로 나오지
-   않는다 — 생년월일 공간은 작아서 비밀값 없는 해시는 사전 대입으로 풀리므로 HMAC 이다.
+   않는다 — 생년월일 공간은 작아서 비밀값 없는 해시는 사전 대입으로 풀리므로 HMAC 이다. 전용 키는 서버
+   비밀값에서 용도 이름으로 한 번 더 HMAC 해 만든다(서버 비밀값 — 특히 토큰 암호화 키 — 을 그대로 다른
+   용도의 키로 쓰지 않는다).
    - 보는 사람 tz 는 스냅샷의 datesTz 로 들어간다 → 다른 tz 는 다른 키(날짜 · 시각이 그 tz 로 쓰인다).
    - 오늘(그 tz)은 ics 도장 · serverToday 에 쓰이므로 키에 넣는다(하루마다 새 키).
    - 배포 태그(VERCEL_GIT_COMMIT_SHA)가 없거나 비밀값이 없으면 캐시하지 않는다 — 문구가 바뀐 코드가
@@ -49,6 +51,12 @@ export function yearTeaserCacheSecret(env: Env = process.env): string | null {
   return null
 }
 
+/** 서버 비밀값 → 이 캐시 키 전용 HMAC 키(용도 분리 — 같은 비밀값이 다른 데서 쓰는 키와 겹치지 않게). */
+const KEY_PURPOSE = 'destinypal/year-preview-cache-key/v1'
+function purposeKey(secret: string): Buffer {
+  return createHmac('sha256', secret).update(KEY_PURPOSE).digest()
+}
+
 export interface YearTeaserKeyParts {
   /** normalizeYearReportInput 의 스냅샷(정규화된 출생 값 + 날짜 tz = 보는 사람 tz). */
   snapshot: YearReportBirthSnapshot
@@ -86,7 +94,10 @@ export function yearTeaserCacheKey(
     s.cityUnknown,
     s.datesTz,
   ])
-  return KEY_PREFIX + createHmac('sha256', secret).update(material).digest('hex').slice(0, 40)
+  return (
+    KEY_PREFIX +
+    createHmac('sha256', purposeKey(secret)).update(material).digest('hex').slice(0, 40)
+  )
 }
 
 function isCached(v: unknown): v is YearTeaserCached {

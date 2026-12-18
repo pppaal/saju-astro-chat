@@ -35,6 +35,7 @@ import { computeDayPillarIndices } from '@/lib/saju/dayPillar'
 afterEach(() => {
   vi.useRealTimers()
   delete process.env.SOCIAL_SERIES
+  delete process.env.YEAR_REPORT_2027
 })
 
 function everyDay(from: string, to: string): string[] {
@@ -224,6 +225,28 @@ describe('y2027 topics', () => {
     expect(lnyText).toContain('2027 in Korean astrology: yin Fire over Earth, the Fire Goat')
     // 2/7 은 이제 다음 7일 시리즈(설명 글이 하루 늦게 나가지 않는다).
     expect(seriesTopic('2027-02-07')!.series).toBe('week12')
+  })
+})
+
+describe('y2027 links when the year report flag is off (/2027 is a 404)', () => {
+  it('animal days fall back to /fortune/<animal>, Ipchun and Lunar New Year to /fortune, with the old link truth', () => {
+    process.env.YEAR_REPORT_2027 = 'off'
+    const first = seriesTopic('2026-12-26')!
+    expect(first.series).toBe('y2027')
+    expect(first.subject.ctaPath).toBe('/fortune/rat')
+    expect(first.angleEn).toMatch(/free daily reading for this animal/)
+    expect(first.angleEn).not.toMatch(/2027 preview/)
+    const facts = seriesYearFacts()
+    const ipchun = seriesTopic(facts.ipchunEtDate)!
+    expect(ipchun.subject.ctaPath).toBe('/fortune')
+    expect(ipchun.angleEn).toMatch(/free daily readings for all 12 animals/)
+    const lny = seriesTopic(facts.lunarNewYear)!
+    expect(lny.subject.ctaPath).toBe('/fortune')
+    expect(lny.angleEn).toMatch(/free daily readings for all 12 animals/)
+    // 다시 켜면 /2027.
+    delete process.env.YEAR_REPORT_2027
+    expect(seriesTopic('2026-12-26')!.subject.ctaPath).toBe('/2027')
+    expect(seriesTopic(facts.ipchunEtDate)!.subject.ctaPath).toBe('/2027')
   })
 })
 
