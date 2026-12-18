@@ -3,15 +3,18 @@
  *
  * 원칙(dayCrossWords 와 같다):
  *  - 쉬운 말만. 사주 신살은 쉬운 이름('Helper day')으로 — 엔진 영어 이름(건강 · 사고 · 계약 같은
- *    말이 섞인다)은 쓰지 않는다. 원래 이름 · 한자 · 로마자는 Chart details 에만.
+ *    말이 섞인다)은 쓰지 않는다. 원래 이름 · 한자는 KO 접힘('만세력과 맞춰 보기')에만 — EN 접힘도 쉬운 말.
  *  - 12운성은 죽음 · 병 · 무덤 같은 글자 그대로의 이름을 쓰지 않는다('winding down').
  *  - 돈 · 건강 · 법 · 안전 · 여행을 말하지 않는다.
- *  - 4-in-10 기준율(BASE)은 'Do they agree?' 에만.
+ *  - 4-in-10 기준율(BASE)은 'Where each one lands' 에만.
  *
  * 로케일은 호출부가 enabledLocale() 로 정한 값을 넘긴다 — 이 모듈은 고르지 않는다.
  */
 import type { AppLocale } from '@/i18n/localeSwitch'
 import type { Area } from '@/lib/destiny/yearReport/areas'
+import { josa } from './dayCrossWords'
+import type { ReasonTag } from './plainTypes'
+import { tagWords } from './plainWords'
 
 type Pair = { ko: string; en: string }
 const p = (en: string, ko: string): Pair => ({ en, ko })
@@ -438,6 +441,25 @@ export const ASPECT_VERB: Readonly<Record<string, Pair>> = {
   '☍': p('opposite', '마주 보는'),
   '☌': p('meeting', '만나는'),
 }
+/**
+ * 'For checking against an almanac' 접힘(EN) — 기호(☌ □ …) 대신 천문력 · 점성 달력이 쓰는 영어
+ * 이름. 한국어 접힘은 원래 기호를 그대로 쓴다.
+ */
+export const ASPECT_TECH_EN: Readonly<Record<string, string>> = {
+  '☌': 'conjunct',
+  '☍': 'opposite',
+  '□': 'square',
+  '△': 'trine',
+  '✶': 'sextile',
+}
+/** 본명 점의 영어 이름(EN 접힘) — 없으면 엔진 이름(행성은 이미 영어). */
+export const POINT_TECH_EN: Readonly<Record<string, string>> = {
+  'True Node': 'North Node',
+  'Mean Node': 'North Node',
+  Lilith: 'Black Moon Lilith',
+  Ascendant: 'Ascendant (rising point)',
+  MC: 'Midheaven',
+}
 export const BODY: Readonly<Record<string, Pair>> = {
   Sun: p('Sun', '태양'),
   Moon: p('Moon', '달'),
@@ -532,7 +554,7 @@ export const LOT_KO: Readonly<Record<string, string>> = {
 }
 
 /**
- * 그날 사주 영역 → 'Do they agree?' 의 말. making 의 EN 은 그날 문장 · 괄호 라벨과 같은 이름
+ * 그날 사주 영역 → 'Where each one lands' 의 말. making 의 EN 은 그날 문장 · 괄호 라벨과 같은 이름
  * 'ideas and creative work'(dayCrossWords AREA_WORD 머리 주석) — 'Both land on ideas and creative work.'
  */
 export const AGREE_AREA: Readonly<Record<Area, Pair>> = {
@@ -564,7 +586,7 @@ export const STANDS_FOR: Readonly<Record<Area, Pair>> = {
 
 /**
  * 겹침의 기준율 — 5명 × 2달 310일에서 41%, 하늘을 같은 달 다른 날로 옮긴 우연 기준선 39%
- * (cal3 build/v21 sim-report). 'Do they agree?' 에만 둔다.
+ * (cal3 build/v21 sim-report). 'Where each one lands' 에만 둔다.
  */
 export const BASE: Pair = p(
   'Saju and astrology land on the same part of life on about 4 in 10 days, about as often as chance, so this describes the day; it isn’t proof.',
@@ -622,7 +644,7 @@ export function astroSkyMoreWords(n: number, dir: 'pull' | 'lift' | 'both', L: A
   return `${what} also ${dir === 'pull' ? 'pulled the day down' : 'lifted the day'}.`
 }
 
-/** 누구에게나 같은 하늘의 일 — 카드 · 접힘 · Chart details 머리의 앞말과 뜻 한 줄. */
+/** 누구에게나 같은 하늘의 일 — 카드 · 접힘 · almanac 접힘 머리의 앞말과 뜻 한 줄. */
 export const SKY_EVENT = {
   // 'the sky' 는 날씨로 읽혀 내용 문장에 쓰지 않는다(HONESTY_BANNED_EN).
   prefix: p('Sky event for everyone: ', '모두의 하늘: '),
@@ -688,4 +710,141 @@ export function hoursWaysWords(n: number, L: AppLocale): string {
   return L === 'ko'
     ? `${n}가지로 셌어요: 두 시간 칸마다 한 번씩.`
     : `Counted ${n} ways: once for each two-hour window.`
+}
+
+// ── 'Why:' 하루 한 문장(cal-plain step 2) ─────────────────────────────────
+/**
+ * 근거 카드가 이미 고른 사주 줄 하나와 점성 줄을 한 문장으로(22 낱말 이하). 판단을 하지 않는다:
+ *  - 크기 · 방향은 그 줄의 띠(tag) 그대로 — 'is a big lift' · 'adds a small pull' (카드 줄의
+ *    'Big lift' · 'Small pull' 과 같은 말).
+ *  - 두 체계가 '맞는다' · '확인한다'고 하지 않는다 — 사주 쪽과 점성 쪽을 ';' 로 나란히 둘 뿐.
+ *  - 'today' 를 쓰지 않는다 — 지난 날 · 앞날에 tense()가 'that day' 로 바꾸며 낱말이 늘지 않게.
+ *  - 너무 길면 같은 줄의 짧은 이름으로, 그래도 길면 점성 쪽을 'the planets' 로 줄인다.
+ */
+export const BECAUSE_MAX_WORDS = 22
+
+/**
+ * 문장 속 이름 — full(그 줄 그대로) · mid(점성 접촉: 각의 말만 뺀 'the Moon touching your Venus') ·
+ * short(같은 줄의 짧은 이름). 로케일 말로 이미 렌더된 것.
+ */
+export interface BecausePhrase {
+  full: string
+  /** 점성 줄만 — full 보다 짧고 short 보다 많이 말하는 이름(없으면 건너뛴다). */
+  mid?: string
+  short: string
+  tag: ReasonTag
+  /** 주어가 여럿('slower two-hour windows') — EN 동사 'are'. */
+  plural?: boolean
+  /**
+   * full 이 이유를 말한다(오행의 역할 — 'which your chart finds hard,') — 길면 점성 이름을 먼저
+   * 줄이고 이것은 지킨다.
+   */
+  keep?: boolean
+}
+
+/** 낱말 수(공백으로 나눈 조각) — EN · KO 같은 규칙. */
+export const wordCount = (s: string): number => s.trim().split(/\s+/).filter(Boolean).length
+
+const SIZE_EN = { big: 'big', medium: 'medium', small: 'small' } as const
+/** 'a big lift' · 'a push and pull'. */
+const tagNounEn = (t: ReasonTag): string =>
+  t.dir === 'mix' || !t.size ? 'a push and pull' : `a ${SIZE_EN[t.size]} ${t.dir}`
+
+/** 점성이 점수에 들지 않은 날의 뒷말. */
+export const BECAUSE_QUIET: Readonly<Record<'small' | 'none', Pair>> = {
+  small: p('the planets add too little to count', '점성은 점수에 들 만큼 크지 않아요'),
+  none: p('no planet touches your chart closely', '내 차트에 가까이 닿는 행성은 없어요'),
+}
+
+const BECAUSE_NONE: Pair = p(
+  'Nothing in saju or the planets stood out.',
+  '사주에서도 점성에서도 두드러진 것이 없었어요.'
+)
+
+/** null = 점성 줄을 'the planets' 로만 말한다(이름이 너무 길 때). */
+type AstroName = string | null
+
+function frameEn(
+  s: BecausePhrase,
+  sName: string,
+  a: BecausePhrase | null,
+  aName: AstroName,
+  quiet: 'small' | 'none'
+): string {
+  const head = `In saju, ${sName} ${s.plural ? 'are' : 'is'} ${tagNounEn(s.tag)}`
+  if (!a) return `${head}; ${BECAUSE_QUIET[quiet].en}.`
+  return aName === null
+    ? `${head}; the planets add ${tagNounEn(a.tag)}.`
+    : `${head}; ${aName} adds ${tagNounEn(a.tag)}.`
+}
+function frameKo(
+  s: BecausePhrase,
+  sName: string,
+  a: BecausePhrase | null,
+  aName: AstroName,
+  quiet: 'small' | 'none'
+): string {
+  // 섞인 줄은 '올림과 내림이고' 대신 '올림과 내림을 함께 주고'(같은 뜻, 덜 어색하게).
+  const mixed = (t: ReasonTag) => t.dir === 'mix' || !t.size
+  const head = mixed(s.tag)
+    ? `사주에서는 ${josa(sName, '이', '가')} 올림과 내림을 함께 주고`
+    : `사주에서는 ${josa(sName, '이', '가')} ${tagWords(s.tag, 'ko')}이고`
+  if (!a) return `${head}, ${BECAUSE_QUIET[quiet].ko}.`
+  const tail = mixed(a.tag) ? '올림과 내림을 함께 줘요.' : `${tagWords(a.tag, 'ko')}이에요.`
+  return aName === null
+    ? `${head}, 점성은 ${tail}`
+    : `${head}, 점성에서는 ${josa(aName, '이', '가')} ${tail}`
+}
+
+/**
+ * 'In saju, the Ox day set against your birth-day Goat is a big pull; the Moon at odds with your
+ * Mars adds a small pull.' — 22 낱말이 넘으면 차례로 줄인다(점성: 'the Moon touching your Mars' →
+ * 'a Moon contact'). 마지막 후보(사주 짧은 이름 + 'the planets')는 늘 짧다.
+ */
+export function becauseWords(
+  saju: BecausePhrase | null,
+  astro: BecausePhrase | null,
+  quiet: 'small' | 'none',
+  L: AppLocale
+): string {
+  if (!saju) {
+    // 상위 신호에 사주 줄이 하나도 없는 날(드묾) — 점성 줄만.
+    if (!astro) return BECAUSE_NONE[L]
+    const one = (n: string) =>
+      L === 'ko'
+        ? `사주에서는 두드러진 기호가 없고, 점성에서는 ${josa(n, '이', '가')} ${tagWords(astro.tag, 'ko')}이에요.`
+        : `In saju, no sign stood out; ${n} adds ${tagNounEn(astro.tag)}.`
+    const full = one(astro.full)
+    return wordCount(full) <= BECAUSE_MAX_WORDS ? full : one(astro.short)
+  }
+  const frame = L === 'ko' ? frameKo : frameEn
+  // 점성 이름은 full → mid → short 차례로 줄인다. 사주가 이유를 담은 이름(keep)이면 사주 full 을
+  // 먼저 지키고, 아니면 사주를 먼저 줄인다.
+  const aNames = [astro?.full, astro?.mid, astro?.short].filter((x): x is string => !!x)
+  const tries: Array<[string, AstroName]> = astro
+    ? [
+        ...(saju.keep
+          ? [
+              ...aNames.map((a): [string, AstroName] => [saju.full, a]),
+              ...aNames.map((a): [string, AstroName] => [saju.short, a]),
+            ]
+          : aNames.flatMap(
+              (a): Array<[string, AstroName]> => [
+                [saju.full, a],
+                [saju.short, a],
+              ]
+            )),
+        [saju.full, null],
+        [saju.short, null],
+      ]
+    : [
+        [saju.full, null],
+        [saju.short, null],
+      ]
+  let out = ''
+  for (const [sn, an] of tries) {
+    out = frame(saju, sn, astro, an, quiet)
+    if (wordCount(out) <= BECAUSE_MAX_WORDS) return out
+  }
+  return out
 }

@@ -97,6 +97,8 @@ const UI = {
   },
   onCalendar: { en: 'On the calendar', ko: '달력 메모' },
   nextGoodDay: { en: 'Next good day', ko: '다음 좋은 날' },
+  // 이번 달 머리줄 — 지난 날은 부르지 않는다(audit F6).
+  bestLeft: { en: 'Best day left:', ko: '남은 최고의 날:' },
   nextGoodFromToday: { en: 'Next good day from today', ko: '오늘부터 다음 좋은 날' },
   addToCalendar: { en: 'Add to calendar', ko: '내 캘린더에 넣기' },
   askAbout: { en: 'Ask about this day', ko: '이날 물어보기' },
@@ -110,7 +112,13 @@ const UI = {
     en: 'Calendar file saved. Open it to add the note.',
     ko: '캘린더 파일을 저장했어요. 열면 메모가 들어가요.',
   },
-  // ── 'Why this mark' 카드(한 줄 바로 아래) ──
+  // ── 한 줄 아래: 'Why:' 한 문장 + 'What set today' 10점 막대, 근거 카드는 'See every reason' 접힘 ──
+  whyLine: { en: 'Why:', ko: '이유:' },
+  whatSetToday: { en: 'What set today', ko: '오늘을 정한 것' },
+  whatSetDay: { en: 'What set this day', ko: '이날을 정한 것' },
+  dotSaju: { en: 'Korean saju', ko: '사주' },
+  dotPlanets: { en: 'planets', ko: '행성' },
+  seeEvery: { en: 'See every reason', ko: '이유 모두 보기' },
   evKick: { en: 'Why this mark', ko: '이 표시의 이유' },
   evLifts: { en: 'Lifts', ko: '올림' },
   evPulls: { en: 'Pulls', ko: '내림' },
@@ -130,7 +138,7 @@ const UI = {
     en: 'No planet touched your chart closely enough.',
     ko: '내 차트에 충분히 가까이 닿은 행성이 없었어요.',
   },
-  evShowDetails: { en: 'Show chart details', ko: '차트 자세히 보기' },
+  evShowDetails: { en: 'Show where this comes from', ko: '근거 자세히 보기' },
   // ── 'Why this day?' 접힘 — 날마다 같은 순서 ──
   whyTitle: { en: 'Why this day?', ko: '왜 이런 날일까요?' },
   whyYou: { en: 'Your chart in plain words', ko: '쉬운 말로 본 내 차트' },
@@ -154,7 +162,8 @@ const UI = {
     en: 'Exact contacts that day that were too small to change the mark.',
     ko: '그날 정확히 맞았지만 표시를 바꾸기엔 작았던 접촉이에요.',
   },
-  whyAgree: { en: 'Do they agree?', ko: '둘이 같은 쪽을 가리키나요?' },
+  // 'agree' 배지 · 물음 없음 — 두 체계가 '맞는다'고 하지 않고, 각각 어디에 닿는지만.
+  whyAgree: { en: 'Where each one lands', ko: '각각 어디에 닿나요' },
   whyGrade: { en: 'How the mark was set', ko: '표시를 매긴 방식' },
   shareLabel: { en: 'Saju and astrology:', ko: '사주와 점성:' },
   howDecides: { en: 'How the calendar decides', ko: '달력이 정하는 방식' },
@@ -191,7 +200,8 @@ const UI = {
   },
   pastSr: { en: 'passed', ko: '지난 날' },
   busy: { en: 'Loading', ko: '불러오는 중' },
-  chartDetails: { en: 'Chart details', ko: '차트 자세히' },
+  /** 기술 접힘 — 만세력 · 천문력과 맞춰 볼 수 있는 줄(EN 은 쉬운 말만, 한자 · 로마자 · 점수 없이). */
+  chartDetails: { en: 'For checking against an almanac', ko: '만세력과 맞춰 보기' },
   promise: {
     en: 'A reading is a tendency, not a promise.',
     ko: '읽기는 경향이지 약속이 아니에요.',
@@ -401,8 +411,8 @@ export const HOW_DECIDES: {
       title: { en: 'Saju and astrology', ko: '사주와 점성' },
       paras: [
         {
-          en: "About 9 of 10 parts of a typical mark come from saju; astrology adds the rest. Each day's card shows that day's real share. Saju and astrology land on the same part of life on about 4 in 10 days, about as often as chance, so when they agree it describes the day; it isn't proof.",
-          ko: '보통 표시의 열에 아홉쯤은 사주에서 오고, 나머지를 점성이 더해요. 날마다 카드가 그날의 실제 몫을 보여 줘요. 사주와 점성이 삶의 같은 부분에 닿는 날은 열흘에 네 번쯤으로, 우연과 비슷해요. 그래서 둘이 맞으면 그날을 설명할 뿐, 증거는 아니에요.',
+          en: "About 9 of 10 parts of a typical mark come from saju; astrology adds the rest. Each day's “What set” dots show that day's real share. Saju and astrology land on the same part of life on about 4 in 10 days, about as often as chance, so when they land together it describes the day; it isn't proof.",
+          ko: '보통 표시의 열에 아홉쯤은 사주에서 오고, 나머지를 점성이 더해요. 날마다 ‘정한 것’ 점 열 개가 그날의 실제 몫을 보여 줘요. 사주와 점성이 삶의 같은 부분에 닿는 날은 열흘에 네 번쯤으로, 우연과 비슷해요. 그래서 같은 쪽에 닿아도 그날을 설명할 뿐, 증거는 아니에요.',
         },
       ],
     },
@@ -430,6 +440,8 @@ export const HOW_DECIDES: {
 export function ui(key: UiKey, locale: AppLocale): string {
   return UI[key][locale]
 }
+/** 화면 말 표의 모든 키 — 낱말 검사 테스트(EN 에 한글 · 한자 · 로마자 없음)가 다 훑는다. */
+export const UI_KEYS = Object.keys(UI) as UiKey[]
 
 // ── 날짜 ─────────────────────────────────────────────────────────────
 const parts = (iso: string): [number, number, number] =>
@@ -529,6 +541,17 @@ export const say = {
     locale === 'ko' ? `좋은 날 ${n}일` : `${n} good day${n === 1 ? '' : 's'}`,
   bestDayIs: (iso: string, locale: AppLocale) =>
     locale === 'ko' ? `최고의 날 ${shortDate(iso, locale)}` : `best day ${shortDate(iso, locale)}`,
+  /** 남은 최고의 날 — 오늘이면 'today, Fri, Dec 18'. */
+  bestLeftDate: (iso: string, todayIso: string, locale: AppLocale) =>
+    iso === todayIso
+      ? locale === 'ko'
+        ? `오늘, ${shortDate(iso, locale)}`
+        : `today, ${shortDate(iso, locale)}`
+      : shortDate(iso, locale),
+  noGoodLeft: (month: string, locale: AppLocale) =>
+    locale === 'ko' ? `${month}엔 남은 좋은 날이 없어요.` : `No good days left in ${month}.`,
+  seeMonth: (month: string, locale: AppLocale) =>
+    locale === 'ko' ? `${month} 보기` : `See ${month}`,
   zoneTime: (zone: string, locale: AppLocale) =>
     locale === 'ko' ? `${zone} 시간` : `${zone} time`,
   legendNote: (month: string, locale: AppLocale) =>
@@ -567,11 +590,13 @@ export const say = {
   reportLead: (
     c: { good: number; mixed: number; ordinary: number; easy: number },
     best: string | null,
-    locale: AppLocale
+    locale: AppLocale,
+    /** 이번 달 — 지난 날은 부르지 않고 남은 최고의 날을 부른다(audit F6). */
+    left = false
   ) =>
     locale === 'ko'
-      ? `좋은 날 ${c.good}일, 들쭉날쭉한 날 ${c.mixed}일, 보통 날 ${c.ordinary}일, 쉬어 갈 날 ${c.easy}일이에요.${best ? ` 최고의 날은 ${best}이에요.` : ''}`
-      : `${c.good} good, ${c.mixed} uneven, ${c.ordinary} ordinary and ${c.easy} take-it-easy days.${best ? ` Best day: ${best}.` : ''}`,
+      ? `좋은 날 ${c.good}일, 들쭉날쭉한 날 ${c.mixed}일, 보통 날 ${c.ordinary}일, 쉬어 갈 날 ${c.easy}일이에요.${best ? ` ${left ? '남은 ' : ''}최고의 날은 ${best}이에요.` : ''}`
+      : `${c.good} good, ${c.mixed} uneven, ${c.ordinary} ordinary and ${c.easy} take-it-easy days.${best ? ` ${left ? 'Best day left' : 'Best day'}: ${best}.` : ''}`,
   addMonth: (month: string, locale: AppLocale) =>
     locale === 'ko'
       ? `${month}의 좋은 날을 내 캘린더에`
@@ -616,11 +641,35 @@ export const say = {
     locale === 'ko'
       ? `시계는 '오늘', 날짜, 수월한 시간, 달의 날짜를 바꿔요. 그곳 날짜로 하루를 읽기 때문에 표시도 바뀔 수 있어요. 출생 차트는 늘 태어난 곳(${birthCity}) 기준이에요. 옮기거나 여행하면 날짜와 시각은 새 곳을 따르고, 출생 차트는 그대로예요.`
       : `The clock sets 'today', the dates, the smoother hours and the Moon dates. The marks can change too, because each day is read for that place's date. Your birth chart always uses ${birthCity}, where you were born. If you move or travel, days and hours follow your new place; your birth chart stays the same.`,
-  /** 카드 막대의 읽기 — 숫자는 화면에 쓰지 않고 스크린 리더에만. */
-  evBalance: (lift: number, pull: number, locale: AppLocale) =>
-    locale === 'ko'
-      ? `올림 ${lift.toFixed(1)}, 내림 ${pull.toFixed(1)} — 매일 같은 기준`
-      : `Lifts ${lift.toFixed(1)}, pulls ${pull.toFixed(1)} on the same scale every day`,
+  /**
+   * 'What set today' 10점 막대의 읽기 이름 — 몫 문장과 같은 수(sajuParts). 10 은 점성이 점수에
+   * 하나도 들지 않은 날(반올림이 아니다).
+   */
+  whatSetAria: (label: string, sajuParts: number, locale: AppLocale) => {
+    const rest = 10 - sajuParts
+    if (locale === 'ko')
+      return sajuParts >= 10
+        ? `${label}: 모두 사주, 행성은 없음`
+        : `${label}: 열에 ${sajuParts}쯤 사주, ${rest}쯤 행성`
+    return sajuParts >= 10
+      ? `${label}: all Korean saju, none from the planets`
+      : `${label}: about ${sajuParts} of 10 parts Korean saju, ${rest} from the planets`
+  },
+  /**
+   * 카드 막대의 읽기(스크린 리더) — 엔진 숫자 없이 막대 길이를 말로. 화면 막대와 같은 폭
+   * (barWidth · BAL_SCALE)에서 길이 띠를 고른다.
+   */
+  evBalance: (lift: number, pull: number, locale: AppLocale) => {
+    const band = (x: number) => {
+      const w = barWidth(x, BAL_SCALE)
+      return w >= 60 ? 2 : w >= 30 ? 1 : 0
+    }
+    const en = ['short', 'medium', 'long'] as const
+    const ko = ['짧음', '중간', '김'] as const
+    return locale === 'ko'
+      ? `올림 막대 ${ko[band(lift)]}, 내림 막대 ${ko[band(pull)]} — 매일 같은 기준`
+      : `Lift bar ${en[band(lift)]}, pull bar ${en[band(pull)]}, on the same scale every day`
+  },
   hoursValue: (hours: string, zone: string, role: 'here' | 'born', locale: AppLocale) =>
     role === 'here'
       ? locale === 'ko'

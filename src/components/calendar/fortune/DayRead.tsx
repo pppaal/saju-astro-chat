@@ -2,14 +2,17 @@
 
 /**
  * 하루 읽기 — 모바일 바텀 시트와 데스크톱 고정 패널이 같은 내용을 쓴다.
- * 순서(cal4 프로토타입 그대로): 날짜 머리 + 기준 줄 → 등급 · 한 줄(day cross v2) →
- * 'Why this mark' 카드 → Good for / Try not to → Tip → 시간 · 달력 메모 · 다음 좋은 날 →
- * 그다음 날들 → 내 캘린더에 넣기 · 이날 물어보기 → 'Why this day?'.
+ * 순서: 날짜 머리 + 기준 줄 → 등급 · 한 줄(day cross v2) → 'Why:' 한 문장 → 'What set today'
+ * 10점 막대 → 접힘 'See every reason'(근거 카드, 처음엔 닫힘) → Good for / Try not to → Tip →
+ * 시간 · 달력 메모 · 다음 좋은 날 → 그다음 날들 → 내 캘린더에 넣기 · 이날 물어보기 → 'Why this day?'.
+ * (근거 카드가 접힌 뒤로 Good for 목록이 바로 아래라, 그 첫 줄만 따로 보이던 'Good for:' 한 줄은 뺐다
+ * — 같은 말이 두 번 붙어 나왔다.)
  *
  * 'Why this day?' 는 날마다 같은 순서: Your chart in plain words → What set the mark →
- * Also in the planets → Do they agree? → How the mark was set → In the background →
- * Calendar notes → How the marks work → Chart details(한자 · 한글은 여기에만). 카드의 이유 칩을
- * 누르면 접힘과 Chart details 를 열고 그 줄로 스크롤해 강조한다.
+ * Also in the planets → Where each one lands → How the mark was set → In the background →
+ * Calendar notes → How the marks work → For checking against an almanac(EN 은 쉬운 말만 — 한자 ·
+ * 한글 · 로마자 · 점수 없이). 카드의 이유 칩을 누르면 접힘과 그 마지막 접힘을 열고 그 줄로 스크롤해
+ * 강조한다.
  */
 import { useRef, useState, type MouseEvent } from 'react'
 import type { AppLocale } from '@/i18n/localeSwitch'
@@ -28,12 +31,15 @@ import {
 import { googleCalendarLink } from '@/lib/calendar-engine/plain/ics'
 import { Icon } from './icons'
 import { DayStrip } from './DayStrip'
-import { BAR_SCALE, EvidenceCard, barPct, tagClass } from './EvidenceCard'
+import { BAR_SCALE, EvidenceCard, WhatSet, WhyLine, barPct, tagClass } from './EvidenceCard'
 import { cx, kindClass, nextDays, nextGoodIso, tense, type DayIndex } from './calendarView'
 import styles from './FortuneCalendar.module.css'
 
 /** 출생 시각을 넣는 곳(프로필). */
 export const ADD_BIRTH_TIME_HREF = '/profile'
+
+/** 'For checking against an almanac' 줄의 data-dkey — 엔진 키(한자 · 한글이 섞인다)를 ASCII 로. */
+export const dkeyAttr = (key: string): string => encodeURIComponent(key)
 
 /** 접힘 'What set the mark' 한 줄 — 부호 · 쉬운 이름 · 크기 · 'Counted N ways' · 고정 척도 막대. */
 function MarkRow({ r, locale: L }: { r: PlainReason; locale: AppLocale }) {
@@ -97,11 +103,14 @@ export function DayHero({
   month,
   locale,
   as,
+  sub = true,
 }: {
   day: PlainDay
   month: PlainMonth
   locale: AppLocale
   as: 'h2' | 'h3'
+  /** 'Compared with your other days in …' 줄 — 오늘 카드(격자 위)는 첫 화면을 아끼려고 뺀다. */
+  sub?: boolean
 }) {
   const H = as
   return (
@@ -109,7 +118,7 @@ export function DayHero({
       <Icon id={day.k} className={cx(styles.ic, styles.big)} />
       <div>
         <H>{KIND_WORDS[day.k].title[locale]}</H>
-        <p>{say.heroSub(day.k, month.name, locale)}</p>
+        {sub && <p>{say.heroSub(day.k, month.name, locale)}</p>}
       </div>
     </div>
   )
@@ -141,7 +150,10 @@ export function DayRead(props: DayReadProps) {
   const sajuGroups = ev?.groups.filter((g) => g.system === 'saju') ?? []
   const astroGroups = ev?.groups.filter((g) => g.system === 'astrology') ?? []
 
-  /** 이유 칩 → 접힘 · Chart details 를 열고 그 줄로 스크롤해 강조(포커스도 옮긴다). */
+  /**
+   * 이유 칩 → 접힘 · 'For checking against an almanac' 을 열고 그 줄로 스크롤해 강조(포커스도 옮긴다).
+   * 줄의 data-dkey 는 키를 인코딩한 값(dkeyAttr) — 엔진 키의 한자 · 한글이 DOM 에 그대로 남지 않게.
+   */
   const showDetail = (key: string) => {
     setHl(key)
     if (foldRef.current) foldRef.current.open = true
@@ -149,7 +161,7 @@ export function DayRead(props: DayReadProps) {
     requestAnimationFrame(() => {
       const row = Array.from(
         detRef.current?.querySelectorAll<HTMLElement>('[data-dkey]') ?? []
-      ).find((el) => el.dataset.dkey === key)
+      ).find((el) => el.dataset.dkey === dkeyAttr(key))
       if (!row) return
       const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
       row.scrollIntoView?.({ block: 'center', behavior: reduce ? 'auto' : 'smooth' })
@@ -214,17 +226,19 @@ export function DayRead(props: DayReadProps) {
       <div className={cx(styles.drTop, kindClass(day.k))}>
         <DayHero day={day} month={month} locale={L} as="h3" />
         <p className={styles.line}>{t(day.line)}</p>
-        {/* 첫 화면 5초 — 어떤 날인지(표시 · 한 줄) 다음에 무엇을 하면 좋은지 한 줄. 전체 목록은 아래. */}
-        {day.good[0] && (
-          <p className={styles.doLine}>
-            <Icon id="yes" className={styles.ic} />
-            <span>
-              <b>{ui('goodFor', L)}:</b> {day.good[0].t}
-            </span>
-          </p>
-        )}
+        {/* 왜 그런 날인지 — 엔진이 고른 사주 줄 · 점성 줄을 한 문장으로, 그리고 둘의 몫(10점). */}
+        {ev && <WhyLine ev={ev} locale={L} />}
+        {ev && <WhatSet sajuParts={ev.share.sajuParts} isToday={isToday} locale={L} />}
       </div>
-      {ev && <EvidenceCard ev={ev} locale={L} onDetail={showDetail} />}
+      {/* 근거 줄은 접힘 안에(처음엔 닫힘) — <details>/<summary> 라 키보드(Enter · Space)로 연다. */}
+      {ev && (
+        <details className={styles.every}>
+          <summary>
+            {ui('seeEvery', L)} <Icon id="right" className={styles.ic} />
+          </summary>
+          <EvidenceCard ev={ev} locale={L} onDetail={showDetail} />
+        </details>
+      )}
 
       <div className={styles.lists}>
         {day.good.length > 0 && (
@@ -482,7 +496,7 @@ export function DayRead(props: DayReadProps) {
                   return (
                     <div key={`${r.key ?? r.label}-${i}`} style={{ display: 'contents' }}>
                       <dt
-                        data-dkey={r.key}
+                        data-dkey={r.key ? dkeyAttr(r.key) : undefined}
                         tabIndex={r.key ? -1 : undefined}
                         className={on ? styles.hl : undefined}
                       >

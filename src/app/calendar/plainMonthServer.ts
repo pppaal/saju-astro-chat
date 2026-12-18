@@ -66,8 +66,12 @@ export const PLAIN_MONTH_RANGE = 12
 /**
  * 쉬운 달력 캐시 행의 모양 버전 — PlainMonth 타입이 바뀌면 올린다(배포 태그와 함께 키에 접힌다).
  * p2: 'Why this mark' 근거(PlainDay.ev) · 달의 'Your chart in plain words'(chart), caption 제거.
+ * p3: 기술 접힘(why.details · 달 details)이 'For checking against an almanac' — EN 은 쉬운 말만
+ *     (간지는 'Yin Wood Ox', 한자 · 한글 · 로마자 · 엔진 이름 · 점수 없이). 판정 필드는 그대로.
+ * p4: 하루 한 문장 'Why:'(ev.because — 카드가 고른 사주 줄 · 점성 줄을 말 표로), 달력 메모에도
+ *     그 줄. 판정 필드는 그대로.
  */
-export const PLAIN_MONTH_ROW_VERSION = 'p2'
+export const PLAIN_MONTH_ROW_VERSION = 'p4'
 
 /**
  * 배포 태그 — 이 배포의 커밋(Vercel 시스템 변수 VERCEL_GIT_COMMIT_SHA, 빌드 · 실행 모두 노출).
@@ -148,7 +152,7 @@ export function balanceStableFor(birth: BirthInput, timeUnknown: boolean): boole
   }
 }
 
-/** 본명 컨텍스트 → 쉬운 달력의 본명 입력(근거 카드 · 'Your chart in plain words' · Chart details). */
+/** 본명 컨텍스트 → 쉬운 달력의 본명 입력(근거 카드 · 'Your chart in plain words' · almanac 접힘). */
 export function plainNatalOf(
   natal: NatalContext,
   birth: BirthInput,

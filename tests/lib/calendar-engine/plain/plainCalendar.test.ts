@@ -236,7 +236,7 @@ describe('plain wording is honest and paired', () => {
       expect(v.title.en).not.toMatch(/mixed/i)
     }
     expect(ui('tryNot', 'en')).toBe('Try not to')
-    expect(ui('chartDetails', 'en')).toBe('Chart details')
+    expect(ui('chartDetails', 'en')).toBe('For checking against an almanac')
   })
 
   it('screen chrome (UI table) has both languages and passes the honesty check', () => {

@@ -39,9 +39,9 @@ export interface PlainEvent {
 export interface PlainRow {
   label: string
   text: string
-  /** Chart details — 'Why this mark' 칩이 스크롤해 강조하는 줄의 키(PlainReason.key). */
+  /** almanac 접힘 — 'Why this mark' 칩이 스크롤해 강조하는 줄의 키(PlainReason.key). */
   key?: string
-  /** 굵게 앞에 붙는 쉬운 이름(Chart details 의 이유 줄). */
+  /** 굵게 앞에 붙는 쉬운 이름(almanac 접힘의 이유 줄). */
   head?: string
   /** 줄 끝 링크 — 'Add your birth time'. */
   link?: 'addTime'
@@ -55,7 +55,7 @@ export type ReasonTag = { size: 'big' | 'medium' | 'small' | null; dir: 'lift' |
  * 쉬운 말만 — 한자 · 한글 용어는 details 에만.
  */
 export interface PlainReason {
-  /** 안정 키 — Chart details 줄의 키이기도 하다. */
+  /** 안정 키 — almanac 접힘 줄의 키이기도 하다. */
   key: string
   system: 'saju' | 'astrology'
   /** 카드 글(첫 줄 · 점성 줄은 짧은 이름, 둘째 줄은 이름 + 영역). */
@@ -93,7 +93,10 @@ export interface PlainEvidence {
   verdictSub?: 'pullsBigger' | 'liftsBigger' | 'curveHigh' | 'curveLow'
   /** 위 8 의 + 합 · − 합(절댓값) — 카드 막대(고정 척도 26). */
   balance: { lift: number; pull: number }
-  /** 카드 '내 사주에서' — 많아야 둘. 첫 줄은 그날 문장의 사주 사실. */
+  /**
+   * 카드 '내 사주에서' — 많아야 셋(판정이 양쪽을 말하는 날, 빠진 쪽이 셋째 줄로). 첫 줄은 그날
+   * 문장의 사주 사실.
+   */
   saju: PlainReason[]
   /** 카드 '점성에서' — 위 8 안의 가장 높은 점성 항목. 없으면 null. */
   astro: PlainReason | null
@@ -101,11 +104,22 @@ export interface PlainEvidence {
   astroMore?: string
   /** astro 가 null 일 때 — 그날 접촉이 작아서인지(small), 접촉이 아예 없어서인지(none). */
   astroNone?: 'small' | 'none'
-  /** 'About 9 of 10 parts saju, 1 part astrology.' — 카드 바닥과 접힘이 같은 문자열을 쓴다. */
+  /**
+   * 사주 몫(1–10, 점성이 셌으면 1–9)과 그 문장 'About 9 of 10 parts saju, 1 part astrology.'.
+   * 화면 위쪽은 sajuParts 로 10점 막대('What set today: Korean saju ●●●●●●●●●○ planets')를 그리고,
+   * 문장(방향 덧말 포함)은 접힘 'How the mark was set' 에만 둔다.
+   */
   share: { sajuParts: number; text: string }
+  /**
+   * 하루 한 문장 'Why:' — 이 카드가 이미 고른 사주 줄 하나(saju = this.saju 의 자리, 사주 줄이
+   * 없으면 -1)와 점성 줄(astro = this.astro 를 썼나)을 말 표(dayEvidenceWords becauseWords)로
+   * 옮긴 것(22 낱말 이하). 새 판단이 아니다 — 고른 줄의 크기 · 방향 띠(tag)를 그대로 말한다.
+   * 두 체계가 '맞는다'고 하지 않는다.
+   */
+  because: { text: string; saju: number; astro: boolean }
   /** 위 8 의 모든 묶음 — 사주(큰 것부터) 다음 점성(순위대로). */
   groups: PlainReason[]
-  /** 'Do they agree?' — 4-in-10 기준율은 여기에만. */
+  /** 'Where each one lands' — 4-in-10 기준율은 여기에만. */
   agree: string[]
   /** 'Also in the planets (not counted)' — 점수에 들지 않은 그날 정확한 접촉. */
   also: string[]
@@ -120,7 +134,7 @@ export interface PlainWhy {
   background: PlainRow[]
   /** 달 · 절기 · 식(蝕) 메모. */
   notes: string[]
-  /** 'Chart details' — 한자 · 용어 · 기호(사주를 아는 독자용). */
+  /** 'For checking against an almanac' 접힘 — 만세력과 맞춰 볼 줄. EN 은 쉬운 말(한자 · 로마자 · 점수 없음), KO 는 한자 · 용어 그대로. */
   details: PlainRow[]
 }
 
@@ -180,7 +194,7 @@ export interface PlainMonth {
   days: PlainDay[]
   /** 리포트 '왜' — 배경 줄(10년 · 올해 · 이달). */
   background: PlainRow[]
-  /** 리포트 'Chart details'. */
+  /** 리포트의 'For checking against an almanac' 줄. */
   details: PlainRow[]
   /**
    * 'Your chart in plain words' — 본명이라 날마다 같다(그래서 하루가 아니라 달에 한 번).

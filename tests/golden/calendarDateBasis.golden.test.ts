@@ -231,12 +231,10 @@ describeRealEphemeris('calendar date basis on the real engine', () => {
 
     // Chart details 의 Clock 줄 — 하루는 LA, 출생 차트는 서울.
     const clock = JSON.stringify(la.days[19])
-    expect(clock).toContain(
-      'Days and hours: Los Angeles time (America/Los_Angeles), where you are now.'
-    )
+    expect(clock).toContain('Days and hours: Los Angeles time, where you are now.')
     expect(clock).toContain('Your birth chart always uses where you were born.')
     expect(JSON.stringify(seoul.days[19])).toContain(
-      'Days and hours: Seoul time (Asia/Seoul), where you were born.'
+      'Days and hours: Seoul time, where you were born.'
     )
     // 출생 차트(본명 표)는 같다.
     expect(la.chart).toEqual(seoul.chart)

@@ -80,6 +80,17 @@ function evidence(d: number, k: DayKind): PlainEvidence {
     share: sky
       ? { sajuParts: 9, text: 'About 9 of 10 parts saju, 1 part astrology.' }
       : { sajuParts: 10, text: 'All 10 parts from saju.' },
+    because: sky
+      ? {
+          text: "In saju, the day's Earth feeding your core Metal is a big lift; the Moon in harmony with your Venus adds a small lift.",
+          saju: 0,
+          astro: true,
+        }
+      : {
+          text: "In saju, the day's Earth feeding your core Metal is a big lift; the planets add too little to count.",
+          saju: 0,
+          astro: false,
+        },
     groups: [
       { ...STEM, ways: "Counted 3 ways: the day's theme, the day's Earth, a support pattern." },
       RUB,
@@ -121,17 +132,17 @@ function day(ym: string, d: number, k: DayKind, monthName: string): PlainDay {
       ],
       notes: [],
       details: [
-        { label: 'Day pillar', text: '戊辰 (mujin) · Earth Dragon' },
+        { label: 'Day pillar', text: 'Yang Earth Dragon' },
         {
           label: 'Saju · big lift',
           head: 'Earth day feeds your core Metal',
-          text: "Direct Resource 正印 (jeongin), the day's ten god",
+          text: 'Day stem Yang Earth · your core element Metal · Earth feeds Metal (producing cycle)',
           key: 'stem',
         },
         {
           label: 'Saju · medium pull',
           head: 'Dragon day rubs against your birth-year Pig',
-          text: '辰亥怨嗔 · wonjin',
+          text: 'Dragon (day) and Pig (your birth year): a resentment pair',
           key: 'rel:辰|year|b',
         },
         ...(d % 2 === 0
@@ -139,7 +150,7 @@ function day(ym: string, d: number, k: DayKind, monthName: string): PlainDay {
               {
                 label: 'Astrology · small lift',
                 head: 'Moon in harmony with your birth Venus',
-                text: 'Moon △ Venus · exact 1:20 pm Seoul time (04:20 UTC)',
+                text: 'Moon trine your birth Venus · exact at 1:20 pm Seoul time (04:20 UTC)',
                 key: 'astro:Moon △ Venus',
               },
             ]
@@ -208,7 +219,7 @@ export function makeMonth(
     background: [
       { label: 'This year', text: 'Responsibility and reputation. It asks a bit more of you.' },
     ],
-    details: [{ label: 'Month pillar', text: '庚子 (gyeongja)' }],
+    details: [{ label: 'Saju month', text: 'Yang Metal Rat' }],
     chart: {
       rows: [
         {
