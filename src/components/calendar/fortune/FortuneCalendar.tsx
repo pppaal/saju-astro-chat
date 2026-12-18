@@ -53,7 +53,7 @@ import {
 } from '@/lib/datetime/dayBasisShared'
 import { IconSprite } from './icons'
 import { MonthGrid } from './MonthGrid'
-import { TodayCard } from './TodayCard'
+import { TodayCard, WeekAhead } from './TodayCard'
 import { BestDays } from './BestDays'
 import { MonthReport } from './MonthReport'
 import { ADD_BIRTH_TIME_HREF, DayRead } from './DayRead'
@@ -543,7 +543,7 @@ export default function FortuneCalendar({
   }, [sheetIso, sheetOn, setBackgroundInert])
 
   // 데스크톱 패널(자기 스크롤)도 다른 날을 고르면 맨 위로 — 예전 스크롤 자리에 남으면 날짜 · 표시 ·
-  // 한 줄 · 근거 카드가 위로 숨어 첫 화면이 빈다(리뷰 P2). 칩이 Chart details 로 내린 뒤에도 같다.
+  // 한 줄 · 근거 카드가 위로 숨어 첫 화면이 빈다(리뷰 P2). 칩이 almanac 접힘으로 내린 뒤에도 같다.
   useEffect(() => {
     const p = panelRef.current
     if (p) p.scrollTop = 0
@@ -791,6 +791,21 @@ export default function FortuneCalendar({
 
       <div className={styles.layout}>
         <div className={styles.colMain}>
+          {/* 오늘 카드는 휴대폰 · 태블릿에서 달 격자 위(audit F6) — 넓은 화면은 옆 패널이 오늘을 연다.
+              어느 달을 보든 남겨 둬서, 달을 넘겨도 격자와 넘김 버튼이 위아래로 뛰지 않는다. */}
+          {today && (
+            <div className={styles.todayWrap}>
+              <TodayCard
+                day={today}
+                month={months[todayYm] ?? month}
+                locale={L}
+                todayIso={todayIso}
+                idx={idx}
+                onOpen={openDay}
+              />
+            </div>
+          )}
+
           <MonthGrid
             month={month}
             locale={L}
@@ -823,14 +838,7 @@ export default function FortuneCalendar({
 
           {today && ym === todayYm && (
             <div className={styles.todayWrap}>
-              <TodayCard
-                day={today}
-                month={month}
-                locale={L}
-                todayIso={todayIso}
-                idx={idx}
-                onOpen={openDay}
-              />
+              <WeekAhead locale={L} todayIso={todayIso} idx={idx} onOpen={openDay} />
             </div>
           )}
 

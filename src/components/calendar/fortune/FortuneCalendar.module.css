@@ -31,7 +31,7 @@
   --wash-good: #fff6e3;
   --wash-easy: #eef2f6;
   /* 'Why this mark' — 올림 · 내림 막대(CVD ΔE ≥ 20.8 · 채도 ≥ 0.1 검증), 몫 칸(점성 칸은 빗금 —
-     색만이 아니라 글이 늘 뜻을 싣는다), Chart details 강조. */
+     색만이 아니라 글이 늘 뜻을 싣는다), almanac 접힘 줄 강조. */
   --lift-bar: #c26a00;
   --pull-bar: #3a6fa8;
   --saju-block: #4a463f;
@@ -519,7 +519,26 @@
 
 /* ---------- today card ---------- */
 .today {
-  padding: 16px 16px 14px;
+  padding: 10px 16px 12px;
+}
+/* 오늘 카드는 달 격자 위에 온다 — 390x844 첫 화면에 6줄 달(공휴일 줄 포함)의 마지막 줄까지
+   들어가게 줄인다. 'Read today in full' 은 44px 누르는 높이를 지키되 위아래 여백과 겹치게 둔다. */
+.today .todayH {
+  margin: -10px 0 -10px;
+}
+.today .hero {
+  margin-top: 4px;
+}
+.today .big {
+  font-size: 34px;
+}
+.today .hero h2 {
+  font-size: 22px;
+}
+.today .line {
+  margin-top: 4px;
+  font-size: 15.5px;
+  line-height: 1.36;
 }
 .kGood.today,
 .kBest.today {
@@ -601,13 +620,78 @@
   margin: 0;
 }
 
+/* 오늘 카드 — 다음 좋은 날 줄(누르면 그날이 열린다). 첫 화면에 격자와 같이 보이게 한 줄로. */
+.todayNext {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  margin: 6px 0 -8px;
+  padding: 2px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line-2);
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.todayNextLab {
+  flex: none;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.todayNextVal {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.todayNextVal small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--ink-3);
+}
+/* 이번 달에 남은 좋은 날이 없을 때 다음 달로 — 머리줄 안의 글자 버튼. */
+.mlineBtn {
+  border: 0;
+  background: none;
+  padding: 6px 2px;
+  margin: -6px 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
 /* ---------- 7-day strip ---------- */
+/* 앞으로 7일(모바일 · 태블릿) — 달 격자 아래 카드. */
+.week {
+  padding: 4px 12px 12px;
+}
 .stripH {
   margin: 14px 0 6px;
   display: flex;
   justify-content: space-between;
   align-items: baseline;
 }
+.week .stripH {
+  margin-top: 10px;
+}
+.stripH h2,
 .stripH h3 {
   margin: 0;
   font-size: 13px;
@@ -1999,6 +2083,16 @@ span.factStatic {
     padding: 10px 0 10px 8px;
     min-width: 0;
     min-height: 44px;
+  }
+  .root.root.root .todayNext {
+    padding: 2px 0 0;
+    min-width: 0;
+    min-height: 44px;
+  }
+  .root.root.root .mlineBtn {
+    padding: 6px 2px;
+    min-width: 0;
+    min-height: 0;
   }
   .root.root.root .fact {
     padding: 0;

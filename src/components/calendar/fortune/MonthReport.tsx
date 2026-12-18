@@ -3,13 +3,13 @@
 /**
  * 달 리포트 카드 — 제목은 개수(판정 단어 없음, clarity G4), 이달의 주제(월운 구간), 쉬어 갈 날,
  * 달력 메모, 좋은 날 한꺼번에 내 캘린더에 넣기, 'Why does {month} read this way?' 접힘
- * (배경 줄 → Chart details).
+ * (배경 줄 → 'For checking against an almanac').
  */
 import type { AppLocale } from '@/i18n/localeSwitch'
 import type { PlainMonth } from '@/lib/calendar-engine/plain/plainTypes'
 import { say, shortDate, ui } from '@/lib/calendar-engine/plain/plainWords'
 import { Icon } from './icons'
-import { cx, isGood } from './calendarView'
+import { bestDayLeft, cx, isGood, monthPhase } from './calendarView'
 import styles from './FortuneCalendar.module.css'
 
 export function MonthReport({
@@ -26,7 +26,13 @@ export function MonthReport({
   onAddMonth: (isos: string[]) => void
 }) {
   const c = m.counts
-  const bestIso = m.best ? `${m.ym}-${String(m.best).padStart(2, '0')}` : null
+  // 이번 달은 남은 최고의 날만 부른다(지난 날 X, audit F6). 지난 달 · 앞 달은 엔진의 최고의 날.
+  const now = monthPhase(m.ym, todayIso) === 'now'
+  const bestIso = now
+    ? bestDayLeft(m, todayIso)
+    : m.best
+      ? `${m.ym}-${String(m.best).padStart(2, '0')}`
+      : null
   const easy = m.days.filter((d) => d.k === 'easy')
   const goodsLeft = m.days.filter((d) => isGood(d) && d.iso >= todayIso)
   const fromToday = todayIso.startsWith(m.ym)
@@ -38,7 +44,9 @@ export function MonthReport({
       <h2 id="fc-report" className={cx(styles.title, styles.serif)}>
         {say.reportTitle(c.good, m.name, L)}
       </h2>
-      <p className={styles.lead}>{say.reportLead(c, bestIso ? shortDate(bestIso, L) : null, L)}</p>
+      <p className={styles.lead}>
+        {say.reportLead(c, bestIso ? shortDate(bestIso, L) : null, L, now)}
+      </p>
 
       <h3>{ui('monthAbout', L)}</h3>
       <div className={styles.rows}>

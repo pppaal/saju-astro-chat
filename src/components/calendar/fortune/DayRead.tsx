@@ -95,11 +95,14 @@ export function DayHero({
   month,
   locale,
   as,
+  sub = true,
 }: {
   day: PlainDay
   month: PlainMonth
   locale: AppLocale
   as: 'h2' | 'h3'
+  /** 'Compared with your other days in …' 줄 — 오늘 카드(격자 위)는 첫 화면을 아끼려고 뺀다. */
+  sub?: boolean
 }) {
   const H = as
   return (
@@ -107,7 +110,7 @@ export function DayHero({
       <Icon id={day.k} className={cx(styles.ic, styles.big)} />
       <div>
         <H>{KIND_WORDS[day.k].title[locale]}</H>
-        <p>{say.heroSub(day.k, month.name, locale)}</p>
+        {sub && <p>{say.heroSub(day.k, month.name, locale)}</p>}
       </div>
     </div>
   )

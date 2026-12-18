@@ -7,9 +7,17 @@
  */
 import type { AppLocale } from '@/i18n/localeSwitch'
 import type { ActivityGroup, PlainEvent, PlainMonth } from '@/lib/calendar-engine/plain/plainTypes'
-import { KIND_WORDS, dowHeads, longDate, say, ui } from '@/lib/calendar-engine/plain/plainWords'
+import {
+  KIND_WORDS,
+  addMonths,
+  dowHeads,
+  longDate,
+  monthName,
+  say,
+  ui,
+} from '@/lib/calendar-engine/plain/plainWords'
 import { Icon } from './icons'
-import { cx, isGood, kindClass } from './calendarView'
+import { bestDayLeft, cx, isGood, kindClass, monthPhase } from './calendarView'
 import styles from './FortuneCalendar.module.css'
 
 export interface MonthGridProps {
@@ -36,6 +44,11 @@ export function MonthGrid(p: MonthGridProps) {
   const { month: m, locale: L, todayIso } = p
   const inMonth = todayIso.startsWith(m.ym)
   const bestIso = m.best ? `${m.ym}-${String(m.best).padStart(2, '0')}` : null
+  // 머리줄은 지난 날을 부르지 않는다(audit F6): 이번 달은 '남은 최고의 날', 앞 달은 개수 + 최고의
+  // 날, 지난 달은 개수만.
+  const phase = monthPhase(m.ym, todayIso)
+  const left = phase === 'now' ? bestDayLeft(m, todayIso) : null
+  const nextName = monthName(Number(addMonths(m.ym, 1).slice(5)), L)
   const kinds = new Set(m.events.map((e) => e.kind))
   const blanks = Array.from({ length: m.firstDow }, (_, i) => i)
 
@@ -74,9 +87,35 @@ export function MonthGrid(p: MonthGridProps) {
         </button>
       </div>
       <p className={styles.mline}>
-        <b>{say.goodDaysCount(m.counts.good, L)}</b>
-        {bestIso && <> · {say.bestDayIs(bestIso, L)}</>} ·{' '}
-        <span className={styles.zoneTag}>{say.zoneTime(p.zone, L)}</span>
+        {phase !== 'now' ? (
+          <>
+            <b>{say.goodDaysCount(m.counts.good, L)}</b>
+            {phase === 'future' && bestIso && <> · {say.bestDayIs(bestIso, L)}</>}
+          </>
+        ) : left ? (
+          <>
+            {ui('bestLeft', L)} <b>{say.bestLeftDate(left, todayIso, L)}</b>
+          </>
+        ) : (
+          <>
+            <b>{say.noGoodLeft(m.name, L)}</b>
+            {p.canNext && (
+              <>
+                {' '}
+                <button
+                  type="button"
+                  className={styles.mlineBtn}
+                  onClick={p.onNext}
+                  onPointerEnter={p.onNextIntent}
+                  onFocus={p.onNextIntent}
+                >
+                  {say.seeMonth(nextName, L)}
+                </button>
+              </>
+            )}
+          </>
+        )}{' '}
+        · <span className={styles.zoneTag}>{say.zoneTime(p.zone, L)}</span>
       </p>
       <p className={styles.keyline}>
         <span>

@@ -97,6 +97,8 @@ const UI = {
   },
   onCalendar: { en: 'On the calendar', ko: '달력 메모' },
   nextGoodDay: { en: 'Next good day', ko: '다음 좋은 날' },
+  // 이번 달 머리줄 — 지난 날은 부르지 않는다(audit F6).
+  bestLeft: { en: 'Best day left:', ko: '남은 최고의 날:' },
   nextGoodFromToday: { en: 'Next good day from today', ko: '오늘부터 다음 좋은 날' },
   addToCalendar: { en: 'Add to calendar', ko: '내 캘린더에 넣기' },
   askAbout: { en: 'Ask about this day', ko: '이날 물어보기' },
@@ -530,6 +532,17 @@ export const say = {
     locale === 'ko' ? `좋은 날 ${n}일` : `${n} good day${n === 1 ? '' : 's'}`,
   bestDayIs: (iso: string, locale: AppLocale) =>
     locale === 'ko' ? `최고의 날 ${shortDate(iso, locale)}` : `best day ${shortDate(iso, locale)}`,
+  /** 남은 최고의 날 — 오늘이면 'today, Fri, Dec 18'. */
+  bestLeftDate: (iso: string, todayIso: string, locale: AppLocale) =>
+    iso === todayIso
+      ? locale === 'ko'
+        ? `오늘, ${shortDate(iso, locale)}`
+        : `today, ${shortDate(iso, locale)}`
+      : shortDate(iso, locale),
+  noGoodLeft: (month: string, locale: AppLocale) =>
+    locale === 'ko' ? `${month}엔 남은 좋은 날이 없어요.` : `No good days left in ${month}.`,
+  seeMonth: (month: string, locale: AppLocale) =>
+    locale === 'ko' ? `${month} 보기` : `See ${month}`,
   zoneTime: (zone: string, locale: AppLocale) =>
     locale === 'ko' ? `${zone} 시간` : `${zone} time`,
   legendNote: (month: string, locale: AppLocale) =>
@@ -568,11 +581,13 @@ export const say = {
   reportLead: (
     c: { good: number; mixed: number; ordinary: number; easy: number },
     best: string | null,
-    locale: AppLocale
+    locale: AppLocale,
+    /** 이번 달 — 지난 날은 부르지 않고 남은 최고의 날을 부른다(audit F6). */
+    left = false
   ) =>
     locale === 'ko'
-      ? `좋은 날 ${c.good}일, 들쭉날쭉한 날 ${c.mixed}일, 보통 날 ${c.ordinary}일, 쉬어 갈 날 ${c.easy}일이에요.${best ? ` 최고의 날은 ${best}이에요.` : ''}`
-      : `${c.good} good, ${c.mixed} uneven, ${c.ordinary} ordinary and ${c.easy} take-it-easy days.${best ? ` Best day: ${best}.` : ''}`,
+      ? `좋은 날 ${c.good}일, 들쭉날쭉한 날 ${c.mixed}일, 보통 날 ${c.ordinary}일, 쉬어 갈 날 ${c.easy}일이에요.${best ? ` ${left ? '남은 ' : ''}최고의 날은 ${best}이에요.` : ''}`
+      : `${c.good} good, ${c.mixed} uneven, ${c.ordinary} ordinary and ${c.easy} take-it-easy days.${best ? ` ${left ? 'Best day left' : 'Best day'}: ${best}.` : ''}`,
   addMonth: (month: string, locale: AppLocale) =>
     locale === 'ko'
       ? `${month}의 좋은 날을 내 캘린더에`

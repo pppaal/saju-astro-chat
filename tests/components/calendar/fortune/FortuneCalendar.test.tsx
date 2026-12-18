@@ -6,9 +6,10 @@
  *  - 모바일: 날짜 → 바텀 시트(dialog), 닫기 버튼에 포커스, Escape · 배경으로 닫고 누른 칸으로 포커스.
  *  - 데스크톱: 시트 없이 오른쪽 패널이 그 날을 보인다.
  *  - 오늘이 아닌 날의 'today' → 'that day'.
- *  - 'Why this mark' 카드는 한 줄 바로 아래. 칩은 접힘 · Chart details 를 열고 그 줄을 강조한다.
+ *  - 'Why this mark' 카드는 한 줄 바로 아래. 칩은 접힘 · almanac 접힘을 열고 그 줄을 강조한다.
  *    점성에서 센 게 없으면 'Not in the mark'. 몫 문장은 카드와 접힘이 같은 문자열.
- *  - 접힘 순서는 날마다 같다: Your chart in plain words → … → Chart details(마지막).
+ *  - 접힘 순서는 날마다 같다: Your chart in plain words → … → For checking against an almanac(마지막).
+ *  - 휴대폰: 오늘 카드가 달 격자 위, 머리줄은 'Best day left' — 지난 날을 부르지 않는다(audit F6).
  *  - 출생시각 미상: 페이지 안내 + 도움 되는 오행이 시각에 기대면 'Depends on your birth hour'.
  *  - 'Ask about this day' — 입력창만 채우는 상담사 링크 + 실제 상수에서 온 크레딧 안내.
  *  - 다른 달은 /api/calendar/month 로(override 쿼리 포함), 실패하면 안내.
@@ -889,6 +890,95 @@ describe('month report and best days', () => {
     // 지난 날 · 좋은 날이 아닌 날은 흐리게.
     expect(cell('2026-12-04').className).toContain(styles.dimmed)
     expect(cell('2026-12-01').className).toContain(styles.dimmed)
+  })
+})
+
+describe('today first and best day left (phones)', () => {
+  const mline = () =>
+    document.querySelector<HTMLElement>(`section[aria-labelledby="fc-mtitle"] .${styles.mline}`)!
+  const todayCard = () => screen.getByRole('region', { name: 'Today' })
+  const monthCard = () =>
+    document.querySelector<HTMLElement>('section[aria-labelledby="fc-mtitle"]')!
+
+  it('puts the Today card above the month grid and the 7-day strip below it', () => {
+    render(<FortuneCalendar model={makeModel()} />)
+    const card = todayCard()
+    expect(
+      card.compareDocumentPosition(monthCard()) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+    const week = screen.getByRole('heading', { name: 'Next 7 days' }).closest('section')!
+    expect(
+      monthCard().compareDocumentPosition(week) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+    // 짧은 오늘 카드: 등급 · 한 줄 · 다음 좋은 날. Good for · Try not to 는 시트에.
+    expect(within(card).queryByText('Good for')).toBeNull()
+    expect(within(card).queryByText('Next 7 days')).toBeNull()
+    // 위 · 아래 래퍼는 넓은 화면에서 숨는 todayWrap.
+    expect(card.parentElement!.className).toBe(styles.todayWrap)
+  })
+
+  it('opens the next good day from the Today card', async () => {
+    // 12월 11일은 fixture 에서 좋은 날이 아니다 → 다음 좋은 날 줄이 있다.
+    const model = makeModel()
+    const today = model.months[0].days.find((d) => d.iso === model.todayIso)!
+    expect(['good', 'best']).not.toContain(today.k)
+    render(<FortuneCalendar model={model} />)
+    const next = within(todayCard()).getByRole('button', { name: /^Next good day/ })
+    const want = model.months[0].days.find(
+      (d) => d.iso > model.todayIso && (d.k === 'good' || d.k === 'best')
+    )!
+    expect(next.textContent).toContain(`Dec ${want.d}`)
+    fireEvent.click(next)
+    await flushFrames()
+    expect(dialog().textContent).toContain(`December ${want.d}`)
+  })
+
+  it('names the best day left in the header, never a passed day', () => {
+    render(<FortuneCalendar model={makeModel()} />)
+    // fixture: 최고의 날 20일(일요일), 오늘 11일.
+    expect(mline().textContent).toBe('Best day left: Sun, Dec 20 · Seoul time')
+    expect(mline().querySelector('b')!.textContent).toBe('Sun, Dec 20')
+  })
+
+  it('when the best day has passed, names the top good day still ahead', () => {
+    const month = makeMonth('2026-12', { best: 5 })
+    const model = makeModel({ months: [month] })
+    render(<FortuneCalendar model={model} />)
+    const ahead = month.days.filter(
+      (d) => (d.k === 'good' || d.k === 'best') && d.iso >= model.todayIso
+    )
+    const top = [...ahead].sort((a, b) => b.score - a.score || a.d - b.d)[0]
+    const txt = mline().textContent!
+    expect(txt).toMatch(/^Best day left: /)
+    expect(txt).toContain(`Dec ${top.d}`)
+    expect(txt).not.toContain('Dec 5')
+    // 달 리포트도 지난 최고의 날을 부르지 않는다.
+    const lead = document.querySelector<HTMLElement>(`.${styles.report} .${styles.lead}`)!
+    expect(lead.textContent).toContain(`Best day left: `)
+    expect(lead.textContent).toContain(`Dec ${top.d}`)
+    expect(lead.textContent).not.toContain('Dec 5')
+  })
+
+  it('says so plainly when no good day is left and points to next month', async () => {
+    const fetchMock = vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () => ({
+        data: { month: makeMonth(new URL(url, 'http://x').searchParams.get('ym')!) },
+      }),
+    }))
+    vi.stubGlobal('fetch', fetchMock)
+    const model = makeModel({ months: [makeMonth('2026-12', { allEasy: true })] })
+    render(<FortuneCalendar model={model} />)
+    expect(mline().textContent).toBe('No good days left in December. See January · Seoul time')
+    expect(mline().textContent).not.toMatch(/best day/i)
+    fireEvent.click(within(mline()).getByRole('button', { name: 'See January' }))
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('January 2027')
+    )
+    // 다른 달을 봐도 오늘 카드는 그 자리(격자 · 넘김 버튼이 위아래로 뛰지 않는다).
+    expect(todayCard()).toBeTruthy()
+    // 앞 달 머리줄은 개수 + 최고의 날(모두 오늘 뒤).
+    expect(mline().textContent).toMatch(/^\d+ good days · best day Wed, Jan 20 · Seoul time$/)
   })
 })
 
