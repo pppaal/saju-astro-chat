@@ -756,10 +756,17 @@ export default function FortuneCalendar({
 
   // ── 공유(성장 계획 #5) — 기존 공유 라우트로 /r/{token} 링크. 본문은 PlainMonth 의 표시 · 짧은 글만
   // (shareCalendar.ts), 주소창의 출생 쿼리는 쓰지 않는다. 같은 본문이면 만든 링크를 다시 쓴다(행 하나).
-  // 퍼널 calendar.share 는 공유 시트로 보냈거나 링크를 복사했을 때 한 번(닫거나 실패하면 세지 않는다).
+  // 퍼널 calendar.share 는 공유 시트로 보냈거나 링크를 복사했을 때, 만든 링크(토큰) 하나에 이 화면에서 한 번
+  // — 같은 링크를 다시 공유해도 또 세지 않는다(닫거나 실패하면 세지 않는다).
   const [sharingKey, setSharingKey] = useState<string | null>(null)
   const shareBusy = useRef(false)
   const shareUrls = useRef(new Map<string, string>())
+  const shareCounted = useRef(new Set<string>())
+  const countShare = useCallback((url: string) => {
+    if (shareCounted.current.has(url)) return
+    shareCounted.current.add(url)
+    trackFunnel('calendar.share')
+  }, [])
   const runShare = useCallback(
     async (key: string, endpoint: string, body: object, text: string) => {
       if (shareBusy.current) return
@@ -777,7 +784,7 @@ export default function FortuneCalendar({
           return
         }
         const out = await handOff(url, 'DestinyPal', text)
-        if (out === 'shared' || out === 'copied') trackFunnel('calendar.share')
+        if (out === 'shared' || out === 'copied') countShare(url)
         if (out === 'copied') showToast(ui('shareCopied', L))
         else if (out === 'failed') showToast(ui('shareFailed', L))
       } finally {
@@ -785,7 +792,7 @@ export default function FortuneCalendar({
         setSharingKey(null)
       }
     },
-    [L, showToast]
+    [L, countShare, showToast]
   )
   const onShareMonth = useCallback(
     (m: PlainMonth) => {

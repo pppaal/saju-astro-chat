@@ -3,8 +3,9 @@
  *
  *  - 기존 공유 라우트(/api/calendar/share · /api/calendar/day/share)로 보내는 본문은 PlainMonth 의 표시 ·
  *    짧은 글뿐 — 주소창의 출생 쿼리(?date=…)는 보내지도 공유하지도 않는다. 공유되는 URL 은 /r/{token}.
- *  - calendar.share 는 공유 시트로 보냈거나 링크를 복사했을 때 한 번 — 두 번 눌러도 링크 · 이벤트는
- *    하나, 시트를 닫으면 0 번, 같은 달을 다시 공유하면 만든 링크를 다시 쓴다(행 하나).
+ *  - calendar.share 는 공유 시트로 보냈거나 링크를 복사했을 때, 만든 링크(토큰) 하나에 이 화면에서 한 번 —
+ *    두 번 눌러도 링크 · 이벤트는 하나, 시트를 닫으면 0 번, 같은 달을 다시 공유하면 만든 링크를 다시 쓰고
+ *    (행 하나) 이벤트도 다시 세지 않는다(리뷰 F6).
  *  - 예시 달(sample)에는 공유 버튼이 없다(남의 달을 내 것처럼 공유하지 않게).
  */
 import React from 'react'
@@ -117,7 +118,7 @@ describe('Share my month', () => {
     expect(trackFunnel.mock.calls.filter((c) => c[0] === 'calendar.share')).toHaveLength(1)
   })
 
-  it('a double tap makes one link and one event; sharing again reuses the link', async () => {
+  it('a double tap makes one link and one event; sharing again reuses the link and does not count again', async () => {
     render(<FortuneCalendar model={makeModel()} />)
     await act(async () => {
       fireEvent.click(btn('month'))
@@ -132,6 +133,21 @@ describe('Share my month', () => {
     await waitFor(() => expect(share).toHaveBeenCalledTimes(2))
     expect(calls).toHaveLength(1)
     expect(share.mock.calls[1][0].url).toBe('https://destinypal.com/r/tok1')
+    // 같은 토큰 — 이 화면에서 이미 셌다.
+    expect(trackFunnel.mock.calls.filter((c) => c[0] === 'calendar.share')).toHaveLength(1)
+  })
+
+  it('a new link (another day) counts once more', async () => {
+    render(<FortuneCalendar model={makeModel()} />)
+    await act(async () => {
+      fireEvent.click(btn('month'))
+    })
+    await waitFor(() => expect(share).toHaveBeenCalledTimes(1))
+    await act(async () => {
+      fireEvent.click(btn('day'))
+    })
+    await waitFor(() => expect(share).toHaveBeenCalledTimes(2))
+    expect(calls).toHaveLength(2)
     expect(trackFunnel.mock.calls.filter((c) => c[0] === 'calendar.share')).toHaveLength(2)
   })
 
