@@ -196,6 +196,12 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* 휴대폰: 나라 이름(', United States')은 숨긴다 — 머리글이 두 줄을 넘지 않게. */
+@media (max-width: 559px) {
+  .whoCountry {
+    display: none;
+  }
+}
 
 /* ---------- layout ---------- */
 .layout {
@@ -536,7 +542,7 @@
   font-size: 22px;
 }
 /* 'Why:' 한 문장(세 줄까지)과 10점 막대가 더해져도 6줄 달이 첫 화면에 들도록 글자를 한 단계 줄이고,
-   막대는 390px 폭에서 한 줄('What set today: Korean saju ●●●●●●●●●○ planets')에 든다. */
+   막대는 390px 폭에서 한 줄('What set today: Korean saju 9 ●●●●●●●●●○ 1 planets')에 든다. */
 .today .line {
   margin-top: 4px;
   font-size: 15px;
@@ -547,17 +553,22 @@
   font-size: 13px;
   line-height: 1.32;
 }
+/* 두 수('10 · 0')가 더해져도 대체 글꼴(웹 글꼴이 늦거나 막힐 때)로 390px 한 줄에 9px 남게 —
+   점 6px · 사이 3px. */
 .today .whatSet {
   margin-top: 4px;
   font-size: 12px;
-  gap: 3px 6px;
+  gap: 3px 4px;
+}
+.today .wsBar {
+  gap: 3px;
 }
 .today .dots {
   gap: 2px;
 }
 .today .dots i {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
 .kGood.today,
 .kBest.today {
@@ -1126,25 +1137,6 @@
 }
 .drTop .big {
   font-size: 54px;
-}
-/* 첫 화면에서 '무엇을 하면 좋은지' — 한 줄 다음 한 줄(전체 Good for 목록은 근거 카드 아래). */
-.doLine {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-  margin: 8px 0 0;
-  font-size: 15px;
-  line-height: 1.35;
-  color: var(--ink-2);
-}
-.doLine b {
-  color: var(--ink);
-  font-weight: 600;
-}
-.doLine .ic {
-  font-size: 18px;
-  flex: none;
-  margin-top: 1px;
 }
 .drTop .hero h3 {
   font-size: 28px;
@@ -1824,6 +1816,18 @@ span.factStatic {
   font-weight: 600;
   color: var(--ink-2);
 }
+/* 'Korean saju 9 ●●●●●●●●●○ 1 planets' — 한 덩어리(줄이 바뀌면 이름표 다음에서만). */
+.wsBar {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.wsN {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
 .dots {
   display: inline-flex;
   gap: 3px;
@@ -2218,5 +2222,13 @@ span.factStatic {
   }
   .root.root.root .cell {
     min-height: 56px;
+  }
+  /* 6줄 달: 칸 위 여백 2px · 사이 0 으로 18px 을 되찾는다 — 머리줄이 긴 시간대 이름('… · Los Angeles
+     time')이나 'No good days left …' 로 두 줄이 되어도 마지막 줄이 첫 화면에 든다(칸 높이 54px —
+     누르는 높이 44px 이상). */
+  .root.root.root .grid[data-rows='6'] .cell {
+    padding-top: 2px;
+    gap: 0;
+    min-height: 52px;
   }
 }

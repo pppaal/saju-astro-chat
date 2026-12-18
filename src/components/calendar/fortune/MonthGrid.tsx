@@ -115,7 +115,8 @@ export function MonthGrid(p: MonthGridProps) {
             )}
           </>
         )}{' '}
-        · <span className={styles.zoneTag}>{say.zoneTime(p.zone, L)}</span>
+        {/* '·' 도 시간대와 한 덩어리(줄바꿈 없음) — 줄 끝에 '·' 만 남지 않게. */}
+        <span className={styles.zoneTag}>· {say.zoneTime(p.zone, L)}</span>
       </p>
       <p className={styles.keyline}>
         <span>
@@ -143,6 +144,7 @@ export function MonthGrid(p: MonthGridProps) {
         role="group"
         aria-label={`${m.name} ${m.y}`}
         aria-busy={p.loading}
+        data-rows={Math.ceil((m.firstDow + m.days.length) / 7)}
       >
         {blanks.map((i) => (
           <div key={`b${i}`} className={cx(styles.cell, styles.blank)} aria-hidden="true" />

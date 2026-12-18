@@ -748,6 +748,10 @@ export default function FortuneCalendar({
   const sheetDay = sheetIso ? idx.byIso.get(sheetIso) : undefined
   const sheetMonth = sheetDay ? (months[sheetDay.iso.slice(0, 7)] ?? month) : undefined
   const [whoHead, ...whoRest] = model.who.split(' · ')
+  // 태어난 곳의 마지막 ', 나라'('…, United States')는 휴대폰에서 숨긴다 — 머리글이 세 줄로 늘어
+  // 첫 화면의 6줄 달 마지막 줄을 밀어내지 않게(넓은 화면에서는 그대로).
+  const whoLast = whoRest.length > 1 ? whoRest[whoRest.length - 1] : ''
+  const whoCut = whoLast.lastIndexOf(', ')
 
   const readProps = {
     locale: L,
@@ -784,7 +788,14 @@ export default function FortuneCalendar({
           <p className={styles.who}>
             <span className={styles.vh}>{ui('whoLabel', L)}: </span>
             <b>{whoHead}</b>
-            {whoRest.join(' · ')}
+            {whoCut > 0 ? (
+              <>
+                {[...whoRest.slice(0, -1), whoLast.slice(0, whoCut)].join(' · ')}
+                <span className={styles.whoCountry}>{whoLast.slice(whoCut)}</span>
+              </>
+            ) : (
+              whoRest.join(' · ')
+            )}
           </p>
         )}
       </header>

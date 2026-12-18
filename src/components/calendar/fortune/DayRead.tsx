@@ -3,9 +3,10 @@
 /**
  * 하루 읽기 — 모바일 바텀 시트와 데스크톱 고정 패널이 같은 내용을 쓴다.
  * 순서: 날짜 머리 + 기준 줄 → 등급 · 한 줄(day cross v2) → 'Why:' 한 문장 → 'What set today'
- * 10점 막대 → Good for 한 줄 → 접힘 'See every reason'(근거 카드, 처음엔 닫힘) → Good for /
- * Try not to → Tip → 시간 · 달력 메모 · 다음 좋은 날 → 그다음 날들 → 내 캘린더에 넣기 · 이날
- * 물어보기 → 'Why this day?'.
+ * 10점 막대 → 접힘 'See every reason'(근거 카드, 처음엔 닫힘) → Good for / Try not to → Tip →
+ * 시간 · 달력 메모 · 다음 좋은 날 → 그다음 날들 → 내 캘린더에 넣기 · 이날 물어보기 → 'Why this day?'.
+ * (근거 카드가 접힌 뒤로 Good for 목록이 바로 아래라, 그 첫 줄만 따로 보이던 'Good for:' 한 줄은 뺐다
+ * — 같은 말이 두 번 붙어 나왔다.)
  *
  * 'Why this day?' 는 날마다 같은 순서: Your chart in plain words → What set the mark →
  * Also in the planets → Where each one lands → How the mark was set → In the background →
@@ -222,15 +223,6 @@ export function DayRead(props: DayReadProps) {
         {/* 왜 그런 날인지 — 엔진이 고른 사주 줄 · 점성 줄을 한 문장으로, 그리고 둘의 몫(10점). */}
         {ev && <WhyLine ev={ev} locale={L} />}
         {ev && <WhatSet sajuParts={ev.share.sajuParts} isToday={isToday} locale={L} />}
-        {/* 첫 화면 5초 — 어떤 날인지(표시 · 한 줄) 다음에 무엇을 하면 좋은지 한 줄. 전체 목록은 아래. */}
-        {day.good[0] && (
-          <p className={styles.doLine}>
-            <Icon id="yes" className={styles.ic} />
-            <span>
-              <b>{ui('goodFor', L)}:</b> {day.good[0].t}
-            </span>
-          </p>
-        )}
       </div>
       {/* 근거 줄은 접힘 안에(처음엔 닫힘) — <details>/<summary> 라 키보드(Enter · Space)로 연다. */}
       {ev && (

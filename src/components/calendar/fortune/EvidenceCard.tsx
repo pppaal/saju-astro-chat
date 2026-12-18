@@ -76,8 +76,10 @@ export function WhyLine({ ev, locale: L }: { ev: PlainEvidence; locale: AppLocal
 }
 
 /**
- * 'What set today: Korean saju ●●●●●●●●●○ planets' — 몫 문장과 같은 sajuParts(같은 반올림).
- * 점 열 개는 꾸밈이라 읽기 프로그램에는 한 줄 이름(say.whatSetAria)으로.
+ * 'What set today: Korean saju 9 ●●●●●●●●●○ 1 planets' — 몫 문장과 같은 sajuParts(같은 반올림).
+ * 점 옆의 두 수가 열 개를 나눈 몫이라는 걸 보인다(점만 있으면 '10점 만점에 9' 같은 점수로 읽히고,
+ * 열 개가 다 찬 날은 비교할 빈 점도 없다). 끝말 · 수 · 점 · 수 · 끝말은 한 덩어리로 줄이 바뀌지 않아
+ * 'planets' 가 혼자 다음 줄로 가지 않는다. 읽기 프로그램에는 한 줄 이름(say.whatSetAria)으로.
  */
 export function WhatSet({
   sajuParts,
@@ -94,16 +96,16 @@ export function WhatSet({
       <span className={styles.wsLab} aria-hidden="true">
         {label}:
       </span>
-      <span className={styles.wsEnd} aria-hidden="true">
-        {ui('dotSaju', L)}
-      </span>
-      <span className={styles.dots} aria-hidden="true" data-saju={sajuParts}>
-        {Array.from({ length: 10 }, (_, k) => (
-          <i key={k} className={k < sajuParts ? styles.dotSaju : styles.dotAstro} />
-        ))}
-      </span>
-      <span className={styles.wsEnd} aria-hidden="true">
-        {ui('dotPlanets', L)}
+      <span className={styles.wsBar} aria-hidden="true">
+        <span className={styles.wsEnd}>{ui('dotSaju', L)}</span>
+        <b className={styles.wsN}>{sajuParts}</b>
+        <span className={styles.dots} data-saju={sajuParts}>
+          {Array.from({ length: 10 }, (_, k) => (
+            <i key={k} className={k < sajuParts ? styles.dotSaju : styles.dotAstro} />
+          ))}
+        </span>
+        <b className={styles.wsN}>{10 - sajuParts}</b>
+        <span className={styles.wsEnd}>{ui('dotPlanets', L)}</span>
       </span>
     </div>
   )
@@ -120,7 +122,8 @@ export function EvidenceCard({
 }) {
   const v = verdictWords(ev, L)
   return (
-    <section className={styles.evCard} aria-label={ui('evKick', L)}>
+    // 이름은 눈에 보이는 접힘 제목('See every reason')과 같게 — 보이지 않는 'Why this mark' 를 읽지 않게.
+    <section className={styles.evCard} aria-label={ui('seeEvery', L)}>
       <p className={styles.verdict}>
         {v.text}
         {v.sub && (

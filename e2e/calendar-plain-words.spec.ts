@@ -12,7 +12,8 @@
  * 'What set today' dots, the whole grid is still on the first screen, and the header names the best
  * day left (never a day that has passed).
  *
- * Synthetic people only (1992-03-14 08:30 Austin; the preview's sample person). No database needed.
+ * Synthetic people only (1992-03-14 08:30 Austin; 1975-07-30 19:10 Los Angeles; the preview's
+ * sample person). No database needed.
  */
 import { test, expect, type Page } from '@playwright/test'
 import { jargonHits } from '../tests/helpers/plainEnWords'
@@ -21,9 +22,23 @@ const V2 = !['off', '0', 'false'].includes((process.env.CALENDAR_V2 ?? '').trim(
 
 const AUSTIN_QUERY =
   'date=1992-03-14&time=08:30&gender=female&lat=30.2672&lng=-97.7431&tz=America/Chicago&place=Austin%2C+United+States'
+/** A longer birthplace: on a phone the header must still stay at two lines. */
+const LA_QUERY =
+  'date=1975-07-30&time=19:10&gender=female&lat=34.0522&lng=-118.2437&tz=America/Los_Angeles&place=Los+Angeles%2C+United+States'
 
-/** Signed out, fonts blocked (offline and stable), analytics choice already made. */
+/**
+ * Signed out, fonts blocked (offline and stable), analytics choice already made, and the device
+ * clock already known to the server (dp_tz, as the page itself stores it) — so the page does not
+ * refresh itself once mid-check to switch clocks, which could swap the Today card out from under a
+ * measurement. That first-visit switch is covered in calendar-v2.spec.ts (date basis).
+ */
 async function prepare(page: Page) {
+  const zone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)
+  const baseURL = test.info().project.use.baseURL
+  if (baseURL)
+    await page
+      .context()
+      .addCookies([{ name: 'dp_tz', value: encodeURIComponent(zone), url: baseURL }])
   await page.addInitScript(() => {
     try {
       window.localStorage.setItem('destinypal-consent', 'denied')
@@ -144,6 +159,36 @@ async function checkCalendarPhone(page: Page, where: string) {
   expect(dkeys.filter((k) => jargonHits(k).length)).toEqual([])
 }
 
+/** Step to a month whose grid needs six rows; the Today card and the whole grid still fit. */
+async function sixRowMonth(page: Page, query: string) {
+  await prepare(page)
+  await page.goto(`/calendar?${query}`, { waitUntil: 'domcontentloaded' })
+  await expect(title(page)).toBeVisible({ timeout: 90_000 })
+  await dismissConsent(page)
+  // Step forward (up to 6 months) to a month whose grid needs six rows.
+  let stepped = false
+  for (let i = 0; i < 6; i++) {
+    const rows = await grid(page).evaluate((g) => {
+      const cells = g.querySelectorAll('[role="group"] > *').length
+      return Math.ceil(cells / 7)
+    })
+    if (rows === 6) break
+    const before = await title(page).textContent()
+    await page.getByRole('button', { name: 'Next month' }).click()
+    await expect(title(page)).not.toHaveText(before ?? '', { timeout: 60_000 })
+    stepped = true
+  }
+  await expect(todayCard(page)).toBeVisible()
+  const card = await todayCard(page).boundingBox()
+  const g = await grid(page).boundingBox()
+  expect(card!.y + card!.height, 'Today card stays above the grid').toBeLessThanOrEqual(g!.y)
+  const last = await grid(page).locator('[data-iso]').last().boundingBox()
+  expect(last!.y + last!.height, 'last day on the first screen').toBeLessThanOrEqual(844)
+  // A month ahead names its count and best day (all still to come), never 'left'.
+  if (stepped) await expect(grid(page)).not.toContainText('Best day left')
+  expectPlain(await wordsOnScreen(page), 'six-row month, first screen')
+}
+
 test.describe('First-screen words (English)', () => {
   test.skip(!V2, 'CALENDAR_V2 is off for this server')
   test.use({ timezoneId: 'America/Chicago', locale: 'en-US' })
@@ -163,35 +208,22 @@ test.describe('First-screen words (English)', () => {
       await checkCalendarPhone(page, '/calendar (Austin)')
     })
 
-    test('a six-row month still fits under the Today card, and its words are plain', async ({
+    test('a six-row month still fits under the Today card, and its words are plain (Austin)', async ({
       page,
     }) => {
-      await prepare(page)
-      await page.goto(`/calendar?${AUSTIN_QUERY}`, { waitUntil: 'domcontentloaded' })
-      await expect(title(page)).toBeVisible({ timeout: 90_000 })
-      await dismissConsent(page)
-      // Step forward (up to 6 months) to a month whose grid needs six rows.
-      let stepped = false
-      for (let i = 0; i < 6; i++) {
-        const rows = await grid(page).evaluate((g) => {
-          const cells = g.querySelectorAll('[role="group"] > *').length
-          return Math.ceil(cells / 7)
-        })
-        if (rows === 6) break
-        const before = await title(page).textContent()
-        await page.getByRole('button', { name: 'Next month' }).click()
-        await expect(title(page)).not.toHaveText(before ?? '', { timeout: 60_000 })
-        stepped = true
-      }
-      await expect(todayCard(page)).toBeVisible()
-      const card = await todayCard(page).boundingBox()
-      const g = await grid(page).boundingBox()
-      expect(card!.y + card!.height, 'Today card stays above the grid').toBeLessThanOrEqual(g!.y)
-      const last = await grid(page).locator('[data-iso]').last().boundingBox()
-      expect(last!.y + last!.height, 'last day on the first screen').toBeLessThanOrEqual(844)
-      // A month ahead names its count and best day (all still to come), never 'left'.
-      if (stepped) await expect(grid(page)).not.toContainText('Best day left')
-      expectPlain(await wordsOnScreen(page), 'six-row month, first screen')
+      await sixRowMonth(page, AUSTIN_QUERY)
+    })
+
+    // A Los Angeles person seen on a Los Angeles phone: the longer zone name ('· Los Angeles time')
+    // can push the month line to two lines, and the six rows must still fit.
+    test.describe('seen from Los Angeles', () => {
+      test.use({ timezoneId: 'America/Los_Angeles' })
+
+      test('a six-row month still fits under the Today card, and its words are plain (Los Angeles)', async ({
+        page,
+      }) => {
+        await sixRowMonth(page, LA_QUERY)
+      })
     })
 
     test('/calendar before a birth is entered', async ({ page }) => {

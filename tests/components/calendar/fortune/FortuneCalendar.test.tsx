@@ -401,20 +401,21 @@ describe('day sheet (mobile)', () => {
     const dots = within(dialog()).getByRole('img', {
       name: 'What set this day: about 9 of 10 parts Korean saju, 1 from the planets',
     })
-    const doAt = text.indexOf('Good for:')
     const seeAll = text.indexOf('See every reason')
-    // 한 줄 → 'Why:' → 10점 막대 → 할 일 한 줄 → 'See every reason' → 전체 Good for 목록.
+    // 한 줄 → 'Why:' → 10점 막대 → 'See every reason' → 전체 Good for 목록. 'Good for:' 한 줄은
+    // 따로 없다(목록이 바로 아래라 같은 말이 두 번 붙어 나왔다).
     expect(line).toBeGreaterThan(-1)
     expect(why).toBeGreaterThan(line)
     expect(text.indexOf('What set this day:')).toBeGreaterThan(why)
-    expect(doAt).toBeGreaterThan(text.indexOf('What set this day:'))
-    expect(seeAll).toBeGreaterThan(doAt)
-    expect(seeAll).toBeLessThan(text.indexOf('Good for', doAt + 1))
-    // 같은 몫(sajuParts 9): 찬 점 9 · 빈 점 1.
+    expect(seeAll).toBeGreaterThan(text.indexOf('What set this day:'))
+    expect(text.indexOf('Good for')).toBeGreaterThan(seeAll)
+    expect(text).not.toContain('Good for:')
+    // 같은 몫(sajuParts 9): 찬 점 9 · 빈 점 1, 그 옆에 두 수(열을 나눈 몫이라는 걸 보인다).
     expect(dots.querySelectorAll(`.${styles.dotSaju}`)).toHaveLength(9)
     expect(dots.querySelectorAll(`.${styles.dotAstro}`)).toHaveLength(1)
-    expect(dots.textContent).toContain('Korean saju')
-    expect(dots.textContent).toContain('planets')
+    expect(dots.textContent).toBe('What set this day:Korean saju91planets')
+    // 끝말 · 수 · 점 · 수 · 끝말은 한 덩어리(줄바꿈 없음).
+    expect(dots.querySelector(`.${styles.wsBar}`)!.textContent).toBe('Korean saju91planets')
     // 'agree' 배지 · 물음 없음.
     expect(text).not.toMatch(/\bagree/i)
   })
@@ -428,7 +429,8 @@ describe('day sheet (mobile)', () => {
     // <details>/<summary>: 키보드로 여는 기본 요소.
     expect(fold.querySelector(':scope > summary')!.textContent).toContain('See every reason')
     openEvery()
-    const card = within(fold).getByRole('region', { name: 'Why this mark' })
+    // 근거 카드의 이름은 눈에 보이는 접힘 제목과 같다.
+    const card = within(fold).getByRole('region', { name: 'See every reason' })
     const c = within(card)
     expect(c.getByText('More lifted the day than pulled it down.')).toBeTruthy()
     expect(c.getByText('From your saju')).toBeTruthy()
@@ -449,7 +451,7 @@ describe('day sheet (mobile)', () => {
     fireEvent.click(cell('2026-12-21'))
     await flushFrames()
     openEvery()
-    const card = within(within(dialog()).getByRole('region', { name: 'Why this mark' }))
+    const card = within(within(dialog()).getByRole('region', { name: 'See every reason' }))
     expect(card.getByText('Nothing from astrology counted')).toBeTruthy()
     expect(card.getByText('Not in the mark')).toBeTruthy()
     expect(within(dialog()).getByText('Nothing from astrology made the top 8.')).toBeTruthy()
@@ -457,6 +459,8 @@ describe('day sheet (mobile)', () => {
       name: 'What set this day: all Korean saju, none from the planets',
     })
     expect(dots.querySelectorAll(`.${styles.dotSaju}`)).toHaveLength(10)
+    // 다 찬 날도 '10 · 0' 으로 몫임을 보인다(10점 만점 점수로 읽히지 않게).
+    expect(dots.querySelector(`.${styles.wsBar}`)!.textContent).toBe('Korean saju100planets')
     expect(within(dialog()).getByText(/the planets add too little to count/)).toBeTruthy()
   })
 
