@@ -1729,6 +1729,14 @@ button.c.clear:hover .n {
   max-width: 260px;
   margin-top: 14px;
 }
+/* '2월, 내 달력에서' 카드 — 그 순간 한국 날짜 · 음력설(설날)은 다른 명절(첫 화면 입춘 문장에서 옮겨 옴). */
+.febNote {
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--ink-2);
+  margin-top: 10px;
+  text-wrap: pretty;
+}
 
 /* 상태(생성 중 · 실패 · 로그인) */
 .status {

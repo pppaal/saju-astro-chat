@@ -932,33 +932,17 @@ function previewLead(
   lang: L
 ): YearPreviewView['lead'] {
   const ko = lang === 'ko'
-  const korea = ny.koreaDate
-    ? ko
-      ? ` 한국은 이미 ${ny.koreaDate}이에요.`
-      : ` In Korea it’s already ${ny.koreaDate}.`
-    : ''
-  const lny =
-    ny.lunarNewYear && ny.seollal && ny.lunarNewYear !== ny.seollal
-      ? ko
-        ? ` 음력설은 ${ny.lunarNewYear}, 한국의 설날은 ${ny.seollal}이에요.`
-        : ` Lunar New Year is ${ny.lunarNewYear}, and Korea’s Seollal is ${ny.seollal}.`
-      : ny.lunarNewYear
-        ? ko
-          ? ` 음력설은 ${ny.lunarNewYear}이에요.`
-          : ` Lunar New Year is ${ny.lunarNewYear}.`
-        : ''
   const area = firstStretch ? areaShort(firstStretch.area, lang).word : null
+  // 입춘 설명은 한 문장만 — 한국 날짜 · 음력설 · 설날은 아래 '2월, 내 달력에서' 카드(febNote)로(폰 첫 화면에
+  // 첫 몇 주의 세 줄이 다 보이게, 그리고 '사주 새해' 옆에 또 다른 '한국의 새해'를 두지 않게).
   return {
     kicker: ko ? '나의 사주 새해가 시작되는 때' : 'Your Korean new year starts',
     date: ny.dateShort,
     time: ny.time,
     timeNote: ko ? '내 시간' : 'your time',
-    ipchun:
-      (ko
-        ? '1월 1일이 아니에요. 한국 사주는 봄이 시작되는 날, 입춘에 해를 바꿔요.'
-        : 'Not Jan 1. Korean saju turns the year at Ipchun, the first day of spring.') +
-      korea +
-      lny,
+    ipchun: ko
+      ? '1월 1일이 아니에요. 한국 사주는 봄이 시작되는 날, 입춘에 해를 바꿔요.'
+      : 'Not Jan 1. Korean saju turns the year at Ipchun, the first day of spring.',
     firstWeeks:
       first && area
         ? ko
@@ -973,6 +957,36 @@ function previewLead(
         ? `${Y}년에는 한국 사주와 내 출생 차트가 같은 몇 주에 삶의 같은 쪽을 가리키는 때가 없어요.`
         : `In ${Y}, Korean saju and your birth chart never point at the same part of your life in the same weeks.`,
   }
+}
+
+/**
+ * '2월, 내 달력에서' 카드의 한 줄 — 그 순간 한국 날짜, 그리고 음력설(한국에선 설날)은 입춘과 다른 명절이라는
+ * 것. 모두 엔진 값(입춘의 한국 날짜 · 미국 음력설 · 한국 설날). 첫 화면의 입춘 문장에서 옮겨 왔다.
+ */
+function febNoteOf(
+  koreaDate: string | null,
+  lny: string | null,
+  seollal: string | null,
+  lang: L
+): string | null {
+  const ko = lang === 'ko'
+  const korea = koreaDate
+    ? ko
+      ? `내 사주 해가 바뀌는 순간, 한국은 이미 ${koreaDate}이에요.`
+      : `When your saju year turns, it’s already ${koreaDate} in Korea.`
+    : ''
+  const holiday =
+    lny && seollal && lny !== seollal
+      ? ko
+        ? `음력설은 따로 있는 명절이에요: ${lny}, 한국의 설날은 ${seollal}.`
+        : `Lunar New Year is a different holiday: ${lny}, or ${seollal} in Korea, where it’s called Seollal.`
+      : lny
+        ? ko
+          ? `음력설(한국의 설날)은 따로 있는 명절이에요: ${lny}.`
+          : `Lunar New Year (Seollal in Korea) is a different holiday: ${lny}.`
+        : ''
+  const out = [korea, holiday].filter(Boolean).join(' ')
+  return out || null
 }
 
 /**
@@ -1145,13 +1159,17 @@ export function buildYearPreviewView(cal: YearCalendar, lang: L): YearPreviewVie
     firstView = stretchView(cal, first, t, titles, lang, ics)
   }
   const sig = tpl.signature
+  const koreaDate = ip.korea.date !== ip.date ? calDate(ip.korea.date, lang, Y) : null
+  const lunarNewYear = cal.clocks.lunarNewYear ? calDate(cal.clocks.lunarNewYear, lang, Y) : null
+  const seollal = cal.clocks.seollal ? calDate(cal.clocks.seollal, lang, Y) : null
   const newYear: YearPreviewView['newYear'] = {
     dateLong: dowShort(ip.date, lang, Y),
     dateShort: calDateLong(ip.date, lang, Y),
     time: calClock(ip.time, lang),
-    koreaDate: ip.korea.date !== ip.date ? calDate(ip.korea.date, lang, Y) : null,
-    lunarNewYear: cal.clocks.lunarNewYear ? calDate(cal.clocks.lunarNewYear, lang, Y) : null,
-    seollal: cal.clocks.seollal ? calDate(cal.clocks.seollal, lang, Y) : null,
+    koreaDate,
+    lunarNewYear,
+    seollal,
+    febNote: febNoteOf(koreaDate, lunarNewYear, seollal, lang),
   }
 
   return {

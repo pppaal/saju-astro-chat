@@ -224,7 +224,14 @@ describe('YearPreview (/2027)', () => {
     expect(h1).toBe('Wed, Feb 3, 7:46 PM your time')
     expect(h1).not.toContain('times')
     expect(screen.getByTestId('year-preview-count').textContent).toContain(`(${PV.count} in 2027)`)
-    expect(screen.getByTestId('year-preview-ipchun').textContent).toMatch(/^Not Jan 1\. /)
+    // 입춘은 한 문장, 한국 날짜 · 음력설 · 설날은 2월 카드에(리뷰 F2).
+    expect(screen.getByTestId('year-preview-ipchun').textContent).toBe(
+      'Not Jan 1. Korean saju turns the year at Ipchun, the first day of spring.'
+    )
+    expect(screen.getByTestId('year-preview-febnote').textContent).toBe(PV.newYear.febNote)
+    expect(screen.getByTestId('year-preview-febnote').textContent).toMatch(
+      /already Feb 4 in Korea\. Lunar New Year is a different holiday: Feb 6, or Feb 7 in Korea, where it’s called Seollal\.$/
+    )
     expect(screen.getByRole('article', { name: PV.lead.firstWeeks! })).toBeTruthy()
     expect(root.textContent).toContain('Wednesday, Feb 3')
     expect(root.textContent).toContain('7:46 PM')

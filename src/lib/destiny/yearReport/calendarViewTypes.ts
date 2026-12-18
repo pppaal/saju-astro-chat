@@ -292,6 +292,11 @@ export interface YearPreviewView extends ViewChrome {
     koreaDate: string | null
     lunarNewYear: string | null
     seollal: string | null
+    /**
+     * '2월, 내 달력에서' 카드의 한 줄 — 그 순간 한국 날짜 · 음력설(한국의 설날)은 다른 명절. 첫 화면의 입춘
+     * 문장은 한 문장만 남기고 이 사실들은 여기로(리뷰 F2).
+     */
+    febNote: string | null
   }
   /**
    * 첫 화면(성장 계획 #6) — 내 시간의 사주 새해(입춘) → 첫 중요한 몇 주. 만나는 횟수는 막대 밑 작은 글.

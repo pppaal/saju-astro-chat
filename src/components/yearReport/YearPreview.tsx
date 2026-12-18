@@ -143,6 +143,11 @@ export default function YearPreview({
                   </>
                 )}
               </div>
+              {ny.febNote ? (
+                <p className={styles.febNote} data-testid="year-preview-febnote">
+                  {ny.febNote}
+                </p>
+              ) : null}
               {view.feb ? (
                 <div className={styles.minifeb}>
                   <MiniMonth month={view.feb} lang={lang} />

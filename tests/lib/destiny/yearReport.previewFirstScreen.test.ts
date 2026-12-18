@@ -83,10 +83,21 @@ describe('first screen: the Korean new year in the viewer’s time, from the eng
       })
 
       // 입춘은 한 번, 쉬운 말로 — 한국은 이미 다음 날이라는 것도 엔진 값.
-      expect(pv.lead.ipchun).toMatch(
-        /^Not Jan 1\. Korean saju turns the year at Ipchun, the first day of spring\. /
+      // 첫 화면은 한 문장만(리뷰 F2) — 한국 날짜 · 음력설 · 설날은 '2월, 내 달력에서' 카드(febNote)로.
+      expect(pv.lead.ipchun).toBe(
+        'Not Jan 1. Korean saju turns the year at Ipchun, the first day of spring.'
       )
-      expect(pv.lead.ipchun).toContain(`In Korea it’s already ${pv.newYear.koreaDate}.`)
+      expect(strings(pv.lead).join(' ')).not.toMatch(/Seollal|Lunar New Year|In Korea/)
+      expect(pv.newYear.febNote).toBe(
+        `When your saju year turns, it’s already ${pv.newYear.koreaDate} in Korea. ` +
+          `Lunar New Year is a different holiday: ${pv.newYear.lunarNewYear}, or ${pv.newYear.seollal} in Korea, where it’s called Seollal.`
+      )
+      expect([pv.newYear.koreaDate, pv.newYear.lunarNewYear, pv.newYear.seollal]).toEqual([
+        'Feb 4',
+        'Feb 6',
+        'Feb 7',
+      ])
+      expect(buildYearPreviewView(c, 'ko').newYear.febNote).toContain('설날')
       expect(
         strings(pv.lead)
           .join(' ')
@@ -195,7 +206,15 @@ describe('free preview: nothing locked leaks into the new first-screen fields', 
           ['date', 'firstWeeks', 'ipchun', 'kicker', 'stripNote', 'time', 'timeNote'].sort()
         )
         expect(Object.keys(pv.newYear).sort()).toEqual(
-          ['dateLong', 'dateShort', 'koreaDate', 'lunarNewYear', 'seollal', 'time'].sort()
+          [
+            'dateLong',
+            'dateShort',
+            'febNote',
+            'koreaDate',
+            'lunarNewYear',
+            'seollal',
+            'time',
+          ].sort()
         )
         expect(Object.keys(pv.cross!).sort()).toEqual(['area', 'kicker', 'rows', 'same', 'why'])
 
