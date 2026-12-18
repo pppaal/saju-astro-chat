@@ -766,6 +766,14 @@
   padding: 1rem;
 }
 
+/* 같은 카드를 대화창이 아니라 페이지 안에 둘 때(BirthInfoModal inline — 처음 온 /calendar 가 위에
+   예시 달력을 보여 주고 그 아래에 폼을 둔다, 성장 계획 #4). 덮개 · 가운데 고정 없이 흐름 속 카드. */
+.modalInline {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
 /* 생년월일 모달(aria-modal 대화창)이 떠 있는 동안 화면 아래 안내 카드(첫 방문 쿠키 배너 ·
    앱 설치 안내)는 잠시 비켜 섰다가 모달이 닫히면 돌아온다 — 모든 모달 대화창 공용 규칙
    (globals.css "Bottom cards step aside while a modal dialog is open"). */

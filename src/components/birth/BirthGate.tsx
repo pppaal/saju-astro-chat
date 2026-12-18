@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import BirthInfoModal from '@/app/(main)/components/BirthInfoModal'
 import {
@@ -15,9 +15,32 @@ import {
 } from './birthRouteFailure'
 import type { FunnelEvent } from '@/lib/metrics/trackFunnel'
 import { currentViewKey, trackFunnelOnce } from '@/lib/metrics/funnelOnce'
+import styles from './birthGate.module.css'
 
 /** 자동 이동 대신 폼을 보여 주는 이유 — 폼 위에 한 줄로 알린다. */
 type GateNotice = 'failed' | 'link' | null
+
+/** 취소(Cancel)를 누르면 가는 곳 — 넘기지 않은 페이지는 예전처럼 홈. */
+export const DEFAULT_GATE_CANCEL_HREF = '/'
+
+/**
+ * 폼 문구 · 칸 손질(모두 선택) — 넘기지 않으면 예전 그대로('Enter birth info' · 'See my reading' ·
+ * 이름 먼저 · 'e.g. Seoul' · 성별 설명 없음). 처음 온 /calendar(성장 계획 #4)가 쓴다.
+ */
+export interface BirthGateFormCopy {
+  /** 폼 카드 제목. */
+  title?: string
+  /** 폼 카드 제목 아래 한 줄(예: 'Kept on this device, not in an account.'). */
+  subtitle?: string
+  /** 보내기 버튼 글(예: 'See my calendar'). */
+  submitLabel?: string
+  /** 이름 칸을 맨 아래로(생년월일이 먼저). */
+  nameLast?: boolean
+  /** 출생 도시 예시(placeholder). */
+  cityPlaceholder?: string
+  /** 성별 칸 아래 '왜 묻는지' 한 줄. */
+  genderNote?: string
+}
 
 /**
  * 로그인 없이 열람 가능한 생일 기반 페이지(통합 리포트·운흐름 캘린더·운명)가
@@ -44,11 +67,25 @@ export default function BirthGate({
   subtitle,
   signedIn,
   formViewEvent,
+  sample,
+  cancelHref = DEFAULT_GATE_CANCEL_HREF,
+  form,
 }: {
   base: string
   locale: 'ko' | 'en'
+  /** 페이지 제목(폼 위). 생략하면 '생년월일을 입력하면 바로 풀이가 나와요'. */
   title?: string
+  /** 제목 아래 한 줄. 생략하면 '로그인 없이도 볼 수 있어요…'. */
   subtitle?: string
+  /**
+   * 폼보다 먼저 보여 줄 예시(예: /calendar 의 'Example' 달 — 실제 엔진 출력). 넘기면 폼이 화면을 덮는
+   * 대화창이 아니라 그 아래 페이지 안의 카드가 된다(예시를 가리지 않게). 생략하면 예전 그대로(대화창).
+   */
+  sample?: ReactNode
+  /** 취소를 누르면 가는 곳. 생략하면 홈('/'). */
+  cancelHref?: string
+  /** 폼 문구 · 칸 손질(BirthGateFormCopy). */
+  form?: BirthGateFormCopy
   /** 서버가 비로그인으로 판정했으면 false — 로그인 전용 목록 fetch(401)를 건너뛴다. */
   signedIn?: boolean
   /**
@@ -115,6 +152,58 @@ export default function BirthGate({
           : 'We couldn’t read the birth details in this link. Please check them below.'
         : null
 
+  const showcase = sample !== undefined && sample !== null
+
+  const modal = (
+    <BirthInfoModal
+      open
+      initial={null}
+      locale={locale}
+      onClose={() => router.push(cancelHref)}
+      onSaved={submit}
+      notice={noticeText ?? undefined}
+      title={form?.title ?? (isKo ? '생년월일 입력' : 'Enter birth info')}
+      submitLabel={form?.submitLabel ?? (isKo ? '입력하고 보기' : 'See my reading')}
+      signedIn={signedIn}
+      inline={showcase}
+      subtitle={form?.subtitle}
+      nameLast={form?.nameLast}
+      cityPlaceholder={form?.cityPlaceholder}
+      genderNote={form?.genderNote}
+    />
+  )
+
+  // 예시를 먼저 보여 주는 화면 — 제목 · 예시 · (확인이 끝나면) 폼. 확인 중에도 제목과 예시는 그대로
+  // 그린다(서버 렌더 첫 화면이 '불러오는 중…' 한 줄이 아니게). 예시는 두 단계 모두 같은 자리라 다시
+  // 마운트되지 않는다(안의 Suspense 가 한 번만 받는다).
+  if (showcase) {
+    return (
+      <main className={styles.page} data-gate="showcase">
+        <header className={styles.head}>
+          <h1 className={styles.title}>
+            {title ??
+              (isKo
+                ? '생년월일을 입력하면 바로 풀이가 나와요'
+                : 'Enter your birth info to see your reading')}
+          </h1>
+          {subtitle ? <p className={styles.sub}>{subtitle}</p> : null}
+        </header>
+        <div className={styles.layout}>
+          <div className={styles.sample}>{sample}</div>
+          <div className={styles.form}>
+            {phase === 'checking' ? (
+              <p className={styles.loading} role="status">
+                {isKo ? '불러오는 중…' : 'Loading…'}
+              </p>
+            ) : (
+              modal
+            )}
+          </div>
+        </div>
+      </main>
+    )
+  }
+
   if (phase === 'checking') {
     return (
       <main className="flex min-h-[60vh] items-center justify-center text-sm opacity-70">
@@ -137,17 +226,7 @@ export default function BirthGate({
             ? '로그인 없이도 볼 수 있어요. 태어난 시간을 모르면 ‘시간 모름’을 선택하세요.'
             : 'No login needed. If you don’t know your birth time, check “time unknown”.')}
       </p>
-      <BirthInfoModal
-        open
-        initial={null}
-        locale={locale}
-        onClose={() => router.push('/')}
-        onSaved={submit}
-        notice={noticeText ?? undefined}
-        title={isKo ? '생년월일 입력' : 'Enter birth info'}
-        submitLabel={isKo ? '입력하고 보기' : 'See my reading'}
-        signedIn={signedIn}
-      />
+      {modal}
     </main>
   )
 }

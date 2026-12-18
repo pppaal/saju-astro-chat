@@ -40,6 +40,17 @@ interface BirthInfoModalProps {
   signedIn?: boolean
   // 폼 위 안내 한 줄 — 예: 저장된 정보로 화면을 만들지 못해 자동 이동 대신 폼을 보여 줄 때(BirthGate).
   notice?: string
+  // ── 아래는 모두 선택(opt-in) — 넘기지 않으면 예전 그대로. 처음 온 /calendar(성장 계획 #4)가 쓴다. ──
+  // true = 화면을 덮는 대화창이 아니라 페이지 안의 카드(위에 예시 달력을 보여 줄 수 있게).
+  // 포커스 가두기 · 바깥 클릭 닫기 · aria-modal 이 없다.
+  inline?: boolean
+  // 제목 아래 한 줄을 바꾼다(기본: '한 번 입력하면 모든 서비스에서…').
+  subtitle?: string
+  // true = 이름 칸을 맨 아래로(생년월일이 먼저). 라벨에 '(선택)'을 단다.
+  nameLast?: boolean
+  // 출생 도시 예시 · 성별을 묻는 이유 한 줄 — BirthInfoFields 로 그대로 넘긴다.
+  cityPlaceholder?: string
+  genderNote?: string
 }
 
 interface LoadOption {
@@ -72,10 +83,16 @@ export default function BirthInfoModal({
   startBlank = false,
   signedIn,
   notice,
+  inline = false,
+  subtitle,
+  nameLast = false,
+  cityPlaceholder,
+  genderNote,
 }: BirthInfoModalProps) {
   const isKo = locale === 'ko'
   const accountApis = signedIn !== false
-  const trapRef = useFocusTrap(open)
+  // 페이지 안 카드(inline)는 대화창이 아니라 포커스를 가두지 않는다.
+  const trapRef = useFocusTrap(open && !inline)
   // initial 이 안 넘어와도(메인 '생년월일 입력하세요' CTA 처럼) 저장된 내
   // 생년월일이 있으면 그걸로 폼을 채운다 — "매번 비어 보임" 회귀 fix.
   // 단 startBlank("다른 사람으로 보기")면 내 정보로 채우지 않고 빈 폼으로 둔다.
@@ -390,6 +407,144 @@ export default function BirthInfoModal({
     onDeleted?.()
   }
 
+  // 이름 칸 — 기본은 맨 위, nameLast 면 맨 아래(그때는 라벨에 '(선택)').
+  const nameField = (
+    <div className={styles.modalField}>
+      <label htmlFor="birth-info-name" className={styles.modalLabel}>
+        {nameLast ? (isKo ? '이름 (선택)' : 'Name (optional)') : isKo ? '이름' : 'Name'}
+      </label>
+      <input
+        id="birth-info-name"
+        type="text"
+        className={styles.modalInput}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        placeholder={nameLast ? undefined : isKo ? '이름 (선택)' : 'Name (optional)'}
+        maxLength={64}
+        autoComplete="name"
+      />
+    </div>
+  )
+
+  const card = (
+    <div className={styles.modalCard}>
+      <h2 id="birth-info-title" className={styles.modalTitle}>
+        {title ?? (isKo ? '생년월일 정보 입력' : 'Enter birth info')}
+      </h2>
+      <p className={styles.modalSubtitle}>
+        {subtitle ??
+          (isKo
+            ? '한 번 입력하면 모든 서비스에서 자동으로 사용돼요. 시간을 모르면 정오(12시) 기준으로 계산해요.'
+            : "Saved once, reused across every service. If you don't know the time, we read the chart at noon.")}
+      </p>
+      {notice && (
+        <p role="status" className={styles.modalNotice}>
+          {notice}
+        </p>
+      )}
+
+      {options.length > 0 && (
+        <div style={{ position: 'relative' }}>
+          <button
+            type="button"
+            onClick={() => setLoadOpen((v) => !v)}
+            className={styles.modalLoadButton}
+          >
+            <Download size={14} />
+            {isKo ? '저장된 정보 불러오기' : 'Load saved info'}
+            <ChevronDown size={14} style={{ marginLeft: 'auto' }} />
+          </button>
+          {loadOpen && (
+            <ul role="listbox" className={styles.modalLoadList}>
+              {options.map((o) => (
+                <li key={o.key}>
+                  <button
+                    type="button"
+                    className={styles.modalLoadItem}
+                    onClick={() => applyOption(o)}
+                  >
+                    <span style={{ fontWeight: 600 }}>{o.label}</span>
+                    {o.sub && (
+                      <span style={{ marginLeft: 6, fontSize: '0.78rem', opacity: 0.6 }}>
+                        · {o.sub}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {!nameLast && nameField}
+
+      <BirthInfoFields
+        locale={locale}
+        birthDate={birthDate}
+        birthTime={birthTime}
+        timeUnknown={timeUnknown}
+        gender={gender}
+        city={city}
+        latitude={latitude}
+        onChange={applyPatch}
+        classes={{
+          field: styles.modalField,
+          label: styles.modalLabel,
+          input: styles.modalInput,
+          row: styles.modalRow,
+          // 체크박스 흰 박스 + 골드 체크. html 의 color-scheme:dark 가
+          // 그대로 적용되면 native checkbox 가 검정으로 렌더됨 — light 모달
+          // 카드 위에서 어색해서 [color-scheme:light] 로 강제.
+          checkbox: 'h-3.5 w-3.5 cursor-pointer accent-[#a07a3c] [color-scheme:light]',
+          // 기본값은 다크 카드용 rgba(245,247,251,0.78) — 흰 모달 카드 위에선
+          // 1.05:1 로 안 보였다(감사 ui-run-12). 프로필·궁합 모달과 같은 먹색.
+          checkboxLabel:
+            'mt-1.5 flex cursor-pointer items-center gap-1.5 text-[12px] text-[#57534e]',
+          // 고른 출생지 한 줄 — 흰 모달 카드 위 먹색(기본값은 다크 카드용 연한 글씨).
+          hint: 'text-[#44403c]',
+        }}
+        cityPlaceholder={cityPlaceholder}
+        genderNote={genderNote}
+      />
+
+      {nameLast && nameField}
+
+      {/* 빠진 필드 안내 — 사용자가 [저장하고 시작] 눌렀는데 isValid=false 면
+            여기 inline 으로 무엇이 빠졌는지 한 줄. 채우는 즉시 사라짐. */}
+      {missingNotice && (
+        <p
+          role="alert"
+          className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-[13px] font-medium text-amber-900"
+        >
+          {missingNotice}
+        </p>
+      )}
+
+      <div className={styles.modalActions}>
+        {seed?.birthDate && (
+          <button type="button" className={styles.modalDelete} onClick={handleDelete}>
+            {isKo ? '삭제' : 'Delete'}
+          </button>
+        )}
+        <button type="button" className={styles.modalCancel} onClick={onClose}>
+          {isKo ? '취소' : 'Cancel'}
+        </button>
+        <button type="button" className={styles.modalSave} onClick={handleSave}>
+          {submitLabel ?? (isKo ? '저장하고 시작' : 'Save & start')}
+        </button>
+      </div>
+    </div>
+  )
+
+  if (inline) {
+    return (
+      <section className={styles.modalInline} aria-labelledby="birth-info-title">
+        {card}
+      </section>
+    )
+  }
+
   return (
     <div
       ref={trapRef}
@@ -401,123 +556,7 @@ export default function BirthInfoModal({
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <div className={styles.modalCard}>
-        <h2 id="birth-info-title" className={styles.modalTitle}>
-          {title ?? (isKo ? '생년월일 정보 입력' : 'Enter birth info')}
-        </h2>
-        <p className={styles.modalSubtitle}>
-          {isKo
-            ? '한 번 입력하면 모든 서비스에서 자동으로 사용돼요. 시간을 모르면 정오(12시) 기준으로 계산해요.'
-            : "Saved once, reused across every service. If you don't know the time, we read the chart at noon."}
-        </p>
-        {notice && (
-          <p role="status" className={styles.modalNotice}>
-            {notice}
-          </p>
-        )}
-
-        {options.length > 0 && (
-          <div style={{ position: 'relative' }}>
-            <button
-              type="button"
-              onClick={() => setLoadOpen((v) => !v)}
-              className={styles.modalLoadButton}
-            >
-              <Download size={14} />
-              {isKo ? '저장된 정보 불러오기' : 'Load saved info'}
-              <ChevronDown size={14} style={{ marginLeft: 'auto' }} />
-            </button>
-            {loadOpen && (
-              <ul role="listbox" className={styles.modalLoadList}>
-                {options.map((o) => (
-                  <li key={o.key}>
-                    <button
-                      type="button"
-                      className={styles.modalLoadItem}
-                      onClick={() => applyOption(o)}
-                    >
-                      <span style={{ fontWeight: 600 }}>{o.label}</span>
-                      {o.sub && (
-                        <span style={{ marginLeft: 6, fontSize: '0.78rem', opacity: 0.6 }}>
-                          · {o.sub}
-                        </span>
-                      )}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-
-        <div className={styles.modalField}>
-          <label htmlFor="birth-info-name" className={styles.modalLabel}>
-            {isKo ? '이름' : 'Name'}
-          </label>
-          <input
-            id="birth-info-name"
-            type="text"
-            className={styles.modalInput}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder={isKo ? '이름 (선택)' : 'Name (optional)'}
-            maxLength={64}
-            autoComplete="name"
-          />
-        </div>
-
-        <BirthInfoFields
-          locale={locale}
-          birthDate={birthDate}
-          birthTime={birthTime}
-          timeUnknown={timeUnknown}
-          gender={gender}
-          city={city}
-          latitude={latitude}
-          onChange={applyPatch}
-          classes={{
-            field: styles.modalField,
-            label: styles.modalLabel,
-            input: styles.modalInput,
-            row: styles.modalRow,
-            // 체크박스 흰 박스 + 골드 체크. html 의 color-scheme:dark 가
-            // 그대로 적용되면 native checkbox 가 검정으로 렌더됨 — light 모달
-            // 카드 위에서 어색해서 [color-scheme:light] 로 강제.
-            checkbox: 'h-3.5 w-3.5 cursor-pointer accent-[#a07a3c] [color-scheme:light]',
-            // 기본값은 다크 카드용 rgba(245,247,251,0.78) — 흰 모달 카드 위에선
-            // 1.05:1 로 안 보였다(감사 ui-run-12). 프로필·궁합 모달과 같은 먹색.
-            checkboxLabel:
-              'mt-1.5 flex cursor-pointer items-center gap-1.5 text-[12px] text-[#57534e]',
-            // 고른 출생지 한 줄 — 흰 모달 카드 위 먹색(기본값은 다크 카드용 연한 글씨).
-            hint: 'text-[#44403c]',
-          }}
-        />
-
-        {/* 빠진 필드 안내 — 사용자가 [저장하고 시작] 눌렀는데 isValid=false 면
-            여기 inline 으로 무엇이 빠졌는지 한 줄. 채우는 즉시 사라짐. */}
-        {missingNotice && (
-          <p
-            role="alert"
-            className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-[13px] font-medium text-amber-900"
-          >
-            {missingNotice}
-          </p>
-        )}
-
-        <div className={styles.modalActions}>
-          {seed?.birthDate && (
-            <button type="button" className={styles.modalDelete} onClick={handleDelete}>
-              {isKo ? '삭제' : 'Delete'}
-            </button>
-          )}
-          <button type="button" className={styles.modalCancel} onClick={onClose}>
-            {isKo ? '취소' : 'Cancel'}
-          </button>
-          <button type="button" className={styles.modalSave} onClick={handleSave}>
-            {submitLabel ?? (isKo ? '저장하고 시작' : 'Save & start')}
-          </button>
-        </div>
-      </div>
+      {card}
     </div>
   )
 }

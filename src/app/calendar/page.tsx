@@ -18,7 +18,7 @@ import { birthPageMetadata } from './birthPageMeta'
 import { getServerLocale } from '@/components/seo/SEO'
 import PreviewClient from './preview/PreviewClient'
 import BirthRequiredFallback from './birth-required'
-import BirthGate from '@/components/birth/BirthGate'
+import ColdCalendarGate from './ColdCalendarGate'
 import CounselorCTA from '@/components/report/CounselorCTA'
 import { monthCounselorSuggestions } from '@/lib/funnel/counselorSuggestions'
 import DailyFortunePushBanner from '@/components/push/DailyFortunePushBanner'
@@ -61,15 +61,8 @@ export default async function DestinypalPage({ searchParams }: { searchParams: P
       return <BirthRequiredFallback reason="no-birth" locale={plain.lang} />
     if (plain.kind === 'rate-limited')
       return <BirthRequiredFallback reason="rate-limited" locale={plain.lang} />
-    if (plain.kind === 'guest')
-      return (
-        <BirthGate
-          base="/calendar"
-          locale={plain.lang}
-          signedIn={false}
-          formViewEvent="calendar.form_view"
-        />
-      )
+    // 처음 온 사람 — 약속 한 줄 · 예시 달(실제 엔진 출력) · 폼(성장 계획 #4, ColdCalendarGate).
+    if (plain.kind === 'guest') return <ColdCalendarGate lang={plain.lang} />
     return (
       <>
         {/* key = 하루를 세는 존 — 시계를 바꾸거나 기기 존을 맞춰 새로 그리면 처음부터 다시 그린다. */}
@@ -92,15 +85,7 @@ export default async function DestinypalPage({ searchParams }: { searchParams: P
     return <BirthRequiredFallback reason="no-birth" locale={data.lang} />
   if (data.kind === 'rate-limited')
     return <BirthRequiredFallback reason="rate-limited" locale={data.lang} />
-  if (data.kind === 'guest')
-    return (
-      <BirthGate
-        base="/calendar"
-        locale={data.lang}
-        signedIn={false}
-        formViewEvent="calendar.form_view"
-      />
-    )
+  if (data.kind === 'guest') return <ColdCalendarGate lang={data.lang} />
 
   const { topbar, user, lifetime, month, day, lang, counselorBirth } = data
 
