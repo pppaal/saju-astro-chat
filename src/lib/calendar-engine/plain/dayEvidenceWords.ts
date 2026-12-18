@@ -438,6 +438,25 @@ export const ASPECT_VERB: Readonly<Record<string, Pair>> = {
   '☍': p('opposite', '마주 보는'),
   '☌': p('meeting', '만나는'),
 }
+/**
+ * 'For checking against an almanac' 접힘(EN) — 기호(☌ □ …) 대신 천문력 · 점성 달력이 쓰는 영어
+ * 이름. 한국어 접힘은 원래 기호를 그대로 쓴다.
+ */
+export const ASPECT_TECH_EN: Readonly<Record<string, string>> = {
+  '☌': 'conjunct',
+  '☍': 'opposite',
+  '□': 'square',
+  '△': 'trine',
+  '✶': 'sextile',
+}
+/** 본명 점의 영어 이름(EN 접힘) — 없으면 엔진 이름(행성은 이미 영어). */
+export const POINT_TECH_EN: Readonly<Record<string, string>> = {
+  'True Node': 'North Node',
+  'Mean Node': 'North Node',
+  Lilith: 'Black Moon Lilith',
+  Ascendant: 'Ascendant (rising point)',
+  MC: 'Midheaven',
+}
 export const BODY: Readonly<Record<string, Pair>> = {
   Sun: p('Sun', '태양'),
   Moon: p('Moon', '달'),

@@ -20,6 +20,7 @@ import { render, screen, fireEvent, within, act, waitFor } from '@testing-librar
 import { useSession } from 'next-auth/react'
 import FortuneCalendar from '@/components/calendar/fortune/FortuneCalendar'
 import styles from '@/components/calendar/fortune/FortuneCalendar.module.css'
+import { dkeyAttr } from '@/components/calendar/fortune/DayRead'
 import { makeLaViewerModel, makeModel, makeMonth } from './fixture'
 
 const trackFunnel = vi.fn()
@@ -350,7 +351,7 @@ describe('day sheet (mobile)', () => {
     expect(dialog().textContent).not.toMatch(/Go easy on/)
   })
 
-  it('keeps the same fold order every day, Your chart in plain words first and Chart details last', async () => {
+  it('keeps the same fold order every day, Your chart in plain words first and the almanac fold last', async () => {
     render(<FortuneCalendar model={makeModel()} />)
     for (const iso of ['2026-12-20', '2026-12-21']) {
       fireEvent.click(cell(iso))
@@ -365,7 +366,7 @@ describe('day sheet (mobile)', () => {
         'How the mark was set',
         'In the background',
         'How the marks work',
-        'Chart details',
+        'For checking against an almanac',
       ].map((h) => text.indexOf(h))
       expect(
         order.every((i) => i > -1),
@@ -373,7 +374,7 @@ describe('day sheet (mobile)', () => {
       ).toBe(true)
       expect([...order].sort((a, b) => a - b)).toEqual(order)
       const nested = why.querySelectorAll('details')
-      expect(nested[nested.length - 1].textContent).toContain('Chart details')
+      expect(nested[nested.length - 1].textContent).toContain('For checking against an almanac')
       // The 4-in-10 base rate lives only in 'Do they agree?'; the old caption is gone.
       expect(dialog().textContent).not.toMatch(/Saju: today's Snake/)
       expect(
@@ -405,7 +406,7 @@ describe('day sheet (mobile)', () => {
     // Astrology counted on the 20th (fixture: even days).
     expect(c.getByText('Moon in harmony with your birth Venus')).toBeTruthy()
     expect(c.queryByText('Not in the mark')).toBeNull()
-    // No Hangul or Hanja on the card: original names stay in Chart details.
+    // No Hangul or Hanja on the card.
     expect(card.textContent).not.toMatch(/[\u3131-\u318e\uac00-\ud7a3\u4e00-\u9fff]/)
   })
 
@@ -428,21 +429,23 @@ describe('day sheet (mobile)', () => {
     expect(hits).toHaveLength(2)
   })
 
-  it('a reason chip opens the fold and Chart details, and highlights its row', async () => {
+  it('a reason chip opens the fold and the almanac fold, and highlights its row', async () => {
     render(<FortuneCalendar model={makeModel()} />)
     fireEvent.click(cell('2026-12-20'))
     await flushFrames()
     const why = within(dialog()).getByText('Why this day?').closest('details')!
     expect(why.open).toBe(false)
     const chip = within(dialog()).getByRole('button', {
-      name: /^Dragon day rubs against your birth-year Pig .*Medium pull\. Show chart details$/,
+      name: /^Dragon day rubs against your birth-year Pig .*Medium pull\. Show where this comes from$/,
     })
     fireEvent.click(chip)
     await flushFrames()
     expect(why.open).toBe(true)
     const det = Array.from(why.querySelectorAll('details')).pop()!
     expect(det.open).toBe(true)
-    const row = det.querySelector<HTMLElement>('[data-dkey="rel:辰|year|b"]')!
+    // data-dkey 는 엔진 키를 인코딩한 값 — DOM 속성에 한자가 남지 않는다.
+    const row = det.querySelector<HTMLElement>(`[data-dkey="${dkeyAttr('rel:辰|year|b')}"]`)!
+    expect(row.getAttribute('data-dkey')).not.toMatch(/[\u3131-\u318e\uac00-\ud7a3\u4e00-\u9fff]/)
     expect(row.className).toContain(styles.hl)
     expect(document.activeElement).toBe(row)
     // Only that row is highlighted.

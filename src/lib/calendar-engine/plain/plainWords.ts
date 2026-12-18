@@ -130,7 +130,7 @@ const UI = {
     en: 'No planet touched your chart closely enough.',
     ko: '내 차트에 충분히 가까이 닿은 행성이 없었어요.',
   },
-  evShowDetails: { en: 'Show chart details', ko: '차트 자세히 보기' },
+  evShowDetails: { en: 'Show where this comes from', ko: '근거 자세히 보기' },
   // ── 'Why this day?' 접힘 — 날마다 같은 순서 ──
   whyTitle: { en: 'Why this day?', ko: '왜 이런 날일까요?' },
   whyYou: { en: 'Your chart in plain words', ko: '쉬운 말로 본 내 차트' },
@@ -191,7 +191,8 @@ const UI = {
   },
   pastSr: { en: 'passed', ko: '지난 날' },
   busy: { en: 'Loading', ko: '불러오는 중' },
-  chartDetails: { en: 'Chart details', ko: '차트 자세히' },
+  /** 기술 접힘 — 만세력 · 천문력과 맞춰 볼 수 있는 줄(EN 은 쉬운 말만, 한자 · 로마자 · 점수 없이). */
+  chartDetails: { en: 'For checking against an almanac', ko: '만세력과 맞춰 보기' },
   promise: {
     en: 'A reading is a tendency, not a promise.',
     ko: '읽기는 경향이지 약속이 아니에요.',
@@ -428,6 +429,8 @@ export const HOW_DECIDES: {
 export function ui(key: UiKey, locale: AppLocale): string {
   return UI[key][locale]
 }
+/** 화면 말 표의 모든 키 — 낱말 검사 테스트(EN 에 한글 · 한자 · 로마자 없음)가 다 훑는다. */
+export const UI_KEYS = Object.keys(UI) as UiKey[]
 
 // ── 날짜 ─────────────────────────────────────────────────────────────
 const parts = (iso: string): [number, number, number] =>
@@ -614,11 +617,21 @@ export const say = {
     locale === 'ko'
       ? `시계는 '오늘', 날짜, 수월한 시간, 달의 날짜를 바꿔요. 그곳 날짜로 하루를 읽기 때문에 표시도 바뀔 수 있어요. 출생 차트는 늘 태어난 곳(${birthCity}) 기준이에요. 옮기거나 여행하면 날짜와 시각은 새 곳을 따르고, 출생 차트는 그대로예요.`
       : `The clock sets 'today', the dates, the smoother hours and the Moon dates. The marks can change too, because each day is read for that place's date. Your birth chart always uses ${birthCity}, where you were born. If you move or travel, days and hours follow your new place; your birth chart stays the same.`,
-  /** 카드 막대의 읽기 — 숫자는 화면에 쓰지 않고 스크린 리더에만. */
-  evBalance: (lift: number, pull: number, locale: AppLocale) =>
-    locale === 'ko'
-      ? `올림 ${lift.toFixed(1)}, 내림 ${pull.toFixed(1)} — 매일 같은 기준`
-      : `Lifts ${lift.toFixed(1)}, pulls ${pull.toFixed(1)} on the same scale every day`,
+  /**
+   * 카드 막대의 읽기(스크린 리더) — 엔진 숫자 없이 막대 길이를 말로. 화면 막대와 같은 폭
+   * (barWidth · BAL_SCALE)에서 길이 띠를 고른다.
+   */
+  evBalance: (lift: number, pull: number, locale: AppLocale) => {
+    const band = (x: number) => {
+      const w = barWidth(x, BAL_SCALE)
+      return w >= 60 ? 2 : w >= 30 ? 1 : 0
+    }
+    const en = ['short', 'medium', 'long'] as const
+    const ko = ['짧음', '중간', '김'] as const
+    return locale === 'ko'
+      ? `올림 막대 ${ko[band(lift)]}, 내림 막대 ${ko[band(pull)]} — 매일 같은 기준`
+      : `Lift bar ${en[band(lift)]}, pull bar ${en[band(pull)]}, on the same scale every day`
+  },
   hoursValue: (hours: string, zone: string, role: 'here' | 'born', locale: AppLocale) =>
     role === 'here'
       ? locale === 'ko'

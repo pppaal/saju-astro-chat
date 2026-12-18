@@ -33,6 +33,7 @@ import type { ActiveSignal } from '../types'
 import type { DayFacts } from '../dayFacts'
 import type { ExactContact } from '../exactContacts'
 import type { DayContributor } from '../derivers/layeredScore'
+import { ordinalEn } from '../ordinal'
 import {
   ASPECT_SYMBOL,
   formedElementOf,
@@ -45,6 +46,7 @@ import {
   ANIMAL,
   AREA_WORD,
   ELEMENT_WORD,
+  REL_EN,
   REL_HANJA,
   REL_ROMAN,
   STEM_ELEMENT,
@@ -55,6 +57,7 @@ import {
   clock,
   josa,
   partOfDay,
+  stemWords,
   zoneCity,
   PERSONAL_POINTS,
 } from './dayCrossWords'
@@ -64,6 +67,8 @@ import {
   BASE,
   BODY,
   BODY_OF_KO,
+  ASPECT_TECH_EN,
+  POINT_TECH_EN,
   LOT,
   LOT_KO,
   MARKER,
@@ -308,6 +313,15 @@ function splitTransit(name: string): [string, string, string] | null {
   return m ? [m[1], m[2], m[3]] : null
 }
 
+/** 엔진 점성 이름 → EN 접힘 말('Moon □ Lilith' → 'Moon square Lilith'). 영어로 못 바꾸면 일반 말. */
+function astroNameEn(name: string): string {
+  const t = splitTransit(name)
+  const s = t
+    ? `${t[0]} ${ASPECT_TECH_EN[t[1]] ?? 'in aspect with'} ${POINT_TECH_EN[t[2]] ?? t[2]}`
+    : name
+  return /^[\x20-\x7E]+$/.test(s) ? s : 'A planet contact'
+}
+
 export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
   const { drivers, facts, cross, natal, locale: L } = input
   const tu = natal.timeUnknown
@@ -544,6 +558,38 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
     return `${chars}${REL_HANJA[r.kind] ?? ''} · ${REL_ROMAN[r.kind] ?? ''} (${r.kind}) · ${PILLAR_TECH[r.natalPillar as PillarKind] ?? r.natalPillar}${formed}`
   }
 
+  // ── EN 'For checking against an almanac' 줄 — 한자 · 한글 · 로마자 · 엔진 이름 · 점수 없이,
+  //    만세력 · 천문력과 맞춰 볼 수 있는 쉬운 말(간지는 'Yin Wood Ox', 기호는 'square'). KO 는 원래 이름.
+  const animalEn = (b: string | undefined): string => (b ? (ANIMAL[b]?.en ?? '') : '')
+  const elEn = (e: FiveElement | undefined): string => (e ? ELEMENT_WORD[e].en : '')
+  /** a 가 b 에게(relOf 와 같은 방향) — 오행의 상생(producing) · 상극(controlling) 고리. */
+  const elRelEn = (rel: ElRel, a: string, b: string): string =>
+    rel === 'same'
+      ? `the same element (${a})`
+      : rel === 'feeds'
+        ? `${a} feeds ${b} (producing cycle)`
+        : rel === 'reins'
+          ? `${a} reins in ${b} (controlling cycle)`
+          : rel === 'drains'
+            ? `${b} feeds ${a} (producing cycle)`
+            : `${b} reins in ${a} (controlling cycle)`
+  const relAlmanacEn = (r: LuckRelation): string => {
+    const fe = COOPERATIVE_KINDS.has(r.kind) ? formedElementOf(r) : undefined
+    const formed = fe ? `, forming ${ELEMENT_WORD[fe].en}` : ''
+    const kind = REL_EN[r.kind] ?? 'a link'
+    if (r.kind === '지지삼합') {
+      const trio = (r.extra?.trio ?? []).map(animalEn).filter(Boolean)
+      return `${trio.join(', ')} together: ${kind}${formed}`
+    }
+    const noun = PILLAR_WORD[r.natalPillar as PillarKind]?.noun ?? 'birth chart'
+    if (STEM_RE.test(r.luckChar))
+      return `${stemWords(r.luckChar, 'en')} (day stem) and ${stemWords(r.natalChar, 'en')} (your ${noun} stem): ${kind}${formed}`
+    return `${animalEn(r.luckChar)} (day) and ${animalEn(r.natalChar)} (your ${noun}): ${kind}${formed}`
+  }
+  /** 'Moon □ Venus' → 'Moon square your birth Venus' — 본명 점은 쉬운 영어 이름으로. */
+  const contactEn = (body: string, sym: string, target: string): string =>
+    `${body} ${ASPECT_TECH_EN[sym] ?? 'in aspect with'} your birth ${POINT_TECH_EN[target] ?? target}`
+
   for (const G of groups.values()) {
     const signs = new Set(G.members.map((m) => sgn(m.signed)).filter((x) => x !== 0))
     G.sign = signs.size > 1 ? 'mixed' : ((signs.values().next().value as Sign | undefined) ?? 0)
@@ -623,7 +669,18 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
       const tg = tenGod
         ? `${TEN_GOD_EN[tenGod] ?? tenGod} ${TEN_GOD_HANJA[tenGod] ?? ''} (${TEN_GOD_ROMAN[tenGod] ?? ''}), the day's ten god`
         : ''
-      G.details = [tg, combo ? relDetail(combo) : '', names.join(' + ')].filter(Boolean).join(' · ')
+      G.details =
+        L === 'en'
+          ? [
+              pillar.stem ? `Day stem ${stemWords(pillar.stem, 'en')}` : '',
+              `your core element ${DM}`,
+              e && stemRel ? elRelEn(stemRel, E, DM) : '',
+              theme ? `the day's theme: ${theme}` : '',
+              combo ? relAlmanacEn(combo) : '',
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          : [tg, combo ? relDetail(combo) : '', names.join(' + ')].filter(Boolean).join(' · ')
       return
     }
     if (G.key === 'branchFlow') {
@@ -652,7 +709,16 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
         G.mean = `${E} ${(e && role(e)) || neutralRole}.`
       }
       if (e) G.long = withRole(G.label, e)
-      G.details = `${pillar.branch} branch ${e ? ELEMENT_WORD[e].en : ''} → day master ${ELEMENT_WORD[DMel].en} · ${names.join(' + ')}`
+      G.details =
+        L === 'en'
+          ? [
+              `Day branch ${animalEn(pillar.branch)}${e ? ` (${elEn(e)})` : ''}`,
+              `your core element ${DM}`,
+              e ? elRelEn(rel, E, DM) : '',
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          : `${pillar.branch} branch ${e ? ELEMENT_WORD[e].en : ''} → day master ${ELEMENT_WORD[DMel].en} · ${names.join(' + ')}`
       return
     }
     if (G.key.startsWith('rel:')) {
@@ -740,7 +806,7 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
               ? `. Together they build ${el(fe)}, which is harder for your chart.`
               : '.')
       }
-      G.details = rs.map(relDetail).join(' + ')
+      G.details = L === 'en' ? rs.map(relAlmanacEn).join(' · ') : rs.map(relDetail).join(' + ')
       return
     }
     if (G.key.startsWith('marker:')) {
@@ -752,12 +818,13 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
         G.long = `${w.label[L]} (${w.gloss[L]})`
         G.mean = L === 'ko' ? `사주 표시예요: ${w.tend.ko}` : `In saju, a marker that ${w.tend.en}.`
         // 머리(쉬운 이름)는 Chart details 줄이 따로 굵게 붙인다 — 여기엔 원래 이름만.
-        G.details = `${k} ${w.hanja} (${w.roman}) · ${names.join(' + ')}`
+        G.details =
+          L === 'en' ? `${cap(w.gloss.en)}` : `${k} ${w.hanja} (${w.roman}) · ${names.join(' + ')}`
       } else {
         G.label = L === 'ko' ? '사주 표시' : 'A saju marker'
         G.mean =
           L === 'ko' ? '사주에서 그날에 붙는 작은 표시예요.' : 'In saju, a small marker on the day.'
-        G.details = names.join(' + ')
+        G.details = L === 'en' ? 'A small saju marker on the day' : names.join(' + ')
       }
       return
     }
@@ -787,7 +854,17 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
             ? `사주의 열두 단계 흐름에서 ‘${nm}’ 단계는 ${stage.gloss.ko}예요.`
             : `In saju's twelve-step life cycle, ${nm} is ${stage.gloss.en}.`
       }
-      G.details = `${names.join(' + ')}${stage ? ` · ${stage.hanja}` : ''}`
+      G.details =
+        L === 'en'
+          ? [
+              ...new Set(
+                G.members.map((m, i) => {
+                  const st = STAGE[subj[i].stage]
+                  return `${cap(m.desc)}: “${st ? st.name.en : 'one step'}” in saju's twelve-step cycle`
+                })
+              ),
+            ].join(' · ')
+          : `${names.join(' + ')}${stage ? ` · ${stage.hanja}` : ''}`
       return
     }
     if (G.key === 'hours+' || G.key === 'hours-') {
@@ -838,6 +915,14 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
           : good
             ? 'Hours whose saju sign suits your chart.'
             : 'Hours whose saju sign is harder for your chart.'
+      const hourEn = (w: HourDetail) => `${animalEn(w.hourBranch) || 'Two-hour'} hour`
+      if (L === 'en') {
+        G.details =
+          input.hoursMode === 'dependsOnHour'
+            ? `${ws.map(({ w }) => hourEn(w)).join(' · ')} · which of these help depends on your birth hour, so no clock times are given`
+            : ws.map(({ w, span }) => `${hourEn(w)} ${span[0]}–${span[1]}`).join(' · ')
+        return
+      }
       G.details =
         input.hoursMode === 'dependsOnHour'
           ? `${ws.map(({ w }) => `${w.hourStem ?? ''}${w.hourBranch ?? ''}`).join(' · ')} · ${
@@ -860,7 +945,12 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
         G.long = `${G.label} (${pw.gloss[L]})`
         G.mean = L === 'ko' ? `사주에서 ${pw.gloss.ko}.` : `In saju, ${pw.gloss.en}.`
       }
-      G.details = names.join(' + ')
+      G.details =
+        L === 'en'
+          ? pw
+            ? `A saju combination pattern: ${pw.gloss.en}`
+            : 'A saju combination pattern'
+          : names.join(' + ')
       return
     }
     if (G.key.startsWith('season:')) {
@@ -872,7 +962,20 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
         L === 'ko'
           ? '사주에서 한 계절의 세 지지가 모이면 그 기운이 커져요.'
           : 'In saju, three signs of one season gather strength together.'
-      G.details = names.join(' + ')
+      if (L === 'en') {
+        const nm = G.members[0].d.name
+        const three = [...new Set(nm.match(/[子丑寅卯辰巳午未申酉戌亥]/gu) ?? [])].map(animalEn)
+        const season = /봄/u.test(nm)
+          ? 'spring'
+          : /여름/u.test(nm)
+            ? 'summer'
+            : /가을/u.test(nm)
+              ? 'autumn'
+              : /겨울/u.test(nm)
+                ? 'winter'
+                : ''
+        G.details = `${three.filter(Boolean).join(', ')} together: the ${season ? `${season} ` : ''}group of three signs, gathered by the day and your birth chart`
+      } else G.details = names.join(' + ')
       return
     }
     if (G.key.startsWith('pair:')) {
@@ -894,7 +997,10 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
         L === 'ko'
           ? '같은 때에 함께 움직이는 사주 기호와 행성이에요.'
           : 'A saju sign and a planet that are active at the same time.'
-      G.details = names.join(' + ')
+      G.details =
+        L === 'en'
+          ? `${cap(part)} (saju) and ${BODY[body]?.en ?? 'a planet'} (planets), active on the same day`
+          : names.join(' + ')
       return
     }
     if (G.key.startsWith('balance:')) {
@@ -913,7 +1019,12 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
         L === 'ko'
           ? '사주에서 하루가 내 차트의 오행 균형을 건드리는 방식이에요.'
           : 'In saju, a day can fill in or pile on an element in your chart.'
-      G.details = names.join(' + ')
+      G.details =
+        L === 'en'
+          ? weak
+            ? `Five-element balance: your chart has little ${elEn(e)}, and the day adds some`
+            : `Five-element balance: your chart already has plenty of ${elEn(e)}, and the day adds more`
+          : names.join(' + ')
       return
     }
     if (G.key.startsWith('hidden:')) {
@@ -936,7 +1047,14 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
             : `The ${a} gives the ${E} in your chart a footing`
         G.mean = 'In saju, each sign carries hidden elements; this one touches your chart.'
       }
-      G.details = names.join(' + ')
+      if (L === 'en') {
+        const st = [...nm.matchAll(/\(([甲乙丙丁戊己庚辛壬癸])\)/gu)].map((x) => x[1])
+        const hid = `Hidden ${stemWords(st[0] ?? '', 'en') || 'element'} inside the ${animalEn(nm[0]) || 'day sign'}`
+        G.details =
+          st.length > 1
+            ? `${hid} and ${stemWords(st[1], 'en')} in your birth chart: ${/충$/u.test(nm) ? 'a hidden clash' : /암합$/u.test(nm) ? 'a hidden pair' : 'a hidden link'}`
+            : `${hid}: a root for the same element in your birth chart`
+      } else G.details = names.join(' + ')
       return
     }
     if (G.key.startsWith('astro:')) {
@@ -957,7 +1075,10 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
           G.mean = `Astrologers tie this point to ${tie}.`
         }
         G.area = null
-        G.details = `${d.name} (Arabic lot, no single exact moment listed)`
+        G.details =
+          L === 'en'
+            ? `${body} ${ASPECT_TECH_EN[t?.[1] ?? ''] ?? 'meeting'} your Lot of ${lot} (an Arabic lot, a calculated point; no single exact moment)`
+            : `${d.name} (Arabic lot, no single exact moment listed)`
         return
       }
       // 누구에게나 같은 하늘의 일(cal6 P9) — 움직이는 천체가 밝은 별을 지나는 것 · 빈 달 · 택일
@@ -974,7 +1095,10 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
             : `${pre}${body === 'Sun' || body === 'Moon' ? `the ${body}` : (BODY[body]?.en ?? body)} passes the star ${star}`
         G.mean = SKY_EVENT.starMean[L]
         G.area = null
-        G.details = `${d.name} · ${star} · ${L === 'ko' ? '본명과 무관한 하늘의 일' : 'a sky event, not a contact with the birth chart'}`
+        G.details =
+          L === 'en'
+            ? `${body || 'A planet'} ${ASPECT_TECH_EN[t?.[1] ?? ''] ?? 'meeting'} the star ${star} · a sky event for everyone, not a contact with your birth chart`
+            : `${d.name} · ${star} · 본명과 무관한 하늘의 일`
         return
       }
       if (mod === 'astro-moon-phase-voc' || /VoC/u.test(d.name)) {
@@ -982,7 +1106,11 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
         G.label = `${pre}${L === 'ko' ? '달이 별자리 사이에 머물러요' : 'the Moon is between signs'}`
         G.mean = SKY_EVENT.vocMean[L]
         G.area = null
-        G.details = `${d.name} (void of course)`
+        const vocSign = /\((\w+)\)/u.exec(d.name)?.[1]
+        G.details =
+          L === 'en'
+            ? `The Moon is void of course${vocSign ? ` in ${vocSign}` : ''}: no more major contacts before it changes sign · the same for everyone`
+            : `${d.name} (void of course)`
         return
       }
       if (mod === 'astro-electional') {
@@ -990,7 +1118,10 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
         G.label = `${pre}${SKY_EVENT.electionLabel[L]}`
         G.mean = SKY_EVENT.electionMean[L]
         G.area = null
-        G.details = `${d.name} (electional)`
+        G.details =
+          L === 'en'
+            ? 'A date-picking (electional) pattern in the sky · the same for everyone'
+            : `${d.name} (electional)`
         return
       }
       if (t && (BODY[t[0]] || POINT[t[2]])) {
@@ -1032,11 +1163,17 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
           const utc = x.at.slice(11, 16)
           const house = x.house ? ` · ${body} in house ${x.house} (whole sign)` : ''
           // 시각 미상 + 달 → 개인 행성: 분이 15–70분쯤 흔들린다(cal4 plan §5) — 여기서도 하루의 때만.
-          G.details = approxContact(x, tu)
-            ? L === 'ko'
+          if (L === 'en') {
+            const houseEn = x.house
+              ? ` · ${body} in your ${ordinalEn(x.house)} house (whole-sign houses)`
+              : ''
+            G.details = approxContact(x, tu)
+              ? `${contactEn(body, sym, target)} · ${partOfDay(x.time, 'en')}, ${zoneCity(input.timeZone, 'en')} time · the exact minute depends on your birth time${houseEn}`
+              : `${contactEn(body, sym, target)} · exact at ${clock(x.time, 'en')} ${zoneCity(input.timeZone, 'en')} time (${utc} UTC)${houseEn}`
+          } else
+            G.details = approxContact(x, tu)
               ? `${d.name} · ${partOfDay(x.time, L)}(${zoneCity(input.timeZone, L)} 시간) · 정확한 분은 출생 시각에 따라 달라요${house}`
-              : `${d.name} · ${partOfDay(x.time, L)}, ${zoneCity(input.timeZone, 'en')} time · the exact minute depends on the birth time${house}`
-            : `${d.name} · exact ${clock(x.time, 'en')} ${zoneCity(input.timeZone, 'en')} time (${utc} UTC)${house}`
+              : `${d.name} · exact ${clock(x.time, 'en')} ${zoneCity(input.timeZone, 'en')} time (${utc} UTC)${house}`
         } else {
           const exactable =
             FAST.has(body) &&
@@ -1050,21 +1187,24 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
               L === 'ko'
                 ? `${stands} 그날 안에 정확한 순간은 없어요.`
                 : `${stands} No exact moment inside the day.`
-            G.details = `${d.name} · within orb all day, no exact moment inside the day`
+            G.details =
+              L === 'en'
+                ? `${contactEn(body, sym, target)} · close all day, with no exact moment inside the day`
+                : `${d.name} · within orb all day, no exact moment inside the day`
           } else {
             G.mean = stands
-            G.details = d.name
+            G.details = L === 'en' ? contactEn(body, sym, target) : d.name
           }
         }
         return
       }
       G.label = L === 'ko' ? '다른 행성 접촉' : 'Another planet contact'
       G.area = null
-      G.details = d.name
+      G.details = L === 'en' ? astroNameEn(d.name) : d.name
       return
     }
     G.label = L === 'ko' ? '다른 사주 기호' : 'Another saju sign'
-    G.details = names.join(' + ')
+    G.details = L === 'en' ? 'Another saju sign for the day' : names.join(' + ')
   }
 
   /** 12운성 신호 → 단계 · 주체(일간 또는 본명 기둥 지지). */

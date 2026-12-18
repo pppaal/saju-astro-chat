@@ -333,6 +333,38 @@ export const REL_HANJA: Partial<Record<LuckRelationKind, string>> = {
   반합: '半合',
   지지삼합: '三合',
 }
+/**
+ * 'For checking against an almanac' 접힘의 영어 관계 이름 — 영어 만세력이 쓰는 이름을 쉬운 말로
+ * (로마자 · 한자 없이). 한국어 쪽은 원래 이름(지지충 · 沖)을 그대로 쓴다.
+ */
+export const REL_EN: Partial<Record<LuckRelationKind, string>> = {
+  지지충: 'a clash',
+  천간충: 'a stem clash',
+  지지형: 'a penalty pair',
+  지지파: 'a break pair',
+  지지해: 'a harm pair',
+  원진: 'a resentment pair',
+  지지육합: 'a six-harmony pair',
+  천간합: 'a stem pair',
+  반합: 'a half trio',
+  지지삼합: 'a three-harmony trio',
+}
+const YANG_STEM = new Set(['甲', '丙', '戊', '庚', '壬'])
+/** 천간 → 'Yin Metal' · '음의 쇠'(만세력 확인용 — 로마자 없이). 모르는 글자면 ''. */
+export function stemWords(stem: string, locale: Locale): string {
+  const e = STEM_ELEMENT[stem]
+  if (!e) return ''
+  const yang = YANG_STEM.has(stem)
+  return locale === 'ko'
+    ? `${yang ? '양' : '음'}의 ${ELEMENT_WORD[e].ko}`
+    : `${yang ? 'Yang' : 'Yin'} ${ELEMENT_WORD[e].en}`
+}
+/** 간지 '乙丑' → 'Yin Wood Ox' · '음의 나무 소'. 모르는 글자면 ''. */
+export function pillarWords(ganji: string, locale: Locale): string {
+  const s = stemWords(ganji[0] ?? '', locale)
+  const a = ANIMAL[ganji[1] ?? '']?.[locale]
+  return s && a ? `${s} ${a}` : ''
+}
 export const REL_ROMAN: Partial<Record<LuckRelationKind, string>> = {
   지지충: 'jiji-chung',
   천간충: 'cheongan-chung',

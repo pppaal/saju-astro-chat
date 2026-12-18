@@ -8,8 +8,9 @@
  *
  * 'Why this day?' 는 날마다 같은 순서: Your chart in plain words → What set the mark →
  * Also in the planets → Do they agree? → How the mark was set → In the background →
- * Calendar notes → How the marks work → Chart details(한자 · 한글은 여기에만). 카드의 이유 칩을
- * 누르면 접힘과 Chart details 를 열고 그 줄로 스크롤해 강조한다.
+ * Calendar notes → How the marks work → For checking against an almanac(EN 은 쉬운 말만 — 한자 ·
+ * 한글 · 로마자 · 점수 없이). 카드의 이유 칩을 누르면 접힘과 그 마지막 접힘을 열고 그 줄로 스크롤해
+ * 강조한다.
  */
 import { useRef, useState, type MouseEvent } from 'react'
 import type { AppLocale } from '@/i18n/localeSwitch'
@@ -34,6 +35,9 @@ import styles from './FortuneCalendar.module.css'
 
 /** 출생 시각을 넣는 곳(프로필). */
 export const ADD_BIRTH_TIME_HREF = '/profile'
+
+/** 'For checking against an almanac' 줄의 data-dkey — 엔진 키(한자 · 한글이 섞인다)를 ASCII 로. */
+export const dkeyAttr = (key: string): string => encodeURIComponent(key)
 
 /** 접힘 'What set the mark' 한 줄 — 부호 · 쉬운 이름 · 크기 · 'Counted N ways' · 고정 척도 막대. */
 function MarkRow({ r, locale: L }: { r: PlainReason; locale: AppLocale }) {
@@ -135,7 +139,10 @@ export function DayRead(props: DayReadProps) {
   const sajuGroups = ev?.groups.filter((g) => g.system === 'saju') ?? []
   const astroGroups = ev?.groups.filter((g) => g.system === 'astrology') ?? []
 
-  /** 이유 칩 → 접힘 · Chart details 를 열고 그 줄로 스크롤해 강조(포커스도 옮긴다). */
+  /**
+   * 이유 칩 → 접힘 · 'For checking against an almanac' 을 열고 그 줄로 스크롤해 강조(포커스도 옮긴다).
+   * 줄의 data-dkey 는 키를 인코딩한 값(dkeyAttr) — 엔진 키의 한자 · 한글이 DOM 에 그대로 남지 않게.
+   */
   const showDetail = (key: string) => {
     setHl(key)
     if (foldRef.current) foldRef.current.open = true
@@ -143,7 +150,7 @@ export function DayRead(props: DayReadProps) {
     requestAnimationFrame(() => {
       const row = Array.from(
         detRef.current?.querySelectorAll<HTMLElement>('[data-dkey]') ?? []
-      ).find((el) => el.dataset.dkey === key)
+      ).find((el) => el.dataset.dkey === dkeyAttr(key))
       if (!row) return
       const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
       row.scrollIntoView?.({ block: 'center', behavior: reduce ? 'auto' : 'smooth' })
@@ -470,7 +477,7 @@ export function DayRead(props: DayReadProps) {
                   return (
                     <div key={`${r.key ?? r.label}-${i}`} style={{ display: 'contents' }}>
                       <dt
-                        data-dkey={r.key}
+                        data-dkey={r.key ? dkeyAttr(r.key) : undefined}
                         tabIndex={r.key ? -1 : undefined}
                         className={on ? styles.hl : undefined}
                       >
