@@ -328,7 +328,7 @@ export function DayRead(props: DayReadProps) {
           <div className={styles.two}>
             <a
               className={cx(styles.btn, styles.ghost)}
-              href={googleCalendarLink({ iso: day.iso, ...day.note })}
+              href={googleCalendarLink({ iso: day.iso, ...day.note }, L)}
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => props.onAddGoogle(day)}

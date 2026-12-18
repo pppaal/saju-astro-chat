@@ -7,6 +7,7 @@
  * - 생일(솔라 리턴)은 화면 모델이 파일에 넣지 않는다(inFiles=false) — 파일에 출생 정보가 없다.
  *   설명에도 출생 값은 싣지 않는다(엔진 날짜와 글만).
  * - 줄 접기는 RFC 5545 대로 75옥텟(UTF-8) 단위 — 한글이 섞여도 글자를 자르지 않는다.
+ * - url 이 있으면 URL: 속성을 단다(무료 미리보기 파일의 되돌아오는 링크 — share/icsBacklink).
  */
 
 export interface IcsEvent {
@@ -21,6 +22,8 @@ export interface IcsEvent {
   end: string
   /** 한 개만 받을 때의 파일 이름. */
   file: string
+  /** URL: 속성(절대 주소, 출생 정보 없음) — 무료 미리보기 파일만 단다. */
+  url?: string
 }
 
 /** 'YYYY-MM-DD' → 'YYYYMMDD'. */
@@ -79,11 +82,9 @@ export function buildIcs(events: IcsEvent[], stamp: string): string {
     if (e.allDay)
       L.push(`DTSTART;VALUE=DATE:${e.start}`, `DTEND;VALUE=DATE:${e.end}`, 'TRANSP:TRANSPARENT')
     else L.push(`DTSTART:${e.start}`, `DTEND:${e.end}`)
-    L.push(
-      icsFold(`SUMMARY:${icsEscape(e.title)}`),
-      icsFold(`DESCRIPTION:${icsEscape(e.desc)}`),
-      'END:VEVENT'
-    )
+    L.push(icsFold(`SUMMARY:${icsEscape(e.title)}`), icsFold(`DESCRIPTION:${icsEscape(e.desc)}`))
+    if (e.url) L.push(icsFold(`URL:${e.url}`))
+    L.push('END:VEVENT')
   }
   L.push('END:VCALENDAR')
   return `${L.join('\r\n')}\r\n`

@@ -713,7 +713,7 @@ export default function FortuneCalendar({
   const onAddGoogle = useCallback(() => trackFunnel('calendar.add_to_calendar'), [])
   const onAddIcs = useCallback(
     (d: PlainDay) => {
-      downloadIcs(buildIcs([noteOf(d)], todayIso), `destinypal-${d.iso}.ics`)
+      downloadIcs(buildIcs([noteOf(d)], todayIso, L), `destinypal-${d.iso}.ics`)
       trackFunnel('calendar.add_to_calendar')
       showToast(ui('icsSaved', L))
     },
@@ -723,7 +723,7 @@ export default function FortuneCalendar({
     (isos: string[]) => {
       const days = isos.map((iso) => idx.byIso.get(iso)).filter((d): d is PlainDay => !!d)
       if (!days.length) return
-      downloadIcs(buildIcs(days.map(noteOf), todayIso), `destinypal-good-days-${ym}.ics`)
+      downloadIcs(buildIcs(days.map(noteOf), todayIso, L), `destinypal-good-days-${ym}.ics`)
       trackFunnel('calendar.add_to_calendar')
       showToast(say.monthSaved(days.length, L))
     },

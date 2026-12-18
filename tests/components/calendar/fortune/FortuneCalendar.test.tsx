@@ -576,7 +576,11 @@ describe('ask and add to calendar', () => {
     expect(gHref).not.toMatch(/1995|06%3A40|Seoul/)
     // 고정 안내 줄 — 읽기는 경향이지 약속이 아니다(Google 메모 · .ics 둘 다).
     const details = new URL(gHref).searchParams.get('details') ?? ''
-    expect(details.split('\n').at(-1)).toBe('A reading is a tendency, not a promise.')
+    expect(details.split('\n')).toContain('A reading is a tendency, not a promise.')
+    // 성장 계획 #2 — 마지막 줄은 내 달 전체로 돌아오는 링크(출생 값 없음).
+    expect(details.split('\n').at(-1)).toBe(
+      'Your full month: destinypal.com/calendar?utm_source=ics'
+    )
     fireEvent.click(within(dialog()).getByRole('button', { name: /Apple or Outlook/ }))
     expect(createObjectURL).toHaveBeenCalledTimes(1)
     const blob = (createObjectURL.mock.calls[0] as unknown as [Blob])[0]
@@ -585,6 +589,9 @@ describe('ask and add to calendar', () => {
     expect(ics).toContain('DTSTART;VALUE=DATE:20261220')
     expect(ics).toContain('DTEND;VALUE=DATE:20261221')
     expect(ics.replace(/\r\n /g, '')).toContain('A reading is a tendency\\, not a promise.')
+    expect(ics.replace(/\r\n /g, '')).toContain(
+      'URL:https://destinypal.com/calendar?utm_source=ics&utm_medium=cal_file'
+    )
     expect(ics).not.toMatch(/1995|06:40|Seoul/)
     expect(trackFunnel).toHaveBeenCalledWith('calendar.add_to_calendar')
     expect(screen.getByRole('status').textContent).toContain('Calendar file saved')
