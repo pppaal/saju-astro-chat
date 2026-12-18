@@ -13,7 +13,9 @@
 //          나온 띠가 7일 안에 다시 나오지 않게: 2/4 Dragon 다음 2/7 Dragon 이던 것 → 2/7 Horse),
 //          다음 7일 중 가장 좋은 날·조심할 날(computeZodiacDaily 의
 //          관계·등급). 디테일은 그 *날* 기준 문구(엔진의 "today" 문장은 넣지 않는다). 조심할 날은
-//          미국 공휴일을 고르지 않는다(holidays.ts). 월요일은 12띠 한눈에(seriesSlug 'all').
+//          미국 공휴일을 고르지 않는다(holidays.ts). 월요일은 12띠 한눈에(seriesSlug 'all') —
+//          y2027 창 안의 월요일에도 두 번째 시리즈 슬롯으로 계속 나간다(extraSeriesFor; y2027 글이
+//          그날 첫 글·셀프 링크를 지킨다).
 //
 // 틀은 항상 "그 해/그 주 × 내 출생 띠" — 띠끼리의 궁합(어느 띠와 어느 띠가 맞나)은 브랜드 금지
 // 주제라 쓰지 않는다. 관계 문구도 두 동물을 짝짓지 않고 "올해(그날) vs 내 띠" 로만 쓴다.
@@ -931,6 +933,35 @@ export function seriesTopic(date: string): SeriesTopic | null {
   }
   if (isMonday(date)) return week12AllTopic(date)
   return week12AnimalTopic(date, week12AnimalFor(date))
+}
+
+/**
+ * 그 날의 두 번째 시리즈 (없으면 null). y2027 창(12/26~2/6) 안의 월요일엔 week12 "12띠 한눈에"
+ * 목록이 y2027 글과 함께 계속 나간다 — 창 밖 월요일(12/21 · 2/8 …)은 week12 가 원래 시리즈라
+ * 두 번째가 없다. 창 안 월요일 6번: 12/28 · 1/4 · 1/11 · 1/18 · 1/25 · 2/1. 순수 — env 는 보지 않는다.
+ */
+export function extraSeriesFor(date: string): SocialSeries | null {
+  return activeSeries(date) === 'y2027' && isMonday(date) ? 'week12' : null
+}
+
+/** 그 날 열리는 시리즈들 — 원래 시리즈가 먼저, 두 번째(extraSeriesFor)가 뒤. */
+export function seriesForDay(date: string): SocialSeries[] {
+  const main = activeSeries(date)
+  if (!main) return []
+  const extra = extraSeriesFor(date)
+  return extra ? [main, extra] : [main]
+}
+
+/**
+ * 그 날 그 시리즈 슬롯의 소재 (그 날 열리지 않는 시리즈면 null). 원래 시리즈는 seriesTopic 그대로,
+ * y2027 창 월요일의 week12 슬롯은 12띠 한눈에 목록.
+ */
+export function seriesTopicFor(date: string, series: SocialSeries): SeriesTopic | null {
+  const main = activeSeries(date)
+  if (!main) return null
+  if (series === main) return seriesTopic(date)
+  if (series === extraSeriesFor(date)) return week12AllTopic(date)
+  return null
 }
 
 /** 설계 문서 이름 — seriesTopic(date)?.subject. */

@@ -57,7 +57,15 @@ import {
   ELEMENT_TIMING_KO,
 } from './elementTiming'
 import { holidayBriefLineEn, holidayJudgeLineEn, holidayNameEn } from './holidays'
-import { activeSeries, animalNameEn, animalTagEn, seriesTopic, socialSeriesEnabled } from './series'
+import {
+  activeSeries,
+  animalNameEn,
+  animalTagEn,
+  seriesForDay,
+  seriesTopic,
+  seriesTopicFor,
+  socialSeriesEnabled,
+} from './series'
 import {
   ANGLE_B_FORMATS,
   ASTRO_THEMES,
@@ -685,15 +693,17 @@ export function seriesForDate(date: string | undefined): SocialSeries | null {
 }
 
 /**
- * 하루 슬롯 = 카테고리 × 각도(EN 전용) + 시리즈 창이면 시리즈 슬롯 1개(맨 앞, 띠운세 카테고리).
- * date 를 주지 않으면 시리즈 없음(기존 12 슬롯).
+ * 하루 슬롯 = 카테고리 × 각도(EN 전용) + 시리즈 창이면 시리즈 슬롯(맨 앞, 띠운세 카테고리) —
+ * 보통 1개, y2027 창 안의 월요일엔 y2027 다음에 week12 12띠 목록 슬롯이 하나 더(series.ts
+ * extraSeriesFor). date 를 주지 않으면 시리즈 없음(기존 12 슬롯).
  */
 export function dailySlots(date?: string): DraftSlot[] {
   const angles = draftAngles()
   const out: DraftSlot[] = []
-  const series = seriesForDate(date)
-  if (series)
+  const days = date && seriesForDate(date) ? seriesForDay(date) : []
+  for (const series of days) {
     out.push({ category: 'zodiac', angle: 'A', key: seriesSlotKey('zodiac', series), series })
+  }
   for (const category of SOCIAL_CATEGORIES) {
     for (const angle of angles) out.push({ category, angle, key: `${category}:${angle}` })
   }
@@ -1389,7 +1399,7 @@ export async function fillDailyDrafts(
         if (Date.now() >= opts.deadlineMs - SLOT_START_CUTOFF_MS) return
       }
       if (slot.series && slotMode !== 'full') return
-      const topic = slot.series ? seriesTopic(date) : null
+      const topic = slot.series ? seriesTopicFor(date, slot.series) : null
       if (slot.series && !topic) return
       const subject = topic ? topic.subject : subjectFor(slot.category, date, plan)
       const ctaUrl = ctaUrlFor(slot.category, subject)

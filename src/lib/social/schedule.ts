@@ -26,6 +26,7 @@ import {
   type RecentPost,
 } from './repeatGuard'
 import { instagramAdapter } from './publish/instagram'
+import { extraSeriesFor } from './series'
 import { markerMapKey, readPublishMarkers, type PublishMarkerMap } from './publish/marker'
 import {
   SOCIAL_CATEGORIES,
@@ -596,6 +597,18 @@ export async function pickNextPlatformDraft(
     return kind === preferredVisual ? 0 : 1
   }
 
+  /**
+   * Threads 시리즈 순서 — y2027 글이 그날 첫 글(셀프 링크 /2027)이고, week12 가 다음. y2027 창 안
+   * 월요일의 두 번째 시리즈(12띠 목록, extraSeriesFor)는 일진 가족 상한을 지킨다: 그날 사주·캘린더·
+   * 띠운세가 이미 2번 나갔으면 시리즈 우선권 없이 세 번째 가족 글처럼 맨 뒤로 간다.
+   */
+  const seriesRank = (d: SocialPostDraft): number => {
+    if (!d.series) return 2
+    if (d.series === 'y2027') return 0
+    if (familyToday >= 2 && extraSeriesFor(d.date) === d.series) return 2
+    return 1
+  }
+
   eligible.sort((a, b) => {
     // 이 플랫폼으로 이미 실패한 초안은 맨 뒤 — 같은 초안이 슬롯마다 다시 실패하며
     // 하루치 슬롯을 다 막지 않게(다른 후보가 없을 때만 다시 시도).
@@ -613,7 +626,7 @@ export async function pickNextPlatformDraft(
       if (byJudge !== 0) return byJudge
       if (seenCat !== 0) return seenCat
     } else {
-      const bySeries = Number(!a.series) - Number(!b.series)
+      const bySeries = seriesRank(a) - seriesRank(b)
       if (bySeries !== 0) return bySeries
       const thirdFamily = (d: SocialPostDraft) =>
         Number(familyToday >= 2 && DAY_PILLAR_FAMILY.has(draftCategory(d)))
