@@ -187,6 +187,35 @@ export function seriesYearFacts(): SeriesYearFacts {
   return cachedFacts
 }
 
+/**
+ * 입춘 카운트다운 스토리(stories.ts) — 그 소셜 하루에서 입춘 ET 날짜까지 남은 날 수. 12/26(Y2027_START)
+ * 부터 입춘 ET 날짜(엔진 KASI 표 → 2027-02-03)까지만, 당일은 0("Tonight"), 그 밖(입춘 뒤 포함)은 null.
+ * 순수 — env 는 보지 않는다.
+ */
+export function ipchunCountdownDays(date: string): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null
+  const { ipchunEtDate } = seriesYearFacts()
+  if (date < Y2027_START || date > ipchunEtDate) return null
+  return daysBetween(date, ipchunEtDate)
+}
+
+export interface ZoneDayTime {
+  /** 'Wed Feb 3' */
+  day: string
+  /** '8:46 PM' */
+  time: string
+}
+
+/** 입춘 순간의 미 동부·서부 날짜·시각 — 엔진 입춘 순간(seriesYearFacts.ipchunUtc)에서 분 단위로. */
+export function ipchunZoneTimes(): { et: ZoneDayTime; pt: ZoneDayTime } {
+  const at = new Date(seriesYearFacts().ipchunUtc)
+  const of = (zone: string): ZoneDayTime => {
+    const p = zoneParts(at, zone)
+    return { day: dayLabel(p.date), time: p.time.replace(/(am|pm)$/, ' $1').toUpperCase() }
+  }
+  return { et: of(ET), pt: of(PT) }
+}
+
 /** y2027 마지막 날 = 미국 음력 설. */
 export function y2027End(): string {
   return seriesYearFacts().lunarNewYear

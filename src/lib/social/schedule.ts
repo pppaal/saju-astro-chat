@@ -26,7 +26,7 @@ import {
   type RecentPost,
 } from './repeatGuard'
 import { instagramAdapter } from './publish/instagram'
-import { extraSeriesFor } from './series'
+import { extraSeriesFor, ipchunCountdownDays, socialSeriesEnabled } from './series'
 import { markerMapKey, readPublishMarkers, type PublishMarkerMap } from './publish/marker'
 import {
   SOCIAL_CATEGORIES,
@@ -100,12 +100,13 @@ export const MAX_PUBLISH_PER_RUN = 3
 /* ===================== Instagram 스토리 (피드와 별개) ===================== */
 
 /**
- * 스토리 프레임 — 아침 일진(morning) · 오늘 새 피드 글 알림(newpost) · 저녁 타로(tarot, 어떤 날만).
+ * 스토리 프레임 — 아침 일진(morning) · 오늘 새 피드 글 알림(newpost) · 저녁 타로(tarot, 어떤 날만) ·
+ * 저녁 입춘 카운트다운(countdown, 12/26 ~ 입춘 ET 날짜만 — 그 창에선 저녁 타로 대신).
  * 스토리는 피드 상한(IG_DAILY_HARD_CAP)에 **들어가지 않는다** — 초안·발행 마커를 쓰지 않고, 피드 몫
  * (duePublishCount·publishedPlatformCount)도 스토리를 세지 않는다. 발행은 stories.ts.
  */
-export type IgStoryFrame = 'morning' | 'newpost' | 'tarot'
-export const IG_STORY_FRAMES: readonly IgStoryFrame[] = ['morning', 'newpost', 'tarot']
+export type IgStoryFrame = 'morning' | 'newpost' | 'tarot' | 'countdown'
+export const IG_STORY_FRAMES: readonly IgStoryFrame[] = ['morning', 'newpost', 'tarot', 'countdown']
 
 /**
  * 스토리 슬롯 — 발행 크론 시각(PUBLISH_SLOT_HOURS_UTC) 중 [first, last]. first 에 올리고, 놓치거나
@@ -113,14 +114,17 @@ export const IG_STORY_FRAMES: readonly IgStoryFrame[] = ['morning', 'newpost', '
  *   morning 13–17 UTC ≈ 8am–noon EST (9am–1pm EDT)
  *   newpost 19–23 UTC ≈ 2–6pm EST — IG 피드 순서(릴스 15 → 캐러셀 19 → 단일 23)상 그날 캐러셀이 나간 뒤
  *   tarot   01–03 UTC ≈ 8–10pm EST (같은 ET 하루의 저녁)
+ *   countdown 23–01 UTC ≈ 6–8pm EST (3–5pm PST) — 입춘 당일(2/3)도 마지막 실행(01:05 UTC)이 입춘 순간
+ *           (8:46pm ET · 5:46pm PT = 01:46 UTC)보다 앞서 "Tonight" 가 두 해안 모두 맞다.
  */
 export const IG_STORY_SLOT_HOURS_UTC: Record<IgStoryFrame, { first: number; last: number }> = {
   morning: { first: 13, last: 17 },
   newpost: { first: 19, last: 23 },
   tarot: { first: 1, last: 3 },
+  countdown: { first: 23, last: 1 },
 }
 
-/** 스토리 하루 상한 — 기본 2(아침·새 글), 타로 저녁이 있는 날 3. 이보다 큰 env 는 3. */
+/** 스토리 하루 상한 — 기본 2(아침·새 글), 저녁 한 장(타로·카운트다운)이 있는 날 3. 이보다 큰 env 는 3. */
 export const IG_STORIES_HARD_CAP = 3
 export const DEFAULT_IG_STORIES_PER_DAY = 2
 
@@ -145,17 +149,36 @@ export function storyTarotDay(date: string): boolean {
 }
 
 /**
- * 그날 계획된 스토리 프레임(순서대로). perDay 1 = 아침만, 2(기본) = 아침 + 새 글 + 타로 날엔 저녁 타로,
- * 3 = 매일 세 장. 언제나 IG_STORIES_HARD_CAP(3) 이하.
+ * 입춘 카운트다운 스토리 날 — 12/26 ~ 입춘 ET 날짜(엔진: 2027-02-03, 당일 "Tonight"), 입춘 뒤엔 없다.
+ * SOCIAL_SERIES=off 면 y2027 시리즈와 함께 꺼진다(countdownOn).
+ */
+export function storyCountdownDay(
+  date: string,
+  countdownOn: boolean = socialSeriesEnabled()
+): boolean {
+  return countdownOn && ipchunCountdownDays(date) !== null
+}
+
+/**
+ * 그날 계획된 스토리 프레임(순서대로). perDay 1 = 아침만, 2(기본) = 아침 + 새 글 + 저녁 한 장(카운트다운
+ * 창이면 입춘 카운트다운 — 매일, 아니면 타로 날의 타로), 3 = 매일 세 장(저녁 = 카운트다운 창이면
+ * 카운트다운, 아니면 타로). 저녁은 한 장뿐이라 카운트다운 창에선 타로 스토리가 쉰다. 언제나
+ * IG_STORIES_HARD_CAP(3) 이하.
  */
 export function storyFramesForDate(
   date: string,
-  perDay: number = igStoriesPerDay()
+  perDay: number = igStoriesPerDay(),
+  countdownOn: boolean = socialSeriesEnabled()
 ): IgStoryFrame[] {
   const n = Math.max(0, Math.min(IG_STORIES_HARD_CAP, Math.floor(perDay) || 0))
   const base: IgStoryFrame[] = (['morning', 'newpost'] as const).slice(0, Math.min(n, 2))
-  const tarot = n >= 3 || (n === 2 && storyTarotDay(date))
-  return (tarot ? [...base, 'tarot' as const] : base).slice(0, IG_STORIES_HARD_CAP)
+  const evening: IgStoryFrame | null =
+    n >= 2 && storyCountdownDay(date, countdownOn)
+      ? 'countdown'
+      : n >= 3 || (n === 2 && storyTarotDay(date))
+        ? 'tarot'
+        : null
+  return (evening ? [...base, evening] : base).slice(0, IG_STORIES_HARD_CAP)
 }
 
 /**

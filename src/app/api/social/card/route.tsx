@@ -27,7 +27,7 @@ import { rateLimit } from '@/lib/rateLimit'
 import { getClientIp } from '@/lib/request-ip'
 import { logger } from '@/lib/logger'
 import { inkFonts } from '@/lib/social/cardDesign/ink/fonts'
-import { cardDesign } from '@/lib/social/cardDesign/ink/params'
+import { cardDesign, parseLists } from '@/lib/social/cardDesign/ink/params'
 import { inkCardFromQuery, logInkFallback } from '@/lib/social/cardDesign/ink/request'
 
 export const runtime = 'nodejs'
@@ -237,7 +237,13 @@ function renderLegacyTall(url: URL): Promise<Response> {
   const u = new URL(url.toString())
   u.searchParams.set('t', url.searchParams.get('h') || url.searchParams.get('t') || '')
   u.searchParams.set('fmt', 'jpg')
-  return renderBeat(u)
+  // 입춘 카운트다운 스토리는 시각(ET·PT, 라벨 붙임)이 내용이다 — 레거시에서도 가운데 문구 아래 작은 줄로.
+  // 목록은 ink 와 같은 파서(라벨 ≤ 16자·항목 ≤ 24자·최대 2묶음)로 거른다. 다른 스토리·비트는 그대로.
+  const sub =
+    url.searchParams.get('k') === 'countdown'
+      ? parseLists(url.searchParams.get('li')).map((l) => `${l.label}: ${l.items.join(', ')}`)
+      : []
+  return renderBeat(u, sub)
 }
 
 /** 레거시 기본 카드(1080×1350). */
@@ -693,14 +699,19 @@ async function renderSlide(url: URL): Promise<Response> {
 }
 
 /** s=beat — 키네틱 릴스 프레임(1080×1920 PNG). 큰 가운데 문구, 릴스 UI 안전 여백. */
-async function renderBeat(url: URL): Promise<Response> {
+/** sub = 가운데 문구 아래 작은 줄(레거시 카운트다운 스토리만 — renderLegacyTall). 공개 쿼리로는 못 넣는다. */
+async function renderBeat(url: URL, sub: readonly string[] = []): Promise<Response> {
   const look = variantLook(url)
   const text = clampWords(url.searchParams.get('t') || '', 60)
   const len = text.length
   const textSize = len <= 16 ? 122 : len <= 28 ? 106 : len <= 44 ? 90 : 78
+  const subLines = sub
+    .map((x) => clampSubtitle(x))
+    .filter(Boolean)
+    .slice(0, 2)
 
   // 헤드라인의 한자·콜론은 굵은 보조 폰트로(Black Han Sans 엔 한자가 없고 콜론이 기울어 있다).
-  const fonts = await loadOgFontsWithHeavyHan(text, look.eyebrow, look.glyph)
+  const fonts = await loadOgFontsWithHeavyHan(text, look.eyebrow, look.glyph, ...subLines)
   const res = new ImageResponse(
     <div style={ROOT_STYLE}>
       {backdrop(
@@ -760,6 +771,33 @@ async function renderBeat(url: URL): Promise<Response> {
               display: 'flex',
             }}
           />
+          {subLines.length > 0 ? (
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 14,
+                width: '100%',
+              }}
+            >
+              {subLines.map((line, i) => (
+                <div
+                  key={i}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'center',
+                    textAlign: 'center',
+                    fontSize: 44,
+                    fontWeight: 700,
+                    color: '#e8e2f2',
+                  }}
+                >
+                  {line}
+                </div>
+              ))}
+            </div>
+          ) : null}
         </div>
 
         <div style={{ fontSize: 32, color: '#8a8398', letterSpacing: 2 }}>DestinyPal</div>

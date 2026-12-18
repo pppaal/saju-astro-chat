@@ -129,6 +129,7 @@ const STORY_FRAME_LABEL: Record<string, { ko: string; en: string }> = {
   morning: { ko: '아침 일진', en: 'Morning day pillar' },
   newpost: { ko: '새 피드 글 알림', en: 'New on the feed' },
   tarot: { ko: '저녁 타로', en: 'Evening tarot' },
+  countdown: { ko: '입춘 카운트다운', en: 'Ipchun countdown' },
 }
 const STORY_STATUS_LABEL: Record<string, { ko: string; en: string }> = {
   planned: { ko: '예정', en: 'Planned' },

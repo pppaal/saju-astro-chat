@@ -225,6 +225,13 @@ function settle<S extends Rec>(
   return { spec, plan, steps }
 }
 
+/** The Ipchun countdown story's fixed words (ko/en pair; the card draws en). */
+export const STORY_COUNTDOWN_MAST = { ko: '입춘 카운트다운', en: 'Ipchun countdown' } as const
+export const STORY_COUNTDOWN_CTA = {
+  ko: '나의 2027 — 프로필 링크',
+  en: 'Your 2027 — link in bio',
+} as const
+
 /** spec field -> the plan's fit key */
 function keyFit(field: string): string {
   switch (field) {
@@ -400,6 +407,9 @@ function buildInk(q: URLSearchParams, copy: InkCopy): InkCard {
   }
   if (s === 'story') {
     const newpost = q.get('k') === 'newpost'
+    // the Ipchun countdown (stories.ts countdownFrame): fixed masthead and call to action; its kicker, headline,
+    // body and the ET/PT lists come in the request like any story and pass the same drawn-copy check
+    const countdown = q.get('k') === 'countdown'
     const lists = copy === 'sent' ? parseLists(q.get('li')) : []
     // a "New on the feed" story's t is its kicker line ("Korean zodiac · New reel"), not a headline: an h
     // the one-animal rule emptied (a URL stored before the rule) falls back to the label, never to that line
@@ -407,7 +417,13 @@ function buildInk(q: URLSearchParams, copy: InkCopy): InkCard {
     const spec: StorySpec = {
       tone,
       masthead: {
-        left: newpost ? 'New on the feed' : art.kind === 'tarot' ? 'Card of the day' : 'Today',
+        left: newpost
+          ? 'New on the feed'
+          : countdown
+            ? STORY_COUNTDOWN_MAST.en
+            : art.kind === 'tarot'
+              ? 'Card of the day'
+              : 'Today',
         ...(dl ? { right: dl } : {}),
       },
       art,
@@ -419,9 +435,11 @@ function buildInk(q: URLSearchParams, copy: InkCopy): InkCard {
       ...(lists.length ? { lists } : {}),
       cta: newpost
         ? 'See it on our profile'
-        : art.kind === 'tarot'
-          ? 'Pull a card — link in bio'
-          : 'Your day — link in bio',
+        : countdown
+          ? STORY_COUNTDOWN_CTA.en
+          : art.kind === 'tarot'
+            ? 'Pull a card — link in bio'
+            : 'Your day — link in bio',
     }
     const r = settle(
       spec as unknown as Rec,
