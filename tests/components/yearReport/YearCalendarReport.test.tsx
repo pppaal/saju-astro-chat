@@ -209,7 +209,7 @@ describe('YearCalendarReport', () => {
 describe('YearPreview (/2027)', () => {
   const PV = buildYearPreviewView(CAL, 'en')
 
-  it('new year in the viewer’s time first, then the first key weeks, the count in small text, a locked calendar and the pay slot', () => {
+  it('new year in the viewer’s time first, then the first key weeks, the bar caption in small text, a locked calendar and the pay slot', () => {
     render(
       <YearPreview
         view={PV}
@@ -219,11 +219,13 @@ describe('YearPreview (/2027)', () => {
       />
     )
     const root = screen.getByTestId('year-preview')
-    // 첫 화면(성장 계획 #6): 큰 글은 내 시간의 사주 새해, 만나는 횟수는 막대 밑 작은 글.
+    // 첫 화면(성장 계획 #6): 큰 글은 내 시간의 사주 새해, 막대 밑 작은 글은 막대의 뜻만.
     const h1 = within(root).getByRole('heading', { level: 1 }).textContent
     expect(h1).toBe('Wed, Feb 3, 7:46 PM your time')
     expect(h1).not.toContain('times')
-    expect(screen.getByTestId('year-preview-count').textContent).toContain(`(${PV.count} in 2027)`)
+    // 막대 설명은 뜻만 — 개수 없이(리뷰 F3).
+    expect(screen.getByTestId('year-preview-count').textContent).toBe(PV.lead.stripNote)
+    expect(screen.getByTestId('year-preview-count').textContent).not.toMatch(/\d/)
     // 입춘은 한 문장, 한국 날짜 · 음력설 · 설날은 2월 카드에(리뷰 F2).
     expect(screen.getByTestId('year-preview-ipchun').textContent).toBe(
       'Not Jan 1. Korean saju turns the year at Ipchun, the first day of spring.'

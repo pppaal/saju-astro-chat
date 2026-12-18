@@ -124,9 +124,11 @@ describe('first screen: the Korean new year in the viewer’s time, from the eng
         same: `Same part of life: ${word[0].toUpperCase() + word.slice(1)}, ${pv.first!.rangeLabel}`,
         why: `Why each side says ${word}`,
       })
+      // 막대 설명에 개수는 없다(리뷰 F3) — 겹치는 몇 주는 막대 하나로 그려지고, 개수는 우연 수준이다.
       expect(pv.lead.stripNote).toBe(
-        `Bars: weeks when Korean saju and your birth chart point at the same part of your life (${c.stretches.length} in 2027).`
+        'Bars: weeks when Korean saju and your birth chart point at the same part of your life.'
       )
+      expect(pv.lead.stripNote).not.toMatch(/\d/)
       // "agree" · "proof" · "accurate" · "confirmed" 는 쓰지 않는다.
       for (const s of strings({ lead: pv.lead, cross: pv.cross }))
         expect(s).not.toMatch(/\bagree|proof|accurate|confirmed/i)

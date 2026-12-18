@@ -920,7 +920,7 @@ function areaShort(area: Area, lang: L): { name: string; word: string } {
 
 /**
  * 미리보기 첫 화면(성장 계획 #6) — 개인적이고 확인할 수 있는 것부터: 내 시간의 사주 새해(입춘, 한 번만
- * 쉬운 말로 설명) → 첫 중요한 몇 주(날짜 · 삶의 쪽). 만나는 횟수(상한 5)는 해 막대 밑 작은 글로만.
+ * 쉬운 말로 설명) → 첫 중요한 몇 주(날짜 · 삶의 쪽). 해 막대 밑 작은 글은 막대의 뜻만(개수 없이).
  * 모두 엔진 값(입춘 순간 · 첫 구간 · 개수)이다. 잠긴 구간의 날짜 · 영역 · 글은 싣지 않는다.
  */
 function previewLead(
@@ -949,10 +949,12 @@ function previewLead(
           ? `나의 첫 중요한 몇 주: ${first.rangeLabel}, ${area}`
           : `Your first key weeks: ${first.rangeLabel}, ${area}`
         : null,
+    // 막대 설명에는 개수를 쓰지 않는다 — 겹치는 몇 주는 막대 하나로 보여 셀 수 없고, 개수는 우연 수준이다
+    // (연간 우연 시험). 잠긴 벽의 'N more sets of key weeks' 는 그대로.
     stripNote: n
       ? ko
-        ? `막대: 한국 사주와 내 출생 차트가 삶의 같은 쪽을 가리키는 몇 주(${Y}년에 ${n}번).`
-        : `${n === 1 ? 'Bar: the weeks' : 'Bars: weeks'} when Korean saju and your birth chart point at the same part of your life (${n} in ${Y}).`
+        ? '막대: 한국 사주와 내 출생 차트가 삶의 같은 쪽을 가리키는 몇 주.'
+        : `${n === 1 ? 'Bar: the weeks' : 'Bars: weeks'} when Korean saju and your birth chart point at the same part of your life.`
       : ko
         ? `${Y}년에는 한국 사주와 내 출생 차트가 같은 몇 주에 삶의 같은 쪽을 가리키는 때가 없어요.`
         : `In ${Y}, Korean saju and your birth chart never point at the same part of your life in the same weeks.`,
