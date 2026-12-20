@@ -1,34 +1,30 @@
 'use client'
 
 /**
- * 달 카드 — 일요일부터 시작하는 진짜 달력 격자. 모바일 첫 화면에 격자가 다 보인다.
- * 칸: 날짜 숫자(오늘은 채운 원, 고른 날은 테) + 표시 아이콘(모바일은 아이콘만, 넓은 화면은
- * 아이콘 + 말). 지난 날은 흐리게. 달 위상 · 절기는 모서리 점, 공휴일은 작은 글자.
+ * 달 카드 — 일요일부터 시작하는 진짜 달력 격자(압축 달력 K1r2r3). 휴대폰 첫 화면에 격자가 다 보인다.
+ *
+ * 칸: 날짜 숫자 + 그려지는 표시 하나 — 해(좋음, 따뜻한 칠) · 별(최고, 따로 된 진한 칠 — owner T1,
+ * 모양으로도 다르다) · 구름(쉬어 가기, 차가운 칠). mixed · ordinary 는 표시 · 칠 없음(읽기 이름은
+ * 'In-between day'). 오늘은 숫자를 채운 원. 지난 날은 칠을 빼고 숫자 · 표시를 흐린 회색으로 — 표시는
+ * 남긴다(owner T2). 칸에는 공휴일 글자 · 달 모서리 점이 없다(시트의 등급 줄 · 'Hours and dates' 로).
+ *
+ * 표시는 엔진에서만: data-k 는 엔진 종류(PlainDay.k), data-mark 는 그려지는 표시(drawnState(k)).
+ * 열쇠 줄은 한 줄(4 항목, 360px 에서도 줄바꿈 없음 — owner T6).
  */
 import type { AppLocale } from '@/i18n/localeSwitch'
-import type { ActivityGroup, PlainEvent, PlainMonth } from '@/lib/calendar-engine/plain/plainTypes'
-import {
-  KIND_WORDS,
-  addMonths,
-  dowHeads,
-  longDate,
-  monthName,
-  say,
-  ui,
-} from '@/lib/calendar-engine/plain/plainWords'
-import { Icon } from './icons'
-import { bestDayLeft, cx, isGood, kindClass, monthPhase } from './calendarView'
+import type { PlainMonth } from '@/lib/calendar-engine/plain/plainTypes'
+import { KIND_WORDS, dowHeads, longDate, ui } from '@/lib/calendar-engine/plain/plainWords'
+import { Icon, MarkIcon } from './icons'
+import { cx, drawnState, drawnTitle, holidayOf, iconClass, markClass } from './calendarView'
 import styles from './FortuneCalendar.module.css'
 
 export interface MonthGridProps {
   month: PlainMonth
   locale: AppLocale
   todayIso: string
-  zone: string
   selected: string | null
-  /** 사용자가 고른 게 아닌 기본 선택(오늘 · 최고의 날) — 모바일에선 테두리를 그리지 않는다. */
+  /** 사용자가 고른 게 아닌 기본 선택(오늘 · 최고의 날) — 휴대폰에선 테두리를 그리지 않는다. */
   selectedQuiet?: boolean
-  group: ActivityGroup | null
   loading: boolean
   status: string | null
   canPrev: boolean
@@ -40,22 +36,49 @@ export interface MonthGridProps {
   onOpen: (iso: string, trigger?: HTMLElement | null) => void
 }
 
+/** 열쇠 줄 — 달 카드와 처음 온 /calendar 의 예시 달(SamplePeek)이 같이 쓴다. */
+export function KeyLine({ locale: L, className }: { locale: AppLocale; className?: string }) {
+  const items = (['good', 'best', 'easy'] as const).map((k) => [k, KIND_WORDS[k].word[L]] as const)
+  return (
+    <div className={cx(styles.keyLine, className)} role="list" aria-label={ui('keyAria', L)}>
+      {items.map(([mark, label]) => (
+        <span key={mark} className={styles.ki} role="listitem" data-mark={mark}>
+          <i className={cx(styles.sw, markClass(mark))}>
+            <Icon id={mark} className={cx(styles.ic, iconClass(mark))} />
+          </i>
+          {label}
+        </span>
+      ))}
+      <span className={styles.ki} role="listitem" data-mark="none">
+        {ui('keyNone', L)}
+      </span>
+    </div>
+  )
+}
+
+/** 칸의 읽기 이름 — 'Friday, December 18, today: In-between day, Christmas'. */
+export function cellLabel(
+  iso: string,
+  title: string,
+  isToday: boolean,
+  past: boolean,
+  holiday: string | null,
+  L: AppLocale
+): string {
+  const when = isToday ? `, ${ui('today', L).toLowerCase()}` : past ? `, ${ui('pastSr', L)}` : ''
+  return `${longDate(iso, L)}${when}: ${title}${holiday ? `, ${holiday}` : ''}`
+}
+
 export function MonthGrid(p: MonthGridProps) {
   const { month: m, locale: L, todayIso } = p
   const inMonth = todayIso.startsWith(m.ym)
-  const bestIso = m.best ? `${m.ym}-${String(m.best).padStart(2, '0')}` : null
-  // 머리줄은 지난 날을 부르지 않는다(audit F6): 이번 달은 '남은 최고의 날', 앞 달은 개수 + 최고의
-  // 날, 지난 달은 개수만.
-  const phase = monthPhase(m.ym, todayIso)
-  const left = phase === 'now' ? bestDayLeft(m, todayIso) : null
-  const nextName = monthName(Number(addMonths(m.ym, 1).slice(5)), L)
-  const kinds = new Set(m.events.map((e) => e.kind))
   const blanks = Array.from({ length: m.firstDow }, (_, i) => i)
+  const dows = dowHeads(L)
 
   return (
-    <section className={cx(styles.card, styles.cal)} aria-labelledby="fc-mtitle">
+    <section className={cx(styles.card, styles.monthCard)} aria-labelledby="fc-mtitle">
       <div className={styles.mhead}>
-        <h1 id="fc-mtitle" className={styles.serif} aria-live="polite">
+        <h1 id="fc-mtitle" className={styles.mtitle} aria-live="polite">
           <span className={styles.mname}>{m.name}</span> <span className={styles.yr}>{m.y}</span>
         </h1>
         {!inMonth && (
@@ -65,7 +88,7 @@ export function MonthGrid(p: MonthGridProps) {
         )}
         <button
           type="button"
-          className={styles.navbtn}
+          className={styles.iconbtn}
           aria-label={ui('prevMonth', L)}
           aria-disabled={!p.canPrev}
           aria-busy={p.loading || undefined}
@@ -75,7 +98,7 @@ export function MonthGrid(p: MonthGridProps) {
         </button>
         <button
           type="button"
-          className={styles.navbtn}
+          className={styles.iconbtn}
           aria-label={ui('nextMonth', L)}
           aria-disabled={!p.canNext}
           aria-busy={p.loading || undefined}
@@ -86,59 +109,12 @@ export function MonthGrid(p: MonthGridProps) {
           <Icon id="right" className={styles.ic} />
         </button>
       </div>
-      <p className={styles.mline}>
-        {phase !== 'now' ? (
-          <>
-            <b>{say.goodDaysCount(m.counts.good, L)}</b>
-            {phase === 'future' && bestIso && <> · {say.bestDayIs(bestIso, L)}</>}
-          </>
-        ) : left ? (
-          <>
-            {ui('bestLeft', L)} <b>{say.bestLeftDate(left, todayIso, L)}</b>
-          </>
-        ) : (
-          <>
-            <b>{say.noGoodLeft(m.name, L)}</b>
-            {p.canNext && (
-              <>
-                {' '}
-                <button
-                  type="button"
-                  className={styles.mlineBtn}
-                  onClick={p.onNext}
-                  onPointerEnter={p.onNextIntent}
-                  onFocus={p.onNextIntent}
-                >
-                  {say.seeMonth(nextName, L)}
-                </button>
-              </>
-            )}
-          </>
-        )}{' '}
-        {/* '·' 도 시간대와 한 덩어리(줄바꿈 없음) — 줄 끝에 '·' 만 남지 않게. */}
-        <span className={styles.zoneTag}>· {say.zoneTime(p.zone, L)}</span>
-      </p>
-      <p className={styles.keyline}>
-        <span>
-          <Icon id="good" className={styles.ic} />
-          {ui('keyGood', L)}
-        </span>
-        <span>
-          <Icon id="easy" className={styles.ic} />
-          {ui('keyEasy', L)}
-        </span>
-        <span>{ui('keyLine', L)}</span>
-      </p>
+      <KeyLine locale={L} />
       {p.status && (
         <p className={styles.status} role="status">
           {p.status}
         </p>
       )}
-      <div className={styles.dow} aria-hidden="true">
-        {dowHeads(L).map((d) => (
-          <span key={d}>{d}</span>
-        ))}
-      </div>
       <div
         className={styles.grid}
         role="group"
@@ -146,103 +122,45 @@ export function MonthGrid(p: MonthGridProps) {
         aria-busy={p.loading}
         data-rows={Math.ceil((m.firstDow + m.days.length) / 7)}
       >
+        {dows.map((d, i) => (
+          <span key={`w${i}`} className={styles.wd} aria-hidden="true">
+            {L === 'ko' ? d : d.charAt(0)}
+          </span>
+        ))}
         {blanks.map((i) => (
-          <div key={`b${i}`} className={cx(styles.cell, styles.blank)} aria-hidden="true" />
+          <span key={`b${i}`} className={styles.blank} aria-hidden="true" />
         ))}
         {m.days.map((d) => {
           const isToday = d.iso === todayIso
           const past = d.iso < todayIso
-          const evs = m.events.filter((e) => e.d === d.d)
-          const marks = evs.filter(
-            (e): e is PlainEvent & { kind: 'new' | 'full' | 'season' } => e.kind !== 'holiday'
-          )
-          const hol = evs.find((e) => e.kind === 'holiday')
-          const dimmed =
-            p.group !== null && !(isGood(d) && !past && d.good.some((g) => g.g === p.group))
-          const label = [
-            `${longDate(d.iso, L)}: ${KIND_WORDS[d.k].title[L]}${isToday ? ` (${ui('today', L).toLowerCase()})` : past ? ` (${ui('pastSr', L)})` : ''}`,
-            ...evs.map((e) => e.label.replace(/\u00AD/g, '')),
-          ].join('. ')
+          const mark = drawnState(d.k)
+          const sel = p.selected === d.iso
           return (
             <button
               type="button"
               key={d.iso}
               data-iso={d.iso}
+              data-k={d.k}
+              data-mark={mark}
               className={cx(
                 styles.cell,
-                kindClass(d.k),
+                markClass(mark),
                 isToday && styles.isToday,
                 past && styles.isPast,
-                p.selected === d.iso && styles.isSel,
-                p.selected === d.iso && p.selectedQuiet && styles.selQuiet,
-                dimmed && styles.dimmed
+                sel && styles.isSel,
+                sel && p.selectedQuiet && styles.selQuiet
               )}
-              aria-label={label}
+              aria-label={cellLabel(d.iso, drawnTitle(d.k, L), isToday, past, holidayOf(m, d.d), L)}
               aria-current={isToday ? 'date' : undefined}
               onClick={(e) => p.onOpen(d.iso, e.currentTarget)}
             >
               <span className={styles.num}>{d.d}</span>
-              <span className={styles.row2}>
-                <Icon id={d.k} className={cx(styles.ic, styles.mk)} />
-                <span className={styles.word}>{KIND_WORDS[d.k].word[L]}</span>
-              </span>
-              {hol && <span className={styles.hol}>{hol.label}</span>}
-              {marks.length > 0 && (
-                <span className={styles.ev} aria-hidden="true">
-                  {marks.map((e) => (
-                    <Icon key={e.kind} id={e.kind} className={styles.ic} />
-                  ))}
-                  {marks.map((e) => (
-                    <em key={`w-${e.kind}`} className={styles.evw}>
-                      {e.label}
-                    </em>
-                  ))}
-                </span>
-              )}
+              <MarkIcon mark={mark} className={cx(styles.ic, styles.ci, iconClass(mark))} />
             </button>
           )
         })}
       </div>
-      <ul className={styles.legend} aria-label={L === 'ko' ? '표시' : 'Key'}>
-        {(
-          [
-            ['good', m.counts.good],
-            ['mixed', m.counts.mixed],
-            ['ordinary', m.counts.ordinary],
-            ['easy', m.counts.easy],
-            ['best', null],
-          ] as const
-        ).map(([k, n]) => (
-          <li key={k} data-kind={k}>
-            <Icon id={k} className={styles.ic} />
-            {k === 'best' ? KIND_WORDS.best.title[L] : KIND_WORDS[k].word[L]}
-            {n !== null && <b>{n}</b>}
-          </li>
-        ))}
-      </ul>
-      {kinds.size > 0 && (
-        <ul className={cx(styles.legend, styles.legendMinor)}>
-          {kinds.has('new') && (
-            <li>
-              <Icon id="new" className={styles.ic} />
-              {ui('newMoon', L)}
-            </li>
-          )}
-          {kinds.has('full') && (
-            <li>
-              <Icon id="full" className={styles.ic} />
-              {ui('fullMoon', L)}
-            </li>
-          )}
-          {kinds.has('season') && (
-            <li>
-              <Icon id="season" className={styles.ic} />
-              {ui('seasonLegend', L)}
-            </li>
-          )}
-        </ul>
-      )}
-      <p className={styles.legnote}>{say.legendNote(m.name, L)}</p>
+      <p className={styles.mnote}>{ui('tapWhy', L)}</p>
     </section>
   )
 }

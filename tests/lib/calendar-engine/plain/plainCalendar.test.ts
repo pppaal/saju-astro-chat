@@ -308,7 +308,7 @@ describe('plain wording is honest and paired', () => {
     }
     expect(ui('promise', 'en')).toBe('A reading is a tendency, not a promise.')
     expect(ui('evKick', 'en')).toBe('Why this mark')
-    expect(ui('evNoAstro', 'en')).toBe('Nothing from astrology counted')
+    expect(ui('evNoAstro', 'en')).toBe('Nothing from Western astrology counted')
     expect(ui('tuNoteTitle', 'en')).toBe('No birth time? Your calendar still works.')
   })
 

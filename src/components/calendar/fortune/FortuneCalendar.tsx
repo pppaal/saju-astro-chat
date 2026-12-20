@@ -11,8 +11,12 @@
  *
  * 모바일: 날짜를 누르면 바텀 시트(role=dialog · Escape · 좌우 화살표 · Tab 은 시트 안에서 돈다 ·
  * 뒤 화면은 inert · 배경 스크롤 잠금 · 닫으면 그날 칸으로 포커스).
- * 데스크톱(≥1000px): 오른쪽 고정 패널이 고른 날을 보여 준다(CSS 가 둘 중 하나만 보인다 — 서버
- * 렌더와 첫 하이드레이션이 같은 마크업을 내도록 화면 폭은 누를 때만 읽는다).
+ * 넓은 화면(≥960px): 왼쪽 고정 패널이 고른 날을 보여 주고 오늘 카드는 숨는다(CSS 가 둘 중 하나만
+ * 보인다 — 서버 렌더와 첫 하이드레이션이 같은 마크업을 내도록 화면 폭은 누를 때만 읽는다).
+ *
+ * 압축 달력(K1r2r3): 머리(브랜드 · 내 차트/예시 줄 · 한 줄 소개) → 오늘 카드(버튼 하나) → 달 카드(열쇠
+ * 줄 한 줄 · 격자) → 달 줄(내 달력만: 이달 공유 · 남은 좋은 날 넣기) → 꼬리 접힘 'How this calendar
+ * works' + 2027 링크. 표시는 엔진 종류(PlainDay.k)에서만.
  *
  * 개인정보: 퍼널 이벤트는 이름만 보낸다(출생 정보 · 날짜 없음). 캘린더 파일에도 출생 정보는 없다.
  * 다른 달 fetch 에는 서버가 정한 fetchParams(검사를 통과한 override 의 계산 필드만)만 싣는다 —
@@ -31,12 +35,18 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import type {
-  ActivityGroup,
   PlainCalendarModel,
   PlainDay,
   PlainMonth,
 } from '@/lib/calendar-engine/plain/plainTypes'
-import { addDays, addMonths, longDate, say, ui } from '@/lib/calendar-engine/plain/plainWords'
+import {
+  addDays,
+  addMonths,
+  longDate,
+  say,
+  ui,
+  zoneLabel,
+} from '@/lib/calendar-engine/plain/plainWords'
 import { buildIcs, type CalendarNote } from '@/lib/calendar-engine/plain/ics'
 import { dayShareBody, monthShareBody } from '@/lib/calendar-engine/plain/shareCalendar'
 import { counselorCtaHref } from '@/components/report/CounselorCTA'
@@ -53,18 +63,17 @@ import {
   writeBrowserCookie,
   type DayBasis,
 } from '@/lib/datetime/dayBasisShared'
-import { IconSprite } from './icons'
+import { MAKE_MINE_HREF, makeMineLabel } from '@/app/calendar/preview/makeMine'
+import { Icon, IconSprite } from './icons'
 import { MonthGrid } from './MonthGrid'
-import { TodayCard, WeekAhead } from './TodayCard'
-import { BestDays } from './BestDays'
-import { MonthReport } from './MonthReport'
+import { TodayCard } from './TodayCard'
 import { ADD_BIRTH_TIME_HREF, DayRead } from './DayRead'
 import { ClockChoice } from './ClockChoice'
 import { DAY_SHARE_API, MONTH_SHARE_API, createShareUrl, handOff } from './shareLink'
-import { indexMonths, shouldIdlePrefetch } from './calendarView'
+import { cx, indexMonths, isGood, shouldIdlePrefetch, whoParts } from './calendarView'
 import styles from './FortuneCalendar.module.css'
 
-const DESKTOP_QUERY = '(min-width: 1000px)'
+const DESKTOP_QUERY = '(min-width: 960px)'
 const SHEET_MS = 260
 const TOAST_MS = 2600
 const LINK_TOAST_MS = 20_000
@@ -281,7 +290,6 @@ export default function FortuneCalendar({
     month ? firstSelection(month, todayIso) : null
   )
   const [tapped, setTapped] = useState(false)
-  const [group, setGroup] = useState<ActivityGroup | null>(null)
   const [sheetIso, setSheetIso] = useState<string | null>(null)
   const [sheetOn, setSheetOn] = useState(false)
   /** 아래 알림 — link 가 있으면 링크와 'Copy link' 버튼(공유 · 복사가 막혔을 때, 새로 누르면 복사된다). */
@@ -433,7 +441,6 @@ export default function FortuneCalendar({
         setYm(m.ym)
         setSel(selectIso ?? firstSelection(m, todayIso))
         setTapped(false)
-        setGroup(null)
         setStatus(null)
       }
       const have = months[target]
@@ -513,7 +520,6 @@ export default function FortuneCalendar({
         if (m) {
           wantedYm.current = m.ym
           setYm(m.ym)
-          setGroup(null)
           setStatus(null)
         }
       }
@@ -848,20 +854,19 @@ export default function FortuneCalendar({
   const selMonth = months[selDay.iso.slice(0, 7)] ?? month
   const sheetDay = sheetIso ? idx.byIso.get(sheetIso) : undefined
   const sheetMonth = sheetDay ? (months[sheetDay.iso.slice(0, 7)] ?? month) : undefined
-  const [whoHead, ...whoRest] = model.who.split(' · ')
-  // 태어난 곳의 마지막 ', 나라'('…, United States')는 휴대폰에서 숨긴다 — 머리글이 세 줄로 늘어
-  // 첫 화면의 6줄 달 마지막 줄을 밀어내지 않게(넓은 화면에서는 그대로).
-  const whoLast = whoRest.length > 1 ? whoRest[whoRest.length - 1] : ''
-  const whoCut = whoLast.lastIndexOf(', ')
+  const who = whoParts(model.who, model.sample)
+  const zone = zoneLabel(model.zone, L)
+  // 달 줄 — 이 달의 남은 좋은 날(지난 날은 넣지 않는다). 내 달력에서만(예시 달은 줄이 없다).
+  const goodsLeft = month.days.filter((d) => isGood(d) && d.iso >= todayIso)
+  const sharingMonth = sharingKey === `month:${month.ym}`
 
   const readProps = {
     locale: L,
     todayIso,
     zone: model.zone,
-    zoneRole: dayBasis.role,
-    onClock: dayBasis.canSwitch ? openClock : undefined,
     timeUnknown: model.timeUnknown,
     balanceStable: model.balanceStable,
+    lunarYearAnimal: model.lunarYearAnimal,
     idx,
     onOpen: openDay,
     askCaption,
@@ -869,8 +874,6 @@ export default function FortuneCalendar({
     onAddGoogle,
     onAddIcs,
     onWhyOpen,
-    yearHref,
-    onYearClick,
     // 예시 달(모두에게 같은 견본)은 '내' 것이 아니라 공유 버튼을 두지 않는다.
     onShare: model.sample ? undefined : onShareDay,
     sharingIso: sharingKey,
@@ -879,171 +882,192 @@ export default function FortuneCalendar({
   return (
     <div className={styles.root} ref={rootRef}>
       <IconSprite />
-      <header className={styles.top}>
-        <div className={styles.brand}>
-          <span className={styles.logo} aria-hidden="true">
-            <svg className={styles.ic}>
-              <use href="#fc-logo" />
-            </svg>
-          </span>
-          <span className={styles.bt}>
-            <b>DestinyPal</b>
-            <span>{ui('brandSub', L)}</span>
-          </span>
-        </div>
-        {model.who && (
-          <p className={styles.who}>
-            <span className={styles.vh}>{ui('whoLabel', L)}: </span>
-            <b>{whoHead}</b>
-            {whoCut > 0 ? (
-              <>
-                {[...whoRest.slice(0, -1), whoLast.slice(0, whoCut)].join(' · ')}
-                <span className={styles.whoCountry}>{whoLast.slice(whoCut)}</span>
-              </>
-            ) : (
-              whoRest.join(' · ')
-            )}
-          </p>
-        )}
-      </header>
+      <div className={styles.page}>
+        <header className={styles.top}>
+          <div className={styles.brand}>
+            <span className={styles.logo} aria-hidden="true">
+              <Icon id="logo" className={styles.ic} />
+            </span>
+            <span className={styles.bname}>DestinyPal</span>
+          </div>
+          {model.sample ? (
+            <p className={styles.who}>
+              <b>{ui('sampleTag', L)}</b>
+              <a className={styles.mine} href={MAKE_MINE_HREF} data-testid="make-mine">
+                {ui('makeYours', L)}
+                <Icon id="right" className={styles.ic} />
+              </a>
+            </p>
+          ) : (
+            model.who && (
+              <p className={styles.who}>
+                <b>{ui('yourChart', L)}</b>
+                {who.city
+                  ? say.bornLine(who.city, who.date, who.time, L)
+                  : [who.date, who.time].filter(Boolean).join(' · ')}
+              </p>
+            )
+          )}
+          <p className={styles.lede}>{ui(model.timeUnknown ? 'ledeNoTime' : 'lede', L)}</p>
+        </header>
 
-      <div className={styles.layout}>
-        <div className={styles.colMain}>
-          {/* 오늘 카드는 휴대폰 · 태블릿에서 달 격자 위(audit F6) — 넓은 화면은 옆 패널이 오늘을 연다.
+        <div className={styles.main}>
+          {/* 왼쪽 칸 — 휴대폰: 오늘 카드(패널은 숨는다) · 넓은 화면: 하루 패널(오늘 카드는 숨는다). 오늘 카드는
               어느 달을 보든 남겨 둬서, 달을 넘겨도 격자와 넘김 버튼이 위아래로 뛰지 않는다. */}
-          {today && (
-            <div className={styles.todayWrap}>
+          <div className={styles.col}>
+            {today && (
               <TodayCard
                 day={today}
                 month={months[todayYm] ?? month}
                 locale={L}
                 todayIso={todayIso}
                 idx={idx}
+                lunarYearAnimal={model.lunarYearAnimal}
                 onOpen={openDay}
               />
-            </div>
-          )}
+            )}
+            <aside
+              ref={panelRef}
+              className={cx(styles.card, styles.panel)}
+              aria-label={ui('dayOpenTitle', L)}
+            >
+              <DayRead
+                key={`panel-${selDay.iso}`}
+                {...readProps}
+                day={selDay}
+                month={selMonth}
+                where="panel"
+                askHref={counselorCtaHref(info, selDay.ask, L, 'prefill')}
+              />
+            </aside>
+          </div>
 
-          <MonthGrid
-            month={month}
-            locale={L}
-            todayIso={todayIso}
-            zone={model.zone}
-            selected={sel}
-            selectedQuiet={!tapped}
-            group={group}
-            loading={loadingNext}
-            status={statusText}
-            canPrev={addMonths(ym, -1) >= model.minYm}
-            canNext={addMonths(ym, 1) <= model.maxYm}
-            onPrev={() => stepMonth(-1)}
-            onNext={() => stepMonth(1)}
-            onNextIntent={() => prefetch(addMonths(ym, 1))}
-            onToday={() => goMonth(todayYm, todayIso)}
-            onOpen={openDay}
-          />
-
-          {/* 출생시각 미상 — 페이지에 차분한 메모 하나(시트마다 상자를 달지 않는다). */}
-          {model.timeUnknown && (
-            <div className={styles.note}>
-              <b>{ui('tuNoteTitle', L)}</b> {ui('tuNoteText', L)}
-              {!model.balanceStable && <> {ui('tuNoteUnstable', L)}</>}{' '}
-              <a className={styles.addtime} href={ADD_BIRTH_TIME_HREF}>
-                {ui('addBirthTime', L)}
-              </a>
-            </div>
-          )}
-
-          {today && ym === todayYm && (
-            <div className={styles.todayWrap}>
-              <WeekAhead locale={L} todayIso={todayIso} idx={idx} onOpen={openDay} />
-            </div>
-          )}
-
-          <div className={styles.bestReport}>
-            <BestDays
+          <div className={styles.col}>
+            <MonthGrid
               month={month}
               locale={L}
               todayIso={todayIso}
-              group={group}
-              onGroup={setGroup}
+              selected={sel}
+              selectedQuiet={!tapped}
+              loading={loadingNext}
+              status={statusText}
+              canPrev={addMonths(ym, -1) >= model.minYm}
+              canNext={addMonths(ym, 1) <= model.maxYm}
+              onPrev={() => stepMonth(-1)}
+              onNext={() => stepMonth(1)}
+              onNextIntent={() => prefetch(addMonths(ym, 1))}
+              onToday={() => goMonth(todayYm, todayIso)}
               onOpen={openDay}
             />
-            <MonthReport
-              month={month}
-              locale={L}
-              todayIso={todayIso}
-              onOpen={openDay}
-              onAddMonth={onAddMonth}
-              onShare={model.sample ? undefined : onShareMonth}
-              sharing={sharingKey === `month:${month.ym}`}
-            />
+
+            {/* 달 줄(내 달력만) — 이달 공유하기 · 남은 좋은 날을 내 캘린더에(성장 계획 #5). 예시 달은 없다. */}
+            {!model.sample && (
+              <div className={styles.monthActions}>
+                <div className={styles.maRow}>
+                  <button
+                    type="button"
+                    className={styles.pill}
+                    data-share="month"
+                    disabled={sharingMonth}
+                    aria-busy={sharingMonth || undefined}
+                    onClick={() => onShareMonth(month)}
+                  >
+                    <Icon id="share" className={styles.ic} />
+                    {sharingMonth ? ui('shareMaking', L) : ui('shareMonth', L)}
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.pill}
+                    data-add="month"
+                    disabled={!goodsLeft.length}
+                    onClick={() => onAddMonth(goodsLeft.map((d) => d.iso))}
+                  >
+                    <Icon id="cal" className={styles.ic} />
+                    {say.addMonth(month.name, L)}
+                  </button>
+                </div>
+                <p className={styles.small}>{ui('shareNote', L)}</p>
+              </div>
+            )}
+
+            {/* 출생시각 미상 — 한 줄 + 접힘(문구는 그대로). */}
+            {model.timeUnknown && (
+              <div className={styles.tu}>
+                <p className={styles.tuLine}>
+                  <b>{ui('tuNoteTitle', L)}</b>{' '}
+                  <a className={styles.addtime} href={ADD_BIRTH_TIME_HREF}>
+                    {ui('addBirthTime', L)}
+                  </a>
+                </p>
+                <details className={styles.tuMore}>
+                  <summary>
+                    {ui('tuMore', L)} <Icon id="right" className={styles.ic} />
+                  </summary>
+                  <p>
+                    {ui('tuNoteText', L)}
+                    {!model.balanceStable && <> {ui('tuNoteUnstable', L)}</>}
+                  </p>
+                </details>
+              </div>
+            )}
           </div>
         </div>
 
-        <aside
-          ref={panelRef}
-          className={`${styles.card} ${styles.panel}`}
-          aria-label={ui('dayOpenTitle', L)}
-        >
-          <DayRead
-            key={`panel-${selDay.iso}`}
-            {...readProps}
-            day={selDay}
-            month={selMonth}
-            where="panel"
-            askHref={counselorCtaHref(info, selDay.ask, L, 'prefill')}
-          />
-        </aside>
+        <footer className={styles.foot}>
+          <details className={styles.howFold}>
+            <summary>
+              {ui('howCalendar', L)} <Icon id="right" className={styles.ic} />
+            </summary>
+            {model.sample && (
+              <p>
+                {say.sampleBorn(who.date, who.time ?? '', who.city ?? dayBasis.birthCity, L)}{' '}
+                <a href={MAKE_MINE_HREF}>{makeMineLabel(L)}</a>
+              </p>
+            )}
+            <p>{ui(model.timeUnknown ? 'howCalendarTextNoTime' : 'howCalendarText', L)}</p>
+            <p>
+              {say.zoneLine(zone, dayBasis.role, dayBasis.birthCity, model.sample, L)}
+              {zoneNote && <> {ui('zoneDiffers', L)}</>}
+              {dayBasis.canSwitch && (
+                <>
+                  {' '}
+                  <button
+                    type="button"
+                    className={styles.footBtn}
+                    aria-label={ui('clockChangeLabel', L)}
+                    aria-haspopup="dialog"
+                    onClick={(e) => openClock(e.currentTarget)}
+                  >
+                    {ui('clockChange', L)}
+                  </button>
+                </>
+              )}
+            </p>
+            {!model.sample && (
+              <p>
+                <a href="/destiny">{ui('biggerPicture', L)}</a>
+              </p>
+            )}
+          </details>
+          {yearHref && (
+            <p className={styles.yearLine}>
+              <a href={yearHref} data-cross="year" referrerPolicy="origin" onClick={onYearClick}>
+                {ui('yearLink', L)}
+              </a>
+            </p>
+          )}
+        </footer>
       </div>
 
-      <footer className={styles.foot}>
-        <p>{ui('howItWorks', L)}</p>
-        <p>
-          {say.zoneFooter(model.zone, dayBasis.role, dayBasis.birthCity, L)}
-          {zoneNote && <> {ui('zoneDiffers', L)}</>}
-          {dayBasis.canSwitch && (
-            <>
-              {' '}
-              <button
-                type="button"
-                className={styles.footBtn}
-                aria-label={ui('clockChangeLabel', L)}
-                aria-haspopup="dialog"
-                onClick={(e) => openClock(e.currentTarget)}
-              >
-                {ui('clockChange', L)}
-              </button>
-            </>
-          )}
-        </p>
-        {model.sample ? (
-          <p>
-            {ui('sampleNote', L)} <a href="/calendar">{ui('seeMine', L)}</a>
-          </p>
-        ) : (
-          <p>
-            <a href="/destiny">{ui('biggerPicture', L)}</a>
-          </p>
-        )}
-        {yearHref && (
-          <p>
-            <a href={yearHref} data-cross="year" referrerPolicy="origin" onClick={onYearClick}>
-              {ui('yearLink', L)}
-            </a>
-          </p>
-        )}
-      </footer>
-
       <div
-        className={`${styles.scrim} ${sheetOn ? styles.scrimOn : ''}`}
+        className={cx(styles.scrim, sheetOn && styles.scrimOn)}
         onClick={closeSheet}
         aria-hidden="true"
         data-inert-keep="1"
       />
       <aside
         ref={sheetRef}
-        className={`${styles.sheet} ${sheetOn ? styles.sheetOn : ''}`}
+        className={cx(styles.sheet, sheetOn && styles.sheetOn)}
         role="dialog"
         aria-modal="true"
         aria-label={
@@ -1080,7 +1104,7 @@ export default function FortuneCalendar({
       )}
 
       <div
-        className={`${styles.toast} ${toast ? styles.toastOn : ''} ${toast?.link ? styles.toastLink : ''}`}
+        className={cx(styles.toast, toast && styles.toastOn, toast?.link && styles.toastLink)}
         role="status"
         aria-live="polite"
         data-inert-keep="1"
