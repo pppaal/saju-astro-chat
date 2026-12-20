@@ -1277,8 +1277,17 @@ describe('footer', () => {
     expect(within(f).getByRole('link', { name: 'Make yours, free' }).getAttribute('href')).toBe(
       '/calendar'
     )
-    expect(f.textContent).toContain("The example's birth chart uses Seoul, its birth city.")
+    // 예시를 태어난 곳(서울) 시계로 센다 — 보는 사람이 거기 있다고 말하지 않는다.
+    expect(f.textContent).toContain("Days follow Seoul time, the example's birth city.")
+    expect(f.textContent).not.toContain('where you are now')
     expect(screen.queryByRole('link', { name: 'Your bigger picture' })).toBeNull()
+  })
+
+  it('the example seen from elsewhere follows the viewer clock and names its own birth city', () => {
+    render(<FortuneCalendar model={makeLaViewerModel({ sample: true })} />)
+    expect(how().textContent).toContain(
+      "Days follow US Pacific time, where you are now. The example's birth chart uses Seoul, its birth city."
+    )
   })
 })
 

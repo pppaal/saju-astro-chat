@@ -293,6 +293,21 @@ describe('plain wording is honest and paired', () => {
     expect(words(say.nextGoodLead('en'))).toBeLessThanOrEqual(3)
   })
 
+  it('the example names whose clock it is: here, or its own birth city (never "where you are now" for the birth clock)', () => {
+    expect(say.zoneLine('US Pacific', 'here', 'Seoul', true, 'en')).toBe(
+      "Days follow US Pacific time, where you are now. The example's birth chart uses Seoul, its birth city."
+    )
+    expect(say.zoneLine('Seoul', 'born', 'Seoul', true, 'en')).toBe(
+      "Days follow Seoul time, the example's birth city."
+    )
+    expect(say.zoneLine('Seoul', 'born', 'Seoul', true, 'ko')).toBe(
+      '날짜는 예시가 태어난 곳인 Seoul 시간을 따라요.'
+    )
+    expect(say.zoneLine('Seoul', 'born', 'Seoul', false, 'en')).toBe(
+      'Days follow Seoul time, where you were born.'
+    )
+  })
+
   it('no screen word says the two systems agree or confirm each other, and none baits a return', () => {
     const BANNED =
       /\bagree|both bring up|confirm|back each other|don['’]t miss|come back tomorrow|streak|unlock/i
@@ -303,6 +318,7 @@ describe('plain wording is honest and paired', () => {
       say.zoneLine('US Central', 'here', 'Austin', false, 'en'),
       say.zoneLine('Seoul', 'born', 'Seoul', false, 'en'),
       say.zoneLine('US Central', 'here', 'Seoul', true, 'en'),
+      say.zoneLine('Seoul', 'born', 'Seoul', true, 'en'),
       say.gradeBetween('December', 'en'),
       say.sampleBorn('Feb 9, 1995', '6:40 AM', 'Seoul', 'en'),
       say.bornLine('Austin', 'Mar 14, 1992', '8:30 AM', 'en'),
@@ -387,6 +403,7 @@ describe('plain wording is honest and paired', () => {
       say.zoneLine('US Central', 'here', 'Austin', false, 'en'),
       say.zoneLine('Seoul', 'born', 'Seoul', false, 'en'),
       say.zoneLine('US Central', 'here', 'Seoul', true, 'en'),
+      say.zoneLine('Seoul', 'born', 'Seoul', true, 'en'),
       say.hoursAround('7:30 am – 11:30 am', 'US Central', 'en'),
       say.askCaption(1, 'en'),
       gradeLine('positive', 'December', 'en'),

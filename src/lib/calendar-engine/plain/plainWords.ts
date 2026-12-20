@@ -542,9 +542,14 @@ export const say = {
     locale: AppLocale
   ) =>
     sample
-      ? locale === 'ko'
-        ? `날짜는 지금 있는 곳인 ${zone} 시간을 따라요. 예시의 출생 차트는 태어난 곳(${birthCity}) 기준이에요.`
-        : `Days follow ${zone} time, where you are now. The example's birth chart uses ${birthCity}, its birth city.`
+      ? role === 'here'
+        ? locale === 'ko'
+          ? `날짜는 지금 있는 곳인 ${zone} 시간을 따라요. 예시의 출생 차트는 태어난 곳(${birthCity}) 기준이에요.`
+          : `Days follow ${zone} time, where you are now. The example's birth chart uses ${birthCity}, its birth city.`
+        : // 하루를 예시가 태어난 곳 시계로 센다 — 보는 사람이 거기 있는지는 모른다(그곳 시계를 골랐을 수 있다).
+          locale === 'ko'
+          ? `날짜는 예시가 태어난 곳인 ${zone} 시간을 따라요.`
+          : `Days follow ${zone} time, the example's birth city.`
       : role === 'here'
         ? locale === 'ko'
           ? `날짜는 지금 있는 곳인 ${zone} 시간을 따라요. 출생 차트는 태어난 곳(${birthCity}) 기준이에요.`
