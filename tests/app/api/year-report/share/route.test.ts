@@ -131,7 +131,10 @@ describe('POST /api/year-report/[id]/share', () => {
     expect(String(row.description)).not.toMatch(/\d:\d\d (AM|PM)|local time/)
     expect(String(row.description)).toContain('丁未')
     expect(row).not.toHaveProperty('resultData')
-    expect(JSON.stringify(row)).not.toMatch(
+    // expiresAt 는 지금 시각으로 정해져 '...41.872Z' 처럼 위도 숫자와 우연히 겹칠 수 있어 뺀다.
+    expect(typeof row.expiresAt === 'string' || row.expiresAt instanceof Date).toBe(true)
+    const { expiresAt: _expiresAt, ...scanned } = row
+    expect(JSON.stringify(scanned)).not.toMatch(
       /1994|March 12|14:20|41\.87|87\.62|Chicago|New_York|female|Secret|steady year/
     )
   })
