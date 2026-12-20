@@ -18,7 +18,7 @@
  *     세션 조회가 끝나도 서버 DOM 을 지우지 않고 폴백도 띄우지 않으며, 페이지가 오면 세션이
  *     적용된다. 이전 구성(SessionProvider 가 앱을 감쌈)은 같은 하네스에서 경계를 버린다.
  */
-import React, { Suspense, lazy, use, useEffect } from 'react'
+import React, { Suspense, lazy, use, useLayoutEffect } from 'react'
 import { renderToString } from 'react-dom/server'
 import { createRoot, hydrateRoot } from 'react-dom/client'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
@@ -138,7 +138,9 @@ const sessionGets = () =>
 const latest = { current: null as ReturnType<typeof useSession> | null }
 function Probe() {
   const s = useSession()
-  useEffect(() => {
+  // 화면에 쓴 값과 같은 커밋에서 기록한다. useEffect 는 transition 커밋 뒤 늦게 돌아서
+  // waitFor 가 새 화면을 본 순간에도 이전(loading) 값이 남아 있을 수 있었다.
+  useLayoutEffect(() => {
     latest.current = s
   })
   return <p data-testid="status">{`${s.status}:${s.data?.user?.name ?? '-'}`}</p>
