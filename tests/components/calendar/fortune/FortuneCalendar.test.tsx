@@ -361,6 +361,9 @@ describe('Today card (phones)', () => {
     expect(within(card).getAllByRole('button')).toHaveLength(2)
     const btn = main()
     expect(btn.querySelectorAll(`.${styles.chev}`)).toHaveLength(1)
+    // 카드 전체에서도 꺾쇠는 하나뿐 — 'Next good day' 줄은 꺾쇠 없이 그린다.
+    expect(card.querySelectorAll(`.${styles.chev}`)).toHaveLength(1)
+    expect(card.querySelector('[data-next-good]')!.querySelector(`.${styles.chev}`)).toBeNull()
     // 버튼 안에는 다른 버튼 · 링크 · 제목이 없다.
     expect(btn.querySelector('button, a, h1, h2, h3')).toBeNull()
     const t = btn.textContent ?? ''

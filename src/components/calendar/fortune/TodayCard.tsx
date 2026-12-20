@@ -32,11 +32,14 @@ export function NextGoodButton({
   locale: L,
   onOpen,
   className,
+  chevron = true,
 }: {
   iso: string
   locale: AppLocale
   onOpen: (iso: string, trigger?: HTMLElement | null) => void
   className?: string
+  /** 오늘 카드 안에서는 false — 카드의 꺾쇠는 위 버튼 하나뿐이다 (owner T4). */
+  chevron?: boolean
 }) {
   return (
     <button
@@ -47,7 +50,7 @@ export function NextGoodButton({
     >
       <Icon id="good" className={cx(styles.ic, iconClass('good'))} />
       {say.nextGoodLead(L)} <b>{shortDate(iso, L)}</b>
-      <Icon id="right" className={cx(styles.ic, styles.chev)} />
+      {chevron && <Icon id="right" className={cx(styles.ic, styles.chev)} />}
     </button>
   )
 }
@@ -96,7 +99,7 @@ export function TodayCard({
         </span>
         {why && <WhyLine text={g(why)} locale={L} as="span" />}
       </button>
-      {ng && <NextGoodButton iso={ng} locale={L} onOpen={onOpen} />}
+      {ng && <NextGoodButton iso={ng} locale={L} onOpen={onOpen} chevron={false} />}
     </section>
   )
 }
