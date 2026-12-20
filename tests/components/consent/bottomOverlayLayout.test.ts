@@ -152,7 +152,7 @@ describe('calendar toasts stand above the cookie banner (first visit, banner una
 
   it('the calendar page renders that toast class', () => {
     expect(read('src/components/calendar/fortune/FortuneCalendar.tsx')).toMatch(
-      /className=\{`\$\{styles\.toast\} /
+      /className=\{(?:`\$\{styles\.toast\} |cx\(styles\.toast,)/
     )
   })
 })

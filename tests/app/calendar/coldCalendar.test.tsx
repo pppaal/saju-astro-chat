@@ -1,9 +1,10 @@
 /**
- * 처음 온 /calendar 의 'Example' 달(SamplePeek)과 /calendar/preview 의 'Make mine, free'(성장 계획 #4).
+ * 처음 온 /calendar 의 'Example' 달(SamplePeek)과 /calendar/preview 의 'Make yours, free'(성장 계획 #4).
  *  - 예시 달은 받은 모델(실제 엔진 출력)만 그린다 — 이름표 'Example', 만든 인물 한 줄, 이유 한 줄,
  *    'See an example first' → /calendar/preview. 모델이 없으면 이름표 · 링크만(폼은 BirthGate 가 늘 띄운다).
+ *  - 압축 달력과 같은 그림: data-kind 는 엔진 종류, data-mark 는 그려지는 표시(중간인 날은 빈칸), 4 항목 열쇠 줄.
  *  - peekReasonDay: 오늘(포함)부터 다음 좋은 날 → 없으면 그 달 최고의 날 → 없으면 null.
- *  - Make mine, free → /calendar.
+ *  - 예시 화면의 'Make yours' 는 머리 줄 링크(FortuneCalendar) — 붙어 다니던 'Make mine' 막대는 없앴다.
  */
 import React from 'react'
 import { render, screen } from '@testing-library/react'
@@ -15,7 +16,8 @@ import type {
   PlainMonth,
 } from '@/lib/calendar-engine/plain/plainTypes'
 import SamplePeek, { SamplePeekSkeleton, peekReasonDay } from '@/app/calendar/SamplePeek'
-import MakeMineBar, { MAKE_MINE_HREF, makeMineLabel } from '@/app/calendar/preview/MakeMineBar'
+import { MAKE_MINE_HREF, makeMineLabel } from '@/app/calendar/preview/makeMine'
+import { drawnState } from '@/lib/calendar-engine/plain/plainWords'
 import { sampleBornLine } from '@/app/calendar/preview/sample'
 
 const day = (d: number, k: DayKind, line = `reason ${d}`): PlainDay =>
@@ -80,6 +82,21 @@ describe('SamplePeek', () => {
     expect(sampleBornLine('en')).toBe('A made-up person, born Feb 9, 1995, 6:40 AM, Seoul')
     expect(screen.getByRole('heading', { level: 2 }).textContent).toMatch(/^December 2026/)
     expect(peek.querySelectorAll('[data-kind]').length).toBe(31)
+    // 표시는 엔진 종류에서만 — 중간인 날은 빈칸(아이콘 없음), 별은 최고의 날 하나.
+    for (const c of peek.querySelectorAll<HTMLElement>('[data-kind]')) {
+      const k = c.getAttribute('data-kind') as DayKind
+      expect(c.getAttribute('data-mark')).toBe(drawnState(k))
+      expect(!!c.querySelector('svg')).toBe(k !== 'mixed' && k !== 'ordinary')
+    }
+    expect(peek.querySelectorAll('[data-kind][data-mark="best"]').length).toBe(1)
+    // 달력과 같은 4 항목 열쇠 줄(개수 없음).
+    const key = screen.getByRole('list', { name: 'Key' })
+    expect([...key.querySelectorAll('[role="listitem"]')].map((i) => i.textContent)).toEqual([
+      'Good',
+      'Best',
+      'Take it easy',
+      'No mark: in-between',
+    ])
     expect(screen.getByRole('img').getAttribute('aria-label')).toBe(
       `December 2026: ${model.months[0].counts.good} good days, ${model.months[0].counts.easy} take-it-easy days`
     )
@@ -110,13 +127,10 @@ describe('SamplePeek', () => {
   })
 })
 
-describe('MakeMineBar', () => {
-  it("'Make mine, free' goes to /calendar", () => {
-    render(<MakeMineBar locale="en" />)
-    const a = screen.getByTestId('make-mine')
-    expect(a.getAttribute('href')).toBe('/calendar')
+describe('makeMine', () => {
+  it("'Make yours, free' goes to /calendar, with a ko pair", () => {
     expect(MAKE_MINE_HREF).toBe('/calendar')
-    expect(a.textContent).toBe('Make mine, free')
-    expect(makeMineLabel('ko')).toBe('내 달력 만들기, 무료')
+    expect(makeMineLabel('en')).toBe('Make yours, free')
+    expect(makeMineLabel('ko')).toBe('내 것 만들기, 무료')
   })
 })
