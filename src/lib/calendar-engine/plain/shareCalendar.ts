@@ -14,7 +14,7 @@ import type { AppLocale } from '@/i18n/localeSwitch'
 import { undateText } from '@/lib/calendar-engine/derivers/datedText'
 import { encodeMarks } from '@/lib/share/dayMarks'
 import type { DayKind, PlainDay, PlainMonth } from './plainTypes'
-import { monthDay, shortDate, ui } from './plainWords'
+import { gloss, monthDay, shortDate, ui } from './plainWords'
 
 /** POST /api/calendar/share 본문(라우트 zod 와 같은 꼴 · 길이). */
 export interface MonthShareBody {
@@ -72,10 +72,12 @@ const KO_QUIET = /^오늘은 두 차트 모두 조용한 날이에요\./
 
 /**
  * 그날 한 줄 → 공유용 한 구절. 날짜 중립('today' → 'that day')이고 '내/your' 차트 말이 없다.
- * 모르는 꼴이면 날짜만 중립으로 바꾼 원문.
+ * 모델이 줄을 나눠 두었으면(PlainDay.lineParts — 틀 없는 나머지 글) 그것을 쓰고, 없으면(옛 캐시 행)
+ * 앞머리 정규식으로 자른다. 모르는 꼴이면 날짜만 중립으로 바꾼 원문.
  */
-export function shareClause(line: string, L: AppLocale): string {
+export function shareClause(line: string, L: AppLocale, parts?: PlainDay['lineParts']): string {
   const ko = L === 'ko'
+  if (parts?.rest) return cap(undateText(parts.rest, ko))
   const m = (ko ? KO_LEAD : EN_LEAD).exec(line)
   if (m) return cap(undateText(m[1], ko))
   if ((ko ? KO_QUIET : EN_QUIET).test(line))
@@ -123,13 +125,17 @@ export function monthShareBody(m: PlainMonth, L: AppLocale): MonthShareBody {
   const easy = m.days.filter((d) => d.k === 'easy')
   const best = m.best ? m.days.find((d) => d.d === m.best) : undefined
   const highlights: string[] = []
-  if (best) highlights.push(clip(shareWords.best(best.iso, shareClause(best.line, L), L), 160))
-  if (good.length) highlights.push(clip(shareWords.goodDays(dayList(m, good, L), L), 160))
-  if (easy.length) highlights.push(clip(shareWords.easyDays(dayList(m, easy, L), L), 160))
+  // 공유 글도 화면과 같은 풀이(plainGloss — EN 만, KO 는 그대로).
+  if (best)
+    highlights.push(
+      clip(gloss(shareWords.best(best.iso, shareClause(best.line, L, best.lineParts), L), L), 160)
+    )
+  if (good.length) highlights.push(clip(gloss(shareWords.goodDays(dayList(m, good, L), L), L), 160))
+  if (easy.length) highlights.push(clip(gloss(shareWords.easyDays(dayList(m, easy, L), L), L), 160))
   return {
     isKo: L === 'ko',
     periodLabel: clip(shareWords.period(m, L), 60),
-    headline: clip(shareWords.monthHeadline(m, L), 280),
+    headline: clip(gloss(shareWords.monthHeadline(m, L), L), 280),
     highlights,
     marks: encodeMarks(m.days.map((d) => d.k)),
     firstDow: m.firstDow,
@@ -145,7 +151,7 @@ export function dayShareBody(day: PlainDay, L: AppLocale): DayShareBody {
     score: Math.max(0, Math.min(100, Math.round(day.score))),
     tone: TONE_OF_MARK[day.k],
     mark: day.k,
-    headline: clip(shareClause(day.line, L), 160),
-    subline: items.length ? clip(shareWords.goodFor(items, L), 160) : undefined,
+    headline: clip(gloss(shareClause(day.line, L, day.lineParts), L), 160),
+    subline: items.length ? clip(gloss(shareWords.goodFor(items, L), L), 160) : undefined,
   }
 }

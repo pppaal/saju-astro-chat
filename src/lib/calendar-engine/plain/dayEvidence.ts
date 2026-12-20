@@ -87,6 +87,7 @@ import {
   patternKey,
   shareWords,
   waysWords,
+  becauseShortWords,
   becauseWords,
   wordCount,
   type BecausePhrase,
@@ -1908,15 +1909,15 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
     for (const i of pool) if (side(sajuRows[i]) > side(sajuRows[top])) top = i
   }
   const topG = lines[top]
+  const sajuPhrase = topG ? phraseOf(topG, tagOf(topG)) : null
+  const astroPhrase = astro ? phraseOf(astro, tagOf(astro)) : null
+  const quiet = anySky ? 'small' : 'none'
   const because = {
-    text: becauseWords(
-      topG ? phraseOf(topG, tagOf(topG)) : null,
-      astro ? phraseOf(astro, tagOf(astro)) : null,
-      anySky ? 'small' : 'none',
-      L
-    ),
+    text: becauseWords(sajuPhrase, astroPhrase, quiet, L),
     saju: topG ? top : -1,
     astro: !!astro,
+    // 압축 달력 'Why:' — 같은 줄 · 같은 이름에서 더 큰 절 하나(T2 · T4). text 는 그대로다.
+    short: becauseShortWords(sajuPhrase, astroPhrase, quiet, L),
   }
   const ev: PlainEvidence = {
     verdict,

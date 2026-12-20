@@ -53,7 +53,7 @@ const { loadPlainMonth, natalLoader } = await import('@/app/calendar/plainMonthS
 const { buildIcs } = await import('@/lib/calendar-engine/plain/ics')
 const { UI_KEYS, ui, say } = await import('@/lib/calendar-engine/plain/plainWords')
 const { REL_ROMAN, TEN_GOD_ROMAN } = await import('@/lib/calendar-engine/plain/dayCrossWords')
-const { MARKER, BECAUSE_MAX_WORDS, wordCount } =
+const { MARKER, BECAUSE_MAX_WORDS, wordCount, clauseRank } =
   await import('@/lib/calendar-engine/plain/dayEvidenceWords')
 const { TERM_BY_BRANCH, HONESTY_BANNED_EN } =
   await import('@/lib/calendar-engine/plain/plainCalendar')
@@ -404,6 +404,73 @@ describeRealEphemeris('EN calendar in plain words (4 synthetic births x 12 month
               : `What set today: about ${sh.sajuParts} of 10 parts Korean saju, ${10 - sh.sajuParts} from the planets`
           )
         }
+  })
+
+  it("compact 'Why:' (because.short) is the bigger clause of the same sentence, never a new judgment", () => {
+    // 압축 달력: 더 큰 절 하나(같으면 사주 · 같은 크기의 올림 · 내림이면 둘 다), 출처 틀은 그대로,
+    // 'too little to count' 꼬리는 없다. 크기 · 이름은 text(엔진 문장)의 그 절 그대로다.
+    const bad: string[] = []
+    const seen = { saju: 0, astro: 0, both: 0 }
+    for (const { id } of BIRTHS)
+      for (const locale of LOCALES)
+        for (const ym of MONTHS)
+          for (const d of built.get(`${id}|${locale}|${ym}`)!.days) {
+            const ev = d.ev!
+            const b = ev.because
+            const s = b.short
+            const where = `${id} ${locale} ${d.iso} :: ${b.text} => ${s}`
+            if (!s) {
+              bad.push(`missing: ${where}`)
+              continue
+            }
+            if (wordCount(s) > BECAUSE_MAX_WORDS) bad.push(`long: ${where}`)
+            if (/too little to count|no planet touches|점수에 들 만큼|가까이 닿는 행성/.test(s))
+              bad.push(`quiet tail: ${where}`)
+            const st = b.saju >= 0 ? ev.saju[b.saju].tag : null
+            const at = ev.astro?.tag ?? null
+            const side =
+              !st && !at
+                ? 'none'
+                : !st
+                  ? 'astro'
+                  : !at
+                    ? 'saju'
+                    : clauseRank(at) > clauseRank(st)
+                      ? 'astro'
+                      : clauseRank(at) === clauseRank(st) &&
+                          st.dir !== 'mix' &&
+                          at.dir !== 'mix' &&
+                          st.dir !== at.dir
+                        ? 'both'
+                        : 'saju'
+            if (side !== 'none') seen[side]++
+            if (locale !== 'en') {
+              const head =
+                side === 'astro' ? /^점성(에서는|은) / : side === 'none' ? /./ : /^사주에서는 /
+              if (!head.test(s)) bad.push(`ko head ${side}: ${where}`)
+              continue
+            }
+            const cut = b.text.indexOf('; ')
+            const want =
+              side === 'none'
+                ? b.text
+                : side === 'saju'
+                  ? `${cut > 0 ? b.text.slice(0, cut) : b.text.replace(/\.$/, '')}.`
+                  : side === 'astro'
+                    ? `In astrology, ${b.text.slice(cut + 2)}`
+                    : b.text.replace('; ', '; in astrology, ')
+            // 'in astrology,' 두 낱말로 22 를 넘는 'both' 는 엔진 문장처럼 이름을 줄인 꼴이다.
+            const shortened =
+              side === 'both' &&
+              wordCount(want) > BECAUSE_MAX_WORDS &&
+              /^In saju, .+; in astrology, .+ adds? a (?:big|medium|small) (?:lift|pull)\.$/.test(s)
+            if (s !== want && !shortened) bad.push(`${side} want "${want}": ${where}`)
+          }
+    expect(bad.slice(0, 10), `${bad.length} bad`).toEqual([])
+    // All three shapes occur in a year of four births.
+    expect(seen.saju, JSON.stringify(seen)).toBeGreaterThan(1000)
+    expect(seen.astro, JSON.stringify(seen)).toBeGreaterThan(50)
+    expect(seen.both, JSON.stringify(seen)).toBeGreaterThan(20)
   })
 
   it('KO reaches the same verdicts as EN on every day (only the words differ)', () => {

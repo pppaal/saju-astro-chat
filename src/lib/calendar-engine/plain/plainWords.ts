@@ -11,6 +11,9 @@
 import type { AppLocale } from '@/i18n/localeSwitch'
 import type { ActivityGroup, DayKind, PlainEvidence, ReasonTag } from './plainTypes'
 
+// 화면 풀이(압축 달력) — 그리는 곳이 plainWords 하나만 가져오게 다시 내보낸다.
+export { gloss, glossEn, glossKo, tagGlossEn, zoneLabel, GLOSS_RULES } from './plainGloss'
+
 type Pair = { ko: string; en: string }
 
 export const KIND_WORDS: Readonly<Record<DayKind, { word: Pair; title: Pair }>> = {
@@ -272,9 +275,69 @@ const UI = {
   whoLabel: { en: 'Whose calendar', ko: '누구의 달력' },
   // 성장 계획 #2 — 달력 → 무료 2027 미리보기(달력 아래 · 하루 시트). 판매 플래그가 켜졌을 때만.
   yearLink: { en: 'When does your 2027 start? Free', ko: '나의 2027은 언제 시작할까? 무료' },
+  // ── 압축 달력(K1r2r3) ──
+  // 표시 없는 두 종류(mixed · ordinary)의 이름 — 엔진 등급 'an in-between day for you in {M}' 이
+  // 둘 다에 같은 말이다. mixed 는 시트가 'The day can swing.' 을 덧붙인다(엔진 판정 swing 의 꼬리).
+  inBetween: { en: 'In-between day', ko: '중간인 날' },
+  keyAria: { en: 'Key', ko: '표시 설명' },
+  keyNone: { en: 'No mark: in-between', ko: '표시 없음: 중간' },
+  tapWhy: { en: 'Tap a day to see why.', ko: '날짜를 누르면 이유가 보여요.' },
+  canSwing: { en: 'The day can swing.', ko: '하루가 오르내릴 수 있어요.' },
+  everyReason: { en: 'Every reason', ko: '모든 이유' },
+  moreAbout: { en: 'More about this day', ko: '이 날 더 보기' },
+  alsoGood: { en: 'Also good for', ko: '이것도 하기 좋아요' },
+  alsoNot: { en: 'Also try not to', ko: '이것도 덜 하면 좋아요' },
+  markSet: { en: 'How the mark was set:', ko: '표시를 매긴 방식:' },
+  hoursDates: { en: 'Hours and dates', ko: '시간과 날짜' },
+  smootherHoursDay: { en: 'Smoother hours of the day', ko: '하루 중 수월한 시간' },
+  groupSaju: { en: 'Korean astrology (saju)', ko: '사주' },
+  groupAstro: { en: 'Western astrology', ko: '서양 점성' },
+  addDay: { en: 'Add this day to my calendar', ko: '이날을 내 캘린더에 넣기' },
+  backToday: { en: 'Back to today', ko: '오늘로 돌아가기' },
+  howCalendar: { en: 'How this calendar works', ko: '이 달력이 읽는 방식' },
+  // 예시 화면 머리 — 보는 사람의 차트가 아니라 샘플이라는 것을 바로 말한다(owner T5).
+  sampleTag: { en: 'Example: a sample birthday', ko: '예시: 샘플 생일' },
+  makeYours: { en: 'Make yours', ko: '내 것 만들기' },
+  makeYoursFree: { en: 'Make yours, free', ko: '내 것 만들기, 무료' },
+  yourChart: { en: 'Your chart', ko: '내 차트' },
+  lede: {
+    en: 'Your good days, read from your birth date and hour by Korean and Western astrology.',
+    ko: '생년월일과 태어난 시각으로 사주와 서양 점성이 읽은 나의 좋은 날이에요.',
+  },
+  ledeNoTime: {
+    en: 'Your good days, read from your birth date by Korean and Western astrology.',
+    ko: '생년월일로 사주와 서양 점성이 읽은 나의 좋은 날이에요.',
+  },
+  howCalendarText: {
+    en: 'DestinyPal reads your Korean astrology (saju, from your birth date and hour) and your Western astrology chart for each day with a fixed set of rules, then compares every day with your other days in the same month, not with other people. So every month has good days and take-it-easy days. A reading is a tendency, not a promise.',
+    ko: 'DestinyPal 은 정해진 규칙으로 매일의 사주(생년월일과 태어난 시각으로 읽어요)와 서양 점성 차트를 읽고, 다른 사람이 아니라 같은 달의 내 다른 날과 비교해요. 그래서 어느 달이든 좋은 날과 쉬어 갈 날이 있어요. 읽기는 경향이지 약속이 아니에요.',
+  },
+  howCalendarTextNoTime: {
+    en: 'DestinyPal reads your Korean astrology (saju, from your birth date) and your Western astrology chart for each day with a fixed set of rules, then compares every day with your other days in the same month, not with other people. So every month has good days and take-it-easy days. A reading is a tendency, not a promise.',
+    ko: 'DestinyPal 은 정해진 규칙으로 매일의 사주(생년월일로 읽어요)와 서양 점성 차트를 읽고, 다른 사람이 아니라 같은 달의 내 다른 날과 비교해요. 그래서 어느 달이든 좋은 날과 쉬어 갈 날이 있어요. 읽기는 경향이지 약속이 아니에요.',
+  },
 } as const satisfies Record<string, Pair>
 
 export type UiKey = keyof typeof UI
+
+// ── 그려지는 표시(압축 달력) — 엔진 종류(PlainDay.k)에서만 ─────────────────
+/**
+ * 칸에 그리는 표시 — good · best · easy 는 그대로, mixed · ordinary 는 표시 없음('none'). 엔진 종류는
+ * 바꾸지 않는다(data-k 는 k, data-mark 는 이것).
+ */
+export type DrawnMark = 'good' | 'best' | 'easy' | 'none'
+export function drawnState(k: DayKind): DrawnMark {
+  return k === 'good' || k === 'best' || k === 'easy' ? k : 'none'
+}
+/**
+ * 그려지는 이름 — 'Good day' · 'Best day' · 'Take it easy'(열쇠 줄과 같은 말, K1) · 'In-between day'
+ * (mixed · ordinary 의 엔진 등급이 같은 말이라서).
+ */
+export function drawnTitle(k: DayKind, locale: AppLocale): string {
+  if (k === 'easy') return KIND_WORDS.easy.word[locale]
+  if (k === 'mixed' || k === 'ordinary') return UI.inBetween[locale]
+  return KIND_WORDS[k].title[locale]
+}
 
 // ── 'Why this mark' 카드 ─────────────────────────────────────────────
 /** 카드 막대 — 표본 달에서 한쪽 합이 가장 큰 날이 24.5 쯤이라 26 으로 고정(날마다 같은 척도). */
@@ -695,6 +758,50 @@ export const say = {
       : locale === 'ko'
         ? `${hours} 무렵 (태어난 곳 ${zone} 시간)`
         : `around ${hours} (${zone} time, where you were born)`,
+  /** Today 카드의 읽기 이름 — 'Today, Friday December 18: In-between day. Open the full reading'. */
+  todayAria: (iso: string, title: string, locale: AppLocale) =>
+    locale === 'ko'
+      ? `오늘, ${longDate(iso, locale)}: ${title}. 자세히 열기`
+      : `Today, ${longDate(iso, locale).replace(',', '')}: ${title}. Open the full reading`,
+  /** 'Next good day: Sun, Dec 20' — 굵은 날짜는 화면이 따로 그린다. */
+  nextGoodLead: (locale: AppLocale) => (locale === 'ko' ? '다음 좋은 날:' : 'Next good day:'),
+  /** 표시 없는 날의 등급 줄(G1) — 엔진 'an in-between day for you in {M}' 를 양 끝 이름으로. */
+  gradeBetween: (month: string, locale: AppLocale) =>
+    locale === 'ko'
+      ? `${month}의 좋은 날과 쉬어 갈 날 사이예요.`
+      : `Between your good and take-it-easy days in ${month}.`,
+  /** 머리 오른쪽 — 'Born Austin · Mar 14, 1992 · 8:30 AM'. */
+  bornLine: (city: string, date: string, time: string | null, locale: AppLocale) =>
+    locale === 'ko'
+      ? `${city} 출생 · ${date}${time ? ` · ${time}` : ''}`
+      : `Born ${city} · ${date}${time ? ` · ${time}` : ''}`,
+  /** 접힘 속 예시 안내 — 'Make yours, free' 링크는 화면이 붙인다. */
+  sampleBorn: (date: string, time: string, city: string, locale: AppLocale) =>
+    locale === 'ko'
+      ? `이 예시는 ${date} ${time}, ${city}에서 태어난 가상의 인물이에요.`
+      : `This example is a made-up person born ${date}, ${time} in ${city}.`,
+  /** 꼬리의 하루 기준 한 줄(압축 달력) — 예시 · 태어난 곳 · 지금 있는 곳. */
+  zoneLine: (
+    zone: string,
+    role: 'here' | 'born',
+    birthCity: string,
+    sample: boolean,
+    locale: AppLocale
+  ) =>
+    sample
+      ? locale === 'ko'
+        ? `날짜는 지금 있는 곳인 ${zone} 시간을 따라요. 예시의 출생 차트는 태어난 곳(${birthCity}) 기준이에요.`
+        : `Days follow ${zone} time, where you are now. The example's birth chart uses ${birthCity}, its birth city.`
+      : role === 'here'
+        ? locale === 'ko'
+          ? `날짜는 지금 있는 곳인 ${zone} 시간을 따라요. 출생 차트는 태어난 곳(${birthCity}) 기준이에요.`
+          : `Days follow ${zone} time, where you are now. Your birth chart uses ${birthCity}, where you were born.`
+        : locale === 'ko'
+          ? `날짜는 태어난 곳인 ${zone} 시간을 따라요.`
+          : `Days follow ${zone} time, where you were born.`,
+  /** 'around 7:30 am – 11:30 am (US Central time)'. */
+  hoursAround: (hours: string, zone: string, locale: AppLocale) =>
+    locale === 'ko' ? `${hours} 무렵 (${zone} 시간)` : `around ${hours} (${zone} time)`,
   askCaption: (credits: number, locale: AppLocale) =>
     locale === 'ko'
       ? `상담 채팅이 이 질문을 채운 채 열려요. 보내기 전에 고칠 수 있어요. 질문 하나에 ${credits}크레딧을 써요.`

@@ -70,5 +70,6 @@ export async function loadSampleCalendarModel(
     sample: true,
     who: `${sampleWhoLine(lang)} · ${samplePlace(lang)}`,
     months: [month],
+    birthDate: BIRTH.birthDate,
   })
 }
