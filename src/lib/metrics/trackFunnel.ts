@@ -48,7 +48,7 @@ export type FunnelEvent =
   // 모으는 규칙은 위 이벤트와 같다(같은 비콘 · 같은 라우트 · 같은 저장).
   | 'calendar.form_view' // 처음 온 사람에게 생일 폼이 보임(/calendar BirthGate)
   | 'calendar.shown' // 내 달력이 그려짐(예시 달 제외, 한 화면에 한 번)
-  | 'calendar.why_open' // 하루 시트의 'Why this day?' 접힘을 엶
+  | 'calendar.why_open' // 하루 시트의 'More about this day' 접힘을 엶
   | 'calendar.share' // 달력 공유 — Share my month · Share this day 가 링크를 공유 · 복사했을 때 한 번
   | 'calendar.month_switch' // 다른 달로 넘김
   | 'year.form_view' // /2027 생일 폼이 열림

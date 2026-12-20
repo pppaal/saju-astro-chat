@@ -107,7 +107,7 @@ const UI = {
   // 새로 누르면 복사한다.
   shareLinkReady: { en: 'Your link is ready:', ko: '링크가 준비됐어요:' },
   shareCopyLink: { en: 'Copy link', ko: '링크 복사' },
-  // ── 한 줄 아래: 'Why:' 한 문장 + 'What set today' 10점 막대, 근거 카드는 'See every reason' 접힘 ──
+  // ── 한 줄 아래: 'Why:' 한 문장(근거 카드는 'More about this day' 접힘 안 'Every reason') ──
   whyLine: { en: 'Why:', ko: '이유:' },
   // 오늘에도 다른 날에도 맞게 — 'that day' 를 붙이지 않는다(오늘 패널에서 'that day' 로 읽혔다, 리뷰 P13b).
   evNoAstro: {

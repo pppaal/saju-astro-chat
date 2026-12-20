@@ -132,9 +132,17 @@ const FOCUSABLE =
 /** Tab 으로 닿는가 — 숨긴 곳 · 닫힌 details 안(그 summary 는 제외)이면 아니다. */
 function isReachable(el: HTMLElement): boolean {
   if (el.closest('[hidden]')) return false
-  const closed = el.closest('details:not([open])')
-  if (!closed) return true
-  return el.tagName === 'SUMMARY' && el.parentElement === closed
+  // 닫힌 details 안은 그 details 의 summary 만 — 바깥 접힘('More about this day')이 닫혀 있으면 그 안의
+  // almanac 접힘 summary 도 닿지 않는다(겹친 접힘).
+  for (
+    let d: HTMLDetailsElement | null = el.parentElement?.closest('details') ?? null;
+    d;
+    d = d.parentElement?.closest('details') ?? null
+  ) {
+    if (d.open) continue
+    if (!(el.tagName === 'SUMMARY' && el.parentElement === d)) return false
+  }
+  return true
 }
 
 /** 상자 안 Tab 순서 — 잠긴 입력 · 고른 것이 있는 라디오 묶음의 다른 라디오는 뺀다(Tab 이 안 간다). */
