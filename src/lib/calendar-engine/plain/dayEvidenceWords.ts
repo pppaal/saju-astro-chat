@@ -807,15 +807,33 @@ export function becauseWords(
   quiet: 'small' | 'none',
   L: AppLocale
 ): string {
+  return becausePick(saju, astro, quiet, L).text
+}
+
+/** becauseWords 가 고른 문장과 그 문장에 쓴 이름(사주 · 점성) — short 가 같은 이름을 쓴다. */
+interface BecausePicked {
+  text: string
+  sName: string | null
+  aName: AstroName
+}
+
+function becausePick(
+  saju: BecausePhrase | null,
+  astro: BecausePhrase | null,
+  quiet: 'small' | 'none',
+  L: AppLocale
+): BecausePicked {
   if (!saju) {
     // 상위 신호에 사주 줄이 하나도 없는 날(드묾) — 점성 줄만.
-    if (!astro) return BECAUSE_NONE[L]
+    if (!astro) return { text: BECAUSE_NONE[L], sName: null, aName: null }
     const one = (n: string) =>
       L === 'ko'
         ? `사주에서는 두드러진 기호가 없고, 점성에서는 ${josa(n, '이', '가')} ${tagWords(astro.tag, 'ko')}이에요.`
         : `In saju, no sign stood out; ${n} adds ${tagNounEn(astro.tag)}.`
     const full = one(astro.full)
-    return wordCount(full) <= BECAUSE_MAX_WORDS ? full : one(astro.short)
+    return wordCount(full) <= BECAUSE_MAX_WORDS
+      ? { text: full, sName: null, aName: astro.full }
+      : { text: one(astro.short), sName: null, aName: astro.short }
   }
   const frame = L === 'ko' ? frameKo : frameEn
   // 점성 이름은 full → mid → short 차례로 줄인다. 사주가 이유를 담은 이름(keep)이면 사주 full 을
@@ -841,9 +859,114 @@ export function becauseWords(
         [saju.full, null],
         [saju.short, null],
       ]
-  let out = ''
+  let out: BecausePicked = { text: '', sName: null, aName: null }
   for (const [sn, an] of tries) {
-    out = frame(saju, sn, astro, an, quiet)
+    out = { text: frame(saju, sn, astro, an, quiet), sName: sn, aName: an }
+    if (wordCount(out.text) <= BECAUSE_MAX_WORDS) return out
+  }
+  return out
+}
+
+// ── 'Why:' 짧은 문장(압축 달력 T2 · T4) ────────────────────────────────
+/**
+ * 절의 크기 순위 — 띠 그대로(big 3 · medium 2 · small 1). 섞인 줄(push and pull)은 올림 · 내림이
+ * 둘 다 있어 medium 과 같은 2.
+ */
+export function clauseRank(t: ReasonTag): number {
+  if (t.dir === 'mix' || !t.size) return 2
+  return t.size === 'big' ? 3 : t.size === 'medium' ? 2 : 1
+}
+
+/** 짧은 문장에서 어느 절을 보이나 — 'saju' · 'astro' · 'both'. */
+export function becauseShortSide(
+  saju: BecausePhrase | null,
+  astro: BecausePhrase | null
+): 'saju' | 'astro' | 'both' | 'none' {
+  if (!saju && !astro) return 'none'
+  if (!saju) return 'astro'
+  if (!astro) return 'saju'
+  const rs = clauseRank(saju.tag)
+  const ra = clauseRank(astro.tag)
+  if (ra > rs) return 'astro'
+  // 같은 크기에 한쪽은 올림 · 한쪽은 내림 — 하나만 보이면 다른 쪽을 숨기는 셈이라 둘 다.
+  if (
+    ra === rs &&
+    new Set([saju.tag.dir, astro.tag.dir]).size === 2 &&
+    saju.tag.dir !== 'mix' &&
+    astro.tag.dir !== 'mix'
+  )
+    return 'both'
+  return 'saju'
+}
+
+/**
+ * 압축 달력의 'Why:' — becauseWords 와 같은 줄 · 같은 이름에서, 더 큰 절 하나를 그 절의 출처 틀
+ * ('In saju,' · 'In astrology,')과 함께(T4). 같은 크기면 사주, 같은 크기의 올림 · 내림이면 둘 다.
+ * '점성은 점수에 들 만큼 크지 않다' 꼬리는 뺀다(T2) — 그 말은 접힘의 근거 카드에 그대로 있다.
+ * 새 판단이 아니다: 크기 · 방향은 그 줄의 띠(tag) 그대로다.
+ */
+export function becauseShortWords(
+  saju: BecausePhrase | null,
+  astro: BecausePhrase | null,
+  quiet: 'small' | 'none',
+  L: AppLocale
+): string {
+  const picked = becausePick(saju, astro, quiet, L)
+  const side = becauseShortSide(saju, astro)
+  if (side === 'none') return picked.text
+  const mixed = (t: ReasonTag) => t.dir === 'mix' || !t.size
+  const sajuClause = (): string => {
+    const s = saju!
+    const n = picked.sName ?? s.full
+    if (L === 'ko')
+      return mixed(s.tag)
+        ? `사주에서는 ${josa(n, '이', '가')} 올림과 내림을 함께 줘요.`
+        : `사주에서는 ${josa(n, '이', '가')} ${tagWords(s.tag, 'ko')}이에요.`
+    return `In saju, ${n} ${s.plural ? 'are' : 'is'} ${tagNounEn(s.tag)}`
+  }
+  const astroClause = (lead: boolean): string => {
+    const a = astro!
+    const n = picked.aName
+    if (L === 'ko') {
+      const tail = mixed(a.tag) ? '올림과 내림을 함께 줘요.' : `${tagWords(a.tag, 'ko')}이에요.`
+      return n === null ? `점성은 ${tail}` : `점성에서는 ${josa(n, '이', '가')} ${tail}`
+    }
+    const body =
+      n === null ? `the planets add ${tagNounEn(a.tag)}` : `${n} adds ${tagNounEn(a.tag)}`
+    return `${lead ? 'In astrology' : 'in astrology'}, ${body}`
+  }
+  if (side === 'saju') return L === 'ko' ? sajuClause() : `${sajuClause()}.`
+  if (side === 'astro') return L === 'ko' ? astroClause(true) : `${astroClause(true)}.`
+  // both — KO 는 엔진 문장과 같은 꼴(사주 …이고, 점성에서는 …).
+  if (L === 'ko') return frameKo(saju!, picked.sName ?? saju!.full, astro, picked.aName, quiet)
+  const both = `${sajuClause()}; ${astroClause(false)}.`
+  if (wordCount(both) <= BECAUSE_MAX_WORDS) return both
+  // 'in astrology,' 두 낱말로 22 를 넘기면 이름을 줄인다.
+  const s = saju!
+  const a = astro!
+  const head = (n: string) => `In saju, ${n} ${s.plural ? 'are' : 'is'} ${tagNounEn(s.tag)}`
+  const tail = (n: string | null) =>
+    n === null
+      ? `in astrology, the planets add ${tagNounEn(a.tag)}`
+      : `in astrology, ${n} adds ${tagNounEn(a.tag)}`
+  // becausePick 과 같은 차례 — 사주가 이유를 담은 이름(keep)이면 사주 full 을 먼저 지키고, 아니면
+  // 점성 이름을 지키며 사주를 먼저 줄인다. 이름이 다 안 맞으면 'the planets'.
+  const aNamed = [a.full, a.mid, a.short].filter((x): x is string => !!x)
+  const tries: Array<[string, string | null]> = [
+    ...(s.keep
+      ? [s.full, s.short].flatMap((sn) => aNamed.map((an): [string, string] => [sn, an]))
+      : aNamed.flatMap(
+          (an): Array<[string, string]> => [
+            [s.full, an],
+            [s.short, an],
+          ]
+        )),
+    [s.full, null],
+    [s.short, null],
+  ]
+  let out = both
+  for (const [sn, an] of tries) {
+    out = `${head(sn)}; ${tail(an)}.`
     if (wordCount(out) <= BECAUSE_MAX_WORDS) return out
   }
   return out

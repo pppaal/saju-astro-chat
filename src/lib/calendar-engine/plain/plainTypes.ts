@@ -116,7 +116,17 @@ export interface PlainEvidence {
    * 옮긴 것(22 낱말 이하). 새 판단이 아니다 — 고른 줄의 크기 · 방향 띠(tag)를 그대로 말한다.
    * 두 체계가 '맞는다'고 하지 않는다.
    */
-  because: { text: string; saju: number; astro: boolean }
+  because: {
+    text: string
+    saju: number
+    astro: boolean
+    /**
+     * 압축 달력의 'Why:' 한 문장 — text 와 같은 줄(saju · astro)에서 더 큰 쪽 절 하나만(같은 크기에
+     * 올림 · 내림이면 둘 다), 점성이 셀 만큼 크지 않다는 꼬리는 뺀다. 새 판단이 아니다. 없으면
+     * 화면이 text 를 쓴다(옛 캐시 행).
+     */
+    short?: string
+  }
   /** 위 8 의 모든 묶음 — 사주(큰 것부터) 다음 점성(순위대로). */
   groups: PlainReason[]
   /** 'Where each one lands' — 4-in-10 기준율은 여기에만. */
@@ -146,6 +156,12 @@ export interface PlainDay {
   score: number
   /** 시트 한 줄(day cross v2). */
   line: string
+  /**
+   * line 을 영역(area)과 나머지 글(rest)로 나눈 것 — 압축 달력의 Today 카드 · 시트가 rest 만 쓴다.
+   * line 의 틀('Your saju brings up … today:')을 버린 같은 글이다. 틀이 없는 줄(조용한 날 ·
+   * 테마 대체 줄)은 없다. 없으면 화면이 line 을 정규식으로 자른다(옛 캐시 행).
+   */
+  lineParts?: { area: string; rest: string }
   /** 'Why this mark' 카드 — 한 줄 바로 아래(캡션을 대신한다). 셀에 근거가 없으면 null. */
   ev: PlainEvidence | null
   good: PlainGood[]
@@ -251,6 +267,12 @@ export interface PlainCalendarModel {
   sample: boolean
   /** 상단 오른쪽 한 줄 — 'Sample · Feb 9, 1995 · 6:40 AM'. */
   who: string
+  /**
+   * 설(음력 1월 1일) 기준 띠(EN 이름) — 화면 풀이(plainGloss)가 엔진의 'your birth-year Pig' 를
+   * 이 띠와 같을 때만 'your zodiac animal (Pig)' 로, 다르면(입춘과 설 사이 출생) 'your birth-year
+   * animal (Pig)' 로 쓴다. 판정과 무관하다. 모르면 없다(그러면 늘 'birth-year animal').
+   */
+  lunarYearAnimal?: string
   months: PlainMonth[]
   /** 이동 가능한 달 범위(오늘 ±12달) 'YYYY-MM'. */
   minYm: string

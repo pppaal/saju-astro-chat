@@ -5,7 +5,7 @@
  *  - EN 모델의 모든 문자열(하루 시트 · 근거 카드 · 접힘 · 'For checking against an almanac' · 달
  *    리포트 · .ics 메모)에 한글 · 한자 · 사주 로마자(pyeongwan · cheoneul …) · 엔진 숫자(lift 6.2 ·
  *    70 of 100)가 0 개. `key` 필드는 화면에 나오지 않는 내부 id 라 뺀다(DOM 에는 인코딩해 싣는다).
- *  - EN 화면 말 표(UI)와 카드 막대의 스크린 리더 말(evBalance)도 같은 검사.
+ *  - EN 화면 말 표(UI)도 같은 검사.
  *  - KO 는 같은 날 같은 판정(표시 · 점수 · 최고의 날 · 고른 이유 · 크기)을 낸다 — 말만 다르다.
  *  - 낱말 목록(tests/helpers/plainEnWords)이 소스의 로마자 표를 다 덮는다.
  *  - 하루 한 문장 'Why:'(step 2): 22 낱말 이하(EN · KO), 카드가 이미 고른 사주 줄(표시가 있는
@@ -51,9 +51,9 @@ const { describeRealEphemeris } = await import('../../../helpers/realEphemeris')
 const { jargonHits } = await import('../../../helpers/plainEnWords')
 const { loadPlainMonth, natalLoader } = await import('@/app/calendar/plainMonthServer')
 const { buildIcs } = await import('@/lib/calendar-engine/plain/ics')
-const { UI_KEYS, ui, say } = await import('@/lib/calendar-engine/plain/plainWords')
+const { UI_KEYS, ui } = await import('@/lib/calendar-engine/plain/plainWords')
 const { REL_ROMAN, TEN_GOD_ROMAN } = await import('@/lib/calendar-engine/plain/dayCrossWords')
-const { MARKER, BECAUSE_MAX_WORDS, wordCount } =
+const { MARKER, BECAUSE_MAX_WORDS, wordCount, clauseRank } =
   await import('@/lib/calendar-engine/plain/dayEvidenceWords')
 const { TERM_BY_BRANCH, HONESTY_BANNED_EN } =
   await import('@/lib/calendar-engine/plain/plainCalendar')
@@ -218,7 +218,7 @@ describeRealEphemeris('EN calendar in plain words (4 synthetic births x 12 month
       }
   })
 
-  it('EN: .ics notes, screen chrome and the bar reading for screen readers are plain too', () => {
+  it('EN: .ics notes and screen chrome are plain too', () => {
     const hits: string[] = []
     for (const { id } of BIRTHS)
       for (const ym of MONTHS) {
@@ -228,18 +228,9 @@ describeRealEphemeris('EN calendar in plain words (4 synthetic births x 12 month
           `${ym}-01`
         )
         for (const h of jargonHits(ics)) hits.push(`${id} ${ym} ics: ${h}`)
-        for (const d of pm.days)
-          if (d.ev)
-            for (const h of jargonHits(say.evBalance(d.ev.balance.lift, d.ev.balance.pull, 'en')))
-              hits.push(`${id} ${d.iso} evBalance: ${h}`)
       }
     for (const k of UI_KEYS) for (const h of jargonHits(ui(k, 'en'))) hits.push(`ui ${k}: ${h}`)
     expect(hits).toEqual([])
-    // The bar reading names bar lengths, never the engine's numbers.
-    expect(say.evBalance(9.4, 2.1, 'en')).toBe(
-      'Lift bar medium, pull bar short, on the same scale every day'
-    )
-    expect(say.evBalance(9.4, 2.1, 'en')).not.toMatch(/\d/)
   })
 
   /** 'a big lift' · 'a push and pull' — 카드 줄의 띠(tag)를 문장 말로. */
@@ -383,7 +374,7 @@ describeRealEphemeris('EN calendar in plain words (4 synthetic births x 12 month
     expect(bad.slice(0, 10), `${bad.length} bad`).toEqual([])
   })
 
-  it('the What set dots use the same share as the sentence, rounded the same way', () => {
+  it('the share parts match the share sentence, rounded the same way', () => {
     for (const { id } of BIRTHS)
       for (const ym of MONTHS)
         for (const d of built.get(`${id}|en|${ym}`)!.days) {
@@ -398,12 +389,74 @@ describeRealEphemeris('EN calendar in plain words (4 synthetic births x 12 month
             expect(sh.sajuParts, `${id} ${d.iso}`).toBe(10)
             expect(sh.text, `${id} ${d.iso}`).toMatch(/^All 10 parts from saju/)
           }
-          expect(say.whatSetAria('What set today', sh.sajuParts, 'en')).toBe(
-            sh.sajuParts === 10
-              ? 'What set today: all Korean saju, none from the planets'
-              : `What set today: about ${sh.sajuParts} of 10 parts Korean saju, ${10 - sh.sajuParts} from the planets`
-          )
         }
+  })
+
+  it("compact 'Why:' (because.short) is the bigger clause of the same sentence, never a new judgment", () => {
+    // 압축 달력: 더 큰 절 하나(같으면 사주 · 같은 크기의 올림 · 내림이면 둘 다), 출처 틀은 그대로,
+    // 'too little to count' 꼬리는 없다. 크기 · 이름은 text(엔진 문장)의 그 절 그대로다.
+    const bad: string[] = []
+    const seen = { saju: 0, astro: 0, both: 0 }
+    for (const { id } of BIRTHS)
+      for (const locale of LOCALES)
+        for (const ym of MONTHS)
+          for (const d of built.get(`${id}|${locale}|${ym}`)!.days) {
+            const ev = d.ev!
+            const b = ev.because
+            const s = b.short
+            const where = `${id} ${locale} ${d.iso} :: ${b.text} => ${s}`
+            if (!s) {
+              bad.push(`missing: ${where}`)
+              continue
+            }
+            if (wordCount(s) > BECAUSE_MAX_WORDS) bad.push(`long: ${where}`)
+            if (/too little to count|no planet touches|점수에 들 만큼|가까이 닿는 행성/.test(s))
+              bad.push(`quiet tail: ${where}`)
+            const st = b.saju >= 0 ? ev.saju[b.saju].tag : null
+            const at = ev.astro?.tag ?? null
+            const side =
+              !st && !at
+                ? 'none'
+                : !st
+                  ? 'astro'
+                  : !at
+                    ? 'saju'
+                    : clauseRank(at) > clauseRank(st)
+                      ? 'astro'
+                      : clauseRank(at) === clauseRank(st) &&
+                          st.dir !== 'mix' &&
+                          at.dir !== 'mix' &&
+                          st.dir !== at.dir
+                        ? 'both'
+                        : 'saju'
+            if (side !== 'none') seen[side]++
+            if (locale !== 'en') {
+              const head =
+                side === 'astro' ? /^점성(에서는|은) / : side === 'none' ? /./ : /^사주에서는 /
+              if (!head.test(s)) bad.push(`ko head ${side}: ${where}`)
+              continue
+            }
+            const cut = b.text.indexOf('; ')
+            const want =
+              side === 'none'
+                ? b.text
+                : side === 'saju'
+                  ? `${cut > 0 ? b.text.slice(0, cut) : b.text.replace(/\.$/, '')}.`
+                  : side === 'astro'
+                    ? `In astrology, ${b.text.slice(cut + 2)}`
+                    : b.text.replace('; ', '; in astrology, ')
+            // 'in astrology,' 두 낱말로 22 를 넘는 'both' 는 엔진 문장처럼 이름을 줄인 꼴이다.
+            const shortened =
+              side === 'both' &&
+              wordCount(want) > BECAUSE_MAX_WORDS &&
+              /^In saju, .+; in astrology, .+ adds? a (?:big|medium|small) (?:lift|pull)\.$/.test(s)
+            if (s !== want && !shortened) bad.push(`${side} want "${want}": ${where}`)
+          }
+    expect(bad.slice(0, 10), `${bad.length} bad`).toEqual([])
+    // All three shapes occur in a year of four births.
+    expect(seen.saju, JSON.stringify(seen)).toBeGreaterThan(1000)
+    expect(seen.astro, JSON.stringify(seen)).toBeGreaterThan(50)
+    expect(seen.both, JSON.stringify(seen)).toBeGreaterThan(20)
   })
 
   it('KO reaches the same verdicts as EN on every day (only the words differ)', () => {

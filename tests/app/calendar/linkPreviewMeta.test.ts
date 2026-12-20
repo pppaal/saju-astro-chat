@@ -27,7 +27,6 @@ vi.mock('@/lib/calendar-engine/persistence', () => ({
 vi.mock('@/app/calendar/assembleTiers', () => ({ assembleTiers: vi.fn() }))
 vi.mock('@/app/calendar/preview/sampleModel', () => ({ loadSampleCalendarModel: vi.fn() }))
 vi.mock('@/app/calendar/preview/PreviewClient', () => ({ default: () => null }))
-vi.mock('@/app/calendar/preview/MakeMineBar', () => ({ default: () => null }))
 vi.mock('@/components/calendar/fortune/FortuneCalendar', () => ({ default: () => null }))
 
 import type { Metadata } from 'next'

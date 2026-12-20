@@ -22,13 +22,13 @@ import {
 } from '@/lib/calendar-engine/plain/plainCalendar'
 import {
   KIND_WORDS,
-  GROUP_WORDS,
   HOW_DECIDES,
+  UI_KEYS,
+  drawnTitle,
   tagWords,
   verdictWords,
   ui,
   say,
-  type UiKey,
 } from '@/lib/calendar-engine/plain/plainWords'
 import type { PlainEvidence, ReasonTag } from '@/lib/calendar-engine/plain/plainTypes'
 import {
@@ -183,7 +183,7 @@ describe('plain wording is honest and paired', () => {
   })
 
   it('Good for entries carry an energy and a known group', () => {
-    const groups = new Set(Object.keys(GROUP_WORDS))
+    const groups = new Set(['work', 'people', 'learn', 'make'])
     for (const [ref, w] of Object.entries(DO_WORDS)) {
       if (!w) continue
       expect(['calm', 'active']).toContain(w.energy)
@@ -197,7 +197,6 @@ describe('plain wording is honest and paired', () => {
         [`kind ${k} word`, v.word] as [string, { en: string; ko: string }],
         [`kind ${k} title`, v.title] as [string, { en: string; ko: string }],
       ]),
-      ...Object.entries(GROUP_WORDS).map(([k, v]) => [`group ${k}`, v] as [string, typeof v]),
       ...Object.entries(RUNG_WORDS).flatMap(([k, v]) =>
         Object.entries(v).map(([kk, vv]) => [`rung ${k}.${kk}`, vv] as [string, typeof vv])
       ),
@@ -239,77 +238,94 @@ describe('plain wording is honest and paired', () => {
     expect(ui('chartDetails', 'en')).toBe('For checking against an almanac')
   })
 
-  it('screen chrome (UI table) has both languages and passes the honesty check', () => {
-    const keys = [
-      'brandSub',
-      'keyLine',
-      'goodFor',
-      'tryNot',
-      'nextGood',
-      'next7',
-      'daysAfter',
-      'tip',
-      'smootherHours',
-      'hoursDepends',
-      'addIt',
-      'hoursStableNote',
-      'onCalendar',
-      'addToCalendar',
-      'askAbout',
-      'addNote',
-      'icsSaved',
-      'whyTitle',
-      'whyGrade',
-      'whyYou',
-      'whySetMark',
-      'whySetMarkNote',
-      'whyNoAstroTop8',
-      'whyAlso',
-      'whyAlsoNote',
-      'whyAgree',
-      'shareLabel',
-      'tuFoldLine',
-      'scaleLifts',
-      'scalePulls',
-      'whyBackground',
-      'whyNotes',
-      'howMarks',
-      'howMarksText',
-      'promise',
-      'evKick',
-      'evLifts',
-      'evPulls',
-      'evFromSaju',
-      'evFromAstro',
-      'evNoAstro',
-      'evNotInMark',
-      'evNoAstroSmall',
-      'evNoAstroNone',
-      'evShowDetails',
-      'findNote',
-      'monthAbout',
-      'easyDays',
-      'easyNote',
-      'publicDates',
-      'backgroundNote',
-      'tuNoteTitle',
-      'tuNoteText',
-      'tuNoteUnstable',
-      'addBirthTime',
-      'howDecides',
-      'howItWorks',
-      'sampleNote',
-      'seeMine',
-      'biggerPicture',
-    ] as UiKey[]
-    for (const k of keys) {
+  it('screen chrome (UI table) has both languages and passes the honesty check, every key', () => {
+    expect(UI_KEYS.length).toBeGreaterThan(80)
+    for (const k of UI_KEYS) {
       cleanEn(`ui ${k}`, ui(k, 'en'))
       expect(ui(k, 'ko').trim(), `ui ${k} ko`).not.toBe('')
     }
     expect(ui('promise', 'en')).toBe('A reading is a tendency, not a promise.')
-    expect(ui('evKick', 'en')).toBe('Why this mark')
-    expect(ui('evNoAstro', 'en')).toBe('Nothing from astrology counted')
+    expect(ui('evNoAstro', 'en')).toBe('Nothing from Western astrology counted')
     expect(ui('tuNoteTitle', 'en')).toBe('No birth time? Your calendar still works.')
+  })
+
+  it('compact calendar labels: the owner-approved words, in ko/en pairs (T3, T5)', () => {
+    expect(ui('moreAbout', 'en')).toBe('More about this day')
+    expect(ui('moreAbout', 'ko')).toBe('이 날 더 보기')
+    expect(ui('sampleTag', 'en')).toBe('Example: a sample birthday')
+    expect(ui('sampleTag', 'ko')).toBe('예시: 샘플 생일')
+    expect(ui('makeYours', 'en')).toBe('Make yours')
+    expect(ui('everyReason', 'en')).toBe('Every reason')
+    expect(ui('keyNone', 'en')).toBe('No mark: in-between')
+    expect(ui('inBetween', 'en')).toBe('In-between day')
+  })
+
+  it('compact calendar labels stay short (word budgets)', () => {
+    const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length
+    // 열쇠 줄 4 항목이 360px 한 줄에 든다 — 합쳐 8 낱말 이하, 항목마다 3 낱말 이하.
+    const key = [
+      KIND_WORDS.good.word.en,
+      KIND_WORDS.best.word.en,
+      KIND_WORDS.easy.word.en,
+      ui('keyNone', 'en'),
+    ]
+    expect(key.reduce((n, s) => n + words(s), 0)).toBeLessThanOrEqual(8)
+    for (const s of key) expect(words(s), s).toBeLessThanOrEqual(3)
+    // 그려지는 이름은 세 낱말 이하(오늘 카드 · 시트 제목, 'Take it easy').
+    for (const k of ['good', 'best', 'easy', 'mixed', 'ordinary'] as const) {
+      expect(words(drawnTitle(k, 'en')), k).toBeLessThanOrEqual(3)
+    }
+    // 접힘 · 버튼 이름.
+    for (const k of [
+      'moreAbout',
+      'everyReason',
+      'howCalendar',
+      'tuMore',
+      'shareDay',
+      'shareMonth',
+      'backToday',
+      'makeYours',
+    ] as const) {
+      expect(words(ui(k, 'en')), k).toBeLessThanOrEqual(5)
+    }
+    // 달 카드 밑 안내 한 줄.
+    expect(words(ui('tapWhy', 'en'))).toBeLessThanOrEqual(6)
+    expect(words(say.nextGoodLead('en'))).toBeLessThanOrEqual(3)
+  })
+
+  it('the example names whose clock it is: here, or its own birth city (never "where you are now" for the birth clock)', () => {
+    expect(say.zoneLine('US Pacific', 'here', 'Seoul', true, 'en')).toBe(
+      "Days follow US Pacific time, where you are now. The example's birth chart uses Seoul, its birth city."
+    )
+    expect(say.zoneLine('Seoul', 'born', 'Seoul', true, 'en')).toBe(
+      "Days follow Seoul time, the example's birth city."
+    )
+    expect(say.zoneLine('Seoul', 'born', 'Seoul', true, 'ko')).toBe(
+      '날짜는 예시가 태어난 곳인 Seoul 시간을 따라요.'
+    )
+    expect(say.zoneLine('Seoul', 'born', 'Seoul', false, 'en')).toBe(
+      'Days follow Seoul time, where you were born.'
+    )
+  })
+
+  it('no screen word says the two systems agree or confirm each other, and none baits a return', () => {
+    const BANNED =
+      /\bagree|both bring up|confirm|back each other|don['’]t miss|come back tomorrow|streak|unlock/i
+    for (const k of UI_KEYS) {
+      expect(ui(k, 'en'), k).not.toMatch(BANNED)
+    }
+    for (const s of [
+      say.zoneLine('US Central', 'here', 'Austin', false, 'en'),
+      say.zoneLine('Seoul', 'born', 'Seoul', false, 'en'),
+      say.zoneLine('US Central', 'here', 'Seoul', true, 'en'),
+      say.zoneLine('Seoul', 'born', 'Seoul', true, 'en'),
+      say.gradeBetween('December', 'en'),
+      say.sampleBorn('Feb 9, 1995', '6:40 AM', 'Seoul', 'en'),
+      say.bornLine('Austin', 'Mar 14, 1992', '8:30 AM', 'en'),
+      say.todayAria('2026-12-18', 'In-between day', 'en'),
+    ]) {
+      expect(s).not.toMatch(BANNED)
+    }
   })
 
   it('evidence tags and verdicts are clean pairs', () => {
@@ -376,16 +392,19 @@ describe('plain wording is honest and paired', () => {
 
   it('sentence helpers are clean and grammatical in English', () => {
     const lines = [
-      say.legendNote('December', 'en'),
-      say.heroSub('best', 'December', 'en'),
-      say.heroSub('easy', 'December', 'en'),
-      say.reportTitle(1, 'December', 'en'),
-      say.reportTitle(8, 'December', 'en'),
-      say.reportLead({ good: 8, mixed: 8, ordinary: 8, easy: 7 }, 'Sun, Dec 20', 'en'),
-      say.addMonthNote(3, true, 'December', 'en'),
+      say.addMonth('December', 'en'),
       say.monthSaved(1, 'en'),
-      say.zoneFooter('Seoul', 'en'),
-      say.hoursValue('7:30 am – 11:30 am', 'Seoul', 'en'),
+      say.todayAria('2026-12-18', 'In-between day', 'en'),
+      say.nextGoodLead('en'),
+      say.gradeBetween('December', 'en'),
+      say.bornLine('Austin', 'Mar 14, 1992', '8:30 AM', 'en'),
+      say.bornLine('Chicago', 'Mar 14, 1992', null, 'en'),
+      say.sampleBorn('Feb 9, 1995', '6:40 AM', 'Seoul', 'en'),
+      say.zoneLine('US Central', 'here', 'Austin', false, 'en'),
+      say.zoneLine('Seoul', 'born', 'Seoul', false, 'en'),
+      say.zoneLine('US Central', 'here', 'Seoul', true, 'en'),
+      say.zoneLine('Seoul', 'born', 'Seoul', true, 'en'),
+      say.hoursAround('7:30 am – 11:30 am', 'US Central', 'en'),
       say.askCaption(1, 'en'),
       gradeLine('positive', 'December', 'en'),
       gradeLine('mixed', 'December', 'en'),
@@ -398,7 +417,16 @@ describe('plain wording is honest and paired', () => {
       /^Graded on a curve: your top day in December\. /
     )
     expect(gradeLine('positive', 'December', 'ko', true)).toContain('가장 높은 날')
-    expect(say.reportTitle(1, 'December', 'en')).toBe('1 good day in December')
+    expect(say.todayAria('2026-12-18', 'In-between day', 'en')).toBe(
+      'Today, Friday December 18: In-between day. Open the full reading'
+    )
+    expect(say.bornLine('Austin', 'Mar 14, 1992', '8:30 AM', 'en')).toBe(
+      'Born Austin · Mar 14, 1992 · 8:30 AM'
+    )
+    expect(say.bornLine('Chicago', 'Mar 14, 1992', null, 'en')).toBe('Born Chicago · Mar 14, 1992')
+    expect(say.gradeBetween('December', 'en')).toBe(
+      'Between your good and take-it-easy days in December.'
+    )
     expect(say.monthSaved(1, 'en')).toBe('Saved 1 good day as a calendar file.')
     expect(say.askCaption(1, 'en')).toContain('Each question uses 1 credit.')
     expect(say.askCaption(2, 'en')).toContain('Each question uses 2 credits.')

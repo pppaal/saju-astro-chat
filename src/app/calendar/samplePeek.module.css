@@ -1,13 +1,19 @@
-/* 처음 온 /calendar 의 'Example' 달(SamplePeek) — 쉬운 달력과 같은 아이콘 색 토큰을 이 카드에 둔다
-   (IconSprite 심볼이 --sun · --cloud · --plain · --cutout 을 상속). 칸은 누를 수 없는 작은 격자. */
+/* 처음 온 /calendar 의 'Example' 달(SamplePeek) — 압축 달력(K1r2r3)과 같은 표시 색을 이 카드에 둔다
+   (IconSprite 심볼은 currentColor — .icGood · .icBest · .icEasy 가 색을 정한다). 칸은 누를 수 없는 작은
+   격자. 좋음 = 따뜻한 칠 + 해, 최고 = 따로 된 금빛 칠 + 별 + 테, 쉬어 가기 = 차가운 칠 + 구름, 중간인 날은
+   빈칸. 지난 날은 칠 없이 흐린 회색(표시는 남긴다). 토큰 값은 FortuneCalendar.module.css 와 같다. */
 
 .peek {
   color-scheme: light;
   --sun: #c26a00;
-  --sun-ink: #9a5200;
-  --cloud: #557089;
-  --plain: #8a857c;
-  --cutout: #ffffff;
+  --sun-ink: #8f4c00;
+  --good: #fcefd7;
+  --best: #f6cd6a;
+  --best-ink: #7a3d00;
+  --best-line: #d9a63a;
+  --slate: #6a8096;
+  --easy: #e5ebf1;
+  --past: #c6bfb2;
   --pk-surface: #ffffff;
   --pk-ink: #1d1b18;
   --pk-ink-2: #4a463f;
@@ -37,9 +43,13 @@
     color-scheme: dark;
     --sun: #f2ae45;
     --sun-ink: #f2ae45;
-    --cloud: #97aec6;
-    --plain: #8e897f;
-    --cutout: #1b1a18;
+    --good: #33291a;
+    --best: #6a4a12;
+    --best-ink: #ffd27a;
+    --best-line: #a77a2a;
+    --slate: #97aec6;
+    --easy: #222c38;
+    --past: #4f4b45;
     --pk-surface: #1b1a18;
     --pk-ink: #eeeae3;
     --pk-ink-2: #c3bdb2;
@@ -138,9 +148,32 @@
   flex-direction: column;
   align-items: center;
   gap: 0;
+  min-height: 38px;
   padding: 2px 0 3px;
-  border-radius: 10px;
+  border-radius: 9px;
   border: 2px solid transparent;
+}
+
+.mGood {
+  background: var(--good);
+}
+.mBest {
+  background: var(--best);
+}
+.mEasy {
+  background: var(--easy);
+}
+.icGood {
+  color: var(--sun);
+}
+.icBest {
+  color: var(--best-ink);
+}
+.icEasy {
+  color: var(--slate);
+}
+.cell.mBest {
+  box-shadow: inset 0 0 0 1px var(--best-line);
 }
 
 .num {
@@ -155,7 +188,7 @@
 }
 
 .cell .ic {
-  font-size: 16px;
+  font-size: 12px;
 }
 
 .today .num {
@@ -163,39 +196,83 @@
   color: var(--pk-on-today);
 }
 
+/* 지난 날: 칠 없음, 숫자 · 표시는 흐린 회색 — 표시는 남긴다(달력과 같다). */
+.cell.past {
+  background: none;
+  box-shadow: none;
+}
+
 .past .num {
-  color: var(--pk-ink-3);
+  color: var(--past);
   font-weight: 500;
 }
 
 .past .ic {
-  opacity: 0.5;
+  color: var(--past);
+  opacity: 0.75;
 }
 
-.picked {
+.cell.picked {
   border-color: var(--sun);
-  background: var(--pk-wash-good);
 }
 
+/* 열쇠 줄 — 달력과 같은 4 항목, 한 줄(좁은 폰에서는 글자를 줄인다). */
 .key {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
   margin: 6px 0 0;
   padding-top: 8px;
   border-top: 1px solid var(--pk-line);
-  font-size: 12.5px;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--pk-ink-2);
+  white-space: nowrap;
 }
 
-.key span {
+.ki {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
 }
 
-.key .ic {
-  font-size: 15px;
+.sw {
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+
+.sw .ic {
+  font-size: 10px;
+}
+
+.sw.mBest {
+  box-shadow: inset 0 0 0 1px var(--best-line);
+}
+
+@media (max-width: 389px) {
+  .key {
+    font-size: 11px;
+    gap: 5px;
+  }
+  .ki {
+    gap: 3px;
+  }
+  .sw {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+@media (max-width: 339px) {
+  .key {
+    font-size: 10px;
+    gap: 4px;
+  }
 }
 
 .why {

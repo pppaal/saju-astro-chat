@@ -735,6 +735,8 @@ function buildDay(cell: DestinyCalendarCell, ctx: Ctx): PlainDay {
     k,
     score,
     line,
+    // 틀 없는 나머지 글 — 위 line 과 같은 렌더에서(조용한 날 · 테마 대체 줄은 없다).
+    ...(rendered?.lineParts ? { lineParts: rendered.lineParts } : {}),
     ev: evr?.ev ?? null,
     good: good.slice(0, 3),
     tryNot: tryNot.slice(0, 3),

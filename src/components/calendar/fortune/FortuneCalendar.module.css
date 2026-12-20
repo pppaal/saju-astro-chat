@@ -1,50 +1,52 @@
-/* 쉬운 달력(Fortune calendar v2) — 최종 프로토타입(cal2/final/template.html)을 그대로 옮긴 스타일.
+/* 쉬운 달력 — 압축 달력 K1r2r3('Compact card on top', 오너 고름) 스타일.
    루트 html 은 항상 data-theme="dark" 라 [data-theme] 대신 OS 설정(prefers-color-scheme)만 본다.
-   토큰은 .root 에 두고, .root 가 화면 전체 배경을 칠한다. */
+   토큰은 .root 에 두고, .root 가 화면 전체 배경을 칠한다.
+
+   표시 색은 셋: 좋음(따뜻한 칠 + 해) · 최고(따로 된 진한 금빛 칠 + 별 + 얇은 테 — owner T1, 색만이
+   아니라 모양으로도 다르다) · 쉬어 가기(차가운 칠 + 구름). mixed · ordinary 는 칠 · 표시 없음.
+   지난 날은 칠을 빼고 숫자 · 표시를 목업보다 더 흐린 회색으로(owner T2, 표시는 남긴다). */
 
 .root {
   color-scheme: light;
   --bg: #f4f1ea;
-  --surface: #ffffff;
-  --surface-2: #faf8f3;
+  --surface: #fffefb;
+  --surface-2: #f8f5ee;
   --ink: #1d1b18;
   --ink-2: #4a463f;
-  --ink-3: #6b655b;
-  --line: #e6e1d6;
-  --line-2: #efebe3;
+  --ink-3: #6f685d;
+  --ink-4: #b3ab9d;
+  --line: #e4ded2;
+  --line-2: #eeeae1;
   --sun: #c26a00;
-  /* 작은 글자용 해 색 — --sun 은 흰 바탕에서 3.9:1 이라 아이콘에만(review L2, WCAG AA 4.5:1). */
-  --sun-ink: #9a5200;
-  --sun-soft: #fff0d4;
-  --cloud: #557089;
-  --cloud-soft: #e6ecf2;
-  --plain: #8a857c;
+  /* 작은 글자용 해 색 — 흰 바탕 6.5:1(WCAG AA 4.5:1). */
+  --sun-ink: #8f4c00;
+  --good: #fcefd7;
+  --good-line: #f1d9ad;
+  /* 최고의 날(owner T1) — 좋은 날과 다른 진한 금빛 칠 · 별 · 테. 숫자(잉크) 11.3:1, 별 5.6:1. */
+  --best: #f6cd6a;
+  --best-ink: #7a3d00;
+  --best-line: #d9a63a;
+  --slate: #6a8096;
+  --slate-ink: #44607a;
+  --easy: #e5ebf1;
+  --easy-line: #d3dce5;
+  /* 지난 날(owner T2) — 목업(#b3ab9d)보다 한 단계 흐리게. 표시는 같은 회색에 더 옅게. */
+  --past: #c6bfb2;
   --today: #1d1b18;
   --on-today: #ffffff;
-  --sel: #1d1b18;
-  --cutout: #ffffff;
   --btn: #1d1b18;
   --on-btn: #ffffff;
-  --scrim: rgba(20, 18, 14, 0.38);
-  --shadow: 0 1px 2px rgba(30, 25, 15, 0.05), 0 6px 22px rgba(30, 25, 15, 0.05);
-  --sheet-shadow: 0 -10px 40px rgba(30, 25, 15, 0.18);
-  --wash-good: #fff6e3;
-  --wash-easy: #eef2f6;
-  /* 'Why this mark' — 올림 · 내림 막대(CVD ΔE ≥ 20.8 · 채도 ≥ 0.1 검증), 몫 칸(점성 칸은 빗금 —
-     색만이 아니라 글이 늘 뜻을 싣는다), almanac 접힘 줄 강조. */
-  --lift-bar: #c26a00;
-  --pull-bar: #3a6fa8;
-  --saju-block: #4a463f;
-  --astro-block: #8fa3b8;
-  --cloud-ink: #44607a;
   --hl: #fff0d4;
+  --scrim: rgba(24, 20, 14, 0.36);
+  --shadow: 0 1px 2px rgba(30, 25, 15, 0.05), 0 4px 18px rgba(30, 25, 15, 0.05);
+  --sheet-shadow: 0 -8px 36px rgba(30, 25, 15, 0.18);
 
   min-height: 100vh;
   min-height: 100dvh;
   background: var(--bg);
   color: var(--ink);
   font:
-    400 15px/1.5 Figtree,
+    400 16px/1.45 Figtree,
     ui-sans-serif,
     system-ui,
     -apple-system,
@@ -64,31 +66,30 @@
     --ink: #eeeae3;
     --ink-2: #c3bdb2;
     --ink-3: #9a9488;
+    --ink-4: #5f5a52;
     --line: #2f2d29;
     --line-2: #262421;
     --sun: #f2ae45;
     --sun-ink: #f2ae45;
-    --sun-soft: #33281a;
-    --cloud: #97aec6;
-    --cloud-soft: #1e2731;
-    --plain: #8e897f;
+    --good: #33291a;
+    --good-line: #4a3c24;
+    /* 숫자(잉크) 6.7:1, 별 5.7:1 — 좋은 날 칠보다 눈에 띄게 밝다. */
+    --best: #6a4a12;
+    --best-ink: #ffd27a;
+    --best-line: #a77a2a;
+    --slate: #97aec6;
+    --slate-ink: #a9bdd2;
+    --easy: #222c38;
+    --easy-line: #34414f;
+    --past: #4f4b45;
     --today: #eeeae3;
     --on-today: #141312;
-    --sel: #eeeae3;
-    --cutout: #1b1a18;
     --btn: #eeeae3;
     --on-btn: #141312;
+    --hl: #3a2e1c;
     --scrim: rgba(0, 0, 0, 0.58);
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
     --sheet-shadow: 0 -10px 40px rgba(0, 0, 0, 0.55);
-    --wash-good: #2a2316;
-    --wash-easy: #1c232b;
-    --lift-bar: #c98424;
-    --pull-bar: #5f95d3;
-    --saju-block: #c3bdb2;
-    --astro-block: #5d7187;
-    --cloud-ink: #a9bdd2;
-    --hl: #3a2e1c;
   }
 }
 
@@ -97,21 +98,25 @@
 .root *::after {
   box-sizing: border-box;
 }
-/* 버튼 기본값(브라우저 글꼴 · 색) 풀기 — 개별 클래스보다 앞에 둬 같은 특이도에서 뒤 규칙이 이긴다. */
-.navbtn,
-.todaybtn,
+/* 버튼 기본값(브라우저 글꼴 · 색 · 테두리) 풀기 — 개별 클래스보다 앞에 둬 같은 특이도에서 뒤 규칙이 이긴다. */
+.tbtn,
+.ng,
 .cell,
-.linkbtn,
-.sday,
-.brow,
-.chip,
-.btn,
 .iconbtn,
-.factLink {
+.todaybtn,
+.pill,
+.btn,
+.footBtn {
   font-family: inherit;
   font-size: inherit;
   line-height: inherit;
   color: inherit;
+  background: none;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  text-align: inherit;
+  -webkit-tap-highlight-color: transparent;
 }
 .ic {
   width: 1em;
@@ -133,204 +138,374 @@
   white-space: nowrap;
 }
 
-/* ---------- top bar ---------- */
+/* ---------- page + header ---------- */
+.page {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 10px 16px 28px;
+}
 .top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  max-width: 1240px;
-  margin: 0 auto;
-  padding: 10px 16px 4px;
+  gap: 0 12px;
+  padding: 0 2px 10px;
 }
 .brand {
   display: flex;
   align-items: center;
   gap: 8px;
-  /* 'Fortune calendar' 가 줄지 않게 — 좁은 폰(320)에서는 오른쪽 '누구의 달력' 이 대신 줄바꿈한다. */
-  flex-shrink: 0;
-  text-decoration: none;
+  min-width: 0;
 }
 .logo {
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
   background: var(--ink);
-  color: var(--bg);
+  color: var(--surface);
   display: grid;
   place-items: center;
-  font-size: 17px;
   flex: none;
 }
-.bt {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.15;
-  min-width: 0;
+.logo .ic {
+  width: 16px;
+  height: 16px;
 }
-.bt b {
+.bname {
   font-weight: 700;
-  font-size: 15px;
+  font-size: 16px;
+  line-height: 1.15;
   letter-spacing: -0.01em;
-  white-space: nowrap;
-}
-.bt span {
-  color: var(--ink-3);
-  font-size: 12.5px;
-  white-space: nowrap;
 }
 .who {
-  min-width: 0;
-  max-width: 52vw;
+  margin: 0;
   text-align: right;
   font-size: 12.5px;
-  line-height: 1.3;
   color: var(--ink-3);
+  line-height: 1.3;
 }
 .who b {
   display: block;
   color: var(--ink);
   font-weight: 600;
-  font-size: 13.5px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
-/* 휴대폰: 나라 이름(', United States')은 숨긴다 — 머리글이 두 줄을 넘지 않게. */
-@media (max-width: 559px) {
-  .whoCountry {
-    display: none;
-  }
+/* 'Make yours >' — 글자는 작아도 누르는 곳은 38px(같은 자리, 음수 여백). */
+.mine {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 700;
+  color: var(--sun-ink);
+  text-decoration: none;
+  padding: 12px 0 10px 12px;
+  margin: -12px 0 -10px -12px;
+  border-radius: 8px;
+}
+.mine .ic {
+  width: 12px;
+  height: 12px;
+}
+.lede {
+  flex: 1 0 100%;
+  margin: 8px 0 0;
+  font-size: 15px;
+  line-height: 1.38;
+  color: var(--ink);
+  font-weight: 500;
 }
 
 /* ---------- layout ---------- */
-.layout {
-  max-width: 1240px;
-  margin: 0 auto;
-  padding: 4px 16px 24px;
+.main {
   display: grid;
-  gap: 14px;
-  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
 }
-.colMain {
+.col {
+  min-width: 0;
   display: grid;
-  gap: 14px;
-  min-width: 0;
-  grid-template-columns: minmax(0, 1fr);
-}
-.colMain > *,
-.bestReport > * {
-  min-width: 0;
+  gap: 10px;
+  align-content: start;
 }
 .card {
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 20px;
+  border: 1px solid var(--line-2);
+  border-radius: 18px;
   box-shadow: var(--shadow);
 }
-.eyebrow {
-  margin: 0;
-  font-size: 12px;
+
+/* ---------- marks (엔진 표시에서만 — calendarView.markClass / iconClass) ---------- */
+.mGood {
+  background: var(--good);
+}
+.mBest {
+  background: var(--best);
+}
+.mEasy {
+  background: var(--easy);
+}
+.icGood {
+  color: var(--sun);
+}
+.icBest {
+  color: var(--best-ink);
+}
+.icEasy {
+  color: var(--slate);
+}
+
+/* ---------- date chip ---------- */
+.chip {
+  width: 38px;
+  height: 42px;
+  border-radius: 9px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: none;
+  overflow: hidden;
+}
+.chip.mGood {
+  background: var(--good);
+  border-color: var(--good-line);
+}
+.chip.mBest {
+  background: var(--best);
+  border-color: var(--best-line);
+}
+.chip.mEasy {
+  background: var(--easy);
+  border-color: var(--easy-line);
+}
+.cb {
+  width: 100%;
+  text-align: center;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 8.5px;
   font-weight: 700;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.08em;
+  padding: 2px 0 1px;
   text-transform: uppercase;
+  line-height: 1.3;
+}
+.cn {
+  font:
+    600 17px/1 Fraunces,
+    Georgia,
+    serif;
+  margin-top: 5px;
+}
+
+/* ---------- verdict line ---------- */
+.vline {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+}
+.verdict {
+  margin: 0;
+  font:
+    600 21px/1.1 Fraunces,
+    Georgia,
+    serif;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+.vicon {
+  width: 18px;
+  height: 18px;
+}
+.chev {
   color: var(--ink-3);
 }
 
-/* ---------- month ---------- */
-.cal {
-  padding: 12px 8px 14px;
+/* ---------- today card (phone) — 위 전체가 버튼 하나(owner T4: 화살표 하나), 마지막 줄은 다음 좋은 날 ---------- */
+.todayCard {
+  padding: 0;
+  overflow: hidden;
+}
+.tbtn {
+  display: block;
+  width: 100%;
+  padding: 11px 14px 9px;
+  cursor: pointer;
+}
+.thead {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.thead > .chev {
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
+}
+.say {
+  display: block;
+  margin: 8px 0 0;
+  font-size: 16px;
+  line-height: 1.35;
+  font-weight: 500;
+  color: var(--ink);
+}
+.why {
+  display: block;
+  margin: 3px 0 0;
+  font-size: 14.5px;
+  line-height: 1.42;
+  color: var(--ink-2);
+}
+.why b {
+  color: var(--ink);
+  font-weight: 700;
+}
+.tnote {
+  display: block;
+  margin: 2px 0 0;
+  font-size: 13.5px;
+  color: var(--ink-3);
+}
+.ng {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 8px 14px 9px;
+  border-top: 1px solid var(--line-2);
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--ink-3);
+}
+.ng b {
+  color: var(--sun-ink);
+  font-weight: 700;
+}
+.ng .ic {
+  width: 15px;
+  height: 15px;
+}
+.ng > .chev {
+  margin-left: auto;
+}
+.tbtn:focus-visible,
+.ng:focus-visible,
+.cell:focus-visible,
+.mine:focus-visible,
+.pill:focus-visible,
+.iconbtn:focus-visible,
+.todaybtn:focus-visible,
+.footBtn:focus-visible {
+  outline: 2.5px solid var(--ink);
+  outline-offset: -2px;
+  border-radius: 10px;
+}
+
+/* ---------- month card ---------- */
+.monthCard {
+  position: relative;
+  padding: 9px 8px 8px;
 }
 .mhead {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 0 6px 0 8px;
+  padding: 0 2px 0 8px;
 }
-/* 긴 달 이름(September 2026)이 Today 버튼 옆에서 'January 2…' 로 잘리던 프로토타입 버그 —
-   제목은 한 줄로 두고(달을 넘길 때 격자가 위아래로 뛰지 않게 — review L1), 좁은 화면에선 글자가
-   줄어든다. 말줄임은 쓰지 않는다. */
-.mhead h1 {
-  margin: 0;
-  font-size: clamp(18px, 5.6vw, 28px);
-  line-height: 1.15;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  flex: 1 1 auto;
+.mtitle {
+  flex: 1;
   min-width: 0;
-  white-space: nowrap;
-  overflow-wrap: normal;
-}
-.mname,
-.yr {
+  margin: 0;
+  font:
+    600 19px/1.15 Fraunces,
+    Georgia,
+    serif;
   white-space: nowrap;
 }
 .yr {
   color: var(--ink-3);
   font-weight: 500;
 }
-.navbtn {
-  width: 44px;
-  height: 44px;
-  flex: none;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--surface-2);
+.iconbtn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line);
   display: grid;
   place-items: center;
   cursor: pointer;
-  font-size: 20px;
-  color: var(--ink);
+  flex: none;
+  color: var(--ink-2);
+  background: var(--surface);
 }
-.navbtn[aria-disabled='true'] {
+.iconbtn .ic {
+  width: 14px;
+  height: 14px;
+}
+.iconbtn[disabled],
+.iconbtn[aria-disabled='true'] {
   opacity: 0.35;
   cursor: default;
 }
+.iconbtn[aria-busy='true'] .ic {
+  animation: fc-pulse 0.9s ease-in-out infinite;
+}
+@keyframes fc-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
 .todaybtn {
-  height: 44px;
-  flex: none;
+  height: 32px;
   padding: 0 12px;
   border-radius: 999px;
-  border: 1px solid var(--line);
+  border: 1.5px solid var(--line);
   background: var(--surface-2);
   font-weight: 600;
   font-size: 13.5px;
   cursor: pointer;
+  flex: none;
 }
-.mline {
-  margin: 2px 8px 6px;
-  color: var(--ink-2);
-  font-size: 14px;
-}
-.mline b {
-  color: var(--ink);
-  font-weight: 600;
-}
-/* 'Los Angeles time' stays on one line (the clock the days follow). */
-.zoneTag {
-  white-space: nowrap;
-}
-.keyline {
-  margin: 0 8px 8px;
-  font-size: 13px;
-  color: var(--ink-3);
+
+/* 열쇠 줄 — 4 항목 한 줄(owner T6: 360px 에서도 줄바꿈 · 가로 스크롤 없음). 칸의 작은 사본. */
+.keyLine {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 2px 8px;
+  gap: 8px;
+  margin: 6px 0 4px 8px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  font-weight: 500;
+  white-space: nowrap;
+  min-width: 0;
 }
-.keyline .ic {
-  font-size: 17px;
-}
-.keyline span {
+.ki {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  white-space: nowrap;
 }
-.cal {
-  position: relative;
+.sw {
+  width: 17px;
+  height: 17px;
+  border-radius: 5px;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
 }
-/* 달을 읽는 중 · 실패 안내는 격자 위에 떠 있다 — 줄을 끼워 넣어 격자를 밀어내지 않게(review L1). */
+.sw .ic {
+  width: 11px;
+  height: 11px;
+}
+.sw.mBest {
+  box-shadow: inset 0 0 0 1px var(--best-line);
+}
+
+/* 달을 읽는 중 · 실패 안내는 격자 위에 떠 있다 — 줄을 끼워 넣어 격자를 밀어내지 않게. */
 .status {
   position: absolute;
   left: 50%;
@@ -348,605 +523,116 @@
   color: var(--ink);
   text-align: center;
 }
-.navbtn[aria-busy='true'] .ic {
-  animation: fc-pulse 0.9s ease-in-out infinite;
-}
-@keyframes fc-pulse {
-  50% {
-    opacity: 0.35;
-  }
-}
-.dow {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  text-align: center;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--ink-3);
-  letter-spacing: 0.04em;
-  padding-bottom: 4px;
-}
 .grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
 }
 .grid[aria-busy='true'] {
   opacity: 0.45;
 }
-.cell {
-  position: relative;
-  background: none;
-  padding: 4px 0 0;
-  min-height: 62px;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-  border-radius: 14px;
-  border: 2px solid transparent;
+.wd {
+  text-align: center;
+  font-size: 11px;
+  color: var(--ink-3);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 1px 0;
 }
 .blank {
-  cursor: default;
+  min-height: 1px;
 }
-.num {
-  width: 30px;
-  height: 30px;
-  border-radius: 999px;
-  display: grid;
-  place-items: center;
-  font-size: 15.5px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  flex: none;
-}
-.row2 {
+.cell {
+  height: 44px;
+  border-radius: 10px;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: flex-start;
+  padding-top: 3px;
+  cursor: pointer;
+  position: relative;
+  min-width: 0;
 }
-.mk {
-  font-size: 22px;
-}
-.word {
-  display: none;
-}
-/* Narrow cells: a long holiday name wraps onto a second line (hyphenated where the browser can)
-   instead of being cut to "Ch" / "New Year'". */
-.hol {
-  font-size: 9px;
-  line-height: 1.05;
-  color: var(--ink-3);
-  max-width: 100%;
-  overflow: hidden;
-  white-space: normal;
-  text-align: center;
-  -webkit-hyphens: auto;
-  hyphens: auto;
-  overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+.num {
+  font-size: 15px;
   font-weight: 500;
+  width: 25px;
+  height: 25px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-variant-numeric: tabular-nums;
 }
-.ev {
-  position: absolute;
-  top: 3px;
-  right: 3px;
-  font-size: 8px;
-  color: var(--ink-3);
-  display: flex;
-  gap: 2px;
+.ci {
+  width: 13px;
+  height: 13px;
+  margin-top: 1px;
 }
-.evw {
-  display: none;
+.cell.mBest {
+  box-shadow: inset 0 0 0 1px var(--best-line);
+}
+/* 지난 날: 칠 없음, 숫자 · 표시는 흐린 회색(표시는 남겨 달이 그대로 읽힌다) — owner T2. */
+.cell.isPast {
+  background: none;
+  box-shadow: none;
+}
+.isPast .num {
+  color: var(--past);
+}
+.isPast .ci {
+  color: var(--past);
+  opacity: 0.75;
 }
 .isToday .num {
   background: var(--today);
   color: var(--on-today);
+  font-weight: 700;
 }
-.isSel {
-  border-color: var(--sel);
+.cell.isSel {
+  box-shadow: inset 0 0 0 1.5px var(--ink-2);
 }
-/* 고른 적 없는 기본 선택(오늘)은 모바일에서 테두리를 그리지 않는다 — 데스크톱은 패널 짝이라 보인다. */
-.selQuiet {
-  border-color: transparent;
+.cell.isToday.isSel {
+  box-shadow: none;
 }
-.isPast .num {
+.mnote {
+  margin: 5px 8px 0;
+  font-size: 13px;
   color: var(--ink-3);
-  font-weight: 500;
 }
-.isPast .mk {
-  opacity: 0.5;
+
+/* ---------- month action row (own calendar only) ---------- */
+.monthActions {
+  padding: 0 4px;
 }
-.cell:focus-visible {
-  outline: 3px solid var(--sun);
-  outline-offset: -2px;
-}
-.dimmed {
-  opacity: 0.25;
-}
-.legend {
+.maRow {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 14px;
-  padding: 10px 8px 0;
-  margin: 8px 0 0;
-  border-top: 1px solid var(--line-2);
-  font-size: 13.5px;
-  color: var(--ink-2);
-  list-style: none;
-}
-.legend li {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  white-space: nowrap;
-}
-.legend .ic {
-  font-size: 18px;
-}
-.legend b {
-  color: var(--ink);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-.legendMinor {
-  font-size: 12.5px;
-  color: var(--ink-3);
-  padding-top: 6px;
-  border: 0;
-  margin: 0;
-  gap: 4px 12px;
-}
-.legendMinor .ic {
-  font-size: 9px;
-}
-.legnote {
-  margin: 8px 8px 0;
-  font-size: 13px;
-  color: var(--ink-3);
-  line-height: 1.45;
-}
-
-/* ---------- notes ---------- */
-.note {
-  padding: 14px 16px;
-  font-size: 14px;
-  color: var(--ink-2);
-  border-radius: 16px;
-  background: var(--surface-2);
-  border: 1px dashed var(--line);
-}
-.note b {
-  color: var(--ink);
-}
-
-/* ---------- today card ---------- */
-.today {
-  padding: 10px 16px 12px;
-}
-/* 오늘 카드는 달 격자 위에 온다 — 390x844 첫 화면에 6줄 달(공휴일 줄 포함)의 마지막 줄까지
-   들어가게 줄인다. 'Read today in full' 은 44px 누르는 높이를 지키되 위아래 여백과 겹치게 둔다. */
-.today .todayH {
-  margin: -10px 0 -10px;
-}
-.today .hero {
-  margin-top: 4px;
-}
-.today .big {
-  font-size: 30px;
-}
-.today .hero h2 {
-  font-size: 22px;
-}
-/* 'Why:' 한 문장(세 줄까지)과 10점 막대가 더해져도 6줄 달이 첫 화면에 들도록 글자를 한 단계 줄이고,
-   막대는 390px 폭에서 한 줄('What set today: Korean saju 9 ●●●●●●●●●○ 1 planets')에 든다. */
-.today .line {
-  margin-top: 4px;
-  font-size: 15px;
-  line-height: 1.32;
-}
-.today .whyLine {
-  margin-top: 4px;
-  font-size: 13px;
-  line-height: 1.32;
-}
-/* 두 수('10 · 0')가 더해져도 대체 글꼴(웹 글꼴이 늦거나 막힐 때)로 390px 한 줄에 9px 남게 —
-   점 6px · 사이 3px. */
-.today .whatSet {
-  margin-top: 4px;
-  font-size: 12px;
-  gap: 3px 4px;
-}
-.today .wsBar {
-  gap: 3px;
-}
-.today .dots {
-  gap: 2px;
-}
-.today .dots i {
-  width: 6px;
-  height: 6px;
-}
-.kGood.today,
-.kBest.today {
-  background: linear-gradient(180deg, var(--wash-good), var(--surface) 70%);
-}
-.kEasy.today {
-  background: linear-gradient(180deg, var(--wash-easy), var(--surface) 70%);
-}
-.todayH {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
   gap: 8px;
 }
-.linkbtn {
-  border: 0;
-  background: none;
-  padding: 10px 0 10px 8px;
-  min-height: 44px;
-  font-weight: 600;
-  font-size: 14px;
-  cursor: pointer;
+.pill {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  color: var(--ink);
-}
-.hero {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 2px;
-}
-.big {
-  font-size: 46px;
-}
-.hero h2,
-.hero h3 {
-  margin: 0;
-  font-size: 26px;
-  line-height: 1.15;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-.hero p {
-  margin: 2px 0 0;
-  font-size: 13px;
-  color: var(--ink-3);
-  line-height: 1.35;
-}
-.line {
-  margin: 10px 0 0;
-  font-size: 17px;
-  line-height: 1.4;
-}
-.mini {
-  display: grid;
   gap: 6px;
-  margin: 12px 0 0;
-  padding-top: 12px;
-  border-top: 1px solid var(--line-2);
-  font-size: 14px;
-}
-.mini div {
-  display: flex;
-  gap: 8px;
-  align-items: baseline;
-}
-.mini dt {
-  flex: none;
-  width: 82px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
-.mini dd {
-  margin: 0;
-}
-
-/* 오늘 카드 — 다음 좋은 날 줄(누르면 그날이 열린다). 첫 화면에 격자와 같이 보이게 한 줄로. */
-.todayNext {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 10px;
-  width: 100%;
-  min-height: 44px;
-  margin: 6px 0 -8px;
-  padding: 2px 0 0;
-  border: 0;
-  border-top: 1px solid var(--line-2);
-  background: none;
-  font: inherit;
-  font-size: 14px;
-  color: var(--ink);
-  text-align: left;
-  cursor: pointer;
-}
-.todayNextLab {
-  flex: none;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
-.todayNextVal {
-  flex: 1 1 auto;
-  min-width: 0;
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.todayNextVal small {
-  font-size: 13px;
-  font-weight: 400;
-  color: var(--ink-3);
-}
-/* 이번 달에 남은 좋은 날이 없을 때 다음 달로 — 머리줄 안의 글자 버튼. */
-.mlineBtn {
-  border: 0;
-  background: none;
-  padding: 6px 2px;
-  margin: -6px 0;
-  font: inherit;
-  font-weight: 600;
-  color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
-}
-
-/* ---------- 7-day strip ---------- */
-/* 앞으로 7일(모바일 · 태블릿) — 달 격자 아래 카드. */
-.week {
-  padding: 4px 12px 12px;
-}
-.stripH {
-  margin: 14px 0 6px;
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-}
-.week .stripH {
-  margin-top: 10px;
-}
-.stripH h2,
-.stripH h3 {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
-.stripH span {
-  font-size: 12.5px;
-  color: var(--ink-3);
-}
-.strip {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 3px;
-}
-.sday {
-  border: 1px solid var(--line-2);
-  background: var(--surface-2);
-  border-radius: 12px;
-  padding: 6px 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-  cursor: pointer;
-  min-height: 88px;
-}
-.dw {
-  font-size: 11px;
-  color: var(--ink-3);
-  font-weight: 600;
-}
-.dn {
-  font-size: 15px;
-  font-weight: 600;
-}
-.sday .ic {
-  font-size: 22px;
-  margin: 2px 0;
-}
-/* 좁은 칸(390px 에서 43px, 320px 에서 33px)에서도 한 칸 안에 — 'Ordi-nary' · 'Un-even' 은 DayStrip 이
-   넣은 soft hyphen 에서만 줄을 바꾼다(다른 낱말은 칸을 넘지 않게 anywhere). */
-.sw {
-  font-size: 11px;
-  line-height: 1.15;
-  color: var(--ink);
-  text-align: center;
-  padding: 0 2px;
-  max-width: 100%;
-  hyphens: manual;
-  overflow-wrap: anywhere;
-}
-/* 색은 그 칸 자신의 표시에서만 — 오늘 카드(.today.kGood)의 색이 띠 칸으로 새지 않게(리뷰 P3). */
-.sday.kGood .sw,
-.sday.kBest .sw {
-  color: var(--sun-ink);
-  font-weight: 600;
-}
-.sday.kEasy .sw {
-  color: var(--cloud);
-  font-weight: 600;
-}
-
-/* ---------- best days ---------- */
-.sec {
-  padding: 16px;
-}
-.secH {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 10px;
-}
-.secH h2 {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
-.secH span {
-  font-size: 12.5px;
-  color: var(--ink-3);
-}
-.blist {
-  list-style: none;
-  margin: 8px 0 0;
-  padding: 0;
-}
-.blist li + li {
-  border-top: 1px solid var(--line-2);
-}
-.brow {
-  width: 100%;
-  border: 0;
-  background: none;
-  display: grid;
-  grid-template-columns: 92px 24px 1fr 16px;
-  align-items: center;
-  gap: 8px;
-  text-align: left;
-  padding: 10px 0;
-  min-height: 52px;
-  cursor: pointer;
-}
-.dt {
-  font-weight: 600;
-  font-size: 14.5px;
-  line-height: 1.2;
-}
-.dt small {
-  display: block;
-  font-weight: 500;
-  font-size: 12px;
-  color: var(--ink-3);
-}
-.brow .ic {
-  font-size: 22px;
-}
-/* 화살표는 제 칸(16px) 안에 — 22px 아이콘 크기를 물려받아 카드 여백으로 6px 삐져나왔다. */
-.brow .ic.go {
-  font-size: 16px;
-  justify-self: end;
-}
-.what {
-  font-size: 14.5px;
-  color: var(--ink-2);
-  line-height: 1.3;
-}
-.go {
-  color: var(--ink-3);
-  font-size: 14px;
-}
-.past,
-.past .what,
-.past .dt small {
-  color: var(--ink-3);
-}
-.past .ic {
-  opacity: 0.5;
-}
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
-}
-.chip {
-  border: 1px solid var(--line);
-  background: var(--surface-2);
+  min-height: 36px;
+  padding: 7px 12px;
   border-radius: 999px;
-  padding: 0 14px;
-  min-height: 40px;
-  font-size: 13.5px;
-  font-weight: 600;
-  cursor: pointer;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
   color: var(--ink-2);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.chip[aria-pressed='true'] {
-  background: var(--ink);
-  color: var(--surface);
-  border-color: var(--ink);
-}
-.chip .ic {
-  font-size: 16px;
-}
-.findh {
-  margin: 14px 0 0;
-  font-size: 13.5px;
   font-weight: 600;
-  color: var(--ink-2);
-}
-.empty {
-  margin: 10px 0 0;
-  font-size: 14px;
-  color: var(--ink-3);
-}
-
-/* ---------- report ---------- */
-.title {
-  margin: 6px 0 0;
-  font-size: 26px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
-}
-.lead {
-  margin: 4px 0 0;
-  font-size: 15.5px;
-  color: var(--ink-2);
-}
-.report h3 {
-  margin: 18px 0 6px;
   font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink-3);
+  line-height: 1.25;
+  cursor: pointer;
+  text-decoration: none;
 }
-.rows {
-  display: grid;
+.pill .ic {
+  width: 15px;
+  height: 15px;
 }
-.r {
-  display: grid;
-  grid-template-columns: 104px 1fr;
-  gap: 10px;
-  padding: 8px 0;
-  border-top: 1px solid var(--line-2);
-  font-size: 14.5px;
-}
-.r:first-child {
-  border-top: 0;
-}
-.ra {
-  color: var(--ink-3);
-  font-weight: 500;
-}
-.rb {
-  color: var(--ink);
+.pill[disabled] {
+  opacity: 0.45;
+  cursor: default;
 }
 .small {
   font-size: 13px;
@@ -954,99 +640,308 @@
   margin: 6px 0 0;
   line-height: 1.45;
 }
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 0 18px;
-  border-radius: 14px;
-  border: 1px solid var(--btn);
-  background: var(--btn);
-  color: var(--on-btn);
-  font-weight: 600;
-  font-size: 15px;
-  cursor: pointer;
-  text-decoration: none;
+
+/* ---------- unknown birth time: one line + fold ---------- */
+.tu {
+  padding: 0 4px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--ink-2);
 }
-.ghost {
-  background: var(--surface);
+.tuLine {
+  margin: 0;
+}
+.tuLine b {
   color: var(--ink);
-  border-color: var(--line);
 }
-.btn[disabled] {
-  opacity: 0.45;
-  cursor: default;
+.addtime {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-color: var(--line);
+  white-space: nowrap;
 }
-.wide {
-  width: 100%;
-  margin-top: 18px;
+
+/* ---------- footer ---------- */
+.foot {
+  margin: 30px 6px 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-3);
 }
-/* 'Share this day' — 넣기 · 묻기 줄 바로 아래(성장 계획 #5). */
-.shareBtn {
-  margin-top: 10px;
+.foot p {
+  margin: 0 0 8px;
 }
-.btn .ic {
-  font-size: 18px;
+.foot a {
+  color: var(--ink-2);
+  font-weight: 600;
 }
-.fold {
-  margin-top: 16px;
-  border-top: 1px solid var(--line-2);
-}
-.fold > summary {
+.howFold > summary,
+.tuMore > summary {
   list-style: none;
   cursor: pointer;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  min-height: 52px;
+  gap: 4px;
   font-weight: 600;
-  font-size: 15px;
+  color: var(--ink-2);
+  padding: 4px 0 8px;
 }
-.fold > summary::-webkit-details-marker {
+.tuMore > summary {
+  padding: 2px 0 4px;
+}
+.howFold > summary::-webkit-details-marker,
+.tuMore > summary::-webkit-details-marker {
   display: none;
 }
-.fold > summary .ic {
+.howFold > summary .ic,
+.tuMore > summary .ic {
+  width: 13px;
+  height: 13px;
+  transform: rotate(90deg);
+  transition: transform 0.2s;
+}
+.howFold[open] > summary .ic,
+.tuMore[open] > summary .ic {
+  transform: rotate(-90deg);
+}
+.tuMore p {
+  margin: 0;
+  color: var(--ink-2);
+}
+.footBtn {
+  display: inline-block;
+  padding: 12px 0;
+  margin: -12px 0;
+  font-weight: 700;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.yearLine a {
+  display: inline-block;
+  padding: 10px 0;
+  margin: -10px 0;
+}
+
+/* ---------- day reading (phone sheet + laptop panel share this markup) ---------- */
+.dhead {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: 11px;
+  align-items: center;
+}
+.dhead > .chip {
+  grid-row: 1 / span 2;
+}
+.grade {
+  grid-column: 2 / 4;
+  margin: 2px 0 0;
+  font-size: 13.5px;
+  color: var(--ink-3);
+  line-height: 1.3;
+}
+.dctl {
+  display: flex;
+  gap: 6px;
+  align-self: start;
+}
+.dbody .say {
+  margin-top: 12px;
+}
+.dbody .why {
+  margin-top: 4px;
+}
+.dolist {
+  margin: 11px 0 0;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 7px 12px;
+  align-items: baseline;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.dolist > div {
+  display: contents;
+}
+.dolist dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.dolist dd {
+  margin: 0;
+}
+.dolist dt i {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  transform: translateY(3px);
+}
+.dolist dt i .ic {
+  width: 11px;
+  height: 11px;
+}
+.yes dt i {
+  background: var(--good);
+  color: var(--sun-ink);
+}
+.no dt i {
+  background: var(--easy);
+  color: var(--slate-ink);
+}
+.shareBtn {
+  margin-top: 12px;
+}
+.pfoot {
+  margin-top: 12px;
+}
+
+/* 'More about this day'(owner T3) — 모든 이유 · 더 많은 할 일 · 시간과 날 · 넣기 · 묻기. */
+.more {
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.more > summary {
+  list-style: none;
+  cursor: pointer;
+  min-height: 44px;
+  padding: 10px 12px;
+  font-weight: 600;
+  font-size: 14.5px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  border-radius: 12px;
+}
+.more > summary::-webkit-details-marker {
+  display: none;
+}
+.more > summary .ic {
+  width: 15px;
+  height: 15px;
   transition: transform 0.2s;
   color: var(--ink-3);
-  font-size: 18px;
-}
-.fold[open] > summary .ic {
   transform: rotate(90deg);
 }
-.whyb {
-  padding-bottom: 6px;
+.more[open] > summary .ic {
+  transform: rotate(-90deg);
 }
-.whyb h4 {
-  margin: 14px 0 4px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink-3);
+.more > summary:focus-visible,
+.howFold > summary:focus-visible,
+.tuMore > summary:focus-visible,
+.readers > summary:focus-visible {
+  outline: 2.5px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: 8px;
 }
-.whyb h4:first-child {
-  margin-top: 0;
-}
-.whyb p {
-  margin: 0 0 6px;
-  font-size: 14.5px;
+.mbody {
+  padding: 0 12px 12px;
+  font-size: 14px;
   color: var(--ink-2);
-  line-height: 1.5;
+  line-height: 1.45;
 }
-.whyb .crossFirst {
+.mbody h4 {
+  margin: 12px 0 4px;
+  font-size: 13px;
+  font-weight: 700;
   color: var(--ink);
 }
-.ladder {
-  display: grid;
-  margin-top: 2px;
+.mbody h5 {
+  margin: 6px 0 3px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-3);
 }
-.ladder .r {
-  grid-template-columns: 112px 1fr;
+.mbody > :first-child {
+  margin-top: 0;
+}
+.mbody p {
+  margin: 0 0 6px;
+}
+.mbody b {
+  color: var(--ink);
+}
+.evCard {
+  margin: 0;
+}
+.verdictText {
+  color: var(--ink);
+}
+.reasons {
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.reasons li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.reasons li em {
+  font-style: normal;
+  color: var(--ink-3);
+  white-space: nowrap;
+  font-size: 12.5px;
+  padding-top: 1px;
+}
+.tLift em {
+  color: var(--sun-ink);
+}
+.tPull em {
+  color: var(--slate-ink);
+}
+.mean {
+  color: var(--ink-2);
+}
+.facts p {
+  display: flex;
+  gap: 7px;
+  align-items: flex-start;
+}
+.facts p > .ic {
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  color: var(--ink-3);
+}
+.dacts {
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
-  padding: 6px 0;
-  font-size: 14px;
+  margin-top: 10px;
+}
+.addmenu {
+  margin-top: 8px;
+}
+.two {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.askcap {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+.fine {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  color: var(--ink-3);
 }
 .readers {
   margin-top: 12px;
@@ -1062,22 +957,28 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--ink-2);
 }
 .readers > summary::-webkit-details-marker {
   display: none;
 }
-.readers[open] > summary .ic {
+.readers > summary .ic {
+  width: 13px;
+  height: 13px;
   transform: rotate(90deg);
+  transition: transform 0.2s;
+}
+.readers[open] > summary .ic {
+  transform: rotate(-90deg);
 }
 .readers dl {
   margin: 0 0 12px;
   display: grid;
   grid-template-columns: 112px 1fr;
   gap: 6px 10px;
-  font-size: 13.5px;
+  font-size: 13px;
 }
 .readers dt {
   color: var(--ink-3);
@@ -1086,183 +987,17 @@
   margin: 0;
   color: var(--ink);
   overflow-wrap: anywhere;
+  white-space: pre-line;
 }
-
-/* ---------- day read (sheet + desktop panel) ---------- */
-.drHead {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.when {
-  flex: 1;
-  min-width: 0;
-  font-weight: 600;
-  font-size: 15px;
-}
-.badge {
-  display: inline-block;
-  margin-left: 6px;
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: var(--today);
-  color: var(--on-today);
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  vertical-align: 2px;
-}
-.iconbtn {
-  width: 44px;
-  height: 44px;
-  flex: none;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  font-size: 18px;
-}
-.iconbtn[disabled] {
-  opacity: 0.3;
-  cursor: default;
-}
-.drTop {
-  margin: 0 -18px;
-  padding: 14px 18px 16px;
-}
-.kGood.drTop,
-.kBest.drTop {
-  background: linear-gradient(180deg, var(--wash-good), transparent);
-}
-.kEasy.drTop {
-  background: linear-gradient(180deg, var(--wash-easy), transparent);
-}
-.drTop .big {
-  font-size: 54px;
-}
-.drTop .hero h3 {
-  font-size: 28px;
-}
-.lists {
-  display: grid;
-  gap: 14px;
-  margin-top: 6px;
-}
-.lists h4 {
-  margin: 0 0 6px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
-.lists ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 7px;
-}
-.lists li {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  font-size: 15.5px;
-  line-height: 1.35;
-}
-.lists li .ic {
-  font-size: 20px;
-}
-.tip {
-  margin: 14px 0 0;
-  padding: 12px 14px;
-  background: var(--surface-2);
-  border-radius: 12px;
-  font-size: 14.5px;
-  color: var(--ink-2);
-}
-.tip b {
-  color: var(--ink);
-}
-.facts {
-  margin-top: 14px;
-  display: grid;
-}
-.facts .r {
-  grid-template-columns: 112px 1fr;
-  padding: 10px 0;
-  align-items: baseline;
-}
-.facts .r:first-child {
-  border-top: 1px solid var(--line-2);
-}
-.facts .ra {
-  font-size: 13.5px;
-}
-.factLink {
-  border: 0;
-  background: none;
-  padding: 10px 0;
-  margin: -10px 0;
-  font: inherit;
+.foldLink {
   font-weight: 600;
   color: var(--ink);
-  cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 3px;
   text-decoration-color: var(--line);
-  min-height: 24px;
-  text-align: left;
-}
-.actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-top: 16px;
-}
-.actions .btn {
-  width: 100%;
-  padding: 0 10px;
-  font-size: 14.5px;
-}
-.askcap {
-  margin: 6px 0 0;
-  font-size: 12.5px;
-  color: var(--ink-3);
-  /* 로그인 확인 전에는 비워 두고 자리만 잡는다 — 확인 뒤 줄이 끼어들며 뛰지 않게(review L5). */
-  min-height: 3.2em;
-}
-.addmenu {
-  margin-top: 8px;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--surface-2);
-}
-.two {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-.addmenu .btn {
-  font-size: 14px;
-  min-height: 44px;
-}
-.addmenu p {
-  margin: 8px 0 0;
-  font-size: 12.5px;
-  color: var(--ink-3);
-}
-.promise {
-  margin: 14px 0 0;
-  font-size: 12.5px;
-  color: var(--ink-3);
-  text-align: center;
 }
 
-/* ---------- sheet (mobile) ---------- */
+/* ---------- sheet (phone) ---------- */
 .scrim {
   position: fixed;
   inset: 0;
@@ -1282,14 +1017,14 @@
   right: 0;
   bottom: 0;
   z-index: 61;
-  max-height: 92vh;
-  max-height: 92dvh;
+  max-height: 88vh;
+  max-height: 88dvh;
   overflow-y: auto;
   overscroll-behavior: contain;
   background: var(--surface);
   border-radius: 22px 22px 0 0;
   box-shadow: var(--sheet-shadow);
-  padding: 6px 18px calc(18px + env(safe-area-inset-bottom));
+  padding: 6px 18px calc(22px + env(safe-area-inset-bottom));
   transform: translateY(102%);
   transition: transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -1297,18 +1032,14 @@
   transform: none;
 }
 .grab {
-  width: 40px;
+  width: 38px;
   height: 5px;
-  border-radius: 9px;
+  border-radius: 3px;
   background: var(--line);
-  margin: 4px auto 8px;
+  margin: 2px auto 8px;
 }
 .panel {
   display: none;
-}
-.bestReport {
-  display: grid;
-  gap: 14px;
 }
 
 /* ---------- clock choice (date basis) ----------
@@ -1379,8 +1110,31 @@
   gap: 10px;
   margin-top: 16px;
 }
-.popActions .btn {
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
   min-width: 104px;
+  padding: 0 18px;
+  border-radius: 14px;
+  border: 1px solid var(--btn);
+  background: var(--btn);
+  color: var(--on-btn);
+  font-weight: 600;
+  font-size: 15px;
+  cursor: pointer;
+  text-decoration: none;
+}
+.ghost {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.btn[disabled] {
+  opacity: 0.45;
+  cursor: default;
 }
 @media (min-width: 700px) {
   .pop {
@@ -1393,41 +1147,8 @@
   }
 }
 
-/* ---------- footer, toast ---------- */
-.foot {
-  max-width: 1240px;
-  margin: 0 auto;
-  padding: 4px 22px 40px;
-  color: var(--ink-3);
-  font-size: 13px;
-  line-height: 1.5;
-}
-.foot p {
-  margin: 0 0 8px;
-}
-.foot a {
-  font-weight: 700;
-  color: var(--ink);
-  display: inline-block;
-  padding: 12px 0;
-  margin: -12px 0;
-}
-.footBtn {
-  display: inline-block;
-  padding: 12px 0;
-  margin: -12px 0;
-  border: 0;
-  background: none;
-  font-family: inherit;
-  font-size: inherit;
-  line-height: inherit;
-  font-weight: 700;
-  color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-/* 알림은 화면 아래 떠 있는 안내(쿠키 배너 등, useBottomOverlay 의 --bottom-overlay-h) 위에 선다 —
+/* ---------- toast ----------
+   알림은 화면 아래 떠 있는 안내(쿠키 배너 등, useBottomOverlay 의 --bottom-overlay-h) 위에 선다 —
    배너에 아직 답하지 않은 첫 방문에서 링크 알림의 주소 · 'Copy link' 가 배너 밑에 깔리지 않게.
    배너가 비켜 서거나(날짜 시트) 닫히면 변수가 지워져 원래 자리(24px)로 돌아온다. */
 .toast {
@@ -1495,616 +1216,6 @@
   cursor: pointer;
 }
 
-/* ---------- desktop ---------- */
-@media (min-width: 1000px) {
-  .top {
-    padding: 16px 28px 6px;
-  }
-  .layout {
-    grid-template-columns: minmax(0, 1fr) 396px;
-    padding: 6px 28px 28px;
-    gap: 20px;
-    align-items: start;
-  }
-  .cal {
-    padding: 16px;
-  }
-  .mhead h1 {
-    font-size: 32px;
-  }
-  .dow {
-    font-size: 12px;
-    text-align: left;
-    padding: 0 0 6px 10px;
-  }
-  .grid {
-    gap: 0;
-    border-top: 1px solid var(--line-2);
-    border-left: 1px solid var(--line-2);
-  }
-  .cell {
-    min-height: 84px;
-    align-items: flex-start;
-    border-radius: 0;
-    border: 0;
-    border-right: 1px solid var(--line-2);
-    border-bottom: 1px solid var(--line-2);
-    padding: 6px 8px;
-    gap: 2px;
-    container-type: inline-size;
-  }
-  .isSel {
-    box-shadow: inset 0 0 0 2px var(--sel);
-  }
-  .num {
-    width: 28px;
-    height: 28px;
-    font-size: 14.5px;
-    margin-left: -4px;
-  }
-  .row2 {
-    align-items: flex-start;
-    gap: 1px;
-    margin-top: 2px;
-  }
-  .word {
-    display: inline;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--ink-2);
-  }
-  .kGood .word,
-  .kBest .word {
-    color: var(--sun-ink);
-  }
-  .kEasy .word {
-    color: var(--cloud);
-  }
-  .kOrdinary .word {
-    color: var(--ink-3);
-    font-weight: 500;
-  }
-  .isPast .word {
-    color: var(--ink-3);
-  }
-  .hol {
-    font-size: 11.5px;
-    margin-top: auto;
-    display: block;
-    white-space: nowrap;
-    text-align: left;
-  }
-  /* 날짜 숫자(28px) 오른쪽에서만 — 'Season shift' 처럼 긴 말이 숫자를 덮지 않게, 좁으면 두 줄로. */
-  .ev {
-    top: 9px;
-    right: 8px;
-    left: 36px;
-    justify-content: flex-end;
-    font-size: 10px;
-    gap: 4px;
-    align-items: center;
-  }
-  .evw {
-    display: inline;
-    min-width: 0;
-    font-style: normal;
-    font-size: 11px;
-    line-height: 1.15;
-    text-align: right;
-    color: var(--ink-3);
-  }
-  /* 좁은 데스크톱 칸(1000px 언저리)은 말을 숨기고 표시만 — 범례와 칸의 읽기 이름이 말을 대신한다. */
-  @container (max-width: 80px) {
-    .evw {
-      display: none;
-    }
-  }
-  .cell:hover:not(.blank) {
-    background: var(--surface-2);
-  }
-  .todayWrap {
-    display: none;
-  }
-  .panel {
-    display: block;
-    position: sticky;
-    top: 14px;
-    max-height: calc(100vh - 28px);
-    overflow-y: auto;
-    padding: 14px 18px 18px;
-    /* 아래에 더 있다는 그림자(스크롤 그림자) — 끝까지 내리면 사라진다(review L6). */
-    background:
-      linear-gradient(transparent, var(--surface) 70%) bottom / 100% 44px no-repeat local,
-      radial-gradient(farthest-side at 50% 100%, rgba(0, 0, 0, 0.16), transparent) bottom / 100%
-        14px no-repeat scroll,
-      var(--surface);
-  }
-  .sheet,
-  .scrim {
-    display: none;
-  }
-  .bestReport {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: start;
-  }
-}
-@media (max-width: 380px) {
-  .brow {
-    grid-template-columns: 84px 22px 1fr 14px;
-    gap: 6px;
-  }
-  .brow .ic.go {
-    font-size: 14px;
-  }
-  .r,
-  .facts .r,
-  .ladder .r {
-    grid-template-columns: 92px 1fr;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .sheet,
-  .scrim,
-  .toast {
-    transition: none;
-  }
-}
-
-/* ---------- 'Why this mark' 카드(cal4 프로토타입) ---------- */
-.basis {
-  margin: 2px 0 0 100px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--ink-3);
-  line-height: 1.3;
-}
-.basisBtn {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  width: fit-content;
-  min-height: 32px;
-  margin-top: -4px;
-  margin-bottom: -6px;
-  padding: 0;
-  border: 0;
-  background: none;
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
-  text-decoration: underline;
-  text-decoration-color: var(--line);
-  text-underline-offset: 3px;
-}
-.basisBtn:hover {
-  color: var(--ink);
-}
-.basisBtn .ic {
-  font-size: 13px;
-}
-.evCard {
-  margin: 4px 0 0;
-  background: var(--surface-2);
-  border: 1px solid var(--line-2);
-  border-radius: 16px;
-  padding: 9px 12px 8px;
-}
-.verdict {
-  margin: 2px 0 0;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.35;
-  color: var(--ink);
-}
-.vsub {
-  font-weight: 500;
-  color: var(--ink-2);
-}
-.bal {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr);
-  gap: 3px 7px;
-  align-items: center;
-  margin: 7px 0 2px;
-  font-size: 11.5px;
-  color: var(--ink-3);
-}
-.bal .bl:nth-of-type(3) {
-  margin-left: 6px;
-}
-.track {
-  height: 8px;
-  border-radius: 99px;
-  background: var(--line-2);
-  overflow: hidden;
-}
-.track i {
-  display: block;
-  height: 100%;
-  border-radius: 0 4px 4px 0;
-}
-.trackLift i {
-  background: var(--lift-bar);
-}
-.trackPull i {
-  background: var(--pull-bar);
-}
-.evSec {
-  margin-top: 6px;
-  padding-top: 6px;
-  border-top: 1px dashed var(--line);
-}
-.evLab {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 0 2px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
-.evLab .ic,
-.whyb h5 .ic {
-  width: 14px;
-  height: 14px;
-}
-.evRows {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.evRow {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 1px 8px;
-  align-items: start;
-  padding: 4px 0;
-}
-.evRow + .evRow {
-  border-top: 1px solid var(--line-2);
-}
-.fact {
-  display: block;
-  width: 100%;
-  min-height: 24px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  text-align: left;
-  cursor: pointer;
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.36;
-  color: var(--ink);
-}
-.fact > span:first-child {
-  text-decoration: underline;
-  text-decoration-style: dotted;
-  text-decoration-color: var(--plain);
-  text-underline-offset: 3px;
-}
-.fact:focus-visible {
-  outline: 2px solid var(--sun);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-.whenx {
-  font-weight: 500;
-  color: var(--ink-2);
-}
-.minor {
-  font-weight: 500;
-  color: var(--ink-2);
-  font-size: 13.5px;
-}
-.factStatic {
-  cursor: default;
-}
-.factStatic > span:first-child,
-span.factStatic {
-  text-decoration: none;
-}
-.tag {
-  flex: none;
-  font-size: 11px;
-  font-weight: 600;
-  padding: 1px 7px 2px;
-  border-radius: 99px;
-  line-height: 1.4;
-  white-space: nowrap;
-  margin-top: 1px;
-}
-.tLift .tag {
-  background: var(--sun-soft);
-  color: var(--sun-ink);
-}
-.tPull .tag {
-  background: var(--cloud-soft);
-  color: var(--cloud-ink);
-}
-.tMix .tag {
-  background: linear-gradient(90deg, var(--sun-soft) 50%, var(--cloud-soft) 50%);
-  color: var(--ink-2);
-}
-.tNone .tag {
-  border: 1px dashed var(--plain);
-  color: var(--ink-3);
-  padding: 0 7px 1px;
-}
-.mean {
-  grid-column: 1 / -1;
-  margin: 1px 0 0;
-  font-size: 13px;
-  line-height: 1.42;
-  color: var(--ink-2);
-}
-.whyLine {
-  margin: 8px 0 0;
-  font-size: 14.5px;
-  line-height: 1.4;
-  color: var(--ink-2);
-}
-.whyLine b {
-  color: var(--ink);
-  font-weight: 600;
-}
-/* 'What set today: Korean saju ●●●●●●●●●○ planets' — 사주는 찬 점, 행성은 빈 점(몫 문장과 같은 수). */
-.whatSet {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 3px 7px;
-  margin: 6px 0 0;
-  font-size: 12.5px;
-  line-height: 1.3;
-  color: var(--ink-3);
-}
-.wsLab {
-  font-weight: 600;
-  color: var(--ink-2);
-}
-/* 'Korean saju 9 ●●●●●●●●●○ 1 planets' — 한 덩어리(줄이 바뀌면 이름표 다음에서만). */
-.wsBar {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  white-space: nowrap;
-}
-.wsN {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink-2);
-}
-.dots {
-  display: inline-flex;
-  gap: 3px;
-}
-.dots i {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--saju-block);
-}
-.dots i.dotAstro {
-  background: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--astro-block);
-}
-/* 'See every reason' — 근거 카드를 감싼 접힘(처음엔 닫힘). */
-.every {
-  margin: 10px 0 0;
-  border: 1px solid var(--line-2);
-  border-radius: 16px;
-  background: var(--surface-2);
-}
-.every > summary {
-  list-style: none;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 44px;
-  padding: 0 12px;
-  border-radius: 16px;
-  font-weight: 600;
-  font-size: 14.5px;
-}
-.every > summary::-webkit-details-marker {
-  display: none;
-}
-.every > summary .ic {
-  transition: transform 0.2s;
-  color: var(--ink-3);
-  font-size: 18px;
-}
-.every[open] > summary .ic {
-  transform: rotate(90deg);
-}
-.every > summary:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
-}
-.every .evCard {
-  margin: 0;
-  border: 0;
-  border-top: 1px solid var(--line-2);
-  border-radius: 0 0 16px 16px;
-  background: transparent;
-}
-.rb small {
-  display: block;
-  margin-top: 2px;
-  font-size: 12.5px;
-  color: var(--ink-3);
-  line-height: 1.4;
-}
-.addtime {
-  color: var(--ink);
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  text-decoration-color: var(--line);
-  white-space: nowrap;
-}
-
-/* ---------- 'Why this day?' 접힘 ---------- */
-.whyb h5 {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 10px 0 0;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
-.you {
-  display: grid;
-  gap: 4px;
-  margin: 2px 0 6px;
-}
-.whyb .you p {
-  margin: 0;
-  font-size: 14px;
-}
-.you b {
-  color: var(--ink);
-  font-weight: 600;
-}
-.whyb .you p.small {
-  font-size: 13px;
-}
-.marks {
-  list-style: none;
-  margin: 2px 0 0;
-  padding: 0;
-}
-.mkRow {
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr) auto;
-  gap: 2px 8px;
-  align-items: start;
-  padding: 8px 0;
-  border-top: 1px solid var(--line-2);
-}
-.mkRow:first-child {
-  border-top: 0;
-}
-.mg {
-  display: inline-grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 99px;
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1;
-  margin-top: 1px;
-}
-.tLift .mg {
-  background: var(--sun-soft);
-  color: var(--sun-ink);
-}
-.tPull .mg {
-  background: var(--cloud-soft);
-  color: var(--cloud-ink);
-}
-.tMix .mg {
-  background: var(--line-2);
-  color: var(--ink-2);
-}
-.mt {
-  font-size: 14px;
-  line-height: 1.38;
-  color: var(--ink);
-}
-.mways {
-  grid-column: 2 / -1;
-  font-size: 12.5px;
-  color: var(--ink-3);
-  line-height: 1.4;
-}
-.dbar {
-  grid-column: 2 / -1;
-  display: grid;
-  grid-template-columns: 1fr 1px 1fr;
-  align-items: center;
-  height: 8px;
-  margin-top: 3px;
-}
-.dbarL,
-.dbarR {
-  height: 6px;
-  display: flex;
-}
-.dbarL {
-  justify-content: flex-end;
-}
-.dbarL i {
-  background: var(--pull-bar);
-  border-radius: 3px 0 0 3px;
-  height: 100%;
-}
-.dbarR i {
-  background: var(--lift-bar);
-  border-radius: 0 3px 3px 0;
-  height: 100%;
-}
-.dbarMid {
-  width: 1px;
-  height: 10px;
-  background: var(--plain);
-}
-.scale {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  font-size: 11px;
-  color: var(--ink-3);
-  margin: 6px 0 0 26px;
-}
-.scale span:last-child {
-  text-align: right;
-}
-.also {
-  list-style: none;
-  margin: 4px 0 0;
-  padding: 0;
-}
-.also li {
-  padding: 6px 0;
-  border-top: 1px solid var(--line-2);
-  font-size: 13.5px;
-  color: var(--ink-2);
-  line-height: 1.38;
-}
-.also li:first-child {
-  border-top: 0;
-}
-.foldLink {
-  font-weight: 600;
-  color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  text-decoration-color: var(--line);
-}
-.readers dd {
-  white-space: pre-line;
-}
-.readers .hl {
-  background: var(--hl);
-  border-radius: 4px;
-}
-.readers dt[tabindex]:focus {
-  outline: none;
-}
-.readers dt[tabindex]:focus-visible {
-  outline: 2px solid var(--sun);
-}
-
 /* ---------- /calendar/how ---------- */
 .how {
   max-width: 680px;
@@ -2147,32 +1258,289 @@ span.factStatic {
   color: var(--ink);
 }
 
-@media (max-width: 359px) {
-  .basis {
-    margin-left: 0;
+/* ---------- narrow phones: the key line stays one row (owner T6) ----------
+   단계마다 열쇠 줄이 달 카드 안(좌우 16px 여백)에 들어가는 가장 좁은 폭에서 끊는다 —
+   글자가 큰 채로 남으면 카드가 열쇠 줄 폭만큼 늘어나 여백 밖으로 삐져나온다(375 · 390). */
+@media (max-width: 400px) {
+  .keyLine {
+    font-size: 12px;
+    gap: 6px;
   }
 }
+@media (max-width: 384px) {
+  .keyLine {
+    font-size: 11.5px;
+    gap: 5px;
+    margin-left: 5px;
+  }
+  .ki {
+    gap: 3px;
+  }
+  .keyLine .sw {
+    width: 15px;
+    height: 15px;
+  }
+  .keyLine .sw .ic {
+    width: 10px;
+    height: 10px;
+  }
+}
+@media (max-width: 359px) {
+  .keyLine {
+    font-size: 10.5px;
+    gap: 4px;
+  }
+}
+/* 336px 보다 좁으면 한 줄이 카드에 들어가지 않는다 — 넘치게 두지 않고 두 줄로 접는다. */
+@media (max-width: 335px) {
+  .keyLine {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+}
+@media (max-width: 359px) {
+  .who {
+    flex-basis: 100%;
+    text-align: left;
+    margin-top: 6px;
+  }
+  .who b {
+    display: inline;
+  }
+  .who b::after {
+    content: ' · ';
+    font-weight: 400;
+    color: var(--ink-3);
+  }
+}
+
+/* ---------- laptop (960px+): panel left, month right ---------- */
+@media (min-width: 960px) {
+  .page {
+    padding: 24px 40px 44px;
+  }
+  .top {
+    padding-bottom: 18px;
+  }
+  .logo {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+  }
+  .logo .ic {
+    width: 20px;
+    height: 20px;
+  }
+  .bname {
+    font-size: 19px;
+  }
+  .lede {
+    font-size: 17px;
+    margin-top: 10px;
+  }
+  .who {
+    font-size: 14px;
+  }
+  .main {
+    grid-template-columns: 420px minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
+  .todayCard {
+    display: none;
+  }
+  .panel {
+    display: block;
+    position: sticky;
+    top: 24px;
+    max-height: calc(100vh - 48px);
+    overflow-y: auto;
+    padding: 20px 22px 18px;
+    /* 아래에 더 있다는 그림자(스크롤 그림자) — 끝까지 내리면 사라진다. */
+    background:
+      linear-gradient(transparent, var(--surface) 70%) bottom / 100% 44px no-repeat local,
+      radial-gradient(farthest-side at 50% 100%, rgba(0, 0, 0, 0.16), transparent) bottom / 100%
+        14px no-repeat scroll,
+      var(--surface);
+  }
+  .panel .chip {
+    width: 50px;
+    height: 56px;
+    border-radius: 12px;
+  }
+  .panel .cb {
+    font-size: 9.5px;
+    padding-top: 3px;
+  }
+  .panel .cn {
+    font-size: 24px;
+    margin-top: 6px;
+  }
+  .panel .verdict {
+    font-size: 28px;
+  }
+  .panel .vicon {
+    width: 24px;
+    height: 24px;
+  }
+  .panel .grade {
+    font-size: 14.5px;
+  }
+  .panel .say {
+    font-size: 20px;
+  }
+  .panel .why {
+    font-size: 15.5px;
+  }
+  .panel .dolist {
+    font-size: 15.5px;
+  }
+  .panel .ng {
+    border-top: 0;
+    padding: 4px 0;
+    width: auto;
+    display: inline-flex;
+    font-size: 15px;
+  }
+  .panel .ng > .chev {
+    margin-left: 2px;
+  }
+  .monthCard {
+    padding: 18px 18px 14px;
+  }
+  .mhead {
+    padding: 0 0 2px 6px;
+  }
+  .mtitle {
+    font-size: 28px;
+  }
+  .iconbtn {
+    width: 36px;
+    height: 36px;
+  }
+  .todaybtn {
+    height: 36px;
+  }
+  .keyLine {
+    margin: 10px 6px 12px;
+    font-size: 14px;
+    gap: 18px;
+  }
+  .ki {
+    gap: 6px;
+  }
+  .sw {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+  }
+  .sw .ic {
+    width: 14px;
+    height: 14px;
+  }
+  .grid {
+    gap: 5px;
+  }
+  .wd {
+    font-size: 12px;
+    padding-bottom: 6px;
+  }
+  .cell {
+    height: 78px;
+    border-radius: 12px;
+    padding-top: 8px;
+  }
+  .num {
+    width: 32px;
+    height: 32px;
+    font-size: 17px;
+  }
+  .ci {
+    width: 20px;
+    height: 20px;
+    margin-top: 4px;
+  }
+  .cell:hover:not(.isSel) {
+    filter: brightness(0.98);
+  }
+  .mnote {
+    font-size: 14px;
+    margin-top: 10px;
+  }
+  .foot {
+    margin-top: 22px;
+    font-size: 13.5px;
+    max-width: 900px;
+  }
+  .sheet,
+  .scrim {
+    display: none;
+  }
+}
+/* 휴대폰: 고른 적 없는 기본 선택(오늘)은 테두리를 그리지 않는다 — 넓은 화면은 패널 짝이라 보인다. */
+@media (max-width: 959px) {
+  .cell.selQuiet {
+    box-shadow: none;
+  }
+  .cell.mBest.selQuiet:not(.isPast) {
+    box-shadow: inset 0 0 0 1px var(--best-line);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet,
+  .scrim,
+  .toast,
+  .more > summary .ic,
+  .howFold > summary .ic,
+  .tuMore > summary .ic,
+  .readers > summary .ic {
+    transition: none;
+  }
+}
+/* 강제 색(고대비) 모드: 칠은 사라져도 표시 모양(해 · 별 · 구름)과 읽기 이름이 뜻을 싣는다. */
 @media (forced-colors: active) {
-  .track i,
-  .dbar i,
-  .dots i {
-    forced-color-adjust: none;
+  .cell.mBest,
+  .sw.mBest {
+    box-shadow: none;
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
   }
 }
 
 /* ---------- 전역 모바일 규칙 되돌리기 ----------
-   globals.css 의 (max-width: 768px) 규칙 두 개가 이 화면을 덮었다(review H1 · H2):
-   · [role='dialog'] { position: fixed; inset: 0 } — 바텀 시트가 화면 위에 붙어 아래 68px 이 비었다.
+   globals.css 의 (max-width: 768px) 규칙 두 개가 이 화면을 덮는다:
+   · [role='dialog'] { position: fixed; inset: 0 } — 바텀 시트가 화면 위에 붙어 위가 비었다.
    · button:not(.btn-primary)… { min-width: 44px; min-height: 44px; padding: 10px 16px } (특이도 0,3,1)
-     — 격자 칸 · 띠 칸 · 링크 버튼이 부풀고 공휴일 이름이 'Ch' 로 잘렸다.
-   같은 폭 조건에서 같은 속성만, 더 높은 특이도(.root ×3)로 이 모듈의 값으로 되돌린다. 누르는 높이는
-   각 클래스의 min-height 가 지킨다(칸 62px · 띠 88px · 버튼 44–52px). */
+     — 격자 칸 · 오늘 카드 버튼 · 작은 버튼이 부푼다.
+   같은 폭 조건에서 같은 속성만, 더 높은 특이도(.root ×3)로 이 모듈의 값으로 되돌린다. */
 @media (max-width: 768px) {
   .root.root.root .sheet {
     top: auto;
     inset: auto 0 0 0;
   }
-  .root.root.root .navbtn,
+  .root.root.root .popc {
+    position: static;
+    inset: auto;
+  }
+  .root.root.root .tbtn {
+    padding: 11px 14px 9px;
+    min-width: 0;
+    min-height: 0;
+  }
+  .root.root.root .ng {
+    padding: 8px 14px 9px;
+    min-width: 0;
+    min-height: 0;
+  }
+  .root.root.root .pfoot .ng {
+    padding: 4px 0;
+  }
+  .root.root.root .cell {
+    padding: 3px 0 0;
+    min-width: 0;
+    min-height: 0;
+  }
   .root.root.root .iconbtn {
     padding: 0;
     min-width: 0;
@@ -2183,103 +1551,19 @@ span.factStatic {
     min-width: 0;
     min-height: 0;
   }
-  .root.root.root .cell {
-    padding: 4px 0 0;
+  .root.root.root .pill {
+    padding: 7px 12px;
     min-width: 0;
-    min-height: 62px;
-  }
-  .root.root.root .sday {
-    padding: 6px 0;
-    min-width: 0;
-    min-height: 88px;
-  }
-  .root.root.root .linkbtn {
-    padding: 10px 0 10px 8px;
-    min-width: 0;
-    min-height: 44px;
-  }
-  .root.root.root .todayNext {
-    padding: 2px 0 0;
-    min-width: 0;
-    min-height: 44px;
-  }
-  .root.root.root .mlineBtn {
-    padding: 6px 2px;
-    min-width: 0;
-    min-height: 0;
-  }
-  .root.root.root .fact {
-    padding: 0;
-    min-width: 0;
-    min-height: 24px;
-  }
-  .root.root.root .brow {
-    padding: 10px 0;
-    min-width: 0;
-    min-height: 52px;
-  }
-  .root.root.root .chip {
-    padding: 0 14px;
-    min-width: 0;
-    min-height: 44px;
+    min-height: 36px;
   }
   .root.root.root .btn {
     padding: 0 18px;
-    min-width: 0;
+    min-width: 104px;
     min-height: 48px;
-  }
-  .root.root.root .popc {
-    position: static;
-    inset: auto;
-  }
-  .root.root.root .basisBtn {
-    padding: 0;
-    min-width: 0;
-    min-height: 32px;
   }
   .root.root.root .footBtn {
     padding: 12px 0;
     min-width: 0;
     min-height: 0;
-  }
-  .root.root.root .actions .btn {
-    padding: 0 10px;
-  }
-  .root.root.root .addmenu .btn {
-    min-height: 44px;
-  }
-  .root.root.root .factLink {
-    padding: 10px 0;
-    min-width: 0;
-    min-height: 24px;
-  }
-}
-
-/* 폰(699px 이하) — 오늘 카드에 'Why:' 문장과 10점 막대가 들어간 뒤에도 6줄 달(공휴일 줄 포함)의 마지막
-   칸이 390x844 첫 화면에 든다(e2e calendar-plain-words). 웹 글꼴이 늦거나 막혀 대체 글꼴로 그려져도
-   머리줄('Best day left: … · Chicago time')이 한 줄에 남게 한 단계 줄이고, 날짜 원은 26px, 칸은 56px
-   (누르는 높이 44px 이상은 그대로)로 둔다. 위 768px 되돌리기 블록과 같은 특이도라 뒤에 둔다. */
-@media (max-width: 699px) {
-  .mline {
-    font-size: 13.5px;
-  }
-  .keyline {
-    font-size: 12.5px;
-    gap: 2px 6px;
-  }
-  .num {
-    width: 26px;
-    height: 26px;
-  }
-  .root.root.root .cell {
-    min-height: 56px;
-  }
-  /* 6줄 달: 칸 위 여백 2px · 사이 0 으로 18px 을 되찾는다 — 머리줄이 긴 시간대 이름('… · Los Angeles
-     time')이나 'No good days left …' 로 두 줄이 되어도 마지막 줄이 첫 화면에 든다(칸 높이 54px —
-     누르는 높이 44px 이상). */
-  .root.root.root .grid[data-rows='6'] .cell {
-    padding-top: 2px;
-    gap: 0;
-    min-height: 52px;
   }
 }

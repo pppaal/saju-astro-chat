@@ -83,11 +83,15 @@ function evidence(d: number, k: DayKind): PlainEvidence {
     because: sky
       ? {
           text: "In saju, the day's Earth feeding your core Metal is a big lift; the Moon in harmony with your Venus adds a small lift.",
+          // 압축 달력이 보이는 한 문장(엔진 becauseShortWords 꼴) — text 는 .ics · 상담 넘김용 그대로.
+          short:
+            "In saju, the day's Earth feeding your core Metal is a big lift; in astrology, the Moon in harmony with your Venus adds a small lift.",
           saju: 0,
           astro: true,
         }
       : {
           text: "In saju, the day's Earth feeding your core Metal is a big lift; the planets add too little to count.",
+          short: "In saju, the day's Earth feeding your core Metal is a big lift.",
           saju: 0,
           astro: false,
         },
@@ -110,7 +114,9 @@ function day(ym: string, d: number, k: DayKind, monthName: string): PlainDay {
     iso,
     k,
     score: k === 'best' ? 90 : k === 'good' ? 70 + (d % 7) : k === 'easy' ? 20 : 50,
+    // 엔진 줄(.ics · 공유 · 상담 넘김) 그대로 — 화면은 lineParts.rest 만 그린다('both bring up' 틀은 보이지 않는다).
     line: `Your saju and astrology both bring up work today: tasks tend to move (day ${d}).`,
+    lineParts: { area: 'work', rest: `Tasks tend to move (day ${d}).` },
     ev: evidence(d, k),
     good: [
       {
@@ -125,7 +131,14 @@ function day(ym: string, d: number, k: DayKind, monthName: string): PlainDay {
     tip: 'A good stretch for taking in and learning.',
     hours: d % 3 === 0 ? '7:30 am – 11:30 am' : null,
     why: {
-      grade: [`Graded on a curve: one of your better days in ${monthName}.`],
+      // 엔진 등급 문장 꼴(종류마다) — 화면 등급 줄은 표시가 있는 날만 이 첫 문장을 쓴다.
+      grade: [
+        k === 'good' || k === 'best'
+          ? `Graded on a curve: one of your better days in ${monthName}.`
+          : k === 'easy'
+            ? `Graded on a curve: one of your slower days in ${monthName}. Lighter plans fit best.`
+            : `Graded on a curve: an in-between day for you in ${monthName}.`,
+      ],
       theme: ["Most of the Good for and Try not to ideas come from today's saju theme."],
       background: [
         { label: 'This year', text: 'Responsibility and reputation. It asks a bit more of you.' },
@@ -275,9 +288,13 @@ export function makeModel(over: Partial<PlainCalendarModel> = {}): PlainCalendar
     balanceStable: true,
     sample: false,
     who: 'Feb 9, 1995 · 6:40 AM · Seoul',
+    // 1995-02-09 는 설(1월 31일) 뒤 — 돼지띠. 화면 풀이가 'your zodiac animal (Pig)' 를 쓴다.
+    lunarYearAnimal: 'Pig',
     months: [makeMonth('2026-12')],
     minYm: '2025-12',
     maxYm: '2027-12',
+    // 예시 달은 서버처럼 'Sample · …' 를 앞에 단다(sampleWhoLine).
+    ...(over.sample ? { who: 'Sample · Feb 9, 1995 · 6:40 AM' } : {}),
     ...over,
   }
 }

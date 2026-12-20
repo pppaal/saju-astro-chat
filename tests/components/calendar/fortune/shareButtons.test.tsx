@@ -9,12 +9,15 @@
  *  - 링크는 만들었는데 공유 · 복사가 막히면(iOS Safari: 기다린 뒤라 사용자 동작이 끝남 → NotAllowedError)
  *    'Couldn't make a link' 대신 링크와 'Copy link' 버튼을 보여 준다 — 새로 누르면 복사(리뷰 F5).
  *  - 예시 달(sample)에는 공유 버튼이 없다(남의 달을 내 것처럼 공유하지 않게).
+ *  - 자리(압축 달력 K1r2r3): 'Share my month' 는 달 카드 바로 아래 달 줄(.monthActions), 'Share this day' 는
+ *    하루 읽기에서 Good for · Try not to 다음, 'More about this day' 접힘 앞.
  */
 import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, fireEvent, act, waitFor, cleanup } from '@testing-library/react'
 import { useSession } from 'next-auth/react'
 import FortuneCalendar from '@/components/calendar/fortune/FortuneCalendar'
+import styles from '@/components/calendar/fortune/FortuneCalendar.module.css'
 import { makeModel } from './fixture'
 
 const trackFunnel = vi.fn()
@@ -38,7 +41,7 @@ function setDesktop(desktop: boolean) {
     configurable: true,
     writable: true,
     value: vi.fn((q: string) => ({
-      matches: desktop && q.includes('min-width: 1000px'),
+      matches: desktop && q.includes('min-width: 960px'),
       media: q,
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
@@ -99,6 +102,25 @@ const btn = (kind: 'month' | 'day') =>
   document.querySelector<HTMLButtonElement>(`[data-share="${kind}"]`)!
 
 const BIRTH = [/1992|08:30|30\.27|97\.74|Austin|Sam\b/, /date=|lat=|lng=|place=|name=/]
+
+describe('placement (compact calendar)', () => {
+  it('puts Share my month in the month action row and Share this day before the fold', () => {
+    render(<FortuneCalendar model={makeModel()} />)
+    const row = btn('month').closest(`.${styles.monthActions}`)
+    expect(row).not.toBeNull()
+    expect(document.querySelector('section[aria-labelledby="fc-mtitle"]')!.nextElementSibling).toBe(
+      row
+    )
+    // 달 줄의 이웃: 남은 좋은 날 넣기.
+    expect(row!.querySelector('[data-add="month"]')).not.toBeNull()
+    const day = btn('day')
+    expect(day.closest('details')).toBeNull()
+    const fold = day.parentElement!.querySelector(`details.${styles.more}`)!
+    expect(day.compareDocumentPosition(fold) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const list = day.parentElement!.querySelector(`dl.${styles.dolist}`)!
+    expect(list.compareDocumentPosition(day) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})
 
 describe('Share my month', () => {
   it('posts the marks and short lines to /api/calendar/share and hands the /r link to the share sheet', async () => {

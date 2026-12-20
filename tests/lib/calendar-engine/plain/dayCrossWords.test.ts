@@ -290,6 +290,58 @@ describe('renderDayCross', () => {
     expect(quiet.caption).toBe('')
   })
 
+  it('splits every framed line into area + rest (lineParts), and the rest is the line without its frame', () => {
+    const FRAME_EN =
+      /^(?:Your saju and astrology both bring up|Your saju brings up|Astrology brings up) (.+?) today: (.+)$/
+    const FRAME_KO = /^오늘(?:은 사주와 점성 모두| 사주는| 점성은) (.+?) 이야기를 꺼내요\. (.+)$/
+    const seen = { en: new Set<string>(), ko: new Set<string>() }
+    for (const { x, locale, r } of renders) {
+      if (x.case === 'quiet') {
+        expect(r.lineParts, r.line).toBeUndefined()
+        continue
+      }
+      const m = (locale === 'ko' ? FRAME_KO : FRAME_EN).exec(r.line)
+      expect(m, r.line).not.toBeNull()
+      expect(r.lineParts?.area).toBe(m![1])
+      // EN 은 첫 글자만 대문자로(문장 첫머리가 된다), KO 는 줄의 끝 글 그대로.
+      const rest = m![2]
+      expect(r.lineParts?.rest).toBe(locale === 'ko' ? rest : rest[0].toUpperCase() + rest.slice(1))
+      seen[locale].add(r.line.split(r.lineParts!.area)[0])
+    }
+    // 세 틀 모두 — both · saju · astrology — ko/en.
+    expect(seen.en.size).toBe(3)
+    expect(seen.ko.size).toBe(3)
+  })
+
+  it('lineParts for the spec days: both, split and quiet', () => {
+    const r = renderDayCross(
+      {
+        case: 'both',
+        area: 'work',
+        texture: 'mix',
+        want: 'lean+',
+        saju: touch('지지충', 'month', '申', '寅'),
+        sky: sky({ area: 'work', sign: 1 }, { target: 'MC', aspect: 'sextile', time: '10:38' }),
+      },
+      'en',
+      { timeZone: 'Asia/Seoul' }
+    )
+    expect(r.lineParts).toEqual({ area: 'work', rest: 'Tasks can start and stall.' })
+    const ko = renderDayCross(
+      { case: 'sajuOnly', area: 'home', texture: '+', want: '+', saju: theme('정인', 3) },
+      'ko',
+      { timeZone: 'Asia/Seoul' }
+    )
+    expect(ko.line.endsWith(ko.lineParts!.rest)).toBe(true)
+    expect(ko.lineParts!.area).toBe('집과 가족')
+    const quiet = renderDayCross(
+      { case: 'quiet', area: null, texture: '0', want: '+', theme: theme('편인', 0) },
+      'en',
+      { timeZone: 'UTC' }
+    )
+    expect(quiet.lineParts).toBeUndefined()
+  })
+
   it('a push-pull saju fact against the lead sign reads as pulled two ways', () => {
     const c: DayCross = {
       case: 'sajuOnly',

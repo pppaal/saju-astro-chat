@@ -1,28 +1,66 @@
 'use client'
 
 /**
- * 오늘 카드(모바일 · 태블릿, 달 격자 위) — 오늘 등급 · 한 줄 · 'Why:' 한 문장 · 'What set today'
- * 10점 막대 · 다음 좋은 날. 첫 화면(390x844)에
- * 오늘 카드와 6줄 달 격자가 함께 들어가도록 짧게 둔다(audit F6): Good for · Try not to 와
- * 'Compared with your other days' 줄은 'Read today in full' 시트에(이 달 비교 문장은 달 카드 범례
- * 아래에도 있다), 7일 띠는 격자 아래 WeekAhead 로 옮겼다.
+ * 오늘 카드(휴대폰 · 태블릿, 달 격자 위 — 넓은 화면은 옆 패널이 오늘을 연다).
+ *
+ * 압축 달력(K1r2r3): 윗부분 전체가 버튼 하나(owner T4 — 화살표도 하나) — 날짜 칩(그려지는 표시의
+ * 칠) · 이름(drawnTitle) + 표시 · 들쭉날쭉한 날이면 'The day can swing.' · 한 줄(lineParts.rest,
+ * 없으면 line) · 'Why:' 한 문장(because.short, 화면 풀이 gloss). 누르면 오늘 시트(day_open).
+ * 버튼 안이라 제목은 글자(span) — 페이지 제목은 달 제목(#fc-mtitle, h1)이 맡는다.
+ * 마지막 줄은 따로 된 형제 버튼 'Next good day: Sun, Dec 20' — 오늘이 좋은 날 · 최고의 날이 아닐 때만.
+ * 판정은 하지 않는다 — 표시는 엔진 종류(k)에서만.
  */
 import type { AppLocale } from '@/i18n/localeSwitch'
 import type { PlainDay, PlainMonth } from '@/lib/calendar-engine/plain/plainTypes'
-import { relDay, say, shortDate, ui } from '@/lib/calendar-engine/plain/plainWords'
-import { Icon } from './icons'
-import { DayHero } from './DayRead'
-import { WhatSet, WhyLine } from './EvidenceCard'
-import { DayStrip } from './DayStrip'
-import { cx, isGood, kindClass, nextDays, nextGoodIso, type DayIndex } from './calendarView'
+import { gloss, say, shortDate, ui } from '@/lib/calendar-engine/plain/plainWords'
+import { Icon, MarkIcon } from './icons'
+import { DateChip, WhyLine } from './DayRead'
+import {
+  cx,
+  drawnState,
+  drawnTitle,
+  iconClass,
+  isGood,
+  nextGoodIso,
+  type DayIndex,
+} from './calendarView'
 import styles from './FortuneCalendar.module.css'
+
+/** 'Next good day: Sun, Dec 20 >' — 오늘 카드와 넓은 화면 패널이 같이 쓴다. */
+export function NextGoodButton({
+  iso,
+  locale: L,
+  onOpen,
+  className,
+  chevron = true,
+}: {
+  iso: string
+  locale: AppLocale
+  onOpen: (iso: string, trigger?: HTMLElement | null) => void
+  className?: string
+  /** 오늘 카드 안에서는 false — 카드의 꺾쇠는 위 버튼 하나뿐이다 (owner T4). */
+  chevron?: boolean
+}) {
+  return (
+    <button
+      type="button"
+      className={cx(styles.ng, className)}
+      data-next-good={iso}
+      onClick={(e) => onOpen(iso, e.currentTarget)}
+    >
+      <Icon id="good" className={cx(styles.ic, iconClass('good'))} />
+      {say.nextGoodLead(L)} <b>{shortDate(iso, L)}</b>
+      {chevron && <Icon id="right" className={cx(styles.ic, styles.chev)} />}
+    </button>
+  )
+}
 
 export function TodayCard({
   day,
-  month,
   locale: L,
   todayIso,
   idx,
+  lunarYearAnimal,
   onOpen,
 }: {
   day: PlainDay
@@ -30,67 +68,38 @@ export function TodayCard({
   locale: AppLocale
   todayIso: string
   idx: DayIndex
+  lunarYearAnimal?: string
   onOpen: (iso: string, trigger?: HTMLElement | null) => void
 }) {
+  const mark = drawnState(day.k)
+  const title = drawnTitle(day.k, L)
   const ng = isGood(day) ? null : nextGoodIso(idx, todayIso, todayIso)
+  const g = (s: string) => gloss(s, L, { lunarYearAnimal })
+  const say1 = day.lineParts?.rest ?? day.line
+  const why = day.ev ? (day.ev.because.short ?? day.ev.because.text) : null
   return (
-    <section
-      className={cx(styles.card, styles.today, kindClass(day.k))}
-      aria-label={ui('today', L)}
-    >
-      <div className={styles.todayH}>
-        <p className={styles.eyebrow}>{say.todayEyebrow(todayIso, L)}</p>
-        <button
-          type="button"
-          className={styles.linkbtn}
-          onClick={(e) => onOpen(todayIso, e.currentTarget)}
-        >
-          {ui('readToday', L)} <Icon id="right" className={styles.ic} />
-        </button>
-      </div>
-      <DayHero day={day} month={month} locale={L} as="h2" sub={false} />
-      <p className={styles.line}>{day.line}</p>
-      {day.ev && <WhyLine ev={day.ev} locale={L} />}
-      {day.ev && <WhatSet sajuParts={day.ev.share.sajuParts} isToday locale={L} />}
-      {ng && (
-        <button
-          type="button"
-          className={styles.todayNext}
-          onClick={(e) => onOpen(ng, e.currentTarget)}
-        >
-          <span className={styles.todayNextLab}>{ui('nextGoodDay', L)}</span>
-          <span className={styles.todayNextVal}>
-            <Icon id="good" className={styles.ic} />
-            {shortDate(ng, L)} <small>· {relDay(todayIso, ng, L)}</small>
+    <section className={cx(styles.card, styles.todayCard)} aria-label={ui('today', L)}>
+      <button
+        type="button"
+        className={styles.tbtn}
+        aria-label={say.todayAria(day.iso, title, L)}
+        onClick={(e) => onOpen(day.iso, e.currentTarget)}
+      >
+        <span className={styles.thead}>
+          <DateChip day={day} isToday locale={L} />
+          <span className={styles.vline}>
+            <span className={styles.verdict}>{title}</span>
+            <MarkIcon mark={mark} className={cx(styles.ic, styles.vicon, iconClass(mark))} />
           </span>
-          <Icon id="right" className={styles.ic} />
-        </button>
-      )}
-    </section>
-  )
-}
-
-/** 앞으로 7일 띠(모바일 · 태블릿) — 달 격자 아래. 받아 둔 날만. */
-export function WeekAhead({
-  locale: L,
-  todayIso,
-  idx,
-  onOpen,
-}: {
-  locale: AppLocale
-  todayIso: string
-  idx: DayIndex
-  onOpen: (iso: string, trigger?: HTMLElement | null) => void
-}) {
-  const strip = nextDays(idx, todayIso)
-  if (!strip.length) return null
-  return (
-    <section className={cx(styles.card, styles.week)} aria-labelledby="fc-week">
-      <div className={styles.stripH}>
-        <h2 id="fc-week">{ui('next7', L)}</h2>
-        <span>{ui('tapADay', L)}</span>
-      </div>
-      <DayStrip days={strip} locale={L} onOpen={onOpen} />
+          <Icon id="right" className={cx(styles.ic, styles.chev)} />
+        </span>
+        {day.k === 'mixed' && <span className={styles.tnote}>{ui('canSwing', L)}</span>}
+        <span className={styles.say} data-engine-text="">
+          {g(say1)}
+        </span>
+        {why && <WhyLine text={g(why)} locale={L} as="span" />}
+      </button>
+      {ng && <NextGoodButton iso={ng} locale={L} onOpen={onOpen} chevron={false} />}
     </section>
   )
 }

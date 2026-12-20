@@ -37,6 +37,7 @@ import { logger } from '@/lib/logger'
 import { addMonths } from '@/lib/calendar-engine/plain/plainWords'
 import { zoneCity } from '@/lib/calendar-engine/plain/dayCrossWords'
 import { plainLocale } from '@/lib/calendar-engine/plain/plainCalendar'
+import { lunarYearAnimal } from '@/lib/calendar-engine/plain/lunarYearAnimal'
 import { detectServerLocale } from '@/i18n/server'
 import { getNowInTimezone, formatDateString } from '@/lib/datetime/timezone'
 import { resolveDayZone, zoneAliases, type DayZoneInput } from '@/lib/datetime/dayBasis'
@@ -70,8 +71,11 @@ export const PLAIN_MONTH_RANGE = 12
  *     (간지는 'Yin Wood Ox', 한자 · 한글 · 로마자 · 엔진 이름 · 점수 없이). 판정 필드는 그대로.
  * p4: 하루 한 문장 'Why:'(ev.because — 카드가 고른 사주 줄 · 점성 줄을 말 표로), 달력 메모에도
  *     그 줄. 판정 필드는 그대로.
+ * p5: 압축 달력 — 하루 줄의 틀 없는 글(PlainDay.lineParts)과 짧은 'Why:'(ev.because.short).
+ *     둘 다 선택 필드라 옛 행도 그려지지만(화면이 line · because.text 로 되돌아간다) 새 글을 바로
+ *     보이게 올린다. 판정 필드 · line · because.text 는 그대로.
  */
-export const PLAIN_MONTH_ROW_VERSION = 'p4'
+export const PLAIN_MONTH_ROW_VERSION = 'p5'
 
 /**
  * 배포 태그 — 이 배포의 커밋(Vercel 시스템 변수 VERCEL_GIT_COMMIT_SHA, 빌드 · 실행 모두 노출).
@@ -363,8 +367,11 @@ export function plainCalendarModel(args: {
   sample: boolean
   who: string
   months: PlainMonth[]
+  /** 양력 생일 — 설 기준 띠(화면 풀이의 띠 이름 가드)만 여기서 읽는다. */
+  birthDate?: string
 }): PlainCalendarModel {
   const todayYm = args.todayIso.slice(0, 7)
+  const lunarAnimal = args.birthDate ? lunarYearAnimal(args.birthDate) : null
   return {
     locale: args.locale,
     todayIso: args.todayIso,
@@ -378,6 +385,7 @@ export function plainCalendarModel(args: {
     balanceStable: args.timeUnknown ? args.balanceStable : true,
     sample: args.sample,
     who: args.who,
+    ...(lunarAnimal ? { lunarYearAnimal: lunarAnimal } : {}),
     months: args.months,
     minYm: addMonths(todayYm, -PLAIN_MONTH_RANGE),
     maxYm: addMonths(todayYm, PLAIN_MONTH_RANGE),
@@ -454,6 +462,7 @@ export async function loadPlainCalendar(
     sample: false,
     who: [birthLine, guard.place].filter(Boolean).join(' · '),
     months: [month],
+    birthDate: birth.birthDate,
   })
   // 검사를 통과해 실제로 쓰인 override 만 싣는다 — 깨진 쿼리로 세션 본명을 보는 사람의 다음 달
   // fetch 가 422 로 막히지 않게(페이지는 깨진 override 를 무시하고 세션으로 간다).

@@ -1,12 +1,22 @@
 /**
  * 쉬운 달력 화면 도우미 — 서버가 렌더한 PlainMonth 들을 날짜로 찾고, 오늘에 따라 달라지는
- * 말(시제 · '다음 좋은 날')만 붙인다. 순수 함수(오늘은 서버가 정한 todayIso 를 받는다).
+ * 말(시제 · '다음 좋은 날')과 그려지는 표시(drawnState)만 붙인다. 순수 함수(오늘은 서버가 정한
+ * todayIso 를 받는다). 판정은 하나도 하지 않는다 — 표시는 PlainDay.k 와 PlainMonth.best 에서만.
  */
 import type { AppLocale } from '@/i18n/localeSwitch'
 import type { DayKind, PlainDay, PlainMonth } from '@/lib/calendar-engine/plain/plainTypes'
 import { undateText } from '@/lib/calendar-engine/derivers/datedText'
-import { addDays } from '@/lib/calendar-engine/plain/plainWords'
+import {
+  addDays,
+  drawnState,
+  drawnTitle,
+  say,
+  ui,
+  type DrawnMark,
+} from '@/lib/calendar-engine/plain/plainWords'
 import styles from './FortuneCalendar.module.css'
+
+export { drawnState, drawnTitle, type DrawnMark }
 
 export const isGood = (d: PlainDay | undefined): boolean =>
   !!d && (d.k === 'good' || d.k === 'best')
@@ -34,41 +44,12 @@ export function nextGoodIso(idx: DayIndex, afterIso: string, todayIso: string): 
 }
 
 /**
- * 이 달이 오늘 기준 지난 달 · 이번 달 · 앞 달 중 어디인지(달 머리줄 문구를 고른다).
+ * 이 달이 오늘 기준 지난 달 · 이번 달 · 앞 달 중 어디인지.
  * 'YYYY-MM' 문자열 비교 — todayIso 는 서버가 정한 보는 사람 기준 날짜.
  */
 export function monthPhase(ym: string, todayIso: string): 'past' | 'now' | 'future' {
   const todayYm = todayIso.slice(0, 7)
   return ym < todayYm ? 'past' : ym > todayYm ? 'future' : 'now'
-}
-
-/**
- * 이번 달 머리줄의 '남은 최고의 날' — 지난 날은 절대 부르지 않는다(audit F6). 엔진의 최고의 날이
- * 아직 안 지났으면 그날, 지났으면 남은 좋은 날 중 점수가 가장 높은 날(같으면 이른 날 — BestDays 와
- * 같은 순서). 남은 좋은 날이 없으면 null. 판정 · 점수는 그대로 쓰고 고르기만 한다.
- */
-export function bestDayLeft(m: PlainMonth, todayIso: string): string | null {
-  if (m.best) {
-    const iso = `${m.ym}-${String(m.best).padStart(2, '0')}`
-    if (iso >= todayIso) return iso
-  }
-  let top: PlainDay | null = null
-  for (const d of m.days) {
-    if (!isGood(d) || d.iso < todayIso) continue
-    if (!top || d.score > top.score || (d.score === top.score && d.d < top.d)) top = d
-  }
-  return top?.iso ?? null
-}
-
-/** 그날 뒤 7일(받아 둔 날만). */
-export function nextDays(idx: DayIndex, fromIso: string, n = 7): PlainDay[] {
-  const out: PlainDay[] = []
-  for (let i = 1; i <= n; i++) {
-    const d = idx.byIso.get(addDays(fromIso, i))
-    if (!d) break
-    out.push(d)
-  }
-  return out
 }
 
 /** 데이터 절약 모드 · 2G 면 한가할 때 미리 받지 않는다(Network Information API — 없으면 받는다). */
@@ -81,15 +62,71 @@ export function shouldIdlePrefetch(nav: Navigator | undefined): boolean {
   return !/(^|-)2g$/.test(conn.effectiveType ?? '')
 }
 
-const KIND_CLASS: Record<DayKind, string | undefined> = {
-  best: styles.kBest,
-  good: styles.kGood,
-  mixed: styles.kMixed,
-  ordinary: styles.kOrdinary,
-  easy: styles.kEasy,
+const MARK_CLASS: Record<DrawnMark, string | undefined> = {
+  good: styles.mGood,
+  best: styles.mBest,
+  easy: styles.mEasy,
+  none: styles.mNone,
 }
-export const kindClass = (k: DayKind): string => KIND_CLASS[k] ?? ''
+/** 그려지는 표시의 칠 — 칸 · 날짜 칩 · 열쇠 줄이 같은 클래스를 쓴다. */
+export const markClass = (mark: DrawnMark): string => MARK_CLASS[mark] ?? ''
+const ICON_CLASS: Record<DrawnMark, string | undefined> = {
+  good: styles.icGood,
+  best: styles.icBest,
+  easy: styles.icEasy,
+  none: undefined,
+}
+/** 표시 아이콘의 색(해 · 별 · 구름) — 지난 날 칸은 CSS 가 회색으로 덮는다. */
+export const iconClass = (mark: DrawnMark): string => ICON_CLASS[mark] ?? ''
+/** 엔진 종류 → 그려지는 표시의 칠(mixed · ordinary 는 칠 없음). */
+export const kindClass = (k: DayKind): string => markClass(drawnState(k))
 
 export function cx(...xs: Array<string | false | null | undefined>): string {
   return xs.filter(Boolean).join(' ')
+}
+
+/** 그날의 공휴일 이름(칸에는 쓰지 않는다 — 등급 줄 앞 · 읽기 이름에만). soft hyphen 은 뺀다. */
+export function holidayOf(month: PlainMonth, d: number): string | null {
+  const e = month.events.find((x) => x.d === d && x.kind === 'holiday')
+  return e ? e.label.replace(/\u00AD/g, '') : null
+}
+
+/** 엔진 등급 문장의 머리('Graded on a curve: ' · '이달 다른 날과 비교한 등급이에요: ' …). */
+const GRADE_HEAD = /^[^:]{0,60}:\s*/
+
+/**
+ * 등급 줄(G1 · S1) — 표시가 있는 날은 엔진 등급의 첫 문장에서 머리('Graded on a curve:')를 뺀 것
+ * ('One of your better days in December.'), 표시 없는 날은 'Between your good and take-it-easy
+ * days in December.'. mixed 는 엔진 판정의 꼬리를 'The day can swing.' 으로 붙인다(S1). 공휴일이면
+ * 앞에 'Christmas. '. 새 판단이 아니다 — 엔진 문장 · 종류에서만.
+ */
+export function gradeLine(day: PlainDay, month: PlainMonth, locale: AppLocale): string {
+  let base: string
+  if (drawnState(day.k) === 'none') {
+    base = say.gradeBetween(month.name, locale)
+  } else {
+    const raw = (day.why.grade[0] ?? '').replace(GRADE_HEAD, '')
+    const first = raw.split(/(?<=[.!?])\s/)[0] ?? ''
+    base = first ? first.charAt(0).toUpperCase() + first.slice(1) : ''
+  }
+  if (day.k === 'mixed') base = `${base} ${ui('canSwing', locale)}`
+  const hol = holidayOf(month, day.d)
+  return hol ? `${hol}. ${base}` : base
+}
+
+/**
+ * 머리 오른쪽 출생 줄 — 서버가 만든 model.who('Mar 14, 1992 · 8:30 AM · Austin, United States',
+ * 예시는 앞에 'Sample · ')를 날짜 · 시각 · 곳으로 나눈다. 시각은 'H:MM' 이 든 조각(출생시각 미상이면
+ * 없다). 곳은 맨 앞 도시만('Austin').
+ */
+export function whoParts(
+  who: string,
+  sample: boolean
+): { date: string; time: string | null; city: string | null } {
+  const parts = who.split(' · ').filter(Boolean)
+  if (sample) parts.shift()
+  const date = parts.shift() ?? ''
+  const time = parts.find((p) => /\d{1,2}:\d{2}/.test(p)) ?? null
+  const place = parts.find((p) => p !== time) ?? null
+  return { date, time, city: place ? (place.split(', ')[0] ?? place) : null }
 }

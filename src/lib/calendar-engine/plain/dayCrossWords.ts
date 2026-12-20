@@ -29,6 +29,8 @@ type Pair = { ko: string; en: string }
 export interface RenderedDayCross {
   /** 시트 한 문장. */
   line: string
+  /** line 의 영역 · 나머지 글 — 틀이 있는 줄만(조용한 날 줄은 없다). */
+  lineParts?: { area: string; rest: string }
   /** 그 아래 작은 출처 표시(쉬운 이름만). quiet 날은 ''. */
   caption: string
   /** '왜 이런 날?' 패널 문장들. */
@@ -855,35 +857,47 @@ function tendency(cross: DayCross, locale: Locale, leadPushPull?: boolean): stri
   return TENDENCY_BY_AREA[a][cross.texture][locale]
 }
 
-function sheetLine(cross: DayCross, locale: Locale, leadPushPull?: boolean): string {
+/**
+ * 시트 한 줄 + 그 줄의 영역 · 나머지 글(lineParts). 틀('Your saju brings up X today:')이 있는 줄만
+ * parts 가 있다 — 조용한 날 줄은 없다. rest 는 line 의 끝 글 그대로(첫 글자만 대문자).
+ */
+function sheetLine(
+  cross: DayCross,
+  locale: Locale,
+  leadPushPull?: boolean
+): { line: string; parts?: { area: string; rest: string } } {
   if (cross.case === 'quiet' || !cross.area) {
     const theme = THEME_BY_TEN_GOD[cross.theme?.tenGod ?? '']?.[locale] ?? ''
-    return locale === 'ko'
-      ? `오늘은 두 차트 모두 조용한 날이에요. 오늘 사주의 주제: ${theme}.`
-      : `A quiet day in both charts. Today's saju theme: ${theme}.`
+    return {
+      line:
+        locale === 'ko'
+          ? `오늘은 두 차트 모두 조용한 날이에요. 오늘 사주의 주제: ${theme}.`
+          : `A quiet day in both charts. Today's saju theme: ${theme}.`,
+    }
   }
   const area = AREA_WORD[cross.area][locale]
   const t = tendency(cross, locale, leadPushPull)
+  const parts = { area, rest: cap(t) }
   if (locale === 'ko') {
     const tk = cap(t)
     switch (cross.case) {
       case 'both':
-        return `오늘은 사주와 점성 모두 ${area} 이야기를 꺼내요. ${tk}`
+        return { line: `오늘은 사주와 점성 모두 ${area} 이야기를 꺼내요. ${tk}`, parts }
       case 'splitSaju':
       case 'sajuOnly':
-        return `오늘 사주는 ${area} 이야기를 꺼내요. ${tk}`
+        return { line: `오늘 사주는 ${area} 이야기를 꺼내요. ${tk}`, parts }
       default:
-        return `오늘 점성은 ${area} 이야기를 꺼내요. ${tk}`
+        return { line: `오늘 점성은 ${area} 이야기를 꺼내요. ${tk}`, parts }
     }
   }
   switch (cross.case) {
     case 'both':
-      return `Your saju and astrology both bring up ${area} today: ${t}`
+      return { line: `Your saju and astrology both bring up ${area} today: ${t}`, parts }
     case 'splitSaju':
     case 'sajuOnly':
-      return `Your saju brings up ${area} today: ${t}`
+      return { line: `Your saju brings up ${area} today: ${t}`, parts }
     default:
-      return `Astrology brings up ${area} today: ${t}`
+      return { line: `Astrology brings up ${area} today: ${t}`, parts }
   }
 }
 
@@ -926,7 +940,7 @@ export function renderDayCross(
   ctx: RenderContext
 ): RenderedDayCross {
   const tz = ctx.timeZone
-  const line = sheetLine(cross, locale, ctx.leadPushPull)
+  const { line, parts: lineParts } = sheetLine(cross, locale, ctx.leadPushPull)
   const sajuLabel = locale === 'ko' ? '사주' : 'Saju'
   const skyLabel = locale === 'ko' ? '점성' : 'Astrology'
   const parts: string[] = []
@@ -984,5 +998,5 @@ export function renderDayCross(
   const details: string[] = []
   if (cross.saju) details.push(sajuDetail(cross.saju, locale))
   if (cross.sky) details.push(skyDetail(cross.sky, locale, tz))
-  return { line, caption, why, details }
+  return { line, ...(lineParts ? { lineParts } : {}), caption, why, details }
 }
