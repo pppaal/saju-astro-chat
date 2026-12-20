@@ -1,19 +1,25 @@
 /**
- * Fortune calendar v2 (on by default) — the "real calendar" screen, end to end.
+ * Fortune calendar v2 (on by default), compact layout K1r2r3 — the "real calendar" screen, end to end.
  *
  * Runs unless the server under test has the kill switch on (CALENDAR_V2=off). The calendar config
  * starts its own server and passes the flag through, so run it with:
  *   npm run test:e2e:calendar
  * With CALENDAR_V2=off these tests skip and e2e/calendar-flow.spec.ts covers the old screen.
  *
- * Checks the owner asked for: on a 390x844 phone the Today card comes first and the month grid still
- * sits above the fold, a day opens
- * as a sheet, month navigation goes through GET /api/calendar/month (built on tap, next month
- * prefetched when the page is idle), and the calendar files are all-day notes in plain words with
- * no birth details and the fixed "tendency, not a promise" line.
+ * Checks: on a phone the Today card (one button) comes first and the whole month grid still sits
+ * above the fold; marks come only from the engine kind (data-k keeps the kind, data-mark is what is
+ * drawn: good, best, take it easy, or none for in-between days); best has its own tint and past days
+ * fade but keep their marks; the key line stays on one row at 360/375/390 in light and dark; a day
+ * opens as a sheet with one plain 'Why:' sentence and a closed 'More about this day' fold that holds
+ * 'Every reason'; month navigation goes through GET /api/calendar/month (built on tap, next month
+ * prefetched when idle); the calendar files are all-day notes in plain words with no birth details
+ * and the fixed "tendency, not a promise" line; own calendars get the month action row (Share my
+ * month, Add the good days) right under the grid; the laptop day panel sits on the left; and the
+ * funnel events fire from their places.
  *
- * Synthetic people only: the sample person (1995-02-09 06:40, Seoul) and one made-up US birth.
- * No database is needed: calendar caches fail soft and the engine builds on the request.
+ * Synthetic people only: the sample person (1995-02-09 06:40, Seoul), one made-up Chicago birth and
+ * one made-up Austin birth. No database is needed: calendar caches fail soft and the engine builds
+ * on the request.
  */
 import { test, expect, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
@@ -21,11 +27,23 @@ import { readFile } from 'node:fs/promises'
 // On unless the kill switch is set (src/lib/config/calendarV2.ts).
 const V2 = !['off', '0', 'false'].includes((process.env.CALENDAR_V2 ?? '').trim().toLowerCase())
 
-const SAMPLE_QUERY = 'date=1995-02-09&time=06:40&gender=male&lat=37.5665&lng=126.978&tz=Asia/Seoul'
 const US_QUERY =
   'date=1991-04-18&time=08:20&gender=female&lat=41.8781&lng=-87.6298&tz=America/Chicago'
+const AUSTIN_QUERY =
+  'date=1992-03-14&time=08:30&gender=female&lat=30.2672&lng=-97.7431&tz=America/Chicago&place=Austin%2C+United+States'
 const DISCLAIMER = 'A reading is a tendency, not a promise.'
 const BIRTH_BITS = /1995|06:40|0640|37\.56|126\.97|Seoul|Asia\/Seoul/
+const AUSTIN_BITS = /1992-03-14|08:30|30\.26|-97\.74/
+const NO_TINT = /rgba\(0, 0, 0, 0\)|transparent/
+
+/** What a cell draws for each engine kind (calendarView.drawnState). */
+const DRAWN: Record<string, string> = {
+  good: 'good',
+  best: 'best',
+  easy: 'easy',
+  mixed: 'none',
+  ordinary: 'none',
+}
 
 /** Today and next month in a zone, as the server computes them ('YYYY-MM-DD', 'YYYY-MM'). */
 function todayIn(timeZone: string): { iso: string; ym: string; nextYm: string; name: string } {
@@ -84,12 +102,49 @@ async function dismissConsent(page: Page) {
 // `:visible` skips the hidden copy React can hold for a moment while the first cold response streams.
 const grid = (page: Page) => page.locator('section[aria-labelledby="fc-mtitle"]:visible')
 const title = (page: Page) => page.locator('#fc-mtitle:visible')
+const todayCard = (page: Page) => page.locator('section[aria-label="Today"]:visible')
+const keyLine = (page: Page) => grid(page).getByRole('list', { name: 'Key' })
+const sheet = (page: Page) => page.getByRole('dialog', { name: /Day reading/ })
+/** The laptop side panel (the phone sheet is another <aside> with the same name). */
+const PANEL = 'aside[aria-label="Day reading"]:not([role="dialog"])'
 
 async function openPreview(page: Page) {
   await prepare(page)
   await page.goto('/calendar/preview', { waitUntil: 'domcontentloaded' })
   await expect(title(page)).toBeVisible({ timeout: 60_000 })
   await dismissConsent(page)
+}
+
+async function openOwn(page: Page, query = AUSTIN_QUERY) {
+  await prepare(page)
+  await page.goto(`/calendar?${query}`, { waitUntil: 'domcontentloaded' })
+  await expect(title(page)).toBeVisible({ timeout: 90_000 })
+  await dismissConsent(page)
+}
+
+/** Every cell: data-mark is drawnState(data-k); only marked cells carry an icon; at most one best. */
+async function expectMarksFromKinds(page: Page) {
+  const cells = await grid(page)
+    .locator('[data-iso]')
+    .evaluateAll((els) =>
+      els.map((el) => ({
+        iso: el.getAttribute('data-iso') ?? '',
+        k: el.getAttribute('data-k') ?? '',
+        mark: el.getAttribute('data-mark') ?? '',
+        icons: el.querySelectorAll('svg').length,
+        text: (el.textContent ?? '').trim(),
+      }))
+    )
+  expect(cells.length).toBeGreaterThanOrEqual(28)
+  for (const c of cells) {
+    expect(Object.keys(DRAWN), `${c.iso} kind`).toContain(c.k)
+    expect(c.mark, `${c.iso} (${c.k})`).toBe(DRAWN[c.k])
+    expect(c.icons, `${c.iso} icon`).toBe(c.mark === 'none' ? 0 : 1)
+    // The cell shows the date only; the kind is in its name for screen readers.
+    expect(c.text, c.iso).toBe(String(Number(c.iso.slice(8))))
+  }
+  expect(cells.filter((c) => c.mark === 'best').length).toBeLessThanOrEqual(1)
+  return cells
 }
 
 test.describe('Fortune calendar v2', () => {
@@ -102,33 +157,39 @@ test.describe('Fortune calendar v2', () => {
   test.describe('on a 390x844 phone', () => {
     test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 
-    test('Today card first, then the whole month grid above the fold, with the month title in full', async ({
+    test('Today card first (one button), then the whole month grid above the fold, with the month title in full', async ({
       page,
     }) => {
       await openPreview(page)
       const t = todayIn('Asia/Seoul')
       await expect(title(page)).toHaveText(new RegExp(`^${t.name}\\s+\\d{4}$`))
 
-      // Phones: the Today card comes first (audit F6), above the month card.
-      const todayCard = page.locator('section[aria-label="Today"]:visible')
-      await expect(todayCard).toBeVisible()
-      const today = await todayCard.boundingBox()
+      // Phones: the Today card comes first, above the month card.
+      await expect(todayCard(page)).toBeVisible()
+      // The whole card is one button whose name reads the day ('Today, Sunday December 20: …').
+      const open = todayCard(page).getByRole('button', { name: /^Today, / })
+      await expect(open).toHaveCount(1)
+      await expect(open).toHaveAccessibleName(/^Today, \w+ \w+ \d+: .+\. Open the full reading$/)
+      // No control nests inside it; the only other button is the 'Next good day' sibling.
+      expect(await open.locator('button, a').count()).toBe(0)
+      const others = todayCard(page).locator('button:not([aria-label^="Today,"])')
+      for (const b of await others.all()) await expect(b).toHaveAttribute('data-next-good', /\d/)
+      await expect(todayCard(page)).toContainText(/Why: In (Korean|Western) astrology, /)
+
+      const today = await todayCard(page).boundingBox()
       const box = await grid(page).boundingBox()
       expect(today, 'Today card is laid out').not.toBeNull()
       expect(box, 'month grid card is laid out').not.toBeNull()
       expect(today!.y).toBeGreaterThanOrEqual(0)
       expect(today!.y + today!.height).toBeLessThanOrEqual(box!.y)
 
-      // Every day of the month (the grid of days) is on the first screen; the key below may not be.
+      // Every day of the month (the grid of days) is on the first screen.
       const days = await grid(page).getByRole('group').boundingBox()
       expect(
         days!.y + days!.height,
         'day grid bottom edge within the first screen'
       ).toBeLessThanOrEqual(844)
-
-      // The last day of the month (the lowest row) is on the first screen too.
-      const lastCell = grid(page).locator('[data-iso]').last()
-      const last = await lastCell.boundingBox()
+      const last = await grid(page).locator('[data-iso]').last().boundingBox()
       expect(last!.y + last!.height).toBeLessThanOrEqual(844)
 
       // The title is not cut off ('January 2…').
@@ -137,40 +198,137 @@ test.describe('Fortune calendar v2', () => {
       )
       expect(clipped).toBe(false)
 
+      // The removed sections stay removed: no week strip, best-days list, month report or
+      // 'What set' dots.
+      await expect(page.getByRole('img', { name: /^What set/ })).toHaveCount(0)
+      await expect(page.getByText(/Best day left|Your best days|This month in short/)).toHaveCount(
+        0
+      )
+
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth
       )
       expect(overflow).toBeLessThanOrEqual(0)
     })
 
+    test('marks come from the engine kind: data-k keeps the kind, data-mark is what is drawn', async ({
+      page,
+    }) => {
+      const t = todayIn('Asia/Seoul')
+      const next = page.waitForResponse(
+        (res) => res.url().includes('/api/calendar/month') && res.url().includes(`ym=${t.nextYm}`),
+        { timeout: 60_000 }
+      )
+      await openPreview(page)
+      const cells = await expectMarksFromKinds(page)
+      // Today is marked as the current date; passed days keep their marks and say so.
+      await expect(grid(page).locator(`[data-iso="${t.iso}"]`)).toHaveAttribute(
+        'aria-current',
+        'date'
+      )
+      const passed = cells.filter((c) => c.iso < t.iso && c.mark !== 'none')
+      for (const c of passed.slice(0, 3)) {
+        await expect(grid(page).locator(`[data-iso="${c.iso}"]`)).toHaveAccessibleName(/, passed: /)
+      }
+
+      // The key names the four states, in order.
+      await expect(keyLine(page).getByRole('listitem')).toHaveText([
+        'Good',
+        'Best',
+        'Take it easy',
+        'No mark: in-between',
+      ])
+
+      // The next month's kinds equal the month API's kinds (prefetched when idle, then opened).
+      const body = (await (await next).json()) as {
+        data?: { month?: { best?: number | null; days?: { iso: string; k: string }[] } }
+      }
+      await page.getByRole('button', { name: 'Next month' }).click()
+      await expect(title(page)).toHaveText(new RegExp(`^${monthName(t.nextYm)}\\s`))
+      const apiDays = body.data?.month?.days ?? []
+      expect(apiDays.length).toBeGreaterThanOrEqual(28)
+      const drawn = await expectMarksFromKinds(page)
+      expect(drawn.map((c) => [c.iso, c.k])).toEqual(apiDays.map((d) => [d.iso, d.k]))
+      // The star sits on the month's best day only (PlainMonth.best is the day of the month).
+      const best = body.data?.month?.best ?? null
+      const bestIso = best ? `${t.nextYm}-${String(best).padStart(2, '0')}` : null
+      expect(drawn.filter((c) => c.mark === 'best').map((c) => c.iso)).toEqual(
+        bestIso ? [bestIso] : []
+      )
+    })
+
+    test('best has its own tint, and past days fade but keep their mark (owner T1, T2)', async ({
+      page,
+    }) => {
+      await openPreview(page)
+      const t = todayIn('Asia/Seoul')
+      const look = async () =>
+        grid(page)
+          .locator('[data-iso]')
+          .evaluateAll(
+            (els, todayIso) =>
+              els.map((el) => {
+                const icon = el.querySelector('svg')
+                const iso = el.getAttribute('data-iso') ?? ''
+                return {
+                  iso,
+                  mark: el.getAttribute('data-mark') ?? '',
+                  past: iso < todayIso,
+                  bg: getComputedStyle(el).backgroundColor,
+                  iconOpacity: icon ? Number(getComputedStyle(icon).opacity) : 1,
+                }
+              }),
+            t.iso
+          )
+      for (const c of (await look()).filter((x) => x.past && x.mark !== 'none')) {
+        expect(c.bg, `${c.iso} passed: no tint`).toMatch(NO_TINT)
+        expect(c.iconOpacity, `${c.iso} passed: the mark stays, faded`).toBeLessThan(1)
+      }
+      // One month ahead every day is still to come.
+      await page.getByRole('button', { name: 'Next month' }).click()
+      await expect(title(page)).toHaveText(new RegExp(`^${monthName(t.nextYm)}\\s`), {
+        timeout: 60_000,
+      })
+      const cells = await look()
+      const good = cells.find((c) => c.mark === 'good')
+      const best = cells.find((c) => c.mark === 'best')
+      test.skip(!good || !best, 'next month has no good or no best day')
+      expect(good!.bg).not.toMatch(NO_TINT)
+      expect(best!.bg).not.toMatch(NO_TINT)
+      expect(best!.bg, 'best tint differs from good tint').not.toBe(good!.bg)
+      expect(best!.iconOpacity).toBe(1)
+    })
+
     test('a tapped day opens as a sheet; Escape closes it and returns focus', async ({ page }) => {
       await openPreview(page)
       const t = todayIn('Asia/Seoul')
-      const today = page.locator(`[data-iso="${t.iso}"]`)
+      const today = grid(page).locator(`[data-iso="${t.iso}"]`)
       await expect(today).toHaveAttribute('aria-current', 'date')
       await today.click()
 
-      const sheet = page.getByRole('dialog', { name: /Day reading/ })
-      await expect(sheet).toBeVisible()
-      await expect(sheet.getByRole('button', { name: 'Close' })).toBeFocused()
-      await expect(sheet).toContainText('Why this day?')
-      // Right under the day sentence: one plain 'Why:' sentence and the 'What set' dots. The
-      // evidence card waits in a closed 'See every reason' fold that the keyboard opens.
-      await expect(sheet).toContainText(/Why: In saju, /)
-      await expect(sheet.getByRole('img', { name: /^What set today: / })).toBeVisible()
-      await expect(sheet.getByRole('region', { name: 'See every reason' })).toBeHidden()
-      const every = sheet.locator('summary', { hasText: 'See every reason' })
-      await every.focus()
+      await expect(sheet(page)).toBeVisible()
+      await expect(sheet(page).getByRole('button', { name: 'Close' })).toBeFocused()
+      // Under the day sentence: one plain 'Why:' sentence. The evidence card waits in a closed
+      // 'More about this day' fold (region 'Every reason') that the keyboard opens.
+      await expect(sheet(page)).toContainText(/Why: In (Korean|Western) astrology, /)
+      await expect(sheet(page).getByRole('img', { name: /^What set/ })).toHaveCount(0)
+      const every = sheet(page).getByRole('region', { name: 'Every reason' })
+      await expect(every).toBeHidden()
+      const more = sheet(page).locator('summary', { hasText: 'More about this day' })
+      await more.focus()
       await page.keyboard.press('Enter')
-      await expect(sheet.getByRole('region', { name: 'See every reason' })).toBeVisible()
-      await expect(sheet).not.toContainText(/\bagree/i)
-      await expect(sheet).toContainText(/Good for/)
-      await expect(sheet).toContainText(/Try not to/)
-      await expect(sheet).not.toContainText(/Go easy on/)
+      await expect(every).toBeVisible()
+      expect(await every.locator('ul li').count(), 'at least one reason row').toBeGreaterThan(0)
+      await expect(sheet(page)).not.toContainText(/\bagree|both bring up/i)
+      await expect(sheet(page)).toContainText(/Good for/)
+      await expect(sheet(page)).toContainText(/Try not to/)
+      await expect(sheet(page)).not.toContainText(/Go easy on/)
+      // The sample is everyone's example: no 'Share this day' on it.
+      await expect(sheet(page).locator('[data-share="day"]')).toHaveCount(0)
 
       // The sheet sits on the bottom edge (a global mobile dialog rule once pinned it to the top).
       await page.waitForTimeout(400)
-      const sb = await sheet.boundingBox()
+      const sb = await sheet(page).boundingBox()
       expect(
         Math.abs(sb!.y + sb!.height - 844),
         'sheet bottom = screen bottom'
@@ -178,42 +336,44 @@ test.describe('Fortune calendar v2', () => {
       expect(sb!.y, 'sheet does not start at the top edge').toBeGreaterThan(0)
       // The page behind is inert and does not scroll.
       expect(await page.evaluate(() => document.body.style.overflow)).toBe('hidden')
-      // The calendar body behind the sheet is inert (the site layout owns the one <main>).
       expect(await title(page).evaluate((el) => !!el.closest('[inert]'))).toBe(true)
       expect(await page.locator('main').count(), 'one main landmark').toBe(1)
 
       await page.keyboard.press('Escape')
-      await expect(sheet).toBeHidden()
+      await expect(sheet(page)).toBeHidden()
       await expect(today).toBeFocused()
     })
 
-    test('grid cells keep their own padding: holiday names and day words are not clipped', async ({
+    test('grid cells keep their own padding: numbers and marks stay inside the cell', async ({
       page,
     }) => {
       await openPreview(page)
       const cells = grid(page).locator('[data-iso]')
       const pad = await cells.first().evaluate((el) => getComputedStyle(el).paddingLeft)
       expect(pad).toBe('0px')
-      const clippedSpans = () =>
+      const outside = () =>
         grid(page).evaluate((g) =>
-          Array.from(g.querySelectorAll<HTMLElement>('[data-iso] span'))
-            .filter(
-              (s) =>
-                s.offsetParent !== null &&
-                (s.scrollWidth > s.clientWidth + 1 || s.scrollHeight > s.clientHeight + 1)
-            )
-            .map((s) => s.textContent)
+          Array.from(g.querySelectorAll<HTMLElement>('[data-iso] span, [data-iso] svg'))
+            .filter((s) => {
+              const r = s.getBoundingClientRect()
+              const c = (s.closest('[data-iso]') as HTMLElement).getBoundingClientRect()
+              return (
+                r.width > 0 &&
+                (r.left < c.left - 0.5 ||
+                  r.right > c.right + 0.5 ||
+                  r.top < c.top - 0.5 ||
+                  r.bottom > c.bottom + 0.5)
+              )
+            })
+            .map((s) => s.closest('[data-iso]')?.getAttribute('data-iso'))
         )
-      expect(await clippedSpans(), '390px, this month').toEqual([])
+      expect(await outside(), '390px, this month').toEqual([])
       await page.setViewportSize({ width: 320, height: 640 })
-      expect(await clippedSpans(), '320px, this month').toEqual([])
-      // The next month too (from December this is January, with "New Year's" and "MLK Day").
+      expect(await outside(), '320px, this month').toEqual([])
       const next = monthName(todayIn('Asia/Seoul').nextYm)
       await page.getByRole('button', { name: 'Next month' }).click()
       await expect(title(page)).toHaveText(new RegExp(`^${next}\\s`), { timeout: 30_000 })
-      expect(await clippedSpans(), `320px, ${next}`).toEqual([])
-      await page.setViewportSize({ width: 390, height: 844 })
-      expect(await clippedSpans(), `390px, ${next}`).toEqual([])
+      expect(await outside(), `320px, ${next}`).toEqual([])
     })
 
     test('no sideways scroll at 320px either', async ({ page }) => {
@@ -224,6 +384,57 @@ test.describe('Fortune calendar v2', () => {
       )
       expect(overflow).toBeLessThanOrEqual(0)
     })
+  })
+
+  test.describe('the key line stays on one row (owner T6)', () => {
+    for (const colorScheme of ['light', 'dark'] as const) {
+      for (const width of [360, 375, 390]) {
+        test(`${width}px, ${colorScheme}`, async ({ page }) => {
+          await page.setViewportSize({ width, height: 800 })
+          await page.emulateMedia({ colorScheme })
+          await openPreview(page)
+          await expect(keyLine(page).getByRole('listitem')).toHaveCount(4)
+          const fit = await keyLine(page).evaluate((key) => {
+            const its = Array.from(key.querySelectorAll<HTMLElement>('[role="listitem"]'))
+            const tops = its.map((i) => i.getBoundingClientRect().top)
+            const card = (key.closest('section') as HTMLElement).getBoundingClientRect()
+            return {
+              spread: Math.max(...tops) - Math.min(...tops),
+              keyOverflow: key.scrollWidth - key.clientWidth,
+              rightEdge: Math.max(...its.map((i) => i.getBoundingClientRect().right)) - card.right,
+              clipped: its.filter((i) => i.scrollWidth > i.clientWidth + 1).length,
+              heights: its.map((i) => i.getBoundingClientRect().height),
+            }
+          })
+          expect(fit.spread, 'all four items on one row').toBeLessThanOrEqual(1)
+          expect(fit.keyOverflow, 'no scroll inside the key').toBeLessThanOrEqual(0)
+          expect(fit.rightEdge, 'last item inside the month card').toBeLessThanOrEqual(0)
+          expect(fit.clipped).toBe(0)
+          // One line of text each (a wrapped label would double the height).
+          for (const h of fit.heights) expect(h).toBeLessThan(26)
+          const overflow = await page.evaluate(
+            () => document.documentElement.scrollWidth - window.innerWidth
+          )
+          expect(overflow).toBeLessThanOrEqual(0)
+        })
+      }
+    }
+  })
+
+  test('laptop: the day panel sits on the left of the month', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await openPreview(page)
+    const panel = page.locator(PANEL)
+    await expect(panel).toBeVisible()
+    await expect(todayCard(page)).toBeHidden()
+    const p = await panel.boundingBox()
+    const g = await grid(page).boundingBox()
+    expect(p!.x + p!.width, 'panel ends before the month starts').toBeLessThanOrEqual(g!.x + 0.5)
+    // A tapped day shows in the panel; the panel offers the way back to today and has no Close.
+    const t = todayIn('Asia/Seoul')
+    await grid(page).locator(`[data-iso]:not([data-iso="${t.iso}"])`).first().click()
+    await expect(panel.getByRole('button', { name: /Back to today/ })).toBeVisible()
+    await expect(panel.getByRole('button', { name: 'Close' })).toHaveCount(0)
   })
 
   test('next month is prefetched once the page is idle, then opens without a new request', async ({
@@ -255,7 +466,7 @@ test.describe('Fortune calendar v2', () => {
     await expect(title(page)).toHaveText(new RegExp(`^${monthName(t.nextYm)}\\s`))
     expect(monthCalls.length).toBe(before)
 
-    await page.getByRole('button', { name: 'Today' }).click()
+    await page.getByRole('button', { name: 'Today', exact: true }).click()
     await expect(title(page)).toHaveText(new RegExp(`^${t.name}\\s`))
   })
 
@@ -283,8 +494,10 @@ test.describe('Fortune calendar v2', () => {
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 })
     await openPreview(page)
-    const panel = page.locator('aside[aria-label="Day reading"]')
-    await panel.getByRole('button', { name: 'Add to calendar' }).click()
+    const panel = page.locator(PANEL)
+    // 'Add this day to my calendar' sits inside the 'More about this day' fold.
+    await panel.locator('summary', { hasText: 'More about this day' }).click()
+    await panel.getByRole('button', { name: 'Add this day to my calendar' }).click()
 
     const google = panel.getByRole('link', { name: /Google Calendar/ })
     const href = (await google.getAttribute('href')) ?? ''
@@ -310,46 +523,209 @@ test.describe('Fortune calendar v2', () => {
     expect(ics).not.toMatch(BIRTH_BITS)
   })
 
-  test("month export: the month's good days as one calendar file", async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 900 })
-    await openPreview(page)
-    const t = todayIn('Asia/Seoul')
-    const add = page.getByRole('button', { name: `Add ${t.name}'s good days to my calendar` })
-    test.skip(await add.isDisabled(), 'no good days left this month')
-    const [download] = await Promise.all([page.waitForEvent('download'), add.click()])
-    expect(download.suggestedFilename()).toBe(`destinypal-good-days-${t.ym}.ics`)
-    const ics = await readFile((await download.path())!, 'utf8')
-    const starts = [...ics.matchAll(/DTSTART;VALUE=DATE:(\d{8})/g)].map((x) => x[1])
-    expect(starts.length).toBeGreaterThan(0)
-    // Only this month, from today on, in order.
-    const todayCompact = t.iso.replace(/-/g, '')
-    for (const d of starts) {
-      expect(d.slice(0, 6)).toBe(t.ym.replace('-', ''))
-      expect(d >= todayCompact).toBe(true)
-    }
-    expect([...starts].sort()).toEqual(starts)
-    const unfolded = ics.replace(/\r\n /g, '')
-    expect(unfolded.split('A reading is a tendency\\, not a promise.').length - 1).toBe(
-      starts.length
-    )
-    expect(ics).not.toMatch(BIRTH_BITS)
+  test.describe('own calendar (Austin, on Chicago time)', () => {
+    test.use({ timezoneId: 'America/Chicago' })
+
+    test('the month action row sits right under the grid, never over it', async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await openOwn(page)
+      const share = page.locator('[data-share="month"]:visible')
+      await expect(share).toHaveText('Share my month')
+      const add = page.locator('[data-add="month"]:visible')
+      await expect(add).toHaveText(/^Add \w+'s good days to my calendar$/)
+      // The row is the month card's next sibling, below it.
+      const row = await share.evaluate((el) => {
+        let r: HTMLElement | null = el.parentElement
+        while (r && r.previousElementSibling?.getAttribute('aria-labelledby') !== 'fc-mtitle')
+          r = r.parentElement
+        return r ? r.getBoundingClientRect().top : null
+      })
+      expect(row, 'action row follows the month card').not.toBeNull()
+      const g = await grid(page).boundingBox()
+      expect(row!, 'action row starts below the month card').toBeGreaterThanOrEqual(
+        g!.y + g!.height - 0.5
+      )
+      // Own calendar: the header names the chart, not an example.
+      await expect(
+        page.getByText('Your chart', { exact: true }).filter({ visible: true })
+      ).toBeVisible()
+      await expect(page.getByTestId('make-mine')).toHaveCount(0)
+    })
+
+    test("month export: the month's good days as one calendar file, the same days the grid marks", async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1280, height: 900 })
+      await openOwn(page)
+      const t = todayIn('America/Chicago')
+      const add = page.getByRole('button', { name: `Add ${t.name}'s good days to my calendar` })
+      test.skip(await add.isDisabled(), 'no good days left this month')
+      // The drawn good and best days from today on.
+      const marked = await grid(page)
+        .locator('[data-iso]')
+        .evaluateAll(
+          (els, todayIso) =>
+            els
+              .filter((el) => /^(good|best)$/.test(el.getAttribute('data-mark') ?? ''))
+              .map((el) => el.getAttribute('data-iso') ?? '')
+              .filter((iso) => iso >= todayIso)
+              .map((iso) => iso.replace(/-/g, '')),
+          t.iso
+        )
+      const [download] = await Promise.all([page.waitForEvent('download'), add.click()])
+      expect(download.suggestedFilename()).toBe(`destinypal-good-days-${t.ym}.ics`)
+      const ics = await readFile((await download.path())!, 'utf8')
+      const starts = [...ics.matchAll(/DTSTART;VALUE=DATE:(\d{8})/g)].map((x) => x[1])
+      expect(starts.length).toBeGreaterThan(0)
+      // Exactly the grid's good and best days from today on, in order.
+      expect(starts).toEqual(marked)
+      const unfolded = ics.replace(/\r\n /g, '')
+      expect(unfolded.split('A reading is a tendency\\, not a promise.').length - 1).toBe(
+        starts.length
+      )
+      expect(ics).not.toMatch(AUSTIN_BITS)
+      await expect(page.getByText(`Saved ${starts.length} good day`)).toBeVisible()
+    })
+
+    test('funnel events fire from their places', async ({ page, context, baseURL }) => {
+      const events: string[] = []
+      await page.route('**/api/track/funnel', async (route) => {
+        try {
+          events.push(String(JSON.parse(route.request().postData() ?? '{}').event))
+        } catch {
+          events.push('?')
+        }
+        await route.fulfill({ status: 204, body: '' })
+      })
+      // Pack 2's share routes (month: /api/calendar/share, day: /api/calendar/day/share), stubbed:
+      // a link comes back; no share sheet, so the link is copied. Each link counts once.
+      const shareBodies: string[] = []
+      await page.route(/\/api\/calendar\/(day\/)?share$/, (route) => {
+        shareBodies.push(route.request().postData() ?? '')
+        const token = route.request().url().includes('/day/') ? 'e2eDayToken01' : 'e2eMonthToken01'
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ data: { url: `${baseURL ?? ''}/r/${token}` } }),
+        })
+      })
+      await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+      await page.addInitScript(() => {
+        Object.defineProperty(Navigator.prototype, 'share', {
+          value: undefined,
+          configurable: true,
+        })
+      })
+      await page.setViewportSize({ width: 390, height: 844 })
+      await openOwn(page)
+      const count = (e: string) => events.filter((x) => x === e).length
+      await expect.poll(() => count('calendar.shown'), { timeout: 30_000 }).toBe(1)
+
+      // The Today card → day_open.
+      await todayCard(page)
+        .getByRole('button', { name: /^Today, / })
+        .click()
+      await expect(sheet(page)).toBeVisible()
+      await expect.poll(() => count('calendar.day_open')).toBe(1)
+      // The fold → why_open.
+      await sheet(page).locator('summary', { hasText: 'More about this day' }).click()
+      await expect.poll(() => count('calendar.why_open')).toBe(1)
+      // Share this day (outside the fold) → share, once the link is copied.
+      const shareDay = sheet(page).locator('[data-share="day"]')
+      expect(
+        await shareDay.evaluate((el) => !!el.closest('details')),
+        'Share this day is not inside the fold'
+      ).toBe(false)
+      await shareDay.click()
+      await expect.poll(() => count('calendar.share')).toBe(1)
+      await expect(page.getByText('Link copied')).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(sheet(page)).toBeHidden()
+      await page.waitForTimeout(300)
+      // A cell → day_open.
+      const t = todayIn('America/Chicago')
+      await grid(page).locator(`[data-iso]:not([data-iso="${t.iso}"])`).first().click()
+      await expect(sheet(page)).toBeVisible()
+      await expect.poll(() => count('calendar.day_open')).toBe(2)
+      await page.keyboard.press('Escape')
+      await expect(sheet(page)).toBeHidden()
+      await page.waitForTimeout(300)
+
+      // The month add → add_to_calendar.
+      const add = page.locator('[data-add="month"]:visible')
+      if (!(await add.isDisabled())) {
+        await Promise.all([page.waitForEvent('download'), add.click()])
+        await expect.poll(() => count('calendar.add_to_calendar')).toBe(1)
+      }
+      // Share my month (in the month action row) → share, a second link.
+      await page.locator('[data-share="month"]:visible').click()
+      await expect.poll(() => count('calendar.share')).toBe(2)
+      // What goes to the share routes is display text only, never the birth query.
+      expect(shareBodies).toHaveLength(2)
+      for (const b of shareBodies) expect(b).not.toMatch(AUSTIN_BITS)
+
+      // Next month → month_switch.
+      await page.getByRole('button', { name: 'Next month' }).click()
+      await expect(title(page)).toHaveText(new RegExp(`^${monthName(t.nextYm)}\\s`), {
+        timeout: 60_000,
+      })
+      await expect.poll(() => count('calendar.month_switch')).toBe(1)
+
+      // The 2027 link lives in the footer only, outside the fold → year_click.
+      const year = page.locator('footer:visible a[data-cross="year"]')
+      if (await year.count()) {
+        expect(await year.evaluate((el) => !!el.closest('details'))).toBe(false)
+        await page.route('**/2027', (route) =>
+          route.fulfill({ status: 200, contentType: 'text/html', body: '<p>2027</p>' })
+        )
+        await year.click()
+        await expect.poll(() => count('calendar.year_click')).toBe(1)
+      }
+      // Shown once per view, not once per action.
+      expect(count('calendar.shown')).toBe(1)
+    })
   })
 
   test.describe('a Chicago-born person on Chicago time', () => {
     test.use({ timezoneId: 'America/Chicago' })
 
     test('/calendar with a birth query draws that person in the new design', async ({ page }) => {
-      await prepare(page)
-      await page.goto(`/calendar?${US_QUERY}`, { waitUntil: 'domcontentloaded' })
-      await expect(title(page)).toBeVisible({ timeout: 60_000 })
+      await openOwn(page, US_QUERY)
       const t = todayIn('America/Chicago')
       await expect(title(page)).toHaveText(new RegExp(`^${t.name}\\s`))
-      await expect(page.locator('footer')).toContainText(
-        'Dates and hours follow Chicago time, where you were born.'
+      // The zone line lives in the closed 'How this calendar works' fold of the footer.
+      await expect(page.locator('footer:visible')).toContainText(
+        'Days follow US Central time, where you were born.'
       )
       // Same place as the birthplace: nothing to switch.
       await expect(page.getByRole('button', { name: /Change which clock/ })).toHaveCount(0)
     })
+  })
+
+  test('/calendar/preview says it is a sample and links to your own (owner T5)', async ({
+    page,
+  }) => {
+    // On a phone (the laptop's day panel is sticky beside the grid by design).
+    await page.setViewportSize({ width: 390, height: 844 })
+    await openPreview(page)
+    await expect(
+      page.getByText('Example: a sample birthday', { exact: true }).filter({ visible: true })
+    ).toBeVisible()
+    const mine = page.getByTestId('make-mine').filter({ visible: true })
+    await expect(mine).toBeVisible()
+    await expect(mine).toHaveText('Make yours')
+    await expect(mine).toHaveAttribute('href', '/calendar')
+    // The example has no month action row and nothing floating over the grid.
+    await expect(page.locator('[data-share="month"], [data-add="month"]')).toHaveCount(0)
+    const fixed = await page.evaluate(() => {
+      let r = document.querySelector('#fc-mtitle') as HTMLElement | null
+      while (r && !r.querySelector('footer')) r = r.parentElement
+      if (!r) return ['no page root']
+      return Array.from(r.querySelectorAll<HTMLElement>('*'))
+        .filter((e) => /fixed|sticky/.test(getComputedStyle(e).position))
+        .map((e) => e.tagName)
+    })
+    expect(fixed, 'no fixed or sticky parts on the calendar page').toEqual([])
   })
 
   // 성장 계획 #4 — 처음 온 사람: 약속 한 줄 · 'Example' 표가 붙은 예시 달 · 폼. 예시는 내 풀이처럼
@@ -368,6 +744,14 @@ test.describe('Fortune calendar v2', () => {
     const peek = page.getByTestId('sample-peek')
     await expect(peek.getByText('Example', { exact: true })).toBeVisible({ timeout: 60_000 })
     await expect(peek.getByTestId('see-example')).toHaveAttribute('href', '/calendar/preview')
+    // The example month draws the same marks from the engine kind as the real grid.
+    const marks = await peek
+      .locator('[data-kind]')
+      .evaluateAll((els) =>
+        els.map((el) => [el.getAttribute('data-kind') ?? '', el.getAttribute('data-mark') ?? ''])
+      )
+    expect(marks.length).toBeGreaterThanOrEqual(28)
+    for (const [k, mark] of marks) expect(mark, k).toBe(DRAWN[k])
     await expect(page.getByRole('button', { name: 'See my calendar' })).toBeVisible()
     await expect(title(page)).toHaveCount(0)
     await page.getByRole('button', { name: 'Cancel' }).click()
@@ -375,26 +759,43 @@ test.describe('Fortune calendar v2', () => {
   })
 
   test('GET /api/calendar/month validates before building', async ({ request }) => {
+    // The route allows 20 calls a minute per client; the browser tests above spend some of that.
+    // Wait for the window once if it is used up, so this test checks validation, not the limit.
+    const get = async (url: string) => {
+      const res = await request.get(url)
+      if (res.status() !== 429) return res
+      const reset = Number(res.headers()['x-ratelimit-reset'] ?? 0) * 1000
+      await new Promise((r) => setTimeout(r, Math.min(61_000, Math.max(1000, reset - Date.now()))))
+      return request.get(url)
+    }
+    test.setTimeout(180_000)
     const t = todayIn('America/Chicago')
-    const bad = await request.get(`/api/calendar/month?ym=2026-13&${US_QUERY}`)
+    const bad = await get(`/api/calendar/month?ym=2026-13&${US_QUERY}`)
     expect(bad.status()).toBe(422)
-    const badBirth = await request.get(`/api/calendar/month?ym=${t.ym}&date=1850-01-01`)
+    const badBirth = await get(`/api/calendar/month?ym=${t.ym}&date=1850-01-01`)
     expect(badBirth.status()).toBe(422)
     const [y] = t.ym.split('-').map(Number)
-    const far = await request.get(`/api/calendar/month?ym=${y + 2}-01&${US_QUERY}`)
+    const far = await get(`/api/calendar/month?ym=${y + 2}-01&${US_QUERY}`)
     expect(far.status()).toBe(422)
-    const anon = await request.get(`/api/calendar/month?ym=${t.ym}`)
+    const anon = await get(`/api/calendar/month?ym=${t.ym}`)
     expect(anon.status()).toBe(401)
-    const ok = await request.get(`/api/calendar/month?ym=${t.ym}&${US_QUERY}`)
+    const ok = await get(`/api/calendar/month?ym=${t.ym}&${US_QUERY}`)
     expect(ok.status()).toBe(200)
     const text = await ok.text()
     expect(text).not.toMatch(/1991-04-18|08:20|41\.87|-87\.62/)
   })
+
   test.describe('date basis: the Seoul-born sample viewed from Los Angeles', () => {
     test.use({ timezoneId: 'America/Los_Angeles' })
 
-    const footer = (page: Page) => page.locator('footer')
+    const footer = (page: Page) => page.locator('footer:visible')
     const change = (page: Page) => page.getByRole('button', { name: /Change which clock/ })
+    /** The zone line and 'Change' live in the footer's 'How this calendar works' fold. */
+    const openHow = async (page: Page) => {
+      const how = footer(page).locator('details')
+      if (!(await how.evaluate((d) => (d as HTMLDetailsElement).open)))
+        await how.locator('summary').click()
+    }
 
     test('days follow Los Angeles time, and the birthplace switch sticks', async ({
       page,
@@ -404,10 +805,9 @@ test.describe('Fortune calendar v2', () => {
       // First paint has no cookie yet (birthplace); the page writes dp_tz from the browser and
       // refreshes once into Los Angeles time.
       await expect(footer(page)).toContainText(
-        'Days and hours follow Los Angeles time, where you are now. Your birth chart uses Seoul, where you were born.',
+        "Days follow US Pacific time, where you are now. The example's birth chart uses Seoul, its birth city.",
         { timeout: 60_000 }
       )
-      await expect(page.getByText('Los Angeles time', { exact: false }).first()).toBeVisible()
       const la = todayIn('America/Los_Angeles')
       await expect(page.locator(`[data-iso="${la.iso}"]`).first()).toHaveAttribute(
         'aria-current',
@@ -418,14 +818,18 @@ test.describe('Fortune calendar v2', () => {
       expect(decodeURIComponent(tzCookie)).toBe('America/Los_Angeles')
 
       // Switch to birthplace time.
+      await openHow(page)
       await change(page).click()
       const dialog = page.getByRole('dialog', { name: 'Which clock should your calendar use?' })
       await expect(dialog).toBeVisible()
       await dialog.getByRole('radio', { name: 'Where I was born (Seoul)' }).check()
       await dialog.getByRole('button', { name: 'Done', exact: true }).click()
+      // The example is counted on its birth city's clock; the page does not claim the viewer is there.
       await expect(footer(page)).toContainText(
-        'Dates and hours follow Seoul time, where you were born.',
-        { timeout: 60_000 }
+        "Days follow Seoul time, the example's birth city.",
+        {
+          timeout: 60_000,
+        }
       )
       const seoul = todayIn('Asia/Seoul')
       await expect(page.locator(`[data-iso="${seoul.iso}"]`).first()).toHaveAttribute(
@@ -437,16 +841,19 @@ test.describe('Fortune calendar v2', () => {
       // It persists across a reload.
       await page.reload({ waitUntil: 'domcontentloaded' })
       await expect(footer(page)).toContainText(
-        'Dates and hours follow Seoul time, where you were born.',
-        { timeout: 60_000 }
+        "Days follow Seoul time, the example's birth city.",
+        {
+          timeout: 60_000,
+        }
       )
 
       // And switches back.
+      await openHow(page)
       await change(page).click()
       const again = page.getByRole('dialog', { name: 'Which clock should your calendar use?' })
       await again.getByRole('radio', { name: 'Where I am now (Los Angeles)' }).check()
       await again.getByRole('button', { name: 'Done', exact: true }).click()
-      await expect(footer(page)).toContainText('Days and hours follow Los Angeles time', {
+      await expect(footer(page)).toContainText('Days follow US Pacific time, where you are now.', {
         timeout: 60_000,
       })
     })
