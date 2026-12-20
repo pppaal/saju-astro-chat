@@ -372,14 +372,14 @@ export function DayRead(props: DayReadProps) {
                 <dl>
                   {w.details.map((r, i) => (
                     <div key={`${r.key ?? r.label}-${i}`} style={{ display: 'contents' }}>
-                      <dt data-dkey={r.key ? dkeyAttr(r.key) : undefined}>{r.label}</dt>
+                      <dt data-dkey={r.key ? dkeyAttr(r.key) : undefined}>{g(r.label)}</dt>
                       <dd>
                         {r.head && (
                           <>
-                            <b>{r.head}</b> ·{' '}
+                            <b>{g(r.head)}</b> ·{' '}
                           </>
                         )}
-                        {r.text}
+                        {g(r.text)}
                         {r.link === 'addTime' && (
                           <>
                             {' '}

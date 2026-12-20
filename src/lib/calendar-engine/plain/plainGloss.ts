@@ -230,13 +230,34 @@ export const GLOSS_RULES: readonly GlossRule[] = [
   { rule: 'pull -> slow', pattern: /\b([Tt])he pulls were\b/g, replace: '$1he slow-downs were' },
   { rule: 'pull -> slow', pattern: /\bstrongest pulls\b/g, replace: 'strongest slow-downs' },
   { rule: 'pull -> slow', pattern: /\bastrology's pulls\b/g, replace: "astrology's slow-downs" },
+  // ── 'For checking against an almanac' 줄 이름 — 'Saju · big lift' → 'Korean astrology · lifts a lot'
+  // (근거 줄 띠 tagGlossEn 과 같은 말). 크기 · 방향 말을 먼저, 체계 이름은 아래에서.
+  {
+    rule: 'reason tag',
+    pattern: /· (big|medium|small) (lift|pull)\b/g,
+    replace: (m) =>
+      `· ${m[2] === 'lift' ? 'lifts' : 'slows'} ${AMOUNT[m[1] as keyof typeof AMOUNT]}`,
+  },
+  { rule: 'reason tag', pattern: /· lift and pull\b/g, replace: '· lifts and slows' },
+  {
+    rule: 'system name',
+    pattern: /\b(Saju|Astrology) · /g,
+    replace: (m) => `${m[1] === 'Saju' ? 'Korean' : 'Western'} astrology · `,
+  },
+  { rule: 'system name', pattern: /\bSaju month\b/g, replace: 'Korean-astrology month' },
+  // 같은 날 함께 켜진 두 줄 — 'Charm day (saju) and Venus (planets)'.
+  {
+    rule: 'system name',
+    pattern: /\(saju\) and ([^()]+) \(planets\)/g,
+    replace: '(Korean astrology) and $1 (Western astrology)',
+  },
   // ── 체계 이름 — 사이트의 EN 이름은 'Korean astrology'(saju) · 'Western astrology'.
   { rule: 'system name', pattern: /\bIn saju\b/g, replace: 'In Korean astrology' },
   { rule: 'system name', pattern: /; in astrology, /g, replace: '; in Western astrology, ' },
   { rule: 'system name', pattern: /\bIn astrology, /g, replace: 'In Western astrology, ' },
   {
     rule: 'system name',
-    pattern: /\b([Aa]) saju (marker|cycle)\b/g,
+    pattern: /\b([Aa]) saju (marker|cycle|combination pattern|sign)\b/g,
     replace: '$1 Korean-astrology $2',
   },
   { rule: 'system name', pattern: /\bparts saju\b/g, replace: 'parts Korean astrology' },

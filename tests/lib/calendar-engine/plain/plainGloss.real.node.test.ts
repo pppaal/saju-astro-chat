@@ -12,7 +12,8 @@
  * 그리는 곳(UI)이 풀이에 넣는 글 — TodayCard · DayRead · EvidenceCard · SamplePeek:
  *  하루 한 줄(lineParts.rest, 없으면 line · 지난 날은 'that day'), 'Why:'(because.short),
  *  등급 첫 문장, 판정 문장(verdictWords), 근거 줄(saju · astro 의 long)과 뜻 줄(mean),
- *  몫 문장(share.text), Good for · Try not to · Tip, 그날의 달력 메모(events).
+ *  몫 문장(share.text), Good for · Try not to · Tip, 그날의 달력 메모(events), 'For checking against an
+ *  almanac' 접힘의 줄(why.details 의 label · head · text).
  *
  * 표를 새로 쓰려면(검토 뒤에만): UPDATE_GLOSS_PAIRS=1 로 이 파일을 돌린다.
  *
@@ -128,6 +129,8 @@ function drawn(pm: Plain, L: 'en' | 'ko'): string[] {
       out.push(ev.share.text)
     }
     for (const e of pm.events.filter((x) => x.d === d.d)) out.push(e.text)
+    // 'For checking against an almanac' 접힘의 줄(이름 · 굵은 이름 · 글).
+    for (const r of d.why.details) out.push(r.label, r.head ?? '', r.text)
   }
   return out.filter(Boolean)
 }
@@ -219,7 +222,7 @@ describeRealEphemeris('plain gloss: reviewed engine -> shown pairs (3 births x 3
         }
     }
     expect(n).toBeGreaterThan(2000)
-    expect([...new Set(bad)].slice(0, 15), `${bad.length} bad`).toEqual([])
+    expect([...new Set(bad)].slice(0, 400), `${bad.length} bad`).toEqual([])
   })
 
   it('KO month text comes back byte-identical', () => {

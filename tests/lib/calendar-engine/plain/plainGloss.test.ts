@@ -32,6 +32,25 @@ const CASES: Array<[string, string]> = [
   ],
   ['It is a saju marker.', 'It is a Korean-astrology marker.'],
   [
+    'A saju combination pattern: your skills help you handle pressure',
+    'A Korean-astrology combination pattern: your skills help you handle pressure',
+  ],
+  // almanac row names (reason tag + system name)
+  ['Saju · big lift', 'Korean astrology · lifts a lot'],
+  ['Astrology · small pull', 'Western astrology · slows a little'],
+  ['Saju · medium pull', 'Korean astrology · slows somewhat'],
+  ['Saju · lift and pull', 'Korean astrology · lifts and slows'],
+  ['Saju month', 'Korean-astrology month'],
+  [
+    'A saju sign (Charm day) lines up with Venus',
+    'A Korean-astrology sign (Charm day) lines up with Venus',
+  ],
+  [
+    'Charm day (saju) and Venus (planets), active on the same day',
+    'Charm day (Korean astrology) and Venus (Western astrology), active on the same day',
+  ],
+  ['Saju month · Dec 7 on', 'Korean-astrology month · Dec 7 on'],
+  [
     'In saju, a saju cycle phase is a medium pull.',
     'In Korean astrology, a Korean-astrology cycle phase slows the day somewhat.',
   ],

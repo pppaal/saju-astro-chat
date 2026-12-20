@@ -116,11 +116,11 @@ const UI = {
   },
   evNotInMark: { en: 'Not in the mark', ko: '표시에 안 들어감' },
   evNoAstroSmall: {
-    en: 'Its contacts with your chart were too small to move the mark.',
+    en: 'Its contacts with your birth chart were too small to move the mark.',
     ko: '내 차트와의 접촉이 너무 작아 표시를 움직이지 못했어요.',
   },
   evNoAstroNone: {
-    en: 'No planet touched your chart closely enough.',
+    en: 'No planet touched your birth chart closely enough.',
     ko: '내 차트에 충분히 가까이 닿은 행성이 없었어요.',
   },
   howDecides: { en: 'How the calendar decides', ko: '달력이 정하는 방식' },

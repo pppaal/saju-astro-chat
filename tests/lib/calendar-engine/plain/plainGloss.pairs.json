@@ -181,8 +181,23 @@
   },
   {
     "rule": "day animal",
+    "engine": "The Dragon gives",
+    "shown": "The day's animal (Dragon) gives"
+  },
+  {
+    "rule": "day animal",
+    "engine": "The Dragon's Earth",
+    "shown": "The Earth in the day's animal (Dragon)"
+  },
+  {
+    "rule": "day animal",
     "engine": "the Goat day",
     "shown": "the day's animal (Goat)"
+  },
+  {
+    "rule": "day animal",
+    "engine": "The Goat gives",
+    "shown": "The day's animal (Goat) gives"
   },
   {
     "rule": "day animal",
@@ -206,13 +221,28 @@
   },
   {
     "rule": "day animal",
+    "engine": "The Monkey's Metal",
+    "shown": "The Metal in the day's animal (Monkey)"
+  },
+  {
+    "rule": "day animal",
     "engine": "the Ox day",
     "shown": "the day's animal (Ox)"
   },
   {
     "rule": "day animal",
+    "engine": "The Ox gives",
+    "shown": "The day's animal (Ox) gives"
+  },
+  {
+    "rule": "day animal",
     "engine": "The Ox's Earth",
     "shown": "The Earth in the day's animal (Ox)"
+  },
+  {
+    "rule": "day animal",
+    "engine": "The Pig's Water",
+    "shown": "The Water in the day's animal (Pig)"
   },
   {
     "rule": "day animal",
@@ -231,6 +261,11 @@
   },
   {
     "rule": "day animal",
+    "engine": "The Rat's Water",
+    "shown": "The Water in the day's animal (Rat)"
+  },
+  {
+    "rule": "day animal",
     "engine": "the Rooster day",
     "shown": "the day's animal (Rooster)"
   },
@@ -238,6 +273,11 @@
     "rule": "day animal",
     "engine": "The Rooster gives",
     "shown": "The day's animal (Rooster) gives"
+  },
+  {
+    "rule": "day animal",
+    "engine": "The Rooster's Metal",
+    "shown": "The Metal in the day's animal (Rooster)"
   },
   {
     "rule": "day animal",
@@ -253,6 +293,11 @@
     "rule": "day animal",
     "engine": "the Tiger day",
     "shown": "the day's animal (Tiger)"
+  },
+  {
+    "rule": "day animal",
+    "engine": "The Tiger's Wood",
+    "shown": "The Wood in the day's animal (Tiger)"
   },
   {
     "rule": "day animal",
@@ -555,6 +600,41 @@
     "shown": "The slow-downs were"
   },
   {
+    "rule": "reason tag",
+    "engine": "· big lift",
+    "shown": "· lifts a lot"
+  },
+  {
+    "rule": "reason tag",
+    "engine": "· big pull",
+    "shown": "· slows a lot"
+  },
+  {
+    "rule": "reason tag",
+    "engine": "· lift and pull",
+    "shown": "· lifts and slows"
+  },
+  {
+    "rule": "reason tag",
+    "engine": "· medium lift",
+    "shown": "· lifts somewhat"
+  },
+  {
+    "rule": "reason tag",
+    "engine": "· medium pull",
+    "shown": "· slows somewhat"
+  },
+  {
+    "rule": "reason tag",
+    "engine": "· small lift",
+    "shown": "· lifts a little"
+  },
+  {
+    "rule": "reason tag",
+    "engine": "· small pull",
+    "shown": "· slows a little"
+  },
+  {
     "rule": "saju element",
     "engine": "build Earth",
     "shown": "build the Earth element"
@@ -661,8 +741,18 @@
   },
   {
     "rule": "saju element",
+    "engine": "The day's Wood",
+    "shown": "The day's element (Wood)"
+  },
+  {
+    "rule": "saju element",
     "engine": "the day's Wood element",
     "shown": "the day's element (Wood)"
+  },
+  {
+    "rule": "saju element",
+    "engine": "the Earth in your",
+    "shown": "the Earth element in your"
   },
   {
     "rule": "saju element",
@@ -678,6 +768,11 @@
     "rule": "saju element",
     "engine": "the Metal in your",
     "shown": "the Metal element in your"
+  },
+  {
+    "rule": "saju element",
+    "engine": "the Metal of your",
+    "shown": "the Metal element of your"
   },
   {
     "rule": "saju element",
@@ -751,8 +846,28 @@
   },
   {
     "rule": "system name",
+    "engine": "(saju) and Mars (planets)",
+    "shown": "(Korean astrology) and Mars (Western astrology)"
+  },
+  {
+    "rule": "system name",
+    "engine": "(saju) and Sun (planets)",
+    "shown": "(Korean astrology) and Sun (Western astrology)"
+  },
+  {
+    "rule": "system name",
+    "engine": "(saju) and Venus (planets)",
+    "shown": "(Korean astrology) and Venus (Western astrology)"
+  },
+  {
+    "rule": "system name",
     "engine": "a new saju month",
     "shown": "a new Korean-astrology month"
+  },
+  {
+    "rule": "system name",
+    "engine": "A saju combination pattern",
+    "shown": "A Korean-astrology combination pattern"
   },
   {
     "rule": "system name",
@@ -763,6 +878,21 @@
     "rule": "system name",
     "engine": "a saju marker",
     "shown": "a Korean-astrology marker"
+  },
+  {
+    "rule": "system name",
+    "engine": "A saju marker",
+    "shown": "A Korean-astrology marker"
+  },
+  {
+    "rule": "system name",
+    "engine": "A saju sign",
+    "shown": "A Korean-astrology sign"
+  },
+  {
+    "rule": "system name",
+    "engine": "Astrology · ",
+    "shown": "Western astrology · "
   },
   {
     "rule": "system name",
@@ -801,8 +931,23 @@
   },
   {
     "rule": "system name",
+    "engine": "Saju · ",
+    "shown": "Korean astrology · "
+  },
+  {
+    "rule": "system name",
+    "engine": "Saju month",
+    "shown": "Korean-astrology month"
+  },
+  {
+    "rule": "system name",
     "engine": "saju theme",
     "shown": "Korean-astrology theme"
+  },
+  {
+    "rule": "system name",
+    "engine": "saju's",
+    "shown": "Korean astrology's"
   },
   {
     "rule": "system name",

@@ -711,7 +711,7 @@ describe('day sheet (mobile)', () => {
     openFold()
     const card = dialog().querySelector<HTMLElement>(`.${styles.evCard}`)!
     expect(card.textContent).toContain(
-      'Nothing from Western astrology counted. Its contacts with your chart were too small to move the mark.'
+      'Nothing from Western astrology counted. Its contacts with your birth chart were too small to move the mark.'
     )
     expect(within(card).getByText('Not in the mark')).toBeTruthy()
     expect(dialog().querySelector(`.${styles.why}`)!.textContent).toBe(
@@ -745,6 +745,25 @@ describe('day sheet (mobile)', () => {
     for (const el of det.querySelectorAll('[data-dkey]')) {
       expect(el.getAttribute('data-dkey')).toMatch(/^[\x20-\x7e]+$/)
     }
+  })
+
+  it('draws the almanac rows through the gloss list (EN), the row keys unchanged', async () => {
+    render(<FortuneCalendar model={makeModel()} />)
+    fireEvent.click(cell('2026-12-20'))
+    await flushFrames()
+    openFold()
+    const det = fold().querySelector('details')!
+    const names = Array.from(det.querySelectorAll('dt')).map((x) => x.textContent)
+    expect(names).toContain('Korean astrology · lifts a lot')
+    expect(names).toContain('Korean astrology · slows somewhat')
+    expect(names).toContain('Western astrology · lifts a little')
+    expect(names.join(' | ')).not.toMatch(/\bSaju\b|\b(?:big|medium|small) (?:lift|pull)\b/)
+    const row = det.querySelector<HTMLElement>(`[data-dkey="${dkeyAttr('rel:辰|year|b')}"]`)!
+    // The fixture's lunar-new-year animal is the Pig too, so the guarded zodiac wording shows.
+    expect(row.nextElementSibling?.textContent).toContain(
+      "The day's animal (Dragon) rubs against your zodiac animal (Pig)"
+    )
+    expect(det.textContent).toContain("Moon in harmony with Venus's place in your birth chart")
   })
 
   it('shows the hours, moon and holiday lines under Hours and dates', async () => {
