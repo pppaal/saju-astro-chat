@@ -115,7 +115,7 @@ export default async function Image() {
           gap={7}
           palette={DARK_MARKS}
           cellBg={CELL_BG}
-          softBg={{ best: '#3a2c17', good: '#30271a', easy: '#1d2733' }}
+          softBg={{ best: '#6a4a12', good: '#33291a', easy: '#222c38' }}
           numColor="#a39cae"
           headColor="#8a8398"
         />

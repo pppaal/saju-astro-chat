@@ -27,7 +27,6 @@ import { assembleTiers } from '../assembleTiers'
 import { calendarV2Enabled } from '@/lib/config/calendarV2'
 import FortuneCalendar from '@/components/calendar/fortune/FortuneCalendar'
 import { loadSampleCalendarModel } from './sampleModel'
-import MakeMineBar from './MakeMineBar'
 
 // Server component: 빌드 비용(Swiss Ephemeris) 을 서버에서 한 번만 치름.
 export const dynamic = 'force-dynamic'
@@ -90,14 +89,9 @@ export default async function DestinypalPreview() {
   if (calendarV2Enabled()) {
     // 처음 온 /calendar 의 'Example' 달과 같은 길(sampleModel.ts) — 같은 엔진 출력.
     const model = await loadSampleCalendarModel(lang, now)
-    return (
-      <>
-        <FortuneCalendar key={model.timeZone} model={model} fetchParams={sampleQuery} />
-        {/* 성장 계획 #4 — 내 달력으로 가는 길이 화면 맨 아래(아이폰 4.6 화면 아래)에만 있었다(감사 F10).
-            화면 아래에 늘 떠 있는 'Make mine, free' — 하루 시트 · 시계 고르기 창보다 아래 층. */}
-        <MakeMineBar locale={model.locale} />
-      </>
-    )
+    // 성장 계획 #4 — 내 달력으로 가는 길은 머리글의 'Make yours >'(data-testid="make-mine")와
+    // 'How this calendar works' 접힘 안 한 줄(makeMine.ts). 떠 있던 막대는 격자를 가려 걷었다.
+    return <FortuneCalendar key={model.timeZone} model={model} fetchParams={sampleQuery} />
   }
 
   // ─── NatalContext + 그 달 cells (DB 캐시 우선) ────────────────────────
