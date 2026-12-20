@@ -70,7 +70,11 @@ export function DateChip({
   )
 }
 
-/** 'Why: In Korean astrology, …' — 한 문장(엔진 because.short, 화면 풀이를 거친 글을 받는다). */
+/**
+ * 'Why: In Korean astrology, …' — 한 문장(엔진 because.short, 화면 풀이를 거친 글을 받는다).
+ * data-engine-text: 엔진이 낸 문장(화면 풀이만 거친 것) 표시 — e2e 낱말 예산이 날마다 바뀌는 이 글과
+ * 화면 말(라벨)을 나눠 센다.
+ */
 export function WhyLine({
   text,
   locale: L,
@@ -83,7 +87,7 @@ export function WhyLine({
   const T = as
   return (
     <T className={styles.why}>
-      <b>{ui('whyLine', L)}</b> {text}
+      <b>{ui('whyLine', L)}</b> <span data-engine-text="">{text}</span>
     </T>
   )
 }
@@ -193,7 +197,9 @@ export function DayRead(props: DayReadProps) {
       </span>
 
       <div className={styles.dbody}>
-        <p className={styles.say}>{g(t(day.lineParts?.rest ?? day.line))}</p>
+        <p className={styles.say} data-engine-text="">
+          {g(t(day.lineParts?.rest ?? day.line))}
+        </p>
         {why && <WhyLine text={g(t(why))} locale={L} />}
         {(day.good.length > 0 || day.tryNot.length > 0) && (
           <dl className={styles.dolist}>
@@ -205,7 +211,7 @@ export function DayRead(props: DayReadProps) {
                   </i>
                   {ui('goodFor', L)}
                 </dt>
-                <dd>{day.good[0].t}</dd>
+                <dd data-engine-text="">{day.good[0].t}</dd>
               </div>
             )}
             {day.tryNot.length > 0 && (
@@ -216,7 +222,7 @@ export function DayRead(props: DayReadProps) {
                   </i>
                   {ui('tryNot', L)}
                 </dt>
-                <dd>{day.tryNot[0]}</dd>
+                <dd data-engine-text="">{day.tryNot[0]}</dd>
               </div>
             )}
           </dl>

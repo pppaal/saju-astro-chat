@@ -91,7 +91,9 @@ export function TodayCard({
           <Icon id="right" className={cx(styles.ic, styles.chev)} />
         </span>
         {day.k === 'mixed' && <span className={styles.tnote}>{ui('canSwing', L)}</span>}
-        <span className={styles.say}>{g(say1)}</span>
+        <span className={styles.say} data-engine-text="">
+          {g(say1)}
+        </span>
         {why && <WhyLine text={g(why)} locale={L} as="span" />}
       </button>
       {ng && <NextGoodButton iso={ng} locale={L} onOpen={onOpen} />}
