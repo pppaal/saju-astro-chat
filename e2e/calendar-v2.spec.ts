@@ -174,6 +174,9 @@ test.describe('Fortune calendar v2', () => {
       expect(await open.locator('button, a').count()).toBe(0)
       const others = todayCard(page).locator('button:not([aria-label^="Today,"])')
       for (const b of await others.all()) await expect(b).toHaveAttribute('data-next-good', /\d/)
+      // Owner T4: exactly one chevron on the whole card, also when 'Next good day' shows.
+      expect(await todayCard(page).locator('svg[class*="chev"]').count()).toBe(1)
+      expect(await open.locator('svg[class*="chev"]').count()).toBe(1)
       await expect(todayCard(page)).toContainText(/Why: In (Korean|Western) astrology, /)
 
       const today = await todayCard(page).boundingBox()
@@ -402,6 +405,8 @@ test.describe('Fortune calendar v2', () => {
               spread: Math.max(...tops) - Math.min(...tops),
               keyOverflow: key.scrollWidth - key.clientWidth,
               rightEdge: Math.max(...its.map((i) => i.getBoundingClientRect().right)) - card.right,
+              // The key line must not stretch the card past the page's 16px side gutter.
+              cardPastGutter: card.right - (document.documentElement.clientWidth - 16),
               clipped: its.filter((i) => i.scrollWidth > i.clientWidth + 1).length,
               heights: its.map((i) => i.getBoundingClientRect().height),
             }
@@ -409,6 +414,7 @@ test.describe('Fortune calendar v2', () => {
           expect(fit.spread, 'all four items on one row').toBeLessThanOrEqual(1)
           expect(fit.keyOverflow, 'no scroll inside the key').toBeLessThanOrEqual(0)
           expect(fit.rightEdge, 'last item inside the month card').toBeLessThanOrEqual(0)
+          expect(fit.cardPastGutter, 'month card inside the side gutter').toBeLessThanOrEqual(0.5)
           expect(fit.clipped).toBe(0)
           // One line of text each (a wrapped label would double the height).
           for (const h of fit.heights) expect(h).toBeLessThan(26)
