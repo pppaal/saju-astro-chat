@@ -71,6 +71,11 @@ export interface ViewStretch {
   tagsSky: string[]
   whyToneLabel: string
   whyTone: string
+  /**
+   * 출생 시각 없이 대강인 달(Moon)에 걸린 몇 주(엔진 isMoonGuess) — 미리보기는 이때 whyTone 을 '아마도'
+   * 문장으로 바꾸고, 무료 'My 2027' 카드도 같은 값으로 단정하지 않는 한 줄을 쓴다(한 출처).
+   */
+  moonGuess: boolean
   peak: { ref: string; tile: ViewTile; label: string; title: string } | null
   ics: IcsEvent
 }
@@ -235,6 +240,44 @@ export interface ShareCardData {
   icon: { saju: string | null; chart: string | null }
 }
 
+/**
+ * 무료 'My 2027' 카드(성장 계획 #5 · 주인 결정: 무료 미리보기에서 무료) — 1080×1920 스토리 · 1080×1350 피드.
+ * 미리보기에 이미 보이는 것만 싣는다: 내 시간의 사주 새해(입춘) · 그 주 · 첫 중요한 몇 주(날짜 · 삶의 쪽) ·
+ * 해 막대(구간 자리만 — 잠긴 구간의 결 · 날짜 · 글은 없다) · 템플릿 공유 한 줄. 모델 호출 없음.
+ * 이름 · 생년월일 · 출생 시각 · 출생지 · 가격 · 만나는 횟수는 없다.
+ */
+export interface Year2027CardData {
+  /** 'MY 2027 · FIRE GOAT YEAR'. */
+  header: string
+  /** 'KOREAN SAJU + MY WESTERN BIRTH CHART'. */
+  sub: string
+  /** 'My Korean new year'. */
+  kicker: string
+  /** 'Wed Feb 3,'. */
+  date: string
+  /** '8:46 PM ET' — 보는 사람의 존 약칭. */
+  time: string
+  /** 입춘을 한 번, 쉬운 말로. */
+  ipchun: string
+  /** 입춘이 든 한 주(일요일부터 7칸). */
+  week: Array<{ dow: string; day: number; kind: 'ny' | 'lny' | null; note: string | null }>
+  /** 첫 중요한 몇 주(무료) — 구간이 없으면 null. */
+  first: { kicker: string; range: string; area: string; line: string } | null
+  /** 해 막대 — 입춘에서 다음 입춘까지의 자리(0..1). lit = 첫 구간(무료). */
+  bars: Array<{ a: number; b: number; lit: boolean }>
+  ticks: Array<{ label: string; x: number }>
+  /** 막대 밑 한 줄. */
+  caption: string
+  /** 템플릿 공유 한 줄(calendarTemplates templateShareLine). */
+  line: string
+  footer: { left: string; right: string }
+  /** 'my-2027-card'. */
+  fileBase: string
+}
+
+/** 카드 공유 링크 — 맨 /2027 + 공유 꼬리표(출생 정보 없음). */
+export const Y27_CARD_PATH = '/2027?utm_source=share&utm_medium=y27_card'
+
 /** /2027 무료 미리보기 — 엔진 + 템플릿 글. 잠긴 구간의 글·날짜는 싣지 않는다(칸의 회색만). */
 export interface YearPreviewView extends ViewChrome {
   count: number
@@ -243,11 +286,50 @@ export interface YearPreviewView extends ViewChrome {
   newYear: {
     /** 'Wednesday, Feb 3'. */
     dateLong: string
+    /** 'Wed, Feb 3' — 첫 화면 큰 글. */
+    dateShort: string
     time: string
     koreaDate: string | null
     lunarNewYear: string | null
     seollal: string | null
+    /**
+     * '2월, 내 달력에서' 카드의 한 줄 — 그 순간 한국 날짜 · 음력설(한국의 설날)은 다른 명절. 첫 화면의 입춘
+     * 문장은 한 문장만 남기고 이 사실들은 여기로(리뷰 F2).
+     */
+    febNote: string | null
   }
+  /**
+   * 첫 화면(성장 계획 #6) — 내 시간의 사주 새해(입춘) → 첫 중요한 몇 주. 막대 밑 작은 글은 막대의 뜻만.
+   * 모두 엔진 값에서 만든 글이고, 잠긴 구간의 날짜 · 영역 · 글은 없다.
+   */
+  lead: {
+    kicker: string
+    /** 'Wed, Feb 3'(보는 사람 시간대). */
+    date: string
+    /** '8:46 PM'. */
+    time: string
+    /** 'your time'. */
+    timeNote: string
+    /** 입춘을 한 번, 쉬운 말로. */
+    ipchun: string
+    /** 'Your first key weeks: Apr 6 – May 4, work' — 구간이 없으면 null. */
+    firstWeeks: string | null
+    /** 해 막대 밑 작은 글 — 막대의 뜻(개수는 쓰지 않는다). */
+    stripNote: string
+  }
+  /**
+   * 무료 첫 몇 주의 열린 세 줄 — 'Korean saju → work' · 'Your birth chart → work' ·
+   * 'Same part of life: Work, Apr 6 – May 4'. 구간이 없으면 null.
+   */
+  cross: {
+    kicker: string
+    /** 칩 — 'Work'. */
+    area: string
+    rows: Array<{ side: 'saju' | 'sky'; who: string; area: string }>
+    same: string
+    /** 이유 접기 제목 — 'Why each side says work'. */
+    why: string
+  } | null
   feb: ViewMonth | null
   first: ViewStretch | null
   /** 첫 구간의 정점 날(시트로 연다). */
@@ -257,6 +339,8 @@ export interface YearPreviewView extends ViewChrome {
   unknown: { title: string; line: string } | null
   counts: { more: number; calls: number; days: number }
   stamp: string
+  /** 무료 'My 2027' 카드(성장 계획 #5). */
+  card: Year2027CardData
 }
 
 // ── 달력 파일 링크 ──

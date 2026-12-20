@@ -38,6 +38,7 @@ import type {
 } from '@/lib/calendar-engine/plain/plainTypes'
 import { addDays, addMonths, longDate, say, ui } from '@/lib/calendar-engine/plain/plainWords'
 import { buildIcs, type CalendarNote } from '@/lib/calendar-engine/plain/ics'
+import { dayShareBody, monthShareBody } from '@/lib/calendar-engine/plain/shareCalendar'
 import { counselorCtaHref } from '@/components/report/CounselorCTA'
 import type { StoredBirthInfo } from '@/app/(main)/birthInfoStorage'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
@@ -59,12 +60,14 @@ import { BestDays } from './BestDays'
 import { MonthReport } from './MonthReport'
 import { ADD_BIRTH_TIME_HREF, DayRead } from './DayRead'
 import { ClockChoice } from './ClockChoice'
+import { DAY_SHARE_API, MONTH_SHARE_API, createShareUrl, handOff } from './shareLink'
 import { indexMonths, shouldIdlePrefetch } from './calendarView'
 import styles from './FortuneCalendar.module.css'
 
 const DESKTOP_QUERY = '(min-width: 1000px)'
 const SHEET_MS = 260
 const TOAST_MS = 2600
+const LINK_TOAST_MS = 20_000
 /** 한가할 때 다음 달 미리 받기 — requestIdleCallback 최대 대기 / 없을 때의 지연. */
 const IDLE_TIMEOUT_MS = 5000
 const IDLE_FALLBACK_MS = 3000
@@ -281,7 +284,8 @@ export default function FortuneCalendar({
   const [group, setGroup] = useState<ActivityGroup | null>(null)
   const [sheetIso, setSheetIso] = useState<string | null>(null)
   const [sheetOn, setSheetOn] = useState(false)
-  const [toast, setToast] = useState<string | null>(null)
+  /** 아래 알림 — link 가 있으면 링크와 'Copy link' 버튼(공유 · 복사가 막혔을 때, 새로 누르면 복사된다). */
+  const [toast, setToast] = useState<{ msg: string; link?: string } | null>(null)
   const [status, setStatus] = useState<MonthStatus>(null)
 
   const idx = useMemo(() => indexMonths(months), [months])
@@ -336,10 +340,15 @@ export default function FortuneCalendar({
     }
   }, [model.timeZone])
 
-  const showToast = useCallback((msg: string) => {
-    setToast(msg)
+  const showToast = useCallback((msg: string, link?: string) => {
+    setToast(link ? { msg, link } : { msg })
     window.clearTimeout(toastTimer.current)
-    toastTimer.current = window.setTimeout(() => setToast(null), TOAST_MS)
+    // 링크 알림은 버튼을 누를 시간을 넉넉히(닫기 버튼도 있다).
+    toastTimer.current = window.setTimeout(() => setToast(null), link ? LINK_TOAST_MS : TOAST_MS)
+  }, [])
+  const closeToast = useCallback(() => {
+    window.clearTimeout(toastTimer.current)
+    setToast(null)
   }, [])
 
   // ── 달 받기 ───────────────────────────────────────────────────────
@@ -752,6 +761,77 @@ export default function FortuneCalendar({
   )
   const onAsk = useCallback(() => trackFunnel('calendar.counselor_day'), [])
 
+  // ── 공유(성장 계획 #5) — 기존 공유 라우트로 /r/{token} 링크. 본문은 PlainMonth 의 표시 · 짧은 글만
+  // (shareCalendar.ts), 주소창의 출생 쿼리는 쓰지 않는다. 같은 본문이면 만든 링크를 다시 쓴다(행 하나).
+  // 퍼널 calendar.share 는 공유 시트로 보냈거나 링크를 복사했을 때, 만든 링크(토큰) 하나에 이 화면에서 한 번
+  // — 같은 링크를 다시 공유해도 또 세지 않는다(닫거나 실패하면 세지 않는다).
+  const [sharingKey, setSharingKey] = useState<string | null>(null)
+  const shareBusy = useRef(false)
+  const shareUrls = useRef(new Map<string, string>())
+  const shareCounted = useRef(new Set<string>())
+  const countShare = useCallback((url: string) => {
+    if (shareCounted.current.has(url)) return
+    shareCounted.current.add(url)
+    trackFunnel('calendar.share')
+  }, [])
+  // 링크 알림의 'Copy link' — 새로 누른 탭이라 iOS 에서도 복사가 된다. 그래도 막히면 링크는 화면에 남는다.
+  const copyShownLink = useCallback(
+    async (url: string) => {
+      try {
+        if (!navigator.clipboard) return
+        await navigator.clipboard.writeText(url)
+        countShare(url)
+        showToast(ui('shareCopied', L))
+      } catch {
+        /* 링크 글은 알림에 남아 있어 길게 눌러 복사할 수 있다 */
+      }
+    },
+    [L, countShare, showToast]
+  )
+  const runShare = useCallback(
+    async (key: string, endpoint: string, body: object, text: string) => {
+      if (shareBusy.current) return
+      shareBusy.current = true
+      setSharingKey(key)
+      try {
+        const cacheKey = `${endpoint} ${JSON.stringify(body)}`
+        let url = shareUrls.current.get(cacheKey) ?? null
+        if (!url) {
+          url = await createShareUrl(endpoint, body)
+          if (url) shareUrls.current.set(cacheKey, url)
+        }
+        if (!url) {
+          showToast(ui('shareFailed', L))
+          return
+        }
+        const out = await handOff(url, 'DestinyPal', text)
+        if (out === 'shared' || out === 'copied') countShare(url)
+        if (out === 'copied') showToast(ui('shareCopied', L))
+        // 링크는 있는데 공유 · 복사가 막혔다(iOS Safari 는 링크를 기다린 뒤의 공유 · 복사를 사용자 동작이
+        // 끝났다며 거절한다) — 실패라고 하지 않고 링크와 'Copy link' 버튼을 보여 준다.
+        else if (out === 'failed') showToast(ui('shareLinkReady', L), url)
+      } finally {
+        shareBusy.current = false
+        setSharingKey(null)
+      }
+    },
+    [L, countShare, showToast]
+  )
+  const onShareMonth = useCallback(
+    (m: PlainMonth) => {
+      const body = monthShareBody(m, L)
+      void runShare(`month:${m.ym}`, MONTH_SHARE_API, body, body.headline)
+    },
+    [L, runShare]
+  )
+  const onShareDay = useCallback(
+    (d: PlainDay) => {
+      const body = dayShareBody(d, L)
+      void runShare(d.iso, DAY_SHARE_API, body, `${body.dateLabel}: ${body.headline}`)
+    },
+    [L, runShare]
+  )
+
   if (!month) return null
 
   const loadingNext = status?.kind === 'loading'
@@ -791,6 +871,9 @@ export default function FortuneCalendar({
     onWhyOpen,
     yearHref,
     onYearClick,
+    // 예시 달(모두에게 같은 견본)은 '내' 것이 아니라 공유 버튼을 두지 않는다.
+    onShare: model.sample ? undefined : onShareDay,
+    sharingIso: sharingKey,
   }
 
   return (
@@ -892,6 +975,8 @@ export default function FortuneCalendar({
               todayIso={todayIso}
               onOpen={openDay}
               onAddMonth={onAddMonth}
+              onShare={model.sample ? undefined : onShareMonth}
+              sharing={sharingKey === `month:${month.ym}`}
             />
           </div>
         </div>
@@ -995,12 +1080,38 @@ export default function FortuneCalendar({
       )}
 
       <div
-        className={`${styles.toast} ${toast ? styles.toastOn : ''}`}
+        className={`${styles.toast} ${toast ? styles.toastOn : ''} ${toast?.link ? styles.toastLink : ''}`}
         role="status"
         aria-live="polite"
         data-inert-keep="1"
       >
-        {toast}
+        {toast?.msg}
+        {toast?.link ? (
+          <>
+            {' '}
+            <span className={styles.toastUrl} data-testid="share-link-url">
+              {toast.link}
+            </span>
+            <span className={styles.toastActs}>
+              <button
+                type="button"
+                className={styles.toastBtn}
+                data-testid="share-copy-link"
+                onClick={() => void copyShownLink(toast.link!)}
+              >
+                {ui('shareCopyLink', L)}
+              </button>
+              <button
+                type="button"
+                className={styles.toastClose}
+                aria-label={ui('close', L)}
+                onClick={closeToast}
+              >
+                ×
+              </button>
+            </span>
+          </>
+        ) : null}
       </div>
     </div>
   )

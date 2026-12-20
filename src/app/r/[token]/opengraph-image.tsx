@@ -23,6 +23,9 @@ import {
 } from '@/lib/tarot/shareLink'
 import { buildCurveSvg, curveSvgDataUri, buildGaugeSvg } from '@/lib/share/curveSvg'
 import { loadOgFonts } from '@/lib/share/ogFont'
+import { DARK_MARKS, MARK_WORDS, decodeMarks, markDataUri } from '@/lib/share/dayMarks'
+import { MonthMarksOg } from '@/lib/share/monthMarksOg'
+import { dowHeads } from '@/lib/calendar-engine/plain/plainWords'
 
 export const runtime = 'nodejs'
 export const size = { width: 1200, height: 630 }
@@ -101,11 +104,18 @@ export default async function Image({ params }: { params: Promise<{ token: strin
     const soft = (TONE_ACCENT[reading.tone] ?? TONE_ACCENT.positive).soft
     const headline = clamp(reading.headline, 46)
     const subline = reading.subline ? clamp(reading.subline, 60) : ''
-    const cta = isKo
-      ? `내 점수도 무료로 · ${displayDomain}`
-      : `Get your score free · ${displayDomain}`
+    // 쉬운 달력의 'Share this day'(성장 계획 #5) — 숫자 대신 표시 이름 + 아이콘.
+    const mark = reading.mark && MARK_WORDS[reading.mark] ? reading.mark : null
+    const markTitle = mark ? MARK_WORDS[mark].title[isKo ? 'ko' : 'en'] : ''
+    const cta = mark
+      ? isKo
+        ? `내 날들도 무료로 · ${displayDomain}`
+        : `See your own days free · ${displayDomain}`
+      : isKo
+        ? `내 점수도 무료로 · ${displayDomain}`
+        : `Get your score free · ${displayDomain}`
     const curve = dayCurveImg(reading.curve ?? [], reading.markerIndex ?? -1, accent)
-    const fonts = await loadOgFonts(reading.dateLabel, headline, subline, cta)
+    const fonts = await loadOgFonts(reading.dateLabel, headline, subline, cta, markTitle)
     return new ImageResponse(
       <div
         style={{
@@ -138,22 +148,42 @@ export default async function Image({ params }: { params: Promise<{ token: strin
               padding: '18px 30px',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'baseline', color: accent }}>
+            {mark ? (
               <div
                 style={{
                   display: 'flex',
-                  fontSize: 132,
-                  fontWeight: 800,
-                  fontFamily: 'HeavyKR, sans-serif',
-                  lineHeight: 1,
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: 10,
+                  color: accent,
                 }}
               >
-                {reading.score}
+                <img
+                  src={markDataUri(mark, { ...DARK_MARKS, cutout: '#2a2230' }, 132)}
+                  alt=""
+                  width={132}
+                  height={132}
+                />
+                <div style={{ display: 'flex', fontSize: 30, fontWeight: 800 }}>{markTitle}</div>
               </div>
-              <div style={{ display: 'flex', fontSize: 40, fontWeight: 800, marginLeft: 6 }}>
-                {isKo ? '점' : ''}
+            ) : (
+              <div style={{ display: 'flex', alignItems: 'baseline', color: accent }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    fontSize: 132,
+                    fontWeight: 800,
+                    fontFamily: 'HeavyKR, sans-serif',
+                    lineHeight: 1,
+                  }}
+                >
+                  {reading.score}
+                </div>
+                <div style={{ display: 'flex', fontSize: 40, fontWeight: 800, marginLeft: 6 }}>
+                  {isKo ? '점' : ''}
+                </div>
               </div>
-            </div>
+            )}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14, flex: 1 }}>
             <div
@@ -301,6 +331,87 @@ export default async function Image({ params }: { params: Promise<{ token: strin
         )}
 
         <div style={{ fontSize: 26, color: '#a98c74' }}>{cta}</div>
+      </div>,
+      { ...size, fonts: fonts.length ? fonts : undefined }
+    )
+  }
+
+  // ── 캘린더(쉬운 달력 'Share my month' — 날 표시 칸) — 성장 계획 #5. 표시만, 점수 · 출생 정보 없음 ──
+  const calMarks =
+    reading && isCalendarShare(reading) && reading.firstDow !== undefined
+      ? decodeMarks(reading.marks)
+      : null
+  if (reading && isCalendarShare(reading) && calMarks) {
+    const eyebrow = clamp(reading.periodLabel, 32)
+    const headline = clamp(reading.headline, 48)
+    const hl = reading.highlights?.length ? clamp(reading.highlights[0], 70) : ''
+    const heads = dowHeads(isKo ? 'ko' : 'en').map((h) => (isKo ? h : h.slice(0, 1)))
+    const cta = isKo
+      ? `내 달력도 무료로 · ${displayDomain}`
+      : `See your own calendar free · ${displayDomain}`
+    const fonts = await loadOgFonts(eyebrow, headline, hl, cta, heads.join(''), '0123456789')
+    return new ImageResponse(
+      <div
+        style={{
+          width: '100%',
+          height: '100%',
+          display: 'flex',
+          padding: 56,
+          gap: 48,
+          background: BG,
+          color: '#f3eee6',
+          fontFamily: 'NotoKR, sans-serif',
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            flex: 1,
+          }}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+            <div style={{ display: 'flex', fontSize: 26, letterSpacing: 2, color: '#f2ae45' }}>
+              {eyebrow}
+            </div>
+            <div
+              style={{
+                display: 'flex',
+                fontSize: 58,
+                fontWeight: 800,
+                lineHeight: 1.15,
+                fontFamily: 'HeavyKR, sans-serif',
+                color: '#fbf7ef',
+              }}
+            >
+              {headline}
+            </div>
+            {hl ? (
+              <div style={{ display: 'flex', fontSize: 28, color: '#b6aec0', lineHeight: 1.4 }}>
+                {hl}
+              </div>
+            ) : null}
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', fontSize: 26, color: '#8a8398' }}>DestinyPal</div>
+            <div style={{ display: 'flex', fontSize: 24, color: '#8a8398' }}>{cta}</div>
+          </div>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center' }}>
+          <MonthMarksOg
+            kinds={calMarks}
+            firstDow={reading.firstDow ?? 0}
+            heads={heads}
+            cell={64}
+            gap={7}
+            palette={DARK_MARKS}
+            cellBg="#211b28"
+            softBg={{ best: '#3a2c17', good: '#30271a', easy: '#1d2733' }}
+            numColor="#a39cae"
+            headColor="#8a8398"
+          />
+        </div>
       </div>,
       { ...size, fonts: fonts.length ? fonts : undefined }
     )

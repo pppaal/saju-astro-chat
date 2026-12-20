@@ -2,7 +2,7 @@
  * 공유 카드(1080×1920) 그리기 — 캔버스 2D 컨텍스트만 쓴다(테스트는 가짜 컨텍스트로 글자를 모은다).
  * 출생 정보는 없다: 그림 이름(엔진 일간 이미지 + 차트 원소) · 만나는 횟수 · 해 막대 · 공유 한 줄뿐.
  */
-import type { ShareCardData } from '@/lib/destiny/yearReport/calendarViewTypes'
+import type { ShareCardData, Year2027CardData } from '@/lib/destiny/yearReport/calendarViewTypes'
 
 export const SHARE_W = 1080
 export const SHARE_H = 1920
@@ -382,5 +382,306 @@ export function drawShareCard(ctx: Ctx, S: ShareCardData): void {
   ctx.fillStyle = '#8F89A6'
   ctx.font = `500 30px ${SANS}`
   ctx.fillText(S.footer, W / 2, H - 90)
+  ctx.textAlign = 'left'
+}
+
+// ── 무료 'My 2027' 카드(성장 계획 #5) ───────────────────────────────────────────────
+// 미리보기에 보이는 값만 그린다: 내 시간의 사주 새해 · 그 주 · 첫 중요한 몇 주 · 해 막대 자리 · 공유 한 줄 ·
+// 'Find yours free · destinypal.com/2027'. 이름 · 출생 정보 · 가격 · 만나는 횟수는 없다.
+
+export type Year2027CardFormat = 'story' | 'feed'
+
+export const Y27_CARD_SIZE: Record<Year2027CardFormat, { w: number; h: number }> = {
+  story: { w: 1080, h: 1920 },
+  feed: { w: 1080, h: 1350 },
+}
+
+const Y27 = {
+  bg: '#1E1C2B',
+  ink: '#F4F1EA',
+  sub: '#B9B4C9',
+  soft: '#D9D4E6',
+  violet: '#9C94F2',
+  gray: '#6F6A80',
+  red: '#C8352B',
+  dark: '#17152A',
+}
+
+interface Y27Layout {
+  pad: number
+  seal: number
+  headerY: number
+  headerPx: number
+  subY: number
+  subPx: number
+  kickerY: number
+  kickerPx: number
+  dateY: number
+  timeY: number
+  bigPx: number
+  ipchunY: number
+  ipchunPx: number
+  ipchunLh: number
+  weekY: number
+  weekH: number
+  lineY: number | null
+  boxY: number
+  boxH: number
+  boxKickerPx: number
+  rangePx: number
+  chipPx: number
+  boxLinePx: number
+  boxLineLh: number
+  footerY: number
+  footerPx: number
+}
+
+const Y27_LAYOUT: Record<Year2027CardFormat, Y27Layout> = {
+  story: {
+    pad: 92,
+    seal: 104,
+    headerY: 150,
+    headerPx: 38,
+    subY: 198,
+    subPx: 26,
+    kickerY: 345,
+    kickerPx: 40,
+    dateY: 465,
+    timeY: 585,
+    bigPx: 118,
+    ipchunY: 675,
+    ipchunPx: 42,
+    ipchunLh: 56,
+    weekY: 795,
+    weekH: 200,
+    lineY: 1085,
+    boxY: 1158,
+    boxH: 575,
+    boxKickerPx: 30,
+    rangePx: 92,
+    chipPx: 54,
+    boxLinePx: 34,
+    boxLineLh: 46,
+    footerY: 1818,
+    footerPx: 38,
+  },
+  feed: {
+    pad: 80,
+    seal: 88,
+    headerY: 120,
+    headerPx: 34,
+    subY: 162,
+    subPx: 23,
+    kickerY: 262,
+    kickerPx: 34,
+    dateY: 352,
+    timeY: 448,
+    bigPx: 92,
+    ipchunY: 516,
+    ipchunPx: 34,
+    ipchunLh: 44,
+    weekY: 596,
+    weekH: 150,
+    lineY: null,
+    boxY: 782,
+    boxH: 470,
+    boxKickerPx: 26,
+    rangePx: 74,
+    chipPx: 44,
+    boxLinePx: 30,
+    boxLineLh: 40,
+    footerY: 1305,
+    footerPx: 34,
+  },
+}
+
+function spacing(ctx: Ctx, px: number) {
+  try {
+    ;(ctx as Ctx & { letterSpacing?: string }).letterSpacing = `${px}px`
+  } catch {
+    /* 오래된 브라우저 — 글자 사이 없이 */
+  }
+}
+
+export function drawYear2027Card(
+  ctx: Ctx,
+  D: Year2027CardData,
+  seal: [string, string],
+  format: Year2027CardFormat
+): void {
+  const { w: W, h: H } = Y27_CARD_SIZE[format]
+  const Lo = Y27_LAYOUT[format]
+  const x0 = Lo.pad
+  const inner = W - Lo.pad * 2
+
+  // 바탕 — 짙은 보라 + 오른쪽 위 은은한 빛.
+  ctx.fillStyle = Y27.bg
+  ctx.fillRect(0, 0, W, H)
+  const glow = ctx.createRadialGradient(W, 0, 40, W, 0, W * 0.9)
+  glow.addColorStop(0, 'rgba(110,104,170,.32)')
+  glow.addColorStop(1, 'rgba(110,104,170,0)')
+  ctx.fillStyle = glow
+  ctx.fillRect(0, 0, W, H)
+  ctx.textBaseline = 'alphabetic'
+  ctx.textAlign = 'left'
+
+  // 머리 — 붉은 인장 + 'MY 2027 · FIRE GOAT YEAR' + 'KOREAN SAJU + MY WESTERN BIRTH CHART'.
+  const sealTop = Lo.headerY - Lo.seal * 0.6
+  ctx.fillStyle = Y27.red
+  rr(ctx, x0, sealTop, Lo.seal, Lo.seal, 16)
+  ctx.fill()
+  ctx.fillStyle = '#fff'
+  ctx.textAlign = 'center'
+  ctx.font = `500 ${Math.round(Lo.seal * 0.42)}px ${/[^ -~]/.test(seal.join('')) ? CJK : SERIF}`
+  ctx.fillText(seal[0], x0 + Lo.seal / 2, sealTop + Lo.seal * 0.45)
+  ctx.fillText(seal[1], x0 + Lo.seal / 2, sealTop + Lo.seal * 0.85)
+  ctx.textAlign = 'left'
+  const hx = x0 + Lo.seal + 28
+  ctx.fillStyle = Y27.ink
+  spacing(ctx, 6)
+  fitText(
+    ctx,
+    D.header,
+    hx,
+    Lo.headerY,
+    W - hx - Lo.pad,
+    Lo.headerPx,
+    (px) => `700 ${px}px ${SANS}`
+  )
+  ctx.fillStyle = Y27.sub
+  spacing(ctx, 3)
+  fitText(ctx, D.sub, hx, Lo.subY, W - hx - Lo.pad, Lo.subPx, (px) => `600 ${px}px ${SANS}`)
+  spacing(ctx, 0)
+
+  // 사주 새해 — 'My Korean new year' / 'Wed Feb 3,' / '8:46 PM ET'.
+  ctx.fillStyle = Y27.sub
+  ctx.font = `500 ${Lo.kickerPx}px ${SANS}`
+  ctx.fillText(D.kicker, x0, Lo.kickerY)
+  ctx.fillStyle = Y27.ink
+  fitText(ctx, D.date, x0, Lo.dateY, inner, Lo.bigPx, (px) => `700 ${px}px ${SANS}`)
+  ctx.fillStyle = Y27.violet
+  fitText(ctx, D.time, x0, Lo.timeY, inner, Lo.bigPx, (px) => `700 ${px}px ${SANS}`)
+  ctx.fillStyle = '#E6E1EF'
+  ctx.font = `400 ${Lo.ipchunPx}px ${SERIF}`
+  wrap(ctx, D.ipchun, x0, Lo.ipchunY, inner, Lo.ipchunLh)
+
+  // 그 주 — 일요일부터 7칸, 새해 칸은 붉게, 음력설은 동그라미.
+  const gap = 11
+  const cw = (inner - gap * 6) / 7
+  const ch = Lo.weekH
+  D.week.forEach((c, i) => {
+    const cx = x0 + i * (cw + gap)
+    ctx.fillStyle = c.kind === 'ny' ? 'rgba(200,53,43,.22)' : 'rgba(255,255,255,.06)'
+    rr(ctx, cx, Lo.weekY, cw, ch, 18)
+    ctx.fill()
+    const mid = cx + cw / 2
+    ctx.textAlign = 'center'
+    ctx.fillStyle = Y27.sub
+    ctx.font = `600 ${Math.round(ch * 0.12)}px ${SANS}`
+    ctx.fillText(c.dow, mid, Lo.weekY + ch * 0.2)
+    const ny = Lo.weekY + ch * 0.46
+    const r = ch * 0.19
+    if (c.kind === 'ny') {
+      ctx.fillStyle = Y27.red
+      ctx.beginPath()
+      ctx.arc(mid, ny, r, 0, Math.PI * 2)
+      ctx.fill()
+    } else if (c.kind === 'lny') {
+      ctx.strokeStyle = Y27.soft
+      ctx.lineWidth = 3
+      ctx.beginPath()
+      ctx.arc(mid, ny, r, 0, Math.PI * 2)
+      ctx.stroke()
+    }
+    ctx.fillStyle = c.kind === 'ny' ? '#fff' : Y27.ink
+    ctx.font = `600 ${Math.round(ch * 0.22)}px ${SANS}`
+    ctx.fillText(String(c.day), mid, ny + ch * 0.08)
+    if (c.note) {
+      ctx.fillStyle = c.kind === 'ny' ? '#fff' : Y27.soft
+      ctx.font = `500 ${Math.round(ch * 0.105)}px ${SANS}`
+      const words = c.note.split(' ')
+      const half = Math.ceil(words.length / 2)
+      const lines =
+        c.note.length > 9 ? [words.slice(0, half).join(' '), words.slice(half).join(' ')] : [c.note]
+      lines.forEach((l, k) => ctx.fillText(l, mid, Lo.weekY + ch * (0.76 + k * 0.125)))
+    }
+    ctx.textAlign = 'left'
+  })
+
+  // 공유 한 줄(템플릿) — 스토리만.
+  if (Lo.lineY != null) {
+    ctx.fillStyle = '#CFC9DF'
+    ctx.font = `italic 400 ${Lo.ipchunPx}px ${SERIF}`
+    wrap(ctx, D.line, x0, Lo.lineY, inner, Lo.ipchunLh)
+  }
+
+  // 첫 중요한 몇 주 상자 — 날짜 · 삶의 쪽 칩 · 한 줄 · 해 막대 · 달 글자 · 막대 설명.
+  const bx = x0
+  const by = Lo.boxY
+  const bw = inner
+  ctx.fillStyle = 'rgba(255,255,255,.05)'
+  rr(ctx, bx, by, bw, Lo.boxH, 32)
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(255,255,255,.12)'
+  ctx.lineWidth = 2
+  rr(ctx, bx, by, bw, Lo.boxH, 32)
+  ctx.stroke()
+  const px = bx + 56
+  const pw = bw - 112
+  let y = by + Lo.boxKickerPx + 52
+  if (D.first) {
+    ctx.fillStyle = Y27.sub
+    spacing(ctx, 4)
+    ctx.font = `600 ${Lo.boxKickerPx}px ${SANS}`
+    ctx.fillText(D.first.kicker, px, y)
+    spacing(ctx, 0)
+    y += Lo.rangePx + 18
+    ctx.font = `700 ${Lo.chipPx}px ${SANS}`
+    const chipW = ctx.measureText(D.first.area).width + 48
+    ctx.fillStyle = Y27.ink
+    fitText(ctx, D.first.range, px, y, pw - chipW - 24, Lo.rangePx, (p) => `700 ${p}px ${SANS}`)
+    const rangeW = Math.min(ctx.measureText(D.first.range).width, pw - chipW - 24)
+    const chipX = px + rangeW + 24
+    const chipH = Lo.chipPx * 1.42
+    ctx.fillStyle = Y27.violet
+    rr(ctx, chipX, y - chipH * 0.78, chipW, chipH, 12)
+    ctx.fill()
+    ctx.fillStyle = Y27.dark
+    ctx.font = `700 ${Lo.chipPx}px ${SANS}`
+    ctx.fillText(D.first.area, chipX + 24, y)
+    y += Lo.boxLineLh + 26
+    ctx.fillStyle = Y27.soft
+    ctx.font = `500 ${Lo.boxLinePx}px ${SANS}`
+    y += (wrap(ctx, D.first.line, px, y, pw, Lo.boxLineLh) - 1) * Lo.boxLineLh
+    y += Lo.boxLineLh
+  }
+  const barH = Math.round(Lo.boxLinePx * 1.3)
+  ctx.fillStyle = 'rgba(255,255,255,.10)'
+  rr(ctx, px, y, pw, barH, barH / 2)
+  ctx.fill()
+  for (const b of D.bars) {
+    ctx.fillStyle = b.lit ? Y27.violet : Y27.gray
+    rr(ctx, px + b.a * pw, y, Math.max(barH, (b.b - b.a) * pw), barH, barH / 2)
+    ctx.fill()
+  }
+  y += barH + Lo.boxLinePx + 8
+  ctx.fillStyle = Y27.sub
+  ctx.font = `600 ${Math.round(Lo.boxLinePx * 0.78)}px ${SANS}`
+  ctx.textAlign = 'center'
+  // 달 머리글은 그 달 시작 조금 뒤에 — 끝 칸(다음 해 2월 첫날, x≈1)은 붙어 보여 뺀다.
+  for (const t of D.ticks) if (t.x <= 0.95) ctx.fillText(t.label, px + (t.x + 0.02) * pw, y)
+  ctx.textAlign = 'left'
+  y += Lo.boxLineLh
+  ctx.font = `500 ${Math.round(Lo.boxLinePx * 0.82)}px ${SANS}`
+  wrap(ctx, D.caption, px, y, pw, Math.round(Lo.boxLineLh * 0.85))
+
+  // 바닥 — 'Find yours free' · 'destinypal.com/2027'.
+  ctx.fillStyle = Y27.ink
+  ctx.font = `700 ${Lo.footerPx}px ${SANS}`
+  ctx.fillText(D.footer.left, x0, Lo.footerY)
+  ctx.fillStyle = Y27.sub
+  ctx.font = `500 ${Math.round(Lo.footerPx * 0.9)}px ${SANS}`
+  ctx.textAlign = 'right'
+  ctx.fillText(D.footer.right, W - Lo.pad, Lo.footerY)
   ctx.textAlign = 'left'
 }

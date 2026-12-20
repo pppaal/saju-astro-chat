@@ -10,6 +10,12 @@ const h = vi.hoisted(() => ({
   push: vi.fn(),
   refresh: vi.fn(),
   stored: null as null | Record<string, unknown>,
+  deviceTz: null as string | null,
+}))
+
+vi.mock('@/lib/datetime/dayBasisShared', async (orig) => ({
+  ...(await orig<typeof import('@/lib/datetime/dayBasisShared')>()),
+  deviceTimeZone: () => h.deviceTz,
 }))
 
 vi.mock('next/navigation', () => ({
@@ -44,6 +50,7 @@ vi.mock('@/app/(main)/components/BirthInfoModal', () => ({
     ) : null,
 }))
 
+import { renderToString } from 'react-dom/server'
 import YearLanding from '@/app/2027/YearLanding'
 import { packCoverLine } from '@/app/2027/packCover'
 
@@ -51,6 +58,7 @@ beforeEach(() => {
   h.push.mockReset()
   h.refresh.mockReset()
   h.stored = null
+  h.deviceTz = null
 })
 
 describe('/2027 landing', () => {
@@ -61,7 +69,7 @@ describe('/2027 landing', () => {
     ).toBeVisible()
     expect(screen.getByText('Free preview')).toBeInTheDocument()
     expect(
-      screen.getByText('Your first stretch in full, with the reasons from both sides')
+      screen.getByText('Your first key weeks in full, with the reasons from both sides')
     ).toBeInTheDocument()
     expect(screen.getByText('25 credits, one time')).toBeInTheDocument()
     // 크레딧이 실제로 얼마인지 — pricing.ts 의 그리드 팩 값(표시만).
@@ -104,6 +112,64 @@ describe('/2027 landing', () => {
     expect(h.push).toHaveBeenCalledWith('/2027?lang=en&date=1990-05-15')
     fireEvent.click(screen.getByRole('button', { name: 'Use different birth info' }))
     expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+})
+
+// 성장 계획 #6 — 폼 위 한 줄: 엔진의 입춘 순간(2027-02-04T01:46Z, 출생 정보 없음)을 기기 존의 시계로.
+describe('/2027 landing: the Korean new year in your time zone, above the form', () => {
+  const NY = { utc: '2027-02-04T01:46:00Z', serverZone: 'America/New_York' }
+
+  it('the server draws it in its guessed zone (no hydration mismatch)', () => {
+    const html = renderToString(
+      <YearLanding lang="en" year={2027} price={25} signedIn={false} newYear={NY} />
+    )
+    // 시각은 한 덩어리(줄바꿈 없는 빈칸) — '8:46' / 'PM' 으로 갈리지 않는다.
+    expect(html).toContain('Wed, Feb 3, 8:46\u00a0PM')
+    expect(html).toContain('Eastern time')
+  })
+
+  it('after mount it follows the device zone', () => {
+    h.deviceTz = 'America/Los_Angeles'
+    render(<YearLanding lang="en" year={2027} price={25} signedIn={false} newYear={NY} />)
+    const line = screen.getByTestId('year-landing-ipchun')
+    expect(line).toHaveTextContent(
+      'The Korean new year starts Wed, Feb 3, 5:46 PM your time (Pacific time). Not Jan 1. Korean saju turns the year at Ipchun, the first day of spring.'
+    )
+    // 폼(버튼) 위에 있다.
+    const cta = screen.getByRole('button', { name: 'See my free preview' })
+    expect(line.compareDocumentPosition(cta) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('a device in Korea sees the next morning; a UTC or unknown device keeps the server zone', () => {
+    h.deviceTz = 'Asia/Seoul'
+    const { unmount } = render(
+      <YearLanding lang="en" year={2027} price={25} signedIn={false} newYear={NY} />
+    )
+    expect(screen.getByTestId('year-landing-ipchun')).toHaveTextContent(
+      'Thu, Feb 4, 10:46 AM your time (Korea time)'
+    )
+    unmount()
+    for (const tz of ['UTC', 'Etc/GMT+5', 'Nowhere/Bogus']) {
+      h.deviceTz = tz
+      const r = render(
+        <YearLanding lang="en" year={2027} price={25} signedIn={false} newYear={NY} />
+      )
+      expect(screen.getByTestId('year-landing-ipchun')).toHaveTextContent(
+        'Wed, Feb 3, 8:46 PM your time (Eastern time)'
+      )
+      r.unmount()
+    }
+  })
+
+  it('no instant, no line (and nothing in the error screen)', () => {
+    render(<YearLanding lang="en" year={2027} price={25} signedIn={false} />)
+    expect(screen.queryByTestId('year-landing-ipchun')).not.toBeInTheDocument()
+  })
+
+  it('no "stretch" anywhere on the English landing', () => {
+    h.deviceTz = 'America/Chicago'
+    render(<YearLanding lang="en" year={2027} price={25} signedIn={false} newYear={NY} />)
+    expect(screen.getByTestId('year-landing').textContent).not.toMatch(/stretch/i)
   })
 })
 

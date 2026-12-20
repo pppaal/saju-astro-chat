@@ -13,10 +13,12 @@
  */
 import type { Area } from './areas'
 import {
+  AREA_EMPHASIS,
   AREA_LABEL,
   AREA_PLAIN,
   calClock,
   calDate,
+  calDateLong,
   isMoonGuess,
   skySpreadOf,
   type CalCall,
@@ -26,11 +28,12 @@ import {
   type CalStretch,
   type YearCalendar,
 } from './calendarModel'
-import { signatureLabel, templateDay, templateYearCalendarText } from './calendarTemplates'
+import { josa, signatureLabel, templateDay, templateYearCalendarText } from './calendarTemplates'
 import { icsDate, icsUtc, type IcsEvent } from './ics'
 import { icsBacklinkLine, icsBacklinkUrl } from '@/lib/share/icsBacklink'
 import type { YearCalendarText } from './reportSchema'
 import { yearCalendarMainSize } from './validate'
+import { keepTogether } from './newYearClock'
 import type {
   CellTone,
   ShareCardData,
@@ -44,6 +47,7 @@ import type {
   ViewTile,
   ViewTone,
   ViewYourCall,
+  Year2027CardData,
   YearCalendarView,
   YearPreviewView,
 } from './calendarViewTypes'
@@ -121,6 +125,39 @@ const PILL_LONG = {
   mixed: { ko: '섞인 구간 · 천천히', en: 'Mixed stretch · go gently' },
 } as const
 const CALL_SPAN_TITLE = { ko: '내가 정하는 구간', en: 'Your-call stretch' } as const
+/**
+ * 무료 미리보기의 낱말(성장 계획 #6) — 영어 'stretch' 대신 'weeks'. 산 리포트는 그대로(위 표). 미리보기의
+ * 첫 몇 주 카드 · 그 정점 날 · 파일 일정만 이 표를 쓴다(IcsCtx.weeks).
+ */
+const PILL_WEEKS = {
+  clear: { ko: '또렷한 몇 주', en: 'Clear weeks' },
+  mixed: { ko: '섞인 몇 주', en: 'Mixed weeks' },
+} as const
+const PILL_LONG_WEEKS = {
+  clear: PILL_WEEKS.clear,
+  mixed: { ko: '섞인 몇 주 · 천천히', en: 'Mixed weeks · go gently' },
+} as const
+/** 출생 시각 없이 달에 걸린 몇 주의 "Why mixed" — 엔진 문장(TONE_WHY.moonGuess)과 같은 뜻, 미리보기 낱말. */
+const MOON_GUESS_WEEKS = {
+  ko: '출생 시각 없이는 달의 자리를 대강만 알아서, 이 몇 주는 "아마도"예요. 날짜가 몇 주에서 몇 달까지 움직일 수 있어요.',
+  en: 'Without a birth time we only know your Moon roughly, so these weeks are only a maybe. Their dates could move by weeks or months.',
+} as const
+/**
+ * 무료 'My 2027' 카드의 첫 몇 주 한 줄 — 페이지가 '아마도'(MOON_GUESS_WEEKS)를 쓰는 바로 그때(ViewStretch
+ * .moonGuess) 카드도 단정하지 않는다. 카드 상자는 두 줄 자리라 짧게(스토리 · 게시물 둘 다 두 줄).
+ */
+const CARD_FIRST_LINE = {
+  firm: {
+    ko: '이 몇 주 동안 사주와 내 출생 차트가 내 삶의 같은 쪽을 가리켜요.',
+    en: 'In these weeks, Korean saju and my birth chart point at the same part of my life.',
+  },
+  maybe: {
+    ko: '"아마도"예요. 출생 시각이 없어 달의 자리가 대강이라 날짜가 움직일 수 있어요.',
+    en: 'Only a maybe: with no birth time, my Moon is a rough guess, so dates could move.',
+  },
+} as const
+const pillOf = (tone: 'clear' | 'mixed', lang: L, weeks?: boolean) =>
+  (weeks ? PILL_WEEKS : PILL)[tone][lang]
 
 /** your call 한 구간의 두 당김 — "사주는 X, 별은 Y" 를 쉬운 말로(엔진 kind · 영역에서). */
 export function callPulls(c: Pick<CalCall, 'kind' | 'sajuArea' | 'skyArea'>, lang: L): string {
@@ -203,6 +240,11 @@ interface IcsCtx {
    * + URL: 속성(맨 /calendar, 출생 정보 없음). 산 리포트의 파일 · 공유 화면은 그대로.
    */
   backlink?: boolean
+  /**
+   * 미리보기 낱말(성장 계획 #6) — 결 알약 · 파일 제목 · 파일 이름 · 정점 날 한 줄에 'stretch' 대신 'weeks'.
+   * 무료 /2027 미리보기만 켠다. 산 리포트는 그대로.
+   */
+  weeks?: boolean
 }
 
 /** 설명 줄들 끝에 되돌아오는 링크를 붙이고(켜졌을 때) URL 을 고른다. */
@@ -259,7 +301,7 @@ function stretchIcs(
   const lang = c.lang
   return {
     uid: uidOf(c, s.ref),
-    title: `${PILL[s.tone][lang]}: ${t.title} (DestinyPal ${c.year})`,
+    title: `${pillOf(s.tone, lang, c.weeks)}: ${t.title} (DestinyPal ${c.year})`,
     ...withBacklink(
       [
         t.line,
@@ -275,7 +317,7 @@ function stretchIcs(
     allDay: true,
     start: icsDate(s.from),
     end: icsDate(addDays(s.to, 1)),
-    file: fileDay(s.from, 'stretch-', c),
+    file: fileDay(s.from, c.weeks ? 'key-weeks-' : 'stretch-', c),
   }
 }
 
@@ -421,12 +463,13 @@ function stretchView(
   const toYear = parts(s.to)[0]
   const peakDay = s.peakRef ? cal.days.find((d) => d.ref === s.peakRef) : undefined
   const peakTitle = s.peakRef ? days.get(s.peakRef)?.title : undefined
+  const moonGuess = isMoonGuess(s.sky)
   return {
     ref: s.ref,
     anchor: `yr-${s.ref}`,
     tone: s.tone,
-    pill: PILL_LONG[s.tone][lang],
-    pillShort: PILL[s.tone][lang],
+    pill: (ics.weeks ? PILL_LONG_WEEKS : PILL_LONG)[s.tone][lang],
+    pillShort: pillOf(s.tone, lang, ics.weeks),
     areaLabel: AREA_LABEL[s.area as Area][lang],
     from: s.from,
     to: s.to,
@@ -445,7 +488,8 @@ function stretchView(
     tagsSaju: tagsOf(s.tags.saju, lang),
     tagsSky: tagsOf(s.tags.sky, lang),
     whyToneLabel: WHY_TONE_LABEL[s.tone][lang],
-    whyTone: s.whyTone[lang],
+    whyTone: ics.weeks && moonGuess ? MOON_GUESS_WEEKS[lang] : s.whyTone[lang],
+    moonGuess,
     peak:
       peakDay && peakTitle
         ? {
@@ -475,10 +519,11 @@ function dayView(
       : inStretch
         ? {
             tone: inStretch.tone,
-            label: `${PILL[inStretch.tone][lang]} · ${stretchTitle(inStretch.ref) ?? ''}`.replace(
-              / · $/,
-              ''
-            ),
+            label:
+              `${pillOf(inStretch.tone, lang, ics.weeks)} · ${stretchTitle(inStretch.ref) ?? ''}`.replace(
+                / · $/,
+                ''
+              ),
             anchor: `yr-${inStretch.ref}`,
           }
         : { tone: 'call', label: CALL_SPAN_TITLE[lang], anchor: 'yr-yourcall' }
@@ -848,21 +893,200 @@ function previewUnknown(cal: YearCalendar, lang: L): YearPreviewView['unknown'] 
     lines.push(
       ko
         ? `${monthSpan(s.from, s.to, lang)} ${AREA_PLAIN[s.area].ko} 구간은 달에 걸려 있어 '아마'일 뿐이에요. 몇 주에서 몇 달까지 움직일 수 있어요.`
-        : `The ${monthSpan(s.from, s.to, lang)} stretch for ${AREA_PLAIN[s.area].en} hangs on your Moon, so it is only a maybe; it can move by weeks or months.`
+        : `The ${monthSpan(s.from, s.to, lang)} key weeks for ${AREA_PLAIN[s.area].en} hang on your Moon, so they are only a maybe; they can move by weeks or months.`
     )
   lines.push(
     ko
       ? '사주는 생각과 만드는 일 쪽을 읽지 못해요(태어난 시에 있어요).'
       : "Saju can't read your ideas side (it sits in the hour you were born)."
   )
+  // 이 안내는 첫 몇 주 카드 밑에 놓인다 — 해 막대는 위, '한 장의 그림으로 보는 나'는 아래(구매 상자 뒤).
+  // 무엇이 바뀔 수 있는지를 화면에 있는 이름으로 가리킨다('나의 그림' · '만나는 횟수' 같은 말 없이).
   lines.push(
     ko
-      ? '시각을 넣으면 나를 보여 주는 그림과 사주와 내 별이 만나는 횟수가 바뀔 수 있어요.'
-      : 'Once you add a time, your one picture and how often saju and your stars meet may change.'
+      ? "태어난 시각을 넣으면 위의 막대와 아래의 '한 장의 그림으로 보는 나'가 바뀔 수 있어요."
+      : 'Adding your birth time may change the bars above and “You, in one picture” further down.'
   )
   return {
     title: ko ? '태어난 시각이 없으면' : 'Without your birth time',
     line: lines.join(' '),
+  }
+}
+
+/** 삶의 쪽 짧은 이름 — 칩 · 같은 삶의 쪽 줄('Work') · 화살표 줄('work'). 엔진 영역 그대로. */
+function areaShort(area: Area, lang: L): { name: string; word: string } {
+  const w = AREA_EMPHASIS[area][lang]
+  return lang === 'ko' ? { name: w, word: w } : { name: w[0].toUpperCase() + w.slice(1), word: w }
+}
+
+/**
+ * 미리보기 첫 화면(성장 계획 #6) — 개인적이고 확인할 수 있는 것부터: 내 시간의 사주 새해(입춘, 한 번만
+ * 쉬운 말로 설명) → 첫 중요한 몇 주(날짜 · 삶의 쪽). 해 막대 밑 작은 글은 막대의 뜻만(개수 없이).
+ * 모두 엔진 값(입춘 순간 · 첫 구간 · 개수)이다. 잠긴 구간의 날짜 · 영역 · 글은 싣지 않는다.
+ */
+function previewLead(
+  ny: YearPreviewView['newYear'],
+  first: ViewStretch | null,
+  firstStretch: CalStretch | null,
+  n: number,
+  Y: number,
+  lang: L
+): YearPreviewView['lead'] {
+  const ko = lang === 'ko'
+  const area = firstStretch ? areaShort(firstStretch.area, lang).word : null
+  // 입춘 설명은 한 문장만 — 한국 날짜 · 음력설 · 설날은 아래 '2월, 내 달력에서' 카드(febNote)로(폰 첫 화면에
+  // 첫 몇 주의 세 줄이 다 보이게, 그리고 '사주 새해' 옆에 또 다른 '한국의 새해'를 두지 않게).
+  return {
+    kicker: ko ? '나의 사주 새해가 시작되는 때' : 'Your Korean new year starts',
+    date: ny.dateShort,
+    time: ny.time,
+    timeNote: ko ? '내 시간' : 'your time',
+    ipchun: ko
+      ? '1월 1일이 아니에요. 한국 사주는 봄이 시작되는 날, 입춘에 해를 바꿔요.'
+      : 'Not Jan 1. Korean saju turns the year at Ipchun, the first day of spring.',
+    firstWeeks:
+      first && area
+        ? ko
+          ? `나의 첫 중요한 몇 주: ${first.rangeLabel}, ${area}`
+          : `Your first key weeks: ${first.rangeLabel}, ${area}`
+        : null,
+    // 막대 설명에는 개수를 쓰지 않는다 — 겹치는 몇 주는 막대 하나로 보여 셀 수 없고, 개수는 우연 수준이다
+    // (연간 우연 시험). 잠긴 벽의 'N more sets of key weeks' 는 그대로.
+    stripNote: n
+      ? ko
+        ? '막대: 한국 사주와 내 출생 차트가 삶의 같은 쪽을 가리키는 몇 주.'
+        : `${n === 1 ? 'Bar: the weeks' : 'Bars: weeks'} when Korean saju and your birth chart point at the same part of your life.`
+      : ko
+        ? `${Y}년에는 한국 사주와 내 출생 차트가 같은 몇 주에 삶의 같은 쪽을 가리키는 때가 없어요.`
+        : `In ${Y}, Korean saju and your birth chart never point at the same part of your life in the same weeks.`,
+  }
+}
+
+/**
+ * '2월, 내 달력에서' 카드의 한 줄 — 그 순간 한국 날짜, 그리고 음력설(한국에선 설날)은 입춘과 다른 명절이라는
+ * 것. 모두 엔진 값(입춘의 한국 날짜 · 미국 음력설 · 한국 설날). 첫 화면의 입춘 문장에서 옮겨 왔다.
+ */
+function febNoteOf(
+  koreaDate: string | null,
+  lny: string | null,
+  seollal: string | null,
+  lang: L
+): string | null {
+  const ko = lang === 'ko'
+  const korea = koreaDate
+    ? ko
+      ? `내 사주 해가 바뀌는 순간, 한국은 이미 ${koreaDate}이에요.`
+      : `When your saju year turns, it’s already ${koreaDate} in Korea.`
+    : ''
+  const holiday =
+    lny && seollal && lny !== seollal
+      ? ko
+        ? `음력설은 따로 있는 명절이에요: ${lny}, 한국의 설날은 ${seollal}.`
+        : `Lunar New Year is a different holiday: ${lny}, or ${seollal} in Korea, where it’s called Seollal.`
+      : lny
+        ? ko
+          ? `음력설(한국의 설날)은 따로 있는 명절이에요: ${lny}.`
+          : `Lunar New Year (Seollal in Korea) is a different holiday: ${lny}.`
+        : ''
+  const out = [korea, holiday].filter(Boolean).join(' ')
+  return out || null
+}
+
+/**
+ * 무료 첫 몇 주의 세 줄(열린 채로) — 사주 → 영역 · 출생 차트 → 영역 · 같은 삶의 쪽: 영역, 날짜. 엔진의
+ * 수렴은 두 체계가 같은 영역을 같은 주에 가리키는 창이라 두 줄의 영역은 언제나 같다(crossTimeline).
+ * "agree" 라고 하지 않는다 — 같은 삶의 쪽을 가리킨다고만.
+ */
+function previewCross(s: ViewStretch, area: Area, lang: L): NonNullable<YearPreviewView['cross']> {
+  const ko = lang === 'ko'
+  const a = areaShort(area, lang)
+  return {
+    kicker: ko ? '나의 첫 중요한 몇 주 · 무료' : 'Your first key weeks · free',
+    area: a.name,
+    rows: [
+      { side: 'saju', who: ko ? '한국 사주' : 'Korean saju', area: a.word },
+      { side: 'sky', who: ko ? '내 출생 차트' : 'Your birth chart', area: a.word },
+    ],
+    same: ko
+      ? `같은 삶의 쪽: ${a.name}, ${s.rangeLabel}`
+      : `Same part of life: ${a.name}, ${s.rangeLabel}`,
+    why: ko
+      ? `두 쪽이 왜 ${a.word}${josa(a.word, '을', '를')} 가리키나요`
+      : `Why each side says ${a.word}`,
+  }
+}
+
+/**
+ * 무료 'My 2027' 카드(성장 계획 #5) — 미리보기 첫 화면과 같은 엔진 값만: 입춘 순간(보는 사람 존) · 그 주 ·
+ * 첫 구간(날짜 · 삶의 쪽) · 해 막대 자리(cal.share — 결 없이, 첫 구간만 밝게) · 템플릿 공유 한 줄.
+ * 만나는 횟수 · 잠긴 구간의 날짜 · 영역 · 글 · 이름 · 출생 정보 · 가격은 싣지 않는다.
+ */
+function previewCard(
+  cal: YearCalendar,
+  chrome: ViewChrome,
+  ny: YearPreviewView['newYear'],
+  first: ViewStretch | null,
+  firstStretch: CalStretch | null,
+  shareLine: string,
+  lang: L
+): Year2027CardData {
+  const ko = lang === 'ko'
+  const Y = cal.targetYear
+  const ip = cal.clocks.ipchun.date
+  const lny = cal.clocks.lunarNewYear
+  const sun = addDays(ip, -weekday(ip))
+  const week: Year2027CardData['week'] = Array.from({ length: 7 }, (_, i) => {
+    const d = addDays(sun, i)
+    const kind = d === ip ? 'ny' : lny && d === lny ? 'lny' : null
+    return {
+      dow: ko ? DOW_KO[i] : DOW_EN[i].slice(0, 1),
+      day: parts(d)[2],
+      kind,
+      note:
+        kind === 'ny'
+          ? ko
+            ? `새해 ${ny.time}`
+            : `new year ${ny.time}`
+          : kind === 'lny'
+            ? ko
+              ? '음력설'
+              : 'Lunar New Year'
+            : null,
+    }
+  })
+  const area = firstStretch ? areaShort(firstStretch.area, lang) : null
+  return {
+    header: ko
+      ? `나의 ${Y} · ${chrome.yearName}의 해`
+      : `MY ${Y} · ${chrome.yearName.toUpperCase()} YEAR`,
+    sub: ko ? '사주 + 나의 서양 출생 차트' : 'KOREAN SAJU + MY WESTERN BIRTH CHART',
+    kicker: ko ? '나의 사주 새해' : 'My Korean new year',
+    date: ko ? `${ny.dateShort},` : `${ny.dateShort.replace(', ', ' ')},`,
+    time: `${ny.time} ${chrome.tzAbbr}`,
+    // 'Not Jan 1.' 은 한 덩어리 — 게시물 카드에서 'Not' / 'Jan 1.' 로 갈리지 않게.
+    ipchun: ko
+      ? `사주는 봄이 시작되는 입춘에 해를 바꿔요. ${keepTogether('1월 1일이 아니에요.')}`
+      : `Korean saju starts the year at Ipchun, the first day of spring. ${keepTogether('Not Jan 1.')}`,
+    week,
+    first:
+      first && area
+        ? {
+            kicker: ko ? '나의 첫 중요한 몇 주' : 'MY FIRST KEY WEEKS',
+            range: first.rangeLabel,
+            area: area.name,
+            // 영역은 칩(area)이 말한다 — 줄은 영역 단어를 다시 넣지 않는다('…here: you.' 처럼 어색해지지 않게).
+            // 출생 시각 없이 달에 걸린 첫 몇 주면 페이지(whyTone)와 같은 값으로 '아마도'라고 쓴다.
+            line: CARD_FIRST_LINE[first.moonGuess ? 'maybe' : 'firm'][lang],
+          }
+        : null,
+    bars: cal.share.bars.map((b, i) => ({ a: b.a, b: b.b, lit: !!firstStretch && i === 0 })),
+    ticks: cal.share.ticks.map((t) => ({ label: t.label[lang], x: t.x })),
+    caption: ko
+      ? '막대 하나: 두 쪽이 내 삶의 같은 쪽을 가리키는 몇 주.'
+      : 'Each bar: weeks when the two point at the same part of my life.',
+    line: shareLine,
+    footer: { left: ko ? '내 것도 무료로' : 'Find yours free', right: `destinypal.com/${Y}` },
+    fileBase: `my-${Y}-card`,
   }
 }
 
@@ -871,7 +1095,7 @@ export function buildYearPreviewView(cal: YearCalendar, lang: L): YearPreviewVie
   const Y = cal.targetYear
   const chrome = chromeOf(cal, lang)
   const tpl = templateYearCalendarText(cal, lang)
-  const ics: IcsCtx = { uidBase: 'preview', year: Y, lang, backlink: true }
+  const ics: IcsCtx = { uidBase: 'preview', year: Y, lang, backlink: true, weeks: true }
   const first = cal.stretches[0] ?? null
   const ip = cal.clocks.ipchun
   const nx = cal.clocks.nextIpchun
@@ -932,26 +1156,35 @@ export function buildYearPreviewView(cal: YearCalendar, lang: L): YearPreviewVie
     const peak = first.peakRef ? cal.days.find((d) => d.ref === first.peakRef) : undefined
     const titles = new Map<string, { title: string }>()
     if (peak) {
-      const pt = templateDay(cal, peak, lang)
+      const pt = templateDay(cal, peak, lang, { weeks: true })
       titles.set(peak.ref, pt)
       days[peak.ref] = dayView(cal, peak, pt, () => t.title, lang, ics)
     }
     firstView = stretchView(cal, first, t, titles, lang, ics)
   }
   const sig = tpl.signature
+  const koreaDate = ip.korea.date !== ip.date ? calDate(ip.korea.date, lang, Y) : null
+  const lunarNewYear = cal.clocks.lunarNewYear ? calDate(cal.clocks.lunarNewYear, lang, Y) : null
+  const seollal = cal.clocks.seollal ? calDate(cal.clocks.seollal, lang, Y) : null
+  const newYear: YearPreviewView['newYear'] = {
+    dateLong: dowShort(ip.date, lang, Y),
+    dateShort: calDateLong(ip.date, lang, Y),
+    // newYearClockIn 과 같은 글 — 시각은 한 덩어리('7:46 PM' 이 줄에서 갈리지 않게).
+    time: keepTogether(calClock(ip.time, lang)),
+    koreaDate,
+    lunarNewYear,
+    seollal,
+    febNote: febNoteOf(koreaDate, lunarNewYear, seollal, lang),
+  }
 
   return {
     ...chrome,
     count: cal.counts.stretches,
     strip: { blocks, ticks },
     signature: { label: sig.label, line: sig.line, extra: sig.extra ?? null },
-    newYear: {
-      dateLong: dowShort(ip.date, lang, Y),
-      time: calClock(ip.time, lang),
-      koreaDate: ip.korea.date !== ip.date ? calDate(ip.korea.date, lang, Y) : null,
-      lunarNewYear: cal.clocks.lunarNewYear ? calDate(cal.clocks.lunarNewYear, lang, Y) : null,
-      seollal: cal.clocks.seollal ? calDate(cal.clocks.seollal, lang, Y) : null,
-    },
+    newYear,
+    lead: previewLead(newYear, firstView, first, cal.counts.stretches, Y, lang),
+    cross: firstView && first ? previewCross(firstView, first.area, lang) : null,
     feb: febIdx >= 0 ? lockedMonth(cal.months[febIdx], febIdx) : null,
     first: firstView,
     days,
@@ -972,5 +1205,6 @@ export function buildYearPreviewView(cal: YearCalendar, lang: L): YearPreviewVie
       days: cal.counts.days,
     },
     stamp: `${cal.asOf.replace(/-/g, '')}T000000Z`,
+    card: previewCard(cal, chrome, newYear, firstView, first, tpl.shareLine, lang),
   }
 }

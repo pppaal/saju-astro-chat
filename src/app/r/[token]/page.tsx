@@ -21,6 +21,8 @@ import { buildCurveSvg, curveSvgDataUri } from '@/lib/share/curveSvg'
 import { recordCounter } from '@/lib/metrics/index'
 import { withShareUtm } from '@/lib/share/shareUtm'
 import { KO_ENABLED } from '@/i18n/localeSwitch'
+import { MonthMarksGrid } from '@/components/share/MonthMarksGrid'
+import { LIGHT_MARKS, MARK_WORDS, decodeMarks, markDataUri } from '@/lib/share/dayMarks'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -48,6 +50,14 @@ const CARD_BORDER = '1px solid rgba(169,131,59,0.16)'
 const CARD_SHADOW = '0 8px 22px rgba(120,90,30,0.06)'
 const CTA_BG = 'linear-gradient(135deg, #B98E3C, #C9A85F)'
 const CTA_SHADOW = '0 10px 26px rgba(169,131,59,0.26)'
+// 쉬운 달력 표시의 글자색(FortuneCalendar.module.css 의 --sun-ink · --cloud-ink · --ink-2 계열).
+const MARK_INK = {
+  best: '#9a5200',
+  good: '#9a5200',
+  mixed: '#6c665b',
+  ordinary: '#6c665b',
+  easy: '#44607a',
+} as const
 // 라이트 곡선 테마 — buildCurveSvg 에 넘기는 라이트 페이퍼용 색.
 const LIGHT_CURVE = {
   stroke: AMBER,
@@ -59,8 +69,20 @@ const LIGHT_CURVE = {
   dotStroke: '#FBF6EC',
 }
 
+// 각 분기 제목은 이미 '— DestinyPal' 을 달고 있다 — absolute 로 루트 템플릿('%s | DestinyPal')이
+// 브랜드를 한 번 더 붙이지 않게 하고(' — DestinyPal | DestinyPal'), canonical 은 홈('/', 루트 기본값)이
+// 아니라 이 공유 주소 자신을 가리킨다(noindex 는 그대로).
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { token } = await params
+  const meta = await shareMetadata(token)
+  return {
+    ...meta,
+    title: typeof meta.title === 'string' ? { absolute: meta.title } : meta.title,
+    alternates: { canonical: `/r/${encodeURIComponent(token)}` },
+  }
+}
+
+async function shareMetadata(token: string): Promise<Metadata> {
   const reading = await getShareLink(token)
   if (!reading) {
     return { title: 'DestinyPal Tarot', robots: { index: false, follow: false } }
@@ -459,6 +481,7 @@ export default async function SharedReadingPage({ params }: PageProps) {
   // 운흐름 캘린더 공유 — 기간 한 줄 총평이 주인공. 별도 레이아웃.
   if (isCalendarShare(reading)) {
     recordCounter('calendar.share.viewed', 1)
+    const calMarks = reading.firstDow !== undefined ? decodeMarks(reading.marks) : null
     return (
       <main
         style={{
@@ -527,32 +550,47 @@ export default async function SharedReadingPage({ params }: PageProps) {
             {reading.headline}
           </h1>
 
-          {reading.curve && reading.curve.length >= 2
-            ? (() => {
-                const curveImg = curveSvgDataUri(
-                  buildCurveSvg({
-                    scores: reading.curve,
-                    markerIndex: reading.markerIndex ?? -1,
-                    width: 560,
-                    height: 140,
-                    strokeWidth: 3,
-                    theme: LIGHT_CURVE,
-                  })
-                )
-                return (
-                  <div style={{ marginTop: 24 }}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={curveImg}
-                      alt={isKo ? '이달 흐름 곡선' : 'Monthly flow'}
-                      width={560}
-                      height={140}
-                      style={{ maxWidth: '100%', height: 'auto' }}
-                    />
-                  </div>
-                )
-              })()
-            : null}
+          {/* 쉬운 달력의 'Share my month'(성장 계획 #5) — 곡선 대신 날 표시 칸(표시만, 점수 없음). */}
+          {calMarks ? (
+            <>
+              <MonthMarksGrid
+                kinds={calMarks}
+                firstDow={reading.firstDow ?? 0}
+                locale={isKo ? 'ko' : 'en'}
+                palette={LIGHT_MARKS}
+              />
+              <p style={{ marginTop: 10, fontSize: 12.5, color: MUTE, lineHeight: 1.6 }}>
+                {isKo
+                  ? '하루하루를 다른 사람이 아니라 같은 달의 다른 날과 비교한 표시예요.'
+                  : 'Each day is compared with the other days of the same month, not with other people.'}
+              </p>
+            </>
+          ) : reading.curve && reading.curve.length >= 2 ? (
+            (() => {
+              const curveImg = curveSvgDataUri(
+                buildCurveSvg({
+                  scores: reading.curve,
+                  markerIndex: reading.markerIndex ?? -1,
+                  width: 560,
+                  height: 140,
+                  strokeWidth: 3,
+                  theme: LIGHT_CURVE,
+                })
+              )
+              return (
+                <div style={{ marginTop: 24 }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={curveImg}
+                    alt={isKo ? '이달 흐름 곡선' : 'Monthly flow'}
+                    width={560}
+                    height={140}
+                    style={{ maxWidth: '100%', height: 'auto' }}
+                  />
+                </div>
+              )
+            })()
+          ) : null}
 
           {reading.highlights?.length ? (
             <ul
@@ -820,7 +858,14 @@ export default async function SharedReadingPage({ params }: PageProps) {
   // 하루(일진) 공유 — 점수 + 한 줄 + 이달 흐름 곡선이 주인공.
   if (isDayShare(reading)) {
     recordCounter('calendar.dayShare.viewed', 1)
-    const accent = reading.tone === 'caution' ? ROSE : reading.tone === 'mixed' ? AMBER : GOLD_INK
+    // 표시가 있는 공유(쉬운 달력)는 달력 화면의 글자색 — 해는 호박색, 구름은 푸른 회색, 줄은 회색.
+    const accent = reading.mark
+      ? MARK_INK[reading.mark]
+      : reading.tone === 'caution'
+        ? ROSE
+        : reading.tone === 'mixed'
+          ? AMBER
+          : GOLD_INK
     const curveImg =
       reading.curve && reading.curve.length >= 2
         ? curveSvgDataUri(
@@ -892,19 +937,45 @@ export default async function SharedReadingPage({ params }: PageProps) {
           >
             {reading.dateLabel}
           </p>
-          <div
-            style={{
-              marginTop: 10,
-              display: 'flex',
-              alignItems: 'baseline',
-              justifyContent: 'center',
-              gap: 4,
-              color: accent,
-            }}
-          >
-            <span style={{ fontSize: 72, fontWeight: 800, lineHeight: 1 }}>{reading.score}</span>
-            <span style={{ fontSize: 22, fontWeight: 800 }}>{isKo ? '점' : ''}</span>
-          </div>
+          {/* 쉬운 달력의 'Share this day'(성장 계획 #5) — 점수 숫자 대신 표시 이름 + 아이콘. */}
+          {reading.mark && MARK_WORDS[reading.mark] ? (
+            <div
+              data-testid="share-day-mark"
+              style={{
+                marginTop: 14,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 12,
+                color: accent,
+              }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={markDataUri(reading.mark, { ...LIGHT_MARKS, cutout: '#FBF8F1' })}
+                alt=""
+                width={52}
+                height={52}
+              />
+              <span style={{ fontSize: 30, fontWeight: 800, lineHeight: 1.1 }}>
+                {MARK_WORDS[reading.mark].title[isKo ? 'ko' : 'en']}
+              </span>
+            </div>
+          ) : (
+            <div
+              style={{
+                marginTop: 10,
+                display: 'flex',
+                alignItems: 'baseline',
+                justifyContent: 'center',
+                gap: 4,
+                color: accent,
+              }}
+            >
+              <span style={{ fontSize: 72, fontWeight: 800, lineHeight: 1 }}>{reading.score}</span>
+              <span style={{ fontSize: 22, fontWeight: 800 }}>{isKo ? '점' : ''}</span>
+            </div>
+          )}
 
           <h1
             style={{

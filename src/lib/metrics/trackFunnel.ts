@@ -49,12 +49,12 @@ export type FunnelEvent =
   | 'calendar.form_view' // 처음 온 사람에게 생일 폼이 보임(/calendar BirthGate)
   | 'calendar.shown' // 내 달력이 그려짐(예시 달 제외, 한 화면에 한 번)
   | 'calendar.why_open' // 하루 시트의 'Why this day?' 접힘을 엶
-  | 'calendar.share' // 달력 공유(공유 버튼은 다음 팩 — 지금은 등록만)
+  | 'calendar.share' // 달력 공유 — Share my month · Share this day 가 링크를 공유 · 복사했을 때 한 번
   | 'calendar.month_switch' // 다른 달로 넘김
   | 'year.form_view' // /2027 생일 폼이 열림
   | 'year.preview_view' // /2027 무료 미리보기가 보임(한 화면에 한 번)
   | 'year.unlock_click' // 미리보기의 '열기'(구매) 버튼을 누름
-  | 'year.card_saved' // 무료 2027 카드 저장(카드는 다음 팩 — 지금은 등록만)
+  | 'year.card_saved' // 무료 My 2027 카드 — 공유 시트로 보냈거나 PNG 를 받았을 때 한 번
   // 두 무료 도구 사이 건너가기 — '/calendar 에서 온 2027 미리보기' 비율을 재려고(링크엔 꼬리표 없음).
   | 'calendar.year_click' // 내 달력 → 'When does your 2027 start? Free'
   | 'year.calendar_click' // 2027 미리보기 → "See this month's days, free"

@@ -97,6 +97,66 @@ status: living
 - 화면 모델: [`calendarView.ts`](../../src/lib/destiny/yearReport/calendarView.ts) — 컴포넌트
   (`src/components/yearReport/`)는 이 모델만 그린다.
 
+## 무료 미리보기 첫 화면
+
+`buildYearPreviewView` 의 `lead` · `cross`(성장 계획 #6) — 개인적이고 확인할 수 있는 것부터 보인다.
+
+- 큰 글: 내 시간의 사주 새해(입춘 순간, 엔진의 KASI 절입 — 보는 사람 tz 로 'Wed, Feb 3, 8:46 PM'). 입춘은
+  한 번만 쉬운 말로 설명한다.
+- 그다음 첫 중요한 몇 주(무료): 날짜 + 삶의 쪽, 열린 세 줄("Korean saju → work" · "Your birth chart →
+  work" · "Same part of life: Work, Apr 6 – May 4"). 두 줄의 영역은 수렴의 정의상 늘 같다.
+- 만나는 횟수(상한 5)는 해 막대 밑 작은 글로만. 서명 이름(그림 한 줄)은 구매 칸 뒤로.
+- 해 표시는 한 줄(작은 도장 + 'Fire Goat year · A free look before you unlock' — 위 막대가 이미 'Your
+  2027'). 출생 시각이 없을 때의 한계 안내('Without your birth time')는 사기 전에 보이되 첫 중요한 몇 주
+  카드 밑에 둔다 — 머리에 두면 폰(390×664)에서 첫 몇 주가 첫 화면 밖으로 밀렸다. 안내의 끝 문장은 바뀔 수
+  있는 것을 화면의 이름으로 가리킨다("the bars above and “You, in one picture” further down").
+- 영어 무료 미리보기 · `/2027` 첫 화면은 'stretch' 대신 'key weeks'(산 리포트의 글은 그대로).
+- 새 칸에는 첫 구간 · 입춘 · 개수만 있다 — 잠긴 구간의 날짜 · 영역 · 글은 없다(테스트
+  `yearReport.previewFirstScreen.test.ts` 가 칸마다 본다).
+- 출생 입력 전 첫 화면(`YearLanding`)의 입춘 한 줄은 출생 정보 없이 `ipchunUtcOf`(서버, 같은 KASI 순간) +
+  `newYearClockIn`(브라우저): 서버가 짐작한 존(dp_tz 쿠키 → IP 존 → 기본 존)으로 그리고, 마운트 뒤 기기
+  존(도시 존만 — UTC · Etc/\* 는 버림)으로 바꾼다.
+
+### 무료 '나의 2027' 카드 (성장 계획 #5)
+
+미리보기의 `card`(`Year2027CardData`) → `Year2027Card` 의 'Save my 2027 card'(무료, 오너 승인). 그림은
+브라우저 캔버스(`shareCardDraw.ts` 의 `drawYear2027Card`, 1080×1920 스토리 · 1080×1350 게시물)이고 모델
+호출 · 서버 저장은 없다. 글은 엔진 값과 고정 문장뿐: 내 시간의 사주 새해(`newYearClockIn` + 보는 사람
+존 약자), 첫 중요한 몇 주(날짜 + 영역 — 무료 미리보기에 이미 보이는 것), 해 막대(잠긴 구간은 날짜 ·
+영역 없이 회색 막대만), 바닥글 'Find yours free · destinypal.com/2027'(링크는
+`/2027?utm_source=share&utm_medium=y27_card` — UTM 에 출생 값 없음). 이름 · 생년월일 · 출생지 · 가격은
+없다(테스트 `year2027Card.test.tsx`). 휴대폰 공유 시트(파일)가 되면 시트, 아니면 PNG 다운로드 —
+`year.card_saved` 는 보냈거나 저장했을 때 한 번(시트를 닫으면 세지 않음). 유료 목록의 'A card to share'
+줄은 지웠다(카드가 무료라서 — 산 리포트의 내용 · 가격은 그대로).
+
+## 우연 검사 (chance test)
+
+[`scripts/year-chance-test.mts`](../../scripts/year-chance-test.mts) — 엔진은 그대로 돌리고, 비교군에서만
+하늘 사건(트랜짓 · 달 범위 통과 줄마다 하나의 무작위 이동, 식 날짜)을 창 안 무작위 달로 옮긴다. 사주
+쪽은 그대로. 시드 고정 · now 고정이라 같은 인자면 같은 결과다.
+
+```bash
+npx tsx --conditions react-server scripts/year-chance-test.mts --charts 200 --shuffles 20 --seed 2027 --out tmp/year-chance
+```
+
+2026-12-18 결과(합성 차트 200 · 차트마다 20번, seed 2027):
+
+|                                               | 진짜  | 우연  |
+| --------------------------------------------- | ----- | ----- |
+| 창 수(같은 달 · 같은 영역, 상한 없이)         | 9.40  | 9.27  |
+| 화면의 창 수(상한 5)                          | 4.93  | 4.91  |
+| 상한 5에 닿는 차트                            | 95.5% | 94.5% |
+| 하늘 사건이 사주의 같은 영역 달에 떨어지는 몫 | 45.7% | 44.1% |
+
+뜻: "사주와 별이 N번 만난다"는 우연과 거의 같다 — 하늘 사건과 사주 닿음이 많아서 거의 누구나 상한
+5에 닿는다(차트마다 진짜가 자기 우연 평균보다 많은 경우 52%, 적은 경우 46.5%). 그래서:
+
+- 광고 · 첫 화면은 횟수로 이끌지 않는다. 이끄는 것은 내 시간의 입춘(확인할 수 있다)과 첫 중요한 몇 주
+  (날짜 · 삶의 쪽)다.
+- 쓰는 말: "weeks when Korean saju and your birth chart point at the same part of your life". 만남이 드물다 ·
+  특별하다 · 두 체계가 맞아떨어진다는 말, "proof" · "accurate" · "confirmed" · "agree" 는 쓰지 않는다.
+- 횟수는 작은 글로 남긴다(막대가 무엇인지 설명하는 데만). 날 단위 겹침도 우연 근처다(`dayCross.ts`).
+
 ## 달력 파일(.ics)
 
 [`ics.ts`](../../src/lib/destiny/yearReport/ics.ts) — 순수 함수(서버 · 클라이언트 공용).

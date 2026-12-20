@@ -154,7 +154,7 @@ describe('buildYearPreviewView (/2027 free preview)', () => {
     expect(pv.count).toBe(c.stretches.length)
     expect(pv.newYear).toMatchObject({
       dateLong: 'Wednesday, Feb 3',
-      time: '7:46 PM',
+      time: '7:46\u00a0PM',
       koreaDate: 'Feb 4',
     })
     expect(pv.first?.ref).toBe('cv1')
@@ -213,10 +213,12 @@ describe('buildYearPreviewView (/2027 free preview)', () => {
     // 전문 용어 목록이 아니라, 이 사람에게 무엇이 흔들리는지(엔진 데이터에서) 쉬운 말로.
     expect(pb.unknown?.line).toBe(
       '2 of your 3 circled dates are rough and can move a week or more. ' +
-        'The Sep–Oct stretch for home and family hangs on your Moon, so it is only a maybe; it can move by weeks or months. ' +
+        'The Sep–Oct key weeks for home and family hang on your Moon, so they are only a maybe; they can move by weeks or months. ' +
         "Saju can't read your ideas side (it sits in the hour you were born). " +
-        'Once you add a time, your one picture and how often saju and your stars meet may change.'
+        'Adding your birth time may change the bars above and “You, in one picture” further down.'
     )
+    // 첫 화면 밖으로 옮긴 그림을 '나의 그림'이라고만 부르지 않고, 만난다는 말도 쓰지 않는다.
+    expect(pb.unknown?.line).not.toMatch(/your one picture|meet/)
     expect(pb.unknown?.line).not.toMatch(/rising sign|houses|hour column|day column|Moon's exact/)
     // 범위 말은 리포트와 같다(빠른 점 = 한 주 이상, 달 = 몇 주에서 몇 달).
     const b = view('B')

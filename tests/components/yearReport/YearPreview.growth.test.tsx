@@ -50,6 +50,15 @@ afterEach(() => {
 })
 
 describe('YearPreview growth bits', () => {
+  it('offers the free My 2027 card under the first key weeks (growth plan #5)', () => {
+    render(show())
+    const btn = screen.getByTestId('y27-card-save')
+    expect(btn.textContent).toContain('Save my 2027 card')
+    expect(screen.getByTestId('y27-card-note').textContent).toBe(
+      'Free. No name or birth date on the card.'
+    )
+  })
+
   it('links to the free calendar: "See this month\'s days, free" → /calendar', () => {
     render(show())
     const a = screen.getByRole('link', { name: "See this month's days, free" })
@@ -78,6 +87,34 @@ describe('YearPreview growth bits', () => {
     unmount()
     render(show())
     expect(trackFunnel.mock.calls).toEqual([['year.preview_view']])
+  })
+
+  it('first screen: one-line year row, and the no-birth-time note sits under the first key weeks (not in the hero)', () => {
+    const fxB = JSON.parse(
+      readFileSync(join(__dirname, '../../fixtures/yearReport', 'B.json'), 'utf-8')
+    )
+    const calB = buildYearCalendar(fxB.cross, fxB.facts, fxB.cross.datesTz, NOW)
+    const vB = buildYearPreviewView(calB, 'en')
+    expect(vB.unknown).not.toBeNull()
+    const { container } = render(
+      <YearPreview view={vB} tz={calB.tz} serverToday="2027-01-20" pay={<div>pay</div>} />
+    )
+    const hero = container.querySelector('section[aria-labelledby="yr-headline"]')!
+    // 위 막대가 이미 'Your 2027' — 한 줄은 해 이름 · 무료 안내만.
+    expect(hero.firstElementChild!.lastElementChild!.textContent).toBe(
+      `${vB.yearName} year\u00a0· A free look before you unlock`
+    )
+    const note = screen.getByTestId('year-preview-unknown')
+    const first = screen.getByTestId('year-preview-first')
+    expect(hero.contains(note)).toBe(false)
+    // 첫 몇 주 → 한계 안내 → 카드 저장(사기 전, 공유하기 전에 읽힌다).
+    expect(first.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(
+      note.compareDocumentPosition(screen.getByTestId('y27-card-save')) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+    expect(note.textContent).toMatch(/^Without your birth time: /)
+    expect(note.textContent).toContain('the bars above and “You, in one picture” further down')
   })
 
   it('a different birth query is a new view', () => {

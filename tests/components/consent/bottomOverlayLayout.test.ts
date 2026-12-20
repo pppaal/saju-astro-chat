@@ -14,6 +14,8 @@
  *    줄인다. 배너에 답한 뒤에도 그 화면에선 줄인 히어로 그대로라(.homeBodyBannerSeen) 입력창만
  *    배너가 비운 자리로 내려간다.
  *  - 키가 낮은 폰 홈은 히어로를 줄여 두 버튼이 sticky 입력창 밑에 깔리지 않는다.
+ *  - /calendar 알림(링크 알림 · 'Link copied.' · .ics)은 배너 위에 선다 — 배너에 아직 답하지 않은
+ *    첫 방문에서도 링크 주소와 'Copy link' 를 누를 수 있다.
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -58,6 +60,7 @@ function rulesOf(file: string): FlatRule[] {
 }
 
 const INPUT_CSS = rulesOf('src/components/destiny-map/chat-panels/ChatInputArea.module.css')
+const CAL_CSS = rulesOf('src/components/calendar/fortune/FortuneCalendar.module.css')
 const HOME_CSS = rulesOf('src/app/(main)/main-page.module.css')
 const GLOBAL_CSS = rulesOf('src/app/globals.css')
 
@@ -123,6 +126,34 @@ describe('chat composers stand above the cookie banner (tarot · destiny · comp
       )
       expect(decl![1], file).not.toMatch(/\binputArea\s*:/)
     }
+  })
+})
+
+describe('calendar toasts stand above the cookie banner (first visit, banner unanswered)', () => {
+  // iPhone 14 · 배너 미응답에서 'Share my month' 가 공유 · 복사에 막혀 링크 알림을 띄우면, bottom:24px
+  // 알림(z 70)의 주소 · 'Copy link' 가 배너(z 1000) 밑에 깔려 "Your link is ready:" 한 줄만 보였다.
+  // 알림 상자 자신에 걸리는 규칙(.toast · .toastOn · .toastLink) — 안쪽 줄 · 버튼(.toastUrl 등)은 제외.
+  const toastRules = CAL_CSS.filter((r) =>
+    r.selectors.some((sel) => /\.toast(On|Link)?(?![\w-])/.test(sel))
+  )
+
+  it('lifts the base toast by the published overlay height, so every toast kind moves', () => {
+    const base = topLevel(CAL_CSS, '.toast')[0]
+    expect(base?.decls.position).toBe('fixed')
+    expect(squash(base?.decls.bottom ?? '')).toBe('calc(24px+var(--bottom-overlay-h,0px))')
+  })
+
+  it('no other toast rule puts it back on the bottom strip', () => {
+    // 링크 알림(.toastOn.toastLink) · 켜짐(.toastOn) · 줄인 움직임 규칙 어디서도 bottom 을 다시 정하지 않는다.
+    const others = toastRules.filter((r) => !(r.media.length === 0 && r.selector === '.toast'))
+    expect(others.length).toBeGreaterThan(0)
+    for (const r of others) expect(r.decls.bottom, r.selector).toBeUndefined()
+  })
+
+  it('the calendar page renders that toast class', () => {
+    expect(read('src/components/calendar/fortune/FortuneCalendar.tsx')).toMatch(
+      /className=\{`\$\{styles\.toast\} /
+    )
   })
 })
 

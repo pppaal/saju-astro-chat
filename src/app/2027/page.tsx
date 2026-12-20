@@ -21,7 +21,11 @@ import {
   YEAR_REPORT_PRICE_CREDITS,
   YEAR_REPORT_TARGET_YEAR,
 } from '@/lib/destiny/yearReport/config'
+import { ipchunUtcOf } from '@/lib/destiny/yearReport/newYearInstant'
+import { resolveFortuneZone } from '@/lib/fortune/viewerZone'
+import { pageDayZoneInput } from '../calendar/dayBasisRequest'
 import { loadYearTeaser } from './loadYearTeaser'
+import { yearInsideList } from './yearLandingCopy'
 import ViewerTzBridge from './ViewerTzBridge'
 import UnlockYearReport from './UnlockYearReport'
 import YearLanding from './YearLanding'
@@ -43,21 +47,37 @@ export async function generateMetadata({
       en: {
         title: 'Your 2027 Calendar',
         description:
-          'Your 2027 as a real calendar: the weeks when Korean saju and your birth chart land on the same part of your life, in plain words. See your first stretch free.',
+          'Your 2027 as a real calendar: the weeks when Korean saju and your birth chart land on the same part of your life, in plain words. See your first key weeks free.',
         keywords: ['2027 horoscope', 'Fire Goat 2027', 'saju 2027', 'Ipchun', 'DestinyPal'],
       },
       ko: {
         title: '나의 2027 달력',
         description:
-          '사주와 내 출생 차트가 같은 삶의 쪽에 닿는 몇 주를 진짜 달력으로. 첫 구간은 무료로 봐요.',
+          '사주와 내 출생 차트가 같은 삶의 쪽에 닿는 몇 주를 진짜 달력으로. 첫 중요한 몇 주는 무료로 봐요.',
         keywords: ['2027 운세', '정미년', '2027 사주', '입춘', 'DestinyPal'],
       },
       canonicalUrl: `${baseUrl}/2027`,
+      // 링크 미리보기 — 입춘 순간을 이름 붙은 존으로(opengraph-image.tsx, 출생 정보 없음). 파일 OG 는 이 단계
+      // 메타가 images 를 주면 안 붙으므로 경로를 직접 넘긴다.
+      ogImage: `/${YEAR_REPORT_TARGET_YEAR}/opengraph-image`,
     },
     await getServerLocale()
   )
   // 출생 쿼리가 붙은 URL 은 개인 결과 — 색인하지 않는다.
   return hasBirthQuery(sp) ? { ...meta, robots: { index: false, follow: true } } : meta
+}
+
+/**
+ * 첫 화면의 입춘 한 줄(성장 계획 #6) — 엔진의 입춘 순간(출생 정보 없음)과 서버가 짐작한 보는 사람 존
+ * (dp_tz 쿠키 → IP 존 → 기본 존). 브라우저가 마운트 뒤 기기 존으로 바꾼다(YearLanding).
+ */
+async function landingNewYear(
+  lang: 'ko' | 'en'
+): Promise<{ utc: string; serverZone: string } | null> {
+  const utc = ipchunUtcOf(YEAR_REPORT_TARGET_YEAR)
+  if (!utc) return null
+  const z = await pageDayZoneInput()
+  return { utc, serverZone: resolveFortuneZone(z, lang).timeZone }
 }
 
 export default async function YearTeaserPage({ searchParams }: { searchParams: Promise<SP> }) {
@@ -74,6 +94,7 @@ export default async function YearTeaserPage({ searchParams }: { searchParams: P
         year={YEAR_REPORT_TARGET_YEAR}
         price={YEAR_REPORT_PRICE_CREDITS}
         signedIn={data.signedIn}
+        newYear={await landingNewYear(data.lang)}
       />
     )
   }
@@ -103,33 +124,7 @@ export default async function YearTeaserPage({ searchParams }: { searchParams: P
   const { preview, lang } = data
   const c = preview.counts
   const year = preview.year
-  const inside = [
-    ...(c.more > 0
-      ? [
-          L(
-            `구간 ${c.more}개 더 — 구간마다 사주 쪽과 내 별 쪽의 이유`,
-            `${c.more} more ${c.more === 1 ? 'stretch' : 'stretches'}, each with the reason from saju and from your stars`
-          ),
-        ]
-      : []),
-    ...(c.calls > 0
-      ? [
-          L(
-            `내가 정하는 구간 ${c.calls}개 — 한 읽기만 바쁜 때`,
-            `${c.calls} your-call ${c.calls === 1 ? 'stretch' : 'stretches'}, where only one reading is busy`
-          ),
-        ]
-      : []),
-    L(
-      `표시한 날 ${c.days}개 — 달마다, 날마다 쉬운 한 문장`,
-      `${c.days} marked days, month by month, each in one plain sentence`
-    ),
-    L(
-      '모든 날짜를 달력에 넣기(Apple, Outlook, Google)',
-      'Add-to-calendar for every date (Apple, Outlook, Google)'
-    ),
-    L('생년월일이 없는 공유 카드', 'A card to share, with no birth date on it'),
-  ]
+  const inside = yearInsideList(lang, c)
 
   const pay = data.owned.reportId ? (
     <section className={styles.pay} aria-labelledby="yr-pay">

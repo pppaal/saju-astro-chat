@@ -18,6 +18,7 @@ export type IconId =
   | 'ease'
   | 'cal'
   | 'chat'
+  | 'share'
   | 'logo'
   | 'pillars'
   | 'orbit'
@@ -91,6 +92,16 @@ export function IconSprite() {
           stroke="currentColor"
           strokeWidth="1.4"
           strokeLinecap="round"
+        />
+      </symbol>
+      <symbol id="fc-share" viewBox="0 0 24 24">
+        <path
+          d="M12 3.5v11M7.5 8L12 3.5 16.5 8M6 12.5v6.25c0 .97.78 1.75 1.75 1.75h8.5c.97 0 1.75-.78 1.75-1.75V12.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
         />
       </symbol>
       <symbol id="fc-left" viewBox="0 0 24 24">

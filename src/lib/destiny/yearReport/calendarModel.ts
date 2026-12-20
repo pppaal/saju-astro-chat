@@ -26,6 +26,7 @@ import { addDaysYmd } from '@/lib/destiny/fullDate'
 import { getDateComponentsInTimezone } from '@/lib/datetime/timezone'
 import { STEMS } from '@/lib/saju/constants'
 import { AREAS, AREA_TABLE, type Area, type Palace } from './areas'
+import { tzLabelOf } from './tzLabel'
 import type {
   Convergence,
   CrossTimeline,
@@ -403,17 +404,6 @@ const ECLIPSE_KO: Record<string, string> = {
   'lunar|partial': '부분월식',
   'lunar|penumbral': '반영월식',
 }
-const TZ_NAMES: Record<string, { name: Bi; abbr: string }> = {
-  'America/New_York': { name: bi('미국 동부 시간', 'Eastern time'), abbr: 'ET' },
-  'America/Detroit': { name: bi('미국 동부 시간', 'Eastern time'), abbr: 'ET' },
-  'America/Chicago': { name: bi('미국 중부 시간', 'Central time'), abbr: 'CT' },
-  'America/Denver': { name: bi('미국 산악 시간', 'Mountain time'), abbr: 'MT' },
-  'America/Phoenix': { name: bi('미국 산악 시간', 'Mountain time'), abbr: 'MST' },
-  'America/Los_Angeles': { name: bi('미국 태평양 시간', 'Pacific time'), abbr: 'PT' },
-  'America/Anchorage': { name: bi('알래스카 시간', 'Alaska time'), abbr: 'AKT' },
-  'Pacific/Honolulu': { name: bi('하와이 시간', 'Hawaii time'), abbr: 'HT' },
-  'Asia/Seoul': { name: bi('한국 시간', 'Korea time'), abbr: 'KST' },
-}
 const AREA_PHRASE: Record<Area, Bi> = {
   you: bi('나 자신', 'you'),
   people: bi('가까운 사람들', 'your people'),
@@ -507,22 +497,6 @@ function instant(utc: string, tz: string): { date: Ymd; time: string } {
 
 function clockOf(utc: string, tz: string): CalClock {
   return { utc, ...instant(utc, tz), korea: instant(utc, 'Asia/Seoul') }
-}
-
-function tzLabelOf(tz: string, atUtc: string): YearCalendar['tzLabel'] {
-  const known = TZ_NAMES[tz]
-  if (known) return known
-  const city = tz.split('/').pop()?.replace(/_/g, ' ') ?? tz
-  let abbr = tz
-  try {
-    abbr =
-      new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'short' })
-        .formatToParts(new Date(atUtc))
-        .find((p) => p.type === 'timeZoneName')?.value ?? tz
-  } catch {
-    /* 알 수 없는 tz — IANA 이름 그대로 */
-  }
-  return { name: bi(`${city} 시간`, `${city} time`), abbr }
 }
 
 // ── 간지 · 태그 ──

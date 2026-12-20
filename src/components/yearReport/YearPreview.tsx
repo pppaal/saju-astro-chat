@@ -1,16 +1,18 @@
 'use client'
 
-/* /2027 무료 미리보기 — 엔진만(모델 호출 · 과금 없음). 시안 preview-A 순서:
-   머리(만나는 횟수 + 해 막대) → 나의 그림 → 사주의 새해(내 시간) + 2월 작은 달력 → 첫 구간(무료) →
-   잠긴 한 장 달력 → 구매(pay 슬롯 — 기존 UnlockYearReport) → 만드는 방법. */
+/* /2027 무료 미리보기 — 엔진만(모델 호출 · 과금 없음). 성장 계획 #6 순서(개인적이고 확인할 수 있는 것부터):
+   머리(한 줄 해 표시 · 내 시간의 사주 새해 · 입춘을 한 번 쉬운 말로 + 해 막대, 막대 밑 작은 글은 뜻만) →
+   첫 중요한 몇 주(무료, 세 줄이 열린 채로) → 출생 시각이 없을 때의 한계 → 무료 'My 2027' 카드 저장(#5) →
+   2월 작은 달력 → 잠긴 한 장 달력 → 구매(pay 슬롯 — 기존 UnlockYearReport) → 나의 그림(첫 화면 밖) → 만드는 방법. */
 
 import { useEffect, type ReactNode } from 'react'
 import Link from 'next/link'
 import { currentViewKey, trackFunnelOnce } from '@/lib/metrics/funnelOnce'
 import { trackFunnel } from '@/lib/metrics/trackFunnel'
 import type { YearPreviewView } from '@/lib/destiny/yearReport/calendarViewTypes'
+import FirstWeeksCard from './FirstWeeksCard'
+import Year2027Card from './Year2027Card'
 import HowMade from './HowMade'
-import StretchCard from './StretchCard'
 import { YearCalendarProvider } from './YearCalendarContext'
 import { SealRow } from './YearHero'
 import { MiniMonth, Topbar, cx, pick, sealFor } from './ui'
@@ -35,6 +37,7 @@ export default function YearPreview({
   const L = (ko: string, en: string) => pick(lang, ko, en)
   const n = view.count
   const ny = view.newYear
+  const lead = view.lead
   // 퍼널(성장 계획 #3) — 무료 미리보기가 보임. 같은 주소에서 다시 그려져도 한 번(이름만).
   useEffect(() => {
     trackFunnelOnce('year.preview_view', currentViewKey())
@@ -52,36 +55,32 @@ export default function YearPreview({
         >
           <main>
             <section className={styles.hero} aria-labelledby="yr-headline">
+              {/* 한 줄(목업 2): 작은 도장 + 'Fire Goat year · A free look before you unlock'. 위 막대가 이미
+                  'Your 2027' 이라 여기서는 해 이름만 — 첫 화면에 첫 몇 주가 더 올라오게. */}
               <SealRow
+                compact
                 seal={sealFor(lang, view.seal, view.year)}
                 title={
                   lang === 'ko' ? (
                     <>
-                      {`나의 ${view.year} · ${view.yearName}의 해`}{' '}
-                      <span className={styles.cjk}>{view.yearKo}</span>
+                      {`${view.yearName}의 해`} <span className={styles.cjk}>{view.yearKo}</span>
                     </>
                   ) : (
-                    `Your ${view.year} · ${view.yearName} year`
+                    `${view.yearName} year`
                   )
                 }
                 sub={L('열기 전에 무료로 보기', 'A free look before you unlock')}
               />
-              <h1 id="yr-headline">
-                {n > 0 ? (
-                  lang === 'ko' ? (
-                    <>
-                      나의 {view.year}, 사주와 내 별이 <em>{n}번</em> 만나요.
-                    </>
-                  ) : (
-                    <>
-                      Saju and your stars meet <em>{n === 1 ? 'once' : `${n} times`}</em> in your{' '}
-                      {view.year}.
-                    </>
-                  )
-                ) : (
-                  L(`나의 ${view.year}을 한 달력에`, `Your ${view.year}, on one calendar`)
-                )}
+              <p className={styles.nyPre}>{lead.kicker}</p>
+              <h1 id="yr-headline" className={styles.nyH1}>
+                {lead.date},{' '}
+                <span className={styles.nw}>
+                  <em>{lead.time}</em> <small>{lead.timeNote}</small>
+                </span>
               </h1>
+              <p className={styles.nyLede} data-testid="year-preview-ipchun">
+                {lead.ipchun}
+              </p>
               {n > 0 ? (
                 <div className={styles.ystrip} aria-hidden="true">
                   <span className={styles.base} />
@@ -99,19 +98,99 @@ export default function YearPreview({
                   </span>
                 </div>
               ) : null}
-              <p className={styles.what}>
-                {L(
-                  '사주는 태어난 날로 한 해를 읽는 한국의 오래된 방법이에요. 별은 서양의 출생 차트예요. 막대 하나가 둘이 같은 삶의 쪽에 닿는 몇 주예요. 첫 막대는 아래에서 무료로 볼 수 있어요.',
-                  'Saju is Korea’s old way of reading a year from your birth date. Your stars are your Western birth chart. Each bar is a few weeks when both land on the same part of your life. The first one is free below.'
-                )}
+              <p className={styles.stripNote} data-testid="year-preview-count">
+                {lead.stripNote}
               </p>
-              {view.unknown ? (
-                <p className={styles.limitNote} data-testid="year-preview-unknown">
-                  <b>{view.unknown.title}:</b> {view.unknown.line}
+            </section>
+
+            {view.first && view.cross ? (
+              <FirstWeeksCard
+                s={view.first}
+                cross={view.cross}
+                label={lead.firstWeeks}
+                lang={lang}
+                stamp={view.stamp}
+              />
+            ) : null}
+
+            {/* 출생 시각이 없을 때의 정직한 한계 — 사기 전에, 그러나 첫 몇 주 밑에(폰 첫 화면에서 첫 몇 주를
+                밀어내지 않게). 막대는 위, '한 장의 그림'은 아래라고 글이 가리킨다. */}
+            {view.unknown ? (
+              <p className={styles.limitNote} data-testid="year-preview-unknown">
+                <b>{view.unknown.title}:</b> {view.unknown.line}
+              </p>
+            ) : null}
+
+            {/* 성장 계획 #5 — 무료 'My 2027' 카드(이름 · 출생 정보 · 가격 없음). */}
+            <Year2027Card card={view.card} seal={sealFor(lang, view.seal, view.year)} lang={lang} />
+
+            <section className={styles.card} aria-labelledby="yr-newyear">
+              <p className={styles.kicker}>{L('나의 해가 시작될 때', 'When your year starts')}</p>
+              <h2 id="yr-newyear" className={cx(styles.h2, styles.mt6)}>
+                {L(`${view.year}년 2월, 내 달력에서`, `February ${view.year}, on your calendar`)}
+              </h2>
+              {/* 입춘 · 설날 표기는 KO 만 한글 · 한자로 — EN 은 이 화면이 이미 쓰는 영어 이름(Ipchun · Seollal). */}
+              <div className={styles.tags}>
+                {lang === 'ko' ? (
+                  <>
+                    <span className={styles.cjk}>입춘 立春 {ny.dateLong}</span>
+                    {ny.seollal ? <span className={styles.cjk}>설날 {ny.seollal}</span> : null}
+                  </>
+                ) : (
+                  <>
+                    <span>Ipchun {ny.dateLong}</span>
+                    {ny.seollal ? <span>Seollal {ny.seollal}</span> : null}
+                  </>
+                )}
+              </div>
+              {ny.febNote ? (
+                <p className={styles.febNote} data-testid="year-preview-febnote">
+                  {ny.febNote}
                 </p>
+              ) : null}
+              {view.feb ? (
+                <div className={styles.minifeb}>
+                  <MiniMonth month={view.feb} lang={lang} />
+                  {view.feb.cells.some((c) => c.tone && c.tone !== 'lockd') ? (
+                    <p className={styles.fine} style={{ marginTop: 8 }}>
+                      {L(
+                        '색칠한 날: 위의 첫 중요한 몇 주(무료)',
+                        'Shaded: your first key weeks, free above.'
+                      )}
+                    </p>
+                  ) : null}
+                </div>
               ) : null}
             </section>
 
+            {view.locked.length ? (
+              <section className={styles.lock} aria-label={L('잠긴 달력', 'Locked calendar')}>
+                <div className={styles.wallGrid} aria-hidden="true">
+                  {view.locked.map((m) => (
+                    <MiniMonth key={m.key} month={m} lang={lang} />
+                  ))}
+                </div>
+                <div className={styles.over}>
+                  <b>
+                    {view.counts.more > 0
+                      ? L(
+                          `중요한 몇 주가 ${view.counts.more}번 더 달력에 있어요`,
+                          `${view.counts.more} more ${view.counts.more === 1 ? 'set of key weeks is' : 'sets of key weeks are'} on your calendar`
+                        )
+                      : L('나의 달력 전체가 준비돼 있어요', 'Your whole calendar is ready')}
+                  </b>
+                  <span>
+                    {L(
+                      '회색으로 칠한 주가 그때예요. 열면 각각의 뜻, 동그라미 칠 날, 그 이유를 볼 수 있어요.',
+                      'The gray weeks are where they fall. Unlock to see what each one means, the days to circle, and why.'
+                    )}
+                  </span>
+                </div>
+              </section>
+            ) : null}
+
+            {ownedNote}
+            {pay}
             <section className={styles.card} aria-labelledby="yr-sig">
               <p className={styles.kicker}>
                 {L('한 장의 그림으로 보는 나', 'You, in one picture')}
@@ -125,103 +204,6 @@ export default function YearPreview({
               ) : null}
             </section>
 
-            <section className={styles.card} aria-labelledby="yr-newyear">
-              <p className={styles.kicker}>{L('나의 해가 시작될 때', 'When your year starts')}</p>
-              <h2 id="yr-newyear" className={cx(styles.h2, styles.mt6)}>
-                {L(
-                  `나의 사주 새해는 ${ny.dateLong} ${ny.time}이에요.`,
-                  `Your Korean new year is ${ny.dateLong} at ${ny.time}.`
-                )}
-              </h2>
-              <p className={styles.lede}>
-                {L(
-                  '1월 1일이 아니에요. 사주에서 해는 봄이 시작되는 입춘에 바뀌어요.',
-                  'Not Jan 1. In saju the year turns at Ipchun, the first day of spring.'
-                )}
-                {ny.koreaDate
-                  ? L(
-                      ` 한국은 이미 ${ny.koreaDate}이에요.`,
-                      ` In Korea it’s already ${ny.koreaDate}.`
-                    )
-                  : ''}
-                {ny.lunarNewYear && ny.seollal && ny.lunarNewYear !== ny.seollal
-                  ? L(
-                      ` 음력설은 ${ny.lunarNewYear}, 한국의 설날은 ${ny.seollal}이에요.`,
-                      ` Lunar New Year is ${ny.lunarNewYear}, and Korea’s Seollal is ${ny.seollal}.`
-                    )
-                  : ny.lunarNewYear
-                    ? L(
-                        ` 음력설은 ${ny.lunarNewYear}이에요.`,
-                        ` Lunar New Year is ${ny.lunarNewYear}.`
-                      )
-                    : ''}
-              </p>
-              {/* 입춘 · 설날 표기는 KO 만 한글 · 한자로 — EN 은 이 화면이 이미 쓰는 영어 이름(Ipchun · Seollal). */}
-              <div className={styles.tags}>
-                {lang === 'ko' ? (
-                  <>
-                    <span className={styles.cjk}>입춘 立春</span>
-                    {ny.seollal ? <span className={styles.cjk}>설날 {ny.seollal}</span> : null}
-                  </>
-                ) : (
-                  <>
-                    <span>Ipchun</span>
-                    {ny.seollal ? <span>Seollal {ny.seollal}</span> : null}
-                  </>
-                )}
-              </div>
-              {view.feb ? (
-                <div className={styles.minifeb}>
-                  <MiniMonth month={view.feb} lang={lang} />
-                  {view.feb.cells.some((c) => c.tone && c.tone !== 'lockd') ? (
-                    <p className={styles.fine} style={{ marginTop: 8 }}>
-                      {L(
-                        '색칠한 날: 아래 무료로 보는 첫 구간',
-                        'Shaded: your first stretch, free below.'
-                      )}
-                    </p>
-                  ) : null}
-                </div>
-              ) : null}
-            </section>
-
-            {view.first ? (
-              <section aria-labelledby={`${view.first.anchor}-t`}>
-                <p className={styles.kicker}>{L('첫 구간, 무료', 'Your first stretch, free')}</p>
-                <div className={styles.stack}>
-                  <StretchCard s={view.first} lang={lang} stamp={view.stamp} />
-                </div>
-              </section>
-            ) : null}
-
-            {view.locked.length ? (
-              <section className={styles.lock} aria-label={L('잠긴 달력', 'Locked calendar')}>
-                <div className={styles.wallGrid} aria-hidden="true">
-                  {view.locked.map((m) => (
-                    <MiniMonth key={m.key} month={m} lang={lang} />
-                  ))}
-                </div>
-                <div className={styles.over}>
-                  <b>
-                    {view.counts.more > 0
-                      ? L(
-                          `구간 ${view.counts.more}개가 더 달력에 있어요`,
-                          `${view.counts.more} more ${view.counts.more === 1 ? 'stretch is' : 'stretches are'} on your calendar`
-                        )
-                      : L('나의 달력 전체가 준비돼 있어요', 'Your whole calendar is ready')}
-                  </b>
-                  <span>
-                    {L(
-                      '회색으로 칠한 주가 그 구간들이에요. 열면 각 구간의 뜻, 동그라미 칠 날, 그 이유를 볼 수 있어요.',
-                      'The gray weeks are where they fall. Unlock to see what each one means, the days to circle, and why.'
-                    )}
-                  </span>
-                </div>
-              </section>
-            ) : null}
-
-            {ownedNote}
-            {pay}
             {/* 성장 계획 #2 — 2027 미리보기 → 무료 달력(이달의 날). 로그인 · 크레딧 없음. */}
             <p className={styles.fine} style={{ marginTop: 28, textAlign: 'center' }}>
               <Link
