@@ -66,7 +66,8 @@ import { toChart } from '@/lib/astrology/foundation/astrologyService'
 import { extendChartWithExtraPoints } from '@/lib/astrology/foundation/extraPoints'
 import { isPlaceDependentPoint } from '@/lib/astrology/foundation/placeMask'
 import { formatLongitude } from '@/lib/astrology/foundation/utils'
-import type { ExtraPoint, PlanetBase } from '@/lib/astrology/foundation/types'
+import type { Chart, ExtraPoint, PlanetBase } from '@/lib/astrology/foundation/types'
+import { buildLifeMap, formatLifeMap } from '@/lib/destiny/lifeMap'
 import { getIljinCalendar } from '@/lib/saju/unse'
 import { parseHourMinute } from '@/lib/saju/timeParse'
 import { astroAnchorTime } from '@/lib/saju/birthTimeAnchor'
@@ -651,6 +652,8 @@ export async function buildDestinyContext(
   // astro 를 요청했는데 아래 계산이 throw 하면 degraded=true — 캐시 레이어가
   // 30일 대신 짧은 TTL 로만 저장하게 신호한다.
   let astroDegraded = false
+  // 본명 차트(출생 순간 meta 포함) — 평생 지도(LIFE MAP)의 생애 마디·하우스가 같은 차트를 쓴다.
+  let natalChart: Chart | undefined
   // 점성 미선택이면 천체력 계산(무거움) 자체를 스킵.
   if (sources.astro)
     try {
@@ -686,6 +689,7 @@ export async function buildDestinyContext(
       // 출생 순간(meta)을 실은 차트 — 그래야 카이런·릴리스·행운점·버텍스(추가점)가 계산된다(B1).
       // collectAstroFacts 자체는 바꾸지 않는다(리포트·캘린더가 같은 facts 를 쓴다) — 여기서만.
       const chart = toChart(aFacts._natalRaw, { withMeta: true })
+      natalChart = chart
       const sgn = (s: string) => (locale === 'ko' ? (SIGN_KO_A[s] ?? s).replace(/자리$/, '') : s)
       const pl = (n: string) =>
         n === 'Ascendant'
@@ -928,13 +932,44 @@ export async function buildDestinyContext(
       astroDegraded = true
     }
 
+  // === LIFE MAP (평생 지도 — stable) ===
+  // 대운 열 칸(판정·영역·연애 신호·그 안의 생애 마디) + 해마다 표(10년 전~30년 뒤). 하루하루 바뀌지
+  // 않아 cached prefix 에 둔다 — 해마다 표의 창만 해가 바뀔 때 움직인다(캐시 키에 해를 접는다).
+  // 점성이 실패했으면(degraded) 점성 부분(마디·하우스) 없이 사주만.
+  let lifeMap = ''
+  try {
+    const map = await buildLifeMap(
+      {
+        birthDate: birth.birthDate,
+        birthTime: birth.birthTime,
+        gender: birth.gender,
+        timeZone: tz,
+        latitude: lat,
+        longitude: lon,
+        birthTimeUnknown: birth.birthTimeUnknown,
+        birthCityUnknown: birth.birthCityUnknown,
+      },
+      {
+        now: dayAnchor,
+        sources: { saju: !!sources.saju, astro: !!sources.astro && !astroDegraded },
+        chart: natalChart,
+      }
+    )
+    lifeMap = formatLifeMap(map, locale)
+  } catch (err) {
+    logger.warn('[buildDestinyContext] life map build failed', {
+      err: err instanceof Error ? err.message : String(err),
+    })
+  }
+
   // === STABLE (cached prefix) ===
-  // 출생 메타 + 본명 사주 + 본명 점성 + 규칙. 사용자가 birth profile 을
-  // 바꾸지 않는 한 동일한 바이트 → Anthropic prompt cache 가 평생 hit.
+  // 출생 메타 + 본명 사주 + 본명 점성 + 평생 지도 + 규칙. 같은 해 안에서 사용자가 birth profile 을
+  // 바꾸지 않는 한 동일한 바이트 → Anthropic prompt cache 가 hit.
   const stable =
     [
       saju?.natal,
       astroNatal,
+      lifeMap,
       buildInstructions(
         locale,
         sources,

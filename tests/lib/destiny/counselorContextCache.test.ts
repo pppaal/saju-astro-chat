@@ -117,11 +117,12 @@ describe('ensureCounselorContext (운명상담사 컨텍스트 캐시)', () => {
     const dailyKey = getKeys.find((k) => k.includes(':daily:'))!
     expect(stableKey).toContain(':en:')
     expect(stableKey).toContain('user-keys')
-    expect(stableKey).toContain(':v22:')
-    expect(dailyKey).toContain(':v22:')
+    expect(stableKey).toContain(':v23:')
+    expect(dailyKey).toContain(':v23:')
     expect(dailyKey).toContain(':en:')
-    // daily 키는 localDateKey(YYYY-M-D) 가 붙어 stable 보다 segment 가 많다.
-    expect(dailyKey.split(':').length).toBeGreaterThan(stableKey.split(':').length)
+    // stable 키 끝은 출생 tz 의 해(평생 지도의 해마다 표 창), daily 키 끝은 날짜키(YYYY-M-D).
+    expect(stableKey).toMatch(/:y\d{4}$/)
+    expect(dailyKey).toMatch(/:\d{4}-\d{1,2}-\d{1,2}$/)
   })
 
   it('mixed tz: Seoul birth viewed from LA → today = Seoul date; the viewer date rides along', async () => {

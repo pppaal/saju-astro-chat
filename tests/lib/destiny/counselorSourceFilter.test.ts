@@ -105,9 +105,10 @@ describe('counselor source toggle — astro-only gets every astrology fact that 
       saju: false,
       astro: true,
     })
-    const natalBoth = between(both.stable, '## ASTRO', '## LEGEND')
+    // 본명 점성 블록은 다음 '## ' 머리(둘 다 = ## LIFE MAP, 점성만 = ## LIFE MILESTONES)까지.
+    const natalBoth = between(both.stable, '## ASTRO', '\n## ')
     expect(natalBoth.length).toBeGreaterThan(200)
-    expect(between(astro.stable, '## ASTRO', '## LEGEND')).toBe(natalBoth)
+    expect(between(astro.stable, '## ASTRO', '\n## ')).toBe(natalBoth)
 
     const timingBoth = between(both.daily, 'transits (orb', '## MONTHS AHEAD')
     expect(timingBoth).toMatch(/eclipses/)

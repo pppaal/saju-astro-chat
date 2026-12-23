@@ -69,8 +69,11 @@ export interface CounselorBirthInput {
  * 사실 점검 뒤(같은 v22): 무거운 구간·하늘 접촉마다 관계어('[긴장] 금성', '짝의 자리 위'), 지금 달을
  * 품은 영역 항목의 '지금', 연애·일·집 줄의 '움직일 때'(온기·버거운 달 아님·해의 마찰 없음, 겹치는
  * 하늘), 더 긴 힘든 구간 안 달 구간의 그 구간 꼬리, 앞으로 14일 머리의 그 날들이 든 달.
+ * v23: stable 에 평생 지도(## LIFE MAP — 대운 열 칸의 나이·날짜·간지·십성·판정·영역·연애 신호와 그
+ * 안의 생애 마디, ## YEAR TABLE — 10년 전~30년 뒤 해마다 간지·나이·판정·연애 신호·목성/토성 하우스),
+ * stable 키에 출생 tz 의 해(:y2026).
  */
-export const COUNSELOR_CTX_FORMAT_VERSION = 'v22'
+export const COUNSELOR_CTX_FORMAT_VERSION = 'v23'
 
 export type CounselorDataSource = 'saju' | 'astro'
 
@@ -433,7 +436,10 @@ export async function ensureCounselorContext(
   // '보는 사람 오늘' 표지 없음 — 보는 사람 날짜가 출생 tz 날짜와 같으면 바이트 동일, 라이브 핫픽스 H4).
   // v19→v21(v20 은 위 병합 해소값이라 건너뜀): 시간 미상 플래그 줄이 소스별 — 점성만이면 사주 낱말
   // 없이 'ASC·MC·하우스 가려짐; ~ 점은 하루 동안 움직임', 사주만이면 점성 낱말 없이 시주 항목만.
-  const stableCtxKey = `counselor:ctx:stable:${COUNSELOR_CTX_FORMAT_VERSION}:${ENGINE_VERSION_TAG}:${lang}:${srcTag}:${userId}:${birthFingerprint(body)}:${hourUnknown ? 'tU' : 'tK'}:${cityUnknown ? 'cU' : 'cK'}:${userTz}`
+  // v22→v23: stable 에 평생 지도(## LIFE MAP 대운 열 칸 + 생애 마디, ## YEAR TABLE 10년 전~30년 뒤).
+  // 해마다 표의 창이 올해(출생 tz)를 기준으로 하므로 stable 키에 그 해를 접는다(:y2026) — 해가 바뀌면
+  // 새로 빌드한다.
+  const stableCtxKey = `counselor:ctx:stable:${COUNSELOR_CTX_FORMAT_VERSION}:${ENGINE_VERSION_TAG}:${lang}:${srcTag}:${userId}:${birthFingerprint(body)}:${hourUnknown ? 'tU' : 'tK'}:${cityUnknown ? 'cU' : 'cK'}:${userTz}:y${localNow.year}`
   const dailyCtxKey = `counselor:ctx:daily:${COUNSELOR_CTX_FORMAT_VERSION}:${ENGINE_VERSION_TAG}:${lang}:${srcTag}:${userId}:${birthFingerprint(body)}:${hourUnknown ? 'tU' : 'tK'}:${cityUnknown ? 'cU' : 'cK'}:${userTz}:${localDateKey}`
 
   // 두 키는 독립 — Redis 왕복을 병렬로 (직렬 대비 ~5ms, 매 상담 메시지 hot path).
