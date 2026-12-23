@@ -8,7 +8,9 @@
 // (?persons= — 두 사람의 이름·생년월일·출생시각·도시·좌표), 질문 자유 텍스트(?q= ?draft=
 // ?question= ?initialQuestion=). GA 는 page_path/page_location 에 쿼리를 그대로 남기므로
 // 이 키들만 지우고 나머지(utm_*·gclid 등 유입 출처, lang 등)는 남긴다 — 출처 귀속은 유지.
+// 공유 링크(/r/<토큰>)는 주소가 곧 열쇠라 토큰도 지운다(linkKey.ts).
 // 클라이언트 번들 안전(순수 함수).
+import { withoutLinkKey } from './linkKey'
 
 export const ANALYTICS_REDACTED_PARAMS = [
   // 사람·출생 정보
@@ -33,6 +35,8 @@ export const ANALYTICS_REDACTED_PARAMS = [
   'timeZone',
   'timezone',
   'email',
+  // 궁합 초대 링크의 열쇠(?invite=) — 가진 사람은 초대한 사람의 이름을 보고 그 생일로 풀이를 연다
+  'invite',
   // 질문 자유 텍스트
   'q',
   'draft',
@@ -59,5 +63,5 @@ export function redactedPagePath(
   pathname: string | null | undefined,
   search: string | URLSearchParams | null | undefined
 ): string {
-  return `${pathname || '/'}${redactAnalyticsSearch(search)}`
+  return `${withoutLinkKey(pathname || '/')}${redactAnalyticsSearch(search)}`
 }

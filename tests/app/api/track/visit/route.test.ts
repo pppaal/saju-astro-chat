@@ -74,6 +74,12 @@ describe('POST /api/track/visit', () => {
     expect(arg).toMatchObject({ path: '/mypage', isLoggedIn: true, userId: 'user-9' })
   })
 
+  it('never writes down the key of a shared reading', async () => {
+    await POST(req({ path: '/r/Ab12-Cd_34?to=friend' }))
+    const arg = vi.mocked(prisma.pageView.create).mock.calls[0][0].data
+    expect(arg.path).toBe('/r/[token]')
+  })
+
   it('skips admin paths without writing', async () => {
     const res = await POST(req({ path: '/admin/visitors' }))
     expect(res.status).toBe(200)

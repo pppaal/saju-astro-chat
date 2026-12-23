@@ -6,6 +6,7 @@ import { usePathname, useSearchParams } from 'next/navigation'
 import { useConsent } from '@/contexts/ConsentContext'
 import { ANALYTICS_REDACTED_PARAMS, redactedPagePath } from '@/lib/analytics/redactPageUrl'
 import { isAdminPath } from './isAdminPath'
+import { LINK_KEY } from '@/lib/analytics/linkKey'
 
 type WindowWithGtag = Window & {
   gtag?: (...args: unknown[]) => void
@@ -98,6 +99,7 @@ export function GoogleAnalytics({ gaId, nonce }: { gaId: string; nonce?: string 
             ${JSON.stringify(ANALYTICS_REDACTED_PARAMS)}.forEach(function (k) {
               dpUrl.searchParams.delete(k);
             });
+            dpUrl.pathname = dpUrl.pathname.replace(${LINK_KEY}, '$1/[token]');
             gtag('config', '${gaId}', {
               page_path: dpUrl.pathname + dpUrl.search,
               page_location: dpUrl.origin + dpUrl.pathname + dpUrl.search,

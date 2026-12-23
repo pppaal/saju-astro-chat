@@ -27,36 +27,27 @@ import {
   redactAnalyticsSearch,
   redactedPagePath,
 } from '@/lib/analytics/redactPageUrl'
-import {
-  buildCompatCounselorHref,
-  toCounselorPerson,
-} from '@/app/compatibility/lib/counselorHandoff'
 import { buildCounselorHref } from '@/app/(main)/birthInfoStorage'
 
-const person = (name: string, date: string) =>
-  toCounselorPerson(
-    {
-      name,
-      birthDate: date,
-      birthTime: '08:30',
-      timeUnknown: false,
-      gender: 'female',
-      city: 'Austin',
-      latitude: 30.27,
-      longitude: -97.74,
-      timeZone: 'America/Chicago',
-    },
-    'A'
-  )
+const person = (name: string, date: string) => ({
+  name,
+  date,
+  time: '08:30',
+  timeUnknown: false,
+  city: 'Austin',
+  latitude: 30.27,
+  longitude: -97.74,
+  timeZone: 'America/Chicago',
+  gender: 'F',
+})
 
 describe('redactAnalyticsSearch', () => {
   it('drops the compat counselor ?persons= pair', () => {
-    const href = buildCompatCounselorHref([
-      person('Jane Roe', '1990-01-02'),
-      person('John Poe', '1988-03-04'),
-    ])
-    const [path, qs] = href.split('?')
-    const out = redactedPagePath(path, qs)
+    const pair = [person('Jane Roe', '1990-01-02'), person('John Poe', '1988-03-04')]
+    const out = redactedPagePath(
+      '/compatibility/counselor',
+      `persons=${encodeURIComponent(JSON.stringify(pair))}`
+    )
     expect(out).toBe('/compatibility/counselor')
     expect(out).not.toMatch(/Jane|1990|Austin/)
   })
@@ -81,6 +72,20 @@ describe('redactAnalyticsSearch', () => {
     const qs = `${href.split('?')[1]}&utm_source=threads&utm_campaign=goat`
     const out = redactAnalyticsSearch(qs)
     expect(out).toBe('?lang=en&utm_source=threads&utm_campaign=goat')
+  })
+
+  it('drops the key of an invite: whoever has it sees the name behind it', () => {
+    expect(redactedPagePath('/compatibility/free', 'invite=Ab12Cd34&utm_source=ig')).toBe(
+      '/compatibility/free?utm_source=ig'
+    )
+  })
+
+  it('drops the key of a shared reading, which is its address', () => {
+    expect(redactedPagePath('/r/Ab12-Cd_34', 'to=friend')).toBe('/r/[token]?to=friend')
+    expect(redactedPagePath('/ko/r/Ab12Cd34', '')).toBe('/ko/r/[token]')
+    for (const path of ['/report', '/r', '/tarot/r/three']) {
+      expect(redactedPagePath(path, '')).toBe(path)
+    }
   })
 
   it('drops the /destiny · /calendar birth override and draft questions', () => {
@@ -127,5 +132,16 @@ describe('GoogleAnalytics page URL', () => {
     expect(html).toContain(JSON.stringify(ANALYTICS_REDACTED_PARAMS))
     expect(html).toContain('searchParams.delete(k)')
     expect(html).toContain('page_location: dpUrl.origin + dpUrl.pathname + dpUrl.search')
+
+    // Run it for a shared reading: neither its key nor a query with somebody's data gets out.
+    const dataLayer: unknown[] = []
+    const location = 'https://destinypal.example/r/Ab12Cd34?to=friend&draft=hi'
+    new Function('window', 'dataLayer', html)(
+      { dataLayer, location: { href: location } },
+      dataLayer
+    )
+    const sent = JSON.stringify(dataLayer.map((call) => [...(call as ArrayLike<unknown>)]))
+    expect(sent).toContain('"page_path":"/r/[token]?to=friend"')
+    expect(sent).not.toMatch(/Ab12Cd34|draft/)
   })
 })

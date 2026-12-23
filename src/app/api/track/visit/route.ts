@@ -25,6 +25,7 @@ import {
   ErrorCodes,
   type ApiContext,
 } from '@/lib/api/middleware'
+import { withoutLinkKey } from '@/lib/analytics/linkKey'
 import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
 import { sanitizeUtmFields, type UtmFields } from '@/lib/analytics/utm'
@@ -77,9 +78,10 @@ function coarseDevice(ua: string): string {
 }
 
 // pathname 만 보관 — 쿼리스트링/해시 제거, 길이 제한. /api·/admin·정적 자원 제외.
+// 공유 링크(/r/<토큰>)는 토큰이 곧 열쇠라 '/r/[token]' 으로만 남긴다.
 function sanitizePath(raw: unknown): string | null {
   if (typeof raw !== 'string' || !raw.startsWith('/')) return null
-  const path = raw.split('?')[0].split('#')[0].slice(0, 200)
+  const path = withoutLinkKey(raw.split('?')[0].split('#')[0]).slice(0, 200)
   if (path.startsWith('/api/') || path.startsWith('/admin')) return null
   if (/\.(png|jpg|jpeg|svg|ico|css|js|map|woff2?|txt|xml|json)$/i.test(path)) return null
   return path
