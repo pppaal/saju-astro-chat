@@ -134,6 +134,19 @@ describe('/faq', () => {
     expect(say).toContain('in 5 to 10 business days')
   })
 
+  it('says what is kept, and what stays when an account is deleted', async () => {
+    const say = await answers()
+    const code = (file: string) => readFileSync(join(process.cwd(), file), 'utf8')
+
+    expect(code('src/lib/db/dataRetention.ts')).toContain('natalCacheDays: 180')
+    expect(say['Is my data secure?']).toContain('without a name for up to six months')
+    expect(code('src/lib/tarot/shareLink.ts')).toContain('SHARE_TTL_SECONDS = 90 * 24 * 60 * 60')
+    expect(say['How do I delete my account?']).toContain('keep working for up to 90 days')
+    // The day the deletion takes the photo along, this answer loses its last sentence.
+    expect(code('src/app/api/me/account/route.ts')).not.toMatch(/vercel\/blob|photo/i)
+    expect(say['How do I delete my account?']).toContain('If you uploaded a photo, write to us')
+  })
+
   it('names buttons and headings the way the screens do', async () => {
     const say = await answers()
     const onScreen: [question: string, names: string[], folder: string][] = [

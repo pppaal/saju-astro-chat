@@ -89,7 +89,7 @@ const en = (yearOpen: boolean): AboutWords => ({
       privacy: {
         title: 'Is my birth data kept private?',
         answer: [
-          'Yes. We don’t sell it, and it isn’t used to train AI. Without an account, we keep no profile of you.',
+          'Yes. We don’t sell it, and it isn’t used to train AI. Without an account, we keep it without your name, for six months at most.',
           'When you ask a question, it goes to the AI service that writes the answer, together with your chart. You can delete your account at any time. [Read the privacy policy](/policy/privacy)',
         ],
       },
@@ -165,7 +165,7 @@ const ko = (yearOpen: boolean): AboutWords => ({
       privacy: {
         title: '내 출생 정보는 안전하게 지켜지나요?',
         answer: [
-          '네. 팔지 않고, AI 학습에도 쓰이지 않아요. 계정이 없으면 프로필을 보관하지 않아요.',
+          '네. 팔지 않고, AI 학습에도 쓰이지 않아요. 계정이 없으면 이름 없이, 길어야 6개월 동안 보관해요.',
           '질문을 하면 그 질문이 차트와 함께 답을 쓰는 AI 서비스로 전달돼요. 계정은 언제든 직접 삭제할 수 있어요. [개인정보처리방침 읽기](/policy/privacy)',
         ],
       },
