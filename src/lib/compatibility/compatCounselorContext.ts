@@ -48,11 +48,12 @@ import {
   coupleNatalOf,
   coupleYearsDegraded,
   formatCoupleLoveYears,
+  formatCoupleMonthDays,
   formatCoupleYearDetail,
   formatCoupleYears,
   slowExactsIn,
 } from '@/lib/compatibility/coupleTimeline'
-import { pickDetailYears } from '@/lib/destiny/lifeYearQuery'
+import { pickDetailMonths, pickDetailYears } from '@/lib/destiny/lifeYearQuery'
 
 type Lang = 'ko' | 'en'
 
@@ -307,13 +308,8 @@ const placeUnreliableOf = (s: CompatContextSeed): boolean =>
     cityUnknown: !!s.source?.usedDefaultLocation,
   })
 
-/**
- * 턴마다 커플 그해 달마다 — 질문(없으면 바로 앞 user 턴)이 짚은 해·나이(A 기준)·나이대 중 커플 달마다가
- * 아직 덮지 않은 해(최대 2개)의 달. 운명상담사 그해 달마다(buildCounselorYearDetail)와 같은 파서.
- * 사주가 있으면 월주 12줄 + 그달 두 사람의 느린 행성, 점성만이면 느린 행성의 정확각이 있는 달력 달.
- * 캐시 밖(질문마다 다름). 두 사람 seed 가 없으면 ''.
- */
-export async function buildCompatCoupleYearDetail(input: {
+/** 턴마다 붙이는 표(커플 그해 달마다 · 커플 그 달의 날마다)의 입력. */
+export interface CoupleTurnInput {
   seeds: CompatContextInput['seeds']
   viewerTz: string
   now: Date
@@ -323,8 +319,44 @@ export async function buildCompatCoupleYearDetail(input: {
   withAstro: boolean
   /** 상대와의 사이(persons[1].relation) — 연애 신호를 실을지. */
   relation?: string
+  /** 질문 먼저, 그다음 바로 앞 user 턴. */
   texts: readonly string[]
-}): Promise<string> {
+}
+
+/** 두 표가 함께 쓰는 두 사람의 재료 — 사주 칸(꺼졌으면 null)과 하늘 칸(꺼졌으면 null). */
+async function coupleTurnMaterials(
+  input: CoupleTurnInput,
+  a: CompatContextSeed,
+  b: CompatContextSeed
+) {
+  const localToday = getNowInTimezone(input.viewerTz, input.now)
+  const saju = input.sources.saju
+    ? pairSajuFacts(a, b, (tz) => counselorDayAnchor(localToday, tz || 'UTC'))
+    : null
+  const astro = input.sources.astro && input.withAstro ? await pairAstroFacts(a, b) : null
+  const skyOf = (seed: CompatContextSeed, side: { chart: Chart } | undefined) =>
+    side
+      ? {
+          chart: side.chart,
+          placeUnreliable: placeUnreliableOf(seed),
+          timeUnknown: seed.timeUnknown,
+        }
+      : null
+  return {
+    a: saju ? coupleNatalOf({ facts: saju.a.base, gender: a.gender }) : null,
+    b: saju ? coupleNatalOf({ facts: saju.b.base, gender: b.gender }) : null,
+    skyA: skyOf(a, astro?.a),
+    skyB: skyOf(b, astro?.b),
+  }
+}
+
+/**
+ * 턴마다 커플 그해 달마다 — 질문(없으면 바로 앞 user 턴)이 짚은 해·나이(A 기준)·나이대 중 커플 달마다가
+ * 아직 덮지 않은 해(최대 2개)의 달. 운명상담사 그해 달마다(buildCounselorYearDetail)와 같은 파서.
+ * 사주가 있으면 월주 12줄 + 그달 두 사람의 느린 행성, 점성만이면 느린 행성의 정확각이 있는 달력 달.
+ * 캐시 밖(질문마다 다름). 두 사람 seed 가 없으면 ''.
+ */
+export async function buildCompatCoupleYearDetail(input: CoupleTurnInput): Promise<string> {
   const [a, b] = input.seeds
   if (!a || !b || (!input.sources.saju && !input.sources.astro)) return ''
   const { viewerTz } = input
@@ -335,41 +367,19 @@ export async function buildCompatCoupleYearDetail(input: {
     isCovered: (y) => coupleMonthsCover(y, today, viewerTz),
   })
   if (!years.length) return ''
-  const localToday = getNowInTimezone(viewerTz, input.now)
-  const saju = input.sources.saju
-    ? pairSajuFacts(a, b, (tz) => counselorDayAnchor(localToday, tz || 'UTC'))
-    : null
-  const natalA = saju ? coupleNatalOf({ facts: saju.a.base, gender: a.gender }) : null
-  const natalB = saju ? coupleNatalOf({ facts: saju.b.base, gender: b.gender }) : null
-  const astro = input.sources.astro && input.withAstro ? await pairAstroFacts(a, b) : null
-  const skyOf = (
-    seed: CompatContextSeed,
-    side: { chart: Chart } | undefined,
-    rows: Parameters<typeof slowExactsIn>[1]
-  ) =>
-    side
-      ? slowExactsIn(
-          {
-            chart: side.chart,
-            placeUnreliable: placeUnreliableOf(seed),
-            timeUnknown: seed.timeUnknown,
-          },
-          rows,
-          viewerTz
-        )
-      : undefined
+  const two = await coupleTurnMaterials(input, a, b)
   const lang: Lang = input.lang === 'ko' ? 'ko' : 'en'
   const text = years
     .map((y) => {
-      const rows = saju ? buildCoupleYearMonths(y, viewerTz) : calendarMonthsOf(y)
+      const rows = two.a ? buildCoupleYearMonths(y, viewerTz) : calendarMonthsOf(y)
       return formatCoupleYearDetail(
         y,
         {
           rows,
-          a: natalA,
-          b: natalB,
-          skyA: skyOf(a, astro?.a, rows),
-          skyB: skyOf(b, astro?.b, rows),
+          a: two.a,
+          b: two.b,
+          skyA: two.skyA ? slowExactsIn(two.skyA, rows, viewerTz) : undefined,
+          skyB: two.skyB ? slowExactsIn(two.skyB, rows, viewerTz) : undefined,
         },
         lang,
         { love: readsLove(input.relation), timeZone: viewerTz }
@@ -378,6 +388,33 @@ export async function buildCompatCoupleYearDetail(input: {
     .filter(Boolean)
     .join('\n')
   // KO: 컨텍스트와 같은 구조 표기 정리(영어 태그·절입 월 표기)를 거친다.
+  return lang === 'ko' ? koStructuralLabels(text) : text
+}
+
+/**
+ * 턴마다 커플 그 달의 날마다 — 질문이 짚은 달(최대 2개; '2027년 6월', 'June 2027', '다음 달')의 날.
+ * 운명상담사 그 달의 날마다(buildCounselorMonthDays)와 같은 파서·같은 계산을 두 사람 칸으로 싣는다.
+ */
+export async function buildCompatCoupleMonthDays(input: CoupleTurnInput): Promise<string> {
+  const [a, b] = input.seeds
+  if (!a || !b || (!input.sources.saju && !input.sources.astro)) return ''
+  const today = ymdInTz(input.now, input.viewerTz)
+  const from = a.date > b.date ? a.date : b.date
+  const months = pickDetailMonths(input.texts, { birthYear: Number(from.slice(0, 4)), today })
+  if (!months.length) return ''
+  const two = await coupleTurnMaterials(input, a, b)
+  const lang: Lang = input.lang === 'ko' ? 'ko' : 'en'
+  const text = months
+    .map((month) =>
+      formatCoupleMonthDays({ month, ...two }, lang, {
+        love: readsLove(input.relation),
+        timeZone: input.viewerTz,
+        today,
+        from,
+      })
+    )
+    .filter(Boolean)
+    .join('\n')
   return lang === 'ko' ? koStructuralLabels(text) : text
 }
 

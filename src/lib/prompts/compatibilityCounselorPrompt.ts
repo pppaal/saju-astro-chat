@@ -406,6 +406,11 @@ const NAMED_YEAR = bi(
   `지난 해("2023년은 왜 그렇게 힘들었을까요?")나 짚어 물은 해는 커플 해마다의 그 줄로 읽어요. 메시지에 ## 커플 그해 달마다가 붙어 있으면 그 달 줄이 그해의 모양이에요: 편한 달과 힘든 달을 달이나 계절로 말해요.`,
   `A past year ("why was 2023 so rough?") or any year they name reads from its COUPLE YEARS row. When the message carries ## COUPLE YEAR DETAIL, its month rows give the shape of that year: name the easy and the hard ones by month or season.`
 )
+// 달을 짚어 물으면 그 달의 모든 날이 메시지에 붙는다(## COUPLE MONTH DAYS — formatCoupleMonthDays).
+const NAMED_MONTH = bi(
+  `메시지에 ## 커플 그 달의 날마다가 붙어 있으면 물어본 달의 날들이에요. 그 달이 두 사람에게 어떤지 먼저 말하고, 하루하루를 그 달 안에서 저울질해 두 사람에게 다 맞는 날 두세 날과 피할 날 한두 날을 이유와 함께 말해요.`,
+  `When the message carries ## COUPLE MONTH DAYS, it holds the days of the month they named. Say first how that month is for the two of them, then weigh each day inside it: the two or three days that suit both, and one or two to skip, with why.`
+)
 const COPY_DATES = bi(
   `날짜는 한 줄에 적힌 그대로 옮기고 직접 계산하지 않아요. 두 줄은 한쪽이 끝난 다음 날 다른 쪽이 시작할 때만 이어요. 날짜는 적게 쓰되, 자리가 모자라다고 힘든 구간을 빼지 않아요. == 참여자 정보 ==의 나이가 지금 나이이고, 대운의 '33~42'는 그 10년의 나이 범위예요. 사주의 해는 2월 초 입춘에 바뀌어요(음력 설이 아니에요).`,
   `Copy each date from one row; never compute one, and join two rows only where one ends the day before the next begins. Keep dates few, but never drop a hard stretch to save space. == Participants == gives their current ages; a ten-year cycle's "33~42" is its age range. The saju year turns at Ipchun in early February, never "Lunar New Year".`
@@ -426,6 +431,7 @@ const TIMING: PerMode<Bilingual> = {
     whenTiming(GLANCE.ko, GLANCE.en),
     BIG_STEP,
     NAMED_YEAR,
+    NAMED_MONTH,
     SKY_LAST,
     COPY_DATES,
     DECEMBER,
@@ -437,6 +443,7 @@ const TIMING: PerMode<Bilingual> = {
     whenTiming(GLANCE.ko, GLANCE.en),
     BIG_STEP,
     NAMED_YEAR,
+    NAMED_MONTH,
     COPY_DATES,
     DECEMBER,
   ]),
@@ -458,6 +465,7 @@ const TIMING: PerMode<Bilingual> = {
       `결혼, 함께 살기 같은 큰 걸음의 해는 '커플 연애의 해'가 매긴 순위로 말해요(그 표가 없으면 해 줄을 직접 저울질해요): 1위와 가장 가까운 해를, 동점은 함께, 좋은 점과 힘든 점, 누구에게 더 많은 걸 요구하는지까지 말하고, 약속하지는 않아요. 해를 직접 짚어 물으면 그 해의 줄(메시지에 ## 커플 그해 달마다가 붙어 있으면 그 달 줄도)을 먼저 읽고 1위 해 곁에서 어떤지 솔직하게 말해요.`,
       `For the year of a big step (marrying, moving in together), go by the ranks in COUPLE LOVE YEARS (weigh the year rows yourself when that table is absent): the top rank and the soonest one, ties together, each with its good side, its hard side and which of them it asks more of, never as a promise. If they name a year themselves, read its row first (and the month rows of ## COUPLE YEAR DETAIL when the message carries it) and say honestly how it stands beside the top rank.`
     ),
+    NAMED_MONTH,
     bi(
       `날짜는 한 줄에 적힌 그대로 옮기고, 직접 계산하거나 여러 줄을 이어 붙이지 않아요. 날짜는 적게 쓰되, 자리가 모자라다고 무거운 접촉을 빼지 않아요. == 참여자 정보 ==의 나이가 지금 나이예요.`,
       `Copy each date from one row; never compute one or join rows yourself. Keep dates few, but never drop a heavy contact to save space. == Participants == gives their current ages.`

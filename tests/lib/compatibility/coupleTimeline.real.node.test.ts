@@ -8,6 +8,7 @@
  *    마디만, 달마다는 없다. 친구 사이면 연애 신호도 연애의 해도 없다.
  *  - 대운 날짜는 == 시기 == 줄과 같은 날(한 데이터 안에서 어긋나지 않는다).
  *  - 턴마다 그해 달마다: 질문이 짚은 해(커플 달마다 밖)만, 결혼 '언제'처럼 해가 없으면 없음.
+ *  - 턴마다 그 달의 날마다: 질문이 짚은 달의 모든 날. 칸은 그 사람 혼자의 그 달의 날마다와 같은 사실.
  *
  * 전역 setup 이 swisseph 를 모킹하므로 unmock 하고 node 에서 돈다.
  *
@@ -22,7 +23,7 @@ const { describeRealEphemeris } = await import('../../helpers/realEphemeris')
 const { compatibilityCounselorRequestSchema } = await import('@/lib/api/zodValidation')
 const { resolveCounselorSources } = await import('@/lib/destiny/counselorRequest')
 const { buildPersonSeed } = await import('@/app/api/compatibility/counselor/routeSupport')
-const { buildCompatCounselorContext, buildCompatCoupleYearDetail } =
+const { buildCompatCounselorContext, buildCompatCoupleMonthDays, buildCompatCoupleYearDetail } =
   await import('@/lib/compatibility/compatCounselorContext')
 const {
   buildCoupleYears,
@@ -35,6 +36,7 @@ const {
 } = await import('@/lib/compatibility/coupleTimeline')
 const { formatPeriodFacts } = await import('@/lib/destiny/periodFacts')
 const { buildLifeMap, buildYearDetail, formatLifeMap } = await import('@/lib/destiny/lifeMap')
+const { buildMonthDays } = await import('@/lib/destiny/monthDays')
 const { collectSajuFacts } = await import('@/lib/destiny/sajuFacts')
 
 const NOW = new Date('2026-12-23T18:00:00Z')
@@ -307,5 +309,91 @@ describeRealEphemeris('couple timeline (real calculation, pinned now)', () => {
     expect(astro.split('\n')[0]).toBe('## COUPLE YEAR DETAIL 2023')
     expect(astro).toMatch(/^2023-\d\d \| A.* \| B.*$/m)
     expect(astro).not.toMatch(/[\u4e00-\u9fff]/)
+  })
+
+  it('per-turn month days: every day of the named month, each part the same facts as in that person alone', async () => {
+    const p = parse([ANN, BEN])
+    const days = (texts: string[], lang = 'en', src = p.sources, relation = 'lover') =>
+      buildCompatCoupleMonthDays({
+        seeds: p.seeds as never,
+        viewerTz: VIEWER,
+        now: NOW,
+        lang,
+        sources: src,
+        withAstro: src.astro,
+        relation,
+        texts,
+      })
+    const june = (await days(['Is June 2027 a good month to move in together?'])).split('\n')
+    expect(june[0]).toBe('## COUPLE MONTH DAYS 2027-06')
+    // 그 달에 걸친 월주 둘, 그다음 서른 날.
+    expect(june.slice(2, 4).map((l) => l.slice(0, 30))).toEqual(
+      ['month 2027-05-05~2027-06-04 乙巳', 'month 2027-06-05~2027-07-06 丙午'].map((l) =>
+        l.slice(0, 30)
+      )
+    )
+    expect(june.slice(4)).toHaveLength(30)
+    expect(
+      june.slice(4).every((l, i) => l.startsWith(`2027-06-${String(i + 1).padStart(2, '0')} `))
+    ).toBe(true)
+    // 두 일지(庚辰·辛酉 → 辰酉 육합)에 함께 하는 일과 두 사람에게 같은 하늘은 따로 적는다.
+    expect(june.find((l) => l.startsWith('2027-06-05 '))).toMatch(
+      / \| pair: 卯酉 clash on the 辰酉 union$/
+    )
+    expect(june.find((l) => l.startsWith('2027-06-10 '))).toMatch(
+      / \| both: Mercury turns retrograde$/
+    )
+
+    // 한 사람의 칸 = 그 사람 혼자의 '그 달의 날마다'(운명 상담사). 하늘은 보는 사람의 시간대에 놓는다.
+    const { lifeA, lifeB } = sides(p.seeds)
+    for (const [who, person] of [
+      ['A', lifeA],
+      ['B', lifeB],
+    ] as const) {
+      const alone = (
+        await buildMonthDays(
+          { ...person, timeZone: person.timeZone! },
+          [{ year: 2027, month: 6 }],
+          'en',
+          {
+            now: NOW,
+            today: TODAY,
+            sources: { saju: true, astro: false },
+          }
+        )
+      ).split('\n')
+      for (const row of alone.filter((l) => /^2027-06-/.test(l))) {
+        const [, ymd, facts] = /^(\S+) \S+ \S+ (\(.+)$/.exec(row)!
+        const part = june
+          .find((l) => l.startsWith(`${ymd} `))!
+          .split(' | ')
+          .find((c) => c.startsWith(`${who} `))!
+        expect(part.replace(/ · sky .*$/, '')).toBe(`${who} ${facts}`)
+      }
+    }
+
+    // 달을 짚지 않으면 없고, '며칠이 좋아요?'는 바로 앞 질문의 달을 이어 간다.
+    expect(await days(['When should we marry?'])).toBe('')
+    expect(await days(['그럼 며칠이 좋아요?', '2028년 5월에 결혼하면 어때요?'], 'ko')).toContain(
+      '## 커플 그 달의 날마다 2028-05'
+    )
+    // 이번 달 — 지난 날과 오늘을 보는 사람의 날짜로 표시한다.
+    const now = await days(['What are our best days this month?'])
+    expect(now).toMatch(/^2026-12-22 Tue \(past\) /m)
+    expect(now).toMatch(/^2026-12-23 Wed \(today\) /m)
+    expect(now).toMatch(/^2026-12-24 Thu 壬申 /m)
+    // 친구 사이면 연애 신호가 없다. 연인이면 월주 줄에만 있다(날마다에는 싣지 않는다).
+    expect(june.slice(2, 4).join('\n')).toMatch(/partner star/)
+    expect(june.slice(4).join('\n')).not.toMatch(/partner star|peach blossom|seat /)
+    expect(await days(['How is June 2027?'], 'en', p.sources, 'friend')).not.toMatch(
+      /partner star|peach blossom|seat /
+    )
+    // 점성만 — 하늘에 정확해지는 일이 있는 날만, 간지는 없다. 사주만 — 하늘이 없다.
+    const astro = await days(['How is June 2027?'], 'en', { saju: false, astro: true })
+    expect(astro).not.toMatch(/[\u4e00-\u9fff]/)
+    expect(astro.split('\n').length).toBeLessThan(32)
+    expect(astro).toMatch(/^2027-06-04 Fri \| both: new moon in Gemini$/m)
+    const saju = await days(['How is June 2027?'], 'en', { saju: true, astro: false })
+    expect(saju).not.toMatch(/sky|both:|Mercury/)
   })
 })

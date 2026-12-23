@@ -16,6 +16,7 @@
  *     (loveYears 와 같은 무게) — '언제 결혼할까'에 물을 때마다 다른 해를 대지 않게.
  *   - COUPLE MONTHS(timing): 지금 달 + 다음 12개월.
  *   - COUPLE YEAR DETAIL(턴마다): 질문이 짚은 해의 달.
+ *   - COUPLE MONTH DAYS(턴마다): 질문이 짚은 달의 날(운명 상담사의 MONTH DAYS 와 같은 계산).
  *
  * 좋다·나쁘다는 판정은 싣지 않는다. 예전의 태그(둘다-·무난 …)와 '가장 예민한 때' 요약은 합과 충을 더하고
  * 뺀 값이라 그 시기가 두 사람에게 필요한 기운을 가져오는지를 보지 않았다 — 저울질은 상담 모델이 프롬프트의
@@ -56,8 +57,23 @@ import { formatRelationTokens, tenGodsPair } from '@/lib/destiny/relationTokens'
 import { monthTimelineWindows } from '@/lib/destiny/monthTimeline'
 import { skyTargetLabel } from '@/lib/destiny/counselorTiming'
 import { timingLabels } from '@/lib/destiny/astroSlim'
-import { addDaysYmd, dayStartUtcMs } from '@/lib/destiny/fullDate'
-import { findExacts, natalTargets, type ExactHit } from '@/lib/destiny/skyScan'
+import { addDaysYmd, dayStartUtcMs, weekdayOf } from '@/lib/destiny/fullDate'
+import {
+  commonEvents,
+  contactEvents,
+  daysOfMonth,
+  dayTag,
+  eventsOn,
+  pillarsOfMonth,
+} from '@/lib/destiny/monthDays'
+import type { NamedMonth } from '@/lib/destiny/lifeYearQuery'
+import {
+  findExacts,
+  keyTargets,
+  SLOW_PLANETS,
+  type ExactHit,
+  type NatalSkySide,
+} from '@/lib/destiny/skyScan'
 import type { Chart } from '@/lib/astrology/foundation/types'
 import { monthWindows, yearWindows } from '@/lib/calendar-engine/periodPillars'
 import { BRANCH_ELEMENT_KO, ELEMENT_KO_TO_EN, STEM_ELEMENT_KO } from '@/lib/saju/constants'
@@ -198,36 +214,24 @@ export function coupleMonthsCover(year: number, today: string, timeZone: string)
   return months.length > 0 && months.every((m) => shown.has(m.from))
 }
 
-/** 달 줄에 적는 느린 행성 — 교점은 방향이라 뺀다(== 시기 ==의 천체별 목록에는 있다). */
-const SKY_BODIES = ['Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'] as const
-/** 달 줄에 적는 본명 점 — 두 사람 사이에서 바로 읽히는 점. */
-const SKY_POINTS = new Set(['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Ascendant', 'MC'])
-
-/** 달 줄의 느린 행성 재료 — 한 사람의 본명 차트와 마스크(시각·도시 미상이면 ASC·MC, 시각 미상이면 달 없음). */
-export interface CoupleSkySide {
-  chart: Chart
-  placeUnreliable: boolean
-  timeUnknown: boolean
-}
-
 /**
  * 달 줄들이 덮는 구간에서 느린 행성이 그 사람의 본명 점과 정확한 각을 이루는 순간 — == 시기 ==의 느린
  * 정확각과 같은 스캔(skyScan.findExacts), 날짜는 timeZone 의 민용 날짜. 한 번에 370일까지만 볼 수 있어
  * 1년씩 끊어 잇는다.
  */
 export function slowExactsIn(
-  side: CoupleSkySide,
+  side: NatalSkySide,
   rows: readonly CoupleMonth[],
   timeZone: string
 ): ExactHit[] {
   if (!rows.length) return []
-  const targets = natalTargets(side.chart, [], side).filter((t) => SKY_POINTS.has(t.name))
+  const targets = keyTargets(side)
   const end = addDaysYmd(rows[rows.length - 1].through, 1)
   const out: ExactHit[] = []
   for (let from = rows[0].from; from < end; from = addDaysYmd(from, 365)) {
     const next = addDaysYmd(from, 365)
     const [t0, t1] = [from, next < end ? next : end].map((d) => dayStartUtcMs(d, timeZone))
-    for (const body of SKY_BODIES) out.push(...findExacts(body, targets, t0, t1, timeZone))
+    for (const body of SLOW_PLANETS) out.push(...findExacts(body, targets, t0, t1, timeZone))
   }
   return out
 }
@@ -700,4 +704,79 @@ export function formatCoupleYearDetail(
     lang,
     o
   )
+}
+
+// ─── COUPLE MONTH DAYS ──────────────────────────────────────────────────────────────────
+
+/** 한 달의 재료 — 두 사람의 본명 재료(점성만이면 없음)와 하늘 재료(사주만이면 없음). */
+export interface CoupleDaysInput {
+  month: NamedMonth
+  a?: PeriodNatal | null
+  b?: PeriodNatal | null
+  skyA?: NatalSkySide | null
+  skyB?: NatalSkySide | null
+}
+
+/**
+ * '## COUPLE MONTH DAYS 2027-06' — 질문이 짚은 달의 날마다(턴마다, 캐시 밖). 앞에 그 달에 걸친 월주, 그다음
+ * 하루 한 줄: 일진 | A 의 칸 | B 의 칸 | 두 일지에 함께 하는 일 | 둘에게 같은 하늘(정지·삭·보름달).
+ * 점성만이면 간지가 없어, 하늘에 정확해지는 일이 있는 날만 적는다. from = 두 사람이 다 태어난 날.
+ */
+export function formatCoupleMonthDays(
+  t: CoupleDaysInput,
+  lang: Lang,
+  o: CoupleFormatOptions & { timeZone: string; today: string; from: string }
+): string {
+  const ko = lang === 'ko'
+  const days = daysOfMonth(t.month).filter((d) => d.ymd >= o.from)
+  const saju = !!t.a && !!t.b
+  const sky = !!t.skyA || !!t.skyB
+  if (!days.length || (!saju && !sky)) return ''
+  const eventsOf = (side: NatalSkySide | null | undefined) =>
+    side ? contactEvents(keyTargets(side), days, o.timeZone, lang) : []
+  const [forA, forB] = [eventsOf(t.skyA), eventsOf(t.skyB)]
+  const forBoth = sky ? commonEvents(days, o.timeZone, lang) : []
+  const legend = !sky
+    ? ''
+    : ko
+      ? '. 하늘 = 그날 그 사람의 태양·달·수성·금성·화성·상승점·중천점과 정확한 각을 이루는 행성(R = 거꾸로 가며). 둘 다 = 두 사람에게 같은 하늘: 행성의 역행·순행 시작, 삭과 보름달'
+      : ". sky = a planet exact that day to that person's Sun, Moon, Mercury, Venus, Mars, ASC or MC (R = moving backward). both = the sky they share: a planet turning retrograde or direct, the new and full moon"
+  const name = `${ko ? '## 커플 그 달의 날마다' : '## COUPLE MONTH DAYS'} ${days[0].ymd.slice(0, 7)}`
+  const head = saju
+    ? ko
+      ? `${name}\n(그 달의 모든 날: 일진 | A 의 칸 | B 의 칸; 칸은 커플 달마다와 같음${legend})`
+      : `${name}\n(every day of the month: day pillar | A's part | B's part; parts as in COUPLE MONTHS${legend})`
+    : ko
+      ? `${name}\n(하늘에 정확해지는 일이 있는 날만${legend})`
+      : `${name}\n(only the days with something exact in the sky${legend})`
+  const word = ko ? '하늘' : 'sky'
+  const months = saju
+    ? pillarsOfMonth(days, o.timeZone).map((w) =>
+        joinCells([
+          `${ko ? '월주' : 'month'} ${w.startDate}~${w.endDate} ${w.stem}${w.branch}`,
+          halfText('A', t.a, w, lang, { love: o.love }),
+          halfText('B', t.b, w, lang, { love: o.love }),
+          t.a && t.b ? pairText(w.branch, t.a, t.b, lang) : '',
+        ])
+      )
+    : []
+  const rows = days.flatMap((d) => {
+    const [a, b, both] = [forA, forB, forBoth].map((list) => eventsOn(list, d.ymd))
+    if (!saju && !a && !b && !both) return []
+    const day = `${d.ymd} ${weekdayOf(d.ymd, lang)}${dayTag(d.ymd, o.today, lang)}`
+    const half = (who: Who, n: PeriodNatal | null | undefined, text: string) =>
+      saju || text
+        ? halfText(who, n, d, lang, { love: false, tail: [text && `${word} ${text}`] })
+        : ''
+    return [
+      joinCells([
+        saju ? `${day} ${d.stem}${d.branch}` : day,
+        half('A', t.a, a),
+        half('B', t.b, b),
+        t.a && t.b ? pairText(d.branch, t.a, t.b, lang) : '',
+        both && `${ko ? '둘 다' : 'both'}: ${both}`,
+      ]),
+    ]
+  })
+  return rows.length ? [head, ...months, ...rows].join('\n') : ''
 }

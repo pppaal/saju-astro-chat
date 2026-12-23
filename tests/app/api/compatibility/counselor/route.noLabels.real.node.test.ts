@@ -1,7 +1,7 @@
 /**
  * 궁합 상담사 — 엔진의 좋다·나쁘다 라벨이 모델에 닿지 않는다. 실제 POST 를 세 모드(둘 다·사주만·점성만)
  * × 두 언어 × 여러 쌍으로 돌려, 모델로 가는 글 전부(시스템 프롬프트, 캐시되는 자료, 이번 턴의 글과 그 안의
- * 그해 달마다)를 훑는다. 라우트가 다른 곳에서 글을 덧붙여도 걸리도록 빌더가 아니라 라우트에서 본다.
+ * 그해 달마다·그 달의 날마다)를 훑는다. 라우트가 다른 곳에서 글을 덧붙여도 걸리도록 빌더가 아니라 라우트에서 본다.
  *
  * 예외는 하나 — 맨 위의 판정 블록. 고객이 궁합 페이지에서 보는 점수와 같은 총평이라 대화도 같은 말을
  * 해야 한다. 그 블록은 딱 하나이고, 시기 이야기는 들어 있지 않다. 왜 라벨을 뺐는지와 찾는 패턴은
@@ -116,9 +116,9 @@ const MODES = {
   'astrology only': { saju: false, astro: true },
 }
 const ASK = {
-  // 지난 해와 먼 해 — 둘 다 커플 달마다 밖이라 그해 달마다가 붙는다.
-  en: 'How was 2019 for us, and what does 2034 look like?',
-  ko: '2019년은 우리한테 어땠고 2034년은 어때요?',
+  // 지난 해와 먼 해 — 둘 다 커플 달마다 밖이라 그해 달마다가 붙고, 짚은 달의 날마다도 붙는다.
+  en: 'How was 2019 for us, and what does May 2034 look like?',
+  ko: '2019년은 우리한테 어땠고 2034년 5월은 어때요?',
 }
 const TITLES = {
   en: {
@@ -127,6 +127,7 @@ const TITLES = {
     love: '== COUPLE LOVE YEARS ==',
     months: '== COUPLE MONTHS ==',
     detail: '## COUPLE YEAR DETAIL',
+    days: '## COUPLE MONTH DAYS 2034-05',
   },
   ko: {
     reading: '== 판정 (코드가 내림) ==',
@@ -134,6 +135,7 @@ const TITLES = {
     love: '== 커플 연애의 해 ==',
     months: '== 커플 달마다 ==',
     detail: '## 커플 그해 달마다',
+    days: '## 커플 그 달의 날마다 2034-05',
   },
 } as const
 
@@ -214,6 +216,7 @@ describeRealEphemeris('compat counselor route — no good/bad label reaches the 
         expect(rest.includes(t.love)).toBe(love)
         expect(rest.includes(t.months)).toBe(sources.saju)
         expect(userPrompt.split(t.detail)).toHaveLength(3)
+        expect(userPrompt.split(t.days)).toHaveLength(2)
         const year = rest.match(/^2034(?: \S\S)? \| .+$/m)?.[0] ?? ''
         const parts = year.split(' | ')
         expect(parts[1]).toMatch(/^A \d+/)

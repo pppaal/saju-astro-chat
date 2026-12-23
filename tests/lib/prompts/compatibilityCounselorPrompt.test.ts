@@ -280,6 +280,15 @@ describe('compat prompt — timing weighed from facts', () => {
     expect(ko).toContain('## 커플 그해 달마다')
   })
 
+  it.each(MODES)('%s: the days of a named month are weighed inside that month', (_, s) => {
+    const en = buildCompatibilityCounselorPrompt('en', s)
+    expect(en).toContain('When the message carries ## COUPLE MONTH DAYS')
+    expect(en).toContain('weigh each day inside it: the two or three days that suit both')
+    const ko = buildCompatibilityCounselorPrompt('ko', s)
+    expect(ko).toContain('메시지에 ## 커플 그 달의 날마다가 붙어 있으면')
+    expect(ko).toContain('두 사람에게 다 맞는 날 두세 날과 피할 날 한두 날을')
+  })
+
   it.each(MODES)('%s: no old label is named, so none can come back into the answers', (_, s) => {
     expect(buildCompatibilityCounselorPrompt('en', s)).not.toMatch(
       /both[+-]|summary \(code\)|both[- ]pressed|no[- ]one[- ]pressed|commit row|tie shaken|hardest/

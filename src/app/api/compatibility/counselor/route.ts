@@ -51,8 +51,10 @@ import { resolveViewerTimezone } from '@/lib/datetime/resolveTimezone'
 import { buildRelationToneBlock } from '@/lib/compatibility/counselor/relationConfig'
 import {
   buildCompatCounselorContext,
+  buildCompatCoupleMonthDays,
   buildCompatCoupleYearDetail,
   type CompatContextPerson,
+  type CoupleTurnInput,
 } from '@/lib/compatibility/compatCounselorContext'
 import { getUserDisplayName } from '@/lib/user/displayName'
 import {
@@ -480,35 +482,38 @@ export async function POST(req: NextRequest) {
     // 사주/점성 블록이 빌드 실패로 빠졌으면 질문 앞에 한 줄로 알린다 — 시스템 프롬프트는 여전히
     // 두 시스템을 쓰라고 해 모델이 빠진 쪽을 지어낼 수 있었다(H6). 정상이면 ''. 과금은 그대로.
     const dataNote = buildDataNote(sources, unavailable, lang)
-    // 질문(없으면 바로 앞 user 턴)이 커플 달마다 밖의 해·나이·나이대를 짚으면 그해 커플 달을 턴마다
-    // 붙인다(캐시 밖, 운명상담사 YEAR DETAIL 과 같은 파서). 실패해도 답은 계속 — 경고만.
-    let yearDetail = ''
-    try {
-      const previousUserText = dialogTurns
-        .slice(0, Math.max(lastUserIdxInDialog, 0))
-        .filter((m) => m.role === 'user')
-        .at(-1)?.content
-      yearDetail = await buildCompatCoupleYearDetail({
-        seeds: [person1Seed, person2Seed],
-        viewerTz,
-        now,
-        lang,
-        sources,
-        withAstro: process.env.NODE_ENV !== 'test',
-        relation: counterpart?.relation,
-        texts: [
-          rawUserQuestion,
-          ...(previousUserText ? [redactPersonalData(previousUserText)] : []),
-        ],
-      })
-    } catch (err) {
-      logger.warn('[compat counselor] couple year detail failed', {
-        err: err instanceof Error ? err.message : String(err),
-      })
+    // 질문(없으면 바로 앞 user 턴)이 짚은 때의 표를 턴마다 붙인다(캐시 밖, 운명상담사와 같은 파서):
+    // 커플 달마다 밖의 해·나이·나이대면 그해 커플 달, 달이면 그 달의 날마다. 실패해도 답은 계속 — 경고만.
+    const previousUserText = dialogTurns
+      .slice(0, Math.max(lastUserIdxInDialog, 0))
+      .filter((m) => m.role === 'user')
+      .at(-1)?.content
+    const turnInput: CoupleTurnInput = {
+      seeds: [person1Seed, person2Seed],
+      viewerTz,
+      now,
+      lang,
+      sources,
+      withAstro: process.env.NODE_ENV !== 'test',
+      relation: counterpart?.relation,
+      texts: [rawUserQuestion, ...(previousUserText ? [redactPersonalData(previousUserText)] : [])],
     }
-    const yearDetailBlock = yearDetail ? `${yearDetail}\n\n` : ''
+    let turnTables = ''
+    for (const [name, build] of [
+      ['couple year detail', buildCompatCoupleYearDetail],
+      ['couple month days', buildCompatCoupleMonthDays],
+    ] as const) {
+      try {
+        const table = await build(turnInput)
+        if (table) turnTables += `${table}\n\n`
+      } catch (err) {
+        logger.warn(`[compat counselor] ${name} failed`, {
+          err: err instanceof Error ? err.message : String(err),
+        })
+      }
+    }
     // 영어·한국어 외 언어 질문이면 질문 바로 앞에 "이 언어로 답하라" 한 줄(그 외엔 '').
-    const userPrompt = `${callerLine}${dataNote}${yearDetailBlock}${replyLanguageTurnLine(reply)}${userQuestion}`
+    const userPrompt = `${callerLine}${dataNote}${turnTables}${replyLanguageTurnLine(reply)}${userQuestion}`
 
     try {
       return await streamClaudeAsSSE({
