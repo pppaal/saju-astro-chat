@@ -159,11 +159,11 @@ export default async function ZodiacFortunePage({ params }: Props) {
       >
         <Prose>
           <Verdict value={f.grade}>
-            {w.today} · {f.gradeLabel[locale]}
+            {w.today}: {f.gradeLabel[locale]}
           </Verdict>
           <p>{f.message[locale]}</p>
           <p>
-            <strong>{w.advice} · </strong>
+            <strong>{w.advice}: </strong>
             {f.advice[locale]}
           </p>
           <h2>{w.why}</h2>
