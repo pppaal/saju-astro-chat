@@ -4,12 +4,12 @@
    판단은 전부 엔진(assembleTiers · day cross v2)이 한다. 여기선
    (1) 그 달의 정확한 달 위상 경계를 하루를 세는 존으로 구하고(Swiss Ephemeris),
    (2) 순수 빌더 buildPlainMonth 에 넘기고,
-   (3) 결과(그 달 화면 모델, ~80 KB)를 사람 · 달 · 로케일 · 배포마다 한 행으로 캐시한다.
+   (3) 결과(그 달 화면 모델)를 사람 · 달 · 로케일 · 배포마다 한 행으로 캐시한다(압축해 ~23 KB).
 
    PlainMonth 는 오늘과 무관하다 — 오늘에 따라 달라지는 말은 화면이 todayIso 로 붙인다.
    (같은 사람 · 같은 달을 now 5개 × 펼침일 3개로 빌드해 sha1 이 모두 같았다: 사람 3 · 달 2.)
-   그래서 캐시 행은 달 단위이고, 반복 방문은 이 작은 행 하나만 읽는다(본명 · ~3 MB 월 셀 읽기와
-   월 티어 어셈블을 건너뛴다 — perf 보고 권고 3).
+   그래서 캐시 행은 달 단위이고, 반복 방문은 이 작은 행 하나만 읽는다(본명 · 월 셀 계산과 월 티어
+   어셈블을 건너뛴다 — perf 보고 권고 3). 이 행이 남으면 월 셀은 남기지 않는다 — 다시 읽을 사람이 없다.
 
    캐시 키에는 배포 태그(VERCEL_GIT_COMMIT_SHA)를 접는다. PlainMonth 에는 엔진 버전으로
    잡히지 않는 것(어셈블 시점 deriver · 문구 표)이 구워지므로, 배포가 바뀌면 행도 새로 만든다.
@@ -267,7 +267,12 @@ async function buildPlainMonthFresh(args: LoadPlainMonthArgs, now: Date): Promis
     y,
     m,
     cell ? { includeEvidence: false, cellLocation: cell } : { includeEvidence: false },
-    { deferWrite: args.deferWrite }
+    {
+      deferWrite: args.deferWrite,
+      // 월 셀은 완성된 달보다 다섯 배 크고, 완성된 달이 남으면 아무도 다시 읽지 않는다. 배포 태그가
+      // 없어 그 행을 못 남길 때만 셀을 남긴다(다시 쓸 수 있는 것이 그것뿐이다).
+      store: !(args.cacheTag === undefined ? plainCacheTag() : args.cacheTag),
+    }
   )
   const natal = await natalP
   // 펼침 기준일은 1일 — PlainMonth 는 펼침일 · now 와 무관하다(맨 위 주석의 확인).

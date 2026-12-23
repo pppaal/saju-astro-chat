@@ -4,10 +4,11 @@
  *  - 일 티어를 빼고 어셈블(assembleMonthTiers · 펼침일 1일)해도, 예전 페이지 길(assembleTiers ·
  *    펼침일 = 오늘)과 PlainMonth 가 바이트 그대로 같다.
  *  - PlainMonth 는 now 와 무관하다 — 다른 달의 now 로 만들어도 같다(그래서 달 단위 캐시가 맞다).
- *  - 배포 태그가 있으면 두 번째 방문은 작은 행 하나만 읽는다(본명 로더를 부르지 않는다).
- *    태그가 없으면 쉬운 달력 행을 쓰지 않는다.
- *  - 캐시 쓰기를 응답 뒤로 미뤄도(deferWrite) 저장되는 월 셀은 빌드 직후와 같다(어셈블이 셀을
- *    바꾸지 않는다) — JSON 왕복 뒤에도 같은 PlainMonth.
+ *  - 배포 태그가 있으면 본명과 완성된 달(압축)만 남기고, 두 번째 방문은 그 작은 행 하나만 읽는다
+ *    (본명 로더를 부르지 않는다). 월 셀은 다시 읽을 사람이 없어 남기지 않는다.
+ *  - 태그가 없으면 쉬운 달력 행을 쓰지 않고, 다시 쓸 수 있는 월 셀만 압축해 남긴다. 캐시 쓰기를 응답
+ *    뒤로 미뤄도(deferWrite) 그 셀은 빌드 직후와 글자까지 같다(어셈블이 셀을 바꾸지 않는다).
+ *  - 평문만 아는 배포가 남긴 행(접두 없는 키)은 읽지 않는다.
  *
  * 합성 예시 인물(1995-02-09 06:40 서울)만 쓴다.
  *
@@ -54,6 +55,8 @@ const {
   plainRowKey,
 } = await import('@/app/calendar/plainMonthServer')
 const { SAMPLE_BIRTH } = await import('@/app/calendar/preview/sample')
+const { CALENDAR_ROW_PREFIX } = await import('@/lib/calendar-engine/persistence')
+const { decodeBlob } = await import('@/lib/calendar-engine/blobCodec')
 
 type Plain = Awaited<ReturnType<typeof loadPlainMonth>>
 
@@ -124,17 +127,18 @@ describeRealEphemeris('loadPlainMonth on the real engine (sample person, Dec 202
     })
     expect(JSON.stringify(m)).toBe(JSON.stringify(oldPage))
     expect(natal).toHaveBeenCalledTimes(1)
-    // 응답 전에는 아무것도 쓰지 않았다. 쓰기는 본명 · 월 셀 · 쉬운 달력 행 3개.
+    // 응답 전에는 아무것도 쓰지 않았다. 쓰기는 본명 · 쉬운 달력 행 2개 — 월 셀은 남기지 않는다.
     expect(store.size).toBe(0)
-    expect(tasks).toHaveLength(3)
+    expect(tasks).toHaveLength(2)
     for (const t of tasks) await t()
-    expect(store.size).toBe(3)
-    const cellRow = [...store.entries()].find(([key]) => /^cell\|[^|]+\|2026-12:/.test(key))
-    expect(cellRow).toBeTruthy()
-    expect(JSON.stringify(JSON.parse(cellRow![1]).data)).toBe(freshCellsJson)
-    expect([...store.keys()].some((key) => key.endsWith(`|${plainRowKey(YM, 'en', TAG)}`))).toBe(
-      true
-    )
+    expect(store.size).toBe(2)
+    const rows = [...store].filter(([key]) => key.startsWith('cell|'))
+    expect(rows).toHaveLength(1)
+    const [key, row] = rows[0]
+    expect(key.endsWith(`|${CALENDAR_ROW_PREFIX}${plainRowKey(YM, 'en', TAG)}`)).toBe(true)
+    const { data } = JSON.parse(row)
+    expect(JSON.stringify(decodeBlob(data))).toBe(JSON.stringify(oldPage))
+    expect(JSON.stringify(data).length).toBeLessThan(JSON.stringify(oldPage).length / 5)
   }, 120_000)
 
   it('a second visit reads only the small row (no natal load)', async () => {
@@ -152,19 +156,52 @@ describeRealEphemeris('loadPlainMonth on the real engine (sample person, Dec 202
     expect(JSON.stringify(m)).toBe(JSON.stringify(oldPage))
   }, 60_000)
 
-  it('does not depend on now, and writes no plain row without a deploy tag', async () => {
-    store.clear()
-    const later = new Date('2027-01-20T12:00:00Z')
+  it('does not read a plain row an older deploy left under the old key', async () => {
+    const [packed] = [...store.keys()].filter((key) => key.startsWith('cell|'))
+    const old = packed.replace(CALENDAR_ROW_PREFIX, '')
+    store.delete(packed)
+    store.set(old, JSON.stringify({ data: { ...oldPage, ym: 'old row' } }))
     const m = await loadPlainMonth({
       birth: SAMPLE_BIRTH,
-      natal: natalLoader(SAMPLE_BIRTH, later),
+      natal: natalLoader(SAMPLE_BIRTH, NOW),
       ym: YM,
       locale: 'en',
       timeUnknown: false,
-      now: later,
-      cacheTag: null,
+      now: NOW,
+      cacheTag: TAG,
     })
     expect(JSON.stringify(m)).toBe(JSON.stringify(oldPage))
-    expect([...store.keys()].some((key) => key.includes('|plain:'))).toBe(false)
+    // 새 행은 자기 키로 — 예전 배포가 읽는 행은 그대로다.
+    expect(store.has(packed)).toBe(true)
+    expect(JSON.parse(store.get(old)!).data.ym).toBe('old row')
+  }, 120_000)
+
+  it('does not depend on now; without a deploy tag only the packed month cells are kept', async () => {
+    store.clear()
+    const later = new Date('2027-01-20T12:00:00Z')
+    const tasks: Array<() => Promise<void>> = []
+    const defer = (t: () => Promise<void>) => {
+      tasks.push(t)
+    }
+    const load = () =>
+      loadPlainMonth({
+        birth: SAMPLE_BIRTH,
+        natal: natalLoader(SAMPLE_BIRTH, later, defer),
+        ym: YM,
+        locale: 'en',
+        timeUnknown: false,
+        now: later,
+        cacheTag: null,
+        deferWrite: defer,
+      })
+    expect(JSON.stringify(await load())).toBe(JSON.stringify(oldPage))
+    for (const t of tasks.splice(0)) await t()
+    const rows = [...store].filter(([key]) => key.startsWith('cell|'))
+    expect(rows).toHaveLength(1)
+    expect(rows[0][0]).toContain(`|${CALENDAR_ROW_PREFIX}${YM}:`)
+    expect(JSON.stringify(decodeBlob(JSON.parse(rows[0][1]).data))).toBe(freshCellsJson)
+    // 압축해 둔 셀에서 다시 만든 달도 같다(이번엔 새로 쓸 것이 없다).
+    expect(JSON.stringify(await load())).toBe(JSON.stringify(oldPage))
+    expect(tasks).toHaveLength(0)
   }, 120_000)
 })

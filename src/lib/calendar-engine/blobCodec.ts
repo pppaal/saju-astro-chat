@@ -11,15 +11,26 @@
    — 마이그레이션이 없다. 글자 그대로 담으므로 읽으면 객체 키 순서까지 처음과 같다(평문 jsonb 는
    키 순서를 바꾼다).
 
-   압축한 값은 반드시 자기 키 이름을 쓴다(persistence 의 CALENDAR_ROW_PREFIX · 2027 미리보기의 v2).
+   압축한 값은 반드시 자기 키 이름을 쓴다(아래 CALENDAR_ROW_PREFIX · 2027 미리보기의 v2).
    압축을 모르는 예전 코드가 같은 키에서 이 래퍼를 읽으면 평문으로 착각한다.
    ============================================================ */
 
 import { brotliCompressSync, brotliDecompressSync, constants } from 'node:zlib'
 import type { Prisma } from '@/lib/db/prisma'
+import { CALENDAR_ENGINE_VERSION } from '@/lib/cache/engineVersions'
 
 /** 저장 형식 이름 — 래퍼의 표시이자 저장 키의 앞부분. 형식을 바꾸면 새 이름을 쓴다. */
 export const BLOB_FORM = 'br1' as const
+
+/**
+ * 압축된 달력 행 키(CalendarBuildCache.monthKey)의 앞부분 — 저장 형식 + 엔진 버전(예: 'br1:v21:').
+ *
+ * 평문만 아는 배포(되돌린 배포 · 교체되는 몇 분 동안 나란히 도는 배포)가 압축 행을 찾을 수 없어야
+ * 한다 — 래퍼를 셀로 착각하면 달력이 깨진다. 거꾸로 이 코드도 평문 행을 찾지 않는다. 엔진 버전은
+ * birthKey 해시 안에도 있지만 거기서는 읽을 수 없다 — 밤 정리(dataRetention)가 이 접두로 시작하지
+ * 않는 행을 옛 형식 · 옛 엔진의 행으로 보고 지운다. (밤 정리가 엔진을 끌어오지 않게 이 leaf 에 둔다.)
+ */
+export const CALENDAR_ROW_PREFIX = `${BLOB_FORM}:${CALENDAR_ENGINE_VERSION}:`
 
 // q5 — 크기와 속도의 균형점. 한 달 화면에서 q7 은 8 % 작아지는 대신 CPU 1.5 배, q11 은 19 % 작아지는
 // 대신 CPU 100 배가 넘는다(실측).

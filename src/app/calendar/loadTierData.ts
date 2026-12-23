@@ -439,7 +439,7 @@ export async function loadTierData(
   const [natal, cells, focusDayCell, nextMonthCells] = await Promise.all([
     natalP,
     getOrBuildMonthCells(BIRTH, natalP, TARGET_YEAR, TARGET_MONTH, { includeEvidence: false }, io),
-    natalP.then((n) => getFocusDayCell(BIRTH, n, targetDayIso)),
+    natalP.then((n) => getFocusDayCell(n, targetDayIso)),
     needNextMonth
       ? getOrBuildMonthCells(BIRTH, natalP, nmY, nmM, { includeEvidence: false }, io)
       : Promise.resolve(undefined),
@@ -521,10 +521,10 @@ export async function loadLifetimeData(
   const natal = await getOrBuildNatalContext({ ...BIRTH, now })
   const birthDisplay = formatBirthLine(BIRTH.birthDate, BIRTH.birthTime, guard.timeUnknown, lang)
   // 오늘 1일 evidence 셀 — 대운층 사주×점성 교차 원천(연 셀은 여전히 안 빌드).
-  // /calendar 와 같은 캐시(getFocusDayCell)라 두 화면 방문 시 공유된다.
+  // 방문마다 새로 짓고 저장하지 않는다(같은 날 다시 열 때만 쓰일 행이다 — persistence 의 주석).
   // await 하지 않고 Promise 로 넘겨 assembleLifetime 의 ephemeris 병렬 구간과 겹친다
   // (콜드 스타트에서 순차 대기 제거). 실패는 null 폴백 → decadeCross 만 생략.
-  const focusDayCell = getFocusDayCell(BIRTH, natal, todayIso).catch(() => null)
+  const focusDayCell = getFocusDayCell(natal, todayIso).catch(() => null)
 
   const assembled = await assembleLifetime({
     natal,

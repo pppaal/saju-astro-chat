@@ -305,6 +305,27 @@ describe('loadPlainMonth', () => {
     expect(natal).toHaveBeenCalledTimes(1)
     expect(monthCells.mock.calls[0][1]).toBeInstanceOf(Promise)
   })
+
+  it('leaves the raw month cells behind only when no finished month will be kept', async () => {
+    monthCells.mockRejectedValue(new Error('stop here'))
+    // 행이 없어 새로 만드는 방문.
+    derived.mockImplementation(async (_b: unknown, _k: string, build: () => Promise<unknown>) =>
+      build()
+    )
+    const load = (cacheTag: string | null) =>
+      loadPlainMonth({
+        birth: BIRTH,
+        natal: vi.fn(async () => ({})) as never,
+        ym: '2026-12',
+        locale: 'en',
+        timeUnknown: false,
+        cacheTag,
+      })
+    await expect(load('abc1234')).rejects.toThrow('stop here')
+    await expect(load(null)).rejects.toThrow('stop here')
+    const store = monthCells.mock.calls.map((c) => (c[5] as { store?: boolean }).store)
+    expect(store).toEqual([false, true])
+  })
 })
 
 describe('memoizedSampleMonth (preview)', () => {

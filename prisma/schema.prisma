@@ -647,16 +647,16 @@ model FunnelEvent {
   @@index([type, createdAt])
 }
 
-/// calendar-engine v2 — 1 사용자 1 월치 빌드 결과 캐시.
-/// 본명 입력 + 월 키로 unique. 같은 입력이면 cell 데이터 재계산 없이 반환.
-/// 영구 캐시 (본명 변동 없으면 결과도 결정적).
+/// 달력 결과 저장소 — 생일 · 달마다 한 행. 언제든 다시 계산할 수 있는 결과만 담는다: 밤 정리
+/// (src/lib/db/dataRetention.ts)가 35일 지난 행과 지금 코드가 읽지 못하는 행을 지운다.
+/// 쓰고 읽는 곳은 src/lib/calendar-engine/persistence.ts 하나다.
 model CalendarBuildCache {
   id        String   @id @default(cuid())
-  /// hash(birthDate + birthTime + birthPlace + gender + 'v2')
+  /// hash(본명 입력 + 엔진 버전)
   birthKey  String
-  /// 'YYYY-MM' (예: '2026-05')
+  /// 저장 형식:엔진 버전:무엇 (예: 'br1:v21:plain:2026-12:en:…' = 완성된 달)
   monthKey  String
-  /// CalendarCell[] JSON (engineSignals · matchedPatterns · derivedScore · themeScores 등)
+  /// 압축한 결과 (blobCodec.ts — { __c, d })
   data      Json
   builtAt   DateTime @default(now())
 
