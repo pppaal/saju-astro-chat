@@ -12,21 +12,35 @@ const h = vi.hoisted(() => ({
   search: '',
   auth: 'unauthenticated' as 'authenticated' | 'unauthenticated',
   birth: false,
-  question: undefined as string | undefined,
   apiFetch: vi.fn(),
   push: vi.fn(),
   replace: vi.fn(),
   showLogin: vi.fn(),
 }))
-vi.mock('next/navigation', () => {
+vi.mock('next/navigation', async () => {
+  const { useSyncExternalStore } = await import('react')
   // The same objects on every render, as in the app: the sender of ?q= starts again when they change.
-  const router = { push: h.push, replace: h.replace }
   const params = new Map<string, URLSearchParams>()
+  const readers = new Set<() => void>()
+  const subscribe = (reader: () => void) => {
+    readers.add(reader)
+    return () => readers.delete(reader)
+  }
+  const router = {
+    push: h.push,
+    // The page takes ?q= out of the address after it has sent it, and reads the new address.
+    replace: (path: string) => {
+      h.replace(path)
+      h.search = path.split('?')[1] ?? ''
+      readers.forEach((reader) => reader())
+    },
+  }
   return {
     useRouter: () => router,
     useSearchParams: () => {
-      if (!params.has(h.search)) params.set(h.search, new URLSearchParams(h.search))
-      return params.get(h.search)
+      const search = useSyncExternalStore(subscribe, () => h.search)
+      if (!params.has(search)) params.set(search, new URLSearchParams(search))
+      return params.get(search)
     },
   }
 })
@@ -49,12 +63,18 @@ vi.mock('@/components/ui/Toast', () => ({ useToast: () => ({ error: vi.fn() }) }
 vi.mock('@/components/destiny-map/CounselorSidebar', () => ({ default: () => null }))
 vi.mock('@/components/counselor/ChatActionModals', () => ({ default: () => null }))
 vi.mock('@/components/branding/CounselorLoading', () => ({ default: () => null }))
-vi.mock('@/lib/counselor/latestSession', () => ({ fetchLatestSessionId: async () => null }))
+// A look for the last chat takes its time, as every request does; the page shows a loader meanwhile.
+vi.mock('@/lib/counselor/latestSession', () => ({
+  fetchLatestSessionId: () =>
+    new Promise<null>((resolve) => {
+      setTimeout(() => resolve(null), 20)
+    }),
+}))
 vi.mock('@/app/(main)/components/BirthInfoModal', () => ({
   default: ({ open }: { open: boolean }) => (open ? <div data-testid="birth-window" /> : null),
 }))
 vi.mock('@/app/destiny-counselor/useCounselorData', () => ({
-  useCounselorData: () => ({
+  useCounselorData: (sp: { q?: string }) => ({
     chartData: null,
     userContext: undefined,
     profileLoading: false,
@@ -65,7 +85,7 @@ vi.mock('@/app/destiny-counselor/useCounselorData', () => ({
       birthTimeUnknown: false,
       gender: 'female',
       lang: 'en',
-      initialQuestion: h.question,
+      initialQuestion: sp.q ?? '',
       birthCityUnknown: false,
     },
   }),
@@ -75,6 +95,9 @@ import CounselorPage from '@/app/destiny-counselor/page'
 import { crisisMessage } from '@/lib/safety/crisis'
 import { HELP_EN, HELP_KO, ORDINARY, stored } from '../../lib/safety/helpFirst.fixtures'
 
+const arriveWith = (question: string) => {
+  h.search = new URLSearchParams({ lang: 'en', q: question }).toString()
+}
 const birthWindow = () => screen.queryByTestId('birth-window')
 const answered = (lang: 'en' | 'ko') =>
   (screen.getByRole('log').textContent ?? '').replace(/\s+/g, ' ').includes(crisisMessage(lang))
@@ -89,7 +112,6 @@ beforeEach(() => {
     search: 'lang=en',
     auth: 'unauthenticated',
     birth: false,
-    question: undefined,
   })
   h.push.mockReset()
   h.replace.mockReset()
@@ -110,8 +132,9 @@ describe('a question that arrives with the address', () => {
   ] as const)('$who: help, no birthday window, no sign-in, nothing sent', async (person) => {
     h.auth = person.auth
     h.birth = person.birth
-    h.question = person.birth ? HELP_KO : HELP_EN
+    const question = person.birth ? HELP_KO : HELP_EN
     const lang = person.birth ? 'ko' : 'en'
+    arriveWith(question)
     const windows: boolean[] = []
     render(<CounselorPage />)
     await waitFor(
@@ -129,16 +152,26 @@ describe('a question that arrives with the address', () => {
     // Only the warm-up of the chart, which carries no message.
     expect(h.apiFetch.mock.calls.filter(([url]) => url !== '/api/counselor/warm')).toEqual([])
     expect(h.push).not.toHaveBeenCalled()
-    expect(stored(h.question)).toBe(false)
+    expect(stored(question)).toBe(false)
+    // The question has left the address. The chat with the help in it stays.
+    expect(h.search).toBe('lang=en')
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(answered(lang)).toBe(true)
   })
 
-  it('member without a birthday and an ordinary question: the birthday window, as before', async () => {
-    h.auth = 'authenticated'
-    h.question = ORDINARY
-    render(<CounselorPage />)
-    expect(await screen.findByTestId('birth-window', {}, { timeout: 4000 })).toBeInTheDocument()
-    expect(screen.queryByRole('dialog')).toBeNull()
-  })
+  it.each(['authenticated', 'unauthenticated'] as const)(
+    '%s, no birthday, an ordinary question: the birthday window, as before',
+    async (auth) => {
+      h.auth = auth
+      arriveWith(ORDINARY)
+      render(<CounselorPage />)
+      expect(await screen.findByTestId('birth-window', {}, { timeout: 4000 })).toBeInTheDocument()
+      expect(screen.queryByRole('dialog')).toBeNull()
+    }
+  )
 
   it('a text put into the box by the address (?draft=) is checked when it is sent', async () => {
     h.search = new URLSearchParams({ lang: 'en', draft: HELP_EN }).toString()

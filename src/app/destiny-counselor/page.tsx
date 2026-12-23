@@ -154,7 +154,9 @@ export default function CounselorPage() {
   const [resumeChecking, setResumeChecking] = useState(bareEntry)
   useEffect(() => {
     if (!bareEntry) {
-      // 세션/질문/생년 파라미터가 붙은 진입 — resume 안 함.
+      // 세션/질문/생년 파라미터가 붙은 진입 — resume 안 함. ?q= 는 보낸 뒤 URL 에서 빠져 맨몸이
+      // 되므로, 그때도 최근 채팅을 찾지 않는다(로딩 화면이 방금 시작한 대화를 지운다).
+      if (initialQuestion) autoResumeAttemptedRef.current = true
       setResumeChecking(false)
       return
     }
@@ -188,7 +190,7 @@ export default function CounselorPage() {
     return () => {
       cancelled = true
     }
-  }, [bareEntry, router])
+  }, [bareEntry, initialQuestion, router])
 
   // Claude-style new chat: drop the chat instance in place by bumping a
   // remount key. No page reload, no loading screen — the Chat tree just
