@@ -105,7 +105,7 @@ export default function GoogleLoginPanel({
   // PWA standalone 모드 — OAuth callback 이 외부 브라우저로 빠지면 PWA 안
   // 으로 못 돌아옴. 사용자에게 미리 안내 + URL 복사 옵션 제공.
   const [pwa, setPwa] = useState(false)
-  // 자동으로 못 열었을 때(iOS) — 복사한 주소를 어떻게 쓰는지 한 줄 안내.
+  // 주소를 복사한 뒤(또는 못 했을 때) — 그 주소를 어떻게 쓰는지 한 줄 안내.
   const [openHint, setOpenHint] = useState<null | 'copied' | 'manual'>(null)
   const warningRef = useRef<HTMLDivElement>(null)
   // 카카오 버튼 노출 여부 — env 미설정 배포에서는 조용히 구글 단독으로 남는다.
@@ -252,9 +252,26 @@ export default function GoogleLoginPanel({
               'If that happens, copy this link and sign in with Chrome or Safari instead.'
             )}
           </p>
-          <button type="button" onClick={copyCurrentUrl} className={look.warningButton}>
+          <button
+            type="button"
+            onClick={() =>
+              void copyCurrentUrl().then((ok) => setOpenHint(ok ? 'copied' : 'manual'))
+            }
+            className={look.warningButton}
+          >
             {t('common.copyLink', 'Copy link')}
           </button>
+          {openHint && (
+            <p role="status" className={look.warningText}>
+              {openHint === 'copied'
+                ? isKo
+                  ? '주소를 복사했어요. Chrome이나 Safari 주소창에 붙여 넣어 주세요.'
+                  : 'Link copied. Paste it into Chrome or Safari.'
+                : isKo
+                  ? `복사하지 못했어요. Chrome이나 Safari에서 ${window.location.host} 을(를) 열어 주세요.`
+                  : `We couldn’t copy it. Open ${window.location.host} in Chrome or Safari instead.`}
+            </p>
+          )}
         </div>
       )}
 

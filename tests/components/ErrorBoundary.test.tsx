@@ -42,6 +42,8 @@ describe('ErrorBoundary', () => {
     // An empty href is this same address: the browser loads it from scratch.
     expect(screen.getByText('Try again')).toHaveAttribute('href', '')
     expect(screen.getByRole('link', { name: 'Home page' })).toHaveAttribute('href', '/')
+    // The skip link of the root layout still leads somewhere.
+    expect(screen.getByRole('main')).toHaveAttribute('id', 'main-content')
   })
 
   it('never shows the message of the error, only its code', () => {
