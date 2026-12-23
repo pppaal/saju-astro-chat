@@ -1,6 +1,7 @@
 .start {
   position: relative;
   max-width: var(--site-width-text);
+  margin-top: var(--site-gap-6);
 }
 
 .start form {

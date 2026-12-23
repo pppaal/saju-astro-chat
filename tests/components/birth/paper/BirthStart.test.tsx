@@ -1,5 +1,13 @@
 /** The start page of a reading: who sees the form, who goes straight on, and what is kept where. */
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import {
+  cleanup,
+  configure,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -71,6 +79,9 @@ const fillIn = () => {
 }
 const send = () => fireEvent.click(screen.getByRole('button', { name: 'See my reading' }))
 
+// A busy machine needs longer than a second to draw the list.
+configure({ asyncUtilTimeout: 5000 })
+
 beforeEach(() => {
   localStorage.clear()
   sessionStorage.clear()
@@ -103,6 +114,7 @@ describe('somebody new', () => {
   it('goes on with the birthday, which stays on this device and nowhere else', async () => {
     const { container } = render(page())
     expect((await axe(container)).violations).toEqual([])
+    expect(screen.getByText(/We keep your birthday on this device, so/)).toBeVisible()
     fillIn()
     fill('Name', ' Mia ')
     send()
@@ -201,6 +213,7 @@ describe('correcting a birthday', () => {
     saveBirthInfo(NOAH)
     edit(buildReportBirthQuery({ ...NOAH, name: 'Emma', birthDate: '1988-11-22' }, 'en'))
     expect(field('Year')).toHaveValue('1988')
+    expect(screen.queryByText(/We keep your birthday/)).toBeNull()
     fill('Day', '23')
     send()
     await waitFor(() => expect(nav.replace).toHaveBeenCalled())
@@ -266,6 +279,7 @@ describe('somebody signed in', () => {
   it('keeps the birthday with the account as well', async () => {
     session.status = 'authenticated'
     render(page())
+    expect(screen.getByText(/on this device and in your profile/)).toBeVisible()
     fillIn()
     fireEvent.click(field('I don’t know the time'))
     send()

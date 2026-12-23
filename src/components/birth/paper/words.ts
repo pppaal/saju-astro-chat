@@ -69,8 +69,11 @@ interface StartWords {
   opening: string
   name: string
   nameNote: string
-  /** Under the button: what happens to the birthday. */
+  /** Under the button: how long it takes, and what happens to the birthday. */
+  soon: string
   kept: string
+  /** The same for somebody signed in. */
+  keptInProfile: string
   /** Before the names of the people somebody saved. */
   people: string
   /** The heading of what comes out of it. */
@@ -86,7 +89,10 @@ export const START_WORDS: Record<SiteLocale, StartWords> = {
     opening: 'Opening your reading',
     name: 'Name',
     nameNote: 'You can leave this out.',
+    soon: 'It opens in a few seconds.',
     kept: 'We keep your birthday on this device, so you won’t have to type it again.',
+    keptInProfile:
+      'We keep your birthday on this device and in your profile, so you won’t have to type it again.',
     people: 'Or open it for somebody you saved:',
     get: 'What you’ll get',
     edit: {
@@ -101,7 +107,9 @@ export const START_WORDS: Record<SiteLocale, StartWords> = {
     opening: '풀이를 여는 중이에요',
     name: '이름',
     nameNote: '비워 두어도 돼요.',
+    soon: '몇 초면 열려요.',
     kept: '다시 입력하지 않아도 되게 이 기기에 저장해 둬요.',
+    keptInProfile: '다시 입력하지 않아도 되게 이 기기와 내 프로필에 저장해 둬요.',
     people: '저장해 둔 사람으로 볼 수도 있어요.',
     get: '이런 걸 볼 수 있어요',
     edit: {

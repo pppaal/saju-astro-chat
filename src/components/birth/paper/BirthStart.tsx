@@ -121,7 +121,7 @@ export function BirthStart({ base, locale, button }: BirthStartProps) {
   /** 'back': known on this device, the form isn't needed. 'sent': the form was filled in. */
   const [leaving, setLeaving] = useState<'back' | 'sent' | null>(null)
   /** Somebody else's birthday is looked at and never kept as the visitor's own. */
-  const own = useRef(true)
+  const [own, setOwn] = useState(true)
   const touched = useRef(false)
   const left = useRef('')
 
@@ -135,7 +135,7 @@ export function BirthStart({ base, locale, button }: BirthStartProps) {
     const target = kept ? buildReportBirthQuery(kept, locale) : ''
     const editing = new URLSearchParams(address).has('edit')
     const shown = editing ? birthInfoFromQuery(address) : null
-    own.current = !shown || !kept || sameBirthQuery(address, target)
+    setOwn(!shown || !kept || sameBirthQuery(address, target))
     if (kept && !editing) {
       if (birthRouteFailedRecently(base, target)) setNotice('failed')
       else if (sameBirthQuery(address, target)) setNotice('link')
@@ -189,7 +189,7 @@ export function BirthStart({ base, locale, button }: BirthStartProps) {
       longitude: placed(birth.longitude),
       timeZone: placed(birth.timeZone),
     }
-    if (own.current) {
+    if (own) {
       saveBirthInfo(info)
       if (status !== 'unauthenticated') {
         // The counselor reads the birthday from the account. This page goes on without it.
@@ -241,7 +241,9 @@ export function BirthStart({ base, locale, button }: BirthStartProps) {
           <Button type="submit" wide busy={leaving === 'sent'} busyLabel={w.opening}>
             {button}
           </Button>
-          <p className={styles.note}>{w.kept}</p>
+          <p className={styles.note}>
+            {w.soon} {own && (status === 'authenticated' ? w.keptInProfile : w.kept)}
+          </p>
         </div>
       </form>
       {people.length > 0 && (
