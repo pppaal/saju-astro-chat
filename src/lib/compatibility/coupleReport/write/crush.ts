@@ -27,7 +27,7 @@ import {
 } from '../types'
 import { turnOfArgument } from './argue'
 import { writeBasis } from './basis'
-import { hold, type Couple } from './couple'
+import { hold, withoutSecondName, type Couple } from './couple'
 import { viewOf, writePairName } from './pairName'
 import { reason } from './reason'
 import { writePicture } from './share'
@@ -56,7 +56,10 @@ export function writeCrush(couple: Couple): CoupleReport {
   }
   const short = ask ? fill(CRUSH.shortWhy, sky) : fill(CRUSH.shortWhyPicture, pictured)
   const pairName = writePairName(couple)
-  const sharePicture = writePicture(couple, { pairName, line: lead.text, short })
+  /** The other one never agreed to be talked about, so nothing that is sent or drawn has the name. */
+  const quiet = withoutSecondName(couple)
+  const quietLine = fill((ask ?? ASK_BY_PICTURE[picture]).lead, hold(quiet, { N: OTHER }))
+  const sharePicture = writePicture(quiet, { pairName, line: quietLine, short })
 
   const week: WeekRow[] = [
     ...(ask
@@ -123,7 +126,7 @@ export function writeCrush(couple: Couple): CoupleReport {
         ? fill(CRUSH.linkTop, { ...hold(couple, { A: 0 }), P: topic })
         : fill(CRUSH.linkTopUnnamed, { P: topic }),
       linkTitle: sharePicture.names,
-      linkText: fill(SEND.linkText, { L: lead.text }),
+      linkText: fill(SEND.linkText, { L: quietLine }),
     },
     ask: null,
     basis: writeBasis(couple, { lead, alsoRare, week, pairName }),

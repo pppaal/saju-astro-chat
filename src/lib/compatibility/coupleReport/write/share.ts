@@ -16,10 +16,8 @@ const inside = ({ en, ko }: Bi): Bi => ({ en: en.replace(/\.$/, ','), ko })
 function shortName(couple: Couple, who: Who): Bi {
   const { en, ko } = couple.labels[who]
   const name = couple.names[who]
-  return {
-    en: name ?? en.charAt(0).toUpperCase() + en.slice(1),
-    ko: name ?? ko.replace(/ 님$/, ''),
-  }
+  const label = who === 0 ? en.charAt(0).toUpperCase() + en.slice(1) : en
+  return { en: name ?? label, ko: name ?? ko.replace(/ 님$/, '') }
 }
 
 export function writePicture(

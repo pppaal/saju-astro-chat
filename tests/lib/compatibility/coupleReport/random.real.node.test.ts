@@ -146,6 +146,14 @@ describeRealEphemeris('five hundred reports', () => {
     )
   })
 
+  it('never put the name of a crush into a picture, a message or a link', () => {
+    const names = ({ input, report }: Made) =>
+      [...Object.entries(report.picture), ...Object.entries(report.messages)]
+        .filter(([, value]) => JSON.stringify(value ?? '').includes(input.people[1].name!))
+        .map(([part]) => part)
+    expect(everywhere(names, of('a crush'))).toEqual([])
+  })
+
   it('name days in order, with the right weekday, and never one as good and hard', () => {
     expect(everywhere(({ dates }) => faultsInDates(dates))).toEqual([])
   })

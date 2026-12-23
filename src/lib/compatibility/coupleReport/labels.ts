@@ -52,10 +52,12 @@ const APART = {
   ],
 } as const
 
+type Named = Pick<Seated, 'facts' | 'name'>
+
 /** The typed name, else the picture of the birth day: "the Mountain", 산 님. */
-export function labelsOf([a, b]: [Seated, Seated]): [Bi, Bi] {
-  const picture = (seat: Seated) => PICTURE_NAME[seat.facts.picture]
-  const plain = (seat: Seated): Bi =>
+export function labelsOf([a, b]: readonly [Named, Named]): [Bi, Bi] {
+  const picture = (seat: Named) => PICTURE_NAME[seat.facts.picture]
+  const plain = (seat: Named): Bi =>
     seat.name
       ? { en: seat.name, ko: korean(seat.name) }
       : { en: picture(seat).en, ko: korean(picture(seat).ko) }

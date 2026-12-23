@@ -76,6 +76,17 @@ export function readCouple(input: CoupleReportInput, options: CoupleReportOption
   }
 }
 
+/** The same two people for everybody else's eyes: the second one is only "the Mountain". */
+export function withoutSecondName(couple: Couple): Couple {
+  const [first, second] = couple.people
+  const [name] = couple.names
+  const labels = labelsOf([
+    { facts: first, name },
+    { facts: second, name: null },
+  ])
+  return { ...couple, names: [name, null], labels }
+}
+
 /** Names for the holes of a row: hold(couple, { A: 1, B: 0 }). */
 export const hold = (couple: Couple, who: Record<string, Who>): Holes =>
   Object.fromEntries(Object.entries(who).map(([hole, person]) => [hole, couple.labels[person]]))
