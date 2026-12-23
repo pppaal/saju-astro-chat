@@ -22,7 +22,7 @@
     "ctaSub": "Try free features first, then pay only for what you use",
     "startFree": "Start Free",
     "learnMore": "Learn More",
-    "paymentError": "Payment service temporarily unavailable",
+    "paymentError": "We couldn’t open the payment page. Nothing was charged. Please try again in a moment.",
     "creditPackNames": {
       "mini": "Mini Pack",
       "standard": "Standard Pack",
@@ -96,9 +96,7 @@
   "auth": {
     "signInRequired": "Sign in required",
     "signInDescription": "Please sign in to continue.",
-    "signIn": "Sign in",
-    "inAppBrowserBlockedTitle": "Google sign-in doesn’t work inside this app.",
-    "inAppBrowserBlockedGuide": "Open this page in Chrome or Safari to sign in with Google."
+    "signIn": "Sign in"
   },
   "consent": {
     "title": "Help us improve",

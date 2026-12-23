@@ -43,7 +43,6 @@
   flex-direction: column;
   width: 100%;
   min-height: 100dvh;
-  padding-top: var(--inapp-notice-h, 0px);
 }
 
 .main {
@@ -732,11 +731,6 @@
   background-color: var(--site-shade);
 }
 
-/* Below the notice that some apps need above it (InAppBrowserNotice). */
-.overlay.overlay {
-  top: var(--inapp-notice-h, 0px);
-}
-
 .overlay:focus {
   outline: none !important;
 }
@@ -898,29 +892,43 @@
 
 .toasts {
   position: fixed;
+  top: calc(var(--site-gap-3) + env(safe-area-inset-top));
   right: 0;
-  bottom: calc(var(--site-gap-4) + var(--bottom-overlay-h, 0px) + env(safe-area-inset-bottom));
   left: 0;
   z-index: var(--z-toast);
   display: grid;
   justify-items: center;
   gap: var(--site-gap-2);
-  padding-inline: var(--site-gap-4);
+  padding-inline: var(--site-gap-3);
   pointer-events: none;
 }
 
+/* On an old page it stands outside .ground: font, colours and focus ring are its own. The outline is
+   its edge on a dark page. */
 .toast {
   display: flex;
   align-items: center;
   gap: var(--site-gap-2);
-  max-width: 30rem;
+  max-width: 34rem;
   padding: 6px 6px 6px 18px;
+  outline: 1px solid var(--site-paper);
   border-radius: var(--site-corner);
   background: var(--site-ink);
   color: var(--site-paper);
+  font-family: var(--font-site-text, system-ui), var(--site-sans-fallback);
   font-size: var(--site-text-small);
   line-height: 1.4;
+  overflow-wrap: anywhere;
   pointer-events: auto;
+}
+
+.toast p {
+  margin: 0;
+}
+
+.toast button:focus-visible {
+  outline: 3px solid var(--site-paper) !important;
+  outline-offset: -5px !important;
 }
 
 @media print {

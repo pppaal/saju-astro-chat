@@ -2,16 +2,16 @@
 
 import { getProviders, signIn } from 'next-auth/react'
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { isInAppBrowser } from '@/lib/auth/detectInAppBrowser'
 import { externalCopyUrl, openInExternalBrowser } from '@/lib/auth/openExternalBrowser'
-import { signalLoginIntent, signalLoginPanelClosed } from '@/lib/auth/loginIntent'
 import { trackFunnelEvent } from '@/lib/metrics/trackFunnelEvent'
 import { isStandalonePWA } from '@/lib/auth/detectPWA'
 import { useI18n } from '@/i18n/I18nProvider'
 import { copyToClipboard } from '@/lib/utils/clipboard'
 import { EMAIL_CODE_PROVIDER_ID } from '@/lib/auth/emailCode/config'
 import EmailCodeLogin from './EmailCodeLogin'
+import { inAppWords } from './inAppWords'
 import { OLD_LOGIN_LOOK, type LoginLook } from './loginLooks'
 
 export interface GoogleLoginPanelProps {
@@ -105,35 +105,24 @@ export default function GoogleLoginPanel({
   // PWA standalone 모드 — OAuth callback 이 외부 브라우저로 빠지면 PWA 안
   // 으로 못 돌아옴. 사용자에게 미리 안내 + URL 복사 옵션 제공.
   const [pwa, setPwa] = useState(false)
-  // iOS 인스타·페북 등 자동 점프 불가 케이스에서 "링크 복사됨" 피드백.
-  const [copied, setCopied] = useState(false)
   // 자동으로 못 열었을 때(iOS) — 복사한 주소를 어떻게 쓰는지 한 줄 안내.
   const [openHint, setOpenHint] = useState<null | 'copied' | 'manual'>(null)
+  const warningRef = useRef<HTMLDivElement>(null)
   // 카카오 버튼 노출 여부 — env 미설정 배포에서는 조용히 구글 단독으로 남는다.
   const [kakaoAvailable, setKakaoAvailable] = useState(false)
   // 이메일 6자리 코드 로그인 — 서버에 'email-code' provider 가 있을 때만(기본 꺼짐).
   const [emailAvailable, setEmailAvailable] = useState(false)
   useEffect(() => {
-    const blockedWebview = isInAppBrowser()
-    setInApp(blockedWebview)
+    setInApp(isInAppBrowser())
     setPwa(isStandalonePWA())
     let mounted = true
     void loadProviderFlags().then((flags) => {
       if (!mounted) return
       if (!HIDE_KAKAO_LOGIN) setKakaoAvailable(flags.kakao)
       setEmailAvailable(flags.emailCode)
-      // 이 패널은 로그인 버튼·로그인이 필요한 구매/기능 클릭·/auth/signin 에서만
-      // 열린다 → 인앱이면 지금이 상단 "외부 브라우저로 열기" 배너를 띄울 때다.
-      // (배너는 페이지 진입만으로는 뜨지 않는다 — InAppBrowserNotice 참고.)
-      // 단 이메일 로그인이 켜져 있으면 띄우지 않는다 — 이 앱 안에서 로그인할 수 있으니
-      // 밖으로 내보내지 않는다(밖으로 나가면 생년월일·질문이 사라진다). 구글 버튼을
-      // 직접 누르면 그때는 아래 handleSignIn 이 배너를 띄운다.
-      if (blockedWebview && !flags.emailCode) signalLoginIntent({ source: 'panel' })
     })
     return () => {
       mounted = false
-      // 패널이 닫히면 상단 배너도 내려간다 — 모달을 닫은 뒤 배너가 ☰ 메뉴를 가리지 않게(FX-03).
-      if (blockedWebview) signalLoginPanelClosed()
     }
   }, [])
 
@@ -148,18 +137,16 @@ export default function GoogleLoginPanel({
   const emailFirst = inApp && emailAvailable
 
   // 인앱 브라우저면 외부 브라우저로 점프시킨다. 카톡/안드로이드는 자동
-  // 리다이렉트('redirected'), iOS 인스타/페북은 자동 불가라 링크 복사 +
-  // 토스트로 안내('manual').
-  // iOS 17+ 는 Safari 스킴을 시도하고('attempted' — 열렸는지 모름) 링크도 복사해 둔다.
+  // 리다이렉트('redirected'). iOS 17+ 는 Safari 스킴을 시도하고('attempted' — 열렸는지
+  // 모름), 그 밖의 iOS 는 자동 불가('manual')라 둘 다 링크를 복사해 두고 안내한다.
   // 복사하는 주소엔 상담사에서 막 보낸 질문이 ?draft= 로 붙는다(carryDraft.ts).
   const handleOpenExternal = () => {
     const result = openInExternalBrowser(callbackUrl)
     if (result === 'redirected') return result
     void copyCurrentUrl().then((ok) => {
       setOpenHint(ok ? 'copied' : 'manual')
-      if (!ok) return
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 1800)
+      // 아래쪽 구글 버튼을 눌렀어도 안내가 보이게.
+      window.setTimeout(() => warningRef.current?.scrollIntoView?.({ block: 'nearest' }), 0)
     })
     return result
   }
@@ -174,9 +161,6 @@ export default function GoogleLoginPanel({
     // 외부 브라우저로 점프시켜 다른 사이트처럼 매끄럽게 로그인되게 한다.
     // 카카오 OAuth 는 카톡 등 인앱 웹뷰에서도 동작하므로 점프 없이 바로 진행.
     if (provider === 'google' && inApp) {
-      // 구글로 보내기 전에: 배너를 (닫았더라도) 다시 띄워 iOS 처럼 자동 점프가
-      // 안 되는 경우 "⋯ → 외부 브라우저로 열기" 안내가 바로 보이게 한다.
-      signalLoginIntent({ source: 'google', force: true })
       const result = handleOpenExternal()
       // 결제 길목 계측 — 소셜 인앱에서 구글 로그인이 막혀 외부 브라우저로 넘긴 순간.
       // source: 'redirected'(안드로이드·카톡 자동 이동) / 'attempted'(iOS 17+ Safari 스킴 시도) / 'manual'(그 밖 iOS — 링크 복사 안내).
@@ -198,27 +182,21 @@ export default function GoogleLoginPanel({
 
   // 인앱 브라우저 경고(구글 차단 + 외부 브라우저로 열기). 이메일 로그인이 주 수단이면
   // 구글 버튼 아래(보조)로, 아니면 예전처럼 맨 위에 둔다.
-  const inAppWarning = (
+  const words = inApp ? inAppWords(locale) : null
+  const inAppWarning = words && (
     <div
+      ref={warningRef}
       data-testid="inapp-browser-warning"
       role={emailFirst ? undefined : 'alert'}
       className={look.warning}
     >
-      <p className={look.warningTitle}>
-        {t('auth.inAppBrowserBlockedTitle', 'Google sign-in doesn’t work inside this app.')}
-      </p>
-      <p className={look.warningText}>
-        {t(
-          'auth.inAppBrowserBlockedGuide',
-          'Open this page in Chrome or Safari to sign in with Google.'
-        )}
-      </p>
+      <p className={look.warningTitle}>{words.title}</p>
+      <p className={look.warningText}>{words.text}</p>
       <button type="button" onClick={handleOpenExternal} className={look.warningButton}>
-        {isKo ? '브라우저에서 열기' : 'Open in browser'}
+        {words.button}
       </button>
-      {copied && look.copied && <span className={look.copied}>{t('common.copied', 'Copied')}</span>}
       {openHint ? (
-        <p data-testid="inapp-open-hint" className={look.warningText}>
+        <p data-testid="inapp-open-hint" role="status" className={look.warningText}>
           {openHint === 'copied'
             ? isKo
               ? '주소를 복사해 뒀어요. 안 열렸다면 ⋯ 메뉴에서 “외부 브라우저로 열기”를 누르거나, Safari·Chrome 주소창에 붙여 넣어 주세요.'
@@ -257,7 +235,7 @@ export default function GoogleLoginPanel({
         <p className={look.title}>{isKo ? '로그인하고 계속하기' : 'Sign in to continue'}</p>
       )}
 
-      {inApp && !emailFirst && inAppWarning}
+      {!emailFirst && inAppWarning}
 
       {/* PWA (홈 화면 추가 앱) 사용자 — OAuth callback 이 외부 브라우저로
           빠지면 PWA 안으로 못 돌아오는 케이스가 있다. 미리 안내 + 브라우저

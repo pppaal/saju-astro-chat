@@ -13,8 +13,6 @@ export interface LoginLook {
   warningTitle: string
   warningText: string
   warningButton: string
-  /** "Copied" beside the button, for a moment. */
-  copied?: string
   terms: string
   /** In place of `terms` after a tap on a button without the tick. */
   termsMissed: string
@@ -66,7 +64,6 @@ const INPUT =
 
 const BOTH = {
   warningTitle: 'font-medium',
-  copied: 'ml-2 text-[11px] font-medium opacity-85',
   termsMissed: TERMS + 'bg-rose-500/15 ring-1 ring-rose-400/60',
   termsInput: 'peer sr-only',
   google: GOOGLE,
