@@ -28,6 +28,8 @@ export type CityItem = {
   country: string
   lat: number
   lon: number
+  /** The city's own zone, only where the coordinate lookup gives a neighbour's (see resolveTimezone). */
+  timezone?: string
   nameKr?: string
   countryKr?: string
   displayKr?: string

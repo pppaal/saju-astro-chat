@@ -12,6 +12,7 @@ import {
   type Lang,
   SIGN_TRAIT,
   signLabel,
+  signChangeRead,
   abbr,
   elClass,
   planetHover,
@@ -38,6 +39,8 @@ interface Body {
   deg: string
   house: number
   retro?: boolean
+  /** 시간 미상 + 그날 사인을 넘은 행성 — 두 사인(약어)과 넘은 시각. */
+  signs?: { from: string; to: string; at: string }
 }
 
 // 영어 하우스 서수 (1st/2nd/3rd … 11th/12th/13th 예외 처리). bigThree 와 동일 규칙.
@@ -71,13 +74,15 @@ function BodyRow({
   isMinor?: boolean
 }): React.ReactElement {
   const sk = SIGN_META[abbr(b.sign)]
-  const elCls = elClass[sk?.el ?? ''] ?? ''
+  const elCls = (b.signs ? undefined : elClass[sk?.el ?? '']) ?? ''
   const core = getPlanetCore(b.name, lang, isMinor) as {
     principle?: string
     meaning?: string
   } | null
   const label = lang === 'en' ? b.name : b.ko
-  const read = buildRead(label, b.sign, b.house, lang)
+  const read = b.signs
+    ? signChangeRead(label, b.signs, lang)
+    : buildRead(label, b.sign, b.house, lang)
   // 코어가 없으면(예: 노드) hover 문자열로 폴백 — 비면 본문 생략.
   const fallback = core ? '' : planetHover(b.name, lang, isMinor)
 
@@ -88,8 +93,14 @@ function BodyRow({
           <span className={s.glyph}>{b.glyph}</span> {label}
         </b>
         <i className={s.coord}>
-          <span className={`${s.glyph} ${elCls}`}>{sk?.glyph ?? ''}</span>{' '}
-          <span className={elCls}>{signLabel(abbr(b.sign), lang)}</span> {b.deg}
+          {b.signs ? (
+            `${signLabel(b.signs.from, lang)} / ${signLabel(b.signs.to, lang)}`
+          ) : (
+            <>
+              <span className={`${s.glyph} ${elCls}`}>{sk?.glyph ?? ''}</span>{' '}
+              <span className={elCls}>{signLabel(abbr(b.sign), lang)}</span> {b.deg}
+            </>
+          )}
           {/* 하우스 미상(0 — 출생시각/출생지 미상)이면 '0H' 를 붙이지 않는다(CR-5). */}
           {b.house > 0 ? ` · ${b.house}H` : null}
           {b.retro ? <span className={s.retro}> ℞</span> : null}
@@ -122,6 +133,7 @@ export default function PlanetDetail({
       deg: p.deg,
       house: p.house,
       retro: p.retro,
+      signs: p.signs,
     })),
     ...astro.extraPoints.map((e) => ({
       name: e.name,
@@ -130,6 +142,7 @@ export default function PlanetDetail({
       sign: e.sign,
       deg: e.deg,
       house: e.house,
+      signs: e.signs,
     })),
   ].filter((b) => !skip.has(b.name))
 

@@ -1,6 +1,9 @@
 import { useState, useEffect, useCallback } from 'react'
 import { getUserTimezone } from '@/lib/saju/timezone'
-import { resolveBirthTimezoneOnDevice } from '@/lib/datetime/resolveTimezone'
+import {
+  resolveBirthTimezoneOnDevice,
+  timezoneFromCoordinates,
+} from '@/lib/datetime/resolveTimezone'
 import { formatCityForDropdown, localizeStoredCity } from '@/lib/cities/formatter'
 import type { PersonForm, CityItem, Relation } from '@/app/compatibility/lib'
 import { makeEmptyPerson, getLatestPair } from '@/app/compatibility/lib'
@@ -195,16 +198,9 @@ export function useCompatibilityForm(initialCount: number = 2, locale: 'ko' | 'e
           suggestions: [],
         }
 
-        // Try to guess timezone
-        try {
-          const tzLookup = require('tz-lookup')
-          const guessed = tzLookup(item.lat, item.lon)
-          if (guessed && typeof guessed === 'string') {
-            next[i].timeZone = guessed
-          }
-        } catch {
-          /* keep previous timeZone */
-        }
+        // The city's own zone first, then the zone of its coordinates; else keep the previous one.
+        const timeZone = item.timezone || timezoneFromCoordinates(item.lat, item.lon)
+        if (timeZone) next[i].timeZone = timeZone
 
         return next
       })

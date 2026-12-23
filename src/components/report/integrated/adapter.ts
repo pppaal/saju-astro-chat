@@ -352,7 +352,12 @@ export function natalToReportData(
   // 출생시각/출생지 미상 → 하우스·ASC·MC 는 자정/서울 폴백이라 신뢰 불가. _chart 에
   // 값이 있어도 리포트로 내보내지 않는다(0/null 로 비움). 행성 sign 은 유지(시각 의존 미미).
   const placeUnreliable = !!A.placeUnreliable
-  // 점성 행성
+  // 점성 행성 — 시간 미상이고 그날 사인을 넘은 행성은 두 사인을 함께 싣는다(natalSignChange).
+  const signChanges = signChangesOf(A)
+  const signsOf = (name: string) => {
+    const c = signChanges[name]
+    return c ? { signs: { from: toAbbr(c.from), to: toAbbr(c.to), at: c.at } } : {}
+  }
   const planets = (A.chart?.planets ?? A.planets ?? []).map((p: any) => ({
     name: p.name,
     ko: PLANET_KO[p.name] ?? p.name,
@@ -363,6 +368,7 @@ export function natalToReportData(
     house: placeUnreliable ? 0 : (p.house ?? 0),
     retro: typeof p.speed === 'number' ? p.speed < 0 : !!p.retrograde,
     speed: p.speed ?? 0,
+    ...signsOf(p.name),
   }))
   const extraPoints = (A.extraPoints ?? []).map((p: any) => ({
     name: p.name,
@@ -373,6 +379,7 @@ export function natalToReportData(
     deg: fmtDeg(p.longitude ?? p.lon),
     // Chiron·Lilith 도 하우스는 ASC 의존 — astroFacts 가 이미 0 으로 가리지만 행성과 같은 규칙으로.
     house: placeUnreliable ? 0 : (p.house ?? 0),
+    ...signsOf(p.name),
   }))
   const houses = placeUnreliable
     ? []
@@ -398,7 +405,9 @@ export function natalToReportData(
   // dignities — Phase B: facts.hellenistic.dignities (5-tier per planet) 를 그대로
   // 흡수. 옛 dignityOf 재계산 (단순 4-tier) 제거. peregrine 제외, score 절댓값
   // 기준 상위 8개 (정통 깊이 카드용 — 옛 6 보다 조금 넓힘).
+  // 그날 사인을 넘은 행성은 어느 사인인지 몰라 위계도 없다(시간 미상).
   const dignities = (A.dignities ?? [])
+    .filter((d: any) => !signChanges[d.planet])
     .map((d: any) => ({
       planet: d.planet,
       sign: toAbbr(d.sign),
@@ -545,13 +554,32 @@ export interface CrossRowOut {
   /** 공망/카르마(결핍 축) — resonant 톤이라도 '잘 맞아요' 집계에서 제외하기 위한 표식. */
   karmaAxis?: boolean
 }
+type SignChangeMap = Record<string, { from: string; to: string; at: string }>
+type AstroCtx = NonNullable<AnyCtx['astro']>
+const signChangesOf = (A: AstroCtx): SignChangeMap => (A.signChanges as SignChangeMap) ?? {}
+
+/** 사인을 넘은 행성의 sign·위계를 지운 점성 컨텍스트(교차 판정 전용). 없으면 같은 객체. */
+function withoutChangedSigns(A: AstroCtx): AstroCtx {
+  const changed = signChangesOf(A)
+  if (Object.keys(changed).length === 0) return A
+  const blank = (ps: any[]) => ps.map((p) => (changed[p?.name] ? { ...p, sign: undefined } : p))
+  return {
+    ...A,
+    ...(A.chart?.planets ? { chart: { ...A.chart, planets: blank(A.chart.planets) } } : {}),
+    ...(A.planets ? { planets: blank(A.planets) } : {}),
+    dignities: (A.dignities ?? []).filter((d: any) => !changed[d.planet]),
+  }
+}
+
 export function buildCrossRows(
   ctx: AnyCtx,
   lang: 'ko' | 'en' = 'ko',
   now: Date = new Date()
 ): { synthesis?: string; rows: CrossRowOut[] } {
   const S = ctx.saju ?? {}
-  const A = ctx.astro ?? {}
+  // 시간 미상이고 그날 사인을 넘은 행성은 사인·위계에 기대는 축에서 뺀다 — 두 사인 중 하나를
+  // 골라 단정하지 않는다(natalSignChange). 바뀐 행성이 없으면 ctx.astro 그대로다.
+  const A = withoutChangedSigns(ctx.astro ?? {})
   const adv = S.analyses ?? {}
   // 미성년 안전 모드: 연애·재물 교차 축은 verdict/synthesis 산출 전에 제거해
   // 그리드뿐 아니라 종합문에도 연애·배우자·재물 서술이 섞이지 않게 한다.

@@ -61,6 +61,7 @@ import {
   stageHover,
   elementLabel,
   signLabel,
+  signChangeRead,
 } from './integratedReportLabels'
 
 import { GLOSSARY, type GlossarySection } from './reportGlossary'
@@ -507,6 +508,10 @@ export function IntegratedReport({ data, cross, lang = 'ko' }: IntegratedReportP
   // 만 14세 미만 — 연애/배우자 슬롯을 연령 맞춤 문구로 reframe(아동 부적합 방지).
   const isMinor = !!extras.isMinor
   const t = (k: keyof typeof UI): string => UI[k][lang]
+  // 시간 미상 + 그날 사인을 넘은 행성 이름 — 안내 문장이 이 행성만 콕 집어 말한다.
+  const signChanged = [...data.astro.planets, ...data.astro.extraPoints]
+    .filter((p) => p.signs)
+    .map((p) => (lang === 'en' ? p.name : p.ko))
   // KO 가시 텍스트 라틴 0 — 하우스 시스템·표준시를 한글/숫자로 현지화.
   const HOUSE_SYS_KO: Record<string, string> = {
     Placidus: '플라시더스',
@@ -814,7 +819,11 @@ export function IntegratedReport({ data, cross, lang = 'ko' }: IntegratedReportP
         {input.birthTimeUnknown && (
           <div className={s.timeUnknownNote} role="note">
             <b>⚠ {t('timeUnknownTitle')}</b>
-            <span>{t('timeUnknownBody')}</span>
+            <span>
+              {signChanged.length
+                ? t('timeUnknownChangedBody').replace('{names}', signChanged.join(', '))
+                : t('timeUnknownBody')}
+            </span>
           </div>
         )}
 
@@ -1384,7 +1393,11 @@ export function IntegratedReport({ data, cross, lang = 'ko' }: IntegratedReportP
                       <tbody>
                         {[
                           ...A.planets,
-                          ...A.extraPoints.map((e) => ({ ...e, retro: false, speed: 0 })),
+                          ...A.extraPoints.map((e) => ({
+                            ...e,
+                            retro: false,
+                            speed: 0,
+                          })),
                         ].map((p) => (
                           <tr
                             key={p.name}
@@ -1397,10 +1410,17 @@ export function IntegratedReport({ data, cross, lang = 'ko' }: IntegratedReportP
                           >
                             <td className={s.plG}>{p.glyph}</td>
                             <td className={s.plN}>{lang === 'en' ? p.name : p.ko}</td>
-                            <td className={`${s.plS} ${elClass[SIGN_META[abbr(p.sign)]?.el]}`}>
-                              {SIGN_META[abbr(p.sign)]?.glyph} {signLabel(abbr(p.sign), lang)}
-                            </td>
-                            <td className={s.plD}>{p.deg}</td>
+                            {p.signs ? (
+                              // 시간 미상 + 그날 사인을 넘은 행성 — 정오 사인·도수 대신 두 사인.
+                              <td className={s.plS} style={{ whiteSpace: 'normal' }}>
+                                {signLabel(p.signs.from, lang)} / {signLabel(p.signs.to, lang)}
+                              </td>
+                            ) : (
+                              <td className={`${s.plS} ${elClass[SIGN_META[abbr(p.sign)]?.el]}`}>
+                                {SIGN_META[abbr(p.sign)]?.glyph} {signLabel(abbr(p.sign), lang)}
+                              </td>
+                            )}
+                            <td className={s.plD}>{p.signs ? '' : p.deg}</td>
                             <td className={s.plH}>{p.house > 0 ? `${p.house}H` : null}</td>
                             <td className={s.plR}>{'retro' in p && p.retro ? '℞' : ''}</td>
                           </tr>
@@ -1455,6 +1475,7 @@ export function IntegratedReport({ data, cross, lang = 'ko' }: IntegratedReportP
                     label: lang === 'en' ? 'Sun' : '태양',
                     core: getPlanetCore('Sun', lang),
                     sign: sun.sign,
+                    signs: sun.signs,
                     deg: sun.deg,
                     house: sun.house,
                   },
@@ -1463,6 +1484,7 @@ export function IntegratedReport({ data, cross, lang = 'ko' }: IntegratedReportP
                     label: lang === 'en' ? 'Moon' : '달',
                     core: getPlanetCore('Moon', lang),
                     sign: moon.sign,
+                    signs: moon.signs,
                     deg: moon.deg,
                     house: moon.house,
                   },
@@ -1488,6 +1510,7 @@ export function IntegratedReport({ data, cross, lang = 'ko' }: IntegratedReportP
                           label: lang === 'en' ? nm : ko,
                           core: getPlanetCore(nm, lang, isMinor),
                           sign: p.sign,
+                          signs: p.signs,
                           deg: p.deg,
                           house: p.house,
                         }
@@ -1498,6 +1521,7 @@ export function IntegratedReport({ data, cross, lang = 'ko' }: IntegratedReportP
                   label: string
                   core: ReturnType<typeof getPlanetCore>
                   sign: string
+                  signs?: { from: string; to: string; at: string }
                   deg: string
                   house: number
                 }>
@@ -1511,13 +1535,19 @@ export function IntegratedReport({ data, cross, lang = 'ko' }: IntegratedReportP
                   return (
                     <div className={s.bigCard} key={cd.label}>
                       <div className={s.bigHead}>
-                        <b className={elClass[sk?.el ?? '']}>
+                        <b className={elClass[cd.signs ? '' : (sk?.el ?? '')]}>
                           {cd.glyph} {cd.label}
                         </b>
-                        {hasSign && (
+                        {cd.signs ? (
                           <i>
-                            {signLabel(abbr(cd.sign), lang)} {cd.deg}
+                            {signLabel(cd.signs.from, lang)} / {signLabel(cd.signs.to, lang)}
                           </i>
+                        ) : (
+                          hasSign && (
+                            <i>
+                              {signLabel(abbr(cd.sign), lang)} {cd.deg}
+                            </i>
+                          )
                         )}
                       </div>
                       <div className={s.bigPrin}>{cd.core.principle}</div>
@@ -1530,6 +1560,13 @@ export function IntegratedReport({ data, cross, lang = 'ko' }: IntegratedReportP
                               : '출생 시각이 없어 별자리를 계산할 수 없어요 — 정확한 출생 시각을 넣으면 나타나요.'
                           return <div className={s.bigRead}>{note}</div>
                         }
+                        // 시간 미상 + 그날 사인을 넘은 행성 — 두 사인의 결을 함께(하나로 단정하지 않는다).
+                        if (cd.signs)
+                          return (
+                            <div className={s.bigRead}>
+                              {signChangeRead(cd.label, cd.signs, lang)}
+                            </div>
+                          )
                         // 점성 해석 — 행성(역할) × 별자리(색) × 하우스(무대)를 한 문장으로.
                         const tr = SIGN_TRAIT[abbr(cd.sign)]
                         const sgn = signLabel(abbr(cd.sign), lang)

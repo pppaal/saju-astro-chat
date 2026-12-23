@@ -23,6 +23,7 @@ import { ELEMENT_HANJA } from '@/lib/saju/relationTables'
 import type { FiveElement } from '@/lib/saju/types'
 import { iyeyo } from '@/lib/i18n/koParticle'
 import { normalizeElement } from '@/lib/calendar/utils'
+import { signsAroundNoon } from '@/lib/astrology/unknownTimeSign'
 
 // ============================================================
 // Translation Maps
@@ -444,7 +445,13 @@ function shortSibsinHint(category: SibsinCategory, isKo: boolean): string {
  *
  * 톤: 비전공자 친화 ("…에요/이에요"). 영문은 평이한 setting talk.
  */
-export function generateChartSummary(saju: unknown, astro: unknown, lang: string = 'ko'): string {
+export function generateChartSummary(
+  saju: unknown,
+  astro: unknown,
+  lang: string = 'ko',
+  /** timeUnknown — 출생시각 미상: 그날 사인을 넘은 태양·달은 두 사인으로 말하고 결 비교를 뺀다. */
+  opts: { timeUnknown?: boolean } = {}
+): string {
   const isKo = lang === 'ko'
   const sj = extractSajuData(saju as CombinedResult['saju'])
   // Self = day master (일간), not the most-counted element. The dominant
@@ -468,17 +475,30 @@ export function generateChartSummary(saju: unknown, astro: unknown, lang: string
   // Sun / Moon sign + element from longitude
   const a = astro as Record<string, unknown> | undefined
   const planets = Array.isArray(a?.planets)
-    ? (a!.planets as Array<{ name?: string; longitude?: number }>)
+    ? (a!.planets as Array<{ name?: string; longitude?: number; speed?: number }>)
     : []
-  const lonOf = (n: string) => planets.find((p) => String(p?.name).toLowerCase() === n)?.longitude
+  const planetOf = (n: string) => planets.find((p) => String(p?.name).toLowerCase() === n)
+  const lonOf = (n: string) => planetOf(n)?.longitude
+  const bothOf = (n: string) =>
+    opts.timeUnknown ? signsAroundNoon(planetOf(n)?.longitude, planetOf(n)?.speed) : null
+  const sunBoth = bothOf('sun')
+  const moonBoth = bothOf('moon')
   const sunLon = lonOf('sun'),
     moonLon = lonOf('moon')
   const sunKey = summarySignKey(sunLon),
     moonKey = summarySignKey(moonLon)
-  const sunName = sunKey ? getSignName(sunKey, isKo) : ''
-  const moonName = moonKey ? getSignName(moonKey, isKo) : ''
-  const sunEl = summarySignElement(sunLon),
-    moonEl = summarySignElement(moonLon)
+  const nameOf = (key: string | null, both: { from: string; to: string } | null) =>
+    both
+      ? [both.from, both.to]
+          .map((s) => getSignName(s.toLowerCase(), isKo))
+          .join(isKo ? ' 또는 ' : ' or ')
+      : key
+        ? getSignName(key, isKo)
+        : ''
+  const sunName = nameOf(sunKey, sunBoth)
+  const moonName = nameOf(moonKey, moonBoth)
+  const sunEl = sunBoth ? null : summarySignElement(sunLon),
+    moonEl = moonBoth ? null : summarySignElement(moonLon)
 
   const role = domKey !== selfKey ? sibsinRole(selfKey, domKey) : null
 

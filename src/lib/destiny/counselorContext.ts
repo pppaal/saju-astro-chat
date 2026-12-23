@@ -24,6 +24,7 @@ import {
   moonRangeOverBirthDay,
   variesOverBirthDay,
 } from '@/lib/destiny/natalMoonRange'
+import { oppositeSignChange, type NatalSignChange } from '@/lib/destiny/natalSignChange'
 import { DAEUN_SPAN_YEARS, DAEUN_TROPICAL_YEAR_DAYS } from '@/lib/saju/daeunAge'
 import { lunarToSolar } from '@/lib/saju/lunarDate'
 import {
@@ -552,9 +553,9 @@ export async function buildDestinyContext(
   // 넘긴다. 순간이 필요한 계산(대운·프로펙션·트랜짓·리턴)은 아래 dayAnchor 를 쓴다.
   todayCarrier: Date,
   locale: Locale = 'ko',
-  // displayTz 는 더 이상 사용 안 함 — "오늘"은 todayCarrier 에서 직접 뽑는다(아래
-  // localNow). 호출부 호환을 위해 시그니처에는 남겨 둔다.
-  _displayTz?: string,
+  // 보는 사람의 tz — "오늘"은 todayCarrier 에서 직접 뽑으므로(아래 localNow) '오늘 하늘' 줄의
+  // 달 위상 날짜·시각(달력과 같은 보는 사람의 하루)에만 쓴다.
+  displayTz?: string,
   // 이번 답변에 넣을 데이터 소스(사주만/점성만/둘 다). 선택 안 된 시스템은
   // 통째로 빠진다 — astro 는 무거운 천체력 계산까지 스킵해 토큰·지연 절약.
   sources: DestinySources = ALL_SOURCES,
@@ -688,6 +689,17 @@ export async function buildDestinyContext(
           )
           continue
         }
+        // 시간 미상이고 그날 사인을 넘은 행성 — 정오 사인·위계 대신 두 사인과 넘은 시각.
+        const sc = aFacts.natal.signChanges?.[p.name]
+        if (sc) {
+          posLines.push(
+            L(
+              `  ${pl(p.name)}~ ${sgn(sc.from)} 또는 ${sgn(sc.to)} (출생일 ${sc.at}쯤 ${sgn(sc.to)}로 넘어감; 출생시각에 달림)${p.retrograde ? ' R' : ''}`,
+              `  ${pl(p.name)}~ ${sgn(sc.from)} or ${sgn(sc.to)} (entered ${sgn(sc.to)} about ${sc.at} on the birth day; depends on the birth time)${p.retrograde ? ' R' : ''}`
+            )
+          )
+          continue
+        }
         posLines.push(
           `  ${pl(p.name)} ${sgn(p.sign)}${houseTag}${p.retrograde ? ' R' : ''}${dgTag}`
         )
@@ -732,17 +744,28 @@ export async function buildDestinyContext(
           })
         }
       }
+      // 시간 미상이고 그날 사인을 넘은 점(카이런·릴리스·교점)도 행성 줄처럼 두 사인.
+      const changes = aFacts.natal.signChanges
+      const pointSign = (sign: string, c?: NatalSignChange) =>
+        c
+          ? L(
+              `${sgn(c.from)} 또는 ${sgn(c.to)} (출생일 ${c.at}쯤 넘어감)`,
+              `${sgn(c.from)} or ${sgn(c.to)} (changed about ${c.at} on the birth day)`
+            )
+          : sgn(sign)
       const pointItems = extraPoints
         .filter((p) => !(placeUnreliable && isPlaceDependentPoint(p.name)))
         .map(
           (p) =>
-            `${POINT_NAME[p.name]?.[locale === 'ko' ? 0 : 1] ?? p.name} ${sgn(p.sign)}${!placeUnreliable && p.house > 0 ? ` H${p.house}` : ''}`
+            `${POINT_NAME[p.name]?.[locale === 'ko' ? 0 : 1] ?? p.name} ${pointSign(p.sign, changes?.[p.name])}${!placeUnreliable && p.house > 0 ? ` H${p.house}` : ''}`
         )
       const northNode = chart.planets.find((p) => p.name === 'True Node')
-      if (northNode)
+      if (northNode) {
+        const c = changes?.['True Node']
         pointItems.push(
-          `${L('남교점', 'South Node')} ${sgn(formatLongitude(northNode.longitude + 180).sign)}`
+          `${L('남교점', 'South Node')} ${pointSign(formatLongitude(northNode.longitude + 180).sign, c && oppositeSignChange(c))}`
         )
+      }
       if (pointItems.length) posLines.push(`  ${L('포인트', 'points')}: ${pointItems.join(' · ')}`)
 
       const aspMap = locale === 'en' ? ASP_EN : ASP_SYM
@@ -774,6 +797,7 @@ export async function buildDestinyContext(
         viewerToday: viewer
           ? `${viewer.day.year}-${pad(viewer.day.month)}-${pad(viewer.day.day)}`
           : undefined,
+        viewerTimeZone: displayTz,
         dayAnchor,
         chart,
         extraPoints,

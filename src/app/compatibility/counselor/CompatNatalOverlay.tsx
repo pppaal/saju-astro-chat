@@ -9,6 +9,10 @@ import {
   NATAL_CHART_PAD as PAD,
   screenDeg,
 } from '@/components/report/natalChartConstants'
+import { signsAroundNoon } from '@/lib/astrology/unknownTimeSign'
+import { SIGN_KO as SIGN_NAME_KO } from '@/lib/astrology/signLabels'
+
+const SIGN_NAMES = Object.keys(SIGN_NAME_KO)
 
 /**
  * 궁합용 시너스트리 바이휠(bi-wheel). 한 황도 위에 두 사람의 행성을
@@ -20,6 +24,8 @@ import {
 interface PlanetInput {
   name: string
   longitude: number
+  /** 하루 이동(°) — 시간 미상일 때 출생일에 걸친 두 사인을 잰다. */
+  speed?: number
 }
 interface AstroInput {
   planets?: PlanetInput[]
@@ -30,6 +36,9 @@ interface CompatNatalOverlayProps {
   astroB?: AstroInput
   nameA?: string
   nameB?: string
+  /** 출생시각 미상 — 그날 사인을 넘은 행성은 정오 사인·도수 대신 두 사인을 적는다. */
+  timeUnknownA?: boolean
+  timeUnknownB?: boolean
   lang?: 'ko' | 'en'
 }
 
@@ -60,6 +69,8 @@ export function CompatNatalOverlay({
   astroB,
   nameA = 'A',
   nameB = 'B',
+  timeUnknownA = false,
+  timeUnknownB = false,
   lang = 'ko',
 }: CompatNatalOverlayProps) {
   const isKo = lang === 'ko'
@@ -110,7 +121,7 @@ export function CompatNatalOverlay({
       )
     })
 
-  const legend = (list: PlanetInput[], color: string, name: string) => (
+  const legend = (list: PlanetInput[], color: string, name: string, timeUnknown: boolean) => (
     <div className="space-y-0.5">
       <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold" style={{ color }}>
         <span className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: color }} />
@@ -124,11 +135,15 @@ export function CompatNatalOverlay({
           const lon = ((p.longitude % 360) + 360) % 360
           const sign = Math.floor(lon / 30)
           const deg = Math.floor(lon % 30)
+          const both = timeUnknown ? signsAroundNoon(p.longitude, p.speed) : null
+          const signOf = (i: number) => (isKo ? SIGN_KO[i] : ZODIAC_GLYPHS[i])
           return (
             <span key={p.name} className="flex items-center gap-1">
               <span style={{ color }}>{PLANET_GLYPHS[p.name]}</span>
               <span>
-                {isKo ? SIGN_KO[sign] : ZODIAC_GLYPHS[sign]} {deg}°
+                {both
+                  ? `${signOf(SIGN_NAMES.indexOf(both.from))}/${signOf(SIGN_NAMES.indexOf(both.to))}`
+                  : `${signOf(sign)} ${deg}°`}
               </span>
             </span>
           )
@@ -256,8 +271,8 @@ export function CompatNatalOverlay({
       </svg>
 
       <div className="mt-2 grid grid-cols-2 gap-3">
-        {legend(pA, rose, nameA)}
-        {legend(pB, sky, nameB)}
+        {legend(pA, rose, nameA, timeUnknownA)}
+        {legend(pB, sky, nameB, timeUnknownB)}
       </div>
     </div>
   )

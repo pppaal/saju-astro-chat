@@ -37,7 +37,8 @@ import { findTransitAspects } from '@/lib/astrology/foundation/transit'
 import { isoToJD } from '@/lib/astrology/foundation/shared'
 import { isPlaceDependentPoint } from '@/lib/astrology/foundation/placeMask'
 import { angleDiff, ZODIAC_SIGNS } from '@/lib/astrology/foundation/utils'
-import { getMoonPhase, type MoonPhase } from '@/lib/astrology/foundation/electional'
+import type { MoonPhase } from '@/lib/astrology/foundation/electional'
+import { moonOnDate, type MoonOnDate } from '@/lib/calendar-engine/lunations'
 import {
   ASPECT_ANGLES,
   type AspectType,
@@ -102,6 +103,11 @@ export interface CounselorAstroTimingInput {
    * 계산한 날짜(today)를 단다 — (오늘)/(내일) 표지는 보는 사람 날짜를 따른다(H4 후속).
    */
   viewerToday?: string
+  /**
+   * 보는 사람의 tz — '오늘 하늘' 줄의 삭·상현·망·하현을 달력처럼 보는 사람의 하루로 센다(없으면
+   * timeZone). 날짜가 같아도 tz 가 다를 수 있어 viewerToday 와 따로 받는다.
+   */
+  viewerTimeZone?: string
   /** 그 날짜의 출생 tz 정오(counselorDayAnchor) — 캘린더 셀이 트랜짓을 재는 순간. */
   dayAnchor: Date
   /** 본명 차트(meta 포함 — B1). */
@@ -1176,13 +1182,35 @@ export function strongestTransitRow(rows: readonly TransitRow[]): TransitRow | n
 }
 
 /**
- * '오늘 하늘' 한 줄(순수) — 정오 하늘의 달 사인·위상 + 가장 센 접촉(접근/분리, 다음 정확 날짜).
+ * 위상 낱말 — 정확한 순간이 그날에 있으면 시각까지('full moon at 20:28'). 행의 날짜 기준 tz 와 시각의
+ * tz 가 다르면 tz 를, 정오의 달 사인과 그 순간의 사인이 다르면 그 순간의 사인을 함께 적는다.
+ */
+function moonPhaseText(
+  moon: MoonOnDate,
+  noonSign: string,
+  locale: Locale,
+  zoneTag: string | undefined
+): string {
+  const word = MOON_PHASE_WORD[moon.phase][locale]
+  if (!moon.exact) return word
+  const sign = timingLabels.sign(ZODIAC_SIGNS[Math.floor(moon.exact.moonLongitude / 30)], locale)
+  const zone = zoneTag ? ` (${zoneTag})` : ''
+  if (locale === 'ko')
+    return `${moon.exact.time}${zone} ${sign === noonSign ? '' : `${sign}자리에서 `}${word}`
+  return `${word} at ${moon.exact.time}${zone}${sign === noonSign ? '' : ` in ${sign}`}`
+}
+
+/**
+ * '오늘 하늘' 한 줄(순수) — 정오 하늘의 달 사인·그날의 위상(moonOnDate) + 가장 센 접촉(접근/분리, 다음 정확 날짜).
  * 3° 안 접촉이 없으면 그렇다고 적는다(지어내지 않게).
  */
 export function formatTodaySkyLine(a: {
   day: string
   moonLongitude: number
-  sunLongitude: number
+  /** 그날(보는 사람의 현지 날짜)의 위상 — moonOnDate. */
+  moon: MoonOnDate
+  /** 위상 시각의 tz — 행의 날짜 기준 tz 와 다를 때만 넘긴다. */
+  moonZoneTag?: string
   rows: readonly TransitRow[]
   locale: Locale
   /**
@@ -1197,7 +1225,7 @@ export function formatTodaySkyLine(a: {
   const ko = a.locale === 'ko'
   const norm = ((a.moonLongitude % 360) + 360) % 360
   const sign = timingLabels.sign(ZODIAC_SIGNS[Math.floor(norm / 30)], a.locale)
-  const phase = MOON_PHASE_WORD[getMoonPhase(a.sunLongitude, a.moonLongitude)][a.locale]
+  const phase = moonPhaseText(a.moon, sign, a.locale, a.moonZoneTag)
   const head = ko
     ? `오늘 하늘 (${a.day}): 달 ${sign}자리, ${phase}`
     : `today's sky (${a.day}): Moon in ${sign}, ${phase}`
@@ -1386,13 +1414,14 @@ export async function buildCounselorAstroTiming(
       timeZone: input.timeZone,
       inMemoryCache: cache,
     })
-    const sun = sky.planets.find((p) => p.name === 'Sun')
     const moon = sky.planets.find((p) => p.name === 'Moon')
-    if (sun && moon) {
+    if (moon) {
+      const moonZone = input.viewerTimeZone ?? input.timeZone
       out.today = formatTodaySkyLine({
         day: skyDay,
         moonLongitude: moon.longitude,
-        sunLongitude: sun.longitude,
+        moon: moonOnDate(skyDay, moonZone),
+        moonZoneTag: moonZone === input.timeZone ? undefined : moonZone,
         rows,
         locale: input.locale,
         runs: heavy,

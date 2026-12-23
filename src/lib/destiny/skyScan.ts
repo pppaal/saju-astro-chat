@@ -115,6 +115,29 @@ export function clearSkySeriesMemo(): void {
   memo.clear()
 }
 
+const nodeSteps = new WeakMap<SkySample[], SkySample[]>()
+
+/**
+ * 진교점용 6시간 간격 표본 — 진교점은 하루 안에도 흔들려 한 각을 두 번 지나므로 하루 간격이면 그 두
+ * 번이 통째로 빠진다. 하루 표본 열마다 한 번 만든다. 천체력 실패면 하루 표본 그대로.
+ */
+function nodeSeries(body: string, series: SkySample[]): SkySample[] {
+  const hit = nodeSteps.get(series)
+  if (hit) return hit
+  const out: SkySample[] = []
+  for (let i = 0; i < series.length; i++) {
+    out.push(series[i])
+    if (i === series.length - 1) break
+    for (const q of [0.25, 0.5, 0.75]) {
+      const s = bodyAt(body, series[i].jd + q * (series[i + 1].jd - series[i].jd))
+      if (!s) return series
+      out.push(s)
+    }
+  }
+  nodeSteps.set(series, out)
+  return out
+}
+
 /** 부호 있는 각거리 (lon − point), −180..180. */
 export const signedArc = (lon: number, point: number) => ((((lon - point) % 360) + 540) % 360) - 180
 
@@ -202,10 +225,12 @@ export function findExacts(
   toMs: number,
   timeZone: string
 ): ExactHit[] {
-  const series = skySeries(body, fromMs)
-  if (!series) return []
-  const [i0, i1] = sampleRange(series, fromMs, toMs)
+  const daily = skySeries(body, fromMs)
+  if (!daily) return []
   const node = isNode(body)
+  const series = node ? nodeSeries(body, daily) : daily
+  const perDay = (series.length - 1) / (daily.length - 1)
+  const [i0, i1] = sampleRange(daily, fromMs, toMs).map((i) => i * perDay)
   const out: ExactHit[] = []
   for (const t of targets) {
     for (const [aspect, angle] of MAJOR_ASPECTS) {
@@ -235,7 +260,16 @@ export function findExacts(
       }
     }
   }
-  return out.sort((x, y) => x.instantMs - y.instantMs)
+  out.sort((x, y) => x.instantMs - y.instantMs)
+  if (!node) return out
+  // 진교점이 같은 날 같은 각을 두 번 지나면 날짜는 하나다 — 이른 순간만 남긴다.
+  const days = new Set<string>()
+  return out.filter((h) => {
+    const key = `${h.aspect}|${h.target}|${h.ymd}`
+    if (days.has(key)) return false
+    days.add(key)
+    return true
+  })
 }
 
 export interface StationHit {

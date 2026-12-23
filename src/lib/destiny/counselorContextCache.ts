@@ -79,8 +79,14 @@ export interface CounselorBirthInput {
  * 오는 기운과 이 차트에서의 역할(용신·희신·기신·구신·한신) · 원국 관계 · 연애 신호(periodFacts). 용신 줄의
  * 이름(balancing/helper/burdening/rival), 영역별 색인으로 바뀐 '한눈에', '느린 구간', 연애의 해 순위
  * (## LOVE YEARS), 범례의 사실 설명.
+ * v25: '오늘 하늘'의 삭·상현·망·하현은 정확한 순간이 있는 보는 사람의 날짜 하루만(시각과 함께),
+ * 다른 날은 초승·차오름·기움·그믐 — 달력의 ● ○ 와 같은 날. 출생시각 미상이고 그날 사인을 넘은
+ * 행성은 정오 사인 대신 두 사인과 넘은 시각('Sun~ Aries or Taurus (entered Taurus about 02:28 …)').
+ * 포인트 줄의 카이런·릴리스·남교점도 같다.
+ * v26: v24(사실만)와 v25(계산 수정)는 서로 다른 브랜치의 포맷이었다 — 둘이 함께 든 첫 포맷이라 둘보다
+ * 큰 새 값.
  */
-export const COUNSELOR_CTX_FORMAT_VERSION = 'v24'
+export const COUNSELOR_CTX_FORMAT_VERSION = 'v26'
 
 export type CounselorDataSource = 'saju' | 'astro'
 
@@ -447,6 +453,7 @@ export async function ensureCounselorContext(
   // 해마다 표의 창이 올해(출생 tz)를 기준으로 하므로 stable 키에 그 해를 접는다(:y2026) — 해가 바뀌면
   // 새로 빌드한다.
   // v23→v24: 시기 줄이 판정 대신 계산된 사실만 싣는다(위 COUNSELOR_CTX_FORMAT_VERSION 주석).
+  // v24→v26(v25 는 계산 수정 브랜치의 값): 사실만 싣는 줄과 계산 수정이 함께 든 첫 포맷(위 주석).
   const stableCtxKey = `counselor:ctx:stable:${COUNSELOR_CTX_FORMAT_VERSION}:${ENGINE_VERSION_TAG}:${lang}:${srcTag}:${userId}:${birthFingerprint(body)}:${hourUnknown ? 'tU' : 'tK'}:${cityUnknown ? 'cU' : 'cK'}:${userTz}:y${localNow.year}`
   const dailyCtxKey = `counselor:ctx:daily:${COUNSELOR_CTX_FORMAT_VERSION}:${ENGINE_VERSION_TAG}:${lang}:${srcTag}:${userId}:${birthFingerprint(body)}:${hourUnknown ? 'tU' : 'tK'}:${cityUnknown ? 'cU' : 'cK'}:${userTz}:${localDateKey}`
 

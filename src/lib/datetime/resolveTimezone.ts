@@ -8,7 +8,8 @@
 //
 //  출생 타임존(birth tz) — 사주·점성 본명 계산의 기준 존.
 //    1. 명시 출생 tz (유효한 IANA 이름)
-//    2. 출생 좌표의 tz (tz-lookup — 이미 도시 검색이 쓰는 경량 의존성)
+//    2. 출생 좌표의 tz (tz-lookup — 이미 도시 검색이 쓰는 경량 의존성. 단 도시 목록의 좌표이고
+//       tz-lookup 이 이웃 존을 주는 곳(유마 · 윌리스턴 · 교동 …)은 그 도시의 존 — cityTimezones.ts)
 //    3. CALCULATION_STANDARDS.saju.baseTimezone + logger.warn (진짜로 아무 단서가 없을 때 —
 //       같은 호출처 · 같은 종류는 프로세스마다 처음 한 번만 warn, 그 뒤는 debug)
 //
@@ -23,6 +24,7 @@
 import tzLookup from 'tz-lookup'
 import { CALCULATION_STANDARDS } from '@/lib/config/calculationStandards'
 import { logger } from '@/lib/logger'
+import { CITY_COORDINATES_BY_ZONE } from './cityTimezones'
 import { isValidTimeZone } from './timezone'
 
 export type BirthTimezoneSource = 'explicit' | 'coordinates' | 'base'
@@ -46,7 +48,21 @@ export interface ResolveTimezoneOptions {
   context?: string
 }
 
-/** 좌표 → IANA 타임존. 좌표가 없거나 범위 밖이거나 조회가 실패하면 null. */
+const cityKey = (lat: number, lon: number) => `${lat.toFixed(4)},${lon.toFixed(4)}`
+
+let zoneByCityKey: Map<string, string> | null = null
+
+/** 도시 목록의 좌표인데 tz-lookup 이 이웃 존을 주는 곳 → 그 도시의 존. 그 밖은 undefined. */
+function cityZoneAt(lat: number, lon: number): string | undefined {
+  zoneByCityKey ??= new Map(
+    Object.entries(CITY_COORDINATES_BY_ZONE).flatMap(([zone, keys]) =>
+      keys.split(' ').map((k): [string, string] => [k, zone])
+    )
+  )
+  return zoneByCityKey.get(cityKey(lat, lon))
+}
+
+/** 좌표 → IANA 타임존. 도시의 제 존이 먼저, 그다음 tz-lookup. 좌표가 없거나 범위 밖이거나 조회가 실패하면 null. */
 export function timezoneFromCoordinates(
   latitude: number | null | undefined,
   longitude: number | null | undefined
@@ -55,7 +71,7 @@ export function timezoneFromCoordinates(
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null
   if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null
   try {
-    const tz = tzLookup(latitude, longitude)
+    const tz = cityZoneAt(latitude, longitude) ?? tzLookup(latitude, longitude)
     return isValidTimeZone(tz) ? tz : null
   } catch {
     return null

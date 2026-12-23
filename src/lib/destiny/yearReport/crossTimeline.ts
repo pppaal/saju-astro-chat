@@ -917,7 +917,8 @@ export function buildCrossTimeline(
     const countedPts: string[] = []
     for (const name of SIGNATURE_POINTS) {
       const p = a.natal.points.find((x) => x.name === name)
-      let sign = p?.sign
+      // 시간 미상 + 그날 사인을 넘은 행성은 달과 같은 규칙으로 원소 셈에서 뺀다.
+      let sign = p?.signs ? undefined : p?.sign
       let label: string = name
       if (!p && name === 'Moon' && a.natal.moonRange) {
         const r = a.natal.moonRange
