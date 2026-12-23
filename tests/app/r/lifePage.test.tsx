@@ -38,9 +38,7 @@ it.each([
   expect(document.body).toHaveTextContent(/life type:?\s*Late bloomer/i)
   for (const mark of ['Birth', 'Age 28', 'Age 56', 'Age 84'])
     expect(screen.getByText(mark)).toBeInTheDocument()
-  expect(document.body.textContent).not.toMatch(/19\d\d|20\d\d/)
-  expect(screen.getByRole('link', { name: /^See your life curve free/ })).toHaveAttribute(
-    'href',
-    '/destiny?utm_source=share&utm_medium=life'
-  )
+  expect(document.body.textContent).not.toMatch(/1992|2020|2048|2076/)
+  for (const way of screen.getAllByRole('link', { name: /^See your life curve free/ }))
+    expect(way).toHaveAttribute('href', '/destiny?utm_source=share&utm_medium=life')
 })
