@@ -30,7 +30,7 @@ const RELATION_OPTIONS: readonly RelationOption[] = [
     key: 'lover',
     labelKo: '연인',
     labelEn: 'Partner',
-    tone: '끌림, 일상의 조화, 갈등 해소, 장기 가능성. 결혼 얘기는 사용자가 꺼내거나 큰 결로 자연스러울 때만.',
+    tone: '끌림, 일상의 조화, 갈등 해소, 장기 가능성. 결혼 얘기는 사용자가 꺼내거나 이야기 흐름에 자연스러울 때만.',
     toneEn:
       'Attraction, day-to-day harmony, resolving conflict, long-term potential. Bring up marriage only if the user raises it or it fits the larger arc.',
     romantic: true,
@@ -39,7 +39,7 @@ const RELATION_OPTIONS: readonly RelationOption[] = [
     key: 'crush',
     labelKo: '썸/관심',
     labelEn: 'Crush / Talking',
-    tone: '다가가는 결, 상대의 마음 흐름, 타이밍. 단정 짓지 않고 가능성으로.',
+    tone: '다가가는 방법, 상대의 마음 흐름, 타이밍. 단정 짓지 않고 가능성으로.',
     toneEn:
       'How to approach, the shifting feelings on their side, timing. Frame as possibility, never as certainty.',
     romantic: true,
@@ -48,7 +48,7 @@ const RELATION_OPTIONS: readonly RelationOption[] = [
     key: 'spouse',
     labelKo: '부부',
     labelEn: 'Spouse',
-    tone: '오래 함께한 결, 가족·자녀 영향, 위기 회복, 다시 가까워지는 결.',
+    tone: '함께 쌓아 온 시간, 가족·자녀 영향, 위기 회복, 다시 가까워지는 길.',
     toneEn:
       'The long-shared bond, family/children dynamics, recovering from crises, growing close again.',
     romantic: true,
