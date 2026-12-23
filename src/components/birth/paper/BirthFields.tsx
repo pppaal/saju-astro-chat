@@ -1,0 +1,98 @@
+'use client'
+
+import { SelectField, TextField, TickField } from '@/components/site/Field'
+import type { SiteLocale } from '@/components/site/links'
+import { BirthDateFields } from './BirthDateFields'
+import styles from './birthFields.module.css'
+import { CityField } from './CityField'
+import { BIRTH_WORDS } from './words'
+
+/** What the fields hold. The names are those of the old BirthInfoFields, so a form can change over. */
+export interface BirthDraft {
+  /** 'YYYY-MM-DD', or '' while a part of the date is missing. */
+  birthDate: string
+  /** 'HH:MM' */
+  birthTime: string
+  timeUnknown: boolean
+  gender: 'male' | 'female' | ''
+  city: string
+  latitude: number | null
+  longitude: number | null
+  timeZone: string | null
+}
+
+export const EMPTY_BIRTH: BirthDraft = {
+  birthDate: '',
+  birthTime: '',
+  timeUnknown: false,
+  gender: '',
+  city: '',
+  latitude: null,
+  longitude: null,
+  timeZone: null,
+}
+
+export interface BirthFieldsProps {
+  locale: SiteLocale
+  value: BirthDraft
+  onChange: (patch: Partial<BirthDraft>) => void
+  /** The visitor's own birthday, so the browser may fill it in. */
+  own?: boolean
+  /** The form can't be sent without date, time (or the tick) and gender. The city is never needed. */
+  required?: boolean
+}
+
+/**
+ * Birth date, time, gender and city, on paper. Put them in a <form> with its own button: the browser
+ * itself says what is missing. We never guess a gender, because the 10-year cycles depend on it.
+ */
+export function BirthFields({ locale, value, onChange, own, required = false }: BirthFieldsProps) {
+  const w = BIRTH_WORDS[locale]
+  const { birthDate, birthTime, timeUnknown, gender, city, latitude } = value
+  return (
+    <div className={styles.fields}>
+      <BirthDateFields
+        locale={locale}
+        value={birthDate}
+        onChange={(next) => onChange({ birthDate: next })}
+        own={own}
+        required={required}
+      />
+      <div>
+        <div className={styles.time}>
+          <TextField
+            type="time"
+            label={w.time}
+            value={birthTime}
+            disabled={timeUnknown}
+            required={required && !timeUnknown}
+            onChange={(event) => onChange({ birthTime: event.target.value })}
+          />
+        </div>
+        <TickField
+          checked={timeUnknown}
+          onChange={({ target }) =>
+            onChange(target.checked ? { timeUnknown: true, birthTime: '' } : { timeUnknown: false })
+          }
+        >
+          {w.noTime}
+        </TickField>
+        <p role="status" className={styles.note}>
+          {timeUnknown && w.noTimeNote}
+        </p>
+      </div>
+      <SelectField
+        label={w.gender}
+        hint={w.genderNote}
+        value={gender}
+        required={required || birthDate !== ''}
+        onChange={(event) => onChange({ gender: event.target.value as BirthDraft['gender'] })}
+      >
+        <option value="">{w.pick.gender}</option>
+        <option value="female">{w.female}</option>
+        <option value="male">{w.male}</option>
+      </SelectField>
+      <CityField locale={locale} value={city} latitude={latitude} onChange={onChange} />
+    </div>
+  )
+}
