@@ -1,0 +1,80 @@
+import type { CSSProperties, ReactNode, Ref } from 'react'
+import type { SiteLocale } from '@/components/site/links'
+import { DAY_FIELDS, dayArtSrc } from '@/lib/compatibility/couplePicture/fields'
+import type { CouplePersonView, CoupleReport, Why } from '@/lib/compatibility/coupleReport/types'
+import css from './report.module.css'
+
+/** The two colours of a person's picture, for everything on the page that belongs to that person. */
+export function inColoursOf({ picture }: CouplePersonView): CSSProperties {
+  const { field, pen } = DAY_FIELDS[picture]
+  return { '--couple-field': field, '--couple-pen': pen } as CSSProperties
+}
+
+/** "the Mountain" at the start of a line: "The Mountain". */
+export const atStart = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
+/** In quotation marks, and what is quoted inside gets the small ones. */
+export const quoted = (text: string) => `“${text.replace(/“/g, '‘').replace(/”/g, '’')}”`
+
+/** The small line under a sentence. "Why:" and "Our rule:" stand out, so nobody mixes them up. */
+export function Reason({ why, locale }: { why: Why; locale: SiteLocale }) {
+  const text = [why.text[locale], why.odds?.text[locale]].filter(Boolean).join(' ')
+  const end = text.slice(0, 14).indexOf(':') + 1
+  return (
+    <p className={css.reason}>
+      <strong>{text.slice(0, end)}</strong>
+      {text.slice(end)}
+    </p>
+  )
+}
+
+/** A person's drawing on its colour, the name under it. */
+export function PictureTile({ person, locale }: { person: CouplePersonView; locale: SiteLocale }) {
+  return (
+    <figure className={css.tile} style={inColoursOf(person)}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- a small svg file, nothing to optimize */}
+      <img src={dayArtSrc(person.picture)} alt="" width={400} height={400} />
+      <figcaption>{atStart(person.name ?? person.pictureName[locale])}</figcaption>
+    </figure>
+  )
+}
+
+/** From this many letters on, the sentence is set a step smaller, so the button stays in sight. */
+const LONG_LEAD: Record<SiteLocale, number> = { en: 56, ko: 34 }
+
+export interface ReportTopProps {
+  report: CoupleReport
+  locale: SiteLocale
+  /** Takes the focus when the report opens. */
+  headline?: Ref<HTMLHeadingElement>
+  /** Above everything on a page behind a link: who made it. */
+  before?: ReactNode
+  /** Right under the reason: the button that sends it. */
+  children: ReactNode
+}
+
+/** The first screen: two drawings, one sentence about exactly these two, its reason, the button. */
+export function ReportTop({ report, locale, headline, before, children }: ReportTopProps) {
+  const lead = report.lead.text[locale]
+  return (
+    <>
+      {before}
+      <div className={css.top}>
+        <div className={css.band}>
+          {report.people.map((person, i) => (
+            <PictureTile key={i} person={person} locale={locale} />
+          ))}
+        </div>
+        <div className={css.opening}>
+          <p className={css.pairName}>{report.pairName.text[locale]}</p>
+          <h1 ref={headline} tabIndex={-1} data-long={lead.length > LONG_LEAD[locale] || undefined}>
+            {lead}
+          </h1>
+          <Reason why={report.lead.why} locale={locale} />
+          {report.underLead && <p className={css.under}>{report.underLead[locale]}</p>}
+          <div className={css.send}>{children}</div>
+        </div>
+      </div>
+    </>
+  )
+}

@@ -1,0 +1,523 @@
+/* Layout of the couple report and its windows. Values come from site/tokens.css. The two colours of
+   a person (--couple-field, --couple-pen) come from the drawing of that person's birth day. */
+
+/* ---------- First screen ---------- */
+
+.top {
+  display: grid;
+  gap: var(--site-gap-4);
+  margin-top: calc(-1 * var(--site-gap-6));
+}
+
+/* Edge to edge under the header. Lower on a low screen, so the button stays in sight. */
+.band {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  height: clamp(120px, 40svh - 96px, 230px);
+  margin-inline: calc(-1 * var(--site-edge));
+}
+
+.tile {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  background: var(--couple-field);
+  color: var(--couple-pen);
+}
+
+.tile > img {
+  width: 100%;
+  height: 100%;
+}
+
+.tile > figcaption {
+  padding: 0 var(--site-gap-2) var(--site-gap-3);
+  font: 500 1.25rem / 1.15 var(--site-serif);
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.pairName {
+  color: var(--site-seal-deep);
+  font-size: var(--site-text-small);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.opening > h1 {
+  margin: var(--site-gap-1) 0 0;
+  color: var(--site-ink);
+  font: 500 var(--site-text-h1) / 1.06 var(--site-serif);
+  letter-spacing: -0.02em;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+
+.opening > h1[data-long] {
+  font-size: var(--site-text-h1-long);
+  line-height: 1.1;
+}
+
+/* It only takes the focus so that a screen reader starts here. Nobody can press it. */
+.opening > h1:focus {
+  outline: none !important;
+}
+
+.reason.reason {
+  max-width: 36rem;
+  margin-top: 10px;
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+  line-height: 1.45;
+}
+
+.reason > strong {
+  color: var(--site-ink-2);
+  font-weight: 600;
+}
+
+.under {
+  margin-top: var(--site-gap-3);
+  color: var(--site-ink);
+  font-weight: 500;
+}
+
+.send {
+  display: grid;
+  justify-items: start;
+  gap: var(--site-gap-2);
+  max-width: 28rem;
+  margin-top: var(--site-gap-4);
+}
+
+/* A quiet button has room around its words. Here the words stand on the left edge. */
+.send > button + button {
+  margin-left: -16px;
+}
+
+.send > p {
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+  line-height: 1.45;
+}
+
+.who {
+  max-width: var(--site-width-text);
+  margin-top: var(--site-gap-6);
+  padding-top: var(--site-gap-5);
+  border-top: var(--site-line);
+  color: var(--site-ink);
+  font-size: var(--site-text-lead);
+  line-height: 1.45;
+}
+
+@media (min-width: 768px) {
+  .top {
+    grid-template-columns: minmax(0, 1fr) minmax(20rem, 27rem);
+    align-items: center;
+    gap: var(--site-gap-7);
+    margin-top: 0;
+  }
+
+  .band {
+    order: 1;
+    height: clamp(17rem, 52svh, 25rem);
+    margin-inline: 0;
+    border: var(--site-line);
+  }
+
+  .tile > figcaption {
+    padding-bottom: var(--site-gap-4);
+    font-size: 1.5rem;
+  }
+}
+
+/* ---------- Sentences ---------- */
+
+.h3 {
+  margin: var(--site-gap-6) 0 var(--site-gap-3);
+  color: var(--site-ink);
+  font: 500 var(--site-text-h3) / 1.2 var(--site-serif);
+  letter-spacing: -0.008em;
+}
+
+.sentence {
+  display: block;
+  color: var(--site-ink);
+  font: 400 var(--site-text-h3) / 1.34 var(--site-serif);
+  text-wrap: pretty;
+}
+
+.rows {
+  display: grid;
+  max-width: var(--site-width-text);
+}
+
+.rows > * {
+  padding-block: var(--site-gap-5);
+  border-top: var(--site-line-thin);
+}
+
+.rows > :first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.rows b,
+.tickLine b {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--site-ink-2);
+  font-size: var(--site-text-small);
+  font-weight: 600;
+}
+
+/* The reason stands under the sentence, not under the box. */
+.tickLine > .reason {
+  margin-left: 40px;
+}
+
+/* ---------- Says and hears ---------- */
+
+.label {
+  color: var(--site-ink-2);
+  font-size: var(--site-text-small);
+  font-weight: 600;
+}
+
+.turns {
+  display: grid;
+  gap: var(--site-gap-5);
+  margin-block: var(--site-gap-5);
+}
+
+.turn {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  max-width: 30rem;
+}
+
+.turn > p {
+  max-width: 90%;
+  color: var(--site-ink-2);
+  font-size: var(--site-text-small);
+}
+
+.turn > :nth-child(n + 3) {
+  justify-self: end;
+}
+
+.turn > .said,
+.turn > .heard {
+  padding: var(--site-gap-3) var(--site-gap-4);
+  border-radius: var(--site-corner);
+  font: 500 var(--site-text-h3) / 1.25 var(--site-serif);
+}
+
+.turn > .said {
+  justify-self: start;
+  margin-bottom: var(--site-gap-2);
+  background: var(--couple-field);
+  color: var(--couple-pen);
+}
+
+.turn > .heard {
+  border: 2px dashed var(--site-ink);
+  color: var(--site-ink);
+}
+
+.after {
+  display: grid;
+}
+
+.ends {
+  display: grid;
+  gap: var(--site-gap-4);
+  margin: 0;
+}
+
+.ends dt {
+  color: var(--site-ink-2);
+  font-size: var(--site-text-small);
+  font-weight: 600;
+}
+
+.ends dd {
+  margin: 0;
+}
+
+/* ---------- What each one gives ---------- */
+
+.gives {
+  display: grid;
+  gap: var(--site-gap-4);
+}
+
+.gives > div {
+  padding: var(--site-gap-5);
+  border-radius: var(--site-corner);
+  background: var(--couple-field);
+}
+
+.gives .sentence,
+.gives .reason.reason,
+.gives strong {
+  color: var(--couple-pen);
+}
+
+/* ---------- One text ---------- */
+
+.note {
+  display: grid;
+  justify-items: end;
+  gap: var(--site-gap-2);
+  max-width: 30rem;
+}
+
+.note > p:first-child {
+  color: var(--site-ink-2);
+  font-size: var(--site-text-small);
+}
+
+.outgoing.outgoing {
+  max-width: 100%;
+  padding: var(--site-gap-3) var(--site-gap-4);
+  border-radius: var(--site-corner);
+  background: var(--site-ink);
+  color: var(--site-paper);
+  overflow-wrap: anywhere;
+}
+
+.outgoing > span {
+  display: block;
+  margin-top: 6px;
+  color: inherit;
+  font-size: var(--site-text-small);
+  opacity: 0.8;
+}
+
+/* ---------- Dates ---------- */
+
+.dates {
+  display: grid;
+  gap: var(--site-gap-6);
+}
+
+.dates .h3 {
+  margin-top: 0;
+  padding-top: var(--site-gap-3);
+  border-top: var(--site-line);
+}
+
+.dates dl {
+  display: grid;
+  gap: var(--site-gap-4);
+  margin: 0;
+}
+
+.dates dt {
+  color: var(--site-ink);
+  font-weight: 600;
+}
+
+.dates dd {
+  margin: 0;
+}
+
+.dates + p {
+  margin-top: var(--site-gap-6);
+}
+
+.retry {
+  display: grid;
+  justify-items: start;
+  gap: var(--site-gap-3);
+}
+
+/* ---------- The picture ---------- */
+
+.picture {
+  display: grid;
+  justify-items: start;
+  gap: var(--site-gap-5);
+}
+
+/* As high as it will be, so that nothing jumps when it is drawn. */
+.picture > :first-child {
+  display: grid;
+  place-items: center;
+  width: min(100%, 17rem);
+  aspect-ratio: 9 / 16;
+  border: var(--site-line);
+  color: var(--site-ink-3);
+}
+
+.picture[data-format='post'] > :first-child {
+  width: min(100%, 20rem);
+  aspect-ratio: 4 / 5;
+}
+
+.picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.picture > :nth-child(2) {
+  display: grid;
+  justify-items: start;
+  gap: var(--site-gap-4);
+  width: min(100%, 28rem);
+}
+
+.picture fieldset {
+  width: 100%;
+}
+
+/* ---------- The end ---------- */
+
+.count {
+  margin-top: var(--site-gap-5);
+  color: var(--site-seal-deep);
+  font-weight: 600;
+}
+
+.closing {
+  max-width: var(--site-width-text);
+  margin-top: var(--site-gap-7);
+  color: var(--site-ink);
+  font: 500 var(--site-text-h3) / 1.34 var(--site-serif);
+}
+
+.asking {
+  display: grid;
+  justify-items: start;
+  gap: var(--site-gap-4);
+  max-width: var(--site-width-text);
+}
+
+.next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--site-gap-3);
+  margin-block: var(--site-gap-7) var(--site-gap-6);
+}
+
+/* The button once more, where the report ends. */
+.again {
+  margin-top: var(--site-gap-6);
+}
+
+/* ---------- Where this comes from ---------- */
+
+.sources {
+  display: grid;
+  gap: var(--site-gap-3);
+}
+
+.sources h4 {
+  margin: var(--site-gap-2) 0 0;
+  color: var(--site-ink);
+  font-size: var(--site-text-body);
+  font-weight: 600;
+}
+
+.sources ul {
+  display: grid;
+  gap: var(--site-gap-2);
+  margin: 0;
+  padding-left: 1.2em;
+  list-style: disc;
+}
+
+/* ---------- The example on the form page ---------- */
+
+.example {
+  display: grid;
+  gap: var(--site-gap-6);
+}
+
+.example .band {
+  height: 180px;
+  margin: 0 0 var(--site-gap-4);
+  border: var(--site-line);
+}
+
+.example .h3 {
+  margin: var(--site-gap-1) 0 0;
+  font-size: var(--site-text-h2);
+  line-height: 1.12;
+}
+
+.example .turn {
+  margin-top: var(--site-gap-5);
+}
+
+/* ---------- The windows ---------- */
+
+.handOver {
+  display: grid;
+  gap: var(--site-gap-3);
+}
+
+.handOver > [role='status']:empty {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .turns,
+  .gives {
+    grid-template-columns: 1fr 1fr;
+    align-items: stretch;
+    gap: var(--site-gap-6);
+  }
+
+  .gives {
+    gap: var(--site-gap-5);
+  }
+
+  .picture {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--site-gap-7);
+  }
+
+  .picture > :first-child {
+    width: 17rem;
+  }
+
+  .picture[data-format='post'] > :first-child {
+    width: 20rem;
+  }
+
+  .turn {
+    max-width: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .rows {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--site-gap-7);
+    max-width: none;
+  }
+
+  .rows > :first-child {
+    padding-top: var(--site-gap-5);
+    border-top: var(--site-line-thin);
+  }
+
+  .after {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: var(--site-gap-7);
+  }
+
+  .dates {
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  }
+}

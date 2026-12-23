@@ -1,0 +1,296 @@
+'use client'
+
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
+import { useSession } from 'next-auth/react'
+import { Button } from '@/components/site/Button'
+import type { SiteLocale } from '@/components/site/links'
+import { Loading } from '@/components/site/Loading'
+import { SitePage } from '@/components/site/SitePage'
+import type { CoupleKind, CoupleReportRequest } from '@/lib/compatibility/coupleReport/types'
+import { trackFunnel } from '@/lib/metrics/trackFunnel'
+import { getUserTimezone } from '@/lib/saju/timezone'
+import { fetchDates, fetchInvite, fetchReport, type Trouble } from './api'
+import { today } from './BirthdayField'
+import { CoupleForm, goToFirst, type Invited } from './CoupleForm'
+import { CoupleReportView } from './CoupleReportView'
+import {
+  EMPTY_DRAFT,
+  fromKnown,
+  NOBODY,
+  readDraft,
+  type CoupleDraft,
+  type DraftErrors,
+} from './draft'
+import css from './form.module.css'
+import { InviteWindow } from './InviteWindow'
+import { loadMyBirth } from './saved'
+import {
+  keepForm,
+  keepInvite,
+  keepShown,
+  readForm,
+  readInvite,
+  readShown,
+  type MadeLink,
+  type Shown,
+} from './storage'
+import { COUPLE_WORDS } from './words'
+
+const HOME = '/compatibility/free'
+/** The report has its own step in the browser's history, so "back" leads to the filled form. */
+const REPORT_HASH = '#report'
+
+/** The free couple report, from two birthdays to the finished page. */
+export function CouplePage({
+  locale,
+  example,
+  children,
+}: {
+  locale: SiteLocale
+  /** Beside the form, under it on a phone: a piece of a finished report. */
+  example: ReactNode
+  /** Below: the questions. Both are written on the server. */
+  children: ReactNode
+}) {
+  const w = COUPLE_WORDS[locale]
+  const { status } = useSession()
+
+  const [draft, setDraft] = useState<CoupleDraft>(EMPTY_DRAFT)
+  const [errors, setErrors] = useState<DraftErrors>({})
+  const [busy, setBusy] = useState(false)
+  const [trouble, setTrouble] = useState<Trouble | null>(null)
+  /** The sentence of the server when somebody is under 18 and this kind of report is not for them. */
+  const [refused, setRefused] = useState<string | null>(null)
+
+  const [invited, setInvited] = useState<Invited | null>(null)
+  const [opening, setOpening] = useState<'open' | 'gone' | null>(null)
+  const [inviting, setInviting] = useState(false)
+  const [inviteLink, setInviteLink] = useState<MadeLink | null>(null)
+
+  const [shown, setShown] = useState<Shown | null>(null)
+  const [atReport, setAtReport] = useState(false)
+  const [datesFailed, setDatesFailed] = useState(false)
+  const headline = useRef<HTMLHeadingElement>(null)
+
+  /* ------------------------------------------------------------- memory -- */
+
+  const restored = useRef(false)
+  useEffect(() => {
+    if (restored.current) return
+    restored.current = true
+    const form = readForm()
+    if (form) setDraft(form)
+    setInviteLink(readInvite())
+
+    const token = new URLSearchParams(window.location.search).get('invite')
+    if (token) {
+      trackFunnel('compat_free.invite_landed')
+      setOpening('open')
+      void fetchInvite(token).then(({ data }) => {
+        if (data?.invite) {
+          trackFunnel('compat_free.invite_prefilled')
+          setInvited({ token, ...data.invite })
+        }
+        setOpening(data?.invite ? null : 'gone')
+      })
+    }
+
+    const before = readShown()
+    if (before) setShown(before)
+    if (window.location.hash === REPORT_HASH) {
+      if (before) setAtReport(true)
+      else window.history.replaceState(null, '', window.location.pathname + window.location.search)
+    }
+  }, [])
+
+  useEffect(() => {
+    const onStep = () => setAtReport(window.location.hash === REPORT_HASH)
+    window.addEventListener('popstate', onStep)
+    return () => window.removeEventListener('popstate', onStep)
+  }, [])
+
+  useEffect(() => {
+    if (restored.current && draft !== EMPTY_DRAFT) keepForm(draft)
+  }, [draft])
+
+  useEffect(() => {
+    if (shown) keepShown(shown)
+  }, [shown])
+
+  // Nobody types their own birthday twice. Never over something that stands in the form already.
+  useEffect(() => {
+    if (status === 'loading') return
+    void loadMyBirth(status === 'authenticated').then((birth) => {
+      if (!birth) return
+      setDraft((now) =>
+        now.me.birthday || now.me.name
+          ? now
+          : { ...now, me: fromKnown(birth, locale, getUserTimezone()) }
+      )
+    })
+  }, [status, locale])
+
+  /* ------------------------------------------------------------- report -- */
+
+  const loadDates = useCallback(async (request: CoupleReportRequest) => {
+    setDatesFailed(false)
+    const { data } = await fetchDates(request)
+    if (!data) return setDatesFailed(true)
+    setShown((now) =>
+      now?.request === request ? { ...now, dates: data.dates, sealed: data.sealed } : now
+    )
+  }, [])
+
+  // After a reload in the middle of it, the dates are asked for once more.
+  const waiting = atReport && shown && !shown.dates ? shown.request : null
+  const asked = useRef<CoupleReportRequest | null>(null)
+  useEffect(() => {
+    if (!waiting || asked.current === waiting) return
+    asked.current = waiting
+    void loadDates(waiting)
+  }, [waiting, loadDates])
+
+  const submit = async (kind: CoupleKind | null = draft.kind) => {
+    const from = invited && { ...invited, kind: kind ?? invited.kind }
+    const read = readDraft(
+      { ...draft, kind },
+      { locale, today: today(), timeZone: getUserTimezone(), invite: from }
+    )
+    setTrouble(null)
+    setRefused(null)
+    if ('errors' in read) {
+      flushSync(() => setErrors(read.errors))
+      goToFirst(read.errors)
+      return
+    }
+    setBusy(true)
+    const { data, trouble: failed } = await fetchReport(read.request)
+    setBusy(false)
+    if (!data) return setTrouble(failed)
+    if (!data.report) return setRefused(data.refused.text[locale])
+
+    trackFunnel('compat_free.report_viewed')
+    if (invited) trackFunnel('compat_free.invite_converted')
+    window.history.pushState(null, '', REPORT_HASH)
+    flushSync(() => {
+      setShown({
+        report: data.report,
+        request: read.request,
+        dates: null,
+        sealed: null,
+        ticked: [],
+        links: [],
+      })
+      setAtReport(true)
+    })
+    window.scrollTo(0, 0)
+    headline.current?.focus({ preventScroll: true })
+  }
+
+  const readAsFriends = () => {
+    setDraft((now) => ({ ...now, kind: 'friends' }))
+    void submit('friends')
+  }
+
+  /** Back to the form for somebody new. The visitor's own birthday stays. */
+  const startOver = () => {
+    window.history.pushState(null, '', HOME)
+    setInvited(null)
+    setDraft((now) => ({ ...now, them: NOBODY }))
+    setAtReport(false)
+    window.scrollTo(0, 0)
+  }
+
+  if (atReport && shown) {
+    return (
+      <SitePage locale={locale} action={null}>
+        <CoupleReportView
+          locale={locale}
+          shown={shown}
+          onShown={setShown}
+          datesFailed={datesFailed}
+          onRetryDates={() => void loadDates(shown.request)}
+          onStartOver={startOver}
+          onChangeBirthdays={() => window.history.back()}
+          headline={headline}
+        />
+      </SitePage>
+    )
+  }
+
+  const change = (part: Partial<CoupleDraft>) => setDraft((now) => ({ ...now, ...part }))
+  const problem = refused ? (
+    <div className={css.problem} role="alert">
+      <p>{refused}</p>
+      <Button kind="second" compact onClick={readAsFriends}>
+        {w.asFriends}
+      </Button>
+    </div>
+  ) : trouble ? (
+    <p className={css.problem} role="alert">
+      {trouble === 'offline'
+        ? w.failed.offline
+        : trouble === 'busy'
+          ? w.failed.busy
+          : w.failed.text}
+    </p>
+  ) : null
+
+  return (
+    <SitePage
+      locale={locale}
+      title={invited ? w.invitedTitle(invited.name) : w.title}
+      lead={invited ? w.invitedLead : w.lead}
+      action={null}
+    >
+      <div className={css.columns}>
+        <div className={css.start}>
+          {opening === 'open' ? (
+            <Loading locale={locale} label={w.invitedOpening} />
+          ) : (
+            <>
+              {opening === 'gone' && (
+                <p role="status" className={css.problem}>
+                  {w.inviteGone}
+                </p>
+              )}
+              <CoupleForm
+                locale={locale}
+                draft={draft}
+                onChange={(part, field) => {
+                  change(part)
+                  setErrors((now) => (now[field] ? { ...now, [field]: undefined } : now))
+                }}
+                invited={invited}
+                errors={errors}
+                busy={busy}
+                problem={problem}
+                onSubmit={() => void submit()}
+                onPickSaved={(person) =>
+                  change({ them: fromKnown(person, locale, getUserTimezone()) })
+                }
+                onLetThemAdd={draft.kind === 'crush' ? null : () => setInviting(true)}
+              />
+            </>
+          )}
+        </div>
+        {example}
+      </div>
+      {children}
+      {inviting && (
+        <InviteWindow
+          locale={locale}
+          draft={draft}
+          onChange={change}
+          link={inviteLink}
+          onLink={(link) => {
+            setInviteLink(link)
+            keepInvite(link)
+          }}
+          onClose={() => setInviting(false)}
+        />
+      )}
+    </SitePage>
+  )
+}

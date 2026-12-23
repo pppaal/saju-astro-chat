@@ -1,0 +1,325 @@
+'use client'
+
+import type { ReactNode } from 'react'
+import { Accordion } from '@/components/site/Accordion'
+import { Button } from '@/components/site/Button'
+import type { SiteLocale } from '@/components/site/links'
+import { Loading } from '@/components/site/Loading'
+import { Section } from '@/components/site/Section'
+import { useToast } from '@/components/site/Toast'
+import type {
+  Bi,
+  CoupleReport,
+  DateGroup,
+  IsoDate,
+  Line,
+  SharedDates,
+  Who,
+} from '@/lib/compatibility/coupleReport/types'
+import { Tick } from './Choices'
+import { copy } from './outbox'
+import css from './report.module.css'
+import { atStart, inColoursOf, quoted, Reason } from './ReportTop'
+import { COUPLE_WORDS } from './words'
+
+/** Ticking what is true. Left out where the reader can't know. */
+export interface Ticks {
+  ids: readonly string[]
+  toggle: (id: string) => void
+}
+
+/** The lines somebody can tick, top to bottom. A crush has none: nobody can know the other half. */
+export function tickable(report: CoupleReport): Line[] {
+  if (report.form === 'crush') return []
+  return [...report.week, ...(report.argument ? [report.argument.starts] : [])]
+}
+
+interface PartProps {
+  report: CoupleReport
+  locale: SiteLocale
+}
+
+function TickLine({
+  line,
+  title,
+  ticks,
+  locale,
+  reason = true,
+}: {
+  line: Line
+  title?: Bi
+  ticks: Ticks | null
+  locale: SiteLocale
+  reason?: boolean
+}) {
+  const words = (
+    <>
+      {title && <b>{title[locale]}</b>}
+      <span className={css.sentence}>{line.text[locale]}</span>
+    </>
+  )
+  return (
+    <div className={ticks ? css.tickLine : undefined}>
+      {ticks ? (
+        <Tick checked={ticks.ids.includes(line.id)} onChange={() => ticks.toggle(line.id)}>
+          {words}
+        </Tick>
+      ) : (
+        <p>{words}</p>
+      )}
+      {reason && <Reason why={line.why} locale={locale} />}
+    </div>
+  )
+}
+
+/** Up to two more rare facts, right after the first screen. */
+export function AlsoRare({ report, locale }: PartProps) {
+  if (report.alsoRare.length === 0) return null
+  return (
+    <Section title={COUPLE_WORDS[locale].alsoRare}>
+      <div className={css.rows}>
+        {report.alsoRare.map((line) => (
+          <TickLine key={line.id} line={line} ticks={null} locale={locale} />
+        ))}
+      </div>
+    </Section>
+  )
+}
+
+export function Week({ report, locale, ticks }: PartProps & { ticks: Ticks | null }) {
+  const w = COUPLE_WORDS[locale]
+  return (
+    <Section title={w.week} lead={ticks ? w.tap : undefined}>
+      <div className={css.rows}>
+        {report.week.map((row) => (
+          <TickLine key={row.id} line={row} title={row.title} ticks={ticks} locale={locale} />
+        ))}
+      </div>
+    </Section>
+  )
+}
+
+export function Arguing({
+  report,
+  locale,
+  ticks,
+  send,
+}: PartProps & {
+  ticks: Ticks | null
+  /** The small send button, where people laugh. */
+  send?: ReactNode
+}) {
+  const w = COUPLE_WORDS[locale]
+  const { argument, misread, people } = report
+  if (misread) {
+    return (
+      <Section title={misread.title[locale]}>
+        <TickLine line={misread.line} ticks={null} locale={locale} />
+      </Section>
+    )
+  }
+  if (!argument) return null
+  const name = (who: Who) => atStart(people[who].label[locale])
+  return (
+    <Section title={argument.title[locale]}>
+      <TickLine line={argument.starts} ticks={ticks} locale={locale} reason={false} />
+
+      <div className={css.turns}>
+        {argument.turns.map(({ speaker, says, hears }) => (
+          <div key={speaker} className={css.turn} style={inColoursOf(people[speaker])}>
+            <p>{w.says(name(speaker))}</p>
+            <p className={css.said}>{says[locale]}</p>
+            <p>{w.hears(name(speaker === 0 ? 1 : 0))}</p>
+            <p className={css.heard}>{hears[locale]}</p>
+          </div>
+        ))}
+      </div>
+      {send}
+
+      <div className={css.after}>
+        <div>
+          <h3 className={css.h3}>{w.endsIt}</h3>
+          <dl className={css.ends}>
+            {argument.ends.map(({ listener, say }) => (
+              <div key={listener}>
+                <dt>{w.to(people[listener].label[locale])}</dt>
+                <dd className={css.sentence}>{quoted(say[locale])}</dd>
+              </div>
+            ))}
+          </dl>
+          <Reason why={argument.starts.why} locale={locale} />
+        </div>
+        <div>
+          <h3 className={css.h3}>{w.whenToTalk}</h3>
+          <p className={css.sentence}>{argument.bestTime.text[locale]}</p>
+          <Reason why={argument.bestTime.why} locale={locale} />
+        </div>
+        {argument.tells && (
+          <div>
+            <h3 className={css.h3}>{argument.tells.title[locale]}</h3>
+            {argument.tells.lines.map((line) => (
+              <p key={line.en} className={css.sentence}>
+                {line[locale]}
+              </p>
+            ))}
+            <Reason why={argument.tells.why} locale={locale} />
+          </div>
+        )}
+      </div>
+    </Section>
+  )
+}
+
+export function Gives({ report, locale }: PartProps) {
+  if (!report.gives) return null
+  return (
+    <Section title={COUPLE_WORDS[locale].gives}>
+      <div className={css.gives}>
+        {report.gives.map((line, who) => (
+          <div key={line.id} style={inColoursOf(report.people[who as Who])}>
+            <p className={css.sentence}>{line.text[locale]}</p>
+            <Reason why={line.why} locale={locale} />
+          </div>
+        ))}
+      </div>
+    </Section>
+  )
+}
+
+/** The one text this reader can send. The other one stays a secret, and the page says so. */
+export function Note({ report, locale, reader }: PartProps & { reader: Who | null }) {
+  const w = COUPLE_WORDS[locale]
+  const toast = useToast()
+  const note = report.notes.items.find(({ from }) => from === reader)
+  if (!note) return null
+  const text = note.text[locale]
+  return (
+    <Section title={w.note}>
+      <div className={css.note}>
+        <p>{w.noteTo(report.people[note.to].label[locale])}</p>
+        <p className={css.outgoing}>{text}</p>
+        <Button
+          kind="second"
+          compact
+          onClick={async () => {
+            const done = await copy(text)
+            if (done === 'copied') toast.success(w.copied)
+            else toast.error(w.copyFailed)
+          }}
+        >
+          {w.copy}
+        </Button>
+      </div>
+      {note.tease && <p>{note.tease[locale]}</p>}
+      <Reason why={report.notes.why} locale={locale} />
+    </Section>
+  )
+}
+
+/** The dates that are not over yet. A group without any is left out. */
+function ahead(group: DateGroup | null, today: IsoDate): DateGroup | null {
+  const items = group?.items.filter(({ to }) => to >= today) ?? []
+  return group && items.length > 0 ? { ...group, items } : null
+}
+
+export function Dates({
+  dates,
+  locale,
+  today,
+  failed,
+  onRetry,
+}: {
+  dates: SharedDates | null
+  locale: SiteLocale
+  today: IsoDate
+  /** The dates are not here yet, or did not come. Leave both out where they will never come. */
+  failed?: boolean
+  onRetry?: () => void
+}) {
+  const w = COUPLE_WORDS[locale]
+  if (!dates) {
+    if (!onRetry) return null
+    return (
+      <Section title={w.dates}>
+        {failed ? (
+          <div className={css.retry}>
+            <p>{w.datesFailed}</p>
+            <Button kind="second" compact onClick={onRetry}>
+              {w.failed.again}
+            </Button>
+          </div>
+        ) : (
+          <Loading locale={locale} label={w.datesLoading} />
+        )}
+      </Section>
+    )
+  }
+  const good = ahead(dates.good, today)
+  const groups = [good, ahead(dates.easy, today), ahead(dates.months, today)].filter(
+    (group) => group !== null
+  )
+  if (groups.length === 0 && !dates.none) return null
+  return (
+    <Section title={w.dates} lead={good ? undefined : dates.none?.[locale]}>
+      <div className={css.dates}>
+        {groups.map((group) => (
+          <div key={group.title.en}>
+            <h3 className={css.h3}>{group.title[locale]}</h3>
+            <dl>
+              {group.items.map(({ from, label, text }) => (
+                <div key={from}>
+                  <dt>{label[locale]}</dt>
+                  <dd>{text[locale]}</dd>
+                </div>
+              ))}
+            </dl>
+            <Reason why={group.why} locale={locale} />
+          </div>
+        ))}
+      </div>
+      {dates.together && dates.together.date >= today && (
+        <p className={css.sentence}>{dates.together.text[locale]}</p>
+      )}
+    </Section>
+  )
+}
+
+/** "Where this comes from", folded: how it was read, what is missing, which rules are ours. */
+export function Sources({ report, locale }: PartProps) {
+  const w = COUPLE_WORDS[locale]
+  const { method, leftOut, ourRules, dayNote, promise } = report.basis
+  return (
+    <Accordion
+      items={[
+        {
+          title: w.basis,
+          body: (
+            <div className={css.sources}>
+              <p>{method[locale]}</p>
+              {(leftOut.length > 0 || dayNote) && (
+                <>
+                  <h4>{w.leftOut}</h4>
+                  {leftOut.map(({ person, missing, text }) => (
+                    <p key={`${person} ${missing}`}>{text[locale]}</p>
+                  ))}
+                  {dayNote && <p>{dayNote[locale]}</p>}
+                </>
+              )}
+              {ourRules.length > 0 && (
+                <>
+                  <h4>{w.ourRules}</h4>
+                  <ul>
+                    {ourRules.map((rule) => (
+                      <li key={rule.en}>{rule[locale]}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              <p>{promise[locale]}</p>
+            </div>
+          ),
+        },
+      ]}
+    />
+  )
+}
