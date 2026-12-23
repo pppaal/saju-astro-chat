@@ -44,8 +44,8 @@ export const rabbit: AnimalYearWords = {
     },
   },
   days: {
-    en: 'The Dog is the Rabbit’s fixed partner, and all three are Dog days. The last one, November 27, is the Saturday after Thanksgiving, when people are home anyway. On Wednesday, September 15, a Rooster day in the Rooster’s month, plan half of what you’d usually plan.',
-    ko: '개는 토끼의 하나뿐인 짝이고, 세 날 모두 개의 날이에요. 마지막인 11월 27일은 추수감사절 다음 토요일이라 사람들이 어차피 집에 있는 때예요. 닭의 달에 든 닭의 날인 9월 15일 수요일에는 평소의 절반만 계획하세요.',
+    en: 'The Dog is the Rabbit’s fixed partner, and all three are Dog days. The last one, November 27, is the Saturday after Thanksgiving, when people are home anyway. On Monday, September 27, a Rooster day in the Rooster’s month, plan half of what you’d usually plan.',
+    ko: '개는 토끼의 하나뿐인 짝이고, 세 날 모두 개의 날이에요. 마지막인 11월 27일은 추수감사절 다음 토요일이라 사람들이 어차피 집에 있는 때예요. 닭의 달에 든 닭의 날인 9월 27일 월요일에는 평소의 절반만 계획하세요.',
   },
   border: {
     en: 'You’re in the gap between two calendars. Saju began the Rabbit year on February 4, the lunar calendar on February 16. So a saju reading says Rabbit, and the lunar list says Tiger, in China, the US and Korea alike.',

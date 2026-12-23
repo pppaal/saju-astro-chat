@@ -163,7 +163,8 @@ export interface AnimalMonth {
  * A day picked by one open rule, printed on the page:
  * - to use: in each of the three best months the first Saturday or Sunday whose own animal goes with this one
  *   (grade 5), or the first such weekday when the month has no such weekend. Best months: grade 5 first, then grade 4.
- * - to go easy: in the month of the animal across, the first day of that same animal, never a holiday or its eve.
+ * - to go easy: in the month of the animal across, the first day of that same animal. Never a holiday, never one of the
+ *   three days of Seollal or of Chuseok, and not the day before either if another day is left.
  * - September 11 is never picked for either.
  * The grade must equal the one /fortune gives this animal on that date.
  */

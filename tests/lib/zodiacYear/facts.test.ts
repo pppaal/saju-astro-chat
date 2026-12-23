@@ -43,7 +43,7 @@ const FOR_2027: Record<YearAnimal, string> = {
   tiger:
     'geuk-out 333253125243 | 2027-06-12 2027-10-10 2028-01-02 | 2027-08-09 | 2028 | 1986-02-08 ox ox tiger',
   rabbit:
-    'samhap 332325215523 | 2027-07-18 2027-10-10 2027-11-27 | 2027-09-15 | 2025 | 1999-02-10 tiger tiger rabbit',
+    'samhap 332325215523 | 2027-07-18 2027-10-10 2027-11-27 | 2027-09-27 | 2025 | 1999-02-10 tiger tiger rabbit',
   dragon:
     'bihwa 223443551352 | 2027-08-21 2027-09-18 2027-12-11 | 2027-10-10 | 2034 | 1988-02-17 dragon rabbit dragon',
   snake:
@@ -177,6 +177,34 @@ describe('what 2027 is for each animal', () => {
       expect(daysToUse.map(({ grade }) => grade)).toEqual([5, 5, 5])
       expect(dayToGoEasy).toMatchObject({ grade: 1, holiday: null })
     })
+  })
+
+  it('nobody is told to go easy on a holiday, in the US or in Korea', () => {
+    // Chuseok 2027 is Wednesday, September 15, and that is the first Rooster day of the Rabbit’s month to go easy.
+    const inKorea = ['2027-02-07', '2027-09-15', '2028-01-27'].flatMap((feast) =>
+      [-1, 0, 1].map((shift) => addDays(feast, shift))
+    )
+    const inTheUs =
+      '2027-02-06 2027-02-14 2027-02-15 2027-03-28 2027-05-09 2027-05-31 2027-06-19 2027-06-20 2027-07-04 2027-09-06 ' +
+      '2027-10-11 2027-10-31 2027-11-11 2027-11-25 2027-12-24 2027-12-25 2027-12-31 2028-01-01 2028-01-17 2028-01-26'
+    const holidays = [...inKorea, ...inTheUs.split(' ')]
+    expect(all.filter(({ dayToGoEasy }) => holidays.includes(dayToGoEasy.day))).toEqual([])
+  })
+
+  it('that stays so in the years after', () => {
+    for (let year = 2028; year <= 2048; year++) {
+      const feasts = [
+        ...[year, year + 1].map((one) => Lunar.fromYmd(one, 1, 1)),
+        Lunar.fromYmd(year, 8, 15),
+      ].map((day) => {
+        const solar = day.getSolar()
+        return iso(solar.getYear(), solar.getMonth(), solar.getDay())
+      })
+      for (const animal of YEAR_ANIMALS)
+        expect(feasts, `${animal} ${year}`).not.toContain(
+          animalYearFacts(animal, year).dayToGoEasy.day
+        )
+    }
   })
 
   it('names the holidays that fall on a picked day', () => {

@@ -16,6 +16,7 @@ import { monthPillarOfTerm, yearPillarOfSajuYear } from '@/lib/saju/datePillars'
 import { computeDayPillarIndices } from '@/lib/saju/dayPillar'
 import { CONTROLS, GENERATES } from '@/lib/saju/elementBridge'
 import { isHyeong } from '@/lib/saju/hyeong'
+import { lunarDateToSolarString } from '@/lib/saju/lunarDate'
 import {
   ALL_BRANCHES,
   BREAK_PAIRS,
@@ -308,6 +309,16 @@ function holidayOn(day: Day): Localized | null {
 const isSeptember11 = (day: Day) => day.endsWith('-09-11')
 const isWeekend = (day: Day) => weekdayOf(day) % 6 === 0
 
+/** Seollal and Chuseok, Korea's two big family feasts. Each is three days: the day before and the day after count too. */
+function isKoreanFeast(day: Day): boolean {
+  const year = Number(day.slice(0, 4))
+  return [newYearKorea(year), lunarDateToSolarString(`${year}-08-15`)].some(
+    (feast) => day >= addDays(feast, -1) && day <= addDays(feast, 1)
+  )
+}
+
+const isHoliday = (day: Day) => holidayNameEn(day) !== null || isKoreanFeast(day)
+
 /** The rule of PickedDay in types.ts. The page prints it too. */
 function pickDays(own: string, months: AnimalMonth[]) {
   const dayRelation = (day: Day) => meets(branchOfDay(day), own)
@@ -339,13 +350,11 @@ function pickDays(own: string, months: AnimalMonth[]) {
     return picked(good.find(isWeekend) ?? good[0], index)
   })
   const hard = months.findIndex(({ relation }) => relation === 'chung')
-  const easy = fullDays(months[hard]).find(
-    (day) =>
-      dayRelation(day).relation === 'chung' &&
-      !isSeptember11(day) &&
-      !holidayNameEn(day) &&
-      !holidayNameEn(addDays(day, 1))
+  const facing = fullDays(months[hard]).filter(
+    (day) => dayRelation(day).relation === 'chung' && !isHoliday(day) && !isSeptember11(day)
   )
+  // Not the day before a holiday either. Once in a long while every one of them is.
+  const easy = facing.find((day) => !isHoliday(addDays(day, 1))) ?? facing[0]
   if (!easy) throw new Error('no day to go easy')
   return {
     daysToUse: daysToUse as [PickedDay, PickedDay, PickedDay],

@@ -79,7 +79,7 @@ export const HUB: Record<Locale, HubShared> = {
       title: 'How we work it out',
       months:
         'In saju, any two of the twelve animals stand in a fixed relation: fixed partners, a trio, straight across the circle, or one of a few in between. Every month has an animal of its own, so that relation gives each month its word, from “Goes with you” to “Go easy”. Our daily pages use the same table.',
-      days: 'Every day has an animal too. The three days to use are the first weekend days in your three best months whose animal goes with yours. The day to go easy is the first one, in the month that faces you, that belongs to that month’s own animal. We never put it on a holiday.',
+      days: 'Every day has an animal too. The three days to use are the first weekend days in your three best months whose animal goes with yours. The day to go easy is the first one, in the month that faces you, that belongs to that month’s own animal. We skip the big holidays for it, Korea’s Seollal and Chuseok too.',
       limits:
         'All of this looks at the year you were born and nothing else. About one person in twelve shares your animal. Your own chart also uses the month, the day and the hour, and it can say something else.',
     },
@@ -140,7 +140,7 @@ export const HUB: Record<Locale, HubShared> = {
       title: '어떻게 계산하나요?',
       months:
         '사주에서는 열두 동물 가운데 어느 둘이나 정해진 관계가 있어요. 하나뿐인 짝, 삼합, 맞은편, 그리고 그 사이의 몇 가지예요. 달마다 동물이 하나씩 있으니, 그 관계가 “잘 맞아요”에서 “천천히”까지 달의 말을 정해요. 오늘의 운세도 같은 표를 써요.',
-      days: '날에도 저마다 동물이 있어요. 쓸 날 셋은 가장 좋은 세 달에서 나와 잘 맞는 동물의 첫 주말이에요. 천천히 갈 날은 나와 마주 서는 달에서 그 달과 같은 동물의 첫날이에요. 명절이나 공휴일에는 두지 않아요.',
+      days: '날에도 저마다 동물이 있어요. 쓸 날 셋은 가장 좋은 세 달에서 나와 잘 맞는 동물의 첫 주말이에요. 천천히 갈 날은 나와 마주 서는 달에서 그 달과 같은 동물의 첫날이에요. 큰 공휴일은 건너뛰고, 한국의 설날과 추석도 피해요.',
       limits:
         '이 모든 것은 태어난 해만 본 것이에요. 열두 사람 가운데 한 사람은 나와 같은 띠예요. 내 사주는 달과 날과 시까지 함께 보고, 다른 이야기를 할 수도 있어요.',
     },
