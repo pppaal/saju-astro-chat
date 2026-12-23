@@ -24,7 +24,6 @@ export function TwelveTable({
       {YEAR_ANIMALS.map((animal) => {
         const [column, row] = TABLE_PLACES[animal]
         const people = peopleOf(seats, animal)
-        const sign = [animal === me && w.you, people > 1 && `×${people}`].filter(Boolean).join(' ')
         return (
           <div
             key={animal}
@@ -33,7 +32,8 @@ export function TwelveTable({
             data-turned={looksRight(animal) || undefined}
           >
             <InkArt name={animal} height={64} first />
-            {sign && <span>{sign}</span>}
+            {animal === me && <span>{w.you}</span>}
+            {people > 1 && <span data-people="">{`×${people}`}</span>}
           </div>
         )
       })}

@@ -22,7 +22,7 @@ import type { YearAnimal } from '@/lib/zodiacYear/types'
 import { MoreSeats } from './MoreSeats'
 import { NotYou } from './NotYou'
 import { keepSeat, ownSeat, useOwnSeat } from './ownSeat'
-import { SendTable } from './SendTable'
+import { SendButton, SendMore, useSending } from './SendTable'
 import styles from './table.module.css'
 import { TwelveTable } from './TwelveTable'
 import { TABLE } from './words'
@@ -56,6 +56,7 @@ export function TableScreen({
   const seats = seatsOfPath(own?.path ?? pathname) ?? opened
   const [step, setStep] = useState<Step>('answer')
   const [answers, setAnswers] = useState(0)
+  const sending = useSending(seats, own, locale)
 
   useLayoutEffect(() => {
     if (window.location.hash === '#me' && opened.length === 1) {
@@ -67,12 +68,17 @@ export function TableScreen({
     }
   }, [opened])
 
-  // The question has become an answer. The field is gone, so the headline is the next thing to hear.
+  // The question has become an answer. The field is gone, so the headline is the next thing to hear and to see. It's no
+  // button, so it gets no frame around it.
   useEffect(() => {
     if (answers === 0) return
     const headline = document.querySelector<HTMLElement>('#main-content h1')
     headline?.setAttribute('tabindex', '-1')
-    headline?.focus()
+    headline?.style.setProperty('outline', 'none', 'important')
+    headline?.focus({ preventScroll: true })
+    // A frame later: after the last digit the browser still scrolls to where the field was.
+    const frame = requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+    return () => cancelAnimationFrame(frame)
   }, [answers])
 
   // Have the preview picture drawn before anybody sends the link: a chat doesn't wait long.
@@ -131,12 +137,15 @@ export function TableScreen({
             onSeats={(next) => keepSeat(next, own)}
           />
         ) : (
-          <NotYou
-            own={own}
-            locale={locale}
-            onAnimal={(animal) => sitDown(animal, true)}
-            onAgain={() => setStep('again')}
-          />
+          <>
+            <NotYou
+              own={own}
+              locale={locale}
+              onAnimal={(animal) => sitDown(animal, true)}
+              onAgain={() => setStep('again')}
+            />
+            <SendButton sending={sending} locale={locale} />
+          </>
         )
       }
     >
@@ -146,26 +155,29 @@ export function TableScreen({
           <TextLink href={HUB_PATH}>{w.about}</TextLink>
         </p>
       ) : (
-        <SendTable seats={seats} own={own} locale={locale}>
-          {adds ? (
-            <Button kind="second" compact onClick={answer}>
-              {w.done}
-            </Button>
-          ) : (
-            !isFull(seats) && (
-              <Button kind="second" compact onClick={() => setStep('add')}>
-                {w.addSomeone}
+        <>
+          {adds && <SendButton sending={sending} locale={locale} />}
+          <SendMore sending={sending} locale={locale}>
+            {adds ? (
+              <Button kind="second" compact onClick={answer}>
+                {w.done}
               </Button>
-            )
-          )}
-        </SendTable>
+            ) : (
+              !isFull(seats) && (
+                <Button kind="second" compact onClick={() => setStep('add')}>
+                  {w.addSomeone}
+                </Button>
+              )
+            )}
+          </SendMore>
+        </>
       )}
       {!asks && !adds && (
         <>
           <p className={styles.after}>
             <TextLink href={animalPath(own.me)}>{w.monthByMonth(own.me, year)}</TextLink>
           </p>
-          {after}
+          <div className={styles.next}>{after}</div>
         </>
       )}
     </SitePage>

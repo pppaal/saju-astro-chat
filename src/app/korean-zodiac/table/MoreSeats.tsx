@@ -24,6 +24,7 @@ export function MoreSeats({
 }) {
   const w = TABLE[locale]
   const [last, setLast] = useState<{ born: number; animal: YearAnimal } | null>(null)
+  const [field, setField] = useState(0)
 
   function seat(born: number) {
     const animal = animalOfYear(born)
@@ -33,6 +34,7 @@ export function MoreSeats({
 
   function takeBack(animal: YearAnimal) {
     setLast(null)
+    setField((n) => n + 1) // A fresh field takes the focus, because the pressed button is gone.
     onSeats(leaveSeat(seats, animal))
   }
 
@@ -42,6 +44,7 @@ export function MoreSeats({
         <p>{w.full}</p>
       ) : (
         <YearField
+          key={field}
           label={w.add.label}
           hint={w.add.hint}
           lastYear={lastYear}
@@ -50,7 +53,7 @@ export function MoreSeats({
           onYear={seat}
         />
       )}
-      <div className={styles.row}>
+      <div className={styles.satDown}>
         <p role="status">{last && w.satDown(last.born, last.animal)}</p>
         {last && (
           <Button kind="quiet" compact onClick={() => takeBack(last.animal)}>

@@ -1,5 +1,5 @@
 // The whole way of the table of twelve, from the first tap to the friend's own answer. All birth years are made up.
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FunnelEvent } from '@/lib/metrics/trackFunnel'
 
@@ -78,6 +78,22 @@ describe('the first person', () => {
     expect(window.location.pathname).toBe('/korean-zodiac/table/rabbit')
     expect(counted).toEqual(['zodiac.table_seen', 'zodiac.table_made'])
     expect(JSON.stringify({ ...window.sessionStorage }) + window.location.href).not.toMatch(/1987/)
+  })
+
+  it('sees the answer from its top, although the browser scrolls to where the field was', async () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    await open()
+    type('1987')
+    await act(() => new Promise((next) => requestAnimationFrame(next)))
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 0, behavior: 'instant' })
+    scrollTo.mockRestore()
+  })
+
+  it('finds the button before the picture, or a small phone hides it under the cookie notice', async () => {
+    await open()
+    type('1987')
+    const button = screen.getByRole('button', { name: 'Send it to family or friends' })
+    expect(button.compareDocumentPosition(table())).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })
 
   it('sends the table with one tap: the share window gets the sentence and the address', async () => {
@@ -238,6 +254,7 @@ describe('more people on one phone', () => {
     expect(window.location.pathname).toBe('/korean-zodiac/table/ox-tiger-rabbit')
     await press('Take back')
     expect(window.location.pathname).toBe('/korean-zodiac/table/ox-rabbit')
+    expect(field()).toHaveFocus()
 
     await press('Send it to family or friends')
     expect(share.mock.calls[0][0].text).toBe(
@@ -247,6 +264,14 @@ describe('more people on one phone', () => {
     expect(headline()).toHaveTextContent('You’re the Rabbit.')
     expect(counted.filter((event) => event === 'zodiac.table_made')).toHaveLength(1)
   })
+})
+
+it('two people of one animal share its seat, and mine has a sign', async () => {
+  await open('ox-rabbit')
+  expect(within(table()).queryByText('You')).toBeNull()
+  type('1987')
+  expect(within(table()).getByText('You')).toBeInTheDocument()
+  expect(within(table()).getByText('×2')).toBeInTheDocument()
 })
 
 it('no link leads to a further table, or a robot could follow millions of them', async () => {
