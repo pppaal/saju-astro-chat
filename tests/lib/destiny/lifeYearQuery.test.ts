@@ -635,3 +635,57 @@ describe('a chat that goes on: each question keeps the time the chat is about', 
     expect(timeTexts('now', [])).toEqual(['now'])
   })
 })
+
+describe('June, April and May can be people', () => {
+  const months = (q: string, names: string[] = []) =>
+    pickDetailMonths([q], { birthYear: 1990, today: '2026-12-26', names }).map(
+      (m) => `${m.year}-${m.month}`
+    )
+
+  it.each([
+    'Will April come back to me?',
+    'Is June the one?',
+    'Is April in love with me?',
+    'Will June ever love me?',
+    'Is June my soulmate?',
+    'Was April honest with me?',
+    'Will June call me?',
+    'I keep thinking about June and me.',
+    'Is June still mad at me?',
+    'Will June and I last?',
+  ])('a person: %s', (q) => {
+    expect(months(q)).toEqual([])
+  })
+
+  it.each([
+    ['Is June a good month to move?', '2027-6'],
+    ['Will June feel better?', '2027-6'],
+    ['Is June still good?', '2027-6'],
+    ['Will April bring love?', '2027-4'],
+    ['How will April go?', '2027-4'],
+    ['Will I meet someone in June?', '2027-6'],
+  ])('a month: %s', (q, month) => {
+    expect(months(q)).toEqual([month])
+  })
+
+  it.each([
+    'Is June the right person for me?',
+    'What about June?',
+    'How is June with money?',
+    'How do I talk to June?',
+    'What scares me is life after June.',
+  ])('one of the two is called June: %s', (q) => {
+    expect(months(q)).toEqual(['2027-6'])
+    expect(months(q, ['Sam', 'June Lee'])).toEqual([])
+  })
+
+  it.each([
+    ['Should June and I move in June?', '2027-6'],
+    ['How is June 2028 for us?', '2028-6'],
+    ['Is June 5 a good day?', '2027-6'],
+    ['Do we wait until next June?', '2027-6'],
+    ['Is April a good month for June?', '2027-4'],
+  ])('one of the two is called June, and a month is named: %s', (q, month) => {
+    expect(months(q, ['Sam', 'June Lee'])).toEqual([month])
+  })
+})

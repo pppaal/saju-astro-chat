@@ -496,6 +496,7 @@ export async function POST(req: NextRequest) {
       withAstro: process.env.NODE_ENV !== 'test',
       relation: counterpart?.relation,
       texts: timeTexts(rawUserQuestion, priorTurns),
+      names: persons.map((p) => p.name),
     }
     let turnTables = ''
     for (const [name, build] of [

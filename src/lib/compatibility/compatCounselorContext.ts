@@ -328,6 +328,8 @@ export interface CoupleTurnInput {
   relation?: string
   /** 이번 질문과 앞 대화(timeTexts). */
   texts: readonly TimeText[]
+  /** 두 사람의 이름 — 'June'이 짝의 이름이면 그 말은 6월이 아니다. */
+  names?: ReadonlyArray<string | null | undefined>
 }
 
 /** 두 표가 함께 쓰는 두 사람의 재료 — 사주 칸(꺼졌으면 null)과 하늘 칸(꺼졌으면 null). */
@@ -413,7 +415,11 @@ export async function buildCompatCoupleMonthDays(input: CoupleTurnInput): Promis
   if (!a || !b || (!input.sources.saju && !input.sources.astro)) return ''
   const today = ymdInTz(input.now, input.viewerTz)
   const from = a.date > b.date ? a.date : b.date
-  const months = pickDetailMonths(input.texts, { birthYear: Number(from.slice(0, 4)), today })
+  const months = pickDetailMonths(input.texts, {
+    birthYear: Number(from.slice(0, 4)),
+    today,
+    names: input.names,
+  })
   if (!months.length) return ''
   const two = await coupleTurnMaterials(input, a, b)
   const lang: Lang = input.lang === 'ko' ? 'ko' : 'en'

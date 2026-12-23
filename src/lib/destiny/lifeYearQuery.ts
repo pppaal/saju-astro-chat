@@ -328,6 +328,11 @@ const EN_MONTH_NEXT = new RegExp(
   `^\\s*(?:or|and|to|through|until|vs\\.?|[-–/,&])\\s*(?:${EN_MONTH})\\b`,
   'i'
 )
+/** 'June'·'April'이 사람 이름인 말 — 'Will April come back?', 'Is June the one?', 'about June and me'. */
+const EN_PERSON_AFTER =
+  /^\s+(?:and\s+(?:i|me)\b|(?:the\s+one|my\s+(?:soul\s?mate|type|person))\b|(?:(?:ever|still|really|actually|secretly)\s+)?(?:(?:like|love|miss|trust|forgive|marry|dump|cheat|cheating|flirting|jealous|honest|loyal|faithful|single|married)\b|(?:come|coming)\s+back\b|(?:call|text|leave|want|hate|cheated\s+on|mad\s+at|angry\s+(?:at|with)|into|over)\s+me\b|in\s+love\b|reach\s+out\b))/i
+/** 둘 중 한 사람의 이름과 같은 달 이름은 이 말 뒤나 해·날짜가 붙은 자리에서만 달이다('in June', 'June 5'). */
+const EN_CUE_FOR_NAME = /(?:^|[^a-z])(?:in|by|until|till|during|early|late|mid|next|last)[\s-]+$/i
 /** 태어난 날을 말하는 자리 — 그 달은 묻는 달이 아니다. */
 const BIRTH_BEFORE =
   /\b(?:born|birthday|b-?day|birth\s*date|dob)\b[^.?!]{0,20}$|(?:생일|생년월일|출생)[^.?!]{0,12}$/i
@@ -378,7 +383,12 @@ const fullYear = (digits: string, thisYear: number): number => {
 }
 
 /** 글에 나온 달 — 해가 붙지 않은 달은 year 없이. last 는 앞 대화가 마지막으로 짚은 달. */
-function monthHits(text: string, today: NamedMonth, last?: NamedMonth): MonthHit[] {
+function monthHits(
+  text: string,
+  today: NamedMonth,
+  last?: NamedMonth,
+  names: readonly string[] = []
+): MonthHit[] {
   const hits: MonthHit[] = []
   // 달로 읽을지는 바로 앞 낱말들로 갈린다 — 긴 글을 달마다 처음부터 훑지 않는다.
   const beforeOf = (at: number) => text.slice(Math.max(0, at - 60), at)
@@ -399,16 +409,20 @@ function monthHits(text: string, today: NamedMonth, last?: NamedMonth): MonthHit
     const year =
       EN_YEAR_AFTER.exec(after)?.[1] ?? new RegExp(`(?<!\\d)(${YEAR4})\\s+$`).exec(before)?.[1]
     const capital = /^[A-Z]/.test(m[1])
-    const isMonth =
+    const dated =
       !!year ||
-      EN_SURE.test(m[1]) ||
       EN_DAY_AFTER.test(after) ||
       EN_YEAR_WORD_AFTER.test(after) ||
-      (EN_ONLY_AFTER.test(after) && EN_ONLY_BEFORE.test(before)) ||
-      EN_DAY_BEFORE.test(before) ||
-      EN_CUE.test(before) ||
-      (capital && (EN_WEAK_CUE.test(before) || EN_MONTH_NEXT.test(after)))
-    if (!isMonth) continue
+      EN_DAY_BEFORE.test(before)
+    const isMonth = names.includes(m[1].toLowerCase())
+      ? EN_CUE_FOR_NAME.test(before)
+      : EN_SURE.test(m[1]) ||
+        (EN_ONLY_AFTER.test(after) && EN_ONLY_BEFORE.test(before)) ||
+        EN_CUE.test(before) ||
+        (capital &&
+          !EN_PERSON_AFTER.test(after) &&
+          (EN_WEAK_CUE.test(before) || EN_MONTH_NEXT.test(after)))
+    if (!dated && !isMonth) continue
     const cue = /\b(last|this)\s+$/i.exec(before)?.[1].toLowerCase()
     add(m, {
       month: EN_MONTHS.indexOf(m[1].slice(0, 3).toLowerCase()) + 1,
@@ -552,6 +566,8 @@ interface MonthOptions {
   fallbackYear?: number
   /** 앞 대화가 마지막으로 짚은 달 — '그다음 달'을 여기서 세고, 12월 뒤의 '1월은요?'는 다음 해로 읽는다. */
   lastMonth?: NamedMonth
+  /** 이야기하는 사람들의 이름 낱말(소문자) — 'June'이 짝의 이름이면 'Is June the one?'은 6월이 아니다. */
+  names?: readonly string[]
 }
 
 /** 해를 글이나 앞 대화에서 얻은 달인가(dated) — 아니면 오늘에서 센 달이다. */
@@ -561,7 +577,7 @@ type DatedMonth = NamedMonth & { dated: boolean }
 function datedMonths(text: string, opts: MonthOptions, ranges = false): DatedMonth[] {
   if (!text) return []
   const [ty, tm, td] = opts.today.split('-').map(Number)
-  const hits = monthHits(text, { year: ty, month: tm }, opts.lastMonth)
+  const hits = monthHits(text, { year: ty, month: tm }, opts.lastMonth, opts.names)
   // 두 날이 한 달 안이면('3/15-3/20') 그 달의 날 줄이 답이다 — 달과 달 사이만 구간이다.
   const isRange = hits.some(
     (h, i) =>
@@ -684,6 +700,8 @@ export function pickDetailMonths(
   opts: {
     birthYear: number
     today: string
+    /** 이야기하는 사람들의 이름 — 달과 같은 이름('June')을 달로 읽지 않게. */
+    names?: ReadonlyArray<string | null | undefined>
     /** 이미 다른 줄이 그 달의 남은 날을 다 싣는가(## DAILY 14일). */
     isCovered?: (m: NamedMonth) => boolean
     max?: number
@@ -694,9 +712,11 @@ export function pickDetailMonths(
     list.length > max ? [] : list.filter((m) => !opts.isCovered?.(m))
   if (!texts.length) return []
   const { text } = askedOf(texts[0])
-  const focus = focusOf(texts.slice(1), opts)
+  const names = (opts.names ?? []).flatMap((n) => (n ?? '').toLowerCase().split(/[^a-z]+/))
+  const focus = focusOf(texts.slice(1), { ...opts, names })
   const named = mentionedMonths(text, {
     ...opts,
+    names,
     fallbackYear: focus.year,
     lastMonth: focus.months.at(-1),
   })
