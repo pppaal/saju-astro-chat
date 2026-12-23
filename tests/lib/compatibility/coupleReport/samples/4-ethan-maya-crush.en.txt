@@ -32,8 +32,8 @@ Ask once. If the answer is no, or nothing comes back, leave it there. You asked 
 ## Dates for the two of you
 
 Days to ask
-Monday, January 4. Write Monday instead of Friday.
-Saturday, January 23. Write Saturday instead of Friday.
+Monday, January 4. Write “Monday” instead of “Friday.”
+Saturday, January 23. Write “Saturday” instead of “Friday.”
 (Why: these are Water days, and water feeds Ethan’s flower.)
 
 ## The picture

@@ -530,5 +530,5 @@ export const ASK_DAY = {
     'Ask for this one. Write two days before, then put the phone in your coat.',
     '이날로 물어보세요. 이틀 전에 보내고, 휴대폰은 외투 주머니에 넣어 두세요.',
   ],
-  other: ['Write {D} instead of Friday.', '금요일 대신 {D}이라고 쓰세요.'],
+  other: ['Write “{D}” instead of “Friday.”', '“금요일” 대신 “{D}”이라고 쓰세요.'],
 } as const satisfies Record<string, Row>

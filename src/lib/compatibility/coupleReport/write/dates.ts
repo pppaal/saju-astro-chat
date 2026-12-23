@@ -37,7 +37,7 @@ export function todayIn({ now, timeZone }: CoupleReportOptions): IsoDate {
 
 /**
  * One Friday, because the message says Friday, and one other day. Without a Friday two others, on two
- * different weekdays: the line under each is "Write Monday instead of Friday."
+ * different weekdays: the line under each is: Write “Monday” instead of “Friday.”
  */
 function daysToAsk(a: DaysOf, b: DaysOf, today: IsoDate): DayForTwo[] {
   const first = plusDays(today, DAYS_TO_ASK_AHEAD)
