@@ -8,7 +8,6 @@
  *   also stand in the facts of the same page (a test checks this).
  *
  * The addresses carry no year. In December the pages move on to the next year, once its words are complete.
- * A whole page as data: tests/fixtures/zodiacYear/ox-2027.json
  */
 import type { DailyRelation } from '@/lib/fortune/zodiacDaily'
 import type { SajuElement } from '@/lib/saju/elementBridge'
@@ -210,29 +209,37 @@ export interface AnimalYearFacts {
   border: BorderBirthday
 }
 
+/** An outside page that carries a claim which our calendar can't show. */
+export interface SourceLink {
+  href: string
+  label: Localized
+}
+
 /**
- * The hand-written half. No health, death or money, no promises, never one animal against another person's animal.
- * What is the same for all twelve (names of the relations and kinds, the rule for the days, samjae, what a birth year
- * can't tell, sources) stands once in shared words and is filled from the facts, so it isn't repeated here.
+ * The hand-written half. No health, death or money, no promises. Only the year, a month or a day acts, never one animal
+ * against another: at a family table that would be a verdict on two people.
+ * What is the same for all twelve (names of the kinds, the rule for the days, samjae, what a birth year can't tell)
+ * stands once in words/shared.ts and is filled from the facts, so it isn't repeated here.
  */
 export interface AnimalYearWords {
-  /** One or two short sentences: the hub's list, the table of twelve, the preview picture. At most 130 letters. */
+  /** From lines.ts: the hub's list, the table of twelve, the preview picture. */
   line: Localized
+  /** For search results and link previews. At most 155 letters in English. */
+  description: Localized
   /** Right under the headline: the answer for someone who reads nothing else. Two sentences. */
   answer: Localized
   /** How this animal meets the year. Two short paragraphs. */
-  meeting: Localized[]
-  /**
-   * Only for a birth year with a story of its own (1967 for the Goat, 1997 for the Ox), so most pages have one or none.
-   * What the last digit of a birth year adds stands once, on the hub.
-   */
-  births: { year: number; text: Localized }[]
-  /** What the twelve months add up to. */
+  meeting: [Localized, Localized]
+  /** The shape of its twelve months. */
   months: Localized
+  /** One sentence for each of the three best months and for the month to go easy, by the animal of the month. */
+  monthNotes: Partial<Record<YearAnimal, Localized>>
   /** What to do with the three days and the easy one. */
   days: Localized
-  /** The border birthday, told as an answer. */
+  /** The answer to "Born on February 7, 1997?". */
   border: Localized
+  /** What only this page can tell: a birth year with a story of its own, a custom, a number. */
+  story: { title: Localized; text: Localized; source?: SourceLink }
 }
 
 export interface PageMeta {
@@ -275,6 +282,7 @@ export const ANIMAL_PAGE_PARTS = [
   'months',
   'days',
   'birthdays',
+  'story',
   'samjae',
   'limits',
   'sources',
@@ -331,6 +339,32 @@ export interface ZodiacYearHubFacts {
   /** Years since 1936 when China and Korea started the lunar year on different days. */
   splitYears: { year: number; china: Day; korea: Day }[]
   borders: YearBorder[]
+}
+
+/** The hub's own texts for one year. What stays the same every year is in words/shared.ts. */
+export interface HubWords {
+  title: Localized
+  h1: Localized
+  description: Localized
+  /** The first lines: when the year starts, for someone who reads nothing else. */
+  lead: Localized
+  animals: Localized
+  starts: Localized
+  january: Localized[]
+  korea: Localized[]
+  /** `lines[7]` is for birth years that end in 7. Each has to suit a small child and a very old person. */
+  digits: { lead: Localized; lines: Localized[] }
+  seollal: Localized[]
+}
+
+export interface ZodiacYearHubPage {
+  meta: PageMeta
+  facts: ZodiacYearHubFacts
+  words: HubWords
+  /** One line per animal, from lines.ts. */
+  lines: Record<YearAnimal, Localized>
+  published: Day
+  checked: Day
 }
 
 // ── The table of twelve (the picture people send) ──

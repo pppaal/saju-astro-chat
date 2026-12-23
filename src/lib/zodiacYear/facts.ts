@@ -260,7 +260,7 @@ function alsoMeets(branch: string, own: string, relation: DailyRelation): DailyR
   return all.filter(([one, on]) => on && one !== relation).map(([one]) => one)
 }
 
-const trioOf = (branch: string) =>
+const trioOf = (branch: string): readonly string[] =>
   THREE_HARMONY.find(({ members }) => members.includes(branch))?.members ?? []
 
 // ── The year, its months, its days ──
