@@ -17,6 +17,7 @@ const LONGEST_NAME = 64
 interface ProfileTopProps {
   locale: SiteLocale
   name: string
+  email: string | null | undefined
   image: string | null
   /** The new photo or name is saved. */
   onChange: (patch: Partial<MeProfile>) => void
@@ -29,8 +30,8 @@ const saveProfile = (patch: Partial<MeProfile>) =>
     body: JSON.stringify(patch),
   })
 
-/** Under the name: the photo, and what can be done right here. */
-export function ProfileTop({ locale, name, image, onChange }: ProfileTopProps) {
+/** Under the name: the account, the photo, and what can be done right here. */
+export function ProfileTop({ locale, name, email, image, onChange }: ProfileTopProps) {
   const w = PROFILE_WORDS[locale]
   const { data: session, update: updateSession } = useSession()
   const fileId = useId()
@@ -85,6 +86,7 @@ export function ProfileTop({ locale, name, image, onChange }: ProfileTopProps) {
 
   return (
     <div className={styles.top}>
+      {email && <p className={styles.account}>{w.signedInAs(email)}</p>}
       <label htmlFor={fileId} className={styles.photo}>
         {image ? (
           <Image src={image} alt="" width={72} height={72} />

@@ -34,6 +34,13 @@
   gap: var(--site-gap-3) var(--site-gap-4);
 }
 
+/* An address has no gaps: a long one may break anywhere rather than widen the page. */
+.account {
+  flex-basis: 100%;
+  font-size: var(--site-text-lead);
+  overflow-wrap: anywhere;
+}
+
 .photo {
   display: grid;
   flex: none;

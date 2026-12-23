@@ -63,11 +63,11 @@ function Profile() {
       locale={locale}
       action={null}
       title={name || words.noName}
-      lead={email ? words.signedInAs(email) : undefined}
       intro={
         <ProfileTop
           locale={locale}
           name={name}
+          email={email}
           image={profile?.image ?? null}
           onChange={data.changeProfile}
         />

@@ -1,6 +1,7 @@
 import { ButtonLink } from '@/components/site/Button'
 import type { SiteLocale } from '@/components/site/links'
 import { Section } from '@/components/site/Section'
+import styles from '../profile.module.css'
 import type { Part } from '../useProfileData'
 import { PROFILE_WORDS } from '../words'
 import { Failed } from './Failed'
@@ -35,15 +36,19 @@ export function CreditsSection({
     <Section
       title={credits ? w.left(credits.credits.remaining) : w.title}
       lead={
-        upcoming
-          ? `${w.rule} ${w.next(upcoming.remaining, shortDay(upcoming.expiresAt, locale))}`
-          : w.rule
+        credits === null
+          ? undefined
+          : upcoming
+            ? `${w.rule} ${w.next(upcoming.remaining, shortDay(upcoming.expiresAt, locale))}`
+            : w.rule
       }
     >
       {credits === null && <Failed locale={locale} text={w.failed} onTryAgain={onTryAgain} />}
-      <ButtonLink kind={main ? 'main' : 'second'} href="/pricing">
-        {w.get}
-      </ButtonLink>
+      <div className={credits === null ? styles.under : undefined}>
+        <ButtonLink kind={main ? 'main' : 'second'} href="/pricing">
+          {w.get}
+        </ButtonLink>
+      </div>
     </Section>
   )
 }

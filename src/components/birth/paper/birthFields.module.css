@@ -43,6 +43,12 @@
   color: var(--site-ink-3);
 }
 
+/* Against the old rule for every "form label" on a phone: 15px with a gap below. */
+.unknown > label {
+  margin-bottom: 0;
+  font-size: var(--site-text-body);
+}
+
 .note {
   color: var(--site-ink-3);
   font-size: var(--site-text-small);

@@ -69,14 +69,18 @@ export function BirthFields({ locale, value, onChange, own, required = false }: 
             onChange={(event) => onChange({ birthTime: event.target.value })}
           />
         </div>
-        <TickField
-          checked={timeUnknown}
-          onChange={({ target }) =>
-            onChange(target.checked ? { timeUnknown: true, birthTime: '' } : { timeUnknown: false })
-          }
-        >
-          {w.noTime}
-        </TickField>
+        <div className={styles.unknown}>
+          <TickField
+            checked={timeUnknown}
+            onChange={({ target }) =>
+              onChange(
+                target.checked ? { timeUnknown: true, birthTime: '' } : { timeUnknown: false }
+              )
+            }
+          >
+            {w.noTime}
+          </TickField>
+        </div>
         <p role="status" className={styles.note}>
           {timeUnknown && w.noTimeNote}
         </p>
