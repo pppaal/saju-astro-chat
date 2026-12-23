@@ -53,6 +53,7 @@
 
 .row {
   position: relative;
+  isolation: isolate;
   padding-block: var(--site-gap-4);
   border-bottom: var(--site-line);
 }
@@ -72,10 +73,11 @@
   text-decoration: none;
 }
 
-/* The whole row opens the reading. */
+/* The whole row opens the reading: this lies over the words and the pictures. */
 .row a::after {
   content: '';
   position: absolute;
+  z-index: 1;
   inset: 0;
 }
 
@@ -93,6 +95,7 @@
 
 .delete {
   position: absolute;
+  z-index: 2;
   top: 9px;
   right: -11px;
   color: var(--site-ink-3);
