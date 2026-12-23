@@ -28,17 +28,19 @@ export function mentionedYears(text: string, birthYear: number, currentYear: num
   }
 
   // 2) 나이 — 'at 45', 'age 45', 'aged 45', 'turn(ing) 45', "when I'm 45", '45 years old'.
-  //    시각('at 5 pm', 'at 5:30')은 나이가 아니다.
+  //    시각('at 5 pm', 'at 5:30')은 나이가 아니다. 맨 'at N' 은 N 이 13 이상일 때만 나이로 본다 —
+  //    'meeting at 3' 처럼 시각을 단위 없이 쓴 말이 세 살 해의 달 표를 끌어오지 않게.
   const notClock = (rest: string) => !/^\s*(?:[ap]\.?m\b|o'?clock|:\d)/i.test(rest)
-  const ageRes: RegExp[] = [
-    /\b(?:at|age|aged|turn|turns|turning)\s+(\d{1,3})\b/gi,
-    /\bwhen\s+i(?:'m|’m|\s+am|\s+was|\s+turn)\s+(\d{1,3})\b/gi,
-    /\b(\d{1,3})\s*(?:years?\s+old|yrs?\s+old|y\/o)\b/gi,
+  const ageRes: Array<{ re: RegExp; min: number }> = [
+    { re: /\bat\s+(\d{1,3})\b/gi, min: 13 },
+    { re: /\b(?:age|aged|turn|turns|turning)\s+(\d{1,3})\b/gi, min: 0 },
+    { re: /\bwhen\s+i(?:'m|’m|\s+am|\s+was|\s+turn)\s+(\d{1,3})\b/gi, min: 0 },
+    { re: /\b(\d{1,3})\s*(?:years?\s+old|yrs?\s+old|y\/o)\b/gi, min: 0 },
   ]
-  for (const re of ageRes)
+  for (const { re, min } of ageRes)
     for (const m of text.matchAll(re)) {
       const after = text.slice((m.index ?? 0) + m[0].length)
-      if (!notClock(after)) continue
+      if (!notClock(after) || Number(m[1]) < min) continue
       const y = ageYear(Number(m[1]))
       if (inLife(y)) hits.push({ at: m.index ?? 0, years: [y] })
     }
