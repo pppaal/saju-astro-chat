@@ -554,6 +554,34 @@ describe('Compatibility Counselor API - POST', () => {
       expect(callArg.userPrompt).toContain('How is our compatibility?')
     })
 
+    // 호출자 이름은 이름만 알린다 — 예전 "address as 'Hi Ann,'" 줄이 매 턴 같은 인사로 열게 했다.
+    it.each([
+      [
+        'en',
+        'How is our compatibility?',
+        `[Caller] Ann — the asker's name. Use it once at most, never as a "Hi" opener.`,
+        /Hi Ann,|address as/,
+      ],
+      [
+        'ko',
+        '우리 궁합 어때요?',
+        `[호출자(질문자)] Ann — 묻는 사람의 이름이에요. 부를 땐 'Ann님', 한 답에 한 번까지만이고 인사로 열지 않아요.`,
+        /호명한다/,
+      ],
+    ] as const)(
+      '%s caller line gives the name only, no pinned greeting',
+      async (lang, q, line, old) => {
+        const { getUserDisplayName } = await import('@/lib/user/displayName')
+        vi.mocked(getUserDisplayName).mockResolvedValueOnce('Ann')
+        await POST(
+          createRequest({ persons: validPersons, lang, messages: [{ role: 'user', content: q }] })
+        )
+        const callArg = vi.mocked(streamClaudeAsSSE).mock.calls[0][0]
+        expect(callArg.userPrompt.startsWith(`${line}\n\n`)).toBe(true)
+        expect(callArg.userPrompt).not.toMatch(old)
+      }
+    )
+
     it('city-unknown person: [Meta] carries cityUnknown per person and the paid answer still streams in full (G8, CS-2)', async () => {
       const req = createRequest({
         persons: [
@@ -861,7 +889,7 @@ describe('Compatibility Counselor API - POST', () => {
       // lang defaults to context.locale -> English system prompt
       const callArg = vi.mocked(streamClaudeAsSSE).mock.calls[0][0]
       expect(callArg.systemPrompt).toContain(
-        'Answer the user directly from the saju and astrology synastry data'
+        'Always respond in English only, even if the user or the chart data below uses Korean.'
       )
     })
 
@@ -874,7 +902,7 @@ describe('Compatibility Counselor API - POST', () => {
       await POST(req)
 
       const callArg = vi.mocked(streamClaudeAsSSE).mock.calls[0][0]
-      expect(callArg.systemPrompt).toContain('사용자의 질문에 직접 답변한다')
+      expect(callArg.systemPrompt).toContain('반드시 한국어로만 답해요')
     })
 
     // ----------------------------------------------------------
@@ -896,9 +924,10 @@ describe('Compatibility Counselor API - POST', () => {
         await POST(req)
 
         const callArg = vi.mocked(streamClaudeAsSSE).mock.calls[0][0]
-        expect(callArg.systemPrompt).toContain('Saju (four pillars) synastry only')
-        // Composite/House-overlay are astrology rules — must not dangle when astro is off.
-        expect(callArg.systemPrompt).not.toContain('Composite (relationship entity) usage')
+        expect(callArg.systemPrompt).toContain('This consultation uses saju alone')
+        // The composite and aspect rules are astrology rules — must not dangle when astro is off.
+        expect(callArg.systemPrompt).not.toContain('[C] lines sit inside the composite')
+        expect(callArg.systemPrompt).not.toContain('Trines and sextiles flow')
         // Saju synastry block still flows into the cached context.
         expect(callArg.cachedUserContext).toContain('== 사주 시너스트리 == (stub)')
       })
@@ -913,12 +942,12 @@ describe('Compatibility Counselor API - POST', () => {
         await POST(req)
 
         const callArg = vi.mocked(streamClaudeAsSSE).mock.calls[0][0]
-        expect(callArg.systemPrompt).toContain('Western astrology synastry only')
-        // Saju is off → no saju synastry block, and the saju-only hidden-stems
-        // rule is dropped (the phrase is unique to the SAJU_RULES bullet; the
-        // always-on DESCRIBE doctrine mentions "hidden-stems cross" separately).
+        expect(callArg.systemPrompt).toContain('This consultation uses Western astrology alone')
+        // Saju is off → no saju synastry block, and the saju-only rules (day branches,
+        // couple year table) are dropped from the prompt.
         expect(callArg.cachedUserContext).not.toContain('== 사주 시너스트리 == (stub)')
-        expect(callArg.systemPrompt).not.toContain('hidden stems inside earthly branches')
+        expect(callArg.systemPrompt).not.toContain('A union or trine between day branches')
+        expect(callArg.systemPrompt).not.toContain('COUPLE YEARS')
       })
 
       it('no sources field → both domains; fusion rule present, no single-source scope', async () => {
@@ -930,8 +959,8 @@ describe('Compatibility Counselor API - POST', () => {
         await POST(req)
 
         const callArg = vi.mocked(streamClaudeAsSSE).mock.calls[0][0]
-        expect(callArg.systemPrompt).not.toContain('synastry only')
-        expect(callArg.systemPrompt).toContain('Fuse saju and astrology in one flow')
+        expect(callArg.systemPrompt).not.toMatch(/uses (saju|Western astrology) alone/)
+        expect(callArg.systemPrompt).toContain('Two systems, one story')
       })
 
       it('both sources false → falls back to both (never an empty context)', async () => {
@@ -944,7 +973,7 @@ describe('Compatibility Counselor API - POST', () => {
         await POST(req)
 
         const callArg = vi.mocked(streamClaudeAsSSE).mock.calls[0][0]
-        expect(callArg.systemPrompt).not.toContain('synastry only')
+        expect(callArg.systemPrompt).not.toMatch(/uses (saju|Western astrology) alone/)
         expect(callArg.cachedUserContext).toContain('== 사주 시너스트리 == (stub)')
       })
     })

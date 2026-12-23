@@ -243,8 +243,9 @@ describeRealEphemeris('compat counselor context — LEAN+ rows (real ephemeris, 
       '[CRITICAL · hidden-stems': '[CRITICAL · hidden-stems',
       '[핵심 · 지장간': '[CRITICAL · 지장간',
     }
-    // 프롬프트가 '쓰지 말라'고 든 압축 표기 — 블록 라벨이 아니다.
-    const notLabels = new Set(['[본궁]', '[손상]'])
+    // 프롬프트가 '쓰지 말라'고 든 압축 표기 — 블록 라벨이 아니다. 호출자 줄은 컨텍스트가 아니라 매 턴
+    // 질문 앞에 붙는다(라우트 callerLine).
+    const notLabels = new Set(['[본궁]', '[손상]', '[Caller]', '[호출자(질문자)]'])
     const check = (prompt: string, ctx: string, re: RegExp) => {
       const labels = [...new Set(prompt.match(re) ?? [])].filter(
         (l) => !notLabels.has(l) && !l.startsWith('["')
@@ -266,11 +267,18 @@ describeRealEphemeris('compat counselor context — LEAN+ rows (real ephemeris, 
       )
       expect(en).toEqual(
         expect.arrayContaining([
+          '== Reading (decided in code) ==',
+          '[VERDICT]',
+          '[TOP BONDS]',
+          '[TOP FRICTIONS]',
+          '[BOTH SYSTEMS AGREE ON]',
+          '== COUPLE YEARS (decided in code) ==',
+          '== COUPLE MONTHS (decided in code) ==',
           '== Timing ==',
           '[Meta]',
           '[C]',
-          '[CRITICAL · House overlay]',
-          '[Sun-Moon midpoint = marriage-point / relational core]',
+          '[MINOR]',
+          '[Personal sinsal (self)]',
         ])
       )
       const ko = check(
@@ -278,7 +286,21 @@ describeRealEphemeris('compat counselor context — LEAN+ rows (real ephemeris, 
         ctxKo,
         /\[[^\]\n"]{1,40}\]|== [^=\n]+ ==/g
       )
-      expect(ko).toEqual(expect.arrayContaining(['== 시기 ==', '[메타]', '[합성]']))
+      expect(ko).toEqual(
+        expect.arrayContaining([
+          '== 판정 (코드가 내림) ==',
+          '[총평]',
+          '[끌림 상위 3 · 센 순서]',
+          '[마찰 상위 3 · 센 순서]',
+          '[두 체계가 같은 말]',
+          '== 커플 해마다 (코드가 판정) ==',
+          '== 커플 달마다 (코드가 판정) ==',
+          '== 시기 ==',
+          '[메타]',
+          '[합성]',
+          '[개별 신살 (본인)]',
+        ])
+      )
     }
   })
 })
