@@ -28,9 +28,9 @@ const EN = {
   /** Trying again sends the same question with the same key, which is never charged twice. */
   cutOff: 'This answer stopped early. You won’t pay for it twice.',
   tryAgain: 'Try again',
-  onlySaju: 'From your Saju only',
+  onlySaju: 'From your saju only',
   onlyAstro: 'From your birth chart only',
-  onlySajuTwo: 'From Saju only',
+  onlySajuTwo: 'From saju only',
   onlyAstroTwo: 'From the birth charts only',
   next: 'Ask next',
   each: (n: number) => `${credits(n)} each`,

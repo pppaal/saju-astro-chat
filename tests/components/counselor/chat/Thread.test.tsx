@@ -135,7 +135,7 @@ describe('Thread', () => {
   describe('what an answer was read from', () => {
     it.each([
       ['destiny', 'en', { saju: false, astro: true }, 'From your birth chart only'],
-      ['destiny', 'en', { saju: true, astro: false }, 'From your Saju only'],
+      ['destiny', 'en', { saju: true, astro: false }, 'From your saju only'],
       ['destiny', 'ko', { saju: false, astro: true }, '점성만으로 본 답'],
       ['compat', 'en', { saju: false, astro: true }, 'From the birth charts only'],
     ] as const)('says so for one of the two: %s %s', (kind, locale, sources, words) => {
