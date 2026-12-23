@@ -10,7 +10,7 @@ import type {
 export const NOW = new Date('2026-12-23T18:00:00Z')
 export const OPTIONS: CoupleReportOptions = { now: NOW, timeZone: 'America/New_York' }
 
-const CITIES = [
+export const CITIES = [
   ['New York', 40.71, -74.01, 'America/New_York'],
   ['Boston', 42.36, -71.06, 'America/New_York'],
   ['Miami', 25.76, -80.19, 'America/New_York'],

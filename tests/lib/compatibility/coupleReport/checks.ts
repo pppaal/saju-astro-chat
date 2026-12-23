@@ -1,0 +1,158 @@
+/** What every finished report must keep to. Each check gives back what is wrong, best nothing. */
+import { FIRST_HOUR, type Animal } from '@/lib/compatibility/coupleReport/facts/letters'
+import type { PersonFacts } from '@/lib/compatibility/coupleReport/facts/person'
+import { SIGNS, type Planet, type Sign } from '@/lib/compatibility/coupleReport/facts/sky'
+import type { CoupleReport, SharedDates, Who } from '@/lib/compatibility/coupleReport/types'
+import type { Couple } from '@/lib/compatibility/coupleReport/write/couple'
+import { allOf, bodyOf, sentences, words, type ReportText } from './texts'
+
+/** No term of the trade, no he or she, no verdict, nothing a chart may not speak of. */
+const NEVER_EN =
+  /\b(clash|union|tension|synastry|trine|sextile|conjunction|retrograde|house|houses|ascendant|rising|midheaven|day master|branch|stem|yin|yang|soulmates?|destined|meant to be|karma|horoscope|zodiac|compatib\w*|score|he|she|him|her|his|hers|husband|wife|boyfriend|girlfriend|sex|sexy|body|skin|weight|death|die|dead|sick|doctor|pregnan\w*|children|kids|baby|break up|breakup|divorce|leave (him|her|them)|cheat\w*|affair|never works?|doom\w*|journey|unlock|embrace|navigate|tapestry|delve|testament|isn’t just|not just)\b|!|—|–|%/i
+const NEVER_KO =
+  /충돌|합충|상극|궁합 점수|(?<!일)일주(?!일)|일간|지지|천간|운명|천생연분|헤어지|이별|이혼|(?<!반)죽|성관계|몸무게|피부(?!터)|임신|자녀|아이들|바람피|그녀|남편|아내(?!\.)|남자친구|여자친구|!|—/
+/** Not for friends, family or anybody under 18. */
+const ROMANCE_EN =
+  /\b(love you|in love|falling for|kiss\w*|romance|romantic|attraction|flirt\w*|valentine\w*|date night|crush|dating|anniversary|wedding|marry|married|engaged|honey|darling|partner in life|hold(ing)? hands|cuddl\w*|snuggl\w*|sexy|hot)\b/i
+const ROMANCE_KO = /사랑|키스|데이트|연애|연인|부부|결혼|애인|발렌타인|밸런타인|설레|기념일/
+const LEFTOVER = /undefined|\bnull\b|NaN|\[object| {2}|\.\.| ,| \.|the the/
+
+const HOUR = 'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|midnight'
+const CLOCK = new RegExp(
+  `\\b\\d{1,2}(:\\d\\d)? ?(am|pm)\\b|\\b(at|by|before|after|until|around|past) (${HOUR})\\b(?! (percent|minutes?|days?|weeks?|of|more|messages?|other|others|people|friends|table|once))`,
+  'i'
+)
+const JUST_NAMES: ReadonlySet<string> = new Set(['picture.names', 'messages.linkTitle'])
+/** The best hours, the hour to talk, and the messages with which somebody asks a crush out. */
+const MAY_NAME_AN_HOUR = /^(week\.clocks|argument\.bestTime|notes|messages|basis\.dayNote)/
+
+export function faultsInWords(report: CoupleReport): string[] {
+  const faults: string[] = []
+  const quiet = report.kind === 'friends'
+  for (const { part, text } of allOf(report)) {
+    const bad = (what: string, words_: string) => faults.push(`${what} | ${part} | ${words_}`)
+    const { en, ko } = text
+    if (!en.trim() || !ko.trim()) bad('empty', `${en}/${ko}`)
+    for (const each of [en, ko]) {
+      if (LEFTOVER.test(each)) bad('leftover', each)
+      const open = part.startsWith('messages.') ? each.replace(/\{[nm]\}/g, '') : each
+      if (/[{}|]/.test(open)) bad('hole', each)
+    }
+    if (/[가-힣]/.test(en)) bad('Korean in English', en)
+    if (!/[가-힣]/.test(ko) && !JUST_NAMES.has(part)) bad('no Korean', ko)
+    const term = NEVER_EN.exec(en) ?? NEVER_KO.exec(ko)
+    if (term && part !== 'basis.promise') bad(`word "${term[0]}"`, `${en} / ${ko}`)
+    const romance = quiet && (ROMANCE_EN.exec(en) ?? ROMANCE_KO.exec(ko))
+    if (romance) bad(`romance "${romance[0]}"`, `${en} / ${ko}`)
+    for (const sentence of sentences(en)) if (words(sentence) > 24) bad('long', sentence)
+    if (CLOCK.test(en) && !MAY_NAME_AN_HOUR.test(part)) bad('clock time', en)
+  }
+  if (words(report.lead.text.en) > 15) faults.push(`long headline | ${report.lead.text.en}`)
+  if (words(report.picture.why.en) > 12) faults.push(`long picture | ${report.picture.why.en}`)
+  if (report.ask && report.ask.en.length > 200) faults.push(`long question | ${report.ask.en}`)
+  return faults
+}
+
+/** An adult and a child, or two children: no car of their own, no bar, no job, no night alone. */
+const GROWN_UP =
+  /\b(wine|beers?|bar|drinks?|drunk|cocktails?|hotel|motel|rent|mortgage|boss|office|coworkers?|my place|your place|road trip|keep (it|this) (a )?secret|don’t tell|only one I|come over tonight|pick you up|car keys|start(s|ed)? the engine|get in the car|after work)\b/i
+
+export const notForTheYoung = (report: CoupleReport): string[] =>
+  allOf(report).flatMap(({ part, text: { en } }) => (GROWN_UP.test(en) ? [`${part} | ${en}`] : []))
+
+/** A report that says the same sentence twice sounds like a form letter. "Ok." may come back. */
+export function saidTwice(report: CoupleReport): string[] {
+  const seen = new Set<string>()
+  return bodyOf(report, 'both')
+    .filter(({ part }) => !/(title|label|tease|odds)$/.test(part))
+    .flatMap(({ text }) => sentences(text.en))
+    .filter((sentence) => words(sentence) > 1 && seen.size === seen.add(sentence).size)
+}
+
+/** Every sign, animal and hour that a reason names must be the one of that person. */
+export function untrueReasons(couple: Couple, texts: ReportText[]): string[] {
+  const faults: string[] = []
+  const who = (name: string): PersonFacts => couple.people[couple.names.indexOf(name) as Who]
+  const names = couple.names.filter(Boolean).join('|')
+  const animals = 'Rat|Ox|Tiger|Rabbit|Dragon|Snake|Horse|Goat|Monkey|Rooster|Dog|Pig'
+  for (const {
+    part,
+    text: { en },
+  } of texts) {
+    const bad = (what: string) => faults.push(`${what} | ${part} | ${en}`)
+    let planet: Planet | null = null
+    for (const [found, named, sign, of] of en.matchAll(
+      new RegExp(`(Sun|Moon|Mercury|Venus|Mars)|(${SIGNS.join('|')}) for (${names})`, 'g')
+    )) {
+      if (named) planet = named as Planet
+      else if (!planet) bad(`no planet before "${found}"`)
+      else {
+        const point = who(of).sky[planet]
+        if (!point.signSure || point.sign !== (sign as Sign)) bad(`${planet} in ${sign}`)
+      }
+    }
+    for (const [, animal, name, of] of en.matchAll(
+      new RegExp(`(${animals}) of (${names})’s birth (day|year)`, 'g')
+    )) {
+      const own = of === 'day' ? who(name).animal : who(name).yearAnimal
+      if (animal.toLowerCase() !== own) bad(`the ${animal} of the ${of}`)
+    }
+    if (part === 'week.clocks.why') {
+      for (const [, name, animal, from, to] of en.matchAll(
+        new RegExp(
+          `(?:(${names})’s |You both have the )(${animals})(?: has|:)? (\\d+)(?: [ap]m)? to (\\d+)`,
+          'g'
+        )
+      )) {
+        const first = FIRST_HOUR[animal.toLowerCase() as Animal]
+        const twelve = (hour: number) => ((hour + 11) % 12) + 1
+        if (Number(from) !== twelve(first) || Number(to) !== twelve(first + 2)) bad('hours')
+        const owners = name ? [who(name)] : [...couple.people]
+        if (owners.some((person) => person.animal !== animal.toLowerCase())) bad('animal')
+      }
+    }
+  }
+  return faults
+}
+
+const weekday = (date: string) =>
+  new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'UTC' }).format(new Date(date))
+
+/** Labels say the right weekday, everything stands in order, no day is good and hard at once. */
+export function faultsInDates(dates: SharedDates): string[] {
+  const faults: string[] = []
+  const good = dates.good?.items ?? []
+  const easy = dates.easy?.items ?? []
+  for (const { from, to, label } of [...good, ...easy]) {
+    if (from < dates.from || to > dates.to) faults.push(`outside | ${label.en}`)
+    const day = String(Number(from.slice(8)))
+    if (!label.en.split(/\D+/).includes(day)) faults.push(`label | ${from} ${label.en}`)
+  }
+  for (const { from, to, label } of good) {
+    if (from !== to || !label.en.startsWith(`${weekday(from)}, `)) faults.push(`day | ${label.en}`)
+    if (easy.some((days) => from >= days.from && from <= days.to)) faults.push(`both | ${from}`)
+  }
+  for (const items of [good, dates.months?.items ?? []]) {
+    items.forEach(({ from }, i) => {
+      if (i && from <= items[i - 1].to) faults.push(`order | ${from}`)
+    })
+  }
+  if (Boolean(dates.good) === Boolean(dates.none))
+    faults.push('good days or the sentence, not both')
+  return faults
+}
+
+/** Of all sentences in one report, how many of 100 stand in another one word for word? */
+export function sharedSentences(reports: CoupleReport[]): number {
+  const lists = reports.map((report) =>
+    bodyOf(report).flatMap(({ text }) => sentences(text.en.replace(/Alma|Bruno/g, 'N')))
+  )
+  const sets = lists.map((list) => new Set(list))
+  let sum = 0
+  lists.forEach((list, i) =>
+    sets.forEach((other, j) => {
+      if (i !== j) sum += list.filter((sentence) => other.has(sentence)).length / list.length
+    })
+  )
+  return (100 * sum) / (lists.length * (lists.length - 1))
+}

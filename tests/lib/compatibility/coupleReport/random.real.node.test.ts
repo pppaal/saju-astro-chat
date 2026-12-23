@@ -1,0 +1,160 @@
+/**
+ * Five hundred made-up pairs. Whoever the two are, the report is whole, true to their birthdays, free
+ * of contradictions, and mostly its own.
+ *
+ * @vitest-environment node
+ */
+import { beforeAll, expect, it, vi } from 'vitest'
+
+vi.unmock('swisseph')
+vi.unmock('@/lib/astrology/foundation/ephe')
+import type { DayFor } from '@/lib/compatibility/coupleReport/dates/dayMarks'
+import { plusDays, type DaysOf } from '@/lib/compatibility/coupleReport/dates/pickDays'
+import { buildCoupleReport } from '@/lib/compatibility/coupleReport'
+import type {
+  CoupleKind,
+  CoupleReport,
+  CoupleReportInput,
+  SharedDates,
+} from '@/lib/compatibility/coupleReport/types'
+import { readCouple, type Couple } from '@/lib/compatibility/coupleReport/write/couple'
+import { writeDates } from '@/lib/compatibility/coupleReport/write/dates'
+import { describeRealEphemeris } from '../../../helpers/realEphemeris'
+import { disagreements, whoActs } from './acting'
+import { notTrueAllDay } from './allDay'
+import {
+  faultsInDates,
+  faultsInWords,
+  notForTheYoung,
+  saidTwice,
+  sharedSentences,
+  untrueReasons,
+} from './checks'
+import { dice, inputOf, OPTIONS, randomPair } from './people'
+import { allOf, datesOf } from './texts'
+
+type Pairs = Parameters<typeof randomPair>[1] & { kind: CoupleKind; count: number }
+const GROUPS = {
+  dating: { kind: 'dating', count: 90 },
+  married: { kind: 'married', count: 70 },
+  friends: { kind: 'friends', count: 70 },
+  'a crush': { kind: 'crush', count: 50 },
+  'dating without birth times': { kind: 'dating', count: 60, times: 'none' },
+  'friends with one birth time': { kind: 'friends', count: 40, times: 'first' },
+  'married without cities': { kind: 'married', count: 40, cities: false },
+  'two under 18': { kind: 'dating', count: 40, ages: 'minors' },
+  'one under 18': { kind: 'friends', count: 40, ages: 'mixed' },
+} as const satisfies Record<string, Pairs>
+type Group = keyof typeof GROUPS
+
+interface Made {
+  group: Group
+  input: CoupleReportInput
+  couple: Couple
+  report: CoupleReport
+  dates: SharedDates
+}
+const made: Made[] = []
+const of = (group: Group) => made.filter((one) => one.group === group)
+/** All faults with the pair they belong to, so a failure says what to look at. */
+const everywhere = (check: (one: Made) => string[], from = made) =>
+  from.flatMap((one, i) => check(one).map((fault) => `${one.group} ${i}: ${fault}`))
+
+/** The marks of eight weeks, made up: the real ones take seconds a pair. */
+const FROM = '2026-12-24'
+const TO = '2027-02-17'
+function madeUpMarks(next: () => number): DaysOf {
+  const days = new Map<string, DayFor>()
+  for (let date = FROM; date <= TO; date = plusDays(date, 1)) {
+    const kind = Math.floor(next() * 4)
+    const mark = { good: kind === 0, usable: kind < 2, uneasy: kind > 1 }
+    days.set(date, { ...mark, score: Math.round(next() * 100) })
+  }
+  return days
+}
+
+beforeAll(async () => {
+  for (const [group, { kind, count, ...options }] of Object.entries(GROUPS)) {
+    for (let i = 0; i < count; i++) {
+      const input = inputOf(kind, randomPair(i, options))
+      const couple = readCouple(input, OPTIONS)
+      const next = dice(i)
+      const marks = [madeUpMarks(next), madeUpMarks(next)] as const
+      const { timeZone } = OPTIONS
+      const dates = writeDates(couple, { today: '2026-12-23', from: FROM, to: TO, timeZone, marks })
+      const report = await buildCoupleReport(input, OPTIONS)
+      made.push({ group: group as Group, input, couple, report, dates })
+    }
+  }
+}, 120_000)
+
+describeRealEphemeris('five hundred reports', () => {
+  it('have no gap, no forbidden word, no romance among friends and no long sentence', () => {
+    expect(made).toHaveLength(500)
+    expect(everywhere(({ report, dates }) => faultsInWords({ ...report, dates }))).toEqual([])
+  })
+
+  it('name only signs, animals and hours that are really theirs', () => {
+    expect(
+      everywhere(({ couple, report, dates }) =>
+        untrueReasons(couple, [...allOf(report), ...datesOf(dates)])
+      )
+    ).toEqual([])
+  })
+
+  it('say nothing twice', () => {
+    expect(everywhere(({ report, dates }) => saidTwice({ ...report, dates }))).toEqual([])
+  })
+
+  it('never show one of the two as quicker in one place and slower in another', () => {
+    expect(everywhere(({ report }) => disagreements(report))).toEqual([])
+    // With a changed table the check could go blind, so it has to find such scenes at all.
+    const seen = made.filter(({ report }) => whoActs(report).length > 1)
+    expect(seen.length).toBeGreaterThan(50)
+  })
+
+  it('say only what is true at every hour when a birth time is missing', () => {
+    const open = [...of('dating without birth times'), ...of('friends with one birth time')]
+    expect(everywhere(({ input, report }) => notTrueAllDay(input, report), open)).toEqual([])
+  })
+
+  it('read the same, whoever of the two fills in the form', async () => {
+    const story = ({ lead, pairName, alsoRare, week, argument, gives, notes }: CoupleReport) =>
+      JSON.stringify([lead, pairName, alsoRare, week, argument, gives, notes])
+    const other: string[] = []
+    for (const { group, input, report } of made) {
+      if (report.form === 'crush') continue
+      const [first, second] = input.people
+      const back = await buildCoupleReport({ ...input, people: [second, first] }, OPTIONS)
+      if (story(back) !== story(report)) other.push(`${group} | ${report.lead.text.en}`)
+    }
+    expect(other).toEqual([])
+  })
+
+  it('are about friendship only when somebody is under 18, whatever was tapped', () => {
+    const young = [...of('two under 18'), ...of('one under 18')]
+    for (const { report } of young) {
+      expect(report).toMatchObject({ kind: 'friends', form: 'friends', under18: true, ask: null })
+      expect(report.basis.ageNote).not.toBeNull()
+    }
+    const quiet = [...young, ...of('friends'), ...of('friends with one birth time')]
+    const romantic = ({ report: { lead, alsoRare } }: Made) =>
+      [lead, ...alsoRare].map(({ id }) => id).filter((id) => /venus-mars/i.test(id))
+    expect(everywhere(romantic, quiet)).toEqual([])
+    expect(everywhere(({ report, dates }) => notForTheYoung({ ...report, dates }), young)).toEqual(
+      []
+    )
+  })
+
+  it('name days in order, with the right weekday, and never one as good and hard', () => {
+    expect(everywhere(({ dates }) => faultsInDates(dates))).toEqual([])
+  })
+
+  it('are mostly their own: two strangers share less than a quarter of their sentences', () => {
+    for (const group of Object.keys(GROUPS) as Group[]) {
+      const shared = sharedSentences(of(group).map(({ report }) => report))
+      // What keeps a crush safe is said to everybody.
+      expect(shared, group).toBeLessThan(group === 'a crush' ? 45 : 25)
+    }
+  })
+})
