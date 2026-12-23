@@ -73,8 +73,10 @@ export const PersonCard = React.memo<PersonCardProps>(
     const idx = index
     const isKo = locale === 'ko' || locale.startsWith('ko')
     // tri-state SSOT — 명시 플래그 우선(false + '00:00' = 실제 자정 출생),
-    // 레거시(플래그 없음)는 '00:00'=미상 휴리스틱.
-    const timeUnknown = person.timeUnknown ?? isBirthTimeUnknown(person.time)
+    // 레거시(플래그 없음)는 '00:00'=미상 휴리스틱. 아직 아무것도 적지 않은 빈 칸은 '모름'이
+    // 아니라 '아직' — 처음부터 체크되어 있으면 시간 칸이 꺼져 적을 수 없다.
+    const timeUnknown =
+      person.timeUnknown ?? (person.time ? isBirthTimeUnknown(person.time) : false)
     useEffect(() => {
       if (timeUnknown && person.time !== '00:00') {
         onUpdatePerson(idx, 'time', '00:00')
@@ -95,6 +97,8 @@ export const PersonCard = React.memo<PersonCardProps>(
         const next = [...prev]
         const p = { ...next[idx] }
         if (patch.birthDate !== undefined) p.date = patch.birthDate
+        // '시간 모름'을 끄면 자리표시 '00:00' 도 비운다 — 남기면 실제 자정 출생으로 읽힌다.
+        if (patch.timeUnknown === false) p.time = ''
         if (patch.birthTime !== undefined) p.time = patch.birthTime
         if (patch.timeUnknown !== undefined) p.timeUnknown = patch.timeUnknown
         if (patch.gender) p.gender = patch.gender === 'female' ? 'F' : 'M'
