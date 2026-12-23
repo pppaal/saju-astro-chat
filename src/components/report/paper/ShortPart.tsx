@@ -53,7 +53,7 @@ export function ShortPart({ locale, verdict, tally, type, saju, noTime }: ShortP
         <div className={styles.hint}>
           <p className={styles.names}>{missing.title}</p>
           <p>{missing.text}</p>
-          {noTime.length > 0 && <p>{missing.twoSigns(noTime.join(', '))}</p>}
+          {noTime.length > 0 && <p>{missing.twoSigns(noTime)}</p>}
         </div>
       )}
     </Section>

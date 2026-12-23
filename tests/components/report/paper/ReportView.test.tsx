@@ -61,10 +61,7 @@ function propsOf(node: ReactNode): ReportViewProps | null {
     : propsOf(el.props.children)
 }
 
-async function show(
-  who: Record<string, string>,
-  change?: (data: ReportViewProps['data']) => unknown
-) {
+async function show(who: Record<string, string>, change?: (data: ReportViewProps['data']) => void) {
   const props = propsOf(await openReport(who)) as ReportViewProps
   change?.(props.data)
   const view = render(
@@ -157,18 +154,21 @@ describe('the report', () => {
   })
 
   it('names both signs of a planet that changed its sign on a day without an hour', async () => {
-    const { text } = await show(SAM, ({ astro }) =>
-      Object.assign(astro.planets.find(({ name }) => name === 'Moon')!, {
-        signs: { from: 'Ari', to: 'Tau', at: '15:10' },
-      })
-    )
-    expect(text).toContain('a sign changed (Moon)')
+    const signs: Record<string, object> = {
+      Sun: { from: 'Sco', to: 'Sag', at: '08:05' },
+      Moon: { from: 'Ari', to: 'Tau', at: '15:10' },
+    }
+    const { text } = await show(SAM, ({ astro }) => {
+      for (const planet of astro.planets) Object.assign(planet, { signs: signs[planet.name] })
+    })
+    expect(text).toContain('your Sun and Moon changed sign on the day you were born')
+    expect(text).toContain('Scorpio or Sagittarius')
     expect(text).toContain('Aries or Taurus')
     expect(text).toMatch(/Your Moon moved from Aries to Taurus at about 3:10 PM .*born after, as/)
     expect(text).not.toContain('your Moon comes through as')
 
     cleanup()
-    expect((await show(SAM)).text).not.toMatch(/a sign changed|settles which/)
+    expect((await show(SAM)).text).not.toMatch(/changed sign|settles which/)
   })
 
   it('says nothing about love or money to somebody under fourteen', async () => {
