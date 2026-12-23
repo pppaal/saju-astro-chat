@@ -15,7 +15,11 @@ export function CoupleExample({ locale }: { locale: SiteLocale }) {
         <div>
           <div className={css.band}>
             {people.map((person) => (
-              <PictureTile key={person.picture} person={person} locale={locale} />
+              <PictureTile
+                key={person.picture}
+                person={{ ...person, name: person.label[locale] }}
+                locale={locale}
+              />
             ))}
           </div>
           <p className={css.pairName}>{pairName[locale]}</p>
