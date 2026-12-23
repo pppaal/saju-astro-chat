@@ -6,7 +6,8 @@
  * 그리지 않는다 — 아직 모르는 것을 아는 것처럼 보이지 않게, 자리만 비워 둔다.
  *
  * 크기: 진짜 달력(FortuneCalendar)과 같은 CSS 모듈의 같은 상자를 쓴다. 달력이 오면 자리가 그대로다.
- * 오늘 카드만 글 길이에 따라 달라서 가장 흔한 줄 수로 잡는다.
+ * 오늘 카드만 글 길이에 따라 달라서 가장 흔한 모양(한 줄 · 이유 두 줄 · 'Next good day' — 휴대폰에서
+ * 이유의 94 %, 다음 좋은 날 66 %)으로 잡는다. 다른 모양이면 아래 달 카드가 한두 줄만큼만 움직인다.
  *
  * 서버에서만 그린다('use client' 없음) — 자바스크립트를 기다리지 않는다. data-iso · data-k · 버튼이
  * 없어 진짜 달력으로 오해할 것이 없다. 순수(시계를 읽지 않는다 — todayIso 를 받는다).
@@ -104,8 +105,7 @@ export default function CalendarFrame({
                   </span>
                 </span>
                 <span className={styles.say}>
-                  <Bar width="96%" />
-                  <Bar width="62%" />
+                  <Bar width="78%" />
                 </span>
                 <span className={styles.why}>
                   <Bar width="92%" />
