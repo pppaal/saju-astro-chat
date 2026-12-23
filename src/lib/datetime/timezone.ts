@@ -134,6 +134,8 @@ export function currentMonthInTimezone(timezone: string): number {
 
 // ── public date helpers (the historical datetime/timezone surface) ──
 
+const validZones = new Set<string>()
+
 /**
  * Is `tz` a timezone identifier the runtime's Intl can actually use?
  * Empty / undefined / junk (e.g. legacy or corrupt profile values) → false.
@@ -143,8 +145,12 @@ export function currentMonthInTimezone(timezone: string): number {
  */
 export function isValidTimeZone(tz: string | null | undefined): boolean {
   if (!tz) return false
+  // 통과한 이름은 기억한다 — 검사마다 Intl 포매터를 하나씩 만들고 버렸다.
+  if (validZones.has(tz)) return true
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: tz })
+    // Intl 은 대소문자를 가리지 않아 같은 존도 이름이 여럿일 수 있다 — 끝없이 쌓이지 않게.
+    if (validZones.size < 1_000) validZones.add(tz)
     return true
   } catch {
     return false
