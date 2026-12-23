@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { TextField } from '@/components/site/Field'
 import type { SiteLocale } from '@/components/site/links'
 import styles from './table.module.css'
@@ -30,6 +30,7 @@ export function YearField({
   onYear: (year: number) => void
 }) {
   const w = TABLE[locale].year
+  const input = useRef<HTMLInputElement>(null)
   const [typed, setTyped] = useState('')
   const [left, setLeft] = useState(false)
   const isWrong = typed.length === 4
@@ -44,6 +45,16 @@ export function YearField({
     if (found) onYear(year)
   }
 
+  // On a slow line somebody types before our scripts arrive. The year stands in the field, and nobody has heard it yet.
+  const catchUp = useEffectEvent(() => {
+    if (input.current?.value) change(input.current.value)
+  })
+  useEffect(() => {
+    // A moment later: only then does Next follow a new address.
+    const soon = setTimeout(() => catchUp())
+    return () => clearTimeout(soon)
+  }, [])
+
   return (
     <form
       className={styles.year}
@@ -54,6 +65,7 @@ export function YearField({
       }}
     >
       <TextField
+        ref={input}
         label={label}
         hint={hint}
         error={isWrong ? w.wrong(FIRST_YEAR, lastYear) : isShort ? w.short : undefined}

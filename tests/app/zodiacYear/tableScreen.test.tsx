@@ -1,5 +1,6 @@
 // The whole way of the table of twelve, from the first tap to the friend's own answer. All birth years are made up.
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FunnelEvent } from '@/lib/metrics/trackFunnel'
 
@@ -28,10 +29,14 @@ const share = vi.fn()
 
 /** Opens a table the way a browser does: the address first, then a page that knows nothing yet. */
 async function open(slug = '', hash = '') {
+  return render(await page(slug, hash))
+}
+
+async function page(slug = '', hash = '') {
   window.history.replaceState(null, '', `${TABLE_PATH}${slug && `/${slug}`}${hash}`)
   vi.resetModules()
   const { TableScreen } = await import('@/app/korean-zodiac/table/TableScreen')
-  return render(
+  return (
     <TableScreen
       seats={slug ? readSeats(slug)! : []}
       locale="en"
@@ -78,6 +83,17 @@ describe('the first person', () => {
     expect(window.location.pathname).toBe('/korean-zodiac/table/rabbit')
     expect(counted).toEqual(['zodiac.table_seen', 'zodiac.table_made'])
     expect(JSON.stringify({ ...window.sessionStorage }) + window.location.href).not.toMatch(/1987/)
+  })
+
+  it('is heard even if the year was typed before our scripts arrived', async () => {
+    const ui = await page()
+    const container = document.body.appendChild(document.createElement('div'))
+    container.innerHTML = renderToString(ui)
+    container.querySelector('input')!.value = '1987'
+    render(ui, { container, hydrate: true })
+    expect(await screen.findByText('You’re the Rabbit.')).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/korean-zodiac/table/rabbit')
+    expect(counted).toEqual(['zodiac.table_seen', 'zodiac.table_made'])
   })
 
   it('sees the answer from its top, although the browser scrolls to where the field was', async () => {
