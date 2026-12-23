@@ -104,14 +104,16 @@ describe('chat composers stand above the cookie banner (tarot · destiny · comp
     expect(topLevel(CHAT_CSS, '.composer')[0]?.decls['margin-bottom']).toBe(
       'var(--bottom-overlay-h, 0px)'
     )
-    expect(read('src/components/destiny-map/Chat.tsx')).toMatch(/<Composer\b/)
+    for (const file of [
+      'src/components/destiny-map/Chat.tsx',
+      'src/app/compatibility/counselor/page.tsx',
+    ]) {
+      expect(read(file), file).toMatch(/<Composer\b/)
+    }
   })
 
-  it('applies to the tarot and couple composers (shared styles kept, not embedded)', () => {
-    for (const file of [
-      'src/components/tarot/TarotChatScreen.tsx',
-      'src/app/compatibility/counselor/CompatChatArea.tsx',
-    ]) {
+  it('applies to the tarot composer (shared styles kept, not embedded)', () => {
+    for (const file of ['src/components/tarot/TarotChatScreen.tsx']) {
       const src = read(file)
       const at = src.indexOf('<ChatInputArea')
       expect(at, file).toBeGreaterThan(-1)
@@ -195,18 +197,18 @@ describe('an open modal dialog is never covered by the cookie banner', () => {
     )
   })
 
-  it('covers the dialogs on the main actions — birth form and the compatibility person picker', () => {
+  it('covers the dialogs on the main actions — birth form and the two people of a couple chat', () => {
     const birth = read('src/app/(main)/components/BirthInfoModal.tsx')
     // 닫히면 렌더하지 않는다 → 규칙이 풀려 배너가 돌아온다.
     const closed = birth.indexOf('if (!open) return null')
     expect(closed).toBeGreaterThan(-1)
     expect(birth.indexOf('aria-modal="true"')).toBeGreaterThan(closed)
 
-    expect(read('src/app/compatibility/counselor/CompatPersonPickerModal.tsx')).toMatch(
-      /role="dialog"[^>]*aria-modal="true"/
-    )
-    expect(read('src/app/compatibility/counselor/CompatCounselorModals.tsx')).toMatch(
-      /\{showPicker && \(\s*<CompatPersonPickerModal/
+    // 상담사의 창은 모두 공용 Dialog — 닫히면 렌더하지 않는다.
+    expect(read('src/components/site/Overlay.tsx')).toMatch(/role="dialog"\s+aria-modal="true"/)
+    expect(read('src/components/counselor/chat/PairWindow.tsx')).toContain('<Dialog')
+    expect(read('src/app/compatibility/counselor/page.tsx')).toMatch(
+      /\{pairWindow && \(\s*<PairWindow/
     )
     expect(read('src/components/consent/ConsentBanner.tsx')).toContain('data-bottom-card="consent"')
   })

@@ -18,10 +18,10 @@ import { ChatScreen } from '@/components/counselor/chat/ChatScreen'
 import { ChatStart } from '@/components/counselor/chat/ChatStart'
 import { OpeningChat, WaitingChat } from '@/components/counselor/chat/ChatWaiting'
 import type { KeptBirth } from '@/components/counselor/chat/savedPeople'
+import { useActionFailure } from '@/components/counselor/chat/useActionFailure'
 import { CHAT_WORDS } from '@/components/counselor/chat/words'
 import Chat from '@/components/destiny-map/Chat'
 import { lazyWindow, LoadPageAgain } from '@/components/site/lazyWindow'
-import { useToast } from '@/components/ui/Toast'
 import { useLoginModal } from '@/contexts/LoginModalContext'
 import { loadPendingChat, savePendingChat } from '@/lib/chat/pendingChat'
 import {
@@ -31,7 +31,7 @@ import {
 } from '@/lib/counselor/draftParam'
 import { pickGreeting } from '@/lib/counselor/greetingTemplates'
 import { fetchLatestSessionId } from '@/lib/counselor/latestSession'
-import { useChatActions, type ChatActionsError } from '@/lib/counselor/useChatActions'
+import { useChatActions } from '@/lib/counselor/useChatActions'
 import { useCounselorNewChat } from '@/lib/counselor/useCounselorNewChat'
 import { logger } from '@/lib/logger'
 import { useCounselorData } from './useCounselorData'
@@ -66,7 +66,6 @@ export default function CounselorPage() {
   const router = useRouter()
   const { status: authStatus } = useSession()
   const { showLogin } = useLoginModal()
-  const toast = useToast()
 
   const [menuOpen, setMenuOpen] = useState(false)
   const [aboutOpen, setAboutOpen] = useState(false)
@@ -129,6 +128,7 @@ export default function CounselorPage() {
     timeZone,
   } = parsedParams
   const w = CHAT_WORDS[lang]
+  const showActionFailure = useActionFailure(lang)
 
   // "마지막 채팅 이어서 띄우기" — 세션/질문/생년 파라미터 없이
   // 맨몸으로 /destiny-counselor 를 열면 새 빈 채팅 대신 가장 최근에
@@ -292,15 +292,6 @@ export default function CounselorPage() {
     forgetBirth()
     startAgain()
   }
-
-  // Rename/delete failures, from the menu and from the chat on the screen.
-  const showActionFailure = useCallback(
-    ({ kind, status }: ChatActionsError) => {
-      const { failed, signInAgain } = CHAT_WORDS[lang]
-      toast.error(status === 401 ? `${failed[kind]} ${signInAgain}` : failed[kind])
-    },
-    [lang, toast]
-  )
 
   // Rename / Delete — 공용 hook 으로 위임. 옵티미스틱 제목 갱신과 실패 시 롤백은 hook 안에서
   // 처리되고 여기는 page-specific 정리(URL 리셋, Chat 재마운트, activeSession 비우기)만 담당.

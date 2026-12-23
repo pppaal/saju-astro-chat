@@ -71,6 +71,12 @@ const Chat = memo(function Chat({
 
   // initialInput(?draft=) 은 마운트 때 한 번만 — 사용자가 직접 보낸다(자동 전송 없음).
   const [input, setInput] = React.useState(initialInput ?? '')
+  // 바뀔 때마다 입력창에 커서를 둔다(키보드가 화면을 덮는 폰은 빼고) — 예시 질문을 고른 뒤.
+  const [focusTurn, setFocusTurn] = React.useState(0)
+  const fillInput = React.useCallback((text: string) => {
+    setInput(text)
+    setFocusTurn((n) => n + 1)
+  }, [])
   const [notice, setNotice] = React.useState<string | null>(null)
   // 이번 상담에 넣을 데이터 소스(사주/점성). 메인에서 고른 값(initialSources)으로
   // 시작하고, 없으면 둘 다. 이후 입력창에서 언제든 전환. (사람 전환·새 채팅 시
@@ -306,9 +312,10 @@ const Chat = memo(function Chat({
       restoreSourcesFrom(loaded)
       setActiveSessionId(initialSessionId)
       setOpening(false)
+      if (!loaded) setNotice(CHAT_WORDS[effectiveLang].openFailed)
       scrollToLatest()
     })
-  }, [initialSessionId, loadSession, scrollToLatest, restoreSourcesFrom])
+  }, [initialSessionId, loadSession, scrollToLatest, restoreSourcesFrom, effectiveLang])
 
   const router = useRouter()
   // '내 차트' — 통합 명식 리포트(/integrated-report)로 진입. 프로필 출생정보를
@@ -373,7 +380,7 @@ const Chat = memo(function Chat({
         messages={messages}
         loading={loading}
         retryCount={retryCount}
-        start={start?.(setInput, opening)}
+        start={start?.(fillInput, opening)}
         next={followUpQuestions}
         onNext={handleFollowUp}
         onTryAgain={retryLastAnswer}
@@ -400,7 +407,7 @@ const Chat = memo(function Chat({
         onFlow={goToFlow}
         notice={notice}
         offline={connectionStatus === 'offline'}
-        focusKey="ready"
+        focusKey={focusTurn}
         // 무료 질문 1개 남음 — 답이 끝난 뒤 크레딧 1 + 첫구매 자격일 때만 한 줄.
         above={
           <LastFreeQuestionNotice

@@ -69,6 +69,9 @@ const name = (file: string) => relative(ROOT, file)
 const STILL_OLD = [
   'src/components/destiny-map/InlineTarotModal.tsx',
   'src/components/tarot/ClarifierCardModal.tsx',
+  'src/app/compatibility/counselor/CompatChartModal.tsx',
+  'src/app/compatibility/counselor/CompatNatalOverlay.tsx',
+  'src/app/compatibility/counselor/CompatRadarOverlay.tsx',
 ]
 
 function codeFiles(dir: string, skip: (sub: string) => boolean = () => false): string[] {
