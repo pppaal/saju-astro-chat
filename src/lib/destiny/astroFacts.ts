@@ -39,6 +39,7 @@ import {
   calculateAlmutenFiguris,
   type AlmutenFigurisResult,
 } from '@/lib/astrology/foundation/almutenFiguris'
+import { natalSignChangesOverBirthDay, type NatalSignChanges } from './natalSignChange'
 import { currentManAge } from '@/lib/datetime/currentAge'
 import { resolveBirthTimezone } from '@/lib/datetime/resolveTimezone'
 import { logger } from '@/lib/logger'
@@ -109,6 +110,11 @@ export interface AstroFacts {
      * 호출처가 플래그를 잊어도 엔진 출력 자체가 자기보호적.
      */
     placeUnreliable: boolean
+    /**
+     * 출생시각 미상이고 출생일 하루 안에 사인을 넘은 행성만 — 정오 사인 하나 대신 두 사인을
+     * 보여야 한다(natalSignChange). 시각을 알거나 바뀐 행성이 없으면 필드 자체가 없다.
+     */
+    signChanges?: NatalSignChanges
   }
   aspects: {
     /** orb 0-2° (가장 강한). */
@@ -363,6 +369,21 @@ export async function collectAstroFacts(
     hellenistic = maskSectDependentHellenistic(hellenistic)
   }
 
+  // 시간 미상 — 하루 안에 사인을 넘는 행성은 정오 사인 하나로 말하지 않는다. 아는 시각이면 계산 없음.
+  const signChanges = input.birthTimeUnknown
+    ? natalSignChangesOverBirthDay(
+        {
+          year: Y,
+          month: M,
+          date: D,
+          latitude: input.latitude,
+          longitude: input.longitude,
+          timeZone: safeTz,
+        },
+        planets.map((p) => p.name)
+      )
+    : null
+
   return {
     natal: {
       planets,
@@ -373,6 +394,7 @@ export async function collectAstroFacts(
         : { sign: natal.ascendant.sign, longitude: natal.ascendant.longitude },
       mc: placeUnreliable ? null : { sign: natal.mc.sign, longitude: natal.mc.longitude },
       placeUnreliable,
+      ...(signChanges ? { signChanges } : {}),
     },
     aspects: { strong, mid },
     profection,

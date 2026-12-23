@@ -107,6 +107,11 @@ export const UI: Record<string, BiLabel> = {
     ko: '태어난 시각을 몰라서 낮 12시를 기준으로 계산했는데, 이건 전혀 문제가 아니에요. "내가 어떤 사람인지"를 보여주는 큰 그림과 사주·별자리 풀이는 그대로 정확하고, 첫인상이나 분야별 강조처럼 아주 작은 부분만 살짝 흐릿할 뿐이에요.',
     en: "We didn't know your birth time, so we used noon — and that's totally fine. The big picture of who you are, your Saju, and your star placements are all still accurate; only a few small things like your first impression or which life-areas stand out are a little fuzzy.",
   },
+  // 그날 사인을 넘은 행성이 있을 때 timeUnknownBody 대신 — {names} 는 화면이 채운다.
+  timeUnknownChangedBody: {
+    ko: '태어난 시각을 몰라서 낮 12시를 기준으로 계산했어요. "내가 어떤 사람인지"를 보여주는 큰 그림은 그대로 볼 수 있어요. 다만 그날 별자리를 옮겨 간 별이 있어서({names}), 하나로 정하지 않고 두 별자리를 함께 보여 드려요. 태어난 시각을 넣으면 하나로 정해져요.',
+    en: "We didn't know your birth time, so we used noon. The big picture of who you are still holds. One thing depends on the hour, though: {names} changed sign on the day you were born, so we show both signs instead of picking one. Adding your birth time settles it.",
+  },
   day: { ko: '주간', en: 'diurnal' },
   night: { ko: '야간', en: 'nocturnal' },
   pHour: { ko: '시', en: 'Hr' },
@@ -377,4 +382,22 @@ export const signLabel = (abbrKey: string, lang: Lang): string => {
   const m = SIGN_META[abbrKey]
   if (!m) return abbrKey
   return lang === 'en' ? (ABBR_TO_SIGN_EN[abbrKey] ?? abbrKey) : m.ko
+}
+
+/**
+ * 시간 미상 + 출생일에 사인을 넘은 행성의 한 문장 — 두 사인의 결을 함께 말하고 하나로 정하지 않는다.
+ * bigThree 카드와 PlanetDetail 이 같이 쓴다. signs 는 약어(3자)·현지 시각.
+ */
+export function signChangeRead(
+  label: string,
+  signs: { from: string; to: string; at: string },
+  lang: Lang
+): string {
+  const a = signLabel(signs.from, lang)
+  const b = signLabel(signs.to, lang)
+  const ta = SIGN_TRAIT[signs.from]?.[lang]
+  const tb = SIGN_TRAIT[signs.to]?.[lang]
+  if (lang === 'en')
+    return `Your ${label} moved from ${a} to ${b} at about ${signs.at} on the day you were born. Born before that, it comes through as ${ta}; born after, as ${tb}. Your birth time settles which.`
+  return `태어난 날 ${signs.at}쯤 ${label}의 자리가 ${a} 자리에서 ${b} 자리로 옮겨 갔어요. 그 전에 태어났다면 ${ta} 색으로, 그 뒤라면 ${tb} 색으로 드러나요. 태어난 시각을 알면 하나로 정해져요.`
 }

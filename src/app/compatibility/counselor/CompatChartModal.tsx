@@ -178,15 +178,17 @@ function QuickRead({
   accent,
   saju,
   astro,
+  timeUnknown,
   lang,
 }: {
   name: string
   accent: 'rose' | 'sky'
   saju?: Record<string, unknown>
   astro?: Record<string, unknown>
+  timeUnknown?: boolean
   lang: 'ko' | 'en'
 }) {
-  const line = generateChartSummary(saju, astro, lang)
+  const line = generateChartSummary(saju, astro, lang, { timeUnknown })
   if (!line) return null
   // A/B 구분 — rose/sky 라이트 칩 (10% tint bg + 700 ink text, 종이 위 대비).
   const chipStyle =
@@ -523,8 +525,22 @@ export function CompatChartModal({
             className="chart-rise-in grid grid-cols-1 gap-3 sm:grid-cols-2"
             style={{ ['--i' as string]: 1 } as React.CSSProperties}
           >
-            <QuickRead name={labelA} accent="rose" saju={sajuA} astro={astroA} lang={lang} />
-            <QuickRead name={labelB} accent="sky" saju={sajuB} astro={astroB} lang={lang} />
+            <QuickRead
+              name={labelA}
+              accent="rose"
+              saju={sajuA}
+              astro={astroA}
+              timeUnknown={timeUnknownA}
+              lang={lang}
+            />
+            <QuickRead
+              name={labelB}
+              accent="sky"
+              saju={sajuB}
+              astro={astroB}
+              timeUnknown={timeUnknownB}
+              lang={lang}
+            />
           </div>
 
           {/* 사주 관계 요약 — 두 사람 기둥 사이 합/충/형 등을 읽히는 줄로. */}
@@ -763,6 +779,8 @@ export function CompatChartModal({
               astroB={astroB as never}
               nameA={labelA}
               nameB={labelB}
+              timeUnknownA={timeUnknownA}
+              timeUnknownB={timeUnknownB}
               lang={lang}
             />
 

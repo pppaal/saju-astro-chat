@@ -83,6 +83,9 @@ export interface ReportData {
       house: number
       retro: boolean
       speed: number
+      /** 출생시각 미상이고 출생일에 사인을 넘은 행성만 — 정오 `sign`·`deg` 대신 두 사인(약어)과
+       *  넘은 현지 시각을 보여 준다. 시각을 알면 필드가 없다. */
+      signs?: { from: string; to: string; at: string }
     }>
     extraPoints: Array<{
       name: string

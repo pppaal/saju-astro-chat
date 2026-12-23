@@ -226,6 +226,8 @@ export async function buildReportContext(input: ReportContextInput): Promise<Nat
       // 출생시각/출생지 미상 — adapter 가 _chart 의 자정/서울 폴백 ASC·MC·하우스를
       // 리포트로 흘리지 않도록 가리는 플래그(ENGINE-AUDIT: _chart 우회로 누출 차단).
       placeUnreliable,
+      // 시간 미상이고 그날 사인을 넘은 행성 — adapter 가 두 사인을 함께 보여 준다.
+      signChanges: astroFacts.natal.signChanges,
       extraPoints: hellenistic.extraPoints,
       sect: hellenistic.sect,
       location: {

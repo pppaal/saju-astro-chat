@@ -143,7 +143,10 @@ export { SAJU_ENGINE_VERSION }
 //     월 셀도 시진 창 필드(라벨·시계 구간·한가운데 순간·時柱·십성)를 남겨 하루 시트를 월 셀로
 //     만든다. 셀 모양·문구·점수가 바뀌어 월 셀·포커스 1일 셀에 구워지므로 bump. 운명상담사
 //     컨텍스트 키는 ENGINE_VERSION_TAG 로 따라온다.
-export const CALENDAR_ENGINE_VERSION = 'v21'
+// v22: 출생시각 미상이고 그날 사인을 넘은 행성(NatalContext.astro.signChanges) — 'Your chart in plain
+//     words'·인생 흐름 소개가 정오 사인 하나 대신 두 사인을 말한다. NatalContextCache 에 구워지므로
+//     bump — 시각을 아는 출생은 출력이 같다.
+export const CALENDAR_ENGINE_VERSION = 'v22'
 
 /**
  * 본명 차트 Redis 캐시(CacheKeys.natalChart, `natal:v${N}:…`).
@@ -171,7 +174,7 @@ export const HELLENISTIC_CACHE_VERSION = 2
 
 /**
  * 엔진 버전 묶음 태그 — 여러 엔진 결과를 함께 캐시하는 키에 넣는다.
- * 예: 's6.cv21.n3.t3.h2'(현재 값). 어느 값이 올라가도 태그가 바뀐다.
+ * 예: 's6.cv22.n3.t3.h2'(현재 값). 어느 값이 올라가도 태그가 바뀐다.
  */
 export const ENGINE_VERSION_TAG = [
   `s${SAJU_ENGINE_VERSION}`,

@@ -737,6 +737,17 @@ export async function buildDestinyContext(
           )
           continue
         }
+        // 시간 미상이고 그날 사인을 넘은 행성 — 정오 사인·위계 대신 두 사인과 넘은 시각.
+        const sc = aFacts.natal.signChanges?.[p.name]
+        if (sc) {
+          posLines.push(
+            L(
+              `  ${pl(p.name)}~ ${sgn(sc.from)} 또는 ${sgn(sc.to)} (출생일 ${sc.at}쯤 ${sgn(sc.to)}로 넘어감; 출생시각에 달림)${p.retrograde ? ' R' : ''}`,
+              `  ${pl(p.name)}~ ${sgn(sc.from)} or ${sgn(sc.to)} (entered ${sgn(sc.to)} about ${sc.at} on the birth day; depends on the birth time)${p.retrograde ? ' R' : ''}`
+            )
+          )
+          continue
+        }
         posLines.push(
           `  ${pl(p.name)} ${sgn(p.sign)}${houseTag}${p.retrograde ? ' R' : ''}${dgTag}`
         )

@@ -39,6 +39,12 @@ describe('engine version floor (engine-only release, 子初換日)', () => {
     expect(Number(CALENDAR_ENGINE_VERSION.slice(1))).toBeGreaterThanOrEqual(21)
   })
 
+  // 시각 미상 본명에 그날 사인을 넘은 행성(signChanges)이 실린다. 옛 NatalContextCache 행에는 없어
+  // 정오 사인 하나를 계속 말하므로 v22 이상.
+  it("CALENDAR_ENGINE_VERSION >= 'v22' (unknown-time sign changes)", () => {
+    expect(Number(CALENDAR_ENGINE_VERSION.slice(1))).toBeGreaterThanOrEqual(22)
+  })
+
   it('the other engine caches keep at least the values this release ships', () => {
     expect(NATAL_CHART_CACHE_VERSION).toBeGreaterThanOrEqual(3)
     expect(TRANSIT_CHART_CACHE_VERSION).toBeGreaterThanOrEqual(3)

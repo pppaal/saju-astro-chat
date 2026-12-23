@@ -24,6 +24,7 @@ import { dayPillarOf } from '../dayFacts'
 import { getSibsinKo } from '@/lib/saju/cycleRelations'
 import { SIBSIN_HANJA } from '@/lib/saju/sibsinLabels'
 import { SIGN_KO } from '@/lib/astrology/signLabels'
+import { eitherSign } from '@/lib/astrology/unknownTimeSign'
 import type { FiveElement } from '@/lib/saju/types'
 import { toGanji } from '@/components/calendar/adapters/shared'
 import {
@@ -77,6 +78,8 @@ export interface PlainNatal {
   pillars: { year: string; month: string; day: string; time?: string }
   /** 본명 태양 · 달 별자리(영어 이름), 상승궁(하우스를 모르면 null). */
   sun: string
+  /** 시각 미상이고 그날 태양이 사인을 넘었을 때만 — `sun` 대신 두 사인을 말한다(natalSignChange). */
+  sunChange?: { from: string; to: string; at: string }
   moon: { sign: string; degree: number; speed: number }
   asc: string | null
   /** 출생 날짜 'YYYY-MM-DD' · 시각 'HH:MM'(미상이면 null) — 'Read from Feb 9, 1995, 6:40 AM, Seoul'. */
@@ -403,7 +406,14 @@ function chartPlain(n: PlainNatal, L: AppLocale): NonNullable<PlainMonth['chart'
   const sun = signWord(n.sun, L)
   const moon = signWord(n.moon.sign, L)
   let astro: string
-  if (ev.timeUnknown)
+  if (ev.timeUnknown && n.sunChange) {
+    const { from, to, at } = n.sunChange
+    const either = eitherSign(from, to, L)
+    astro =
+      L === 'ko'
+        ? `태양 ${either}. 그날 ${clock(at, L)}쯤 별자리가 바뀌어서 태어난 시각에 달렸어요. 상승궁 · 하우스 · 달의 정확한 자리도 출생 시각이 있어야 해요.`
+        : `Sun in ${either}. It changed sign at about ${clock(at, L)} that day, so it depends on your birth time. Your rising sign, houses and the Moon's exact spot need a birth time too.`
+  } else if (ev.timeUnknown)
     astro =
       L === 'ko'
         ? `태양 ${sun}. 상승궁 · 하우스 · 달의 정확한 자리는 출생 시각이 있어야 해요.`

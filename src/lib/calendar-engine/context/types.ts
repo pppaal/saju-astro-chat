@@ -18,6 +18,7 @@ import type {
   MaybeTimeless,
 } from '@/lib/saju/types'
 import type { AnalysesResult } from '@/lib/saju/analyses'
+import type { NatalSignChanges } from '@/lib/destiny/natalSignChange'
 
 /**
  * Per-lot Zodiacal Releasing cache shape — L1 periods are pre-computed up to
@@ -154,6 +155,9 @@ interface NatalAstroContext {
   /** 출생시각/출생지 미상 — true 면 소비자(adapter)가 ASC/MC/하우스(자정·서울 폴백)를
    *  내보내지 않아야 한다. chart(_chart)는 항상 폴백 값이 차 있어 별도 플래그로 가린다. */
   placeUnreliable?: boolean
+  /** 출생시각 미상이고 출생일 안에 사인을 넘은 행성만(astroFacts.natal.signChanges) — 본명 사인을
+   *  말하는 표시는 정오 사인 하나 대신 두 사인을 보여야 한다. 해당 없으면 필드가 없다. */
+  signChanges?: NatalSignChanges
   /** 본명 추가 천체(카이런·릴리스 등) — 트랜짓이 본명 점으로 참조. 차트 planets를
    *  오염시키지 않으려 별도 보관(dignity 등 다른 extractor엔 안 들어감). */
   extraPoints?: PlanetBase[]

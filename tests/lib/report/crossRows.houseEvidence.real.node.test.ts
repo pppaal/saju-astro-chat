@@ -81,7 +81,7 @@ const SEOUL_1997 = {
 }
 
 describeRealEphemeris('CR-1 — 시각·도시 미상이면 생활영역 행이 하우스를 쓰지 않는다', () => {
-  it('1997-03-21 시각 미상 서울 — 소통·표현/이동·변화 행이 없고 집계 5·4·2·1', async () => {
+  it('1997-03-21 시각 미상 서울 — 소통·표현/이동·변화 행이 없고 집계 5·4·1·1', async () => {
     const ctx = await ctxFor({ ...SEOUL_1997, time: '', timeUnknown: true })
     expect(ctx.astro.placeUnreliable).toBe(true)
     // ctx 단계에서 이미 하우스는 미상(0)·커스프 없음 — 어떤 소비자도 폴백 하우스를 못 읽는다.
@@ -92,15 +92,19 @@ describeRealEphemeris('CR-1 — 시각·도시 미상이면 생활영역 행이 
     const keys = cross.rows.map((r) => r.key)
     expect(keys).not.toContain('expression')
     expect(keys).not.toContain('movement')
+    // 달은 그날 18:00 에 사자 → 처녀로 넘어갔다 — 시각을 모르면 어느 쪽인지 몰라 달 사인으로 판정하는
+    // '필요' 행이 없다(예전엔 정오 사자로 단정해 clash 가 2 였다).
+    expect(ctx.astro.signChanges.Moon).toMatchObject({ from: 'Leo', to: 'Virgo' })
+    expect(keys).not.toContain('needs')
     expect(tallyCrossRows(cross.rows)).toMatchObject({
       same: 5,
       supportive: 4,
-      twoPulls: 2,
+      twoPulls: 1,
       unrelated: 1,
     })
     expect(cross.synthesis).toContain('A many-sided yet aligned identity')
     expect(cross.synthesis).toContain(
-      "align in 5, complement in 4, clash in 2, and 1 doesn't connect"
+      "align in 5, complement in 4, clash in 1, and 1 doesn't connect"
     )
     // 금성 고양으로만 켜진 연애·재물 행은 금성을 말하고 하우스를 말하지 않는다(CR-1 판정 보강).
     const romance = cross.rows.find((r) => r.key === 'romance')!
