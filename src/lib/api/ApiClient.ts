@@ -5,6 +5,7 @@
 
 import { logger } from '@/lib/logger'
 import { loginContextForApiPath, type LoginPromptContext } from '@/lib/auth/loginPrompt'
+import { readCreditNumbers, type CreditNumbers } from '@/lib/credits/shortfall'
 
 // ==========================================
 // Simple fetch wrapper for internal API calls
@@ -26,15 +27,17 @@ export interface ApiFetchOptions extends Omit<RequestInit, 'headers'> {
  * (플로우마다 모달을 따로 부르던 불일치 제거.)
  *  - 402 → 크레딧 소진(로그인 사용자) → 구매 유도 (CreditModalContext)
  *  - 401 → 비로그인 → blur 로그인 모달 (LoginModalContext)
- * body 는 건드리지 않으므로 SSE 스트리밍 응답에도 안전하다.
+ * 402 만 사본에서 두 수(드는 크레딧 · 잔액)를 읽어 싣는다. 원본 body 와 다른 응답은 건드리지
+ * 않으므로 SSE 스트리밍 응답에도 안전하다.
  */
 export const CREDIT_MODAL_EVENT = 'dp:credit-modal'
 export type CreditModalKind = 'depleted' | 'guest'
 /**
  * CREDIT_MODAL_EVENT 의 detail. 'guest'(401)면 context 로 어느 화면에서 막혔는지
  * (상담·궁합·타로·그 외)를 실어, 로그인 모달 카피가 그 자리에 맞게 바뀐다.
+ * 'depleted'(402)면 서버 답에 있던 수만 싣는다 — 없으면 창도 수를 말하지 않는다.
  */
-export interface CreditModalDetail {
+export interface CreditModalDetail extends CreditNumbers {
   kind: CreditModalKind
   context?: LoginPromptContext
 }
@@ -70,10 +73,31 @@ function notifyCreditBalanceMaybeChanged(url: string, method?: string): void {
   }
 }
 
-function notifyCreditLimit(res: Response, url: string): void {
+/** 402 답을 이만큼만 기다린다 — 그 안에 안 읽히면 수 없이 창을 연다. */
+const REFUSAL_READ_MS = 1000
+
+/**
+ * The numbers in a 402 answer, read from a copy so that the caller still gets the whole body. No body, a body
+ * that is not JSON or one that does not end in time: no numbers, never an error.
+ */
+async function creditNumbersIn(res: Response): Promise<CreditNumbers> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    const tooLate = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), REFUSAL_READ_MS)
+    })
+    return readCreditNumbers(await Promise.race([res.clone().json(), tooLate]))
+  } catch {
+    return {}
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+function notifyCreditLimit(res: Response, url: string, numbers: CreditNumbers): void {
   if (typeof window === 'undefined') return
   let detail: CreditModalDetail | null = null
-  if (res.status === 402) detail = { kind: 'depleted' }
+  if (res.status === 402) detail = { kind: 'depleted', ...numbers }
   // 401 = 비로그인. 게스트 폐지 후 모든 gated 액션은 로그인 필수 → blur 로그인
   // 모달로 유도(LoginModalContext 가 'guest' 이벤트를 수신). (audit 2026-06)
   // 요청 경로로 맥락을 붙여 모달이 "질문은 저장해 뒀어요" 같은 맞춤 안내를 고른다.
@@ -111,8 +135,12 @@ export async function apiFetch(url: string, options?: ApiFetchOptions): Promise<
     headers,
     credentials: 'include', // Ensure cookies are sent with requests
   })
-  // 크레딧/게스트 한도 응답이면 전역 모달 신호. body 는 안 읽으므로 스트림 안전.
-  if (!suppressAuthModal) notifyCreditLimit(response, url)
+  // 크레딧/게스트 한도 응답이면 전역 모달 신호. body 는 402 의 사본만 읽으므로 스트림 안전.
+  // 신호는 이 함수가 돌아가기 전에 나간다 — 부른 화면이 뒤이어 여는 창이 수를 지우지 않게.
+  if (!suppressAuthModal) {
+    const numbers = response.status === 402 ? await creditNumbersIn(response) : {}
+    notifyCreditLimit(response, url, numbers)
+  }
   // 과금 라우트 응답이면 잔액 위젯 재조회 신호 (모달 억제 여부와 무관).
   notifyCreditBalanceMaybeChanged(url, fetchOptions.method ?? undefined)
   return response
