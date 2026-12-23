@@ -1,0 +1,41 @@
+/* 이 화면은 위쪽 줄이 따로 있다. 사이트 공통 머리줄과 겹치지 않게 한다. */
+:global(html):has(.daily) :global([data-header-theme]) {
+  display: none;
+}
+
+/* 이 화면의 위쪽 줄은 오른쪽 끝에 단추가 없다. 글이 줄 끝에서 끝나게 한다. */
+.daily header {
+  padding-right: 20px;
+}
+
+.daily header span {
+  padding-right: 0;
+}
+
+@media (min-width: 900px) and (min-height: 480px) {
+  .daily header {
+    padding-right: 40px;
+  }
+}
+
+.daily header svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 말이 다 나온 다음 글 끝에. */
+.fine {
+  composes: fine from './TarotTable.module.css';
+  margin: 14px 0 0;
+}
+
+.ask {
+  composes: button from './TarotTable.module.css';
+  flex: 1;
+  min-height: var(--min);
+  padding: 8px 10px;
+  text-decoration: none;
+}
