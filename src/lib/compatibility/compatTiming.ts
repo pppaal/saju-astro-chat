@@ -20,7 +20,7 @@ import type { SajuFacts } from '@/lib/destiny/sajuFacts'
 import { daeunWindows, yearWindows, type PeriodWindow } from '@/lib/calendar-engine/periodPillars'
 import { detectLuckRelationsAll, type NatalStemBranchPillars } from '@/lib/saju/currentUnse'
 import { addDaysYmd, ymdInTz } from '@/lib/destiny/fullDate'
-import { currentDaeunFrom, preciseDaeunDate } from '@/lib/destiny/daeunDates'
+import { currentDaeunFrom, nextDaeunFrom, preciseDaeunDate } from '@/lib/destiny/daeunDates'
 import { formatRelationTokens, noRelationLabel, tenGodsPair } from '@/lib/destiny/relationTokens'
 import { monthRelations, monthTimelineWindows } from '@/lib/destiny/monthTimeline'
 import { formatDaeunStartAlt, natalPillarStability } from '@/lib/destiny/natalStability'
@@ -308,13 +308,14 @@ export async function buildCompatTiming(input: CompatTimingInput): Promise<Compa
               today,
               lang
             )
-            const nx = at.next && `${at.next.stem}${at.next.branch}`
-            const nxExact = at.next && preciseDaeunDate(s.facts, at.next.startAge, s.birthTz)
-            const nxPart = !at.next
-              ? ''
-              : nxExact && nxExact > today
-                ? L(` · 다음 ${nx} ${nxExact}쯤부터`, ` · next ${nx} from around ${nxExact}`)
-                : next(`${nx}`, at.next.startDate)
+            const nxPart = at.next
+              ? nextDaeunFrom(
+                  at.next,
+                  preciseDaeunDate(s.facts, at.next.startAge, s.birthTz),
+                  today,
+                  lang
+                )
+              : ''
             return `${s.label} ${at.w.startAge}~${endAge}${L('세', '')} ${at.w.stem}${at.w.branch}${cur}${startAlt}${nxPart}`
           }
           if (s.preDaeun) {

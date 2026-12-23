@@ -89,7 +89,7 @@ const P2 = {
   ],
 }
 
-async function build(pair: typeof P1, lang: 'en' | 'ko' = 'en') {
+async function build(pair: typeof P1, lang: 'en' | 'ko' = 'en', now: Date = NOW) {
   const parsed = compatibilityCounselorRequestSchema.parse({
     persons: pair.persons,
     lang,
@@ -106,7 +106,7 @@ async function build(pair: typeof P1, lang: 'en' | 'ko' = 'en') {
     persons: parsed.persons as never,
     seeds: seeds as never,
     viewerTz: pair.userTimezone,
-    now: NOW,
+    now,
     lang,
     sources,
     withAstro: true,
@@ -155,6 +155,31 @@ describeRealEphemeris('compat counselor context — LEAN+ rows (real ephemeris, 
     expect(stable).toMatch(/^A ~Moon → B 6H\.\.7H$/m)
     expect(stable).toMatch(/Moon~ Taurus 2\d°–2\d°/)
     expect(stable).not.toMatch(/^A Moon /m)
+  })
+
+  // 절기 사흘 안에 태어난 사람 — 정밀 전환(2026-12-03)은 지났고 만 31세 생일(2027-05-03)은 아직이다.
+  it('a ten-year cycle whose exact turn has passed: Timing names the date the cycle rows name', async () => {
+    const early = {
+      ...P1.persons[1],
+      date: '1996-05-03',
+      time: '07:10',
+      city: 'Atlanta',
+      latitude: 33.749,
+      longitude: -84.388,
+      timeZone: 'America/New_York',
+    }
+    const pair = { userTimezone: 'America/New_York', persons: [early, P1.persons[1]] }
+    const now = new Date('2026-12-26T17:00:00Z')
+    const en = await build(pair, 'en', now)
+    expect(en.timing).toContain(
+      'daeun: A 21~30 乙未 from around 2016-12-03 · next 丙申 from 2027-05-03 (exact turn around 2026-12-03; its energy is already coming in) | B '
+    )
+    expect(en.stable).toMatch(/^A 31~40 2026-12-03~2036-12-02 丙申 /m)
+    const ko = await build(pair, 'ko', now)
+    expect(ko.timing).toContain(
+      '다음 丙申 2027-05-03부터 (정밀 전환은 2026-12-03쯤 — 이미 그 기운이 들어오는 중) | B '
+    )
+    expect(ko.stable).toMatch(/^A 31~40세 2026-12-03~2036-12-02 丙申 /m)
   })
 
   it('P2 C2–C7: one-clock Timing rows with full dates', async () => {

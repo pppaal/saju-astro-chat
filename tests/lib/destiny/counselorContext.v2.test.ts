@@ -206,6 +206,35 @@ describe('F4 — the ten-year cycle turns at its precise date (display only)', (
     )
   })
 
+  // 절기 사흘 안에 태어나면 첫 대운이 한 살 전에 열린다(표기는 1세부터) — 정밀 전환이 생일보다 먼저 온다.
+  it('precise turn passed, whole age not yet: both dates, and the life map names the same turn', async () => {
+    const early: DestinyBirth = {
+      birthDate: '1996-05-03',
+      birthTime: '07:10',
+      gender: 'male',
+      timezone: 'America/New_York',
+      latitude: 33.749,
+      longitude: -84.388,
+    }
+    const at = (ymd: string, lang: 'en' | 'ko') =>
+      buildDestinyContext(early, new Date(`${ymd}T17:00:00Z`), lang, undefined, SAJU_ONLY)
+    const en = await at('2026-12-26', 'en')
+    expect(en.daily).toContain(
+      'daeun now 乙未 from around 2016-12-03 · next 丙申 from 2027-05-03 (exact turn around 2026-12-03; its energy is already coming in)'
+    )
+    expect(en.stable).toMatch(/^31~40 2026-12-03~2036-12-02 丙申 /m)
+    const ko = await at('2026-12-26', 'ko')
+    expect(ko.daily).toContain(
+      '현재 대운 乙未 2016-12-03쯤부터 · 다음 丙申 2027-05-03부터 (정밀 전환은 2026-12-03쯤 — 이미 그 기운이 들어오는 중)'
+    )
+    expect(ko.stable).toMatch(/^31~40세 2026-12-03~2036-12-02 丙申 /m)
+    // 그 앞과 생일 뒤엔 날짜 하나뿐이다.
+    expect((await at('2026-12-01', 'en')).daily).toContain('· next 丙申 from around 2026-12-03\n')
+    expect((await at('2027-05-04', 'en')).daily).toContain(
+      'daeun now 丙申 from around 2026-12-03 ·'
+    )
+  })
+
   it('before the first cycle: its precise start date', async () => {
     const en = (await buildDestinyContext(KID, DEC7, 'en', undefined, SAJU_ONLY)).daily
     expect(en).toContain('daeun starts around 2033-06-05')

@@ -3,7 +3,7 @@
  * 값은 손으로: 첫 대운이 2003-09-13 12:00 UTC 에 8세로 열리면 두 번째는 태양년 10년 뒤(3,652.422일).
  */
 import { describe, expect, it } from 'vitest'
-import { currentDaeunFrom, preciseDaeunDate } from '@/lib/destiny/daeunDates'
+import { currentDaeunFrom, nextDaeunFrom, preciseDaeunDate } from '@/lib/destiny/daeunDates'
 
 type Facts = Parameters<typeof preciseDaeunDate>[0]
 const facts = (daeWoon: { startAtMs?: number; startAge?: number } | undefined) =>
@@ -57,5 +57,34 @@ describe('currentDaeunFrom', () => {
   it('정밀 날짜를 모르면 정수 나이 날짜만', () => {
     expect(currentDaeunFrom('2026-05-15', null, '2026-12-26', 'en')).toBe(' from 2026-05-15')
     expect(currentDaeunFrom('2026-05-15', null, '2026-12-26', 'ko')).toBe(' 2026-05-15부터')
+  })
+})
+
+describe('nextDaeunFrom', () => {
+  const next = { stem: '丙', branch: '申', startDate: '2027-05-03' }
+
+  it('정밀 날짜가 앞에 있으면 그날', () => {
+    expect(nextDaeunFrom(next, '2027-12-03', '2026-12-26', 'en')).toBe(
+      ' · next 丙申 from around 2027-12-03'
+    )
+    expect(nextDaeunFrom(next, '2027-12-03', '2026-12-26', 'ko')).toBe(
+      ' · 다음 丙申 2027-12-03쯤부터'
+    )
+  })
+
+  it('정밀 순간은 지났는데 정수 나이로는 아직이면 두 날짜를 함께(그날 당일도)', () => {
+    for (const today of ['2026-12-26', '2026-12-03']) {
+      expect(nextDaeunFrom(next, '2026-12-03', today, 'en')).toBe(
+        ' · next 丙申 from 2027-05-03 (exact turn around 2026-12-03; its energy is already coming in)'
+      )
+      expect(nextDaeunFrom(next, '2026-12-03', today, 'ko')).toBe(
+        ' · 다음 丙申 2027-05-03부터 (정밀 전환은 2026-12-03쯤 — 이미 그 기운이 들어오는 중)'
+      )
+    }
+  })
+
+  it('정밀 날짜를 모르면 정수 나이 날짜만', () => {
+    expect(nextDaeunFrom(next, null, '2026-12-26', 'en')).toBe(' · next 丙申 from 2027-05-03')
+    expect(nextDaeunFrom(next, null, '2026-12-26', 'ko')).toBe(' · 다음 丙申 2027-05-03부터')
   })
 })

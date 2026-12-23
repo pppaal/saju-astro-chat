@@ -48,3 +48,24 @@ export function currentDaeunFrom(
     ? `${from} (정밀 전환은 ${exact}쯤 — 그때까지 앞 대운 기운이 남음)`
     : `${from} (exact turn around ${exact}; the previous cycle lingers until then)`
 }
+
+/**
+ * 다음 대운의 시작 — ' · next 壬申 from around 2035-06-12'. 정밀 순간은 이미 지났는데 정수 나이로는 아직이면
+ * (절기 사흘 안에 태어나 첫 대운을 1세로 올려 적는 사람) 정수 나이 날짜 옆에 정밀 날짜를 함께 적는다 — 평생
+ * 지도와 커플 해마다의 대운 줄은 정밀 날짜로 적으므로, 덧붙이지 않으면 두 줄이 서로 다른 날을 말한다.
+ */
+export function nextDaeunFrom(
+  next: { stem: string; branch: string; startDate: string },
+  exact: string | null,
+  today: string,
+  locale: 'ko' | 'en'
+): string {
+  const ko = locale === 'ko'
+  const name = `${ko ? ' · 다음' : ' · next'} ${next.stem}${next.branch}`
+  if (exact && exact > today) return ko ? `${name} ${exact}쯤부터` : `${name} from around ${exact}`
+  const from = ko ? `${name} ${next.startDate}부터` : `${name} from ${next.startDate}`
+  if (!exact) return from
+  return ko
+    ? `${from} (정밀 전환은 ${exact}쯤 — 이미 그 기운이 들어오는 중)`
+    : `${from} (exact turn around ${exact}; its energy is already coming in)`
+}

@@ -26,7 +26,7 @@ import {
 } from '@/lib/destiny/natalMoonRange'
 import { oppositeSignChange, type NatalSignChange } from '@/lib/destiny/natalSignChange'
 import { DAEUN_SPAN_YEARS } from '@/lib/saju/daeunAge'
-import { currentDaeunFrom, preciseDaeunDate } from '@/lib/destiny/daeunDates'
+import { currentDaeunFrom, nextDaeunFrom, preciseDaeunDate } from '@/lib/destiny/daeunDates'
 import { lunarToSolar } from '@/lib/saju/lunarDate'
 import {
   formatAreaIndex,
@@ -1508,16 +1508,11 @@ function buildSajuSection(
         const next = daeunWindows(daeunSrc, oneDay(after)).find((x) => x.startDate === after)
         // F4 — 바뀌는 날은 정밀 순간(3일 = 1년, 내림 없음)의 날짜로. 현재 대운 판정은 엔진(정수
         // 나이) 그대로라, 정밀 날짜가 그 판정과 어긋나는 틈(정수 나이로는 이미 바뀌었는데 정밀
-        // 순간은 아직)에는 엔진 날짜를 두고 정밀 날짜를 덧붙인다.
+        // 순간은 아직, 또는 그 반대)에는 엔진 날짜를 두고 정밀 날짜를 덧붙인다.
         const curFrom = currentDaeunFrom(w.startDate, exactDaeunDate(cur.age), todayIso, locale)
-        const nextExact = next ? exactDaeunDate(cur.age + DAEUN_SPAN_YEARS) : null
-        const nextPart =
-          next && nextExact && nextExact > todayIso
-            ? L(
-                ` · 다음 ${next.stem}${next.branch} ${nextExact}쯤부터`,
-                ` · next ${next.stem}${next.branch} from around ${nextExact}`
-              )
-            : nextTag(next)
+        const nextPart = next
+          ? nextDaeunFrom(next, exactDaeunDate(cur.age + DAEUN_SPAN_YEARS), todayIso, locale)
+          : ''
         timing.push(
           `${L('현재 대운', 'daeun now')} ${w.stem}${w.branch}${curFrom}${beganToday(w)}${nextPart}`
         )
