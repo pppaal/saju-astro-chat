@@ -21,7 +21,7 @@ const WORDS = {
     failed: 'We couldn’t get your invite link. Please try again.',
     share: {
       title: 'DestinyPal invite',
-      text: 'Check your free Saju & compatibility on DestinyPal!',
+      text: 'Get a free reading from your birthday on DestinyPal.',
     },
   },
   ko: {
