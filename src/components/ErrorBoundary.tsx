@@ -2,6 +2,7 @@
 
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { PlainScreen } from '@/components/site/PlainScreen'
+import { MAIN_ID } from '@/components/site/RootParts'
 import { useStaleChunkReload } from '@/hooks/useStaleChunkReload'
 import { cookieLocale } from '@/i18n/cookieLocale'
 import { logger } from '@/lib/logger'
@@ -18,7 +19,12 @@ interface ErrorBoundaryProps {
 function Crash({ error }: { error: Error & { digest?: string } }) {
   // A page that was open during a deploy asks for files that are gone. One reload fixes that.
   const reloading = useStaleChunkReload(error)
-  return reloading ? null : <PlainScreen locale={cookieLocale()} code={error.digest} />
+  if (reloading) return null
+  return (
+    <main id={MAIN_ID}>
+      <PlainScreen locale={cookieLocale()} code={error.digest} />
+    </main>
+  )
 }
 
 /**
