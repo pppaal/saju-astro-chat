@@ -1,0 +1,157 @@
+/* Where the parts of the profile stand. How they look is decided in components/site. */
+
+/* On a phone one after the other. On a wide screen two parts stand beside each other, so more of it
+   is in sight at once. */
+.columns {
+  display: grid;
+  gap: var(--site-gap-7);
+  margin-top: var(--site-gap-7);
+}
+
+.columns > div {
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    column-gap: var(--site-gap-8);
+  }
+
+  /* The money beside the birth details and the people. */
+  .money {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
+
+/* Under the name. */
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--site-gap-3) var(--site-gap-4);
+}
+
+.photo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  overflow: hidden;
+  border: var(--site-line);
+  border-radius: 50%;
+  background: var(--site-paper-deep);
+  color: var(--site-ink);
+  font-size: var(--site-text-h2);
+  cursor: pointer;
+}
+
+.photo > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.topButtons,
+.nameForm,
+.under {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--site-gap-5);
+}
+
+/* Beside the photo, on two lines where one is too short. */
+.topButtons {
+  flex: 1 1 12rem;
+}
+
+.nameForm {
+  flex: 1 1 18rem;
+  align-items: end;
+  gap: var(--site-gap-3);
+  max-width: 34rem;
+}
+
+.nameForm > :first-child {
+  flex: 1 1 14rem;
+}
+
+.problem {
+  flex-basis: 100%;
+  margin-top: var(--site-gap-3);
+  color: var(--site-seal-deep);
+}
+
+/* The button under what it belongs to. */
+.under {
+  margin-top: var(--site-gap-5);
+}
+
+.note {
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+}
+
+/* A purchase or a person: what it is, a line of details, and what can be done with it. */
+.rows {
+  margin: 0;
+  padding: 0;
+  border-top: var(--site-line);
+  list-style: none;
+}
+
+.rows > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--site-gap-1) var(--site-gap-4);
+  padding-block: var(--site-gap-3);
+  border-bottom: var(--site-line-thin);
+}
+
+.rows > li:last-child {
+  border-bottom: var(--site-line);
+}
+
+.what {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.first {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--site-gap-4);
+  color: var(--site-ink);
+}
+
+.first > strong {
+  min-width: 0;
+  font-weight: 600;
+}
+
+.first > span {
+  flex: none;
+}
+
+/* Two short facts: below each other on a phone, beside each other where there is room. */
+.what > .note > span {
+  display: block;
+}
+
+@media (min-width: 640px) {
+  .what > .note > span {
+    display: inline-block;
+    margin-right: var(--site-gap-4);
+  }
+}
+
+.fields {
+  display: grid;
+  gap: var(--site-gap-4);
+}
