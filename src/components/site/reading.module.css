@@ -16,7 +16,7 @@
   margin-top: var(--site-gap-4);
 }
 
-p + .facts {
+p:not(.facts) + .facts {
   margin-top: var(--site-gap-3);
 }
 
