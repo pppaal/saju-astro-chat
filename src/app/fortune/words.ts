@@ -11,6 +11,8 @@ interface FortuneWords {
     title: string
     /** Under the title: what this is and how it is worked out. */
     about: string
+    /** `ipchun`: when the animal year turns. */
+    find: { title: string; lead: string; ipchun: string }
     list: string
     next: string
   }
@@ -40,6 +42,12 @@ export const FORTUNE_WORDS: Record<SiteLocale, FortuneWords> = {
       title: 'Korean Zodiac Daily Fortune',
       about:
         'In Korean astrology every day has its own animal and element. We compare today’s with each of the 12 animals using the classic rules of harmony and clash — the same date always gives the same answer, not AI guesswork.',
+      find: {
+        title: 'Find your animal',
+        lead: 'Pick the year you were born.',
+        ipchun:
+          'Your animal year starts at Ipchun, the “start of spring” around February 4, not on January 1. Born in January or early February? You count as the year before.',
+      },
       list: 'Today for all 12 animals',
       next: 'Your zodiac sign is one of eight characters in a full Saju chart. The Fortune Calendar reads each day from your complete birth chart.',
     },
@@ -70,6 +78,12 @@ export const FORTUNE_WORDS: Record<SiteLocale, FortuneWords> = {
       title: '띠별 오늘의 운세',
       about:
         '한국 사주에서는 날마다 동물과 오행이 하나씩 붙어요. 오늘의 동물을 12띠 각각과 견주어 잘 맞는지, 부딪히는지를 옛 규칙대로 계산합니다 — AI가 지어내는 글이 아니라, 같은 날짜엔 언제나 같은 답이 나와요.',
+      find: {
+        title: '내 띠 찾기',
+        lead: '태어난 해를 고르세요.',
+        ipchun:
+          '띠는 1월 1일이 아니라 입춘(봄의 시작, 2월 4일 무렵)에 바뀌어요. 1월이나 2월 초에 태어났다면 앞 해의 띠예요.',
+      },
       list: '12띠 오늘의 운세',
       next: '띠는 사주 여덟 글자 중 한 글자(년지)만 본 대략적 흐름입니다. 운흐름 캘린더는 생년월일시 전체로 하루하루를 봐요.',
     },

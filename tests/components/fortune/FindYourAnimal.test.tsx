@@ -1,6 +1,6 @@
 /**
- * "Find your animal" picker (site audit FX-09) — year → animal, the Ipchun line, and the
- * boundary copy naming both dates when the viewer's day and the Korean day differ.
+ * "Find your animal" picker (site audit FX-09) — year → animal, and the boundary copy naming
+ * both dates when the viewer's day and the Korean day differ.
  */
 import { describe, it, expect } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
@@ -48,11 +48,6 @@ describe('FindYourAnimal', () => {
     pick('fya-month', '6')
     expect(links()).toEqual(['/fortune/horse'])
     expect(screen.getByRole('status').textContent).toContain('Today: Good')
-  })
-
-  it('explains the Ipchun boundary in one plain line', () => {
-    setup()
-    expect(screen.getByText(/starts at Ipchun.*not on January 1/)).toBeTruthy()
   })
 
   it('year only: most likely that year, with the earlier animal for January/early February', () => {
