@@ -82,6 +82,12 @@
 }
 
 @media print {
+  /* The root layout writes its old dark ground into <html style>, and a browser prints that as a black frame. */
+  :root:has(.sheet) {
+    color-scheme: light !important;
+    background-color: transparent !important;
+  }
+
   .sheet {
     --site-text-body: 0.8125rem;
     --site-text-small: 0.75rem;

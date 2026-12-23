@@ -1,4 +1,5 @@
 /** The sheet to print for a class or a library: right days, all twelve animals, nothing for sale. */
+import { readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -53,6 +54,13 @@ describe('the sheet to print', () => {
   it('waits for no picture, or it would be missing on paper', () => {
     expect(main.querySelectorAll('img')).toHaveLength(13)
     expect(main.querySelectorAll('img[loading="lazy"]')).toHaveLength(0)
+  })
+
+  it('prints on white, although the root layout writes a dark ground into <html style>', () => {
+    const css = readFileSync('src/components/zodiacYear/printSheet.module.css', 'utf8')
+    expect(css.slice(css.indexOf('@media print'))).toMatch(
+      /:root:has\(\.sheet\) \{\s*color-scheme: light !important;\s*background-color: transparent !important;/
+    )
   })
 
   it('sells nothing: the only links are the hub and the sources', () => {
