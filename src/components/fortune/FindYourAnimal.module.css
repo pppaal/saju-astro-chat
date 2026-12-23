@@ -1,0 +1,12 @@
+/* The answer under the fields: a sheet as wide as they are, its buttons side by side. */
+
+.answer {
+  max-width: var(--site-width-text);
+  margin-top: var(--site-gap-5);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--site-gap-3);
+}

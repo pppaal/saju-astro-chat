@@ -14,16 +14,24 @@
 // aria 모두). KO 는 그대로 '(乙丑)' + title '오늘의 일진(한자)'.
 
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import FortuneZoneSync from '@/components/fortune/FortuneZoneSync'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { generateJsonLd, generateLocalizedMetadata } from '@/components/seo/SEO'
+import { animalArt } from '@/components/site/animalArt'
+import { Article, Facts, Meter, Verdict } from '@/components/site/Article'
+import { NameList } from '@/components/site/NameList'
+import { NextStep } from '@/components/site/NextStep'
+import { Prose } from '@/components/site/Prose'
+import { Section } from '@/components/site/Section'
+import { SitePage } from '@/components/site/SitePage'
+import { TextLink } from '@/components/site/TextLink'
 import { computeZodiacDaily, getAnimalBySlug, ZODIAC_ANIMALS } from '@/lib/fortune/zodiacDaily'
 import { computeZodiacDayDetail } from '@/lib/fortune/zodiacDayDetail'
-import { articleFor } from '@/lib/fortune/findAnimal'
-import FortuneZoneSync from '@/components/fortune/FortuneZoneSync'
-import FortuneZoneCity from '@/components/fortune/FortuneZoneCity'
+import { DayFacts } from '../DayFacts'
 import { fortuneToday } from '../fortuneToday'
+import { FORTUNE_WORDS } from '../words'
+import styles from './animal.module.css'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -72,14 +80,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   )
 }
 
-const GRADE_TINT: Record<number, { fg: string; bg: string }> = {
-  5: { fg: '#2f7d4f', bg: 'rgba(47,125,79,0.10)' },
-  4: { fg: '#4f7d2f', bg: 'rgba(79,125,47,0.10)' },
-  3: { fg: '#6c665b', bg: 'rgba(108,102,91,0.10)' },
-  2: { fg: '#a9683b', bg: 'rgba(169,104,59,0.10)' },
-  1: { fg: '#a94b3b', bg: 'rgba(169,75,59,0.10)' },
-}
-
 export default async function ZodiacFortunePage({ params }: Props) {
   const { animal: slug } = await params
   const animal = getAnimalBySlug(slug)
@@ -87,15 +87,14 @@ export default async function ZodiacFortunePage({ params }: Props) {
     notFound()
   }
   const { now, locale, zone, ymd } = await fortuneToday()
-  const isKo = locale === 'ko'
+  const { all, animal: w } = FORTUNE_WORDS[locale]
   const f = computeZodiacDaily(animal, now, zone.timeZone)
   const detail = computeZodiacDayDetail(animal, ymd)
-  const tint = GRADE_TINT[f.grade]
-  const nameOf = (a: { ko: string; en: string }) => (isKo ? a.ko : a.en)
+  const name = animal[locale]
 
   const pageJsonLd = generateJsonLd({
     type: 'WebPage',
-    name: isKo ? `${animal.ko} 오늘의 운세` : `${animal.en} Daily Fortune`,
+    name: w.title(name),
     description: f.message[locale],
     url: `${baseUrl}/fortune/${slug}`,
   })
@@ -103,249 +102,95 @@ export default async function ZodiacFortunePage({ params }: Props) {
     type: 'BreadcrumbList',
     breadcrumbs: [
       { name: 'Home', url: '' },
-      { name: isKo ? '띠별 오늘의 운세' : 'Daily Zodiac Fortune', url: '/fortune' },
-      { name: isKo ? animal.ko : animal.en, url: `/fortune/${slug}` },
+      { name: all, url: '/fortune' },
+      { name, url: `/fortune/${slug}` },
     ],
   })
 
   return (
-    <main
-      style={{
-        minHeight: '100vh',
-        background:
-          'radial-gradient(900px 620px at 25% 8%, rgba(99,124,200,0.07), transparent 60%),' +
-          'radial-gradient(820px 700px at 85% 100%, rgba(212,181,114,0.16), transparent 60%),' +
-          'linear-gradient(160deg, #fbf9f4 0%, #f4efe5 58%, #f8f5ee 100%)',
-        color: '#2a2722',
-      }}
+    <SitePage
+      locale={locale}
+      title={w.title(name)}
+      art={animalArt(slug)}
+      intro={
+        <DayFacts
+          locale={locale}
+          date={f.date}
+          timeZone={zone.timeZone}
+          dateLabel={f.dateLabel[locale]}
+          dayName={detail.dayName[locale]}
+          hanja={f.dayGanzhi.hanja}
+        >
+          <TextLink key="find" href="/fortune#find">
+            {w.notSure}
+          </TextLink>
+        </DayFacts>
+      }
     >
       <JsonLd data={pageJsonLd} />
       <JsonLd data={breadcrumbJsonLd} />
       <FortuneZoneSync serverDate={f.date} />
-      {/* 위 여백 = 떠 있는 글로벌 헤더(56px) 아래로 — 빵부스러기가 헤더 밑에 깔려 눌리지 않던 문제(FX-11). */}
-      <div
-        style={{
-          maxWidth: 680,
-          margin: '0 auto',
-          padding: 'calc(64px + env(safe-area-inset-top)) 20px 96px',
-        }}
+      <Article
+        next={
+          <NextStep
+            topic="calendar"
+            locale={locale}
+            text={w.next(name)}
+            also={{ href: '/free', label: w.free }}
+          />
+        }
+        more={
+          <Section title={w.others}>
+            <NameList
+              items={ZODIAC_ANIMALS.filter((a) => a.slug !== animal.slug).map((a) => ({
+                href: `/fortune/${a.slug}`,
+                label: a[locale],
+              }))}
+            />
+            <Facts
+              items={[
+                <TextLink key="all" href="/fortune">
+                  {all}
+                </TextLink>,
+              ]}
+            />
+          </Section>
+        }
       >
-        <nav style={{ fontSize: 13, color: '#6c665b', marginBottom: 24 }}>
-          <Link href="/" style={{ color: '#6c665b' }}>
-            {isKo ? '홈' : 'Home'}
-          </Link>
-          {' · '}
-          <Link href="/fortune" style={{ color: '#6c665b' }}>
-            {isKo ? '띠별 오늘의 운세' : 'Daily Zodiac Fortune'}
-          </Link>
-          {' · '}
-          <span style={{ color: '#a9833b' }}>{isKo ? animal.ko : animal.en}</span>
-        </nav>
-
-        <h1 style={{ fontSize: 30, lineHeight: 1.25, margin: '0 0 6px', fontWeight: 700 }}>
-          {animal.emoji} {isKo ? `${animal.ko} 오늘의 운세` : `${animal.en} Daily Fortune`}
-        </h1>
-        <p style={{ fontSize: 14, color: '#8a8474', margin: '0 0 4px' }}>
-          {f.dateLabel[locale]} ·{' '}
-          {isKo ? `오늘은 ${detail.dayName.ko}의 날` : `Today is a ${detail.dayName.en} day`}
-          {/* 일진 한자는 KO 에서만(머리 주석). */}
-          {isKo && (
-            <>
-              {' '}
-              <span title="오늘의 일진(한자)">({f.dayGanzhi.hanja})</span>
-            </>
-          )}
-        </p>
-        <p style={{ fontSize: 12.5, color: '#8a8474', margin: '0 0 22px' }}>
-          {/* 도시 이름은 마운트 뒤 기기 존으로(날짜가 같을 때) — FortuneZoneCity. */}
-          {isKo ? (
-            <>
-              날짜는 <FortuneZoneCity serverZone={zone.timeZone} serverDate={f.date} /> 시간 기준
-              ·{' '}
-            </>
-          ) : (
-            <>
-              Dates follow <FortuneZoneCity serverZone={zone.timeZone} serverDate={f.date} /> time
-              ·{' '}
-            </>
-          )}
-          <Link href="/fortune#find" style={{ color: '#7a6127' }}>
-            {isKo ? '내 띠가 맞는지 확인하기' : 'Not sure this is your animal?'}
-          </Link>
-        </p>
-
-        <p
-          style={{
-            display: 'inline-block',
-            padding: '6px 14px',
-            borderRadius: 999,
-            fontSize: 14,
-            fontWeight: 700,
-            color: tint.fg,
-            background: tint.bg,
-            border: `1px solid ${tint.fg}33`,
-            margin: '0 0 20px',
-          }}
-        >
-          {isKo ? '오늘의 흐름 · ' : 'Today · '}
-          {f.gradeLabel[locale]}
-        </p>
-
-        <p style={{ fontSize: 16.5, lineHeight: 1.85, margin: '0 0 18px', color: '#3c372c' }}>
-          {f.message[locale]}
-        </p>
-
-        <p
-          style={{
-            margin: '0 0 30px',
-            padding: '12px 16px',
-            borderRadius: 10,
-            background: 'rgba(169,131,59,0.08)',
-            borderLeft: '3px solid #a9833b',
-            fontSize: 14.5,
-            lineHeight: 1.7,
-            color: '#55503f',
-          }}
-        >
-          <strong style={{ color: '#7a6127' }}>
-            {isKo ? '오늘의 조언 · ' : 'Today’s advice · '}
-          </strong>
-          {f.advice[locale]}
-        </p>
-
-        {/* 엔진 사실을 쉬운 말로 — 왜 이런 날인지 · 오행 · 이번 주 · 잘 맞는 띠 */}
-        <section style={{ margin: '0 0 30px' }}>
-          <h2 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 8px', color: '#3c372c' }}>
-            {isKo ? '왜 이런 날일까요' : 'Why today looks like this'}
-          </h2>
-          <p style={{ fontSize: 15, lineHeight: 1.8, margin: '0 0 10px', color: '#3c372c' }}>
-            {detail.why[locale]}
+        <Prose>
+          <Verdict value={f.grade}>
+            {w.today} · {f.gradeLabel[locale]}
+          </Verdict>
+          <p>{f.message[locale]}</p>
+          <p>
+            <strong>{w.advice} · </strong>
+            {f.advice[locale]}
           </p>
-          <p style={{ fontSize: 15, lineHeight: 1.8, margin: '0 0 10px', color: '#3c372c' }}>
-            {detail.elements[locale]}
-          </p>
-          {detail.layersNote && (
-            <p
-              data-day-layers-note=""
-              style={{ fontSize: 13.5, lineHeight: 1.7, margin: '0 0 10px', color: '#6c665b' }}
-            >
-              {detail.layersNote[locale]}
-            </p>
-          )}
+          <h2>{w.why}</h2>
+          <p>{detail.why[locale]}</p>
+          <p>{detail.elements[locale]}</p>
+          {detail.layersNote && <p data-day-layers-note="">{detail.layersNote[locale]}</p>}
           {detail.inSync.length > 0 && (
-            <p style={{ fontSize: 15, lineHeight: 1.8, margin: 0, color: '#3c372c' }}>
-              {isKo
-                ? `오늘 기운과 가장 잘 맞는 띠: ${detail.inSync.map(nameOf).join(', ')} — 부탁이나 함께할 일을 꺼내기 좋은 상대예요.`
-                : `In step with today: ${detail.inSync.map(nameOf).join(', ')}. People born under these signs are having an easy day — good partners for asks and plans.`}
-            </p>
+            <p>{w.inStep(detail.inSync.map((a) => a[locale]).join(', '))}</p>
           )}
-        </section>
-
-        <section style={{ margin: '0 0 30px' }}>
-          <h2 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 8px', color: '#3c372c' }}>
-            {isKo ? `${animal.ko}의 이번 주` : `Your week as ${articleFor(animal.en)} ${animal.en}`}
-          </h2>
-          <p style={{ fontSize: 15, lineHeight: 1.8, margin: '0 0 10px', color: '#3c372c' }}>
+          <h2>{w.week(name)}</h2>
+          <p>
             {detail.nextStrong
-              ? isKo
-                ? `다음으로 좋은 날: ${detail.nextStrong.label.ko} (${detail.nextStrong.gradeLabel.ko}). 중요한 부탁이나 시작은 그날로 미뤄도 좋아요.`
-                : `Your next strong day: ${detail.nextStrong.label.en} (${detail.nextStrong.gradeLabel.en}). If something big can wait, that’s a good day for it.`
-              : isKo
-                ? '이번 주엔 특별히 튀는 좋은 날이 없어요 — 꾸준함이 이기는 한 주입니다.'
-                : 'No standout day this week — steady effort wins.'}
+              ? w.nextStrong(detail.nextStrong.label[locale], detail.nextStrong.gradeLabel[locale])
+              : w.noStrong}
           </p>
-          <ul
-            aria-label={isKo ? '이번 주 7일' : 'The next 7 days'}
-            style={{
-              listStyle: 'none',
-              margin: 0,
-              padding: 0,
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))',
-              gap: 6,
-            }}
-          >
-            {detail.week.map((w, i) => (
-              <li
-                key={w.date}
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  gap: 8,
-                  padding: '7px 10px',
-                  borderRadius: 9,
-                  fontSize: 13.5,
-                  background: i === 0 ? 'rgba(169,131,59,0.12)' : 'rgba(255,255,255,0.65)',
-                  border: '1px solid rgba(169,131,59,0.16)',
-                  color: '#3c372c',
-                }}
-              >
-                <span>{i === 0 ? (isKo ? '오늘' : 'Today') : w.label[locale]}</span>
-                <strong style={{ color: GRADE_TINT[w.grade].fg }}>{w.gradeLabel[locale]}</strong>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        {/* 해자 한 줄 + 개인화 전환 훅 */}
-        <section
-          style={{
-            padding: '18px 20px',
-            borderRadius: 14,
-            background: 'rgba(255,255,255,0.7)',
-            border: '1px solid rgba(169,131,59,0.22)',
-            marginBottom: 34,
-          }}
-        >
-          <p style={{ fontSize: 13.5, color: '#6c665b', margin: '0 0 10px', lineHeight: 1.65 }}>
-            {isKo
-              ? `이 운세는 오늘의 동물과 ${animal.ko}의 옛 궁합 규칙으로만 계산한 것입니다. 띠는 사주 여덟 글자 중 한 글자 — 생년월일시 전체로 보면 오늘의 답이 달라질 수 있어요.`
-              : `This reading uses only today’s animal and your sign, with the classic rules of harmony and clash. Your birth-year animal is one of eight parts of a full Korean birth chart, so your whole chart may read today differently.`}
-          </p>
-          <p style={{ margin: 0, display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 14 }}>
-            <Link href="/calendar" style={{ color: '#a9833b', fontWeight: 600 }}>
-              {isKo ? '📅 내 사주로 정확하게 보기 →' : '📅 My full-chart day reading →'}
-            </Link>
-            <Link href="/free" style={{ color: '#a9833b', fontWeight: 600 }}>
-              {isKo ? '✨ 무료 도구 전체 →' : '✨ All free tools →'}
-            </Link>
-          </p>
-        </section>
-
-        <h2 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 12px', color: '#3c372c' }}>
-          {isKo ? '다른 띠 보기' : 'Other signs'}
-        </h2>
-        <ul
-          style={{
-            listStyle: 'none',
-            margin: 0,
-            padding: 0,
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: 8,
-          }}
-        >
-          {ZODIAC_ANIMALS.filter((a) => a.slug !== animal.slug).map((a) => (
-            <li key={a.slug}>
-              <Link
-                href={`/fortune/${a.slug}`}
-                style={{
-                  display: 'inline-block',
-                  padding: '6px 12px',
-                  borderRadius: 999,
-                  fontSize: 13,
-                  background: 'rgba(255,255,255,0.65)',
-                  border: '1px solid rgba(169,131,59,0.18)',
-                  color: '#55503f',
-                  textDecoration: 'none',
-                }}
-              >
-                {a.emoji} {isKo ? a.ko : a.en}
-              </Link>
+        </Prose>
+        <ul aria-label={w.sevenDays} className={styles.week}>
+          {detail.week.map((day, i) => (
+            <li key={day.date}>
+              <span>{i === 0 ? (locale === 'ko' ? '오늘' : 'Today') : day.label[locale]}</span>
+              <span>
+                <Meter value={day.grade} /> {day.gradeLabel[locale]}
+              </span>
             </li>
           ))}
         </ul>
-      </div>
-    </main>
+      </Article>
+    </SitePage>
   )
 }
