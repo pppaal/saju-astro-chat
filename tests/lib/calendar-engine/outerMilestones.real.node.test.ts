@@ -217,6 +217,36 @@ describeRealEphemeris('calculateOuterPlanetMilestones — real ephemeris', () =>
     })
   }
 
+  it('a short double pass around a station is the first pass, not the one months later', async () => {
+    // Jupiter crosses the degree and turns back within one 5-day step. The old scan skipped both
+    // passes and gave the last one (1987-01-29, 2015-07-06, 2012-03-18, 2016-08-07).
+    const cases = [
+      ['1951-03-22', 'jupiter_return_3', 33],
+      ['1956-05-15', 'jupiter_return_5', 57],
+      ['1976-05-09', 'jupiter_return_3', 33],
+      ['1992-09-09', 'jupiter_return_2', 21],
+    ] as const
+    for (const [date, kind, fromAge] of cases) {
+      const { birthMs, milestones } = await milestonesFor(date)
+      const m = milestones.find((x) => x.kind === kind)!
+      // astronomy-engine, 6-hour samples: every pass from the window start for six years.
+      const natalLon = lonAt('Jupiter', birthMs)
+      const f = (ms: number) => wrap180(lonAt('Jupiter', ms) - natalLon)
+      const ref: number[] = []
+      const from = birthMs + fromAge * YEAR_MS
+      for (let t = from; t < from + 6 * YEAR_MS; t += DAY_MS / 4) {
+        const a = f(t)
+        const b = f(t + DAY_MS / 4)
+        if (Math.sign(a) !== Math.sign(b) && Math.abs(a - b) < 10) ref.push(t)
+      }
+      expect(ref, date).toHaveLength(3)
+      expect(m.passCount, date).toBe(3)
+      // The two passes are hours to days apart and barely cross, so allow a day.
+      expect(Math.abs(Date.parse(m.exactAt!) - ref[0]) / DAY_MS, date).toBeLessThan(1)
+      expect(Math.abs(Date.parse(m.lastExactAt!) - ref[2]) / DAY_MS, date).toBeLessThan(1)
+    }
+  }, 60_000)
+
   it('the audit repro births: 1980-01-25 → 2009-10, age 29; 1957-03-20 → 1986-12, age 29', async () => {
     const a = (await milestonesFor('1980-01-25')).milestones.find(
       (x) => x.kind === 'saturn_return_1'

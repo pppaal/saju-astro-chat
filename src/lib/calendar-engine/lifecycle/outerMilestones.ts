@@ -213,9 +213,51 @@ export function signedErr(transitLon: number, natalLon: number, angle: 0 | 90 | 
   return wrap180(transitLon - natalLon - angle)
 }
 
+/** 0 에 이 안(°)까지 다가왔다 돌아서면 표본 사이에서 0 을 넘었는지 본다 — 한 간격(≤5일) 안에서
+ *  돌아서며 움직이는 폭은 목성도 약 0.05° 다. */
+const TURN_CHECK_DEG = 0.25
+const GOLDEN = (Math.sqrt(5) - 1) / 2
+
+/**
+ * [lo, hi] 안에서 |f| 가 가장 작아지는 쪽으로 좁히다(황금분할) 0 을 넘은 순간을 만나면 그 JD.
+ * 넘지 않고 돌아섰으면 null. sign = 양 끝에서 f 의 부호.
+ */
+function turnPastZeroJD(
+  f: (jd: number) => number,
+  lo: number,
+  hi: number,
+  sign: number
+): number | null {
+  const g = (jd: number) => sign * f(jd)
+  let a = hi - GOLDEN * (hi - lo)
+  let b = lo + GOLDEN * (hi - lo)
+  let ga = g(a)
+  let gb = g(b)
+  while (hi - lo > BISECT_EPS_DAYS) {
+    if (ga <= 0) return a
+    if (gb <= 0) return b
+    if (ga < gb) {
+      hi = b
+      b = a
+      gb = ga
+      a = hi - GOLDEN * (hi - lo)
+      ga = g(a)
+    } else {
+      lo = a
+      a = b
+      ga = gb
+      b = lo + GOLDEN * (hi - lo)
+      gb = g(b)
+    }
+  }
+  return null
+}
+
 /**
  * 순수 파트 — [startJD, endJD] 를 stepDays 간격으로 스캔해 f 의 *첫* 0 교차를
  * 찾고 이분법으로 좁힌 JD 를 돌려준다. 없으면 null.
+ * 세 표본에서 0 에 가까이 왔다 돌아서면 그 사이도 본다 — 정류 둘레에서 한 간격 안에 두 번
+ * 지나가는 통과(며칠·몇 시간 간격)를 건너뛰면 첫 통과가 몇 달 늦게 잡힌다.
  * 부호가 바뀌어도 |f0 − f1| 가 MAX_STEP_JUMP_DEG 를 넘으면 ±180° 감김이라 건너뛴다.
  *
  * maxRate(°/일, f 변화율 상한)를 주면 목표에서 먼 구간을 건너뛴다: |f| 가 r 이면
@@ -236,14 +278,27 @@ export function findFirstCrossingJD(
   let jd0 = startJD
   let f0 = f(jd0)
   if (f0 === 0) return jd0
+  let jdPrev = jd0
+  let fPrev = f0
   while (jd0 < endJD) {
     const safeSkip = maxRate && maxRate > 0 ? (0.9 * Math.abs(f0)) / maxRate : 0
     const jd1 = Math.min(jd0 + Math.max(stepDays, safeSkip), endJD)
     const f1 = f(jd1)
     if (f1 === 0) return jd1
-    if (Math.sign(f0) !== Math.sign(f1) && Math.abs(f1 - f0) <= MAX_STEP_JUMP_DEG) {
-      let lo = jd0
-      let hi = jd1
+    const s0 = Math.sign(f0)
+    const crossed = s0 !== Math.sign(f1) && Math.abs(f1 - f0) <= MAX_STEP_JUMP_DEG
+    const near = Math.abs(f0)
+    const turned =
+      jdPrev < jd0 &&
+      near <= TURN_CHECK_DEG &&
+      s0 === Math.sign(fPrev) &&
+      s0 === Math.sign(f1) &&
+      near <= Math.abs(fPrev) &&
+      near <= Math.abs(f1)
+    const turnJD = turned ? turnPastZeroJD(f, jdPrev, jd1, s0) : null
+    if (crossed || turnJD != null) {
+      let lo = turnJD != null ? jdPrev : jd0
+      let hi = turnJD ?? jd1
       const loSign = Math.sign(f0)
       while (hi - lo > BISECT_EPS_DAYS) {
         const mid = (lo + hi) / 2
@@ -254,6 +309,8 @@ export function findFirstCrossingJD(
       }
       return (lo + hi) / 2
     }
+    jdPrev = jd0
+    fPrev = f0
     jd0 = jd1
     f0 = f1
   }

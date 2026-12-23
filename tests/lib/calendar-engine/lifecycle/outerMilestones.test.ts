@@ -71,6 +71,19 @@ describe('findFirstCrossingJD — 첫 0 교차 스캔 + 이분법', () => {
     expect(Math.abs(jd! - 300)).toBeLessThan(1 / 1440)
   })
 
+  it('한 간격 안에서 두 번 지나는 짧은 통과도 첫 교차로 잡는다', () => {
+    // 근 52 · 53.5 는 5일 간격 표본(50 · 55) 사이. 그 뒤 200 에서 다시 지난다.
+    const f = (x: number) => 1e-5 * (x - 52) * (x - 53.5) * (200 - x)
+    const jd = findFirstCrossingJD(f, 0, 300, 5)
+    expect(Math.abs(jd! - 52)).toBeLessThan(1 / 1440)
+    expect(findPassClusterJD(f, jd!, 5).map((x) => Math.round(x * 100) / 100)).toEqual([
+      52, 53.5, 200,
+    ])
+    // 다가왔다가 0 을 넘지 않고 돌아서면 교차가 아니다.
+    const near = (x: number) => 1e-3 * (x - 52.5) ** 2 + 1e-4
+    expect(findFirstCrossingJD(near, 0, 300, 5)).toBeNull()
+  })
+
   it('창 안에 교차가 없으면 null (그 마디는 빠진다)', () => {
     expect(findFirstCrossingJD(() => 5, 0, 100, 5)).toBeNull()
     expect(findFirstCrossingJD((x) => x + 1, 0, 100, 5)).toBeNull()
