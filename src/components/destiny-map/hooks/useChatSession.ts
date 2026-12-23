@@ -72,7 +72,8 @@ export function useChatSession(options: UseChatSessionOptions): UseChatSessionRe
   // 갱신해 순서를 흔들지 않는다.
   React.useEffect(() => {
     if (!sessionLoaded) return
-    const convo = messages.filter((m) => m.role !== 'system')
+    // 브라우저만의 도움 답(help 'local')은 서버에 없는 대화다 — 목록·제목에 올리지 않는다.
+    const convo = messages.filter((m) => m.role !== 'system' && m.help !== 'local')
     if (convo.length === 0) return
     const firstUser = convo.find((m) => m.role === 'user')
     const title = (firstUser?.content ?? convo[0]?.content ?? '').trim().slice(0, 60)

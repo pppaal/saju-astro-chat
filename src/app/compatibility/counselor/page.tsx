@@ -10,6 +10,7 @@ import { useClarifierCard } from '@/hooks/useClarifierCard'
 import { useChatAutoScroll } from '@/hooks/useChatAutoScroll'
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock'
 import CounselorSidebar from '@/components/destiny-map/CounselorSidebar'
+import CrisisModal from '@/components/destiny-map/modals/CrisisModal'
 import styles from './compatibility-counselor.module.css'
 import { logger } from '@/lib/logger'
 import { apiFetch } from '@/lib/api'
@@ -148,6 +149,7 @@ function CompatibilityCounselorContent() {
     sendMessage,
     retryLastAnswer,
     queueResumeText,
+    help,
   } = useCompatCounselorChat({
     locale,
     isKo,
@@ -872,7 +874,7 @@ ${result.overallMessage}${result.guidance ? `\n\n**${isKo ? '조언' : 'Guidance
           chartDisabled={
             persons.length < 2 || (!person1Saju && !person1Astro && !person2Saju && !person2Astro)
           }
-          focusToken={focusToken}
+          focusToken={focusToken + (help.focusToken ?? 0)}
           emptyExtra={
             authStatus === 'unauthenticated' ? (
               <CounselorGuestIntro
@@ -918,6 +920,7 @@ ${result.overallMessage}${result.guidance ? `\n\n**${isKo ? '조언' : 'Guidance
         chatTitle={chatTitle}
         chatActions={chatActions}
       />
+      <CrisisModal help={help} />
     </main>
   )
 }

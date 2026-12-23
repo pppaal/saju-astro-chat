@@ -88,6 +88,7 @@ vi.mock('@/app/compatibility/counselor/useCompatCounselorChat', () => {
     sendMessage: h.sendMessage,
     retryLastAnswer: vi.fn(),
     queueResumeText: vi.fn(),
+    help: { lang: null, open: false, ask: vi.fn(), close: vi.fn(), focusToken: undefined },
   }
   return {
     useCompatCounselorChat: (args: { onNeedPair?: (t: string) => void }) => {

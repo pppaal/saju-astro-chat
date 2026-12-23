@@ -34,6 +34,7 @@ import { loadPendingChat, savePendingChat } from '@/lib/chat/pendingChat'
 import { AppHeader, AppHeaderIconButton } from '@/components/ui/AppHeader'
 import CounselorGuestIntro from '@/components/counselor/CounselorGuestIntro'
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock'
+import { preloadHelpCheck } from '@/hooks/useHelpFirst'
 import {
   COUNSELOR_DRAFT_PARAM,
   counselorPathWithoutDraft,
@@ -268,8 +269,19 @@ export default function CounselorPage() {
     if (birthDate && birthTime) return
     if (autoBirthPromptedRef.current) return
     autoBirthPromptedRef.current = true
+    // ?q= 로 온 질문은 곧 전송된다 — 정보가 없으면 그때 onSendBlocked 가 이 창을 연다. 여기서 먼저 열면
+    // 위기 메시지에도 도움 전화보다 생일 창이 먼저 뜬다.
+    if (initialQuestion) return
     setBirthModalOpen(true)
-  }, [profileLoading, resumeChecking, authStatus, initialSessionId, birthDate, birthTime])
+  }, [
+    profileLoading,
+    resumeChecking,
+    authStatus,
+    initialSessionId,
+    birthDate,
+    birthTime,
+    initialQuestion,
+  ])
 
   // Localized failure messages for rename/delete actions — used both by
   // the in-chat ⋮ menu and the sidebar's swipe actions. We prefer the
@@ -603,6 +615,7 @@ function InitialQuestionSender({ question }: { question: string }) {
     // strict-mode 더블 invoke / 리렌더로 effect 가 다시 돌아도 1회만.
     if (sentRef.current) return
     sentRef.current = true
+    void preloadHelpCheck()
     const timer = setTimeout(() => {
       // useSeedEvent 는 detail.text 를 읽는다 — 문자열을 그대로 보내면
       // detail.text 가 undefined 라 자동 전송이 안 됨. { text } 형태로 보낼 것.

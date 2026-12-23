@@ -1,47 +1,67 @@
 'use client'
 
-import React from 'react'
+import { useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { useFocusTrap } from '@/hooks/useFocusTrap'
+import type { HelpFirst } from '@/hooks/useHelpFirst'
 import { useModalDismiss } from '@/hooks/useModalA11y'
+import { crisisMessage } from '@/lib/safety/crisisMessage'
+import { CHAT_I18N } from '../chat-i18n'
+import s from './CrisisModal.module.css'
 
 interface CrisisModalProps {
-  isOpen: boolean
-  onClose: () => void
-  tr: {
-    crisisTitle: string
-    crisisMessage: string
-    crisisHotline: string
-    crisisHotlineNumber: string
-    groundingTip: string
-    crisisClose: string
-  }
-  styles: Record<string, string>
+  help: HelpFirst
+  /** On a page without a conversation the help text stays here after the window is closed. */
+  note?: boolean
 }
 
 /**
  * Crisis support modal with hotline information
  * WCAG 2.1 AA compliant with proper ARIA attributes, focus trap, and keyboard navigation
  */
-export default function CrisisModal({ isOpen, onClose, tr, styles: s }: CrisisModalProps) {
-  const focusTrapRef = useFocusTrap(isOpen)
+export default function CrisisModal({ help, note }: CrisisModalProps) {
+  const { lang, open, close } = help
+  const focusTrapRef = useFocusTrap(open)
 
   // Esc 닫기 + body 스크롤 잠금 (공용 훅).
-  useModalDismiss(isOpen, onClose)
+  useModalDismiss(open, close)
 
-  if (!isOpen) {
+  // Esc closes this window only, not the tarot window it may have opened on.
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      close()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [open, close])
+
+  if (!lang) {
     return null
   }
 
-  return (
+  if (!open) {
+    return note ? (
+      <p className={s.crisisNote} role="status" lang={lang}>
+        {crisisMessage(lang)}
+      </p>
+    ) : null
+  }
+
+  const tr = CHAT_I18N[lang]
+  return createPortal(
     <div
       className={s.crisisModalOverlay}
       role="dialog"
       aria-modal="true"
       aria-labelledby="crisis-modal-title"
       aria-describedby="crisis-modal-description"
+      lang={lang}
       onClick={(e) => {
         if (e.target === e.currentTarget) {
-          onClose()
+          close()
         }
       }}
     >
@@ -57,20 +77,18 @@ export default function CrisisModal({ isOpen, onClose, tr, styles: s }: CrisisMo
         </p>
         <div className={s.crisisHotline}>
           <span className={s.crisisHotlineLabel}>{tr.crisisHotline}:</span>
-          <a href={`tel:${tr.crisisHotlineNumber.split(' ')[0]}`} className={s.crisisHotlineNumber}>
-            {tr.crisisHotlineNumber}
-          </a>
+          {tr.crisisLines.map((line) => (
+            <a key={line.href} href={line.href} className={s.crisisHotlineNumber}>
+              {line.label}
+            </a>
+          ))}
         </div>
         <p className={s.groundingTip}>{tr.groundingTip}</p>
-        <button
-          type="button"
-          className={s.crisisCloseBtn}
-          onClick={onClose}
-          aria-label={tr.crisisClose}
-        >
+        <button type="button" className={s.crisisCloseBtn} onClick={close}>
           {tr.crisisClose}
         </button>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }

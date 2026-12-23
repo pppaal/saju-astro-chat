@@ -35,7 +35,6 @@ describe('CHAT_I18N', () => {
       'crisisTitle',
       'crisisMessage',
       'crisisHotline',
-      'crisisHotlineNumber',
       'crisisClose',
       'welcomeBack',
       'groundingTip',
@@ -64,7 +63,9 @@ describe('CHAT_I18N', () => {
     supportedLanguages.forEach((lang) => {
       englishKeys.forEach((key) => {
         expect(CHAT_I18N[lang][key]).toBeDefined()
-        expect(typeof CHAT_I18N[lang][key]).toBe('string')
+        // Every key is one text, except the list of phone lines.
+        expect(typeof CHAT_I18N[lang][key]).toBe(typeof CHAT_I18N.en[key])
+        if (key !== 'crisisLines') expect(typeof CHAT_I18N[lang][key]).toBe('string')
       })
     })
   })
@@ -77,12 +78,16 @@ describe('CHAT_I18N', () => {
   })
 
   it('keeps expected hotline numbers', () => {
-    // 한국 자살예방상담전화는 2024-01-01 부터 109(옛 1393). CrisisModal 은 첫 낱말로 tel: 링크를 만든다.
-    expect(CHAT_I18N.ko.crisisHotlineNumber).toContain('109')
-    expect(CHAT_I18N.ko.crisisHotlineNumber).not.toContain('1393')
-    expect(CHAT_I18N.ko.crisisHotlineNumber.split(' ')[0]).toBe('109')
-    expect(CHAT_I18N.en.crisisHotlineNumber).toContain('988')
-    expect(CHAT_I18N.en.crisisHotlineNumber.split(' ')[0]).toBe('988')
+    // 한국 자살예방상담전화는 2024-01-01 부터 109(옛 1393). 번호마다 누를 수 있는 링크 하나 — 988 은 문자로도 된다.
+    const hrefs = (lang: 'ko' | 'en') => CHAT_I18N[lang].crisisLines.map((line) => line.href)
+    for (const lang of ['ko', 'en'] as const) {
+      expect(hrefs(lang)).toEqual(expect.arrayContaining(['tel:988', 'sms:988', 'tel:109']))
+      expect(hrefs(lang).join()).not.toContain('1393')
+      for (const { label, href } of CHAT_I18N[lang].crisisLines) {
+        // The number that is dialled is the number on the label.
+        expect(label.replace(/\D/g, '')).toBe(href.replace(/\D/g, ''))
+      }
+    }
   })
 })
 
