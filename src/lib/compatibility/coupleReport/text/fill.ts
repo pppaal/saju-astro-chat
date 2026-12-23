@@ -5,7 +5,8 @@
  * row, {N} is the person the row is about and {O} the other one. The tables hold nothing else, so
  * the Korean text always stands next to the English one it belongs to.
  *
- * Korean names end in 님 (마야 님, 산 님), so the particles after a hole are always 은, 이, 을, 과.
+ * Korean names end in 님 (마야 님, 산 님), so the particles after a name are always 은, 이, 을, 과.
+ * Other words take the right one from the hole itself: {P|과} becomes 꽃과 or 해와.
  */
 import type { Bi } from '../types'
 
@@ -15,16 +16,33 @@ export type Holes = Readonly<Record<string, Bi>>
 /** "the Mountain says" but "The Mountain says" at the start of a sentence or a quote. */
 const startsSentence = (before: string) => /(^|[.?!][”’)]?\s+|[.?!:,]\s*“)$|^“$/.test(before)
 
+/** After a consonant, after a vowel. */
+const PARTICLES: Readonly<Record<string, string>> = {
+  과: '와',
+  은: '는',
+  이: '가',
+  을: '를',
+  이에요: '예요',
+  이고: '고',
+}
+
+function withParticle(word: string, particle: string): string {
+  const code = word.charCodeAt(word.length - 1) - 0xac00
+  const endsInVowel = code >= 0 && code < 11172 && code % 28 === 0
+  return word + (endsInVowel ? PARTICLES[particle] : particle)
+}
+
 function fillOne(text: string, holes: Holes, language: 'en' | 'ko'): string {
   let out = ''
   let rest = text
   for (;;) {
-    const hole = /\{(\w+)\}/.exec(rest)
+    const hole = /\{(\w+)(?:\|([가-힣]+))?\}/.exec(rest)
     if (!hole) return out + rest
     out += rest.slice(0, hole.index)
     const value = holes[hole[1]]?.[language]
     if (value === undefined) throw new Error(`couple text: no value for {${hole[1]}} in "${text}"`)
-    out += startsSentence(out) ? value.charAt(0).toUpperCase() + value.slice(1) : value
+    const word = startsSentence(out) ? value.charAt(0).toUpperCase() + value.slice(1) : value
+    out += hole[2] ? withParticle(word, hole[2]) : word
     rest = rest.slice(hole.index + hole[0].length)
   }
 }
@@ -33,6 +51,15 @@ export const fill = ([en, ko]: Row, holes: Holes = {}): Bi => ({
   en: fillOne(en, holes, 'en'),
   ko: fillOne(ko, holes, 'ko'),
 })
+
+/** Several finished sentences one after the other. */
+export const joined = (...parts: Bi[]): Bi => ({
+  en: parts.map((part) => part.en).join(' '),
+  ko: parts.map((part) => part.ko).join(' '),
+})
+
+/** A table word as a hole value. */
+export const bi = ([en, ko]: Row): Bi => ({ en, ko })
 
 /** The same row for everybody who has it, or another one of the list by the birthdays. */
 export const pickRow = (rows: readonly Row[], turn: number): [row: Row, index: number] => {
