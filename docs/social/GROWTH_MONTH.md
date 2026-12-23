@@ -346,8 +346,8 @@ cannot classify, are flagged for the admin, never answered); "link in bio" appea
 most about 1 in 4 replies and the same reply text is never posted twice on one platform in a
 day; posts and visuals never name planets, houses, aspects or transits (no planetary
 positions are computed for social) and visuals never predict ("you will / you'll"); zodiac-animal pair compatibility is never a topic; no URLs or bare
-domains in Instagram or Threads bodies (the bio link is named only when a post promises a
-concrete free thing); no engagement bait ("send this to", "save this", "tag a friend",
+domains in Instagram or Threads bodies (the bio link is named only when a post promises what
+that link opens on its day, §13); no engagement bait ("send this to", "save this", "tag a friend",
 "quietly like", "comment below") and no template tics ("we see you", "we saw it", "we've all
 seen it"); the auto-publish picker skips any stored draft whose hook or caption hits one of
 these bans (it never fails the run on them); Instagram carries 3–5 real hashtags
@@ -541,14 +541,14 @@ daily-rotating anonymous visitor hash is unchanged.
   visitor-day takes its source from that day's first page view with any source signal; Threads
   and Instagram signals win over generic tags. It also lists visits per in-app browser and the
   top tag combinations.
-- **Owner step — bio links.** Set the Threads bio link to
-  `https://destinypal.com/free?utm_source=threads&utm_medium=bio` and the Instagram bio link to
-  `https://destinypal.com/free?utm_source=instagram&utm_medium=bio`. Without the tag, visits from
+- **Owner step — set these two links once.** Threads profile: `https://destinypal.com/go/threads`.
+  Instagram profile: `https://destinypal.com/go/instagram`. (Film accounts: `/go/tiktok`,
+  `/go/youtube`.) They stay as they are: the site sends the visitor on to the page of the day, by the
+  same US Eastern day as the posts. The one table is `src/lib/social/bioTarget.ts`: `/2027` from
+  Dec 26 to Feb 6 while that page is open, otherwise `/calendar`. The tags are added on the way
+  (`utm_source=<place>&utm_medium=bio&utm_campaign=bio_y27` or `bio_cal`). Without a tag, visits from
   the in-app browsers are still counted by the app token, and visits from a desktop browser by
-  the referrer. Growth plan (free-first, 2026-12-18): once pack 1 is live, move both bio links to
-  `https://destinypal.com/calendar?utm_source=<threads|instagram>&utm_medium=bio&utm_campaign=bio_cal`;
-  from Dec 26 to Feb 6 use `https://destinypal.com/2027?utm_source=<threads|instagram>&utm_medium=bio&utm_campaign=bio_y27`,
-  then back to the `/calendar` link. Tags stay lowercase and never carry birth data.
+  the referrer. Tags stay lowercase and never carry birth data.
 - Saved calendar files (`.ics` from `/calendar` and the free `/2027` preview) carry a `URL:` line
   and the description line "Your full month: destinypal.com/calendar?utm_source=ics", so visits
   from a saved date show as `ics` in the tag list (the `URL:` line adds `utm_medium=cal_file` or
@@ -883,7 +883,8 @@ not affected either way.
   holidays). A text that fails is skipped for the next candidate. There is no new Claude call and
   no safety call. On holidays nothing says "careful", and no frame uses night paper.
 - The frame itself says "link in bio" (the API cannot add link stickers). Add a real link sticker
-  by hand in the app when you want one.
+  by hand in the app when you want one. The words before it follow the profile link of that day (§13):
+  "Your 2027" while it opens `/2027`, "Your day" while it opens `/calendar`.
 
 ### Once only, even when runs overlap
 
@@ -954,8 +955,8 @@ together. `SOCIAL_CARD_DESIGN=legacy` still works for every frame.
    (`textProblem`) and the ink route's drawn-text choke point; no hook text, no link, no "you
    will", no money or health words. The call to action is "Your 2027 — link in bio" while the
    free 2027 preview is open, and "Free reading — link in bio" when `YEAR_REPORT_2027` is off
-   (`/2027` is then a 404; the same switch moves the y2027 self-links to `/fortune`). The owner
-   moves the bio to `/2027` by hand on Dec 26 (plan §7). The legacy design draws the headline
+   (`/2027` is then a 404; the same switch moves the y2027 self-links to `/fortune`). The profile
+   link opens `/2027` from Dec 26 by itself (§13). The legacy design draws the headline
    and the two time lines; it parses the `li` lines from the URL and draws only lines that pass
    the same drawn-text rules (`drawnTextHits`).
 4. **Retired calendar angles.** "a day to sign?" (`k1`) and "spend or save today?" (`k4`) are
