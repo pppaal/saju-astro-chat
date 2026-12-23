@@ -16,13 +16,17 @@
  *      always reads `pressing`. `## AT A GLANCE` (chat10) is the same verdicts regrouped by the
  *      engine, so it is checked against the month rows instead: each month falls in a run of its
  *      own tone, `weak for new starts` sits on exactly the void months, and partner signs are the
- *      months whose ten gods hold the partner star. DAILY rows carry a day verdict too.
+ *      months whose ten gods hold the partner star. DAILY rows carry a day verdict too. The rich
+ *      counselor's code-decided blocks (destiny LIFE MAP / YEAR TABLE, the compat
+ *      `== … (decided in code) ==` blocks) are verdicts graded in code with `from~through`
+ *      ranges their headers define, so X2's R2 and X4 skip them (`P.withoutCodeDecided`); X2
+ *      still requires full dates there.
  *  X5  the counselor request the routes send: model, no sampling params, effort inside
  *      output_config, `thinking: {type: 'between_tools'}`, last message from the user, the
  *      cached stable block byte-identical across turns and across two days; thinking deltas
  *      never reach the user text.
  *  X6  token budget (ctx-raw/tok.py formula) of system + stable + daily (destiny <= 10800 per
- *      case) and system + cached pair block + first turn (compat <= 7000 per pair).
+ *      case) and system + cached pair block + first turn (compat <= 9000 per pair).
  *  X7  masking: C (time unknown) prints no ASC/MC/house/hour tokens and no Moon degree
  *      without `~`; B3 (city unknown) prints no houses, angles, Profection or ZR.
  *  X8  determinism: two different system clocks with the same injected `now` produce
@@ -125,8 +129,14 @@ run('X2-X4 destiny: full dates, no duplicates, no verdict words', () => {
         // R2 everywhere but the two blocks whose header defines `A~B = from A through B` (chat10 r3:
         // the judges' misreads came from year-less and open-ended dates, so those blocks carry full
         // dates on both ends and say what the range means; the rest keep 'from' · 'next … from').
-        const rest = P.withoutRangeBlocks(all)
+        const rest = P.withoutRangeBlocks(P.withoutCodeDecided(all))
         expect(P.inclusiveEnds(rest)).toEqual([])
+        expect(
+          P.inclusiveEnds(P.codeDecidedBlocks(all)).filter(
+            (x) => !/^\d{4}-\d{2}-\d{2}~\d{4}-\d{2}-\d{2}$/.test(x)
+          ),
+          'code-decided ranges are full dates'
+        ).toEqual([])
         expect(rest.match(/~\s?\d{4}-\d{2}-\d{2}/g) ?? [], 'approximate (~) dates').toEqual([])
         const spans = P.rangeBlockSpans(all)
         const spanRe = /^(?:now|지금|\d{4}-\d{2}-\d{2})~(?:past )?\d{4}-\d{2}-\d{2}$/
@@ -167,7 +177,7 @@ run('X2-X4 destiny: full dates, no duplicates, no verdict words', () => {
         const { ctx } = await destiny(id)
         // AT A GLANCE is the engine's own regrouped verdicts (checked by the next test)
         const glance = new Set(P.glance(ctx.dailyContext)?.lines.map((l) => l.trim()) ?? [])
-        const hits = dataLines(`${ctx.stableContext}\n${ctx.dailyContext}`)
+        const hits = dataLines(P.withoutCodeDecided(`${ctx.stableContext}\n${ctx.dailyContext}`))
           .filter((l) => !glance.has(l.trim()))
           .map((l) => [l, VERDICT_R7.exec(stripTechnical(P.stripVerdict(l)))?.[0]] as const)
           .filter(([, w]) => w)
@@ -691,15 +701,27 @@ run(`X6 destiny token budget (system + stable + daily) <= ${DESTINY_BUDGET}`, ()
   }
 })
 
-runCompat('X6 compat token budget (system + cached pair block + first turn) <= 7000', () => {
-  for (const id of COMPAT_IDS) {
-    it(id, async () => {
-      const r = await ctxLib.buildCompatRequest(id)
-      const tokens = P.estimateTokens(r.system + r.cachedUserContext + r.user)
-      expect(tokens, `${id}: ${tokens} tokens`).toBeLessThanOrEqual(7000)
-    })
+/**
+ * 7000 → 9000: the rich couple counselor. The pair block now opens with the code-decided reading
+ * (verdict, top bonds and frictions, the both-systems line: ≈320–400 tokens) and carries the
+ * COUPLE YEARS table (one row per saju year, ten back to thirty ahead, plus its summary lines:
+ * ≈1,190–1,250), and the raw months-ahead rows became COUPLE MONTHS with the couple tags (≈480,
+ * about what they replaced). The both-sources EN system prompt is the rich prompt (≈3,180 tokens,
+ * close to the old rule sheet). P1 8817, P2 8558. The pair block is prompt-cached.
+ */
+const COMPAT_BUDGET = 9000
+runCompat(
+  `X6 compat token budget (system + cached pair block + first turn) <= ${COMPAT_BUDGET}`,
+  () => {
+    for (const id of COMPAT_IDS) {
+      it(id, async () => {
+        const r = await ctxLib.buildCompatRequest(id)
+        const tokens = P.estimateTokens(r.system + r.cachedUserContext + r.user)
+        expect(tokens, `${id}: ${tokens} tokens`).toBeLessThanOrEqual(COMPAT_BUDGET)
+      })
+    }
   }
-})
+)
 
 // ─── X7 ───
 run('X7 masking', () => {
@@ -802,7 +824,13 @@ runCompat('X1-X4, X7, X8 compat', () => {
         const ctx = await ctxLib.buildPairContext(id)
         const c = P.parseCompat(ctx.cachedUserContext)
         expect(P.bareShortDates(ctx.cachedUserContext)).toEqual([])
-        expect(P.inclusiveEnds(ctx.cachedUserContext)).toEqual([])
+        expect(P.inclusiveEnds(P.withoutCodeDecided(ctx.cachedUserContext))).toEqual([])
+        expect(
+          P.inclusiveEnds(P.codeDecidedBlocks(ctx.cachedUserContext)).filter(
+            (x) => !/^\d{4}-\d{2}-\d{2}~\d{4}-\d{2}-\d{2}$/.test(x)
+          ),
+          'code-decided ranges are full dates'
+        ).toEqual([])
         expect(P.duplicates(P.exactKeys(c.slow.A)), 'A slow').toEqual([])
         expect(P.duplicates(P.exactKeys(c.slow.B)), 'B slow').toEqual([])
         expect(P.duplicates(c.coupleMonths.map((r) => r.ymd))).toEqual([])
@@ -812,7 +840,7 @@ runCompat('X1-X4, X7, X8 compat', () => {
 
       it('X4: no verdict words (R7 + gap 16) in the pair data', async () => {
         const ctx = await ctxLib.buildPairContext(id)
-        const hits = dataLines(ctx.cachedUserContext)
+        const hits = dataLines(P.withoutCodeDecided(ctx.cachedUserContext))
           .map((l) => stripTechnical(l))
           .filter((l) => VERDICT_R7.test(l) || VERDICT_GAP16.test(l))
         expect(hits).toEqual([])

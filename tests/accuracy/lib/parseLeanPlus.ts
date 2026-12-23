@@ -201,7 +201,34 @@ export function withoutRangeBlocks(s: string): string {
   return out.join('\n')
 }
 
-/** The A~B ranges inside those blocks — each one a full date (or `now`/`지금`) to a full date. */
+/**
+ * The engine's own verdict blocks (rich counselor). Destiny: `## LIFE MAP` / `## YEAR TABLE`
+ * (KO `## 평생 흐름` / `## 해마다`). Compat: every `== … (decided in code) ==` block (KO
+ * `== … (코드가 …) ==`) and the per-turn `## COUPLE YEAR DETAIL` / `## 커플 그해 달마다`. Their
+ * rows are verdicts graded in code, like the MONTHS AHEAD tails, and their headers define
+ * `from~through` ranges, so R2 and the no-verdict-words rule do not apply to them.
+ */
+const CODE_DECIDED_HEAD =
+  /^(## (LIFE MAP|YEAR TABLE|평생 흐름|해마다|COUPLE YEAR DETAIL|커플 그해 달마다)(?= |$)|== .*\((decided in code|코드가 [^)]*)\) ==$)/
+
+function splitCodeDecided(s: string): { rest: string[]; blocks: string[] } {
+  const rest: string[] = []
+  const blocks: string[] = []
+  let inBlock = false
+  for (const line of s.split('\n')) {
+    if (/^(## |== |<\/?\w+>$)/.test(line)) inBlock = CODE_DECIDED_HEAD.test(line)
+    ;(inBlock ? blocks : rest).push(line)
+  }
+  return { rest, blocks }
+}
+
+/** The text without the code-decided verdict blocks (see `CODE_DECIDED_HEAD`). */
+export const withoutCodeDecided = (s: string): string => splitCodeDecided(s).rest.join('\n')
+
+/** Only the code-decided verdict blocks (see `CODE_DECIDED_HEAD`). */
+export const codeDecidedBlocks = (s: string): string => splitCodeDecided(s).blocks.join('\n')
+
+/** The A~B ranges inside the `withoutRangeBlocks` blocks — each one a full date (or `now`/`지금`) to a full date. */
 export function rangeBlockSpans(s: string): string[] {
   const kept = new Set(withoutRangeBlocks(s).split('\n'))
   const out: string[] = []
