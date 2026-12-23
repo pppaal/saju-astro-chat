@@ -65,12 +65,14 @@ export default function DeleteAccountWindow({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ confirm }),
       })
-      // 404: there is no such account any more. An earlier try got through and only its answer was lost.
-      if (!res.ok && res.status !== 404) {
-        const answer = await res.json().catch(() => null)
-        setError(answer?.error?.code === 'VALIDATION_ERROR' ? words.mismatch : words.failed)
-        setBusy(false)
-        return
+      if (!res.ok) {
+        const code = (await res.json().catch(() => null))?.error?.code
+        // NOT_FOUND: no such account any more. An earlier try got through, only its answer was lost.
+        if (code !== 'NOT_FOUND') {
+          setError(code === 'VALIDATION_ERROR' ? words.mismatch : words.failed)
+          setBusy(false)
+          return
+        }
       }
     } catch (err) {
       logger.warn('[profile] account delete failed', err)

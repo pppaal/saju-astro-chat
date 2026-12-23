@@ -229,6 +229,8 @@ describe('deleting the account', () => {
   it.each([
     [answer(400, { error: { code: 'VALIDATION_ERROR' } }), /doesn’t match/],
     [answer(500, {}), /wasn’t deleted/],
+    // Not from our server: it says nothing about the account.
+    [answer(404, {}), /wasn’t deleted/],
     [new TypeError('Failed to fetch'), /can’t tell whether your account was deleted/],
   ])('stays open and says why when it did not work (%#)', async (result, sentence) => {
     if (result instanceof Error) vi.mocked(fetch).mockRejectedValue(result)
