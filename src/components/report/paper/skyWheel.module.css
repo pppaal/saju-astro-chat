@@ -1,0 +1,75 @@
+/* All sizes are in units of the 400 wide drawing. */
+.wheel {
+  display: block;
+  width: 100%;
+  max-width: 27rem;
+  height: auto;
+  color: var(--site-ink);
+}
+
+.wheel circle,
+.wheel line {
+  fill: none;
+  stroke: currentColor;
+}
+
+.wheel .ring {
+  stroke-width: 1.8;
+}
+
+.wheel .hair {
+  stroke: var(--site-shade);
+  stroke-width: 1.4;
+}
+
+.wheel .dot {
+  fill: currentColor;
+  stroke: none;
+}
+
+.wheel .planet {
+  fill: var(--site-sheet);
+  stroke-width: 1.4;
+}
+
+.wheel text {
+  fill: var(--site-ink);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.wheel .sign {
+  fill: var(--site-ink-2);
+  font-size: 18px;
+}
+
+.wheel .name {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+/* Planets that help each other, that clash, that stand together. */
+.wheel .soft {
+  stroke: var(--site-ink-3);
+  stroke-width: 1;
+}
+
+.wheel .hard {
+  stroke: var(--site-seal);
+  stroke-width: 1.2;
+}
+
+.wheel .together {
+  stroke-width: 3;
+}
+
+.wheel .rising,
+.wheel .top {
+  fill: var(--site-seal);
+  stroke: var(--site-paper);
+  stroke-width: 2;
+}
+
+.wheel .top {
+  fill: var(--site-ink);
+}

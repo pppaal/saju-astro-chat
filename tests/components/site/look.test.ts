@@ -80,10 +80,11 @@ function withoutComments(file: string): string {
 /** The files of one converted path: its folder, without the routes below it unless it ends in "/*". */
 function filesOfPath(path: string): string[] {
   const below = path.endsWith('/*')
-  const folder = path.replace(/\/\*$/, '').slice(1) || '(main)'
-  const dir = join(ROOT, 'src/app', folder)
-  if (!existsSync(dir))
-    throw new Error(`${path} is in CONVERTED_PATHS, but src/app/${folder} is not there`)
+  const folder = path.replace(/\/\*$/, '').slice(1)
+  const dir = [folder || '(main)', `(main)/${folder}`]
+    .map((each) => join(ROOT, 'src/app', each))
+    .find((each) => existsSync(each))
+  if (!dir) throw new Error(`${path} is in CONVERTED_PATHS, but src/app/${folder} is not there`)
   const isRoute = (sub: string) => ['page.tsx', 'route.ts'].some((f) => existsSync(join(sub, f)))
   return codeFiles(dir, (sub) => !below && isRoute(sub))
 }

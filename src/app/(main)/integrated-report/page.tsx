@@ -7,14 +7,16 @@
  * 자기 전용 buildReportContext 호출. 안 쓰는 hellenistic 5개
  * (Profection/Lots/ZR/Almuten/5-tier dignity) 계산 안 함.
  */
+import { Suspense } from 'react'
 import { buildReportContext } from './buildReportContext'
 import { resolveBirthTimeAnchor } from '@/lib/saju/birthTimeAnchor'
-import { natalToReportData, buildCrossRows } from '@/components/report/integrated/adapter'
-import { IntegratedReport } from '@/components/report/integrated/IntegratedReport'
-import CounselorCTA from '@/components/report/CounselorCTA'
-import ReferralInviteButton from '@/components/referral/ReferralInviteButton'
+import { natalToReportData, buildCrossRows } from '@/lib/report/facts'
+import { ReportView } from '@/components/report/paper/ReportView'
+import { REPORT_WORDS } from '@/components/report/paper/words'
 import ReportInviteTracker from '@/components/report/integrated/viral/ReportInviteTracker'
-import BirthGate from '@/components/birth/BirthGate'
+import { isEditing, queryOf } from '@/components/birth/paper/birthQuery'
+import { StartPage } from '@/components/birth/paper/StartPage'
+import { PageLoading } from '@/components/site/PageLoading'
 import { getServerLocale } from '@/components/seo/SEO'
 import { enabledLocale } from '@/i18n/localeSwitch'
 import { cookies } from 'next/headers'
@@ -28,6 +30,20 @@ export const dynamic = 'force-dynamic'
 
 type SP = Record<string, string | string[] | undefined>
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)
+
+/** What the page says before it has a birth date. It is in the first answer of the server. */
+const INTRO = {
+  en: {
+    title: 'Your Korean destiny reading, free',
+    subtitle:
+      'Your birth date read by Korean saju, also called the Four Pillars of Destiny, and by Western astrology, side by side. No sign-in needed.',
+  },
+  ko: {
+    title: '무료 사주 풀이',
+    subtitle:
+      '생년월일 하나를 한국 사주(사주팔자)와 서양 점성술로 나란히 읽어 드려요. 로그인은 필요 없어요.',
+  },
+} as const
 
 export default async function IntegratedReportPage({
   searchParams,
@@ -57,16 +73,35 @@ export default async function IntegratedReportPage({
   // 생년월일 입력이 없으면(쿼리에 ?date= 없음) 임의 샘플로 풀이를 띄우지 않고
   // 입력 게이트를 보여준다. localStorage 에 저장된 생일이 있으면 클라이언트가
   // 자동으로 ?date=... 를 붙여 다시 연다.
-  if (!one(sp.date)) {
+  // ?edit= 가 있으면 결과 대신 채워진 폼 — 틀린 생일을 고치러 온 길.
+  if (!one(sp.date) || isEditing(sp)) {
     // 초대 랜딩 계측 — 생일 입력 전 단계에서도 ?invite= 를 잡아 플래그를 저장해,
     // 게이트→결과 네비게이션을 넘어 전환까지 귀속되게 한다.
     return (
       <>
         <ReportInviteTracker hasResult={false} />
-        <BirthGate base="/integrated-report" locale={lang} />
+        <StartPage
+          base="/integrated-report"
+          locale={lang}
+          {...INTRO[lang]}
+          {...REPORT_WORDS[lang].start}
+          art="book"
+          editing={isEditing(sp)}
+        />
       </>
     )
   }
+  return (
+    <Suspense
+      fallback={<PageLoading title={{ en: REPORT_WORDS.en.title, ko: REPORT_WORDS.ko.title }} />}
+    >
+      <Report sp={sp} lang={lang} now={now} />
+    </Suspense>
+  )
+}
+
+/** The report itself. Only this part takes a moment, so only this part has a waiting screen. */
+async function Report({ sp, lang, now }: { sp: SP; lang: 'ko' | 'en'; now: Date }) {
   const birthDate = one(sp.date) ?? '1992-03-15'
   // 출생시각 미상 — 정오 앵커로 차트 계산(진태양시 보정이 날짜 경계를 못 넘게 +
   // 달 오차 최소화)하되, birthTimeUnknown 플래그를 세워 ASC/MC/하우스 의존 해석을
@@ -122,9 +157,10 @@ export default async function IntegratedReportPage({
     ...(ctx.input as object),
     birthTimeUnknown,
     birthCityUnknown,
-    name: one(sp.name) ?? (lang === 'en' ? 'Client' : '내담자'),
+    // 적지 않은 이름 · 도시는 비워 둔다 — 채워 넣으면 방문자가 적은 값처럼 보인다.
+    name: one(sp.name) ?? '',
     gender,
-    place: one(sp.place) ?? (lang === 'en' ? 'Seoul, Republic of Korea' : '대한민국 서울'),
+    place: one(sp.place) ?? '',
     timeZone,
     isoUTC: (() => {
       try {
@@ -150,18 +186,7 @@ export default async function IntegratedReportPage({
     <>
       {/* 결과 렌더 — 초대에서 온 흐름이면 invite_converted 를 1회 쏜다(K 계산). */}
       <ReportInviteTracker hasResult />
-      <IntegratedReport data={data} cross={cross} lang={lang} />
-      <CounselorCTA
-        lang={lang}
-        funnelEvent="integrated_report.counselor_cta"
-        question={{
-          ko: '지금 시기에 제 리포트가 어떻게 작동하는지, 무엇부터 하면 좋을지 짚어주세요.',
-          en: 'Show me how my report plays out in this season, and what to do first.',
-        }}
-      />
-      <div style={{ display: 'flex', justifyContent: 'center', margin: '0 auto 48px' }}>
-        <ReferralInviteButton isKo={lang === 'ko'} />
-      </div>
+      <ReportView data={data} cross={cross} lang={lang} query={queryOf(sp)} />
     </>
   )
 }

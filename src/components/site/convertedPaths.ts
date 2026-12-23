@@ -15,6 +15,7 @@ export const CONVERTED_PATHS: readonly `/${string}`[] = [
   '/faq',
   '/fortune/*',
   '/free',
+  '/integrated-report',
   '/policy/*',
   '/pricing',
   '/profile',
