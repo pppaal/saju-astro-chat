@@ -1,16 +1,5 @@
 /* The report. Layout only: colours, type and lines come from the tokens. */
 
-.who {
-  display: grid;
-  gap: var(--site-gap-3);
-  justify-items: start;
-}
-
-/* The button has room for a finger around its words. The words stand in line with the text above. */
-.change {
-  margin-left: -10px;
-}
-
 .lead {
   color: var(--site-ink);
   font-size: var(--site-text-lead);

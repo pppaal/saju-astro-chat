@@ -7,9 +7,6 @@ interface ReportWords {
   start: { button: string; points: readonly Point[] }
   title: string
   lead: string
-  /** Between the parts of the line that says whose report this is. */
-  born: (day: string, time: string) => string
-  change: string
   noTime: { title: string; text: string }
   type: {
     title: (name: string) => string
@@ -166,8 +163,6 @@ export const REPORT_WORDS: Record<SiteLocale, ReportWords> = {
     },
     title: 'Your report',
     lead: 'Your saju and your birth chart, read together on one page.',
-    born: (day, time) => (time ? `Born ${day}, ${time}` : `Born ${day}`),
-    change: 'Change the birthday',
     noTime: {
       title: 'We left out what needs your birth time',
       text: 'We don’t know when you were born that day, so we worked with noon. Who you are holds as it stands. Your rising sign, your hour pillar and the 12 areas of life need the exact time.',
@@ -368,8 +363,6 @@ export const REPORT_WORDS: Record<SiteLocale, ReportWords> = {
     },
     title: '나의 리포트',
     lead: '사주와 별자리를 한 화면에서 함께 봐요.',
-    born: (day, time) => (time ? `${day} ${time}생` : `${day}생`),
-    change: '생년월일 바꾸기',
     noTime: {
       title: '태어난 시각이 필요한 부분은 뺐어요',
       text: '태어난 시각을 몰라서 낮 12시를 기준으로 계산했어요. 내가 어떤 사람인지는 그대로 맞아요. 첫인상 별자리와 시(時) 기둥, 삶의 12가지 영역은 정확한 시각이 있어야 볼 수 있어요.',

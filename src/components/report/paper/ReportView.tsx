@@ -1,11 +1,8 @@
-import Link from 'next/link'
-import { birthOf, editHref } from '@/components/birth/paper/birthQuery'
+import { birthOf } from '@/components/birth/paper/birthQuery'
 import { AskCounselor } from '@/components/personal/AskCounselor'
-import { birthDay, clock } from '@/components/personal/birthWords'
 import { InviteFriend } from '@/components/personal/InviteFriend'
 import { artOfStem } from '@/components/personal/typeArt'
-import { Facts } from '@/components/site/Article'
-import { buttonLook } from '@/components/site/Button'
+import { WhoLine } from '@/components/personal/WhoLine'
 import type { SiteLocale } from '@/components/site/links'
 import { SideTitles } from '@/components/site/SideTitles'
 import { SitePage } from '@/components/site/SitePage'
@@ -42,25 +39,15 @@ export function ReportView({ data, cross, lang, query }: ReportViewProps) {
       art={artOfStem(type.stem)}
       action={null}
       intro={
-        <div className={styles.who}>
-          <Facts
-            items={[
-              ...(name ? [name] : []),
-              w.born(birthDay(date, lang), birthTimeUnknown ? '' : clock(time, lang)),
-              ...(place ? [place] : []),
-            ]}
-          />
-          <div className={styles.change}>
-            {/* No prefetch: the address holds a birthday. */}
-            <Link
-              href={editHref('/integrated-report', query)}
-              prefetch={false}
-              className={buttonLook({ kind: 'quiet', compact: true })}
-            >
-              {w.change}
-            </Link>
-          </div>
-        </div>
+        <WhoLine
+          locale={lang}
+          base="/integrated-report"
+          query={query}
+          name={name}
+          date={date}
+          time={birthTimeUnknown ? '' : time}
+          place={place}
+        />
       }
     >
       <SideTitles>

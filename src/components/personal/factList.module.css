@@ -29,3 +29,9 @@
   color: var(--site-ink);
   font-weight: 500;
 }
+
+/* Inside a fold, which has its own lines above and below. */
+details .facts,
+details .facts > div:last-child {
+  border-block: 0;
+}
