@@ -1,9 +1,9 @@
 /**
- * On a slow phone the page can be read and filled in before its scripts are there. React has not
- * heard of those letters and would wipe them with its first change. This hands them over as if they
- * were typed now, so the slashes come, too.
+ * On a slow phone the page can be read, filled in and unfolded before its scripts are there. React
+ * has not heard of any of that and would wipe the letters with its first change. This hands it over
+ * as if it happened now, so the slashes come, too.
  */
-export function takeOverTyped(form: HTMLFormElement): void {
+export function takeOverEarly(form: HTMLFormElement): void {
   const write = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
   for (const input of form.querySelectorAll('input')) {
     if (input.type === 'radio') {
@@ -18,5 +18,8 @@ export function takeOverTyped(form: HTMLFormElement): void {
       write?.call(input, typed)
       input.dispatchEvent(new Event('input', { bubbles: true }))
     }
+  }
+  for (const fold of form.querySelectorAll('details[open]')) {
+    fold.dispatchEvent(new Event('toggle'))
   }
 }

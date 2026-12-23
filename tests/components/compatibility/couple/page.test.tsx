@@ -95,6 +95,7 @@ beforeEach(() => {
   api.makeLink.mockResolvedValue({ data: LINK })
   api.takeLinkBack.mockResolvedValue({ data: {} })
   vi.stubGlobal('scrollTo', vi.fn())
+  vi.stubGlobal('fetch', async () => ({ ok: false }))
   vi.stubGlobal(
     'IntersectionObserver',
     class {
@@ -200,13 +201,33 @@ describe('the form', () => {
     sessionStorage.clear()
     open()
     write('Your birthday', '0101')
+    // The memory of this browser comes a moment later, and by now something stands there.
+    await act(async () => {
+      await import('@/components/compatibility/couple/saved')
+    })
     await act(async () => {})
     expect(mine()).toBe('01 / 01 / ')
   })
+
+  it('brings the city search along only when somebody opens that part', async () => {
+    open()
+    expect(screen.queryByLabelText('Birth city')).toBeNull()
+    const fold = screen.getByText('Add birth times or cities').closest('details') as HTMLElement
+    await act(async () => {
+      fold.setAttribute('open', '')
+      fireEvent(fold, new Event('toggle'))
+    })
+    expect(document.querySelectorAll('input[type=time]')).toHaveLength(2)
+    // Until it is there, the field already stands in its place.
+    expect(screen.getAllByLabelText('Birth city')).toHaveLength(2)
+    await waitFor(() => expect(screen.getAllByRole('combobox')).toHaveLength(2), {
+      timeout: 25_000,
+    })
+  }, 30_000)
 })
 
 describe('typing before the scripts are there', () => {
-  it('keeps what stands in the fields, and what the two are', async () => {
+  it('keeps what stands in the fields, what the two are, and what is unfolded', async () => {
     const page = wrap(
       <CouplePage locale="en" example={null}>
         {null}
@@ -223,6 +244,7 @@ describe('typing before the scripts are there', () => {
     write('Your first name, optional', 'Maya')
     write('Their birthday', '1102')
     ;(early.getByLabelText('Dating') as HTMLInputElement).checked = true
+    container.querySelector('details')?.setAttribute('open', '')
 
     render(page, { container, hydrate: true })
     const shown = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value
@@ -230,6 +252,7 @@ describe('typing before the scripts are there', () => {
     expect(shown('Your first name, optional')).toBe('Maya')
     expect(shown('Their birthday')).toBe('11 / 02 / ')
     expect((screen.getByLabelText('Dating') as HTMLInputElement).checked).toBe(true)
+    expect(container.querySelectorAll('input[type=time]')).toHaveLength(2)
 
     // The page knows it, too: nothing but the rest of the date is missing.
     fireEvent.change(screen.getByLabelText('Their birthday'), { target: { value: '11021991' } })
@@ -540,7 +563,9 @@ describe('the way to the counselor', () => {
     await read()
     await press('Ask this question')
     const mine = within(sheet().getByRole('group', { name: 'Maya' }))
-    expect((mine.getByLabelText('Woman') as HTMLInputElement).checked).toBe(true)
+    await waitFor(() =>
+      expect((mine.getByLabelText('Woman') as HTMLInputElement).checked).toBe(true)
+    )
   })
 })
 

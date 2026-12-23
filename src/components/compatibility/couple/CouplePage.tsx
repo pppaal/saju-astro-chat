@@ -16,7 +16,6 @@ import { CoupleReportView } from './CoupleReportView'
 import {
   changeDraft,
   EMPTY_DRAFT,
-  fromKnown,
   NOBODY,
   readDraft,
   type CoupleDraft,
@@ -25,7 +24,6 @@ import {
 } from './draft'
 import css from './form.module.css'
 import { InviteWindow } from './InviteWindow'
-import { loadMyBirth } from './saved'
 import {
   keepForm,
   keepInvites,
@@ -48,6 +46,8 @@ export interface Landing {
 }
 
 const NO_INVITE: Landing = { invited: null, opening: null }
+/** What did not load would only have saved some typing. */
+const noHelp = () => {}
 const HOME = '/compatibility/free'
 const inviteInAddress = () => new URLSearchParams(window.location.search).get('invite')
 /** The report has its own step in the browser's history, so "back" leads to the filled form. */
@@ -148,14 +148,12 @@ export function CouplePage({
   // Nobody types their own birthday twice. Never over something that stands in the form already.
   useEffect(() => {
     if (status === 'loading') return
-    void loadMyBirth(status === 'authenticated').then((birth) => {
-      if (!birth) return
-      setDraft((now) =>
-        now.me.birthday || now.me.name
-          ? now
-          : { ...now, me: fromKnown(birth, locale, getUserTimezone()) }
-      )
-    })
+    import('./saved')
+      .then(({ loadMyBirth }) => loadMyBirth(status === 'authenticated', locale))
+      .then((me) => {
+        if (me) setDraft((now) => (now.me.birthday || now.me.name ? now : { ...now, me }))
+      })
+      .catch(noHelp)
   }, [status, locale])
 
   /* ------------------------------------------------------------- report -- */
@@ -329,9 +327,7 @@ export function CouplePage({
                 busy={busy}
                 problem={problem}
                 onSubmit={() => void submit()}
-                onPickSaved={(person) =>
-                  change({ them: fromKnown(person, locale, getUserTimezone()) })
-                }
+                onPickSaved={(them) => change({ them })}
                 onLetThemAdd={draft.kind === 'crush' ? null : () => setInviting(true)}
               />
             </>

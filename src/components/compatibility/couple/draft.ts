@@ -1,5 +1,4 @@
 /** What stands in the form, and how it becomes a request. Pure; the clock comes in as `today`. */
-import { timeToState, type StoredBirthInfo } from '@/app/(main)/birthInfoStorage'
 import type { SiteLocale } from '@/components/site/links'
 import type {
   CoupleKind,
@@ -7,8 +6,7 @@ import type {
   CouplePlace,
   CoupleReportRequest,
 } from '@/lib/compatibility/coupleReport/types'
-import { resolveBirthTimezoneOnDevice } from '@/lib/datetime/resolveTimezone'
-import { readBirthday, showBirthday, type Day } from './birthday'
+import { readBirthday, type Day } from './birthday'
 import { COUPLE_WORDS, type CoupleWords } from './words'
 
 export interface PersonDraft {
@@ -46,12 +44,6 @@ export function changeDraft(now: CoupleDraft, { me, them, ...rest }: DraftChange
 export type DraftField = 'me' | 'them' | 'kind' | 'myCity' | 'theirCity'
 export type DraftErrors = Partial<Record<DraftField, string>>
 
-/** "Maya Johnson" is Maya here: only first names go into a report. */
-export function firstName(name: string): string {
-  const whole = name.trim()
-  return /^[\p{Script=Latin}\p{M}'’.-]+\s/u.test(whole) ? whole.split(/\s+/)[0] : whole
-}
-
 /** "22:34" as "10:34 PM". */
 export function showTime(time: string, locale: SiteLocale): string {
   const [hour, minute] = time.split(':').map(Number)
@@ -59,32 +51,6 @@ export function showTime(time: string, locale: SiteLocale): string {
     locale === 'ko' ? 'ko-KR' : 'en-US',
     { hour: 'numeric', minute: '2-digit' }
   )
-}
-
-type Known = Pick<StoredBirthInfo, 'birthDate'> &
-  Partial<Omit<StoredBirthInfo, 'birthDate' | 'gender' | 'savedAt'>>
-
-/** A birth this browser or this account already knows. */
-export function fromKnown(known: Known, locale: SiteLocale, deviceZone: string): PersonDraft {
-  const { city = '', latitude, longitude, timeZone } = known
-  const onMap = city && typeof latitude === 'number' && typeof longitude === 'number'
-  return {
-    name: firstName(known.name ?? ''),
-    birthday: showBirthday(known.birthDate, locale),
-    time: timeToState(known.birthTime, known.birthTimeUnknown).birthTime,
-    city: onMap ? city : '',
-    place: onMap
-      ? {
-          label: city,
-          latitude,
-          longitude,
-          timeZone: resolveBirthTimezoneOnDevice(
-            { timezone: timeZone, latitude, longitude },
-            deviceZone
-          ),
-        }
-      : null,
-  }
 }
 
 /** What is wrong with the birthday in the field, in plain words, or null. */

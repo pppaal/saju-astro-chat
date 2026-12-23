@@ -5,7 +5,8 @@ import { useSession } from 'next-auth/react'
 import { Button } from '@/components/site/Button'
 import { SelectField } from '@/components/site/Field'
 import type { SiteLocale } from '@/components/site/links'
-import { loadSavedPeople, type SavedPerson } from './saved'
+import type { PersonDraft } from './draft'
+import type { SavedPerson } from './saved'
 import { COUPLE_WORDS } from './words'
 
 /** Signed-in visitors can pick somebody from their own list instead of typing. Loads it only on demand. */
@@ -14,7 +15,7 @@ export function SavedPeople({
   onPick,
 }: {
   locale: SiteLocale
-  onPick: (person: SavedPerson) => void
+  onPick: (person: PersonDraft) => void
 }) {
   const { status } = useSession()
   const [people, setPeople] = useState<SavedPerson[] | null>(null)
@@ -31,7 +32,11 @@ export function SavedPeople({
           busy={loading}
           onClick={async () => {
             setLoading(true)
-            setPeople(await loadSavedPeople())
+            setPeople(
+              await import('./saved')
+                .then(({ loadSavedPeople }) => loadSavedPeople(locale))
+                .catch(() => [])
+            )
             setLoading(false)
           }}
         >
@@ -47,7 +52,7 @@ export function SavedPeople({
       defaultValue=""
       onChange={({ target }) => {
         const person = people[Number(target.value)]
-        if (target.value && person) onPick(person)
+        if (target.value && person) onPick(person.draft)
       }}
     >
       <option value="" disabled>

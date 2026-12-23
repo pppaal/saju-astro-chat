@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { getStoredBirthInfo } from '@/app/(main)/birthInfoStorage'
 import type { PersonData } from '@/app/compatibility/counselor/types'
 import { counselorHref, handOverPair } from '@/app/compatibility/lib/counselorHandoff'
 import { Button, ButtonLink } from '@/components/site/Button'
@@ -85,9 +84,14 @@ export function AskCounselor({ locale, report, births }: AskCounselorProps) {
           kind="second"
           onClick={() => {
             trackFunnel('compat_free.counselor_cta')
-            setMine((before) => before ?? knownSex(births[0].birthDate))
             setMissing(false)
             setOpen(true)
+            // Nobody answers twice what this browser knows. If this does not load, one tap does it.
+            import('./saved')
+              .then(({ knownSex }) => {
+                setMine((before) => before ?? knownSex(births[0].birthDate))
+              })
+              .catch(() => {})
           }}
         >
           {w.counselorButton}
@@ -141,11 +145,4 @@ export function AskCounselor({ locale, report, births }: AskCounselorProps) {
       )}
     </Section>
   )
-}
-
-/** The visitor's own answer, when this browser has it with the same birthday. */
-function knownSex(birthDate: string): Sex | null {
-  const mine = getStoredBirthInfo()
-  if (mine?.birthDate !== birthDate) return null
-  return mine.gender === 'female' ? 'F' : mine.gender === 'male' ? 'M' : null
 }

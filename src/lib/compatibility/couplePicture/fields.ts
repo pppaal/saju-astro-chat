@@ -34,7 +34,7 @@ export const DAY_FIELDS: Record<DayPicture, DayField> = {
 export const DAY_PICTURES = Object.keys(DAY_FIELDS) as DayPicture[]
 
 /** Raise it when a drawing or a colour changes: files under /public stay in the browser for long. */
-export const DAY_ART_VERSION = 'v1'
+const DAY_ART_VERSION = 'v1'
 
 /** The drawing as a small static file, made by scripts/site/day-art.ts. */
 export const dayArtSrc = (picture: DayPicture) => `/ink/day/${DAY_ART_VERSION}/${picture}.svg`

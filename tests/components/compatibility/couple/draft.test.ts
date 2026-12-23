@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   EMPTY_DRAFT,
-  firstName,
-  fromKnown,
   NOBODY,
   readDraft,
   readMe,
@@ -68,47 +66,5 @@ describe('the form becomes a request', () => {
   it('reads the visitor alone for a link that waits for the other one', () => {
     expect(readMe(FILLED.me, CONTEXT)).toMatchObject({ person: { birthDate: '1993-03-14' } })
     expect(readMe(NOBODY, CONTEXT)).toHaveProperty('errors.me')
-  })
-})
-
-describe('a birth we already know', () => {
-  it('fills the fields the way people type them', () => {
-    const known = {
-      name: 'Maya Johnson',
-      birthDate: '1993-03-14',
-      birthTime: '22:34',
-      birthTimeUnknown: false,
-      city: 'Chicago, US',
-      latitude: 41.88,
-      longitude: -87.63,
-    }
-    expect(fromKnown(known, 'en', 'America/New_York')).toEqual({
-      name: 'Maya',
-      birthday: '03 / 14 / 1993',
-      time: '22:34',
-      city: 'Chicago, US',
-      // The zone of the city, not the one the visitor is in now.
-      place: CHICAGO,
-    })
-  })
-
-  it('leaves out a time that is marked as unknown and a city without a place', () => {
-    const known = {
-      birthDate: '1993-03-14',
-      birthTime: '12:00',
-      birthTimeUnknown: true,
-      city: 'X',
-    }
-    expect(fromKnown(known, 'en', 'America/New_York')).toEqual({
-      ...NOBODY,
-      birthday: '03 / 14 / 1993',
-    })
-  })
-
-  it('keeps first names only, and leaves Korean names whole', () => {
-    expect(firstName('Mary-Jane Watson')).toBe('Mary-Jane')
-    expect(firstName('José Luis')).toBe('José')
-    expect(firstName('김 민지')).toBe('김 민지')
-    expect(firstName('  ')).toBe('')
   })
 })

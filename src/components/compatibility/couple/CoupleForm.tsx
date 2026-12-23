@@ -1,6 +1,14 @@
 'use client'
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from 'react'
 import { Accordion } from '@/components/site/Accordion'
 import { Button } from '@/components/site/Button'
 import { TextField } from '@/components/site/Field'
@@ -9,7 +17,7 @@ import { Loading } from '@/components/site/Loading'
 import type { CoupleKind } from '@/lib/compatibility/coupleReport/types'
 import { BirthdayField } from './BirthdayField'
 import { Choices } from './Choices'
-import { CityField } from './CityField'
+import type { CityFieldProps } from './CityField'
 import {
   showTime,
   type CoupleDraft,
@@ -18,11 +26,21 @@ import {
   type DraftField,
   type PersonDraft,
 } from './draft'
+import { takeOverEarly } from './early'
 import css from './form.module.css'
-import type { SavedPerson } from './saved'
 import { SavedPeople } from './SavedPeople'
-import { takeOverTyped } from './typedEarly'
 import { COUPLE_WORDS } from './words'
+
+/**
+ * The search knows the cities of the world in two languages and weighs more than the rest of the page.
+ * So it comes when somebody opens that part. If it does not come, the form is whole without it.
+ */
+const CityField = lazy<ComponentType<CityFieldProps>>(() =>
+  import('./CityField').then(
+    (part) => ({ default: part.CityField }),
+    () => ({ default: () => null })
+  )
+)
 
 /** The friend's half of the form is on the server already. */
 export interface Invited {
@@ -62,7 +80,7 @@ export interface CoupleFormProps {
   /** What went wrong with the last try, and maybe a way on. */
   problem: ReactNode
   onSubmit: () => void
-  onPickSaved: (person: SavedPerson) => void
+  onPickSaved: (person: PersonDraft) => void
   /** "Don't know their birthday? Let them add it." Null: that is not possible here. */
   onLetThemAdd: (() => void) | null
 }
@@ -88,7 +106,13 @@ export function CoupleForm({
 
   const form = useRef<HTMLFormElement>(null)
   useEffect(() => {
-    if (form.current) takeOverTyped(form.current)
+    const here = form.current
+    if (!here) return
+    // Not onToggle around the fold: this event does not climb up, and newer React keeps to that.
+    const unfold = () => setOpened(true)
+    here.addEventListener('toggle', unfold, true)
+    takeOverEarly(here)
+    return () => here.removeEventListener('toggle', unfold, true)
   }, [])
 
   const person = (who: 'me' | 'them') => {
@@ -144,14 +168,27 @@ export function CoupleForm({
             onChange={({ target }) => change({ time: target.value })}
           />
         </div>
-        <CityField
-          id={FIELD_ID[field]}
-          locale={locale}
-          value={value.city}
-          place={value.place}
-          onChange={(city, place) => change({ city, place }, field)}
-          error={errors[field]}
-        />
+        <Suspense
+          fallback={
+            <TextField
+              id={FIELD_ID[field]}
+              label={w.city}
+              placeholder={w.cityExample}
+              value={value.city}
+              error={errors[field]}
+              readOnly
+            />
+          }
+        >
+          <CityField
+            id={FIELD_ID[field]}
+            locale={locale}
+            value={value.city}
+            place={value.place}
+            onChange={(city, place) => change({ city, place }, field)}
+            error={errors[field]}
+          />
+        </Suspense>
       </div>
     )
   }
@@ -204,7 +241,7 @@ export function CoupleForm({
         {busy ? <Loading locale={locale} label={w.readingHow} /> : <p>{w.notKept}</p>}
         {!busy && problem}
       </div>
-      <div id={FOLD_ID} onToggle={() => setOpened(true)}>
+      <div id={FOLD_ID}>
         <Accordion
           items={[
             {

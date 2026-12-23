@@ -10,7 +10,7 @@ export function today(): Day {
 }
 
 /** "2027-01-04", in the visitor's own time zone. */
-export function todayIso(): IsoDate {
+function todayIso(): IsoDate {
   const { y, m, d } = today()
   return [y, String(m).padStart(2, '0'), String(d).padStart(2, '0')].join('-')
 }
