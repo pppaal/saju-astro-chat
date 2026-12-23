@@ -20,10 +20,10 @@ html:has(.dp-plain){background:${PAPER};color-scheme:light}
 .dp-go{display:flex;flex-wrap:wrap;gap:12px;margin:28px 0}
 .dp-go>*{box-sizing:border-box;min-height:54px;padding:14px 26px;border:2px solid ${INK};border-radius:5px 3px 6px 3px/3px 6px 3px 5px;background:none;color:${INK};font:inherit;font-weight:600;line-height:22px;text-decoration:none;cursor:pointer}
 .dp-go>:first-child{background:${INK};color:${PAPER}}
-.dp-go>:disabled{opacity:.6;cursor:default}
+.dp-go>[aria-disabled=true]{opacity:.6;cursor:default}
 .dp-plain :focus-visible{outline:3px solid ${SEAL}!important;outline-offset:3px!important}
 .dp-go~p{color:${INK_3};font-size:16px}
-@media (max-height:480px){.dp-plain svg{float:right;margin:0 0 12px 24px}}
+@media (max-height:480px) and (min-width:480px){.dp-plain svg{float:right;margin:0 0 12px 24px}}
 .dp-late>*{animation:dp-late 1ms 1.5s both}
 @keyframes dp-late{from{visibility:hidden}}
 `

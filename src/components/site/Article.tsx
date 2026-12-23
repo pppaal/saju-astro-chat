@@ -32,7 +32,7 @@ export function Facts({ items }: { items: readonly ReactNode[] }) {
       {items.map((item, i) => (
         <Fragment key={i}>
           {i > 0 && ' '}
-          <span>
+          <span className={styles.fact}>
             {item}
             {i < items.length - 1 && <span className={styles.dot}> ·</span>}
           </span>
