@@ -1,6 +1,6 @@
 /**
- * A finished report as plain text, in the order of the page. The samples next to this file are
- * written with it, so a change of any sentence shows up as a change somebody can read.
+ * A finished report as plain text, in the order and with the headings of the page. The samples next
+ * to this file are written with it, so a change of any sentence shows up as one somebody can read.
  */
 import { COUPLE_NOTICES } from '@/lib/compatibility/coupleReport/notices'
 import type {
@@ -16,15 +16,17 @@ import type {
 type Language = keyof Bi
 
 const HEADINGS = {
-  week: { en: 'A normal week', ko: '보통의 한 주' },
-  ends: { en: 'What ends it', ko: '끝내는 한마디' },
+  week: { en: 'A normal week', ko: '평범한 한 주' },
+  weekCrush: { en: 'Before you write', ko: '연락하기 전에' },
+  ends: { en: 'What ends it', ko: '이 말이면 끝나요' },
+  talk: { en: 'When to talk', ko: '이때 얘기하세요' },
   gives: { en: 'What you give each other', ko: '서로에게 주는 것' },
-  notes: { en: 'One text each', ko: '한 통씩' },
-  note: { en: 'Your message', ko: '보낼 메시지' },
-  dates: { en: 'Dates for the two of you', ko: '두 분에게 맞는 날' },
+  note: { en: 'One text to send', ko: '보낼 문자 한 통' },
+  dates: { en: 'Dates for the two of you', ko: '두 분의 날짜' },
+  datesCrush: { en: 'When to ask', ko: '언제 물어보면 좋을까' },
   picture: { en: 'The picture', ko: '그림' },
   messages: { en: 'Messages and the link', ko: '메시지와 링크' },
-  basis: { en: 'Where this comes from', ko: '이 글이 나온 곳' },
+  basis: { en: 'Where this comes from', ko: '어디서 나온 말인가요' },
   ask: { en: 'Question for the counselor', ko: '상담에 가져갈 질문' },
 } satisfies Record<string, Bi>
 
@@ -37,6 +39,7 @@ export function renderReport(report: CoupleReport, language: Language): string {
   const quote = (text: Bi) => `“${t(text)}”`
   const line = ({ text, why: reason }: Line) => add(t(text), why(reason))
   const heading = (text: Bi) => add(`## ${t(text)}`)
+  const crush = report.form === 'crush'
 
   add(t(report.pairName.text))
   add(`# ${t(report.lead.text)}`, why(report.lead.why))
@@ -45,7 +48,7 @@ export function renderReport(report: CoupleReport, language: Language): string {
   add(`${t(report.pairName.who)} ${t(report.pairName.odds.text)}`)
   report.alsoRare.forEach(line)
 
-  heading(HEADINGS.week)
+  heading(crush ? HEADINGS.weekCrush : HEADINGS.week)
   for (const row of report.week) add(`${t(row.title)}. ${t(row.text)}`, why(row.why))
 
   const { argument, misread } = report
@@ -64,10 +67,9 @@ export function renderReport(report: CoupleReport, language: Language): string {
       t(HEADINGS.ends),
       ...argument.ends.map(({ listener, say }) => `→ ${name(listener)}: ${quote(say)}`)
     )
-    if (argument.tells) {
-      add(t(argument.tells.title), ...argument.tells.lines.map(t), why(argument.tells.why))
-    }
-    line(argument.bestTime)
+    const { bestTime, tells } = argument
+    add(t(HEADINGS.talk), t(bestTime.text), why(bestTime.why))
+    if (tells) add(t(tells.title), ...tells.lines.map(t), why(tells.why))
   }
   if (misread) {
     heading(misread.title)
@@ -80,9 +82,8 @@ export function renderReport(report: CoupleReport, language: Language): string {
 
   const note = ({ from, to, text, tease }: NoteToSend) =>
     [`${name(from)} → ${name(to)}: ${quote(text)}`, ...(tease ? [t(tease)] : [])].join(' ')
-  heading(report.notes.items.length > 1 ? HEADINGS.notes : HEADINGS.note)
+  heading(HEADINGS.note)
   add(...report.notes.items.map(note), why(report.notes.why))
-  if (report.closing) add(t(report.closing))
 
   const { dates } = report
   if (dates) {
@@ -94,13 +95,14 @@ export function renderReport(report: CoupleReport, language: Language): string {
         why(days.why)
       )
     }
-    heading(HEADINGS.dates)
+    heading(crush ? HEADINGS.datesCrush : HEADINGS.dates)
     group(dates.good)
     if (dates.none) add(t(dates.none))
     group(dates.easy)
     group(dates.months)
     if (dates.together) add(t(dates.together.text))
   }
+  if (report.closing) add(t(report.closing))
 
   const { picture, messages, basis } = report
   heading(HEADINGS.picture)
@@ -108,7 +110,7 @@ export function renderReport(report: CoupleReport, language: Language): string {
   heading(HEADINGS.messages)
   add(
     ...Object.entries(messages).flatMap(([part, text]) => (text ? [`${part}: ${t(text)}`] : [])),
-    t(report.form === 'crush' ? COUPLE_NOTICES.linkCrush : COUPLE_NOTICES.link)
+    t(crush ? COUPLE_NOTICES.linkCrush : COUPLE_NOTICES.link)
   )
   if (report.ask) add(t(HEADINGS.ask), t(report.ask))
   heading(HEADINGS.basis)
