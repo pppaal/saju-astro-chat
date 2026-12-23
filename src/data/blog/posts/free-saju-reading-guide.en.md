@@ -1,12 +1,12 @@
 ## What Is Saju?
 
-Saju (사주), also called the Four Pillars of Destiny, is a traditional East Asian system that maps the energy of your birth into four "pillars" — year, month, day, and hour. Each pillar has a Heavenly Stem and an Earthly Branch drawn from the Five Elements (wood, fire, earth, metal, and water). Together they form a personal blueprint that practitioners read for personality, strengths, relationships, and timing.
+Saju, also called the Four Pillars of Destiny, is a traditional East Asian system that maps the energy of your birth into four "pillars" — year, month, day, and hour. Each pillar has a Heavenly Stem and an Earthly Branch drawn from the Five Elements (wood, fire, earth, metal, and water). Together they form a personal blueprint that practitioners read for personality, strengths, relationships, and timing.
 
 ## What You Need
 
 To calculate your Saju accurately, you need three things:
 
-- **Birth date** — solar or lunar; a good calculator converts automatically.
+- **Birth date** — solar or lunar; a good calculator converts automatically. Born in January or early February? Then your year pillar most likely belongs to the year before, and so does your zodiac animal. [Check yours here](/korean-zodiac#find).
 - **Birth time** — as exact as possible, because the hour pillar depends on it.
 - **Birth place** — used for time-zone and longitude adjustments.
 
@@ -30,4 +30,6 @@ If you don't know your exact birth time, you can still get a useful reading from
 
 ## Reading Saju with AI
 
-Modern AI tools do the heavy calculation instantly and then explain your pillars in plain language — what your Day Master means, where your elements are strong or weak, and how that connects to your question. DestinyPal combines Saju with astrology in a conversational counselor, so you can ask follow-up questions instead of decoding a chart alone. New users start with bonus credits, so you can try a reading right away.
+AI is good at explaining a chart in plain language: what your Day Master means, where your elements are strong or weak, and how that connects to your question. The chart itself shouldn't be left to AI. On DestinyPal fixed rules work it out, so the same birth data always gives the same pillars.
+
+Start with the [free reading](/integrated-report), which sets your four pillars beside your Western birth chart. If you'd rather ask questions than decode a chart alone, the [counselor](/destiny-counselor) answers with your chart at hand. New accounts start with bonus credits, so you can try that too.

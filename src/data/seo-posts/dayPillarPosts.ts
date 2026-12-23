@@ -56,6 +56,18 @@ const ELEMENT_KO: Record<string, string> = {
   Water: '수',
 }
 
+/** A pair that is also the pair of a year with pages of its own gets one more line. */
+const YEAR_WITH_THIS_PAIR: Record<string, { en: string; ko: string }> = {
+  정미: {
+    en: `
+
+2027 carries the same pair, the [Fire Goat](/korean-zodiac/goat). A year does that once in sixty, and the last one was 1967.`,
+    ko: `
+
+2027년도 같은 간지인 [정미년](/korean-zodiac/goat)입니다. 60년에 한 번 오는 해로, 지난번은 1967년이었습니다.`,
+  },
+}
+
 function capitalize(word: string): string {
   return word.charAt(0).toUpperCase() + word.slice(1)
 }
@@ -101,6 +113,7 @@ export function generateDayPillarPosts(): BlogPost[] {
     const elementKo = ELEMENT_KO[stem.element]
     const hiddenElementKo = ELEMENT_KO[branch.hiddenElement]
     const lastTraitKo = traits.ko[traits.ko.length - 1]
+    const year = YEAR_WITH_THIS_PAIR[ganjiKo]
 
     const content = `In Saju — the Korean Four Pillars of Destiny — your day pillar is the stem-and-branch pair of the day you were born. It is read as the heart of your chart: the day master that describes your core personality, instincts, and relationship style. ${romanTitle} (${hanja}), the ${elementAnimal} day pillar, is one of the 60 pillars in the cycle — here is what it reveals.
 
@@ -126,7 +139,7 @@ ${archetype.relationship_en}
 
 ## The ${elementAnimal}: Element & Symbolism
 
-${romanTitle} pairs the heavenly stem ${stem.hanja} — ${yinYang} ${element}, traditionally linked to the color ${stem.color.toLowerCase()} — with the earthly branch ${branch.hanja}, the ${animal}. ${element} energy stands for ${traits.en.join(', ')}. The ${animal} also carries hidden ${hiddenElement} energy, which shapes how this pillar's ${element} nature shows up in everyday life.
+${romanTitle} pairs the heavenly stem ${stem.hanja} — ${yinYang} ${element}, traditionally linked to the color ${stem.color.toLowerCase()} — with the earthly branch ${branch.hanja}, the ${animal}. ${element} energy stands for ${traits.en.join(', ')}. The ${animal} also carries hidden ${hiddenElement} energy, which shapes how this pillar's ${element} nature shows up in everyday life.${year?.en ?? ''}
 
 ## Find Your Own Day Pillar
 
@@ -157,7 +170,7 @@ ${archetype.relationship}
 
 ## 오행과 상징: ${yinYangKo}${elementKo}의 ${branch.animalKo}
 
-${ganjiKo}일주는 천간 ${stem.ko}(${stem.hanja}, ${yinYangKo}${elementKo})에 지지 ${branch.ko}(${branch.hanja}, ${branch.animalKo})${iga(branch.ko)} 더해진 조합입니다. ${elementKo} 기운은 ${traits.ko.join(', ')}${eulReul(lastTraitKo)} 상징하며, 전통 색은 ${stem.colorKo}색입니다. 지지 ${branch.ko}의 ${branch.animalKo}는 지장간에 ${hiddenElementKo} 기운을 품고 있어, 이 일주의 ${elementKo} 기운이 일상에서 드러나는 방식에 깊이를 더합니다.
+${ganjiKo}일주는 천간 ${stem.ko}(${stem.hanja}, ${yinYangKo}${elementKo})에 지지 ${branch.ko}(${branch.hanja}, ${branch.animalKo})${iga(branch.ko)} 더해진 조합입니다. ${elementKo} 기운은 ${traits.ko.join(', ')}${eulReul(lastTraitKo)} 상징하며, 전통 색은 ${stem.colorKo}색입니다. 지지 ${branch.ko}의 ${branch.animalKo}는 지장간에 ${hiddenElementKo} 기운을 품고 있어, 이 일주의 ${elementKo} 기운이 일상에서 드러나는 방식에 깊이를 더합니다.${year?.ko ?? ''}
 
 ## 내 일주 확인하기
 

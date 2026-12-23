@@ -81,7 +81,7 @@ Understanding life phases:
 
 - Current Daeun theme and the elements it activates or stresses
 - Active Western transits to personal planets and angles
-- Annual overlay: Saju Seun (yearly pillar) alongside the year's notable transits
+- Annual overlay: Saju Seun (the yearly pillar, which is the [Fire Goat in 2027](/korean-zodiac)) alongside the year's notable transits
 
 ### The Action Section
 

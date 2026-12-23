@@ -131,6 +131,7 @@ This is structurally analogous to Western synastry's aspects: harmonies are like
 
 - **"Fire signs only work with fire and air."** A myth. Element theory is one input out of many; Moon, Venus, Mars, and house overlays routinely override it.
 - **"My Sun sign is incompatible with theirs, so it won't work."** The Sun is your identity, not your love style. The largest statistical study of zodiac signs and marriage outcomes (UK records) found no meaningful sun-sign effect.
+- **"Our birth-year animals clash, so we're doomed."** [Birth-year animals](/compatibility/zodiac) are the same kind of shortcut: fun at a table, not a verdict. [Two whole birthdays](/compatibility/free) have more to say.
 - **"Squares mean break up."** Squares are friction, and friction is often what keeps a relationship alive. Many long marriages run on Venus-Mars squares.
 - **"Trines are always good."** Trines feel easy precisely because they require nothing — too many of them with no squares can read as comfortable boredom.
 - **"The composite chart predicts whether you'll marry."** It describes the relationship's character; what you do with it is still yours.
