@@ -139,6 +139,11 @@ Only what somebody reads again is stored:
 
 `NatalContextCache` rows are not packed: it would save about a fifth.
 
+One address stores at most `KEPT_RESULTS_PER_DAY` new results a day (`src/app/calendar/deferWrite.ts`):
+person rows, months and 2027 previews together. After that every result is still shown, it is only not
+stored, and the next visit works it out again. The count runs after the response and only when there is
+something new to store, so a visit that finds its rows asks nothing and nobody waits for it.
+
 The nightly `dataRetention` job keeps calendar rows for 35 days and deletes at once what today's code
 cannot read (another prefix). Deleting rows does not make a Postgres table smaller on disk, so rows from
 before the packing are cleared once by emptying the whole table (`src/lib/db/emptyCalendarTable.ts`);

@@ -15,10 +15,12 @@
      옛 값을 읽지 않게(캘린더 plainCacheTag 와 같은 규약).
    - 로그인 사용자 몫(owned) · 오류 · 점성 빠짐(degraded)은 캐시하지 않는다 — 호출자가 null 을 돌려준다.
    - IP 요청 한도는 호출자(loadYearTeaser)가 캐시보다 먼저 그대로 건다(한도 규칙 변경 없음).
-   - 값은 압축해 둔다(blobCodec). 풀리지 않는 값은 '없음'으로 보고 다시 계산한다.
+   - 값은 압축해, 응답 뒤에 남긴다(blobCodec · deferToAfter — 한 주소의 하루 저장 수도 거기서 센다).
+     풀리지 않는 값은 '없음'으로 보고 다시 계산한다.
    ============================================================ */
 
 import { createHmac } from 'crypto'
+import { deferToAfter } from '@/app/calendar/deferWrite'
 import { cacheGetResult, cacheSet } from '@/lib/cache/redis-cache'
 import { decodeBlob, encodeBlob } from '@/lib/calendar-engine/blobCodec'
 import type { YearReportBirthSnapshot } from '@/lib/destiny/yearReport/input'
@@ -145,7 +147,11 @@ export async function cachedYearTeaser(
   if (!running) {
     running = (async () => {
       const v = await build()
-      if (v) await cacheSet(key, encodeBlob(v), YEAR_TEASER_CACHE_TTL_SECONDS)
+      if (v) {
+        deferToAfter(async () => {
+          await cacheSet(key, encodeBlob(v), YEAR_TEASER_CACHE_TTL_SECONDS)
+        })
+      }
       return v
     })()
     inflight.set(key, running)

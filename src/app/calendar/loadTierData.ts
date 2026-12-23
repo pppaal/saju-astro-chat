@@ -26,6 +26,7 @@ import {
 import { assembleTiers, type AssembledTiers } from './assembleTiers'
 import { formatBirthLine } from './birthLine'
 import { assembleLifetime, type AssembledLifetime } from './assembleLifetime'
+import { deferToAfter } from './deferWrite'
 import { getNowInTimezone, formatDateString } from '@/lib/datetime/timezone'
 import { resolveBirthTimeAnchor } from '@/lib/saju/birthTimeAnchor'
 import { profileToCalendarBirth } from '@/lib/calendar-engine/profileBirth'
@@ -518,7 +519,7 @@ export async function loadLifetimeData(
   const todayIso = formatDateString(today.year, today.month, today.day)
 
   // 같은 now 로 본명을 짓는다 — 대운 목록 길이(만 100세+)가 서버 시계가 아니라 이 순간을 본다.
-  const natal = await getOrBuildNatalContext({ ...BIRTH, now })
+  const natal = await getOrBuildNatalContext({ ...BIRTH, now }, { deferWrite: deferToAfter })
   const birthDisplay = formatBirthLine(BIRTH.birthDate, BIRTH.birthTime, guard.timeUnknown, lang)
   // 오늘 1일 evidence 셀 — 대운층 사주×점성 교차 원천(연 셀은 여전히 안 빌드).
   // 방문마다 새로 짓고 저장하지 않는다(같은 날 다시 열 때만 쓰일 행이다 — persistence 의 주석).

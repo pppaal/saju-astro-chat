@@ -9,12 +9,22 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createHmac } from 'node:crypto'
 
 vi.mock('next/headers', () => ({ headers: vi.fn(async () => new Headers()) }))
+// after() 대역 — 기본은 요청 밖(던진다 → 바로 쓴다). inRequest 면 맡긴 일을 모아 둔다.
+const request = vi.hoisted(() => ({ on: false, tasks: [] as Array<() => unknown> }))
+vi.mock('next/server', async (orig) => ({
+  ...(await orig<typeof import('next/server')>()),
+  after: (task: () => unknown) => {
+    if (!request.on) throw new Error('`after` was called outside a request scope')
+    request.tasks.push(task)
+  },
+}))
 vi.mock('@/i18n/server', () => ({ detectServerLocale: vi.fn(async () => 'en') }))
-const rl = vi.hoisted(() => ({ allowed: true, calls: [] as string[] }))
+const rl = vi.hoisted(() => ({ allowed: true, keep: true, calls: [] as string[] }))
 vi.mock('@/lib/cache/redis-rate-limit', () => ({
   rateLimit: vi.fn(async (key: string) => {
     rl.calls.push(key)
-    return { allowed: rl.allowed, headers: new Headers() }
+    const allowed = key.startsWith('kept-results:') ? rl.keep : rl.allowed
+    return { allowed, headers: new Headers() }
   }),
 }))
 vi.mock('@/app/calendar/loadTierData', async (orig) => {
@@ -193,7 +203,10 @@ describe('loadYearTeaser with the preview cache', () => {
     process.env.YEAR_REPORT_2027 = 'on'
     process.env.VERCEL_GIT_COMMIT_SHA = '0123456789abcdef0123456789abcdef01234567'
     process.env.NEXTAUTH_SECRET = 'dev-secret-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+    request.on = false
+    request.tasks = []
     rl.allowed = true
+    rl.keep = true
     rl.calls = []
     owner.session = null
     owner.rows = []
@@ -244,6 +257,23 @@ describe('loadYearTeaser with the preview cache', () => {
     const plain = JSON.stringify({ preview: r.preview, tz: r.tz, serverToday: r.serverToday })
     expect(JSON.stringify(decodeBlob(stored))).toBe(plain)
     expect(JSON.stringify(stored).length).toBeLessThan(plain.length / 3)
+  })
+
+  it('is written after the answer, and only within the daily number of the address', async () => {
+    request.on = true
+    const q = { ...AUSTIN, vtz: 'America/New_York' }
+    expect((await loadYearTeaser(q, NOW)).kind).toBe('ok')
+    expect(store.sets).toHaveLength(0)
+    await Promise.all(request.tasks.map((task) => task()))
+    expect(store.sets).toHaveLength(1)
+
+    // 넘은 주소 — 미리보기는 그대로 보이고, 저장만 하지 않는다.
+    request.tasks = []
+    rl.keep = false
+    const la = await loadYearTeaser({ ...AUSTIN, vtz: 'America/Los_Angeles' }, NOW)
+    expect(la.kind).toBe('ok')
+    await Promise.all(request.tasks.map((task) => task()))
+    expect(store.sets).toHaveLength(1)
   })
 
   it('a stored value that cannot be unpacked is a miss: computed again and replaced', async () => {
