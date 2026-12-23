@@ -20,6 +20,7 @@ export interface PickedMonths {
   /** True when part of that year is over already. */
   rest: boolean
   best: MonthForTwo | null
+  /** Always before the best one: its line says what can wait until then. */
   slow: MonthForTwo | null
 }
 
@@ -54,6 +55,7 @@ export function pickMonths(
     .filter((m) => m.luck.every((l) => l.tone !== 'pressing'))
     .sort((x, y) => worse(y) - worse(x) || sum(y) - sum(x) || inOrder(x, y))
   const [slow = null] = months
+    .filter((m) => best && m.from < best.from)
     .filter((m) => m.luck.every((l) => l.tone === 'pressing' && l.people === 'rubs'))
     .sort((x, y) => sum(x) - sum(y) || inOrder(x, y))
   return { year, rest: !next, best, slow }

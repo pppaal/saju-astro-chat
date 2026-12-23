@@ -18,14 +18,14 @@ import { PICTURE_THING } from '../text/pictures'
 import { PICTURE_DAY, WHY_GIVES, WHY_MEETING } from '../text/why'
 import { PLANET_GLOSS, PLANET_NAME, SKY_ELEMENT } from '../text/words'
 import type { Line, Who, Why } from '../types'
-import { fitsDecides } from './acts'
+import { actorOfFact, againstOthers, fitsDecides } from './acts'
 import { hold, otherOf, versionFor, type Couple } from './couple'
 import type { Opening } from './lead'
 import { reason } from './reason'
 
 export interface Gives {
   lines: [Line, Line]
-  /** Everybody the scenes show acting while the other one hesitates. */
+  /** Everybody whom the opening or these scenes show acting while the other one hesitates. */
   actors: Who[]
   /** Everybody whose birth day is called brave, or good at starting things. */
   starters: Who[]
@@ -143,7 +143,7 @@ const nameOf = (give: Give) => {
 
 export function writeGives(couple: Couple, opening: Opening): Gives {
   const taken = new Set<GiveScene>()
-  const actors: Who[] = []
+  const actors = opening.facts.map(actorOfFact).filter((who) => who !== null)
   const starters: Who[] = []
 
   const giveOf = (giver: Who): Line => {
@@ -156,7 +156,8 @@ export function writeGives(couple: Couple, opening: Opening): Gives {
         const index = give.kind === 'day' ? step : (couple.turn + step) % scenes.length
         const scene = scenes[index]
         const actor = scene.acts ? (scene.acts === 'A' ? giver : otherOf(giver)) : null
-        if (taken.has(scene) || !fitsDecides(couple, actor)) continue
+        if (taken.has(scene) || !fitsDecides(couple, actor) || againstOthers(actors, actor))
+          continue
         taken.add(scene)
         if (actor !== null) actors.push(actor)
         if (give.kind === 'day' && STARTING.has(GIVE_BY_DAY[give.day][0])) starters.push(giver)

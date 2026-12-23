@@ -196,8 +196,8 @@ export const GIVE_BY_DAY: Readonly<Record<string, readonly [DayKind, Row]>> = {
   戊子: [
     'steady',
     [
-      'The flight is canceled, and {B}’s phone is at four percent. {A} already found the hotel shuttle.',
-      '비행기는 취소됐고 {B}의 휴대폰은 4퍼센트. {A}은 벌써 호텔 셔틀을 찾았어요.',
+      'The last bus is gone, and {B}’s phone is at four percent. {A} already knows who to call.',
+      '막차는 떠났고 {B}의 휴대폰은 4퍼센트예요. {A}은 벌써 누구한테 전화하면 되는지 알아요.',
     ],
   ],
   己丑: [

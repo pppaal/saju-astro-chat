@@ -316,7 +316,7 @@ export const PHONES: Readonly<Record<Sign, readonly [Phone, Phone]>> = {
         '하루 사라졌다가 더 좋은 생각을 들고 돌아온대',
       ],
       tell: [
-        'One quiet day is normal for {N}. After three, ask.',
+        'One quiet day is normal for {N}. After three days, ask.',
         '{N}이 하루 조용한 건 보통이에요. 사흘이면 물어보세요.',
       ],
     },

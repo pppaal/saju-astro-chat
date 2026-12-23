@@ -22,3 +22,7 @@ export function fitsDecides(couple: Couple, actor: Who | null): boolean {
   if (couple.decides.mover === 'both' || couple.decides.mover === 'nobody') return false
   return moverOf(couple) !== otherOf(actor)
 }
+
+/** True when the report already shows it the other way round: `actors` are all it has shown so far. */
+export const againstOthers = (actors: readonly Who[], actor: Who | null): boolean =>
+  actor !== null && actors.includes(otherOf(actor))

@@ -21,13 +21,14 @@ export function turnOfArgument(
 ): (ArgumentTurn & { row: string }) | null {
   const [mine, theirs] = [speaker, otherOf(speaker)].map((who) => couple.people[who].sky.Mars)
   if (!mine.signSure || !theirs.signSure) return null
-  const index = (couple.turn + (mine.sign === theirs.sign ? speaker : 0)) % 2
+  const second = mine.sign === theirs.sign && speaker === 1
+  const index = (couple.turn + (second ? 1 : 0)) % 2
   const temper = TEMPER[mine.sign]
   const heardAs = elementOfSign(theirs.sign)
   return {
     speaker,
     says: bi(temper.says[index]),
-    hears: bi(temper.heardBy[heardAs]),
+    hears: bi(second ? temper.heardAgain : temper.heardBy[heardAs]),
     row: `${mine.sign}.${index}>${heardAs}`,
   }
 }

@@ -24,6 +24,8 @@ export interface Temper {
   says: readonly [Row, Row]
   /** By the kind of sign the listener's Mars is in. */
   heardBy: Readonly<Record<SkyElement, Row>>
+  /** When both have Mars in this sign: what the second one hears, so nobody reads a line twice. */
+  heardAgain: Row
   /** Two ways to end it, both said to {N}, whom it set off, and about exactly that. */
   ends: readonly [End, End]
 }
@@ -51,6 +53,7 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
       air: ['I don’t want to hear why.', '이유는 듣기 싫어.'],
       water: ['You’re in my way.', '네가 걸리적거려.'],
     },
+    heardAgain: ['Hurry up.', '빨리 좀 해.'],
     ends: [
       { any: ['I’m ready now. Let’s go.', '나 준비됐어. 가자.'] },
       {
@@ -75,6 +78,7 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
       air: ['There’s nothing to discuss.', '얘기할 것 없어.'],
       water: ['Your feelings don’t change it.', '네 기분이 어떻든 안 바뀌어.'],
     },
+    heardAgain: ['Don’t even try.', '설득할 생각도 하지 마.'],
     ends: [
       { any: ['No rush. Tell me when you’re done.', '천천히 해. 다 되면 말해 줘.'] },
       { any: ['Take your time. I’ll bring you a snack.', '시간 걸려도 돼. 간식 가져다줄게.'] },
@@ -99,6 +103,7 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
       air: ['Let’s go again from the top.', '처음부터 다시 하자.'],
       water: ['You made that up.', '네가 지어낸 거야.'],
     },
+    heardAgain: ['You don’t listen.', '넌 제대로 안 들어.'],
     ends: [
       {
         any: [
@@ -133,6 +138,7 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
       air: ['Guess what you did.', '뭘 잘못했는지 맞혀 봐.'],
       water: ['It isn’t, and I’m keeping count.', '안 괜찮고, 다 세고 있어.'],
     },
+    heardAgain: ['Ask me again.', '한 번 더 물어봐.'],
     ends: [
       {
         any: [
@@ -167,6 +173,7 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
       air: ['Now clap.', '이제 박수 쳐.'],
       water: ['You don’t care.', '넌 관심도 없구나.'],
     },
+    heardAgain: ['A thank-you would be nice.', '고맙다는 말은 어디 갔어?'],
     ends: [
       {
         any: [
@@ -204,6 +211,7 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
       air: ['There’s one right way, and it’s mine.', '맞는 방법은 하나, 내 방법이야.'],
       water: ['I don’t need you.', '너 없어도 돼.'],
     },
+    heardAgain: ['You’d only make more work.', '네가 하면 일만 늘어.'],
     ends: [
       { any: ['It was my turn. It’s done now.', '내 차례였어. 지금 다 해 놨어.'] },
       {
@@ -236,6 +244,7 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
       air: ['I prepared for this.', '나 이거 준비해 왔어.'],
       water: ['You’re being dramatic.', '네가 유난이야.'],
     },
+    heardAgain: ['You’re not being fair.', '넌 지금 공평하지 않아.'],
     ends: [
       {
         any: [
@@ -273,6 +282,7 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
       air: ['You should have noticed.', '네가 눈치챘어야지.'],
       water: ['You should know.', '네가 알아야지.'],
     },
+    heardAgain: ['Guess.', '맞혀 봐.'],
     ends: [
       {
         any: [
@@ -304,6 +314,7 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
       air: ['You missed the point.', '넌 핵심을 놓쳤어.'],
       water: ['You’re too serious.', '넌 너무 심각해.'],
     },
+    heardAgain: ['Lighten up.', '좀 웃어넘겨.'],
     ends: [
       {
         any: [
@@ -333,6 +344,7 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
       air: ['This conversation is over.', '이 얘기는 끝이야.'],
       water: ['I’m disappointed.', '너한테 실망했어.'],
     },
+    heardAgain: ['You weren’t listening.', '넌 그때 안 듣고 있었어.'],
     ends: [
       {
         any: [
@@ -366,6 +378,7 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
       air: ['I stopped listening.', '이제 안 들을래.'],
       water: ['You feel too much.', '넌 감정이 너무 많아.'],
     },
+    heardAgain: ['Try again, with facts.', '근거를 대서 다시 말해 봐.'],
     ends: [
       {
         any: [
@@ -398,6 +411,7 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
       air: ['Figure out what I mean.', '무슨 뜻인지 네가 알아내.'],
       water: ['I’ve already left the room.', '난 벌써 이 방에 없어.'],
     },
+    heardAgain: ['Wrong answer.', '틀렸어, 다시 골라.'],
     ends: [
       {
         any: [

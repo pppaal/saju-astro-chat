@@ -8,7 +8,7 @@ import { FAMILY, MONEY, START, START_BESIDE, type StartKind } from '../text/habi
 import { MONEY_CLAUSE, WHY_FAMILY, WHY_MONEY, WHY_START } from '../text/why'
 import { PICKED_UP, type WeekPart } from '../text/dates'
 import type { Line, WeekRow, Who } from '../types'
-import { actorOfFact, moverOf } from './acts'
+import { moverOf } from './acts'
 import { hold, otherOf, type Couple } from './couple'
 import { decidesAsRow, whyDecides } from './decides'
 import { writeHours } from './hours'
@@ -89,8 +89,7 @@ function startRow(couple: Couple, opening: Opening, gives: Gives): LastRow | nul
   if (!kind) return null
 
   /** Whoever another part shows acting must be ahead here, too. */
-  const actors = [...opening.facts.map(actorOfFact), ...gives.actors].filter((who) => who !== null)
-  if (actors.some((who) => rank(who) <= rank(otherOf(who)))) return null
+  if (gives.actors.some((who) => rank(who) <= rank(otherOf(who)))) return null
   if (gives.starters.some((who) => rank(who) < rank(otherOf(who)))) return null
   const firstMove = opening.facts.some(({ id }) => id === 'venus-mars-signs')
   if (firstMove && kind === 'waitBoth') return null
