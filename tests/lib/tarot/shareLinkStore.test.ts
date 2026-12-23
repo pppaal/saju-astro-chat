@@ -8,8 +8,10 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 
 const cacheGet = vi.fn<(k: string) => Promise<unknown>>()
 const cacheSet = vi.fn<(k: string, v: unknown, ttl: number) => Promise<boolean>>()
+const cacheGetManyResult = vi.fn<(keys: string[]) => Promise<unknown>>()
 vi.mock('@/lib/cache/redis-cache', () => ({
   cacheGet: (k: string) => cacheGet(k),
+  cacheGetManyResult: (keys: string[]) => cacheGetManyResult(keys),
   cacheSet: (k: string, v: unknown, ttl: number) => cacheSet(k, v, ttl),
 }))
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }))
@@ -97,6 +99,26 @@ describe('getShareLink', () => {
   })
   it('조회 예외 → null', async () => {
     cacheGet.mockRejectedValue(new Error('redis down'))
+    expect(await getShareLink('tok')).toBeNull()
+  })
+
+  // 새 커플 리포트 — 만든 사람이 지울 수 있다. cacheGet 은 이 인스턴스의 사본(최대 5분)을 줄 수 있다.
+  const couple = { v: 1, kind: 'couple' }
+  it('커플 리포트 → 메모리 사본이 아니라 Redis 에 지금 있는 것', async () => {
+    cacheGet.mockResolvedValue(couple)
+    cacheGetManyResult.mockResolvedValue({ hit: true, data: [couple] })
+    expect(await getShareLink('tok')).toEqual(couple)
+    expect(cacheGetManyResult).toHaveBeenCalledWith(['tarot:share:tok'])
+    cacheGetManyResult.mockResolvedValue({ hit: true, data: [null] })
+    expect(await getShareLink('tok')).toBeNull()
+  })
+  it('커플 리포트 → Redis 가 없거나 답이 없으면 사본', async () => {
+    cacheGet.mockResolvedValue(couple)
+    cacheGetManyResult.mockResolvedValue({ hit: false, data: null })
+    expect(await getShareLink('tok')).toEqual(couple)
+  })
+  it('커플 초대(출생 정보) → 공개 페이지로는 나오지 않는다', async () => {
+    cacheGet.mockResolvedValue({ v: 1, kind: 'couple-invite', person: { birthDate: '1990-01-01' } })
     expect(await getShareLink('tok')).toBeNull()
   })
 })

@@ -12,7 +12,11 @@
 
 import { randomBytes } from 'crypto'
 import { enabledLocale } from '@/i18n/localeSwitch'
-import { cacheGet, cacheSet } from '@/lib/cache/redis-cache'
+import { cacheGet, cacheGetManyResult, cacheSet } from '@/lib/cache/redis-cache'
+import type {
+  CoupleInvitePayload,
+  CoupleSharePayload,
+} from '@/lib/compatibility/coupleReport/types'
 import { logger } from '@/lib/logger'
 
 // 공유 링크 보존 기간 — 90일. 바이럴 링크는 단발성이라 영구일 필요 없다.
@@ -212,9 +216,15 @@ export function isReportShare(p: ShareLinkPayload): p is ReportShareLinkPayload 
   return p.kind === 'report'
 }
 
-const shareKey = (token: string) => `tarot:share:${token}`
+/**
+ * 저장소에 있을 수 있는 것 전부. 커플 리포트와 그 초대(coupleReport/types)는 두 언어가 다 든 완성된
+ * 글이라 isKo 가 없고, 만든 사람이 지울 수 있다. 저장 · 삭제는 app/api/compatibility/couple/links.
+ */
+export type StoredLink = ShareLinkPayload | CoupleSharePayload | CoupleInvitePayload
 
-function newToken(): string {
+export const shareKey = (token: string) => `tarot:share:${token}`
+
+export function newToken(): string {
   // URL-safe, 추측 불가. 16글자 내외.
   return randomBytes(12).toString('base64url')
 }
@@ -242,7 +252,21 @@ export async function createShareLink(payload: ShareLinkPayload): Promise<string
 }
 
 /**
+ * 지울 수 있는 링크는 이 인스턴스의 메모리 사본(최대 5분)이 아니라 Redis 에서 바로 읽는다 — 지운 링크가
+ * 다른 인스턴스에서 다시 열리지 않게. Redis 가 없거나 답하지 않으면 메모리 사본.
+ */
+export async function readLinkNow(token: string): Promise<StoredLink | null> {
+  const key = shareKey(token)
+  const stored = await cacheGetManyResult<StoredLink>([key])
+  const link = stored.hit ? stored.data?.[0] : await cacheGet<StoredLink>(key)
+  return link?.v === 1 ? link : null
+}
+
+/**
  * 토큰으로 공유 페이로드를 조회한다. 없거나(만료/오토큰) 형태 불일치면 null.
+ *
+ * 새 커플 리포트(kind 'couple')도 이 문으로 나온다. isKo 가 없어 ShareLinkPayload 에는 들지 않으므로
+ * 읽는 쪽은 asCoupleShare 로 먼저 가려낸다. 초대('couple-invite')는 출생 정보라 여기서 나오지 않는다.
  */
 export async function getShareLink(token: string): Promise<ShareLinkPayload | null> {
   const clean = (token || '').trim()
@@ -250,6 +274,9 @@ export async function getShareLink(token: string): Promise<ShareLinkPayload | nu
   try {
     const payload = await cacheGet<ShareLinkPayload>(shareKey(clean))
     if (!payload || payload.v !== 1) return null
+    if ((payload as StoredLink).kind === 'couple') {
+      return (await readLinkNow(clean)) as ShareLinkPayload | null
+    }
     // 궁합·캘린더·하루·인생·리포트 공유는 cards 가 없고, 타로(레거시 포함)는 cards 배열.
     if (
       payload.kind === 'compatibility' ||
@@ -272,7 +299,7 @@ export function siteBaseUrl(): string {
   return (process.env.NEXT_PUBLIC_BASE_URL || 'https://destinypal.com').replace(/\/$/, '')
 }
 
-const viewsKey = (token: string) => `share:views:${token}`
+export const viewsKey = (token: string) => `share:views:${token}`
 
 /**
  * 공유 링크 조회수를 1 올리고 누적값을 돌려준다(소셜 증거용). best-effort —

@@ -1,4 +1,4 @@
-/** The dates for two. The marks need whole months of both calendars, so this part takes seconds. */
+/** The dates for two, from the marks of both calendars. */
 import { getNowInTimezone } from '@/lib/datetime/timezone'
 import { markDays } from '../dates/dayMarks'
 import {
@@ -51,15 +51,29 @@ function daysToAsk(a: DaysOf, b: DaysOf, today: IsoDate): DayForTwo[] {
   return [...friday, ...others].sort((p, q) => (p.date < q.date ? -1 : 1))
 }
 
-export async function writeDates(
-  couple: Couple,
+/** The marks of the next eight weeks for both. This is the part that takes seconds. */
+export interface MarkedDays {
+  today: IsoDate
+  from: IsoDate
+  to: IsoDate
+  timeZone: string
+  marks: readonly [DaysOf, DaysOf]
+}
+
+export async function markForBoth(
+  { people: [a, b] }: Couple,
   options: CoupleReportOptions
-): Promise<SharedDates> {
+): Promise<MarkedDays> {
   const today = todayIn(options)
   const [from, to] = [plusDays(today, 1), plusDays(today, DAYS_SEARCHED)]
   const range = { from, to, ...options }
-  const a = await markDays(couple.people[0], range)
-  const b = await markDays(couple.people[1], range)
+  const marks = [await markDays(a, range), await markDays(b, range)] as const
+  return { today, from, to, timeZone: options.timeZone, marks }
+}
+
+export function writeDates(couple: Couple, marked: MarkedDays): SharedDates {
+  const { today, from, to, timeZone } = marked
+  const [a, b] = marked.marks
   const none = bi(NO_GOOD_DAY)
 
   if (couple.form === 'crush') {
@@ -79,7 +93,7 @@ export async function writeDates(
     easy: writeEasyDays(couple, pickEasyDays(a, b)),
     months: writeMonths(
       couple,
-      pickMonths(couple.people[0], couple.people[1], { today, timeZone: options.timeZone })
+      pickMonths(couple.people[0], couple.people[1], { today, timeZone })
     ),
     ...(together && { together }),
   }

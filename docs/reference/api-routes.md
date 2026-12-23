@@ -15,7 +15,7 @@ status: auto-generated
 <!-- gen:api-routes -->
 <!-- 이 표는 자동 생성됩니다. 직접 수정하지 마세요 — `npm run docs:sync`. -->
 
-**총 130개 라우트** (원천: `src/app/api/**/route.ts`)
+**총 133개 라우트** (원천: `src/app/api/**/route.ts`)
 
 | 라우트                                                | 메서드             |
 | ----------------------------------------------------- | ------------------ |
@@ -80,6 +80,9 @@ status: auto-generated
 | `/api/cities`                                         | GET                |
 | `/api/compatibility/counselor`                        | POST               |
 | `/api/compatibility/counselor/result`                 | GET                |
+| `/api/compatibility/couple`                           | POST               |
+| `/api/compatibility/couple/dates`                     | POST               |
+| `/api/compatibility/couple/share`                     | GET, POST, DELETE  |
 | `/api/compatibility/report`                           | POST               |
 | `/api/compatibility/share`                            | GET, POST          |
 | `/api/counselor/chat-history`                         | GET, POST, PATCH   |

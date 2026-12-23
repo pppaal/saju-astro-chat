@@ -477,8 +477,8 @@ export interface CoupleUndoRequest {
 
 /** GET /api/compatibility/couple/share?token= : what a friend's browser may know. */
 export interface CoupleInviteView {
-  /** Null when the link is gone or is something else. */
-  invite: { name: string | null; kind: Exclude<CoupleKind, 'crush'> } | null
+  /** Null when the link is gone or is something else. `kind` is null for a link of the old report. */
+  invite: { name: string | null; kind: Exclude<CoupleKind, 'crush'> | null } | null
 }
 
 /**
