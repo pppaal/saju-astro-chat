@@ -1,0 +1,210 @@
+'use client'
+
+import type { ReactNode, RefObject } from 'react'
+import { Button } from '@/components/site/Button'
+import { Loading } from '@/components/site/Loading'
+import type { SiteLocale } from '@/components/site/links'
+import { repairMojibakeText } from '@/lib/text/mojibake'
+import { AnswerText, langOf } from './AnswerText'
+import { ChatButton } from './ChatButton'
+import { plainWords, wordsOf } from './answerBlocks'
+import { useThreadScroll } from './useThreadScroll'
+import { CHAT_WORDS, QUESTION_COST, type ChatKind } from './words'
+import styles from './chat.module.css'
+
+export interface ThreadMessage {
+  role: 'user' | 'assistant' | 'system'
+  content: string
+  /** The connection broke before the answer was complete. */
+  incomplete?: boolean
+  /** What this answer was read from. */
+  sources?: { saju: boolean; astro: boolean }
+}
+
+export interface ThreadProps {
+  kind: ChatKind
+  locale: SiteLocale
+  messages: readonly ThreadMessage[]
+  /** From sending a question until its answer is complete. */
+  loading: boolean
+  /** How often the request was repeated after a lost connection. */
+  retryCount?: number
+  /** What stands here before the first question. */
+  start: ReactNode
+  /** Questions to go on with. A tap sends one at once. */
+  next: readonly string[]
+  onNext: (question: string) => void
+  onTryAgain: () => void
+  /** Given when one more tarot card may be drawn now. */
+  onOneMoreCard?: () => void
+  /** The end of the thread, for useChatAutoScroll. */
+  endRef: RefObject<HTMLDivElement | null>
+}
+
+const RETRIES = 3
+
+/** The conversation: each question on a slip of paper, its answer below it like a printed page. */
+export function Thread({
+  kind,
+  locale,
+  messages,
+  loading,
+  retryCount = 0,
+  start,
+  next,
+  onNext,
+  onTryAgain,
+  onOneMoreCard,
+  endRef,
+}: ThreadProps) {
+  const w = CHAT_WORDS[locale]
+  const turns = turnsOf(messages)
+  const lastTurn = useThreadScroll(messages, loading)
+  const cost = w.each(QUESTION_COST[kind])
+
+  return (
+    <div
+      className={styles.thread}
+      role="log"
+      aria-label={w.thread}
+      aria-live="polite"
+      aria-busy={loading}
+    >
+      {turns.length === 0 && !loading && start}
+      {turns.map((turn, t) => {
+        const last = t === turns.length - 1
+        const answer = turn.answers[turn.answers.length - 1]
+        const waiting = last && loading && !answer?.content
+        return (
+          <section key={t} ref={last ? lastTurn : undefined} className={styles.turn}>
+            {turn.question && <Question text={turn.question.content} label={w.asked} />}
+            {turn.answers.map((message, a) =>
+              message.content ? (
+                <div key={a} data-answer="">
+                  <h2 className={styles.unseen}>{w.answer}</h2>
+                  <AnswerText
+                    text={message.content}
+                    locale={locale}
+                    writing={last && loading && message === answer}
+                  />
+                  <Source of={message.sources} kind={kind} locale={locale} />
+                </div>
+              ) : null
+            )}
+            {waiting && (
+              <Loading
+                locale={locale}
+                label={
+                  retryCount > 0
+                    ? w.tryingAgain(Math.min(retryCount, RETRIES), RETRIES)
+                    : w.reading[kind]
+                }
+              />
+            )}
+            {last && loading && answer?.content && (
+              <span className={styles.pen} aria-hidden="true" />
+            )}
+            {last && !loading && (
+              <>
+                {answer?.incomplete && (
+                  <div className={styles.cutOff}>
+                    <p>{w.cutOff}</p>
+                    <Button kind="second" compact onClick={onTryAgain}>
+                      {w.tryAgain}
+                    </Button>
+                  </div>
+                )}
+                {onOneMoreCard && (
+                  <div className={styles.cutOff}>
+                    <Button kind="second" compact onClick={onOneMoreCard}>
+                      {w.oneMoreCard}
+                    </Button>
+                    <p>{cost}</p>
+                  </div>
+                )}
+                {answer && next.length > 0 && (
+                  <div className={styles.next}>
+                    <h2>
+                      {w.next} <small>{cost}</small>
+                    </h2>
+                    <ul className={styles.rows}>
+                      {next.map((question) => (
+                        <li key={question}>
+                          <ChatButton look="row" onClick={() => onNext(question)}>
+                            {question}
+                          </ChatButton>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+        )
+      })}
+      {turns.length === 0 && loading && <Loading locale={locale} label={w.reading[kind]} />}
+      <div ref={endRef} />
+    </div>
+  )
+}
+
+interface Turn {
+  question?: ThreadMessage
+  answers: ThreadMessage[]
+}
+
+/** A question and everything that came after it, up to the next question. */
+function turnsOf(messages: readonly ThreadMessage[]): Turn[] {
+  const turns: Turn[] = []
+  for (const message of messages) {
+    if (message.role === 'system') continue
+    if (message.role === 'user') turns.push({ question: message, answers: [] })
+    else if (turns.length) turns[turns.length - 1].answers.push(message)
+    else turns.push({ answers: [message] })
+  }
+  return turns
+}
+
+/** A drawn card stands in the question as a picture with its name. */
+const PICTURE = /!\[([^\]]*)\]\(([^)]+)\)/
+
+function Question({ text, label }: { text: string; label: string }) {
+  const clean = repairMojibakeText(text)
+  const picture = clean.match(PICTURE)
+  const words = clean
+    .replace(PICTURE, '')
+    .replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '')
+    .trim()
+  return (
+    <div className={styles.question} data-question="" lang={langOf(clean)}>
+      <h2 className={styles.unseen}>{label}</h2>
+      {/* What a visitor typed stands as it is; only the note about a drawn card has marks in it. */}
+      {words && <p>{picture ? plainWords(wordsOf(words)) : words}</p>}
+      {picture && (
+        // eslint-disable-next-line @next/next/no-img-element -- a small card picture at a known size
+        <img src={picture[2]} alt={picture[1]} width={132} height={224} loading="lazy" />
+      )}
+    </div>
+  )
+}
+
+/** Says so when an answer was read from one of the two only. */
+function Source({
+  of,
+  kind,
+  locale,
+}: {
+  of?: ThreadMessage['sources']
+  kind: ChatKind
+  locale: SiteLocale
+}) {
+  if (!of || of.saju === of.astro) return null
+  const w = CHAT_WORDS[locale]
+  const two = kind === 'compat'
+  return (
+    <p className={styles.source}>
+      {of.saju ? (two ? w.onlySajuTwo : w.onlySaju) : two ? w.onlyAstroTwo : w.onlyAstro}
+    </p>
+  )
+}

@@ -1,0 +1,163 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { createRef } from 'react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { Thread, type ThreadMessage, type ThreadProps } from '@/components/counselor/chat/Thread'
+
+const ask = (content: string): ThreadMessage => ({ role: 'user', content })
+const say = (content: string, more: Partial<ThreadMessage> = {}): ThreadMessage => ({
+  role: 'assistant',
+  content,
+  ...more,
+})
+
+function thread(props: Partial<ThreadProps> = {}) {
+  const all: ThreadProps = {
+    kind: 'destiny',
+    locale: 'en',
+    messages: [],
+    loading: false,
+    start: <p>Hello there</p>,
+    next: [],
+    onNext: vi.fn(),
+    onTryAgain: vi.fn(),
+    endRef: createRef(),
+    ...props,
+  }
+  const view = render(<Thread {...all} />)
+  return {
+    ...all,
+    ...view,
+    again: (more: Partial<ThreadProps>) => view.rerender(<Thread {...all} {...more} />),
+  }
+}
+
+const log = () => screen.getByRole('log', { name: 'Chat messages' })
+
+describe('Thread', () => {
+  it('shows the start until the first question', () => {
+    const { again } = thread()
+    expect(screen.getByText('Hello there')).toBeTruthy()
+    again({ messages: [ask('Will I move?')], loading: true })
+    expect(screen.queryByText('Hello there')).toBeNull()
+  })
+
+  it('tells a question from an answer, also for a screen reader', () => {
+    thread({ messages: [ask('Will I move?'), say('**Spring fits.**\n\nYou are ready.')] })
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'You asked',
+      'Answer',
+    ])
+    const question = document.querySelector('[data-question]') as HTMLElement
+    const answer = document.querySelector('[data-answer]') as HTMLElement
+    expect(question.textContent).toContain('Will I move?')
+    expect(answer.textContent).toContain('You are ready.')
+    expect(log().getAttribute('aria-busy')).toBe('false')
+  })
+
+  it('keeps the text of a question as it was typed', () => {
+    thread({ messages: [ask('2 * 3 * 4?\n**really**')] })
+    expect(screen.getByText(/2 \* 3 \* 4\?/).textContent).toBe('2 * 3 * 4?\n**really**')
+  })
+
+  it('shows a drawn card in a question as a picture with its name', () => {
+    thread({
+      messages: [ask('🃏 **One more card** The Star\n\n![The Star](/images/star.webp)')],
+    })
+    const question = document.querySelector('[data-question]') as HTMLElement
+    const picture = within(question).getByRole('img', { name: 'The Star' })
+    expect(picture.getAttribute('src')).toBe('/images/star.webp')
+    expect(question.textContent).not.toMatch(/🃏|\*\*|!\[/)
+  })
+
+  it('says that it is reading, and which try it is after a lost connection', async () => {
+    const { again } = thread({ messages: [ask('Will I move?'), say('')], loading: true })
+    expect(log().getAttribute('aria-busy')).toBe('true')
+    await screen.findByText('Reading your chart')
+    again({ messages: [ask('Will I move?'), say('')], loading: true, retryCount: 2 })
+    await screen.findByText('Still working on it (try 2 of 3)')
+  })
+
+  it('offers what to ask next only below a finished answer, with the price', () => {
+    const messages = [ask('Will I move?'), say('Spring fits.')]
+    const { again, onNext } = thread({ messages, loading: true, next: ['Where to?'] })
+    expect(screen.queryByText('Ask next')).toBeNull()
+    again({ messages, loading: false, next: ['Where to?', 'When?'] })
+    expect(screen.getByRole('heading', { name: 'Ask next 1 credit each' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Where to?' }))
+    expect(onNext).toHaveBeenCalledWith('Where to?')
+  })
+
+  it('offers to try again below an answer that broke off', () => {
+    const { onTryAgain } = thread({
+      messages: [ask('Will I move?'), say('Spring fi', { incomplete: true })],
+    })
+    expect(screen.getByText('This answer stopped early.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(onTryAgain).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers one more card, and says what it costs', () => {
+    const onOneMoreCard = vi.fn()
+    thread({ messages: [ask('Will I move?'), say('The Star says yes.')], onOneMoreCard })
+    fireEvent.click(screen.getByRole('button', { name: 'Draw one more card' }))
+    expect(onOneMoreCard).toHaveBeenCalledTimes(1)
+    expect(log().textContent).toContain('1 credit each')
+  })
+
+  describe('what an answer was read from', () => {
+    it.each([
+      ['destiny', 'en', { saju: false, astro: true }, 'From your birth chart only'],
+      ['destiny', 'en', { saju: true, astro: false }, 'From your Saju only'],
+      ['destiny', 'ko', { saju: false, astro: true }, '점성만으로 본 답'],
+      ['compat', 'en', { saju: false, astro: true }, 'From the birth charts only'],
+    ] as const)('says so for one of the two: %s %s', (kind, locale, sources, words) => {
+      thread({ kind, locale, messages: [ask('Love?'), say('Patience.', { sources })] })
+      expect(screen.getByText(words)).toBeTruthy()
+    })
+
+    it('says nothing for both, for an old answer, and for a question', () => {
+      thread({
+        messages: [
+          { ...ask('Love?'), sources: { saju: true, astro: false } },
+          say('Both.', { sources: { saju: true, astro: true } }),
+          say('Old.'),
+        ],
+      })
+      expect(log().textContent).not.toMatch(/ only/)
+    })
+  })
+})
+
+describe('where the reader is', () => {
+  const moved = vi.fn()
+  beforeEach(() => {
+    moved.mockClear()
+    Element.prototype.scrollIntoView = function scrollIntoView(this: Element) {
+      moved(this.querySelector('[data-question]')?.textContent ?? this.textContent)
+    }
+  })
+
+  it('brings a new question to the top once, and never moves while the answer grows', () => {
+    const before = [ask('First?'), say('One.')]
+    const { again } = thread({ messages: before })
+    // An old chat: the page that opens it decides where to stand.
+    expect(moved).not.toHaveBeenCalled()
+
+    const messages = [...before, ask('Second?')]
+    again({ messages, loading: true })
+    expect(moved).toHaveBeenCalledTimes(1)
+    expect(moved).toHaveBeenLastCalledWith(expect.stringContaining('Second?'))
+    again({ messages: [...messages, say('A')], loading: true })
+    again({ messages: [...messages, say('A long')], loading: true })
+    again({ messages: [...messages, say('A long answer.')], loading: false })
+    expect(moved).toHaveBeenCalledTimes(1)
+  })
+
+  it('brings a card reading that comes in by itself to the top', () => {
+    const before = [ask('First?'), say('One.')]
+    const { again } = thread({ messages: before })
+    again({ messages: [...before, say('Your three cards.')] })
+    expect(moved).toHaveBeenCalledTimes(1)
+    expect(moved).toHaveBeenLastCalledWith(expect.stringContaining('Your three cards.'))
+  })
+})
