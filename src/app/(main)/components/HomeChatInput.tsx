@@ -8,7 +8,9 @@ import type { StoredBirthInfo } from '../birthInfoStorage'
 import { buildCounselorHref } from '../birthInfoStorage'
 import { ChatInputArea, DataSourceToggles } from '@/components/destiny-map/chat-panels'
 import type { DestinySources } from '@/components/destiny-map/chat-types'
+import CrisisModal from '@/components/destiny-map/modals/CrisisModal'
 import { useBottomCardsStepAside } from '@/hooks/useBottomCardsStepAside'
+import { useHelpFirst } from '@/hooks/useHelpFirst'
 
 interface HomeChatInputProps {
   birthInfo: StoredBirthInfo | null
@@ -61,6 +63,7 @@ export default function HomeChatInput({
   const [submitting, setSubmitting] = useState(false)
   const reduceMotion = useReducedMotion()
   const isKo = locale === 'ko'
+  const help = useHelpFirst(locale)
   // 여기 textarea 에 글을 쓰는 동안 폰에서 하단 안내 카드(쿠키 배너 · 앱 설치 안내)가
   // 잠시 비켜 선다 — 되돌아오는 건 탭이 다 끝난 뒤라 보내기 첫 탭이 카드에 먹히지 않는다.
   const barRef = useRef<HTMLDivElement>(null)
@@ -70,8 +73,10 @@ export default function HomeChatInput({
   // - 생일 있음 → 바로 운명 상담사로 (질문 전달 → 자동 답변)
   // - 생일 없고 질문 있음 → 생일 모달, 저장하면 그 질문 들고 운명상담사
   // - 생일 없고 질문 비었음 → 생일 모달만 (자동 이동 X)
-  const goCounselor = () => {
+  const goCounselor = async () => {
     const trimmed = text.trim()
+    // 도움 전화가 먼저 — 위기 메시지면 생일 창을 열지도, 글을 주소에 실어 넘기지도 않는다.
+    if (trimmed && (await help.ask(trimmed))) return
     if (!birthInfo) {
       if (trimmed) onRequireBirth(trimmed, sources)
       else onOpenBirth()
@@ -88,7 +93,7 @@ export default function HomeChatInput({
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
-      goCounselor()
+      void goCounselor()
     }
   }
 
@@ -113,6 +118,7 @@ export default function HomeChatInput({
             {isKo ? '현재 서비스' : 'Current service'}
           </span>
         </p>
+        <CrisisModal help={help} note />
         {/* 운명/궁합 상담사와 동일한 공용 입력창. 메인은 첨부/타로/차트 도구가
             없어 ⋮ 메뉴는 자동으로 숨겨지고, 보내기=상담사로 네비게이트.
             생년월일은 입력창 밖 상단 바(MainPageClient)로 분리됨. */}
@@ -131,7 +137,8 @@ export default function HomeChatInput({
           lang={isKo ? 'ko' : 'en'}
           onInputChange={setText}
           onKeyDown={handleKeyDown}
-          onSend={goCounselor}
+          onSend={() => void goCounselor()}
+          focusToken={help.focusToken}
           placeholderPrompts={isKo ? TYPEWRITER_PROMPTS_KO : TYPEWRITER_PROMPTS_EN}
           loopPlaceholder
           theme={lightMode ? 'light' : 'dark'}
