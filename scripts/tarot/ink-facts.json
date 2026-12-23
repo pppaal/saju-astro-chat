@@ -1,0 +1,135 @@
+{
+  "back": {
+    "alt": "The back of a tarot card.",
+    "altKo": "타로 카드의 뒷면."
+  },
+  "m0": {
+    "alt": "A young man with a bundle on a stick stands at the edge of a rock with a rose in his hand, looking up at the sun. A white dog sits behind him.",
+    "altKo": "막대에 보따리를 맨 젊은이가 한 손에 장미를 들고 바위 끝에 서서 해를 올려다본다. 뒤에는 흰 개가 앉아 있다.",
+    "spots": {
+      "light": [150, 196, 112, 108],
+      "face": [318, 292, 74, 78],
+      "dog": [478, 716, 84, 104],
+      "pack": [496, 362, 66, 84],
+      "feet": [306, 786, 142, 40]
+    }
+  },
+  "m9": {
+    "alt": "An old man with a long beard stands on snowy ground at night, holding up a lit lantern.",
+    "altKo": "긴 수염의 노인이 밤의 눈밭에 서서 불 켜진 등불을 들어 올리고 있다.",
+    "spots": {
+      "light": [196, 376, 82, 104],
+      "face": [312, 262, 78, 88],
+      "hand": [456, 482, 50, 56]
+    }
+  },
+  "m12": {
+    "alt": "A man hangs upside down by one foot from a wooden beam, eyes closed, light all round his head.",
+    "altKo": "한 남자가 나무 기둥에 한쪽 발이 묶여 거꾸로 매달려 있다. 눈은 감았고 머리 둘레가 환하다.",
+    "spots": {
+      "light": [300, 718, 134, 126],
+      "face": [300, 730, 72, 74],
+      "foot": [302, 212, 72, 82]
+    }
+  },
+  "m17": {
+    "alt": "A woman in white kneels by a pool, pouring water from two jugs, one great star above her and a white bird beside her.",
+    "altKo": "흰옷을 입은 여자가 물가에 무릎을 꿇고 두 항아리의 물을 따른다. 머리 위에는 큰 별 하나, 곁에는 흰 새가 있다.",
+    "spots": {
+      "light": [300, 198, 112, 110],
+      "water": [174, 690, 74, 118],
+      "bird": [112, 640, 84, 88],
+      "face": [322, 366, 78, 86]
+    }
+  },
+  "m18": {
+    "alt": "A moon with a sleeping face between two towers, a dog and a wolf howling below it and a crayfish climbing out of a pool.",
+    "altKo": "두 탑 사이에 잠든 얼굴의 달이 떠 있다. 그 아래에서 개와 늑대가 울고, 물에서는 가재가 기어 나온다.",
+    "spots": {
+      "light": [300, 262, 160, 158],
+      "animals": [300, 612, 230, 136],
+      "shell": [300, 816, 96, 78]
+    }
+  },
+  "m19": {
+    "alt": "A sun with a smiling face shines over a child on a white horse, sunflowers looking over a garden wall.",
+    "altKo": "웃는 얼굴의 해가 흰 말을 탄 아이를 비춘다. 정원 담 너머로 해바라기들이 내다본다.",
+    "spots": {
+      "light": [300, 208, 126, 122],
+      "rider": [322, 430, 128, 104],
+      "flowers": [486, 500, 84, 82],
+      "horse": [282, 640, 216, 190]
+    }
+  },
+  "w3": {
+    "alt": "A long-haired person stands between three tall staffs with their back to us, one hand on a staff, watching ships on a red sea under a low sun.",
+    "altKo": "긴 머리의 사람이 높은 지팡이 세 개 사이에 등을 보이고 서 있다. 한 손은 지팡이를 짚고, 낮은 해 아래 붉은 바다의 배들을 바라본다.",
+    "spots": {
+      "light": [160, 330, 84, 84],
+      "ships": [140, 546, 74, 122],
+      "head": [300, 330, 78, 104],
+      "hand": [428, 462, 50, 48]
+    }
+  },
+  "w10": {
+    "alt": "A man walks bent over with ten sticks in his arms toward a small house, a low red sun in front of his face.",
+    "altKo": "한 남자가 막대 열 개를 끌어안고 허리를 굽힌 채 작은 집을 향해 걷는다. 얼굴 앞에는 낮고 붉은 해가 있다.",
+    "spots": {
+      "light": [150, 300, 124, 120],
+      "face": [206, 378, 88, 80],
+      "arms": [326, 512, 158, 76],
+      "load": [348, 420, 212, 300]
+    }
+  },
+  "c8": {
+    "alt": "A person in a dark cloak walks off toward the hills with a staff, under a moon with its eyes closed. Eight cups are left behind, with a gap in the top row.",
+    "altKo": "어두운 망토를 두른 사람이 눈 감은 달 아래 지팡이를 짚고 산 쪽으로 걸어간다. 뒤에는 컵 여덟 개가 남아 있고 윗줄에 빈자리가 하나 있다.",
+    "spots": {
+      "moon": [300, 215, 108, 106],
+      "walker": [355, 500, 82, 156],
+      "gap": [351, 678, 84, 58],
+      "cups": [300, 744, 256, 136]
+    }
+  },
+  "p4": {
+    "alt": "A king with a hard stare sits on a stone bench, one coin on his crown, one held tight to his chest and one under each foot.",
+    "altKo": "굳은 눈빛의 왕이 돌 의자에 앉아 있다. 동전 하나는 왕관 위에, 하나는 가슴에 꼭 끌어안고, 두 발로 하나씩 밟고 있다.",
+    "spots": {
+      "crown": [300, 184, 76, 82],
+      "face": [299, 304, 66, 62],
+      "coin": [300, 484, 98, 86],
+      "arms": [300, 502, 148, 112],
+      "feet": [300, 826, 134, 56]
+    }
+  },
+  "p8": {
+    "alt": "A person at a workbench cuts a star into a coin with a mallet and a chisel. Six finished coins hang beside them and one more lies under the bench.",
+    "altKo": "한 사람이 작업대에 앉아 망치와 끌로 동전에 별을 새긴다. 옆에는 다 만든 동전 여섯 개가 걸려 있고 의자 밑에 하나가 더 있다.",
+    "spots": {
+      "coins": [134, 466, 76, 352],
+      "face": [382, 296, 76, 88],
+      "hammer": [494, 322, 64, 96],
+      "work": [286, 536, 88, 86]
+    }
+  },
+  "print:lamp": {
+    "alt": "A lit lantern.",
+    "altKo": "불 켜진 등불."
+  },
+  "print:phone": {
+    "alt": "A phone lying in an open drawer.",
+    "altKo": "열린 서랍 안에 놓인 휴대폰."
+  },
+  "print:page": {
+    "alt": "A page with one line circled, a pencil beside it, daylight from a window.",
+    "altKo": "한 줄에 동그라미를 친 종이와 연필, 창으로 들어오는 햇빛."
+  },
+  "print:ships": {
+    "alt": "Three small sailing boats on calm water.",
+    "altKo": "잔잔한 물 위의 작은 돛단배 세 척."
+  },
+  "print:cup": {
+    "alt": "A steaming mug on a table.",
+    "altKo": "탁자 위에서 김이 나는 머그잔."
+  }
+}
