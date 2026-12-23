@@ -8,7 +8,7 @@
  *          LLM JSON 깨짐 → 폴백 메시지 / LLM throw → 500 / 게스트 vs 유저 식별
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { NextRequest, NextResponse } from 'next/server'
 
 // withApiMiddleware 를 mock — 핸들러를 context 와 함께 호출하고 결과를
@@ -179,8 +179,9 @@ describe('POST /api/tarot/daily', () => {
   })
 
   it('in-flight 락이 잡혀있으면 RATE_LIMITED(daily_in_progress)', async () => {
-    // 1) 결과 캐시 없음, 2) 락 키 존재.
+    // 1) 결과 캐시 없음, 2) 마지막 카드 기록 없음, 3) 락 키 존재.
     vi.mocked(cacheGet)
+      .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce('1' as any)
 
@@ -345,5 +346,134 @@ describe('게스트 식별 — 지문 충돌 해소(쿠키 승격)', () => {
     expect(keyA).not.toEqual(keyB)
     // 헤더·쿠키가 있으니 신규 쿠키 발급 없음.
     expect(cookieSet).not.toHaveBeenCalled()
+  })
+})
+
+// 카드는 한국 자정이 아니라 *보는 사람의* 자정에 바뀐다 — 그래도 한 사람은 하루에 한 장.
+describe('하루는 보는 사람의 시계로 센다', () => {
+  const store = new Map<string, unknown>()
+  const ttls = new Map<string, number>()
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    store.clear()
+    ttls.clear()
+    ctxOverride.userId = 'u1'
+    ctxOverride.locale = 'en'
+    vi.mocked(cacheGet).mockImplementation(async (key: string) => (store.get(key) ?? null) as any)
+    vi.mocked(cacheSet).mockImplementation(async (key: string, value: unknown, ttl?: number) => {
+      store.set(key, value)
+      ttls.set(key, ttl ?? 0)
+      return true
+    })
+    vi.mocked(cacheIncr).mockResolvedValue(1)
+    vi.mocked(callClaude).mockResolvedValue({ text: '{}' } as any)
+    vi.mocked(extractJsonObject).mockReturnValue({ hook: 'h', message: 'm' } as any)
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.mocked(cacheGet).mockReset()
+  })
+
+  const draw = async (at: string, headers: Record<string, string>) => {
+    vi.setSystemTime(new Date(at))
+    return (await (await POST(makeReq(headers))).json()).data
+  }
+  const NY = { 'x-dp-tz': 'America/New_York' }
+  const SEOUL = { 'x-dp-tz': 'Asia/Seoul' }
+  const KIRITIMATI = { 'x-dp-tz': 'Pacific/Kiritimati' } // UTC+14 — 가장 먼저 날이 바뀐다
+  const PAGO = { 'x-dp-tz': 'Pacific/Pago_Pago' } // UTC-11
+
+  it('뉴욕: 오전 10시(한국 자정)를 지나도 같은 카드, 뉴욕 자정에 새 카드', async () => {
+    const at9am = await draw('2026-12-23T14:00:00Z', NY)
+    const at11am = await draw('2026-12-23T16:00:00Z', NY)
+    const at1159pm = await draw('2026-12-24T04:59:00Z', NY)
+    const at1201am = await draw('2026-12-24T05:01:00Z', NY)
+
+    expect(at9am.fresh).toBe(true)
+    expect(at9am.reading.date).toBe('2026-12-23')
+    expect(at11am).toEqual({ reading: at9am.reading, fresh: false })
+    expect(at1159pm).toEqual({ reading: at9am.reading, fresh: false })
+    expect(at1201am.fresh).toBe(true)
+    expect(at1201am.reading.date).toBe('2026-12-24')
+    expect(callClaude).toHaveBeenCalledTimes(2)
+  })
+
+  it('한국 방문자는 예전처럼 한국 자정에 바뀐다', async () => {
+    expect((await draw('2026-12-23T14:59:00Z', SEOUL)).reading.date).toBe('2026-12-23')
+    expect((await draw('2026-12-23T15:01:00Z', SEOUL)).reading.date).toBe('2026-12-24')
+  })
+
+  it('GET 도 같은 날짜로 찾는다', async () => {
+    const drawn = await draw('2026-12-23T14:00:00Z', NY)
+    vi.setSystemTime(new Date('2026-12-23T16:00:00Z'))
+    const seen = (await (await GET(makeReq(NY))).json()).data
+    expect(seen).toEqual({ ready: true, reading: drawn.reading })
+    vi.setSystemTime(new Date('2026-12-24T05:01:00Z'))
+    expect((await (await GET(makeReq(NY))).json()).data).toEqual({ ready: false })
+  })
+
+  it('존을 바꿔 보내도 하루 한 장 — 내일 카드도 어제 카드도 열리지 않는다', async () => {
+    const first = await draw('2026-12-23T15:30:00Z', NY)
+    for (const hop of [KIRITIMATI, SEOUL, PAGO, NY]) {
+      const again = await draw('2026-12-23T16:00:00Z', hop)
+      expect(again).toEqual({ reading: first.reading, fresh: false })
+    }
+    expect(callClaude).toHaveBeenCalledTimes(1)
+  })
+
+  it('일주일 내내 존을 바꿔 가며 물어도 날마다 한 장', async () => {
+    const dates = new Set<string>()
+    for (let h = 0; h < 7 * 24; h++) {
+      const at = new Date(Date.UTC(2026, 11, 20, 5) + h * 3_600_000).toISOString()
+      for (const zone of [NY, KIRITIMATI, PAGO, SEOUL]) {
+        dates.add((await draw(at, zone)).reading.date)
+      }
+    }
+    // 이레 동안 날짜선 끝에서 끝으로 옮겨 다녀도, 앞당겨지는 건 통틀어 하루뿐이다.
+    expect(callClaude).toHaveBeenCalledTimes(dates.size)
+    expect(dates.size).toBeLessThanOrEqual(8)
+  })
+
+  it('여행: 서울에서 뽑고 뉴욕으로 가면 같은 카드, 뉴욕의 다음 날짜에 새 카드', async () => {
+    const seoul = await draw('2026-12-24T00:00:00Z', SEOUL) // 서울 24일 오전 9시
+    const arrived = await draw('2026-12-24T01:00:00Z', NY) // 뉴욕 23일 오후 8시
+    expect(seoul.reading.date).toBe('2026-12-24')
+    expect(arrived).toEqual({ reading: seoul.reading, fresh: false })
+    expect((await draw('2026-12-25T13:00:00Z', NY)).reading.date).toBe('2026-12-25')
+  })
+
+  it('브라우저 존이 없으면 dp_tz 쿠키, 그다음 IP 존', async () => {
+    vi.setSystemTime(new Date('2026-12-24T03:00:00Z')) // 뉴욕 23일 · 런던 24일
+    const withCookie = makeReq({ 'x-vercel-ip-timezone': 'Europe/London' })
+    withCookie.cookies.set('dp_tz', 'America/New_York')
+    expect((await (await POST(withCookie)).json()).data.reading.date).toBe('2026-12-23')
+
+    ctxOverride.userId = 'u2'
+    const byIp = await draw('2026-12-24T03:00:00Z', { 'x-vercel-ip-timezone': 'Europe/London' })
+    expect(byIp.reading.date).toBe('2026-12-24')
+  })
+
+  it('이상한 존은 버린다 — 캐시 키에 들어가지 않는다', async () => {
+    const bads = ['Mars/Olympus', '+99:00', 'Etc/GMT+12', '2026-12-31', 'a'.repeat(200)]
+    for (const [i, bad] of bads.entries()) {
+      ctxOverride.userId = `visitor${i}`
+      const { reading } = await draw('2026-12-23T16:00:00Z', { 'x-dp-tz': bad })
+      expect(reading.date).toBe('2026-12-23')
+    }
+    expect(JSON.stringify([...store])).not.toMatch(/Mars|99:|GMT|aaaa|2026-12-31/)
+  })
+
+  it('카드는 그 날짜가 어디서나 끝날 때까지 남고, IP 상한은 존과 무관하게 센다', async () => {
+    await draw('2026-12-23T16:00:00Z', NY)
+    // 23일이 끝나는 마지막 시각(UTC-12 의 자정) = 24일 12:00 UTC → 20시간.
+    expect(ttls.get('tarot:daily:v6:u:u1:2026-12-23')).toBe(20 * 3600)
+
+    ctxOverride.userId = 'u2'
+    await draw('2026-12-23T16:00:00Z', KIRITIMATI)
+    ctxOverride.userId = 'u3'
+    await draw('2026-12-23T16:00:00Z', PAGO)
+    const capKeys = new Set(vi.mocked(cacheIncr).mock.calls.map((c) => c[0]))
+    expect(capKeys.size).toBe(1)
   })
 })

@@ -27,10 +27,18 @@ import {
   type ApiContext,
 } from '@/lib/api/middleware'
 import { tarotDeck } from '@/lib/tarot/data'
+import {
+  dailyDate,
+  dailyZone,
+  openDate,
+  secondsUntilDateIsOver,
+  type LastDraw,
+} from '@/lib/tarot/dailyDate'
 import { TAROT_REVERSED_BYTE_THRESHOLD } from '@/lib/tarot/reversedProbability'
 import type { Card } from '@/lib/tarot/tarot.types'
 import { callClaude, extractJsonObject, isClaudeAvailable } from '@/lib/llm/claude'
 import { cacheGet, cacheSet, cacheIncr } from '@/lib/cache/redis-cache'
+import { VIEWER_TZ_COOKIE } from '@/lib/datetime/dayBasisShared'
 import { recordCounter } from '@/lib/metrics/index'
 import { logger } from '@/lib/logger'
 
@@ -38,13 +46,14 @@ export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
 export const maxDuration = 30
 
-// 한국 제품이라 "오늘" 은 KST 기준. 자정에 카드가 갱신된다.
+// 카드의 "오늘" 은 보는 사람의 시계로 센다(lib/tarot/dailyDate). 아래 KST 하루는 IP당 LLM 비용
+// 상한에만 쓴다 — 보는 사람이 고른 존으로 세면 존을 바꿔 상한을 늘릴 수 있다.
 function todayKeyKST(now: Date = new Date()): string {
   const kst = new Date(now.getTime() + 9 * 60 * 60 * 1000)
   return kst.toISOString().slice(0, 10) // YYYY-MM-DD
 }
 
-// 자정(KST)까지 남은 초 — 데일리 캐시 TTL. 최소 60초 가드.
+// 자정(KST)까지 남은 초 — 비용 상한 카운터의 TTL. 최소 60초 가드.
 function secondsUntilKstMidnight(now: Date = new Date()): number {
   const kstMs = now.getTime() + 9 * 60 * 60 * 1000
   const kst = new Date(kstMs)
@@ -56,8 +65,9 @@ function secondsUntilKstMidnight(now: Date = new Date()): number {
 // 캐시(예: 짧은 본문)를 우회해 새 결과가 즉시 나오게 한다.
 const DAILY_CACHE_VERSION = 'v6'
 const dailyKey = (id: string, date: string) => `tarot:daily:${DAILY_CACHE_VERSION}:${id}:${date}`
-const dailyLockKey = (id: string, date: string) =>
-  `tarot:daily:lock:${DAILY_CACHE_VERSION}:${id}:${date}`
+// 락은 사람 단위 — 존을 바꿔 가며 동시에 보내도 두 날짜의 카드를 한꺼번에 뽑지 못한다.
+const dailyLockKey = (id: string) => `tarot:daily:lock:${DAILY_CACHE_VERSION}:${id}`
+const lastDrawKey = (id: string) => `tarot:daily:last:${id}`
 
 // 로그인 없이도 "오늘의 카드" 1장은 맛보게 한다(바이럴 유입 — 받은 사람이
 // 가입 없이 결과부터 본다). 게스트 식별:
@@ -137,7 +147,34 @@ interface DailyReading {
   message: string
 }
 
-// 데일리 카드는 (userId, KST날짜)의 순수 함수 — 같은 날 같은 사람은 항상 같은
+function viewerZone(req: NextRequest, context: ApiContext): string {
+  return dailyZone(
+    {
+      browserZone: req.headers.get('x-dp-tz'),
+      cookieZone: req.cookies.get(VIEWER_TZ_COOKIE)?.value,
+      ipZone: req.headers.get('x-vercel-ip-timezone'),
+    },
+    context.locale === 'en' ? 'en' : 'ko'
+  )
+}
+
+/** 이 사람이 지금 볼 카드의 날짜와, 이미 뽑았으면 그 카드. */
+async function findDaily(
+  id: string,
+  zone: string,
+  now: Date
+): Promise<{ date: string; reading: DailyReading | null }> {
+  const today = dailyDate(zone, now)
+  const reading = await cacheGet<DailyReading>(dailyKey(id, today))
+  if (reading) return { date: today, reading }
+  const date = openDate(zone, now, await cacheGet<LastDraw>(lastDrawKey(id)))
+  return {
+    date,
+    reading: date === today ? null : await cacheGet<DailyReading>(dailyKey(id, date)),
+  }
+}
+
+// 데일리 카드는 (userId, 날짜)의 순수 함수 — 같은 날 같은 사람은 항상 같은
 // 카드. 캐시가 사라지거나(에빅션·인스턴스 교체) 동시 요청 레이스가 나도 재추첨
 // 시 동일 카드가 나와, "하루 1장(같은 카드)" 불변식이 캐시에 의존하지 않는다.
 function drawDaily(userId: string, date: string): { card: Card; isReversed: boolean } {
@@ -216,9 +253,8 @@ function buildDailyTeaserPrompt(
 export const GET = withApiMiddleware(
   async (req: NextRequest, context: ApiContext) => {
     const id = await resolveDailyId(req, context.userId)
-    const date = todayKeyKST()
-    const cached = await cacheGet<DailyReading>(dailyKey(id, date))
-    if (cached) return apiSuccess({ ready: true, reading: cached })
+    const { reading } = await findDaily(id, viewerZone(req, context), new Date())
+    if (reading) return apiSuccess({ ready: true, reading })
     return apiSuccess({ ready: false })
   },
   createPublicStreamGuard({ route: '/api/tarot/daily', limit: 30, windowSeconds: 60 })
@@ -227,11 +263,11 @@ export const GET = withApiMiddleware(
 export const POST = withApiMiddleware(
   async (req: NextRequest, context: ApiContext) => {
     const id = await resolveDailyId(req, context.userId)
-    const date = todayKeyKST()
-    const key = dailyKey(id, date)
+    const now = new Date()
+    const zone = viewerZone(req, context)
 
     // 이미 오늘 뽑았으면 그대로 (무료·동일 카드).
-    const existing = await cacheGet<DailyReading>(key)
+    const { date, reading: existing } = await findDaily(id, zone, now)
     if (existing) return apiSuccess({ reading: existing, fresh: false })
 
     if (!isClaudeAvailable()) {
@@ -240,7 +276,7 @@ export const POST = withApiMiddleware(
 
     // in-flight 락 — 같은 사용자의 동시 POST 가 LLM 을 두 번 부르지 않게 베스트
     // 에포트로 막는다(원자적이진 않지만 결과 캐시가 곧 채워져 수렴).
-    const lockKey = dailyLockKey(id, date)
+    const lockKey = dailyLockKey(id)
     if (await cacheGet<string>(lockKey)) {
       return apiError(ErrorCodes.RATE_LIMITED, 'daily_in_progress')
     }
@@ -270,8 +306,8 @@ export const POST = withApiMiddleware(
       // cacheIncr 실패(백엔드 이슈)는 null → fail-open(생성 허용, 소프트 비용가드).
       const DAILY_LLM_CAP_PER_IP = 12
       const llmCount = await cacheIncr(
-        `tarot:daily:llmcount:${context.ip}:${date}`,
-        secondsUntilKstMidnight()
+        `tarot:daily:llmcount:${context.ip}:${todayKeyKST(now)}`,
+        secondsUntilKstMidnight(now)
       )
       const overLlmCap = typeof llmCount === 'number' && llmCount > DAILY_LLM_CAP_PER_IP
 
@@ -312,7 +348,9 @@ export const POST = withApiMiddleware(
         message: message || fallbackMessage,
       }
 
-      await cacheSet(key, reading, secondsUntilKstMidnight())
+      const ttl = secondsUntilDateIsOver(date, now)
+      await cacheSet(dailyKey(id, date), reading, ttl)
+      await cacheSet(lastDrawKey(id), { date, zone } satisfies LastDraw, ttl)
       // 퍼널 측정 — 신규 데일리 1장(게스트/유저 구분). 시딩 효과를 숫자로 본다.
       recordCounter('tarot.daily.drawn', 1, { source: context.userId ? 'user' : 'guest' })
       return apiSuccess({ reading, fresh: true })
