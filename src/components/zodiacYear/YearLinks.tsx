@@ -6,6 +6,7 @@ import { hubName } from '@/lib/zodiacYear/page'
 import { HUB_PATH, animalPath } from '@/lib/zodiacYear/paths'
 import { SHARED } from '@/lib/zodiacYear/words/shared'
 import { yearFor } from '@/lib/zodiacYear/yearFor'
+import styles from './zodiacYear.module.css'
 
 /**
  * One line on an older page: the way to the year of the animals it is about, or of all twelve. `of` takes the words
@@ -30,12 +31,14 @@ export function YearLinks({
     ? animals.map((animal) => ({ href: animalPath(animal), label: words(animal, year) }))
     : [{ href: HUB_PATH, label: all(hubName(year)[locale]) }]
   return (
-    <Facts
-      items={links.map(({ href, label }) => (
-        <TextLink key={href} href={href}>
-          {label}
-        </TextLink>
-      ))}
-    />
+    <div className={styles.wayIn}>
+      <Facts
+        items={links.map(({ href, label }) => (
+          <TextLink key={href} href={href}>
+            {label}
+          </TextLink>
+        ))}
+      />
+    </div>
   )
 }
