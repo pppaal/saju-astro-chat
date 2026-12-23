@@ -11,6 +11,7 @@
   display: grid;
   gap: var(--site-gap-5);
   grid-template-columns: minmax(0, 1fr);
+  max-width: var(--site-width-text); /* as wide as the sheet below it */
 }
 
 .result > * {
@@ -31,13 +32,32 @@
 /* ---------- One day ---------- */
 
 .day {
-  display: flex;
+  display: grid;
+  gap: var(--site-gap-3) var(--site-gap-5);
   align-items: center;
-  gap: var(--site-gap-5);
   padding: var(--site-gap-5);
   border: var(--site-line);
   border-radius: var(--site-corner);
   background: var(--site-sheet);
+}
+
+/* With its mark. On a phone the sentence runs below both: beside the mark it would be a thin strip. */
+.day[data-drawn] {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.day[data-drawn] > p {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 640px) {
+  .day[data-drawn] > svg {
+    grid-row: 1 / 3;
+  }
+
+  .day[data-drawn] > p {
+    grid-column: 2;
+  }
 }
 
 .day > svg {
@@ -47,10 +67,6 @@
 .day p,
 .day h2 {
   margin: 0;
-}
-
-.day h2 {
-  margin-block: 2px var(--site-gap-1);
 }
 
 /* ---------- What the two systems say ---------- */

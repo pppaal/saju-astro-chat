@@ -14,7 +14,11 @@ export function DayView({ reading, locale }: { reading: DayShareLinkPayload; loc
   const drawn = mark && markOf(mark)
   return (
     <SharedPage locale={locale} kind="day" title={headline} own="/calendar">
-      <div className={styles.day} data-testid={mark ? 'share-day-mark' : undefined}>
+      <div
+        className={styles.day}
+        data-testid={mark ? 'share-day-mark' : undefined}
+        data-drawn={drawn || undefined}
+      >
         {drawn && (
           <>
             <DayMarkShapes />
@@ -24,8 +28,8 @@ export function DayView({ reading, locale }: { reading: DayShareLinkPayload; loc
         <div>
           <p>{dateLabel}</p>
           <h2>{mark ? drawnTitle(mark, locale) : words.score(score)}</h2>
-          {subline && <p>{subline}</p>}
         </div>
+        {subline && <p>{subline}</p>}
       </div>
       {!mark && curve && markerIndex !== undefined && (
         <Curve
