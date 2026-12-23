@@ -191,7 +191,7 @@ function Meaning({ card, text, locale }: MeaningProps) {
     <>
       <ReadingText text={text} />
       {cardIdOf(card) >= 0 && (
-        <p>
+        <p className={styles.about}>
           <TextLink href={`/tarot/cards/${cardSlug(plainName(card, 'en'))}`}>
             {HISTORY_WORDS[locale].open.meaning(plainName(card, locale))}
           </TextLink>

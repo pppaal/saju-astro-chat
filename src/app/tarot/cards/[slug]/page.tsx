@@ -16,7 +16,6 @@ import type { SiteLocale } from '@/components/site/links'
 import { Prose } from '@/components/site/Prose'
 import { Section } from '@/components/site/Section'
 import { SitePage } from '@/components/site/SitePage'
-import { StepSheet } from '@/components/site/StepSheet'
 import { TextLink } from '@/components/site/TextLink'
 import { CardFace } from '@/components/tarot/cards/CardFace'
 import { MovingCard } from '@/components/tarot/cards/MovingCard'
@@ -29,6 +28,7 @@ import {
   SUIT_LABELS,
 } from '@/lib/tarot/cardPages'
 import { cardPicture } from '@/lib/tarot/cardPicture'
+import { DailyStep } from '../DailyStep'
 import { CARD_WORDS } from '../words'
 import styles from './card.module.css'
 import { meaningParts } from './meaningParts'
@@ -143,7 +143,7 @@ export default async function TarotCardPage({ params }: Props) {
   }
   const locale = await getServerLocale()
   const isKo = locale === 'ko'
-  const { list, all, daily, card: w } = CARD_WORDS[locale]
+  const { list, all, card: w } = CARD_WORDS[locale]
   const { prev, next } = neighborCards(card)
   const altName = cardAltName(card, locale)
   const title = w.title(card)
@@ -223,13 +223,7 @@ export default async function TarotCardPage({ params }: Props) {
         <CardFace cardId={card.id} alt={w.turned(card)} size="large" reversed />
       </Side>
       {/* 전환 훅 — 의미 검색으로 온 방문자를 무료 데일리 → AI 리딩으로 */}
-      <StepSheet
-        title={w.today(card)}
-        text={daily.text}
-        button={{ href: '/tarot/daily', label: daily.button }}
-        also={{ href: '/tarot', label: daily.reading }}
-        wide
-      />
+      <DailyStep title={w.today(card)} locale={locale} />
       <Section title={w.more}>
         <LinkList items={[link(prev, w.before), link(next, w.after)]} />
         <Facts

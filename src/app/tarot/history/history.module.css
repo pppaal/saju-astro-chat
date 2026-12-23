@@ -226,6 +226,11 @@
   margin-top: var(--site-gap-3);
 }
 
+/* The way to the page of a card: as tall as a fingertip, without pushing the lines apart. */
+.about a {
+  padding-block: 13px;
+}
+
 .later {
   display: grid;
   gap: var(--site-gap-5);

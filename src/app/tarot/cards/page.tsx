@@ -11,7 +11,6 @@ import { Facts } from '@/components/site/Article'
 import { Section } from '@/components/site/Section'
 import { SitePage } from '@/components/site/SitePage'
 import { SmartLink } from '@/components/site/SmartLink'
-import { StepSheet } from '@/components/site/StepSheet'
 import { TextLink } from '@/components/site/TextLink'
 import { CardFace } from '@/components/tarot/cards/CardFace'
 import {
@@ -22,6 +21,7 @@ import {
   SUIT_LABELS,
   SUIT_ORDER,
 } from '@/lib/tarot/cardPages'
+import { DailyStep } from './DailyStep'
 import styles from './deck.module.css'
 import { CARD_WORDS } from './words'
 
@@ -70,7 +70,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function TarotCardsIndexPage() {
   const locale = await getServerLocale()
-  const { list, daily, index: w } = CARD_WORDS[locale]
+  const { list, index: w } = CARD_WORDS[locale]
 
   const breadcrumbJsonLd = generateJsonLd({
     type: 'BreadcrumbList',
@@ -132,13 +132,7 @@ export default async function TarotCardsIndexPage() {
           </Section>
         )
       })}
-      <StepSheet
-        title={w.today}
-        text={daily.text}
-        button={{ href: '/tarot/daily', label: daily.button }}
-        also={{ href: '/tarot', label: daily.reading }}
-        wide
-      />
+      <DailyStep title={w.today} locale={locale} />
     </SitePage>
   )
 }
