@@ -1,115 +1,49 @@
-"use client";
+'use client'
 
-import React, { Component, ErrorInfo, ReactNode } from "react";
-import { logger } from "@/lib/logger";
+import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { PlainScreen } from '@/components/site/PlainScreen'
+import { useStaleChunkReload } from '@/hooks/useStaleChunkReload'
+import { cookieLocale } from '@/i18n/cookieLocale'
+import { logger } from '@/lib/logger'
 
-interface Props {
-  children: ReactNode;
-  fallback?: ReactNode;
-  onError?: (error: Error, errorInfo: ErrorInfo) => void;
+interface ErrorBoundaryProps {
+  children: ReactNode
+  /** What to show instead. Leave out only around the whole app: then it is the plain full screen. */
+  fallback?: ReactNode
+  /** Change it to try the children again, for example with a "start over" button in the fallback. */
+  resetKey?: string | number
+  onError?: (error: Error, errorInfo: ErrorInfo) => void
 }
 
-interface State {
-  hasError: boolean;
-  error: Error | null;
+function Crash({ error }: { error: Error & { digest?: string } }) {
+  // A page that was open during a deploy asks for files that are gone. One reload fixes that.
+  const reloading = useStaleChunkReload(error)
+  return reloading ? null : <PlainScreen locale={cookieLocale()} code={error.digest} />
 }
 
 /**
- * Error Boundary Component
- * Catches JavaScript errors anywhere in the child component tree
- * and displays a fallback UI instead of crashing the whole app
+ * The one ErrorBoundary. It stands around the whole app in the root layout, outside every provider, and
+ * around the chat of the counselor. Pages have their own error.tsx (RouteError). What broke goes to our
+ * log; the visitor never sees the message of an error.
  */
-export class ErrorBoundary extends Component<Props, State> {
-  constructor(props: Props) {
-    super(props);
-    this.state = { hasError: false, error: null };
-  }
+export class ErrorBoundary extends Component<ErrorBoundaryProps, { error: Error | null }> {
+  state: { error: Error | null } = { error: null }
 
-  static getDerivedStateFromError(error: Error): State {
-    return { hasError: true, error };
+  static getDerivedStateFromError(error: Error) {
+    return { error }
   }
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    logger.error("[ErrorBoundary] caught an error:", { error, errorInfo });
+    logger.error('[ErrorBoundary] caught an error:', { error, errorInfo })
+    this.props.onError?.(error, errorInfo)
+  }
 
-    if (this.props.onError) {
-      this.props.onError(error, errorInfo);
-    }
+  componentDidUpdate(before: ErrorBoundaryProps) {
+    if (this.state.error && before.resetKey !== this.props.resetKey) this.setState({ error: null })
   }
 
   render() {
-    if (this.state.hasError) {
-      if (this.props.fallback) {
-        return this.props.fallback;
-      }
-
-      return (
-        <div
-          className="p-8 m-4 rounded-lg bg-red-50 border border-red-200 text-red-700"
-          role="alert"
-          aria-live="assertive"
-        >
-          <h2 className="mt-0 text-xl font-semibold mb-2">Something went wrong</h2>
-          <p className="mb-4">We&apos;re sorry, but something unexpected happened.</p>
-          <details className="mt-4 cursor-pointer">
-            <summary className="text-red-600 hover:text-red-800 transition-colors">
-              Error details
-            </summary>
-            <pre className="mt-2 p-4 bg-white rounded text-sm overflow-auto text-red-600">
-              {this.state.error?.toString()}
-            </pre>
-          </details>
-          <button
-            onClick={() => this.setState({ hasError: false, error: null })}
-            className="mt-4 px-4 py-2 bg-red-600 text-white border-none rounded cursor-pointer
-              hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2
-              transition-colors"
-          >
-            Try again
-          </button>
-        </div>
-      );
-    }
-
-    return this.props.children;
+    if (!this.state.error) return this.props.children
+    return this.props.fallback ?? <Crash error={this.state.error} />
   }
-}
-
-/**
- * Chat Error Boundary - Specialized fallback for chat components
- */
-export function ChatErrorFallback({ error: _error, reset }: { error: Error; reset: () => void }) {
-  return (
-    <div
-      className="flex flex-col items-center justify-center px-4 py-12 text-center min-h-[400px]"
-      role="alert"
-      aria-live="assertive"
-    >
-      <div className="text-6xl mb-4" aria-hidden="true">💫</div>
-      <h2 className="mb-2 text-2xl font-semibold">Chat Connection Lost</h2>
-      <p className="text-gray-500 mb-8 max-w-[400px]">
-        We encountered an issue with the chat. Please try refreshing or starting a new conversation.
-      </p>
-      <div className="flex gap-4">
-        <button
-          onClick={reset}
-          className="px-6 py-3 bg-[#d4b572] text-[#1c1917] border-none rounded-full cursor-pointer
-            text-base font-medium hover:bg-[#e8cc8a]
-            focus:outline-none focus:ring-2 focus:ring-[#a07a3c] focus:ring-offset-2
-            transition-colors"
-        >
-          Try Again
-        </button>
-        <button
-          onClick={() => window.location.reload()}
-          className="px-6 py-3 bg-gray-200 text-gray-700 border-none rounded-lg cursor-pointer
-            text-base font-medium hover:bg-gray-300
-            focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-offset-2
-            transition-colors"
-        >
-          Refresh Page
-        </button>
-      </div>
-    </div>
-  );
 }

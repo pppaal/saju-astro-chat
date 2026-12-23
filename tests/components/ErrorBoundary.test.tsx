@@ -1,287 +1,104 @@
-/**
- * Tests for ErrorBoundary component
- * src/components/ErrorBoundary.tsx
- */
-import React from 'react';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
-import { ErrorBoundary, ChatErrorFallback } from '@/components/ErrorBoundary';
+/** The one ErrorBoundary: around the whole app (plain full screen) and around the counselor's chat. */
+import React from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { render, screen } from '@testing-library/react'
 
-// Mock logger
-vi.mock('@/lib/logger', () => ({
-  logger: {
-    error: vi.fn(),
-  },
-}));
+vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn() } }))
 
-import { logger } from '@/lib/logger';
+import { ErrorBoundary } from '@/components/ErrorBoundary'
+import { logger } from '@/lib/logger'
 
-// Component that throws an error
-function ThrowError({ shouldThrow }: { shouldThrow: boolean }) {
-  if (shouldThrow) {
-    throw new Error('Test error');
-  }
-  return <div>No error</div>;
+function Page({ broken = true, error = new Error('secret table is missing') }) {
+  if (broken) throw error
+  return <p>All good</p>
 }
-
-// Suppress console.error during tests since ErrorBoundary logs errors
-const originalConsoleError = console.error;
 
 describe('ErrorBoundary', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    console.error = vi.fn();
-  });
+    vi.clearAllMocks()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    window.sessionStorage.clear()
+  })
+  afterEach(() => vi.restoreAllMocks())
 
-  afterEach(() => {
-    console.error = originalConsoleError;
-  });
+  it('shows its children while nothing is wrong', () => {
+    render(
+      <ErrorBoundary>
+        <Page broken={false} />
+      </ErrorBoundary>
+    )
+    expect(screen.getByText('All good')).toBeInTheDocument()
+  })
 
-  describe('rendering', () => {
-    it('should render children when no error', () => {
-      render(
-        <ErrorBoundary>
-          <div>Test content</div>
-        </ErrorBoundary>
-      );
+  it('shows the plain screen: what happened, what it cost, two ways on that need no script', () => {
+    render(
+      <ErrorBoundary>
+        <Page />
+      </ErrorBoundary>
+    )
+    const alert = screen.getByRole('alert')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('This page stopped working')
+    expect(alert).toHaveTextContent('never uses credits')
+    // An empty href is this same address: the browser loads it from scratch.
+    expect(screen.getByText('Try again')).toHaveAttribute('href', '')
+    expect(screen.getByRole('link', { name: 'Home page' })).toHaveAttribute('href', '/')
+  })
 
-      expect(screen.getByText('Test content')).toBeInTheDocument();
-    });
+  it('never shows the message of the error, only its code', () => {
+    render(
+      <ErrorBoundary>
+        <Page error={Object.assign(new Error('secret table is missing'), { digest: 'c0de1' })} />
+      </ErrorBoundary>
+    )
+    expect(document.body.textContent).not.toContain('secret table')
+    expect(screen.getByRole('alert')).toHaveTextContent('Error code c0de1')
+  })
 
-    it('should render default fallback when error occurs', () => {
-      render(
-        <ErrorBoundary>
-          <ThrowError shouldThrow={true} />
-        </ErrorBoundary>
-      );
+  it('writes the error to our log and tells the page about it', () => {
+    const onError = vi.fn()
+    render(
+      <ErrorBoundary onError={onError}>
+        <Page />
+      </ErrorBoundary>
+    )
+    expect(logger.error).toHaveBeenCalledWith(
+      '[ErrorBoundary] caught an error:',
+      expect.objectContaining({ error: expect.any(Error), errorInfo: expect.any(Object) })
+    )
+    expect(onError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({ componentStack: expect.any(String) })
+    )
+  })
 
-      expect(screen.getByText('Something went wrong')).toBeInTheDocument();
-      expect(screen.getByText("We're sorry, but something unexpected happened.")).toBeInTheDocument();
-    });
+  it('shows the page’s own fallback, and tries the children again when resetKey changes', () => {
+    const chat = (key: number, broken: boolean) => (
+      <ErrorBoundary resetKey={key} fallback={<p>The chat broke</p>}>
+        <Page broken={broken} />
+      </ErrorBoundary>
+    )
+    const { rerender } = render(chat(0, true))
+    expect(screen.getByText('The chat broke')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
 
-    it('should render custom fallback when provided', () => {
-      render(
-        <ErrorBoundary fallback={<div>Custom error message</div>}>
-          <ThrowError shouldThrow={true} />
-        </ErrorBoundary>
-      );
+    rerender(chat(0, false)) // same key: stays, or a crash would flicker on every render
+    expect(screen.getByText('The chat broke')).toBeInTheDocument()
 
-      expect(screen.getByText('Custom error message')).toBeInTheDocument();
-      expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument();
-    });
+    rerender(chat(1, false))
+    expect(screen.getByText('All good')).toBeInTheDocument()
+  })
 
-    it('should display error details in expandable section', () => {
-      render(
-        <ErrorBoundary>
-          <ThrowError shouldThrow={true} />
-        </ErrorBoundary>
-      );
-
-      expect(screen.getByText('Error details')).toBeInTheDocument();
-      expect(screen.getByText(/Test error/)).toBeInTheDocument();
-    });
-  });
-
-  describe('error handling', () => {
-    it('should call logger.error when error is caught', () => {
-      render(
-        <ErrorBoundary>
-          <ThrowError shouldThrow={true} />
-        </ErrorBoundary>
-      );
-
-      expect(logger.error).toHaveBeenCalledWith(
-        '[ErrorBoundary] caught an error:',
-        expect.objectContaining({
-          error: expect.any(Error),
-          errorInfo: expect.any(Object),
-        })
-      );
-    });
-
-    it('should call onError callback when provided', () => {
-      const onError = vi.fn();
-
-      render(
-        <ErrorBoundary onError={onError}>
-          <ThrowError shouldThrow={true} />
-        </ErrorBoundary>
-      );
-
-      expect(onError).toHaveBeenCalledWith(
-        expect.any(Error),
-        expect.objectContaining({
-          componentStack: expect.any(String),
-        })
-      );
-    });
-  });
-
-  describe('recovery', () => {
-    it('should recover when Try again button is clicked', () => {
-      // Use key to force remount after clicking Try again
-      let key = 1;
-      const { rerender } = render(
-        <ErrorBoundary key={key}>
-          <ThrowError shouldThrow={true} />
-        </ErrorBoundary>
-      );
-
-      expect(screen.getByText('Something went wrong')).toBeInTheDocument();
-
-      fireEvent.click(screen.getByText('Try again'));
-
-      // Increment key to force new instance and rerender with no error
-      key = 2;
-      rerender(
-        <ErrorBoundary key={key}>
-          <ThrowError shouldThrow={false} />
-        </ErrorBoundary>
-      );
-
-      expect(screen.getByText('No error')).toBeInTheDocument();
-    });
-  });
-
-  describe('accessibility', () => {
-    it('should have role alert on error message', () => {
-      render(
-        <ErrorBoundary>
-          <ThrowError shouldThrow={true} />
-        </ErrorBoundary>
-      );
-
-      const alert = screen.getByRole('alert');
-      expect(alert).toBeInTheDocument();
-    });
-
-    it('should have aria-live assertive', () => {
-      render(
-        <ErrorBoundary>
-          <ThrowError shouldThrow={true} />
-        </ErrorBoundary>
-      );
-
-      const alert = screen.getByRole('alert');
-      expect(alert).toHaveAttribute('aria-live', 'assertive');
-    });
-
-    it('should have accessible button', () => {
-      render(
-        <ErrorBoundary>
-          <ThrowError shouldThrow={true} />
-        </ErrorBoundary>
-      );
-
-      const button = screen.getByRole('button', { name: /try again/i });
-      expect(button).toBeInTheDocument();
-    });
-  });
-});
-
-describe('ChatErrorFallback', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  describe('rendering', () => {
-    it('should render error message', () => {
-      const error = new Error('Chat failed');
-      const reset = vi.fn();
-
-      render(<ChatErrorFallback error={error} reset={reset} />);
-
-      expect(screen.getByText('Chat Connection Lost')).toBeInTheDocument();
-      expect(
-        screen.getByText(/We encountered an issue with the chat/)
-      ).toBeInTheDocument();
-    });
-
-    it('should render emoji icon', () => {
-      const error = new Error('Chat failed');
-      const reset = vi.fn();
-
-      render(<ChatErrorFallback error={error} reset={reset} />);
-
-      expect(screen.getByText('💫')).toBeInTheDocument();
-    });
-
-    it('should render Try Again button', () => {
-      const error = new Error('Chat failed');
-      const reset = vi.fn();
-
-      render(<ChatErrorFallback error={error} reset={reset} />);
-
-      expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument();
-    });
-
-    it('should render Refresh Page button', () => {
-      const error = new Error('Chat failed');
-      const reset = vi.fn();
-
-      render(<ChatErrorFallback error={error} reset={reset} />);
-
-      expect(screen.getByRole('button', { name: /refresh page/i })).toBeInTheDocument();
-    });
-  });
-
-  describe('interactions', () => {
-    it('should call reset when Try Again is clicked', () => {
-      const error = new Error('Chat failed');
-      const reset = vi.fn();
-
-      render(<ChatErrorFallback error={error} reset={reset} />);
-
-      fireEvent.click(screen.getByRole('button', { name: /try again/i }));
-
-      expect(reset).toHaveBeenCalledTimes(1);
-    });
-
-    it('should call window.location.reload when Refresh Page is clicked', () => {
-      const error = new Error('Chat failed');
-      const reset = vi.fn();
-      const reloadMock = vi.fn();
-      Object.defineProperty(window, 'location', {
-        value: { reload: reloadMock },
-        writable: true,
-      });
-
-      render(<ChatErrorFallback error={error} reset={reset} />);
-
-      fireEvent.click(screen.getByRole('button', { name: /refresh page/i }));
-
-      expect(reloadMock).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe('accessibility', () => {
-    it('should have role alert', () => {
-      const error = new Error('Chat failed');
-      const reset = vi.fn();
-
-      render(<ChatErrorFallback error={error} reset={reset} />);
-
-      expect(screen.getByRole('alert')).toBeInTheDocument();
-    });
-
-    it('should have aria-live assertive', () => {
-      const error = new Error('Chat failed');
-      const reset = vi.fn();
-
-      render(<ChatErrorFallback error={error} reset={reset} />);
-
-      const alert = screen.getByRole('alert');
-      expect(alert).toHaveAttribute('aria-live', 'assertive');
-    });
-
-    it('should have aria-hidden on decorative emoji', () => {
-      const error = new Error('Chat failed');
-      const reset = vi.fn();
-
-      render(<ChatErrorFallback error={error} reset={reset} />);
-
-      const emoji = screen.getByText('💫');
-      expect(emoji).toHaveAttribute('aria-hidden', 'true');
-    });
-  });
-});
+  it('loads the page again once when a release took a file away', () => {
+    const reload = vi.fn()
+    vi.stubGlobal('location', { ...window.location, reload })
+    const gone = Object.assign(new Error('Failed to load chunk 42'), { name: 'ChunkLoadError' })
+    render(
+      <ErrorBoundary>
+        <Page error={gone} />
+      </ErrorBoundary>
+    )
+    expect(reload).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('alert')).toBeNull()
+    vi.unstubAllGlobals()
+  })
+})
