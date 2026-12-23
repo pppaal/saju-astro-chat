@@ -1,0 +1,329 @@
+/**
+ * What the yearly animal pages are made of: the hub (/korean-zodiac), one page per animal (/korean-zodiac/ox) and the
+ * table of twelve (/korean-zodiac/table/ox-rabbit-rabbit).
+ *
+ * Facts and words never mix.
+ * - Facts come from the engine only: days, minutes, relations, grades. Nobody types a date by hand.
+ * - Words are written by hand, in English and Korean with the same meaning. Every day or year named in the words must
+ *   also stand in the facts of the same page (a test checks this).
+ *
+ * The addresses carry no year. In December the pages move on to the next year, once its words are complete.
+ * A whole page as data: tests/fixtures/zodiacYear/ox-2027.json
+ */
+import type { DailyRelation } from '@/lib/fortune/zodiacDaily'
+import type { SajuElement } from '@/lib/saju/elementBridge'
+
+/**
+ * The twelve animals in wheel order, as our addresses spell them. Older pages say "sheep" for the Goat
+ * (/fortune/sheep, /compatibility/zodiac/ox-sheep), so links to them must translate this one word.
+ */
+export const YEAR_ANIMALS = [
+  'rat',
+  'ox',
+  'tiger',
+  'rabbit',
+  'dragon',
+  'snake',
+  'horse',
+  'goat',
+  'monkey',
+  'rooster',
+  'dog',
+  'pig',
+] as const
+export type YearAnimal = (typeof YEAR_ANIMALS)[number]
+
+/** A text the visitor reads. English is shown today, Korean is kept as its pair. */
+export interface Localized {
+  en: string
+  ko: string
+}
+
+// ── Days and moments ──
+
+/** A calendar day without a time zone: '2027-02-06'. */
+export type Day = string
+
+/** What a clock in one city shows. `time` is 'HH:MM', 24 hours. */
+export interface Clock {
+  day: Day
+  time: string
+}
+
+/** One moment, to the minute. `utc` is '2027-02-04T01:46Z'; the cities are worked out from it. */
+export interface Moment {
+  utc: string
+  newYork: Clock
+  losAngeles: Clock
+  seoul: Clock
+}
+
+/** The same moment for the hub's table of cities. */
+export interface MomentEverywhere extends Moment {
+  chicago: Clock
+  denver: Clock
+  honolulu: Clock
+  beijing: Clock
+}
+
+export interface DayRange {
+  first: Day
+  last: Day
+}
+
+// ── The year itself ──
+
+export interface YearFacts {
+  year: number
+  animal: YearAnimal
+  /** From the stem of the year: 2027 is a yin fire year. */
+  element: SajuElement
+  polarity: 'yang' | 'yin'
+  /** The same animal with the same element comes back every 60 years. */
+  lastSame: number
+  nextSame: number
+  /** By saju the year starts and ends at Ipchun, the moment the sun reaches 315 degrees. */
+  startsSaju: MomentEverywhere
+  endsSaju: MomentEverywhere
+  /** By the lunar calendar. The US follows China's day. Korea can be a day later, as in 2027. */
+  china: DayRange
+  korea: DayRange
+}
+
+// ── One animal in that year ──
+
+/** 1 (go easy) to 5 (goes with you). Always relationGrade() of the relation, the same table as /fortune. */
+export type Grade = 1 | 2 | 3 | 4 | 5
+
+/** The kind of a month, one per grade from 5 down to 1. */
+export type MonthKind = 'with-you' | 'feeds-you' | 'steady' | 'slower' | 'go-easy'
+
+/** How this animal meets the animal of the year. */
+export interface YearMeeting {
+  relation: DailyRelation
+  grade: Grade
+  /** Weaker relations the same two animals also have: the Dog and the Goat are 'xing' and also 'pa'. */
+  also: DailyRelation[]
+  /** When the two belong to a trio: its third animal, and the place of that animal's month in `months`. */
+  trio: { third: YearAnimal; month: number } | null
+  element: SajuElement
+  yearElement: SajuElement
+  /** The last year with the same meeting, twelve years earlier. */
+  lastTime: number
+}
+
+/**
+ * How the element on top of a birth year (its stem) meets the one on top of the page's year.
+ * 'pairs' and 'across' are the two special ones and win over the rest.
+ */
+export type StemMeeting =
+  | 'pairs'
+  | 'across'
+  | 'same'
+  | 'fed-by-year'
+  | 'feeds-year'
+  | 'shaped-by-year'
+  | 'shapes-year'
+
+export interface BirthYear {
+  year: number
+  element: SajuElement
+  polarity: 'yang' | 'yin'
+  /** The birthday reached in the page's year: 30 for 1997 in 2027. */
+  turns: number
+  stemMeeting: StemMeeting
+  /** First and last day by the lunar calendar in China and the US. */
+  lunar: DayRange
+  /** Korea's days, only when one of the two is different (1997 starts on February 8). */
+  lunarKorea: DayRange | null
+  /** By saju: from Ipchun of this year until Ipchun of the next. */
+  saju: { from: Moment; until: Moment }
+  /** The animal of everybody born earlier that January or February. */
+  before: YearAnimal
+  /**
+   * Birthdays for which saju and the lunar calendar name different animals: full days in New York time, without the
+   * day of Ipchun itself (there the hour decides). Null when there is no such day.
+   */
+  between: { days: DayRange; bySaju: YearAnimal; byLunar: YearAnimal } | null
+}
+
+/** One of the twelve saju months of the year. The first starts with the year, at Ipchun. */
+export interface AnimalMonth {
+  monthAnimal: YearAnimal
+  starts: Moment
+  /** The last full day before the next month starts, New York time. */
+  through: Day
+  relation: DailyRelation
+  grade: Grade
+  kind: MonthKind
+}
+
+/**
+ * A day picked by one open rule, printed on the page:
+ * - to use: in each of the three best months the first Saturday or Sunday whose own animal goes with this one
+ *   (grade 5), or the first such weekday when the month has no such weekend. Best months: grade 5 first, then grade 4.
+ * - to go easy: in the month of the animal across, the first day of that same animal, never a holiday or its eve.
+ * - September 11 is never picked for either.
+ * The grade must equal the one /fortune gives this animal on that date.
+ */
+export interface PickedDay {
+  day: Day
+  /** 0 is Sunday. */
+  weekday: 0 | 1 | 2 | 3 | 4 | 5 | 6
+  dayAnimal: YearAnimal
+  relation: DailyRelation
+  grade: Grade
+  /** Its place in `months`. */
+  month: number
+  /** The holiday on that day (Mother’s Day), if there is one. */
+  holiday: Localized | null
+}
+
+/** Samjae: three years in a row, once every twelve, that Korean custom says to take quietly. */
+export interface Samjae {
+  years: [number, number, number]
+  /** Where the page's year stands in them, or null when it isn't one of the three. */
+  stage: 'enters' | 'stays' | 'leaves' | null
+}
+
+/** One birthday on the border, for the question "Born February 7, 1997: Ox or Rat?" */
+export interface BorderBirthday {
+  day: Day
+  china: YearAnimal
+  korea: YearAnimal
+  saju: YearAnimal
+}
+
+export interface AnimalYearFacts {
+  year: YearFacts
+  animal: YearAnimal
+  meeting: YearMeeting
+  /** From 1936 to the page's year, oldest first. */
+  birthYears: BirthYear[]
+  /** Twelve, in order. */
+  months: AnimalMonth[]
+  daysToUse: [PickedDay, PickedDay, PickedDay]
+  dayToGoEasy: PickedDay
+  samjae: Samjae
+  border: BorderBirthday
+}
+
+/**
+ * The hand-written half. No health, death or money, no promises, never one animal against another person's animal.
+ * What is the same for all twelve (names of the relations and kinds, the rule for the days, samjae, what a birth year
+ * can't tell, sources) stands once in shared words and is filled from the facts, so it isn't repeated here.
+ */
+export interface AnimalYearWords {
+  /** One or two short sentences: the hub's list, the table of twelve, the preview picture. At most 130 letters. */
+  line: Localized
+  /** Right under the headline: the answer for someone who reads nothing else. Two sentences. */
+  answer: Localized
+  /** How this animal meets the year. Two short paragraphs. */
+  meeting: Localized[]
+  /** One text per element. Birth years 60 years apart share it. Every birth year stands in exactly one entry. */
+  births: { years: number[]; text: Localized }[]
+  /** What the twelve months add up to. */
+  months: Localized
+  /** What to do with the three days and the easy one. */
+  days: Localized
+  /** The border birthday, told as an answer. */
+  border: Localized
+}
+
+export interface PageMeta {
+  path: string
+  /** Without the site's name, which the layout adds. */
+  title: Localized
+  /** At most 155 letters in English. */
+  description: Localized
+  h1: Localized
+}
+
+export interface AnimalYearLinks {
+  /** Today's page of this animal. */
+  today: string
+  /** Pair pages: the fixed partner first, then the trio, then the animal across. */
+  pairs: { href: string; animal: YearAnimal; tone: 'partner' | 'trio' | 'across' }[]
+  /** The table of twelve with this animal already in its place. */
+  table: string
+}
+
+export interface AnimalYearPage {
+  meta: PageMeta
+  facts: AnimalYearFacts
+  words: AnimalYearWords
+  links: AnimalYearLinks
+  /** True days, set by hand: the first day online and the last day somebody checked or changed the page. */
+  published: Day
+  checked: Day
+}
+
+/** Parts of an animal page in reading order. They are also the anchors (/korean-zodiac/ox#months). */
+export const ANIMAL_PAGE_PARTS = [
+  'birthdays',
+  'the-year',
+  'elements',
+  'months',
+  'days',
+  'samjae',
+  'limits',
+  'sources',
+] as const
+
+// ── The hub ──
+
+/** The three borders of one year, for the check that runs in the browser. Days of that same year, 'MM-DD'. */
+export interface YearBorder {
+  year: number
+  /** Ipchun in New York time. */
+  ipchun: string
+  china: string
+  korea: string
+}
+
+/** The answer of the birthday check. */
+export interface AnimalCheck {
+  /** What a plain list of birth years says. */
+  plain: YearAnimal
+  china: YearAnimal
+  korea: YearAnimal
+  saju: YearAnimal
+  /** Only the year is known, and a birthday in January or February could change the answer. */
+  needsDay: boolean
+  /** Born on the day of Ipchun: the hour decides. `saju` then holds the animal after that moment. */
+  hourDecides: boolean
+}
+
+export interface ZodiacYearHubFacts {
+  year: YearFacts
+  /** The new moon behind both lunar dates: one moment, two calendar days. */
+  newMoon: MomentEverywhere
+  /** Twelve rows in wheel order. */
+  animals: {
+    animal: YearAnimal
+    birthYears: number[]
+    relation: DailyRelation
+    grade: Grade
+    samjae: Samjae
+  }[]
+  /** Years since 1936 when China and Korea started the lunar year on different days. */
+  splitYears: { year: number; china: Day; korea: Day }[]
+  borders: YearBorder[]
+}
+
+// ── The table of twelve (the picture people send) ──
+
+export const TABLE_MAX_SEATS = 12
+
+/** Who sits at one table: animals only, in wheel order, repeats allowed. No names, no years, no birthdays. */
+export interface ZodiacTable {
+  seats: YearAnimal[]
+}
+
+/** What we count. Never which animal and never which year. */
+export type ZodiacTableEvent =
+  | 'zodiac.table_seen'
+  | 'zodiac.table_made'
+  | 'zodiac.table_sent'
+  | 'zodiac.table_opened'
+  | 'zodiac.table_joined'
