@@ -1,0 +1,9 @@
+/* A notice inside a page that still has the old look: it brings its own paper. */
+.sheet {
+  width: min(100% - 2 * var(--site-gap-4), 40rem);
+  margin: var(--site-gap-5) auto;
+  padding: var(--site-gap-5);
+  border: var(--site-line);
+  border-radius: var(--site-corner);
+  background-color: var(--site-sheet);
+}

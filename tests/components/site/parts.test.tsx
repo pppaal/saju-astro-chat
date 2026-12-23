@@ -84,14 +84,14 @@ describe('SitePage', () => {
     expect(screen.queryByRole('link', { name: 'Try it free' })).toBeNull()
   })
 
-  it('stands without any provider when it is bare (global-error)', () => {
+  it('stands without any provider when it is bare', () => {
     render(
       <SitePage locale="en" bare>
         <Notice kind="error" locale="en" as="h1" />
       </SitePage>
     )
     expect(screen.queryByRole('button', { name: 'Menu' })).toBeNull()
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Something went wrong')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('This page stopped working')
   })
 })
 
@@ -206,6 +206,31 @@ describe('Notice', () => {
     expect(retry).toHaveBeenCalledOnce()
     expect(screen.getByRole('link', { name: 'Home page' }).getAttribute('href')).toBe('/')
     expect(screen.getByRole('alert').textContent).toContain('Error code a1b2')
+    expect(screen.getByRole('link', { name: 'send us the code' }).getAttribute('href')).toBe(
+      '/contact'
+    )
+  })
+
+  it('has room for a third, small way out and says when a button is at work', async () => {
+    const again = vi.fn()
+    const { container } = render(
+      <Notice
+        kind="error"
+        locale="en"
+        as="h1"
+        actions={[
+          { label: 'Try again', onClick: again, busy: true, busyLabel: 'Trying again' },
+          { label: 'Edit your details', onClick: vi.fn() },
+          { label: 'Home page', href: '/' },
+        ]}
+      />
+    )
+    const button = screen.getByRole('button', { name: 'Trying again' })
+    fireEvent.click(button)
+    expect(again).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Edit your details' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Home page' })).toBeTruthy()
+    expect((await axe(container)).violations).toEqual([])
   })
 })
 
