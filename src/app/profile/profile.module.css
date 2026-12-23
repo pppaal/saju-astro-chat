@@ -3,6 +3,7 @@
 /* On a phone one after the other. On a wide screen two parts stand beside each other, so more of it
    is in sight at once. */
 .columns {
+  --site-width-text: 100%; /* A column is narrow enough to read, and all its lines end at one edge. */
   display: grid;
   gap: var(--site-gap-7);
   margin-top: var(--site-gap-7);
