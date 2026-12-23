@@ -61,8 +61,13 @@ describe('calendar link previews', () => {
     }
   })
 
-  it('/destiny keeps the site image (unchanged)', () => {
-    expect(images(birthPageMetadata('destiny', {}, 'en')).og).toEqual([`${BASE}/og-image.png`])
+  it('/destiny and /integrated-report have a picture of their own, with or without a birth query', () => {
+    for (const sp of [{}, { date: '1992-03-14', name: 'Sam' }]) {
+      expect(images(birthPageMetadata('destiny', sp, 'en')).og).toEqual([`${BASE}/og/destiny`])
+      expect(images(birthPageMetadata('report', sp, 'en')).og).toEqual([
+        `${BASE}/og/integrated-report`,
+      ])
+    }
   })
 
   it('/calendar/how: own canonical, template title, example month image', async () => {
@@ -99,7 +104,7 @@ describe('/2027 link preview text', () => {
   it('/2027 metadata points at the Ipchun image', async () => {
     const { generateMetadata } = await import('@/app/2027/page')
     const m = await generateMetadata({ searchParams: Promise.resolve({}) })
-    expect(m.title).toBe('Your 2027 Calendar')
+    expect(m.title).toBe('Your 2027 Destiny Calendar by Birth Date')
     expect(images(m).og).toEqual([`${BASE}/2027/opengraph-image`])
     expect(String(m.alternates?.canonical)).toBe(`${BASE}/2027`)
   })

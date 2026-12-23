@@ -7,6 +7,8 @@
  * 자기 전용 buildReportContext 호출. 안 쓰는 hellenistic 5개
  * (Profection/Lots/ZR/Almuten/5-tier dignity) 계산 안 함.
  */
+import type { Metadata } from 'next'
+import { birthPageMetadata } from '@/app/calendar/birthPageMeta'
 import { buildReportContext } from './buildReportContext'
 import { resolveBirthTimeAnchor } from '@/lib/saju/birthTimeAnchor'
 import { natalToReportData, buildCrossRows } from '@/components/report/integrated/adapter'
@@ -28,6 +30,15 @@ export const dynamic = 'force-dynamic'
 
 type SP = Record<string, string | string[] | undefined>
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)
+
+/** Own title and address. A view that holds someone's birth details stays out of search. */
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<SP>
+}): Promise<Metadata> {
+  return birthPageMetadata('report', await searchParams, await getServerLocale())
+}
 
 export default async function IntegratedReportPage({
   searchParams,
