@@ -505,7 +505,7 @@ describe('ten-year periods and childhood palaces (§6)', () => {
   })
 })
 
-describe('worked example of the doctrine (§10)', () => {
+describe('worked example of the doctrine (§11)', () => {
   it('1990-06-15 10:30 Seoul, male', () => {
     const chart = chartOf()
     expect(chart.birth.lunar).toMatchObject({ year: 1990, month: 5, day: 23, leap: false })

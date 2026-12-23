@@ -7,8 +7,9 @@ aliases: [자미두수, 紫微斗數, Zi Wei Dou Shu]
 
 # Zi Wei Dou Shu Doctrine (자미두수, 紫微斗數)
 
-> Calculation rules only. Nothing in the app reads this system yet: no screen, route, prompt or price.
-> Settled 2026-12-23, before the engine was written. Change a rule here first, then in code.
+> The rules behind the calculation engine in [`src/lib/ziwei`](../../src/lib/ziwei/index.ts). Nothing in the app reads
+> the engine yet: no screen, route, prompt or price. Settled 2026-12-23. Change a rule here first, then in code, and
+> raise `ZIWEI_ENGINE_VERSION` when a result changes.
 
 Branches are counted 子=0 … 亥=11 and stems 甲=0 … 癸=9. All sums are mod 12 (mod 10 for stems).
 "Hour" is the 時辰 number, 子=0 … 亥=11. "Month" is the effective lunar month after the leap rule in §1.
@@ -32,7 +33,7 @@ Branches are counted 子=0 … 亥=11 and stems 甲=0 … 癸=9. All sums are mo
 disputed 四化 stems, the brightness table or 斗君. For those the default is the common Chinese and Taiwanese rule,
 which the Korean program orrery also uses for 四化.
 
-The references were run on synthetic births. Counts are in §10.
+The references were run on synthetic births. Counts are in §11.
 
 ## 1. Birth moment to lunar date
 
@@ -169,6 +170,10 @@ judgment.
   had only the name confirmed, and 20 are common modern definitions with no source read. Each row says which it is.
   A good combination that meets 羊 陀 火 鈴, 空 劫 or 化忌 is reported as broken. 火貪 is the
   exception in the one list read; 鈴貪 is treated the same way by analogy.
+- **"Meets", as the engine counts it:** the star sits in the life palace or in a palace that holds one of the stars that
+  form the combination. The combination's own stars do not count against it, but 化忌 on one of them does. This is the
+  engine's own definition, because no source read gives one. By it most good combinations are broken more often than not
+  (府相朝垣 85%, 祿馬交馳 72%, 七殺朝斗 45% of the charts that have them), so read `hitBy`, not the word alone.
 - Some are too common to be news. 殺破狼 is in 26% of random charts, 祿馬交馳 in 18%, 機月同梁 in 13%. Return the facts
   that formed a combination, so a later reader can weigh it.
 
@@ -192,7 +197,46 @@ These do: the direction of the ten-year periods, 小限, and the 長生 and 博�
 - Year, month, day and hour charts do not need gender.
 - The first ten-year period is the same palace and ages in both directions. Only the later ones separate.
 
-## 10. Checks against other programs
+## 10. The engine
+
+`calculateZiweiChart(birth, options?)` takes the fields of `calculateSajuData` and returns `status: 'ok'` with a chart,
+or `status: 'needs-birth-hour'` with `chart: null`. The period functions read only the chart, so a stored one works.
+
+| Need                                   | Function                                                     |
+| -------------------------------------- | ------------------------------------------------------------ |
+| Natal chart                            | `calculateZiweiChart`                                        |
+| Possible hours of an unknown time      | `listZiweiCandidates`, with an optional time window          |
+| Ten-year period                        | `ziweiDecadeAt(chart, date)`, `ziweiDecade(chart, decade)`   |
+| Year with 小限                         | `ziweiYearAt(chart, date)`, `ziweiYear(chart, lunarYear)`    |
+| Month                                  | `ziweiMonthAt(chart, date)`, `ziweiMonths(chart, lunarYear)` |
+| Day, hour                              | `ziweiDayAt(chart, date)`, `ziweiHourAt(chart, date, hour)`  |
+| All layers for a date, or for a moment | `ziweiLayersAt(chart, date)`, `ziweiLayersNow(chart, …)`     |
+
+Every school choice is one key of `ZiweiOptions`. The first value is the default:
+
+| Option              | Values                               | Section |
+| ------------------- | ------------------------------------ | ------- |
+| `lunarCalendar`     | `korean`, `chinese`                  | §1      |
+| `timeBasis`         | `mean-solar`, `true-solar`, `clock`  | §1      |
+| `dayBoundary`       | `rat-hour`, `midnight`               | §1      |
+| `yearBoundary`      | `lunar-new-year`, `ipchun`           | §1      |
+| `leapMonth`         | `split`, `next`, `same`              | §1      |
+| `transformations`   | `common`, `zhongzhou`, `gengTongYin` | §5      |
+| `tianmaBy`          | `birth-year`, `birth-month`          | §3      |
+| `kuiYue`            | `modern`, `quanshu`                  | §3      |
+| `tianshangTianshi`  | `fixed`, `zhongzhou`                 | §3      |
+| `lifeMasterBy`      | `life-palace`, `birth-year`          | §2      |
+| `decadeStart`       | `life-palace`, `next-palace`         | §6      |
+| `unspecifiedGender` | `withhold`, `both`                   | §9      |
+
+- `lunarCalendar: 'chinese'` changes which lunar date a solar birthday gets. A lunar birthday that the user typed is
+  always read with the Korean table.
+- `yearBoundary: 'ipchun'` changes the birth year's stem and branch only. Ages and year charts keep the lunar year.
+- Not offered as options: other brightness tables, and the way fortel counts days inside a leap month.
+- Input that cannot be read (no such date or time, an unknown option, a target before birth or past the lunar table)
+  raises `ZiweiInputError` with a `reason`.
+
+## 11. Checks against other programs
 
 Synthetic births from 1900 to 2050, on dates where the Korean and Chinese calendars agree, run on 2026-12-23.
 
@@ -205,6 +249,19 @@ Synthetic births from 1900 to 2050, on dates where the Korean and Chinese calend
 | `ziwei`         | every table cell it holds     | equal, except its two alternative 四化 tables, which match our two options                            |
 | Period charts   | 500 pairs of birth and target | iztro equal in full; fortel equal outside leap months; orrery months equal                            |
 
+The rows above checked the rule tables. The finished engine was then run through its public functions:
+
+| Reference           | Compared                                                                | Result                             |
+| ------------------- | ----------------------------------------------------------------------- | ---------------------------------- |
+| the rule tables     | 20,000 charts, every star, ring, stem, level and period                 | no difference                      |
+| iztro               | 700 births on any date, natal and all five period charts with the stars | no difference, 271,144 comparisons |
+| iztro, Ipchun year  | 1,200 births, natal                                                     | no difference                      |
+| iztro 中州 mode     | 300 births with our 中州 options                                        | only its extra 龍德 star           |
+| fortel 中州派       | 800 births with our 中州 options                                        | only its extra 龍德 star           |
+| `calculateSajuData` | 240 births in five zones                                                | same hour and same day             |
+
+`tests/lib/ziwei` keeps 36 of the iztro charts as a fixture, so the comparison runs without the library.
+
 Agreement shows that the tables are typed correctly and match current practice. It does not prove a rule, because these
 programs may share their own sources.
 
@@ -214,4 +271,4 @@ programs may share their own sources.
 ## Related
 
 - [Solar time convention](../SOLAR_TIME_CONVENTION.md) · [Saju doctrine](./saju.md) · [Calculation standards](./calculation-standards.md)
-- [`src/lib/saju/lunarDate.ts`](../../src/lib/saju/lunarDate.ts) · [`src/lib/saju/timezone.ts`](../../src/lib/saju/timezone.ts) · [`src/lib/datetime/resolveBirthInstant.ts`](../../src/lib/datetime/resolveBirthInstant.ts)
+- [`src/lib/ziwei/index.ts`](../../src/lib/ziwei/index.ts) · [`src/lib/saju/lunarDate.ts`](../../src/lib/saju/lunarDate.ts) · [`src/lib/saju/timezone.ts`](../../src/lib/saju/timezone.ts) · [`src/lib/datetime/resolveBirthInstant.ts`](../../src/lib/datetime/resolveBirthInstant.ts)

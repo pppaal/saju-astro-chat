@@ -10,7 +10,7 @@ export const B = '子丑寅卯辰巳午未申酉戌亥'
 export const S = '甲乙丙丁戊己庚辛壬癸'
 export const mod12 = (n: number): number => ((n % 12) + 12) % 12
 
-/** Synthetic birth used as the worked example in docs/doctrine/ziwei.md §10. */
+/** Synthetic birth used as the worked example in docs/doctrine/ziwei.md §11. */
 export const EXAMPLE: ZiweiBirthInput = {
   birthDate: '1990-06-15',
   birthTime: '10:30',
