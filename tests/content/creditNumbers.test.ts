@@ -1,14 +1,15 @@
 /**
  * 손님이 읽는 글 속의 크레딧 숫자 — 설정과 같은가.
  *
- * 팩의 크레딧 수, 가입하면 받는 크레딧, 유효 기간은 설정 한 곳이 정한다(pricing.ts ·
- * signupBonus.ts). 글에 숫자를 직접 적으면 설정이 바뀐 뒤에도 옛 숫자가 남는다. 이 검사는
+ * 팩의 크레딧 수, 가입하면 받는 크레딧, 유효 기간, 드는 크레딧은 설정 한 곳이 정한다(pricing.ts ·
+ * signupBonus.ts · creditCosts.ts). 글에 숫자를 직접 적으면 설정이 바뀐 뒤에도 옛 숫자가 남는다. 이 검사는
  * 화면·사전·글 파일을 훑어, 그런 문장 속의 숫자가 설정과 다르면 어느 파일의 어떤 문장인지 알려
  * 준다. 숫자를 설정에서 가져온 문장(`${…}`)은 애초에 걸리지 않는다.
  */
 import { describe, it, expect } from 'vitest'
 import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
+import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 import { BONUS_CREDIT_EXPIRATION_MONTHS, CREDIT_PACKS } from '@/lib/config/pricing'
 import { SIGNUP_BONUS_CREDITS, SIGNUP_BONUS_VALID_DAYS } from '@/lib/config/signupBonus'
 import { REFEREE_CREDITS, REFERRER_CREDITS } from '@/lib/referral/rewards'
@@ -110,6 +111,25 @@ const RULES: Rule[] = [
     pattern: /회원님은 (\d+) 크레딧, 친구는 (\d+) 크레딧/g,
     expected: () => [REFERRER_CREDITS, REFEREE_CREDITS],
   },
+  {
+    what: 'credits for the 2027 calendar (en)',
+    pattern: /2027 calendar uses (\d+) credits/gi,
+    expected: () => [CREDIT_COSTS.yearReport],
+  },
+  {
+    what: 'credits for the 2027 calendar (ko)',
+    pattern: /2027 달력 전체는 (\d+)크레딧/g,
+    expected: () => [CREDIT_COSTS.yearReport],
+  },
+]
+
+/** 상담과 타로 말고도 크레딧이 드는 것(2027 달력)이 있는 동안에는 거짓인 문장. '이 리포트는 무료'는 참이다. */
+const ONLY_CHATS_COST = [
+  /credits are used only for/gi,
+  /credits work across all features/gi,
+  /(?:all )?reports (?:are free|need no credits)/gi,
+  /크레딧은 AI 채팅 답변[^.]*에만/g,
+  /(?<!이 |그 )리포트는 (?:모두 )?(?:무료|크레딧이 들지)/g,
 ]
 
 describe('손님 글의 크레딧 숫자는 설정과 같다', () => {
@@ -130,4 +150,14 @@ describe('손님 글의 크레딧 숫자는 설정과 같다', () => {
       expect(wrong).toEqual([])
     })
   }
+
+  it('크레딧이 드는 리포트를 무료라고 하지 않는다', () => {
+    expect(CREDIT_COSTS.yearReport).toBeGreaterThan(0)
+    const wrong = texts.flatMap(([file, text]) =>
+      ONLY_CHATS_COST.flatMap((pattern) => [...text.matchAll(pattern)]).map(
+        (m) => `${file}: "${m[0]}"`
+      )
+    )
+    expect(wrong).toEqual([])
+  })
 })

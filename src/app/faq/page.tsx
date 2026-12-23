@@ -15,6 +15,7 @@ import styles from './faq.module.css'
 const Q = CREDIT_COSTS.counselorTurn
 const T_SMALL = CREDIT_COSTS.tarotReading.small
 const T_LARGE = CREDIT_COSTS.tarotReading.large
+const YEAR = CREDIT_COSTS.yearReport
 const PAID_MONTHS = BONUS_CREDIT_EXPIRATION_MONTHS
 const BONUS = SIGNUP_BONUS_CREDITS
 const BONUS_DAYS = SIGNUP_BONUS_VALID_DAYS
@@ -230,8 +231,8 @@ const faqs: FaqItem[] = [
     icon: '🌟',
     q: 'What can I use without paying?',
     qKo: '무료로 사용할 수 있는 기능은 무엇인가요?',
-    a: `All reports are free and need no credits: the Saju × astrology report, life flow, fortune calendar, compatibility report, daily tarot card, zodiac fortune and compatibility, and the tarot card meanings. Credits are used only for AI chat answers — Destiny Counselor, Compatibility Counselor and tarot readings. New accounts get ${BONUS} free credits (valid ${BONUS_DAYS} days); after that, credits come in one-time packs.`,
-    aKo: `리포트는 모두 무료이고 크레딧이 들지 않아요: 사주·점성 리포트, 인생 흐름, 운흐름 캘린더, 궁합 리포트, 오늘의 타로 카드, 띠 운세·띠 궁합, 타로 카드 뜻. 크레딧은 AI 채팅 답변 — 운명 상담사, 궁합 상담사, 타로 리딩 — 에만 쓰입니다. 새 계정에는 ${BONUS}크레딧(${BONUS_DAYS}일 유효)을 드리고, 그 뒤에는 일회성 팩으로 구매합니다.`,
+    a: `These are free and need no credits: the Saju × astrology report, life flow, fortune calendar, compatibility report, daily tarot card, zodiac fortune and compatibility, and the tarot card meanings. Credits are used for AI chat answers — Destiny Counselor, Compatibility Counselor and tarot readings — and for your whole 2027 calendar (${YEAR} credits). New accounts get ${BONUS} free credits (valid ${BONUS_DAYS} days); after that, credits come in one-time packs.`,
+    aKo: `크레딧 없이 무료로 볼 수 있어요: 사주·점성 리포트, 인생 흐름, 운흐름 캘린더, 궁합 리포트, 오늘의 타로 카드, 띠 운세·띠 궁합, 타로 카드 뜻. 크레딧은 AI 채팅 답변(운명 상담사, 궁합 상담사, 타로 리딩)과 2027 달력 전체(${YEAR}크레딧)에 쓰입니다. 새 계정에는 ${BONUS}크레딧(${BONUS_DAYS}일 유효)을 드리고, 그 뒤에는 일회성 팩으로 구매합니다.`,
   },
   {
     category: 'payment',
