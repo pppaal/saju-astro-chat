@@ -1,52 +1,58 @@
-import { MetadataRoute } from 'next'
+import type { MetadataRoute } from 'next'
 import { KO_ENABLED } from '@/i18n/localeSwitch'
+
+/**
+ * Closed to every robot. A rule holds for every address that starts with it.
+ *
+ * - Our styles and scripts (/_next/) must stay open. Google draws a page before it reads it. Without them it
+ *   saw 6 words on /destiny instead of 243.
+ * - A robot that may not open a page can't see its do-not-show tag, and may still list the bare address. So
+ *   the pages with that tag stay open: /auth/…, /profile, /success, /offline, /api-docs, /tarot/history,
+ *   /year-report, /r/… . Keep the last slash of the lines below: '/profile/' leaves /profile itself open.
+ * - Closed all the same, because the text is private: /admin/ and /shared/ (one person's reading).
+ *   Guards: tests/app/robots.test.ts, tests/app/ownAddress.guard.test.ts
+ */
+const PRIVATE_PATHS = [
+  '/api/',
+  '/admin/',
+  '/private/',
+  '/profile/',
+  '/success/',
+  '/api-docs/',
+  '/offline/',
+  '/shared/',
+  '/tarot/history/',
+]
+
+/**
+ * Robots of AI services. They may read what people may read, so that answers can name us and link to us.
+ * The '*' rule already lets them in. Naming them says that we mean it.
+ * Names from the services' own pages, checked on 23 December 2026.
+ */
+const AI_ROBOTS = [
+  'GPTBot', // OpenAI, training
+  'OAI-SearchBot', // ChatGPT search
+  'ChatGPT-User', // a person asked ChatGPT to open a page
+  'ClaudeBot', // Anthropic, training
+  'Claude-SearchBot', // Claude search
+  'Claude-User', // a person asked Claude to open a page
+  'PerplexityBot', // Perplexity search
+  'Perplexity-User', // a person asked Perplexity to open a page
+  'Google-Extended', // Gemini app and training. AI Overviews in Google Search follow Googlebot, not this name
+  'Applebot-Extended', // Apple, training
+  'CCBot', // Common Crawl, a public copy of the web that many services use
+]
 
 export default function robots(): MetadataRoute.Robots {
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://destinypal.com'
-
-  // 비공개·기능 경로 — 모든 크롤러(AI 포함)에게 동일하게 차단.
-  // /ko 경로 프리픽스(proxy.ts 리라이트)로도 같은 페이지가 열리므로
-  // 각 항목의 /ko 변형도 함께 차단한다 — KO_ENABLED 일 때만(영어 전용 중엔 /ko 가 영어 URL 로 308).
-  const privatePaths = [
-    '/api/',
-    '/admin/',
-    '/_next/',
-    '/private/',
-    '/auth/',
-    '/profile/',
-    '/success/',
-    '/api-docs/',
-    '/offline/',
-    '/shared/',
-    '/tarot/history/',
-  ]
+  // The Korean addresses (/ko/…) open the same pages, so they get the same rules. Off while the site is
+  // English only: then /ko/… forwards to the English address.
   const disallow = KO_ENABLED
-    ? [...privatePaths, ...privatePaths.map((p) => `/ko${p}`)]
-    : privatePaths
-
-  // GEO(생성형 엔진 최적화) — ChatGPT·Perplexity·Claude·Gemini 등 AI 답변에
-  // 인용/노출되도록 주요 AI 크롤러를 명시적으로 허용한다. 검색·브라우징(인용)
-  // 봇과 학습 봇 모두 허용하되, 위 비공개 경로는 동일하게 차단한다.
-  // (직전엔 GPTBot·CCBot 을 전면 차단해 AI 학습/인용에서 빠져 있었음.)
-  const aiBots = [
-    'GPTBot', // OpenAI 학습 크롤러
-    'OAI-SearchBot', // ChatGPT 검색 인용
-    'ChatGPT-User', // ChatGPT 사용자 브라우징
-    'CCBot', // Common Crawl (다수 AI 데이터셋)
-    'ClaudeBot', // Anthropic 크롤러
-    'anthropic-ai',
-    'Claude-User',
-    'PerplexityBot', // Perplexity 색인
-    'Perplexity-User', // Perplexity 사용자 인용
-    'Google-Extended', // Gemini / AI Overviews grounding
-    'Applebot-Extended', // Apple Intelligence
-  ]
+    ? [...PRIVATE_PATHS, ...PRIVATE_PATHS.map((path) => `/ko${path}`)]
+    : PRIVATE_PATHS
 
   return {
-    rules: [
-      { userAgent: '*', allow: '/', disallow },
-      ...aiBots.map((userAgent) => ({ userAgent, allow: '/', disallow })),
-    ],
+    rules: ['*', ...AI_ROBOTS].map((userAgent) => ({ userAgent, allow: '/', disallow })),
     sitemap: `${baseUrl}/sitemap.xml`,
   }
 }
