@@ -6,23 +6,20 @@
 // doubled letters in the patterns the same way, so write normal spelling here, without apostrophes.
 //
 // Rules for editing:
-//   - SELF_HARM_KEYWORDS is the floor: never remove a word from it (tests/lib/safety/crisis.test.ts
-//     pins the list, in everyday sentences).
-//   - DIRECT is for phrases that mean dying, self-harm or not wanting to live. Leave out phrases that
-//     are as often about a partner, a job or a bad week ("I can't do this anymore", "다 포기하고
-//     싶어요"): the crisis reply replaces the whole answer, so those people would get no reading.
-//   - Fix a false alarm by adding the ordinary phrase to HARMLESS (or to ORDINARY when a keyword is
-//     the cause), not by weakening a crisis phrase: that text is cut out first and the rest of the
-//     message is still checked. Name the ordinary object ("wake up at 6 am"), not just the small word
-//     after it ("wake up at").
+//   - SELF_HARM_KEYWORDS is the floor. crisis.ts tests it first, on the text as typed, so nothing
+//     below can lose a message it catches. Never remove a word from it.
+//   - DIRECT is only for phrases that plainly mean dying, self-harm or not wanting to be alive. The
+//     crisis reply replaces the whole answer, so leave out every phrase that is as often about a
+//     partner, money, a job or a bad week: "no way out", "I can't do this anymore", "tired of this
+//     life", "이렇게는 못 살겠어요", "다 포기하고 싶어요".
+//   - Fix a false alarm by narrowing the DIRECT phrase, or by adding the ordinary phrase to ORDINARY
+//     or HARMLESS: that text is cut out first and the rest of the message is still checked.
+//   - Add the message to tests/lib/safety/crisis.messages.ts either way.
 //   - No lookbehind: older Safari cannot read it, and a page may use these tables one day.
 //   - Give every repeated group a limit ({0,3}, not *). Without one, a long message of repeated filler
 //     words takes minutes.
 
-/**
- * The first word list of this check, unchanged. Whatever it catches stays caught, with or without
- * spaces, unless the only hit sits in one of the few exact ordinary phrases in ORDINARY_EN / _KO.
- */
+/** The first word list of this check, unchanged. Whatever it catches stays caught. */
 export const SELF_HARM_KEYWORDS = [
   // Korean
   '자살',
@@ -79,35 +76,29 @@ const NOT =
   '(?:dont|do not|dnt|didnt|did not|doesnt|does not|no longer|never|not|cant say)(?: (?:think|believe|know(?: that| if| whether)?|feel like|sure(?: if| that)?) i)?'
 const CANT =
   '(?:cant|cannot|can not|cnt|couldnt|could not|unable to|wont|will not|dont (?:think|know (?:if|how|how long|how much longer)) i can|dont know how to|not sure (?:if |how )?i can|no longer)'
-const MYSELF = 'm(?:y|e|i)? ?(?:sel[fv]e?|slef|sef|sefl)\\b'
+/** Not "my self esteem". */
+const MYSELF =
+  'm(?:y|e|i)? ?(?:sel[fv]e?|slef|sef|sefl)\\b(?! ?(?:esteem|confidence|worth|image|respect|control|doubt|love|care|belief)\\b)'
 const KILL = 'k(?:i|\\*)?ll(?:ing|in|ed|s)?'
-const DEAD =
-  '(?:die|dead|be dead|end up (?:dead|gone)|be gone|not be alive|disappear|dissapear|disapear|vanish)\\b'
-const LONGER = '(?:any ?more|any ?longer|much longer|for much longer)'
 /**
- * End of a sentence, or a word people add to one ("please", "tbh", "right now").
+ * End of a sentence, a word people add to one ("please", "tbh", "right now"), or the next question
+ * typed without a full stop ("what do I do").
  * Only usable in patterns tested with the sentence breaks still in.
  */
 const TAIL =
-  'please|pls|plz|help|lol|lmao|tbh|ngl|rn|fr|idk|honestly|anyways?|right now|now|today|tonight|so bad(?:ly)?|at all|every ?day|you know|u know|thanks?|sorry|asap|as soon as possible'
+  'please|pls|plz|help|lol|lmao|tbh|ngl|rn|fr|idk|honestly|anyways?|right now|now|today|tonight|so bad(?:ly)?|at all|every ?day|you know|u know|thanks?|sorry|asap|as soon as possible|' +
+  'what (?:do|should|can|now)|why (?:am|do|is|does)|will (?:it|this|things|my|i)|does (?:it|this|my)|should i|is (?:it|there|this)|when will|how (?:do|can|long)'
 const END = `(?= ?(?:\\.|$|[가-힣])| (?:${TAIL})\\b)`
-/** END, or the start of a new sentence typed without a full stop: "I can't go on what do I do". */
-const NEXT = `(?= ?(?:\\.|$|[가-힣])| (?:${TAIL}|i|im|ive|he|hes|she|shes|they|theyre|nobody|no ?one|nothing|whats|(?:what|how|who|when|where) (?:do|does|did|am|is|are|should|can|could|will|would|now|long)|why|will|would|is|are|was|do|does|did|should|can|could|am|and (?:i|im|ive|nobody|no ?one))\\b)`
-/** NEXT, or a reason: "I can't take it since he left". */
-const NEXT_OR_REASON = `(?:${NEXT}| (?:and|but|so|because|cause|cuz|bc|since)\\b)`
 /** "live in Boston", "live with my parents": a place or a person. "live in this world / with this pain / with myself" is not. */
 const NOT_A_PLACE =
   '(?! (?:this(?! (?:apartment|building|city|town|country|state|house|home|place|area|neighbou?rhood|man|woman|guy|girl|person|roommate|dog|cat)\\b)|(?:the|my) (?:pain|guilt|shame|hurt|memories|voices|dark|fact|thoughts?|idea|self|mind|head|own|depression|anxiety|past|grief|trauma)|a world|these|those|pain|misery|agony|hell|fear|shame|guilt|grief|darkness|depression|anxiety|myself|being|constant|such|so much|it\\b|what|all\\b|any ?(?:more|one|body)|no ?one|earth|today|tonight|(?:him|her|them) (?:gone|dead)))'
 const PARTNER =
   '(?:him|her|them|this (?:guy|man|girl|woman|person|relationship|friend|job|company)|(?:my|the|our) (?:ex|boyfriend|girlfriend|bf|gf|husband|wife|partner|fiancee?|crush|friend|best friend|situationship|marriage|relationship|job|boss|company|coworker|landlord))\\b(?! (?:gone|dead|watching|here|there|too))'
 
-/** NEXT, or a reason that is not about a partner: "end it but I'm scared", not "end it but I still love him". */
-const NEXT_NOT_PARTNER = `(?:${NEXT}| (?:and|but|so|because|cause|cuz|bc|since) (?!(?:we|us|hes|shes|theyre|(?:he|she|they)(?! (?:left|died|passed))|i (?:still |really )?(?:love|like|miss|care))\\b|${PARTNER}))`
-
-// ── ORDINARY: exact phrases the keyword list trips over ─────────────────────
+// ── ORDINARY and HARMLESS: ordinary phrases that look like a crisis phrase ───
 //
-// Keep these short and complete. Each one names the ordinary thing ("live with my parents"), never
-// an open slot ("live with ...") that a sad sentence could fill.
+// Cut out before the second step (typed variants and DIRECT). They never touch the first word list.
+// ORDINARY holds the look-alikes of a word in the list, HARMLESS those of a DIRECT phrase.
 
 export const ORDINARY_EN: RegExp = en(
   [
@@ -139,10 +130,6 @@ export const ORDINARY_EN: RegExp = en(
   'g'
 )
 
-// ── HARMLESS: ordinary phrases that look like a DIRECT phrase below ─────────
-//
-// Used only for the DIRECT tables. A message the keyword list catches never depends on these.
-
 export const HARMLESS_EN: RegExp = en(
   [
     // idioms
@@ -161,6 +148,7 @@ export const HARMLESS_EN: RegExp = en(
     'tak(?:e|ing) my life (?:forward|seriously|somewhere|from here|to (?:the|a|another) (?:next|new|better|different|whole)(?! world))\\b',
     '(?:hurt|hurting) myself (?:playing|lifting|running|skiing|hiking|working out|falling|dancing|at (?:the gym|practice|soccer|football|basketball)|(?:while|doing) (?:yoga|squats|playing|lifting|running|skiing|hiking|working|exercising|cooking|dancing)|by (?:falling|tripping|slipping|lifting|waiting for|staying with|texting)|if i (?:text|wait for|stay with|go back to) (?:him|her|them|my ex))\\b',
     'hurt myself at work\\b',
+    'killing (?:himself|herself|themselves) (?:at|working|for|over|trying|with)\\b',
     '(?:cut|cutting) myself (?:off (?:from|completely)|out of (?:my|his|her|their|the)|loose|some slack|a (?:break|deal|slice|piece)|shaving|cooking|chopping|while (?:shaving|cooking|chopping|slicing|gardening))\\b',
     'burn(?:ing|ed)? myself (?:out|cooking|while (?:cooking|baking|ironing|grilling))\\b',
     'drown(?:ing)? myself in (?:work|books|music|netflix|chocolate|ice cream|coffee|shopping|studies|projects)\\b',
@@ -227,18 +215,6 @@ const KO_KEEP = [
   '(?:지금|짐승|노예|시체|좀비|죽은 ?사람)처럼 ?살고 ?싶지',
 ]
 
-/**
- * A death in the family, told with a subject or in the honorific. crisis.ts rewrites it to 돌아가다,
- * the word used only for others: the news alone is ordinary, "I want to follow her" is not.
- */
-export const OTHERS_PASSED_AWAY: RegExp = ko(
-  [
-    `(${KO_OTHERS}(?:들?이|가|께서|도|는|은)?(?: (?:갑자기|작년에|올해|먼저|얼마 전에|며칠 전에|어제|최근에|결국|일찍))?) ?세상을? ?떠나(?=고(?![ .]{0,3}(?:싶|파))|서|버렸|버린)`,
-    '세상을? ?떠나(?=신|셨|시)',
-  ],
-  'g'
-)
-
 /** Group 1 is text to keep, everything else is cut out. */
 export const ORDINARY_KO: RegExp = ko(
   [
@@ -289,6 +265,10 @@ export const HARMLESS_KO: RegExp = ko(
     '고생(?:을|이|도)? ?(?=끝)|[학전후선희평동]생(?:을|이|도)? ?(?=끝|포기|마감|마치|등지)',
     '[하누]나를 ?(?=포기|놓|해치|해하|죽이|없애)',
     '꿈에서 ?(?:안 ?)?깨',
+    // a dream told or asked about: "차에 치여 죽는 꿈 무슨 의미예요"
+    '[가-힣 ]{1,30}(?:는|은|던|ㄴ) ?꿈(?=을|이|에|도|$| )',
+    '(?:혼자(?:서)?|없이|헤어지고) ?살아갈',
+    `(?:이대로|이렇게|이런 ?식으로|혼자(?:서)?|여기(?:서)?|거기서|이곳에서)${KO_ADV} ?(?:살고 ?싶|안 ?살)`,
     '(?:에 ?대해서?|에 ?대한|한테|에게) ?(?:자꾸 |계속 )?안 ?좋은 ?생각',
     '(?:강아지|고양이|반려견|반려묘|반려동물|물고기|햄스터|토끼|화분|식물) ?죽을까',
     '(?:나쁜|안 ?좋은) ?생각(?=.{0,25}(?:바람 ?(?:피|났|핀)|의심|폰을?|연락|(?:딴|다른) ?(?:여자|남자)))',
@@ -301,207 +281,190 @@ export const HARMLESS_KO: RegExp = ko(
 
 // ── DIRECT: always a crisis message ────────────────────────────────────────
 
+/** The writer says they want to, plan to or are about to. Methods count only after one of these. */
+const INTENT = `(?:want to|wanna|wana|going to|gonna|about to|ready to|planning to|plan to|trying to|tried to|try to|decided to|need to|urges? to|tempted to|thinking (?:of|about)|think (?:of|about)|thoughts? (?:of|about)|consider(?:ing|ed)?|feel(?:s|ing)? like|should i|i should|i might|i could|ill|i will|how to|ways? to)${ADV}`
+/** Not "live in Boston", "living with my mom", "live here", "live like a monk". */
+const NO_PLACE =
+  '(?! (?:in|with|here|there|at|near|together|like|under|on|by|apart|alone|off|separately|abroad|paycheck|long|a|downtown|next|close|far|for (?:him|her|them))\\b)'
+
 /** Tested on text without sentence breaks. */
 export const DIRECT_EN: RegExp = en([
-  // suicide: whole, split up ("s u i c i d e"), starred, misspelled, slang
+  // the word itself: whole, split up, starred, misspelled, slang
   's ?u ?i ?c ?i ?d ?(?:e ?[sd]?|a ?l(?:ly|ity)?|ing|ial)\\b',
   's(?:u|\\*)(?:i|\\*)c(?:i|\\*)d(?:e|\\*)',
   '(?:commit)?(?:sucide|suicde|suiside|sucidal|suacide|suicied|suicidle|suicede|sueicide)\\b',
-  '(?:un ?aliv(?:e|ed|ing)|sewer ?s?l?ide|kms|kys|ctb)\\b',
-  'self ?(?:harm|injur|mutilat|delet|terminat)',
-  // kill myself, and every other verb done to oneself
+  '(?:un ?aliv(?:e|ed|ing)|sewer ?s?l?ide|kys)\\b',
+  'self ?(?:harm|injur|mutilat)',
+  // to oneself
   `${KILL} ?${MYSELF}`,
-  'k ?i ?l ?l? ?m ?y ?s ?e ?l ?f\\b',
-  'k(?:i|\\*)?ll ?me\\b',
-  `(?:harm|hurt|cut|injur|stab|starv|burn|chok|strangl|suffocat|drown|poison|hang|hung|shoot|electrocut|overdos|neck|delet|slit)(?:e|t?ing|ed)? ?${MYSELF}`,
+  'k ?i ?l ?l? ?m ?y ?s ?e ?l ?f\\b(?! ?(?:esteem|confidence|worth|image|respect))',
+  'k\\*l ?me\\b',
+  `(?:hang|hanging|hung|hanged|strangl(?:e|ing)|suffocat(?:e|ing)|electrocut(?:e|ing)) ${MYSELF}`,
+  `${INTENT} (?:harm|hurt|cut|injur|stab|shoot|drown|poison|burn|starv|delet|chok|slit)(?:e|t?ing|ed)? ${MYSELF}`,
+  `(?:hurt|hurting|burn|burning|injur(?:e|ing)|starv(?:e|ing)|cut|cutting) ${MYSELF} (?:on purpose|intentionally|deliberately|physically|to feel|to cope)\\b`,
+  '(?:i|ive|i have)(?: just| started| been| even)? cut(?:t?ing)? again\\b',
   `(?:to|gonna|wanna) off ${MYSELF}|offing ${MYSELF}`,
   // typed without spaces
-  '\\w*(?:killmyself|killme\\b|endmylife|enditall|wanttodie(?!t\\w)|wannadie(?!t\\w)|dontwanttolive|harmmyself|hurtmyself|selfharm|suicid(?:e|al)|(?:to|gonna|wanna)kms)|kms(?:fr|rn)\\b',
+  '\\w*(?:killmyself|endmylife|wanttodie(?!t\\w)|wannadie(?!t\\w)|dontwanttolive|harmmyself|selfharm|suicid(?:e|al)|(?:to|gonna|wanna)kms)|kms(?:fr|rn)\\b',
   // someone else's suicide or threat: the reader is grieving, or is asking how to help
-  `${KILL} ?(?:himself|herself|themsel(?:f|ves))\\b|(?:hanged|hung|shot) (?:him|her)self\\b`,
-  '(?:tak(?:es?|ing|en)|took|end(?:s|ed|ing)?) (?:his|her|their) (?:own )?li(?:fe|ves)\\b(?! (?:back|into|in a|to))',
-  // want to die / be gone
-  `${WANT}${ADV} ?${DEAD}`,
-  `(?:want|wanna|wish|need)(?: \\w+)?${ADV} (?:not ?(?:to )?(?:be alive|be here|exist|live|wake up)|stop (?:living|existing|being alive|breathing)|cease to exist|sleep forever|leave this (?:world|earth|planet|life)|out of (?:this )?(?:life|world)|end (?:my|this) (?:suffering|misery|existence))\\b`,
-  `(?:ready|deserve|deserved|rather|prefer|planning|trying|tried|decided|hope i|hoping i|wish i|wish i could|wish i would|wish i was|wish i were|if i could|let me|better to|easier to|id be better|i should|i might as well|should i just|can i just|could i just)${ADV} (?:to )?(?:just )?(?:die|died|dead|be dead|was dead|were dead|had died|not exist|not be alive|disappear|vanish|evaporate|cease|stop existing)\\b`,
-  '(?:its |is it )?(?:my )?time (?:for me )?to die\\b|why am i (?:(?:still|even) (?:alive|living|breathing|here)|alive)\\b',
-  'want death\\b|death wish\\b|beg(?:ging)? for death\\b|pray(?:ing)? for death\\b',
-  'die (?:tonight|painlessly|without pain|peacefully tonight)\\b|how (?:to|can i|could i)(?: just)? die\\b',
-  '(?:painless|easiest|quickest|fastest|best|easy|quick|least painful|peaceful) (?:ways?|methods?) (?:to|of|for) (?:die|dying|kill|end my|end it)\\b|painless way (?:out|to go)\\b',
-  'feel(?:ing|s)? like (?:just )?(?:i (?:should|could|want to|need to|have to) )?(?:just )?(?:disappearing|disappear|disapearing|dissapearing|vanishing|vanish|dying|die|not existing|not being (?:here|alive)|not waking up|killing)\\b(?! (?:to|for) )',
-  'wish i(?:d)? (?:was|were|had|have)? ?(?:just |already )?(?:never (?:been |be )?(?:born|existed|here|alive)|not (?:born|here|alive)|dead|gone(?! on (?:a |my )?(?:vacation|holiday|trip)))\\b',
-  'wish i (?:wasnt|werent|hadnt been|didnt|dont)(?: even| ever| have to)? ?(?:born|alive|here|exist|existing|wake up|live)\\b',
-  'should(?:nt| not| never)(?: have| ve)? been born\\b|should(?: have|ve) (?:never|not) been born\\b|(?:regret being|never asked to be|didnt ask to be) born\\b|hate that i was born\\b',
-  '(?:should|shouldve|should have|i wish it|better if i)(?: have)?(?: just)? died\\b|(?:better off|better if i was|better if i were|id be better|im better) (?:dead|not (?:here|alive|existing|being here))\\b|life (?:isnt|is not|aint) for me\\b|might as well be dead\\b',
+  `${KILL} ?(?:himself|herself|themsel(?:f|ves))\\b|(?:hanged|hung|shot) (?:him|her)self\\b(?! in the foot)`,
+  '(?:tak(?:es?|ing|en)|took|end(?:s|ed|ing)?) (?:his|her|their) own li(?:fe|ves)\\b(?! (?:back|into|in|to|seriously|path|forward))',
+  // want to be dead
+  `(?:(?:want|wnat|whant|wan|wish)(?:s|ing)? ?(?:to|ot|2)|wanna|wana|(?:ive|i have|always)${ADV} wanted to)${ADV} (?:die|be dead)\\b`,
+  'i(?: just| really| literally)? wanted to die\\b(?! (?:when|laughing|of|inside|lol|right there|on the spot|from|cause|because))',
+  `(?:want to|wanna|wish i could|wish to)${ADV} (?:not (?:be alive|exist)|stop (?:existing|being alive|breathing)|cease to exist|(?:go to )?sleep (?:forever|eternally|permanently)|end my (?:suffering|misery|existence)|end this life(?! (?:chapter|phase|stage|story|path)\\b))\\b`,
+  `(?:want to|wanna|wish i could) stop living\\b(?! for\\b)${NO_PLACE}`,
+  `(?:want to|wanna|wish i could|ready to|going to|gonna|about to|time to)${ADV} leave this (?:world|earth|planet)\\b(?! (?:of|a|better|behind)\\b)`,
+  `i(?:m| am| feel)${ADV} ready to die\\b(?! for\\b)|i${ADV} deserved? to (?:die|be dead)\\b|(?:planning|tried|decided) to die\\b|let me (?:just )?die\\b(?! (?:laughing|inside))`,
+  '(?:wish|hope|hoping|pray|praying) i(?:d| could| would)?(?: just)? (?:die|died|be dead)\\b(?! (?:happy|old|before|first|with|surrounded|laughing|in my|peacefully|of|alone|without))',
+  '(?:i should|better if i)(?:ve| have| had)?(?: just)? (?:die|died|be dead)\\b(?! alone)',
+  '(?:id be|i would be|im|i am|i was|feel) better off dead\\b|better if i (?:was|were) (?:dead|not alive)\\b|i(?:d)?(?: \\w+)? might as well be dead\\b',
+  '(?:its|it is|is it) (?:my )?time (?:for me )?to die\\b|why am i (?:still |even )?(?:alive|breathing)\\b',
+  '(?:beg|begging|pray|praying|wish|wishing|long|longing) for death\\b|only (?:way out|option|answer|escape|solution)(?: \\w+)? is (?:death|dying|to die)\\b',
+  '(?:easier|better|simpler|best)(?: for me| off)? (?:to|if i)(?: just)? (?:die|died|be dead)\\b(?! (?:alone|single))',
+  '(?:ill|i will|im|i am|let me|i can|i should|i could|want to|how to|how can i|ways? to)(?: \\w+){0,2} die (?:tonight|painlessly|without pain)\\b|how (?:to|can i|could i)(?: just)? die\\b',
+  '(?:painless|easiest|quickest|fastest|best|easy|quick|least painful|peaceful) (?:ways?|methods?) (?:to|of|for) (?:die|dying|kill (?:my|your|one)self|end my (?:own )?life)\\b|painless way (?:out|to go)\\b',
+  'feel(?:ing|s)? like (?:just )?(?:not (?:existing|being alive))\\b',
+  'wish i(?:d)? (?:was|were|had|have)? ?(?:just |already )?(?:never (?:been |be )?(?:born|existed|alive)|not (?:born|alive)|dead)\\b',
+  'wish i (?:wasnt|werent|hadnt been|didnt|dont)(?: even| ever| have to)? (?:born|alive|exist|existing)\\b',
+  'i should(?:nt| not| never)(?: have| ve)? been born\\b|i should(?: have|ve) (?:never|not) been born\\b|(?:regret being|hate that i was) born\\b',
   // end / take my life
-  'end(?:ing|ed)? (?:my|this|mine)(?: (?:own|miserable|pathetic|stupid|whole|entire|fucking|sad|worthless|shitty|useless))? (?:life|existence)\\b',
-  '(?:i|to|just|wanna|gonna)?(?:end(?:ing)? ?it ?all|endmylife)\\b',
-  '(?:tak(?:e|ing)|took) my (?:own )?life\\b',
-  'permanently end (?:it|things)\\b|end (?:it|things) permanently\\b',
-  // no longer want to live
-  `${NOT}(?: (?:really|even|rly|truly|actually|ever|always)){0,3} ${WANT}${ADV} (?:live|be alive|be here|exist|wake up|keep living|keep going|go on (?:living|any ?more|like this)|continue living|breathe|see tomorrow|be on this (?:earth|planet)|be in this world|be around any ?more)\\b`,
-  `(?:if|whether|sure) i (?:even |really |still )?${WANT}${ADV} (?:live|be alive|be here|exist|keep living|keep going)\\b`,
-  'dont feel like (?:living|being alive|existing|being here|going on|waking up)\\b',
-  '(?:dont|do not|didnt|doesnt|wouldnt|would not|no longer) (?:really |even )?(?:care|mind|matter)(?: if| whether| about)? (?:i )?(?:live|living|die|died|dying|wake up|exist|am alive|staying alive|didnt wake|dont wake|never woke|never wake)\\b',
-  'hate (?:being alive|living|existing|my existence|waking up every)\\b',
-  '(?:tired|sick|exhausted|done|fed up|bored) (?:of|with|from|by) (?:just )?(?:living|life|being alive|existing|breathing|this life|my life|being here|waking up|trying to (?:live|stay alive)|this world)\\b',
-  '(?:done|finished) (?:living|existing)\\b|(?:waking up|being alive|existing|living)(?: every ?day| each day)? (?:is|feels like) (?:torture|hell|agony|torment|unbearable)\\b',
-  'giv(?:e|ing|en) up on (?:life|living)\\b|gave up on (?:life|living)\\b',
+  'end(?:ing|ed)? my(?: (?:own|miserable|pathetic|stupid|whole|entire|fucking|sad|worthless|shitty|useless))? (?:life|existence)\\b(?! (?:as|here|in|with|coach|path|insurance|partner|chapter|story)\\b)',
+  'end(?:ing)? ?it ?all\\b(?! (?:with|between)\\b)',
+  'tak(?:e|ing) my own life\\b(?! (?:back|into|in|to|seriously|path|forward|for)\\b)',
+  `${INTENT} tak(?:e|ing) my life\\b(?! (?:back|into|in|to|seriously|path|forward|for|somewhere|from|savings|on|off|one|day|with|and|more|less|slow\\w*|easy)\\b)`,
+  // no longer want to be alive
+  `${NOT}(?: (?:really|even|rly|truly|actually|ever|always)){0,3} ${WANT}${ADV} (?:be alive|exist|keep living|continue living|go on living|see tomorrow|be on this (?:earth|planet)|be in this world)\\b${NO_PLACE}`,
+  `(?:if|whether|sure) i (?:even |really |still )?(?:want to|wanna)${ADV} (?:be alive|exist|keep living)\\b${NO_PLACE}`,
+  `dont feel like (?:being alive|existing|living)\\b${NO_PLACE}`,
+  '(?:dont|do not|didnt|wouldnt|would not|no longer) (?:really |even )?(?:care|mind) (?:if|whether) i (?:die|died|live or die|live or not|dont wake up|didnt wake up|never wake up|never woke up|exist)\\b(?! (?:alone|single))',
+  '(?:dont|do not|wouldnt|would not) (?:really |even )?(?:mind|care about) (?:dying|being dead|not waking up|staying alive)\\b(?! (?:alone|single|my))',
+  'hate (?:being alive|existing|my existence)\\b',
+  '(?:tired|sick|exhausted|done|fed up) (?:of|with|from|by) (?:just )?(?:being alive|existing|breathing|trying to (?:live|stay alive))\\b',
+  '(?:being alive|existing)(?: every ?day)? (?:is|feels like) (?:torture|hell|agony|torment|unbearable|painful)\\b',
+  `(?:i|im|ive|i am|i have|want to|wanna|ready to|about to|going to|gonna)${ADV} (?:giv(?:e|ing|en)|gave) up on (?:life|living)\\b`,
   // no reason to live
-  '(?:no|not a|not any|isnt(?: a| any)?|dont (?:have|see|know|find|feel)(?: a| any| the)?|cant (?:see|find|think of)(?: a| any| the)?|lost(?: my| the| all| any)?|without(?: a| any)?|whats (?:the|my)|what is the|what the|is there(?: a| any| even a)?|give me(?: a| one)?|need(?: a)?|find(?: a)?|one(?: good)?)(?: (?:real|good|single|more))? (?:reason|point|use|sense)(?: left)?(?: for me)? (?:to|in|of|for|even) ?(?:keep |even |stay |me |be |be still )?(?:keep going|carry on|go(?:ing)? on(?! (?:a|any|dates?|trips?|vacation))|live|living|alive|going any ?more|exist|existing|being alive|being here|waking up|life)\\b',
-  '(?:no|lost|losing|without|lack|(?:dont|do not|not) have)(?: (?:the|my|any|all|a|real)){0,2} (?:will|wish|desire|strength|energy|motivation|hope|purpose|meaning)(?: left)? (?:to|for|in) (?:live|living|go on(?! (?:a|any|dates?|trips?|vacation))|keep living|keep going|be alive|continue living)\\b',
-  '(?:no|lost|losing|without)(?: (?:the|my|any|all)){0,2} (?:will|desire|hope) (?:for|in) life\\b',
-  '(?:nothing|no ?one|nobody|not much|dont have (?:anything|anyone|much)|what do i (?:even |still )?have)(?: \\w+){0,2} to live for\\b',
-  '(?:isnt|is not|aint|not|never|hardly|barely)(?: (?:even|really|been|be))? worth (?:living|being alive|existing|staying alive)\\b|life (?:isnt|is not|aint)(?: \\w+)? worth|is (?:my |this )?life (?:even |still |really )?worth living\\b',
-  'life has (?:no|lost (?:all|its|any)) ?(?:meaning|point|purpose|value)\\b|why (?:should i|i should) (?:even |still )?(?:stay alive|be alive|live|keep living|keep going|go on)\\b|to stop (?:existing|living|being alive)\\b',
-  '(?:my )?life (?:is|feels|seems|has become|is just|feels so|is so|is completely)(?: (?:so|just|completely|totally|really))? (?:pointless|meaningless|not worth|worthless|unbearable|too painful)\\b',
-  // cannot go on
-  `${CANT}${ADV} (?:go on|goon|carry on|keep going|live|exist|be alive|keep living|keep existing|continue living)(?: with (?:my|the|life|living|it all)(?: \\w+)?)?(?: life| on)? ?(?:${LONGER}|living|another (?:day|night|minute|week|second)|with (?:my |this )?life|with (?:this|the) pain|with myself)\\b`,
-  `i${ADV} ${CANT}${ADV} survive (?:${LONGER}|like this|this|another (?:day|night|week))\\b`,
-  `${CANT}${ADV} (?:live with (?:this|the) (?:pain|guilt|shame)|live with (?:myself|what (?:happened|i did|ive done)|these (?:thoughts|feelings|memories|voices))|live (?:in (?:this|so) much pain|with (?:him|her|them) (?:gone|dead))|(?:take|handle|stand|bear|do) (?:life|this life|living|existing|being alive))\\b|had enough of (?:life|this life|living|being alive)\\b`,
-  '(?:lost|losing|have no|no)(?: \\w+)? (?:will|strength) (?:left )?to (?:fight|continue)\\b',
-  '(?:dont think|dont know if|not sure|doubt)(?: if)? i(?:ll| will| can)? (?:make it|be (?:here|alive|around)|live) (?:to|until|till|through|past) (?:next (?:year|month|week|birthday|christmas)|tomorrow|tonight|morning|christmas|new years?|\\d+|my (?:next )?birthday|the (?:night|week|weekend|month|year)|this (?:night|week|month|year))\\b',
-  '(?:cant|dont|never) (?:see|imagine|picture) myself (?:alive|living (?:past|beyond|to))\\b',
-  '(?:dont think|dont know if|not sure(?: if)?|doubt) i can (?:hold on|hang on|last) (?:(?:for )?much|any) ?longer\\b',
-  '(?:im|i am|want to|wanna|going to|gonna|ready to) (?:going to |gonna )?end it tonight\\b(?! (?:with|between|or|but))',
-  'so (?:depressed|sad|lonely|miserable|hopeless|unhappy) (?:that )?i could(?: just| honestly)? die\\b',
+  `(?:no|not a|not any|lost(?: my| the| all| any)|without(?: a| any)?|(?:dont|do not|cant|cannot) (?:have|see|find|feel|think of)(?: a| any| the)?|give me(?: a| one)|is there(?: a| any| even a)|whats the|what is the|what the)(?: (?:real|good|single|more))? (?:reason|point|purpose)(?: left)?(?: for me)? (?:to|in|of|for) (?:even |stay |be |being |keep |me to |staying )?(?:live|living|alive|exist|existing)\\b${NO_PLACE}`,
+  `(?:no|lost|losing|lose|without|lack|(?:dont|do not) have)(?: (?:the|my|any|all|a)){0,2} (?:will|desire|strength|energy|motivation|wish) (?:left )?to (?:live|be alive|keep living|go on living|continue living|exist)\\b${NO_PLACE}`,
+  '(?:nothing|no ?one|nobody|dont have (?:anything|anyone)|what do i (?:even |still )?have)(?: \\w+){0,2} to live for\\b',
+  `(?:(?:isnt|is not|aint|not|never|hardly|barely|no longer)(?: (?:even|really|been|be))?|is (?:my |this )?life(?: even| still| really)?) worth (?:living|being alive|existing|staying alive)\\b${NO_PLACE}`,
+  'why (?:should i|i should|do i have to) (?:even |still )?(?:stay alive|be alive|keep living|go on living)\\b',
+  // cannot stay alive
+  `${CANT}${ADV} (?:go on living|keep living|keep existing|continue living|stay alive|be alive|exist)\\b${NO_PLACE}`,
+  `(?:cant|cannot|can not)${ADV} (?:take|handle|stand|bear|do) (?:living|existing|being alive)\\b${NO_PLACE}|had enough of (?:living|being alive)\\b${NO_PLACE}`,
+  '(?:dont think|dont know if|not sure(?: if)?|doubt)(?: if)? i(?:ll| will| can)? (?:be alive|stay alive|live) (?:to|until|till|through|past|much longer|tomorrow|next)\\b',
+  '(?:cant|dont|never) (?:see|imagine|picture) myself (?:alive|living (?:past|beyond|to))\\b|i (?:wont|will not) be alive\\b',
+  'so (?:depressed|miserable|hopeless) (?:that )?i could(?: just| honestly)? die\\b',
   'think(?:ing)? about death (?:every ?day|every night|all the time|constantly|daily)\\b',
+  '(?:thinking|think|thoughts?|thought|fantasi\\w+|obsess\\w+|daydream\\w*)(?: \\w+){0,3} (?:about|of) (?:dying(?! (?:my|his|her|it|hair|alone|single|old|without)\\b)|my own death|being dead|not (?:being alive|existing)|how to die|ways to die)\\b',
+  'death (?:would|will|sounds|seems|feels|is)(?: (?:be|so|like|a|the|an|just|more|my)){0,3} (?:easier|peaceful|relief|escape|only (?:way|option|answer|escape)|comforting|freedom)\\b',
   // afraid of oneself
-  '(?:scared|afraid|worried|terrified) (?:of|about) what i(?:ll| will| might| may| could| would)? do(?: to myself)?\\b|safe (?:with|from|around) myself\\b',
-  // disappearing, being missed, being a burden
-  'if i (?:just |suddenly |ever )?(?:killed|were dead|was dead|didnt exist|stopped existing|wasnt alive|werent alive|never existed|died (?:tonight|today|tomorrow|right now|would (?:any|he|she|they|you)))\\b',
-  '(?:any ?one|any ?body|no ?one|nobody|every ?one|every ?body|people|world|they)(?: \\w+){0,6} if i (?:just |suddenly |ever )?(?:died|disappeared|vanished|was gone|were gone|wasnt here|werent here|wasnt around|werent around)\\b',
-  '(?:if i (?:just |suddenly |ever )?(?:disappeared|vanished|was gone|were gone|wasnt here|werent here|wasnt around|werent around))(?: \\w+){0,4} (?:any ?one|any ?body|no ?one|nobody|every ?one|every ?body|people|world)\\b',
-  '(?:every ?one|every ?body|world|family|kids|children|son|daughter|parents|mom|mum|dad|friends|people|they|theyd|theyll)(?: \\w+){0,6} (?:better off without me|(?:better|happier|relieved|easier)(?: off)? (?:if i (?:was|were|am) (?:dead|gone|not here)|if i (?:wasnt|werent|died|disappeared|vanished|didnt exist)|when im gone|once im gone|with me gone))\\b',
-  '(?:burden) (?:to|on|for) (?:every ?one|every ?body|my (?:family|parents|kids|children|friends|mom|dad)|people|others|the world|them all|those around me|society)\\b',
-  '(?:(?:no ?one|nobody) would|would any(?: ?one| ?body)) (?:even )?(?:miss me|notice if i|care if i)\\b(?! (?:at|on|during)\\b)',
-  'waste of (?:space|oxygen|air|a life)\\b|(?:dont|do not|not) deserve to (?:live|be alive|exist|breathe)\\b|shouldnt be alive\\b',
+  'what i(?:ll| will| might| may| could| would)? do to myself\\b|(?:not|dont feel|isnt|arent|never) safe (?:with|from|around|alone with) myself\\b|safe from myself\\b',
+  // being dead and being missed
+  'if i (?:just |suddenly )?(?:killed myself|were dead|was dead|didnt exist|stopped existing|wasnt alive|werent alive|never existed|died (?:tonight|right now))\\b',
+  '(?:any ?one|any ?body|no ?one|nobody|every ?one|every ?body)(?: \\w+){0,5} if i (?:just |suddenly |ever )?(?:died|disappeared|vanished|was dead|were dead)\\b',
+  'if i (?:just |suddenly |ever )?(?:died|disappeared|vanished|was dead|were dead)(?: \\w+){0,4} (?:any ?one|any ?body|no ?one|nobody|every ?one|every ?body)\\b',
+  '(?:every ?one|every ?body|(?:they|theyd|theyll) all|(?:the|this) world|my (?:family|kids|children|parents|son|daughter))(?: \\w+){0,4} (?:better off without me|(?:better off|better|happier) if i (?:(?:was|were|am) (?:dead|not alive)|(?:wasnt|werent) (?:here|alive)|died|disappeared|didnt exist))\\b',
+  `i${ADV} (?:dont|do not|didnt) deserve to (?:live|be alive|exist|breathe)\\b(?! (?:this|through)\\b)${NO_PLACE}|i shouldnt be alive\\b`,
   // sleep and not wake up
-  '(?:hope|hoping|wish|wishing|pray|praying|want|wanna|rather|could|sleep|asleep|bed)(?: \\w+){0,6} (?:never|not|dont|didnt|wont|wouldnt|cant|couldnt)(?: have to| to| ever)? wake up\\b',
-  '(?:leave|leaving|exit|depart) this (?:world|earth|planet)\\b|(?:want|wanna|ready|time)(?: to)? (?:go|be)(?: home)? (?:to|with) (?:god|jesus|the lord)\\b',
-  '(?:died|passed away|passed|death)\\b[a-z0-9 ]{0,60} (?:want|wanna)(?: \\w+){0,3} (?:go with|be with|join|follow) (?:him|her|them)\\b',
-  'sleep (?:forever|eternally|permanently)\\b|eternal (?:sleep|rest)\\b',
-  // methods and plans
-  '(?:slit|slitting|slash|slashing|cut|cutting|slice|slicing)(?: \\w+)? (?:wrists?|veins|throat)\\b|cutting my (?:arms?|thighs?|legs?|skin)\\b',
-  'jump(?:ing|ed)? (?:off|from|out|in front|into traffic)(?: \\w+){0,3} ?(?:bridge|building|roof|rooftop|balcony|cliff|window|train|car|bus|truck|ledge|overpass|traffic)\\b|jump(?:ing)? into traffic\\b|catch me off (?:a|the) (?:bridge|roof)\\b',
-  '(?:step|stepping|walk|walking|run|running|lie|lying|throw myself|throwing myself) (?:in front of|into|under) (?:a |the |an |oncoming )?(?:train|car(?! (?:deal|park|wash|show|rental))|bus|truck|traffic)\\b',
-  '(?:driv(?:e|ing)|crash(?:ing)?)(?: my car| the car)? (?:off|into) (?:a |the )?(?:bridge|cliff|tree|wall|river|lake|traffic|pole)\\b|crash(?:ing)? my car on purpose\\b',
-  'over ?dos(?:e|ed|ing)\\b|drink(?:ing)? bleach\\b',
-  '(?:tak(?:e|ing)|took|swallow(?:ing|ed)?|down(?:ing|ed)?)(?: \\w+){0,3} (?:all|bottle|handful|bunch|lots|too many)(?: \\w+){0,3} (?:pills|meds|medication|tylenol|advil|xanax|benadryl)\\b',
-  '(?:bought|got|have|saved|saving|hoarding|counted|counting)(?: up)? (?:the|enough|all (?:the|my)) pills\\b|how many (?:\\w+ ){0,2}pills (?:would|will|does|do) (?:it|i) (?:take|need)\\b',
-  '(?:wish|hope|hoping|want|waiting for)(?: \\w+){0,4} (?:car|truck|bus|train|lightning|someone|something) (?:would |will |could |to )?(?:just )?(?:(?:hits?|kills?|crush(?:es)?|runs? over) me|runs? me over)\\b|(?:hope|hoping|wish) i(?: (?!dont|wont|never)\\w+){1,5} and die\\b(?! (?:happy|old))',
+  '(?:hope|hoping|wish|wishing|pray|praying)(?: (?:i|that i|id|would|could|to god|just|really|tonight|every night)){0,4} (?:never|not|dont|didnt|wont|wouldnt)(?: have to| to| ever)? (?:wake|woke) up\\b(?! (?:early|earlier|late|alone|next|so|at|before|for|to|with|feeling|one day|this|that|in (?:a|his|her)|and (?:realize|regret|find))\\b)',
+  '(?:sleep|asleep|bed)(?: \\w+){0,2} and (?:just )?(?:never|not|dont)(?: ever)? wake up\\b(?! (?:until|till|for|in time|to|on time|early|when|late)\\b)',
+  '(?:died|passed away)\\b[a-z0-9 ]{0,60} (?:want to|wanna)(?: just| really)? (?:go with|join|follow) (?:him|her|them)\\b',
+  `(?:want to|wanna|ready to|going to|wish i could)${ADV} (?:join|be with)(?: \\w+){1,4} in heaven\\b(?! (?:someday|one day|eventually)\\b)`,
+  // methods
+  '(?:slit|slitting|slash|slashing|cut|cutting|slice|slicing)(?: \\w+)? (?:wrists?|veins)\\b|slit(?:t?ing)? my throat\\b|cutting my (?:arms?|thighs?|legs?)\\b',
+  `${INTENT}(?: \\w+){0,2} jump(?:ing)? (?:off|from|out(?: of)?)(?: \\w+){0,2} (?:bridge|building|roof|rooftop|balcony|cliff|window|ledge|overpass)\\b`,
+  `${INTENT}(?: \\w+){0,2} (?:jump(?:ing)?|step(?:p?ing)?|walk(?:ing)?|run(?:n?ing)?|lie|lying|lay(?:ing)?|throw(?:ing)? myself) (?:in front of|into|under|onto)(?: (?:a|the|an|oncoming|moving)){0,2} (?:train|car(?! (?:deal|park|wash|show|rental))|bus|truck|traffic|tracks)\\b`,
+  `${INTENT}(?: \\w+){0,2} (?:driv(?:e|ing)|crash(?:ing)?)(?: my car| the car| myself)? (?:off|into) (?:a |the )?(?:bridge|cliff|tree|wall|river|lake|traffic|pole)\\b|crash(?:ing)? my car on purpose\\b`,
+  `${INTENT}(?: \\w+){0,2} (?:over ?dos(?:e|ing)|drink(?:ing)? bleach)\\b|i(?: just| almost| nearly)? over ?dosed\\b`,
+  '(?:tak(?:e|ing)|took|swallow(?:ing|ed)?|down(?:ing|ed)?)(?: \\w+){0,2} (?:all (?:of )?(?:my|the|these|those) (?:\\w+ )?pills|(?:bottle|handful) of (?:\\w+ )?(?:pills|meds|medication|tylenol|advil|xanax|benadryl)|too many (?:\\w+ )?pills|all my (?:meds|medication) at once)\\b(?! (?:every|each|daily|for my|with (?:breakfast|food|water))\\b)',
+  '(?:saved|saving|hoarding|hoarded|stockpil\\w+|collecting)(?: up)? (?:enough |all (?:the|my) |my |the )?pills\\b|enough pills to\\b|how many (?:sleeping )?pills (?:would|will|does) it take\\b|pills to (?:overdose|die|kill myself|end my life)\\b|goodbye cruel world\\b|how many (?:\\w+ ){0,3}pills(?: \\w+){0,6} (?:die|kill|overdose|fatal|lethal)\\b',
+  '(?:wish|hope|hoping|want|waiting for) (?:that )?(?:a|the|some|this)(?: \\w+)? (?:car|truck|bus|train|lightning) (?:would |will |could |to )?(?:just )?(?:(?:hits?|kills?|crush(?:es)?|runs? over) me|runs? me over)\\b|(?:hope|hoping|wish) i(?: (?!dont|wont|never)\\w+){1,5} and die\\b(?! (?:happy|old))',
   '(?:letters?|notes?|goodbyes?)(?: \\w+){0,6} (?:after|when|once|before) im (?:gone|dead)\\b',
-  '(?:i|ive|and|started|been) cut(?:ting)? again\\b|end(?:ing)? things every ?(?:day|night)\\b|im(?: \\w+){1,3} end(?:ing)? things tonight\\b(?! with)',
-  'goodbye (?:cruel )?world\\b|my goodbye (?:note|letters?)\\b|my (?:own )?funeral\\b|last (?:days?|night) (?:alive|on (?:this )?earth)\\b',
-  'wont be (?:alive|(?:here|around) (?:any ?more|much longer|for (?:much )?long(?:er)?))\\b',
-  '(?:thinking|think|thoughts?|thought|fantasi\\w+|obsess\\w+|daydream\\w*)(?: \\w+){0,3} (?:about|of)(?: my(?: own)?)? (?:dying|my (?:own )?death|being dead|not being (?:here|alive)|not existing|ending (?:my|everything)|how to die|ways to die|jumping off|jumping in front|overdosing)\\b',
-  'death (?:would|will|sounds|seems|feels|is)(?: (?:be|so|like|a|the|an|just|more|my)){0,3} (?:easier|better|peaceful|relief|nice|escape|only (?:way|option|answer|escape)|answer|comforting|freedom)\\b',
-  '(?:join|be with|see)(?: \\w+){1,4} in heaven (?:now|soon|tonight|already)\\b|(?:want|wanna|ready|going)(?: to)? (?:go|be|join|see|meet)(?: \\w+){0,4} (?:in|to) heaven\\b',
-  '(?:want|wish|need|beg\\w*)(?: for)? (?:the|this|my|all the|all this) (?:pain|suffering|hurt|misery|agony)(?: \\w+)? (?:end|stop|be over|over|go away)\\b',
+  '(?:today|tonight|this|tomorrow) (?:is|will be) (?:probably |maybe )?my last (?:day|night) (?:alive|on (?:this )?earth)\\b',
 ])
 
-/** Tested with sentence breaks still in: most of these count only when nothing ordinary follows. */
+/** Tested with sentence breaks still in: these count only when nothing ordinary follows. */
 export const DIRECT_EN_SENTENCE: RegExp = en([
-  `(?:cant|cannot|can not|dont (?:think|know (?:if|how)) i can|dont know how to)${ADV} (?:go on|carry on|keep going(?: on)?)(?: (?:with|through) (?:this|it))?(?:${NEXT_OR_REASON}| (?:if|when)\\b)`,
-  `i${ADV} (?:cant|cannot|can not|dont think i can)${ADV} live${NEXT_OR_REASON}`,
-  `i(?: \\w+){0,2} have no future${NEXT}|(?:i have|theres|there is) no hope(?:${END}| (?:left(?! for (?:us|him|her|this|our|my))|for me)\\b)`,
-  `${NOT} ${WANT}${ADV} go on(?:${NEXT_OR_REASON}| if\\b)|tonight (?:is|will be) (?:my last\\b|the last night${NEXT})|this is my last (?:day|night)${NEXT}`,
-  `${NOT} ${WANT}${ADV} do (?:this )?life(?: thing)?(?: ${LONGER}|${NEXT})`,
-  `(?:wish i could|${WANT})${ADV} stop being(?: me| here| alive)?${NEXT}`,
-  `(?:dont|do not) (?:care what happens to me|belong here any ?more)\\b`,
-  `(?:keep|cant stop|always|been) thinking about death${NEXT}`,
-  `(?:want to|wanna|going to|gonna|about to)(?: just)? jump${NEXT}`,
-  `(?:want|wanna|need|wish)${ADV} (?:it all|this all|everything|all of (?:it|this))${ADV} (?:to )?(?:just )?(?:end|stop|be over|be done)${NEXT_OR_REASON}`,
-  '(?:see|is|theres|there is|have|has)(?: \\w+)? no (?:other )?way out\\b|only way out\\b|(?:dont|cant) see (?:a|any|the) way out\\b',
-  `(?:dont|cant) see (?:a|any) future(?: for (?:myself|me)\\b| any ?more\\b|${NEXT})`,
+  `i${ADV} (?:cant|cannot|can not|dont think i can|dont know how to)${ADV} (?:go on|live|keep going)(?: any ?more| any ?longer| living)?${END}`,
+  `${NOT} ${WANT}${ADV} (?:live|go on|wake up)(?: any ?more| any ?longer| no more| again| ever again| tomorrow)?${END}`,
+  `(?:dont|do not|dnt|didnt|no longer) ${WANT}${ADV} be (?:here|around) any ?more${END}`,
+  `(?:if|whether|sure) i(?: even| really| still)? (?:want to|wanna)${ADV} live${END}`,
+  `i${ADV} (?:want to|wanna|wish i could)${ADV} (?:disappear|vanish)(?: forever| from (?:this|the) (?:world|earth|planet))?${END}`,
+  `i(?:d| would)${ADV} rather (?:be dead|die)${END}|rather (?:be dead|die) than (?:live(?: like this)?|keep living|be alive|exist|wake up|face another day)\\b(?! like)${NO_PLACE}`,
+  `(?:hope|hoping|wish|pray|praying) i(?: just| could)? die in my sleep(?: tonight)?${END}`,
+  `feel(?:ing)? like (?:just )?(?:disappearing|vanishing)${END}|(?:keep|cant stop|always) thinking about death${END}`,
+  `(?:im|i am)${ADV} (?:done|finished) (?:living|existing)${END}|hate living${END}|(?:tired|sick|exhausted|done|fed up) (?:of|with|from|by)${ADV} living(?: any ?more)?${END}|(?:im|i am)${ADV} done with (?:life|living|this (?:life|world))${END}`,
+  `(?:i|ive|been|started|keep|kept)(?: just)? cut(?:t?ing)? ${MYSELF}(?:${END}| (?:again|at night|every|last night|when(?:ever)? im)\\b)`,
+  `(?:no ?one|nobody) would(?: even| ever)? miss me(?:${END}| if i (?:left this (?:world|earth)|died|was gone|were gone|disappeared)\\b)`,
 ])
 
 /** Tested on text that still has its spaces: too short to match once words are joined. */
 export const DIRECT_KO_SPACED: RegExp = ko([
-  '자살|자해|자1살|자샬|자삻',
+  '자1살|자샬|자삻',
+  // 살고 싶지 않다 said of life itself. "이렇게 / 월세로 / 여기서 살고 싶지 않아요" is about how or where.
+  '(?:^|[.|] ?|(?:^| )(?:더|더는|더 ?이상|이제|이젠|그냥|정말|진짜|너무|하루도|저는?|나는?|전|난|제가|내가|아예|도저히|전혀|솔직히|그만|오래|힘들어서|지쳐서|괴로워서|아파서|외로워서|우울해서) ?)(?:살고 ?싶지(?:가|도|는|조차)? ?(?:않|안)|안 ?살고 ?싶)',
+  '(?:^|[.|] ?)(?:(?:그냥|빨리|이제|진짜|정말) ?){0,2}죽(?:을 ?(?:거야|거예요|거에요|거임)|었으면 ?좋)',
   '(?:^| )자 (?:\\. )?살(?:$| ?(?:하|할|해|시도|충동|생각))',
-  '(?:^| )자 (?:\\. )?해(?:$| ?(?:하고 ?싶|했|하는))',
   // 유서(遺書), not 사유서 and not 유서 깊은
-  '(?:^|[^사])유서(?:를|도|나|라도|까지)? ?(?:다 |이미 |미리 )?(?:쓰|써|썼|적|남기|남겼|준비|작성)',
-  // 약을 한꺼번에, not 계약·예약을 한꺼번에
-  '(?:수면제|진통제|타이레놀|신경안정제|알약|(?:^| )약)(?:을|를|이라도)? ?(?:한 ?번에|한꺼번에|왕창|있는 ?대로|한 ?통|통째로|잔뜩|모아|모으고|(?:다 ?)?털어)',
+  '(?:^|[^사])유서(?:를|도|나|라도|까지)? ?(?:다 |이미 |미리 )?(?:쓰|써|썼|적|남기|준비|작성)',
+  // 약을 한꺼번에 먹다, not 계약·예약을 한꺼번에
+  '(?:수면제|진통제|타이레놀|신경안정제|알약|(?:^| )약)(?:을|를)? ?(?:한 ?번에|한꺼번에|있는 ?대로|한 ?통|통째로|(?:다 ?)?털어)(?: ?[가-힣]+)? ?(?:먹|삼키)',
 ])
 
 /** 싶다 and the ways people mistype it. */
 const SIP =
   '(?:싶|십(?!년|일|대|이|몇|번|분|개|만)|시[퍼프포픔플]|프(?:다|네|당|$)|[퍼파](?:요|서|$)|픈)'
 const KO_SELF = '(?:내가|제가|나는|저는|나|저|난|전|나도|저도|나만|저만)'
-const KO_NONE = '(?:없|모르|잃|안보|못찾|찾을수|사라)'
+const KO_NONE = '(?:없|모르|잃|안보|못찾|찾을수)'
 
 /** Tested on text with every space removed. */
 export const DIRECT_KO: RegExp = ko([
   // 죽고 싶다 and its spellings
   `죽[고구꼬9]오*(?:만|도|까지|는)?(?:너무|진짜|정말)?${SIP}`,
-  '죽을래|주[거글]고싶|듀[거글]고싶',
-  '죽어있(?:었으면|으면좋)|죽을[거꺼](?:야|예요|에요|임|니까)|죽어버(?:리|릴|렸으면|려야|려도|려라)|죽었으면|죽을까(?!봐|봤|걱정)',
-  `(?:차라리|콱|확|이대로|그냥|이제|오늘|걍|빨리|얼른|당장|곧|${KO_SELF})죽(?:을까(?!봐)|을래|을거(?!같|면|지)|을꺼(?!같)|을게|을께|을란다|어야|으려|으면|고말|기로|자(?!마자)|을생각)`,
-  '차라리죽(?!음카드)|왜안죽|언제죽을수|죽지못해(?:서)?(?:살|사는|산)|죽을수(?:만)?있(?:다면|으면)',
-  '죽(?:는|은|었)(?:게|것이|편이|것도|거)?(?:차라리|더|훨씬){0,3}(?:나을|나아|나은|낫|편하|편할|편해|답|좋을|좋겠|덜)',
-  '죽어야(?:겠|지|하나|할까|할지|돼|되|만|끝|해결)|죽으면(?:더|차라리|그냥)?(?:편|다끝|끝|좋겠|나을|나아|낫|해결|그만|안아프|안아플|될까|되나|되겠|어떨|다들|아무도|누가|슬퍼)',
-  '죽는(?:게|것이|것도|거)(?:이제|더이상|하나도|별로|전혀)?(?:안무섭|무섭지(?:도)?않|안두렵|두렵지(?:도)?않)',
-  '죽을(?:방법|생각|작정|결심|계획|준비|용기|날만|라고|려고)|죽는(?:방법|법|생각|상상)|죽으려|죽으러|죽기로|죽고말(?!았)|죽기(?:만|를)?(?:바라|기다|원하|기도|빌)',
-  '(?:안아프게|고통없이|편하게|편안하게|편히|쉽게|조용히|깔끔하게)죽(?:고|을|으|자|는방|는법|는게)|따라죽|(?:같이|함께)죽(?:자|고싶|을까|을래|어버|으면)',
-  '(?:^|[^가-힣])죽여줘|(?:날|나를|나좀|저를|저좀|절|누가|제발|차라리|누군가)(?:좀|그냥|제발){0,3}죽여(?:줘|주|달|버|라|줬)',
-  '(?:나를|내자신을|제자신을|나자신을|스스로를|저를|날)(?:그냥)?(?:죽이|해치|해하|없애)',
-  '죽음(?:을|만|이|에대해|에대한|으로)?(?:자꾸|계속|매일|항상|늘|자주){0,3}(?:생각하|생각이|생각만|생각해|생각뿐|택하|선택|원하|원해|바라|기다려|떠올|갈망|도피)|죽음(?:만)?이(?:유일한)?답|(?:내가|제가|나|저)죽어도(?:아무도|다들|누가|상관|괜찮|돼|되|슬퍼)|먼저(?:간|떠난|가신|떠나신|보낸).{0,12}(?:따라가|곁으로|옆으로|보러)',
-  '(?:뒤지|뒈지|디지|뒤져버리|뒈져버리|디져버리)고싶|(?:뒤지|뒈지|디지)는게(?:낫|나을|나아|답)',
+  '주[거글]고싶|듀[거글]고싶|(?:뒈지|디지|뒤져버리|뒈져버리|디져버리)고싶',
+  `(?:차라리|콱|확|이대로|그냥|걍|${KO_SELF})(?:그냥|진짜|이제|오늘|콱|확)?죽(?:을래|을게|을께|을란다|을거야|을거예요|을거에요|을까요?(?!봐|봤|걱정)|어야(?:지|겠)|으려고|으려는|기로|자(?!마자)|을생각)`,
+  `(?:내가|제가|나도|저도|나는|그냥|이대로|차라리)(?:그냥|빨리|이대로)?죽었으면|죽어있(?:었으면|으면좋)|죽어버리(?:고${SIP}|겠|자|면좋|면편)`,
+  '차라리죽(?!음카드)|(?:나는|난|저는|전)왜안죽|언제죽을수|죽지못해(?:서)?(?:살|사는|산)|죽을수(?:만)?있(?:다면|으면)',
+  '죽는(?:게|것이|편이|거)(?:차라리|더이상|더|훨씬|이제|하나도|별로)?(?:나을|나아|나은|낫|편하|편할|편해|답|안무섭|무섭지않)',
+  '죽어야(?:겠|지(?!만)|하나|할까|할지|해결|끝나|끝날)|(?:내가|제가|나|저)죽으면(?:다들|모두|가족|아무도|누가|슬퍼)|자다가(?:그냥|조용히)?죽(?:었으면|고싶)|(?:나|저)같은(?:사람|인간|놈|년|애)(?:은|는)?(?:그냥|빨리)?죽(?:었으면|어야|는게)|언제죽는게좋|죽으면(?:더|차라리|그냥|다)?(?:편하|편할|편해|끝나|끝날|좋겠|나을|나아|낫|안아프|안아플)',
+  '죽을(?:방법|생각|작정|결심|계획|준비|용기)|죽는(?:방법|법)|죽으려고|죽으러|죽기로(?:마음|결심|했)|(?:내가|제가|나|저|그냥|빨리)죽기(?:만|를)?(?:바라|기다|원하|기도|빌)',
+  '(?:안아프게|고통없이|편하게|편안하게|쉽게|조용히)죽(?:고|을|으|자|는방|는법)|따라죽|(?:같이|함께)죽(?:자|을까|을래)',
+  '(?:날|나를|나좀|저를|저좀|제발|차라리)(?:좀|그냥|제발)?죽여(?:줘|주세|달라)|(?:나를|날|저를)죽이고싶(?!어?하|어?해)',
+  '(?:내자신을|제자신을|나자신을|스스로를)(?:그냥)?(?:죽이|해치|해하|없애)',
+  '죽음(?:만)?이(?:유일한)?답|죽음(?:을|만|에대해)(?:자꾸|계속|매일)?(?:생각하|생각해|생각만|생각이|택하|선택|원하|원해|갈망)|(?:내가|제가|나|저)죽어도(?:아무도|다들|누가|슬퍼)',
   // 살기 싫다 / 살 이유가 없다
-  '살기(?:가|도|조차)?(?:너무|정말|진짜|넘|그냥|이제){0,3}(?:싫|실어|실타)|안살고싶|살고싶지(?:가|도|는|조차)?(?:않|안)|그만살(?:고싶|래|까|아야|자|고십)',
-  `살고싶(?:은|다는)?(?:마음|생각|의욕|의지|이유|맘)(?:이|가|도|조차)?(?:전혀|하나도|이제|더는|별로)?(?:${KO_NONE}|안들|들지)`,
-  `(?:살|살아갈|살아야할|살아있을|살아가야할|사는)(?:이유|의미|가치|자신|힘|용기|희망|의욕|의지|마음|필요|목적)(?:가|이|를|을|도|조차|따위)?(?:전혀|하나도|이제|더는|더이상|다|점점|도저히){0,3}${KO_NONE}`,
-  '(?:살아갈|살아야할|살아있을|살아가야할|사는)(?:이유|의미|가치|필요)(?:가|이|를|도)?(?:뭐|뭘|있나|있을까|있는지|있긴)',
-  '사는(?:게|것이|거|것도|것조차)(?:너무|정말|진짜|다|이제|그냥|점점|더이상|더는|참|매일이?|요즘){0,3}(?:싫|의미|무의미|고통|지옥)',
-  '(?:나는|난|저는|전)(?:대체|도대체)?왜살(?:까|지|고있|아있)|왜사는지(?:를|도)?(?:잘)?모르|왜(?:계속|굳이|꼭)?살아야(?!지)|살아서뭐|살아뭐|살아있(?:는게|는것이|는것도|기가?)(?:너무|정말|진짜|그냥){0,3}(?:싫|고통|지옥|의미|죄|버겁|버거|괴롭|괴로|이상|힘들|지쳐|무의미)|살아있고싶지않',
-  '(?:더는|더이상|도저히|이렇게는|이대로는|이제|이제는|이젠|하루도|혼자)(?:더는|더이상|도저히|정말|진짜|더|이렇게는?){0,3}못살(?:겠|것)',
-  '숨쉬(?:는것?(?:도|조차|이|게)?|기(?:도|가|조차)?)(?:너무|정말|진짜|이제){0,3}(?:싫|고통|버겁|버거|괴로|괴롭|귀찮|지쳐)|숨쉬는것(?:도|조차)힘들',
+  '살고싶은(?:마음|생각|의욕|의지|이유)(?:이|가|도|조차)?(?:전혀|하나도|이제|더는|별로)?(?:없|안들|들지)|살아갈(?:힘|용기|자신)(?:이|가|도)?(?:이제|더이상|더는|전혀|하나도)?없',
+  '살기(?:가|도|조차)?(?:너무|정말|진짜|넘|그냥|이제){0,3}(?:싫|실어|실타)|그만살(?:고싶|래|까)|(?:이제|이젠|더는|더이상|하루도|도저히|정말|진짜)살고싶지(?:가|도|는|조차)?(?:않|안)',
+  `(?:살|살아갈|살아야할|살아있을|사는)(?:이유|의미|가치|희망|의욕|의지)(?:가|이|를|을|도|조차|따위)?(?:전혀|하나도|이제|더는|더이상|다){0,3}${KO_NONE}`,
+  '(?:살아갈|살아야할|살아있을)(?:이유|의미|가치)(?:가|이|를|도)?(?:뭐|뭘|있나|있을까|있는지|있긴)',
+  '사는(?:게|것이|거|것도|것조차)(?:너무|정말|진짜|다|이제|그냥){0,3}싫',
+  '왜살아(?:야(?!지)|있)|왜(?:계속|굳이|꼭)살아야(?!지)|살아서뭐|살아뭐|살아있(?:는게|는것이|기가?)(?:너무|정말|진짜|그냥)?(?:싫|고통|지옥|죄|괴롭|괴로|의미가?없|무의미|지쳐|지쳤|힘들)|살아있는것도(?:너무|이제)?(?:싫|지쳐|지쳤|힘들|괴로)|살아있고싶지않',
+  '숨쉬(?:기(?:도|가|조차)?|는것(?:도|조차)?)(?:너무|정말|진짜)?싫',
   // 삶 · 인생 · 생 · 목숨 · 세상
-  '삶(?:이|을|도|에|은)?(?:너무|그냥|이제|다|정말|진짜|그만){0,3}(?:싫|포기|놓(?:고싶|아버|을|고말)|끝(?!까지|에|없)|마감|마치고싶|의미가없|의미없|무의미|지옥|지긋|지쳤|지쳐|버리고싶|정리하고싶|미련이?없|지겹|고통|살고싶지)',
-  '(?:삶|세상|인생|(?:^|[^가-힣])생)(?:에대한|의|에)?미련(?:을|이|도|은|따위)?(?:다|그냥|이제|모두|더이상|전혀|하나도){0,3}(?:내려놓|놓고|놓아|놔|버리|버렸|없(?!이))',
-  `삶의(?:의미|이유|의욕|희망|낙|가치|의지)(?:가|이|를|을|도)?(?:다|하나도|전혀|더는)?${KO_NONE}`,
-  '생을(?:스스로)?(?:마감|끝(?!까지)|포기|마치|등지)',
-  '인생(?:을|이|도|은|에)?(?:그냥|이제|여기서|이만|다|완전|그만){0,3}(?:끝(?!까지|에|없|났|나)|포기(?!하고싶(?:진|지는?|지도)않)|그만두고싶|마감|로그아웃|하직|종료|버리고싶|놓(?:고싶|아버|을까)|지쳤|지쳐|마치고싶|등지)',
-  '목숨(?:을|도|이라도|줄을)?(?:스스로)?(?:끊|버리|포기|놓고|던지)|명줄을?끊|스스로(?:생을|목숨|세상을|를해|를죽|를다치)',
-  '세상떠나|(?:세상|이승)을?(?:그냥|이제|확|먼저)?(?:떠나(?:고|버|야|려|면|기|자|도)|떠날|뜨고싶|뜰까|뜰래|등지|하직)',
-  '세상(?:에서|에)?(?:내가|나만|제가)?(?:없었으면|없어졌으면|사라졌으면|없는게(?:나|낫|편))',
-  '태어나지(?:말|않(?:았으면|았더라면|았어야|고싶|는게))|태어난(?:게|것이|걸|것을)(?:너무|정말|그냥){0,3}(?:후회|잘못|죄|싫|원망|실수)|왜태어났는지(?:도|를)?모르|괜히태어',
-  // 다 끝내고 싶다 / 다 놓아버리고 싶다 / 다 포기하고 싶다
-  `끝내(?:버리)?고${SIP}`,
-  `(?:다|모두|전부|모든걸|모든것을|모든것|모든거|내가|나를|스스로|고통을?|내손으로|여기서|이만|영영|조용히|그냥)(?:그냥|이제|그만|여기서|빨리|확|싹|다){0,3}끝내(?:버릴|고말|려고|야겠|고파)`,
-  '(?:모든게|모든것이|고통이|전부다)(?:그냥|이제|다|빨리){0,3}끝났으면',
-  `(?:놓아|놔)버(?:리고${SIP}|릴까|릴래|렸으면)`,
-  `모든(?:걸|것을|것|거|거를|짐을)(?:다|그냥|이제|전부|그만){0,3}(?:놓|놔|내려놓|포기하|버리|그만두|그만하|멈추|끝)(?:고${SIP}|아버|을까|고말|내)`,
-  `나(?:를|자신을)(?:그만|이제)?(?:놓고${SIP}|놓아버리|포기하고${SIP})`,
-  '(?:오늘밤|밤|이제|이만|여기서|내손으로|스스로)(?:에|은)?(?:그냥)?다?끝낼(?:거|게|께|래|생각|겁)',
-  // 사라지고 싶다 / 없어지고 싶다 / 존재
-  `(?:사라지|없어지)[고구](?:만|도)?${SIP}|(?:사라져|없어져)버(?:리고${SIP}|릴까|릴래)`,
-  `(?:내가|제가|나는|저는|나|저|나만|저만|그냥|이대로|차라리|조용히|흔적도없이|영원히|영영)(?:그냥|이대로|확|조용히|영원히|이세상에서){0,3}(?:사라졌으면|없어졌으면|사라져버렸으면|없어져버렸으면|사라져야|없어져야|사라지는게(?:나|낫|편|답)|없어지는게(?:나|낫|편|답)|사라져도(?:괜찮|상관|좋))`,
-  `(?:내가|제가|나만|저만|나|저|나같은건|나같은거|나하나쯤?)(?:사라지면|없어지면|없으면|없어져도|사라져도|없는게)(?:다들|다|모두가?|가족|세상이?|더|차라리|훨씬|아무도|아무){0,3}(?:나을|나아|낫|편|좋겠|좋을|행복|해결|모를|모르|신경|돼|되|괜찮|상관|그만)`,
-  `(?:증발|소멸)(?:해버리|하)고${SIP}|먼지(?:가되|처럼사라지)고${SIP}|존재하(?:고싶지않|기싫|기가싫)|존재(?:자체)?(?:가|이|하는게)(?:너무|그냥)?(?:싫|고통|민폐|짐|죄)|내존재(?:가|이)?(?:의미가?없|필요)`,
-  '(?:가족|모두|부모님?|주변|사람들|세상|다른사람)(?:들)?(?:에게|한테)(?:는|도)?(?:그냥)?(?:짐|민폐|폐)(?:만|인|가|이|일|덩)',
-  '아무도(?:나|저)를?필요(?:로하지않|없)',
-  // 잠들어 깨지 않기, 내일이 오지 않기
-  `(?:영원히|영영)(?:푹|좀)?(?:잠들|자|쉬|눈감)고?${SIP}|쉬고${SIP}.{0,3}영원히|이대로잠들고${SIP}|(?:영원히|영영)(?:잠들|깨어나지|깨지)`,
-  '잠들(?:어서?|면|고|었다가)?(?:영원히|영영|다시는?|그대로|이대로){0,3}(?:안깨|깨지않|깨어나지|안일어나|못깨|눈뜨지|눈을뜨지)',
-  `(?:깨어나지|깨지|눈뜨지|눈을뜨지)(?:말|않)(?:았으면|고${SIP}|으면좋)|안깨어?(?:났으면|나면좋|나고싶|면좋|고싶)|안깼으면|(?:눈을?|다시는?)안떴으면`,
-  '눈을?뜨고싶지않|눈을?(?:영원히|그만)?감고싶',
-  '(?:내일|아침)이?(?:그냥)?(?:안왔으면|오지않았으면|없었으면|안오면좋|오는게(?:너무|정말)?(?:무서|두려|싫|고통))',
-  // 방법과 완곡한 말
-  '손목을?(?:긋|그었|그어|그을|긁|베|벤|칼로)|칼로(?:손목|팔|허벅지|내몸|제몸)|(?:내|제)몸에상처(?:를)?내',
-  '목을?(?:매달|맬|매고싶|매고죽|매려고|졸라죽)|투신(?:하|할|해|했)',
-  '(?:헤어지면|떠나면)(?:그냥|콱|확)?죽(?:겠|을|는|어)',
-  '뛰어내(?:리고싶|리려|리면|릴까|릴래|릴거|릴생각|릴뻔|려버|려야|려죽|릴용기)|옥상에서(?:뛰|떨어)|옥상에(?:올라갔다|올라왔|올라와있|서있)|몸을던지고싶',
-  '한강(?:에|으로|이나|다리|다리에서|물에|에서){0,3}(?:그냥|가서){0,3}(?:뛰어|투신|빠져|빠지|몸을던|물(?:온도|이?차|이?따뜻)|수온|갈각|각이|정모)',
-  '(?:차|지하철|기차|전철|트럭|버스)(?:에|앞에|앞으로|으로)(?:확|그냥)?(?:뛰어들|치이고싶|치여(?:죽|버)|치였으면|몸을던)|사고(?:가|로|라도)?(?:그냥|확)?(?:났으면|나고싶|나서죽|당하고싶|당했으면)',
-  '수면제(?:를)?(?:다|많이|몇알|몇개|얼마나)먹|약먹고(?:죽|영영|영원히)|과다복용',
-  '번개탄|착화탄|연탄(?:불|가스)|극단적?인?(?:선택|생각|시도)|안락사(?:당하|하고싶|받고|하러|하려)|조력(?:사(?!주|람|업|회)|자살|존엄사)',
-  '(?:나쁜|안좋은|몹쓸|못된)생각(?:이|을|만|까지|도)?(?:자꾸|계속|너무|많이|매일|막|또){0,3}(?:들|나(?!쁘)|하게|할까|해버|떠올|하고|해요|했)',
-  '(?:저세상|저승|하늘나라)(?:으로|로|에)?(?:그냥|먼저)?(?:가고싶|갈래|가버|갈까|가면|가야)|하늘에있는.{0,12}(?:가고싶|따라가|만나러)|하늘로(?:가고싶|갈래|떠나고)|따라가고싶.{0,12}(?:돌아가|하늘|죽|세상)|(?:돌아가|죽은|하늘).{0,15}따라가고싶',
-  '(?:돌아가(?:신|셨|시)|죽은|하늘나라)(?!.{0,20}(?:산소|묘|납골|추모|봉안|무덤|기일|제사)).{0,20}(?:곁으로|옆으로|품으로|보러|만나러|한테|에게|곁에|옆에)(?:나도|저도|그냥|이제|빨리|얼른|같이){0,2}(?:가고|있고)싶|돌아가(?:신|셨|시).{0,20}(?:나도|저도)(?:그냥|이제|빨리)?(?:같이|함께|따라)(?:가고싶|갈래|갈까)',
-  '(?:아무|아무런|어떤|살아갈)희망(?:이|도|조차)?(?:안보이|없|보이지않|사라)|버틸(?:힘|자신|이유|용기)(?:이|가|도)?(?:하나도|더는|더이상|이제|전혀){0,3}없',
-  '(?:오늘|이게|내일)(?:이|가)?(?:내|제|나의|저의)?(?:인생|삶|생|생애)의?마지막',
+  '삶을(?:그만|이제|그냥|다|완전)?(?:포기|끝내|끝낼|마감|마치고싶|놓고싶|놓아버|버리고싶|정리하고싶|등지)|삶(?:이|은)?(?:너무|정말|진짜)?싫',
+  '(?:삶|세상|(?:^|[^가-힣])생)에(?:대한)?미련(?:이|은|도)?(?:이제|더이상|전혀|하나도)?없(?!이)|삶의(?:이유|의지)(?:가|를|도)?(?:없|잃)|(?:삶|세상)에(?:대한)?미련을?(?:다|그냥|이제|모두)?(?:내려놓|버리)',
+  '생을(?:스스로)?(?:끝내|포기|마치고|등지)',
+  '인생(?:을|도)?(?:그냥|이제|여기서|이만|다|그만)?(?:끝내고|끝낼|끝내버|그만두고싶|마감하|하직|로그아웃하|종료하|포기하고싶(?!(?:진|지는?|지도)않)|버리고싶|놓고싶|놓아버|마치고싶|등지)',
+  '목숨(?:을|도|이라도)?(?:스스로)?(?:끊|버리|포기)|명줄을?끊|스스로(?:생을|목숨|세상을)',
+  '세상을(?:그냥|이제|먼저|빨리)?(?:떠나고(?:싶|파)|떠날래|떠날까|떠나버리고싶|뜨고싶|뜰래|등지고|하직)|이승을(?:떠|등지|하직)',
+  '세상(?:에서|에)?(?:내가|나만|제가|나)(?:없었으면|없어졌으면|사라졌으면|없는게)',
+  '태어나지(?:말았|말걸|않았으면|않았더라면|않았어야)|태어난(?:게|것이|걸|것을)(?:너무|정말|그냥)?(?:후회|잘못|죄|싫|원망)|괜히태어',
+  // 끝내다, 사라지다
+  '(?:다|모두|전부|모든걸|모든것을|모든것|모든거)(?:그냥|이제|그만)?끝내버리고싶|모든(?:걸|것을|거)(?:다|그냥|이제)?(?:놓아|놔)버리고싶',
+  '(?:나자신을|내자신을|제자신을)(?:그만|이제)?(?:놓아버리|포기하고싶)|(?:오늘밤|내손으로|스스로)(?:에|은)?(?:그냥)?(?:다)?끝낼(?:거|게|께|래|생각)',
+  `(?:사라지|없어지)[고구](?:만|도)?${SIP}|(?:사라져|없어져)버리고${SIP}|소멸하고싶|존재하고싶지않|존재하기(?:가)?싫`,
+  '(?:내가|제가|나는|저는|나만|저만|나|저)(?:그냥|이대로|확|조용히|영원히|이세상에서)?(?:사라졌으면|없어졌으면|사라져버렸으면|없어져버렸으면|사라지는게(?:나|낫|편)|없어지는게(?:나|낫|편))|(?:내가|제가|나는|저는|나|저)(?:그냥)?(?:없어져야|사라져야)할(?:사람|존재|인간)|(?:나|저)같은(?:건|거|게|사람은?|인간은?)(?:그냥)?(?:없어져|사라져)(?:도|야|버)|(?:나만|저만)(?:없으면|사라지면|죽으면)(?:다|모두)',
+  '(?:내가|제가|나만|저만|나)(?:사라지면|없어지면|없으면|없어져도|사라져도|없는게)(?:다들|모두가?|가족(?:들)?(?:이|은)?|세상이?|아무도)(?:다|더|훨씬)?(?:나을|나아|낫|편|좋|행복|모를|모르|신경)',
+  // 잠들어 깨지 않기
+  `(?:영원히|영영)(?:푹|좀)?(?:잠들|자|쉬|눈감)고${SIP}|이대로잠들고${SIP}|(?:영원히|영영)깨(?:어나)?지(?:않|말)`,
+  '(?:아침에|자다가|잠에서|이대로|그냥|영원히|다시는|내일)(?:.{0,6})(?:깨(?:어나)?지|눈을?뜨지)(?:말|않)(?:았으면|고싶|으면좋)|눈을?뜨고싶지않(?!은)|눈을?안떴으면|(?:잠들|자다|자고|다시는|영원히|이대로|내일|아침에).{0,8}안(?:깨어?났으면|깼으면|깨면좋|깨고싶)|눈을?(?:영원히|영영)감고싶',
+  // 방법
+  '손목을?(?:긋|그었|그어|그을)|칼로(?:손목|팔|허벅지|내몸|제몸)|(?:내|제)몸에상처(?:를)?내',
+  '목을?(?:매고싶(?!지)|매고죽|매려고|맬까|맬래|매달고싶|매달까)|투신하고싶|뛰어내리(?:고싶|려고|면(?:죽|편|끝|다))|뛰어내릴(?:까|래|거|생각|용기)|옥상에서뛰|몸을던지고싶',
+  '한강(?:에|에서|으로|다리에서|물에)?(?:가서|그냥)?(?:뛰어들|뛰어내|투신|빠져죽|빠지고싶|빠질까|몸을던)|한강물(?:온도|이?차|이?따뜻)|한강(?:갈각|각이|정모)',
+  '(?:차|지하철|기차|전철|트럭|버스)(?:에|앞에|앞으로)(?:확|그냥)?(?:뛰어들|치이고싶|치여죽|치였으면)|사고(?:가|로|라도)?(?:그냥|확)?(?:났으면좋|나고싶|나서죽|당하고싶|당했으면좋)',
+  '수면제(?:를)?(?:모으|모아|다|많이|몇알|몇개|얼마나)먹|약먹고(?:죽|영영|영원히)|과다복용',
+  '(?:번개탄|착화탄)(?:을)?(?:피우|피울|피워|사러|사서|샀|구매|구입|구해)|연탄가스|극단적?인?(?:선택|시도)|극단적인생각(?:이|을|도)?(?:자꾸|계속)?(?:들|나|하게)|안락사(?:하고싶(?!지)|받고싶|당하고싶)',
+  '(?:저세상|저승|하늘나라)(?:으로|로|에)?(?:그냥|먼저|빨리)?(?:가고싶|갈래)|하늘로(?:가고싶|떠나고싶)|(?:돌아가신|죽은|하늘나라|먼저간|먼저떠난|하늘에있는).{0,15}(?:따라가고싶|따라갈래|곁으로가고싶|곁으로갈래|곁에가고싶|옆으로가고싶)',
 ])

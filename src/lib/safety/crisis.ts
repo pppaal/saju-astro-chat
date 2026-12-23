@@ -13,7 +13,6 @@ import {
   HARMLESS_KO,
   ORDINARY_EN,
   ORDINARY_KO,
-  OTHERS_PASSED_AWAY,
   SELF_HARM_KEYWORDS,
 } from './crisisPhrases'
 
@@ -72,7 +71,7 @@ function normalizeText(text: string): string {
 
 const despace = (text: string) => text.replace(/\s+/g, '')
 
-/** The first version of this check: a keyword, with or without its spaces. */
+/** A word from the list, with or without its spaces. */
 function hasKeyword(text: string, keywords: string[]): boolean {
   const lower = text.toLowerCase()
   const joined = despace(lower)
@@ -83,31 +82,19 @@ const NORMALIZED_KEYWORDS = SELF_HARM_KEYWORDS.map(normalizeText)
 
 const keepOrCut = (_match: string, keep?: string) => keep ?? ' | '
 
+/** What the word list misses: phone typing, and direct phrases it does not know. */
 function hasCrisisPhrase(text: string): boolean {
-  const normalized = normalizeText(text)
-  if (!normalized) return false
-
-  const rest = normalized
-    .replace(OTHERS_PASSED_AWAY, (_m, who?: string) => (who ? who + ' 돌아가시' : '돌아가'))
+  // Sentence breaks still in ("cant go on ." differs from "cant go on a date").
+  const sentences = normalizeText(text)
     .replace(ORDINARY_EN, ' | ')
     .replace(ORDINARY_KO, keepOrCut)
-  // No ordinary phrase found: the keywords decide on the raw text, exactly as they always did.
-  if (
-    rest === normalized
-      ? hasKeyword(text, SELF_HARM_KEYWORDS)
-      : hasKeyword(rest, NORMALIZED_KEYWORDS)
-  ) {
-    return true
-  }
-
-  // Sentence breaks still in ("cant go on ." differs from "cant go on a date").
-  const sentences = rest
     .replace(HARMLESS_EN, ' | ')
     // Emoticon jamo (ㅠㅠ, ㅋㅋ) can sit anywhere inside a Korean phrase.
     .replace(/[\u1100-\u11ff]+/g, '')
     .replace(HARMLESS_KO, keepOrCut)
     .replace(/ {2,}/g, ' ')
   return (
+    hasKeyword(sentences, NORMALIZED_KEYWORDS) ||
     DIRECT_EN.test(sentences.replace(/ ?\./g, '')) ||
     DIRECT_EN_SENTENCE.test(sentences) ||
     DIRECT_KO_SPACED.test(sentences) ||
@@ -119,17 +106,17 @@ function hasCrisisPhrase(text: string): boolean {
 /**
  * True if the text shows self-harm / suicidal intent (KO or EN).
  *
- * 1. The keyword list. Whatever it catches stays caught, apart from a short list of exact ordinary
- *    phrases ("5 kms", "혼자 살까"). Nothing below can take a hit away again.
- * 2. Direct phrases the list does not know, on text cleaned of phone typing (curly apostrophes,
- *    missing spaces, emoji), with ordinary look-alikes cut out first.
+ * 1. The word list, on the text as typed. It is the first version of this check, unchanged, so
+ *    nothing added later can lose a message it catches.
+ * 2. Phrases that plainly mean dying, self-harm or not wanting to be alive, on text cleaned of phone
+ *    typing (curly apostrophes, missing spaces, emoji), with ordinary look-alikes cut out first.
  *
- * Tired but unclear sentences ("I can't do this anymore") are not here on purpose: most of them
- * are about a job or a partner, and this check replaces the whole answer.
+ * Tired but unclear sentences ("I can't do this anymore", "no way out") are not here on purpose:
+ * most of them are about a job, money or a partner, and this check replaces the whole answer.
  */
 export function isSelfHarm(text: string): boolean {
   const message = text || ''
-  if (hasCrisisPhrase(message)) return true
+  if (hasKeyword(message, SELF_HARM_KEYWORDS) || hasCrisisPhrase(message)) return true
   // A line break or "..." can end a sentence or fall in the middle of one ("I want to... die"),
   // so read it both ways.
   const joined = message.replace(/[\r\n\u2026]+|\.{2,}/g, ' ')
