@@ -297,7 +297,7 @@ export default function ShortVideoKitPanel() {
             <div className="mt-2 grid gap-2 text-xs md:grid-cols-2">
               {(
                 [
-                  ['틱톡 프로필 링크', data.bioLinks.tiktok],
+                  ['틱톡 프로필 링크 (팔로워 1,000명이나 확인된 사업자부터)', data.bioLinks.tiktok],
                   ['유튜브 채널 링크', data.bioLinks.youtube],
                 ] as const
               ).map(([label, link]) => (
