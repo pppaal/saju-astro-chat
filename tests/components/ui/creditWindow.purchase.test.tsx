@@ -24,6 +24,8 @@ import { CreditModalProvider, useCreditModal } from '@/contexts/CreditModalConte
 import { apiFetch } from '@/lib/api/ApiClient'
 
 const starter = CREDIT_PACKS.starter
+/** The button that buys the first-purchase pack, with the price of the price list. */
+const BUY = `$${starter.pricing.usd.toFixed(2)} Start now`
 const HERE = '/destiny-counselor?name=Dana&question=What%20now'
 
 /** What the server says to a question when the account is empty. */
@@ -81,7 +83,7 @@ async function open(button: 'ask' | 'last one') {
   await screen.findByRole('dialog')
 }
 
-const starterButton = () => screen.findByRole('button', { name: /Start now/ })
+const starterButton = () => screen.findByRole('button', { name: BUY })
 
 beforeEach(() => {
   push.mockReset()
@@ -152,8 +154,7 @@ describe('the purchase of the first-purchase pack', () => {
 
   it('shows the price of the price list', async () => {
     await open('ask')
-    const button = await starterButton()
-    expect(button.textContent).toBe(`$${starter.pricing.usd.toFixed(2)} Start now`)
+    await starterButton()
     expect(document.body.textContent).toContain(`${starter.credits} credits`)
   })
 
@@ -162,7 +163,7 @@ describe('the purchase of the first-purchase pack', () => {
     await open('ask')
     await waitFor(() => expect(sentTo('/api/me/starter-eligibility')).toHaveLength(1))
     await screen.findByRole('button', { name: /Buy credits/ })
-    expect(screen.queryByRole('button', { name: /Start now/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: BUY })).toBeNull()
     expect(events()).toEqual([{ type: 'credits_depleted_shown', path: '/destiny-counselor' }])
   })
 
@@ -232,7 +233,7 @@ describe('the way to the price page', () => {
   it('opening the window touches no storage', async () => {
     await open('last one')
     await starterButton()
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Later' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     storage.length = 0
     fireEvent.click(screen.getByText('last one'))

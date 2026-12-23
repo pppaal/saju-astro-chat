@@ -11,6 +11,7 @@ import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { CREDIT_PACKS } from '@/lib/config/pricing'
+import misc from '@/i18n/locales/en/misc.json'
 import { CREDIT_REFUSALS, type CreditRefusal } from '../../fixtures/creditRefusals'
 
 vi.mock('next/navigation', () => ({
@@ -20,6 +21,8 @@ vi.mock('next/navigation', () => ({
 }))
 
 const starter = CREDIT_PACKS.starter
+/** The button that buys the first-purchase pack. */
+const BUY = `$${starter.pricing.usd.toFixed(2)} Start now`
 
 let refusal: { status: number; body: string | null }
 let eligibility: () => Promise<Response> | Response
@@ -49,6 +52,14 @@ const askedForStarter = () =>
 
 /** What the visitor can read in the window, blanks folded. */
 const words = () => (screen.getByRole('dialog').textContent ?? '').replace(/\s+/g, ' ')
+
+/** The title, with which a screen reader announces the window. */
+const title = () =>
+  document.getElementById(screen.getByRole('dialog').getAttribute('aria-labelledby') ?? '')
+    ?.textContent
+
+const packName = (id: string) =>
+  id === 'starter' ? 'Starter pack' : (misc.pricing.creditPackNames as Record<string, string>)[id]
 
 type Doors = {
   request: (url: string, silent?: boolean) => Promise<Response>
@@ -147,9 +158,7 @@ describe('every refusal of a route', () => {
         expect(text).toContain('No credits were used')
       }
       const empty = r.knowsBalance && r.balance === 0
-      expect(screen.getByRole('heading').textContent).toBe(
-        empty ? "You're out of credits" : 'Not enough credits'
-      )
+      expect(title()).toBe(empty ? "You're out of credits" : 'Not enough credits')
       expect(text).not.toMatch(/used all your credits/i)
       expect(text).not.toMatch(/[{}]|undefined|NaN/)
     }
@@ -168,14 +177,13 @@ describe('every refusal of a route', () => {
           .filter((p) => !p.firstPurchaseOnly || eligible)
           .filter((p) => p.credits >= missing)
           .sort((a, b) => a.credits - b.credits)[0]
+        expect(text).toContain(packName(open.id))
         expect(text).toContain(`${open.credits} credits`)
         expect(text).toContain(`$${open.pricing.usd.toFixed(2)}`)
         for (const other of Object.values(CREDIT_PACKS)) {
           if (other.id !== open.id) expect(text).not.toContain(`$${other.pricing.usd.toFixed(2)}`)
         }
-        expect(screen.queryByRole('button', { name: /Start now/ }) !== null).toBe(
-          open.id === 'starter'
-        )
+        expect(screen.queryByRole('button', { name: BUY }) !== null).toBe(open.id === 'starter')
         cleanup()
       }
     }
@@ -224,7 +232,7 @@ describe('a refusal that is told twice', () => {
   it('forgets them once the window was closed', async () => {
     const doors = await site()
     await refuse(doors, CREDIT_REFUSALS.yearReportChecked)
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Later' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     act(() => doors.depleted())
     await screen.findByRole('dialog')
@@ -261,12 +269,12 @@ describe('a number that nobody knows', () => {
     await screen.findByRole('dialog')
     await offerSettled()
     const text = words()
-    expect(screen.getByRole('heading').textContent).toBe('Not enough credits')
+    expect(title()).toBe('Not enough credits')
     expect(text).toContain('This needs more credits than you have')
     expect(text).toContain('No credits were used')
     expect(text).not.toMatch(/\d/)
     expect(screen.getByRole('button', { name: /Buy credits/ })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /Start now/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: BUY })).toBeNull()
   })
 
   it('a balance alone is shown as a balance, without a claim about the price', async () => {
@@ -276,7 +284,7 @@ describe('a number that nobody knows', () => {
       await doors.request('/api/anything')
     })
     const text = words()
-    expect(screen.getByRole('heading').textContent).toBe('Not enough credits')
+    expect(title()).toBe('Not enough credits')
     expect(text).toMatch(/Credits left ?3 ?credits/)
     expect(text).not.toContain('This takes')
   })
@@ -291,7 +299,7 @@ describe('an empty account', () => {
     })
     expect(shown).toBe(true)
     await screen.findByRole('dialog')
-    expect(screen.getByRole('heading').textContent).toBe("You're out of credits")
+    expect(title()).toBe("You're out of credits")
     expect(words()).toMatch(/Credits left ?0 ?credits/)
   })
 })
@@ -300,9 +308,9 @@ describe('the note about the last free question', () => {
   it('opens the calm window: one left, nothing refused, the first pack on offer', async () => {
     const doors = await site()
     act(() => doors.low(1))
-    await screen.findByRole('button', { name: /Start now/ })
+    await screen.findByRole('button', { name: BUY })
     const text = words()
-    expect(screen.getByRole('heading').textContent).toBe('You have 1 credit left')
+    expect(title()).toBe('You have 1 credit left')
     expect(text).toContain('You can keep going with what you have')
     expect(text).not.toContain('This takes')
     expect(text).not.toContain('Not enough')
@@ -319,7 +327,7 @@ describe('the answer about the first-purchase pack', () => {
     expect(words()).not.toContain('$')
     await act(async () => give(mayBuyStarter(true)()))
     await offerSettled()
-    expect(screen.getByRole('button', { name: /Start now/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: BUY })).toBeTruthy()
   })
 
   it.each([
@@ -360,7 +368,7 @@ describe('Korean, for the day the switch is turned', () => {
     await refuse(await site('ko'), CREDIT_REFUSALS.yearReportChecked)
     await offerSettled()
     const text = words()
-    expect(screen.getByRole('heading').textContent).toBe('크레딧이 모자라요')
+    expect(title()).toBe('크레딧이 모자라요')
     expect(text).toContain('크레딧 25개가 필요해요')
     expect(text).toContain('5개')
     expect(text).toContain(`₩${CREDIT_PACKS.standard.pricing.krw.toLocaleString('ko-KR')}`)
