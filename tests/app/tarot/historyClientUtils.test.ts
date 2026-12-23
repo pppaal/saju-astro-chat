@@ -3,7 +3,6 @@ import {
   getSavedReadings,
   deleteReading,
   storeReadingRestorePayload,
-  formatRelativeTime,
   mapServerReadingToSavedReading,
   migrateLocalReadingsToServer,
   type SavedTarotReading,
@@ -94,54 +93,6 @@ describe('historyClientUtils', () => {
       const k1 = storeReadingRestorePayload(makeReading())
       const k2 = storeReadingRestorePayload(makeReading())
       expect(k1).not.toBe(k2)
-    })
-  })
-
-  describe('formatRelativeTime', () => {
-    const now = 1_700_000_000_000
-
-    beforeEach(() => {
-      vi.useFakeTimers()
-      vi.setSystemTime(now)
-    })
-
-    afterEach(() => {
-      vi.useRealTimers()
-    })
-
-    it('renders "just now" under a minute (ko/en)', () => {
-      expect(formatRelativeTime(now - 30_000, true)).toBe('방금 전')
-      expect(formatRelativeTime(now - 30_000, false)).toBe('Just now')
-    })
-
-    it('renders minutes', () => {
-      expect(formatRelativeTime(now - 5 * 60_000, true)).toBe('5분 전')
-      expect(formatRelativeTime(now - 5 * 60_000, false)).toBe('5 min ago')
-    })
-
-    it('renders hours', () => {
-      expect(formatRelativeTime(now - 3 * 3_600_000, true)).toBe('3시간 전')
-      expect(formatRelativeTime(now - 3 * 3_600_000, false)).toBe('3h ago')
-    })
-
-    it('renders days within a week', () => {
-      expect(formatRelativeTime(now - 3 * 86_400_000, true)).toBe('3일 전')
-      expect(formatRelativeTime(now - 3 * 86_400_000, false)).toBe('3d ago')
-    })
-
-    it('falls back to absolute date past a week (ko format)', () => {
-      const ts = new Date('2023-01-15T10:00:00Z').getTime()
-      vi.setSystemTime(new Date('2023-03-01T10:00:00Z'))
-      const out = formatRelativeTime(ts, true)
-      expect(out).toMatch(/2023년 1월 15일/)
-    })
-
-    it('falls back to absolute date past a week (en format)', () => {
-      const ts = new Date('2023-01-15T10:00:00Z').getTime()
-      vi.setSystemTime(new Date('2023-03-01T10:00:00Z'))
-      const out = formatRelativeTime(ts, false)
-      expect(out).toMatch(/2023/)
-      expect(out).toMatch(/January|Jan/)
     })
   })
 
