@@ -26,18 +26,19 @@ import { InviteWindow } from './InviteWindow'
 import { loadMyBirth } from './saved'
 import {
   keepForm,
-  keepInvite,
+  keepInvites,
   keepShown,
   readForm,
-  readInvite,
+  readInvites,
   readShown,
-  type MadeLink,
+  type InviteLink,
   type Shown,
 } from './storage'
 import { today } from './today'
 import { COUPLE_WORDS } from './words'
 
 const HOME = '/compatibility/free'
+const inviteInAddress = () => new URLSearchParams(window.location.search).get('invite')
 /** The report has its own step in the browser's history, so "back" leads to the filled form. */
 const REPORT_HASH = '#report'
 
@@ -64,9 +65,9 @@ export function CouplePage({
   const [refused, setRefused] = useState<string | null>(null)
 
   const [invited, setInvited] = useState<Invited | null>(null)
-  const [opening, setOpening] = useState<'open' | 'gone' | null>(null)
+  const [opening, setOpening] = useState<'open' | 'gone' | 'failed' | null>(null)
   const [inviting, setInviting] = useState(false)
-  const [inviteLink, setInviteLink] = useState<MadeLink | null>(null)
+  const [inviteLinks, setInviteLinks] = useState<InviteLink[]>([])
 
   const [shown, setShown] = useState<Shown | null>(null)
   const [atReport, setAtReport] = useState(false)
@@ -75,7 +76,18 @@ export function CouplePage({
   /** The filled form is one step back in the browser's history. After a reload nobody knows. */
   const formIsBehind = useRef(false)
 
-  /* ------------------------------------------------------------- memory -- */
+  /* ----------------------------------------------- memory and the way in -- */
+
+  /** The page was opened from an invite: who sent it? */
+  const openInvite = useCallback(async (token: string) => {
+    setOpening('open')
+    const { data } = await fetchInvite(token)
+    if (data?.invite) {
+      trackFunnel('compat_free.invite_prefilled')
+      setInvited({ token, ...data.invite })
+    }
+    setOpening(!data ? 'failed' : data.invite ? null : 'gone')
+  }, [])
 
   const restored = useRef(false)
   useEffect(() => {
@@ -83,19 +95,12 @@ export function CouplePage({
     restored.current = true
     const form = readForm()
     if (form) setDraft(form)
-    setInviteLink(readInvite())
+    setInviteLinks(readInvites())
 
-    const token = new URLSearchParams(window.location.search).get('invite')
+    const token = inviteInAddress()
     if (token) {
       trackFunnel('compat_free.invite_landed')
-      setOpening('open')
-      void fetchInvite(token).then(({ data }) => {
-        if (data?.invite) {
-          trackFunnel('compat_free.invite_prefilled')
-          setInvited({ token, ...data.invite })
-        }
-        setOpening(data?.invite ? null : 'gone')
-      })
+      void openInvite(token)
     }
 
     const before = readShown()
@@ -104,7 +109,7 @@ export function CouplePage({
       if (before) setAtReport(true)
       else window.history.replaceState(null, '', window.location.pathname + window.location.search)
     }
-  }, [])
+  }, [openInvite])
 
   useEffect(() => {
     const onStep = () => {
@@ -172,6 +177,13 @@ export function CouplePage({
     setBusy(true)
     const { data, trouble: failed } = await fetchReport(read.request)
     setBusy(false)
+    if (failed === 'gone') {
+      // The sender took the link back a moment ago. What was typed here stays.
+      setInvited(null)
+      setOpening('gone')
+      window.scrollTo(0, 0)
+      return
+    }
     if (!data) return setTrouble(failed)
     if (!data.report) return setRefused(data.refused.text[locale])
 
@@ -265,10 +277,19 @@ export function CouplePage({
             <Loading locale={locale} label={w.invitedOpening} />
           ) : (
             <>
-              {opening === 'gone' && (
-                <p role="status" className={css.problem}>
-                  {w.inviteGone}
-                </p>
+              {opening && (
+                <div role="alert" className={css.problem}>
+                  <p>{opening === 'gone' ? w.inviteGone : w.inviteFailed}</p>
+                  {opening === 'failed' && (
+                    <Button
+                      kind="second"
+                      compact
+                      onClick={() => void openInvite(inviteInAddress() ?? '')}
+                    >
+                      {w.failed.again}
+                    </Button>
+                  )}
+                </div>
               )}
               <CoupleForm
                 locale={locale}
@@ -298,10 +319,10 @@ export function CouplePage({
           locale={locale}
           draft={draft}
           onChange={change}
-          link={inviteLink}
-          onLink={(link) => {
-            setInviteLink(link)
-            keepInvite(link)
+          links={inviteLinks}
+          onLinks={(links) => {
+            setInviteLinks(links)
+            keepInvites(links)
           }}
           onClose={() => setInviting(false)}
         />

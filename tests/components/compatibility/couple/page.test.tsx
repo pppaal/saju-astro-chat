@@ -292,7 +292,7 @@ describe('sending it', () => {
     expect(api.makeLink).toHaveBeenCalledWith(
       expect.objectContaining({ what: 'result', sealedDates: 'sealed-dates', first, second, kind })
     )
-    fireEvent.click(sheet().getByRole('button', { name: 'Copy the message and the link' }))
+    fireEvent.click(sheet().getByRole('button', { name: 'Copy message and link' }))
     await sheet().findByText('Copied. Paste it in your chat.')
     expect(copied()).toEqual([`${DATING.messages.message.en}\n${LINK.url}`])
     expect(events()).toEqual([
@@ -537,6 +537,32 @@ describe('coming by link', () => {
     expect(screen.getByText(/That link no longer works\./)).toBeTruthy()
     expect(screen.getByLabelText('Their birthday')).toBeTruthy()
   })
+
+  it('keeps what was typed when the sender takes the link back in between', async () => {
+    await invited({ name: 'Maya', kind: 'dating' })
+    api.fetchReport.mockResolvedValue({ trouble: 'gone' })
+    write('Your birthday', '11021991')
+    await pressRead()
+    expect(screen.getByRole('alert').textContent).toMatch(/^That link no longer works\./)
+    expect((screen.getByLabelText('Your birthday') as HTMLInputElement).value).toBe(
+      '11 / 02 / 1991'
+    )
+    expect(screen.getByLabelText('Their birthday')).toBeTruthy()
+  })
+
+  it('does not call a link gone when only the network is', async () => {
+    api.fetchInvite.mockResolvedValueOnce({ trouble: 'offline' })
+    api.fetchInvite.mockResolvedValue({ data: { invite: { name: 'Maya', kind: 'dating' } } })
+    open(`${HOME}?invite=abc`)
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'We couldn’t open your link just now.'
+    )
+    await press('Try again')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+      'Maya is in. Add your birthday.'
+    )
+    expect(events()).toEqual(['compat_free.invite_landed', 'compat_free.invite_prefilled'])
+  })
 })
 
 describe('let them add it', () => {
@@ -576,6 +602,34 @@ describe('let them add it', () => {
       fireEvent.click(sheet().getByRole('button', { name: 'Delete this link' }))
     })
     expect(api.takeLinkBack).toHaveBeenCalled()
+    expect(sheet().getByRole('status').textContent).toMatch(/^Deleted\./)
+  })
+
+  it('shows a link again, but never one with a birthday that was changed since', async () => {
+    const make = () =>
+      act(async () => {
+        fireEvent.click(sheet().getByRole('button', { name: 'Make the link' }))
+      })
+    const reopen = async () => {
+      fireEvent.click(sheet().getByRole('button', { name: 'Done' }))
+      await press('Don’t know their birthday? Let them add it.')
+    }
+    open()
+    write('Your birthday', '03141993')
+    fireEvent.click(screen.getByLabelText('Dating'))
+    await press('Don’t know their birthday? Let them add it.')
+    await make()
+    await reopen()
+    expect(sheet().getByText('Your link is ready')).toBeTruthy()
+    expect(api.makeLink).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(sheet().getByRole('button', { name: 'Done' }))
+    write('Your birthday', '03151993')
+    await press('Don’t know their birthday? Let them add it.')
+    expect(sheet().getByText('Let them add their birthday')).toBeTruthy()
+    api.makeLink.mockResolvedValue({ data: { ...LINK, token: 'new' } })
+    await make()
+    expect(api.makeLink.mock.lastCall?.[0]).toMatchObject({ person: { birthDate: '1993-03-15' } })
   })
 
   it('is refused in plain words for somebody under 18', async () => {

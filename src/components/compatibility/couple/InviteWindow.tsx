@@ -12,7 +12,7 @@ import { Choices } from './Choices'
 import { readMe, type CoupleDraft, type DraftErrors } from './draft'
 import css from './form.module.css'
 import { HandOver } from './HandOver'
-import type { MadeLink } from './storage'
+import type { InviteLink } from './storage'
 import { today } from './today'
 import { COUPLE_WORDS } from './words'
 
@@ -20,8 +20,8 @@ export interface InviteWindowProps {
   locale: SiteLocale
   draft: CoupleDraft
   onChange: (part: Partial<CoupleDraft>) => void
-  link: MadeLink | null
-  onLink: (link: MadeLink | null) => void
+  links: InviteLink[]
+  onLinks: (links: InviteLink[]) => void
   onClose: () => void
 }
 
@@ -30,12 +30,15 @@ export function InviteWindow({
   locale,
   draft,
   onChange,
-  link,
-  onLink,
+  links,
+  onLinks,
   onClose,
 }: InviteWindowProps) {
   const w = COUPLE_WORDS[locale]
   const { me, kind } = draft
+  const about = JSON.stringify([kind, me])
+  /** The link on the screen. Made before, if nothing has changed in the form since then. */
+  const [ready, setReady] = useState(() => links.find((link) => link.about === about) ?? null)
   const [errors, setErrors] = useState<DraftErrors>({})
   const [busy, setBusy] = useState(false)
   const [trouble, setTrouble] = useState<Trouble | null>(null)
@@ -55,10 +58,12 @@ export function InviteWindow({
     setBusy(false)
     if (!made.data) return setTrouble(made.trouble)
     trackFunnel('compat_free.share_link')
-    onLink({ ...made.data, dated: false })
+    const link = { ...made.data, dated: false, about }
+    setReady(link)
+    onLinks([...links, link])
   }
 
-  if (link) {
+  if (ready) {
     return (
       <Dialog
         title={w.invite.ready}
@@ -72,11 +77,11 @@ export function InviteWindow({
         <HandOver
           locale={locale}
           message={w.invite.message}
-          url={link.url}
+          url={ready.url}
           onRemove={async () => {
-            const gone = !(await takeLinkBack(link)).trouble
-            if (gone) onLink(null)
-            return gone
+            const { trouble: kept } = await takeLinkBack(ready)
+            if (!kept) onLinks(links.filter(({ token }) => token !== ready.token))
+            return !kept
           }}
         />
       </Dialog>

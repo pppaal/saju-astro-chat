@@ -321,7 +321,7 @@
   gap: var(--site-gap-3);
 }
 
-.go > p {
+.go > p:not([role='alert']) {
   color: var(--site-ink-3);
   font-size: var(--site-text-small);
 }

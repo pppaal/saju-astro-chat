@@ -125,6 +125,7 @@ const en = {
   invitedOpening: 'Opening your link',
   inviteGone:
     'That link no longer works. Links last 90 days, and the sender can delete them sooner. You can still type both birthdays here.',
+  inviteFailed: 'We couldn’t open your link just now.',
 
   /* ------------------------------------------------------- report -- */
   alsoRare: 'Also rare',
@@ -180,7 +181,7 @@ const en = {
     making: 'Making your link',
     wait: 'One moment',
     share: 'Send it',
-    copy: 'Copy the message and the link',
+    copy: 'Copy message and link',
     copied: 'Copied. Paste it in your chat.',
     failed: 'We couldn’t make the link just now. Try again in a moment.',
     remove: 'Delete this link',
@@ -215,14 +216,14 @@ const en = {
     offline: 'You’re offline. Try again once you’re back.',
     message: {
       title: 'DestinyPal invite',
-      text: 'Check your free Saju & compatibility on DestinyPal!',
+      text: 'I read my birthday the Korean way here. Yours is free, too.',
     },
   },
 
   /* --------------------------------------------------------------- picture -- */
   picture: {
     title: 'Your picture',
-    lead: 'For your story or your feed. No birthday is on it.',
+    lead: 'For your story or feed. No birthdays on it.',
     story: 'Story',
     post: 'Post',
     names: 'Put our first names on it',
@@ -373,6 +374,7 @@ const ko: CoupleWords = {
   invitedOpening: '링크를 여는 중이에요',
   inviteGone:
     '이 링크는 더 이상 쓸 수 없어요. 링크는 90일 동안 열리고, 보낸 사람이 먼저 지울 수도 있어요. 여기에 생일 두 개를 직접 넣어도 돼요.',
+  inviteFailed: '방금 링크를 열지 못했어요.',
 
   alsoRare: '이것도 드물어요',
   week: '평범한 한 주',
@@ -453,7 +455,7 @@ const ko: CoupleWords = {
     copyYourself: (url) => `내 초대 링크: ${url}`,
     failed: '초대 링크를 만들지 못했어요. 다시 눌러 주세요.',
     offline: '인터넷이 끊겼어요. 연결되면 다시 눌러 주세요.',
-    message: { title: 'DestinyPal 초대', text: 'DestinyPal에서 사주·궁합 무료로 봐봐!' },
+    message: { title: 'DestinyPal 초대', text: '여기서 내 사주 봤어. 네 것도 무료야.' },
   },
 
   picture: {

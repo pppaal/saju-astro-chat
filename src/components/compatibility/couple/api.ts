@@ -11,8 +11,11 @@ import type {
 } from '@/lib/compatibility/coupleReport/types'
 import { logger } from '@/lib/logger'
 
-/** offline: no network. busy: too many requests. under18: not allowed for a link. failed: anything else. */
-export type Trouble = 'offline' | 'busy' | 'under18' | 'failed'
+/**
+ * offline: no network. busy: too many requests. under18: not allowed for a link. gone: the link is not
+ * there anymore. failed: anything else.
+ */
+export type Trouble = 'offline' | 'busy' | 'under18' | 'gone' | 'failed'
 export type Answer<Data> =
   | { data: Data; trouble?: undefined }
   | { data?: undefined; trouble: Trouble }
@@ -39,6 +42,7 @@ async function call<Data>(method: string, url: string, body?: object): Promise<A
     })
     if (res.status === 429) return { trouble: 'busy' }
     if (res.status === 403) return { trouble: 'under18' }
+    if (res.status === 404) return { trouble: 'gone' }
     const json = (await res.json().catch(() => null)) as { data?: Data } | null
     if (!res.ok || !json?.data) return { trouble: 'failed' }
     return { data: json.data }

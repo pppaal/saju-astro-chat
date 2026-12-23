@@ -23,6 +23,12 @@ export interface MadeLink {
   dated: boolean
 }
 
+/** A link that waits for the other one's birthday. */
+export interface InviteLink extends MadeLink {
+  /** What the visitor had typed for it. After a change in the form it is not the right link anymore. */
+  about: string
+}
+
 /** A finished report with all the page needs to go on with it. */
 export interface Shown {
   report: CoupleReport
@@ -74,7 +80,7 @@ export const readShown = () =>
 
 export const keepShown = (shown: Shown | null) => keep(REPORT, shown)
 
-/** The link that waits for the other one's birthday. */
-export const readInvite = () => read<MadeLink>(INVITE, ({ url, undo }) => Boolean(url && undo))
+/** The links of this tab that wait for the other one's birthday. */
+export const readInvites = () => read<InviteLink[]>(INVITE, Array.isArray) ?? []
 
-export const keepInvite = (link: MadeLink | null) => keep(INVITE, link)
+export const keepInvites = (links: InviteLink[]) => keep(INVITE, links)

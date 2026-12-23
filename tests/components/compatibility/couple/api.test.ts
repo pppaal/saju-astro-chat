@@ -42,6 +42,7 @@ describe('the requests of the couple page', () => {
   it.each([
     ['busy', 429],
     ['under18', 403],
+    ['gone', 404],
     ['failed', 500],
     ['failed', 400],
   ])('turns the answer into "%s" (%i)', async (trouble, status) => {
