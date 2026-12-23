@@ -38,7 +38,8 @@
 .container {
   max-width: 660px;
   margin: 0 auto;
-  padding: 28px 20px 96px;
+  /* 위 64px — 떠 있는 공용 머리글이 '← Free tools' 를 덮지 않게. */
+  padding: 64px 20px 96px;
 }
 
 .back {
