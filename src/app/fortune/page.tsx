@@ -19,6 +19,7 @@ import { NextStep } from '@/components/site/NextStep'
 import { ReadList } from '@/components/site/ReadList'
 import { Section } from '@/components/site/Section'
 import { SitePage } from '@/components/site/SitePage'
+import { YearLinks } from '@/components/zodiacYear/YearLinks'
 import type { AnimalSlug } from '@/lib/fortune/findAnimal'
 import { buildIpchunTable } from '@/lib/fortune/ipchunTable'
 import { computeAllZodiacDaily } from '@/lib/fortune/zodiacDaily'
@@ -133,6 +134,7 @@ export default async function FortuneIndexPage() {
             art: animalArt(f.animal.slug),
           }))}
         />
+        <YearLinks locale={locale} now={now} />
       </Section>
       <NextStep topic="calendar" locale={locale} text={w.index.next} wide />
     </SitePage>

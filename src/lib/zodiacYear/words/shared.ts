@@ -50,6 +50,12 @@ export interface SharedWords {
   tones: Record<PairTone, string>
   /** The way to the table of twelve. */
   table: string
+  /** The way here from our older pages: from a page about one animal, about two, about all twelve. */
+  wayIn: {
+    one: (animal: YearAnimal, year: number) => string
+    several: (animal: YearAnimal, year: number) => string
+    all: (hub: string) => string
+  }
 }
 
 const en = (animal: YearAnimal) => ANIMAL_NAMES[animal].en
@@ -160,6 +166,11 @@ export const SHARED: Record<Locale, SharedWords> = {
       across: 'across the circle',
     },
     table: 'Put your family’s animals around one table',
+    wayIn: {
+      one: (animal, year) => `The ${older(animal)} in ${year}, month by month`,
+      several: (animal, year) => `The ${older(animal)} in ${year}`,
+      all: (hub) => `${hub}: all twelve animals, month by month`,
+    },
   },
   ko: {
     title: (animal, year) => `${year}년 ${ko(animal)}, 달마다 보는 한 해`,
@@ -231,6 +242,11 @@ export const SHARED: Record<Locale, SharedWords> = {
       across: '맞은편',
     },
     table: '우리 가족의 띠를 한 상에 모아 보기',
+    wayIn: {
+      one: (animal, year) => `${year}년 ${ko(animal)}의 열두 달`,
+      several: (animal, year) => `${year}년 ${ko(animal)}`,
+      all: (hub) => `${hub}, 열두 띠의 열두 달`,
+    },
   },
 }
 

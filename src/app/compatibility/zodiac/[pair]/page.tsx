@@ -10,6 +10,7 @@ import Link from 'next/link'
 import { notFound, permanentRedirect } from 'next/navigation'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { generateJsonLd, generateLocalizedMetadata, getServerLocale } from '@/components/seo/SEO'
+import { YearLinks } from '@/components/zodiacYear/YearLinks'
 import {
   canonicalPair,
   canonicalPairSlug,
@@ -203,6 +204,8 @@ export default async function ZodiacCompatPage({ params }: Props) {
             {c.watchSide[locale]}
           </p>
         </div>
+
+        <YearLinks of={[a.slug, b.slug]} locale={locale} />
 
         {/* 개인화 전환 훅 — 띠는 사주 한 글자, 진짜 궁합은 생년월일 전체 */}
         <section

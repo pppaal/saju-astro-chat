@@ -26,6 +26,7 @@ import { Prose } from '@/components/site/Prose'
 import { Section } from '@/components/site/Section'
 import { SitePage } from '@/components/site/SitePage'
 import { TextLink } from '@/components/site/TextLink'
+import { YearLinks } from '@/components/zodiacYear/YearLinks'
 import { computeZodiacDaily, getAnimalBySlug, ZODIAC_ANIMALS } from '@/lib/fortune/zodiacDaily'
 import { computeZodiacDayDetail } from '@/lib/fortune/zodiacDayDetail'
 import { DayFacts } from '../DayFacts'
@@ -190,6 +191,7 @@ export default async function ZodiacFortunePage({ params }: Props) {
             </li>
           ))}
         </ul>
+        <YearLinks of={[slug]} locale={locale} now={now} />
       </Article>
     </SitePage>
   )

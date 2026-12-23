@@ -7,6 +7,7 @@ import { ZODIAC_ANIMALS } from '@/lib/fortune/zodiacDaily'
 import { allPairSlugs } from '@/lib/compatibility/zodiacCompat'
 import { KO_ENABLED } from '@/i18n/localeSwitch'
 import { isYearReportEnabled } from '@/lib/destiny/yearReport/config'
+import { zodiacYearPages } from '@/lib/zodiacYear/sitemap'
 
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || 'https://destinypal.com'
 
@@ -195,5 +196,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...tarotCardPages,
     ...zodiacCompatPages,
     ...blogPages,
+    ...zodiacYearPages().flatMap(({ path, day }) =>
+      localizedEntries(path, { lastModified: day, changeFrequency: 'weekly', priority: 0.9 })
+    ),
   ]
 }
