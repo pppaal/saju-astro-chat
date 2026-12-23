@@ -22,7 +22,8 @@ export function MonthView({
   reading: CalendarShareLinkPayload
   locale: SiteLocale
 }) {
-  const { periodLabel, headline, highlights, curve, markerIndex, marks, firstDow } = reading
+  const { periodLabel, headline, curve, markerIndex, marks, firstDow } = reading
+  const highlights = reading.highlights?.slice(0, 5) ?? []
   const kinds = firstDow === undefined ? null : decodeMarks(marks)
   const { compared, curve: alt } = SHARED_WORDS[locale].month
   const facts = highlights.map(inTwo)

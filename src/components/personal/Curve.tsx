@@ -40,7 +40,10 @@ export function Curve({ values, alt, axis, high, now }: CurveProps) {
     )
     .join('')
   const place = ({ at }: CurvePoint) =>
-    ({ '--x': `${(at * 100).toFixed(2)}%`, '--y': 100 - heightAt(at) }) as CSSProperties
+    ({
+      '--x': `${(clamp(at, 0, 1) * 100).toFixed(2)}%`,
+      '--y': 100 - heightAt(at),
+    }) as CSSProperties
 
   return (
     <div role="img" aria-label={alt} className={styles.curve}>

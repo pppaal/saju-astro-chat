@@ -5,7 +5,7 @@ import { screen, within } from '@testing-library/react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from '../../a11y/axe-helper'
-import { FRIENDS_ROW, SHARED_ROWS } from './rows'
+import { BARE_ROWS, FRIENDS_ROW, SHARED_ROWS } from './rows'
 
 const seen = vi.hoisted(() => ({ counted: [] as string[], opened: vi.fn(async () => 12) }))
 vi.mock('next/navigation', () => ({
@@ -18,8 +18,9 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/lib/tarot/shareLink', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/tarot/shareLink')>()),
   getShareLink: async (token: string) =>
-    new Map<string, unknown>(Object.entries({ ...SHARED_ROWS, friends: FRIENDS_ROW })).get(token) ??
-    null,
+    new Map<string, unknown>(
+      Object.entries({ ...SHARED_ROWS, ...BARE_ROWS, friends: FRIENDS_ROW })
+    ).get(token) ?? null,
   bumpShareViews: seen.opened,
 }))
 vi.mock('@/lib/metrics/index', () => ({ recordCounter: (name: string) => seen.counted.push(name) }))
@@ -132,6 +133,17 @@ describe('what the pages show', () => {
     expect(openGraph?.title).toBe('Leo & Ava — DestinyPal')
     expect(main.textContent).not.toMatch(/♥|match|compatib|chemistry|love|\/100/i)
   })
+
+  it.each(['calendar', 'day', 'life', 'report', 'tarot'] as const)(
+    'a %s without anything it may leave out still opens',
+    async (kind) => {
+      const main = await open(`bare-${kind}`)
+      expect(within(main).getByRole('heading', { level: 1 })).not.toBeEmptyDOMElement()
+      expect(main).not.toHaveTextContent(/undefined|null|NaN/)
+      expect(main.innerHTML).not.toContain('NaN')
+      expect((await axe(document.body)).violations).toEqual([])
+    }
+  )
 
   it('a link that is gone is "not found"', async () => {
     await expect(open('gone')).rejects.toThrow('NOT_FOUND')

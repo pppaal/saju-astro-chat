@@ -91,6 +91,49 @@ export const SHARED_ROWS = {
 
 export type SharedRow = keyof typeof SHARED_ROWS
 
+/** The same kinds with only what the routes ask for. */
+export const BARE_ROWS = {
+  'bare-calendar': {
+    v: 1,
+    kind: 'calendar',
+    isKo: false,
+    periodLabel: 'June 2026',
+    headline: 'June: an even month',
+  },
+  'bare-day': {
+    v: 1,
+    kind: 'day',
+    isKo: false,
+    dateLabel: 'Mon, Jun 15',
+    score: 50,
+    tone: 'mixed',
+    headline: 'A quiet day.',
+  },
+  'bare-life': {
+    v: 1,
+    kind: 'life',
+    isKo: false,
+    headline: 'It comes in waves.',
+    curve: [40, 60],
+  },
+  'bare-report': {
+    v: 1,
+    kind: 'report',
+    isKo: false,
+    emoji: '',
+    typeName: 'Balanced Trailblazer',
+    oneLiner: 'You see opportunity big.',
+  },
+  'bare-tarot': {
+    v: 1,
+    isKo: false,
+    question: 'What now?',
+    spreadTitle: 'One card',
+    cards: [card('The Star', '17-star')],
+    keyMessage: '',
+  },
+} satisfies Record<string, ShareLinkPayload>
+
 /** One of the two is under 18, which is why the link has no score and nothing about love in it. */
 export const FRIENDS_ROW: ShareLinkPayload & { friends: true } = {
   v: 1,
