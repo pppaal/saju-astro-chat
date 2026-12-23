@@ -95,7 +95,7 @@ function withImports(files: string[]): string[] {
   const queue = [...files]
   while (queue.length) {
     const file = queue.pop() as string
-    if (seen.has(file) || file.startsWith(SITE)) continue
+    if (seen.has(file) || file.startsWith(SITE) || ENDS.has(file)) continue
     seen.add(file)
     for (const [, spec] of withoutComments(file).matchAll(
       /(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g
@@ -129,6 +129,12 @@ const EVERYWHERE = [
   'src/components/counselor/ChatErrorFallback.tsx',
   'src/lib/pwa/offlinePage.ts',
 ].map((file) => join(ROOT, file))
+
+/** Works out numbers and words for several pages and draws nothing. Behind it is the whole calendar. */
+const DATA = [join(ROOT, 'src/app/calendar/loadTierData.ts')]
+
+/** Here the reading stops: the files above, and what they import, are not part of the page. */
+const ENDS = new Set([...EVERYWHERE, ...DATA])
 
 function breaks(file: string, rule: Rule): string | null {
   const code = withoutComments(file)

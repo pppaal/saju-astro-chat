@@ -1,0 +1,167 @@
+/* A life on one page. Layout only: colours, type and lines come from the tokens. */
+
+.lead {
+  color: var(--site-ink);
+  font-size: var(--site-text-lead);
+  line-height: 1.45;
+}
+
+.after {
+  margin-top: var(--site-gap-5);
+}
+
+.note,
+.aside {
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+}
+
+.aside {
+  display: block;
+  font-weight: 400;
+}
+
+.name {
+  color: var(--site-ink);
+  font-weight: 600;
+}
+
+.here {
+  color: var(--site-seal-deep);
+  font-size: var(--site-text-small);
+  font-weight: 600;
+}
+
+/* The folds go on where the list ends: the last line of the one is the first line of the other. */
+.join {
+  margin-top: -1.5px;
+}
+
+/* ---------- Times of a life, one under the other ---------- */
+
+.timeline {
+  max-width: var(--site-width-text);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline > li {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr);
+  gap: var(--site-gap-4);
+  padding-block: var(--site-gap-4);
+  border-top: var(--site-line-thin);
+}
+
+.timeline > li[data-here] {
+  border-top: var(--site-line);
+}
+
+.when {
+  display: grid;
+  align-content: start;
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+  line-height: 1.3;
+}
+
+.when b {
+  color: var(--site-ink);
+  font: 500 var(--site-text-h3) / 1.2 var(--site-serif);
+  white-space: nowrap;
+}
+
+.what > p {
+  margin: 0;
+}
+
+.what > p + p {
+  margin-top: var(--site-gap-1);
+}
+
+.beside {
+  color: var(--site-ink);
+}
+
+@media (min-width: 640px) {
+  .what:has(.beside) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 11rem;
+    gap: 0 var(--site-gap-4);
+  }
+
+  .what:has(.beside) > * {
+    grid-column: 1;
+  }
+
+  .what > .beside {
+    grid-row: 1 / span 3;
+    grid-column: 2;
+    align-self: center;
+    margin: 0;
+  }
+}
+
+.row > h4,
+.both > h3 {
+  margin: var(--site-gap-5) 0 var(--site-gap-3);
+  color: var(--site-ink);
+  font: 500 var(--site-text-h3) / 1.2 var(--site-serif);
+}
+
+.both {
+  margin-bottom: var(--site-gap-5);
+}
+
+.both ul {
+  display: grid;
+  gap: var(--site-gap-4);
+  margin: 0 0 var(--site-gap-4);
+  padding: 0;
+  list-style: none;
+}
+
+.both li {
+  padding-left: var(--site-gap-4);
+  border-left: 3px solid var(--site-seal);
+}
+
+.both p {
+  margin: 0;
+}
+
+.most {
+  display: block;
+}
+
+.most > span {
+  color: var(--site-ink-3);
+  font-weight: 400;
+}
+
+/*
+ * The curve on the picture to share: drawn as on the page, then made larger, so that the lines and the
+ * words keep their weight against each other.
+ */
+.picture {
+  --larger: 1.65;
+  width: 100%;
+  height: calc(300px * var(--larger));
+}
+
+[data-tall] .picture {
+  --larger: 2;
+}
+
+.picture > div {
+  width: calc(100% / var(--larger));
+  transform: scale(var(--larger));
+  transform-origin: 0 0;
+}
+
+.legal {
+  max-width: var(--site-width-text);
+  margin-top: var(--site-gap-7);
+  color: var(--site-ink-3);
+}

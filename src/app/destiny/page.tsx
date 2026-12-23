@@ -8,16 +8,19 @@
    부터는 캘린더가 담당 — 인생에서 좁히면 /calendar 로 건너간다.
    ============================================================ */
 
+import { Suspense } from 'react'
 import type { Metadata } from 'next'
-import { birthPageMetadata } from '../calendar/birthPageMeta'
+import { isEditing, queryOf } from '@/components/birth/paper/birthQuery'
+import { StartPage } from '@/components/birth/paper/StartPage'
 import { getServerLocale } from '@/components/seo/SEO'
-import BirthRequiredFallback from '../calendar/birth-required'
-import BirthGate from '@/components/birth/BirthGate'
+import { NoticePage } from '@/components/site/NoticePage'
+import { PageLoading } from '@/components/site/PageLoading'
+import { getServerSession } from '@/lib/auth/session'
+import { isYearReportEnabled, YEAR_REPORT_TARGET_YEAR } from '@/lib/destiny/yearReport/config'
+import { birthPageMetadata } from '../calendar/birthPageMeta'
 import { loadLifetimeData, parseBirthOverride } from '../calendar/loadTierData'
-import DestinyLifeClient from './DestinyLifeClient'
-import CounselorCTA from '@/components/report/CounselorCTA'
-import YearReportEntry from '@/components/yearReport/YearReportEntry'
-import { lifetimeCounselorSuggestions } from '@/lib/funnel/counselorSuggestions'
+import { LifeView } from './LifeView'
+import { LIFE_WORDS } from './words'
 
 // 서버 컴포넌트 — 세션/쿼리 기반이라 force-dynamic.
 export const dynamic = 'force-dynamic'
@@ -34,36 +37,60 @@ export async function generateMetadata({
 }
 
 export default async function DestinyLifePage({ searchParams }: { searchParams: Promise<SP> }) {
-  // ?date=&time=&lat=&lng=&tz=&gender= 가 있으면 로그인 없이 그 사람 기준으로.
-  const override = parseBirthOverride(await searchParams)
-  const data = await loadLifetimeData(override)
-  if (data.kind === 'login') return <BirthRequiredFallback reason="login" locale={data.lang} />
-  if (data.kind === 'no-birth')
-    return <BirthRequiredFallback reason="no-birth" locale={data.lang} />
-  if (data.kind === 'rate-limited')
-    return <BirthRequiredFallback reason="rate-limited" locale={data.lang} />
-  if (data.kind === 'guest')
-    return <BirthGate base="/destiny" locale={data.lang} signedIn={false} />
-
-  const { topbar, user, lifetime, lang, counselorBirth } = data
+  const sp = await searchParams
+  const life = <Life sp={sp} />
+  // No birth date and nobody signed in, or a birth date to correct: there is nothing to work out, so the
+  // headline and the form go out at once. No loading.tsx in this folder: Next would put this page behind
+  // the waiting screen too.
+  const nothingToWorkOut = !parseBirthOverride(sp) && !(await getServerSession())?.user?.id
+  if (isEditing(sp) || nothingToWorkOut) return life
   return (
-    <>
-      <DestinyLifeClient topbar={topbar} user={user} lifetime={lifetime} />
-      {/* 추천 첫 질문 — 이 화면이 그린 엔진 결과(올해 세운·지금 대운·곡선 다음 마디)에서만.
-          누르면 상담사 입력창에 채워질 뿐 자동 전송하지 않는다. */}
-      <CounselorCTA
-        lang={lang}
-        birth={counselorBirth}
-        funnelEvent="destiny.counselor_cta"
-        suggestions={lifetimeCounselorSuggestions(lifetime)}
-        suggestionEvent="destiny.counselor_question"
-        question={{
-          ko: '제 인생 큰 흐름(대운)을 더 깊이 짚어주세요.',
-          en: 'Walk me through my life’s larger flow and luck cycles.',
-        }}
+    <Suspense
+      fallback={<PageLoading title={{ en: LIFE_WORDS.en.title, ko: LIFE_WORDS.ko.title }} />}
+    >
+      {life}
+    </Suspense>
+  )
+}
+
+/** The page with a birth date, or the form when there is none. Only this part takes a moment. */
+async function Life({ sp }: { sp: SP }) {
+  if (isEditing(sp)) return start(await getServerLocale(), true)
+  // ?date=&time=&lat=&lng=&tz=&gender= 가 있으면 로그인 없이 그 사람 기준으로.
+  const data = await loadLifetimeData(parseBirthOverride(sp))
+  if (data.kind === 'rate-limited') {
+    const { action, ...words } = LIFE_WORDS[data.lang].tooMany
+    return (
+      <NoticePage
+        kind="offline"
+        locale={data.lang}
+        {...words}
+        actions={[{ label: action, href: `/destiny?${queryOf(sp)}` }]}
       />
-      {/* 2027 신년 리포트 무료 미리보기 — 플래그 꺼짐이면 렌더하지 않는다. */}
-      <YearReportEntry lang={lang} />
-    </>
+    )
+  }
+  if (data.kind !== 'ok') return start(data.lang)
+  const { user, lifetime, lang, counselorBirth } = data
+  return (
+    <LifeView
+      locale={lang}
+      user={user}
+      lifetime={lifetime}
+      birth={counselorBirth}
+      query={queryOf(sp)}
+      nextYear={isYearReportEnabled() ? YEAR_REPORT_TARGET_YEAR : null}
+    />
+  )
+}
+
+function start(locale: 'ko' | 'en', editing = false) {
+  return (
+    <StartPage
+      base="/destiny"
+      locale={locale}
+      {...LIFE_WORDS[locale].start}
+      art="waves"
+      editing={editing}
+    />
   )
 }
