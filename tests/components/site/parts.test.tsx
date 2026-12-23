@@ -9,7 +9,9 @@ import { useDialog } from '@/components/site/Dialog'
 import { InkArt } from '@/components/site/InkArt'
 import { Loading } from '@/components/site/Loading'
 import { Notice, type NoticeKind } from '@/components/site/Notice'
-import '@/components/site/SiteMenu' // the header fetches it on demand: read once here, a slow machine cannot fail a test
+// Both are fetched on demand. Read once here, so a slow machine cannot fail a test.
+import '@/components/site/QuestionWindow'
+import '@/components/site/SiteMenu'
 import { SitePage } from '@/components/site/SitePage'
 import { Toasts, useToast } from '@/components/site/Toast'
 import { ToastProvider } from '@/components/ui/Toast'

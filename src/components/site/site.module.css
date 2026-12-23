@@ -744,6 +744,11 @@
   padding: var(--site-edge);
 }
 
+/* The shade cannot cover the page's scrollbar, so that takes its colour. */
+html:has([data-paper]):has(.middle) body::-webkit-scrollbar-track {
+  background: var(--site-paper-shaded);
+}
+
 .middle > .sheet {
   width: min(100%, 27rem);
   margin: auto;

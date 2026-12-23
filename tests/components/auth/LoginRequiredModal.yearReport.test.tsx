@@ -33,6 +33,7 @@ vi.mock('@/i18n/I18nProvider', () => ({
 }))
 vi.mock('@/lib/metrics/trackFunnelEvent', () => ({ trackFunnelEvent: vi.fn() }))
 
+import '@/components/auth/LoginRequiredModal' // fetched on demand: read once here, a slow machine cannot fail a test
 import { LoginModalProvider, useLoginModal } from '@/contexts/LoginModalContext'
 import { loginPromptCopy } from '@/lib/auth/loginPrompt'
 
