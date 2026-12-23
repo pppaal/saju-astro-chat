@@ -119,6 +119,24 @@ export function parseRelationTokens(tail: string): {
   return { tokens, voids, none: false }
 }
 
+/**
+ * The full trine a luck branch makes through a natal *day* branch, against the textbook groups:
+ * present exactly when luck + the natal branches hold all three, and naming every pillar in it.
+ */
+export function trineIssues(luck: string, natal: NatalPillars, tail: string): string[] {
+  const lb = luck[1]
+  const group = TRINES.find((t) => t.group.includes(lb))!
+  const inIt = (['year', 'month', 'day', 'hour'] as PillarWord[]).filter((p) => {
+    const b = natal[p]?.[1]
+    return !!b && b !== lb && group.group.includes(b)
+  })
+  const full =
+    inIt.includes('day') && new Set(inIt.map((p) => natal[p]![1])).size === 2
+      ? `${lb}${inIt.map((p) => natal[p]![1]).join('')} trine ${inIt.join(',')} (${group.element})`
+      : ''
+  return tail === full ? [] : [`trine "${tail}", want "${full}"`]
+}
+
 const STEMS = '甲乙丙丁戊己庚辛壬癸'
 
 /**

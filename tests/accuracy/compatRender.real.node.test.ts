@@ -406,7 +406,7 @@ run('compat render: natal core and saju timing (C1-C4, C7-C9)', () => {
           expect(mine.length, `${s} cycles`).toBeGreaterThanOrEqual(4)
           const { forward, nearTurn } = turnsOf(c, s, person(s))
           const natal = natalPillarsOf(c, s)
-          const partnerDay = natalPillarsOf(c, s === 'A' ? 'B' : 'A').day
+          const partner = natalPillarsOf(c, s === 'A' ? 'B' : 'A')
           // 지금 대운 = == Timing == 의 daeun 줄과 같은 간지·같은 날.
           const dn = c.daeun[s]!
           expect(mine.find((x) => x.pillar === dn.pillar)?.from).toBe(dn.exactTurn ?? dn.from)
@@ -423,11 +423,14 @@ run('compat render: natal core and saju timing (C1-C4, C7-C9)', () => {
             if (x.tenGods !== tenGods(natal.day[0], x.pillar)) issues.push(`${s}: gods <- ${x.raw}`)
             for (const i of rel.relationIssues(x.pillar, natal, x.facts.relations))
               issues.push(`${s}: ${i} <- ${x.raw}`)
-            for (const i of rel.relationIssues(
-              x.pillar,
-              { day: partnerDay },
-              x.toPartner.join(' · ')
-            ))
+            // 상대의 일주와 맺는 관계 — 일지까지 삼합을 다 이루면 그 삼합의 기둥을 모두 적는다.
+            const [trines, pairs] = [true, false].map((want) =>
+              x.toPartner.filter((t) => / trine /.test(t) === want).join(' · ')
+            )
+            for (const i of [
+              ...rel.relationIssues(x.pillar, { day: partner.day }, pairs),
+              ...rel.trineIssues(x.pillar, partner, trines),
+            ])
               issues.push(`${s} to partner: ${i} <- ${x.raw}`)
           })
         }

@@ -530,6 +530,11 @@ describe('couple rows: one half of facts per person', () => {
       B: [],
       both: ['2030'],
     })
+    expect(
+      coupleGlance(
+        'at a glance · the burdening element comes: A 2026~2027 · B none (this chart has no burdening element)'
+      )
+    ).toMatchObject({ A: ['2026~2027'], B: [] })
     expect(coupleRow('2027-03-05 癸卯 B- · seat A harm, B clash · tie shaken')).toBeNull()
   })
 })

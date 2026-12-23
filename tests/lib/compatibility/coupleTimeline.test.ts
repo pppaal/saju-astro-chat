@@ -191,6 +191,23 @@ describe('formatCoupleYears', () => {
     expect(short).not.toContain('일지가 합')
   })
 
+  it('a chart without a burdening element says so — a bare "none" would read as no hard years', () => {
+    const free: PeriodNatal = { ...BEN, roles: { 목: 'balancing', 수: 'helper' } }
+    const glance = (lang: 'en' | 'ko') =>
+      formatCoupleYears(table(2026, 2037, { b: { period: free } }), lang, LOVE)
+        .split('\n')
+        .filter((l) => /^(?:at a glance|한눈에)/.test(l))
+    expect(glance('en')).toEqual([
+      'at a glance · the balancing element comes: A 2031~2033 · B 2034~2035',
+      'at a glance · the burdening element comes: A 2026~2027, 2036~2037 · B none (this chart has no burdening element)',
+      'at a glance · day branch joined (union or trine): A 2029 · B 2036',
+      'at a glance · day branch clashed: A 2030 · B 2035',
+    ])
+    expect(glance('ko')[1]).toBe(
+      '한눈에 · 기신의 기운이 옴: A 2026~2027, 2036~2037 · B 없음(이 차트엔 기신이 없음)'
+    )
+  })
+
   it('houses and life milestones sit in the part of the person they belong to', () => {
     const milestone: LifeMilestone = {
       kind: 'saturn_return_1',
@@ -245,6 +262,34 @@ describe('formatCoupleYears', () => {
     ])
     const ko = formatCoupleYears(t, 'ko', LOVE)
     expect(ko).toContain('· B에게 丙辛 합 일, 子酉 파 일\n')
+  })
+
+  it("a cycle that completes a trine through the partner's day branch says so, with every pillar in it", () => {
+    // 상대가 丑·酉 를 함께 가지면 巳 대운은 반합이 아니라 삼합이다 — 예전엔 칸이 비었다.
+    const withOx: PeriodNatal = {
+      ...BEN,
+      pillars: { ...BEN.pillars, year: { stem: '己', branch: '丑' } },
+    }
+    const cycle: LifeCycle = {
+      startAge: 33,
+      endAge: 42,
+      stem: '丁',
+      branch: '巳',
+      from: '2023-09-13',
+      through: '2033-09-12',
+      milestones: [],
+    }
+    const of = (partner: PeriodNatal, lang: 'en' | 'ko') =>
+      formatCoupleYears(
+        table(2028, 2030, { a: { cycles: [cycle] }, b: { period: partner } }),
+        lang,
+        LOVE
+      )
+        .split('\n')
+        .find((l) => l.startsWith('A 33~42'))
+    expect(of(BEN, 'en')).toMatch(/ · to B 巳酉 half-trine day$/)
+    expect(of(withOx, 'en')).toMatch(/ · to B 巳丑酉 trine year,day \(Metal\)$/)
+    expect(of(withOx, 'ko')).toMatch(/ · B에게 巳丑酉 삼합 년,일 \(금\)$/)
   })
 
   it('friends and family: no love signs, no love-sign legend', () => {

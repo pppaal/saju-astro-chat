@@ -34,6 +34,7 @@ import {
   type LifeYear,
 } from '@/lib/destiny/lifeMap'
 import {
+  ELEMENT_ROLE_WORD,
   briefRelations,
   formatPeriodFacts,
   loveSignsOf,
@@ -272,11 +273,17 @@ function pairText(branch: string | undefined, a: PeriodNatal, b: PeriodNatal, la
   return hits.length ? `${lang === 'ko' ? '두 일지' : 'pair'}: ${hits.join(' · ')}` : ''
 }
 
-/** 한 사람의 대운이 상대의 일주와 맺는 관계 — 'to B 丑酉 half-trine day'. 없으면 ''. */
+/**
+ * 한 사람의 대운이 상대의 일주와 맺는 관계 — 'to B 丑酉 half-trine day'. 없으면 ''.
+ * 상대 원국의 다른 지지와 함께 일지까지 삼합을 다 이루면 반합 대신 삼합이 온다. 삼합은 기둥마다 한 건씩이라
+ * 나머지 기둥의 것도 함께 적어야 세 글자가 선다('to B 酉丑巳 trine year,day (Metal)').
+ */
 function onPartnerDay(p: CouplePillar, who: Who, partner: PeriodNatal, lang: Lang): string {
   if (!p.stem || !p.branch) return ''
-  const rels = periodRelations(partner, p.stem, p.branch).filter(
-    (r) => r.natalPillar === 'day' && r.kind !== '공망' && r.kind !== '지지삼합'
+  const all = periodRelations(partner, p.stem, p.branch)
+  const trine = all.some((r) => r.kind === '지지삼합' && r.natalPillar === 'day')
+  const rels = all.filter((r) =>
+    r.kind === '지지삼합' ? trine : r.natalPillar === 'day' && r.kind !== '공망'
   )
   const toks = formatRelationTokens(briefRelations(rels), lang, partner.includeHour)
   if (!toks.length) return ''
@@ -346,16 +353,27 @@ const seat =
   (n, stem, branch) =>
     loveSignsOf(n, stem, branch, periodRelations(n, stem, branch)).includes(sign)
 
-const INDEX: ReadonlyArray<{ en: string; ko: string; hit: Hit }> = [
-  { en: 'the balancing element comes', ko: '용신의 기운이 옴', hit: brings('balancing') },
-  { en: 'the burdening element comes', ko: '기신의 기운이 옴', hit: brings('burdening') },
+const INDEX: ReadonlyArray<{ en: string; ko: string; hit: Hit; role?: ElementRole }> = [
+  {
+    en: 'the balancing element comes',
+    ko: '용신의 기운이 옴',
+    hit: brings('balancing'),
+    role: 'balancing',
+  },
+  {
+    en: 'the burdening element comes',
+    ko: '기신의 기운이 옴',
+    hit: brings('burdening'),
+    role: 'burdening',
+  },
   { en: 'day branch joined (union or trine)', ko: '일지가 합(육합·삼합)', hit: seat('tie') },
   { en: 'day branch clashed', ko: '일지가 충', hit: seat('shake') },
 ]
 
 /**
  * 표 아래 찾아보기 — 사실마다 A 의 때 · B 의 때 · 둘이 겹치는 때. 아무에게도 없는 사실은 줄을 만들지
- * 않고, 한 사람에게만 없으면 '없음'이라 적는다(지어내지 않게).
+ * 않고, 한 사람에게만 없으면 '없음'이라 적는다(지어내지 않게). 기신이 아예 없는 차트도 있다 — 그냥 '없음'이면
+ * 그 사람에겐 힘든 때가 없다고 읽히므로 까닭을 붙인다.
  */
 function indexLines<T extends CouplePillar>(
   rows: readonly T[],
@@ -365,17 +383,21 @@ function indexLines<T extends CouplePillar>(
   lang: Lang
 ): string[] {
   const ko = lang === 'ko'
-  return INDEX.flatMap(({ hit, ...name }) => {
+  return INDEX.flatMap(({ hit, role, ...name }) => {
     const on = (n: PeriodNatal) => (r: T) => !!r.stem && !!r.branch && hit(n, r.stem, r.branch)
     const list = (test: (r: T) => boolean) => runs(rows, test).map(span).join(', ')
     const la = list(on(a))
     const lb = list(on(b))
     if (!la && !lb) return []
-    const none = ko ? '없음' : 'none'
+    const none = (n: PeriodNatal) => {
+      if (!role || Object.values(n.roles ?? {}).includes(role)) return ko ? '없음' : 'none'
+      const word = ELEMENT_ROLE_WORD[role][lang]
+      return ko ? `없음(이 차트엔 ${word}이 없음)` : `none (this chart has no ${word} element)`
+    }
     const two = list((r) => on(a)(r) && on(b)(r))
     const both = two ? ` · ${ko ? '둘 다' : 'both'} ${two}` : ''
     return [
-      `${ko ? '한눈에' : 'at a glance'} · ${name[lang]}: A ${la || none} · B ${lb || none}${both}`,
+      `${ko ? '한눈에' : 'at a glance'} · ${name[lang]}: A ${la || none(a)} · B ${lb || none(b)}${both}`,
     ]
   })
 }

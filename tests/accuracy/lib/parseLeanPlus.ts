@@ -603,7 +603,10 @@ export interface CoupleCycle {
   through: string
   pillar: string
   tenGods: string
-  /** What it does to the partner's day pillar (`寅酉 resentment day`), one token per relation. */
+  /**
+   * What it does to the partner's day pillar (`寅酉 resentment day`), one token per relation; a trine
+   * it completes in the partner's chart names every pillar in it (`酉丑巳 trine year,day (Metal)`).
+   */
   toPartner: string[]
   facts: PeriodFactsCell
   raw: string
@@ -628,7 +631,10 @@ export function coupleCycle(line: string): CoupleCycle | null {
   }
 }
 
-/** `at a glance · <fact>: A <spans> · B <spans>[ · both <spans>]` — the rows a fact holds for. */
+/**
+ * `at a glance · <fact>: A <spans> · B <spans>[ · both <spans>]` — the rows a fact holds for. A chart
+ * with no such element at all prints `none (this chart has no burdening element)`.
+ */
 export interface CoupleGlance {
   fact: string
   A: string[]
@@ -639,7 +645,7 @@ export interface CoupleGlance {
 export function coupleGlance(line: string): CoupleGlance | null {
   const m = /^at a glance · ([^:]+): A (.+?) · B (.+?)(?: · both (.+))?$/.exec(line.trim())
   if (!m) return null
-  const spans = (x: string | undefined) => (!x || x === 'none' ? [] : x.split(', '))
+  const spans = (x: string | undefined) => (!x || /^none(?: \(|$)/.test(x) ? [] : x.split(', '))
   return { fact: m[1], A: spans(m[2]), B: spans(m[3]), both: spans(m[4]) }
 }
 
