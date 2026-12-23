@@ -244,8 +244,11 @@ describe('PairWindow', () => {
   function open(props: Partial<PairWindowProps> = {}) {
     const onSubmit = vi.fn()
     const onClose = vi.fn()
-    render(<PairWindow locale="en" onClose={onClose} onSubmit={onSubmit} {...props} />)
+    const { unmount } = render(
+      <PairWindow locale="en" onClose={onClose} onSubmit={onSubmit} {...props} />
+    )
     return {
+      unmount,
       onSubmit,
       onClose,
       you: () => screen.getByRole('group', { name: 'You' }),
@@ -418,17 +421,22 @@ describe('PairWindow', () => {
     ])
   })
 
-  it('has the list of saved people from the start when it was asked for before', async () => {
+  it('has the list of saved people from the start once it was heard, and asks again', async () => {
     session('authenticated')
-    server['/api/me/circle?limit=50'] = {
-      data: { people: [{ id: 'c1', name: 'Jun', birthDate: '1989-11-20' }] },
-    }
+    const people = (...names: string[]) => ({
+      data: { people: names.map((name) => ({ id: name, name, birthDate: '1989-11-20' })) },
+    })
+    server['/api/me/circle?limit=50'] = people('Jun')
+    const first = open()
+    await within(first.other()).findByRole('option', { name: 'Jun' })
+    first.unmount()
+    // Waits for nothing any more.
     await savedPeopleReady('en')
+
+    server['/api/me/circle?limit=50'] = people('Jun', 'Riley')
     const { other } = open()
     expect(within(other()).getByRole('option', { name: 'Jun' })).toBeTruthy()
-    // Nothing comes in later that could push the fields down.
-    await act(async () => {})
-    expect(within(other()).getAllByRole('option', { name: 'Jun' })).toHaveLength(1)
+    await within(other()).findByRole('option', { name: 'Riley' })
   })
 
   it('leaves the list out when it knows nobody but the people in the form', async () => {
@@ -436,7 +444,6 @@ describe('PairWindow', () => {
     saveBirthInfo(MAYA)
     server['/api/me/profile'] = { user: { name: 'Maya', birthDate: '1991-03-04', gender: 'F' } }
     server['/api/me/circle?limit=50'] = { data: { people: [] } }
-    await savedPeopleReady('en')
     open()
     await act(async () => {})
     expect(screen.queryByLabelText('Someone you saved')).toBeNull()

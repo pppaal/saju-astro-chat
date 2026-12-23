@@ -95,8 +95,9 @@ export function useSavedPeople(locale: SiteLocale, wanted = true): SavedPerson[]
  * For somebody with an account, before a form opens: a list that came in later would push the fields
  * down under a finger. It waits for a second at most.
  */
-export const savedPeopleReady = (locale: SiteLocale): Promise<unknown> =>
-  Promise.race([askAccount(locale), new Promise((go) => setTimeout(go, 1000))])
+export const savedPeopleReady = async (locale: SiteLocale): Promise<void> => {
+  if (!heard) await Promise.race([askAccount(locale), new Promise((go) => setTimeout(go, 1000))])
+}
 
 async function askAccount(locale: SiteLocale): Promise<SavedPerson[]> {
   const [profile, circle] = await Promise.all([

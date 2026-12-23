@@ -169,18 +169,24 @@ function turnsOf(messages: readonly ThreadMessage[]): Turn[] {
 /** A drawn card stands in the question as a picture with its name. */
 const PICTURE = /!\[([^\]]*)\]\(([^)]+)\)/
 
+/** What a visitor typed stands as it is. Only the note about a drawn card has marks in it. */
 function Question({ text, label }: { text: string; label: string }) {
   const clean = repairMojibakeText(text)
   const picture = clean.match(PICTURE)
-  const words = clean
-    .replace(PICTURE, '')
-    .replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '')
-    .trim()
+  const words = picture
+    ? plainWords(
+        wordsOf(
+          clean
+            .replace(PICTURE, '')
+            .replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '')
+            .trim()
+        )
+      )
+    : clean.trim()
   return (
     <div className={styles.question} data-question="" lang={langOf(clean)}>
       <h2 className={styles.unseen}>{label}</h2>
-      {/* What a visitor typed stands as it is; only the note about a drawn card has marks in it. */}
-      {words && <p>{picture ? plainWords(wordsOf(words)) : words}</p>}
+      {words && <p>{words}</p>}
       {picture && (
         // eslint-disable-next-line @next/next/no-img-element -- a small card picture at a known size
         <img src={picture[2]} alt={picture[1]} width={132} height={224} loading="lazy" />

@@ -92,12 +92,12 @@ export function Composer({
   const problem = offline && !busy ? w.offline : notice
   useBottomCardsStepAside(place)
 
-  // As high as its words, up to two fifths of the screen; then it scrolls.
+  // As high as its words, up to two fifths of what the keyboard leaves of the screen; then it scrolls.
   useLayoutEffect(() => {
     const field = box.current
     if (!field) return
     field.style.height = 'auto'
-    const most = Math.round(window.innerHeight * 0.4)
+    const most = Math.round((window.visualViewport?.height ?? window.innerHeight) * 0.4)
     field.style.height = `${Math.min(field.scrollHeight, most)}px`
     field.style.overflowY = field.scrollHeight > most ? 'auto' : 'hidden'
   }, [value])

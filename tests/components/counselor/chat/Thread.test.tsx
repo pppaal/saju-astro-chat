@@ -62,6 +62,11 @@ describe('Thread', () => {
     expect(screen.getByText(/2 \* 3 \* 4\?/).textContent).toBe('2 * 3 * 4?\n**really**')
   })
 
+  it('keeps an emoji somebody typed', () => {
+    thread({ messages: [ask('💔 Why did he leave?')] })
+    expect(screen.getByText('💔 Why did he leave?')).toBeTruthy()
+  })
+
   it('shows a drawn card in a question as a picture with its name', () => {
     thread({
       messages: [ask('🃏 **One more card** The Star\n\n![The Star](/images/star.webp)')],

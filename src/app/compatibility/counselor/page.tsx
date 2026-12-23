@@ -519,7 +519,7 @@ function CompatibilityCounselorContent() {
     // 저장해 둔 사람들까지 받은 뒤 연다 — 늦게 들어온 목록이 입력 칸을 밀어내지 않게.
     let left = false
     void ready
-      .then((pair) => pair.savedPeopleReady(locale))
+      .then((form) => form.savedPeopleReady(locale))
       .catch(() => {})
       .then(() => {
         if (left) return
@@ -530,6 +530,22 @@ function CompatibilityCounselorContent() {
       left = true
     }
   }, [pairPromptPending, authStatus, locale])
+
+  // 메뉴와 시트에서도 그 창이 열린다("새 채팅" · "다른 두 사람 고르기") — 여는 동안 미리 받아 둔다.
+  const prepareForm = () => {
+    if (authStatus !== 'authenticated') return
+    void loadPairWindow()
+      .then((form) => form.savedPeopleReady(locale))
+      .catch(() => {})
+  }
+  const openMenu = () => {
+    setMenuOpen(true)
+    prepareForm()
+  }
+  const openAbout = () => {
+    setAboutOpen(true)
+    prepareForm()
+  }
 
   // 두 사람 정보가 없어 막혔던 질문 — 두 사람이 정해지면 이어 보낸다. 비로그인이면
   // 그 전송이 beforeSend 에서 두 사람 + 질문 저장 → '질문은 저장해 뒀어요' 가입 안내로 이어진다.
@@ -672,7 +688,7 @@ function CompatibilityCounselorContent() {
       locale={locale}
       title={chatTitle?.trim() || w.title.compat}
       menuOpen={menuOpen}
-      onMenu={waiting ? undefined : () => setMenuOpen(true)}
+      onMenu={waiting ? undefined : openMenu}
       about={
         !waiting && (
           <AboutYou
@@ -689,7 +705,7 @@ function CompatibilityCounselorContent() {
               relation: i === 1 ? w.relations[p.relation as Relation] : undefined,
             }))}
             open={aboutOpen}
-            onOpen={() => setAboutOpen(true)}
+            onOpen={openAbout}
             onClose={() => setAboutOpen(false)}
             onCorrect={() => setPairWindow(noPeople ? {} : { start: persons })}
             onSomeoneElse={() => setPairWindow({})}
@@ -777,7 +793,7 @@ function CompatibilityCounselorContent() {
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
         onNewChat={newChat}
-        onAbout={() => setAboutOpen(true)}
+        onAbout={openAbout}
         active={chatSessionId ? { id: chatSessionId, title: chatTitle } : null}
         onRenameActive={chatActions.openRenameModal}
         onDeleteActive={chatActions.openDeleteModal}
