@@ -56,8 +56,10 @@ export const DEFAULT_ZIWEI_OPTIONS: ZiweiOptions = Object.freeze({
 /** Defaults filled in. An unknown key or value is refused, never read as the default. */
 export function resolveZiweiOptions(options: Partial<ZiweiOptions> = {}): ZiweiOptions {
   for (const [key, value] of Object.entries(options)) {
-    const allowed: readonly string[] | undefined = ZIWEI_OPTION_VALUES[key as ZiweiOptionKey]
-    if (!allowed) throw new ZiweiInputError('option', `unknown option ${key}`)
+    if (!Object.hasOwn(ZIWEI_OPTION_VALUES, key)) {
+      throw new ZiweiInputError('option', `unknown option ${key}`)
+    }
+    const allowed: readonly string[] = ZIWEI_OPTION_VALUES[key as ZiweiOptionKey]
     if (value !== undefined && !allowed.includes(value)) {
       throw new ZiweiInputError('option', `${key}=${String(value)}`)
     }

@@ -90,11 +90,13 @@ function describe({ from, to, chart }: CandidateChart, end: string): ZiweiCandid
     return wall.date === birth.civilDate ? formatMinute(wall.minute) : end
   }
   const ziwei = chart.palaces.find((p) => p.stars.some((s) => s.id === 'ziwei')) ?? chart.palaces[0]
+  // With the midnight rule one date has two 子 pieces, 朝子時 at its start and 夜子時 at its end.
+  const late = chart.options.dayBoundary === 'midnight' && birth.solarTime.startsWith('23')
   return {
-    id: `candidate_${birth.chartDate}_${hour.pinyin.toLowerCase()}`,
-    ko: `${birth.chartDate} ${hour.ko}시`,
-    en: `${birth.chartDate}, ${hour.en} hour`,
-    hanja: `${birth.chartDate} ${hour.hanja}時`,
+    id: `candidate_${birth.chartDate}_${hour.pinyin.toLowerCase()}${late ? '_late' : ''}`,
+    ko: `${birth.chartDate} ${late ? '야' : ''}${hour.ko}시`,
+    en: `${birth.chartDate}, ${late ? 'late ' : ''}${hour.en} hour`,
+    hanja: `${birth.chartDate} ${late ? '夜' : ''}${hour.hanja}時`,
     clock: { from: clockAt(from), to: clockAt(to) },
     hour,
     chartDate: birth.chartDate,
