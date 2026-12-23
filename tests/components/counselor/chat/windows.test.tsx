@@ -148,7 +148,7 @@ describe('BirthWindow, your own birthday', () => {
     const { window, onSaved } = open({ start: { ...MAYA, latitude: null, longitude: null } })
     send()
     expect(within(window).getByRole('alert').textContent).toBe(
-      'Pick the city from the list, or leave it out.'
+      'Pick a city from the list, or leave it out.'
     )
     expect(onSaved).not.toHaveBeenCalled()
     fill(window, 'City of birth', '')

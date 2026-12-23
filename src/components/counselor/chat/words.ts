@@ -132,7 +132,7 @@ const EN = {
     other: 'Something else',
   } as Record<Relation, string>,
   noDate: ['Please add your birth date.', 'Please add the other person’s birth date.'],
-  pickCity: 'Pick the city from the list, or leave it out.',
+  pickCity: 'Pick a city from the list, or leave it out.',
   save: 'Save',
   saving: 'Saving',
   startOther: 'Start a chat about them',
