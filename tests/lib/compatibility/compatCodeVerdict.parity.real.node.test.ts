@@ -268,6 +268,19 @@ describeRealEphemeris('compat verdict — free page = couple chart pop-up = chat
     }
   }
 
+  it('ANN_BEN: the classic Sun square Moon (1.5°) leads the frictions', async () => {
+    const stable = await chatStable(PAIRS.ANN_BEN, 'en')
+    const fr = stable.split('[TOP FRICTIONS · strongest first]\n')[1].split('\n[BOTH SYSTEMS')[0]
+    expect(fr.split('\n')[0]).toMatch(/^1\. \S+'s Sun and \S+'s Moon \(tension, strong\)/)
+  })
+
+  it("ANN_BEN_TU: no top bond or friction rests on the time-unknown side's Moon", async () => {
+    const stable = await chatStable(PAIRS.ANN_BEN_TU, 'en')
+    const block = stable.slice(0, stable.indexOf('== Participants =='))
+    const top = block.split('[TOP BONDS · strongest first]\n')[1].split('\n[BOTH SYSTEMS')[0]
+    expect(top).not.toMatch(/Ben's Moon|B's Moon/)
+  })
+
   it('P1: top bonds/frictions are 3 numbered lines each, strongest first, with a system tag', async () => {
     const stable = await chatStable(PAIRS.P1, 'en')
     const block = stable.slice(0, stable.indexOf('== Participants =='))

@@ -19,6 +19,7 @@ import {
   compatHeadlineGrade,
   compatHeadlineScore,
 } from '@/lib/compatibility/freeReport/buildNarrative'
+import type { SynAspectView } from '@/lib/compatibility/synastryView'
 
 const P = (s: string) => s.split(' ').map((x) => ({ stem: x[0], branch: x[1] }))
 
@@ -142,6 +143,91 @@ describe('headline score — one rule for the free page, the pop-up and the chat
     expect(formatCompatCodeVerdict(v, 'en').split('\n')[1]).toMatch(
       /^\[VERDICT\] [^·]+ \(score \d+\/100, the same as/
     )
+  })
+})
+
+describe('compatCodeVerdict (astro side)', () => {
+  const asp = (
+    aKey: string,
+    bKey: string,
+    type: string,
+    tone: SynAspectView['tone'],
+    orb: number
+  ): SynAspectView => ({
+    a: aKey,
+    b: bKey,
+    aKey,
+    bKey,
+    type,
+    label: type,
+    tone,
+    meaning: `${aKey}-${bKey}`,
+    orb,
+    strength: orb <= 1.5 ? 'strong' : orb <= 3 ? 'clear' : 'faint',
+  })
+  // 차트 뷰 8개 — 외행성·교점 접촉이 자리를 차지해 태양-달 사각(1.5°)이 빠진 모양.
+  const view: SynAspectView[] = [
+    asp('Mercury', 'Neptune', 'trine', 'harmony', 0),
+    asp('True Node', 'Sun', 'square', 'tension', 0.1),
+    asp('Moon', 'Mars', 'sextile', 'harmony', 0.5),
+    asp('Moon', 'Ascendant', 'sextile', 'harmony', 0.6),
+    asp('Venus', 'Pluto', 'quincunx', 'tension', 0.7),
+    asp('Jupiter', 'Sun', 'trine', 'harmony', 0.8),
+    asp('Sun', 'Mercury', 'quincunx', 'tension', 0.8),
+    asp('Uranus', 'Sun', 'sextile', 'harmony', 1.2),
+  ]
+  const contacts = [...view, asp('Sun', 'Moon', 'square', 'tension', 1.5)]
+  const report: CompatReport = {
+    synView: { aspects: view, overlaysAtoB: [], overlaysBtoA: [], harmony: 0, tension: 0 },
+    dayMaster: null,
+    spouseStars: [],
+    pillarRelations: [],
+    branchCombos: [],
+    headlineScore: 70,
+  }
+
+  it('ranks from the full contact list: Sun square Moon outranks minor misfits', () => {
+    const fromView = buildCompatCodeVerdict({ report, lang: 'en', scope: 'astro' })
+    expect(fromView.frictions.map((f) => f.text).join('\n')).not.toContain("A's Sun and B's Moon")
+    const v = buildCompatCodeVerdict({ report, contacts, lang: 'en', scope: 'astro' })
+    expect(v.frictions[0].text).toMatch(/^A's Sun and B's Moon \(square, strong\)/)
+  })
+
+  it('a quincunx weighs less than a major aspect between the same planets', () => {
+    const pairReport: CompatReport = {
+      ...report,
+      synView: { ...report.synView!, aspects: [] },
+    }
+    const v = buildCompatCodeVerdict({
+      report: pairReport,
+      contacts: [
+        asp('Venus', 'Sun', 'quincunx', 'tension', 1.2),
+        asp('Venus', 'Mars', 'square', 'tension', 1.2),
+      ],
+      lang: 'en',
+      scope: 'astro',
+    })
+    // 금성-태양 4 · 금성-화성 5 — 엇박은 0.6배(2.4), 사각은 그대로(5).
+    expect(v.frictions.map((f) => [f.text.slice(0, 22), f.weight])).toEqual([
+      ["A's Venus and B's Mars", 5],
+      ["A's Venus and B's Sun ", 2.4],
+    ])
+  })
+
+  it("skips the time-unknown side's Moon in the top lists (its orb can't be trusted)", () => {
+    const v = buildCompatCodeVerdict({
+      report,
+      contacts,
+      lang: 'en',
+      scope: 'astro',
+      timeUnknownB: true,
+    })
+    const all = [...v.bonds, ...v.frictions].map((x) => x.text).join('\n')
+    expect(all).not.toMatch(/B's Moon/)
+    // A 쪽(시간 앎)의 달 접촉은 그대로.
+    expect(v.bonds.map((b) => b.text).join('\n')).toMatch(/A's Moon and B's Mars/)
+    // 판정 총점은 그대로(페이지와 같은 점수).
+    expect(v.total).toBe(70)
   })
 })
 

@@ -255,6 +255,78 @@ function toneOf(type: string): SynastryTone {
 }
 const pko = (name: string, isKo: boolean) => (isKo ? (PLANET_KO[name] ?? name) : name)
 
+type SynastryAspectHit = ReturnType<typeof calculateSynastry>['aspects'][number]
+
+/**
+ * 엔진 어스펙트 → 뷰 줄. 개인행성이 하나라도 낀 것, orb≤5°, 이름 있는 엔드포인트, 미상 쪽 앵글·앵글
+ * 파생점 제외 — orb 오름차순(강한 순), 자르지 않는다. 차트 뷰는 앞 8개, 상담 코드 판정은 전부를 본다.
+ */
+function synAspectViews(
+  hits: SynastryAspectHit[],
+  isKo: boolean,
+  angleUnknownA: boolean,
+  angleUnknownB: boolean
+): SynAspectView[] {
+  return hits
+    .filter((asp) => {
+      if (asp.orb > 5) return false
+      // 이름 없는 엔드포인트(미라벨 각·결손 데이터)는 "undefined" 노출 방지로 제외.
+      if (!asp.from?.name || !asp.to?.name) return false
+      // 미상 쪽 앵글·앵글 파생점(from=A·to=B)이 낀 각은 날조라 제외. 미상 쪽 행성이
+      // 상대(앎) 쪽 앵글에 닿는 각은 유효하다.
+      if (angleUnknownA && isPlaceDependentPoint(asp.from.name)) return false
+      if (angleUnknownB && isPlaceDependentPoint(asp.to.name)) return false
+      return PERSONAL.has(asp.from.name) || PERSONAL.has(asp.to.name)
+    })
+    .sort((a, b) => a.orb - b.orb)
+    .map((asp) => ({
+      a: pko(asp.from.name, isKo),
+      b: pko(asp.to.name, isKo),
+      aKey: asp.from.name,
+      bKey: asp.to.name,
+      type: asp.type,
+      label: (isKo ? ASPECT_LABEL[asp.type]?.ko : ASPECT_LABEL[asp.type]?.en) ?? asp.type,
+      tone: toneOf(asp.type),
+      meaning: aspectMeaning(asp.from.name, asp.to.name, toneOf(asp.type), isKo),
+      orb: Math.round(asp.orb * 10) / 10,
+      // orb 좁을수록 강함 — 숫자(0.5°)는 일반 사용자에게 의미 없어 강도 표현으로.
+      strength: isKo
+        ? asp.orb <= 1.5
+          ? '강하게'
+          : asp.orb <= 3
+            ? '또렷이'
+            : '은은히'
+        : asp.orb <= 1.5
+          ? 'strong'
+          : asp.orb <= 3
+            ? 'clear'
+            : 'faint',
+    }))
+}
+
+/**
+ * 두 사람 사이 개인행성 접촉 전부(orb≤5°, 강한 순, 자르지 않음) — 궁합 상담 코드 판정이 끌림·마찰
+ * 상위를 고를 때 쓴다. 차트 뷰의 8개 안에 외행성·교점 접촉이 자리를 차지해 태양-달 사각 같은
+ * 무거운 접촉이 빠지던 문제(차트·밴드 점수는 그대로 8개). 데이터가 부족하면 null.
+ */
+export function computeSynastryContacts(
+  astroA: unknown,
+  astroB: unknown,
+  lang: 'ko' | 'en' = 'ko',
+  angleUnknownA = false,
+  angleUnknownB = false
+): SynAspectView[] | null {
+  const a = toChartLike(astroA)
+  const b = toChartLike(astroB)
+  if (!a || !b) return null
+  try {
+    const result = calculateSynastry({ chartA: a, chartB: b })
+    return synAspectViews(result.aspects, lang === 'ko', angleUnknownA, angleUnknownB)
+  } catch {
+    return null
+  }
+}
+
 /**
  * 차트 렌더용 시너스트리 뷰. astroA/astroB 는 이미 unwrap 된 natal(chartData).
  * 데이터가 부족하면 null (차트는 이 섹션을 숨김).
@@ -285,48 +357,13 @@ export function computeSynastryView(
   const isKo = lang === 'ko'
   const houseMeaning = isKo ? HOUSE_MEANING_KO : HOUSE_MEANING_EN
 
-  // 어스펙트 — 개인행성이 하나라도 낀 것 우선, orb≤5° 만, orb 좁은 순(=강한 순).
+  // 어스펙트 — 개인행성이 하나라도 낀 것, orb≤5°, orb 좁은 순(=강한 순)에서 "가장 강한 8개".
   // 예전엔 필터 후 곧장 .slice(0,8) 이라 엔진의 방출 순서(planetsA 중첩루프 →
   // Sun 먼저…ASC 마지막)대로 잘렸다. 그래서 타이트한 Venus-Mars 0.3° 가 느슨한
   // Sun 4.9° 에 밀려 탈락하고 ASC 각은 거의 항상 누락돼, 차트·밴드점수·verdict 가
   // 상담사 포매터(astroSynastryFormatter 는 orb 로 정렬)와 어긋났다. slice 전에
   // orb 오름차순으로 정렬해 "가장 강한 8개" 를 취하고 두 경로를 일치시킨다.
-  const aspects: SynAspectView[] = result.aspects
-    .filter((asp) => {
-      if (asp.orb > 5) return false
-      // 이름 없는 엔드포인트(미라벨 각·결손 데이터)는 "undefined" 노출 방지로 제외.
-      if (!asp.from?.name || !asp.to?.name) return false
-      // 미상 쪽 앵글·앵글 파생점(from=A·to=B)이 낀 각은 날조라 제외. 미상 쪽 행성이
-      // 상대(앎) 쪽 앵글에 닿는 각은 유효하다.
-      if (angleUnknownA && isPlaceDependentPoint(asp.from.name)) return false
-      if (angleUnknownB && isPlaceDependentPoint(asp.to.name)) return false
-      return PERSONAL.has(asp.from.name) || PERSONAL.has(asp.to.name)
-    })
-    .sort((a, b) => a.orb - b.orb)
-    .slice(0, 8)
-    .map((asp) => ({
-      a: pko(asp.from.name, isKo),
-      b: pko(asp.to.name, isKo),
-      aKey: asp.from.name,
-      bKey: asp.to.name,
-      type: asp.type,
-      label: (isKo ? ASPECT_LABEL[asp.type]?.ko : ASPECT_LABEL[asp.type]?.en) ?? asp.type,
-      tone: toneOf(asp.type),
-      meaning: aspectMeaning(asp.from.name, asp.to.name, toneOf(asp.type), isKo),
-      orb: Math.round(asp.orb * 10) / 10,
-      // orb 좁을수록 강함 — 숫자(0.5°)는 일반 사용자에게 의미 없어 강도 표현으로.
-      strength: isKo
-        ? asp.orb <= 1.5
-          ? '강하게'
-          : asp.orb <= 3
-            ? '또렷이'
-            : '은은히'
-        : asp.orb <= 1.5
-          ? 'strong'
-          : asp.orb <= 3
-            ? 'clear'
-            : 'faint',
-    }))
+  const aspects = synAspectViews(result.aspects, isKo, angleUnknownA, angleUnknownB).slice(0, 8)
 
   const mapOverlay = (o: { planet: string; inHouse: number }): SynOverlayView => ({
     planet: pko(o.planet, isKo),

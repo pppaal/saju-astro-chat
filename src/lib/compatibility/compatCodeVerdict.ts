@@ -13,6 +13,7 @@
  * 읽어 무게만 매긴다. 순수 함수(시계 없음).
  */
 import type { CompatReport } from './compatReport'
+import type { SynAspectView } from './synastryView'
 import type { SajuCompatPillarRel } from './sajuSynastryFacts'
 import {
   HONGYEOM_BY_DAY_STEM,
@@ -73,6 +74,12 @@ export interface CompatCodeVerdictInput {
   timeUnknownB?: boolean
   yongsinA?: YongsinResult | null
   yongsinB?: YongsinResult | null
+  /**
+   * 두 사람 개인행성 접촉 전부(computeSynastryContacts — 리포트와 같은 natal·같은 마스크). 있으면 점성
+   * 끌림·마찰을 차트 뷰의 8개(report.synView.aspects)가 아니라 이 목록에서 고른다 — 8개 안에 외행성·
+   * 교점 접촉이 자리를 차지해 태양-달 사각 같은 무거운 접촉이 순위에서 빠지지 않게.
+   */
+  contacts?: SynAspectView[] | null
 }
 
 const TOP = 3
@@ -473,11 +480,18 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
       if (set.has('Mercury')) return 1.5
       return 1
     }
-    for (const a of syn.aspects) {
+    for (const a of input.contacts ?? syn.aspects) {
       if (a.tone === 'neutral') continue
+      // 시간 미상인 사람의 달은 하루에 12~15°를 움직여(정오 기준 ±6° 남짓) 어느 접촉이든 orb 를
+      // 장담할 수 없다 — 상위 끌림·마찰로 내세우지 않는다(밴드·페이지 점수는 그대로).
+      if ((input.timeUnknownA && a.aKey === 'Moon') || (input.timeUnknownB && a.bKey === 'Moon'))
+        continue
       const dir: CodeVerdictDir = a.tone === 'harmony' ? 'bond' : 'friction'
       const set = new Set([a.aKey, a.bKey])
       const orbF = a.orb <= 1 ? 1.2 : a.orb <= 3 ? 1 : 0.8
+      // 엇박(quincunx)은 보조 각 — 주요 각(합·충·사각·삼각·육각)보다 가볍게 둔다. 같은 무게면 넓은
+      // 목록에서 엇박 여럿이 사각·충이나 사주 배우자 자리 충돌보다 앞에 서 버린다.
+      const typeF = a.type === 'quincunx' ? 0.6 : 1
       const theme: CodeVerdictTheme =
         dir === 'friction' && set.has('Saturn')
           ? 'commit'
@@ -492,7 +506,7 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
                   : 'core'
       add({
         dir,
-        weight: Math.round(baseOf(a.aKey, a.bKey) * orbF * 10) / 10,
+        weight: Math.round(baseOf(a.aKey, a.bKey) * orbF * typeF * 10) / 10,
         theme,
         system: 'astro',
         text: L(

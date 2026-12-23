@@ -31,6 +31,7 @@ import { ymdInTz } from '@/lib/destiny/fullDate'
 import { buildCompatTiming } from '@/lib/compatibility/compatTiming'
 import { cachedCompatTiming, compatTimingCacheKey } from '@/lib/compatibility/compatTimingCache'
 import { buildCompatReport } from '@/lib/compatibility/compatReport'
+import { computeSynastryContacts } from '@/lib/compatibility/synastryView'
 import {
   buildCompatCodeVerdict,
   formatCompatCodeVerdict,
@@ -543,10 +544,11 @@ export async function buildCompatCounselorContext(
     ? `${lang === 'en' ? '== Natal core ==' : '== 본명 핵심 =='}\n${coreLines.join('\n')}`
     : ''
 
-  // == Reading (decided in code) == — 판정은 코드가 내린다(엔진이 판단, LLM 은 표현). 총평은 차트 팝업
-  // (CompatChartModal → /api/compatibility/report)과 *같은* buildCompatReport 입력: 원본 natal(같은
-  // calculateNatalChart·같은 캐시 키) + 년·월·일(·시) 기둥 + 시간/도시 미상 + 성별. 그래서 막대 평균과
-  // 판정 말이 페이지와 같다(compatBandVerdict SSOT). 끄거나 실패한 체계는 빠진다(scope).
+  // == Reading (decided in code) == — 판정은 코드가 내린다(엔진이 판단, LLM 은 표현). 총평은 무료 궁합
+  // 페이지·차트 팝업(CompatChartModal → /api/compatibility/report)과 *같은* buildCompatReport 입력: 원본
+  // natal(같은 calculateNatalChart·같은 캐시 키) + 년·월·일(·시) 기둥 + 시간/도시 미상 + 성별. 그래서 판정
+  // 총점(페이지 큰 숫자 = headlineScore)과 판정 말이 페이지와 같다(compatVerdictTotal SSOT). 끄거나 실패한
+  // 체계는 빠진다(scope). 점성 끌림·마찰 순위는 같은 natal·같은 마스크의 접촉 전부에서 고른다.
   let codeVerdictBlock = ''
   if (person1Seed && person2Seed && (compatSaju || compatAstro)) {
     try {
@@ -565,8 +567,18 @@ export async function buildCompatCounselorContext(
         genderB: person2Seed.gender,
         lang: normalizedLang,
       })
+      const contacts = astroSide
+        ? computeSynastryContacts(
+            astroSide.a.natal,
+            astroSide.b.natal,
+            normalizedLang,
+            isPlaceUnreliable({ timeUnknown: timeUnknownA, cityUnknown: cityUnknownA }),
+            isPlaceUnreliable({ timeUnknown: timeUnknownB, cityUnknown: cityUnknownB })
+          )
+        : null
       const verdict = buildCompatCodeVerdict({
         report,
+        contacts,
         lang: normalizedLang,
         scope: sajuSide && astroSide ? 'both' : sajuSide ? 'saju' : 'astro',
         nameA: safeNameOf(0),
