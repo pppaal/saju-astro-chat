@@ -90,6 +90,25 @@ test.describe('About Pages', () => {
     })
   })
 
+  // Search engines read a page as it comes. With a loading.tsx the text is hidden until a script runs.
+  test.describe('Text without scripts', () => {
+    test.use({ javaScriptEnabled: false })
+
+    for (const path of [
+      '/about',
+      '/faq',
+      '/contact',
+      '/policy/terms',
+      '/policy/privacy',
+      '/policy/refund',
+    ]) {
+      test(`should be there on ${path}`, async ({ page }) => {
+        await page.goto(path, { waitUntil: 'domcontentloaded' })
+        expect((await page.locator('main').innerText()).length).toBeGreaterThan(500)
+      })
+    }
+  })
+
   test.describe('About Mobile Experience', () => {
     test('should be responsive on mobile - about page', async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 667 })

@@ -27,8 +27,6 @@ export interface AboutWords {
 /** In the order the page shows them. */
 export type AboutQuestion = 'future' | 'notFor' | 'privacy' | 'languages' | 'who'
 
-export const ABOUT_TITLE = { en: 'What is DestinyPal?', ko: 'DestinyPal은 어떤 곳인가요?' }
-
 const { mini } = CREDIT_PACKS
 
 /** `yearOpen`: /2027 is on sale. When it is not, that page is a 404 and nothing here may name it. */
@@ -37,7 +35,7 @@ export function aboutWords(locale: SiteLocale, yearOpen: boolean): AboutWords {
 }
 
 const en = (yearOpen: boolean): AboutWords => ({
-  title: ABOUT_TITLE.en,
+  title: 'What is DestinyPal?',
   lead: 'DestinyPal reads your birth date in two old ways: Korean saju and Western astrology. You see your good days, your take-it-easy days, and the reason for each.',
   start: 'See your free calendar',
   startNote: 'No sign-in needed.',
@@ -113,7 +111,7 @@ const en = (yearOpen: boolean): AboutWords => ({
 })
 
 const ko = (yearOpen: boolean): AboutWords => ({
-  title: ABOUT_TITLE.ko,
+  title: 'DestinyPal은 어떤 곳인가요?',
   lead: '생년월일을 두 가지 오래된 방식, 한국의 사주와 서양의 점성술로 읽어요. 좋은 날과 쉬어 갈 날을, 그 이유와 함께 볼 수 있어요.',
   start: '무료 달력 보기',
   startNote: '로그인은 필요 없어요.',

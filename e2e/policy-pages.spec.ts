@@ -110,11 +110,12 @@ test.describe('Policy Pages', () => {
 
   test.describe('Policy Footer Links', () => {
     test('should have policy links in footer', async ({ page }) => {
-      await page.goto('/', { waitUntil: 'domcontentloaded' })
+      await page.goto('/policy/privacy', { waitUntil: 'domcontentloaded' })
 
-      const footerLinks = page.locator('footer a')
-      const count = await footerLinks.count()
-      expect(count).toBeGreaterThan(0)
+      const footer = page.getByRole('contentinfo')
+      for (const path of ['/policy/terms', '/policy/privacy', '/policy/refund']) {
+        await expect(footer.locator(`a[href="${path}"]`)).toBeVisible()
+      }
     })
   })
 

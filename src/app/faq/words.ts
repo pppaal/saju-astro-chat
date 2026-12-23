@@ -22,8 +22,6 @@ export interface FaqWords {
   contact: { title: string; text: string; button: string }
 }
 
-export const FAQ_TITLE = { en: 'Frequently asked questions', ko: '자주 묻는 질문' }
-
 const { counselorTurn, compatibilityTurn, tarotReading, tarotFollowup, yearReport } = CREDIT_COSTS
 const packs = Object.values(CREDIT_PACKS).filter((pack) => !pack.firstPurchaseOnly)
 const credits = (n: number) => `${n} ${n === 1 ? 'credit' : 'credits'}`
@@ -38,7 +36,7 @@ export function faqWords(locale: SiteLocale, switches: FaqSwitches): FaqWords {
 }
 
 const en = ({ yearOpen, emailCode }: FaqSwitches): FaqWords => ({
-  title: FAQ_TITLE.en,
+  title: 'Frequently asked questions',
   topics: 'Topics',
   groups: [
     {
@@ -285,7 +283,7 @@ const en = ({ yearOpen, emailCode }: FaqSwitches): FaqWords => ({
 })
 
 const ko = ({ yearOpen, emailCode }: FaqSwitches): FaqWords => ({
-  title: FAQ_TITLE.ko,
+  title: '자주 묻는 질문',
   topics: '주제',
   groups: [
     {
