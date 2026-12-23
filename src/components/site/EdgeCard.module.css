@@ -91,6 +91,21 @@
   }
 }
 
+/* A phone on its side. On a paper page the title and its button stand at the left, so the card goes into
+   the right corner, over the drawing. Old pages keep it low and wide, for their question boxes. */
+@media (min-width: 641px) and (max-height: 480px) {
+  :global(html:has([data-paper])) .card.card {
+    left: auto;
+    flex-wrap: wrap;
+    width: 20rem;
+  }
+
+  :global(html:has([data-paper])) .answers {
+    order: 1;
+    flex: 1 1 100%;
+  }
+}
+
 /* A phone page zoomed in: the answers stand below the text and the cross. */
 @media (max-width: 300px) {
   .card.card {
