@@ -60,7 +60,8 @@ export default function BirthWindow({ locale, profile, onClose, onSaved }: Birth
           birthCity: draft.city || null,
           latitude: draft.latitude,
           longitude: draft.longitude,
-          tzId: draft.timeZone || profile.tzId || null,
+          // A new city that was only typed has no time zone yet, and the old one isn't its own.
+          tzId: draft.timeZone,
         }),
       })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
