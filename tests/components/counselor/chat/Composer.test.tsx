@@ -120,6 +120,15 @@ describe('what a question costs', () => {
     expect(screen.getByText(/^1 credit per question\. First \d+ free\.$/)).toBeTruthy()
   })
 
+  it('the note after the last free question has a place of its own above the box', () => {
+    // A button is inline: right in the composer it stood at the edge of a wide screen, not above the box.
+    const { container } = composer({ above: <button type="button">1 free question left</button> })
+    const place = button('1 free question left').parentElement!
+    expect(place.tagName).toBe('DIV')
+    expect(place.parentElement).toBe(container.firstElementChild)
+    expect(place.compareDocumentPosition(box())).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
   it('still says so when the connection was lost, until the next question is on its way', () => {
     const { unmount } = composer({
       offline: true,

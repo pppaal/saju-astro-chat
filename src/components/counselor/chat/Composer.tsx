@@ -133,7 +133,7 @@ export function Composer({
 
   return (
     <div ref={place} className={styles.composer} inert={waiting}>
-      {above}
+      <div className={styles.above}>{above}</div>
       {problem && (
         <p role="alert" className={styles.notice}>
           {problem}

@@ -420,6 +420,10 @@ html:has(.screen) {
   margin-inline: auto;
 }
 
+.above:not(:empty) {
+  margin-bottom: var(--site-gap-2);
+}
+
 .box {
   display: grid;
   grid-template-areas:
@@ -528,10 +532,6 @@ html:has(.screen) {
   border-left: 3px solid var(--site-seal);
   color: var(--site-ink);
   line-height: 1.45;
-}
-
-.offer {
-  display: block;
 }
 
 /* ---------- Inside the windows ---------- */
