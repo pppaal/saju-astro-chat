@@ -22,18 +22,22 @@ export function CreditsLink({ locale }: { locale: SiteLocale }) {
   )
 }
 
+/** The last number we heard, so it doesn't blink when the page takes over from its waiting screen. */
+let lastKnown: number | null = null
+
 function useCreditsLeft(): number | null {
   const { status } = useSession()
-  const [left, setLeft] = useState<number | null>(null)
+  const [left, setLeft] = useState(lastKnown)
   const signedIn = status === 'authenticated'
 
   const ask = useCallback(async () => {
     try {
       const response = await fetch('/api/me/credits')
-      setLeft(response.ok ? readRemainingCredits(await response.json()) : null)
+      lastKnown = response.ok ? readRemainingCredits(await response.json()) : null
     } catch {
-      setLeft(null)
+      lastKnown = null
     }
+    setLeft(lastKnown)
   }, [])
 
   useEffect(() => {

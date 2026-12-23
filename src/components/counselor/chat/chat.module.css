@@ -46,16 +46,21 @@ html:has(.screen) {
 
 /* ---------- The bar ---------- */
 
+/* The name with the menu, and below it who it is about with what is left. It keeps its height when a
+   chat gets its name, so nobody loses the line they are reading. */
 .bar {
   position: relative;
-  display: flex;
-  align-items: center;
-  gap: var(--site-gap-2);
   width: 100%;
   max-width: calc(var(--site-width-wide) + 2 * var(--site-edge));
-  min-height: 60px;
   margin-inline: auto;
-  padding: var(--site-gap-2) var(--site-edge);
+  padding: 2px var(--site-edge) 10px;
+}
+
+.bar > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--site-gap-3);
 }
 
 /* The same pen line as under the header of every page. */
@@ -70,20 +75,15 @@ html:has(.screen) {
   border-radius: 50% / 2px;
 }
 
-.bar > :last-child {
+.bar > :first-child > button {
   margin-right: -11px;
-}
-
-.barWords {
-  flex: 1;
-  min-width: 0;
 }
 
 .title.title {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
   font-size: 1.375rem;
   letter-spacing: -0.01em;
   line-height: 1.2;
@@ -94,21 +94,33 @@ html:has(.screen) {
   font-size: 1.125rem;
 }
 
+.title:lang(ko) {
+  word-break: keep-all;
+}
+
 /* Its place is there from the start, so nothing moves when we know who it is. */
 .aboutPlace {
+  min-width: 0;
   min-height: 28px;
 }
 
 .aboutPlace .line.line.line.line {
-  margin-block: -6px -10px;
+  margin-block: -8px;
+}
+
+/* One line. All of it stands in the window behind it. */
+.aboutPlace .line > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .credits {
   display: inline-flex;
   flex: none;
   align-items: center;
-  min-height: 46px;
-  padding-inline: 6px;
+  min-height: 44px;
+  margin-block: -8px;
   color: var(--site-ink);
   font-size: var(--site-text-small);
   text-decoration: underline;
@@ -125,7 +137,7 @@ html:has(.screen) {
   gap: var(--site-gap-4);
   width: 100%;
   min-height: 52px;
-  padding: 10px 2px;
+  padding: 10px 0;
   border: 0;
   background: none;
   color: var(--site-ink);
@@ -348,6 +360,10 @@ html:has(.screen) {
   text-wrap: pretty;
 }
 
+.start > p + p {
+  margin-top: var(--site-gap-5);
+}
+
 .start > button {
   margin-top: var(--site-gap-5);
 }
@@ -435,14 +451,14 @@ html:has(.screen) {
   opacity: 1;
 }
 
-/* The ring stands around the whole box, not around the words in it. */
+/* The whole box shows that it is ready, not the words in it. In ink: on a computer the cursor stands in
+   it from the start, and a red frame would look like a mistake. */
 .box > textarea:focus-visible {
   outline: none !important;
 }
 
 .box:has(textarea:focus-visible) {
-  outline: 3px solid var(--site-seal);
-  outline-offset: 2px;
+  outline: 2px solid var(--site-ink);
 }
 
 .toolsPlace {
@@ -599,6 +615,10 @@ html:has(.screen) {
   gap: var(--site-gap-4);
 }
 
+.form:has(> .person) {
+  margin-top: var(--site-gap-4);
+}
+
 .person {
   min-width: 0;
   margin: 0;
@@ -608,7 +628,7 @@ html:has(.screen) {
 
 .person + .person {
   margin-top: var(--site-gap-3);
-  padding-top: var(--site-gap-2);
+  padding-top: var(--site-gap-4);
   border-top: var(--site-line);
 }
 
@@ -637,7 +657,7 @@ html:has(.screen) {
 /* ---------- The menu ---------- */
 
 .menuRow {
-  margin-top: var(--site-gap-3);
+  margin-top: var(--site-gap-5);
   border-block: var(--site-line-thin);
 }
 
@@ -661,6 +681,7 @@ html:has(.screen) {
   align-items: center;
   justify-content: space-between;
   min-height: 44px;
+  margin-right: -10px; /* The word on the button ends where the lines below it end. */
 }
 
 /* The name on a line of its own, its two buttons below it. */
@@ -684,6 +705,7 @@ html:has(.screen) {
 /* Too low for three parts: everything moves together, and only the box stays. */
 @media (max-height: 440px) {
   .screen {
+    container-type: size;
     overflow-y: auto;
     overscroll-behavior: contain;
   }
@@ -698,12 +720,13 @@ html:has(.screen) {
     container-type: normal;
   }
 
-  .turn:last-of-type {
-    min-height: 0;
-  }
-
   .turn {
     scroll-margin-top: var(--site-gap-3);
+  }
+
+  /* What is left above the box. */
+  .turn:last-of-type {
+    min-height: calc(100cqh - 8.75rem);
   }
 
   .start > img {

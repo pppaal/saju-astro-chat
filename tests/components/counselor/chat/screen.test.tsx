@@ -53,6 +53,26 @@ describe('ChatScreen', () => {
     await screen.findByRole('link', { name: 'Get credits' })
   })
 
+  it('keeps the number while the page takes over from its waiting screen', async () => {
+    session('authenticated')
+    credits(7)
+    const { unmount } = screenOf()
+    await screen.findByRole('link', { name: '7 credits' })
+    unmount()
+    screenOf()
+    expect(screen.getByRole('link', { name: '7 credits' })).toBeTruthy()
+    // It is asked again all the same.
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+  })
+
+  it('says which language the name of a chat is in, for the voice that reads it', () => {
+    const { unmount } = screenOf({ title: '올해 직장을 옮겨도 될까요?' })
+    expect(screen.getByRole('heading', { level: 1 }).lang).toBe('ko')
+    unmount()
+    screenOf({ title: 'Should I change jobs?' })
+    expect(screen.getByRole('heading', { level: 1 }).lang).toBe('en')
+  })
+
   it('shows no number to a guest, and asks for none', () => {
     screenOf()
     expect(screen.queryByRole('link', { name: /credit/ })).toBeNull()
