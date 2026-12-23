@@ -147,7 +147,7 @@ export { SAJU_ENGINE_VERSION }
 //     words'·인생 흐름 소개가 정오 사인 하나 대신 두 사인을 말한다. NatalContextCache 에 구워지므로
 //     bump — 시각을 아는 출생은 출력이 같다.
 //     1970년 전 역사가 합쳐진 존의 출생 instant 교정(SAJU_ENGINE_VERSION 7)도 같은 미출시 릴리스라
-//     v22 에 함께 실린다.
+//     v22 에 함께 실린다. 정류 둘레의 짧은 두 번 통과로 시작하는 생애주기 마디의 첫 날짜도 같다.
 export const CALENDAR_ENGINE_VERSION = 'v22'
 
 /**
