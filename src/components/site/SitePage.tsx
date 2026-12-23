@@ -27,6 +27,9 @@ export interface SitePageProps {
   children?: ReactNode
 }
 
+/** From this many letters on, a title is set a step smaller. */
+const LONG_TITLE: Record<SiteLocale, number> = { en: 40, ko: 20 }
+
 /** A whole page: header, main, footer on paper. Use it once per screen, in page, loading and error files. */
 export function SitePage({
   locale,
@@ -46,7 +49,13 @@ export function SitePage({
         {title && (
           <div className={styles.top}>
             <div>
-              <h1 className={styles.h1}>{title}</h1>
+              <h1
+                className={
+                  title.length > LONG_TITLE[locale] ? `${styles.h1} ${styles.h1Long}` : styles.h1
+                }
+              >
+                {title}
+              </h1>
               {lead && <p className={styles.lead}>{lead}</p>}
               {intro && <div className={styles.intro}>{intro}</div>}
             </div>
