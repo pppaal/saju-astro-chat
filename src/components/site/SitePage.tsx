@@ -25,7 +25,7 @@ export interface SitePageProps {
   children?: ReactNode
 }
 
-/** "Pay-As-You-Go" goes to the next line as one word. */
+/** "pay-as-you-go" goes to the next line as one word. */
 const wholeWords = (title: string) =>
   title.split(/(\S+-\S+)/).map((part, i) => (i % 2 ? <span key={i}>{part}</span> : part))
 

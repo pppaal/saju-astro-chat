@@ -7,7 +7,6 @@ import { useRequireLogin } from '@/contexts/LoginModalContext'
 import { isPlaceholderTranslation, toSafeFallbackText } from '@/i18n/utils'
 import { useToast } from '@/components/site/Toast'
 import { logger } from '@/lib/logger'
-import { AccordionRow, AccordionRows } from '@/components/site/Accordion'
 import { Facts } from '@/components/site/Article'
 import { Button } from '@/components/site/Button'
 import { Card, CardGrid } from '@/components/site/Card'
@@ -49,7 +48,6 @@ const creditPacks: CreditPackDisplay[] = (
   popular: CREDIT_PACKS[packId].popular,
 }))
 
-const faqKeys = ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8']
 const PRICING_FALLBACKS: Record<string, string> = {
   paymentError:
     'We couldn’t open the payment page. Nothing was charged. Please try again in a moment.',
@@ -67,7 +65,7 @@ type Locale = 'en' | 'ko'
 interface PricingPageClientProps {
   initialLocale: Locale
   initialCopy: readonly string[]
-  /** What the server writes between the packs and the questions. */
+  /** What the server writes below the packs: how credits work, and the questions. */
   children?: ReactNode
 }
 
@@ -88,7 +86,6 @@ export default function PricingPageClient({
   // 비로그인 결제 시도 → 바로 구글로 튕기지 않고 로그인 유도 모달(LoginRequiredModal)
   // 을 띄운다. 앱 다른 유료 액션(타로·상담사)과 동일한 UX.
   const requireLogin = useRequireLogin()
-  const [openFaq, setOpenFaq] = useState<number | null>(null)
   const [loadingCredit, setLoadingCredit] = useState<string | null>(null)
   // 전자상거래법 §17 ②항 5호 — 디지털 콘텐츠 청약철회 제한은 사용자가
   // 명시적으로 동의한 경우에만 적용된다. 이전엔 페이지 상단의 인라인 체크
@@ -320,29 +317,7 @@ export default function PricingPageClient({
         />
       </Section>
 
-      <SideTitles>
-        {children}
-        <Section title={pt('faq')}>
-          <AccordionRows>
-            {faqKeys.map((key, idx) => {
-              const isOpen = openFaq === idx
-
-              return (
-                <AccordionRow
-                  key={key}
-                  id={`faq-question-${idx}`}
-                  answerId={`faq-answer-${idx}`}
-                  title={pt(`faqs.${key}`)}
-                  open={isOpen}
-                  onToggle={() => setOpenFaq(isOpen ? null : idx)}
-                >
-                  <p>{pt(`faqs.a${key.slice(1)}`)}</p>
-                </AccordionRow>
-              )
-            })}
-          </AccordionRows>
-        </Section>
-      </SideTitles>
+      <SideTitles>{children}</SideTitles>
 
       <CardGrid>
         <Card as="h2" art="lock" title={pt('guarantee')}>

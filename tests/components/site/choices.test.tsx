@@ -1,9 +1,7 @@
-/** The parts of the price page: packs, a box to tick, folds the page controls itself, the last sheet. */
+/** The parts of the price page: packs, a box to tick, a window with a cross, the last sheet. */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { usePathname } from 'next/navigation'
-import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { AccordionRow, AccordionRows } from '@/components/site/Accordion'
 import { Button } from '@/components/site/Button'
 import { Dialog } from '@/components/site/Dialog'
 import { TickField } from '@/components/site/Field'
@@ -75,52 +73,6 @@ describe('PackList', () => {
   })
 })
 
-describe('AccordionRow', () => {
-  function Rows() {
-    const [open, setOpen] = useState<number | null>(null)
-    return (
-      <AccordionRows>
-        {['One', 'Two'].map((title, i) => (
-          <AccordionRow
-            key={title}
-            id={`q${i}`}
-            answerId={`a${i}`}
-            title={title}
-            open={open === i}
-            onToggle={() => setOpen(open === i ? null : i)}
-          >
-            <p>{`Answer ${title}`}</p>
-          </AccordionRow>
-        ))}
-      </AccordionRows>
-    )
-  }
-
-  it('opens the one that is tapped, closes the other, and says so', () => {
-    render(<Rows />)
-    const [one, two] = screen.getAllByRole('button')
-    const state = () => [one, two].map((b) => b.getAttribute('aria-expanded'))
-    expect(state()).toEqual(['false', 'false'])
-    expect(screen.queryByRole('region')).toBeNull()
-
-    fireEvent.click(one)
-    expect(state()).toEqual(['true', 'false'])
-    expect(screen.getByRole('region', { name: 'One' }).textContent).toBe('Answer One')
-    expect(one.getAttribute('aria-controls')).toBe('a0')
-
-    fireEvent.click(two)
-    expect(state()).toEqual(['false', 'true'])
-    fireEvent.click(two)
-    expect(state()).toEqual(['false', 'false'])
-  })
-
-  it('keeps closed answers in the page for search engines', () => {
-    render(<Rows />)
-    expect(document.getElementById('a1')?.textContent).toBe('Answer Two')
-    expect(document.getElementById('a1')?.hidden).toBe(true)
-  })
-})
-
 describe('TickField', () => {
   it('is one real box with its words, empty until somebody ticks it', () => {
     const onChange = vi.fn()
@@ -165,9 +117,9 @@ describe('StepSheet', () => {
 describe('SitePage title', () => {
   it('keeps a hyphenated word on one line without changing the words', () => {
     vi.mocked(usePathname).mockReturnValue('/pricing')
-    render(<SitePage locale="en" title="Simple, Pay-As-You-Go Pricing" action={null} />)
-    const h1 = screen.getByRole('heading', { level: 1, name: 'Simple, Pay-As-You-Go Pricing' })
-    expect(h1.querySelector('span')?.textContent).toBe('Pay-As-You-Go')
+    render(<SitePage locale="en" title="Simple, pay-as-you-go pricing" action={null} />)
+    const h1 = screen.getByRole('heading', { level: 1, name: 'Simple, pay-as-you-go pricing' })
+    expect(h1.querySelector('span')?.textContent).toBe('pay-as-you-go')
     cleanup()
     render(<SitePage locale="en" title="Get in touch" action={null} />)
     expect(screen.getByRole('heading', { level: 1 }).innerHTML).toBe('Get in touch')
