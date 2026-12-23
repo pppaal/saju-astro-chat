@@ -1,12 +1,17 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
-import { signOut, useSession } from 'next-auth/react'
 import { ENABLED_SERVICES } from '@/config/enabledServices'
 import GoogleLoginPanel from '@/components/auth/GoogleLoginPanel'
-import { clearClientCacheAndSignOut } from '@/lib/auth/clearClientCache'
+import { SMALL_LINKS } from '@/components/site/links'
+import { useMenuAccount } from '@/components/site/useMenuAccount'
+
+const ACCOUNT_ICONS: Record<string, string> = {
+  '/profile': '👤',
+  '/tarot/history': '🔮',
+  '/pricing': '💳',
+}
 
 interface MenuDrawerPanelProps {
   open: boolean
@@ -17,61 +22,16 @@ interface MenuDrawerPanelProps {
 }
 
 /**
- * 사이트 전체에서 공유하는 햄버거 드로어 패널.
+ * 아직 새 룩(components/site)으로 바뀌지 않은 화면들이 쓰는 햄버거 드로어 패널.
+ * 항목 · 이름 · 로그인 · 로그아웃 규칙은 새 메뉴(SiteMenu)와 한 곳을 같이 쓴다(useMenuAccount, links).
  * 메뉴 항목은 어디서나 동일. 단, 타로 컨텍스트일 때만 '타로 리딩 기록' 노출.
  * 패널 색은 variant 로만 결정 — 로그인 상태에 따른 자동 색 변화 없음.
  */
-export function MenuDrawerPanel({
-  open,
-  onClose,
-  locale,
-  variant = 'dark',
-}: MenuDrawerPanelProps) {
-  const [loginPanelOpen, setLoginPanelOpen] = useState(false)
-  const [profileName, setProfileName] = useState<string | null>(null)
-  const { data: session, status } = useSession()
-  const pathname = usePathname()
-  const isAuthed = status === 'authenticated'
-  const userName =
-    profileName ||
-    session?.user?.name ||
-    session?.user?.email ||
-    (isAuthed ? 'Account' : null)
+export function MenuDrawerPanel({ open, onClose, locale, variant = 'dark' }: MenuDrawerPanelProps) {
+  const { isAuthed, userName, loginPanelOpen, openLoginPanel, accountLinks, signOutNow } =
+    useMenuAccount(open, onClose)
   const isKo = locale === 'ko'
-  const isInTarot = pathname?.startsWith('/tarot') ?? false
   const isLight = variant === 'light'
-
-  useEffect(() => {
-    if (!open) setLoginPanelOpen(false)
-  }, [open])
-
-  // session.user.name 은 OAuth cache 라 사용자가 프로필에서 이름 바꿔도
-  // 안 갱신됨. drawer 열릴 때 /api/me/profile 의 최신 user.name 가져오기.
-  useEffect(() => {
-    if (!isAuthed) {
-      setProfileName(null)
-      return
-    }
-    if (!open) return
-    let cancelled = false
-    fetch('/api/me/profile', {
-      credentials: 'include',
-      cache: 'no-store',
-      headers: { 'Cache-Control': 'no-cache' },
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (cancelled) return
-        const name = (data?.user?.name as string | undefined) || (data?.name as string | undefined)
-        if (name && name.trim()) setProfileName(name.trim())
-      })
-      .catch(() => {
-        /* keep session.user.name fallback */
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [isAuthed, open])
 
   useEffect(() => {
     if (!open) return
@@ -100,9 +60,7 @@ export function MenuDrawerPanel({
     ? 'text-stone-500 hover:text-stone-900 hover:bg-stone-100'
     : 'text-white/85 hover:text-white hover:bg-white/10'
 
-  const authRowClass = isLight
-    ? 'bg-stone-100 text-stone-800'
-    : 'bg-white/[0.04] text-white/90'
+  const authRowClass = isLight ? 'bg-stone-100 text-stone-800' : 'bg-white/[0.04] text-white/90'
 
   const authBtnClass = isLight
     ? 'bg-stone-100 text-stone-800 hover:bg-stone-200'
@@ -199,7 +157,7 @@ export function MenuDrawerPanel({
             ) : !loginPanelOpen ? (
               <button
                 type="button"
-                onClick={() => setLoginPanelOpen(true)}
+                onClick={openLoginPanel}
                 aria-expanded={false}
                 aria-controls="menu-drawer-login-panel"
                 className={`flex w-full items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer
@@ -248,47 +206,23 @@ export function MenuDrawerPanel({
           >
             {isKo ? '계정' : 'Account'}
           </p>
-          <Link
-            href="/profile"
-            onClick={onClose}
-            className={`flex items-center gap-3 px-3 py-2.5 rounded-xl ${linkClass}`}
-          >
-            <span aria-hidden="true" className="inline-flex w-5 items-center justify-center">
-              👤
-            </span>
-            <span className="text-sm">{isKo ? '내 정보' : 'My Info'}</span>
-          </Link>
-          {isAuthed && isInTarot && (
+          {accountLinks.map((link) => (
             <Link
-              href="/tarot/history"
+              key={link.href}
+              href={link.href}
               onClick={onClose}
               className={`flex items-center gap-3 px-3 py-2.5 rounded-xl ${linkClass}`}
             >
               <span aria-hidden="true" className="inline-flex w-5 items-center justify-center">
-                🔮
+                {ACCOUNT_ICONS[link.href]}
               </span>
-              <span className="text-sm">{isKo ? '타로 리딩 기록' : 'My Tarot Readings'}</span>
+              <span className="text-sm">{isKo ? link.ko : (link.oldEn ?? link.en)}</span>
             </Link>
-          )}
-          <Link
-            href="/pricing"
-            onClick={onClose}
-            className={`flex items-center gap-3 px-3 py-2.5 rounded-xl ${linkClass}`}
-          >
-            <span aria-hidden="true" className="inline-flex w-5 items-center justify-center">
-              💳
-            </span>
-            <span className="text-sm">{isKo ? '크레딧 충전' : 'Recharge Credits'}</span>
-          </Link>
+          ))}
           {isAuthed && (
             <button
               type="button"
-              onClick={() => {
-                onClose()
-                // Purge SW caches before sign-out so the next user on a
-                // shared device can't see this user's data.
-                void clearClientCacheAndSignOut(() => signOut({ callbackUrl: '/' }))
-              }}
+              onClick={signOutNow}
               className={`flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer text-left ${linkClass}`}
             >
               <span aria-hidden="true" className="inline-flex w-5 items-center justify-center">
@@ -302,27 +236,16 @@ export function MenuDrawerPanel({
         <div
           className={`flex flex-wrap gap-x-4 gap-y-2 px-5 py-4 text-[11px] ${footerBorderClass} ${footerTextClass}`}
         >
-          <Link href="/policy/terms" onClick={onClose} className={footerLinkHoverClass}>
-            {isKo ? '이용약관' : 'Terms'}
-          </Link>
-          <Link href="/policy/privacy" onClick={onClose} className={footerLinkHoverClass}>
-            {isKo ? '개인정보' : 'Privacy'}
-          </Link>
-          <Link href="/policy/refund" onClick={onClose} className={footerLinkHoverClass}>
-            {isKo ? '환불 정책' : 'Refund'}
-          </Link>
-          <Link href="/about" onClick={onClose} className={footerLinkHoverClass}>
-            {isKo ? '소개' : 'About'}
-          </Link>
-          <Link href="/faq" onClick={onClose} className={footerLinkHoverClass}>
-            FAQ
-          </Link>
-          <Link href="/blog" onClick={onClose} className={footerLinkHoverClass}>
-            {isKo ? '블로그' : 'Blog'}
-          </Link>
-          <Link href="/contact" onClick={onClose} className={footerLinkHoverClass}>
-            {isKo ? '문의' : 'Contact'}
-          </Link>
+          {SMALL_LINKS.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              onClick={onClose}
+              className={footerLinkHoverClass}
+            >
+              {isKo ? link.ko : link.en}
+            </Link>
+          ))}
         </div>
       </aside>
     </>
