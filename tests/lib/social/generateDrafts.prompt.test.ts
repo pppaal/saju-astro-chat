@@ -655,11 +655,11 @@ describe('spend-up: plain words, 4th deep candidate, series slot (2026-12)', () 
     }
   })
 
-  it('series brief: year-vs-your-animal angle, engine details, CTA to the free /2027 preview, no banned copy', () => {
+  it('series brief: year-vs-your-animal angle, engine details, CTA to the page of that animal, no banned copy', () => {
     // 2027-01-20 = Ox 의 세 번째 차례, 연지 대 띠(branch) 면.
     const topic = seriesTopic('2027-01-20')!
     const cta = ctaUrlFor('zodiac', topic.subject)
-    expect(cta).toMatch(/\/2027$/)
+    expect(cta).toMatch(/\/korean-zodiac\/ox$/)
     const user = buildPrompt('en', 'zodiac', topic.subject, cta, {
       angle: 'A',
       format: 'classic',

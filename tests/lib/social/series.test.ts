@@ -31,11 +31,11 @@ import { ZODIAC_ANIMALS, getAnimalBySlug } from '@/lib/fortune/zodiacDaily'
 import { HANGUL_RE, SKY_CLAIM_RE, bannedHits, copySafetyHits } from '@/lib/social/publicTextRules'
 import { holidayNameEn, usHolidayName } from '@/lib/social/holidays'
 import { computeDayPillarIndices } from '@/lib/saju/dayPillar'
+import { isYearAnimal } from '@/lib/zodiacYear/animals'
 
 afterEach(() => {
   vi.useRealTimers()
   delete process.env.SOCIAL_SERIES
-  delete process.env.YEAR_REPORT_2027
 })
 
 function everyDay(from: string, to: string): string[] {
@@ -120,8 +120,9 @@ describe('y2027 topics', () => {
     expect(first.series).toBe('y2027')
     expect(first.slug).toBe('rat')
     expect(first.subject.nameEn).toBe('2027 Fire Goat year for Rat-year people')
-    // 성장 계획 #2 — y2027 글의 링크는 무료 2027 미리보기(띠 운세 페이지가 아니다).
-    expect(first.subject.ctaPath).toBe('/2027')
+    // y2027 글의 링크는 그 동물의 2027 쪽(띠 운세 페이지가 아니다). 우리 주소는 Sheep 대신 goat.
+    expect(first.subject.ctaPath).toBe('/korean-zodiac/rat')
+    expect(seriesTopic('2027-01-02')!.subject.ctaPath).toBe('/korean-zodiac/goat')
     expect(first.subject.tagsEn).toEqual(['#yearoftherat', '#lunarnewyear'])
     expect(first.angleEn).toMatch(/year vs the reader's own birth-year animal/)
     expect(first.angleEn).toMatch(/Never compare two animals with each other/)
@@ -201,7 +202,7 @@ describe('y2027 topics', () => {
     const ipchun = seriesTopic('2027-02-03')!
     expect(ipchun.slug).toBe('all')
     expect(ipchun.subject.nameEn).toBe('The Fire Goat year starts tonight, 8:46pm ET (5:46pm PT)')
-    expect(ipchun.subject.ctaPath).toBe('/2027')
+    expect(ipchun.subject.ctaPath).toBe('/korean-zodiac')
     const text = ipchun.subject.keywordsEn.join(' | ')
     expect(text).toContain('begins the Goat year tonight, Wed Feb 3, 8:46pm ET (5:46pm PT)')
     // 2026-12 리뷰: "this moment"(2027년 2/3 8:46pm ET) 기준이 아니라 각자 태어난 해의 입춘 기준.
@@ -225,28 +226,6 @@ describe('y2027 topics', () => {
     expect(lnyText).toContain('2027 in Korean astrology: yin Fire over Earth, the Fire Goat')
     // 2/7 은 이제 다음 7일 시리즈(설명 글이 하루 늦게 나가지 않는다).
     expect(seriesTopic('2027-02-07')!.series).toBe('week12')
-  })
-})
-
-describe('y2027 links when the year report flag is off (/2027 is a 404)', () => {
-  it('animal days fall back to /fortune/<animal>, Ipchun and Lunar New Year to /fortune, with the old link truth', () => {
-    process.env.YEAR_REPORT_2027 = 'off'
-    const first = seriesTopic('2026-12-26')!
-    expect(first.series).toBe('y2027')
-    expect(first.subject.ctaPath).toBe('/fortune/rat')
-    expect(first.angleEn).toMatch(/free daily reading for this animal/)
-    expect(first.angleEn).not.toMatch(/2027 preview/)
-    const facts = seriesYearFacts()
-    const ipchun = seriesTopic(facts.ipchunEtDate)!
-    expect(ipchun.subject.ctaPath).toBe('/fortune')
-    expect(ipchun.angleEn).toMatch(/free daily readings for all 12 animals/)
-    const lny = seriesTopic(facts.lunarNewYear)!
-    expect(lny.subject.ctaPath).toBe('/fortune')
-    expect(lny.angleEn).toMatch(/free daily readings for all 12 animals/)
-    // 다시 켜면 /2027.
-    delete process.env.YEAR_REPORT_2027
-    expect(seriesTopic('2026-12-26')!.subject.ctaPath).toBe('/2027')
-    expect(seriesTopic(facts.ipchunEtDate)!.subject.ctaPath).toBe('/2027')
   })
 })
 
@@ -336,8 +315,8 @@ describe('week12 topics', () => {
     expect(seriesTopic('2027-02-19')!.slug).toBe('horse')
   })
 
-  it('every series frame says what the YouTube link really opens (y2027: the free 2027 preview; week12: a daily reading)', () => {
-    // 2026-12 리뷰: 12띠 한눈에·입춘·설 틀엔 링크 약속 줄이 없었다. 성장 계획 #2(2026-12-18): y2027 은 /2027.
+  it('every series frame says what the YouTube link really opens (y2027: the animal in 2027; week12: a daily reading)', () => {
+    // 2026-12 리뷰: 12띠 한눈에·입춘·설 틀엔 링크 약속 줄이 없었다.
     for (const date of ['2026-12-21', '2027-02-08']) {
       const t = seriesTopic(date)!
       expect(t.series, date).toBe('week12')
@@ -350,10 +329,12 @@ describe('week12 topics', () => {
     for (const date of ['2026-12-26', '2027-01-15', '2027-02-03', '2027-02-06']) {
       const t = seriesTopic(date)!
       expect(t.series, date).toBe('y2027')
-      expect(t.subject.ctaPath, date).toBe('/2027')
       expect(t.angleEn, date).toContain(
-        "The YouTube link opens a free 2027 preview made from the reader's own birth date"
+        t.slug === 'all'
+          ? 'The YouTube link opens a free page about 2027 for all 12 animals'
+          : 'The YouTube link opens a free page about this animal in 2027'
       )
+      expect(t.angleEn, date).toContain('not a personal forecast')
       expect(t.angleEn, date).toContain('never mention a price')
       expect(t.angleEn, date).not.toContain('daily reading')
     }
@@ -418,10 +399,13 @@ describe('every series subject Dec 2026 – Mar 2027 is safe to hand to the writ
       const publicish = [s.nameEn, ...s.keywordsEn].join('\n')
       expect(bannedHits(publicish), date).toEqual([])
       expect(SKY_CLAIM_RE.test(publicish), date).toBe(false)
-      // 링크 대상: y2027 은 /2027(무료 미리보기), week12 는 /fortune 또는 /fortune/<엔진 slug>.
+      // 링크 대상: y2027 은 /korean-zodiac 또는 /korean-zodiac/<동물>, week12 는 /fortune 또는 /fortune/<엔진 slug>.
       const p = s.ctaPath!
-      if (t!.series === 'y2027') expect(p, date).toBe('/2027')
-      else {
+      if (t!.series === 'y2027') {
+        const [, hub, animal] = p.split('/')
+        expect(hub, date).toBe('korean-zodiac')
+        expect(animal === undefined ? t!.slug === 'all' : isYearAnimal(animal), p).toBe(true)
+      } else {
         expect(p === '/fortune' || /^\/fortune\/[a-z]+$/.test(p), `${date}: ${p}`).toBe(true)
         if (p !== '/fortune') expect(getAnimalBySlug(p.split('/')[2]), p).not.toBeNull()
       }
@@ -429,7 +413,10 @@ describe('every series subject Dec 2026 – Mar 2027 is safe to hand to the writ
     }
     expect(existsSync(path.join(process.cwd(), 'src/app/fortune/[animal]/page.tsx'))).toBe(true)
     expect(existsSync(path.join(process.cwd(), 'src/app/fortune/page.tsx'))).toBe(true)
-    expect(existsSync(path.join(process.cwd(), 'src/app/2027/page.tsx'))).toBe(true)
+    expect(existsSync(path.join(process.cwd(), 'src/app/korean-zodiac/[animal]/page.tsx'))).toBe(
+      true
+    )
+    expect(existsSync(path.join(process.cwd(), 'src/app/korean-zodiac/page.tsx'))).toBe(true)
   })
 
   it('week-ahead details never say "today", careful days skip holidays (US + Seollal), no fear/money/health/pair words', () => {

@@ -472,29 +472,29 @@ that post's category, with UTM tags. No Claude call — the sentences are fixed 
 `src/lib/social/selfLinkReply.ts` (two per category, picked by date) and must pass the public
 text rules (no bait, no question, no @/#, no other link; the link must be our own domain).
 
-| Category                 | Link                  |
-| ------------------------ | --------------------- |
-| tarot                    | `/tarot/daily`        |
-| saju · astrology         | `/free`               |
-| calendar                 | `/calendar`           |
-| compatibility            | `/compatibility/free` |
-| zodiac                   | `/fortune`            |
-| y2027 series post (§15)  | `/2027`               |
-| week12 series post (§15) | `/fortune/<animal>`   |
+| Category                 | Link                      |
+| ------------------------ | ------------------------- |
+| tarot                    | `/tarot/daily`            |
+| saju · astrology         | `/free`                   |
+| calendar                 | `/calendar`               |
+| compatibility            | `/compatibility/free`     |
+| zodiac                   | `/fortune`                |
+| y2027 series post (§15)  | `/korean-zodiac/<animal>` |
+| week12 series post (§15) | `/fortune/<animal>`       |
 
 Every link is `https://destinypal.com<path>?utm_source=threads&utm_medium=self_reply&utm_campaign=<category>`
 (a series post uses `utm_campaign=y27_<animal>` or `wk_<animal>` — still one reply a day; the series
 post is the day's first Threads post). Since the growth plan (2026-12-18, pack 1) calendar posts link
-to `/calendar` (free, no sign-in: a birth date shows the month) instead of `/free`, and y2027 posts
-link to the free 2027 preview `/2027` (`/2027?utm_source=threads&utm_medium=self_reply&utm_campaign=y27_<animal>`)
-instead of the daily `/fortune/<animal>` page. If the year-report flag is off (`YEAR_REPORT_2027=off`,
-`/2027` is a 404), y2027 self-replies and the y2027 YouTube CTA fall back to the old `/fortune/<animal>`
-(animal days) or `/fortune` (Ipchun, Lunar New Year) with the old daily-reading wording, the same switch
-that hides `/2027` on home, `/free`, the sitemap and the calendar. No birth data is ever put in a link or a tag.
+to `/calendar` (free, no sign-in: a birth date shows the month) instead of `/free`. A y2027 post about
+one animal links to that animal's own 2027 page (`/korean-zodiac/<animal>`, the Goat is `goat` there and
+`sheep` only in the older addresses), and the Ipchun and Lunar New Year posts to `/korean-zodiac`. Before
+these pages existed the link was `/2027`, which asks for a birth date and never named the animal. The
+campaign stays `y27_<animal>`, so the visits before and after can be compared. No birth data is ever put
+in a link or a tag.
 Example: "Today's free tarot pull is here: https://destinypal.com/tarot/daily?utm_source=…".
 The calendar sentences promise only what `/calendar` gives ("Your good and take-it-easy days this
-month, free:"); the y2027 sentences only what `/2027` gives ("A free preview of your 2027, from your
-birth date:"), never a price. The `/fortune` and `/fortune/<animal>` sentences never say "today's"
+month, free:"); the y2027 sentences only what the page gives ("Every month of 2027 for this animal, with
+dates, free:"), never a price. The `/fortune` and `/fortune/<animal>` sentences never say "today's"
 (regular zodiac: "Free daily Chinese zodiac fortune for every sign:"): those pages run on the KST
 date, so from about 10 am ET they show the next day's reading.
 
@@ -547,7 +547,9 @@ daily-rotating anonymous visitor hash is unchanged.
   the in-app browsers are still counted by the app token, and visits from a desktop browser by
   the referrer. Growth plan (free-first, 2026-12-18): once pack 1 is live, move both bio links to
   `https://destinypal.com/calendar?utm_source=<threads|instagram>&utm_medium=bio&utm_campaign=bio_cal`;
-  from Dec 26 to Feb 6 use `https://destinypal.com/2027?utm_source=<threads|instagram>&utm_medium=bio&utm_campaign=bio_y27`,
+  from Dec 26 use `https://destinypal.com/2027?utm_source=<threads|instagram>&utm_medium=bio&utm_campaign=bio_y27`,
+  from the day the Korean zodiac pages are live until Feb 9
+  `https://destinypal.com/korean-zodiac?utm_source=<threads|instagram>&utm_medium=bio&utm_campaign=bio_goat`,
   then back to the `/calendar` link. Tags stay lowercase and never carry birth data.
 - Saved calendar files (`.ics` from `/calendar` and the free `/2027` preview) carry a `URL:` line
   and the description line "Your full month: destinypal.com/calendar?utm_source=ics", so visits
@@ -922,7 +924,7 @@ together. `SOCIAL_CARD_DESIGN=legacy` still works for every frame.
    draft cron now writes **two** series drafts: the y2027 animal post and the week12 all-animal
    list (`extraSeriesFor`, `seriesForDay` in `src/lib/social/series.ts`). Outside the window
    (Dec 21, Feb 8 …) nothing changes. On Threads the y2027 post is still the day's first post
-   and keeps the one self-link reply (`/2027`); the list comes second. The list counts toward the
+   and keeps the one self-link reply (`/korean-zodiac/<animal>`); the list comes second. The list counts toward the
    day-pillar family cap (saju, calendar, zodiac: at most 2 a day before the other categories): if
    two family posts are already out, the list waits behind the non-family posts like any third
    family post. The repeat guard applies as usual. If the y2027 draft is missing that Monday
@@ -954,7 +956,7 @@ together. `SOCIAL_CARD_DESIGN=legacy` still works for every frame.
    (`textProblem`) and the ink route's drawn-text choke point; no hook text, no link, no "you
    will", no money or health words. The call to action is "Your 2027 — link in bio" while the
    free 2027 preview is open, and "Free reading — link in bio" when `YEAR_REPORT_2027` is off
-   (`/2027` is then a 404; the same switch moves the y2027 self-links to `/fortune`). The owner
+   (`/2027` is then a 404). The owner
    moves the bio to `/2027` by hand on Dec 26 (plan §7). The legacy design draws the headline
    and the two time lines; it parses the `li` lines from the URL and draws only lines that pass
    the same drawn-text rules (`drawnTextHits`).

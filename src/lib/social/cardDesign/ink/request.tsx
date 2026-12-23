@@ -234,8 +234,7 @@ export const STORY_COUNTDOWN_CTA = {
 } as const
 /**
  * The countdown's call to action while the free 2027 preview is closed (YEAR_REPORT_2027 off: /2027 is a
- * 404 and the bio does not point there) — the free reading, like the y2027 posts' own links then
- * (series.y2027PreviewLinkOn, same switch).
+ * 404 and the bio does not point there) — the free reading.
  */
 export const STORY_COUNTDOWN_CTA_NO_2027 = {
   ko: '무료 운세 — 프로필 링크',

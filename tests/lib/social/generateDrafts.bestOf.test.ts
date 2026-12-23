@@ -988,8 +988,8 @@ describe('spend-up — boost governor, judge v2, series slot', () => {
       c.userPrompt.includes('Content angle: Series')
     )
     expect(seriesCalls).toHaveLength(3)
-    // 성장 계획 #2 — y2027 시리즈 CTA 는 무료 2027 미리보기.
-    expect(seriesCalls[0].userPrompt).toContain('/2027 (free, no sign-up)')
+    // y2027 시리즈 CTA 는 그 동물의 2027 쪽.
+    expect(seriesCalls[0].userPrompt).toContain('/korean-zodiac/rat (free, no sign-up)')
     // SOCIAL_SERIES=off ⇒ 12 슬롯.
     store.clear()
     process.env.SOCIAL_SERIES = 'off'

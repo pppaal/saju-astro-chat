@@ -224,8 +224,7 @@ describe('spend-up additions stay English-only (US readers)', () => {
         date,
         selfLinkTarget({ category: 'zodiac', series: topic!.series, seriesSlug: topic!.slug })
       )
-      // y2027 ⇒ /2027 (무료 미리보기), week12 ⇒ /fortune.
-      expect(line).toMatch(topic!.series === 'y2027' ? /\/2027\?/ : /\/fortune/)
+      expect(line).toMatch(topic!.series === 'y2027' ? /\/korean-zodiac/ : /\/fortune/)
       expect(HANGUL_RE.test(line)).toBe(false)
     }
   })

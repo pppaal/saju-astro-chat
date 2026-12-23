@@ -204,20 +204,30 @@ describe('links and text', () => {
 const selectLinkTargetFor = (series: 'y2027' | 'week12', slug: string) =>
   selfLinkTarget({ category: 'zodiac', series, seriesSlug: slug })
 
-describe('series first post (series.ts) — y2027 ⇒ /2027, week12 ⇒ /fortune/<animal>, still once a day', () => {
-  it('y2027 drafts link to the free 2027 preview; week12 to the animal page; slug all ⇒ /fortune', () => {
-    const y = selfLinkTarget({ category: 'zodiac', series: 'y2027', seriesSlug: 'sheep' })
-    expect(y).toEqual({ path: '/2027', campaign: 'y27_sheep', series: 'y2027' })
-    expect(selfLinkUrl('zodiac', y)).toBe(
-      'https://destinypal.com/2027?utm_source=threads&utm_medium=self_reply&utm_campaign=y27_sheep'
-    )
-    // 입춘 · 설(slug all) 도 /2027, 이상한 slug 는 캠페인에 쓰지 않는다.
-    expect(selectLinkTargetFor('y2027', 'all')).toEqual({
-      path: '/2027',
-      campaign: 'y27_all',
+describe('series first post (series.ts) — y2027 ⇒ the animal in 2027, week12 ⇒ its daily page, still once a day', () => {
+  it('y2027 drafts link to that animal in 2027; week12 to its daily page; slug all ⇒ the lists', () => {
+    const y = selfLinkTarget({ category: 'zodiac', series: 'y2027', seriesSlug: 'rabbit' })
+    expect(y).toEqual({
+      path: '/korean-zodiac/rabbit',
+      campaign: 'y27_rabbit',
       series: 'y2027',
     })
-    expect(selectLinkTargetFor('y2027', '../admin').campaign).toBe('y27_all')
+    expect(selfLinkUrl('zodiac', y)).toBe(
+      'https://destinypal.com/korean-zodiac/rabbit?utm_source=threads&utm_medium=self_reply&utm_campaign=y27_rabbit'
+    )
+    // 엔진의 slug 는 sheep, 쪽의 주소는 goat. 캠페인 이름은 숫자를 비교할 수 있게 그대로 둔다.
+    expect(selectLinkTargetFor('y2027', 'sheep')).toMatchObject({
+      path: '/korean-zodiac/goat',
+      campaign: 'y27_sheep',
+    })
+    // 입춘 · 설(slug all)은 열두 띠 쪽. 이상한 slug 는 주소에도 캠페인에도 쓰지 않는다.
+    for (const slug of ['all', '../admin']) {
+      expect(selectLinkTargetFor('y2027', slug)).toEqual({
+        path: '/korean-zodiac',
+        campaign: 'y27_all',
+        series: 'y2027',
+      })
+    }
     const w = selfLinkTarget({ category: 'zodiac', series: 'week12', seriesSlug: 'all' })
     expect(w).toEqual({ path: '/fortune', campaign: 'wk_all', series: 'week12' })
     // 이상한 slug 는 경로로 쓰지 않는다.
@@ -230,31 +240,11 @@ describe('series first post (series.ts) — y2027 ⇒ /2027, week12 ⇒ /fortune
     })
   })
 
-  it('year report flag off (/2027 is a 404): y2027 falls back to /fortune/<animal> and the old daily wording', () => {
-    process.env.YEAR_REPORT_2027 = 'off'
-    try {
-      const y = selectLinkTargetFor('y2027', 'rat')
-      expect(y).toEqual({ path: '/fortune/rat', campaign: 'y27_rat', series: 'y2027' })
-      expect(selectLinkTargetFor('y2027', 'all').path).toBe('/fortune')
-      for (const slug of ['all', ...ZODIAC_ANIMALS.map((a) => a.slug)]) {
-        const target = selectLinkTargetFor('y2027', slug)
-        for (const day of ['2026-12-26', '2026-12-27']) {
-          const text = selfLinkText('zodiac', day, target)
-          expect(text, text).not.toMatch(/2027|birth date/i)
-          expect(text, text).toMatch(/https:\/\/destinypal\.com\/fortune/)
-          expect(selfLinkTextProblems(text, selfLinkUrl('zodiac', target)), text).toEqual([])
-        }
-      }
-    } finally {
-      delete process.env.YEAR_REPORT_2027
-    }
-    expect(selectLinkTargetFor('y2027', 'rat').path).toBe('/2027')
-  })
-
   it('every series target page exists in the app and every series text passes the rules', () => {
-    expect(existsSync(path.join(process.cwd(), 'src/app/2027/page.tsx'))).toBe(true)
-    expect(existsSync(path.join(process.cwd(), 'src/app/fortune/page.tsx'))).toBe(true)
-    expect(existsSync(path.join(process.cwd(), 'src/app/fortune/[animal]/page.tsx'))).toBe(true)
+    for (const page of ['korean-zodiac', 'fortune']) {
+      expect(existsSync(path.join(process.cwd(), `src/app/${page}/page.tsx`))).toBe(true)
+      expect(existsSync(path.join(process.cwd(), `src/app/${page}/[animal]/page.tsx`))).toBe(true)
+    }
     for (const series of ['y2027', 'week12'] as const) {
       expect(SERIES_SELF_LINK_TEMPLATES[series]).toHaveLength(2)
       for (const slug of ['all', ...ZODIAC_ANIMALS.map((a) => a.slug)]) {
@@ -267,17 +257,19 @@ describe('series first post (series.ts) — y2027 ⇒ /2027, week12 ⇒ /fortune
     }
   })
 
-  it('y2027 text promises only the free 2027 preview (birth date) — no daily reading, price or "today"', () => {
+  it('y2027 text promises only what the page gives — no daily reading, birth date, price or "today"', () => {
     for (const slug of ['all', ...ZODIAC_ANIMALS.map((a) => a.slug)]) {
       const target = selectLinkTargetFor('y2027', slug)
       for (const day of ['2026-12-26', '2026-12-27', '2027-02-03']) {
         const text = selfLinkText('zodiac', day, target)
+        expect(text, text).toMatch(slug === 'all' ? /^All 12 animals in 2027/ : /this animal/i)
         expect(text, text).toMatch(/2027/)
         expect(text, text).toMatch(/free/i)
-        expect(text, text).toMatch(/birth date/i)
-        expect(text, text).not.toMatch(/daily|\btoday|\$|credit|money|health|you will|you'll/i)
+        expect(text, text).not.toMatch(
+          /daily|\btoday|birth date|\$|credit|money|health|you will|you'll/i
+        )
         expect(text, text).toMatch(
-          /: https:\/\/destinypal\.com\/2027\?utm_source=threads&utm_medium=self_reply&utm_campaign=y27_/
+          /: https:\/\/destinypal\.com\/korean-zodiac(\/[a-z]+)?\?utm_source=threads&utm_medium=self_reply&utm_campaign=y27_/
         )
       }
     }
@@ -330,7 +322,7 @@ describe('series first post (series.ts) — y2027 ⇒ /2027, week12 ⇒ /fortune
     expect(r).toMatchObject({ status: 'posted', postId: 'T_SERIES', category: 'zodiac' })
     const calls = forms()
     expect(calls[0].form.text).toContain(
-      'https://destinypal.com/2027?utm_source=threads&utm_medium=self_reply&utm_campaign=y27_rabbit'
+      'https://destinypal.com/korean-zodiac/rabbit?utm_source=threads&utm_medium=self_reply&utm_campaign=y27_rabbit'
     )
     expect(calls.filter((c) => c.url.endsWith('/threads_publish'))).toHaveLength(1)
     // 같은 날 두 번째 실행은 아무것도 달지 않는다.

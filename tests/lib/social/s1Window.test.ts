@@ -3,7 +3,7 @@
 // 소셜 S1 — 2026-12-18 ~ 2027-02-08 을 주입한 시계로 하루씩 돈다(Graph API 는 fetch mock, Redis 는 메모리
 // mock, LLM 없음):
 //   · 월요일 12띠 목록이 y2027 창 안에서도 나간다(12/21 · 12/28 · 1/4 · 1/11 · 1/18 · 1/25 · 2/1 · 2/8) —
-//     y2027 글이 그날 첫 Threads 글(셀프 링크 /2027), 일진 가족 상한(하루 2)과 반복 방지는 그대로.
+//     y2027 글이 그날 첫 Threads 글(셀프 링크 /korean-zodiac/<동물>), 일진 가족 상한(하루 2)과 반복 방지는 그대로.
 //   · 입춘 카운트다운 스토리는 12/26 ~ 2/3 매일 한 장(2/3 은 "Tonight", 입춘 순간 전), 2/3 뒤엔 없다.
 //     하루 스토리는 언제나 상한(3) 이하.
 //   · 주간 스토리는 "THIS WEEK" 머리말.
@@ -302,7 +302,7 @@ async function runThreadsDay(date: string): Promise<SocialPostDraft[]> {
 }
 
 describe('Threads day — the y2027 post stays first, the list second, family cap 2', () => {
-  it('every window Monday: y2027, then the list, then non-family posts; self-link goes to /2027', async () => {
+  it('every window Monday: y2027, then the list, then non-family posts; self-link goes to the animal', async () => {
     const mondays = windowDates().filter((d) => extraSeriesFor(d))
     expect(mondays).toEqual([
       '2026-12-28',
@@ -321,7 +321,7 @@ describe('Threads day — the y2027 post stays first, the list second, family ca
       expect(family.map((d) => d.id)).toEqual(['y27', 'wk-all'])
       const first = pickFirstThreadsPost(h.byDate[date] as SocialPostDraft[])
       expect(first?.draft.id).toBe('y27')
-      expect(selfLinkTarget(first!.draft).path).toBe('/2027')
+      expect(selfLinkTarget(first!.draft).path).toMatch(/^\/korean-zodiac\/[a-z]+$/)
     }
   })
 
@@ -559,7 +559,7 @@ describe('Stories over the window — countdown Dec 26 - Feb 3, never over the c
     )
   })
 
-  it('countdown CTA follows the /2027 preview switch (YEAR_REPORT_2027), like the y2027 links', () => {
+  it('countdown CTA follows the /2027 preview switch (YEAR_REPORT_2027)', () => {
     const b = buildStoryFrame('countdown', {
       date: '2027-01-20',
       drafts: [],
