@@ -10,8 +10,7 @@ export default async function ApiDocsPage() {
   const { title, lead, here, text, links } = API_WORDS[locale]
   return (
     <SitePage locale={locale} title={title} lead={lead} width="text">
-      <Section title={here}>
-        <p>{text}</p>
+      <Section title={here} lead={text}>
         <LinkList items={links} />
       </Section>
     </SitePage>
