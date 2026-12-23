@@ -476,7 +476,7 @@ export function useChatApi({
         const normalizedContent = normalizeCounselorResponse(result.content, effectiveLang)
         flushFinalMessage(normalizedContent)
         // 스트림이 ||FOLLOWUP|| 마커 전에 끊겼다면(모바일 LTE drop / 서버 idle
-        // abort) 이 메시지에 incomplete 마킹 — MessageRow 가 "다시 시도" 칩을
+        // abort) 이 메시지에 incomplete 마킹 — Thread 가 "다시 시도" 칩을
         // 노출. truncated 는 finalMessage flush 직후 같은 lastAssistant 에 덧씌움.
         if (truncated) {
           setMessages((prev) => {

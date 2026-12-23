@@ -117,7 +117,6 @@ describe('BirthInfoFields 호출처 hint 가드', () => {
       expect.arrayContaining([
         'app/(main)/components/BirthInfoModal.tsx',
         'app/compatibility/free/page.tsx',
-        'app/compatibility/components/form/PersonCard.tsx',
         'app/profile/components/CircleAddModal.tsx',
         'app/profile/components/ProfileEditModal.tsx',
       ])

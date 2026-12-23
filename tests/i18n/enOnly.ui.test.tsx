@@ -207,7 +207,6 @@ describe('credit modals + counselor sidebar — every t() key exists in en and k
   const COMPONENTS = [
     'src/components/ui/CreditDepletedModal.tsx',
     'src/components/ui/CreditRewardModal.tsx',
-    'src/components/destiny-map/CounselorSidebar.tsx',
   ]
 
   for (const file of COMPONENTS) {
