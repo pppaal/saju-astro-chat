@@ -23,11 +23,18 @@ import { withShareUtm } from '@/lib/share/shareUtm'
 import { KO_ENABLED } from '@/i18n/localeSwitch'
 import { MonthMarksGrid } from '@/components/share/MonthMarksGrid'
 import { LIGHT_MARKS, MARK_WORDS, decodeMarks, markDataUri } from '@/lib/share/dayMarks'
+import { getServerLocale } from '@/components/seo/SEO'
+import { asCoupleShare, coupleMetadata } from '@/components/compatibility/couple/shared'
+import { SharedCoupleReport } from '@/components/compatibility/couple/SharedCoupleReport'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
 
-type PageProps = { params: Promise<{ token: string }> }
+type PageProps = {
+  params: Promise<{ token: string }>
+  /** ?to=friend: 두 사람이 아닌 친구에게 보낸 커플 리포트 링크. */
+  searchParams?: Promise<{ to?: string | string[] }>
+}
 
 const GOLD = '#e8cc8a'
 const GOLD_SOFT = '#d4b572'
@@ -72,7 +79,7 @@ const LIGHT_CURVE = {
 // 각 분기 제목은 이미 '— DestinyPal' 을 달고 있다 — absolute 로 루트 템플릿('%s | DestinyPal')이
 // 브랜드를 한 번 더 붙이지 않게 하고(' — DestinyPal | DestinyPal'), canonical 은 홈('/', 루트 기본값)이
 // 아니라 이 공유 주소 자신을 가리킨다(noindex 는 그대로).
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: Pick<PageProps, 'params'>): Promise<Metadata> {
   const { token } = await params
   const meta = await shareMetadata(token)
   return {
@@ -87,6 +94,8 @@ async function shareMetadata(token: string): Promise<Metadata> {
   if (!reading) {
     return { title: 'DestinyPal Tarot', robots: { index: false, follow: false } }
   }
+  const couple = asCoupleShare(reading)
+  if (couple) return coupleMetadata(couple, await getServerLocale())
   // 화면 문구 언어 — 공유한 사람의 언어(isKo)를 따르되, 영어 전용(KO_ENABLED=false) 중엔
   // 옛 한국어 공유도 UI 문구는 영어로. 저장된 본문(헤드라인 등)은 공유 당시 언어 그대로다.
   const isKo = KO_ENABLED && reading.isKo
@@ -164,7 +173,7 @@ async function shareMetadata(token: string): Promise<Metadata> {
   }
 }
 
-export default async function SharedReadingPage({ params }: PageProps) {
+export default async function SharedReadingPage({ params, searchParams }: PageProps) {
   const { token } = await params
   const reading = await getShareLink(token)
   if (!reading) notFound()
@@ -175,6 +184,20 @@ export default async function SharedReadingPage({ params }: PageProps) {
   // 타로 조회수가 전체 조회수로 뻥튀기됐다. 종류 무관 총량은 'share.viewed' 로,
   // 타로 고유 조회는 종류 분기(레거시 타로 = kind 미매치)에서 따로 세게 둔다.
   recordCounter('share.viewed', 1)
+
+  // 새 커플 리포트 — 두 언어가 다 들어 있어 읽는 사람의 언어로. 열린 횟수는 세지도 보여 주지도 않는다.
+  const couple = asCoupleShare(reading)
+  if (couple) {
+    recordCounter('compatibility.share.viewed', 1)
+    return (
+      <SharedCoupleReport
+        locale={await getServerLocale()}
+        report={couple.report}
+        from={couple.from}
+        toFriend={(await searchParams)?.to === 'friend'}
+      />
+    )
+  }
 
   // 화면 문구 언어 — 공유한 사람의 언어(isKo)를 따르되, 영어 전용(KO_ENABLED=false) 중엔
   // 옛 한국어 공유도 UI 문구는 영어로. 저장된 본문(헤드라인 등)은 공유 당시 언어 그대로다.

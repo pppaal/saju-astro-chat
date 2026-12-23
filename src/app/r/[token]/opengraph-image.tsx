@@ -26,6 +26,9 @@ import { loadOgFonts } from '@/lib/share/ogFont'
 import { DARK_MARKS, MARK_WORDS, decodeMarks, markDataUri } from '@/lib/share/dayMarks'
 import { MonthMarksOg } from '@/lib/share/monthMarksOg'
 import { dowHeads } from '@/lib/calendar-engine/plain/plainWords'
+import { getServerLocale } from '@/components/seo/SEO'
+import { asCoupleShare } from '@/components/compatibility/couple/shared'
+import { couplePreviewImage } from '@/lib/compatibility/couplePicture/preview'
 
 export const runtime = 'nodejs'
 export const size = { width: 1200, height: 630 }
@@ -97,6 +100,15 @@ export default async function Image({ params }: { params: Promise<{ token: strin
   const displayDomain = siteBaseUrl()
     .replace(/^https?:\/\//, '')
     .replace(/\/$/, '')
+
+  // ── 새 커플 리포트 — 두 그림 + 두 사람의 한 문장(생일 · 숫자 없음) ──
+  const couple = asCoupleShare(reading)
+  if (couple) {
+    return couplePreviewImage(couple.report, {
+      locale: await getServerLocale(),
+      site: displayDomain,
+    })
+  }
 
   // ── 하루(일진) — 점수 + 한 줄 + 이달 흐름 곡선 ──
   if (reading && isDayShare(reading)) {

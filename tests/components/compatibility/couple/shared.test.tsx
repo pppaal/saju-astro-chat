@@ -1,0 +1,107 @@
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('next/navigation', () => ({ usePathname: () => '/r/token' }))
+vi.mock('next-auth/react', () => ({
+  useSession: () => ({ data: null, status: 'unauthenticated' }),
+  signIn: vi.fn(),
+}))
+
+import { asCoupleShare } from '@/components/compatibility/couple/shared'
+import { replyFor, SharedCoupleReport } from '@/components/compatibility/couple/SharedCoupleReport'
+import { ToastProvider } from '@/components/ui/Toast'
+import { I18nProvider } from '@/i18n/I18nProvider'
+import type { CoupleSharePayload } from '@/lib/compatibility/coupleReport/types'
+import { axe } from '../../../a11y/axe-helper'
+import { CRUSH_LINK, DATING_LINK } from './fixtures'
+
+const open = ({ report, from }: CoupleSharePayload, toFriend = false) =>
+  render(
+    <I18nProvider initialLocale="en">
+      <ToastProvider>
+        <SharedCoupleReport locale="en" report={report} from={from} toFriend={toFriend} />
+      </ToastProvider>
+    </I18nProvider>
+  ).container
+
+const writeText = vi.fn(async (_text: string) => {})
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 23, 12) })
+  writeText.mockClear()
+  vi.stubGlobal('navigator', { ...window.navigator, clipboard: { writeText } })
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
+
+describe('what goes back into the chat', () => {
+  const { report } = DATING_LINK
+  it('has the count only when more than half is true', () => {
+    expect(replyFor(report, 0, false, 'en')).toBe('I read ours.')
+    expect(replyFor(report, 2, false, 'en')).toBe('I read ours.')
+    expect(replyFor(report, 3, false, 'en')).toBe('I read ours. 3 of 5 are true.')
+    expect(replyFor(report, 1, true, 'en')).toBe('I read yours. Now I want one, too.')
+    expect(replyFor(report, 5, true, 'en')).toBe('I read yours. 5 of 5 are true.')
+  })
+
+  it('is a friend’s own answer for a crush, without the other name', () => {
+    const reply = replyFor(CRUSH_LINK.report, 0, true, 'en')
+    expect(reply).toBe('I read it. Call me, we have to talk about the Mountain.')
+  })
+
+  it('has a Korean pair for each', () => {
+    for (const ticked of [0, 5]) {
+      for (const friend of [true, false]) {
+        expect(replyFor(report, ticked, friend, 'ko')).toMatch(/[가-힣]/)
+        expect(replyFor(report, ticked, friend, 'ko')).not.toMatch(/\{|\}/)
+      }
+    }
+  })
+})
+
+describe('the page behind a link', () => {
+  it('lets the other one tick and answer', async () => {
+    const container = open(DATING_LINK)
+    expect((await axe(container)).violations).toEqual([])
+    const boxes = screen.getAllByRole('checkbox')
+    for (const box of boxes.slice(0, 4)) fireEvent.click(box)
+    expect(screen.getByText('You ticked 4 of 5.')).toBeTruthy()
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: 'Send it back' })[0])
+    })
+    expect(writeText).toHaveBeenCalledWith('I read ours. 4 of 5 are true.')
+    // The old list of messages has it, too. tokens.css hides that one on paper.
+    const paper = container.querySelector<HTMLElement>('[data-paper]')
+    expect(paper?.textContent).toContain('Copied. Paste it in your chat.')
+  })
+
+  it('has one main button, and for a friend that is the way to an own report', () => {
+    const container = open(DATING_LINK, true)
+    const main = [...container.querySelectorAll('main a, main button')].filter((el) =>
+      el.className.includes('buttonMain')
+    )
+    expect(new Set(main.map((el) => el.textContent))).toEqual(
+      new Set(['Try it with your own two birthdays'])
+    )
+  })
+
+  it('shows dates that are not over yet, and none that never came', () => {
+    open(DATING_LINK)
+    expect(screen.getByText('Monday, January 4')).toBeTruthy()
+    cleanup()
+    open({ ...DATING_LINK, report: { ...DATING_LINK.report, dates: null } })
+    expect(screen.queryByText('Dates for the two of you')).toBeNull()
+    expect(screen.queryByText('Comparing both your calendars, day by day')).toBeNull()
+  })
+})
+
+describe('which links are couple links', () => {
+  it('only finished reports of this version', () => {
+    expect(asCoupleShare(DATING_LINK)).toBe(DATING_LINK)
+    expect(asCoupleShare(null)).toBeNull()
+    expect(asCoupleShare({ v: 1, kind: 'compatibility', verdict: 'x' })).toBeNull()
+    expect(asCoupleShare({ v: 1, kind: 'couple-invite', person: {} })).toBeNull()
+  })
+})
