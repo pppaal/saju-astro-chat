@@ -17,6 +17,9 @@ vi.mock('@/components/tarot/table/fonts', () => {
 import TarotTable from '@/components/tarot/table/TarotTable'
 
 const tap = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
+/** 첫 카드는 값을 말하고, 그다음 카드들은 말하지 않는다. */
+const FIRST_TURN = 'Turn it for me uses 1 credit'
+const TO_THE_ANSWER = ['And if I look?', 'Turn it for me', 'So what tips it?', 'Turn it for me']
 
 async function toFirstCard(api: TableApi) {
   const view = render(
@@ -36,8 +39,17 @@ async function toFirstCard(api: TableApi) {
 beforeEach(() => {
   session.status = 'authenticated'
   window.sessionStorage.clear()
+  // 움직임을 줄인 기기: 카드는 바로 넘어가고 말은 한 번에 나온다.
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('prefers-reduced-motion'),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }))
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 describe('TarotTable with a stand-in server', () => {
   it('can be walked from the question to the end, asking for one paid reading', async () => {
@@ -46,23 +58,20 @@ describe('TarotTable with a stand-in server', () => {
     const save = vi.spyOn(api, 'save')
     const reply = vi.spyOn(api, 'reply')
     await toFirstCard(api)
-    const turn = await screen.findByRole('button', { name: 'Turn it over (uses 1 credit)' })
+    const turn = await screen.findByRole('button', { name: FIRST_TURN })
     expect(read).not.toHaveBeenCalled()
     fireEvent.click(turn)
     await screen.findByText(READING_JSON.cards[0].title)
     tap('Not quite')
-    expect(screen.getByText(READING_JSON.cards[0].notQuite)).toBeTruthy()
-    tap('Next card')
-    tap('Turn it over')
-    tap('Next card')
-    tap('Turn it over')
-    tap('So, my answer')
-    expect(screen.getByText(READING_JSON.headline)).toBeTruthy()
-    expect(screen.getByText(READING_JSON.ifNot)).toBeTruthy()
-    expect(screen.queryByText(READING_JSON.ifYes)).toBeNull()
+    expect(document.body.textContent).toContain(READING_JSON.cards[0].notQuite)
+    TO_THE_ANSWER.forEach(tap)
+    tap('So, stay or look?')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(READING_JSON.headline)
+    expect(document.body.textContent).toContain(READING_JSON.ifNot)
+    expect(document.body.textContent).not.toContain(READING_JSON.ifYes)
 
     fireEvent.change(screen.getByLabelText('Your answer'), { target: { value: 'The people' } })
-    tap('Answer (1 credit)')
+    tap('Send 1 credit')
     await screen.findByText(/Then start with the people/)
     expect(reply).toHaveBeenCalledTimes(1)
 
@@ -91,7 +100,7 @@ describe('TarotTable with a stand-in server', () => {
 
     session.status = 'authenticated'
     render(<TarotTable api={api} />)
-    await screen.findByRole('button', { name: 'Turn it over (uses 1 credit)' })
+    await screen.findByRole('button', { name: FIRST_TURN })
     expect(deal).toHaveBeenCalledTimes(1)
   })
 
@@ -117,7 +126,7 @@ describe('TarotTable with a stand-in server', () => {
     const read = vi.spyOn(again, 'read')
     const deal = vi.spyOn(again, 'deal')
     render(<TarotTable api={again} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Turn it over (uses 1 credit)' }))
+    fireEvent.click(await screen.findByRole('button', { name: FIRST_TURN }))
     expect(deal).not.toHaveBeenCalled()
     await screen.findByText(READING_JSON.cards[0].title)
     expect(read).toHaveBeenCalledTimes(1)
@@ -180,18 +189,12 @@ describe('TarotTable with a stand-in server', () => {
     const reply = vi.spyOn(api, 'reply')
     await toFirstCard(api)
     fireEvent.click(await screen.findByRole('button', { name: /uses 1 credit/ }))
-    for (const name of [
-      'Next card',
-      'Turn it over',
-      'Next card',
-      'Turn it over',
-      'So, my answer',
-    ]) {
+    for (const name of ['Sounds like me', ...TO_THE_ANSWER, 'So, stay or look?']) {
       fireEvent.click(await screen.findByRole('button', { name }))
     }
     fireEvent.change(screen.getByLabelText('Your answer'), { target: { value: 'The people' } })
     const send = async (times: number) => {
-      tap('Answer (1 credit)')
+      tap('Send 1 credit')
       await waitFor(() => expect(reply).toHaveBeenCalledTimes(times))
       await screen.findByRole('alert')
     }

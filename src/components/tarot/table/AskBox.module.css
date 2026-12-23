@@ -1,0 +1,157 @@
+.asks {
+  margin-top: 28px;
+  scroll-margin-top: 16px;
+}
+
+.asks:focus {
+  outline: none;
+}
+
+.asks h2 {
+  margin: 0 0 14px;
+  font: 500 29px/1.12 var(--serif);
+  letter-spacing: -0.018em;
+  text-wrap: balance;
+}
+
+.label {
+  margin: 0 0 2px;
+  color: var(--ink3);
+  font: italic 500 22px/1.2 var(--serif);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.chip {
+  --min: 47px;
+  --pad: 4px 16px;
+
+  border: 1.6px solid var(--ink);
+  border-radius: 26px 22px 25px 23px / 24px 26px 22px 25px;
+  background: rgba(255, 252, 244, 0.55);
+  color: var(--ink);
+  font: 400 17px/1.25 var(--sans);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.chip[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.box {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  margin-top: 14px;
+  border-bottom: 2px solid var(--ink);
+}
+
+/* 이 줄 전체가 글 쓰는 곳이라 테두리 대신 밑줄이 붉어진다. */
+.box:focus-within {
+  border-bottom-color: var(--seal);
+}
+
+.box textarea {
+  flex: 1;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 54px;
+  max-height: 40vh;
+  padding: 13px 0 10px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  font: italic 500 21px/1.35 var(--serif);
+  resize: none;
+}
+
+.box textarea:focus {
+  outline: none;
+}
+
+.box textarea::placeholder {
+  color: var(--ink3);
+  opacity: 1;
+}
+
+.send {
+  --min: 46px;
+  --pad: 0 16px;
+
+  flex: none;
+  margin-bottom: 4px;
+  border: 0;
+  background: var(--ink);
+  clip-path: var(--cut);
+  color: var(--paper);
+  font: 600 17px/1.2 var(--sans);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.send small {
+  margin-left: 4px;
+  font-weight: 400;
+  font-size: 16px;
+}
+
+/* 값은 누르기 전에도 읽혀야 한다. */
+.send:disabled {
+  opacity: 1;
+  background: none;
+  color: var(--ink3);
+  cursor: default;
+}
+
+.fine {
+  composes: fine from './TarotTable.module.css';
+  clear: both;
+  margin: 10px 0 0;
+}
+
+.cost {
+  composes: fine from './TarotTable.module.css';
+  margin: 8px 0 0;
+}
+
+/* ── 주고받은 말 ── */
+
+.mine {
+  margin: 18px 0 14px;
+  font: italic 500 25px/1.2 var(--serif);
+  color: var(--ink2);
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.answered::after {
+  display: block;
+  clear: both;
+  content: '';
+}
+
+.trouble {
+  display: grid;
+  gap: 12px;
+  margin: 14px 0 18px;
+}
+
+.trouble p {
+  margin: 0;
+  padding-left: 14px;
+  border-left: 3px solid var(--seal);
+  line-height: 1.4;
+}
+
+@media (min-width: 900px) and (min-height: 480px) {
+  .asks h2 {
+    font-size: 36px;
+  }
+}

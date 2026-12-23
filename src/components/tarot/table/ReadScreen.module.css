@@ -1,0 +1,243 @@
+/* 카드는 Stage 가 그린다. 여기서는 카드 자리(ReadScreen 이 재서 넘기는 top · --under)를 피해 앉는다. */
+
+.read {
+  position: absolute;
+  inset: 0;
+}
+
+.seat {
+  position: absolute;
+  margin: 0;
+  transform: translateX(-50%);
+  font: italic 500 23px/1.15 var(--serif);
+  white-space: nowrap;
+  transition: opacity 0.2s;
+}
+
+/* 카드가 크게 들리면 그 밑의 글은 비켜 준다(BendCard 가 켠다). */
+:global([data-lifting]) .seat,
+:global([data-lifting]) .turn {
+  opacity: 0;
+}
+
+/* ── 뒤집기 ── */
+
+.turn {
+  position: absolute;
+  top: var(--under);
+  right: 20px;
+  left: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  transition: opacity 0.2s;
+}
+
+.line {
+  min-height: 27px;
+  margin: 0 0 10px;
+  font: 500 23px/1.15 var(--serif);
+  text-wrap: balance;
+}
+
+.turnButton {
+  composes: button from './TarotTable.module.css';
+  width: 100%;
+  max-width: 360px;
+}
+
+.turnButton small {
+  font-weight: 400;
+  font-size: 16px;
+}
+
+.price {
+  composes: fine from './TarotTable.module.css';
+  margin: 8px 0 0;
+}
+
+/* ── 읽기 ── */
+
+.words {
+  position: absolute;
+  top: var(--under);
+  right: 0;
+  bottom: calc(var(--foot) + 62px);
+  left: 0;
+  overflow-y: auto;
+  padding: 0 20px 26px;
+  overscroll-behavior: contain;
+  /* 글이 카드 밑과 단추 위에서 뚝 잘리지 않고 옅어진다. 위쪽은 내려 읽는 동안에만. */
+  --above: 0px;
+
+  mask-image: linear-gradient(transparent, #000 var(--above), #000 calc(100% - 20px), transparent);
+  animation: rise 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+.words[data-cut] {
+  --above: 20px;
+}
+
+.read .words:focus {
+  outline: none;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.title {
+  margin: 0 0 6px;
+  font: 500 29px/1.12 var(--serif);
+  letter-spacing: -0.018em;
+  text-wrap: balance;
+}
+
+.bar {
+  position: absolute;
+  right: 20px;
+  bottom: var(--foot);
+  left: 20px;
+  display: flex;
+  gap: 12px;
+}
+
+.main,
+.other {
+  --pad: 8px 10px;
+
+  flex: 1;
+}
+
+.main {
+  composes: button from './TarotTable.module.css';
+}
+
+.other {
+  composes: lineButton from './TarotTable.module.css';
+}
+
+.more {
+  --min: 46px;
+  --pad: 0;
+
+  position: absolute;
+  z-index: 3;
+  right: 14px;
+  bottom: calc(var(--foot) + 60px);
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 3px 10px rgba(58, 38, 18, 0.4);
+  color: var(--paper);
+  cursor: pointer;
+  animation: nudge 1.8s ease-in-out 3;
+}
+
+.more svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@keyframes nudge {
+  50% {
+    transform: translateY(4px);
+  }
+}
+
+@media (max-height: 639px) {
+  .seat,
+  .line {
+    font-size: 21px;
+  }
+
+  .line {
+    margin-bottom: 6px;
+  }
+
+  .title {
+    font-size: 26px;
+  }
+}
+
+/* ── 카드가 왼쪽, 글이 오른쪽(isBeside) ── */
+
+.read[data-beside] .turn,
+.read[data-beside] .words,
+.read[data-beside] .bar {
+  right: auto;
+  left: 57%;
+  width: min(460px, 38%);
+}
+
+.read[data-beside] .turn {
+  top: calc(var(--bar) + 40px);
+  align-items: flex-start;
+  text-align: left;
+}
+
+.read[data-beside] .words {
+  top: calc(var(--bar) + 14px);
+  padding: 0 4px 26px 0;
+}
+
+.read[data-beside] .more {
+  right: auto;
+  left: calc(57% + min(460px, 38%) - 46px);
+}
+
+@media (min-width: 900px) and (min-height: 480px) {
+  .seat {
+    font-size: 30px;
+  }
+
+  .read[data-beside] .turn {
+    top: 32%;
+  }
+
+  .line {
+    margin-bottom: 22px;
+    font-size: 36px;
+  }
+
+  .read[data-beside] .words {
+    top: 15%;
+    bottom: calc(7% + 66px);
+  }
+
+  .read[data-beside] .bar {
+    bottom: 7%;
+  }
+
+  .read[data-beside] .more {
+    bottom: calc(7% + 64px);
+  }
+
+  .title {
+    margin-bottom: 14px;
+    font-size: 42px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .words,
+  .more {
+    animation: none;
+  }
+
+  .seat,
+  .turn {
+    transition: none;
+  }
+}

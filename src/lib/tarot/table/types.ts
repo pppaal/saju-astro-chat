@@ -2,7 +2,7 @@
 //
 // 타로 테이블 전체가 같이 쓰는 말. 화면 · 서버 · 테스트가 이 파일만 보고 따로 만들 수 있어야 한다.
 
-import type { DrawnCard } from '@/lib/tarot/tarot.types'
+import type { Card, DrawnCard } from '@/lib/tarot/tarot.types'
 import type { AppLocale } from '@/i18n/localeSwitch'
 
 export type TableLang = AppLocale
@@ -109,3 +109,9 @@ export interface TableReading {
 }
 
 export type { DrawnCard }
+
+/** 그림과 이름만 있으면 되는 곳(상 위의 카드 · 공유 그림)이 받는 카드. 뜻풀이는 화면까지 오지 않아도 된다. */
+export interface FaceCard {
+  readonly card: Pick<Card, 'id' | 'name' | 'nameKo'>
+  readonly isReversed: boolean
+}

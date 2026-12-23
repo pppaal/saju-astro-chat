@@ -1,0 +1,46 @@
+.part,
+.waiting {
+  margin: 0 0 9px;
+  line-height: 1.47;
+  text-wrap: pretty;
+}
+
+.waiting {
+  opacity: 0;
+}
+
+.arriving {
+  animation: arrive 0.3s ease-out backwards;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+
+/* 그림의 한 곳을 가리키는 말. 누르면 다시 동그라미가 쳐진다. */
+.look,
+.card {
+  composes: word from './TarotTable.module.css';
+  font-weight: 600;
+  text-decoration-thickness: 2.5px;
+  cursor: pointer;
+}
+
+.look {
+  text-decoration-color: var(--seal);
+}
+
+/* 다른 카드 이름. 누르면 그 카드를 보여 준다. */
+.card {
+  text-decoration-color: rgba(30, 26, 22, 0.45);
+}
+
+@media (min-width: 900px) and (min-height: 480px) {
+  .part,
+  .waiting {
+    margin-bottom: 15px;
+  }
+}

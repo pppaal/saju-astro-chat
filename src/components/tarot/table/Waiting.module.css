@@ -1,0 +1,60 @@
+.waiting p {
+  margin: 8px 0 0;
+  line-height: 1.47;
+  text-wrap: pretty;
+}
+
+.waiting .title {
+  margin: 0 0 6px;
+  font: 500 29px/1.12 var(--serif);
+  letter-spacing: -0.018em;
+  text-wrap: balance;
+}
+
+/* 글줄처럼 놓인다: 글이 가운데로 모이는 곳에서는 함께 모인다. */
+.pencil {
+  display: inline-block;
+  width: 160px;
+  height: 20px;
+  vertical-align: top;
+}
+
+/* 기다리는 동안 빨간 연필이 같은 줄을 자꾸 긋는다. */
+.pencil path {
+  fill: none;
+  stroke: var(--seal);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 0.26 1;
+  animation: scribble 1.5s linear infinite;
+}
+
+@keyframes scribble {
+  from {
+    stroke-dashoffset: 0.26;
+  }
+
+  to {
+    stroke-dashoffset: -1;
+  }
+}
+
+@media (max-height: 639px) {
+  .waiting .title {
+    font-size: 26px;
+  }
+}
+
+@media (min-width: 900px) and (min-height: 480px) {
+  .waiting .title {
+    margin-bottom: 14px;
+    font-size: 42px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pencil path {
+    animation: none;
+    stroke-dasharray: none;
+  }
+}

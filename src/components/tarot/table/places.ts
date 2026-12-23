@@ -147,3 +147,19 @@ export function placeOf(
   if (view === 'open') return openPlace(i, open.at, open.reading, size)
   return rowPlace(i, seats, size)
 }
+
+/** 답 위의 줄에서 왼쪽 위부터 차례로, 몇 번째로 뽑은 카드인지. */
+export const rowOrder = (seats: readonly Pick<Seat, 'id'>[], size: TableSize): number[] =>
+  seats
+    .map((_, i) => ({ i, at: rowPlace(i, seats, size) }))
+    .sort((a, b) => a.at.y - b.at.y || a.at.x - b.at.x)
+    .map(({ i }) => i)
+
+/** 열어 놓은 카드 위의 제목과 아래의 글이 시작되는 높이. */
+export function aroundCard({ y, w }: Place, size: TableSize, reading: boolean) {
+  const half = cardHeight(w) / 2
+  return {
+    title: y - half - (isDesk(size) ? 48 : reading || isLying(size) ? 29 : 34),
+    words: y + half + (reading ? 12 : isSmall(size) ? 10 : 18),
+  }
+}

@@ -202,6 +202,27 @@ export function pressInk(drawing: InkDrawing, options: PressOptions): InkPlates 
   return { ink: inkCanvas, tint: tintCanvas }
 }
 
+/**
+ * 종이 위에 두 판을 얹는다. w = 그릴 너비(픽셀).
+ * stampTint 를 주면 색 판은 그 함수가 얹는다 — 판이 움직이며 내려앉는 장면에서 쓴다.
+ */
+export function drawPlates(
+  ctx: CanvasRenderingContext2D,
+  { ink, tint }: InkPlates,
+  x: number,
+  y: number,
+  w: number,
+  stampTint?: (tint: HTMLCanvasElement, x: number, y: number) => void
+): void {
+  const h = (w * ink.height) / ink.width
+  const [right, down] = INK_REGISTER.map((off) => (off * w) / INK_CARD_WIDTH)
+  ctx.fillStyle = INK_COLORS.stock
+  ctx.fillRect(x, y, w, h)
+  if (stampTint) stampTint(tint, x + right, y + down)
+  else ctx.drawImage(tint, x + right, y + down, w, h)
+  ctx.drawImage(ink, x, y, w, h)
+}
+
 /** 종이 위에 두 판을 얹은 완성 그림을 그린다. w = 그릴 너비(픽셀). */
 export function drawInk(
   ctx: CanvasRenderingContext2D,
@@ -211,11 +232,5 @@ export function drawInk(
   w: number,
   options: Omit<PressOptions, 'scale'> = {}
 ): void {
-  const scale = w / INK_CARD_WIDTH
-  const h = (drawing.height ?? INK_CARD_HEIGHT) * scale
-  const plates = pressInk(drawing, { ...options, scale })
-  ctx.fillStyle = INK_COLORS.stock
-  ctx.fillRect(x, y, w, h)
-  ctx.drawImage(plates.tint, x + INK_REGISTER[0] * scale, y + INK_REGISTER[1] * scale, w, h)
-  ctx.drawImage(plates.ink, x, y, w, h)
+  drawPlates(ctx, pressInk(drawing, { ...options, scale: w / INK_CARD_WIDTH }), x, y, w)
 }

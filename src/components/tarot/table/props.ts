@@ -7,6 +7,7 @@ import type { TableEvent, TableState } from '@/lib/tarot/table/machine'
 import type { TableLang } from '@/lib/tarot/table/types'
 import type { Pile } from './pile'
 import type { Place, TableSize } from './places'
+import type { Opening } from './useOpening'
 
 export interface ScreenProps {
   readonly state: TableState
@@ -20,6 +21,8 @@ export interface ScreenProps {
   readonly calm: boolean
   /** 아직 고르지 않은 뒷면 더미. 첫 화면부터 다 고를 때까지의 화면이 모양을 정한다. */
   readonly pile: Pile
+  /** 방금 뒤집은 카드가 넘어가고 그림이 떠오르는 중인가. 그동안은 글이 기다린다. */
+  readonly opening: Opening
   /** 첫 카드를 뒤집는다 — 크레딧이 쓰인다. 두 번째부터는 쓰이지 않는다. */
   readonly turnNext: () => void
   /** 실패한 리딩을 같은 카드로 다시. */

@@ -1,0 +1,18 @@
+/* 한 화면보다 긴 단계(답 · 간직하기)의 표시. 스크롤하는 동안에도 맨 위의 줄은 그대로 보인다.
+   :has 를 모르는 브라우저에서는 줄이 글과 함께 올라갈 뿐이다. */
+
+.long {
+  position: relative;
+}
+
+/* hidden 은 스크롤되는 상자를 만들어 왼쪽 칸의 sticky 를 막는다. */
+:global([data-step]):has(.long) {
+  overflow: clip;
+}
+
+:global([data-step]):has(.long) > header {
+  position: fixed;
+  background:
+    url('./grain.png') 0 0 / 320px,
+    #f1eadd;
+}

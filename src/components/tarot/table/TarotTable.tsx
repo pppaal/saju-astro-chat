@@ -26,6 +26,7 @@ import { Stage } from './Stage'
 import { StartScreen } from './StartScreen'
 import { TableBar } from './TableBar'
 import styles from './TarotTable.module.css'
+import { useOpening } from './useOpening'
 import { useTable } from './useTable'
 
 const SCREENS: Record<TableStep, ComponentType<ScreenProps>> = {
@@ -79,6 +80,7 @@ export default function TarotTable({ api = tableApi }: { readonly api?: TableApi
   const signedIn = status === 'authenticated'
   const { state, send, turnNext, tryAgain } = useTable({ api, lang, signedIn })
   const calm = useCalm()
+  const opening = useOpening(state, calm)
 
   const room = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState<TableSize | null>(null)
@@ -118,6 +120,7 @@ export default function TarotTable({ api = tableApi }: { readonly api?: TableApi
     size,
     calm,
     pile,
+    opening: opening.opening,
     turnNext,
     tryAgain,
     cameFrom,
@@ -142,6 +145,8 @@ export default function TarotTable({ api = tableApi }: { readonly api?: TableApi
         calm={calm}
         origins={origins}
         spot={pointed?.card === at ? pointed.spot : null}
+        turnNext={turnNext}
+        {...opening}
       />
       <TableBar {...screen} />
       <div ref={words} className={styles.screen}>
