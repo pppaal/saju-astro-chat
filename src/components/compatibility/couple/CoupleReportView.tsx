@@ -30,7 +30,7 @@ export interface CoupleReportViewProps {
 }
 
 /** The visitor's message. The count goes in only when it is a good one. */
-export function messageFor(report: CoupleReport, ticked: readonly string[], locale: SiteLocale) {
+function messageFor(report: CoupleReport, ticked: readonly string[], locale: SiteLocale) {
   const all = tickable(report).length
   const { message, messageWithTicks } = report.messages
   return ticked.length > all / 2

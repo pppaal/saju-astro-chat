@@ -76,7 +76,7 @@ export function fromKnown(known: Known, locale: SiteLocale, deviceZone: string):
 }
 
 /** What is wrong with the birthday in the field, in plain words, or null. */
-export function birthdayProblem(
+function birthdayProblem(
   text: string,
   who: 'me' | 'them',
   { locale, today }: { locale: SiteLocale; today: Day }
