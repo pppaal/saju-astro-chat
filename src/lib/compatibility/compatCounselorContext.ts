@@ -35,6 +35,14 @@ import {
   buildCompatCodeVerdict,
   formatCompatCodeVerdict,
 } from '@/lib/compatibility/compatCodeVerdict'
+import {
+  buildCoupleYearMonths,
+  buildCoupleYears,
+  coupleMonthsCover,
+  formatCoupleYearDetail,
+  formatCoupleYears,
+} from '@/lib/compatibility/coupleTimeline'
+import { pickDetailYears } from '@/lib/destiny/lifeYearQuery'
 
 type Lang = 'ko' | 'en'
 
@@ -226,6 +234,79 @@ function ageOf(date: string | undefined, birthTimeZone: string | undefined, now:
   })
 }
 
+/**
+ * 두 사람 사주 facts — 컨텍스트와 턴마다의 커플 그해 달마다가 같은 정규화를 쓴다.
+ * 시간 미상 → 그쪽 사주는 삼주 판정(용신·신살에 정오 앵커 시주 불포함). 현재 대운(만 나이)의
+ * 기준은 상담사 '오늘' D 의 각자 출생 tz 정오(dayAnchorFor).
+ */
+function pairSajuFacts(
+  a: CompatContextSeed,
+  b: CompatContextSeed,
+  dayAnchorFor: (tz?: string | null) => Date
+) {
+  return collectCompatSajuFacts(
+    {
+      birthDate: a.date,
+      birthTime: a.time,
+      timeUnknown: a.timeUnknown,
+      gender: a.gender,
+      timezone: a.timeZone,
+      longitude: a.longitude,
+    },
+    {
+      birthDate: b.date,
+      birthTime: b.time,
+      timeUnknown: b.timeUnknown,
+      gender: b.gender,
+      timezone: b.timeZone,
+      longitude: b.longitude,
+    },
+    { a: dayAnchorFor(a.timeZone), b: dayAnchorFor(b.timeZone) }
+  )
+}
+
+/**
+ * 턴마다 커플 그해 달마다 — 질문(없으면 바로 앞 user 턴)이 짚은 해·나이(A 기준)·나이대 중 커플 달마다가
+ * 아직 덮지 않은 해(최대 2개)의 달 12줄. 운명상담사 그해 달마다(buildCounselorYearDetail)와 같은 파서.
+ * 캐시 밖(질문마다 다름). 사주를 안 쓰거나 두 사람 seed 가 없으면 ''.
+ */
+export function buildCompatCoupleYearDetail(input: {
+  seeds: CompatContextInput['seeds']
+  viewerTz: string
+  now: Date
+  lang: string
+  sources: DestinySources
+  texts: readonly string[]
+}): string {
+  const [a, b] = input.seeds
+  if (!input.sources.saju || !a || !b) return ''
+  const today = ymdInTz(input.now, input.viewerTz)
+  const years = pickDetailYears(input.texts, {
+    birthYear: Number(a.date.slice(0, 4)),
+    currentYear: Number(today.slice(0, 4)),
+    isCovered: (y) => coupleMonthsCover(y, today, input.viewerTz),
+  })
+  if (!years.length) return ''
+  const localToday = getNowInTimezone(input.viewerTz, input.now)
+  const pair = pairSajuFacts(a, b, (tz) => counselorDayAnchor(localToday, tz || 'UTC'))
+  const lang: Lang = input.lang === 'ko' ? 'ko' : 'en'
+  return years
+    .map((y) =>
+      formatCoupleYearDetail(
+        y,
+        buildCoupleYearMonths(
+          { facts: pair.a.base, gender: a.gender },
+          { facts: pair.b.base, gender: b.gender },
+          y,
+          input.viewerTz
+        ),
+        lang
+      )
+    )
+    .filter(Boolean)
+    .join('\n')
+}
+
 export async function buildCompatCounselorContext(
   input: CompatContextInput
 ): Promise<CompatCounselorContext> {
@@ -296,27 +377,7 @@ export async function buildCompatCounselorContext(
   let astroFailed = false
   const compatSaju =
     sources.saju && person1Seed && person2Seed
-      ? collectCompatSajuFacts(
-          {
-            birthDate: person1Seed.date,
-            birthTime: person1Seed.time,
-            // 시간 미상 → 그쪽 사주는 삼주 판정(용신·신살에 정오 앵커 시주 불포함).
-            timeUnknown: timeUnknownA,
-            gender: person1Seed.gender,
-            timezone: person1Seed.timeZone,
-            longitude: person1Seed.longitude,
-          },
-          {
-            birthDate: person2Seed.date,
-            birthTime: person2Seed.time,
-            timeUnknown: timeUnknownB,
-            gender: person2Seed.gender,
-            timezone: person2Seed.timeZone,
-            longitude: person2Seed.longitude,
-          },
-          // 현재 대운(만 나이)의 기준 — 상담사 '오늘' D 의 각자 출생 tz 정오.
-          { a: dayAnchorFor(person1Seed.timeZone), b: dayAnchorFor(person2Seed.timeZone) }
-        )
+      ? pairSajuFacts(person1Seed, person2Seed, dayAnchorFor)
       : null
   try {
     if (compatSaju) {
@@ -527,6 +588,38 @@ export async function buildCompatCounselorContext(
     }
   }
 
+  // == COUPLE YEARS (decided in code) == — 10년 전 ~ 30년 뒤, 두 사람 평생 지도(사주)의 해마다 판정을
+  // 맞대어 커플 태그·배우자 자리·함께 자리 잡기 좋은 해를 코드가 정한다(coupleTimeline). 해 단위라 stable.
+  let coupleYearsBlock = ''
+  if (person1Seed && person2Seed && compatSaju && !sajuFailed) {
+    try {
+      const lifePerson = (seed: CompatContextSeed, timeUnknown: boolean, cityUnknown: boolean) => ({
+        birthDate: seed.date,
+        birthTime: seed.time,
+        gender: seed.gender,
+        timeZone: seed.timeZone,
+        latitude: seed.latitude,
+        longitude: seed.longitude,
+        birthTimeUnknown: timeUnknown,
+        birthCityUnknown: cityUnknown,
+      })
+      const rows = await buildCoupleYears({
+        a: lifePerson(person1Seed, timeUnknownA, cityUnknownA),
+        b: lifePerson(person2Seed, timeUnknownB, cityUnknownB),
+        seats: {
+          dayA: compatSaju.a.base.pillars.day.branch,
+          dayB: compatSaju.b.base.pillars.day.branch,
+        },
+        now,
+      })
+      coupleYearsBlock = formatCoupleYears(rows, normalizedLang)
+    } catch (err) {
+      logger.warn('[compat counselor] couple years failed', {
+        err: err instanceof Error ? err.message : String(err),
+      })
+    }
+  }
+
   // 각 블록은 빈 string 일 수 있어 filter(Boolean) 으로 거른다.
   const cachedUserContextRaw = [
     codeVerdictBlock,
@@ -538,6 +631,7 @@ export async function buildCompatCounselorContext(
     sajuSynastryBlock,
     astroSynastryBlock,
     compositeChartBlock,
+    coupleYearsBlock,
     timeUnknownNotices,
   ]
     .filter(Boolean)

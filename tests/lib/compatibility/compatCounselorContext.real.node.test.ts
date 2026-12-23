@@ -10,8 +10,8 @@
  *  - C1 == Natal core ==: 기둥·해·달·수성·금성·화성·상승점(사인만, 시각·장소를 알면 하우스),
  *    시간 미상 쪽 달은 '~' 범위 + 정오 값, 상승점 미상,
  *    참여자 줄은 00:00 대신 'time unknown', [Meta] 일주 대안(22:53 이후면 辛丑), [FIXED] 음양.
- *  - C2~C7 == Timing ==: 한 시계 머리줄, 대운(시작일·다음), 세운·월운(지금·다음), 향후 월운 11줄과
- *    공망, 일·월식 5건, 느린 트랜짓·정확각, 정지 줄 1번.
+ *  - C2~C7 == Timing ==: 한 시계 머리줄, 대운(시작일·다음), 세운·월운(지금·다음), 일·월식 5건,
+ *    느린 트랜짓·정확각, 정지 줄 1번, 맨 끝 커플 달마다 13줄(지금 달 + 12개월).
  *  - 원자료만: 판정어·옛 '(this year: …)' 풀이 없음, 모든 날짜는 YYYY-MM-DD.
  *  - 구조: cachedUserContext = stable + '\n' + timing (Timing 이 맨 끝), 같은 입력 → 같은 바이트.
  *  - 라벨 대응: 프롬프트(ko/en)가 이름으로 가리키는 블록 라벨은 컨텍스트에 실제로 있다.
@@ -162,13 +162,16 @@ describeRealEphemeris('compat counselor context — LEAN+ rows (real ephemeris, 
       /^ {2}丙午 A \(Seven Killings\/Direct Officer = Officer-Killings Mix\): 午卯 break month · 午子 clash day · daeun 壬午: 丙壬 clash, 午午 punishment,same branch \| B /m
     )
     expect(timing).toContain('month 庚子 from 2026-12-06 (began today) · next 辛丑 from 2027-01-05')
-    // C7: 향후 월운 11줄(다음 달부터), 각 줄에 두 사람 관계, 공망은 그 줄에.
-    const months = section(timing, 'months ahead').split('\n').slice(1).filter(Boolean)
-    expect(months).toHaveLength(11)
-    expect(months[0]).toMatch(/^ {2}2027-01-05 辛丑 A: .+ \| B: /)
-    expect(months[10]).toMatch(/^ {2}2027-11-07 辛亥 /)
-    expect(months.find((l) => l.includes('2027-04-04 甲辰'))).toMatch(/void 辰 \| B: .*void 辰$/)
-    expect(months.find((l) => l.includes('2027-05-05 乙巳'))).toMatch(/void 巳 \| B: .*void 巳$/)
+    // C7: 커플 달마다(코드 판정) — 지금 달 + 12개월, Timing 맨 끝. 원자료 '향후 월운' 줄은 없다.
+    expect(timing).not.toContain('months ahead')
+    const months = timing
+      .slice(timing.indexOf('== COUPLE MONTHS (decided in code) =='))
+      .split('\n')
+      .filter((l) => /^\d{4}-\d{2}-\d{2} /.test(l))
+    expect(months).toHaveLength(13)
+    expect(months[0]).toMatch(/^2026-12-06 庚子 \(now\) /)
+    expect(months[1]).toMatch(/^2027-01-05 辛丑 /)
+    expect(months[12]).toMatch(/^2027-12-07 壬子 /)
     // C5: 2027 식 5건 — LA 민용 날짜.
     const ecl = section(timing, 'eclipses').split('\n').slice(1).filter(Boolean)
     expect(ecl.map((l) => l.trim().split(' ').slice(0, 3).join(' '))).toEqual([
@@ -197,7 +200,8 @@ describeRealEphemeris('compat counselor context — LEAN+ rows (real ephemeris, 
     expect(stable).toMatch(
       /^A: 庚午\/辛巳\/庚辰\/癸未 · Sun Taurus 9H · Moon Capricorn 4H · Mercury Taurus 8H · Venus Aries 7H · Mars Pisces 6H · ASC Virgo$/m
     )
-    expect(stable).not.toContain('~')
+    // '~'(시간 미상 범위 표시)가 없다 — 코드 판정 블록의 'A~B' 구간 표기는 빼고 본다.
+    expect(stripCodeDecided(stable)).not.toContain('~')
     expect(timing.split('\n')[0]).toBe('== Timing (one clock: Asia/Seoul; today 2026-12-07) ==')
     expect(timing).toContain('month 庚子 from 2026-12-07 (began today) · next 辛丑 from 2027-01-05')
     expect(timing).toMatch(/^ {2}2027-02-07 annular solar Aquarius 17°: /m)

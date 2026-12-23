@@ -4,8 +4,10 @@
  *  - 시계 하나: 보는 사람 tz(resolveViewerTimezone). 세운·월운 창(절입 순간), 식·트랜짓·정지
  *    순간의 날짜는 모두 이 tz 의 민용 날짜다. 대운 경계는 순간이 아니라 민용 생일(daeunAge SSOT).
  *  - 기간 끝은 쓰지 않는다: 'from <시작>' 과 'next X from <다음 시작>'.
- *  - 판정 없음: 운 간지 × 각자 본명의 관계 토큰(표 조회), 십성, 공망, 식 접촉 orb, 트랜짓 orb·날짜.
- *    LLM 이 두 사람의 날짜 줄을 직접 맞춰 읽는다.
+ *  - 대운·세운·지금 월운·식·트랜짓 줄은 원자료: 운 간지 × 각자 본명의 관계 토큰(표 조회), 십성, 공망,
+ *    식 접촉 orb, 트랜짓 orb·날짜.
+ *  - 다음 12개월만 코드 판정: 맨 끝 == COUPLE MONTHS (decided in code) ==(coupleTimeline) — 두 사람의
+ *    월운 판정·커플 태그·배우자 자리·요약 구간. LLM 이 험한 달을 스스로 고르지 않게 한다.
  *  - 하늘 사실(정지·식 위치)은 한 번, 본명 접촉은 사람마다(critic gap 8).
  *  - 마스킹(R6): 시간 미상 → 시주 관계 없음·달은 대상 아님·빠른 점 '~'; 시간 또는 도시 미상 →
  *    앵글·하우스·앵글 파생점 없음.
@@ -43,6 +45,7 @@ import { timingLabels } from '@/lib/destiny/astroSlim'
 import { SIGN_KO_TO_EN } from '@/lib/astrology/signLabels'
 import type { ExactHit } from '@/lib/destiny/skyScan'
 import { logger } from '@/lib/logger'
+import { buildCoupleMonths, formatCoupleMonths } from './coupleTimeline'
 
 type Lang = 'ko' | 'en'
 
@@ -313,9 +316,6 @@ export async function buildCompatTiming(input: CompatTimingInput): Promise<Compa
       undefined
     )
 
-    // 세운 줄이 이미 두 사람의 본명 관계를 실은 간지 — 같은 간지의 향후 월운 줄은 다시 적지 않고
-    // 그 세운 줄을 가리킨다(R8: 한 사실은 한 번 — 같은 relTail 이라 바이트까지 같다).
-    const annualPrinted = new Set<string>()
     // C3 — 세운(지금 + 다음): 그 간지 × 각자 본명 관계 + 그 해 시작일의 각자 대운과의 관계.
     guard(
       'annual',
@@ -323,7 +323,6 @@ export async function buildCompatTiming(input: CompatTimingInput): Promise<Compa
         const at = windowAt((r) => yearWindows(r, tz), today)
         if (!at) return
         const yearsOf: PeriodWindow[] = [at.w, ...(at.next ? [at.next] : [])]
-        for (const y of yearsOf) annualPrinted.add(`${y.stem}${y.branch}`)
         out.push(
           `${L('세운', 'annual')} ${at.w.sajuYear} ${at.w.stem}${at.w.branch}${from(at.w.startDate)}${at.next ? next(`${at.next.sajuYear} ${at.next.stem}${at.next.branch}`, at.next.startDate) : ''}`
         )
@@ -360,29 +359,8 @@ export async function buildCompatTiming(input: CompatTimingInput): Promise<Compa
             `  ${cur.stem}${cur.branch} ${S.map((s) => `${s.label} (${tg(s, cur.stem, cur.branch)}): ${relTail(s, cur.stem, cur.branch)}`).join(' | ')}`
           )
         }
-        if (ahead.length) {
-          out.push(
-            L(
-              '향후 월운 (절입 시작일 · 월주 · A | B 원국 관계):',
-              'months ahead (start date · month pillar · A | B relations to natal):'
-            )
-          )
-          for (const w of ahead) {
-            const gz = `${w.stem}${w.branch}`
-            if (annualPrinted.has(gz)) {
-              out.push(
-                L(
-                  `  ${w.startDate} ${gz} A·B: 위 세운 ${gz} 줄과 같은 원국 관계`,
-                  `  ${w.startDate} ${gz} A, B: same natal relations as the annual ${gz} row above`
-                )
-              )
-              continue
-            }
-            out.push(
-              `  ${w.startDate} ${gz} ${S.map((s) => `${s.label}: ${relTail(s, w.stem, w.branch)}`).join(' | ')}`
-            )
-          }
-        }
+        // 향후 12개월은 맨 끝 == COUPLE MONTHS (decided in code) == 가 커플 태그와 함께 싣는다 —
+        // 원국 관계 토큰을 두 사람치 늘어놓고 LLM 이 험한 달을 고르게 하지 않는다.
       },
       undefined
     )
@@ -516,6 +494,28 @@ export async function buildCompatTiming(input: CompatTimingInput): Promise<Compa
         )
     }
     if (stationsLine) out.push(stationsLine)
+  }
+
+  // ── 커플 달마다(코드 판정) — 지금 달 + 다음 12개월, 두 사람 판정 + 커플 태그 + 배우자 자리 ──
+  const pa = input.persons[0]
+  const pb = input.persons[1]
+  if (pa.saju && pb.saju) {
+    const block = guard(
+      'couple months',
+      () =>
+        formatCoupleMonths(
+          buildCoupleMonths(
+            { facts: pa.saju!, gender: pa.gender },
+            { facts: pb.saju!, gender: pb.gender },
+            today,
+            tz
+          ),
+          lang,
+          today
+        ),
+      ''
+    )
+    if (block && out.length > 1) out.push(block)
   }
 
   return { text: out.length > 1 ? out.join('\n') : '', degraded }

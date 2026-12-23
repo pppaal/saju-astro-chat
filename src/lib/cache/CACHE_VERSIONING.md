@@ -95,6 +95,17 @@ both and one table row that describes both changes.
 following it could write `v20` with yet another format. Resolve a later conflict with a value above
 every value in the table.
 
+### Compat timing format versions (`COMPAT_TIMING_FORMAT_VERSION`)
+
+`compat:timing:{vN}:{ENGINE_VERSION_TAG}:…` (`src/lib/compatibility/compatTimingCache.ts`, 1-day TTL)
+holds the compat counselor's `== Timing ==` text. Bump `vN` when `compatTiming.ts` changes the text
+for the same engine output.
+
+| Version | Change                                                                                                                                                                                                                                                                                                                           |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| v2      | Same row changes as counselor `v17` (one clock, month row equal to the next annual pillar points at the annual row, `~Moon` range windows).                                                                                                                                                                                      |
+| v3      | The raw `months ahead` rows are replaced by `== COUPLE MONTHS (decided in code) ==` at the end of the Timing text: next 12 months, each person's engine verdict, a couple tag (both+, A-, B-, both-, mixed), what the month branch does to each spouse seat, pair trine / pair tie shaken, commit months, and code summary runs. |
+
 ### Current values and why they skip past #1704's
 
 The engine-only release ships `SAJU_ENGINE_VERSION` **6** and `CALENDAR_ENGINE_VERSION` **`'v19'`**
