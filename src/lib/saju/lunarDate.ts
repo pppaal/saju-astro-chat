@@ -91,6 +91,24 @@ export function lunarToSolar(
   return { ok: true, solar: { year: solar.year, month: solar.month, day: solar.day } }
 }
 
+/**
+ * 양력 → 음력 { year, month, day, leap }. 없는 날짜거나 표 범위(양력 2050-12-31) 밖이면 null.
+ * lunarToSolar 의 역함수 — 같은 표를 읽는다. 순수 함수.
+ */
+export function solarToLunar(
+  year: number,
+  month: number,
+  day: number
+): { year: number; month: number; day: number; leap: boolean } | null {
+  if (![year, month, day].every(Number.isInteger)) return null
+  const cal = new Calendar()
+  if (!cal.setSolarDate(year, month, day)) return null
+  const got = cal.getLunarCalendar()
+  return got.year
+    ? { year: got.year, month: got.month, day: got.day, leap: Boolean(got.intercalation) }
+    : null
+}
+
 /** 'YYYY-MM-DD' 음력 문자열이 실제로 있는 날짜인가(윤달 플래그 포함). */
 export function isExistingLunarDate(date: string, leap = false): boolean {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date ?? '').trim())

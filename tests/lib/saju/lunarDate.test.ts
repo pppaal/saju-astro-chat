@@ -19,6 +19,7 @@ import {
   lunarDateToSolarString,
   lunarToSolar,
   LUNAR_MAX,
+  solarToLunar,
 } from '@/lib/saju/lunarDate'
 import { calculateSajuData } from '@/lib/saju/saju'
 import { sajuCalculationRequestSchema } from '@/lib/api/zodValidation'
@@ -98,6 +99,30 @@ describe('lunarToSolar — 독립 참조(Intl dangi)와 같은 날짜 집합', (
     expect(isExistingLunarDate('2020-04-29', true)).toBe(true)
     expect(isExistingLunarDate('2020-04-30', true)).toBe(false)
     expect(lunarDateToSolarString('1990-02-30')).toBe('1990-03-26')
+  })
+})
+
+describe('solarToLunar — lunarToSolar 의 역함수', () => {
+  it.each([1955, 1990, 2020, 2023])('%i: 음력 한 해의 모든 날이 Intl dangi 와 같다', (year) => {
+    const ref = dangiDatesOf(year)
+    expect(ref.size).toBeGreaterThan(352)
+    for (const [key, solar] of ref) {
+      const [y, m, d] = solar.split('-').map(Number)
+      const got = solarToLunar(y, m, d)
+      expect(got && `${got.month}${got.leap ? 'L' : ''}-${got.day}`, solar).toBe(key)
+      expect(got?.year).toBe(year)
+      expect(got && lunarToSolar(got.year, got.month, got.day, got.leap)).toEqual({
+        ok: true,
+        solar: { year: y, month: m, day: d },
+      })
+    }
+  })
+
+  it('없는 날짜와 표 범위 밖은 null', () => {
+    expect(solarToLunar(2050, 12, 31)).toEqual({ year: 2050, month: 11, day: 18, leap: false })
+    expect(solarToLunar(2051, 1, 1)).toBeNull()
+    expect(solarToLunar(2023, 2, 30)).toBeNull()
+    expect(solarToLunar(2023, 1.5, 1)).toBeNull()
   })
 })
 
