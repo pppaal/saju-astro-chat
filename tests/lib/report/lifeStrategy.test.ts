@@ -5,6 +5,7 @@
 
 import { describe, it, expect } from 'vitest'
 import { buildLifeStrategy } from '@/lib/report/lifeStrategy'
+import { getLuckyColors, getLuckyDirection } from '@/lib/saju/yongsin'
 import type { SibsinCategoryCount } from '@/lib/saju/sibsinAnalysis'
 
 const cc = (p: Partial<SibsinCategoryCount>): SibsinCategoryCount => ({
@@ -47,6 +48,23 @@ describe('buildLifeStrategy', () => {
   it('귀인 — 한글 일간도 정규화(신 → 辛 → 호랑이·말)', () => {
     const s = buildLifeStrategy({ dayStemHanja: '신' })!
     expect(s.guin!.animals).toEqual(['호랑이띠', '말띠'])
+  })
+
+  it('영어 이름도 함께 준다 — 엔진이 내는 색 · 방향 전부(영어 화면에 한글이 서지 않게)', () => {
+    for (const el of ['목', '화', '토', '금', '수'] as const) {
+      const luckyColors = getLuckyColors(el)
+      const s = buildLifeStrategy({
+        yongsin: { luckyColors, luckyDirection: getLuckyDirection(el), luckyNumbers: [1] },
+      })!
+      expect(s.lucky!.colorsEn).toHaveLength(luckyColors.length)
+      expect([...s.lucky!.colorsEn, s.lucky!.directionEn].join(' ')).toMatch(/^[A-Za-z ]+$/)
+    }
+    const fire = buildLifeStrategy({
+      yongsin: { luckyColors: getLuckyColors('화'), luckyDirection: getLuckyDirection('화') },
+    })!
+    expect(fire.lucky!.colorsEn).toEqual(['Red', 'Orange', 'Purple'])
+    expect(fire.lucky!.directionEn).toBe('South')
+    expect(buildLifeStrategy({ dayStemHanja: '辛' })!.guin!.animalsEn).toEqual(['Tiger', 'Horse'])
   })
 
   it('일간 없으면 귀인 타일 생략', () => {
