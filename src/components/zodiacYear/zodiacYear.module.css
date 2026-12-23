@@ -145,7 +145,10 @@
 
 .leaves {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* All in one row. With very large letters the last ones go to a second row, so that no word breaks. */
+  grid-template-columns: repeat(auto-fit, minmax(3.9rem, 1fr));
+  /* Without this line the row asks for the width of all its leaves and pushes the page wider than the phone. */
+  contain: inline-size;
   gap: var(--site-gap-2);
   max-width: 30rem;
   margin: 0 0 var(--site-gap-4);
@@ -155,12 +158,7 @@
 }
 
 .leaves[data-count='2'] {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   max-width: 18rem;
-}
-
-.leaves[data-count='3'] {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .leaves time {
