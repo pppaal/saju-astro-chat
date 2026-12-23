@@ -104,7 +104,7 @@ describe('SiteMenu', () => {
       '/',
       '/destiny-counselor',
       '/tarot',
-      '/compatibility',
+      '/compatibility/counselor',
       '/profile',
       '/pricing',
       '/policy/terms',
