@@ -1,7 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { Button } from './Button'
+import { Button, IconButton } from './Button'
+import { CloseMark } from './icons'
 import type { SiteLocale } from './links'
 import { Overlay } from './Overlay'
 import styles from './site.module.css'
@@ -13,10 +14,12 @@ export interface DialogProps {
   actions: ReactNode
   /** Escape, or a tap beside the sheet. Must mean "do nothing". */
   onClose: () => void
+  /** Also puts a cross into the corner, with these words for a screen reader. */
+  cross?: string
 }
 
 /** A small sheet that asks or tells one thing. Render it only while it is open. */
-export function Dialog({ title, children, actions, onClose }: DialogProps) {
+export function Dialog({ title, children, actions, onClose, cross }: DialogProps) {
   const id = useId()
   return (
     <Overlay
@@ -25,6 +28,13 @@ export function Dialog({ title, children, actions, onClose }: DialogProps) {
       describedBy={children ? `${id}-text` : undefined}
       onClose={onClose}
     >
+      {cross && (
+        <div className={styles.dialogCross}>
+          <IconButton label={cross} onClick={onClose}>
+            <CloseMark />
+          </IconButton>
+        </div>
+      )}
       <h2 id={`${id}-title`} className={styles.h3}>
         {title}
       </h2>

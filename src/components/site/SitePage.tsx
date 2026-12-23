@@ -27,6 +27,10 @@ export interface SitePageProps {
   children?: ReactNode
 }
 
+/** "Pay-As-You-Go" goes to the next line as one word. */
+const wholeWords = (title: string) =>
+  title.split(/(\S+-\S+)/).map((part, i) => (i % 2 ? <span key={i}>{part}</span> : part))
+
 /** From this many letters on, a title is set a step smaller. */
 const LONG_TITLE: Record<SiteLocale, number> = { en: 40, ko: 20 }
 
@@ -54,7 +58,7 @@ export function SitePage({
                   title.length > LONG_TITLE[locale] ? `${styles.h1} ${styles.h1Long}` : styles.h1
                 }
               >
-                {title}
+                {wholeWords(title)}
               </h1>
               {lead && <p className={styles.lead}>{lead}</p>}
               {intro && <div className={styles.intro}>{intro}</div>}

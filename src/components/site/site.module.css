@@ -188,6 +188,11 @@
   line-height: 1.1;
 }
 
+.h1 > span {
+  display: inline-block;
+  max-width: 100%;
+}
+
 .h2 {
   font-size: var(--site-text-h2);
   letter-spacing: -0.015em;
@@ -270,8 +275,10 @@
   border-radius: var(--site-corner);
 }
 
+/* Its words, not its tap area, line up with the text above. */
 .buttonQuiet.buttonQuiet.buttonQuiet.buttonQuiet {
   min-height: 48px;
+  margin-inline: -6px;
   padding-inline: 6px;
   font-weight: 500;
   text-decoration: underline;
@@ -395,6 +402,11 @@
   gap: var(--site-gap-4);
 }
 
+/* Without a Section around it. */
+.main > .cardGrid {
+  margin-top: var(--site-gap-7);
+}
+
 .card {
   position: relative;
   padding: var(--site-gap-5);
@@ -449,12 +461,14 @@
   border-top: var(--site-line);
 }
 
-.accordion > details {
+.accordion > * {
   border-bottom: var(--site-line);
   scroll-margin-top: var(--site-gap-5);
 }
 
-.accordion > details > summary {
+/* A row is the browser's own <summary>, or a button where the page itself keeps count. */
+.accordion > details > summary,
+.rowButton.rowButton.rowButton.rowButton {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -470,7 +484,18 @@
   display: none;
 }
 
-.accordion > details > summary > h3 {
+.rowButton.rowButton.rowButton.rowButton {
+  width: 100%;
+  padding-inline: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  transform: none;
+}
+
+.accordion > details > summary > h3,
+.accordion > div > h3 {
   flex: 1;
   margin: 0;
   font-size: 1.1875rem;
@@ -478,7 +503,8 @@
   line-height: 1.35;
 }
 
-.accordion > details > summary > svg {
+.accordion > details > summary > svg,
+.rowButton > svg {
   flex: none;
 }
 
@@ -489,7 +515,8 @@
   object-fit: contain;
 }
 
-.accordion > details[open] > summary > svg {
+.accordion > details[open] > summary > svg,
+.rowButton[aria-expanded='true'] > svg {
   transform: rotate(45deg);
 }
 
@@ -724,6 +751,16 @@
 
 .dialogText {
   margin-top: var(--site-gap-3);
+}
+
+.dialogText > * + * {
+  margin-top: var(--site-gap-3);
+}
+
+/* The title runs around it. */
+.dialogCross {
+  float: right;
+  margin: -11px -11px 0 var(--site-gap-2);
 }
 
 .overlay.side {
