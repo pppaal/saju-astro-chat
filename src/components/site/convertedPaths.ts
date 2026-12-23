@@ -8,6 +8,7 @@
 export const CONVERTED_PATHS: readonly `/${string}`[] = [
   // One per line, in alphabetical order.
   '/about',
+  '/api-docs',
   '/auth/*',
   '/blog/*',
   '/compatibility/zodiac/*',
