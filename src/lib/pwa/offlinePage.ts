@@ -151,7 +151,7 @@ document.addEventListener('visibilitychange',function(){
 const OFFLINE_STYLE = `${PLAIN_CSS}html{-webkit-text-size-adjust:100%}
 body{margin:0}
 .dp-plain svg{width:auto;height:clamp(110px,26vh,220px)}
-#offline-status{min-height:3em}
+#offline-status{min-height:3em;margin-bottom:12px}
 `
 
 /** 자체 완결 오프라인 HTML 문서. */

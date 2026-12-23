@@ -119,7 +119,7 @@
 .code {
   margin-top: var(--site-gap-5);
   color: var(--site-ink-3);
-  font-size: var(--site-text-legal);
+  font-size: var(--site-text-small);
 }
 
 @media (min-width: 640px) {
@@ -290,6 +290,7 @@
 
 .buttonWide.buttonWide.buttonWide.buttonWide {
   width: 100%;
+  padding-inline: 14px; /* its words stand in the middle; on a narrow phone they stay on one line */
 }
 
 .buttonCompact.buttonCompact.buttonCompact.buttonCompact {
