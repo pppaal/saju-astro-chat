@@ -6,20 +6,32 @@
 // 크롤러가 78장을 모두 순회한다. 무로그인 · 서버 컴포넌트.
 
 import type { Metadata } from 'next'
-import type { CSSProperties } from 'react'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import type { ReactNode } from 'react'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { generateJsonLd, generateLocalizedMetadata, getServerLocale } from '@/components/seo/SEO'
+import { Facts } from '@/components/site/Article'
+import { LinkList } from '@/components/site/LinkList'
+import type { SiteLocale } from '@/components/site/links'
+import { Prose } from '@/components/site/Prose'
+import { Section } from '@/components/site/Section'
+import { SitePage } from '@/components/site/SitePage'
+import { StepSheet } from '@/components/site/StepSheet'
+import { TextLink } from '@/components/site/TextLink'
+import { CardFace } from '@/components/tarot/cards/CardFace'
+import { MovingCard } from '@/components/tarot/cards/MovingCard'
 import {
   cardAltName,
+  cardDisplayName,
   cardSlug,
   getCardBySlug,
   neighborCards,
   SUIT_LABELS,
 } from '@/lib/tarot/cardPages'
-import { getCardPosterPath } from '@/lib/tarot/tarot.types'
-import { CardArt } from './CardArt'
+import { cardPicture } from '@/lib/tarot/cardPicture'
+import { CARD_WORDS } from '../words'
+import styles from './card.module.css'
+import { meaningParts } from './meaningParts'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -77,41 +89,49 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   )
 }
 
-const sectionTitleStyle: CSSProperties = {
-  fontSize: 20,
-  fontWeight: 700,
-  margin: '0 0 12px',
-  color: '#3c372c',
-}
-
-function KeywordChips({ words }: { words: string[] }) {
+/** One way up of the card: its picture, five words for it, and what it says. */
+function Side({
+  title,
+  keywords,
+  meaning,
+  advice,
+  locale,
+  turned = false,
+  children,
+}: {
+  title: string
+  keywords: readonly string[]
+  meaning: string
+  advice: string
+  locale: SiteLocale
+  turned?: boolean
+  children: ReactNode
+}) {
   return (
-    <ul
-      style={{
-        listStyle: 'none',
-        margin: '0 0 14px',
-        padding: 0,
-        display: 'flex',
-        flexWrap: 'wrap',
-        gap: 8,
-      }}
-    >
-      {words.map((w) => (
-        <li
-          key={w}
-          style={{
-            fontSize: 12.5,
-            padding: '4px 10px',
-            borderRadius: 999,
-            background: 'rgba(169,131,59,0.10)',
-            border: '1px solid rgba(169,131,59,0.25)',
-            color: '#7a6127',
-          }}
-        >
-          {w}
-        </li>
-      ))}
-    </ul>
+    <div className={turned ? `${styles.side} ${styles.turned}` : styles.side}>
+      <div className={styles.picture}>{children}</div>
+      <Section title={title}>
+        <ul className={styles.words}>
+          {keywords.map((word) => (
+            <li key={word}>{word}</li>
+          ))}
+        </ul>
+        <div className={styles.meaning}>
+          <Prose>
+            {meaningParts(meaning, locale).map(({ about, text }) => (
+              <p key={text}>
+                {about && <strong>{about} </strong>}
+                {text}
+              </p>
+            ))}
+            <blockquote>
+              <strong>{CARD_WORDS[locale].card.advice} · </strong>
+              {advice}
+            </blockquote>
+          </Prose>
+        </div>
+      </Section>
+    </div>
   )
 }
 
@@ -123,32 +143,11 @@ export default async function TarotCardPage({ params }: Props) {
   }
   const locale = await getServerLocale()
   const isKo = locale === 'ko'
+  const { list, all, daily, card: w } = CARD_WORDS[locale]
   const { prev, next } = neighborCards(card)
   const altName = cardAltName(card, locale)
-
-  const title = isKo ? `${card.nameKo}(${card.name}) 카드 의미` : `${card.name} Tarot Card Meaning`
-  const upright = isKo
-    ? {
-        keywords: card.upright.keywordsKo,
-        meaning: card.upright.meaningKo,
-        advice: card.upright.adviceKo,
-      }
-    : {
-        keywords: card.upright.keywords,
-        meaning: card.upright.meaning,
-        advice: card.upright.advice,
-      }
-  const reversed = isKo
-    ? {
-        keywords: card.reversed.keywordsKo,
-        meaning: card.reversed.meaningKo,
-        advice: card.reversed.adviceKo,
-      }
-    : {
-        keywords: card.reversed.keywords,
-        meaning: card.reversed.meaning,
-        advice: card.reversed.advice,
-      }
+  const title = w.title(card)
+  const picture = cardPicture(card.id)
 
   const articleJsonLd = generateJsonLd({
     type: 'Article',
@@ -156,7 +155,7 @@ export default async function TarotCardPage({ params }: Props) {
     description: isKo
       ? `타로 ${card.nameKo} 카드의 정방향·역방향 의미와 조언`
       : `Upright and reversed meanings and advice for the ${card.name} tarot card`,
-    image: `${baseUrl}${card.image}`,
+    image: `${baseUrl}${picture?.moving ?? picture?.src ?? card.image}`,
     url: `${baseUrl}/tarot/cards/${slug}`,
     author: { name: 'DestinyPal', url: baseUrl },
   })
@@ -165,149 +164,82 @@ export default async function TarotCardPage({ params }: Props) {
     breadcrumbs: [
       { name: 'Home', url: '' },
       { name: isKo ? 'AI 타로' : 'Tarot', url: '/tarot' },
-      { name: isKo ? '카드 의미 사전' : 'Card Meanings', url: '/tarot/cards' },
-      { name: isKo ? card.nameKo : card.name, url: `/tarot/cards/${slug}` },
+      { name: list, url: '/tarot/cards' },
+      { name: cardDisplayName(card, locale), url: `/tarot/cards/${slug}` },
     ],
   })
 
-  const adviceBox = (text: string) => (
-    <p
-      style={{
-        margin: 0,
-        padding: '12px 16px',
-        borderRadius: 10,
-        background: 'rgba(169,131,59,0.08)',
-        borderLeft: '3px solid #a9833b',
-        fontSize: 14.5,
-        lineHeight: 1.7,
-        color: '#55503f',
-      }}
-    >
-      <strong style={{ color: '#7a6127' }}>{isKo ? '조언 · ' : 'Advice · '}</strong>
-      {text}
-    </p>
-  )
+  const face = <CardFace cardId={card.id} alt={w.picture(card)} size="large" first />
+  const link = (to: typeof card, note: string) => ({
+    href: `/tarot/cards/${cardSlug(to.name)}`,
+    label: cardDisplayName(to, locale),
+    note,
+  })
 
   return (
-    <main
-      style={{
-        minHeight: '100vh',
-        background:
-          'radial-gradient(900px 620px at 25% 8%, rgba(99,124,200,0.07), transparent 60%),' +
-          'radial-gradient(820px 700px at 85% 100%, rgba(212,181,114,0.16), transparent 60%),' +
-          'linear-gradient(160deg, #fbf9f4 0%, #f4efe5 58%, #f8f5ee 100%)',
-        color: '#2a2722',
-      }}
+    <SitePage
+      locale={locale}
+      title={title}
+      intro={
+        <Facts
+          items={[
+            // 영어 페이지엔 한국어 이름(바보·죽음…)을 띄우지 않는다(FX-12). KO 일 때만 영어 원명.
+            ...(altName ? [altName] : []),
+            <TextLink key="suit" href={`/tarot/cards#${card.suit}`}>
+              {SUIT_LABELS[card.suit][locale]}
+            </TextLink>,
+            <TextLink key="list" href="/tarot/cards">
+              {list}
+            </TextLink>,
+          ]}
+        />
+      }
     >
       <JsonLd data={articleJsonLd} />
       <JsonLd data={breadcrumbJsonLd} />
-      <div style={{ maxWidth: 760, margin: '0 auto', padding: '40px 20px 96px' }}>
-        <nav style={{ fontSize: 13, color: '#6c665b', marginBottom: 24 }}>
-          <Link href="/" style={{ color: '#6c665b' }}>
-            {isKo ? '홈' : 'Home'}
-          </Link>
-          {' · '}
-          <Link href="/tarot" style={{ color: '#6c665b' }}>
-            {isKo ? 'AI 타로' : 'Tarot'}
-          </Link>
-          {' · '}
-          <Link href="/tarot/cards" style={{ color: '#6c665b' }}>
-            {isKo ? '카드 의미 사전' : 'Card Meanings'}
-          </Link>
-        </nav>
-
-        <p style={{ fontSize: 13, color: '#a9833b', fontWeight: 600, margin: '0 0 6px' }}>
-          {SUIT_LABELS[card.suit][locale]}
-        </p>
-        <h1
-          style={{
-            fontSize: 30,
-            lineHeight: 1.25,
-            margin: altName ? '0 0 6px' : '0 0 24px',
-            fontWeight: 700,
-          }}
-        >
-          {title}
-        </h1>
-        {/* 영어 페이지엔 한국어 이름(바보·죽음…)을 띄우지 않는다(FX-12). KO 일 때만 영어 원명. */}
-        {altName && <p style={{ fontSize: 14, color: '#8a8474', margin: '0 0 24px' }}>{altName}</p>}
-
-        {/* 카드 그림 — 정지 포스터 먼저(LCP), 움직이는 원본은 누를 때만(FX-06). */}
-        <CardArt
-          posterSrc={getCardPosterPath(card.id)}
-          animatedSrc={card.image}
-          alt={isKo ? `${card.nameKo}(${card.name}) 타로 카드` : `${card.name} tarot card`}
-          hint={isKo ? '카드를 누르면 움직여요' : 'Tap the card to see it move'}
+      <Side
+        title={w.upright}
+        keywords={isKo ? card.upright.keywordsKo : card.upright.keywords}
+        meaning={isKo ? card.upright.meaningKo : card.upright.meaning}
+        advice={isKo ? card.upright.adviceKo : card.upright.advice}
+        locale={locale}
+      >
+        {picture?.moving ? (
+          <MovingCard moving={picture.moving} words={w.motion}>
+            {face}
+          </MovingCard>
+        ) : (
+          face
+        )}
+      </Side>
+      <Side
+        title={w.reversed}
+        keywords={isKo ? card.reversed.keywordsKo : card.reversed.keywords}
+        meaning={isKo ? card.reversed.meaningKo : card.reversed.meaning}
+        advice={isKo ? card.reversed.adviceKo : card.reversed.advice}
+        locale={locale}
+        turned
+      >
+        <CardFace cardId={card.id} alt={w.turned(card)} size="large" reversed />
+      </Side>
+      {/* 전환 훅 — 의미 검색으로 온 방문자를 무료 데일리 → AI 리딩으로 */}
+      <StepSheet
+        title={w.today(card)}
+        text={daily.text}
+        button={{ href: '/tarot/daily', label: daily.button }}
+        also={{ href: '/tarot', label: daily.reading }}
+        wide
+      />
+      <Section title={w.more}>
+        <LinkList items={[link(prev, w.before), link(next, w.after)]} />
+        <Facts
+          items={[
+            <TextLink key="all" href="/tarot/cards">
+              {all}
+            </TextLink>,
+          ]}
         />
-
-        <section style={{ marginBottom: 34 }}>
-          <h2 style={sectionTitleStyle}>{isKo ? '정방향 의미' : 'Upright Meaning'}</h2>
-          <KeywordChips words={upright.keywords} />
-          <p style={{ fontSize: 15.5, lineHeight: 1.85, margin: '0 0 14px', color: '#3c372c' }}>
-            {upright.meaning}
-          </p>
-          {adviceBox(upright.advice)}
-        </section>
-
-        <section style={{ marginBottom: 34 }}>
-          <h2 style={sectionTitleStyle}>{isKo ? '역방향 의미' : 'Reversed Meaning'}</h2>
-          <KeywordChips words={reversed.keywords} />
-          <p style={{ fontSize: 15.5, lineHeight: 1.85, margin: '0 0 14px', color: '#3c372c' }}>
-            {reversed.meaning}
-          </p>
-          {adviceBox(reversed.advice)}
-        </section>
-
-        {/* 전환 훅 — 의미 검색으로 온 방문자를 무료 데일리 → AI 리딩으로 */}
-        <section
-          style={{
-            padding: '18px 20px',
-            borderRadius: 14,
-            background: 'rgba(255,255,255,0.7)',
-            border: '1px solid rgba(169,131,59,0.22)',
-            marginBottom: 36,
-          }}
-        >
-          <p style={{ fontSize: 15, fontWeight: 600, margin: '0 0 10px' }}>
-            {isKo
-              ? `오늘 ${card.nameKo} 카드가 나올까요?`
-              : `Will ${card.name} show up for you today?`}
-          </p>
-          <p style={{ fontSize: 13.5, color: '#6c665b', margin: '0 0 12px', lineHeight: 1.6 }}>
-            {isKo
-              ? '로그인 없이 오늘의 타로 한 장을 무료로 뽑아보세요. 더 깊은 질문은 AI 타로 리딩으로.'
-              : 'Draw a free card of the day — no sign-up. For deeper questions, try an AI tarot reading.'}
-          </p>
-          <p style={{ margin: 0, display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 14 }}>
-            <Link href="/tarot/daily" style={{ color: '#a9833b', fontWeight: 600 }}>
-              {isKo ? '🔮 오늘의 타로 뽑기 →' : '🔮 Card of the day →'}
-            </Link>
-            <Link href="/tarot" style={{ color: '#a9833b', fontWeight: 600 }}>
-              {isKo ? '✨ AI 타로 리딩 →' : '✨ AI tarot reading →'}
-            </Link>
-          </p>
-        </section>
-
-        <nav
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            gap: 12,
-            fontSize: 14,
-            flexWrap: 'wrap',
-          }}
-        >
-          <Link href={`/tarot/cards/${cardSlug(prev.name)}`} style={{ color: '#6c665b' }}>
-            ← {isKo ? prev.nameKo : prev.name}
-          </Link>
-          <Link href="/tarot/cards" style={{ color: '#a9833b', fontWeight: 600 }}>
-            {isKo ? '78장 전체 보기' : 'All 78 cards'}
-          </Link>
-          <Link href={`/tarot/cards/${cardSlug(next.name)}`} style={{ color: '#6c665b' }}>
-            {isKo ? next.nameKo : next.name} →
-          </Link>
-        </nav>
-      </div>
-    </main>
+      </Section>
+    </SitePage>
   )
 }

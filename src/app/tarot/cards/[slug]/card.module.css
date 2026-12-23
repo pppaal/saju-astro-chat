@@ -1,0 +1,81 @@
+/* One way up of a card. On a phone its name and its five words stand beside the picture, so the
+   short answer is in the first screen; the long one follows below. */
+.side {
+  display: flow-root;
+  margin-top: var(--site-gap-6);
+}
+
+.side > section {
+  margin-top: 0;
+}
+
+.picture {
+  float: left;
+  width: calc(100% - 8.75rem); /* leaves the longest of all 780 words room beside it */
+  min-width: 40%;
+  max-width: 17.5rem; /* 280px, what the painted cards measure */
+  margin: 0 var(--site-gap-4) var(--site-gap-4) 0;
+}
+
+/* The same card upside down is known by now: smaller, on the other side. */
+.turned {
+  margin-top: var(--site-gap-7);
+}
+
+.turned > .picture {
+  float: right;
+  width: 7.5rem;
+  margin: var(--site-gap-1) 0 var(--site-gap-4) var(--site-gap-4);
+}
+
+.words {
+  margin: 0 0 var(--site-gap-4);
+  padding: 0;
+  color: var(--site-ink);
+  font-weight: 500;
+  line-height: 1.35;
+  list-style: none;
+}
+
+.words > li {
+  margin-bottom: var(--site-gap-2);
+}
+
+.meaning {
+  clear: both;
+}
+
+/* On a wide screen: the picture on the left, everything else beside it. */
+@media (min-width: 768px) {
+  .side {
+    display: grid;
+    grid-template-columns: clamp(12rem, 27vw, 17.5rem) minmax(0, var(--site-width-text));
+    column-gap: var(--site-gap-7);
+    align-items: start;
+  }
+
+  .turned {
+    margin-top: var(--site-gap-8);
+  }
+
+  .side > .picture {
+    position: sticky;
+    top: var(--site-gap-5);
+    width: auto;
+    margin: 0;
+  }
+
+  .words {
+    font-size: var(--site-text-lead);
+  }
+
+  .words > li {
+    display: inline;
+  }
+
+  /* Stays at the end of the line when the words need two. */
+  .words > li:not(:last-child)::after {
+    content: '\a0\a0·\2002';
+    color: var(--site-ink-3);
+  }
+}
