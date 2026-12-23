@@ -13,6 +13,10 @@
   text-wrap: pretty;
 }
 
+.answer p + .opening {
+  margin-top: var(--site-gap-4);
+}
+
 .answer .opening + * {
   margin-top: var(--site-gap-4);
 }

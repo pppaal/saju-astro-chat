@@ -69,7 +69,7 @@ export function standing(text: string): string {
   if (/^['"‘“]?\*(?!\s)/.test(start) && !/^['"‘“]?\*\*[^*]+\*\*\S*\s*[^\s*]/.test(start))
     return done
   const whole = /[.!?…,;:)”’"。]$/.test(last) ? last : last.slice(0, last.lastIndexOf(' ') + 1)
-  return LONE_MARK.test(whole) ? done : done + whole
+  return LONE_MARK.test(whole) || BOLD_LINE.test(whole) ? done : done + whole
 }
 
 /** One "| a | b |" line with nothing under it yet: only the next line says whether it is a table. */
@@ -98,10 +98,10 @@ function blocksOf(lines: readonly string[], writing: boolean): Block[] {
       flush()
       continue
     }
-    const heading = headingOf(line)
-    if (heading) {
+    const alone = loneLine(line)
+    if (alone) {
       flush()
-      blocks.push(heading)
+      blocks.push(alone)
       continue
     }
     if (TABLE_ROW.test(line) && TABLE_LINE.test(lines[i + 1] ?? '')) {
@@ -139,16 +139,22 @@ function blocksOf(lines: readonly string[], writing: boolean): Block[] {
   return blocks
 }
 
-function headingOf(line: string): Block | null {
+/** A line that stands on its own whatever is around it: a title, or a whole sentence in bold. */
+function loneLine(line: string): Block | null {
   const hashes = line.match(HEADING)
   if (hashes) {
     const words = wordsOf(hashes[2].replace(EMOJI, '').replace(/\*\*|__/g, ''))
     return words.length ? { kind: 'heading', level: hashes[1].length > 3 ? 4 : 3, words } : null
   }
   const bold = line.replace(EMOJI, '').match(BOLD_LINE)
-  if (bold && bold[2].length <= LONGEST_HEADING) {
-    const words = bold[2].trim().replace(/[:：]$/, '')
-    return { kind: 'heading', level: 3, words: wordsOf(`${bold[1]}${words}${bold[3]}`) }
+  if (bold) {
+    const [, before, sentence, after] = bold
+    if (sentence.length > LONGEST_HEADING) {
+      const words = wordsOf(`${before}${sentence.trim()}${after}`)
+      return { kind: 'paragraph', words: [{ mark: 'strong', words }] }
+    }
+    const title = sentence.trim().replace(/[:：]$/, '')
+    return { kind: 'heading', level: 3, words: wordsOf(`${before}${title}${after}`) }
   }
   const framed = line.match(FRAMED_LINE)
   if (framed) return { kind: 'heading', level: 3, words: wordsOf(framed[1] ?? framed[2]) }
@@ -182,7 +188,7 @@ function endOfList(lines: readonly string[], from: number): number {
     if (
       ITEM.test(line) ||
       indentOf(line) >= 2 ||
-      (!gap && !headingOf(line) && !TABLE_ROW.test(line))
+      (!gap && !loneLine(line) && !TABLE_ROW.test(line))
     ) {
       end = i + 1
     } else {

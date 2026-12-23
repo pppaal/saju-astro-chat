@@ -5,7 +5,7 @@ import { Prose } from '@/components/site/Prose'
 import type { SiteLocale } from '@/components/site/links'
 import { repairMojibakeText } from '@/lib/text/mojibake'
 import { naturalizeAstroSymbols } from '@/lib/text/naturalizeAstroSymbols'
-import { parseAnswer, type Block, type ListItem, type Words } from './answerBlocks'
+import { parseAnswer, plainWords, type Block, type ListItem, type Words } from './answerBlocks'
 import { CHAT_WORDS } from './words'
 import styles from './Answer.module.css'
 
@@ -16,10 +16,14 @@ export interface AnswerTextProps {
   writing?: boolean
 }
 
+/** A first paragraph up to this length is a word of comfort before the answer. */
+const LONGEST_COMFORT = 240
+/** The answer in one line, with its reason, may be longer than a title. */
+const LONGEST_OPENING = 200
+
 /**
- * The answer of a counselor, set for reading. Its first heading is the answer in one line and stands
- * larger than the rest. A question may be in another language than the page, so the browser is told
- * which one this is.
+ * The answer of a counselor, set for reading. The answer in one line stands larger than the rest. A
+ * question may be in another language than the page, so the browser is told which one this is.
  */
 export const AnswerText = memo(function AnswerText({ text, locale, writing }: AnswerTextProps) {
   const blocks = useMemo(
@@ -27,13 +31,14 @@ export const AnswerText = memo(function AnswerText({ text, locale, writing }: An
     [text, writing]
   )
   const draw = blockDrawer(locale)
+  const opening = openingOf(blocks)
   return (
     <div className={styles.answer} lang={langOf(text)}>
       <Prose>
         {blocks.map((block, i) =>
-          i === 0 && block.kind === 'heading' ? (
+          i === opening?.at ? (
             <h3 key={i} className={styles.opening}>
-              {drawWords(block.words, locale)}
+              {drawWords(opening.words, locale)}
             </h3>
           ) : (
             draw(block, i)
@@ -43,6 +48,27 @@ export const AnswerText = memo(function AnswerText({ text, locale, writing }: An
     </div>
   )
 })
+
+/**
+ * The answer in one line: at the start, or right behind the sentence with which the counselor first
+ * meets a feeling. There it is a whole sentence, and a title is not.
+ */
+function openingOf([first, second]: readonly Block[]): { at: number; words: Words } | null {
+  const atStart = boldLine(first)
+  if (atStart) return { at: 0, words: atStart }
+  const words = boldLine(second)
+  if (!words || first.kind !== 'paragraph') return null
+  const comfort = plainWords(first.words).length <= LONGEST_COMFORT
+  return comfort && /[.!]['"’”)]*$/.test(plainWords(words)) ? { at: 1, words } : null
+}
+
+/** The words of a line that is bold from end to end, however the writer marked it. */
+function boldLine(block?: Block): Words | null {
+  if (block?.kind === 'heading') return block.words
+  const only = block?.kind === 'paragraph' && block.words.length === 1 ? block.words[0] : ''
+  if (typeof only === 'string' || only.mark !== 'strong') return null
+  return plainWords(only.words).length <= LONGEST_OPENING ? only.words : null
+}
 
 /** More Hangul than Latin letters, or the other way round. */
 export function langOf(text: string): SiteLocale {

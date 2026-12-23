@@ -26,6 +26,29 @@ describe('AnswerText', () => {
     ])
   })
 
+  it('makes the answer in one line larger, also when a sentence of comfort stands before it', () => {
+    const larger = (text: string) => {
+      const { container, unmount } = render(<AnswerText text={text} locale="en" />)
+      const found = [...container.querySelectorAll('h3')]
+        .filter((h) => /opening/.test(h.className))
+        .map((h) => h.textContent)
+      unmount()
+      return found
+    }
+    const answer = '**Yes, but not before April.**\n\n**Why now feels tight**\n\nYou carry a lot.'
+    expect(larger(answer)).toEqual(['Yes, but not before April.'])
+    expect(larger(`That sounds tiring, and it makes sense.\n\n${answer}`)).toEqual([
+      'Yes, but not before April.',
+    ])
+    const long =
+      'You are deep, fertile ground: quiet on the surface, feeling everything underneath, slow to trust, but once you do, you stay for good.'
+    expect(larger(`**${long}**\n\nYou give a lot.`)).toEqual([long])
+    expect(larger(`**${long}** You give a lot.`)).toEqual([])
+    // A title behind a first paragraph is only a title, and so is a line behind a long one.
+    expect(larger('You are patient.\n\n**How you love**\n\nSlowly.')).toEqual([])
+    expect(larger(`${'You are patient. '.repeat(20)}\n\n${answer}`)).toEqual([])
+  })
+
   it('draws bold words, a list and a table a screen reader can walk through', () => {
     const { container } = render(<AnswerText text={ANSWER} locale="en" />)
     expect(container.textContent).not.toMatch(/\*\*|\|/)

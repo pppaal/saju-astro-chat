@@ -30,6 +30,12 @@ const LONG_EN = [
   '',
   'You love generously and forgive early. Both sides of your chart point to ‘**let yourself be held**’.',
   '',
+  '**It takes time.** Then it stays. ‘**Slow love**’ is still love.',
+  '**March 2027**: the first warm days',
+  '',
+  '**There is one thing that everybody who knows you well has seen before you did, and it is the reason why people come back to you.**',
+  'You make a room calm.',
+  '',
   '## Your next two years',
   '',
   '- **March to May 2027**: a warm stretch for love',
@@ -59,6 +65,8 @@ const LONG_KO = [
   '',
   "두 쪽 모두 '**기대어도 된다**'를 가리켜요. **내년 봄**이 가장 따뜻해요.",
   '',
+  '**서두르지 마세요.** 마음이 먼저 알아요.',
+  '',
   '- **2027년 3월~5월**: 연애가 따뜻해요',
   '- **2027년 8월**: 돈은 천천히',
   '',
@@ -70,6 +78,14 @@ describe('parseAnswer: the shapes a counselor writes', () => {
     const blocks = parseAnswer('**Who you are**\nYou are calm.\n\n**How you love:**\nWarmly.')
     expect(blocks.map((b) => b.kind)).toEqual(['heading', 'paragraph', 'heading', 'paragraph'])
     expect(shown(blocks)).toEqual(['Who you are', 'You are calm.', 'How you love', 'Warmly.'])
+  })
+
+  it('lets a long sentence in bold stand on its own, but not as a title', () => {
+    const long = `${'Slow and steady wins. '.repeat(7)}`.trim()
+    expect(kinds(`**${long}**\nThen the rest.`)).toEqual(['paragraph', 'paragraph'])
+    expect(parseAnswer(`**${long}**`)).toEqual([
+      { kind: 'paragraph', words: [{ mark: 'strong', words: [long] }] },
+    ])
   })
 
   it('keeps bold at the start of a sentence inside the sentence', () => {
