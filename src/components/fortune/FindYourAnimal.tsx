@@ -7,7 +7,7 @@
  * 여기는 고르는 칸과 답만 있다. 제목과 입춘 설명은 서버가 쓴다(app/fortune/page.tsx).
  */
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { animalArt } from '@/components/site/animalArt'
 import { ButtonLink } from '@/components/site/Button'
 import { Card } from '@/components/site/Card'
@@ -155,7 +155,7 @@ function answerWords(
   year: number,
   cardOf: (slug: AnimalSlug) => FindAnimalCard,
   locale: SiteLocale
-): { title: string; text?: string; animals: FindAnimalCard[] } {
+): { title: string; text?: ReactNode; animals: FindAnimalCard[] } {
   const isKo = locale === 'ko'
   const a = cardOf(result.slug)
 
@@ -175,27 +175,47 @@ function answerWords(
   const ipchunDay = monthDayLabel(result.ipchun.local, locale)
 
   if (result.kind === 'needs-date') {
+    const day = isKo ? ipchunDay : `${ipchunDay}, ${year}`
     return {
       title: isKo ? `대부분 ${a.name}예요` : `Most likely ${articleFor(a.name)} ${a.name}`,
-      text: isKo
-        ? `${year}년 ${ipchunDay} 입춘 전에 태어났다면 ${prev.name}예요. 월을 고르면 확실해져요.`
-        : `Born before ${ipchunDay}, ${year} (that year’s Ipchun)? Then you’re ${articleFor(prev.name)} ${prev.name}. Pick your month to be sure.`,
+      text: withWholeDate(
+        day,
+        isKo
+          ? `${year}년 ${day} 입춘 전에 태어났다면 ${prev.name}예요. 월을 고르면 확실해져요.`
+          : `Born before ${day} (that year’s Ipchun)? Then you’re ${articleFor(prev.name)} ${prev.name}. Pick your month to be sure.`
+      ),
       animals: [a, prev],
     }
   }
 
   // boundary — 입춘이 든 날에 태어났다. 보는 사람 존과 한국 날짜가 갈리면 두 날을 함께 보인다.
   const ipchunSpan = ipchunSpanLabel(result.ipchun, locale)
+  const day = isKo ? ipchunSpan : `${ipchunSpan}, ${year}`
   const splitDay = result.ipchun.local !== result.ipchun.kst
   return {
     title: isKo ? `${prev.name} 또는 ${a.name}` : `${prev.name} or ${a.name}`,
-    text: isKo
-      ? `${year}년 입춘(${ipchunSpan}${splitDay ? ', 시간대에 따라 다름' : ''}) 무렵에 태어났어요 — 띠가 바뀌는 바로 그때라, 태어난 시각과 곳에 따라 갈려요. 입춘 시각 전이면 ${prev.name}, 후면 ${a.name}예요. 태어난 시간까지 넣은 전체 사주에서 확실히 나와요.`
-      : `${
-          splitDay
-            ? `You were born right at Ipchun (${ipchunSpan}, ${year}, depending on time zone), when the animal year turned.`
-            : `You were born on Ipchun day (${ipchunSpan}, ${year}), the day the animal year turned.`
-        } It depends on your birth time and place: before that moment you’re ${articleFor(prev.name)} ${prev.name}, after it ${articleFor(a.name)} ${a.name}. Your full chart, with your birth time, settles it.`,
+    text: withWholeDate(
+      day,
+      isKo
+        ? `${year}년 입춘(${day}${splitDay ? ', 시간대에 따라 다름' : ''}) 무렵에 태어났어요 — 띠가 바뀌는 바로 그때라, 태어난 시각과 곳에 따라 갈려요. 입춘 시각 전이면 ${prev.name}, 후면 ${a.name}예요. 태어난 시간까지 넣은 전체 사주에서 확실히 나와요.`
+        : `${
+            splitDay
+              ? `You were born right at Ipchun (${day}, depending on time zone), when the animal year turned.`
+              : `You were born on Ipchun day (${day}), the day the animal year turned.`
+          } It depends on your birth time and place: before that moment you’re ${articleFor(prev.name)} ${prev.name}, after it ${articleFor(a.name)} ${a.name}. Your full chart, with your birth time, settles it.`
+    ),
     animals: [prev, a],
   }
+}
+
+/** The sentence, with the one date in it kept in one piece where a line ends. */
+function withWholeDate(date: string, sentence: string): ReactNode {
+  const [before, after] = sentence.split(date)
+  return (
+    <>
+      {before}
+      <span className={styles.date}>{date}</span>
+      {after}
+    </>
+  )
 }
