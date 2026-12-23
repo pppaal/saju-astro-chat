@@ -58,6 +58,13 @@ const en = ({ yearOpen, emailCode }: FaqSwitches): FaqWords => ({
           ],
         },
         {
+          title: 'Is it DestinyPal or Destiny Pal?',
+          answer: [
+            'Both are us. We write it as one word, DestinyPal, and our address is destinypal.com.',
+            'We’re not connected to the video game Destiny.',
+          ],
+        },
+        {
           title: 'What does the AI do?',
           answer: [
             'It writes. Our code works out your charts and the dates first. Then the AI puts them into plain words and answers your question. In a tarot reading, it reads the cards you drew.',
@@ -305,6 +312,13 @@ const ko = ({ yearOpen, emailCode }: FaqSwitches): FaqWords => ({
           title: '사주가 무엇인가요?',
           answer: [
             '사주는 약 천 년 전 중국에서 시작된 사주팔자를 한국에서 이어 온 방식이에요. 태어난 해, 달, 날, 시간이 각각 두 글자가 되어 모두 여덟 글자가 돼요. 이 글자로 사람의 성격과 인생의 때를 읽어요.',
+          ],
+        },
+        {
+          title: 'DestinyPal인가요, Destiny Pal인가요?',
+          answer: [
+            '둘 다 저희예요. 저희는 DestinyPal처럼 붙여 쓰고, 주소는 destinypal.com이에요.',
+            '비디오 게임 Destiny(데스티니)와는 관계가 없어요.',
           ],
         },
         {

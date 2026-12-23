@@ -10,7 +10,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return generateLocalizedMetadata(
     {
       en: {
-        title: 'FAQ — DestinyPal AI Saju, Tarot & Astrology Help',
+        title: 'DestinyPal FAQ: Readings, Credits, Refunds, Account',
         description:
           'Find answers to common questions about DestinyPal AI Saju, tarot, astrology readings, payments, accounts, and technical support.',
         keywords: [
