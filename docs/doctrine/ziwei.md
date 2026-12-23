@@ -291,7 +291,8 @@ is not listed here or in the sections above.
 **Errors in the references, not schools:**
 
 - iztro turns an Ipchun year at the start of that day, the engine at the moment itself. The Sun's position agrees with the
-  engine.
+  engine. ziwei-lite also turns by whole day before 1960; from 1960 to 2049 its moment and the engine's are at most 35
+  seconds apart, the engine working in whole minutes.
 - iztro's 中州 mode keeps its common 四化 table.
 - ziwei-lite puts 蜚廉 on the cell of 白虎, and 華蓋 in 寅 for 戌 years.
 
