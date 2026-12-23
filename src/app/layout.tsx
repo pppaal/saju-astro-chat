@@ -41,6 +41,8 @@ const montserrat = localFont({
   ],
   display: 'swap',
   variable: '--font-montserrat',
+  // Noto Sans KR stands before it nearly everywhere, so most pages never draw a letter with it.
+  preload: false,
 })
 
 const notoKr = localFont({
@@ -60,6 +62,7 @@ const cinzel = localFont({
   ],
   display: 'swap',
   variable: '--font-cinzel',
+  preload: false,
 })
 
 const lora = localFont({
