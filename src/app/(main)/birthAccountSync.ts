@@ -31,7 +31,7 @@ function toAccount(info: StoredBirthInfo): AccountBirth {
   const hasCoords = typeof latitude === 'number' && typeof longitude === 'number'
   return {
     birthDate: info.birthDate,
-    birthTime: info.birthTimeUnknown ? null : info.birthTime,
+    birthTime: info.birthTime,
     birthTimeUnknown: info.birthTimeUnknown ?? null,
     gender: info.gender,
     birthCity: info.city || null,

@@ -146,6 +146,12 @@ describe('home: the birthday of a guest moves into an empty account', () => {
     expect(monthAfter(r.account)).toEqual(monthBefore(guest))
   })
 
+  it("I don't know my time: the account says so and is not left without a time", async () => {
+    // 다른 기기의 상담사는 계정의 시각 칸이 비어 있으면 생일을 다시 묻는다(useCounselorData).
+    const r = await openHome({}, { ...GUEST, birthTime: '00:00', birthTimeUnknown: true })
+    expect(r.account).toMatchObject({ birthTime: '00:00', birthTimeUnknown: true })
+  })
+
   it('a deleted birthday leaves old coordinates behind; the new one never mixes with them', async () => {
     const noCity = { ...GUEST, city: undefined, latitude: undefined, longitude: undefined }
     const r = await openHome({ latitude: 25.7743, longitude: -80.1937 }, noCity)
