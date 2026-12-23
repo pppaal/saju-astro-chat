@@ -1,12 +1,12 @@
 // 통합 리포트 로딩 스켈레톤 — 첫 방문(캐시 미스)엔 사주+점성 천체 계산으로
 // ~600ms 정도 걸린다. 이전엔 그동안 빈 화면이라 "멍하니 대기" 체감이 났다.
 // 리포트의 페이퍼 톤과 같은 스켈레톤을 즉시 띄워 레이아웃을 선점(체감 속도↑).
-import { getServerLocale } from '@/components/seo/SEO'
-
+//
+// Only around the report itself (page.tsx). It was a loading.tsx once: Next then put the whole page behind it,
+// also the form for new visitors, and a robot that runs no scripts found an empty page.
 const BLOCK = '#ece5d6'
 
-export default async function Loading() {
-  const isKo = (await getServerLocale()) !== 'en'
+export default function ReportSkeleton({ lang }: { lang: 'ko' | 'en' }) {
   const bar = (w: string, h: number, mt = 0) => (
     <div style={{ width: w, height: h, borderRadius: 8, background: BLOCK, marginTop: mt }} />
   )
@@ -49,7 +49,7 @@ export default async function Loading() {
           {bar('76%', 14, 8)}
         </div>
         <p style={{ marginTop: 28, textAlign: 'center', fontSize: 13, color: '#9a9384' }}>
-          {isKo ? '사주와 별자리를 계산하고 있어요…' : 'Reading your chart…'}
+          {lang === 'ko' ? '사주와 별자리를 계산하고 있어요…' : 'Reading your chart…'}
         </p>
       </div>
     </main>

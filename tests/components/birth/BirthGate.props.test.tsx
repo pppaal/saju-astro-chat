@@ -7,6 +7,7 @@
  *    'See my calendar', 취소 → 예시 달력 전체(/calendar/preview).
  */
 import React from 'react'
+import { renderToString } from 'react-dom/server'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
@@ -77,6 +78,23 @@ function ColdGate() {
     />
   )
 }
+
+describe('BirthGate before scripts run', () => {
+  it('has the headline and the sentence in the HTML of the server; only the form waits', () => {
+    const html = renderToString(
+      <BirthGate
+        base="/destiny"
+        locale="en"
+        title="Your life on one curve"
+        subtitle="A timeline."
+      />
+    )
+    expect(html).toMatch(/<h1[^>]*>Your life on one curve<\/h1>/)
+    expect(html).toContain('A timeline.')
+    expect(html).toContain('Loading…')
+    expect(html).not.toContain('role="dialog"')
+  })
+})
 
 describe('BirthGate defaults (pages that pass none of the new props)', () => {
   it('keeps the old modal dialog, copy, field order and cancel target', async () => {

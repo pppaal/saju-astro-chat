@@ -284,6 +284,36 @@ describe('the page list for search engines', () => {
   })
 })
 
+describe('waiting screens (loading.tsx)', () => {
+  /** Each one goes with the branch that redraws its page. Take the line out then. Never add one. */
+  const STILL_THERE = [
+    'about',
+    'blog',
+    'blog/[slug]',
+    'calendar',
+    'calendar/preview',
+    'compatibility/counselor',
+    'compatibility/zodiac',
+    'contact',
+    'destiny-counselor',
+    'faq',
+    'policy',
+    'pricing',
+    'tarot',
+  ]
+
+  // With that file Next sends the waiting screen first and the real page after it, in a hidden part. Robots of
+  // AI answers run no scripts, so they may read the waiting screen only. A wrong address answers 200, not 404.
+  // Is one part of a page slow? Put <Suspense> around that part, inside the page (see /destiny).
+  it('stand above no page of the page list', () => {
+    const above = PAGES.filter(({ route }) => !FORWARDS.includes(route) && data.get(route)!.indexed)
+      .flatMap((page) => page.dirs)
+      .filter((dir) => existsSync(path.join(dir, 'loading.tsx')))
+      .map((dir) => path.relative(APP, dir))
+    expect([...new Set(above)].filter((dir) => !STILL_THERE.includes(dir))).toEqual([])
+  })
+})
+
 describe('permanent forwards', () => {
   let forward: (pathname: string) => string | null
 

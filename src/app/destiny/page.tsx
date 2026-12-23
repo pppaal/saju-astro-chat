@@ -8,12 +8,15 @@
    부터는 캘린더가 담당 — 인생에서 좁히면 /calendar 로 건너간다.
    ============================================================ */
 
+import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { birthPageMetadata } from '../calendar/birthPageMeta'
 import { getServerLocale } from '@/components/seo/SEO'
+import { getServerSession } from '@/lib/auth/session'
 import BirthRequiredFallback from '../calendar/birth-required'
 import BirthGate from '@/components/birth/BirthGate'
-import { loadLifetimeData, parseBirthOverride } from '../calendar/loadTierData'
+import { loadLifetimeData, parseBirthOverride, type BirthOverride } from '../calendar/loadTierData'
+import DestinyShellSkeleton from '@/components/calendar/DestinyShellSkeleton'
 import DestinyLifeClient from './DestinyLifeClient'
 import CounselorCTA from '@/components/report/CounselorCTA'
 import YearReportEntry from '@/components/yearReport/YearReportEntry'
@@ -23,6 +26,20 @@ import { lifetimeCounselorSuggestions } from '@/lib/funnel/counselorSuggestions'
 export const dynamic = 'force-dynamic'
 
 type SP = Record<string, string | string[] | undefined>
+
+/** What the page says before it has a birth date. It is in the first answer of the server. */
+const INTRO = {
+  en: {
+    title: 'Your life on one curve',
+    subtitle:
+      'A destiny timeline from your birth date: 10-year cycles and your next turning point, by Korean saju and Western astrology. Free, no sign-in.',
+  },
+  ko: {
+    title: '내 인생을 한 곡선으로',
+    subtitle:
+      '생년월일로 그리는 인생 흐름이에요. 10년 단위 큰 흐름과 다음 전환점을 사주와 서양 점성술로 보여 드려요. 무료이고 로그인은 필요 없어요.',
+  },
+} as const
 
 /** 검색 메타 — 출생 쿼리 보기는 noindex, canonical 은 맨 경로(감사 ui-run-22). */
 export async function generateMetadata({
@@ -36,6 +53,14 @@ export async function generateMetadata({
 export default async function DestinyLifePage({ searchParams }: { searchParams: Promise<SP> }) {
   // ?date=&time=&lat=&lng=&tz=&gender= 가 있으면 로그인 없이 그 사람 기준으로.
   const override = parseBirthOverride(await searchParams)
+  const life = <Life override={override} />
+  // No birth date and nobody signed in: there is nothing to work out, so the headline and the form go out at
+  // once. No loading.tsx in this folder: Next would put this page behind the waiting screen too.
+  if (!override && !(await getServerSession())?.user?.id) return life
+  return <Suspense fallback={<DestinyShellSkeleton />}>{life}</Suspense>
+}
+
+async function Life({ override }: { override: BirthOverride | null }) {
   const data = await loadLifetimeData(override)
   if (data.kind === 'login') return <BirthRequiredFallback reason="login" locale={data.lang} />
   if (data.kind === 'no-birth')
@@ -43,7 +68,7 @@ export default async function DestinyLifePage({ searchParams }: { searchParams: 
   if (data.kind === 'rate-limited')
     return <BirthRequiredFallback reason="rate-limited" locale={data.lang} />
   if (data.kind === 'guest')
-    return <BirthGate base="/destiny" locale={data.lang} signedIn={false} />
+    return <BirthGate base="/destiny" locale={data.lang} signedIn={false} {...INTRO[data.lang]} />
 
   const { topbar, user, lifetime, lang, counselorBirth } = data
   return (

@@ -235,14 +235,8 @@ export default function BirthGate({
     )
   }
 
-  if (phase === 'checking') {
-    return (
-      <main className="flex min-h-[60vh] items-center justify-center text-sm opacity-70">
-        {isKo ? '불러오는 중…' : 'Loading…'}
-      </main>
-    )
-  }
-
+  // The headline and the sentence are in the first page the server sends: a slow phone and a robot that runs
+  // no scripts both see what this page is. Only the form waits for the check.
   return (
     <main className="flex min-h-[60vh] flex-col items-center justify-center px-6 text-center">
       <h1 className="max-w-md text-lg font-semibold">
@@ -257,7 +251,13 @@ export default function BirthGate({
             ? '로그인 없이도 볼 수 있어요. 태어난 시간을 모르면 ‘시간 모름’을 선택하세요.'
             : 'No login needed. If you don’t know your birth time, check “time unknown”.')}
       </p>
-      {modal}
+      {phase === 'checking' ? (
+        <p className="mt-6 text-sm opacity-70" role="status">
+          {isKo ? '불러오는 중…' : 'Loading…'}
+        </p>
+      ) : (
+        modal
+      )}
     </main>
   )
 }

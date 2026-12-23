@@ -7,9 +7,11 @@
  * 자기 전용 buildReportContext 호출. 안 쓰는 hellenistic 5개
  * (Profection/Lots/ZR/Almuten/5-tier dignity) 계산 안 함.
  */
+import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { birthPageMetadata } from '@/app/calendar/birthPageMeta'
 import { buildReportContext } from './buildReportContext'
+import ReportSkeleton from './ReportSkeleton'
 import { resolveBirthTimeAnchor } from '@/lib/saju/birthTimeAnchor'
 import { natalToReportData, buildCrossRows } from '@/components/report/integrated/adapter'
 import { IntegratedReport } from '@/components/report/integrated/IntegratedReport'
@@ -30,6 +32,20 @@ export const dynamic = 'force-dynamic'
 
 type SP = Record<string, string | string[] | undefined>
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)
+
+/** What the page says before it has a birth date. It is in the first answer of the server. */
+const INTRO = {
+  en: {
+    title: 'Your Korean destiny reading, free',
+    subtitle:
+      'Your birth date read by Korean saju, also called the Four Pillars of Destiny, and by Western astrology, side by side. No sign-in needed.',
+  },
+  ko: {
+    title: '무료 사주 풀이',
+    subtitle:
+      '생년월일 하나를 한국 사주(사주팔자)와 서양 점성술로 나란히 읽어 드려요. 로그인은 필요 없어요.',
+  },
+} as const
 
 /** Own title and address. A view that holds someone's birth details stays out of search. */
 export async function generateMetadata({
@@ -74,10 +90,19 @@ export default async function IntegratedReportPage({
     return (
       <>
         <ReportInviteTracker hasResult={false} />
-        <BirthGate base="/integrated-report" locale={lang} />
+        <BirthGate base="/integrated-report" locale={lang} {...INTRO[lang]} />
       </>
     )
   }
+  return (
+    <Suspense fallback={<ReportSkeleton lang={lang} />}>
+      <Report sp={sp} lang={lang} now={now} />
+    </Suspense>
+  )
+}
+
+/** The report itself. Only this part takes a moment, so only this part has a waiting screen. */
+async function Report({ sp, lang, now }: { sp: SP; lang: 'ko' | 'en'; now: Date }) {
   const birthDate = one(sp.date) ?? '1992-03-15'
   // 출생시각 미상 — 정오 앵커로 차트 계산(진태양시 보정이 날짜 경계를 못 넘게 +
   // 달 오차 최소화)하되, birthTimeUnknown 플래그를 세워 ASC/MC/하우스 의존 해석을
