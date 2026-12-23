@@ -17,6 +17,7 @@
 
 import type { ReactNode } from 'react'
 import { calendarV2Enabled } from '@/lib/config/calendarV2'
+import { FirstScreenGate } from './firstScreen'
 import './calendarFonts.css'
 
 /** 예전 5-tier 화면의 4 종. */
@@ -29,7 +30,7 @@ const TIER_FONTS = [
 export default function DestinypalLayout({ children }: { children: ReactNode }) {
   // 쉬운 달력(CALENDAR_V2)의 두 글꼴은 calendarFonts.css 가 우리 서버에서 준다 — 그리기를 막는
   // 남의 스타일시트가 없다. CDN link 는 예전 화면(킬 스위치)에서만.
-  if (calendarV2Enabled()) return <>{children}</>
+  if (calendarV2Enabled()) return <FirstScreenGate>{children}</FirstScreenGate>
   return (
     <>
       <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -38,7 +39,7 @@ export default function DestinypalLayout({ children }: { children: ReactNode }) 
         rel="stylesheet"
         href={'https://fonts.googleapis.com/css2?' + [...TIER_FONTS, 'display=swap'].join('&')}
       />
-      {children}
+      <FirstScreenGate>{children}</FirstScreenGate>
     </>
   )
 }

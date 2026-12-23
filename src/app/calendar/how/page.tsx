@@ -10,6 +10,7 @@ import type { Metadata } from 'next'
 import { detectServerLocale } from '@/i18n/server'
 import { generateLocalizedMetadata } from '@/components/seo/SEO'
 import { CALENDAR_OG_IMAGE } from '../birthPageMeta'
+import { FirstScreenReady } from '../firstScreen'
 import { plainLocale } from '@/lib/calendar-engine/plain/plainCalendar'
 import { HOW_DECIDES } from '@/lib/calendar-engine/plain/plainWords'
 import styles from '@/components/calendar/fortune/FortuneCalendar.module.css'
@@ -71,6 +72,7 @@ export default async function CalendarHowPage() {
           </p>
         </article>
       </div>
+      <FirstScreenReady />
     </div>
   )
 }

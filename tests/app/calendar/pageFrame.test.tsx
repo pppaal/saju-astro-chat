@@ -47,11 +47,14 @@ const LINK = {
   place: 'New York',
 }
 type Calendar = ReactElement<object, (props: object) => Promise<unknown>>
-const open = async (sp: Record<string, string>) =>
-  (await DestinypalPage({ searchParams: Promise.resolve(sp) })) as ReactElement<{
-    fallback?: ReactElement<CalendarFrameProps>
-    children: Calendar
-  }>
+type Screen = ReactElement<{ fallback?: ReactElement<CalendarFrameProps>; children: Calendar }>
+/** 틀을 먼저 보내는 화면은 [틀 → 달력, FirstScreenReady] 이고, 처음 화면은 하나다. */
+const open = async (sp: Record<string, string>) => {
+  const page = (await DestinypalPage({
+    searchParams: Promise.resolve(sp),
+  })) as ReactElement<{ children?: Screen[] }>
+  return page.props.children?.[0] ?? (page as unknown as Screen)
+}
 
 beforeEach(() => {
   cookieJar = {}
@@ -119,7 +122,7 @@ describe('/calendar first bytes', () => {
 })
 
 describe('/calendar after a tap on a link', () => {
-  // 주소로 바로 들어온 사람에게 이 화면이 나가지 않는 것은 afterTapOnly.test.tsx 가 지킨다.
+  // 주소로 바로 들어온 사람에게 이 화면이 나가지 않는 것은 firstScreen.test.tsx 가 지킨다.
   it('shows a waiting screen at once, while the server has not answered yet', () => {
     render(<Loading />)
     expect(screen.getByRole('status', { name: 'Loading' })).toBeVisible()

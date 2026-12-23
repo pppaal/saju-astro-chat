@@ -15,9 +15,8 @@
    쉬운 달력은 틀을 먼저 보낸다(CalendarFrame — 브랜드 · 내 차트 줄 · 달 이름 · 날짜 숫자). 표시와
    이유는 준비되는 대로 같은 자리에 흘러 들어온다.
 
-   무엇이 먼저 보일지는 이 페이지가 안다(생일이 있는지). 그래서 loading.tsx 는 링크를 누른 사람에게만
-   보인다(AfterTapOnly) — 주소로 바로 들어온 사람에게도 보이면, 기다릴 것이 없는 화면(처음 온 사람의
-   폼)까지 회색 화면이 먼저 뜨고 0.3초 넘게 뒤에 바뀐다.
+   무엇이 먼저 보일지는 이 페이지가 안다(생일이 있는지). 첫 화면마다 FirstScreenReady 를 달아 둔다 —
+   그래야 주소로 바로 들어온 사람에게 loading.tsx 의 회색 화면이 먼저 뜨지 않는다(firstScreen.tsx).
    ============================================================ */
 
 import { Suspense } from 'react'
@@ -41,6 +40,7 @@ import { getServerSession } from '@/lib/auth/session'
 import { loadPlainCalendar, plainToday, plainWho, viewerTodayIso } from './plainMonthServer'
 import { deferToAfter } from './deferWrite'
 import { letFirstPageOut, letPageOut } from './letPageOut'
+import { FirstScreenReady } from './firstScreen'
 import { pageDayZoneInput, type RequestDayZoneInput } from './dayBasisRequest'
 import { isYearReportEnabled } from '@/lib/destiny/yearReport/config'
 
@@ -83,7 +83,13 @@ async function PlainCalendar({
   if (plain.kind === 'rate-limited')
     return <BirthRequiredFallback reason="rate-limited" locale={plain.lang} />
   // 처음 온 사람 — 약속 한 줄 · 예시 달(실제 엔진 출력) · 폼(성장 계획 #4, ColdCalendarGate).
-  if (plain.kind === 'guest') return <ColdCalendarGate lang={plain.lang} />
+  if (plain.kind === 'guest')
+    return (
+      <>
+        <ColdCalendarGate lang={plain.lang} />
+        <FirstScreenReady />
+      </>
+    )
   return (
     <>
       {/* key = 하루를 세는 존 — 시계를 바꾸거나 기기 존을 맞춰 새로 그리면 처음부터 다시 그린다. */}
@@ -139,16 +145,22 @@ export default async function DestinypalPage({ searchParams }: { searchParams: P
     // 생일도 로그인도 없으면 기다릴 달이 없다 — 바로 처음 화면(예시 달만 따로 흘려 보낸다).
     if (!override && !session?.user?.id) return calendar
     return (
-      <Suspense fallback={<CalendarFrame {...frameOf(override, viewer, lang, now)} />}>
-        {calendar}
-      </Suspense>
+      <>
+        <Suspense fallback={<CalendarFrame {...frameOf(override, viewer, lang, now)} />}>
+          {calendar}
+        </Suspense>
+        <FirstScreenReady />
+      </>
     )
   }
 
   return (
-    <Suspense fallback={<DestinyShellSkeleton />}>
-      <TierCalendar override={override} />
-    </Suspense>
+    <>
+      <Suspense fallback={<DestinyShellSkeleton />}>
+        <TierCalendar override={override} />
+      </Suspense>
+      <FirstScreenReady />
+    </>
   )
 }
 
