@@ -2,7 +2,7 @@
 // here and nowhere else, so changing the deck means changing one word: CARD_LOOK.
 //
 // 'painted' is the deck of today: stills of the moving pictures, which can be set in motion.
-// 'ink' is the deck drawn by hand. Its pictures are pressed by scripts/tarot/ink-card-pictures.mjs;
+// 'ink' is the deck drawn by hand. Its pictures are pressed by scripts/tarot/ink-card-pictures.ts;
 // tests/lib/tarot/cardPicture.test.ts fails while the word below is 'ink' and one of them is missing.
 
 import { getCardImagePath, getCardPosterPath } from './tarot.types'
