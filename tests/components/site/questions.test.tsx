@@ -15,7 +15,7 @@ const questions: Question[] = [
     title: 'What does it cost?',
     answer: [
       'Most of it is free. See the [prices](/pricing), or [write to us](mailto:a@example.com).',
-      ['A question: 1 credit.', 'A [calendar](/calendar): free.'],
+      ['A question: 1 credit.', 'A [calendar](/calendar): free', 'Nothing else'],
     ],
   },
   { title: 'Is it (really) free?', answer: ['Yes [no, wait]. It is.'] },
@@ -35,16 +35,17 @@ describe('Questions', () => {
     )
     expect([...first.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
       'A question: 1 credit.',
-      'A calendar: free.',
+      'A calendar: free',
+      'Nothing else',
     ])
     expect((await axe(container)).violations).toEqual([])
   })
 
-  it('gives search engines exactly the words on the page, without the marks of the links', () => {
+  it('gives search engines exactly the words on the page, in one line that reads well', () => {
     const { container } = render(<Questions items={questions} />)
     expect(questionsForSearch(questions)).toEqual(questionsOnPage(container))
     expect(questionsForSearch(questions)[0].answer).toBe(
-      'Most of it is free. See the prices, or write to us. A question: 1 credit. A calendar: free.'
+      'Most of it is free. See the prices, or write to us. A question: 1 credit. A calendar: free; Nothing else.'
     )
   })
 })

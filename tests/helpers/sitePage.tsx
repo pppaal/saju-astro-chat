@@ -16,11 +16,16 @@ export const showPage = (page: ReactNode) =>
 
 const clean = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, ' ').trim()
 
-/** Every question that folds open, with the words a reader sees under it. */
+/** Every question that folds open, with the words a reader sees under it, each line with a mark at its end. */
 export function questionsOnPage(page: ParentNode) {
+  const line = (el: Element) => {
+    const words = clean(el.textContent)
+    if (/[.!?:]$/.test(words)) return words
+    return words + (el.matches('li') && el.nextElementSibling ? ';' : '.')
+  }
   return [...page.querySelectorAll('details')].map((details) => ({
     question: clean(details.querySelector('summary')?.textContent),
-    answer: [...details.querySelectorAll('p, li')].map((el) => clean(el.textContent)).join(' '),
+    answer: [...details.querySelectorAll('p, li')].map(line).join(' '),
   }))
 }
 

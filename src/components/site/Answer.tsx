@@ -24,16 +24,23 @@ export function Answer({ blocks }: { blocks: readonly AnswerBlock[] }) {
   )
 }
 
-/** The same words without the links: what search engines read is what the page shows. */
+/** The same words in one line, without the links: what search engines read is what the page shows. */
 export function answerText(blocks: readonly AnswerBlock[]): string {
   return blocks
-    .flat()
-    .map((text) =>
-      pieces(text)
-        .map(({ words }) => words)
-        .join('')
+    .flatMap((block) =>
+      typeof block === 'string'
+        ? line(block, '.')
+        : block.map((point, i) => line(point, i < block.length - 1 ? ';' : '.'))
     )
     .join(' ')
+}
+
+/** On the page a line may end without a mark, a link does. In running text it needs one. */
+function line(text: string, mark: string): string {
+  const words = pieces(text)
+    .map((piece) => piece.words)
+    .join('')
+  return /[.!?:]$/.test(words) ? words : words + mark
 }
 
 function withLinks(text: string): ReactNode[] {
