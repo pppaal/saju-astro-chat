@@ -35,6 +35,13 @@ npm run db:status     # check Prisma migration status
 npm run db:migrate    # apply pending migrations
 ```
 
+- How full it is: every night `/api/cron/reset-credits` puts `databaseSize` (the whole
+  database and its five largest tables, in MB) into its answer and into the log line
+  `[Cron] Database size:` (`src/lib/db/databaseSize.ts`).
+- `CalendarBuildCache` only stores results that the site can work out again. Emptying it
+  (`TRUNCATE TABLE "CalendarBuildCache";`) is always safe and frees its space at once;
+  deleting rows does not make a Postgres table smaller on disk.
+
 ## AI Provider Issues
 
 - Symptom: SSE chat / counselor / report endpoints return fallback or 5xx.
