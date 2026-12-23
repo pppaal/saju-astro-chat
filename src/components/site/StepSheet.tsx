@@ -22,7 +22,7 @@ export function StepSheet({ title, text, button, note, also, wide = false }: Ste
   return (
     <section
       aria-labelledby={headingId}
-      className={wide ? `${styles.nextStep} ${styles.nextStepWide}` : styles.nextStep}
+      className={`${site.card} ${wide ? `${styles.nextStep} ${styles.nextStepWide}` : styles.nextStep}`}
     >
       <div>
         <h2 id={headingId} className={site.h3}>

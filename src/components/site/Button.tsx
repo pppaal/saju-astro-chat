@@ -1,5 +1,4 @@
 import type { ButtonHTMLAttributes, MouseEvent, ReactNode } from 'react'
-import { PlusMark } from './icons'
 import { SmartLink } from './SmartLink'
 import styles from './site.module.css'
 
@@ -81,22 +80,6 @@ export function IconButton({
   return (
     <button {...rest} type="button" aria-label={label} className={styles.iconButton}>
       {children}
-    </button>
-  )
-}
-
-/** A whole row that opens something below it. Only for AccordionRow. */
-export function RowButton({
-  children,
-  ...rest
-}: { children: ReactNode } & Omit<
-  ButtonHTMLAttributes<HTMLButtonElement>,
-  'className' | 'style' | 'type'
->) {
-  return (
-    <button {...rest} type="button" className={styles.rowButton}>
-      <span>{children}</span>
-      <PlusMark />
     </button>
   )
 }
