@@ -295,7 +295,10 @@ export default function ProfilePage() {
             onClose={() => setEditOpen(false)}
             initial={profile}
             locale={locale}
-            onSaved={() => void loadAll()}
+            onSaved={(saved) => {
+              setProfile((before) => (before ? { ...before, ...saved } : before))
+              void loadAll()
+            }}
           />
         )}
 

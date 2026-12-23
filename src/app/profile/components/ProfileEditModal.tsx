@@ -12,6 +12,7 @@ import {
   type BirthFieldsPatch,
 } from '@/components/birth/BirthInfoFields'
 import { useFocusTrap } from '@/hooks/useFocusTrap'
+import type { MeProfile } from './profileShared'
 
 // Light field styling that matches the profile page's premium white
 // surface. Passed to BirthInfoFields so the shared (dark-default) form
@@ -47,7 +48,8 @@ interface ProfileEditModalProps {
     tzId?: string | null
   }
   locale: 'ko' | 'en'
-  onSaved: () => void
+  /** 저장된 값과 함께 부른다 — 다시 불러오기가 실패해도 다음 창이 옛 값으로 열리지 않게. */
+  onSaved: (saved: Partial<MeProfile>) => void
 }
 
 /**
@@ -125,7 +127,7 @@ export function ProfileEditModal({ onClose, initial, locale, onSaved }: ProfileE
     setSaving(true)
     setError(null)
     try {
-      const body: Record<string, unknown> = {
+      const body: Partial<MeProfile> = {
         birthDate: birthDate || null,
         birthTime: timeUnknown ? null : birthTime || null,
         // 명시 플래그 — '00:00'(실제 자정 출생)과 "시간 모름"을 DB 에서 구분.
@@ -151,7 +153,9 @@ export function ProfileEditModal({ onClose, initial, locale, onSaved }: ProfileE
         const txt = await res.text().catch(() => '')
         throw new Error(txt || `HTTP ${res.status}`)
       }
-      onSaved()
+      // 서버가 저장한 그대로 돌려준 값. 못 읽으면 방금 보낸 값.
+      const answer = (await res.json().catch(() => null)) as { user?: MeProfile | null } | null
+      onSaved(answer?.user ?? body)
       onClose()
     } catch (err) {
       logger.warn('[profile/edit] save failed', err)
