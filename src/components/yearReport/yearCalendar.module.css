@@ -1713,6 +1713,33 @@ button.c.clear:hover .n {
   color: #b7b0ff;
   text-underline-offset: 3px;
 }
+/* 누구 생일로 만드는지(/2027 구매 카드) — '열기' 버튼 바로 위 한 줄. */
+.payFor {
+  margin-top: 20px;
+  font-size: 15px;
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+/* '다른가요? 바꾸기'는 한 덩어리 — 폰에서 'Not' 뒤에서 끊기지 않게. */
+.payAsk {
+  white-space: nowrap;
+}
+.payFor + .payBtn {
+  margin-top: 14px;
+}
+/* 글 속의 '바꾸기' — 글자는 그대로 두고 손가락이 닿는 자리만 넓힌다(아래 버튼에는 닿지 않게). */
+.payFor .payLink {
+  position: relative;
+  font-weight: 600;
+  text-decoration: underline;
+}
+.payFor .payLink::after {
+  content: '';
+  position: absolute;
+  inset: -12px -10px;
+}
 .stream {
   margin-top: 14px;
   font-size: 15px;

@@ -11,19 +11,31 @@
    - 409(그 키의 리포트가 아직 없음 — 첫 요청이 진행 중이거나 그 시도가 정리돼 키가 풀림)면 키를
      버린다. 다음 누름은 새 키로 가고, 서버가 진행 중·완성 리포트를 찾아 주거나 새로 판다.
    - 새로 쓰면 SSE 로 받는 동안 진행을 보여 주고(v2 는 JSON 이라 원문 대신 다 쓰인 제목·한 줄과
-     단어 수 — previewYearReportStream), 끝나면 보관된 리포트 페이지로 옮긴다. */
+     단어 수 — previewYearReportStream), 끝나면 보관된 리포트 페이지로 옮긴다.
+   - 버튼 바로 위에 누구 생일로 만드는지 적는다(birthInWords). '바꾸기'는 첫 화면(YearLanding)과 같은 생년
+     폼을 카드가 말한 값으로 채워 열고, 저장하면 미리보기가 그 생일로 다시 열린다. 화면의 말과 이동만
+     더한다 — 구매 요청(본문 · 키)은 그대로고, 새 미리보기가 열리는 동안 구매 버튼은 쉰다. */
 
-import { useRef, useState } from 'react'
+import { useRef, useState, useTransition } from 'react'
+import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { apiFetch } from '@/lib/api/ApiClient'
 import { useLoginModal } from '@/contexts/LoginModalContext'
+import BirthInfoModal from '@/app/(main)/components/BirthInfoModal'
+import {
+  buildReportBirthQuery,
+  getStoredBirthInfo,
+  type StoredBirthInfo,
+} from '@/app/(main)/birthInfoStorage'
 import ReportMarkdown from '@/components/yearReport/ReportMarkdown'
 import { previewYearReportStream } from '@/lib/destiny/yearReport/streamPreview'
 import type { YearReportBirthBody } from '@/lib/destiny/yearReport/input'
 import { IconCheck, cx } from '@/components/yearReport/ui'
 import styles from '@/components/yearReport/yearCalendar.module.css'
+import { birthForForm, birthInWords } from './birthInWords'
 import { packCoverLine } from './packCover'
+import { yearLandingCopy } from './yearLandingCopy'
 import { trackFunnel } from '@/lib/metrics/trackFunnel'
 
 type Lang = 'ko' | 'en'
@@ -76,6 +88,7 @@ export default function UnlockYearReport({
   year,
   inside,
   birth,
+  place,
   viewerTz,
 }: {
   lang: Lang
@@ -84,6 +97,8 @@ export default function UnlockYearReport({
   /** 산 뒤 받는 것 — 엔진 개수로 만든 목록(미리보기 페이지가 넘긴다). */
   inside: string[]
   birth: YearReportBirthBody
+  /** 출생지를 화면에서 부르는 말(도시 이름) — 표시 · 폼 채우기에만, 요청에는 싣지 않는다. */
+  place: string | null
   viewerTz: string | null
 }) {
   const L = (ko: string, en: string) => (lang === 'ko' ? ko : en)
@@ -92,6 +107,17 @@ export default function UnlockYearReport({
   const { showLogin } = useLoginModal()
   const [phase, setPhase] = useState<Phase>({ k: 'idle' })
   const busy = useRef(false)
+  const [formOpen, setFormOpen] = useState(false)
+  const [moving, startMove] = useTransition()
+
+  /** 고친 생일로 미리보기를 다시 연다 — 첫 화면의 폼과 같은 주소(보는 사람 tz 는 지금 것 그대로). */
+  function openPreview(info: StoredBirthInfo) {
+    setFormOpen(false)
+    setPhase({ k: 'idle' })
+    const q = new URLSearchParams(buildReportBirthQuery(info, lang))
+    if (viewerTz) q.set('vtz', viewerTz)
+    startMove(() => router.push(`/2027?${q}`))
+  }
 
   async function unlock() {
     if (busy.current) return
@@ -241,6 +267,8 @@ export default function UnlockYearReport({
 
   const working = phase.k === 'working' || phase.k === 'writing'
   const cover = packCoverLine(lang, price)
+  const who = birthInWords(birth, place, lang)
+  const form = yearLandingCopy(lang, year, price)
 
   return (
     <section className={styles.pay} aria-live="polite" aria-labelledby="yr-pay">
@@ -253,6 +281,27 @@ export default function UnlockYearReport({
           </li>
         ))}
       </ul>
+      <p className={styles.payFor} data-testid="year-unlock-for">
+        {moving ? (
+          L('여는 중…', 'Opening…')
+        ) : (
+          <>
+            {L('이 생일로 만들어요', 'For')}: {who.replace(/\.$/, '')}.{' '}
+            <span className={styles.payAsk}>
+              {L('다른가요?', 'Not right?')}{' '}
+              <button
+                type="button"
+                className={styles.payLink}
+                aria-label={L('생일 바꾸기', 'Change birthday')}
+                onClick={() => setFormOpen(true)}
+                disabled={working}
+              >
+                {L('바꾸기', 'Change')}
+              </button>
+            </span>
+          </>
+        )}
+      </p>
       <button
         type="button"
         className={styles.payBtn}
@@ -262,7 +311,7 @@ export default function UnlockYearReport({
           if (!busy.current && status !== 'loading') trackFunnel('year.unlock_click')
           void unlock()
         }}
-        disabled={working}
+        disabled={working || moving}
       >
         {working
           ? L('달력을 만드는 중…', 'Making your calendar…')
@@ -292,6 +341,26 @@ export default function UnlockYearReport({
           <StreamProgress text={phase.text} lang={lang} />
         </div>
       )}
+      {/* 화면 스타일(.root)의 버튼 초기화가 창까지 덮지 않게 body 에 그린다(YearLanding 과 같은 이유).
+          열 때마다 새로 만든다 — 폼은 처음 그릴 때의 값으로 채워진다. */}
+      {formOpen &&
+        createPortal(
+          <BirthInfoModal
+            open
+            initial={birthForForm(birth, place, getStoredBirthInfo())}
+            locale={lang}
+            onClose={() => setFormOpen(false)}
+            onSaved={openPreview}
+            onDeleted={() => {
+              setFormOpen(false)
+              startMove(() => router.push('/2027'))
+            }}
+            title={form.formTitle}
+            submitLabel={L('바꾸기', 'Update')}
+            signedIn={status !== 'unauthenticated'}
+          />,
+          document.body
+        )}
     </section>
   )
 }

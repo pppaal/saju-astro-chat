@@ -25,7 +25,12 @@ import { isValidTimezone } from '@/lib/datetime/timezone'
 import { logger } from '@/lib/logger'
 import { getServerSession } from '@/lib/auth/session'
 import { listForOwner } from '@/lib/destiny/yearReport/store'
-import { loadSessionBirth, parseBirthOverride, type BirthInput } from '../calendar/loadTierData'
+import {
+  loadSessionBirth,
+  parseBirthOverride,
+  placeFallbackLabel,
+  type BirthInput,
+} from '../calendar/loadTierData'
 import { isYearReportEnabled, YEAR_REPORT_TARGET_YEAR } from '@/lib/destiny/yearReport/config'
 import { buildYearReportFacts } from '@/lib/destiny/yearReport/facts'
 import { normalizeYearReportInput, type YearReportBirthBody } from '@/lib/destiny/yearReport/input'
@@ -60,6 +65,8 @@ export type YearTeaserLoad =
       serverToday: string
       /** 구매 요청 본문에 그대로 싣는 출생 입력(계산 필드만 — 이름·도시 이름 없음). */
       birth: YearReportBirthBody
+      /** 출생지를 화면에서 부르는 말 — 도시 이름, 이름이 없으면 좌표, 모르면 null. 표시만(birth 에는 없다). */
+      place: string | null
       /** 기기 tz(유효할 때만) — 구매 요청의 userTimezone. */
       viewerTz: string | null
       /** 로그인 사용자의 완성된 2027 리포트 — 같은 입력이면 그 id(값 버튼 대신 열기). */
@@ -92,6 +99,7 @@ export async function loadYearTeaser(sp: SP, now: Date = new Date()): Promise<Ye
   const lang = await detectServerLocale()
 
   let birth: BirthInput | null = null
+  let city: string | null = null
   let fromSession = false
   const override = parseBirthOverride(sp)
   if (override) {
@@ -108,11 +116,13 @@ export async function loadYearTeaser(sp: SP, now: Date = new Date()): Promise<Ye
       birthTimeUnknown: override.timeUnknown,
       birthCityUnknown: override.cityUnknown,
     }
+    city = override.place ?? null
   } else {
     const session = await loadSessionBirth()
     if (session.kind === 'anonymous') return { kind: 'gate', lang, signedIn: false }
     if (session.kind === 'no-birth') return { kind: 'gate', lang, signedIn: true }
     birth = session.birth
+    city = session.place
     fromSession = true
   }
 
@@ -159,6 +169,7 @@ export async function loadYearTeaser(sp: SP, now: Date = new Date()): Promise<Ye
       tz: built.tz,
       serverToday: built.serverToday,
       birth: body,
+      place: city ?? (birth.birthCityUnknown ? null : placeFallbackLabel(false, birth, lang)),
       viewerTz,
       owned,
     }
