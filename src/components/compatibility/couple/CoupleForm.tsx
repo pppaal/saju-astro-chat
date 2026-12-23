@@ -194,7 +194,7 @@ export function CoupleForm({
         {busy ? <Loading locale={locale} label={w.readingHow} /> : <p>{w.notKept}</p>}
         {!busy && problem}
       </div>
-      <div id={FOLD_ID} onToggleCapture={() => setOpened(true)}>
+      <div id={FOLD_ID} onToggle={() => setOpened(true)}>
         <Accordion
           items={[
             {
