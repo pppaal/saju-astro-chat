@@ -32,7 +32,7 @@ export default function GlobalError({ error }: { error: Error & { digest?: strin
         <meta name="viewport" content="width=device-width, initial-scale=1" />
       </head>
       <body style={{ margin: 0 }}>
-        {!reloading && <PlainScreen locale={locale} code={error.digest} />}
+        <main>{!reloading && <PlainScreen locale={locale} code={error.digest} />}</main>
       </body>
     </html>
   )

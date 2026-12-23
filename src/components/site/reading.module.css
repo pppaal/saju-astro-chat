@@ -21,7 +21,7 @@ p + .facts {
 }
 
 /* A line ends after a dot, not in the middle of a fact. */
-.facts > span {
+.fact {
   display: inline-block;
 }
 

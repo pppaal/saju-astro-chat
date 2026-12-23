@@ -84,7 +84,12 @@ export default function SharedResultPage() {
       <Section title={shared.title}>
         {shared.description && <p className={styles.words}>{shared.description}</p>}
       </Section>
-      <NextStep topic={nextTopic(shared)} locale={locale} also={{ href: '/free', label: w.free }} />
+      <NextStep
+        topic={nextTopic(shared)}
+        locale={locale}
+        also={{ href: '/free', label: w.free }}
+        wide
+      />
     </SitePage>
   )
 }

@@ -2,11 +2,14 @@
    Some class names stand four times in a row: src/app/globals.css sets the padding of every button on
    phones with a rule of that weight, and this is the one place that has to win against it. */
 
-/* ---------- The ground: on the root of SitePage, Dialog and the menu ---------- */
+/* ---------- The ground: on the root of SitePage, Dialog, the menu and EdgeCard ---------- */
+
+/* On a page in the old look a card at the lower edge does without our two fonts (fonts.ts), so it
+   costs nothing: the phone's own font stands in. */
 
 .ground {
-  --site-serif: var(--font-site-headline), var(--site-serif-fallback);
-  --site-sans: var(--font-site-text), var(--site-sans-fallback);
+  --site-serif: var(--font-site-headline, Georgia), var(--site-serif-fallback);
+  --site-sans: var(--font-site-text, system-ui), var(--site-sans-fallback);
   background-color: var(--site-paper);
   color: var(--site-ink-2);
   font-family: var(--site-sans);
@@ -116,7 +119,7 @@
 .code {
   margin-top: var(--site-gap-5);
   color: var(--site-ink-3);
-  font-size: var(--site-text-legal);
+  font-size: var(--site-text-small);
 }
 
 @media (min-width: 640px) {
@@ -287,11 +290,12 @@
 
 .buttonWide.buttonWide.buttonWide.buttonWide {
   width: 100%;
+  padding-inline: 14px; /* its words stand in the middle; on a narrow phone they stay on one line */
 }
 
 .buttonCompact.buttonCompact.buttonCompact.buttonCompact {
   min-height: 46px;
-  padding: 8px 16px;
+  padding: 8px var(--button-room, 16px); /* less in a small card (EdgeCard) */
   font-size: var(--site-text-small);
 }
 

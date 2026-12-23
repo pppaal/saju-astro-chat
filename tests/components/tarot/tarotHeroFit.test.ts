@@ -278,9 +278,9 @@ describe('the /tarot hero folds into the height it is given', () => {
   })
 
   it('on an even shorter screen puts Deck & Spread, the question box and send on one row', () => {
-    // 폭 770px 이상 화면의 배너(가운데 카드 · 아래 여백 포함 약 139px) 위에 두 줄 박스(약 82px)가 히어로
-    // 밑(y108)에서 들려면 높이 344 이상 — 그 아래(폭 480px 이상)는 모두 한 줄이어야 한다. 배너가 높이
-    // 345 이하에서 납작해진 뒤(약 108px, consentBanner.module.css)로도 두 줄은 높이 약 313 아래에서 걸린다.
+    // 두 줄 박스(약 82px)는 배너(아래 여백 포함 약 108px, EdgeCard.module.css) 위 · 히어로 밑(y108)에
+    // 높이 약 313 아래에서는 들지 못한다. 배너가 더 높던 때(139px)의 344 를 그대로 둔다 — 그 아래(폭
+    // 480px 이상)는 모두 한 줄이어야 한다.
     for (const [w, h] of [
       [568, 320],
       [658, 320],

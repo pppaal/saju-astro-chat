@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { siteFonts } from './fonts'
+import { preloadSiteFonts, siteFonts } from './fonts'
 import { InkArt, type InkArtName } from './InkArt'
 import type { SiteLocale } from './links'
 import { SiteFooter } from './SiteFooter'
@@ -43,6 +43,7 @@ export function SitePage({
   action,
   children,
 }: SitePageProps) {
+  preloadSiteFonts()
   return (
     <div data-paper="" className={`${siteFonts} ${styles.ground} ${styles.page}`}>
       <SiteHeader locale={locale} action={action} />

@@ -3,10 +3,16 @@
 import { useState } from 'react'
 import { ButtonLink, IconButton } from './Button'
 import { MenuMark } from './icons'
+import { LoadPageAgain, lazyWindow } from './lazyWindow'
 import type { SiteLocale } from './links'
-import { SiteMenu } from './SiteMenu'
 import { SmartLink } from './SmartLink'
 import styles from './site.module.css'
+
+// Most visits never open the menu, so no page carries its code. It comes when a pointer, a finger or
+// the keyboard reaches the button, and is usually there before the tap is over.
+const loadMenu = () => import('./SiteMenu')
+const SiteMenu = lazyWindow(loadMenu, LoadPageAgain)
+const getMenuReady = () => void loadMenu().catch(() => undefined)
 
 export interface SiteAction {
   label: string
@@ -42,6 +48,8 @@ export function SiteHeader({ locale, action = FREE[locale] }: SiteHeaderProps) {
         label={locale === 'ko' ? '메뉴' : 'Menu'}
         aria-haspopup="dialog"
         aria-expanded={menuOpen}
+        onPointerEnter={getMenuReady}
+        onFocus={getMenuReady}
         onClick={() => setMenuOpen(true)}
       >
         <MenuMark />

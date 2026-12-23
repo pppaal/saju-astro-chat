@@ -119,20 +119,19 @@
     "secondaryPricingCta": "Recharge Credits"
   },
   "push": {
-    "dailyFortuneAriaLabel": "Daily fortune notifications",
     "dailyFortuneTitle": "Get your daily fortune",
-    "dailyFortuneDescription": "One line of fortune for your day, sent once a day.",
+    "dailyFortuneDescription": "One line, once a day.",
     "dailyFortuneEnabled": "Daily fortune notifications are on.",
     "enableButton": "Turn on",
     "disableButton": "Turn off",
     "permissionDenied": "Notifications are blocked. Allow them in your browser settings."
   },
   "pwa": {
-    "installAriaLabel": "Install as app",
-    "installTitle": "Quick access — install as app",
-    "installDescription": "Opens faster than the browser, and you can get answer notifications.",
+    "installTitle": "Install DestinyPal as an app",
+    "installDescription": "It gets its own icon, so you can open it right away.",
     "installButton": "Install",
-    "iosGuide": "Tap the share icon (↑) below → \"Add to Home Screen\".",
+    "iosTitle": "Put DestinyPal on your home screen",
+    "iosGuide": "In Safari, tap Share, then “Add to Home Screen”.",
     "loginWarningTitle": "Google may not bring you back to this app.",
     "loginWarningGuide": "If that happens, copy this link and sign in with Chrome or Safari instead."
   }
