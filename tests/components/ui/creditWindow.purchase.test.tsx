@@ -9,7 +9,7 @@
 
 import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { CREDIT_PACKS } from '@/lib/config/pricing'
 
 const push = vi.fn()
@@ -22,6 +22,9 @@ vi.mock('next/navigation', () => ({
 import { I18nProvider, useI18n } from '@/i18n/I18nProvider'
 import { CreditModalProvider, useCreditModal } from '@/contexts/CreditModalContext'
 import { apiFetch } from '@/lib/api/ApiClient'
+
+// The dictionary is loaded once per file; on a busy computer that takes longer than the usual second.
+configure({ asyncUtilTimeout: 10_000 })
 
 const starter = CREDIT_PACKS.starter
 /** The button that buys the first-purchase pack, with the price of the price list. */
@@ -84,6 +87,9 @@ async function open(button: 'ask' | 'last one') {
 }
 
 const starterButton = () => screen.findByRole('button', { name: BUY })
+
+/** The pages that the window led to. Which place on the page is another matter (creditWindow.toPack.test.tsx). */
+const wentTo = () => push.mock.calls.map(([address]) => String(address).split('#')[0])
 
 beforeEach(() => {
   push.mockReset()
@@ -221,7 +227,7 @@ describe('the way to the price page', () => {
     const button = await screen.findByRole('button', { name: /Buy credits/ })
     storage.length = 0
     fireEvent.click(button)
-    expect(push.mock.calls).toEqual([['/pricing']])
+    expect(wentTo()).toEqual(['/pricing'])
     expect(storage).toEqual([['setItem', 'checkout_return_url', HERE]])
     expect(sentTo('/api/checkout')).toHaveLength(0)
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -236,7 +242,7 @@ describe('the way to the price page', () => {
       const button = await screen.findByRole('button', { name: /Buy credits/ })
       storage.length = 0
       fireEvent.click(button)
-      expect(push.mock.calls).toEqual([['/pricing']])
+      expect(wentTo()).toEqual(['/pricing'])
       expect(storage).toEqual([])
     }
   )

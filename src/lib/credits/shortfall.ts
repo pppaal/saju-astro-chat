@@ -4,7 +4,7 @@
    충분하지 않은 팩을 보여 줬다. */
 
 import { smallestGridPackCovering } from '@/app/2027/packCover'
-import type { CreditPack } from '@/lib/config/pricing'
+import type { CreditPack, CreditPackType } from '@/lib/config/pricing'
 
 export interface CreditNumbers {
   /** Credits that the refused action takes. */
@@ -43,3 +43,6 @@ export function isEnough(pack: { credits: number }, missing: number | null): boo
 export function packForMissingCredits(missing: number | null): CreditPack | null {
   return missing === null ? null : smallestGridPackCovering(missing)
 }
+
+/** The place of a pack on the price page: /pricing#pack-standard brings the visitor to the Standard Pack. */
+export const packAnchor = (id: CreditPackType) => `pack-${id}`

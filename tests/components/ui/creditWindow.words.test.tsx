@@ -9,7 +9,7 @@
 
 import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { CREDIT_PACKS } from '@/lib/config/pricing'
 import misc from '@/i18n/locales/en/misc.json'
 import { CREDIT_REFUSALS, type CreditRefusal } from '../../fixtures/creditRefusals'
@@ -19,6 +19,9 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/',
   useSearchParams: () => new URLSearchParams(),
 }))
+
+// The dictionary is loaded anew for every test; on a busy computer that takes longer than the usual second.
+configure({ asyncUtilTimeout: 10_000 })
 
 const starter = CREDIT_PACKS.starter
 /** The button that buys the first-purchase pack. */

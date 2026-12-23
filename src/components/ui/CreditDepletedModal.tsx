@@ -6,8 +6,13 @@ import { useRouter } from 'next/navigation'
 import { useI18n } from '@/i18n/I18nProvider'
 import { useModalDismiss, useModalTransition } from '@/hooks/useModalA11y'
 import { useFocusTrap } from '@/hooks/useFocusTrap'
-import { CREDIT_PACKS } from '@/lib/config/pricing'
-import { isEnough, missingCredits, packForMissingCredits } from '@/lib/credits/shortfall'
+import { CREDIT_PACKS, type CreditPack } from '@/lib/config/pricing'
+import {
+  isEnough,
+  missingCredits,
+  packAnchor,
+  packForMissingCredits,
+} from '@/lib/credits/shortfall'
 import { trackFunnelEvent } from '@/lib/metrics/trackFunnelEvent'
 import styles from './CreditDepletedModal.module.css'
 
@@ -95,11 +100,15 @@ export default function CreditDepletedModal({
     }
   }, [])
 
-  const handlePurchase = useCallback(() => {
-    saveReturnUrl()
-    onClose()
-    router.push('/pricing')
-  }, [onClose, router, saveReturnUrl])
+  // 가격 페이지로. 창이 권한 팩이 있으면 그 팩 자리로 — 다섯 장 가운데에서 다시 찾지 않게.
+  const goToPricing = useCallback(
+    (pack?: CreditPack | null) => {
+      saveReturnUrl()
+      onClose()
+      router.push(pack ? `/pricing#${packAnchor(pack.id)}` : '/pricing')
+    },
+    [onClose, router, saveReturnUrl]
+  )
 
   // 스타터팩 원클릭 — 평면그리드를 거치지 않고 바로 Stripe 체크아웃으로.
   const handleStarterCheckout = useCallback(async () => {
@@ -124,13 +133,13 @@ export default function CreditDepletedModal({
         return
       }
       // 자격 만료/설정 누락 등 — 일반 결제 흐름으로 폴백.
-      handlePurchase()
+      goToPricing()
     } catch {
-      handlePurchase()
+      goToPricing()
     } finally {
       setStarterBusy(false)
     }
-  }, [starterBusy, saveReturnUrl, handlePurchase])
+  }, [starterBusy, saveReturnUrl, goToPricing])
 
   const formatPrice = ({ usd, krw }: { usd: number; krw: number }) =>
     locale === 'en' ? `$${usd.toFixed(2)}` : `₩${krw.toLocaleString('ko-KR')}`
@@ -264,12 +273,16 @@ export default function CreditDepletedModal({
         {awaitingOffer && <div className={styles.offerPlace} aria-busy="true" />}
 
         {offeredPack && (
-          <div className={`${styles.starterOffer} ${starterFits ? styles.offerPlace : ''}`}>
+          <button
+            type="button"
+            className={`${styles.starterOffer} ${styles.packOffer} ${starterFits ? styles.offerPlace : ''}`}
+            onClick={() => goToPricing(offeredPack)}
+          >
             <span className={styles.starterBadge}>
               {t('credits.pack.enough', 'Enough for this')}
             </span>
-            <div className={styles.starterBody}>
-              <div className={styles.starterInfo}>
+            <span className={styles.starterBody}>
+              <span className={styles.starterInfo}>
                 <span className={styles.starterTitle}>
                   {t(`pricing.creditPackNames.${offeredPack.id}`)}
                 </span>
@@ -279,10 +292,10 @@ export default function CreditDepletedModal({
                     String(offeredPack.credits)
                   )}
                 </span>
-              </div>
+              </span>
               <span className={styles.packPrice}>{formatPrice(offeredPack.pricing)}</span>
-            </div>
-          </div>
+            </span>
+          </button>
         )}
 
         {offeredStarter && (
@@ -319,7 +332,7 @@ export default function CreditDepletedModal({
         <div className={styles.buttons}>
           <button
             className={styles.purchaseButton}
-            onClick={handlePurchase}
+            onClick={() => goToPricing(offeredPack)}
             autoFocus={!offeredStarter}
           >
             <span className={styles.buttonIcon} aria-hidden="true">
