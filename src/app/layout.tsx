@@ -3,6 +3,8 @@
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
 import '../styles/mobile-touch.css'
+import '../components/site/tokens.css'
+import { OldShell, PaperMark, RootMain } from '@/components/site/RootParts'
 import StarrySky from '@/components/ui/StarrySky'
 import BackButtonWrapper from '@/components/ui/BackButtonWrapper'
 import Footer from '@/components/ui/Footer'
@@ -264,7 +266,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <meta name="apple-mobile-web-app-title" content="DestinyPal" />
-        <meta name="theme-color" content="#07091a" />
+        <PaperMark />
         <JsonLd data={websiteJsonLd} />
         <JsonLd data={organizationJsonLd} />
       </head>
@@ -302,11 +304,15 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               </Suspense>
               <ScrollRestoration />
               <ClientProviders initialLocale={serverLocale}>
-                <StarrySky />
-                <BackButtonWrapper />
-                <GlobalHeader />
-                <main id="main-content">{children}</main>
-                <Footer />
+                <OldShell>
+                  <StarrySky />
+                  <BackButtonWrapper />
+                  <GlobalHeader />
+                </OldShell>
+                <RootMain>{children}</RootMain>
+                <OldShell>
+                  <Footer />
+                </OldShell>
                 <ConsentBanner />
               </ClientProviders>
             </AuthProvider>

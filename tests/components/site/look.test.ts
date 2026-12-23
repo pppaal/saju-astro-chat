@@ -1,0 +1,168 @@
+// Keeps the site looking like one site. It reads the shared parts and every converted page, with the
+// components those pages bring along, and fails when one of them makes up its own colour, font,
+// header, footer or button. Failing here? Use a part from src/components/site or a variable from
+// tokens.css (what is there: docs in each file). Exceptions are in ALLOWED, and stay few.
+
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { dirname, join, relative, resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { CONVERTED_PATHS } from '@/components/site/convertedPaths'
+import { INK_ART_FOLDER } from '@/components/site/inkArtFiles'
+import * as ink from '@/lib/social/cardDesign/ink/tokens'
+import { bakeDrawing, DRAWINGS, type DrawingName } from '../../../scripts/site/ink-art'
+
+const ROOT = resolve(__dirname, '../../..')
+const SITE = join(ROOT, 'src/components/site')
+
+const COLOUR_WORDS =
+  'white|black|red|gold|gray|grey|silver|beige|ivory|navy|blue|green|yellow|orange|purple|pink|brown'
+const TAILWIND_COLOURS =
+  'black|white|slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose'
+
+const RULES = {
+  colour: [
+    /#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])/i,
+    /\b(?:rgba?|hsla?|oklch|oklab|lab|lch)\(/i,
+    new RegExp(
+      `\\b(?:bg|text|border|from|via|to|ring|fill|stroke|outline|decoration|divide|accent|caret)-(?:${TAILWIND_COLOURS})(?:-\\d{2,3})?\\b`
+    ),
+    new RegExp(
+      `(?:color|background|border[\\w-]*|fill|stroke|outline)['"]?\\s*:[^;,}\\n]*\\b(?:${COLOUR_WORDS})\\b`,
+      'i'
+    ),
+  ],
+  font: [/font-family|fontFamily|next\/font|--font-/, /\bfont-(?:serif|sans|mono)\b/],
+  header: [/<header\b|role=["']banner["']/],
+  footer: [/<footer\b|role=["']contentinfo["']/],
+  button: [/<button\b|role=["']button["']|\bbtn-(?:primary|ghost|soft)\b/],
+  glow: [/gradient\(|bg-gradient|backdrop-filter|backdrop-blur|text-shadow|box-shadow|\bblur\(/],
+  browserWindow: [/(?<![\w.$])(?:window\.)?(?:alert|confirm|prompt)\(/],
+  icon: [/(?![©®™])[\p{Extended_Pictographic}←-⇿✓✕✗]/u],
+} satisfies Record<string, RegExp[]>
+type Rule = keyof typeof RULES
+
+/** The only files that may decide these things. */
+const ALLOWED: Record<string, readonly Rule[]> = {
+  'src/components/site/tokens.css': ['colour'],
+  'src/components/site/fonts.ts': ['font'],
+  'src/components/site/site.module.css': ['font'],
+  'src/components/site/RootParts.tsx': ['colour'], // the old dark ground, until the last page is converted
+  'src/components/site/SiteHeader.tsx': ['header'],
+  'src/components/site/SiteFooter.tsx': ['footer'],
+  'src/components/site/Button.tsx': ['button'],
+}
+
+const name = (file: string) => relative(ROOT, file)
+
+function codeFiles(dir: string, skip: (sub: string) => boolean = () => false): string[] {
+  return readdirSync(dir).flatMap((entry) => {
+    const path = join(dir, entry)
+    if (statSync(path).isDirectory()) return skip(path) ? [] : codeFiles(path, skip)
+    return /\.(tsx?|css)$/.test(entry) ? [path] : []
+  })
+}
+
+function withoutComments(file: string): string {
+  return readFileSync(file, 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/(^|[^:'"])\/\/.*$/gm, '$1')
+}
+
+/** The files of one converted path: its folder, without the routes below it unless it ends in "/*". */
+function filesOfPath(path: string): string[] {
+  const below = path.endsWith('/*')
+  const folder = path.replace(/\/\*$/, '').slice(1) || '(main)'
+  const dir = join(ROOT, 'src/app', folder)
+  if (!existsSync(dir))
+    throw new Error(`${path} is in CONVERTED_PATHS, but src/app/${folder} is not there`)
+  const isRoute = (sub: string) => ['page.tsx', 'route.ts'].some((f) => existsSync(join(sub, f)))
+  return codeFiles(dir, (sub) => !below && isRoute(sub))
+}
+
+/** Adds the components a page brings along. The shared parts are checked on their own. */
+function withImports(files: string[]): string[] {
+  const seen = new Set<string>()
+  const queue = [...files]
+  while (queue.length) {
+    const file = queue.pop() as string
+    if (seen.has(file) || file.startsWith(SITE)) continue
+    seen.add(file)
+    for (const [, spec] of withoutComments(file).matchAll(
+      /(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g
+    )) {
+      const base = spec.startsWith('.')
+        ? resolve(dirname(file), spec)
+        : /^@\/(?:components|app)\/(?!seo\/|analytics\/)/.test(spec)
+          ? join(ROOT, 'src', spec.slice(2))
+          : null
+      if (!base) continue
+      const hit = ['', '.tsx', '.ts', '/index.tsx', '/index.ts']
+        .map((end) => base + end)
+        .find((p) => existsSync(p) && statSync(p).isFile())
+      if (hit) queue.push(hit)
+    }
+  }
+  return [...seen]
+}
+
+function breaks(file: string, rule: Rule): string | null {
+  const code = withoutComments(file)
+  for (const pattern of RULES[rule]) {
+    const hit = code.match(pattern)
+    if (hit?.index !== undefined) {
+      const line = code.slice(code.lastIndexOf('\n', hit.index) + 1).split('\n')[0]
+      return `${name(file)}: ${rule}: ${line.trim().slice(0, 120)}`
+    }
+  }
+  return null
+}
+
+const checked = [...codeFiles(SITE), ...withImports(CONVERTED_PATHS.flatMap(filesOfPath))]
+
+describe('one look', () => {
+  it.each(Object.keys(RULES) as Rule[])('nobody makes up their own: %s', (rule) => {
+    const found = checked
+      .filter((file) => !ALLOWED[name(file)]?.includes(rule))
+      .map((file) => breaks(file, rule))
+      .filter(Boolean)
+    expect(found).toEqual([])
+  })
+
+  it('has no exception that is not needed any more', () => {
+    for (const [file, rules] of Object.entries(ALLOWED)) {
+      for (const rule of rules)
+        expect(breaks(join(ROOT, file), rule), `${file}: ${rule}`).not.toBeNull()
+    }
+  })
+
+  it.each(CONVERTED_PATHS)('%s is really converted: its page stands in a SitePage', (path) => {
+    const pages = filesOfPath(path).filter((file) => file.endsWith('/page.tsx'))
+    expect(pages.length).toBeGreaterThan(0)
+    for (const page of pages) {
+      const code = withImports([page]).map(withoutComments).join('\n')
+      expect(code, name(page)).toMatch(/<(?:SitePage|PageLoading)\b/)
+    }
+  })
+})
+
+describe('colours and drawings come from the ink set', () => {
+  it('tokens.css has the same values as the ink cards', () => {
+    const css = readFileSync(join(SITE, 'tokens.css'), 'utf8')
+    const value = (token: string) => css.match(new RegExp(`--site-${token}: ([^;]+);`))?.[1]
+    expect(value('paper')).toBe(ink.PAPER)
+    expect(value('paper-deep')).toBe(ink.PAPER_SHADE)
+    expect(value('ink')).toBe(ink.INK)
+    expect(value('ink-2')).toBe(ink.INK_2)
+    expect(value('ink-3')).toBe(ink.INK_3)
+    expect(value('seal')).toBe(ink.SEAL)
+  })
+
+  it('the drawing files are what scripts/site/ink-art.ts makes', () => {
+    const dir = join(ROOT, 'public', INK_ART_FOLDER)
+    const names = Object.keys(DRAWINGS) as DrawingName[]
+    expect(readdirSync(dir).sort()).toEqual(names.map((n) => `${n}.svg`).sort())
+    for (const n of names) {
+      expect(readFileSync(join(dir, `${n}.svg`), 'utf8').trim(), n).toBe(bakeDrawing(n).trim())
+    }
+  })
+})
