@@ -144,17 +144,28 @@ describe('SiteMenu', () => {
 })
 
 describe('Button', () => {
-  it('cannot be pressed twice while it is busy', () => {
+  it('cannot be pressed twice while it is busy, and sends no form again', () => {
     const onClick = vi.fn()
+    const onSubmit = vi.fn()
     render(
-      <Button busy busyLabel="Saving" onClick={onClick}>
-        Save
-      </Button>
+      <form onSubmit={onSubmit}>
+        <Button busy busyLabel="Saving" onClick={onClick}>
+          Save
+        </Button>
+        <Button type="submit" busy busyLabel="Sending">
+          Send
+        </Button>
+      </form>
     )
     const button = screen.getByRole('button', { name: 'Saving' })
     fireEvent.click(button)
+    fireEvent.click(screen.getByRole('button', { name: 'Sending' }))
     expect(onClick).not.toHaveBeenCalled()
+    expect(onSubmit).not.toHaveBeenCalled()
     expect(button.getAttribute('type')).toBe('button')
+    // A disabled button would lose the keyboard focus, and with it the place in the window.
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(button).toBeEnabled()
   })
 
   it('links out with a plain link and a safe new tab', () => {

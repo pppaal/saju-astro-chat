@@ -20,18 +20,28 @@ p + .facts {
   margin-top: var(--site-gap-3);
 }
 
-/* A line ends after a dot, not in the middle of a fact. */
+/* Each dot stands in front of its fact. At the start of a line it falls outside the edge, so no line
+   begins or ends with a dot. The room above and below is for fingertips and the focus ring. */
+.factRow {
+  margin-left: -14px;
+  clip-path: inset(-20px -20px -20px 8px);
+}
+
 .fact {
+  position: relative;
   display: inline-block;
+  padding-left: 14px;
 }
 
 .dot {
-  margin-inline: 2px;
-  white-space: nowrap;
+  position: absolute;
+  left: 4px;
 }
 
-/* As tall as a fingertip, without pushing the lines apart. */
+/* As tall as a fingertip, without pushing the lines apart, and above the line below it. */
 .facts a {
+  position: relative;
+  z-index: 1;
   padding-block: 13px;
 }
 
@@ -76,6 +86,11 @@ p + .facts {
   grid-template-columns: minmax(0, 1fr);
   gap: var(--site-gap-7);
   margin-top: var(--site-gap-6);
+}
+
+/* On a tablet the next step ends where the text ends. */
+.article > div {
+  max-width: var(--site-width-text);
 }
 
 @media (min-width: 1024px) {
@@ -138,7 +153,7 @@ p + .facts {
 
 @media (min-width: 768px) {
   .nextStepWide {
-    grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem);
+    grid-template-columns: minmax(0, 1fr) clamp(17rem, 33%, 20rem);
     gap: var(--site-gap-7);
     align-items: center;
     padding: var(--site-gap-6);

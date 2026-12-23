@@ -28,13 +28,13 @@ export function Article({ contents, next, more, children }: ArticleProps) {
 /** Small facts under a title: where it belongs, the date, how long it takes to read. */
 export function Facts({ items }: { items: readonly ReactNode[] }) {
   return (
-    <p className={styles.facts}>
+    <p className={`${styles.facts} ${styles.factRow}`}>
       {items.map((item, i) => (
         <Fragment key={i}>
           {i > 0 && ' '}
           <span className={styles.fact}>
+            {i > 0 && <span className={styles.dot}>· </span>}
             {item}
-            {i < items.length - 1 && <span className={styles.dot}> ·</span>}
           </span>
         </Fragment>
       ))}

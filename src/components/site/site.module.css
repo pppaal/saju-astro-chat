@@ -299,20 +299,21 @@
   font-size: var(--site-text-small);
 }
 
-.button[aria-busy='true'] {
+.button.button.button.button[aria-busy='true'] {
+  opacity: 0.7;
   cursor: progress;
 }
 
 @media (hover: hover) {
-  .buttonMain:not(:disabled):hover::before {
+  .buttonMain:not(:disabled, [aria-busy='true']):hover::before {
     background: var(--site-seal-deep);
   }
 
-  .buttonSecond.buttonSecond.buttonSecond.buttonSecond:not(:disabled):hover {
+  .buttonSecond.buttonSecond.buttonSecond.buttonSecond:not(:disabled, [aria-busy='true']):hover {
     background: var(--site-paper-deep);
   }
 
-  .buttonQuiet.buttonQuiet.buttonQuiet.buttonQuiet:not(:disabled):hover {
+  .buttonQuiet.buttonQuiet.buttonQuiet.buttonQuiet:not(:disabled, [aria-busy='true']):hover {
     color: var(--site-seal-deep);
   }
 }
