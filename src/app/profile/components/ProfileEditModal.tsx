@@ -218,6 +218,8 @@ export function ProfileEditModal({ onClose, initial, locale, onSaved }: ProfileE
               timeUnknown={timeUnknown}
               gender={gender === 'F' ? 'female' : gender === 'M' ? 'male' : ''}
               city={birthCity}
+              // 도시를 적기만 하고 목록에서 안 고르면, 골라야 한다고 칸 아래에 알려 준다.
+              latitude={cityData.latitude ?? null}
               onChange={onBirthChange}
               classes={lightFieldClasses}
             />

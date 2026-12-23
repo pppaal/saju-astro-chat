@@ -1,6 +1,6 @@
 /**
- * /profile, after a save in the window for your own birth details: the page keeps what was saved, also when it
- * cannot be loaded again right away.
+ * /profile, the window for your own birth details. After a save the page keeps what was saved, also when it
+ * cannot be loaded again right away. A town that is typed but not picked is pointed out.
  *
  * Like savedBirthDetails.test.tsx it knows nothing about the look. Made-up member.
  */
@@ -100,4 +100,12 @@ it('opens with the saved values again, also when they could not be loaded again 
 
   await save()
   expect(row).toEqual({ ...MEMBER, birthDate: '1991-03-20' })
+})
+
+it('says that a town has to be picked from the list, once one is typed', async () => {
+  await openWindow()
+  const hint = /pick (a|the|your) (city|town) from the list/i
+  expect(screen.queryByText(hint)).toBeNull()
+  fireEvent.change(field(/city/i), { target: { value: 'Lima' } })
+  expect(await screen.findByText(hint)).toBeInTheDocument()
 })
