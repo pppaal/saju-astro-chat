@@ -5,6 +5,7 @@
  *  - 다시 온 사람: IP 한도(Redis)와 저장된 달(DB)을 나란히 — 줄지어 기다리는 왕복은 하나.
  *  - 예시 달: 저장된 행이 있으면 한도의 답을 기다리지 않고, 계산도 하지 않는다.
  *  - 한도의 뜻은 그대로: 같은 키 · 같은 횟수 · 거절이면 계산하지 않는다.
+ *  - 저장한 달은 다음 방문에서 다시 찾는다: 나란히 읽는 쪽과 쓰는 쪽이 같은 키 · 같은 모양을 쓴다.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
@@ -35,13 +36,14 @@ vi.mock('@/lib/cache/redis-rate-limit', async (orig) => ({
 }))
 
 const findRow = vi.fn(async (_arg: unknown): Promise<unknown> => null)
+const saveRow = vi.fn(async (_arg: unknown): Promise<unknown> => undefined)
 vi.mock('@/lib/db/prisma', () => {
   const calendarBuildCache = {
     findUnique: (arg: unknown) => {
       events.push('db:ask')
       return findRow(arg)
     },
-    upsert: vi.fn(async () => undefined),
+    upsert: (arg: unknown) => saveRow(arg),
     deleteMany: vi.fn(async () => undefined),
   }
   const client = {
@@ -63,9 +65,14 @@ vi.mock('@/lib/calendar-engine', async (orig) => ({
   },
 }))
 
-import { loadPlainCalendar, __resetSampleMemoForTests } from '@/app/calendar/plainMonthServer'
-import { parseBirthOverride } from '@/app/calendar/loadTierData'
+import {
+  loadPlainCalendar,
+  plainRowKey,
+  __resetSampleMemoForTests,
+} from '@/app/calendar/plainMonthServer'
+import { overrideBirth, parseBirthOverride } from '@/app/calendar/loadTierData'
 import { loadSampleCalendarModel } from '@/app/calendar/preview/sampleModel'
+import { getOrBuildDerivedRow } from '@/lib/calendar-engine/persistence'
 import type { PlainMonth } from '@/lib/calendar-engine/plain/plainTypes'
 
 const NOW = new Date('2026-12-23T17:00:00Z')
@@ -88,7 +95,8 @@ beforeEach(() => {
   vi.clearAllMocks()
   events.length = 0
   __resetSampleMemoForTests()
-  findRow.mockResolvedValue(null)
+  findRow.mockReset().mockResolvedValue(null)
+  saveRow.mockReset().mockResolvedValue(undefined)
   process.env.VERCEL_GIT_COMMIT_SHA = 'abc1234'
 })
 afterEach(() => {
@@ -108,6 +116,31 @@ describe('a returning person (birthday in the link)', () => {
     expect(r.kind).toBe('ok')
     // 왕복은 둘뿐이고(한도 1 · 행 1), 계산은 없다.
     expect(events).toHaveLength(2)
+  })
+
+  // 읽는 쪽과 쓰는 쪽이 어긋나면 오류는 없고, 다시 온 사람마다 한 달을 새로 계산하게 된다.
+  it('finds the month that the last visit saved, in whatever form rows are stored', async () => {
+    const rows = new Map<string, unknown>()
+    const at = (arg: unknown) => JSON.stringify((arg as { where: unknown }).where)
+    saveRow.mockImplementation(async (arg) =>
+      rows.set(at(arg), (arg as { create: unknown }).create)
+    )
+    findRow.mockImplementation(async (arg) => rows.get(at(arg)) ?? null)
+    const month = savedMonth('2026-12')
+    await getOrBuildDerivedRow(
+      overrideBirth(OVERRIDE),
+      plainRowKey('2026-12', 'en', 'abc1234'),
+      async () => month,
+      { now: NOW }
+    )
+    expect(rows.size).toBe(1)
+
+    const page = loadPlainCalendar(OVERRIDE, NOW, { viewer: VIEWER })
+    await settle()
+    releaseLimit({ allowed: true })
+    const r = await page
+    expect(r.kind === 'ok' && r.model.months).toEqual([month])
+    expect(events).not.toContain('build')
   })
 
   it('a refused visitor gets no calendar and nothing is calculated', async () => {
