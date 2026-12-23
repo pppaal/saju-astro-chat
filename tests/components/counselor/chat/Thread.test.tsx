@@ -96,12 +96,16 @@ describe('Thread', () => {
     expect(onTryAgain).toHaveBeenCalledTimes(1)
   })
 
-  it('offers one more card, and says what it costs', () => {
+  it('offers one more card right after the cards were read, and says what it costs', () => {
     const onOneMoreCard = vi.fn()
-    thread({ messages: [ask('Will I move?'), say('The Star says yes.')], onOneMoreCard })
+    const cards = say('🃏 **Tarot reading** - One card\n\nThe Star says yes.')
+    const { unmount } = thread({ messages: [ask('Will I move?'), cards], onOneMoreCard })
     fireEvent.click(screen.getByRole('button', { name: 'Draw one more card' }))
     expect(onOneMoreCard).toHaveBeenCalledTimes(1)
-    expect(log().textContent).toContain('1 credit each')
+    expect(log().textContent).toContain('Draw one more card1 credit')
+    unmount()
+    thread({ messages: [cards, ask('And then?'), say('Rest.')], onOneMoreCard })
+    expect(screen.queryByRole('button', { name: 'Draw one more card' })).toBeNull()
   })
 
   describe('what an answer was read from', () => {

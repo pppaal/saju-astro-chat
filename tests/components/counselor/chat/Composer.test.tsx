@@ -98,9 +98,13 @@ describe('what a question costs', () => {
     expect(screen.getByText(/^1 credit per question\. New accounts get \d+ free\.$/)).toBeTruthy()
   })
 
-  it('makes room for a sentence when the connection is gone', () => {
-    composer({ offline: true })
-    expect(screen.getByText(/^You’re offline\./)).toBeTruthy()
+  it('still says so when the connection was lost, until the next question is on its way', () => {
+    const { unmount } = composer({ offline: true, notice: 'An error occurred. Please try again.' })
+    expect(screen.getByRole('alert').textContent).toMatch(/^We lost the connection\./)
+    expect(screen.getByText(/^1 credit per question\./)).toBeTruthy()
+    unmount()
+    composer({ offline: true, busy: true })
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })
 

@@ -45,7 +45,7 @@ const EN = {
   newAccounts: (n: number) => `New accounts get ${n} free.`,
   credits,
   getCredits: 'Get credits',
-  offline: 'You’re offline. Your question stays here until you’re back.',
+  offline: 'We lost the connection. Check your internet, then ask again.',
   tools: 'Tools',
   file: 'Attach a file',
   fileNote: 'PDF or text, for more about you',
@@ -134,7 +134,7 @@ const EN = {
   deleteBirth: 'Delete my birthday',
   deleteBirthAsk: {
     title: 'Delete your birth details?',
-    text: 'You’ll need to enter them again next time.',
+    text: 'You’ll need to enter them again next time. Your saved chats stay as they are.',
     yes: 'Delete',
   },
 
@@ -159,6 +159,7 @@ const EN = {
   },
   signInAgain: 'Please sign in again.',
   loadingChats: 'Loading your chats',
+  openingChat: 'Opening your chat',
   chatsFailed: 'We couldn’t load your chats.',
   noChats: 'No saved chats yet.',
   signInForChats: 'Sign in to keep your chats and find them here.',
@@ -200,7 +201,7 @@ const KO: Words = {
   newAccounts: (n) => `새로 가입하면 ${n} 크레딧을 드려요.`,
   credits: (n) => `${n} 크레딧`,
   getCredits: '크레딧 충전',
-  offline: '인터넷 연결이 끊겼어요. 적은 질문은 그대로 있어요.',
+  offline: '연결이 끊겼어요. 인터넷을 확인하고 다시 물어봐 주세요.',
   tools: '도구',
   file: '파일 첨부',
   fileNote: '나를 더 알려 줄 PDF나 글 파일',
@@ -282,7 +283,7 @@ const KO: Words = {
   deleteBirth: '내 생일 정보 삭제',
   deleteBirthAsk: {
     title: '저장된 출생 정보를 삭제할까요?',
-    text: '다음에 다시 입력해야 해요.',
+    text: '다음에 다시 입력해야 해요. 저장된 대화는 그대로 있어요.',
     yes: '삭제',
   },
 
@@ -305,6 +306,7 @@ const KO: Words = {
   },
   signInAgain: '다시 로그인해 주세요.',
   loadingChats: '지난 대화를 불러오고 있어요',
+  openingChat: '채팅을 열고 있어요',
   chatsFailed: '지난 대화를 불러오지 못했어요.',
   noChats: '저장된 대화가 아직 없어요.',
   signInForChats: '로그인하면 대화가 저장되고 여기서 다시 볼 수 있어요.',

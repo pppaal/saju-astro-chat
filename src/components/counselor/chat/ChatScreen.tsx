@@ -16,7 +16,7 @@ export interface ChatScreenProps {
   locale: SiteLocale
   /** The h1: the name of the counselor, or of this chat once it has one. */
   title: string
-  /** Who the chat is about: an AboutLine. */
+  /** Who the chat is about: AboutYou. */
   about?: ReactNode
   /** Leave out while the page is still getting ready. */
   onMenu?: () => void
@@ -43,7 +43,7 @@ export function ChatScreen({ locale, title, about, onMenu, menuOpen, children }:
               >
                 {title}
               </h1>
-              {about}
+              <div className={styles.aboutPlace}>{about}</div>
             </div>
             <CreditsLink locale={locale} />
             <IconButton

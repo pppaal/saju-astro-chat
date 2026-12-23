@@ -7,7 +7,7 @@
 .screen {
   --chat-width: 40rem;
   position: fixed;
-  top: calc(var(--inapp-notice-h, 0px) + var(--chat-top, 0px));
+  top: var(--chat-top, 0px);
   right: 0;
   bottom: var(--chat-below, 0px);
   left: 0;
@@ -15,9 +15,14 @@
   padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
 
-/* Nothing to move behind it. */
-html:has(.screen) {
+/* Nothing to move behind it, and a finger that pulls down does not load the page again. */
+html:has(.screen),
+html:has(.screen) body {
   overflow: hidden;
+  overscroll-behavior: none;
+}
+
+html:has(.screen) {
   scrollbar-gutter: auto;
 }
 
@@ -91,7 +96,12 @@ html:has(.screen) {
   font-size: 1.125rem;
 }
 
-.barWords .line.line.line.line {
+/* Its place is there from the start, so nothing moves when we know who it is. */
+.aboutPlace {
+  min-height: 28px;
+}
+
+.aboutPlace .line.line.line.line {
   margin-block: -6px -10px;
 }
 

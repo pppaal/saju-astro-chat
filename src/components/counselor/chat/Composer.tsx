@@ -47,7 +47,10 @@ export interface ComposerProps {
   chartWaiting?: boolean
   /** One short sentence: what went wrong, or what to do first. */
   notice?: string | null
+  /** The last question got no answer because the connection was lost. */
   offline?: boolean
+  /** The chat is still getting ready: the box has its place, but nothing in it can be used yet. */
+  waiting?: boolean
   /** Stands above the box: the offer after the last free question. */
   above?: ReactNode
   /** The box takes the keyboard when this changes, where there is a real one. */
@@ -74,6 +77,7 @@ export function Composer({
   chartWaiting = false,
   notice,
   offline = false,
+  waiting = false,
   above,
   focusKey,
 }: ComposerProps) {
@@ -85,6 +89,7 @@ export function Composer({
   const guest = useSession().status === 'unauthenticated'
   const close = () => setOpen(null)
   const source = sourceOf(sources)
+  const problem = offline && !busy ? w.offline : notice
   useBottomCardsStepAside(place)
 
   // As high as its words, up to two fifths of the screen; then it scrolls.
@@ -127,11 +132,11 @@ export function Composer({
   }
 
   return (
-    <div ref={place} className={styles.composer}>
+    <div ref={place} className={styles.composer} inert={waiting}>
       {above}
-      {notice && (
+      {problem && (
         <p role="alert" className={styles.notice}>
-          {notice}
+          {problem}
         </p>
       )}
       <div className={styles.box} data-filled={value || file.name ? '' : undefined}>
@@ -186,17 +191,9 @@ export function Composer({
         </div>
       </div>
       <p id="chat-cost" className={styles.cost}>
-        {offline ? (
-          w.offline
-        ) : (
-          <>
-            {w.cost(QUESTION_COST[kind])}
-            {guest && ` ${w.newAccounts(SIGNUP_BONUS_CREDITS)}`}
-            {source !== 'both' && (
-              <span className={styles.costSource}> {w.sources[source][0]}.</span>
-            )}
-          </>
-        )}
+        {w.cost(QUESTION_COST[kind])}
+        {guest && ` ${w.newAccounts(SIGNUP_BONUS_CREDITS)}`}
+        {source !== 'both' && <span className={styles.costSource}> {w.sources[source][0]}.</span>}
       </p>
       <input
         ref={picker}

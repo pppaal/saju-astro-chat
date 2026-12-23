@@ -35,7 +35,7 @@ export interface ThreadProps {
   next: readonly string[]
   onNext: (question: string) => void
   onTryAgain: () => void
-  /** Given when one more tarot card may be drawn now. */
+  /** Given while one more tarot card may be drawn. It is offered right after the cards were read. */
   onOneMoreCard?: () => void
   /** The end of the thread, for useChatAutoScroll. */
   endRef: RefObject<HTMLDivElement | null>
@@ -60,7 +60,6 @@ export function Thread({
   const w = CHAT_WORDS[locale]
   const turns = turnsOf(messages)
   const lastTurn = useThreadScroll(messages, loading)
-  const cost = w.each(QUESTION_COST[kind])
 
   return (
     <div
@@ -114,18 +113,18 @@ export function Thread({
                     </Button>
                   </div>
                 )}
-                {onOneMoreCard && (
+                {onOneMoreCard && isAboutCards(answer) && (
                   <div className={styles.cutOff}>
                     <Button kind="second" compact onClick={onOneMoreCard}>
                       {w.oneMoreCard}
                     </Button>
-                    <p>{cost}</p>
+                    <p>{w.credits(QUESTION_COST[kind])}</p>
                   </div>
                 )}
                 {answer && next.length > 0 && (
                   <div className={styles.next}>
                     <h2>
-                      {w.next} <small>{cost}</small>
+                      {w.next} <small>{w.each(QUESTION_COST[kind])}</small>
                     </h2>
                     <ul className={styles.rows}>
                       {next.map((question) => (
@@ -148,6 +147,9 @@ export function Thread({
     </div>
   )
 }
+
+/** What the cards say comes into the chat with a card in front. */
+const isAboutCards = (answer?: ThreadMessage) => answer?.content.trimStart().startsWith('🃏')
 
 interface Turn {
   question?: ThreadMessage
