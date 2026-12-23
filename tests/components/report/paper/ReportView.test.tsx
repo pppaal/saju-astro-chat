@@ -49,6 +49,8 @@ const SAM = {
   tz: 'America/New_York',
   lang: 'en',
 }
+/** A planet in one of the 12 areas of life, which takes a birth time and a city to know. */
+const PLACED = /Placidus|, \d+(?:st|nd|rd|th) house|matters of/
 /** Thirteen years old at NOW. */
 const AVA = { ...MIA, name: 'Ava', date: '2013-12-30' }
 
@@ -149,8 +151,20 @@ describe('the report', () => {
     expect(text).toContain('The hour pillar needs your birth time.')
     expect(text.match(/This sign needs your birth time/g)).toHaveLength(2)
     expect(text).toContain('Which planet stands in which area needs your birth time and place.')
-    expect(text).not.toMatch(/Placidus|, \d+(?:st|nd|rd|th) house|matters of/)
+    expect(text).not.toMatch(PLACED)
     expect((await axe(container)).violations).toEqual([])
+  })
+
+  it('needs a city for the areas of life, even when the birth time is known', async () => {
+    const { text } = await show(MIA)
+    expect(text).toMatch(PLACED)
+    cleanup()
+
+    const { date, time, gender, tz, lang } = MIA
+    const nowhere = (await show({ date, time, gender, tz, lang })).text
+    expect(nowhere).toContain('Born April 8, 1992, 9:30 AM')
+    expect(nowhere).toContain('Which planet stands in which area needs your birth time and place.')
+    expect(nowhere).not.toMatch(PLACED)
   })
 
   it('names both signs of a planet that changed its sign on a day without an hour', async () => {

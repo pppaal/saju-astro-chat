@@ -24,7 +24,7 @@ const { describeRealEphemeris } = await import('../../helpers/realEphemeris')
 const { buildReportContext } = await import('@/app/(main)/integrated-report/buildReportContext')
 const { buildCrossRows, natalToReportData } = await import('@/components/report/integrated/adapter')
 const { tallyCrossRows } = await import('@/lib/report/natalCross')
-const { stageLabel } = await import('@/components/report/integrated/integratedReportLabels')
+const { stageOf } = await import('@/lib/report/facts/labels')
 const { defaultLatitudeFor, defaultLongitudeFor } = await import('@/lib/saju/timezone')
 
 const NOW = new Date('2026-11-25T03:00:00Z')
@@ -285,8 +285,8 @@ describeRealEphemeris('CR-2 — 임관/왕지 일주의 강점 행', () => {
       twoPulls: 2,
       unrelated: 1,
     })
-    // 같은 리포트의 명식 표(stageLabel)도 건록 — 두 부분이 같은 말을 한다.
+    // 같은 리포트의 명식 표(stageOf)도 건록 — 두 부분이 같은 말을 한다.
     const dayStage = natalToReportData(ctx, 'ko', NOW).saju.pillars.day.twelveStage
-    expect(stageLabel(dayStage, 'ko')).toBe('건록')
+    expect(stageOf(dayStage, 'ko')?.name).toBe('건록')
   })
 })

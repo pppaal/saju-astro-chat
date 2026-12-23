@@ -1,8 +1,8 @@
 /**
- * 초보자용 용어 풀이 — 사주·점성을 모르는 사람이 각 섹션의 용어를 한 줄로
- * 이해하도록 "쉽게 풀이" 더보기에 노출. 사전(chart-dictionary)의 개인별 해석과
+ * 초보자용 용어 풀이 — 사주·점성을 모르는 사람이 리포트의 용어를 한 줄로
+ * 이해하도록 접어 둔 칸에 모아 둔다. 사전(chart-dictionary)의 개인별 해석과
  * 달리, 여기 내용은 "그 용어 자체가 무엇인가"를 설명하는 고정 글로서리다.
- * IntegratedReport 의 각 섹션 헤더 아래에 <Explain> 으로 렌더된다. ko/en 짝.
+ * 통합 리포트 끝의 낱말 풀이(lib/report/facts/wordFacts)로 나온다. ko/en 짝.
  */
 import type { BiLabel } from './reportTypes'
 

@@ -1,7 +1,7 @@
 /**
  * 바이럴 "한 장 요약" 콘텐츠 — 무료 리포트 맨 위에서 "헐 완전 나야"를 만드는 카피.
  * 결정론 원칙: 모두 명식에서 도출(일간 10간 별명 / 용신 5오행 궁합)되는 고정 사전.
- * 한자·전문용어 없이 평어로. ko/en 짝. IntegratedReport 의 ViralTopCard 가 소비.
+ * 한자·전문용어 없이 평어로. ko/en 짝. 통합 리포트 첫 부분(lib/report/facts/typeFacts)이 쓴다.
  */
 import type { BiLabel } from '../reportTypes'
 
