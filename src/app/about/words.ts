@@ -83,7 +83,7 @@ const en = (yearOpen: boolean): AboutWords => ({
         title: 'Who is it not for?',
         answer: [
           'Anyone who wants certainty, and anyone under 14, or under 16 in the EU. For health, legal or money questions, please ask a professional.',
-          'If you’re in a crisis, call or text 988 in the US, or 109 in Korea. It’s free, day and night.',
+          'If you’re in a crisis, call or text 988 in the US, or call 109 in Korea. It’s free, day and night.',
         ],
       },
       privacy: {
@@ -159,7 +159,7 @@ const ko = (yearOpen: boolean): AboutWords => ({
         title: '어떤 분께는 맞지 않나요?',
         answer: [
           '확실한 답을 원하는 분, 그리고 만 14세 미만(EU는 만 16세 미만)인 분이에요. 건강, 법률, 돈 문제는 전문가에게 물어봐 주세요.',
-          '위기 상황이라면 한국은 109, 미국은 988로 전화하거나 문자해 주세요. 밤낮없이 무료예요.',
+          '위기 상황이라면 한국은 109로 전화하고, 미국은 988로 전화하거나 문자해 주세요. 밤낮없이 무료예요.',
         ],
       },
       privacy: {
