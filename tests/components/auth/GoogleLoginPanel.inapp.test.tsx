@@ -269,3 +269,32 @@ describe('GoogleLoginPanel — the way out of the app', () => {
     await flushProviders()
   })
 })
+
+// Added to the home screen: Google may come back in the browser, not here.
+describe('GoogleLoginPanel — as an installed app', () => {
+  const nav = window.navigator as Navigator & { standalone?: boolean }
+  beforeEach(() => {
+    cleanup()
+    clip.works = true
+    clip.copied = []
+    nav.standalone = true
+    Object.defineProperty(nav, 'userAgent', { value: PLAIN_CHROME_UA, configurable: true })
+  })
+  afterEach(() => {
+    cleanup()
+    delete nav.standalone
+  })
+
+  it.each([
+    [true, 'Link copied. Paste it into Chrome or Safari.'],
+    [false, `We couldn’t copy it. Open ${window.location.host} in Chrome or Safari instead.`],
+  ])('answers a tap on "Copy link" (copied: %s)', async (works, answer) => {
+    clip.works = works
+    render(<GoogleLoginPanel locale="en" />)
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Copy link' }))
+    await flushProviders()
+    expect(screen.getByRole('status')).toHaveTextContent(answer)
+    expect(clip.copied).toEqual([window.location.href])
+  })
+})
