@@ -122,9 +122,10 @@ export default async function IntegratedReportPage({
     ...(ctx.input as object),
     birthTimeUnknown,
     birthCityUnknown,
-    name: one(sp.name) ?? (lang === 'en' ? 'Client' : '내담자'),
+    // 적지 않은 이름 · 도시는 비워 둔다 — 채워 넣으면 방문자가 적은 값처럼 보인다.
+    name: one(sp.name) ?? '',
     gender,
-    place: one(sp.place) ?? (lang === 'en' ? 'Seoul, Republic of Korea' : '대한민국 서울'),
+    place: one(sp.place) ?? '',
     timeZone,
     isoUTC: (() => {
       try {
