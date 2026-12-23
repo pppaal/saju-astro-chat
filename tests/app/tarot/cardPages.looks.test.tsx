@@ -1,6 +1,7 @@
 // The card pages in both decks: the painted one of today, and the ink deck that follows. The deck is
 // switched here by replacing the one place that decides it (src/lib/tarot/cardPicture.ts).
 
+import type { ComponentProps } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { cardSlug } from '@/lib/tarot/cardPages'
@@ -15,6 +16,14 @@ vi.mock('@/lib/tarot/cardPicture', async (original) => {
   }
 })
 vi.mock('next/headers', () => ({ headers: async () => new Headers() }))
+vi.mock('next/link', async (original) => {
+  const { default: Link } = await original<typeof import('next/link')>()
+  return {
+    default: (props: ComponentProps<typeof Link>) => (
+      <Link data-prefetch={String(props.prefetch)} {...props} />
+    ),
+  }
+})
 vi.mock('next/navigation', () => ({
   usePathname: () => '/tarot/cards',
   useRouter: () => ({}),
@@ -84,6 +93,10 @@ describe.each(['painted', 'ink'] as const)('the %s deck', (look) => {
       look === 'ink' ? `${folder}/03-empress.webp` : '/images/tarot/03-empress.webp'
     )
   })
+})
+
+it('asks the server for none of the 78 pages before somebody taps a card', async () => {
+  expect((await renderList()).match(/data-prefetch="false"/g)).toHaveLength(78)
 })
 
 describe('what a card page says', () => {

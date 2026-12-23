@@ -5,7 +5,6 @@
 // 로케일은 proxy 가 주입하는 x-locale 로 읽는다(/free 와 동일 패턴).
 
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { generateJsonLd, generateLocalizedMetadata, getServerLocale } from '@/components/seo/SEO'
 import { Facts } from '@/components/site/Article'
@@ -119,12 +118,13 @@ export default async function TarotCardsIndexPage() {
                 const altName = cardAltName(card, locale)
                 return (
                   <li key={card.id}>
-                    <Link href={`/tarot/cards/${cardSlug(card.name)}`}>
+                    {/* A link in view would ask the server twice, 78 times, for one tap. */}
+                    <SmartLink href={`/tarot/cards/${cardSlug(card.name)}`} prefetch={false}>
                       <CardFace cardId={card.id} alt="" />
                       <span>{cardDisplayName(card, locale)}</span>
                       {/* 영어 페이지엔 한국어 이름을 함께 띄우지 않는다(FX-12). */}
                       {altName && <span>{altName}</span>}
-                    </Link>
+                    </SmartLink>
                   </li>
                 )
               })}
