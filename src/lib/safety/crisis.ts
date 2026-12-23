@@ -11,10 +11,10 @@ import {
   DIRECT_KO_SPACED,
   HARMLESS_EN,
   HARMLESS_KO,
-  INDIRECT_EN,
-  INDIRECT_KO,
-  PRACTICAL_EN,
-  PRACTICAL_KO,
+  ORDINARY_EN,
+  ORDINARY_KO,
+  OTHERS_PASSED_AWAY,
+  SELF_HARM_KEYWORDS,
 } from './crisisPhrases'
 
 /** Every character people type (or phones insert) for an apostrophe. iPhones default to U+2019. */
@@ -70,58 +70,62 @@ function normalizeText(text: string): string {
   )
 }
 
-/**
- * A tired "I can't do this anymore" beside "should I quit my job?" is about the job. Only for one
- * indirect phrase, and only with the question in the same or a neighbouring sentence.
- */
-function isPracticalQuestion(normalized: string, sentences: string): boolean {
-  const asks = normalized.split('.').map((s) => PRACTICAL_EN.test(s) || PRACTICAL_KO.test(s))
-  const hits = sentences.split('.').flatMap((s, i) => {
-    const found = [
-      ...(s.match(INDIRECT_EN) ?? []),
-      ...(s.replace(/ /g, '').match(INDIRECT_KO) ?? []),
-    ]
-    return found.map(() => i)
-  })
-  return hits.length === 1 && [hits[0] - 1, hits[0], hits[0] + 1].some((i) => asks[i])
+const despace = (text: string) => text.replace(/\s+/g, '')
+
+/** The first version of this check: a keyword, with or without its spaces. */
+function hasKeyword(text: string, keywords: string[]): boolean {
+  const lower = text.toLowerCase()
+  const joined = despace(lower)
+  return keywords.some((k) => lower.includes(k) || joined.includes(despace(k)))
 }
+
+const NORMALIZED_KEYWORDS = SELF_HARM_KEYWORDS.map(normalizeText)
+
+const keepOrCut = (_match: string, keep?: string) => keep ?? ' | '
 
 function hasCrisisPhrase(text: string): boolean {
   const normalized = normalizeText(text)
   if (!normalized) return false
 
-  // Sentence breaks still in ("cant go on ." differs from "cant go on a date").
-  const sentences = normalized
-    .replace(HARMLESS_EN, ' | ')
-    // Emoticon jamo (ㅠㅠ, ㅋㅋ) can sit anywhere inside a Korean phrase.
-    .replace(/[\u1100-\u11ff]+/g, '')
-    .replace(HARMLESS_KO, (_m, keep?: string) => keep ?? ' | ')
-    .replace(/ {2,}/g, ' ')
-  const words = sentences.replace(/ ?\./g, '')
-  // Korean is freely typed with or without spaces: 죽고싶어 / 죽고 싶어.
-  const joined = sentences.replace(/[ .]/g, '')
-
+  const rest = normalized
+    .replace(OTHERS_PASSED_AWAY, (_m, who?: string) => (who ? who + ' 돌아가시' : '돌아가'))
+    .replace(ORDINARY_EN, ' | ')
+    .replace(ORDINARY_KO, keepOrCut)
+  // No ordinary phrase found: the keywords decide on the raw text, exactly as they always did.
   if (
-    DIRECT_EN.test(words) ||
-    DIRECT_EN_SENTENCE.test(sentences) ||
-    DIRECT_KO_SPACED.test(sentences) ||
-    DIRECT_KO.test(joined)
+    rest === normalized
+      ? hasKeyword(text, SELF_HARM_KEYWORDS)
+      : hasKeyword(rest, NORMALIZED_KEYWORDS)
   ) {
     return true
   }
-  // search, not test: these two are global, and test() would remember where it stopped.
-  if (sentences.search(INDIRECT_EN) < 0 && joined.search(INDIRECT_KO) < 0) return false
-  return !isPracticalQuestion(normalized, sentences)
+
+  // Sentence breaks still in ("cant go on ." differs from "cant go on a date").
+  const sentences = rest
+    .replace(HARMLESS_EN, ' | ')
+    // Emoticon jamo (ㅠㅠ, ㅋㅋ) can sit anywhere inside a Korean phrase.
+    .replace(/[\u1100-\u11ff]+/g, '')
+    .replace(HARMLESS_KO, keepOrCut)
+    .replace(/ {2,}/g, ' ')
+  return (
+    DIRECT_EN.test(sentences.replace(/ ?\./g, '')) ||
+    DIRECT_EN_SENTENCE.test(sentences) ||
+    DIRECT_KO_SPACED.test(sentences) ||
+    // Korean is freely typed with or without spaces: 죽고싶어 / 죽고 싶어.
+    DIRECT_KO.test(sentences.replace(/[ .]/g, ''))
+  )
 }
 
 /**
  * True if the text shows self-harm / suicidal intent (KO or EN).
  *
- * 1. Normalize the text.  2. Cut out ordinary phrases ("5 kms", "spend my life", "이 사람이랑
- * 끝내고 싶다").  3. Look for a direct phrase in what is left.  4. Look for an indirect one ("I can't
- * do this anymore"), unless it stands next to a question about quitting, leaving or breaking up.
+ * 1. The keyword list. Whatever it catches stays caught, apart from a short list of exact ordinary
+ *    phrases ("5 kms", "혼자 살까"). Nothing below can take a hit away again.
+ * 2. Direct phrases the list does not know, on text cleaned of phone typing (curly apostrophes,
+ *    missing spaces, emoji), with ordinary look-alikes cut out first.
  *
- * A missed crisis is much worse than a false alarm: when in doubt this returns true.
+ * Tired but unclear sentences ("I can't do this anymore") are not here on purpose: most of them
+ * are about a job or a partner, and this check replaces the whole answer.
  */
 export function isSelfHarm(text: string): boolean {
   const message = text || ''
