@@ -335,12 +335,14 @@ export default function TarotChatScreen() {
             parsingPdf={false}
             usedFallback={false}
             labels={{
-              placeholder: isKo ? '어떤 고민이 있으신가요?' : 'What is on your mind?',
+              placeholder: isKo ? '어떤 고민이 있으신가요?' : "What's on your mind?",
               send: isKo ? '리딩 시작' : 'Start reading',
               uploadCv: '',
               parsingPdf: '',
             }}
             lang={isKo ? 'ko' : 'en'}
+            // 빈 목록 — 안 넘기면 사주 상담 채팅의 예시 문구가 나온다.
+            placeholderPrompts={[]}
             onInputChange={setQuestion}
             onKeyDown={handleKeyDown}
             onSend={handleSend}
