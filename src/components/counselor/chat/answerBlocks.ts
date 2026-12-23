@@ -59,14 +59,14 @@ export function parseAnswer(text: string, writing = false): Block[] {
 
 /**
  * What can be shown of a text that stops in the middle of a line. Whole words only, and nothing whose
- * look is not decided yet: a heading, a table head and a first bold phrase wait until they are complete.
+ * look is not decided yet: a heading, a table and a first bold phrase wait until they are complete.
  * So a line, once shown, stays as it is.
  */
 export function standing(text: string): string {
   const cut = text.lastIndexOf('\n') + 1
-  const done = withoutLoneTableHead(text.slice(0, cut))
   const last = text.slice(cut)
   const start = last.trimStart()
+  const done = /^[^|]/.test(start) ? text.slice(0, cut) : withoutOpenTable(text.slice(0, cut))
 
   if (/^[#|>【[`~]/.test(start) || EMOJI.test(start)) return done
   const whole = last.match(WHOLE_WORDS)?.[0] ?? ''
@@ -76,13 +76,13 @@ export function standing(text: string): string {
   return done + whole
 }
 
-/** One "| a | b |" line with nothing under it yet: only the next line says whether it is a table. */
-function withoutLoneTableHead(done: string): string {
+/** The columns of a table find their width with its last row, so until then it is left out. */
+function withoutOpenTable(done: string): string {
   const lines = done.split('\n')
-  const at = lines.length - 2 // `done` ends with a line break
-  if (at < 0 || !TABLE_ROW.test(lines[at])) return done
-  const alone = at === 0 || !TABLE_ROW.test(lines[at - 1])
-  return alone ? lines.slice(0, at).concat('').join('\n') : done
+  const end = lines.length - 1 // `done` ends with a line break
+  let at = end
+  while (at > 0 && TABLE_ROW.test(lines[at - 1])) at--
+  return at === end ? done : [...lines.slice(0, at), ''].join('\n')
 }
 
 function blocksOf(lines: readonly string[], writing: boolean): Block[] {

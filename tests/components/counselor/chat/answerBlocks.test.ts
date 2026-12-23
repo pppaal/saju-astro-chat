@@ -267,8 +267,12 @@ describe('standing', () => {
     expect(standing('Calm.\n**Love** is near')).toBe('Calm.\n**Love** is ')
   })
 
-  it('waits with a table until its second line says that it is one', () => {
+  it('waits with a table until it is complete, so its columns never move', () => {
+    const table = '| When | Love |\n| --- | --- |\n| Spring | warm |\n'
     expect(standing('| When | Love |\n')).toBe('')
-    expect(standing('| When | Love |\n| --- | --- |\n')).toBe('| When | Love |\n| --- | --- |\n')
+    expect(standing(`Look.\n\n${table}`)).toBe('Look.\n\n')
+    expect(standing(`Look.\n\n${table}| Fall`)).toBe('Look.\n\n')
+    expect(standing(`${table}\n`)).toBe(`${table}\n`)
+    expect(standing(`${table}T`)).toBe(table)
   })
 })
