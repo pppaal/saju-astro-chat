@@ -4,6 +4,7 @@ import type { Question } from '@/components/site/Questions'
 import type { SiteLocale } from '@/components/site/links'
 import { COUPLE_NOTICES as N } from '@/lib/compatibility/coupleReport/notices'
 import type { CoupleKind } from '@/lib/compatibility/coupleReport/types'
+import { REFEREE_CREDITS, REFERRER_CREDITS } from '@/lib/referral/rewards'
 
 const en = {
   /* ---------------------------------------------------------------- form -- */
@@ -104,7 +105,7 @@ const en = {
       id: 'friends',
       title: 'Is it only for couples?',
       answer: [
-        'No. Tap “Friends or family” and there’s no romance in it. It works the same for two women, two men, sisters or a friend from school, and we never ask for anybody’s gender.',
+        'No. Tap “Friends or family” and there’s no romance in it. It works the same for two women, two men, sisters or a friend from school, and the report never asks for anybody’s gender.',
       ],
     },
     {
@@ -148,9 +149,18 @@ const en = {
   datesCrush: 'When to ask',
   datesLoading: 'Comparing both your calendars, day by day',
   datesFailed: 'The dates didn’t load.',
-  counselor: 'Ask about the two of you',
+  counselor: 'Ask our AI counselor about you two',
   counselorButton: 'Ask this question',
   counselorPrice: N.counselorPrice.en as string,
+  /** The counselor needs one more thing than the report does. */
+  forCounselor: {
+    title: 'One thing for the counselor',
+    text: 'In saju, a man and a woman born on the same day go through their ten-year periods in opposite directions. This report doesn’t use them. The counselor does.',
+    woman: 'Woman',
+    man: 'Man',
+    missing: 'Tap one of the two.',
+    go: 'Go to the counselor',
+  },
   again: 'Read it with somebody else',
   againFriends: N.restOfTheGroup.en as string,
   change: 'Change the birthdays',
@@ -192,6 +202,21 @@ const en = {
     under18:
       'You need to be 18 or older to make this link. You can still type both birthdays here.',
     failed: 'We couldn’t make the link just now. Try again in a moment.',
+  },
+
+  /* ---------------------------------------------- the last row, for members -- */
+  credits: {
+    title: 'Invite a friend, get credits',
+    rule: `When a friend signs up through your link and buys credits for the first time, you get ${REFERRER_CREDITS} credits and they get ${REFEREE_CREDITS}.`,
+    button: 'Get your invite link',
+    copied: 'Your invite link is copied.',
+    copyYourself: (url: string) => `Your invite link: ${url}`,
+    failed: 'We couldn’t get your invite link. Please try again.',
+    offline: 'You’re offline. Try again once you’re back.',
+    message: {
+      title: 'DestinyPal invite',
+      text: 'Check your free Saju & compatibility on DestinyPal!',
+    },
   },
 
   /* --------------------------------------------------------------- picture -- */
@@ -327,7 +352,7 @@ const ko: CoupleWords = {
       id: 'friends',
       title: '연인만 볼 수 있나요?',
       answer: [
-        '아니요. “친구나 가족”을 누르면 연애 이야기가 하나도 없어요. 여자 둘, 남자 둘, 자매, 학교 친구 모두 똑같이 볼 수 있고, 성별은 묻지 않아요.',
+        '아니요. “친구나 가족”을 누르면 연애 이야기가 하나도 없어요. 여자 둘, 남자 둘, 자매, 학교 친구 모두 똑같이 볼 수 있고, 풀이를 볼 때 성별은 묻지 않아요.',
       ],
     },
     {
@@ -370,9 +395,17 @@ const ko: CoupleWords = {
   datesCrush: '언제 물어보면 좋을까',
   datesLoading: '두 분의 달력을 하루씩 견주고 있어요',
   datesFailed: '날짜를 불러오지 못했어요.',
-  counselor: '두 분에 대해 물어보기',
+  counselor: 'AI 상담사에게 두 분 이야기 물어보기',
   counselorButton: '이 질문 하기',
   counselorPrice: N.counselorPrice.ko,
+  forCounselor: {
+    title: '상담사에게 하나만 더 알려 주세요',
+    text: '사주에서는 같은 날 태어나도 10년마다 바뀌는 운이 남자와 여자에게 반대 방향으로 흘러요. 이 글에서는 쓰지 않았지만 상담사는 함께 봐요.',
+    woman: '여자',
+    man: '남자',
+    missing: '둘 중 하나를 골라 주세요.',
+    go: '상담사에게 가기',
+  },
   again: '다른 사람과도 보기',
   againFriends: N.restOfTheGroup.ko,
   change: '생일 고치기',
@@ -410,6 +443,17 @@ const ko: CoupleWords = {
     message: '내 생일은 넣어 놨어. 네 것도 넣어 봐. 식당을 누가 고르는지 나온대.',
     under18: '이 링크는 만 18세부터 만들 수 있어요. 여기에 생일 두 개를 직접 넣는 건 괜찮아요.',
     failed: '지금은 링크를 만들지 못했어요. 잠시 뒤에 다시 눌러 주세요.',
+  },
+
+  credits: {
+    title: '친구 초대하고 크레딧 받기',
+    rule: `친구가 내 링크로 가입해 처음 크레딧을 사면 나는 ${REFERRER_CREDITS}, 친구는 ${REFEREE_CREDITS} 크레딧을 받아요.`,
+    button: '초대 링크 받기',
+    copied: '초대 링크를 복사했어요.',
+    copyYourself: (url) => `내 초대 링크: ${url}`,
+    failed: '초대 링크를 만들지 못했어요. 다시 눌러 주세요.',
+    offline: '인터넷이 끊겼어요. 연결되면 다시 눌러 주세요.',
+    message: { title: 'DestinyPal 초대', text: 'DestinyPal에서 사주·궁합 무료로 봐봐!' },
   },
 
   picture: {

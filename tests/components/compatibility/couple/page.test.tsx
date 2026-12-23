@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
   makeLink: vi.fn(),
   takeLinkBack: vi.fn(),
   fetchInvite: vi.fn(),
+  fetchMyInvite: vi.fn(),
 }))
 vi.mock('@/components/compatibility/couple/api', () => api)
 const trackFunnel = vi.hoisted(() => vi.fn())
@@ -21,6 +22,7 @@ vi.mock('@/lib/metrics/trackFunnel', () => ({ trackFunnel }))
 vi.mock('@/lib/compatibility/couplePicture/draw', () => ({ drawPicture: vi.fn() }))
 
 import { saveBirthInfo } from '@/app/(main)/birthInfoStorage'
+import { parseCompatCounselorPersons } from '@/app/compatibility/lib/counselorHandoff'
 import { CoupleExample } from '@/components/compatibility/couple/CoupleExample'
 import { CouplePage } from '@/components/compatibility/couple/CouplePage'
 import { ToastProvider } from '@/components/ui/Toast'
@@ -377,7 +379,7 @@ describe('who must not be sent anywhere', () => {
     await read(UNDER18)
     expect(screen.queryByRole('button', { name: /^Send/ })).toBeNull()
     expect(screen.queryByText('Your picture')).toBeNull()
-    expect(screen.queryByText('Ask about the two of you')).toBeNull()
+    expect(screen.queryByText('Ask our AI counselor about you two')).toBeNull()
     expect(screen.getByText(/One of you is under 18/)).toBeTruthy()
   })
 
@@ -395,6 +397,90 @@ describe('who must not be sent anywhere', () => {
     await read(FRIENDS)
     expect(screen.getByRole('button', { name: 'Do one with the rest of the group' })).toBeTruthy()
     expect(screen.queryByLabelText('Put our first names on it')).toBeNull()
+  })
+})
+
+describe('the way to the counselor', () => {
+  const sheet = () => within(screen.getByRole('dialog'))
+  const choose = (who: string, answer: 'Woman' | 'Man') =>
+    fireEvent.click(within(sheet().getByRole('group', { name: who })).getByLabelText(answer))
+  const go = () => sheet().queryByRole('link', { name: 'Go to the counselor' })
+
+  it('asks for the one thing the report did not need, and only there', async () => {
+    await read()
+    expect(document.body.textContent).not.toMatch(/\b(woman|man)\b/i)
+    await press('Ask this question')
+    expect(go()).toBeNull()
+    await act(async () => {
+      fireEvent.click(sheet().getByRole('button', { name: 'Go to the counselor' }))
+    })
+    expect(sheet().getAllByText('Tap one of the two.')).toHaveLength(2)
+    choose('Maya', 'Woman')
+    expect(sheet().getAllByText('Tap one of the two.')).toHaveLength(1)
+    choose('Ethan', 'Man')
+    expect(go()).toBeTruthy()
+    expect(events()).toEqual(['compat_free.report_viewed', 'compat_free.counselor_cta'])
+    expect((await axe(document.body)).violations).toEqual([])
+  })
+
+  it('takes both people along in this tab, and no birthday stands in the address', async () => {
+    await read()
+    await press('Ask this question')
+    choose('Maya', 'Woman')
+    choose('Ethan', 'Man')
+    const link = go() as HTMLAnchorElement
+    fireEvent.click(link)
+    const { pathname, searchParams } = new URL(link.href)
+    expect(pathname).toBe('/compatibility/counselor')
+    expect(searchParams.get('draft')).toBe(DATING.ask?.en)
+    expect(link.href).not.toMatch(/19\d\d|Maya/)
+    expect(parseCompatCounselorPersons(searchParams.get('persons') ?? '')).toMatchObject([
+      { name: 'Maya', date: '1993-03-14', time: '', timeUnknown: true, gender: 'F' },
+      { name: 'Ethan', date: '1991-11-02', gender: 'M', relation: 'lover' },
+    ])
+  })
+
+  it('does not ask again what this browser already knows about the visitor', async () => {
+    saveBirthInfo({
+      name: 'Maya Johnson',
+      birthDate: '1993-03-14',
+      birthTime: '10:34',
+      gender: 'female',
+      city: 'Boston, US',
+      latitude: 42.36,
+      longitude: -71.06,
+      timeZone: 'America/New_York',
+    })
+    await read()
+    await press('Ask this question')
+    const mine = within(sheet().getByRole('group', { name: 'Maya' }))
+    expect((mine.getByLabelText('Woman') as HTMLInputElement).checked).toBe(true)
+  })
+})
+
+describe('the invite row at the very end', () => {
+  it('is only for members, and copies their own link', async () => {
+    session.status = 'authenticated'
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{}'))
+    )
+    api.fetchMyInvite.mockResolvedValue({ data: { referralUrl: 'https://destinypal.com/?ref=ME' } })
+    await read()
+    expect(screen.getByText(/you get 10 credits and they get 5\./)).toBeTruthy()
+    await press('Get your invite link')
+    expect(copied()).toEqual(['https://destinypal.com/?ref=ME'])
+    expect(screen.getByText('Your invite link is copied.')).toBeTruthy()
+    expect(events()).toEqual(['compat_free.report_viewed', 'referral.invite_clicked'])
+
+    api.fetchMyInvite.mockResolvedValue({ trouble: 'failed' })
+    await press('Get your invite link')
+    expect(screen.getByText('We couldn’t get your invite link. Please try again.')).toBeTruthy()
+  })
+
+  it('is not there for a guest', async () => {
+    await read()
+    expect(screen.queryByText('Get your invite link')).toBeNull()
   })
 })
 
@@ -435,7 +521,7 @@ describe('coming by link', () => {
     write('Your birthday', '11021991')
     await pressRead()
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(DATING.lead.text.en)
-    expect(screen.queryByText('Ask about the two of you')).toBeNull()
+    expect(screen.queryByText('Ask our AI counselor about you two')).toBeNull()
   })
 
   it('asks what the two are when an old link did not say it', async () => {

@@ -1,17 +1,18 @@
 'use client'
 
 import { useRef, useState, type Ref } from 'react'
-import { Button, ButtonLink } from '@/components/site/Button'
+import { Button } from '@/components/site/Button'
 import type { SiteLocale } from '@/components/site/links'
-import { Section } from '@/components/site/Section'
 import type { CoupleReport } from '@/lib/compatibility/coupleReport/types'
 import { trackFunnel } from '@/lib/metrics/trackFunnel'
 import { makeLink, takeLinkBack, type Trouble } from './api'
+import { AskCounselor } from './AskCounselor'
+import { InviteRow } from './InviteRow'
 import { hasShareSheet, share } from './outbox'
 import css from './report.module.css'
 import { PicturePart } from './PicturePart'
 import { AlsoRare, Arguing, Dates, Gives, Note, Sources, tickable, Week } from './ReportBody'
-import { quoted, ReportTop } from './ReportTop'
+import { ReportTop } from './ReportTop'
 import { SendWindow } from './SendWindow'
 import type { MadeLink, Shown } from './storage'
 import { useToday } from './today'
@@ -185,20 +186,9 @@ export function CoupleReportView({
         </>
       )}
 
-      {report.ask && !('invite' in request.second) && (
-        <Section title={w.counselor}>
-          <div className={css.asking}>
-            <p className={css.sentence}>{quoted(report.ask[locale])}</p>
-            <ButtonLink
-              kind="second"
-              href={`/compatibility/counselor?draft=${encodeURIComponent(report.ask[locale])}`}
-              onClick={() => trackFunnel('compat_free.counselor_cta')}
-            >
-              {w.counselorButton}
-            </ButtonLink>
-            <p>{w.counselorPrice}</p>
-          </div>
-        </Section>
+      {/* Whoever came by a link does not have the other birthday, so there is no pair to hand over. */}
+      {!('invite' in request.second) && (
+        <AskCounselor locale={locale} report={report} births={[request.first, request.second]} />
       )}
 
       <div className={css.next}>
@@ -210,6 +200,7 @@ export function CoupleReportView({
         </Button>
       </div>
       <Sources report={report} locale={locale} />
+      <InviteRow locale={locale} />
 
       {sending && (
         <SendWindow

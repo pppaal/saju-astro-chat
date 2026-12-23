@@ -1,124 +1,98 @@
-// tests/app/compatibility/counselorHandoff.test.ts
-//
-// 무료 궁합 결과 → 유료 궁합 상담사 핸드오프. 링크가 상담사 페이지의 ?persons= 파서로
-// 정확히 되돌아오는지(URL 왕복), 폼 상태 매핑(성별 축약·시간 모름·빈 좌표), 그리고
-// 두 페이지가 실제로 이 헬퍼를 쓰는지(소스 고정)를 확인한다.
-
-import { describe, it, expect } from 'vitest'
+/**
+ * How the two people of the free report reach the couple counselor: in the memory of the tab, never
+ * in an address. Links from before, with both births in them, still open.
+ */
 import { readFileSync } from 'fs'
 import path from 'path'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { PersonData } from '@/app/compatibility/counselor/types'
 import {
-  buildCompatCounselorHref,
-  parseCompatCounselorPersons,
-  toCounselorPerson,
   COMPAT_COUNSELOR_PATH,
-  type FreeCompatPerson,
+  counselorHref,
+  handOverPair,
+  parseCompatCounselorPersons,
 } from '@/app/compatibility/lib/counselorHandoff'
 
-const base = (over: Partial<FreeCompatPerson> = {}): FreeCompatPerson => ({
-  name: 'Mina',
-  birthDate: '1994-03-21',
-  birthTime: '08:30',
+const MINA: PersonData = {
+  name: '100% Mina & "Jo" 민아',
+  date: '1994-03-21',
+  time: '08:30',
   timeUnknown: false,
-  gender: 'female',
-  city: 'Los Angeles, US',
-  latitude: 34.05,
-  longitude: -118.24,
-  timeZone: 'America/Los_Angeles',
-  ...over,
-})
-
-// 상담사 페이지가 실제로 하는 일: useSearchParams().get('persons') → 파서.
-function roundTrip(href: string) {
-  const url = new URL(href, 'https://destinypal.example')
-  expect(url.pathname).toBe(COMPAT_COUNSELOR_PATH)
-  const raw = url.searchParams.get('persons')
-  expect(raw).not.toBeNull()
-  return parseCompatCounselorPersons(raw as string)
+  city: 'São Paulo, BR',
+  latitude: -23.55,
+  longitude: -46.63,
+  timeZone: 'America/Sao_Paulo',
+  gender: 'F',
+}
+const LEE: PersonData = {
+  name: 'Ana+Lee',
+  date: '1992-11-02',
+  time: '',
+  timeUnknown: true,
+  city: '',
+  gender: 'M',
+  relation: 'friend',
 }
 
-describe('toCounselorPerson', () => {
-  it('maps the free form to the counselor PersonData shape', () => {
-    expect(toCounselorPerson(base(), 'A')).toEqual({
-      name: 'Mina',
-      date: '1994-03-21',
-      time: '08:30',
-      timeUnknown: false,
-      city: 'Los Angeles, US',
-      latitude: 34.05,
-      longitude: -118.24,
-      timeZone: 'America/Los_Angeles',
-      gender: 'F',
+/** What the counselor's page does with an address. */
+function openIn(href: string): PersonData[] {
+  const url = new URL(href, 'https://destinypal.example')
+  expect(url.pathname).toBe(COMPAT_COUNSELOR_PATH)
+  return parseCompatCounselorPersons(url.searchParams.get('persons') ?? '')
+}
+
+beforeEach(() => sessionStorage.clear())
+
+describe('from the free report to the counselor', () => {
+  it('both people arrive, and the address holds nothing but the question', () => {
+    handOverPair([MINA, LEE])
+    const href = counselorHref('We keep arguing about Sundays. What helps?')
+    expect(openIn(href)).toEqual([MINA, LEE])
+    const { searchParams } = new URL(href, 'https://destinypal.example')
+    expect([...searchParams.keys()]).toEqual(['persons', 'draft'])
+    expect(searchParams.get('persons')).toBe('tab')
+    expect(searchParams.get('draft')).toBe('We keep arguing about Sundays. What helps?')
+  })
+
+  it('they are still there after a reload or after signing in', () => {
+    handOverPair([MINA, LEE])
+    openIn(counselorHref('?'))
+    expect(openIn(counselorHref('?'))).toEqual([MINA, LEE])
+  })
+
+  it('the same address in another tab finds nobody, and nothing breaks', () => {
+    expect(openIn(counselorHref('?'))).toEqual([])
+  })
+
+  it('a browser without room for it is no error either', () => {
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('full')
     })
-    expect(toCounselorPerson(base({ gender: 'male' }), 'A').gender).toBe('M')
-  })
-
-  it('keeps the time-unknown flag and drops the time, omits unset gender and coordinates', () => {
-    const p = toCounselorPerson(
-      base({
-        timeUnknown: true,
-        birthTime: '12:00',
-        gender: '',
-        latitude: null,
-        longitude: null,
-        timeZone: null,
-      }),
-      'B'
-    )
-    expect(p.time).toBe('')
-    expect(p.timeUnknown).toBe(true)
-    expect(p).not.toHaveProperty('gender')
-    expect(p).not.toHaveProperty('latitude')
-    expect(p).not.toHaveProperty('longitude')
-    expect(p).not.toHaveProperty('timeZone')
-  })
-
-  it('falls back to the on-screen label when the name is blank', () => {
-    expect(toCounselorPerson(base({ name: '   ' }), 'B').name).toBe('B')
+    expect(() => handOverPair([MINA, LEE])).not.toThrow()
+    full.mockRestore()
   })
 })
 
-describe('buildCompatCounselorHref', () => {
-  it('round-trips both people through the counselor parser', () => {
-    const a = toCounselorPerson(base(), 'A')
-    const b = toCounselorPerson(
-      base({ name: 'Jae', gender: 'male', birthDate: '1992-11-02', city: 'Seoul, KR' }),
-      'B'
-    )
-    expect(roundTrip(buildCompatCounselorHref([a, b]))).toEqual([a, b])
+describe('addresses that hold the pair themselves', () => {
+  const written = encodeURIComponent(JSON.stringify([MINA, LEE]))
+
+  it('links from the old free page, encoded twice', () => {
+    const href = `${COMPAT_COUNSELOR_PATH}?persons=${encodeURIComponent(written)}`
+    expect(openIn(href)).toEqual([MINA, LEE])
   })
 
-  it("survives characters the counselor's double decode would otherwise break on", () => {
-    const a = toCounselorPerson(base({ name: '100% Mina & "Jo" 민아' }), 'A')
-    const b = toCounselorPerson(base({ name: 'Ana+Lee', city: 'São Paulo, BR' }), 'B')
-    expect(roundTrip(buildCompatCounselorHref([a, b]))).toEqual([a, b])
-  })
-
-  it('stays compatible with the single-encoded links the counselor writes itself', () => {
-    const a = toCounselorPerson(base(), 'A')
-    const b = toCounselorPerson(base({ name: 'Jae' }), 'B')
-    const single = `${COMPAT_COUNSELOR_PATH}?persons=${encodeURIComponent(JSON.stringify([a, b]))}`
-    expect(roundTrip(single)).toEqual([a, b])
-  })
-
-  it('sends only two people, and a bare link when there are fewer than two', () => {
-    const a = toCounselorPerson(base(), 'A')
-    expect(buildCompatCounselorHref([a])).toBe(COMPAT_COUNSELOR_PATH)
-    expect(roundTrip(buildCompatCounselorHref([a, a, a]))).toHaveLength(2)
+  it('links the counselor writes itself, encoded once', () => {
+    const plain = [{ ...MINA, name: 'Mina' }, LEE]
+    const href = `${COMPAT_COUNSELOR_PATH}?persons=${encodeURIComponent(JSON.stringify(plain))}`
+    expect(openIn(href)).toEqual(plain)
   })
 })
 
-describe('pages use the shared handoff', () => {
-  const read = (p: string) => readFileSync(path.join(process.cwd(), p), 'utf8')
-
-  it('the free result links to the counselor with both people, not a bare URL', () => {
-    const src = read('src/app/compatibility/free/page.tsx')
-    expect(src).toContain('buildCompatCounselorHref(')
-    expect(src).not.toMatch(/href="\/compatibility\/counselor"/)
-  })
-
-  it('the counselor parses ?persons= with the same helper', () => {
-    const src = read('src/app/compatibility/counselor/page.tsx')
-    expect(src).toContain('parseCompatCounselorPersons(personsParam)')
-  })
+it('the counselor reads its pair with the same helper', () => {
+  const page = readFileSync(
+    path.join(process.cwd(), 'src/app/compatibility/counselor/page.tsx'),
+    'utf8'
+  )
+  expect(page).toContain("searchParams.get('persons')")
+  expect(page).toContain('parseCompatCounselorPersons(personsParam)')
 })

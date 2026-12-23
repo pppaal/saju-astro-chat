@@ -61,5 +61,9 @@ export const makeLink = (request: CoupleShareRequest) =>
 
 export const takeLinkBack = (request: CoupleUndoRequest) => call<unknown>('DELETE', SHARE, request)
 
+/** The signed-in visitor's own link for new people. */
+export const fetchMyInvite = () =>
+  call<{ referralUrl: string }>('POST', '/api/referral/create-code')
+
 export const fetchInvite = (token: string) =>
   call<CoupleInviteView>('GET', `${SHARE}?token=${encodeURIComponent(token)}`)
