@@ -1,4 +1,4 @@
-/** The five pen marks the site uses instead of an icon set. They take the colour of the text around them. */
+/** The six pen marks the site uses instead of an icon set. They take the colour of the text around them. */
 function Mark({ d, width = 24, height = 24 }: { d: string; width?: number; height?: number }) {
   return (
     <svg
@@ -32,4 +32,5 @@ export const ArrowMark = () => (
   />
 )
 export const PlusMark = () => <Mark d="M4.3 12.3c5-.5 10 .4 15.5-.2M12.1 4.2c-.4 5 .4 10-.1 15.6" />
+export const DownMark = () => <Mark d="M5.1 8.9c2.5 1.9 4.8 4.1 7 6.8 2.1-2.8 4.3-5 6.8-7.1" />
 export const CheckMark = () => <Mark d="M4.6 12.7c2 1.5 3.4 3 4.9 5.2 2.7-4.9 5.6-8.6 10-12" />
