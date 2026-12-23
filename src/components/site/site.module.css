@@ -585,6 +585,18 @@
   margin-right: -11px;
 }
 
+/* Very large text, or a phone page zoomed in: the action takes a line of its own. */
+@media (max-width: 17em) {
+  .header {
+    flex-wrap: wrap;
+  }
+
+  .header > a + a {
+    order: 1;
+    width: 100%;
+  }
+}
+
 .brand {
   display: inline-flex;
   align-items: center;
@@ -668,7 +680,7 @@
   margin-top: var(--site-gap-3);
 }
 
-.side {
+.overlay.side {
   top: var(--inapp-notice-h, 0px);
 }
 
