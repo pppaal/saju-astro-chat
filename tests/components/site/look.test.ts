@@ -45,8 +45,7 @@ type Rule = keyof typeof RULES
 
 /** The only files that may decide these things. */
 const ALLOWED: Record<string, readonly Rule[]> = {
-  'src/components/site/tokens.css': ['colour'],
-  'src/components/site/fonts.ts': ['font'],
+  'src/components/site/tokens.css': ['colour', 'font'],
   'src/components/site/site.module.css': ['font'],
   // These two work without any other file of the site, so also without our fonts and our Button.
   'src/components/site/PlainScreen.tsx': ['font'],

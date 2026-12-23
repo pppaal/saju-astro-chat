@@ -2,6 +2,7 @@
 
 import { lazy, Suspense, useEffect, type ComponentType } from 'react'
 import { useStaleChunkReload } from '@/hooks/useStaleChunkReload'
+import { preloadSiteFonts } from './fonts'
 
 /**
  * A window that few visitors ever see: its code is fetched when it opens, so no page carries it.
@@ -12,7 +13,10 @@ export function lazyWindow<Props extends object>(
   load: () => Promise<{ default: ComponentType<Props> }>,
   instead: ComponentType<Props>
 ): ComponentType<Props> {
-  const Window: ComponentType<Props> = lazy(() => load().catch(() => ({ default: instead })))
+  const Window: ComponentType<Props> = lazy(() => {
+    preloadSiteFonts()
+    return load().catch(() => ({ default: instead }))
+  })
   return function LazyWindow(props: Props) {
     return (
       <Suspense fallback={null}>
