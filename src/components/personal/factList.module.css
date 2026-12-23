@@ -1,4 +1,5 @@
-.facts {
+/* With the tag, because the space between the parts of a fold would weigh the same as the class. */
+dl.facts {
   max-width: var(--site-width-text);
   margin: 0;
   border-top: var(--site-line);

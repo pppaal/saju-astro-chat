@@ -148,7 +148,7 @@
 
 /* ---------- The four pillars ---------- */
 
-.pillars {
+ul.pillars {
   margin: var(--site-gap-4) 0 0;
   padding: 0;
   list-style: none;
@@ -202,7 +202,7 @@
 
 /* ---------- The five elements ---------- */
 
-.elements {
+ul.elements {
   margin: var(--site-gap-4) 0 var(--site-gap-5);
   padding: 0;
   list-style: none;
@@ -265,7 +265,7 @@
   place-items: center;
 }
 
-.pairs {
+ul.pairs {
   display: grid;
   gap: var(--site-gap-1) var(--site-gap-5);
   margin: 0;
