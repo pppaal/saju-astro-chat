@@ -1,38 +1,27 @@
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
-import { JsonLd } from '@/components/seo/JsonLd'
-import {
-  generateJsonLd,
-  generateLocalizedMetadata,
-  generateServiceSchema,
-  getServerLocale,
-  SERVICE_FAQS,
-} from '@/components/seo/SEO'
+import { generateLocalizedMetadata, getServerLocale } from '@/components/seo/SEO'
+import { CREDIT_COSTS } from '@/lib/config/creditCosts'
+import { SIGNUP_BONUS_CREDITS } from '@/lib/config/signupBonus'
 
 const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://destinypal.com'
+
+// How many questions a new account can ask before it pays. Both numbers come from the price files.
+const FREE_QUESTIONS = Math.floor(SIGNUP_BONUS_CREDITS / CREDIT_COSTS.counselorTurn)
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getServerLocale()
   return generateLocalizedMetadata(
     {
       en: {
-        title: 'Destiny Counselor — 1:1 AI Korean Astrology Chat',
-        description:
-          '1:1 AI counselor chat that reads your Saju (Four Pillars) and natal astrology together, with practical action guidance for life decisions.',
-        keywords: [
-          'destiny counselor',
-          'ai counselor',
-          'saju counselor',
-          'astrology counseling',
-          'ai fortune teller',
-          'birth chart counsel',
-          'life guidance chat',
-        ],
+        title: 'Ask a Counselor About Your Birth Chart',
+        description: `Ask about your life in your own words. Code reads your saju and birth chart, and an AI writes the answer. New accounts get ${FREE_QUESTIONS} free questions.`,
+        keywords: ['birth chart question', 'saju counselor', 'ai counselor', 'DestinyPal'],
       },
       ko: {
-        title: '운명 상담사 — 1:1 AI 사주·점성 상담',
-        description: '사주와 점성을 함께 풀어 실행 가능한 조언까지 제시하는 1:1 AI 운명 상담 채팅.',
-        keywords: ['운명 상담', 'AI 상담', '사주 상담', '점성 상담', 'AI 운명 상담사', '운세 상담'],
+        title: '내 차트로 물어보기: AI 운명 상담',
+        description: `궁금한 것을 편하게 물어보세요. 사주와 출생 차트는 코드가 계산하고, 답은 AI가 써요. 새 계정은 ${FREE_QUESTIONS}번까지 무료로 물어볼 수 있어요.`,
+        keywords: ['운명 상담', 'AI 상담', '사주 상담', '점성 상담', 'DestinyPal'],
       },
       canonicalUrl: `${baseUrl}/destiny-counselor`,
       ogImage: '/og-image.png',
@@ -42,23 +31,5 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default function DestinyMapCounselorLayout({ children }: { children: ReactNode }) {
-  const pageJsonLd = generateJsonLd({
-    type: 'WebPage',
-    name: 'Destiny Counselor',
-    description:
-      'A 1:1 AI counselor chat that reads your Saju (Four Pillars) and natal astrology together, with practical action guidance.',
-    url: `${baseUrl}/destiny-counselor`,
-  })
-  // destiny-map 서비스 키지만 실제 경로는 /destiny-counselor — urlPath 로 보정.
-  const serviceJsonLd = generateServiceSchema('destiny-map', '/destiny-counselor')
-  const faqJsonLd = generateJsonLd({ type: 'FAQPage', faqs: SERVICE_FAQS.destinyMap })
-
-  return (
-    <>
-      <JsonLd data={pageJsonLd} />
-      <JsonLd data={serviceJsonLd} />
-      <JsonLd data={faqJsonLd} />
-      {children}
-    </>
-  )
+  return children
 }

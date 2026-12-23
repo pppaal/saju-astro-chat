@@ -12,6 +12,7 @@ import { ConsentBanner } from '@/components/consent/ConsentBanner'
 
 import { JsonLd } from '@/components/seo/JsonLd'
 import { generateJsonLd } from '@/components/seo/SEO'
+import { HOME_DESCRIPTION, HOME_TITLE } from '@/lib/seo/siteText'
 import { GoogleAnalytics } from '@/components/analytics/GoogleAnalytics'
 import { MicrosoftClarity } from '@/components/analytics/MicrosoftClarity'
 import { VisitorBeacon } from '@/components/analytics/VisitorBeacon'
@@ -113,11 +114,9 @@ const KO_KEYWORDS = [
   '운명 상담',
 ]
 
-// 사이트 JSON-LD 설명 — ko/en 쌍, 서버 로케일(스위치 경유)로 고른다.
-const SITE_JSONLD_DESCRIPTION = {
-  ko: 'AI가 사주와 점성을 함께 분석해 운세 상담, 타로, 궁합, 캘린더, 리포트를 제공하는 AI 운세 플랫폼.',
-  en: 'AI reads your Saju (Four Pillars) and natal astrology together — counseling, tarot, compatibility, a fortune calendar, and reports.',
-} as const
+// Our name on X, only when it is set. Nothing in this repo proves that an account is ours, so none is
+// written here by hand. SEO.tsx follows the same rule for the pages.
+const X_HANDLE = process.env.NEXT_PUBLIC_TWITTER_HANDLE?.trim()
 
 export const metadata: Metadata = {
   metadataBase: new URL(
@@ -125,36 +124,21 @@ export const metadata: Metadata = {
       (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://destinypal.com')
   ),
   title: {
-    default: 'DestinyPal — AI Korean Astrology, Tarot, Compatibility & Fortune Calendar',
+    default: HOME_TITLE.en,
     template: '%s | DestinyPal',
   },
-  description:
-    'AI reads your Saju (Four Pillars) and natal astrology together — daily counsel, tarot, compatibility, and a fortune calendar. See the flow and timing when you need to decide.',
+  description: HOME_DESCRIPTION.en,
+  // Google does not read these words. The list is short and names only what the site really has.
   keywords: [
-    // Core brand
     'DestinyPal',
-    'destinypal',
-    // English — primary (영어 시장 우선)
-    'ai saju',
+    'Destiny Pal',
     'saju reading',
     'four pillars of destiny',
-    'korean fortune telling',
-    'ai astrology',
+    'korean astrology',
     'birth chart reading',
-    'natal chart',
+    'destiny calendar',
+    'compatibility by birthday',
     'ai tarot reading',
-    'free tarot online',
-    'horoscope today',
-    'daily horoscope',
-    'compatibility test',
-    'astrology compatibility',
-    'synastry chart',
-    'fortune calendar',
-    'ai fortune teller',
-    'ai life counselor',
-    'ai destiny',
-    'destiny matrix',
-    'destiny reading',
     // Korean — 영어 전용(KO_ENABLED=false) 중엔 싣지 않는다.
     ...(KO_ENABLED ? KO_KEYWORDS : []),
   ],
@@ -178,28 +162,24 @@ export const metadata: Metadata = {
     locale: 'en_US',
     // 영어 전용(KO_ENABLED=false) 중엔 ko_KR 대체 로케일을 광고하지 않는다.
     ...(KO_ENABLED ? { alternateLocale: ['ko_KR'] } : {}),
-    url: '/',
     siteName: 'DestinyPal',
-    title: 'DestinyPal — AI Korean Astrology, Tarot & Fortune Calendar',
-    description:
-      'AI reads your Saju and natal astrology together — daily counsel, tarot, compatibility, and a fortune calendar. See the flow and timing when you need to decide.',
+    title: HOME_TITLE.en,
+    description: HOME_DESCRIPTION.en,
     images: [
       {
         url: '/og-card-v2.png',
         width: 1200,
         height: 630,
-        alt: 'DestinyPal — AI Korean Astrology, Tarot & Fortune Calendar',
+        alt: HOME_TITLE.en,
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'DestinyPal — AI Korean Astrology, Tarot & Fortune Calendar',
-    description:
-      'AI reads your Saju and natal astrology together — daily counsel, tarot, compatibility, and a fortune calendar.',
+    title: HOME_TITLE.en,
+    description: HOME_DESCRIPTION.en,
     images: ['/og-card-v2.png'],
-    creator: '@destinypal',
-    site: '@destinypal',
+    ...(X_HANDLE ? { creator: X_HANDLE, site: X_HANDLE } : {}),
   },
   robots: {
     index: true,
@@ -212,17 +192,9 @@ export const metadata: Metadata = {
       'max-snippet': -1,
     },
   },
-  alternates: {
-    canonical: '/',
-    languages: {
-      // /ko 경로 프리픽스(proxy.ts 리라이트)로 한국어가 고유 URL 을 갖는다.
-      // 같은 URL 을 en/ko 가 공유하면 hreflang 이 무력해 서로 경쟁했다.
-      // 영어 전용(KO_ENABLED=false) 중엔 /ko 가 영어 URL 로 308 이라 ko 대안을 싣지 않는다.
-      'en-US': '/',
-      ...(KO_ENABLED ? { 'ko-KR': '/ko' } : {}),
-      'x-default': '/',
-    },
-  },
+  // No `alternates` and no openGraph.url here. Every page below takes over what stands here, so a page
+  // without its own address told Google that it was the home page. Each page names itself instead
+  // (tests/app/ownAddress.guard.test.ts).
   verification: {
     google: process.env.NEXT_PUBLIC_GOOGLE_VERIFICATION,
     yandex: process.env.NEXT_PUBLIC_YANDEX_VERIFICATION,
@@ -241,15 +213,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   // 로케일 스위치를 거친다 — 영어 전용(KO_ENABLED=false) 중엔 x-locale 과 무관하게 'en'.
   const serverLocale = enabledLocale(headersList.get('x-locale'))
 
-  const websiteJsonLd = generateJsonLd({
-    type: 'WebSite',
-    name: 'DestinyPal',
-    description: SITE_JSONLD_DESCRIPTION[serverLocale],
-  })
-
-  const organizationJsonLd = generateJsonLd({
-    type: 'Organization',
-  })
+  const websiteJsonLd = generateJsonLd({ type: 'WebSite', locale: serverLocale })
+  const organizationJsonLd = generateJsonLd({ type: 'Organization', locale: serverLocale })
 
   return (
     <html
