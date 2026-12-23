@@ -507,10 +507,16 @@
   font-weight: 700;
   color: var(--ds-light-text);
 }
-/* 첫 구매 팩을 살 수 있는지 기다리는 동안 비워 두는 자리 — 카드와 같은 높이. */
+/* 첫 구매 팩을 살 수 있는지 기다리는 동안 비워 두는 자리 — 그 팩의 카드만큼 높아서, 카드가 와도
+   아래 버튼이 손가락 밑에서 움직이지 않는다. 좁은 화면에서는 카드의 글이 한 줄 더 길다. */
 .offerPlace {
-  height: 73px;
+  height: 89px;
   margin: 4px 0 14px;
+}
+@media (max-width: 400px) {
+  .offerPlace {
+    height: 107px;
+  }
 }
 .starterButton {
   position: relative;
