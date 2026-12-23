@@ -241,6 +241,11 @@ html:has(.screen) {
   scrollbar-color: var(--site-ink-3) transparent;
 }
 
+/* It fills the screen from edge to edge, so the focus frame has to stand inside. */
+.thread:focus-visible {
+  outline-offset: -4px !important;
+}
+
 .thread > * {
   width: 100%;
   max-width: var(--chat-width);
@@ -700,7 +705,7 @@ html:has(.screen) {
   overflow-wrap: anywhere;
 }
 
-/* ---------- A phone on its side, or very large letters ---------- */
+/* ---------- A phone on its side, a small one with its keyboard open, or very large letters ---------- */
 
 /* Too low for three parts: everything moves together, and only the box stays. */
 @media (max-height: 440px) {
@@ -739,15 +744,18 @@ html:has(.screen) {
     padding-block: var(--site-gap-2) calc(var(--site-gap-1) + env(safe-area-inset-bottom));
   }
 
+  .cost {
+    margin-top: 2px;
+  }
+}
+
+/* On its side there is room for the whole box in one line. */
+@media (max-height: 440px) and (min-width: 560px) {
   .box.box {
     grid-template-areas:
       'file file file file'
       'tools words source send';
     grid-template-columns: auto minmax(0, 1fr) auto auto;
     padding-block: 2px;
-  }
-
-  .cost {
-    margin-top: 2px;
   }
 }
