@@ -25,6 +25,15 @@
   min-height: 48px;
 }
 
+/* Chrome draws the cross that empties the field in blue. */
+.find input::-webkit-search-cancel-button {
+  filter: grayscale(1) brightness(0);
+}
+
+.nothing {
+  margin-top: var(--site-gap-5);
+}
+
 .more {
   margin-top: var(--site-gap-6);
 }
@@ -172,35 +181,36 @@
   margin-top: var(--site-gap-5);
 }
 
-/* Three in a row, or two when the letters are set very large. */
+/* Many cards are small, with numbers under them that lead to the texts. */
 .spread {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(6rem, 45%), 1fr));
+  grid-template-columns: repeat(5, minmax(0, 6rem));
   gap: var(--site-gap-4) var(--site-gap-3);
   align-content: start;
-  max-width: 28rem;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* Up to three stand in one row, or two in a row when the letters are set very large. */
+.spread[data-few] {
+  grid-template-columns: repeat(auto-fill, minmax(min(6rem, 45%), 1fr));
+  max-width: 28rem;
 }
 
 .spread[data-cards='1'] {
   grid-template-columns: minmax(0, 11rem);
 }
 
-.spread[data-cards='many'] {
-  grid-template-columns: repeat(5, minmax(0, 6rem));
-}
-
 .spread p {
-  margin-top: var(--site-gap-2);
+  margin-top: var(--site-gap-1);
   color: var(--site-ink);
   font-size: var(--site-text-small);
   line-height: 1.35;
 }
 
-.spread[data-cards='many'] p {
-  margin-top: var(--site-gap-1);
+.spread[data-few] p {
+  margin-top: var(--site-gap-2);
 }
 
 .spread p > span {
@@ -272,8 +282,13 @@
     align-self: start;
   }
 
-  .spread[data-cards='many'] {
+  /* Two full rows: three and two, four and three. */
+  .spread:not([data-few]) {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .spread[data-cards='5'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 

@@ -96,7 +96,7 @@ export function OpenReading({
       </div>
 
       <div className={styles.beside}>
-        <ol className={styles.spread} data-cards={few ? cards.length : 'many'}>
+        <ol className={styles.spread} data-few={few || undefined} data-cards={cards.length}>
           {cards.map((card, i) => (
             <li key={i}>
               <CardFace

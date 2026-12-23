@@ -72,9 +72,11 @@ export function ReadingList({ saved, locale, onOpen, onDelete }: ReadingListProp
           />
           <div className={styles.count}>
             <p role="status">{gettingAll ? find.looking : count}</p>
-            <Button kind="quiet" onClick={() => setOldestFirst(!oldestFirst)}>
-              {oldestFirst ? find.newestFirst : find.oldestFirst}
-            </Button>
+            {found.length > 1 && (
+              <Button kind="quiet" onClick={() => setOldestFirst(!oldestFirst)}>
+                {oldestFirst ? find.newestFirst : find.oldestFirst}
+              </Button>
+            )}
           </div>
         </div>
       )}
@@ -95,13 +97,15 @@ export function ReadingList({ saved, locale, onOpen, onDelete }: ReadingListProp
         </SideTitles>
       ) : (
         !gettingAll && (
-          <Notice
-            kind="notFound"
-            locale={locale}
-            title={find.none(search)}
-            text={find.noneText}
-            actions={[{ label: find.all, onClick: () => setTyped('') }]}
-          />
+          <div className={styles.nothing}>
+            <Notice
+              kind="notFound"
+              locale={locale}
+              title={find.none}
+              text={find.noneText}
+              actions={[{ label: find.all, onClick: () => setTyped('') }]}
+            />
+          </div>
         )
       )}
 

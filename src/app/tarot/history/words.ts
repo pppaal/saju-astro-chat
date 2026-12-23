@@ -15,7 +15,7 @@ interface HistoryWords {
     looking: string
     newestFirst: string
     oldestFirst: string
-    none: (search: string) => string
+    none: string
     noneText: string
     all: string
     more: string
@@ -94,12 +94,12 @@ export const HISTORY_WORDS: Record<SiteLocale, HistoryWords> = {
       label: 'Find a reading',
       example: 'A word you used, or a card',
       count: (n, more) => (more ? `Your latest ${n} readings` : many(n, 'reading', 'readings')),
-      found: (n, search) => `${many(n, 'reading', 'readings')} with “${search}”`,
+      found: (n, search) => `${n ? many(n, 'reading', 'readings') : 'No reading'} with “${search}”`,
       looking: 'Looking through your older readings too',
       newestFirst: 'Newest first',
       oldestFirst: 'Oldest first',
-      none: (search) => `No reading with “${search}”`,
-      noneText: 'Try one word from your question, or the name of a card.',
+      none: 'Try another word',
+      noneText: 'One word from your question or the name of a card is enough.',
       all: 'Show all readings',
       more: 'Show older readings',
       moreBusy: 'Getting older readings',
@@ -195,12 +195,12 @@ export const HISTORY_WORDS: Record<SiteLocale, HistoryWords> = {
       label: '리딩 찾기',
       example: '질문에 쓴 말이나 카드 이름',
       count: (n, more) => (more ? `최근 리딩 ${n}개` : `리딩 ${n}개`),
-      found: (n, search) => `“${search}” 리딩 ${n}개`,
+      found: (n, search) => (n ? `“${search}” 리딩 ${n}개` : `“${search}” 리딩이 없어요`),
       looking: '예전 리딩도 찾아보고 있어요',
       newestFirst: '최근 것부터',
       oldestFirst: '오래된 것부터',
-      none: (search) => `“${search}” 리딩이 없어요`,
-      noneText: '질문에 쓴 낱말 하나나 카드 이름으로 찾아보세요.',
+      none: '다른 말로 찾아보세요',
+      noneText: '질문에 쓴 낱말 하나나 카드 이름이면 충분해요.',
       all: '모든 리딩 보기',
       more: '예전 리딩 더 보기',
       moreBusy: '예전 리딩을 불러오고 있어요',
