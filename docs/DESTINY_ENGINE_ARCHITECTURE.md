@@ -24,8 +24,11 @@ separately testable deterministic modules that feed streaming LLM surfaces:
 5. LLM layer — Claude narrates the structured context (counselor, compatibility,
    tarot) and produces the streamed answer.
 
-The deterministic layers own all meaning. The LLM only narrates the structured
-context it is handed; it does not compute astrology or saju.
+The deterministic layers own every fact. The LLM only narrates the structured
+context it is handed; it does not compute astrology or saju. One exception by
+owner decision: the destiny counselor gets the computed facts of each period
+without an engine verdict and weighs them itself, in an order the prompt fixes
+(see section 6).
 
 ## 2. Deterministic calculation
 
@@ -146,6 +149,16 @@ locale, displayTz?): Promise<DestinyContextSplit>` (`{ stable, daily }`).
 userId, lang): Promise<{ stableContext, dailyContext }>`. Caches both halves
   in Redis — stable keyed by birth fingerprint, daily keyed additionally by
   local date.
+- Period rows (ten-year cycles, years, months, days, year detail) carry facts
+  only, from `src/lib/destiny/periodFacts.ts`: the element the period brings and
+  its role in this chart (balancing / helper / burdening / rival / neither), the
+  relations to the natal pillars, and love signs. No good/bad label reaches the
+  model; `tests/lib/destiny/counselorNoLabels.test.ts` locks that for every mode
+  and language. The prompt sets the weighing order: balancing element, ten gods,
+  unions and clashes, slow transits.
+- `src/lib/destiny/loveYears.ts` -> `rankLoveYears()` is the one place where code
+  still picks: `## LOVE YEARS` ranks the next twelve years by the love signs in
+  the year table, so "when will I marry" gets the same years every time.
 
 ### Compatibility facts and report
 
