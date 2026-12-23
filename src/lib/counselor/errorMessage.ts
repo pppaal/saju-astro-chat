@@ -44,46 +44,33 @@ export function getErrorMessage(
 
   if (message.includes('API_ERROR:403') || message.toLowerCase().includes('csrf')) {
     return lang === 'ko'
-      ? '보안 검증에 실패했습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요.'
-      : 'Security validation failed. Refresh the page and try again.'
+      ? '질문을 보내지 못했어요. 페이지를 새로고침한 뒤 다시 물어봐 주세요.'
+      : 'We couldn’t send this. Please reload the page and ask again.'
   }
 
   if (message.includes('INSUFFICIENT_CREDITS') || message.includes('API_ERROR:402')) {
     return lang === 'ko'
-      ? '크레딧이 부족합니다. 충전 후 다시 시도해 주세요.'
-      : 'Insufficient credits. Please recharge and try again.'
+      ? '크레딧이 모자라요. 충전한 뒤 다시 물어봐 주세요.'
+      : 'You don’t have enough credits for this question.'
   }
 
   if (message.includes('timeout') || message.includes('connection')) {
     return lang === 'ko'
-      ? '연결이 원활하지 않습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.'
-      : 'Connection issue detected. Please check your internet and try again.'
+      ? '연결이 끊겼어요. 인터넷을 확인하고 다시 물어봐 주세요.'
+      : 'We lost the connection. Check your internet, then ask again.'
   }
 
   if (message.includes('429') || message.includes('rate limit')) {
     return lang === 'ko'
-      ? '요청이 많아 잠시 제한되었습니다. 잠시 후 다시 시도해 주세요.'
-      : 'Please try again in a moment. (Rate limit)'
+      ? '짧은 시간에 질문이 많았어요. 1분 뒤에 다시 물어봐 주세요.'
+      : 'That was a lot of questions at once. Please wait a minute, then ask again.'
   }
 
-  if (message.includes('500') || message.includes('502') || message.includes('503')) {
+  // "Failed (5xx): …" 는 궁합 라우트가 응답 body 에서 만든 string.
+  if (/50[023]|API_ERROR:/.test(message) || /^Failed \(5\d\d\)/i.test(message)) {
     return lang === 'ko'
-      ? '상담 서버에 일시적인 문제가 있습니다. 잠시 후 다시 시도해 주세요.'
-      : 'Temporary server issue. Please try again shortly.'
-  }
-
-  // "Failed (5xx): …" 패턴 — 궁합 라우트가 응답 body 에서 만든 string.
-  // 위 500/502/503 분기에서 못 잡힌 다른 5xx 도 같은 친절 카피로.
-  if (/^Failed \(5\d\d\)/i.test(message)) {
-    return lang === 'ko'
-      ? '상담 서버에 일시적인 문제가 있습니다. 잠시 후 다시 시도해 주세요.'
-      : 'Temporary server issue. Please try again shortly.'
-  }
-
-  if (message.includes('API_ERROR:')) {
-    return lang === 'ko'
-      ? '상담 서버 응답에 문제가 있습니다. 잠시 후 다시 시도해 주세요.'
-      : 'The counselor server returned an error. Please try again shortly.'
+      ? '저희 쪽에 문제가 생겼어요. 잠시 뒤에 다시 물어봐 주세요.'
+      : 'Something went wrong on our side. Please ask again in a minute.'
   }
 
   return fallback

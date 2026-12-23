@@ -142,7 +142,7 @@ export function Composer({
       <div className={styles.box} data-filled={value || file.name ? '' : undefined}>
         {(file.name || file.reading) && (
           <div className={styles.file}>
-            <span>{file.reading ? w.readingFile : file.name}</span>
+            <span aria-hidden={file.reading}>{file.reading ? w.readingFile : file.name}</span>
             {!file.reading && (
               <IconButton label={w.takeOff(file.name)} onClick={file.onTakeOff}>
                 <CloseMark />
@@ -194,6 +194,9 @@ export function Composer({
         {w.cost(QUESTION_COST[kind])}
         {guest && ` ${w.newAccounts(SIGNUP_BONUS_CREDITS)}`}
         {source !== 'both' && <span className={styles.costSource}> {w.sources[source][0]}.</span>}
+      </p>
+      <p role="status" className={styles.unseen}>
+        {file.reading ? w.readingFile : file.name && w.attached(file.name)}
       </p>
       <input
         ref={picker}

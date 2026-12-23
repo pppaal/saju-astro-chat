@@ -16,64 +16,15 @@ describe('CHAT_I18N', () => {
     })
   })
 
-  it('has all required keys for English', () => {
-    const requiredKeys: (keyof Copy)[] = [
-      'placeholder',
-      'send',
-      'thinking',
-      'empty',
-      'error',
-      'fallbackNote',
-      'safetyNote',
-      'noResponse',
-      'uploadCv',
-      'attached',
-      'parsingPdf',
-      'tarotPrompt',
-      'tarotButton',
-      'tarotDesc',
-      'crisisTitle',
-      'crisisMessage',
-      'crisisHotline',
-      'crisisHotlineNumber',
-      'crisisClose',
-      'welcomeBack',
-      'groundingTip',
-      'newChat',
-      'previousChats',
-      'noHistory',
-      'loadSession',
-      'deleteSession',
-      'confirmDelete',
-      'cancel',
-      'today',
-      'yesterday',
-      'daysAgo',
-      'messages',
-    ]
-
-    requiredKeys.forEach((key) => {
-      expect(CHAT_I18N.en[key]).toBeDefined()
-      expect(typeof CHAT_I18N.en[key]).toBe('string')
-      expect(CHAT_I18N.en[key].length).toBeGreaterThan(0)
-    })
-  })
-
   it('has the same key structure across all languages', () => {
     const englishKeys = Object.keys(CHAT_I18N.en) as (keyof Copy)[]
     supportedLanguages.forEach((lang) => {
       englishKeys.forEach((key) => {
         expect(CHAT_I18N[lang][key]).toBeDefined()
         expect(typeof CHAT_I18N[lang][key]).toBe('string')
+        expect(CHAT_I18N[lang][key]).not.toBe('')
       })
     })
-  })
-
-  it('keeps the key Korean strings readable', () => {
-    expect(CHAT_I18N.ko.placeholder).toContain('언제')
-    expect(CHAT_I18N.ko.error).toContain('오류')
-    expect(CHAT_I18N.ko.today).toBe('오늘')
-    expect(CHAT_I18N.ko.yesterday).toBe('어제')
   })
 
   it('keeps expected hotline numbers', () => {

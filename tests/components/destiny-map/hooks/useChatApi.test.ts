@@ -252,7 +252,7 @@ describe('useChatApi', () => {
       act(() => capturedConfig.onResponse(res))
 
       expect(result.current.usedFallback).toBe(true)
-      expect(setNotice).toHaveBeenCalledWith('Using backup response temporarily.')
+      expect(setNotice).toHaveBeenCalledWith('This answer is simpler than usual.')
     })
 
     it('onResponse leaves fallback off when header is absent', () => {
@@ -442,7 +442,7 @@ describe('useChatApi', () => {
       const setNotice = vi.fn()
       renderHook(() => useChatApi(makeOptions({ setNotice })))
       act(() => capturedConfig.onStreamError(new Error('x')))
-      expect(setNotice).toHaveBeenCalledWith('An error occurred. Please try again.')
+      expect(setNotice).toHaveBeenCalledWith('Something went wrong. Please ask again.')
     })
   })
 

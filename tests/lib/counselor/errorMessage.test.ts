@@ -19,11 +19,11 @@ describe('getErrorMessage (상담사 에러 로컬라이저)', () => {
   describe('403 / CSRF', () => {
     for (const msg of ['API_ERROR:403', 'CSRF token invalid']) {
       it(`ko: "${msg}"`, () => {
-        expect(getErrorMessage(new Error(msg), 'ko', FALLBACK)).toContain('보안 검증에 실패')
+        expect(getErrorMessage(new Error(msg), 'ko', FALLBACK)).toContain('새로고침')
       })
       it(`en: "${msg}"`, () => {
         expect(getErrorMessage(new Error(msg), 'en', FALLBACK)).toBe(
-          'Security validation failed. Refresh the page and try again.'
+          'We couldn’t send this. Please reload the page and ask again.'
         )
       })
     }
@@ -32,10 +32,10 @@ describe('getErrorMessage (상담사 에러 로컬라이저)', () => {
   describe('크레딧 부족', () => {
     for (const msg of ['INSUFFICIENT_CREDITS', 'API_ERROR:402']) {
       it(`ko: "${msg}"`, () => {
-        expect(getErrorMessage(new Error(msg), 'ko', FALLBACK)).toContain('크레딧이 부족')
+        expect(getErrorMessage(new Error(msg), 'ko', FALLBACK)).toContain('크레딧이 모자라요')
       })
       it(`en: "${msg}"`, () => {
-        expect(getErrorMessage(new Error(msg), 'en', FALLBACK)).toContain('Insufficient credits')
+        expect(getErrorMessage(new Error(msg), 'en', FALLBACK)).toContain('enough credits')
       })
     }
   })
@@ -43,10 +43,10 @@ describe('getErrorMessage (상담사 에러 로컬라이저)', () => {
   describe('타임아웃 / 연결', () => {
     for (const msg of ['Request timeout', 'connection reset']) {
       it(`ko: "${msg}"`, () => {
-        expect(getErrorMessage(new Error(msg), 'ko', FALLBACK)).toContain('연결이 원활하지')
+        expect(getErrorMessage(new Error(msg), 'ko', FALLBACK)).toContain('연결이 끊겼어요')
       })
       it(`en: "${msg}"`, () => {
-        expect(getErrorMessage(new Error(msg), 'en', FALLBACK)).toContain('Connection issue')
+        expect(getErrorMessage(new Error(msg), 'en', FALLBACK)).toContain('We lost the connection')
       })
     }
   })
@@ -54,10 +54,10 @@ describe('getErrorMessage (상담사 에러 로컬라이저)', () => {
   describe('429 / rate limit', () => {
     for (const msg of ['429 Too Many Requests', 'rate limit exceeded']) {
       it(`ko: "${msg}"`, () => {
-        expect(getErrorMessage(new Error(msg), 'ko', FALLBACK)).toContain('요청이 많아')
+        expect(getErrorMessage(new Error(msg), 'ko', FALLBACK)).toContain('질문이 많았어요')
       })
       it(`en: "${msg}"`, () => {
-        expect(getErrorMessage(new Error(msg), 'en', FALLBACK)).toContain('Rate limit')
+        expect(getErrorMessage(new Error(msg), 'en', FALLBACK)).toContain('wait a minute')
       })
     }
   })
@@ -65,10 +65,10 @@ describe('getErrorMessage (상담사 에러 로컬라이저)', () => {
   describe('5xx 명시 (500/502/503)', () => {
     for (const msg of ['500 Internal', '502 Bad Gateway', '503 Unavailable']) {
       it(`ko: "${msg}"`, () => {
-        expect(getErrorMessage(new Error(msg), 'ko', FALLBACK)).toContain('일시적인 문제')
+        expect(getErrorMessage(new Error(msg), 'ko', FALLBACK)).toContain('저희 쪽에 문제')
       })
       it(`en: "${msg}"`, () => {
-        expect(getErrorMessage(new Error(msg), 'en', FALLBACK)).toContain('Temporary server issue')
+        expect(getErrorMessage(new Error(msg), 'en', FALLBACK)).toContain('wrong on our side')
       })
     }
   })
@@ -78,17 +78,17 @@ describe('getErrorMessage (상담사 에러 로컬라이저)', () => {
     it('ko: "Failed (504): gateway timeout"', () => {
       // 주의: "timeout" 포함 → timeout 분기가 먼저 매치된다(아래 별도 케이스).
       expect(getErrorMessage(new Error('Failed (504): upstream down'), 'ko', FALLBACK)).toContain(
-        '일시적인 문제'
+        '저희 쪽에 문제'
       )
     })
     it('en: "Failed (511): network auth"', () => {
       expect(getErrorMessage(new Error('Failed (511): boom'), 'en', FALLBACK)).toContain(
-        'Temporary server issue'
+        'wrong on our side'
       )
     })
     it('대소문자 무시 — "failed (500): x"', () => {
       expect(getErrorMessage(new Error('failed (500): x'), 'ko', FALLBACK)).toContain(
-        '일시적인 문제'
+        '저희 쪽에 문제'
       )
     })
   })
@@ -96,12 +96,12 @@ describe('getErrorMessage (상담사 에러 로컬라이저)', () => {
   describe('일반 API_ERROR: 폴백 분기', () => {
     it('ko: "API_ERROR:418" → 서버 응답 문제 카피', () => {
       expect(getErrorMessage(new Error('API_ERROR:418'), 'ko', FALLBACK)).toContain(
-        '상담 서버 응답에 문제'
+        '저희 쪽에 문제'
       )
     })
     it('en: "API_ERROR:418"', () => {
       expect(getErrorMessage(new Error('API_ERROR:418'), 'en', FALLBACK)).toContain(
-        'The counselor server returned an error'
+        'wrong on our side'
       )
     })
   })
@@ -117,7 +117,7 @@ describe('getErrorMessage (상담사 에러 로컬라이저)', () => {
 
   describe('비-Error 입력 coercion', () => {
     it('문자열을 그대로 검사', () => {
-      expect(getErrorMessage('429 limit', 'ko', FALLBACK)).toContain('요청이 많아')
+      expect(getErrorMessage('429 limit', 'ko', FALLBACK)).toContain('질문이 많았어요')
     })
     it('null → 빈 문자열 → fallback', () => {
       expect(getErrorMessage(null, 'ko', FALLBACK)).toBe(FALLBACK)
@@ -139,7 +139,7 @@ describe('getErrorMessage (상담사 에러 로컬라이저)', () => {
     it('ko 외 lang 은 영문 카피로 폴백 (lang !== ko)', () => {
       // 함수 시그니처상 'en'|'ko' 지만 분기는 lang === 'ko' 만 검사하므로
       // 그 외엔 영문. en 으로 동일 동작 확인.
-      expect(getErrorMessage(new Error('429'), 'en', FALLBACK)).toContain('Rate limit')
+      expect(getErrorMessage(new Error('429'), 'en', FALLBACK)).toContain('wait a minute')
     })
   })
 })

@@ -99,7 +99,10 @@ describe('what a question costs', () => {
   })
 
   it('still says so when the connection was lost, until the next question is on its way', () => {
-    const { unmount } = composer({ offline: true, notice: 'An error occurred. Please try again.' })
+    const { unmount } = composer({
+      offline: true,
+      notice: 'Something went wrong. Please ask again.',
+    })
     expect(screen.getByRole('alert').textContent).toMatch(/^We lost the connection\./)
     expect(screen.getByText(/^1 credit per question\./)).toBeTruthy()
     unmount()
@@ -156,8 +159,9 @@ describe('the tools', () => {
     fireEvent.change(picker, { target: { files: [new File(['x'], 'notes.txt')] } })
     expect(file.onPick).toHaveBeenCalledTimes(1)
     rerender(<Composer {...props} file={{ ...file, reading: true }} />)
-    expect(screen.getByText('Reading the file')).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toBe('Reading the file')
     rerender(<Composer {...props} file={{ ...file, name: 'notes.txt' }} />)
+    expect(screen.getByRole('status').textContent).toBe('notes.txt goes with your question')
     fireEvent.click(button('Remove notes.txt'))
     expect(file.onTakeOff).toHaveBeenCalledTimes(1)
   })

@@ -455,13 +455,13 @@ describe('onSendFailure', () => {
   it('shows a login-required message on login_required', () => {
     const { args, config } = setup({ isKo: true })
     config.onSendFailure(new Error('login_required'))
-    expect(args.setError).toHaveBeenCalledWith('로그인이 필요한 프리미엄 기능입니다.')
+    expect(args.setError).toHaveBeenCalledWith('질문하려면 로그인해 주세요.')
   })
 
   it('shows the English login message when not Korean', () => {
     const { args, config } = setup({ isKo: false })
     config.onSendFailure(new Error('login_required'))
-    expect(args.setError).toHaveBeenCalledWith('Login required for this premium feature.')
+    expect(args.setError).toHaveBeenCalledWith('Please sign in to ask a question.')
   })
 
   it('opens the credit modal on payment_required', () => {

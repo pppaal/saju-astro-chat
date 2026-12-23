@@ -380,7 +380,7 @@ function CompatibilityCounselorContent() {
         }
       } catch (e) {
         logger.error('Failed to parse URL params:', { error: e })
-        setError(isKo ? '데이터를 불러오는 중 오류가 발생했습니다.' : 'Failed to load data.')
+        setError(w.peopleFailed)
       } finally {
         setIsInitializing(false)
         setOpening(false)
