@@ -305,21 +305,21 @@ describe('MainPageClient', () => {
   })
 
   // 목록 밖(이 컴포넌트 뒤)에 두면 데스크톱 한 화면에선 뒤에 가려 안 보였다.
-  it('draws the founder line as the last row of the list, and no empty row without one', () => {
+  it('draws the line about us as the last row of the list, and no empty row without one', () => {
     const { container, unmount } = render(
       <MainPageClient
         initialLocale="en"
         initialMessages={baseMessages}
-        founderLine={<p>Founded by Test Person.</p>}
+        aboutLine={<a href="/about">About DestinyPal</a>}
       />
     )
     const last = container.querySelector('.homeServiceDropList')!.lastElementChild!
-    expect(last.className).toBe('homeFounderLine')
-    expect(last).toHaveTextContent('Founded by Test Person.')
+    expect(last.className).toBe('homeAboutLine')
+    expect(last).toHaveTextContent('About DestinyPal')
     unmount()
     const empty = renderPage().container
     expect(empty.querySelector('.homeServiceDropList')).not.toBeNull()
-    expect(empty.querySelector('.homeFounderLine')).toBeNull()
+    expect(empty.querySelector('.homeAboutLine')).toBeNull()
   })
 
   it('clicking a service link collapses the list', () => {

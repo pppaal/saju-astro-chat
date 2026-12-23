@@ -24,6 +24,12 @@ export const HOME_DESCRIPTION: Pair = {
   ko: 'Destiny Pal은 생년월일로 좋은 날과 쉬어 갈 날을 짚어 드려요. 한국 사주와 서양 점성술로 봐요. 달력은 무료이고 로그인은 필요 없어요.',
 }
 
+/** The one line on the home page that shows the name both ways. It leads to /about. */
+export const ABOUT_LINK: Pair = {
+  en: 'About DestinyPal (also written Destiny Pal)',
+  ko: 'DestinyPal 소개 (Destiny Pal로도 써요)',
+}
+
 /** What DestinyPal is, in one sentence. */
 export const COMPANY_DESCRIPTION: Pair = {
   en: 'DestinyPal (also written Destiny Pal) works out your good days and take-it-easy days from your birth date, by Korean saju and Western astrology.',

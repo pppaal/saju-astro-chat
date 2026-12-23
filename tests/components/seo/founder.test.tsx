@@ -34,7 +34,7 @@ async function homePage(founder: Founder | null) {
     getServerI18n: async () => ({ locale: 'en', messages: {} }),
   }))
   vi.doMock('@/app/(main)/MainPageClient', () => ({
-    default: ({ founderLine }: { founderLine?: ReactNode }) => <main>{founderLine}</main>,
+    default: ({ aboutLine }: { aboutLine?: ReactNode }) => <main>{aboutLine}</main>,
   }))
   const { default: Page } = await import('@/app/(main)/page')
   return renderToStaticMarkup(await Page())
@@ -71,8 +71,10 @@ describe('while nobody is named', () => {
     }
   })
 
-  it('the home page has no empty place for it either', async () => {
-    expect(await homePage(null)).toBe('<main></main>')
+  it('the home page shows a plain link to /about instead, with our name both ways', async () => {
+    expect(await homePage(null)).toBe(
+      '<main><a href="/about">About DestinyPal (also written Destiny Pal)</a></main>'
+    )
   })
 })
 

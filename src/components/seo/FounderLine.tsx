@@ -28,7 +28,13 @@ export function FounderLine({
 }) {
   if (!founder) return null
   const ko = locale === 'ko'
-  const name = full ? founder.name : <Link href={FOUNDER_PLACE}>{founder.name}</Link>
+  const name = full ? (
+    founder.name
+  ) : (
+    <Link href={FOUNDER_PLACE} prefetch={false}>
+      {founder.name}
+    </Link>
+  )
   const about = full ? founder.line[locale] : ''
 
   return (

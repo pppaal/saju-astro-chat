@@ -1,11 +1,12 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import MainPageClient from './MainPageClient'
 import { getServerI18n } from '@/i18n/server'
 import { FounderLine } from '@/components/seo/FounderLine'
 import { generateLocalizedMetadata, getServerLocale } from '@/components/seo/SEO'
 import { founder } from '@/lib/config/founder'
 import { isYearReportEnabled } from '@/lib/destiny/yearReport/config'
-import { HOME_DESCRIPTION, HOME_TITLE } from '@/lib/seo/siteText'
+import { ABOUT_LINK, HOME_DESCRIPTION, HOME_TITLE } from '@/lib/seo/siteText'
 
 const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://destinypal.com'
 
@@ -66,7 +67,15 @@ export default async function MainPage() {
       initialLocale={locale}
       initialMessages={messages}
       yearOpen={isYearReportEnabled()}
-      founderLine={founder && <FounderLine locale={locale} />}
+      aboutLine={
+        founder ? (
+          <FounderLine locale={locale} />
+        ) : (
+          <Link href="/about" prefetch={false}>
+            {ABOUT_LINK[locale]}
+          </Link>
+        )
+      }
     />
   )
 }
