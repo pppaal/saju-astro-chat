@@ -103,11 +103,12 @@ function sections(prompt: string, heads: string[]): string[] {
   return cuts.slice(0, -1).map((c, i) => prompt.slice(c, cuts[i + 1]))
 }
 
-// 크기 상한(글자). 데모(둘 다 EN 9,168자) + 평생의 흐름 + '한눈에' 완결 + 한 타임라인 + H9 문장 그대로.
+// 크기 상한(글자). 데모(둘 다 EN 9,168자) + 평생의 흐름 + '한눈에' 완결 + 한 타임라인 + H9 문장 그대로 +
+// 인생 전체를 걷는 모양(EN 약 550자).
 // 옛 V2/스타일 C 판은 둘 다 EN 20,477 · 사주만 16,647 · 점성만 14,417 · KO 둘 다 10,137 이었다.
 const MAX_CHARS: Record<PromptLang, Record<ModeName, number>> = {
-  en: { both: 10600, 'saju-only': 9600, 'astro-only': 9000 },
-  ko: { both: 5800, 'saju-only': 5300, 'astro-only': 4900 },
+  en: { both: 11300, 'saju-only': 10200, 'astro-only': 9700 },
+  ko: { both: 6000, 'saju-only': 5450, 'astro-only': 5150 },
 }
 
 describe('destiny counselor prompt — each single-source mode stands on its own', () => {
@@ -408,7 +409,7 @@ describe('destiny counselor prompt — length follows the question', () => {
             ]
           : [
               '약 2,800~4,000자예요. 그 사람을 그리는 굵은 한 줄로 열고, 굵은 짧은 제목',
-              '약 1,400~2,200자예요. 굵은 한 줄 답이 먼저고',
+              '약 1,700~2,500자예요. 굵은 한 줄 답이 먼저고',
               '하루나 이번 주는 약 400~700자로, 그날의 줄로 말해요.',
               '이어지는 질문은 약 800~1,400자예요.',
             ]
@@ -453,30 +454,54 @@ describe('destiny counselor prompt — length follows the question', () => {
   })
 })
 
+// 전체 풀이는 '다가오는 해'로 맺는 모양이라, 평생을 물으면 대운이 통째로 빠졌다.
+describe('destiny counselor prompt — the whole life, walked in order', () => {
+  it.each(MODES)('%s: stretch by stretch with ages, years, what it gives and asks', (name, s) => {
+    const en = buildDestinyCounselorPrompt('en', s)
+    expect(en).toContain(
+      'Their whole life ("walk me through my life", "the good and the hard parts'
+    )
+    expect(en).toContain('its ages and years, what it gives, what it asks')
+    const ko = buildDestinyCounselorPrompt('ko', s)
+    expect(ko).toContain('인생 전체("제 인생을 쭉 풀어 주세요"')
+    expect(ko).toContain('나이와 연도, 그때가 주는 것과 요구하는 것')
+    // 그 모드의 지도로 걷는다 — 사주가 있으면 대운, 점성만이면 생애 마디.
+    const saju = name !== 'astro-only'
+    expect(en).toContain(
+      saju
+        ? 'ten-year cycle by ten-year cycle from the LIFE MAP'
+        : 'milestone by milestone from the LIFE MILESTONES'
+    )
+    expect(ko).toContain(saju ? '평생 흐름의 대운을 첫 대운부터' : '생애 마디를 이른 것부터')
+  })
+})
+
 describe('destiny counselor prompt — plain words in the answer', () => {
   for (const [name, sources] of MODES) {
     it.each(LANGS)(`${name} %s`, (lang) => {
       const prompt = buildDestinyCounselorPrompt(lang, sources)
       if (lang === 'en') {
         expect(prompt).toMatch(/YYYY-MM-DD dates or 24-hour times\./)
-        expect(prompt).toContain("Never use the data's label words in sentences:")
+        expect(prompt).toMatch(/- The data's .+ are for you, never for the answer/)
+        expect(prompt).toContain('Everyday words stay free to use.')
         expect(prompt).toContain(
           'In late December, "this year" means the coming year; say so in one clause.'
         )
         expect(prompt).toContain('Say dates the way people do: "early March to early April"')
       } else {
-        expect(prompt).toContain('자료의 라벨 말은 문장에 쓰지 않아요')
+        expect(prompt).toMatch(/- 자료의 .+ 읽는 데만 쓰고, 답에는 뜻으로 말해요/)
+        expect(prompt).toContain('평범한 낱말은 자유롭게 써요.')
         expect(prompt).toContain(
           "12월 하순의 '올해'는 다가오는 해예요. 그렇게 읽는다고 한 구절로 말해요."
         )
         expect(prompt).toContain('날짜는 사람이 말하듯 써요')
       }
       if (sources.saju) {
-        // 한자·로마자 사주 낱말·자료의 역할·표 이름 — 사주가 있는 모드.
+        // 한자·로마자 사주 낱말·자료의 역할 이름 — 사주가 있는 모드. 막는 것은 역할을 이름으로 쓰는 것뿐이다.
         expect(prompt).toContain(
           lang === 'en'
-            ? 'helper, burdening, rival, neither, at a glance, love years, life map, year table, engine, data'
-            : '희신, 기신, 구신, 한신, 한눈에, 연애의 해, 평생 흐름, 해마다, 엔진, 데이터'
+            ? `not "the helper element" or "a burdening month" but what it means`
+            : '자료의 역할 이름(희신, 기신, 구신, 한신)과 표 제목'
         )
         expect(prompt).toContain(
           lang === 'en'

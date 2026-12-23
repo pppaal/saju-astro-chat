@@ -153,7 +153,9 @@ const FACTS: PerMode<Bilingual> = {
 }
 
 // ─── 4. 쉬운 말 ─────────────────────────────────────────────────────────────────
-// 자료의 라벨 말(역할 이름·표 이름)은 문장에 옮기지 않는다 — 답이 표의 꼬리표를 그대로 옮긴 적이 있다.
+// 자료의 역할 이름·표 제목은 문장에 옮기지 않는다 — 답이 표의 꼬리표를 그대로 옮긴 적이 있다. 막는 것은 그걸
+// *이름으로* 쓰는 것뿐이다: 평범한 낱말(helper, neither, 해마다, 정지)이나 '~자리'로 끝나는 별자리 이름까지
+// 막으면 답이 말을 잃는다.
 const PLAIN_HEAD = bi(`쉬운 말`, `Plain words`)
 const plainFirst = (koEx: string, enEx: string) =>
   bi(
@@ -191,15 +193,15 @@ const NO_MARKS: PerMode<Bilingual> = {
   ),
 }
 const SAJU_LABELS = bi(
-  `자료의 라벨 말은 문장에 쓰지 않아요: 희신, 기신, 구신, 한신, 한눈에, 연애의 해, 평생 흐름, 해마다, 엔진, 데이터. 삶의 말로 바꿔요: 나에게 가장 필요한 기운(용신), 힘이 더 드는 달, 숨통이 트이는 구간, 움직이기 좋은 달.`,
-  `Never use the data's label words in sentences: helper, burdening, rival, neither, at a glance, love years, life map, year table, engine, data. Say it in life terms: the element you need most (the balancing one), a month that asks more, an easier stretch, a good month to make a move.`
+  `자료의 역할 이름(희신, 기신, 구신, 한신)과 표 제목은 읽는 데만 쓰고, 답에는 뜻으로 말해요: 나에게 가장 필요한 기운(용신), 힘이 더 드는 달, 숨통이 트이는 구간, 움직이기 좋은 달. 자료·표·엔진 이야기는 하지 않아요. 평범한 낱말은 자유롭게 써요.`,
+  `The data's role names and table titles are for you, never for the answer: not "the helper element" or "a burdening month" but what it means: the element you need most (the balancing one), a month that asks more, an easier stretch, a good month to make a move. Don't talk about data, tables or an engine. Everyday words stay free to use.`
 )
 const LABEL_WORDS: PerMode<Bilingual> = {
   both: SAJU_LABELS,
   saju: SAJU_LABELS,
   astro: bi(
-    `자료의 라벨 말은 문장에 쓰지 않아요: 느린 구간, 오차, 접근, 분리, 정지, 연애의 해, 해마다, 엔진, 데이터. 삶의 말로 바꿔요: 힘이 더 드는 시기, 숨통이 트이는 구간, 움직이기 좋은 달.`,
-    `Never use the data's label words in sentences: slow run, orb, applying, separating, station, love years, year table, engine, data. Say it in life terms: a stretch that asks more, an easier stretch, a good month to make a move.`
+    `자료의 표 제목과 지나감 줄의 표시(오차, 접근, 분리)는 읽는 데만 쓰고, 답에는 뜻으로 말해요: 힘이 더 드는 시기, 숨통이 트이는 구간, 움직이기 좋은 달. 자료·표·엔진 이야기는 하지 않아요. 평범한 낱말은 자유롭게 써요.`,
+    `The data's table titles and transit marks (orb, applying, separating) are for you, never for the answer; say what they mean: a stretch that asks more, an easier stretch, a good month to make a move. Don't talk about data, tables or an engine. Everyday words stay free to use.`
   ),
 }
 const SAY_DATES = bi(
@@ -367,8 +369,31 @@ const FULL: PerMode<Bilingual> = {
     `who they are (Sun, Moon, rising sign, chart ruler, tight aspects); ${LOVE_WORK.en}; their coming year (slow-planet passages, eclipses, life milestones, two or three windows)`
   ),
 }
+// 인생 전체 — 위의 전체 풀이는 '다가오는 해'로 맺어서, 평생을 물으면 대운이 통째로 빠졌다. 지도(평생 흐름·
+// 생애 마디)를 순서대로 걸어가게 한다.
+const wholeLife = (koWalk: string, enWalk: string, koMark: string, enMark: string) =>
+  bi(
+    `인생 전체("제 인생을 쭉 풀어 주세요", "언제가 좋고 언제가 힘들까요")는 약 2,800~4,000자예요. 인생 전체를 그리는 굵은 한 줄로 열고, ${koWalk} 순서대로 걸어가요. 구간마다 굵은 짧은 제목, 나이와 연도, 그때가 주는 것과 요구하는 것, ${koMark}을 말해요. 비슷한 구간은 묶고, 지금 구간과 다음 구간에 가장 많은 자리를 줘요. 전체를 꿰뚫는 한 가지와 지금 할 일 하나로 맺어요.`,
+    `Their whole life ("walk me through my life", "the good and the hard parts, with years"): about 900 to 1,300 words. Open with a bold one-line picture of the whole arc, then walk through it in order, ${enWalk}: for each stretch a short bold heading, its ages and years, what it gives, what it asks, and ${enMark}. Join stretches that feel alike; give the one they are in and the next one the most room. End with the thread that runs through all of it and one thing to do now.`
+  )
+const WHOLE_LIFE_SAJU = wholeLife(
+  `평생 흐름의 대운을 첫 대운부터`,
+  `ten-year cycle by ten-year cycle from the LIFE MAP`,
+  `그 안에서 두드러지는 한두 해`,
+  `the one or two years in it that stand out`
+)
+const WHOLE_LIFE: PerMode<Bilingual> = {
+  both: WHOLE_LIFE_SAJU,
+  saju: WHOLE_LIFE_SAJU,
+  astro: wholeLife(
+    `생애 마디를 이른 것부터`,
+    `milestone by milestone from the LIFE MILESTONES`,
+    `그 마디가 정확해지는 해`,
+    `the year each passage is exact`
+  ),
+}
 const FOCUSED = bi(
-  `초점 질문(내년 연애, 이직, 돈, 지난 해, 몇십 대, '언제쯤…')은 약 1,400~2,200자예요. 굵은 한 줄 답이 먼저고(메시지에 감정이 실려 있으면 그 앞에서 한 문장으로 받아 줘요), 그다음 신호 서너 개를 삶의 느낌으로 깊게 풀어 왜 그런지 말해요. 시기는 아래 시기 규칙이 말하라는 구간을 모두 말하되 맞닿은 구간은 이어서 말하고, 그 밖의 날짜는 쓰지 않아요. 날짜나 이번 주에 묶인 구체적인 할 일 하나로 맺어요.`,
+  `초점 질문(내년 연애, 이직, 돈, 지난 해, 몇십 대, '언제쯤…')은 약 1,700~2,500자예요. 굵은 한 줄 답이 먼저고(메시지에 감정이 실려 있으면 그 앞에서 한 문장으로 받아 줘요), 그다음 신호 서너 개를 삶의 느낌으로 깊게 풀어 왜 그런지 말해요. 시기는 아래 시기 규칙이 말하라는 구간을 모두 말하되 맞닿은 구간은 이어서 말하고, 그 밖의 날짜는 쓰지 않아요. 날짜나 이번 주에 묶인 구체적인 할 일 하나로 맺어요.`,
   `A focused question (love next year, a job move, money, a past year, a decade, "when will…"): about 450 to 700 words. A bold one-line answer first (if the message carries a feeling, meet it in one sentence before it). Then the why, with depth: three to five signals, each felt in their life. Then the windows: every stretch the timing rules below ask for, touching ones joined, and no other dates. End with one concrete move tied to a date or this week.`
 )
 const DAY_LEN = bi(
@@ -384,7 +409,7 @@ const LAYOUT = bi(
   `Short paragraphs (two to four sentences) for a phone; bold only on headings, the opening line and a few key phrases. A heading is a bold line on its own with blank lines around it; no # marks, lines starting with "-" or "1.", tables or emoji.`
 )
 const shapeOf = (mode: Mode): Bilingual => {
-  const s = section(SHAPE_HEAD, [FULL[mode], FOCUSED, DAY_LEN, FOLLOW_LEN])
+  const s = section(SHAPE_HEAD, [FULL[mode], WHOLE_LIFE[mode], FOCUSED, DAY_LEN, FOLLOW_LEN])
   return bi(`${s.ko}\n${LAYOUT.ko}`, `${s.en}\n${LAYOUT.en}`)
 }
 

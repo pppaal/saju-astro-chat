@@ -5,9 +5,11 @@
  * 1) 모드 격리 — 단일 소스 프롬프트는 범위 문단(compatScopeBlock)을 빼면 반대 시스템 낱말이 하나도 없다.
  * 2) 블록 순서(모든 모드·두 언어) — 코드가 내린 판정이 사실과 해석보다 앞.
  * 3) 코드 판정 — 첫 줄은 판정, 절대 어긋나지 않기, 점수·문구 그대로 옮기지 않기, 끌림·마찰 상위 3 위에 쌓기.
- * 4) 시기 — 커플 해마다·달마다의 요약(코드) 줄에서 읽기, 묻는 기간의 가장 예민한·둘 다 눌린 구간은 모두,
- *    그런 구간이 든 기간을 좋은 때라 하지 않기, 결혼은 자리 잡기 좋은 줄부터, 그해 달마다(턴마다 붙는 블록).
- * 5) 분량 — 열린 질문 700~1,000단어 구역, 초점 450~700, 이어지는 질문 250~450(KO 는 글자 수).
+ * 4) 시기 — 자료는 판정하지 않는다: 두 사람 각자의 사실을 운명 상담사와 같은 순서로 저울질하고 나란히 놓기,
+ *    한 시기의 좋은 점과 힘든 점을 함께, 두 사람을 고르게, 12개월 안은 달 표·그 밖은 해 표, 결혼할 해는 코드
+ *    순위(커플 연애의 해), 그해 달마다(턴마다 붙는 블록).
+ * 5) 분량 — 열린 질문 700~1,000단어 구역(앞날도 물으면 해를 걷는 구역 더), 초점 450~700, 이어지는 질문
+ *    250~450(KO 는 글자 수).
  * 6) 이름 — 'Hi 이름,' 인사로 열지 않고 한 번까지만.
  * 7) 안전 선 — 학대 포함 위기(핫라인), 이별·병·죽음 예언 금지, 보장 금지. FOLLOWUP 계약.
  * 8) 예전 규칙 목록판의 흔적이 없다(처방 금지·4~5 단락·용어 1~3개).
@@ -20,7 +22,10 @@ import {
   compatScopeBlock,
   type PromptLang,
 } from '@/lib/prompts/compatibilityCounselorPrompt'
-import type { DestinySources } from '@/lib/prompts/destinyCounselorPrompt'
+import {
+  buildDestinyCounselorPrompt,
+  type DestinySources,
+} from '@/lib/prompts/destinyCounselorPrompt'
 
 const BOTH: DestinySources = { saju: true, astro: true }
 const SAJU: DestinySources = { saju: true, astro: false }
@@ -47,8 +52,8 @@ function withoutScope(lang: PromptLang, sources: DestinySources): string {
 }
 
 const SAJU_WORDS: Record<PromptLang, RegExp> = {
-  en: /saju|day[ -]master|daeun|ten[ -]gods?|five elements|pillar|shinsal|sinsal|yongsin|Peach Blossom|day branch|void|Ipchun|COUPLE YEARS|COUPLE MONTHS|甲|乙|庚|辛/i,
-  ko: /사주|일간|대운|세운|십성|오행|시주|일주|일지|신살|용신|공망|도화|입춘|커플 해마다|커플 달마다|甲|乙|庚|辛/,
+  en: /saju|day[ -]master|daeun|ten[ -]gods?|five elements|pillar|shinsal|sinsal|yongsin|Peach Blossom|day branch|void|Ipchun|COUPLE MONTHS|甲|乙|庚|辛/i,
+  ko: /사주|일간|대운|세운|십성|오행|시주|일주|일지|신살|용신|공망|도화|입춘|커플 달마다|甲|乙|庚|辛/,
 }
 const ASTRO_WORDS: Record<PromptLang, RegExp> = {
   en: /astrolog|planet|transit|house|Saturn|Jupiter|Venus|Mars|Mercury|\bSun\b|\bMoon\b|rising|ASC|aspect|conjunction|sextile|eclipse|composite|glyph|☌|□/i,
@@ -143,10 +148,12 @@ describe('compat prompt — block order and KO pairing', () => {
     }
   })
 
-  it('size cap (EN under 12,000 chars, KO under 6,500)', () => {
+  // 상한이 12,000/6,500 에서 올랐다: 표가 판정을 내려 주지 않으니 저울질하는 순서와 두 사람을 고르게 보는
+  // 규칙, 결혼할 해의 순위, 앞날을 걷는 구역이 프롬프트에 있어야 한다(시스템 블록은 캐시된다).
+  it('size cap (EN under 14,000 chars, KO under 7,200)', () => {
     for (const [, s] of MODES) {
-      expect(buildCompatibilityCounselorPrompt('en', s).length).toBeLessThan(12000)
-      expect(buildCompatibilityCounselorPrompt('ko', s).length).toBeLessThan(6500)
+      expect(buildCompatibilityCounselorPrompt('en', s).length).toBeLessThan(14000)
+      expect(buildCompatibilityCounselorPrompt('ko', s).length).toBeLessThan(7200)
     }
   })
 })
@@ -189,57 +196,159 @@ describe('compat prompt — the reading decided in code', () => {
   })
 })
 
-describe('compat prompt — timing from the couple tables', () => {
-  it.each([BOTH, SAJU])('saju=$saju astro=$astro: reads the code summary lines', (s) => {
+describe('compat prompt — timing weighed from facts', () => {
+  const SAJU_MODES = [
+    ['both', BOTH],
+    ['saju-only', SAJU],
+  ] as const
+
+  it.each(SAJU_MODES)('%s: says the tables hold facts and which table decides', (_, s) => {
     const en = buildCompatibilityCounselorPrompt('en', s)
-    expect(en).toContain('== COUPLE YEARS (decided in code) ==')
-    expect(en).toContain('== COUPLE MONTHS (decided in code) ==')
-    expect(en).toContain("The summary (code) lines under each table are the code's picks")
-    expect(en).toContain('never pick risky or good months yourself')
+    expect(en).toContain("== COUPLE YEARS == has each one's ten-year cycles")
+    expect(en).toContain('== COUPLE MONTHS == has this month and the next twelve')
+    expect(en).toContain('Nothing there is judged for you.')
     expect(en).toContain(
-      'name every hardest and both-pressed run from the summary lines that falls inside the window you discuss'
+      'Within the next twelve months the month table decides; past that, the year table.'
     )
-    expect(en).toContain('never call a window good when one of them sits inside it')
-    expect(en).toContain('lead with the commit rows and the no-one-pressed stretches')
-    expect(en).toContain('## COUPLE YEAR DETAIL')
-    expect(en).toContain('Otherwise leave timing out.')
-    expect(en).toContain('never drop a hard run to save space')
     const ko = buildCompatibilityCounselorPrompt('ko', s)
-    expect(ko).toContain('== 커플 해마다 (코드가 판정) ==')
-    expect(ko).toContain('== 커플 달마다 (코드가 판정) ==')
-    expect(ko).toContain('요약(코드) 줄이 코드가 고른 구간이에요')
-    expect(ko).toContain('요약 줄에서 하나도 빼지 않고 말하고')
-    expect(ko).toContain('그런 구간이 든 기간을 좋은 때라고 하지 않아요')
+    expect(ko).toContain('== 커플 해마다 ==엔 두 사람 각자의 대운과')
+    expect(ko).toContain('== 커플 달마다 ==엔 이번 달과 다음 12개월이 있어요')
+    expect(ko).toContain('좋다 나쁘다는 어디에도 적혀 있지 않아요')
+    expect(ko).toContain('앞으로 12개월 안은 달 표가, 그 밖은 해 표가 정해요')
+  })
+
+  it.each(SAJU_MODES)('%s: weighs in the same fixed order as the destiny counselor', (_, s) => {
+    // 순서를 이루는 말이 두 프롬프트에 같은 차례로 있다 — 같은 사람의 같은 시기가 다르게 읽히지 않게.
+    const steps = {
+      en: [
+        'the element it brings (the balancing one, the yongsin, helps most, then the helper; burdening and rival work against',
+        'its ten gods: what it is about',
+        'its unions and clashes: which part of life they touch',
+        ...(s.astro ? ["the slow planets' passages"] : []),
+      ],
+      ko: [
+        '그 시기가 가져오는 기운(용신이 가장 이롭고 희신이 그다음',
+        '십성(무엇에 관한 때인지)',
+        '합과 충(어느 기둥, 곧 삶의 어느 쪽인지)',
+        ...(s.astro ? ['느린 행성의 긴 지나감'] : []),
+      ],
+    }
+    for (const lang of LANGS)
+      for (const p of [
+        buildCompatibilityCounselorPrompt(lang, s),
+        buildDestinyCounselorPrompt(lang, s),
+      ]) {
+        let at = 0
+        for (const step of steps[lang]) {
+          const i = p.indexOf(step, at)
+          expect(i, `${lang}: ${step}`).toBeGreaterThan(-1)
+          at = i
+        }
+      }
+    expect(buildCompatibilityCounselorPrompt('en', s)).toContain('one person at a time')
+    expect(buildCompatibilityCounselorPrompt('ko', s)).toContain('한 사람씩, 순서대로')
+  })
+
+  it.each(MODES)(
+    '%s: both people evenly, the good and the hard side of the same period',
+    (_, s) => {
+      const en = buildCompatibilityCounselorPrompt('en', s)
+      expect(en).toContain('Treat the two evenly')
+      expect(en).toContain('neither one cast as the problem')
+      expect(en).toContain('Say what is good and what is hard in the same period')
+      expect(en).toContain('judge it the same way whatever the question')
+      expect(en).toContain('Then set the two side by side: who is carried, who carries more')
+      expect(en).toContain('Never call a window simply good when a hard stretch for either of them')
+      const ko = buildCompatibilityCounselorPrompt('ko', s)
+      expect(ko).toContain('두 사람을 고르게 봐요')
+      expect(ko).toContain('한 시기의 좋은 점과 힘든 점을 함께 말하고')
+      expect(ko).toContain('그다음 두 사람을 나란히 놓아요')
+    }
+  )
+
+  it.each(MODES)('%s: the year of a big step comes from the code ranking', (_, s) => {
+    const en = buildCompatibilityCounselorPrompt('en', s)
+    expect(en).toContain('go by the ranks in COUPLE LOVE YEARS')
+    // 연인이 아닌 사이엔 그 표가 없다.
+    expect(en).toContain('weigh the year rows yourself when that table is absent')
+    expect(en).toContain('never as a promise')
+    expect(en).toContain('## COUPLE YEAR DETAIL')
+    const ko = buildCompatibilityCounselorPrompt('ko', s)
+    expect(ko).toContain(
+      "'커플 연애의 해'가 매긴 순위로 말해요(그 표가 없으면 해 줄을 직접 저울질해요)"
+    )
     expect(ko).toContain('## 커플 그해 달마다')
+  })
+
+  it.each(MODES)('%s: no old label is named, so none can come back into the answers', (_, s) => {
+    expect(buildCompatibilityCounselorPrompt('en', s)).not.toMatch(
+      /both[+-]|summary \(code\)|both[- ]pressed|no[- ]one[- ]pressed|commit row|tie shaken|hardest/
+    )
+    expect(buildCompatibilityCounselorPrompt('ko', s)).not.toMatch(
+      /둘다[+-]|요약\(코드\)|눌린|눌림|자리 잡기|가장 예민|묶인 자리/
+    )
   })
 
   it('timing is brought in when the question names a period, asks when, or asks about conflict', () => {
     for (const [, s] of MODES) {
       expect(buildCompatibilityCounselorPrompt('en', s)).toContain(
-        'When the question names a period, asks when, or asks about conflict or a hard time, bring timing in'
+        'When the question names a period, asks when, or asks about conflict or a hard time, bring timing in; otherwise leave it out.'
       )
       expect(buildCompatibilityCounselorPrompt('ko', s)).toContain(
-        '질문이 기간을 짚거나, 언제냐고 묻거나, 다툼이나 힘든 때를 물으면 시기를 넣어요'
+        '질문이 기간을 짚거나, 언제냐고 묻거나, 다툼이나 힘든 때를 물으면 시기를 넣고, 그 밖의 질문엔 넣지 않아요'
       )
     }
   })
 
-  it('astro-only reads heavy contacts on the love points from == Timing ==', () => {
+  it('astro-only: calendar-year table, and == Timing == decides the next twelve months', () => {
     const en = buildCompatibilityCounselorPrompt('en', ASTRO)
-    expect(en).toContain('== Timing == holds each person')
-    expect(en).toContain('name every heavy contact on those points inside the window you discuss')
-    expect(en).not.toContain('COUPLE')
+    expect(en).toContain('== COUPLE YEARS == has one row per calendar year')
+    expect(en).toContain(
+      'Within the next twelve months == Timing == decides; past that, the year table.'
+    )
+    expect(en).toContain('Leave out no heavy contact on those points.')
+    expect(en).not.toContain('COUPLE MONTHS')
+    expect(buildCompatibilityCounselorPrompt('ko', ASTRO)).toContain(
+      '앞으로 12개월 안은 == 시기 ==가, 그 밖은 해 표가 정해요'
+    )
   })
+})
 
-  it('code words stay in the data, plain dates in the answer', () => {
+describe('compat prompt — labels stay in the data, everyday words stay free', () => {
+  it('names only the role names, table titles and A/B as off limits', () => {
     const en = buildCompatibilityCounselorPrompt('en')
-    expect(en).toContain('both+, both-, A-, B-, clear, seat, tie shaken, commit, pressed')
-    expect(en).toContain('are labels for you, never words for the answer')
+    expect(en).toContain("The data's role names and table titles are for you, never for the answer")
+    expect(en).toContain('never write "A" or "B" for the two people')
+    expect(en).toContain('Everyday words stay free to use.')
     expect(en).toContain('Never write Chinese characters, glyphs, degrees or orbs')
     expect(en).toContain('YYYY-MM-DD dates')
     expect(en).toContain('"early March to early May"')
     const ko = buildCompatibilityCounselorPrompt('ko')
-    expect(ko).toContain('둘다+, 둘다-, A-, B-, 무난, 자리, 묶인 자리 흔들림, 자리 잡기 좋음')
+    expect(ko).toContain('자료의 역할 이름(희신, 기신, 구신, 한신)과 표 제목은 읽는 데만 쓰고')
+    expect(ko).toContain('두 사람을 A, B라고 쓰지 않아요')
+    expect(ko).toContain('평범한 낱말은 자유롭게 써요')
+  })
+
+  // 예전 목록은 'clear, seat, helper, neither, data' 나 '자리, 무난, 해마다' 를 통째로 금지했다 — 답이 평범한
+  // 말과 '사자자리' 같은 별자리 이름을 피해 다녔다.
+  it.each(MODES)('%s: the label line bans no ordinary word and no star-sign ending', (_, s) => {
+    for (const build of [buildCompatibilityCounselorPrompt, buildDestinyCounselorPrompt]) {
+      const line = (lang: PromptLang, start: string) => {
+        const hits = build(lang, s)
+          .split('\n')
+          .filter((l) => l.startsWith(start))
+        expect(hits, start).toHaveLength(1)
+        return hits[0]
+      }
+      const en = line('en', "- The data's ")
+      expect(en).toContain('Everyday words stay free to use.')
+      expect(en).not.toMatch(
+        /\b(?:clear|seat|commit|pressed|steady|mixed|neither|rival|station|love years|year table)\b/i
+      )
+      const ko = line('ko', '- 자료의 ')
+      expect(ko).toContain('평범한 낱말은 자유롭게 써요')
+      expect(ko).not.toMatch(/자리|무난|정지|해마다|데이터/)
+    }
   })
 })
 
@@ -252,8 +361,27 @@ describe('compat prompt — shape, name, advice', () => {
     expect(en).toContain('A follow-up: about 250 to 450 words')
     const ko = buildCompatibilityCounselorPrompt('ko')
     expect(ko).toContain('약 2,200~3,200자')
-    expect(ko).toContain('약 1,400~2,200자')
+    expect(ko).toContain('약 1,700~2,500자')
     expect(ko).toContain('약 800~1,400자')
+  })
+
+  it('"our match and the next ten years": a section that walks the years, per mode', () => {
+    const turns = {
+      both: [
+        "where each one's ten-year cycle turns and their life milestones fall",
+        '각자의 대운이 바뀌는 때와 생애 마디',
+      ],
+      'saju-only': ["where each one's ten-year cycle turns,", '각자의 대운이 바뀌는 때,'],
+      'astro-only': ["where each one's life milestones fall", '각자의 생애 마디가 드는 해'],
+    } as const
+    for (const [mode, s] of MODES) {
+      const en = buildCompatibilityCounselorPrompt('en', s)
+      expect(en).toContain('When they ask about the years ahead too ("and our next ten years")')
+      expect(en).toContain(turns[mode][0])
+      const ko = buildCompatibilityCounselorPrompt('ko', s)
+      expect(ko).toContain('앞날도 함께 물으면("앞으로 10년도요")')
+      expect(ko).toContain(turns[mode][1])
+    }
   })
 
   it('caller name at most once, never a "Hi" opener', () => {

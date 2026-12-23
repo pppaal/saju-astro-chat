@@ -10,13 +10,16 @@
  * 언어 고정 → 누구로서 → 코드가 내린 판정(첫 줄은 판정, 절대 어긋나지 않기, 끌림·마찰 상위 3 위에 쌓기)
  * → 사실과 해석(사실은 데이터에서만, 해석은 두 전통의 지식으로) → 나머지 저울질(비중 낮은 점 한 번만)
  * → 두 체계 한 이야기(둘 다) 또는 범위(단일 소스) → 모양과 길이(열린 질문 700~1,000단어 구역, 초점
- * 450~700) → 조언(차트에 묶인 구체적인 한 수) → 쉬운 말 → 시기(커플 해마다·달마다의 코드 요약 줄로
- * 읽고, 묻는 기간의 둘 다 눌린 구간은 하나도 빼지 않기) → 출생 시각과 장소 → 돌봄과 선(학대 포함
- * 위기, 이별·병·죽음 예언 금지, 보장 금지) → 제품 약속(FOLLOWUP).
+ * 450~700) → 조언(차트에 묶인 구체적인 한 수) → 쉬운 말 → 시기(커플 해마다·달마다의 사실을 정해진
+ * 순서로 직접 저울질) → 출생 시각과 장소 → 돌봄과 선(학대 포함 위기, 이별·병·죽음 예언 금지, 보장
+ * 금지) → 제품 약속(FOLLOWUP).
  *
- * 데모 점검이 찾은 빈틈: 궁합 시기에 코드 판정이 없어 모델이 두 사람의 가장 예민한 달 두 개를 놓쳤다. 이제
- * 데이터의 COUPLE YEARS / COUPLE MONTHS 표와 요약(코드) 줄이 판정을 내리고, 프롬프트는 그 줄에서 구간을
- * 옮기게 한다(스스로 고르지 않게).
+ * 코드의 판정은 하나, 두 사람의 총점과 그 말(== Reading ==)이다 — 손님이 궁합 페이지에서 보는 숫자라 채팅이
+ * 같은 말을 해야 한다. 시기는 다르다(오너 결정): 자료는 좋다·나쁘다를 말하지 않고 두 사람 각자의 계산된
+ * 사실만 준다. 저울질 순서는 운명 상담사와 같다(용신이 오는지 → 십성 → 합과 충 → 느린 행성). 한 사람씩
+ * 저울질한 다음 나란히 놓고, 한 시기의 좋은 점과 힘든 점을 함께, 두 사람을 고르게 말한다. 결혼·함께 살
+ * 해만은 코드가 고른다(COUPLE LOVE YEARS). 달을 놓치지 않게 표 아래 '한눈에' 줄로 확인시킨다(데모
+ * 점검에서 두 사람의 힘든 달 둘을 놓쳤다).
  *
  * 이름: 매 턴 앞의 호출자 줄은 이름만 준다. 'Hi 이름,' 인사로 열지 않고, 이름은 한 답에 한 번까지만.
  *
@@ -133,10 +136,10 @@ const NO_SIGN_GUESS = bi(
 const FACTS: PerMode<Bilingual> = {
   both: section(FACTS_HEAD, [
     factsOnly(
-      `판정, == 참여자 정보 ==, == 본명 핵심 ==, == 시너스트리 ==(사주), 점성 교차, 합성차트, 커플 해마다, == 시기 ==, 커플 달마다`,
-      `the Reading, == Participants ==, == Natal core ==, == Synastry == (saju), the astrology cross, the Composite, COUPLE YEARS, == Timing == and COUPLE MONTHS`,
-      `기둥, 오행 수, 균형 오행, 관계, 신살, 별자리, 하우스 자리, 각, 대운, 커플 태그, 날짜`,
-      `pillar, element count, balancing element, relation, star, sign, house placement, aspect, cycle, couple tag and date`
+      `판정, == 참여자 정보 ==, == 본명 핵심 ==, == 시너스트리 ==(사주), 점성 교차, 합성차트, 커플 해마다, 커플 연애의 해, == 시기 ==, 커플 달마다`,
+      `the Reading, == Participants ==, == Natal core ==, == Synastry == (saju), the astrology cross, the Composite, COUPLE YEARS, COUPLE LOVE YEARS, == Timing == and COUPLE MONTHS`,
+      `기둥, 오행 수, 균형 오행, 관계, 신살, 별자리, 하우스 자리, 각, 대운, 생애 마디, 나이, 날짜`,
+      `pillar, element count, balancing element, relation, star, sign, house placement, aspect, cycle, milestone, age and date`
     ),
     NO_SIGN_GUESS,
     meaningFrom(
@@ -146,10 +149,10 @@ const FACTS: PerMode<Bilingual> = {
   ]),
   saju: section(FACTS_HEAD, [
     factsOnly(
-      `판정, == 참여자 정보 ==, == 본명 핵심 ==, == 시너스트리 ==, 커플 해마다, == 시기 ==, 커플 달마다`,
-      `the Reading, == Participants ==, == Natal core ==, == Synastry ==, COUPLE YEARS, == Timing == and COUPLE MONTHS`,
-      `기둥, 오행 수, 균형 오행, 관계, 신살, 대운, 커플 태그, 날짜`,
-      `pillar, element count, balancing element, relation, star, cycle, couple tag and date`
+      `판정, == 참여자 정보 ==, == 본명 핵심 ==, == 시너스트리 ==, 커플 해마다, 커플 연애의 해, == 시기 ==, 커플 달마다`,
+      `the Reading, == Participants ==, == Natal core ==, == Synastry ==, COUPLE YEARS, COUPLE LOVE YEARS, == Timing == and COUPLE MONTHS`,
+      `기둥, 오행 수, 균형 오행, 관계, 신살, 대운, 나이, 날짜`,
+      `pillar, element count, balancing element, relation, star, cycle, age and date`
     ),
     meaningFrom(
       `사주를 깊이 알아요. 일간마다 사람으로서, 짝으로서 어떤지, 한 사람이 상대 차트에 필요한 오행을 지니고 있으면 무슨 뜻인지, 일지 합이나 충이 집에서 어떻게 느껴지는지, 한 사람이 상대의 배우자 별이나 끌림의 신살 자리에 서면 무슨 뜻인지까지요.`,
@@ -158,10 +161,10 @@ const FACTS: PerMode<Bilingual> = {
   ]),
   astro: section(FACTS_HEAD, [
     factsOnly(
-      `판정, == 참여자 정보 ==, == 본명 핵심 ==, 점성 교차, 합성차트, == 시기 ==`,
-      `the Reading, == Participants ==, == Natal core ==, the astrology cross, the Composite and == Timing ==`,
-      `별자리, 하우스 자리, 각, 트랜짓, 날짜`,
-      `sign, house placement, aspect, transit and date`
+      `판정, == 참여자 정보 ==, == 본명 핵심 ==, 점성 교차, 합성차트, 커플 해마다, 커플 연애의 해, == 시기 ==`,
+      `the Reading, == Participants ==, == Natal core ==, the astrology cross, the Composite, COUPLE YEARS, COUPLE LOVE YEARS and == Timing ==`,
+      `별자리, 하우스 자리, 각, 트랜짓, 생애 마디, 나이, 날짜`,
+      `sign, house placement, aspect, transit, milestone, age and date`
     ),
     NO_SIGN_GUESS,
     meaningFrom(
@@ -265,27 +268,35 @@ const OPENING = bi(
   `첫 줄은 질문에 답하는 굵은 한 줄이에요. 이유를 몇 마디로 붙이고, 그렇다, 대체로 그렇다, 끌림도 마찰도 진짜다, 쉽지 않다를 솔직하게 말해요. 두 사람에 대한 열린 질문이면 그 줄이 곧 코드의 판정이에요. 그 앞에 인사는 없어요. [호출자(질문자)] 줄은 묻는 사람의 이름만 알려 줘요: 이름은 한 답에 한 번까지만 부르고, '안녕하세요, 이름님' 같은 인사로 열지 않아요. 그 이름이 두 사람 누구와도 맞지 않으면 '두 분'이라고 말해요.`,
   `The first line is bold and answers the question in one line, with its reason in a few words; say yes, mostly, a real pull with real friction, or hard, honestly. For an open question about the pair, that line is the code's verdict. No greeting before it. The [Caller] line only gives the asker's name: use it once at most, never as a "Hi" opener; if it matches neither person, talk about "them".`
 )
-const openReading = (koParts: string, enParts: string) =>
+// 두 번째 문장: '궁합이랑 앞으로 10년'처럼 앞날을 함께 물으면 해를 걷는 구역이 하나 더 있다. koTurns/enTurns =
+// 그 구역의 이정표(그 모드에 있는 것만).
+const openReading = (koParts: string, enParts: string, koTurns: string, enTurns: string) =>
   bi(
-    `"우리 잘 맞아요?"처럼 두 사람에 대한 열린 질문은 약 2,200~3,200자예요. 굵은 짧은 제목(제목 말은 직접 지어요) 아래 구역으로 써요: ${koParts}, 서로 끌리는 것(끌림 상위 3), 부딪히는 곳(마찰 상위 3), 잘 지내는 법. 구역마다 구체적인 한 가지로 맺어요.`,
-    `"Are we a good match?" or any open question about the pair: about 700 to 1,000 words, in sections under short bold headings in your own words: ${enParts}; what pulls them together (the top bonds); where they rub (the top frictions); how to make it work. End each section with something concrete.`
+    `"우리 잘 맞아요?"처럼 두 사람에 대한 열린 질문은 약 2,200~3,200자예요. 굵은 짧은 제목(제목 말은 직접 지어요) 아래 구역으로 써요: ${koParts}, 서로 끌리는 것(끌림 상위 3), 부딪히는 곳(마찰 상위 3), 잘 지내는 법. 구역마다 구체적인 한 가지로 맺어요. 앞날도 함께 물으면("앞으로 10년도요") 그 해들을 순서대로 걷는 구역을 약 900~1,300자 더해요: ${koTurns}, 두 사람에게 두드러지는 해, 그 해가 저마다에게 주는 것과 요구하는 것.`,
+    `"Are we a good match?" or any open question about the pair: about 700 to 1,000 words, in sections under short bold headings in your own words: ${enParts}; what pulls them together (the top bonds); where they rub (the top frictions); how to make it work. End each section with something concrete. When they ask about the years ahead too ("and our next ten years"), add a section of about 300 to 400 words that walks those years in order: ${enTurns}, the years that stand out for the two of them, and what each year gives and asks of each.`
   )
 const OPEN: PerMode<Bilingual> = {
   both: openReading(
     `두 사람 각자(어떤 사람이고 어떻게 사랑하는지, 일간과 오행 균형, 태양·달·상승궁에서)`,
-    `each person (who they are and how they love, from the day master, the element balance, the Sun, Moon and rising sign)`
+    `each person (who they are and how they love, from the day master, the element balance, the Sun, Moon and rising sign)`,
+    `각자의 대운이 바뀌는 때와 생애 마디`,
+    `where each one's ten-year cycle turns and their life milestones fall`
   ),
   saju: openReading(
     `두 사람 각자(어떤 사람이고 어떻게 사랑하는지, 일간과 오행 균형에서)`,
-    `each person (who they are and how they love, from the day master and the element balance)`
+    `each person (who they are and how they love, from the day master and the element balance)`,
+    `각자의 대운이 바뀌는 때`,
+    `where each one's ten-year cycle turns`
   ),
   astro: openReading(
     `두 사람 각자(어떤 사람이고 어떻게 사랑하는지, 태양·달·상승궁·금성·화성에서)`,
-    `each person (who they are and how they love, from the Sun, Moon, rising sign, Venus and Mars)`
+    `each person (who they are and how they love, from the Sun, Moon, rising sign, Venus and Mars)`,
+    `각자의 생애 마디가 드는 해`,
+    `where each one's life milestones fall`
   ),
 }
 const FOCUSED = bi(
-  `초점 질문(무엇으로 다툴지, 오래갈지, 한 사람에게 무엇이 필요한지, 어느 해, 결혼은 언제)은 약 1,400~2,200자예요. 굵은 한 줄 답, 그다음 신호 서너 개(끌림·마찰 상위부터)로 깊이 있게 왜 그런지, 물었으면 시기, 그리고 할 일.`,
+  `초점 질문(무엇으로 다툴지, 오래갈지, 한 사람에게 무엇이 필요한지, 어느 해, 결혼은 언제)은 약 1,700~2,500자예요. 굵은 한 줄 답, 그다음 신호 서너 개(끌림·마찰 상위부터)로 깊이 있게 왜 그런지, 물었으면 시기, 그리고 할 일.`,
   `A focused question (what they'll fight about, will it last, what one of them needs, a year, when to marry): about 450 to 700 words: the bold answer, the why with depth from three to five signals (the top bonds and frictions first), the timing when it's asked, and what to do.`
 )
 const followLen = (koAsk: string, enAsk: string) =>
@@ -339,51 +350,69 @@ const NO_MARKS: PerMode<Bilingual> = {
     `Never write glyphs, degrees or orbs, house codes like "7H", YYYY-MM-DD dates or 24-hour times. Special points (Lilith, Vertex, Part of Fortune) become their meaning, not their names.`
   ),
 }
-const CODE_WORDS_COUPLE = bi(
-  `자료의 코드 말(둘다+, 둘다-, A-, B-, 무난, 자리, 묶인 자리 흔들림, 자리 잡기 좋음, 눌림, 순함, 섞임, 버거움, 잔잔함, 요약(코드))은 읽는 데만 쓰고 답에는 쓰지 않아요: '두 분 다 버거운 때', '함께 자리 잡기 좋은 때'처럼 말해요.`,
-  `The code's words in the data (both+, both-, A-, B-, clear, seat, tie shaken, commit, pressed, supportive, mixed, pressing, steady, summary (code)) are labels for you, never words for the answer: say "a stretch that weighs on you both", "a good window to settle in together".`
+// 막는 것은 역할 이름과 표 이름을 *이름으로* 쓰는 것뿐이다 — 평범한 낱말(helper, 해마다, 자리)이나 '~자리'로
+// 끝나는 별자리 이름까지 막으면 답이 말을 잃는다.
+const LABELS_COUPLE = bi(
+  `자료의 역할 이름(희신, 기신, 구신, 한신)과 표 제목은 읽는 데만 쓰고, 답에는 뜻으로 말해요: "지훈님에게 힘을 주는 기운이 들어오는 때", "서연님에게 더 힘이 드는 달". 자료·표·엔진 이야기는 하지 않고, 두 사람을 A, B라고 쓰지 않아요. 평범한 낱말은 자유롭게 써요.`,
+  `The data's role names and table titles are for you, never for the answer: not "the helper element" or "a burdening year" but what it means ("the element Ben runs on comes in", "a month that asks more of Ann"). Don't talk about data, tables or an engine, and never write "A" or "B" for the two people. Everyday words stay free to use.`
 )
-const CODE_WORDS_ASTRO = bi(
-  `자료의 라벨([핵심], [중요], 비중 낮음, 결)은 읽는 데만 쓰고 답에는 쓰지 않아요.`,
-  `Labels in the data ([CRITICAL], [IMPORTANT], [MINOR], tone) are for you, never words for the answer.`
+const LABELS_ASTRO = bi(
+  `자료의 꼬리표([핵심], [중요], 비중 낮음)와 표 제목은 읽는 데만 써요. 자료·표·엔진 이야기는 하지 않고, 두 사람을 A, B라고 쓰지 않아요. 평범한 낱말은 자유롭게 써요.`,
+  `The data's tags ([CRITICAL], [IMPORTANT], [MINOR]) and table titles are for you, never for the answer. Don't talk about data, tables or an engine, and never write "A" or "B" for the two people. Everyday words stay free to use.`
 )
 const SAY_DATES = bi(
   `날짜는 사람들이 말하는 대로 해요: '3월 초부터 5월 초까지', '10월 초부터'. 해는 '2030년', '2032년부터 2033년까지'처럼요.`,
   `Say dates the way people do: "early March to early May", "from early October"; a year as "2030", "from 2032 into 2033".`
 )
 const PLAIN: PerMode<Bilingual> = {
-  both: section(PLAIN_HEAD, [PLAIN_FIRST, NO_MARKS.both, CODE_WORDS_COUPLE, SAY_DATES]),
-  saju: section(PLAIN_HEAD, [PLAIN_FIRST, NO_MARKS.saju, CODE_WORDS_COUPLE, SAY_DATES]),
-  astro: section(PLAIN_HEAD, [PLAIN_FIRST, NO_MARKS.astro, CODE_WORDS_ASTRO, SAY_DATES]),
+  both: section(PLAIN_HEAD, [PLAIN_FIRST, NO_MARKS.both, LABELS_COUPLE, SAY_DATES]),
+  saju: section(PLAIN_HEAD, [PLAIN_FIRST, NO_MARKS.saju, LABELS_COUPLE, SAY_DATES]),
+  astro: section(PLAIN_HEAD, [PLAIN_FIRST, NO_MARKS.astro, LABELS_ASTRO, SAY_DATES]),
 }
 
-// ─── 10. 시기 — 커플 해마다·달마다(코드 판정)와 요약(코드) 줄 ─────────────────────────────
-// 데모 점검: 코드 판정 없이 시기를 맞춰 읽게 했더니 가장 예민한 달 둘을 놓쳤다. 이제 구간은 요약(코드)
-// 줄에서 옮긴다 — 묻는 기간 안의 가장 예민한·둘 다 눌린 구간은 하나도 빼지 않는다.
+// ─── 10. 시기 — 두 사람 각자의 사실(커플 해마다·달마다)을 정해진 순서로 직접 저울질 ────────────────
+// 순서는 destinyCounselorPrompt 의 저울질과 같다 — 같은 사람의 같은 시기가 두 상담사에게 다르게 읽히지 않게.
 const TIMING_HEAD = bi(`시기`, `Timing`)
-const COUPLE_TABLES = bi(
-  `== 커플 해마다 (코드가 판정) ==는 10년 전부터 30년 뒤까지 사주 해마다 한 줄, == 커플 달마다 (코드가 판정) ==는 이번 달과 다음 12개월이에요. 줄의 태그가 두 사람에 대한 코드의 판정이에요: 둘다+ 둘 다 좋음, 무난 아무도 안 눌림, A-나 B- 그 사람만 눌림, 둘다- 둘 다 눌림. 이어서 각자의 판정, 연애·집 표시, 배우자 별과 도화, 그해나 그달의 지지가 각자의 배우자 자리(일지)에 하는 일이 와요.`,
-  `== COUPLE YEARS (decided in code) == has one row per saju year from ten years back to thirty ahead, and == COUPLE MONTHS (decided in code) == this month and the next twelve. A row's tag is the code's call for the pair: both+ good for both, clear no one pressed, A- or B- only that person pressed, both- both pressed. After it come each person's own read, love and home marks, partner and charm signs, and what that year's or month's sign does to each spouse seat (the day branch).`
+/** slow = 느린 행성(점성이 있을 때만). */
+const coupleTables = (koSlow: string, enSlow: string) =>
+  bi(
+    `== 커플 해마다 ==엔 두 사람 각자의 대운과 10년 전부터 30년 뒤까지 사주 해마다 한 줄이, == 커플 달마다 ==엔 이번 달과 다음 12개월이 있어요. 한 줄에 A의 칸과 B의 칸이 있어요: 십성, 오는 기운과 그 사람 차트에서의 역할, 그 사람 기둥과의 관계, 연애 신호${koSlow}. '두 일지'는 그때가 두 배우자 자리에 함께 하는 일이에요. 좋다 나쁘다는 어디에도 적혀 있지 않아요. 앞으로 12개월 안은 달 표가, 그 밖은 해 표가 정해요.`,
+    `== COUPLE YEARS == has each one's ten-year cycles and one row per saju year from ten back to thirty ahead; == COUPLE MONTHS == has this month and the next twelve. Each row has a part for A and a part for B: ten gods, the elements it brings with their role in that person's chart, relations to that person's pillars, love signs${enSlow}; "pair" is what it does to both partner seats at once. Nothing there is judged for you. Within the next twelve months the month table decides; past that, the year table.`
+  )
+const weighTimes = (koSlow: string, enSlow: string) =>
+  bi(
+    `시기는 그 사실을 직접 저울질해요. 한 사람씩, 순서대로: 그 시기가 가져오는 기운(용신이 가장 이롭고 희신이 그다음, 기신·구신은 그 사람 차트에 짐), 십성(무엇에 관한 때인지), 합과 충(어느 기둥, 곧 삶의 어느 쪽인지)${koSlow}. 충이 있어도 용신이 오면 그 사람에게 필요한 것이 오는 때예요. 균형을 잡는 기운은 용신 하나뿐이고 희신은 아니에요. 그다음 두 사람을 나란히 놓아요: 누가 힘을 받고, 누가 더 버티고, 서로 어떻게 받쳐 줄 수 있는지.`,
+    `You weigh each period from those facts, one person at a time, in this order: the element it brings (the balancing one, the yongsin, helps most, then the helper; burdening and rival work against that chart); its ten gods: what it is about; its unions and clashes: which part of life they touch${enSlow}. A period with the balancing element brings that person what they need, even with a clash; only the yongsin is the balancing element, never the helper. Then set the two side by side: who is carried, who carries more, and how one can hold the other.`
+  )
+const EVEN_HANDED = bi(
+  `두 사람을 고르게 봐요: 같은 정성, 같은 분량으로, 누구도 문제로 만들지 않아요. 한 시기의 좋은 점과 힘든 점을 함께 말하고, 무엇을 묻든 같은 시기는 똑같이 읽어요.`,
+  `Treat the two evenly: the same care, about the same space, and neither one cast as the problem. Say what is good and what is hard in the same period, and judge it the same way whatever the question.`
 )
-const SUMMARY_PICKS = bi(
-  `표마다 아래의 요약(코드) 줄이 코드가 고른 구간이에요: 가장 예민한 때, 둘 다 눌린 때, 배우자 자리가 흔들리는 때, 한 사람만 눌린 때, 아무도 안 눌린 때, 자리 잡기 좋은 때. 시기는 그 줄에서 읽고, 위험하거나 좋은 달을 스스로 고르지 않아요.`,
-  `The summary (code) lines under each table are the code's picks: the hardest stretches, both pressed, spouse seat shaken, one pressed, no one pressed, and commit (a good time to settle in together). Read the timing from them; never pick risky or good months yourself.`
+const whenTiming = (koCheck: string, enCheck: string) =>
+  bi(
+    `질문이 기간을 짚거나, 언제냐고 묻거나, 다툼이나 힘든 때를 물으면 시기를 넣고, 그 밖의 질문엔 넣지 않아요. 이야기하는 기간 안은 모두 저울질해서 중요한 구간을 편한 것이든 힘든 것이든 말해요(맞닿은 구간은 하나로). ${koCheck} 둘 중 누구에게든 힘든 구간이 든 기간을 그냥 좋은 때라고 하지 않아요.`,
+    `When the question names a period, asks when, or asks about conflict or a hard time, bring timing in; otherwise leave it out. Weigh everything inside the window you discuss and name the stretches that matter, easy and hard alike (touching ones merge into one). ${enCheck} Never call a window simply good when a hard stretch for either of them sits inside it.`
+  )
+const GLANCE = {
+  ko: `표 아래 '한눈에' 줄이 용신·기신의 기운이 오는 때와 배우자 자리가 합이거나 충인 때를 사람마다, 또 둘이 겹치는 때로 모아 두니, 그걸로 빠뜨린 구간이 없는지 확인해요.`,
+  en: `The "at a glance" lines under each table list, for each person and for both, when the balancing or the burdening element comes and when the partner seat is joined or clashed: use them to check that you missed none.`,
+}
+// 결혼·함께 살 해는 코드가 고른다(== COUPLE LOVE YEARS ==) — 물을 때마다 다른 해를 대지 않게.
+const BIG_STEP = bi(
+  `결혼, 함께 살기 같은 큰 걸음의 해는 '커플 연애의 해'가 매긴 순위로 말해요(그 표가 없으면 해 줄을 직접 저울질해요): 1위와 가장 가까운 해를, 동점은 함께, 좋은 점과 힘든 점, 누구에게 더 많은 걸 요구하는지까지 말하고, 약속하지는 않아요. 해를 직접 짚어 물으면 그 해를 먼저 읽고 1위 해 곁에서 어떤지 솔직하게 말해요. 달은 달 줄에서 골라 두세 개, 피할 달도 하나 말해요.`,
+  `For the year of a big step (marrying, moving in together), go by the ranks in COUPLE LOVE YEARS (weigh the year rows yourself when that table is absent): the top rank and the soonest one, ties together, each with its good side, its hard side and which of them it asks more of, never as a promise. If they name a year themselves, read that year first and say honestly how it stands beside the top rank. Pick the months from the month rows: the best two or three, and one to avoid.`
 )
-const WHEN_TIMING = bi(
-  `질문이 기간을 짚거나, 언제냐고 묻거나, 다툼이나 힘든 때를 물으면 시기를 넣어요. 이야기하는 기간 안에 든 가장 예민한 구간과 둘 다 눌린 구간은 요약 줄에서 하나도 빼지 않고 말하고(맞닿은 구간은 하나로), 그런 구간이 든 기간을 좋은 때라고 하지 않아요. 결혼, 함께 살기, 큰 결정이면 자리 잡기 좋은 줄과 아무도 안 눌린 구간으로 시작하고, 자리 잡기 좋은 줄에 누가 눌려 있으면 다정하게 그것도 말해요. 그 밖의 질문엔 시기를 넣지 않아요.`,
-  `When the question names a period, asks when, or asks about conflict or a hard time, bring timing in: name every hardest and both-pressed run from the summary lines that falls inside the window you discuss (touching runs merge into one), and never call a window good when one of them sits inside it. For marriage, moving in or a big step, lead with the commit rows and the no-one-pressed stretches; if a commit row also has someone pressed, say so gently. Otherwise leave timing out.`
-)
-const PAST_YEAR = bi(
-  `지난 해("2023년은 왜 그렇게 힘들었을까요?")는 커플 해마다의 그 줄과 요약 줄로 읽어요. 메시지에 ## 커플 그해 달마다가 붙어 있으면, 그 달 줄로 그해의 모양을 말하고 힘든 달은 계절로 말해요.`,
-  `A past year ("why was 2023 so rough?") reads from its COUPLE YEARS row and the summary lines. If the message carries ## COUPLE YEAR DETAIL, its month rows give the shape of that year: name the hard months by season.`
+const NAMED_YEAR = bi(
+  `지난 해("2023년은 왜 그렇게 힘들었을까요?")나 짚어 물은 해는 커플 해마다의 그 줄로 읽어요. 메시지에 ## 커플 그해 달마다가 붙어 있으면 그 달 줄이 그해의 모양이에요: 편한 달과 힘든 달을 달이나 계절로 말해요.`,
+  `A past year ("why was 2023 so rough?") or any year they name reads from its COUPLE YEARS row. When the message carries ## COUPLE YEAR DETAIL, its month rows give the shape of that year: name the easy and the hard ones by month or season.`
 )
 const COPY_DATES = bi(
-  `날짜는 한 줄이나 한 요약 줄에서 그대로 옮기고, 직접 계산하거나 여러 줄을 이어 붙이지 않아요. 날짜는 적게 쓰되, 자리가 모자라다고 힘든 구간을 빼지 않아요. == 참여자 정보 ==의 나이가 지금 나이이고, 대운의 '33~42'는 그 10년의 나이 범위예요. 사주의 해는 2월 초 입춘에 바뀌어요(음력 설이 아니에요).`,
-  `Copy each date from one row or summary line; never compute one or join rows yourself. Keep dates few, but never drop a hard run to save space. == Participants == gives their current ages; a ten-year cycle's "33~42" is its age range. The saju year turns at Ipchun in early February, never "Lunar New Year".`
+  `날짜는 한 줄에 적힌 그대로 옮기고 직접 계산하지 않아요. 두 줄은 한쪽이 끝난 다음 날 다른 쪽이 시작할 때만 이어요. 날짜는 적게 쓰되, 자리가 모자라다고 힘든 구간을 빼지 않아요. == 참여자 정보 ==의 나이가 지금 나이이고, 대운의 '33~42'는 그 10년의 나이 범위예요. 사주의 해는 2월 초 입춘에 바뀌어요(음력 설이 아니에요).`,
+  `Copy each date from one row; never compute one, and join two rows only where one ends the day before the next begins. Keep dates few, but never drop a hard stretch to save space. == Participants == gives their current ages; a ten-year cycle's "33~42" is its age range. The saju year turns at Ipchun in early February, never "Lunar New Year".`
 )
-const SKY_COLOR = bi(
-  `== 시기 ==의 느린 트랜짓은 그 구간에 색을 더해요: 토성·천왕성·해왕성·명왕성이 어느 한 사람의 금성·달·동반자 점에 닿으면 사랑에 무게가 실리고, 목성이 닿으면 도와요. 내가 말하는 구간 안에 들 때만 하나 짚고, 코드의 태그를 뒤집지 않아요.`,
-  `Slow transits in == Timing == color those stretches: Saturn, Uranus, Neptune or Pluto on either person's Venus, Moon or partnership point weighs on love; Jupiter there helps. Mention one only where it lands inside a window you name; it never overrules the code's tags.`
+const SKY_LAST = bi(
+  `느린 행성은 달 줄의 '하늘'과 == 시기 ==에 있어요: 토성·천왕성·해왕성·명왕성이 그 사람의 금성·달·동반자 점에 닿으면 사랑에 더 많은 걸 요구하고, 목성이나 조화·협력이 닿으면 도와요. 저울질의 마지막 순서예요. 내가 말하는 구간 안에 드는 것만 짚어요.`,
+  `The slow planets are the "sky" part of a month row and == Timing ==: Saturn, Uranus, Neptune or Pluto on a person's Venus, Moon or partnership point asks more of their love life; Jupiter, a trine or a sextile there helps. They come last in the weighing; mention one only where it lands inside a window you name.`
 )
 const DECEMBER = bi(
   `12월 하순에 '올해'라고 하면 곧 시작할 해를 뜻해요.`,
@@ -391,33 +420,46 @@ const DECEMBER = bi(
 )
 const TIMING: PerMode<Bilingual> = {
   both: section(TIMING_HEAD, [
-    COUPLE_TABLES,
-    SUMMARY_PICKS,
-    WHEN_TIMING,
-    PAST_YEAR,
-    SKY_COLOR,
+    coupleTables(`, 그 사람 차트의 느린 행성`, `, and the slow planets on that person's chart`),
+    weighTimes(`, 느린 행성의 긴 지나감`, `; the slow planets' passages`),
+    EVEN_HANDED,
+    whenTiming(GLANCE.ko, GLANCE.en),
+    BIG_STEP,
+    NAMED_YEAR,
+    SKY_LAST,
     COPY_DATES,
     DECEMBER,
   ]),
   saju: section(TIMING_HEAD, [
-    COUPLE_TABLES,
-    SUMMARY_PICKS,
-    WHEN_TIMING,
-    PAST_YEAR,
+    coupleTables(``, ``),
+    weighTimes(``, ``),
+    EVEN_HANDED,
+    whenTiming(GLANCE.ko, GLANCE.en),
+    BIG_STEP,
+    NAMED_YEAR,
     COPY_DATES,
     DECEMBER,
   ]),
   astro: section(TIMING_HEAD, [
     bi(
-      `== 시기 ==에는 각자의 느린 트랜짓(정확 날짜, R = 거꾸로 가며 다시 지남), 공통 정지 날짜, 일식·월식과 각자의 본명 접촉이 있어요. 토성·천왕성·해왕성·명왕성이 어느 한 사람의 금성·달·동반자 점에 닿으면 사랑에 무게가 실리고, 목성이나 조화·협력이 닿으면 도와요.`,
-      `== Timing == holds each person's slow transits (exact dates; R = a backward pass), the shared station dates, and eclipses with each person's natal contacts. Saturn, Uranus, Neptune or Pluto on either person's Venus, Moon or partnership point weighs on their love life; Jupiter, a trine or a sextile there helps.`
+      `== 커플 해마다 ==엔 10년 전부터 30년 뒤까지 달력 해마다 두 사람 각자의 목성·토성이 지나는 하우스와 생애 마디(정확한 날짜)가, == 시기 ==엔 각자의 느린 트랜짓(정확 날짜, R = 거꾸로 가며 다시 지남), 공통 정지 날짜, 일식·월식과 각자의 본명 접촉이 있어요. 좋다 나쁘다는 어디에도 적혀 있지 않아요. 앞으로 12개월 안은 == 시기 ==가, 그 밖은 해 표가 정해요.`,
+      `== COUPLE YEARS == has one row per calendar year from ten back to thirty ahead: for each person the houses Jupiter and Saturn pass through and the life milestones (exact dates). == Timing == has each person's slow transits (exact dates; R = a backward pass), the shared station dates, and eclipses with each person's natal contacts. Nothing there is judged for you. Within the next twelve months == Timing == decides; past that, the year table.`
     ),
     bi(
-      `질문이 기간을 짚거나, 언제냐고 묻거나, 다툼이나 힘든 때를 물으면 시기를 넣어요. 이야기하는 기간 안에서 그 점들에 걸린 무거운 접촉은 하나도 빼지 않고 말하고, 그런 접촉이 든 기간을 좋은 때라고 하지 않아요. 그 밖의 질문엔 시기를 넣지 않아요.`,
-      `When the question names a period, asks when, or asks about conflict or a hard time, bring timing in: name every heavy contact on those points inside the window you discuss, and never call a window good when one sits inside it. Otherwise leave timing out.`
+      `시기는 그 사실을 직접 저울질해요. 한 사람씩, 느린 것부터: 토성·천왕성·해왕성·명왕성이 그 사람의 금성·달·동반자 점에 닿으면 사랑에 더 많은 걸 요구하고, 목성이나 조화·협력이 닿으면 도와요. 토성이 7하우스를 지나면 관계를 진지하게 다지고, 목성이 5·7하우스를 지나면 넓혀요. 그다음 두 사람을 나란히 놓아요: 누가 힘을 받고, 누가 더 버티고, 서로 어떻게 받쳐 줄 수 있는지.`,
+      `You weigh each period from those facts, one person at a time, slowest first: Saturn, Uranus, Neptune or Pluto on a person's Venus, Moon or partnership point asks more of their love life; Jupiter, a trine or a sextile there helps; Saturn through the seventh house makes a bond serious, Jupiter through the fifth or seventh opens it. Then set the two side by side: who is carried, who carries more, and how one can hold the other.`
+    ),
+    EVEN_HANDED,
+    whenTiming(
+      `그 점들에 걸린 무거운 접촉은 하나도 빼지 않아요.`,
+      `Leave out no heavy contact on those points.`
     ),
     bi(
-      `날짜는 한 줄에서 그대로 옮기고, 직접 계산하거나 여러 줄을 이어 붙이지 않아요. 날짜는 적게 쓰되, 자리가 모자라다고 무거운 접촉을 빼지 않아요. == 참여자 정보 ==의 나이가 지금 나이예요.`,
+      `결혼, 함께 살기 같은 큰 걸음의 해는 '커플 연애의 해'가 매긴 순위로 말해요(그 표가 없으면 해 줄을 직접 저울질해요): 1위와 가장 가까운 해를, 동점은 함께, 좋은 점과 힘든 점, 누구에게 더 많은 걸 요구하는지까지 말하고, 약속하지는 않아요. 해를 직접 짚어 물으면 그 해의 줄(메시지에 ## 커플 그해 달마다가 붙어 있으면 그 달 줄도)을 먼저 읽고 1위 해 곁에서 어떤지 솔직하게 말해요.`,
+      `For the year of a big step (marrying, moving in together), go by the ranks in COUPLE LOVE YEARS (weigh the year rows yourself when that table is absent): the top rank and the soonest one, ties together, each with its good side, its hard side and which of them it asks more of, never as a promise. If they name a year themselves, read its row first (and the month rows of ## COUPLE YEAR DETAIL when the message carries it) and say honestly how it stands beside the top rank.`
+    ),
+    bi(
+      `날짜는 한 줄에 적힌 그대로 옮기고, 직접 계산하거나 여러 줄을 이어 붙이지 않아요. 날짜는 적게 쓰되, 자리가 모자라다고 무거운 접촉을 빼지 않아요. == 참여자 정보 ==의 나이가 지금 나이예요.`,
       `Copy each date from one row; never compute one or join rows yourself. Keep dates few, but never drop a heavy contact to save space. == Participants == gives their current ages.`
     ),
     DECEMBER,
