@@ -12,7 +12,8 @@
  *    참여자 줄은 00:00 대신 'time unknown', [Meta] 일주 대안(22:53 이후면 辛丑), [FIXED] 음양.
  *  - C2~C7 == Timing ==: 한 시계 머리줄, 대운(시작일·다음), 세운·월운(지금·다음), 일·월식 5건,
  *    느린 트랜짓·정확각, 정지 줄 1번, 맨 끝 커플 달마다 13줄(지금 달 + 12개월).
- *  - 원자료만: 판정어·옛 '(this year: …)' 풀이 없음, 모든 날짜는 YYYY-MM-DD.
+ *  - 원자료만: 판정은 맨 앞 총점 블록 하나뿐(커플 표에도 없다), 옛 '(this year: …)' 풀이 없음, 모든
+ *    날짜는 YYYY-MM-DD.
  *  - 구조: cachedUserContext = stable + '\n' + timing (Timing 이 맨 끝), 같은 입력 → 같은 바이트.
  *  - 라벨 대응: 프롬프트(ko/en)가 이름으로 가리키는 블록 라벨은 컨텍스트에 실제로 있다.
  *
@@ -124,9 +125,15 @@ const section = (
   return header + (end < 0 ? rest : rest.slice(0, end))
 }
 
-/** '== … (decided in code) ==' / '== … (코드가 …) ==' 블록을 다음 '==' 머리줄 전까지 지운다. */
+/** 코드가 판정하는 하나뿐인 블록(맨 앞의 총점)을 다음 '==' 머리줄 전까지 지운다. */
 const stripCodeDecided = (ctx: string) =>
-  ctx.replace(/^== [^\n]*(decided in code|코드가)[^\n]*==\n[\s\S]*?(?=^== |(?![\s\S]))/gm, '')
+  ctx.replace(
+    /^== (?:Reading \(decided in code\)|판정 \(코드가 내림\)) ==\n[\s\S]*?(?=^== |(?![\s\S]))/gm,
+    ''
+  )
+/** 커플 표(해마다·연애의 해·달마다) — 'A~B' 구간을 머리줄에 정의하고 쓰는 유일한 블록. */
+const stripCoupleTables = (ctx: string) =>
+  ctx.replace(/^== (?:COUPLE|커플) [^\n]*==\n[\s\S]*?(?=^== |(?![\s\S]))/gm, '')
 
 describeRealEphemeris('compat counselor context — LEAN+ rows (real ephemeris, pinned now)', () => {
   it('P2 C1: natal core masks the time-unknown side; participants say "time unknown"; day-pillar alternative', async () => {
@@ -154,24 +161,30 @@ describeRealEphemeris('compat counselor context — LEAN+ rows (real ephemeris, 
     const { timing } = await build(P2)
     const lines = timing.split('\n')
     expect(lines[0]).toBe('== Timing (one clock: America/Los_Angeles; today 2026-12-06) ==')
+    // 바뀌는 날은 생일이 아니라 정밀 순간의 날짜 — 커플 해마다의 대운 줄·운명 상담사와 같은 날.
     expect(timing).toContain(
-      'daeun: A 28~37 壬午 from 2023-03-10 · next 癸未 from 2033-03-10 | B 25~34 庚戌 from 2017-07-21 · next 辛亥 from 2027-07-21 | A×B daeun: 午戌 half-trine'
+      'daeun: A 28~37 壬午 from around 2023-08-30 · next 癸未 from around 2033-08-29 | B 25~34 庚戌 from around 2018-01-18 · next 辛亥 from around 2028-01-19 | A×B daeun: 午戌 half-trine'
     )
     expect(timing).toContain('annual 2026 丙午 from 2026-02-03 · next 2027 丁未 from 2027-02-03')
     expect(timing).toMatch(
       /^ {2}丙午 A \(Seven Killings\/Direct Officer = Officer-Killings Mix\): 午卯 break month · 午子 clash day · daeun 壬午: 丙壬 clash, 午午 punishment,same branch \| B /m
     )
     expect(timing).toContain('month 庚子 from 2026-12-06 (began today) · next 辛丑 from 2027-01-05')
-    // C7: 커플 달마다(코드 판정) — 지금 달 + 12개월, Timing 맨 끝. 원자료 '향후 월운' 줄은 없다.
+    // C7: 커플 달마다 — 지금 달 + 12개월, Timing 맨 끝. 옛 '향후 월운' 줄은 없다.
     expect(timing).not.toContain('months ahead')
     const months = timing
-      .slice(timing.indexOf('== COUPLE MONTHS (decided in code) =='))
+      .slice(timing.indexOf('== COUPLE MONTHS =='))
       .split('\n')
       .filter((l) => /^\d{4}-\d{2}-\d{2} /.test(l))
     expect(months).toHaveLength(13)
-    expect(months[0]).toMatch(/^2026-12-06 庚子 \(now\) /)
-    expect(months[1]).toMatch(/^2027-01-05 辛丑 /)
-    expect(months[12]).toMatch(/^2027-12-07 壬子 /)
+    expect(months[0]).toMatch(/^2026-12-06 庚子 \(now\) \| A \(.+\): .+ \| B \(.+\): /)
+    expect(months[1]).toMatch(/^2027-01-05 辛丑 \| A /)
+    expect(months[12]).toMatch(/^2027-12-07 壬子 \| A /)
+    // 시간 미상 A 의 칸엔 시주도, 달·상승점·중천점에 걸린 날짜도 없다(~ 는 하루에 크게 움직이는 점).
+    for (const m of months) {
+      const a = m.split(' | ')[1]
+      expect(a).not.toMatch(/ hour\b|\] ~?(?:Moon|ASC|MC) /)
+    }
     // C5: 2027 식 5건 — LA 민용 날짜.
     const ecl = section(timing, 'eclipses').split('\n').slice(1).filter(Boolean)
     expect(ecl.map((l) => l.trim().split(' ').slice(0, 3).join(' '))).toEqual([
@@ -200,8 +213,8 @@ describeRealEphemeris('compat counselor context — LEAN+ rows (real ephemeris, 
     expect(stable).toMatch(
       /^A: 庚午\/辛巳\/庚辰\/癸未 · Sun Taurus 9H · Moon Capricorn 4H · Mercury Taurus 8H · Venus Aries 7H · Mars Pisces 6H · ASC Virgo$/m
     )
-    // '~'(시간 미상 범위 표시)가 없다 — 코드 판정 블록의 'A~B' 구간 표기는 빼고 본다.
-    expect(stripCodeDecided(stable)).not.toContain('~')
+    // '~'(시간 미상 범위 표시)가 없다 — 커플 표의 'A~B' 구간 표기는 빼고 본다.
+    expect(stripCoupleTables(stable)).not.toContain('~')
     expect(timing.split('\n')[0]).toBe('== Timing (one clock: Asia/Seoul; today 2026-12-07) ==')
     expect(timing).toContain('month 庚子 from 2026-12-07 (began today) · next 辛丑 from 2027-01-05')
     expect(timing).toMatch(/^ {2}2027-02-07 annular solar Aquarius 17°: /m)
@@ -215,17 +228,18 @@ describeRealEphemeris('compat counselor context — LEAN+ rows (real ephemeris, 
         expect(again.cachedUserContext).toBe(r.cachedUserContext)
         expect(r.cachedUserContext).toBe(`${r.stable}\n${r.timing}`)
         expect(r.timing.startsWith(lang === 'en' ? '== Timing (' : '== 시기 (')).toBe(true)
-        // 코드가 내린 판정 블록(헤더에 'decided in code' / '코드가')은 판정어가 일부러 있다 — 그 밖은 원자료만.
+        // 코드가 내린 총점 블록 하나만 판정어가 일부러 있다 — 커플 표를 포함해 그 밖은 원자료만.
         const ctx = stripCodeDecided(r.cachedUserContext)
         expect(r.cachedUserContext.length - ctx.length).toBeGreaterThan(200)
         expect(ctx).not.toMatch(
           /\b(bond|friction|balanced|strongest|weakest|auspicious|favou?rable|lucky|magnetic pull|strong match)\b|\(this year:|current daeun:/i
         )
         expect(ctx).not.toMatch(/잘 채워줌|가중주의|\(올해:/)
-        // 연도 없는 'MM-DD' 날짜·포함 끝(~YYYY-MM-DD) 없음.
+        expect(ctx).not.toMatch(/decided in code|코드가 (?:판정|내림)/)
+        // 연도 없는 'MM-DD' 날짜 없음. 포함 끝(~YYYY-MM-DD)은 커플 표에만.
         const noFull = ctx.replace(/\d{4}-\d{2}-\d{2}/g, 'D')
         expect(noFull).not.toMatch(/(^|[^\d])\d{2}-\d{2}(?!\d)/m)
-        expect(ctx).not.toMatch(/~\d{4}-\d{2}-\d{2}/)
+        expect(stripCoupleTables(ctx)).not.toMatch(/~\d{4}-\d{2}-\d{2}/)
       }
     }
   })
@@ -272,8 +286,8 @@ describeRealEphemeris('compat counselor context — LEAN+ rows (real ephemeris, 
           '[TOP BONDS]',
           '[TOP FRICTIONS]',
           '[BOTH SYSTEMS AGREE ON]',
-          '== COUPLE YEARS (decided in code) ==',
-          '== COUPLE MONTHS (decided in code) ==',
+          '== COUPLE YEARS ==',
+          '== COUPLE MONTHS ==',
           '== Timing ==',
           '[Meta]',
           '[C]',
@@ -293,8 +307,8 @@ describeRealEphemeris('compat counselor context — LEAN+ rows (real ephemeris, 
           '[끌림 상위 3 · 센 순서]',
           '[마찰 상위 3 · 센 순서]',
           '[두 체계가 같은 말]',
-          '== 커플 해마다 (코드가 판정) ==',
-          '== 커플 달마다 (코드가 판정) ==',
+          '== 커플 해마다 ==',
+          '== 커플 달마다 ==',
           '== 시기 ==',
           '[메타]',
           '[합성]',

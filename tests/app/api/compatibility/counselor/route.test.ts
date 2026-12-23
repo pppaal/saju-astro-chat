@@ -944,10 +944,10 @@ describe('Compatibility Counselor API - POST', () => {
         const callArg = vi.mocked(streamClaudeAsSSE).mock.calls[0][0]
         expect(callArg.systemPrompt).toContain('This consultation uses Western astrology alone')
         // Saju is off → no saju synastry block, and the saju-only rules (day branches,
-        // couple year table) are dropped from the prompt.
+        // couple month table) are dropped from the prompt.
         expect(callArg.cachedUserContext).not.toContain('== 사주 시너스트리 == (stub)')
         expect(callArg.systemPrompt).not.toContain('A union or trine between day branches')
-        expect(callArg.systemPrompt).not.toContain('COUPLE YEARS')
+        expect(callArg.systemPrompt).not.toContain('COUPLE MONTHS')
       })
 
       it('no sources field → both domains; fusion rule present, no single-source scope', async () => {

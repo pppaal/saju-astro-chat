@@ -306,7 +306,8 @@ describe('compat counselor route — 요청 경계 now 주입 (현재 대운·�
    * 고정한 '지금'에서 라우트가 낸 == Timing == 의 대운 줄·세운 줄 = 같은 날짜 규칙으로 엔진을
    * 직접 돌린 값. 보는 사람 tz 가 없으면 '오늘' D 는 A 의 출생 tz(뉴욕) 날짜, 세운은 D·그 시계,
    * 대운은 각자 출생 tz 의 D 정오(운명상담사와 같은 규칙, 오너 결정 17). LEAN+ C2/C3: 옛
-   * 'current daeun:' 줄과 '(this year: …)' 세운 cross 는 Timing 블록으로 대체됐다.
+   * 'current daeun:' 줄과 '(this year: …)' 세운 cross 는 Timing 블록으로 대체됐다. 바뀌는 날은 정밀
+   * 날짜('from around …')이고, 칸은 정수 나이가 정한다 — 정밀 날짜가 아직이면 둘을 함께 적는다.
    */
   async function expectLinesAt(iso: string) {
     const pinned = new Date(iso)
@@ -325,9 +326,11 @@ describe('compat counselor route — 요청 경계 now 주입 (현재 대운·�
       const dB = facts.b.currentDaeun!
       expect(dA, 'A 현재 대운').toBeTruthy()
       expect(dB, 'B 현재 대운').toBeTruthy()
+      const from =
+        'from (?:around \\d{4}-\\d{2}-\\d{2}|\\d{4}-\\d{2}-\\d{2} \\(exact turn around [^)]+\\))'
       expect(ctx).toMatch(
         new RegExp(
-          `^daeun: A ${dA.age}~${dA.age! + 9} ${dA.stem}${dA.branch} from \\d{4}-\\d{2}-\\d{2} · next \\S\\S from \\d{4}-\\d{2}-\\d{2} \\| B ${dB.age}~${dB.age! + 9} ${dB.stem}${dB.branch} from `,
+          `^daeun: A ${dA.age}~${dA.age! + 9} ${dA.stem}${dA.branch} ${from} · next \\S\\S from around \\d{4}-\\d{2}-\\d{2} \\| B ${dB.age}~${dB.age! + 9} ${dB.stem}${dB.branch} from `,
           'm'
         )
       )

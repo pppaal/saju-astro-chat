@@ -84,7 +84,7 @@ export interface CounselorBirthInput {
  * 행성은 정오 사인 대신 두 사인과 넘은 시각('Sun~ Aries or Taurus (entered Taurus about 02:28 …)').
  * 포인트 줄의 카이런·릴리스·남교점도 같다.
  * v26: v24(사실만)와 v25(계산 수정)는 서로 다른 브랜치의 포맷이었다 — 둘이 함께 든 첫 포맷이라 둘보다
- * 큰 새 값.
+ * 큰 새 값. 생애 마디에 네 번째 목성 회귀(만 47세), 점성만 KO 해마다 표의 하우스 앞에 목성·토성.
  */
 export const COUNSELOR_CTX_FORMAT_VERSION = 'v26'
 
@@ -657,7 +657,7 @@ export function buildCounselorYearDetail(
   }
   const at = counselorDayAnchor(localNow, tz)
   const text = years
-    .map((y) => buildYearDetail(person, y, lang, at, { facts: true }))
+    .map((y) => buildYearDetail(person, y, lang, at))
     .filter(Boolean)
     .join('\n\n')
   return lang === 'ko' ? koStructuralLabels(text) : text

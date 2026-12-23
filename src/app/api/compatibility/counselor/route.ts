@@ -480,20 +480,22 @@ export async function POST(req: NextRequest) {
     // 사주/점성 블록이 빌드 실패로 빠졌으면 질문 앞에 한 줄로 알린다 — 시스템 프롬프트는 여전히
     // 두 시스템을 쓰라고 해 모델이 빠진 쪽을 지어낼 수 있었다(H6). 정상이면 ''. 과금은 그대로.
     const dataNote = buildDataNote(sources, unavailable, lang)
-    // 질문(없으면 바로 앞 user 턴)이 커플 달마다 밖의 해·나이·나이대를 짚으면 그해 커플 달 12줄을
-    // 턴마다 붙인다(캐시 밖, 운명상담사 YEAR DETAIL 과 같은 파서). 실패해도 답은 계속 — 경고만.
+    // 질문(없으면 바로 앞 user 턴)이 커플 달마다 밖의 해·나이·나이대를 짚으면 그해 커플 달을 턴마다
+    // 붙인다(캐시 밖, 운명상담사 YEAR DETAIL 과 같은 파서). 실패해도 답은 계속 — 경고만.
     let yearDetail = ''
     try {
       const previousUserText = dialogTurns
         .slice(0, Math.max(lastUserIdxInDialog, 0))
         .filter((m) => m.role === 'user')
         .at(-1)?.content
-      yearDetail = buildCompatCoupleYearDetail({
+      yearDetail = await buildCompatCoupleYearDetail({
         seeds: [person1Seed, person2Seed],
         viewerTz,
         now,
         lang,
         sources,
+        withAstro: process.env.NODE_ENV !== 'test',
+        relation: counterpart?.relation,
         texts: [
           rawUserQuestion,
           ...(previousUserText ? [redactPersonalData(previousUserText)] : []),

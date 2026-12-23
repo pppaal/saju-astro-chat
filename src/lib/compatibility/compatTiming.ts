@@ -2,12 +2,13 @@
  * 궁합 상담사 == Timing == 블록(LEAN+ C2–C7) — 두 사람의 날짜 달린 원자료를 *한 시계*로.
  *
  *  - 시계 하나: 보는 사람 tz(resolveViewerTimezone). 세운·월운 창(절입 순간), 식·트랜짓·정지
- *    순간의 날짜는 모두 이 tz 의 민용 날짜다. 대운 경계는 순간이 아니라 민용 생일(daeunAge SSOT).
+ *    순간의 날짜는 모두 이 tz 의 민용 날짜다. 지금 대운이 어느 칸인지는 민용 생일(daeunAge SSOT)이
+ *    정하고, 바뀌는 날은 운명 상담사·커플 해마다와 같은 정밀 날짜로 적는다(daeunDates).
  *  - 기간 끝은 쓰지 않는다: 'from <시작>' 과 'next X from <다음 시작>'.
  *  - 대운·세운·지금 월운·식·트랜짓 줄은 원자료: 운 간지 × 각자 본명의 관계 토큰(표 조회), 십성, 공망,
  *    식 접촉 orb, 트랜짓 orb·날짜.
- *  - 다음 12개월만 코드 판정: 맨 끝 == COUPLE MONTHS (decided in code) ==(coupleTimeline) — 두 사람의
- *    월운 판정·커플 태그·배우자 자리·요약 구간. LLM 이 험한 달을 스스로 고르지 않게 한다.
+ *  - 다음 12개월은 맨 끝 == COUPLE MONTHS ==(coupleTimeline) — 달마다 두 사람 칸(오는 기운과 역할·
+ *    십성·원국 관계·연애 신호·그달의 느린 행성)과 찾아보기 줄. 여기에도 판정은 없다.
  *  - 하늘 사실(정지·식 위치)은 한 번, 본명 접촉은 사람마다(critic gap 8).
  *  - 마스킹(R6): 시간 미상 → 시주 관계 없음·달은 대상 아님·빠른 점 '~'; 시간 또는 도시 미상 →
  *    앵글·하우스·앵글 파생점 없음.
@@ -19,6 +20,7 @@ import type { SajuFacts } from '@/lib/destiny/sajuFacts'
 import { daeunWindows, yearWindows, type PeriodWindow } from '@/lib/calendar-engine/periodPillars'
 import { detectLuckRelationsAll, type NatalStemBranchPillars } from '@/lib/saju/currentUnse'
 import { addDaysYmd, ymdInTz } from '@/lib/destiny/fullDate'
+import { currentDaeunFrom, preciseDaeunDate } from '@/lib/destiny/daeunDates'
 import { formatRelationTokens, noRelationLabel, tenGodsPair } from '@/lib/destiny/relationTokens'
 import { monthRelations, monthTimelineWindows } from '@/lib/destiny/monthTimeline'
 import { formatDaeunStartAlt, natalPillarStability } from '@/lib/destiny/natalStability'
@@ -45,7 +47,12 @@ import { timingLabels } from '@/lib/destiny/astroSlim'
 import { SIGN_KO_TO_EN } from '@/lib/astrology/signLabels'
 import type { ExactHit } from '@/lib/destiny/skyScan'
 import { logger } from '@/lib/logger'
-import { buildCoupleMonths, formatCoupleMonths } from './coupleTimeline'
+import {
+  buildCoupleMonths,
+  coupleNatalOf,
+  formatCoupleMonths,
+  slowExactsIn,
+} from './coupleTimeline'
 
 type Lang = 'ko' | 'en'
 
@@ -72,6 +79,8 @@ export interface CompatTimingInput {
   viewerTz: string
   now: Date
   lang: Lang
+  /** 커플 달마다에 연애 신호를 싣나(연인·부부 같은 사이) — 기본 싣는다. 캐시 키에도 들어간다. */
+  love?: boolean
 }
 
 export interface CompatTimingResult {
@@ -84,6 +93,7 @@ type DaeunSource = Parameters<typeof daeunWindows>[0]
 
 interface SajuSide {
   label: string
+  facts: SajuFacts
   natal: NatalStemBranchPillars
   includeHour: boolean
   voidBranches: string[]
@@ -171,6 +181,7 @@ function sajuSideOf(p: CompatTimingPerson): SajuSide | null {
   const [bY, bM, bD] = p.birthDate.split('-').map(Number)
   return {
     label: p.label,
+    facts: f,
     natal,
     includeHour: !!f.pillars.time,
     voidBranches: f.gongmang.length === 2 ? f.gongmang : [],
@@ -290,19 +301,34 @@ export async function buildCompatTiming(input: CompatTimingInput): Promise<Compa
           }
           if (at) {
             const endAge = at.next ? at.next.startAge - 1 : at.w.startAge + 9
-            return `${s.label} ${at.w.startAge}~${endAge}${L('세', '')} ${at.w.stem}${at.w.branch}${from(at.w.startDate)}${startAlt}${at.next ? next(`${at.next.stem}${at.next.branch}`, at.next.startDate) : ''}`
+            // 바뀌는 날은 정밀 날짜로 — 커플 해마다의 대운 줄·운명 상담사와 같은 날짜(daeunDates).
+            const cur = currentDaeunFrom(
+              at.w.startDate,
+              preciseDaeunDate(s.facts, at.w.startAge, s.birthTz),
+              today,
+              lang
+            )
+            const nx = at.next && `${at.next.stem}${at.next.branch}`
+            const nxExact = at.next && preciseDaeunDate(s.facts, at.next.startAge, s.birthTz)
+            const nxPart = !at.next
+              ? ''
+              : nxExact && nxExact > today
+                ? L(` · 다음 ${nx} ${nxExact}쯤부터`, ` · next ${nx} from around ${nxExact}`)
+                : next(`${nx}`, at.next.startDate)
+            return `${s.label} ${at.w.startAge}~${endAge}${L('세', '')} ${at.w.stem}${at.w.branch}${cur}${startAlt}${nxPart}`
           }
           if (s.preDaeun) {
             const first = daeunWindows(s.daeunSrc, {
               start: today,
               end: addDaysYmd(today, (s.preDaeun.startsAtAge + 1) * 366),
             }).find((x) => x.startDate > today)
-            return first
-              ? L(
-                  `${s.label} 첫 대운 전 · 첫 ${first.stem}${first.branch} ${first.startDate}부터${startAlt}`,
-                  `${s.label} before first daeun · first ${first.stem}${first.branch} from ${first.startDate}${startAlt}`
-                )
-              : null
+            if (!first) return null
+            const exact = preciseDaeunDate(s.facts, s.preDaeun.startsAtAge, s.birthTz)
+            const d = exact && exact > today ? exact : first.startDate
+            return L(
+              `${s.label} 첫 대운 전 · 첫 ${first.stem}${first.branch} ${d}쯤부터${startAlt}`,
+              `${s.label} before first daeun · first ${first.stem}${first.branch} from around ${d}${startAlt}`
+            )
           }
           return null
         })
@@ -359,8 +385,7 @@ export async function buildCompatTiming(input: CompatTimingInput): Promise<Compa
             `  ${cur.stem}${cur.branch} ${S.map((s) => `${s.label} (${tg(s, cur.stem, cur.branch)}): ${relTail(s, cur.stem, cur.branch)}`).join(' | ')}`
           )
         }
-        // 향후 12개월은 맨 끝 == COUPLE MONTHS (decided in code) == 가 커플 태그와 함께 싣는다 —
-        // 원국 관계 토큰을 두 사람치 늘어놓고 LLM 이 험한 달을 고르게 하지 않는다.
+        // 향후 12개월은 맨 끝 == COUPLE MONTHS == 가 두 사람 칸을 나란히 싣는다.
       },
       undefined
     )
@@ -496,22 +521,36 @@ export async function buildCompatTiming(input: CompatTimingInput): Promise<Compa
     if (stationsLine) out.push(stationsLine)
   }
 
-  // ── 커플 달마다(코드 판정) — 지금 달 + 다음 12개월, 두 사람 판정 + 커플 태그 + 배우자 자리 ──
-  const pa = input.persons[0]
-  const pb = input.persons[1]
+  // ── 커플 달마다 — 지금 달 + 다음 12개월, 두 사람 칸(사주 사실 + 그달의 느린 행성) ──
+  const [pa, pb] = input.persons
   if (pa.saju && pb.saju) {
+    const rows = buildCoupleMonths(today, tz)
+    const skyOf = (p: CompatTimingPerson) => {
+      const { astro, placeUnreliable, timeUnknown } = p
+      if (!astro) return undefined
+      return guard(
+        'couple months sky',
+        () => slowExactsIn({ chart: astro.chart, placeUnreliable, timeUnknown }, rows, tz),
+        undefined
+      )
+    }
+    const natal = {
+      a: { facts: pa.saju, gender: pa.gender },
+      b: { facts: pb.saju, gender: pb.gender },
+    }
     const block = guard(
       'couple months',
       () =>
         formatCoupleMonths(
-          buildCoupleMonths(
-            { facts: pa.saju!, gender: pa.gender },
-            { facts: pb.saju!, gender: pb.gender },
-            today,
-            tz
-          ),
+          {
+            rows,
+            a: coupleNatalOf(natal.a),
+            b: coupleNatalOf(natal.b),
+            skyA: skyOf(pa),
+            skyB: skyOf(pb),
+          },
           lang,
-          today
+          { love: input.love !== false, today }
         ),
       ''
     )

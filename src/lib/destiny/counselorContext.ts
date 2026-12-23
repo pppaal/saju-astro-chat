@@ -25,12 +25,14 @@ import {
   variesOverBirthDay,
 } from '@/lib/destiny/natalMoonRange'
 import { oppositeSignChange, type NatalSignChange } from '@/lib/destiny/natalSignChange'
-import { DAEUN_SPAN_YEARS, DAEUN_TROPICAL_YEAR_DAYS } from '@/lib/saju/daeunAge'
+import { DAEUN_SPAN_YEARS } from '@/lib/saju/daeunAge'
+import { currentDaeunFrom, preciseDaeunDate } from '@/lib/destiny/daeunDates'
 import { lunarToSolar } from '@/lib/saju/lunarDate'
 import {
   formatAreaIndex,
   formatPeriodFacts,
   natalPillarsLabel,
+  periodLegendLines,
   periodNatalOf,
   type AreaIndexRow,
   type IndexArea,
@@ -52,7 +54,7 @@ import {
 } from '@/lib/destiny/relationTokens'
 import { monthTimelineWindows } from '@/lib/destiny/monthTimeline'
 import { formatPillarAlt, natalPillarStability } from '@/lib/destiny/natalStability'
-import { lastAndNextCivilBirthday, ymdInTz } from '@/lib/destiny/fullDate'
+import { lastAndNextCivilBirthday } from '@/lib/destiny/fullDate'
 import { calculateProfection } from '@/lib/astrology/foundation/profections'
 import { toChart } from '@/lib/astrology/foundation/astrologyService'
 import { extendChartWithExtraPoints } from '@/lib/astrology/foundation/extraPoints'
@@ -484,12 +486,7 @@ function buildInstructions(
         : '- age: [Age today] is the current age; profection age is international age.'
     )
     if (sources.saju) {
-      lines.push(
-        `- ten gods: each (X/Y) after a pillar is its stem's/branch's ten god relative to the day master ${dayMasterName ?? '?'}: what the period is about.`,
-        `- elements: "Metal balancing/Water rival" = the element of the stem, then of the branch ("x2" = both), with its role in this chart: balancing = the yongsin, the one element it needs most; helper = the second one that does it good; burdening = weighs on it; rival = adds to that weight; neither = no role.`,
-        `- relations: "未丑 clash day" = its character, the natal one it meets, the relation, the natal pillar touched (year = home and family, month = work, day = love and closest ties, or their own pace for the day stem${includeHour ? ', hour = plans and creative work' : ''}). combine, union, trine, half-trine (two of a trine's three: lightly) = drawn together; clash = pulled apart; break, punishment, harm, resentment = rubbing, less than a clash; void = its branch is in the day pillar's void pair.`,
-        `- love signs: partner star = a ten god that stands for a partner; seat union/seat clash = the branch joins/clashes with the day branch, the partner's seat; peach blossom = attraction.`
-      )
+      lines.push(...periodLegendLines('en', { dayMaster: dayMasterName ?? '?', includeHour }))
     }
     return lines.join('\n')
   }
@@ -509,12 +506,7 @@ function buildInstructions(
       : '- 나이: [오늘 기준 만나이]가 현재 나이. 프로펙션 나이도 만 나이.'
   )
   if (sources.saju) {
-    lines.push(
-      `- 십성: 간지 뒤 (X/Y)는 일간 ${dayMasterName ?? '?'} 기준 천간/지지 십성. 그 시기가 무엇에 관한지다.`,
-      `- 오는 기운: '금(용신)/수(구신)' = 그 시기 천간, 지지의 오행('x2' = 둘이 같음)과 이 차트에서의 역할: 용신 = 이 차트에 가장 필요한 균형 기운 하나, 희신 = 그다음으로 이 차트를 돕는 기운, 기신 = 짐이 되는 기운, 구신 = 그 짐을 보태는 기운, 한신 = 어느 쪽도 아님.`,
-      `- 원국 관계: '未丑 충 일' = 그 시기의 글자, 만나는 원국 글자, 관계, 닿는 기둥(년 = 집과 가족, 월 = 일, 일 = 연애와 가까운 사이, 일간이면 나 자신${includeHour ? ', 시 = 계획과 창작' : ''}). 합·육합·삼합·반합(삼합 셋 중 둘: 가볍게) = 서로 끌림, 충 = 서로 밀어냄, 파·형·해·원진 = 충보다 약한 부딪힘, 공망 = 지지가 일주 공망에 듦.`,
-      `- 연애 신호: 배우자 별 = 짝을 뜻하는 십성, 일지 합/일지 충 = 지지가 배우자 자리인 일지와 합/충, 도화 = 끌림.`
-    )
+    lines.push(...periodLegendLines('ko', { dayMaster: dayMasterName ?? '?', includeHour }))
   }
   return lines.join('\n')
 }
@@ -928,7 +920,7 @@ export async function buildDestinyContext(
         chart: natalChart,
       }
     )
-    lifeMap = formatLifeMap(map, locale, { facts: true })
+    lifeMap = formatLifeMap(map, locale)
     loveYears = formatLoveYears(map, today, locale)
   } catch (err) {
     logger.warn('[buildDestinyContext] life map build failed', {
@@ -1486,23 +1478,8 @@ function buildSajuSection(
       daeun: dlist.map((d) => ({ startAge: d.age, stem: d.heavenlyStem, branch: d.earthlyBranch })),
     },
   }
-  // 대운 정밀 전환 날짜(표시 전용, F4) — 엔진의 첫 대운 정밀 순간(startAtMs) + 10년 × k 를 출생
-  // tz 민용 날짜로. 정밀 순간이 없는 결과(예전 캐시)면 null → 정수 나이 날짜를 그대로 쓴다.
-  const rawDw = facts._raw?.daeWoon
-  const startAtMs =
-    typeof rawDw?.startAtMs === 'number' && Number.isFinite(rawDw.startAtMs)
-      ? rawDw.startAtMs
-      : null
-  const preciseDaeunDate = (age: number | undefined | null): string | null => {
-    if (startAtMs === null || typeof age !== 'number' || typeof rawDw?.startAge !== 'number')
-      return null
-    const k = (age - rawDw.startAge) / DAEUN_SPAN_YEARS
-    if (!Number.isInteger(k) || k < 0) return null
-    return ymdInTz(
-      new Date(startAtMs + k * DAEUN_SPAN_YEARS * DAEUN_TROPICAL_YEAR_DAYS * 86_400_000),
-      tz
-    )
-  }
+  // 대운 정밀 전환 날짜(표시 전용, F4) — 없으면(예전 캐시) 정수 나이 날짜를 그대로 쓴다(daeunDates).
+  const exactDaeunDate = (age: number | undefined | null) => preciseDaeunDate(facts, age, tz)
   // 대운 흐름 (full timeline, current marked with its 십성) — prevents the LLM
   // from inventing past/future 대운 ages it can't see.
   // 나이 표기는 시작~끝 범위로. 단순 `32甲戌` 이면 LLM 이 "현재 32세 갑술
@@ -1537,17 +1514,8 @@ function buildSajuSection(
         // F4 — 바뀌는 날은 정밀 순간(3일 = 1년, 내림 없음)의 날짜로. 현재 대운 판정은 엔진(정수
         // 나이) 그대로라, 정밀 날짜가 그 판정과 어긋나는 틈(정수 나이로는 이미 바뀌었는데 정밀
         // 순간은 아직)에는 엔진 날짜를 두고 정밀 날짜를 덧붙인다.
-        const curExact = preciseDaeunDate(cur.age)
-        const nextExact = next ? preciseDaeunDate(cur.age + DAEUN_SPAN_YEARS) : null
-        const curFrom =
-          curExact && curExact <= todayIso
-            ? L(` ${curExact}쯤부터`, ` from around ${curExact}`)
-            : curExact
-              ? `${fromDate(w.startDate)}${L(
-                  ` (정밀 전환은 ${curExact}쯤 — 그때까지 앞 대운 기운이 남음)`,
-                  ` (exact turn around ${curExact}; the previous cycle lingers until then)`
-                )}`
-              : fromDate(w.startDate)
+        const curFrom = currentDaeunFrom(w.startDate, exactDaeunDate(cur.age), todayIso, locale)
+        const nextExact = next ? exactDaeunDate(cur.age + DAEUN_SPAN_YEARS) : null
         const nextPart =
           next && nextExact && nextExact > todayIso
             ? L(
@@ -1576,7 +1544,7 @@ function buildSajuSection(
         end: addDateDays(todayIso, (pre.startsAtAge + 1) * 366),
       }).find((x) => x.startDate > todayIso)
       if (first) {
-        const firstExact = preciseDaeunDate(pre.startsAtAge)
+        const firstExact = exactDaeunDate(pre.startsAtAge)
         const d = firstExact && firstExact > todayIso ? firstExact : first.startDate
         timing.push(L(`대운 시작 ${d}쯤`, `daeun starts around ${d}`))
       }

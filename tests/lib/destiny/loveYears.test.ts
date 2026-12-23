@@ -33,7 +33,7 @@ function year(
     through: `${y + 1}-02-03`,
     stem: '甲',
     branch: '子',
-    verdict: { tone: 'mixed', voidHit: false, areas: {}, love: over.love ?? [] },
+    love: over.love ?? [],
     jupiter: over.jupiter,
     saturn: over.saturn,
   }
@@ -196,7 +196,7 @@ describe('formatLoveYears — facts, not scores', () => {
 
   it('astrology only without houses: nothing to rank, with the reason', () => {
     const astro = { saju: false, astro: true }
-    const bare = span(2027, 2038).map(({ verdict: _v, stem: _s, branch: _b, ...y }) => y)
+    const bare = span(2027, 2038).map(({ love: _l, stem: _s, branch: _b, ...y }) => y)
     expect(text(bare, 'en', astro, 'time-unknown')).toBe(
       '## LOVE YEARS\nno year can be ranked: the birth time is unknown, so there are no houses'
     )

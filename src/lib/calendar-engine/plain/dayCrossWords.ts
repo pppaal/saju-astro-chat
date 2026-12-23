@@ -59,7 +59,7 @@ export interface RenderContext {
 // ── 영역 말 ─────────────────────────────────────────────────────────
 /**
  * 영역의 이름 — 그날 문장('brings up …')의 목적어, 근거 카드 괄호 라벨('birth-hour Dragon (…)'),
- * 'Your chart in plain words', 상담 데이터(monthJudgment)가 모두 이 말을 쓴다.
+ * 'Your chart in plain words' 가 모두 이 말을 쓴다.
  *
  * making 의 EN 은 'ideas and creative work' 하나. 예전 'ideas and making' 은 동사 뒤에서 'making' 이
  * 동사로 읽혀('Your saju brings up ideas and making that day'), 그날 문장만 'ideas and creative work' 로

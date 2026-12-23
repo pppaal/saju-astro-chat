@@ -28,8 +28,11 @@ import { createCache } from '@/lib/calendar-engine/cache'
 import { getCachedTransitChart } from '@/lib/calendar-engine/ephe-cache'
 import astroZRExtractor from '@/lib/calendar-engine/extractors/astro-zr'
 import { maxDailyAccel, maxDailyMotion } from '@/lib/calendar-engine/extractors/shared/noonRuns'
-import { calculateOuterPlanetMilestones } from '@/lib/calendar-engine/lifecycle/outerMilestones'
-import type { AstroLifecycleEventKind } from '@/lib/calendar-engine/lifecycle/astroLifecycle'
+import {
+  calculateFourthJupiterReturn,
+  calculateOuterPlanetMilestones,
+  type LifeMilestoneKind,
+} from '@/lib/calendar-engine/lifecycle/outerMilestones'
 import { addDays } from '@/lib/calendar-engine/periodPillars'
 import type { CalendarRange } from '@/lib/calendar-engine/types'
 import type { NatalContext } from '@/lib/calendar-engine/context/types'
@@ -195,12 +198,17 @@ export function oppositeAngleGloss(target: string, aspect: string, locale: Local
 }
 
 /**
- * 느린 구간·하늘 줄의 대상 이름 — 관계어를 붙인 점('[긴장] 금성' / '[square] Venus', 시간 미상 변동
+ * 느린 구간·하늘 줄(궁합 커플 달 줄 포함)의 대상 이름 — 관계어를 붙인 점('[긴장] 금성' / '[square] Venus', 시간 미상 변동
  * 점은 '~'), 맞은편 앵글은 그 자리 위('짝의 자리 위' / 'on the partnership point'). 스타일 C 사실
  * 점검(KO): 관계어 없이 '토성 … (금성)'만 적으니 사각을 '토성이 금성 위에'로, '(짝의 자리)'를 '짝의
  * 자리 맞은편'으로 읽었다 — 관계를 줄에 적어 모델이 옮기게 한다.
  */
-function hardTargetLabel(target: string, varies: boolean, aspect: string, locale: Locale): string {
+export function skyTargetLabel(
+  target: string,
+  varies: boolean,
+  aspect: string,
+  locale: Locale
+): string {
   const g = oppositeAngleGloss(target, aspect, locale)
   if (g) return locale === 'ko' ? `${g} 위` : `on the ${g}`
   return `${timingLabels.aspect(aspect, locale)} ${varies ? '~' : ''}${point(target, locale)}`
@@ -614,7 +622,7 @@ export function heavyRunsOf(windows: readonly HardWindow[], locale: Locale): Hea
     const ws = windows.filter((w) => w.body === body).sort((a, b) => a.enterMs - b.enterMs)
     let cur: HeavyRun | null = null
     for (const w of ws) {
-      const label = hardTargetLabel(w.target, w.varies, w.aspect, locale)
+      const label = skyTargetLabel(w.target, w.varies, w.aspect, locale)
       if (cur && w.enterMs <= cur.endMs + HEAVY_GAP_DAYS * DAY_MS) {
         if (w.leaveMs >= cur.endMs) {
           cur.endMs = w.leaveMs
@@ -651,7 +659,7 @@ function firstPeakIn(
   for (const h of peaks) {
     if (h.body !== run.body || !HARD_ASPECT_SET.has(String(h.aspect).toLowerCase())) continue
     if (h.instantMs < run.startMs || h.instantMs > run.endMs) continue
-    if (hardTargetLabel(h.target, h.varies, h.aspect, locale) !== label) continue
+    if (skyTargetLabel(h.target, h.varies, h.aspect, locale) !== label) continue
     if (!best || h.instantMs < best.instantMs) best = h
   }
   return best ? ` ${best.ymd}` : ''
@@ -756,7 +764,7 @@ export function skyByArea(
       if (w.body !== body) continue
       const area = skyAreaOf(w.target, w.aspect)
       if (!area) continue
-      const label = hardTargetLabel(w.target, w.varies, w.aspect, locale)
+      const label = skyTargetLabel(w.target, w.varies, w.aspect, locale)
       const runs = byArea.get(area) ?? []
       const cur = [...runs].reverse().find((r) => r.body === body)
       if (cur && w.enterMs <= cur.endMs + HEAVY_GAP_DAYS * DAY_MS) {
@@ -1043,10 +1051,11 @@ async function zrPeriods(
   return out
 }
 
-const LIFECYCLE_LABEL: Record<AstroLifecycleEventKind, [string, string]> = {
+const LIFECYCLE_LABEL: Record<LifeMilestoneKind, [string, string]> = {
   jupiter_return_1: ['첫 목성 회귀', '1st Jupiter return'],
   jupiter_return_2: ['두 번째 목성 회귀', '2nd Jupiter return'],
   jupiter_return_3: ['세 번째 목성 회귀', '3rd Jupiter return'],
+  jupiter_return_4: ['네 번째 목성 회귀', '4th Jupiter return'],
   jupiter_return_5: ['다섯 번째 목성 회귀', '5th Jupiter return'],
   saturn_return_1: ['첫 토성 회귀', '1st Saturn return'],
   saturn_return_2: ['두 번째 토성 회귀', '2nd Saturn return'],
@@ -1059,7 +1068,7 @@ const LIFECYCLE_LABEL: Record<AstroLifecycleEventKind, [string, string]> = {
 }
 
 export interface LifecycleEntry {
-  kind: AstroLifecycleEventKind
+  kind: LifeMilestoneKind
   /** 첫 정확 통과의 출생 tz 날짜. */
   exact: string
   /** 같은 묶음의 마지막 정확 통과(한 번만 지나면 exact 와 같다). */
@@ -1095,7 +1104,8 @@ async function lifecycleEntries(
   input: CounselorAstroTimingInput,
   natal: NatalContext
 ): Promise<LifecycleEntry[]> {
-  const milestones = await calculateOuterPlanetMilestones(natal)
+  const fourth = await calculateFourthJupiterReturn(natal)
+  const milestones = [...(await calculateOuterPlanetMilestones(natal)), ...(fourth ? [fourth] : [])]
   const until = plusMonths(input.today, LIFECYCLE_MONTHS)
   const tz = input.timeZone
   return milestones

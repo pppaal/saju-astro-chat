@@ -18,6 +18,9 @@
  *      동점은 자르지 않는다.
  * 신호가 없는 소스는 저절로 빠진다: 사주만이면 하우스 신호가, 점성만이면 사주 신호가, 출생 시각 미상
  * 이면 하우스 신호가 없다(점성만 + 시각 미상이면 매길 해가 없다고 적는다).
+ *
+ * 후보 고르기·무게·순위 묶기(loveYearPool · LOVE_YEAR_WEIGHT · rankByScore)는 궁합의 커플 연애의 해
+ * (coupleTimeline)도 같은 것을 쓴다 — 같은 사람이 두 상담사에게 다른 잣대로 읽히지 않게.
  */
 import type { LifeMap, LifeYear } from '@/lib/destiny/lifeMap'
 import { LOVE_SIGN_FACT, type LoveSign } from '@/lib/destiny/periodFacts'
@@ -42,7 +45,8 @@ export const LOVE_YEAR_MIN_AGE = 18
 export const LOVE_YEAR_WINDOW = 12
 /** 이만큼도 안 남은 해는 다음 해부터 센다('한눈에'의 지난 해 규칙과 같다). */
 export const LOVE_YEAR_MIN_DAYS_LEFT = 90
-const MIN_SCORE = 2
+/** 이만큼은 있어야 순위에 넣는다 — 도화나 5하우스 하나로는 모자란다(규칙 3). */
+export const LOVE_YEAR_MIN_SCORE = 2
 const TOP_YEARS = 3
 
 export interface RankedLoveYear {
@@ -70,7 +74,7 @@ const SIGN_ORDER: readonly LoveYearSign[] = [
 
 /** 해 한 줄의 신호 — 표에 적힌 것 그대로. */
 export function loveYearSigns(y: LifeYear): LoveYearSign[] {
-  const has = new Set<LoveYearSign>(y.verdict?.love ?? [])
+  const has = new Set<LoveYearSign>(y.love ?? [])
   if (y.jupiter?.includes(7)) has.add('jupiter7')
   if (y.saturn?.includes(7)) has.add('saturn7')
   if (y.jupiter?.includes(5)) has.add('jupiter5')
@@ -80,24 +84,29 @@ export function loveYearSigns(y: LifeYear): LoveYearSign[] {
 const daysBetween = (from: string, to: string) =>
   (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000
 
-/** 해마다 표 → 순위(위 규칙). today 는 'YYYY-MM-DD'(출생 tz). */
-export function rankLoveYears(years: readonly LifeYear[], today: string): LoveYearRanking {
+/** 신호 무게의 합. */
+export const loveYearScore = (signs: readonly LoveYearSign[]): number =>
+  signs.reduce((sum, s) => sum + LOVE_YEAR_WEIGHT[s], 0)
+
+/** 후보 해(규칙 1) — 성인이 된 해, 오늘부터 90일 넘게 남은 해부터 span 년. 가까운 해부터. */
+export function loveYearPool<T extends { year: number; age: number; through: string }>(
+  years: readonly T[],
+  today: string,
+  span: number = LOVE_YEAR_WINDOW
+): T[] {
   const eligible = years
     .filter(
       (y) => y.age >= LOVE_YEAR_MIN_AGE && daysBetween(today, y.through) > LOVE_YEAR_MIN_DAYS_LEFT
     )
     .sort((a, b) => a.year - b.year)
-  if (!eligible.length) return { window: null, ranks: [] }
-  const first = eligible[0].year
-  const pool = eligible.filter((y) => y.year < first + LOVE_YEAR_WINDOW)
-  const byScore = new Map<number, RankedLoveYear[]>()
-  for (const year of pool) {
-    const signs = loveYearSigns(year)
-    const score = signs.reduce((sum, s) => sum + LOVE_YEAR_WEIGHT[s], 0)
-    if (score < MIN_SCORE) continue
-    byScore.set(score, [...(byScore.get(score) ?? []), { year, signs, score }])
-  }
-  const ranks: RankedLoveYear[][] = []
+  return eligible.filter((y) => y.year < eligible[0].year + span)
+}
+
+/** 점수 순 묶음(규칙 4) — 동점은 한 묶음(들어온 순서대로), 세 해가 찰 때까지. */
+export function rankByScore<T extends { score: number }>(scored: readonly T[]): T[][] {
+  const byScore = new Map<number, T[]>()
+  for (const it of scored) byScore.set(it.score, [...(byScore.get(it.score) ?? []), it])
+  const ranks: T[][] = []
   let listed = 0
   for (const score of [...byScore.keys()].sort((a, b) => b - a)) {
     if (listed >= TOP_YEARS) break
@@ -105,10 +114,26 @@ export function rankLoveYears(years: readonly LifeYear[], today: string): LoveYe
     ranks.push(group)
     listed += group.length
   }
-  return { window: { from: first, to: pool[pool.length - 1].year }, ranks }
+  return ranks
 }
 
-const SIGN_WORD: Readonly<Record<LoveYearSign, { en: string; ko: string }>> = {
+/** 해마다 표 → 순위(위 규칙). today 는 'YYYY-MM-DD'(출생 tz). */
+export function rankLoveYears(years: readonly LifeYear[], today: string): LoveYearRanking {
+  const pool = loveYearPool(years, today)
+  if (!pool.length) return { window: null, ranks: [] }
+  const scored = pool
+    .map((year): RankedLoveYear => {
+      const signs = loveYearSigns(year)
+      return { year, signs, score: loveYearScore(signs) }
+    })
+    .filter((r) => r.score >= LOVE_YEAR_MIN_SCORE)
+  return {
+    window: { from: pool[0].year, to: pool[pool.length - 1].year },
+    ranks: rankByScore(scored),
+  }
+}
+
+export const LOVE_YEAR_SIGN_WORD: Readonly<Record<LoveYearSign, { en: string; ko: string }>> = {
   ...LOVE_SIGN_FACT,
   jupiter7: { en: 'Jupiter in the 7th house', ko: '목성 7하우스' },
   saturn7: { en: 'Saturn in the 7th house', ko: '토성 7하우스' },
@@ -164,7 +189,7 @@ export function formatLoveYears(
     const items = group.map(({ year: y, signs }) => {
       const gz = y.stem && y.branch ? ` ${y.stem}${y.branch}` : ''
       const age = ko ? `만 ${y.age}세` : `age ${y.age}`
-      return `${y.year}${gz} ${age}, ${signs.map((s) => SIGN_WORD[s][locale]).join(', ')}`
+      return `${y.year}${gz} ${age}, ${signs.map((s) => LOVE_YEAR_SIGN_WORD[s][locale]).join(', ')}`
     })
     const tie = group.length > 1
     return ko

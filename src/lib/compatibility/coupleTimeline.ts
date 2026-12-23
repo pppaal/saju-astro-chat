@@ -1,299 +1,321 @@
 /**
- * 커플 시기표 — 두 사람의 세운·월운 판정을 코드가 맞대어 '둘 다 좋음 / 한 사람 눌림 / 둘 다 눌림'을
- * 정한다. 상담 LLM 이 험한 달·해를 스스로 고르지 않게(데모 점검에서 가장 예민한 두 달을 놓쳤다).
+ * 커플 시기표 — 두 사람의 해·달마다 *계산된 사실*을 한 줄에 나란히 적는다(순수, 시계 없음 — now·today
+ * 주입).
  *
- *   - COUPLE YEARS(stable): 10년 전 ~ 30년 뒤, 해마다 각자 판정(평생 지도 buildLifeMap 그대로) +
- *     커플 태그 + 그해 지지가 각자 배우자 자리(일지)에 하는 일(합·충·형·해) + 두 일지 사이 관계에
- *     생기는 일(삼합 완성·묶인 두 자리가 흔들림) + 연애 신호가 맞물리는 해(함께 자리 잡기 좋은 해).
- *   - COUPLE MONTHS(timing): 지금 달 + 다음 12개월, 같은 칸·같은 태그(lifeVerdictJudge = 평생 지도의
- *     판정).
- *   - COUPLE YEAR DETAIL(턴마다): 질문이 짚은 해의 달 12줄, 같은 칸.
+ *   한 줄 = 간지 | A 의 칸 | B 의 칸 | (있을 때만) 두 일지에 함께 하는 일
+ *   '2027 丁未 | A 37 (Direct Officer/Direct Resource): Fire burdening/Earth rival · 未午 union year
+ *    · partner star · J12→1 S8 | B 39 (…): …'
  *
- * 요약 줄(가장 예민·둘 다 눌림·자리 흔들림·한 사람 눌림·아무도 안 눌림·자리 잡기 좋음)도 코드가 낸다.
+ * 한 사람의 칸은 운명 상담 데이터와 같은 모양이다(periodFacts): 십성 · 오는 기운과 그 사람 차트에서의
+ * 역할 · 그 사람 원국 관계 · 연애 신호 · 그 사람 차트의 느린 행성(해: 목성·토성이 지나는 하우스와 생애
+ * 마디, 달: 그달에 정확해지는 목성~명왕성의 각). 해와 달은 두 사람에게 같은 간지라, 그 시기가 상대의
+ * 일주에 하는 일은 상대 칸의 '일' 관계다. 대운은 저마다 달라서 상대 일주와의 관계를 따로 적는다.
  *
- * 새 판정 규칙은 없다 — 사람별 판정은 monthJudgment(대운·세운·월운 줄과 같은 무게), 커플 태그는 그
- * 두 판정의 조합, 배우자 자리 관계는 정본 지지 표(육합·충·형·해). 순수(시계 없음 — now 주입).
+ *   - COUPLE YEARS(stable): 표에 걸친 두 사람의 대운 + 10년 전 ~ 30년 뒤 해마다 + 찾아보기 줄.
+ *   - COUPLE LOVE YEARS(stable, 연인 사이만): 앞으로 6년을 두 사람의 연애 신호를 더해 코드가 매긴 해
+ *     (loveYears 와 같은 무게) — '언제 결혼할까'에 물을 때마다 다른 해를 대지 않게.
+ *   - COUPLE MONTHS(timing): 지금 달 + 다음 12개월.
+ *   - COUPLE YEAR DETAIL(턴마다): 질문이 짚은 해의 달.
+ *
+ * 좋다·나쁘다는 판정은 싣지 않는다. 예전의 태그(둘다-·무난 …)와 '가장 예민한 때' 요약은 합과 충을 더하고
+ * 뺀 값이라 그 시기가 두 사람에게 필요한 기운을 가져오는지를 보지 않았다 — 저울질은 상담 모델이 프롬프트의
+ * 순서대로 한다. 찾아보기 줄은 사실만 다시 묶는다(용신·기신의 기운이 오는 때, 일지가 충·합하는 때, 두
+ * 사람이 겹치는 때) — 긴 표에서 두 달을 놓친 적이 있어서다.
  */
 import type { SajuFacts } from '@/lib/destiny/sajuFacts'
 import {
-  AREA_SHORT,
-  LOVE_WORD,
-  MARK_SIGN,
   buildLifeMap,
-  lifeVerdictJudge,
+  houseNote,
+  housesText,
+  milestoneName,
+  type LifeMap,
   type LifeMapPerson,
-  type LifeVerdict,
+  type LifeYear,
 } from '@/lib/destiny/lifeMap'
-import { TONE_WORD } from '@/lib/destiny/monthJudgment'
+import {
+  briefRelations,
+  formatPeriodFacts,
+  loveSignsOf,
+  periodLegendLines,
+  periodNatalOf,
+  periodRelations,
+  type ElementRole,
+  type PeriodNatal,
+} from '@/lib/destiny/periodFacts'
+import {
+  LOVE_YEAR_MIN_SCORE,
+  LOVE_YEAR_SIGN_WORD,
+  LOVE_YEAR_WEIGHT,
+  loveYearPool,
+  loveYearScore,
+  loveYearSigns,
+  rankByScore,
+  type LoveYearSign,
+} from '@/lib/destiny/loveYears'
+import { formatRelationTokens, tenGodsPair } from '@/lib/destiny/relationTokens'
 import { monthTimelineWindows } from '@/lib/destiny/monthTimeline'
-import { monthWindows } from '@/lib/calendar-engine/periodPillars'
-import { BRANCH_CHUNG, BRANCH_HAE, BRANCH_HAP, TRI_HAP } from './sajuSynastryData'
-import { isHyeong } from '@/lib/saju/hyeong'
+import { skyTargetLabel } from '@/lib/destiny/counselorTiming'
+import { timingLabels } from '@/lib/destiny/astroSlim'
+import { addDaysYmd, dayStartUtcMs } from '@/lib/destiny/fullDate'
+import { findExacts, natalTargets, type ExactHit } from '@/lib/destiny/skyScan'
+import type { Chart } from '@/lib/astrology/foundation/types'
+import { monthWindows, yearWindows } from '@/lib/calendar-engine/periodPillars'
+import { BRANCH_ELEMENT_KO, ELEMENT_KO_TO_EN, STEM_ELEMENT_KO } from '@/lib/saju/constants'
+import { BRANCH_CHUNG, BRANCH_HAP, TRI_HAP } from './sajuSynastryData'
 
 type Lang = 'ko' | 'en'
+type Who = 'A' | 'B'
 
-/**
- * 커플 태그 — good 둘 다 좋음(누구도 눌리지 않고 한쪽 이상 순함, 다른 쪽도 순함·잔잔함) · clear 아무도
- * 눌리지 않음 · pressedA/pressedB 그 사람만 눌림 · pressedBoth 둘 다 눌림. '눌림' = 그 사람의 판정이
- * 버거움(pressing).
- */
-export type CoupleTag = 'good' | 'clear' | 'pressedA' | 'pressedB' | 'pressedBoth'
-export type SeatKind = 'union' | 'clash' | 'punishment' | 'harm'
-export interface SeatHit {
-  who: 'A' | 'B'
-  kind: SeatKind
-}
-/** trine = 그 지지가 두 일지와 삼합을 완성 · tieShaken = 육합으로 묶인 두 일지 중 하나를 충. */
-export type PairHit = 'trine' | 'tieShaken'
+// ─── 재료 ──────────────────────────────────────────────────────────────────────────────
 
-export interface CoupleCell {
-  stem: string
-  branch: string
-  a: LifeVerdict
-  b: LifeVerdict
-  tag: CoupleTag
-  seats: SeatHit[]
-  pair: PairHit[]
-  /**
-   * 함께 자리 잡기 좋은 표시 — 두 사람 다 배우자 별·일지 합(또는 두 일지와 삼합 완성)이 들고, 배우자
-   * 자리를 흔드는 것(일지 충·형, 묶인 두 자리 흔들림)이 없고, 둘 다 눌린 칸이 아니다.
-   */
-  commit: boolean
-}
-
-export interface CoupleYear extends CoupleCell {
-  year: number
-  ageA: number
-  ageB: number
-}
-
-export interface CoupleMonth extends CoupleCell {
-  /** 절입 시작일(보는 사람 tz 민용 날짜). */
-  from: string
-  through: string
-}
-
-/** 두 사람 일지 — 배우자 자리. */
-export interface CoupleSeats {
-  dayA: string
-  dayB: string
-}
-
-export function coupleTag(a: LifeVerdict, b: LifeVerdict): CoupleTag {
-  const pa = a.tone === 'pressing'
-  const pb = b.tone === 'pressing'
-  if (pa && pb) return 'pressedBoth'
-  if (pa) return 'pressedA'
-  if (pb) return 'pressedB'
-  const ok = (t: LifeVerdict['tone']) => t === 'supportive' || t === 'steady'
-  if ((a.tone === 'supportive' && ok(b.tone)) || (b.tone === 'supportive' && ok(a.tone)))
-    return 'good'
-  return 'clear'
-}
-
-function seatKinds(luck: string, seat: string): SeatKind[] {
-  const out: SeatKind[] = []
-  if (BRANCH_HAP[luck]?.other === seat) out.push('union')
-  if (BRANCH_CHUNG[luck] === seat) out.push('clash')
-  if (isHyeong(luck, seat)) out.push('punishment')
-  if (BRANCH_HAE[luck] === seat) out.push('harm')
-  return out
-}
-
-export function coupleCell(
-  stem: string,
-  branch: string,
-  a: LifeVerdict,
-  b: LifeVerdict,
-  seats: CoupleSeats
-): CoupleCell {
-  const hits: SeatHit[] = [
-    ...seatKinds(branch, seats.dayA).map((kind) => ({ who: 'A' as const, kind })),
-    ...seatKinds(branch, seats.dayB).map((kind) => ({ who: 'B' as const, kind })),
-  ]
-  const pair: PairHit[] = []
-  const trio = new Set([branch, seats.dayA, seats.dayB])
-  if (trio.size === 3 && TRI_HAP.some((t) => t.branches.every((x) => trio.has(x))))
-    pair.push('trine')
-  const pairTied = BRANCH_HAP[seats.dayA]?.other === seats.dayB
-  if (pairTied && (BRANCH_CHUNG[branch] === seats.dayA || BRANCH_CHUNG[branch] === seats.dayB))
-    pair.push('tieShaken')
-  const bound = (v: LifeVerdict) =>
-    v.love.includes('partner') || v.love.includes('tie') || pair.includes('trine')
-  const tag = coupleTag(a, b)
-  const shaken =
-    hits.some((h) => h.kind === 'clash' || h.kind === 'punishment') || pair.includes('tieShaken')
-  const commit =
-    tag !== 'pressedBoth' &&
-    bound(a) &&
-    bound(b) &&
-    !a.love.includes('shake') &&
-    !b.love.includes('shake') &&
-    !shaken
-  return { stem, branch, a, b, tag, seats: hits, pair, commit }
-}
-
-// ─── 만들기 ────────────────────────────────────────────────────────────────────────────
-
-export interface CoupleYearsInput {
-  a: LifeMapPerson
-  b: LifeMapPerson
-  /** 두 사람 일지(배우자 자리) — 호출자가 이미 모은 사주 facts 의 일지. */
-  seats: CoupleSeats
-  now: Date
-  yearsBack?: number
-  yearsAhead?: number
-}
-
-/** 해마다 — 평생 지도(사주만)를 사람마다 만들어 같은 사주 해끼리 맞댄다. */
-export async function buildCoupleYears(input: CoupleYearsInput): Promise<CoupleYear[]> {
-  const opts = {
-    now: input.now,
-    sources: { saju: true, astro: false },
-    yearsBack: input.yearsBack ?? 10,
-    yearsAhead: input.yearsAhead ?? 30,
-  }
-  const [ma, mb] = await Promise.all([buildLifeMap(input.a, opts), buildLifeMap(input.b, opts)])
-  if (!input.seats.dayA || !input.seats.dayB) return []
-  const byYear = new Map(mb.years.map((y) => [y.year, y]))
-  const out: CoupleYear[] = []
-  for (const ya of ma.years) {
-    const yb = byYear.get(ya.year)
-    if (!yb || !ya.verdict || !yb.verdict || !ya.stem || !ya.branch) continue
-    out.push({
-      year: ya.year,
-      ageA: ya.age,
-      ageB: yb.age,
-      ...coupleCell(ya.stem, ya.branch, ya.verdict, yb.verdict, input.seats),
-    })
-  }
-  return out
-}
-
+/** 한 사람 쪽 사주 재료 — 호출자가 이미 모은 facts. */
 export interface CoupleSajuSide {
   facts: SajuFacts
   gender: 'male' | 'female'
 }
 
-type Window = { startDate: string; endDate: string; stem: string; branch: string }
+export const coupleNatalOf = (s: CoupleSajuSide): PeriodNatal => periodNatalOf(s.facts, s.gender)
 
-function monthsOf(windows: readonly Window[], a: CoupleSajuSide, b: CoupleSajuSide): CoupleMonth[] {
-  const ja = lifeVerdictJudge(a.facts, a.gender)
-  const jb = lifeVerdictJudge(b.facts, b.gender)
-  const seats = { dayA: ja.dayBranch, dayB: jb.dayBranch }
-  return windows.map((w) => ({
-    from: w.startDate,
-    through: w.endDate,
-    ...coupleCell(w.stem, w.branch, ja.judge(w.stem, w.branch), jb.judge(w.stem, w.branch), seats),
-  }))
+/** 한 시기의 간지 — 점성만이면 달력 해·달이라 간지가 없다. */
+export interface CouplePillar {
+  stem?: string
+  branch?: string
 }
+
+export interface CoupleYear extends CouplePillar {
+  /** 사주 해(입춘~), 점성만이면 달력 해. */
+  year: number
+  a: LifeYear
+  b: LifeYear
+}
+
+export interface CoupleYears {
+  a: LifeMap
+  b: LifeMap
+  rows: CoupleYear[]
+}
+
+export interface CoupleMonth extends CouplePillar {
+  /** 절입 시작일(보는 사람 tz 민용 날짜), 점성만이면 그달 1일. */
+  from: string
+  /** 마지막 날(포함). */
+  through: string
+}
+
+export interface CoupleYearsInput {
+  /** chart = 이미 계산한 본명 차트(있으면 다시 계산하지 않는다). */
+  a: LifeMapPerson & { chart?: Chart }
+  b: LifeMapPerson & { chart?: Chart }
+  now: Date
+  sources: { saju: boolean; astro: boolean }
+  yearsBack?: number
+  yearsAhead?: number
+}
+
+const sidesOf = (t: CoupleYears): ReadonlyArray<readonly [Who, LifeMap]> => [
+  ['A', t.a],
+  ['B', t.b],
+]
+
+/**
+ * 해마다 — 두 사람의 평생 지도(buildLifeMap 그대로)를 같은 해끼리 맞댄다. 점성만이고 한쪽의 하우스를 못
+ * 실으면(출생 시각·장소 미상) 그쪽 칸은 나이와 생애 마디만 남는다.
+ */
+export async function buildCoupleYears(input: CoupleYearsInput): Promise<CoupleYears> {
+  const mapOf = ({ chart, ...person }: CoupleYearsInput['a']) =>
+    buildLifeMap(person, {
+      now: input.now,
+      sources: input.sources,
+      yearsBack: input.yearsBack ?? 10,
+      yearsAhead: input.yearsAhead ?? 30,
+      chart,
+    })
+  const [a, b] = await Promise.all([mapOf(input.a), mapOf(input.b)])
+  const byA = new Map(a.years.map((y) => [y.year, y]))
+  const byB = new Map(b.years.map((y) => [y.year, y]))
+  const blank = (person: LifeMapPerson, year: number): LifeYear => ({
+    year,
+    age: year - Number(person.birthDate.slice(0, 4)),
+    from: `${year}-01-01`,
+    through: `${year}-12-31`,
+  })
+  const saju = !!a.period && !!b.period
+  const years = saju
+    ? [...byA.keys()].filter((y) => byB.has(y))
+    : [...new Set([...byA.keys(), ...byB.keys()])]
+  const rows = years
+    .sort((x, y) => x - y)
+    .map((year): CoupleYear => {
+      const ya = byA.get(year) ?? blank(input.a, year)
+      const yb = byB.get(year) ?? blank(input.b, year)
+      return { year, stem: ya.stem, branch: ya.branch, a: ya, b: yb }
+    })
+    // 두 사람이 다 태어난 해부터.
+    .filter((r) => r.a.age >= 0 && r.b.age >= 0)
+  return { a, b, rows }
+}
+
+/** 점성 재료가 일부 빠진 채 만들어졌나(천체력 오류) — 캐시를 짧게 둘지 정한다. */
+export const coupleYearsDegraded = (t: CoupleYears): boolean =>
+  sidesOf(t).some(
+    ([, m]) => m.sources.astro && (m.houses === 'unavailable' || !m.milestones.length)
+  )
+
+type Window = { startDate: string; endDate: string; stem: string; branch: string }
+const toMonth = (w: Window): CoupleMonth => ({
+  from: w.startDate,
+  through: w.endDate,
+  stem: w.stem,
+  branch: w.branch,
+})
 
 /**
  * 지금 달 + 다음 12개월 — 늘 13줄(오늘이 절입 날이어도 12번째 다음 달까지 싣는다; 그래서 창을
  * 넉넉히 400일로 잡고 앞 13개만).
  */
-const coupleMonthWindows = (today: string, timeZone: string) =>
-  monthTimelineWindows(today, timeZone, 400).slice(0, 13)
+export const buildCoupleMonths = (today: string, timeZone: string): CoupleMonth[] =>
+  monthTimelineWindows(today, timeZone, 400).slice(0, 13).map(toMonth)
 
-export function buildCoupleMonths(
-  a: CoupleSajuSide,
-  b: CoupleSajuSide,
-  today: string,
-  timeZone: string
-): CoupleMonth[] {
-  return monthsOf(coupleMonthWindows(today, timeZone), a, b)
-}
-
-/** 그해에 시작하는 달이 모두 커플 달마다(지금 달 + 12개월)에 이미 있나 — 있으면 그해 달마다를 또 싣지 않는다. */
-export function coupleMonthsCover(year: number, today: string, timeZone: string): boolean {
-  const shown = new Set(coupleMonthWindows(today, timeZone).map((w) => w.startDate))
-  const months = yearMonthWindows(year, timeZone)
-  return months.length > 0 && months.every((w) => shown.has(w.startDate))
-}
-
-const yearMonthWindows = (year: number, timeZone: string) =>
+/** 그해(달력 해)에 시작하는 월주 12줄 — 질문이 짚은 해. */
+export const buildCoupleYearMonths = (year: number, timeZone: string): CoupleMonth[] =>
   monthWindows({ start: `${year}-01-01`, end: `${year}-12-31` }, timeZone)
     .filter((w) => w.startDate.slice(0, 4) === String(year))
     .sort((x, y) => x.startDate.localeCompare(y.startDate))
+    .map(toMonth)
 
-/** 그해(달력 해)에 시작하는 달 12줄 — 질문이 짚은 해. */
-export function buildCoupleYearMonths(
-  a: CoupleSajuSide,
-  b: CoupleSajuSide,
-  year: number,
-  timeZone: string
-): CoupleMonth[] {
-  return monthsOf(yearMonthWindows(year, timeZone), a, b)
+/** 그해 달력 달 12줄 — 점성만일 때(월주가 없다). */
+export const calendarMonthsOf = (year: number): CoupleMonth[] =>
+  Array.from({ length: 12 }, (_, i) => {
+    const mm = String(i + 1).padStart(2, '0')
+    const last = new Date(Date.UTC(year, i + 1, 0)).getUTCDate()
+    return { from: `${year}-${mm}-01`, through: `${year}-${mm}-${last}` }
+  })
+
+/** 그해에 시작하는 달이 모두 커플 달마다(지금 달 + 12개월)에 이미 있나 — 있으면 그해 달마다를 또 싣지 않는다. */
+export function coupleMonthsCover(year: number, today: string, timeZone: string): boolean {
+  const shown = new Set(buildCoupleMonths(today, timeZone).map((m) => m.from))
+  const months = buildCoupleYearMonths(year, timeZone)
+  return months.length > 0 && months.every((m) => shown.has(m.from))
 }
 
-// ─── 포맷 ──────────────────────────────────────────────────────────────────────────────
+/** 달 줄에 적는 느린 행성 — 교점은 방향이라 뺀다(== 시기 ==의 천체별 목록에는 있다). */
+const SKY_BODIES = ['Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'] as const
+/** 달 줄에 적는 본명 점 — 두 사람 사이에서 바로 읽히는 점. */
+const SKY_POINTS = new Set(['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Ascendant', 'MC'])
 
-const TAG_WORD: Record<CoupleTag, { en: string; ko: string }> = {
-  good: { en: 'both+', ko: '둘다+' },
-  clear: { en: 'clear', ko: '무난' },
-  pressedA: { en: 'A-', ko: 'A-' },
-  pressedB: { en: 'B-', ko: 'B-' },
-  pressedBoth: { en: 'both-', ko: '둘다-' },
+/** 달 줄의 느린 행성 재료 — 한 사람의 본명 차트와 마스크(시각·도시 미상이면 ASC·MC, 시각 미상이면 달 없음). */
+export interface CoupleSkySide {
+  chart: Chart
+  placeUnreliable: boolean
+  timeUnknown: boolean
 }
-const SEAT_WORD: Record<SeatKind, { en: string; ko: string }> = {
-  union: { en: 'union', ko: '합' },
-  clash: { en: 'clash', ko: '충' },
-  punishment: { en: 'punishment', ko: '형' },
-  harm: { en: 'harm', ko: '해' },
-}
-const PAIR_WORD: Record<PairHit, { en: string; ko: string }> = {
-  trine: { en: 'pair trine', ko: '두 자리 삼합' },
-  tieShaken: { en: 'tie shaken', ko: '묶인 자리 흔들림' },
-}
-const COMMIT_WORD = { en: 'commit', ko: '자리 잡기 좋음' } as const
 
 /**
- * 사람 하나 — 'mixed love- home+ partner'. 커플 표라 연애·집 표시와 배우자 별·도화만 싣는다. 버거움은
- * 태그(A-/B-/둘다-)가 이미 말하므로 판정어를 다시 적지 않고, 남는 것이 없으면 그 사람 칸을 뺀다.
+ * 달 줄들이 덮는 구간에서 느린 행성이 그 사람의 본명 점과 정확한 각을 이루는 순간 — == 시기 ==의 느린
+ * 정확각과 같은 스캔(skyScan.findExacts), 날짜는 timeZone 의 민용 날짜. 한 번에 370일까지만 볼 수 있어
+ * 1년씩 끊어 잇는다.
  */
-function sideText(who: 'A' | 'B', v: LifeVerdict, lang: Lang): string {
-  const marks = (['people', 'home'] as const)
-    .filter((k) => v.areas[k])
-    .map((k) => `${AREA_SHORT[k][lang]}${MARK_SIGN[v.areas[k]!.mark]}`)
-  const love = v.love.filter((s) => s === 'partner' || s === 'charm').map((s) => LOVE_WORD[s][lang])
-  const tone = v.tone === 'pressing' ? [] : [TONE_WORD[v.tone][lang]]
-  const bits = [...tone, ...marks, ...love]
-  return bits.length ? `${who} ${bits.join(' ')}` : ''
-}
-
-/** 배우자 자리를 흔드는 것 — 일지 충·형, 묶인 두 자리 흔들림. */
-const isShaken = (c: CoupleCell) =>
-  c.seats.some((s) => s.kind === 'clash' || s.kind === 'punishment') || c.pair.includes('tieShaken')
-
-function shakeWhy(c: CoupleCell, lang: Lang): string[] {
-  const ko = lang === 'ko'
-  const out = c.seats
-    .filter((s) => s.kind === 'clash' || s.kind === 'punishment')
-    .map((s) => `${s.who} ${SEAT_WORD[s.kind][ko ? 'ko' : 'en']}`)
-  if (c.pair.includes('tieShaken')) out.push(PAIR_WORD.tieShaken[lang])
+export function slowExactsIn(
+  side: CoupleSkySide,
+  rows: readonly CoupleMonth[],
+  timeZone: string
+): ExactHit[] {
+  if (!rows.length) return []
+  const targets = natalTargets(side.chart, [], side).filter((t) => SKY_POINTS.has(t.name))
+  const end = addDaysYmd(rows[rows.length - 1].through, 1)
+  const out: ExactHit[] = []
+  for (let from = rows[0].from; from < end; from = addDaysYmd(from, 365)) {
+    const next = addDaysYmd(from, 365)
+    const [t0, t1] = [from, next < end ? next : end].map((d) => dayStartUtcMs(d, timeZone))
+    for (const body of SKY_BODIES) out.push(...findExacts(body, targets, t0, t1, timeZone))
+  }
   return out
 }
 
-function cellText(c: CoupleCell, lang: Lang): string {
-  const parts = [TAG_WORD[c.tag][lang], sideText('A', c.a, lang), sideText('B', c.b, lang)].filter(
-    Boolean
-  )
-  if (c.seats.length) {
-    const by = (w: 'A' | 'B') =>
-      c.seats
-        .filter((s) => s.who === w)
-        .map((s) => SEAT_WORD[s.kind][lang])
-        .join('+')
-    const seat = (['A', 'B'] as const)
-      .filter((w) => by(w))
-      .map((w) => `${w} ${by(w)}`)
-      .join(', ')
-    parts.push(`${lang === 'ko' ? '자리' : 'seat'} ${seat}`)
+// ─── 한 칸 ─────────────────────────────────────────────────────────────────────────────
+
+/** 두 일지에 그 시기의 지지가 함께 하는 일 — 한 사람의 칸만으로는 보이지 않는 사실 둘. */
+export type PairHit =
+  /** 두 일지와 삼합을 이룸. */
+  | { kind: 'trine'; branches: string; element: string }
+  /** 육합으로 묶인 두 일지(tie) 중 하나를 충(clash = 그 시기 지지 + 맞은 일지). */
+  | { kind: 'tieClash'; clash: string; tie: string }
+
+export function pairHits(branch: string, dayA: string, dayB: string): PairHit[] {
+  const out: PairHit[] = []
+  const trio = new Set([branch, dayA, dayB])
+  const full =
+    trio.size === 3 ? TRI_HAP.find((t) => t.branches.every((x) => trio.has(x))) : undefined
+  if (full) out.push({ kind: 'trine', branches: full.branches.join(''), element: full.element })
+  if (BRANCH_HAP[dayA]?.other === dayB) {
+    const seat = [dayA, dayB].find((d) => BRANCH_CHUNG[branch] === d)
+    if (seat) out.push({ kind: 'tieClash', clash: `${branch}${seat}`, tie: `${dayA}${dayB}` })
   }
-  for (const p of c.pair) parts.push(PAIR_WORD[p][lang])
-  if (c.commit) parts.push(COMMIT_WORD[lang])
-  return parts.join(' · ')
+  return out
 }
+
+function pairText(branch: string | undefined, a: PeriodNatal, b: PeriodNatal, lang: Lang): string {
+  if (!branch) return ''
+  const hits = pairHits(branch, a.dayBranch, b.dayBranch).map((h) => {
+    if (h.kind === 'trine')
+      return lang === 'ko'
+        ? `${h.branches} 삼합(${h.element})`
+        : `${h.branches} trine (${ELEMENT_KO_TO_EN[h.element] ?? h.element})`
+    return lang === 'ko'
+      ? `${h.tie} 육합에 ${h.clash} 충`
+      : `${h.clash} clash on the ${h.tie} union`
+  })
+  return hits.length ? `${lang === 'ko' ? '두 일지' : 'pair'}: ${hits.join(' · ')}` : ''
+}
+
+/** 한 사람의 대운이 상대의 일주와 맺는 관계 — 'to B 丑酉 half-trine day'. 없으면 ''. */
+function onPartnerDay(p: CouplePillar, who: Who, partner: PeriodNatal, lang: Lang): string {
+  if (!p.stem || !p.branch) return ''
+  const rels = periodRelations(partner, p.stem, p.branch).filter(
+    (r) => r.natalPillar === 'day' && r.kind !== '공망' && r.kind !== '지지삼합'
+  )
+  const toks = formatRelationTokens(briefRelations(rels), lang, partner.includeHour)
+  if (!toks.length) return ''
+  return `${lang === 'ko' ? `${who}에게` : `to ${who}`} ${toks.join(', ')}`
+}
+
+/** 한 사람의 칸 — 'A 37 (십성): 오는 기운 · 관계 · 연애 신호 · 느린 행성'. */
+function halfText(
+  who: Who,
+  n: PeriodNatal | null | undefined,
+  p: CouplePillar,
+  lang: Lang,
+  o: { age?: string; love: boolean; tail?: readonly string[] }
+): string {
+  const head = [who, o.age].filter(Boolean).join(' ')
+  const tail = (o.tail ?? []).filter(Boolean)
+  if (!n || !p.stem || !p.branch) return tail.length ? `${head}: ${tail.join(' · ')}` : head
+  const facts = formatPeriodFacts(n, p.stem, p.branch, lang, { brief: true, love: o.love })
+  const gods = tenGodsPair(n.dayStem, p.stem, p.branch, lang)
+  return `${head} (${gods}): ${[facts, ...tail].join(' · ')}`
+}
+
+const joinCells = (cells: readonly string[]) => cells.filter(Boolean).join(' | ')
+
+// ─── 느린 행성(달 줄) ──────────────────────────────────────────────────────────────────────
+
+/** 그달에 정확해지는 느린 행성의 각 — 'sky Saturn [square] Venus 2028-04-30 R'. */
+export function skyText(
+  hits: readonly ExactHit[] | undefined,
+  m: Pick<CoupleMonth, 'from' | 'through'>,
+  lang: Lang
+): string {
+  const items = (hits ?? [])
+    .filter((h) => m.from <= h.ymd && h.ymd <= m.through)
+    .sort((x, y) => x.instantMs - y.instantMs)
+    .map((h) => {
+      const what = skyTargetLabel(h.target, h.varies, h.aspect, lang)
+      return `${timingLabels.point(h.body, lang)} ${what} ${h.ymd}${h.retro ? ' R' : ''}`
+    })
+  return items.length ? `${lang === 'ko' ? '하늘' : 'sky'} ${items.join(', ')}` : ''
+}
+
+// ─── 찾아보기 줄 — 사실만 다시 묶는다 ───────────────────────────────────────────────────────
 
 /** 이어진 칸 묶기 — 조건이 이어지면 한 구간. */
 function runs<T>(rows: readonly T[], hit: (r: T) => boolean): T[][] {
@@ -310,163 +332,372 @@ function runs<T>(rows: readonly T[], hit: (r: T) => boolean): T[][] {
   return out
 }
 
+type Hit = (n: PeriodNatal, stem: string, branch: string) => boolean
+const brings =
+  (role: ElementRole): Hit =>
+  (n, stem, branch) =>
+    n.roles?.[STEM_ELEMENT_KO[stem]] === role || n.roles?.[BRANCH_ELEMENT_KO[branch]] === role
+const seat =
+  (sign: 'tie' | 'shake'): Hit =>
+  (n, stem, branch) =>
+    loveSignsOf(n, stem, branch, periodRelations(n, stem, branch)).includes(sign)
+
+const INDEX: ReadonlyArray<{ en: string; ko: string; hit: Hit }> = [
+  { en: 'the balancing element comes', ko: '용신의 기운이 옴', hit: brings('balancing') },
+  { en: 'the burdening element comes', ko: '기신의 기운이 옴', hit: brings('burdening') },
+  { en: 'day branch joined (union or trine)', ko: '일지가 합(육합·삼합)', hit: seat('tie') },
+  { en: 'day branch clashed', ko: '일지가 충', hit: seat('shake') },
+]
+
 /**
- * 요약 줄(코드) — LLM 이 험한·좋은 구간을 스스로 고르지 않게 한다.
- *   가장 예민 = 둘 다 눌림 + 배우자 자리 흔들림 · 둘 다 눌림 · 배우자 자리 흔들림(이유) ·
- *   한 사람만 눌림(A … · B …) · 아무도 안 눌림(둘다+ 는 +) · 자리 잡기 좋음(눌린 사람).
+ * 표 아래 찾아보기 — 사실마다 A 의 때 · B 의 때 · 둘이 겹치는 때. 아무에게도 없는 사실은 줄을 만들지
+ * 않고, 한 사람에게만 없으면 '없음'이라 적는다(지어내지 않게).
  */
-function summaryLines<T extends CoupleCell>(
+function indexLines<T extends CouplePillar>(
   rows: readonly T[],
   span: (g: readonly T[]) => string,
+  a: PeriodNatal,
+  b: PeriodNatal,
   lang: Lang
 ): string[] {
   const ko = lang === 'ko'
-  const none = ko ? '없음' : 'none'
-  const list = (gs: T[][], tail?: (g: T[]) => string) =>
-    gs.length
-      ? gs
-          .map((g) => {
-            const t = tail?.(g)
-            return t ? `${span(g)} (${t})` : span(g)
-          })
-          .join(', ')
-      : none
-  const head = ko ? '요약(코드)' : 'summary (code)'
-  const shakeTail = (g: T[]) => [...new Set(g.flatMap((c) => shakeWhy(c, lang)))].join(', ')
-  const pressedTail = (g: T[]) => {
-    const who = new Set(
-      g.flatMap((c) =>
-        c.tag === 'pressedBoth'
-          ? ['A', 'B']
-          : c.tag === 'pressedA'
-            ? ['A']
-            : c.tag === 'pressedB'
-              ? ['B']
-              : []
-      )
-    )
-    if (!who.size) return ''
-    const w = who.size === 2 ? (ko ? '둘 다' : 'both') : [...who][0]
-    return ko ? `${w} 눌림` : `${w} pressed`
-  }
-  const goodTail = (g: T[]) => (g.some((c) => c.tag === 'good') ? '+' : '')
-  const L = (en: string, k: string) => `${head} · ${ko ? k : en}`
-  return [
-    L(
-      `hardest (both pressed + spouse seat shaken): ${list(
-        runs(rows, (c) => c.tag === 'pressedBoth' && isShaken(c)),
-        shakeTail
-      )}`,
-      `가장 예민(둘 다 눌림 + 배우자 자리 흔들림): ${list(
-        runs(rows, (c) => c.tag === 'pressedBoth' && isShaken(c)),
-        shakeTail
-      )}`
-    ),
-    L(
-      `both pressed: ${list(runs(rows, (c) => c.tag === 'pressedBoth'))}`,
-      `둘 다 눌림: ${list(runs(rows, (c) => c.tag === 'pressedBoth'))}`
-    ),
-    L(
-      `spouse seat shaken: ${list(runs(rows, isShaken))}`,
-      `배우자 자리 흔들림: ${list(runs(rows, isShaken))}`
-    ),
-    L(
-      `one pressed: A ${list(runs(rows, (c) => c.tag === 'pressedA'))} · B ${list(runs(rows, (c) => c.tag === 'pressedB'))}`,
-      `한 사람만 눌림: A ${list(runs(rows, (c) => c.tag === 'pressedA'))} · B ${list(runs(rows, (c) => c.tag === 'pressedB'))}`
-    ),
-    L(
-      `no one pressed (+ = good for both inside): ${list(
-        runs(rows, (c) => c.tag === 'good' || c.tag === 'clear'),
-        goodTail
-      )}`,
-      `아무도 안 눌림(+ = 안에 둘다+): ${list(
-        runs(rows, (c) => c.tag === 'good' || c.tag === 'clear'),
-        goodTail
-      )}`
-    ),
-    L(
-      `commit: ${list(
-        runs(rows, (c) => c.commit),
-        pressedTail
-      )}`,
-      `자리 잡기 좋음: ${list(
-        runs(rows, (c) => c.commit),
-        pressedTail
-      )}`
-    ),
-  ]
+  return INDEX.flatMap(({ hit, ...name }) => {
+    const on = (n: PeriodNatal) => (r: T) => !!r.stem && !!r.branch && hit(n, r.stem, r.branch)
+    const list = (test: (r: T) => boolean) => runs(rows, test).map(span).join(', ')
+    const la = list(on(a))
+    const lb = list(on(b))
+    if (!la && !lb) return []
+    const none = ko ? '없음' : 'none'
+    const two = list((r) => on(a)(r) && on(b)(r))
+    const both = two ? ` · ${ko ? '둘 다' : 'both'} ${two}` : ''
+    return [
+      `${ko ? '한눈에' : 'at a glance'} · ${name[lang]}: A ${la || none} · B ${lb || none}${both}`,
+    ]
+  })
 }
 
-/** '== COUPLE YEARS (decided in code) ==' — 머리·범례·해마다 줄·요약 줄. */
-export function formatCoupleYears(rows: readonly CoupleYear[], lang: Lang): string {
-  if (!rows.length) return ''
+// ─── COUPLE YEARS ──────────────────────────────────────────────────────────────────────
+
+export interface CoupleFormatOptions {
+  /** 연애 신호를 싣나 — 연인·부부 같은 사이만(친구·가족·동료에겐 뜻이 없다). */
+  love: boolean
+}
+
+const yearSpan = (g: ReadonlyArray<{ year: number }>) =>
+  g.length === 1 ? `${g[0].year}` : `${g[0].year}~${g[g.length - 1].year}`
+
+/** 그해에 정확해지는 생애 마디 — 'first Saturn return 2022-01-21'. */
+const milestonesIn = (map: LifeMap, y: LifeYear, lang: Lang): string[] =>
+  map.milestones
+    .filter((m) => y.from <= m.exact && m.exact <= y.through)
+    .map((m) => `${milestoneName(m, lang)} ${m.exact}`)
+
+function yearRow(t: CoupleYears, r: CoupleYear, lang: Lang, o: CoupleFormatOptions): string {
+  const half = (who: Who, map: LifeMap, y: LifeYear) =>
+    halfText(who, map.period, r, lang, {
+      age: lang === 'ko' ? `${y.age}세` : `${y.age}`,
+      love: o.love,
+      tail: [housesText(y, lang), ...milestonesIn(map, y, lang)],
+    })
+  const pair = t.a.period && t.b.period ? pairText(r.branch, t.a.period, t.b.period, lang) : ''
+  const name = r.stem && r.branch ? `${r.year} ${r.stem}${r.branch}` : `${r.year}`
+  return joinCells([name, half('A', t.a, r.a), half('B', t.b, r.b), pair])
+}
+
+/** 하우스를 못 실은 사람과 까닭 — 'A (birth time unknown: no houses)'. */
+const houseNotes = (t: CoupleYears, lang: Lang): string[] =>
+  sidesOf(t).flatMap(([who, m]) => {
+    const note = m.sources.astro ? houseNote(m.houses, lang) : ''
+    return note ? [`${who} ${note}`] : []
+  })
+
+/** '== COUPLE YEARS ==' — 머리·범례·두 사람의 대운·해마다 줄·찾아보기 줄. */
+export function formatCoupleYears(t: CoupleYears, lang: Lang, o: CoupleFormatOptions): string {
   const ko = lang === 'ko'
-  const out = [
-    ko ? '== 커플 해마다 (코드가 판정) ==' : '== COUPLE YEARS (decided in code) ==',
-    ko
-      ? '(사주 해는 입춘(2월 초)에 바뀜 · 나이 A/B · 태그: 둘다+ 둘 다 좋음, 무난 아무도 안 눌림, A-/B- 그 사람만 눌림, 둘다- 둘 다 눌림 · 이어서 사람마다 그해 판정(버거움은 태그에만)과 연애·집 표시(+ 온기 - 마찰 ± 섞임), 배우자 별·도화 · 자리: 그해 지지가 각자 배우자 자리(일지)에 하는 합·충·형·해 · 두 자리 삼합: 두 일지와 삼합을 이룸 · 묶인 자리 흔들림: 합으로 묶인 두 일지 중 하나를 충 · 자리 잡기 좋음: 두 사람 다 배우자 별이나 일지 합이 들고 흔드는 것이 없음)'
-      : "(saju year turns at Ipchun, early Feb · ages A/B · tag: both+ good for both, clear no one pressed, A-/B- only that one pressed, both- both pressed · then each person's own verdict (pressing shows only in the tag) with love/home marks (+ warmth - friction ± mixed) and partner/charm signs · seat: the year's branch on each spouse seat (day branch) · pair trine: it completes a trine with both day branches · tie shaken: it clashes one of the two tied day branches · commit: both carry a partner sign or seat tie and nothing shakes it)",
-  ]
-  for (const r of rows)
-    out.push(`${r.year} ${r.stem}${r.branch} ${r.ageA}/${r.ageB} ${cellText(r, lang)}`)
-  const span = (g: readonly CoupleYear[]) =>
-    g.length === 1 ? `${g[0].year}` : `${g[0].year}~${g[g.length - 1].year}`
-  out.push(...summaryLines(rows, span, lang))
+  const pa = t.a.period
+  const pb = t.b.period
+  const saju = !!pa && !!pb
+  // 점성만이면 간지가 없다 — 아무 말도 없는 해는 줄을 만들지 않는다.
+  const rows = saju
+    ? t.rows
+    : t.rows.filter((r) =>
+        [
+          housesText(r.a, lang),
+          housesText(r.b, lang),
+          ...milestonesIn(t.a, r.a, lang),
+          ...milestonesIn(t.b, r.b, lang),
+        ].some(Boolean)
+      )
+  if (!rows.length) return ''
+  const js = sidesOf(t).some(([, m]) => m.houses === 'ok')
+    ? ko
+      ? ' · 목성/토성 숫자 = 그 행성이 지나는 그 사람 본명 하우스'
+      : ' · J/S = the natal houses Jupiter/Saturn pass through for that person'
+    : ''
+  const marks = sidesOf(t).some(([, m]) => m.milestones.length)
+    ? ko
+      ? ' · 생애 마디(정확한 날짜)'
+      : ' · life milestones (exact date)'
+    : ''
+  const out: string[] = [ko ? '== 커플 해마다 ==' : '== COUPLE YEARS ==']
+  if (pa && pb) {
+    const love = o.love ? (ko ? ' · 연애 신호' : ' · love signs') : ''
+    out.push(
+      ko
+        ? `(사주 해마다 한 줄, 입춘(2월 초)에 바뀜: 간지 | A 의 칸 | B 의 칸. 칸 = 그해 되는 만 나이 (십성): 오는 기운(천간/지지, 그 사람 차트에서의 역할) · 그 사람 원국 관계${love}${js}${marks}. 그해가 상대의 일주에 하는 일 = 상대 칸의 '일' 관계. 두 일지 = 그해 지지가 두 사람 일지에 함께 하는 일)`
+        : `(one row per saju year from Ipchun, early February: pillar | A's part | B's part. A part = age reached that year (ten gods): elements it brings (stem/branch, each with its role in that person's chart) · relations to that person's natal pillars${love}${js}${marks}. What the year does to the partner's day pillar = the "day" relation in the partner's part. pair = what its branch does to the two day branches together)`,
+      ...periodLegendLines(lang, { includeHour: pa.includeHour || pb.includeHour, love: o.love })
+    )
+    const first = rows[0].a.from
+    const last = rows[rows.length - 1].a.through
+    const cycles = sidesOf(t).flatMap(([who, map]) => {
+      const [other, partner]: [Who, PeriodNatal] = who === 'A' ? ['B', pb] : ['A', pa]
+      return map.cycles
+        .filter((c) => c.from <= last && c.through >= first)
+        .map((c) =>
+          halfText(who, map.period, c, lang, {
+            age: `${c.startAge}~${c.endAge}${ko ? '세' : ''} ${c.from}~${c.through} ${c.stem}${c.branch}`,
+            love: o.love,
+            tail: [onPartnerDay(c, other, partner, lang)],
+          })
+        )
+    })
+    if (cycles.length)
+      out.push(
+        ko
+          ? "대운(나이, 시작~끝, 간지; 나머지는 같은 칸, 'B에게' = 그 대운이 상대의 일주와 맺는 관계):"
+          : `ten-year cycles (ages, from~through, pillar; the rest as above; "to B" = what that cycle does to the partner's day pillar):`,
+        ...cycles,
+        ko ? '해마다:' : 'years:'
+      )
+  } else {
+    out.push(
+      ko
+        ? `(달력 해마다 한 줄: A 의 칸 | B 의 칸. 칸 = 그해 되는 만 나이${js}${marks})`
+        : `(one row per calendar year: A's part | B's part. A part = age reached that year${js}${marks})`
+    )
+  }
+  out.push(...houseNotes(t, lang))
+  for (const r of rows) out.push(yearRow(t, r, lang, o))
+  if (pa && pb) out.push(...indexLines(rows, yearSpan, pa, pb, lang))
   return out.join('\n')
 }
 
-function formatMonthRows(
-  head: string,
-  legend: string,
-  rows: readonly CoupleMonth[],
+// ─── COUPLE LOVE YEARS ─────────────────────────────────────────────────────────────────
+
+/**
+ * 살펴보는 해 수 — 한 사람(loveYears)은 12년을 보지만, 이미 만난 두 사람이 묻는 '언제'는 가까운 몇 해다.
+ * 12년으로 하면 두 사람의 신호가 우연히 겹치는 십 년 뒤가 1위가 되어 답이 되지 못했다. 6년이면 지지의
+ * 반 바퀴라 저마다 배우자 별이 두세 해는 들어온다. 그 뒤의 해는 표의 연애 신호로 읽는다.
+ */
+export const COUPLE_LOVE_YEAR_SPAN = 6
+
+export interface RankedCoupleYear {
+  row: CoupleYear
+  a: LoveYearSign[]
+  b: LoveYearSign[]
+  /** 그해 지지가 두 일지와 삼합을 이룸(두 배우자 자리의 합). */
+  trine: boolean
+  score: number
+}
+
+/**
+ * 결혼·함께 살기의 해 — 두 사람의 연애 신호 무게를 더한 순위(loveYears 와 같은 무게·같은 최소 점수).
+ * 한 사람에게만 신호가 있는 해도 들어가되 다른 사람 칸에 '없음'이라 적는다 — 누구에게 기대는 해인지
+ * 상담사가 말할 수 있게. 두 일지와 삼합을 이루는 해는 두 배우자 자리의 합이라 일지 합과 같은 무게로 한 번
+ * 더한다. 일지 충은 적기만 한다.
+ */
+export function rankCoupleLoveYears(
+  t: CoupleYears,
+  today: string
+): { window: { from: number; to: number } | null; ranks: RankedCoupleYear[][] } {
+  const pool = loveYearPool(
+    t.rows.map((r) => ({
+      row: r,
+      year: r.year,
+      age: Math.min(r.a.age, r.b.age),
+      through: r.a.through,
+    })),
+    today,
+    COUPLE_LOVE_YEAR_SPAN
+  )
+  if (!pool.length) return { window: null, ranks: [] }
+  const seats = t.a.period && t.b.period ? [t.a.period.dayBranch, t.b.period.dayBranch] : null
+  const scored = pool
+    .map(({ row: r }): RankedCoupleYear => {
+      const a = loveYearSigns(r.a)
+      const b = loveYearSigns(r.b)
+      const hits = r.branch && seats ? pairHits(r.branch, seats[0], seats[1]) : []
+      const trine = hits.some((h) => h.kind === 'trine')
+      const score = loveYearScore(a) + loveYearScore(b) + (trine ? LOVE_YEAR_WEIGHT.tie : 0)
+      return { row: r, a, b, trine, score }
+    })
+    .filter((r) => r.score >= LOVE_YEAR_MIN_SCORE)
+  return {
+    window: { from: pool[0].year, to: pool[pool.length - 1].year },
+    ranks: rankByScore(scored),
+  }
+}
+
+/** '== COUPLE LOVE YEARS ==' — 점수는 적지 않고 신호만 적는다. 매길 재료가 없으면 그 까닭 한 줄. */
+export function formatCoupleLoveYears(t: CoupleYears, today: string, lang: Lang): string {
+  const ko = lang === 'ko'
+  const name = ko ? '== 커플 연애의 해 ==' : '== COUPLE LOVE YEARS =='
+  const saju = !!t.a.period && !!t.b.period
+  const withHouses = sidesOf(t).some(([, m]) => m.houses === 'ok')
+  if (!saju && !withHouses) {
+    const why = houseNotes(t, lang).join(', ')
+    if (!why) return ''
+    return `${name}\n${ko ? `매길 수 있는 해가 없음: ${why}` : `no year can be ranked: ${why}`}`
+  }
+  const { window: w, ranks } = rankCoupleLoveYears(t, today)
+  if (!w) return ''
+  const rule = [
+    ...(saju ? [ko ? '배우자 별·일지 합' : 'partner star and seat union'] : []),
+    ...(withHouses ? [ko ? '목성·토성 7하우스' : 'Jupiter or Saturn in the 7th house'] : []),
+    [
+      ...(saju ? [ko ? '도화' : 'peach blossom'] : []),
+      ...(withHouses ? [ko ? '목성 5하우스' : 'Jupiter in the 5th'] : []),
+    ].join(ko ? '·' : ' and '),
+  ].join(ko ? ', 다음 ' : ', then ')
+  const clash = saju ? (ko ? '; 일지 충은 적기만 함' : '; a seat clash is shown, not counted') : ''
+  const head = ko
+    ? `${name}\n(결혼·함께 살 시기용: ${w.from}~${w.to}년을 두 사람의 연애 신호를 더해 코드가 매긴 순위. ${rule} 순으로 무겁게 봄${clash}; '없음' = 그 사람에겐 그해 연애 신호가 없음; 한 줄의 해들은 동점)`
+    : `${name}\n(for when to marry or move in together: ${w.from}~${w.to} ranked by code on both people's love signs added up, ${rule}${clash}; "none" = no love sign for that person that year; years on one line tie)`
+  if (!ranks.length)
+    return `${head}\n${ko ? '순위에 넣을 만한 연애 신호가 든 해가 없음' : 'no year in that span carries enough love signs to rank'}`
+  // 점성만인데 하우스가 없는 사람(출생 시각·장소 미상)은 '없음'이 아니라 '알 수 없음'이다.
+  const words = (signs: readonly LoveYearSign[], m: LifeMap) => {
+    if (signs.length) return signs.map((s) => LOVE_YEAR_SIGN_WORD[s][lang]).join(', ')
+    const known = !!m.period || m.houses === 'ok'
+    return known ? (ko ? '없음' : 'none') : ko ? '알 수 없음' : 'not known'
+  }
+  const lines = ranks.map((group, i) => {
+    const items = group.map(({ row: r, a, b, trine }) => {
+      const gz = r.stem && r.branch ? ` ${r.stem}${r.branch}` : ''
+      const both = trine ? (ko ? '; 두 일지와 삼합' : '; trine with both day branches') : ''
+      return ko
+        ? `${r.year}${gz} (A ${r.a.age}세 ${words(a, t.a)}; B ${r.b.age}세 ${words(b, t.b)}${both})`
+        : `${r.year}${gz} (A ${r.a.age} ${words(a, t.a)}; B ${r.b.age} ${words(b, t.b)}${both})`
+    })
+    const tie = group.length > 1
+    return ko
+      ? `${i + 1}위${tie ? ' (동점)' : ''}: ${items.join(' · ')}`
+      : `rank ${i + 1}${tie ? ' (tie)' : ''}: ${items.join(' · ')}`
+  })
+  return [head, ...lines].join('\n')
+}
+
+// ─── COUPLE MONTHS · COUPLE YEAR DETAIL ─────────────────────────────────────────────────
+
+/** 달 줄 한 묶음의 재료 — 두 사람의 본명 재료(점성만이면 없음)와 그 구간의 느린 행성 정확각. */
+export interface CoupleMonthsInput {
+  rows: readonly CoupleMonth[]
+  a?: PeriodNatal | null
+  b?: PeriodNatal | null
+  skyA?: readonly ExactHit[]
+  skyB?: readonly ExactHit[]
+}
+
+const skyLegend = (t: CoupleMonthsInput, lang: Lang) =>
+  !t.skyA && !t.skyB
+    ? ''
+    : lang === 'ko'
+      ? '. 하늘 = 그달에 그 사람의 태양·달·수성·금성·화성·상승점·중천점과 정확한 각을 이루는 느린 행성(그 앞뒤 몇 주에 걸침; R = 거꾸로 가며)'
+      : ". sky = slow planets exact that month to that person's Sun, Moon, Mercury, Venus, Mars, ASC or MC (felt for weeks around the date; R = moving backward)"
+
+function monthRows(
+  head: readonly string[],
+  t: CoupleMonthsInput,
   lang: Lang,
-  today?: string
+  o: CoupleFormatOptions & { today?: string }
 ): string {
-  if (!rows.length) return ''
+  if (!t.rows.length) return ''
   const now = lang === 'ko' ? ' (지금)' : ' (now)'
-  const out = [head, legend]
-  for (const r of rows) {
-    const isNow = !!today && r.from <= today && today <= r.through
-    out.push(`${r.from} ${r.stem}${r.branch}${isNow ? now : ''} ${cellText(r, lang)}`)
+  const out = [...head]
+  for (const m of t.rows) {
+    const isNow = !!o.today && m.from <= o.today && o.today <= m.through
+    const half = (who: Who, n: PeriodNatal | null | undefined, sky?: readonly ExactHit[]) =>
+      halfText(who, n, m, lang, { love: o.love, tail: [skyText(sky, m, lang)] })
+    const name =
+      m.stem && m.branch ? `${m.from} ${m.stem}${m.branch}${isNow ? now : ''}` : m.from.slice(0, 7)
+    const pair = t.a && t.b ? pairText(m.branch, t.a, t.b, lang) : ''
+    out.push(joinCells([name, half('A', t.a, t.skyA), half('B', t.b, t.skyB), pair]))
   }
   const span = (g: readonly CoupleMonth[]) => `${g[0].from}~${g[g.length - 1].through}`
-  out.push(...summaryLines(rows, span, lang))
+  if (t.a && t.b) out.push(...indexLines(t.rows, span, t.a, t.b, lang))
   return out.join('\n')
 }
 
-/** '== COUPLE MONTHS (decided in code) ==' — 지금 달 + 다음 12개월. */
+/** '== COUPLE MONTHS ==' — 지금 달 + 다음 12개월. */
 export function formatCoupleMonths(
-  rows: readonly CoupleMonth[],
+  t: CoupleMonthsInput,
   lang: Lang,
-  today?: string
+  o: CoupleFormatOptions & { today: string }
 ): string {
   const ko = lang === 'ko'
-  return formatMonthRows(
-    ko ? '== 커플 달마다 (코드가 판정) ==' : '== COUPLE MONTHS (decided in code) ==',
-    ko
-      ? '(지금 달과 다음 12개월 · 절입 시작일 · 월주 · 칸은 커플 해마다와 같음)'
-      : '(this month and the next 12 · start date · month pillar · columns as in COUPLE YEARS)',
-    rows,
+  return monthRows(
+    [
+      ko ? '== 커플 달마다 ==' : '== COUPLE MONTHS ==',
+      ko
+        ? `(지금 달과 다음 12개월: 절입 시작일, 월주 | A 의 칸 | B 의 칸; 칸은 커플 해마다와 같음${skyLegend(t, lang)})`
+        : `(this month and the next 12: start date, month pillar | A's part | B's part; parts as in COUPLE YEARS${skyLegend(t, lang)})`,
+    ],
+    t,
     lang,
-    today
+    o
   )
 }
 
-/** '## COUPLE YEAR DETAIL 2023' — 질문이 짚은 해(턴마다, 캐시 밖). */
+/**
+ * '## COUPLE YEAR DETAIL 2028' — 질문이 짚은 해(턴마다, 캐시 밖). 사주가 있으면 그해에 시작하는 월주
+ * 12줄(앞에 그 사주 해 한 줄), 점성만이면 달력 달 가운데 느린 행성의 정확각이 있는 달만.
+ */
 export function formatCoupleYearDetail(
   year: number,
-  rows: readonly CoupleMonth[],
-  lang: Lang
+  t: CoupleMonthsInput,
+  lang: Lang,
+  o: CoupleFormatOptions & { timeZone: string }
 ): string {
   const ko = lang === 'ko'
-  return formatMonthRows(
-    ko
-      ? `## 커플 그해 달마다 ${year} (코드가 판정)`
-      : `## COUPLE YEAR DETAIL ${year} (decided in code)`,
-    ko
-      ? `(${year}년에 시작하는 달; 칸은 커플 달마다와 같음)`
-      : `(the months that start in ${year}; same columns as COUPLE MONTHS)`,
-    rows,
-    lang
+  const title = ko ? `## 커플 그해 달마다 ${year}` : `## COUPLE YEAR DETAIL ${year}`
+  if (!t.a || !t.b) {
+    const rows = t.rows.filter((m) => skyText(t.skyA, m, lang) || skyText(t.skyB, m, lang))
+    return monthRows(
+      [
+        title,
+        ko
+          ? `(${year}년 달력 달마다 한 줄; 정확한 각이 없는 달은 뺌${skyLegend(t, lang)})`
+          : `(one row per calendar month of ${year}; months without an exact date are left out${skyLegend(t, lang)})`,
+      ],
+      { ...t, rows },
+      lang,
+      o
+    )
+  }
+  const yw = yearWindows({ start: `${year}-03-01`, end: `${year}-03-01` }, o.timeZone).find(
+    (w) => w.sajuYear === year
+  )
+  const annual = yw
+    ? joinCells([
+        ko
+          ? `세운 ${yw.stem}${yw.branch} ${yw.startDate}부터`
+          : `annual ${yw.stem}${yw.branch} from ${yw.startDate}`,
+        halfText('A', t.a, yw, lang, { love: o.love }),
+        halfText('B', t.b, yw, lang, { love: o.love }),
+        pairText(yw.branch, t.a, t.b, lang),
+      ])
+    : ''
+  return monthRows(
+    [
+      title,
+      ko
+        ? `(${year}년에 시작하는 달; 칸은 커플 달마다와 같음${skyLegend(t, lang)})`
+        : `(the months that start in ${year}; parts as in COUPLE MONTHS${skyLegend(t, lang)})`,
+      ...(annual ? [annual] : []),
+    ],
+    t,
+    lang,
+    o
   )
 }

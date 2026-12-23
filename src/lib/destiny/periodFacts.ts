@@ -5,23 +5,25 @@
  *   'Metal balancing/Water rival · 子卯 punishment month · 子丑 union day · seat union'
  *
  * 좋다·나쁘다는 말은 없다. 상담 모델이 이 사실을 직접 저울질한다(예전의 판정은 합과 충을 더하고
- * 빼기만 해서, 차트에 필요한 기운이 오는 시기도 '버거움'이라 했다). 새 계산도 없다 — 용신 줄
- * (determineYongsin), monthRelations 표 조회, isPartnerSign, 도화 표를 그대로 읽는다.
+ * 빼기만 해서, 차트에 필요한 기운이 오는 시기도 '버거움'이라 했다 — 그 판정 코드는 지웠다). 새 계산도
+ * 없다 — 용신 줄(determineYongsin), monthRelations 표 조회, 십성 표, 도화 표를 그대로 읽는다. 운명
+ * 상담사의 대운·해·달·날 줄과 궁합 상담사의 두 사람 줄(coupleTimeline)이 같은 함수를 쓴다.
  *
  * formatAreaIndex 는 앞으로 12개월의 달 줄을 삶의 영역(연애·일·집)별로 다시 찾아보게 한 색인이다 —
- * 날짜 구간과 그 영역에 닿는 관계만 적는다.
+ * 날짜 구간과 그 영역에 닿는 관계만 적는다. periodLegendLines 는 이 칸들의 범례다.
  */
 import { BRANCH_ELEMENT_KO, ELEMENT_KO_TO_EN, STEM_ELEMENT_KO } from '@/lib/saju/constants'
 import type { LuckRelation, NatalStemBranchPillars } from '@/lib/saju/currentUnse'
 import { DOHWA_BY_DAY_BRANCH } from '@/lib/saju/shinsal'
+import { BRANCH_MAIN_QI } from '@/lib/saju/core/sibsin'
 import type { SajuFacts } from '@/lib/destiny/sajuFacts'
-import { isPartnerSign } from '@/lib/destiny/monthJudgment'
 import { monthRelations } from '@/lib/destiny/monthTimeline'
 import {
   formatRelationTokens,
   noRelationLabel,
   PILLAR_WORD_EN,
   PILLAR_WORD_KO,
+  sibsinOf,
 } from '@/lib/destiny/relationTokens'
 
 type Locale = 'ko' | 'en'
@@ -96,7 +98,7 @@ export const periodRelations = (n: PeriodNatal, stem: string, branch: string): L
   )
 
 /** 반합의 빠진 셋째 지지 꼬리를 뗀 관계 — 긴 표와 색인용(범례가 반합은 셋 중 둘이라 적는다). */
-const brief = (rels: readonly LuckRelation[]): LuckRelation[] =>
+export const briefRelations = (rels: readonly LuckRelation[]): LuckRelation[] =>
   rels.map((r) => (r.kind === '반합' ? { ...r, extra: undefined } : r))
 
 // ─── 연애 신호 ─────────────────────────────────────────────────────────────────────────
@@ -110,6 +112,25 @@ export const LOVE_SIGN_FACT: Readonly<Record<LoveSign, { en: string; ko: string 
   tie: { en: 'seat union', ko: '일지 합' },
   shake: { en: 'seat clash', ko: '일지 충' },
   charm: { en: 'peach blossom', ko: '도화' },
+}
+
+/** 배우자 별 — 여자는 관성(정관·편관), 남자는 재성(정재·편재). 천간 또는 지지 정기 십성. */
+const PARTNER_GODS: Record<'male' | 'female', readonly string[]> = {
+  female: ['정관', '편관'],
+  male: ['정재', '편재'],
+}
+export function isPartnerSign(
+  dayStem: string,
+  stem: string,
+  branch: string,
+  gender: string | null | undefined
+): boolean {
+  const set = gender === 'male' || gender === 'female' ? PARTNER_GODS[gender] : null
+  if (!set) return false
+  return (
+    set.includes(sibsinOf(dayStem, stem)) ||
+    set.includes(sibsinOf(dayStem, BRANCH_MAIN_QI[branch] ?? ''))
+  )
 }
 
 export function loveSignsOf(
@@ -169,7 +190,7 @@ export function formatPeriodFacts(
   opts: PeriodFactsOptions = {}
 ): string {
   const rels = periodRelations(n, stem, branch)
-  const toks = formatRelationTokens(opts.brief ? brief(rels) : rels, locale, n.includeHour)
+  const toks = formatRelationTokens(opts.brief ? briefRelations(rels) : rels, locale, n.includeHour)
   const love =
     opts.love === false
       ? ''
@@ -194,6 +215,46 @@ export const natalPillarsLabel = (includeHour: boolean, locale: Locale): string 
     : includeHour
       ? 'year/month/day/hour'
       : 'year/month/day'
+
+/**
+ * 시기 칸의 범례 네 줄(십성 · 오는 기운 · 원국 관계 · 연애 신호) — 무엇이 계산된 것인지만 쉬운 말로
+ * 적고, 좋다·나쁘다는 적지 않는다(저울질은 프롬프트의 순서대로 모델이 한다). dayMaster 를 주면 한 사람
+ * 표(운명 상담사), 주지 않으면 두 사람 표(궁합 — '그 사람' 기준). includeHour 는 시주가 있을 때만
+ * 시주의 영역을 적게 한다. love 를 끄면(연인이 아닌 사이) 연애 신호 줄을 뺀다.
+ */
+export function periodLegendLines(
+  locale: Locale,
+  opts: { dayMaster?: string; includeHour: boolean; love?: boolean }
+): string[] {
+  const one = opts.dayMaster
+  const love = opts.love !== false
+  if (locale === 'en') {
+    const chart = one ? 'this chart' : "that person's chart"
+    return [
+      `- ten gods: ${one ? `each (X/Y) after a pillar is its stem's/branch's ten god relative to the day master ${one}: what the period is about` : `each (X/Y) is the stem's/branch's ten god relative to that person's day master: what the period is about for them`}.`,
+      `- elements: "Metal balancing/Water rival" = the element of the stem, then of the branch ("x2" = both), with its role in ${chart}: balancing = the yongsin, the one element it needs most; helper = the second one that does it good; burdening = weighs on it; rival = adds to that weight; neither = no role.`,
+      `- relations: "未丑 clash day" = its character, the natal one it meets, the relation, the natal pillar touched (year = home and family, month = work, day = love and closest ties, or their own pace for the day stem${opts.includeHour ? ', hour = plans and creative work' : ''}). combine, union, trine, half-trine (two of a trine's three: lightly) = drawn together; clash = pulled apart; break, punishment, harm, resentment = rubbing, less than a clash; void = its branch is in the day pillar's void pair.`,
+      ...(love
+        ? [
+            `- love signs: partner star = a ten god that stands for a partner; seat union/seat clash = the branch joins/clashes with the day branch, the partner's seat; peach blossom = attraction.`,
+          ]
+        : []),
+    ]
+  }
+  const chart = one ? '이 차트' : '그 사람 차트'
+  return [
+    one
+      ? `- 십성: 간지 뒤 (X/Y)는 일간 ${one} 기준 천간/지지 십성. 그 시기가 무엇에 관한지다.`
+      : `- 십성: (X/Y)는 그 사람 일간 기준 천간/지지 십성. 그 시기가 그 사람에게 무엇에 관한지다.`,
+    `- 오는 기운: '금(용신)/수(구신)' = 그 시기 천간, 지지의 오행('x2' = 둘이 같음)과 ${chart}에서의 역할: 용신 = ${chart}에 가장 필요한 균형 기운 하나, 희신 = 그다음으로 ${chart}를 돕는 기운, 기신 = 짐이 되는 기운, 구신 = 그 짐을 보태는 기운, 한신 = 어느 쪽도 아님.`,
+    `- 원국 관계: '未丑 충 일' = 그 시기의 글자, 만나는 원국 글자, 관계, 닿는 기둥(년 = 집과 가족, 월 = 일, 일 = 연애와 가까운 사이, 일간이면 나 자신${opts.includeHour ? ', 시 = 계획과 창작' : ''}). 합·육합·삼합·반합(삼합 셋 중 둘: 가볍게) = 서로 끌림, 충 = 서로 밀어냄, 파·형·해·원진 = 충보다 약한 부딪힘, 공망 = 지지가 일주 공망에 듦.`,
+    ...(love
+      ? [
+          `- 연애 신호: 배우자 별 = 짝을 뜻하는 십성, 일지 합/일지 충 = 지지가 배우자 자리인 일지와 합/충, 도화 = 끌림.`,
+        ]
+      : []),
+  ]
+}
 
 // ─── 삶의 영역별 색인(## AT A GLANCE / ## 한눈에) ─────────────────────────────────────────────
 
@@ -236,7 +297,7 @@ function tokensOn(
   locale: Locale,
   includeHour: boolean
 ): string[] {
-  const here = brief(rels).filter(
+  const here = briefRelations(rels).filter(
     (r) =>
       r.natalPillar === pillar &&
       r.kind !== '공망' &&

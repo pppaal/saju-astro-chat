@@ -29,7 +29,11 @@ import { formatMoonPoint, moonDayMajority, type MoonDayRange } from '@/lib/desti
 import { formatPillarAlt, natalPillarStability } from '@/lib/destiny/natalStability'
 import { ymdInTz } from '@/lib/destiny/fullDate'
 import { buildCompatTiming } from '@/lib/compatibility/compatTiming'
-import { cachedCompatTiming, compatTimingCacheKey } from '@/lib/compatibility/compatTimingCache'
+import {
+  cachedCompatBlock,
+  compatTimingCacheKey,
+  compatYearsCacheKey,
+} from '@/lib/compatibility/compatTimingCache'
 import { buildCompatReport } from '@/lib/compatibility/compatReport'
 import { computeSynastryContacts } from '@/lib/compatibility/synastryView'
 import {
@@ -39,9 +43,14 @@ import {
 import {
   buildCoupleYearMonths,
   buildCoupleYears,
+  calendarMonthsOf,
   coupleMonthsCover,
+  coupleNatalOf,
+  coupleYearsDegraded,
+  formatCoupleLoveYears,
   formatCoupleYearDetail,
   formatCoupleYears,
+  slowExactsIn,
 } from '@/lib/compatibility/coupleTimeline'
 import { pickDetailYears } from '@/lib/destiny/lifeYearQuery'
 
@@ -85,7 +94,10 @@ export interface CompatContextInput {
 }
 
 export interface CompatCounselorContext {
-  /** 출생 입력만으로 정해지는 앞부분(참여자·[Meta]·본명 핵심·시너스트리·composite·미상 고지). */
+  /**
+   * 천천히 바뀌는 앞부분 — 참여자·[Meta]·본명 핵심·시너스트리·composite·미상 고지(출생 입력만으로
+   * 정해짐)와 커플 해마다·연애의 해(올해 기준 표라 해가 바뀌거나 올해가 거의 끝날 때만 달라진다).
+   */
   stable: string
   /** 날짜 의존 == Timing == 블록(보는 사람 tz 의 '오늘'마다 바뀜). 없으면 ''. */
   timing: string
@@ -213,6 +225,15 @@ function relationLabel(locale: Lang, relation?: string, note?: string): string {
   return locale === 'ko' ? opt.labelKo : opt.labelEn
 }
 
+/**
+ * 연애 신호(배우자 별·일지 합 …)와 연애의 해를 실을 사이인가 — 연인·부부 같은 사이와, 무슨 사이인지
+ * 모르는 '기타'(안 고름 포함). 친구·가족·형제자매·동료·동업자에겐 싣지 않는다(배우자 별이 뜻이 없다).
+ */
+function readsLove(relation?: string): boolean {
+  const r = getRelation(relation)
+  return r.romantic || r.key === 'other'
+}
+
 /** routeSupport.getAgeFromBirthDate 와 같은 규칙 — 파싱 실패면 30, 만 나이는 currentManAge. */
 function ageOf(date: string | undefined, birthTimeZone: string | undefined, now: Date): number {
   const m =
@@ -266,46 +287,98 @@ function pairSajuFacts(
   )
 }
 
+/** 두 사람 본명 차트 — 컨텍스트와 턴마다의 커플 그해 달마다가 같은 입력(같은 캐시 키)을 쓴다. */
+function pairAstroFacts(a: CompatContextSeed, b: CompatContextSeed) {
+  const of = (s: CompatContextSeed) => ({
+    birthDate: s.date,
+    birthTime: s.time,
+    latitude: s.latitude,
+    longitude: s.longitude,
+    timezone: s.timeZone,
+    timeUnknown: s.timeUnknown,
+  })
+  return collectCompatAstroFacts(of(a), of(b))
+}
+
+/** 앵글·하우스를 못 쓰는 사람(시간 또는 도시 미상) — placeMask SSOT. */
+const placeUnreliableOf = (s: CompatContextSeed): boolean =>
+  isPlaceUnreliable({
+    timeUnknown: s.timeUnknown,
+    cityUnknown: !!s.source?.usedDefaultLocation,
+  })
+
 /**
  * 턴마다 커플 그해 달마다 — 질문(없으면 바로 앞 user 턴)이 짚은 해·나이(A 기준)·나이대 중 커플 달마다가
- * 아직 덮지 않은 해(최대 2개)의 달 12줄. 운명상담사 그해 달마다(buildCounselorYearDetail)와 같은 파서.
- * 캐시 밖(질문마다 다름). 사주를 안 쓰거나 두 사람 seed 가 없으면 ''.
+ * 아직 덮지 않은 해(최대 2개)의 달. 운명상담사 그해 달마다(buildCounselorYearDetail)와 같은 파서.
+ * 사주가 있으면 월주 12줄 + 그달 두 사람의 느린 행성, 점성만이면 느린 행성의 정확각이 있는 달력 달.
+ * 캐시 밖(질문마다 다름). 두 사람 seed 가 없으면 ''.
  */
-export function buildCompatCoupleYearDetail(input: {
+export async function buildCompatCoupleYearDetail(input: {
   seeds: CompatContextInput['seeds']
   viewerTz: string
   now: Date
   lang: string
   sources: DestinySources
+  /** 천체력을 쓸지 — 컨텍스트와 같은 값(라우트는 NODE_ENV !== 'test'). */
+  withAstro: boolean
+  /** 상대와의 사이(persons[1].relation) — 연애 신호를 실을지. */
+  relation?: string
   texts: readonly string[]
-}): string {
+}): Promise<string> {
   const [a, b] = input.seeds
-  if (!input.sources.saju || !a || !b) return ''
-  const today = ymdInTz(input.now, input.viewerTz)
+  if (!a || !b || (!input.sources.saju && !input.sources.astro)) return ''
+  const { viewerTz } = input
+  const today = ymdInTz(input.now, viewerTz)
   const years = pickDetailYears(input.texts, {
     birthYear: Number(a.date.slice(0, 4)),
     currentYear: Number(today.slice(0, 4)),
-    isCovered: (y) => coupleMonthsCover(y, today, input.viewerTz),
+    isCovered: (y) => coupleMonthsCover(y, today, viewerTz),
   })
   if (!years.length) return ''
-  const localToday = getNowInTimezone(input.viewerTz, input.now)
-  const pair = pairSajuFacts(a, b, (tz) => counselorDayAnchor(localToday, tz || 'UTC'))
+  const localToday = getNowInTimezone(viewerTz, input.now)
+  const saju = input.sources.saju
+    ? pairSajuFacts(a, b, (tz) => counselorDayAnchor(localToday, tz || 'UTC'))
+    : null
+  const natalA = saju ? coupleNatalOf({ facts: saju.a.base, gender: a.gender }) : null
+  const natalB = saju ? coupleNatalOf({ facts: saju.b.base, gender: b.gender }) : null
+  const astro = input.sources.astro && input.withAstro ? await pairAstroFacts(a, b) : null
+  const skyOf = (
+    seed: CompatContextSeed,
+    side: { chart: Chart } | undefined,
+    rows: Parameters<typeof slowExactsIn>[1]
+  ) =>
+    side
+      ? slowExactsIn(
+          {
+            chart: side.chart,
+            placeUnreliable: placeUnreliableOf(seed),
+            timeUnknown: seed.timeUnknown,
+          },
+          rows,
+          viewerTz
+        )
+      : undefined
   const lang: Lang = input.lang === 'ko' ? 'ko' : 'en'
-  return years
-    .map((y) =>
-      formatCoupleYearDetail(
+  const text = years
+    .map((y) => {
+      const rows = saju ? buildCoupleYearMonths(y, viewerTz) : calendarMonthsOf(y)
+      return formatCoupleYearDetail(
         y,
-        buildCoupleYearMonths(
-          { facts: pair.a.base, gender: a.gender },
-          { facts: pair.b.base, gender: b.gender },
-          y,
-          input.viewerTz
-        ),
-        lang
+        {
+          rows,
+          a: natalA,
+          b: natalB,
+          skyA: skyOf(a, astro?.a, rows),
+          skyB: skyOf(b, astro?.b, rows),
+        },
+        lang,
+        { love: readsLove(input.relation), timeZone: viewerTz }
       )
-    )
+    })
     .filter(Boolean)
     .join('\n')
+  // KO: 컨텍스트와 같은 구조 표기 정리(영어 태그·절입 월 표기)를 거친다.
+  return lang === 'ko' ? koStructuralLabels(text) : text
 }
 
 export async function buildCompatCounselorContext(
@@ -408,24 +481,7 @@ export async function buildCompatCounselorContext(
 
   const compatAstro =
     sources.astro && person1Seed && person2Seed && input.withAstro
-      ? await collectCompatAstroFacts(
-          {
-            birthDate: person1Seed.date,
-            birthTime: person1Seed.time,
-            latitude: person1Seed.latitude,
-            longitude: person1Seed.longitude,
-            timezone: person1Seed.timeZone,
-            timeUnknown: timeUnknownA,
-          },
-          {
-            birthDate: person2Seed.date,
-            birthTime: person2Seed.time,
-            latitude: person2Seed.latitude,
-            longitude: person2Seed.longitude,
-            timezone: person2Seed.timeZone,
-            timeUnknown: timeUnknownB,
-          }
-        )
+      ? await pairAstroFacts(person1Seed, person2Seed)
       : null
   if (compatAstro) {
     try {
@@ -600,31 +656,70 @@ export async function buildCompatCounselorContext(
     }
   }
 
-  // == COUPLE YEARS (decided in code) == — 10년 전 ~ 30년 뒤, 두 사람 평생 지도(사주)의 해마다 판정을
-  // 맞대어 커플 태그·배우자 자리·함께 자리 잡기 좋은 해를 코드가 정한다(coupleTimeline). 해 단위라 stable.
+  // 두 시기 블록(커플 해마다 · Timing)의 하루 캐시 키 — 출생 입력 · 보는 사람 tz 의 '오늘' · 어떤 사이인지.
+  const today = ymdInTz(now, viewerTz)
+  const love = readsLove(persons[1]?.relation)
+  const blockKeyInput = (saju: boolean, astro: boolean) => {
+    const seedOf = (seed: CompatContextSeed, timeUnknown: boolean, cityUnknown: boolean) => ({
+      date: seed.date,
+      time: seed.time,
+      gender: seed.gender,
+      timeZone: seed.timeZone,
+      latitude: seed.latitude,
+      longitude: seed.longitude,
+      timeUnknown,
+      cityUnknown,
+    })
+    return {
+      lang: normalizedLang,
+      saju,
+      astro,
+      love,
+      a: seedOf(person1Seed!, timeUnknownA, cityUnknownA),
+      b: seedOf(person2Seed!, timeUnknownB, cityUnknownB),
+      viewerTz,
+      localDate: today,
+    }
+  }
+
+  // == COUPLE YEARS == · == COUPLE LOVE YEARS == — 10년 전 ~ 30년 뒤 두 사람 평생 지도의 사실을 해마다
+  // 맞댄 표와, 그 표의 연애 신호로 매긴 해(coupleTimeline). 판정은 없다. 해마다 하우스 스캔이 무거워
+  // 하루 캐시에 둔다.
   let coupleYearsBlock = ''
-  if (person1Seed && person2Seed && compatSaju && !sajuFailed) {
+  const yearSources = {
+    saju: !!compatSaju && !sajuFailed,
+    astro: !!compatAstro && !astroFailed,
+  }
+  if (person1Seed && person2Seed && (yearSources.saju || yearSources.astro)) {
+    const lifePerson = (seed: CompatContextSeed, timeUnknown: boolean, cityUnknown: boolean) => ({
+      birthDate: seed.date,
+      birthTime: seed.time,
+      gender: seed.gender,
+      timeZone: seed.timeZone,
+      latitude: seed.latitude,
+      longitude: seed.longitude,
+      birthTimeUnknown: timeUnknown,
+      birthCityUnknown: cityUnknown,
+    })
+    const a = lifePerson(person1Seed, timeUnknownA, cityUnknownA)
+    const b = lifePerson(person2Seed, timeUnknownB, cityUnknownB)
+    const key = compatYearsCacheKey(blockKeyInput(yearSources.saju, yearSources.astro))
     try {
-      const lifePerson = (seed: CompatContextSeed, timeUnknown: boolean, cityUnknown: boolean) => ({
-        birthDate: seed.date,
-        birthTime: seed.time,
-        gender: seed.gender,
-        timeZone: seed.timeZone,
-        latitude: seed.latitude,
-        longitude: seed.longitude,
-        birthTimeUnknown: timeUnknown,
-        birthCityUnknown: cityUnknown,
+      coupleYearsBlock = await cachedCompatBlock(key, async () => {
+        const table = await buildCoupleYears({
+          a: { ...a, chart: compatAstro?.a.chart },
+          b: { ...b, chart: compatAstro?.b.chart },
+          now,
+          sources: yearSources,
+        })
+        const text = [
+          formatCoupleYears(table, normalizedLang, { love }),
+          love ? formatCoupleLoveYears(table, today, normalizedLang) : '',
+        ]
+          .filter(Boolean)
+          .join('\n')
+        return { text, degraded: coupleYearsDegraded(table) }
       })
-      const rows = await buildCoupleYears({
-        a: lifePerson(person1Seed, timeUnknownA, cityUnknownA),
-        b: lifePerson(person2Seed, timeUnknownB, cityUnknownB),
-        seats: {
-          dayA: compatSaju.a.base.pillars.day.branch,
-          dayB: compatSaju.b.base.pillars.day.branch,
-        },
-        now,
-      })
-      coupleYearsBlock = formatCoupleYears(rows, normalizedLang)
     } catch (err) {
       logger.warn('[compat counselor] couple years failed', {
         err: err instanceof Error ? err.message : String(err),
@@ -655,25 +750,7 @@ export async function buildCompatCounselorContext(
   let timing = ''
   if (person1Seed && person2Seed) {
     const withAstroTiming = sources.astro && input.withAstro && !!compatAstro
-    const seedOf = (seed: CompatContextSeed, timeUnknown: boolean, cityUnknown: boolean) => ({
-      date: seed.date,
-      time: seed.time,
-      gender: seed.gender,
-      timeZone: seed.timeZone,
-      latitude: seed.latitude,
-      longitude: seed.longitude,
-      timeUnknown,
-      cityUnknown,
-    })
-    const key = compatTimingCacheKey({
-      lang,
-      saju: !!compatSaju,
-      astro: withAstroTiming,
-      a: seedOf(person1Seed, timeUnknownA, cityUnknownA),
-      b: seedOf(person2Seed, timeUnknownB, cityUnknownB),
-      viewerTz,
-      localDate: ymdInTz(now, viewerTz),
-    })
+    const key = compatTimingCacheKey(blockKeyInput(!!compatSaju, withAstroTiming))
     const personOf = (i: 0 | 1) => {
       const seed = i === 0 ? person1Seed : person2Seed
       const timeUnknown = i === 0 ? timeUnknownA : timeUnknownB
@@ -696,12 +773,13 @@ export async function buildCompatCounselorContext(
       }
     }
     try {
-      timing = await cachedCompatTiming(key, async () => {
+      timing = await cachedCompatBlock(key, async () => {
         const r = await buildCompatTiming({
           persons: [personOf(0), personOf(1)],
           viewerTz,
           now,
           lang,
+          love,
         })
         // KO: 트랜짓 마커 (t) 등 남은 구조 표기를 운명상담사 KO 와 같은 한글로.
         return lang === 'ko' ? { ...r, text: koStructuralLabels(r.text) } : r

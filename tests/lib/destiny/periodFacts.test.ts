@@ -8,6 +8,7 @@ import {
   formatAreaIndex,
   formatElements,
   formatPeriodFacts,
+  isPartnerSign,
   loveSignsOf,
   natalPillarsLabel,
   periodRelations,
@@ -69,6 +70,17 @@ describe('formatElements — stem element / branch element, each with its role',
     expect(formatElements('庚', '子', null, 'en')).toBe('Metal/Water')
     expect(formatElements('庚', '子', null, 'ko')).toBe('금/수')
     expect(formatElements('X', '子', NATAL.roles, 'en')).toBe('')
+  })
+})
+
+describe('isPartnerSign — officer stars for a woman, wealth stars for a man (stem or branch main qi)', () => {
+  it('reads the stem and the branch main qi; no gender, no sign', () => {
+    expect(isPartnerSign('庚', '丁', '未', 'female')).toBe(true) // 丁 = Direct Officer
+    expect(isPartnerSign('庚', '甲', '巳', 'female')).toBe(true) // 巳 main qi 丙 = Seven Killings
+    expect(isPartnerSign('庚', '甲', '寅', 'female')).toBe(false)
+    expect(isPartnerSign('癸', '甲', '巳', 'male')).toBe(true) // 巳 main qi 丙 = Direct Wealth
+    expect(isPartnerSign('癸', '戊', '申', 'male')).toBe(false) // 戊癸 combine is not a partner star
+    expect(isPartnerSign('庚', '丁', '未', null)).toBe(false)
   })
 })
 
