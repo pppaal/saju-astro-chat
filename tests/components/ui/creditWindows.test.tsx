@@ -111,7 +111,7 @@ describe('the first purchase', () => {
     show('depleted')
     await buy()
     const button = await screen.findByRole('button', { name: /loading/i })
-    expect(button).toBeDisabled()
+    expect(button).toHaveAttribute('aria-disabled', 'true')
     fireEvent.click(button)
 
     expect(checkouts()).toHaveLength(1)

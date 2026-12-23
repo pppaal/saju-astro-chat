@@ -83,7 +83,14 @@ describe('Article', () => {
         <Verdict value={4}>Today: Good</Verdict>
       </>
     )
-    expect(container.querySelector('p')?.textContent).toBe('Blog · June 11, 2026 · 3 min read')
+    const line = container.querySelector('p')!
+    expect(line.textContent).toBe('Blog · June 11, 2026 · 3 min read')
+    // A dot belongs to the fact after it, so a line that wraps never ends with one.
+    expect([...line.children].map((fact) => fact.textContent)).toEqual([
+      'Blog',
+      '· June 11, 2026',
+      '· 3 min read',
+    ])
     const meter = container.querySelector('[aria-hidden]')!
     expect(meter.children).toHaveLength(5)
     expect(meter.querySelectorAll('[data-full]')).toHaveLength(4)

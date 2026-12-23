@@ -111,12 +111,12 @@ export default function DailyFortunePushBanner({ locale }: { locale: 'ko' | 'en'
       }
     >
       {state === 'optin' && (
-        <Button compact disabled={busy} onClick={handleSubscribe}>
+        <Button compact busy={busy} onClick={handleSubscribe}>
           {t('push.enableButton', 'Turn on')}
         </Button>
       )}
       {state === 'subscribed' && (
-        <Button kind="second" compact disabled={busy} onClick={handleUnsubscribe}>
+        <Button kind="second" compact busy={busy} onClick={handleUnsubscribe}>
           {t('push.disableButton', 'Turn off')}
         </Button>
       )}

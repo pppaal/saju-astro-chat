@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import type { ButtonHTMLAttributes, MouseEvent, ReactNode } from 'react'
 import { PlusMark } from './icons'
 import { SmartLink } from './SmartLink'
 import styles from './site.module.css'
@@ -33,10 +33,16 @@ export interface ButtonProps
   extends
     ButtonLook,
     Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className' | 'style' | 'children'> {
-  /** Work is running: the button can't be pressed and shows busyLabel. */
+  /**
+   * Work is running: the button can't be pressed and shows busyLabel. It keeps the keyboard focus,
+   * which a disabled button would lose, so it says aria-disabled instead.
+   */
   busy?: boolean
   busyLabel?: string
 }
+
+/** Pressing it again does nothing, and does not send its form a second time. */
+const stay = (event: MouseEvent) => event.preventDefault()
 
 export function Button({
   kind,
@@ -45,7 +51,7 @@ export function Button({
   busy = false,
   busyLabel,
   type = 'button',
-  disabled,
+  onClick,
   children,
   ...rest
 }: ButtonProps) {
@@ -53,8 +59,9 @@ export function Button({
     <button
       {...rest}
       type={type}
-      disabled={disabled || busy}
+      aria-disabled={busy || undefined}
       aria-busy={busy || undefined}
+      onClick={busy ? stay : onClick}
       className={buttonLook({ kind, wide, compact })}
     >
       {busy && busyLabel ? busyLabel : children}

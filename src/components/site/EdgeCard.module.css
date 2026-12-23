@@ -91,10 +91,21 @@
   }
 }
 
-/* A phone page zoomed in to 200 %: one answer per line. */
+/* A phone page zoomed in: the answers stand below the text and the cross. */
+@media (max-width: 300px) {
+  .card.card {
+    flex-wrap: wrap;
+  }
+
+  .answers {
+    order: 1;
+    flex: 1 1 100%;
+  }
+}
+
+/* Zoomed in to 200 %: one answer per line. */
 @media (max-width: 240px) {
   .answers {
-    flex: 1 1 100%;
     grid-auto-flow: row;
   }
 }
