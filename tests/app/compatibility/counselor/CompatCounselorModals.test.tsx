@@ -75,29 +75,31 @@ afterEach(() => {
 })
 
 describe('the big windows of the couple chat', () => {
-  it('come after the page, so the page does not carry them', async () => {
+  it('come after the page, so the page does not carry them, and then stand ready', async () => {
     const { container } = render(windows())
     await act(() => vi.advanceTimersByTimeAsync(1000))
     expect(loaded).toEqual([])
-    await act(() => vi.advanceTimersByTimeAsync(1500))
-    await vi.waitFor(() => expect([...loaded].sort()).toEqual(['card', 'chart', 'tarot']))
     expect(container.textContent).toBe('')
+
+    await act(() => vi.advanceTimersByTimeAsync(1500))
+    await screen.findByTestId('chart')
+    expect([...loaded].sort()).toEqual(['card', 'chart', 'tarot'])
+    expect(container.textContent).toBe('closedclosedclosed')
   })
 
-  it('open with what is known, and stay to close themselves', async () => {
+  it('open for a quick finger too, with what is known about the two', async () => {
     const { rerender } = render(windows({ chart: true }))
     // No city and '00:00' without a flag: both are unknown for the second person.
     expect((await screen.findByTestId('chart')).textContent).toBe('open true true')
-    expect(screen.queryByTestId('tarot')).toBeNull()
 
     rerender(windows({ tarot: true }))
-    expect((await screen.findByTestId('tarot')).textContent).toBe(
+    expect(screen.getByTestId('tarot').textContent).toBe(
       'Mia and Noah — where is our relationship heading?'
     )
     expect(screen.getByTestId('chart').textContent).toBe('closed')
 
     rerender(windows({ card: true }))
-    expect((await screen.findByTestId('card')).textContent).toBe('open')
+    expect(screen.getByTestId('card').textContent).toBe('open')
     expect(screen.getByTestId('tarot').textContent).toBe('closed')
   })
 })
