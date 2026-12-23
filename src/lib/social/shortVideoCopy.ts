@@ -13,8 +13,8 @@
 //  · 쇼츠 설명 — 같은 본문 + "free reading: link on our channel page" + 해시태그 3개.
 //    쇼츠 설명란 링크는 눌리지 않아서 URL 은 넣지 않는다(채널 링크로 안내).
 //
-// 바이오 링크(utm_source=tiktok · youtube, utm_medium=bio)는 방문자 화면 '출처별 방문'의
-// TikTok·YouTube 줄로 잡힌다(admin/visitSource.ts).
+// 바이오 링크(/go/tiktok · /go/youtube — 표시 utm_source=tiktok · youtube 는 그 주소가 붙인다)는 방문자
+// 화면 '출처별 방문'의 TikTok·YouTube 줄로 잡힌다(admin/visitSource.ts).
 
 import { bannedHits, URL_OR_DOMAIN_RE } from './publicTextRules'
 import { IG_CATEGORY_TAGS_EN, instagramPublishHashtags } from './publish/tags'
@@ -41,10 +41,9 @@ export const SHORT_BODY_MAX = 900
 export const SHORT_VIDEO_BIO_PLATFORMS = ['tiktok', 'youtube'] as const
 export type ShortVideoBioPlatform = (typeof SHORT_VIDEO_BIO_PLATFORMS)[number]
 
-/** 프로필(바이오) 링크 — /free + utm_source=<플랫폼> + utm_medium=bio. */
+/** 프로필(바이오) 링크 — 한 번만 걸어 두는 주소. 그날 여는 쪽은 bioTarget.ts 가 정한다. */
 export function shortVideoBioLink(platform: ShortVideoBioPlatform, baseUrl: string): string {
-  const base = baseUrl.replace(/\/+$/, '')
-  return `${base}/free?utm_source=${platform}&utm_medium=bio`
+  return `${baseUrl.replace(/\/+$/, '')}/go/${platform}`
 }
 
 // 숏폼에서 흔한 참여 유도 미끼 — publicTextRules 의 금지 목록(좋아요·태그·댓글·보내기·저장

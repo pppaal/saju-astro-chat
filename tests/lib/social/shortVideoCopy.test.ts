@@ -4,12 +4,14 @@
  */
 
 import { describe, it, expect } from 'vitest'
+import { bioLocation } from '@/lib/social/bioTarget'
 import type { SocialPostDraft } from '@/lib/social/types'
 import {
   SHORTS_CTA_LINE,
   SHORTS_TAG,
   SHORTS_TITLE_MAX,
   SHORT_BODY_MAX,
+  SHORT_VIDEO_BIO_PLATFORMS,
   TIKTOK_CAPTION_MAX,
   TIKTOK_CTA_LINE,
   TIKTOK_HASHTAGS_MAX,
@@ -221,12 +223,17 @@ describe('cleanShortBody', () => {
 })
 
 describe('shortVideoBioLink', () => {
-  it('builds the exact /free bio links with utm_source + utm_medium=bio', () => {
+  it('is the address that is set once: /go/<place>, which adds the marks itself', () => {
     expect(shortVideoBioLink('tiktok', 'https://destinypal.com')).toBe(
-      'https://destinypal.com/free?utm_source=tiktok&utm_medium=bio'
+      'https://destinypal.com/go/tiktok'
     )
     expect(shortVideoBioLink('youtube', 'https://destinypal.com/')).toBe(
-      'https://destinypal.com/free?utm_source=youtube&utm_medium=bio'
+      'https://destinypal.com/go/youtube'
     )
+    for (const place of SHORT_VIDEO_BIO_PLATFORMS) {
+      expect(bioLocation(place, '2026-12-25')).toBe(
+        `/calendar?utm_source=${place}&utm_medium=bio&utm_campaign=bio_cal`
+      )
+    }
   })
 })
