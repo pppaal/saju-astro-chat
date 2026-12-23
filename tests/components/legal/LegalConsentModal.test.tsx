@@ -1,19 +1,14 @@
-import React from 'react'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { usePathname } from 'next/navigation'
+import { signOut, useSession } from 'next-auth/react'
 import { vi, describe, it, expect, beforeEach } from 'vitest'
-import { useSession } from 'next-auth/react'
 
-vi.mock('@/hooks/useFocusTrap', () => ({
-  useFocusTrap: () => React.useRef(null),
-}))
-
+let locale = 'ko'
 vi.mock('@/i18n/I18nProvider', () => ({
-  useI18n: () => ({ locale: 'ko', setLocale: vi.fn(), t: (k: string, f?: string) => f ?? k }),
+  useI18n: () => ({ locale, setLocale: vi.fn(), t: (k: string, f?: string) => f ?? k }),
 }))
 
-vi.mock('next/link', () => ({
-  default: ({ children, ...rest }: any) => <a {...rest}>{children}</a>,
-}))
+vi.mock('next/navigation', () => ({ usePathname: vi.fn(() => '/') }))
 
 import LegalConsentModal from '@/components/legal/LegalConsentModal'
 
@@ -37,6 +32,8 @@ async function renderNeedingConsent() {
 describe('LegalConsentModal', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(usePathname).mockReturnValue('/')
+    locale = 'ko'
     global.fetch = vi.fn()
   })
 
@@ -93,10 +90,11 @@ describe('LegalConsentModal', () => {
     fireEvent.click(screen.getByRole('button', { name: '동의하고 계속하기' }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(global.fetch).toHaveBeenLastCalledWith(
-      '/api/me/legal-consent',
-      expect.objectContaining({ method: 'POST' })
-    )
+    expect(global.fetch).toHaveBeenLastCalledWith('/api/me/legal-consent', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ acceptedTerms: true, acceptedPrivacy: true, ageConfirmed: true }),
+    })
   })
 
   it('shows an error and keeps the modal open when submit fails', async () => {
@@ -104,10 +102,12 @@ describe('LegalConsentModal', () => {
     ;(global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ ok: false, status: 500 })
 
     screen.getAllByRole('checkbox').forEach((cb) => fireEvent.click(cb))
-    fireEvent.click(screen.getByRole('button', { name: '동의하고 계속하기' }))
+    const submit = screen.getByRole('button', { name: '동의하고 계속하기' })
+    fireEvent.click(submit)
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/동의 처리에 실패/)
     expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(submit).toBeEnabled()
   })
 
   it('renders the terms and privacy policy links', async () => {
@@ -117,5 +117,34 @@ describe('LegalConsentModal', () => {
       'href',
       '/policy/privacy'
     )
+  })
+
+  it('ticks nothing for anybody, and neither Escape nor a tap beside it is an answer', async () => {
+    await renderNeedingConsent()
+    for (const box of screen.getAllByRole('checkbox')) expect(box).not.toBeChecked()
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+    fireEvent.click(screen.getByRole('dialog'))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves the texts themselves readable, and is back on the next page', async () => {
+    const { rerender } = await renderNeedingConsent()
+    vi.mocked(usePathname).mockReturnValue('/policy/terms')
+    rerender(<LegalConsentModal />)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    vi.mocked(usePathname).mockReturnValue('/profile')
+    rerender(<LegalConsentModal />)
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('lets somebody who does not agree sign out', async () => {
+    locale = 'en'
+    await renderNeedingConsent()
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out instead' }))
+    await waitFor(() => expect(signOut).toHaveBeenCalledWith({ callbackUrl: '/' }))
+    expect(global.fetch).toHaveBeenCalledTimes(1)
   })
 })
