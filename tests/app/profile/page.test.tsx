@@ -407,6 +407,17 @@ describe('people', () => {
     ])
   })
 
+  it.each([
+    ['partner', 'Partner'], // as the oldest entries have it
+    ['lover', 'Partner'],
+    ['crush', 'crush'], // from another form; better the plain word than nothing
+  ])('says who somebody saved as "%s" is', async (relation, said) => {
+    server['GET /api/me/circle'] = () => ok({ data: { people: [{ ...JO, relation }] } })
+    await open()
+    const people = await part('People you saved')
+    expect(within(people).getByText('Jo').parentElement).toHaveTextContent(`Jo${said}`)
+  })
+
   it('takes somebody out of the list after a yes', async () => {
     server['DELETE /api/me/circle?id=p1'] = () => ok({})
     await open()

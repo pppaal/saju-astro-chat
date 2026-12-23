@@ -63,6 +63,10 @@ export function PeopleSection({
       .filter(Boolean)
       .join(', ')
 
+  // The oldest entries say "partner" where we now say "lover".
+  const relationOf = ({ relation }: SavedPerson) =>
+    w.relations[relation === 'partner' ? 'lover' : relation] ?? relation
+
   return (
     <Section title={w.title} lead={w.lead}>
       {people === null ? (
@@ -76,7 +80,7 @@ export function PeopleSection({
                   <div className={styles.what}>
                     <p className={styles.first}>
                       <strong>{person.name}</strong>
-                      <span>{w.relations[person.relation] ?? person.relation}</span>
+                      <span>{relationOf(person)}</span>
                     </p>
                     <p className={styles.note}>{birthOf(person) || w.noBirthday}</p>
                   </div>
