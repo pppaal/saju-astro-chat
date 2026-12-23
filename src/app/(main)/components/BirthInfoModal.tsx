@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronDown, Download } from 'lucide-react'
 import styles from '../main-page.module.css'
 import {
@@ -71,7 +71,17 @@ interface LoadOption {
   timeZone?: string | null
 }
 
-export default function BirthInfoModal({
+/**
+ * 열려 있는 동안만 창을 만든다. 칸은 창이 만들어질 때 한 번 채워지는데, 페이지는 닫힌 창도 트리에 두고 있어
+ * 미리 만들면 그 뒤에 도착하거나 고쳐진 생일 대신 빈 칸 · 옛 값이 열리고, 저장하면 그걸로 덮어썼다.
+ */
+export default function BirthInfoModal(props: BirthInfoModalProps) {
+  const { open } = props
+  if (!open) return null
+  return <BirthInfoWindow {...props} />
+}
+
+function BirthInfoWindow({
   open,
   initial,
   onClose,
@@ -97,7 +107,7 @@ export default function BirthInfoModal({
   // initial 이 안 넘어와도(메인 '생년월일 입력하세요' CTA 처럼) 저장된 내
   // 생년월일이 있으면 그걸로 폼을 채운다 — "매번 비어 보임" 회귀 fix.
   // 단 startBlank("다른 사람으로 보기")면 내 정보로 채우지 않고 빈 폼으로 둔다.
-  const seed = initial ?? (startBlank ? null : getStoredBirthInfo())
+  const [seed] = useState(() => initial ?? (startBlank ? null : getStoredBirthInfo()))
   const [name, setName] = useState(seed?.name || '')
   const [birthDate, setBirthDate] = useState(seed?.birthDate || '')
   // tri-state SSOT(timeToState) — 명시 플래그가 있으면 신뢰(false + '00:00' =
@@ -145,9 +155,26 @@ export default function BirthInfoModal({
   const [someoneElse, setSomeoneElse] = useState(false)
   const savesMine = persist && !someoneElse
   const [options, setOptions] = useState<LoadOption[]>([])
+  // 칸을 하나라도 고치거나 불러왔나 — 그 뒤로는 늦게 온 계정의 생일로 바꾸지 않는다.
+  const touchedRef = useRef(false)
+
+  // 칸을 저장된 한 사람의 값으로 바꾼다 — '불러오기', 그리고 계정의 생일로 채울 때(collect).
+  const fill = useCallback((o: Omit<LoadOption, 'key' | 'label'>) => {
+    if (o.name) setName(o.name)
+    setBirthDate(o.birthDate)
+    setBirthTime(o.birthTime)
+    setTimeUnknown(o.timeUnknown)
+    setGender(o.gender)
+    setCity(o.city)
+    // 저장된 좌표/타임존이 있으면 복원 → 도시가 바로 "설정됨"으로 인정되어
+    // "도시 목록에서 선택" 안내가 안 뜬다. 좌표가 없는(구버전) 옵션이면 null 로
+    // 두어 사용자가 dropdown 에서 다시 골라 좌표를 채우도록 유도한다.
+    setLatitude(o.latitude ?? null)
+    setLongitude(o.longitude ?? null)
+    setTimeZone(o.timeZone ?? null)
+  }, [])
 
   useEffect(() => {
-    if (!open) return
     let cancelled = false
 
     // 즉시: 로컬 저장본이 있으면 '내 정보'를 먼저 노출해 "불러오기" 버튼이
@@ -182,7 +209,7 @@ export default function BirthInfoModal({
             const data = await res.json()
             const u = data?.user
             if (u && (u.birthDate || u.birthTime)) {
-              opts.push({
+              const me: LoadOption = {
                 key: 'me',
                 label: isKo ? '내 정보' : 'My info',
                 sub: u.name || undefined,
@@ -195,7 +222,19 @@ export default function BirthInfoModal({
                 latitude: u.latitude ?? null,
                 longitude: u.longitude ?? null,
                 timeZone: u.tzId ?? null,
-              })
+              }
+              opts.push(me)
+              // 내 정보 창은 손대기 전까지 계정의 생일을 따른다 — 이 기기에 저장본이 없거나(새 폰) 계정보다
+              // 오래됐으면, 빈 칸 · 옛 값이 저장되며 계정을 덮어쓴다.
+              if (!cancelled && persist && !startBlank && !touchedRef.current && me.birthDate) {
+                // 시각을 적은 적이 없으면 '모름' 체크 대신 빈 칸 — 위 처음 값과 같은 규칙.
+                const timeUnknown =
+                  u.birthTimeUnknown === true || (Boolean(u.birthTime) && me.timeUnknown)
+                // 저장본이 있으면, 계정의 생일이 빠진 칸 없이 그대로 저장할 수 있을 때만 바꾼다.
+                const complete =
+                  me.gender && (me.birthTime || timeUnknown) && (!me.city || me.latitude != null)
+                if (complete || !seed?.birthDate) fill({ ...me, timeUnknown })
+              }
             }
           }
         } catch {
@@ -258,11 +297,10 @@ export default function BirthInfoModal({
     return () => {
       cancelled = true
     }
-  }, [open, isKo, accountApis])
-
-  if (!open) return null
+  }, [isKo, accountApis, persist, startBlank, seed, fill])
 
   const applyPatch = (patch: BirthFieldsPatch) => {
+    touchedRef.current = true
     if (patch.birthDate !== undefined) setBirthDate(patch.birthDate)
     if (patch.birthTime !== undefined) setBirthTime(patch.birthTime)
     if (patch.timeUnknown !== undefined) setTimeUnknown(patch.timeUnknown)
@@ -277,20 +315,11 @@ export default function BirthInfoModal({
   }
 
   const applyOption = (o: LoadOption) => {
+    touchedRef.current = true
     // 지인을 보다가 이름 없는 '내 정보'로 돌아와도 그 사람 이름이 남지 않게.
-    if (o.name || someoneElse) setName(o.name)
+    if (someoneElse) setName('')
+    fill(o)
     setSomeoneElse(o.key !== 'me')
-    setBirthDate(o.birthDate)
-    setBirthTime(o.birthTime)
-    setTimeUnknown(o.timeUnknown)
-    setGender(o.gender)
-    setCity(o.city)
-    // 저장된 좌표/타임존이 있으면 복원 → 도시가 바로 "설정됨"으로 인정되어
-    // "도시 목록에서 선택" 안내가 안 뜬다. 좌표가 없는(구버전) 옵션이면 null 로
-    // 두어 사용자가 dropdown 에서 다시 골라 좌표를 채우도록 유도한다.
-    setLatitude(o.latitude ?? null)
-    setLongitude(o.longitude ?? null)
-    setTimeZone(o.timeZone ?? null)
     setLoadOpen(false)
   }
 
@@ -424,7 +453,10 @@ export default function BirthInfoModal({
         type="text"
         className={styles.modalInput}
         value={name}
-        onChange={(e) => setName(e.target.value)}
+        onChange={(e) => {
+          touchedRef.current = true
+          setName(e.target.value)
+        }}
         placeholder={nameLast ? undefined : isKo ? '이름 (선택)' : 'Name (optional)'}
         maxLength={64}
         autoComplete="name"
