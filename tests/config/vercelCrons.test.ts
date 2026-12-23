@@ -124,7 +124,8 @@ describe('vercel.json crons — social schedules', () => {
       ['/api/cron/threads-token-refresh', '30 20 * * 1'],
       ['/api/cron/ig-token-refresh', '40 20 * * 1'],
       ['/api/cron/social-insights', '30 22 * * *'],
-      ['/api/cron/indexnow', '30 22 * * *'],
+      // A quarter past midnight in New York: the daily texts have just changed.
+      ['/api/cron/indexnow', '15 5 * * *'],
     ]
     for (const [p, s] of unchanged) expect(schedulesFor(p), p).toEqual([s])
   })
