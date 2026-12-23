@@ -353,7 +353,7 @@ export function ShareLifeButton({ data }: { data: LifeShareData }) {
             : 'Share link'}
       </button>
       {error ? <span style={{ fontSize: 12, color: SHARE_ERROR_TEXT }}>{error}</span> : null}
-      {ready ? <ReadyLink link={ready} isKo={isKo} color={SHARE_BUTTON_TEXT} /> : null}
+      {ready ? <ReadyLink link={ready} isKo={isKo} /> : null}
 
       {/* 캡처용 화면 밖 카드 — rendering/preview 동안만 마운트. */}
       {imgPhase !== 'idle' && (

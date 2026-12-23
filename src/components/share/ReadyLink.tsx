@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { handOff } from '@/components/calendar/fortune/shareLink'
+import { SHARE_BUTTON_TEXT } from '@/components/calendar/shareColors'
 
 export interface MadeLink {
   url: string
@@ -16,11 +17,11 @@ export interface MadeLink {
 export function ReadyLink({
   link: { url, title, text },
   isKo,
-  color,
+  color = SHARE_BUTTON_TEXT,
 }: {
   link: MadeLink
   isKo: boolean
-  color: string
+  color?: string
 }) {
   const [copied, setCopied] = useState(false)
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
