@@ -28,6 +28,7 @@ import {
   SUIT_LABELS,
 } from '@/lib/tarot/cardPages'
 import { cardPicture } from '@/lib/tarot/cardPicture'
+import type { Card } from '@/lib/tarot/data'
 import { DailyStep } from '../DailyStep'
 import { CARD_WORDS } from '../words'
 import styles from './card.module.css'
@@ -170,7 +171,7 @@ export default async function TarotCardPage({ params }: Props) {
   })
 
   const face = <CardFace cardId={card.id} alt={w.picture(card)} size="large" first />
-  const link = (to: typeof card, note: string) => ({
+  const link = (to: Card, note: string) => ({
     href: `/tarot/cards/${cardSlug(to.name)}`,
     label: cardDisplayName(to, locale),
     note,
