@@ -280,12 +280,12 @@ export const TALK: Readonly<Record<number, TalkScene>> = {
   },
   10: {
     any: [
-      'Not in the heat of it. Saturday at ten, after the second cup.',
-      '한창 다툴 때는 하지 마세요. 토요일 열 시, 두 번째 잔을 마신 뒤에요.',
+      'Not in the heat of it. Saturday at ten, after the second coffee.',
+      '한창 다툴 때는 하지 마세요. 토요일 아침 열 시, 커피를 두 잔째 마신 뒤에요.',
     ],
     young: [
       'Not in the heat of it. Saturday at ten, after the pancakes.',
-      '한창 다툴 때는 하지 마세요. 토요일 열 시, 팬케이크를 먹은 뒤에요.',
+      '한창 다툴 때는 하지 마세요. 토요일 아침 열 시, 팬케이크를 먹은 뒤에요.',
     ],
   },
   11: {
