@@ -51,13 +51,14 @@ describe('generateDayPillarPosts', () => {
     })
   })
 
-  it('contains personality/career/love sections and the /destiny-map CTA link', () => {
+  // The article promises a free reading. It used to lead to the paid chat.
+  it('contains personality/career/love sections and leads to the free reading', () => {
     posts.forEach((post) => {
       expect(post.content).toContain('Personality')
       expect(post.content).toContain('Career')
       expect(post.content).toContain('Love')
-      expect(post.content).toContain('](/destiny-map)')
-      expect(post.contentKo).toContain('](/destiny-map)')
+      expect(post.content).toContain('[free Saju reading](/integrated-report)')
+      expect(post.contentKo).toContain('[무료 사주 풀이](/integrated-report)')
     })
   })
 

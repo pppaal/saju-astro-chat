@@ -9,7 +9,8 @@
     "categoryKo": "사주",
     "icon": "四",
     "date": "2024-12-15",
-    "readTime": 8
+    "readTime": 8,
+    "featured": true
   },
   {
     "slug": "understanding-western-astrology-birth-chart",
@@ -75,7 +76,7 @@
     "slug": "is-ai-tarot-accurate",
     "title": "Is AI Tarot Accurate? How AI Tarot Readings Actually Work",
     "titleKo": "AI 타로 정확할까? AI 타로의 원리와 활용법",
-    "excerpt": "AI tarot isn't a prediction machine — it's a structured way to reflect on your question. Here's how AI tarot readings actually work and how to get the most out of one.",
+    "excerpt": "AI tarot can't predict the future. It's a structured way to think about your question. How a reading works, and how to get the most out of one.",
     "excerptKo": "AI 타로는 미래를 맞히는 기계가 아니라 질문을 구조적으로 들여다보는 도구예요. AI 타로가 실제로 어떻게 작동하는지, 그리고 잘 활용하는 법을 알려드립니다.",
     "category": "Tarot",
     "categoryKo": "타로",
