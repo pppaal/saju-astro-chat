@@ -34,6 +34,8 @@ export const SERIES_DAYS = 370
 export function slowBodies(): string[] {
   return ['Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto', nodeName()]
 }
+/** 달·날 줄에 적는 느린 행성 — slowBodies 에서 교점을 뺀 것(교점은 방향이라 줄마다 적을 일이 아니다). */
+export const SLOW_PLANETS = ['Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'] as const
 /** 빠른 트랜짓 천체(14일 정확각 목록). 달은 하루 ~13° 라 넣지 않는다. */
 export const FAST_BODIES = ['Sun', 'Mercury', 'Venus', 'Mars'] as const
 /** 정지를 보는 천체 — 해·달은 역행하지 않고 교점의 '정지'는 흔들림이다. */
@@ -193,6 +195,27 @@ export function natalTargets(
   }
   return out
 }
+
+/** 한 사람의 본명 차트와 마스크(시각·장소 미상이면 앵글 없음, 시각 미상이면 달 없음). */
+export interface NatalSkySide {
+  chart: Chart
+  placeUnreliable: boolean
+  timeUnknown: boolean
+}
+
+const KEY_POINTS: ReadonlySet<string> = new Set([
+  'Sun',
+  'Moon',
+  'Mercury',
+  'Venus',
+  'Mars',
+  'Ascendant',
+  'MC',
+])
+
+/** 달·날 줄에 적는 본명 점 — 사람의 삶에서 바로 읽히는 일곱 점(마스크 적용). */
+export const keyTargets = (side: NatalSkySide): NatalTarget[] =>
+  natalTargets(side.chart, [], side).filter((t) => KEY_POINTS.has(t.name))
 
 export interface ExactHit {
   body: string

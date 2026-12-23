@@ -7,9 +7,11 @@
  * daily 가 매일 만료되므로, 워밍 없이는 "그날 첫 답변"마다 무거운 천체력 빌드가
  * critical path 에서 돈다 → 진입 시 미리 워밍해 첫 답변을 빠르게.
  */
-import { buildDestinyContext, counselorDayAnchor } from './counselorContext'
-import { buildYearDetail, yearCoveredByMonthsAhead } from './lifeMap'
-import { pickDetailYears } from './lifeYearQuery'
+import { buildDestinyContext, counselorDayAnchor, DAILY_WINDOW_DAYS } from './counselorContext'
+import { addDaysYmd, ymdInTz } from './fullDate'
+import { buildYearDetail, yearCoveredByMonthsAhead, type LifeMapPerson } from './lifeMap'
+import { pickDetailMonths, pickDetailYears } from './lifeYearQuery'
+import { buildMonthDays, monthLeftBy } from './monthDays'
 import { koStructuralLabels } from '@/lib/llm/koStructuralLabels'
 import { resolveUserTz, type DestinySources } from './counselorRequest'
 import { getNowInTimezone } from '@/lib/datetime'
@@ -609,10 +611,40 @@ async function buildAndCacheContext(
 }
 
 /**
+ * 턴마다 붙이는 표(그해 달마다 · 그 달의 날마다)의 한 사람 — 출생 정규화(정오 앵커·출생 tz·좌표 폴백·
+ * 성별)는 ensureCounselorContext 와 같은 resolver 를 거친다. 생일이 없으면 null.
+ */
+function turnTablePerson(body: CounselorBirthInput, now: Date) {
+  const birthYear = Number((body.birthDate ?? '').slice(0, 4))
+  if (!birthYear) return null
+  const anchor = resolveBirthTimeAnchor(body.birthTime, body.birthTimeUnknown)
+  const timeZone = resolveBirthTimezone(
+    {
+      timezone: body.timezone,
+      latitude: body.birthCityUnknown ? undefined : body.latitude,
+      longitude: body.birthCityUnknown ? undefined : body.longitude,
+    },
+    { context: 'counselorTurnTables' }
+  )
+  const person: LifeMapPerson = {
+    birthDate: body.birthDate ?? '',
+    birthTime: anchor.time,
+    gender: normalizeGender(body.gender) === 'female' ? 'female' : 'male',
+    timeZone,
+    latitude: body.latitude ?? defaultLatitudeFor(timeZone),
+    longitude: body.longitude ?? defaultLongitudeFor(timeZone),
+    birthTimeUnknown: anchor.timeUnknown,
+    birthCityUnknown:
+      !!body.birthCityUnknown || (body.latitude === undefined && body.longitude === undefined),
+  }
+  const at = counselorDayAnchor(getNowInTimezone(timeZone, now), timeZone)
+  return { person, birthYear, at, today: ymdInTz(now, timeZone) }
+}
+
+/**
  * 이번 턴의 '그해 달마다'(## YEAR DETAIL) — 질문(없으면 바로 앞 사용자 턴)이 12개월 창(## MONTHS AHEAD)
  * 밖의 해·나이·나이대를 짚으면 그해의 달 12줄(향후 월운과 같은 칸)을 낸다. 많아야 2개 해. 사주가
- * 꺼졌거나 짚은 해가 없으면 ''. 캐시하지 않는다(질문마다 다르고 계산이 가볍다). 출생 정규화(정오
- * 앵커·출생 tz·좌표 폴백·성별)는 ensureCounselorContext 와 같은 resolver 를 거친다.
+ * 꺼졌거나 짚은 해가 없으면 ''. 캐시하지 않는다(질문마다 다르고 계산이 가볍다).
  */
 export function buildCounselorYearDetail(
   body: CounselorBirthInput,
@@ -622,43 +654,43 @@ export function buildCounselorYearDetail(
   texts: readonly string[],
   now: Date = new Date()
 ): string {
-  if (!sources.saju) return ''
-  const [birthYear] = (body.birthDate ?? '').split('-').map(Number)
-  if (!Number.isFinite(birthYear)) return ''
-  const anchor = resolveBirthTimeAnchor(body.birthTime, body.birthTimeUnknown)
-  const tz = resolveBirthTimezone(
-    {
-      timezone: body.timezone,
-      latitude: body.birthCityUnknown ? undefined : body.latitude,
-      longitude: body.birthCityUnknown ? undefined : body.longitude,
-    },
-    { context: 'counselorYearDetail' }
-  )
-  const localNow = getNowInTimezone(tz, now)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  const today = `${localNow.year}-${pad(localNow.month)}-${pad(localNow.day)}`
+  const who = sources.saju ? turnTablePerson(body, now) : null
+  if (!who) return ''
+  const { person, birthYear, at, today } = who
   const years = pickDetailYears(texts, {
     birthYear,
-    currentYear: localNow.year,
-    isCovered: (y) => yearCoveredByMonthsAhead(y, today, tz),
+    currentYear: Number(today.slice(0, 4)),
+    isCovered: (y) => yearCoveredByMonthsAhead(y, today, person.timeZone),
   })
-  if (!years.length) return ''
-  const cityUnknown =
-    !!body.birthCityUnknown || (body.latitude === undefined && body.longitude === undefined)
-  const person = {
-    birthDate: body.birthDate ?? '',
-    birthTime: anchor.time,
-    gender: (normalizeGender(body.gender) === 'female' ? 'female' : 'male') as 'female' | 'male',
-    timeZone: tz,
-    latitude: body.latitude ?? defaultLatitudeFor(tz),
-    longitude: body.longitude ?? defaultLongitudeFor(tz),
-    birthTimeUnknown: anchor.timeUnknown,
-    birthCityUnknown: cityUnknown,
-  }
-  const at = counselorDayAnchor(localNow, tz)
   const text = years
     .map((y) => buildYearDetail(person, y, lang, at))
     .filter(Boolean)
     .join('\n\n')
+  return lang === 'ko' ? koStructuralLabels(text) : text
+}
+
+/**
+ * 이번 턴의 '그 달의 날마다'(## MONTH DAYS) — 질문이 달을 짚으면('2031년 5월', 'March 2027', '다음 달')
+ * 그 달의 날마다를 낸다. 많아야 2개 달. 남은 날이 모두 ## DAILY 14일에 드는 이번 달은 내지 않는다.
+ * '이번 달'·'다음 달'과 (오늘)·(지난 날) 표시는 보는 사람의 날짜 기준. 캐시하지 않는다.
+ */
+export async function buildCounselorMonthDays(
+  body: CounselorBirthInput,
+  lang: 'ko' | 'en',
+  sources: DestinySources,
+  texts: readonly string[],
+  now: Date = new Date()
+): Promise<string> {
+  const who = sources.saju || sources.astro ? turnTablePerson(body, now) : null
+  if (!who) return ''
+  const today = ymdInTz(now, resolveUserTz(body))
+  const dailyThrough = addDaysYmd(who.today, DAILY_WINDOW_DAYS - 1)
+  const months = pickDetailMonths(texts, {
+    birthYear: who.birthYear,
+    today,
+    isCovered: (m) => monthLeftBy(m, today, dailyThrough),
+  })
+  if (!months.length) return ''
+  const text = await buildMonthDays(who.person, months, lang, { now: who.at, today, sources })
   return lang === 'ko' ? koStructuralLabels(text) : text
 }

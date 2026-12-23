@@ -22,6 +22,7 @@ import { getUserDisplayName } from '@/lib/user/displayName'
 const mockGetServerSession = vi.fn()
 const mockEnsureCounselorContext = vi.fn()
 const mockBuildCounselorYearDetail = vi.fn()
+const mockBuildCounselorMonthDays = vi.fn()
 const mockStreamClaudeAsSSE = vi.fn()
 const mockRateLimit = vi.fn()
 const mockCanUseCredits = vi.fn()
@@ -43,6 +44,7 @@ vi.mock('@/lib/rateLimit', () => ({
 vi.mock('@/lib/destiny/counselorContextCache', () => ({
   ensureCounselorContext: (...args: any[]) => mockEnsureCounselorContext(...args),
   buildCounselorYearDetail: (...args: any[]) => mockBuildCounselorYearDetail(...args),
+  buildCounselorMonthDays: (...args: any[]) => mockBuildCounselorMonthDays(...args),
 }))
 vi.mock('@/lib/llm/claudeSSE', () => ({
   streamClaudeAsSSE: (...args: any[]) => mockStreamClaudeAsSSE(...args),
@@ -622,6 +624,8 @@ describe('/api/counselor/realtime — astro-only data path and the rich voice', 
       stableContext: ASTRO_STABLE,
       dailyContext: ASTRO_DAILY,
     })
+    mockBuildCounselorYearDetail.mockReturnValue('')
+    mockBuildCounselorMonthDays.mockResolvedValue('')
     mockStreamClaudeAsSSE.mockResolvedValue(new NextResponse('stream-ok'))
   })
 
@@ -661,9 +665,41 @@ describe('/api/counselor/realtime — astro-only data path and the rich voice', 
   })
 
   it('year detail: nothing appended when the builder returns nothing', async () => {
-    mockBuildCounselorYearDetail.mockReturnValue('')
     const arg = await send({ sources: { saju: true, astro: true } })
     expect(arg.userPrompt).toContain(`<daily_context>\n${ASTRO_DAILY}\n</daily_context>`)
+  })
+
+  // 질문이 달을 짚으면 그 달의 날마다도 붙는다.
+  const MAY_2031 = [{ role: 'user', content: 'How is May 2031 for me?' }]
+  it('month days: appended after the year detail', async () => {
+    mockBuildCounselorYearDetail.mockReturnValue('## YEAR DETAIL 2031 (months)\n2031-02-04 row')
+    mockBuildCounselorMonthDays.mockResolvedValue('## MONTH DAYS 2031-05 (days)\n2031-05-01 row')
+    const arg = await send({ sources: { saju: true, astro: true }, messages: MAY_2031 })
+    expect(arg.userPrompt).toContain(
+      `<daily_context>\n${ASTRO_DAILY}\n\n## YEAR DETAIL 2031 (months)\n2031-02-04 row\n\n## MONTH DAYS 2031-05 (days)\n2031-05-01 row\n</daily_context>`
+    )
+    expect(mockBuildCounselorMonthDays.mock.calls[0].slice(2, 4)).toEqual([
+      { saju: true, astro: true },
+      ['How is May 2031 for me?'],
+    ])
+  })
+
+  // 두 표는 서로 기대지 않는다 — 하나가 실패해도 다른 하나와 답은 간다. 이번 턴에 못 만든 소스는 끈다.
+  it('month days: one table failing never blocks the other; an unavailable source is off', async () => {
+    mockBuildCounselorYearDetail.mockImplementation(() => {
+      throw new Error('boom')
+    })
+    mockBuildCounselorMonthDays.mockResolvedValue('## MONTH DAYS 2031-05 (days)\n2031-05-01 row')
+    mockEnsureCounselorContext.mockResolvedValue({
+      stableContext: ASTRO_STABLE,
+      dailyContext: ASTRO_DAILY,
+      unavailable: ['astro'],
+    })
+    const arg = await send({ sources: { saju: true, astro: true }, messages: MAY_2031 })
+    expect(arg.userPrompt).toContain(
+      `<daily_context>\n${ASTRO_DAILY}\n\n## MONTH DAYS 2031-05 (days)\n2031-05-01 row\n</daily_context>`
+    )
+    expect(mockBuildCounselorMonthDays.mock.calls[0][2]).toEqual({ saju: true, astro: false })
   })
 
   it('astro-only: the astrology blocks reach the model unchanged', async () => {

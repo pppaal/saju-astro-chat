@@ -104,11 +104,11 @@ function sections(prompt: string, heads: string[]): string[] {
 }
 
 // 크기 상한(글자). 데모(둘 다 EN 9,168자) + 평생의 흐름 + '한눈에' 완결 + 한 타임라인 + H9 문장 그대로 +
-// 인생 전체를 걷는 모양(EN 약 550자).
+// 인생 전체를 걷는 모양(EN 약 550자) + 짚어 물은 달의 날들(EN 약 170자).
 // 옛 V2/스타일 C 판은 둘 다 EN 20,477 · 사주만 16,647 · 점성만 14,417 · KO 둘 다 10,137 이었다.
 const MAX_CHARS: Record<PromptLang, Record<ModeName, number>> = {
-  en: { both: 11300, 'saju-only': 10200, 'astro-only': 9700 },
-  ko: { both: 6000, 'saju-only': 5450, 'astro-only': 5150 },
+  en: { both: 11400, 'saju-only': 10300, 'astro-only': 9800 },
+  ko: { both: 6050, 'saju-only': 5500, 'astro-only': 5200 },
 }
 
 describe('destiny counselor prompt — each single-source mode stands on its own', () => {
@@ -405,12 +405,14 @@ describe('destiny counselor prompt — length follows the question', () => {
               'about 900 to 1,300 words. Open with a bold one-line portrait. Then five sections, each under a short bold heading in your own words',
               'about 450 to 700 words. A bold one-line answer first',
               "A day or this week: about 150 to 250 words, from that day's rows",
+              'A month they name (MONTH DAYS holds its days): about 300 to 500 words',
               'A follow-up: about 250 to 450 words',
             ]
           : [
               '약 2,800~4,000자예요. 그 사람을 그리는 굵은 한 줄로 열고, 굵은 짧은 제목',
               '약 1,700~2,500자예요. 굵은 한 줄 답이 먼저고',
               '하루나 이번 주는 약 400~700자로, 그날의 줄로 말해요.',
+              "어느 달을 짚어 물으면('그 달의 날마다'에 그 달의 날이 있어요) 약 1,200~1,900자로",
               '이어지는 질문은 약 800~1,400자예요.',
             ]
       const at = lengths.map((l) => prompt.indexOf(l))

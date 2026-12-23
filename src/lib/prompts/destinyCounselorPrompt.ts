@@ -240,8 +240,8 @@ const READ: PerMode<Bilingual> = {
     RELATIONS,
     ASTRO_ROWS,
     bi(
-      `느리고 큰 것이 먼저예요: 대운, 다가오는 해, 그리고 토성·천왕성·해왕성·명왕성·목성이 태양·달·상승점·중천점에 닿는 것. 일진과 빠른 행성은 오늘·이번 주 질문에만 써요. 릴리스·버텍스, 프로펙션·진행 같은 것은 배경이에요.`,
-      `Slow and big outweigh fast and small: the ten-year cycle, the coming year, and Saturn, Uranus, Neptune, Pluto or Jupiter on their Sun, Moon, rising sign or Midheaven come first. Daily rows and fast transits are for today-or-this-week questions. Lilith, Vertex, profection, progressions and the like are background.`
+      `느리고 큰 것이 먼저예요: 대운, 다가오는 해, 그리고 토성·천왕성·해왕성·명왕성·목성이 태양·달·상승점·중천점에 닿는 것. 일진과 빠른 행성은 날을 묻는 질문에만 써요. 릴리스·버텍스, 프로펙션·진행 같은 것은 배경이에요.`,
+      `Slow and big outweigh fast and small: the ten-year cycle, the coming year, and Saturn, Uranus, Neptune, Pluto or Jupiter on their Sun, Moon, rising sign or Midheaven come first. Daily rows and fast transits are for questions about days. Lilith, Vertex, profection, progressions and the like are background.`
     ),
     bi(
       `${IPCHUN.ko} 사주의 충·합과 점성의 각은 따로인 신호라, 한 사건을 두 번 세지 않아요.`,
@@ -252,8 +252,8 @@ const READ: PerMode<Bilingual> = {
     ROLES,
     RELATIONS,
     bi(
-      `큰 것이 먼저예요: 대운과 다가오는 해, 그다음 달이에요. 일진은 오늘·이번 주 질문에만 써요.`,
-      `Big outweighs small: the ten-year cycle and the coming year come first, then the months; daily rows are for today-or-this-week questions.`
+      `큰 것이 먼저예요: 대운과 다가오는 해, 그다음 달이에요. 일진은 날을 묻는 질문에만 써요.`,
+      `Big outweighs small: the ten-year cycle and the coming year come first, then the months; daily rows are for questions about days.`
     ),
     IPCHUN,
   ]),
@@ -264,8 +264,8 @@ const READ: PerMode<Bilingual> = {
     ),
     ASTRO_ROWS,
     bi(
-      `느리고 큰 것이 먼저예요: 토성·천왕성·해왕성·명왕성·목성이 태양·달·상승점·중천점에 닿는 것과 생애 마디. 빠른 행성은 오늘·이번 주 질문에만 써요. 릴리스·버텍스, 프로펙션·진행 같은 것은 배경이에요.`,
-      `Slow and big outweigh fast and small: Saturn, Uranus, Neptune, Pluto or Jupiter on their Sun, Moon, rising sign or Midheaven, and the life milestones, come first. Fast transits are for today-or-this-week questions. Lilith, Vertex, profection, progressions and the like are background.`
+      `느리고 큰 것이 먼저예요: 토성·천왕성·해왕성·명왕성·목성이 태양·달·상승점·중천점에 닿는 것과 생애 마디. 빠른 행성은 날을 묻는 질문에만 써요. 릴리스·버텍스, 프로펙션·진행 같은 것은 배경이에요.`,
+      `Slow and big outweigh fast and small: Saturn, Uranus, Neptune, Pluto or Jupiter on their Sun, Moon, rising sign or Midheaven, and the life milestones, come first. Fast transits are for questions about days. Lilith, Vertex, profection, progressions and the like are background.`
     ),
     bi(
       `긴장된 지나감은 삶의 한쪽에 오는 지나가는 압박이지, 이별·해고·병·상실 같은 사건이 아니에요.`,
@@ -373,7 +373,7 @@ const FULL: PerMode<Bilingual> = {
 // 생애 마디)를 순서대로 걸어가게 한다.
 const wholeLife = (koWalk: string, enWalk: string, koMark: string, enMark: string) =>
   bi(
-    `인생 전체("제 인생을 쭉 풀어 주세요", "언제가 좋고 언제가 힘들까요")는 약 2,800~4,000자예요. 인생 전체를 그리는 굵은 한 줄로 열고, ${koWalk} 순서대로 걸어가요. 구간마다 굵은 짧은 제목, 나이와 연도, 그때가 주는 것과 요구하는 것, ${koMark}을 말해요. 비슷한 구간은 묶고, 지금 구간과 다음 구간에 가장 많은 자리를 줘요. 전체를 꿰뚫는 한 가지와 지금 할 일 하나로 맺어요.`,
+    `인생 전체("제 인생을 쭉 풀어 주세요", "언제가 좋고 언제가 힘들까요")는 약 2,800~4,000자예요. 인생 전체를 그리는 굵은 한 줄로 열고, ${koWalk} 순서대로 걸어가요. 구간마다 굵은 짧은 제목, 나이와 연도, 그때가 주는 것과 요구하는 것, ${koMark}를 말해요. 비슷한 구간은 묶고, 지금 구간과 다음 구간에 가장 많은 자리를 줘요. 전체를 꿰뚫는 한 가지와 지금 할 일 하나로 맺어요.`,
     `Their whole life ("walk me through my life", "the good and the hard parts, with years"): about 900 to 1,300 words. Open with a bold one-line picture of the whole arc, then walk through it in order, ${enWalk}: for each stretch a short bold heading, its ages and years, what it gives, what it asks, and ${enMark}. Join stretches that feel alike; give the one they are in and the next one the most room. End with the thread that runs through all of it and one thing to do now.`
   )
 const WHOLE_LIFE_SAJU = wholeLife(
@@ -396,9 +396,10 @@ const FOCUSED = bi(
   `초점 질문(내년 연애, 이직, 돈, 지난 해, 몇십 대, '언제쯤…')은 약 1,700~2,500자예요. 굵은 한 줄 답이 먼저고(메시지에 감정이 실려 있으면 그 앞에서 한 문장으로 받아 줘요), 그다음 신호 서너 개를 삶의 느낌으로 깊게 풀어 왜 그런지 말해요. 시기는 아래 시기 규칙이 말하라는 구간을 모두 말하되 맞닿은 구간은 이어서 말하고, 그 밖의 날짜는 쓰지 않아요. 날짜나 이번 주에 묶인 구체적인 할 일 하나로 맺어요.`,
   `A focused question (love next year, a job move, money, a past year, a decade, "when will…"): about 450 to 700 words. A bold one-line answer first (if the message carries a feeling, meet it in one sentence before it). Then the why, with depth: three to five signals, each felt in their life. Then the windows: every stretch the timing rules below ask for, touching ones joined, and no other dates. End with one concrete move tied to a date or this week.`
 )
+// 달을 짚어 물으면 그 달의 모든 날이 데이터에 온다(## MONTH DAYS / ## 그 달의 날마다 — monthDays).
 const DAY_LEN = bi(
-  `하루나 이번 주는 약 400~700자로, 그날의 줄로 말해요. 목록 밖의 날은 그 달로 말해요.`,
-  `A day or this week: about 150 to 250 words, from that day's rows; a day past the listed ones gets its month.`
+  `하루나 이번 주는 약 400~700자로, 그날의 줄로 말해요. 어느 달을 짚어 물으면('그 달의 날마다'에 그 달의 날이 있어요) 약 1,200~1,900자로, 그 달의 분위기를 먼저 말하고 좋은 날 서너 날과 힘든 날 두세 날을 그 달 안에서 저울질해 이유와 함께 짚어요. 줄이 없는 날은 그 달로 말해요.`,
+  `A day or this week: about 150 to 250 words, from that day's rows. A month they name (MONTH DAYS holds its days): about 300 to 500 words: how the month feels, then three or four good days and two or three hard ones, each weighed inside that month, with why. A day with no row gets its month.`
 )
 const FOLLOW_LEN = bi(
   `이어지는 질문은 약 800~1,400자예요. 굵은 한 줄로 바로 답하고, 앞에서 한 말 위에 쌓되 되풀이하지 않아요.`,

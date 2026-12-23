@@ -132,7 +132,7 @@ export interface LifeMap {
 
 // ─── 사주 본명 재료(대운·세운·월운 줄과 같은 값) ───────────────────────────────────────────────
 
-const sajuFactsOf = (p: LifeMapPerson, now: Date): SajuFacts =>
+export const sajuFactsOf = (p: LifeMapPerson, now: Date): SajuFacts =>
   collectSajuFacts({
     birthDate: p.birthDate,
     birthTime: p.birthTime,

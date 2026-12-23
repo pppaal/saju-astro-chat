@@ -54,7 +54,7 @@ import {
 } from '@/lib/destiny/relationTokens'
 import { monthTimelineWindows } from '@/lib/destiny/monthTimeline'
 import { formatPillarAlt, natalPillarStability } from '@/lib/destiny/natalStability'
-import { lastAndNextCivilBirthday } from '@/lib/destiny/fullDate'
+import { lastAndNextCivilBirthday, weekdayOf } from '@/lib/destiny/fullDate'
 import { calculateProfection } from '@/lib/astrology/foundation/profections'
 import { toChart } from '@/lib/astrology/foundation/astrologyService'
 import { extendChartWithExtraPoints } from '@/lib/astrology/foundation/extraPoints'
@@ -192,9 +192,6 @@ const STAGE_EN: Record<string, string> = {
 // 예전 이 파일엔 특수격 전용 영어 표가 따로 있어 건록격이 화면('Geonrok (Officer stipend)')과
 // 다른 이름으로 LLM 에 갔다(G13).
 
-const WEEKDAY_KO = ['일', '월', '화', '수', '목', '금', '토']
-const WEEKDAY_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-
 /**
  * 상담사 컨텍스트 신살 화이트리스트(KO 라벨) — 키는 엔진이 실제로 내는 신살 이름
  * (shinsal.ts ShinsalHit['kind']) 그대로여야 한다. 예전 '문창귀인'·'과숙' 키는 엔진이
@@ -295,7 +292,6 @@ function buildIljinWindowBlock(
   const L = (ko: string, en: string) => (locale === 'ko' ? ko : en)
   const sib = (s?: string) => (locale === 'en' ? sibEN(s) : s || '-')
   const pad = (n: number) => String(n).padStart(2, '0')
-  const wdNames = locale === 'en' ? WEEKDAY_EN : WEEKDAY_KO
   const lines: string[] = []
   const DAY_MS = 86400000
   const todayMs = Date.UTC(localToday.year, localToday.month - 1, localToday.day)
@@ -321,7 +317,6 @@ function buildIljinWindowBlock(
     }
     const found = cal.find((c) => c.day === wd)
     if (!found) continue
-    const wday = wdNames[dt.getUTCDay()]
     // '오늘'·'내일' 표지는 사용자(보는 사람)의 날짜에 단다 — 행 날짜는 출생 tz 민용 날짜(한 시계)
     // 그대로지만, 사용자가 묻는 '오늘'은 자기 현지 날짜다. 예전엔 출생 tz 날짜에 '오늘'을 달고
     // 보는 사람 날짜엔 따로 표지를 달아, LA 에서 보는 서울 출생자의 '오늘'이 하루 앞 행을
@@ -333,7 +328,7 @@ function buildIljinWindowBlock(
     // 날짜는 늘 YYYY-MM-DD(연도 없는 MM-DD 는 모델이 해를 잘못 읽는다).
     const dateLabel = `${wy}-${pad(wm)}-${pad(wd)}`
     lines.push(
-      `${dateLabel} ${wday}${tag} ${found.heavenlyStem}${found.earthlyBranch} (${sib(found.sibsin?.cheon)}/${sib(found.sibsin?.ji)}): ${formatPeriodFacts(natal, found.heavenlyStem, found.earthlyBranch, locale, { love: false })}`
+      `${dateLabel} ${weekdayOf(dateLabel, locale)}${tag} ${found.heavenlyStem}${found.earthlyBranch} (${sib(found.sibsin?.cheon)}/${sib(found.sibsin?.ji)}): ${formatPeriodFacts(natal, found.heavenlyStem, found.earthlyBranch, locale, { love: false })}`
     )
   }
   if (!lines.length) return ''

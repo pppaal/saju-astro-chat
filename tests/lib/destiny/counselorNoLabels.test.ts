@@ -1,6 +1,6 @@
 /**
  * 엔진의 좋다·나쁘다 라벨이 모델에 닿지 않는다 — 세 모드(둘 다·사주만·점성만) × 두 언어 × 여러 사람의
- * 상담 데이터(stable·daily·그해 달마다)와 시스템 프롬프트 전체를 훑는다.
+ * 상담 데이터(stable·daily·그해 달마다·그 달의 날마다)와 시스템 프롬프트 전체를 훑는다.
  *
  * 왜 라벨을 뺐는지와 찾는 패턴은 tests/helpers/engineLabels.ts. 판정 함수(monthJudgment)는 쓰는 곳이
  * 없어져 지웠고, 같은 말이 다른 길로 다시 들어오면 이 테스트가 잡는다. 궁합 상담은
@@ -18,7 +18,8 @@ vi.unmock('@/lib/astrology/foundation/ephe')
 
 const { describeRealEphemeris } = await import('../../helpers/realEphemeris')
 const { buildDestinyContext } = await import('@/lib/destiny/counselorContext')
-const { buildCounselorYearDetail } = await import('@/lib/destiny/counselorContextCache')
+const { buildCounselorMonthDays, buildCounselorYearDetail } =
+  await import('@/lib/destiny/counselorContextCache')
 const { buildDestinyCounselorPrompt } = await import('@/lib/prompts/destinyCounselorPrompt')
 
 const hit = (text: string, lang: LabelLang) => labelHit(text, ENGINE_LABELS[lang])
@@ -61,7 +62,7 @@ const TODAY = new Date(Date.UTC(2026, 11, 23, 12))
 describeRealEphemeris('no good/bad label reaches the model', () => {
   for (const [mode, sources] of Object.entries(MODES))
     for (const lang of ['en', 'ko'] as const)
-      it(`${mode} · ${lang}: stable, daily and year detail`, async () => {
+      it(`${mode} · ${lang}: stable, daily, year detail and month days`, async () => {
         for (const p of Object.values(PEOPLE)) {
           const { stable, daily } = await buildDestinyContext(p, TODAY, lang, undefined, sources)
           expect(hit(stable, lang)).toBeNull()
@@ -76,6 +77,13 @@ describeRealEphemeris('no good/bad label reaches the model', () => {
           if (sources.saju) expect(detail.length).toBeGreaterThan(500)
           else expect(detail).toBe('')
           expect(hit(detail, lang)).toBeNull()
+          const ask = ['Best and worst days in March 2027? 2027년 3월에 좋은 날과 나쁜 날은요?']
+          const days = await buildCounselorMonthDays(p, lang, sources, ask, TODAY)
+          expect(days).toContain(
+            lang === 'en' ? '## MONTH DAYS 2027-03' : '## 그 달의 날마다 2027-03'
+          )
+          expect(days.split('\n').length).toBeGreaterThan(sources.saju ? 33 : 8)
+          expect(hit(days, lang)).toBeNull()
           // 라벨을 뺀 자리에 사실이 있다 — 그 모드의 시기 줄이 비지 않았다.
           if (sources.saju)
             expect(`${stable}\n${daily}`).toMatch(

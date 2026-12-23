@@ -29,6 +29,16 @@ export function addDaysYmd(ymd: string, n: number): string {
   return new Date(Date.UTC(y, m - 1, d) + n * DAY_MS).toISOString().slice(0, 10)
 }
 
+const WEEKDAY: Record<Locale, readonly string[]> = {
+  ko: ['일', '월', '화', '수', '목', '금', '토'],
+  en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+}
+
+/** 그 날짜의 요일 — 'Fri' / '금' (UTC 산술 — 존 무관). */
+export function weekdayOf(ymd: string, locale: Locale): string {
+  return WEEKDAY[locale][new Date(`${ymd}T00:00:00.000Z`).getUTCDay()]
+}
+
 /** 그 민용 날짜가 timeZone 에서 시작하는 순간(UTC ms) — 창 '[오늘 0시, n일 뒤 0시)' 용. */
 export function dayStartUtcMs(ymd: string, timeZone: string): number {
   const [y, m, d] = ymd.split('-').map(Number)

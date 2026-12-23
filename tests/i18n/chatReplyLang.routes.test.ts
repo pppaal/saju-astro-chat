@@ -42,6 +42,7 @@ vi.mock('@/lib/rateLimit', () => ({ rateLimit: h.rateLimit }))
 vi.mock('@/lib/destiny/counselorContextCache', () => ({
   ensureCounselorContext: h.ensureCounselorContext,
   buildCounselorYearDetail: () => '',
+  buildCounselorMonthDays: async () => '',
 }))
 vi.mock('@/lib/llm/claudeSSE', () => ({ streamClaudeAsSSE: h.streamClaudeAsSSE }))
 vi.mock('@/lib/llm/claude', () => ({
@@ -89,6 +90,8 @@ vi.mock('@/lib/api/middleware', () => ({
 }))
 vi.mock('@/lib/compatibility/compatCounselorContext', () => ({
   buildCompatCounselorContext: h.buildCompatCounselorContext,
+  buildCompatCoupleYearDetail: async () => '',
+  buildCompatCoupleMonthDays: async () => '',
 }))
 vi.mock('@/lib/streaming', () => ({ createFallbackSSEStream: h.createFallbackSSEStream }))
 vi.mock('@/lib/tarot/ensureReadingRecord', () => ({
