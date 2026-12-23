@@ -1,5 +1,5 @@
 import React from 'react'
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
 
 // --- mocks ------------------------------------------------------------------
@@ -97,6 +97,10 @@ import TarotChatScreen from '@/components/tarot/TarotChatScreen'
 import { DECK_STYLES, DECK_STYLE_INFO } from '@/lib/tarot/tarot.types'
 
 describe('TarotChatScreen', () => {
+  // Every question passes the help check, a download of its own in the browser: have it here first.
+  beforeAll(async () => {
+    await import('@/lib/safety/crisis')
+  })
   beforeEach(() => {
     push.mockReset()
     apiFetch.mockReset()
