@@ -152,6 +152,12 @@ describe('parseAnswer: the shapes a counselor writes', () => {
     expect(shown(parseAnswer('Not \\*bold\\* at all'))).toEqual(['Not *bold* at all'])
     expect(shown(parseAnswer('snake_case_name'))).toEqual(['snake_case_name'])
   })
+
+  it('leaves out a star that stands alone at the end of an answer that broke off', () => {
+    expect(shown(parseAnswer('It asks one question: *'))).toEqual(['It asks one question: '])
+    expect(shown(parseAnswer('It asks one question: *do'))).toEqual(['It asks one question: do'])
+    expect(shown(parseAnswer('Read more*'))).toEqual(['Read more*'])
+  })
 })
 
 describe('parseAnswer: links and pictures', () => {

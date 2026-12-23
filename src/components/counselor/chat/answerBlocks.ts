@@ -282,8 +282,10 @@ export function wordsOf(text: string, open = false): Words {
         i = end > 0 ? end + size : text.length
         continue
       }
-      // Two or more without a partner are a slip of the writer. One alone may be a real star.
-      if (run.length === 1 && !(open && i === text.length - 1)) plain += char
+      // Two or more without a partner are a slip of the writer. One alone may be a real star, but not in
+      // front of a word or behind the last one: there it is the first half of a mark that never came.
+      const half = opens ? before === ' ' : i === text.length - 1 && (open || before === ' ')
+      if (run.length === 1 && !half) plain += char
       i += run.length
       continue
     }
