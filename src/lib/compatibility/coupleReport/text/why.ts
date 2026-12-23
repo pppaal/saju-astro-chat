@@ -369,7 +369,7 @@ export const WHY_PHONES = {
     '근거: 연락의 별 수성이 두 분 다 {S}에 있어요.',
   ],
   again: [
-    'Our rule: Mercury again, like your phones.',
+    'Our rule: Mercury again, as with your phones.',
     '저희 규칙: 연락처럼 이것도 수성으로 봐요.',
   ],
 } as const satisfies Record<string, Row>
@@ -404,8 +404,8 @@ const GO_FIRST: Row = [
 const goFirst = (en: string, ko: string): Row => [`${GO_FIRST[0]} ${en}`, `${GO_FIRST[1]} ${ko}`]
 
 export const WHY_START = {
-  goBoth: goFirst('You both have both.', '두 분 다 둘 다 맞아요.'),
-  waitBoth: goFirst('You both have neither.', '두 분 다 하나도 안 맞아요.'),
+  goBoth: goFirst('Each of you has both.', '두 분 다 둘 다 맞아요.'),
+  waitBoth: goFirst('Neither of you has either.', '두 분 다 하나도 안 맞아요.'),
   goWait: goFirst('{G} has both, {W} neither.', '{G}은 둘 다 맞고, {W}은 하나도 안 맞아요.'),
   goSometimes: goFirst('{G} has both, {S} only one.', '{G}은 둘 다 맞고, {S}은 하나만 맞아요.'),
   waitSometimes: goFirst(
@@ -414,81 +414,82 @@ export const WHY_START = {
   ),
 } as const satisfies Record<string, Row>
 
+/**
+ * One sentence with the names in it, so that no half of it is the same in every report. {x} and {y}
+ * come from MONEY_CLAUSE.
+ */
 export const WHY_MONEY = {
   two: [
-    'Our rule: saju knows steady money and quick money, and {A} {x}, {B} {y}.',
-    '저희 규칙: 사주에는 꾸준한 돈과 빠른 돈이 있는데, {A}은 {x}, {B}은 {y}.',
+    'Our rule: saju finds {x} in {A}’s chart and {y} in {B}’s.',
+    '저희 규칙: 사주로 보면 {A}에게는 {x}, {B}에게는 {y}.',
   ],
   same: [
-    'Our rule: saju knows steady money and quick money, and you both {x}.',
-    '저희 규칙: 사주에는 꾸준한 돈과 빠른 돈이 있는데, 두 분 다 {x}.',
+    'Our rule: saju finds {x} in each of your charts.',
+    '저희 규칙: 사주로 보면 두 분 다 {x}.',
   ],
 } as const satisfies Record<string, Row>
 
 /**
- * What a chart says about money. "only" and "neither" just when every letter agrees, the hidden ones
- * included. one: "Maya has only the first". both: "You both have only the first". mid and end are
- * the Korean endings in the middle and at the end of the sentence.
+ * What a chart says about money. "only" and "no" just when every letter agrees, the hidden ones
+ * included. mid and end are the Korean endings in the middle and at the end of the sentence.
  */
 export const MONEY_CLAUSE: Readonly<
-  Record<
-    MoneyType,
-    Readonly<Record<'sure' | 'mostly', { one: string; both: string; mid: string; end: string }>>
-  >
+  Record<MoneyType, Readonly<Record<'sure' | 'mostly', { en: string; mid: string; end: string }>>>
 > = {
   steady: {
     sure: {
-      one: 'has only the first',
-      both: 'have only the first',
-      mid: '앞의 것만 있고',
-      end: '앞의 것만 있어요',
+      en: 'only steady money',
+      mid: '꾸준한 돈의 글자만 있고',
+      end: '꾸준한 돈의 글자만 있어요',
     },
     mostly: {
-      one: 'has mostly the first',
-      both: 'have mostly the first',
-      mid: '앞의 것이 더 많고',
-      end: '앞의 것이 더 많아요',
+      en: 'mostly steady money',
+      mid: '꾸준한 돈의 글자가 더 많고',
+      end: '꾸준한 돈의 글자가 더 많아요',
     },
   },
   quick: {
     sure: {
-      one: 'has only the second',
-      both: 'have only the second',
-      mid: '뒤의 것만 있고',
-      end: '뒤의 것만 있어요',
+      en: 'only quick money',
+      mid: '빠른 돈의 글자만 있고',
+      end: '빠른 돈의 글자만 있어요',
     },
     mostly: {
-      one: 'has mostly the second',
-      both: 'have mostly the second',
-      mid: '뒤의 것이 더 많고',
-      end: '뒤의 것이 더 많아요',
+      en: 'mostly quick money',
+      mid: '빠른 돈의 글자가 더 많고',
+      end: '빠른 돈의 글자가 더 많아요',
     },
   },
   mixed: {
-    sure: { one: 'has both', both: 'have both', mid: '둘 다 있고', end: '둘 다 있어요' },
-    mostly: { one: 'has both', both: 'have both', mid: '둘 다 있고', end: '둘 다 있어요' },
+    sure: {
+      en: 'both steady and quick money',
+      mid: '꾸준한 돈과 빠른 돈의 글자가 다 있고',
+      end: '꾸준한 돈과 빠른 돈의 글자가 다 있어요',
+    },
+    mostly: {
+      en: 'both steady and quick money',
+      mid: '꾸준한 돈과 빠른 돈의 글자가 다 있고',
+      end: '꾸준한 돈과 빠른 돈의 글자가 다 있어요',
+    },
   },
   shares: {
     sure: {
-      one: 'has more letters for friends',
-      both: 'have more letters for friends',
-      mid: '친구를 뜻하는 글자가 더 많고',
-      end: '친구를 뜻하는 글자가 더 많아요',
+      en: 'more letters for friends than for money',
+      mid: '돈보다 친구를 뜻하는 글자가 더 많고',
+      end: '돈보다 친구를 뜻하는 글자가 더 많아요',
     },
     mostly: {
-      one: 'has more letters for friends',
-      both: 'have more letters for friends',
-      mid: '친구를 뜻하는 글자가 더 많고',
-      end: '친구를 뜻하는 글자가 더 많아요',
+      en: 'more letters for friends than for money',
+      mid: '돈보다 친구를 뜻하는 글자가 더 많고',
+      end: '돈보다 친구를 뜻하는 글자가 더 많아요',
     },
   },
   none: {
-    sure: { one: 'has neither', both: 'have neither', mid: '둘 다 없고', end: '둘 다 없어요' },
+    sure: { en: 'no letter for money', mid: '돈의 글자가 없고', end: '돈의 글자가 없어요' },
     mostly: {
-      one: 'has only a trace of either',
-      both: 'have only a trace of either',
-      mid: '둘 다 아주 조금이고',
-      end: '둘 다 아주 조금이에요',
+      en: 'only a trace of money',
+      mid: '돈의 글자가 조금뿐이고',
+      end: '돈의 글자가 조금뿐이에요',
     },
   },
 }

@@ -136,7 +136,7 @@ function moneyRow(couple: Couple): LastRow | null {
       line: {
         id: `week.money.${a.type}.both`,
         text: fill(MONEY[a.type].both),
-        why: reason(WHY_MONEY.same, { x: { en: x.both, ko: x.end } }, 'saju'),
+        why: reason(WHY_MONEY.same, { x: { en: x.en, ko: x.end } }, 'saju'),
       },
       pickUps: [],
     }
@@ -154,8 +154,8 @@ function moneyRow(couple: Couple): LastRow | null {
         WHY_MONEY.two,
         {
           ...hold(couple, { A: 0, B: 1 }),
-          x: { en: x.one, ko: x.mid },
-          y: { en: y.one, ko: y.end },
+          x: { en: x.en, ko: x.mid },
+          y: { en: y.en, ko: y.end },
         },
         'saju'
       ),

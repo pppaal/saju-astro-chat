@@ -64,7 +64,7 @@ export const LEFT_OUT = {
     '{N}의 태어난 시간을 몰라서, 그날 하루 동안 바뀌는 것은 뺐어요.',
   ],
   city: [
-    'Without {N}’s birth city we allow three hours either way and leave out what changes in them.',
+    'Without {N}’s birth city we allow three hours either way and leave out whatever changes in that time.',
     '{N}의 태어난 도시를 몰라서, 앞뒤로 세 시간을 열어 두고 그사이에 바뀌는 것은 뺐어요.',
   ],
   mars: [
@@ -103,7 +103,7 @@ export const OUR_RULES = {
     '날: 저희 달력이 두 분 모두에게 좋은 날이나 보통 날로 표시한 날만 골라요.',
   ],
   months: [
-    'Months: we add up what the letters of each month help and press in both of you.',
+    'Months: for both of you we add up what the letters of a month help and what they press on.',
     '달: 그달의 글자가 두 분을 돕는지 누르는지 더해서 골라요.',
   ],
   numbers: [

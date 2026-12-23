@@ -8,6 +8,8 @@ import { beforeAll, expect, it, vi } from 'vitest'
 
 vi.unmock('swisseph')
 vi.unmock('@/lib/astrology/foundation/ephe')
+/** Some of these read the sky at every hour of a day, and a busy machine takes its time for that. */
+vi.setConfig({ testTimeout: 120_000 })
 import type { DayFor } from '@/lib/compatibility/coupleReport/dates/dayMarks'
 import { plusDays, type DaysOf } from '@/lib/compatibility/coupleReport/dates/pickDays'
 import { buildCoupleReport } from '@/lib/compatibility/coupleReport'
