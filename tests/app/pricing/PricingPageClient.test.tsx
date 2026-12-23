@@ -265,21 +265,6 @@ describe('PricingPageClient', () => {
     await waitFor(() => expect(screen.getByTestId('refund-modal')).toBeInTheDocument())
   })
 
-  it('toggles a FAQ item open and closed', () => {
-    renderPage('en')
-    // FAQ question buttons carry aria-expanded.
-    const faqButtons = screen
-      .getAllByRole('button')
-      .filter((b) => b.getAttribute('aria-controls')?.startsWith('faq-answer-'))
-    expect(faqButtons.length).toBe(8)
-    const first = faqButtons[0]
-    expect(first).toHaveAttribute('aria-expanded', 'false')
-    fireEvent.click(first)
-    expect(first).toHaveAttribute('aria-expanded', 'true')
-    fireEvent.click(first)
-    expect(first).toHaveAttribute('aria-expanded', 'false')
-  })
-
   it('closing the refund modal without confirming does not call checkout', () => {
     mockSession.status = 'authenticated'
     mockSession.data = { user: { email: 'me@user.com' } }

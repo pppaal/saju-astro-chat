@@ -1,51 +1,69 @@
-// Why the readings here are different. The other words of this page are in src/i18n/locales (pricing.*).
+// What the server writes on /pricing. Its other words are in src/i18n/locales (pricing.*).
 import type { SiteLocale } from '@/components/site/links'
 import type { Point } from '@/components/site/Points'
 
-export const WHY_DIFFERENT: Record<
-  SiteLocale,
-  { title: string; lead: string; points: readonly Point[] }
-> = {
+interface PricingWords {
+  credits: { title: string; uses: string; free: string; lasting: string }
+  why: { title: string; lead: string; points: readonly Point[] }
+}
+
+export const PRICING_WORDS: Record<SiteLocale, PricingWords> = {
   en: {
-    title: 'Not an AI guessing — a verified engine computing',
-    lead: 'The code computes your four-pillars, luck cycles and natal chart deterministically first — the AI only turns that judgment into warm, readable language.',
-    points: [
-      {
-        art: 'wheel',
-        title: 'Deterministic engine',
-        text: 'The same chart always yields the same reading — not mood-of-the-day output.',
-      },
-      {
-        art: 'star',
-        title: 'Real astronomy',
-        text: 'Solar terms & true solar time to the minute; charts from Swiss Ephemeris.',
-      },
-      {
-        art: 'rings',
-        title: 'Saju × astrology cross-check',
-        text: 'The code surfaces where the two systems reinforce or contradict each other.',
-      },
-    ],
+    credits: {
+      title: 'How credits work',
+      uses: 'What a credit buys',
+      free: 'What’s free',
+      lasting: 'How long credits last',
+    },
+    why: {
+      title: 'Worked out, not guessed',
+      lead: 'Our code works out your charts and the dates first. Then an AI puts them into plain words and answers your question.',
+      points: [
+        {
+          art: 'wheel',
+          title: 'Same birthday, same chart',
+          text: 'The rules are fixed. The same birth details always give the same chart and the same dates.',
+        },
+        {
+          art: 'star',
+          title: 'The real sky',
+          text: 'The places of the Sun, the Moon and the planets come from the Swiss Ephemeris, a well-known set of astronomical tables.',
+        },
+        {
+          art: 'rings',
+          title: 'Two traditions, side by side',
+          text: 'We compare saju and Western astrology, and tell you where they agree and where they don’t.',
+        },
+      ],
+    },
   },
   ko: {
-    title: 'AI가 찍어주는 게 아니라, 엔진이 계산합니다',
-    lead: '사주팔자·대운, 별자리 차트를 코드가 먼저 결정론적으로 판정하고, AI는 그 결과를 따뜻하고 읽기 쉽게 풀어줄 뿐입니다.',
-    points: [
-      {
-        art: 'wheel',
-        title: '결정론 엔진',
-        text: '같은 사주는 언제 봐도 같은 판정. 그날 기분 따라 안 바뀝니다.',
-      },
-      {
-        art: 'star',
-        title: '실제 천문 계산',
-        text: '24절기·진태양시까지 분 단위. 별자리는 스위스 천체력 기반.',
-      },
-      {
-        art: 'rings',
-        title: '사주 × 별자리 교차검증',
-        text: '두 체계가 서로 보강·상충하는 지점까지 코드가 짚어줍니다.',
-      },
-    ],
+    credits: {
+      title: '크레딧은 이렇게 써요',
+      uses: '크레딧으로 할 수 있는 것',
+      free: '무료로 볼 수 있는 것',
+      lasting: '크레딧 유효 기간',
+    },
+    why: {
+      title: '짐작하지 않고 계산해요',
+      lead: '먼저 코드가 차트와 날짜를 계산해요. 그다음 AI가 쉬운 말로 옮겨 질문에 답해요.',
+      points: [
+        {
+          art: 'wheel',
+          title: '생일이 같으면 차트도 같아요',
+          text: '규칙이 정해져 있어요. 출생 정보가 같으면 차트와 날짜도 늘 똑같이 나와요.',
+        },
+        {
+          art: 'star',
+          title: '실제 하늘 그대로',
+          text: '해와 달, 행성의 위치는 널리 쓰이는 천문 계산표인 스위스 천체력에서 가져와요.',
+        },
+        {
+          art: 'rings',
+          title: '두 전통을 나란히',
+          text: '사주와 서양 점성술을 비교해서, 서로 맞는 점과 다른 점을 알려 드려요.',
+        },
+      ],
+    },
   },
 }

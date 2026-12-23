@@ -471,9 +471,7 @@
   scroll-margin-top: var(--site-gap-5);
 }
 
-/* A row is the browser's own <summary>, or a button where the page itself keeps count. */
-.accordion > details > summary,
-.rowButton.rowButton.rowButton.rowButton {
+.accordion > details > summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -489,18 +487,7 @@
   display: none;
 }
 
-.rowButton.rowButton.rowButton.rowButton {
-  width: 100%;
-  padding-inline: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  text-align: left;
-  transform: none;
-}
-
-.accordion > details > summary > h3,
-.accordion > div > h3 {
+.accordion > details > summary > h3 {
   flex: 1;
   margin: 0;
   font-size: 1.1875rem;
@@ -508,8 +495,7 @@
   line-height: 1.35;
 }
 
-.accordion > details > summary > svg,
-.rowButton > svg {
+.accordion > details > summary > svg {
   flex: none;
 }
 
@@ -520,8 +506,7 @@
   object-fit: contain;
 }
 
-.accordion > details[open] > summary > svg,
-.rowButton[aria-expanded='true'] > svg {
+.accordion > details[open] > summary > svg {
   transform: rotate(45deg);
 }
 
