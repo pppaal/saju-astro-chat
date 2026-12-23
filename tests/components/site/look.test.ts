@@ -55,6 +55,10 @@ const ALLOWED: Record<string, readonly Rule[]> = {
   'src/components/site/SiteHeader.tsx': ['header'],
   'src/components/site/SiteFooter.tsx': ['footer'],
   'src/components/site/Button.tsx': ['button'],
+  // A couple's link keeps its old colours until the couple report brings its own view.
+  'src/app/r/[token]/CoupleView.tsx': ['colour', 'glow', 'icon'],
+  // The picture a messenger shows beside the link: drawn on the server, where no CSS variables work.
+  'src/app/r/[token]/opengraph-image.tsx': ['colour', 'font', 'glow', 'icon'],
 }
 
 const name = (file: string) => relative(ROOT, file)
