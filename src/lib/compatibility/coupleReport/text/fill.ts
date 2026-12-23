@@ -73,7 +73,7 @@ export const joined = (...parts: Bi[]): Bi => ({
 export const bi = ([en, ko]: Row): Bi => ({ en, ko })
 
 /** The same row for everybody who has it, or another one of the list by the birthdays. */
-export const pickRow = (rows: readonly Row[], turn: number): [row: Row, index: number] => {
+export const pickRow = <T>(rows: readonly T[], turn: number): [row: T, index: number] => {
   const index = turn % rows.length
   return [rows[index], index]
 }
