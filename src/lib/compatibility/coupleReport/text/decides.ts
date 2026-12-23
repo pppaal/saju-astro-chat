@@ -630,6 +630,74 @@ export const DECIDES: Readonly<Record<string, Decides>> = {
   },
 }
 
+/**
+ * Who acts first in the scene of a pair, so that no other part of the report says the opposite.
+ *  - A, B: that one. onlyA: that one, and the other one doesn't move at all.
+ *  - both: they do the same thing.
+ *  - either: the scene doesn't say.
+ *  - beside: the scene has its own order, so only START_BESIDE fits next to it.
+ *  - nobody: the scene says so, and there is no row about who goes first.
+ */
+export type Mover = 'A' | 'B' | 'onlyA' | 'both' | 'either' | 'beside' | 'nobody'
+
+export const MOVES_FIRST: Readonly<Record<string, Mover>> = {
+  'tree+sun': 'B',
+  'tree+candle': 'A',
+  'flower+sun': 'B',
+  'flower+candle': 'beside',
+  'sun+mountain': 'A',
+  'sun+garden': 'A',
+  'candle+mountain': 'beside',
+  'candle+garden': 'beside',
+  'mountain+steel': 'B',
+  'mountain+jewel': 'either',
+  'garden+steel': 'B',
+  'garden+jewel': 'beside',
+  'steel+river': 'A',
+  'steel+rain': 'A',
+  'jewel+river': 'either',
+  'jewel+rain': 'beside',
+  'river+tree': 'B',
+  'river+flower': 'beside',
+  'rain+tree': 'B',
+  'rain+flower': 'beside',
+  'tree+mountain': 'onlyA',
+  'flower+garden': 'beside',
+  'flower+mountain': 'B',
+  'mountain+river': 'beside',
+  'garden+rain': 'beside',
+  'garden+river': 'B',
+  'rain+sun': 'B',
+  'sun+steel': 'either',
+  'candle+jewel': 'beside',
+  'candle+steel': 'B',
+  'jewel+tree': 'B',
+  'tree+garden': 'beside',
+  'flower+steel': 'either',
+  'sun+jewel': 'A',
+  'candle+river': 'nobody',
+  'mountain+rain': 'nobody',
+  'tree+steel': 'both',
+  'flower+jewel': 'beside',
+  'sun+river': 'beside',
+  'candle+rain': 'beside',
+  'tree+flower': 'A',
+  'sun+candle': 'A',
+  'mountain+garden': 'nobody',
+  'steel+jewel': 'A',
+  'river+rain': 'nobody',
+  'tree+tree': 'both',
+  'flower+flower': 'both',
+  'sun+sun': 'both',
+  'candle+candle': 'both',
+  'mountain+mountain': 'nobody',
+  'garden+garden': 'both',
+  'steel+steel': 'both',
+  'jewel+jewel': 'beside',
+  'river+river': 'beside',
+  'rain+rain': 'both',
+}
+
 /** The row of two pictures, and whether the first person has the first picture of the key. */
 export function decidesOf(
   a: DayPicture,

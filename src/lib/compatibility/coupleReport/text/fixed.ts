@@ -27,6 +27,12 @@ export const STARTS = {
   same: ['It starts when {b}.', '{b} 시작돼요.'],
 } as const satisfies Record<string, Row>
 
+/** Right after a reason. It belongs to that one fact, never to the two people. */
+export const ODDS = {
+  counted: ['About 1 in {n} pairs of birthdays.', '생일 약 {n}쌍에 1쌍이에요.'],
+  exact: ['1 in {n} pairs of birthdays.', '생일 {n}쌍에 1쌍이에요.'],
+} as const satisfies Record<string, Row>
+
 /* --------------------------------------------------- where this comes from -- */
 
 export const METHOD: Row = [
@@ -102,6 +108,11 @@ export const OUR_RULES = {
     'Numbers: counted on pairs of made-up birthdays. Each number counts one fact, not the two of you.',
     '숫자: 지어낸 생일 여러 쌍으로 직접 세었어요. 숫자는 사실 하나를 센 것이지, 두 분을 센 게 아니에요.',
   ],
+  /** When every number in the report follows from the calendar alone. */
+  numbersExact: [
+    'Numbers: worked out from the calendar of saju. Each number counts one fact, not the two of you.',
+    '숫자: 사주 달력에서 계산했어요. 숫자는 사실 하나를 센 것이지, 두 분을 센 게 아니에요.',
+  ],
 } as const satisfies Record<string, Row>
 
 export const PROMISE: Row = [
@@ -115,6 +126,12 @@ export const DAY_NOTE = {
     'Born near midnight? If {a}, the picture of that day changes. A birth time settles it.',
     '자정 무렵에 태어나셨나요? {a}, 그날의 그림이 바뀌어요. 태어난 시간을 넣으면 확실해져요.',
   ],
+  /** No city either, so the minute is not known. */
+  frameLoose: [
+    'Born near midnight? If {a}, the picture of that day can change. Time and city settle it.',
+    '자정 무렵에 태어나셨나요? {a}, 그날의 그림이 바뀔 수 있어요. 시간과 도시를 넣으면 확실해져요.',
+  ],
+  late: ['{N} was born close to midnight', '{N}이 자정 가까이에 태어났다면'],
   after: ['{N} was born after {H}', '{N}이 {H} 뒤에 태어났다면'],
   before: ['{N} was born before {H}', '{N}이 {H} 전에 태어났다면'],
   or: [', or ', ' 또는 '],
@@ -136,8 +153,8 @@ export const SEND = {
   ],
   /** Mercury changed signs on that birthday, so there is no line about the phone. */
   messagePicture: [
-    'This only had our birthdays and says you’re {you} True?',
-    '우리 생일만 넣었는데, 너는 {you} 맞아?',
+    'This only had our birthdays and says you’re {you}. True?',
+    '우리 생일만 넣었는데, 사주에서 너는 {you|이래}. 맞아?',
   ],
   ticks: ['I ticked {n} of {m}.', '{m}개 중에 {n}개가 맞더라.'],
   argument: [

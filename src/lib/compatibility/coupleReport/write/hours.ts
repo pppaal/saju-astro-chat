@@ -1,0 +1,106 @@
+/**
+ * Best hours of the two day animals, and the hour in the middle to talk. Our own rule. No other part
+ * of the report names a clock time.
+ */
+import { ANIMAL_NAME, FIRST_HOUR, type Animal } from '../facts/letters'
+import { bi, fill, joined, pickRow, type Row } from '../text/fill'
+import { ASLEEP, HOURS, HOURS_TITLE, TALK } from '../text/hours'
+import { WHY_HOURS } from '../text/why'
+import type { Bi, Line, Who } from '../types'
+import { hold, otherOf, versionFor, type Couple } from './couple'
+import { reason } from './reason'
+
+const EARLY: ReadonlySet<Animal> = new Set(['tiger', 'rabbit', 'dragon', 'snake'])
+const LATE: ReadonlySet<Animal> = new Set(['dog', 'pig', 'rat', 'ox'])
+/** From this many hours apart, one of the two is asleep when the other one wakes up. */
+const FAR_APART = 8
+
+/** Middle of the two hours: 0 for the Rat, 8 for the Dragon. */
+const middleOf = (animal: Animal) => (FIRST_HOUR[animal] + 1) % 24
+/** Hours from a to b, going forward. */
+const ahead = (a: number, b: number) => (b - a + 24) % 24
+const hoursApart = (a: Animal, b: Animal) =>
+  Math.min(ahead(middleOf(a), middleOf(b)), ahead(middleOf(b), middleOf(a)))
+
+const FIRST_TALK = 8
+const LAST_TALK = 22
+const isTalkTime = (hour: number) => hour >= FIRST_TALK && hour <= LAST_TALK
+
+export function writeHours(couple: Couple): Line & { title: Bi } {
+  const animals = [couple.people[0].animal, couple.people[1].animal] as const
+  const title = animals.every((animal) => EARLY.has(animal))
+    ? 'morning'
+    : animals.some((animal) => LATE.has(animal)) &&
+        (animals.every((animal) => LATE.has(animal)) || isFar(...animals))
+      ? 'evening'
+      : 'any'
+  return { title: bi(HOURS_TITLE[title]), ...bestHours(couple, animals) }
+}
+
+const isFar = (a: Animal, b: Animal) =>
+  hoursApart(a, b) >= FAR_APART && ((EARLY.has(a) && LATE.has(b)) || (LATE.has(a) && EARLY.has(b)))
+
+function bestHours(couple: Couple, animals: readonly [Animal, Animal]): Line {
+  const [x, y] = animals
+  if (x === y) {
+    const { both: any, bothYoung: young, when } = HOURS[x]
+    return {
+      id: `week.clocks.${x}.both`,
+      text: fill(versionFor(couple.voice, { any, young })),
+      why: reason(WHY_HOURS.same, { X: ANIMAL_NAME[x], H: bi(when) }, 'saju'),
+    }
+  }
+  const holes = {
+    ...hold(couple, { A: 0, B: 1 }),
+    X: ANIMAL_NAME[x],
+    Y: ANIMAL_NAME[y],
+    H: bi(HOURS[x].when),
+    I: bi(HOURS[y].when),
+  }
+  const why = reason(WHY_HOURS.two, holes, 'saju')
+  const say = (row: Row, who: Who) => fill(row, hold(couple, { N: who }))
+
+  if (isFar(x, y)) {
+    const late: Who = LATE.has(x) ? 0 : 1
+    const [awake, i] = pickRow(HOURS[animals[late]].lines, couple.turn)
+    const place = couple.voice === 'married' ? 'home' : 'apart'
+    const [asleep, j] = pickRow(ASLEEP[place], couple.turn)
+    return {
+      id: `week.clocks.${animals[late]}.${i}+asleep.${place}.${j}`,
+      text: joined(say(awake, late), say(asleep, otherOf(late))),
+      why,
+    }
+  }
+  /** Earlier hours first, seen from four in the morning. */
+  const dayOrder = (animal: Animal) => ahead(3, FIRST_HOUR[animal])
+  const first: Who = dayOrder(x) < dayOrder(y) ? 0 : 1
+  const order = [first, otherOf(first)] as const
+  const picked = order.map((who) => pickRow(HOURS[animals[who]].lines, couple.turn))
+  return {
+    id: `week.clocks.${order.map((who, at) => `${animals[who]}.${picked[at][1]}`).join('+')}`,
+    text: joined(...order.map((who, at) => say(picked[at][0], who))),
+    why,
+  }
+}
+
+/** The full hour halfway between the two, by day. */
+function talkHour(x: Animal, y: Animal): { hour: number; how: 'between' | 'inside' | 'near' } {
+  if (x === y) {
+    const middle = middleOf(x)
+    if (isTalkTime(middle)) return { hour: middle, how: 'inside' }
+    return { hour: middle < FIRST_TALK && middle > 2 ? FIRST_TALK : LAST_TALK, how: 'near' }
+  }
+  const [a, b] = [middleOf(x), middleOf(y)]
+  const [from, gap] = ahead(a, b) <= ahead(b, a) ? [a, ahead(a, b)] : [b, ahead(b, a)]
+  const near = (from + gap / 2) % 24
+  return { hour: isTalkTime(near) ? near : (near + 12) % 24, how: 'between' }
+}
+
+export function writeTalkTime(couple: Couple): Line {
+  const { hour, how } = talkHour(couple.people[0].animal, couple.people[1].animal)
+  return {
+    id: `argument.talk.${hour}`,
+    text: fill(versionFor(couple.voice, TALK[hour])),
+    why: reason(WHY_HOURS[how], hold(couple, { A: 0, B: 1 }), 'saju'),
+  }
+}

@@ -360,6 +360,18 @@ export const WRITE_AT: Partial<Record<Animal, Row>> = {
   ],
 }
 
+/** The other animals: no clock time is named, because nobody should text at those hours. */
+export const WRITE_BY_DAY: Readonly<Record<'early' | 'late', Row>> = {
+  early: [
+    'Write around lunch. {N} is most awake when nobody should get a text yet.',
+    '점심때쯤 쓰세요. {N}이 제일 또렷한 때는 아직 아무에게도 문자하면 안 되는 이른 시간이에요.',
+  ],
+  late: [
+    'Write in the early evening. {N} is most awake when nobody should get a text anymore.',
+    '초저녁에 쓰세요. {N}이 제일 또렷한 때는 이제 아무에게도 문자하면 안 되는 늦은 시간이에요.',
+  ],
+}
+
 export const CRUSH = {
   underLead: [
     'This can’t tell you if {N} likes you. It can tell you how to ask.',
@@ -385,6 +397,10 @@ export const CRUSH = {
   whyHours: [
     'Our rule: best hours by the animal of a birth day, not of the birth year. {N}’s {X}: {H}.',
     '저희 규칙: 기운 나는 시간은 띠가 아니라 태어난 날의 동물로 봐요. {N}은 {X}, {H}예요.',
+  ],
+  whyByDay: [
+    'Our rule: best hours by the animal of a birth day, not of the birth year. {N}’s is the {X}.',
+    '저희 규칙: 기운 나는 시간은 띠가 아니라 태어난 날의 동물로 봐요. {N}은 {X|이에요}.',
   ],
   whyMisread: [
     'Our rule: how people argue, read from Mars, the planet of temper. Yours is in {S}, {N}’s in {T}.',

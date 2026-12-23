@@ -6,6 +6,7 @@
  */
 import { collectSajuFacts } from '@/lib/destiny/sajuFacts'
 import { BRANCH_EL, BRANCH_MAIN_STEM, STEM_EL } from '../../sajuSynastryData'
+import { parseHourMinute } from '@/lib/saju/timeParse'
 import { defaultLatitudeFor, defaultLongitudeFor } from '@/lib/saju/timezone'
 import type { CouplePersonInput, DayPicture } from '../types'
 import { ANIMAL_OF_BRANCH, PICTURE_OF_STEM, type Animal, type SajuElement } from './letters'
@@ -78,7 +79,7 @@ export function readPerson(
   }
 
   const [y, m, d] = input.birthDate.split('-').map(Number)
-  const [hour, minute] = (birthTime ?? '12:00').split(':').map(Number)
+  const { h: hour, m: minute } = parseHourMinute(birthTime ?? '12:00')
   const sky = readSky(
     { year: y, month: m, date: d, hour, minute, latitude, longitude, timeZone: zone },
     { time: timeKnown, place: placeKnown }

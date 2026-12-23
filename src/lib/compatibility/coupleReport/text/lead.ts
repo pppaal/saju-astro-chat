@@ -366,8 +366,8 @@ const MEETING_LEADS: Readonly<Record<MeetingPair, LeadRows>> = {
   'Moon-Moon': {
     lines: [
       [
-        '{A} and {B} can say nothing for an hour, and nobody asks what’s wrong.',
-        '{A}과 {B}은 한 시간을 말없이 있어도 “왜 그래?” 하고 묻지 않아요.',
+        '{A} and {B} can say nothing for an hour, and it’s a good hour.',
+        '{A}과 {B}은 한 시간 동안 말이 없어도 좋은 한 시간이에요.',
       ],
       ['{A} and {B} get hungry at the same minute.', '{A}과 {B}은 똑같은 때에 배가 고파져요.'],
     ],

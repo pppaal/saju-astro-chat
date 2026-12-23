@@ -28,16 +28,19 @@ export const PLANET_NAME: Readonly<Record<Planet, Row>> = {
 }
 
 /** English follows the name after a comma. Korean stands in brackets behind it. */
-export const PLANET_GLOSS: Readonly<Record<Exclude<Planet, 'Sun'> | 'attraction', Row>> = {
-  Moon: ['which stands for mood', '기분'],
-  Mercury: ['the planet of messages', '연락의 별'],
-  Venus: ['the planet of affection', '애정의 별'],
-  Mars: ['the planet of drive', '밀고 나가는 별'],
-  Jupiter: ['the planet that lifts things', '북돋는 별'],
-  Saturn: ['the planet of staying with it', '끝까지 버티는 별'],
-  /** Venus, when it meets the Sun or Mars of a couple. */
-  attraction: ['the planet of attraction', '끌리는 마음의 별'],
-}
+export const PLANET_GLOSS: Readonly<Record<Exclude<Planet, 'Sun'> | 'attraction' | 'liking', Row>> =
+  {
+    Moon: ['which stands for mood', '기분'],
+    Mercury: ['the planet of messages', '연락의 별'],
+    Venus: ['the planet of affection', '애정의 별'],
+    Mars: ['the planet of drive', '밀고 나가는 별'],
+    Jupiter: ['the planet that lifts things', '북돋는 별'],
+    Saturn: ['the planet of staying with it', '끝까지 버티는 별'],
+    /** Venus, when it meets the Sun or Mars of a couple. */
+    attraction: ['the planet of attraction', '끌리는 마음의 별'],
+    /** Venus between friends, in a family and for everybody under 18. */
+    liking: ['the planet of what we like', '좋아하는 것의 별'],
+  }
 
 /** What the four kinds of signs are like, after "in air signs, the ones that ...". */
 export const SKY_ELEMENT: Readonly<Record<SkyElement, { name: Row; gloss: Row }>> = {

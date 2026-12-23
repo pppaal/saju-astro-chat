@@ -7,7 +7,11 @@ import type { GivingMeeting, Lack } from '../facts/gives'
 import type { Row } from './fill'
 
 export interface GiveScene {
+  /** Who acts while the other one hesitates. Left out when the scene doesn't show that. */
+  acts?: 'A' | 'B'
   line: Row
+  /** The scene needs a home they share. */
+  married?: Row
   friends?: Row
   young?: Row
 }
@@ -138,6 +142,7 @@ export const GIVE_BY_MEETING: Readonly<Record<GivingMeeting, readonly GiveScene[
   'Saturn>Moon': PATIENCE,
   'Mars>Sun': [
     {
+      acts: 'A',
       line: [
         '{B} has meant to do it since spring. {A} says, “Get in the car,” and it’s done that same day.',
         '{B}은 봄부터 하려고 했어요. {A}이 “차에 타” 하면 그날로 끝나요.',
@@ -148,6 +153,7 @@ export const GIVE_BY_MEETING: Readonly<Record<GivingMeeting, readonly GiveScene[
       ],
     },
     {
+      acts: 'A',
       line: [
         '{B} is still making the list. {A} did the first three things on it.',
         '{B}은 아직 목록을 쓰고 있어요. {A}은 벌써 위에서 세 개를 해 놨고요.',
@@ -159,6 +165,7 @@ export const GIVE_BY_MEETING: Readonly<Record<GivingMeeting, readonly GiveScene[
 export const GIVE_BY_LACK: Readonly<Record<Lack, readonly GiveScene[]>> = {
   fire: [
     {
+      acts: 'A',
       line: [
         '{B} would think about it until Sunday. {A} starts the engine.',
         '{B} 혼자라면 일요일까지 생각했을 거예요. {A}은 시동을 걸어요.',
@@ -169,6 +176,7 @@ export const GIVE_BY_LACK: Readonly<Record<Lack, readonly GiveScene[]>> = {
       ],
     },
     {
+      acts: 'A',
       line: [
         '{B} has three good reasons to wait. {A} has the front door open.',
         '{B}에게는 기다려야 할 좋은 이유가 세 개 있어요. {A}은 벌써 현관문을 열어 놨고요.',
@@ -191,6 +199,7 @@ export const GIVE_BY_LACK: Readonly<Record<Lack, readonly GiveScene[]>> = {
   ],
   air: [
     {
+      acts: 'B',
       line: [
         '{B} already has the car in reverse. {A} asks, “Did you bring the tickets?” They’re on the counter.',
         '{B}은 벌써 차를 빼고 있어요. {A}이 “표 챙겼어?” 하고 물어요. 표는 식탁 위에 있어요.',
@@ -241,6 +250,7 @@ export const GIVE_BY_LACK: Readonly<Record<Lack, readonly GiveScene[]>> = {
   ],
   wood: [
     {
+      acts: 'A',
       line: [
         '{B} would leave everything where it is. {A} buys the paint.',
         '{B} 혼자라면 전부 그대로 뒀을 거예요. {A}은 페인트를 사 와요.',
@@ -279,12 +289,12 @@ export const GIVE_HELPER: readonly GiveScene[] = [
 export const GIVE_SEAT: readonly GiveScene[] = [
   {
     line: [
-      '{B} comes home, drops the keys and says nothing. {A} turns the TV down and moves over.',
-      '{B}이 집에 와서 열쇠를 내려놓고 아무 말이 없으면, {A}은 텔레비전 소리를 줄이고 자리를 내줘요.',
-    ],
-    friends: [
       '{B} walks in and says nothing. {A} moves a chair over.',
       '{B}이 말없이 들어오면, {A}은 의자를 하나 당겨 놔요.',
+    ],
+    married: [
+      '{B} comes home, drops the keys and says nothing. {A} turns the TV down and moves over.',
+      '{B}이 집에 와서 열쇠를 내려놓고 아무 말이 없으면, {A}은 텔레비전 소리를 줄이고 자리를 내줘요.',
     ],
   },
   {

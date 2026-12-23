@@ -1,0 +1,87 @@
+/** What the picture and the link preview print, and every text that is sent. */
+import { bi, fill, type Holes } from '../text/fill'
+import { ASK, SEND } from '../text/fixed'
+import { PICTURE_THING } from '../text/pictures'
+import type { Bi, PairName, ShareMessages, SharePicture, Who } from '../types'
+import { turnOfArgument } from './argue'
+import { hold, otherOf, type Couple } from './couple'
+import { phoneOf } from './phones'
+
+const MOST_CHARACTERS_TO_ASK = 200
+
+/** A quote in the middle of a sentence ends with a comma instead of a period. */
+const inside = ({ en, ko }: Bi): Bi => ({ en: en.replace(/\.$/, ','), ko })
+
+/** The name alone, for the picture: no 님, and a capital letter at the start. */
+function shortName(couple: Couple, who: Who): Bi {
+  const { en, ko } = couple.labels[who]
+  const name = couple.names[who]
+  return {
+    en: name ?? en.charAt(0).toUpperCase() + en.slice(1),
+    ko: name ?? ko.replace(/ 님$/, ''),
+  }
+}
+
+export function writePicture(
+  couple: Couple,
+  written: { pairName: PairName; line: Bi; short: Bi }
+): SharePicture {
+  const [a, b] = [shortName(couple, 0), shortName(couple, 1)]
+  return {
+    names: { en: `${a.en} & ${b.en}`, ko: `${a.ko} & ${b.ko}` },
+    pairName: written.pairName.text,
+    pictures: [couple.people[0].picture, couple.people[1].picture],
+    line: written.line,
+    why: written.short,
+  }
+}
+
+/** "{n}" and "{m}" stay in the text: the page counts the ticks. */
+const COUNT: Holes = { n: { en: '{n}', ko: '{n}' }, m: { en: '{m}', ko: '{m}' } }
+
+export const titleOf = (couple: Couple, picture: SharePicture): Bi =>
+  couple.names[0] || couple.names[1]
+    ? {
+        en: `${picture.names.en}: ${picture.pairName.en}`,
+        ko: `${picture.names.ko}: ${picture.pairName.ko}`,
+      }
+    : picture.pairName
+
+export function writeMessages(couple: Couple, picture: SharePicture): ShareMessages {
+  const { you } = couple
+  const receiver = otherOf(you)
+  const phone = phoneOf(couple, receiver)
+  const message = phone
+    ? fill(SEND.message, { you: bi(phone.phone.you) })
+    : fill(SEND.messagePicture, { you: bi(PICTURE_THING[couple.people[receiver].picture]) })
+  const ticks = fill(SEND.ticks, COUNT)
+  const argument = turnOfArgument(couple, you)
+  return {
+    button: fill(SEND.button, hold(couple, { O: receiver })),
+    message,
+    messageWithTicks: { en: `${ticks.en} ${message.en}`, ko: `${ticks.ko} ${message.ko}` },
+    argument: argument && fill(SEND.argument, { s: inside(argument.says), h: argument.hears }),
+    reply: fill(SEND.reply, COUNT),
+    linkTop: couple.names[you]
+      ? fill(SEND.linkTop, hold(couple, { N: you }))
+      : bi(SEND.linkTopUnnamed),
+    linkTitle: titleOf(couple, picture),
+    linkText: fill(SEND.linkText, { L: picture.line }),
+  }
+}
+
+/** One ready question for the counselor's box. Nobody under 18 is sent there. */
+export function writeAsk(couple: Couple): Bi | null {
+  if (couple.under18) return null
+  const plain = fill(ASK.plain, hold(couple, { O: otherOf(couple.you) }))
+  const argument = turnOfArgument(couple, couple.you)
+  if (!argument) return plain
+  const ask = fill(ASK[couple.form === 'friends' ? 'friends' : 'couple'], {
+    ...hold(couple, { O: otherOf(couple.you) }),
+    s: inside(argument.says),
+    h: argument.hears,
+  })
+  return ask.en.length <= MOST_CHARACTERS_TO_ASK && ask.ko.length <= MOST_CHARACTERS_TO_ASK
+    ? ask
+    : plain
+}

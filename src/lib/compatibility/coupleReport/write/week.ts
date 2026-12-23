@@ -1,0 +1,183 @@
+/** "A normal week": three or four rows, each a small scene with its reason. */
+import { ANIMAL_NAME, animalTie } from '../facts/letters'
+import { moneyHabit, starter, type Starter } from '../facts/habits'
+import type { PersonFacts } from '../facts/person'
+import { bi, fill, joined, pickRow, type Row } from '../text/fill'
+import { WEEK_TITLE } from '../text/fixed'
+import { FAMILY, MONEY, START, START_BESIDE, type StartKind } from '../text/habits'
+import { MONEY_CLAUSE, WHY_FAMILY, WHY_MONEY, WHY_START } from '../text/why'
+import type { Line, WeekRow, Who } from '../types'
+import { actorOfFact, moverOf } from './acts'
+import { hold, otherOf, type Couple } from './couple'
+import { decidesAsRow, whyDecides } from './decides'
+import { writeHours } from './hours'
+import type { Gives } from './gives'
+import type { Opening } from './lead'
+import { writePhones } from './phones'
+import { reason } from './reason'
+
+/** A possible last row. The rarest one wins: `common` is how many of 100 pairs have it. */
+interface LastRow {
+  topic: 'start' | 'money' | 'family'
+  common: number
+  line: Line
+}
+
+export function writeWeek(couple: Couple, opening: Opening, gives: Gives): WeekRow[] {
+  const rows: WeekRow[] = []
+  if (opening.from !== 'decides') {
+    const line = { ...decidesAsRow(couple), why: whyDecides(couple).why }
+    rows.push({ topic: 'decides', title: bi(WEEK_TITLE.decides), ...line })
+  }
+  const phones = writePhones(couple, opening)
+  if (phones) rows.push({ topic: 'texting', title: bi(WEEK_TITLE.texting), ...phones })
+  rows.push({ topic: 'clocks', ...writeHours(couple) })
+
+  const [last] = [startRow(couple, opening, gives), moneyRow(couple), familyRow(couple)]
+    .filter((row) => row !== null)
+    .sort((p, q) => p.common - q.common)
+  if (last) rows.push({ topic: last.topic, title: bi(WEEK_TITLE[last.topic]), ...last.line })
+  return rows
+}
+
+/* ------------------------------------------------------- who goes first -- */
+
+const RANK: Readonly<Record<Starter, number>> = { first: 2, sometimes: 1, waits: 0 }
+const START_COMMON: Readonly<Record<StartKind, number>> = {
+  goBoth: 6.25,
+  waitBoth: 6.25,
+  goWait: 12.5,
+  goSometimes: 25,
+  waitSometimes: 25,
+}
+
+function startKind(front: Starter, back: Starter): StartKind | null {
+  if (front === 'first') {
+    return back === 'first' ? 'goBoth' : back === 'waits' ? 'goWait' : 'goSometimes'
+  }
+  if (front === 'waits') return 'waitBoth'
+  return back === 'waits' ? 'waitSometimes' : null
+}
+
+function startRow(couple: Couple, opening: Opening, gives: Gives): LastRow | null {
+  const habits = [starter(couple.people[0]), starter(couple.people[1])] as const
+  if (!habits[0] || !habits[1]) return null
+  const rank = (who: Who) => RANK[habits[who]!]
+  const front: Who = rank(0) >= rank(1) ? 0 : 1
+  const kind = startKind(habits[front]!, habits[otherOf(front)]!)
+  if (!kind) return null
+
+  /** Whoever another part shows acting must be ahead here, too. */
+  const actors = [...opening.facts.map(actorOfFact), ...gives.actors].filter((who) => who !== null)
+  if (actors.some((who) => rank(who) <= rank(otherOf(who)))) return null
+  const firstMove = opening.facts.some(({ id }) => id === 'venus-mars-signs')
+  if (firstMove && kind === 'waitBoth') return null
+
+  const alike = kind === 'goBoth' || kind === 'waitBoth'
+  const { mover } = couple.decides
+  if (mover === 'nobody' || (mover === 'onlyA' && (alike || moverOf(couple) !== front))) return null
+  const fits =
+    mover === 'both' ? alike : !alike && (mover === 'either' || moverOf(couple) === front)
+  const [row, index]: [Row, number | 'beside'] = fits
+    ? pickRow(START[kind], couple.turn)
+    : [START_BESIDE[kind], 'beside']
+
+  const back = otherOf(front)
+  const holes = {
+    ...hold(couple, alike ? { A: 0, B: 1 } : { G: front, W: back }),
+    ...(kind === 'goSometimes' && hold(couple, { S: back })),
+    ...(kind === 'waitSometimes' && hold(couple, { S: front })),
+  }
+  return {
+    topic: 'start',
+    common: START_COMMON[kind],
+    line: {
+      id: `week.start.${kind}.${index}`,
+      text: fill(row, holes),
+      why: reason(WHY_START[kind], holes, 'both'),
+    },
+  }
+}
+
+/* ---------------------------------------------------------------- money -- */
+
+function moneyRow(couple: Couple): LastRow | null {
+  const [a, b] = couple.people.map(moneyHabit)
+  if (!a || !b) return null
+  const clause = (habit: typeof a, sure = habit.allAgree) =>
+    MONEY_CLAUSE[habit.type][sure ? 'sure' : 'mostly']
+  if (a.type === b.type) {
+    const x = clause(a, a.allAgree && b.allAgree)
+    return {
+      topic: 'money',
+      common: 9,
+      line: {
+        id: `week.money.${a.type}.both`,
+        text: fill(MONEY[a.type].both),
+        why: reason(WHY_MONEY.same, { x: { en: x.both, ko: x.end } }, 'saju'),
+      },
+    }
+  }
+  const [x, y] = [clause(a), clause(b)]
+  const [rowA, i] = pickRow(MONEY[a.type].lines, couple.turn)
+  const [rowB, j] = pickRow(MONEY[b.type].lines, couple.turn)
+  return {
+    topic: 'money',
+    common: 9,
+    line: {
+      id: `week.money.${a.type}.${i}+${b.type}.${j}`,
+      text: joined(fill(rowA, hold(couple, { N: 0 })), fill(rowB, hold(couple, { N: 1 }))),
+      why: reason(
+        WHY_MONEY.two,
+        {
+          ...hold(couple, { A: 0, B: 1 }),
+          x: { en: x.one, ko: x.mid },
+          y: { en: y.one, ko: y.end },
+        },
+        'saju'
+      ),
+    },
+  }
+}
+
+/* --------------------------------------------------------------- family -- */
+
+const FAMILY_COMMON = { partner: 15.3, same: 15.9, team: 30.6 } as const
+
+/** The animal of the year changes in early February, so without a time those days are unsure. */
+const yearIsSure = ({ birthDate, timeKnown }: PersonFacts) =>
+  timeKnown || !/-02-0[345]$/.test(birthDate)
+
+/** Couples only: "Friends or family" is one answer in the form, so nobody's mother comes up. */
+function familyRow(couple: Couple): LastRow | null {
+  if (couple.form !== 'couple') return null
+  const found = ([0, 1] as const).flatMap((guest) => {
+    const [me, host] = [couple.people[guest], couple.people[otherOf(guest)]]
+    const tie = animalTie(me.day.branch, host.year.branch)
+    if (!yearIsSure(host) || !tie || tie === 'across') return []
+    return [{ guest, tie, common: FAMILY_COMMON[tie] }]
+  })
+  const [best] = found.sort((p, q) => p.common - q.common)
+  if (!best) return null
+  const { guest, tie, common } = best
+  const host = otherOf(guest)
+  const [row, index] = pickRow(FAMILY[tie], couple.turn)
+  const names = hold(couple, { A: guest, B: host })
+  return {
+    topic: 'family',
+    common,
+    line: {
+      id: `week.family.${tie}.${index}`,
+      text: fill(row, names),
+      why: reason(
+        WHY_FAMILY[tie],
+        {
+          ...names,
+          X: ANIMAL_NAME[couple.people[guest].animal],
+          Y: ANIMAL_NAME[couple.people[host].yearAnimal],
+        },
+        'saju'
+      ),
+    },
+  }
+}

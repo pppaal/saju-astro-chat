@@ -49,7 +49,21 @@ export const WHO_LINE = {
   sameUnnamed: ['So is the other one.', '다른 한 분도 그래요.'],
 } as const satisfies Record<string, Row>
 
-export const PAIR_NAME: Row = ['{A} and {B}', '{A}과 {B}']
+export const PAIR_NAME: Row = ['{A} and {B}', '{A|과} {B}']
+
+/** One of ten pairs has the same picture twice. */
+export const TWIN_NAME: Readonly<Record<DayPicture, Row>> = {
+  tree: ['Two Trees', '큰 나무 두 그루'],
+  flower: ['Two Flowers', '꽃 두 송이'],
+  sun: ['Two Suns', '해 둘'],
+  candle: ['Two Candles', '촛불 둘'],
+  mountain: ['Two Mountains', '산 둘'],
+  garden: ['Two Gardens', '밭 둘'],
+  steel: ['Steel and Steel', '쇠와 쇠'],
+  jewel: ['Two Jewels', '보석 둘'],
+  river: ['Two Rivers', '강 둘'],
+  rain: ['Rain and Rain', '비와 비'],
+}
 
 /** Exact: ten pictures, all equally common. */
 export const PAIR_ODDS = {

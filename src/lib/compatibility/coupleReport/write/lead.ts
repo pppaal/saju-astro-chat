@@ -1,0 +1,217 @@
+/**
+ * The sentence people quote: the rarest kind fact the two have, else who decides. And up to two more
+ * rare facts. Nothing with friction in it opens a report, except between two married people who argue
+ * the very same way.
+ */
+import { isRare, oddsOf, percentOf } from '../odds'
+import {
+  MEETINGS,
+  ROMANTIC,
+  rareFacts,
+  SHARED_FACTS,
+  type RareFact,
+  type SharedFact,
+} from '../facts/rare'
+import { elementOfSign, type Planet } from '../facts/sky'
+import { bi, fill, pickRow, type Holes, type Row } from '../text/fill'
+import { ARGUE_ALIKE, leadRowsOf } from '../text/lead'
+import {
+  SHORT_MEETING,
+  WHY_ARGUE_ALIKE,
+  WHY_MEETING,
+  WHY_SHARED,
+  WHY_TWIN_MEETING,
+} from '../text/why'
+import { PLANET_GLOSS, PLANET_NAME, SKY_ELEMENT } from '../text/words'
+import type { Bi, Line, Why } from '../types'
+import { actorOfFact, fitsDecides } from './acts'
+import { hold, versionFor, type Couple } from './couple'
+import { decidesAsLead, whyDecides } from './decides'
+import { reason, wordsIn } from './reason'
+
+export interface Opening {
+  line: Line
+  /** The reason in at most 12 words, for the picture. */
+  short: Bi
+  alsoRare: Line[]
+  /** The rare facts that were said, so that no later part says them again. */
+  facts: RareFact[]
+  from: 'fact' | 'alike' | 'decides'
+}
+
+const FROM_SAJU: ReadonlySet<string> = new Set<SharedFact>([
+  'same-day-sign',
+  'double-match',
+  'push-and-pull',
+  'in-each-seat',
+  'match-each-seat',
+  'helper-each',
+  'most-helpful-each',
+  'helpful-day-each',
+  'missing-each',
+])
+const FROM_BOTH: ReadonlySet<string> = new Set<SharedFact>(['same-date', 'same-birthday'])
+
+const EXACT = 0.5
+const MOST_WORDS_ON_PICTURE = 12
+const MOST_EXTRA_FACTS = 2
+
+const ORDER: readonly string[] = [...SHARED_FACTS, ...MEETINGS]
+const placeOf = (id: string) => ORDER.indexOf(id.split('.')[0])
+
+/** Two facts with one theme would say the same thing twice. */
+const THEME: Readonly<Record<string, string>> = {
+  'in-each-seat': 'seat',
+  'match-each-seat': 'seat',
+  'most-helpful-each': 'helpful',
+  'helpful-day-each': 'helpful',
+  'missing-each': 'missing',
+  'missing-sky-each': 'missing',
+  'four-warm': 'warm',
+  'three-warm': 'warm',
+  'sun-moon-signs': 'Sun-Moon',
+  'moon-venus-signs': 'Moon-Venus',
+  'venus-mars-signs': 'Venus-Mars',
+  'sun-venus-signs': 'Sun-Venus',
+  'both-full-moon': 'full-moon',
+  'full-and-new-moon': 'full-moon',
+}
+const themeOf = (id: string) => THEME[id] ?? id.split('.')[0]
+
+/** The kind meetings that "warm" counts. */
+const INSIDE_WARM: ReadonlySet<string> = new Set([
+  'Sun-Moon',
+  'Venus-Mars',
+  'Moon-Venus',
+  'Sun-Venus',
+  'Venus-Venus',
+  'Moon-Moon',
+])
+
+/** Everything else follows by itself when two people have one birth date. */
+const followsFromSameDate = ({ id }: RareFact) =>
+  id === 'same-day-sign' ||
+  id === 'three-signs' ||
+  id === 'both-full-moon' ||
+  /^(\w+)-\1\.same$/.test(id)
+
+const saysTheSame = (a: RareFact, b: RareFact) => {
+  const [x, y] = [themeOf(a.id), themeOf(b.id)]
+  return (
+    x === y ||
+    (x === 'warm' && INSIDE_WARM.has(y)) ||
+    (y === 'warm' && INSIDE_WARM.has(x)) ||
+    (a.id === 'same-date' && followsFromSameDate(b)) ||
+    (b.id === 'same-date' && followsFromSameDate(a))
+  )
+}
+
+/** What Venus stands for depends on who is asking. */
+function glossOf(couple: Couple, planet: Planet, met: Planet): Holes[string] {
+  if (planet === 'Sun') return { en: '', ko: '' }
+  let key: keyof typeof PLANET_GLOSS = planet
+  if (planet === 'Venus') {
+    if (couple.form === 'friends') key = 'liking'
+    else if (met === 'Sun' || met === 'Mars') key = 'attraction'
+  }
+  return bi(PLANET_GLOSS[key])
+}
+
+function whyMeeting(couple: Couple, fact: RareFact): { why: Why; short: Bi } {
+  const [pair, kind] = fact.id.split('.') as [string, 'same' | 'easy']
+  const [x, y] = pair.split('-') as [Planet, Planet]
+  const [glossX, glossY] = [glossOf(couple, x, y), glossOf(couple, y, x)]
+  const inBrackets = (gloss: Bi) => (gloss.ko ? `(${gloss.ko})` : '')
+  const names = hold(couple, { A: fact.a, B: fact.b })
+  const twin = x === y
+  const holes: Holes = {
+    ...names,
+    X: twin && x === 'Moon' ? { en: 'the Moon', ko: '달' } : bi(PLANET_NAME[x]),
+    Y: bi(PLANET_NAME[y]),
+    x: { en: glossX.en && `, ${glossX.en},`, ko: inBrackets(glossX) },
+    y: { en: glossY.en && `, ${glossY.en}`, ko: inBrackets(glossY) },
+  }
+  const exact = fact.off <= EXACT ? (`${kind}Exact` as const) : kind
+  const row = (twin ? WHY_TWIN_MEETING : WHY_MEETING)[exact]
+
+  const plainX = { ...holes, X: bi(PLANET_NAME[x]) }
+  const full = fill(SHORT_MEETING[kind], plainX)
+  const fits = wordsIn(full.en) <= MOST_WORDS_ON_PICTURE
+  const none = { en: '', ko: '' }
+  return {
+    why: reason(row, holes, 'sky', oddsOf(fact.id)),
+    short: fits ? full : fill(SHORT_MEETING[kind], { ...plainX, y: none }),
+  }
+}
+
+function whyFact(couple: Couple, fact: RareFact): { why: Why; short: Bi } {
+  if (fact.id.includes('.')) return whyMeeting(couple, fact)
+  const { why, short } = WHY_SHARED[fact.id as SharedFact]
+  const holes = hold(couple, { A: fact.a, B: fact.b })
+  const from = FROM_BOTH.has(fact.id) ? 'both' : FROM_SAJU.has(fact.id) ? 'saju' : 'sky'
+  return { why: reason(why, holes, from, oddsOf(fact.id)), short: fill(short, holes) }
+}
+
+function lineOf(couple: Couple, fact: RareFact, part: 'lead' | 'also'): Line {
+  const { lines: any, friends, young } = leadRowsOf(fact.id)
+  const rows = versionFor<readonly Row[]>(couple.voice, { any, friends, young })
+  const [row, index] = pickRow(rows, couple.turn)
+  return {
+    id: `${part}.${fact.id}.${index}`,
+    text: fill(row, hold(couple, { A: fact.a, B: fact.b })),
+    why: whyFact(couple, fact).why,
+  }
+}
+
+/** The rarest first, then the tighter angle, then a fixed order. */
+function factsInOrder(couple: Couple): RareFact[] {
+  return rareFacts(...couple.people)
+    .filter(({ id }) => couple.form !== 'friends' || !ROMANTIC.has(id))
+    .filter((fact) => fitsDecides(couple, actorOfFact(fact)))
+    .sort(
+      (p, q) => percentOf(p.id) - percentOf(q.id) || p.off - q.off || placeOf(p.id) - placeOf(q.id)
+    )
+}
+
+/** Both argue the same way. Only for "Married", and only when both Mars signs are sure. */
+function argueAlike(couple: Couple): Pick<Opening, 'line' | 'short'> | null {
+  const [a, b] = couple.people.map((person) => person.sky.Mars)
+  const element = elementOfSign(a.sign)
+  if (couple.voice !== 'married' || !a.signSure || !b.signSure) return null
+  if (elementOfSign(b.sign) !== element) return null
+  const [row, index] = pickRow(ARGUE_ALIKE[element], couple.turn)
+  const holes = { E: bi(SKY_ELEMENT[element].name) }
+  return {
+    line: {
+      id: `lead.alike-${element}.${index}`,
+      text: fill(row, hold(couple, { A: 0, B: 1 })),
+      why: reason(WHY_ARGUE_ALIKE.why, holes, 'sky'),
+    },
+    short: fill(WHY_ARGUE_ALIKE.short, holes),
+  }
+}
+
+export function writeOpening(couple: Couple): Opening {
+  const [first, ...rest] = factsInOrder(couple)
+  const extra: RareFact[] = []
+  for (const fact of rest) {
+    if (extra.length === MOST_EXTRA_FACTS || !isRare(fact.id)) break
+    if ([first, ...extra].some((said) => saysTheSame(said, fact))) continue
+    extra.push(fact)
+  }
+  const alsoRare = extra.map((fact) => lineOf(couple, fact, 'also'))
+  if (first) {
+    const line = lineOf(couple, first, 'lead')
+    const { short } = whyFact(couple, first)
+    return { line, short, alsoRare, facts: [first, ...extra], from: 'fact' }
+  }
+  const alike = argueAlike(couple)
+  if (alike) return { ...alike, alsoRare: [], facts: [], from: 'alike' }
+  return {
+    line: { ...decidesAsLead(couple), why: whyDecides(couple).why },
+    short: whyDecides(couple).short,
+    alsoRare: [],
+    facts: [],
+    from: 'decides',
+  }
+}

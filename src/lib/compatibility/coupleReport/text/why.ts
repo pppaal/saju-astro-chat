@@ -367,6 +367,11 @@ export const WHY_PHONES = {
     'Our rule: Mercury again, like your phones.',
     '저희 규칙: 연락처럼 이것도 수성으로 봐요.',
   ],
+  /** Only one of the two Mercury signs is sure, so there was no line about the phones. */
+  alone: [
+    'Our rule: read from Mercury, the planet of messages.',
+    '저희 규칙: 연락의 별 수성으로 봐요.',
+  ],
 } as const satisfies Record<string, Row>
 
 export const WHY_HOURS = {
@@ -568,6 +573,11 @@ export const WHY_NOTES = {
   same: [
     'Why: Venus, the planet of affection, is in {S} for both of you.',
     '근거: 애정의 별 금성이 두 분 다 {S}에 있어요.',
+  ],
+  /** Venus changed signs on both birthdays, and both times are missing. */
+  none: [
+    'Why: we pick a text by Venus, and Venus changed signs on both of these days.',
+    '근거: 보낼 한 통은 금성으로 고르는데, 두 날 모두 금성이 별자리를 옮겼어요.',
   ],
   one: [
     'Why: Venus, the planet of affection. {N}’s is in {S}.',

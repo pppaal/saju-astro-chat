@@ -1,0 +1,172 @@
+/**
+ * The report for somebody with a crush. It is about how to ask, never about what the other one
+ * feels, and it never takes "ok" or silence for a yes.
+ */
+import { ANIMAL_NAME, type Animal } from '../facts/letters'
+import { HOURS } from '../text/hours'
+import {
+  ASK_BY_MERCURY,
+  ASK_BY_PICTURE,
+  CRUSH,
+  FRIDAY,
+  MESSAGE_BY_VENUS,
+  MESSAGE_PLAIN,
+  WRITE_AT,
+  WRITE_BY_DAY,
+} from '../text/crush'
+import { bi, fill, type Holes, type Row } from '../text/fill'
+import { SEND } from '../text/fixed'
+import { PICTURE_THING } from '../text/pictures'
+import { SIGN_NAME } from '../text/words'
+import {
+  COUPLE_REPORT_VERSION,
+  type Bi,
+  type CoupleReport,
+  type Line,
+  type WeekRow,
+} from '../types'
+import { turnOfArgument } from './argue'
+import { writeBasis } from './basis'
+import { hold, type Couple } from './couple'
+import { viewOf, writePairName } from './pairName'
+import { reason } from './reason'
+import { writePicture } from './share'
+
+/** The visitor is always the first one here, the other person the second one. */
+const OTHER = 1
+
+const EARLY: ReadonlySet<Animal> = new Set(['tiger', 'rabbit', 'dragon'])
+
+export function writeCrush(couple: Couple): CoupleReport {
+  const { Mercury, Venus } = couple.people[OTHER].sky
+  const { picture, animal } = couple.people[OTHER]
+  const ask = Mercury.signSure ? ASK_BY_MERCURY[Mercury.sign] : null
+  const names = hold(couple, { N: OTHER })
+  const sky: Holes = {
+    ...names,
+    S: bi(SIGN_NAME[Mercury.sign]),
+    ...(ask && { g: bi(ask.gloss) }),
+  }
+  const pictured: Holes = { ...names, P: bi(PICTURE_THING[picture]) }
+
+  const lead: Line = {
+    id: `crush.lead.${ask ? Mercury.sign : picture}`,
+    text: fill((ask ?? ASK_BY_PICTURE[picture]).lead, names),
+    why: ask ? reason(CRUSH.whyLead, sky, 'sky') : reason(CRUSH.whyLeadPicture, pictured, 'saju'),
+  }
+  const short = ask ? fill(CRUSH.shortWhy, sky) : fill(CRUSH.shortWhyPicture, pictured)
+  const pairName = writePairName(couple)
+  const sharePicture = writePicture(couple, { pairName, line: lead.text, short })
+
+  const week: WeekRow[] = [
+    ...(ask
+      ? [
+          {
+            topic: 'texting' as const,
+            title: bi(CRUSH.phoneTitle),
+            id: `crush.phone.${Mercury.sign}`,
+            text: fill(ask.phone, names),
+            why: reason(CRUSH.whyPhone, {}, 'sky'),
+          },
+        ]
+      : []),
+    { topic: 'clocks', title: bi(CRUSH.hoursTitle), ...whenToWrite(animal, names) },
+  ]
+
+  const note = Venus.signSure ? MESSAGE_BY_VENUS[Venus.sign] : null
+  const friend = fill(CRUSH.message, { f: bi((ask ?? ASK_BY_PICTURE[picture]).friend) })
+  const topic = shortLabel(couple)
+  const alsoRare: Line[] = []
+  return {
+    v: COUPLE_REPORT_VERSION,
+    kind: couple.kind,
+    form: 'crush',
+    under18: false,
+    people: [viewOf(couple, 0), viewOf(couple, OTHER)],
+    you: couple.you,
+    lead,
+    underLead: fill(CRUSH.underLead, names),
+    pairName,
+    alsoRare,
+    week,
+    argument: null,
+    misread: writeMisread(couple),
+    gives: null,
+    notes: {
+      items: [
+        {
+          from: 0,
+          to: OTHER,
+          text: fill(note?.message ?? MESSAGE_PLAIN, { D: bi(FRIDAY) }),
+          tease: null,
+        },
+      ],
+      why: note
+        ? reason(
+            CRUSH.whyMessage,
+            { ...names, S: bi(SIGN_NAME[Venus.sign]), g: bi(note.gloss) },
+            'sky'
+          )
+        : reason(CRUSH.whyMessagePlain, {}, 'both'),
+    },
+    closing: bi(CRUSH.closing),
+    dates: null,
+    picture: sharePicture,
+    messages: {
+      button: bi(CRUSH.button),
+      message: friend,
+      /** Nobody asks a friend how many of the lines are true. */
+      messageWithTicks: friend,
+      argument: null,
+      reply: fill(CRUSH.reply, { P: topic }),
+      linkTop: couple.names[0]
+        ? fill(CRUSH.linkTop, { ...hold(couple, { A: 0 }), P: topic })
+        : fill(CRUSH.linkTopUnnamed, { P: topic }),
+      linkTitle: sharePicture.names,
+      linkText: fill(SEND.linkText, { L: lead.text }),
+    },
+    ask: null,
+    basis: writeBasis(couple, { lead, alsoRare, week, pairName }),
+  }
+}
+
+/** "the Mountain" in a text to a friend, whatever name was typed: it can end up in a group chat. */
+function shortLabel(couple: Couple): Bi {
+  const { en, ko } = viewOf(couple, OTHER).pictureName
+  return { en: en.charAt(0).toLowerCase() + en.slice(1), ko }
+}
+
+/** A clock time only between 9 am and 9 pm. */
+function whenToWrite(animal: Animal, names: Holes): Line {
+  const at: Row | undefined = WRITE_AT[animal]
+  const holes = { ...names, X: ANIMAL_NAME[animal], H: bi(HOURS[animal].when) }
+  if (at) {
+    return {
+      id: `crush.hours.${animal}`,
+      text: fill(at, names),
+      why: reason(CRUSH.whyHours, holes, 'saju'),
+    }
+  }
+  const side = EARLY.has(animal) ? 'early' : 'late'
+  return {
+    id: `crush.hours.${side}`,
+    text: fill(WRITE_BY_DAY[side], names),
+    why: reason(CRUSH.whyByDay, holes, 'saju'),
+  }
+}
+
+/** One sentence of the visitor that the other one would hear differently. */
+function writeMisread(couple: Couple): CoupleReport['misread'] {
+  const turn = turnOfArgument(couple, 0)
+  if (!turn) return null
+  const [mine, theirs] = couple.people.map((person) => bi(SIGN_NAME[person.sky.Mars.sign]))
+  const names = hold(couple, { N: OTHER })
+  return {
+    title: bi(CRUSH.misreadTitle),
+    line: {
+      id: `crush.misread.${turn.row}`,
+      text: fill(CRUSH.misread, { ...names, s: turn.says, h: turn.hears }),
+      why: reason(CRUSH.whyMisread, { ...names, S: mine, T: theirs }, 'sky'),
+    },
+  }
+}

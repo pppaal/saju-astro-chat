@@ -24,6 +24,7 @@ const PARTICLES: Readonly<Record<string, string>> = {
   을: '를',
   이에요: '예요',
   이고: '고',
+  이래: '래',
 }
 
 function withParticle(word: string, particle: string): string {

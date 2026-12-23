@@ -446,3 +446,38 @@ export const GIVE_BY_DAY: Readonly<Record<string, readonly [DayKind, Row]>> = {
     ],
   ],
 }
+
+/**
+ * In the first scene of these days {A} acts while {B} hesitates. When the report already shows {B}
+ * as the one who acts first, this scene is used instead.
+ */
+export const GIVE_BY_DAY_BESIDE: Readonly<Record<string, Row>> = {
+  甲子: [
+    '{A} shows up with wood, seeds and a drill. By dinner {B} has a garden box.',
+    '{A}이 나무판자와 씨앗, 드릴을 들고 와요. 저녁때면 {B}에게 텃밭이 생겨 있어요.',
+  ],
+  丙寅: [
+    'The room is full of strangers. {A} walks in, looks around and waves {B} over.',
+    '모르는 사람으로 가득한 방이에요. {A}이 들어가서 둘러보고 {B}을 손짓해 불러요.',
+  ],
+  庚寅: [
+    'The lake is freezing. {A} tries it out and tells {B} the truth about it.',
+    '호수 물이 얼음장 같아요. {A}이 먼저 들어가 보고 {B}에게 솔직하게 말해 줘요.',
+  ],
+  甲寅: [
+    'Somebody has to ask the hard question. {A} does, so {B} doesn’t have to.',
+    '누군가는 그 어려운 질문을 해야 해요. {A}이 해요. {B}이 안 해도 되게요.',
+  ],
+  丙午: [
+    'It’s gray out. {A} opens the curtains and puts music on, and {B} brushes teeth to the beat.',
+    '날이 흐려요. {A}이 커튼을 열고 음악을 틀어요. {B}은 박자에 맞춰 이를 닦고요.',
+  ],
+  辛巳: [
+    'Forty of them look the same to {B}. {A} holds one up and says, “This one.”',
+    '{B} 눈에는 마흔 개가 다 똑같아 보여요. {A}이 하나를 들고 “이거” 해요.',
+  ],
+  庚子: [
+    'There are nine good reasons and one bad feeling. {A} tells {B} which one counts.',
+    '좋은 이유가 아홉 개, 찜찜한 느낌이 하나예요. 뭐가 중요한지 {A}이 {B}에게 말해 줘요.',
+  ],
+}

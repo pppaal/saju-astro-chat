@@ -7,6 +7,11 @@
 import type { Sign, SkyElement } from '../facts/sky'
 import type { Row } from './fill'
 
+interface End {
+  any: Row
+  young?: Row
+}
+
 export interface Temper {
   /**
    * After "It starts when ...". In Korean the first of two needs another ending than the last:
@@ -19,9 +24,8 @@ export interface Temper {
   says: readonly [Row, Row]
   /** By the kind of sign the listener's Mars is in. */
   heardBy: Readonly<Record<SkyElement, Row>>
-  /** Said to {N}, whom it set off. */
-  end: Row
-  endYoung?: Row
+  /** Two ways to end it, both said to {N}, whom it set off, and about exactly that. */
+  ends: readonly [End, End]
 }
 
 export const TEMPER: Readonly<Record<Sign, Temper>> = {
@@ -47,7 +51,13 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
       air: ['I don’t want to hear why.', '이유는 듣기 싫어.'],
       water: ['You’re in my way.', '네가 걸리적거려.'],
     },
-    end: ['I’m ready now. Let’s go.', '나 준비됐어. 가자.'],
+    ends: [
+      { any: ['I’m ready now. Let’s go.', '나 준비됐어. 가자.'] },
+      {
+        any: ['Shoes are on. You drive.', '신발 신었어. 운전은 네가 해.'],
+        young: ['Shoes are on. You lead the way.', '신발 신었어. 앞장서.'],
+      },
+    ],
   },
   Taurus: {
     start: {
@@ -65,7 +75,10 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
       air: ['There’s nothing to discuss.', '얘기할 것 없어.'],
       water: ['Your feelings don’t change it.', '네 기분이 어떻든 안 바뀌어.'],
     },
-    end: ['No rush. Tell me when you’re done.', '천천히 해. 다 되면 말해 줘.'],
+    ends: [
+      { any: ['No rush. Tell me when you’re done.', '천천히 해. 다 되면 말해 줘.'] },
+      { any: ['Take your time. I’ll bring you a snack.', '시간 걸려도 돼. 간식 가져다줄게.'] },
+    ],
   },
   Gemini: {
     start: {
@@ -86,9 +99,19 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
       air: ['Let’s go again from the top.', '처음부터 다시 하자.'],
       water: ['You made that up.', '네가 지어낸 거야.'],
     },
-    end: [
-      'I wasn’t listening. Say it again, I am now.',
-      '아까 제대로 안 들었어. 다시 말해 줘, 이제 들을게.',
+    ends: [
+      {
+        any: [
+          'I wasn’t listening. Say it again, I am now.',
+          '아까 제대로 안 들었어. 다시 말해 줘, 이제 들을게.',
+        ],
+      },
+      {
+        any: [
+          'My phone is in the drawer. How did it end?',
+          '휴대폰 서랍에 넣었어. 그래서 어떻게 됐는데?',
+        ],
+      },
     ],
   },
   Cancer: {
@@ -110,9 +133,19 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
       air: ['Guess what you did.', '뭘 잘못했는지 맞혀 봐.'],
       water: ['It isn’t, and I’m keeping count.', '안 괜찮고, 다 세고 있어.'],
     },
-    end: [
-      'That “sure” came out wrong. Tell me again.',
-      '아까 그 “그래”, 말이 잘못 나갔어. 다시 얘기해 줘.',
+    ends: [
+      {
+        any: [
+          'That “sure” came out wrong. Tell me again.',
+          '아까 그 “그래”, 말이 잘못 나갔어. 다시 얘기해 줘.',
+        ],
+      },
+      {
+        any: [
+          'I said sure and didn’t really listen. Try me again.',
+          '대답만 하고 제대로 안 들었어. 다시 말해 줘.',
+        ],
+      },
     ],
   },
   Leo: {
@@ -134,7 +167,20 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
       air: ['Now clap.', '이제 박수 쳐.'],
       water: ['You don’t care.', '넌 관심도 없구나.'],
     },
-    end: ['I should have said that later, just to you.', '그 말은 나중에 너한테만 할걸 그랬어.'],
+    ends: [
+      {
+        any: [
+          'I should have said that later, just to you.',
+          '그 말은 나중에 너한테만 할걸 그랬어.',
+        ],
+      },
+      {
+        any: [
+          'It was a better story before I opened my mouth.',
+          '내가 끼어들기 전이 훨씬 재밌었어.',
+        ],
+      },
+    ],
   },
   Virgo: {
     start: {
@@ -158,7 +204,15 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
       air: ['There’s one right way, and it’s mine.', '맞는 방법은 하나, 내 방법이야.'],
       water: ['I don’t need you.', '너 없어도 돼.'],
     },
-    end: ['It was my turn. It’s done now.', '내 차례였어. 지금 다 해 놨어.'],
+    ends: [
+      { any: ['It was my turn. It’s done now.', '내 차례였어. 지금 다 해 놨어.'] },
+      {
+        any: [
+          'You shouldn’t have to ask me. I set an alarm.',
+          '네가 말 꺼내게 해서 미안해. 알람 맞춰 놨어.',
+        ],
+      },
+    ],
   },
   Libra: {
     start: {
@@ -182,9 +236,19 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
       air: ['I prepared for this.', '나 이거 준비해 왔어.'],
       water: ['You’re being dramatic.', '네가 유난이야.'],
     },
-    end: [
-      'I should have asked you first. What do you want to do Sunday?',
-      '너한테 먼저 물어볼걸 그랬어. 일요일에 뭐 하고 싶어?',
+    ends: [
+      {
+        any: [
+          'I should have asked you first. What do you want to do Sunday?',
+          '너한테 먼저 물어볼걸 그랬어. 일요일에 뭐 하고 싶어?',
+        ],
+      },
+      {
+        any: [
+          'I moved it. Sunday is open, and you pick.',
+          '약속 옮겼어. 일요일 비었으니까 네가 골라.',
+        ],
+      },
     ],
   },
   Scorpio: {
@@ -209,9 +273,19 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
       air: ['You should have noticed.', '네가 눈치챘어야지.'],
       water: ['You should know.', '네가 알아야지.'],
     },
-    end: [
-      'You should have heard it from me. Here’s all of it.',
-      '나한테 먼저 들었어야 했는데. 처음부터 다 얘기할게.',
+    ends: [
+      {
+        any: [
+          'You should have heard it from me. Here’s all of it.',
+          '나한테 먼저 들었어야 했는데. 처음부터 다 얘기할게.',
+        ],
+      },
+      {
+        any: [
+          'From now on you hear it first. Starting with this.',
+          '앞으로는 너한테 제일 먼저 말할게. 이것부터.',
+        ],
+      },
     ],
   },
   Sagittarius: {
@@ -230,9 +304,14 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
       air: ['You missed the point.', '넌 핵심을 놓쳤어.'],
       water: ['You’re too serious.', '넌 너무 심각해.'],
     },
-    end: [
-      'I won’t ask again. Tell me when you feel like it.',
-      '더 안 물을게. 말하고 싶을 때 말해 줘.',
+    ends: [
+      {
+        any: [
+          'I won’t ask again. Tell me when you feel like it.',
+          '더 안 물을게. 말하고 싶을 때 말해 줘.',
+        ],
+      },
+      { any: ['Okay. I heard you the first time.', '알았어. 처음에 제대로 들었어.'] },
     ],
   },
   Capricorn: {
@@ -254,13 +333,18 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
       air: ['This conversation is over.', '이 얘기는 끝이야.'],
       water: ['I’m disappointed.', '너한테 실망했어.'],
     },
-    end: [
-      'You were on time and I wasn’t. Dinner’s on me.',
-      '넌 제때 왔는데 내가 늦었어. 저녁은 내가 살게.',
-    ],
-    endYoung: [
-      'You were on time and I wasn’t. Snacks are on me.',
-      '넌 제때 왔는데 내가 늦었어. 간식은 내가 살게.',
+    ends: [
+      {
+        any: [
+          'You were on time and I wasn’t. Dinner’s on me.',
+          '넌 제때 왔는데 내가 늦었어. 저녁은 내가 살게.',
+        ],
+        young: [
+          'You were on time and I wasn’t. Snacks are on me.',
+          '넌 제때 왔는데 내가 늦었어. 간식은 내가 살게.',
+        ],
+      },
+      { any: ['Next time I’ll be there before you.', '다음엔 내가 먼저 와 있을게.'] },
     ],
   },
   Aquarius: {
@@ -282,9 +366,14 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
       air: ['I stopped listening.', '이제 안 들을래.'],
       water: ['You feel too much.', '넌 감정이 너무 많아.'],
     },
-    end: [
-      'You do it your way. I’ll hold the flashlight.',
-      '네 방식대로 해. 난 손전등 들고 있을게.',
+    ends: [
+      {
+        any: [
+          'You do it your way. I’ll hold the flashlight.',
+          '네 방식대로 해. 난 손전등 들고 있을게.',
+        ],
+      },
+      { any: ['Show me how you do it. I’ll watch.', '네 방식 보여 줘. 난 보고 있을게.'] },
     ],
   },
   Pisces: {
@@ -309,9 +398,19 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
       air: ['Figure out what I mean.', '무슨 뜻인지 네가 알아내.'],
       water: ['I’ve already left the room.', '난 벌써 이 방에 없어.'],
     },
-    end: [
-      'I picked too fast. What did you really want?',
-      '내가 너무 빨리 정했어. 진짜로는 뭐가 하고 싶었어?',
+    ends: [
+      {
+        any: [
+          'I picked too fast. What did you really want?',
+          '내가 너무 빨리 정했어. 진짜로는 뭐가 하고 싶었어?',
+        ],
+      },
+      {
+        any: [
+          'You went quiet, and I missed it. Let’s start over.',
+          '네가 조용해진 걸 못 봤어. 처음부터 다시 하자.',
+        ],
+      },
     ],
   },
 }

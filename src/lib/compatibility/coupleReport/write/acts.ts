@@ -1,0 +1,24 @@
+/**
+ * Who acts while the other one hesitates. Several parts of a report show that, each from another
+ * fact, so this is the one place that keeps them from saying opposite things.
+ */
+import type { RareFact } from '../facts/rare'
+import type { Who } from '../types'
+import { otherOf, type Couple } from './couple'
+
+/** In the Sun and Mars headlines the one with Mars does it while the other one still talks. */
+export const actorOfFact = (fact: RareFact): Who | null =>
+  fact.id.startsWith('Sun-Mars') ? fact.b : null
+
+/** The one who acts first in "Who decides", or null when the scene doesn't show one. */
+export function moverOf({ decides }: Couple): Who | null {
+  if (decides.mover === 'A' || decides.mover === 'onlyA') return decides.A
+  return decides.mover === 'B' ? decides.B : null
+}
+
+/** True when a scene in which `actor` acts fits next to "Who decides". */
+export function fitsDecides(couple: Couple, actor: Who | null): boolean {
+  if (actor === null) return true
+  if (couple.decides.mover === 'both' || couple.decides.mover === 'nobody') return false
+  return moverOf(couple) !== otherOf(actor)
+}

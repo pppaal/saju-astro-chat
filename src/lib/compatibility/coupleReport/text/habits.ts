@@ -113,10 +113,10 @@ export const FAMILY: Readonly<Record<'partner' | 'team' | 'same', readonly [Row,
   ],
 }
 
+export type StartKind = 'goBoth' | 'waitBoth' | 'goWait' | 'goSometimes' | 'waitSometimes'
+
 /** Who goes first. {G} goes, {W} waits, {S} sometimes goes. */
-export const START: Readonly<
-  Record<'goBoth' | 'waitBoth' | 'goWait' | 'goSometimes' | 'waitSometimes', readonly [Row, Row]>
-> = {
+export const START: Readonly<Record<StartKind, readonly [Row, Row]>> = {
   goBoth: [
     [
       '{A} booked it. So did {B}. One of you calls to cancel.',
@@ -166,5 +166,29 @@ export const START: Readonly<
       '{W} leaves the tab open for a week. One evening {S} presses the button.',
       '{W}은 일주일 동안 창을 열어 둬요. 어느 저녁 {S}이 버튼을 눌러요.',
     ],
+  ],
+}
+
+/** For pairs whose row about who decides has its own order: these say nothing about deciding. */
+export const START_BESIDE: Readonly<Record<StartKind, Row>> = {
+  goBoth: [
+    '{A} is at the door. {B} is already holding the elevator.',
+    '{A}은 벌써 문 앞이에요. {B}은 엘리베이터를 잡고 있고요.',
+  ],
+  waitBoth: [
+    'You both hold the door for each other. A line is forming behind you.',
+    '서로 먼저 들어가라고 문을 잡고 있어요. 뒤에는 줄이 생겼고요.',
+  ],
+  goWait: [
+    '{W} says where. {G} has already called them.',
+    '{W}이 어디로 갈지 말해요. {G}은 벌써 그 집에 전화했고요.',
+  ],
+  goSometimes: [
+    '{G} is out the door first. {S} finishes the last bite and catches up.',
+    '{G}이 먼저 나서요. {S}은 마지막 한 입을 먹고 따라잡아요.',
+  ],
+  waitSometimes: [
+    'Some days {S} rings the bell. Other days you both stand there and check the address.',
+    '어떤 날은 {S}이 벨을 눌러요. 어떤 날은 둘 다 문 앞에서 주소를 다시 확인하고요.',
   ],
 }
