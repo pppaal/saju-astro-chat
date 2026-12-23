@@ -9,6 +9,7 @@ import { SiteMain } from '@/components/site/SiteMain'
 import { Toasts } from '@/components/site/Toast'
 import site from '@/components/site/site.module.css'
 import { langOf } from './AnswerText'
+import { chatName } from './chatName'
 import { CreditsLink } from './CreditsLink'
 import { CHAT_WORDS } from './words'
 import styles from './chat.module.css'
@@ -32,9 +33,10 @@ export interface ChatScreenProps {
  */
 export function ChatScreen({ locale, title, about, onMenu, menuOpen, children }: ChatScreenProps) {
   const screen = useRef<HTMLDivElement>(null)
-  const lang = langOf(title)
+  const name = chatName(title)
+  const lang = langOf(name)
   // More than one line on a phone. Korean letters are twice as wide.
-  const long = title.length > (lang === 'ko' ? 12 : 24)
+  const long = name.length > (lang === 'ko' ? 12 : 24)
   preloadSiteFonts()
   useVisibleScreen(screen)
   return (
@@ -47,7 +49,7 @@ export function ChatScreen({ locale, title, about, onMenu, menuOpen, children }:
                 lang={lang}
                 className={`${site.h3} ${styles.title} ${long ? styles.titleLong : ''}`}
               >
-                {title}
+                {name}
               </h1>
               <IconButton
                 label={CHAT_WORDS[locale].menu}

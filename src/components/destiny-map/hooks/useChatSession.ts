@@ -1,6 +1,7 @@
 'use client'
 
 import React from 'react'
+import { nameFrom } from '@/components/counselor/chat/chatName'
 import { logger } from '@/lib/logger'
 import type { Message } from '../chat-constants'
 
@@ -66,7 +67,7 @@ export function useChatSession({ initialContext }: UseChatSessionOptions): UseCh
     const convo = messages.filter((m) => m.role !== 'system')
     if (convo.length === 0) return
     const firstUser = convo.find((m) => m.role === 'user')
-    const title = (firstUser?.content ?? convo[0]?.content ?? '').trim().slice(0, 60)
+    const title = nameFrom(firstUser?.content ?? convo[0]?.content ?? '')
     if (!title) return
     const id = sessionIdRef.current
     setSessionHistory((prev) => {

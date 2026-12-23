@@ -6,6 +6,7 @@ import { apiFetch } from '@/lib/api'
 import { emitSessionDeleted, onSessionDeleted } from '@/lib/counselor/sessionEvents'
 import type { ChatActionsError } from '@/lib/counselor/useChatActions'
 import { logger } from '@/lib/logger'
+import { chatName } from './chatName'
 import type { ChatKind } from './words'
 
 /** What the server keeps of a chat. */
@@ -144,7 +145,7 @@ function toSaved(chat: Stored, today: number, active: boolean): SavedChat {
   const time = updatedAt ? new Date(updatedAt).getTime() : 0
   return {
     id: chat.id,
-    name: title?.trim() || preview?.trim() || '',
+    name: chatName(title?.trim() || preview || ''),
     people: [meta?.profile, ...(meta?.persons ?? [])].flatMap((one) => one?.name?.trim() || []),
     when: time >= today ? 'today' : time >= today - 7 * DAY ? 'week' : 'older',
     active,
