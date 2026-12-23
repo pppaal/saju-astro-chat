@@ -45,9 +45,18 @@ export function Curve({ values, alt, axis, high, now }: CurveProps) {
   return (
     <div role="img" aria-label={alt} className={styles.curve}>
       <div className={styles.plot}>
+        {/* The looks stand here and not in the CSS: a saved picture keeps no style of a path. */}
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-          <path className={styles.ground} d={`${line}L100 100L0 100Z`} />
-          <path className={styles.line} d={line} />
+          <path d={`${line}L100 100L0 100Z`} fill="currentColor" fillOpacity={0.08} />
+          <path
+            d={line}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2.5}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            vectorEffect="non-scaling-stroke"
+          />
         </svg>
         {now && (
           <span className={styles.now} style={place(now)} data-anchor={anchor(now.at)}>

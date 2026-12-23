@@ -63,6 +63,14 @@ describe('Curve', () => {
     expect(screen.getByText('High').parentElement).toHaveAttribute('data-anchor', side)
   })
 
+  it('keeps its looks in a saved picture, which takes no CSS along for the paths', () => {
+    const { container } = render(<Curve values={[10, 40, 90]} alt="x" />)
+    const [ground, line] = container.querySelectorAll('path')
+    expect(ground).toHaveAttribute('fill-opacity', '0.08')
+    expect(line).toHaveAttribute('fill', 'none')
+    expect(line).toHaveAttribute('stroke', 'currentColor')
+  })
+
   it('draws nothing without a line to draw', () => {
     const { container } = render(<Curve values={[50]} alt="x" />)
     expect(container).toBeEmptyDOMElement()
