@@ -40,7 +40,6 @@ import { signIn } from 'next-auth/react'
 import GoogleLoginPanel from '@/components/auth/GoogleLoginPanel'
 import EmailCodeLogin from '@/components/auth/EmailCodeLogin'
 import { OLD_LOGIN_LOOK } from '@/components/auth/loginLooks'
-import { LOGIN_INTENT_EVENT } from '@/lib/auth/loginIntent'
 
 const INSTAGRAM_IOS_UA =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 321.0.0.0 (iPhone14,5; iOS 17_4; en_US)'
@@ -93,19 +92,14 @@ function mockRequestOk() {
 }
 
 describe('GoogleLoginPanel with email-code sign-in on', () => {
-  const intents: Event[] = []
-  const onIntent = (e: Event) => intents.push(e)
   let restoreUa: () => void = () => {}
 
   beforeEach(() => {
     cleanup()
-    intents.length = 0
-    window.addEventListener(LOGIN_INTENT_EVENT, onIntent)
   })
   afterEach(() => {
     cleanup()
     restoreUa()
-    window.removeEventListener(LOGIN_INTENT_EVENT, onIntent)
   })
 
   it('makes email the primary option inside an in-app browser and keeps Google secondary', async () => {
@@ -127,8 +121,6 @@ describe('GoogleLoginPanel with email-code sign-in on', () => {
     expect(emailBox.compareDocumentPosition(google) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(google.compareDocumentPosition(warning) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(warning).not.toHaveAttribute('role', 'alert')
-    // 상단 "외부 브라우저로 열기" 배너를 띄우지 않는다(밖으로 나가면 입력해 둔 정보가 사라짐).
-    expect(intents).toHaveLength(0)
   })
 
   it('keeps Google first in a normal browser with email collapsed below it', async () => {

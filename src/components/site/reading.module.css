@@ -5,6 +5,7 @@
   color: var(--site-ink-3);
   font-size: var(--site-text-small);
   line-height: 1.5;
+  text-wrap: balance;
 }
 
 .facts + .facts {
@@ -19,8 +20,14 @@ p + .facts {
   margin-top: var(--site-gap-3);
 }
 
+/* A line ends after a dot, not in the middle of a fact. */
+.facts > span {
+  display: inline-block;
+}
+
 .dot {
   margin-inline: 2px;
+  white-space: nowrap;
 }
 
 /* As tall as a fingertip, without pushing the lines apart. */

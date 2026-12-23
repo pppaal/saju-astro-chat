@@ -44,11 +44,7 @@ vi.mock('@/contexts/LoginModalContext', () => ({
 
 // Side-effect / global UI components rendered by ClientProviders. They run their
 // own hooks (useI18n, effects, etc.) that are out of scope for provider-nesting
-// tests, so stub them to inert nodes. (Added when the in-app browser notice +
-// referral/consent/reward checkers were introduced.)
-vi.mock('@/components/ui/InAppBrowserNotice', () => ({
-  InAppBrowserNotice: () => null,
-}))
+// tests, so stub them to inert nodes.
 vi.mock('@/components/pwa/ServiceWorkerStabilityGuard', () => ({
   default: () => null,
 }))
