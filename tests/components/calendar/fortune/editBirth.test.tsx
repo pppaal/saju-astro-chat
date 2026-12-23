@@ -4,6 +4,7 @@
  */
 import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useSession } from 'next-auth/react'
 import FortuneCalendar from '@/components/calendar/fortune/FortuneCalendar'
@@ -87,6 +88,7 @@ describe('a visitor corrects the birthday on the calendar', () => {
     openOwn()
     fireEvent.click(screen.getByRole('link', { name: 'Change your birth details' }))
     const box = await birthDialog()
+    expect(box.closest('[class*="othersBirth"]')).toBeNull()
     const day = box.querySelector<HTMLSelectElement>('select[id$="date-day"]')!
     expect(day.value).toBe('8')
     expect(box.querySelector<HTMLInputElement>('input[type="time"]')!.value).toBe('09:30')
@@ -154,6 +156,12 @@ describe('a visitor corrects the birthday on the calendar', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Change your birth details' }))
     const box = await birthDialog()
     expect(box.textContent).toContain('Your own saved details stay as they are.')
+    // 'Delete' 는 내 저장 정보를 지운다 — 다른 사람의 달력에서는 CSS 로 숨긴다(othersBirth).
+    expect(box.closest('[class*="othersBirth"]')).toBeTruthy()
+    expect(within(box).getByRole('button', { name: 'Delete' }).className).toContain('modalDelete')
+    expect(
+      readFileSync('src/components/calendar/fortune/FortuneCalendar.module.css', 'utf8')
+    ).toMatch(/\.othersBirth \[class\*='modalDelete'\] \{\s*display: none;/)
     await act(async () => {
       fireEvent.click(within(box).getByRole('button', { name: 'See my calendar' }))
     })

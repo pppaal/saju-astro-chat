@@ -1142,7 +1142,7 @@ export default function FortuneCalendar({
       )}
 
       {editBirth && counselorBirth && (
-        <div className={styles.birthWindow} data-inert-keep="1">
+        <div data-inert-keep="1">
           <EditBirth
             locale={L}
             birth={counselorBirth}

@@ -251,6 +251,10 @@
 .birthWindow [role='dialog'] > * {
   margin: auto;
 }
+/* 다른 사람의 달력 — 창의 'Delete' 는 내 저장 정보를 지우는 버튼이라 여기서는 숨긴다. */
+.othersBirth [class*='modalDelete'] {
+  display: none;
+}
 
 /* ---------- layout ---------- */
 .main {

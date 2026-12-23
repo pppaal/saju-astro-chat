@@ -19,6 +19,8 @@ import {
   sameBirthQuery,
 } from '@/components/birth/birthRouteFailure'
 import type { AppLocale } from '@/i18n/localeSwitch'
+import { cx } from './calendarView'
+import styles from './FortuneCalendar.module.css'
 
 /** 다른 사람의 달력(받은 링크)을 고칠 때 — 내 저장 정보는 그대로 둔다. */
 const OTHER_PERSON_NOTE = {
@@ -73,30 +75,34 @@ export default function EditBirth({
   }, [onClose])
 
   return (
-    <BirthInfoModal
-      open
-      locale={locale}
-      initial={{
-        ...birth,
-        ...(addTime ? { birthTime: '', birthTimeUnknown: undefined } : {}),
-        savedAt: '',
-      }}
-      persist={own}
-      signedIn={signedIn}
-      title={copy.title}
-      // 'Kept on this device, not in an account.' 는 손님에게만 맞는 말이다.
-      subtitle={own ? (signedIn === false ? copy.subtitle : undefined) : OTHER_PERSON_NOTE[locale]}
-      submitLabel={opening ? OPENING[locale] : copy.submitLabel}
-      nameLast={copy.nameLast}
-      cityPlaceholder={copy.cityPlaceholder}
-      genderNote={copy.genderNote}
-      onClose={onClose}
-      onDeleted={() => window.location.assign('/calendar')}
-      onSaved={(info) => {
-        setOpening(true)
-        clearBirthRouteFailure()
-        window.location.assign(`/calendar?${buildReportBirthQuery(info, locale)}`)
-      }}
-    />
+    <div className={cx(styles.birthWindow, !own && styles.othersBirth)}>
+      <BirthInfoModal
+        open
+        locale={locale}
+        initial={{
+          ...birth,
+          ...(addTime ? { birthTime: '', birthTimeUnknown: undefined } : {}),
+          savedAt: '',
+        }}
+        persist={own}
+        signedIn={signedIn}
+        title={copy.title}
+        // 'Kept on this device, not in an account.' 는 손님에게만 맞는 말이다.
+        subtitle={
+          own ? (signedIn === false ? copy.subtitle : undefined) : OTHER_PERSON_NOTE[locale]
+        }
+        submitLabel={opening ? OPENING[locale] : copy.submitLabel}
+        nameLast={copy.nameLast}
+        cityPlaceholder={copy.cityPlaceholder}
+        genderNote={copy.genderNote}
+        onClose={onClose}
+        onDeleted={() => window.location.assign('/calendar')}
+        onSaved={(info) => {
+          setOpening(true)
+          clearBirthRouteFailure()
+          window.location.assign(`/calendar?${buildReportBirthQuery(info, locale)}`)
+        }}
+      />
+    </div>
   )
 }
