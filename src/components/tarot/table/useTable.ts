@@ -58,12 +58,17 @@ export function useTable({ api, lang, signedIn }: UseTableInput): UseTable {
     setReady(true)
   }, [])
 
+  // 글자가 오는 동안에는 남겨 둘 것이 바뀌지 않는다 — 조각마다 저장소에 쓰지 않는다.
+  const typing = state.reading.typing !== null
   useEffect(() => {
-    if (ready) rememberTable(state)
-  }, [ready, state])
+    if (ready && !typing) rememberTable(state)
+  }, [ready, typing, state])
 
+  // 서버는 로그인이 풀렸다는데(401) 화면은 아직 모를 수 있다. 그대로 다시 뽑으러 가면 끝없이 돈다.
+  const refused = useRef(false)
   useEffect(() => {
-    if (state.step === 'signIn' && signedIn) send({ type: 'SIGNED_IN' })
+    if (!signedIn) refused.current = false
+    else if (state.step === 'signIn' && !refused.current) send({ type: 'SIGNED_IN' })
   }, [state.step, signedIn])
 
   // 카드 뽑기 — 값은 아직 쓰이지 않는다.
@@ -75,6 +80,7 @@ export function useTable({ api, lang, signedIn }: UseTableInput): UseTable {
     const run = ++dealRun.current
     void api.deal({ question, count }).then((result) => {
       if (run !== dealRun.current) return
+      refused.current = !result.ok && result.problem === 'signIn'
       send(
         result.ok
           ? { type: 'DEALT', cards: result.cards, drawKey: result.drawKey }
@@ -89,6 +95,9 @@ export function useTable({ api, lang, signedIn }: UseTableInput): UseTable {
   const latestTurn = useRef(turnId)
   useEffect(() => {
     latestTurn.current = turnId
+    return () => {
+      latestTurn.current = null
+    }
   }, [turnId])
   useEffect(() => {
     if (!asked || !turnId || !drawKey || !drawn || !once(started.current, `read:${turnId}`)) return
@@ -98,7 +107,9 @@ export function useTable({ api, lang, signedIn }: UseTableInput): UseTable {
     const run = async () => {
       if (resumedTurn.current === turnId) {
         const reading = await api.recover(turnId, count)
-        if (reading) return mine({ type: 'STREAM', event: { type: 'done', reading } })
+        // 기다리는 동안 자리를 떴으면 더 청하지 않는다 — 크레딧이 쓰일 수 있는 요청이다.
+        if (latestTurn.current !== turnId) return
+        if (reading) return send({ type: 'STREAM', event: { type: 'done', reading } })
       }
       const result = await api.read(
         { turnId, drawKey, question, told, count, cards: drawn, uiLang: lang },

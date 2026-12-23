@@ -94,6 +94,35 @@ describe('TarotTable with a stand-in server', () => {
     expect(deal).toHaveBeenCalledTimes(1)
   })
 
+  it('asks to sign in once when the server no longer knows the session', async () => {
+    const api = fakeApi({ deal: async () => ({ ok: false, problem: 'signIn' }) })
+    const deal = vi.spyOn(api, 'deal')
+    await toFirstCard(api)
+    await screen.findByText('google panel')
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(deal).toHaveBeenCalledTimes(1)
+  })
+
+  it('never spends a returned credit by itself after a reload', async () => {
+    const api = fakeApi({
+      read: async () => ({ kind: 'failed', refund: 'back', problem: 'error' }),
+    })
+    const view = await toFirstCard(api)
+    fireEvent.click(await screen.findByRole('button', { name: /uses 1 credit/ }))
+    await screen.findByRole('alert')
+    view.unmount()
+
+    const again = fakeApi()
+    const read = vi.spyOn(again, 'read')
+    const deal = vi.spyOn(again, 'deal')
+    render(<TarotTable api={again} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Turn it over (uses 1 credit)' }))
+    expect(deal).not.toHaveBeenCalled()
+    await screen.findByText(READING_JSON.cards[0].title)
+    expect(read).toHaveBeenCalledTimes(1)
+    expect(read.mock.calls[0][0].drawKey).toBe('draw-key')
+  })
+
   it('looks for the finished reading first after a reload', async () => {
     const api = fakeApi({ read: () => new Promise(() => {}) })
     const view = await toFirstCard(api)
@@ -109,6 +138,21 @@ describe('TarotTable with a stand-in server', () => {
     render(<TarotTable api={again} />)
     await screen.findByText(READING_JSON.cards[0].title)
     expect(recover).toHaveBeenCalledWith(turnId, 3)
+    expect(read).not.toHaveBeenCalled()
+  })
+
+  it('asks for nothing more once the person has left', async () => {
+    const view = await toFirstCard(fakeApi({ read: () => new Promise(() => {}) }))
+    fireEvent.click(await screen.findByRole('button', { name: /uses 1 credit/ }))
+    view.unmount()
+
+    let answer: (reading: null) => void = () => {}
+    const again = fakeApi({ recover: () => new Promise((resolve) => (answer = resolve)) })
+    const read = vi.spyOn(again, 'read')
+    const back = render(<TarotTable api={again} />)
+    await screen.findByText('Let me look at this one.')
+    back.unmount()
+    await act(async () => answer(null))
     expect(read).not.toHaveBeenCalled()
   })
 

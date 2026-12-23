@@ -158,4 +158,27 @@ describe('the other requests', () => {
     expect(body).toMatchObject({ question: 'The people', language: 'en', readingId: 'tr_1' })
     expect(fetchMock.mock.calls[1][1]?.headers).toMatchObject({ 'x-idempotency-key': 'turn-1:r0' })
   })
+
+  it('keeps a long talk inside what the route accepts, newest last', async () => {
+    fetchMock.mockResolvedValue(Response.json({ answer: 'ok' }))
+    const before = Array.from({ length: 14 }, (_, i) => ({ said: `s${i}`, answer: `a${i}` }))
+    await tableApi.reply(
+      {
+        readingId: null,
+        question: QUESTION,
+        count: 3,
+        uiLang: 'en',
+        cards: DRAWN,
+        seats: seatsFor(QUESTION, 3),
+        answer: READING.answer,
+        before,
+        said: 'And now?',
+      },
+      'k'
+    )
+    const { history } = bodyOf(0)
+    expect(history).toHaveLength(20)
+    expect(history[0]).toEqual({ role: 'user', content: 's4' })
+    expect(history.at(-1)).toEqual({ role: 'assistant', content: 'a13' })
+  })
 })

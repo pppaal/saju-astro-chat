@@ -6,6 +6,7 @@ import {
   isWaiting,
   notQuiteFor,
   tableReducer,
+  type RefundState,
   type TableEvent,
   type TableState,
 } from '@/lib/tarot/table/machine'
@@ -242,6 +243,23 @@ describe('coming back to the tab', () => {
     })
     expect(back(s)?.reading.status).toBe('asked')
     expect(back(go(DEALT))).toMatchObject({ step: 'turn', turned: 0 })
+  })
+
+  it('closes the cards again when the credit came back, so that a reload costs nothing', () => {
+    const failed = (refund: RefundState): TableEvent[] => [
+      ...DEALT,
+      TURN,
+      card(0),
+      { type: 'CHECK', said: 'no' },
+      { type: 'READING_FAILED', refund, problem: 'error' },
+    ]
+    for (const refund of ['back', 'notCharged'] as const) {
+      const again = back(go(failed(refund)))
+      expect(again).toMatchObject({ step: 'turn', turned: 0, turnId: null, drawKey: 'key' })
+      expect(again).toMatchObject({ check: null, reading: { status: 'idle' }, drawn: DRAWN })
+    }
+    // 아직 모르면 이미 낸 리딩일 수 있다 — 같은 이름으로 되찾는다.
+    expect(back(go(failed('checking')))).toMatchObject({ step: 'read', turnId: 'turn-1' })
   })
 
   it('remembers nothing before a card is placed, and nothing when someone needed help', () => {

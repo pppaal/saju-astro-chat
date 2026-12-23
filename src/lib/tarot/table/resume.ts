@@ -35,6 +35,10 @@ interface Resume {
 export function toResume(state: TableState, now: number): string | null {
   const dealt = Boolean(state.drawn && state.drawKey)
   if (state.step === 'care' || (!dealt && state.picks.length === 0)) return null
+  // 돌려받았거나 쓰인 적 없는 리딩은 다음 요청에 크레딧이 다시 쓰인다. 새로고침만으로 쓰이지 않게
+  // 카드를 도로 덮어 두고, 값이 적힌 단추를 다시 누르게 한다.
+  const { status, refund } = state.reading
+  const unpaid = status === 'failed' && refund !== 'checking'
   const resume: Resume = {
     v: 1,
     savedAt: now,
@@ -47,10 +51,10 @@ export function toResume(state: TableState, now: number): string | null {
     picks: state.picks,
     drawn: state.drawn,
     drawKey: state.drawKey,
-    turnId: state.turnId,
-    turned: state.turned,
-    check: state.check,
-    readingId: state.readingId,
+    turnId: unpaid ? null : state.turnId,
+    turned: unpaid ? 0 : state.turned,
+    check: unpaid ? null : state.check,
+    readingId: unpaid ? null : state.readingId,
   }
   return JSON.stringify(resume)
 }

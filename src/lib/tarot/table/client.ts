@@ -19,8 +19,11 @@ import { toTableBody } from './request'
 import { createReadingParser, createSseDecoder, parseTableReading } from './stream'
 import type { DrawnCard, TableCount, TableReading } from './types'
 
-const RECOVER_TRIES = 5
-const RECOVER_WAIT_MS = 1500
+// 예전 화면과 같은 참을성(1분). 서버는 끊긴 뒤에도 끝까지 쓰고, 그것이 리딩 하나에 걸리는 시간이다.
+const RECOVER_TRIES = 30
+const RECOVER_WAIT_MS = 2000
+/** followup 라우트는 지난 말을 20줄까지만 받는다. 넘으면 요청이 통째로 거절된다. */
+const HISTORY_PAIRS = 10
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -165,7 +168,7 @@ export const tableApi: TableApi = {
             nameKo: card.nameKo,
             isReversed,
           })),
-          history: req.before.flatMap((x) => [
+          history: req.before.slice(-HISTORY_PAIRS).flatMap((x) => [
             { role: 'user', content: x.said },
             { role: 'assistant', content: x.answer.slice(0, 2000) },
           ]),
