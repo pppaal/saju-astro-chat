@@ -58,14 +58,15 @@ vi.mock('@/lib/api/middleware', () => ({
 }))
 
 // Redis 흉내 — JSON 직렬화 왕복(Upstash 와 같은 의미론). computeCount = 캐시 미스 횟수.
+// 바꾸는 것은 cacheOrCalculate 하나뿐이고 나머지는 진짜 모듈이다. 이름을 골라 적으면, 리포트 · 본명
+// 쪽이 새로 쓰는 함수(calculateOrRecall 등)가 빠져 collectAstroFacts 가 이유 없이 null 이 된다.
 const store = new Map<string, string>()
 let computeCount = 0
 vi.mock('@/lib/cache/redis-cache', async () => {
   const actual =
     await vi.importActual<typeof import('@/lib/cache/redis-cache')>('@/lib/cache/redis-cache')
   return {
-    CacheKeys: actual.CacheKeys,
-    CACHE_TTL: actual.CACHE_TTL,
+    ...actual,
     cacheOrCalculate: async (key: string, fn: () => Promise<unknown>) => {
       const hit = store.get(key)
       if (hit) return JSON.parse(hit)

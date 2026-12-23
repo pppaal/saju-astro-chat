@@ -36,6 +36,7 @@ import {
   cacheSet,
   cacheDel,
   cacheOrCalculate,
+  calculateOrRecall,
   cacheGetMany,
   clearCacheByPattern,
   getCacheInfo,
@@ -153,6 +154,25 @@ describe('Redis Cache', () => {
       const result = await cacheDel('test-key')
 
       expect(result).toBe(false)
+    })
+  })
+
+  describe('calculateOrRecall (this process only, no Redis)', () => {
+    it('calculates once, never asks Redis, and hands every caller its own copy', async () => {
+      const calculate = vi.fn(async () => ({ planets: ['Sun'] }))
+      const first = await calculateOrRecall('recall-key', calculate, 3600)
+      first.planets.push('added by one caller')
+      expect(await calculateOrRecall('recall-key', calculate, 3600)).toEqual({ planets: ['Sun'] })
+      expect(calculate).toHaveBeenCalledTimes(1)
+      expect(mockRedisInstance.get).not.toHaveBeenCalled()
+      expect(mockRedisInstance.set).not.toHaveBeenCalled()
+    })
+
+    it('passes an error on and does not remember it', async () => {
+      const calculate = vi.fn(async () => 'chart')
+      calculate.mockRejectedValueOnce(new Error('no ephemeris'))
+      await expect(calculateOrRecall('failing-key', calculate)).rejects.toThrow('no ephemeris')
+      expect(await calculateOrRecall('failing-key', calculate)).toBe('chart')
     })
   })
 
