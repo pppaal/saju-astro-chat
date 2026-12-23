@@ -25,10 +25,6 @@ vi.mock('@/contexts/ConsentContext', () => ({
   useConsent: () => ({ status: 'pending', grant: vi.fn(), deny: vi.fn() }),
 }))
 
-vi.mock('@/components/consent/consentBanner.module.css', () => ({
-  default: new Proxy({}, { get: (_, prop) => String(prop) }),
-}))
-
 import { ConsentBanner } from '@/components/consent/ConsentBanner'
 
 const ROOT = path.resolve(__dirname, '../../..')

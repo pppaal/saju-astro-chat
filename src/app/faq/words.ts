@@ -183,7 +183,8 @@ const en = ({ yearOpen, emailCode }: FaqSwitches): FaqWords => ({
         {
           title: 'What happens to my credit if a reading fails?',
           answer: [
-            'If something goes wrong on our side, the credit comes back by itself. Refresh the page and try again. A finished reading that you don’t like isn’t refunded.',
+            'If no answer comes because something went wrong on our side, the credit comes back by itself. Refresh the page and try again.',
+            'If an answer stops halfway, [write to us](/contact) and tell us when it happened. A finished reading that you don’t like isn’t refunded.',
           ],
         },
       ],
@@ -221,8 +222,8 @@ const en = ({ yearOpen, emailCode }: FaqSwitches): FaqWords => ({
         {
           title: 'How do I delete my account?',
           answer: [
-            `Open ${inMenu('account', 'en')}, choose Delete account and type your email address to confirm. Your profile, birth details, chats and readings are deleted right away.`,
-            'Payment records stay for 5 years, because the law requires it. Credits you haven’t used are lost.',
+            `Open ${inMenu('account', 'en')}, choose Delete account and type your email address to confirm. Your profile, the people you added, your chats and your readings are deleted right away. Credits you haven’t used are lost.`,
+            'Payment records stay for 5 years, because the law requires it. Links you’ve shared keep working for up to 90 days. If you uploaded a photo, [write to us](/contact) and we’ll delete that too.',
           ],
         },
       ],
@@ -234,8 +235,8 @@ const en = ({ yearOpen, emailCode }: FaqSwitches): FaqWords => ({
         {
           title: 'Is my data secure?',
           answer: [
-            'Everything you send us is encrypted on its way. Without an account, your birth details stay in your own browser and are sent only to work out your charts. We keep no profile of you.',
-            'With an account, we store your profile, the people you add, your chats and your readings, so you can come back to them. [Read the privacy policy](/policy/privacy)',
+            'Everything you send us is encrypted on its way. Without an account, your birth details are saved in your own browser. With an account, we store your profile, the people you add, your chats and your readings, so you can come back to them.',
+            'Either way, we keep the birth details without a name for up to six months, so that charts open faster. [Read the privacy policy](/policy/privacy)',
           ],
         },
         {
@@ -428,7 +429,8 @@ const ko = ({ yearOpen, emailCode }: FaqSwitches): FaqWords => ({
         {
           title: '리딩이 실패하면 크레딧은 어떻게 되나요?',
           answer: [
-            '저희 쪽에서 문제가 생겼다면 크레딧이 저절로 돌아와요. 새로 고침하고 다시 해 보세요. 끝까지 나온 리딩은 마음에 들지 않아도 환불되지 않아요.',
+            '저희 쪽 문제로 답이 나오지 않았다면 크레딧이 저절로 돌아와요. 새로 고침하고 다시 해 보세요.',
+            '답이 중간에 끊겼다면 언제 그랬는지 적어서 [문의해 주세요](/contact). 끝까지 나온 리딩은 마음에 들지 않아도 환불되지 않아요.',
           ],
         },
       ],
@@ -466,8 +468,8 @@ const ko = ({ yearOpen, emailCode }: FaqSwitches): FaqWords => ({
         {
           title: '계정은 어떻게 삭제하나요?',
           answer: [
-            `${inMenu('account', 'ko')}를 열고 계정 삭제를 누른 다음, 확인을 위해 이메일 주소를 적어 주세요. 프로필, 출생 정보, 대화, 리딩이 바로 삭제돼요.`,
-            '결제 기록은 법에 따라 5년 동안 남아요. 쓰지 않은 크레딧은 사라져요.',
+            `${inMenu('account', 'ko')}를 열고 계정 삭제를 누른 다음, 확인을 위해 이메일 주소를 적어 주세요. 프로필, 추가한 사람, 대화, 리딩이 바로 삭제돼요. 쓰지 않은 크레딧은 사라져요.`,
+            '결제 기록은 법에 따라 5년 동안 남아요. 공유한 링크는 최대 90일까지 열려요. 사진을 올린 적이 있다면 [문의해 주세요](/contact). 사진도 지워 드려요.',
           ],
         },
       ],
@@ -479,8 +481,8 @@ const ko = ({ yearOpen, emailCode }: FaqSwitches): FaqWords => ({
         {
           title: '내 데이터는 안전한가요?',
           answer: [
-            '보내는 모든 정보는 오가는 동안 암호화돼요. 계정이 없으면 출생 정보는 내 브라우저에 남고, 차트를 계산할 때만 전달돼요. 저희는 프로필을 보관하지 않아요.',
-            '계정이 있으면 프로필, 추가한 사람, 대화, 리딩을 보관해서 다시 볼 수 있게 해 드려요. [개인정보처리방침 읽기](/policy/privacy)',
+            '보내는 모든 정보는 오가는 동안 암호화돼요. 계정이 없으면 출생 정보는 내 브라우저에 저장돼요. 계정이 있으면 프로필, 추가한 사람, 대화, 리딩을 보관해서 다시 볼 수 있게 해 드려요.',
+            '어느 쪽이든 차트가 빨리 열리도록 출생 정보를 이름 없이 최대 6개월 동안 보관해요. [개인정보처리방침 읽기](/policy/privacy)',
           ],
         },
         {

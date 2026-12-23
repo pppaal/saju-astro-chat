@@ -2,6 +2,48 @@
    and nowhere else (tests/components/site/look.test.ts keeps it that way).
    Loaded once by src/app/layout.tsx, so the first paint is already right. */
 
+/* Two families in two small files from our own site: Newsreader for headlines, one weight, drawn for
+   large sizes, and Instrument Sans for the rest. Both were cut to the letters US English needs plus
+   accented names; Korean falls back to the phone's own font. Browsers keep them for a year, so a new
+   cut needs a new folder. The two stand-ins have the measures of the real ones: nothing moves when
+   those arrive. Which element gets them: fonts.ts. */
+@font-face {
+  font-family: 'Site Headline';
+  src: url('/fonts/v1/newsreader-headline-latin.woff2') format('woff2');
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Site Text';
+  src: url('/fonts/v1/instrument-sans-latin.woff2') format('woff2');
+  font-weight: 400 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Site Headline Stand-in';
+  src: local('Times New Roman');
+  ascent-override: 69.28%;
+  descent-override: 24.98%;
+  line-gap-override: 0%;
+  size-adjust: 106.09%;
+}
+
+@font-face {
+  font-family: 'Site Text Stand-in';
+  src: local('Arial');
+  ascent-override: 93.97%;
+  descent-override: 24.22%;
+  line-gap-override: 0%;
+  size-adjust: 103.22%;
+}
+
+.site-fonts {
+  --font-site-headline: 'Site Headline', 'Site Headline Stand-in';
+  --font-site-text: 'Site Text', 'Site Text Stand-in';
+}
+
 :root {
   /* Colour: paper, ink and one red. Same values as src/lib/social/cardDesign/ink/tokens.ts. */
   --site-paper: #f3ede1; /* the page */
@@ -75,6 +117,8 @@
    !important: the root layout writes the old dark ground into <html style>. Printed on white, and
    without the light scheme a browser prints the margins black. */
 html:has([data-paper]) {
+  --font-site-headline: 'Site Headline', 'Site Headline Stand-in';
+  --font-site-text: 'Site Text', 'Site Text Stand-in';
   color-scheme: light !important;
 }
 

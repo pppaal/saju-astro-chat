@@ -45,8 +45,7 @@ type Rule = keyof typeof RULES
 
 /** The only files that may decide these things. */
 const ALLOWED: Record<string, readonly Rule[]> = {
-  'src/components/site/tokens.css': ['colour'],
-  'src/components/site/fonts.ts': ['font'],
+  'src/components/site/tokens.css': ['colour', 'font'],
   'src/components/site/site.module.css': ['font'],
   // These two work without any other file of the site, so also without our fonts and our Button.
   'src/components/site/PlainScreen.tsx': ['font'],
@@ -117,11 +116,21 @@ const screens = codeFiles(join(ROOT, 'src/app')).filter((file) =>
   )
 )
 
-/** Screens and windows in the new look that old pages show too. What they import may still be old. */
+/** Screens, windows and cards in the new look that old pages show too. What they import may still be old. */
 const EVERYWHERE = [
+  'src/app/profile/components/DeleteAccountWindow.tsx',
   'src/components/ErrorBoundary.tsx',
+  'src/components/auth/LoginRequiredModal.tsx',
   'src/components/birth/BirthPageError.tsx',
+  'src/components/consent/ConsentBanner.tsx',
   'src/components/counselor/ChatErrorFallback.tsx',
+  'src/components/legal/LegalConsentWindow.tsx',
+  'src/components/push/DailyFortunePushBanner.tsx',
+  'src/components/pwa/PWAInstallPrompt.tsx',
+  'src/components/ui/CreditDepletedModal.tsx',
+  'src/components/ui/CreditRewardModal.tsx',
+  'src/components/ui/PromptWindow.tsx',
+  'src/components/ui/Toast.tsx',
   'src/lib/pwa/offlinePage.ts',
 ].map((file) => join(ROOT, file))
 

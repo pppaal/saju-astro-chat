@@ -104,9 +104,8 @@ test.describe('Policy Pages', () => {
       const termsLink = page.locator('a[href*="terms"], a:has-text("이용약관")')
       if ((await termsLink.count()) > 0 && (await termsLink.first().isVisible())) {
         await termsLink.first().click()
-        await page.waitForTimeout(500)
-        await expect(page.locator('body')).toBeVisible()
-        expect(page.url()).toContain('terms')
+        await expect(page).toHaveURL(/\/policy\/terms/, { timeout: 30_000 })
+        await expect(page.locator('h1')).toHaveText(/Terms of Service|이용약관/)
       }
     })
 

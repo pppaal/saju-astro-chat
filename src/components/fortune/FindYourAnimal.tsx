@@ -4,6 +4,7 @@
  * "내 띠 찾기" — /fortune. 미국 손님은 자기 띠를 모른다(사이트 점검 FX-09).
  * 태어난 해를 고르면 띠가 나오고, 1월 · 2월 초 생일이면 입춘 경계(앞 해의 띠)를 한 줄로 설명한다.
  * 판정은 순수 함수 findAnimal(입춘 표는 서버가 엔진 절기표에서 만들어 넘긴다).
+ * 여기는 고르는 칸과 답만 있다. 제목과 입춘 설명은 서버가 쓴다(app/fortune/page.tsx).
  */
 
 import { useState } from 'react'
@@ -12,7 +13,6 @@ import { ButtonLink } from '@/components/site/Button'
 import { Card } from '@/components/site/Card'
 import { FieldRow, SelectField } from '@/components/site/Field'
 import type { SiteLocale } from '@/components/site/links'
-import { Section } from '@/components/site/Section'
 import {
   articleFor,
   findAnimal,
@@ -69,11 +69,7 @@ export default function FindYourAnimal({ locale, table, minYear, maxYear, animal
   const leapYear = year !== null && ((year % 4 === 0 && year % 100 !== 0) || year % 400 === 0)
 
   return (
-    <Section
-      id="find"
-      title={isKo ? '내 띠 찾기' : 'Find your animal'}
-      lead={isKo ? '태어난 해를 고르세요.' : 'Pick the year you were born.'}
-    >
+    <>
       <FieldRow>
         <SelectField
           id="fya-year"
@@ -149,13 +145,7 @@ export default function FindYourAnimal({ locale, table, minYear, maxYear, animal
           </Card>
         )}
       </div>
-
-      <p>
-        {isKo
-          ? '띠는 1월 1일이 아니라 입춘(봄의 시작, 2월 4일 무렵)에 바뀌어요. 1월이나 2월 초에 태어났다면 앞 해의 띠예요.'
-          : 'Your animal year starts at Ipchun, the “start of spring” around February 4, not on January 1. Born in January or early February? You count as the year before.'}
-      </p>
-    </Section>
+    </>
   )
 }
 

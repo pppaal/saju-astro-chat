@@ -9,6 +9,7 @@ import { useDialog } from '@/components/site/Dialog'
 import { InkArt } from '@/components/site/InkArt'
 import { Loading } from '@/components/site/Loading'
 import { Notice, type NoticeKind } from '@/components/site/Notice'
+import '@/components/site/SiteMenu' // the header fetches it on demand: read once here, a slow machine cannot fail a test
 import { SitePage } from '@/components/site/SitePage'
 import { Toasts, useToast } from '@/components/site/Toast'
 import { ToastProvider } from '@/components/ui/Toast'
@@ -86,12 +87,14 @@ describe('SitePage', () => {
 })
 
 describe('SiteMenu', () => {
-  const open = () => fireEvent.click(screen.getByRole('button', { name: 'Menu' }))
+  const open = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }))
+    return screen.findByRole('dialog', { name: 'Menu' })
+  }
 
   it('shows a visitor the services, the account links, the small links and a way to sign in', async () => {
     show(<SitePage locale="en" title="A" />)
-    open()
-    const menu = screen.getByRole('dialog', { name: 'Menu' })
+    const menu = await open()
     const hrefs = within(menu)
       .getAllByRole('link')
       .map((a) => a.getAttribute('href'))
@@ -120,8 +123,7 @@ describe('SiteMenu', () => {
     vi.mocked(useSession).mockReturnValue(member)
     vi.mocked(usePathname).mockReturnValue('/tarot')
     show(<SitePage locale="en" title="A" />)
-    open()
-    const menu = screen.getByRole('dialog', { name: 'Menu' })
+    const menu = await open()
     expect(await within(menu).findByText('Signed in as Profile Name')).toBeTruthy()
     expect(within(menu).getByRole('link', { name: 'My tarot readings' })).toBeTruthy()
     fireEvent.click(within(menu).getByRole('button', { name: 'Sign out' }))
@@ -132,8 +134,8 @@ describe('SiteMenu', () => {
   it('closes with Escape and gives the focus back', async () => {
     show(<SitePage locale="en" title="A" />)
     screen.getByRole('button', { name: 'Menu' }).focus()
-    open()
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('dialog')))
+    const menu = await open()
+    await waitFor(() => expect(document.activeElement).toBe(menu))
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Menu' }))

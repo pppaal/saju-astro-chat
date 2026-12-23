@@ -136,20 +136,19 @@
     "secondaryPricingCta": "크레딧 충전"
   },
   "push": {
-    "dailyFortuneAriaLabel": "매일 아침 오늘의 운세 알림",
-    "dailyFortuneTitle": "매일 아침 오늘의 운세 알림 받기",
-    "dailyFortuneDescription": "하루 한 번, 아침에 오늘의 운세 한 줄을 보내드려요.",
+    "dailyFortuneTitle": "오늘의 운세 알림 받기",
+    "dailyFortuneDescription": "하루에 한 번, 한 줄로 보내 드려요.",
     "dailyFortuneEnabled": "오늘의 운세 알림이 켜져 있어요.",
     "enableButton": "알림 켜기",
-    "disableButton": "알림 해제",
-    "permissionDenied": "브라우저 알림 권한이 차단되어 있어요. 사이트 설정에서 허용해 주세요."
+    "disableButton": "알림 끄기",
+    "permissionDenied": "알림이 막혀 있어요. 브라우저 설정에서 허용해 주세요."
   },
   "pwa": {
-    "installAriaLabel": "앱으로 설치하기",
-    "installTitle": "앱으로 빠르게 — 홈 화면에 추가",
-    "installDescription": "브라우저보다 빠르게 열리고, 알림으로 새 답변을 받아볼 수 있어요.",
+    "installTitle": "DestinyPal을 앱으로 설치하기",
+    "installDescription": "아이콘이 생겨서 바로 열 수 있어요.",
     "installButton": "설치",
-    "iosGuide": "하단 공유 버튼(↑) → \"홈 화면에 추가\" 를 눌러 주세요.",
+    "iosTitle": "홈 화면에 DestinyPal 두기",
+    "iosGuide": "Safari에서 공유 버튼을 누른 뒤 “홈 화면에 추가”를 골라 주세요.",
     "loginWarningTitle": "Google 로그인 뒤 이 앱으로 돌아오지 못할 수 있어요.",
     "loginWarningGuide": "그럴 땐 이 링크를 복사해 Chrome이나 Safari에서 로그인해 주세요."
   }
