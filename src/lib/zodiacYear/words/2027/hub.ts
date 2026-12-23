@@ -18,8 +18,8 @@ export const hub: HubWords = {
     ko: '양의 해는 미국과 중국에서 2027년 2월 6일 토요일에, 한국에서 2월 7일 일요일에 시작해요. 태어난 날을 읽는 한국의 방식인 사주는 더 일찍, 뉴욕 시간으로 2월 3일 수요일 저녁 8시 46분에 시작해요.',
   },
   animals: {
-    en: 'One line each, about the year and your own animal only. Tap yours for the twelve months, with dates.',
-    ko: '띠마다 한 줄씩, 올해와 내 띠에 대해서만 적었어요. 내 띠를 누르면 열두 달이 날짜와 함께 나와요.',
+    en: 'The 2027 horoscope, one line per animal. Tap yours for the twelve months, with dates.',
+    ko: '2027년 운세를 띠마다 한 줄씩 적었어요. 내 띠를 누르면 열두 달이 날짜와 함께 나와요.',
   },
   starts: {
     en: 'Saju follows the sun, so its year turns at one single moment for the whole world. In all 50 states that’s still Wednesday, February 3. It ends on February 4, 2028, at 2:31 a.m. in New York.',
@@ -31,8 +31,8 @@ export const hub: HubWords = {
       ko: '그렇다면 띠 표를 믿기 전에 확인해 보세요. 열에 하나쯤은 생일이 음력설보다 앞서는데, 연도만 적은 표는 이 사람들에게 모두 틀린 띠를 줘요. 1992년 1월 20일에 태어난 사람은 표에는 원숭이띠지만 양띠예요.',
     },
     {
-      en: 'The same goes for the newest babies. Everyone born in January 2027 is a Horse. For a birthday on February 4 or 5, 2027, saju already says Goat while the lunar calendar still says Horse.',
-      ko: '갓 태어난 아기도 마찬가지예요. 2027년 1월에 태어나면 모두 말띠예요. 2027년 2월 4일이나 5일에 태어나면 사주로는 벌써 양띠이고, 음력으로는 아직 말띠예요.',
+      en: 'The same goes for the newest babies. Everyone born in January 2027 is a Horse. For a baby born in the US on February 4 or 5, 2027, saju already says Goat while the lunar calendar still says Horse.',
+      ko: '갓 태어난 아기도 마찬가지예요. 2027년 1월에 태어나면 모두 말띠예요. 미국에서 2027년 2월 4일이나 5일에 태어나면 사주로는 벌써 양띠이고, 음력으로는 아직 말띠예요.',
     },
   ],
   korea: [

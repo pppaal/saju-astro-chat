@@ -53,12 +53,12 @@ export const dog: AnimalYearWords = {
   },
   story: {
     title: {
-      en: 'Dust twice in January 2028',
-      ko: '먼지가 두 겹인 2028년 1월',
+      en: 'Two months with twice the dust',
+      ko: '먼지가 두 겹인 두 달',
     },
     text: {
-      en: 'One month has the same dust in it as the year: the Ox’s. In this count it comes last, from January 5 to February 3, 2028, while the Goat year is still running. For the Dog that’s two at once. Clear out some drawers in those weeks, and start fresh when the year turns on February 4, 2028.',
-      ko: '이 해와 똑같은 먼지가 이는 달이 하나 있어요. 소의 달이에요. 이번에는 맨 끝에, 양의 해가 아직 끝나지 않은 2028년 1월 5일부터 2월 3일까지 와요. 개띠에게는 둘이 겹쳐요. 그 몇 주는 서랍을 정리하고, 해가 바뀌는 2028년 2월 4일에 새로 시작하세요.',
+      en: 'The Goat’s month and the Ox’s have the same dust in them as the year. The Goat’s comes in summer, from July 7 to August 6. The Ox’s comes last, from January 5 to February 3, 2028, while the Goat year is still running. Clear out a drawer each time, and start fresh when the year turns on February 4, 2028.',
+      ko: '양의 달과 소의 달에는 이 해와 똑같은 먼지가 일어요. 양의 달은 여름, 7월 7일부터 8월 6일까지예요. 소의 달은 맨 끝에, 양의 해가 아직 끝나지 않은 2028년 1월 5일부터 2월 3일까지 와요. 그때마다 서랍을 하나씩 정리하고, 해가 바뀌는 2028년 2월 4일에 새로 시작하세요.',
     },
   },
 }

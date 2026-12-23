@@ -264,10 +264,16 @@ describe('stories', () => {
     expect(Lunar.fromYmd(YEAR, 8, 15).getSolar().toYmd()).toBe('2027-09-15')
   })
 
-  it('Dog: the Ox’s month has the same relation as the year', () => {
+  it('Dog: two months have the same relation as the year, and no third one', () => {
     const { months, meeting } = animalYearFacts('dog', YEAR)
-    expect(months[11]).toMatchObject({ monthAnimal: 'ox', relation: meeting.relation })
-    expect(months[11].through).toBe('2028-02-03')
+    expect(
+      months
+        .filter(({ relation }) => relation === meeting.relation)
+        .map(({ monthAnimal, starts, through }) => [monthAnimal, starts.newYork.day, through])
+    ).toEqual([
+      ['goat', '2027-07-07', '2027-08-06'],
+      ['ox', '2028-01-05', '2028-02-03'],
+    ])
   })
 })
 

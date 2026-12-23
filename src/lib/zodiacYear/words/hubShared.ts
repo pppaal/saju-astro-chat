@@ -65,7 +65,7 @@ export const HUB: Record<Locale, HubShared> = {
     },
     samjae: {
       title: 'Samjae, the three quiet years',
-      text: 'Once in twelve years, Korean custom gives each animal three years in a row to take quietly. That’s samjae. It’s a custom, not a warning, and it comes to three animals at a time.',
+      text: 'Samjae means “three misfortunes”. By old Korean belief they come to every animal once in twelve years and stay for three, so people take those years quietly. We read it as a custom, not a warning. It comes to three animals at a time.',
       columns: ['Animals', 'Their samjae'],
       note: 'We count from the start of the saju year. Some families count from the lunar new year.',
       years: (first, last) => `${first} to ${last}`,
@@ -126,7 +126,7 @@ export const HUB: Record<Locale, HubShared> = {
     },
     samjae: {
       title: '삼재, 조용히 지내는 세 해',
-      text: '한국의 풍습에서는 열두 해에 한 번, 띠마다 세 해를 내리 조용히 보내요. 이것이 삼재예요. 경고가 아니라 풍습이고, 한 번에 세 띠에게 와요.',
+      text: '삼재는 세 가지 재난이라는 뜻이에요. 옛사람들은 어느 띠에게나 열두 해에 한 번 찾아와 세 해를 머문다고 믿었고, 그 세 해를 조용히 보냈어요. 우리는 경고가 아니라 풍습으로 읽어요. 한 번에 세 띠에게 와요.',
       columns: ['띠', '삼재'],
       note: '우리는 사주의 해가 시작하는 때부터 세요. 음력설부터 세는 집도 있어요.',
       years: (first, last) => `${first}년부터 ${last}년`,

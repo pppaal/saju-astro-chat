@@ -57,8 +57,8 @@ export const horse: AnimalYearWords = {
       ko: '2027년 1월에 태어난 아기는 말띠예요',
     },
     text: {
-      en: 'The Year of the Horse doesn’t stop on December 31. Saju ends it on February 3, 2027. The lunar calendar ends it on February 5 in the US and China, and on February 6 in Korea. So the babies of January 2027 are the youngest Horses, and the next ones come in 2038.',
-      ko: '말의 해는 12월 31일에 끝나지 않아요. 사주로는 2027년 2월 3일에 끝나고, 음력으로는 미국과 중국에서 2월 5일, 한국에서 2월 6일에 끝나요. 그러니 2027년 1월에 태어난 아기는 가장 어린 말띠이고, 다음 말띠는 2038년에 와요.',
+      en: 'The Year of the Horse doesn’t stop on December 31. Saju ends it on February 3, 2027. The lunar calendar ends it on February 5 in the US and China, and on February 6 in Korea. So a baby of January 2027 is one of the youngest Horses, and the next ones come in 2038.',
+      ko: '말의 해는 12월 31일에 끝나지 않아요. 사주로는 2027년 2월 3일에 끝나고, 음력으로는 미국과 중국에서 2월 5일, 한국에서 2월 6일에 끝나요. 그러니 2027년 1월에 태어난 아기는 가장 어린 말띠에 들고, 다음 말띠는 2038년에 와요.',
     },
   },
 }

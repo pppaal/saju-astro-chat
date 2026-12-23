@@ -125,14 +125,26 @@ function Strokes({ months, daysToUse, dayToGoEasy }: AnimalYearFacts) {
 
 function animalPicture(animal: YearAnimal, year: number) {
   const facts = animalYearFacts(animal, year)
-  const best = facts.daysToUse.map(
-    ({ month }) => leafText(facts.months[month].starts.newYork.day, 'en').month
-  )
+  const best = facts.daysToUse.map(({ month }) => {
+    const { day } = facts.months[month].starts.newYork
+    const name = leafText(day, 'en').month
+    return day.startsWith(`${year}`) ? name : `${name} ${day.slice(0, 4)}`
+  })
+  const line = `Best in ${listText(best, 'en')}`
   return (
     <Sheet animal={animal} title={[`The ${ANIMAL_NAMES[animal].en}`, `in ${year}`]}>
       <Strokes {...facts} />
-      <div style={{ display: 'flex', marginTop: 16, fontSize: 44, color: INK_2 }}>
-        {`Best in ${listText(best, 'en')}`}
+      {/* With the next year's number in it, the line is longer than the twelve strokes above it. */}
+      <div
+        style={{
+          display: 'flex',
+          marginTop: 16,
+          fontSize: line.length > 26 ? 40 : 44,
+          color: INK_2,
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {line}
       </div>
     </Sheet>
   )

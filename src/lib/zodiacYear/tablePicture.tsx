@@ -6,7 +6,7 @@
 import { inkFonts } from '@/lib/social/cardDesign/ink/fonts'
 import { groupSvg, svgUri, type Inks } from '@/lib/social/cardDesign/ink/art/svg'
 import { animalSvg } from '@/lib/social/cardDesign/ink/art/zodiac'
-import { FONT, INK, PAPER, SEAL } from '@/lib/social/cardDesign/ink/tokens'
+import { FONT, INK, INK_3, PAPER, SEAL } from '@/lib/social/cardDesign/ink/tokens'
 import { peopleOf, topWords, type Seats } from './table'
 import { looksRight, PICTURE_SIZE, TABLE_COLUMNS, TABLE_PLACES, TABLE_ROWS } from './tableLayout'
 import { YEAR_ANIMALS, type YearAnimal } from './types'
@@ -111,6 +111,23 @@ export function tablePicture(seats: Seats) {
         <div style={{ display: 'flex', marginTop: 12, fontSize: 44, lineHeight: 1.1 }}>
           {small.en}
         </div>
+      </div>
+      {/* On the rim, for a picture that somebody saves: a chat writes the address under the picture anyway. */}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'center',
+          position: 'absolute',
+          left: CELL.width,
+          top: EDGE + CELL.height * 3 - 21,
+          width: CELL.width * 2,
+          fontFamily: FONT.sans,
+          fontSize: 24,
+          lineHeight: 1.2,
+          color: INK_3,
+        }}
+      >
+        <div style={{ display: 'flex', padding: '0 12px', background: PAPER }}>destinypal.com</div>
       </div>
       {YEAR_ANIMALS.filter((animal) => peopleOf(seats, animal) > 1).map((animal) => {
         const [column, row] = TABLE_PLACES[animal]

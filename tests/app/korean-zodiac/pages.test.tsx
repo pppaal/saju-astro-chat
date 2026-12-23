@@ -91,6 +91,17 @@ describe('what stands on the pages', () => {
     )
   })
 
+  it.each(YEAR_ANIMALS.map((animal) => [animal]))(
+    '%s explains “Feeds you” if it says it',
+    (name) => {
+      const months = tidy(mainOf(name).querySelector('#months')!.textContent)
+      const inList = [...mainOf(name).querySelectorAll('#months li')].some((one) =>
+        one.textContent?.includes('Feeds you')
+      )
+      expect(months.includes('element strengthens yours')).toBe(inList)
+    }
+  )
+
   it('says everything without a script, also in the check on the hub', () => {
     const years = tidy(mainOf('rabbit').querySelector('#birthdays')!.textContent)
     expect(years).toContain('1987')
@@ -168,11 +179,11 @@ describe('links', () => {
     }
   })
 
-  it('leads to the animal’s own place at the table, also under the birth years', () => {
+  it('leads to the animal’s own place at the table: early, under the birth years and at the end', () => {
     for (const animal of YEAR_ANIMALS) {
       const seats = [...mainOf(animal).querySelectorAll(`a[href="${TABLE_PATH}/${animal}#me"]`)]
-      expect(seats, animal).toHaveLength(2)
-      expect(seats.filter((link) => link.closest('#birthdays'))).toHaveLength(1)
+      const places = seats.map((link) => link.closest('section[id]')?.id)
+      expect(places, animal).toEqual(['the-year', 'birthdays', undefined])
     }
   })
 

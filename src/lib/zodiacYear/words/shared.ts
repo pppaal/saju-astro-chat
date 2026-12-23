@@ -31,6 +31,8 @@ export interface SharedWords {
   /** Only the month acts, never its animal: this could be read out at a table where both sit. */
   reason: (relation: DailyRelation, monthAnimal: YearAnimal) => string
   monthNote: string
+  /** Only on pages with such a month. */
+  feeds: string
   dayOf: (animal: YearAnimal) => string
   howWePick: string
   twoCalendars: (animal: YearAnimal, before: YearAnimal) => string
@@ -131,6 +133,7 @@ export const SHARED: Record<Locale, SharedWords> = {
     monthOf: (animal) => `${en(animal)}’s month`,
     reason: (relation, monthAnimal) => REASONS_EN[relation](en(monthAnimal)),
     monthNote: 'Dates are New York time. A month starts in the middle of its first day.',
+    feeds: '“Feeds you”: the month’s element strengthens yours.',
     dayOf: (animal) => `${en(animal)} day`,
     howWePick: 'How we pick the days',
     twoCalendars: (animal, before) =>
@@ -142,7 +145,7 @@ export const SHARED: Record<Locale, SharedWords> = {
     bornOn: (day) => `Born on ${day}?`,
     samjae: ({ stage, years }, year) => {
       const custom =
-        'Samjae is a Korean custom: three years in a row, once in every twelve, to take quietly. It isn’t a warning.'
+        'Samjae means “three misfortunes”: by old Korean belief, three years in every twelve to take quietly. We read it as a custom.'
       if (stage === 'leaves')
         return `${custom} Yours began in ${years[0]}, and ${year} is the last of them.`
       if (stage)
@@ -152,7 +155,7 @@ export const SHARED: Record<Locale, SharedWords> = {
         : `${custom} Yours are a way off, from ${years[0]} to ${years[2]}.`
     },
     limits: (animal) =>
-      `About one person in twelve is ${withArticle(animal)}, so this page can only talk about the year. A whole saju chart also uses the month, the day and the hour you were born, and it can say something else.`,
+      `About one person in twelve is ${withArticle(animal)}, so this page can only talk about the year. A whole saju chart also uses the month, the day and the hour you were born, and can say something else.`,
     calendar:
       'The free calendar goes by your whole birthday and shows the days that are good for you, not for one person in twelve.',
     sources: (day) =>
@@ -207,6 +210,7 @@ export const SHARED: Record<Locale, SharedWords> = {
     monthOf: (animal) => `${own(animal)}의 달`,
     reason: (relation, monthAnimal) => REASONS_KO[relation](own(monthAnimal)),
     monthNote: '날짜는 뉴욕 시간이에요. 한 달은 첫날의 한가운데에서 시작해요.',
+    feeds: '“북돋아요”: 그 달의 기운이 내 기운에 힘을 보태요.',
     dayOf: (animal) => `${own(animal)}의 날`,
     howWePick: '날을 고르는 방법',
     twoCalendars: (animal, before) =>
@@ -218,7 +222,7 @@ export const SHARED: Record<Locale, SharedWords> = {
     bornOn: (day) => `${day}에 태어났다면`,
     samjae: ({ stage, years }, year) => {
       const custom =
-        '삼재는 열두 해에 한 번, 세 해를 내리 조용히 보내는 한국의 풍습이에요. 경고는 아니에요.'
+        '삼재는 세 가지 재난이라는 뜻이에요. 옛사람들은 열두 해에 한 번 찾아온다고 믿고 세 해를 내리 조용히 보냈어요. 우리는 경고가 아니라 풍습으로 읽어요.'
       if (stage === 'leaves')
         return `${custom} ${years[0]}년에 시작됐고, ${year}년이 그 마지막 해예요.`
       if (stage)
