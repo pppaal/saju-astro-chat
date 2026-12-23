@@ -1,5 +1,3 @@
-'use client'
-
 import PolicyDocument, {
   type PolicyQuickSummary,
   type PolicySection,
@@ -206,7 +204,6 @@ D) 처리 시간:
     id: 'chargebacks',
     title: '5. Chargebacks and Fraud Prevention',
     titleKo: '5. 지불거절(차지백) 및 사기 방지',
-    strict: true,
     body: `IMPORTANT: please contact us before disputing charges with your bank.
 
 Chargeback consequences:
@@ -266,7 +263,6 @@ We are committed to fair resolution. Most issues can be resolved through direct 
     id: 'termination',
     title: '6. Account Termination and Forfeiture',
     titleKo: '6. 계정 해지 및 권리 상실',
-    strict: true,
     body: `Voluntary account deletion:
 - Unused credits are forfeited when you delete your account.
 - No refund is issued for the remaining credits.
@@ -422,12 +418,9 @@ Keep all receipts and confirmation emails for your records.`,
 export default function RefundPage() {
   return (
     <PolicyDocument
-      titleKey="policy.refund.title"
-      titleFallbackEn="Refund and Payment Policy"
-      titleFallbackKo="환불 및 결제 정책"
-      effectiveKey="policy.refund.effective"
+      name="refund"
+      art="wheel"
       effectiveDate={EFFECTIVE_DATE}
-      footerKey="policy.refund.footer"
       contactEmail={SUPPORT_EMAIL}
       sections={sections}
       quickSummary={QUICK_SUMMARY}

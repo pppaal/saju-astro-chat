@@ -1,18 +1,22 @@
-'use client'
-
-import { useEffect, useRef, useState } from 'react'
-import { useI18n } from '@/i18n/I18nProvider'
-import ScrollToTop from '@/components/ui/ScrollToTop'
-import styles from './policyDocument.module.css'
+import type { ReactNode } from 'react'
+import { Article, Facts } from '@/components/site/Article'
+import { Card } from '@/components/site/Card'
+import { Contents } from '@/components/site/Contents'
+import type { InkArtName } from '@/components/site/InkArt'
+import { Prose } from '@/components/site/Prose'
+import { SitePage } from '@/components/site/SitePage'
+import { TextLink } from '@/components/site/TextLink'
+import { getServerI18n, getServerTranslation } from '@/i18n/server'
+import { readPolicyText, splitLabel, type PolicyBlock } from './policyText'
+import styles from './policy.module.css'
 
 export type PolicySection = {
+  /** Links from outside point at it. Never change one. */
   id: string
   title: string
   titleKo: string
   body: string
   bodyKo: string
-  /** Render as a collapsible details/summary for sensitive legal passages. */
-  strict?: boolean
 }
 
 export type PolicyQuickSummary = {
@@ -20,264 +24,130 @@ export type PolicyQuickSummary = {
   ko: string[]
 }
 
-type Props = {
-  /** i18n key for the page title (e.g., 'policy.terms.title') */
-  titleKey: string
-  titleFallbackEn: string
-  titleFallbackKo: string
-  /** i18n key for the effective-date label */
-  effectiveKey?: string
-  /** ISO date shown next to the effective-date label */
+export type PolicyDocumentProps = {
+  /** Its title and its small words are in src/i18n/locales, under policy.<name>. */
+  name: 'terms' | 'privacy' | 'refund'
+  art: InkArtName
+  /** ISO date */
   effectiveDate: string
-  /** i18n key for the footer label */
-  footerKey?: string
-  /** Email shown in the meta row */
   contactEmail: string
-  /** Optional eyebrow above the title — defaults to 'DESTINYPAL · LEGAL' */
-  eyebrow?: string
-  /** Sections to render */
   sections: PolicySection[]
-  /** Optional callout above the sections (e.g., refund quick summary) */
   quickSummary?: PolicyQuickSummary
-  /** Optional localized title for the quick-summary callout */
-  quickSummaryTitle?: { en: string; ko: string }
 }
 
-function useScrollSpy(ids: string[]): string {
-  const [active, setActive] = useState(ids[0] ?? '')
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || ids.length === 0) return
-
-    const elements = ids
-      .map((id) => document.getElementById(id))
-      .filter((el): el is HTMLElement => el !== null)
-
-    if (elements.length === 0) return
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)
-        if (visible[0]) {
-          setActive(visible[0].target.id)
-        }
-      },
-      {
-        rootMargin: '-96px 0px -60% 0px',
-        threshold: [0, 1],
-      },
-    )
-
-    elements.forEach((el) => observer.observe(el))
-    return () => observer.disconnect()
-  }, [ids])
-
-  return active
+const WORDS = {
+  en: { contact: 'Contact', contents: 'Contents', summary: 'Quick summary' },
+  ko: { contact: '문의', contents: '목차', summary: '빠른 요약' },
 }
 
-function useReadingProgress(): number {
-  const [progress, setProgress] = useState(0)
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-
-    let raf = 0
-    const update = () => {
-      const doc = document.documentElement
-      const scrollTop = window.scrollY || doc.scrollTop
-      const max = doc.scrollHeight - window.innerHeight
-      const pct = max > 0 ? Math.min(1, Math.max(0, scrollTop / max)) : 0
-      setProgress(pct)
-      raf = 0
-    }
-
-    const onScroll = () => {
-      if (raf === 0) raf = requestAnimationFrame(update)
-    }
-
-    update()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    window.addEventListener('resize', update)
-    return () => {
-      window.removeEventListener('scroll', onScroll)
-      window.removeEventListener('resize', update)
-      if (raf) cancelAnimationFrame(raf)
-    }
-  }, [])
-
-  return progress
-}
-
-export default function PolicyDocument({
-  titleKey,
-  titleFallbackEn,
-  titleFallbackKo,
-  effectiveKey,
+/** One legal document on paper. The text itself is in the page.tsx of each policy, word for word. */
+export default async function PolicyDocument({
+  name,
+  art,
   effectiveDate,
-  footerKey,
   contactEmail,
-  eyebrow = 'DESTINYPAL · LEGAL',
   sections,
   quickSummary,
-  quickSummaryTitle,
-}: Props) {
-  const { t, locale } = useI18n()
-  const isKo = locale === 'ko'
-  const mobileTocRef = useRef<HTMLDetailsElement>(null)
-
-  const ids = sections.map((s) => s.id)
-  const activeId = useScrollSpy(ids)
-  const progress = useReadingProgress()
-
-  const handleTocClick = (e: React.MouseEvent<HTMLAnchorElement>, id: string) => {
-    e.preventDefault()
-    const el = document.getElementById(id)
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      history.replaceState(null, '', `#${id}`)
-      if (mobileTocRef.current?.open) {
-        mobileTocRef.current.open = false
-      }
-    }
-  }
-
-  const summaryTitle = isKo
-    ? quickSummaryTitle?.ko ?? '빠른 요약'
-    : quickSummaryTitle?.en ?? 'Quick summary'
-
-  const summaryLines = quickSummary ? (isKo ? quickSummary.ko : quickSummary.en) : null
+}: PolicyDocumentProps) {
+  const { locale, messages } = await getServerI18n()
+  const word = (key: string) => getServerTranslation(messages, `policy.${name}.${key}`)
+  const w = WORDS[locale]
+  const parts = sections.map(({ id, title, titleKo, body, bodyKo }) =>
+    locale === 'ko' ? { id, title: titleKo, body: bodyKo } : { id, title, body }
+  )
 
   return (
-    <div className={styles.container}>
-      <div className={styles.progressBar} aria-hidden="true">
-        <div className={styles.progressFill} style={{ transform: `scaleX(${progress})` }} />
-      </div>
+    <SitePage
+      locale={locale}
+      title={word('title')}
+      art={art}
+      intro={
+        <>
+          <Facts items={[`${word('effective')}: ${effectiveDate}`]} />
+          <Facts
+            items={[
+              <>
+                {w.contact}: <TextLink href={`mailto:${contactEmail}`}>{contactEmail}</TextLink>
+              </>,
+            ]}
+          />
+        </>
+      }
+    >
+      <Article contents={<Contents title={w.contents} items={parts} />}>
+        {quickSummary && (
+          <div className={styles.summary}>
+            <Card as="h2" title={w.summary}>
+              <Prose>
+                <ul>
+                  {quickSummary[locale].map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              </Prose>
+            </Card>
+          </div>
+        )}
+        <Prose>
+          {parts.map(({ id, title, body }) => [
+            <h2 key={id} id={id}>
+              {title}
+            </h2>,
+            readPolicyText(body).map((block, i) => <Block key={`${id} ${i}`} {...block} />),
+          ])}
+          <p>
+            {word('footer')}: {effectiveDate}
+          </p>
+        </Prose>
+      </Article>
+    </SitePage>
+  )
+}
 
-      <div className={styles.layout}>
-        <aside className={styles.toc} aria-label={isKo ? '목차' : 'Table of contents'}>
-          <p className={styles.tocHeading}>{isKo ? '목차' : 'Contents'}</p>
-          <ul className={styles.tocList}>
-            {sections.map((s) => (
-              <li key={s.id}>
-                <a
-                  href={`#${s.id}`}
-                  onClick={(e) => handleTocClick(e, s.id)}
-                  className={`${styles.tocItem} ${
-                    activeId === s.id ? styles.tocItemActive : ''
-                  }`}
-                >
-                  {isKo ? s.titleKo : s.title}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </aside>
-
-        <article className={styles.article}>
-          <header className={styles.header}>
-            <p className={styles.eyebrow}>{eyebrow}</p>
-            <h1 className={styles.title}>
-              {t(titleKey, isKo ? titleFallbackKo : titleFallbackEn)}
-            </h1>
-            <div className={styles.meta}>
-              <span className={styles.metaItem}>
-                <span className={styles.metaLabel}>
-                  {effectiveKey
-                    ? t(effectiveKey, isKo ? '시행일' : 'Effective date')
-                    : isKo
-                      ? '시행일'
-                      : 'Effective date'}
-                  :
-                </span>
-                {effectiveDate}
-              </span>
-              <span className={styles.metaItem}>
-                <span className={styles.metaLabel}>{isKo ? '문의' : 'Contact'}:</span>
-                {contactEmail}
-              </span>
-            </div>
-          </header>
-
-          <details className={styles.mobileToc} ref={mobileTocRef}>
-            <summary className={styles.mobileTocSummary}>
-              <span>{isKo ? '목차' : 'Contents'}</span>
-              <span className={styles.mobileTocChevron} aria-hidden="true">
-                ▾
-              </span>
-            </summary>
-            <ul className={styles.mobileTocList}>
-              {sections.map((s) => (
-                <li key={s.id}>
-                  <a
-                    href={`#${s.id}`}
-                    onClick={(e) => handleTocClick(e, s.id)}
-                    className={styles.mobileTocItem}
-                  >
-                    {isKo ? s.titleKo : s.title}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </details>
-
-          {summaryLines && (
-            <div className={styles.quickSummary}>
-              <p className={styles.quickSummaryTitle}>{summaryTitle}</p>
-              <ul className={styles.quickSummaryList}>
-                {summaryLines.map((line) => (
-                  <li key={line}>{line}</li>
+function Block(block: PolicyBlock) {
+  if (block.kind === 'headline') return <h3>{block.text}</h3>
+  if (block.kind === 'text') {
+    const [label, rest] = splitLabel(block.text)
+    return (
+      <p>
+        {label && <strong>{label.replaceAll('**', '')}</strong>}
+        {withLinks(rest)}
+      </p>
+    )
+  }
+  const List = block.numbered ? 'ol' : 'ul'
+  return (
+    <List>
+      {block.points.map((point, i) => (
+        <li key={i}>
+          {point.map((part, j) =>
+            typeof part === 'string' ? (
+              withLinks(part)
+            ) : (
+              <ul key={j}>
+                {part.map((line) => (
+                  <li key={line}>{withLinks(line)}</li>
                 ))}
               </ul>
-            </div>
+            )
           )}
-
-          <div className={styles.content}>
-            {sections.map((s, i) => {
-              const title = isKo ? s.titleKo : s.title
-              const body = isKo ? s.bodyKo : s.body
-              const numberLabel = `§ ${String(i + 1).padStart(2, '0')}`
-
-              if (s.strict) {
-                return (
-                  <section key={s.id} id={s.id} className={styles.section}>
-                    <p className={styles.sectionNumber}>{numberLabel}</p>
-                    <details className={styles.strictDetails}>
-                      <summary className={styles.strictSummary}>
-                        <span className={styles.strictSummaryTitle}>{title}</span>
-                        <span className={styles.strictHint}>
-                          {isKo ? '자세히 보기' : 'Expand'}
-                        </span>
-                      </summary>
-                      <pre className={styles.strictBody}>{body}</pre>
-                    </details>
-                  </section>
-                )
-              }
-
-              return (
-                <section key={s.id} id={s.id} className={styles.section}>
-                  <p className={styles.sectionNumber}>{numberLabel}</p>
-                  <h2 className={styles.sectionTitle}>{title}</h2>
-                  <pre className={styles.sectionBody}>{body}</pre>
-                </section>
-              )
-            })}
-          </div>
-
-          <footer className={styles.footer}>
-            {footerKey
-              ? t(footerKey, isKo ? '부칙' : 'Addendum')
-              : isKo
-                ? '부칙'
-                : 'Addendum'}
-            : {effectiveDate}
-          </footer>
-        </article>
-      </div>
-
-      <ScrollToTop label={isKo ? '맨 위로' : 'Top'} />
-    </div>
+        </li>
+      ))}
+    </List>
   )
+}
+
+/** Web addresses, mail addresses, our own pages as in "(/contact)", and **bold words**. */
+const MARKS = /(https?:\/\/[\w./-]*\w|[\w.+-]+@[\w.-]*\w|(?<=\()\/[a-z/]+(?=\))|\*\*.+?\*\*)/
+
+function withLinks(text: string): ReactNode {
+  return text.split(MARKS).map((piece, i) => {
+    if (i % 2 === 0) return piece
+    if (piece.startsWith('**')) return <strong key={i}>{piece.slice(2, -2)}</strong>
+    return (
+      <TextLink key={i} href={piece.includes('@') ? `mailto:${piece}` : piece}>
+        {piece}
+      </TextLink>
+    )
+  })
 }
