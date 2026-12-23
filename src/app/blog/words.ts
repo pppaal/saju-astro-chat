@@ -18,7 +18,7 @@ interface BlogWords {
 export const BLOG_WORDS: Record<SiteLocale, BlogWords> = {
   en: {
     title: 'Insights & Guides',
-    lead: 'Explore evergreen guides for practical insights across astrology, Saju, and Tarot',
+    lead: 'Guides to saju, tarot and Western astrology, in plain words.',
     jump: {
       before: 'Looking for one card or one day? Go to the ',
       cards: '78 tarot cards',
@@ -56,7 +56,7 @@ export const BLOG_WORDS: Record<SiteLocale, BlogWords> = {
   },
   ko: {
     title: '인사이트 & 가이드',
-    lead: '업데이트되는 상시 가이드로 점성술·사주·타로 인사이트를 빠르게 확인하세요',
+    lead: '사주와 타로, 서양 점성술을 쉬운 말로 풀어 쓴 글이에요.',
     jump: {
       before: '카드 한 장이나 일주 하나를 찾고 있다면 ',
       cards: '타로 78장',
