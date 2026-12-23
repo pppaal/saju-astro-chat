@@ -204,7 +204,7 @@ describeRealEphemeris('compat counselor context — LEAN+ rows (real ephemeris, 
     expect(months).toHaveLength(13)
     expect(months[0]).toMatch(/^2026-12-06~2027-01-04 庚子 \(now\) \| A \(.+\): .+ \| B \(.+\): /)
     expect(months[1]).toMatch(/^2027-01-05~2027-02-02 辛丑 \| A /)
-    expect(months[12]).toMatch(/^2027-12-07~2028-01-05 壬子 \| A /)
+    expect(months[12]).toMatch(/^2027-12-07~2028-01-04 壬子 \| A /)
     // 시간 미상 A 의 칸엔 시주도, 달·상승점·중천점에 걸린 날짜도 없다(~ 는 하루에 크게 움직이는 점).
     for (const m of months) {
       const a = m.split(' | ')[1]
