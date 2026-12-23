@@ -123,9 +123,10 @@
 }
 
 @media (min-width: 640px) {
+  /* From the top, so the title stands at the same height on every page, whatever is drawn beside it. */
   .top {
     grid-template-columns: minmax(0, 38rem) auto;
-    align-items: center;
+    align-items: start;
     justify-content: space-between;
     column-gap: var(--site-gap-7);
   }
