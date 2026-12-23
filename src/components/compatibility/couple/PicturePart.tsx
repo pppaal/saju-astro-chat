@@ -8,6 +8,7 @@ import { drawPicture } from '@/lib/compatibility/couplePicture/draw'
 import type { PictureFormat } from '@/lib/compatibility/couplePicture/layout'
 import { pictureText } from '@/lib/compatibility/couplePicture/text'
 import type { CoupleReport } from '@/lib/compatibility/coupleReport/types'
+import { logger } from '@/lib/logger'
 import { trackFunnel } from '@/lib/metrics/trackFunnel'
 import { shareBrandDomain } from '@/lib/share/storyBrand'
 import { Choices, Tick } from './Choices'
@@ -71,7 +72,13 @@ export function PicturePart({ report, locale }: { report: CoupleReport; locale: 
         setDrawn({ what, file, url: URL.createObjectURL(blob) })
         setSheet((now) => now && canShareFile(file))
       },
-      () => current && setFailed(true)
+      (error: unknown) => {
+        logger.warn(
+          '[couple] picture not drawn',
+          error instanceof Error ? error.message : 'unknown'
+        )
+        if (current) setFailed(true)
+      }
     )
     return () => {
       current = false

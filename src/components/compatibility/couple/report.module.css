@@ -200,6 +200,10 @@
   text-wrap: pretty;
 }
 
+.sentence + .sentence {
+  margin-top: var(--site-gap-3);
+}
+
 .rows {
   display: grid;
   max-width: var(--site-width-text);

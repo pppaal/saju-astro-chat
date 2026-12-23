@@ -31,11 +31,13 @@ export async function drawPicture(
   const fontOf = (font: PictureFont, size: number, weight: number) =>
     `${weight} ${size}px ${families[font]}`
 
-  // Without this the first picture would come out in a fallback font.
-  await Promise.all([
-    document.fonts.load(fontOf('serif', 60, 500)),
-    document.fonts.load(fontOf('sans', 34, 400)),
-    document.fonts.load(fontOf('sans', 34, 600)),
+  // Without this the first picture would come out in a stand-in font. Only the page's own font is asked
+  // for: load() fails as soon as one of the stand-ins after it is missing, and Android has none of them.
+  const own = (font: string) => document.fonts.load(font.split(',')[0])
+  await Promise.allSettled([
+    own(fontOf('serif', 60, 500)),
+    own(fontOf('sans', 34, 400)),
+    own(fontOf('sans', 34, 600)),
   ])
   const canvas = document.createElement('canvas')
   const pen = canvas.getContext('2d')
