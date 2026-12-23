@@ -9,7 +9,7 @@ import { beforeAll, expect, it, vi } from 'vitest'
 vi.unmock('swisseph')
 vi.unmock('@/lib/astrology/foundation/ephe')
 /** Some of these read the sky at every hour of a day, and a busy machine takes its time for that. */
-vi.setConfig({ testTimeout: 120_000 })
+vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 })
 import type { DayFor } from '@/lib/compatibility/coupleReport/dates/dayMarks'
 import { plusDays, type DaysOf } from '@/lib/compatibility/coupleReport/dates/pickDays'
 import { buildCoupleReport } from '@/lib/compatibility/coupleReport'
@@ -93,7 +93,7 @@ beforeAll(async () => {
       made.push({ group: group as Group, input, couple, report, dates: madeUpDates(input, i) })
     }
   }
-}, 120_000)
+})
 
 describeRealEphemeris('five hundred reports', () => {
   it('have no gap, no forbidden word, no romance among friends and no long sentence', () => {

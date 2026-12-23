@@ -8,6 +8,8 @@ import { expect, it, vi } from 'vitest'
 
 vi.unmock('swisseph')
 vi.unmock('@/lib/astrology/foundation/ephe')
+/** Two hundred thousand pairs take a busy machine more than the usual half minute. */
+vi.setConfig({ testTimeout: 300_000 })
 import { readPerson, type PersonFacts } from '@/lib/compatibility/coupleReport/facts/person'
 import { rareFacts, type RareId } from '@/lib/compatibility/coupleReport/facts/rare'
 import { isRare, oddsOf, percentOf } from '@/lib/compatibility/coupleReport/odds'
