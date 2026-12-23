@@ -226,7 +226,10 @@ function settle<S extends Rec>(
   return { spec, plan, steps }
 }
 
-/** The Ipchun countdown story's fixed words (ko/en pair; the card draws en). */
+/**
+ * The Ipchun countdown story's fixed words (ko/en pair; the card draws en). The day stories share its call
+ * to action while the profile link opens our 2027 pages (k=y2027, stories.ts).
+ */
 export const STORY_COUNTDOWN_MAST = { ko: '입춘 카운트다운', en: 'Ipchun countdown' } as const
 export const STORY_COUNTDOWN_CTA = {
   ko: '나의 2027 — 프로필 링크',
@@ -451,11 +454,9 @@ function buildInk(q: URLSearchParams, copy: InkCopy): InkCard {
       ...(lists.length ? { lists } : {}),
       cta: newpost
         ? 'See it on our profile'
-        : countdown
+        : countdown || q.get('k') === 'y2027'
           ? storyCountdownCta()
-          : art.kind === 'tarot'
-            ? 'Pull a card — link in bio'
-            : 'Your day — link in bio',
+          : 'Your day — link in bio',
     }
     const r = settle(
       spec as unknown as Rec,

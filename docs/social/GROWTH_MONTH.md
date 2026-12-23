@@ -888,7 +888,9 @@ not affected either way.
   holidays). A text that fails is skipped for the next candidate. There is no new Claude call and
   no safety call. On holidays nothing says "careful", and no frame uses night paper.
 - The frame itself says "link in bio" (the API cannot add link stickers). Add a real link sticker
-  by hand in the app when you want one.
+  by hand in the app when you want one. The words follow the profile link: "Your 2027" from Dec 26 to
+  Feb 9, "Your day" on every other day (`bioOpens2027` in `series.ts`). Move the link on another day
+  and that date has to move with it.
 
 ### Once only, even when runs overlap
 

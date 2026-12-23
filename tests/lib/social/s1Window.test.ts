@@ -579,6 +579,27 @@ describe('Stories over the window — countdown Dec 26 - Feb 3, never over the c
     expect(STORY_COUNTDOWN_CTA_NO_2027.en).toBe('Free reading — link in bio')
   })
 
+  it('the day stories name only what the profile link opens that day', () => {
+    const lastLine = (frame: 'morning' | 'tarot', date: string) => {
+      const drafts = [
+        mk(date, 'card', 'tarot', 'A', 'A slow evening card.', { cardName: 'The Star' }),
+      ]
+      const b = buildStoryFrame(frame, { date, drafts, markers: new Map(), last: true })
+      if (b.kind !== 'ready') throw new Error(`${frame} ${date}: ${b.code}`)
+      const c = inkCardFromQuery(new URL(`https://x${b.url}`).searchParams)
+      return (c.element.props as { spec: { cta?: string } }).spec.cta
+    }
+    // GROWTH_MONTH.md: /calendar, our 2027 pages from Dec 26 to Feb 9, then /calendar again
+    for (const date of ['2026-12-25', '2027-02-10']) {
+      expect(lastLine('morning', date)).toBe('Your day — link in bio')
+      expect(lastLine('tarot', date)).toBe('Your day — link in bio')
+    }
+    for (const date of ['2026-12-26', '2027-01-05', '2027-02-09']) {
+      expect(lastLine('morning', date)).toBe('Your 2027 — link in bio')
+      expect(lastLine('tarot', date)).toBe('Your 2027 — link in bio')
+    }
+  })
+
   it('Monday "THIS WEEK" story: the list post is picked first and gets the THIS WEEK kicker', () => {
     expect(WEEK_STORY_KICKER).toEqual({ ko: '이번 주', en: 'THIS WEEK' })
     const date = '2027-01-04'

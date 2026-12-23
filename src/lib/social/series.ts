@@ -217,6 +217,14 @@ export function y2027End(): string {
   return seriesYearFacts().lunarNewYear
 }
 
+/** 프로필 링크를 2027 쪽에서 /calendar 로 되돌리기 전 마지막 소셜 하루(GROWTH_MONTH.md "bio links"). */
+const BIO_2027_END = '2027-02-09'
+
+/** 이날 프로필 링크가 우리 2027 쪽(/2027, 그다음 /korean-zodiac)을 여는가 — 그 밖의 날엔 /calendar. */
+export function bioOpens2027(date: string): boolean {
+  return date >= Y2027_START && date <= BIO_2027_END
+}
+
 /** 그 소셜 하루의 시리즈 (없으면 null). 순수 — env 는 보지 않는다. */
 export function activeSeries(date: string): SocialSeries | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null
