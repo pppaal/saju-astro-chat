@@ -3,7 +3,7 @@
  * paper, ink and drawings as the pages. In a chat it is only as wide as four fingers, so three things must be readable
  * there: whose page it is, which year, and the shape of that year. English only, because the ink fonts have no Hangul.
  */
-import type { ReactElement, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { ImageResponse } from 'next/og'
 import { inkFonts } from '@/lib/social/cardDesign/ink/fonts'
 import { svgUri } from '@/lib/social/cardDesign/ink/art/svg'
@@ -123,7 +123,7 @@ function Strokes({ months, daysToUse, dayToGoEasy }: AnimalYearFacts) {
   )
 }
 
-export function animalPicture(animal: YearAnimal, year: number) {
+function animalPicture(animal: YearAnimal, year: number) {
   const facts = animalYearFacts(animal, year)
   const best = facts.daysToUse.map(
     ({ month }) => leafText(facts.months[month].starts.newYork.day, 'en').month
@@ -138,7 +138,7 @@ export function animalPicture(animal: YearAnimal, year: number) {
   )
 }
 
-export function hubPicture({ animal, year, startsSaju, china, korea }: YearFacts) {
+function hubPicture({ animal, year, startsSaju, china, korea }: YearFacts) {
   const leaves = [
     { day: startsSaju.newYork.day, note: 'Saju' },
     { day: china.first, note: 'US, China' },
@@ -184,12 +184,27 @@ export function hubPicture({ animal, year, startsSaju, china, korea }: YearFacts
   )
 }
 
-/** Drawn to the end before we answer: a stream that breaks would be kept for a year. */
-export async function pictureResponse(picture: ReactElement): Promise<Response> {
-  const drawing = new ImageResponse(picture, { ...PICTURE_SIZE, fonts: inkFonts() })
-  const png = await drawing.arrayBuffer()
+/** Thirteen pictures a year. Kept in memory, so asking for one again and again costs nothing. */
+const drawn = new Map<string, Promise<ArrayBuffer>>()
+
+async function draw(page: YearAnimal | 'hub', year: number): Promise<ArrayBuffer> {
+  const picture = page === 'hub' ? hubPicture(yearFacts(year)) : animalPicture(page, year)
+  const png = await new ImageResponse(picture, { ...PICTURE_SIZE, fonts: inkFonts() }).arrayBuffer()
   if (png.byteLength === 0) throw new Error('The picture is empty')
-  return new Response(png, { headers: { 'Content-Type': 'image/png', 'Cache-Control': KEEP } })
+  return png
 }
 
-export const hubPictureOf = (year: number) => hubPicture(yearFacts(year))
+/** Drawn to the end before we answer: a stream that breaks would be kept for a year. */
+export async function yearPicture(page: YearAnimal | 'hub', year: number): Promise<Response> {
+  const name = `${page}-${year}`
+  const png = drawn.get(name) ?? draw(page, year)
+  drawn.set(name, png)
+  try {
+    return new Response(await png, {
+      headers: { 'Content-Type': 'image/png', 'Cache-Control': KEEP },
+    })
+  } catch (error) {
+    drawn.delete(name)
+    throw error
+  }
+}
