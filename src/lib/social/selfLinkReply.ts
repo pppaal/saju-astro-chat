@@ -7,7 +7,8 @@
 //   대상   그날 초안 중 Threads 로 발행된 variant 의 publishedAt 이 가장 이른 글(6시간 이내만).
 //   문구   카테고리별 중립 한 문장 2개 중 날짜 해시로 하나 + 무료 페이지 URL(UTM). 첫 글이 시리즈
 //          초안(series.ts)이면 y2027 은 그 동물의 2027 쪽(/korean-zodiac/<동물>) + utm_campaign=y27_<동물>,
-//          week12 는 /fortune/<동물> + utm_campaign=wk_<동물> (여전히 하루 1번).
+//          week12 는 /fortune/<동물> + utm_campaign=wk_<동물> (여전히 하루 1번). 정한 다섯 날(tableLinks.ts)의
+//          y2027 글은 그 동물 쪽 대신 열두 띠 식탁(/korean-zodiac/table) + utm_campaign=y27_table.
 //          publicTextRules 검사(금지 표현·한글·하늘 주장·개인 예측·외부 연락) + URL 은 정확히 1개,
 //          우리 도메인만.
 //   게시   Threads 컨테이너(TEXT, reply_to_id) → threads_publish (threads_content_publish ·
@@ -22,7 +23,7 @@
 
 import { cacheGetManyResult, cacheSet, cacheSetNx } from '@/lib/cache/redis-cache'
 import { logger } from '@/lib/logger'
-import { HUB_PATH } from '@/lib/zodiacYear/paths'
+import { HUB_PATH, TABLE_PATH } from '@/lib/zodiacYear/paths'
 import { isPaused } from './pause'
 import {
   HANGUL_RE,
@@ -34,6 +35,7 @@ import {
 } from './publicTextRules'
 import { postThreadsReply } from './replies/threadsReplies'
 import { seriesCampaign, y2027Path } from './series'
+import { tableLinkFor } from './tableLinks'
 import { getThreadsAccessToken } from './threadsToken'
 import {
   draftCategory,
@@ -134,11 +136,14 @@ export interface SelfLinkTarget {
 
 const ANIMAL_SLUG_RE = /^[a-z]{2,10}$/
 
-/** 초안 → 링크 대상. slug 'all' 은 목록 쪽(/korean-zodiac · /fortune). */
+/** 초안 → 링크 대상. slug 'all' 은 목록 쪽(/korean-zodiac · /fortune). 식탁 날의 y2027 글은 식탁 쪽. */
 export function selfLinkTarget(
-  draft: Pick<SocialPostDraft, 'category' | 'series' | 'seriesSlug'>
+  draft: Pick<SocialPostDraft, 'category' | 'series' | 'seriesSlug'> & { date?: string }
 ): SelfLinkTarget {
   const category = draft.category ?? 'tarot'
+  if (draft.series === 'y2027' && tableLinkFor(draft.date)) {
+    return { path: TABLE_PATH, campaign: seriesCampaign('y2027', 'table'), series: 'y2027' }
+  }
   if (draft.series) {
     const given = (draft.seriesSlug ?? 'all').toLowerCase()
     const slug = ANIMAL_SLUG_RE.test(given) ? given : 'all'
@@ -179,7 +184,10 @@ export function selfLinkText(
   target?: SelfLinkTarget
 ): string {
   const url = selfLinkUrl(category, target)
-  const fixed = target?.series && SERIES_PATH_SELF_LINK_TEXT[target.path]
+  const fixed =
+    target?.path === TABLE_PATH
+      ? tableLinkFor(dayKey)?.text
+      : target?.series && SERIES_PATH_SELF_LINK_TEXT[target.path]
   if (fixed) return `${fixed} ${url}`
   const pair = target?.series
     ? SERIES_SELF_LINK_TEMPLATES[target.series]

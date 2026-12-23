@@ -489,8 +489,11 @@ to `/calendar` (free, no sign-in: a birth date shows the month) instead of `/fre
 one animal links to that animal's own 2027 page (`/korean-zodiac/<animal>`, the Goat is `goat` there and
 `sheep` only in the older addresses), and the Ipchun and Lunar New Year posts to `/korean-zodiac`. Before
 these pages existed the link was `/2027`, which asks for a birth date and never named the animal. The
-campaign stays `y27_<animal>`, so the visits before and after can be compared. No birth data is ever put
-in a link or a tag.
+campaign stays `y27_<animal>`, so the visits before and after can be compared. On five days (the Sundays
+Jan 10, 17, 24 and 31, and Lunar New Year, Feb 6) the y2027 post links to the table of twelve instead
+(`/korean-zodiac/table`, campaign `y27_table`), with a line of its own for each day in
+`src/lib/social/tableLinks.ts`: still one reply a day, in place of the usual one. No birth data is ever
+put in a link or a tag.
 Example: "Today's free tarot pull is here: https://destinypal.com/tarot/daily?utm_source=…".
 The calendar sentences promise only what `/calendar` gives ("Your good and take-it-easy days this
 month, free:"); the y2027 sentences only what the page gives ("Every month of 2027 for this animal, with
