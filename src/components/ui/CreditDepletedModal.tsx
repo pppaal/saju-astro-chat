@@ -227,6 +227,7 @@ export default function CreditDepletedModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="credit-modal-title"
+      aria-describedby="credit-modal-text"
     >
       <div
         className={`${styles.modal} ${isAnimating ? styles.modalVisible : ''}`}
@@ -244,7 +245,9 @@ export default function CreditDepletedModal({
         </h2>
 
         <div className={styles.description}>
-          <p className={styles.mainDesc}>{getDescription()}</p>
+          <p id="credit-modal-text" className={styles.mainDesc}>
+            {getDescription()}
+          </p>
         </div>
 
         {showsBalance && (

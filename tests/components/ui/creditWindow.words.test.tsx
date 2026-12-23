@@ -206,6 +206,13 @@ describe('the 2027 report with the five credits of a new member', () => {
     expect(askedForStarter()).toBe(0)
     expect(events().map((e) => e.type)).toEqual(['credits_depleted_shown'])
   })
+
+  it('tells somebody who listens to the page the same: the numbers belong to the window', async () => {
+    await refuse(await site(), CREDIT_REFUSALS.yearReportChecked)
+    expect(screen.getByRole('dialog', { name: 'Not enough credits' })).toHaveAccessibleDescription(
+      'This takes 25 credits. You have 5.'
+    )
+  })
 })
 
 describe('a refusal that is told twice', () => {
