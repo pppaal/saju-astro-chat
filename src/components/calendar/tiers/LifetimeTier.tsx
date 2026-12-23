@@ -551,7 +551,7 @@ export function LifetimeTier({ user, lifetime, onDive }: LifetimeTierProps) {
                   </div>
                   {lifeStrategy.lucky.colors.length > 0 && (
                     <div className={styles.stratSwatch}>
-                      {lifeStrategy.lucky.colors.map((c) => (
+                      {lifeStrategy.lucky[ko ? 'colors' : 'colorsEn'].map((c) => (
                         <span key={c} className={styles.stratChip}>
                           {c}
                         </span>
@@ -561,7 +561,9 @@ export function LifetimeTier({ user, lifetime, onDive }: LifetimeTierProps) {
                   <div className={styles.stratSub}>
                     {[
                       lifeStrategy.lucky.direction
-                        ? `${ko ? '방향' : 'Direction'} · ${lifeStrategy.lucky.direction}`
+                        ? ko
+                          ? `방향 · ${lifeStrategy.lucky.direction}`
+                          : `Direction · ${lifeStrategy.lucky.directionEn}`
                         : '',
                       lifeStrategy.lucky.numbers.length > 0
                         ? `${ko ? '숫자' : 'Numbers'} · ${lifeStrategy.lucky.numbers.join(' · ')}`
@@ -581,7 +583,9 @@ export function LifetimeTier({ user, lifetime, onDive }: LifetimeTierProps) {
                     </span>
                     <span className={styles.stratLbl}>{ko ? '내 귀인' : 'Your allies'}</span>
                   </div>
-                  <div className={styles.stratVal}>{lifeStrategy.guin.animals.join(' · ')}</div>
+                  <div className={styles.stratVal}>
+                    {lifeStrategy.guin[ko ? 'animals' : 'animalsEn'].join(' · ')}
+                  </div>
                   <div className={styles.stratSub}>
                     {ko
                       ? '천을귀인 — 이 띠의 사람이 결정적일 때 힘이 돼요.'
