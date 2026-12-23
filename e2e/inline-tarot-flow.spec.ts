@@ -8,8 +8,9 @@ for (const width of [390, 1366]) {
     await page.setViewportSize({ width, height: 800 })
     await page.goto('/destiny-counselor', { waitUntil: 'load' })
 
-    // The waiting screen has the same button, which can't be used yet.
-    await page.getByRole('button', { name: 'Tools' }).click()
+    // The waiting screen has the same buttons, and none of them can be used yet.
+    await expect(page.getByRole('button', { name: 'Menu' })).toBeEnabled({ timeout: 60_000 })
+    await page.getByRole('button', { name: 'Tools', exact: true }).click()
     const tools = page.getByRole('dialog', { name: 'Tools' })
     await expect(tools).toBeVisible()
     await tools.getByRole('button', { name: /^Ask the cards/ }).click()

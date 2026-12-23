@@ -91,6 +91,8 @@ function gapBetween(page: Page, upper: string, lower: string): Promise<number> {
 async function expectPickerClearOfBanner(page: Page) {
   await page.goto('/compatibility/counselor', { waitUntil: 'domcontentloaded' })
   await expect(page.locator(BANNER)).toBeVisible()
+  // 기다리는 화면에도 같은 입력창이 있지만 아직 쓸 수 없다 — 메뉴가 켜지면 채팅이 준비된 것.
+  await expect(page.getByRole('button', { name: 'Menu' })).toBeEnabled({ timeout: 60_000 })
   await page.locator('textarea').last().fill('Where do we fit?')
   await page.locator(CHAT_SEND).last().click()
   await expect(page.locator(MODAL)).toBeVisible()
