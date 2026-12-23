@@ -2,15 +2,15 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
-import CreditRewardModal from './CreditRewardModal'
+import { lazyWindow } from '@/components/site/lazyWindow'
 import { logger } from '@/lib/logger'
+import type { CreditReward } from './CreditRewardModal'
 
-interface RewardItem {
-  id: string
-  amount: number
-  source: string
-  createdAt: string
-}
+// Without its code nothing opens, and nothing is marked as seen: the next page asks again.
+const RewardWindow = lazyWindow(
+  () => import('./CreditRewardModal'),
+  () => null
+)
 
 /**
  * 로그인 사용자가 페이지 진입 / 다른 탭에서 로그인 후 돌아왔을 때 자동 지급된
@@ -24,7 +24,7 @@ interface RewardItem {
  */
 export default function CreditRewardChecker() {
   const { status } = useSession()
-  const [rewards, setRewards] = useState<RewardItem[]>([])
+  const [rewards, setRewards] = useState<CreditReward[]>([])
   const [isOpen, setIsOpen] = useState(false)
   const inFlightRef = useRef(false)
   const lastCheckRef = useRef(0)
@@ -37,7 +37,7 @@ export default function CreditRewardChecker() {
     try {
       const res = await fetch('/api/me/credit-rewards', { cache: 'no-store' })
       if (!res.ok) return
-      const json = (await res.json()) as { rewards?: RewardItem[] }
+      const json = (await res.json()) as { rewards?: CreditReward[] }
       const list = Array.isArray(json.rewards) ? json.rewards : []
       if (list.length > 0) {
         setRewards(list)
@@ -77,5 +77,5 @@ export default function CreditRewardChecker() {
     }
   }, [rewards])
 
-  return <CreditRewardModal isOpen={isOpen} rewards={rewards} onClose={handleClose} />
+  return isOpen ? <RewardWindow rewards={rewards} onClose={handleClose} /> : null
 }

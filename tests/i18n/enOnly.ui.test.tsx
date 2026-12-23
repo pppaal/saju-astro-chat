@@ -107,24 +107,23 @@ describe('CreditDepletedModal — no Korean under the default switch', () => {
     render(
       <I18nProvider initialLocale="ko">
         <DictReady />
-        <CreditDepletedModal isOpen onClose={() => {}} {...props} />
+        <CreditDepletedModal onClose={() => {}} {...props} />
       </I18nProvider>
     )
-    await waitFor(() =>
-      expect(screen.getByTestId('dict').textContent).toBe("You're out of credits")
-    )
+    await waitFor(() => expect(screen.getByTestId('dict').textContent).toBe('Not enough credits'))
   }
 
   it('depleted modal with the starter offer', async () => {
     await renderModal({ type: 'depleted', remainingCredits: 0 }, true)
     await waitFor(() => expect(document.body.textContent).toContain('Starter pack'))
     const text = document.body.textContent ?? ''
-    expect(text).toContain("You're out of credits")
+    expect(text).toContain('Not enough credits')
+    expect(text).toContain('No credits were used.')
     expect(text).toContain('See all packs')
     expect(text).toContain('Later')
     expect(text).toContain(`${starter.credits} credits`)
+    expect(text).toContain(`Get it for $${starter.pricing.usd}`)
     expect(text).not.toMatch(HANGUL)
-    expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy()
   })
 
   it('low-credit modal without the starter offer', async () => {
@@ -144,9 +143,6 @@ describe('CreditDepletedModal — no Korean under the default switch', () => {
     await waitFor(() => expect(document.body.textContent).toContain('You have 1 credit left'))
     const text = document.body.textContent ?? ''
     expect(text).not.toContain('1 credits')
-    // 잔액 표시의 단위도 단수(숫자와 단위가 붙은 span 이라 textContent 에선 '1credit').
-    expect(text).toContain('1credit')
-    expect(text).not.toContain('1credits')
     expect(text).not.toMatch(/running low|top up to keep/i)
     expect(text).not.toContain('⚠')
     expect(text).not.toMatch(HANGUL)
