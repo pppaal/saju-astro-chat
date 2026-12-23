@@ -465,8 +465,8 @@ const MEETING_LEADS: Readonly<Record<MeetingPair, LeadRows>> = {
     ],
     friends: [
       [
-        '{A} and {B} could carry a couch up four floors and still be friends by dinner.',
-        '{A}과 {B}은 소파를 들고 네 층을 올라가도 저녁이면 여전히 친구예요.',
+        '{A} and {B} could carry a couch up four floors and still be friends.',
+        '{A}과 {B}은 소파를 들고 네 층을 올라가도 여전히 친구예요.',
       ],
       [
         '{A} and {B} put the tent up in ten minutes. It even stands.',

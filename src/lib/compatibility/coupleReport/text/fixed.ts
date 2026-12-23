@@ -24,6 +24,8 @@ export const TELLS_TITLE: Row = ['How you can tell', '이렇게 알아채요']
 /** Two people with one trigger each, and one trigger they share. {a} and {b} are the scenes. */
 export const STARTS = {
   two: ['It starts when {a}, or when {b}.', '{a}, {b} 시작돼요.'],
+  /** The same in two breaths, for two long halves. */
+  twoLong: ['It starts when {a}. Or when {b}.', '{a}, {b} 시작돼요.'],
   same: ['It starts when {b}.', '{b} 시작돼요.'],
 } as const satisfies Record<string, Row>
 
@@ -131,10 +133,12 @@ export const DAY_NOTE = {
     'Born near midnight? If {a}, the picture of that day can change. Time and city settle it.',
     '자정 무렵에 태어나셨나요? {a}, 그날의 그림이 바뀔 수 있어요. 시간과 도시를 넣으면 확실해져요.',
   ],
-  late: ['{N} was born close to midnight', '{N}이 자정 가까이에 태어났다면'],
-  after: ['{N} was born after {H}', '{N}이 {H} 뒤에 태어났다면'],
-  before: ['{N} was born before {H}', '{N}이 {H} 전에 태어났다면'],
-  or: [', or ', ' 또는 '],
+  late: ['{N} was born close to midnight', '{N}이 자정 가까이에 태어났'],
+  after: ['{N} was born after {H}', '{N}이 {H} 뒤에 태어났'],
+  before: ['{N} was born before {H}', '{N}이 {H} 전에 태어났'],
+  /** Between two of the three above, and after the last one. */
+  or: [', or ', '거나, '],
+  if: ['', '다면'],
   /** A time close to the line, but no city. */
   city: [
     '{N} was born close to midnight. Add the city, and the picture of that day is certain.',

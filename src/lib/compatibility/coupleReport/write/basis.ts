@@ -58,10 +58,10 @@ export function writeDayNote(couple: Couple): Bi | undefined {
   })
   const notes: Bi[] = []
   if (clauses.length) {
-    const [en, ko] = [bi(DAY_NOTE.or).en, bi(DAY_NOTE.or).ko]
+    const [or, last] = [bi(DAY_NOTE.or), bi(DAY_NOTE.if)]
     const a = {
-      en: clauses.map(({ text }) => text.en).join(en),
-      ko: clauses.map(({ text }) => text.ko).join(ko),
+      en: clauses.map(({ text }) => text.en).join(or.en) + last.en,
+      ko: clauses.map(({ text }) => text.ko).join(or.ko) + last.ko,
     }
     const loose = clauses.some((clause) => clause.loose)
     notes.push(fill(loose ? DAY_NOTE.frameLoose : DAY_NOTE.frame, { a }))

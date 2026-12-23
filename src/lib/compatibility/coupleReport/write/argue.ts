@@ -10,7 +10,9 @@ import { hold, otherOf, versionFor, type Couple } from './couple'
 import { writeTalkTime } from './hours'
 import type { Opening } from './lead'
 import { phoneOf } from './phones'
-import { reason } from './reason'
+import { reason, wordsIn } from './reason'
+
+const MOST_WORDS_IN_ONE_SENTENCE = 24
 
 /** What `speaker` says and what the other one hears. Null when a Mars sign is unsure. */
 export function turnOfArgument(
@@ -47,23 +49,23 @@ function writeStart(couple: Couple, signs: readonly [Sign, Sign], opening: Openi
     return fill(row, hold(couple, { N: who, O: otherOf(who) }))
   }
   const holes = { ...names, S: bi(SIGN_NAME[signs[0]]), T: bi(SIGN_NAME[signs[1]]) }
+  const halves = { a: trigger(0, 0), b: trigger(1, 1) }
+  const inOne = fill(STARTS.two, halves)
   return {
     id: `argument.starts.${signs.join('+')}`,
-    text: fill(STARTS.two, { a: trigger(0, 0), b: trigger(1, 1) }),
+    text: wordsIn(inOne.en) <= MOST_WORDS_IN_ONE_SENTENCE ? inOne : fill(STARTS.twoLong, halves),
     why: reason(again ? WHY_ARGUMENT.againTwo : WHY_ARGUMENT.two, holes, 'sky'),
   }
 }
 
 /** "How you can tell": the phone of whoever has a sure Mercury sign. */
 function writeTells(couple: Couple): Argument['tells'] {
-  const phones = [phoneOf(couple, 0), phoneOf(couple, 1)]
   const lines = ([0, 1] as const).flatMap((who) => {
-    const found = phones[who]
+    const found = phoneOf(couple, who)
     return found ? [fill(found.phone.tell, hold(couple, { N: who, O: otherOf(who) }))] : []
   })
   if (!lines.length) return null
-  const row = phones.every(Boolean) ? WHY_PHONES.again : WHY_PHONES.alone
-  return { title: bi(TELLS_TITLE), lines, why: reason(row, {}, 'sky') }
+  return { title: bi(TELLS_TITLE), lines, why: reason(WHY_PHONES.again, {}, 'sky') }
 }
 
 /** Null when Mars changed signs on one of the two birthdays and the time is missing. */

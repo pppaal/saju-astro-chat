@@ -43,7 +43,7 @@ export const WHY_SHARED: Readonly<Record<SharedFact, { why: Row; short: Row }>> 
       '근거: {A}은 보름달이 뜬 때에, {B}은 달이 안 보이는 때에 태어났어요.',
     ],
     short: [
-      'One was born at a full Moon, the other at a new one.',
+      'One born at a full Moon, the other at a new one.',
       '한 사람은 보름달에, 한 사람은 달이 안 보이는 때에 태어났어요.',
     ],
   },
@@ -355,9 +355,14 @@ export const PICTURE_DAY: Readonly<Record<DayPicture, Row>> = {
 /* --------------------------------------------------------- a normal week -- */
 
 export const WHY_PHONES = {
+  /** The other one was born on a day on which Mercury changed signs. */
+  one: [
+    'Why: {N}’s Mercury, the planet of messages, is in {S}.',
+    '근거: 연락의 별 수성이 {N}은 {S}에 있어요.',
+  ],
   two: [
-    'Why: Mercury, the planet of messages. {A}’s is in {S}, {B}’s in {T}.',
-    '근거: 수성은 연락의 별이에요. {A}은 {S}, {B}은 {T}예요.',
+    'Why: Mercury, the planet of messages, is in {S} for {A} and in {T} for {B}.',
+    '근거: 연락의 별 수성이 {A}은 {S}, {B}은 {T}에 있어요.',
   ],
   same: [
     'Why: Mercury, the planet of messages, is in {S} for both of you.',
@@ -367,20 +372,15 @@ export const WHY_PHONES = {
     'Our rule: Mercury again, like your phones.',
     '저희 규칙: 연락처럼 이것도 수성으로 봐요.',
   ],
-  /** Only one of the two Mercury signs is sure, so there was no line about the phones. */
-  alone: [
-    'Our rule: read from Mercury, the planet of messages.',
-    '저희 규칙: 연락의 별 수성으로 봐요.',
-  ],
 } as const satisfies Record<string, Row>
 
 export const WHY_HOURS = {
   two: [
-    'Our rule: best hours by the animal of your birth day, not your birth year. {A}’s {X}: {H}. {B}’s {Y}: {I}.',
+    'Our rule: best hours by your birth day’s animal, not the year’s. {A}’s {X} has {H}, {B}’s {Y} {I}.',
     '저희 규칙: 기운 나는 시간은 띠가 아니라 태어난 날의 동물로 봐요. {A}은 {X}, {H}. {B}은 {Y}, {I}.',
   ],
   same: [
-    'Our rule: best hours by the animal of your birth day, not your birth year. You both have the {X}: {H}.',
+    'Our rule: best hours by your birth day’s animal, not the year’s. You both have the {X}: {H}.',
     '저희 규칙: 기운 나는 시간은 띠가 아니라 태어난 날의 동물로 봐요. 두 분 다 {X}, {H}예요.',
   ],
   between: [
@@ -398,13 +398,13 @@ export const WHY_HOURS = {
 } as const satisfies Record<string, Row>
 
 const GO_FIRST: Row = [
-  'Our rule: people go first with Mars in a fire or air sign and a big picture.',
+  'Our rule: Mars in a fire or air sign goes first, and so does a big picture like a tree.',
   '저희 규칙: 화성이 불이나 공기 별자리에 있고 태어난 날의 그림이 크면 먼저 나서요.',
 ]
 const goFirst = (en: string, ko: string): Row => [`${GO_FIRST[0]} ${en}`, `${GO_FIRST[1]} ${ko}`]
 
 export const WHY_START = {
-  goBoth: goFirst('You both have the two.', '두 분 다 둘 다 맞아요.'),
+  goBoth: goFirst('You both have both.', '두 분 다 둘 다 맞아요.'),
   waitBoth: goFirst('You both have neither.', '두 분 다 하나도 안 맞아요.'),
   goWait: goFirst('{G} has both, {W} neither.', '{G}은 둘 다 맞고, {W}은 하나도 안 맞아요.'),
   goSometimes: goFirst('{G} has both, {S} one.', '{G}은 둘 다 맞고, {S}은 하나만 맞아요.'),
@@ -413,12 +413,12 @@ export const WHY_START = {
 
 export const WHY_MONEY = {
   two: [
-    'Our rule: saju knows steady money and quick money. {A} {x}, {B} {y}.',
-    '저희 규칙: 사주에는 꾸준한 돈과 빠른 돈이 있어요. {A}은 {x}, {B}은 {y}.',
+    'Our rule: saju knows steady money and quick money, and {A} {x}, {B} {y}.',
+    '저희 규칙: 사주에는 꾸준한 돈과 빠른 돈이 있는데, {A}은 {x}, {B}은 {y}.',
   ],
   same: [
-    'Our rule: saju knows steady money and quick money. You both {x}.',
-    '저희 규칙: 사주에는 꾸준한 돈과 빠른 돈이 있어요. 두 분 다 {x}.',
+    'Our rule: saju knows steady money and quick money, and you both {x}.',
+    '저희 규칙: 사주에는 꾸준한 돈과 빠른 돈이 있는데, 두 분 다 {x}.',
   ],
 } as const satisfies Record<string, Row>
 
@@ -510,21 +510,21 @@ export const WHY_FAMILY = {
 
 export const WHY_ARGUMENT = {
   two: [
-    'Our rule: how each of you argues, read from Mars, the planet of temper. {A}’s is in {S}, {B}’s in {T}.',
-    '저희 규칙: 다투는 모습은 욱하는 마음의 별 화성으로 봐요. {A}은 {S}, {B}은 {T}예요.',
+    'Our rule: how you argue, read from Mars, the planet of temper, in {S} for {A} and in {T} for {B}.',
+    '저희 규칙: 다투는 모습은 욱하는 마음의 별 화성으로 보는데, {A}은 {S}, {B}은 {T}예요.',
   ],
   same: [
-    'Our rule: how each of you argues, read from Mars, the planet of temper. Yours are both in {S}.',
-    '저희 규칙: 다투는 모습은 욱하는 마음의 별 화성으로 봐요. 두 분 다 {S}예요.',
+    'Our rule: how you argue, read from Mars, the planet of temper, in {S} for both of you.',
+    '저희 규칙: 다투는 모습은 욱하는 마음의 별 화성으로 보는데, 두 분 다 {S}예요.',
   ],
   /** When Mars opened the report. */
   againTwo: [
-    'Our rule: Mars again. {A}’s is in {S}, {B}’s in {T}.',
-    '저희 규칙: 이번에도 화성이에요. {A}은 {S}, {B}은 {T}예요.',
+    'Our rule: Mars again, in {S} for {A} and in {T} for {B}.',
+    '저희 규칙: 이번에도 화성인데, {A}은 {S}, {B}은 {T}예요.',
   ],
   againSame: [
-    'Our rule: Mars again. Yours are both in {S}.',
-    '저희 규칙: 이번에도 화성이에요. 두 분 다 {S}예요.',
+    'Our rule: Mars again, in {S} for both of you.',
+    '저희 규칙: 이번에도 화성인데, 두 분 다 {S}예요.',
   ],
 } as const satisfies Record<string, Row>
 
@@ -567,8 +567,8 @@ export const WHY_GIVES = {
 
 export const WHY_NOTES = {
   two: [
-    'Why: Venus, the planet of affection, of the one who gets it. {A}’s is in {S}, {B}’s in {T}.',
-    '근거: 받는 사람의 금성, 애정의 별로 골랐어요. {A}은 {S}, {B}은 {T}예요.',
+    'Why: each text follows the other one’s Venus, the planet of affection, {S} for {A} and {T} for {B}.',
+    '근거: 받는 사람의 금성, 애정의 별로 골랐는데, {A}은 {S}, {B}은 {T}예요.',
   ],
   same: [
     'Why: Venus, the planet of affection, is in {S} for both of you.',
@@ -580,19 +580,19 @@ export const WHY_NOTES = {
     '근거: 보낼 한 통은 금성으로 고르는데, 두 날 모두 금성이 별자리를 옮겼어요.',
   ],
   one: [
-    'Why: Venus, the planet of affection. {N}’s is in {S}.',
-    '근거: 금성은 애정의 별이에요. {N}은 {S}예요.',
+    'Why: {N}’s Venus, the planet of affection, is in {S}.',
+    '근거: 애정의 별 금성이 {N}은 {S}에 있어요.',
   ],
   friendsTwo: [
-    'Why: Venus, the planet of what we like, of the one who gets it. {A}’s is in {S}, {B}’s in {T}.',
-    '근거: 받는 사람의 금성, 좋아하는 것의 별로 골랐어요. {A}은 {S}, {B}은 {T}예요.',
+    'Why: each text follows the other one’s Venus, the planet of what we like, {S} for {A} and {T} for {B}.',
+    '근거: 받는 사람의 금성, 좋아하는 것의 별로 골랐는데, {A}은 {S}, {B}은 {T}예요.',
   ],
   friendsSame: [
     'Why: Venus, the planet of what we like, is in {S} for both of you.',
     '근거: 좋아하는 것의 별 금성이 두 분 다 {S}에 있어요.',
   ],
   friendsOne: [
-    'Why: Venus, the planet of what we like. {N}’s is in {S}.',
-    '근거: 금성은 좋아하는 것의 별이에요. {N}은 {S}예요.',
+    'Why: {N}’s Venus, the planet of what we like, is in {S}.',
+    '근거: 좋아하는 것의 별 금성이 {N}은 {S}에 있어요.',
   ],
 } as const satisfies Record<string, Row>

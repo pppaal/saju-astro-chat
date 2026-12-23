@@ -1,11 +1,12 @@
 /** "A normal week": three or four rows, each a small scene with its reason. */
 import { ANIMAL_NAME, animalTie } from '../facts/letters'
-import { moneyHabit, starter, type Starter } from '../facts/habits'
-import type { PersonFacts } from '../facts/person'
-import { bi, fill, joined, pickRow, type Row } from '../text/fill'
+import { moneyHabit, starter, type MoneyType, type Starter } from '../facts/habits'
+import { yearIsSure } from '../facts/person'
+import { bi, fill, joined, pickRow, type Holes, type Row } from '../text/fill'
 import { WEEK_TITLE } from '../text/fixed'
 import { FAMILY, MONEY, START, START_BESIDE, type StartKind } from '../text/habits'
 import { MONEY_CLAUSE, WHY_FAMILY, WHY_MONEY, WHY_START } from '../text/why'
+import { PICKED_UP, type WeekPart } from '../text/dates'
 import type { Line, WeekRow, Who } from '../types'
 import { actorOfFact, moverOf } from './acts'
 import { hold, otherOf, type Couple } from './couple'
@@ -16,14 +17,27 @@ import type { Opening } from './lead'
 import { writePhones } from './phones'
 import { reason } from './reason'
 
+/** Something from the week that one of the good days can come back to. */
+export interface PickUp {
+  id: keyof typeof PICKED_UP
+  holes: Holes
+  on: readonly WeekPart[]
+}
+
 /** A possible last row. The rarest one wins: `common` is how many of 100 pairs have it. */
 interface LastRow {
   topic: 'start' | 'money' | 'family'
   common: number
   line: Line
+  pickUps: PickUp[]
 }
 
-export function writeWeek(couple: Couple, opening: Opening, gives: Gives): WeekRow[] {
+export interface Week {
+  rows: WeekRow[]
+  pickUps: PickUp[]
+}
+
+export function writeWeek(couple: Couple, opening: Opening, gives: Gives): Week {
   const rows: WeekRow[] = []
   if (opening.from !== 'decides') {
     const line = { ...decidesAsRow(couple), why: whyDecides(couple).why }
@@ -37,7 +51,7 @@ export function writeWeek(couple: Couple, opening: Opening, gives: Gives): WeekR
     .filter((row) => row !== null)
     .sort((p, q) => p.common - q.common)
   if (last) rows.push({ topic: last.topic, title: bi(WEEK_TITLE[last.topic]), ...last.line })
-  return rows
+  return { rows, pickUps: last?.pickUps ?? [] }
 }
 
 /* ------------------------------------------------------- who goes first -- */
@@ -49,6 +63,13 @@ const START_COMMON: Readonly<Record<StartKind, number>> = {
   goWait: 12.5,
   goSometimes: 25,
   waitSometimes: 25,
+}
+
+const ANY_DAY: readonly WeekPart[] = ['week', 'friday', 'weekend']
+const START_PICK_UP: Partial<Record<StartKind, PickUp['id']>> = {
+  goBoth: 'oneBooks',
+  waitBoth: 'flipCoin',
+  goWait: 'waiterSpeaks',
 }
 
 function startKind(front: Starter, back: Starter): StartKind | null {
@@ -70,6 +91,7 @@ function startRow(couple: Couple, opening: Opening, gives: Gives): LastRow | nul
   /** Whoever another part shows acting must be ahead here, too. */
   const actors = [...opening.facts.map(actorOfFact), ...gives.actors].filter((who) => who !== null)
   if (actors.some((who) => rank(who) <= rank(otherOf(who)))) return null
+  if (gives.starters.some((who) => rank(who) < rank(otherOf(who)))) return null
   const firstMove = opening.facts.some(({ id }) => id === 'venus-mars-signs')
   if (firstMove && kind === 'waitBoth') return null
 
@@ -96,6 +118,7 @@ function startRow(couple: Couple, opening: Opening, gives: Gives): LastRow | nul
       text: fill(row, holes),
       why: reason(WHY_START[kind], holes, 'both'),
     },
+    pickUps: kind in START_PICK_UP ? [{ id: START_PICK_UP[kind]!, holes, on: ANY_DAY }] : [],
   }
 }
 
@@ -116,6 +139,7 @@ function moneyRow(couple: Couple): LastRow | null {
         text: fill(MONEY[a.type].both),
         why: reason(WHY_MONEY.same, { x: { en: x.both, ko: x.end } }, 'saju'),
       },
+      pickUps: [],
     }
   }
   const [x, y] = [clause(a), clause(b)]
@@ -137,16 +161,22 @@ function moneyRow(couple: Couple): LastRow | null {
         'saju'
       ),
     },
+    pickUps: [...moneyPickUp(couple, 0, a.type, i), ...moneyPickUp(couple, 1, b.type, j)],
   }
+}
+
+/** Only when the sentence above really said it. */
+function moneyPickUp(couple: Couple, who: Who, type: MoneyType, index: number): PickUp[] {
+  const holes = hold(couple, { N: who })
+  if (type === 'mixed' && index === 0) return [{ id: 'dinner', holes, on: ['friday', 'week'] }]
+  if (type === 'quick' && index === 0) return [{ id: 'van', holes, on: ['friday'] }]
+  if (type === 'steady') return [{ id: 'numbers', holes, on: ['week', 'weekend'] }]
+  return []
 }
 
 /* --------------------------------------------------------------- family -- */
 
 const FAMILY_COMMON = { partner: 15.3, same: 15.9, team: 30.6 } as const
-
-/** The animal of the year changes in early February, so without a time those days are unsure. */
-const yearIsSure = ({ birthDate, timeKnown }: PersonFacts) =>
-  timeKnown || !/-02-0[345]$/.test(birthDate)
 
 /** Couples only: "Friends or family" is one answer in the form, so nobody's mother comes up. */
 function familyRow(couple: Couple): LastRow | null {
@@ -179,5 +209,6 @@ function familyRow(couple: Couple): LastRow | null {
         'saju'
       ),
     },
+    pickUps: [{ id: 'familyLunch', holes: names, on: ['weekend'] }],
   }
 }

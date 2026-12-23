@@ -352,10 +352,7 @@ export const EASY_SECOND: Readonly<Record<Animal, Row>> = {
   horse: ['Make lunch the big meal.', '점심을 제일 든든하게 드세요.'],
   goat: ['Leave room for {N}’s nap.', '{N}의 낮잠 시간은 비워 두세요.'],
   monkey: ['Nothing big in the evening.', '저녁에는 큰일을 잡지 마세요.'],
-  rooster: [
-    'Dinner early, dishes done, lights low.',
-    '저녁은 일찍, 설거지까지 끝내고, 불은 낮추세요.',
-  ],
+  rooster: ['Dishes done, lights low, nothing else.', '설거지하고, 불 낮추고, 그걸로 끝.'],
   dog: ['Fries count as dinner.', '감자튀김도 저녁이에요.'],
   pig: ['Leave something good in the fridge.', '냉장고에 맛있는 걸 남겨 두세요.'],
 }
@@ -417,13 +414,19 @@ export const TOGETHER = {
 
 /* ----------------------------------------------------------------- reasons -- */
 
+/** {W} below: whose picture it is. Without a name the picture itself stands for the person. */
+export const PICTURE_OF: Readonly<Record<'named' | 'unnamed', Row>> = {
+  named: ['{N}’s {P}', '{N}의 {P}'],
+  unnamed: ['{N}', '{N}'],
+}
+
 /** What the element of a day does for a picture: "water feeds Ethan's flower". */
 export const FEEDS_PICTURE: Readonly<Record<SajuElement, Row>> = {
-  목: ['wood feeds {N}’s {P}', '나무는 {N}의 {P|을} 키워요'],
-  화: ['fire warms {N}’s {P}', '불은 {N}의 {P|을} 데워요'],
-  토: ['earth holds {N}’s {P}', '흙은 {N}의 {P|을} 품어요'],
-  금: ['metal feeds {N}’s {P}', '쇠는 {N}의 {P|을} 불러요'],
-  수: ['water feeds {N}’s {P}', '물은 {N}의 {P|을} 키워요'],
+  목: ['wood feeds {W}', '나무는 {W|을} 키워요'],
+  화: ['fire warms {W}', '불은 {W|을} 데워요'],
+  토: ['earth holds {W}', '흙은 {W|을} 품어요'],
+  금: ['metal feeds {W}', '쇠는 {W|을} 불러요'],
+  수: ['water feeds {W}', '물은 {W|을} 키워요'],
 }
 
 /** {X} is the animal of the time, {Y} the animal it meets in {N}'s chart. */
@@ -455,15 +458,18 @@ export const TIE_CLAUSE = {
   ],
 } as const satisfies Record<string, Row>
 
-/** {E} is an element or an animal with a capital letter, {c} a clause from above. */
+/**
+ * {E} is an element or an animal, {c} and {d} are clauses from above. In `all` {E} stands alone, in
+ * the others it brings its article: "a Rabbit", "an Ox".
+ */
 export const WHY_GOOD = {
-  one: ['Why: it’s a {E} day, and {c}.', '근거: {E}의 날이에요. {c}.'],
+  one: ['Why: it’s {E} day, and {c}.', '근거: {E}의 날이에요. {c}.'],
   all: ['Why: these are {E} days, and {c}.', '근거: 모두 {E}의 날이에요. {c}.'],
   two: [
-    'Why: {n} a {E} day, and {c}. {m} a {F} day, and {d}.',
-    '근거: {n} {E}의 날이에요. {c}. {m} {F}의 날이에요. {d}.',
+    'Why: one is {E} day, and {c}. Another is {F} day, and {d}.',
+    '근거: 하루는 {E}의 날이에요. {c}. 다른 하루는 {F}의 날이에요. {d}.',
   ],
-  some: ['Why: {n} a {E} day, and {c}.', '근거: {n} {E}의 날이에요. {c}.'],
+  some: ['Why: one is {E} day, and {c}.', '근거: 하루는 {E}의 날이에요. {c}.'],
   markGood: [
     'Why: our own calendar marks them good for both of you.',
     '근거: 저희 달력에서 두 분 모두에게 좋은 날이에요.',
@@ -478,8 +484,8 @@ export const WHY_GOOD = {
 export const WHY_EASY = {
   two: ['Why: {s}, and {t}.', '근거: {s}, {t}.'],
   one: ['Why: {t}.', '근거: {t}.'],
-  hard: ['{D}’s {E} is hard on {N}’s {P}', '{D}의 {E} 기운은 {N}의 {P}에게 버겁고'],
-  hardEnd: ['{D}’s {E} is hard on {N}’s {P}', '{D}의 {E} 기운은 {N}의 {P}에게 버거워요'],
+  hard: ['{D}’s {E} is hard on {W}', '{D}의 {E} 기운은 {W}에게 버겁고'],
+  hardEnd: ['{D}’s {E} is hard on {W}', '{D}의 {E} 기운은 {W}에게 버거워요'],
   acrossDay: [
     '{D}’s {X} sits across from the {Y} of {N}’s birth day',
     '{D}의 {X|은} {N}이 태어난 날의 {Y|과} 정반대 자리고',
@@ -523,10 +529,6 @@ export const ASK_DAY = {
   friday: [
     'Ask for this one. Write two days before, then put the phone in your coat.',
     '이날로 물어보세요. 이틀 전에 보내고, 휴대폰은 외투 주머니에 넣어 두세요.',
-  ],
-  fridayNoon: [
-    'Ask for this one. Write two days before, around noon, then put the phone in your coat.',
-    '이날로 물어보세요. 이틀 전 점심쯤 보내고, 휴대폰은 외투 주머니에 넣어 두세요.',
   ],
   other: ['Write {D} instead of Friday.', '금요일 대신 {D}이라고 쓰세요.'],
 } as const satisfies Record<string, Row>

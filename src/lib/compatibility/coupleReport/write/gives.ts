@@ -1,6 +1,6 @@
 /** What each one gives the other: one scene per direction, from the rarest fact that says so. */
 import { givesOf, type Give } from '../facts/gives'
-import { ANIMAL_NAME, ELEMENT_NAME, type SajuElement } from '../facts/letters'
+import { ANIMAL_NAME, ELEMENT_NAME, PICTURE_NAME, type SajuElement } from '../facts/letters'
 import type { RareFact } from '../facts/rare'
 import type { Planet, SkyElement } from '../facts/sky'
 import { bi, fill, type Holes, type Row } from '../text/fill'
@@ -13,9 +13,8 @@ import {
   GIVE_SEAT,
   type GiveScene,
 } from '../text/gives'
-import { DAY_KIND, GIVE_BY_DAY, GIVE_BY_DAY_BESIDE } from '../text/giveDays'
+import { DAY_KIND, GIVE_BY_DAY, GIVE_BY_DAY_BESIDE, type DayKind } from '../text/giveDays'
 import { PICTURE_THING } from '../text/pictures'
-import { PICTURE_NAME } from '../facts/letters'
 import { PICTURE_DAY, WHY_GIVES, WHY_MEETING } from '../text/why'
 import { PLANET_GLOSS, PLANET_NAME, SKY_ELEMENT } from '../text/words'
 import type { Line, Who, Why } from '../types'
@@ -28,9 +27,12 @@ export interface Gives {
   lines: [Line, Line]
   /** Everybody the scenes show acting while the other one hesitates. */
   actors: Who[]
+  /** Everybody whose birth day is called brave, or good at starting things. */
+  starters: Who[]
 }
 
 const EXACT = 0.5
+const STARTING: ReadonlySet<DayKind> = new Set(['starts', 'brave'])
 
 const ELEMENT_OF_LACK: Readonly<Record<string, SajuElement>> = {
   wood: '목',
@@ -142,6 +144,7 @@ const nameOf = (give: Give) => {
 export function writeGives(couple: Couple, opening: Opening): Gives {
   const taken = new Set<GiveScene>()
   const actors: Who[] = []
+  const starters: Who[] = []
 
   const giveOf = (giver: Who): Line => {
     const candidates = givesOf(couple.people[giver], couple.people[otherOf(giver)])
@@ -156,6 +159,7 @@ export function writeGives(couple: Couple, opening: Opening): Gives {
         if (taken.has(scene) || !fitsDecides(couple, actor)) continue
         taken.add(scene)
         if (actor !== null) actors.push(actor)
+        if (give.kind === 'day' && STARTING.has(GIVE_BY_DAY[give.day][0])) starters.push(giver)
         const { line: any, married, friends, young } = scene
         const row = versionFor(couple.voice, { any, married, friends, young })
         return {
@@ -184,7 +188,8 @@ export function writeGives(couple: Couple, opening: Opening): Gives {
         },
       ],
       actors,
+      starters,
     }
   }
-  return { lines: [first, second], actors }
+  return { lines: [first, second], actors, starters }
 }

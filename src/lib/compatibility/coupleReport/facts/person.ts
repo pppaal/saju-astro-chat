@@ -110,3 +110,7 @@ export function readPerson(
 
 /** The strongest letter hidden in the animal of the birth day. */
 export const seatLetter = (person: PersonFacts) => BRANCH_MAIN_STEM[person.day.branch]
+
+/** The animal of the year changes in early February, so without a time those days are unsure. */
+export const yearIsSure = ({ birthDate, timeKnown }: PersonFacts) =>
+  timeKnown || !/-02-0[345]$/.test(birthDate)

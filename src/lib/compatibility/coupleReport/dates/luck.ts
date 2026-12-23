@@ -1,5 +1,11 @@
 /** How the two letters of a month or a day sit with one person, by the engine's own tables. */
-import { areaTouches, judgeLuckRelations, type LuckTone } from '@/lib/destiny/monthJudgment'
+import {
+  areaTouches,
+  judgeLuckRelations,
+  type Area,
+  type AreaMark,
+  type LuckTone,
+} from '@/lib/destiny/monthJudgment'
 import { detectLuckRelationsAll } from '@/lib/saju/currentUnse'
 import { animalTie, type AnimalTie } from '../facts/letters'
 import type { PersonFacts, Pillar } from '../facts/person'
@@ -17,16 +23,22 @@ export interface Luck {
 
 const TONE_POINTS: Record<LuckTone, number> = { supportive: 2, steady: 1, mixed: 0, pressing: -2 }
 
+function relationsOf({ year, month, day, hour }: PersonFacts, time: Pillar) {
+  const birth = { year, month, day, time: hour }
+  return detectLuckRelationsAll(birth, time.stem, time.branch, { includeHour: hour !== null })
+}
+
+/** Sides of life the letters of a day touch, and whether kindly. */
+export function areasOf(person: PersonFacts, time: Pillar): { warm: Area[]; rubs: Area[] } {
+  const touches = Object.entries(areaTouches(relationsOf(person, time)))
+  const marked = (mark: AreaMark) =>
+    touches.filter(([, touch]) => touch.mark === mark).map(([area]) => area as Area)
+  return { warm: marked('warmth'), rubs: marked('friction') }
+}
+
 export function luckOf(person: PersonFacts, time: Pillar): Luck {
-  const { year, month, day, hour } = person
-  const relations = detectLuckRelationsAll(
-    { year, month, day, time: hour },
-    time.stem,
-    time.branch,
-    {
-      includeHour: hour !== null,
-    }
-  )
+  const { day } = person
+  const relations = relationsOf(person, time)
   const { tone } = judgeLuckRelations(relations, 'en')
   const mark = areaTouches(relations).people?.mark
   const people = mark === 'warmth' ? 'warm' : mark === 'friction' ? 'rubs' : null

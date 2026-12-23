@@ -1,0 +1,86 @@
+/** The dates for two. The marks need whole months of both calendars, so this part takes seconds. */
+import { getNowInTimezone } from '@/lib/datetime/timezone'
+import { markDays } from '../dates/dayMarks'
+import {
+  pickEasyDays,
+  pickGoodDays,
+  plusDays,
+  weekdayOf,
+  type DayForTwo,
+  type DaysOf,
+} from '../dates/pickDays'
+import { pickMonths } from '../dates/pickMonths'
+import { NO_GOOD_DAY } from '../text/dates'
+import { bi } from '../text/fill'
+import type { CoupleReportOptions, IsoDate, SharedDates } from '../types'
+import type { Couple } from './couple'
+import { writeEasyDays } from './easyDays'
+import { writeGives } from './gives'
+import { specialDay, writeDaysToAsk, writeGoodDays } from './goodDays'
+import { writeOpening } from './lead'
+import { writeMonths } from './months'
+import { writeTogether } from './together'
+import { writeWeek } from './week'
+
+const DAYS_SEARCHED = 56
+/** "Write two days before": so the first day to ask for is three days away. */
+const DAYS_TO_ASK_AHEAD = 3
+/** Nobody waits eight weeks to ask somebody out when there is a good Friday sooner. */
+const DAYS_TO_ASK_WITHIN = 28
+const FRIDAY = 5
+
+export function todayIn({ now, timeZone }: CoupleReportOptions): IsoDate {
+  const { year, month, day } = getNowInTimezone(timeZone, now)
+  const two = (part: number) => String(part).padStart(2, '0')
+  return `${year}-${two(month)}-${two(day)}`
+}
+
+/** One Friday, because the message says Friday, and one other day. Without a Friday two others. */
+function daysToAsk(a: DaysOf, b: DaysOf, today: IsoDate): DayForTwo[] {
+  const first = plusDays(today, DAYS_TO_ASK_AHEAD)
+  const soon = plusDays(today, DAYS_TO_ASK_WITHIN)
+  const best = (friday: boolean, most: number): DayForTwo[] => {
+    const fits = (date: IsoDate) =>
+      date >= first && (weekdayOf(date) === FRIDAY) === friday && !specialDay(date)
+    const near = pickGoodDays(a, b, { most, allowed: (date) => fits(date) && date <= soon })
+    const later = pickGoodDays(a, b, { most, allowed: (date) => fits(date) && date > soon })
+    return [...near, ...later].slice(0, most)
+  }
+  const friday = best(true, 1)
+  const others = best(false, friday.length ? 1 : 2)
+  return [...friday, ...others].sort((p, q) => (p.date < q.date ? -1 : 1))
+}
+
+export async function writeDates(
+  couple: Couple,
+  options: CoupleReportOptions
+): Promise<SharedDates> {
+  const today = todayIn(options)
+  const [from, to] = [plusDays(today, 1), plusDays(today, DAYS_SEARCHED)]
+  const range = { from, to, ...options }
+  const a = await markDays(couple.people[0], range)
+  const b = await markDays(couple.people[1], range)
+  const none = bi(NO_GOOD_DAY)
+
+  if (couple.form === 'crush') {
+    const good = writeDaysToAsk(couple, daysToAsk(a, b, today))
+    return { from, to, good, none: good ? null : none, easy: null, months: null }
+  }
+
+  const opening = writeOpening(couple)
+  const { pickUps } = writeWeek(couple, opening, writeGives(couple, opening))
+  const good = writeGoodDays(couple, pickGoodDays(a, b), pickUps)
+  const together = writeTogether(couple, today)
+  return {
+    from,
+    to,
+    good,
+    none: good ? null : none,
+    easy: writeEasyDays(couple, pickEasyDays(a, b)),
+    months: writeMonths(
+      couple,
+      pickMonths(couple.people[0], couple.people[1], { today, timeZone: options.timeZone })
+    ),
+    ...(together && { together }),
+  }
+}

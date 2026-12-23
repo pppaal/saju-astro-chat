@@ -1,5 +1,5 @@
 /** The two people as every part of the report sees them. Read once, then only looked at. */
-import { anyUnder18 } from '../../minors'
+import { anyUnder18, isUnder18 } from '../../minors'
 import { readPerson, type PersonFacts } from '../facts/person'
 import { labelsOf, seatPeople, turnOf } from '../labels'
 import { decidesOf, MOVES_FIRST, type Decides, type Mover } from '../text/decides'
@@ -21,6 +21,8 @@ export interface Couple {
   form: CoupleForm
   voice: Voice
   under18: boolean
+  /** Which of the two is under 18. */
+  minors: readonly [boolean, boolean]
   people: readonly [PersonFacts, PersonFacts]
   names: readonly [string | null, string | null]
   labels: readonly [Bi, Bi]
@@ -35,7 +37,7 @@ export const otherOf = (who: Who): Who => (who === 0 ? 1 : 0)
 /** An adult who taps "dating", "married" or "a crush" about somebody under 18 gets no report. */
 export function isRefused(input: CoupleReportInput, options: CoupleReportOptions): boolean {
   if (input.kind === 'friends') return false
-  const young = input.people.map(({ birthDate }) => anyUnder18([birthDate], options))
+  const young = input.people.map(({ birthDate }) => isUnder18(birthDate, options))
   return young[0] !== young[1]
 }
 
@@ -51,12 +53,14 @@ export function readCouple(input: CoupleReportInput, options: CoupleReportOption
   ]
   const { seats, you } = seatPeople(kind, input.people, facts)
   const people = [seats[0].facts, seats[1].facts] as const
+  const isMinor = ({ birthDate }: PersonFacts) => isUnder18(birthDate, options)
   const decides = decidesOf(people[0].picture, people[1].picture)
   return {
     kind,
     form: kind === 'friends' ? 'friends' : kind === 'crush' ? 'crush' : 'couple',
     voice: under18 ? 'young' : kind,
     under18,
+    minors: [isMinor(people[0]), isMinor(people[1])],
     people,
     names: [seats[0].name, seats[1].name],
     labels: labelsOf(seats),

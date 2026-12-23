@@ -6,6 +6,7 @@ import type { IsoDate } from '../types'
 import type { DayFor } from './dayMarks'
 
 const MOST_GOOD_DAYS = 3
+const ENOUGH_GOOD_DAYS = 2
 const MOST_ON_ONE_WEEKDAY = 2
 /** Two good days next to each other say less than two apart. */
 const DAYS_APART = 3
@@ -25,16 +26,19 @@ export interface DayForTwo {
   goodForBoth: boolean
 }
 
-type DaysOf = Map<IsoDate, DayFor>
+export type DaysOf = Map<IsoDate, DayFor>
 
 /**
  * Up to three days, in calendar order. Days marked good for both come first, then the better day for
- * whoever has it harder.
+ * whoever has it harder. Two days that are good for both are better company alone.
  */
 export function pickGoodDays(
   a: DaysOf,
   b: DaysOf,
-  allowed: (date: IsoDate) => boolean = () => true
+  {
+    allowed = () => true,
+    most = MOST_GOOD_DAYS,
+  }: { allowed?: (date: IsoDate) => boolean; most?: number } = {}
 ): DayForTwo[] {
   const days = [...a.keys()]
     .filter((date) => a.get(date)!.usable && b.get(date)?.usable && allowed(date))
@@ -56,13 +60,16 @@ export function pickGoodDays(
     )
   const picked: DayForTwo[] = []
   for (const { date, goodForBoth } of days) {
-    if (picked.length === MOST_GOOD_DAYS) break
+    if (picked.length === most) break
     const sameWeekday = picked.filter((p) => weekdayOf(p.date) === weekdayOf(date)).length
     if (sameWeekday >= MOST_ON_ONE_WEEKDAY) continue
     if (picked.some((p) => daysBetween(p.date, date) < DAYS_APART)) continue
     picked.push({ date, goodForBoth })
   }
-  return picked.sort((p, q) => (p.date < q.date ? -1 : 1))
+  const best = picked.filter((day) => day.goodForBoth)
+  return (best.length >= ENOUGH_GOOD_DAYS ? best : picked).sort((p, q) =>
+    p.date < q.date ? -1 : 1
+  )
 }
 
 /**

@@ -9,6 +9,8 @@ export interface Hours {
   /** "7 to 9 am" */
   when: Row
   lines: readonly [Row, Row]
+  /** For the animals of the night: nobody under 18 is told to be up at one. */
+  young?: Row
   /** Both were born on a day of this animal. */
   both: Row
   bothYoung?: Row
@@ -24,9 +26,17 @@ export const HOURS: Readonly<Record<Animal, Hours>> = {
         '{N}의 제일 좋은 생각은 밤 열한 시가 넘어서 나와요. 주로 냉장고 문을 열어 놓고요.',
       ],
     ],
+    young: [
+      '{N} has the best ideas right after “lights out.”',
+      '{N}의 제일 좋은 생각은 불 끄고 나서 나와요.',
+    ],
     both: [
       'You both come alive at eleven at night. Nobody says, “It’s late.”',
       '둘 다 밤 열한 시에 살아나요. 아무도 “늦었다”고 안 해요.',
+    ],
+    bothYoung: [
+      'You both have your best ideas right after “lights out.”',
+      '둘 다 불 끄고 나서 제일 좋은 생각이 나와요.',
     ],
   },
   ox: {
@@ -41,9 +51,17 @@ export const HOURS: Readonly<Record<Animal, Hours>> = {
         '새벽 한 시에도 {N}은 내일 해도 될 걸 고치고 있어요.',
       ],
     ],
+    young: [
+      '{N} is the last one asleep at every sleepover.',
+      '다 같이 자는 날이면 {N}이 제일 늦게 잠들어요.',
+    ],
     both: [
       'At one in the morning you’re both still fixing something that could wait.',
       '새벽 한 시에 둘 다 내일 해도 될 걸 고치고 있어요.',
+    ],
+    bothYoung: [
+      'You’re the last two awake at every sleepover.',
+      '다 같이 자는 날이면 둘이 제일 늦게까지 깨어 있어요.',
     ],
   },
   tiger: {
@@ -58,9 +76,17 @@ export const HOURS: Readonly<Record<Animal, Hours>> = {
         '{N}은 새벽 네 시면 옷을 다 입고 있어요. 하루가 텅 비어 있는 게 좋대요.',
       ],
     ],
+    young: [
+      '{N} is the first one up at every sleepover.',
+      '다 같이 자는 날이면 {N}이 제일 먼저 일어나요.',
+    ],
     both: [
       'You’re both up before the alarm. Nobody has to whisper.',
       '둘 다 알람보다 먼저 일어나요. 소곤거릴 필요가 없어요.',
+    ],
+    bothYoung: [
+      'You’re the first two up at every sleepover.',
+      '다 같이 자는 날이면 둘이 제일 먼저 일어나요.',
     ],
   },
   rabbit: {

@@ -136,8 +136,8 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
     ends: [
       {
         any: [
-          'That “sure” came out wrong. Tell me again.',
-          '아까 그 “그래”, 말이 잘못 나갔어. 다시 얘기해 줘.',
+          'That ‘sure’ came out wrong. Tell me again.',
+          '아까 그 ‘그래’, 말이 잘못 나갔어. 다시 얘기해 줘.',
         ],
       },
       {

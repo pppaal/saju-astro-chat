@@ -44,35 +44,38 @@ export function phoneOf(couple: Couple, who: Who): { phone: Phone; row: string }
 /** The opening says that both are quiet when they argue, so a loud phone needs a bridge. */
 const saysQuiet = ({ line }: Opening) => line.id === 'lead.alike-water.0'
 
-/** Null when one of the two Mercury signs is unsure. */
+/** A sentence for everybody whose Mercury sign is sure. Null when neither is. */
 export function writePhones(couple: Couple, opening: Opening): Line | null {
-  const phones = [phoneOf(couple, 0), phoneOf(couple, 1)]
-  if (!phones[0] || !phones[1]) return null
   const signs = couple.people.map((person) => person.sky.Mercury.sign)
-  if (signs[0] === signs[1]) {
+  const known = ([0, 1] as const)
+    .flatMap((who) => {
+      const found = phoneOf(couple, who)
+      return found ? [{ who, sign: signs[who], ...found }] : []
+    })
+    .sort((p, q) => QUICK_FIRST.indexOf(p.sign) - QUICK_FIRST.indexOf(q.sign))
+  if (!known.length) return null
+  const [first, second] = known
+  const S = bi(SIGN_NAME[first.sign])
+  if (first.sign === second?.sign) {
     return {
-      id: `week.texting.${signs[0]}.same`,
-      text: fill(PHONES_SAME[signs[0]]),
-      why: reason(WHY_PHONES.same, { S: bi(SIGN_NAME[signs[0]]) }, 'sky'),
+      id: `week.texting.${first.sign}.same`,
+      text: fill(PHONES_SAME[first.sign]),
+      why: reason(WHY_PHONES.same, { S }, 'sky'),
     }
   }
-  const first: Who = QUICK_FIRST.indexOf(signs[0]) < QUICK_FIRST.indexOf(signs[1]) ? 0 : 1
-  const order = [first, otherOf(first)] as const
-  const sentence = (who: Who) => {
-    const loud: Row | undefined = saysQuiet(opening) ? LOUD_PHONES[signs[who]] : undefined
-    return fill(loud ?? phones[who]!.phone.line, hold(couple, { N: who, O: otherOf(who) }))
+  const sentence = ({ who, sign, phone }: (typeof known)[number]) => {
+    const loud: Row | undefined = saysQuiet(opening) ? LOUD_PHONES[sign] : undefined
+    return fill(loud ?? phone.line, hold(couple, { N: who, O: otherOf(who) }))
   }
   return {
-    id: `week.texting.${order.map((who) => phones[who]!.row).join('+')}`,
-    text: joined(...order.map(sentence)),
-    why: reason(
-      WHY_PHONES.two,
-      {
-        ...hold(couple, { A: order[0], B: order[1] }),
-        S: bi(SIGN_NAME[signs[order[0]]]),
-        T: bi(SIGN_NAME[signs[order[1]]]),
-      },
-      'sky'
-    ),
+    id: `week.texting.${known.map(({ row }) => row).join('+')}`,
+    text: joined(...known.map(sentence)),
+    why: second
+      ? reason(
+          WHY_PHONES.two,
+          { ...hold(couple, { A: first.who, B: second.who }), S, T: bi(SIGN_NAME[second.sign]) },
+          'sky'
+        )
+      : reason(WHY_PHONES.one, { ...hold(couple, { N: first.who }), S }, 'sky'),
   }
 }

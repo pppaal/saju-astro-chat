@@ -1,0 +1,73 @@
+/** Dates in words, in both languages. */
+import { bi, type Row } from '../text/fill'
+import type { Bi, IsoDate } from '../types'
+import { plusDays, weekdayOf } from './pickDays'
+
+const WEEKDAYS: readonly Row[] = [
+  ['Sunday', '일요일'],
+  ['Monday', '월요일'],
+  ['Tuesday', '화요일'],
+  ['Wednesday', '수요일'],
+  ['Thursday', '목요일'],
+  ['Friday', '금요일'],
+  ['Saturday', '토요일'],
+]
+
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+]
+
+const partsOf = (date: IsoDate) => {
+  const [year, month, day] = date.split('-').map(Number)
+  return { year, month, day }
+}
+
+export const weekdayName = (date: IsoDate): Bi => bi(WEEKDAYS[weekdayOf(date)])
+
+export function monthName(date: IsoDate): Bi {
+  const { month } = partsOf(date)
+  return { en: MONTHS[month - 1], ko: `${month}월` }
+}
+
+/** "Friday, January 15" */
+export function dayLabel(date: IsoDate): Bi {
+  const { month, day } = partsOf(date)
+  const weekday = weekdayName(date)
+  return {
+    en: `${weekday.en}, ${MONTHS[month - 1]} ${day}`,
+    ko: `${month}월 ${day}일 ${weekday.ko}`,
+  }
+}
+
+/** "Saturday, October 9, 2027" */
+export function fullDate(date: IsoDate): Bi {
+  const { year } = partsOf(date)
+  const { en, ko } = dayLabel(date)
+  return { en: `${en}, ${year}`, ko: `${year}년 ${ko}` }
+}
+
+/** "January 30 and 31", "January 22 to 24", "June 5 to July 6" */
+export function spanLabel(from: IsoDate, to: IsoDate): Bi {
+  if (from === to) return dayLabel(from)
+  const [a, b] = [partsOf(from), partsOf(to)]
+  const sameMonth = a.month === b.month
+  const end = {
+    en: sameMonth ? `${b.day}` : `${MONTHS[b.month - 1]} ${b.day}`,
+    ko: sameMonth ? `${b.day}일` : `${b.month}월 ${b.day}일`,
+  }
+  const start = { en: `${MONTHS[a.month - 1]} ${a.day}`, ko: `${a.month}월 ${a.day}일` }
+  return plusDays(from, 1) === to
+    ? { en: `${start.en} and ${end.en}`, ko: `${start.ko}과 ${end.ko}` }
+    : { en: `${start.en} to ${end.en}`, ko: `${start.ko}부터 ${end.ko}까지` }
+}

@@ -46,7 +46,7 @@ function bestHours(couple: Couple, animals: readonly [Animal, Animal]): Line {
     const { both: any, bothYoung: young, when } = HOURS[x]
     return {
       id: `week.clocks.${x}.both`,
-      text: fill(versionFor(couple.voice, { any, young })),
+      text: fill(couple.minors.every(Boolean) ? (young ?? any) : any),
       why: reason(WHY_HOURS.same, { X: ANIMAL_NAME[x], H: bi(when) }, 'saju'),
     }
   }
@@ -59,10 +59,14 @@ function bestHours(couple: Couple, animals: readonly [Animal, Animal]): Line {
   }
   const why = reason(WHY_HOURS.two, holes, 'saju')
   const say = (row: Row, who: Who) => fill(row, hold(couple, { N: who }))
+  const lineOf = (who: Who): readonly [Row, number | 'young'] => {
+    const { lines, young } = HOURS[animals[who]]
+    return couple.minors[who] && young ? [young, 'young'] : pickRow(lines, couple.turn)
+  }
 
   if (isFar(x, y)) {
     const late: Who = LATE.has(x) ? 0 : 1
-    const [awake, i] = pickRow(HOURS[animals[late]].lines, couple.turn)
+    const [awake, i] = lineOf(late)
     const place = couple.voice === 'married' ? 'home' : 'apart'
     const [asleep, j] = pickRow(ASLEEP[place], couple.turn)
     return {
@@ -75,7 +79,7 @@ function bestHours(couple: Couple, animals: readonly [Animal, Animal]): Line {
   const dayOrder = (animal: Animal) => ahead(3, FIRST_HOUR[animal])
   const first: Who = dayOrder(x) < dayOrder(y) ? 0 : 1
   const order = [first, otherOf(first)] as const
-  const picked = order.map((who) => pickRow(HOURS[animals[who]].lines, couple.turn))
+  const picked = order.map(lineOf)
   return {
     id: `week.clocks.${order.map((who, at) => `${animals[who]}.${picked[at][1]}`).join('+')}`,
     text: joined(...order.map((who, at) => say(picked[at][0], who))),

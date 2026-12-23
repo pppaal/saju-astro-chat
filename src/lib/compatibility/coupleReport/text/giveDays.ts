@@ -13,7 +13,7 @@ export const DAY_KIND = {
   finishes: ['the kind that sees things through', '끝까지 해내는 날'],
   steady: ['the kind that doesn’t rattle', '쉽게 흔들리지 않는 날'],
   quick: ['the kind that decides fast', '결정이 빠른 날'],
-  first: ['the kind that goes first', '먼저 나서는 날'],
+  brave: ['the brave kind', '겁이 없는 날'],
   eye: ['the kind with a good eye', '보는 눈이 좋은 날'],
   reads: ['the kind that reads people', '사람 마음을 잘 읽는 날'],
   words: ['the kind that finds the words', '딱 맞는 말을 찾는 날'],
@@ -40,7 +40,7 @@ export const GIVE_BY_DAY: Readonly<Record<string, readonly [DayKind, Row]>> = {
     ],
   ],
   丙寅: [
-    'first',
+    'brave',
     [
       'Nobody wants to go in first. {A} goes, and {B} walks in behind like it’s normal.',
       '아무도 먼저 안 들어가려고 해요. {A}이 앞장서고, {B}은 당연하다는 듯 따라 들어가요.',
@@ -124,7 +124,7 @@ export const GIVE_BY_DAY: Readonly<Record<string, readonly [DayKind, Row]>> = {
     ],
   ],
   戊寅: [
-    'first',
+    'brave',
     [
       '{A} carries the heavy end down four floors and asks {B} if the lamp is okay.',
       '{A}은 무거운 쪽을 들고 네 층을 내려가면서 {B}에게 전등은 괜찮냐고 물어요.',
@@ -208,7 +208,7 @@ export const GIVE_BY_DAY: Readonly<Record<string, readonly [DayKind, Row]>> = {
     ],
   ],
   庚寅: [
-    'first',
+    'brave',
     [
       '{B} is still reading the sign about the cold water. {A} is already in, and waving.',
       '{B}은 아직 물이 차다는 안내문을 읽고 있어요. {A}은 벌써 들어가서 손을 흔들어요.',
@@ -376,7 +376,7 @@ export const GIVE_BY_DAY: Readonly<Record<string, readonly [DayKind, Row]>> = {
     ],
   ],
   甲寅: [
-    'first',
+    'brave',
     [
       '{B} says, “Somebody should ask.” {A} is already walking over.',
       '{B}이 “누가 좀 물어봐야 하는데” 해요. {A}은 벌써 걸어가고 있어요.',

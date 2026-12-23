@@ -15,7 +15,7 @@ export function writeReport(couple: Couple): CoupleReport {
   if (couple.form === 'crush') return writeCrush(couple)
   const opening = writeOpening(couple)
   const gives = writeGives(couple, opening)
-  const week = writeWeek(couple, opening, gives)
+  const { rows: week } = writeWeek(couple, opening, gives)
   const pairName = writePairName(couple)
   const { line: lead, short, alsoRare } = opening
   const picture = writePicture(couple, { pairName, line: lead.text, short })

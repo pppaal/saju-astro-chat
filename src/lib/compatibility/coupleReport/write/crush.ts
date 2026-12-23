@@ -66,7 +66,7 @@ export function writeCrush(couple: Couple): CoupleReport {
             title: bi(CRUSH.phoneTitle),
             id: `crush.phone.${Mercury.sign}`,
             text: fill(ask.phone, names),
-            why: reason(CRUSH.whyPhone, {}, 'sky'),
+            why: reason(CRUSH.whyPhone, sky, 'sky'),
           },
         ]
       : []),
