@@ -4,6 +4,7 @@
  */
 import { Suspense, type ReactElement } from 'react'
 import { existsSync, readFileSync } from 'node:fs'
+import { render, screen } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 vi.mock('@/i18n/server', () => ({ detectServerLocale: async () => 'en' }))
@@ -18,18 +19,22 @@ vi.mock('next/headers', () => ({
 const session = vi.fn(async (): Promise<unknown> => null)
 vi.mock('@/lib/auth/session', () => ({ getServerSession: () => session(), auth: () => session() }))
 // 어떤 네트워크도 답하지 않는다 — 페이지가 이걸 기다리면 테스트가 끝나지 않는다.
-const { never } = vi.hoisted(() => ({ never: () => new Promise<never>(() => {}) }))
+const { never, findUnique } = vi.hoisted(() => {
+  const never = () => new Promise<never>(() => {})
+  return { never, findUnique: vi.fn(never) }
+})
 vi.mock('@/lib/cache/redis-rate-limit', async (orig) => ({
   ...(await orig<typeof import('@/lib/cache/redis-rate-limit')>()),
   rateLimit: never,
 }))
 vi.mock('@/lib/db/prisma', () => {
-  const table = { findUnique: never }
+  const table = { findUnique }
   const prisma = { user: table, natalContextCache: table, calendarBuildCache: table }
   return { prisma, default: prisma }
 })
 
 import DestinypalPage from '@/app/calendar/page'
+import Loading from '@/app/calendar/loading'
 import CalendarFrame, { type CalendarFrameProps } from '@/components/calendar/fortune/CalendarFrame'
 
 const LINK = {
@@ -41,9 +46,11 @@ const LINK = {
   gender: 'female',
   place: 'New York',
 }
+type Calendar = ReactElement<object, (props: object) => Promise<unknown>>
 const open = async (sp: Record<string, string>) =>
   (await DestinypalPage({ searchParams: Promise.resolve(sp) })) as ReactElement<{
     fallback?: ReactElement<CalendarFrameProps>
+    children: Calendar
   }>
 
 beforeEach(() => {
@@ -52,7 +59,10 @@ beforeEach(() => {
   // 뉴욕 1월 1일 새벽 = 로스앤젤레스 12월 31일 밤.
   vi.useFakeTimers({ now: new Date('2027-01-01T06:30:00Z'), toFake: ['Date'] })
 })
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllEnvs()
+})
 
 describe('/calendar first bytes', () => {
   it('a link with a birthday gets the frame at once: chart line and today where the viewer is', async () => {
@@ -87,9 +97,32 @@ describe('/calendar first bytes', () => {
     const page = await open({})
     expect(page.type).not.toBe(Suspense)
     expect(page.props.fallback).toBeUndefined()
-    // loading.tsx 가 있으면 Next 가 이 화면도 달력 틀 뒤에 숨겼다가 바꾼다.
-    expect(existsSync('src/app/calendar/loading.tsx')).toBe(false)
     expect(existsSync('src/app/calendar/preview/loading.tsx')).toBe(true)
+  })
+
+  it('a server that has just started sends the frame before it opens the database', async () => {
+    vi.stubEnv('VERCEL_GIT_COMMIT_SHA', 'abc1234')
+    const { type: PlainCalendar, props } = (await open(LINK)).props.children
+    const drawOnce = async () => {
+      const order: string[] = []
+      findUnique.mockImplementation(() => (order.push('database'), never()))
+      // 틀은 소켓까지 가는 데 프로세스의 차례를 몇 번 쓴다.
+      setImmediate(() => order.push('frame'))
+      void PlainCalendar(props)
+      for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve))
+      return order
+    }
+    expect(await drawOnce()).toEqual(['frame', 'database'])
+    // 켜져 있는 서버에서는 양보할 것이 없다 — 저장된 달을 바로 읽는다.
+    expect(await drawOnce()).toEqual(['database', 'frame'])
+  })
+})
+
+describe('/calendar after a tap on a link', () => {
+  // 주소로 바로 들어온 사람에게 이 화면이 나가지 않는 것은 afterTapOnly.test.tsx 가 지킨다.
+  it('shows a waiting screen at once, while the server has not answered yet', () => {
+    render(<Loading />)
+    expect(screen.getByRole('status', { name: 'Loading' })).toBeVisible()
   })
 })
 

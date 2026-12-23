@@ -15,9 +15,9 @@
    쉬운 달력은 틀을 먼저 보낸다(CalendarFrame — 브랜드 · 내 차트 줄 · 달 이름 · 날짜 숫자). 표시와
    이유는 준비되는 대로 같은 자리에 흘러 들어온다.
 
-   이 폴더에 loading.tsx 를 두지 않는다. 있으면 Next 가 페이지 전체를 그것으로 한 번 더 감싸, 기다릴
-   것이 없는 화면(처음 온 사람의 폼)도 달력 모양 틀이 먼저 뜨고 0.3초 넘게 뒤에 바뀐다 — React 는 화면을
-   갈아 끼우는 일을 0.3초에 한 번으로 묶는다. 무엇이 먼저 보일지는 이 페이지가 안다(생일이 있는지).
+   무엇이 먼저 보일지는 이 페이지가 안다(생일이 있는지). 그래서 loading.tsx 는 링크를 누른 사람에게만
+   보인다(AfterTapOnly) — 주소로 바로 들어온 사람에게도 보이면, 기다릴 것이 없는 화면(처음 온 사람의
+   폼)까지 회색 화면이 먼저 뜨고 0.3초 넘게 뒤에 바뀐다.
    ============================================================ */
 
 import { Suspense } from 'react'
@@ -40,7 +40,7 @@ import type { AppLocale } from '@/i18n/localeSwitch'
 import { getServerSession } from '@/lib/auth/session'
 import { loadPlainCalendar, plainToday, plainWho, viewerTodayIso } from './plainMonthServer'
 import { deferToAfter } from './deferWrite'
-import { letPageOut } from './letPageOut'
+import { letFirstPageOut, letPageOut } from './letPageOut'
 import { pageDayZoneInput, type RequestDayZoneInput } from './dayBasisRequest'
 import { isYearReportEnabled } from '@/lib/destiny/yearReport/config'
 
@@ -72,6 +72,7 @@ async function PlainCalendar({
   viewer: RequestDayZoneInput
   now: Date
 }) {
+  await letFirstPageOut()
   const plain = await loadPlainCalendar(override, now, {
     deferWrite: deferToAfter,
     beforeBuild: letPageOut,

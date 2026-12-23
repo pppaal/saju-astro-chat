@@ -11,3 +11,17 @@ const TURNS = 10
 export async function letPageOut(): Promise<void> {
   for (let i = 0; i < TURNS; i++) await new Promise<void>((resolve) => setImmediate(resolve))
 }
+
+let justStarted = true
+
+/**
+ * 막 켜진 서버의 첫 달력에서만 화면을 먼저 내보낸다 — 첫 DB 읽기 직전에 기다린다.
+ *
+ * 첫 읽기는 DB 클라이언트를 여느라 같은 한 줄을 ~0.2초 차지한다(그다음 읽기는 몇 ms). 켜져 있던 서버에서는
+ * 양보할 것이 없으므로 기다리지 않는다: 다시 온 사람의 달은 이 읽기의 왕복이 전부다.
+ */
+export async function letFirstPageOut(): Promise<void> {
+  if (!justStarted) return
+  justStarted = false
+  await letPageOut()
+}
