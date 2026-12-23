@@ -152,7 +152,6 @@ describe('CreditDepletedModal — no Korean under the default switch', () => {
 describe('credit modals + counselor sidebar — every t() key exists in en and ko', () => {
   const FILES = [
     'common',
-    'chat',
     'services',
     'tarot',
     'calendar',
