@@ -112,6 +112,10 @@ export async function loadYearTeaser(sp: SP, now: Date = new Date()): Promise<Ye
     const session = await loadSessionBirth()
     if (session.kind === 'anonymous') return { kind: 'gate', lang, signedIn: false }
     if (session.kind === 'no-birth') return { kind: 'gate', lang, signedIn: true }
+    // 도시 이름만 있고 좌표가 없는 계정(예전 홈 복사)은 첫 화면 그대로 — '도시 모름'으로 열면, 좌표로
+    // 이미 산 달력과 다른 사람으로 보여 값을 다시 묻는다.
+    if (session.birth.birthCityUnknown && session.place)
+      return { kind: 'gate', lang, signedIn: true }
     birth = session.birth
     fromSession = true
   }

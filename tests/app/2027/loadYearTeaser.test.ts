@@ -161,6 +161,29 @@ describe('loadYearTeaser', () => {
     expect(charge).not.toHaveBeenCalled()
   })
 
+  it('a city name without its coordinates (accounts filled before) → the landing as today, not a second calendar to buy', async () => {
+    const birth = {
+      birthDate: '1988-11-02',
+      birthTime: '14:20',
+      gender: 'male',
+      latitude: 40.7128,
+      longitude: -74.006,
+      timeZone: 'America/New_York',
+      birthTimeUnknown: false,
+      birthCityUnknown: true,
+    }
+    const saved = { kind: 'ok', birth, timeUnknown: false, name: null }
+    sessionBirth.current = { ...saved, place: 'Boston, Massachusetts, United States' }
+    expect(await loadYearTeaser({ vtz: 'America/New_York' }, NOW)).toEqual({
+      kind: 'gate',
+      lang: 'en',
+      signedIn: true,
+    })
+    // 도시를 정말 모르는 사람은 바로 연다.
+    sessionBirth.current = { ...saved, place: null }
+    expect((await loadYearTeaser({ vtz: 'America/New_York' }, NOW)).kind).toBe('ok')
+  })
+
   it('signed-in owner of a completed report for this birth → owned.reportId (open it, no second purchase)', async () => {
     const first = await loadYearTeaser({ ...Q, vtz: 'America/New_York' }, NOW)
     if (first.kind !== 'ok') throw new Error(first.kind)
