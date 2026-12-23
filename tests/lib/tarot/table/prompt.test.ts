@@ -123,7 +123,7 @@ describe('readingRequest', () => {
   it('reads one card without a question', () => {
     const text = reading({ cards: [TEN], question: '  ' })
     expect(text).toContain("They didn't ask anything in particular.")
-    expect(text).toContain('1 card is on the table.')
+    expect(text).toContain('1 card is on the table:\n\n1. Seat:')
     expect(text).toContain('exactly 1 entry in cards')
   })
 

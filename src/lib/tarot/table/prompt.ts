@@ -242,9 +242,13 @@ export function readingRequest(input: ReadingPromptInput): string {
     questionLine(input.question, lang),
     toldLines(input.told, lang),
     input.heavy && HEAVY_NOTE[lang],
-    ko
-      ? `상 위의 카드 ${n}장, 열리는 순서대로:`
-      : `${n} ${n === 1 ? 'card is' : 'cards are'} on the table. In the order they turn over:`,
+    n === 1
+      ? ko
+        ? '상 위의 카드 1장:'
+        : '1 card is on the table:'
+      : ko
+        ? `상 위의 카드 ${n}장, 열리는 순서대로:`
+        : `${n} cards are on the table. In the order they turn over:`,
     ...cards.map((card, i) => cardBlock(card, i, lang)),
     ko
       ? `cards 배열에 정확히 ${n}개를 담아 JSON으로 답한다.`
