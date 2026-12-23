@@ -105,20 +105,22 @@ export default async function PolicyDocument({
 }
 
 function Block(block: PolicyBlock) {
+  if (block.kind === 'list') return <List {...block} />
   if (block.kind === 'headline') return <h3>{block.text}</h3>
-  if (block.kind === 'text') {
-    const [label, rest] = splitLabel(block.text)
-    return (
-      <p>
-        {label && <strong>{label.replaceAll('**', '')}</strong>}
-        {withLinks(rest)}
-      </p>
-    )
-  }
-  const List = block.numbered ? 'ol' : 'ul'
+  const [label, rest] = splitLabel(block.text)
   return (
-    <List>
-      {block.points.map((point, i) => (
+    <p>
+      {label && <strong>{label.replaceAll('**', '')}</strong>}
+      {withLinks(rest)}
+    </p>
+  )
+}
+
+function List({ numbered, points }: Extract<PolicyBlock, { kind: 'list' }>) {
+  const Tag = numbered ? 'ol' : 'ul'
+  return (
+    <Tag>
+      {points.map((point, i) => (
         <li key={i}>
           {point.map((part, j) =>
             typeof part === 'string' ? (
@@ -133,7 +135,7 @@ function Block(block: PolicyBlock) {
           )}
         </li>
       ))}
-    </List>
+    </Tag>
   )
 }
 
