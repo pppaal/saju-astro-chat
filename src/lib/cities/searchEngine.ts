@@ -43,6 +43,8 @@ export type City = {
   region: string
   /** 인구(Natural Earth — scripts/augment-cities-population.py). 모르면 없음 = 0. */
   pop?: number
+  /** 도시의 IANA 존 — tz-lookup 이 이웃 존을 주는 행에만(scripts/add-city-timezones.py). */
+  timezone?: string
 }
 
 /** 보는 사람 나라 도시의 무게 배수 — 'Paris' 는 프랑스가 먼저, 'Portland' 는 오리건이 먼저. */

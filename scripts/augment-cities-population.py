@@ -33,7 +33,8 @@ public/data/cities.min.json 에 인구(pop)를 붙이고, 빠진 미국 도시�
 
 여러 번 돌려도 같은 결과(이미 있는 행은 다시 넣지 않고, pop 은 다시 계산한다).
 build-cities-min.py · filter-cities-to-translated.py 로 데이터를 다시 만들면 그 뒤에 이것을 다시 돌린다
-(그 둘은 pop 을 모르고, 한국어 이름 없는 도시를 지운다).
+(그 둘은 pop 을 모르고, 한국어 이름 없는 도시를 지운다). 그 뒤에 add-city-timezones.py 도 돌린다
+(행이 늘거나 바뀌면 그 도시의 시간대를 다시 확인해야 한다).
 """
 
 import argparse
