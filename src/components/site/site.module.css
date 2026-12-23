@@ -45,20 +45,17 @@
   padding-top: var(--inapp-notice-h, 0px);
 }
 
-.mainText,
-.mainWide {
+.main {
   flex: 1 0 auto;
   width: 100%;
+  max-width: calc(var(--site-width-wide) + 2 * var(--site-edge));
   margin-inline: auto;
   padding: var(--site-gap-6) var(--site-edge) var(--site-gap-8);
 }
 
-.mainText {
-  max-width: calc(var(--site-width-text) + 2 * var(--site-edge));
-}
-
-.mainWide {
-  max-width: calc(var(--site-width-wide) + 2 * var(--site-edge));
+/* For reading: shorter lines, but the same left edge as the header and every other page. */
+.mainText > :not(.top) {
+  max-width: var(--site-width-text);
 }
 
 /* Title, sentence, button, and a drawing: beside them from 640px, above them on a phone. */
@@ -106,6 +103,7 @@
   .top {
     grid-template-columns: minmax(0, 38rem) auto;
     align-items: center;
+    justify-content: space-between;
     column-gap: var(--site-gap-7);
   }
 
@@ -120,8 +118,7 @@
 }
 
 @media (min-width: 1024px) and (min-height: 640px) {
-  .mainText,
-  .mainWide {
+  .main {
     padding-top: var(--site-gap-7);
   }
 
@@ -788,10 +785,13 @@
   display: grid;
   justify-items: start;
   gap: var(--site-gap-3);
-  min-height: 40vh;
-  align-content: start;
-  padding-top: var(--site-gap-6);
+  padding-block: var(--site-gap-5);
   animation: site-show 0.01s linear 0.35s both;
+}
+
+/* While a whole page loads, the footer waits below the screen instead of jumping down later. */
+.loadingPage {
+  min-height: 100dvh;
 }
 
 .loading path {

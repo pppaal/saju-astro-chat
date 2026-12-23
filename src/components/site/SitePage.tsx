@@ -18,7 +18,7 @@ export interface SitePageProps {
   art?: InkArtName
   /** What stands right under the lead: usually the one main button. */
   intro?: ReactNode
-  /** 'text' (42rem) for reading, 'wide' (66rem) for cards and rows. Default 'wide'. */
+  /** 'text' (42rem) for reading, 'wide' (66rem) for cards and rows. Default 'wide'. Same left edge. */
   width?: 'text' | 'wide'
   /** The action in the header. Leave out for "Try it free", null for none. */
   action?: SiteAction | null
@@ -42,7 +42,7 @@ export function SitePage({
   return (
     <div data-paper="" className={`${siteFonts} ${styles.ground} ${styles.page}`}>
       <SiteHeader locale={locale} action={action} bare={bare} />
-      <SiteMain className={width === 'text' ? styles.mainText : styles.mainWide}>
+      <SiteMain className={width === 'text' ? `${styles.main} ${styles.mainText}` : styles.main}>
         {title && (
           <div className={styles.top}>
             <div>
