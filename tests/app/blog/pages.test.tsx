@@ -19,6 +19,7 @@ vi.mock('@/components/seo/SEO', async (original) => ({
 
 import BlogPostPage from '@/app/blog/[slug]/page'
 import BlogPage from '@/app/blog/page'
+import { postHref } from '@/app/blog/posts'
 import { ToastProvider } from '@/components/ui/Toast'
 import { blogPosts } from '@/data/blog-posts'
 import { I18nProvider } from '@/i18n/I18nProvider'
@@ -41,9 +42,9 @@ describe('/blog', () => {
   it('links every post once, also the ones in closed folds', async () => {
     show(await BlogPage())
     const posts = hrefs(document.querySelector('main')!).filter((href) =>
-      href?.startsWith('/blog/')
+      /^\/(blog|tarot\/cards)\//.test(href ?? '')
     )
-    expect([...posts].sort()).toEqual(blogPosts.map((post) => `/blog/${post.slug}`).sort())
+    expect([...posts].sort()).toEqual(blogPosts.map(postHref).sort())
   })
 
   it('has the guides right under the title, before the folds', async () => {
@@ -58,16 +59,21 @@ describe('/blog', () => {
 })
 
 describe('/blog/[slug]', () => {
-  it('shows the text, the day it was written, one next step and related articles', async () => {
-    const post = blogPosts.find(({ slug }) => slug === 'the-fool-tarot-card-meaning')!
+  it('shows the text, who wrote it and when, one next step and related articles', async () => {
+    const post = blogPosts.find(({ slug }) => slug === 'tarot-card-meanings-beginners-guide')!
     show(await article(post.slug))
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(post.title)
     expect(document.querySelector('time')?.getAttribute('datetime')).toBe(post.date)
-    expect(screen.getByRole('link', { name: 'Blog' }).getAttribute('href')).toBe('/blog')
+    const main = within(screen.getByRole('main'))
+    const writer = main.getByRole('link', { name: 'DestinyPal' })
+    expect(writer.parentElement?.textContent).toBe('By DestinyPal')
+    expect(writer.getAttribute('href')).toBe('/about')
+    expect(main.getByRole('link', { name: 'Blog' }).getAttribute('href')).toBe('/blog')
     expect(screen.getByRole('link', { name: 'Ask the cards' }).getAttribute('href')).toBe('/tarot')
     const related = screen.getByRole('region', { name: 'Related articles' })
     expect(hrefs(related)).toHaveLength(3)
-    expect(hrefs(related)).not.toContain(`/blog/${post.slug}`)
+    expect(hrefs(related)).not.toContain(postHref(post))
+    expect(hrefs(related).join()).not.toContain('tarot-card-meaning,')
     const types = [...document.querySelectorAll('script[type="application/ld+json"]')].map(
       (script) => JSON.parse(script.textContent ?? '{}')['@type']
     )

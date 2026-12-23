@@ -5,8 +5,11 @@ import { SIGNUP_BONUS_CREDITS } from '@/lib/config/signupBonus'
 import { YEAR_REPORT_PRICE_CREDITS, YEAR_REPORT_TARGET_YEAR } from '@/lib/destiny/yearReport/config'
 import type { SiteLocale } from './links'
 
-/** calendar: your days this month. year: the year ahead. match: two people. ask: a counselor. cards: tarot. */
-export type NextStepTopic = 'calendar' | 'year' | 'match' | 'ask' | 'cards'
+/**
+ * calendar: your days this month. chart: your own saju and birth chart. year: the year ahead.
+ * match: two people. ask: a counselor. cards: tarot.
+ */
+export type NextStepTopic = 'calendar' | 'chart' | 'year' | 'match' | 'ask' | 'cards'
 
 interface NextStepWords {
   title: string
@@ -38,6 +41,21 @@ export const NEXT_STEPS: Record<
       text: '출생 정보를 넣으면 이번 달 좋은 날과 쉬어 갈 날을, 그 이유와 함께 달력으로 보여 드려요.',
       button: '무료 달력 보기',
       note: '로그인은 필요 없어요.',
+    },
+  },
+  chart: {
+    href: '/integrated-report',
+    en: {
+      title: 'What does your own saju say?',
+      text: 'Your birth date read two ways, side by side: Korean saju and your Western birth chart.',
+      button: 'See your free reading',
+      note: 'Free, and no sign-in needed.',
+    },
+    ko: {
+      title: '내 사주는 어떨까요?',
+      text: '생년월일 하나를 한국 사주와 서양 출생 차트, 두 가지로 나란히 읽어 드려요.',
+      button: '무료 풀이 보기',
+      note: '무료이고, 로그인은 필요 없어요.',
     },
   },
   year: {

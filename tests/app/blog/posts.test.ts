@@ -72,10 +72,10 @@ describe('the posts of the blog', () => {
     const steps = (slug: string) => postNextStep(bySlug(slug))
     expect(steps('the-fool-tarot-card-meaning')).toBe('cards')
     expect(steps('gapja-day-pillar-wood-rat')).toBe('calendar')
-    expect(steps('what-is-saju-four-pillars-destiny')).toBe('calendar')
+    expect(steps('what-is-saju-four-pillars-destiny')).toBe('chart')
+    expect(steps('free-saju-reading-guide')).toBe('chart')
     expect(steps('understanding-western-astrology-birth-chart')).toBe('ask')
     expect(steps('compatibility-astrology-relationship-guide')).toBe('match')
-    expect(postNextStep({ slug: 'saju-2026-year-of-the-horse', category: 'Saju' })).toBe('year')
   })
 
   it('have words for the quieter link under it, the page of the topic', () => {

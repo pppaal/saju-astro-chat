@@ -9,29 +9,30 @@ import { SitePage } from '@/components/site/SitePage'
 import { TextLink } from '@/components/site/TextLink'
 import { blogPosts } from '@/data/blog-posts'
 import { KO_ENABLED } from '@/i18n/localeSwitch'
-import { groupPosts, postArt, shortName, type PostGroup } from './posts'
+import { groupPosts, postArt, postHref, shortName, type PostGroup } from './posts'
 import { BLOG_WORDS } from './words'
 
 const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://destinypal.com'
 
+const TITLE = 'Saju, Birth Chart and Tarot Guides'
+const DESCRIPTION =
+  'Plain guides to Korean saju (astrology from your birth date), Western birth charts, tarot cards and how two people match.'
+
 export const metadata: Metadata = {
-  title: 'Blog - Insights on Astrology, Saju, Tarot & More',
-  description:
-    'Explore articles on Eastern and Western divination systems including Saju, Astrology, Tarot, I Ching, and Dream interpretation.',
+  title: TITLE,
+  description: DESCRIPTION,
   keywords: [
     'astrology blog',
     'saju articles',
     'tarot guide',
     'fortune telling',
     'divination',
-    'i ching',
-    'dream interpretation',
     'destiny',
     'horoscope',
   ],
   openGraph: {
-    title: 'DestinyPal Blog - Insights & Guides',
-    description: 'Explore the wisdom of Eastern and Western divination systems',
+    title: `${TITLE} | DestinyPal`,
+    description: DESCRIPTION,
     type: 'website',
     // 제목·설명이 영어라 en_US. ko_KR 대체 로케일은 KO_ENABLED 일 때만(i18n/localeSwitch).
     locale: 'en_US',
@@ -43,14 +44,14 @@ export const metadata: Metadata = {
         url: `${baseUrl}/og-image.png`,
         width: 1200,
         height: 630,
-        alt: 'DestinyPal Blog - Insights & Guides',
+        alt: 'DestinyPal',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'DestinyPal Blog',
-    description: 'Explore the wisdom of Eastern and Western divination systems',
+    title: `${TITLE} | DestinyPal`,
+    description: DESCRIPTION,
     images: [`${baseUrl}/og-image.png`],
   },
   alternates: {
@@ -75,7 +76,7 @@ export default async function BlogPage() {
         body: (
           <NameList
             items={posts.map((post) => ({
-              href: `/blog/${post.slug}`,
+              href: postHref(post),
               ...shortName(post, locale),
             }))}
           />

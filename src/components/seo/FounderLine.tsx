@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { TextLink } from '@/components/site/TextLink'
 import { founder } from '@/lib/config/founder'
 import { SITE_NAME } from '@/lib/seo/siteText'
 import { JsonLd } from './JsonLd'
@@ -85,9 +86,9 @@ export function ArticleByline({ locale, className }: { locale: Locale; className
   return (
     <span className={className}>
       {locale === 'ko' ? '글 ' : 'By '}
-      <Link href={articleWriter ? FOUNDER_PLACE : '/about'}>
+      <TextLink href={articleWriter ? FOUNDER_PLACE : '/about'}>
         {articleWriter?.name ?? SITE_NAME}
-      </Link>
+      </TextLink>
     </span>
   )
 }

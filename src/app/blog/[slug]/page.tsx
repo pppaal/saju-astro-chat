@@ -1,5 +1,6 @@
 import { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
+import { ArticleByline } from '@/components/seo/FounderLine'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { generateJsonLd, getServerLocale, toKoUrl } from '@/components/seo/SEO'
 import { Article, Facts } from '@/components/site/Article'
@@ -14,7 +15,7 @@ import { blogPosts, type BlogPost } from '@/data/blog-posts'
 import { isBlockedBlogPost } from '@/data/blog/publicFilters'
 import { KO_ENABLED } from '@/i18n/localeSwitch'
 import { getCategoryRoute } from '@/lib/constants/routes'
-import { postArt, postNextStep } from '../posts'
+import { postArt, postHref, postNextStep } from '../posts'
 import { BLOG_WORDS } from '../words'
 import { PostText } from './PostText'
 
@@ -136,7 +137,6 @@ export default async function BlogPostPage({ params }: Props) {
     dateModified: post.date,
     image: `${baseUrl}/og-image.png`,
     url: `${baseUrl}/blog/${post.slug}`,
-    author: { name: 'DestinyPal', url: baseUrl },
   })
 
   const breadcrumbJsonLd = generateJsonLd({
@@ -172,6 +172,7 @@ export default async function BlogPostPage({ params }: Props) {
               {w.blog}
             </TextLink>,
             locale === 'ko' ? post.categoryKo : post.category,
+            <ArticleByline key="by" locale={locale} />,
             <time key="date" dateTime={post.date}>
               {longDate(post.date, locale)}
             </time>,
@@ -199,7 +200,7 @@ export default async function BlogPostPage({ params }: Props) {
             <Section title={w.related}>
               <LinkList
                 items={relatedPosts.map((p) => ({
-                  href: `/blog/${p.slug}`,
+                  href: postHref(p),
                   label: titleOf(p),
                   note: w.minutes(p.readTime),
                 }))}

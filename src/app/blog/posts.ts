@@ -61,12 +61,24 @@ export function postArt(post: PostRef): InkArtName {
   return GUIDES[post.slug] ?? animalArt(post.slug.replace(/^.*-/, '')) ?? 'book'
 }
 
+/**
+ * Where a post is read. The 78 card posts have the same text as the card pages, so their old addresses only
+ * forward there (next.config.ts).
+ */
+export function postHref(post: Pick<BlogPost, 'slug'>): string {
+  const card = post.slug.match(/^(.+)-tarot-card-meaning$/)?.[1]
+  return card ? `/tarot/cards/${card}` : `/blog/${post.slug}`
+}
+
+/** The guides about what saju is. They lead to the free saju reading. */
+const SAJU_GUIDES = ['what-is-saju-four-pillars-destiny', 'free-saju-reading-guide']
+
 /** The one next step that fits what the article is about. */
 export function postNextStep(post: PostRef): NextStepTopic {
   if (post.category === 'Tarot') return 'cards'
   if (post.category === 'Compatibility') return 'match'
   if (post.category === 'Astrology') return 'ask'
-  return /^saju-\d{4}-/.test(post.slug) ? 'year' : 'calendar'
+  return SAJU_GUIDES.includes(post.slug) ? 'chart' : 'calendar'
 }
 
 export interface PostGroup {
