@@ -339,6 +339,28 @@ export type BirthGuardResult =
       name?: string
     }
 
+/** 검사를 통과한 override → 계산 입력(기다릴 것이 없다 — 페이지가 캐시 읽기를 먼저 띄울 때도 쓴다). */
+export function overrideBirth(override: BirthOverride): BirthInput {
+  return {
+    birthDate: override.birthDate,
+    birthTime: override.birthTime,
+    gender: override.gender,
+    latitude: override.latitude,
+    longitude: override.longitude,
+    timeZone: override.timeZone,
+    birthTimeUnknown: override.timeUnknown,
+    birthCityUnknown: override.cityUnknown,
+  }
+}
+
+/**
+ * override 의 출생지 표기 — 장소 이름이 없으면 '서울'로 지어내지 않는다(감사 ui-run-06): 도시 미상이면
+ * '출생지 모름', 좌표만 있으면 그 좌표.
+ */
+export function overridePlace(override: BirthOverride, lang: 'ko' | 'en'): string {
+  return override.place || placeFallbackLabel(override.cityUnknown === true, override, lang)
+}
+
 export async function resolveBirthGuard(
   override: BirthOverride | null | undefined,
   lang: 'ko' | 'en'
@@ -353,20 +375,9 @@ export async function resolveBirthGuard(
     if (!rl.allowed) return { kind: 'rate-limited' }
     return {
       kind: 'ok',
-      birth: {
-        birthDate: override.birthDate,
-        birthTime: override.birthTime,
-        gender: override.gender,
-        latitude: override.latitude,
-        longitude: override.longitude,
-        timeZone: override.timeZone,
-        birthTimeUnknown: override.timeUnknown,
-        birthCityUnknown: override.cityUnknown,
-      },
+      birth: overrideBirth(override),
       timeUnknown: override.timeUnknown,
-      // 장소 이름이 없으면 '서울'로 지어내지 않는다(감사 ui-run-06) — 도시 미상이면
-      // '출생지 모름', 좌표만 있으면 그 좌표.
-      place: override.place || placeFallbackLabel(override.cityUnknown === true, override, lang),
+      place: overridePlace(override, lang),
       city: override.place || undefined,
       name: override.name || undefined,
     }

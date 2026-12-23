@@ -27,6 +27,7 @@ import {
   getOrBuildDerivedRow,
   getOrBuildMonthCells,
   getOrBuildNatalContext,
+  readDerivedRow,
   type DeferWrite,
 } from '@/lib/calendar-engine/persistence'
 import { phaseBoundaries } from '@/lib/calendar-engine/lunations'
@@ -40,10 +41,16 @@ import { plainLocale } from '@/lib/calendar-engine/plain/plainCalendar'
 import { lunarYearAnimal } from '@/lib/calendar-engine/plain/lunarYearAnimal'
 import { detectServerLocale } from '@/i18n/server'
 import { getNowInTimezone, formatDateString } from '@/lib/datetime/timezone'
-import { resolveDayZone, zoneAliases, type DayZoneInput } from '@/lib/datetime/dayBasis'
+import {
+  resolveDayZone,
+  strictIanaZone,
+  zoneAliases,
+  type DayZoneInput,
+} from '@/lib/datetime/dayBasis'
 import { rateLimit } from '@/lib/cache/redis-rate-limit'
 import { cellLocationFor } from '@/lib/calendar-engine/cellLocation'
 import {
+  overrideBirth,
   resolveBirthGuard,
   toCounselorBirth,
   formatBirthLine,
@@ -253,6 +260,32 @@ export interface LoadPlainMonthArgs {
    * resolveDayZone(...).timeZone 을 넘긴다.
    */
   dayZone?: string | null
+  /** 이미 띄워 둔 캐시 행 읽기(readPlainMonthRow) — 다른 조회와 나란히 읽었을 때. */
+  row?: PromiseLike<PlainMonth | null>
+}
+
+/** 이 사람 · 달 · 로케일 · 존의 캐시 행 키와 지난 배포 행 접두. 배포 태그가 없으면 null(캐시 안 함). */
+function plainRowOf(
+  args: Pick<LoadPlainMonthArgs, 'birth' | 'ym' | 'locale' | 'cacheTag' | 'dayZone'>
+) {
+  const tag = args.cacheTag === undefined ? plainCacheTag() : args.cacheTag
+  if (!tag) return null
+  const cellZone = cellLocationFor(args.birth.timeZone, args.dayZone)?.timeZone ?? null
+  return {
+    key: plainRowKey(args.ym, args.locale, tag, cellZone),
+    stalePrefix: plainRowPrefix(args.ym, args.locale, cellZone),
+  }
+}
+
+/**
+ * 그 달의 캐시 행만 읽는다 — 계산하지 않는다. 없거나 못 읽으면 null(던지지 않는다). IP 한도처럼
+ * *계산*을 지키는 조회와 나란히 띄우려고 나눴다: 행이 있으면 계산할 것이 없다.
+ */
+export async function readPlainMonthRow(
+  args: Pick<LoadPlainMonthArgs, 'birth' | 'ym' | 'locale' | 'cacheTag' | 'dayZone' | 'now'>
+): Promise<PlainMonth | null> {
+  const row = plainRowOf(args)
+  return row ? readDerivedRow<PlainMonth>(args.birth, row.key, args.now ?? new Date()) : null
 }
 
 /** 셀(DB 캐시 우선) → 월 티어(일 티어 없음) → PlainMonth. */
@@ -308,19 +341,14 @@ async function buildPlainMonthFresh(args: LoadPlainMonthArgs, now: Date): Promis
  */
 export async function loadPlainMonth(args: LoadPlainMonthArgs): Promise<PlainMonth> {
   const now = args.now ?? new Date()
-  const tag = args.cacheTag === undefined ? plainCacheTag() : args.cacheTag
-  if (!tag) return buildPlainMonthFresh(args, now)
-  const cellZone = cellLocationFor(args.birth.timeZone, args.dayZone)?.timeZone ?? null
-  return getOrBuildDerivedRow(
-    args.birth,
-    plainRowKey(args.ym, args.locale, tag, cellZone),
-    () => buildPlainMonthFresh(args, now),
-    {
-      now,
-      deferWrite: args.deferWrite,
-      stalePrefix: plainRowPrefix(args.ym, args.locale, cellZone),
-    }
-  )
+  const row = plainRowOf(args)
+  if (!row) return buildPlainMonthFresh(args, now)
+  return getOrBuildDerivedRow(args.birth, row.key, () => buildPlainMonthFresh(args, now), {
+    now,
+    deferWrite: args.deferWrite,
+    stalePrefix: row.stalePrefix,
+    ...(args.row ? { row: args.row } : {}),
+  })
 }
 
 /** 본명 컨텍스트 지연 로더 — 같은 now 로(대운 목록 길이), 쓰기는 같은 연기 함수로. */
@@ -330,6 +358,38 @@ export function natalLoader(
   deferWrite?: DeferWrite
 ): () => Promise<NatalContext> {
   return () => getOrBuildNatalContext({ ...birth, now }, { deferWrite })
+}
+
+/** 머리글의 '내 차트' 줄 원본 — 'Apr 17, 1993, 7:13 AM · New York'. 틀과 달력이 같은 글을 쓴다. */
+export function plainWho(
+  birth: Pick<BirthInput, 'birthDate' | 'birthTime'>,
+  timeUnknown: boolean,
+  place: string,
+  lang: 'ko' | 'en'
+): string {
+  const line = formatBirthLine(birth.birthDate, birth.birthTime, timeUnknown, lang)
+  return [line, place].filter(Boolean).join(' · ')
+}
+
+/** 하루를 세는 존과 그 존의 오늘 — 페이지의 첫 틀(CalendarFrame)과 달력이 같은 값을 쓴다. 순수. */
+export function plainToday(
+  birthZone: string,
+  viewer: Omit<DayZoneInput, 'birthZone'> | undefined,
+  now: Date
+): { dayZone: ReturnType<typeof resolveDayZone>; todayIso: string } {
+  const dayZone = resolveDayZone({ ...viewer, birthZone })
+  const t = getNowInTimezone(dayZone.timeZone, now)
+  return { dayZone, todayIso: formatDateString(t.year, t.month, t.day) }
+}
+
+/**
+ * 태어난 곳을 아직 모를 때(세션 본명을 읽기 전) 지금 있는 곳의 오늘 — 틀(CalendarFrame)만 쓴다.
+ * 태어난 곳 시계를 골랐거나 지금 있는 곳을 모르면 null: 틀은 날짜를 비워 두고, 맞는 오늘은 달력이 그린다.
+ */
+export function viewerTodayIso(viewer: Omit<DayZoneInput, 'birthZone'>, now: Date): string | null {
+  if (viewer.basisCookie === 'birth') return null
+  const zone = strictIanaZone(viewer.cookieZone) ?? strictIanaZone(viewer.headerZone)
+  return zone ? plainToday(zone, viewer, now).todayIso : null
 }
 
 /**
@@ -430,17 +490,33 @@ export async function loadPlainCalendar(
   } = {}
 ): Promise<LoadPlainCalendarResult> {
   const lang = await detectServerLocale()
+  const locale = plainLocale(lang)
+  // 하루를 세는 존 — 지금 있는 곳(쿠키 → IP 존) 또는 고른 태어난 곳. '오늘' · 범위 · 달 위상이 따른다.
+  const dayOf = (birth: BirthInput) => plainToday(birth.timeZone, opts.viewer, now)
+
+  // override 는 누구인지 이미 안다 — IP 한도를 묻는 동안 캐시 행을 나란히 읽는다(먼 Redis 왕복 뒤에
+  // DB 왕복이 줄 서지 않게). 한도 · 키 · 거절은 그대로고, 계산은 한도를 통과한 뒤에만 시작한다.
+  // 거절되면 읽은 행은 버린다. 읽기는 던지지 않는다.
+  const early = override ? overrideBirth(override) : null
+  const earlyDay = early ? dayOf(early) : null
+  const row =
+    early && earlyDay
+      ? readPlainMonthRow({
+          birth: early,
+          ym: earlyDay.todayIso.slice(0, 7),
+          locale,
+          now,
+          dayZone: earlyDay.dayZone.timeZone,
+        })
+      : undefined
+
   const guard = await resolveBirthGuard(override, lang)
   if (guard.kind === 'guest') return { kind: 'guest', lang }
   if (guard.kind === 'no-birth') return { kind: 'no-birth', lang }
   if (guard.kind === 'rate-limited') return { kind: 'rate-limited', lang }
 
   const birth = guard.birth
-  // 하루를 세는 존 — 지금 있는 곳(쿠키 → IP 존) 또는 고른 태어난 곳. '오늘' · 범위 · 달 위상이 따른다.
-  const dayZone = resolveDayZone({ ...opts.viewer, birthZone: birth.timeZone })
-  const t = getNowInTimezone(dayZone.timeZone, now)
-  const todayIso = formatDateString(t.year, t.month, t.day)
-  const locale = plainLocale(lang)
+  const { dayZone, todayIso } = dayOf(birth)
   const month = await loadPlainMonth({
     birth,
     natal: natalLoader(birth, now, opts.deferWrite),
@@ -450,8 +526,8 @@ export async function loadPlainCalendar(
     now,
     deferWrite: opts.deferWrite,
     dayZone: dayZone.timeZone,
+    row,
   })
-  const birthLine = formatBirthLine(birth.birthDate, birth.birthTime, guard.timeUnknown, lang)
   const model = plainCalendarModel({
     locale,
     todayIso,
@@ -460,7 +536,7 @@ export async function loadPlainCalendar(
     timeUnknown: guard.timeUnknown,
     balanceStable: balanceStableFor(birth, guard.timeUnknown),
     sample: false,
-    who: [birthLine, guard.place].filter(Boolean).join(' · '),
+    who: plainWho(birth, guard.timeUnknown, guard.place, lang),
     months: [month],
     birthDate: birth.birthDate,
   })
@@ -494,6 +570,11 @@ export function memoizedSampleMonth(
     sampleMemo.delete(oldest)
   }
   return p
+}
+
+/** 이 인스턴스가 이미 가진 예시 달 — 없으면 undefined(만들지 않는다). */
+export function recalledSampleMonth(key: string): Promise<PlainMonth> | undefined {
+  return sampleMemo.get(key)
 }
 
 /** 예시 달력 존마다 새 빌드 — IP 당 분당 한도(이미 기억한 존은 세지 않는다). */
