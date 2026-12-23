@@ -162,7 +162,9 @@
 
 /* The help text that stays on a page without a conversation. */
 .crisisNote {
-  margin: 12px 0 0;
+  /* The question bar of the home reaches from edge to edge. */
+  max-width: calc(100vw - 24px);
+  margin: 12px auto;
   padding: 12px 14px;
   border: 1px solid currentcolor;
   border-radius: 12px;
