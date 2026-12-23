@@ -16,6 +16,7 @@ import { InviteFriend } from '@/components/personal/InviteFriend'
 import '@/components/personal/PictureWindow'
 import { SharePicture } from '@/components/personal/SharePicture'
 import { ShareResult, type ShareResultProps } from '@/components/personal/ShareResult'
+import '@/components/site/QuestionWindow'
 import { Toasts } from '@/components/site/Toast'
 import { ToastProvider } from '@/components/ui/Toast'
 import { axe } from '../../a11y/axe-helper'
@@ -134,6 +135,36 @@ describe('a link', () => {
     rerender(around(<ShareResult {...RESULT} link={{ ...RESULT.link, withText: true }} />))
     press('Share a link')
     await waitFor(() => expect(copied).toHaveBeenLastCalledWith(`You grow upward.\n${URL_BACK}`))
+  })
+
+  // Safari shares and copies only right after a tap. While the link was made, that tap got too old.
+  const tooLate = () => Object.assign(new Error('x'), { name: 'NotAllowedError' })
+
+  it('waits for the next tap where the first one is too old by now', async () => {
+    const share = vi.fn().mockRejectedValueOnce(tooLate()).mockResolvedValue(undefined)
+    phone(share)
+    copied.mockRejectedValueOnce(tooLate())
+    answer({ data: { url: URL_BACK } })
+    show(<ShareResult {...RESULT} />)
+    press('Share a link')
+    const box = await screen.findByRole('dialog', { name: 'Your link is ready' })
+    expect(box).toHaveTextContent(URL_BACK)
+    press('Send the link')
+    await waitFor(() => expect(share).toHaveBeenCalledTimes(2))
+    expect(share.mock.calls[1]).toEqual(share.mock.calls[0])
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('stands there to be copied by hand where the browser allows nothing', async () => {
+    copied.mockRejectedValueOnce(tooLate()).mockRejectedValueOnce(tooLate())
+    answer({ data: { url: URL_BACK } })
+    show(<ShareResult {...RESULT} />)
+    press('Share a link')
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy the link' }))
+    expect(await screen.findByRole('dialog', { name: 'Copy this link' })).toHaveTextContent(
+      URL_BACK
+    )
   })
 
   it('says so when it could not be made, and the button works again', async () => {
