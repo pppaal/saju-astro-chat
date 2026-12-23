@@ -26,3 +26,7 @@
   gap: var(--site-gap-3);
   margin-block: var(--site-gap-4) var(--site-gap-6);
 }
+
+.buttons + p {
+  overflow-wrap: anywhere;
+}

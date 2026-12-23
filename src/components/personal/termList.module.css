@@ -1,7 +1,7 @@
 .terms {
-  display: grid;
   max-width: var(--site-width-text);
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .terms > div {

@@ -3,7 +3,7 @@
 .curve {
   --foot: 34px; /* under the line, so that the word "Now" never touches it */
   max-width: var(--site-width-text);
-  padding: 46px 0 var(--site-gap-3);
+  padding: 2.875rem 0 var(--site-gap-3);
   border: var(--site-line);
   border-radius: var(--site-corner);
   background: var(--site-sheet);
@@ -67,23 +67,29 @@
   background: var(--site-seal);
 }
 
-/* The word stands above its place. */
+/* The words stand above their place, in two lines when somebody reads with large letters. */
 .high > span {
   position: absolute;
   bottom: 12px;
   left: 0;
+  width: max-content;
+  max-width: 160px;
   font-weight: 600;
+  text-align: center;
+  white-space: normal;
   transform: translateX(-50%);
 }
 
 .high[data-anchor='start'] > span {
   left: -8px;
+  text-align: start;
   transform: none;
 }
 
 .high[data-anchor='end'] > span {
   right: -8px;
   left: auto;
+  text-align: end;
   transform: none;
 }
 

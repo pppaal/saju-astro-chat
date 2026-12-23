@@ -11,7 +11,7 @@ interface ApiWords {
 
 export const API_WORDS: Record<SiteLocale, ApiWords> = {
   en: {
-    title: 'API documentation',
+    title: 'API docs',
     lead: 'This page is for developers. You don’t need it for a reading.',
     here: 'What is here',
     text: 'DestinyPal has no API for other sites or apps. All that is kept here is an early description of how our own pages talk to our server. It is out of date, and most of what it lists no longer exists.',

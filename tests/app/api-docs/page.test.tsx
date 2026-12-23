@@ -20,7 +20,7 @@ beforeEach(() => {
 describe('/api-docs', () => {
   it('says that nobody needs it for a reading, and where the old file is', async () => {
     await show()
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('API documentation')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('API docs')
     expect(screen.getByText(/You don’t need it for a reading/)).toBeInTheDocument()
     const file = screen.getByRole('link', { name: /The old description/ })
     expect(file).toHaveAttribute('href', '/openapi.json')

@@ -48,7 +48,7 @@
 
 .timeline > li {
   display: grid;
-  grid-template-columns: 5rem minmax(0, 1fr);
+  grid-template-columns: minmax(0, min(5rem, 34%)) minmax(0, 1fr);
   gap: var(--site-gap-4);
   padding-block: var(--site-gap-4);
   border-top: var(--site-line-thin);
