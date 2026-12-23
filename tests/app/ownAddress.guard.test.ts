@@ -344,6 +344,15 @@ describe('permanent forwards', () => {
     expect(caught).toEqual([])
   })
 
+  it('catch no shortcut of the installed app', () => {
+    const { shortcuts } = JSON.parse(readFileSync('public/manifest.json', 'utf8')) as {
+      shortcuts: { url: string }[]
+    }
+    const routes = PAGES.map((page) => page.route)
+    expect(shortcuts.length).toBeGreaterThan(0)
+    expect(shortcuts.filter(({ url }) => forward(url) || !routes.includes(url))).toEqual([])
+  })
+
   it('send every article about one card to the page of that card', () => {
     const articles = blogPosts.filter((post) => post.slug.endsWith('-tarot-card-meaning'))
     expect(articles).toHaveLength(78)

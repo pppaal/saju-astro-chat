@@ -1,7 +1,7 @@
 {
   "name": "DestinyPal - AI Fortune & Astrology",
   "short_name": "DestinyPal",
-  "description": "AI Spiritual Mental Care Platform - Diagnose with Fate, Analyze with Psychology, Heal with Spirituality",
+  "description": "Your good days and take-it-easy days from your birth date, by Korean saju and Western astrology.",
   "start_url": "/",
   "id": "/",
   "display": "standalone",
@@ -91,10 +91,10 @@
       ]
     },
     {
-      "name": "Destiny Map — Saju & Natal Chart",
+      "name": "Saju & Birth Chart",
       "short_name": "Saju",
-      "description": "View your saju (Four Pillars) and natal astrology chart",
-      "url": "/destiny-map",
+      "description": "Your saju (Four Pillars) and your Western birth chart, side by side",
+      "url": "/integrated-report",
       "icons": [
         {
           "src": "/icons/icon-192x192.png",
@@ -106,7 +106,7 @@
     {
       "name": "Daily Fortune Calendar",
       "short_name": "Calendar",
-      "description": "Plan important dates with AI-powered timing insights",
+      "description": "Your good days this month and the reason for each",
       "url": "/calendar",
       "icons": [
         {
