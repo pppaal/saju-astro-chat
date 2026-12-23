@@ -31,8 +31,8 @@ export const horse: AnimalYearWords = {
       ko: '봄을 기다리지 마세요. 이 첫 몇 주가 올해 가장 좋은 때에 들어요.',
     },
     goat: {
-      en: 'Your partner’s month in your partner’s year. Make the plan that has two names on it.',
-      ko: '짝의 해에 든 짝의 달이에요. 두 사람의 이름이 적힌 계획을 세우세요.',
+      en: 'Its own month in its own year. Make the plan that has two names on it.',
+      ko: '해도 달도 짝의 것이에요. 두 사람의 이름이 적힌 계획을 세우세요.',
     },
     dog: {
       en: 'The last strong stretch. Finish here, don’t begin.',

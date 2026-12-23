@@ -1,0 +1,286 @@
+/* What only the yearly animal pages have: the year in twelve strokes, the list of months, the calendar leaves and the
+   small tables. Paper, ink and the one red come from tokens.css. */
+
+/* ---------- The year in twelve strokes ---------- */
+
+.glance {
+  max-width: 34rem;
+  margin-bottom: var(--site-gap-4);
+}
+
+.glance strong {
+  color: var(--site-ink);
+  font-weight: 600;
+}
+
+.strokes {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: end;
+  height: 84px;
+  border-bottom: var(--site-line);
+}
+
+.strokes > span {
+  justify-self: center;
+  width: 44%;
+  height: 20%;
+  border-radius: 3px 2px 0 0;
+  background: var(--site-ink);
+}
+
+.strokes > [data-grade='2'] {
+  height: 38%;
+}
+
+.strokes > [data-grade='3'] {
+  height: 56%;
+}
+
+.strokes > [data-grade='4'] {
+  height: 78%;
+}
+
+.strokes > [data-grade='5'] {
+  height: 100%;
+}
+
+.strokes > [data-mark='best'] {
+  background: var(--site-seal);
+}
+
+.strokes > [data-mark='easy'] {
+  border: 2px solid var(--site-ink);
+  border-bottom: 0;
+  background: transparent;
+}
+
+.initials {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  margin-top: 2px;
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+  text-align: center;
+}
+
+.initials > [data-mark] {
+  color: var(--site-ink);
+  font-weight: 600;
+}
+
+.glance > p {
+  margin-top: var(--site-gap-3);
+}
+
+.glance > p + p {
+  margin-top: var(--site-gap-1);
+}
+
+/* ---------- The twelve months ---------- */
+
+.months {
+  max-width: var(--site-width-text);
+  margin: var(--site-gap-5) 0 0;
+  padding: 0;
+  border-top: var(--site-line-thin);
+  list-style: none;
+}
+
+.months > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--site-gap-2) var(--site-gap-4);
+  padding-block: var(--site-gap-3);
+  border-bottom: var(--site-line-thin);
+}
+
+.months > li > p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.months strong {
+  display: block;
+  color: var(--site-ink);
+  font-weight: 600;
+}
+
+.months small {
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+}
+
+.kind {
+  width: 7.5rem;
+  color: var(--site-ink);
+}
+
+.kind > span {
+  display: flex;
+  margin: 7px 0 4px;
+}
+
+.months > [data-mark='best'] [data-full] {
+  border-color: var(--site-seal);
+  background: var(--site-seal);
+}
+
+@media (min-width: 640px) {
+  .months > li {
+    grid-template-columns: 11rem minmax(0, 1fr) auto;
+  }
+
+  .months > li > p {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .kind {
+    grid-column: 3;
+  }
+}
+
+/* ---------- Calendar leaves ---------- */
+
+.leaves {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--site-gap-2);
+  max-width: 30rem;
+  margin: 0 0 var(--site-gap-4);
+  padding: 0;
+  list-style: none;
+  text-align: center;
+}
+
+.leaves[data-count='3'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.leaves time {
+  display: grid;
+  padding: var(--site-gap-2) 2px 10px;
+  border: var(--site-line);
+  border-top: 7px solid var(--site-seal);
+  border-radius: var(--site-corner);
+  background: var(--site-sheet);
+  color: var(--site-ink);
+  line-height: 1.25;
+}
+
+.leaves b {
+  font: 500 2.5rem / 1.12 var(--site-serif);
+  letter-spacing: -0.02em;
+}
+
+.leaves [data-mark='easy'] time {
+  border-top-color: var(--site-ink);
+  background: transparent;
+}
+
+.leaves p {
+  margin-top: var(--site-gap-2);
+  font-size: var(--site-text-small);
+  line-height: 1.3;
+}
+
+/* ---------- Small tables ---------- */
+
+.table {
+  width: 100%;
+  max-width: var(--site-width-text);
+  margin-top: var(--site-gap-4);
+  border-collapse: collapse;
+  font-size: var(--site-text-small);
+  line-height: 1.4;
+}
+
+.table :is(th, td) {
+  padding: 10px var(--site-gap-3) 10px 0;
+  border-bottom: var(--site-line-thin);
+  text-align: left;
+  vertical-align: top;
+}
+
+.table :is(th, td):last-child {
+  padding-right: 0;
+}
+
+.table thead th {
+  color: var(--site-ink-3);
+  font-weight: 400;
+  vertical-align: bottom;
+}
+
+.table tbody th {
+  color: var(--site-ink);
+  font-weight: 600;
+}
+
+.table small {
+  display: block;
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+  font-weight: 400;
+}
+
+.table span {
+  white-space: nowrap;
+}
+
+/* ---------- The hub ---------- */
+
+/* The digit is what people look for, so it is as big as a headline. */
+.digits {
+  display: grid;
+  max-width: var(--site-width-text);
+  margin: var(--site-gap-5) 0 0;
+  padding: 0;
+  border-top: var(--site-line-thin);
+  list-style: none;
+}
+
+.digits > li {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+  align-items: start;
+  padding-block: var(--site-gap-3);
+  border-bottom: var(--site-line-thin);
+}
+
+.digits b {
+  color: var(--site-seal);
+  font: 500 2.25rem / 1 var(--site-serif);
+}
+
+.answer {
+  max-width: var(--site-width-text);
+  margin-top: var(--site-gap-5);
+}
+
+.calendars {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--site-gap-2) var(--site-gap-4);
+  margin: 0;
+}
+
+.calendars > div {
+  display: contents;
+}
+
+.calendars dd {
+  margin: 0;
+}
+
+.calendars strong {
+  color: var(--site-ink);
+  font-weight: 600;
+}
+
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--site-gap-3);
+}

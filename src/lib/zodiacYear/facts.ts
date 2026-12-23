@@ -510,7 +510,7 @@ export function animalYearLinks(animal: YearAnimal): AnimalYearLinks {
       ...trio.map((other) => ({ href: to(other), animal: other, tone: 'trio' as const })),
       ...across.map((other) => ({ href: to(other), animal: other, tone: 'across' as const })),
     ],
-    table: `${TABLE_PATH}/${animal}`,
+    table: `${TABLE_PATH}/${animal}#me`,
   }
 }
 

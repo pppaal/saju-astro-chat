@@ -31,8 +31,8 @@ export const ox: AnimalYearWords = {
       ko: '올해 처음 부는 순풍이에요. 골라 둔 하나를 시작하세요.',
     },
     goat: {
-      en: 'The Goat’s month in the Goat’s year: what’s moving moves twice as much. Don’t add anything new.',
-      ko: '양의 해에 든 양의 달이라, 움직이던 것이 곱절로 움직여요. 새 일을 더하지 마세요.',
+      en: 'In a Goat year that counts twice. Finish what’s moving and don’t add anything new.',
+      ko: '양의 해에는 그 힘이 두 배예요. 움직이던 일을 마치고, 새 일은 더하지 마세요.',
     },
     rooster: {
       en: 'Ask somebody to take the other end of the sofa.',

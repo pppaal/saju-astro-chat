@@ -1,6 +1,6 @@
 /** What reads the same on all twelve animal pages, filled from the facts. Kept short: every line here is no news. */
-import type { SajuElement } from '@/lib/saju/elementBridge'
 import type { DailyRelation } from '@/lib/fortune/zodiacDaily'
+import type { SajuElement } from '@/lib/saju/elementBridge'
 import { ANIMAL_KO, ANIMAL_NAMES, withArticle } from '../animals'
 import type { Locale } from '../format'
 import type { MonthKind, PairTone, Samjae, SourceLink, YearAnimal } from '../types'
@@ -8,11 +8,14 @@ import type { MonthKind, PairTone, Samjae, SourceLink, YearAnimal } from '../typ
 export interface SharedWords {
   title: (animal: YearAnimal, year: number) => string
   h1: (animal: YearAnimal, year: number, yearAnimal: YearAnimal) => string
+  checked: (day: string) => string
+  best: string
+  easy: string
   /** Near the top of every page: most people know the twelve by their Chinese name. */
   sameAnimals: string
-  checked: (day: string) => string
-  best: (months: string) => string
-  easy: (month: string) => string
+  whenItStarts: string
+  /** When the year is over and the next one isn't written yet. */
+  ended: (year: number, animal: YearAnimal, day: string) => string
   parts: {
     theYear: (animal: YearAnimal, year: number, own: boolean) => string
     months: (animal: YearAnimal) => string
@@ -24,18 +27,18 @@ export interface SharedWords {
     more: (animal: YearAnimal) => string
   }
   kinds: Record<MonthKind, string>
+  monthOf: (animal: YearAnimal) => string
   /** Only the month acts, never its animal: this could be read out at a table where both sit. */
   reason: (relation: DailyRelation, monthAnimal: YearAnimal) => string
   monthNote: string
-  dayRule: string
-  goEasy: string
   dayOf: (animal: YearAnimal) => string
-  ranges: (before: YearAnimal) => string
-  yearName: (element: SajuElement, animal: YearAnimal) => string
-  turns: (age: number) => string
+  howWePick: string
+  twoCalendars: (animal: YearAnimal, before: YearAnimal) => string
+  /** Heads of the three columns of birth years. */
+  columns: readonly [string, string, string]
+  elements: Record<SajuElement, string>
   inKorea: (range: string) => string
-  sajuFrom: (day: string, time: string) => string
-  inLosAngeles: (day: string, time: string) => string
+  inLosAngeles: (day: string) => string
   /** Opens the story of the birthday on the border. */
   bornOn: (day: string) => string
   samjae: (samjae: Samjae, year: number) => string
@@ -45,23 +48,15 @@ export interface SharedWords {
   today: (animal: YearAnimal) => string
   pair: (animal: YearAnimal, other: YearAnimal) => string
   tones: Record<PairTone, string>
-  alsoSheep: string
+  /** The way to the table of twelve. */
   table: string
-  /** When the year is over and the next one isn't written yet. */
-  ended: (year: number, animal: YearAnimal, day: string) => string
 }
 
 const en = (animal: YearAnimal) => ANIMAL_NAMES[animal].en
 const ko = (animal: YearAnimal) => ANIMAL_NAMES[animal].ko
 const own = (animal: YearAnimal) => ANIMAL_KO[animal]
-
-const ELEMENTS: Record<SajuElement, { en: string; ko: string }> = {
-  wood: { en: 'Wood', ko: '나무' },
-  fire: { en: 'Fire', ko: '불' },
-  earth: { en: 'Earth', ko: '흙' },
-  metal: { en: 'Metal', ko: '쇠' },
-  water: { en: 'Water', ko: '물' },
-}
+/** Our older pages say Sheep. Whoever follows a link there should know it's the same animal. */
+const older = (animal: YearAnimal) => (animal === 'goat' ? 'Goat (Sheep)' : en(animal))
 
 const REASONS_EN: Record<DailyRelation, (month: string) => string> = {
   yukhap: (m) => `The ${m} is your fixed partner.`,
@@ -100,11 +95,14 @@ export const SHARED: Record<Locale, SharedWords> = {
       animal === yearAnimal
         ? `The ${en(animal)} in ${year}, its own year`
         : `The ${en(animal)} in ${year}, the Year of the ${en(yearAnimal)}`,
+    checked: (day) => `Checked ${day}`,
+    best: 'Best months',
+    easy: 'Go easy',
     sameAnimals:
       'The Korean zodiac has the same twelve animals as the Chinese zodiac. What can differ is the day the year starts.',
-    checked: (day) => `Checked ${day}`,
-    best: (months) => `Best months: ${months}`,
-    easy: (month) => `Go easy: ${month}`,
+    whenItStarts: 'See the dates',
+    ended: (year, animal, day) =>
+      `The Year of the ${en(animal)} ended on ${day}. This page stays as it was in ${year}.`,
     parts: {
       theYear: (animal, year, isOwn) =>
         isOwn ? 'What your own year means' : `How ${year} meets the ${en(animal)}`,
@@ -124,19 +122,17 @@ export const SHARED: Record<Locale, SharedWords> = {
       slower: 'Slower',
       'go-easy': 'Go easy',
     },
+    monthOf: (animal) => `${en(animal)}’s month`,
     reason: (relation, monthAnimal) => REASONS_EN[relation](en(monthAnimal)),
     monthNote: 'Dates are New York time. A month starts in the middle of its first day.',
-    dayRule:
-      'Every day has an animal too. The three to use are the first weekend days in your best months whose animal goes with yours. The one to go easy has the same animal as the month that faces you.',
-    goEasy: 'Go easy',
     dayOf: (animal) => `${en(animal)} day`,
-    ranges: (before) =>
-      `The first line is the lunar year, the way the US and China count it. The second is the minute the saju year began in New York. Born earlier that January or February? Then you’re ${withArticle(before)}.`,
-    yearName: (element, animal) => `${ELEMENTS[element].en} ${en(animal)}`,
-    turns: (age) => (age === 0 ? 'born this year' : `turns ${age}`),
+    howWePick: 'How we pick the days',
+    twoCalendars: (animal, before) =>
+      `Two calendars count here. Born earlier that January or February than your row says? Then you’re ${withArticle(before)}, not ${withArticle(animal)}.`,
+    columns: ['Born', 'By the moon, US and China', 'By the sun (saju), New York'],
+    elements: { wood: 'Wood', fire: 'Fire', earth: 'Earth', metal: 'Metal', water: 'Water' },
     inKorea: (range) => `In Korea ${range}`,
-    sajuFrom: (day, time) => `Saju from ${day}, ${time}`,
-    inLosAngeles: (day, time) => `${day}, ${time} in Los Angeles`,
+    inLosAngeles: (day) => `${day} in Los Angeles`,
     bornOn: (day) => `Born on ${day}?`,
     samjae: ({ stage, years }, year) => {
       const custom =
@@ -155,18 +151,15 @@ export const SHARED: Record<Locale, SharedWords> = {
       'The free calendar goes by your whole birthday and shows the days that are good for you, not for one person in twelve.',
     sources: (day) =>
       `All dates and times are worked out from the position of the sun and the moon. We checked them against two other calendar programs on ${day}.`,
-    today: (animal) => `Today for the ${en(animal)}`,
-    pair: (animal, other) => `${en(animal)} and ${en(other)}`,
+    today: (animal) => `Today for the ${older(animal)}`,
+    pair: (animal, other) => `${older(animal)} and ${older(other)}`,
     tones: {
       partner: 'fixed partners',
       'stubborn-partner': 'partners by tradition, and stubborn ones',
       trio: 'in one trio',
       across: 'across the circle',
     },
-    alsoSheep: 'also called Sheep',
-    table: 'Who’s at your table?',
-    ended: (year, animal, day) =>
-      `The Year of the ${en(animal)} ended on ${day}. This page stays as it was in ${year}.`,
+    table: 'Put your family’s animals around one table',
   },
   ko: {
     title: (animal, year) => `${year}년 ${ko(animal)}, 달마다 보는 한 해`,
@@ -174,11 +167,14 @@ export const SHARED: Record<Locale, SharedWords> = {
       animal === yearAnimal
         ? `${year}년은 ${ko(animal)}의 해`
         : `${year}년 ${own(yearAnimal)}의 해, ${ko(animal)}는`,
+    checked: (day) => `${day} 확인`,
+    best: '좋은 달',
+    easy: '천천히',
     sameAnimals:
       '한국의 띠는 중국의 띠와 똑같은 열두 동물이에요. 다를 수 있는 것은 해가 시작되는 날이에요.',
-    checked: (day) => `${day} 확인`,
-    best: (months) => `좋은 달: ${months}`,
-    easy: (month) => `천천히: ${month}`,
+    whenItStarts: '날짜 보기',
+    ended: (year, animal, day) =>
+      `${own(animal)}의 해는 ${day}에 끝났어요. 이 글은 ${year}년 그대로 남겨 두었어요.`,
     parts: {
       theYear: (animal, year, isOwn) => (isOwn ? '내 해가 뜻하는 것' : `${year}년과 ${ko(animal)}`),
       months: (animal) => `${ko(animal)}의 열두 달`,
@@ -197,19 +193,17 @@ export const SHARED: Record<Locale, SharedWords> = {
       slower: '느려요',
       'go-easy': '천천히',
     },
+    monthOf: (animal) => `${own(animal)}의 달`,
     reason: (relation, monthAnimal) => REASONS_KO[relation](own(monthAnimal)),
     monthNote: '날짜는 뉴욕 시간이에요. 한 달은 첫날의 한가운데에서 시작해요.',
-    dayRule:
-      '날에도 저마다 동물이 있어요. 쓸 날 셋은 좋은 달마다 나와 잘 맞는 동물의 첫 주말이에요. 천천히 갈 날은 나와 마주 서는 달과 같은 동물의 날이에요.',
-    goEasy: '천천히',
     dayOf: (animal) => `${own(animal)}의 날`,
-    ranges: (before) =>
-      `첫 줄은 미국과 중국이 세는 음력 한 해예요. 둘째 줄은 뉴욕에서 사주의 한 해가 시작된 시각이에요. 그해 1월이나 2월에 이보다 먼저 태어났다면 ${ko(before)}예요.`,
-    yearName: (element, animal) => `${ELEMENTS[element].ko}의 ${ko(animal)}`,
-    turns: (age) => (age === 0 ? '올해 태어나요' : `${age}살이 돼요`),
+    howWePick: '날을 고르는 방법',
+    twoCalendars: (animal, before) =>
+      `여기서는 달력 두 가지를 봐요. 그해 1월이나 2월에 내 줄에 적힌 날보다 먼저 태어났다면 ${ko(animal)}가 아니라 ${ko(before)}예요.`,
+    columns: ['태어난 해', '음력, 미국과 중국', '사주(해), 뉴욕'],
+    elements: { wood: '나무', fire: '불', earth: '흙', metal: '쇠', water: '물' },
     inKorea: (range) => `한국은 ${range}`,
-    sajuFrom: (day, time) => `사주는 ${day} ${time}부터`,
-    inLosAngeles: (day, time) => `로스앤젤레스는 ${day} ${time}`,
+    inLosAngeles: (day) => `로스앤젤레스는 ${day}`,
     bornOn: (day) => `${day}에 태어났다면`,
     samjae: ({ stage, years }, year) => {
       const custom =
@@ -236,10 +230,7 @@ export const SHARED: Record<Locale, SharedWords> = {
       trio: '같은 삼합',
       across: '맞은편',
     },
-    alsoSheep: '',
-    table: '우리 상에는 누가 있을까요?',
-    ended: (year, animal, day) =>
-      `${own(animal)}의 해는 ${day}에 끝났어요. 이 글은 ${year}년 그대로 남겨 두었어요.`,
+    table: '우리 가족의 띠를 한 상에 모아 보기',
   },
 }
 
@@ -250,6 +241,20 @@ export const SOURCES = {
     label: {
       en: 'Lunar New Year 2027: Hong Kong Observatory',
       ko: '2027년 음력설: 홍콩 천문대(영어)',
+    },
+  },
+  daysOff: {
+    href: 'https://www.koreajoongangdaily.com/korea/koreans-to-get-119-days-off-in-2027-including-4day-lunar-new-year-break/12746461',
+    label: {
+      en: 'Days off in Korea in 2027: Korea JoongAng Daily',
+      ko: '2027년 한국의 쉬는 날: 코리아중앙데일리(영어)',
+    },
+  },
+  seollal: {
+    href: 'https://english.visitkorea.or.kr/svc/contents/contentsView.do?vcontsId=220321',
+    label: {
+      en: 'Seollal and its customs: Korea Tourism Organization',
+      ko: '설날과 풍습: 한국관광공사(영어)',
     },
   },
   samjae: {

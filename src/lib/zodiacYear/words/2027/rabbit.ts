@@ -31,15 +31,15 @@ export const rabbit: AnimalYearWords = {
       ko: '미뤄 둔 그 일을 꺼내세요.',
     },
     rooster: {
-      en: 'The only month that faces you. Move the big yes or no to October.',
-      ko: '유일하게 나와 마주 서는 달이에요. 큰 결정은 10월로 옮기세요.',
+      en: 'Keep it light, and move the big yes or no to October.',
+      ko: '가볍게 지내고, 큰 결정은 10월로 옮기세요.',
     },
     dog: {
       en: 'Whatever is easier as two, do it now.',
       ko: '둘이서 하면 쉬운 일을 지금 하세요.',
     },
     pig: {
-      en: 'The trio is complete. If you build the year around one month, take this one.',
+      en: 'Now all three are here. If you build the year around one month, take this one.',
       ko: '셋이 다 모였어요. 한 해를 한 달에 맞춘다면 바로 여기예요.',
     },
   },

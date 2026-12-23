@@ -22,6 +22,9 @@ const WEEKDAYS: Record<Locale, string[]> = {
   ko: ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'],
 }
 
+const weekdayName = (day: Day, locale: Locale) =>
+  WEEKDAYS[locale][new Date(`${day}T12:00:00Z`).getUTCDay()]
+
 interface DayStyle {
   /** Jan 26 instead of January 26. */
   short?: boolean
@@ -33,7 +36,7 @@ interface DayStyle {
 
 export function dayText(day: Day, locale: Locale, style: DayStyle = {}): string {
   const [y, m, d] = day.split('-').map(Number)
-  const weekday = WEEKDAYS[locale][new Date(`${day}T12:00:00Z`).getUTCDay()]
+  const weekday = weekdayName(day, locale)
   if (locale === 'ko')
     return [style.year && `${y}년`, `${m}월 ${d}일`, style.weekday && weekday]
       .filter(Boolean)
@@ -52,10 +55,30 @@ export function timeText({ time }: Pick<Clock, 'time'>, locale: Locale): string 
   return `${twelve}:${String(minute).padStart(2, '0')}\u00a0${hour < 12 ? 'a.m.' : 'p.m.'}`
 }
 
-/** "Feb 19, 1996 to Feb 6, 1997". */
-export function rangeText({ first, last }: DayRange, locale: Locale, style: DayStyle = {}): string {
-  const [from, until] = [dayText(first, locale, style), dayText(last, locale, style)]
+/** "Feb 19, 1996 to Feb 6, 1997". With `lastYear` the year stands once, behind the second day in English. */
+export function rangeText(
+  { first, last }: DayRange,
+  locale: Locale,
+  { lastYear, ...style }: DayStyle & { lastYear?: boolean } = {}
+): string {
+  const from = dayText(first, locale, {
+    ...style,
+    year: style.year || (lastYear && locale === 'ko'),
+  })
+  const until = dayText(last, locale, {
+    ...style,
+    year: style.year || (lastYear && locale === 'en'),
+  })
   return locale === 'ko' ? `${from} ~ ${until}` : `${from} to ${until}`
+}
+
+/** The three lines of a calendar leaf: "Jul", "17", "Sat". */
+export function leafText(day: Day, locale: Locale) {
+  const [, m, d] = day.split('-').map(Number)
+  const weekday = weekdayName(day, locale)
+  return locale === 'ko'
+    ? { month: `${m}월`, date: `${d}`, weekday: weekday.slice(0, 1) }
+    : { month: MONTHS[m - 1].slice(0, 3), date: `${d}`, weekday: weekday.slice(0, 3) }
 }
 
 /** The name of a month, with the year when it isn't the page's: "August", "January 2028". */

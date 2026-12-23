@@ -1,0 +1,89 @@
+/** What the birthday check on the hub says. A file of its own, because it travels to the browser. */
+import { ANIMAL_NAMES, withArticle } from '../animals'
+import type { Locale } from '../format'
+import type { YearAnimal } from '../types'
+
+export interface CheckWords {
+  title: string
+  lead: string
+  year: string
+  month: string
+  day: string
+  pick: string
+  january: string
+  february: string
+  later: string
+  wrongYear: (first: number, last: number) => string
+  /** One animal, whichever calendar counts. */
+  sure: (animal: YearAnimal) => string
+  likely: (animal: YearAnimal) => string
+  depends: string
+  allAgree: string
+  /** What a plain list of years would have said. */
+  listSays: (animal: YearAnimal) => string
+  addDay: (before: YearAnimal) => string
+  saju: string
+  china: string
+  korea: string
+  startsOn: (day: string) => string
+  hourDecides: (before: YearAnimal, after: YearAnimal) => string
+  open: (animal: YearAnimal, year: number) => string
+}
+
+const en = (animal: YearAnimal) => ANIMAL_NAMES[animal].en
+const ko = (animal: YearAnimal) => ANIMAL_NAMES[animal].ko
+
+export const CHECK: Record<Locale, CheckWords> = {
+  en: {
+    title: 'Which animal are you?',
+    lead: 'Type the year you were born. If your birthday is in January or February, add the day, because that’s where lists go wrong.',
+    year: 'Birth year',
+    month: 'Month',
+    day: 'Day',
+    pick: 'Pick one',
+    january: 'January',
+    february: 'February',
+    later: 'March or later',
+    wrongYear: (first, last) => `Type a year from ${first} to ${last}.`,
+    sure: (animal) => `You’re ${withArticle(animal)}`,
+    likely: (animal) => `Most likely ${withArticle(animal)}`,
+    depends: 'It depends on the calendar',
+    allAgree: 'Every calendar agrees.',
+    listSays: (animal) => `A plain list of years would tell you ${en(animal)}.`,
+    addDay: (before) =>
+      `Born in January or February? Pick the month and the day above, because you may be ${withArticle(before)}.`,
+    saju: 'Saju',
+    china: 'US and China',
+    korea: 'Korea',
+    startsOn: (day) => `the year began on ${day}`,
+    hourDecides: (before, after) =>
+      `The saju year began on the very day you were born. Before that moment you’re ${withArticle(before)}, after it ${withArticle(after)}. The minute stands on the ${en(after)}’s page.`,
+    open: (animal, year) => `The ${en(animal)} in ${year}`,
+  },
+  ko: {
+    title: '나는 무슨 띠일까요?',
+    lead: '태어난 해를 적으세요. 생일이 1월이나 2월이면 날짜도 더하세요. 띠 표가 틀리는 것은 바로 그때예요.',
+    year: '태어난 해',
+    month: '달',
+    day: '날',
+    pick: '고르기',
+    january: '1월',
+    february: '2월',
+    later: '3월이나 그 뒤',
+    wrongYear: (first, last) => `${first}년부터 ${last}년 사이의 해를 적으세요.`,
+    sure: (animal) => `${ko(animal)}예요`,
+    likely: (animal) => `아마 ${ko(animal)}예요`,
+    depends: '달력에 따라 달라요',
+    allAgree: '어느 달력으로 세어도 같아요.',
+    listSays: (animal) => `연도만 적은 띠 표에는 ${ko(animal)}로 나와요.`,
+    addDay: (before) =>
+      `1월이나 2월에 태어났나요? ${ko(before)}일 수도 있으니 위에서 달과 날을 고르세요.`,
+    saju: '사주',
+    china: '미국과 중국',
+    korea: '한국',
+    startsOn: (day) => `${day}에 해가 시작됐어요`,
+    hourDecides: (before, after) =>
+      `태어난 바로 그날 사주의 해가 바뀌었어요. 그 시각 전이면 ${ko(before)}, 뒤면 ${ko(after)}예요. 몇 시 몇 분인지는 ${ko(after)} 글에 있어요.`,
+    open: (animal, year) => `${year}년 ${ko(animal)}`,
+  },
+}

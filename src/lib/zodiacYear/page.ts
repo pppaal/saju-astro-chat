@@ -43,7 +43,7 @@ export function zodiacYearHubPage(year: WordYear): ZodiacYearHubPage {
 }
 
 /** "Year of the Goat 2027": the hub's name on the way back up and for the trail in search results. */
-export function hubName(year: WordYear): Localized {
+export function hubName(year: number): Localized {
   const { animal } = yearFacts(year)
   return {
     en: `Year of the ${ANIMAL_NAMES[animal].en} ${year}`,
