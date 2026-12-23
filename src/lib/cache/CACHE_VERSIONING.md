@@ -144,6 +144,9 @@ cannot read (another prefix). Deleting rows does not make a Postgres table small
 before the packing are cleared once by emptying the whole table (`src/lib/db/emptyCalendarTable.ts`);
 it only stores results that can be worked out again.
 
+The free 2027 preview in Redis uses the same packing under its own key name, `year-preview:v2:`
+(`src/app/2027/yearTeaserCache.ts`); unpacked `v1` values run out by themselves after 26 hours.
+
 ### Plain month rows (`CALENDAR_V2`, `src/app/calendar/plainMonthServer.ts`)
 
 The easy calendar stores its finished view model (`PlainMonth`) in `CalendarBuildCache` under the same

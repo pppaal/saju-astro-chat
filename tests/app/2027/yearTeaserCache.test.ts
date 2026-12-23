@@ -78,6 +78,7 @@ const {
   YEAR_TEASER_CACHE_TTL_SECONDS,
 } = await import('@/app/2027/yearTeaserCache')
 const { normalizeYearReportInput } = await import('@/lib/destiny/yearReport/input')
+const { BLOB_FORM, decodeBlob } = await import('@/lib/calendar-engine/blobCodec')
 
 const NOW = new Date('2027-01-20T17:00:00Z')
 const AUSTIN = {
@@ -90,7 +91,7 @@ const AUSTIN = {
   gender: 'female',
 }
 const BIRTH_VALUES = ['1992-03-14', '08:30', '30.2672', '-97.7431']
-const KEY_RE = /^year-preview:v1:[0-9a-f]{40}$/
+const KEY_RE = /^year-preview:v2:[0-9a-f]{40}$/
 
 const snap = (viewerTz: string, birthDate = '1992-03-14') =>
   normalizeYearReportInput(
@@ -150,7 +151,7 @@ describe('yearTeaserCacheKey (pure)', () => {
     const key = yearTeaserCacheKey(p, OPTS)!
     const s = p.snapshot
     const material = JSON.stringify([
-      1,
+      2,
       OPTS.tag,
       p.targetYear,
       p.lang,
@@ -235,6 +236,27 @@ describe('loadYearTeaser with the preview cache', () => {
     expect(b.birth).toEqual(a.birth)
   })
 
+  it('is stored packed: a fraction of the size, the same preview to the letter', async () => {
+    const r = await loadYearTeaser({ ...AUSTIN, vtz: 'America/New_York' }, NOW)
+    if (r.kind !== 'ok') throw new Error(r.kind)
+    const stored = store.sets[0].value as { __c?: string }
+    expect(stored.__c).toBe(BLOB_FORM)
+    const plain = JSON.stringify({ preview: r.preview, tz: r.tz, serverToday: r.serverToday })
+    expect(JSON.stringify(decodeBlob(stored))).toBe(plain)
+    expect(JSON.stringify(stored).length).toBeLessThan(plain.length / 3)
+  })
+
+  it('a stored value that cannot be unpacked is a miss: computed again and replaced', async () => {
+    const q = { ...AUSTIN, vtz: 'America/New_York' }
+    await loadYearTeaser(q, NOW)
+    const key = store.sets[0].key
+    store.map.set(key, JSON.stringify({ __c: BLOB_FORM, d: 'bm90IGJyb3RsaQ==' }))
+    expect((await loadYearTeaser(q, NOW)).kind).toBe('ok')
+    expect(facts.builds).toBe(2)
+    expect((await loadYearTeaser(q, NOW)).kind).toBe('ok')
+    expect(facts.builds).toBe(2)
+  })
+
   it('different viewer zone → miss (dates are written in that zone)', async () => {
     const ny = await loadYearTeaser({ ...AUSTIN, vtz: 'America/New_York' }, NOW)
     const la = await loadYearTeaser({ ...AUSTIN, vtz: 'America/Los_Angeles' }, NOW)
@@ -255,7 +277,7 @@ describe('loadYearTeaser with the preview cache', () => {
 
   it('the cached value holds only the engine part: no owned, no birth body, no viewer zone field', async () => {
     await loadYearTeaser({ ...AUSTIN, vtz: 'America/New_York' }, NOW)
-    expect(Object.keys(store.sets[0].value as object).sort()).toEqual([
+    expect(Object.keys(decodeBlob<object>(store.sets[0].value)).sort()).toEqual([
       'preview',
       'serverToday',
       'tz',
