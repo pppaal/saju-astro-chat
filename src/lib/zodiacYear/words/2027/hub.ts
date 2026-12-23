@@ -47,8 +47,8 @@ export const hub: HubWords = {
   ],
   digits: {
     lead: {
-      en: 'Your animal is one half of a birth year. The other half is an element that sits on top of it, and the last digit gives it away. 2027 ends in 7, so it’s fire, the quiet kind. Find your own digit and see how the two get on.',
-      ko: '띠는 태어난 해의 절반이에요. 나머지 절반은 그 위에 얹힌 기운이고, 끝자리 숫자로 알 수 있어요. 2027년은 7로 끝나니 불, 그중에서도 조용한 쪽이에요. 내 끝자리를 찾아 둘이 어떻게 만나는지 보세요.',
+      en: 'Your animal is one half of a birth year. The other half is an element that sits on top of it, and the last digit gives it away. 2027 ends in 7, so it’s fire, the quiet kind, and that’s where the names Fire Goat and Red Goat come from. Find your own digit and see how the two get on.',
+      ko: '띠는 태어난 해의 절반이에요. 나머지 절반은 그 위에 얹힌 기운이고, 끝자리 숫자로 알 수 있어요. 2027년은 7로 끝나니 불, 그중에서도 조용한 쪽이에요. 붉은 양의 해라는 이름이 여기에서 나와요. 내 끝자리를 찾아 둘이 어떻게 만나는지 보세요.',
     },
     lines: [
       {
