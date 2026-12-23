@@ -5,10 +5,10 @@ import { Button } from '@/components/site/Button'
 import { Loading } from '@/components/site/Loading'
 import type { SiteLocale } from '@/components/site/links'
 import site from '@/components/site/site.module.css'
+import { readClarifierUserMessage } from '@/lib/tarot/clarifierMessage'
 import { repairMojibakeText } from '@/lib/text/mojibake'
 import { AnswerText, langOf } from './AnswerText'
 import { ChatButton } from './ChatButton'
-import { plainWords, wordsOf } from './answerBlocks'
 import { isCardAnswer } from './cardsAsAnswer'
 import { useThreadScroll } from './useThreadScroll'
 import { CHAT_WORDS, QUESTION_COST, type ChatKind } from './words'
@@ -167,30 +167,25 @@ function turnsOf(messages: readonly ThreadMessage[]): Turn[] {
   return turns
 }
 
-/** A drawn card stands in the question as a picture with its name. */
-const PICTURE = /!\[([^\]]*)\]\(([^)]+)\)/
-
-/** What a visitor typed stands as it is. Only the note about a drawn card has marks in it. */
+/** What a visitor typed stands as it is. A card that was drawn stands as its name and its picture. */
 function Question({ text, label }: { text: string; label: string }) {
-  const clean = repairMojibakeText(text)
-  const picture = clean.match(PICTURE)
-  const words = picture
-    ? plainWords(
-        wordsOf(
-          clean
-            .replace(PICTURE, '')
-            .replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '')
-            .trim()
-        )
-      )
-    : clean.trim()
+  const clean = repairMojibakeText(text).trim()
+  const lang = langOf(clean)
+  const card = readClarifierUserMessage(clean)
   return (
-    <div className={styles.question} data-question="" lang={langOf(clean)}>
+    <div className={styles.question} data-question="" lang={lang}>
       <h2 className={styles.unseen}>{label}</h2>
-      {words && <p>{words}</p>}
-      {picture && (
+      <p>{card ? CHAT_WORDS[lang].cardDrawn(card.title) : clean}</p>
+      {card?.image && (
         // eslint-disable-next-line @next/next/no-img-element -- a small card picture at a known size
-        <img src={picture[2]} alt={picture[1]} width={132} height={224} loading="lazy" />
+        <img
+          src={card.image}
+          alt={card.name}
+          width={132}
+          height={224}
+          loading="lazy"
+          className={card.isReversed ? styles.turned : undefined}
+        />
       )}
     </div>
   )

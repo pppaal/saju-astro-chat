@@ -257,7 +257,8 @@ function Chats({
         <Loading locale={locale} label={w.loadingChats} />
       )}
       {chats.length === 0 && state === 'ready' && <p>{w.noChats}</p>}
-      {chats.length === 0 && state === 'failed' && (
+      {/* Without this the chat on the screen would look like the only one there is. */}
+      {!chats.some((chat) => !chat.active) && state === 'failed' && (
         <p role="alert">
           {w.chatsFailed}{' '}
           <Button kind="quiet" compact onClick={() => void reload()}>

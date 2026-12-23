@@ -289,6 +289,11 @@ html:has(.screen) {
   margin: var(--site-gap-3) 0 var(--site-gap-1);
 }
 
+/* Drawn upside down, as it lay on the table. */
+.question .turned {
+  transform: rotate(180deg);
+}
+
 .turn > [data-answer] + [data-answer] {
   margin-top: var(--site-gap-6);
 }
@@ -371,6 +376,11 @@ html:has(.screen) {
 
 .start > button {
   margin-top: var(--site-gap-5);
+}
+
+/* "Opening your chat": most are there before it shows. In the thread itself a second has passed already. */
+.thread:not([role]) > .start > [role='status'] {
+  animation-delay: 1s;
 }
 
 .start h3 {
@@ -686,15 +696,16 @@ html:has(.screen) {
   align-items: center;
   justify-content: space-between;
   min-height: 44px;
-  margin-right: -10px; /* The word on the button ends where the lines below it end. */
+  --button-room: 6px; /* The word on the button ends where the lines below it end. */
 }
 
 /* The name on a line of its own, its two buttons below it. */
 .editRow {
+  --button-room: 6px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 var(--site-gap-4);
+  gap: 0 var(--site-gap-5);
   padding-block: var(--site-gap-3) var(--site-gap-1);
 }
 

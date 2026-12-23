@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Thread, type ThreadMessage, type ThreadProps } from '@/components/counselor/chat/Thread'
+import { buildClarifierUserMessage } from '@/lib/tarot/clarifierMessage'
 
 const ask = (content: string): ThreadMessage => ({ role: 'user', content })
 const say = (content: string, more: Partial<ThreadMessage> = {}): ThreadMessage => ({
@@ -67,14 +68,28 @@ describe('Thread', () => {
     expect(screen.getByText('💔 Why did he leave?')).toBeTruthy()
   })
 
-  it('shows a drawn card in a question as a picture with its name', () => {
+  it('shows a drawn card in a question as its name and its picture, as it lay on the table', () => {
+    const card = { name: 'The Star', nameKo: '별', image: '/images/star.webp', isReversed: true }
+    const { again } = thread({ messages: [ask(buildClarifierUserMessage(card, 'en'))] })
+    const picture = () => screen.getByRole('img', { name: 'The Star' })
+    expect(screen.getByText('One more card: The Star (reversed)')).toBeTruthy()
+    expect(picture().getAttribute('src')).toBe('/images/star.webp')
+    expect(picture().className).toContain('turned')
+
+    const upright = buildClarifierUserMessage({ ...card, isReversed: false }, 'en')
+    again({ messages: [ask(upright)] })
+    expect(screen.getByText('One more card: The Star')).toBeTruthy()
+    expect(picture().className).toBe('')
+  })
+
+  it('a note about a card without a picture, from long ago, is only its name', () => {
     thread({
-      messages: [ask('🃏 **One more card** The Star\n\n![The Star](/images/star.webp)')],
+      messages: [
+        ask('🃏 보충 카드 한 장을 더 뽑았어요: **별 (역방향)**\n\n방금까지의 흐름에 이 카드가…'),
+      ],
     })
-    const question = document.querySelector('[data-question]') as HTMLElement
-    const picture = within(question).getByRole('img', { name: 'The Star' })
-    expect(picture.getAttribute('src')).toBe('/images/star.webp')
-    expect(question.textContent).not.toMatch(/🃏|\*\*|!\[/)
+    expect(screen.getByText('한 장 더: 별 (역방향)')).toBeTruthy()
+    expect(screen.queryByRole('img')).toBeNull()
   })
 
   it('says that it is reading, and which try it is after a lost connection', async () => {

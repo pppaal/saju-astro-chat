@@ -23,3 +23,16 @@ export function buildClarifierUserMessage(card: ClarifierCard, language: 'ko' | 
 
   return `${header}\n\n![${displayName}](${card.image})`
 }
+
+/** 위 문장 앞머리와 카드. 그림은 예전에 저장된 문장엔 없다. */
+const NOTE =
+  /^🃏 (?:One more clarifier card drawn|보충 카드 한 장을 더 뽑았어요): \*\*([^*]+)\*\*(?:\s*!\[([^\]]*)\]\((\/[^)\s]+)\))?/u
+
+/** 위 문장을 다시 카드로 읽는다 — 채팅 화면은 이름과 그림만 보여 준다. 다른 글이면 null. */
+export function readClarifierUserMessage(
+  text: string
+): { title: string; name: string; image?: string; isReversed: boolean } | null {
+  const [, title, alt, image] = text.trim().match(NOTE) ?? []
+  if (!title) return null
+  return { title, name: alt || title, image, isReversed: /\((?:reversed|역방향)\)$/.test(title) }
+}

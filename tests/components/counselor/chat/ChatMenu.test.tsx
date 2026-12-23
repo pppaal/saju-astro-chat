@@ -128,10 +128,24 @@ describe('the list of chats', () => {
 
     apiFetch.mockResolvedValue(answer({}, 500))
     menu()
-    expect((await screen.findByRole('alert')).textContent).toContain('We couldn’t load your chats.')
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'We couldn’t load your past chats.'
+    )
     apiFetch.mockResolvedValue(answer({ sessions: [CAREER] }))
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     await screen.findByText('Career talk')
+  })
+
+  it('says so too when only the chat on the screen is there, or it would look like the only one', async () => {
+    apiFetch.mockResolvedValue(answer({}, 500))
+    menu({ active: { id: 's9', title: 'Will I move?' } })
+    expect((await screen.findByRole('alert')).textContent).toContain('past chats')
+    expect(screen.getByText('Will I move?')).toBeTruthy()
+
+    apiFetch.mockResolvedValue(answer({ sessions: [CAREER] }))
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await screen.findByText('Career talk')
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('drops a chat that was deleted somewhere else on the page', async () => {
@@ -210,12 +224,13 @@ describe('renaming', () => {
 })
 
 describe('deleting', () => {
-  const sure = () => screen.findByRole('dialog', { name: 'Delete chat' })
+  const sure = () => screen.findByRole('dialog', { name: 'Delete this chat?' })
 
   it('asks first; "Cancel" changes nothing', async () => {
     menu()
     await edit('Delete “Career talk”')
     const window = await sure()
+    expect(within(window).getByText('“Career talk” will be gone for good.')).toBeTruthy()
     const before = apiFetch.mock.calls.length
     fireEvent.click(within(window).getByRole('button', { name: 'Cancel' }))
     expect(apiFetch).toHaveBeenCalledTimes(before)

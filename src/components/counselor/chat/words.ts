@@ -35,6 +35,7 @@ const EN = {
   next: 'Ask next',
   each: (n: number) => `${credits(n)} each`,
   oneMoreCard: 'Draw one more card',
+  cardDrawn: (card: string) => `One more card: ${card}`,
   table: 'Table',
   newTab: '(opens in a new tab)',
 
@@ -166,7 +167,7 @@ const EN = {
   loadingChats: 'Loading your chats',
   openingChat: 'Opening your chat',
   openFailed: 'We couldn’t open this chat.',
-  chatsFailed: 'We couldn’t load your chats.',
+  chatsFailed: 'We couldn’t load your past chats.',
   noChats: 'No saved chats yet.',
   signInForChats: 'Sign in to keep your chats and find them here.',
   signIn: 'Sign in',
@@ -197,6 +198,7 @@ const KO: Words = {
   next: '이어서 물어보기',
   each: (n) => `질문마다 ${n} 크레딧`,
   oneMoreCard: '카드 한 장 더 뽑기',
+  cardDrawn: (card) => `한 장 더: ${card}`,
   table: '표',
   newTab: '(새 탭에서 열려요)',
 
