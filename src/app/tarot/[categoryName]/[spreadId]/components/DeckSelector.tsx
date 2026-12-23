@@ -41,6 +41,7 @@ export default function DeckSelector({
 }: DeckSelectorProps) {
   const effectiveCardCount = spreadInfo?.cardCount || 3
   const isKo = language === 'ko'
+  const cardWord = effectiveCardCount === 1 ? 'card' : 'cards'
 
   return (
     <div className={styles.deckSelectPage}>
@@ -82,7 +83,7 @@ export default function DeckSelector({
               </span>
               <span className={styles.spreadCardCount}>
                 {effectiveCardCount}
-                {isKo ? '\uC7A5' : ' cards'}
+                {isKo ? '\uC7A5' : ` ${cardWord}`}
               </span>
             </div>
             <h1 className={styles.deckSelectTitle}>
@@ -91,7 +92,7 @@ export default function DeckSelector({
             <p className={styles.deckSelectSubtitle}>
               {isKo
                 ? `카드 스타일을 고른 뒤, 직관대로 ${effectiveCardCount}장을 선택합니다`
-                : `Pick your deck style, then choose ${effectiveCardCount} cards by intuition.`}
+                : `Pick your deck style, then choose ${effectiveCardCount} ${cardWord} by intuition.`}
             </p>
           </div>
 

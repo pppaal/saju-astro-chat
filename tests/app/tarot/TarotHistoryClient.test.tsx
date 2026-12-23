@@ -133,6 +133,23 @@ describe('TarotHistoryClient', () => {
     expect(await screen.findByText('이직해도 될까요?')).toBeInTheDocument()
   })
 
+  it('writes card names in full and "1 card" for one card', async () => {
+    i18nState.language = 'en'
+    const card = (name: string, isReversed = false) => ({ name, isReversed })
+    apiFetch.mockResolvedValue(
+      okHistory([
+        makeReading({ cards: [card('Knight of Pentacles', true)] }),
+        makeReading({ id: 'r2', cards: [card('Six of Cups'), card('The High Priestess')] }),
+      ])
+    )
+    render(<TarotHistoryClient />)
+    expect(await screen.findByText('Knight of Pentacles ↓')).toBeInTheDocument()
+    expect(screen.getByText('Six of Cups')).toBeInTheDocument()
+    expect(screen.getByText('The High Priestess')).toBeInTheDocument()
+    expect(screen.getByText('1 card')).toBeInTheDocument()
+    expect(screen.getByText('2 cards')).toBeInTheDocument()
+  })
+
   it('shows the empty state with a CTA when there are no readings', async () => {
     apiFetch.mockResolvedValue(okHistory([]))
     render(<TarotHistoryClient />)

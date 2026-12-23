@@ -57,5 +57,8 @@ describe('뒤집힌 카드', () => {
     )
     expect(isTurned(screen.getByRole('img'))).toBe(true)
     expect(isTurned(screen.getByText('Reversed'))).toBe(false)
+    // 이름과 (Reversed) 는 긴 카드에서도 잘리지 않는다.
+    expect(screen.getByRole('heading')).toHaveTextContent('(Reversed)')
+    expect(screen.getByRole('heading')).not.toHaveClass('truncate')
   })
 })

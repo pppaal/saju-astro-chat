@@ -110,7 +110,7 @@ function DetailedCardItemBase({
           <div className="mt-2 text-[10px] uppercase tracking-wider text-slate-500 mb-0.5">
             {isKo ? '카드명' : 'Card'}
           </div>
-          <h3 className="text-xl md:text-2xl font-semibold text-slate-100 truncate">
+          <h3 className="text-xl md:text-2xl font-semibold text-slate-100">
             {cardName}
             <span className="ml-2 text-sm font-normal text-slate-400">({orientationLabel})</span>
           </h3>
