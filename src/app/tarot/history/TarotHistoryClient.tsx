@@ -28,7 +28,7 @@ export default function TarotHistoryClient({ locale }: { locale: SiteLocale }) {
   const { success, error } = useToast()
   const { ask, dialog } = useDialog(locale)
   const saved = useSavedReadings(
-    useCallback((readings) => success(words.moved(readings)), [success, words])
+    useCallback((readings: number) => success(words.moved(readings)), [success, words])
   )
   const { openId, open, close } = useOpenReading()
   const opened = saved.readings.find(({ id }) => id === openId)
