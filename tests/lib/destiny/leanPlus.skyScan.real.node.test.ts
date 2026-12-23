@@ -55,6 +55,47 @@ describeRealEphemeris('skyScan — exact and station instants (real ephemeris)',
     expect(h.retro).toBe(false)
   })
 
+  it('the True Node can pass a degree twice within a day; the day is still listed, once', async () => {
+    // Synthetic birth 1989-07-01 07:20 Busan. In 2027 the node wobbles over the point opposite its
+    // Ascendant three times: once on 11-18 and twice on 11-21. One sample a day missed the pair.
+    const { calculateNatalChart } = await import('@/lib/astrology/foundation/astrologyService')
+    const natal = await calculateNatalChart({
+      year: 1989,
+      month: 7,
+      date: 1,
+      hour: 7,
+      minute: 20,
+      latitude: 35.1796,
+      longitude: 129.0756,
+      timeZone: 'Asia/Seoul',
+    })
+    const lon = natal.ascendant.longitude
+    const from = dayStartUtcMs('2027-01-01', 'Asia/Seoul')
+    const to = dayStartUtcMs('2028-01-01', 'Asia/Seoul')
+    const hits = sky
+      .findExacts(
+        sky.nodeName(),
+        [{ name: 'Ascendant', lon, varies: false }],
+        from,
+        to,
+        'Asia/Seoul'
+      )
+      .filter((h) => h.aspect === 'opposition')
+    expect(hits.map((h) => h.ymd)).toEqual(['2027-11-18', '2027-11-21'])
+    // Half-hourly scan of the same body, written out here.
+    const f = (ms: number) =>
+      sky.signedArc(sky.bodyAt(sky.nodeName(), sky.msToJd(ms))!.lon, (lon + 180) % 360)
+    const changes: number[] = []
+    for (let t = Date.UTC(2027, 10, 10); t < Date.UTC(2027, 11, 1); t += HOUR / 2) {
+      if (f(t) >= 0 !== f(t + HOUR / 2) >= 0) changes.push(t)
+    }
+    expect(changes).toHaveLength(3)
+    hits.forEach((h, i) => {
+      expect(h.instantMs).toBeGreaterThanOrEqual(changes[i] - 60_000)
+      expect(h.instantMs).toBeLessThanOrEqual(changes[i] + HOUR / 2 + 60_000)
+    })
+  })
+
   it('stations: Saturn turns direct 2026-12-11 (Seoul) / 2026-12-10 (LA); speed changes sign at the instant', () => {
     const from = Date.UTC(2026, 11, 1)
     const to = Date.UTC(2027, 0, 1)
