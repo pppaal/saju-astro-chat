@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useFocusTrap } from '@/hooks/useFocusTrap'
 import { useModalDismiss } from '@/hooks/useModalA11y'
@@ -32,14 +32,8 @@ export function Overlay({
   describedBy,
   children,
 }: OverlayProps) {
-  // The hooks below must see one stable function, or they would unlock and lock the page on every render.
-  const latest = useRef(onClose)
-  useEffect(() => {
-    latest.current = onClose
-  })
-  const close = useCallback(() => latest.current(), [])
   const ref = useFocusTrap(true, { autoFocus: false })
-  useModalDismiss(true, close)
+  useModalDismiss(true, onClose)
 
   return createPortal(
     <div
@@ -52,7 +46,7 @@ export function Overlay({
       tabIndex={-1}
       className={`${siteFonts} ${styles.ground} ${styles.overlay} ${styles[place]}`}
       onClick={(event) => {
-        if (event.target === event.currentTarget) close()
+        if (event.target === event.currentTarget) onClose()
       }}
       onKeyDown={(event) => {
         // The sheet itself has the focus right after opening. There is nothing before it to go to.

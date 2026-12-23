@@ -108,6 +108,45 @@ describe('useModalDismiss — Esc 닫기 + 스크롤 잠금', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 
+  it('Escape closes only the newest of two open windows, whatever renders in between', () => {
+    const closeBelow = vi.fn()
+    const below = renderHook(({ close }) => useModalDismiss(true, close), {
+      initialProps: { close: () => {} },
+    })
+    const above = renderHook(() => useModalDismiss(true, onClose))
+    // The window below gets a new function while the question is open on top of it.
+    below.rerender({ close: closeBelow })
+
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    })
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(closeBelow).not.toHaveBeenCalled()
+
+    above.unmount()
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    })
+    expect(closeBelow).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the page still until the last window is closed', () => {
+    vi.spyOn(window, 'scrollY', 'get').mockReturnValueOnce(300).mockReturnValue(0)
+    const scrollToSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    const below = renderHook(() => useModalDismiss(true, onClose))
+    const above = renderHook(() => useModalDismiss(true, onClose))
+
+    above.unmount()
+    expect(document.body.style.position).toBe('fixed')
+    expect(document.body.style.top).toBe('-300px')
+    expect(scrollToSpy).not.toHaveBeenCalled()
+
+    below.unmount()
+    expect(document.body.style.position).toBe('')
+    expect(scrollToSpy).toHaveBeenCalledTimes(1)
+    expect(scrollToSpy).toHaveBeenCalledWith(0, 300)
+  })
+
   it('applies the lock when transitioning from closed to open', () => {
     const { rerender } = renderHook(
       ({ open }: { open: boolean }) => useModalDismiss(open, onClose),
