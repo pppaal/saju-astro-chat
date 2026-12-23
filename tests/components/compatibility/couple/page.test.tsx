@@ -270,6 +270,20 @@ describe('the report', () => {
     expect(screen.queryByText('Monday, January 4')).toBeNull()
   })
 
+  it('names everything that was left out, also two things for one missing birth time', async () => {
+    const wrong = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const left = (en: string) => ({
+      person: 0 as const,
+      missing: 'time' as const,
+      text: { en, ko: en },
+    })
+    const leftOut = [left('No money habits for Ethan.'), left('No Moon sign for Ethan.')]
+    await read({ ...DATING, basis: { ...DATING.basis, leftOut } })
+    for (const { text } of leftOut) expect(screen.getByText(text.en)).toBeTruthy()
+    expect(wrong).not.toHaveBeenCalled()
+    wrong.mockRestore()
+  })
+
   it('starts over with somebody else and keeps only the own birthday', async () => {
     await read()
     await press('Read it with somebody else')

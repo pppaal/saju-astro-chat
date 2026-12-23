@@ -312,8 +312,9 @@ export function Sources({ report, locale }: PartProps) {
               {(leftOut.length > 0 || dayNote) && (
                 <>
                   <h4>{w.leftOut}</h4>
-                  {leftOut.map(({ person, missing, text }) => (
-                    <p key={`${person} ${missing}`}>{text[locale]}</p>
+                  {/* One missing birth time can stand here twice: for the letters and for the Moon. */}
+                  {leftOut.map(({ text }) => (
+                    <p key={text.en}>{text[locale]}</p>
                   ))}
                   {dayNote && <p>{dayNote[locale]}</p>}
                 </>
