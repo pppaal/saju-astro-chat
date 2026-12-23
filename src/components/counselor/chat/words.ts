@@ -147,7 +147,7 @@ const EN = {
   steps: 'How it works',
 
   // The menu
-  chats: 'Your chats',
+  chats: 'Past chats',
   newChat: 'New chat',
   thisChat: 'This chat',
   untitled: 'Untitled chat',

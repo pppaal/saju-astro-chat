@@ -152,7 +152,7 @@ describe('/faq', () => {
     const onScreen: [question: string, names: string[], folder: string][] = [
       ['Can I get a refund?', ['Purchase history', 'Refund'], 'src/app/profile'],
       ['How do I delete my account?', ['Delete account'], 'src/app/profile'],
-      ['Can I see my earlier readings?', ['Past chats'], 'src/components/destiny-map'],
+      ['Can I see my earlier readings?', ['Past chats'], 'src/components/counselor/chat'],
     ]
     for (const [question, names, folder] of onScreen) {
       const words = wordsIn(folder)
