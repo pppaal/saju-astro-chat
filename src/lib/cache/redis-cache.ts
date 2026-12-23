@@ -135,6 +135,41 @@ function validateCacheKey(key: string): void {
 }
 
 /**
+ * 로그에 적는 키 이름 — 앞의 고정 낱말과 버전까지만.
+ *
+ * 키의 나머지에는 생년월일·태어난 시각·회원 id·질문이 들어 있다. 로그에는 어떤 종류의 캐시였는지만
+ * 있으면 되므로 그 뒤는 버린다: 'saju:v6:1990-…' → 'saju:v6', 'social:lock:drafts:2026-…' →
+ * 'social:lock:drafts'. 글자와 줄표로 된 짧은 조각만 고정 낱말로 친다(id·날짜·좌표는 걸러진다).
+ */
+export function cacheKeyKind(key: string): string {
+  const words: string[] = []
+  for (const part of String(key).split(':')) {
+    if (words.length > 0 && /^v(?:\d{1,4}|\*)$/.test(part)) {
+      words.push(part)
+      break
+    }
+    if (words.length === 4 || !/^[a-z][a-z-]{0,15}$/i.test(part)) break
+    words.push(part)
+  }
+  return words.join(':') || 'unknown'
+}
+
+/**
+ * 로그용 오류. Redis 클라이언트는 오류 글 끝에 보낸 명령(키와 값)이나 받은 답을 그대로 붙인다 —
+ * 그 앞까지만 남긴다. Error 로 돌려주는 이유: logger 는 Error 를 보고 오류 수집기로 보낸다.
+ */
+function errorForLog(error: unknown): Error {
+  const source = error instanceof Error ? error : new Error(String(error))
+  const reason = source.message.replace(/(?:,? command was:|[[{"])[\s\S]*$/, '').trim()
+  const clean = new Error(reason)
+  clean.name = source.name
+  // 스택의 첫 줄에도 원래 글이 들어 있다 — 어디서 났는지 알려 주는 줄만 옮긴다.
+  const frames = (source.stack ?? '').split('\n').filter((line) => /^\s+at /.test(line))
+  clean.stack = [`${clean.name}: ${reason}`, ...frames].join('\n')
+  return clean
+}
+
+/**
  * Cache get with structured result — distinguishes miss from error.
  */
 export async function cacheGetResult<T>(key: string): Promise<CacheResult<T>> {
@@ -164,7 +199,10 @@ export async function cacheGetResult<T>(key: string): Promise<CacheResult<T>> {
     return { hit: true, data }
   } catch (error) {
     const err = error instanceof Error ? error : new Error(String(error))
-    logger.warn('[Redis] Get failed, falling back to uncached path', { key, error })
+    logger.warn('[Redis] Get failed, falling back to uncached path', {
+      kind: cacheKeyKind(key),
+      error: errorForLog(error),
+    })
     return { hit: false, data: null, error: err }
   }
 }
@@ -209,7 +247,7 @@ export async function cacheSetResult(
     return { ok: true }
   } catch (error) {
     const err = error instanceof Error ? error : new Error(String(error))
-    logger.warn('[Redis] Set failed', { key, error })
+    logger.warn('[Redis] Set failed', { kind: cacheKeyKind(key), error: errorForLog(error) })
     return { ok: false, error: err }
   }
 }
@@ -295,7 +333,7 @@ export async function cacheIncrBy(
     const n = typeof next === 'number' ? next : Number(next)
     return Number.isFinite(n) ? n : null
   } catch {
-    logger.warn('[cache] incrby failed', { key })
+    logger.warn('[cache] incrby failed', { kind: cacheKeyKind(key) })
     return null
   }
 }
@@ -324,7 +362,7 @@ export async function cacheSetNx(
     })
     return res !== null && res !== undefined
   } catch {
-    logger.warn('[cache] set nx failed', { key })
+    logger.warn('[cache] set nx failed', { kind: cacheKeyKind(key) })
     return null
   }
 }
@@ -371,7 +409,7 @@ export async function cacheDelResult(key: string): Promise<CacheWriteResult> {
     return { ok: true }
   } catch (error) {
     const err = error instanceof Error ? error : new Error(String(error))
-    logger.warn('[Redis] Delete failed', { key, error })
+    logger.warn('[Redis] Delete failed', { kind: cacheKeyKind(key), error: errorForLog(error) })
     return { ok: false, error: err }
   }
 }
@@ -402,7 +440,7 @@ export async function cacheDelIfValue(key: string, value: string): Promise<boole
     const n = await client.eval(DEL_IF_VALUE_LUA, [key], [JSON.stringify(value)])
     return Number(n) === 1
   } catch {
-    logger.warn('[cache] compare-and-delete failed', { key })
+    logger.warn('[cache] compare-and-delete failed', { kind: cacheKeyKind(key) })
     return null
   }
 }
@@ -567,7 +605,7 @@ export async function cacheGetManyResult<T>(keys: string[]): Promise<CacheResult
     return { hit: true, data: results }
   } catch (error) {
     const err = error instanceof Error ? error : new Error(String(error))
-    logger.error('[Redis] Batch get error', { error })
+    logger.error('[Redis] Batch get error', { error: errorForLog(error) })
     return { hit: false, data: null, error: err }
   }
 }
@@ -613,12 +651,15 @@ export async function clearCacheByPattern(pattern: string): Promise<number> {
     } while (String(cursor) !== '0')
 
     if (deletedCount > 0) {
-      logger.info(`[Redis] Cleared ${deletedCount} keys matching pattern: ${pattern}`)
+      logger.info(`[Redis] Cleared ${deletedCount} keys of kind ${cacheKeyKind(pattern)}`)
     }
 
     return deletedCount
   } catch (error) {
-    logger.error('[Redis] Clear pattern error', { pattern, error })
+    logger.error('[Redis] Clear pattern error', {
+      kind: cacheKeyKind(pattern),
+      error: errorForLog(error),
+    })
     return 0
   }
 }
