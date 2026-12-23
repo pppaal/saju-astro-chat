@@ -90,6 +90,21 @@ describe('writing and sending', () => {
     composer({ focusKey: 1 })
     expect(document.activeElement).not.toBe(box())
   })
+
+  it('makes room for the answer on a phone, and leaves the keyboard alone on a computer', () => {
+    touch(true)
+    const { onSend, unmount } = composer({ value: 'When?' })
+    button('Send').focus()
+    fireEvent.click(button('Send'))
+    expect(onSend).toHaveBeenCalledTimes(1)
+    expect(document.activeElement).toBe(document.body)
+    unmount()
+    touch(false)
+    composer({ value: 'When?' })
+    box().focus()
+    fireEvent.keyDown(box(), { key: 'Enter' })
+    expect(document.activeElement).toBe(box())
+  })
 })
 
 describe('what a question costs', () => {

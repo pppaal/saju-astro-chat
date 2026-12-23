@@ -109,8 +109,8 @@ export function Composer({
 
   const send = () => {
     if (busy || !value.trim()) return
-    // Puts the keyboard of a phone away: the answer needs the room.
-    if (isTouch()) box.current?.blur()
+    // The answer needs the room: puts the keyboard of a phone away, and the box back to one line.
+    if (isTouch() && document.activeElement instanceof HTMLElement) document.activeElement.blur()
     onSend()
   }
 
