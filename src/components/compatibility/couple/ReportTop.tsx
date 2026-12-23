@@ -30,11 +30,17 @@ export function Reason({ why, locale }: { why: Why; locale: SiteLocale }) {
 
 /** A person's drawing on its colour, the name under it. */
 export function PictureTile({ person, locale }: { person: CouplePersonView; locale: SiteLocale }) {
+  const name = atStart(person.name ?? person.pictureName[locale])
+  // A name can only go on in the next line after a hyphen or a space, so its longest piece must fit.
+  const letters = Math.max(...name.split(/[\s-]/).map((piece) => piece.length))
   return (
-    <figure className={css.tile} style={inColoursOf(person)}>
+    <figure
+      className={css.tile}
+      style={{ ...inColoursOf(person), '--couple-letters': letters } as CSSProperties}
+    >
       {/* eslint-disable-next-line @next/next/no-img-element -- a small svg file, nothing to optimize */}
       <img src={dayArtSrc(person.picture)} alt="" width={400} height={400} />
-      <figcaption>{atStart(person.name ?? person.pictureName[locale])}</figcaption>
+      <figcaption>{name}</figcaption>
     </figure>
   )
 }
