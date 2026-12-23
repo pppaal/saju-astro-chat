@@ -8,10 +8,9 @@ import { Questions, questionsForSearch } from '@/components/site/Questions'
 import { Section } from '@/components/site/Section'
 import { SideTitles } from '@/components/site/SideTitles'
 import { SitePage } from '@/components/site/SitePage'
-import { TextLink } from '@/components/site/TextLink'
+import { StartHere } from '@/components/site/StartHere'
 import { isYearReportEnabled } from '@/lib/destiny/yearReport/config'
 import { aboutWords } from './words'
-import styles from './about.module.css'
 
 export default async function AboutPage() {
   const locale = await getServerLocale()
@@ -25,10 +24,9 @@ export default async function AboutPage() {
       lead={w.lead}
       art="rings"
       intro={
-        <div className={styles.start}>
-          <ButtonLink href="/calendar">{w.start}</ButtonLink>
-          <p>{w.startNote}</p>
-        </div>
+        <StartHere href="/calendar" note={w.startNote}>
+          {w.start}
+        </StartHere>
       }
     >
       <JsonLd
@@ -47,15 +45,15 @@ export default async function AboutPage() {
         <Section title={w.costs.title} lead={w.costs.lead} id="features">
           <PriceList items={w.costs.prices} />
           <p>{w.costs.credits}</p>
-          <p>
-            <TextLink href="/pricing">{w.costs.allPrices}</TextLink>
-          </p>
+          <ButtonLink href="/pricing" kind="quiet">
+            {w.costs.allPrices}
+          </ButtonLink>
         </Section>
         <Section title={w.before.title} lead={w.before.lead}>
           <Questions items={Object.values(w.before.questions)} />
-          <p>
-            <TextLink href="/faq">{w.before.more}</TextLink>
-          </p>
+          <ButtonLink href="/faq" kind="quiet">
+            {w.before.more}
+          </ButtonLink>
         </Section>
       </SideTitles>
       <NextStep topic="calendar" locale={locale} wide />
