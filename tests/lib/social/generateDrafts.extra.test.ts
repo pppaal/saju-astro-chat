@@ -141,6 +141,7 @@ import {
   generateExtraDrafts,
 } from '@/lib/social/generateDrafts'
 import { cacheSetNx } from '@/lib/cache/redis-cache'
+import { bioBriefLineEn } from '@/lib/social/bioTarget'
 import { SOCIAL_CATEGORIES, draftSlotKey, type SocialPostDraft } from '@/lib/social/types'
 
 const DATE = '2026-12-09'
@@ -326,6 +327,13 @@ describe('generateExtraDrafts', () => {
     const users = byKind('draft').map((c) => c.userPrompt)
     expect(users).toHaveLength(3)
     for (const u of users) expect(u).toContain(`<owner_note>${note}</owner_note>`)
+  })
+
+  it('every brief says what the profile link opens on its day', async () => {
+    await generateExtraDrafts(DATE, opts())
+    const briefs = byKind('draft').map((c) => c.userPrompt.split('\n'))
+    expect(briefs).toHaveLength(3)
+    for (const brief of briefs) expect(brief).toContain(bioBriefLineEn(DATE))
   })
 
   it('an invalid note (Hangul / markup) generates nothing', async () => {

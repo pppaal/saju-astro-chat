@@ -152,6 +152,7 @@ import { holidayJudgeLineEn } from '@/lib/social/holidays'
 import { SOCIAL_CATEGORIES, draftSlotKey, type SocialPostDraft } from '@/lib/social/types'
 import { CALENDAR_ANGLES } from '@/lib/social/topicPlan'
 import { computeDayPillarIndices } from '@/lib/saju/dayPillar'
+import { bioBriefLineEn } from '@/lib/social/bioTarget'
 
 const DATE = '2026-12-09'
 const KEY = `social:drafts:${DATE}`
@@ -995,6 +996,16 @@ describe('spend-up — boost governor, judge v2, series slot', () => {
     process.env.SOCIAL_SERIES = 'off'
     const off = await fillDailyDrafts(day, { deadlineMs: far() })
     expect(off.created).toBe(12)
+  })
+
+  it('every brief says what the profile link opens on its day, on both ends of the 2027 weeks', async () => {
+    for (const day of ['2026-12-25', '2026-12-26', '2027-02-06', '2027-02-07']) {
+      llmCalls.length = 0
+      await fillDailyDrafts(day, { deadlineMs: far() })
+      const briefs = byKind('draft').map((c) => c.userPrompt.split('\n'))
+      expect(briefs.length, day).toBeGreaterThanOrEqual(36)
+      for (const brief of briefs) expect(brief, day).toContain(bioBriefLineEn(day))
+    }
   })
 
   it('stage 2: regular slots drop to 2 candidates; the series slot keeps 3; the judge still runs', async () => {

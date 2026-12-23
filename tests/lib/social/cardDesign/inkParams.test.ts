@@ -465,7 +465,7 @@ describe('inkCardFromQuery — 변형별 크기·형식', () => {
     expect(chart.cta).toBe('Free reading — link in bio')
     expect(chart.art).toBeUndefined()
     expect(specOf(inkCardFromQuery(q('s=slide&k=cta&i=5&n=5&v=tarot&a=tarot%3A3'))).headline).toBe(
-      'Draw a card for yourself.'
+      'That card was for everyone.'
     )
     expect(specOf(inkCardFromQuery(q('s=slide&k=cta&i=5&n=5&v=astrology'))).headline).toBe(
       'You are more than a Sun sign.'
@@ -481,12 +481,16 @@ describe('inkCardFromQuery — 변형별 크기·형식', () => {
     expect(t.i).toBe(4)
   })
 
-  it('스토리 — newpost 는 피드 안내 CTA, 타로는 카드 CTA, 목록 li 반영', () => {
+  it('스토리 — newpost 는 피드 안내 CTA, 그날 스토리는 프로필 링크가 여는 것만, 목록 li 반영', () => {
     const np = specOf(inkCardFromQuery(q('s=story&k=newpost&h=x')))
     expect(np.cta).toBe('See it on our profile')
     expect((np.masthead as { left: string }).left).toBe('New on the feed')
+    // the profile link never opens a card: the calendar, or our 2027 pages in their weeks
     const tarot = specOf(inkCardFromQuery(q('s=story&v=tarot&a=tarot%3A0&h=x')))
-    expect(tarot.cta).toBe('Pull a card — link in bio')
+    expect(tarot.cta).toBe('Your day — link in bio')
+    const goat = specOf(inkCardFromQuery(q('s=story&k=y2027&v=tarot&a=tarot%3A0&h=x')))
+    expect(goat.cta).toBe('Your 2027 — link in bio')
+    expect((goat.masthead as { left: string }).left).toBe('Card of the day')
     const li = specOf(
       inkCardFromQuery(q(`s=story&h=x&li=${encodeURIComponent('Good for:Calls|Walks')}`))
     )

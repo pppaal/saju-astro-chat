@@ -199,6 +199,17 @@ describe('prompts', () => {
     expect(REPLY_SYSTEM_PROMPT.length).toBeGreaterThan(2500)
   })
 
+  it('the examples say about the profile link only what is true of every page behind it', () => {
+    const texts = REPLY_SYSTEM_PROMPT.split('\n')
+      .filter((l) => l.includes(' -> {') && l.includes('link in bio'))
+      .map((l) => JSON.parse(l.slice(l.indexOf(' -> ') + 4)).text as string)
+    expect(texts).toHaveLength(2)
+    for (const text of texts) {
+      expect(validateReplyText(text), text).toMatchObject({ ok: true })
+      expect(text).not.toMatch(/whole year|walks through/)
+    }
+  })
+
   it('every example reply in the system prompt passes our own validator', () => {
     const examples = [...REPLY_SYSTEM_PROMPT.matchAll(/"action":"reply".*?"text":"([^"]+)"/g)].map(
       (m) => m[1]

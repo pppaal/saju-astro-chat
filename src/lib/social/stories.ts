@@ -46,6 +46,7 @@ import { ipchunCountdownDays, ipchunZoneTimes, isAllAnimalListDraft } from './se
 import { getDrafts } from './draftStore'
 import { ELEMENT_TIMING_EN, ELEMENT_TIMING_HOLIDAY_EN } from './elementTiming'
 import { socialDayClock, socialDayKey } from './dayKey'
+import { bioTarget } from './bioTarget'
 import { artFactsFor, artFor, dateLabelOf } from './inkArt'
 import { isPaused } from './pause'
 import { autoPublishLocales } from './publish'
@@ -300,6 +301,9 @@ export type StoryBuild =
   | { kind: 'wait'; code: string }
   | { kind: 'none'; code: string }
 
+/** 아침 · 타로 스토리의 마지막 줄은 그날 프로필 링크가 실제로 여는 것만 말한다(ink/request.tsx). */
+const dayStoryKind = (date: string) => bioTarget(date).story
+
 function morningFrame(input: StoryBuildInput): StoryBuild {
   const { date, drafts } = input
   const facts = artFactsFor(date)
@@ -334,6 +338,7 @@ function morningFrame(input: StoryBuildInput): StoryBuild {
   const dl = dateLabelOf(date)
   const url = socialStoryImageUrl({
     category: 'saju',
+    kind: dayStoryKind(date),
     title: kicker,
     hook: headline,
     ...(lists ? { lists } : {}),
@@ -491,6 +496,7 @@ function tarotFrame(input: StoryBuildInput): StoryBuild {
     const dl = dateLabelOf(date)
     const url = socialStoryImageUrl({
       category: 'tarot',
+      kind: dayStoryKind(date),
       title,
       hook: headline,
       // 공휴일엔 밤 종이를 쓰지 않는다(inkArt.toneFor 와 같은 규칙).

@@ -57,6 +57,11 @@ export function bioTarget(date: string, env: Env = process.env): BioTarget {
   return SEASONS.find((s) => date >= s.from && date <= s.to && (s.open?.(env) ?? true)) ?? CALENDAR
 }
 
+/** The writer's brief, one line: the page behind "link in bio" on that social day, and nothing else. */
+export function bioBriefLineEn(date: string, env: Env = process.env): string {
+  return `Profile link (the only thing "link in bio" may mean today): ${bioTarget(date, env).gives}`
+}
+
 /**
  * Where /go/<place> leads on a social day: always a page of ours, with the marks of our own place names.
  * Any other name opens the calendar without marks, so no text from an address ever gets into the answer.

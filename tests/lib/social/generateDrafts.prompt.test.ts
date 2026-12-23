@@ -34,6 +34,7 @@ import { SOCIAL_CATEGORIES } from '@/lib/social/types'
 import { renderDirectionBlock } from '@/lib/social/direction'
 import { seriesTopic } from '@/lib/social/series'
 import { bannedHits, copySafetyHits } from '@/lib/social/publicTextRules'
+import { bioBriefLineEn } from '@/lib/social/bioTarget'
 import { holidayBriefLineEn } from '@/lib/social/holidays'
 
 // 프롬트 조립 불변식 — 인스타 카피 품질 사고(광고 클리셰·지어낸 해시태그·
@@ -260,9 +261,10 @@ describe('owner direction + per-draft note (agent)', () => {
   // 2026-12-16 검증 리뷰: 띠운세 글은 그날을 오행으로만 부른다는 예외 한 문장 — 핀 갱신.
   // 2026-12-16 심사 0점 정리: 평범한 질문은 괜찮고 명령형 참여 요청(댓글·답글·단어 입력·DM·태그)만
   // 미끼라는 줄로 바꿨다(심사 하드 제로와 같은 경계) — 핀 갱신.
-  const HEAD_SYSTEM_SHA = 'aea4bb88e6be054181447be3bf9a0fae7a7547275e6917dd74a2fc2375192103'
+  // 2026-12-23: "link in bio" 는 그날 프로필 링크가 여는 것(브리프의 Profile link 줄)만 말한다 — 핀 갱신.
+  const HEAD_SYSTEM_SHA = '34414c6c5c1dfb089578a8409a3bf40c27f31858c2556fb8fb7890ff4d0be3fa'
   const HEAD_SYSTEM_WITH_PLAYBOOK_SHA =
-    'ee8fae6848d72aa02e95693a20d19ec009a12e0adbc491bacf143588292686c8'
+    'd606e22caa67cbadc8b36ad86e3882dcc8718c7e57469a0dfae1bbe771f11e2e'
   const HEAD_USER_SHA = '04eec9c17d3150a777bb63f1c3bff44e10df571c8e36ad04c233bb92e8f26726'
   const userOf = (opts: Record<string, unknown> = {}) =>
     buildPrompt('en', 'saju', subjectFor('saju', DATE), CTA, {
@@ -421,10 +423,14 @@ describe('tone + engagement-bait rules (2026-12-10 audit)', () => {
     expect(sp).toContain('explain it in a few plain words of your own')
   })
 
-  it('bio link only for a concrete free thing; most posts need no CTA', () => {
+  it('bio link only for what it opens that day; most posts need no CTA', () => {
     expect(sp).toContain(
-      'Mention the bio link only when the post promises a concrete free thing, and name it ("free compatibility check, no sign-up — link in bio"). Most posts need no CTA.'
+      'Mention the bio link only when the post promises what the brief\'s "Profile link" line names, and say what it is in a few words before "link in bio". Nothing else is behind that link: no card draw, no compatibility check. Most posts need no CTA.'
     )
+    const userOf = (opts = {}) => buildPrompt('en', 'tarot', subjectFor('tarot', DATE), CTA, opts)
+    const line = bioBriefLineEn(DATE)
+    expect(userOf({ profileLink: line }).userPrompt.split('\n')).toContain(line)
+    expect(userOf().userPrompt).not.toContain('Profile link')
   })
 
   it('bans the template tics and morning-only advice', () => {
