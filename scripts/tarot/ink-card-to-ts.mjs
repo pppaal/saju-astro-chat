@@ -7,7 +7,8 @@
 //   node scripts/tarot/ink-card-to-ts.mjs --src <원본 폴더> --out /tmp/x --draft all
 //   node scripts/tarot/ink-card-to-ts.mjs --src <원본 폴더> --also prints.js print:lamp
 //
-// 원본 폴더에는 ink.js 와 cards/*.js 가 있다. 카드 파일은 root.CARDS[id] = { name, tint, make } 를
+// 원본 폴더에는 ink.js 와 cards/*.js 가 있다. parts.js(공용 부품) · base*.js · 나머지 순서로 읽고,
+// 아직 그리는 중이라 읽히지 않는 파일은 이유만 말하고 건너뛴다. 카드 파일은 root.CARDS[id] = { name, tint, make } 를
 // 채우고, 그림 설명과 자리는 root.DECKFACTS[id] = { alt, spots } 에 둔다(영어).
 // 한국어 설명은 ink-facts.json 에 넣는다: "m0": { "altKo": "…" }. 원본에 설명이 없으면 거기에
 // "alt" 와 "spots" 도 넣을 수 있다(원본보다 우선). print:<이름> 은 카드가 아니라 작은 삽화
@@ -68,13 +69,18 @@ function runSources(src, also) {
   root.Ink.bake = (cut, amount) =>
     cut.ops.map((op) => ({ ...op, tremor: amount ?? DEFAULT_TREMOR }))
   const files = readdirSync(join(src, 'cards')).filter((f) => f.endsWith('.js'))
-  // base 파일이 테두리 같은 공용 부품을 만든다 — 먼저.
-  files.sort(
-    (a, b) => Number(b.startsWith('base')) - Number(a.startsWith('base')) || (a < b ? -1 : 1)
-  )
-  for (const f of files) run(join(src, 'cards', f))
+  const turn = (f) => (f === 'parts.js' ? 0 : f.startsWith('base') ? 1 : 2)
+  files.sort((a, b) => turn(a) - turn(b) || (a < b ? -1 : 1))
+  const broken = []
+  for (const f of files) {
+    try {
+      run(join(src, 'cards', f))
+    } catch (err) {
+      broken.push({ file: f, why: String(err?.message ?? err) })
+    }
+  }
   for (const f of also) run(f)
-  return { cards: root.CARDS, prints: root.PRINTS ?? {}, facts: root.DECKFACTS ?? {} }
+  return { cards: root.CARDS ?? {}, prints: root.PRINTS ?? {}, facts: root.DECKFACTS ?? {}, broken }
 }
 
 function isCardId(id) {
@@ -143,9 +149,12 @@ function fitSpot(id, name, [cx, cy, rx, ry], notes) {
   return fitted.map((v) => Math.round(v * 10) / 10)
 }
 
-function toCard(id, source, sourceFacts, ownFacts, draft, notes) {
+function toCard(id, source, sourceFacts, ownFacts, draft, notes, broken) {
   if (!isCardId(id)) throw new Error('not one of the 78 cards')
-  if (!source) throw new Error('no drawing with this id')
+  if (!source) {
+    const unread = broken.map((b) => b.file).join(', ')
+    throw new Error(`no drawing with this id${unread && ` (could not read ${unread})`}`)
+  }
   if (!TINTS.includes(source.tint)) throw new Error(`unknown colour "${source.tint}"`)
   const en = ownFacts.alt ?? sourceFacts.alt
   const ko = ownFacts.altKo ?? sourceFacts.altKo ?? (draft ? '(draft)' : undefined)
@@ -205,7 +214,7 @@ export default ${name}
 
 async function main() {
   const args = readArgs(process.argv.slice(2))
-  const { cards, prints, facts } = runSources(args.src, args.also)
+  const { cards, prints, facts, broken } = runSources(args.src, args.also)
   const own = JSON.parse(readFileSync(FACTS_FILE, 'utf8'))
   const ids = args.ids.includes('all') ? Object.keys(cards) : args.ids
   mkdirSync(args.out, { recursive: true })
@@ -216,7 +225,7 @@ async function main() {
       const print = id.startsWith('print:') ? id.slice(6) : ''
       const card = print
         ? toPrint(print, prints[print], own[id] ?? {})
-        : toCard(id, cards[id], facts[id] ?? {}, own[id] ?? {}, args.draft, notes)
+        : toCard(id, cards[id], facts[id] ?? {}, own[id] ?? {}, args.draft, notes, broken)
       const text = await fileFor(card)
       const folder = print ? join(args.out, '../prints') : args.out
       mkdirSync(folder, { recursive: true })
@@ -230,6 +239,7 @@ async function main() {
     }
   }
   for (const n of notes) say(`note ${n}`)
+  for (const b of broken) say(`note could not read ${b.file}: ${b.why}`)
   if (failed) process.exitCode = 1
 }
 
