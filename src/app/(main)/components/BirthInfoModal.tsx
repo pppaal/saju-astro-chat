@@ -141,6 +141,9 @@ export default function BirthInfoModal({
 
   // 불러오기 — 내 정보 + 등록된 지인
   const [loadOpen, setLoadOpen] = useState(false)
+  // 지인을 불러왔으면 칸의 값은 그 사람 것 — 이번에만 쓰고 내 정보(계정 · 이 기기)는 그대로 둔다.
+  const [someoneElse, setSomeoneElse] = useState(false)
+  const savesMine = persist && !someoneElse
   const [options, setOptions] = useState<LoadOption[]>([])
 
   useEffect(() => {
@@ -274,7 +277,9 @@ export default function BirthInfoModal({
   }
 
   const applyOption = (o: LoadOption) => {
-    if (o.name) setName(o.name)
+    // 지인을 보다가 이름 없는 '내 정보'로 돌아와도 그 사람 이름이 남지 않게.
+    if (o.name || someoneElse) setName(o.name)
+    setSomeoneElse(o.key !== 'me')
     setBirthDate(o.birthDate)
     setBirthTime(o.birthTime)
     setTimeUnknown(o.timeUnknown)
@@ -337,9 +342,9 @@ export default function BirthInfoModal({
       longitude: lon,
       timeZone: tz,
     }
-    // persist=false ("다른 사람으로 보기") 면 내 프로필/localStorage 를 건드리지
-    // 않고 입력값만 부모로 넘긴다 — 내 정체성을 덮어쓰면 안 되므로.
-    if (persist) {
+    // persist=false ("다른 사람으로 보기")거나 지인을 불러왔으면 내 프로필/localStorage 를
+    // 건드리지 않고 입력값만 부모로 넘긴다 — 내 정체성을 덮어쓰면 안 되므로.
+    if (savesMine) {
       saveBirthInfo(payload)
       // Sync to DB so /api/me/profile (the counselor route's fallback
       // source — useCounselorData reads it, localStorage is ignored)
@@ -434,9 +439,13 @@ export default function BirthInfoModal({
       </h2>
       <p className={styles.modalSubtitle}>
         {subtitle ??
-          (isKo
-            ? '한 번 입력하면 모든 서비스에서 자동으로 사용돼요. 시간을 모르면 정오(12시) 기준으로 계산해요.'
-            : "Saved once, reused across every service. If you don't know the time, we read the chart at noon.")}
+          (savesMine
+            ? isKo
+              ? '한 번 입력하면 모든 서비스에서 자동으로 사용돼요. 시간을 모르면 정오(12시) 기준으로 계산해요.'
+              : "Saved once, reused across every service. If you don't know the time, we read the chart at noon."
+            : isKo
+              ? '저장된 내 정보는 바뀌지 않아요. 시간을 모르면 정오(12시) 기준으로 계산해요.'
+              : 'This won’t change your own saved info. If you don’t know the time, we read the chart at noon.')}
       </p>
       {notice && (
         <p role="status" className={styles.modalNotice}>
@@ -523,7 +532,7 @@ export default function BirthInfoModal({
       )}
 
       <div className={styles.modalActions}>
-        {seed?.birthDate && (
+        {seed?.birthDate && savesMine && (
           <button type="button" className={styles.modalDelete} onClick={handleDelete}>
             {isKo ? '삭제' : 'Delete'}
           </button>

@@ -28,6 +28,7 @@ import {
   getStoredBirthInfo,
   type StoredBirthInfo,
 } from '@/app/(main)/birthInfoStorage'
+import { birthQueryKey, sameBirthQuery } from '@/components/birth/birthRouteFailure'
 import ReportMarkdown from '@/components/yearReport/ReportMarkdown'
 import { previewYearReportStream } from '@/lib/destiny/yearReport/streamPreview'
 import type { YearReportBirthBody } from '@/lib/destiny/yearReport/input'
@@ -80,6 +81,16 @@ function forgetKey(slot: string): void {
   } catch {
     /* 저장소를 못 쓰면 다음 시도가 새 키를 만든다 */
   }
+}
+
+/** 카드가 내 생일로 열렸는가 — 주소에 생일이 없거나(계정의 생일) 이 기기의 내 정보와 같다. 아니면(남의 링크)
+    폼에서 고쳐도 내 정보는 그대로 둔다 — BirthPageError 의 editingMine 과 같은 규칙. */
+function isMyBirthday(lang: Lang): boolean {
+  const search = window.location.search
+  return (
+    birthQueryKey(search) === null ||
+    sameBirthQuery(search, buildReportBirthQuery(getStoredBirthInfo(), lang))
+  )
 }
 
 export default function UnlockYearReport({
@@ -348,6 +359,7 @@ export default function UnlockYearReport({
           <BirthInfoModal
             open
             initial={birthForForm(birth, place, getStoredBirthInfo())}
+            persist={isMyBirthday(lang)}
             locale={lang}
             onClose={() => setFormOpen(false)}
             onSaved={openPreview}
