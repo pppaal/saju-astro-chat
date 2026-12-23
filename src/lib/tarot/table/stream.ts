@@ -64,21 +64,37 @@ function closedCards(buffer: string): string[] {
   return out
 }
 
-function looksIn(raw: unknown): Look[] {
+const plain = (s: string): string => s.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"')
+
+/**
+ * 리더가 본문에서 옮겨 적은 말을 본문에 있는 그대로로. 따옴표 모양 · 대소문자 · 끝 마침표만 달라도 화면이
+ * 그 자리를 찾지 못하기 때문이다. 아예 없는 말이면 그대로 두고, 화면이 표시를 버린다.
+ */
+function wordsIn(body: string, words: string): string {
+  if (body.includes(words)) return words
+  for (const w of [words, words.replace(/[\s.,!?…]+$/, '')]) {
+    const at = w ? plain(body).indexOf(plain(w)) : -1
+    if (at >= 0) return body.slice(at, at + w.length)
+  }
+  return words
+}
+
+function looksIn(raw: unknown, body: string): Look[] {
   if (!Array.isArray(raw)) return []
   return raw
     .filter(isObject)
-    .map((l) => ({ spot: text(l.spot), words: text(l.words) }))
+    .map((l) => ({ spot: text(l.spot), words: wordsIn(body, text(l.words)) }))
     .filter((l) => l.spot !== '')
     .slice(0, 3)
 }
 
 function toCard(raw: Json | null, salvaged: string): CardReading {
+  const interpretation = text(raw?.interpretation) || salvaged.trim()
   return {
     position: text(raw?.position),
     title: text(raw?.title),
-    looks: looksIn(raw?.looks),
-    interpretation: text(raw?.interpretation) || salvaged.trim(),
+    looks: looksIn(raw?.looks, interpretation),
+    interpretation,
     notQuite: text(raw?.notQuite),
   }
 }

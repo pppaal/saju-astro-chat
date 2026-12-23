@@ -107,6 +107,23 @@ describe('parseTableReading', () => {
   })
 })
 
+describe('the words that send your eyes to the picture', () => {
+  const looksFor = (words: string) => {
+    const interpretation = 'He’s stopped. Look at his head, it’s right down.'
+    const card = { position: 'A', looks: [{ spot: 'face', words }], interpretation }
+    return parseTableReading(JSON.stringify({ cards: [card], overall: 'ok' }), 1)?.cards[0].looks
+  }
+
+  it.each([
+    ['Look at his head', 'Look at his head'],
+    ["He's stopped", 'He’s stopped'],
+    ['look at his head.', 'Look at his head'],
+    ['his arms are full', 'his arms are full'],
+  ])('%s → %s', (written, found) => {
+    expect(looksFor(written)).toEqual([{ spot: 'face', words: found }])
+  })
+})
+
 describe('createSseDecoder', () => {
   it('joins lines cut in the middle and skips what is not data', () => {
     const decode = createSseDecoder()
