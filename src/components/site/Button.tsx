@@ -1,0 +1,93 @@
+import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import { SmartLink } from './SmartLink'
+import styles from './site.module.css'
+
+/** main: the one thing to do here. second: the other choice. quiet: a small way out. */
+export type ButtonKind = 'main' | 'second' | 'quiet'
+
+interface ButtonLook {
+  /** Default 'main'. At most one main button per screen. */
+  kind?: ButtonKind
+  /** As wide as the space it stands in. */
+  wide?: boolean
+  /** Lower and with less room at the sides, for a header or a row. */
+  compact?: boolean
+  children: ReactNode
+}
+
+const KIND: Record<ButtonKind, string> = {
+  main: styles.buttonMain,
+  second: styles.buttonSecond,
+  quiet: styles.buttonQuiet,
+}
+
+function look({ kind = 'main', wide, compact }: Omit<ButtonLook, 'children'>): string {
+  return [styles.button, KIND[kind], wide && styles.buttonWide, compact && styles.buttonCompact]
+    .filter(Boolean)
+    .join(' ')
+}
+
+export interface ButtonProps
+  extends
+    ButtonLook,
+    Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className' | 'style' | 'children'> {
+  /** Work is running: the button can't be pressed and shows busyLabel. */
+  busy?: boolean
+  busyLabel?: string
+}
+
+export function Button({
+  kind,
+  wide,
+  compact,
+  busy = false,
+  busyLabel,
+  type = 'button',
+  disabled,
+  children,
+  ...rest
+}: ButtonProps) {
+  return (
+    <button
+      {...rest}
+      type={type}
+      disabled={disabled || busy}
+      aria-busy={busy || undefined}
+      className={look({ kind, wide, compact })}
+    >
+      {busy && busyLabel ? busyLabel : children}
+    </button>
+  )
+}
+
+/** Only a pen mark, for "menu" and "close". The label is what a screen reader says. */
+export function IconButton({
+  label,
+  children,
+  ...rest
+}: { label: string; children: ReactNode } & Omit<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  'className' | 'style' | 'type' | 'aria-label'
+>) {
+  return (
+    <button {...rest} type="button" aria-label={label} className={styles.iconButton}>
+      {children}
+    </button>
+  )
+}
+
+export interface ButtonLinkProps extends ButtonLook {
+  /** '/path' stays in the app; 'https:', 'mailto:' and '#' are plain links. */
+  href: string
+  newTab?: boolean
+  onClick?: () => void
+}
+
+/** Looks like a button, goes somewhere. */
+export function ButtonLink({ kind, wide, compact, children, ...link }: ButtonLinkProps) {
+  return (
+    <SmartLink {...link} className={look({ kind, wide, compact })}>
+      {children}
+    </SmartLink>
+  )
+}

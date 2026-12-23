@@ -41,6 +41,12 @@ vi.mock('@/lib/auth/nextAuth', () => ({
 
 vi.mock('server-only', () => ({}))
 
+// next/font is replaced by the Next compiler at build time; under vitest calling it throws. Every
+// page in the shared look imports it (src/components/site/fonts.ts).
+vi.mock('next/font/local', () => ({
+  default: () => ({ className: 'font', variable: 'font', style: { fontFamily: 'font' } }),
+}))
+
 // Export mock session utilities for tests to configure
 export const mockUseSession = vi.fn(() => mockSession)
 export const setMockSession = (session: {

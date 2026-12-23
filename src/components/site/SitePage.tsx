@@ -1,0 +1,62 @@
+import type { ReactNode } from 'react'
+import { siteFonts } from './fonts'
+import { InkArt, type InkArtName } from './InkArt'
+import type { SiteLocale } from './links'
+import { SiteFooter } from './SiteFooter'
+import { SiteHeader, type SiteAction } from './SiteHeader'
+import { SiteMain } from './SiteMain'
+import { Toasts } from './Toast'
+import styles from './site.module.css'
+
+export interface SitePageProps {
+  locale: SiteLocale
+  /** The h1. Leave out only when the content brings one, like a full-page Notice. */
+  title?: string
+  /** One or two sentences under the h1. */
+  lead?: string
+  /** A drawing beside the title on a wide screen, above it on a phone. */
+  art?: InkArtName
+  /** What stands right under the lead: usually the one main button. */
+  intro?: ReactNode
+  /** 'text' (42rem) for reading, 'wide' (66rem) for cards and rows. Default 'wide'. */
+  width?: 'text' | 'wide'
+  /** The action in the header. Leave out for "Try it free", null for none. */
+  action?: SiteAction | null
+  /** For global-error only, which stands outside the root layout: no menu, no messages. */
+  bare?: boolean
+  children?: ReactNode
+}
+
+/** A whole page: header, main, footer on paper. Use it once per screen, in page, loading and error files. */
+export function SitePage({
+  locale,
+  title,
+  lead,
+  art,
+  intro,
+  width = 'wide',
+  action,
+  bare = false,
+  children,
+}: SitePageProps) {
+  return (
+    <div data-paper="" className={`${siteFonts} ${styles.ground} ${styles.page}`}>
+      <SiteHeader locale={locale} action={action} bare={bare} />
+      <SiteMain className={width === 'text' ? styles.mainText : styles.mainWide}>
+        {title && (
+          <div className={styles.top}>
+            <div>
+              <h1 className={styles.h1}>{title}</h1>
+              {lead && <p className={styles.lead}>{lead}</p>}
+              {intro && <div className={styles.intro}>{intro}</div>}
+            </div>
+            {art && <InkArt name={art} height={260} first />}
+          </div>
+        )}
+        {children}
+      </SiteMain>
+      <SiteFooter locale={locale} />
+      {!bare && <Toasts locale={locale} />}
+    </div>
+  )
+}
