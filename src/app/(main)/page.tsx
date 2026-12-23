@@ -3,6 +3,7 @@ import MainPageClient from './MainPageClient'
 import { getServerI18n } from '@/i18n/server'
 import { FounderLine } from '@/components/seo/FounderLine'
 import { generateLocalizedMetadata, getServerLocale } from '@/components/seo/SEO'
+import { founder } from '@/lib/config/founder'
 import { isYearReportEnabled } from '@/lib/destiny/yearReport/config'
 import { HOME_DESCRIPTION, HOME_TITLE } from '@/lib/seo/siteText'
 
@@ -61,13 +62,11 @@ export default async function MainPage() {
   const { locale, messages } = await getServerI18n()
 
   return (
-    <>
-      <MainPageClient
-        initialLocale={locale}
-        initialMessages={messages}
-        yearOpen={isYearReportEnabled()}
-      />
-      <FounderLine locale={locale} />
-    </>
+    <MainPageClient
+      initialLocale={locale}
+      initialMessages={messages}
+      yearOpen={isYearReportEnabled()}
+      founderLine={founder && <FounderLine locale={locale} />}
+    />
   )
 }

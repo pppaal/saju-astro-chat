@@ -4,6 +4,7 @@
  */
 import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
+import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Founder } from '@/lib/config/founder'
@@ -25,6 +26,20 @@ async function load(founder: Founder | null) {
   return { FounderLine, ArticleByline, generateJsonLd }
 }
 
+/** The home page as the server hands it over. The client part draws only what it is given. */
+async function homePage(founder: Founder | null) {
+  vi.resetModules()
+  vi.doMock('@/lib/config/founder', () => ({ founder, companyProfiles: [] }))
+  vi.doMock('@/i18n/server', () => ({
+    getServerI18n: async () => ({ locale: 'en', messages: {} }),
+  }))
+  vi.doMock('@/app/(main)/MainPageClient', () => ({
+    default: ({ founderLine }: { founderLine?: ReactNode }) => <main>{founderLine}</main>,
+  }))
+  const { default: Page } = await import('@/app/(main)/page')
+  return renderToStaticMarkup(await Page())
+}
+
 function parts(html: string) {
   const data = /<script type="application\/ld\+json">(.*?)<\/script>/.exec(html)?.[1]
   return {
@@ -40,6 +55,8 @@ function parts(html: string) {
 
 afterEach(() => {
   vi.doUnmock('@/lib/config/founder')
+  vi.doUnmock('@/i18n/server')
+  vi.doUnmock('@/app/(main)/MainPageClient')
   vi.resetModules()
 })
 
@@ -52,6 +69,10 @@ describe('while nobody is named', () => {
     for (const type of ['WebSite', 'Organization', 'AboutPage', 'Article'] as const) {
       expect(JSON.stringify(generateJsonLd({ type, name: 'x' }))).not.toMatch(/founder|Person/)
     }
+  })
+
+  it('the home page has no empty place for it either', async () => {
+    expect(await homePage(null)).toBe('<main></main>')
   })
 })
 
@@ -69,6 +90,14 @@ describe('once a person is named', () => {
     // The home page doesn't show these two, so its data doesn't hold them.
     expect(data.founder).not.toHaveProperty('description')
     expect(data.founder).not.toHaveProperty('sameAs')
+  })
+
+  it('home: the page hands the line to the part people see, and puts nothing beside it', async () => {
+    const html = await homePage(TEST_PERSON)
+    expect(html).toMatch(/^<main>.*<\/main>$/)
+    expect(parts(html).text).toBe(
+      'DestinyPal (also written Destiny Pal) was founded by Test Person.'
+    )
   })
 
   it('about: the line about the person and the links, on the page and in the data', async () => {
