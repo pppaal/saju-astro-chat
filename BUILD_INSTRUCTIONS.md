@@ -89,6 +89,8 @@ npm run test:e2e:smoke:public
 
 ## Deployment Notes (Vercel)
 
+- Only the live build changes the database (`scripts/vercel-db-step.mjs`, before `next build`). The test
+  build of a branch with a new migration runs without that migration.
 - Vercel deploys Next.js app (`npm run vercel-build`).
 - AI calls go through `@anthropic-ai/sdk` directly — no separate backend service.
 - Ensure Stripe webhook endpoint points to `/api/webhook/stripe` with `STRIPE_WEBHOOK_SECRET` configured.
