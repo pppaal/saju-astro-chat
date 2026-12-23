@@ -756,9 +756,8 @@ describe('/api/counselor/realtime — astro-only data path and the rich voice', 
 
   // 풍부한 풀이판: 질문 종류별 분량(전체 풀이는 굵은 제목 구역, 초점 질문은 굵은 한 줄 답부터).
   const EN_FLOW =
-    '\nShape and length\n- A full reading ("tell me about myself", "read my chart"): about 900 to 1,300 words.'
-  const KO_FLOW =
-    '\n모양과 길이\n- 전체 풀이("내 차트 풀어 줘", "전체적으로 봐 줘")는 약 2,800~4,000자예요.'
+    '\nShape and length\n- A full reading ("tell me about myself"): about 900 to 1,300 words.'
+  const KO_FLOW = '\n모양과 길이\n- 전체 풀이("내 차트 풀어 줘")는 약 2,800~4,000자예요.'
 
   it('astro-only EN: no saju-crossing instruction, astrology scope and date rule, rich voice present', async () => {
     const { systemPrompt, userPrompt } = await send({ sources: ASTRO_ONLY })
