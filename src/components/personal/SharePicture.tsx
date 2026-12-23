@@ -35,7 +35,7 @@ export function SharePicture({
         {who && <span>{who}</span>}
       </div>
       <div className={styles.middle}>
-        {art && <InkArt name={art} height={tall ? 420 : 250} first />}
+        {art && <InkArt name={art} height={tall ? 340 : 230} first />}
         <p className={styles.label}>{label}</p>
         <p className={styles.title}>{title}</p>
         {children}

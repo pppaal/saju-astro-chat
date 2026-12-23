@@ -28,13 +28,17 @@ const WORDS = {
 
 interface ShareTypeProps {
   locale: SiteLocale
+  /** In the engine's own words, which the page behind the link takes. */
   summary: NonNullable<TypeFacts['summary']>
+  /** The same as it stands on this page, for the picture. */
+  shown: Pick<NonNullable<TypeFacts['summary']>, 'name' | 'oneLiner' | 'iljuLine'>
+  agree: readonly string[]
   name: string
   date: string
 }
 
 /** Shares the type at the top of the report. The page behind the link is /r/<token>. */
-export function ShareType({ locale, summary, name, date }: ShareTypeProps) {
+export function ShareType({ locale, summary, shown, agree, name, date }: ShareTypeProps) {
   const w = WORDS[locale]
   const { emoji, name: type, subtype, oneLiner, edgeLine, resonant, iljuLine, clash } = summary
   return (
@@ -65,7 +69,7 @@ export function ShareType({ locale, summary, name, date }: ShareTypeProps) {
           <SharePicture
             tall={form === 'tall'}
             label={w.label}
-            title={type.charAt(0).toUpperCase() + type.slice(1)}
+            title={shown.name}
             art={artOfEmoji(emoji)}
             who={
               form === 'square'
@@ -74,11 +78,11 @@ export function ShareType({ locale, summary, name, date }: ShareTypeProps) {
             }
             invite={w.invite}
           >
-            {iljuLine && <p>{iljuLine}.</p>}
-            <p>{oneLiner}</p>
-            {resonant.length > 0 && (
+            {shown.iljuLine && <p>{shown.iljuLine}.</p>}
+            <p>{shown.oneLiner}</p>
+            {agree.length > 0 && (
               <p>
-                {w.agree}: {resonant.join(', ')}
+                {w.agree}: {agree.join(', ')}
               </p>
             )}
           </SharePicture>

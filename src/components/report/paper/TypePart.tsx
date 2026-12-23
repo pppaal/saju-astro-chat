@@ -23,6 +23,7 @@ export function TypePart({ locale, type, name, date }: TypePartProps) {
   const { summary, agree, differ } = type
   if (!summary) return null
   const shown = typeset(summary, locale)
+  const headline = unbroken(capital(shown.name))
   const facts: Fact[] = [
     { label: w.style, value: shown.subtype },
     { label: w.first, value: capital(shown.outer ?? '') },
@@ -32,7 +33,7 @@ export function TypePart({ locale, type, name, date }: TypePartProps) {
     { label: w.differ, value: differ?.name },
   ]
   return (
-    <Section title={w.title(unbroken(capital(shown.name)))}>
+    <Section title={w.title(headline)}>
       {shown.iljuLine && <p className={styles.lead}>{shown.iljuLine}.</p>}
       <p>
         {shown.oneLiner} {shown.edgeLine}
@@ -40,7 +41,14 @@ export function TypePart({ locale, type, name, date }: TypePartProps) {
       <div className={styles.after}>
         <FactList items={facts.filter(({ value }) => value)} />
       </div>
-      <ShareType locale={locale} summary={summary} name={name} date={date} />
+      <ShareType
+        locale={locale}
+        summary={summary}
+        shown={{ name: headline, oneLiner: shown.oneLiner, iljuLine: shown.iljuLine }}
+        agree={agree}
+        name={name}
+        date={date}
+      />
     </Section>
   )
 }

@@ -2,11 +2,11 @@
 .sheet {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: 40px;
+  gap: 32px;
   box-sizing: border-box;
   width: 1080px;
   height: 1080px;
-  padding: 64px 72px;
+  padding: 60px 72px;
   background: var(--site-paper);
   color: var(--site-ink-2);
   font-size: 34px;
