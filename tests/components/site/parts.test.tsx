@@ -10,7 +10,7 @@ import { InkArt } from '@/components/site/InkArt'
 import { Loading } from '@/components/site/Loading'
 import { Notice, type NoticeKind } from '@/components/site/Notice'
 import { SitePage } from '@/components/site/SitePage'
-import { useToast } from '@/components/site/Toast'
+import { Toasts, useToast } from '@/components/site/Toast'
 import { ToastProvider } from '@/components/ui/Toast'
 import { I18nProvider } from '@/i18n/I18nProvider'
 import { axe } from '../../a11y/axe-helper'
@@ -82,16 +82,6 @@ describe('SitePage', () => {
     expect(screen.getByRole('link', { name: 'Ask' })).toBeTruthy()
     again(<SitePage locale="en" title="A" action={null} />)
     expect(screen.queryByRole('link', { name: 'Try it free' })).toBeNull()
-  })
-
-  it('stands without any provider when it is bare', () => {
-    render(
-      <SitePage locale="en" bare>
-        <Notice kind="error" locale="en" as="h1" />
-      </SitePage>
-    )
-    expect(screen.queryByRole('button', { name: 'Menu' })).toBeNull()
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('This page stopped working')
   })
 })
 
@@ -264,7 +254,7 @@ describe('useDialog', () => {
   it('answers yes only when the button that says so is pressed', async () => {
     render(<Page />)
     fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
-    expect(screen.getByRole('dialog', { name: 'Delete this reading?' })).toBeTruthy()
+    expect(await screen.findByRole('dialog', { name: 'Delete this reading?' })).toBeTruthy()
     expect((await axe(document.body)).violations).toEqual([])
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Delete' })))
     expect(answer).toBe(true)
@@ -278,6 +268,7 @@ describe('useDialog', () => {
   ])('means no after %s', async (_name, leave) => {
     render(<Page />)
     fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
+    await screen.findByRole('dialog')
     await act(async () => leave())
     expect(answer).toBe(false)
   })
@@ -285,7 +276,7 @@ describe('useDialog', () => {
   it('tells one thing with one button', async () => {
     render(<Page />)
     fireEvent.click(screen.getByRole('button', { name: 'Tell' }))
-    const dialog = screen.getByRole('dialog', { name: 'Saved' })
+    const dialog = await screen.findByRole('dialog', { name: 'Saved' })
     expect(within(dialog).getAllByRole('button')).toHaveLength(1)
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'OK' })))
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -293,21 +284,49 @@ describe('useDialog', () => {
 })
 
 describe('Toast', () => {
+  function Save() {
+    const toast = useToast()
+    return (
+      <>
+        <Button onClick={() => toast.success('Saved')}>Save</Button>
+        <Button onClick={() => toast.error('That didn’t save')}>Break</Button>
+      </>
+    )
+  }
+  const tap = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+  const messages = () => screen.getByRole('region', { name: 'Messages' })
+
   it('shows the message inside the page and closes it', () => {
-    function Save() {
-      const toast = useToast()
-      return <Button onClick={() => toast.success('Saved')}>Save</Button>
-    }
     show(
       <SitePage locale="en" title="A">
         <Save />
       </SitePage>
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    const messages = screen.getByRole('region', { name: 'Messages' })
-    expect(within(messages).getByText('Saved')).toBeTruthy()
-    fireEvent.click(within(messages).getByRole('button', { name: 'Close message' }))
-    expect(within(messages).queryByText('Saved')).toBeNull()
+    tap('Save')
+    expect(within(messages()).getByText('Saved')).toBeTruthy()
+    tap('Close message')
+    expect(within(messages()).queryByText('Saved')).toBeNull()
+  })
+
+  it('is the same on an old page, and an error interrupts, says it once and stays longer', () => {
+    vi.useFakeTimers()
+    show(
+      <>
+        <Save />
+        <Toasts locale="en" />
+      </>
+    )
+    tap('Save')
+    tap('Break')
+    tap('Break')
+    expect(within(messages()).getAllByRole('alert')).toHaveLength(1)
+    expect(within(messages()).getByRole('alert')).toHaveTextContent('That didn’t save')
+    act(() => void vi.advanceTimersByTime(6_000))
+    expect(within(messages()).queryByText('Saved')).toBeNull()
+    expect(within(messages()).getByRole('alert')).toBeVisible()
+    act(() => void vi.advanceTimersByTime(6_000))
+    expect(within(messages()).queryByRole('alert')).toBeNull()
+    vi.useRealTimers()
   })
 })
 

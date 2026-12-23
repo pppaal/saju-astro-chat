@@ -10,7 +10,10 @@ import styles from './site.module.css'
 /** In a component: const toast = useToast(); toast.success('Saved') */
 export { useToast } from '@/components/ui/Toast'
 
-/** Draws the open messages in our look. SitePage has it already; a page never needs to add it. */
+/**
+ * Draws the open messages, at the top, where neither a keyboard nor the consent banner covers them.
+ * SitePage has it already, and the root layout has it for the old pages; a page never needs to add it.
+ */
 export function Toasts({ locale }: { locale: SiteLocale }) {
   const { toasts, close } = useContext(ToastListContext)
   const ko = locale === 'ko'

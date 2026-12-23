@@ -77,6 +77,17 @@ test.describe('Policy Pages', () => {
       expect(hasRefundContent).toBe(true)
     })
 
+    test('prints dark ink on white paper, without black margins', async ({ page }) => {
+      await page.emulateMedia({ media: 'print' })
+      await page.goto('/policy/refund', { waitUntil: 'domcontentloaded' })
+      const printed = await page.evaluate(() => {
+        const { backgroundColor, colorScheme } = getComputedStyle(document.documentElement)
+        return { backgroundColor, colorScheme }
+      })
+      // With a dark scheme a browser paints the margins of the sheet black.
+      expect(printed).toEqual({ backgroundColor: 'rgb(255, 255, 255)', colorScheme: 'light' })
+    })
+
     test('should have refund conditions listed', async ({ page }) => {
       await page.goto('/policy/refund', { waitUntil: 'domcontentloaded' })
 

@@ -1,6 +1,7 @@
 'use client'
 
-import { lazy, Suspense, type ComponentType } from 'react'
+import { lazy, Suspense, useEffect, type ComponentType } from 'react'
+import { useStaleChunkReload } from '@/hooks/useStaleChunkReload'
 
 /**
  * A window that few visitors ever see: its code is fetched when it opens, so no page carries it.
@@ -19,4 +20,18 @@ export function lazyWindow<Props extends object>(
       </Suspense>
     )
   }
+}
+
+const NO_CODE = new Error('Loading chunk failed: a window')
+
+/**
+ * The usual `instead`: the page loads again and gets the new files, at most once in half a minute.
+ * In that half minute the window counts as closed, so the next tap tries again.
+ */
+export function LoadPageAgain({ onClose }: { onClose?: () => void }) {
+  const loading = useStaleChunkReload(NO_CODE)
+  useEffect(() => {
+    if (!loading) onClose?.()
+  }, [loading, onClose])
+  return null
 }

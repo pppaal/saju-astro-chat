@@ -1,8 +1,11 @@
 'use client'
 
+import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { Coins, Gift, Receipt } from 'lucide-react'
+import { useDialog, type Message, type Question } from '@/components/site/useDialog'
 import { logger } from '@/lib/logger'
+import { REFUND_WORDS, refundProblem } from '../refundWords'
 import {
   GOLD,
   type Locale,
@@ -11,34 +14,33 @@ import {
   cardCls,
   emptyCls,
   formatDateOnly,
+  loadingCls,
   purchaseSourceLabel,
   rowCls,
   sectionLabelCls,
 } from './profileShared'
 
 interface Props {
+  /** null = 불러오지 못했다. 구매가 없는 것과 다르다. */
   purchases: PurchasesResponse | null
   loading: boolean
   locale: Locale
-  /** 환불 성공 후 구매내역·크레딧 재조회 */
+  /** 환불을 시도한 뒤 구매내역·크레딧 재조회 — 실패했어도 화면이 사실과 같게. */
   onRefunded: () => Promise<void>
 }
 
 // 구매 내역 — 크레딧 팩 구매/보상 목록 + 7일 내 미사용 팩 환불.
 export function PurchasesSection({ purchases, loading, locale, onRefunded }: Props) {
+  const router = useRouter()
+  const { ask, tell, dialog } = useDialog(locale)
   const [refundingId, setRefundingId] = useState<string | null>(null)
-  const [refundError, setRefundError] = useState<string | null>(null)
+  const words = REFUND_WORDS[locale]
 
   const handleRefundPurchase = async (purchaseId: string, packAmount: number) => {
-    const ok = window.confirm(
-      locale === 'ko'
-        ? `${packAmount} 크레딧 팩을 환불하시겠어요?\n• 결제수수료(약 3.5% + ₩300)는 차감 후 환불됩니다.\n• 남은 크레딧은 자동으로 회수됩니다.`
-        : `Refund ${packAmount}-credit pack?\n• Payment processing fee (~3.5% + ₩300) is withheld.\n• Remaining credits are automatically revoked.`
-    )
-    if (!ok) return
+    if (!(await ask(words.ask(packAmount)))) return
 
-    setRefundError(null)
     setRefundingId(purchaseId)
+    let answer: Message | Question = words.noAnswer
     try {
       const res = await fetch('/api/me/refund-credit-pack', {
         method: 'POST',
@@ -46,32 +48,28 @@ export function PurchasesSection({ purchases, loading, locale, onRefunded }: Pro
         body: JSON.stringify({ purchaseId }),
       })
       const data = await res.json()
-      if (!res.ok) {
-        const errMsg = data?.error?.message || data?.error?.code || `요청 실패 (${res.status})`
-        setRefundError(String(errMsg))
-        return
+      if (res.ok) {
+        const result = (data?.data || data) as { refundedKrw: number; feeWithheld: number }
+        answer = words.done(result.refundedKrw, result.feeWithheld)
+      } else {
+        logger.warn('[profile/refund] refused', { status: res.status, error: data?.error })
+        answer = refundProblem(words, res.status, data?.error?.message)
       }
-      const result = (data?.data || data) as { refundedKrw: number; feeWithheld: number }
-      window.alert(
-        locale === 'ko'
-          ? `환불 완료\n실제 환불액: ₩${result.refundedKrw.toLocaleString()}\n차감 수수료: ₩${result.feeWithheld.toLocaleString()}`
-          : `Refunded\nAmount: ₩${result.refundedKrw.toLocaleString()}\nFee withheld: ₩${result.feeWithheld.toLocaleString()}`
-      )
-      await onRefunded()
     } catch (err) {
       logger.warn('[profile/refund] failed', err)
-      setRefundError(
-        locale === 'ko'
-          ? '환불 처리에 실패했어요. 잠시 후 다시 시도해 주세요.'
-          : 'Refund failed. Please try again later.'
-      )
-    } finally {
-      setRefundingId(null)
+    }
+    await onRefunded()
+    setRefundingId(null)
+    if ('yes' in answer) {
+      if (await ask(answer)) router.push('/contact')
+    } else {
+      await tell(answer)
     }
   }
 
   return (
     <section className={`mt-6 ${cardCls}`}>
+      {dialog}
       <h2 className={sectionLabelCls}>
         <Receipt className="h-3.5 w-3.5 text-[#a07a3c]" />
         {locale === 'ko' ? '구매 내역' : 'Purchase history'}
@@ -79,7 +77,13 @@ export function PurchasesSection({ purchases, loading, locale, onRefunded }: Pro
 
       {loading ? (
         <SectionSkeleton rows={3} />
-      ) : !purchases || purchases.purchases.length === 0 ? (
+      ) : !purchases ? (
+        <p className={loadingCls}>
+          {locale === 'ko'
+            ? '구매 내역을 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.'
+            : 'We couldn’t load your purchases. Reload the page in a moment.'}
+        </p>
+      ) : purchases.purchases.length === 0 ? (
         <div className={emptyCls}>
           <p className="text-[14px] text-[#57534e]">
             {locale === 'ko' ? '아직 구매 내역이 없어요' : 'No purchases yet'}
@@ -152,7 +156,6 @@ export function PurchasesSection({ purchases, loading, locale, onRefunded }: Pro
           })}
         </ul>
       )}
-      {refundError && <p className="mt-3 text-[12px] text-red-600">{refundError}</p>}
     </section>
   )
 }

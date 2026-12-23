@@ -165,11 +165,11 @@ describe('StepSheet', () => {
 describe('SitePage title', () => {
   it('keeps a hyphenated word on one line without changing the words', () => {
     vi.mocked(usePathname).mockReturnValue('/pricing')
-    render(<SitePage locale="en" title="Simple, Pay-As-You-Go Pricing" action={null} bare />)
+    render(<SitePage locale="en" title="Simple, Pay-As-You-Go Pricing" action={null} />)
     const h1 = screen.getByRole('heading', { level: 1, name: 'Simple, Pay-As-You-Go Pricing' })
     expect(h1.querySelector('span')?.textContent).toBe('Pay-As-You-Go')
     cleanup()
-    render(<SitePage locale="en" title="Get in touch" action={null} bare />)
+    render(<SitePage locale="en" title="Get in touch" action={null} />)
     expect(screen.getByRole('heading', { level: 1 }).innerHTML).toBe('Get in touch')
   })
 })

@@ -22,8 +22,6 @@ export interface SitePageProps {
   width?: 'text' | 'wide'
   /** The action in the header. Leave out for "Try it free", null for none. */
   action?: SiteAction | null
-  /** For global-error only, which stands outside the root layout: no menu, no messages. */
-  bare?: boolean
   children?: ReactNode
 }
 
@@ -43,12 +41,11 @@ export function SitePage({
   intro,
   width = 'wide',
   action,
-  bare = false,
   children,
 }: SitePageProps) {
   return (
     <div data-paper="" className={`${siteFonts} ${styles.ground} ${styles.page}`}>
-      <SiteHeader locale={locale} action={action} bare={bare} />
+      <SiteHeader locale={locale} action={action} />
       <SiteMain className={width === 'text' ? `${styles.main} ${styles.mainText}` : styles.main}>
         {title && (
           <div className={styles.top}>
@@ -78,7 +75,7 @@ export function SitePage({
         {children}
       </SiteMain>
       <SiteFooter locale={locale} />
-      {!bare && <Toasts locale={locale} />}
+      <Toasts locale={locale} />
     </div>
   )
 }

@@ -3,18 +3,10 @@
 import { usePathname } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { useCallback, useEffect, useState } from 'react'
-import { lazyWindow } from '@/components/site/lazyWindow'
-import { useStaleChunkReload } from '@/hooks/useStaleChunkReload'
+import { lazyWindow, LoadPageAgain } from '@/components/site/lazyWindow'
 import { logger } from '@/lib/logger'
 
-const NO_CODE = new Error('Loading chunk failed: the terms window')
-
-/** 창의 코드를 못 받았을 때(그 사이 배포) — 조용히 건너뛰지 않고 새로 열어 다시 묻는다. */
-function LoadPageAgain() {
-  useStaleChunkReload(NO_CODE)
-  return null
-}
-
+// 창의 코드를 못 받았으면(그 사이 배포) 조용히 건너뛰지 않고 새로 열어 다시 묻는다(LoadPageAgain).
 const ConsentWindow = lazyWindow(() => import('./LegalConsentWindow'), LoadPageAgain)
 
 // 첫 로그인 후 (또는 LEGAL_VERSION bump 후) 창을 띄워서

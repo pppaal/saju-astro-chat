@@ -9,7 +9,6 @@ import { SSR_PRICING_KEYS } from '@/app/pricing/pricingCopyKeys'
 const labelMap: Record<string, string> = {
   'pricing.buyNow': 'Buy now',
   'pricing.creditPacks': 'Credit Packs',
-  'pricing.heroTitle': 'Simple Pricing',
   'pricing.bestValue': 'Best value',
   'pricing.creditPackNames.mini': 'Mini',
   'pricing.creditPackNames.standard': 'Standard',
@@ -58,12 +57,6 @@ const mockFetchWithRetry = vi.fn()
 vi.mock('@/lib/http', () => ({
   fetchWithRetry: (...args: any[]) => mockFetchWithRetry(...args),
 }))
-
-// --- CSS module + misc children --------------------------------------------
-vi.mock('@/app/pricing/pricing.module.css', () => ({
-  default: new Proxy({}, { get: (_t, k: string) => k }),
-}))
-vi.mock('@/components/ui/BackButton', () => ({ default: () => <button>back</button> }))
 
 // Modals — expose their open flag + the confirm/save callbacks as buttons.
 vi.mock('@/components/pricing/RefundConsentModal', () => ({

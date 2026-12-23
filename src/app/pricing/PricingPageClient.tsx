@@ -51,7 +51,8 @@ const creditPacks: CreditPackDisplay[] = (
 
 const faqKeys = ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8']
 const PRICING_FALLBACKS: Record<string, string> = {
-  paymentError: 'Payment service temporarily unavailable',
+  paymentError:
+    'We couldn’t open the payment page. Nothing was charged. Please try again in a moment.',
 }
 const SSR_PRICING_INDEX: Record<string, number> = SSR_PRICING_KEYS.reduce(
   (acc, key, idx) => {

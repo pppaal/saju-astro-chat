@@ -22,7 +22,7 @@
     "ctaSub": "무료 기능을 먼저 사용해보고, 필요한 만큼만 결제하세요",
     "startFree": "무료로 시작",
     "learnMore": "자세히 알아보기",
-    "paymentError": "결제 서비스가 일시적으로 이용 불가합니다",
+    "paymentError": "결제 페이지를 열지 못했어요. 결제된 금액은 없어요. 잠시 후 다시 시도해 주세요.",
     "creditPackNames": {
       "mini": "미니 팩",
       "standard": "기본 팩",

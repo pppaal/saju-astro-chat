@@ -89,7 +89,7 @@ describe('useModalDismiss — Esc 닫기 + 스크롤 잠금', () => {
     expect(document.body.style.left).toBe('')
     expect(document.body.style.right).toBe('')
     expect(document.body.style.width).toBe('')
-    expect(scrollToSpy).toHaveBeenCalledWith(0, 120)
+    expect(scrollToSpy).toHaveBeenCalledWith({ top: 120, behavior: 'instant' })
   })
 
   it('removes the keydown listener on cleanup so Escape no longer fires', () => {
@@ -144,7 +144,7 @@ describe('useModalDismiss — Esc 닫기 + 스크롤 잠금', () => {
     below.unmount()
     expect(document.body.style.position).toBe('')
     expect(scrollToSpy).toHaveBeenCalledTimes(1)
-    expect(scrollToSpy).toHaveBeenCalledWith(0, 300)
+    expect(scrollToSpy).toHaveBeenCalledWith({ top: 300, behavior: 'instant' })
   })
 
   it('applies the lock when transitioning from closed to open', () => {
