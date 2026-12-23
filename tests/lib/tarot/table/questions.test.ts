@@ -10,7 +10,13 @@ import {
   toldInWords,
 } from '@/lib/tarot/table/askBack'
 import { seatsFor } from '@/lib/tarot/table/seats'
-import { kindOf, topicOf, twoQuestionsIn, type QuestionKind } from '@/lib/tarot/table/topic'
+import {
+  justThisOne,
+  kindOf,
+  topicOf,
+  twoQuestionsIn,
+  type QuestionKind,
+} from '@/lib/tarot/table/topic'
 import type { Pair } from '@/lib/tarot/table/types'
 
 const KINDS: ReadonlyArray<readonly [string, QuestionKind]> = [
@@ -36,6 +42,18 @@ const KINDS: ReadonlyArray<readonly [string, QuestionKind]> = [
   ['What should I focus on this month?', 'open'],
   ['Tell me something I need to hear', 'open'],
   ['', 'open'],
+  // 연인이 아닌 사람이나 반려동물 이야기에 "두 분은 어떤 사이예요? 헤어졌어요" 라고 물으면 안 된다.
+  ['My dad and I don’t talk. Should I call him?', 'choice'],
+  ['Does my mom love me?', 'open'],
+  ['Will my dog be okay? She’s old', 'outcome'],
+  ['Is my best friend mad at me? She won’t answer', 'outcome'],
+  ['My boss hates me. Is he going to fire me?', 'work'],
+  ['엄마랑 화해할 수 있을까?', 'outcome'],
+  ['친구가 연락이 없는데 걔는 왜 그럴까?', 'open'],
+  ['I’m in love with my best friend. Does he know?', 'love'],
+  ['My parents don’t like my girlfriend. Should I break up?', 'love'],
+  ['남자친구랑 잘 될까요?', 'love'],
+  ['오빠가 나를 좋아할까?', 'love'],
 ]
 
 const SAMPLES = KINDS.map(([q]) => q)
@@ -78,9 +96,36 @@ describe('two questions in one message', () => {
     'Really? Will he text me?',
     '정말? 연락이 올까?',
     'I moved and started over. What should I hear?',
+    // 앞의 질문에 기대는 말은 다른 질문이 아니다.
+    'Should I stay? Or should I go?',
+    'Is he losing interest? What should I do?',
+    'Should I move to Austin? I have an offer there. Is it worth it?',
+    'Is it time? Should I quit my job?',
+    'Will I get into grad school? And how do I pay for it?',
+    'Is he my soulmate? Yes or no?',
+    '남을까? 아니면 떠날까?',
+    '그 사람이 멀어진 걸까? 어떻게 해야 할까?',
     '',
   ])('leaves one question alone: %s', (q) => {
     expect(twoQuestionsIn(q)).toBeNull()
+  })
+
+  it('keeps an either-or together when a second question follows', () => {
+    expect(twoQuestionsIn('Should I stay? Or should I go? Will he text me?')).toEqual([
+      'Should I stay? Or should I go?',
+      'Will he text me?',
+    ])
+  })
+
+  it('offers only the questions, and keeps the story for whichever is picked', () => {
+    const q = 'He stopped texting me. Does he still care? I also hate my job. Should I quit?'
+    expect(twoQuestionsIn(q)).toEqual(['Does he still care?', 'Should I quit?'])
+    expect(justThisOne(q, 0)).toBe('He stopped texting me. I also hate my job. Does he still care?')
+    expect(justThisOne(q, 1)).toBe('He stopped texting me. I also hate my job. Should I quit?')
+    expect(justThisOne('Should I quit my job and will I find another one', 1)).toBe(
+      'Will I find another one?'
+    )
+    expect(justThisOne('Will he text me?', 1)).toBe('Will he text me?')
   })
 })
 

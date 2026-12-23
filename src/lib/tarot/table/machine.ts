@@ -17,7 +17,7 @@ import { tarotCreditCostFor } from '@/lib/tarot/tarot-spreads-data'
 import { askBackFor } from './askBack'
 import { seatsFor } from './seats'
 import type { TableStreamEvent } from './stream'
-import { twoQuestionsIn } from './topic'
+import { justThisOne, twoQuestionsIn } from './topic'
 import {
   LIMITS,
   type AskAnswer,
@@ -297,7 +297,7 @@ export function tableReducer(state: TableState, event: TableEvent): TableState {
     }
     case 'FIRST_ONE':
       if (state.step !== 'split' || !state.split) return state
-      return askWith(state, state.split[event.index], event.uiLang)
+      return askWith(state, justThisOne(state.question, event.index), event.uiLang)
     case 'TELL': {
       if (state.step !== 'askBack' || event.answer.askId !== state.askBack?.id) return state
       const { answer } = event
