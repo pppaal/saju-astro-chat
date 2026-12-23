@@ -14,6 +14,7 @@
 //
 // GET  : 오늘 이미 뽑았으면 그 결과, 아니면 ready:false (아직 안 뽑음).
 // POST : 오늘 처음이면 뽑고 LLM 해석해 캐시 후 반환, 이미 있으면 그대로.
+//        LLM 이 답하지 않으면 카드와 준비된 문장을 준다(저장하지 않음).
 
 import { createHash, randomUUID } from 'crypto'
 import { NextRequest } from 'next/server'
@@ -29,7 +30,7 @@ import {
 import { tarotDeck } from '@/lib/tarot/data'
 import { TAROT_REVERSED_BYTE_THRESHOLD } from '@/lib/tarot/reversedProbability'
 import type { Card } from '@/lib/tarot/tarot.types'
-import { callClaude, extractJsonObject, isClaudeAvailable } from '@/lib/llm/claude'
+import { callClaude, extractJsonObject } from '@/lib/llm/claude'
 import { cacheGet, cacheSet, cacheIncr } from '@/lib/cache/redis-cache'
 import { recordCounter } from '@/lib/metrics/index'
 import { logger } from '@/lib/logger'
@@ -234,10 +235,6 @@ export const POST = withApiMiddleware(
     const existing = await cacheGet<DailyReading>(key)
     if (existing) return apiSuccess({ reading: existing, fresh: false })
 
-    if (!isClaudeAvailable()) {
-      return apiError(ErrorCodes.SERVICE_UNAVAILABLE, 'daily_unavailable')
-    }
-
     // in-flight 락 — 같은 사용자의 동시 POST 가 LLM 을 두 번 부르지 않게 베스트
     // 에포트로 막는다(원자적이진 않지만 결과 캐시가 곧 채워져 수렴).
     const lockKey = dailyLockKey(id, date)
@@ -293,7 +290,12 @@ export const POST = withApiMiddleware(
           maxTokens: 550,
           temperature: 0.85,
           timeoutMs: 25000,
+          // 다시 묻는 시간까지 통틀어 — maxDuration 을 넘기면 카드가 못 나간다.
+          abortSignal: AbortSignal.timeout(25000),
           label: 'tarot-daily',
+        }).catch((error: unknown) => {
+          logger.error('[tarot-daily] generation error', error)
+          return { text: '' }
         })
         const parsed = extractJsonObject<{ hook?: string; message?: string }>(text)
         hook = (parsed?.hook || '').trim()
@@ -311,6 +313,8 @@ export const POST = withApiMiddleware(
         hook,
         message: message || fallbackMessage,
       }
+      // 준비된 문장은 저장하지 않는다 — 다음에 왔을 때 제대로 쓴 글을 받게.
+      if (!message) return apiSuccess({ reading, fresh: true })
 
       await cacheSet(key, reading, secondsUntilKstMidnight())
       // 퍼널 측정 — 신규 데일리 1장(게스트/유저 구분). 시딩 효과를 숫자로 본다.

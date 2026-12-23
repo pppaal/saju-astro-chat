@@ -3,12 +3,12 @@
  *
  * 커버:
  *  - GET: 캐시 있음 → ready:true + reading / 없음 → ready:false
- *  - POST: 기존 캐시 있음 → fresh:false / Claude 미가용 → 503 /
- *          in-flight 락 → RATE_LIMITED / 정상 생성 → fresh:true /
- *          LLM JSON 깨짐 → 폴백 메시지 / LLM throw → 500 / 게스트 vs 유저 식별
+ *  - POST: 기존 캐시 있음 → fresh:false / in-flight 락 → RATE_LIMITED /
+ *          정상 생성 → fresh:true / LLM JSON 깨짐 → 폴백 메시지 /
+ *          AI 가 답하지 않음 → 준비된 문장(저장하지 않음) / 게스트 vs 유저 식별
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { NextRequest, NextResponse } from 'next/server'
 
 // withApiMiddleware 를 mock — 핸들러를 context 와 함께 호출하고 결과를
@@ -99,7 +99,7 @@ vi.mock('@/lib/logger', () => ({
   logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
 }))
 
-import { GET, POST } from '@/app/api/tarot/daily/route'
+import { GET, POST, maxDuration } from '@/app/api/tarot/daily/route'
 import { cacheGet, cacheSet, cacheIncr } from '@/lib/cache/redis-cache'
 import { callClaude, extractJsonObject, isClaudeAvailable } from '@/lib/llm/claude'
 import { recordCounter } from '@/lib/metrics/index'
@@ -165,17 +165,6 @@ describe('POST /api/tarot/daily', () => {
     expect(data.data.fresh).toBe(false)
     expect(data.data.reading).toEqual(existing)
     expect(callClaude).not.toHaveBeenCalled()
-  })
-
-  it('Claude 미가용이면 503 SERVICE_UNAVAILABLE', async () => {
-    vi.mocked(cacheGet).mockResolvedValueOnce(null) // 결과 캐시 없음
-    vi.mocked(isClaudeAvailable).mockReturnValue(false)
-
-    const res = await POST(makeReq())
-    const data = await res.json()
-
-    expect(res.status).toBe(503)
-    expect(data.error.code).toBe('SERVICE_UNAVAILABLE')
   })
 
   it('in-flight 락이 잡혀있으면 RATE_LIMITED(daily_in_progress)', async () => {
@@ -266,17 +255,94 @@ describe('POST /api/tarot/daily', () => {
     expect(res.status).toBe(200)
   })
 
-  it('LLM 호출이 throw 하면 500 INTERNAL_ERROR + 락 해제', async () => {
-    vi.mocked(cacheGet).mockResolvedValueOnce(null).mockResolvedValueOnce(null)
-    vi.mocked(callClaude).mockRejectedValue(new Error('llm down'))
+  // AI 가 답하지 않아도 카드는 준비된 문장과 함께 나온다. 그 문장은 저장하지 않으므로, 다시 왔을 때
+  // AI 가 돌아와 있으면 같은 카드로 제대로 쓴 글을 받는다.
+  describe('AI 가 답하지 않는 날', () => {
+    const store = new Map<string, unknown>()
+    const PREPARED = /^Today carries the energy of .+\.$/
 
-    const res = await POST(makeReq())
-    const data = await res.json()
+    const awake = () => {
+      vi.mocked(isClaudeAvailable).mockReturnValue(true)
+      vi.mocked(cacheIncr).mockResolvedValue(1)
+      vi.mocked(callClaude).mockResolvedValue({ text: '{"hook":"H","message":"Written."}' } as any)
+    }
+    const visit = async () => {
+      const res = await POST(makeReq())
+      expect(res.status).toBe(200)
+      return (await res.json()).data
+    }
 
-    expect(res.status).toBe(500)
-    expect(data.error.code).toBe('INTERNAL_ERROR')
-    // finally 블록에서 락 해제 cacheSet 가 불린다.
-    expect(cacheSet).toHaveBeenCalled()
+    beforeEach(() => {
+      store.clear()
+      ctxOverride.userId = 'u1'
+      ctxOverride.locale = 'en'
+      vi.mocked(cacheGet).mockImplementation(async (key: string) => (store.get(key) ?? null) as any)
+      vi.mocked(cacheSet).mockImplementation(async (key: string, value: unknown) =>
+        Boolean(store.set(key, value))
+      )
+      vi.mocked(extractJsonObject).mockImplementation((text: string) =>
+        text.startsWith('{') ? JSON.parse(text) : null
+      )
+      awake()
+    })
+    afterEach(() => {
+      vi.restoreAllMocks()
+      vi.mocked(cacheGet).mockReset()
+      vi.mocked(cacheIncr).mockResolvedValue(1)
+    })
+
+    it.each<[string, () => void]>([
+      [
+        '키가 없다',
+        () => {
+          vi.mocked(isClaudeAvailable).mockReturnValue(false)
+          vi.mocked(callClaude).mockRejectedValue(new Error('no key'))
+        },
+      ],
+      ['오류가 난다', () => vi.mocked(callClaude).mockRejectedValue(new Error('down'))],
+      ['엉뚱한 답이 온다', () => vi.mocked(callClaude).mockResolvedValue({ text: '?' } as any)],
+      ['하루 상한을 넘었다', () => vi.mocked(cacheIncr).mockResolvedValue(13)],
+    ])('%s: 준비된 문장으로 주고, 다음 방문엔 제대로 쓴 글을 준다', async (_, asleep) => {
+      asleep()
+      const prepared = await visit()
+      expect(prepared.reading.card.name).toBeTruthy()
+      expect(prepared.reading.message).toMatch(PREPARED)
+      expect((await (await GET(makeReq())).json()).data).toEqual({ ready: false })
+
+      awake()
+      const written = await visit()
+      expect(written.reading).toEqual({ ...prepared.reading, hook: 'H', message: 'Written.' })
+      expect(await visit()).toEqual({ reading: written.reading, fresh: false })
+    })
+
+    it('대답이 없어도 라우트의 제한 시간 전에 카드를 준다', async () => {
+      const limit = new AbortController()
+      const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(limit.signal)
+      vi.mocked(callClaude).mockImplementation(
+        ({ abortSignal }) =>
+          new Promise((_, reject) => {
+            abortSignal?.addEventListener('abort', () => reject(new Error('too late')))
+            // 제한이 없으면 끝없이 기다린다 — 테스트는 그 대신 여기서 멈춘다.
+            if (!abortSignal) reject(new Error('no limit'))
+          })
+      )
+      const answer = visit()
+      await vi.waitFor(() => expect(callClaude).toHaveBeenCalled())
+      expect(timeout).toHaveBeenCalledTimes(1)
+      expect(timeout.mock.calls[0][0]).toBeLessThanOrEqual((maxDuration - 3) * 1000)
+      limit.abort()
+      expect((await answer).reading.message).toMatch(PREPARED)
+    })
+
+    it('하루 상한은 그대로다: 열두 번까지만 AI 에게 묻고, 카드는 늘 같다', async () => {
+      let asked = 0
+      vi.mocked(cacheIncr).mockImplementation(async () => ++asked)
+      vi.mocked(callClaude).mockRejectedValue(new Error('down'))
+      const cards = new Set<string>()
+      for (let i = 0; i < 20; i++) cards.add(JSON.stringify((await visit()).reading))
+      expect(callClaude).toHaveBeenCalledTimes(12)
+      expect(cards.size).toBe(1)
+    })
   })
 
   it('x-dp-guest 헤더가 유효하면 g:{id} 식별자 사용', async () => {
