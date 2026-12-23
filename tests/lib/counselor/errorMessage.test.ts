@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { getErrorMessage } from '@/lib/counselor/errorMessage'
+import { SIGNUP_BONUS_CREDITS } from '@/lib/config/signupBonus'
 
 const FALLBACK = '__fallback__'
 
@@ -12,6 +13,14 @@ describe('getErrorMessage (상담사 에러 로컬라이저)', () => {
       })
       it(`en: "${msg}" → sign-in 안내`, () => {
         expect(getErrorMessage(new Error(msg), 'en', FALLBACK)).toContain('Sign-in required')
+      })
+    }
+
+    // 가입 보너스 액수는 설정(signupBonus.ts)이 정한다 — 문장 안의 숫자는 그것 하나뿐이다.
+    for (const lang of ['ko', 'en'] as const) {
+      it(`${lang}: 새 계정이 받는 크레딧 수는 설정과 같다`, () => {
+        const text = getErrorMessage(new Error('API_ERROR:401'), lang, FALLBACK)
+        expect(text.match(/\d+/g)).toEqual([String(SIGNUP_BONUS_CREDITS)])
       })
     }
   })
