@@ -7,16 +7,11 @@
 // 서버 전용: 전체 덱은 의미 전문 포함 ~400KB 라 클라이언트 import 금지
 // (경량 경로는 cardNameIndex.ts 참조 — 같은 이유로 분리돼 있음).
 
+import { cardSlug } from './cardNameIndex'
 import { tarotDeck, type Card } from './data'
 import type { Suit } from './tarot.types'
 
-/** 'The Fool' → 'the-fool', 'Ace of Cups' → 'ace-of-cups' */
-export function cardSlug(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/(^-|-$)/g, '')
-}
+export { cardSlug }
 
 const cardsBySlug = new Map<string, Card>(tarotDeck.map((c) => [cardSlug(c.name), c]))
 
