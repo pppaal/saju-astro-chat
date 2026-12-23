@@ -33,12 +33,14 @@ export async function generateMetadata(): Promise<Metadata> {
   const isKo = (await resolveLocale()) === 'ko'
   // The root layout puts the site name behind the title of a page, but not behind the one for shared links.
   const title = isKo
-    ? '사주도 별자리도 너를 같은 사람이라 말해 — 무료 교차검증'
-    : 'Saju and the stars describe the same person — free cross-check'
-  const sharedTitle = `${title} | DestinyPal`
+    ? '무료 사주 · 출생 차트 · 타로 도구'
+    : 'Free Saju, Birth Chart and Tarot Readings'
+  const sharedTitle = isKo
+    ? '사주도 별자리도 너를 같은 사람이라 말해 | DestinyPal'
+    : 'Saju and the stars describe the same person | DestinyPal'
   const description = isKo
-    ? '동양 사주와 서양 별자리를 따로가 아니라 겹쳐서. 두 체계가 같은 결론을 낸 지점만 골라 보여드려요. 생년월일 하나면 30초, 가입 없이 무료.'
-    : 'Korean astrology and Western astrology, read together — we surface only where both reach the same conclusion. Just your birth date, 30 seconds, free.'
+    ? '로그인 없이 무료로. 생년월일로 보는 사주 풀이와 좋은 날 달력, 두 사람 궁합, 오늘의 타로 카드.'
+    : 'Free tools, no sign-in: a saju reading and a calendar of your good days from your birth date, a match for two people, and a tarot card for today.'
   return {
     title,
     description,

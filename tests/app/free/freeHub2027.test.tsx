@@ -57,8 +57,9 @@ describe('/free hub', () => {
 
   it('has the site name once in its title: the root layout adds it there, not to shared links', async () => {
     const { title, openGraph, twitter } = await generateMetadata()
-    expect(title).toBe('Saju and the stars describe the same person — free cross-check')
-    expect(openGraph?.title).toBe(`${title} | DestinyPal`)
-    expect(twitter?.title).toBe(`${title} | DestinyPal`)
+    expect(title).toBe('Free Saju, Birth Chart and Tarot Readings')
+    const shared = 'Saju and the stars describe the same person | DestinyPal'
+    expect(openGraph?.title).toBe(shared)
+    expect(twitter?.title).toBe(shared)
   })
 })

@@ -78,8 +78,8 @@ describe('zodiac [pair] page — one canonical order', () => {
 
   it('metadata is identical for both slug orders (score, grade, names) — all 66 cross pairs', async () => {
     expect(await titleOf('ox-rat')).toBe(await titleOf('rat-ox'))
-    expect(await titleOf('rat-ox')).toContain('Rat & Ox')
-    expect(await titleOf('rat-ox')).toContain('(93/100)')
+    expect(await titleOf('rat-ox')).toContain('Rat and Ox')
+    expect(await titleOf('rat-ox')).toContain('93/100')
     for (const slug of allPairSlugs()) {
       const [x, y] = slug.split('-')
       if (x === y) continue

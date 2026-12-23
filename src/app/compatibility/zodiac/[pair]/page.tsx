@@ -46,11 +46,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const c = computeZodiacCompat(a, b)
   // 역순 슬러그는 정규 슬러그로 canonical — 중복 색인 방지.
   const canonical = `${baseUrl}/compatibility/zodiac/${canonicalPairSlug(a, b)}`
+  const title = `${a.en} and ${b.en} Compatibility: Chinese Zodiac Match ${c.score}/100`
   return generateLocalizedMetadata(
     {
       en: {
-        title: `${a.en} & ${b.en} Compatibility — ${c.gradeLabel.en} (${c.score}/100)`,
-        description: `${a.en} and ${b.en} zodiac compatibility: ${c.relationName.en}, ${c.score}/100. ${c.body.en.slice(0, 100)}`,
+        // Search results cut a title after about 60 letters. The four longest pairs lose one word instead.
+        title: title.length > 60 ? title.replace('Chinese ', '') : title,
+        description: `${c.headline.en} (${c.score}/100). Chinese zodiac compatibility: what comes easy, what to watch, and the ${a.en}'s other matches.`,
         keywords: [
           `${a.en.toLowerCase()} ${b.en.toLowerCase()} compatibility`,
           `${a.en.toLowerCase()} and ${b.en.toLowerCase()}`,
@@ -60,7 +62,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       },
       ko: {
         title: `${a.ko} ${b.ko} 궁합 — ${c.gradeLabel.ko} (${c.score}점)`,
-        description: `${a.ko}와 ${b.ko} 궁합: ${c.relationName.ko}, ${c.score}점. ${c.body.ko.slice(0, 80)}`,
+        description: `${c.headline.ko} (${c.score}점). 잘 맞는 점과 조심할 점, ${a.ko}의 다른 궁합까지.`,
         keywords: [
           `${a.ko} ${b.ko} 궁합`,
           `${b.ko} ${a.ko} 궁합`,

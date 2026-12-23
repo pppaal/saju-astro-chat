@@ -27,7 +27,7 @@ export async function generateMetadata(): Promise<Metadata> {
       en: {
         title: 'Chinese Zodiac Compatibility — All 12 Signs Love Match',
         description:
-          'Free Korean zodiac (tti) compatibility for every pair of the 12 signs. Tap two animals to see their match score and reading, computed from classical branch relations.',
+          'Free compatibility for all 78 pairs of the 12 zodiac animals. Pick your animal, then the other one: the score, what comes easy and what to watch.',
         keywords: [
           'chinese zodiac compatibility',
           'korean zodiac compatibility',

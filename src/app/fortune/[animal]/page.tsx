@@ -28,6 +28,7 @@ import { SitePage } from '@/components/site/SitePage'
 import { TextLink } from '@/components/site/TextLink'
 import { computeZodiacDaily, getAnimalBySlug, ZODIAC_ANIMALS } from '@/lib/fortune/zodiacDaily'
 import { computeZodiacDayDetail } from '@/lib/fortune/zodiacDayDetail'
+import { firstSentences } from '@/lib/seo/firstSentences'
 import { DayFacts } from '../DayFacts'
 import { fortuneToday } from '../fortuneToday'
 import { FORTUNE_WORDS } from '../words'
@@ -50,11 +51,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
   const { now, locale, zone } = await fortuneToday()
   const f = computeZodiacDaily(animal, now, zone.timeZone)
+  const head = {
+    en: `${animal.en} zodiac fortune for today: ${f.gradeLabel.en.toLowerCase()}. `,
+    ko: `오늘 ${animal.ko} 운세(${f.gradeLabel.ko}): `,
+  }
   return generateLocalizedMetadata(
     {
       en: {
-        title: `${animal.en} Daily Fortune — ${f.dateLabel.en}`,
-        description: `Today's fortune for the ${animal.en} (${f.gradeLabel.en}): ${f.message.en.slice(0, 110)}`,
+        title: `${animal.en} Zodiac Today — ${f.dateLabel.en}`,
+        description: head.en + firstSentences(f.message.en, 155 - head.en.length),
         keywords: [
           `${animal.en.toLowerCase()} zodiac today`,
           `${animal.en.toLowerCase()} daily fortune`,
@@ -64,7 +69,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       },
       ko: {
         title: `${animal.ko} 오늘의 운세 — ${f.dateLabel.ko}`,
-        description: `오늘 ${animal.ko} 운세(${f.gradeLabel.ko}): ${f.message.ko.slice(0, 90)}`,
+        description: head.ko + firstSentences(f.message.ko, 120 - head.ko.length),
         keywords: [
           `${animal.ko} 운세`,
           `${animal.ko} 오늘의 운세`,

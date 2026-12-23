@@ -33,14 +33,13 @@ export const runtime = 'nodejs'
 const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://destinypal.com'
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { now, locale, zone, ymd } = await fortuneToday()
+  const { now, locale, zone } = await fortuneToday()
   const today = computeAllZodiacDaily(now, zone.timeZone)[0]
-  const dayName = plainDayName(ymd).name
   return generateLocalizedMetadata(
     {
       en: {
         title: `Korean Zodiac Daily Fortune — ${today.dateLabel.en}`,
-        description: `Today's fortune for all 12 Korean zodiac animals. Today is a ${dayName.en} day in Korean astrology — find your animal by birth year and see how your day looks. Rule-based, not AI guesswork.`,
+        description: `Today's fortune for all 12 zodiac animals, worked out by fixed rules from Korean astrology. Find your animal by birth year and see how your day looks.`,
         keywords: [
           'korean zodiac daily fortune',
           'chinese zodiac today',
