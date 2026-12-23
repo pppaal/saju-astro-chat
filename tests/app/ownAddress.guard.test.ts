@@ -223,6 +223,19 @@ describe('every public page names itself', () => {
       ).toEqual([])
     }
   })
+
+  it('does not say our name twice in its title, and nowhere an old name of ours', () => {
+    // "DestinyPal (Destiny Pal)" is fine: that shows both ways to write it, once each.
+    const twice = (title: string) =>
+      ['DestinyPal', 'Destiny Pal'].some((name) => title.split(name).length > 2)
+    // /free writes the name itself and gets it a second time from the root layout. The new look of that page
+    // repairs it. Take the exception out then.
+    const wrong = PAGES.filter(({ route }) => route !== '/free').flatMap(({ route }) => {
+      const { title, description } = data.get(route)!
+      return twice(title) || /Saju Astro/i.test(title + description) ? [`${route}: ${title}`] : []
+    })
+    expect(wrong).toEqual([])
+  })
 })
 
 describe('the page list for search engines', () => {
