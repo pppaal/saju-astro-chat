@@ -38,6 +38,7 @@
 /* An address has no gaps: a long one may break anywhere rather than widen the page. */
 .account {
   flex-basis: 100%;
+  margin-bottom: var(--site-gap-2);
   font-size: var(--site-text-lead);
   overflow-wrap: anywhere;
 }
