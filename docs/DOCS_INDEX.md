@@ -64,6 +64,7 @@ Last audited: 2026-06-15 (Asia/Hong_Kong)
 | `docs/EVAL_TAROT_PROMPTS.jsonl`         | Routing/safety evaluation cases for tarot prompts                       | AI engineers                 | 2026-05-17   |
 | `docs/architecture/email-code-login.md` | Email 6-digit code sign-in (flag, limits, hashing, Google linking, UI)  | Backend/security engineers   | 2026-12-10   |
 | `docs/architecture/year-report.md`      | 2027 year report "Your 2027 Calendar" (flag, routes, money flow, .ics)  | Backend/product engineers    | 2026-12-16   |
+| `docs/doctrine/couple-report.md`        | Free couple report: old rules, our own rules, what it may never say     | Engine/product engineers     | 2026-12-23   |
 
 ## Library Docs
 
