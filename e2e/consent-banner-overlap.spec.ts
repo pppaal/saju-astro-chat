@@ -157,6 +157,17 @@ test.describe('cookie banner never covers the main action — phone (iPhone 14 v
     })
   }
 
+  for (const path of ['/destiny-counselor', '/compatibility/counselor']) {
+    test(`${path}: on its side as well`, async ({ page }) => {
+      await page.setViewportSize({ width: 844, height: 390 })
+      await page.goto(path, { waitUntil: 'domcontentloaded' })
+      await expect(page.locator(BANNER)).toBeVisible()
+      await expectTappable(page, 'textarea')
+      await expectTappable(page, CHAT_SEND)
+      await expectBannerWorks(page)
+    })
+  }
+
   test('/tarot: deck, heading, question chips and composer never overlap', async ({ page }) => {
     await expectTarotClearBeforeAndAfterBanner(page, 1)
   })

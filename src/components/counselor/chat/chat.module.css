@@ -749,10 +749,13 @@ html:has(.screen) {
     display: none;
   }
 
+  /* It sticks, so a margin would not lift it over the cookie question: its paper goes down behind it. */
   .composer {
     position: sticky;
     bottom: 0;
-    padding-block: var(--site-gap-2) calc(var(--site-gap-1) + env(safe-area-inset-bottom));
+    margin-bottom: 0;
+    padding-block: var(--site-gap-2)
+      calc(var(--site-gap-1) + max(env(safe-area-inset-bottom), var(--bottom-overlay-h, 0px)));
   }
 
   .cost {

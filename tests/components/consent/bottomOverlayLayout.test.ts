@@ -112,6 +112,13 @@ describe('chat composers stand above the cookie banner (tarot · destiny · comp
     }
   })
 
+  it('lifts it on a phone on its side too, where it sticks and a margin would do nothing', () => {
+    const low = CHAT_CSS.find((r) => r.selector === '.composer' && r.media.length === 1)
+    expect(low?.media).toEqual(['(max-height: 440px)'])
+    expect(low?.decls).toMatchObject({ position: 'sticky', bottom: '0', 'margin-bottom': '0' })
+    expect(low?.decls['padding-block']).toContain('var(--bottom-overlay-h, 0px)')
+  })
+
   it('applies to the tarot composer (shared styles kept, not embedded)', () => {
     for (const file of ['src/components/tarot/TarotChatScreen.tsx']) {
       const src = read(file)
