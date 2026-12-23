@@ -1,9 +1,15 @@
 /**
- * 질문 속 해·나이·나이대 파서 — 그해 달마다(YEAR DETAIL)를 붙일 해를 고른다(결정론).
- * 시계·돈·세기·세대 같은 숫자는 해가 아니고, '언제 결혼해요?'는 아무것도 내지 않는다.
+ * 질문 속 해·나이·나이대·달 파서 — 그해 달마다(YEAR DETAIL)를 붙일 해와 그 달의 날마다(MONTH DAYS)를
+ * 붙일 달을 고른다(결정론). 시계·돈·세기·세대 같은 숫자는 해가 아니고, '언제 결혼해요?'는 아무것도 내지
+ * 않는다.
  */
 import { describe, it, expect } from 'vitest'
-import { mentionedYears, pickDetailYears } from '@/lib/destiny/lifeYearQuery'
+import {
+  mentionedMonths,
+  mentionedYears,
+  pickDetailMonths,
+  pickDetailYears,
+} from '@/lib/destiny/lifeYearQuery'
 
 const BIRTH = 1992
 const NOW = 2026
@@ -62,6 +68,22 @@ describe('mentionedYears', () => {
     expect(yrs('at 120')).toEqual([])
   })
 
+  it('years counted from today; "this year" is left to the month rows', () => {
+    expect(yrs('What about next year?')).toEqual([2027])
+    expect(yrs('Why was last year so hard?')).toEqual([2025])
+    expect(yrs('내년에 이직해도 될까요?')).toEqual([2027])
+    expect(yrs('내후년에 결혼하면 어때요?')).toEqual([2028])
+    expect(yrs('작년엔 왜 그렇게 힘들었죠?')).toEqual([2025])
+    expect(yrs('재작년은요?')).toEqual([2024])
+    expect(yrs('지난해와 2031년을 견줘 주세요')).toEqual([2025, 2031])
+    expect(yrs('올해는 어때요?')).toEqual([])
+    expect(yrs('How is this year?')).toEqual([])
+    // 'the next year' 는 앞으로 열두 달이라 달력의 한 해가 아니다.
+    expect(yrs('What changes over the next year?')).toEqual([])
+    expect(yrs('I changed a lot in the last year')).toEqual([])
+    expect(yrs('the next years')).toEqual([])
+  })
+
   it('order of mention, no duplicates', () => {
     expect(yrs('at 45, I mean 2037, then 2040')).toEqual([2037, 2040])
   })
@@ -83,6 +105,113 @@ describe('pickDetailYears', () => {
     // 이번 질문이 창 안의 해만 짚으면 앞 턴의 해를 끌어오지 않는다.
     expect(pickDetailYears(['What about 2027?', 'Why was 2019 so hard?'], opts)).toEqual([])
     expect(pickDetailYears(['When will I get married?', 'How is work?'], opts)).toEqual([])
+    // '내년'은 달 줄이 이미 덮고, '내후년'·'작년'은 그해 달마다가 온다.
+    expect(pickDetailYears(['내년은 어때요?'], opts)).toEqual([])
+    expect(pickDetailYears(['내후년은 어때요?', 'Why was 2019 so hard?'], opts)).toEqual([2028])
+    expect(pickDetailYears(['Why was last year so hard?'], opts)).toEqual([2025])
     expect(pickDetailYears([], opts)).toEqual([])
+  })
+})
+
+describe('mentionedMonths', () => {
+  const at = (today: string, fallbackYear?: number) => (t: string) =>
+    mentionedMonths(t, { birthYear: BIRTH, today, fallbackYear }).map((m) => `${m.year}-${m.month}`)
+  const mon = at('2026-12-26')
+
+  it('a month with its year, EN and KO, words and numbers', () => {
+    for (const [t, want] of [
+      ['What are my best and worst days in March 2027?', '2027-3'],
+      ['may 2031?', '2031-5'],
+      ['Is Sept. of 2028 good?', '2028-9'],
+      ['How is March 15th, 2027 for a wedding?', '2027-3'],
+      ['Is June 2027 a good month to move in together?', '2027-6'],
+      ['2031년 5월은 어때요?', '2031-5'],
+      ['2031년도 5월 10일은요?', '2031-5'],
+      ['2027-03-15 어때요', '2027-3'],
+      ['2027.3 은요?', '2027-3'],
+      ['signing on 3/15/2027', '2027-3'],
+    ] as const)
+      expect(mon(t), t).toEqual([want])
+  })
+
+  it('a month without a year: the year named beside it, the year they were on, else the next one', () => {
+    expect(mon('How is April for me?')).toEqual(['2027-4'])
+    expect(mon('best days in december')).toEqual(['2026-12'])
+    expect(mon('5월은 어때요?')).toEqual(['2027-5'])
+    expect(mon('내년 3월에 이직해도 돼요?')).toEqual(['2027-3'])
+    expect(mon('내후년 3월은요?')).toEqual(['2028-3'])
+    expect(mon('작년 8월엔 왜 그랬어요?')).toEqual(['2025-8'])
+    expect(mon('In 2031, is May good?')).toEqual(['2031-5'])
+    expect(mon('March or April 2031?')).toEqual(['2031-3', '2031-4'])
+    expect(mon('3, 4월 중에 언제가 좋아요?')).toEqual(['2027-3', '2027-4'])
+    expect(at('2026-12-26', 2031)('And May?')).toEqual(['2031-5'])
+    expect(mon('What happened last March?')).toEqual(['2026-3'])
+    expect(at('2027-06-10')('this March was hard')).toEqual(['2027-3'])
+    // 12월 하순의 '올해'는 다가오는 해 — '# 오늘' 줄과 같은 규칙. 12월은 이번 12월.
+    expect(mon('올해 3월은요?')).toEqual(['2027-3'])
+    expect(mon('올해 12월은요?')).toEqual(['2026-12'])
+    expect(at('2027-06-10')('올해 3월은요?')).toEqual(['2027-3'])
+  })
+
+  it('months counted from today', () => {
+    expect(mon('How is next month?')).toEqual(['2027-1'])
+    expect(mon('이번 달은요?')).toEqual(['2026-12'])
+    expect(mon('다음 달 며칠이 좋아요?')).toEqual(['2027-1'])
+    expect(mon('다다음 달은요?')).toEqual(['2027-2'])
+    expect(mon('지난달은 왜 힘들었죠?')).toEqual(['2026-11'])
+  })
+
+  it('no month: verbs, names, counts, wages, birth dates, ranges', () => {
+    for (const t of [
+      'May I ask about my career?',
+      'I may move soon',
+      'We march on',
+      'Jan and I broke up',
+      "I'm in love with June",
+      'Will I meet someone in 6 months?',
+      '6개월 안에 이직할까요?',
+      '월급이 300만원이에요',
+      '3월생이에요',
+      'I was born in March 1995',
+      '생일이 1995년 3월 5일이에요',
+      '몇 월이 좋아요?',
+      'How is March to June 2027?',
+      'Somewhere between March and June 2027',
+      '3월부터 6월까지는요?',
+      '3~6월은 어때요?',
+      'Compare 2027-2031 for me',
+      'When will I get married?',
+      '내년에 이직해도 될까요?',
+    ])
+      expect(mon(t), t).toEqual([])
+  })
+})
+
+describe('pickDetailMonths', () => {
+  const opts = { birthYear: BIRTH, today: '2026-12-26' }
+
+  it('the question first; at most two months; a covered month is skipped', () => {
+    expect(pickDetailMonths(['2031년 5월은 어때요?'], opts)).toEqual([{ year: 2031, month: 5 }])
+    expect(pickDetailMonths(['March, April or May 2027?'], opts)).toEqual([])
+    expect(
+      pickDetailMonths(['best days this month?'], { ...opts, isCovered: (m) => m.month === 12 })
+    ).toEqual([])
+  })
+
+  it('a follow-up keeps the year or the month they were on', () => {
+    expect(pickDetailMonths(['And May?', 'How is 2031?'], opts)).toEqual([{ year: 2031, month: 5 }])
+    expect(pickDetailMonths(['5월은요?', '내후년은 어때요?'], opts)).toEqual([
+      { year: 2028, month: 5 },
+    ])
+    expect(pickDetailMonths(['그럼 며칠이 좋아요?', '2028년 10월 결혼 어때요?'], opts)).toEqual([
+      { year: 2028, month: 10 },
+    ])
+    expect(pickDetailMonths(['Which days are best?', 'How is June 2027?'], opts)).toEqual([
+      { year: 2027, month: 6 },
+    ])
+    // 날을 묻지 않거나 해를 새로 짚으면 앞 턴의 달을 끌어오지 않는다.
+    expect(pickDetailMonths(['Will he call me?', 'How is June 2027?'], opts)).toEqual([])
+    expect(pickDetailMonths(['Best dates in 2029?', 'How is June 2027?'], opts)).toEqual([])
+    expect(pickDetailMonths([], opts)).toEqual([])
   })
 })
