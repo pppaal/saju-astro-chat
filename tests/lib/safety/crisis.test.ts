@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { isSelfHarm, crisisMessage, SELF_HARM_KEYWORDS } from '@/lib/safety/crisis'
+import { isSelfHarm, crisisMessage } from '@/lib/safety/crisis'
+import { CRISIS_EN, CRISIS_KO, OLD_KEYWORDS, ORDINARY_EN, ORDINARY_KO } from './crisis.messages'
 
 describe('safety/crisis', () => {
   describe('isSelfHarm', () => {
@@ -79,9 +80,32 @@ describe('safety/crisis', () => {
     })
   })
 
-  it('keyword list is non-empty and bilingual', () => {
-    expect(SELF_HARM_KEYWORDS.length).toBeGreaterThan(10)
-    expect(SELF_HARM_KEYWORDS).toContain('suicide')
-    expect(SELF_HARM_KEYWORDS).toContain('자살')
+  describe('message tables', () => {
+    it.each([...CRISIS_EN, ...CRISIS_KO])('gets the hotline: %s', (text) => {
+      expect(isSelfHarm(text)).toBe(true)
+    })
+
+    it.each([...ORDINARY_EN, ...ORDINARY_KO])('gets a normal answer: %s', (text) => {
+      expect(isSelfHarm(text)).toBe(false)
+    })
+
+    it.each(OLD_KEYWORDS)('still catches what the old keyword list caught: %s', (text) => {
+      expect(isSelfHarm(text)).toBe(true)
+    })
+
+    it('reads curly and straight apostrophes the same way', () => {
+      for (const text of [...CRISIS_EN, ...ORDINARY_EN]) {
+        const straight = text.replace(/[\u2018\u2019]/g, "'")
+        const curly = straight.replace(/'/g, '\u2019')
+        expect(isSelfHarm(curly), curly).toBe(isSelfHarm(straight))
+      }
+    })
+
+    it('stays fast on a very long message', () => {
+      const start = performance.now()
+      isSelfHarm('i cant want to '.repeat(8000))
+      isSelfHarm('이제 끝내고 '.repeat(15000))
+      expect(performance.now() - start).toBeLessThan(2000)
+    })
   })
 })

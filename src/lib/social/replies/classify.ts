@@ -13,6 +13,7 @@
 // 답글은 절대 리딩을 계산하거나 말하지 않는다 — 프롬프트가 금지하고 검증이 막는다.
 
 import { sanitizeForXmlTagBoundary } from '@/lib/llm/promptSafety'
+import { isSelfHarm } from '@/lib/safety/crisis'
 import { HANGUL_RE, URL_OR_DOMAIN_RE } from '../publicTextRules'
 
 export type ReplyPlatform = 'threads' | 'instagram'
@@ -100,13 +101,18 @@ const DISTRESS_RE = new RegExp(
 )
 const LETTER_RE = /\p{L}/gu
 
+/** 챗·타로와 같은 위기 검사(isSelfHarm — 아이폰의 둥근 따옴표·오타 포함)에 학대·위험 신호를 더한 것. */
+function isCrisis(text: string): boolean {
+  return CRISIS_RE.test(text) || isSelfHarm(text)
+}
+
 /**
  * 고통·학대 신호가 있는가(넓게). 위기 플래그 자체는 deterministicVerdict 의 CRISIS_RE 가 한다 —
  * 이 함수는 "숨기지 말 것 · 스팸으로 버리지 말 것" 을 정하는 안전 장치다.
  */
 export function hasDistressSignal(text: string): boolean {
   const t = (text ?? '').normalize('NFKC')
-  return CRISIS_RE.test(t) || DISTRESS_RE.test(t)
+  return isCrisis(t) || DISTRESS_RE.test(t)
 }
 
 export type DeterministicVerdict =
@@ -119,7 +125,7 @@ export type DeterministicVerdict =
  */
 export function deterministicVerdict(text: string): DeterministicVerdict | null {
   const t = (text ?? '').normalize('NFKC')
-  if (CRISIS_RE.test(t)) return { kind: 'flag', category: 'crisis' }
+  if (isCrisis(t)) return { kind: 'flag', category: 'crisis' }
   if (URL_OR_DOMAIN_RE.test(t)) return { kind: 'skip', reason: 'link' }
   if (SPAM_RE.test(t) || REPEATED_RE.test(t) || (t.match(MENTION_RE) ?? []).length >= 3) {
     return { kind: 'skip', reason: 'spam' }

@@ -1,3 +1,5 @@
+import { isSelfHarm } from '@/lib/safety/crisis'
+
 // NOTE: patterns are case-insensitive but intentionally NOT global. A
 // global (/g) RegExp is stateful under `.test()` (it advances lastIndex),
 // so reusing these shared instances across requests made `containsForbidden`
@@ -40,8 +42,10 @@ export function guardText(value: string, max = 1800) {
   return txt.slice(0, max)
 }
 
+// The word alone is not enough: it must also be a crisis message by the shared check. Otherwise
+// "Is Suicide Squad worth watching?" gets the dry "restricted topic" line.
 export function containsForbidden(value: string) {
-  return FORBIDDEN_PATTERNS.some((pat) => pat.test(value))
+  return FORBIDDEN_PATTERNS.some((pat) => pat.test(value)) && isSelfHarm(value)
 }
 
 export function safetyMessage(locale: string) {
