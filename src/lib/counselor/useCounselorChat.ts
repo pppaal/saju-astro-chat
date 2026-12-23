@@ -235,7 +235,7 @@ export interface UseCounselorChatReturn<TMsg extends CounselorChatMessageBase> {
    * 재전송("직전 질문 이어서 답변").
    */
   queueResumeText: (text: string) => void
-  /** 도움 창(CrisisModal)에 넘긴다 — 위기 메시지를 보내면 열린다. */
+  /** 도움 창에 넘긴다 — 위기 메시지를 보내면 열린다. */
   help: HelpFirst
   /**
    * 재시도/자동 재전송이 거쳐야 하는 바깥 send 래퍼(가드 포함). destiny 는
@@ -585,11 +585,12 @@ export function useCounselorChat<TMsg extends CounselorChatMessageBase>(
       }
       // "다시 시도"는 pop 직후라 state 가 아직 옛 값일 수 있음 — 호출자가 정리한
       // historyOverride 가 있으면 그걸 정본으로 쓴다(궁합 경로).
-      const baseHistory = options?.historyOverride ?? messagesRef.current
+      const history = () => options?.historyOverride ?? messagesRef.current
 
       // 도움 전화가 먼저 — 위기 메시지에는 생일·두 사람·로그인·크레딧 창보다 도움 창이 먼저 열린다.
-      const helpLang = await askHelp(text, userTextsBefore(baseHistory, text))
+      const helpLang = await askHelp(text, userTextsBefore(history(), text))
       if (helpLang === 'stop') return
+      const baseHistory = history() // 확인하는 사이에 들어온 대화를 잃지 않게 다시 읽는다.
       const cfg = configRef.current
       const helpAnswer: TMsg | null = helpLang && {
         ...cfg.makeAssistantMessage(),

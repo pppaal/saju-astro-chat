@@ -148,10 +148,13 @@ function renderChat(
 ) {
   const spies = opts.spies ?? makeSpies()
   // expose the latest messages snapshot to the test
-  const ref: { messages: TMsg[] } = { messages: opts.initialMessages ?? [] }
+  const ref: { messages: TMsg[]; setMessages: React.Dispatch<React.SetStateAction<TMsg[]>> } = {
+    messages: opts.initialMessages ?? [],
+    setMessages: () => {},
+  }
   const { result, unmount, rerender } = renderHook(() => {
     const messagesState = React.useState<TMsg[]>(opts.initialMessages ?? [])
-    ref.messages = messagesState[0]
+    ;[ref.messages, ref.setMessages] = messagesState
     const config: UseCounselorChatConfig<TMsg> = {
       namespace: 'destiny',
       messagesState,
@@ -629,6 +632,26 @@ describe('useCounselorChat', () => {
       expect(roles(ref.messages)).toEqual(['user:sent', 'assistant:sent'])
       expect(writePendingTurn).not.toHaveBeenCalled()
       expect(clearPendingTurn).toHaveBeenCalledWith('destiny')
+    })
+
+    it('a chat that comes in while a message is being checked is not lost', async () => {
+      setAuthStatus('authenticated')
+      defaultStream()
+      const { result, spies, ref } = renderChat()
+      let sent: Promise<void> | undefined
+      act(() => {
+        sent = result.current.sendMessage(ORDINARY)
+      })
+      act(() => ref.setMessages([{ role: 'assistant', content: 'From an earlier day' }]))
+      await act(async () => {
+        await sent
+      })
+      expect(ref.messages.map((m) => m.content).slice(0, 2)).toEqual([
+        'From an earlier day',
+        ORDINARY,
+      ])
+      const { history } = spies.performRequest.mock.calls[0][0] as unknown as { history: TMsg[] }
+      expect(history).toHaveLength(2)
     })
 
     it('member whose request fails still has the help text in the conversation', async () => {
