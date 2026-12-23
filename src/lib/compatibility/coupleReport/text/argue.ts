@@ -198,8 +198,8 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
       ],
     },
     startBoth: [
-      'it was one’s turn and the other had to ask',
-      '한 사람 차례였는데 다른 사람이 먼저 말을 꺼내야 했을 때',
+      'one of you forgets whose turn it is and the other has to ask',
+      '한 사람이 자기 차례를 잊고 다른 사람이 먼저 말을 꺼내야 할 때',
     ],
     says: [
       ['I’ll just do it myself.', '내가 그냥 할게.'],

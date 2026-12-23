@@ -123,11 +123,11 @@ export const GIVE_BY_MEETING: Readonly<Record<GivingMeeting, readonly GiveScene[
   'Sun>Moon': [
     {
       line: [
-        '{B} comes in wound up. {A} says hi from the kitchen, and the day is over.',
+        '{B} comes in wound up. {A} says hi from the kitchen, and the day is finally over.',
         '{B}이 잔뜩 곤두서서 들어와요. 부엌에서 {A}이 “왔어?” 하면 그날은 끝난 거예요.',
       ],
       friends: [
-        '{B} shows up wound up. {A} says, “Sit,” and the day is over.',
+        '{B} shows up wound up. {A} says, “Sit,” and the day is finally over.',
         '{B}이 잔뜩 곤두서서 나타나요. {A}이 “앉아” 하면 그날은 끝난 거예요.',
       ],
     },

@@ -84,12 +84,12 @@ export const DECIDES: Readonly<Record<string, Decides>> = {
   },
   'candle+mountain': {
     opener: [
-      '{B} says, “Whatever you want.” {A} knows which of the three it is.',
-      '{B}은 “아무거나 좋아” 해요. 셋 중에 진짜가 뭔지 {A}은 알아요.',
+      '{B} says, “Whatever you want.” {A} knows which place that means.',
+      '{B}은 “아무거나 좋아” 해요. 그게 어느 집인지 {A}은 알아요.',
     ],
     row: [
-      '{B} says, “Whatever you want.” {A} knows which of the three it really is.',
-      '{B}은 “아무거나 좋아” 해요. 셋 중에 진짜가 뭔지 {A}은 알아요.',
+      '{B} says, “Whatever you want.” {A} knows which place that means, and books it.',
+      '{B}은 “아무거나 좋아” 해요. 그게 어느 집인지 {A}은 알고, 바로 예약해요.',
     ],
   },
   'candle+garden': {
@@ -526,12 +526,12 @@ export const DECIDES: Readonly<Record<string, Decides>> = {
   },
   'tree+tree': {
     opener: [
-      '{A} won’t bend. {B} won’t bend. Whoever says, “Fine, your turn,” gets the weekend.',
-      '{A}도 안 굽히고 {B}도 안 굽혀요. 먼저 “그래, 네 차례” 한 사람이 주말을 가져가요.',
+      '{A} won’t bend. {B} won’t bend. One “Fine, your turn,” and the weekend can start.',
+      '{A}도 안 굽히고 {B}도 안 굽혀요. “그래, 네 차례” 한마디면 주말이 시작돼요.',
     ],
     row: [
-      'Both of you, and neither bends. Whoever says, “Fine, your turn,” first runs the weekend.',
-      '둘 다요, 그리고 둘 다 안 굽혀요. 먼저 “그래, 네 차례”라고 하는 사람이 주말을 이끌어요.',
+      'Both of you, and neither bends. The weekend starts when somebody says, “Fine, your turn.”',
+      '둘 다요, 그리고 둘 다 안 굽혀요. 누군가 “그래, 네 차례”라고 해야 주말이 시작돼요.',
     ],
   },
   'flower+flower': {

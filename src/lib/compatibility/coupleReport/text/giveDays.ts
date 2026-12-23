@@ -371,8 +371,8 @@ export const GIVE_BY_DAY: Readonly<Record<string, readonly [DayKind, Row]>> = {
   癸丑: [
     'steady',
     [
-      'The tent leaks all night. {A} moves the bags and makes room in the dry corner for {B}.',
-      '밤새 텐트에 비가 새요. {A}이 가방을 옮기고 마른 자리를 {B}에게 내줘요.',
+      'The picnic gets rained out. {A} finds the one dry bench and keeps half of it for {B}.',
+      '소풍날 비가 쏟아져요. {A}이 안 젖은 벤치 하나를 찾아내서 반은 {B}에게 내줘요.',
     ],
   ],
   甲寅: [
