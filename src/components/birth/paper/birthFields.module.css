@@ -1,0 +1,98 @@
+/* Layout of the birthday fields. How a field looks is decided in components/site/Field.module.css. */
+
+.fields {
+  display: grid;
+  gap: var(--site-gap-4);
+  container-type: inline-size;
+}
+
+/* The month has the longest words: a line of its own, then day and year. All three in one line as
+   soon as "September" fits. */
+.date {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--site-gap-3);
+}
+
+.date > :first-child {
+  grid-column: 1 / -1;
+}
+
+@container (min-width: 22rem) {
+  .date {
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) minmax(0, 1.2fr);
+  }
+
+  .date[data-first='year'] {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .date > :first-child {
+    grid-column: auto;
+  }
+}
+
+/* iPhones draw a time field as wide as they like. */
+.time input {
+  min-width: 0;
+  appearance: none;
+}
+
+.time input:disabled {
+  border-color: var(--site-ink-3);
+  color: var(--site-ink-3);
+}
+
+.note {
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+  line-height: 1.4;
+}
+
+/* The cities stand in the page under their field, not over it: a phone's keyboard hides less that way.
+   Half a row at the end says that there are more. */
+.cities {
+  max-height: calc(4.5 * 52px);
+  margin: var(--site-gap-2) 0 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: var(--site-line);
+  border-radius: var(--site-corner);
+  background: var(--site-paper);
+  list-style: none;
+}
+
+.cities > li {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 52px;
+  padding: 6px 14px;
+  color: var(--site-ink);
+  font-size: var(--site-text-small);
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.cities > li + li {
+  border-top: var(--site-line-thin);
+}
+
+.cities > li > strong {
+  font-weight: 600;
+}
+
+.cities > li > span {
+  color: var(--site-ink-2);
+}
+
+.cities > [aria-selected='true'] {
+  background: var(--site-paper-deep);
+}
+
+@media (hover: hover) {
+  .cities > li:hover {
+    background: var(--site-paper-deep);
+  }
+}
