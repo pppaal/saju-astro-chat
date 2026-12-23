@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest'
 import { CONVERTED_PATHS } from '@/components/site/convertedPaths'
 import { INK_ART_FOLDER } from '@/components/site/inkArtFiles'
 import * as ink from '@/lib/social/cardDesign/ink/tokens'
+import { OFFLINE_ART } from '@/lib/pwa/offlineArt'
 import { bakeDrawing, DRAWINGS, type DrawingName } from '../../../scripts/site/ink-art'
 
 const ROOT = resolve(__dirname, '../../..')
@@ -47,6 +48,9 @@ const ALLOWED: Record<string, readonly Rule[]> = {
   'src/components/site/tokens.css': ['colour'],
   'src/components/site/fonts.ts': ['font'],
   'src/components/site/site.module.css': ['font'],
+  // These two work without any other file of the site, so also without our fonts and our Button.
+  'src/components/site/PlainScreen.tsx': ['font'],
+  'src/lib/pwa/offlinePage.ts': ['button'],
   'src/components/site/RootParts.tsx': ['colour'], // the old dark ground, until the last page is converted
   'src/components/site/SiteHeader.tsx': ['header'],
   'src/components/site/SiteFooter.tsx': ['footer'],
@@ -106,10 +110,20 @@ function withImports(files: string[]): string[] {
   return [...seen]
 }
 
-/** Error, "not found" and loading screens are in no list of paths: standing in a SitePage is enough. */
+/** Error, "not found" and loading screens are in no list of paths: using a whole-page part is enough. */
 const screens = codeFiles(join(ROOT, 'src/app')).filter((file) =>
-  /components\/site\/(?:SitePage|PageLoading)['"]/.test(readFileSync(file, 'utf8'))
+  /components\/site\/(?:SitePage|PageLoading|NoticePage|RouteError|PlainScreen)['"]/.test(
+    readFileSync(file, 'utf8')
+  )
 )
+
+/** Screens and windows in the new look that old pages show too. What they import may still be old. */
+const EVERYWHERE = [
+  'src/components/ErrorBoundary.tsx',
+  'src/components/birth/BirthPageError.tsx',
+  'src/components/counselor/ChatErrorFallback.tsx',
+  'src/lib/pwa/offlinePage.ts',
+].map((file) => join(ROOT, file))
 
 function breaks(file: string, rule: Rule): string | null {
   const code = withoutComments(file)
@@ -125,6 +139,7 @@ function breaks(file: string, rule: Rule): string | null {
 
 const checked = [
   ...codeFiles(SITE),
+  ...EVERYWHERE,
   ...withImports([...CONVERTED_PATHS.flatMap(filesOfPath), ...screens]),
 ]
 
@@ -173,5 +188,6 @@ describe('colours and drawings come from the ink set', () => {
     for (const n of names) {
       expect(readFileSync(join(dir, `${n}.svg`), 'utf8').trim(), n).toBe(bakeDrawing(n).trim())
     }
+    expect(OFFLINE_ART.trim(), 'the offline page carries its own').toBe(bakeDrawing('cliff').trim())
   })
 })

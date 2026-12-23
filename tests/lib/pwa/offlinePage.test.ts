@@ -36,6 +36,9 @@ describe('renderOfflineHtml — 영어 전용', () => {
     expect(html).not.toMatch(/<link[^>]+stylesheet/i)
     expect(html).not.toMatch(/<script[^>]+src=/i)
     expect(html).not.toContain('/_next/')
+    // 그림도 문서 안에 — 오프라인에선 이미지 파일을 받을 수 없다.
+    expect(html).toContain('<svg aria-hidden="true"')
+    expect(html).not.toMatch(/<img|url\(|@import/i)
   })
 
   it('nonce 가 있으면 인라인 스크립트에 싣고(이스케이프), 없으면 생략한다', () => {
