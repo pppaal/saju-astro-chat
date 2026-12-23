@@ -112,7 +112,7 @@ export const FREE_TOOLS: readonly FreeTool[] = [
     art: 'goat',
     en: {
       title: 'When does your 2027 start?',
-      text: 'A free preview from your birth date: your Korean new year in your time zone, and your first key weeks.',
+      text: 'A free preview from your birth date: when the Korean new year (Ipchun) starts in your time zone, and your first key weeks.',
     },
     ko: {
       title: '나의 2027은 언제 시작할까',

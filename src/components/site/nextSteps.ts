@@ -44,7 +44,7 @@ export const NEXT_STEPS: Record<
     href: '/2027',
     en: {
       title: `What about your ${year}?`,
-      text: 'See when the Korean new year starts where you are, and read your first key weeks in full.',
+      text: 'See when the Korean new year (Ipchun) starts where you are, and read your first key weeks in full.',
       button: 'See your free preview',
       note: `No sign-in needed. The whole ${year} calendar costs ${YEAR_REPORT_PRICE_CREDITS} credits.`,
     },
