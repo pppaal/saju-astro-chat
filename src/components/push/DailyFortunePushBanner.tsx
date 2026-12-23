@@ -71,8 +71,10 @@ export default function DailyFortunePushBanner({ locale }: { locale: 'ko' | 'en'
     const result = await subscribeToDailyFortunePush(locale)
     setBusy(false)
     if (result.status === 'subscribed') setState('subscribed')
-    else if (result.status === 'denied') setState('denied')
-    else if (result.status === 'unsupported' || result.status === 'not_configured') {
+    else if (result.status === 'denied') {
+      // 브라우저가 묻는 창을 답 없이 닫은 것(default)은 막힌 게 아니다 — 카드는 그대로, 다시 누를 수 있다.
+      if (Notification.permission === 'denied') setState('denied')
+    } else if (result.status === 'unsupported' || result.status === 'not_configured') {
       setState('hidden')
     }
     // 'error' 는 상태 유지 — 재시도 가능
