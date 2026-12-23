@@ -241,6 +241,19 @@ describe('deleting the account', () => {
     expect(screen.getByRole('dialog')).toBeVisible()
   })
 
+  it('signs out on the next try when only the answer of the first one was lost', async () => {
+    vi.mocked(fetch)
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(answer(404, { error: { code: 'NOT_FOUND' } }) as Response)
+    vi.mocked(signOut).mockResolvedValue(undefined as never)
+    const { field } = await open(null)
+    type(field, 'DELETE')
+    tap('Delete forever')
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Try again.*signed out/)
+    tap('Delete forever')
+    await waitFor(() => expect(signOut).toHaveBeenCalledWith({ callbackUrl: '/' }))
+  })
+
   it('cannot be closed while it is deleting', async () => {
     vi.mocked(fetch).mockReturnValue(new Promise(() => {}))
     const { field } = await open(null)
