@@ -53,7 +53,8 @@ export function birthForForm(
     birthTime: t ? `${pad2(t.h)}:${pad2(t.m)}` : '00:00',
     birthTimeUnknown: !t,
     gender: birth.gender as StoredBirthInfo['gender'],
-    city: place ?? undefined,
+    // 좌표로만 아는 출생지('41.88°N, 87.63°W' — placeFallbackLabel)는 도시 이름이 아니다. 좌표는 아래에 그대로.
+    city: place && !place.includes('°') ? place : undefined,
     latitude: birth.latitude,
     longitude: birth.longitude,
     timeZone: birth.timezone,

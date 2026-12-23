@@ -356,10 +356,13 @@ function BirthInfoWindow({
     const trimmedCity = city.trim() || undefined
     // Only persist coords/tz when the city is still present. Clearing the
     // city must also clear them so a stale resolution doesn't outlive the
-    // text it was tied to.
-    const lat = trimmedCity && typeof latitude === 'number' ? latitude : undefined
-    const lon = trimmedCity && typeof longitude === 'number' ? longitude : undefined
-    const tz = trimmedCity && timeZone ? timeZone : undefined
+    // text it was tied to. The one place without a name is a birthday that
+    // came with coordinates and time zone only: nobody touched the city
+    // field then (typing in it empties all three), so it stays as it was.
+    const hasPlace = Boolean(trimmedCity || (latitude != null && longitude != null && timeZone))
+    const lat = hasPlace && typeof latitude === 'number' ? latitude : undefined
+    const lon = hasPlace && typeof longitude === 'number' ? longitude : undefined
+    const tz = hasPlace && timeZone ? timeZone : undefined
     const payload = {
       name: trimmedName || undefined,
       birthDate,
@@ -397,8 +400,8 @@ function BirthInfoWindow({
               birthCity: trimmedCity ?? null,
               // 출생지 좌표 — 사주 진태양시 보정이 운세 차트·캘린더·궁합·
               // 운명매치에서 동일하게 적용되도록 함께 저장.
-              latitude,
-              longitude,
+              latitude: lat ?? null,
+              longitude: lon ?? null,
               tzId: tz ?? null,
             }),
           })

@@ -119,6 +119,7 @@ export default function UnlockYearReport({
   const [phase, setPhase] = useState<Phase>({ k: 'idle' })
   const busy = useRef(false)
   const [formOpen, setFormOpen] = useState(false)
+  const formBirth = formOpen ? birthForForm(birth, place, getStoredBirthInfo()) : null
   const [moving, startMove] = useTransition()
 
   /** 고친 생일로 미리보기를 다시 연다 — 첫 화면의 폼과 같은 주소(보는 사람 tz 는 지금 것 그대로). */
@@ -354,12 +355,14 @@ export default function UnlockYearReport({
       )}
       {/* 화면 스타일(.root)의 버튼 초기화가 창까지 덮지 않게 body 에 그린다(YearLanding 과 같은 이유).
           열 때마다 새로 만든다 — 폼은 처음 그릴 때의 값으로 채워진다. */}
-      {formOpen &&
+      {formBirth &&
         createPortal(
           <BirthInfoModal
             open
-            initial={birthForForm(birth, place, getStoredBirthInfo())}
+            initial={formBirth}
             persist={isMyBirthday(lang)}
+            // 좌표로만 아는 출생지는 도시 칸을 비우고, 그 좌표를 연한 글씨로 보여 준다.
+            cityPlaceholder={formBirth.city ? undefined : (place ?? undefined)}
             locale={lang}
             onClose={() => setFormOpen(false)}
             onSaved={openPreview}

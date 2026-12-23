@@ -7,6 +7,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  act,
   cleanup,
   configure,
   fireEvent,
@@ -73,6 +74,19 @@ const MOM = {
   tzId: 'America/Boise',
 }
 
+/** The same birthday the way the account gives it. */
+const inAccount = (info: StoredBirthInfo) => ({
+  name: info.name ?? null,
+  birthDate: info.birthDate,
+  birthTime: info.birthTime,
+  birthTimeUnknown: info.birthTimeUnknown,
+  gender: info.gender,
+  birthCity: info.city ?? null,
+  latitude: info.latitude,
+  longitude: info.longitude,
+  tzId: info.timeZone,
+})
+let account = inAccount(MINE)
 /** What the page sends for the account, in order. */
 let saved: Record<string, unknown>[] = []
 
@@ -125,25 +139,15 @@ beforeEach(() => {
   saved = []
   window.localStorage.clear()
   window.sessionStorage.clear()
-  const me = {
-    name: 'Dana',
-    birthDate: MINE.birthDate,
-    birthTime: MINE.birthTime,
-    birthTimeUnknown: false,
-    gender: 'F',
-    birthCity: MINE.city,
-    latitude: MINE.latitude,
-    longitude: MINE.longitude,
-    tzId: MINE.timeZone,
-  }
+  account = inAccount(MINE)
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
       if (url.startsWith('/api/me/profile') && init?.method === 'PATCH') {
         saved.push(JSON.parse(String(init.body)))
-        return Response.json({ user: me })
+        return Response.json({ user: account })
       }
-      if (url.startsWith('/api/me/profile')) return Response.json({ user: me })
+      if (url.startsWith('/api/me/profile')) return Response.json({ user: account })
       if (url.startsWith('/api/me/circle')) return Response.json({ data: { people: [MOM] } })
       return Response.json({}, { status: 404 })
     })
@@ -189,6 +193,12 @@ describe('/2027 pay card, Change: my saved birthday changes only when the card i
     expect(getStoredBirthInfo()).toMatchObject({ name: 'Dana', birthDate: '1991-07-04' })
   })
 
+  it('the form for a friend’s birthday offers no Delete: that one would delete mine', () => {
+    saveBirthInfo(MINE)
+    showCard(FRIEND, addressOf(FRIEND))
+    expect(within(openForm()).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
+  })
+
   it('nor does it make somebody else "me" on a phone that knows nobody yet', async () => {
     showCard(FRIEND, addressOf(FRIEND))
     const dialog = openForm()
@@ -196,5 +206,57 @@ describe('/2027 pay card, Change: my saved birthday changes only when the card i
     expect(await update(dialog)).toBe('1988-08-09')
     expect(saved).toEqual([])
     expect(getStoredBirthInfo()).toBeNull()
+  })
+})
+
+describe('/2027 pay card, Change: a birthplace that is known only by its coordinates', () => {
+  const COORDS = '41.88°N, 87.63°W'
+  const CHICAGO = {
+    ...MINE,
+    city: undefined,
+    latitude: 41.88,
+    longitude: -87.63,
+    timeZone: 'America/Chicago',
+  }
+  beforeEach(() => {
+    account = inAccount(CHICAGO)
+    saveBirthInfo(CHICAGO)
+    showCard({ ...CHICAGO, city: COORDS }, addressOf(CHICAGO))
+  })
+
+  it('is no town name: the field is empty, and the place itself is kept', async () => {
+    const dialog = openForm()
+    await act(async () => {})
+    const city = within(dialog).getByLabelText<HTMLInputElement>(/^Birth city/)
+    expect(city.value).toBe('')
+    expect(city.placeholder).toBe(COORDS)
+
+    await update(dialog)
+    const next = new URLSearchParams((h.push.mock.calls[0][0] as string).split('?')[1])
+    expect(next.has('place')).toBe(false)
+    expect([next.get('lat'), next.get('lng'), next.get('tz')]).toEqual([
+      '41.88',
+      '-87.63',
+      'America/Chicago',
+    ])
+    expect(saved).toEqual([
+      expect.objectContaining({
+        birthCity: null,
+        latitude: 41.88,
+        longitude: -87.63,
+        tzId: 'America/Chicago',
+      }),
+    ])
+  })
+
+  it('and it goes when another town is typed', async () => {
+    const dialog = openForm()
+    const city = within(dialog).getByLabelText<HTMLInputElement>(/^Birth city/)
+    fireEvent.change(city, { target: { value: 'Reno' } })
+    fireEvent.change(city, { target: { value: '' } })
+    await update(dialog)
+    expect(saved).toEqual([
+      expect.objectContaining({ birthCity: null, latitude: null, longitude: null, tzId: null }),
+    ])
   })
 })
