@@ -79,9 +79,7 @@ export default function TarotHistoryClient({ locale }: { locale: SiteLocale }) {
     <>
       <div hidden={Boolean(opened)} className={styles.list}>
         {saved.state === 'loading' || fetching ? (
-          <div className={styles.waiting}>
-            <Loading locale={locale} label={words.loading} />
-          </div>
+          <Loading locale={locale} label={words.loading} />
         ) : saved.state === 'ready' ? (
           <ReadingList {...rows} />
         ) : (

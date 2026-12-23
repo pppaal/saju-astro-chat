@@ -5,8 +5,9 @@
   margin-top: var(--site-gap-6);
 }
 
-.waiting {
-  min-height: 100dvh;
+/* Fills the first screen, so the footer stays below it and nothing jumps when the readings come. */
+.list {
+  min-height: calc(100dvh - 14rem);
 }
 
 /* ---------- The list ---------- */
@@ -120,7 +121,7 @@
   width: 44px;
 }
 
-.hand > * + * {
+.hand > span + span {
   width: 46px;
   margin-left: -16px;
   padding-left: 2px;
