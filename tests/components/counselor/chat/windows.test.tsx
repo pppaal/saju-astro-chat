@@ -1,11 +1,14 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useSession } from 'next-auth/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getStoredBirthInfo, saveBirthInfo } from '@/app/(main)/birthInfoStorage'
 import { pushRecentPair } from '@/app/compatibility/lib/recentPairs'
 import BirthWindow, { type BirthWindowProps } from '@/components/counselor/chat/BirthWindow'
 import { CrisisWindow } from '@/components/counselor/chat/CrisisWindow'
-import PairWindow, { type PairWindowProps } from '@/components/counselor/chat/PairWindow'
+import PairWindow, {
+  savedPeopleReady,
+  type PairWindowProps,
+} from '@/components/counselor/chat/PairWindow'
 
 const MAYA = {
   name: 'Maya',
@@ -413,6 +416,30 @@ describe('PairWindow', () => {
       'male',
       'lover',
     ])
+  })
+
+  it('has the list of saved people from the start when it was asked for before', async () => {
+    session('authenticated')
+    server['/api/me/circle?limit=50'] = {
+      data: { people: [{ id: 'c1', name: 'Jun', birthDate: '1989-11-20' }] },
+    }
+    await savedPeopleReady('en')
+    const { other } = open()
+    expect(within(other()).getByRole('option', { name: 'Jun' })).toBeTruthy()
+    // Nothing comes in later that could push the fields down.
+    await act(async () => {})
+    expect(within(other()).getAllByRole('option', { name: 'Jun' })).toHaveLength(1)
+  })
+
+  it('leaves the list out when it knows nobody but the people in the form', async () => {
+    session('authenticated')
+    saveBirthInfo(MAYA)
+    server['/api/me/profile'] = { user: { name: 'Maya', birthDate: '1991-03-04', gender: 'F' } }
+    server['/api/me/circle?limit=50'] = { data: { people: [] } }
+    await savedPeopleReady('en')
+    open()
+    await act(async () => {})
+    expect(screen.queryByLabelText('Someone you saved')).toBeNull()
   })
 
   it('can be closed by everybody', () => {

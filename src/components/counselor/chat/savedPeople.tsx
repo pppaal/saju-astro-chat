@@ -64,39 +64,57 @@ const relationOf = (word?: string | null): Relation => {
   return word === 'partner' ? 'lover' : (same.find((one) => one === word) ?? 'other')
 }
 
+/** What the account said last. A form shows it at once, and asks again. */
+let heard: SavedPerson[] | null = null
+
 /**
  * Whose birthdays this visitor has saved: first their own, then the people in their profile. The one
  * on this device is there at once; somebody without an account has no other.
  */
 export function useSavedPeople(locale: SiteLocale, wanted = true): SavedPerson[] {
   const signedIn = useSession().status === 'authenticated'
-  const [people, setPeople] = useState(() => (wanted ? onThisDevice(locale) : []))
+  const [people, setPeople] = useState(() =>
+    wanted ? (signedIn && heard) || onThisDevice(locale) : []
+  )
 
   useEffect(() => {
     if (!signedIn || !wanted) return
     let left = false
-    void Promise.all([ask('/api/me/profile'), ask('/api/me/circle?limit=50')]).then(
-      ([profile, circle]) => {
-        if (left) return
-        const me = (profile as { user?: AccountBirth } | null)?.user
-        const others = (circle as { data?: { people?: CircleRow[] } } | null)?.data?.people
-        setPeople([
-          ...(me?.birthDate ? [saved(ME, me, locale)] : onThisDevice(locale)),
-          ...(Array.isArray(others) ? others : [])
-            .filter((one) => one?.name)
-            .map((one) => ({
-              ...saved(String(one.id), one, locale),
-              relation: relationOf(one.relation),
-            })),
-        ])
-      }
-    )
+    void askAccount(locale).then((all) => {
+      if (!left) setPeople(all)
+    })
     return () => {
       left = true
     }
   }, [signedIn, wanted, locale])
 
   return people
+}
+
+/**
+ * For somebody with an account, before a form opens: a list that came in later would push the fields
+ * down under a finger. It waits for a second at most.
+ */
+export const savedPeopleReady = (locale: SiteLocale): Promise<unknown> =>
+  Promise.race([askAccount(locale), new Promise((go) => setTimeout(go, 1000))])
+
+async function askAccount(locale: SiteLocale): Promise<SavedPerson[]> {
+  const [profile, circle] = await Promise.all([
+    ask('/api/me/profile'),
+    ask('/api/me/circle?limit=50'),
+  ])
+  const me = (profile as { user?: AccountBirth } | null)?.user
+  const others = (circle as { data?: { people?: CircleRow[] } } | null)?.data?.people
+  heard = [
+    ...(me?.birthDate ? [saved(ME, me, locale)] : onThisDevice(locale)),
+    ...(Array.isArray(others) ? others : [])
+      .filter((one) => one?.name)
+      .map((one) => ({
+        ...saved(String(one.id), one, locale),
+        relation: relationOf(one.relation),
+      })),
+  ]
+  return heard
 }
 
 /** How the account calls the same things. */

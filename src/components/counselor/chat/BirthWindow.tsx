@@ -20,6 +20,8 @@ import { cityLeftOpen, draftOf, SavedPeople, useSavedPeople, type KeptBirth } fr
 import { CHAT_WORDS } from './words'
 import styles from './chat.module.css'
 
+export { savedPeopleReady } from './savedPeople'
+
 export interface BirthWindowProps {
   locale: SiteLocale
   /**

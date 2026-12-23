@@ -18,6 +18,8 @@ import { cityLeftOpen, draftOf, SavedPeople, useSavedPeople, type SavedPerson } 
 import { CHAT_WORDS, dayWords } from './words'
 import styles from './chat.module.css'
 
+export { savedPeopleReady } from './savedPeople'
+
 /** One of the two people, as the couple chat keeps them. */
 export interface PairPerson {
   name: string
@@ -66,6 +68,9 @@ export default function PairWindow({
   const [people, setPeople] = useState(() =>
     correcting ? start.map((one) => toDraft(one, locale)) : newPair(locale)
   )
+  /** A list of saved people helps only when it has somebody who wasn't in the form from the start. */
+  const [atFirst] = useState(people)
+  const offered = saved.some((one) => !atFirst.some((person) => isSame(person, one))) ? saved : []
   /** The visitor is known already: one line instead of a whole form. */
   const [folded, setFolded] = useState(() => !correcting && isComplete(people[0]))
   const [problem, setProblem] = useState<{ at: number; words: string } | null>(null)
@@ -88,7 +93,7 @@ export default function PairWindow({
     <>
       <SavedPeople
         locale={locale}
-        people={saved}
+        people={offered}
         onPick={(one) => change(at, (before) => ({ ...before, ...pickedFrom(one) }))}
       />
       <TextField
@@ -166,6 +171,9 @@ export default function PairWindow({
     </Dialog>
   )
 }
+
+const isSame = (person: Draft, one: SavedPerson) =>
+  person.name === one.name && person.birth.birthDate === one.birth.birthDate
 
 const isComplete = ({ name, birth }: Draft) =>
   Boolean(name.trim() && birth.birthDate && birth.gender) && !cityLeftOpen(birth)
